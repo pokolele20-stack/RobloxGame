@@ -4,8 +4,9 @@
 # Место не сохраняется: всё, что скрипт создал в игре, исчезает после задачи. Ассеты, созданные через AssetService, остаются.
 set -euo pipefail
 . "$(dirname "$0")/common.sh"
-body=$(python3 -c 'import json,sys; print(json.dumps({"script": open(sys.argv[1], encoding="utf-8").read()}))' "$1")
-r=$(curl -s -X POST -H "x-api-key: $RBX_KEY" -H 'Content-Type: application/json' --data "$body" "$API/cloud/v2/universes/$RBX_UNIVERSE/places/$RBX_PLACE/luau-execution-session-tasks")
+body=$(mktemp)
+python3 -c 'import json,sys; json.dump({"script": open(sys.argv[1], encoding="utf-8").read()}, open(sys.argv[2], "w"))' "$1" "$body"
+r=$(curl -s -X POST -H "x-api-key: $RBX_KEY" -H 'Content-Type: application/json' --data-binary @"$body" "$API/cloud/v2/universes/$RBX_UNIVERSE/places/$RBX_PLACE/luau-execution-session-tasks")
 t=$(echo "$r" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("path",""))')
 [ -n "$t" ] || { echo "$r"; exit 1; }
 for _ in $(seq 1 75); do
