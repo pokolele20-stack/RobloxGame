@@ -6,6 +6,7 @@ bpy.ops.import_scene.gltf(filepath=src)
 meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH']
 for o in meshes:
     bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
+    bpy.ops.object.parent_clear(type='CLEAR_KEEP_TRANSFORM')  # иначе масштаб родителя из glTF не запечётся в вершины
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.remove_doubles(threshold=1e-4); bpy.ops.object.mode_set(mode='OBJECT')
 body = max(meshes, key=lambda o: len(o.data.vertices))
@@ -47,7 +48,7 @@ bpy.ops.object.mode_set(mode='OBJECT')
 arm.animation_data.action.name = 'Fox_Idle'
 
 bpy.ops.object.select_all(action='SELECT')
-bpy.ops.export_scene.fbx(filepath=out_fbx, use_selection=True, add_leaf_bones=False, bake_anim=True, bake_anim_use_all_actions=False, bake_anim_use_nla_strips=False)
+bpy.ops.export_scene.fbx(filepath=out_fbx, use_selection=True, add_leaf_bones=False, apply_scale_options='FBX_SCALE_ALL', bake_anim=True, bake_anim_use_all_actions=False, bake_anim_use_nla_strips=False)
 
 # обратное чтение FBX в пустую сцену
 bpy.ops.wm.read_factory_settings(use_empty=True)

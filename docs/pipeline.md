@@ -33,13 +33,23 @@
 | Скелет, автовеса, анимация, FBX, обратное чтение | проверено на своей модели | `tools/blender/rig_test.py`: 7 костей, 0 вершин без веса из 1 814, анимация 60 кадров, цвета вершин сохранились |
 | Сборка места Rojo 7.8.1 | проверено | `rojo build` дал `.rbxl` |
 | Хост `apis.roblox.com` доступен | проверено | ответ 403 от самого Roblox без ключа |
-| Публикация места по ключу | не проверено | нужен ключ |
-| Запуск Luau в месте без Studio | не проверено | нужен ключ |
-| Загрузка FBX со скелетом и анимацией в Roblox | не проверено | нужен ключ |
-| Материал studs через файл места | не проверено | нужен ключ |
+| Публикация места по ключу | не проверено | ключ есть; в единственной игре лежит прежняя работа, ждём решения владельца |
+| Запуск Luau в месте без Studio | проверено | `tools/roblox/run_luau.sh`, состояние COMPLETE, логи приходят |
+| Загрузка FBX как Model | проверено | `tools/roblox/upload_model.sh`: 2 MeshPart, 7 Bone, цвета вершин видны на миниатюре Roblox (`docs/fox_in_roblox.png`), рост 3,36 stud при 3,36 единицы Blender |
+| Анимация как ассет | проверено частично | из FBX анимация не приходит. `AssetService:CreateAssetAsync(KeyframeSequence, Animation, {CreatorId, CreatorType})` в Luau создаёт ассет, он читается обратно и грузится в Animator. Проигрывание на экране не проверено: без клиента время не идёт |
+| Материал studs | не проверено | в месте нет MaterialVariant, нужно создать и посмотреть на миниатюре |
 | Картинка → 3D | не проверено | нужен аккаунт Meshy или ключ Tripo |
 
 Чего в сессии нет: видеокарты и экрана. Roblox Studio (только Windows и Mac) здесь не запустить, Hunyuan3D и TRELLIS.2 тоже (им нужно 24 ГБ видеопамяти).
+
+## Выводы из проверки с ключом
+
+- Экспорт FBX: `apply_scale_options='FBX_SCALE_ALL'`, масштаб объектов запечён в вершины. Тогда 1 единица Blender = 1 stud. Без этой опции модель приходит в 100 раз больше и упирается в предел 2 048.
+- Roblox игнорирует масштаб объекта арматуры, считаются только координаты вершин.
+- Повторная загрузка того же содержимого новой версии не создаёт.
+- Глазами проверяем через миниатюру: `https://thumbnails.roblox.com/v1/assets?assetIds=<id>&size=420x420&format=Png`. Это рендер самого Roblox.
+- В Luau без Studio `RegisterKeyframeSequence` не работает, `Animator:StepAnimations` вызывается, но кости не двигает.
+- Перенос анимации из Blender ещё не написан. План: мировые матрицы костей по кадрам из Blender, пересчёт в `Pose.CFrame` в Luau по `Bone.WorldCFrame` из загруженной модели.
 
 ## Roblox Open Cloud
 
@@ -62,6 +72,14 @@ bash tools/setup.sh
 
 ```bash
 python3 -I tools/blender/rig_test.py tools/blender/fixtures/pet_fox_ember.glb /tmp/fox_rig_test.fbx
+```
+
+```bash
+bash tools/roblox/run_luau.sh tools/roblox/inspect_model.luau
+```
+
+```bash
+bash tools/roblox/upload_model.sh <файл.fbx> "Имя"
 ```
 
 ```bash
