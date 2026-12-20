@@ -15,5 +15,7 @@ if ! command -v rojo >/dev/null; then
   unzip -oq "$tmp/rojo.zip" -d "$HOME/.local/bin"
   chmod +x "$HOME/.local/bin/rojo"
 fi
+# Справочник и готовые системы LihFolk V2: в репозитории не хранится, скачивается в vendor/.
+[ -d vendor/lihfolk-v2/.git ] || git clone -q --depth 1 https://github.com/lihfolk-cy/v2-vault vendor/lihfolk-v2
 python3 -c 'import bpy; print("blender", bpy.app.version_string)'
 rojo --version
