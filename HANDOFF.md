@@ -1,5 +1,12 @@
 # Передача дел
 
+## 2026-12-20, третья запись
+- Сделано: владелец разрешил убрать всё из Meteor Rain. Опубликовано чистое место из репозитория: версия 12, трава 512×512, точка появления, дневной свет. Добавлены `default.project.json`, `src/server/Main.server.luau`, `tools/roblox/publish.sh`, `tools/roblox/inspect_place.luau`.
+- Решения: игра живёт в бывшем Meteor Rain (те же номера в `tools/roblox/ids.env`). Место собирается Rojo из репозитория и публикуется целиком.
+- Не сделано или сломано: название игры в Roblox осталось Meteor Rain. Ключа в настройках среды нет. Остальное как во второй записи.
+- Следующий шаг: получить своё существо в целевом стиле (картинка → 3D), затем показать его в игре со studs и анимацией.
+- Как проверить: `bash tools/roblox/publish.sh`, затем `bash tools/roblox/run_luau.sh tools/roblox/inspect_place.luau` — в `Workspace` должны быть `Baseplate` и `SpawnLocation`.
+
 ## 2026-12-20, вторая запись
 - Сделано: ключ Roblox получен и работает. Проверены запуск Luau в месте, загрузка FBX как Model (кости, цвета, масштаб), создание ассета анимации из Luau. Добавлены `tools/roblox/` (номера, `run_luau.sh`, `upload_model.sh`, `inspect_model.luau`) и `docs/fox_in_roblox.png` — миниатюра тестового лиса, снятая самим Roblox. В `rig_test.py` исправлен масштаб экспорта.
 - Решения: анимацию заводим отдельным ассетом через `AssetService:CreateAssetAsync` в Luau, из FBX она не приходит. Глазами проверяем по миниатюрам Roblox.
