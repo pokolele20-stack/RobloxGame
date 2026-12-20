@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Ставит в чистую облачную сессию то, чем собирается проект: Blender как модуль Python и Rojo.
+# Запуск из корня репозитория: bash tools/setup.sh
+set -euo pipefail
+python3 -c 'import bpy' 2>/dev/null || pip install -q bpy==5.3.1
+if ! command -v rojo >/dev/null; then
+  tmp=$(mktemp -d)
+  curl -fsSL -o "$tmp/rojo.zip" https://github.com/rojo-rbx/rojo/releases/download/v7.8.1/rojo-7.8.1-linux-x86_64.zip
+  mkdir -p "$HOME/.local/bin"
+  unzip -oq "$tmp/rojo.zip" -d "$HOME/.local/bin"
+  chmod +x "$HOME/.local/bin/rojo"
+fi
+python3 -c 'import bpy; print("blender", bpy.app.version_string)'
+rojo --version

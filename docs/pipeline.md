@@ -57,13 +57,13 @@
 ## Команды
 
 ```bash
-pip install bpy==5.3.1
+bash tools/setup.sh
 ```
 
 ```bash
-python -I tools/blender/rig_test.py tools/blender/fixtures/pet_fox_ember.glb /tmp/fox_rig_test.fbx
+python3 -I tools/blender/rig_test.py tools/blender/fixtures/pet_fox_ember.glb /tmp/fox_rig_test.fbx
 ```
 
 ```bash
-python -I tools/blender/render_blend.py -- <файл.blend> <коллекция> <кадр или start:end:step> <png или папка> <угол камеры> <studs 0|1>
+python3 -I tools/blender/render_blend.py -- <файл.blend> <коллекция> <кадр или start:end:step> <png или папка> <угол камеры> <studs 0|1>
 ```
