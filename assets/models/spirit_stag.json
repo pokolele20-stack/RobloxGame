@@ -1,0 +1,215 @@
+{
+ "id": "spirit_stag",
+ "skin": true,
+ "assetId": null,
+ "tris": 10324,
+ "size": [
+  8.7,
+  15.95,
+  10.56
+ ],
+ "core": [
+  2.98,
+  10.98,
+  8.41
+ ],
+ "gait": "gallop",
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    6.6,
+    2.2
+   ]
+  },
+  "Chest": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    6.7,
+    0.4
+   ]
+  },
+  "Neck": {
+   "parent": "Chest",
+   "pivot": [
+    -0.0,
+    7.1,
+    -1.5
+   ]
+  },
+  "Neck2": {
+   "parent": "Neck",
+   "pivot": [
+    -0.0,
+    8.6,
+    -2.15
+   ]
+  },
+  "Head": {
+   "parent": "Neck2",
+   "pivot": [
+    -0.0,
+    9.7,
+    -2.6
+   ]
+  },
+  "EarL": {
+   "parent": "Head",
+   "pivot": [
+    -0.45,
+    10.3,
+    -2.6
+   ]
+  },
+  "EarR": {
+   "parent": "Head",
+   "pivot": [
+    0.45,
+    10.3,
+    -2.6
+   ]
+  },
+  "HornL": {
+   "parent": "Head",
+   "pivot": [
+    -0.3,
+    10.5,
+    -2.75
+   ]
+  },
+  "HornR": {
+   "parent": "Head",
+   "pivot": [
+    0.3,
+    10.5,
+    -2.75
+   ]
+  },
+  "LegFL1": {
+   "parent": "Chest",
+   "pivot": [
+    -0.85,
+    6.2,
+    -1.2
+   ]
+  },
+  "LegFR1": {
+   "parent": "Chest",
+   "pivot": [
+    0.85,
+    6.2,
+    -1.2
+   ]
+  },
+  "LegFL2": {
+   "parent": "LegFL1",
+   "pivot": [
+    -0.9,
+    4.6,
+    -1.0
+   ]
+  },
+  "LegFR2": {
+   "parent": "LegFR1",
+   "pivot": [
+    0.9,
+    4.6,
+    -1.0
+   ]
+  },
+  "LegFL3": {
+   "parent": "LegFL2",
+   "pivot": [
+    -0.9,
+    2.7,
+    -1.2
+   ]
+  },
+  "LegFR3": {
+   "parent": "LegFR2",
+   "pivot": [
+    0.9,
+    2.7,
+    -1.2
+   ]
+  },
+  "LegBL1": {
+   "parent": "Body",
+   "pivot": [
+    -0.75,
+    6.2,
+    2.2
+   ]
+  },
+  "LegBR1": {
+   "parent": "Body",
+   "pivot": [
+    0.75,
+    6.2,
+    2.2
+   ]
+  },
+  "LegBL2": {
+   "parent": "LegBL1",
+   "pivot": [
+    -0.98,
+    4.5,
+    1.6
+   ]
+  },
+  "LegBR2": {
+   "parent": "LegBR1",
+   "pivot": [
+    0.98,
+    4.5,
+    1.6
+   ]
+  },
+  "LegBL3": {
+   "parent": "LegBL2",
+   "pivot": [
+    -0.9,
+    3.05,
+    3.1
+   ]
+  },
+  "LegBR3": {
+   "parent": "LegBR2",
+   "pivot": [
+    0.9,
+    3.05,
+    3.1
+   ]
+  },
+  "Tail": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    7.0,
+    2.9
+   ]
+  },
+  "Tail2": {
+   "parent": "Tail",
+   "pivot": [
+    -0.0,
+    6.6,
+    4.2
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#1f7f60",
+  "Deep": "#14564a",
+  "Mane": "#35ab74",
+  "Light": "#93e6a6",
+  "Pale": "#f0ffe9",
+  "Dark": "#0f2f30",
+  "Gold": "#ffc93f",
+  "Horn": "#c98f35",
+  "Leaf": "#5fd35c",
+  "Glow": "#c4ff57",
+  "GlowEye": "#fff27a"
+ }
+}

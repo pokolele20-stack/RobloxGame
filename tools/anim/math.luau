@@ -1,0 +1,58 @@
+-- Замена классов Roblox для прогона src/client/Beast.luau на месте, без облака.
+local Vector3 = {} Vector3.__index = function(v, k) if k == "Magnitude" then return math.sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z) elseif k == "Unit" then return v / v.Magnitude end return Vector3[k] end
+function Vector3.new(x, y, z) return setmetatable({ X = x or 0, Y = y or 0, Z = z or 0 }, Vector3) end
+local V = Vector3.new
+Vector3.__add = function(a, b) return V(a.X + b.X, a.Y + b.Y, a.Z + b.Z) end
+Vector3.__sub = function(a, b) return V(a.X - b.X, a.Y - b.Y, a.Z - b.Z) end
+Vector3.__unm = function(a) return V(-a.X, -a.Y, -a.Z) end
+Vector3.__mul = function(a, b) if type(a) == "number" then a, b = b, a end return V(a.X * b, a.Y * b, a.Z * b) end
+Vector3.__div = function(a, b) return V(a.X / b, a.Y / b, a.Z / b) end
+function Vector3.Dot(a, b) return a.X * b.X + a.Y * b.Y + a.Z * b.Z end
+function Vector3.Cross(a, b) return V(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X) end
+function Vector3.Lerp(a, b, k) return a + (b - a) * k end
+Vector3.zero, Vector3.xAxis, Vector3.yAxis, Vector3.zAxis = V(), V(1), V(0, 1), V(0, 0, 1)
+local Vector2 = { new = function(x, y) return { X = x, Y = y, Magnitude = math.sqrt(x * x + y * y) } end }
+local CFrame = {} CFrame.__index = function(c, k)
+	if k == "Position" then return V(c[1], c[2], c[3]) elseif k == "LookVector" then return V(-c[6], -c[9], -c[12]) end return CFrame[k] end
+local function C(...) return setmetatable({ ... }, CFrame) end
+function CFrame.new(x, y, z) if type(x) == "table" then x, y, z = x.X, x.Y, x.Z end return C(x or 0, y or 0, z or 0, 1, 0, 0, 0, 1, 0, 0, 0, 1) end
+CFrame.identity = CFrame.new()
+CFrame.__mul = function(a, b)
+	if getmetatable(b) == Vector3 then return V(a[4] * b.X + a[5] * b.Y + a[6] * b.Z + a[1], a[7] * b.X + a[8] * b.Y + a[9] * b.Z + a[2], a[10] * b.X + a[11] * b.Y + a[12] * b.Z + a[3]) end
+	local o = {}
+	for r = 0, 2 do
+		local x, y, z = a[4 + r * 3], a[5 + r * 3], a[6 + r * 3]
+		o[1 + r] = x * b[1] + y * b[2] + z * b[3] + a[1 + r]
+		for k = 0, 2 do o[4 + r * 3 + k] = x * b[4 + k] + y * b[7 + k] + z * b[10 + k] end
+	end
+	return setmetatable(o, CFrame)
+end
+function CFrame.Inverse(c)
+	local x, y, z = c[1], c[2], c[3]
+	return C(-(c[4] * x + c[7] * y + c[10] * z), -(c[5] * x + c[8] * y + c[11] * z), -(c[6] * x + c[9] * y + c[12] * z), c[4], c[7], c[10], c[5], c[8], c[11], c[6], c[9], c[12])
+end
+local function axis(i, a) local s, c = math.sin(a), math.cos(a)
+	if i == 1 then return C(0, 0, 0, 1, 0, 0, 0, c, -s, 0, s, c) elseif i == 2 then return C(0, 0, 0, c, 0, s, 0, 1, 0, -s, 0, c) end return C(0, 0, 0, c, -s, 0, s, c, 0, 0, 0, 1) end
+function CFrame.Angles(x, y, z) return axis(1, x) * axis(2, y) * axis(3, z) end
+function CFrame.fromEulerAnglesYXZ(x, y, z) return axis(2, y) * axis(1, x) * axis(3, z) end
+function CFrame.ToOrientation(c) return math.asin(math.clamp(-c[9], -1, 1)), math.atan2(c[6], c[12]), math.atan2(c[7], c[8]) end
+function CFrame.PointToObjectSpace(c, v) return c:Inverse() * v end
+function CFrame.VectorToObjectSpace(c, v) return V(c[4] * v.X + c[7] * v.Y + c[10] * v.Z, c[5] * v.X + c[8] * v.Y + c[11] * v.Z, c[6] * v.X + c[9] * v.Y + c[12] * v.Z) end
+
+local function makeRig(d, height)
+	local core = d.core or d.size
+	local k = height / core[2]
+	local rig = { id = d.id, nodes = {}, index = {}, height = height, gait = d.gait, scale = k, anim = {}, skin = true, model = { GetDescendants = function() return { { Name = "GlowEye", IsA = function() return true end } } end } }
+	rig.eye = rig.model:GetDescendants()[1]
+	rig.model.GetDescendants = function() return { rig.eye } end
+	local function add(name) if rig.index[name] then return rig.index[name] end
+		local n = d.nodes[name]
+		local up = n.parent and add(n.parent)
+		local home = V(n.pivot[1], n.pivot[2], n.pivot[3]) * k
+		table.insert(rig.nodes, { name = name, parent = up, home = home, offset = CFrame.new(home - (up and rig.nodes[up].home or Vector3.zero)), rot = CFrame.identity })
+		rig.index[name] = #rig.nodes return #rig.nodes end
+	for _, name in d.order do add(name) end
+	function rig:set(name, x, y, z) self.nodes[self.index[name]].rot = CFrame.fromEulerAnglesYXZ(x, y or 0, z or 0) end
+	function rig:place(root) for _, n in self.nodes do n.world = (n.parent and self.nodes[n.parent].world or root) * n.offset * n.rot end end
+	return rig
+end

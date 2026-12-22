@@ -336,14 +336,14 @@ class Model:
         for name, pick in [(self.id, lambda c: not c.startswith(glow))] + [(f'{self.id}_{g}', lambda c, g=g: c == g) for g in self.colors if g.startswith(glow)]:
             T = [t for t in self.t if pick(t[0])]
             if not T: continue
-            key, V, W, F, C = {}, [], [], [], []
+            key, V, W, F, C, G = {}, [], [], [], [], []
             for c, q, w, g in T:
                 f = []
                 for p, x in zip(q, w):
                     k = (tuple(np.round(p, 4)), g)
                     if k not in key: key[k] = len(V); V.append(p); W.append(x)
                     f.append(key[k])
-                if len(set(f)) == 3: F.append(f); C.append(c)
+                if len(set(f)) == 3: F.append(f); C.append(c); G.append(g.startswith('web'))
             me = bpy.data.meshes.new(name); me.from_pydata([v.tolist() for v in V], [], F); me.update()
             ob = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(ob)
             for i, w in enumerate(W):
@@ -353,8 +353,9 @@ class Model:
             me.polygons.foreach_set('use_smooth', [True] * len(me.polygons)); ang = math.radians(smooth)
             bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table(); names = sorted(set(C))
             for f, c in zip(bm.faces, C): f.material_index = names.index(c)
+            keep = {v for f, g in zip(bm.faces, G) if g for v in f.verts}     # перепонки не упрощать: иначе при сгибе расходятся швы
             bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=.004)
-            bmesh.ops.dissolve_limit(bm, angle_limit=.03, verts=bm.verts, edges=bm.edges, delimit={'MATERIAL'}); bmesh.ops.triangulate(bm, faces=bm.faces)
+            bmesh.ops.dissolve_limit(bm, angle_limit=.03, verts=[v for v in bm.verts if v not in keep], edges=[e for e in bm.edges if not (e.verts[0] in keep and e.verts[1] in keep)], delimit={'MATERIAL'}); bmesh.ops.triangulate(bm, faces=bm.faces)
             for e in bm.edges: e.smooth = len(e.link_faces) == 2 and e.calc_face_angle(4) < ang and e.link_faces[0].material_index == e.link_faces[1].material_index
             sl = bm.faces.layers.int.new('Slot'); order = list(self.colors)
             for f in bm.faces: f.smooth = True; f[sl] = order.index(names[f.material_index]); f.material_index = 0
@@ -367,9 +368,12 @@ class Model:
         return rig, res
 
 def ramp(h, v):
-    """Цвет палитры с тоном v: .6 исходный, ниже темнее, насыщеннее и холоднее, выше светлее и теплее. Этой же функцией красит tools/sculpt/palette.py."""
+    """Цвет палитры с тоном v: .6 исходный, ниже темнее и насыщеннее со сдвигом оттенка к фиолетовому (жёлтый через оранжевый, голубой через синий), выше светлее и теплее. Этой же функцией красит palette.py."""
+    import colorsys
     c = np.array([int(h.lstrip('#')[i:i + 2], 16) / 255 for i in (0, 2, 4)])
-    if v < .6: k = (.6 - v) / .6; g = c.mean(); d = np.clip(g + (c - g) * 1.25, 0, 1) * A(.36, .36, .46); return c * (1 - k) + d * k
+    if v < .6:
+        k = (.6 - v) / .6; hh, ss, vv = colorsys.rgb_to_hsv(*c); to = (.75 - hh + .5) % 1 - .5
+        return np.array(colorsys.hsv_to_rgb((hh + max(-.085, min(.085, to * .5)) * k) % 1, min(1, ss * (1 + .3 * k) + .05 * k), vv * (1 - .6 * k)))
     k = (v - .6) / .4; return c * (1 - k) + (c + (A(1, .98, .93) - c) * .42) * k
 
 def _bez(P, t):

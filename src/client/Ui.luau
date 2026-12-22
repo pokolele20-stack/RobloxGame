@@ -193,7 +193,7 @@ function Ui.model(parent: Instance, rig: any, pos: UDim2, size: UDim2, anchor: V
 	rig.model.Parent = view
 	local cam = Instance.new("Camera")
 	cam.FieldOfView = 30
-	local s = rig.size
+	local s = rig.full or rig.size
 	local reach = math.max(s.Y, s.X * 0.9, s.Z * 0.7)
 	cam.CFrame = CFrame.lookAt(Vector3.new(-reach * 1.05, s.Y * 0.62, -reach * 2.05), Vector3.new(0, s.Y * 0.47, 0))
 	cam.Parent = view

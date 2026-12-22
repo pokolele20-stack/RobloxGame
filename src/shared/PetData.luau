@@ -86,7 +86,7 @@ add("nebula_mammoth", "mammoth", 8, 3, "Nebula Mammoth", "Мамонт тума�
 add("galaxy_dragon", "dragon", 8, 4, "Galaxy Dragon", "Дракон галактики", { Main = "231A5C", Second = "FF6BF2", Dark = "0E0A2E", Accent = "5CE1FF", Glow = "FFF27A" })
 
 add("baby_yeti", "yeti", 0, 5, "Baby Yeti", "Малыш йети", { Main = "F2FAFF", Second = "8FD0FF", Dark = "2E5A9A", Accent = "FFFFFF", Glow = "6FFBFF" }, 2500, 22)
-add("thunder_wolf", "wolf", 0, 4, "Thunder Wolf", "Громовой волк", { Main = "1F2A5C", Second = "FFE93D", Dark = "0E1430", Accent = "5CF0FF", Glow = "FFF23D" }, 24, 12)
+add("thunder_wolf", "storm_wolf", 0, 4, "Thunder Wolf", "Громовой волк", {}, 24, 12)
 
 local M = {}
 M.pets = pets

@@ -37,7 +37,7 @@ end
 
 function Party.petRig(species: string, mutation: string, height: number): Rig.Rig
 	local pet = PetData.pets[species]
-	local rig = Rig.new(pet.model, height, pet.colors, mutation)
+	local rig = Rig.new(pet.model, height, pet.colors, mutation, pet.id)
 	Fx.aura(rig, pet.rarity, mutation, pet.colors.Glow or pet.colors.Accent)
 	return rig
 end

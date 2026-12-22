@@ -1,7 +1,8 @@
-"""Палитры питомцев со скелетом: PetData.luau (цвета) + assets/models/<модель>.json (порядок цветов) -> картинки 16 столбцов -> Roblox.
+"""Палитры питомцев со скелетом: PetData.luau (цвета) + assets/models/<модель>.json (порядок цветов) -> картинки 16 столбцов (вверх светлее, вниз темнее, как lib.ramp) -> Roblox.
 Пишет src/shared/Palettes.luau и assets/palettes.json (цвета для просмотра и отпечатки, чтобы не грузить повторно).
 Запуск: RBX_KEY_FILE=... python3 tools/sculpt/palette.py [--dry]"""
 import re, json, pathlib, colorsys, subprocess, sys, tempfile, os, concurrent.futures as cf
+import numpy as np
 from PIL import Image
 root = pathlib.Path(__file__).resolve().parents[2]; store = root / 'assets/palettes.json'; old = json.loads(store.read_text()) if store.exists() else {}
 models = {p.stem: d for p in (root / 'assets/models').glob('*.json') if (d := json.loads(p.read_text())).get('skin')}
@@ -14,6 +15,7 @@ def mutate(h, kind, i, n):
     elif kind == 'ice': hh, s, v = .55 - .03 * lum, .75 - .65 * lum, .5 + .5 * lum ** .5
     elif kind == 'rainbow': hh, s, v = (i / n + .9) % 1, .35 + .4 * (1 - lum), .55 + .45 * lum ** .4
     return ''.join(f'{round(x * 255):02X}' for x in colorsys.hsv_to_rgb(hh % 1, min(1, max(0, s)), min(1, v)))
+src = (root / 'tools/sculpt/lib.py').read_text(); a = src.index('def ramp('); env = {'np': np, 'A': lambda *v: np.array(v, float)}; exec(src[a:src.index('def _bez(')], env); ramp = env['ramp']      # lib.py тянет Blender, берём одну функцию
 new, jobs = {}, []
 for look, (m, over) in looks.items():
     names = list(models[m]['slots']); base = [(over.get(n) or models[m]['slots'][n]).lstrip('#').upper() for n in names]
@@ -22,9 +24,10 @@ for look, (m, over) in looks.items():
         new[key] = {'colors': col, 'id': o['id'] if o and o['colors'] == col else None}
         if not new[key]['id']: jobs.append(key)
 def up(key):
-    im = Image.new('RGB', (128, 8)); c = new[key]['colors']
-    for i in range(16): im.paste(tuple(int((c[min(i, len(c) - 1)])[k:k + 2], 16) for k in (0, 2, 4)), (i * 8, 0, i * 8 + 8, 8))
-    f = tempfile.mktemp('.png'); im.save(f); r = subprocess.run(['bash', str(root / 'tools/roblox/upload_asset.sh'), f, 'Image', 'image/png', 'pal ' + key.replace(':', ' ')], capture_output=True, text=True); os.unlink(f)
+    c = new[key]['colors']; g = np.zeros((64, 256, 3))
+    for i in range(16):
+        for y in range(64): g[y, i * 16:i * 16 + 16] = ramp(c[min(i, len(c) - 1)], (1 - (y + .5) / 64 - .02) / .96)
+    f = tempfile.mktemp('.png'); Image.fromarray((np.clip(g, 0, 1) * 255).round().astype('uint8')).save(f); r = subprocess.run(['bash', str(root / 'tools/roblox/upload_asset.sh'), f, 'Image', 'image/png', 'pal ' + key.replace(':', ' ')], capture_output=True, text=True); os.unlink(f)
     w = r.stdout.split(); new[key]['id'] = int(w[0]) if w and w[0].isdigit() else None; return key, r.stdout.strip()[:200]
 print('палитр', len(new), 'к загрузке', len(jobs))
 if '--dry' not in sys.argv:

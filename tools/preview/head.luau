@@ -39,8 +39,22 @@ local function state(o)
 end
 local r3 = function(n) return math.floor(n * 100 + 0.5) / 100 end
 local shots = {}
+local REST = CFrame.fromMatrix(Vector3.zero, Vector3.xAxis, -Vector3.zAxis, Vector3.yAxis):Inverse() -- покой всех костей: ось Y кости смотрит назад по модели
 local function dumpParts(rootInst, list, center)
 	for _, p in rootInst:GetDescendants() do
+		if p:IsA("Model") and p:GetAttribute("Skin") then
+			local bones, glow = {}, {}
+			for _, b in p:GetDescendants() do
+				if b:IsA("Bone") then
+					local w = { (b.TransformedWorldCFrame * REST):GetComponents() }
+					for i = 1, 12 do w[i] = math.floor(w[i] * 1000 + 0.5) / 1000 end
+					bones[b.Name] = w
+				elseif b:IsA("MeshPart") and b.Name ~= "Skin" then glow[b.Name] = b.Color:ToHex() end
+			end
+			table.insert(list, { "s:" .. p.Name, bones, p:GetScale(), p:GetAttribute("Look"), 0, 0, glow })
+			continue
+		end
+		if p:FindFirstAncestorWhichIsA("Model") and p:FindFirstAncestorWhichIsA("Model"):GetAttribute("Skin") then continue end
 		if p:IsA("BasePart") and p.ClassName ~= "Terrain" and p.Transparency < 1 and not (center and (p.Position - center).Magnitude > 1500) then
 			local c = { p.CFrame:GetComponents() }
 			for i = 1, 3 do c[i] = r3(c[i]) end

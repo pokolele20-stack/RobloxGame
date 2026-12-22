@@ -11,7 +11,7 @@ local PetIcon = {}
 
 function PetIcon.pet(parent: Instance, species: string, mutation: string, pos: UDim2, size: UDim2, shadow: boolean?): (ViewportFrame, any)
 	local pet = PetData.pets[species]
-	local rig = Rig.new(pet.model, 6, pet.colors, mutation)
+	local rig = Rig.new(pet.model, 6, pet.colors, mutation, pet.id)
 	rig:set("Head", 0.05, -0.12, 0)
 	rig:set("LegFL", 0.12)
 	rig:set("LegBR", -0.1)

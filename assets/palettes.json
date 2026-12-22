@@ -1,0 +1,67 @@
+{
+"storm_wolf:normal": {
+"colors": [
+"34458C",
+"5674CF",
+"A9C2FF",
+"F1F5FF",
+"171B36",
+"63E6FF",
+"4FE9FF",
+"FFE14A"
+],
+"id": 107216251809853
+},
+"thunder_wolf:normal": {
+"colors": [
+"34458C",
+"5674CF",
+"A9C2FF",
+"F1F5FF",
+"171B36",
+"63E6FF",
+"4FE9FF",
+"FFE14A"
+],
+"id": 139457774601570
+},
+"thunder_wolf:ice": {
+"colors": [
+"54A8C3",
+"75C1D6",
+"B1E4EE",
+"DDF8FC",
+"378AAA",
+"B1E5EF",
+"AEE3ED",
+"C5EEF5"
+],
+"id": 132449492727468
+},
+"thunder_wolf:gold": {
+"colors": [
+"B48A12",
+"CBA524",
+"E9D15C",
+"FCEE98",
+"996F09",
+"EAD15C",
+"E8CF58",
+"F2DF76"
+],
+"id": 107072074805291
+},
+"thunder_wolf:rainbow": {
+"colors": [
+"D14C9C",
+"E07461",
+"F3E886",
+"C1FDA1",
+"38BC6D",
+"86E3F3",
+"848FF2",
+"D493F8"
+],
+"id": 129186068216243
+}
+}

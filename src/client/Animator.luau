@@ -2,6 +2,7 @@
 -- Анимации питомцев и йети. Состояние -> углы узлов, переход между состояниями сглажен.
 -- Бег: у каждого вида своя походка. Хвосты, уши и крылья живут отдельно от ног.
 local Rig = require(script.Parent.Rig)
+local Beast = require(script.Parent.Beast)
 
 export type Mood = "idle" | "run" | "panic" | "air" | "joy" | "sleep" | "trip" | "grab" | "roar"
 type Pose = { [string]: { number } }
@@ -146,7 +147,10 @@ local function compute(rig: Rig.Rig, mood: Mood, t: number, phase: number, seed:
 end
 
 -- Один шаг анимации. at — точка на земле под питомцем, speed — studs/с для частоты шагов.
-function Animator.step(rig: Rig.Rig, dt: number, at: CFrame, mood: Mood, speed: number)
+function Animator.step(rig: Rig.Rig, dt: number, at: CFrame, mood: Mood, speed: number): ()
+	if rig.skin then
+		return Beast.step(rig, dt, at, mood, speed)
+	end
 	local a = rig.anim
 	if not a.cur then
 		a.cur, a.phase, a.seed, a.t, a.off, a.mode = {}, math.random() * 6, math.random() * 6, math.random() * 20, { 0, 0, 0 }, math.random(0, 9)

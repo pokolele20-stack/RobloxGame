@@ -12,5 +12,5 @@ else
 fi
 op=$(echo "$r" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("path",""))')
 [ -n "$op" ] || { echo "$r"; exit 1; }
-for _ in $(seq 1 30); do sleep 4; r=$(curl -s -H "x-api-key: $RBX_KEY" "$API/assets/v1/$op"); echo "$r" | grep -q '"done":true' && break; done
+for _ in $(seq 1 90); do sleep 4; r=$(curl -s -H "x-api-key: $RBX_KEY" "$API/assets/v1/$op"); echo "$r" | grep -q '"done":true' && break; done
 echo "$r" | python3 -c 'import sys,json; d=json.load(sys.stdin).get("response",{}); print("assetId", d.get("assetId"), "revision", d.get("revisionId"), "moderation", d.get("moderationResult",{}).get("moderationState"))'

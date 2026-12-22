@@ -19,7 +19,42 @@ HEAD = '''local IS, SER, ENC = game:GetService("InsertService"), game:GetService
 local H = game:GetService("HttpService")
 local jobs = H:JSONDecode([==[%s]==])
 local out = {}
+-- Зверь со скелетом: остаётся RootPart, кости и сетки Skin / Glow...; лишнее от импорта убирается.
+local function skin(j)
+	local model = IS:LoadAsset(j.assetId):FindFirstChildWhichIsA("Model")
+	model.Name = j.id
+	for _, d in model:GetDescendants() do if d:IsA("Folder") or d:IsA("CFrameValue") or d:IsA("AnimationController") then d:Destroy() end end
+	local root, parts, notes = model:FindFirstChild("RootPart", true), 0, {}
+	model.PrimaryPart = root
+	model.WorldPivot = CFrame.identity
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.Massless = p == root, false, false, false, true
+			if p == root then p.Transparency = 1 p.Size = Vector3.one continue end
+			local slot = string.sub(p.Name, #j.id + 2)
+			p.Name = slot == "" and "Skin" or slot
+			p.TextureID = ""
+			p.Material = slot == "" and Enum.Material.SmoothPlastic or Enum.Material.Neon
+			if j.slots[slot] then p.Color = Color3.fromHex(j.slots[slot]) else p.Color = Color3.new(1, 1, 1) end
+			if not p.HasSkinnedMesh then table.insert(notes, p.Name .. " без весов") end
+			parts += 1
+		end
+	end
+	for name in j.nodes do if not model:FindFirstChild(name, true) then table.insert(notes, "нет кости " .. name) end end
+	local ear = root:FindFirstChild("LegFL1", true) or root:FindFirstChild("WingL1", true)
+	if ear and ear.WorldPosition.X > 0 then table.insert(notes, "L СПРАВА") end
+	model:SetAttribute("Skin", true)
+	return model, parts, table.concat(notes, ",")
+end
 for _, j in jobs do
+	if j.skin then
+		local model, parts, notes = skin(j)
+		model:SetAttribute("Size", Vector3.new(j.size[1], j.size[2], j.size[3]))
+		model:SetAttribute("Core", Vector3.new(j.core[1], j.core[2], j.core[3]))
+		model:SetAttribute("Gait", j.gait)
+		table.insert(out, j.id .. "|" .. parts .. "|" .. tostring(model:GetExtentsSize()) .. "|" .. notes .. "|" .. buffer.tostring(ENC:Base64Encode(SER:SerializeInstancesAsync({ model }))))
+		continue
+	end
 	local asset = IS:LoadAsset(j.assetId)
 	local model = Instance.new("Model")
 	model.Name = j.id
@@ -60,7 +95,7 @@ end
 return table.unpack(out)
 '''
 def run(batch):
-    body = json.dumps([{**{k: d[k] for k in ('assetId','size','nodes','slots')}, 'id': i, **{k: d[k] for k in ('seat','basket') if d.get(k)}} for i, d, _ in batch])
+    body = json.dumps([{**{k: d[k] for k in ('assetId','size','nodes','slots')}, 'id': i, **{k: d[k] for k in ('seat','basket','skin','core','gait') if d.get(k)}} for i, d, _ in batch])
     with tempfile.NamedTemporaryFile('w', suffix='.luau', delete=False) as f: f.write(HEAD % body)
     o = subprocess.run(['bash', str(root/'tools/roblox/run_luau.sh'), f.name], capture_output=True, text=True, cwd=root)
     os.unlink(f.name)

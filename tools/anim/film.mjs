@@ -1,0 +1,9 @@
+import http from 'http'; import fs from 'fs'; import path from 'path'; import { spawn } from 'child_process'; import { createRequire } from 'module';
+const { chromium } = createRequire(import.meta.url)('playwright'); const [id, scene] = process.argv.slice(2), web = process.env.WEB, W = +(process.env.W || 640), H = +(process.env.H || 480), out = 'out/anim';
+const map = p => p === '/' ? 'tools/anim/film.html' : p.startsWith('/skin/') ? 'out/models/' + path.basename(p, '.json') + '.skin.json' : p.startsWith('/anim/') ? out + '/' + path.basename(p) : p.startsWith('/three/') ? web + '/node_modules' + p : '';
+const srv = http.createServer((q, r) => { const f = map(q.url); if (!f || !fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.setHeader('content-type', f.endsWith('.js') ? 'text/javascript' : f.endsWith('.html') ? 'text/html' : 'application/json'); fs.createReadStream(f).pipe(r); }).listen(0);
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: W, height: H } });
+p.on('pageerror', e => console.log(id, 'ошибка', e.message)); await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForFunction('window.load'); await p.evaluate(a => load(...a), [id, scene, W, H]);
+const n = await p.evaluate('count'), ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', '30', '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', `${out}/${id}_${scene}.mp4`]);
+for (let i = 0; i < n; i++) { const u = await p.evaluate(i => { draw(i[0], i[1]); return document.querySelector('canvas').toDataURL('image/jpeg', .93); }, [i, process.env.YAW ? +process.env.YAW : undefined]); ff.stdin.write(Buffer.from(u.split(',')[1], 'base64')); }
+ff.stdin.end(); await new Promise(r => ff.on('close', r)); await b.close(); srv.close(); console.log(id, scene, n, 'кадров');

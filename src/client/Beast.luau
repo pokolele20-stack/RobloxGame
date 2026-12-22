@@ -1,186 +1,805 @@
 --!strict
--- Движение зверей со скелетом (tools/sculpt): ноги в три звена, гибкая спина, шея, волна по хвостам, крылья.
--- Углы вокруг осей модели: x > 0 поднимает морду и выносит ногу вперёд, y поворот влево, z крен.
+-- Движение зверей со скелетом (tools/sculpt, имена костей и походки в docs/sculpt.md).
+-- Четыре слоя: цикл шага, где стопа стоит на земле и нога гнётся сама (обратная кинематика); корпус с весом и отскоком;
+-- жесты в покое; хвосты, уши, гривы и концы крыльев на пружинах, которые отстают, догоняют и хлещут на поворотах.
+-- Углы вокруг осей модели: x > 0 поднимает морду и выносит ногу вперёд, y поворот влево, z крен. Левая сторона это -X.
 local Rig = require(script.Parent.Rig)
 
-type Pose = { [string]: { number } }
-type Tail = { name: string, depth: number, side: number, id: number }
+type Part = { name: string, i: number, depth: number, side: number, seg: number, row: number, dir: Vector3 }
+type Leg = { name: string, parent: number?, bones: { string }, h: Vector3, a: Vector3, l1: number, l2: number, f1: number, f2: number, bend: number, len: number, high: number, side: number, off: number, front: boolean, down: boolean }
+type Bones = { [string]: { number } }
 
 local Beast = {}
-local sin, cos, abs, max, pi = math.sin, math.cos, math.abs, math.max, math.pi
+local sin, cos, abs, max, min, pi, clamp, exp = math.sin, math.cos, math.abs, math.max, math.min, math.pi, math.clamp, math.exp
+local TAU = pi * 2
 
--- walk: тяжёлый шаг, trot: рысь, gallop: галоп, bird: птица. Остальные звери скачут галопом.
-local GAIT: { [string]: string } = { frost_mammoth = "walk", spirit_stag = "gallop", inferno_dragon = "trot", phoenix = "bird", night_panther = "gallop", sun_lion = "gallop" }
+local KNOWN = { "Tail", "Wing", "Fin", "Spine", "Tent", "Leg", "Arm", "Claw", "Neck", "Head", "Jaw", "Ear", "Body", "Chest" }
+local ROW: { [string]: number } = { [""] = 0, F = 0, M = 1, B = 1, A = 0, C = 2, D = 3 }
 
-local function prepare(rig: Rig.Rig): { tails: { Tail }, wings: { { name: string, depth: number, side: number } }, extra: { Tail } }
-	local tails, wings, extra = {}, {}, {}
-	for i, node in rig.nodes do
+-- Походка: доля цикла на земле, длина шага и высота переноса в длинах ноги, момент касания каждой ноги, предел частоты.
+type Gait = { duty: number, step: number, clear: number, max: number, off: { [string]: number } }
+local GAIT: { [string]: Gait } = {
+	gallop = { duty = 0.36, step = 1.35, clear = 0.55, max = 3.3, off = { LegBL = 0, LegBR = 0.12, LegFL = 0.44, LegFR = 0.58, LegML = 0.7, LegMR = 0.82 } },
+	trot = { duty = 0.42, step = 1.05, clear = 0.42, max = 2.9, off = { LegFL = 0, LegBR = 0.03, LegFR = 0.5, LegBL = 0.53, LegML = 0.5, LegMR = 0 } },
+	walk = { duty = 0.55, step = 0.95, clear = 0.3, max = 2.1, off = { LegBL = 0, LegFL = 0.27, LegBR = 0.5, LegFR = 0.77, LegML = 0.63, LegMR = 0.13 } },
+	biped = { duty = 0.4, step = 1.2, clear = 0.42, max = 2.8, off = { LegL = 0, LegR = 0.5, LegBL = 0, LegBR = 0.5 } },
+	ape = { duty = 0.38, step = 1.15, clear = 0.4, max = 2.2, off = { ArmL = 0, ArmR = 0.13, LegL = 0.46, LegR = 0.58 } },
+	hop = { duty = 0.42, step = 1.5, clear = 0.35, max = 2.3, off = { LegBL = 0, LegBR = 0.02, LegL = 0, LegR = 0.02 } },
+}
+
+local function ease(u: number): number
+	u = clamp(u, 0, 1)
+	return u * u * (3 - 2 * u)
+end
+
+-- Плавный холм: 0 на концах, 1 посередине, r это доля на подъём и спад.
+local function hill(u: number, r: number): number
+	return ease(min(u, 1 - u) / r)
+end
+
+local function angleOf(v: Vector3): number
+	return math.atan2(v.Z, v.Y)
+end
+
+-- Раскладывает кости по видам, собирает ноги с размерами для сгибания и заводит пружины.
+local function sort(rig: any): any
+	local kind: { [string]: { Part } } = { Other = {} }
+	local nodes = rig.nodes
+	for _, name in KNOWN do
+		kind[name] = {}
+	end
+	local child: { [number]: number } = {}
+	for i, node in nodes do
+		if node.parent and not child[node.parent] then
+			child[node.parent] = i
+		end
+	end
+	local many = false
+	for i, node in nodes do
+		local head = string.match(node.name, "^%u%l+") or node.name
 		local depth, up = 0, node.parent
-		local head = string.match(node.name, "^%a%l+") or node.name
-		while up and string.sub(rig.nodes[up].name, 1, #head) == head do
+		while up and (string.match(nodes[up].name, "^%u%l+") or "") == head do
 			depth += 1
-			up = rig.nodes[up].parent
+			up = nodes[up].parent
 		end
-		local side = if string.match(node.name, "L%d*$") then 1 elseif string.match(node.name, "R%d*$") then -1 else 0
-		if head == "Tail" then
-			table.insert(tails, { name = node.name, depth = depth, side = side, id = i })
-		elseif head == "Wing" then
-			table.insert(wings, { name = node.name, depth = depth, side = side })
-		elseif not ({ Body = 1, Chest = 1, Neck = 1, Head = 1, Jaw = 1, Ear = 1, Leg = 1 } :: any)[head] then
-			table.insert(extra, { name = node.name, depth = depth, side = side, id = i })
+		local letter, side, seg = string.match(node.name, "^%u%l+(%u?)([LR])(%d*)$")
+		local dir = if child[i] then nodes[child[i]].home - node.home elseif node.parent then node.home - nodes[node.parent].home else Vector3.yAxis
+		if dir.Magnitude < 0.05 then
+			dir = Vector3.yAxis
+		end
+		local part: Part = { name = node.name, i = i, depth = depth, side = if side == "L" then -1 elseif side == "R" then 1 else 0, seg = tonumber(seg) or 1, row = ROW[tostring(letter or "")] or 0, dir = dir }
+		if head ~= "Horn" then -- рога жёсткие
+			table.insert(kind[head] or kind.Other, part)
+		end
+		if head == "Leg" and letter == "A" then
+			many = true
 		end
 	end
-	return { tails = tails, wings = wings, extra = extra }
-end
 
--- Нога: ph фаза шага, amp размах, bend сгиб в колене при переносе.
-local function leg(pose: Pose, name: string, hind: boolean, ph: number, amp: number, bend: number)
-	local s, fly = sin(ph), max(0, cos(ph))
-	local push = max(0, -s)
-	if hind then
-		pose[name .. "1"] = { amp * s + 0.12 * fly }
-		pose[name .. "2"] = { -bend * fly + 0.25 * push }
-		pose[name .. "3"] = { bend * 0.85 * fly - 0.45 * push }
-	else
-		pose[name .. "1"] = { amp * s + 0.3 * bend * fly }
-		pose[name .. "2"] = { -bend * 1.15 * fly }
-		pose[name .. "3"] = { -bend * 0.8 * fly + 0.4 * push }
-	end
-end
-
-local function stand(pose: Pose, front: number, hind: number, bend: number)
-	for _, side in { "L", "R" } do
-		pose["LegF" .. side .. "1"], pose["LegF" .. side .. "2"], pose["LegF" .. side .. "3"] = { front }, { -bend }, { bend - front }
-		pose["LegB" .. side .. "1"], pose["LegB" .. side .. "2"], pose["LegB" .. side .. "3"] = { hind }, { -bend }, { bend - hind }
-	end
-end
-
--- Возвращает позу и смещение корпуса: подъём в долях роста, наклон, крен.
-function Beast.pose(rig: Rig.Rig, mood: string, t: number, phase: number, seed: number, mode: number): (Pose, number, number, number)
-	local pose: Pose = {}
-	local a = rig.anim
-	if not a.kind then
-		a.kind = prepare(rig)
-	end
-	local gait = GAIT[rig.id] or "gallop"
-	local lift, pitch, roll = 0, 0, 0
-	local s, c = sin(phase), cos(phase)
-	local breath = sin(t * 2 + seed)
-	local fast = mood == "run" or mood == "panic"
-	local neck, head, look, jaw, ears = 0, 0, 0, 0, 0
-
-	if fast then
-		local k = if mood == "panic" then 1.15 else 1
-		if gait == "bird" then
-			lift = 0.16 + 0.07 * sin(phase * 0.5)
-			pitch = -0.06
-			for _, side in { "L", "R" } do
-				pose["Leg" .. side .. "1"], pose["Leg" .. side .. "2"], pose["Leg" .. side .. "3"] = { -0.9 }, { 0.5 }, { -0.7 }
-				pose["LegF" .. side .. "1"], pose["LegF" .. side .. "2"] = { -0.9 }, { 0.5 }
-				pose["LegB" .. side .. "1"], pose["LegB" .. side .. "2"] = { -0.9 }, { 0.5 }
+	local gait = GAIT[rig.gait or "gallop"]
+	local legs: { Leg } = {}
+	if not many then
+		for _, group in { kind.Leg, kind.Arm } do
+			for _, x in group do
+				local root = string.sub(x.name, 1, -2)
+				local second = rig.index[root .. "2"]
+				if x.seg == 1 and second and string.sub(x.name, -1) == "1" then
+					local h, k = nodes[x.i].home, nodes[second].home
+					local third = rig.index[root .. "3"]
+					local a = if third then nodes[third].home else Vector3.new(k.X, k.Y * 0.15, k.Z)
+					local v1, v2 = k - h, a - k
+					local f1, f2 = angleOf(v1), angleOf(v2)
+					local bend = v1.Y * v2.Z - v1.Z * v2.Y
+					local front = string.sub(root, 4, 4) == "F"
+					local arm = group == kind.Arm
+					table.insert(legs, {
+						name = root, parent = nodes[x.i].parent, bones = { x.name, root .. "2", if third then root .. "3" else "" }, h = h, a = a,
+						l1 = Vector2.new(v1.Y, v1.Z).Magnitude, l2 = Vector2.new(v2.Y, v2.Z).Magnitude, f1 = f1, f2 = f2,
+						bend = if abs(bend) > 0.02 then math.sign(bend) elseif front then 1 else -1,
+						-- high: копытный с высоким скакательным суставом, вся голень ниже сустава качается как рычаг.
+						high = clamp((a.Y / h.Y - 0.2) / 0.15, 0, 1), len = max(0.3, h.Y - a.Y * (1 - clamp((a.Y / h.Y - 0.2) / 0.15, 0, 1))), side = x.side, off = if gait then gait.off[root] or 0 else 0, front = front or arm,
+						-- Стоит ли конечность на земле: руки прямоходящих и поджатые лапки не участвуют в шаге.
+						down = (a.Y < h.Y * 0.62) and (not arm or rig.gait == "ape") and not (front and rig.gait == "hop"),
+					})
+				end
 			end
-		elseif gait == "walk" then
-			lift, pitch, roll = abs(s) * 0.03, c * 0.035, s * 0.05
-			leg(pose, "LegFL", false, phase, 0.5 * k, 0.55)
-			leg(pose, "LegFR", false, phase + pi, 0.5 * k, 0.55)
-			leg(pose, "LegBL", true, phase + pi * 0.75, 0.45 * k, 0.5)
-			leg(pose, "LegBR", true, phase + pi * 1.75, 0.45 * k, 0.5)
-			pose.Chest = { -c * 0.04, s * 0.05, -s * 0.05 }
-			neck, head = s * 0.05, -s * 0.07
-		elseif gait == "trot" then
-			lift, pitch, roll = abs(s) * 0.045, c * 0.03, s * 0.03
-			leg(pose, "LegFL", false, phase, 0.65 * k, 0.8)
-			leg(pose, "LegFR", false, phase + pi, 0.65 * k, 0.8)
-			leg(pose, "LegBL", true, phase + pi, 0.6 * k, 0.8)
-			leg(pose, "LegBR", true, phase, 0.6 * k, 0.8)
-			pose.Chest = { 0, s * 0.07, -s * 0.05 }
-			neck, head = 0.06 * sin(phase * 2), -0.05 * sin(phase * 2 + 0.6)
-		else
-			-- Галоп: зад толкает, спина складывается и распрямляется, есть фаза полёта.
-			lift = max(0, sin(phase + 0.5)) * 0.1
-			pitch = c * 0.11
-			leg(pose, "LegFL", false, phase, 0.85 * k, 1.15)
-			leg(pose, "LegFR", false, phase - 0.55, 0.85 * k, 1.15)
-			leg(pose, "LegBL", true, phase + pi * 0.95, 0.85 * k, 1.05)
-			leg(pose, "LegBR", true, phase + pi * 0.95 - 0.4, 0.85 * k, 1.05)
-			pose.Chest = { -0.17 * c }
-			neck, head = -0.12 + 0.12 * c, 0.1 - 0.05 * c
 		end
-		jaw = -0.2 - 0.08 * s
-		ears = -0.35 + 0.12 * s
+	end
+
+	-- Пружины: частота, затухание, сила инерции.
+	local big = max(0.75, rig.height / 7) ^ -0.4
+	local soft: { any } = {}
+	local function spring(list: { Part }, w: number, z: number, g: number, from: number?)
+		for _, x in list do
+			if x.depth >= (from or 0) then
+				table.insert(soft, { p = x, w = w * big / (1 + 0.16 * x.depth), z = z, g = g, x = { 0, 0, 0 }, v = { 0, 0, 0 }, up = nil })
+			end
+		end
+	end
+	spring(kind.Neck, 19, 0.6, 0.1)
+	spring(kind.Head, 18, 0.5, 0.12)
+	spring(kind.Jaw, 26, 0.45, 0.25)
+	spring(kind.Ear, 21, 0.24, 0.5)
+	spring(kind.Tail, 13, 0.27, 0.42)
+	spring(kind.Spine, 24, 0.7, 0.05)
+	spring(kind.Tent, 10, 0.4, 0.35)
+	spring(kind.Fin, 15, 0.4, 0.25)
+	spring(kind.Wing, 24, 0.55, 0.06, 1)
+	spring(kind.Other, 12, 0.26, 0.45)
+	local at: { [number]: any } = {}
+	for _, s in soft do
+		at[s.p.i] = s
+	end
+	for _, s in soft do
+		local up = nodes[s.p.i].parent
+		s.up = up and at[up]
+	end
+	local eyes = {}
+	for _, part in rig.model:GetDescendants() do
+		if part:IsA("MeshPart") and part.Name == "GlowEye" then
+			table.insert(eyes, part)
+		end
+	end
+	local tilt = 0
+	if #kind.Chest > 0 and #kind.Neck > 0 then
+		local spine = nodes[kind.Neck[1].i].home - nodes[1].home
+		tilt = clamp(math.atan2(spine.Y, -spine.Z) - 0.25, 0, 1.1)
+	end
+	return { tilt = tilt, kind = kind, legs = legs, soft = soft, many = many, gait = gait, eyes = eyes }
+end
+
+-- Жесты в покое. u от 0 до 1, o это общая поза кадра, foot смещения стоп в длинах ноги.
+type Gesture = { time: number, need: ((any, any) -> boolean)?, run: (any, number, { [string]: { number } }, number) -> () }
+local GESTURE: { [string]: Gesture } = {
+	look = { time = 2.4, run = function(o, u, _, dir)
+		-- Быстрый взгляд в сторону, задержка, взгляд в другую.
+		local side = if u < 0.12 then 0 elseif u < 0.5 then dir elseif u < 0.88 then -dir * 0.7 else 0
+		o.look += side * 0.75
+		o.chestY += side * 0.1
+		o.tilt += side * 0.12
+		o.ears += 0.15
+	end },
+	shake = { time = 1.25, run = function(o, u, _, dir)
+		-- Встряхивается: волна идёт от головы к хвосту.
+		local head, body = hill(clamp(u * 1.5, 0, 1), 0.35), hill(clamp(u * 1.5 - 0.4, 0, 1), 0.35)
+		o.tilt += dir * 0.55 * head * sin(u * 62)
+		o.look += dir * 0.3 * head * sin(u * 62 + 0.8)
+		o.roll += dir * 0.13 * body * sin(u * 62 - 1.2)
+		o.neck -= 0.2 * head
+		o.lift -= 0.02 * body
+		o.blink = head > 0.3
+	end },
+	stretch = { time = 2.8, need = function(b, rig) return #b.legs >= 4 and rig.gait ~= "ape" end, run = function(o, u, foot)
+		-- Потягушки: припал на передние, зевнул, потом вытянулся вперёд.
+		local bow, lean = hill(clamp(u / 0.62, 0, 1), 0.4), hill(clamp((u - 0.55) / 0.45, 0, 1), 0.4)
+		o.pitch -= 0.26 * bow - 0.07 * lean
+		o.lift -= 0.05 * bow
+		o.slide += 0.1 * bow - 0.12 * lean
+		o.neck += 0.35 * bow
+		o.head += 0.25 * bow - 0.1 * lean
+		o.jaw -= 0.75 * hill(clamp((u - 0.12) / 0.45, 0, 1), 0.35)
+		o.tail -= 0.35 * bow
+		o.ears -= 0.35 * bow
+		o.blink = bow > 0.6
+		for _, k in { "LegFL", "LegFR" } do
+			if foot[k] then
+				foot[k][2] -= 0.42 * bow
+			end
+		end
+	end },
+	paw = { time = 1.9, need = function(b) return #b.legs >= 4 end, run = function(o, u, foot, dir)
+		-- Роет землю лапой два раза.
+		local f = foot[if dir < 0 then "LegFL" else "LegFR"] or foot[if dir < 0 then "ArmL" else "ArmR"]
+		local on = hill(u, 0.15)
+		if f then
+			local c = (u * 2.4) % 1
+			f[1] += on * 0.4 * max(0, sin(c * TAU)) ^ 0.7
+			f[2] += on * (-0.42 * cos(c * TAU - 0.9) - 0.12)
+			f[3] -= on * 0.6 * max(0, sin(c * TAU))
+		end
+		o.neck -= 0.25 * on
+		o.head -= 0.12 * on
+		o.look -= dir * 0.12 * on
+		o.shift -= dir * 0.03 * on
+		o.roll -= dir * 0.03 * on
+	end },
+	roar = { time = 2.3, run = function(o, u, foot)
+		-- Набрал воздуха, откинулся и рявкнул вверх, в конце тряхнул головой.
+		local draw, cry = hill(clamp(u / 0.3, 0, 1), 0.5), hill(clamp((u - 0.2) / 0.68, 0, 1), 0.2)
+		o.neck += -0.32 * draw + 0.34 * cry
+		o.head += -0.2 * draw + 0.36 * cry + 0.035 * sin(u * 170) * cry
+		o.jaw -= 0.95 * cry
+		o.chest += 0.05 * draw + 0.07 * cry
+		o.pitch += -0.05 * draw + 0.11 * cry
+		o.lift -= 0.03 * draw + 0.012 * cry
+		o.ears -= 0.6 * cry
+		o.spread += 0.9 * cry
+		o.arms += 1.1 * cry
+		o.tail += 0.2 * cry
+		o.flash = cry
+		o.look += 0.18 * cry * sin(u * 11)
+		o.tilt += 0.3 * hill(clamp((u - 0.84) / 0.16, 0, 1), 0.4) * sin(u * 90)
+	end },
+	sniff = { time = 2.0, run = function(o, u)
+		local on = hill(u, 0.25)
+		o.neck -= 0.42 * on
+		o.head -= (0.08 + 0.05 * sin(u * 75)) * on
+		o.look += 0.35 * on * sin(u * 7)
+		o.ears += 0.25 * on
+		o.lift -= 0.015 * on
+	end },
+	leap = { time = 1.0, need = function(b, rig) return rig.height < 8.5 and #b.legs > 0 end, run = function(o, u, foot)
+		-- Присел, прыгнул, спружинил.
+		local squat, fly, land = hill(clamp(u / 0.32, 0, 1), 0.5), clamp((u - 0.28) / 0.42, 0, 1), hill(clamp((u - 0.7) / 0.3, 0, 1), 0.3)
+		local h = 4 * fly * (1 - fly)
+		o.lift += 0.3 * h - 0.09 * squat - 0.08 * land
+		o.pitch += 0.16 * cos(fly * pi) * (if h > 0 then 1 else 0) - 0.05 * land
+		o.air = h
+		o.jaw -= 0.4 * h
+		for _, f in foot do
+			f[1] += 0.22 * h
+		end
+	end },
+	flare = { time = 2.0, need = function(b) return #b.kind.Wing > 0 end, run = function(o, u)
+		-- Расправил крылья и дважды сильно взмахнул.
+		local on = hill(u, 0.2)
+		o.spread += on
+		o.beat += 0.75 * on * sin(clamp((u - 0.15) / 0.7, 0, 1) * TAU * 2 - pi / 2)
+		o.neck += 0.18 * on
+		o.pitch += 0.07 * on
+		o.lift += 0.03 * on * sin(clamp((u - 0.15) / 0.7, 0, 1) * TAU * 2 + 0.6)
+		o.jaw -= 0.25 * on
+	end },
+	barrel = { time = 1.3, need = function(b, rig) return rig.gait == "fly" and #b.kind.Tent == 0 and rig.height < 11 end, run = function(o, u, _, dir)
+		-- Бочка в воздухе.
+		o.roll += dir * TAU * ease(u)
+		o.lift += 0.16 * hill(u, 0.5) - 0.06 * hill(clamp(u / 0.3, 0, 1), 0.5)
+		o.beat += 0.5 * sin(u * TAU * 2)
+	end },
+	swoop = { time = 2.6, need = function(_, rig) return rig.gait == "fly" end, run = function(o, u, _, dir)
+		-- Нырок с разворотом корпуса и набор высоты.
+		o.lift -= 0.13 * sin(u * TAU) * hill(u, 0.2)
+		o.pitch -= 0.3 * cos(u * TAU) * hill(u, 0.25)
+		o.roll += dir * 0.3 * hill(u, 0.4)
+		o.look += dir * 0.35 * hill(u, 0.4)
+	end },
+	snap = { time = 0.9, run = function(o, u)
+		-- Клацнул зубами: выпад и щелчок.
+		local out = hill(clamp(u / 0.7, 0, 1), 0.3)
+		o.neck -= 0.16 * out
+		o.slide -= 0.05 * out
+		o.jaw -= 0.8 * hill(clamp(u / 0.45, 0, 1), 0.3)
+		o.pitch -= 0.04 * out
+	end },
+}
+local NAMES = { "look", "look", "shake", "stretch", "paw", "roar", "sniff", "leap", "flare", "barrel", "swoop", "snap" }
+
+-- Пробег одной ноги: u доля цикла. Возвращает подъём и вынос стопы в длинах ноги и её наклон.
+local function stride(g: Gait, u: number, front: boolean): (number, number, number)
+	local half = g.step / 2
+	if u < g.duty then
+		local q = u / g.duty
+		local toe = max(0, (q - 0.65) / 0.35) ^ 1.6
+		return 0.1 * toe, -half + g.step * q, -0.75 * toe
+	end
+	local q = (u - g.duty) / (1 - g.duty)
+	local e = ease(q)
+	-- Сначала подгиб, затем вынос вперёд с запасом и опускание на землю.
+	local y = g.clear * (if front then 1.1 else 1) * sin(pi * q ^ 0.72) + 0.1 * (1 - q) ^ 3
+	local z = half - g.step * e - 0.12 * g.step * max(0, sin(pi * q * 1.25 - 0.8)) * q
+	local tilt = if q < 0.35 then -0.75 - 0.6 * ease(q / 0.35) elseif q < 0.85 then -1.35 + 1.65 * ease((q - 0.35) / 0.5) else 0.3 * (1 - ease((q - 0.85) / 0.15))
+	return y, z, tilt
+end
+
+local ZERO = { 0, 0, 0 }
+
+function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: number)
+	local a = rig.anim
+	local b = a.b
+	if not b then
+		b = sort(rig)
+		a.b = b
+		a.phase, a.seed, a.t, a.mode = math.random(), math.random() * 6, math.random() * 20, math.random(0, 9)
+		a.next, a.blink, a.last, a.diff, a.fade, a.mood = a.t + 1 + math.random() * 3, a.t + math.random() * 4, {}, {}, 0, mood
+		a.bob, a.bobV, a.lean, a.speed = 0, 0, 0, speed
+	end
+	dt = min(dt, 0.05)
+	a.t += dt
+	local t, seed = a.t, a.seed
+	local kind, legs = b.kind, b.legs
+	local gaitName = rig.gait or "gallop"
+	local gait = b.gait :: Gait?
+	local h = rig.height
+	local heavy = clamp(h / 8, 0.7, 2)
+	local float = gaitName == "fly" or gaitName == "bird"
+	local fast = mood == "run" or mood == "panic" or mood == "trip"
+
+	-- Движение корня: поворот, ускорения. От них живут пружины и крен.
+	local pos, look = at.Position, at.LookVector
+	local yaw = math.atan2(-look.X, -look.Z)
+	local turn, accel, vy = 0, Vector3.zero, 0
+	if a.pos and dt > 0 then
+		turn = clamp(((yaw - a.yaw + pi) % TAU - pi) / dt, -6, 6)
+		local vel = (pos - a.pos) / dt
+		if vel.Magnitude > 400 then
+			vel = a.vel or Vector3.zero
+		end
+		vy = vel.Y
+		a.vel = a.vel or vel
+		local smooth = a.vel:Lerp(vel, 1 - exp(-dt * 14))
+		accel = at:VectorToObjectSpace((smooth - a.vel) / dt)
+		a.vel = smooth
+	end
+	a.pos, a.yaw = pos, yaw
+	a.turn = (a.turn or 0) + (turn - (a.turn or 0)) * (1 - exp(-dt * 10))
+	a.speed += (speed - a.speed) * (1 - exp(-dt * 6))
+
+	-- Общая поза кадра.
+	local o: any = {
+		lift = 0, pitch = 0, roll = 0, slide = 0, shift = 0, chest = 0, chestY = 0, chestZ = 0, neck = 0, head = 0, look = 0, tilt = 0,
+		jaw = 0, ears = 0, tail = 0, spread = 0, beat = 0, arms = 0, air = 0, flash = 0, blink = false,
+	}
+	local pose: Bones = {}
+	local foot: { [string]: { number } } = {}
+	local grip = 1 -- 1: стопы на земле, 0: лапы висят вместе с корпусом
+	local rate = 1.4
+	if gait then
+		-- Частота шага из скорости и длины ноги: крупные шагают реже.
+		local len = if legs[1] then legs[1].len else h * 0.4
+		rate = clamp(speed * gait.duty / (gait.step * len), 1.5, gait.max * clamp(1.25 - 0.18 * heavy, 0.75, 1.15))
+	else
+		rate = clamp(speed / (h * 2.2 + 12), 1.1, 2.4)
+	end
+	if mood == "trip" then
+		rate *= 1.35
+	end
+	local before = a.phase
+	a.phase = (a.phase + dt * rate) % 1
+	local p = a.phase
+	local w = p * TAU
+	for _, l in legs do
+		foot[l.name] = { 0, 0, 0 }
+	end
+
+	local breath = sin(t * 2.1 / heavy ^ 0.5 + seed)
+	if fast then
+		local k = if mood == "panic" then 1.12 else 1
+		if gait and gaitName ~= "bird" then
+			for _, l in legs do
+				if l.down then
+					local u = (p - l.off) % 1
+					local y, z, r = stride(gait, u, l.front)
+					foot[l.name] = { y, z * k, r }
+					-- Касание земли: корпус проседает под весом, летит снег.
+					if ((before - l.off) % 1) > u and mood ~= "trip" then
+						a.bobV -= (0.5 + 0.35 * heavy) * (if gaitName == "walk" or gaitName == "ape" then 1.5 else 0.8)
+						local onStep = a.onStep :: any
+						if onStep then
+							onStep((at * CFrame.new(l.a.X, 0.2, l.a.Z - gait.step * 0.5 * l.len)).Position :: any, heavy)
+						end
+					end
+				end
+			end
+		end
+		if gaitName == "gallop" then
+			local gather = 0.5 - 0.5 * cos(w - 2.8)
+			o.lift = 0.1 * gather ^ 1.4 - 0.035
+			o.pitch = 0.125 * sin(w)
+			o.chest = -0.2 * cos(w)
+			o.neck = -0.1 - 0.12 * sin(w - 0.35) + 0.1 * cos(w)
+			o.head = 0.08 - 0.1 * sin(w - 0.7) + 0.06 * cos(w)
+			o.slide = -0.05 * sin(w + 0.7)
+			o.tail = -0.12 - 0.1 * cos(w - 0.9)
+		elseif gaitName == "trot" then
+			o.lift = 0.06 * abs(sin(w - 0.55)) ^ 0.8 - 0.025
+			o.pitch = 0.03 * sin(w * 2 + 0.4)
+			o.roll = 0.035 * sin(w)
+			o.chestY, o.chestZ = 0.09 * sin(w), -0.05 * sin(w)
+			o.neck, o.head = 0.05 * sin(w * 2 - 0.5), -0.06 * sin(w * 2 - 1)
+			o.look = -0.06 * sin(w)
+		elseif gaitName == "walk" then
+			o.lift = 0.022 * sin(w * 2 - 0.8) - 0.012
+			o.pitch = 0.03 * sin(w * 2 + 0.6)
+			o.roll = 0.055 * sin(w + 0.4)
+			o.shift = -0.02 * sin(w + 0.4)
+			o.chestY, o.chestZ = 0.07 * sin(w), -0.04 * sin(w)
+			o.neck, o.head = 0.09 * sin(w * 2 - 0.7), -0.07 * sin(w * 2 - 1.2)
+			o.look, o.tilt = -0.08 * sin(w), -0.05 * sin(w)
+		elseif gaitName == "biped" then
+			o.lift = 0.05 * abs(sin(w - 0.7)) ^ 0.8 - 0.03
+			o.pitch = -0.13 + 0.03 * sin(w * 2)
+			o.roll = -0.04 * sin(w + 0.3)
+			o.chestY, o.chestZ = 0.14 * sin(w), 0.03 * sin(w)
+			o.neck, o.head = 0.07 + 0.08 * sin(w * 2 - 0.6), 0.05 - 0.07 * sin(w * 2 - 1.1)
+			o.look = -0.1 * sin(w)
+			pose.ArmL1, pose.ArmR1 = { 0.25 - 0.55 * sin(w) }, { 0.25 + 0.55 * sin(w) }
+			pose.ArmL2, pose.ArmR2 = { 0.4 - 0.25 * sin(w - 0.5) }, { 0.4 + 0.25 * sin(w - 0.5) }
+		elseif gaitName == "ape" then
+			o.lift = 0.07 * (0.5 - 0.5 * cos(w - 2.9)) - 0.02
+			o.pitch = 0.17 * sin(w + 2.7)
+			o.chest = 0.14 * cos(w)
+			o.neck, o.head = -0.1 * sin(w + 2.5), -0.08 * sin(w + 2.1)
+			o.roll = 0.03 * sin(w)
+		elseif gaitName == "hop" then
+			-- Толчок, полёт по дуге, приземление на задние.
+			local d = (gait :: Gait).duty
+			local fly = clamp((p - d * 0.75) / (1 - d * 0.75), 0, 1)
+			local up = 4 * fly * (1 - fly)
+			local squat = if p < d then hill(p / d, 0.45) else 0
+			o.lift = 0.42 * up - 0.13 * squat
+			o.pitch = if fly > 0 then 0.32 * cos(fly * pi) else -0.32 + 0.64 * ease(p / (d * 0.75))
+			o.neck, o.head = -o.pitch * 0.35, -o.pitch * 0.4
+			o.air = up
+			o.ears = -0.7 * (1 - fly) * up + 0.25 * squat
+			o.tail = 0.4 * cos(fly * pi) * up
+			for _, l in legs do
+				if not l.down then
+					foot[l.name] = { 0.3 + 0.2 * up, -0.25 * up + 0.1, -0.4 }
+				elseif p > d then
+					foot[l.name][1] += 0.25 * up
+				end
+			end
+			for _, s in { "L", "R" } do
+				pose["Arm" .. s .. "1"], pose["Arm" .. s .. "2"] = { 0.5 * up - 0.2 }, { 0.5 * up }
+			end
+		elseif gaitName == "slither" then
+			o.lift = 0.012 * sin(w * 2)
+			o.look = 0.08 * sin(w)
+		elseif b.many then
+			o.lift = 0.02 * abs(sin(w * 2)) - 0.01
+			o.roll, o.pitch, o.shift = 0.03 * sin(w), 0.02 * cos(w * 2), 0.015 * sin(w)
+			o.look = 0.05 * sin(w + 1)
+		else
+			-- Полёт: рывок вперёд на каждом взмахе.
+			o.lift = 0.15 + 0.055 * sin(w + 2.4)
+			o.pitch = -0.05 - 0.75 * b.tilt + 0.08 * sin(w + 1.2)
+			o.roll = 0.05 * sin(t * 1.3 + seed)
+			o.slide = -0.05 * sin(w + 2)
+			o.neck, o.head = 0.3 * b.tilt - 0.06 * sin(w + 1), -0.05 * sin(w + 0.6)
+			o.tail = 0.45 * b.tilt
+			grip = 0
+			for _, l in legs do
+				foot[l.name] = if l.front then { 0.45, 0.35 + 0.05 * sin(w), -0.9 } else { 0.4, 0.75 + 0.06 * sin(w), -1.1 }
+			end
+		end
+		o.jaw = -0.16 - 0.1 * max(0, sin(w + 0.5))
+		o.ears += -0.32
+		-- На разгоне корпус тянется вперёд.
+		o.pitch -= clamp((speed - a.speed) * 0.006, -0.1, 0.12)
 		if mood == "panic" then
-			look = (if mode % 2 == 0 then 1 else -1) * (0.55 + 0.08 * sin(t * 9))
-			jaw, ears = -0.45, -0.7
+			o.look = (if a.mode % 2 == 0 then 1 else -1) * (0.62 + 0.1 * sin(t * 7)) * (if sin(t * 1.1 + seed) > -0.4 then 1 else -0.2)
+			o.jaw, o.ears = -0.5 - 0.12 * sin(t * 17), -0.75
+			o.tilt = 0.1 * sin(t * 9)
+		elseif mood == "trip" then
+			o.pitch, o.roll, o.neck, o.head = -0.24 + 0.1 * sin(t * 13), 0.16 * sin(t * 11), 0.35, 0.2
+			o.jaw, o.ears, o.lift = -0.6, -0.7, o.lift - 0.06
+			for _, f in foot do
+				f[2] *= 0.7
+			end
 		end
 	elseif mood == "air" then
-		lift, pitch = 0.05, 0.14
-		for _, side in { "L", "R" } do
-			pose["LegF" .. side .. "1"], pose["LegF" .. side .. "2"], pose["LegF" .. side .. "3"] = { 0.95 }, { -0.9 }, { -0.4 }
-			pose["LegB" .. side .. "1"], pose["LegB" .. side .. "2"], pose["LegB" .. side .. "3"] = { -0.75 }, { 0.2 }, { -0.5 }
+		-- Прыжок: вытянулся на взлёте, нос вниз на спуске, лапы готовятся встать.
+		local dive = clamp(vy * 0.011, -0.3, 0.34)
+		grip = 0
+		o.pitch, o.lift = dive, 0.03
+		o.chest = 0.08
+		o.neck, o.head, o.jaw, o.ears = 0.1 - dive * 0.4, -dive * 0.4, -0.5, dive * 2
+		o.tail = -0.1 - dive
+		o.beat = 0.6 * sin(t * 13)
+		o.spread = 1
+		o.arms = 0.9
+		for _, l in legs do
+			local wag = 0.06 * sin(t * 15 + l.side)
+			foot[l.name] = if l.front then { 0.24, -0.5 + wag, 0.35 } else { 0.16, 0.45 - dive * 1.2 + wag, -0.8 }
 		end
-		neck, jaw, ears = 0.12, -0.4, 0.2
-	elseif mood == "joy" or mood == "roar" then
-		-- Рёв: припал назад, вскинул голову, пасть открыта.
-		local w = 0.5 + 0.5 * sin(t * 3.2 + seed)
-		pitch, lift = 0.1 * w, -0.03 * w
-		stand(pose, -0.1 * w, -0.25 * w, 0.25 * w)
-		neck, head = 0.3 * w, 0.32 * w + 0.03 * sin(t * 40) * w
-		jaw, ears = -0.75 * w, -0.5 * w
-		look = 0.25 * sin(t * 1.3 + seed)
+	elseif mood == "joy" then
+		-- Радуется: пружинит на месте, рявкает, машет всем, чем можно.
+		local j = (t * 1.7 / heavy ^ 0.3 + seed) % 1
+		local up = if j < 0.55 then 4 * (j / 0.55) * (1 - j / 0.55) else 0
+		local squat = if j >= 0.55 then hill((j - 0.55) / 0.45, 0.5) else 0
+		o.lift = 0.15 * up - 0.07 * squat + (if float then 0.1 else 0)
+		o.pitch = 0.1 * cos(j * TAU) + 0.03
+		o.neck, o.head, o.jaw = 0.18, 0.12 + 0.12 * sin(j * TAU), -0.5 - 0.2 * up
+		o.look, o.tilt = 0.3 * sin(t * 2.2), 0.18 * sin(t * 2.2 + 1)
+		o.tail, o.ears = -0.25, -0.3 * up
+		o.spread, o.beat, o.arms = 0.8, 0.5 * sin(j * TAU - 0.5), 0.9 + 0.3 * sin(j * TAU)
+		o.air, o.flash = up, up * 0.6
+		for _, l in legs do
+			foot[l.name] = { (if l.front then 0.35 else 0.2) * up, (if l.front then -0.12 else 0.1) * up, -0.5 * up }
+		end
+	elseif mood == "roar" or mood == "grab" then
+		GESTURE.roar.run(o, 0.25 + 0.3 * (0.5 + 0.5 * sin(t * 1.9 + seed)), foot, 1)
 	elseif mood == "sleep" then
-		lift = -0.22
-		stand(pose, 1.2, 0.9, 1.9)
-		neck, head, look, ears = -0.6 + breath * 0.02, -0.1, 0.35, -0.3
-	elseif mood == "trip" then
-		pitch, roll = -0.22, sin(t * 20) * 0.12
-		leg(pose, "LegFL", false, t * 22, 0.9, 1)
-		leg(pose, "LegFR", false, t * 22 + pi, 0.9, 1)
-		leg(pose, "LegBL", true, t * 22 + pi, 0.7, 0.8)
-		leg(pose, "LegBR", true, t * 22, 0.7, 0.8)
-		neck, head, jaw, ears = -0.3, 0.3, -0.5, -0.6
-	else
-		-- Покой: дышит грудью, переносит вес, осматривается, иногда дёргает ухом.
-		local weight = sin(t * 0.6 + seed)
-		lift = breath * 0.006
-		roll = weight * 0.015
-		pose.Chest = { breath * 0.02, weight * 0.03, 0 }
-		local q = sin(t * 0.42 + seed * 2)
-		look = if abs(q) > 0.45 then (q - 0.45 * math.sign(q)) * 0.9 else 0
-		neck, head = breath * 0.03 + 0.04 * weight, -breath * 0.02
-		jaw = -0.03 - 0.03 * breath
-		ears = if (t * 0.6 + seed) % 3 < 0.14 then -0.45 else 0.04 * breath
-	end
-
-	pose.Neck = { neck, look * 0.55, 0 }
-	pose.Head = { head - pitch * 0.5, look * 0.6, roll * -0.6 }
-	pose.Jaw = { jaw }
-	pose.EarL, pose.EarR = { ears, 0, 0.1 * abs(ears) }, { ears * (if fast then 1 else 0.3), 0, -0.1 * abs(ears) }
-
-	-- Хвосты: волна бежит от корня к кончику, соседние хвосты чуть отстают.
-	local speed, wide = if fast then 8 else 2.1, if fast then 0.16 else 0.12
-	for _, x in a.kind.tails :: { Tail } do
-		local lag = x.depth * 0.85 + x.id * 0.37
-		pose[x.name] = { sin(t * speed * 0.8 - lag + seed) * wide * 0.7 + (if fast then 0.12 else 0), sin(t * speed * 0.55 - lag) * wide * (1 + 0.4 * x.depth), 0 }
-	end
-	-- Крылья: взмах от плеча, концы догоняют.
-	for _, x in a.kind.wings do
-		local rate, amp = 1.7, 0.07
-		if mood == "air" then
-			rate, amp = 13, 0.55
-		elseif fast then
-			rate, amp = if gait == "bird" then 9 else 7, if gait == "bird" then 0.5 else 0.38
-		elseif mood == "joy" or mood == "roar" then
-			rate, amp = 5, 0.4
+		if not float and gaitName ~= "slither" and #legs > 0 then
+			o.lift = -0.62 * legs[1].len / h
 		end
-		local w = sin(t * rate - x.depth * 0.8 + seed) * amp * (if x.depth == 0 then 1 else 0.6)
-		pose[x.name] = { 0, 0, w * x.side }
+		o.lift += 0.012 * breath
+		o.chest = 0.025 * breath
+		o.neck, o.head, o.look, o.ears, o.tail = -0.5 + 0.03 * breath, -0.12, 0.3, -0.3, 0.15
+		o.blink = true
+	else
+		-- Покой: дыхание, перенос веса с лапы на лапу, жесты.
+		local weight = sin(t * 0.55 + seed) + 0.35 * sin(t * 0.23 + seed * 3)
+		o.lift = if float then 0.09 + 0.04 * sin(t * 1.5 + seed) else 0.006 * breath - 0.004 * abs(weight)
+		o.pitch = if float then 0.035 * sin(t * 1.1 + seed) else 0.006 * breath
+		o.roll, o.shift = 0.016 * weight, 0.018 * weight
+		o.chest, o.chestY = 0.022 * breath, 0.035 * weight
+		o.neck, o.head = 0.035 * breath + 0.03 * weight, -0.03 * breath
+		o.look, o.tilt = 0.1 * sin(t * 0.37 + seed), 0.03 * weight
+		o.jaw = -0.03 - 0.03 * breath
+		o.tail = 0.05 * breath
+		if float then
+			o.beat, grip = 0.5 * sin(t * 4.2 / heavy ^ 0.5 + seed), if gaitName == "fly" then 0 else 1
+			if gaitName == "bird" then
+				o.lift, o.beat = 0.006 * breath, 0.05 * breath
+			end
+		end
+		if t > a.next then
+			-- Следующий жест: любой из тех, что умеет это тело.
+			local g = GESTURE[a.want or ""]
+			if not g then
+				for _ = 1, 12 do
+					local name = NAMES[math.random(#NAMES)]
+					local need = GESTURE[name].need
+					if name ~= a.did and (not need or need(b, rig)) then
+						a.want = name
+						break
+					end
+				end
+				a.dir = if math.random() < 0.5 then -1 else 1
+				g = GESTURE[a.want]
+			end
+			local time = g.time * heavy ^ 0.35
+			local u = (t - a.next) / time
+			if u < 1 then
+				g.run(o, u, foot, a.dir)
+			else
+				a.did, a.want = a.want, nil
+				a.next = t + 1.2 + math.random() * 3.2
+			end
+		end
 	end
-	-- Прочее (хобот, хохол, плавники): мягкое покачивание с отставанием.
-	for _, x in a.kind.extra :: { Tail } do
-		local lag = x.depth * 0.7
-		pose[x.name] = { sin(t * (if fast then 6 else 1.8) - lag + seed) * (if fast then 0.12 else 0.07), sin(t * (if fast then 4 else 1.2) - lag) * 0.07, 0 }
+
+	-- Крен и взгляд в поворот.
+	o.roll += clamp(a.turn * 0.09, -0.3, 0.3)
+	o.chestY += clamp(a.turn * 0.05, -0.18, 0.18)
+	o.look += clamp(a.turn * 0.12, -0.4, 0.4)
+
+	-- Смена состояния: приземление и рывок с места дают толчок, поза перетекает без рывка.
+	if a.mood ~= mood then
+		if a.mood == "air" then
+			a.bobV -= 3.2 + 0.8 * heavy
+		elseif (mood == "run" or mood == "panic") and a.mood ~= "run" and a.mood ~= "panic" then
+			a.bobV -= 2.2
+		elseif mood == "joy" or mood == "air" then
+			a.bobV += 1.6
+		end
+		a.mood, a.fade, a.fresh = mood, 1, true
+		a.want, a.next = nil, t + 0.8 + math.random() * 2
 	end
-	return pose, lift, pitch, roll
+	a.fade *= exp(-dt * 9)
+
+	-- Отскок корпуса: пружина в долях роста.
+	local bw = 17 / heavy ^ 0.5
+	a.bobV += (-bw * bw * a.bob - 2 * 0.38 * bw * a.bobV) * dt
+	a.bob = clamp(a.bob + a.bobV * dt, -0.16, 0.12)
+
+	local function settle(key: string, now: { number }): { number }
+		if a.fresh then
+			local was = a.last[key] or now
+			a.diff[key] = { was[1] - now[1], was[2] - now[2], was[3] - now[3] }
+		end
+		local d = a.diff[key]
+		local out = if d and a.fade > 0.004 then { now[1] + d[1] * a.fade, now[2] + d[2] * a.fade, now[3] + d[3] * a.fade } else now
+		a.last[key] = out
+		return out
+	end
+	local body = settle("*body", { o.lift, o.pitch, o.roll })
+	local side = settle("*side", { o.slide, o.shift, grip })
+	local chest = settle("*chest", { o.chest, o.chestY, o.chestZ })
+	local lift = body[1] + (if float and grip == 0 then a.bob * 0.4 else a.bob)
+	grip = side[3]
+	pose.Chest = { chest[1] - a.bob * 0.6, chest[2], chest[3] }
+
+	-- Шеи и головы. Когда голов несколько, каждая живёт в своём ритме.
+	for _, x in kind.Neck do
+		local own = x.side * 1.7
+		local n = 1 + x.depth * 0.5
+		pose[x.name] = { o.neck / n + (if x.side ~= 0 then 0.09 * sin(t * 1.5 + own) else 0), o.look * 0.42 / n + (if x.side ~= 0 then 0.13 * sin(t * 1.1 + own) else 0), 0 }
+	end
+	for _, x in kind.Head do
+		local own = x.side * 2.1
+		-- Голова держит горизонт, пока корпус качается под ней.
+		pose[x.name] = { o.head - (body[2] + chest[1]) * 0.55 + (if x.side ~= 0 then 0.08 * sin(t * 2.2 + own) else 0), o.look * 0.62 + (if x.side ~= 0 then 0.18 * sin(t * 0.9 + own) else 0), o.tilt - body[3] * 0.6 }
+	end
+	for _, x in kind.Jaw do
+		pose[x.name] = { o.jaw * (if x.side == 0 then 1 else 0.6 + 0.7 * max(0, sin(t * 1.9 + x.side * 2))) }
+	end
+	local twitch = if (t * 0.7 + seed) % 2.6 < 0.09 then -0.6 else 0
+	for _, x in kind.Ear do
+		pose[x.name] = { o.ears + (if x.side < 0 then twitch else twitch * 0.2), 0, 0.12 * o.ears * x.side }
+	end
+	-- Хвосты: волна бежит от корня к кончику, остальное добавляют пружины.
+	-- На бегу поднятый хвост стелется назад по ветру и хлещет в такт шагу.
+	local tr, tw = if fast then w * 1 else t * 1.5, if fast then 0.17 else 0.13
+	for _, x in kind.Tail do
+		local lag = x.depth * 1.05 + x.side * 0.5 + (x.i % 3) * 0.35
+		local wind = if fast or mood == "air" then clamp(math.atan2(x.dir.Y, max(0.05, x.dir.Z)), -0.6, 1.4) * (if x.depth == 0 then 0.72 else 0.38) else 0
+		pose[x.name] = { wind + o.tail / (1 + x.depth) + tw * (0.7 + 0.4 * x.depth) * sin(tr - lag), tw * (0.8 + 0.5 * x.depth) * sin(t * (if fast then 4.6 else 1.1) - lag + seed), 0 }
+	end
+	-- Змеиное тело: ползущий виляет вбок, летящий идёт волной; к хвосту размах растёт.
+	local flow = if fast then w * 1 else t * 1.7
+	for _, x in kind.Spine do
+		local size = (if fast then 0.2 else 0.09) * (0.65 + 0.12 * x.depth)
+		if gaitName == "slither" then
+			pose[x.name] = { 0, 1.5 * size * sin(flow - x.depth * 0.85), 0 }
+		else
+			pose[x.name] = { size * sin(flow - x.depth * 0.75), 0.6 * size * sin(flow * 0.5 - x.depth * 0.6 + seed), 0 }
+		end
+	end
+	-- Крылья: вниз резко, вверх медленнее и со сложенным локтем, концы догоняют.
+	if #kind.Wing > 0 then
+		local beat, fold = o.beat, 0
+		if fast and float then
+			beat = 0.62 * sin(w + 0.42 * sin(w))
+			fold = 0.5 * max(0, cos(w))
+		elseif fast then
+			beat = 0.2 * sin(w + 0.3) + 0.12
+			fold = 0.4
+		elseif mood == "idle" or mood == "sleep" then
+			fold = (if gaitName == "fly" then 0.12 else 0.42) * (1 - min(1, o.spread))
+		end
+		local arm = settle("*wing", { beat, fold, 0 })
+		for _, x in kind.Wing do
+			local d = 1 / (1 + 0.45 * x.depth)
+			local lag = if float and (fast or gaitName == "fly") then 0.35 * x.depth * cos(if fast then w else t * 4.2 / heavy ^ 0.5 + seed) else 0
+			pose[x.name] = { 0.12 * arm[2] * d, -x.side * arm[2] * (if x.depth == 0 then 0.75 else 0.5), x.side * (arm[1] * d - lag * abs(arm[1]) - 0.12 * arm[2] + 0.03 * breath + 0.12 * o.spread + x.row * 0.12 * sin(w)) }
+		end
+	end
+	local fr = if fast then w else t * 2 + seed
+	for _, x in kind.Fin do
+		local amp = if fast then 0.42 else 0.2
+		pose[x.name] = { 0.3 * amp * cos(fr - x.depth), -x.side * 0.35 * amp * max(0, cos(fr)), x.side * amp * sin(fr + 0.35 * sin(fr) - x.depth * 0.9 - x.row * 0.8) }
+	end
+	-- Щупальца: на рывке собираются назад, потом раскрываются; концы закручиваются.
+	for _, x in kind.Tent do
+		local lag, wide = x.depth * 0.85 + x.i * 1.3, (if fast then 0.16 else 0.11) * (0.5 + 0.5 * x.depth)
+		local jet = if fast then 0.35 * max(0, sin(w)) ^ 2 / (1 + 0.5 * x.depth) else 0
+		local out = Vector3.new(x.dir.X, 0, x.dir.Z)
+		out = if out.Magnitude > 0.01 then out.Unit else Vector3.xAxis
+		pose[x.name] = { wide * sin(t * (if fast then 5 else 1.6) - lag) - out.Z * jet, 0, wide * cos(t * (if fast then 4 else 1.25) - lag) - out.X * jet + 0.35 * o.arms * x.side * wide }
+	end
+	-- Клешни щёлкают, руки прямоходящих поднимаются на рёве.
+	for _, x in kind.Claw do
+		local c = (t * (if fast then 2.6 else 0.5) + x.side * 0.27) % 1
+		pose[x.name] = { 0, x.side * (0.45 * hill(clamp(c / 0.35, 0, 1), 0.3) + 0.4 * o.arms * 0.4), 0 }
+	end
+	for _, x in kind.Arm do
+		if b.many then
+			pose[x.name] = { 0.1 * sin(t * (if fast then 5 else 1.6) - x.depth + x.side) + 0.4 * o.arms / x.seg, 0.12 * cos(t * (if fast then 4 else 1.2) + x.side), 0 }
+		elseif gaitName ~= "ape" or not fast then
+			local cur = pose[x.name] or ZERO
+			pose[x.name] = { cur[1] + (o.arms * 0.9 + 0.04 * breath) / x.seg, cur[2] or 0, x.side * 0.35 * o.arms / x.seg }
+		end
+	end
+	for _, x in kind.Other do
+		local lag = x.depth * 0.75 + x.side
+		pose[x.name] = { (if fast then 0.09 else 0.07) * sin(t * (if fast then 6 else 1.5) - lag + seed) + o.jaw * -0.25 * x.depth, 0.06 * sin(t * (if fast then 4 else 1.1) - lag), 0 }
+	end
+	-- Много ног: волна по рядам, на земле нога идёт ровно, перенос быстрый.
+	if b.many then
+		for _, x in kind.Leg do
+			local u = (p * (if fast then 1.6 else 0) + x.row * 0.28 + (if x.side > 0 then 0.5 else 0)) % 1
+			local swing, up = 0, 0
+			if fast then
+				if u < 0.6 then
+					swing = 1 - 2 * u / 0.6
+				else
+					swing, up = -1 + 2 * ease((u - 0.6) / 0.4), sin(pi * (u - 0.6) / 0.4)
+				end
+			else
+				up = max(0, sin(t * 0.9 + x.row * 1.9 + x.side + seed) - 0.93) * 9 + 0.5 * o.arms * (if x.row == 0 then 1 else 0)
+			end
+			pose[x.name] = if x.seg == 1 then { 0, -x.side * 0.38 * swing, x.side * 0.45 * up } elseif x.seg == 2 then { 0, 0, -x.side * 0.4 * up } else { 0, 0, -x.side * 0.2 * up }
+		end
+	end
+
+	-- Пружины. На кость действует инерция корпуса и рывок кости, к которой она крепится.
+	local push = Vector3.new(clamp(accel.X, -90, 90), clamp(accel.Y, -90, 90) + clamp((-bw * bw * a.bob) * h * 0.5, -60, 60), clamp(accel.Z, -90, 90))
+	local spin = clamp((a.turn - (a.turnWas or a.turn)) / max(dt, 1 / 240), -60, 60)
+	a.turnWas = a.turn
+	local steps = if dt > 0.022 then 2 else 1
+	local sd = dt / steps
+	for _ = 1, steps do
+		for _, s in b.soft do
+			local x = s.p :: Part
+			local goal = pose[x.name] or ZERO
+			local force = x.dir:Cross(-push) / (x.dir:Dot(x.dir) + 0.6) * s.g
+			local ww, zz = s.w * s.w, 2 * s.z * s.w
+			local drag = { force.X, force.Y - spin * s.g, force.Z }
+			local now = {}
+			for i = 1, 3 do
+				local acc = ww * ((goal[i] or 0) - s.x[i]) - zz * s.v[i] + clamp(drag[i], -120, 120)
+				if s.up and s.up.acc and x.depth > 0 then
+					acc -= 0.35 * s.up.acc[i]
+				end
+				now[i] = clamp(acc, -900, 900)
+			end
+			s.acc = now
+			for i = 1, 3 do
+				s.v[i] += now[i] * sd
+				s.x[i] = clamp(s.x[i] + s.v[i] * sd, -1.3, 1.3)
+			end
+		end
+	end
+	for _, s in b.soft do
+		pose[s.p.name] = s.x
+	end
+
+	-- Ноги: стопа держит своё место, пока корпус качается, колено подстраивается.
+	local shift = CFrame.new(side[2] * h, lift * h, side[1] * h) * CFrame.Angles(body[2], 0, body[3])
+	local inverse = shift:Inverse()
+	local nodes = rig.nodes :: any
+	local worlds: { [number]: CFrame } = {}
+	local function world(i: number?): CFrame
+		if not i then
+			return CFrame.identity
+		end
+		local got = worlds[i]
+		if not got then
+			local n = nodes[i]
+			local r = pose[n.name] or ZERO
+			got = world(n.parent) * n.offset * CFrame.fromEulerAnglesYXZ(r[1], r[2] or 0, r[3] or 0)
+			worlds[i] = got
+		end
+		return got
+	end
+	for _, l in legs :: { Leg } do
+		if gaitName ~= "ape" and string.sub(l.name, 1, 3) == "Arm" then
+			continue
+		end
+		local f = settle(l.name, foot[l.name])
+		local lean = f[3] * (1 - 0.35 * l.high) - f[2] * 0.75 * l.high
+		local spot = Vector3.new(l.a.X, f[1] * l.len + l.a.Y * cos(lean), l.a.Z + f[2] * l.len + l.a.Y * sin(lean))
+		local aim = (inverse * spot):Lerp(spot, 1 - (if l.down then grip else 0))
+		local base = world(l.parent)
+		local home = if l.parent then nodes[l.parent].home else Vector3.zero
+		local goal = base:PointToObjectSpace(aim) + home - l.h
+		local dist = clamp(Vector2.new(goal.Y, goal.Z).Magnitude, abs(l.l1 - l.l2) + 0.05, (l.l1 + l.l2) * 0.998)
+		local ang = math.atan2(goal.Z, goal.Y)
+		local c1 = clamp((l.l1 * l.l1 + dist * dist - l.l2 * l.l2) / (2 * l.l1 * dist), -1, 1)
+		local c2 = clamp((l.l2 * l.l2 + dist * dist - l.l1 * l.l1) / (2 * l.l2 * dist), -1, 1)
+		local a1 = (ang - l.bend * math.acos(c1) - l.f1 + pi) % TAU - pi
+		local a2 = (ang + l.bend * math.acos(c2) - l.f2 - a1 + pi) % TAU - pi
+		local out = clamp(math.atan2(goal.X, max(0.2, -goal.Y)) - math.atan2(l.a.X - l.h.X, l.h.Y - l.a.Y), -0.5, 0.5)
+		pose[l.bones[1]], pose[l.bones[2]] = { a1, 0, out }, { a2, 0, 0 }
+		if l.bones[3] ~= "" then
+			local bx = select(1, base:ToOrientation())
+			pose[l.bones[3]] = { clamp(lean - a1 - a2 - (bx + body[2]) * (if l.down then grip else 0), -1.6, 1.6), 0, -out }
+		end
+	end
+	a.fresh = false
+
+	for _, node in rig.nodes do
+		local r = pose[node.name]
+		if r then
+			rig:set(node.name, r[1] or 0, r[2] or 0, r[3] or 0)
+		end
+	end
+	rig:place(at * shift)
+
+	-- Моргание: светящийся глаз гаснет на мгновение, под ним тёмное веко.
+	if t > a.blink + 0.12 then
+		a.blink = t + 1.6 + math.random() * 3.6
+	end
+	local shut = o.blink or t > a.blink
+	if shut ~= a.shut then
+		a.shut = shut
+		for _, eye in b.eyes do
+			eye.Transparency = if shut then 1 else 0
+		end
+	end
+	a.flash = o.flash
 end
 
 return Beast

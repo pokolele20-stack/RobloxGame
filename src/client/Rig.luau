@@ -5,8 +5,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Models = ReplicatedStorage:WaitForChild("Models")
+local Palettes = require(ReplicatedStorage.Shared.Palettes) :: { [string]: string }
 
-type Node = { name: string, parent: number?, offset: CFrame, parts: { BasePart }, rel: { CFrame }, rot: CFrame, world: CFrame }
+type Node = { name: string, parent: number?, offset: CFrame, parts: { BasePart }, rel: { CFrame }, rot: CFrame, world: CFrame, bone: Bone?, base: CFrame?, last: CFrame?, home: Vector3? }
 export type Rig = {
 	id: string, model: Model, nodes: { Node }, index: { [string]: number }, scale: number, height: number, size: Vector3,
 	has: (Rig, string) -> boolean,
@@ -15,7 +16,7 @@ export type Rig = {
 	node: (Rig, string) -> CFrame,
 	part: (Rig, string) -> BasePart?,
 	destroy: (Rig) -> (),
-	anim: any, tint: any,
+	anim: any, tint: any, full: Vector3?, gait: string?, skin: BasePart?, rest: CFrame?, -- skin: корень зверя со скелетом
 	direct: boolean?, -- модель внутри ViewportFrame: BulkMoveTo её не двигает
 }
 
@@ -72,9 +73,60 @@ local function paint(part: BasePart, slot: string, colors: { [string]: string }?
 	end
 end
 
--- height: нужный рост в studs (по вертикали модели). nil — исходный размер.
-function Rig.new(id: string, height: number?, colors: { [string]: string }?, mutation: string?): Rig
+local GLOW = { gold = "FFE27A", ice = "9FF4FF" }
+
+-- Зверь со скелетом: узлы это кости, цвет сетки берётся из палитры look:mutation.
+local function skinned(source: Model, height: number?, colors: { [string]: string }?, mutation: string?, look: string?): Rig
+	local model = source:Clone()
+	local full = model:GetAttribute("Size") :: Vector3
+	local size = (model:GetAttribute("Core") or full) :: Vector3 -- рост и место в упряжке по телу, крылья и хвосты сверх того
+	local scale = if height then height / size.Y else 1
+	model:ScaleTo(scale)
+	local root = model.PrimaryPart :: BasePart
+	local self: any = setmetatable({ id = source.Name, model = model, nodes = {}, index = {}, scale = scale, height = size.Y * scale, size = size * scale, full = full * scale, gait = model:GetAttribute("Gait"), anim = {}, tint = {}, skin = root, rest = root.CFrame }, Rig)
+	local function walk(parent: Instance, at: number?)
+		for _, bone in parent:GetChildren() do
+			if bone:IsA("Bone") then
+				local world = bone.WorldCFrame
+				local base = if at then self.nodes[at].home else Vector3.zero
+				table.insert(self.nodes, { name = bone.Name, parent = at, offset = CFrame.new(world.Position - base), home = world.Position, parts = {}, rel = {}, rot = CFrame.identity, world = CFrame.identity, bone = bone, base = world.Rotation })
+				self.index[bone.Name] = #self.nodes
+				walk(bone, #self.nodes)
+			end
+		end
+	end
+	walk(root)
+	for _, part in model:GetDescendants() do
+		if part:IsA("MeshPart") then
+			if part.Name == "Skin" then
+				local key = (look or source.Name) .. ":"
+				part.TextureID = Palettes[key .. (mutation or "normal")] or Palettes[key .. "normal"] or ""
+				table.insert(self.nodes[1].parts, 1, part)
+				if mutation == "gold" or mutation == "ice" then
+					part.Reflectance = 0.15
+				end
+			else
+				local hex = GLOW[mutation or ""] or (colors and colors[part.Name])
+				if hex then
+					part.Color = Color3.fromHex(hex)
+				end
+				if mutation == "rainbow" then
+					table.insert(self.tint, part)
+				end
+			end
+		end
+	end
+	model:SetAttribute("Look", (look or source.Name) .. ":" .. (mutation or "normal"))
+	model.Parent = ROOT
+	return self
+end
+
+-- height: нужный рост в studs (по вертикали модели). nil — исходный размер. look: ключ палитры, у питомцев это их id.
+function Rig.new(id: string, height: number?, colors: { [string]: string }?, mutation: string?, look: string?): Rig
 	local source = Models:FindFirstChild(id)
+	if source and source:GetAttribute("Skin") then
+		return skinned(source :: Model, height, colors, mutation, look)
+	end
 	local model = if source then source:Clone() :: Model else placeholder(id)
 	local size = model:GetAttribute("Size") :: Vector3
 	local scale = if height then height / size.Y else 1
@@ -134,10 +186,25 @@ function Rig.set(self: Rig, name: string, x: number, y: number?, z: number?)
 end
 
 function Rig.place(self: Rig, root: CFrame)
+	local skin = self.skin
+	if skin then
+		local at = root * (self.rest :: CFrame)
+		if self.direct then
+			skin.CFrame = at
+		else
+			table.insert(moveParts, skin)
+			table.insert(moveFrames, at)
+		end
+	end
 	for _, node in self.nodes do
 		local base = if node.parent then self.nodes[node.parent].world else root
 		local world = base * node.offset * node.rot
 		node.world = world
+		if node.bone and node.last ~= node.rot then
+			node.last = node.rot
+			local home = node.base :: CFrame
+			node.bone.Transform = home:Inverse() * node.rot * home
+		end
 		for i, part in node.parts do
 			if self.direct then
 				part.CFrame = world * node.rel[i]
@@ -162,7 +229,7 @@ end
 
 function Rig.part(self: Rig, name: string): BasePart?
 	local i = self.index[name]
-	return if i then self.nodes[i].parts[1] else self.nodes[1].parts[1]
+	return i and self.nodes[i].parts[1] or self.nodes[1].parts[1]
 end
 
 function Rig.destroy(self: Rig)
