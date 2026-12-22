@@ -1,0 +1,317 @@
+{
+ "id": "toxic_hydra",
+ "skin": true,
+ "assetId": null,
+ "mark": null,
+ "tris": 13677,
+ "size": [
+  19.28,
+  16.93,
+  18.76
+ ],
+ "core": [
+  11.63,
+  13.52,
+  14.16
+ ],
+ "gait": "walk",
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    5.896,
+    3.168
+   ]
+  },
+  "Chest": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    6.072,
+    0.704
+   ]
+  },
+  "NeckA": {
+   "parent": "Chest",
+   "pivot": [
+    -0.0,
+    7.216,
+    -1.32
+   ]
+  },
+  "NeckA2": {
+   "parent": "NeckA",
+   "pivot": [
+    -0.0,
+    9.614,
+    -2.035
+   ]
+  },
+  "HeadA": {
+   "parent": "NeckA2",
+   "pivot": [
+    -0.0,
+    12.447,
+    -2.1
+   ]
+  },
+  "JawA": {
+   "parent": "HeadA",
+   "pivot": [
+    -0.0,
+    12.496,
+    -3.256
+   ]
+  },
+  "NeckBL": {
+   "parent": "Chest",
+   "pivot": [
+    -1.32,
+    6.952,
+    -1.584
+   ]
+  },
+  "NeckBR": {
+   "parent": "Chest",
+   "pivot": [
+    1.32,
+    6.952,
+    -1.584
+   ]
+  },
+  "NeckBL2": {
+   "parent": "NeckBL",
+   "pivot": [
+    -4.29,
+    7.513,
+    -2.442
+   ]
+  },
+  "NeckBR2": {
+   "parent": "NeckBR",
+   "pivot": [
+    4.29,
+    7.513,
+    -2.442
+   ]
+  },
+  "HeadBL": {
+   "parent": "NeckBL2",
+   "pivot": [
+    -5.003,
+    9.692,
+    -3.143
+   ]
+  },
+  "HeadBR": {
+   "parent": "NeckBR2",
+   "pivot": [
+    5.003,
+    9.692,
+    -3.143
+   ]
+  },
+  "JawBL": {
+   "parent": "HeadBL",
+   "pivot": [
+    -5.28,
+    9.768,
+    -4.048
+   ]
+  },
+  "JawBR": {
+   "parent": "HeadBR",
+   "pivot": [
+    5.28,
+    9.768,
+    -4.048
+   ]
+  },
+  "LegFL1": {
+   "parent": "Chest",
+   "pivot": [
+    -1.76,
+    5.896,
+    -1.232
+   ]
+  },
+  "LegFR1": {
+   "parent": "Chest",
+   "pivot": [
+    1.76,
+    5.896,
+    -1.232
+   ]
+  },
+  "LegFL2": {
+   "parent": "LegFL1",
+   "pivot": [
+    -2.42,
+    3.96,
+    -0.308
+   ]
+  },
+  "LegFR2": {
+   "parent": "LegFR1",
+   "pivot": [
+    2.42,
+    3.96,
+    -0.308
+   ]
+  },
+  "LegFL3": {
+   "parent": "LegFL2",
+   "pivot": [
+    -2.288,
+    1.584,
+    -1.408
+   ]
+  },
+  "LegFR3": {
+   "parent": "LegFR2",
+   "pivot": [
+    2.288,
+    1.584,
+    -1.408
+   ]
+  },
+  "LegBL1": {
+   "parent": "Body",
+   "pivot": [
+    -1.408,
+    5.72,
+    3.52
+   ]
+  },
+  "LegBR1": {
+   "parent": "Body",
+   "pivot": [
+    1.408,
+    5.72,
+    3.52
+   ]
+  },
+  "LegBL2": {
+   "parent": "LegBL1",
+   "pivot": [
+    -2.332,
+    4.048,
+    1.672
+   ]
+  },
+  "LegBR2": {
+   "parent": "LegBR1",
+   "pivot": [
+    2.332,
+    4.048,
+    1.672
+   ]
+  },
+  "LegBL3": {
+   "parent": "LegBL2",
+   "pivot": [
+    -2.112,
+    2.288,
+    4.4
+   ]
+  },
+  "LegBR3": {
+   "parent": "LegBR2",
+   "pivot": [
+    2.112,
+    2.288,
+    4.4
+   ]
+  },
+  "TailA": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    6.16,
+    4.048
+   ]
+  },
+  "TailA2": {
+   "parent": "TailA",
+   "pivot": [
+    -0.0,
+    3.925,
+    9.16
+   ]
+  },
+  "TailA3": {
+   "parent": "TailA2",
+   "pivot": [
+    -0.0,
+    5.257,
+    11.656
+   ]
+  },
+  "TailBL": {
+   "parent": "Body",
+   "pivot": [
+    -0.792,
+    5.808,
+    3.96
+   ]
+  },
+  "TailBR": {
+   "parent": "Body",
+   "pivot": [
+    0.792,
+    5.808,
+    3.96
+   ]
+  },
+  "TailBL2": {
+   "parent": "TailBL",
+   "pivot": [
+    -3.993,
+    3.553,
+    8.693
+   ]
+  },
+  "TailBR2": {
+   "parent": "TailBR",
+   "pivot": [
+    3.993,
+    3.553,
+    8.693
+   ]
+  },
+  "TailBL3": {
+   "parent": "TailBL2",
+   "pivot": [
+    -7.115,
+    3.644,
+    10.414
+   ]
+  },
+  "TailBR3": {
+   "parent": "TailBR2",
+   "pivot": [
+    7.115,
+    3.644,
+    10.414
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#208a6c",
+  "Deep": "#13574b",
+  "Dark": "#1b1636",
+  "Scale": "#3cc08c",
+  "Belly": "#eef09a",
+  "Hood": "#5a2a9c",
+  "Hood2": "#8d3fd0",
+  "Edge": "#e25ce0",
+  "Horn": "#f6ecc8",
+  "Mouth": "#7a1f56",
+  "Cap": "#c22a78",
+  "Cap2": "#f0569a",
+  "Slime": "#86e23c",
+  "Stem": "#f3dcc4",
+  "Glow": "#a4ff38",
+  "GlowEye": "#ffcf2e"
+ }
+}

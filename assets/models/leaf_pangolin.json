@@ -1,0 +1,194 @@
+{
+ "id": "leaf_pangolin",
+ "skin": true,
+ "assetId": null,
+ "mark": null,
+ "tris": 5070,
+ "size": [
+  3.47,
+  5.08,
+  6.35
+ ],
+ "core": [
+  1.91,
+  4.0,
+  4.07
+ ],
+ "gait": "trot",
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    1.863,
+    0.483
+   ]
+  },
+  "Chest": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    2.139,
+    -0.069
+   ]
+  },
+  "Neck": {
+   "parent": "Chest",
+   "pivot": [
+    -0.0,
+    2.553,
+    -0.621
+   ]
+  },
+  "Head": {
+   "parent": "Neck",
+   "pivot": [
+    -0.0,
+    3.036,
+    -1.035
+   ]
+  },
+  "Jaw": {
+   "parent": "Head",
+   "pivot": [
+    -0.0,
+    3.001,
+    -1.449
+   ]
+  },
+  "EarL": {
+   "parent": "Head",
+   "pivot": [
+    -0.552,
+    3.45,
+    -1.035
+   ]
+  },
+  "EarR": {
+   "parent": "Head",
+   "pivot": [
+    0.552,
+    3.45,
+    -1.035
+   ]
+  },
+  "ArmL1": {
+   "parent": "Chest",
+   "pivot": [
+    -0.448,
+    2.484,
+    -0.655
+   ]
+  },
+  "ArmR1": {
+   "parent": "Chest",
+   "pivot": [
+    0.448,
+    2.484,
+    -0.655
+   ]
+  },
+  "ArmL2": {
+   "parent": "ArmL1",
+   "pivot": [
+    -0.69,
+    1.877,
+    -0.759
+   ]
+  },
+  "ArmR2": {
+   "parent": "ArmR1",
+   "pivot": [
+    0.69,
+    1.877,
+    -0.759
+   ]
+  },
+  "LegBL1": {
+   "parent": "Body",
+   "pivot": [
+    -0.414,
+    1.794,
+    0.414
+   ]
+  },
+  "LegBR1": {
+   "parent": "Body",
+   "pivot": [
+    0.414,
+    1.794,
+    0.414
+   ]
+  },
+  "LegBL2": {
+   "parent": "LegBL1",
+   "pivot": [
+    -0.69,
+    1.208,
+    -0.241
+   ]
+  },
+  "LegBR2": {
+   "parent": "LegBR1",
+   "pivot": [
+    0.69,
+    1.208,
+    -0.241
+   ]
+  },
+  "LegBL3": {
+   "parent": "LegBL2",
+   "pivot": [
+    -0.635,
+    0.586,
+    0.497
+   ]
+  },
+  "LegBR3": {
+   "parent": "LegBR2",
+   "pivot": [
+    0.635,
+    0.586,
+    0.497
+   ]
+  },
+  "Tail": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    1.725,
+    0.621
+   ]
+  },
+  "Tail2": {
+   "parent": "Tail",
+   "pivot": [
+    -0.0,
+    0.997,
+    1.946
+   ]
+  },
+  "Tail3": {
+   "parent": "Tail2",
+   "pivot": [
+    -0.0,
+    1.538,
+    2.687
+   ]
+  }
+ },
+ "slots": {
+  "Deep": "#1d6a45",
+  "Main": "#2f9a4c",
+  "Light": "#7ccb45",
+  "Lime": "#c4e84a",
+  "Gold": "#ffc938",
+  "Amber": "#f5852b",
+  "Skin": "#ffe3bd",
+  "SkinD": "#dba27c",
+  "Dark": "#2b1d33",
+  "Nose": "#f0708a",
+  "Claw": "#fff6de",
+  "Tongue": "#ff7f9d",
+  "Glow": "#f3ff6b"
+ }
+}

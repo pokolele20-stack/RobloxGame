@@ -1,0 +1,166 @@
+{
+ "id": "grove_tortoise",
+ "skin": true,
+ "assetId": null,
+ "mark": null,
+ "tris": 10216,
+ "size": [
+  8.73,
+  11.76,
+  14.25
+ ],
+ "core": [
+  6.15,
+  7.68,
+  13.59
+ ],
+ "gait": "walk",
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    3.348,
+    2.418
+   ]
+  },
+  "Chest": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    3.534,
+    0.186
+   ]
+  },
+  "Neck": {
+   "parent": "Chest",
+   "pivot": [
+    -0.0,
+    3.627,
+    -2.418
+   ]
+  },
+  "Neck2": {
+   "parent": "Neck",
+   "pivot": [
+    -0.0,
+    4.65,
+    -3.999
+   ]
+  },
+  "Head": {
+   "parent": "Neck2",
+   "pivot": [
+    -0.0,
+    5.859,
+    -4.371
+   ]
+  },
+  "Jaw": {
+   "parent": "Head",
+   "pivot": [
+    -0.0,
+    5.58,
+    -5.115
+   ]
+  },
+  "LegFL1": {
+   "parent": "Chest",
+   "pivot": [
+    -1.767,
+    3.348,
+    -2.139
+   ]
+  },
+  "LegFR1": {
+   "parent": "Chest",
+   "pivot": [
+    1.767,
+    3.348,
+    -2.139
+   ]
+  },
+  "LegFL2": {
+   "parent": "LegFL1",
+   "pivot": [
+    -2.093,
+    1.767,
+    -2.558
+   ]
+  },
+  "LegFR2": {
+   "parent": "LegFR1",
+   "pivot": [
+    2.093,
+    1.767,
+    -2.558
+   ]
+  },
+  "LegBL1": {
+   "parent": "Body",
+   "pivot": [
+    -1.767,
+    3.348,
+    2.697
+   ]
+  },
+  "LegBR1": {
+   "parent": "Body",
+   "pivot": [
+    1.767,
+    3.348,
+    2.697
+   ]
+  },
+  "LegBL2": {
+   "parent": "LegBL1",
+   "pivot": [
+    -2.046,
+    1.767,
+    2.883
+   ]
+  },
+  "LegBR2": {
+   "parent": "LegBR1",
+   "pivot": [
+    2.046,
+    1.767,
+    2.883
+   ]
+  },
+  "Tail": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    3.255,
+    3.72
+   ]
+  },
+  "Crown": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    7.44,
+    1.209
+   ]
+  }
+ },
+ "slots": {
+  "Skin": "#417a6b",
+  "Deep": "#294a4a",
+  "Pale": "#a9cfa0",
+  "Dark": "#16272a",
+  "Stone": "#8a705c",
+  "StoneD": "#55433f",
+  "StoneL": "#c6ab86",
+  "Bark": "#6e452f",
+  "Moss": "#5a9a35",
+  "Foam": "#e2fff4",
+  "LeafD": "#1f7a4c",
+  "Leaf": "#43b04a",
+  "LeafL": "#a8e25a",
+  "Horn": "#efe0b4",
+  "Water": "#1fb7a6",
+  "Glow": "#4dffd2",
+  "GlowEye": "#ffc42e"
+ }
+}

@@ -1,0 +1,187 @@
+{
+ "id": "moss_shoebill",
+ "skin": true,
+ "assetId": null,
+ "mark": null,
+ "tris": 7478,
+ "size": [
+  7.85,
+  8.6,
+  6.18
+ ],
+ "core": [
+  2.11,
+  7.21,
+  3.16
+ ],
+ "gait": "bird",
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    4.013,
+    0.75
+   ]
+  },
+  "Chest": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    4.388,
+    0.15
+   ]
+  },
+  "Neck": {
+   "parent": "Chest",
+   "pivot": [
+    -0.0,
+    5.213,
+    -0.225
+   ]
+  },
+  "Head": {
+   "parent": "Neck",
+   "pivot": [
+    -0.0,
+    6.113,
+    -0.45
+   ]
+  },
+  "Jaw": {
+   "parent": "Head",
+   "pivot": [
+    -0.0,
+    5.925,
+    -0.825
+   ]
+  },
+  "WingL1": {
+   "parent": "Chest",
+   "pivot": [
+    -0.712,
+    5.213,
+    -0.112
+   ]
+  },
+  "WingR1": {
+   "parent": "Chest",
+   "pivot": [
+    0.712,
+    5.213,
+    -0.112
+   ]
+  },
+  "WingL2": {
+   "parent": "WingL1",
+   "pivot": [
+    -1.462,
+    5.55,
+    0.262
+   ]
+  },
+  "WingR2": {
+   "parent": "WingR1",
+   "pivot": [
+    1.462,
+    5.55,
+    0.262
+   ]
+  },
+  "WingL3": {
+   "parent": "WingL2",
+   "pivot": [
+    -2.25,
+    6.0,
+    0.413
+   ]
+  },
+  "WingR3": {
+   "parent": "WingR2",
+   "pivot": [
+    2.25,
+    6.0,
+    0.413
+   ]
+  },
+  "LegL1": {
+   "parent": "Body",
+   "pivot": [
+    -0.488,
+    3.713,
+    0.45
+   ]
+  },
+  "LegR1": {
+   "parent": "Body",
+   "pivot": [
+    0.488,
+    3.713,
+    0.45
+   ]
+  },
+  "LegL2": {
+   "parent": "LegL1",
+   "pivot": [
+    -0.637,
+    3.113,
+    -0.112
+   ]
+  },
+  "LegR2": {
+   "parent": "LegR1",
+   "pivot": [
+    0.637,
+    3.113,
+    -0.112
+   ]
+  },
+  "LegL3": {
+   "parent": "LegL2",
+   "pivot": [
+    -0.6,
+    2.062,
+    0.6
+   ]
+  },
+  "LegR3": {
+   "parent": "LegR2",
+   "pivot": [
+    0.6,
+    2.062,
+    0.6
+   ]
+  },
+  "Tail": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    3.787,
+    1.425
+   ]
+  },
+  "Crest": {
+   "parent": "Head",
+   "pivot": [
+    -0.0,
+    6.862,
+    -0.225
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#587294",
+  "Deep": "#34476a",
+  "Light": "#93afcb",
+  "Pale": "#dbe8f0",
+  "Dark": "#19222f",
+  "Bill": "#e3a553",
+  "BillD": "#a8653a",
+  "BillL": "#f8d694",
+  "Leg": "#46505f",
+  "Moss": "#4f8f3a",
+  "Fern": "#82c544",
+  "FernL": "#c5ee6a",
+  "Glow": "#a4ff4d",
+  "GlowEye": "#ffe23f"
+ }
+}

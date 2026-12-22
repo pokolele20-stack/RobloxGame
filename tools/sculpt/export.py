@@ -18,6 +18,9 @@ def export(m, *a, **k):
         me = o.data; uv = me.uv_layers.new(name='UV'); slot = [x.value for x in me.attributes['Slot'].data]; shade = [x.value for x in me.attributes['Shade'].data]
         for f in me.polygons:
             for l in f.loop_indices: uv.data[l].uv = ((slot[f.index] + .5) / 16, .02 + .96 * shade[l])
+        for v in me.vertices:     # сумма весов вершины всегда 1, иначе её тянет к началу координат
+            total = sum(x.weight for x in v.groups)
+            for x in v.groups: x.weight /= total
         me.calc_loop_triangles(); print(o.name, 'TRIS', len(me.loop_triangles), 'VERTS', len(me.vertices))
         gn = {g.index: bn.index(g.name) for g in o.vertex_groups}; V = {'p': [], 'n': [], 'c': [], 's': [], 'b': [], 'w': []}
         for t in me.loop_triangles:

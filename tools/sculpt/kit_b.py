@@ -157,7 +157,7 @@ def clean(m, groups=('body', 'head')):
         me = bpy.data.meshes.new('c'); me.from_pydata([v.tolist() for v in V], [], F); bm = bmesh.new(); bm.from_mesh(me); L = bm.verts.layers.int.new('i'); bm.verts.ensure_lookup_table(); bm.faces.ensure_lookup_table()
         for i, v in enumerate(bm.verts): v[L] = i
         for f, c in zip(bm.faces, C): f.material_index = c
-        bmesh.ops.dissolve_limit(bm, angle_limit=.0015, verts=bm.verts, edges=bm.edges, delimit={'MATERIAL'}); bmesh.ops.triangulate(bm, faces=bm.faces)
+        bmesh.ops.dissolve_limit(bm, angle_limit=.0015, verts=bm.verts, edges=bm.edges, delimit={'MATERIAL'}); bmesh.ops.triangulate(bm, faces=bm.faces, ngon_method='EAR_CLIP')
         m.t = [t for t in m.t if t[3] != g] + [[names[f.material_index], np.array([V[v[L]] for v in f.verts]), [W[v[L]] for v in f.verts], 'web_' + g] for f in bm.faces if f.calc_area() > 1e-7]; bm.free(); bpy.data.meshes.remove(me)
 
 def cast(b, lo, hi, h=.1, tris=1000):

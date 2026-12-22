@@ -1,0 +1,132 @@
+{
+ "id": "toxic_angler",
+ "skin": true,
+ "assetId": null,
+ "mark": null,
+ "tris": 6603,
+ "size": [
+  7.83,
+  8.01,
+  11.25
+ ],
+ "core": [
+  3.13,
+  5.02,
+  6.33
+ ],
+ "gait": "fly",
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    3.016,
+    1.508
+   ]
+  },
+  "Head": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    3.248,
+    0.058
+   ]
+  },
+  "Jaw": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    2.842,
+    0.116
+   ]
+  },
+  "Tail1": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    2.9,
+    1.74
+   ]
+  },
+  "Tail2": {
+   "parent": "Tail1",
+   "pivot": [
+    -0.0,
+    3.19,
+    2.9
+   ]
+  },
+  "TailFan": {
+   "parent": "Tail2",
+   "pivot": [
+    -0.0,
+    3.944,
+    3.828
+   ]
+  },
+  "Rod1": {
+   "parent": "Head",
+   "pivot": [
+    -0.0,
+    4.442,
+    0.197
+   ]
+  },
+  "Rod2": {
+   "parent": "Rod1",
+   "pivot": [
+    -0.0,
+    6.032,
+    -0.348
+   ]
+  },
+  "FinAL1": {
+   "parent": "Body",
+   "pivot": [
+    -1.102,
+    2.494,
+    0.754
+   ]
+  },
+  "FinAR1": {
+   "parent": "Body",
+   "pivot": [
+    1.102,
+    2.494,
+    0.754
+   ]
+  },
+  "FinB": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    4.176,
+    0.928
+   ]
+  },
+  "FinC": {
+   "parent": "Tail1",
+   "pivot": [
+    -0.0,
+    2.494,
+    2.32
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#22707a",
+  "Deep": "#15424f",
+  "Dark": "#07131b",
+  "Vio": "#5f31a8",
+  "Vio2": "#a052dc",
+  "Belly": "#d6a4ff",
+  "Gum": "#e5447e",
+  "Throat": "#5a123f",
+  "Tooth": "#f6ffd9",
+  "FinT": "#ff86c0",
+  "Stem": "#f0e2c8",
+  "CapD": "#4f8f1e",
+  "Glow": "#b2ff2c",
+  "GlowEye": "#ffd42e",
+  "GlowSpot": "#f4ffb0"
+ }
+}

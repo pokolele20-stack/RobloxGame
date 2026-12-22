@@ -1,0 +1,308 @@
+{
+ "id": "crystal_dragon",
+ "skin": true,
+ "assetId": null,
+ "mark": null,
+ "tris": 11816,
+ "size": [
+  17.6,
+  16.8,
+  19.86
+ ],
+ "core": [
+  17.6,
+  16.8,
+  19.86
+ ],
+ "gait": "fly",
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.11,
+    5.942,
+    -2.318
+   ]
+  },
+  "Chest": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    6.983,
+    -2.423
+   ]
+  },
+  "Neck": {
+   "parent": "Chest",
+   "pivot": [
+    0.029,
+    7.956,
+    -2.087
+   ]
+  },
+  "Neck2": {
+   "parent": "Neck",
+   "pivot": [
+    -0.0,
+    10.397,
+    -2.585
+   ]
+  },
+  "Head": {
+   "parent": "Neck2",
+   "pivot": [
+    -0.0,
+    10.931,
+    -4.487
+   ]
+  },
+  "Jaw": {
+   "parent": "Head",
+   "pivot": [
+    -0.0,
+    10.213,
+    -5.923
+   ]
+  },
+  "Spine1": {
+   "parent": "Body",
+   "pivot": [
+    -0.097,
+    6.013,
+    -2.336
+   ]
+  },
+  "Spine2": {
+   "parent": "Spine1",
+   "pivot": [
+    -1.598,
+    4.376,
+    -1.047
+   ]
+  },
+  "Spine3": {
+   "parent": "Spine2",
+   "pivot": [
+    -4.973,
+    6.108,
+    1.256
+   ]
+  },
+  "Spine4": {
+   "parent": "Spine3",
+   "pivot": [
+    -4.791,
+    11.244,
+    2.742
+   ]
+  },
+  "Spine5": {
+   "parent": "Spine4",
+   "pivot": [
+    0.237,
+    13.865,
+    3.863
+   ]
+  },
+  "Spine6": {
+   "parent": "Spine5",
+   "pivot": [
+    4.969,
+    10.519,
+    4.547
+   ]
+  },
+  "Spine7": {
+   "parent": "Spine6",
+   "pivot": [
+    4.501,
+    6.005,
+    4.883
+   ]
+  },
+  "Spine8": {
+   "parent": "Spine7",
+   "pivot": [
+    -1.335,
+    4.734,
+    5.368
+   ]
+  },
+  "Spine9": {
+   "parent": "Spine8",
+   "pivot": [
+    -6.34,
+    6.863,
+    6.823
+   ]
+  },
+  "LegFL1": {
+   "parent": "Chest",
+   "pivot": [
+    -0.897,
+    6.893,
+    -2.243
+   ]
+  },
+  "LegFR1": {
+   "parent": "Chest",
+   "pivot": [
+    0.897,
+    6.893,
+    -2.243
+   ]
+  },
+  "LegFL2": {
+   "parent": "LegFL1",
+   "pivot": [
+    -2.243,
+    5.637,
+    -1.705
+   ]
+  },
+  "LegFR2": {
+   "parent": "LegFR1",
+   "pivot": [
+    2.243,
+    5.637,
+    -1.705
+   ]
+  },
+  "LegFL3": {
+   "parent": "LegFL2",
+   "pivot": [
+    -1.526,
+    4.919,
+    -3.769
+   ]
+  },
+  "LegFR3": {
+   "parent": "LegFR2",
+   "pivot": [
+    1.526,
+    4.919,
+    -3.769
+   ]
+  },
+  "WhiskL1": {
+   "parent": "Head",
+   "pivot": [
+    -0.718,
+    10.752,
+    -8.076
+   ]
+  },
+  "WhiskR1": {
+   "parent": "Head",
+   "pivot": [
+    0.718,
+    10.752,
+    -8.076
+   ]
+  },
+  "WhiskL2": {
+   "parent": "WhiskL1",
+   "pivot": [
+    -2.872,
+    9.855,
+    -8.435
+   ]
+  },
+  "WhiskR2": {
+   "parent": "WhiskR1",
+   "pivot": [
+    2.872,
+    9.855,
+    -8.435
+   ]
+  },
+  "Mane": {
+   "parent": "Neck2",
+   "pivot": [
+    -0.0,
+    11.29,
+    -3.769
+   ]
+  },
+  "EarL": {
+   "parent": "Head",
+   "pivot": [
+    -1.346,
+    11.29,
+    -4.846
+   ]
+  },
+  "EarR": {
+   "parent": "Head",
+   "pivot": [
+    1.346,
+    11.29,
+    -4.846
+   ]
+  },
+  "LegBL1": {
+   "parent": "Spine7",
+   "pivot": [
+    1.267,
+    4.966,
+    4.535
+   ]
+  },
+  "LegBL2": {
+   "parent": "LegBL1",
+   "pivot": [
+    2.882,
+    4.248,
+    3.279
+   ]
+  },
+  "LegBL3": {
+   "parent": "LegBL2",
+   "pivot": [
+    1.043,
+    2.902,
+    2.83
+   ]
+  },
+  "LegBR1": {
+   "parent": "Spine7",
+   "pivot": [
+    1.267,
+    4.966,
+    5.612
+   ]
+  },
+  "LegBR2": {
+   "parent": "LegBR1",
+   "pivot": [
+    2.882,
+    4.248,
+    6.868
+   ]
+  },
+  "LegBR3": {
+   "parent": "LegBR2",
+   "pivot": [
+    1.043,
+    2.902,
+    7.317
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#1590a6",
+  "Deep": "#125f8d",
+  "Light": "#4cc9cf",
+  "Belly": "#d6fff3",
+  "Dark": "#142a4c",
+  "Mane": "#6a34cf",
+  "Mane2": "#c04be0",
+  "Tip": "#ffb4ef",
+  "Gem": "#a884ff",
+  "GemL": "#d3bdff",
+  "Claw": "#fff0c9",
+  "Mouth": "#8a1d56",
+  "Blue": "#3d5fce",
+  "Glow": "#ff6fe2",
+  "GlowEye": "#ffe14a"
+ }
+}

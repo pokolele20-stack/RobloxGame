@@ -40,7 +40,7 @@ def quill(p, d, l, w_, n, bone, mir, bow=.25):
     for sg in (1,): m.badge('Glow', [[tuple(v) for v in ((0, .3 * w_ / .3), (.12, .02), (0, -.2), (-.12, .02))]], c + n * sg * .05, tuple(n * sg), up=tuple(d), thick=.05, bone=bone, group='crest', mirror=mir)
 for i, (a, l) in enumerate(((78, 2.3), (52, 2.9), (24, 2.7), (-4, 2.1))): t = math.radians(a); d = A(0, math.cos(t), math.sin(t)); quill(A(0, .35 - .1 * i, .5 - .2 * i), d, l, .34, (0, -math.sin(t), math.cos(t)), 'Crest', False)
 for i, (a, sp, l) in enumerate(((82, 22, 2.3), (62, 42, 2.6), (34, 24, 2.7), (12, 44, 2.2))): t, q = math.radians(a), math.radians(sp); d = A(math.sin(q), math.cos(t) * math.cos(q), math.sin(t) * math.cos(q)); quill(A(.2, .3 - .08 * i, .42 - .18 * i), d, l, .34, (.75, -math.sin(t), math.cos(t)), 'CrestL', True)
-for x_, z_, l in ((0, .42, 1.25), (.3, .3, 1.2), (.5, .02, 1.05), (.15, .05, 1.15), (.36, -.2, .95)): m.lock([(x_, .55, z_), (x_ * 1.15, 1.0, z_ + .02), (x_ * 1.1, 1.0, z_ - l)], .26, .12, (x_ * .6, 1, .4), ['Main', 'Second'], 'Head', 'brow', n=4, border=[.62], zig=.06, mirror=x_ > 0)
+for x_, z_, l in ((0, .42, 1.25), (.3, .3, 1.2), (.5, .02, 1.05), (.15, .05, 1.15), (.36, -.2, .95)): m.lock([(x_, .55, z_), (x_ * 1.15, 1.0, z_ + .02), (x_ * 1.1, 1.0, z_ - l)], .26, .12, (x_ * .6, 1, .4), ['Coat', 'Second'], 'Head', 'brow', n=4, border=[.62], zig=.06, mirror=x_ > 0)
 m.place(('head', 'brow', 'beak', 'crest'), HEAD, (PITCH, 0, 0), K)
 
 # ---------- оперение ----------

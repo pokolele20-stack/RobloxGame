@@ -3,7 +3,7 @@ import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().par
 from props import *
 
 K = Kit('sled_a', {'Wood': '#A8612E', 'Wood2': '#C98343', 'Dark': '#5A3020', 'Red': '#E23B4B', 'Red2': '#A81E3C', 'Gold': '#FFC23A', 'Snow': '#F4FAFF', 'Iron': '#4C5A78', 'Fur': '#E9E2DA', 'Fur2': '#A89A98', 'Rope': '#E8CF9A', 'Leaf': '#5DBB3F', 'Leaf2': '#2F7F3C', 'Moss': '#93D84E', 'Bark': '#6B4A34', 'Cap': '#F2503F',
-    'Ice': '#7FD6FF', 'Ice2': '#3E9BE8', 'Vio': '#8A5CF0', 'Vio2': '#5A35C4', 'Pink': '#F2A6FF', 'Pale': '#E6F3FF', 'Glow': '#FFE27A', 'GlowIce': '#8FF6FF'})
+    'Ice': '#7FD6FF', 'Ice2': '#3E9BE8', 'Vio': '#8A5CF0', 'Vio2': '#5A35C4', 'Pink': '#F2A6FF', 'Pale': '#E6F3FF', 'Glow': '#FFE27A', 'GlowIce': '#8FF6FF', 'GlowPink': '#FF86E6', 'Geode': '#43306E'})
 
 def runner(m, x, path, r, color, trim, up=(0, 0, 1), sides=7, n=16, shoe=None, roll=.62):
     """Полоз одной гнутой трубой по точкам path [(y, z)...], завиток кончается шишкой. shoe: подошва от y до y."""
@@ -37,6 +37,48 @@ def tuft(m, at, n, l, w, colors, up=(0, 0, 1), out=1.0, spread=360, group='fur',
     U = unit(A(*up)); X = unit(np.cross(U, A(.2, 1, .1))); Y = np.cross(U, X)
     for i in range(n):
         a = math.radians(spread * i / n); d = X * math.cos(a) + Y * math.sin(a); p = A(*at); m.lock([p, p + d * l * .5 * out + U * .3, p + d * l * out - U * l * .22], w, t, tuple(U), [colors[i % len(colors)]], bone, group, n=3, w0=.8, mirror=False)
+
+def spline(pts):
+    """Гладкая кривая ровно через точки pts: функция доли длины 0..1."""
+    P = [A(*p) for p in pts]; Q = [2 * P[0] - P[1]] + P + [2 * P[-1] - P[-2]]; d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.array(P), axis=0), axis=1))]; d /= d[-1]
+    def at(s):
+        i = max(0, min(int(np.searchsorted(d, s, 'right')) - 1, len(P) - 2)); t = (s - d[i]) / (d[i + 1] - d[i]); a, b, c, e = Q[i:i + 4]
+        return .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - e) * t * t + (3 * b - a - 3 * c + e) * t ** 3)
+    return at
+
+def tube(m, pts, r, color, n=12, sides=6, bone='Body', group='hard', mirror=False, tip=False, **k):
+    """Труба через точки: корень, верёвка, ветка, полоз. r: число или функция доли."""
+    m.pipe(spline(pts), r if callable(r) else (lambda s: r), [color], bone, group, n=n, sides=sides, tip=tip, mirror=mirror, **k)
+
+def slab(m, G, t, color, bone='Body', group='hard', mirror=False):
+    """Толстый гнутый лист по сетке точек G[i][j]: борт, одеяло, листок, парус. t: толщина или функция(i, j). color: имя или функция(i, j, сторона): 1 лицо (по du x dv), -1 изнанка, 0 торец."""
+    G = np.array(G, float); nu, nv = G.shape[0] - 1, G.shape[1] - 1; N = np.cross(np.gradient(G, axis=0), np.gradient(G, axis=1)); L = np.linalg.norm(N, axis=2)
+    for i, j in zip(*np.where(L < 1e-6)): N[i, j] = N[min(max(i, 1), nu - 1), min(max(j, 1), nv - 1)]
+    N /= np.maximum(np.linalg.norm(N, axis=2), 1e-9)[:, :, None]; T = np.array([[t(i, j) if callable(t) else t for j in range(nv + 1)] for i in range(nu + 1)])[:, :, None]; a, b = G + N * T / 2, G - N * T / 2; c = color if callable(color) else (lambda *_: color); Q = []
+    for i in range(nu):
+        for j in range(nv): q = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]; Q += [(c(i, j, 1), [a[x] for x in q]), (c(i, j, -1), [b[x] for x in q[::-1]])]
+    for i in range(nu): Q += [(c(i, 0, 0), [a[i, 0], b[i, 0], b[i + 1, 0], a[i + 1, 0]]), (c(i, nv - 1, 0), [a[i + 1, nv], b[i + 1, nv], b[i, nv], a[i, nv]])]
+    for j in range(nv): Q += [(c(0, j, 0), [a[0, j + 1], b[0, j + 1], b[0, j], a[0, j]]), (c(nu - 1, j, 0), [a[nu, j], b[nu, j], b[nu, j + 1], a[nu, j + 1]])]
+    for s in ((1, -1) if mirror else (1,)):
+        for col, q in Q:
+            for tri in ((q[0], q[1], q[2]), (q[0], q[2], q[3])):
+                P = np.array(tri) * A(s, 1, 1); m.t.append([col, P if s > 0 else P[[0, 2, 1]], [{side(bone, s < 0): 1.0}] * 3, group])
+
+def pillow(m, at, size, color, rot=(0, 0, 0), bone='Body', n=12, e=.55):
+    """Пухлая подушка: стопка скруглённых прямоугольников с выпуклым верхом."""
+    R = rotm(*rot); x, y, z = (v / 2 for v in size); f = lambda v: math.copysign(abs(v) ** e, v); G = []
+    for k, h in ((.8, -1), (1, -.45), (1, .25), (.84, .8), (.45, 1.05)): G.append([R @ A(x * k * f(math.cos(2 * math.pi * (j + .5) / n)), y * k * f(math.sin(2 * math.pi * (j + .5) / n)), z * h) + A(*at) for j in range(n)])
+    m.loft(G, color if isinstance(color, list) else [color], [{bone: 1.0}] * 5, 'soft', mirror=False)
+
+def pawmark(m, at, n, k, color, thick=.3, up=(0, 0, 1), bone='Body', sides=7):
+    """Выпуклый знак лапы: подушка и четыре пальца."""
+    ov = lambda x, z, a, b: [((x + a * math.cos(2 * math.pi * i / sides)) * k, (z + b * math.sin(2 * math.pi * i / sides)) * k) for i in range(sides)]
+    m.badge(color, [ov(0, -.35, .56, .48), ov(-.74, .2, .22, .3), ov(-.28, .68, .23, .32), ov(.28, .68, .23, .32), ov(.74, .2, .22, .3)], at, n, up=up, thick=thick, bone=bone)
+
+def bind(m, at, d, r, n=3, h=.24, color='Rope', bone='Body', mirror=False):
+    """Обмотка верёвкой: n витков вокруг точки at вдоль d."""
+    d = unit(A(*d)); o = A(*at) - d * h * n / 2
+    for i in range(n): m.cyl(o + d * h * i, o + d * h * (i + 1.04), r * (1 + .06 * (i % 2)), r * (1 + .06 * ((i + 1) % 2)), color, 8, .07, bone=bone, mirror=mirror)
 
 @K.prop(nodes={'Flag': (0, 6.75, 11), 'LampL': (2.0, 8.4, 7.1), 'LampR': (-2.0, 8.4, 7.1)})
 def sled_husky(m):
@@ -93,5 +135,62 @@ def sled_husky(m):
     # снег на бортах
     for y, l in ((-2.0, 1.1), (1.2, .8), (4.0, 1.2)): x = 3.0 * (.62 + .38 * bul(y)); m.stone((x, y, 5.3), (.5, l, .26), 'Snow', int(y * 7 + 60), 16, flat=-.3, mirror=True)
     m.seat = (0, .6, 4.6)
+
+@K.prop(nodes={'FlagTail': (1.75, 5.2, 3.2), 'LampA': (-1.35, 5.75, 2.3), 'LampB': (.55, 5.75, 2.3)})
+def sled_start(m):
+    """Дворовые санки-собака: морду сколотили из трёх досок (одно ухо загнулось, глаз из пуговицы), хвост из метлы виляет сзади.
+    Спинка из куска штакетника, на ней лоскутное одеяло; правый полоз погнут и подвязан палкой; сзади на верёвках гремят две жестянки. Силуэт: торчащие доски-уши и пышная метла."""
+    # полозья: левый целый, правый погнут
+    tube(m, [(2.2, 5.9, 1.3), (2.2, 5.0, .6), (2.2, 3.6, .42), (2.2, 0, .42), (2.2, -3.4, .42), (2.2, -5.3, .85), (2.2, -6.5, 2.1), (2.2, -6.4, 3.5), (2.2, -5.5, 4.0)], .42, 'Wood2', 17, 7)
+    tube(m, [(-2.2, 5.6, .8), (-2.2, 4.6, .42), (-2.2, 1.5, .42), (-2.2, -2.2, .42), (-2.25, -3.5, .62), (-2.95, -4.5, 1.5), (-2.75, -5.6, 2.0), (-3.0, -6.3, 3.1), (-3.75, -6.1, 4.1)], .42, 'Wood', 17, 7)
+    m.beam((-2.0, -2.5, 1.0), (-3.35, -5.9, 2.75), .4, .4, 'Wood2', bevel=.08); bind(m, (-2.42, -3.75, .98), (-.25, -1, .6), .62); bind(m, (-2.9, -5.25, 1.95), (0, -1, .5), .62)
+    for x, y, c in ((2.15, -2.7, 'Wood'), (2.15, .4, 'Wood'), (2.15, 3.5, 'Dark'), (-2.15, -1.6, 'Dark'), (-2.15, 3.5, 'Wood')): m.box((x, y, 1.35), (.72, .95, 1.5), c, rot=(0, -5 if x > 0 else 6, y * 2), bevel=.1, taper=(.85, .8))
+    m.cyl((-2.15, .3, .7), (-2.15, .3, 2.0), .62, .56, 'Red', 9, .08)                                # вместо ножки банка из-под краски
+    for y in (-2.7, .4, 3.5): m.box((0, y, 2.05), (5.2, .8, .44), 'Dark', bevel=.1)
+    # настил: доски разной длины, одна крашеная
+    for i, (x, y0, y1, c, a) in enumerate(((-2.05, -4.3, 4.7, 'Wood2', 1.2), (-1.03, -4.9, 5.4, 'Wood', -.6), (0, -4.6, 5.0, 'Wood2', .5), (1.03, -5.0, 5.5, 'Ice2', -.8), (2.06, -4.2, 4.6, 'Wood', 1.0))):
+        m.box((x, (y0 + y1) / 2, 2.46 + .05 * (i % 2)), (.96, y1 - y0, .42), c, rot=(0, 0, a), bevel=.1)
+        for y in (-2.7, .4, 3.5): m.cyl((x + .1 * (i % 3 - 1), y, 2.6), (x + .1 * (i % 3 - 1), y, 2.78), .15, .11, 'Iron', 6)
+    m.box((-1.5, -1.6, 2.72), (1.5, 1.3, .14), 'Pale', rot=(0, 0, 12), bevel=.05)
+    for q in ((-2.05, -2.0), (-1.0, -2.05), (-.95, -1.15), (-2.0, -1.15)): m.cyl((*q, 2.75), (*q, 2.88), .13, .1, 'Iron', 6)
+    # морда из досок
+    n0 = len(m.t); tri = lambda q, y0, y1: ([(x, y0, z) for x, z in q] + [(x, y1, z) for x, z in q], [tuple(range(len(q))), tuple(range(len(q), 2 * len(q)))] + [(i, (i + 1) % len(q), len(q) + (i + 1) % len(q), len(q) + i) for i in range(len(q))])
+    for x, z0, z1, c in ((-1.15, -.1, 3.0, 'Wood2'), (0, -.3, 3.35, 'Wood'), (1.15, 0, 3.1, 'Wood2')): m.box((x, 0, (z0 + z1) / 2), (1.12, .46, z1 - z0), c, rot=(0, x * 1.6, 0), bevel=.1)
+    m.box((0, .38, .7), (3.5, .4, .6), 'Dark', rot=(0, 2, 0), bevel=.08); m.box((0, .38, 2.5), (3.5, .4, .6), 'Dark', rot=(0, -3, 0), bevel=.08)
+    m.faces(*tri([(.55, 2.85), (1.75, 2.75), (2.0, 4.9)], -.2, .28), 'Wood'); m.faces(*tri([(.85, 3.0), (1.55, 2.95), (1.75, 4.2)], -.34, 0), 'Red')
+    m.faces(*tri([(-.5, 2.8), (-1.75, 2.7), (-2.05, 3.7), (-1.2, 3.95)], -.2, .28), 'Wood'); m.faces([(-2.1, -.3, 3.55), (-1.15, -.3, 3.95), (-1.9, -1.35, 3.0), (-2.1, .2, 3.75), (-1.15, .2, 4.15), (-2.0, -1.45, 3.3)], [(0, 1, 2), (3, 4, 5), (0, 1, 4, 3), (1, 2, 5, 4), (2, 0, 3, 5)], 'Wood2')
+    m.cyl((-.85, -.2, 1.95), (-.85, -.36, 1.95), .86, .82, 'Dark', 9); m.cyl((-.85, -.3, 1.95), (-.85, -.52, 1.95), .56, .5, 'Snow', 10, .05); m.cyl((-.78, -.45, 1.92), (-.78, -.62, 1.92), .3, .26, 'Dark', 8)
+    m.cyl((.92, -.2, 1.98), (.92, -.5, 1.98), .5, .44, 'Gold', 10, .05)
+    for a in (45, -45): m.box((.92, -.52, 1.98), (.62, .14, .14), 'Dark', rot=(0, a, 0), bevel=0)
+    m.box((0, -.95, .85), (1.75, 1.7, 1.15), 'Fur', rot=(4, 0, 0), bevel=.2, taper=(.8, .9)); m.stone((0, -1.85, 1.35), (.5, .36, .38), 'Dark', 3, 16, flat=-9); m.box((0, -1.83, .68), (.16, .1, .6), 'Dark', bevel=0); m.box((0, -.98, .36), (1.8, 1.72, .14), 'Dark', rot=(4, 0, 0), bevel=0)
+    slab(m, [[(x * w, -1.45 - f, .42 - z) for x in (-.36, 0, .36)] for w, f, z in ((1, 0, 0), (1.1, .5, .12), (1.15, .75, .6), (.6, .75, 1.05))], .2, 'Red')
+    m.turn(n0, rot=(-9, 0, 0), at=(0, -4.75, 2.55))
+    tube(m, [(2.2, -5.75, 3.95), (1.5, -6.9, 2.9), (0, -7.6, 2.35), (-1.9, -7.2, 2.7), (-3.45, -6.2, 3.7)], .17, 'Rope', 10, 5)
+    bind(m, (2.2, -5.95, 3.85), (0, 1, .5), .56, 2); bind(m, (-3.45, -6.2, 3.65), (-.7, 0, 1), .56, 2)
+    # подушка с заплаткой, из угла лезет пух
+    pillow(m, (0, .7, 3.15), (3.9, 3.5, 1.15), 'Red', rot=(0, 0, 4)); m.box((.75, .1, 3.72), (1.3, 1.2, .16), 'Ice2', rot=(-6, 5, 14), bevel=.05)
+    for x, y, a in ((.2, -.4, 14), (.9, -.62, 14), (1.45, .1, 104), (1.2, .75, 14), (.5, .72, 14), (.1, .25, 104)): m.box((x, y, 3.8 - .05 * abs(x)), (.34, .12, .1), 'Snow', rot=(0, 0, a), bevel=0)
+    tuft(m, (-1.75, -.75, 3.2), 5, .8, .24, ['Snow', 'Pale'], up=(-1, -.8, .4), group='fur')
+    # спинка: штакетник
+    n0 = len(m.t)
+    for x, h, w, c in ((-1.95, 4.4, .82, 'Snow'), (-.98, 5.1, .84, 'Fur'), (0, 4.7, .84, 'Snow'), (.98, 5.3, .84, 'Fur')): m.faces(*tri([(x - w / 2, 0), (x + w / 2, 0), (x + w / 2, h - .7), (x, h), (x - w / 2, h - .7)], -.2, .2), c)
+    m.faces(*tri([(1.55, 0), (2.38, 0), (2.38, 2.9), (2.1, 3.3), (1.95, 2.75), (1.55, 3.5)], -.2, .2), 'Snow')
+    for z, a in ((1.1, 1), (3.0, -2)): m.box((0, .42, z), (4.9, .44, .6), 'Wood', rot=(0, a, 0), bevel=.1)
+    m.turn(n0, rot=(-9, 0, 0), at=(0, 2.95, 2.6))
+    # лоскутное одеяло через спинку до самого пола кормы
+    Q = ('Red', 'Gold', 'Ice2', 'Leaf', 'Fur', 'Vio'); C = [[0, 4, 2, 1], [1, 3, 0, 4], [4, 0, 0, 2], [2, 0, 0, 3], [3, 1, 4, 0]]; Z = ((3.62, 6.0), (4.25, 6.2), (4.75, 5.35), (5.05, 4.35), (5.3, 3.35), (5.6, 2.45))
+    slab(m, [[((j - 2) * (.98 + .02 * i) - .12, y + .12 * math.sin(j * 2.1 + i), z - .14 * abs(j - 2) + (.3 * math.sin(j * 1.9) if i == 5 else 0)) for j in range(5)] for i, (y, z) in enumerate(Z)], .3, lambda i, j, s: Q[C[i][j]] if s else 'Fur')
+    m.box((-.12, 5.13, 4.4), (1.9, .2, 1.95), 'Snow', rot=(-14, 0, 0), bevel=.08); pawmark(m, (-.12, 5.26, 4.38), (0, 1, .25), .82, 'Red', .3)
+    # хвост: метла прутьями вверх
+    b = dict(bone='FlagTail'); tube(m, [(1.75, 5.0, 2.3), (1.85, 5.5, 4.2), (2.05, 6.1, 6.0), (2.15, 6.5, 7.0)], .24, 'Wood', 6, 6, **b); m.box((1.75, 5.05, 2.7), (.9, .8, .5), 'Dark', bevel=.1)
+    d = unit(A(.1, .4, 1)); o = A(2.12, 6.4, 6.8); bind(m, o + d * .15, d, .58, 3, .28, 'Red', **b)
+    for r, (k, l, c) in enumerate(((7, 2.6, 'Rope'), (6, 3.1, 'Gold'), (1, 3.5, 'Rope'))):
+        for i in range(k): a = 2 * math.pi * (i + .5 * r) / k; e = A(math.cos(a), math.sin(a) * .8, 0) * (1 - .45 * r) if k > 1 else A(0, 0, 0); m.lock([o + e * .3, o + e * .95 + d * l * .5, o + e * 1.5 + d * l + A(.1, .5, 0)], .42, .3, tuple(e + A(0, 0, .1)), [c], 'FlagTail', 'fur', n=3, w0=.6, peak=.5, mirror=False)
+    # жестянки на верёвках
+    for node, (x, z, c, a) in {'LampA': (-1.35, 1.15, 'Red', 14), 'LampB': (.55, .95, 'Leaf', -10)}.items():
+        tube(m, [(x, 5.55, 2.45), (x, 5.95, 2.1), (x, 6.0, z + .5)], .1, 'Rope', 4, 5, bone=node); n0 = len(m.t)
+        m.lathe([(.4, -.55), (.46, -.5), (.46, -.32), (.42, -.3), (.42, .3), (.46, .32), (.46, .5), (.4, .55)], ['Pale', 'Pale', 'Pale', c, 'Pale', 'Pale', 'Pale'], sides=9, bone=node); m.turn(n0, rot=(20, a, 0), at=(x, 6.05, z))
+    m.stone((-1.9, -3.3, 2.8), (.7, .9, .3), 'Snow', 8, 14, flat=-.3); m.stone((2.0, 1.9, 2.75), (.5, .8, .28), 'Snow', 9, 14, flat=-.3)
+    m.seat = (0, .6, 3.6)
 
 K.done()

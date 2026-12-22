@@ -1,0 +1,153 @@
+{
+ "id": "frost_narwhal",
+ "skin": true,
+ "assetId": null,
+ "mark": null,
+ "tris": 9215,
+ "size": [
+  17.22,
+  10.1,
+  18.22
+ ],
+ "core": [
+  4.53,
+  7.17,
+  13.7
+ ],
+ "gait": "fly",
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    2.502,
+    2.938
+   ]
+  },
+  "Chest": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    2.134,
+    0.48
+   ]
+  },
+  "Head": {
+   "parent": "Chest",
+   "pivot": [
+    -0.0,
+    3.504,
+    -3.4
+   ]
+  },
+  "Jaw": {
+   "parent": "Head",
+   "pivot": [
+    -0.0,
+    3.104,
+    -4.4
+   ]
+  },
+  "Tail": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    2.502,
+    2.938
+   ]
+  },
+  "Tail2": {
+   "parent": "Tail",
+   "pivot": [
+    -0.0,
+    3.686,
+    4.824
+   ]
+  },
+  "Tail3": {
+   "parent": "Tail2",
+   "pivot": [
+    -0.0,
+    5.121,
+    5.971
+   ]
+  },
+  "FlukeL": {
+   "parent": "Tail3",
+   "pivot": [
+    -0.3,
+    6.404,
+    6.6
+   ]
+  },
+  "FlukeR": {
+   "parent": "Tail3",
+   "pivot": [
+    0.3,
+    6.404,
+    6.6
+   ]
+  },
+  "FinL1": {
+   "parent": "Chest",
+   "pivot": [
+    -1.6,
+    2.204,
+    -2.0
+   ]
+  },
+  "FinR1": {
+   "parent": "Chest",
+   "pivot": [
+    1.6,
+    2.204,
+    -2.0
+   ]
+  },
+  "FinL2": {
+   "parent": "FinL1",
+   "pivot": [
+    -4.2,
+    3.404,
+    -1.5
+   ]
+  },
+  "FinR2": {
+   "parent": "FinR1",
+   "pivot": [
+    4.2,
+    3.404,
+    -1.5
+   ]
+  },
+  "FinBL1": {
+   "parent": "Tail",
+   "pivot": [
+    -1.0,
+    2.204,
+    3.2
+   ]
+  },
+  "FinBR1": {
+   "parent": "Tail",
+   "pivot": [
+    1.0,
+    2.204,
+    3.2
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#3b78bd",
+  "Deep": "#274b8c",
+  "Dark": "#131f45",
+  "Belly": "#f1f7ff",
+  "BellyD": "#a9c4ea",
+  "Ice": "#c4f1ff",
+  "IceD": "#6cc4f0",
+  "Violet": "#7565e0",
+  "Lilac": "#c3aefc",
+  "Ivory": "#fff7e2",
+  "Glow": "#62f6ff",
+  "GlowEye": "#ffd84a"
+ }
+}
