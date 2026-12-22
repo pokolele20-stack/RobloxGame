@@ -1,4 +1,5 @@
 """Зверь -> FBX со скелетом и весами, описание в assets/models/<id>.json. Запуск: python3 -I tools/sculpt/export.py wolf [...]
+Набор предметов (kit_*.py) -> один FBX с сетками <предмет>__<узел>__<слот>, описание в assets/models/kit_<имя>.json.
 Файл зверя выполняется как есть, вместо рендера модель уходит в out/models/<id>.fbx. Цвет лежит в UV: столбец палитры и тон (tools/sculpt/palette.py).
 Рядом пишется out/models/<id>.skin.json: сетка с весами для tools/preview."""
 import sys, os, json, math, pathlib
@@ -35,7 +36,36 @@ def export(m, *a, **k):
     (out / f'{m.id}.skin.json').write_text(json.dumps(view, separators=(',', ':')))
     print('FBX', f, f.stat().st_size // 1024, 'КБ')
 
-lib.shots = export
+def corners(me, cols):
+    """UV палитры и плоский список углов: место, нормаль, цвет, тон (для просмотра)."""
+    uv = me.uv_layers.new(name='UV'); slot = [x.value for x in me.attributes['Slot'].data]; shade = [x.value for x in me.attributes['Shade'].data]; me.calc_loop_triangles(); V = {'p': [], 'n': [], 'c': [], 's': []}
+    for f in me.polygons:
+        for l in f.loop_indices: uv.data[l].uv = ((slot[f.index] + .5) / cols, .02 + .96 * shade[l])
+    for t in me.loop_triangles:
+        for l in reversed(t.loops): v = me.vertices[me.loops[l].vertex_index].co; no = me.corner_normals[l].vector; V['p'].append((-v.x, v.z, v.y)); V['n'] += [round(-no.x, 2), round(no.z, 2), round(no.y, 2)]; V['c'].append(slot[t.polygon_index]); V['s'].append(round(shade[l], 2))
+    [me.attributes.remove(me.attributes[k]) for k in ('Col', 'Slot', 'Shade')]; return V
+
+def export_kit(K):
+    from mathutils.bvhtree import BVHTree
+    names, view, props, keep = list(K.colors), {}, {}, []; assert len(names) <= 32, 'цветов больше 32'; rb = lambda p: [round(float(-p[0]), 3), round(float(p[2]), 3), round(float(p[1]), 3)]
+    for name, f, nodes in K.list:
+        m = K.make(name, f, nodes); P = np.concatenate([t[1] for t in m.t]); lo, hi = P.min(0), P.max(0); view[name] = {}
+        props[name] = {'size': [round(float(v), 2) for v in (hi - lo)[[0, 2, 1]]], 'nodes': {n: rb(b[1]) for n, b in m.bones.items()}, 'tris': 0, **({'seat': rb(m.seat)} if m.seat else {})}; bvh = BVHTree.FromPolygons(P.tolist(), [(i, i + 1, i + 2) for i in range(0, len(P), 3)])
+        for node in m.bones:
+            q = [t for t in m.t if next(iter(t[2][0])) == node]
+            if not q: continue
+            s = type(m)(name, K.colors, nodes); s.t, s._bvh, s._lo, s._hi, s._sz = q, bvh, lo[2], hi[2], np.linalg.norm(hi - lo); old = set(bpy.data.objects); rig, obs = s.objects(); props[name]['tris'] += sum(s.tris)
+            for o in obs:
+                slot = o.name.split('.')[0][len(name) + 1:] or 'Skin'; V = corners(o.data, 32); o.modifiers.clear(); o.parent = None; o.vertex_groups.clear(); o.data.materials.clear(); o.data.materials.append(bpy.data.materials.new('m')); o.name = o.data.name = f'{name}__{node}__{slot}'; keep.append(o)
+                a = np.array(V['p']); l, h = a.min(0), a.max(0); V['p'] = ((a - (l + h) / 2) / np.maximum(h - l, 1e-6)).round(4).ravel().tolist(); view[name][f'{node}__{slot}'] = V
+            bpy.data.objects.remove(rig)
+        print(name, 'TRIS', props[name]['tris'], 'SIZE', props[name]['size'])
+    f = out / f'{K.id}.fbx'; bpy.ops.export_scene.fbx(filepath=str(f), object_types={'MESH'}, apply_scale_options='FBX_SCALE_ALL', bake_anim=False, axis_forward='-Z', axis_up='Y', mesh_smooth_type='FACE', colors_type='NONE')
+    jf = root / f'assets/models/{K.id}.json'; old = json.loads(jf.read_text()) if jf.exists() else {}
+    jf.write_text(json.dumps({'id': K.id, 'kit': True, 'assetId': old.get('assetId'), 'mark': old.get('mark'), 'slots': K.colors, 'props': props}, ensure_ascii=False, indent=1)); (out / f'{K.id}.skin.json').write_text(json.dumps(view, separators=(',', ':')))
+    print('FBX', f, f.stat().st_size // 1024, 'КБ, предметов', len(props), 'треугольников', sum(p['tris'] for p in props.values()))
+
+lib.shots, lib.kit_export = export, export_kit
 for name in sys.argv[1:]:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     p = here / f'{name}.py'; exec(compile(p.read_text(), str(p), 'exec'), {'__file__': str(p), '__name__': '__main__'})

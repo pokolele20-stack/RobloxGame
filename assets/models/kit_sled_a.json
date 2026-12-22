@@ -1,0 +1,64 @@
+{
+ "id": "kit_sled_a",
+ "kit": true,
+ "assetId": null,
+ "mark": null,
+ "slots": {
+  "Wood": "#A8612E",
+  "Wood2": "#C98343",
+  "Dark": "#5A3020",
+  "Red": "#E23B4B",
+  "Red2": "#A81E3C",
+  "Gold": "#FFC23A",
+  "Snow": "#F4FAFF",
+  "Iron": "#4C5A78",
+  "Fur": "#E9E2DA",
+  "Fur2": "#A89A98",
+  "Rope": "#E8CF9A",
+  "Leaf": "#5DBB3F",
+  "Leaf2": "#2F7F3C",
+  "Moss": "#93D84E",
+  "Bark": "#6B4A34",
+  "Cap": "#F2503F",
+  "Ice": "#7FD6FF",
+  "Ice2": "#3E9BE8",
+  "Vio": "#8A5CF0",
+  "Vio2": "#5A35C4",
+  "Pink": "#F2A6FF",
+  "Pale": "#E6F3FF",
+  "Glow": "#FFE27A",
+  "GlowIce": "#8FF6FF"
+ },
+ "props": {
+  "sled_husky": {
+   "size": [
+    5.77,
+    10.62,
+    16.19
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ],
+    "Flag": [
+     -0.0,
+     6.6,
+     6.1
+    ],
+    "Lamp": [
+     -0.0,
+     4.6,
+     -4.2
+    ]
+   },
+   "tris": 5810,
+   "seat": [
+    0.0,
+    3.7,
+    1.2
+   ]
+  }
+ }
+}

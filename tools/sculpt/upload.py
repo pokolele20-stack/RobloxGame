@@ -1,7 +1,7 @@
-"""Загружает out/models/<id>.fbx зверей в Roblox (новый ассет или новая версия) и пишет assetId в assets/models/<id>.json.
+"""Загружает out/models/<id>.fbx зверей и наборов в Roblox (новый ассет или новая версия) и пишет assetId в assets/models/<id>.json.
 Без имён берёт всех, у кого FBX новее отметки. Запуск: RBX_KEY_FILE=... python3 tools/sculpt/upload.py [id ...]"""
 import sys, json, pathlib, subprocess, hashlib, concurrent.futures as cf
-root = pathlib.Path(__file__).resolve().parents[2]; ids = sys.argv[1:] or [p.stem for p in (root / 'assets/models').glob('*.json') if json.loads(p.read_text()).get('skin')]
+root = pathlib.Path(__file__).resolve().parents[2]; ids = sys.argv[1:] or [p.stem for p in (root / 'assets/models').glob('*.json') if {'skin', 'kit'} & set(json.loads(p.read_text()))]
 def up(i):
     jf, f = root / f'assets/models/{i}.json', root / f'out/models/{i}.fbx'; d = json.loads(jf.read_text())
     if not f.exists(): return i, 'нет FBX'

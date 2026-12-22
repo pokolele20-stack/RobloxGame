@@ -23,14 +23,17 @@ for look, (m, over) in looks.items():
         key = f'{look}:{k}'; col = base if k == 'normal' else [mutate(c, k, i, len(base)) for i, c in enumerate(base)]; o = old.get(key)
         new[key] = {'colors': col, 'id': o['id'] if o and o['colors'] == col else None}
         if not new[key]['id']: jobs.append(key)
+for p in (root / 'assets/models').glob('kit_*.json'):       # наборы предметов: одна палитра на 32 цвета
+    col = [c.lstrip('#').upper() for c in json.loads(p.read_text())['slots'].values()]; o = old.get(p.stem); new[p.stem] = {'colors': col, 'id': o['id'] if o and o['colors'] == col else None}
+    if not new[p.stem]['id']: jobs.append(p.stem)
 def up(key):
-    c = new[key]['colors']; g = np.zeros((64, 256, 3))
-    for i in range(16):
-        for y in range(64): g[y, i * 16:i * 16 + 16] = ramp(c[min(i, len(c) - 1)], (1 - (y + .5) / 64 - .02) / .96)
+    c = new[key]['colors']; g = np.zeros((64, 256, 3)); n = 32 if key.startswith('kit_') else 16; w = 256 // n
+    for i in range(n):
+        for y in range(64): g[y, i * w:i * w + w] = ramp(c[min(i, len(c) - 1)], (1 - (y + .5) / 64 - .02) / .96)
     f = tempfile.mktemp('.png'); Image.fromarray((np.clip(g, 0, 1) * 255).round().astype('uint8')).save(f); r = subprocess.run(['bash', str(root / 'tools/roblox/upload_asset.sh'), f, 'Image', 'image/png', 'pal ' + key.replace(':', ' ')], capture_output=True, text=True); os.unlink(f)
     w = r.stdout.split(); new[key]['id'] = int(w[0]) if w and w[0].isdigit() else None; return key, r.stdout.strip()[:200]
 print('палитр', len(new), 'к загрузке', len(jobs))
 if '--dry' not in sys.argv:
     with cf.ThreadPoolExecutor(4) as ex: [print(*x) for x in ex.map(up, jobs)]
 store.write_text(json.dumps(new, indent=0))
-(root / 'src/shared/Palettes.luau').write_text('--!strict\n-- Пишет tools/sculpt/palette.py. Ключ: питомец:мутация.\nreturn {\n' + ''.join(f'\t["{k}"] = "rbxassetid://{v["id"]}",\n' for k, v in sorted(new.items()) if v['id']) + '} :: { [string]: string }\n')
+(root / 'src/shared/Palettes.luau').write_text('--!strict\n-- Пишет tools/sculpt/palette.py. Ключ: питомец:мутация.\nreturn {\n' + ''.join(f'\t["{k}"] = "rbxassetid://{v["id"]}",\n' for k, v in sorted(new.items()) if v['id'] and ':' in k) + '} :: { [string]: string }\n')

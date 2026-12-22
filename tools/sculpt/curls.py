@@ -113,10 +113,10 @@ def ray(m, P, w, cols, bones, border=(), group='ray', up=(0, 1, 0), mirror=True,
     """Луч плавника по кривой P (Curl или Path): толстый у корня, острый у края."""
     m.lock([P(s) for s in (0, .33, .66, 1.0)], w, w * thick, up, cols, bones, group, n=n, border=list(border) or None, zig=0, mirror=mirror, prof=lambda s: 1 - (1 - tip) * s)
 
-def fins(m, rays, bones, colors, w, cols, dip=.22, nu=4, nv=4, sag=.2, border=(.8,), group='fin', mirror=True, face=(0, 1, 0), up=(0, 1, 0), thick=.9, saw=0.0, lo=0.0):
+def fins(m, rays, bones, colors, w, cols, dip=.22, nu=4, nv=4, sag=.2, border=(.8,), group='fin', mirror=True, face=(0, 1, 0), up=(0, 1, 0), thick=.9, saw=0.0, lo=0.0, edge=.13):
     """Плавник: лучи rays (кривые) и перепонки между соседними. colors перепонки от корня к краю, cols цвета луча. bones: список цепочек костей на каждый луч."""
     for i, r in enumerate(rays): ray(m, r, w * (1 - .3 * i / max(1, len(rays) - 1)), cols, bones[i], border, group + 'ray', up, mirror, thick=thick)
-    for i in range(len(rays) - 1): drape(m, rays[i], rays[i + 1], bones[i], bones[i + 1], lo, .94, dip, colors, group, nu, nv, sag, mirror, face=face, saw=saw)
+    for i in range(len(rays) - 1): drape(m, rays[i], rays[i + 1], bones[i], bones[i + 1], lo, .94, dip, colors, group, nu, nv, sag, mirror, face=face, saw=saw, edge=edge)
 
 def skin(b, o, d, far=9.0, n=400):
     """Точка поверхности тела b и нормаль к ней: луч идёт снаружи к точке o против направления d."""
@@ -136,13 +136,13 @@ def clip(poly, box):
         if len(P) < 3: return []
     return P
 
-def drape(m, c1, c2, w1, w2, lo, hi, dip, colors, group='skirt', nu=4, nv=5, sag=.5, mirror=True, off1=(0, 0, 0), off2=(0, 0, 0), saw=0.0, face=(0, 0, 1)):
-    """Перепонка между двумя кривыми (щупальцами, пальцами): от доли lo до hi у краёв, посередине короче на dip. colors от корня к краю, saw зубцы края, sag провис против face."""
+def drape(m, c1, c2, w1, w2, lo, hi, dip, colors, group='skirt', nu=4, nv=5, sag=.5, mirror=True, off1=(0, 0, 0), off2=(0, 0, 0), saw=0.0, face=(0, 0, 1), edge=None):
+    """Перепонка между двумя кривыми (щупальцами, пальцами): от доли lo до hi у краёв, посередине короче на dip. colors от корня к краю, saw зубцы края, sag провис против face, edge доля последнего ряда (тонкая светящаяся кромка)."""
     G, W = [], []
     for i in range(nu + 1):
         r, q = [], []
         for j in range(nv + 1):
-            v = j / nv; e = math.sin(math.pi * v); s = lo + (hi - lo) * i / nu * (1 - dip * e) - (saw * (j % 2) * (i == nu)); p = (c1(s) + A(*off1)) * (1 - v) + (c2(s) + A(*off2)) * v; r.append(p - A(*face) * sag * e * i / nu)
+            v = j / nv; e = math.sin(math.pi * v); s = lo + (hi - lo) * (i / nu if edge is None else 1 if i == nu else i / (nu - 1) * (1 - edge)) * (1 - dip * e) - (saw * (j % 2) * (i == nu)); p = (c1(s) + A(*off1)) * (1 - v) + (c2(s) + A(*off2)) * v; r.append(p - A(*face) * sag * e * i / nu)
             a, b = wt(w1, s), wt(w2, s); q.append({k: x for k in {**a, **b} if (x := a.get(k, 0) * (1 - v) + b.get(k, 0) * v) > .03})
         G.append(r); W.append(q)
     for sx in ((1, -1) if mirror else (1,)):

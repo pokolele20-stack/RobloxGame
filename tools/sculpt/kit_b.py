@@ -84,7 +84,7 @@ lib.bend = bend
 
 def fit(m, h=None, floor=0.0):
     """Ставит зверя на высоту floor и растягивает до роста h вместе с костями."""
-    P = np.concatenate([t[1] for t in m.t]); lo, hi = P[:, 2].min(), P[:, 2].max(); q = h / (hi - lo) if h else 1.0; o = A(0, 0, floor - lo * q)
+    clean(m); P = np.concatenate([t[1] for t in m.t]); lo, hi = P[:, 2].min(), P[:, 2].max(); q = h / (hi - lo) if h else 1.0; o = A(0, 0, floor - lo * q)
     for t in m.t: t[1] = t[1] * q + o
     m.bones = {n: (p, a * q + o, b * q + o) for n, (p, a, b) in m.bones.items()}
     return q, o
@@ -124,3 +124,56 @@ def glass(m, q, color, h, wt, group, n, inset=.1):
         j = (i + 1) % 4; P = np.array([v[i], v[j], v[4]]); W = [w[i], w[j], w[4]]
         if np.cross(P[1] - P[0], P[2] - P[0]) @ A(*n) < 0: P, W = P[[0, 2, 1]], [W[0], W[2], W[1]]
         m.t.append([color, P, W, group])
+
+def tile(m, p, d, n, w0, w1, l, h, color, wt, group, mirror=False, top=None, inset=.16, base=.1):
+    """Плашка: трапеция шириной w0 у корня и w1 у края, длина l вдоль d, приподнята на h вдоль n, скошенные бока. Ожерелья, щитки, пластины брони."""
+    n = unit(A(*n)); d = unit(A(*d) - n * (A(*d) @ n)); x = np.cross(d, n); p = A(*p); q = [(-w0, 0), (w0, 0), (w1, l), (-w1, l)]; c = A(0, l / 2); r = [tuple(c + (A(*a) - c) * (1 - inset)) for a in q]
+    V = [p + x * a + d * b_ - n * base for a, b_ in q] + [p + x * a + d * b_ + n * h for a, b_ in r]
+    solid(m, V, [(4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (3, 2, 1, 0)], lambda i: (top or color) if i == 0 else color, wt, group, mirror)
+
+def fang(m, p, d, l, w, color, wt, group, mirror=True):
+    """Зуб: четырёхгранная пирамидка, 6 треугольников."""
+    d = unit(A(*d)); x = unit(np.cross(d, A(.2, 1, .1))); y = np.cross(d, x); p = A(*p) - d * .06; solid(m, [p + x * w, p + y * w, p - x * w, p - y * w, p + d * l], [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4), (3, 2, 1, 0)], color, wt, group, mirror)
+
+def cuff(m, a, b, r, colors, wt, group, sides=8, mirror=True, lip=1.12, flat=1.0, up=(0, 1, 0)):
+    """Браслет или обруч на лапе, шее, хвосте: два бортика и пояс между ними. colors: бортик, пояс."""
+    a, b = A(*a), A(*b); d = unit(b - a); x = unit(np.cross(d, A(*up))); u = np.cross(x, d); R = []
+    for s, k in ((0, .8), (0, lip), (.25, lip), (.3, 1.0), (.7, 1.0), (.75, lip), (1, lip), (1, .8)): R.append([a + (b - a) * s + (x * math.cos(t) + u * flat * math.sin(t)) * (r[0] + (r[1] - r[0]) * s) * k for t in (2 * math.pi * (j + .5) / sides for j in range(sides))])
+    c = colors; m.loft(R, [c[0], c[0], c[0], c[1], c[0], c[0], c[0]], [{wt: 1.0} if isinstance(wt, str) else wt] * 8, group, mirror=mirror)
+
+def clean(m, groups=('body', 'head')):
+    """После рисунков decal сливает обратно только обрезки одной плоскости и защищает группу от упрощения в objects(): иначе на крупной огранке большие грани складываются в лоскуты."""
+    for g in groups:
+        T = [t for t in m.t if t[3] == g]
+        if not T: continue
+        idx, V, W, F, C = {}, [], [], [], []; names = sorted({t[0] for t in T})
+        for c, P, w, _ in T:
+            f = []
+            for p, x in zip(P, w):
+                k = tuple(np.round(p, 4))
+                if k not in idx: idx[k] = len(V); V.append(p); W.append(x)
+                f.append(idx[k])
+            if len(set(f)) == 3: F.append(f); C.append(names.index(c))
+        me = bpy.data.meshes.new('c'); me.from_pydata([v.tolist() for v in V], [], F); bm = bmesh.new(); bm.from_mesh(me); L = bm.verts.layers.int.new('i'); bm.verts.ensure_lookup_table(); bm.faces.ensure_lookup_table()
+        for i, v in enumerate(bm.verts): v[L] = i
+        for f, c in zip(bm.faces, C): f.material_index = c
+        bmesh.ops.dissolve_limit(bm, angle_limit=.0015, verts=bm.verts, edges=bm.edges, delimit={'MATERIAL'}); bmesh.ops.triangulate(bm, faces=bm.faces)
+        m.t = [t for t in m.t if t[3] != g] + [[names[f.material_index], np.array([V[v[L]] for v in f.verts]), [W[v[L]] for v in f.verts], 'web_' + g] for f in bm.faces if f.calc_area() > 1e-7]; bm.free(); bpy.data.meshes.remove(me)
+
+def cast(b, lo, hi, h=.1, tris=1000):
+    """Замена Body.mesh для малого числа граней: упрощает одну половину и отражает её. У симметричного упрощения Blender на грубой сетке одна нога складывается лоскутами."""
+    lo, hi = A(*lo), A(*hi); lo[0] = -2 * h; ax = [np.arange(lo[i], hi[i] + h, h) for i in range(3)]; g = np.stack(np.meshgrid(*ax, indexing='ij'), -1)
+    d = np.concatenate([b.field(c) for c in np.array_split(g.reshape(-1, 3), 24)]).reshape(g.shape[:3]); v, f, _, _ = marching_cubes(d, 0, spacing=(h, h, h)); v += lo
+    me = bpy.data.meshes.new('h'); me.from_pydata(v.tolist(), [], f[:, ::-1].tolist()); bm = bmesh.new(); bm.from_mesh(me)
+    for isl in lib._islands(bm)[1:]: bmesh.ops.delete(bm, geom=isl, context='VERTS')
+    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, 0), plane_no=(1, 0, 0), clear_inner=True); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=h * .02); bmesh.ops.triangulate(bm, faces=bm.faces); n = len(bm.faces); bm.to_mesh(me); bm.free()
+    ob = bpy.data.objects.new('h', me); bpy.context.scene.collection.objects.link(ob); q = ob.modifiers.new('d', 'DECIMATE'); q.ratio = min(1, tris / 2 / n); q.use_collapse_triangulate = True
+    e = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); bm = bmesh.new(); bm.from_mesh(e); bpy.data.objects.remove(ob)
+    for x in bm.verts:
+        if x.is_boundary or x.co.x < 1e-3: x.co.x = 0
+    bm.verts.index_update(); H = np.array([x.co[:] for x in bm.verts]); T = [tuple(x.index for x in t.verts) for t in bm.faces]; bm.free(); mir, V = {}, list(H)
+    for i, p in enumerate(H):
+        if p[0] < 1e-6: mir[i] = i
+        else: mir[i] = len(V); V.append(p * A(-1, 1, 1))
+    F = [t for t in T if len({*t}) == 3 and max(H[i][0] for i in t) > 1e-6]; F += [(mir[a], mir[c], mir[b_]) for a, b_, c in F]; V = np.array(V); vol = sum(V[a] @ np.cross(V[b_], V[c]) for a, b_, c in F)
+    return V, (F if vol > 0 else [(a, c, b_) for a, b_, c in F])

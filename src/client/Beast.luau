@@ -294,7 +294,7 @@ end
 local ZERO = { 0, 0, 0 }
 
 function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: number)
-	local a = rig.anim
+	local a: any = rig.anim
 	local b = a.b
 	if not b then
 		b = sort(rig)
@@ -373,9 +373,9 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 					-- Касание земли: корпус проседает под весом, летит снег.
 					if ((before - l.off) % 1) > u and mood ~= "trip" then
 						a.bobV -= (0.5 + 0.35 * heavy) * (if gaitName == "walk" or gaitName == "ape" then 1.5 else 0.8)
-						local onStep = a.onStep :: any
-						if onStep then
-							onStep((at * CFrame.new(l.a.X, 0.2, l.a.Z - gait.step * 0.5 * l.len)).Position :: any, heavy)
+						local onStep: any = a.onStep
+						if type(onStep) == "function" then
+							(onStep :: any)((at * CFrame.new(l.a.X, 0.2, l.a.Z - gait.step * 0.5 * l.len)).Position, heavy)
 						end
 					end
 				end

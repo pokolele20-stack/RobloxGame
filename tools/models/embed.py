@@ -9,10 +9,11 @@ dst.mkdir(exist_ok=True)
 state_file = dst/'embedded.json.txt'
 state = json.loads(state_file.read_text()) if state_file.exists() else {}
 want = sys.argv[1:]
+pal = {k: v['id'] for k, v in json.loads((root/'assets/palettes.json').read_text()).items()}
 jobs = []
 for p in sorted(src.glob('*.json')):
     d = json.loads(p.read_text())
-    key = [d.get('assetId'), d['nodes'], d['slots'], d.get('seat')]
+    key = [d.get('assetId'), d.get('nodes') or d.get('mark'), d['slots'], d.get('seat'), *([d['mark']] if d.get('mark') else []), *([pal.get(p.stem)] if d.get('kit') else [])]
     if not d.get('assetId'): continue
     if (want and p.stem in want) or (not want and state.get(p.stem) != key): jobs.append((p.stem, d, key))
 HEAD = '''local IS, SER, ENC = game:GetService("InsertService"), game:GetService("SerializationService"), game:GetService("EncodingService")
@@ -46,7 +47,44 @@ local function skin(j)
 	model:SetAttribute("Skin", true)
 	return model, parts, table.concat(notes, ",")
 end
+-- Набор предметов: сетки <предмет>__<узел>__<слот>, каждый предмет становится своей моделью.
+local function kit(j)
+	local models, bad = {}, {}
+	for _, part in IS:LoadAsset(j.assetId):GetDescendants() do
+		if part:IsA("BasePart") then
+			local prop, node, slot = string.match(part.Name, "^(.-)__(%%w+)__(%%w+)$")
+			if not prop or not j.props[prop] then table.insert(bad, part.Name) continue end
+			local model = models[prop]
+			if not model then model = Instance.new("Model") model.Name = prop models[prop] = model end
+			part.Name = node .. "__" .. slot
+			part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery = true, false, false, false
+			part.Material = slot == "Skin" and Enum.Material.SmoothPlastic or Enum.Material.Neon
+			part.TextureID = slot == "Skin" and "rbxassetid://" .. j.palette or ""
+			part.Color = slot == "Skin" and Color3.new(1, 1, 1) or Color3.fromHex(j.slots[slot])
+			part.Parent = model
+		end
+	end
+	for name, prop in j.props do
+		local model = models[name]
+		if not model then table.insert(bad, "нет " .. name) continue end
+		model:SetAttribute("Size", Vector3.new(prop.size[1], prop.size[2], prop.size[3]))
+		if prop.seat then model:SetAttribute("seat", Vector3.new(prop.seat[1], prop.seat[2], prop.seat[3])) end
+		for node, at in prop.nodes do
+			model:SetAttribute("P_" .. node, Vector3.new(at[1], at[2], at[3]))
+			if node ~= "Body" then model:SetAttribute("U_" .. node, "Body") end
+		end
+		local mn, mx = Vector3.one * 1e9, Vector3.one * -1e9
+		for _, p in model:GetChildren() do
+			local c, e = p.CFrame, p.Size / 2
+			local r = Vector3.new(math.abs(c.RightVector.X) * e.X + math.abs(c.UpVector.X) * e.Y + math.abs(c.LookVector.X) * e.Z, math.abs(c.RightVector.Y) * e.X + math.abs(c.UpVector.Y) * e.Y + math.abs(c.LookVector.Y) * e.Z, math.abs(c.RightVector.Z) * e.X + math.abs(c.UpVector.Z) * e.Y + math.abs(c.LookVector.Z) * e.Z)
+			mn, mx = mn:Min(p.Position - r), mx:Max(p.Position + r)
+		end
+		table.insert(out, name .. "|" .. #model:GetChildren() .. "|" .. tostring(mx - mn) .. "|" .. table.concat(bad, ",") .. "|" .. buffer.tostring(ENC:Base64Encode(SER:SerializeInstancesAsync({ model }))))
+		bad = {}
+	end
+end
 for _, j in jobs do
+	if j.kit then kit(j) continue end
 	if j.skin then
 		local model, parts, notes = skin(j)
 		model:SetAttribute("Size", Vector3.new(j.size[1], j.size[2], j.size[3]))
@@ -95,18 +133,19 @@ end
 return table.unpack(out)
 '''
 def run(batch):
-    body = json.dumps([{**{k: d[k] for k in ('assetId','size','nodes','slots')}, 'id': i, **{k: d[k] for k in ('seat','basket','skin','core','gait') if d.get(k)}} for i, d, _ in batch])
+    body = json.dumps([{**{k: d[k] for k in ('assetId','size','nodes','slots','seat','basket','skin','core','gait','kit','props') if d.get(k)}, 'id': i, **({'palette': str(pal[i])} if d.get('kit') else {})} for i, d, _ in batch])
     with tempfile.NamedTemporaryFile('w', suffix='.luau', delete=False) as f: f.write(HEAD % body)
     o = subprocess.run(['bash', str(root/'tools/roblox/run_luau.sh'), f.name], capture_output=True, text=True, cwd=root)
     os.unlink(f.name)
     line = o.stdout.split('\n')[0]
     if not line.startswith('COMPLETE'): time.sleep(20); print('СБОЙ', [b[0] for b in batch], o.stdout[:600], o.stderr[:300]); return
     res = ast.literal_eval(line[len('COMPLETE '):line.rindex(' None')])['results']
-    for row, (i, d, key) in zip(res, batch):
+    sizes = {**{i: d.get('size') for i, d, _ in batch}, **{n: q['size'] for _, d, _ in batch for n, q in d.get('props', {}).items()}}
+    for row in res:
         name, parts, size, missing, b64 = row.split('|', 4)
-        (dst/f'{i}.rbxm').write_bytes(base64.b64decode(b64))
-        state[i] = key
-        print(f'{i}: частей {parts}, размер {size}, в описании {d["size"]}' + (f', без имени: {missing}' if missing else ''))
+        (dst/f'{name}.rbxm').write_bytes(base64.b64decode(b64))
+        print(f'{name}: частей {parts}, размер {size}, в описании {sizes[name]}' + (f', замечания: {missing}' if missing else ''))
+    for i, _, key in batch: state[i] = key
 for k in range(0, len(jobs), 6):
     if k: time.sleep(8)
     run(jobs[k:k+6])
