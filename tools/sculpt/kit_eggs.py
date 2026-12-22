@@ -7,7 +7,7 @@ from props import *
 
 K = Kit('eggs', {'Snow': '#F6FBFF', 'Pale': '#CBE4FF', 'Ice': '#7CCBFF', 'Ice2': '#3F8CEB', 'Navy': '#2B3C94', 'Leaf': '#63C23F', 'Leaf2': '#2C8446', 'Lime': '#BDEB55', 'Bark': '#7A4A2C', 'Wood': '#C07F3E', 'Cream': '#FFF1D2', 'Vio': '#8F63F2', 'Vio2': '#5232B0',
     'Pink': '#F58CFF', 'Rose': '#FF6DB4', 'Red': '#F03F58', 'Gold': '#FFC53A', 'Gold2': '#E28A1C', 'Teal': '#25BDB4', 'Teal2': '#176178', 'Lapis': '#2A57D0', 'Obs': '#3B2A44', 'Obs2': '#66496A', 'Orange': '#FF7A2A', 'Night': '#2A2478', 'Night2': '#4C3DBE', 'Straw': '#EBC36E', 'Lilac': '#C9B0FF',
-    'GlowIce': '#8FF6FF', 'GlowFire': '#FFC83A', 'GlowMint': '#5CFFC0'})
+    'GlowIce': '#84F6F6', 'GlowFire': '#FFC23A', 'GlowPink': '#FF86F2'})
 
 # ---------- поверхность яйца ----------
 class Oval:
@@ -77,9 +77,9 @@ def drape(m, color, zb, off=.24, mid=(4.2, 4.9), o=EGG, lip=None, group='drape',
     T = o.C + A(0, 0, o.up + off) if top is None else A(*top)
     for i in range(k): face(m, color, [H[-1][i], H[-1][(i + 1) % k], T], A(0, 0, 1), group)
 
-def scale(m, a, z, w, l, lift, main, tip, under, o=EGG, curl=0.0, down=False, group='scale', ridge=.2):
-    """Чешуя, лист, клок меха: гранёный клин от точки (a, z) вверх (down: вниз), кончик отходит на lift."""
-    P, N, X, Y = o.frame(a, z, 180 if down else 0); f = lambda x, y, off: o.on(P + X * x + Y * y, off)
+def scale(m, a, z, w, l, lift, main, tip, under, o=EGG, curl=0.0, down=False, group='scale', ridge=.2, rot=0, go=0.0):
+    """Чешуя, лист, клок меха: гранёный клин от точки (a, z) вверх (down: вниз, rot: на угол), кончик отходит на lift. go: отступ корня от точки."""
+    P, N, X, Y = o.frame(a, z, 180 if down else rot); f = lambda x, y, off: o.on(P + X * x + Y * (y + go), off)
     bl, br, bm, ml, mr, mc = f(-w * .62, 0, .02), f(w * .62, 0, .02), f(0, 0, ridge * .8), f(-w, l * .5, lift * .45), f(w, l * .5, lift * .45), f(0, l * .52, lift * .5 + ridge); t = f(0, l, lift) + N * curl
     for q, c in (((bl, bm, mc, ml), main), ((bm, br, mr, mc), main), ((ml, mc, t), tip), ((mc, mr, t), tip)): face(m, c, list(q), N, group)
     face(m, under, [ml, mr, t], -N + Y * .3, group); face(m, under, [bl, br, mr, ml], -N, group)
@@ -103,85 +103,84 @@ flake = lambda r: [[(x * math.cos(t) + y * math.sin(t), y * math.cos(t) - x * ma
 # ---------- яйца ----------
 @K.prop
 def egg_snow(m):
-    """Яйцо, примёрзшее к сугробу: снежная шапка с завитком и сосульками, ледяная корона сбоку, вязаный северный пояс, на лбу горит снежинка."""
-    shell(m, lambda i, j: ('Ice2', 'Ice2', 'Ice', 'Ice', 'Pale', 'Pale', 'Pale')[i], (0, .6, 1.4, 2.2, 3.1, 4.1, 4.9), 14)
-    strip(m, 'Navy', [(a, 1.62) for a in range(0, 360, 24)], .5, .12); strip(m, 'Snow', [(a, 2.1) for a in range(0, 360, 24)], .1, .19); strip(m, 'Snow', [(a, 1.14) for a in range(0, 360, 24)], .1, .19)
-    for i in range(12): mark(m, ('Snow', 'GlowIce')[i % 2], [[(0, .3), (.26, 0), (0, -.3), (-.26, 0)]], i * 30, 1.62, .2)
-    mark(m, 'GlowIce', flake(1.02), 0, 3.12, .22); mark(m, 'Snow', star(6, .55, .2), 92, 2.85, .16); mark(m, 'Snow', star(6, .55, .2), -92, 2.85, .16); mark(m, 'GlowIce', star(6, .8, .28), 180, 3.0, .18)
-    zb = [4.25, 4.2, 4.0, 3.5, 2.75, 3.45, 4.0, 3.3, 2.45, 3.2, 3.95, 3.7, 3.1, 3.7, 4.2, 3.9, 3.0, 3.6, 4.05, 3.4, 2.6, 3.4, 3.95, 3.4, 2.9, 3.6, 4.05, 4.2]
-    drape(m, 'Snow', zb, .3, (4.5, 5.05), lip='Pale', top=(0, 0, 5.6))
-    m.pipe([(0, .15, 4.9), (.75, .3, 6.0), (-.5, .1, 6.3), (-1.0, -.25, 6.0), (-.75, -.35, 5.6)], lambda s: 1.1 * (1 - s) ** .8 + .08, ['Snow'], 'Body', 'swirl', n=7, sides=7)
-    for i in (4, 8, 12, 16, 20, 24): p = EGG.at(360 * i / 28, zb[i], .2); m.lock([p + A(0, 0, .3), p + A(0, 0, -.2), p + A(0, 0, -.75)], .17, .17, (0, 1, 0), ['GlowIce' if i % 8 else 'Ice'], 'Body', 'ice', n=1, w0=1, mirror=False)
-    for a, z, l, w, c, t in ((62, 4.7, 1.7, .4, 'Ice', .8), (88, 4.35, 1.3, .34, 'Ice2', .5), (40, 4.95, 1.2, .3, 'GlowIce', 1.1)): p, n, *_ = EGG.frame(a, z); gem(m, p - n * .1, n + A(0, 0, t), l, w, c, 'Snow' if c != 'GlowIce' else c)
-    for a, l, w, t, c in ((24, 1.5, .42, 40, 'Ice'), (66, 2.2, .5, 36, 'Ice2'), (112, 1.6, .44, 44, 'Ice'), (160, 2.1, .5, 34, 'Ice2'), (205, 1.5, .42, 42, 'Ice'), (250, 2.2, .5, 36, 'Ice2'), (300, 1.7, .46, 42, 'Ice'), (338, 2.0, .44, 38, 'Ice2')):
-        b = math.radians(a); d = A(math.sin(b), -math.cos(b), 0); gem(m, d * 1.35 + A(0, 0, .3), d * math.sin(math.radians(t)) + A(0, 0, math.cos(math.radians(t))), l, w, c, 'Pale')
-    m.lathe([(2.1, 0), (2.0, .3), (1.2, .55)], ['Snow'], sides=11, wob=.16, seed=4)
+    """Яйцо, примёрзшее к сугробу: снежная шапка с завитком и сосульками, сбоку ледяные кристаллы, вязаный северный пояс, на лбу горит снежинка."""
+    shell(m, lambda i, j: ('Ice2', 'Ice2', 'Ice', 'Ice', 'Pale', 'Pale')[i], (0, .7, 1.5, 2.3, 3.2, 4.2), 14)
+    strip(m, 'Navy', [(a, 1.75) for a in range(0, 360, 30)], .52, .14)
+    for i in range(10): mark(m, ('GlowIce', 'Snow')[i % 2], [[(0, .36), (.32, 0), (0, -.36), (-.32, 0)]], i * 36 + 10, 1.75, .24)
+    mark(m, 'GlowIce', flake(1.02), 10, 3.2, .24); mark(m, 'Snow', star(6, .55, .2), 100, 3.0, .16); mark(m, 'Snow', star(6, .55, .2), -85, 3.0, .16); mark(m, 'GlowIce', star(6, .8, .28), 186, 3.05, .18)
+    zb = [4.35, 4.3, 4.15, 3.55, 2.8, 3.6, 3.9, 3.0, 2.5, 3.4, 4.0, 3.4, 2.9, 3.7, 4.2, 3.6, 2.7, 3.5, 4.0, 3.3, 2.6, 3.5, 4.1, 4.3]
+    drape(m, 'Snow', zb, .3, (4.6, 5.1), lip='Pale', top=(0, 0, 5.6))
+    m.pipe([(0, .15, 4.8), (.8, .3, 6.0), (-.5, .1, 6.35), (-1.05, -.25, 6.0), (-.8, -.4, 5.55)], lambda s: 1.15 * (1 - s) ** .8 + .08, ['Snow'], 'Body', 'swirl', n=7, sides=7)
+    for i in (4, 8, 12, 16, 20): p = EGG.at(360 * i / 24, zb[i], .2); m.lock([p + A(0, 0, .3), p + A(0, 0, -.2), p + A(0, 0, -.85)], .19, .19, (0, 1, 0), [('GlowIce', 'Ice')[i // 4 % 2]], 'Body', 'ice', n=1, w0=1, mirror=False)
+    for a, z, l, w, c, t in ((62, 4.7, 1.8, .42, 'Ice', .8), (90, 4.35, 1.3, .36, 'Ice2', .5), (36, 4.95, 1.25, .32, 'GlowIce', 1.1)): p, n, *_ = EGG.frame(a, z); gem(m, p - n * .1, n + A(0, 0, t), l, w, c, 'Snow' if c != 'GlowIce' else c)
+    for a, l, w, t, c in ((40, 1.9, .5, 30, 'Ice'), (92, 1.5, .44, 44, 'Ice2'), (150, 2.0, .5, 30, 'Ice'), (212, 1.5, .44, 44, 'Ice2'), (262, 2.0, .5, 30, 'Ice'), (322, 1.6, .46, 42, 'Ice2')):
+        b = math.radians(a); d = A(math.sin(b), -math.cos(b), 0); gem(m, d * 1.95 + A(0, 0, .2), d * math.sin(math.radians(t)) + A(0, 0, math.cos(math.radians(t))), l, w, c, 'Snow')
+        b = math.radians(a + 28); m.stone((1.75 * math.sin(b), -1.75 * math.cos(b), .1), (.85, .7, .5), 'Snow', int(a), 11, rot=(0, 0, a + 28), flat=-.2)
 
 @K.prop
 def egg_pine(m):
-    """Шишка, которая распускается: снизу бурые чешуи, выше листья отгибаются, наверху бутон открыт, в нём горит янтарь и проклюнулся росток."""
-    shell(m, 'Leaf2', (0, .8, 2.2, 3.6, 4.3), 10)
-    for i, (z, n, w, l, lift, c, t) in enumerate(((.05, 9, .64, 1.2, .3, 'Bark', 'Wood'), (.5, 10, .68, 1.3, .36, 'Bark', 'Wood'), (1.05, 10, .72, 1.35, .42, 'Wood', 'Straw'))): [scale(m, 360 * (j + .5 * (i % 2)) / n, z, w, l, lift, c, t, 'Bark', ridge=.16) for j in range(n)]
-    for i, (z, n, w, l, lift, c, t) in enumerate(((1.6, 9, .74, 1.75, .5, 'Leaf2', 'Leaf'), (2.35, 8, .78, 1.8, .55, 'Leaf2', 'Leaf'), (3.1, 7, .8, 1.85, .62, 'Leaf', 'Lime'), (3.75, 6, .74, 1.9, .95, 'Leaf', 'Lime'))): [leaf(m, 360 * (j + .5 * ((i + 1) % 2)) / n, z, w, l, lift, c, t, 'Leaf2' if i < 3 else 'Lime', curl=.12 + .1 * i) for j in range(n)]
-    m.stone((0, 0, 5.0), (.92, .92, .95), 'GlowFire', 4, 20, flat=-9); m.lathe([(1.15, 4.2), (1.25, 4.62), (.7, 4.75)], ['Straw'], sides=8)
-    for s in (1, -1): m.lock([(.08 * s, 0, 5.75), (.3 * s, 0, 6.5), (1.35 * s, -.25, 6.35)], .52, .2, (0, .3, 1), ['Lime' if s > 0 else 'Leaf'], 'Body', 'leafs', n=4, w0=.25, peak=.6, mirror=False)
-    for a, z in ((22, 1.75), (-48, 2.45), (100, 2.5), (165, 1.8), (-128, 1.75)): m.stone(EGG.at(a, z, .55), (.22, .22, .3), 'GlowFire', 2, 10, flat=-9)
+    """Кедровая шишка, из которой растёт лес: бурые чешуи раскрываются и к макушке зеленеют, в щелях горит янтарная смола, наверху маленькая ёлочка в снегу."""
+    shell(m, 'GlowFire', (0, .8, 2.2, 3.6, 4.5), 10)
+    for i, (z, n, w, l, lift, c, t) in enumerate(((.05, 9, .62, 1.2, .3, 'Bark', 'Wood'), (.5, 10, .66, 1.3, .38, 'Bark', 'Wood'), (1.05, 10, .7, 1.35, .46, 'Bark', 'Straw'), (1.7, 10, .7, 1.35, .52, 'Wood', 'Straw'), (2.35, 9, .7, 1.35, .56, 'Leaf2', 'Leaf'), (2.95, 8, .7, 1.35, .58, 'Leaf2', 'Lime'), (3.55, 7, .68, 1.35, .6, 'Leaf', 'Lime'), (4.1, 6, .62, 1.2, .55, 'Leaf', 'Lime'))):
+        for j in range(n): scale(m, 360 * (j + .5 * (i % 2)) / n + 8, z, w, l, lift, c, t, 'Bark' if i < 4 else 'Leaf2', ridge=.18, curl=.08)
+    m.cyl((0, 0, 4.6), (0, 0, 5.4), .22, .2, 'Bark', 6)
+    for z, r, h, c in ((5.05, .98, .75, 'Leaf2'), (5.5, .76, .65, 'Leaf'), (5.92, .52, .72, 'Lime')): m.lathe([(r * .3, z + .08), (r, z), (r * .5, z + h * .5), (0, z + h)], ['Leaf2', c, c], sides=7, wob=.12, seed=int(z * 10))
+    for a, z, r in ((30, 5.3, .5), (150, 5.35, .5), (270, 5.75, .36)): b = math.radians(a); m.stone((r * math.sin(b), -r * math.cos(b), z), (.3, .26, .13), 'Snow', a, 9, flat=-.3)
+    for a, z in ((20, 1.75), (-50, 2.3), (104, 2.35), (175, 1.75), (-125, 1.8)): p, n_, *_ = EGG.frame(a, z); m.lock([p + n_ * .45 + A(0, 0, .35), p + n_ * .62, p + n_ * .5 - A(0, 0, .5)], .22, .22, tuple(n_), ['GlowFire'], 'Body', 'resin', n=3, w0=.3, peak=.7, mirror=False)
 
 @K.prop
 def egg_crystal(m):
     """Жеода: гранёная каменная скорлупа треснула наискосок, внутри светится друза, от разлома бегут трещины, крупные кристаллы пробили макушку и бок."""
     hull(m, lambda c, n, q: ('Vio2', 'Vio2', 'Night2')[q % 3] if c[2] < 2.6 else ('Vio2', 'Night2', 'Vio')[q % 3], 64, 5, jit=.05)
-    rim = [(-.25, 2.0), (.42, 1.55), (.5, .95), (1.12, .55), (.78, -.1), (1.0, -.75), (.35, -1.0), (.2, -1.75), (-.4, -1.2), (-1.02, -1.1), (-.85, -.3), (-1.3, .15), (-.72, .7), (-.82, 1.3)]; a0, z0 = 14, 2.75; P, N, X, Y = EGG.frame(a0, z0)
-    for i in range(len(rim)): p, q = rim[i], rim[(i + 1) % len(rim)]; m.decal('_cut', P, N, [(0, 0), p, q], 'shell', both=False)
+    rim = [(-.2, 1.75), (.42, 1.45), (.5, .95), (1.12, .55), (.78, -.1), (1.0, -.75), (.35, -1.0), (.2, -1.7), (-.4, -1.2), (-1.02, -1.1), (-.85, -.3), (-1.3, .15), (-.72, .7), (-.8, 1.25)]; a0, z0 = 16, 2.75; P, N, X, Y = EGG.frame(a0, z0); n = len(rim)
+    for i in range(n): p, q = rim[i], rim[(i + 1) % n]; m.decal('_cut', P, N, [(0, 0), p, q], 'shell', both=False)
     m.t = [t for t in m.t if t[0] != '_cut']
-    ring = lambda k, off: [EGG.on(P + X * x * k + Y * y * k, 0) + N * off for x, y in rim]; R = [[EGG.on(P + X * x * k + Y * y * k, o_) for x, y in rim] for k, o_ in ((1.24, -.16), (1.12, .22), (.9, .16))] + [ring(.8, -.3), ring(.66, -.8), [P - N * 1.3]]
-    for i, c in enumerate(('Lilac', 'Lilac', 'Pink', 'Rose', 'GlowIce')):
-        n = len(rim)
+    def hit(x, y, off):   # та же проекция, что и у выреза: вдоль N
+        o = P + X * x + Y * y + N * 2; lo, hi = 0.0, 6.0; ins = lambda q: (lambda d: (d[0] ** 2 + d[1] ** 2) / EGG.r ** 2 + (d[2] / (EGG.up if d[2] > 0 else EGG.lo)) ** 2)(q - EGG.C); T = np.linspace(0, 4, 81); s = next((t for t in T if ins(o - N * t) <= 1), T[int(np.argmin([ins(o - N * t) for t in T]))]); return EGG.on(o - N * s, off)
+    R = [[hit(x * k, y * k, off) for x, y in rim] for k, off in ((1.2, -.2), (1.13, .24), (.92, .18))] + [[hit(x * k, y * k, 0) + N * off for x, y in rim] for k, off in ((.82, -.3), (.68, -.8))] + [[P - N * 1.25]]
+    for i, c in enumerate(('Lilac', 'Lilac', 'GlowPink', 'Rose', 'GlowPink')):
         for j in range(n): q = [R[i][j], R[i][(j + 1) % n]] + ([R[i + 1][(j + 1) % n], R[i + 1][j]] if len(R[i + 1]) > 1 else [R[i + 1][0]]); g = sum(q) / len(q); face(m, c, q, (g - P) + N * .3 if i == 0 else (N if i == 1 else P + N * 1.5 - g), 'rim')
-    for x, y, dx, dy, l, w, c in ((.1, 1.1, -.1, -.35, 1.6, .32, 'Pink'), (.62, .35, -.6, -.1, 1.5, .34, 'Lilac'), (-.65, .35, .5, -.2, 1.6, .36, 'Pink'), (.05, .1, .05, .1, 2.15, .46, 'GlowIce'), (.5, -.5, -.4, .3, 1.5, .32, 'Pink'), (-.5, -.6, .4, .3, 1.5, .34, 'Lilac'), (0, -1.0, 0, .4, 1.4, .28, 'GlowIce')):
-        gem(m, P + X * x + Y * y - N * 1.1, N + X * dx * .6 + Y * dy * .6, l, w, c, {'Pink': 'Lilac', 'Lilac': 'Snow'}.get(c), neck=.5)
-    for a, z, l, w, c, ti in ((205, 4.6, 1.8, .52, 'Vio', .9), (110, 4.3, 2.0, .56, 'Pink', .8), (150, 5.0, 1.7, .5, 'Lilac', 1.2), (258, 4.2, 1.5, .44, 'Pink', .8), (85, 4.7, 1.1, .34, 'GlowIce', .5), (225, 2.4, 1.3, .5, 'Vio', 0), (190, 1.9, 1.8, .54, 'Pink', .2), (165, 2.9, 1.2, .42, 'Lilac', .3), (208, 2.0, 1.1, .34, 'GlowIce', .5)):
-        p, n, *_ = EGG.frame(a, z); gem(m, p - n * .3, n + A(0, 0, ti), l, w, c, {'Pink': 'Lilac', 'Lilac': 'Snow', 'Vio': 'Lilac'}.get(c))
-    for path in ([(-12, 3.7), (-34, 3.95), (-46, 3.6), (-62, 3.8), (-78, 3.4)], [(38, 2.1), (54, 1.75), (66, 2.05), (84, 1.7), (100, 1.85)], [(16, 1.1), (30, .8), (22, .45)], [(-20, 2.6), (-40, 2.3), (-52, 2.5)], [(44, 3.3), (60, 3.55), (72, 3.35)]):
-        strip(m, 'GlowIce', path, .09, .05, False)
+    for x, y, dx, dy, l, w, c in ((.1, 1.0, -.1, -.35, 1.6, .34, 'Pink'), (.62, .35, -.6, -.1, 1.55, .34, 'GlowIce'), (-.65, .35, .5, -.2, 1.7, .38, 'Pink'), (.0, .0, .05, .1, 2.3, .5, 'GlowIce'), (.5, -.5, -.4, .3, 1.6, .34, 'Pink'), (-.5, -.6, .4, .3, 1.55, .34, 'GlowIce'), (.05, -1.0, 0, .4, 1.4, .28, 'Pink')): gem(m, P + X * x + Y * y - N * 1.1, N + X * dx * .6 + Y * dy * .6, l, w, c, {'Pink': 'Snow'}.get(c), neck=.5)
+    for a, z, l, w, c, ti in ((205, 4.6, 1.8, .52, 'Vio', .9), (112, 4.2, 2.1, .58, 'Pink', .8), (150, 5.0, 1.7, .5, 'Lilac', 1.2), (258, 4.2, 1.6, .46, 'Pink', .8), (88, 4.75, 1.1, .34, 'GlowIce', .5), (225, 2.4, 1.3, .5, 'Vio', 0), (190, 1.9, 1.8, .54, 'Pink', .2), (165, 2.9, 1.2, .42, 'Lilac', .3), (208, 2.0, 1.1, .34, 'GlowIce', .5), (100, 1.3, .9, .4, 'Vio', .1)):
+        p, n_, *_ = EGG.frame(a, z); gem(m, p - n_ * .3, n_ + A(0, 0, ti), l, w, c, {'Pink': 'Lilac', 'Lilac': 'Snow', 'Vio': 'Lilac'}.get(c))
+    for path in ([(-12, 3.7), (-34, 3.95), (-46, 3.6), (-62, 3.8), (-78, 3.4)], [(38, 2.1), (54, 1.75), (66, 2.05), (84, 1.7), (100, 1.85)], [(18, 1.1), (32, .8), (24, .45)], [(-20, 2.6), (-40, 2.3), (-52, 2.5)], [(46, 3.3), (60, 3.55), (72, 3.35)]): strip(m, 'GlowIce', path, .09, .05, False)
 
 @K.prop
 def egg_desert(m):
-    """Сокровище фараона: золотая скорлупа в чаше лотоса, полосатый платок, спереди скарабей раскинул крылья, наверху солнце в рогах."""
-    shell(m, lambda i, j: 'Gold' if i < 4 else ('Lapis', 'Gold')[j % 2], (0, .6, 1.4, 2.4, 3.4, 4.2, 4.9))
-    for i, (n, z, w, l, lift, c, t) in enumerate(((9, .05, .74, 1.75, .4, 'Teal', 'Gold'), (9, .0, .66, 1.25, .5, 'Lapis', 'Teal'))): [scale(m, 360 * (j + .5 * (i % 2)) / n, z, w, l, lift, c, t, 'Teal2', ridge=.14) for j in range(n)]
-    strip(m, ['Lapis', 'Red', 'Lapis', 'Teal'], [(a, 3.72) for a in range(0, 360, 18)], .28, .14); strip(m, 'Gold2', [(a, 4.08) for a in range(0, 360, 24)], .11, .22); strip(m, 'Gold2', [(a, 3.36) for a in range(0, 360, 24)], .09, .18)
-    for s in (1, -1):   # крылья скарабея: золотое плечо, под ним два ряда перьев
-        for i in range(6): scale(m, s * (17 + i * 11), 2.75 + .055 * i, .3, 1.0 + .16 * i, .2, ('Lapis', 'Teal')[i % 2], 'Red', 'Gold2', down=True, ridge=.1)
-        for i in range(6): scale(m, s * (15 + i * 11), 2.86 + .055 * i, .27, .55 + .06 * i, .3, ('Teal', 'Lapis')[i % 2], ('Teal', 'Lapis')[i % 2], 'Gold2', down=True, ridge=.1)
-        strip(m, 'Gold', [(s * 8, 2.75), (s * 26, 3.02), (s * 48, 3.16), (s * 74, 3.14)], .13, .4, False)
-        mark(m, 'Lapis', [ngon(7, .26, 0, .46), [(-.09, .3), (.09, .3), (.11, -.62), (-.11, -.62)], [(-.4, .14), (.4, .14), (.4, -.06), (-.4, -.06)]], s * 118, 2.4, .14); mark(m, 'Gold', [ngon(6, .11, 0, .46)], s * 118, 2.4, .2)
-    mark(m, 'Lapis', [[(-.95, .1), (-.2, .42), (.5, .36), (.95, .06), (.3, -.26), (-.4, -.24)], [(-.12, -.2), (.12, -.2), (.05, -.85), (-.16, -.8)], [(.3, -.2), (.5, -.2), (1.0, -.6), (.85, -.72)]], 180, 2.5, .13); mark(m, 'Snow', [[(-.6, .08), (-.1, .28), (.5, .2), (.68, .04), (.2, -.14), (-.3, -.12)]], 180, 2.5, .19); mark(m, 'Teal2', [ngon(7, .2, 0, .06)], 180, 2.5, .26)
-    mark(m, 'Teal2', [ngon(9, .56, 0, -.3, 1.3)], 0, 2.35, .5, dome=.18, inset=.66); mark(m, 'Teal', [ngon(7, .42, 0, .5, .75)], 0, 2.35, .5, dome=.12, inset=.66); mark(m, 'Gold', [[(-.05, .3), (.05, .3), (.05, -1.0), (-.05, -1.0)]], 0, 2.35, .7, inset=1)
-    for s in (1, -1): mark(m, 'Gold', [[(s * .4, -.5), (s * .95, -.72), (s * .92, -.86), (s * .4, -.68)], [(s * .3, .8), (s * .5, 1.1), (s * .34, 1.16), (s * .14, .84)]], 0, 2.35, .3)
-    mark(m, 'Red', [ngon(8, .32, 0, 1.36)], 0, 2.35, .3, dome=.12, inset=.75)
+    """Сокровище фараона: золотая скорлупа в чаше лотоса, полосатый платок, спереди скарабей поднял крылья к солнцу, наверху диск в рогах."""
+    shell(m, lambda i, j: 'Gold' if i < 4 else ('Lapis', 'Gold')[j % 2], (0, .7, 1.6, 2.6, 3.7, 4.5), 16)
+    for i, (n, z, w, l, lift, c, t) in enumerate(((9, .05, .74, 1.6, .4, 'Teal', 'Gold'), (9, .0, .66, 1.1, .5, 'Lapis', 'Teal'))): [scale(m, 360 * (j + .5 * (i % 2)) / n, z, w, l, lift, c, t, 'Teal2', ridge=.14) for j in range(n)]
+    strip(m, ['Lapis', 'Red', 'Lapis', 'Teal'], [(a, 3.98) for a in np.arange(0, 360, 22.5)], .26, .16); strip(m, 'Gold2', [(a, 4.32) for a in range(0, 360, 30)], .13, .26)
+    for s in (1, -1):   # крылья: длинные перья веером, поверх короткие
+        for i in range(6): scale(m, 8, 2.3, .27, 1.05 + .12 * i, .16, ('Lapis', 'Teal')[i % 2], 'Red', 'Gold2', ridge=.12, rot=-s * (112 - i * 18), go=.55)
+        for i in range(5): scale(m, 8, 2.3, .26, .62 + .06 * i, .3, 'Gold', 'Gold', 'Gold2', ridge=.12, rot=-s * (106 - i * 19), go=.42)
+        mark(m, 'Lapis', [ngon(7, .28, 0, .5), [(-.1, .3), (.1, .3), (.12, -.66), (-.12, -.66)], [(-.44, .14), (.44, .14), (.44, -.08), (-.44, -.08)]], 8 + s * 105, 2.7, .15); mark(m, 'Gold', [ngon(6, .12, 0, .5)], 8 + s * 105, 2.7, .2)
+        for y in (-.35, -.75): mark(m, 'Teal2', [[(s * .3, y), (s * .85, y - .22), (s * .8, y - .38), (s * .3, y - .2)]], 8, 2.3, .26)
+    mark(m, 'Lapis', [[(-.95, .1), (-.2, .42), (.5, .36), (.95, .06), (.3, -.26), (-.4, -.24)], [(-.12, -.2), (.12, -.2), (.05, -.85), (-.16, -.8)], [(.3, -.2), (.5, -.2), (1.0, -.6), (.85, -.72)]], 188, 2.7, .13); mark(m, 'Snow', [[(-.6, .08), (-.1, .28), (.5, .2), (.68, .04), (.2, -.14), (-.3, -.12)]], 188, 2.7, .19); mark(m, 'Teal2', [ngon(7, .2, 0, .06)], 188, 2.7, .26)
+    for s in (1, -1): mark(m, 'Teal', [[(s * .03, .3), (s * .5, .16), (s * .52, -.5), (s * .03, -1.05)]], 8, 2.3, .5, inset=.8, side='Teal2')
+    mark(m, 'Teal2', [ngon(8, .44, 0, .48, .7)], 8, 2.3, .52, dome=.12, inset=.7); mark(m, 'Red', [ngon(9, .4, 0, 1.12)], 8, 2.3, .36, dome=.14, inset=.75, side='Gold')
     m.lathe([(.62, 5.1), (.7, 5.32), (.42, 5.45)], ['Gold2'], sides=8)
     m.cyl((0, -.2, 5.88), (0, .2, 5.88), .5, .5, 'Red', 10, .09); m.lock([(.25, 0, 5.3), (1.2, 0, 5.4), (.95, 0, 6.5)], .24, .24, (0, 1, 0), ['Gold'], 'Body', 'horn', n=4, w0=1)
 
 @K.prop
 def egg_candy(m):
     """Подарок из кондитерской: розовая скорлупа в бумажном стаканчике, белая глазурь с посыпкой, лента и большой бант, наверху крем с вишней."""
-    shell(m, 'Rose', (0, .8, 1.6, 2.4, 3.2, 4.0), 14)
+    shell(m, 'Rose', (0, 1.0, 2.0, 3.0, 4.0), 14)
     n = 20; R = [[A(r * (1 + (.045 if j % 2 else -.045)) * math.sin(2 * math.pi * j / n), -r * (1 + (.045 if j % 2 else -.045)) * math.cos(2 * math.pi * j / n), z + (.12 if j % 2 else 0) * (z > .5)) for j in range(n)] for r, z in ((1.35, 0), (2.3, 1.45), (2.02, 1.4))]
     for i in range(2):
         for j in range(n): q = [R[i][j], R[i][(j + 1) % n], R[i + 1][(j + 1) % n], R[i + 1][j]]; face(m, ('Teal', 'Cream')[j // 2 % 2], q, (sum(q) / 4 * A(1, 1, 0)) if i == 0 else A(0, 0, 1), 'cup')
     face(m, 'Teal', R[0], A(0, 0, -1), 'cup')
-    drape(m, 'Cream', [3.95, 3.6, 2.9, 3.5, 3.85, 3.2, 2.3, 3.1, 3.7, 3.65, 2.9, 3.5, 3.75, 3.3, 2.5, 3.2, 3.7, 3.5, 2.9, 3.5, 3.75, 3.2, 2.3, 3.2, 3.85, 3.6, 2.9, 3.5], .28, (4.2, 4.85), lip='Pink', top=(0, 0, 5.6))
+    drape(m, 'Cream', [3.95, 3.5, 2.9, 3.6, 3.75, 2.9, 2.35, 3.2, 3.7, 3.4, 2.9, 3.6, 3.75, 3.1, 2.5, 3.3, 3.7, 3.4, 2.9, 3.6, 3.75, 2.9, 2.35, 3.4], .28, (4.2, 4.85), lip='Pink', top=(0, 0, 5.6))
     C = ('Red', 'Teal', 'Gold', 'Vio', 'Lime', 'Rose')
     for i in range(18): mark(m, C[i % 6], [[(-.27, -.1), (.27, -.1), (.27, .1), (-.27, .1)]], i * 137.5 + 14, 4.05 + .95 * (i % 5) / 4, .42, i * 67, inset=.8, sink=-.2)
-    for a, z in ((52, 2.75), (-52, 2.75), (100, 2.6), (-100, 2.6), (150, 2.75), (180, 2.7), (-150, 2.75)): mark(m, 'Cream', [ngon(6, .24)], a, z, .09)
+    for a, z in ((62, 2.75), (-46, 2.75), (110, 2.7), (-100, 2.7), (155, 2.75), (-155, 2.75)): mark(m, 'Cream', [ngon(6, .25)], a, z, .09)
     m.lathe([(1.05, 5.05), (1.1, 5.35), (.6, 5.62), (.62, 5.75), (0, 6.0)], ['Pink'], sides=8, wob=.05)
-    strip(m, 'Red', [(a, 2.05) for a in range(0, 360, 24)], .28, .13)
-    for s in (1, -1):   # бант: петли с тёмной серединой, хвосты, узел
-        m.lock([(.1 * s, -2.35, 2.1), (1.2 * s, -3.05, 3.5), (2.05 * s, -2.6, 2.5)], .82, .34, (0, -1, .2), ['Red'], 'Body', 'bow', n=4, w0=.35, peak=.6, mirror=False); m.lock([(.35 * s, -2.7, 2.2), (1.2 * s, -3.2, 3.05), (1.72 * s, -2.95, 2.5)], .4, .2, (0, -1, .2), ['Rose'], 'Body', 'bow', n=3, w0=.3, peak=.6, mirror=False)
-        m.lock([(.15 * s, -2.3, 1.95), (.7 * s, -2.75, 1.4), (1.05 * s, -2.75, .45)], .44, .16, (0, -1, 0), ['Red'], 'Body', 'bow', n=3, w0=.6, peak=.7, mirror=False)
-    m.stone((0, -2.6, 2.1), (.44, .38, .42), 'Red', 3, 14, flat=-9)
-    m.stone((0, 0, 6.15), (.5, .5, .45), 'Red', 8, 16, flat=-9); m.lock([(0, 0, 6.45), (.1, 0, 6.8), (.45, 0, 6.95)], .09, .09, (0, 1, 0), ['Leaf2'], 'Body', 'stem', n=2, w0=1, mirror=False)
+    strip(m, 'Red', [(a, 2.05) for a in range(0, 360, 30)], .3, .16); n0 = len(m.t)
+    for s in (1, -1):   # бант: пухлые петли, внутри петли тень, хвосты с вырезом, узел
+        m.lock([(.1 * s, -2.35, 2.1), (1.25 * s, -3.0, 3.55), (2.1 * s, -2.6, 2.5)], .84, .42, (0, -1, .2), ['Red'], 'Body', 'bow', n=4, w0=.35, peak=.6, mirror=False); m.badge('Orange', [[(s * .62, -.1), (s * 1.3, .3), (s * 1.62, .12), (s * 1.4, -.22), (s * .9, -.3)]], (0, -3.05, 2.45), (0, -1, .1), thick=.24, bone='Body')
+        m.lock([(.15 * s, -2.3, 1.95), (.7 * s, -2.75, 1.4), (1.05 * s, -2.75, .45)], .46, .18, (0, -1, 0), ['Red'], 'Body', 'bow', n=3, w0=.6, peak=.7, mirror=False)
+    m.stone((0, -2.65, 2.1), (.46, .42, .46), 'Rose', 3, 14, flat=-9); m.turn(n0, (0, 0, 9))
+    m.stone((0, 0, 6.12), (.5, .5, .45), 'Red', 8, 16, flat=-9); m.lock([(0, 0, 6.4), (.1, 0, 6.7), (.45, 0, 6.8)], .1, .1, (0, 1, 0), ['Leaf2'], 'Body', 'stem', n=2, w0=1, mirror=False)
 
 @K.prop
 def egg_lava(m):
@@ -205,58 +204,58 @@ def egg_shroom(m):
     """Яйцо спит под грибной шляпкой: шляпка сдвинута на затылок, под ней светятся пластинки, на шее оборка, по скорлупе горят пятна, у ног малыши-грибы."""
     shell(m, lambda i, j: ('Teal2', 'Teal2', 'Teal', 'Teal', 'Teal')[i], (0, .7, 1.7, 2.8, 3.8), sides=14)
     n0 = len(m.t); cap = Oval(3.95, 3.0, .55, 2.1); n = 16; wave = lambda j: .13 * math.sin(j * 2.1) + .08 * math.sin(j * 5.3)
-    rim = [cap.at(360 * j / n, 3.95) + A(0, 0, wave(j)) for j in range(n)]; low = [p * A(.93, .93, 1) - A(0, 0, .34) for p in rim]; I = [EGG.at(360 * j / n, 3.6, -.25) + A(0, 0, .35) for j in range(n)]; T = [[cap.at(360 * (j + .5 * (i % 2)) / n, z) for j in range(n)] for i, z in enumerate((4.6, 5.3, 5.8), 1)]
-    for j in range(n): k = (j + 1) % n; face(m, ('GlowMint', 'Vio2')[j % 2], [low[j], low[k], I[k], I[j]], A(0, 0, -1), 'gill'); face(m, 'Pink', [low[j], low[k], rim[k], rim[j]], rim[j] - cap.C, 'cap')
+    rim = [cap.at(360 * j / n, 3.95) + A(0, 0, wave(j)) for j in range(n)]; low = [p * A(.93, .93, 1) - A(0, 0, .34) for p in rim]; I = [EGG.at(360 * j / n, 3.6, -.25) + A(0, 0, .45) for j in range(n)]; T = [[cap.at(360 * (j + .5 * (i % 2)) / n, z) for j in range(n)] for i, z in enumerate((4.7, 5.5), 1)]
+    for j in range(n): k = (j + 1) % n; face(m, ('GlowIce', 'Vio2')[j % 2], [low[j], low[k], I[k], I[j]], A(0, 0, -1), 'gill'); face(m, 'Pink', [low[j], low[k], rim[k], rim[j]], rim[j] - cap.C, 'cap')
     G = [rim] + T
-    for i in range(3):
+    for i in range(2):
         for j in range(n):
             k = (j + 1) % n; a, b, c, d = G[i][j], G[i][k], G[i + 1][k], G[i + 1][j]
-            for t in (((a, b, d), (b, c, d)) if i % 2 == 0 else ((a, b, c), (a, c, d))): face(m, ('Vio2', 'Vio', 'Vio')[i], list(t), sum(t) / 3 - cap.C, 'cap')
-    for j in range(n): face(m, 'Vio', [T[2][j], T[2][(j + 1) % n], A(0, 0, 6.05)], A(0, 0, 1), 'cap')
-    for a, z, r in ((-24, 4.8, .62), (32, 4.55, .46), (80, 5.0, .6), (128, 4.5, .5), (178, 5.0, .62), (226, 4.5, .48), (282, 4.95, .56), (0, 5.75, .42)): mark(m, 'Lilac', [ngon(7, r * 1.22)], a, z, .1, o=cap, inset=.85); mark(m, 'GlowMint', [ngon(7, r * .85)], a, z, .2, o=cap, inset=.75, dome=.07)
-    m.turn(n0, (-13, 5, 0), about=(0, 0, 3.9))
-    sk = [[EGG.at(360 * j / 16, 3.35, .05) for j in range(16)], [EGG.at(360 * j / 16, 2.95 - .2 * (j % 2), .5 + .14 * (j % 2)) for j in range(16)], [EGG.at(360 * j / 16, 2.85, .1) for j in range(16)]]
+            for t in (((a, b, d), (b, c, d)) if i % 2 == 0 else ((a, b, c), (a, c, d))): face(m, ('Vio2', 'Vio')[i], list(t), sum(t) / 3 - cap.C, 'cap')
+    for j in range(n): face(m, 'Vio', [T[1][j], T[1][(j + 1) % n], A(0, 0, 6.05)], A(0, 0, 1), 'cap')
+    for a, z, r in ((-22, 4.85, .7), (32, 4.6, .56), (82, 5.0, .68), (128, 4.5, .55), (178, 5.0, .7), (226, 4.5, .54), (282, 4.95, .64), (20, 5.75, .46)): mark(m, 'GlowIce', [ngon(7, r)], a, z, .2, o=cap, inset=.7, dome=.07, side='Lilac')
+    m.turn(n0, (-20, 6, 0), about=(0, 0, 3.9))
+    N = 18; sk = [[EGG.at(360 * j / N, 3.3, .04) for j in range(N)], [EGG.at(360 * j / N, 2.72 - .22 * (j % 2), .26 + .16 * (j % 2)) for j in range(N)], [EGG.at(360 * j / N, 2.8, .02) for j in range(N)]]
     for i in range(2):
-        for j in range(16): k = (j + 1) % 16; q = [sk[i][j], sk[i][k], sk[i + 1][k], sk[i + 1][j]]; face(m, ('Cream', 'Lilac')[i], q, sum(q) / 4 * A(1, 1, 0) * (1 if i == 0 else 0) + A(0, 0, .5 if i == 0 else -1), 'skirt')
-    for a, z, r in ((6, 2.0, .46), (34, 1.35, .3), (-24, 1.25, .34), (66, 2.0, .34), (105, 1.5, .44), (150, 2.0, .3), (185, 1.6, .5), (-140, 1.9, .3), (-95, 1.4, .44), (-60, 2.1, .3)): mark(m, 'GlowMint', [ngon(7, r)], a, z, .13, dome=.08, inset=.8)
-    for x, y, h, r, t in ((-1.75, -1.3, 1.45, .8, -12), (1.95, -.95, 1.05, .62, 14), (1.35, 1.65, .85, .5, 10), (-.9, 1.9, 1.3, .7, -8)): m.lathe([(.3, 0), (.22, h * .7)], ['Lilac'], (x, y, 0), (0, t, 0), 6); m.lathe([(.12, h * .62), (r, h * .68), (r * .85, h * .95), (r * .4, h * 1.2), (0, h * 1.26)], ['GlowMint', 'Rose', 'Rose', 'Pink'], (x, y, 0), (0, t, 0), 8)
+        for j in range(N): k = (j + 1) % N; q = [sk[i][j], sk[i][k], sk[i + 1][k], sk[i + 1][j]]; face(m, ('Cream', 'Lilac')[i], q, sum(q) / 4 * A(1, 1, 0) * (1 if i == 0 else 0) + A(0, 0, .5 if i == 0 else -1), 'skirt')
+    for a, z, r in ((14, 1.75, .48), (42, 1.1, .3), (-18, 1.15, .36), (72, 1.9, .34), (108, 1.4, .44), (150, 1.9, .3), (185, 1.5, .5), (-140, 1.8, .3), (-95, 1.4, .44), (-52, 1.9, .3)): mark(m, 'GlowIce', [ngon(6, r)], a, z, .13, dome=.08, inset=.8)
+    for x, y, h, r, t in ((-1.75, -1.3, 1.45, .8, -12), (1.95, -.95, 1.05, .62, 14), (1.35, 1.65, .85, .5, 10), (-.9, 1.9, 1.3, .7, -8)): m.lathe([(.3, 0), (.22, h * .7)], ['Lilac'], (x, y, 0), (0, t, 0), 6); m.lathe([(.12, h * .62), (r, h * .68), (r * .8, h * 1.05), (0, h * 1.26)], ['GlowIce', 'Rose', 'Pink'], (x, y, 0), (0, t, 0), 8)
 
 @K.prop
 def egg_space(m):
     """Маленькая вселенная: ночная скорлупа, спереди крутится галактика, вокруг золотые звёзды, наклонное кольцо с лунами, наверху звезда."""
-    shell(m, lambda i, j: ('Night', 'Night', 'Night2', 'Night2', 'Vio2', 'Vio2', 'Vio2')[i], (0, .6, 1.4, 2.4, 3.4, 4.4, 5.1), 14)
+    shell(m, lambda i, j: ('Night', 'Night', 'Night2', 'Night2', 'Vio2', 'Vio2')[i], (0, .7, 1.6, 2.7, 3.8, 4.8), 14)
     u = lambda t, r: (r * math.cos(t), r * math.sin(t))
     for s in range(3):
-        for i in range(5): t = s * 2.094 + i * .5; r = .34 + i * .29; w = .27 - i * .035; mark(m, ('GlowIce', 'Pink', 'Pink', 'Rose', 'Vio')[i], [[u(t, r - w), u(t + .52, r + .29 - w), u(t + .52, r + .29 + w * .8), u(t, r + w)]], 4, 3.1, .2 - .02 * i, inset=.95)
-    mark(m, 'GlowIce', [ngon(8, .4)], 4, 3.1, .34, dome=.14)
-    for a, z, r in ((58, 4.1, .46), (-52, 4.35, .42), (66, 1.45, .46), (-62, 1.2, .42), (104, 3.3, .56), (142, 1.5, .44), (-108, 3.3, .56), (-150, 1.7, .44), (10, 1.0, .36), (150, 4.4, .4)): mark(m, 'Gold', star(4, r, r * .3), a, z, .17, rot=8)
-    for a, z in ((34, 1.35), (-36, 1.8), (80, 2.7), (-80, 2.4), (30, 4.6), (-24, 4.75), (125, 2.4), (-128, 2.5), (-140, 4.3), (165, 1.0)): mark(m, 'GlowIce', [[(0, .16), (.13, 0), (0, -.16), (-.13, 0)]], a, z, .12)
-    mark(m, 'Teal', [ngon(9, .7)], 182, 3.2, .3, dome=.2, inset=.75); mark(m, 'Gold', [[(-1.15, -.28), (-1.05, -.42), (1.15, .28), (1.05, .42)]], 182, 3.2, .42)
-    n0 = len(m.t); N = 24   # кольцо в две дорожки, внутренний край светится
-    prof = [(2.5, 0), (2.62, .12), (2.86, .14), (3.4, .1), (3.4, -.1), (2.62, -.12)]; L = [[A(r * math.cos(2 * math.pi * j / N), r * math.sin(2 * math.pi * j / N), z) for j in range(N)] for r, z in prof]; mid = 2.95
-    for i in range(6):
-        for j in range(N): k = (j + 1) % N; q = [L[i][j], L[i][k], L[(i + 1) % 6][k], L[(i + 1) % 6][j]]; g = sum(q) / 4; face(m, ('GlowIce', 'GlowIce', 'Gold', 'Gold2', 'Gold2', 'GlowIce')[i], q, g - unit(g * A(1, 1, 0)) * mid, 'ring')
-    for x, y, r, c in ((2.35, -1.95, .62, 'Rose'), (-2.9, 1.0, .46, 'Lilac'), (-1.5, -2.6, .36, 'Teal')): m.stone((x, y, .05), (r, r, r), c, 3, 18, flat=-9)
+        for i in range(5): t = s * 2.094 + i * .5; r = .34 + i * .29; w = .27 - i * .035; mark(m, ('GlowIce', 'GlowPink', 'GlowPink', 'Rose', 'Vio')[i], [[u(t, r - w), u(t + .52, r + .29 - w), u(t + .52, r + .29 + w * .8), u(t, r + w)]], 12, 3.1, .2 - .02 * i, inset=.95)
+    mark(m, 'GlowIce', [ngon(8, .4)], 12, 3.1, .34, dome=.14)
+    for a, z, r in ((66, 4.0, .48), (-48, 4.35, .42), (72, 1.35, .46), (-56, 1.2, .42), (108, 3.2, .56), (142, 1.5, .44), (-104, 3.2, .56), (-150, 1.7, .44), (16, 1.0, .36), (150, 4.4, .4)): mark(m, 'Gold', star(4, r, r * .3), a, z, .17, rot=8)
+    for a, z in ((44, 1.45), (-30, 1.7), (84, 2.6), (-76, 2.4), (36, 4.65), (-16, 4.75), (125, 2.4), (-128, 2.5)): mark(m, 'GlowIce', [[(0, .18), (.15, 0), (0, -.18), (-.15, 0)]], a, z, .12)
+    mark(m, 'Teal', [ngon(9, .7)], 190, 3.2, .3, dome=.2, inset=.75); mark(m, 'Gold', [[(-1.15, -.28), (-1.05, -.42), (1.15, .28), (1.05, .42)]], 190, 3.2, .42)
+    n0 = len(m.t); N = 22   # кольцо в две дорожки, внутренний край светится
+    prof = [(2.5, 0), (2.86, .14), (3.4, .1), (3.4, -.1), (2.62, -.12)]; L = [[A(r * math.cos(2 * math.pi * j / N), r * math.sin(2 * math.pi * j / N), z) for j in range(N)] for r, z in prof]
+    for i in range(5):
+        for j in range(N): k = (j + 1) % N; q = [L[i][j], L[i][k], L[(i + 1) % 5][k], L[(i + 1) % 5][j]]; g = sum(q) / 4; face(m, ('GlowPink', 'Gold', 'Gold2', 'Gold2', 'GlowPink')[i], q, g - unit(g * A(1, 1, 0)) * 2.95, 'ring')
+    for x, y, r, c in ((2.0, -2.35, .6, 'Rose'), (-2.9, 1.0, .46, 'Lilac'), (-1.5, -2.6, .36, 'Teal')): m.stone((x, y, .05), (r, r, r), c, 3, 16, flat=-9)
     m.turn(n0, (14, -20, 0), (0, 0, 2.35))
-    for q in star(5, .82, .36): m.badge('Gold', [q], (0, 0, 5.85), (0, -1, 0), thick=.36, bone='Body')
+    for q in star(5, .8, .36): m.badge('Gold', [q], (0, 0, 5.72), (.3, -1, 0), thick=.36, bone='Body')
 
 @K.prop
 def egg_yeti(m):
     """Из белого меха смотрят два ледяных глаза: лохматая скорлупа, закрученные рога, ледяная корона, пара клыков. Самое редкое, самое живое."""
-    shell(m, 'Ice', (0, .9, 2.2, 3.6, 4.7), 10)
+    shell(m, 'Ice', (0, 1.2, 3.0, 4.7), 10)
     rows = [(1.1, 10, .76, 1.3, .5, 'Ice2', 'Ice'), (1.75, 10, .8, 1.4, .55, 'Ice', 'Pale'), (2.45, 10, .8, 1.5, .55, 'Pale', 'Snow'), (3.2, 10, .78, 1.5, .55, 'Pale', 'Snow'), (3.95, 9, .76, 1.4, .55, 'Pale', 'Snow'), (4.6, 7, .76, 1.4, .55, 'Snow', 'Snow')]
     for i, (z, n, w, l, lift, c, t) in enumerate(rows):
         for j in range(n):
             a = 360 * (j + .5 * (i % 2)) / n; f = abs((a + 180) % 360 - 180)
             if f < 40 and 3 < z < 4.2: continue
             scale(m, a, z, w, l * (1.12 if j % 2 else .95) * (.8 if f < 30 and z > 4.2 else 1), lift, c, t, 'Ice2', down=True)
-    mark(m, 'Navy', [[(-1.5, .1), (-1.1, .62), (0, .75), (0, -.5), (-.9, -.75)], [(0, .75), (1.1, .62), (1.5, .1), (.9, -.75), (0, -.5)]], 0, 3.05, .3, inset=.95)
+    mark(m, 'Navy', [[(-1.5, .1), (-1.1, .62), (1.1, .62), (1.5, .1), (.9, -.75), (-.9, -.75)]], 0, 3.05, .3, inset=.95, dome=.02)
     for s in (1, -1):
-        mark(m, 'GlowIce', [[(s * .2, -.18), (s * .6, -.36), (s * 1.12, .0), (s * 1.06, .3), (s * .3, .12)]], 0, 3.05, .44); mark(m, 'Navy', [[(s * .56, -.26), (s * .7, -.26), (s * .74, .16), (s * .6, .16)]], 0, 3.05, .5)
-        for x, l in ((.5, .62),): p = EGG.at(s * 16, 2.42, .52); m.lock([p + A(0, 0, .16), p + A(0, -.1, -.2), p + A(0, 0, -l)], .17, .17, (0, -1, 0), ['Cream'], 'Body', 'fang', n=2, w0=1, mirror=False)
+        mark(m, 'GlowIce', [[(s * .2, -.2), (s * .6, -.38), (s * 1.12, .0), (s * 1.08, .32), (s * .3, .14)]], 0, 3.05, .44); mark(m, 'Navy', [[(s * .66, -.3), (s * .78, -.04), (s * .68, .22), (s * .56, -.04)]], 0, 3.05, .5)
+        p = EGG.at(s * 16, 2.42, .52); m.lock([p + A(0, 0, .16), p + A(0, -.1, -.2), p + A(0, 0, -.62)], .18, .18, (0, -1, 0), ['Cream'], 'Body', 'fang', n=2, w0=1, mirror=False)
     scale(m, 0, 4.5, .62, 1.5, .85, 'Snow', 'Snow', 'Ice2', down=True)
-    m.pipe([(1.3, .1, 4.1), (2.6, .6, 5.6), (3.9, .5, 3.4), (2.7, -.6, 2.4), (2.35, -1.0, 3.7), (3.1, -1.1, 3.8)], lambda s: .56 * (1 - s) ** .7 + .06, ['Navy', 'Night2', 'Pale'], 'Body', 'horn', n=12, sides=6, wave=.1, border=(.42, .8), mirror=True)
-    strip(m, 'Ice2', [(a, 4.72) for a in range(0, 360, 36)], .26, .52); mark(m, 'GlowIce', [ngon(6, .3)], 0, 4.72, .68, dome=.1); m.lathe([(1.3, 5.0), (.9, 5.35), (0, 5.5)], ['Snow'], sides=8, wob=.1)
+    m.pipe([(1.3, .1, 4.1), (2.6, .6, 5.6), (3.9, .5, 3.4), (2.7, -.6, 2.4), (2.35, -1.0, 3.7), (3.1, -1.1, 3.8)], lambda s: .56 * (1 - s) ** .7 + .06, ['Navy', 'Night2', 'Pale'], 'Body', 'horn', n=10, sides=6, wave=.1, border=(.42, .8), mirror=True)
+    strip(m, 'Ice2', [(a, 4.72) for a in range(0, 360, 36)], .26, .52); mark(m, 'GlowPink', [ngon(6, .32)], 0, 4.72, .7, dome=.12); m.lathe([(1.3, 5.0), (.9, 5.35), (0, 5.5)], ['Snow'], sides=8, wob=.1)
     for i in range(8): a = i * 45; p, n, *_ = EGG.frame(a, 4.78); gem(m, p + n * .25 - A(0, 0, .1), A(0, 0, 1) + n * A(1, 1, 0) * .4, (1.6, 1.05)[i % 2], (.36, .28)[i % 2], ('GlowIce', 'Ice')[i % 2], ('GlowIce', 'Snow')[i % 2], 4)
 
 K.done()

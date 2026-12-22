@@ -94,6 +94,9 @@ function T.chunk(seed: number, index: number, intro: boolean?): { Item }
 		for i = 0, count - 1 do
 			local t = if count > 1 then i / (count - 1) else 0
 			local y = 2.2 + (if arc then math.sin(t * math.pi) * arc else 0)
+			if d + i * 9 >= from + T.CHUNK then
+				break -- дальше своего куска монеты не лежат: там чужие препятствия
+			end
 			add("coin", d + i * 9, x + ((x2 or x) - x) * t, 1.4, 99, y)
 		end
 	end
@@ -148,12 +151,13 @@ function T.chunk(seed: number, index: number, intro: boolean?): { Item }
 		end
 	end
 
-	-- Ряды препятствий на расстоянии примерно одной секунды езды.
-	local step = math.clamp(Balance.yetiPace(from) * (1.15 - math.min(0.35, from / 40000)), 62, 190)
-	local d = from + step * (0.2 + rand() * 0.3)
+	-- Ряды препятствий на расстоянии примерно одной секунды езды. Отступы от краёв куска держат этот промежуток и на стыке.
+	local pace = Balance.yetiPace(from)
+	local step = math.clamp(pace * (1.15 - math.min(0.35, from / 40000)), 62, 190)
+	local d = from + step * (0.3 + rand() * 0.2)
 	local gapHere = index % 4 == 3 and not calm
 	local eggAt = if index % 2 == 1 then from + T.CHUNK * (0.3 + rand() * 0.4) else nil
-	while d < from + T.CHUNK - 8 do
+	while d < from + T.CHUNK - step * 0.33 do
 		local roll = rand()
 		if calm then
 			roll = roll * 0.3
@@ -163,7 +167,7 @@ function T.chunk(seed: number, index: number, intro: boolean?): { Item }
 			add("gap", d + 18, 0, HALF, 4, 0).move = 46
 			coins(d + 10, 0, 7, 0, 14)
 			gapHere = false
-			d += 90
+			d += math.max(90, pace * 1.1 + 20) -- длина полёта с трамплина
 		elseif roll < 0.3 then
 			local x = (rand() - 0.5) * (HALF * 2 - 14)
 			add("block", d, x, 5.5, 7, 0, if rand() < 0.5 then "o1" else "o2")
@@ -204,14 +208,45 @@ function T.chunk(seed: number, index: number, intro: boolean?): { Item }
 		end
 		d += step * (0.85 + rand() * 0.4)
 	end
+	-- Подарки и яйца встают только на свободное место, монеты внутри препятствий убираются.
+	local function free(at: number, x: number, r: number): boolean
+		for _, item in items do
+			local long = if item.kind == "gap" then (item.move :: number) else 0
+			if item.kind ~= "coin" and at > item.d - 14 and at < item.d + long + 14 and math.abs(item.x - x) < item.r + r + 1.5 then
+				return false
+			end
+		end
+		return true
+	end
+	local function gift(kind: string, at: number, x: number, model: string?)
+		for try = 0, 9 do
+			local d2 = from + 16 + (at - from - 16 + try * 37) % (T.CHUNK - 32)
+			for _, x2 in { x, -x } do
+				if free(d2, x2, 3.4) then
+					add(kind, d2, x2, 3.4, 99, 3, model)
+					return
+				end
+			end
+		end
+	end
 	if eggAt then
 		-- Яйцо лежит в воздухе с одного из краёв: за ним надо свернуть.
-		local x = (if rand() < 0.5 then -1 else 1) * (10 + rand() * 12)
-		add("egg", eggAt, x, 3.4, 99, 3)
+		gift("egg", eggAt, (if rand() < 0.5 then -1 else 1) * (10 + rand() * 12))
 	elseif index % 4 == 2 then
 		-- Подарок на дороге: ярость, щит или магнит.
 		local which = 1 + math.floor(rand() * 3)
-		add("power", from + T.CHUNK * (0.25 + rand() * 0.5), (rand() - 0.5) * 38, 3.4, 99, 3, ({ "rage", "shield", "magnet" })[which])
+		gift("power", from + T.CHUNK * (0.25 + rand() * 0.5), (rand() - 0.5) * 38, ({ "rage", "shield", "magnet" })[which])
+	end
+	for i = #items, 1, -1 do
+		local coin = items[i]
+		if coin.kind == "coin" and coin.y < 9 then
+			for _, item in items do
+				if (item.kind == "block" or item.kind == "drop" or item.kind == "pulse") and math.abs(item.d - coin.d) < 7 and math.abs(item.x - coin.x) < item.r + 1.2 then
+					table.remove(items, i)
+					break
+				end
+			end
+		end
 	end
 	return items
 end
