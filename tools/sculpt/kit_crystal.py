@@ -73,8 +73,9 @@ def crag(m, at, h, r, seed=1, lean=(0, 0), sides=6, k=1.0, group='crag'):
 def boulder(m, at, size, seed=1, n=16, topn=.5): m.stone(at, size, rocky, seed, n, flat=-.05, top='Mint', topn=topn)
 
 def ground(m, z=0.0):
-    """Всё, что ушло под пол, прижимается к полу."""
+    """Всё, что ушло под пол, прижимается к полу; лежащее на полу дно и вырожденные грани выбрасываются."""
     for t in m.t: t[1] = np.stack([t[1][:, 0], t[1][:, 1], np.maximum(t[1][:, 2], z)], 1)
+    m.t[:] = [t for t in m.t if t[1][:, 2].max() > z + 1e-3 and np.linalg.norm(np.cross(t[1][1] - t[1][0], t[1][2] - t[1][0])) > 1e-5]
 
 @K.prop
 def crystal_a(m):
@@ -113,6 +114,7 @@ def crystal_c(m):
     ring(7, 0, 1.6, 1.8, 6.4, 1.9, .95, .22, ['TealM', 'Teal'], .5); ring(7, .5, 1.5, 2.6, 6.2, 1.9, .78, .72, ['PinkM', 'Pink']); ring(6, .2, 1.1, 3.0, 6.2, 1.7, .45, .98, ['Pink', 'PinkL']); ring(4, 0, .5, 3.2, 4.6, 1.2, .2, 1.0, ['PinkL', 'White'])
     gem(m, (0, 0, 8.8), (0, 0, 1), 2.8, 1.25, 'glowg', neck=.36, foot=.4, lean=0)
     for i in range(4): a = 1.57 * i + .5; gem(m, (2.5 * math.cos(a), 2.5 * math.sin(a), 8.6 + .5 * math.sin(2 * a)), (-math.sin(a) * .7, math.cos(a) * .7, 1), 1.3, .4, ('teal', 'pink')[i % 2], sides=4, neck=.4, foot=.4)
+    for x, y, h, r, s in ((-4.6, -2.6, 2.2, 1.5, 3), (3.4, 4.4, 1.8, 1.4, 6)): crag(m, (x, y, 0), h, r, s); gem(m, (x * .82, y * 1.35, 0), (x * .06, y * .08, 1), 3.4, .85, 'teal', sides=5, spin=s)
     ground(m)
 
 @K.prop
@@ -189,9 +191,9 @@ def crystal_gate(m):
     B = 'Body'; mix = lambda n: A(n[1], -n[0], n[2])
     def front(b):
         b.ball(B, (0, -25, 31.2), (5.9, 8.5, 6.3), k=2).ball(B, (0, -34.5, 33.4), (5.9, 7.4, 6.4), k=2).limb(B, (0, -37, 32.0), (0, -42.4, 30.4), 4.8, 2.4, 1.5).limb(B, (0, -34, 29.4), (0, -41.4, 28.0), 3.3, 2.0, 1.2).limb(B, (0, -34, 38), (0, -27.0, 45.0), 4.0, 1.0, 2)
-        b.limb(B, (4.0, -30.5, 30.5), (8.2, -36.8, 24.4), 3.7, 2.8, 1.2).limb(B, (8.2, -36.8, 24.4), (5.2, -38.6, 17.6), 2.7, 2.4, .8)
+        b.limb(B, (4.0, -30.6, 30.6), (8.0, -37.3, 25.0), 3.6, 2.7, 1.0).limb(B, (8.0, -37.3, 25.0), (5.2, -38.9, 17.4), 2.6, 2.4, .8)
     def hind(b): b.ball(B, (0, 26, 31.0), (5.8, 8, 6.0), k=2).limb(B, (4.0, 30.5, 30.5), (8.4, 36.0, 24.4), 3.9, 3.0, 1.2).limb(B, (8.4, 36.0, 24.4), (5.2, 38.6, 17.6), 2.9, 2.4, .8)
-    m.blob(front, 'Teal', (0, -47, 13), (13, -14, 48), .6, 380, 'cham'); m.blob(hind, 'Teal', (0, 16, 13), (13, 44, 40), .6, 176, 'cham')
+    m.blob(front, 'Teal', (0, -47, 13), (13, -14, 48), .6, 368, 'cham'); m.blob(hind, 'Teal', (0, 16, 13), (13, 44, 40), .6, 176, 'cham')
     # туловище и хвост одной шкурой: пояса идут ёлочкой, розового к хвосту всё больше
     def skin(at, hw, hh, cuts, cols, sides, chev, group, last=False):
         G = []
@@ -210,11 +212,12 @@ def crystal_gate(m):
     top = lambda y: bvh.ray_cast((.05, y, 60), (0, 0, -1))[0][2]
     # гребень: кристаллы растут к середине спины и отклонены назад
     for i in range(12):
-        y = -23.5 + 4.35 * i; t = 1 - abs(i - 5) / 7; z = top(y); l = min(2.8 + 7.4 * t, 45.9 - z); gem(m, (0, y, z - 1.2), (0, .3, 1), l + 1.2, 1.3 + 1.05 * t, 'pink', sides=5, cut=t > .7, spin=.5 + i, tip='glowp' if i % 3 == 2 else None)
+        y = -23.5 + 4.35 * i; t = 1 - abs(i - 5) / 7; z = top(y); l = min(2.8 + 7.4 * t, 45.9 - z); gem(m, (0, y, z - 1.2), (0, .3, 1), l + 1.2, 1.3 + 1.05 * t, 'pink', sides=5, cut=t > .84, spin=.5 + i, tip='glowp' if i % 3 == 2 else None)
     for y, l in ((-32.0, 3.4), (-35.4, 3.0), (-38.6, 2.4)): gem(m, (0, y, top(y) - .8), (0, -.25, 1), l, 1.1, 'pink', sides=5)
     # глаз-башенка, улыбка
-    e = on(-36.6, 34.4, -1.2); m.lathe([(4.6, -.2), (4.4, .9)], ['PinkL'], tuple(e), (0, 90, -14), 8, mirror=True); m.lathe([(3.9, .6), (3.7, 1.6), (2.7, 2.9), (1.6, 3.5)], ['PinkM', 'Pink', 'GlowGold', 'Ink'], tuple(e), (0, 90, -14), 8, mirror=True); m.lathe([(.6, 3.4), (.45, 3.7)], ['White'], tuple(e + A(0, -.5, .7)), (0, 90, -14), 5, mirror=True)
-    S = [q for q in (on(y, z, .12) for y, z in ((-43.4, 29.7), (-41.4, 29.1), (-38.4, 28.6), (-35.2, 28.9), (-32.6, 30.6), (-31.2, 33.0))) if q is not None]; m.pipe(spline(S), steps([.35, .5, .5, .55, .55, .3]), ['Ink'], 'Body', 'mouth', n=6, sides=4, mirror=True)
+    e = on(-37.0, 35.2, -1.2); m.lathe([(4.6, -.2), (4.4, .9)], ['PinkL'], tuple(e), (0, 90, -14), 8, mirror=True); m.lathe([(3.9, .6), (3.7, 1.6), (2.7, 2.9), (1.6, 3.5)], ['PinkM', 'Pink', 'GlowGold', 'Ink'], tuple(e), (0, 90, -14), 8, mirror=True); m.lathe([(.6, 3.4), (.45, 3.7)], ['White'], tuple(e + A(0, -.5, .7)), (0, 90, -14), 5, mirror=True)
+    inner = lambda y, z: bvh.ray_cast((.05, y, z), (1, 0, 0))[0]     # щека изнутри: лапа снаружи не мешает
+    S = [A(q[0] + .1, q[1], q[2]) for q in (inner(y, z) for y, z in ((-43.9, 30.9), (-42.2, 30.1), (-39.6, 29.7), (-37.0, 29.9), (-34.6, 31.0), (-33.2, 33.0))) if q is not None]; m.pipe(spline(S), steps([.4, .6, .65, .65, .65, .35]), ['Ink'], 'Body', 'mouth', n=6, sides=4, mirror=True)
     for x, y in ((5.2, -37.6), (5.2, 38.6)):     # ступни-варежки: два пальца наружу, один внутрь
         for a, l in ((-28, 4.6), (28, 4.6), (180, 3.4)): a = math.radians(a); d = A(math.sin(a), -math.cos(a), 0); o = A(x, y, 17.7); m.lock([o - d * .6, o + d * l * .7 + A(0, 0, 1.2), o + d * l * 1.15 - A(0, 0, 2.0)], 1.8, 1.5, (0, 0, 1), ['Pink', 'PinkL'], 'Body', 'toe', n=2, border=.6, w0=.9, peak=.4)
     m.turn(0, (0, 0, -90))

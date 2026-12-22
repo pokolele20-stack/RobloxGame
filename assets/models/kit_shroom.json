@@ -1,0 +1,219 @@
+{
+ "id": "kit_shroom",
+ "kit": true,
+ "assetId": 119797184174660,
+ "mark": "8a6e8b636a42",
+ "slots": {
+  "Vio": "#8F55FF",
+  "VioL": "#C9A0FF",
+  "VioD": "#5A2BC4",
+  "Pink": "#FF5CAE",
+  "PinkL": "#FFAAD6",
+  "PinkD": "#B92C80",
+  "Blue": "#4C9BFF",
+  "BlueL": "#A4D8FF",
+  "BlueD": "#2A5CD6",
+  "Red": "#FF4632",
+  "RedL": "#FF8A4A",
+  "RedD": "#AE1B38",
+  "Stem": "#FFE9C4",
+  "Stem2": "#FFC2A3",
+  "Stem3": "#D988B4",
+  "Gill": "#3B2A7E",
+  "Root": "#A25C7C",
+  "RootL": "#E89A8E",
+  "RootD": "#613069",
+  "Moss": "#4FD089",
+  "MossL": "#B4F060",
+  "MossD": "#1E8A7C",
+  "Spot": "#FFF6E2",
+  "Dark": "#2A1B4A",
+  "Wood": "#A9683F",
+  "Gold": "#FFC23A",
+  "Glow": "#5CFFD0",
+  "GlowWarm": "#FFDF5E",
+  "GlowPink": "#FF7FE6"
+ },
+ "props": {
+  "shroom_a": {
+   "size": [
+    18.8,
+    25.67,
+    18.3
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 894
+  },
+  "shroom_b": {
+   "size": [
+    19.96,
+    16.42,
+    19.85
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 775
+  },
+  "shroom_c": {
+   "size": [
+    9.18,
+    11.86,
+    12.13
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 782
+  },
+  "shroom_side": {
+   "size": [
+    9.0,
+    6.17,
+    20.6
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 248
+  },
+  "shroom_bit1": {
+   "size": [
+    5.01,
+    3.0,
+    3.39
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 120
+  },
+  "shroom_bit2": {
+   "size": [
+    3.98,
+    2.99,
+    2.92
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 132
+  },
+  "shroom_o1": {
+   "size": [
+    10.91,
+    10.28,
+    8.61
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 778
+  },
+  "shroom_o2": {
+   "size": [
+    11.0,
+    10.8,
+    9.0
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 680
+  },
+  "shroom_r": {
+   "size": [
+    9.26,
+    9.89,
+    9.98
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 668
+  },
+  "shroom_s": {
+   "size": [
+    12.0,
+    3.0,
+    12.0
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 574
+  },
+  "shroom_gate": {
+   "size": [
+    89.98,
+    46.0,
+    30.96
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 2485
+  },
+  "shroom_big": {
+   "size": [
+    123.32,
+    154.51,
+    119.92
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 3434
+  }
+ }
+}

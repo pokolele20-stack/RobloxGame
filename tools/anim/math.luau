@@ -12,6 +12,7 @@ function Vector3.Cross(a, b) return V(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b
 function Vector3.Lerp(a, b, k) return a + (b - a) * k end
 Vector3.zero, Vector3.xAxis, Vector3.yAxis, Vector3.zAxis = V(), V(1), V(0, 1), V(0, 0, 1)
 local Vector2 = { new = function(x, y) return { X = x, Y = y, Magnitude = math.sqrt(x * x + y * y) } end }
+Vector2.zero = Vector2.new(0, 0)
 local CFrame = {} CFrame.__index = function(c, k)
 	if k == "Position" then return V(c[1], c[2], c[3]) elseif k == "LookVector" then return V(-c[6], -c[9], -c[12]) end return CFrame[k] end
 local function C(...) return setmetatable({ ... }, CFrame) end
@@ -42,7 +43,7 @@ function CFrame.VectorToObjectSpace(c, v) return V(c[4] * v.X + c[7] * v.Y + c[1
 local function makeRig(d, height)
 	local core = d.core or d.size
 	local k = height / core[2]
-	local rig = { id = d.id, nodes = {}, index = {}, height = height, gait = d.gait, scale = k, anim = {}, skin = true, model = { GetDescendants = function() return { { Name = "GlowEye", IsA = function() return true end } } end } }
+	local rig = { id = d.id, nodes = {}, index = {}, height = height, gait = d.gait, ground = { feet = d.feet or {}, low = d.low or {} }, scale = k, anim = {}, skin = true, model = { GetDescendants = function() return { { Name = "GlowEye", IsA = function() return true end } } end } }
 	rig.eye = rig.model:GetDescendants()[1]
 	rig.model.GetDescendants = function() return { rig.eye } end
 	local function add(name) if rig.index[name] then return rig.index[name] end

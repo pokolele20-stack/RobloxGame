@@ -1,0 +1,220 @@
+{
+ "id": "kit_space",
+ "kit": true,
+ "assetId": 137276421712168,
+ "mark": "87d6b6fff458",
+ "slots": {
+  "Rock": "#8F84E0",
+  "RockL": "#CFC4FF",
+  "RockD": "#54469C",
+  "Dust": "#F3EEFF",
+  "Moon": "#FFE3A3",
+  "MoonL": "#FFF8E0",
+  "MoonD": "#E9A867",
+  "MoonS": "#8C5FB8",
+  "Hull": "#F4F1FF",
+  "Hull2": "#B7BBEA",
+  "Steel": "#5E66B0",
+  "Navy": "#23245C",
+  "Cry": "#3FC4FF",
+  "CryL": "#BDF3FF",
+  "CryD": "#2C68E0",
+  "Pink": "#FF63CF",
+  "PinkL": "#FFC2F0",
+  "PinkD": "#A534C4",
+  "Gold": "#FFC23A",
+  "GoldD": "#D97F24",
+  "Fire": "#FF7A28",
+  "FireD": "#C93A3F",
+  "Peach": "#FFB18C",
+  "Coral": "#FF7088",
+  "Plum": "#8E3FB0",
+  "Bone": "#FBF1E0",
+  "Bone2": "#CDB7E0",
+  "Glow": "#7DF6FF",
+  "GlowPink": "#FF7BF3",
+  "GlowWarm": "#FFDD55"
+ },
+ "props": {
+  "space_a": {
+   "size": [
+    16.15,
+    26.4,
+    16.3
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 596
+  },
+  "space_b": {
+   "size": [
+    14.41,
+    16.53,
+    10.54
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 631
+  },
+  "space_c": {
+   "size": [
+    15.94,
+    12.26,
+    16.18
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 591
+  },
+  "space_side": {
+   "size": [
+    9.0,
+    5.8,
+    20.6
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 206
+  },
+  "space_bit1": {
+   "size": [
+    3.74,
+    3.0,
+    3.21
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 90
+  },
+  "space_bit2": {
+   "size": [
+    4.22,
+    3.0,
+    3.34
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 80
+  },
+  "space_o1": {
+   "size": [
+    10.86,
+    10.84,
+    8.1
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 780
+  },
+  "space_o2": {
+   "size": [
+    10.82,
+    10.62,
+    8.88
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 585
+  },
+  "space_r": {
+   "size": [
+    9.58,
+    9.88,
+    9.42
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 585
+  },
+  "space_s": {
+   "size": [
+    10.28,
+    17.8,
+    10.12
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 695
+  },
+  "space_gate": {
+   "size": [
+    89.6,
+    46.0,
+    34.95
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 2380
+  },
+  "space_big": {
+   "size": [
+    261.93,
+    153.42,
+    170.35
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 3130
+  }
+ }
+}

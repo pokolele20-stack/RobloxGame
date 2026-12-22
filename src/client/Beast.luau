@@ -6,7 +6,7 @@
 local Rig = require(script.Parent.Rig)
 
 type Part = { name: string, i: number, depth: number, side: number, seg: number, row: number, dir: Vector3 }
-type Leg = { name: string, parent: number?, bones: { string }, h: Vector3, a: Vector3, l1: number, l2: number, f1: number, f2: number, bend: number, len: number, high: number, side: number, off: number, front: boolean, down: boolean }
+type Leg = { name: string, parent: number?, bones: { string }, h: Vector3, a: Vector3, toe: number, heel: number, up: number, room: number, steep: number, l1: number, l2: number, f1: number, f2: number, bend: number, len: number, high: number, side: number, off: number, front: boolean, down: boolean }
 type Bones = { [string]: { number } }
 
 local Beast = {}
@@ -15,6 +15,8 @@ local TAU = pi * 2
 
 local SPIN: { [string]: Vector3 } = { Halo = Vector3.zAxis, Sun = Vector3.yAxis, Planet = Vector3.yAxis }
 local KNOWN = { "Tail", "Wing", "Fin", "Spine", "Tent", "Leg", "Arm", "Claw", "Neck", "Head", "Jaw", "Ear", "Body", "Chest" }
+-- Гибкие части: упёршись в землю, отгибаются сами; остальные поднимают всё тело.
+local BEND: { [string]: boolean } = { Tail = true, Wing = true, Fin = true, Tent = true, Claw = true, Spine = true, Whisker = true }
 local ROW: { [string]: number } = { [""] = 0, F = 0, M = 1, B = 1, A = 0, C = 2, D = 3 }
 
 -- Походка: доля цикла на земле, длина шага и высота переноса в длинах ноги, момент касания каждой ноги, предел частоты.
@@ -44,6 +46,7 @@ end
 
 -- Раскладывает кости по видам, собирает ноги с размерами для сгибания и заводит пружины.
 local function sort(rig: any): any
+	local feet = if rig.ground then rig.ground.feet else {}
 	local kind: { [string]: { Part } } = { Other = {} }
 	local nodes = rig.nodes
 	for _, name in KNOWN do
@@ -93,9 +96,13 @@ local function sort(rig: any): any
 					local bend = v1.Y * v2.Z - v1.Z * v2.Y
 					local front = string.sub(root, 4, 4) == "F"
 					local arm = group == kind.Arm
+					local toe, heel = if feet[root] then feet[root][1] * rig.scale else 0, if feet[root] then feet[root][2] * rig.scale else 0
+					-- Насколько нога может подобраться: короткое бедро не даёт задрать пятку выше.
+					local l1, l2 = Vector2.new(v1.Y, v1.Z).Magnitude, Vector2.new(v2.Y, v2.Z).Magnitude
+					local room = max(h.Y * 0.08, h.Y - a.Y - abs(l1 - l2) - 0.05)
 					table.insert(legs, {
-						name = root, parent = nodes[x.i].parent, bones = { x.name, root .. "2", if third then root .. "3" else "" }, h = h, a = a,
-						l1 = Vector2.new(v1.Y, v1.Z).Magnitude, l2 = Vector2.new(v2.Y, v2.Z).Magnitude, f1 = f1, f2 = f2,
+						name = root, parent = nodes[x.i].parent, bones = { x.name, root .. "2", if third then root .. "3" else "" }, h = h, a = a, toe = toe, heel = heel, up = 0, room = room, steep = if toe > room then math.asin(room / toe) else 1.6,
+						l1 = l1, l2 = l2, f1 = f1, f2 = f2,
 						bend = if abs(bend) > 0.02 then math.sign(bend) elseif front then 1 else -1,
 						-- high: копытный с высоким скакательным суставом, вся голень ниже сустава качается как рычаг.
 						high = clamp((a.Y / h.Y - 0.2) / 0.15, 0, 1), len = max(0.3, h.Y - a.Y * (1 - clamp((a.Y / h.Y - 0.2) / 0.15, 0, 1))), side = x.side, off = if gait then gait.off[root] or 0 else 0, front = front or arm,
@@ -146,7 +153,32 @@ local function sort(rig: any): any
 		local spine = nodes[kind.Neck[1].i].home - nodes[1].home
 		tilt = clamp(math.atan2(spine.Y, -spine.Z) - 0.25, 0, 1.1)
 	end
-	return { tilt = tilt, kind = kind, legs = legs, soft = soft, many = many, gait = gait, eyes = eyes }
+	-- Кости, которые могут достать до земли: как их поднимать, если крайняя точка ушла вниз.
+	local low: { any } = {}
+	for _, list in kind do
+		for _, x in list do
+			local points = rig.ground and rig.ground.low[x.name]
+			if points then
+				local q, far = {}, 0.3
+				for _, p in points do
+					local v = Vector3.new(p[1], p[2], p[3]) * rig.scale
+					far = max(far, Vector2.new(v.X, v.Z).Magnitude)
+					table.insert(q, v)
+				end
+				local head = string.match(x.name, "^%u%l+") or ""
+				local leg
+				for _, l in legs do
+					if l.down and x.name == (if l.bones[3] ~= "" then l.bones[3] else l.bones[2]) then
+						leg = l
+					end
+				end
+				local flat = Vector2.new(x.dir.X, x.dir.Z)
+				local bends = not leg and flat.Magnitude > 0.05 and (BEND[head] or (head == "Leg" and many) or (head == "Arm" and rig.gait ~= "ape"))
+				table.insert(low, { i = x.i, name = x.name, q = q, leg = leg, far = far, fix = 0, bend = if bends then Vector2.new(-flat.Y / flat.Magnitude, flat.X / flat.Magnitude) else nil })
+			end
+		end
+	end
+	return { low = low, tilt = tilt, kind = kind, legs = legs, soft = soft, many = many, gait = gait, eyes = eyes }
 end
 
 -- Жесты в покое. u от 0 до 1, o это общая поза кадра, foot смещения стоп в длинах ноги.
@@ -302,7 +334,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		a.b = b
 		a.phase, a.seed, a.t, a.mode = math.random(), math.random() * 6, math.random() * 20, math.random(0, 9)
 		a.next, a.blink, a.last, a.diff, a.fade, a.mood = a.t + 1 + math.random() * 3, a.t + math.random() * 4, {}, {}, 0, mood
-		a.bob, a.bobV, a.lean, a.speed = 0, 0, 0, speed
+		a.bob, a.bobV, a.hit, a.lean, a.speed = 0, 0, 0, 0, speed
 	end
 	dt = min(dt, 0.05)
 	a.t += dt
@@ -373,7 +405,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 					foot[l.name] = { y, z * k, r }
 					-- Касание земли: корпус проседает под весом, летит снег.
 					if ((before - l.off) % 1) > u and mood ~= "trip" then
-						a.bobV -= (0.5 + 0.35 * heavy) * (if gaitName == "walk" or gaitName == "ape" then 1.5 else 0.8)
+						a.hit -= (0.5 + 0.35 * heavy) * (if gaitName == "walk" or gaitName == "ape" then 1.5 else 0.8)
 						local onStep: any = a.onStep
 						if type(onStep) == "function" then
 							(onStep :: any)((at * CFrame.new(l.a.X, 0.2, l.a.Z - gait.step * 0.5 * l.len)).Position, heavy)
@@ -569,11 +601,11 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	-- Смена состояния: приземление и рывок с места дают толчок, поза перетекает без рывка.
 	if a.mood ~= mood then
 		if a.mood == "air" then
-			a.bobV -= 3.2 + 0.8 * heavy
+			a.hit -= 3.2 + 0.8 * heavy
 		elseif (mood == "run" or mood == "panic") and a.mood ~= "run" and a.mood ~= "panic" then
-			a.bobV -= 2.2
+			a.hit -= 2.2
 		elseif mood == "joy" or mood == "air" then
-			a.bobV += 1.6
+			a.hit += 1.6
 		end
 		a.mood, a.fade, a.fresh = mood, 1, true
 		a.want, a.next = nil, t + 0.8 + math.random() * 2
@@ -582,6 +614,9 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 
 	-- Отскок корпуса: пружина в долях роста.
 	local bw = 17 / heavy ^ 0.5
+	local give = a.hit * min(1, dt * 26) -- удар о землю гасится за несколько кадров, без рывка
+	a.hit -= give
+	a.bobV += give
 	a.bobV += (-bw * bw * a.bob - 2 * 0.38 * bw * a.bobV) * dt
 	a.bob = clamp(a.bob + a.bobV * dt, -0.16, 0.12)
 
@@ -745,6 +780,15 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		pose[s.p.name] = s.x
 	end
 
+	-- Поправки прошлого кадра: что упёрлось в землю, то отогнуто.
+	for _, g in b.low do
+		if g.bend and g.fix > 0.001 then
+			local r = pose[g.name] or ZERO
+			pose[g.name] = { r[1] + g.bend.X * g.fix, r[2] or 0, (r[3] or 0) + g.bend.Y * g.fix }
+		end
+	end
+	lift += (a.raise or 0) / h
+
 	-- Ноги: стопа держит своё место, пока корпус качается, колено подстраивается.
 	local shift = CFrame.new(side[2] * h, lift * h, side[1] * h) * CFrame.Angles(body[2], 0, body[3])
 	local inverse = shift:Inverse()
@@ -768,8 +812,12 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			continue
 		end
 		local f = settle(l.name, foot[l.name])
-		local lean = f[3] * (1 - 0.35 * l.high) - f[2] * 0.75 * l.high
-		local spot = Vector3.new(l.a.X, f[1] * l.len + l.a.Y * cos(lean), l.a.Z + f[2] * l.len + l.a.Y * sin(lean))
+		local lean = max(f[3] * (1 - 0.35 * l.high) - f[2] * 0.75 * l.high, -l.steep)
+		-- Повёрнутая ступня катится через носок или пятку: щиколотка поднимается, носок не уходит в землю.
+		local toe, heel = l.toe, l.heel
+		local roll = if lean < 0 then -toe * (1 - cos(lean)) else heel * (1 - cos(lean))
+		local rise = l.a.Y * cos(lean) + max(-toe * sin(lean), heel * sin(lean), 0)
+		local spot = Vector3.new(l.a.X, max(min(f[1] * l.len, l.room) + l.a.Y * cos(lean), rise) + l.up, l.a.Z + f[2] * l.len + l.a.Y * sin(lean) + roll)
 		local aim = (inverse * spot):Lerp(spot, 1 - (if l.down then grip else 0))
 		local base = world(l.parent)
 		local home = if l.parent then nodes[l.parent].home else Vector3.zero
@@ -789,13 +837,41 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	end
 	a.fresh = false
 
+	-- Земля твёрдая: смотрю, что ушло под неё, и поднимаю ровно на столько; обратно отпускаю не дальше касания.
+	local push = 0 -- что не успело отогнуться, за пару кадров выталкивает зверя целиком
+	if mood ~= "air" then
+		local free = 1e9
+		local relax = 1 - exp(-dt * 5)
+		for _, g in b.low do
+			local c = shift * world(g.i)
+			local row = c:VectorToObjectSpace(Vector3.yAxis) -- высота точки: row · точка + начало кости
+			local low = 1e9
+			for _, p in g.q do
+				low = min(low, row:Dot(p))
+			end
+			low += c.Position.Y
+			if g.bend then
+				g.fix = clamp(g.fix - (if low < 0 then low / g.far else min(g.fix * relax, low / g.far)), 0, 0.8)
+			elseif g.leg then
+				push = max(push, -low)
+				g.leg.up = clamp(g.leg.up - (if low < 0 then low else min(g.leg.up * relax, low)), 0, 0.3 * h)
+			else
+				push = max(push, -low)
+				free = min(free, if low < 0 and string.sub(g.name, 1, 3) == "Leg" then low * 2 else low) -- подъём корпуса двигает колено вполовину
+			end
+		end
+		local raise = a.raise or 0
+		a.raise = clamp(raise - (if free < 0 then free else min(raise * relax, free)), 0, 0.25 * h)
+	end
+
 	for _, node in rig.nodes do
 		local r = pose[node.name]
 		if r then
 			rig:set(node.name, r[1] or 0, r[2] or 0, r[3] or 0)
 		end
 	end
-	rig:place(at * shift)
+	a.push = (a.push or 0) + (push - (a.push or 0)) * (1 - exp(-dt * (if push > (a.push or 0) then 32 else 9)))
+	rig:place(at * CFrame.new(0, a.push, 0) * shift)
 
 	-- Моргание: светящийся глаз гаснет на мгновение, под ним тёмное веко.
 	if t > a.blink + 0.12 then

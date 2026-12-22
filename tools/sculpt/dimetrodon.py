@@ -101,7 +101,7 @@ for p, d, l, w in (((1.02, .02, .34), (1, .75, .42), 1.05, .2), ((1.08, .02, -.1
 for f, l in ((1.7, .5), (1.2, .62), (.65, .5)): p = jw(f, -1.0); m.lock([p + A(0, 0, .15), p + A(0, .05, -l * .5), p + A(0, .3, -l)], .15, .15, (1, 0, 0), ['Light'], 'Jaw', 'beard', n=3, mirror=False)
 for y, r_, n_, c in ((-.15, 1.22, 5, 'Deep'), (.3, 1.14, 4, 'Main'), (.7, 1.05, 5, 'Dark')):
     for q_ in range(n_):
-        t = math.radians(8 + 112 * (q_ + .5 * (n_ == 4)) / 4); o = A(math.sin(t), 0, math.cos(t)); scale(m, A(0, y, .12) + o * r_ * .92, A(0, 1, -.05), o, .36, .85, .16, c, 'Head', 'ruff', True)
+        t = math.radians(8 + 112 * (q_ + .5 * (n_ == 4)) / 4); o = A(math.sin(t), 0, math.cos(t)); scale(m, A(0, y, .12) + o * r_ * .92, A(0, 1, -.05), o, .36, .85, .16, c, 'Head', 'ruff', True, low=.12)
 gem(m, (0, -.62, 1.08), (0, -.25, 1), .95, .28, ['Gem', 'GemL', 'Glow', 'Glow'], 'Head', 'mark', 6, .35, flat=1.0); m.place(('head', 'jaw', 'brow', 'nose', 'teeth', 'ruff', 'beard', 'mark'), HEAD, (PITCH, 0, 0), K)
 
 # ---------- лапы и плечи ----------

@@ -5,8 +5,8 @@ import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().par
 from props import *
 from scipy.spatial import SphericalVoronoi
 
-K = Kit('lava', {'Ash': '#EADFDB', 'AshD': '#B3A3AE', 'Slate': '#5F5F92', 'SlateL': '#8584BC', 'SlateD': '#38355F', 'Obs': '#2B2346', 'ObsL': '#4A66D8', 'ObsV': '#7A4BC4', 'Char': '#4C2F3C', 'CharL': '#7A4A50', 'Red': '#E02F1B', 'RedD': '#8E1524', 'Or': '#FF7420', 'Yel': '#FFC42E',
-    'Teal': '#2CC7B9', 'TealD': '#177D8C', 'Sulf': '#F7DD55', 'Glow': '#FFAE1C', 'GlowRed': '#FF4E12', 'GlowHot': '#FFE88A'})
+K = Kit('lava', {'Ash': '#EADFDB', 'AshD': '#B3A3AE', 'Slate': '#5F5F92', 'SlateL': '#8584BC', 'SlateD': '#38355F', 'Obs': '#2B2346', 'ObsL': '#4A66D8', 'ObsV': '#7A4BC4', 'Char': '#4C2F3C', 'CharL': '#7A4A50', 'Red': '#E02F1B', 'RedD': '#8E1524', 'Or': '#FF7420',
+    'Sulf': '#F7DD55', 'Glow': '#FFAE1C', 'GlowRed': '#FF4E12', 'GlowHot': '#FFE88A'})
 TAU = 2 * math.pi
 
 def spline(pts):
@@ -53,14 +53,6 @@ def recol(m, n0, f):
 
 def boulder(m, at, size, seed=1, n=18, rot=(0, 0, 0), flat=-.6, col=basalt, group='rock'): m.stone(at, size, col, seed, n, rot, flat, group=group)
 
-def tongue(m, pts, w, t, up, col=glass, n=5, sides=5, w0=.75, peak=.3, group='glass'):
-    """Язык обсидиана: гранёное застывшее пламя, цвет граней по стороне света."""
-    n0 = len(m.t); m.lock(pts, w, t, up, ['Obs'], 'Body', group, n=n, sides=sides, w0=w0, peak=peak, mirror=False); recol(m, n0, col) if callable(col) else [t_.__setitem__(0, col) for t_ in m.t[n0:]]
-
-def fire(m, at, h, w, lean=(0, 0), cols=('GlowRed', 'Glow'), n=4):
-    """Язычок пламени: красный корень, жёлтый кончик."""
-    p = A(*at); l = A(lean[0], lean[1], 0); m.lock([p, p + A(0, 0, h * .55) - l * .5, p + A(0, 0, h) + l], w, w * .8, (0, 1, .1), list(cols), 'Body', 'fire', n=n, w0=.7, peak=.3, border=.45, zig=0, mirror=False)
-
 def hexcol(m, x, y, r, h, top='Ash', side=('Slate', 'SlateD', 'SlateL'), z=0.0, spin=0.0, slope=(0, 0), bands=(), lean=(0, 0), bev=.18):
     """Базальтовый шестигранник: скошенная макушка с фаской. bands [(низ, верх, цвет)] светящиеся пояса."""
     q = lambda k, zz, s=0: [A(x + r * k * math.cos(TAU * (j + spin) / 6) + lean[0] * (zz - z) / h, y + r * k * math.sin(TAU * (j + spin) / 6) + lean[1] * (zz - z) / h, zz + s * r * (slope[0] * math.cos(TAU * (j + spin) / 6) + slope[1] * math.sin(TAU * (j + spin) / 6))) for j in range(6)]
@@ -93,10 +85,14 @@ def shell(m, n0):
         o, d = A(*o), unit(A(*d)); a = E[:, :3] @ d; b = -(E[:, :3] @ o + E[:, 3]); t = np.where(a > 1e-6, b / np.maximum(a, 1e-6), 1e9); i = np.argmin(t); return o + d * t[i], E[i, :3]
     return on
 
-def crack(m, on, o, dirs, w=.35, col='Glow', group='crack'):
-    """Трещина по камню: ломаная через направления dirs, острые концы."""
-    Q = [on(o, d) for d in dirs]; n = len(Q); L, R = [], []
-    for i, (p, k) in enumerate(Q): d = unit(Q[min(n - 1, i + 1)][0] - Q[max(0, i - 1)][0]); x = unit(np.cross(d, k)); g = w * (.12 if i in (0, n - 1) else 1) * (1 + .25 * (-1) ** i); L.append(p - x * g + k * .07); R.append(p + x * g + k * .07)
+def crack(m, on, o, dirs, w=.35, col='Glow', group='crack', fine=2):
+    """Трещина по камню: ломаная через направления dirs, острые концы. Точки ложатся на каждую грань, поэтому полоса не тонет."""
+    D = [unit(A(*d)) for d in dirs]; T = np.linspace(0, len(D) - 1, (len(D) - 1) * fine + 1); C = []
+    for t in T: i = min(int(t), len(D) - 2); C.append(D[i] * (1 - t + i) + D[i + 1] * (t - i))
+    Q = [on(o, d) for d in C]; n = len(Q); L, R = [], []; O = A(*o)
+    for i, (p, k) in enumerate(Q):
+        d = unit(Q[min(n - 1, i + 1)][0] - Q[max(0, i - 1)][0]); x = unit(np.cross(d, k)); g = w * (.1 if i in (0, n - 1) else 1.15 if i % (2 * fine) == fine else .8)
+        for S, e in ((L, -1), (R, 1)): q, nq = on(o, p + x * g * e - O); S.append(q + unit(nq + k) * (.05 + .22 * w))
     for i in range(n - 1):
         k = unit(Q[i][1] + Q[i + 1][1])
         for t in ((L[i], L[i + 1], R[i + 1]), (L[i], R[i + 1], R[i])): t = np.array(t); m.t.append([col, t if np.cross(t[1] - t[0], t[2] - t[0]) @ k > 0 else t[[0, 2, 1]], [{'Body': 1.0}] * 3, group])
@@ -133,7 +129,7 @@ def wisp(m, pts, w, t, col=glass, n=7, sides=6, group='glass', root=.7, belly=.2
 def lava_a(m):
     """Обсидиановый столб: пламя, которое застыло чёрным стеклом. Языки закручены ветром в одну сторону, между ними ещё горит сердцевина, у корней бегут ручейки жара."""
     wisp(m, [(-1.0, .3, 0), (-2.6, .4, 5), (-.6, .3, 11), (2.6, 0, 16), (1.8, 0, 21), (-1.6, 0, 26)], 3.0, 2.5, n=10); wisp(m, [(3.0, -.6, 0), (4.6, -.9, 4.5), (3.0, -1.1, 9), (4.4, -1.2, 13.5), (7.6, -1.2, 17)], 1.95, 1.7, n=8)
-    wisp(m, [(-3.4, -1.2, 0), (-5.0, -1.8, 4), (-4.0, -2.0, 8), (-6.4, -2.2, 12.5)], 1.7, 1.5, n=6); wisp(m, [(.6, 2.6, 0), (1.8, 3.6, 4), (.4, 3.6, 8.5), (2.8, 4.0, 12.5)], 1.7, 1.5, n=6); wisp(m, [(4.6, 1.4, 0), (6.4, 1.8, 3), (6.2, 2.0, 5.6), (8.2, 2.2, 8)], 1.2, 1.1, n=5, sides=5)
+    wisp(m, [(-3.4, -1.2, 0), (-5.0, -1.8, 4), (-4.0, -2.0, 8), (-6.4, -2.2, 12.5)], 1.7, 1.5, n=6); wisp(m, [(.6, 2.6, 0), (1.8, 3.6, 4), (.4, 3.6, 8.5), (2.8, 4.0, 12.5)], 1.7, 1.5, n=6); wisp(m, [(-2.4, .2, 7.5), (-4.6, 0, 10), (-3.6, 0, 13), (-5.4, 0, 16)], 1.15, 1.0, n=5, sides=5); wisp(m, [(4.6, 1.4, 0), (6.4, 1.8, 3), (6.2, 2.0, 5.6), (8.2, 2.2, 8)], 1.2, 1.1, n=5, sides=5)
     wisp(m, [(.2, -2.4, 0), (-.8, -3.2, 3.5), (.6, -2.9, 7.5), (-.4, -2.6, 11)], 1.5, 1.2, 'Glow', 5, 5, 'fire'); wisp(m, [(-2.4, 2.0, 0), (-3.2, 2.7, 3.4), (-1.8, 2.7, 6.6), (-3.0, 2.8, 10)], 1.4, 1.2, 'Glow', 5, 5, 'fire'); wisp(m, [(1.4, -1.6, 8), (2.2, -1.7, 11), (.6, -1.5, 14.5)], 1.0, .8, 'GlowRed', 4, 5, 'fire')
     n0 = len(m.t); boulder(m, (.4, .2, 0), (6.8, 5.4, 1.8), 3, 26, flat=-.05); on = shell(m, n0)
     for a in (250, 95, 175, 320): c, s_ = math.cos(math.radians(a)), math.sin(math.radians(a)); crack(m, on, (0, 0, 0), [(c * k + .12 * (-1) ** i * s_, s_ * k - .12 * (-1) ** i * c, z) for i, (k, z) in enumerate(((.45, 1), (.7, .7), (.9, .45), (1, .12)))], .34)
@@ -157,26 +153,27 @@ def lava_c(m):
     R = 1.62; g = [(0, 0, 11.2), (1, 0, 9.4), (0, 1, 8.8), (-1, 1, 9.8), (-1, 0, 7.4), (0, -1, 6.6), (1, -1, 7.8), (2, -1, 5.4), (2, 0, 4.2), (1, 1, 5.8), (-2, 1, 5.0), (-2, 2, 3.0), (-1, 2, 5.4), (0, 2, 3.6), (-1, -1, 3.6), (0, -2, 2.6), (1, -2, 3.8), (3, -1, 2.4)]
     for i, (a, b, h) in enumerate(g): hexcol(m, R * 1.74 * (a + b * .5), R * 1.51 * b, R, h, 'GlowHot' if i == 0 else 'Ash', spin=.5, slope=(.12 * ((i * 7) % 3 - 1), .1 * ((i * 5) % 3 - 1)) if i and (a, b) not in ((0, -1), (0, -2), (0, 1), (0, 2)) else (0, 0), bev=.2)
     for q, hs in ((-1, (6.6, 2.6)), (1, (8.8, 3.6))):
-        x = lambda y: .5 * y * .575; Y = [.6, 1.5, 1.9, 2.0, 2.8, 4.1, 4.45, 4.55, 5.6, 7.2]; Z = [11.2, 11.15, 10.4, hs[0] + .9, hs[0] + .1, hs[0], hs[0] - .6, hs[1] + .7, hs[1], hs[1] - .1]
-        flow(m, [(x(q * y) * 2, q * y, z) for y, z in zip(Y, Z)] + [(q * 4.2, q * 7.3, .8), (q * 4.4, q * 8.2, .2)], lambda s: 1.9 + .5 * s, .4)
-    for q in (1, -1): pool(m, 2.6, .5, (q * 4.4, q * 8.0, 0), 7, 3, .7)
+        x = lambda y: .5 * y * .575; Y = [.6, 1.5, 1.9, 2.0, 2.8, 4.1, 4.45, 4.55, 5.2, 5.9]; Z = [11.2, 11.15, 10.4, hs[0] + .9, hs[0] + .1, hs[0], hs[0] - .6, hs[1] + .7, hs[1], hs[1] - .1]
+        flow(m, [(x(q * y) * 2, q * y, z) for y, z in zip(Y, Z)] + [(q * 3.9, q * 6.3, .8), (q * 4.0, q * 6.7, .2)], lambda s: 1.7 + .4 * s, .4)
+    for q in (1, -1): pool(m, 2.4, .5, (q * 4.0, q * 6.2, 0), 7, 3, .7)
 
 @K.prop
 def lava_side(m):
     """Вал: лава застыла и вздыбилась плитами, между плитами светится жар. Шов приходится на щель, поэтому стык не виден."""
-    prof = [A(-4.5, 0, 0), A(-3.7, 0, 2.2), A(-1.7, 0, 3.6), A(1.5, 0, 3.9), A(3.7, 0, 2.3), A(4.5, 0, 0)]; L = 10.3; B = [{'Body': 1.0}] * 3
+    prof = [A(-4.5, 0, 0), A(-2.3, 0, 3.3), A(2.0, 0, 3.6), A(4.5, 0, 0)]; L = 10.3; B = [{'Body': 1.0}] * 3; y = A(0, L, 0)
     def face(c, t, o): t = np.array(t); m.t.append([c, t if np.cross(t[1] - t[0], t[2] - t[0]) @ A(*o) > 0 else t[[0, 2, 1]], B, 'core'])
-    for i in range(5):
-        a, b, y = prof[i], prof[i + 1], A(0, L, 0); [face('Glow' if i in (1, 2, 3) else 'GlowRed', t, (a + b) / 2) for t in ((a - y, b - y, b + y), (a - y, b + y, a + y))]
-    for s in (1, -1): [face('GlowRed', [q + A(0, L * s, 0) for q in (prof[0], prof[i], prof[i + 1])], (0, s, 0)) for i in range(1, 5)]
-    S = lambda u: prof[int(min(4, u))] * (1 - (u - int(min(4, u)))) + prof[int(min(4, u)) + 1] * (u - int(min(4, u))); N = lambda u: unit(A(S(u)[0] * .75, 0, S(u)[2] * .8 + .6)); rnd = np.random.default_rng(3); j = lambda k=.12: rnd.uniform(-k, k); e = .22
-    def plate(q, h, tilt, col, bevel):
-        q = [(max(.03, min(4.97, a)), b) for a, b in q]; c = np.mean(q, 0); pt = lambda k, f: [S(a) + A(0, b, 0) + N(a) * max(-.1, f * (h + tilt * (b - c[1]))) for a, b in ((c + (np.array(p) - c) * k) for p in q)]; rings(m, [pt(1, -.05), pt(.96, .72), pt(.74, 1)] if bevel else [pt(1, -.05), pt(.86, 1)], lambda i, w: 'RedD' if i == 0 else 'SlateL', 'plate', (False, True), top=col)
-    for u0, u1, cuts, H in ((.04, 1.3, (-10.3, -5.4, .6, 5.4, 10.3), (.7, 1.0, .6, .9)), (3.42, 4.96, (-10.3, -6.2, -.8, 4.6, 10.3), (.9, .6, 1.0, .7))):
-        for k, (y0, y1) in enumerate(zip(cuts, cuts[1:])): plate([(u0, y0 + e), (u1 + j(), y0 + e + abs(j(.5)) * (k > 0)), (u1 + j(), y1 - e - abs(j(.5)) * (k < 3)), (u0, y1 - e)], H[k], 0, ('Slate', 'SlateL')[k % 2], False)
-    for k, (y0, y1, h, t) in enumerate(((-10.3, -6.4, .9, .1), (-6.4, -1.9, 1.5, -.2), (-1.9, 1.7, .7, .05), (1.7, 6.3, 1.6, .22), (6.3, 10.3, .9, -.1))):
-        y = (y0 + y1) / 2; plate([(1.42 + j(), y0 + e), (3.28 + j(), y0 + e), (3.42, y + j(.6)), (3.28 + j(), y1 - e), (1.42 + j(), y1 - e), (1.3, y + j(.6))][:5 + k % 2], h, t, ('Ash', 'AshD')[k == 2], True)
-    for t in m.t: t[1][:, 2] = np.maximum(t[1][:, 2], 0); t[1][:, 0] = np.clip(t[1][:, 0], -4.5, 4.5)
+    for i in range(3): a, b = prof[i], prof[i + 1]; [face(('GlowRed', 'Glow', 'GlowRed')[i], t, (a + b) / 2) for t in ((a - y, b - y, b + y), (a - y, b + y, a + y))]
+    for s in (1, -1): [face('GlowRed', [q + y * s for q in (prof[0], prof[i], prof[i + 1])], (0, s, 0)) for i in (1, 2)]
+    S = lambda u: prof[int(min(2, u))] * (1 - (u - int(min(2, u)))) + prof[int(min(2, u)) + 1] * (u - int(min(2, u))); e = .2
+    def plate(q, n, h, tilt, col, bevel):
+        c = np.mean(q, 0); pt = lambda k, f: [S(a) + A(0, b, 0) + unit(A(*n)) * max(-.1, f * (h + tilt[0] * (b - c[1]) + tilt[1] * (a - c[0]))) for a, b in ((c + (np.array(p) - c) * k) for p in q)]; rings(m, [pt(1, -.05), pt(.97, .7), pt(.76, 1)] if bevel else [pt(1, -.05), pt(.84, 1)], lambda i, w: ('RedD' if bevel else 'SlateD') if i == 0 else 'SlateL', 'plate', (False, True), top=col)
+    for f, n, cut, bend in ((0, (-.8, 0, .55), (-10.3, -5.9, .7, 4.4, 10.3), (.9, -1.0, 1.1)), (2, (.82, 0, .55), (-10.3, -4.7, -1.0, 5.5, 10.3), (-1.0, .9, -1.1))):
+        for k in range(4):
+            a, b = cut[k] + e, cut[k + 1] - e; da, db = (bend[k - 1] if k else 0), (bend[k] if k < 3 else 0); lo, hi = (.03, .95) if f == 0 else (2.97, 2.05); q = [(lo, a - da * .5), (hi, a + da), (hi, b + db), (lo + (hi - lo) * .45, b + db * .2 + .1 * (k < 3)), (lo, b - db * .5)]; plate(q, n, (.7, 1.3, .5, 1.0)[(k + f) % 4], (0, 0), ('Slate', 'SlateL', 'SlateD', 'Slate')[(k + f) % 4], False)
+    for k, (y0, y1, h, t) in enumerate(((-10.3, -6.6, .9, (.08, .4)), (-6.6, -1.8, 1.7, (-.24, -.3)), (-1.8, 1.6, .7, (0, .5)), (1.6, 6.4, 1.8, (.24, .4)), (6.4, 10.3, .9, (-.05, -.4)))):
+        c = (y0 + y1) / 2; p, q = (0, .8, -1.0, .9, -.8, 0)[k:k + 2]; o = (0, .1, -.06, .08, 0)[k]; plate([(1.06 + o, y0 + e - p), (1.84 + o, y0 + e + p), (1.94 + o * .5, c + (.7 if k % 2 else -.5)), (1.84 + o, y1 - e + q), (1.06 + o, y1 - e - q), (1.02 + o * .5, c)][:6 - k % 2], (0, 0, 1), h, t, ('Ash', 'AshD')[k == 2], True)
+    wisp(m, [(2.2, .2, 3.2), (3.0, .5, 4.8), (2.2, .2, 6.6)], 1.0, .85, glass, 3, 3)
+    for t in m.t: t[1][:, 2] = np.maximum(t[1][:, 2], 0); t[1][:, 0] = np.clip(t[1][:, 0], -4.5, 4.5); t[1][:, 1] = np.clip(t[1][:, 1], -L, L)
 
 @K.prop
 def lava_bit1(m):
@@ -186,30 +183,30 @@ def lava_bit1(m):
 
 @K.prop
 def lava_bit2(m):
-    """Огнецвет: лепестки пламени раскрылись на угольной луковице."""
-    boulder(m, (0, 0, .35), (.95, .9, .7), 2, 10, col=lambda c, n: 'CharL' if n[2] > .3 else 'Char')
-    for i in range(4): a = TAU * i / 4 + .4; c, s_ = math.cos(a), math.sin(a); wisp(m, [(c * .3, s_ * .3, .6), (c * 1.0, s_ * 1.0, 1.4), (c * 1.7, s_ * 1.7, 1.5)], .5, .3, 'GlowRed' if i % 2 else 'Or', 3, 4, 'fire')
-    wisp(m, [(0, 0, .7), (-.2, 0, 1.8), (.25, 0, 3.0)], .52, .46, 'Glow', 3, 5, 'fire')
+    """Огнецвет: лепестки пламени раскрылись на угольной луковице, внутри белый жар."""
+    boulder(m, (0, 0, .3), (1.05, 1.0, .75), 2, 10, col=lambda c, n: 'AshD' if n[2] > .6 else 'Char')
+    for i in range(4): a = TAU * i / 4 + .4; c, s_ = math.cos(a), math.sin(a); wisp(m, [(c * .3, s_ * .3, .7), (c * 1.35, s_ * 1.35, 1.25 + .3 * (i % 2)), (c * 1.75, s_ * 1.75, 2.1 + .5 * (i % 2))], .85, .4, 'GlowRed' if i % 2 else 'Red', 3, 4, 'fire')
+    wisp(m, [(0, 0, .7), (-.15, 0, 1.7), (.2, 0, 2.9)], .8, .75, 'Glow', 3, 5, 'fire')
 
 @K.prop
 def lava_o1(m):
     """Препятствие: глыба лопнула пополам, скол светится слоями от корки до белого жара, между половинами бьёт пламя, на обе стороны льётся лава."""
-    for s, sd, sz, z in ((1, 2, (4.2, 4.2, 5.6), 3.9), (-1, 7, (3.8, 3.9, 4.6), 3.2)):
+    for s, sd, sz, z in ((1, 2, (4.0, 4.1, 5.5), 3.8), (-1, 7, (3.8, 3.9, 4.6), 3.2)):
         n1 = len(m.t); half(m, (s * .7, 0, z), sz, s, 15, sd, 30); on = shell(m, n1); o = (s * 2.4, 0, 3.4)
         for q in (1, -1): crack(m, on, o, [(s * .4, q * 1, 1.1), (s * .8, q * 1, .5), (s * .6, q * 1, .05), (s * 1.0, q * .9, -.5)], .34); crack(m, on, o, [(s * .8, q * 1, .5), (s * 1.3, q * .6, .45), (s * 1.5, q * .2, .8)], .28)
     boulder(m, (0, 0, 1.0), (2.2, 3.6, 2.4), 5, 18, col=lambda c, n: 'GlowHot' if n[2] > .5 else 'Glow', group='core')
-    for q in (1, -1): flow(m, [(0, q * 2.0, 3.6), (0, q * 3.3, 2.7), (.1, q * 3.8, 1.2), (0, q * 4.3, .3)], lambda s: 1.6 + 1.2 * s, .5); pool(m, 2.4, .5, (0, q * 3.2, 0), 8, 4, .55)
+    for q in (1, -1): flow(m, [(0, q * 2.0, 3.6), (0, q * 3.3, 2.7), (.1, q * 3.6, 1.2), (0, q * 4.0, .3)], lambda s: 1.6 + 1.2 * s, .5); pool(m, 2.4, .5, (0, q * 3.0, 0), 8, 4, .55)
     for x, y, h, w in ((-.2, .2, 6.8, 1.35), (-1.0, -1.4, 4.8, .95), (.7, 1.6, 4.4, .9)): wisp(m, [(x, y, 3.0), (x - .6, y, 3.0 + h * .5), (x + .6, y, 3.0 + h)], w, w * .8, 'GlowRed', 4, 5, 'fire'); wisp(m, [(x, y, 3.0), (x - .4, y, 3.0 + h * .35), (x + .2, y, 3.0 + h * .72)], w * .7, w * .95, 'Glow', 3, 4, 'fire')
-    for x, y, a, sd in ((3.9, 2.4, 1.6, 1), (4.0, -2.3, 1.5, 2), (-4.0, 2.0, 1.4, 3), (-3.8, -2.4, 1.6, 4)): boulder(m, (x, y, .8), (a, a * .9, a), sd, 10)
+    for x, y, a, sd in ((3.7, 2.4, 1.6, 1), (3.8, -2.3, 1.5, 2), (-4.0, 2.0, 1.4, 3), (-3.8, -2.4, 1.6, 4)): boulder(m, (x, y, .8), (a, a * .9, a), sd, 10)
 
 @K.prop
 def lava_o2(m):
     """Препятствие: три толстых базальтовых столба в раскалённых поясах, в макушках чаши с лавой, она переливается через край."""
     for x, y, r, h, sp, B, l in ((.3, 0, 2.5, 9.2, .5, ((1.6, 2.5), (4.2, 5.1), (6.6, 7.5)), (.3, 0)), (-3.1, .9, 2.0, 6.3, .3, ((1.3, 2.1), (3.7, 4.5)), (-.3, 0)), (3.4, -.7, 1.9, 4.9, .8, ((1.2, 2.0), (3.2, 4.0)), (.4, 0))):
         hexcol(m, x, y, r, h, 'Ash', spin=sp, bands=[(a, b, 'GlowRed') for a, b in B], lean=l, bev=.24); X, Y = x + l[0], y + l[1]; m.cyl((X, Y, h - .1), (X, Y, h + .16), r * .66, r * .6, 'Glow', 6, spin=sp)
-        for q in (1, -1): a = math.radians(q * 90 + 22 * (x > 1) - 18 * (x < -1)); c, s_ = math.cos(a), math.sin(a); f = lambda k, z: (X + c * r * k - l[0] * (h - z) / h, Y + s_ * r * k, z); flow(m, [f(.45, h + .1), f(.95, h + .1), f(1.02, h - .6), f(1.02, h * .62), f(1.02, h * .46)], lambda s: 1.7 - .5 * s, .4, ('Red', 'Glow'))
+        for q in (1, -1): a = math.radians(q * 90 + 22 * (x > 1) - 18 * (x < -1)); c, s_ = math.cos(a), math.sin(a); f = lambda k, z: (X + c * r * k - l[0] * (h - z) / h, Y + s_ * r * k, z); flow(m, [f(.45, h + .1), f(.95, h + .1), f(1.02, h - .6), f(1.02, h * .62), f(1.02, h * .46)], lambda s: 1.7 - .5 * s, .4)
     boulder(m, (0, 0, 0), (5.5, 4.2, 1.3), 8, 24, flat=-.05)
-    for x, y, a in ((-2.2, -2.6, 1.3), (2.4, 2.5, 1.4), (-4.4, -1.2, .9)): boulder(m, (x, y, .9), (a, a, a), int(20 + x), 10)
+    for x, y, a in ((-2.2, -2.6, 1.4), (2.4, 2.5, 1.5), (-4.3, -1.2, 1.0)): boulder(m, (x, y, .9), (a, a, a), int(20 + x), 10)
 
 @K.prop
 def lava_r(m):
@@ -218,60 +215,74 @@ def lava_r(m):
 
 @K.prop
 def lava_s(m):
-    """Гейзер-кратер: каменное кольцо в минеральных ступенях, жерло открыто на 7 studs, со дна светит, по стенкам стекают горячие ручьи."""
-    n = 16; rnd = np.random.default_rng(4); K_ = [rnd.uniform(.94, 1.04) for _ in range(n)]; J = [rnd.uniform(-.3, .3) for _ in range(n)]
-    P = ((5.75, 0, 0), (5.5, 1.0, .3), (5.05, 1.15, .3), (4.85, 2.2, .6), (4.5, 2.35, .6), (4.3, 3.4, 1), (3.95, 3.65, 1), (3.62, 3.3, .8), (3.5, .7, 0)); C = ('Slate', 'Sulf', 'Slate', 'Or', 'SlateD', 'Ash', 'Red', 'GlowRed')
-    rings(m, [[A(p[0] * (K_[j] if i < 7 else 1), p[1] * (K_[j] if i < 7 else 1), max(0, z + J[j] * k)) for j, p in enumerate(circ(r, 0, n))] for i, (r, z, k) in enumerate(P)], lambda i, j: ('Slate', 'SlateD', 'SlateL', 'Slate')[j % 4] if C[i] == 'Slate' else C[i], 'crater', (False, False)); m.cyl((0, 0, .5), (0, 0, .75), 3.6, 3.6, 'Glow', 16); m.cyl((0, 0, .7), (0, 0, .95), 2.0, 1.7, 'GlowHot', 10)
-    for a in (100, 215, 330): c, s_ = math.cos(math.radians(a)), math.sin(math.radians(a)); flow(m, [(c * r, s_ * r, z) for r, z in ((3.7, 3.55), (4.3, 3.6), (4.6, 2.5), (5.0, 2.3), (5.2, 1.3), (5.6, 1.1), (5.85, .1))], lambda s: .95 + .5 * s, .3)
-    for a, k in ((40, 1.1), (150, 1.3), (275, 1.2)): boulder(m, (5.0 * math.cos(math.radians(a)), 5.0 * math.sin(math.radians(a)), .5), (k, k, k), a, 10, col=glass)
+    """Гейзер-кратер: каменное кольцо в минеральных ступенях, край рваный, жерло открыто на 7 studs, со дна светит, через край бежит кипяток лавы."""
+    n = 18; rnd = np.random.default_rng(9); wv = lambda j, a, b: .05 * math.sin(TAU * j * 3 / n + a) + .035 * math.sin(TAU * j * 5 / n + b); top = [.48 * math.sin(TAU * j * 2 / n + 1) + .26 * math.sin(TAU * j * 5 / n) for j in range(n)]
+    P = ((5.65, 0, 0), (5.4, .9, .25), (4.9, 1.15, .3), (4.72, 1.95, .6), (4.35, 2.2, .7), (4.2, 3.0, 1), (3.9, 3.25, 1), (3.6, 2.8, .9), (3.5, .7, 0)); C = ('Slate', 'Sulf', 'Slate', 'Or', 'SlateD', 'Ash', 'Red', 'GlowRed')
+    rings(m, [[A(p[0], p[1], 0) * (1 + wv(j, i * .9, i * 1.7) if i < 6 else 1) + A(0, 0, max(0, z + top[j] * k)) for j, p in enumerate(circ(r, 0, n))] for i, (r, z, k) in enumerate(P)], lambda i, j: ('Slate', 'SlateL', 'SlateD')[(j * 7 + i) % 3] if C[i] == 'Slate' else C[i], 'crater', (False, False)); m.cyl((0, 0, .5), (0, 0, .75), 3.6, 3.6, 'Glow', 12); m.cyl((0, 0, .7), (0, 0, .95), 2.0, 1.7, 'GlowHot', 8)
+    for a, w in ((75, 1.5), (205, 1.2), (318, 1.7)): c, s_ = math.cos(math.radians(a)), math.sin(math.radians(a)); h = float(np.interp((a / 360 * n) % n, range(n + 1), top + top[:1])); flow(m, [(c * r, s_ * r, z + h * k) for r, z, k in ((3.55, 3.0, 1), (4.15, 3.2, 1), (4.6, 2.1, .7), (4.95, 1.9, .6), (5.2, 1.0, .3), (5.6, .8, .2), (5.8, .1, 0))], lambda s: w * (.8 + .4 * s), .3)
+    for a, k in ((35, 1.2), (150, 1.5), (262, 1.3)): boulder(m, (4.8 * math.cos(math.radians(a)), 4.8 * math.sin(math.radians(a)), .5), (k, k, k), a, 10, col=glass)
 
 @K.prop
 def lava_gate(m):
-    """Титан держит въезд: каменный великан навис над дорогой и упёрся кулаками в землю по сторонам. Плечи и голова это перемычка, руки это столбы. Тело сложено из базальтовых глыб, в суставах видно раскалённую сердцевину, на плечах лежит пепел, вдоль хребта гребень обсидианового пламени. Смотрит навстречу саням (+Y)."""
+    """Титан держит въезд: каменный великан навис над дорогой и упёрся кулаками в землю по сторонам. Плечи и голова это перемычка, руки это столбы. Тело сложено из огромных базальтовых глыб, в стыках видно раскалённую сердцевину, с локтей стекает лава, на плечах лежит пепел, вдоль хребта гребень обсидианового пламени. Смотрит навстречу саням (+Y)."""
+    for s in (1, -1):
+        X = lambda *p: A(p[0] * s, p[1], p[2]); path = []
+        tube(m, [X(38.6, 0, 3), X(38.6, -1, 14), X(38.0, -2, 25), X(33, -2, 32), X(24, -1.5, 34), X(12, -1, 33), X(0, -1, 32)], lambda t: 4.4 + .8 * t, 'Glow', 10, 6, group='core')
+        for (x, y, z), a, sd, n in (((38.5, .4, 5.0), (6.3, 8.4, 5.6), 11, 24), ((38.6, -.6, 15.4), (6.3, 7.9, 7.4), 12, 26), ((38.2, -1.8, 26.2), (6.4, 7.2, 6.4), 14, 24), ((28.6, -1.8, 34.6), (11.2, 10.6, 7.0), 15, 32), ((12.2, -.4, 32.0), (8.4, 9.0, 6.4), 16, 24)):
+            n0 = len(m.t); boulder(m, X(x, y, z), a, sd, n, flat=-.8)
+            if s < 0: # левая рука зеркалом: проём ровный
+                for t in m.t[n0:]: t[1] = ((t[1] - X(x, y, z)) * A(-1, 1, 1) + X(x, y, z))[[0, 2, 1]]
+                recol(m, n0, basalt)
+            for t in m.t[n0:]: # проём 64 x 24 свободен
+                q = t[1]
+                if x > 35: q[:, 0] = s * np.maximum(np.abs(q[:, 0]), 32.2)
+                else: q[:, 2] = np.maximum(q[:, 2], 24.6)
+            on = shell(m, n0)
+            if sd in (15, 12, 14):
+                for q in ((1, -1) if sd == 15 else (-1,)): crack(m, on, X(x, y, z), [(-.7 * s, q, .8), (-.1 * s, q, .4), (-.35 * s, q, .05), (.3 * s, q, -.45)], .08 * a[0], 'GlowRed'); crack(m, on, X(x, y, z), [(-.1 * s, q, .4), (.5 * s, q, .5), (.8 * s, q, .2)], .055 * a[0], 'GlowRed')
+            if sd < 15: path = [on(X(x, y, z), (.05 * s, 1, .5)), on(X(x, y, z), (.05 * s, 1, -.4))] + path
+        flow(m, [X(38.2, 3.0, 31.6)] + [p + A(0, 1.0, .2) for p, k in path[:-1]] + [X(38.8, 12.0, 5.0), X(38.8, 12.2, .6)], lambda t: 3.2 + 1.6 * t, .9, out=(0, 1, .6)); pool(m, 5.4, .9, X(39, 12.4, 0), 9, 4, .8)
+        for i in range(4): m.box(X(33.9 + 3.1 * i, 8.6 - .5 * abs(i - 1.5), 2.9), (2.9, 5.6, 5.8 - .5 * abs(i - 1.5)), 'SlateL' if i % 2 else 'Slate', (-6, 0, (i - 1.5) * -4 * s), 0, (.8, .72), (0, -.6))
+        for x, y, z, h, w, l in ((20.5, -5, 38.5, 6, 3.0, 2.5), (30.5, -5, 39, 5.6, 2.8, 3.0), (39.4, -4, 29.5, 7, 2.4, 2.6)): wisp(m, [X(x, y, z - 2), X(x + l * .3, y - .5, z + h * .4), X(x + l, y - 1, z + h)], w, w * .85, glass, 4, 5)
+    n0 = len(m.t); boulder(m, (0, -5, 33.6), (13, 8.6, 6.4), 63, 28, flat=-.8); on = shell(m, n0)
+    for a in (-1, 0, 1): crack(m, on, (0, -5, 33), [(a * .6, -.5, 1), (a * .9 + .3, -1, .5), (a * .8 - .2, -1, .1), (a * 1.1, -1, -.4)], .9, 'GlowRed')
+    for x, y, h in ((0, -5.5, 5), (8, -6.5, 4.4)): wisp(m, [(x, y, 37), (x * 1.1, y - 1, 40), (x * 1.3, y - 2.6, 39.6 + h * .9)], 2.8, 2.4, glass, 4, 5)
+    wisp(m, [(-8, -6.5, 37), (-8.8, -7.5, 40), (-10.4, -9.1, 43.6)], 2.8, 2.4, glass, 4, 5)
+    # голова: лоб нависает, глаза в тени, нижняя челюсть вперёд, рога в стороны и вверх
+    h0 = len(m.t)
     for s in (1, -1):
         X = lambda *p: A(p[0] * s, p[1], p[2])
-        tube(m, [X(39, 0, 2), X(39.6, -1, 13), X(40.4, -2, 22), X(36, -2, 30), X(27, -1.5, 36), X(12, -1, 35), X(0, -1, 34)], lambda t: 3.4 + 1.6 * min(1, max(0, (t - .55) * 4)), 'Glow', 11, 6, group='core')
-        for (x, y, z), a, sd, n in (((39.0, .5, 4.4), (5.7, 6.2, 4.9), 11, 22), ((39.3, -.8, 14.6), (5.3, 5.8, 5.0), 12, 22), ((40.2, -2.2, 23.2), (4.4, 5.0, 3.4), 13, 18), ((36.6, -2, 30.4), (5.8, 6.4, 4.2), 14, 20), ((25.5, -1.6, 37.2), (11.0, 9.4, 7.2), 15, 28), ((10.6, .4, 33.6), (8.4, 8.6, 6.4), 16, 22)):
-            n0 = len(m.t); boulder(m, X(x, y, z), a, sd + (s > 0) * 20, n, flat=-.8); on = shell(m, n0)
-            if sd in (12, 15, 16):
-                for q in (1, -1): crack(m, on, X(x, y, z), [(-.6 * s, q, .75), (.0, q, .3), (-.25 * s, q, -.05), (.35 * s, q, -.5)], .1 * a[0], 'GlowRed')
-        for i in range(4): boulder(m, X(34.6 + 2.75 * i, 6.6 - .35 * abs(i - 1.4), 3.4), (1.5, 2.5, 3.5), 40 + i, 11, (0, 0, 0), flat=-.9)
-        for x, y, z, h, w, l in ((20, -3, 41, 5, 2.6, 2.5), (30, -3, 41.5, 4.4, 2.3, 3.0), (39.4, -4, 32.5, 6.0, 1.9, 3.0), (43.2, -4, 24.6, 4.0, 1.3, 1.4)): wisp(m, [X(x, y, z - 2), X(x + l * .3, y - .5, z + h * .4), X(x + l, y - 1, z + h)], w, w * .85, glass, 4, 5)
-        flow(m, [X(31.4, 7.0, 36), X(33.4, 7.6, 33.2), X(36.4, 5.4, 30), X(37.6, 5.0, 25), X(38.6, 5.4, 19), X(38.8, 5.6, 14), X(38.6, 6.4, 9.4), X(38.8, 9.8, 6.4), X(38.9, 10.4, 1)], lambda t: 2.2 + 1.6 * t, .8); pool(m, 5.4, .9, X(38.8, 10.6, 0), 9, 4, .8)
-        # голова: половина
-        m.box(X(3.5, 16.0, 37.4), (7.0, 3.4, 2.3), 'Ash', rot=(-8, 14 * s, 8 * s), bevel=.4); boulder(m, X(5.7, 13.4, 31.6), (2.7, 3.2, 3.0), 50 + s, 14); n = [(-1.7, -.8), (1.5, -.9), (2.0, .3), (1.2, 1.1), (-1.6, .5)]; o = X(3.5, 16.3, 34.6); rings(m, [[o + A(s * u, d, v) for u, v in n] for d in (-1.5, .5)], 'GlowHot', 'eyes', (False, True))
-        wisp(m, [X(5.0, 9.5, 38.5), X(9.6, 9.5, 41.4), X(14.2, 10.5, 41.4), X(17.2, 12.5, 43.6), X(16.4, 14.0, 46)], 2.5, 2.3, lambda c, k: 'ObsL' if k[2] > .35 else 'ObsV' if k[0] * s > .6 else 'Obs', 7, 6)
-        m.lock([X(4.2, 16.0, 29.0), X(5.0, 18.4, 30.4), X(4.6, 18.6, 33.2)], 1.05, 1.0, (0, 1, 0), ['Ash'], 'Body', 'teeth', n=3, sides=5, w0=1, peak=.2, mirror=False)
-        m.box(X(1.55, 16.6, 30.5), (1.7, 1.2, 1.5), 'Ash', bevel=.2, taper=(1.15, 1))
-    boulder(m, (0, 9.6, 36.2), (7.4, 6.6, 5.4), 60, 26, flat=-.75); boulder(m, (0, 16.0, 33.6), (2.3, 2.6, 2.7), 61, 14); m.box((0, 12.8, 29.8), (10.4, 7.6, 2.8), 'Glow', bevel=.3)
-    m.box((0, 13.2, 27.3), (11.8, 9.4, 3.2), 'SlateL', rot=(4, 0, 0), bevel=.7, taper=(1.12, 1.05)); m.box((0, 13.6, 28.9), (12.6, 9.0, .9), 'Ash', rot=(4, 0, 0), bevel=.25)
-    n0 = len(m.t); boulder(m, (0, -4.6, 36.6), (12.5, 8.4, 7.0), 63, 28, flat=-.8); on = shell(m, n0)
-    for a in (-1, 0, 1): crack(m, on, (0, -4, 36), [(a * .5, -.5, 1), (a * .7 + .2, -1, .5), (a * .7 - .15, -1, .1), (a * .9, -1, -.4)], 1.0, 'GlowRed')
-    for x, y, h in ((0, -5.5, 3.6), (7.5, -6.5, 3.2), (-7.5, -6.5, 3.4)): wisp(m, [(x, y, 40.5), (x * 1.1, y - 1, 43), (x * 1.3, y - 2.6, 42.6 + h * .9)], 2.4, 2.0, glass, 4, 5)
+        m.box(X(3.4, 15.8, 36.7), (6.9, 4.0, 2.4), 'Ash', rot=(-8, -17 * s, 8 * s), bevel=.45); boulder(m, X(6.0, 13.2, 31.8), (3.0, 3.6, 3.4), 50, 14); o = X(3.5, 16.5, 33.9); rings(m, [[o + A(s * u, d, v) for u, v in ((-1.8, -.9), (1.4, -1.0), (2.2, .4), (1.6, 1.5), (-1.7, .1))] for d in (-1.8, .5)], 'GlowHot', 'eyes', (False, True))
+        wisp(m, [X(4.6, 10.5, 35.6), X(9.0, 11.0, 36.6), X(13.0, 12.0, 35.8), X(15.6, 13.4, 37.0), X(15.0, 14.4, 41.5)], 2.6, 2.4, lambda c, k: 'ObsL' if k[2] > .35 else 'ObsV' if k[0] * s > .6 else 'Obs', 7, 6)
+        m.lock([X(4.6, 16.4, 28.2), X(5.6, 19.0, 29.8), X(5.0, 19.0, 33.0)], 1.2, 1.15, (0, 1, 0), ['Ash'], 'Body', 'teeth', n=3, sides=5, w0=1, peak=.2, mirror=False); m.box(X(1.6, 16.9, 30.4), (1.9, 1.3, 1.7), 'Ash', bevel=0, taper=(1.25, 1))
+    boulder(m, (0, 9.6, 35.4), (7.4, 7.0, 4.9), 60, 26, flat=-.75); boulder(m, (0, 16.6, 32.9), (2.6, 3.0, 2.6), 61, 14); m.box((0, 13.0, 29.6), (10.6, 8.0, 2.8), 'Glow', bevel=0)
+    m.box((0, 13.6, 27.1), (12.6, 10.4, 3.4), 'SlateL', rot=(5, 0, 0), bevel=.8, taper=(1.1, 1.05)); m.box((0, 14.0, 28.6), (12.6, 9.6, .9), 'AshD', rot=(5, 0, 0), bevel=0)
+    m.turn(h0, k=1.27, about=(0, 8, 25.2))
 
 @K.prop
 def lava_big(m):
-    """Вулкан: крутой ребристый конус с проломленным жерлом. Из пролома вниз змеёй идёт река лавы, падает с двух уступов и заливает озеро у подножия; сзади течёт вторая. У подошвы базальтовые соты и застывшее обсидиановое пламя, над жерлом фонтан огня и тяжёлый пепельный султан, его сносит ветром, а снизу его подсвечивает жар."""
-    Z = [0, 9, 20, 24, 40, 56, 60, 76, 90, 99]; RR = [60, 51, 44, 37, 31, 26.5, 22.5, 18.5, 15.5, 14.6]; n = 26
-    rim = lambda a: -13 * math.exp(-((a - 90) / 26) ** 2) - 6 * math.exp(-((a - 262) / 18) ** 2) + 2.6 * math.sin(math.radians(a * 5))
-    rad = lambda a, z: float(np.interp(z, Z, RR)) * (1 + (.11 - .0007 * z) * math.cos(math.radians(5 * a + 90)) + .035 * math.sin(math.radians(11 * a)))
-    P = lambda a, z, o=0: A((rad(a, z) + o) * math.cos(math.radians(a)), (rad(a, z) + o) * math.sin(math.radians(a)), z); G = []
-    for i, z in enumerate(Z): G.append([P(a := 360 * (j + .5 * (i % 2)) / n, z) + A(0, 0, rim(a) * max(0, (z - 70) / 29)) for j in range(n)])
-    n0 = len(m.t); rings(m, G, 'x', 'cone', (False, False))
+    """Вулкан: крутой ребристый конус с проломленным жерлом. Из пролома вниз змеёй идёт река лавы, падает с уступов и заливает озеро у подножия; сзади течёт вторая. Склоны в светящихся трещинах. У подошвы базальтовые соты и застывшее обсидиановое пламя, над жерлом фонтан огня и тяжёлый пепельный султан: его сносит ветром, а снизу подсвечивает жар."""
+    Z = [0, 10, 21, 25, 40, 55, 59, 76, 90, 99]; RR = [60, 51, 44, 36.5, 31, 27, 22.5, 18.5, 15.5, 14.6]; n = 28; rd = math.radians
+    rim = lambda a: -13 * math.exp(-((a - 90) / 26) ** 2) - 6 * math.exp(-((a - 262) / 18) ** 2) + 2.6 * math.sin(rd(a * 5)); wave = lambda a, z: (6.5 * math.sin(rd(2 * a + 30)) + 4 * math.sin(rd(3 * a - 60)) + 2.0 * math.sin(rd(7 * a))) * max(0, min(1, z / 18)) * max(0, min(1, (92 - z) / 25))
+    rad = lambda a, z: float(np.interp(z, Z, RR)) * (1 + (.11 - .0007 * z) * math.cos(rd(5 * a + 90)) + .04 * math.sin(rd(11 * a)))
+    P = lambda a, z, o=0: A((rad(a, z) + o) * math.cos(rd(a)), (rad(a, z) + o) * math.sin(rd(a)), z + wave(a, z) + rim(a) * max(0, (z - 70) / 29)); n0 = len(m.t); G = [[P(360 * (j + .5 * (i % 2)) / n, z) for j in range(n)] for i, z in enumerate(Z)]; rings(m, G, 'x', 'cone', (False, False)); sun = unit(A(.5, .3, .6))
     for t in m.t[n0:]:
-        c, k = t[1].mean(0), unit(np.cross(t[1][1] - t[1][0], t[1][2] - t[1][0])); a = math.degrees(math.atan2(c[1], c[0])); e = 74 + 5 * math.sin(math.radians(5 * a)) + 4 * math.sin(math.radians(13 * a)); t[0] = 'Ash' if c[2] > e or k[2] > .75 else 'AshD' if c[2] > e - 9 or k[2] > .6 else 'SlateL' if k @ unit(A(.5, .3, .6)) > .62 else 'SlateD' if k @ unit(A(.5, .3, .6)) < .12 else 'Slate'
-    top = G[-1]; ins = [[A(p[0] * k, p[1] * k, p[2] - d) for p in top] for k, d in ((1, 0), (.8, .5), (.68, 9))]; rings(m, ins, lambda i, j: ('Ash', 'GlowRed')[i], 'rim', (False, False)); m.cyl((0, 0, 82), (0, 0, 86), 11.5, 11, 'GlowHot', 14)
-    def river(pts, w, lake=None):
-        q = [P(a, z, o) for a, z, o in pts]; flow(m, [q[0] * A(.6, .6, 1) + A(0, 0, -.5)] + q, w, 1.7)
-    river([(90, 87.5, .6), (89, 80, .8), (84, 70, .8), (77, 61, 1.2), (76, 58.6, 2.6), (80, 50, 1.2), (92, 42, 1.0), (102, 33, 1.0), (103, 25, 1.4), (100, 21, 3.2), (94, 14, 1.4), (90, 8, 1.4), (90, 1.5, 1.5)], lambda s: 9 + 9 * s)
-    river([(262, 93, .6), (264, 82, .8), (270, 70, .8), (272, 60.5, 1.2), (270, 57, 2.4), (264, 44, 1.0), (260, 30, 1.0), (262, 24, 1.4), (266, 19, 3), (268, 6, 1.4), (268, 1, 1.5)], lambda s: 6 + 6 * s)
-    pool(m, 19, 2.2, (0, 60, 0), 12, 3, .7, ('Red', 'GlowRed', 'Glow')); pool(m, 12, 2.0, (-2, -61, 0), 10, 4, .7, ('Red', 'GlowRed', 'Glow'))
-    for a, d, r, h in ((24, 50, 14, 27), (196, 48, 12, 22)):
-        x, y = d * math.cos(math.radians(a)), d * math.sin(math.radians(a)); m.lathe([(r * 1.3, -1), (r * .8, h * .42), (r * .42, h), (r * .28, h), (r * .2, h * .84)], ['Slate', 'SlateL', 'Ash', 'GlowRed', 'GlowRed'], (x, y, 0), sides=9, wob=.08, seed=int(a)); m.cyl((x, y, h * .84), (x, y, h * .92), r * .3, r * .3, 'GlowHot', 8)
-    for a, d, r, h in ((140, 55, 6.5, 30), (150, 62, 6.5, 20), (131, 61, 6.5, 17), (142, 67, 6, 10), (330, 54, 6.5, 26), (320, 60, 6.5, 17), (339, 61, 6, 13)): hexcol(m, d * math.cos(math.radians(a)), d * math.sin(math.radians(a)), r, h, spin=.5, bev=.2)
-    for a, d, h, w in ((52, 60, 34, 5.5), (60, 66, 22, 4), (230, 58, 36, 5.5), (222, 64, 22, 4), (300, 60, 24, 4.4)): x, y = d * math.cos(math.radians(a)), d * math.sin(math.radians(a)); wisp(m, [(x, y, -1), (x - w * .8, y, h * .3), (x + w * .5, y, h * .65), (x - w * .3, y, h)], w, w * .85, glass, 6, 5)
-    for x, y, h, w in ((0, 0, 44, 6.5), (-6, 3, 30, 4.2), (6, -2, 33, 4.6)): wisp(m, [(x, y, 84), (x - 3, y, 84 + h * .4), (x + 2, y, 84 + h * .75), (x + 7, y, 84 + h)], w, w, 'Glow' if h > 40 else 'GlowRed', 5, 6, 'fire')
-    smoke = lambda c, k: 'GlowRed' if k[2] < -.72 and c[2] < 134 else 'Red' if k[2] < -.4 and c[2] < 142 else 'AshD' if k[2] > .5 else 'SlateD' if k[0] < -.3 or k[2] < -.2 else 'Slate'
-    for x, y, z, a, b, c, sd in ((6, 0, 124, 13, 12, 9, 1), (-7, 3, 129, 10, 10, 8, 2), (17, -2, 134, 15, 14, 11, 3), (4, 4, 140, 13, 13, 10, 4), (27, 0, 147, 16, 14, 11, 5), (14, -3, 151, 12, 12, 9, 6), (42, 2, 155, 12, 11, 8, 7), (54, 1, 160, 7, 7, 5, 8)): boulder(m, (x, y, z), (a, b, c), sd, 24, flat=-.75, col=smoke, group='smoke')
+        c, k = t[1].mean(0), unit(np.cross(t[1][1] - t[1][0], t[1][2] - t[1][0])); a = math.degrees(math.atan2(c[1], c[0])); e = 76 + 6 * math.sin(rd(5 * a)) + 5 * math.sin(rd(13 * a)); t[0] = 'Ash' if c[2] > e or k[2] > .75 else 'AshD' if c[2] > e - 8 or k[2] > .62 else 'SlateL' if k @ sun > .66 else 'SlateD' if k @ sun < .2 or c[2] < 6 else 'Slate'
+    ins = [[A(p[0] * k, p[1] * k, p[2] - d) for p in G[-1]] for k, d in ((1, 0), (.8, .5), (.68, 9))]; rings(m, ins, lambda i, j: ('Ash', 'GlowRed')[i], 'rim', (False, False)); m.cyl((0, 0, 82), (0, 0, 86), 11.5, 11, 'GlowHot', 14)
+    def river(pts, w): q = [P(a, z, o) for a, z, o in pts]; flow(m, [q[0] * A(.6, .6, 1) + A(0, 0, -.5)] + q, w, 1.7)
+    river([(90, 99, .6), (89, 88, .9), (84, 74, 1.0), (77, 62, 1.6), (76, 57.5, 2.8), (80, 49, 1.4), (92, 41, 1.2), (102, 33, 1.2), (103, 26, 1.8), (100, 20.5, 3.4), (94, 14, 1.6), (90, 8, 1.6), (90, 1.5, 1.5)], lambda s: 9.5 + 11 * s)
+    river([(262, 99, .6), (264, 86, .9), (270, 72, 1.0), (272, 61, 1.6), (270, 56.5, 2.6), (264, 44, 1.2), (260, 30, 1.4), (262, 25.5, 1.8), (266, 19, 3.2), (268, 7, 1.6), (268, 1, 1.5)], lambda s: 7 + 8 * s)
+    pool(m, 26, 2.4, (-4, 66, 0), 13, 3, .72, ('Red', 'GlowRed', 'Glow')); pool(m, 17, 2.2, (-2, -64, 0), 11, 4, .7, ('Red', 'GlowRed', 'Glow'))
+    for a, z0, z1, w in ((28, 26, 54, 3.4), (56, 60, 86, 2.6), (130, 60, 82, 2.6), (152, 26, 51, 3.6), (212, 27, 53, 3.4), (226, 61, 88, 2.6), (318, 26, 54, 3.4), (345, 60, 84, 2.6)):
+        q = [(a + b * (1 + (z0 > 50) * .5), z0 + (z1 - z0) * u, w * g) for b, u, g in ((-1, 0, .1), (3, .2, .8), (-3, .38, 1.1), (-1, .58, .8), (5, .74, .9), (3, 1, .1))]; L, R = [[P(b + sg * math.degrees(g / rad(b, z)), z, .7) for b, z, g in q] for sg in (-.5, .5)]; strip(m, L, R, 'GlowRed', (math.cos(rd(a)), math.sin(rd(a)), .5), 'crack', .3)
+    for a, d, r, h in ((24, 52, 14, 28), (196, 50, 12, 22)):
+        x, y = d * math.cos(rd(a)), d * math.sin(rd(a)); m.lathe([(r * 1.3, -1), (r * .8, h * .42), (r * .42, h), (r * .28, h), (r * .2, h * .84)], ['Slate', 'SlateL', 'Ash', 'GlowRed', 'GlowRed'], (x, y, 0), sides=9, wob=.08, seed=int(a)); m.cyl((x, y, h * .84), (x, y, h * .92), r * .3, r * .3, 'GlowHot', 8); wisp(m, [(x, y, h * .8), (x - 1, y, h + 2), (x + 2, y, h + 8)], r * .34, r * .34, 'GlowRed', 3, 6, 'fire')
+    for a, d, r, h in ((140, 55, 6.5, 32), (150, 62, 6.5, 21), (131, 61, 6.5, 17), (142, 67, 6, 10), (330, 54, 6.5, 28), (320, 60, 6.5, 18), (339, 61, 6, 13), (60, 63, 6, 15)): hexcol(m, d * math.cos(rd(a)), d * math.sin(rd(a)), r, h, spin=.5, bev=.2)
+    for a, d, h, w in ((50, 60, 36, 5.8), (116, 66, 24, 4.2), (230, 58, 38, 5.8), (222, 64, 24, 4.4), (300, 60, 26, 4.6)): x, y = d * math.cos(rd(a)), d * math.sin(rd(a)); wisp(m, [(x, y, -1), (x - w * .8, y, h * .3), (x + w * .5, y, h * .65), (x - w * .3, y, h)], w, w * .85, glass, 6, 5)
+    wisp(m, [(0, 0, 82), (-3, 0, 100), (2, 0, 114), (6, 0, 128)], 5.6, 5.6, 'Glow', 5, 6, 'fire')
+    for a, r, h, w in ((25, 13, 19, 3.6), (95, 12, 15, 3.4), (165, 14, 17, 3.6), (240, 12, 20, 3.4), (305, 13, 15, 3.4)): c, s_ = math.cos(rd(a)), math.sin(rd(a)); wisp(m, [(c * 3, s_ * 3, 84), (c * r * .5, s_ * r * .5, 100 + h * .35), (c * r * .95, s_ * r * .95, 100 + h * .75), (c * r * 1.7, s_ * r * 1.7, 100 + h)], w, w, 'GlowRed', 5, 5, 'fire')
+    for x, y, z, r in ((27, 6, 112, 4.6), (-26, 3, 117, 4.0), (-22, -12, 104, 3.4), (22, 16, 101, 3.6), (3, -25, 112, 4.0)): boulder(m, (x, y, z), (r, r, r), int(z), 12, col=lambda c, k: 'Glow' if k[2] < -.2 else 'GlowRed' if k[2] < .3 else 'SlateD', flat=-2, group='fire')
+    smoke = lambda c, k: 'GlowRed' if k[2] < -.6 and c[2] < 136 else 'Red' if k[2] < -.35 and c[2] < 146 else 'AshD' if k[2] > .45 else 'SlateD' if k[2] < -.3 else 'Slate' if k @ sun > .1 else 'SlateD'
+    for x, y, z, a, b, c, sd in ((5, 0, 127, 13, 13, 10, 1), (-7, 4, 132, 10, 10, 8, 2), (16, -4, 136, 14, 13, 11, 3), (4, 5, 142, 13, 13, 10, 4), (26, 2, 147, 15, 14, 11, 5), (14, -3, 151, 12, 12, 9, 6), (40, 0, 154, 12, 11, 8.5, 7), (52, 1, 159, 7.5, 7, 5.5, 8)): boulder(m, (x, y, z), (a, b, c), sd, 42, flat=-.8, col=smoke, group='smoke')
 
 K.done()

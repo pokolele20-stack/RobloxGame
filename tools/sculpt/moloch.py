@@ -30,12 +30,12 @@ for c_, dz, on_ in (('Cream', .11, ('Main',)), ('Rust', 0, ('Main', 'Cream'))): 
     m.under(c_, [(-3, .95 + dz), (-1.9, 1.05 + dz), (-1.2, .8 + dz), (-.4, .9 + dz)], (1.2, 4), only=on_); m.under(c_, [(.8, .95 + dz), (1.6, .8 + dz), (2.3, 1.1 + dz), (3, .9 + dz)], (1.2, 4), only=on_)
 m.decal('Cream', (.36, -1.4, 4.2), (.45, -1, .1), hexa(.24, .27, 1.0), only=('Main',)); m.decal('Dark', (.34, -1.4, 4.17), (.45, -1, .1), hexa(.12, .17, 1.0), only=('Cream',)); m.decal('Rust', (.36, -1.4, 4.2), (.45, -1, .1), [(-.34, .02), (-.3, .14), (.3, .34), (.32, .2)])      # нарисованные глаза ложной головы
 wt = hat(['Body', 'Tail', 'Tail2', 'Tail3'], [0, .18, .5, .82]); rt = lambda s: float(np.interp(s, [0, .15, .4, .7, .92, 1], [.82, .66, .5, .38, .3, .16]))
-tube(m, tt, rt, np.linspace(.02, 1, 14), 8, lambda i, j: 'Cream' if j in (3, 4) else ('Rust' if i % 4 == 2 else ('Light' if i % 4 in (1, 3) and j in (0, 7) else 'Main')), wt, 'tail')
+tube(m, tt, rt, np.linspace(.02, 1, 12), 8, lambda i, j: 'Cream' if j in (3, 4) else ('Rust' if i % 4 == 2 else ('Light' if i % 4 in (1, 3) and j in (0, 7) else 'Main')), wt, 'tail')
 
 # ---------- шипы ----------
-def thorn(p, n, back, l, w, wb, mir=True, c=('Gold', 'Cream'), k=.35, group='thorn', sides=5):
+def thorn(p, n, back, l, w, wb, mir=True, c=('Gold', 'Cream'), k=.35, group='thorn', sides=None):
     """Загнутый шип, как на розе: широкое основание, середина, острый кончик, уведённый в сторону back."""
-    n, bk = unit(A(*n)), A(*back); p = A(*p) - n * .08; x = unit(np.cross(n, bk if np.linalg.norm(np.cross(n, bk)) > .05 else A(1, .2, 0))); y = np.cross(n, x); R = []
+    sides = sides or (4 if w < .2 else 5); n, bk = unit(A(*n)), A(*back); p = A(*p) - n * .08; x = unit(np.cross(n, bk if np.linalg.norm(np.cross(n, bk)) > .05 else A(1, .2, 0))); y = np.cross(n, x); R = []
     for h, r, e in ((0, 1.0, 0), (.42, .56, .1)): R += [p + n * l * h + bk * l * e * k * 2 + (x * math.cos(t) + y * math.sin(t)) * w * r for t in (2 * math.pi * j / sides for j in range(sides))]
     V = R + [p + n * l + bk * l * k]; s_ = sides; solid(m, V, [(j, (j + 1) % s_, s_ + (j + 1) % s_, s_ + j) for j in range(s_)] + [(s_ + j, s_ + (j + 1) % s_, 2 * s_) for j in range(s_)], lambda i: c[0] if i < s_ else c[1], wb, group, mir)
 def on(o0, o, l, w, wb, back=(0, 1, .1), mir=True, **k): p = hit(b, o0, o); thorn(p, normal(b, p) * .75 + unit(A(*o)) * .4, back, l, w, wb, mir, **k)
@@ -57,7 +57,7 @@ for P, n, L in ((FL, 'LegF', ((1, (.6, .1, .8), .72, .2), (1, (.9, .5, .1), .6, 
 # ---------- голова ----------
 m.head([(-.55, [(0, .56), (.5, .48), (.82, .1), (.76, -.42), (0, -.46)]), (0, [(0, .68), (.56, .56), (.94, .12), (.86, -.42), (0, -.44)]), (.5, [(0, .52), (.44, .42), (.84, .08), (.78, -.27), (0, -.32)]), (.92, [(0, .3), (.32, .24), (.62, .04), (.58, -.15), (0, -.2)]), (1.2, [(0, .14), (.22, .1), (.4, -.0), (.36, -.12), (0, -.14)])], 'Main')
 m.loft([[A(x, -f, z) for x, z in ((w, t - e), (w * .84, t - h), (0, t - h * 1.25), (-w * .84, t - h), (-w, t - e), (0, t + e))] for f, w, t, h, e in ((-.4, .74, -.44, .2, .02), (.1, .86, -.4, .26, .02), (.55, .81, -.25, .36, .02), (.98, .64, -.12, .36, .03), (1.28, .4, -.06, .24, .06))], ['Light'], [{'Jaw': 1.0}] * 5, 'jaw', mirror=False)
-m.decal('Mouth', (0, -.5, 0), (0, 0, 1), [(-1.2, -1.5), (-1.2, 1.5), (1.2, 1.5), (1.2, -1.5)], 'jaw', up=(0, -1, 0), both=False); m.decal('Cream', (0, -.5, 0), (0, 0, -1), [(-.62, -1.5), (-.62, .5), (0, .9), (.62, .5), (.62, -1.5)], 'jaw', up=(0, -1, 0), both=False)
+m.decal('Mouth', (0, -.5, 0), (0, 0, 1), [(-1.2, -1.5), (-1.2, 1.5), (1.2, 1.5), (1.2, -1.5)], 'jaw', up=(0, -1, 0), both=False); m.decal('Cream', (0, -.5, 0), (0, 0, -1), [(-.6, -1.5), (-.6, -.1), (-.42, .45), (0, .8), (.42, .45), (.6, -.1), (.6, -1.5)], 'jaw', up=(0, -1, 0), both=False)
 m.decal('Light', (0, -1, 0), (0, -1, .05), [(-1, -.29), (-1, .4), (1, .4), (1, -.29)], 'jaw', both=False, only=('Mouth', 'Cream')); m.decal('Cream', (0, -1, 0), (0, -1, .05), [(-1, -.7), (-1, -.28), (1, -.28), (1, -.7)], 'jaw', both=False, only=('Mouth',)); m.decal('Light', (.8, 0, 0), (1, 0, 0), [(-.6, -.95), (-.6, .3), (1.6, .3), (1.6, -.95)], 'jaw', only=('Cream', 'Mouth'))
 for x_, f_, z_, l, w in ((.4, 1.1, -.12, .34, .1), (.63, .74, -.2, .26, .09)): thorn((x_, -f_, z_), (.42, -.12, 1), (0, .3, 0), l, w, 'Jaw', group='jaw', c=('Cream', 'Cream'), sides=4)      # неправильный прикус: клыки снизу
 m.decal('Mouth', (0, -.5, -.3), (0, 0, -1), [(-1.2, -1.5), (-1.2, 1.5), (1.2, 1.5), (1.2, -1.5)], 'head', up=(0, -1, 0), both=False)

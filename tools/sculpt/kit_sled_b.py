@@ -5,7 +5,7 @@ from props import *
 from curls import Curl, cane, skin
 from scipy.spatial import ConvexHull
 
-K = Kit('sled_b', {'Gold': '#FFC531', 'Gold2': '#DE8E28', 'Cream': '#FFF6E4', 'Dark': '#4B2B3A', 'Turq': '#22C9BE', 'Turq2': '#0F8794', 'Lapis': '#2F5BDB', 'Lapis2': '#22348A', 'Red': '#EE3647', 'Pink': '#FF7ABF', 'Pink2': '#D8398F',
+K = Kit('sled_b', {'Gold': '#FFC531', 'Gold2': '#DE8E28', 'Cream': '#FBEDDA', 'Turq': '#22C9BE', 'Turq2': '#0F8794', 'Lapis': '#2F5BDB', 'Lapis2': '#22348A', 'Red': '#EE3647', 'Pink': '#FF7ABF', 'Pink2': '#D8398F',
     'Ginger': '#CC7D3C', 'Ginger2': '#9C5430', 'Waffle': '#FFCE70', 'Choc': '#6E3B30', 'Mint': '#7BEFD0', 'Sky': '#58B9FF', 'Vio': '#A06BF8', 'Obs': '#4B3D55', 'Obs2': '#77647C', 'Obs3': '#2C2233', 'Ember': '#DB411F', 'Orange': '#FF8A2A', 'Bone': '#F1D9AE',
     'Cap': '#C93FC4', 'Cap2': '#7B2FB5', 'Root': '#82544C', 'Root2': '#583842', 'Moss': '#6FCB5E', 'Glow': '#FFE27A', 'GlowHot': '#FFAE33', 'GlowTeal': '#6FFFE0'})
 TAU = 2 * math.pi
@@ -44,7 +44,7 @@ def pillow(m, at, size, color, rot=(0, 0, 0), bone='Body', n=12, e=.55):
     for k, h in ((.8, -1), (1, -.45), (1, .25), (.84, .8), (.45, 1.05)): G.append([R @ A(x * k * f(math.cos(2 * math.pi * (j + .5) / n)), y * k * f(math.sin(2 * math.pi * (j + .5) / n)), z * h) + A(*at) for j in range(n)])
     m.loft(G, color if isinstance(color, list) else [color], [{bone: 1.0}] * 5, 'soft', mirror=False)
 
-def star(m, at, R, r, n, d, colors, bone='Body', n0=None, up=(0, 0, 1), face=(0, 1, 0), spin=0.0, mirror=False):
+def star(m, at, R, r, n, d, colors, bone='Body', up=(0, 0, 1), face=(0, 1, 0), spin=0.0, mirror=False):
     """Гранёная звезда лицом к face: R лучи, r впадины, n лучей, d полутолщина. colors: светлая и тёмная грань луча."""
     N = unit(A(*face)); X = unit(np.cross(A(*up), N)); U = np.cross(N, X); o = A(*at); P = [o + (X * math.sin(a) + U * math.cos(a)) * (R if k % 2 == 0 else r) for k, a in ((k, math.pi * k / n + spin) for k in range(2 * n))]
     for sg in (1, -1):
@@ -112,15 +112,15 @@ def lotus(m, at, d, k, bone='Body', mirror=False, rows=((5, 60, 1.0, 'Turq2', 'T
     for t in m.t[n0:]: t[1] = (t[1] * k) @ R.T + o
     if mirror: m.t += [[t[0], (t[1] * A(-1, 1, 1))[[0, 2, 1]], [{side(bone, True): 1.0}] * 3, t[3]] for t in m.t[n0:]]
 
-@K.prop(nodes={'SpinSun': (0, 4.3, 6.05), 'LampL': (2.75, 6.75, 3.2), 'LampR': (-2.75, 6.75, 3.2), 'FlagBow': (0, -6.0, 5.6)})
+@K.prop(nodes={'SpinSun': (0, 4.3, 6.05), 'LampL': (2.65, 6.66, 2.9), 'LampR': (-2.65, 6.66, 2.9), 'FlagBow': (0, -6.0, 5.6)})
 def sled_sun(m):
     """Солнечная ладья: лодка-полумесяц из золотого тростника, по борту бахрома из капель бирюзы, на носу глаза Ра и высокий стебель с раскрытым лотосом.
     Корма: крылатый скарабей держит над головой солнце, лучи солнца вращаются. Силуэт: полумесяц, цветок спереди, диск с лучами и размах крыльев сзади."""
     # полозья: бирюзовые, золотая подошва, завитки
-    P = [(2.75, 6.7, 2.9), (2.75, 6.65, 1.7), (2.75, 5.9, .8), (2.75, 4.6, .6), (2.75, -3.6, .6), (2.75, -5.0, .8)] + volute((-5.4, 2.4), 1.65, -50, 190, .8, 4, 2.75)
+    P = [(2.65, 6.7, 2.9), (2.65, 6.65, 1.7), (2.65, 5.9, .8), (2.65, 4.6, .61), (2.65, -3.6, .61), (2.65, -5.0, .8)] + volute((-5.4, 2.4), 1.65, -50, 190, .8, 4, 2.65)
     f = rail(m, P, lambda s: .56 * (1 - .3 * max(0, s - .7) / .3), 'Turq', 2, 6, mirror=True); e = A(*P[-1]); m.cyl(e - A(.5, 0, 0), e + A(.5, 0, 0), .66, .66, 'Gold', 8, mirror=True); m.cyl(e, e + A(.62, 0, 0), .32, .26, 'Red', 6, mirror=True)
-    m.box((2.75, .1, .18), (1.5, 8.8, .36), 'Gold', bevel=.12, mirror=True); d = unit(f(.74) - f(.72)); m.cyl(f(.73) - d * .25, f(.73) + d * .25, .68, .68, 'Gold', 7, mirror=True)
-    for y, k in ((-2.7, -.5), (.3, 0), (3.3, .5)): a, b = A(2.75, y + k, .8), A(2.0, y + k * .2, 2.4); m.lathe([(.56, 0), (.4, .95), (.84, 1.8)], ['Gold2', 'Lapis'], tuple(a), aim(b - a), 6, mirror=True)
+    m.box((2.65, .1, .18), (1.5, 8.8, .36), 'Gold', bevel=.12, mirror=True); d = unit(f(.74) - f(.72)); m.cyl(f(.73) - d * .25, f(.73) + d * .25, .68, .68, 'Gold', 7, mirror=True)
+    for y, k in ((-2.7, -.5), (.3, 0), (3.3, .5)): a, b = A(2.65, y + k, .8), A(2.0, y + k * .2, 2.4); m.lathe([(.56, 0), (.4, .95), (.84, 1.8)], ['Gold2', 'Lapis'], tuple(a), aim(b - a), 6, mirror=True)
     # ладья-полумесяц: полосы вдоль, как связки тростника
     w = lambda y: 2.75 * (1 - (abs(y - .3) / (6.0 if y < 0 else 6.6)) ** 2.4) ** .75; lo = lambda y: 1.95 + (.062 if y < 0 else .05) * y * y; hi = lambda y: 4.2 + (.066 if y < 0 else .036) * y * y
     sec = ((1.0, 1.0), (1.1, .74), (.98, .44), (.62, .16), (0, 0)); Y = np.linspace(-5.2, 5.3, 8); ring = lambda y, k=0.0: [A(-x * (w(y) + k), y, lo(y) - k + (hi(y) - lo(y) + k) * z) for x, z in sec] + [A(x * (w(y) + k), y, lo(y) - k + (hi(y) - lo(y) + k) * z) for x, z in sec[-2::-1]]; G = [ring(y) for y in Y]
@@ -134,14 +134,14 @@ def sled_sun(m):
     for i, y in enumerate(np.linspace(-1.75, 3.15, 6)):
         c = ('Turq', 'Red')[i % 2]; m.badge(c, [[(-.34, .1), (-.44, -.55), (0, -1.2), (.44, -.55), (.34, .1)]], (w(y) * 1.07 + .32, y, hi(y) - .25), (1, .035 * y * abs(y), .06), thick=.36, bone='Body', mirror=True)
     # трон
-    m.box((0, .3, 3.3), (3.7, 3.4, .9), 'Gold', bevel=.16); pillow(m, (0, .2, 4.0), (3.5, 3.2, 1.0), ['Red', 'Red', 'Red', 'Pink'], n=10)
+    m.box((0, .3, 3.3), (3.7, 3.4, .9), 'Gold', bevel=0); pillow(m, (0, .2, 4.0), (3.5, 3.2, 1.0), ['Red', 'Red', 'Red', 'Pink'], n=8)
     sh = [(-1.6, 3.3), (1.6, 3.3), (1.95, 4.9), (1.5, 5.9), (0, 6.35), (-1.5, 5.9), (-1.95, 4.9)]; B = lambda o: [(x, 1.85 + .16 * (z - 3.3) + o, z) for x, z in sh]
     m.faces(B(0) + B(.5), [tuple(range(7)), tuple(range(7, 14))] + [(i, (i + 1) % 7, 7 + (i + 1) % 7, 7 + i) for i in range(7)], lambda c, n: 'Lapis' if n[1] < -.5 else 'Gold2'); tube(m, [(x * 1.04, 2.1 + .16 * (z - 3.3), z) for x, z in sh[1:] + sh[:1]], .34, 'Gold', 9, 5)
     for i, a in enumerate((-50, 0, 50)): a = math.radians(a); feather(m, (0, 1.85, 4.0), (math.sin(a), .16 * math.cos(a), math.cos(a)), 1.9 - .2 * abs(i - 1), .6, ('Turq', 'Gold'), (0, -1, .16), mirror=False, group='fan', tip=False)
     m.stone((0, 1.75, 4.15), (.42, .3, .42), 'Gold', 3, 10, flat=-9)
     for i, (l, c) in enumerate(((2.8, 'Lapis'), (2.1, 'Turq'))): m.lock([(1.95, 1.9, 4.45 + .42 * i), (2.1, .6, 4.8 + .4 * i), (1.9, 1.9 - l, 4.4 + .4 * i)], .36, .24, (1, 0, .4), [c, 'Gold'], 'Body', 'arm', n=3, w0=.9, border=.7)
     # солнце
-    o = A(0, 4.3, 6.05); b = dict(bone='SpinSun'); star(m, o, 3.0, 1.75, 12, .5, ('Glow', 'Gold'), **b); star(m, o, 2.5, 1.6, 12, .64, ('Orange', 'Red'), spin=math.pi / 12, **b)
+    o = A(0, 4.3, 6.05); b = dict(bone='SpinSun'); star(m, o, 2.94, 1.75, 12, .5, ('Glow', 'Gold'), **b); star(m, o, 2.5, 1.6, 12, .64, ('Orange', 'Red'), spin=math.pi / 12, **b)
     m.lathe([(1.5, -.66), (1.92, -.42), (1.92, .42), (1.5, .66)], ['Red', 'Gold', 'Red'], tuple(o), (90, 0, 0), 12, **b); m.lathe([(1.56, -.8), (1.56, .8)], ['Glow'], tuple(o), (90, 0, 0), 12, **b)
     for sg in (1, -1): star(m, o + A(0, .8 * sg, 0), 1.3, .62, 8, .22, ('Gold', 'Orange'), **b); m.cyl(o + A(0, .8 * sg, 0), o + A(0, 1.12 * sg, 0), .5, .4, 'Red', 8, **b)
     m.cyl((0, 2.4, 5.2), (0, 4.0, 6.05), .4, .5, 'Gold2', 6)
@@ -163,7 +163,7 @@ def sled_sun(m):
     o = (w(-4.1) * 1.07 + .3, -4.0, 4.35); nn = (1, -.62, -.05); b = dict(bone='Body', mirror=True)
     m.badge('Lapis2', [[(-1.0, .02), (-.4, .58), (.4, .58), (1.05, .05), (.4, -.45), (-.4, -.45)], [(-.2, -.4), (.15, -.4), (-.1, -1.0), (-.4, -1.0)], [(.4, -.35), (.7, -.2), (1.2, -.7), (.95, -.9)]], o, nn, thick=.3, **b); m.badge('Cream', [[(-.75, .03), (-.3, .38), (.35, .38), (.75, .05), (.3, -.26), (-.3, -.26)]], o, nn, thick=.46, **b); m.badge('Lapis2', [[(.33 * math.cos(t), .06 + .33 * math.sin(t)) for t in np.arange(6) * TAU / 6]], o, nn, thick=.62, **b)
     # лотосы-фонари на хвостах полозьев
-    lotus(m, (2.75, 6.7, 3.1), (.12, .2, 1), .9, 'LampL', True, ((5, 54, 1.0, 'Turq2', 'Turq'), (6, 26, 1.1, 'Pink2', 'Pink')), n=2, base=False)
+    lotus(m, (2.65, 6.66, 2.88), (.1, .42, 1), .82, 'LampL', True, ((5, 54, 1.0, 'Turq2', 'Turq'), (5, 26, 1.1, 'Pink2', 'Pink')), n=2, base=False)
     # лента на стебле
     for s, (z, l, c) in enumerate(((5.85, 2.6, 'Red'), (5.5, 2.0, 'Turq'))): slab(m, [[(.35 * math.sin(i * 1.3 + s) * i / 4, -5.6 + l * i / 4, z - .1 * i + v + .12 * math.sin(i * 1.6 + s)) for v in (-.3, .3)] for i in range(5)], .16, c, 'FlagBow', 'ribbon')
     m.seat = (0, .2, 4.5)
@@ -204,9 +204,9 @@ def sled_candy(m):
     """Пряничные сани: трон это стоящий на ребре огромный пончик в розовой глазури, сквозь дырку видно ездока. Полозья из полосатой карамели загнуты выше носа, нос это рулет с кремовой спиралью.
     Корма: крутится спиральный леденец, справа вафельный рожок дымит сахарной ватой, слева на трости вьётся мармеладная лента. Силуэт: кольцо пончика, два крюка, облако."""
     # полозья-трости
-    stripes(m, [(3.0, 6.5, 2.7), (3.0, 6.3, 1.5), (3.0, 5.3, .75), (3.0, 4.0, .58), (3.0, 0, .58), (3.0, -3.8, .58), (3.0, -5.6, .95), (3.0, -7.0, 2.2), (3.0, -7.35, 4.2), (3.0, -7.0, 6.0), (3.0, -5.9, 6.7), (3.0, -4.8, 6.2), (3.0, -4.45, 5.3)], .57, mirror=True, up=(1, 0, 0), pitch=1.35); m.stone((3.0, 6.5, 2.9), (.72, .72, .6), 'Pink', 3, 16, flat=-9, mirror=True)
+    stripes(m, [(3.0, 6.5, 2.7), (3.0, 6.3, 1.5), (3.0, 5.3, .77), (3.0, 4.0, .6), (3.0, 0, .6), (3.0, -3.8, .6), (3.0, -5.6, .95), (3.0, -7.0, 2.2), (3.0, -7.35, 4.2), (3.0, -7.0, 6.0), (3.0, -5.9, 6.7), (3.0, -4.8, 6.2), (3.0, -4.45, 5.3)], .57, mirror=True, up=(1, 0, 0), pitch=1.35); [puff(m, (3.0 * sg, 6.5, 2.95), .7, 'Pink') for sg in (1, -1)]
     # ножки из мармеладных капель
-    for y, c in ((-3.0, 'Mint'), (.4, 'Vio'), (3.8, 'Sky')): m.lathe([(.86, 0), (.9, .3), (.62, 1.15), (.34, 1.5)], [c], (2.95, y, .75), (0, -20, 0), 6, mirror=True)
+    for y, c in ((-3.0, 'Mint'), (.4, 'Vio'), (3.8, 'Sky')): m.lathe([(.86, 0), (.9, .3), (.62, 1.15), (.34, 1.5)], [c], (2.88, y, .77), (0, -20, 0), 6, mirror=True)
     # борта: пряник с глазурью
     top = lambda y: float(np.interp(y, [-4.6, -3.4, -1.6, .4, 2.2, 3.8, 5.0, 5.9], [5.5, 4.95, 4.3, 4.2, 4.75, 5.75, 6.1, 5.5])); bot = lambda y: 2.1 + .035 * y * y; X = lambda y: 2.5 - .012 * y * y
     Y = np.linspace(-4.6, 5.9, 10); m.box((0, .6, 2.55), (4.6, 10.2, .6), 'Choc', bevel=.12)
@@ -214,6 +214,8 @@ def sled_candy(m):
     slab(m, [[(X(y) - .32, y, top(y) - .2), (X(y) - .1, y, top(y) + .22), (X(y) + .4, y, top(y) + .1), (X(y) + .55, y, top(y) - .5 - d)] for y, d in ((-4.75 + 10.8 * t, d) for t, d in drips((.35, .6, .3, .55, .32, .7, .35)))], .3, lambda i, j, s: 'Cream' if s <= 0 else None, group='glaze', mirror=True)
     rail(m, [(X(y) + .5, y, bot(y) + .42 + .17 * (-1) ** i) for i, y in enumerate(np.linspace(-4.0, 5.3, 11))], .16, 'Cream', 1, 4, mirror=True)
     for i, y in enumerate((-2.45, -.85, .75, 2.35, 3.95)): z = bot(y) + .98 + .5 * (i == 4) + .25 * (i in (0, 3)); m.cyl((X(y) + .3, y, z), (X(y) + .72, y, z), .4, .3, ('Red', 'Mint', 'Gold', 'Vio', 'Sky')[i], 7, mirror=True)
+    for i, (y, dz) in enumerate(((-3.3, .1), (-2.2, .42), (-1.1, .12), (.1, .38), (1.3, .14), (2.4, .4), (3.5, .16), (4.6, .42))):
+        for sg in (1, -1): sprinkle(m, (sg * (X(y) + .58 + .12 * dz), y, top(y) - dz), (sg, 0, .22), i, .62, .26)
     # нос: рулет
     C = A(0, -5.35, 4.35); r0 = 1.5; m.cyl(C - A(2.45, 0, 0), C + A(2.45, 0, 0), r0, r0, 'Waffle', 14, .12)
     for s in (1, -1): tube(m, [C + A(2.45 * s, r * math.cos(a), r * math.sin(a)) for a, r in ((TAU * k / 7 + .6, 1.22 - 1.1 * k / 15) for k in range(16))], .19, 'Pink2', 18, 4)
@@ -234,14 +236,14 @@ def sled_candy(m):
     B = [(-2.3, 2.1), (2.3, 2.1), (2.55, 3.9), (1.5, 4.75), (0, 4.95), (-1.5, 4.75), (-2.55, 3.9)]; m.faces([(x, y + .1 * (z - 2), z) for y in (5.3, 5.85) for x, z in B], [tuple(range(7)), tuple(range(7, 14))] + [(i, (i + 1) % 7, 7 + (i + 1) % 7, 7 + i) for i in range(7)], 'Ginger')
     rail(m, [(x * .88, 5.9 + .1 * (z - 2), 3.45 + (z - 3.45) * .86) for x, z in B + B[:1]], .16, 'Cream', 1, 4)
     for x in (1.75,): m.lathe([(.42, -.1), (.42, .15), (.2, .5)], ['Red'], (x, 6.0, 4.15), (-90, 0, 0), 7, mirror=True)
-    b = dict(bone='SpinLolly'); o = A(0, 6.35, 3.4); q = lambda r, a, y: o + A(r * math.sin(a), y, r * math.cos(a)); N = 12
+    o = A(0, 6.35, 3.4); q = lambda r, a, y: o + A(r * math.sin(a), y, r * math.cos(a)); N = 12
     for y0, y1 in ((.3, .42), (-.3, -.42)):
         G = [[q(r, TAU * (j + tw) / N, y) for j in range(N)] for r, tw, y in ((1.36, 0, 0), (1.22, 0, y0), (.9, .8, y1), (.45, 1.9, y1))] + [[q(0, 0, y1)]]; rings(m, G, lambda i, j: ('Red', 'Cream', 'Pink')[(j % 6) // 2], 'SpinLolly', 'lolly', (False, False))
     # вафельный рожок с сахарной ватой
-    n0 = len(m.t); rings(m, [[A(r * math.cos(TAU * j / 10), r * math.sin(TAU * j / 10), z) for j in range(10)] for r, z in ((.3, 0), (.55, .7), (.8, 1.4), (1.05, 2.1))], lambda i, j: ('Waffle', 'Ginger')[(i + j) % 2], group='cone'); m.lathe([(1.05, 2.0), (1.24, 2.15), (1.2, 2.45), (.8, 2.5)], ['Waffle'], sides=10, group='cone'); m.turn(n0, (-14, 6, 0), (2.4, 5.9, 3.1))
-    for x, y, z, r, c in ((0, .15, .2, 1.08, 'Sky'), (-.55, .75, 1.0, .85, 'Pink'), (.5, .85, .95, .8, 'Sky'), (.02, 1.25, 1.75, .74, 'Sky'), (.3, 1.4, 2.3, .52, 'Pink')): puff(m, (2.55 + x, 5.95 + y, 6.0 + z), r, c, 'LampCloud', 8 if r > .8 else 7)
+    n0 = len(m.t); rings(m, [[A(r * math.cos(TAU * j / 10), r * math.sin(TAU * j / 10), z) for j in range(10)] for r, z in ((.3, 0), (.55, .7), (.8, 1.4), (1.05, 2.1))], lambda i, j: ('Waffle', 'Ginger')[(i + j) % 2], group='cone'); m.lathe([(1.05, 2.0), (1.24, 2.15), (1.2, 2.45), (.8, 2.5)], ['Waffle'], sides=10, group='cone'); m.turn(n0, (-14, 5, 0), (2.33, 5.9, 3.1))
+    for x, y, z, r, c in ((0, 0, .25, 1.12, 'Sky'), (.62, -.15, .1, .62, 'Pink'), (-.7, .1, .35, .66, 'Sky'), (.45, .7, .5, .66, 'Sky'), (-.3, .8, .2, .6, 'Pink'), (.05, .5, 1.25, .86, 'Pink'), (-.4, .95, 1.7, .55, 'Sky'), (.3, 1.05, 1.95, .6, 'Sky'), (.1, 1.35, 2.45, .42, 'Pink')): puff(m, (2.46 + x, 6.05 + y, 6.0 + z), r, c, 'LampCloud', 8 if r > .8 else 7)
     # трость с мармеладной лентой
-    stripes(m, [(-2.5, 6.1, 2.6), (-2.5, 6.15, 4.4), (-2.5, 6.2, 6.4), (-2.5, 6.25, 8.2)], .3, ('Mint', 'Cream'), pitch=1.9); m.stone((-2.5, 6.25, 8.35), (.5, .5, .5), 'Gold', 5, 16, flat=-9)
+    stripes(m, [(-2.5, 6.1, 2.6), (-2.5, 6.15, 4.4), (-2.5, 6.2, 6.4), (-2.5, 6.25, 8.2)], .3, ('Mint', 'Cream'), pitch=1.9); puff(m, (-2.5, 6.25, 8.35), .5, 'Gold')
     slab(m, [[(-2.5 + .4 * math.sin(i * 1.25) * i / 5, 6.35 + 1.65 * i / 5, 8.05 - .55 * v - .5 * (i / 5) ** 1.5 + .2 * math.sin(i * 1.5 + .4)) for v in range(4)] for i in range(6)], .2, lambda i, j, s: ('Pink2', 'Cream', 'Pink2')[j] if s else 'Pink2', 'FlagBelt', 'ribbon')
     m.seat = (0, .4, 4.4)
 
@@ -258,21 +260,20 @@ def tongues(m, at, d, l, r, bone, mirror=False, lean=(0, .15, 0)):
         for i in range(3): a = TAU * (i + z) / 3 + .5; q = x * math.cos(a) + u * math.sin(a); v = np.cross(d, q); g = h * (1 + .14 * (i - 1)); m.lock([o + q * r * .5, o + q * r * e * 1.15 + d * l * .3, o + q * r * e * .75 + v * r * .5 + d * l * g * .7, o + q * r * e * 1.15 + d * l * g + L * l * .55], r * w, r * .36, tuple(q), c, bone, 'flame', n=n, w0=.8, peak=.3, mirror=mirror)
     m.lock([o, o + d * l * .4 + x * r * .35, o + d * l * .7 - x * r * .5 + L * l * .3, o + d * l + L * l * .6], r * .84, r * .74, tuple(u), ['Glow', 'GlowHot'], bone, 'flame', n=4, w0=.8, peak=.3, border=.5, mirror=mirror)
 
-@K.prop(nodes={'FlameL1': (2.9, 6.2, 5.4), 'FlameR1': (-2.9, 6.2, 5.4), 'FlameL2': (1.75, 5.9, 6.4), 'FlameR2': (-1.75, 5.9, 6.4), 'SpinCore': (0, 6.3, 3.6), 'FlagTail': (0, 5.6, 5.1), 'LampRing': (0, -7.8, 3.4)})
+@K.prop(nodes={'FlameL1': (2.8, 6.2, 5.4), 'FlameR1': (-2.8, 6.2, 5.4), 'FlameL2': (1.75, 5.9, 6.4), 'FlameR2': (-1.75, 5.9, 6.4), 'SpinCore': (0, 6.3, 3.6), 'FlagTail': (0, 5.6, 5.1), 'LampRing': (0, -7.7, 3.4)})
 def sled_lava(m):
-    """Лавовый бык-вездеход: корпус из обсидиановых плит, между ними светится лава; впереди бычья голова с широкими рогами и кольцом в носу, под крыльями пружины на толстых лыжах.
-    Корма: топка с крутящимся вентилятором, по бокам четыре латунные трубы мотора загибаются вверх и пышут пламенем, над топкой машет огненная кисточка хвоста. Силуэт: рога, горб, четыре факела."""
+    """Лавовый бык-вездеход: корпус из обсидиановых плит, между ними светится лава; впереди бычья голова с широкими рогами и кольцом в носу, под крыльями пружины на толстых лыжах, за сиденьем вулкан со светящимся кратером.
+    Корма: топка с крутящимся вентилятором, по бокам четыре латунные трубы мотора загибаются вверх и пышут пламенем, над топкой машет огненная кисточка хвоста. Силуэт: рога, вулкан, пять языков огня."""
     N = noise
     # лыжи
-    Sk = [(6.9, 1.9), (6.1, .8), (4.8, .42), (0, .42), (-4.4, .42), (-5.9, .8), (-6.7, 1.6), (-7.1, 2.9)]
-    slab(m, [[(2.85 + v * (1 - .16 * (i in (0, 7))), y, z + .12 * abs(v)) for v in (-.8, 0, .8)] for i, (y, z) in enumerate(Sk)], .76, lambda i, j, s: 'Obs2' if s <= 0 else 'Obs', mirror=True)
-    for sg in (1, -1): h = lambda x, y, z: (2.85 + sg * x, y, z); chunk(m, [h(.2, -6.5, 1.75), h(.72, -6.5, 1.75), h(.3, -7.3, 1.6), h(.85, -7.2, 1.75), h(.34, -7.95, 2.35), h(.7, -7.95, 2.35), h(.9, -7.5, 2.4), h(.06, -7.1, 3.75), h(.6, -7.0, 3.65), h(.06, -6.5, 3.5), h(.6, -6.5, 3.5)], lambda c, n: 'Bone' if c[2] > 2.05 or n[2] > 0 else 'Orange', False, mirror=True)
-    m.cyl((2.0, -6.85, 3.6), (3.7, -6.85, 3.6), .5, .5, 'Ember', 7, .12, mirror=True)
+    Sk = [(6.9, 1.9), (6.1, .8), (4.8, .38), (0, .38), (-4.4, .38), (-5.6, .7), (-6.5, 1.35)]
+    slab(m, [[(2.85 + v * (1 - (.16, 0, 0, 0, 0, 0, .3)[i]), y, z + .12 * abs(v)) for v in (-.8, 0, .8)] for i, (y, z) in enumerate(Sk)], .76, lambda i, j, s: 'Obs2' if s <= 0 else 'Obs', mirror=True)
+    h = rail(m, [(2.85, -5.9, .95), (2.85, -6.9, 1.7), (2.85, -7.3, 2.8), (2.85, -6.9, 3.8), (2.85, -6.1, 3.9), (2.85, -5.8, 3.3)], lambda s: .66 * (1 - .45 * s), ['Obs', 'Ember'], 2, 6, mirror=True, border=(.74,)); d = unit(h(.3) - h(.26)); m.cyl(h(.28) - d * .3, h(.28) + d * .3, .8, .8, 'Gold', 8, mirror=True)
     m.box((2.85, 6.98, 1.9), (1.2, .2, .4), 'GlowHot', rot=(-35, 0, 0), bevel=0, mirror=True)
     for y0, y1 in ((-3.9, -1.6), (-1.2, 1.2), (1.6, 3.9)): m.box((3.52, (y0 + y1) / 2, .5), (.36, y1 - y0, .3), 'GlowHot', bevel=0, mirror=True)
     for y in (-3.0, 3.0):
         m.cyl((2.85, y, .7), (2.5, y, 3.0), .34, .34, 'Obs3', 6, mirror=True)
-        for i in range(2): a = A(2.85, y, .95) + A(-.35, 0, 2.3) * (.16 + .3 * i); m.cyl(a, a + unit(A(-.35, 0, 2.3)) * .4, .68, .68, 'Orange', 7, mirror=True)
+        for i in range(2): a = A(2.85, y, .95) + A(-.35, 0, 2.3) * (.16 + .3 * i); m.cyl(a, a + unit(A(-.35, 0, 2.3)) * .4, .68, .68, 'Orange', 6, mirror=True)
         m.box((2.88, y, .85), (1.4, 1.7, .5), 'Obs3', bevel=0, taper=(.7, .7), mirror=True)
         # крылья над лыжами
         slab(m, [[(2.1 + (.4 + .09 * (k in (1, 2, 3))) * v, y + dy, z + (.2 if v == 0 else -.06 * v * v)) for v in range(4)] for k, (dy, z) in enumerate(((-2.0, 2.4), (-1.35, 3.3), (0, 3.75), (1.35, 3.3), (2.0, 2.4)))], .42, lambda i, j, s: ('Obs', 'Obs2')[(i + j) % 2] if s else 'Ember', mirror=True)
@@ -293,32 +294,33 @@ def sled_lava(m):
     H_ = rail(m, [(.8, -.5, 1.15), (2.2, -.5, 1.55), (3.2, -.65, 2.2), (3.55, -1.0, 3.15), (3.2, -1.5, 4.1)], lambda s: .8 * (1 - .86 * s ** 1.4), ['Bone', 'Orange'], 2, 6, mirror=True, tip=True, border=(.64,)); d = unit(H_(.2) - H_(.16)); m.cyl(H_(.16), H_(.16) + d * .5, .92, .88, 'Gold', 7, mirror=True)
     m.lock([(1.5, -.6, .7), (2.6, -.9, .7), (3.3, -1.3, -.2)], .58, .26, (0, -.7, .7), ['Obs', 'Ember'], 'Body', 'hard', n=3, w0=.7, border=.55)
     for x, y1, z1, y2, z2, c in ((0, -.2, 2.9, .9, 3.3, 'Orange'), (-.6, -.1, 2.6, .9, 2.75, 'Ember'), (.6, -.1, 2.6, .9, 2.75, 'Ember'), (-.3, -1.6, 2.45, -2.5, 1.75, 'Ember'), (.35, -1.5, 2.4, -2.3, 1.9, 'Orange'), (-.85, -1.4, 2.2, -2.0, 1.6, 'Orange'), (.9, -1.4, 2.2, -2.0, 1.6, 'Ember')): m.lock([(x * .8, -.5, 1.5), (x * 1.1, y1, z1), (x * 1.3, y2, z2)], .46, .34, (0, -.5 if y2 < 0 else .5, 1), [c], 'Body', 'mane', n=3, w0=.8, mirror=False)
-    m.pipe(lambda s: A(.66 * math.sin(TAU * s), -4.12 - .12 * math.cos(TAU * s), -1.55 + .66 * math.cos(TAU * s)), lambda s: .18, ['Gold'], 'LampRing', 'hard', n=9, sides=5, tip=False); m.turn(n0, (9, 0, 0), (0, -4.0, 4.75), .95)
+    m.pipe(lambda s: A(.66 * math.sin(TAU * s), -3.98 - .12 * math.cos(TAU * s), -1.55 + .66 * math.cos(TAU * s)), lambda s: .18, ['Gold'], 'LampRing', 'hard', n=9, sides=5, tip=False); m.turn(n0, (9, 0, 0), (0, -4.0, 4.75), .95)
     # капот, руль, прибор
     chunk(m, [(1.75, -4.4, 5.3), (2.0, -3.0, 5.0), (1.75, -4.4, 3.6), (2.0, -3.0, 3.6), (1.0, -4.3, 6.0), (.9, -3.2, 5.7)], 'Obs'); m.cyl((0, -3.5, 5.3), (0, -2.85, 5.62), .72, .68, 'Gold', 9); m.cyl((0, -2.9, 5.6), (0, -2.76, 5.67), .5, .5, 'Glow', 9); m.beam((-.1, -2.72, 5.6), (.22, -2.7, 5.95), .12, .1, 'Ember', bevel=0)
     rail(m, [(.4, -3.3, 5.5), (1.2, -3.0, 6.0), (1.9, -2.5, 6.1), (2.5, -2.0, 5.95)], .17, 'Gold2', 1, 5, mirror=True); m.cyl((1.75, -2.62, 6.12), (2.6, -1.92, 5.92), .28, .28, 'Ember', 6, mirror=True)
-    # сиденье и спинка из базальтовых столбов
-    pillow(m, (0, -.1, 3.55), (3.5, 3.3, 1.4), ['Obs3', 'Ember', 'Ember', 'Orange'], n=10); pillow(m, (0, 1.85, 4.9), (3.0, 2.8, .9), ['Obs3', 'Ember', 'Ember', 'Orange'], (82, 0, 0), n=10)
-    for r, (y, w_, Z) in enumerate(((2.55, .8, (5.7, 6.7, 7.5, 6.9, 5.9)), (3.3, .84, (5.5, 6.3, 6.6, 5.6)))):
-        for i, z in enumerate(Z): x = (i - (len(Z) - 1) / 2) * w_; m.lathe([(.5, 0), (.5, z - 3.2), (.34, z - 3.06)], [('Obs', 'Obs2', 'Obs3')[(i * 2 + r) % 3], 'GlowHot' if (i + r) % 2 else 'Obs2'], (x, y, 3.2), (-7, 0, 0), 6)
+    # сиденье и спинка
+    pillow(m, (0, -.1, 3.55), (3.5, 3.3, 1.4), ['Obs3', 'Ember', 'Ember', 'Orange'], n=8); pillow(m, (0, 1.85, 4.9), (3.0, 2.8, .9), ['Obs3', 'Ember', 'Ember', 'Orange'], (82, 0, 0), n=8)
+    # вулкан за сиденьем: по склонам течёт лава, кратер светится
+    v = lambda r, z, k: [A(r * (1 + k * (-1) ** i) * math.cos(TAU * i / 10), 3.45 + .82 * r * (1 + k * (-1) ** i) * math.sin(TAU * i / 10), z + .8 * k * (-1) ** i) for i in range(10)]
+    rings(m, [v(1.95, 4.3, 0), v(1.6, 5.3, .05), v(1.05, 6.5, .06), v(.86, 7.05, .1), v(.55, 6.75, 0), [A(0, 3.45, 6.9)]], lambda i, j: 'GlowHot' if i > 3 or (i == 3 and j % 2) or (j in (1, 6, 8) and i > 0) or (j == 6) else ('Obs2', 'Obs')[(i + j) % 2] if i < 3 else 'Ember', group='volcano', caps=(False, False))
     # топка с вентилятором
     chunk(m, [(1.6, 3.3, 5.0), (1.6, 3.3, 2.2), (1.75, 5.6, 4.6), (1.5, 5.7, 2.3), (1.1, 5.4, 5.3), (1.1, 3.6, 5.6)], 'Obs3'); o = A(0, 6.3, 3.6); b = dict(bone='SpinCore')
     m.lathe([(1.35, -.6), (1.75, -.45), (1.75, 0), (1.42, .12), (1.38, -.06)], ['Obs', 'Obs2', 'Obs', 'GlowHot'], (0, 6.0, 3.6), (-90, 0, 0), 12)
     for i in range(6): a = TAU * i / 6; e = lambda r, w: o + A(r * math.sin(a + w), 0, r * math.cos(a + w)); f = A(0, .16, 0); m.faces([e(.3, -.5) - f, e(1.3, -.02) - f, e(1.3, .5) + f, e(.3, .5) + f, e(.3, -.5) + f * .4, e(1.3, -.02) + f * .4, e(1.3, .5) + f * 2, e(.3, .5) + f * 2], [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6)], 'Obs3', **b)
-    m.cyl(o - A(0, .2, 0), o + A(0, .45, 0), .5, .36, 'Gold', 7, **b)
-    for i in range(6): a = TAU * (i + .5) / 6; m.stone((1.58 * math.sin(a), 6.08, 3.6 + 1.58 * math.cos(a)), (.2, .16, .2), 'Gold', 3, 7, flat=-9)
+    m.cyl(o - A(0, .5, 0), o + A(0, .45, 0), .5, .36, 'Gold', 7, **b)
+    for i in range(6): a = TAU * (i + .5) / 6; m.stone((1.58 * math.sin(a), 6.08, 3.6 + 1.58 * math.cos(a)), (.22, .18, .22), 'Gold', 3, 6, flat=-9)
     # четыре трубы мотора
-    for P, r, node in (([(2.1, 1.7, 3.6), (2.85, 2.9, 4.2), (3.0, 4.6, 4.0), (2.95, 5.7, 4.2), (2.9, 6.1, 5.2)], .42, 'FlameL1'), ([(1.3, 3.4, 5.0), (1.75, 4.6, 5.0), (1.8, 5.5, 5.2), (1.75, 5.85, 6.2)], .42, 'FlameL2')):
+    for P, r, node in (([(2.1, 1.7, 3.6), (2.85, 2.9, 4.2), (2.95, 4.6, 4.0), (2.85, 5.7, 4.2), (2.8, 6.1, 5.2)], .42, 'FlameL1'), ([(1.3, 3.4, 5.0), (1.75, 4.6, 5.0), (1.8, 5.5, 5.2), (1.75, 5.85, 6.2)], .42, 'FlameL2')):
         f = rail(m, P, r, 'Gold2', 2, 6, mirror=True); e = f(1.0); d = unit(f(1.0) - f(.96)); m.lathe([(r, -.35), (r * 1.25, 0), (r * 1.9, .5), (r * 1.4, .52)], ['Gold', 'Gold', 'GlowHot'], tuple(e), aim(d), 8, mirror=True)
         s = .6; d_ = unit(f(s + .02) - f(s - .02)); m.cyl(f(s) - d_ * .2, f(s) + d_ * .2, r * 1.42, r * 1.42, 'Gold', 7, mirror=True); tongues(m, e + d * .45, d + A(0, .1, 0), 2.3, .62, node, True)
     # хвост с огненной кисточкой
     tube(m, [(0, 5.2, 4.9), (0, 6.2, 5.0), (.45, 7.0, 5.7), (-.1, 6.9, 6.6), (0, 6.7, 7.1)], .24, 'Obs2', 7, 5, 'FlagTail'); m.cyl((0, 6.7, 6.95), (0, 6.72, 7.3), .46, .46, 'Gold', 7, bone='FlagTail'); tongues(m, (0, 6.7, 7.15), (0, .1, 1), 1.85, .6, 'FlagTail')
     m.seat = (0, -.1, 4.2)
 
-def cap(m, at, R_, h, lean, top, rim, gill, glow=None, bone='Body', n=12, dots=7, seed=1, bell=.62, mirror=False, skip=()):
-    """Шляпка гриба: at верх ножки, R_ радиус, h высота купола, lean наклон (x, y) в градусах. Снизу светящиеся пластинки через одну. dots пухлые крапины, glow цвет каждой третьей."""
-    n0 = len(m.t); w = lambda j: 1 + .035 * math.sin(3 * TAU * j / n + seed); ring = lambda r, z: [A(r * R_ * w(j) * math.cos(TAU * j / n), r * R_ * w(j) * math.sin(TAU * j / n), z * h) for j in range(n)]
-    rings(m, [ring(.3, .1), ring(.93, -.1), ring(1.0, -.02), ring(.97, .16), ring(.8, bell), ring(.46, .92), [A(0, 0, h)]], lambda i, j: (gill if j % 2 else rim) if i == 0 else rim if i < 3 else top, bone, 'cap', (True, False))
+def cap(m, at, R_, h, lean, top, rim, gill, glow=None, bone='Body', n=12, dots=7, seed=1, bell=.62, mirror=False, skip=(), swirl=False):
+    """Шляпка гриба: at верх ножки, R_ радиус, h высота купола, lean наклон (x, y) в градусах. Снизу светящиеся пластинки через одну. swirl тёмные полосы винтом, как на раковине. dots пухлые крапины, glow цвет каждой третьей."""
+    n0 = len(m.t); w = lambda j: 1 + .035 * math.sin(3 * TAU * j / n + seed); ring = lambda r, z, tw=0: [A(r * R_ * w(j) * math.cos(TAU * (j + tw) / n), r * R_ * w(j) * math.sin(TAU * (j + tw) / n), z * h) for j in range(n)]; T = ((.97, .16, 0), (.8, bell, 1), (.46, .92, 2.2)) if not swirl else ((.97, .16, 0), (.86, .5, .8), (.68, .76, 1.8), (.4, .95, 3.2))
+    rings(m, [ring(.3, .1), ring(.93, -.1), ring(1.0, -.02)] + [ring(*t) for t in T] + [[A(0, 0, h)]], lambda i, j: (gill if j % 2 else rim) if i == 0 else rim if i < 3 or (swirl and j % 4 == 0) else top, bone, 'cap', (True, False))
     f = lambda t: (float(np.interp(t, [0, .46, .8, .97, 1], [1, .92, bell, .16, -.02])))
     for i in (i for i in range(dots) if i not in skip):
         a = 2.4 * i + seed; r = (.06, .5, .72, .55, .76, .6, .7, .86, .84)[i % 9]; c = A(r * R_ * math.cos(a), r * R_ * math.sin(a), f(r) * h); e = .04; g = (f(r + e) - f(r - e)) * h / (2 * e * R_); q = unit(A(-g * math.cos(a), -g * math.sin(a), 1)); u = unit(np.cross(q, A(.2, .3, 1) if abs(q[2]) < .9 else A(1, 0, 0))); v = np.cross(q, u); k = R_ * (.2, .15, .11)[i % 3] * (1.25 if i == 0 else 1)
@@ -338,13 +340,11 @@ def shelf(m, at, d, r, cols, tilt=12, n=7):
 @K.prop(nodes={'LampDoor': (1.75, 6.9, 5.1), 'LampL': (.6, -6.0, 5.4), 'LampR': (-.6, -6.0, 5.4), 'SpinMill': (-1.95, 7.5, 3.85)})
 def sled_shroom(m):
     """Улитка везёт грибной дом: вместо раковины на корме стоит толстая белая ножка с дверью и окошками под огромной лиловой шляпкой, рядом выросли два домика поменьше.
-    Нос: добродушная морда, глаза на стебельках качаются. По бортам полки грибов-трутовиков и волна улиткиной подошвы, полозья это сплетённые корни. Силуэт: рожки с глазами, большая шляпка, две малых."""
-    N = noise
-    # полозья-корни: толстый и тонкий вокруг него
-    P = [(2.8, 6.9, 2.6), (2.8, 6.6, 1.4), (2.8, 5.7, .75), (2.8, 4.3, .56), (2.8, -3.8, .56), (2.8, -5.4, .85), (2.8, -6.7, 1.9), (2.8, -7.2, 3.2), (2.75, -6.9, 4.3), (2.7, -6.2, 4.7)]
-    f = rail(m, P, lambda s: .56 * min(1, .5 + 4 * s) * (1 - .5 * max(0, s - .7) / .3), 'Root', 2, 6, mirror=True, tip=True); g = spline(P)
-    def vine(s): p = g(.08 + .84 * s); d = unit(g(min(1, .09 + .86 * s)) - g(.07 + .86 * s)); x = A(1, 0, 0); u = np.cross(d, x); a = 3.6 * TAU * s; p = p + (x * math.cos(a) + u * math.sin(a)) * (.58 - .24 * s); p[2] = max(p[2], .2); return p
-    m.pipe(vine, lambda s: .27 * (1 - .4 * s), ['Root2'], 'Body', 'vine', n=20, sides=3, mirror=True)
+    Нос: добродушная морда, глаза на стебельках качаются. По бортам полки грибов-трутовиков и волна улиткиной подошвы, полозья это толстые корни с мхом. Силуэт: рожки с глазами, большая шляпка, две малых."""
+    # полозья-корни
+    P = [(2.8, 6.9, 2.6), (2.8, 6.6, 1.4), (2.8, 5.7, .8), (2.8, 4.3, .61), (2.8, -3.8, .61), (2.8, -5.4, .85), (2.8, -6.7, 1.9), (2.8, -7.2, 3.2), (2.75, -6.9, 4.3), (2.7, -6.2, 4.7)]
+    rail(m, P, lambda s: .56 * min(1, .5 + 4 * s) * (1 - .5 * max(0, s - .7) / .3), 'Root', 2, 6, mirror=True, tip=True)
+    for y, z, r, k in ((-5.9, 1.55, -42, .7), (-.9, 1.0, 0, 1.0), (2.3, 1.0, 0, .85)): m.stone((2.8, y, z), (.5, k, .28), 'Moss', 90 + int(k * 10), 12, rot=(r, 0, 0), flat=-.3, mirror=True)
     for y, k in ((-2.8, -.7), (.6, .3), (3.8, .7)): tube(m, [(1.5, y, 2.3), (2.4, y + k * .3, 2.0), (2.85, y + k, 1.2), (2.8, y + k * 1.6, .5)], lambda s: .55 - .2 * s, 'Root2', 3, 5, mirror=True)
     # корпус: тело улитки
     w = lambda y: 2.55 * (1 - (abs(y - .4) / 6.1) ** 2.6) ** .6; lo = lambda y: 1.9 + .035 * y * y; hi = lambda y: 4.1 + .032 * y * y; sec = ((1.0, 1.0), (1.06, .62), (.86, .22), (0, 0)); Y = np.linspace(-4.7, 5.4, 8)
@@ -353,13 +353,13 @@ def sled_shroom(m):
     slab(m, [[(w(y) * .86, y, lo(y) + .6), (w(y) + .62 - .16 * math.cos(i * TAU / 5), y, lo(y) + .02 + .24 * math.cos(i * TAU / 5))] for i, y in enumerate(np.linspace(-4.9, 5.5, 21))], .34, 'Mint', group='foot', mirror=True)
     for i, y in enumerate((-3.35, -1.55, .3, 2.15)):
         for sg in (1, -1): shelf(m, (sg * w(y) * .98, y, lo(y) + (hi(y) - lo(y)) * (.66 if i % 2 else .54)), (sg, .05 * y), 1.12 + .14 * (i % 2), (('Cap', 'Cream', 'Cap2', 'Bone', 'Cap2'), ('Pink2', 'Pink', 'Cream', 'Bone', 'Cap2'))[i % 2], n=5)
-    tube(m, [g_[6] + A(0, 0, .1) for g_ in G], .38, 'Moss', 9, 5, mirror=True, wave=.12)
+    tube(m, [g_[6] + A(0, 0, .1) for g_ in G], .4, 'Moss', 9, 5, mirror=True, wave=.12)
     # голова: шея, щёки, глаза на стебельках
     b = m.blob(lambda b: b.limb('Body', (0, -5.3, 3.1), (0, -5.7, 3.7), 1.58, 1.42, k=.5).limb('Body', (0, -5.5, 3.6), (0, -5.95, 4.7), 1.4, 1.2, k=.5).ball('Body', (.55, -6.5, 4.35), (.72, .62, .6), k=.4), 'Turq', (-2, -7.6, 1), (2.2, -2.8, 6.4), .17, 230, 'snail'); m.decal('Mint', (0, -7, 3.9), (0, -1, -.1), [(-1.25, .1), (-.9, .55), (.9, .55), (1.25, .1), (.9, -2.4), (-.9, -2.4)], 'snail', both=False)
     m.box((0, -3.95, 3.75), (3.8, .8, 2.1), 'Moss', bevel=.16); on = lambda x, z: skin(b, (x, -5.6, z), (0, -1, 0))[0]
     for x0, z0, x1, z1 in ((0, 3.86, .5, 3.95), (.5, 3.95, .98, 4.3)): m.beam(on(x0, z0), on(x1, z1), (.24), .18, 'Lapis2', up=(0, -1, 0), bevel=0, mirror=True)
     p = on(.95, 4.72); m.cyl(p - A(.1, -.2, 0), p + A(.06, -.1, .02), .34, .3, 'Pink', 7, mirror=True)
-    o = dict(bone='LampL', mirror=True); tube(m, [(.55, -5.85, 5.3), (.75, -6.1, 6.2), (1.1, -6.45, 7.05)], lambda s: .4 - .12 * s, 'Turq', 4, 6, **o); e = A(1.15, -6.5, 7.45); m.lathe([(0, -.72), (.52, -.5), (.72, 0), (.52, .5), (0, .72)], ['Cream'], tuple(e), (12, 0, 0), 8, **o)
+    o = dict(bone='LampL', mirror=True); tube(m, [(.55, -5.85, 5.3), (.75, -6.1, 6.2), (1.1, -6.45, 7.05)], lambda s: .4 - .12 * s, 'Turq', 4, 6, **o); e = A(1.15, -6.5, 7.45); m.lathe([(0, -.72), (.52, -.5), (.72, 0), (.52, .5), (0, .72)], ['Turq', 'Turq', 'Cream', 'Cream'], tuple(e), (90, 0, 7), 8, **o)
     d = unit(A(.12, -1, -.02)); m.cyl(e + d * .5, e + d * .74, .46, .42, 'GlowTeal', 8, **o); m.cyl(e + d * .7, e + d * .82, .27, .22, 'Lapis2', 7, **o); m.lock([e + A(-.72, .1, .3), e + A(0, -.5, .86), e + A(.74, .15, .36)], .42, .2, (0, -.2, 1), ['Turq2'], 'LampL', 'lid', n=4, prof=lambda s: .4 + .6 * math.sin(math.pi * min(.99, s + .08)))
     tube(m, [(.9, -6.5, 4.0), (1.35, -7.1, 3.75), (1.55, -7.5, 4.05)], lambda s: .24 - .06 * s, 'Turq', 4, 5, mirror=True); m.stone((1.57, -7.52, 4.15), (.26, .26, .26), 'Mint', 3, 9, flat=-9, mirror=True)
     # сиденье из мха
@@ -367,7 +367,7 @@ def sled_shroom(m):
     # дом: ножка, юбка, шляпка
     n0 = len(m.t); m.lathe([(2.05, 0), (1.9, 1.0), (1.5, 2.6), (1.6, 4.3)], ['Bone', 'Cream', 'Cream'], sides=12, group='stem')
     rings(m, [[A(r * (1 + .1 * (j % 2) * (i == 1)) * math.cos(TAU * j / 16), r * (1 + .1 * (j % 2) * (i == 1)) * math.sin(TAU * j / 16), z - .22 * (j % 2) * (i == 1)) for j in range(16)] for i, (r, z) in enumerate(((1.5, 3.7), (2.25, 3.0), (1.5, 3.2)))], lambda i, j: ('Cream', 'Bone')[i], group='skirt', caps=(False, False)); m.turn(n0, (-5, 0, 0), (0, 4.4, 2.3))
-    cap(m, (0, 4.7, 6.05), 3.55, 2.5, (-9, 0), 'Cap', 'Cap2', 'GlowTeal', n=16, dots=10, seed=.6, skip=(3, 6))
+    cap(m, (0, 4.7, 6.05), 3.55, 2.5, (-9, 0), 'Cap', 'Cap2', 'GlowTeal', n=16, dots=12, seed=.6, skip=(0, 1, 3, 6, 11), swirl=True)
     # дверь, окошки
     dr = [(-.72, 0), (.72, 0), (.78, 1.1), (.5, 1.75), (0, 2.0), (-.5, 1.75), (-.78, 1.1)]; b = dict(up=(0, 0, 1), bone='Body')
     m.badge('Root2', [[(x * 1.28, z * 1.12 - .1) for x, z in dr]], (0, 6.42, 2.75), (0, 1, -.08), thick=.5, **b); m.badge('Ginger', [dr], (0, 6.5, 2.75), (0, 1, -.08), thick=.6, **b); m.badge('GlowHot', [[(.34 * math.cos(TAU * i / 7), 1.3 + .34 * math.sin(TAU * i / 7)) for i in range(7)]], (0, 6.55, 2.75), (0, 1, -.08), thick=.66, **b); m.stone((-.45, 6.85, 3.45), (.15, .15, .15), 'Gold', 2, 8, flat=-9)
@@ -380,11 +380,11 @@ def sled_shroom(m):
     for x, y, z0, z, r, h, l in ((-2.35, 5.3, 3.0, 5.0, 1.35, 1.25, (-12, -14)), (2.45, 4.9, 3.0, 4.2, 1.1, 1.0, (-8, 16))):
         tube(m, [(x * .6, y - .4, z0 - .3), (x * .95, y, z0 + .5), (x, y, z + .1)], lambda s, r=r: r * (.52 - .12 * s), 'Cream', 4, 7); cap(m, (x, y, z), r, h, l, 'Pink', 'Pink2', 'GlowTeal', n=10, dots=5, seed=x); m.badge('Glow', [[(.24 * math.cos(TAU * i / 6), .24 * math.sin(TAU * i / 6)) for i in range(6)]], (x, y + r * .43, (z0 + z) / 2 + .3), (0, 1, 0), thick=.3, **b)
     # подушка-спинка и вертушка у двери
-    pillow(m, (0, 2.35, 4.85), (2.7, 2.6, .9), ['Pink2', 'Pink', 'Pink', 'Cream'], (80, 0, 0), n=10)
+    pillow(m, (0, 2.35, 4.85), (2.7, 2.6, .9), ['Pink2', 'Pink', 'Pink', 'Cream'], (80, 0, 0), n=8)
     tube(m, [(-1.3, 6.2, 2.4), (-1.85, 7.0, 2.6), (-1.95, 7.15, 3.95)], .15, 'Root', 4, 5); o = A(-1.95, 7.5, 3.85); b = dict(bone='SpinMill')
     for i in range(5): a = TAU * i / 5; e = A(math.sin(a), 0, math.cos(a)); v = A(math.cos(a), 0, -math.sin(a)); m.lock([o + e * .1, o + e * .55 + v * .35, o + e * 1.05 + v * .1], .36, .12, (0, 1, .1), [('Gold', 'Pink', 'Mint', 'Gold', 'Pink')[i]], 'SpinMill', 'petal', n=2, w0=.5, peak=.5, mirror=False)
     m.cyl(o - A(0, .4, 0), o + A(0, .24, 0), .26, .2, 'Red', 6, **b)
-    # слуховое окно на шляпке и труба с листом
+    # слуховое окно на шляпке и труба
     n0 = len(m.t); chunk(m, [(.62, 0, -.5), (.62, 0, .45), (0, 0, 1.0), (.62, -1.3, -.5), (.62, -1.3, .45), (0, -1.3, 1.0)], 'Cream'); m.faces([(-.95, .3, .35), (0, .3, 1.35), (.95, .3, .35), (-.95, -1.5, .35), (0, -1.5, 1.35), (.95, -1.5, .35), (-.8, .3, .1), (0, .3, .98), (.8, .3, .1), (-.8, -1.5, .1), (0, -1.5, .98), (.8, -1.5, .1)], [(0, 1, 4, 3), (1, 2, 5, 4), (0, 1, 7, 6), (1, 2, 8, 7), (0, 3, 9, 6), (2, 5, 11, 8)], 'Ginger')
     m.cyl((0, -.1, .15), (0, .12, .15), .46, .46, 'Glow', 8); m.badge('Root2', [[(-.06, -.46), (.06, -.46), (.06, .46), (-.06, .46)], [(-.46, -.06), (.46, -.06), (.46, .06), (-.46, .06)]], (0, .12, .15), (0, 1, 0), thick=.1, bone='Body'); m.turn(n0, (-6, 0, 0), (0, 7.45, 7.1))
     m.cyl((-1.65, 5.2, 7.7), (-1.75, 5.3, 8.75), .44, .38, 'Root', 7); m.cyl((-1.75, 5.3, 8.65), (-1.77, 5.32, 8.95), .56, .54, 'Turq', 7)

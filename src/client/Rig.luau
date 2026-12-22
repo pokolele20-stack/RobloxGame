@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Models = ReplicatedStorage:WaitForChild("Models")
+local Ground = require(ReplicatedStorage.Shared.Ground)
 local Palettes = require(ReplicatedStorage.Shared.Palettes) :: { [string]: string }
 
 type Node = { name: string, parent: number?, offset: CFrame, parts: { BasePart }, rel: { CFrame }, rot: CFrame, world: CFrame, bone: Bone?, base: CFrame?, last: CFrame?, home: Vector3? }
@@ -17,7 +18,7 @@ export type Rig = {
 	node: (Rig, string) -> CFrame,
 	part: (Rig, string) -> BasePart?,
 	destroy: (Rig) -> (),
-	anim: any, tint: any, full: Vector3?, gait: string?, skin: BasePart?, rest: CFrame?, -- skin: корень зверя со скелетом
+	anim: any, tint: any, full: Vector3?, gait: string?, ground: any, skin: BasePart?, rest: CFrame?, -- skin: корень зверя со скелетом
 	direct: boolean?, -- модель внутри ViewportFrame: BulkMoveTo её не двигает
 }
 
@@ -103,7 +104,7 @@ local function skinned(source: Model, height: number?, colors: { [string]: strin
 	local scale = if height then height / size.Y else 1
 	model:ScaleTo(scale)
 	local root = model.PrimaryPart :: BasePart
-	local self: any = setmetatable({ id = source.Name, model = model, nodes = {}, index = {}, scale = scale, height = size.Y * scale, size = size * scale, full = full * scale, gait = model:GetAttribute("Gait"), anim = {}, tint = {}, skin = root, rest = root.CFrame }, Rig)
+	local self: any = setmetatable({ id = source.Name, model = model, nodes = {}, index = {}, scale = scale, height = size.Y * scale, size = size * scale, full = full * scale, gait = model:GetAttribute("Gait"), ground = Ground[source.Name], anim = {}, tint = {}, skin = root, rest = root.CFrame }, Rig)
 	local function walk(parent: Instance, at: number?)
 		for _, bone in parent:GetChildren() do
 			if bone:IsA("Bone") then

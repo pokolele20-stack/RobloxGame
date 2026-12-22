@@ -263,7 +263,7 @@ def sled_moss(m):
         m.stone((x, y, z + .12), (.2, .2, .16), 'Gold', n=8, flat=-9)
     # трон из листьев
     b = dict(bone='FlagLeaf'); n0 = len(m.t)
-    for a, l, w, y in ((58, 4.1, 1.25, .5), (-58, 4.1, 1.25, .5), (30, 5.6, 1.5, .25), (-30, 5.6, 1.5, .25), (0, 6.6, 1.75, -.05)): leaf(m, (.25 * math.sin(math.radians(a)), 3.95 + y, 4.6), (math.sin(math.radians(a)), .02, math.cos(math.radians(a))), (0, -1, .1), l, w, ('Moss', 'Leaf', 'Leaf', 'Leaf2', 'Moss'), bend=.14, lobes=.3, nu=5, **b)
+    for a, l, w, y in ((58, 4.1, 1.25, .65), (-58, 4.1, 1.25, .65), (30, 5.6, 1.5, .25), (-30, 5.6, 1.5, .25), (0, 6.6, 1.75, -.7)): leaf(m, (.25 * math.sin(math.radians(a)), 3.95 + y, 4.6), (math.sin(math.radians(a)), .02, math.cos(math.radians(a))), (0, -1, .1), l, w, ('Moss', 'Leaf', 'Leaf', 'Leaf2', 'Moss'), bend=.14, lobes=.3, nu=5, **b)
     toadstool(m, (-2.15, -1.6, 5.1), .5, .5, 'Gold', (0, -20), nd=3, seed=2); toadstool(m, (2.2, 1.9, 5.1), .55, .6, 'Cap', (0, 20), nd=4, seed=3)
     # ветка с фонарём, мухоморы, трутовики
     tube(m, [(-1.5, 4.4, 5.6), (-2.3, 5.1, 7.0), (-2.6, 5.7, 8.6), (-2.5, 6.6, 9.5), (-2.35, 7.4, 9.2)], lambda s: .42 * (1 - .55 * s), 'Bark', 9, 6, tip=True); firefly(m, (-2.35, 7.3, 9.05), 'LampB', 1.1)
@@ -291,7 +291,7 @@ def sled_crystal(m):
     h = lambda i, j: math.sin(i * 12.9898 + j * 78.233) * 43758.5453 % 1
     # ледяные полозья на золотых рессорах
     tube(m, [(2.75, 6.9, 3.2), (2.75, 7.0, 1.9), (2.75, 5.8, .7), (2.75, 3.5, .52), (2.75, 0, .52), (2.75, -3.6, .52), (2.75, -5.8, .95), (2.75, -7.2, 2.2), (2.75, -7.1, 3.9), (2.75, -5.9, 4.4), (2.75, -5.2, 3.6), (2.75, -5.7, 2.9)], lambda s: .54 * min(1, .6 + 5 * s) * (1 - .55 * max(0, s - .7) / .3), 'Ice', 20, 6, mirror=True, tip=True)
-    m.box((2.75, -.1, .22), (1.3, 8.2, .44), 'Gold', bevel=0, mirror=True)
+    m.box((2.75, -.1, .22), (1.3, 8.2, .44), 'Gold', bevel=.12, mirror=True)
     for y, l, w, a, c in ((-3.0, 1.5, .42, -.5, ('Ice2', 'Pale')), (-2.2, 1.0, .34, -.9, ('Ice', 'Pale')), (4.6, 1.7, .45, .6, ('Ice2', 'Pale')), (3.6, 1.1, .34, .3, ('Ice', 'Pale')), (5.6, 1.1, .34, .9, ('Ice', 'Pale'))): m.crystal((3.0, y, .7), (.55, a, 1), l, w, c, 'Body', sides=5)
     for y, k in ((-2.6, -1), (2.9, 1)): tube(m, [(1.2, y, 2.0), (2.2, y + .5 * k, 1.75), (3.0, y + .6 * k, 1.5), (2.75, y, .8)], .3, 'Gold', 7, 6, mirror=True)
     # чаша жеоды
@@ -321,7 +321,7 @@ def sled_crystal(m):
     for i, (x, l) in enumerate(((0, 1.7), (1.1, 1.5), (1.9, 1.2))): m.crystal((x, 5.2, 2.6 + .3 * x), (.4 * x, 1, -.35), l, .5, ('Vio2', 'Pink'), 'Body', sides=5, mirror=x > 0)
     heart(m, (0, 6.9, 6.2), 1.3, .62, ('Rose', 'GlowPink'), 'LampHeart')
     for i in range(8): a = math.pi * i / 4; q = A(math.sin(a), 0, math.cos(a)); m.crystal(A(0, 6.9, 6.2) + q * 2.0, q, 1.25 if i % 2 else .95, .36, (('Ice', 'Pale'), ('Vio', 'Pink'))[i % 2], 'SpinHalo', sides=4, mirror=False)
-    m.pipe(lambda s: A(2.05 * math.sin(2 * math.pi * s), 6.9, 6.2 + 2.05 * math.cos(2 * math.pi * s)), lambda s: .13, ['Gold'], 'SpinHalo', 'hard', n=16, sides=4, tip=False)
+    m.pipe(lambda s: A(2.05 * math.sin(2 * math.pi * s), 6.9, 6.2 + 2.05 * math.cos(2 * math.pi * s)), lambda s: .18, ['Gold'], 'SpinHalo', 'hard', n=16, sides=4, tip=False)
     # фонари на кронштейнах
     tube(m, [(2.35, 4.6, 5.4), (2.8, 5.0, 6.8), (2.75, 5.4, 7.1)], .2, 'Gold', 5, 5, mirror=True); lantern(m, (2.75, 5.35, 6.95), 'LampL', .9, 'GlowIce', 'Gold', mirror=True)
     # нос: диадема с сапфиром

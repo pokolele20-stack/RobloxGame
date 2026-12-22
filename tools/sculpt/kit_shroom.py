@@ -151,6 +151,11 @@ def fern(m, at, yaw, h, r, cols=('Moss', 'MossL', 'MossD'), turns=1.75, n=22, si
         for e in (1, -1): leaf(m, p + Y * e * r * .4, out * .35 + Y * e * .8 + d * .5, out, l, l * .27, (cols[1], cols[2]), l * .08, .16)
     if core: b = r * 1.1; shape(m, [[Cw + Y * b]] + [[Cw + (R @ A(math.cos(2 * math.pi * j / 6), 0, math.sin(2 * math.pi * j / 6))) * b for j in range(6)]] + [[Cw - Y * b]], core, 'core')
 
+def fit(m, x=None, y=None, z=None):
+    """Подогнать габарит к таблице: сжать по осям, если вышло больше."""
+    P = np.concatenate([t[1] for t in m.t]); k = A(*[min(1, w / s) if w else 1 for w, s in zip((x, y, z), P.max(0) - P.min(0))])
+    for t in m.t: t[1] = t[1] * k
+
 # ---------- декор ----------
 @K.prop
 def shroom_a(m):
@@ -196,7 +201,7 @@ def shroom_side(m):
 def shroom_bit1(m):
     mini(m, (0, .2, 0), 2.0, 1.35, ('Vio', 'VioL'), (0, 6)); mini(m, (1.4, -.6, 0), 1.2, .95, ('Pink', 'PinkL'), (6, 18)); mini(m, (-1.3, -.6, 0), .8, .85, ('Blue', 'BlueL'), (8, -16))
     for a, l in ((100, 1.9), (215, 1.7), (330, 2.0)): leaf(m, (0, 0, .1), (math.cos(math.radians(a)), math.sin(math.radians(a)), .45), (0, 0, 1), l, .45, ('MossL', 'MossD'), .12, .3)
-    ground(m)
+    ground(m); fit(m, z=3)
 
 @K.prop
 def shroom_bit2(m):
@@ -225,7 +230,7 @@ def shroom_o2(m):
     skirt(m, (-.25, 0, 4.6), (0, 0, 0), 1.8, 3.3, 1.2, 7, ('Spot', 'RedD'), .5)
     shroom(m, (3.4, 2.1, 0), 2.5, 1.85, 1.6, ('Red', 'RedL', 'RedD'), (-6, 12), 7, 5, warts=3, spot=('GlowWarm', .3, .45), gill=('Spot', 'RedD'), seed=2, stemn=2, pleats=4)
     for a in (60, 150, 215, 320): d = A(math.cos(math.radians(a)), math.sin(math.radians(a)) * .85, 0); rope(m, [d * 1.8 + A(.6, 0, 1.0), d * 3.0 + A(.6, 0, .6), d * 4.1 + A(.6, 0, -.1)], [.9, .65, .35], tone('Root', 'Moss', 'RootD'), 2, 4, ends=(False, False))
-    ground(m)
+    ground(m); fit(m, 11, 9)
 
 @K.prop
 def shroom_r(m):
@@ -256,9 +261,9 @@ def shroom_s(m):
 @K.prop
 def shroom_gate(m):
     """Два исполина кланяются друг другу. Ножки стоят снаружи проёма, шеи гнутся над ним, шляпки сходятся на z = 25, в ложбине между ними раскрылся цветок света."""
-    stem(m, [(38.9, 0, -.3), (39.8, 0, 7), (39.8, 0, 15), (38.7, 0, 22), (32.4, 0, 30.5), (21, 0, 35)], [6, 4.6, 4.0, 3.8, 3.8, 4.4], 8, 9, twist=1)
+    stem(m, [(38.9, 0, -.3), (39.8, 0, 7), (39.8, 0, 15), (38.9, 0, 22), (32.9, 0, 30.7), (21, 0, 35)], [6, 4.6, 4.0, 3.8, 3.8, 4.4], 8, 9, twist=1)
     a = cap(m, (18.6, 0, 33.4), 24.3, 11.0, ('Vio', 'VioL', 'GlowPink'), (0, -20, 0), DOME, 18, (5, .04), hole=.2, sag=.13, pleats=13, sy=.62, seed=1, crown=3, stripe='VioD')
-    stem(m, [(-38.9, 0, -.3), (-40, 0, 6), (-39.8, 0, 14), (-38.2, 0, 21), (-32.4, 0, 27.8), (-22, 0, 30.5)], [6.0, 4.2, 3.6, 3.4, 3.4, 4.0], 8, 9, twist=2)
+    stem(m, [(-38.9, 0, -.3), (-40, 0, 6), (-39.8, 0, 14), (-38.4, 0, 21), (-33.0, 0, 28.2), (-22, 0, 30.8)], [6.0, 4.2, 3.6, 3.4, 3.4, 4.0], 8, 9, twist=2)
     b = cap(m, (-21.6, 0, 30.4), 19, 10.4, ('Pink', 'PinkL', 'GlowPink'), (0, 14, 0), DOME, 16, (4, .04), hole=.2, sag=.13, pleats=11, sy=.66, seed=3, crown=3)
     for on, k, W in ((a, 1.0, ((.3, 90, 3.6), (.32, 270, 3.6), (.28, 48, 2.8), (.3, 312, 2.8), (.3, 135, 2.9), (.26, 226, 2.9), (.64, 80, 2.9), (.6, 265, 3.0))), (b, .85, ((.3, 80, 3.6), (.3, 282, 3.6), (.3, 130, 3.0), (.28, 232, 3.0), (.66, 100, 2.9), (.62, 255, 2.9), (.92, 150, 3.2)))):
         for t, g, r in W: p, n = on(t, g); wart(m, p, n, r * k, r * k * .5, 'Spot')
@@ -273,7 +278,8 @@ def shroom_gate(m):
     for s in (1, -1):
         for a0, l in ((62, 10), (118, 8.5), (242, 8.5), (298, 10)): d = A(math.cos(math.radians(a0)) * .55, math.sin(math.radians(a0)), 0); o = A(39.2 * s, 0, 0); rope(m, [o + d * 3 + A(0, 0, 3.6), o + d * l * .65 + A(0, 0, 1.8), o + d * l * 1.2], [2.4, 1.5, .8], tone('Root', 'MossL', 'RootD', .45), 2, 5, ends=(False, False))
         fern(m, (40.6 * s, 8.6, 0), 90 + 50 * s, 13, 1.0, n=14, leaves=0, core='GlowPink'); shroom(m, (36.4 * s, 9.0, 0), 6.4, 3.4, 3.0, ('Blue', 'BlueL', 'BlueD') if s > 0 else ('Vio', 'VioL', 'VioD'), (-10, 4 * s), 8, 6, warts=3, stemn=2, pleats=5); mini(m, (37 * s, -9.4, 0), 4.2, 3.0, ('Pink', 'PinkL') if s < 0 else ('Blue', 'BlueL'), (8, 0), 7)
-    ground(m)
+    ground(m); top = max(t[1][:, 2].max() for t in m.t)
+    for t in m.t: t[1] = np.stack([t[1][:, 0] * 1.001, t[1][:, 1], np.where(t[1][:, 2] > 24, 24 + (t[1][:, 2] - 24) * 22 / (top - 24), t[1][:, 2])], 1)  # высота ровно 46, проём 64 x 24 не тронут
 
 @K.prop
 def shroom_big(m):

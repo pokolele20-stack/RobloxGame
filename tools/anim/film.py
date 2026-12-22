@@ -1,18 +1,28 @@
 """Видео анимаций зверей без Studio: код игры (src/client/Beast.luau) исполняется здесь же, кадры рисует Chromium.
 Запуск: WEB=<папка с node_modules/three> python3 tools/anim/film.py <сцена> id [id ...]   -> out/anim/<id>_<сцена>.mp4 и .jpg (раскадровка)
-Сцены: show (покой с жестами, бег, поворот, прыжок, приземление, радость), run (бег крупно), idle (12 секунд покоя)."""
+Сцены: show (покой с жестами, бег, поворот, прыжок, приземление, радость), run (бег крупно), idle (12 секунд покоя).
+Сцена check ничего не рисует, а считает по той же сцене show, на сколько процентов роста сетка уходит в землю в каждом состоянии; без id проверяет всех зверей."""
 import sys, json, pathlib, subprocess, os
-root = pathlib.Path(__file__).resolve().parents[2]; scene, ids = sys.argv[1], sys.argv[2:]; out = root / 'out/anim'; out.mkdir(parents=True, exist_ok=True)
+root = pathlib.Path(__file__).resolve().parents[2]; scene, ids = sys.argv[1], sys.argv[2:] or sorted(f.name.split('.')[0] for f in (root / 'out/models').glob('*.skin.json') if not f.name.startswith('kit_')); out = root / 'out/anim'; out.mkdir(parents=True, exist_ok=True)
 def lua(v): return '{' + ','.join((f'["{k}"]=' + lua(x)) for k, x in v.items()) + '}' if isinstance(v, dict) else '{' + ','.join(map(lua, v)) + '}' if isinstance(v, list) else json.dumps(v)
 TIMELINE = {  # настроение, секунд, жест
  'show': [('idle', 2.4, 'roar'), ('run', 3.2, ''), ('air', .7, ''), ('run', 1.0, ''), ('idle', 2.6, 'stretch'), ('joy', 2.0, '')],
- 'run': [('idle', .3, ''), ('run', 2.7, '')], 'idle': [('idle', 12, '')]}[scene]
+ 'run': [('idle', .3, ''), ('run', 2.7, '')], 'idle': [('idle', 12, '')]}[scene.replace('check', 'show')]
+def sink(i, d, order, rows):
+    import numpy as np
+    g = json.loads((root / f'out/models/{i}.skin.json').read_text()); names = list(g['bones']); at = [order.index(n) for n in names]; P, B, W = [np.concatenate([np.array(m[k]).reshape(-1, c) for m in g['meshes'].values()]) for k, c in (('p', 3), ('b', 4), ('w', 4))]
+    home = np.array([g['bones'][n] for n in names]); low = {}; W = W / W.sum(1, keepdims=True); keep = P[:, 1] < d['size'][1] * .75; P, B, W = P[keep], B[keep].astype(int), W[keep]
+    for n, (mood, _, w) in enumerate(rows):
+        if n % 3 or mood == 'air': continue
+        T = np.array([[float(v) for v in b.split(',')] for b in w.split(';')])[at]; R, T = T[:, 3:].reshape(-1, 3, 3), T[:, :3]
+        y = (((R[B, 1] * (P[:, None] - home[B])).sum(-1) + T[B, 1]) * W).sum(-1); v = y.argmin(); low[mood] = min(low.get(mood, (9, '')), (y[v] / d['size'][1] * 100, names[B[v][W[v].argmax()]]))
+    print(f'{i:20}', ' '.join(f'{m} {a:6.1f}% {b:8}' for m, (a, b) in low.items()), flush=True)
 beast = (root / 'src/client/Beast.luau').read_text().replace('local Rig = require(script.Parent.Rig)', 'local Rig = {}').replace('--!strict', '')
 beast = beast[:beast.rindex('return Beast')]
 procs = []
 for i in ids:
     d = json.loads((root / f'assets/models/{i}.json').read_text()); d['order'] = list(d['nodes'])
-    keep = {k: d.get(k) for k in ('id', 'size', 'core', 'gait', 'nodes', 'order') if d.get(k)}
+    keep = {k: d.get(k) for k in ('id', 'size', 'core', 'gait', 'feet', 'low', 'nodes', 'order') if d.get(k)}
     code = (root / 'tools/anim/math.luau').read_text() + 'math.randomseed(7)\nlocal Beast\ndo\n' + beast.replace('local Beast = {}', 'Beast = {}') + '\nend\n' + f'local D, LINE = {lua(keep)}, {lua([list(x) for x in TIMELINE])}\n' + '''
 local rig = makeRig(D, (D.core or D.size)[2])
 local x, yaw, y, vy, T, worst = 0, 0, 0, 0, 0, 0
@@ -49,6 +59,7 @@ end
         if n in order: return
         p = d['nodes'][n].get('parent'); p and add(p); order.append(n)
     for n in d['order']: add(n)
+    if scene == 'check': sink(i, d, order, rows); continue
     (out / f'{i}_{scene}.json').write_text(json.dumps({'id': i, 'k': 1, 'size': d['size'], 'core': d.get('core'), 'names': order, 'colors': d['slots'], 'frames': [[m, int(e), [[float(v) for v in b.split(',')] for b in w.split(';')]] for m, e, w in rows]}))
     procs.append(subprocess.Popen(['node', str(root / 'tools/anim/film.mjs'), i, scene]))
 for p in procs: p.wait()
