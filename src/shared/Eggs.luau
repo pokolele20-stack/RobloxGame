@@ -17,6 +17,9 @@ local LOOK = {
 	{ "egg_space", "Space Egg", "Космическое яйцо", "2E2A7A", "FF6BF2" },
 }
 
+-- Секретный зверь прячется в яйцах этих миров.
+local SECRET: { [number]: string } = { [5] = "celestial_qilin", [6] = "celestial_qilin", [7] = "void_tarasque", [8] = "void_tarasque" }
+
 local eggs: { [string]: Egg } = {}
 local order: { string } = {}
 
@@ -26,8 +29,12 @@ for zone, look in LOOK do
 		local pet = PetData.pets[petId]
 		if pet.zone == zone then
 			local r = PetData.RARITY[pet.rarity]
-			table.insert(tiers, { name = r.id, weight = r.weight, lucky = pet.rarity >= 3, items = { { id = petId, weight = 1 } } })
+			table.insert(tiers, { name = r.id, rarity = pet.rarity, weight = r.weight, lucky = pet.rarity >= 3, items = { { id = petId, weight = 1 } } })
 		end
+	end
+	local secret = SECRET[zone]
+	if secret then
+		table.insert(tiers, { name = "secret", rarity = 5, weight = PetData.RARITY[5].weight, lucky = true, items = { { id = secret, weight = 1 } } })
 	end
 	eggs[look[1]] = { id = look[1], zone = zone, seconds = HATCH[zone], en = look[2], ru = look[3], shell = look[4], spot = look[5], tiers = tiers }
 	table.insert(order, look[1])
@@ -36,10 +43,10 @@ end
 eggs.egg_yeti = {
 	id = "egg_yeti", zone = 0, seconds = 900, en = "Yeti Egg", ru = "Яйцо йети", shell = "F2FAFF", spot = "2E5A9A",
 	tiers = {
-		{ name = "rare", weight = 60, items = { { id = "penguin", weight = 1 } } },
-		{ name = "epic", weight = 30, items = { { id = "cotton_capy", weight = 1 } } },
-		{ name = "legendary", weight = 9, lucky = true, items = { { id = "candy_mammoth", weight = 1 } } },
-		{ name = "secret", weight = 1, lucky = true, items = { { id = "baby_yeti", weight = 1 } } },
+		{ name = "rare", rarity = 2, weight = 60, items = { { id = "dune_secretary", weight = 1 } } },
+		{ name = "epic", rarity = 3, weight = 30, items = { { id = "candy_hippocampus", weight = 1 } } },
+		{ name = "legendary", rarity = 4, weight = 9, lucky = true, items = { { id = "candy_kraken", weight = 1 } } },
+		{ name = "secret", rarity = 5, weight = 1, lucky = true, items = { { id = "yeti_king", weight = 1 } } },
 	},
 }
 table.insert(order, "egg_yeti")
@@ -64,28 +71,36 @@ function M.odds(egg: Egg, luck: number): { { id: string, chance: number } }
 	return out
 end
 
--- a и b — случайные числа 0..1: вид и мутация.
-function M.roll(egg: Egg, luck: number, a: number, b: number): (string, string)
-	local odds = M.odds(egg, luck)
-	local species = odds[1].id
-	local acc = 0
-	for _, row in odds do
-		acc += row.chance / 100
-		if a < acc then
-			species = row.id
-			break
-		end
-	end
-	local MUT = PetData.MUTATION
-	local mutation = "normal"
+-- Мутация по случайному числу 0..1. boost: во сколько раз чаще (северное сияние).
+function M.mutation(b: number, boost: number): string
 	local edge = 0
 	for _, id in { "rainbow", "gold", "ice" } do
-		edge += MUT[id].chance * luck
+		edge += PetData.MUTATION[id].chance * boost
 		if b < edge then
-			mutation = id
-			break
+			return id
 		end
 	end
-	return species, mutation
+	return "normal"
+end
+
+-- a — случайное число 0..1. least: редкость не ниже этой (счётчик удачи).
+function M.species(egg: Egg, luck: number, a: number, least: number?): string
+	local total = 0
+	local pick = {}
+	for _, tier in egg.tiers do
+		if tier.rarity >= (least or 0) then
+			local w = tier.weight * (if tier.lucky then luck else 1)
+			total += w
+			table.insert(pick, { id = tier.items[1].id, w = w })
+		end
+	end
+	local at = a * total
+	for _, row in pick do
+		at -= row.w
+		if at < 0 then
+			return row.id
+		end
+	end
+	return pick[1].id
 end
 return M

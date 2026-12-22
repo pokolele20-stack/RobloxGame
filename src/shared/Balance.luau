@@ -6,8 +6,8 @@ local PetData = require(script.Parent.PetData)
 local B = {}
 
 -- Скорость ------------------------------------------------------------------
-B.LEAD_START = 110 -- на сколько studs йети позади на старте
-B.LEAD_MAX = 150
+B.LEAD_START = 130 -- на сколько studs йети позади на старте
+B.LEAD_MAX = 160
 B.TRACK_HALF = 27 -- половина ширины трассы
 B.RUN_TRAIN = 4 -- в заезде тренировка идёт в 4 раза быстрее
 B.PASSIVE = 1
@@ -20,9 +20,17 @@ function B.cruise(speed: number, runners: number): number
 	return (64 + 12.2 * math.log10(1 + speed / 40)) * (1 + 0.006 * runners)
 end
 
--- Скорость йети на расстоянии d.
+-- Скорость хранителя на расстоянии d: { расстояние, скорость }, между точками прямая.
+-- Подобрана так, чтобы каждый следующий мир требовал примерно в 20 раз больше накопленной «Скорости».
+local PACE = { { 0, 58 }, { 2000, 97 }, { 5000, 127 }, { 9000, 150 }, { 13500, 176 }, { 18500, 209 }, { 24000, 247 }, { 30000, 286 }, { 60000, 460 } }
 function B.yetiPace(d: number): number
-	return 60 + d * 0.0125
+	for i = 2, #PACE do
+		local a, b = PACE[i - 1], PACE[i]
+		if d < b[1] or i == #PACE then
+			return a[2] + (d - a[1]) / (b[1] - a[1]) * (b[2] - a[2])
+		end
+	end
+	return 0
 end
 
 -- Дорожки: множитель тренировки и цена.
@@ -37,15 +45,51 @@ B.treadmills = {
 	{ id = 8, mult = 128, cost = 2e10, color = "2A2466", glow = "FF6BF2" },
 }
 
--- Улучшения саней за монеты.
+-- Улучшения за монеты.
 B.upgrades = {
 	runners = { max = 25, base = 60, growth = 1.9 },
-	bumper = { max = 4, base = 500, growth = 14 },
 	magnet = { max = 10, base = 120, growth = 3.2 },
 	nitro = { max = 10, base = 150, growth = 3.4 },
-	basket = { max = 4, base = 900, growth = 16 },
 } :: { [string]: { max: number, base: number, growth: number } }
-B.UPGRADE_ORDER = { "runners", "bumper", "magnet", "nitro", "basket" }
+B.UPGRADE_ORDER = { "runners", "magnet", "nitro" }
+
+-- Сани. Характеристики даёт лучшая купленная модель (tier), вид выбирается отдельно.
+-- speed: прибавка к скорости, shields: сколько ударов держит, basket: сколько яиц увозит.
+export type Sled = { id: string, en: string, ru: string, tier: number, cost: number?, zone: number, speed: number, shields: number, basket: number, magnet: number, nitro: number, coins: number, tufts: number?, album: boolean?, pass: string? }
+local function sled(id: string, en: string, ru: string, tier: number, cost: number?, zone: number, speed: number, shields: number, basket: number, magnet: number?, nitro: number?, coins: number?): Sled
+	return { id = id, en = en, ru = ru, tier = tier, cost = cost, zone = zone, speed = speed, shields = shields, basket = basket, magnet = magnet or 0, nitro = nitro or 0, coins = coins or 0 }
+end
+B.sledList = {
+	sled("sled_start", "Old Sled", "Санки", 1, 0, 1, 0, 0, 1),
+	sled("sled_husky", "Musher Sled", "Нарты каюра", 2, 250, 1, 0.02, 0, 2),
+	sled("sled_moss", "Forest Canoe", "Лесной чёлн", 3, 6000, 2, 0.04, 1, 2),
+	sled("sled_crystal", "Crystal Carriage", "Хрустальная карета", 4, 120000, 3, 0.06, 1, 3, 3),
+	sled("sled_sun", "Sun Barge", "Ладья солнца", 5, 2e6, 4, 0.08, 1, 3, 3, 0.4),
+	sled("sled_candy", "Gingerbread Sled", "Карамельные сани", 6, 3e7, 5, 0.1, 2, 3, 3, 0.4, 0.15),
+	sled("sled_lava", "Lava Crawler", "Лавовый вездеход", 7, 5e8, 6, 0.12, 2, 4, 4, 0.8, 0.15),
+	sled("sled_shroom", "Mushroom House", "Грибной дом", 8, 8e9, 7, 0.14, 2, 5, 5, 0.8, 0.25),
+	sled("sled_comet", "Comet", "Комета", 9, 1.5e11, 8, 0.17, 3, 6, 7, 1.2, 0.4),
+	sled("sled_yeti", "Yeti Throne", "Трон йети", 0, nil, 1, 0, 0, 0),
+	sled("sled_aurora", "Northern Lights", "Северное сияние", 0, nil, 1, 0, 0, 0),
+	sled("sled_drakkar", "Drakkar", "Драккар", 0, nil, 1, 0, 0, 0),
+}
+B.sleds = {} :: { [string]: Sled }
+for _, row in B.sledList do
+	B.sleds[row.id] = row
+end
+B.sleds.sled_yeti.tufts = 5
+B.sleds.sled_aurora.album = true
+B.sleds.sled_drakkar.pass = "Drakkar"
+
+function B.bestSled(owned: { [string]: boolean }): Sled
+	local best = B.sledList[1]
+	for _, row in B.sledList do
+		if owned[row.id] and row.tier > best.tier then
+			best = row
+		end
+	end
+	return best
+end
 
 function B.upgradeCost(id: string, level: number): number
 	local u = B.upgrades[id]
@@ -54,7 +98,7 @@ end
 
 -- Перерождение.
 function B.rebirthNeed(rebirths: number): number
-	return math.floor(4000 * 7 ^ rebirths)
+	return math.floor(30000 * 6 ^ rebirths)
 end
 function B.rebirthMult(rebirths: number): number
 	return 1 + 0.3 * rebirths
@@ -75,10 +119,23 @@ B.PET_CAP = 150
 B.PET_CAP_PASS = 400
 B.FUSE_COUNT = 4
 
-function B.teamPower(team: { { s: string, m: string } }): number
-	local sum = 0
+-- Счётчик удачи: не позже этого яйца выйдет зверь такой редкости.
+B.PITY = { { rarity = 4, every = 80 }, { rarity = 3, every = 15 }, { rarity = 2, every = 4 } }
+B.TREAT_XP = 900
+
+function B.teamPower(team: { { s: string, m: string, x: number? } }): number
+	local sum, top, bonds = 0, 1, {}
 	for _, pet in team do
-		sum += PetData.power(pet.s, pet.m)
+		local power = PetData.power(pet.s, pet.m, pet.x)
+		if PetData.pets[pet.s].bond then
+			table.insert(bonds, power)
+		else
+			sum += power
+			top = math.max(top, power)
+		end
+	end
+	for _, power in bonds do
+		sum += math.max(power, top)
 	end
 	return math.max(1, sum)
 end
@@ -96,21 +153,22 @@ function B.distanceCoins(d: number): number
 		if d <= z.start then
 			break
 		end
-		total += (math.min(d, stop) - z.start) / 10 * z.coin
+		total += (math.min(d, stop) - z.start) / 25 * z.coin
 	end
 	return math.floor(total)
 end
 
 -- Параметры саней в заезде.
-export type RunStats = { speed: number, cruise: number, shields: number, magnet: number, nitro: number, basket: number }
-function B.runStats(speed: number, up: { [string]: number }): RunStats
+export type RunStats = { speed: number, cruise: number, shields: number, magnet: number, nitro: number, basket: number, coins: number }
+function B.runStats(speed: number, up: { [string]: number }, ride: Sled): RunStats
 	return {
 		speed = speed,
-		cruise = B.cruise(speed, up.runners or 0),
-		shields = up.bumper or 0,
-		magnet = 5 + 1.6 * (up.magnet or 0),
-		nitro = 1.6 + 0.12 * (up.nitro or 0),
-		basket = 1 + (up.basket or 0),
+		cruise = B.cruise(speed, up.runners or 0) * (1 + ride.speed),
+		shields = ride.shields,
+		magnet = 5 + 1.6 * (up.magnet or 0) + ride.magnet,
+		nitro = 1.6 + 0.12 * (up.nitro or 0) + ride.nitro,
+		basket = ride.basket,
+		coins = ride.coins,
 	}
 end
 
@@ -132,5 +190,13 @@ B.gifts = {
 }
 
 B.POTION_SECONDS = 900
+
+-- Трасса, погода, дикие звери и товар торговца меняются вместе.
+B.WINDOW = 300
+-- Комбо близких проездов умножает монеты.
+B.COMBO_MAX = 3
+function B.comboMult(combo: number): number
+	return math.min(B.COMBO_MAX, 1 + combo * 0.1)
+end
 
 return B

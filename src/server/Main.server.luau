@@ -29,11 +29,13 @@ require(LF.Codes).Init(Secrets.Codes)
 require(LF.DailyRewards).Init(Config.Daily)
 
 require(Game.Profile).Init()
+require(Game.Journey).Init()
 require(Game.DailyQuests).Init()
 require(Game.Pets).Init()
 require(Game.Runs).Init()
 require(Game.Progress).Init()
 require(Game.Events).Init()
+require(Game.Merchant).Init()
 require(Game.Store).Init()
 
 Receipts.Start()

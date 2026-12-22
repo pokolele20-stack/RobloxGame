@@ -11,21 +11,20 @@ local Assets = require(Shared:WaitForChild("Assets"))
 local Rig = require(script.Parent.Rig)
 local Make = require(script.Parent.Make)
 local Path = require(script.Parent.Path)
+local Env = require(script.Parent.Env)
+local Fx = require(script.Parent.Fx)
+local Ui = require(script.Parent.Ui)
 
 local TV = {}
 local SEG = 20
 local AHEAD, BEHIND = 5, 1
 local HALF = Balance.TRACK_HALF
 
-type View = { item: Track.Item, node: any, rig: Rig.Rig?, model: Model?, kind: string, x: number?, faded: boolean? }
+type View = { item: Track.Item, node: any, rig: Rig.Rig?, model: Model?, kind: string, faded: boolean?, jet: ParticleEmitter?, beam: BasePart?, landed: boolean?, kick: number? }
 type Chunk = { folder: Folder, items: { View }, index: number }
 local chunks: { [number]: Chunk } = {}
 local views: { [number]: View } = {}
 local seedNow: number, introNow = 0, false
-
--- Высота моделей в studs. Чего нет в списке, ставится в исходном размере.
-local HEIGHT: { [string]: number } = { rock_big = 11, rock = 6 }
-local MODEL: { [string]: string } = { rock_big = "rock" }
 
 local function studs(part: BasePart, tint: Color3)
 	if Assets.studs == "" then
@@ -40,6 +39,22 @@ local function studs(part: BasePart, tint: Color3)
 	t.Parent = part
 end
 TV.studs = studs
+
+-- Подарок на дороге: светящийся шар со знаком.
+local ORB = { rage = { "FF5C3D", "bolt" }, shield = { "4FA8FF", "check" }, magnet = { "FFD93D", "coin" } }
+function TV.orb(at: CFrame, what: string, parent: Instance): BasePart
+	local look = ORB[what]
+	local color = Color3.fromHex(look[1])
+	local ball = Make.part(Vector3.one * 7, at * CFrame.new(0, 2.5, 0), color, parent, Enum.Material.Glass, Enum.PartType.Ball)
+	ball.Transparency = 0.35
+	ball.CastShadow = false
+	local core = Make.part(Vector3.one * 4.4, ball.CFrame, color, ball, Enum.Material.Neon, Enum.PartType.Ball)
+	core.Transparency = 0.2
+	Make.emitter(ball, { color = color, color2 = Color3.new(1, 1, 1), size = 1.8, life = 0.9, speed = 9, rate = 22 })
+	local g = Ui.new("BillboardGui", { Size = UDim2.fromScale(5.4, 5.4), LightInfluence = 0, MaxDistance = 500 }, ball)
+	Ui.icon(g, look[2], UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1))
+	return ball
+end
 
 local function build(index: number): Chunk
 	local folder = Instance.new("Folder")
@@ -74,26 +89,56 @@ local function build(index: number): Chunk
 			Make.part(Vector3.new(150, 6, SEG + 3), at * CFrame.new(side * (HALF + 78), -5.4, 0), if even then z.side else z.side:Lerp(z.ground, 0.12), folder).CastShadow = false
 		end
 	end
-	-- Декор: ближний ряд плотный, дальний крупнее.
-	for i = 1, 9 do
+	-- Вал вдоль дороги, у пропасти его нет.
+	for i = 0, Track.CHUNK / SEG - 1 do
+		local mid = from + (i + 0.5) * SEG
 		for side = -1, 1, 2 do
-			if rand() < 0.86 then
-				local id = z.scenery[1 + math.floor(rand() * #z.scenery)]
-				local far = i % 3 == 0
-				local x = side * (HALF + (if far then 62 + rand() * 45 else 13 + rand() * 26))
-				local d = from + (i - rand()) * Track.CHUNK / 9
-				local grow = (if far then 1.9 else 1) * (0.85 + rand() * 0.45)
-				local model = MODEL[id] or id
-				local source = (ReplicatedStorage:WaitForChild("Models")):FindFirstChild(model)
-				local base = HEIGHT[id] or (if source then (source:GetAttribute("Size") :: Vector3).Y else 8)
-				Rig.static(model, base * grow, Path.frame(d, x, -2.6) * CFrame.Angles(0, rand() * 6.28, 0), nil, folder)
-			end
+			Rig.static(z.id .. "_side", nil, Path.frame(mid, side * (HALF + 9.5), -2.4) * CFrame.Angles(0, if side < 0 then 0 else math.pi, 0), nil, folder)
 		end
 	end
-	-- Ворота на границе зоны.
+	-- Декор: у дороги крупное и мелочь, вдали то же самое вдвое больше.
+	local KINDS = { "a", "b", "a", "c", "b" }
+	for i = 1, 9 do
+		for side = -1, 1, 2 do
+			local far = i % 3 == 0
+			local d = from + (i - rand()) * Track.CHUNK / 9
+			local x = side * (HALF + (if far then 66 + rand() * 50 else 20 + rand() * 26))
+			local id = z.id .. "_" .. KINDS[1 + math.floor(rand() * #KINDS)]
+			local at = Path.frame(d, x, -2.6) * CFrame.Angles(0, rand() * 6.28, 0)
+			Rig.static(id, Rig.tall(id) * (if far then 1.9 else 1) * (0.8 + rand() * 0.45), at, nil, folder)
+		end
+	end
+	for i = 1, 14 do
+		local side = if i % 2 == 0 then 1 else -1
+		local id = z.id .. (if rand() < 0.5 then "_bit1" else "_bit2")
+		Rig.static(id, Rig.tall(id) * (0.8 + rand() * 0.7), Path.frame(from + rand() * Track.CHUNK, side * (HALF + 15 + rand() * 40), -2.5) * CFrame.Angles(0, rand() * 6.28, 0), nil, folder)
+	end
+	-- Ориентир на горизонте: по одному на 600 studs, то слева, то справа.
+	if index % 3 == 1 then
+		local side = if index % 2 == 0 then 1 else -1
+		Rig.static(z.id .. "_big", nil, Path.frame(from + 100, side * (HALF + 190 + rand() * 60), -8) * CFrame.Angles(0, side * -0.5, 0), nil, folder)
+	end
+	-- Ворота на границе мира.
 	for zi, zone in Zones.list do
 		if zi > 1 and zone.start >= from and zone.start < from + Track.CHUNK then
-			Rig.static("gate_arch", 34, Path.frame(zone.start, 0, -1), { Main = zone.edge:ToHex(), Second = zone.side:ToHex() }, folder)
+			Rig.static(zone.id .. "_gate", nil, Path.frame(zone.start, 0, -1), nil, folder)
+		end
+	end
+	-- Флаги рекордов: чужие обычные, свой золотой.
+	if not introNow then
+		for _, player in Env.players() do
+			local best = (player:GetAttribute("Best") :: number?) or 0
+			if best > 200 and best >= from and best < from + Track.CHUNK then
+				local mine = player == Env.player
+				for side = -1, 1, 2 do
+					local at = Path.frame(best, side * (HALF + 1.5), 1)
+					Rig.static(if mine then "flag_gold" else "flag", nil, at, nil, folder)
+					local anchor = Make.anchor(at * CFrame.new(0, 14, 0), folder)
+					local g = Ui.new("BillboardGui", { Size = UDim2.fromScale(16, 3.4), MaxDistance = 260, LightInfluence = 0 }, anchor)
+					local label = Ui.text(g, player.DisplayName, UDim2.new(), UDim2.fromScale(1, 1), 24, { color = Color3.fromHex(if mine then "FFE04A" else "FFFFFF") })
+					label.TextScaled = true
+				end
+			end
 		end
 	end
 
@@ -105,26 +150,38 @@ local function build(index: number): Chunk
 			view.rig = Rig.new("coin", 3.4)
 		elseif item.kind == "egg" then
 			local egg = Eggs.eggs[Eggs.forZone(item.zone)]
-			view.rig = Rig.new("egg", 6, { Main = egg.shell, Accent = egg.spot })
+			view.rig = Rig.new(egg.id)
 			local beam = Make.part(Vector3.new(90, 3.4, 3.4), at * CFrame.new(0, 42, 0) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromHex(egg.spot), folder, Enum.Material.Neon, Enum.PartType.Cylinder)
 			beam.Transparency = 0.72
 			beam.CastShadow = false
 			view.node = beam
 			Make.emitter(beam, { color = Color3.fromHex(egg.shell), size = 1.6, life = 1.4, speed = 3, rate = 14 })
 		elseif item.kind == "block" then
-			local id = item.model :: string
-			view.model = Rig.static(MODEL[id] or id, HEIGHT[id], at * CFrame.new(0, -0.4, 0) * CFrame.Angles(0, (item.id % 7) * 0.9, 0), nil, folder)
+			local id = z.id .. "_" .. (item.model :: string)
+			view.model = Rig.static(id, math.min(9, Rig.tall(id)), at * CFrame.new(0, -0.3, 0) * CFrame.Angles(0, (item.id % 5 - 2) * 0.22, 0), nil, folder)
 		elseif item.kind == "roller" then
-			view.rig = Rig.new(MODEL[item.model :: string] or item.model :: string, 10)
-			view.x = 0
+			view.rig = Rig.new(z.id .. "_r")
+		elseif item.kind == "swing" then
+			view.rig = Rig.new(z.id .. "_s")
+			view.beam = Make.part(Vector3.new(0.5, 0.5, 1), at, Color3.fromHex("5A3020"), folder)
+		elseif item.kind == "drop" then
+			view.rig = Rig.new(z.id .. "_s")
+			-- Метка: сюда упадёт.
+			local mark = Make.part(Vector3.new(0.4, 13, 13), at * CFrame.new(0, 0.3, 0) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromHex("FF3D4F"), folder, Enum.Material.Neon, Enum.PartType.Cylinder)
+			mark.CastShadow = false
+			view.beam = mark
+		elseif item.kind == "pulse" then
+			view.model = Rig.static(z.id .. "_s", nil, at * CFrame.new(0, -0.3, 0), nil, folder)
+			local jet = Make.part(Vector3.new(24, 7, 7), at * CFrame.new(0, 12, 0) * CFrame.Angles(0, 0, math.pi / 2), z.edge, folder, Enum.Material.Neon, Enum.PartType.Cylinder)
+			jet.CastShadow = false
+			view.beam = jet
+			view.jet = Make.emitter(Make.anchor(at * CFrame.new(0, 3, 0), folder), { color = z.edge:Lerp(Color3.new(1, 1, 1), 0.4), color2 = z.edge, size = 5, life = 0.6, speed = 46, spread = 9, rate = 70, glow = 1 })
+		elseif item.kind == "mud" or item.kind == "bounce" then
+			view.model = Rig.static(z.id .. "_s", nil, at * CFrame.new(0, 0.05, 0) * CFrame.Angles(0, item.id % 6, 0), nil, folder)
+		elseif item.kind == "power" or item.kind == "rage" then
+			view.node = TV.orb(at, if item.kind == "rage" then "rage" else item.model :: string, folder)
 		elseif item.kind == "boost" then
-			local pad = Make.part(Vector3.new(12, 0.6, 16), at * CFrame.new(0, 0.2, 0), Color3.fromHex("1B4DFF"), folder)
-			view.node = pad
-			for k = -1, 1 do
-				for side = -1, 1, 2 do
-					Make.part(Vector3.new(6.4, 0.5, 1.7), at * CFrame.new(side * 2.4, 0.5, k * 4.6 + 1) * CFrame.Angles(0, -side * 0.7, 0), Color3.fromHex("5CFFF2"), pad, Enum.Material.Neon)
-				end
-			end
+			view.model = Rig.static("boost", nil, at, nil, folder)
 		elseif item.kind == "ramp" then
 			-- Клин поднимается по ходу движения.
 			local ramp = Make.wedge(Vector3.new(HALF * 2, 6, 18), at * CFrame.new(0, 2.8, -6) * CFrame.Angles(0, math.pi, 0), z.edge, folder)
@@ -184,11 +241,14 @@ function TV.take(id: number): CFrame?
 		return nil
 	end
 	local at = if view.rig then view.rig:node("Body") elseif view.model then view.model:GetPivot() elseif view.node then view.node.CFrame else nil
-	if view.kind == "coin" or view.kind == "egg" or view.kind == "block" or view.kind == "roller" then
+	if view.kind == "bounce" then
+		view.kick = os.clock()
+	elseif view.kind ~= "boost" and view.kind ~= "ramp" and view.kind ~= "mud" and view.kind ~= "pulse" then
 		drop(view)
-		if view.kind == "egg" and view.node then
-			view.node:Destroy()
+		for _, extra in { view.node, view.beam } do
+			extra:Destroy()
 		end
+		view.node, view.beam = nil, nil
 	end
 	return at
 end
@@ -224,15 +284,50 @@ function TV.update(d: number, t: number)
 						end
 					end
 				end
-				if rig then
+				if view.kind == "pulse" and view.jet and view.beam then
+					local on = Sim.pulseOn(item, t)
+					local soon = not on and Sim.pulseOn(item, t + 0.45)
+					view.jet.Enabled = on or soon
+					view.jet.Rate = if on then 70 else 16
+					view.beam.Transparency = if on then 0.25 + 0.15 * math.sin(t * 40) else 1
+				elseif rig then
 					if view.kind == "coin" then
 						rig:place(Path.frame(item.d, item.x, item.y + 0.4 * math.sin(t * 3 + item.d)) * CFrame.Angles(0, t * 3.4 + item.d * 0.05, 0))
 					elseif view.kind == "egg" then
 						rig:place(Path.frame(item.d, item.x, item.y + 1 + math.sin(t * 2.4)) * CFrame.Angles(0.12 * math.sin(t * 5), t * 1.8, 0))
+					elseif view.kind == "drop" then
+						-- Падает, когда до саней остаётся секунда пути.
+						local high = math.max(0, (item.d - d - 85) * 1.6)
+						rig:place(Path.frame(item.d, item.x, math.min(high, 260) - 0.3))
+						local mark = view.beam
+						if mark then
+							mark.Transparency = if high > 0 then 0.35 + 0.3 * math.sin(t * 16) else 1
+						end
+						if high <= 0 and not view.landed then
+							view.landed = true
+							local at = Path.frame(item.d, item.x, 1)
+							Fx.burst(at, 22, { color = Color3.new(1, 1, 1), size = 6, life = 0.7, speed = 34, smoke = true })
+							Fx.shake(1.6)
+						end
+					elseif view.kind == "swing" then
+						-- Маятник на верёвке: висит на ветке над дорогой.
+						local top = Path.frame(item.d, 0, 40)
+						local x = Sim.itemX(item, t)
+						local at = Path.frame(item.d, x, 40 - math.sqrt(math.max(1, 34 * 34 - x * x)))
+						rig:place(at * CFrame.Angles(0, 0, x / 34))
+						if view.beam then
+							local hook = (at * CFrame.new(0, 6, 0)).Position
+							view.beam.Size = Vector3.new(0.5, 0.5, (top.Position - hook).Magnitude)
+							view.beam.CFrame = CFrame.lookAt((top.Position + hook) / 2, top.Position)
+						end
 					else
 						local x = Sim.itemX(item, t)
-						rig:place(Path.frame(item.d, x, 4.6) * CFrame.Angles(0, 0, -x / 5) * CFrame.new(0, -5, 0))
+						rig:place(Path.frame(item.d, x, 4.8) * CFrame.Angles(0, 0, -x / 5) * CFrame.new(0, -5, 0))
 					end
+				elseif view.kick and view.model then
+					-- Батут пружинит.
+					local u = os.clock() - view.kick
+					view.model:PivotTo(Path.frame(item.d, item.x, -1.6 * math.exp(-u * 5) * math.cos(u * 22)) * CFrame.Angles(0, item.id % 6, 0))
 				end
 			end
 		end

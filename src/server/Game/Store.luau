@@ -36,13 +36,30 @@ function Store.Init()
 		if not data then
 			return false
 		end
-		P.addPet(data, "thunder_wolf", "normal")
+		Pets.give(player, data, "storm_wolf", "normal")
 		Inventory.Add(player, "potion_speed", 3, { force = true })
 		Inventory.Add(player, "potion_coins", 3, { force = true })
 		P.equipBest(player, data)
 		P.changed(player)
 		return true
 	end)
+	Receipts.SetCustomGrant("PhoenixPack", function(player: Player): boolean
+		local data = P.get(player)
+		if not data then
+			return false
+		end
+		Pets.give(player, data, "phoenix", "normal")
+		Inventory.Add(player, "treat", 20, { force = true })
+		Inventory.Add(player, "potion_luck", 3, { force = true })
+		P.equipBest(player, data)
+		P.changed(player)
+		return true
+	end)
+	Receipts.SetCustomGrant("TrackReroll", function(player: Player): boolean
+		return Runs.reroll(player.DisplayName)
+	end)
+	Receipts.SetCustomGrant("Lasso", Runs.grantLasso)
+	Receipts.SetPromptCheck("Lasso", Runs.canLasso)
 	Receipts.SetCustomGrant("Potions", function(player: Player): boolean
 		return (Inventory.Add(player, "potion_speed", 3, { force = true })) and (Inventory.Add(player, "potion_coins", 3, { force = true }))
 	end)

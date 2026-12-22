@@ -12,6 +12,7 @@ export type Rig = {
 	id: string, model: Model, nodes: { Node }, index: { [string]: number }, scale: number, height: number, size: Vector3,
 	has: (Rig, string) -> boolean,
 	set: (Rig, string, number, number?, number?) -> (),
+	shift: (Rig, string, CFrame) -> (),
 	place: (Rig, CFrame) -> (),
 	node: (Rig, string) -> CFrame,
 	part: (Rig, string) -> BasePart?,
@@ -33,6 +34,19 @@ Rig.root = ROOT
 
 function Rig.exists(id: string): boolean
 	return Models:FindFirstChild(id) ~= nil
+end
+
+-- Рост зверя, при котором его наибольший размер (с поправкой на длину и ширину) равен reach: длинные и низкие не выходят великанами.
+function Rig.heightFor(id: string, reach: number): number
+	local source = Models:FindFirstChild(id)
+	local size = source and (source:GetAttribute("Core") or source:GetAttribute("Size")) :: Vector3?
+	return if size then reach * size.Y / math.max(size.Y, size.Z * 0.6, size.X * 0.75) else reach
+end
+
+-- Рост предмета, каким он вылеплен.
+function Rig.tall(id: string): number
+	local source = Models:FindFirstChild(id)
+	return if source then (source:GetAttribute("Size") :: Vector3).Y else 8
 end
 
 -- Запасная фигура, если модели ещё нет в сборке.
@@ -185,6 +199,14 @@ function Rig.set(self: Rig, name: string, x: number, y: number?, z: number?)
 	end
 end
 
+-- Сдвиг узла: полотно дорожки, качающийся предмет.
+function Rig.shift(self: Rig, name: string, by: CFrame)
+	local i = self.index[name]
+	if i then
+		self.nodes[i].rot = by
+	end
+end
+
 function Rig.place(self: Rig, root: CFrame)
 	local skin = self.skin
 	if skin then
@@ -259,6 +281,7 @@ function Rig.static(id: string, height: number?, at: CFrame, colors: { [string]:
 			part.CFrame = at * CFrame.new(rest.Position * scale) * rest.Rotation
 		end
 	end
+	model.WorldPivot = at
 	model.Parent = parent or ROOT
 	return model
 end

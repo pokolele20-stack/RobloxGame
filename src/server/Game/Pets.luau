@@ -13,6 +13,7 @@ local Inventory = require(LF.Inventory)
 local Shop = require(LF.Shop)
 local P = require(script.Parent.Profile)
 local Quests = require(script.Parent.DailyQuests)
+local Journey = require(script.Parent.Journey)
 
 local T = Net.T
 local Pets = {}
@@ -42,18 +43,87 @@ function Pets.fillNests(player: Player)
 	P.changed(player)
 end
 
+-- Новый зверь: на свободное место или вместо самого слабого, если он сильнее.
+function Pets.give(player: Player, data: P.Data, species: string, mutation: string): (string, boolean)
+	-- Места нет: самый слабый зверь вне упряжки уходит в лес и оставляет лакомство.
+	if P.petCount(data) >= cap(player) then
+		local weakest, low = nil, math.huge
+		for uid, pet in data.Pets do
+			local power = PetData.power(pet.s, pet.m, pet.x)
+			if power < low and not PetData.pets[pet.s].bond and not table.find(data.Team, uid) then
+				weakest, low = uid, power
+			end
+		end
+		if weakest then
+			data.Pets[weakest] = nil
+			Inventory.Add(player, "treat", 1, { force = true })
+		end
+	end
+	local uid, isNew = P.addPet(data, species, mutation)
+	if #data.Team < P.teamSlots(player, data) then
+		table.insert(data.Team, uid)
+	else
+		local weakest, low = nil, PetData.power(species, mutation)
+		for i, other in data.Team do
+			local pet = data.Pets[other]
+			local power = if pet then PetData.power(pet.s, pet.m, pet.x) else 0
+			if power < low and not (pet and PetData.pets[pet.s].bond) then
+				weakest, low = i, power
+			end
+		end
+		if weakest then
+			data.Team[weakest] = uid
+		end
+	end
+	return uid, isNew
+end
+
+-- Четыре зверя uids становятся одним с окрасом номер order. Уровень остаётся лучший.
+local function fuse(player: Player, data: P.Data, species: string, order: number, uids: { string }): any
+	local x = 0
+	for _, uid in uids do
+		x = math.max(x, data.Pets[uid].x)
+		data.Pets[uid] = nil
+		local at = table.find(data.Team, uid)
+		if at then
+			table.remove(data.Team, at)
+		end
+	end
+	local mutation = PetData.MUTATION_ORDER[order]
+	local uid, isNew = P.addPet(data, species, mutation, x)
+	if #data.Team < P.teamSlots(player, data) then
+		table.insert(data.Team, uid)
+	end
+	Quests.report(player, "fuse", 1)
+	return { uid = uid, s = species, m = mutation, new = isNew }
+end
+
 -- Открывает гнездо. Таймер уже проверен вызывающим.
 local function hatch(player: Player, data: P.Data, slot: number): any
 	local nest = data.Nests[slot]
 	local egg = Eggs.eggs[nest.egg]
-	local luck = P.luck(player, data)
-	local species, mutation = Eggs.roll(egg, luck, random:NextNumber(), random:NextNumber())
+	-- Счётчик удачи поднимает нижнюю планку редкости. Самое первое яйцо всегда редкое.
+	local least = if data.Hatched == 0 then 2 else 0
+	if egg.zone > 0 then
+		for i, row in Balance.PITY do
+			data.Pity[i] += 1
+			if data.Pity[i] >= row.every then
+				least = math.max(least, row.rarity)
+			end
+		end
+	end
+	local species = if data.Hatched == 0 then "snow_markhor" else Eggs.species(egg, P.luck(player, data), random:NextNumber(), least)
+	local mutation = if data.Hatched == 0 then "normal" else Eggs.mutation(random:NextNumber(), P.luck(player, data) * P.weather().mutation)
+	if egg.zone > 0 then
+		for i, row in Balance.PITY do
+			if PetData.pets[species].rarity >= row.rarity then
+				data.Pity[i] = 0
+			end
+		end
+	end
 	table.remove(data.Nests, slot)
 	data.Hatched += 1
-	local uid, isNew = P.addPet(data, species, mutation)
-	if #data.Team < P.teamSlots(player, data) then
-		table.insert(data.Team, uid)
-	end
+	local uid, isNew = Pets.give(player, data, species, mutation)
 	Quests.report(player, "hatch", 1)
 	Pets.fillNests(player)
 	if PetData.pets[species].rarity >= 4 or mutation == "gold" or mutation == "rainbow" then
@@ -87,6 +157,28 @@ end
 function Pets.Init()
 	Net.Push("Announce")
 	Net.Push("Hatched")
+	Journey.fill = Pets.fillNests
+	-- Лакомство: опыт выбранному зверю.
+	Net.Handle("Pets.Feed", {
+		rate = { burst = 10, perSecond = 5 },
+		args = { T.guid },
+		handler = function(player: Player, uid: string)
+			local data = P.get(player)
+			local pet = data and data.Pets[uid]
+			if not data or not pet then
+				return Net.fail("NotOwned")
+			end
+			if PetData.level(pet.x) >= PetData.MAX_LEVEL then
+				return Net.fail("Max")
+			end
+			if not Inventory.RemoveStack(player, "treat", 1) then
+				return Net.fail("NotEnough")
+			end
+			pet.x += Balance.TREAT_XP
+			P.changed(player)
+			return Net.ok({ level = PetData.level(pet.x) })
+		end,
+	})
 	Net.Handle("Nest.Open", {
 		rate = { burst = 6, perSecond = 3 },
 		args = { T.integer(1, 12) },
@@ -101,9 +193,6 @@ function Pets.Init()
 			end
 			if nest.at > os.time() then
 				return Net.fail("TooEarly")
-			end
-			if P.petCount(data) >= cap(player) then
-				return Net.fail("BagFull")
 			end
 			return Net.ok(hatch(player, data, slot))
 		end,
@@ -160,6 +249,41 @@ function Pets.Init()
 			return Net.ok()
 		end,
 	})
+	-- Сливает всё, что можно: по 4 одинаковых, начиная с обычных.
+	Net.Handle("Pets.FuseAll", {
+		rate = { burst = 2, perSecond = 0.5 },
+		args = {},
+		handler = function(player: Player)
+			local data = P.get(player)
+			if not data then
+				return Net.fail("NotReady")
+			end
+			local made = {}
+			for order = 1, #PetData.MUTATION_ORDER - 1 do
+				local groups: { [string]: { string } } = {}
+				for uid, pet in data.Pets do
+					if pet.m == PetData.MUTATION_ORDER[order] then
+						groups[pet.s] = groups[pet.s] or {}
+						table.insert(groups[pet.s], uid)
+					end
+				end
+				for species, same in groups do
+					while #same >= Balance.FUSE_COUNT do
+						local four = table.move(same, #same - Balance.FUSE_COUNT + 1, #same, 1, {})
+						for _ = 1, Balance.FUSE_COUNT do
+							table.remove(same)
+						end
+						table.insert(made, fuse(player, data, species, order + 1, four))
+					end
+				end
+			end
+			if #made == 0 then
+				return Net.fail("NotEnough")
+			end
+			P.changed(player)
+			return Net.ok({ count = #made, best = made[#made] })
+		end,
+	})
 	-- 4 одинаковых питомца становятся одним со следующей мутацией.
 	Net.Handle("Pets.Fuse", {
 		rate = { burst = 4, perSecond = 2 },
@@ -170,8 +294,7 @@ function Pets.Init()
 				return Net.fail("NotReady")
 			end
 			local order = PetData.MUTATION[mutation].order
-			local nextMutation = PetData.MUTATION_ORDER[order + 1]
-			if not nextMutation then
+			if not PetData.MUTATION_ORDER[order + 1] then
 				return Net.fail("Max")
 			end
 			local same = {}
@@ -183,20 +306,9 @@ function Pets.Init()
 			if #same < Balance.FUSE_COUNT then
 				return Net.fail("NotEnough")
 			end
-			for i = 1, Balance.FUSE_COUNT do
-				data.Pets[same[i]] = nil
-				local at = table.find(data.Team, same[i])
-				if at then
-					table.remove(data.Team, at)
-				end
-			end
-			local uid, isNew = P.addPet(data, species, nextMutation)
-			if #data.Team < P.teamSlots(player, data) then
-				table.insert(data.Team, uid)
-			end
-			Quests.report(player, "fuse", 1)
+			local result = fuse(player, data, species, order + 1, table.move(same, 1, Balance.FUSE_COUNT, 1, {}))
 			P.changed(player)
-			return Net.ok({ uid = uid, s = species, m = nextMutation, new = isNew })
+			return Net.ok(result)
 		end,
 	})
 	Net.Handle("Pets.Delete", {

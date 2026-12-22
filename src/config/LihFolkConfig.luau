@@ -17,6 +17,8 @@ Config.Currency = {
 local items: { [string]: any } = {
 	potion_speed = { name = "Speed Potion", stackable = true, maxStack = 999 },
 	potion_coins = { name = "Coin Potion", stackable = true, maxStack = 999 },
+	treat = { name = "Treat", stackable = true, maxStack = 9999 },
+	tuft = { name = "Yeti Tuft", stackable = true, maxStack = 999 },
 	potion_luck = { name = "Luck Potion", stackable = true, maxStack = 999 },
 }
 for id, egg in Eggs.eggs do

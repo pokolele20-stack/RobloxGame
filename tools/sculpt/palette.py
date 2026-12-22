@@ -1,4 +1,4 @@
-"""Палитры питомцев со скелетом: PetData.luau (цвета) + assets/models/<модель>.json (порядок цветов) -> картинки 16 столбцов (вверх светлее, вниз темнее, как lib.ramp) -> Roblox.
+"""Палитры питомцев со скелетом: assets/models/<питомец>.json (цвета) -> картинки 16 столбцов (вверх светлее, вниз темнее, как lib.ramp) -> Roblox.
 Пишет src/shared/Palettes.luau и assets/palettes.json (цвета для просмотра и отпечатки, чтобы не грузить повторно).
 Запуск: RBX_KEY_FILE=... python3 tools/sculpt/palette.py [--dry]"""
 import re, json, pathlib, colorsys, subprocess, sys, tempfile, os, concurrent.futures as cf
@@ -6,9 +6,6 @@ import numpy as np
 from PIL import Image
 root = pathlib.Path(__file__).resolve().parents[2]; store = root / 'assets/palettes.json'; old = json.loads(store.read_text()) if store.exists() else {}
 models = {p.stem: d for p in (root / 'assets/models').glob('*.json') if (d := json.loads(p.read_text())).get('skin')}
-looks = {m: (m, {}) for m in models}
-for i, m, c in re.findall(r'add\("(\w+)", "(\w+)", .*?\{(.*?)\}', (root / 'src/shared/PetData.luau').read_text()):
-    if m in models: looks[i] = (m, dict(re.findall(r'(\w+) = "(\w+)"', c)))
 def mutate(h, kind, i, n):
     r, g, b = (int(h[k:k + 2], 16) / 255 for k in (0, 2, 4)); hh, s, v = colorsys.rgb_to_hsv(r, g, b); lum = .3 * r + .59 * g + .11 * b
     if kind == 'gold': hh, s, v = .115 + .03 * lum, .95 - .6 * lum ** 2, .45 + .55 * lum ** .6
@@ -17,9 +14,9 @@ def mutate(h, kind, i, n):
     return ''.join(f'{round(x * 255):02X}' for x in colorsys.hsv_to_rgb(hh % 1, min(1, max(0, s)), min(1, v)))
 src = (root / 'tools/sculpt/lib.py').read_text(); a = src.index('def ramp('); env = {'np': np, 'A': lambda *v: np.array(v, float)}; exec(src[a:src.index('def _bez(')], env); ramp = env['ramp']      # lib.py тянет Blender, берём одну функцию
 new, jobs = {}, []
-for look, (m, over) in looks.items():
-    names = list(models[m]['slots']); base = [(over.get(n) or models[m]['slots'][n]).lstrip('#').upper() for n in names]
-    for k in ('normal', 'ice', 'gold', 'rainbow') if look != m or over else ('normal',):
+for look, d in models.items():
+    base = [c.lstrip('#').upper() for c in d['slots'].values()]
+    for k in ('normal', 'ice', 'gold', 'rainbow'):
         key = f'{look}:{k}'; col = base if k == 'normal' else [mutate(c, k, i, len(base)) for i, c in enumerate(base)]; o = old.get(key)
         new[key] = {'colors': col, 'id': o['id'] if o and o['colors'] == col else None}
         if not new[key]['id']: jobs.append(key)

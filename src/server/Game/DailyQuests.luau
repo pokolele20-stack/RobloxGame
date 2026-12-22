@@ -8,6 +8,7 @@ local QuestPool = require(Shared.QuestPool)
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
 local Inventory = require(ServerScriptService:WaitForChild("LihFolk").Inventory)
 local P = require(script.Parent.Profile)
+local Journey = require(script.Parent.Journey)
 
 local Q = {}
 
@@ -29,6 +30,7 @@ function Q.report(player: Player, kind: string, amount: number)
 	if not data then
 		return
 	end
+	Journey.report(player, kind, amount)
 	Q.refresh(data)
 	for _, row in data.Quests.List do
 		if QuestPool.byId[row.id].kind == kind and row.have < row.goal then

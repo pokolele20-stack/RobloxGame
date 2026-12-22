@@ -8,6 +8,10 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared:WaitForChild("Balance"))
 local Zones = require(Shared:WaitForChild("Zones"))
 local Products = require(Shared:WaitForChild("Products"))
+local PetData = require(Shared:WaitForChild("PetData"))
+local Track = require(Shared:WaitForChild("Track"))
+local Weather = require(Shared:WaitForChild("Weather"))
+local Journey = require(Shared:WaitForChild("Journey"))
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"))
 local Env = require(script.Parent.Env)
 local Ui = require(script.Parent.Ui)
@@ -40,9 +44,9 @@ local function pill(parent: Instance, y: number, icon: string, pair: { string })
 end
 
 local MENU = {
-	{ "pets", "paw", "pink" }, { "nests", "egg", "gold" }, { "upgrades", "bolt", "blue" }, { "shop", "gem", "lime" },
-	{ "quests", "scroll", "purple" }, { "gifts", "chest", "red" }, { "daily", "check", "gold" }, { "index", "trophy", "blue" },
-	{ "top", "crown", "purple" }, { "settings", "gear", "grey" },
+	{ "pets", "paw", "pink" }, { "nests", "egg", "gold" }, { "garage", "vip", "red" }, { "upgrades", "bolt", "blue" },
+	{ "trade", "coin", "gold" }, { "shop", "gem", "lime" }, { "quests", "scroll", "purple" }, { "gifts", "chest", "red" },
+	{ "daily", "check", "gold" }, { "index", "trophy", "blue" }, { "top", "crown", "purple" }, { "settings", "gear", "grey" },
 }
 
 local function buildCamp()
@@ -50,16 +54,16 @@ local function buildCamp()
 	refs.speed, refs.rate = pill(camp, 20, "bolt", C.blue)
 	refs.coins, refs.mult = pill(camp, 82, "coin", C.gold)
 	-- Кнопки меню: две колонки слева, на телефоне они же, только крупнее.
-	local size = 84
+	local size = 76
 	for i, row in MENU do
 		local col, line = (i - 1) % 2, math.floor((i - 1) / 2)
-		local b = Ui.button(camp, "", UDim2.fromOffset(30 + col * (size + 14), 156 + line * (size + 14)), UDim2.fromOffset(size, size), C[row[3]], function()
+		local b = Ui.button(camp, "", UDim2.fromOffset(30 + col * (size + 12), 150 + line * (size + 12)), UDim2.fromOffset(size, size), C[row[3]], function()
 			if Hud.open then
 				Hud.open(row[1])
 			end
 		end, { radius = 20 })
-		Ui.icon(b.frame, row[2], UDim2.new(0.5, 0, 0.4, 0), UDim2.fromOffset(58, 58))
-		Ui.text(b.frame, L.t(row[1]), UDim2.new(0, -6, 1, -30), UDim2.new(1, 12, 0, 24), 17)
+		Ui.icon(b.frame, row[2], UDim2.new(0.5, 0, 0.4, 0), UDim2.fromOffset(52, 52))
+		Ui.text(b.frame, L.t(row[1]), UDim2.new(0, -8, 1, -28), UDim2.new(1, 16, 0, 24), 16)
 		local dot = Ui.panel(b.frame, UDim2.new(1, 4, 0, -4), UDim2.fromOffset(28, 28), C.red, { radius = 14, stroke = 3, anchor = V2(1, 0) })
 		Ui.text(dot, "!", UDim2.new(), UDim2.fromScale(1, 1), 20)
 		dot.Visible = false
@@ -82,15 +86,40 @@ local function buildCamp()
 	refs.rebirthFill, refs.rebirth = fill, reb
 	refs.best = Ui.text(camp, "", UDim2.new(0.5, 0, 1, -132), UDim2.fromOffset(420, 30), 24, { anchor = V2(0.5, 1), color = Color3.fromHex("FFF3B0") })
 	refs.hint = Ui.text(camp, "", UDim2.new(0.5, 0, 1, -170), UDim2.fromOffset(700, 34), 28, { anchor = V2(0.5, 1), color = Color3.fromHex("B8FF3D") })
+	-- Погода и время до новой трассы.
+	local sky = Ui.panel(camp, UDim2.new(0.5, 0, 0, 16), UDim2.fromOffset(430, 44), C.navy, { anchor = V2(0.5, 0), radius = 22 })
+	refs.sky = sky
+	refs.skyIcon = Ui.icon(sky, "clock", UDim2.new(0, 14, 0.5, 0), UDim2.fromOffset(54, 54))
+	refs.skyText = Ui.text(sky, "", UDim2.fromOffset(46, 0), UDim2.new(1, -124, 1, 0), 21, { align = Enum.TextXAlignment.Left })
+	refs.skyTime = Ui.text(sky, "", UDim2.new(1, -78, 0, 0), UDim2.new(0, 66, 1, 0), 21, { align = Enum.TextXAlignment.Right, color = Color3.fromHex("FFF3B0") })
+	-- Ближайший дикий зверь трассы: ради него и едем.
+	local beast = Ui.button(camp, "", UDim2.new(0.5, -176, 1, -30), UDim2.fromOffset(272, 92), C.navy, function()
+		if Hud.open then
+			Hud.open("tracks")
+		end
+	end, { anchor = V2(1, 1), radius = 22 })
+	refs.beast = beast
+	refs.beastName = Ui.text(beast.frame, "", UDim2.fromOffset(96, 8), UDim2.new(1, -104, 0, 28), 21, { align = Enum.TextXAlignment.Left })
+	refs.beastRank = Ui.text(beast.frame, "", UDim2.fromOffset(96, 34), UDim2.new(1, -104, 0, 22), 17, { align = Enum.TextXAlignment.Left })
+	refs.beastFar = Ui.text(beast.frame, "", UDim2.fromOffset(96, 54), UDim2.new(1, -104, 0, 26), 21, { align = Enum.TextXAlignment.Left, color = Color3.fromHex("FFF3B0") })
+	-- Путь каюра: одна цель, всегда на экране.
+	local step = Ui.button(camp, "", UDim2.new(1, -26, 0, 18), UDim2.fromOffset(330, 92), C.purple, function()
+		Hud.follow()
+	end, { anchor = V2(1, 0), radius = 22 })
+	refs.step = step
+	refs.stepText = Ui.text(step.frame, "", UDim2.fromOffset(94, 8), UDim2.new(1, -104, 0, 40), 20, { align = Enum.TextXAlignment.Left, wrap = true })
+	local stepBar, stepFill = Ui.bar(step.frame, UDim2.fromOffset(96, 54), UDim2.new(1, -112, 0, 22), C.lime)
+	refs.stepFill = stepFill
+	refs.stepHave = Ui.text(stepBar, "", UDim2.new(), UDim2.fromScale(1, 1), 17)
 	-- Событие йети и усиления.
-	refs.event = Ui.text(camp, "", UDim2.new(0.5, 0, 0, 18), UDim2.fromOffset(760, 34), 24, { anchor = V2(0.5, 0) })
-	refs.boosts = Ui.text(camp, "", UDim2.new(1, -24, 0, 70), UDim2.fromOffset(300, 110), 22, { anchor = V2(1, 0), align = Enum.TextXAlignment.Right })
+	refs.event = Ui.text(camp, "", UDim2.new(0.5, 0, 0, 68), UDim2.fromOffset(700, 34), 24, { anchor = V2(0.5, 0) })
+	refs.boosts = Ui.text(camp, "", UDim2.new(1, -28, 0, 122), UDim2.fromOffset(300, 110), 22, { anchor = V2(1, 0), align = Enum.TextXAlignment.Right })
 	refs.boosts.TextYAlignment = Enum.TextYAlignment.Top
 	-- Стартовый набор: пока не куплен.
 	local starter = Ui.button(camp, "", UDim2.new(1, -30, 0.5, 0), UDim2.fromOffset(170, 176), C.gold, function()
 		Hud.buy("StarterPack")
 	end, { anchor = V2(1, 0.5), radius = 24 })
-	PetIcon.pet(starter.frame, "thunder_wolf", "normal", UDim2.fromScale(0.5, 0.42), UDim2.fromOffset(160, 160))
+	PetIcon.pet(starter.frame, "storm_wolf", "normal", UDim2.fromScale(0.5, 0.42), UDim2.fromOffset(160, 160))
 	Ui.text(starter.frame, L.name(Products.products.StarterPack), UDim2.new(0, -8, 1, -62), UDim2.new(1, 16, 0, 28), 19)
 	refs.starterPrice = Ui.text(starter.frame, "", UDim2.new(0, 0, 1, -36), UDim2.new(1, 0, 0, 26), 22, { color = Color3.fromHex("B8FF3D") })
 	refs.starter = starter
@@ -125,6 +154,11 @@ local function buildRide()
 	-- Монеты и яйца.
 	refs.runCoins = pill(ride, 20, "coin", C.gold)
 	refs.runEggs = pill(ride, 82, "egg", C.pink)
+	refs.combo = Ui.text(ride, "", UDim2.fromOffset(34, 146), UDim2.fromOffset(300, 44), 38, { align = Enum.TextXAlignment.Left, color = Color3.fromHex("7FE9FF") })
+	refs.comboScale = Ui.scale(refs.combo)
+	refs.comboCoins = Ui.text(ride, "", UDim2.fromOffset(34, 186), UDim2.fromOffset(300, 28), 22, { align = Enum.TextXAlignment.Left, color = Color3.fromHex("FFE75C") })
+	refs.powers = Ui.text(ride, "", UDim2.new(1, -34, 0, 24), UDim2.fromOffset(320, 80), 26, { anchor = V2(1, 0), align = Enum.TextXAlignment.Right })
+	refs.powers.TextYAlignment = Enum.TextYAlignment.Top
 	-- Нитро и прыжок.
 	local nitro = Ui.button(ride, "N₂O", UDim2.new(1, -34, 1, -34), UDim2.fromOffset(150, 150), C.grey, function()
 		Controls.nitro = true
@@ -174,6 +208,15 @@ function Hud.refresh(data: any)
 	refs.rebirthFill.Size = UDim2.fromScale(math.clamp(math.log10(1 + data.speed) / math.log10(1 + Balance.rebirthNeed(data.rebirths)), 0.06, 1), 1)
 	refs.best.Text = `{L.t("best")}: {L.num(data.best)} {L.t("m")}`
 	refs.mult.Text = if data.coinMult > 1.01 then "×" .. L.num(data.coinMult) else ""
+	refs.dot_garage.Visible = (function()
+		for _, sled in Balance.sledList do
+			if not data.sleds[sled.id] and sled.zone <= Zones.indexAt(data.best) and ((sled.cost and data.coins >= sled.cost) or (sled.tufts and (data.items.tuft or 0) >= sled.tufts)) then
+				return true
+			end
+		end
+		return false
+	end)()
+	Hud.showStep(data)
 	refs.starter.frame.Visible = (data.purchases.StarterPack or 0) == 0 and data.runs >= 3
 	refs.dot_upgrades.Visible = (Balance.treadmills[data.tread + 1] ~= nil and data.coins >= Balance.treadmills[data.tread + 1].cost)
 	for _, id in Balance.UPGRADE_ORDER do
@@ -194,6 +237,97 @@ function Hud.refresh(data: any)
 		end
 		return n > #data.team
 	end)()
+end
+
+-- Цель «Пути каюра» словами.
+local function stepText(step: Journey.Step): string
+	local what: any = L.num(step.goal)
+	if step.kind == "sled" then
+		for _, sled in Balance.sledList do
+			what = if sled.tier == step.goal then L.name(sled) else what
+		end
+	end
+	return L.t("j_" .. step.kind, what)
+end
+
+local shownStep = 0
+function Hud.showStep(data: any)
+	local index = data.journey.Step
+	local step = Journey.steps[index]
+	refs.step.frame.Visible = step ~= nil
+	if not step then
+		return
+	end
+	if shownStep ~= index then
+		shownStep = index
+		local old = refs.step.frame:FindFirstChildOfClass("ViewportFrame") or refs.step.frame:FindFirstChildOfClass("ImageLabel")
+		if old then
+			old:Destroy()
+		end
+		PetIcon.item(refs.step.frame, step.item or "coins", UDim2.new(0, 48, 0.46, 0), 92)
+		refs.stepText.Text = stepText(step)
+	end
+	refs.stepFill.Size = UDim2.fromScale(math.clamp(data.journey.Have / step.goal, 0.05, 1), 1)
+	refs.stepHave.Text = `{L.num(data.journey.Have)} / {L.num(step.goal)}`
+end
+
+-- Нажатие на цель ведёт туда, где она выполняется.
+local WHERE = { hatch = "nests", sled = "garage", tread = "upgrades", up = "upgrades", level = "pets", fuse = "pets", rebirth = "rebirth", index = "index", trade = "trade" }
+function Hud.follow()
+	local step = State.data and Journey.steps[State.data.journey.Step]
+	if not step then
+		return
+	end
+	local window = WHERE[step.kind]
+	if window and Hud.open then
+		Hud.open(window)
+	elseif not window and Hud.run_ then
+		Hud.run_()
+	end
+end
+
+-- Ближайший ещё не пойманный зверь нынешней трассы.
+function Hud.nextWild(data: any): Track.Wild?
+	for _, w in Track.wildOf((Workspace:GetAttribute("TrackSeed") :: number?) or 1) do
+		if w.pet ~= "" and not table.find(data.wild, w.zone) then
+			return w
+		end
+	end
+	return nil
+end
+
+function Hud.knows(data: any, species: string): boolean
+	for m in PetData.MUTATION do
+		if data.index[`{species}:{m}`] ~= nil then
+			return true
+		end
+	end
+	return false
+end
+
+local shownBeast = ""
+local function showBeast(data: any)
+	local w = Hud.nextWild(data)
+	local known = w ~= nil and Hud.knows(data, w.pet)
+	local key = if w then `{w.pet}:{known}` else "none"
+	if key ~= shownBeast then
+		shownBeast = key
+		local old = refs.beast.frame:FindFirstChildOfClass("ViewportFrame")
+		if old then
+			old:Destroy()
+		end
+		if w then
+			PetIcon.pet(refs.beast.frame, w.pet, "normal", UDim2.new(0, 48, 0.44, 0), UDim2.fromOffset(100, 100), not known)
+			local pet = PetData.pets[w.pet]
+			local rarity = PetData.RARITY[pet.rarity]
+			refs.beastName.Text = if known then L.name(pet) else "???"
+			refs.beastRank.Text = L.name(rarity)
+			refs.beastRank.TextColor3 = Color3.fromHex(rarity.color)
+			refs.beastFar.Text = `{L.num(w.d)} {L.t("m")}`
+		else
+			refs.beastName.Text, refs.beastRank.Text, refs.beastFar.Text = L.t("all_caught"), "", ""
+		end
+	end
 end
 
 function Hud.dot(name: string, on: boolean)
@@ -233,6 +367,12 @@ function Hud.campUpdate(dt: number)
 		ready = ready or nest.at <= now
 	end
 	refs.dot_nests.Visible = ready
+	showBeast(data)
+	local weather = Weather.of((Workspace:GetAttribute("Window") :: number?) or 0)
+	refs.skyIcon.Image = "rbxassetid://" .. Ui.ICON[weather.icon]
+	refs.skyText.Text = `{L.name(weather)}: {if L.ru then weather.dru else weather.den}`
+	refs.skyText.TextColor3 = Color3.fromHex(weather.color)
+	refs.skyTime.Text = L.time(((Workspace:GetAttribute("WindowEnds") :: number?) or now) - now)
 	refs.hint.Text = if ready and data.hatched < 3 then L.t("hint_nest") else ""
 	local boosts = {}
 	for _, key in { "speed", "coins", "luck" } do
@@ -264,6 +404,7 @@ function Hud.runStart(s: any, intro: boolean)
 	refs.bestMark.Visible = not intro
 	refs.bestMark.Position = UDim2.new(zoneX((State.data and State.data.best) or 0), 0, 0, -10)
 	wasReady = false
+	Hud.combo(0)
 	hintUntil = s.t + 7
 	refs.rideHint.Text = if intro or not State.data or State.data.runs < 4 then L.t("hint_steer") else ""
 end
@@ -277,7 +418,27 @@ function Hud.coin()
 	refs.runCoins.TextSize = 38
 end
 
+-- Серия близких проездов: растёт число и множитель монет.
+function Hud.combo(n: number)
+	refs.combo.Text = if n > 1 then L.t("combo", n) else ""
+	refs.comboCoins.Text = if n > 1 then L.t("combo_coins", L.num(Balance.comboMult(n))) else ""
+	refs.comboScale.Scale = if n > 1 then 1.35 else 1
+	refs.combo.TextColor3 = Color3.fromHex(if n >= 20 then "FF6BF2" elseif n >= 10 then "FFB81F" else "7FE9FF")
+	if n == 1 then
+		Hud.pop(L.t("close"), "7FE9FF")
+	end
+end
+
 function Hud.run(s: any, dt: number)
+	refs.comboScale.Scale += (1 - refs.comboScale.Scale) * math.min(1, dt * 9)
+	local powers = {}
+	if s.shields > 0 then
+		table.insert(powers, L.t("s_shields", s.shields))
+	end
+	if s.magnet > 0 then
+		table.insert(powers, `{L.t("up_magnet")} {math.ceil(s.magnet)}`)
+	end
+	refs.powers.Text = table.concat(powers, "\n")
 	refs.dist.Text = L.num(s.d) .. " " .. L.t("m")
 	refs.me.Position = UDim2.new(zoneX(s.d), 0, 0.5, 0)
 	local mult = if State.data then State.data.coinMult else 1
@@ -288,7 +449,7 @@ function Hud.run(s: any, dt: number)
 	refs.yetiFill.Size = UDim2.fromScale(math.clamp(s.lead / Balance.LEAD_MAX, 0.05, 1), 1)
 	local pair = if near > 0.55 then C.red elseif near > 0.2 then C.gold else C.lime
 	refs.yetiGrad.Color = ColorSequence.new(Color3.fromHex(pair[1]), Color3.fromHex(pair[2]))
-	refs.yetiText.Text = `{L.t("yeti")}: {math.max(0, math.floor(s.lead))} {L.t("m")}`
+	refs.yetiText.Text = `{L.name(PetData.pets[Zones.list[s.zone].guard])}: {math.max(0, math.floor(s.lead))} {L.t("m")}`
 	local pulse = near * (0.55 + 0.25 * math.sin(s.t * (6 + near * 10)))
 	for _, f in danger do
 		f.BackgroundTransparency = 1 - pulse
@@ -368,12 +529,56 @@ function Hud.fade(act: () -> ())
 	Ui.tween(cover, 0.35, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
 end
 
--- Короткое сообщение внизу.
+-- Короткие сообщения друг под другом.
+local toasts: { TextLabel } = {}
 function Hud.toast(text: string, hex: string?)
 	local label = Ui.text(pops, text, UDim2.new(0.5, 0, 0, 170), UDim2.fromOffset(900, 44), 30, { anchor = V2(0.5, 0.5), color = Color3.fromHex(hex or "FFFFFF") })
 	local scale = Ui.scale(label, if Env.test then 1 else 0.4)
 	Ui.tween(scale, 0.25, { Scale = 1 })
-	task.delay(2.6, label.Destroy, label)
+	table.insert(toasts, 1, label)
+	if #toasts > 4 then
+		(table.remove(toasts) :: TextLabel):Destroy()
+	end
+	for i, other in toasts do
+		other.Position = UDim2.new(0.5, 0, 0, 170 + (i - 1) * 40)
+	end
+	task.delay(2.6, function()
+		local at = table.find(toasts, label)
+		if at then
+			table.remove(toasts, at)
+			label:Destroy()
+		end
+	end)
+end
+
+-- Плашка награды сверху: заголовок, картинка предмета, что получено. Идут по очереди.
+local prizes: { { string } } = {}
+local prizing = false
+function Hud.prize(title: string, item: string, text: string)
+	table.insert(prizes, { title, item, text })
+	if prizing then
+		return
+	end
+	prizing = true
+	while #prizes > 0 do
+		local row = table.remove(prizes, 1) :: { string }
+		local f = Ui.panel(pops, UDim2.new(0.5, 0, 0, if Env.test then 130 else -140), UDim2.fromOffset(470, 112), C.gold, { anchor = V2(0.5, 0), radius = 28, stroke = 6 })
+		local rays = Ui.icon(f, "rays", UDim2.new(0, 66, 0.5, 0), UDim2.fromOffset(190, 190))
+		rays.ImageTransparency = 0.3
+		PetIcon.item(f, row[2], UDim2.new(0, 66, 0.5, 0), 120)
+		Ui.text(f, row[1], UDim2.fromOffset(130, 14), UDim2.new(1, -140, 0, 40), 32, { align = Enum.TextXAlignment.Left })
+		Ui.text(f, row[3], UDim2.fromOffset(130, 54), UDim2.new(1, -140, 0, 40), 26, { align = Enum.TextXAlignment.Left, color = Color3.fromHex("FFFBD6") })
+		if Env.test then
+			break
+		end
+		Sound.play("win")
+		Ui.tween(f, 0.4, { Position = UDim2.new(0.5, 0, 0, 130) })
+		task.wait(2.3)
+		Ui.tween(f, 0.25, { Position = UDim2.new(0.5, 0, 0, -140) }, Enum.EasingStyle.Quad)
+		task.wait(0.3)
+		f:Destroy()
+	end
+	prizing = false
 end
 
 ---------------------------------------------------------------------------
@@ -484,7 +689,7 @@ function Hud.result(result: any, s: any)
 		return
 	end
 	local intro = result.intro
-	local f = Ui.panel(over, UDim2.fromScale(0.5, 0.48), UDim2.fromOffset(620, 430), C.navy, { anchor = V2(0.5, 0.5), radius = 30, stroke = 6 })
+	local f = Ui.panel(over, UDim2.fromScale(0.5, 0.48), UDim2.fromOffset(620, if intro then 430 else 470), C.navy, { anchor = V2(0.5, 0.5), radius = 30, stroke = 6 })
 	local rays = Ui.icon(f, "rays", UDim2.fromScale(0.5, 0.35), UDim2.fromOffset(900, 900))
 	rays.ImageTransparency = 0.82
 	rays.ZIndex = 0
@@ -494,13 +699,54 @@ function Hud.result(result: any, s: any)
 	local coinBox = Ui.box(f, UDim2.new(0.5, 0, 0, 132), UDim2.fromOffset(320, 60), V2(0.5, 0))
 	Ui.icon(coinBox, "coin", UDim2.new(0, 60, 0.5, 0), UDim2.fromOffset(66, 66))
 	local coins = Ui.text(coinBox, "+" .. L.num(result.coins), UDim2.fromOffset(104, 0), UDim2.new(1, -104, 1, 0), 44, { align = Enum.TextXAlignment.Left, color = Color3.fromHex("FFE75C") })
-	for i, egg in result.eggs do
-		local x = (i - (#result.eggs + 1) / 2) * 112
-		local card = Ui.panel(f, UDim2.new(0.5, x, 0, 204), UDim2.fromOffset(100, 104), C.purple, { anchor = V2(0.5, 0), radius = 20 })
-		PetIcon.egg(card, egg, UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(96, 96))
+	-- Добыча: пойманные звери и яйца в один ряд.
+	local wild = result.wild or {}
+	local total = #wild + #result.eggs
+	local gap = math.min(112, 560 / math.max(1, total))
+	for i = 1, total do
+		local beast = wild[i]
+		local pair = C.purple
+		if beast then
+			local color = PetData.RARITY[PetData.pets[beast.s].rarity].color
+			pair = { Color3.fromHex(color):Lerp(Ui.WHITE, 0.4):ToHex(), color }
+		end
+		local card = Ui.panel(f, UDim2.new(0.5, (i - (total + 1) / 2) * gap, 0, 204), UDim2.fromOffset(gap - 10, 104), pair, { anchor = V2(0.5, 0), radius = 20 })
+		if beast then
+			PetIcon.pet(card, beast.s, beast.m, UDim2.fromScale(0.5, 0.46), UDim2.fromOffset(112, 112))
+		else
+			PetIcon.item(card, result.eggs[i - #wild], UDim2.fromScale(0.5, 0.5), 96)
+		end
 	end
 	if (result.lost or 0) > 0 then
-		Ui.text(f, L.t("eggs_lost", result.lost), UDim2.new(0, 0, 0, 312), UDim2.new(1, 0, 0, 24), 20, { color = Color3.fromHex("FFB8E4") })
+		Ui.text(f, L.t("eggs_lost", result.lost), UDim2.new(0, 0, 0, 312), UDim2.new(1, 0, 0, 24), 19, { color = Color3.fromHex("FFB8E4") })
+	end
+	-- Чего не хватило: самая близкая причина поехать ещё раз.
+	if not intro and State.data then
+		local best = math.max(State.data.best, result.distance)
+		local nextZone = Zones.list[Zones.indexAt(best) + 1]
+		local w = Hud.nextWild(State.data)
+		local line = if w and w.d > result.distance and w.d - result.distance < 1500
+			then L.t("goal_wild", L.num(w.d - result.distance), L.name(PetData.RARITY[PetData.pets[w.pet].rarity]))
+			elseif not result.best and best - result.distance < 1500 then L.t("goal_record", L.num(best - result.distance + 1))
+			elseif nextZone then L.t("goal_zone", L.num(nextZone.start - result.distance), L.t("z_" .. nextZone.id))
+			else ""
+		Ui.text(f, line, UDim2.new(0, 10, 0, 338), UDim2.new(1, -20, 0, 32), 25, { color = Color3.fromHex("B8FF3D") })
+	end
+	-- Ушедшего зверя можно вернуть «Лассо».
+	if result.lost_pet and Products.products.Lasso.id ~= 0 then
+		local pet = PetData.pets[result.lost_pet]
+		local color = PetData.RARITY[pet.rarity].color
+		local side = Ui.panel(f, UDim2.new(1, 16, 0.5, 0), UDim2.fromOffset(220, 290), { Color3.fromHex(color):Lerp(Ui.WHITE, 0.4):ToHex(), color }, { anchor = V2(0, 0.5), radius = 26, stroke = 6 })
+		PetIcon.pet(side, result.lost_pet, "normal", UDim2.new(0.5, 0, 0, 96), UDim2.fromOffset(200, 200))
+		Ui.text(side, L.t("lasso_info", L.name(pet)), UDim2.fromOffset(8, 178), UDim2.new(1, -16, 0, 46), 19, { wrap = true })
+		local take: Ui.Button
+		take = Ui.button(side, L.t("lasso"), UDim2.new(0.5, 0, 1, -12), UDim2.fromOffset(196, 50), C.lime, function()
+			if Hud.buy("Lasso") then
+				side.Visible = false
+			end
+		end, { anchor = V2(0.5, 1), px = 23 })
+		take.label.Size = UDim2.fromScale(0.58, 1)
+		Hud.price("Lasso", Ui.text(take.frame, "", UDim2.fromScale(0.56, 0), UDim2.fromScale(0.42, 0.92), 22, { color = Color3.fromHex("FFF3B0") }))
 	end
 	local function close()
 		f:Destroy()

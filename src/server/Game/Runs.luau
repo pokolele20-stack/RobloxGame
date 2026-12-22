@@ -9,6 +9,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared.Balance)
 local Track = require(Shared.Track)
 local Eggs = require(Shared.Eggs)
+local PetData = require(Shared.PetData)
+local Zones = require(Shared.Zones)
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
 local LF = ServerScriptService:WaitForChild("LihFolk")
 local Inventory = require(LF.Inventory)
@@ -22,10 +24,13 @@ local Quests = require(script.Parent.DailyQuests)
 local T = Net.T
 local Runs = {}
 
-type Run = { seed: number, started: number, stats: Balance.RunStats, intro: boolean, event: number, freeUsed: boolean, revives: number }
+type Run = { seed: number, started: number, stats: Balance.RunStats, intro: boolean, event: number, freeUsed: boolean, revives: number, window: number }
 local active: { [Player]: Run } = {}
-local SEED_SECONDS = 300
 local MAX_RUN = 900
+local random = Random.new()
+-- Зверь, который ушёл в последнем заезде: на него действует «Лассо».
+local escaped: { [Player]: string } = {}
+local shift = 0
 
 function Runs.isRunning(player: Player): boolean
 	return active[player] ~= nil
@@ -51,6 +56,36 @@ function Runs.canRevive(player: Player): (boolean, string?)
 	return active[player] ~= nil, "Late"
 end
 
+function Runs.grantLasso(player: Player): boolean
+	local data = P.get(player)
+	local species = escaped[player]
+	if not data or not species then
+		return false
+	end
+	escaped[player] = nil
+	local _, isNew = Pets.give(player, data, species, "normal")
+	P.changed(player)
+	Net.Push("Hatched"):Fire(player, { s = species, m = "normal", new = isNew, wild = true })
+	return true
+end
+function Runs.canLasso(player: Player): (boolean, string?)
+	return escaped[player] ~= nil, "Late"
+end
+
+-- Номер окна трассы. shift сдвигает её раньше срока (покупка «Сменить трассу»).
+local function turn()
+	local window = math.floor(os.time() / Balance.WINDOW) * 10 + shift
+	Workspace:SetAttribute("Window", window)
+	Workspace:SetAttribute("WindowEnds", (math.floor(os.time() / Balance.WINDOW) + 1) * Balance.WINDOW)
+	Workspace:SetAttribute("TrackSeed", window * 7 + 13)
+end
+function Runs.reroll(name: string): boolean
+	shift = (shift + 1) % 10
+	turn()
+	Net.Push("Announce"):FireAll({ kind = "track", name = name })
+	return true
+end
+
 local function start(player: Player): Net.Result
 	local data = P.get(player)
 	if not data then
@@ -62,13 +97,13 @@ local function start(player: Player): Net.Result
 	active[player] = {
 		seed = if intro then 1 else Workspace:GetAttribute("TrackSeed") :: number,
 		started = os.clock(), stats = stats, intro = intro,
-		event = if event > os.time() then event else 0, freeUsed = false, revives = 0,
+		event = if event > os.time() then event else 0, freeUsed = false, revives = 0, window = P.window(),
 	}
 	player:SetAttribute("Running", true)
-	return Net.ok({ seed = active[player].seed, stats = stats, intro = intro })
+	return Net.ok({ seed = active[player].seed, stats = stats, intro = intro, done = if data.Wild.Window == P.window() then data.Wild.Got else {} })
 end
 
-local function finish(player: Player, distance: number, coins: number, eggs: { number }, near: number, smash: number, picked: number): Net.Result
+local function finish(player: Player, distance: number, coins: number, eggs: { number }, near: number, smash: number, picked: number, tamed: { number }, combo: number, lost: number): Net.Result
 	local run = active[player]
 	local data = P.get(player)
 	if not run or not data then
@@ -89,7 +124,7 @@ local function finish(player: Player, distance: number, coins: number, eggs: { n
 	end
 
 	distance = math.floor(math.min(distance, Balance.maxDistance(run.stats, elapsed)))
-	local pickup = math.min(coins, Track.coinValueUpTo(run.seed, distance + 40))
+	local pickup = math.min(coins, Track.coinValueUpTo(run.seed, distance + 40) * Balance.COMBO_MAX) * (1 + run.stats.coins)
 
 	-- Яйца: только те, что есть на этой трассе до пройденного расстояния, по одному разу.
 	local found: { number }, seen: { [number]: boolean } = {}, {}
@@ -114,11 +149,33 @@ local function finish(player: Player, distance: number, coins: number, eggs: { n
 			table.insert(kept, egg)
 		end
 	end
+	-- Дикие звери: только этой трассы, только до пройденного места, каждый один раз за окно.
+	if data.Wild.Window ~= run.window then
+		data.Wild = { Window = run.window, Got = {} }
+	end
+	local wild = Track.wild(run.seed)
+	local caught = {}
+	for _, zone in tamed do
+		if wild[zone].pet ~= "" and distance >= wild[zone].d and not table.find(data.Wild.Got, zone) then
+			table.insert(data.Wild.Got, zone)
+			local species = wild[zone].pet
+			local mutation = Eggs.mutation(random:NextNumber(), P.luck(player, data) * P.weather().mutation)
+			local _, isNew = Pets.give(player, data, species, mutation)
+			table.insert(caught, { s = species, m = mutation, new = isNew })
+			Quests.report(player, "wild", 1)
+			if PetData.pets[species].rarity >= 4 then
+				Net.Push("Announce"):FireAll({ kind = "tame", name = player.DisplayName, s = species, m = mutation })
+			end
+		end
+	end
+	escaped[player] = if lost > 0 and wild[lost].pet ~= "" and distance >= wild[lost].d then wild[lost].pet else nil :: any
 	-- Событие йети: проехал 800 во время события — яйцо йети, один раз за событие.
 	if run.event > 0 and distance >= 800 and data.YetiEvent ~= run.event then
 		data.YetiEvent = run.event
 		Inventory.Add(player, "egg_yeti", 1)
+		Inventory.Add(player, "tuft", 1, { force = true })
 		table.insert(kept, "egg_yeti")
+		Quests.report(player, "event", 1)
 	end
 
 	local _, earned = Currency.Earn(player, "Coins", math.max(1, Balance.distanceCoins(distance) + pickup), "run")
@@ -131,20 +188,25 @@ local function finish(player: Player, distance: number, coins: number, eggs: { n
 	Quests.report(player, "pickup", math.min(picked, distance / 9))
 	Quests.report(player, "near", math.min(near, distance / 20))
 	Quests.report(player, "smash", math.min(smash, distance / 40))
+	Quests.report(player, "combo", math.min(combo, distance / 20))
 	Pets.fillNests(player)
-	return Net.ok({ coins = earned, eggs = kept, lost = #found - (#kept), distance = distance, best = best })
+	return Net.ok({ coins = earned, eggs = kept, lost = #found - (#kept), distance = distance, best = best, wild = caught, lost_pet = escaped[player] })
 end
 
 function Runs.Init()
 	Net.Push("Run.Revive")
-	local function reseed()
-		Workspace:SetAttribute("TrackSeed", math.floor(os.time() / SEED_SECONDS) * 7 + 13)
-	end
-	reseed()
+	turn()
 	task.spawn(function()
 		while true do
-			task.wait(20)
-			reseed()
+			task.wait(1)
+			if os.time() >= (Workspace:GetAttribute("WindowEnds") :: number) then
+				shift = 0
+				turn()
+				-- Погода меняет множители у всех сразу.
+				for _, player in Players:GetPlayers() do
+					P.changed(player)
+				end
+			end
 		end
 	end)
 	Net.Handle("Run.Start", { rate = { burst = 3, perSecond = 0.5 }, args = {}, handler = start })
@@ -153,6 +215,7 @@ function Runs.Init()
 		args = {
 			T.number(0, 200000), T.number(0, 1e15), T.array(T.integer(1, 2e6), 200),
 			T.integer(0, 5000), T.integer(0, 5000), T.integer(0, 20000),
+			T.array(T.integer(1, #Zones.list), #Zones.list), T.integer(0, 5000), T.integer(0, #Zones.list),
 		},
 		handler = finish,
 	})
@@ -181,6 +244,7 @@ function Runs.Init()
 	})
 	Players.PlayerRemoving:Connect(function(player: Player)
 		active[player] = nil
+		escaped[player] = nil
 	end)
 end
 

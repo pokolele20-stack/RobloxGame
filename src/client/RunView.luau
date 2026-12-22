@@ -6,6 +6,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Sim = require(Shared:WaitForChild("Sim"))
 local Balance = require(Shared:WaitForChild("Balance"))
 local Zones = require(Shared:WaitForChild("Zones"))
+local PetData = require(Shared:WaitForChild("PetData"))
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"))
 local Env = require(script.Parent.Env)
 local Rig = require(script.Parent.Rig)
@@ -20,6 +21,8 @@ local Controls = require(script.Parent.Controls)
 local State = require(script.Parent.State)
 local Hud = require(script.Parent.Hud)
 local L = require(script.Parent.L10n)
+local Ui = require(script.Parent.Ui)
+local Make = require(script.Parent.Make)
 
 local RunView = { active = false }
 
@@ -37,8 +40,14 @@ local counts = { near = 0, smash = 0 }
 local acc = 0
 local sledFling = 0
 local roarUntil = 0
-local YETI_HEIGHT = 30
-local HERO_TEAM = "inferno_dragon:normal,crystal_dragon:normal,frost_kitsune:normal,grey_wolf:normal"
+local guardId = ""
+local guardIn = 0 -- 1 сразу после смены хранителя: выбегает сбоку
+local bigger = 1
+local recordAt = 0
+local HERO_TEAM = "inferno_dragon:normal:16,astral_leviathan:normal:13,spirit_stag:normal:16,storm_wolf:normal:17"
+-- Дикий зверь впереди. out: секунды с тех пор, как пойман или ушёл.
+type Beastie = { rig: Rig.Rig, x: number, gap: number, ring: Frame, label: TextLabel, board: BillboardGui, out: number?, won: boolean }
+local wild: Beastie? = nil
 
 local function character(): (BasePart?, Humanoid?)
 	local char = Env.player.Character
@@ -69,13 +78,104 @@ local function hold(at: CFrame, velocity: Vector3)
 	end
 end
 
-function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats)
+-- Хранитель мира выходит на трассу.
+local function guard(zone: number)
+	local z = Zones.list[zone]
+	if z.guard == guardId and yeti then
+		return
+	end
+	if yeti then
+		yeti:destroy()
+	end
+	guardId = z.guard
+	guardIn = 1
+	local rig = Rig.new(guardId, Rig.heightFor(guardId, z.guardSize * bigger), nil, if bigger > 1 then "gold" else "normal", guardId)
+	rig.anim.onStep = function(at: Vector3)
+		local s = sim
+		if phase == "ride" and s and s.lead < 70 then
+			Fx.shake(1.3 * (1 - s.lead / 75))
+			Fx.burst(CFrame.new(at), 5, { color = Color3.new(1, 1, 1), size = 6, life = 0.6, speed = 18, smoke = true })
+		end
+	end
+	yeti = rig
+end
+
+local function dropWild()
+	if wild then
+		wild.rig:destroy()
+		wild = nil
+	end
+end
+
+-- Дикий зверь выбежал на дорогу: над ним имя, редкость и кольцо приручения.
+local function meet(s: Sim.State)
+	dropWild()
+	local w = s.wild :: Sim.Chase
+	local pet = PetData.pets[w.pet]
+	local rarity = PetData.RARITY[pet.rarity]
+	local color = Color3.fromHex(rarity.color)
+	local rig = Party.petRig(w.pet, "normal", 7 + pet.rarity * 1.7)
+	local anchor = Make.anchor(CFrame.identity, rig.model)
+	anchor.Name = "Board"
+	local board = Ui.new("BillboardGui", { Size = UDim2.fromScale(20, 6), StudsOffsetWorldSpace = Vector3.new(0, 5, 0), AlwaysOnTop = true, LightInfluence = 0 }, anchor)
+	local label = Ui.text(board, L.name(pet), UDim2.new(), UDim2.fromScale(1, 0.55), 30, { color = color })
+	label.TextScaled = true
+	local back, fill = Ui.bar(board, UDim2.fromScale(0.5, 0.62), UDim2.fromScale(0.8, 0.26), { rarity.color, "FFFFFF" }, Vector2.new(0.5, 0))
+	back.BackgroundTransparency = 0.2
+	wild = { rig = rig, x = 0, gap = w.gap, ring = fill, label = label, board = board, out = nil, won = false }
+	Hud.pop(L.t("wild_near"), rarity.color, true)
+	Sound.play("wild")
+end
+
+local function updateWild(dt: number, s: Sim.State)
+	local v = wild
+	if not v then
+		return
+	end
+	local w = s.wild
+	local mood: Animator.Mood = "run"
+	if w then
+		v.x, v.gap = w.x, w.gap
+		v.ring.Size = UDim2.fromScale(w.meter, 1)
+		mood = if w.meter > 0.5 then "panic" else "run"
+	else
+		local out = (v.out or 0) + dt
+		v.out = out
+		if v.won then
+			-- Пойман: прыжком к саням.
+			v.gap += (-party.length - v.gap) * (1 - math.exp(-dt * 4))
+			v.x += (s.x - v.x) * (1 - math.exp(-dt * 5))
+			mood = "joy"
+		else
+			v.gap += 190 * dt
+			v.x += math.sign(v.x + 0.01) * 30 * dt
+		end
+		v.board.Enabled = false
+		if out > 1.1 then
+			dropWild()
+			return
+		end
+	end
+	local lift = if v.won then math.sin(math.min(1, (v.out or 0) / 0.9) * math.pi) * 14 else 0
+	local at = Path.frame(s.d + party.length + v.gap, v.x, lift)
+	Animator.step(v.rig, dt, at, mood, s.v)
+	local board = v.rig.model:FindFirstChild("Board") :: BasePart?
+	if board then
+		board.CFrame = at * CFrame.new(0, v.rig.height, 0)
+	end
+end
+
+function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, done: { number }?)
 	TrackView.start(seed, intro)
-	sim = Sim.new(seed, stats, intro)
+	sim = Sim.new(seed, stats, intro, done)
 	-- Первый заезд везёт взятая взаймы легендарная упряжка: видно, к чему идти.
-	party = Party.new(Party.parse(if intro then HERO_TEAM else Env.player:GetAttribute("Team") :: string?), (Env.player:GetAttribute("Runners") :: number?) or 0)
+	party = Party.new(Party.parse(if intro then HERO_TEAM else Env.player:GetAttribute("Team") :: string?), if intro then "sled_husky" else (Env.player:GetAttribute("Sled") :: string?) or "sled_start")
 	local event = ((Workspace:GetAttribute("YetiEvent") :: number?) or 0) > Workspace:GetServerTimeNow()
-	yeti = Rig.new("yeti", if event then YETI_HEIGHT * 1.3 else YETI_HEIGHT, if event then { Main = "FFD23D", Second = "FFF3B0", Dark = "8A3B14" } else nil)
+	bigger = if event then 1.25 else 1
+	guardId = ""
+	guard(1)
+	guardIn = 0
+	recordAt = if intro then 0 else (Env.player:GetAttribute("Best") :: number?) or 0
 	counts = { near = 0, smash = 0 }
 	yetiX, sledFling, acc, clock = 0, 0, 0, 0
 	yetiMood = "roar"
@@ -102,6 +202,7 @@ local function stop()
 		yeti:destroy()
 		yeti = nil
 	end
+	dropWild()
 	World.setEvent(false)
 	World.zone(1)
 	seat(false)
@@ -114,7 +215,7 @@ RunView.stop = stop
 local function finish()
 	local s = sim :: Sim.State
 	phase = "waiting"
-	local result = Net.Request("Run.Finish", s.d, s.coins, s.eggs, counts.near, counts.smash, s.coinCount)
+	local result = Net.Request("Run.Finish", s.d, s.coins, s.eggs, counts.near, counts.smash, s.coinCount, s.got, s.topCombo, s.lost or 0)
 	Hud.fade(function()
 		stop()
 		local root = character()
@@ -192,7 +293,36 @@ local function react(s: Sim.State, events: { Sim.Event })
 		elseif e.kind == "near" then
 			counts.near += 1
 			Sound.play("near", 1 + math.min(1, (e.value or 1) * 0.06))
-			Hud.pop(L.t("close") .. (if (e.value or 1) > 1 then ` x{e.value}` else ""), "7FE9FF")
+			Hud.combo(e.value or 1)
+		elseif e.kind == "wild" then
+			meet(s)
+		elseif e.kind == "tamed" and wild then
+			local caught = wild :: Beastie
+			caught.won = true
+			Sound.play("tame")
+			Hud.pop(L.t("tamed"), "B8FF3D", true)
+			Hud.flash("B8FF3D")
+			Fx.burst(caught.rig:node("Body"), 40, { color = Color3.fromHex("B8FF3D"), color2 = Color3.fromHex("FFE04A"), size = 3, life = 0.9, speed = 44 })
+			Fx.shake(1.5)
+		elseif e.kind == "escaped" then
+			Hud.pop(L.t("escaped"), "FF8A7A")
+		elseif e.kind == "rage" and item then
+			TrackView.take(item.id)
+			Sound.play("nitro")
+			Hud.pop(L.t("rage"), "FF7A3D", true)
+			Hud.flash("FF9A3D")
+			Fx.shake(3)
+		elseif (e.kind == "shield_up" or e.kind == "magnet_up") and item then
+			TrackView.take(item.id)
+			Sound.play("egg")
+			Hud.pop(L.t(e.kind), if e.kind == "shield_up" then "8FC8FF" else "FFE04A", true)
+		elseif e.kind == "mud" then
+			Sound.play("land", 0.7)
+			Hud.pop(L.t("mud"), "D9A86B")
+		elseif e.kind == "bounce" and item then
+			TrackView.take(item.id)
+			Sound.play("jump", 0.7)
+			Hud.pop(L.t("fly"), "FFFFFF", true)
 		elseif e.kind == "smash" and item then
 			counts.smash += 1
 			local at = TrackView.take(item.id)
@@ -206,6 +336,7 @@ local function react(s: Sim.State, events: { Sim.Event })
 			Sound.play("crash")
 			Fx.shake(if e.kind == "crash" then 4.5 else 2)
 			if e.kind == "crash" then
+				Hud.combo(0)
 				Hud.flash("FF3D4F")
 				yetiMood = "roar"
 				roarUntil = clock + 0.9
@@ -232,6 +363,10 @@ local function react(s: Sim.State, events: { Sim.Event })
 			Fx.shake(2.5)
 		elseif e.kind == "zone" then
 			World.zone(e.value :: number)
+			guard(e.value :: number)
+			yetiMood = "roar"
+			roarUntil = clock + 1.2
+			Sound.play("roar", 0.9)
 			Hud.zone(e.value :: number)
 			Sound.play("zone")
 		elseif e.kind == "caught" then
@@ -313,12 +448,23 @@ function RunView.update(dt: number)
 	end
 
 	TrackView.update(s.d, s.t)
+	updateWild(dt, s)
+	if recordAt > 200 and s.d > recordAt then
+		recordAt = 0
+		Hud.pop(L.t("record"), "FFE04A", true)
+		Sound.play("win")
+		for side = -1, 1, 2 do
+			Fx.burst(Path.frame(s.d + 12, side * 24, 8), 40, { color = Color3.fromHex("FFE04A"), color2 = Color3.fromHex("FF6BF2"), size = 2.6, life = 1.2, speed = 60, gravity = 40 })
+		end
+	end
 	if phase == "caught" or phase == "waiting" then
-		-- Йети поднял сани над головой и трясёт.
+		-- Хранитель схватил сани, держит перед мордой и трясёт.
 		sledFling += (1 - sledFling) * (1 - math.exp(-dt * 6))
 		party:update(dt, s.d, s.x, 0, 0, 0, mood)
-		local up = (yeti :: Rig.Rig).height * 1.02 * sledFling
-		party.frame = Path.frame(s.d - 4 * sledFling, s.x, up) * CFrame.Angles(0.25 * math.sin(clock * 11), 0.4 * math.sin(clock * 3), 0.35 * math.sin(clock * 9))
+		local head = (yeti :: Rig.Rig):node("Head").Position
+		local ground = Path.frame(s.d, s.x, 0)
+		local grip = ground:PointToObjectSpace(head) + Vector3.new(0, -1, -7)
+		party.frame = ground * CFrame.new(Vector3.zero:Lerp(grip, sledFling)) * CFrame.Angles(0.25 * math.sin(clock * 11), 0.4 * math.sin(clock * 3), 0.35 * math.sin(clock * 9))
 		party.sled:place(party.frame)
 	else
 		party:setFire(s.nitro > 0 or s.boost > 0.2)
@@ -334,6 +480,7 @@ function RunView.update(dt: number)
 			yetiSide = -math.sign(s.x)
 		end
 		local aside = if held then 0 else yetiSide * 17 * math.clamp((90 - lead) / 50, 0, 1)
+		guardIn = math.max(0, guardIn - dt / 1.3)
 		yetiX += (s.x + aside - yetiX) * (1 - math.exp(-dt * (if held then 10 else 2.2)))
 		if phase == "ride" then
 			if clock > roarUntil then
@@ -342,13 +489,8 @@ function RunView.update(dt: number)
 		elseif held then
 			yetiMood = if clock < 0.5 then "grab" else "joy"
 		end
-		local at = Path.frame(s.d - lead - (if held then 0 else 4), yetiX, -0.2)
+		local at = Path.frame(s.d - lead - (if held then 0 else 4) - guardIn * 30, yetiX + yetiSide * guardIn * guardIn * 60, -0.2)
 		Animator.step(yeti, dt, at, yetiMood, if held or phase == "start" then 0 else s.v * 1.1)
-		if not held and phase == "ride" and s.lead < 60 and math.floor(clock * 2.6) ~= math.floor((clock - dt) * 2.6) then
-			-- Тяжёлые шаги рядом.
-			Fx.shake(1.1 * (1 - s.lead / 60))
-			Fx.burst(at, 5, { color = Color3.new(1, 1, 1), size = 6, life = 0.6, speed = 18, smoke = true })
-		end
 	end
 	camera(dt, s)
 	Hud.run(s, dt)

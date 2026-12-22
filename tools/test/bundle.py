@@ -14,9 +14,9 @@ for name, src in mods.items():
     src = re.sub(r'^\s*export type', 'type', src, flags=re.M)
     src = re.sub(r'(\w+)\.(\w+)(?=[ ,)}=\n])', lambda m: m.group(0), src)
     # типы из других модулей в CLI не видны
-    src = re.sub(r':\s*\{?\s*(Balance|Track|Sim|Zones|PetData)\.\w+\s*\}?', ': any', src)
+    src = re.sub(r':\s*\{?\s*(Balance|Track|Sim|Zones|PetData|Eggs|Weather|Journey|Merchant)\.\w+\s*\}?', ': any', src)
     src = re.sub(r'\{ (Balance|Track)\.\w+ \}', '{ any }', src)
-    src = re.sub(r'(Balance|Track)\.(RunStats|Item)\??', 'any', src)
+    src = re.sub(r'(Balance|Track)\.(RunStats|Item|Sled|Wild)\??', 'any', src)
     out.append(f'__m[{name!r}] = function()\n{src}\nend')
 out.append(main)
 (root/'out').mkdir(exist_ok=True)

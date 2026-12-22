@@ -1,14 +1,22 @@
 --!strict
--- Свет, небо и туман. Каждая зона плавно перекрашивает мир.
+-- Свет, небо, туман и погода. Каждая зона плавно перекрашивает мир.
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Zones = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Zones"))
+
+local Make = require(script.Parent.Make)
+local Env = require(script.Parent.Env)
+local Rig = require(script.Parent.Rig)
 
 local World = {}
 local atmosphere: any, color: any, bloom: any, blur: any
 local cur = { clock = 13, sky = Color3.fromHex("8FD3FF"), fog = Color3.fromHex("CFEBFF"), haze = 1.2, density = 0.26 }
 local want = table.clone(cur)
 local event = false
+local weather = "clear"
+local cloud: BasePart
+local flakes: { [string]: ParticleEmitter } = {}
+local ribbons: { BasePart } = {}
 
 local function get(class: string, name: string): any
 	local found = Lighting:FindFirstChild(name) or Instance.new(class)
@@ -29,6 +37,31 @@ function World.init()
 	color.Contrast = 0.07
 	bloom.Intensity, bloom.Size, bloom.Threshold = 0.55, 28, 1.25
 	blur.Size = 0
+	-- Облако частиц летит вместе с камерой.
+	cloud = Make.part(Vector3.new(170, 1, 170), CFrame.identity, Color3.new(), Rig.root)
+	cloud.Transparency = 1
+	flakes.snow = Make.emitter(cloud, { color = Color3.new(1, 1, 1), size = 1.3, life = 1.6, speed = 46, spread = 12, rate = 170 })
+	flakes.gold = Make.emitter(cloud, { color = Color3.fromHex("FFE04A"), color2 = Color3.fromHex("FFFBD6"), size = 1.1, life = 2.2, speed = 30, spread = 6, rate = 70, glow = 1 })
+	for _, e in flakes do
+		e.EmissionDirection = Enum.NormalId.Bottom
+		e.Enabled = false
+	end
+	-- Ленты сияния висят далеко над горами.
+	for i = 1, 9 do
+		local ribbon = Make.part(Vector3.new(150, 70, 0.4), CFrame.identity, Color3.fromHSV((0.36 + i * 0.05) % 1, 0.6, 1), Rig.root, Enum.Material.Neon)
+		ribbon.Transparency, ribbon.CastShadow = 1, false
+		ribbons[i] = ribbon
+	end
+end
+
+-- Погода трассы: метель, золотой дождь, полная луна, сияние, парад планет.
+function World.weather(id: string)
+	weather = id
+	flakes.snow.Enabled = id == "blizzard"
+	flakes.gold.Enabled = id == "goldrain" or id == "parade"
+	for _, part in ribbons do
+		part.Transparency = if id == "aurora" or id == "parade" then 0.55 else 1
+	end
 end
 
 function World.zone(index: number)
@@ -47,7 +80,8 @@ end
 
 function World.update(dt: number)
 	local k = 1 - math.exp(-dt * 1.6)
-	local target = want.clock
+	-- Полная луна, сияние и парад планет приносят ночь.
+	local target = if weather == "fullmoon" or weather == "aurora" or weather == "parade" then 22 else want.clock
 	-- Кратчайший путь по циферблату.
 	local diff = (target - cur.clock + 12) % 24 - 12
 	cur.clock = (cur.clock + diff * k) % 24
@@ -55,6 +89,17 @@ function World.update(dt: number)
 	cur.fog = cur.fog:Lerp(if event then Color3.fromHex("FFB49A") else want.fog, k)
 	cur.density += (want.density - cur.density) * k
 	Lighting.ClockTime = cur.clock
+	local at = Env.camera().CFrame.Position
+	cloud.CFrame = CFrame.new(at + Vector3.new(0, 42, -30))
+	if weather == "aurora" or weather == "parade" then
+		local t = os.clock()
+		for i, ribbon in ribbons do
+			local a = (i - 5) * 0.3
+			local pos = Vector3.new(math.sin(a) * 900, 330 + math.sin(t * 0.4 + i) * 26, -math.cos(a) * 900)
+			ribbon.CFrame = CFrame.lookAt(at + pos, at + Vector3.new(0, pos.Y, 0)) * CFrame.Angles(0, math.sin(t * 0.5 + i * 0.9) * 0.4, math.sin(t * 0.3 + i) * 0.12)
+			ribbon.Color = Color3.fromHSV((0.36 + 0.12 * math.sin(t * 0.2 + i * 0.7)) % 1, 0.55, 1)
+		end
+	end
 	atmosphere.Color = cur.fog
 	atmosphere.Decay = cur.sky
 	atmosphere.Density = cur.density

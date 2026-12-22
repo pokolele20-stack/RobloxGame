@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local PetData = require(Shared:WaitForChild("PetData"))
 local Products = require(Shared:WaitForChild("Products"))
+local Weather = require(Shared:WaitForChild("Weather"))
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"))
 local Env = require(script.Parent.Env)
 local State = require(script.Parent.State)
@@ -24,6 +25,7 @@ local L = require(script.Parent.L10n)
 
 local player = Env.player
 World.init()
+World.weather(Weather.of((Workspace:GetAttribute("Window") :: number?) or 0).id)
 Controls.init()
 Camp.build()
 Hud.init()
@@ -47,7 +49,7 @@ local function startRun()
 		if not r.data.intro then
 			Hud.fade(function()
 				Camp.far(false)
-				RunView.begin(false, r.data.seed, r.data.stats)
+				RunView.begin(false, r.data.seed, r.data.stats, r.data.done)
 			end)
 		else
 			Camp.far(false)
@@ -65,11 +67,28 @@ Net.On("Announce", function(info: any)
 	if info.kind == "yeti" then
 		Hud.toast(if info.name then L.t("event_by", info.name) else L.t("event_on"), "FF8A7A")
 		Sound.play("roar")
-	elseif info.kind == "hatch" then
+	elseif info.kind == "hatch" or info.kind == "tame" then
 		local pet = PetData.pets[info.s]
 		local name = (if info.m ~= "normal" then L.name(PetData.MUTATION[info.m]) .. " " else "") .. L.name(pet)
 		Hud.toast(L.t("hatched_by", info.name, name), PetData.RARITY[pet.rarity].color)
+	elseif info.kind == "track" then
+		Hud.toast(L.t("track_by", info.name), "FFE04A")
 	end
+end)
+-- «Путь каюра» и альбом: награда приходит сразу.
+Net.On("Journey", function(info: any)
+	local title = if info.album then L.t("album_done", info.album) else L.t("step_done")
+	Hud.prize(title, info.item or "coins", if info.item then L.item(info.item) .. (if info.count > 1 then ` ×{info.count}` else "") else "+" .. L.num(info.coins))
+end)
+Net.On("Level", function(info: any)
+	if info.level % 5 == 0 then
+		Hud.toast(L.t("level_up", L.name(PetData.pets[info.s]), info.level), "B8FF3D")
+	end
+end)
+Workspace:GetAttributeChangedSignal("Window"):Connect(function()
+	local weather = Weather.of((Workspace:GetAttribute("Window") :: number?) or 0)
+	Hud.toast(L.t("track_new", L.name(weather), if L.ru then weather.dru else weather.den), weather.color)
+	World.weather(weather.id)
 end)
 MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId: number, productId: number, bought: boolean)
 	if userId == player.UserId and productId == Products.products.Revive.id and not bought then

@@ -3,15 +3,16 @@
 -- Чистый Luau без Roblox Random, чтобы тот же файл работал в tools/test.
 local Zones = require(script.Parent.Zones)
 local Balance = require(script.Parent.Balance)
+local PetData = require(script.Parent.PetData)
 
 export type Item = {
-	kind: string, -- block | roller | coin | boost | egg | ramp | gap
+	kind: string, -- block | roller | swing | pulse | drop | mud | bounce | coin | boost | power | rage | egg | ramp | gap
 	d: number,
 	x: number,
 	r: number, -- полуширина
 	h: number, -- высота, выше которой можно перелететь
 	y: number, -- высота монеты или яйца
-	model: string?,
+	model: string?, -- роль модели мира (o1, o2, r, s) или вид подарка
 	move: number?, -- размах качения
 	phase: number?,
 	zone: number,
@@ -42,6 +43,39 @@ function T.curve(d: number): (number, number)
 	return x, y
 end
 
+-- Дикие звери: не больше одного на мир, в первом мире всегда, в остальных через раз (pet == "" значит пусто). Зверь ждёт на расстоянии d, дальше бежит перед санями.
+export type Wild = { zone: number, d: number, pet: string, phase: number }
+local CHANCE = { 55, 28, 13, 4 }
+function T.wild(seed: number): { Wild }
+	local rand = rng(seed * 17 + 3)
+	rand()
+	local out: { Wild } = {}
+	for zone, z in Zones.list do
+		local stop = if Zones.list[zone + 1] then Zones.list[zone + 1].start else z.start + 6000
+		local at, rarity = rand() * 100, 1
+		for i, w in CHANCE do
+			at -= w
+			if at < 0 then
+				rarity = i
+				break
+			end
+		end
+		local pet = ""
+		for _, id in PetData.order do
+			if PetData.pets[id].zone == zone and PetData.pets[id].rarity == rarity then
+				pet = id
+			end
+		end
+		if rand() > 0.55 and zone > 1 then
+			pet = ""
+		end
+		-- В первом мире зверь близко: его видно уже во втором заезде.
+		local from = if zone == 1 then 700 else z.start + 400
+		out[zone] = { zone = zone, d = math.floor(from + rand() * (stop - from - 500) * (if zone == 1 then 0.3 else 1)), pet = pet, phase = rand() * 6.28 }
+	end
+	return out
+end
+
 -- Содержимое куска трассы номер index (с нуля). intro — погоня первой минуты.
 function T.chunk(seed: number, index: number, intro: boolean?): { Item }
 	local items: { Item } = {}
@@ -63,26 +97,39 @@ function T.chunk(seed: number, index: number, intro: boolean?): { Item }
 			add("coin", d + i * 9, x + ((x2 or x) - x) * t, 1.4, 99, y)
 		end
 	end
+	local function wall(d: number, free: number?)
+		for lane = 1, 4 do
+			if lane ~= free then
+				add("block", d, -HALF + (lane - 0.5) * HALF / 2, 5.6, 7, 0, if rand() < 0.5 then "o1" else "o2")
+			end
+		end
+	end
 
 	if intro then
-		-- Погоня: 3 препятствия, ускорение и трамплин. Остальное — монеты.
+		-- Погоня: 2 препятствия, ускорение, «ярость» сквозь три стены, трамплин через пропасть.
 		if index == 1 then
 			coins(from + 20, 0, 8)
-			add("block", from + 150, -9, 6, 7, 0, z.obstacle[1])
+			add("block", from + 150, -9, 6, 7, 0, "o1")
+			coins(from + 120, 12, 6)
 		elseif index == 2 then
-			coins(from + 10, 12, 8)
-			add("boost", from + 120, 8, 6, 2, 0)
+			add("boost", from + 40, 10, 6, 2, 0)
+			coins(from + 60, 10, 8, -8)
+			add("block", from + 170, 10, 6, 7, 0, "o2")
 		elseif index == 3 then
-			add("block", from + 60, 12, 6, 7, 0, z.obstacle[1])
-			coins(from + 80, -12, 10)
+			add("rage", from + 90, 0, HALF, 99, 3)
+			coins(from + 100, 0, 6)
+			wall(from + 190)
 		elseif index == 4 then
-			add("block", from + 40, -4, 6, 7, 0, z.obstacle[2])
-			coins(from + 60, 0, 10)
+			wall(from + 90)
+			coins(from + 110, -10, 6, 10)
+			wall(from + 190)
 		elseif index == 5 then
+			coins(from + 20, 0, 8)
+		elseif index == 6 then
 			add("ramp", from + 60, 0, HALF, 99, 0)
 			add("gap", from + 78, 0, HALF, 4, 0).move = 60
 			coins(from + 70, 0, 9, 0, 16)
-		elseif index >= 6 then
+		elseif index >= 7 then
 			coins(from + 10, (rand() - 0.5) * 20, 12, (rand() - 0.5) * 20)
 		end
 		return items
@@ -93,39 +140,64 @@ function T.chunk(seed: number, index: number, intro: boolean?): { Item }
 		return items
 	end
 
+	-- Там, где бежит дикий зверь, стен нет: только одиночные препятствия.
+	local calm = false
+	for _, w in T.wildOf(seed) do
+		if w.pet ~= "" and from + T.CHUNK > w.d and from < w.d + 420 then
+			calm = true
+		end
+	end
+
 	-- Ряды препятствий на расстоянии примерно одной секунды езды.
 	local step = math.clamp(Balance.yetiPace(from) * (1.15 - math.min(0.35, from / 40000)), 62, 190)
 	local d = from + step * (0.2 + rand() * 0.3)
-	local gapHere = index % 4 == 3
+	local gapHere = index % 4 == 3 and not calm
 	local eggAt = if index % 2 == 1 then from + T.CHUNK * (0.3 + rand() * 0.4) else nil
 	while d < from + T.CHUNK - 8 do
 		local roll = rand()
-		local model = z.obstacle[1 + math.floor(rand() * #z.obstacle)]
+		if calm then
+			roll = roll * 0.3
+		end
 		if gapHere and d > from + 70 and d < from + 130 then
 			add("ramp", d, 0, HALF, 99, 0)
 			add("gap", d + 18, 0, HALF, 4, 0).move = 46
 			coins(d + 10, 0, 7, 0, 14)
 			gapHere = false
 			d += 90
-		elseif roll < 0.34 then
+		elseif roll < 0.3 then
 			local x = (rand() - 0.5) * (HALF * 2 - 14)
-			add("block", d, x, 5.5, 7, 0, model)
+			add("block", d, x, 5.5, 7, 0, if rand() < 0.5 then "o1" else "o2")
 			local side = if x > 0 then x - 14 else x + 14
 			coins(d - 18, side, 5)
-		elseif roll < 0.62 then
+		elseif roll < 0.54 then
 			-- Стена с проходом.
 			local free = 1 + math.floor(rand() * 4)
-			for lane = 1, 4 do
-				if lane ~= free then
-					add("block", d, -HALF + (lane - 0.5) * HALF / 2, 5.6, 7, 0, model)
-				end
-			end
+			wall(d, free)
 			coins(d - 9, -HALF + (free - 0.5) * HALF / 2, 4)
-		elseif roll < 0.78 then
-			local item = add("roller", d, 0, 5, 7, 0, z.obstacle[1])
+		elseif roll < 0.66 then
+			local item = add("roller", d, 0, 5, 7, 0, "r")
 			item.move = HALF - 8
 			item.phase = rand() * 6.28
-		elseif roll < 0.9 then
+		elseif roll < 0.84 then
+			local x = (rand() - 0.5) * (HALF * 2 - 18)
+			if z.special == "bounce" then
+				add("bounce", d, x, 6, 2, 0, "s")
+				coins(d + 6, x, 7, x * 0.5, 15)
+			elseif z.special == "mud" then
+				add("mud", d, x, 9, 0.5, 0, "s")
+				coins(d - 18, if x > 0 then x - 18 else x + 18, 5)
+			elseif z.special == "swing" then
+				local item = add("swing", d, 0, 4.6, 99, 0, "s")
+				item.move = HALF - 10
+				item.phase = rand() * 6.28
+			else
+				-- Два рядом: пышут или падают со сдвигом.
+				local other = if x > 0 then x - 20 else x + 20
+				add(z.special, d, x, 5, if z.special == "pulse" then 30 else 7, 0, "s").phase = rand() * 2.4
+				add(z.special, d + 4, other, 5, if z.special == "pulse" then 30 else 7, 0, "s").phase = rand() * 2.4
+				coins(d - 18, (x + other) / 2, 5)
+			end
+		elseif roll < 0.92 then
 			add("boost", d, (rand() - 0.5) * 34, 6, 2, 0)
 		else
 			coins(d, (rand() - 0.5) * 36, 9, (rand() - 0.5) * 36)
@@ -136,8 +208,23 @@ function T.chunk(seed: number, index: number, intro: boolean?): { Item }
 		-- Яйцо лежит в воздухе с одного из краёв: за ним надо свернуть.
 		local x = (if rand() < 0.5 then -1 else 1) * (10 + rand() * 12)
 		add("egg", eggAt, x, 3.4, 99, 3)
+	elseif index % 4 == 2 then
+		-- Подарок на дороге: ярость, щит или магнит.
+		local which = 1 + math.floor(rand() * 3)
+		add("power", from + T.CHUNK * (0.25 + rand() * 0.5), (rand() - 0.5) * 38, 3.4, 99, 3, ({ "rage", "shield", "magnet" })[which])
 	end
 	return items
+end
+
+-- Список диких зверей последней трассы: chunk зовут сотни раз подряд с одним зерном.
+local lastSeed = -1
+local lastWild: { Wild } = {}
+function T.wildOf(seed: number): { Wild }
+	if lastSeed ~= seed then
+		lastSeed = seed
+		lastWild = T.wild(seed) :: { Wild }
+	end
+	return lastWild
 end
 
 -- Сколько монеток лежит до расстояния d и сколько стоит каждая (для проверки на сервере).

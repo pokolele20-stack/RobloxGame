@@ -44,7 +44,7 @@ for i in range(len(SEG) - 1):
         s_ = a + h * .6; p, d, u = fr(s_); q = p + u * wd(s_) * .7; k = .95 - .5 * s_; m.lock([q - d * .25 * k - u * .15, q + u * .5 * k + d * .1, q + u * .62 * k + d * .75 * k], .3 * k, .12 * k, (1, 0, 0), ['Gold'], ws(z), 'keel', n=2, w0=.95, peak=.1, mirror=False)
 
 # ---------- лопасти ----------
-def blade(r, out, fw, l, w, wt, group, nu=7, cols=('Fin', 'Fin2', 'Fin3', 'Glow'), belly=.14, tooth=.13):
+def blade(r, out, fw, l, w, wt, group, nu=6, cols=('Fin', 'Fin2', 'Fin3', 'Glow'), belly=.14, tooth=.13):
     """Лопасть: r корень, out куда растёт, fw передняя кромка. Полосы цвета с зубцами, светящийся задний край."""
     n = unit(np.cross(fw, out)); n = n if n[2] > 0 else -n; V_ = [0, .28, .62, .88, 1]; G = [[None] * 5 for _ in range(nu + 1)]
     L = [r + fw * w * .42, r + out * l * .4 + fw * w * .66 + n * .2, r + out * l * .82 + fw * w * .42 + n * .12, r + out * l - fw * w * .3 - n * .1]; T_ = [r - fw * w * .5, r + out * l * .3 - fw * w * .85, r + out * l * .74 - fw * w * .9 + n * .05, L[3]]

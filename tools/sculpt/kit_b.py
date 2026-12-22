@@ -177,3 +177,7 @@ def cast(b, lo, hi, h=.1, tris=1000):
         else: mir[i] = len(V); V.append(p * A(-1, 1, 1))
     F = [t for t in T if len({*t}) == 3 and max(H[i][0] for i in t) > 1e-6]; F += [(mir[a], mir[c], mir[b_]) for a, b_, c in F]; V = np.array(V); vol = sum(V[a] @ np.cross(V[b_], V[c]) for a, b_, c in F)
     return V, (F if vol > 0 else [(a, c, b_) for a, b_, c in F])
+
+def twin(m, *groups):
+    """Зеркальная правая копия групп, слепленных и раскрашенных только слева (глаза с узором, ступни)."""
+    m.t += [[c, (P * A(-1, 1, 1))[[0, 2, 1]], [{side(n, True): x for n, x in w[i].items()} for i in (0, 2, 1)], g] for c, P, w, g in m.t if g in groups]

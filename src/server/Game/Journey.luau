@@ -1,0 +1,89 @@
+--!strict
+-- «Путь каюра» и призы альбома: следит за целями и сразу выдаёт награду.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Steps = require(Shared.Journey)
+local Balance = require(Shared.Balance)
+local PetData = require(Shared.PetData)
+local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
+local LF = ServerScriptService:WaitForChild("LihFolk")
+local Currency = require(LF.Currency)
+local Inventory = require(LF.Inventory)
+local P = require(script.Parent.Profile)
+
+local J = { fill = nil :: ((Player) -> ())? }
+
+-- Цели «дойти до уровня»: значение берётся из данных. nil — цель считается по событиям.
+local function reached(kind: string, data: P.Data): number?
+	if kind == "far" then
+		return data.Best
+	elseif kind == "tread" then
+		return data.Tread
+	elseif kind == "sled" then
+		return Balance.bestSled(data.Sleds).tier
+	elseif kind == "rebirth" then
+		return data.Rebirths
+	elseif kind == "index" then
+		return P.species(data)
+	elseif kind == "level" then
+		local top = 1
+		for _, pet in data.Pets do
+			top = math.max(top, PetData.level(pet.x))
+		end
+		return top
+	end
+	return nil
+end
+
+local function check(player: Player, data: P.Data)
+	local step = Steps.steps[data.Journey.Step]
+	if step then
+		local value = reached(step.kind, data)
+		if value then
+			data.Journey.Have = math.min(step.goal, value)
+		end
+		if data.Journey.Have >= step.goal then
+			local index = data.Journey.Step
+			data.Journey = { Step = index + 1, Have = 0 }
+			local reward: any = { step = index }
+			if step.item then
+				reward.item, reward.count = step.item, step.count
+				Inventory.Add(player, step.item, step.count :: number, { force = true })
+				if J.fill then
+					J.fill(player)
+				end
+			else
+				local _, earned = Currency.Earn(player, "Coins", math.max(60, Balance.distanceCoins(data.Best)) * (step.runs :: number), "journey")
+				reward.coins = earned
+			end
+			Net.Push("Journey"):Fire(player, reward)
+		end
+	end
+	local prize = Steps.album[data.Album + 1]
+	if prize and P.species(data) >= prize.at then
+		data.Album += 1
+		if prize.at == 37 then
+			data.Sleds.sled_aurora = true
+		end
+		Inventory.Add(player, prize.item, prize.count, { force = true })
+		Net.Push("Journey"):Fire(player, { album = prize.at, item = prize.item, count = prize.count })
+	end
+end
+
+function J.report(player: Player, kind: string, amount: number)
+	local data = P.get(player)
+	local step = data and Steps.steps[data.Journey.Step]
+	if data and step and step.kind == kind and not reached(kind, data) then
+		data.Journey.Have = math.floor(if kind == "combo" then math.max(data.Journey.Have, amount) else data.Journey.Have + amount)
+		P.changed(player)
+	end
+end
+
+function J.Init()
+	Net.Push("Journey")
+	P.check = check
+end
+
+return J

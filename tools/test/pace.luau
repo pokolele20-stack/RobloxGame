@@ -1,3 +1,4 @@
+HOURS = 15
 -- Симулятор темпа: бот играет заезды подряд, покупает улучшения, открывает яйца.
 -- Печатает, на какой минуте игрок доходит до каждой зоны.
 local Balance = require("Balance")
@@ -6,12 +7,15 @@ local Track = require("Track")
 local Zones = require("Zones")
 local PetData = require("PetData")
 local Eggs = require("Eggs")
+local Weather = require("Weather")
 
 math.randomseed(7)
 
+local HARD = { block = true, roller = true, swing = true, pulse = true, drop = true }
+
 -- skill 0..1: точность уклонения
-local function playRun(stats, skill, seed)
-	local s = Sim.new(seed, stats)
+local function playRun(stats, skill, seed, done)
+	local s = Sim.new(seed, stats, false, done)
 	local hits, near = 0, 0
 	local target, seen = 0, {}
 	while not s.caught and s.t < 400 do
@@ -20,7 +24,7 @@ local function playRun(stats, skill, seed)
 		for index = math.floor(s.d / Track.CHUNK), math.floor((s.d + s.v * 1.2) / Track.CHUNK) do
 			for _, it in Sim.chunk(s, index) do
 				if it.d > s.d + 2 and it.d < s.d + s.v * 1.1 and not s.taken[it.id] then
-					if (it.kind == "block" or it.kind == "roller") and (not best or it.d < best.d) then best = it end
+					if HARD[it.kind] and (not best or it.d < best.d) then best = it end
 					if it.kind == "egg" then eggX = it.x end
 				end
 			end
@@ -32,7 +36,7 @@ local function playRun(stats, skill, seed)
 				-- выбираем свободное место среди препятствий ряда
 				local options, row = { -22, -14, -7, 0, 7, 14, 22 }, {}
 				for _, it in Sim.chunk(s, math.floor(best.d / Track.CHUNK)) do
-					if (it.kind == "block" or it.kind == "roller") and math.abs(it.d - best.d) < 6 then table.insert(row, it) end
+					if HARD[it.kind] and math.abs(it.d - best.d) < 6 then table.insert(row, it) end
 				end
 				local bx, bs = s.x, -1e9
 				for _, o in options do
@@ -45,6 +49,7 @@ local function playRun(stats, skill, seed)
 				end
 				target = bx
 			end
+		elseif s.wild and math.random() < 0.9 then target = s.wild.x
 		elseif eggX then target = eggX end
 		local steer = math.clamp((target - s.x) / 4, -1, 1)
 		for _, e in Sim.step(s, 1 / 30, { steer = steer, jump = false, nitro = s.energy >= 1 and s.lead < 90 }) do
@@ -57,28 +62,44 @@ end
 local function simulate(skill, hours, label)
 	local speed, coins, rebirths, tread = 0, 0, 0, 1
 	local up = {}
-	local pets = { { s = "arctic_fox", m = "normal" } }
+	local pets = { { s = "frost_jerboa", m = "normal", x = 0 } }
+	local pity, owned, hatched, species, wilds, wildDone, lastWindow = { 0, 0, 0 }, { sled_start = true }, 0, {}, 0, {}, -1
+	local function give(id, m)
+		table.insert(pets, { s = id, m = m, x = 0 })
+		species[id] = true
+	end
 	local t, runs, best = 0, 0, 0
 	local reached = {}
 	local nests = {}
 	local lastZone = 1
 	local longest, runTime = 0, 0
 	local function team()
-		table.sort(pets, function(a, b) return PetData.power(a.s, a.m) > PetData.power(b.s, b.m) end)
+		table.sort(pets, function(a, b) return PetData.power(a.s, a.m, a.x) > PetData.power(b.s, b.m, b.x) end)
 		local out = {}
 		for i = 1, math.min(#pets, Balance.teamSlots(rebirths, false)) do out[i] = pets[i] end
 		return out
 	end
 	while t < hours * 3600 do
-		local rate = Balance.trainRate(Balance.teamPower(team()), tread, rebirths)
-		local stats = Balance.runStats(speed, up)
-		local s, hits = playRun(stats, skill, math.random(1, 1e6))
+		local window = math.floor(t / Balance.WINDOW)
+		local w = Weather.of(window * 10 + 777770)
+		if window ~= lastWindow then lastWindow, wildDone = window, {} end
+		local crew = team()
+		local rate = Balance.trainRate(Balance.teamPower(crew), tread, rebirths) * w.train
+		local stats = Balance.runStats(speed, up, Balance.bestSled(owned))
+		local seed = (window * 10 + 777770) * 7 + 13
+		local s, hits = playRun(stats, skill, seed, wildDone)
+		for _, zone in s.got do
+			table.insert(wildDone, zone)
+			wilds += 1
+			give(Track.wild(seed)[zone].pet, Eggs.mutation(math.random(), w.luck * w.mutation))
+		end
+		for _, pet in crew do pet.x += s.t * Balance.RUN_TRAIN + 22 end
 		runs += 1
 		runTime += s.t
 		best = math.max(best, s.d)
 		t += s.t + 22 -- 22 с на базе между заездами
 		speed += rate * (s.t * Balance.RUN_TRAIN + 22)
-		coins += (Balance.distanceCoins(s.d) + s.coins) * Balance.rebirthMult(rebirths)
+		coins += (Balance.distanceCoins(s.d) + s.coins * (1 + stats.coins)) * Balance.rebirthMult(rebirths) * w.coins
 		local z = Zones.indexAt(s.d)
 		for i = 1, z do
 			if not reached[i] then
@@ -95,21 +116,32 @@ local function simulate(skill, hours, label)
 		end
 		for i = #nests, 1, -1 do
 			if nests[i].at <= t then
-				local r, acc = math.random() * 100, 0
-				for _, tier in Eggs.eggs[Eggs.forZone(nests[i].zone)].tiers do
-					acc += tier.weight
-					if r <= acc then
-						local m = math.random()
-						table.insert(pets, { s = tier.items[1].id, m = if m < 0.003 then "rainbow" elseif m < 0.023 then "gold" elseif m < 0.1 then "ice" else "normal" })
-						break
-					end
+				hatched += 1
+				local least = 0
+				for k, row in Balance.PITY do
+					pity[k] += 1
+					if pity[k] >= row.every then least = math.max(least, row.rarity) end
 				end
+				local id = Eggs.species(Eggs.eggs[Eggs.forZone(nests[i].zone)], w.luck, math.random(), least)
+				if hatched == 1 then id = "snow_markhor" end
+				for k, row in Balance.PITY do
+					if PetData.pets[id].rarity >= row.rarity then pity[k] = 0 end
+				end
+				give(id, Eggs.mutation(math.random(), w.luck * w.mutation))
 				table.remove(nests, i)
 			end
 		end
 		-- покупки
+		for _, sled in Balance.sledList do
+			if sled.cost and not owned[sled.id] and Zones.indexAt(best) >= sled.zone and coins >= sled.cost then
+				coins -= sled.cost
+				owned[sled.id] = true
+				print(string.format("  %-8s   %s на %.1f мин", label, sled.id, t / 60))
+			end
+		end
 		while Balance.treadmills[tread + 1] and coins >= Balance.treadmills[tread + 1].cost do
 			tread += 1
+			print(string.format("  %-8s   дорожка %d на %.1f мин", label, tread, t / 60))
 			coins -= Balance.treadmills[tread].cost
 		end
 		for _, id in Balance.UPGRADE_ORDER do
@@ -125,11 +157,15 @@ local function simulate(skill, hours, label)
 			if rebirths <= 12 then print(string.format("  %-8s   перерождение %d на %.1f мин", label, rebirths, t / 60)) end
 		end
 	end
+	local kinds, top = 0, 0
+	for _ in species do kinds += 1 end
+	for _, pet in pets do top = math.max(top, PetData.level(pet.x)) end
+	print(string.format("  диких поймано %d, видов %d, яиц %d, лучший уровень %d", wilds, kinds, hatched, top))
 	print(string.format("%s: заездов %d, средний %.0f с, лучший %.0f studs, перерождений %d, петов %d, runners %d", label, runs, runTime / runs, best, rebirths, #pets, up.runners or 0))
 end
 
 for _, k in { 0.6, 0.85, 0.97 } do
-	local s, h = playRun(Balance.runStats(0, {}), k, 5)
+	local s, h = playRun(Balance.runStats(0, {}, Balance.sledList[1]), k, 5)
 	print(string.format("первый заезд, точность %.2f: %.0f с, %.0f studs, ударов %d, яиц %d, монет %d+%d", k, s.t, s.d, h, #s.eggs, s.coins, Balance.distanceCoins(s.d)))
 end
-simulate(0.8, 10, "средний")
+simulate(0.8, HOURS or 3, "средний")

@@ -1,19 +1,23 @@
 --!strict
 -- Физика заезда: сани, йети, столкновения. Один шаг — чистая функция над состоянием,
--- поэтому её же гоняет бот в tools/test, а клиент только рисует.
+-- поэтому её же гоняет бот в tools/test, а клиент только рисует. «Йети» здесь любой хранитель мира.
 local Zones = require(script.Parent.Zones)
 local Balance = require(script.Parent.Balance)
 local Track = require(script.Parent.Track)
+local PetData = require(script.Parent.PetData)
 
 export type Input = { steer: number, jump: boolean, nitro: boolean }
 export type Event = { kind: string, item: Track.Item?, value: number? }
+-- Погоня за диким зверем: zone — чей, x — где бежит, gap — на сколько впереди, meter — насколько приручён.
+export type Chase = { zone: number, pet: string, x: number, gap: number, meter: number, t: number, phase: number, rarity: number }
 export type State = {
 	seed: number, intro: boolean, stats: Balance.RunStats,
 	t: number, d: number, x: number, vx: number, y: number, vy: number, v: number,
 	lead: number, slow: number, boost: number, nitro: number, energy: number,
-	shields: number, coins: number, coinCount: number, eggs: { number }, combo: number,
+	shields: number, coins: number, coinCount: number, eggs: { number }, combo: number, topCombo: number,
+	mud: number, magnet: number, wild: Chase?, wildNext: number, got: { number }, lost: number?,
 	ghost: number, air: boolean, caught: boolean, done: boolean, zone: number,
-	taken: { [number]: boolean }, near: { [number]: boolean }, chunks: { [number]: { Track.Item } },
+	tamed: { [number]: boolean }, taken: { [number]: boolean }, near: { [number]: boolean }, chunks: { [number]: { Track.Item } },
 }
 
 local S = {}
@@ -21,8 +25,18 @@ local HALF = Balance.TRACK_HALF
 local SLED = 3.2
 S.INTRO_END = 1950
 
-function S.new(seed: number, stats: Balance.RunStats, intro: boolean?): State
+-- Сколько секунд надо держаться за зверем каждой редкости, и сколько он терпит.
+S.TAME = { 1.2, 1.6, 2.1, 2.8 }
+S.PATIENCE = { 8, 8, 8.5, 9 }
+
+-- done: миры, чьи звери на этой трассе уже пойманы.
+function S.new(seed: number, stats: Balance.RunStats, intro: boolean?, done: { number }?): State
+	local taken = {}
+	for _, zone in done or {} do
+		taken[zone] = true
+	end
 	return {
+		mud = 0, magnet = 0, wild = nil, wildNext = 1, got = {}, lost = nil, topCombo = 0, tamed = taken,
 		seed = seed, intro = intro == true, stats = stats,
 		t = 0, d = 0, x = 0, vx = 0, y = 0, vy = 0, v = 20,
 		lead = if intro then 60 else Balance.LEAD_START, slow = 0, boost = 0, nitro = 0, energy = 0.5,
@@ -43,10 +57,15 @@ function S.chunk(s: State, index: number): { Track.Item }
 end
 
 function S.itemX(item: Track.Item, t: number): number
-	if item.kind == "roller" then
+	if item.kind == "roller" or item.kind == "swing" then
 		return math.sin(t * 1.5 + (item.phase :: number)) * (item.move :: number)
 	end
 	return item.x
+end
+
+-- Гейзер и кристалл опасны половину времени.
+function S.pulseOn(item: Track.Item, t: number): boolean
+	return (t + (item.phase :: number)) % 2.4 < 1.2
 end
 
 -- Воскрешение после поимки: йети отброшен, сани на 3 секунды неуязвимы.
@@ -68,6 +87,8 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	s.slow = math.max(0, s.slow - dt)
 	s.boost = math.max(0, s.boost - dt)
 	s.nitro = math.max(0, s.nitro - dt)
+	s.mud = math.max(0, s.mud - dt)
+	s.magnet = math.max(0, s.magnet - dt)
 
 	-- Скорость вперёд.
 	local cruise = if s.intro then 86 else s.stats.cruise
@@ -78,6 +99,8 @@ function S.step(s: State, dt: number, input: Input): { Event }
 		target *= 1.5
 	elseif s.boost > 0 then
 		target *= 1.38
+	elseif s.mud > 0 then
+		target *= 0.72
 	end
 	local rate = if s.v > target then 3.2 else 1.9
 	s.v += (target - s.v) * math.min(1, rate * dt)
@@ -125,6 +148,8 @@ function S.step(s: State, dt: number, input: Input): { Event }
 		end
 	end
 
+	S.chase(s, dt, events)
+
 	-- Йети.
 	local pace = Balance.yetiPace(s.d)
 	if s.intro then
@@ -153,14 +178,52 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	return events
 end
 
+-- Дикий зверь: появляется впереди, петляет, приручается, если держаться за ним.
+function S.chase(s: State, dt: number, events: { Event })
+	if s.intro then
+		return
+	end
+	local w = s.wild
+	if not w then
+		local spot = Track.wildOf(s.seed)[s.wildNext]
+		if spot and s.d > spot.d - 90 then
+			s.wildNext += 1
+			if spot.pet ~= "" and not s.tamed[spot.zone] and s.d < spot.d + 200 then
+				s.wild = { zone = spot.zone, pet = spot.pet, x = 0, gap = 90, meter = 0, t = 0, phase = spot.phase, rarity = PetData.pets[spot.pet].rarity }
+				table.insert(events, { kind = "wild", value = spot.zone })
+			end
+		end
+		return
+	end
+	w.t += dt
+	-- Чем реже зверь, тем шире и чаще петляет.
+	local swing = HALF - 9
+	w.x = math.sin(w.t * (0.75 + 0.18 * w.rarity) + w.phase) * swing * (0.55 + 0.11 * w.rarity)
+	w.gap += (20 - w.gap) * math.min(1, 1.7 * dt)
+	local close = w.gap < 34 and math.abs(w.x - s.x) < 7.5 and s.slow <= 0
+	w.meter = math.clamp(w.meter + (if close then dt / S.TAME[w.rarity] else -dt * 0.18), 0, 1)
+	if w.meter >= 1 then
+		s.wild = nil
+		s.tamed[w.zone] = true
+		table.insert(s.got, w.zone)
+		s.energy = 1
+		s.boost = math.max(s.boost, 1.2)
+		table.insert(events, { kind = "tamed", value = w.zone })
+	elseif w.t > S.PATIENCE[w.rarity] then
+		s.wild = nil
+		s.lost = w.zone
+		table.insert(events, { kind = "escaped", value = w.zone })
+	end
+end
+
 function S.touch(s: State, item: Track.Item, before: number, events: { Event })
 	local x = S.itemX(item, s.t)
 	local dx = math.abs(x - s.x)
 	if item.kind == "coin" then
-		local reach = s.stats.magnet
+		local reach = s.stats.magnet + (if s.magnet > 0 then 16 else 0)
 		if item.d > before - 6 and item.d < s.d + 5 + reach * 0.4 and dx < reach and math.abs(item.y - 2 - s.y) < 6 + reach * 0.4 then
 			s.taken[item.id] = true
-			s.coins += Zones.list[item.zone].coin
+			s.coins += Zones.list[item.zone].coin * Balance.comboMult(s.combo)
 			s.coinCount += 1
 			s.energy = math.min(1, s.energy + 0.007)
 			table.insert(events, { kind = "coin", item = item })
@@ -170,6 +233,28 @@ function S.touch(s: State, item: Track.Item, before: number, events: { Event })
 			s.taken[item.id] = true
 			table.insert(s.eggs, item.id)
 			table.insert(events, { kind = "egg", item = item })
+		end
+	elseif item.kind == "power" or item.kind == "rage" then
+		if item.d > before - 6 and item.d < s.d + 6 and dx < item.r + SLED + 1.5 then
+			s.taken[item.id] = true
+			local what = item.model or "rage"
+			if what == "shield" then
+				s.shields += 1
+			elseif what == "magnet" then
+				s.magnet = 7
+			else
+				-- Ярость: упряжка сносит всё на пути.
+				s.nitro = math.max(s.nitro, if item.kind == "rage" then 5.2 else 3)
+				s.slow = 0
+			end
+			table.insert(events, { kind = if what == "rage" then "rage" else what .. "_up", item = item })
+		end
+	elseif item.kind == "mud" then
+		if item.d + 8 > before and item.d - 8 < s.d and dx < item.r and s.y < item.h and s.nitro <= 0 then
+			if s.mud <= 0 then
+				table.insert(events, { kind = "mud", item = item })
+			end
+			s.mud = 0.25
 		end
 	elseif item.d + 4 > before and item.d - 4 < s.d then
 		if item.kind == "boost" then
@@ -186,7 +271,16 @@ function S.touch(s: State, item: Track.Item, before: number, events: { Event })
 				s.vy = 56
 				table.insert(events, { kind = "ramp", item = item })
 			end
-		elseif item.kind == "block" or item.kind == "roller" then
+		elseif item.kind == "bounce" then
+			if dx < item.r + SLED and s.y < 3 then
+				s.taken[item.id] = true
+				s.air = true
+				s.vy = 60
+				table.insert(events, { kind = "bounce", item = item })
+			end
+		elseif item.kind == "pulse" and not S.pulseOn(item, s.t) then
+			return
+		elseif item.kind == "block" or item.kind == "roller" or item.kind == "swing" or item.kind == "pulse" or item.kind == "drop" then
 			if dx < item.r + SLED - 1 and s.y < item.h then
 				s.taken[item.id] = true
 				if s.nitro > 0 or s.ghost > 0 then
@@ -204,6 +298,7 @@ function S.touch(s: State, item: Track.Item, before: number, events: { Event })
 			elseif not s.near[item.id] and dx < item.r + SLED + 4 and s.d > item.d then
 				s.near[item.id] = true
 				s.combo += 1
+				s.topCombo = math.max(s.topCombo, s.combo)
 				s.energy = math.min(1, s.energy + 0.05)
 				table.insert(events, { kind = "near", item = item, value = s.combo })
 			end

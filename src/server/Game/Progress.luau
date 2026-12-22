@@ -8,11 +8,13 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared.Balance)
 local Zones = require(Shared.Zones)
 local Eggs = require(Shared.Eggs)
+local PetData = require(Shared.PetData)
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
 local LF = ServerScriptService:WaitForChild("LihFolk")
 local PlayerData = require(LF.PlayerData)
 local Currency = require(LF.Currency)
 local Inventory = require(LF.Inventory)
+local Shop = require(LF.Shop)
 local P = require(script.Parent.Profile)
 local Runs = require(script.Parent.Runs)
 local Pets = require(script.Parent.Pets)
@@ -28,15 +30,35 @@ function Progress.addSpeed(data: P.Data, amount: number)
 	data.Speed = math.min(Balance.MAX_STAT, data.Speed + amount)
 end
 
+-- Опыт зверям. true, если кто-то подрос.
+function Progress.grow(player: Player, team: { P.PetRow }, xp: number): boolean
+	local up = false
+	for _, pet in team do
+		local before = PetData.level(pet.x)
+		pet.x += xp
+		local now = PetData.level(pet.x)
+		if now > before then
+			up = true
+			Net.Push("Level"):Fire(player, { s = pet.s, m = pet.m, level = now })
+		end
+	end
+	return up
+end
+
 local function tick(dt: number)
 	for _, player in Players:GetPlayers() do
 		local data, profile = P.get(player)
 		if data then
-			local rate = P.rate(player, data) * (if Runs.isRunning(player) then Balance.RUN_TRAIN else Balance.PASSIVE)
+			local work = if Runs.isRunning(player) then Balance.RUN_TRAIN else Balance.PASSIVE
+			local rate = P.rate(player, data) * work
 			Progress.addSpeed(data, rate * dt)
 			PlayerData.MarkDirty(profile)
 			player:SetAttribute("Speed", data.Speed)
 			player:SetAttribute("Rate", rate)
+			-- Упряжка взрослеет за работой.
+			if Progress.grow(player, P.team(data), dt * work) then
+				P.changed(player)
+			end
 		end
 	end
 end
@@ -51,6 +73,7 @@ local function onLoaded(player: Player, profile: any)
 	if away > 120 then
 		local gain = P.rate(player, data) * away * Balance.OFFLINE_RATE
 		Progress.addSpeed(data, gain)
+		Progress.grow(player, P.team(data), away * Balance.OFFLINE_RATE)
 		task.delay(2, function()
 			Net.Push("Offline"):Fire(player, { seconds = away, speed = gain })
 		end)
@@ -60,6 +83,7 @@ end
 
 function Progress.Init()
 	Net.Push("Offline")
+	Net.Push("Level")
 	PlayerData.Loaded:Connect(onLoaded)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		joined[player] = nil
@@ -111,6 +135,49 @@ function Progress.Init()
 				return Net.fail("NotEnough")
 			end
 			data.Up[id] = level + 1
+			Quests.report(player, "up", 1)
+			P.changed(player)
+			return Net.ok()
+		end,
+	})
+	-- Сани: монеты или клочки шерсти йети.
+	Net.Handle("Sled.Buy", {
+		rate = { burst = 4, perSecond = 2 },
+		args = { T.key(Balance.sleds) },
+		handler = function(player: Player, id: string)
+			local data = P.get(player)
+			if not data then
+				return Net.fail("NotReady")
+			end
+			local sled = Balance.sleds[id]
+			if data.Sleds[id] then
+				return Net.fail("AlreadyOwned")
+			end
+			if Zones.indexAt(data.Best) < sled.zone then
+				return Net.fail("Locked")
+			end
+			if sled.cost then
+				if not Currency.Spend(player, "Coins", sled.cost, "sled") then
+					return Net.fail("NotEnough")
+				end
+			elseif not sled.tufts or not Inventory.RemoveStack(player, "tuft", sled.tufts) then
+				return Net.fail("NotEnough")
+			end
+			data.Sleds[id] = true
+			data.Sled = id
+			P.changed(player)
+			return Net.ok()
+		end,
+	})
+	Net.Handle("Sled.Wear", {
+		rate = { burst = 6, perSecond = 3 },
+		args = { T.key(Balance.sleds) },
+		handler = function(player: Player, id: string)
+			local data = P.get(player)
+			if not data or not data.Sleds[id] and not (Balance.sleds[id].pass and Shop.OwnsPass(player, Balance.sleds[id].pass :: string)) then
+				return Net.fail("NotOwned")
+			end
+			data.Sled = id
 			P.changed(player)
 			return Net.ok()
 		end,
