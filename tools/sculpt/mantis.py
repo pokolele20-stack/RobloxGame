@@ -92,4 +92,5 @@ for k, (y, f, z) in LEG.items():      # ходильные ноги: бедро 
     seg(m, kn, (2.98, y + fw * .86, .8), .27, .17, (1, 0, .2), ['Main', 'Main', 'Main', 'Red'], f'Leg{k}L2', 'leg', 5, 1.25, .9, mid=(2.95, y + fw * .7, 2.3)); m.lock([(2.98, y + fw * .85, .95), (3.0, y + fw * .92, .45), ft], .18, .17, (0, 1, 0), ['Gold'], f'Leg{k}L2', 'leg', n=3, sides=5, w0=.9, peak=.1)
     m.lock([A(*kn) + A(-.1, 0, .1), A(*kn) + A(.1, 0, .4), A(*kn) + A(.45, 0, .7)], .12, .12, (0, 1, 0), ['Lav'], f'Leg{k}L2', 'leg', n=2)
 fit(m, 7.4)
+for t in m.t: t[3] = 'body' if t[3] in ('shell', 'belly') else t[3]      # панцирь и брюшко входят в размер тела (export.py, core)
 if __name__ == '__main__': shots(m, face=(A(0, -3.3, 4.6), 2.7))

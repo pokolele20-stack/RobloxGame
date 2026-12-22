@@ -184,7 +184,7 @@ local function build(index: number): Chunk
 			view.model = Rig.static("boost", nil, at, nil, folder)
 		elseif item.kind == "ramp" then
 			-- Клин поднимается по ходу движения.
-			local ramp = Make.wedge(Vector3.new(HALF * 2, 6, 18), at * CFrame.new(0, 2.8, -6) * CFrame.Angles(0, math.pi, 0), z.edge, folder)
+			local ramp = Make.wedge(Vector3.new(HALF * 2, 6, 18), at * CFrame.new(0, 2.8, -9) * CFrame.Angles(0, math.pi, 0), z.edge, folder)
 			for k = -2, 2 do
 				Make.wedge(Vector3.new(4, 6.3, 18.2), ramp.CFrame * CFrame.new(k * 10.5, 0, 0), Color3.new(1, 1, 1), folder)
 			end

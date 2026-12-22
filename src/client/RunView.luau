@@ -6,6 +6,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Sim = require(Shared:WaitForChild("Sim"))
 local Balance = require(Shared:WaitForChild("Balance"))
 local Zones = require(Shared:WaitForChild("Zones"))
+local Track = require(Shared:WaitForChild("Track"))
+local Weather = require(Shared:WaitForChild("Weather"))
 local PetData = require(Shared:WaitForChild("PetData"))
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"))
 local Env = require(script.Parent.Env)
@@ -34,6 +36,7 @@ local party: any = nil
 local yeti: Rig.Rig? = nil
 local yetiX, yetiMood = 0, "run" :: Animator.Mood
 local yetiSide = 1
+local yetiD = 0 -- докуда хранитель уже расчистил дорогу
 local ASIDE = 30 -- на сколько сбоку от саней бежит хранитель, когда догоняет
 local camPos: Vector3?, camLook: Vector3? = nil, nil
 local fov = 72
@@ -102,6 +105,27 @@ local function guard(zone: number)
 	yeti = rig
 end
 
+-- На сколько подпрыгнуть зверю в точке трассы: через пропасть, а если small, то и через препятствия.
+local flight = false
+local function over(s: Sim.State, d: number, x: number, half: number, small: boolean): number
+	local up = 0
+	for index = math.max(0, math.floor((d - 90) / Track.CHUNK)), math.floor((d + 24) / Track.CHUNK) do
+		for _, item in Sim.chunk(s, index) do
+			if item.kind == "gap" then
+				local u = (d - item.d + 20) / ((item.move :: number) + 32)
+				if u > 0 and u < 1 then
+					up = math.max(up, 60 * u * (1 - u))
+				end
+			elseif small and (item.kind == "block" or item.kind == "roller" or item.kind == "drop" or item.kind == "bounce") and math.abs(item.d - d) < 19 and not s.taken[item.id] then
+				if math.abs(Sim.itemX(item, s.t) - x) < item.r + half then
+					up = math.max(up, 10.5 * (1 - ((d - item.d) / 19) ^ 2))
+				end
+			end
+		end
+	end
+	return up
+end
+
 local function dropWild()
 	if wild then
 		wild.rig:destroy()
@@ -159,8 +183,10 @@ local function updateWild(dt: number, s: Sim.State)
 		end
 	end
 	local lift = if v.won then math.sin(math.min(1, (v.out or 0) / 0.9) * math.pi) * 14 else 0
-	local at = Path.frame(s.d + party.length + v.gap, v.x, lift)
-	Animator.step(v.rig, dt, at, mood, s.v)
+	local ahead = s.d + party.length + v.gap
+	lift = math.max(lift, over(s, ahead, v.x, v.rig.size.X / 2, true))
+	local at = Path.frame(ahead, v.x, lift)
+	Animator.step(v.rig, dt, at, if lift > 1.2 and mood ~= "joy" then "air" else mood, s.v)
 	local board = v.rig.model:FindFirstChild("Board") :: BasePart?
 	if board then
 		board.CFrame = at * CFrame.new(0, v.rig.height, 0)
@@ -180,7 +206,8 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	guardIn = 0
 	recordAt = if intro then 0 else (Env.player:GetAttribute("Best") :: number?) or 0
 	counts = { near = 0, smash = 0 }
-	yetiX, sledFling, acc, clock = 0, 0, 0, 0
+	yetiX, yetiD, sledFling, acc, clock = 0, 0, 0, 0, 0
+	flight = false
 	yetiMood = "roar"
 	camPos, camLook = nil, nil
 	phase = "start"
@@ -188,6 +215,9 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	seat(true)
 	World.zone(1)
 	World.setEvent(event)
+	if intro then
+		World.weather("clear") -- первая погоня всегда при ясном небе
+	end
 	Hud.runStart(sim :: any, intro)
 	Sound.play("roar")
 	Sound.music("run")
@@ -207,6 +237,7 @@ local function stop()
 	end
 	dropWild()
 	World.setEvent(false)
+	World.weather(Weather.of((Workspace:GetAttribute("Window") :: number?) or 0).id)
 	World.zone(1)
 	seat(false)
 	Hud.runEnd()
@@ -327,6 +358,7 @@ local function react(s: Sim.State, events: { Sim.Event })
 			Sound.play("land", 0.7)
 			Hud.pop(L.t("mud"), "D9A86B")
 		elseif e.kind == "bounce" and item then
+			flight = true
 			TrackView.take(item.id)
 			Sound.play("jump", 0.7)
 			Hud.pop(L.t("fly"), "FFFFFF", true)
@@ -356,11 +388,13 @@ local function react(s: Sim.State, events: { Sim.Event })
 			Hud.pop(L.t("boost"), "5CFFF2")
 			Fx.shake(1)
 		elseif e.kind == "ramp" then
+			flight = true
 			Sound.play("jump", 0.8)
 			Hud.pop(L.t("fly"), "FFFFFF", true)
 		elseif e.kind == "jump" then
 			Sound.play("jump")
 		elseif e.kind == "land" then
+			flight = false
 			Sound.play("land")
 			Fx.burst(party.frame, 16, { color = Color3.new(1, 1, 1), size = 3, life = 0.5, speed = 24, smoke = true })
 			Fx.shake(1)
@@ -385,6 +419,21 @@ local function react(s: Sim.State, events: { Sim.Event })
 	end
 end
 
+-- Хранитель не обегает препятствия, а сносит их.
+local function trample(s: Sim.State, from: number, to: number)
+	for index = math.max(0, math.floor(from / Track.CHUNK)), math.floor(math.max(0, to) / Track.CHUNK) do
+		for _, item in Sim.chunk(s, index) do
+			if item.d > from and item.d <= to and (item.kind == "block" or item.kind == "drop") and math.abs(item.x - yetiX) < 15 then
+				local at = TrackView.take(item.id)
+				if at then
+					Fx.smash(at, Zones.list[item.zone].edge, party.frame.LookVector * s.v * 0.6)
+					Sound.play("smash", 0.7, 0.6)
+				end
+			end
+		end
+	end
+end
+
 local function camera(dt: number, s: Sim.State)
 	local cam = Env.camera()
 	cam.CameraType = Enum.CameraType.Scriptable
@@ -395,7 +444,7 @@ local function camera(dt: number, s: Sim.State)
 		local t = math.clamp(clock / 1.9, 0, 1)
 		local e = t * t * (3 - 2 * t)
 		local front = Path.frame(s.d + 34, 13, 7)
-		local back = Path.frame(s.d - 27, 0, 19)
+		local back = Path.frame(s.d - 29, 0, 25)
 		pos = front.Position:Lerp(back.Position, e) + Vector3.new(math.sin(e * math.pi) * 30, 4 * math.sin(e * math.pi), 0)
 		look = Path.frame(s.d - 20, 0, 11).Position:Lerp(Path.frame(s.d + 30, 0, 1).Position, e)
 		k = 1
@@ -408,8 +457,8 @@ local function camera(dt: number, s: Sim.State)
 	else
 		-- Чем ближе хранитель, тем дальше камера: он входит в кадр сбоку, дорога и сани остаются открыты.
 		local danger = math.clamp((58 - s.lead) / 50, 0, 1)
-		local back = 27 + danger * 27
-		local high = 19 + danger * 7
+		local back = 29 + danger * 25
+		local high = 25 + danger * 3
 		local clear = math.max(0, ASIDE - (yetiX - s.x) * yetiSide) -- хранителю не хватило места сбоку: камера отходит в другую сторону
 		pos = Path.frame(s.d - back, s.x * (0.62 + danger * 0.38) - yetiSide * clear * danger, high + s.y * 0.35).Position
 		look = Path.frame(s.d + 30, s.x * 0.5, 1 + s.y * 0.6).Position
@@ -476,7 +525,9 @@ function RunView.update(dt: number)
 		party.sled:place(party.frame)
 	else
 		party:setFire(s.nitro > 0 or s.boost > 0.2)
-		party:update(dt, s.d, s.x, s.y, if phase == "start" then 30 else s.v, s.vx, mood)
+		party:update(dt, s.d, s.x, s.y, if phase == "start" then 30 else s.v, s.vx, mood, function(d: number, x: number, half: number): number
+			return over(s, d, x, half, true)
+		end, flight)
 		Sound.ride(if phase == "start" then 30 else s.v, s.y > 0.4)
 	end
 	hold(party:seatFrame() * CFrame.new(0, 1.6, 0), if phase == "ride" then party.frame.LookVector * s.v else Vector3.zero)
@@ -499,7 +550,14 @@ function RunView.update(dt: number)
 		elseif held then
 			yetiMood = if clock < 0.5 then "grab" else "joy"
 		end
-		local at = Path.frame(s.d - lead - (if held then 0 else 4) - guardIn * 30, yetiX + yetiSide * guardIn * guardIn * 60, -0.2)
+		local behind = s.d - lead - (if held then 0 else 4) - guardIn * 30
+		if phase == "ride" then
+			if lead < 70 then
+				trample(s, yetiD, behind + 8)
+			end
+			yetiD = behind + 8
+		end
+		local at = Path.frame(behind, yetiX + yetiSide * guardIn * guardIn * 60, over(s, behind, yetiX, 0, false) - 0.2)
 		Animator.step(yeti, dt, at, yetiMood, if held or phase == "start" then 0 else s.v * 1.1)
 	end
 	camera(dt, s)

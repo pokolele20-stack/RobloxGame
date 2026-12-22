@@ -46,9 +46,8 @@ def slab(m, ring, t, at, rot, cap='Ice2', edge='Pale', rim='IceD', bev=.72):
 
 def pole(m, a, b, r, n=5, cols=('Red', 'Snow')):
     """Полосатая веха с круглой макушкой."""
-    a, b = A(*a), A(*b)
-    for i in range(n): m.cyl(a + (b - a) * i / n, a + (b - a) * (i + 1) / n, r, r, cols[i % 2], 7)
-    m.stone(tuple(b), (r * 1.5, r * 1.5, r * 1.4), 'Gold', n=12, flat=-9)
+    a, b = A(*a), A(*b); d = unit(b - a); l = np.linalg.norm(b - a); n0 = len(m.t); m.lathe([(r, l * i / n) for i in range(n + 1)], [cols[i % 2] for i in range(n)], sides=6); del m.t[-12:]; m.stone((0, 0, l), (r * 1.5, r * 1.5, r * 1.4), 'Gold', n=10, flat=-9)
+    m.turn(n0, (0, math.degrees(math.acos(d[2])), math.degrees(math.atan2(d[1], d[0]))), tuple(a))
 
 def icicle(m, p, l, w, col='Pale', lean=(0, 0), sides=5): p = A(*p); m.lock([p + A(0, 0, w * .5), p + A(lean[0] * .4, lean[1] * .4, -l * .5), p + A(lean[0], lean[1], -l)], w, w, (0, 1, 0), [col], 'Body', 'ice', n=2, sides=sides, w0=1, peak=.05, mirror=False)
 
@@ -56,9 +55,10 @@ def ground(m, z=0.0):
     """Всё, что ушло под пол, прижимается к полу."""
     for t in m.t: t[1] = np.stack([t[1][:, 0], t[1][:, 1], np.maximum(t[1][:, 2], z)], 1)
 
-def mantle(m, at, r, a, b, n, up=.62, w=1.05, sides=6, group='snow', squash=1.0):
-    """Снег пухлой колбасой поверх гнутой ветки at(s) от доли a до b."""
-    f = lambda s: at(a + (b - a) * s) + A(0, 0, 1) * r(a + (b - a) * s) * up; m.pipe(f, lambda s: r(a + (b - a) * s) * w * max(.08, math.sin(math.pi * min(1, max(0, s)))) ** .5, ['Snow'], 'Body', group, n=n, sides=sides, squash=squash, tip=False)
+def mantle(m, at, r, a, b, n, up=.62, w=1.05, sides=6, group='snow', squash=1.0, c=(0, 0)):
+    """Снег пухлой колбасой по внешней стороне дуги at(s) от доли a до b; c = (x, z) середина дуги."""
+    def f(s): t = a + (b - a) * s; p = at(t); return p + unit(A(p[0] - c[0], 0, p[2] - c[1])) * r(t) * (up if 0 < s < 1 else up * .3)
+    m.pipe(f, lambda s: r(a + (b - a) * s) * w * max(.06, math.sin(math.pi * min(1, max(0, s)))) ** .4, ['Snow'], 'Body', group, n=n, sides=sides, squash=squash, tip=False)
 
 def disc(m, at, n, r0, r1, h, col, sides=8):
     """Выпуклый кружок без задней стенки: глаз, медальон."""
@@ -81,23 +81,23 @@ def snow_a(m):
     m.pipe(T, steps([1.8, 1.2, .95, .7, .5, .2]), ['Bark'], 'Body', 'hard', n=6, sides=6); m.pipe(lambda s: T(H(5) + s * (.8 - H(5))), steps([1.5, 3.3, 2.7, 2.0, 1.2, .5]), ['FirD'], 'Body', 'core', n=5, sides=6)
     rnd = np.random.default_rng(4); N = 27
     for i in range(N):
-        t = (i / (N - 1)) ** .92; c = T(H(6.6 + 14.4 * t)); yaw = 137.5 * i + 20; L = (9.4 - 6.4 * t) * (1 + .12 * math.cos(math.radians(yaw)) + .1 * rnd.uniform(-1, 1))
-        if i < 7: yaw, L, c = i * 360 / 7 + 26, 8.9 * (1 + .14 * math.cos(math.radians(i * 360 / 7 + 26)) + .06 * rnd.uniform(-1, 1)), T(H(6.4 + .7 * (i % 2)))
-        bough(m, c, yaw, L, 3.9 - 2.1 * t, .28, .86 - .1 * t, 1.15 - .45 * t, ('Snow', ('Fir', 'Fir', 'FirL')[i % 3], 'FirD'))
+        if i < 7: t, yaw, c, L = 0, i * 360 / 7 + 26, T(H(6.4 + .7 * (i % 2))), 8.9
+        else: t = (i - 7) / (N - 8); yaw, c, L = 137.5 * i + 20, T(H(9.0 + 12.0 * t)), 7.7 - 4.7 * t
+        bough(m, c, yaw, L * (1 + .13 * math.cos(math.radians(yaw)) + .08 * rnd.uniform(-1, 1)), 3.9 - 2.1 * t, .28, .86 - .1 * t, 1.15 - .45 * t, ('Snow', ('Fir', 'Fir', 'FirL')[i % 3], 'FirD'))
     m.lock([(3.2, 0, 20.6), (6.0, 0, 26.6), (9.8, 0, 21.2)], 2.0, 1.9, (0, 1, 0), ['Snow'], 'Body', 'snow', n=5, sides=6, w0=.75, peak=.3, mirror=False)
-    m.stone((-.9, 0, .1), (4.8, 4.2, 1.6), 'SnowB', 3, 20, flat=-.05, top='Snow', topn=.45)
+    m.stone((-.9, 0, .1), (4.8, 4.2, 1.6), 'SnowB', 3, 20, flat=-.05, top='Snow', topn=.45); ground(m)
 
 @K.prop
 def snow_b(m):
     for y, P, R in ((0, [(6.9, -2), (7.8, 4.6), (6.2, 10.0), (1.8, 13.0), (-3.4, 12.2), (-6.6, 9.4), (-6.4, 6.4), (-4.8, 6.0)], [3.7, 3.1, 2.6, 2.2, 1.9, 1.4, .9, .3]), (3.4, [(7.4, -2), (8.0, 3.2), (7.4, 7.4), (4.2, 10.2), (.4, 10.4), (-2.4, 8.6), (-2.6, 6.4)], [3.0, 2.6, 2.2, 1.9, 1.5, 1.0, .3]), (-3.3, [(6.0, -2), (6.4, 3.0), (5.2, 6.6), (2.4, 8.6), (-.8, 8.2), (-2.6, 6.2), (-1.8, 4.6)], [2.8, 2.4, 2.1, 1.8, 1.3, .8, .3])):
         n0 = len(m.t); S = spline([(x, y * (1.25 - .25 * i / 6), z) for i, (x, z) in enumerate(P)]); r = steps(R); m.pipe(S, r, ['Ice2'], 'Body', 'ice%d' % y, n=7, sides=6, squash=1.15, tip=False); recol(m, n0, icy)
-        mantle(m, S, r, .2, .9, 6, .6, .95, squash=1.15)
+        mantle(m, S, r, .12, .92, 6, .5, .92, squash=1.2, c=(1.5, 4))
         for i, (x, z) in enumerate(P[4:6]): icicle(m, (x + .4, y + .3, z - .8), 3.0 + 1.0 * i, .75)
     m.lathe([(2.6, 0), (1.5, .8), (.95, 3), (1.1, 6), (1.7, 9), (1.4, 10.0)], ['Pale', 'Ice', 'Ice2', 'Ice', 'Pale'], (-6.5, 0, 0), sides=6, wob=.12)
-    m.stone((6.0, .2, .2), (5.8, 7.8, 3.4), 'SnowB', 7, 20, flat=-.05, top='Snow', topn=.4); m.stone((-6.4, 0, .1), (3.5, 3.0, 1.3), 'SnowB', 8, 14, flat=-.08, top='Snow', topn=.4)
-    m.pipe([(10.2, .6, 0), (10.6, .8, 3), (11.2, 1.0, 6.6)], steps([.7, .5, .2]), ['Bark'], 'Body', 'hard', n=2, sides=4)
-    for i, (yaw, z, l) in enumerate(((-75, 2.6, 3.8), (0, 2.4, 3.6), (75, 2.8, 3.8), (-40, 4.6, 2.8), (50, 4.8, 2.8))): bough(m, (10.6 + .1 * z, .8, z), yaw, l, l * .46, .3, .85, .6)
-    m.stone((11.1, 1.0, 6.4), (.9, .8, 1.3), 'Snow', 3, 10, flat=-9); m.turn(0, at=(-1.2, 0, 0)); ground(m)
+    m.stone((9.6, .2, 0), (3.9, 8.4, 6.8), 'SnowB', 7, 16, (0, -8, 0), flat=-.05, top='Snow', topn=.25); m.stone((5.4, .4, 0), (5.0, 7.6, 2.4), 'SnowB', 12, 12, flat=-.05, top='Snow', topn=.4); m.stone((-6.4, 0, .1), (3.5, 3.0, 1.3), 'SnowB', 8, 14, flat=-.08, top='Snow', topn=.4)
+    m.pipe([(9.2, -5.6, 0), (9.6, -5.8, 3), (10.2, -6.0, 6.6)], steps([.7, .5, .2]), ['Bark'], 'Body', 'hard', n=2, sides=4)
+    for i, (yaw, z, l) in enumerate(((-75, 2.6, 3.8), (0, 2.4, 3.6), (75, 2.8, 3.8), (-40, 4.6, 2.8), (50, 4.8, 2.8))): bough(m, (9.5 + .1 * z, -5.8, z), yaw - 50, l, l * .46, .3, .85, .6)
+    m.stone((10.1, -5.9, 6.4), (.9, .8, 1.3), 'Snow', 3, 8, flat=-9); m.turn(0, at=(-1.2, 0, 0)); ground(m)
 
 @K.prop
 def snow_c(m):
@@ -143,8 +143,8 @@ def snow_o1(m):
     for x, y, rz, ry, k, c in ((.2, .3, 8, 4, 1.16, 'Ice2'), (2.2, -.6, -18, 22, .92, 'IceD'), (-2.4, .5, 24, -20, .98, 'IceD'), (1.5, 1.9, 30, 14, .76, 'Ice'), (-1.3, 2.3, -26, -12, .7, 'Ice2'), (-.5, -2.4, 6, -7, .62, 'Ice'), (2.9, -2.3, -34, 26, .55, 'Ice2'), (-3.0, -1.9, 38, -30, .52, 'Ice')):
         n0 = len(m.t); slab(m, [(a * k, b * k) for a, b in R], .95 * k, (x, y, 0), (0, ry, rz), c)
         if k > .9:     # светлая трещина на обеих сторонах плиты
-            for sy in (1, -1): q = rotm(0, ry, rz); m.badge('Glow', [[(-.16, -2.6), (.2, -2.4), (.5, -.6), (.1, -.5)], [(.1, -.6), (.5, -.5), (.1, 1.2), (-.3, 1.0)], [(-.3, .9), (.08, 1.1), (.3, 2.8), (.12, 3.0)]], tuple(q @ A(0, sy * .97 * k, 4.6 * k) + A(x, y, 0)), tuple(q @ A(0, sy, 0)), thick=.22, bone='Body')
-    m.stone((0, 0, 0), (5.4, 4.4, 1.9), 'SnowB', 9, 24, flat=-.05, top='Snow', topn=.4); pole(m, (-3.4, -2.4, 0), (-4.6, -3.2, 8.6), .5); ground(m)
+            for sy in (1, -1): q = rotm(0, ry, rz); m.badge('Glow', [[(-.1, -2.7), (.55, -.5), (.1, -.1)], [(.1, -.6), (.55, -.5), (-.2, 2.9)]], tuple(q @ A(0, sy * .97 * k, 4.6 * k) + A(x, y, 0)), tuple(q @ A(0, sy, 0)), thick=.22, bone='Body')
+    m.stone((0, 0, 0), (5.4, 4.4, 1.9), 'SnowB', 9, 24, flat=-.05, top='Snow', topn=.4); pole(m, (-3.6, -2.6, 0), (-5.0, -3.2, 8.4), .5); pole(m, (3.9, 2.8, 0), (5.0, 3.4, 6.6), .5); ground(m)
 
 @K.prop
 def snow_o2(m):
@@ -173,7 +173,7 @@ def snow_r(m):
     for i in range(14):     # полосатый шарф намотан по окружности
         q = [[A(r * math.cos(a), y, 5 + r * math.sin(a)) for y, r in ((-1.1, 4.7), (-.95, 5.4), (1.05, 5.4), (1.2, 4.7))] for a in (2 * math.pi * i / 14, 2 * math.pi * (i + 1) / 14)]; o = (q[0][1] + q[1][2]) / 2 - A(0, 0, 5)
         for k in range(3):
-            for P in ((q[0][k], q[1][k], q[1][k + 1]), (q[0][k], q[1][k + 1], q[0][k + 1])): tri(m, ('Red', 'Snow')[i % 2], P, o + A(0, (k - 1) * 40, 0), 'scarf')
+            for P in ((q[0][k], q[1][k], q[1][k + 1]), (q[0][k], q[1][k + 1], q[0][k + 1])): tri(m, ('Red', 'Gold')[i % 2], P, o + A(0, (k - 1) * 40, 0), 'scarf')
     n0 = len(m.t); m.crystal((3.6, 2.6, 6.6), (.8, .45, .5), 1.7, 1.0, ('IceD', 'Pale'), 'Body', sides=5, neck=.5, mirror=False); m.crystal((-3.3, -2.8, 3.4), (-.75, -.5, -.4), 1.8, 1.05, ('IceD', 'Pale'), 'Body', sides=5, neck=.5, mirror=False); m.crystal((-3.4, 2.7, 6.8), (-.7, .5, .5), 1.6, .85, ('Ice2', 'Pale'), 'Body', sides=5, neck=.5, mirror=False); recol(m, n0, deep)
     m.pipe([(2.4, -3.4, 7.0), (3.4, -4.4, 8.0), (3.4, -4.9, 8.8)], lambda s: .3, ['Bark'], 'Body', 'hard', n=2, sides=4); m.stone((3.2, -3.4, 3.2), (.9, .8, 1.2), 'Red', 5, 14, (30, 60, 0), flat=-9); m.stone((-1.0, 4.4, 8.0), (.7, .5, .7), 'Coal', 5, 10, flat=-9); m.stone((-2.6, 3.9, 2.6), (.7, .5, .7), 'Coal', 8, 10, flat=-9)
     m.turn(0, k=.94, about=(0, 0, 5))
@@ -197,21 +197,20 @@ def snow_gate(m):
     for i in range(9): s = .1 + .079 * i; p = W(s) - A(0, 0, 1); l = p[2] - 24.4 - 1.7 * (i % 2); fe(p + A(0, .5 * (i % 2), 0), (.05, 0, -1), l, 2.5, [('Pale', 'Snow')[i % 2], ('Ice2', 'IceD')[i % 2]], (0, 1, 0), .66)
     for i in range(5):
         p = W(.8 + .045 * i); a = math.radians((5, 13, 22, 31, 41)[i]); d = A(math.sin(a), 0, -math.cos(a))
-        for sy in ((1, -1) if i < 3 else (0,)): fe(p + A(0, sy * 2.4, -.5), unit(d + A(0, sy * (.24 - .06 * i), 0)), min((13.5, 18.5, 20, 17.5, 13)[i], (45 - p[0]) / max(.02, d[0])), 2.7, [('Snow', 'Pale')[i % 2], ('IceD', 'Ice2')[i % 2]], (0, 1, 0), .6)
+        for sy in ((1, -1) if i < 3 else (0,)): fe(p + A(0, sy * 3.0, -.5), unit(d + A(0, sy * (.24 - .06 * i), 0)), min((13.5, 18.5, 20, 17.5, 13)[i], (44.2 - p[0]) / max(.02, d[0])), 2.7, [('Snow', 'Pale')[i % 2], ('IceD', 'Ice2')[i % 2]], (0, 1, 0), .6)
     for i in range(8):
         s = .06 + .118 * i; p = W(s); r = wr(s)
         for sy in (1, -1): fe(p + A(-.4, sy * r * .5, r * .5), unit(A(.32, sy * .36, -1)), 7.2 + 1.6 * math.sin(3 * s), 2.7, ['Snow', 'SnowB'], (0, sy, .5), .6, bow=(0, sy * 1.5, .5))
-    for s, k in ((.3, 3.4), (.58, 3.8)): p = W(s); m.stone(tuple(p + A(0, 0, wr(s) * .75)), (k, 2.4, 1.3), 'Snow', int(k * 10), 12, flat=-.2)
     # утёс под крылом: колонны скалы, снег на уступах, лёд и свет
-    for x, y, r, h, sd in ((37.8, .2, 5.0, 33, 1), (36.6, -4.4, 3.8, 21, 2), (40.0, 4.2, 4.1, 18, 3), (41.4, -3.8, 3.4, 13, 4), (36.2, 5.2, 3.6, 11, 5)): n1 = len(m.t); m.lathe([(r * 1.2, 0), (r, h * .72), (r * .52, h)], ['Rock'], (x, y, 0), (3 * (-1) ** sd, -2, 0), 6, wob=.13, seed=sd); del m.t[-12:-6]; recol(m, n1, lambda c, n, o: 'Snow' if n[2] > .42 else 'RockD' if n[0] < -.3 else 'Rock')
-    for x, y, l, r, d in ((35.0, -6.2, 11, 1.7, (-.06, -.12, 1)), (39.2, -6.8, 14.5, 2.1, (.04, -.1, 1)), (35.4, 6.6, 9, 1.6, (-.06, .2, 1)), (39.4, 6.9, 13, 2.0, (.06, .12, 1))): n1 = len(m.t); m.crystal((x, y, 0), d, l, r, ('Ice2', 'Pale'), 'Body', sides=5, neck=.68, mirror=False); del m.t[-5:]; recol(m, n1, icy)
-    for y in (-8.4, 8.4): m.crystal((36.6, y, 0), (-.05, y * .02, 1), 7.5, 1.4, ('Glow', 'Glow'), 'Body', sides=5, neck=.6, mirror=False); del m.t[-5:]
-    m.stone((38.4, 0, 0), (6.4, 9.2, 2.8), 'SnowB', 9, 18, flat=-.05, top='Snow', topn=.4)
+    for x, y, r, h, sd in ((38.8, 0, 4.2, 30, 1), (37.6, -4.4, 3.9, 20, 2), (38.0, 4.4, 4.0, 22, 3), (41.3, -5.6, 3.1, 11, 4)): n1 = len(m.t); m.lathe([(r * 1.2, 0), (r, h * .72), (r * .52, h)], ['Rock'], (x, y, 0), (3 * (-1) ** sd, -2, 0), 6, wob=.13, seed=sd); del m.t[-12:-6]; recol(m, n1, lambda c, n, o: 'Snow' if n[2] > .42 else 'RockD' if n[0] < -.3 else 'Rock')
+    for x, y, l, r, d in ((38.6, -9.0, 14, 2.2, (.03, -.1, 1)), (35.4, -8.0, 9, 1.7, (-.05, -.15, 1)), (41.2, 7.6, 14, 2.2, (.05, .1, 1)), (37.0, 8.8, 10, 1.8, (-.02, .15, 1))): n1 = len(m.t); m.crystal((x, y, 0), d, l, r, ('Ice2', 'Pale'), 'Body', sides=5, neck=.68, mirror=False); del m.t[-5:]; recol(m, n1, icy)
+    for x, y in ((41.8, -9.0), (34.6, 7.4)): m.crystal((x, y, 0), (.04, y * .015, 1), 7.0, 1.5, ('Glow', 'Glow'), 'Body', sides=5, neck=.6, mirror=False); del m.t[-5:]
+    m.stone((38.6, 0, 0), (6.4, 10.6, 3.4), 'SnowB', 9, 16, flat=-.05, top='Snow', topn=.4)
     # грудь и лицо: одна сторона, вторая поворотом
-    for z, n, dx in ((33.8, 4, 3.9), (31.0, 5, 3.4), (28.4, 4, 3.4)):
-        for i in range(n): x = (i - (n - 1) / 2) * dx; fe((x, -5.0 + .055 * x * x, z), unit(A(x * .02, -.12, -1)), 4.1, 2.1, ['Snow', 'SnowB' if z > 30 else 'Ice'], (0, -1, .3), .55, bow=(0, -.8, 0))
+    for z, n, dx in ((33.8, 4, 3.9), (31.0, 5, 3.4), (28.6, 3, 4.2)):
+        for i in range(n): x = (i - (n - 1) / 2) * dx; fe((x, -5.0 + .055 * x * x, z), unit(A(x * .02, -.12, -1)), 4.1, 2.1 if n > 3 else 2.6, ['Snow', 'SnowB' if z > 30 else 'Ice'], (0, -1, .3), .55, bow=(0, -.8, 0))
     for s in (1, -1):
-        disc(m, (s * 3.35, -4.6, 39.5), (s * .1, -1, -.05), 3.7, 3.1, 1.9, 'SnowB', 9); disc(m, (s * 3.5, -6.3, 39.35), (s * .06, -1, -.05), 2.5, 2.3, .6, 'GlowWarm', 9); disc(m, (s * 3.4, -6.8, 39.3), (s * .06, -1, -.05), 1.2, 1.0, .5, 'Coal', 6)
+        disc(m, (s * 3.35, -4.6, 39.5), (s * .1, -1, -.05), 3.7, 3.1, 1.9, 'SnowB', 8); disc(m, (s * 3.5, -6.3, 39.35), (s * .06, -1, -.05), 2.6, 2.4, .6, 'GlowWarm', 8); disc(m, (s * 3.4, -6.8, 39.3), (s * .06, -1, -.05), 1.2, 1.0, .5, 'Coal', 6)
         m.lock([(s * .4, -6.6, 40.6), (s * 3.6, -7.2, 42.9), (s * 7.4, -4.0, 43.6)], 1.5, 1.2, (0, -1, .6), ['Ice2'], 'Body', 'brow', n=3, w0=.8, mirror=False)
         for a in (205, 250, 300): a = math.radians(a); fe((s * 3.9 - s * 2.2 * math.cos(a), -5.0, 39 + 2.4 * math.sin(a)), unit(A(-s * math.cos(a), -.05, math.sin(a) * .9)), 3.6, 1.6, ['Snow', 'SnowB'], (0, -1, 0), .55)
     m.lock([(0, -6.0, 39.8), (0, -8.8, 38.6), (0, -7.4, 35.2)], 1.25, 1.3, (0, -1, .4), ['Gold'], 'Body', 'beak', n=3, w0=.8, mirror=False); m.crystal((0, -6.0, 42.4), (0, -.35, 1), 3.2, 1.0, ('Glow', 'Glow'), 'Body', sides=5, neck=.45, mirror=False)
@@ -242,7 +241,8 @@ def snow_big(m):
     # замок
     tower(0, 0, 50, 11, 54, 44, 3)
     for x, y, z, r, h, f, w in ((17, -8, 47, 6.4, 40, 30, 2), (-17, 7, 47, 6.8, 50, 34, 2), (10, 15, 48, 5.2, 32, 26, 1), (-11, -14, 48, 5.6, 34, 27, 1), (-26, -5, 40, 4.6, 28, 22, 1), (27, 5, 38, 4.8, 32, 23, 1)): tower(x, y, z, r, h, f, w, flag=r > 5.4)
-    for (x, y), (u, v) in (((17, -8), (-11, -14)), ((-17, 7), (10, 15)), ((-26, -5), (-11, -14)), ((27, 5), (10, 15))): m.beam((x, y, 57), (u, v, 57), 3.4, 24, 'Pale', bevel=0); m.beam((x, y, 69.6), (u, v, 69.6), 5.4, 3, 'Snow', bevel=0)
+    for (x, y, r), (u, v, q) in (((17, -8, 6.4), (-11, -14, 5.6)), ((-17, 7, 6.8), (10, 15, 5.2)), ((-26, -5, 4.6), (-11, -14, 5.6)), ((27, 5, 4.8), (10, 15, 5.2))):     # стены от башни до башни, зубцы и снег
+        a, b = A(x, y, 0), A(u, v, 0); d = unit(b - a); a, b = a + d * r * 1.02, b - d * q * 1.02; z = A(0, 0, 1); m.beam(a + z * 57, b + z * 57, 4, 24, 'Pale', bevel=0); m.beam(a + z * 70, b + z * 70, 6, 3, 'Snow', bevel=0)
     for sy in (1, -1): pane((-1.5 * sy + 1.5, sy * 13.6, 46), sy * math.pi / 2, 7, 13)
     for x, y, d, l, r in ((-24, 15, (-.3, .16, 1), 66, 7.4), (-31, 9, (-.55, .1, 1), 40, 5.0), (26, 13, (.28, .12, 1), 58, 6.8), (32, -3, (.5, -.1, 1), 40, 5.0)): n1 = len(m.t); m.crystal((x, y, 34), d, l, r, ('Ice2', 'Pale'), 'Body', sides=6, neck=.76, mirror=False); recol(m, n1, icy)
     m.crystal((0, 0, 143), (0, 0, 1), 14, 3.0, ('Glow', 'Glow'), 'Body', sides=6, neck=.4, mirror=False)

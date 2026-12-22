@@ -129,8 +129,8 @@ function T.chunk(seed: number, index: number, intro: boolean?): { Item }
 		elseif index == 5 then
 			coins(from + 20, 0, 8)
 		elseif index == 6 then
-			add("ramp", from + 60, 0, HALF, 99, 0)
-			add("gap", from + 78, 0, HALF, 4, 0).move = 60
+			add("ramp", from + 62, 0, HALF, 99, 0)
+			add("gap", from + 80, 0, HALF, 4, 0).move = 60
 			coins(from + 70, 0, 9, 0, 16)
 		elseif index >= 7 then
 			coins(from + 10, (rand() - 0.5) * 20, 12, (rand() - 0.5) * 20)
@@ -163,8 +163,9 @@ function T.chunk(seed: number, index: number, intro: boolean?): { Item }
 			roll = roll * 0.3
 		end
 		if gapHere and d > from + 70 and d < from + 130 then
+			d = math.round((d - 2) / 20) * 20 + 2 -- край пропасти совпадает со стыком плит дороги
 			add("ramp", d, 0, HALF, 99, 0)
-			add("gap", d + 18, 0, HALF, 4, 0).move = 46
+			add("gap", d + 18, 0, HALF, 4, 0).move = 40
 			coins(d + 10, 0, 7, 0, 14)
 			gapHere = false
 			d += math.max(90, pace * 1.1 + 20) -- длина полёта с трамплина

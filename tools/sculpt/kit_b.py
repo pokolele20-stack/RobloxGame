@@ -198,7 +198,17 @@ def clean(m, groups=('body', 'head')):
                 for p, q in zip(P, np.roll(P, -1, 0)):
                     if (p[w] > y) != (q[w] > y) and x < (q[u] - p[u]) * (y - p[w]) / (q[w] - p[w]) + p[u]: odd = not odd
                 if odd and np.cross(Q[i][1] - Q[i][0], Q[i][2] - Q[i][0]) @ n > 0: out.append((f.material_index, F[i]))
-        bm.free(); bpy.data.meshes.remove(me); m.t = [t for t in m.t if t[3] != g] + [[names[c], np.array([V[i] for i in t]), [W[i] for i in t], 'web_' + g] for c, t in out if tri(*(V[i] for i in t)) > 1e-7]
+        bm.free(); bpy.data.meshes.remove(me); m.solid = getattr(m, 'solid', set()) | {g}; m.t = [t for t in m.t if t[3] != g] + [[names[c], np.array([V[i] for i in t]), [W[i] for i in t], g] for c, t in out if tri(*(V[i] for i in t)) > 1e-7]
+
+_objects = lib.Model.objects
+def objects(self, *a, **k):
+    """Группы после clean на время сборки зовутся web_*, чтобы lib их не упрощала; потом имена возвращаются (export.py считает по body и head размер тела)."""
+    s = getattr(self, 'solid', set())
+    for t in self.t: t[3] = 'web_' + t[3] if t[3] in s else t[3]
+    r = _objects(self, *a, **k)
+    for t in self.t: t[3] = t[3][4:] if t[3][:4] == 'web_' and t[3][4:] in s else t[3]
+    return r
+lib.Model.objects = objects
 
 def cast(b, lo, hi, h=.1, tris=1000):
     """Замена Body.mesh для малого числа граней: упрощает одну половину и отражает её. У симметричного упрощения Blender на грубой сетке одна нога складывается лоскутами."""

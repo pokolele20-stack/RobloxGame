@@ -193,9 +193,29 @@ function Ui.model(parent: Instance, rig: any, pos: UDim2, size: UDim2, anchor: V
 	rig.model.Parent = view
 	local cam = Instance.new("Camera")
 	cam.FieldOfView = 30
-	local s = rig.full or rig.size
-	local reach = math.max(s.Y, s.X * 0.9, s.Z * 0.7)
-	cam.CFrame = CFrame.lookAt(Vector3.new(-reach * 1.05, s.Y * 0.62, -reach * 2.05), Vector3.new(0, s.Y * 0.47, 0))
+	-- Рамка по костям в нынешней позе, у предмета без костей по его размеру.
+	local lo, hi = Vector3.one * 1e6, Vector3.one * -1e6
+	for _, bone in rig.model:GetDescendants() do
+		if bone:IsA("Bone") then
+			local at = bone.TransformedWorldCFrame.Position
+			lo, hi = lo:Min(at), hi:Max(at)
+		end
+	end
+	local s = rig.size
+	if lo.X > hi.X then
+		lo, hi = Vector3.new(-s.X / 2, 0, -s.Z / 2), Vector3.new(s.X / 2, s.Y, s.Z / 2)
+	else
+		-- Мех, рога и лапы выступают за кости.
+		local flesh = Vector3.new(0.14, 0.17, 0.14) * s.Y
+		lo, hi = lo - flesh, hi + flesh
+	end
+	local mid, half = (lo + hi) / 2, (hi - lo) / 2
+	local back = Vector3.new(-0.45, 0.2, -0.87).Unit
+	local wide = half.X * 0.89 + half.Z * 0.46
+	local tall = half.Y + (half.X + half.Z) * 0.12
+	-- Размах крыльев может слегка выйти за край: важнее крупное тело.
+	local reach = math.max(tall, wide * 0.86) * 1.04
+	cam.CFrame = CFrame.lookAt(mid + back * (reach / math.tan(math.rad(15)) + half.Z * 0.8), mid)
 	cam.Parent = view
 	view.CurrentCamera = cam
 	return view

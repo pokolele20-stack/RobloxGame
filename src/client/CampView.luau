@@ -115,7 +115,7 @@ local function drawPodium()
 				spot.rig = nil
 			end
 			if row then
-				spot.rig = Party.petRig(row.pet.s, row.pet.m, 10 - i)
+				spot.rig = Party.petRig(row.pet.s, row.pet.m, 10 - i, 11)
 			end
 		end
 	end
@@ -271,7 +271,7 @@ local function fillPets(plot: Plot, tread: number)
 		local mill = Rig.new(millId, Rig.tall(millId) * k)
 		mill:place(at)
 		local reach = math.min(Party.reach(pet, 6, 1), gap * 0.95, 24)
-		table.insert(plot.pets, { rig = Party.petRig(pet.s, pet.m, reach), at = at * CFrame.new(0, 2.2 * k, 0.6 * k), mill = mill, row = row, reach = gap * 0.95 })
+		table.insert(plot.pets, { rig = Party.petRig(pet.s, pet.m, reach, gap * 1.2), at = at * CFrame.new(0, 2.2 * k, 0.6 * k), mill = mill, row = row, reach = gap * 0.95 })
 	end
 end
 
@@ -281,7 +281,7 @@ local function grow(player: Player, plot: Plot, members: { Party.Member })
 		local pet = members[p.row]
 		if pet.level ~= plot.members[p.row].level then
 			local old = p.rig
-			p.rig = Party.petRig(pet.s, pet.m, math.min(Party.reach(pet, 6, 1), p.reach, 24))
+			p.rig = Party.petRig(pet.s, pet.m, math.min(Party.reach(pet, 6, 1), p.reach, 24), p.reach * 1.26)
 			old:destroy()
 			if player == Env.player and player:GetAttribute("Running") ~= true then
 				Fx.burst(p.at * CFrame.new(0, p.rig.height * 0.5, 0), 22, { color = c("B8FF3D"), color2 = c("FFE04A"), size = 2, life = 0.8, speed = 20 })

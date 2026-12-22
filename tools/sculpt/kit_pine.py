@@ -39,9 +39,9 @@ def layer(m, at, rx, ry, h, n=7, seed=0, droop=.3, cols=('Pine', 'PineL'), low='
         for t in m.t[-2 * n:]: t[0] = low; t[1][0] = t[1][0] + R @ A(0, 0, h * .15)
 
 def cloud(m, at, rx, ry, h, n=7, seed=0, tilt=(0, 0), k=3):
-    """Облако хвои: k ярусов, снизу тёмный, сверху лаймовый, каждый меньше и сдвинут."""
-    R = rotm(tilt[0], tilt[1], 0); C = (('Pine', 'Pine'), ('PineL', 'PineL'), ('Lime', 'Lime')) if k > 2 else (('Pine', 'PineL'), ('PineL', 'Lime'))
-    for i in range(k): q = 1 - (.27 if k > 2 else .36) * i; layer(m, A(*at) + R @ A(.05 * rx * i, 0, h * (.36 if k > 2 else .46) * i), rx * q, ry * q, h * (.62 if k > 2 else .74), max(5, n - i), seed + 20 * i, .42, C[i], 'PineD' if i == 0 else None, tilt)
+    """Облако хвои: k ярусов, снизу тёмный, сверху лаймовый, каждый меньше и сдвинут; верх пологий, не колпаком."""
+    R = rotm(tilt[0], tilt[1], 0); Q = ((0, 1, .6, ('Pine', 'Pine')), (.34, .8, .52, ('PineL', 'PineL')), (.66, .56, .38, ('Lime', 'Lime'))) if k > 2 else ((0, 1, .7, ('Pine', 'PineL')), (.42, .68, .56, ('PineL', 'Lime')))
+    for i, (z, q, t, c) in enumerate(Q): layer(m, A(*at) + R @ A(.05 * rx * i, 0, h * z), rx * q, ry * q, h * t, max(5, n - i), seed + 20 * i, .42 if i < 2 else .3, c, 'PineD' if i == 0 else None, tilt, .72)
 
 def disc(m, at, n, r0, r1, h, col, sides=8, sy=1.0):
     """Выпуклый кружок без задней стенки: глаз, крапина, торец. sy сплющивает по высоте."""
@@ -60,42 +60,45 @@ def root(m, p, yaw, l, w, h, col='Bark', dz=0.0):
 
 def grass(m, at, n, l, w, col=('Leaf',), seed=0):
     rnd = np.random.default_rng(seed)
-    for i in range(n): a = 2 * math.pi * i / n + rnd.uniform(-.3, .3); d = A(math.cos(a), math.sin(a), 0); p = A(*at); q = l * rnd.uniform(.75, 1.15); m.lock([p, p + d * q * .3 + A(0, 0, q * .7), p + d * q * .75 + A(0, 0, q * .75)], w, w * .4, tuple(d), [col[i % len(col)]], 'Body', 'grass', n=2, sides=3, w0=.8, mirror=False)
+    for i in range(n): a = 2 * math.pi * i / n + rnd.uniform(-.3, .3); d = A(math.cos(a), math.sin(a), 0); p = A(*at); q = l * rnd.uniform(.75, 1.15); m.lock([p, p + d * q * .3 + A(0, 0, q * .7), p + d * q * .75 + A(0, 0, q * .75)], w, w * .4, tuple(d), [col[i % len(col)]], 'Body', 'grass', n=2, sides=3, w0=.8, mirror=False); del m.t[-3:]
 
 def lamp(m, at, k=1.0, rope=0.0):
     """Фонарь на верёвке: свет, крышка, донце."""
-    x, y, z = at; m.lathe([(0, 1.5 * k), (1.15 * k, .75 * k), (.9 * k, .6 * k)], ['BarkD'], at, sides=6); m.lathe([(.6 * k, -.7 * k), (.85 * k, 0), (.7 * k, .65 * k)], ['Glow'], at, sides=6); m.lathe([(.5 * k, -1.05 * k), (.8 * k, -.65 * k)], ['BarkD'], at, sides=6)
-    if rope: m.cyl((x, y, z + 1.3 * k), (x, y, z + rope), .16 * k, .16 * k, 'Rope', 4)
+    x, y, z = at; m.lathe([(0, -1.2 * k), (.85 * k, -.7 * k), (.9 * k, 0), (.75 * k, .65 * k), (1.3 * k, .7 * k), (0, 1.6 * k)], ['BarkD', 'Glow', 'Glow', 'BarkD', 'Cap2'], at, sides=6)
+    if rope: m.cyl((x, y, z + 1.3 * k), (x, y, z + rope), .16 * k, .16 * k, 'Rope', 3); del m.t[-6:]
 
 @K.prop
 def pine_a(m):
     T = spline([(-1.8, 0, -.6), (.6, 0, 5), (.0, .3, 10.6), (2.2, 0, 16), (5.6, 0, 20.4)]); m.pipe(T, steps([2.6, 1.8, 1.5, 1.15, .6]), ['BarkD', 'Bark', 'BarkL'], 'Body', 'trunk', n=8, sides=7, border=(.25, .62), zig=.5, tip=False)
     for s, e, r in ((.5, (-6.0, 1.2, 15.6), .8), (.64, (9.6, -2.4, 14.2), .75), (.76, (1.4, 4.8, 18.4), .55), (.36, (-3.8, -3.6, 10.6), .6)): p = T(s); m.lock([p, (p + A(*e)) / 2 + A(0, 0, -.9), e], r, r, (0, .2, 1), ['Bark'], 'Body', 'trunk', n=2, w0=1, peak=.05, sides=5, mirror=False); del m.t[-5:]
-    for i, (at, rx, ry, h, n, t, k) in enumerate((((5.4, 0, 19.6), 8.2, 7.2, 4.9, 8, (0, 9), 3), ((-6.0, 1.2, 15.0), 5.4, 4.8, 3.6, 7, (0, -8), 2), ((10.0, -2.6, 13.8), 4.9, 4.4, 3.2, 7, (4, 14), 2), ((1.0, 5.2, 17.6), 4.6, 4.2, 3.0, 6, (-10, 0), 2), ((-4.0, -3.8, 10.2), 3.5, 3.2, 2.5, 6, (8, -8), 2))): cloud(m, at, rx, ry, h, n, i, t, k)
+    for i, (at, rx, ry, h, n, t, k) in enumerate((((5.4, 0, 19.6), 8.4, 7.4, 6.2, 8, (0, 9), 3), ((-6.0, 1.2, 15.0), 5.4, 4.8, 3.6, 7, (0, -8), 2), ((10.0, -2.6, 13.8), 4.9, 4.4, 3.2, 7, (4, 14), 2), ((1.0, 5.2, 17.6), 4.6, 4.2, 3.0, 6, (-10, 0), 2), ((-4.0, -3.8, 10.2), 3.5, 3.2, 2.5, 6, (8, -8), 2))): cloud(m, at, rx, ry, h, n, i, t, k)
     for yaw, l in ((10, 4.6), (85, 3.6), (165, 4.6), (235, 3.8), (305, 4.4)): root(m, (-1.5, 0, 0), yaw, l, 1.2, 2.2, 'BarkD'); del m.t[-5:]
     m.stone((2.8, -2.6, .3), (2.2, 1.7, 1.7), 'Rock', 5, 12, flat=-.2, top='Moss', topn=.4); ground(m)
 
 @K.prop
 def pine_b(m):
-    def frond(yaw, l, h, w, k=7):
-        a = math.radians(yaw); d, x = A(math.cos(a), math.sin(a), 0), A(-math.sin(a), math.cos(a), 0); q3 = lambda t: A(0, 0, .2) * (1 - t) ** 2 + (d * l * .45 + A(0, 0, h * 1.6)) * 2 * t * (1 - t) + (d * l + A(0, 0, h * .42)) * t * t; S = [q3((i / k) ** .85) for i in range(k + 1)]; W = lambda s: w * math.sin(math.pi * min(1, .22 + .78 * s)) ** .75 + .15
+    def frond(yaw, l, h, w, k=9):
+        """Лист: гнутый стебель и гребёнка толстых листочков поперёк него, к концу мельче и светлее."""
+        a = math.radians(yaw); d, x = A(math.cos(a), math.sin(a), 0), A(-math.sin(a), math.cos(a), 0); q3 = lambda t: A(0, 0, .3) * (1 - t) ** 2 + (d * l * .42 + A(0, 0, h * 1.62)) * 2 * t * (1 - t) + (d * l + A(0, 0, h * .42)) * t * t
+        g = np.linspace(0, 1, 60); C = np.cumsum([0] + [np.linalg.norm(q3(a_) - q3(b_)) for a_, b_ in zip(g, g[1:])]); at = lambda s: q3(float(np.interp(s * C[-1], C, g)))
+        m.pipe(at, lambda s: .55 - .4 * s, ['Pine', 'PineL'], 'Body', 'stem', n=5, sides=3, border=(.6,)); del m.t[-3:]
         for i in range(k):
-            s0, s1 = i / k, (i + 1) / k; p, q = S[i], S[i + 1]; f = unit(q - p); up = unit(np.cross(f, x)); th = .45 * (1 - .6 * s0); col = ('Pine', 'Pine', 'PineL', 'PineL', 'PineL', 'Lime', 'Lime')[i]
+            s0 = .16 + .84 * (i / k) ** .95; p, q = at(s0), at(min(1, s0 + .066)); f = unit(q - p); u = unit(np.cross(f, x)); W = w * math.sin(math.pi * (.2 + .8 * i / k)) ** .8 + .35; th = .34; c = 'Pine' if i < 2 else 'PineL' if i < 6 else 'Lime'
             for sg in (1, -1):
-                tip = q + x * sg * W(s1 * .9) + f * .55 * w * (1 - .4 * s1) - up * W(s1) * .3; A_, B_, a_, b_ = p + up * th, q + up * th * .8, p - up * th, q - up * th * .8
-                tri(m, col, (A_, B_, tip), up, 'fr'); tri(m, 'Pine' if i > 1 else 'PineL', (a_, b_, tip), -up, 'fr'); tri(m, col, (A_, a_, tip), -f, 'fr'); tri(m, col, (B_, b_, tip), f, 'fr')
-    for yaw, l, h in ((8, 11.4, 11.0), (62, 9.4, 15.6), (112, 11.2, 11.6), (168, 9.6, 16.2), (220, 11.4, 10.6), (272, 9.6, 15.2), (322, 11.0, 12.2)): frond(yaw, l, h, 3.3)
+                tip = q + x * sg * W + f * W * .22 - u * W * .3
+                for P, o, up in (((p + u * th, q + u * th, tip), u, 1), ((p - u * th, q - u * th, tip), -u, 0), ((p + u * th, p - u * th, tip), -f, 0), ((q + u * th, q - u * th, tip), f, 1)): tri(m, c if up else 'Pine', P, o, 'fr')
+    for yaw, l, h in ((15, 11.4, 11.6), (72, 10.4, 15.8), (135, 11.4, 12.2), (195, 10.4, 16.4), (255, 11.4, 11.2), (315, 10.6, 15.0)): frond(yaw, l, h, 3.7)
     for x, y, h, r, sg, bx in ((-1.2, -3.0, 8.6, 2.2, -1, -1.6), (1.4, 2.4, 12.4, 2.7, 1, 2.2)):
         def P(s, x=x, y=y, h=h, r=r, sg=sg, bx=bx):
             if s < .4: u = s / .4; return A(x + bx * u * u, y, h * u)
             u = (s - .4) / .6; q = r * (1 - .8 * u); return A(x + bx + sg * (r - q * math.cos(8.4 * u)), y, h + q * math.sin(8.4 * u))
-        m.pipe(P, lambda s: .62 + .3 * math.exp(-((s - .5) / .2) ** 2) - .25 * s, ['PineL', 'Lime'], 'Body', 'curl', n=16, sides=5, border=(.42,), tip=False)
-    shroom(m, (4.6, -4.6, 0), 2.2, 1.9, (8, 10), dots=4); m.stone((0, 0, 0), (3.4, 3.2, 1.2), 'Moss', 3, 14, flat=-.05); ground(m)
+        m.pipe(P, lambda s: .5 + .36 * math.exp(-((s - .52) / .2) ** 2) - .16 * s, ['PineL', 'Lime'], 'Body', 'curl', n=14, sides=5, border=(.42,), tip=False)
+    m.stone((0, 0, 0), (3.4, 3.2, 1.2), 'Moss', 3, 14, flat=-.05); ground(m)
 
 @K.prop
 def pine_c(m):
     rk = lambda c, n: 'RockD' if n[0] < -.3 or n[2] < -.3 else 'Rock'
-    m.stone((0, 0, 3.4), (5.0, 4.2, 5.2), rk, 21, 22, (0, 8, 0), flat=-.62, top='Moss', topn=.55); m.stone((1.6, .3, 8.6), (3.9, 3.4, 2.5), rk, 8, 20, (0, 14, 20), flat=-.6, top='Moss', topn=.35); m.stone((-4.4, -1.6, 1.2), (2.4, 2.1, 2.0), rk, 4, 16, flat=-.5, top='Moss', topn=.45)
+    m.stone((.2, 0, 0), (6.0, 5.2, 1.6), 'PineL', 6, 14, flat=-.05, top='Moss', topn=.6); m.stone((0, 0, 3.4), (5.0, 4.2, 5.2), rk, 21, 22, (0, 8, 0), flat=-.62, top='Moss', topn=.55); m.stone((1.6, .3, 8.6), (3.9, 3.4, 2.5), rk, 8, 20, (0, 14, 20), flat=-.6, top='Moss', topn=.35); m.stone((-4.4, -1.6, 1.2), (2.4, 2.1, 2.0), rk, 4, 16, flat=-.5, top='Moss', topn=.45)
     for x, y, z, l, w, o in ((-1.2, -3.4, 7.2, 3.2, 1.1, (0, -1)), (3.2, -3.0, 7.8, 2.6, 1.0, (.3, -1)), (1.0, 3.6, 7.8, 3.4, 1.2, (0, 1)), (-2.8, 2.6, 6.8, 2.6, 1.0, (-.5, 1)), (5.2, .4, 8.0, 3.4, 1.0, (1, 0)), (4.2, 2.4, 7.6, 2.2, .9, (1, .6))): d = A(*o, 0); m.lock([A(x, y, z + .8) - d * 1.2, A(x, y, z + .5) + d * .5, A(x, y, z - l) + d * .1], w, .4, tuple(d), ['Moss'], 'Body', 'moss', n=2, w0=.9, mirror=False)
     shroom(m, (2.2, .4, 10.0), 1.6, 2.1, (4, 12)); shroom(m, (-2.9, -1.4, 6.0), 2.2, 1.9, (10, -16)); shroom(m, (-5.2, -2.6, 2.2), 1.7, 1.5, (12, -10), dots=3); shroom(m, (4.6, 2.6, 0), 2.6, 1.8, (-8, 14), dots=4)
     grass(m, (4.4, -2.8, 0), 6, 2.8, .5, ('PineL', 'Lime')); ground(m)
@@ -131,7 +134,7 @@ def pine_o1(m):
     for yaw, l, w, h in ((8, 5.6, 1.5, 2.8), (52, 4.6, 1.2, 2.2), (128, 4.8, 1.3, 2.4), (172, 5.6, 1.5, 2.8), (222, 4.7, 1.2, 2.2), (318, 4.7, 1.3, 2.4)): root(m, (2.3 * math.cos(math.radians(yaw)), 1.7 * math.sin(math.radians(yaw)), 0), yaw, l - 2.0, w, h); del m.t[-5:]
     for sy in (1, -1):     # дупло с двумя глазами на каждой стороне
         disc(m, (0, sy * 3.05, 3.7), (0, sy, .06), 2.15, 1.75, .55, 'Wood2', 9, 1.0); disc(m, (0, sy * 3.5, 3.7), (0, sy, .06), 1.7, 1.6, .16, 'Coal', 9, 1.0)
-        for v in (1, -1): m.badge('Glow', [[(-v * .62, .5), (-v * .6, -.1), (-v * .1, -.42), (v * .62, -.3)]], (-sy * -v * -.78, sy * 3.72, 3.8), (0, sy, 0), thick=.3, bone='Body')
+        for v in (1, -1): m.badge('Glow', [[(v * .62, .5), (v * .6, -.1), (v * .1, -.42), (-v * .62, -.3)]], (-sy * v * .78, sy * 3.72, 3.8), (0, sy, 0), thick=.3, bone='Body')
     for x, y, z, r in ((3.2, -1.6, 5.0, 1.5), (3.7, -.6, 3.4, 1.15), (-3.3, 1.5, 5.4, 1.5), (-3.7, .5, 3.8, 1.1)): o = unit(A(x, y, 0)); n0 = len(m.t); m.lathe([(r, 0), (r * .95, r * .28), (r * .3, r * .5)], ['GlowG', 'Cap'], tuple(A(x, y, z) + o * .2), sides=6)
     shroom(m, (-3.9, -2.9, 0), 2.4, 1.7, (8, -12), 7, dots=3); m.stone((2.6, 2.2, 8.4), (1.7, 1.5, .7), 'Moss', 5, 12, flat=-.4, top='Lime', topn=.6); ground(m)
 
@@ -143,12 +146,12 @@ def pine_o2(m):
         m.loft([[T(t) + (x * math.cos(2 * math.pi * j / sd2) + u * math.sin(2 * math.pi * j / sd2)) * r * (1.05 - .1 * t) + d * .3 * rnd.uniform(-1, 1) * (0 < t < 1) for j in range(sd2)] for t in s], [('Birch', 'Coal')[i % 2] for i in range(len(s) - 1)], [{'Body': 1.0}] * len(s), 'log%d' % sd, mirror=False)
         for t in m.t[-2 * sd2:]: t[0] = 'Honey'
         if jag:
-            for j in range(5): t = 2 * math.pi * j / 5 + sd; p = T(1) + (x * math.cos(t) + u * math.sin(t)) * r * .62 - d * .4; m.lock([p, p + d * .8, p + d * (1.5 + 1.3 * (j % 2))], r * .4, r * .3, tuple(x * math.cos(t) + u * math.sin(t)), ['Honey' if j % 2 else 'Honey2'], 'Body', 'chip', n=2, w0=.9, mirror=False); del m.t[-4:]
+            for j in range(5): t = 2 * math.pi * j / 5 + sd; p = T(1) + (x * math.cos(t) + u * math.sin(t)) * r * .62 - d * .4; m.lock([p, p + d * .8, p + d * (1.5 + 1.3 * (j % 2))], r * .4, r * .3, tuple(x * math.cos(t) + u * math.sin(t)), ['Wood' if j % 2 else 'Honey2'], 'Body', 'chip', n=2, w0=.9, mirror=False); del m.t[-4:]
         else:
             for k, c in ((.74, 'Honey2'), (.4, 'Cream')): disc(m, tuple(T(1) + d * .06), tuple(d), r * k, r * k * .92, .12 + .1 * (1 - k), c, 7)
     log((-1.2, .4, -.5), (.3, .3, 8.8), 2.5, (.22, .4, .6, .8), 1, sd2=8); log((-5.3, -2.0, 1.75), (5.2, -2.7, 1.8), 1.8, (.18, .4, .6, .82), 2, False, 7); log((4.9, 2.0, -.3), (-3.8, 2.3, 7.4), 1.6, (.24, .5, .74), 3, sd2=7)
     for x, y, z, r in ((1.7, -1.4, 6.6, 1.4), (2.0, -.9, 4.9, 1.15), (-2.9, 1.4, 4.4, 1.2)): m.lathe([(r, 0), (r * .95, r * .3), (r * .3, r * .55)], ['GlowG', 'Cap'], (x, y, z), sides=6)
-    m.stone((-1.6, -2.6, 3.4), (1.9, 1.5, .5), 'Moss', 5, 12, flat=-.5, top='Lime', topn=.7); grass(m, (3.4, -4.0, 0), 4, 2.4, .5, ('PineL', 'Lime')); m.turn(0, at=(0, .3, 0)); ground(m)
+    m.stone((-1.6, -2.6, 3.4), (1.9, 1.5, .5), 'Moss', 5, 12, flat=-.5, top='Lime', topn=.7); grass(m, (3.4, -4.0, 0), 4, 2.4, .5, ('PineL', 'Lime')); m.turn(0, at=(0, .5, 0), k=.95); ground(m)
 
 @K.prop
 def pine_r(m):
@@ -158,7 +161,7 @@ def pine_r(m):
     for t in m.t[2 * n:-4 * n]: c = t[1].mean(0) - A(0, 0, 5); t[0] = 'Bark' if int((math.atan2(c[2], c[0]) / math.pi + 1) * n / 2) % 4 == 1 else 'BarkD'
     for sy in (1, -1):     # торец: годовые кольца, светлая сердцевина, трещина, красная метка лесника
         for i, (r, c) in enumerate(((3.95, 'Wood'), (3.15, 'Wood2'), (2.45, 'Wood'), (1.65, 'Wood2'), (.95, 'Wood'))): disc(m, (.15 * i, sy * (4.6 + .13 * i), 5 + .1 * i), (0, sy, 0), r, r * .95, .15, c, 11 - i)
-        m.badge('BarkD', [[(.5, .1), (3.7, -.55), (3.7, .5)], [(-.3, .3), (-2.5, 1.7), (-2.0, 2.3)]], (0, sy * 5.05, 5), (0, sy, 0), thick=.3, bone='Body')
+        m.badge('BarkD', [[(.5, .1), (3.3, -.55), (3.3, .5)], [(-.3, .3), (-2.5, 1.7), (-2.0, 2.3)]], (0, sy * 5.05, 5), (0, sy, 0), thick=.3, bone='Body')
         for a in (100, 220, 340): a = math.radians(a) * sy; c, s = math.cos(a), math.sin(a); m.badge('Cap', [[(2.7 * c - .55 * s, 2.7 * s + .55 * c), (2.7 * c + .55 * s, 2.7 * s - .55 * c), (3.8 * c + .8 * s, 3.8 * s - .8 * c), (3.8 * c - .8 * s, 3.8 * s + .8 * c)]], (0, sy * 4.95, 5), (0, sy, 0), thick=.24, bone='Body')
     for a, y, l in ((40, -1.2, .85), (165, 1.6, .8), (285, .2, .85)): a = math.radians(a); d = A(math.cos(a), .25, math.sin(a)); p = A(4.4 * math.cos(a), y, 5 + 4.4 * math.sin(a)); m.cyl(p, p + d * l, 1.1, .85, 'Bark', 6); disc(m, tuple(p + d * l), tuple(d), .6, .55, .06, 'Wood', 6)
     for a, y, s in ((80, 1.4, 1), (215, -1.6, 2), (330, 2.0, 3)): a = math.radians(a); m.stone((4.7 * math.cos(a), y, 5 + 4.7 * math.sin(a)), (1.6, 1.9, .5), 'Moss', s, 12, (0, 90 - math.degrees(a), 0), flat=-.5)
@@ -166,39 +169,41 @@ def pine_r(m):
 
 @K.prop
 def pine_s(m):
-    R = [(1.6, 0), (3.1, .5), (3.0, 1.5), (4.1, 2.0), (3.9, 3.2), (4.6, 3.8), (4.3, 5.0), (4.45, 5.6), (3.8, 6.8), (3.7, 7.4), (2.7, 8.4), (2.5, 8.9), (1.2, 9.7), (.6, 10.2)]; m.lathe(R, ['Honey2', 'Honey'] * 6 + ['Honey2'], sides=9)
+    R = [(1.6, 0), (3.1, .5), (3.0, 1.5), (4.1, 2.0), (3.9, 3.2), (4.6, 3.8), (4.3, 5.0), (4.45, 5.6), (3.8, 6.8), (3.7, 7.4), (2.3, 8.8), (.6, 10.0)]; m.lathe(R, ['Honey2', 'Honey'] * 6, sides=9)
     [(disc(m, (0, s * 3.9, 4.5), (0, s, .05), 1.8, 1.5, .85, 'Honey2', 7), disc(m, (0, s * 4.65, 4.5), (0, s, .05), 1.3, 1.2, .2, 'Coal', 7)) for s in (1, -1)]
     for a, z, l, w in ((-1.95, 3.1, 2.3, .62), (-1.2, 3.1, 3.0, .7), (.5, 3.6, 2.4, .6), (1.3, 3.1, 2.6, .66), (2.7, 3.6, 2.8, .62)): c, s = math.cos(a), math.sin(a); m.lock([(3.9 * c, 3.9 * s, z + 1.7), (4.7 * c, 4.7 * s, z + .4), (4.1 * c, 4.1 * s, z - l)], w * 1.25, w * .8, (c, s, 0), ['Glow'], 'Body', 'honey', n=3, w0=.7, peak=.7, mirror=False); del m.t[-4:]
     # листья-шапка и петля верёвки
     layer(m, (0, 0, 8.5), 3.6, 3.6, 1.7, 6, 4, .5, ('PineL', 'Lime'), 'Pine'); m.cyl((0, 0, 9.6), (0, 0, 10.9), .7, .55, 'Rope', 6)
-    m.pipe(lambda s: A(1.05 * math.sin(6.283 * s), 0, 11.7 - 1.1 * math.cos(6.283 * s)), lambda s: .4, ['Rope'], 'Body', 'rope', n=7, sides=4, tip=False); del m.t[-8:]
+    m.pipe(lambda s: A(1.05 * math.sin(6.283 * s), 0, 11.7 - 1.1 * math.cos(6.283 * s)), lambda s: .4, ['Rope'], 'Body', 'rope', n=6, sides=4, tip=False); del m.t[-8:]
     for (x, y, z), yaw in (((4.9, -2.8, 6.8), 30), ((-5.0, -1.8, 2.4), 200), ((-3.4, 3.8, 7.2), 120)):
-        n0 = len(m.t); m.lathe([(0, -1.4), (.7, -.7), (.9, -.1), (.8, .5), (0, 1.15)], ['Coal', 'Honey', 'Coal', 'Honey'], rot=(90, 0, 0), sides=6)
+        n0 = len(m.t); m.lathe([(0, -1.4), (.62, -.85), (.86, -.3), (.86, .25), (.6, .8), (0, 1.2)], ['Coal', 'Honey', 'Coal', 'Honey', 'Coal'], rot=(90, 0, 0), sides=5)
         for s in (1, -1): m.lock([(s * .2, -.1, .5), (s * .8, .2, 1.2), (s * 1.3, .5, 1.5)], .6, .16, (0, -.5, 1), ['Cream'], 'Body', 'wing', n=2, mirror=False); del m.t[-4:]
         m.turn(n0, (0, 0, yaw), (x, y, z), 1.0)
 
 @K.prop
 def pine_gate(m):
     # половина: сосна, крона, корни, олень лицом в -Y; вторая половина поворотом на 180, поэтому стволы переплетаются
-    T = spline([(39.6, 0, -1), (40.6, .6, 10), (38.4, -.6, 20), (31, 0, 29.6), (20, 1.4, 34), (8, -1.8, 33), (-4, 1.9, 32.6), (-14, .4, 35.5)]); m.pipe(T, steps([5.6, 4.5, 4.0, 3.6, 3.0, 2.4, 1.8, .7]), ['BarkD', 'Bark', 'BarkL'], 'Body', 'trunk', n=12, sides=7, border=(.17, .52), zig=.9)
-    for at, rx, ry, h, n, t, k in (((35.6, 0, 33.4), 8.8, 8.6, 7.0, 8, (0, 6), 3), ((23.6, .6, 36.2), 7.6, 7.0, 5.6, 7, (0, -5), 3), ((41.2, -5.4, 21.4), 3.8, 4.2, 3.2, 6, (12, 0), 2)): cloud(m, at, rx, ry, h, n, int(at[0]), t, k)
-    m.lock([T(.27), (T(.27) + A(41.2, -5.4, 21.6)) / 2 + A(0, 0, -1), (41.2, -5.4, 21.8)], 1.3, 1.3, (0, .2, 1), ['Bark'], 'Body', 'trunk', n=2, w0=1, peak=.05, sides=5, mirror=False)
-    for yaw, l in ((15, 5.4), (80, 8.5), (140, 6.5), (215, 6.5), (280, 9.0), (330, 6.0)): root(m, (39.4, 0, 0), yaw, l, 2.2, 5.4, 'BarkD'); del m.t[-5:]
-    rk = lambda c, n: 'RockD' if n[0] < -.3 or n[2] < -.3 else 'Rock'; m.stone((41.0, -7.2, 1.2), (3.8, 3.4, 4.4), rk, 6, 14, flat=-.4, top='Moss', topn=.45); m.stone((36.2, 7.0, 1.0), (3.4, 3.4, 3.2), rk, 7, 14, flat=-.4, top='Moss', topn=.45)
-    shroom(m, (36.0, -8.0, 0), 4.6, 3.3, (6, -8), dots=4); shroom(m, (41.6, 6.6, 0), 3.4, 2.5, (-8, 6), 7, 3)
-    lamp(m, (27.4, 0, 26.6), 1.7, 5.4); lamp(m, (13.6, 0, 26.6), 1.7, 6.0)
-    for x, l, y in ((30.5, 2.2, 1.6), (24, 3.4, -1.4), (19, 2.6, 1.2), (16.5, 3.6, -1.6), (9.8, 3.4, -1.2)): m.lock([(x, y, 31.6), (x + .3, y, 31 - l * .5), (x, y, 31 - l)], 1.1, .4, (0, 1, 0), [('PineL', 'Lime')[int(x) % 2]], 'Body', 'vine', n=2, w0=.7, mirror=False)
+    T = spline([(39.6, 0, -1), (40.8, .8, 10), (38.9, -.8, 20.5), (31.6, 0, 30.4), (20, 1.7, 34.4), (8, -2.0, 33), (-4, 2.0, 32.8), (-15, .4, 37.4)]); m.pipe(T, steps([5.4, 4.6, 4.1, 3.6, 3.0, 2.4, 1.8, .6]), ['BarkD', 'Bark', 'BarkL'], 'Body', 'trunk', n=11, sides=7, border=(.17, .52), zig=.9)
+    for at, rx, ry, h, n, t in (((36.0, 0, 33.4), 9.0, 9.6, 9.6, 7, (0, 7)), ((25.4, .6, 35.4), 8.4, 8.0, 7.8, 7, (0, -3))): cloud(m, at, rx, ry, h, n, int(at[0]), t, 3)
+    for yaw, l in ((20, 4.8), (85, 9.0), (128, 7.5), (232, 7.5), (280, 9.5)): root(m, (39.6, 0, 0), yaw, l, 2.4, 6.4, 'BarkD'); del m.t[-5:]
+    rk = lambda c, n: 'RockD' if n[0] < -.3 or n[2] < -.3 else 'Rock'; m.stone((40.8, -7.6, 1.2), (4.0, 3.6, 4.8), rk, 6, 14, flat=-.4, top='Moss', topn=.45); shroom(m, (36.6, -8.6, 0), 5.0, 3.6, (6, -4), 7, 3)
+    for i in range(7):     # плющ обвивает ствол
+        s = .06 + .062 * i; a = 1.1 + 1.25 * i; p = T(s); r = 5.0 - .22 * i; o = A(math.cos(a), math.sin(a), 0); m.lock([p + o * r * .8 + A(0, 0, 1.6), p + o * (r + 1.1), p + o * (r + .2) - A(0, 0, 3.0)], 1.7, .5, tuple(o), [('PineL', 'Lime')[i % 2]], 'Body', 'ivy', n=2, w0=.7, mirror=False); del m.t[-4:]
+    lamp(m, (27.6, 0, 26.9), 2.0, 5.4); lamp(m, (15.6, 0, 26.9), 2.0, 6.4)
+    for x, l, y in ((31.8, 2.2, 1.8), (21.6, 4.4, -1.5)): m.lock([(x, y, 32.6), (x + .4, y, 31.4 - l * .4), (x, y, 31 - l)], 1.7, .5, (0, 1, 0), [('PineL', 'Lime')[int(x) % 2]], 'Body', 'vine', n=2, w0=.7, mirror=False); del m.t[-4:]
     # резной олень
-    n0 = len(m.t); m.head([(0, [(0, 5.2), (2.7, 4.3), (3.7, 1.0), (2.7, -2.4), (0, -3.2)]), (3.0, [(0, 5.0), (2.5, 4.2), (3.3, 1.4), (2.2, -2.0), (0, -2.8)]), (5.4, [(0, 3.3), (1.5, 2.8), (2.1, .6), (1.5, -2.2), (0, -2.8)]), (8.6, [(0, .6), (1.1, .3), (1.6, -1.2), (1.2, -3.2), (0, -3.6)]), (9.8, [(0, -.5), (.75, -.7), (1.1, -1.7), (.8, -3.0), (0, -3.4)])], 'Wood2', 'Body', 'stag')
-    recol(m, n0, lambda c, n, o: 'Cream' if c[2] < -1.7 and c[1] < -4 else 'Wood' if n[2] > .42 or n[1] < -.75 else 'Wood2'); m.stone((0, -9.8, -.9), (.95, .7, .7), 'Coal', 6, 10, flat=-9)
+    n0 = len(m.t); m.head([(0, [(0, 5.2), (2.7, 4.3), (3.7, 1.0), (2.7, -2.4), (0, -3.2)]), (3.0, [(0, 5.0), (2.5, 4.2), (3.3, 1.4), (2.2, -2.0), (0, -2.8)]), (5.4, [(0, 3.3), (1.5, 2.8), (2.1, .6), (1.5, -2.2), (0, -2.8)]), (8.6, [(0, .6), (1.1, .3), (1.6, -1.2), (1.2, -3.2), (0, -3.6)]), (9.9, [(0, -.1), (.8, -.4), (.95, -1.2), (.5, -1.8), (0, -1.9)])], 'Wood', 'Body', 'stag'); cap = m.t[-8:]; del m.t[-16:-8]
+    recol(m, n0, lambda c, n, o: 'Cream' if c[2] < -2.0 and c[1] < -4 else 'Wood' if n[2] > .3 or n[1] < -.8 else 'Bark' if c[1] > -3 else 'Wood2'); [t.__setitem__(0, 'Coal') for t in cap]
     m.badge('Glow', [[(-.85, .3), (-.2, -.42), (.75, -.3), (.35, .35)]], (2.62, -4.2, 2.0), (1, -.72, .25), thick=.34, bone='Body', group='eyes', mirror=True); m.lock([(1.2, -5.6, 3.0), (2.6, -4.4, 3.5), (3.6, -2.6, 3.6)], .5, .4, (0, -.4, 1), ['BarkD'], 'Body', 'stag', n=2, w0=.9)
     m.lock([(2.9, -1.2, 3.6), (5.4, -1.8, 4.6), (7.4, -1.4, 3.6)], 1.15, .5, (0, -1, .3), ['Wood2'], 'Body', 'stag', n=3, w0=.6)
-    for x, z, l, c in ((0, -2.9, 3.0, 'Moss'), (1.2, -2.6, 2.4, 'PineL')): m.lock([(x, -5.6, z + .4), (x, -6.2, z - l * .4), (x * .8, -5.4, z - l)], .8, .5, (0, -1, 0), [c], 'Body', 'beard', n=2, w0=.8, mirror=x > 0)
-    m.badge('GlowG', [[(0, -1.1), (.7, 0), (0, 1.3), (-.7, 0)]], (0, -4.6, 4.3), (0, -.6, 1), up=(0, 1, 0), thick=.5, bone='Body', group='gem'); m.turn(n0, (0, 0, 0), (0, -1.2, 31.4), 1.42)
+    for i, (a, l) in enumerate(((-128, 3.9), (-90, 3.5), (-52, 3.9), (-22, 6.2), (202, 6.2), (8, 7.4), (172, 7.4))):     # грива из листьев отделяет морду от стволов
+        a = math.radians(a); o = A(math.cos(a), 0, math.sin(a)); m.lock([o * 1.8 + A(0, -.9 - .7 * (i < 3), .3), o * l * .75 + A(0, -2.8, .3), o * l + A(0, -1.6, 0)], 1.9, .6, (0, -1, 0), [('Pine', 'Lime', 'Pine', 'PineL', 'PineL', 'Pine', 'Pine')[i]], 'Body', 'ruff', n=2, w0=.8, mirror=False); del m.t[-4:]
+    m.badge('GlowG', [[(0, -1.1), (.7, 0), (0, 1.3), (-.7, 0)]], (0, -4.6, 4.3), (0, -.6, 1), up=(0, 1, 0), thick=.5, bone='Body', group='gem')
+    for t in m.t[n0:]: t[1] = t[1] * A(1.9, 1.4, 1.75) + A(0, .2, 30.9)
     m.copy(0, (0, 0, 180))
     # рога-ветви общие для обоих лиц
-    m.pipe([(2.6, 0, 37.4), (7.0, 0, 38.6), (12.6, 0, 40.0), (13.4, 0, 45.8)], steps([1.35, 1.2, 1.0, .75, .3]), ['Wood', 'Cream'], 'Body', 'antler', n=5, sides=5, border=(.6,), mirror=True)
-    for a, b, c, w in (((5.6, 0, 38.4), (5.4, 0, 41.4), (7.2, 0, 44.6), .75), ((10, 0, 39.6), (9.6, 0, 42), (10.4, 0, 46), .7), ((12.4, 0, 41.2), (15.4, 0, 41.4), (17.4, 0, 43.6), .65)): m.lock([a, b, c], w, w, (0, 1, 0), ['Cream'], 'Body', 'antler', n=2, sides=5, w0=.95, peak=.1); del m.t[-5:]
+    m.pipe([(2.8, 0, 38.4), (9.0, 0, 40.0), (18.5, 0, 38.4), (15.6, 0, 46)], steps([1.9, 1.7, 1.45, 1.1, .35]), ['Wood', 'Cream'], 'Body', 'antler', n=5, sides=5, border=(.6,), mirror=True)
+    for a, b, c, w in (((6.2, 0, 39.2), (5.0, 0, 42.2), (7.0, 0, 45.8), 1.15), ((11.0, 0, 39.8), (9.8, 0, 42.6), (11.4, 0, 46), 1.05), ((15.2, 0, 41.2), (19.0, 0, 41.2), (20.2, 0, 44.6), .95)): m.lock([a, b, c], w, w, (0, 1, 0), ['Cream'], 'Body', 'antler', n=2, sides=5, w0=.95, peak=.1); del m.t[-5:]
     ground(m)
 
 @K.prop
@@ -206,7 +211,7 @@ def pine_big(m):
     C = spline([(0, 0, -2), (4, 0, 20), (-3, 3, 44), (3, -2, 68), (0, 0, 90)]); rad = steps([19, 13, 11, 10.4, 7.5]); n = 14
     m.loft([[C(s) + A(math.cos(2 * math.pi * j / n + 1.5 * s), math.sin(2 * math.pi * j / n + 1.5 * s), 0) * rad(s) * (1.09 if j % 2 else .9) for j in range(n)] for s in np.linspace(0, 1, 8)], ['BarkD', 'Bark', 'Bark', 'Bark', 'BarkL', 'BarkL', 'Bark'], [{'Body': 1.0}] * 8, 'trunk', mirror=False)
     for i in range(8): root(m, (9 * math.cos(i * .785 + .3), 9 * math.sin(i * .785 + .3), 0), math.degrees(i * .785 + .3), (27, 21, 30, 22)[i % 4], 6.4, (20, 14, 18, 15)[i % 4], 'BarkD' if i % 2 else 'Bark'); del m.t[-5:]
-    cr = (((1, 0, 104), 35, 33, 27, 9, (0, 5), 3), ((-39, 6, 84), 25, 23, 17, 8, (0, -8), 3), ((39, -10, 90), 24, 22, 17, 8, (3, 9), 3), ((12, 35, 88), 23, 21, 16, 7, (-9, 0), 3), ((-10, -36, 82), 22, 20, 15, 7, (9, 0), 3), ((-29, -22, 60), 12, 11, 9, 6, (8, -8), 2), ((31, 20, 60), 13, 12, 10, 6, (-6, 8), 2))
+    cr = (((1, 0, 104), 34, 32, 38, 9, (0, 5), 3), ((-40, 6, 82), 27, 25, 25, 8, (0, -8), 3), ((40, -10, 87), 26, 24, 25, 8, (3, 9), 3), ((13, 36, 86), 25, 23, 23, 7, (-9, 0), 3), ((-10, -37, 80), 25, 22, 22, 7, (9, 0), 3), ((-30, -23, 57), 13, 12, 12, 6, (8, -8), 2), ((32, 21, 57), 14, 13, 13, 6, (-6, 8), 2), ((-24, 26, 100), 20, 19, 19, 7, (-6, -8), 2), ((27, -27, 100), 20, 19, 19, 7, (8, 6), 2))
     for i, (at, rx, ry, h, k, t, q) in enumerate(cr): cloud(m, at, rx, ry, h, k, 31 + i, t, q)
     for i, s in ((0, .92), (1, .74), (2, .8), (3, .78), (4, .72), (5, .56), (6, .58)): e = A(*cr[i][0]) + A(0, 0, 2); p = C(s); w = 4.6 if i < 5 else 2.8; m.lock([p, (p + e) / 2 - A(0, 0, 5), e], w, w, (0, .2, 1), ['Bark'], 'Body', 'limb', n=2, w0=1, peak=.05, sides=6, mirror=False); del m.t[-6:]
     def pane(at, a, w, h, col='Glow'):
@@ -222,7 +227,7 @@ def pine_big(m):
     for sy in (-1, 1): pane((C(.06)[0], sy * 17.2, 0), sy * math.pi / 2, 9, 13)
     rnd = np.random.default_rng(5)
     for i in range(15):     # огни под кроной
-        k = cr[(1, 2, 3, 4, 0)[i % 5]]; a = 2.4 * i; q = .45 + .3 * rnd.random(); p = A(k[0][0] + k[1] * q * math.cos(a), k[0][1] + k[2] * q * math.sin(a), k[0][2] - 4 - 7 * rnd.random()); c = 'Glow' if i % 3 else 'GlowG'; m.lathe([(0, -2.4), (1.7, 0), (0, 3.2)], [c], tuple(p), sides=5); m.cyl(p + A(0, 0, 3), A(p[0], p[1], k[0][2] + 2), .35, .35, 'Rope', 3)
+        k = cr[(1, 2, 3, 4, 0)[i % 5]]; a = 2.4 * i; q = .45 + .3 * rnd.random(); p = A(k[0][0] + k[1] * q * math.cos(a), k[0][1] + k[2] * q * math.sin(a), k[0][2] - 4 - 7 * rnd.random()); c = 'Glow' if i % 3 else 'GlowG'; m.lathe([(0, -3.4), (2.5, 0), (0, 4.2)], [c], tuple(p), sides=5); m.cyl(p + A(0, 0, 4), A(p[0], p[1], k[0][2] + 2), .4, .4, 'Rope', 3); del m.t[-6:]
     rk = lambda c, n: 'RockD' if n[0] < -.3 or n[2] < -.3 else 'Rock'
     for x, y, s, sd in ((31, -20, 9, 1), (-33, 14, 10, 2), (-22, -30, 7, 3), (24, 30, 8, 4)): m.stone((x, y, 1), (s, s * .9, s * 1.05), rk, sd, 14, flat=-.3, top='Moss', topn=.45)
     for x, y, h, r, t in ((-34, -20, 13, 8.5, (6, -8)), (36, 6, 10, 6.5, (0, 10)), (-8, 36, 12, 7.5, (-8, 0)), (12, -36, 8, 5.5, (8, 4))): shroom(m, (x, y, 0), h, r, t, 8, 4)

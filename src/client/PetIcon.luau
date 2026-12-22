@@ -1,16 +1,17 @@
 --!strict
 -- Неподвижная модель питомца или яйца для окон.
 local Rig = require(script.Parent.Rig)
+local Animator = require(script.Parent.Animator)
 local Ui = require(script.Parent.Ui)
 
 local PetIcon = {}
 
 function PetIcon.pet(parent: Instance, species: string, mutation: string, pos: UDim2, size: UDim2, shadow: boolean?): (ViewportFrame, any)
 	local rig = Rig.new(species, Rig.heightFor(species, 6), nil, mutation, species)
-	rig:set("Head", 0.05, -0.12, 0)
-	rig:set("LegFL", 0.12)
-	rig:set("LegBR", -0.1)
-	rig:place(CFrame.identity)
+	-- Живая стойка, а не поза лепки.
+	for _ = 1, 12 do
+		Animator.step(rig, 1 / 20, CFrame.identity, "idle", 0)
+	end
 	Rig.flush()
 	local view = Ui.model(parent, rig, pos, size)
 	if shadow then

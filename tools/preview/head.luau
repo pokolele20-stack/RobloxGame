@@ -43,14 +43,25 @@ local function state(o)
 end
 local r3 = function(n) return math.floor(n * 100 + 0.5) / 100 end
 local shots = {}
-local REST = CFrame.fromMatrix(Vector3.zero, Vector3.xAxis, -Vector3.zAxis, Vector3.yAxis):Inverse() -- покой всех костей: ось Y кости смотрит назад по модели
+-- Обратный поворот костей в покое: у исходной модели он свой после каждой выгрузки.
+local rests = {}
+local function rest(p)
+	local id = string.match(p:GetAttribute("Look") or "", "^[%w_]+")
+	local r = rests[id]
+	if not r then
+		r = {} rests[id] = r
+		local source = RS.Models[PetData.pets[id] and PetData.pets[id].model or id]
+		for _, b in source:GetDescendants() do if b:IsA("Bone") then r[b.Name] = b.WorldCFrame.Rotation:Inverse() end end
+	end
+	return r
+end
 local function dumpParts(rootInst, list, center)
 	for _, p in rootInst:GetDescendants() do
 		if p:IsA("Model") and p:GetAttribute("Skin") then
-			local bones, glow = {}, {}
+			local bones, glow, back = {}, {}, rest(p)
 			for _, b in p:GetDescendants() do
 				if b:IsA("Bone") then
-					local w = { (b.TransformedWorldCFrame * REST):GetComponents() }
+					local w = { (b.TransformedWorldCFrame * back[b.Name]):GetComponents() }
 					for i = 1, 12 do w[i] = math.floor(w[i] * 1000 + 0.5) / 1000 end
 					bones[b.Name] = w
 				elseif b:IsA("MeshPart") and b.Name ~= "Skin" then glow[b.Name] = b.Color:ToHex() end

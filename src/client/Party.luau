@@ -13,13 +13,14 @@ local Sound = require(script.Parent.Sound)
 local Party = {}
 Party.__index = Party
 local MAX_SHOWN = 6
+local SOLO = 11 -- шире этого зверь занимает весь ряд
 
-type Puller = { rig: Rig.Rig, ahead: number, lane: number, x: number, rope: Part }
+type Puller = { rig: Rig.Rig, ahead: number, lane: number, x: number, rope: Part, row: number }
 export type Party = {
 	sled: Rig.Rig, pets: { Puller }, seat: Vector3, frame: CFrame, tilt: number, bounce: number,
 	loud: boolean?, -- слышны ли шаги: только у своей упряжки
 	snow: ParticleEmitter, fire: ParticleEmitter, holder: Part, trails: { Trail },
-	update: (Party, number, number, number, number, number, number, Animator.Mood) -> (),
+	update: (Party, number, number, number, number, number, number, Animator.Mood, ((number, number, number) -> number)?, boolean?) -> (),
 	destroy: (Party) -> (),
 }
 
@@ -41,34 +42,65 @@ function Party.reach(pet: Member, base: number, share: number): number
 end
 
 local GLOW = { "C9D3E6", "7FC9FF", "D08CFF", "FFD93D", "FF6BC1" }
-function Party.petRig(species: string, mutation: string, reach: number): Rig.Rig
-	local rig = Rig.new(species, Rig.heightFor(species, reach), nil, mutation, species)
+function Party.petRig(species: string, mutation: string, reach: number, wide: number?): Rig.Rig
+	local rig = Rig.new(species, Rig.heightFor(species, reach, wide), nil, mutation, species)
 	local pet = PetData.pets[species]
 	Fx.aura(rig, pet.rarity, mutation, GLOW[pet.rarity])
 	return rig
 end
 
+-- Сколько места от середины зверя до морды и до хвоста.
+local function ends(rig: Rig.Rig): (number, number)
+	local front: number, back: number = rig.size.Z / 2, rig.size.Z / 2
+	for _, node: any in rig.nodes do
+		local home: Vector3? = node.home
+		if home then
+			front = math.max(front, -home.Z)
+			back = math.max(back, home.Z * 0.85)
+		end
+	end
+	return front, back
+end
+
 function Party.new(team: { Member }, sled: string): Party
-	local self: any = setmetatable({ pets = {}, tilt = 0, bounce = 0, frame = CFrame.identity, sway = 0, swayV = 0, clock = 0 }, Party)
+	local self: any = setmetatable({ pets = {}, tilt = 0, bounce = 0, frame = CFrame.identity, sway = 0, swayV = 0, clock = 0, past = {} }, Party)
 	self.sled = Rig.new(sled)
 	self.seat = (self.sled.model:GetAttribute("seat") :: Vector3?) or Vector3.new(0, 2.4, 0.6)
 
 	table.sort(team, function(a, b)
 		return Party.reach(a, 6, 1) > Party.reach(b, 6, 1)
 	end)
-	local ahead = self.sled.size.Z / 2 + 3
-	for i = 1, math.min(#team, MAX_SHOWN), 2 do
-		local pair = { team[i], team[i + 1] }
-		local length = 0
-		for k, row in pair do
-			local rig = Party.petRig(row.s, row.m, Party.reach(row, 6.2, 0.55))
-			local lane = if #pair == 1 then 0 else (if k == 1 then -1 else 1) * (rig.size.X * 0.5 + 0.9)
-			length = math.max(length, rig.size.Z)
+	-- Широкие (крылья, щупальца, рога) идут по одному, остальные парами. Ряд занимает место от морды до хвоста.
+	local rows: { { Rig.Rig } } = {}
+	local open: { Rig.Rig }? = nil
+	for i = 1, math.min(#team, MAX_SHOWN) do
+		local pet = team[i]
+		local rig = Party.petRig(pet.s, pet.m, Party.reach(pet, 6.2, 0.55), 30)
+		if rig.full and rig.full.X > SOLO then
+			table.insert(rows, { rig })
+		elseif open then
+			table.insert(open, rig)
+			open = nil
+		else
+			open = { rig }
+			table.insert(rows, open)
+		end
+	end
+	local ahead = self.sled.size.Z / 2 + 2
+	for index, row in rows do
+		local front, back = 0, 0
+		for k, rig in row do
+			local nose, tail = ends(rig)
+			front, back = math.max(front, nose), math.max(back, tail)
+			local lane = if #row == 1 then 0 else (if k == 1 then -1 else 1) * (math.max(rig.size.X, (rig.full or rig.size).X * 0.85) * 0.5 + 0.7)
 			local rope = Make.part(Vector3.new(0.28, 0.28, 1), CFrame.identity, Color3.fromHex("FF4D5E"), Rig.root)
 			rope.CastShadow = false
-			table.insert(self.pets, { rig = rig, ahead = ahead + rig.size.Z / 2, lane = lane, x = 0, rope = rope })
+			table.insert(self.pets, { rig = rig, ahead = 0, lane = lane, x = 0, rope = rope, row = index })
 		end
-		ahead += length + 1.4
+		for k = #self.pets - #row + 1, #self.pets do
+			self.pets[k].ahead = ahead + back
+		end
+		ahead += back + front + 1
 	end
 	self.length = ahead
 	-- Снег из-под лап: один источник на всю упряжку, переставляется под каждый шаг.
@@ -132,7 +164,8 @@ function Party.swing(self: any, dt: number, vx: number, v: number)
 end
 
 -- d, x, y — положение саней на трассе; v — скорость; vx — боковая скорость.
-function Party.update(self: any, dt: number, d: number, x: number, y: number, v: number, vx: number, mood: Animator.Mood)
+-- over(d, x, полуширина) — на сколько зверю подпрыгнуть в этом месте; flight — сани летят с трамплина, а звери уже внизу.
+function Party.update(self: any, dt: number, d: number, x: number, y: number, v: number, vx: number, mood: Animator.Mood, over: ((number, number, number) -> number)?, flight: boolean?)
 	local k = 1 - math.exp(-dt * 10)
 	self.tilt += (vx / 60 - self.tilt) * k
 	local air = y > 0.4
@@ -146,14 +179,34 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	for _, trail in self.trails do
 		trail.Enabled = not air
 	end
+	-- Прыжок бежит по упряжке волной: каждый ряд чуть позже.
+	table.insert(self.past, 1, { dt = dt, y = if flight then 0 else y })
+	self.past[40] = nil
+	-- Верёвка идёт от саней к первому ряду, от него к следующему.
 	local hitch = (self.frame * CFrame.new(0, 1.6, -self.sled.size.Z / 2)).Position
+	local row, sum, count = 1, Vector3.zero, 0
 	for _, p in self.pets do
+		if p.row ~= row then
+			row, hitch, sum, count = p.row, sum / count, Vector3.zero, 0
+		end
 		-- Передние поворачивают первыми, задние тянутся следом.
 		local lead = math.clamp(p.ahead / 30, 0.3, 1.2)
 		p.x += (x + vx * 0.09 * lead - p.x) * (1 - math.exp(-dt * (15 - 2 * lead)))
-		local petAt = Path.frame(d + p.ahead, math.clamp(p.x + p.lane, -29, 29), y) * CFrame.Angles(0, -vx / 95, 0)
-		Animator.step(p.rig, dt, petAt, if air and mood ~= "trip" then "air" else mood, v)
+		local wait, own = p.row * 0.035, y
+		for _, was in self.past do
+			own = was.y
+			wait -= was.dt
+			if wait <= 0 then
+				break
+			end
+		end
+		local px = math.clamp(p.x + p.lane, -29, 29)
+		local up = if over then math.max(own, over(d + p.ahead, px, p.rig.size.X / 2)) else own
+		local petAt = Path.frame(d + p.ahead, px, up) * CFrame.Angles(0, -vx / 95, 0)
+		Animator.step(p.rig, dt, petAt, if up > 1.2 and mood ~= "trip" then "air" else mood, v)
 		local neck = (petAt * CFrame.new(0, p.rig.height * 0.33, p.rig.size.Z * 0.2)).Position
+		sum += neck
+		count += 1
 		local gap = neck - hitch
 		p.rope.Size = Vector3.new(0.28, 0.28, gap.Magnitude)
 		p.rope.CFrame = CFrame.lookAt(hitch + gap / 2, neck)

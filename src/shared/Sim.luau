@@ -154,7 +154,7 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	local pace = Balance.yetiPace(s.d)
 	if s.intro then
 		-- В первой погоне йети держится рядом и не догоняет.
-		local want = if s.slow > 0 then 22 else 48
+		local want = if s.slow > 0 then 11 else 21
 		s.lead += (want - s.lead) * math.min(1, 0.9 * dt)
 		if s.d >= S.INTRO_END then
 			s.done = true

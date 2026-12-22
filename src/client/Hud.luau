@@ -93,7 +93,7 @@ local function buildCamp()
 	refs.skyText = Ui.text(sky, "", UDim2.fromOffset(46, 0), UDim2.new(1, -124, 1, 0), 21, { align = Enum.TextXAlignment.Left })
 	refs.skyTime = Ui.text(sky, "", UDim2.new(1, -78, 0, 0), UDim2.new(0, 66, 1, 0), 21, { align = Enum.TextXAlignment.Right, color = Color3.fromHex("FFF3B0") })
 	-- Ближайший дикий зверь трассы: ради него и едем.
-	local beast = Ui.button(camp, "", UDim2.new(0.5, -176, 1, -30), UDim2.fromOffset(272, 92), C.navy, function()
+	local beast = Ui.button(camp, "", UDim2.new(0.5, -172, 1, -30), UDim2.fromOffset(258, 92), C.navy, function()
 		if Hud.open then
 			Hud.open("tracks")
 		end

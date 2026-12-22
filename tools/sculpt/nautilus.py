@@ -33,6 +33,7 @@ for p, k, w_, c_ in ((PH0 - 4, 1.1, 8, 'Gold'), (PH0 + 14, 1.05, 5, 'Coral2'), (
     a, b_ = sec(p, k), sec(p + w_, k); a2, b2 = sec(p - 1.5, .93), sec(p + w_ + 1.5, .95); V = a2 + a + b_ + b2; solid(m, V, [(r * SID + j, r * SID + (j + 1) % SID, r * SID + SID + (j + 1) % SID, r * SID + SID + j) for r in range(3) for j in range(SID)], c_, 'Body', 'rib')
 mt = [sec(PH0 - 1, .93), sec(PH0 - 9, .9), sec(PH0 - 7, .7)]; solid(m, [v for g in mt for v in g], [(r * SID + j, r * SID + (j + 1) % SID, r * SID + SID + (j + 1) % SID, r * SID + SID + j) for r in range(2) for j in range(SID)] + [tuple(range(2 * SID, 3 * SID))], lambda i: 'Coral2' if i < SID else 'Coral', 'Body', 'rib')      # мантия валиком внутри губы
 # жеода в центре завитка
+ball(m, C, (.8, .8, .8), 'Dark', 'Body', 'geode', 8, 4, (0, 90, 0))      # тёмное ядро: сквозь завиток не видно неба
 for a in range(7): t = 2 * math.pi * a / 7; e = A(0, math.cos(t), math.sin(t)); gem(m, C + e * .42 + A(.6, 0, 0), unit(A(1, 0, 0) + e * .55), .62 + .14 * (a % 2), .2, ['Aqua', 'Stripe2', 'Aqua2', 'Aqua2'], 'Body', 'geode', 5, .5, mirror=True)
 gem(m, C + A(.5, 0, 0), (1, 0, 0), 1.0, .32, ['Aqua', 'Glow', 'Glow', 'Aqua2'], 'Body', 'geode', 6, .55, mirror=True)
 rng = np.random.default_rng(5)
@@ -56,4 +57,5 @@ for i, (x_, z_, dx, dz, l) in enumerate(((.13, 1.82, .12, .12, 1.15), (.42, 1.8,
 ball(m, (0, -2.25, 1.6), (.62, .5, .45), 'Hood', 'Head', 'tent', 7, 4)      # основание пучка
 m.pipe([(0, -1.7, 1.35), (0, -2.2, .95), (0, -2.7, .85)], lambda s: .3 - .08 * s, ['Coral2', 'Hood'], 'Head', 'tent', n=3, sides=6, border=[.6], tip=False)      # воронка-сопло
 fit(m, 5.6)
+for t in m.t: t[3] = 'body' if t[3] in ('shell',) else t[3]      # раковина входит в рост тела (export.py, core)
 if __name__ == '__main__': shots(m, face=(A(0, -1.6, 2.0), 1.8))

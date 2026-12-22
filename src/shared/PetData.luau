@@ -91,6 +91,7 @@ add("phoenix", 0, 4, "Phoenix", "Феникс", 60, true)
 add("yeti_king", 0, 5, "Yeti King", "Король йети", 2500)
 add("celestial_qilin", 0, 5, "Celestial Qilin", "Небесный цилинь", 6000)
 add("void_tarasque", 0, 5, "Void Tarasque", "Тараск бездны", 36000)
+pets.crystal_dragon.size *= 1.5 -- свёрнут кольцом: по росту иначе вышел бы мельче обычных
 
 local M = {}
 M.pets = pets

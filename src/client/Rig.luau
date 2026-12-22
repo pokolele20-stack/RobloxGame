@@ -37,10 +37,16 @@ function Rig.exists(id: string): boolean
 end
 
 -- Рост зверя, при котором его наибольший размер (с поправкой на длину и ширину) равен reach: длинные и низкие не выходят великанами.
-function Rig.heightFor(id: string, reach: number): number
+function Rig.heightFor(id: string, reach: number, wide: number?): number
 	local source = Models:FindFirstChild(id)
-	local size = source and (source:GetAttribute("Core") or source:GetAttribute("Size")) :: Vector3?
-	return if size then reach * size.Y / math.max(size.Y, size.Z * 0.6, size.X * 0.75) else reach
+	local full = source and source:GetAttribute("Size") :: Vector3?
+	if not source or not full then
+		return reach
+	end
+	local size = (source:GetAttribute("Core") :: Vector3?) or full
+	local height = reach * size.Y / math.max(size.Y, size.Z * 0.6, size.X * 0.75)
+	-- wide: сколько места по ширине, вместе с крыльями и рогами.
+	return if wide then math.min(height, size.Y * wide / full.X) else height
 end
 
 -- Рост предмета, каким он вылеплен.

@@ -13,6 +13,7 @@ local Beast = {}
 local sin, cos, abs, max, min, pi, clamp, exp = math.sin, math.cos, math.abs, math.max, math.min, math.pi, math.clamp, math.exp
 local TAU = pi * 2
 
+local SPIN: { [string]: Vector3 } = { Halo = Vector3.zAxis, Sun = Vector3.yAxis, Planet = Vector3.yAxis }
 local KNOWN = { "Tail", "Wing", "Fin", "Spine", "Tent", "Leg", "Arm", "Claw", "Neck", "Head", "Jaw", "Ear", "Body", "Chest" }
 local ROW: { [string]: number } = { [""] = 0, F = 0, M = 1, B = 1, A = 0, C = 2, D = 3 }
 
@@ -685,6 +686,14 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	for _, x in kind.Other do
 		local lag = x.depth * 0.75 + x.side
 		pose[x.name] = { (if fast then 0.09 else 0.07) * sin(t * (if fast then 6 else 1.5) - lag + seed) + o.jaw * -0.25 * x.depth, 0.06 * sin(t * (if fast then 4 else 1.1) - lag), 0 }
+	end
+	-- Нимб, чёрное солнце и планета крутятся сами по себе, на бегу быстрее.
+	for name, axis in SPIN do
+		if rig.index[name] then
+			local turn = t * (if fast then 1.6 else 0.6)
+			local cur = pose[name] or ZERO
+			pose[name] = { cur[1], (cur[2] or 0) + axis.Y * turn, (cur[3] or 0) + axis.Z * turn }
+		end
 	end
 	-- Много ног: волна по рядам, на земле нога идёт ровно, перенос быстрый.
 	if b.many then

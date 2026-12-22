@@ -131,21 +131,21 @@ def sled_yeti(m):
     def torso(b):
         b.ball('Body', (0, .6, 2.9), (2.35, 4.9, 1.75)).ball('Body', (0, -3.9, 3.6), (2.0, 1.9, 1.9)).ball('Body', (1.6, -2.2, 3.0), (1.3, 1.9, 1.35)).ball('Body', (1.5, 3.9, 2.7), (1.3, 1.9, 1.4))
         b.limb('Body', (2.3, -.2, 1.5), (2.55, -4.9, .95), .95, .8, .5).limb('Body', (2.2, 3.4, 1.6), (2.45, 6.1, 1.25), 1.05, .95, .5).limb('Body', (2.3, -.4, 1.3), (2.3, 3.2, 1.3), .85, .95, .5)
-    m.blob(torso, 'Fur2', (0, -7, 0), (4.4, 8.2, 6.2), .2, 480)
+    m.blob(torso, 'Fur2', (0, -7, 0), (4.4, 8.2, 6.2), .2, 400)
     # лапы вместо полозьев
-    m.box((2.45, .4, .35), (1.5, 9.6, .7), 'Ice', bevel=.24, mirror=True)
+    m.box((2.45, .4, .35), (1.5, 9.6, .7), 'Ice', bevel=0, taper=(.8, .97), mirror=True)
     for i, (y, l) in enumerate(((-3.2, 1.0), (-.6, 1.3), (2.2, 1.1), (4.6, .9))): m.stone((2.75, y, .3), (.62, l, .5), ('Ice2', 'Ice')[i % 2], 50 + i, 14, flat=-.58, mirror=True)
     m.stone((2.5, -5.5, .95), (1.4, 1.35, 1.15), 'Skin', 3, 24, flat=-.82, mirror=True); m.stone((3.7, -5.0, .7), (.5, .8, .6), 'Skin', 12, 14, flat=-.95, rot=(0, 0, 24), mirror=True)
     for i, x in enumerate((-.96, -.33, .33, .96)):
         o = A(2.5 + x * 1.06, -6.65 + .28 * abs(x), .62); m.stone(o, (.45, .85, .66), 'Skin', 14 + i, 16, flat=-.9, rot=(0, 0, 9 * x), mirror=True); m.lock([o + A(.06 * x, -.55, .22), o + A(.12 * x, -1.05, .3), o + A(.14 * x, -1.35, -.4)], .25, .25, (1, 0, 0), ['Tusk'], 'Body', 'claws', n=2, sides=5, w0=.95)
         m.badge('GlowIce', [[(-.1, -.42), (.1, -.42), (.07, .4), (-.07, .4)]], o + A(-.05 * x, .1, .66), (0, -.12, 1), up=(0, 1, 0), thick=.2, bone='Body', mirror=True)
-    for i in range(7): a = math.radians(-20 + 220 * i / 6); q = A(2.5 + 1.15 * math.cos(a), -4.0, 1.15 + 1.05 * math.sin(a)); d = A(math.cos(a), 0, math.sin(a)); [m.lock([q, q + (d * .5 + A(0, -.7, 0)) * A(s, 1, 1) * 1.0, q + d * .55 + A(0, -1.5, -.1)] if s > 0 else [p * A(-1, 1, 1) for p in (q, q + d * .5 + A(0, -.7, 0), q + d * .55 + A(0, -1.5, -.1))], .55, .26, tuple(d * A(s, 1, 1)), [('Snow', 'Fur2')[i % 2]], 'Body', 'fur', n=3, w0=.85, mirror=False) for s in (1, -1)]
+    for i in range(7): a = math.radians(-20 + 220 * i / 6); q = A(2.5 + 1.15 * math.cos(a), -4.0, 1.15 + 1.05 * math.sin(a)); d = A(math.cos(a), 0, math.sin(a)); [m.lock([q, q + (d * .5 + A(0, -.7, 0)) * A(s, 1, 1) * 1.0, q + d * .55 + A(0, -1.5, -.1)] if s > 0 else [p * A(-1, 1, 1) for p in (q, q + d * .5 + A(0, -.7, 0), q + d * .55 + A(0, -1.5, -.1))], .55, .26, tuple(d * A(s, 1, 1)), [('Snow', 'Fur2')[i % 2]], 'Body', 'fur', n=2, w0=.85, mirror=False) for s in (1, -1)]
     # пятки
     f = A(2.45, 6.9, 1.62); m.stone(f, (1.4, .85, 1.5), 'Skin', 7, 26, flat=-1.02, mirror=True); fr = lambda x, z, a, b, k=7: [(x + a * math.cos(2 * math.pi * i / k), z + b * math.sin(2 * math.pi * i / k)) for i in range(k)]
     m.badge('Fur3', [fr(0, -.35, .78, .66, 8), fr(-.74, .5, .24, .3), fr(-.26, .82, .25, .32), fr(.26, .82, .25, .32), fr(.74, .5, .24, .3)], f + A(0, .82, .08), (0, 1, .12), thick=.34, bone='Body', mirror=True)
     for x, z in ((-.98, 1.0), (-.36, 1.42), (.36, 1.42), (.98, 1.0)): m.stone(f + A(x, -.1, z), (.42, .55, .44), 'Skin', int(x * 9 + 30), 12, flat=-9, mirror=True); m.lock([f + A(x, .1, z + .25), f + A(x * 1.05, .25, z + .65), f + A(x * 1.1, .6, z + .85)], .19, .19, (1, 0, 0), ['Tusk'], 'Body', 'claws', n=2, w0=.9)
     # шуба: три яруса по бокам, круп
-    for r, (x, z, l, k, w, c) in enumerate(((2.75, 1.75, 1.3, 9, .8, ('Fur3', 'Fur2', 'Fur3')), (2.7, 2.9, 1.8, 8, .95, ('Fur2', 'Fur', 'Fur2')), (2.2, 3.9, 2.3, 7, 1.05, ('Snow', 'Fur', 'Snow')))):
+    for r, (x, z, l, k, w, c) in enumerate(((2.75, 1.75, 1.35, 8, .88, ('Fur3', 'Fur2', 'Fur3')), (2.7, 2.9, 1.9, 7, 1.05, ('Fur2', 'Fur', 'Fur2')), (2.2, 3.9, 2.3, 6, 1.15, ('Snow', 'Fur', 'Snow')))):
         for i in range(k):
             y = -3.6 + 8.9 * (i + .5 * (r % 2)) / (k - .5) + .5 * (N(i, r + 7) - .5); L = l * (.7 + .65 * N(i, r)) * (.55 if r == 2 and -2.2 < y < 2.8 else 1); z -= .35 * (r == 2 and -2.2 < y < 2.8) * (i > 0); q = A(x - .045 * max(0, abs(y - .4) - 3.2) ** 2, y, z + .5 * (N(i, r + 3) - .5)); v = .5 + .35 * N(r, i); m.lock([q, q + A(.5, .3 * v, -.1) * L, q + A(.34, v, -.95) * L], w * (.8 + .4 * N(i + 2, r)), .34, (1, 0, .3), [c[int(N(i, r + 5) * 3)]], 'Body', 'fur', n=2 if r == 0 else 3, w0=.8)
     for r, (y, z, w, l, k, c) in enumerate(((5.6, 2.4, 1.7, 1.5, 4, ('Fur3', 'Fur2')), (5.35, 3.3, 1.9, 2.1, 5, ('Fur2', 'Fur')), (4.7, 4.0, 1.9, 2.5, 6, ('Fur', 'Snow')))):
@@ -162,7 +162,7 @@ def sled_yeti(m):
     for x in (.18, -.18): m.lock([(x, -1.85, -.98), (x, -2.02, -.95), (x, -2.02, -.55)], .13, .11, (1, 0, 0), ['Tusk'], 'Body', 'teeth', n=2, w0=1, mirror=False)
     m.lock([(.12, -1.55, .72), (.9, -1.75, .86), (2.0, -1.1, 1.35)], .4, .34, (0, -.4, 1), ['Snow'], 'Body', 'fur', n=4, w0=.9)
     for i in range(15):      # грива-ореол вокруг лица
-        a = math.radians(-150 + 300 * i / 14); d = A(math.sin(a), 0, math.cos(a)); L = 1.9 + .6 * (i % 2) + (.5 if abs(i - 7) > 4 else 0); m.lock([d * 1.25 + A(0, -.35, 0), d * (1.4 + L * .5) + A(0, -.45, 0), d * (1.35 + L) + A(0, .75, -.15)], .62, .32, (0, -1, 0), [('Fur', 'Snow')[i % 2]], 'Body', 'fur', n=3, w0=.8, mirror=False)
+        a = math.radians(-150 + 300 * i / 14); d = A(.92 * math.sin(a), 0, math.cos(a)); L = 1.9 + .6 * (i % 2) + (.5 if abs(i - 7) > 4 else 0); m.lock([d * 1.25 + A(0, -.35, 0), d * (1.4 + L * .5) + A(0, -.45, 0), d * (1.35 + L) + A(0, .75, -.15)], .62, .32, (0, -1, 0), [('Fur', 'Snow')[i % 2]], 'Body', 'fur', n=3, w0=.8, mirror=False)
     for i in range(10): a = math.radians(-120 + 240 * i / 9); d = A(math.sin(a), 0, math.cos(a)); m.lock([d * 1.5 + A(0, .5, 0), d * 2.7 + A(0, .7, 0), d * 3.3 + A(0, 2.4, -.2)], .8, .36, (0, -1, .2), [('Fur3', 'Fur2')[i % 2]], 'Body', 'fur', n=2, w0=.8, mirror=False)
     for x, l in ((0, 1.7), (.42, 1.35), (.8, .95)): m.crystal((x, -1.5 + .25 * x, -1.5), (.12 * x, .1, -1), l, .26, ('Ice2', 'Ice'), 'Body', sides=5, mirror=x > 0)     # борода из сосулек
     m.pipe([(1.2, .1, 1.0), (2.2, .2, 2.6), (3.15, .1, 1.3), (2.7, -.9, -.6), (1.8, -1.5, .3)], lambda s: .56 * (1 - .7 * s), ['Rock2', 'Vio'], 'Body', 'horn', n=11, sides=6, border=(.7,), wave=.07, mirror=True)
@@ -191,7 +191,7 @@ def plume(m, at, d, n, l, w, colors, bend=.12, nu=4, bone='Body', mirror=False, 
     d = unit(A(*d)); n = unit(A(*n) - d * (A(*n) @ d)); x = np.cross(d, n); G = []
     for i in range(nu + 1):
         s = i / nu; k = w * (.5 + .5 * math.sin(math.pi / 2 * min(1, s / .55))) * (1 if s < .6 else math.sqrt(max(0, 1 - ((s - .6) / .4) ** 2)) + .02); c = A(*at) + d * l * s - n * bend * l * s * s; G.append([c - x * k, c + n * ridge * w * (1 - s * .5) + d * .04 * l, c + x * k])
-    slab(m, G, t, lambda i, j, q: colors[min(len(colors) - 1, int(i / nu * len(colors)))], bone, 'plume', mirror)
+    slab(m, G, lambda i, j: t * (1 - .7 * i / nu), lambda i, j, q: colors[min(len(colors) - 1, int(i / nu * len(colors)))], bone, 'plume', mirror)
 
 @K.prop(nodes={'FlagAurL': (3.0, 1.0, 5.6), 'FlagAurR': (-3.0, 1.0, 5.6), 'SpinStar': (0, 5.9, 9.4), 'FlagTail': (0, 4.6, 4.4)})
 def sled_aurora(m):
@@ -201,20 +201,19 @@ def sled_aurora(m):
     # полозья-волны
     tube(m, [(2.35, 7.2, 1.5), (2.4, 6.4, .8), (2.45, 4.6, .55), (2.45, 1.5, .5), (2.45, -2.6, .5), (2.45, -5.0, .7), (2.45, -6.9, 1.6), (2.45, -7.6, 3.0), (2.45, -6.8, 4.1), (2.45, -5.8, 3.7), (2.45, -5.9, 2.9)], lambda s: .54 * min(1, .4 + 5 * s) * (1 - .55 * max(0, s - .7) / .3), 'Ice2', 20, 6, mirror=True, tip=True); m.box((2.45, 0, .2), (1.3, 8.2, .4), 'IceW', bevel=.12, mirror=True)
     m.stone((2.45, -5.95, 2.95), (.5, .5, .5), 'Gold', 5, 16, flat=-9, mirror=True); m.stone((2.35, 7.25, 1.6), (.46, .46, .46), 'Gold', 6, 14, flat=-9, mirror=True)
-    for a, l in ((78, 1.5), (52, 1.9), (26, 1.6)): r = math.radians(a); plume(m, (2.45, -7.0 - .25 * math.sin(r), 2.4 + 1.5 * math.cos(r)), (0, -math.sin(r) * .75, math.cos(r) + .35), (1, 0, 0), l, .5, ('Ice', 'IceW', 'Snow'), nu=3, mirror=True)
     for y, a, l, c in ((-2.8, -.35, 1.7, ('Ice', 'IceW')), (-2.0, .2, 1.4, ('Ice2', 'Ice')), (2.2, -.2, 1.5, ('Ice2', 'Ice')), (3.1, .35, 1.8, ('Ice', 'IceW'))): m.crystal((2.5, y, .7), (-.35, a, 1), l + .3, .46, c, 'Body', sides=6)
     # корпус-грудь
     e = lambda y: 1 - (abs(y + .2) / 6.6) ** 2.6; sec = ((2.5, 4.7), (2.95, 3.9), (2.5, 2.7), (1.3, 1.95)); lift = lambda y: .07 * max(0, y - 1.5) ** 2 + .08 * max(0, -y - 2.2) ** 2; Y = np.linspace(-4.7, 5.0, 8)
     G = [[*[A(-x * e(y), y, z + lift(y)) for x, z in sec], A(0, y, 1.75 + lift(y)), *[A(x * e(y), y, z + lift(y)) for x, z in sec[::-1]]] for y in Y]; slab(m, G, .5, lambda i, j, s: ('Snow', 'IceW', 'Ice', 'Ice2')[min(j, 7 - j)] if s > 0 else 'Night2')
     for i, sg in ((0, -1), (7, 1)): m.faces([A(*(G[i][j] * A(.95, 1, 1))) + A(0, o * sg, 0) for o in (-.1, .4) for j in range(9)], [tuple(range(9)), tuple(range(9, 18))] + [(j, (j + 1) % 9, 9 + (j + 1) % 9, 9 + j) for j in range(9)], 'IceW')
     tube(m, [g[8] + A(0, 0, .1) for g in G], .3, 'Gold', 9, 6, mirror=True)
-    for r, (z, l, k, c) in enumerate(((2.75, 2.0, 7, ('Ice', 'Ice2')), (3.65, 2.2, 6, ('IceW', 'Ice')), (4.4, 2.2, 6, ('Snow', 'IceW')))):      # перья по бортам
-        for i in range(k): y = -4.3 + 8.6 * (i + .5 * (r % 2)) / (k - .4); x = (2.5, 2.95, 2.62)[r] * e(y) + .22; L = l * (.9 + .25 * N(i, r)); q = A(x, y, z + lift(y)); m.lock([q, q + A(.32, L * .5, .02), q + A(.12, L, -.38)], .7, .22, (1, 0, .1), [c[(i + r) % 2]], 'Body', 'fur', n=3, w0=.45, peak=.42)
+    for r, (z, l, k, c) in enumerate(((2.75, 2.3, 6, ('Ice', 'Ice2')), (3.65, 2.4, 6, ('IceW', 'Ice')), (4.4, 2.5, 5, ('Snow', 'IceW')))):      # перья по бортам
+        for i in range(k): y = -4.3 + 8.6 * (i + .5 * (r % 2)) / (k - .4); x = (2.5, 2.95, 2.62)[r] * e(y) + .22; L = l * (.9 + .25 * N(i, r)); q = A(x, y, z + lift(y)); m.lock([q, q + A(.32, L * .5, .02), q + A(.12, L, -.38)], .7, .22, (1, 0, .1), [c[(i + r) % 2]], 'Body', 'fur', n=3 if r else 2, w0=.45, peak=.42)
     for r, (y, z, w, c) in enumerate(((-4.5, 3.1, 1.2, 'Ice'), (-4.7, 4.0, 1.4, 'IceW'), (-4.8, 4.9, 1.2, 'Snow'))):      # грудь
         for i in range(4 + r % 2): x = w * ((i / (3 + r % 2)) * 2 - 1); q = A(x, y + .22 * x * x, z); m.lock([q, q + A(.25 * x, -.55, -.35), q + A(.3 * x, -.35, -1.35)], .6, .24, (.3 * x, -1, .2), [c], 'Body', 'fur', n=3, w0=.8, mirror=False)
     # шея и голова
     m.pipe(spline([(0, -3.7, 3.4), (0, -5.0, 4.6), (0, -5.9, 6.1), (0, -5.4, 7.7), (0, -4.7, 9.0), (0, -5.2, 10.2), (0, -6.2, 10.6)]), lambda s: 1.3 - .75 * min(1, s * 1.6) + .1 * s, ['Snow'], 'Body', 'neck', n=13, sides=8, tip=False)
-    for i in range(7): s_ = .16 + .1 * i; q = spline([(0, -3.7, 3.4), (0, -5.0, 4.6), (0, -5.9, 6.1), (0, -5.4, 7.7), (0, -4.7, 9.0), (0, -5.2, 10.2), (0, -6.2, 10.6)]); c = q(s_); d = unit(q(s_ + .02) - q(s_)); r = 1.3 - .75 * min(1, s_ * 1.6); b_ = unit(np.cross(A(1, 0, 0), d)); [m.lock([c + (A(1, 0, 0) * math.sin(a) + b_ * math.cos(a)) * r * .8, c + (A(1, 0, 0) * math.sin(a) + b_ * math.cos(a)) * (r + .3) - d * .5, c + (A(1, 0, 0) * math.sin(a) + b_ * math.cos(a)) * (r + .12) - d * 1.25], .42 - .03 * i, .16, tuple(A(1, 0, 0) * math.sin(a) + b_ * math.cos(a)), [('IceW', 'Snow')[i % 2]], 'Body', 'fur', n=2, w0=.8, mirror=False) for a in ((2.2, 4.08, 3.14) if i % 2 else (2.65, 3.63))]
+    for i in range(6): s_ = .16 + .1 * i; q = spline([(0, -3.7, 3.4), (0, -5.0, 4.6), (0, -5.9, 6.1), (0, -5.4, 7.7), (0, -4.7, 9.0), (0, -5.2, 10.2), (0, -6.2, 10.6)]); c = q(s_); d = unit(q(s_ + .02) - q(s_)); r = 1.3 - .75 * min(1, s_ * 1.6); b_ = unit(np.cross(A(1, 0, 0), d)); [m.lock([c + (A(1, 0, 0) * math.sin(a) + b_ * math.cos(a)) * r * .8, c + (A(1, 0, 0) * math.sin(a) + b_ * math.cos(a)) * (r + .3) - d * .5, c + (A(1, 0, 0) * math.sin(a) + b_ * math.cos(a)) * (r + .12) - d * 1.25], .42 - .03 * i, .16, tuple(A(1, 0, 0) * math.sin(a) + b_ * math.cos(a)), [('IceW', 'Snow')[i % 2]], 'Body', 'fur', n=2, w0=.8, mirror=False) for a in ((2.2, 4.08, 3.14) if i % 2 else (2.65, 3.63))]
     n0 = len(m.t); m.stone((0, 0, 0), (.82, 1.15, .82), 'Snow', 8, 26, flat=-9)
     m.lathe([(.55, 0), (.5, .35), (.36, 1.0), (.3, 1.45), (0, 1.7)], ['Ink', 'Hot', 'Hot', 'Sun'], (0, -.75, -.1), rot=(98, 0, 0), sides=6); m.stone((0, -.95, .38), (.3, .32, .26), 'Ink', 3, 12, flat=-9)
     m.badge('Ink', [[(-.5, -.12), (0, -.2), (.42, .06), (.12, .22), (-.25, .16)]], (.62, -.5, .2), (.9, -.55, .15), thick=.3, bone='Body', mirror=True); m.badge('GlowIce', [[(-.22, -.06), (.02, -.12), (.24, .08), (0, .12)]], (.72, -.58, .22), (.9, -.55, .15), thick=.3, bone='Body', mirror=True)
@@ -223,7 +222,7 @@ def sled_aurora(m):
     m.turn(n0, rot=(8, 0, 0), at=(0, -6.5, 10.65), k=1.12)
     # кресло
     pillow(m, (0, .3, 3.5), (3.7, 3.5, 1.3), ['Night', 'Night2', 'Night2', 'Vio']); m.box((0, .3, 2.95), (3.9, 3.7, .5), 'Gold', bevel=.14)
-    for i, (a, l, c) in enumerate(((46, 3.4, 'IceW'), (24, 4.2, 'Snow'), (0, 4.6, 'IceW'))): r = math.radians(a); plume(m, (.9 * math.sin(r), 2.6 + .12 * i, 3.6), (math.sin(r), .16, math.cos(r)), (0, -1, 0), l, .95, ('Night2', 'Vio', c), mirror=a > 0)
+    for i, (a, l, c) in enumerate(((46, 3.4, 'IceW'), (24, 4.2, 'Snow'), (0, 4.6, 'IceW'))): r = math.radians(a); plume(m, (.9 * math.sin(r), 2.6 + .12 * i, 3.6), (math.sin(r), .16, math.cos(r)), (0, -1, 0), l, .95, ('Night2', 'Vio', c), nu=3, mirror=a > 0)
     # крылья
     yaw = math.radians(15); a_ = A(math.sin(yaw), math.cos(yaw), 0); P = lambda a, b, o=0: A(2.35, -1.9, 4.3) + a_ * a + A(0, 0, b) + A(math.cos(yaw), -math.sin(yaw), 0) * (o + .03 * b + .006 * b * b); D = lambda t: a_ * math.sin(math.radians(t)) + A(.05, 0, math.cos(math.radians(t))); face = A(-.35, 1, .1)
     tube(m, [P(0, -.6), P(-.35, 1.6), P(.1, 3.6), P(1.1, 5.0)], lambda s: .62 * (1 - .5 * s), 'Snow', 7, 6, mirror=True)
@@ -234,12 +233,12 @@ def sled_aurora(m):
     # ленты сияния между перьями
     hue = ('Teal', 'Teal', 'Sky', 'Vio', 'Mag')
     for i, (a, b, t, l) in enumerate(((1.6, 4.2, 19, 5.0), (1.8, 3.2, 33, 5.7), (1.9, 2.3, 47, 5.9), (1.8, 1.4, 61, 5.7))):
-        q = P(a, b, -.12); d = D(t); u = np.cross(d, A(-1, 0, 0)); w = A(-.35, .75, .1); l *= .95; band(m, [q, q + d * l * .3 + u * .2, q + d * l * .55 - u * .2 + w * .2, q + d * l * .8 + u * .25 + A(-.2, 0, .2), q + d * l * 1.02 - u * .1 + A(-.1, .2, .4)], lambda s, u=u: u + A(.5, -.3, 0), lambda s: .6 * (.6 + .5 * math.sin(math.pi * s)) * (1 if s < .95 else .2), .2, lambda i, j, s_: ('GlowAur' if i < 5 else 'GlowIce') if j == 1 and i < 7 else hue[min(4, int(i / 8 * 5))], 8, 3, 'FlagAurL', mirror=True)
+        q = P(a, b, -.12); d = D(t); u = np.cross(d, A(-1, 0, 0)); w = A(-.35, .75, .1); l *= .88; band(m, [q, q + d * l * .3 + u * .2, q + d * l * .55 - u * .2 + w * .2, q + d * l * .8 + u * .25 + A(-.2, 0, .2), q + d * l * 1.02 - u * .1 + A(-.1, .2, .4)], lambda s, u=u: u + A(.5, -.3, 0), lambda s: .6 * (.6 + .5 * math.sin(math.pi * s)) * (1 if s < .95 else .2), .2, lambda i, j, s_: ('GlowAur' if i < 3 else 'GlowIce') if j == 1 and i < 5 else hue[min(4, int(i / 6 * 5))], 6, 3, 'FlagAurL', mirror=True)
     # хвост и полярная звезда
     fan = lambda t, l, k=.3, up=1: (A(.9 * math.sin(t), 5.0, 4.4), unit(A(math.sin(t), k, up * math.cos(t))) * l)
     for i in range(5): t = math.radians(-76 + 38 * i); o, d = fan(t, 3.9 - .25 * abs(i - 2)); plume(m, o, d, (0, 1, -.3), np.linalg.norm(d), 1.1, ('Ice2', 'Ice', 'IceW', 'Snow'), bend=-.1, bone='FlagTail')
     for i in range(4):      # сияние между перьями хвоста
-        t = math.radians(-57 + 38 * i); o, d = fan(t, 4.9 - .3 * abs(i - 1.5)); x = A(math.cos(t), 0, -math.sin(t)); o = o + A(0, .28, 0); band(m, [o, o + d * .35 + x * .2, o + d * .65 - x * .2, o + d + x * .15 + A(0, .3, 0)], x, lambda s: .62 * (.6 + .45 * math.sin(math.pi * s)) * (1 if s < .95 else .2), .2, lambda i_, j, s_: ('GlowAur' if i_ < 4 else 'GlowIce') if j == 1 and i_ < 6 else hue[min(4, int(i_ / 7 * 5))], 7, 3, 'FlagTail')
+        t = math.radians(-57 + 38 * i); o, d = fan(t, 4.4 - .3 * abs(i - 1.5)); x = A(math.cos(t), 0, -math.sin(t)); o = o + A(0, .28, 0); band(m, [o, o + d * .35 + x * .2, o + d * .65 - x * .2, o + d + x * .15 + A(0, .3, 0)], x, lambda s: .62 * (.6 + .45 * math.sin(math.pi * s)) * (1 if s < .95 else .2), .2, lambda i_, j, s_: ('GlowAur' if i_ < 3 else 'GlowIce') if j == 1 and i_ < 4 else hue[min(4, int(i_ / 5 * 5))], 5, 3, 'FlagTail')
     for i in range(5): t = math.radians(-64 + 32 * i); o, d = fan(t, 2.7, .75, -1); plume(m, o + A(0, .3, -.5), d, (0, 1, .5), np.linalg.norm(d), 1.0, ('Ice2', 'Ice', 'Snow'), bend=.12, nu=3, bone='FlagTail')
     star(m, (0, 5.75, 4.2), 1.5, .95, 6, .5, ('Gold', 'Sun'), 'FlagTail', face=(0, 1, .1)); m.stone((0, 6.2, 4.25), (.5, .32, .5), 'GlowAur', 8, 14, flat=-9, bone='FlagTail')
     b = dict(bone='SpinStar'); star(m, (0, 5.9, 9.4), 1.5, .55, 4, .42, ('GlowAur', 'Snow'), **b); star(m, (0, 5.9, 9.4), 1.05, .5, 4, .5, ('GlowIce', 'Snow'), spin=math.pi / 4, **b)
@@ -259,29 +258,27 @@ def sled_drakkar(m):
     По бортам цветные медальоны-розетки с узорами. Полосатый парус с золотой лапой стоит впереди кресла: ездок виден на его фоне, а снизу остаётся просвет на упряжку. Силуэт: змей дугой, парус, хвост."""
     N = noise
     # полозья-волны на резных стойках
-    tube(m, [(2.2, 7.0, 2.6), (2.25, 6.8, 1.5), (2.3, 5.4, .65), (2.3, 2.8, .52), (2.3, -2.6, .52), (2.3, -4.9, .7), (2.3, -6.7, 1.6), (2.3, -7.4, 3.0), (2.3, -6.7, 4.2), (2.3, -5.7, 4.1), (2.3, -5.4, 3.3)], lambda s: .55 * min(1, .5 + 5 * s) * (1 - .4 * max(0, s - .7) / .3), 'Dark', 17, 6, mirror=True); m.stone((2.3, -5.4, 3.05), (.52, .52, .52), 'Gold', 5, 16, flat=-9, mirror=True); m.stone((2.2, 7.0, 2.75), (.48, .48, .48), 'Gold', 6, 14, flat=-9, mirror=True)
+    tube(m, [(2.2, 7.0, 2.6), (2.25, 6.8, 1.5), (2.3, 5.4, .65), (2.3, 2.8, .52), (2.3, -2.6, .52), (2.3, -4.9, .7), (2.3, -6.7, 1.6), (2.3, -7.4, 2.95), (2.3, -7.1, 4.0), (2.3, -6.2, 4.5), (2.3, -5.4, 4.05), (2.3, -5.35, 3.3)], lambda s: .55 * min(1, .5 + 5 * s) * (1 - .4 * max(0, s - .7) / .3), 'Dark', 22, 6, mirror=True); m.stone((2.3, -5.38, 3.0), (.52, .52, .52), 'Gold', 5, 16, flat=-9, mirror=True); m.stone((2.2, 7.0, 2.75), (.48, .48, .48), 'Gold', 6, 14, flat=-9, mirror=True)
     for y, z, d in ((-6.05, 1.2, (0, -1, .75)), (-7.35, 2.6, (0, -.25, 1))): m.cyl(A(2.3, y, z) - unit(A(*d)) * .24, A(2.3, y, z) + unit(A(*d)) * .24, .68, .68, 'Gold', 7, .1, mirror=True)
-    m.box((2.3, .1, .2), (1.35, 8.4, .4), 'Gold', bevel=.12, mirror=True)
-    for y, k in ((-2.9, -1), (0, 0), (2.9, 1)): m.box((1.95, y, 1.35), (.8, 1.25, 1.7), 'Wood2', rot=(-6 * k, -14, 0), bevel=.14, taper=(.9, .7), mirror=True); m.box((2.12, y, 1.0), (1.05, 1.35, .36), 'Gold', rot=(0, -14, 0), bevel=.1, mirror=True)
+    m.box((2.3, .1, .2), (1.35, 8.4, .4), 'Gold', bevel=0, mirror=True)
+    for y, k in ((-2.9, -1), (0, 0), (2.9, 1)): m.box((1.95, y, 1.35), (.8, 1.25, 1.7), 'Wood2', rot=(-6 * k, -14, 0), bevel=0, taper=(.9, .7), mirror=True); m.box((2.12, y, 1.0), (1.08, 1.38, .36), 'Gold', rot=(0, -14, 0), bevel=0, mirror=True)
     # корпус: четыре пояса досок внахлёст, нос и корма взлетают вверх
     b_ = lambda y: max(.1, 1 - (abs(y) / 6.5) ** 2.3); up = lambda y: .085 * max(0, abs(y) - 1.6) ** 2; lev = ((.35, 1.55), (1.55, 1.85), (2.45, 2.65), (2.85, 3.65), (3.0, 4.65)); Y = np.linspace(-6.1, 6.1, 10)
     pt = lambda k, y, o=0: A((lev[k][0] + o) * b_(y) + .12, y, lev[k][1] + up(y) * (.55 + .14 * k))
     for k, c in enumerate(('Dark', 'Wood', 'Wood2', 'Teal')): slab(m, [[pt(k, y, .34), pt(k + 1, y, .02) + A(0, 0, .14)] for y in Y], .34, lambda i, j, q, c=c: c if q >= 0 else 'Dark', mirror=True)
-    tube(m, [pt(4, y, .05) + A(0, 0, .18) for y in np.linspace(-5.9, 5.9, 9)], .34, 'Red', 11, 6, mirror=True)
+    tube(m, [pt(4, y, .05) + A(0, 0, .18) for y in np.linspace(-5.9, 5.9, 9)], .34, 'Red', 9, 6, mirror=True)
     m.faces([(x * b_(y) * 2.5, y, 2.7 + o) for o in (0, .35) for x, y in ((1, -4.4), (1, 0), (1, 4.4), (-1, 4.4), (-1, 0), (-1, -4.4))], [tuple(range(6)), tuple(range(6, 12))] + [(i, (i + 1) % 6, 6 + (i + 1) % 6, 6 + i) for i in range(6)], 'Wood')
-    for y in (-3.6, 3.7): m.box((0, y, 4.3 + up(y) * .8), (4.9 * b_(y), .75, .4), 'Wood2', bevel=.1)
+    for y in (-3.6, 3.7): m.box((0, y, 4.3 + up(y) * .8), (4.9 * b_(y), .75, .4), 'Wood2', bevel=0)
     for i, y in enumerate((-3.5, -1.2, 1.1, 3.4)): x = 3.22 * b_(y) + .12; rosette(m, (x + .1, y, 4.05 + up(y) * .95), (1, .34 * math.copysign(min(1, (abs(y) / 5) ** 1.5), y), .12), 1.12, i, (('Night', 'Sun'), ('Red', 'Snow'), ('Teal2', 'Mag'), ('Night2', 'Snow'))[i])
     # змей: шея из форштевня
     neck = [(0, -4.4, 1.9), (0, -6.0, 2.5), (0, -7.0, 4.2), (0, -6.7, 6.2), (0, -5.7, 7.7), (0, -5.7, 9.2), (0, -6.6, 9.9)]; tail = [(0, 4.4, 1.9), (0, 6.2, 2.7), (0, 7.2, 4.5), (0, 6.8, 6.3), (0, 6.6, 7.4), (0, 7.2, 8.4)]
     rn, rt = (lambda s: 1.12 - .42 * s), (lambda s: 1.12 - .72 * s ** 1.2)
     for P, r, k, sg in ((neck, rn, 9, 1), (tail, rt, 9, 1)):
-        c = spline(P); m.pipe(c, r, ['Teal'], 'Body', 'neck', n=11, sides=8, tip=False)
+        c = spline(P); m.pipe(c, r, ['Teal2', 'Teal', 'Teal2', 'Teal', 'Teal2', 'Teal'], 'Body', 'neck', n=11, sides=8, tip=False, border=(2 / 11, 4 / 11, 6 / 11, 8 / 11, 9 / 11), zig=.3)
         for i in range(k):      # брюшные щитки снаружи дуги, гребень внутри
             s_ = .1 + .86 * i / k; q = c(s_); d = unit(c(s_ + .02) - c(s_ - .02)); o = unit(np.cross(A(1, 0, 0), d)) * (1 if P is tail else -1); o = o if (o[1] < 0) == (P is neck) or abs(o[1]) < .2 else -o; R = r(s_); L = .62
             m.faces([q + o * R * .78 + d * L * a + A(x * R * w, 0, 0) for a, w in ((-.55, .62), (.62, .7)) for x in (-1, 1)] + [q + o * (R * 1.0 + .16 * (a < 0) + .08) + d * L * a + A(x * R * w * .72, 0, 0) for a, w in ((-.55, .62), (.62, .7)) for x in (-1, 1)], [(0, 1, 3, 2), (4, 5, 7, 6), (0, 1, 5, 4), (2, 3, 7, 6), (0, 2, 6, 4), (1, 3, 7, 5)], ('Lime', 'Sun')[i % 2])
-            if s_ > .2:      # чешуя по бокам шеи и хвоста
-                for a in ((.35,) if i % 2 else (-.25, .8)): v = unit(A(1, 0, 0) * math.cos(a) + (o * -1) * math.sin(a)); m.lock([q + v * R * .86, q + v * (R + .16) - d * .4, q + v * (R * .98) - d * .95], .42 * (1.2 - .5 * s_), .14, tuple(v), ['Teal2'], 'Body', 'scale', n=2, w0=.7, peak=.4)
-            if .12 < s_ and (P is neck or s_ < .9): m.lock([q - o * R * .8, q - o * (R + .55) + d * .25 * -1, q - o * (R + .95 - .3 * s_) - d * .95], .5, .26, (1, 0, 0), [('Hot', 'Red')[i % 2]], 'Body', 'crest', n=3, w0=.85, mirror=False)
+            if .12 < s_ and (P is neck or s_ < .9): m.lock([q - o * R * .3, q - o * (R + .5) - d * .15, q - o * (R + .8 - .3 * s_) - d * 1.0], .56, .26, (1, 0, 0), [('Hot', 'Red')[i % 2]], 'Body', 'crest', n=3, w0=.85, mirror=False)
     # голова
     n0 = len(m.t)
     def skull(b): b.ball('Body', (0, .1, .05), (1.0, 1.15, .9)).ball('Body', (0, -1.3, .02), (.78, 1.15, .52), k=.3).ball('Body', (.62, -.55, .5), (.42, .62, .3), k=.2).ball('Body', (0, -2.15, .22), (.6, .42, .4), k=.2).ball('Body', (.75, .2, -.25), (.45, .7, .5), k=.25)
@@ -301,17 +298,16 @@ def sled_drakkar(m):
     m.stone((0, 7.15, 8.1), (.62, .55, .62), 'Gold', 5, 16, flat=-9, bone='FlagTail')
     # мачта и парус
     tube(m, [(0, -3.0, 2.6), (0, -3.0, 11.6)], .36, 'Wood', 1, 8); m.cyl((0, -3.0, 2.9), (0, -3.0, 3.6), .75, .6, 'Gold', 8, .1); m.stone((0, -3.0, 11.9), (.52, .52, .6), 'Gold', 4, 14, flat=-9)
-    b = dict(bone='FlagSail'); tube(m, [(-3.75, -2.5, 9.9), (0, -2.5, 10.15), (3.75, -2.5, 9.9)], .3, 'Wood2', 6, 6, **b); [m.stone((x, -2.5, 9.88), (.42, .42, .42), 'Gold', 6, 12, flat=-9, **b) for x in (-3.8, 3.8)]
-    sail = [[(x * (3.5 + .12 * math.sin(math.pi * v)), -2.4 + 1.1 * math.sin(math.pi * (.06 + .74 * v)) * (1 - .55 * x * x), 9.85 + .22 * (1 - x * x) - v * (4.05 - .55 * (1 - x * x) + (.32 if round((x + 1) * 7) % 2 else 0) * (v == 1))) for v in np.linspace(0, 1, 6)] for x in np.linspace(-1, 1, 15)]
+    b = dict(bone='FlagSail'); tube(m, [(-3.4, -2.5, 9.9), (0, -2.5, 10.15), (3.4, -2.5, 9.9)], .3, 'Wood2', 6, 6, **b); [m.stone((x, -2.5, 9.88), (.42, .42, .42), 'Gold', 6, 12, flat=-9, **b) for x in (-3.45, 3.45)]
+    sail = [[(x * (3.2 + .12 * math.sin(math.pi * v)), -2.4 + 1.1 * math.sin(math.pi * (.06 + .74 * v)) * (1 - .55 * x * x), 9.85 + .22 * (1 - x * x) - v * (4.05 - .55 * (1 - x * x) + (.32 if round((x + 1) * 7) % 2 else 0) * (v == 1))) for v in np.linspace(0, 1, 6)] for x in np.linspace(-1, 1, 15)]
     slab(m, sail, .26, lambda i, j, q: ('Red', 'Snow')[(i // 2) % 2] if j < 4 else 'Gold', **b)
-    for sg in (1, -1): y = -1.42 + sg * .1; m.cyl((0, y - .05, 8.0), (0, y + sg * .1, 8.0), 1.62, 1.58, 'Night', 12, **b); pawmark(m, (0, y + sg * .16, 7.95), (0, sg, .02), 1.12, 'Sun', .24, bone='FlagSail')
+    for sg in (1, -1): y = -1.42 + sg * .1; m.cyl((0, y - .05, 8.0), (0, y + sg * .1, 8.0), 1.62, 1.58, 'Night', 12, **b); pawmark(m, (0, y + sg * .16, 7.95), (0, sg, .02), 1.12, 'Sun', .24, bone='FlagSail', sides=6)
     for k in range(3): slab(m, [[(.1 * math.sin(2 * (k + u)), -3.1 + 1.0 * (k + u), 11.75 - .1 * (k + u) - v * (.95 - .28 * (k + u))) for v in (0, 1)] for u in (0, 1)], .2, ('Red', 'Hot', 'Sun')[k], 'FlagPen')
 
     # кресло
-    pillow(m, (0, 1.2, 3.85), (3.6, 3.3, 1.2), ['Night', 'Red', 'Red', 'Red']); m.box((0, 1.2, 3.2), (3.8, 3.4, .6), 'Wood2', bevel=.14)
-    sh = [(-1.6, 3.2), (1.6, 3.2), (1.95, 5.6), (1.3, 7.0), (0, 7.6), (-1.3, 7.0), (-1.95, 5.6)]; m.faces([(x, 2.75 + .12 * (z - 3) + o, z) for o in (0, .6) for x, z in sh], [tuple(range(7)), tuple(range(7, 14))] + [(i, (i + 1) % 7, 7 + (i + 1) % 7, 7 + i) for i in range(7)], lambda c, n: 'Red' if n[1] < -.5 else 'Wood'); tube(m, [(x * 1.04, 3.05 + .12 * (z - 3), z) for x, z in sh[1:] + sh[:1]], .3, 'Gold', 12, 6)
-    for r, z in enumerate((7.2,)):
-        for i in range(5): x = (i - 2) * .72; q = A(x, 3.75 + .05 * r, z - .1 * x * x); m.lock([q, q + A(.05 * x, .65, .1), q + A(.08 * x, .6, -1.5)], .52, .26, (0, 1, .3), [('Fur', 'Fur2')[(i + r) % 2]], 'Body', 'fur', n=3, w0=.8, mirror=False)
+    pillow(m, (0, 1.2, 3.85), (3.6, 3.3, 1.2), ['Night', 'Red', 'Red', 'Red']); m.box((0, 1.2, 3.2), (3.8, 3.4, .6), 'Wood2', bevel=0)
+    sh = [(-1.6, 3.2), (1.6, 3.2), (1.95, 5.6), (1.3, 7.0), (0, 7.6), (-1.3, 7.0), (-1.95, 5.6)]; m.faces([(x, 2.75 + .12 * (z - 3) + o, z) for o in (0, .6) for x, z in sh], [tuple(range(7)), tuple(range(7, 14))] + [(i, (i + 1) % 7, 7 + (i + 1) % 7, 7 + i) for i in range(7)], lambda c, n: 'Red' if n[1] < -.5 else 'Wood'); tube(m, [(x * 1.04, 3.05 + .12 * (z - 3), z) for x, z in sh[1:] + sh[:1]], .3, 'Gold', 12, 5)
+    rosette(m, (0, 3.75, 5.6), (0, 1, -.12), 1.45, 0, ('Night', 'Sun'), mirror=False)
     # фонари на кормовых крюках
     tube(m, [(1.2, 4.9, 5.0), (1.7, 5.6, 6.4), (1.8, 6.4, 6.9), (1.75, 6.7, 6.4)], .22, 'Gold', 7, 6, mirror=True, tip=True); lantern(m, (1.75, 6.5, 6.4), 'LampL', 1.15, 'GlowHot', 'Dark', mirror=True)
     m.seat = (0, 1.2, 4.6)
