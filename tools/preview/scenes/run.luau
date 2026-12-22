@@ -8,8 +8,10 @@ Sim.new = function(...) s = old(...) return s end
 RunView.begin(false, 977, State.data.stats)
 for _ = 1, 20 do frame(1 / 30) end
 shot("start")
+local pin
 local function drive(sec)
 	for _ = 1, sec * 30 do
+		if pin then s.lead = pin end
 		local best
 		for i = math.floor(s.d / 200), math.floor((s.d + 150) / 200) do for _, it in Sim.chunk(s, i) do
 			if it.d > s.d + 4 and it.d < s.d + 110 and (it.kind == "block" or it.kind == "roller") and not s.taken[it.id] and (not best or it.d < best.d) then best = it end
@@ -24,9 +26,9 @@ local function drive(sec)
 end
 drive(5) shot("ride")
 drive(4) shot("snow2")
-local function at(name, d, lead, sec) s.lead, s.d, s.v = lead, d, 110 drive(sec or 2) s.lead = lead drive(0.3) shot(name) end
-at("danger", 3300, 24) at("crystal", 7200, 70) at("desert", 11200, 90) at("candy", 16000, 90) at("lava", 21000, 60) at("shroom", 26500, 90)
+local function at(name, d, lead, sec) pin, s.d, s.v, s.stats.cruise = lead, d, 170, 170 drive(sec or 2.5) shot(name) end
+at("danger", 3300, 24) at("danger2", 3900, 12) at("crystal", 7200, 70) at("desert", 11200, 90) at("candy", 16000, 40) at("lava", 21000, 60) at("shroom", 26500, 90)
 s.nitro = 2 at("space", 32500, 80)
-s.lead = -5 s.ghost = 0 frame(1 / 30) for _ = 1, 40 do frame(1 / 30) end
+pin = nil s.lead = -5 s.ghost = 0 frame(1 / 30) for _ = 1, 40 do frame(1 / 30) end
 Hud.askRevive(s) shot("caught")
 return done()

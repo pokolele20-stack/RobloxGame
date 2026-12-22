@@ -4,6 +4,7 @@ root = pathlib.Path(__file__).resolve().parents[2]
 geo = {}
 files = {p.stem: p for p in (root/'out/models').rglob('*.fbx')}
 for i, p in files.items():
+    if i.startswith('kit_'): continue
     if not (root/f'assets/models/{i}.json').exists(): continue
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.fbx(filepath=str(p))
@@ -20,4 +21,7 @@ for i, p in files.items():
         geo[f'{i}/{o.name}'] = tri
 out = root/'out/preview'; out.mkdir(parents=True, exist_ok=True)
 (out/'geo.json').write_text(json.dumps(geo, separators=(',', ':')))
+# Наборы предметов: у них цвет в палитре, поэтому сетки берутся с номерами цвета и тени.
+kits = {name: {'kit': p.name[:-10], 'm': m} for p in (root/'out/models').glob('kit_*.skin.json') for name, m in json.loads(p.read_text()).items()}
+(out/'kits.json').write_text(json.dumps(kits, separators=(',', ':')))
 print(len(geo), 'сеток')

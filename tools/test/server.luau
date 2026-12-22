@@ -38,6 +38,7 @@ for _, n in { "Profile", "DailyQuests", "Pets", "Runs", "Progress", "Events", "S
 local P, Balance, Track = require(G.Profile), require(RS.Shared.Balance), require(RS.Shared.Track)
 local player = Instance.new("Folder")
 player.Name = "Fake"
+local shownName = Instance.new("StringValue") shownName.Name = "DisplayName" shownName.Parent = player -- у папки нет DisplayName, его роль играет ребёнок
 local profile = { Data = {}, State = "active" }
 for n, f in slices do profile.Data[n] = f() end
 PlayerData.Get = function(p) return p == player and profile or nil end
@@ -114,7 +115,7 @@ r = call("Daily.Status") check("ежедневная награда", r.ok, r.co
 r = call("Daily.Claim") check("ежедневная награда забрана", r.ok, r.code)
 for name, grant in grants do
 	local ok, res = pcall(grant, player, profile, {})
-	if name ~= "YetiEvent" and name ~= "SkipHatch" and name ~= "TrackReroll" then check("товар " .. name, ok and res == true, res) end
+	if name ~= "YetiEvent" and name ~= "SkipHatch" then check("товар " .. name, ok and res == true, res) end
 end
 local count = 0
 for _ in Config.Receipts.products do count += 1 end

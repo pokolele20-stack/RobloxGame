@@ -23,7 +23,7 @@ local Zones: { Zone } = {
 	{ id = "snow", start = 0, coin = 1, ground = c("EAF6FF"), side = c("BFE4FF"), edge = c("5FB8FF"), sky = c("8FD3FF"), fog = c("CFEBFF"), clock = 13,
 		special = "drop", guard = "yeti_king", guardSize = 30 },
 	{ id = "pine", start = 3000, coin = 5, ground = c("9BE36A"), side = c("4FB84A"), edge = c("2E8B3D"), sky = c("7CC8FF"), fog = c("BDEBC8"), clock = 14,
-		special = "swing", guard = "yeti_king", guardSize = 32 },
+		special = "swing", guard = "storm_wolf", guardSize = 26 },
 	{ id = "crystal", start = 6500, coin = 25, ground = c("CDB8FF"), side = c("8F6BFF"), edge = c("5A36D6"), sky = c("A78BFF"), fog = c("D8C6FF"), clock = 17.3,
 		special = "pulse", guard = "crystal_dimetrodon", guardSize = 30 },
 	{ id = "desert", start = 10500, coin = 130, ground = c("FFD98A"), side = c("F2B04E"), edge = c("D9822B"), sky = c("FFC98A"), fog = c("FFE6BF"), clock = 15,

@@ -227,12 +227,13 @@ function Rig.place(self: Rig, root: CFrame)
 			local home = node.base :: CFrame
 			node.bone.Transform = home:Inverse() * node.rot * home
 		end
-		for i, part in node.parts do
+		-- У зверя со скелетом rel пуст: сетку двигают кости.
+		for i, rel in node.rel do
 			if self.direct then
-				part.CFrame = world * node.rel[i]
+				node.parts[i].CFrame = world * rel
 			else
-				table.insert(moveParts, part)
-				table.insert(moveFrames, world * node.rel[i])
+				table.insert(moveParts, node.parts[i])
+				table.insert(moveFrames, world * rel)
 			end
 		end
 	end

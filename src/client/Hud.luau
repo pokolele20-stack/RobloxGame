@@ -145,7 +145,7 @@ local function buildRide()
 	refs.bestMark = Ui.icon(back, "crown", UDim2.new(0, 0, 0, -8), UDim2.fromOffset(34, 34))
 	refs.me = Ui.icon(back, "paw", UDim2.new(0, 0, 0.5, 0), UDim2.fromOffset(46, 46))
 	-- Расстояние до йети.
-	local y = Ui.panel(ride, UDim2.new(0.5, 0, 0, 126), UDim2.fromOffset(300, 40), C.navy, { anchor = V2(0.5, 0), radius = 20 })
+	local y = Ui.panel(ride, UDim2.new(0.5, 0, 0, 126), UDim2.fromOffset(400, 40), C.navy, { anchor = V2(0.5, 0), radius = 20 })
 	refs.yetiBox = y
 	local bar, fill = Ui.bar(y, UDim2.new(0.5, 0, 0.5, 0), UDim2.new(1, -14, 0, 24), C.lime, V2(0.5, 0.5))
 	refs.yetiFill = fill
@@ -483,19 +483,17 @@ function Hud.run(s: any, dt: number)
 	end
 end
 
--- Всплывающая надпись над санями.
+-- Всплывающая надпись над санями. Мест три: крупная по центру, мелкие слева и справа; новая сменяет старую на том же месте.
 local popIndex = 0
-local lastBig: TextLabel?
+local shown: { [number]: TextLabel } = {}
 function Hud.pop(text: string, hex: string, big: boolean?)
 	popIndex += 1
-	local side = if big then 0 else (if popIndex % 2 == 0 then 1 else -1) * (150 + math.random() * 90)
-	local label = Ui.text(pops, text, UDim2.new(0.5, side, if big then 0.31 else 0.5, 0), UDim2.fromOffset(1150, 90), if big then 60 else 40, { anchor = V2(0.5, 0.5), color = Color3.fromHex(hex) })
-	if big then
-		if lastBig then
-			lastBig:Destroy()
-		end
-		lastBig = label
+	local place = if big then 0 elseif popIndex % 2 == 0 then 1 else -1
+	local label = Ui.text(pops, text, UDim2.new(0.5, place * 260, if big then 0.31 else 0.5, 0), UDim2.fromOffset(1150, 90), if big then 60 else 40, { anchor = V2(0.5, 0.5), color = Color3.fromHex(hex) })
+	if shown[place] then
+		shown[place]:Destroy()
 	end
+	shown[place] = label
 	label.Rotation = (math.random() - 0.5) * 10
 	local scale = Ui.scale(label, if Env.test then 1 else 0.3)
 	Ui.tween(scale, 0.22, { Scale = 1 })

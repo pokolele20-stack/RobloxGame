@@ -6,8 +6,8 @@ from props import *
 from curls import Curl, cane
 
 K = Kit('candy', {'Cream': '#FFF6E4', 'CreamD': '#F2CFC0', 'Choc': '#7B4030', 'ChocD': '#4B2430', 'Cake': '#C67A3E', 'CakeL': '#F0AE5E', 'Waffle': '#FFCB6B', 'Mint': '#5CE5C6', 'MintD': '#1BA69E', 'Red': '#F52C4C', 'RedD': '#AE113F',
-    'Blue': '#4DB5FF', 'BlueD': '#2B68DC', 'Vio': '#9C66F7', 'VioD': '#5A34B8', 'Yel': '#FFDA3A', 'Or': '#FF8F2B', 'Pink': '#FF74BC', 'PinkD': '#CF2F88', 'Lime': '#A4EA4C', 'LimeD': '#4DA836',
-    'Glow': '#FFF08A', 'GlowMint': '#86FFE6', 'GlowPink': '#FF9AE6'})
+    'Blue': '#4DB5FF', 'BlueD': '#2B68DC', 'Vio': '#9C66F7', 'VioD': '#5A34B8', 'Yel': '#FFDA3A', 'Or': '#FF8F2B', 'Pink': '#FF62B4', 'PinkD': '#CF2F88', 'Lime': '#A4EA4C', 'LimeD': '#4DA836',
+    'Glow': '#FFF08A', 'GlowMint': '#86FFE6', 'GlowPink': '#FF3E9D'})
 SPR = ('Yel', 'Blue', 'Red', 'Cream', 'Lime', 'Vio')          # посыпка
 TAU = 2 * math.pi
 
@@ -63,17 +63,15 @@ def whip(m, at, r, h, color='Cream', lobes=6, twist=.5, rot=(0, 0, 0), lean=(0, 
     for i, (k, z) in enumerate(prof): q = circ(1, 0, n, i * twist); G.append([A(p[0] * r * k * (1 if j % 2 else dent) + lean[0] * z * z, p[1] * r * k * (1 if j % 2 else dent) + lean[1] * z * z, h * z) for j, p in enumerate(q)] if k else [A(lean[0], lean[1], h)])
     rings(m, G, color, group, (False, False)); m.turn(n0, rot, at)
 
-def glaze(m, prof, drips, color, th=.4, at=(0, 0, 0), rot=(0, 0, 0), wide=.24, rows=(.45, .8), group='glaze', seg=3, a0=0.0, rim=None):
-    """Глазурь с потёками на теле вращения. prof [(r, z)...] линия поверхности от макушки вниз, drips длина потёков вдоль неё; между ними край на 45% выше."""
-    P = [A(*p) for p in prof]; d = np.r_[0, np.cumsum([np.linalg.norm(b - a) for a, b in zip(P, P[1:])])]; T = d[-1]; n = len(drips)
+def glaze(m, prof, drips, color, th=.4, at=(0, 0, 0), rot=(0, 0, 0), rows=(.6,), group='glaze', seg=3, a0=0.0, edge=1, gap=.45, hollow=False):
+    """Глазурь с потёками на теле вращения. prof [(r, z)...] линия поверхности от макушки вниз, edge номер точки перегиба: от неё считаются длины потёков drips, между потёками доля gap."""
+    P = [A(*p) for p in prof]; d = np.r_[0, np.cumsum([np.linalg.norm(b - a) for a, b in zip(P, P[1:])])]; T = d[-1]; n = len(drips); c = d[edge]
     def on(s, off):
         s = min(s, T); i = min(int(np.searchsorted(d, s, 'right')) - 1, len(P) - 2); e = unit(P[i + 1] - P[i]); nr = A(-e[1], e[0]) * (1 if e[0] >= 0 or e[1] < 0 else -1); return P[i] + e * (s - d[i]) + nr * off
-    col = [(TAU * (i + f + a0) / n, drips[i] * g) for i in range(n) for f, g in {3: ((-wide, 1), (wide, 1), (.5, .55)), 4: ((-.2, 1), (.2, 1), (.36, .55), (.64, .55)), 5: ((-.3, .74), (-.15, 1), (.15, 1), (.3, .74), (.5, .5))}[seg]]
-    pt = lambda a, q: A(q[0] * math.cos(a), q[0] * math.sin(a), q[1]); fix = [x for x in d[1:-1] if x < min(drips) * .5]; G = [[pt(0, on(0, th))]] if P[0][0] < 1e-6 else [[pt(a, on(0, th)) for a, _ in col]]
-    for x in fix: G.append([pt(a, on(x, th)) for a, _ in col])
-    lo = fix[-1] if fix else 0
-    for k in rows + (1,): G.append([pt(a, on(lo + (L - lo) * k, th * (1.15 if k == 1 else 1))) for a, L in col])
-    G.append([pt(a, on(L + th * .4, -.15)) for a, L in col]); n0 = len(m.t); rings(m, G, lambda i, j: rim if rim and i >= len(G) - 2 else color, group, (False, False)); m.turn(n0, rot, at)
+    shape = {3: ((-.25, 1), (.25, 1), (.5, 0)), 4: ((-.2, 1), (.2, 1), (.36, 0), (.64, 0)), 5: ((-.3, .6), (-.15, 1), (.15, 1), (.3, .6), (.5, 0))}[seg]; col = [(TAU * (i + f + a0) / n, c + drips[i] * (gap + (1 - gap) * g)) for i in range(n) for f, g in shape]
+    pt = lambda a, q: A(q[0] * math.cos(a), q[0] * math.sin(a), q[1]); lip = unit(unit(P[edge] - P[edge - 1]) + unit(P[edge + 1] - P[edge])); lip = P[edge] + A(-lip[1], lip[0]) * th * 1.1
+    G = [[pt(a, on(0, th)) for a, _ in col]] + [[pt(a, lip) for a, _ in col]] + [[pt(a, on(c + (L - c) * k, th * (1.15 if k == 1 else 1))) for a, L in col] for k in rows + (1,)] + [[pt(a, on(L + th * .4, -.15)) for a, L in col]]
+    n0 = len(m.t); rings(m, G, color, group, (not hollow, False)); m.turn(n0, rot, at)
 
 def sprinkle(m, p, n, a, l=1.0, r=.2, col='Yel', sides=5):
     """Посыпка: палочка лежит на поверхности с нормалью n, повёрнута на угол a."""
@@ -101,19 +99,30 @@ def eclair(m, L, r, col, line=None, seed=1, rot=(0, 0, 0), at=(0, 0, 0)):
         k = f(x); q = lambda a, o: A((x - .5) * L, (k * 1.05 + o) * math.sin(a), (k + o) * math.cos(a)); w = lambda c: math.radians((106 if c else 70) + 13 * rnd.uniform(-1, 1)); a, b = w(i % 4 in (1, 2)), w((i + 2) % 4 in (1, 2)); Q.append([q(-a, -.2), q(-a, .38), q(-a * .45, .36), q(b * .45, .36), q(b, .38), q(b, -.2)])
     rings(m, G[:1] + Q + G[1:], col, 'glaze', closed=False)
     if line:
-        P = [A((x - .5) * L, s * r * .5, (f(x) + .36) * .88 + .1) for x, s in zip(np.linspace(.16, .84, 7), (1, -1) * 5)]
+        P = [A((x - .5) * L, s * r * .5, (f(x) + .36) * .88 + .1) for x, s in zip(np.linspace(.18, .82, 6), (1, -1) * 3)]
         for a, b in zip(P, P[1:]): m.beam(a, b, .5, .5, line, bevel=0, group='line')
     m.turn(n0, rot, at)
+
+def pane(m, q, o, d, h, color):
+    """Плоская накладка без задней стенки: контур q [(вправо, вверх)...] стоит на поверхности в точке o, нормаль d, выступ h."""
+    d = unit(A(*d)); x = unit(np.cross(A(0, 0, 1), d)); y = np.cross(d, x); a, b = [[A(*o) + x * u + y * v + d * k for u, v in q] for k in (-1, h)]; n = len(q); T = [(a[i], a[(i + 1) % n], b[(i + 1) % n]) for i in range(n)] + [(a[i], b[(i + 1) % n], b[i]) for i in range(n)] + [(b[0], b[i], b[i + 1]) for i in range(1, n - 1)]; m.t += [[color, np.array(t), [{'Body': 1.0}] * 3, 'pane'] for t in T]
 
 def puddle(m, R, h, col, n=7, seed=1, at=(0, 0, 0), sq=1.0, top=None, inner=0):
     """Лужа глазури: круглые языки, валик по краю."""
     rnd = np.random.default_rng(seed); C = [((i + g + .1 * rnd.uniform(-1, 1)) * TAU / n, k) for i in range(n) for g, k in zip((-.26, .26, .5), [1.05 + .1 * rnd.uniform(-1, 1)] * 2 + [.93])]; f = lambda s, z: [A(R * s * k * math.cos(a), R * s * k * math.sin(a) * sq, z) + A(*at) for a, k in C]
     rings(m, [f(1, -.05), f(.98, h * .65), f(.86, h), [A(0, 0, h * 1.3) + A(*at)]], lambda i, j: top if top and i > 1 else col, 'puddle', (False, False))
 
+def bear(m, at, k, col, dark, rot=(0, 0, 0)):
+    """Мармеладный мишка сидит и смотрит в -Y, лапы держат кусок перед грудью. Рост 10 при k = 1."""
+    n0 = len(m.t); b = lambda b: (b.ball('Body', (0, 0, 2.7), (2.5, 2.1, 2.8)), b.ball('Body', (0, -.15, 6.9), (2.25, 1.9, 2.0), k=.5), b.ball('Body', (1.75, .1, 8.7), (.95, .6, .95), k=.3), b.ball('Body', (0, -1.75, 6.3), (1.05, .95, .8), k=.3), b.limb('Body', (1.9, -.6, 4.4), (1.5, -3.0, 4.2), .95, .85, k=.4), b.limb('Body', (1.5, -.6, 1.1), (2.2, -3.6, 1.0), 1.15, 1.05, k=.4))
+    m.blob(b, col, (-1, -5.5, -1), (4.4, 3, 10.4), .24, 420, group='bear')
+    for s in (1, -1): m.stone((s * .95, -1.95, 7.35), (.46, .32, .56), 'ChocD', 3, 10, flat=-9); m.stone((s * 2.2, -4.5, 1.05), (.72, .35, .78), dark, 4, 10, flat=-9)
+    m.stone((0, -2.75, 6.6), (.42, .3, .3), 'ChocD', 5, 10, flat=-9); m.turn(n0, rot, at, k)
+
 @K.prop
 def candy_a(m):
     """Дерево-леденец: толстый ствол-трость согнут ветром, крона из плоского леденца и двух шаров на ветках, под ним лужа сливок на шоколаде."""
-    stripes(m, [(-2.2, 0, -.2), (.6, 0, 4.4), (1.2, 0, 9), (-.8, 0, 13.6), (-.9, 0, 18.5)], lambda s: 1.7 - .6 * s, ('MintD', 'Cream'), 3, 6, 1.35)
+    stripes(m, [(-1.9, 0, .5), (.5, 0, 4.6), (1.2, 0, 9), (-.8, 0, 13.6), (-.9, 0, 18.5)], lambda s: 1.7 - .6 * s, ('MintD', 'Cream'), 3, 6, 1.35)
     swirl(m, (0, 0, 20.1), (.35, -1, .1), 5.8, 1.9, ('Mint', 'Cream', 'Red', 'Cream'), 1, 16, (.32, .6, .84, 1.0), 1.25)
     tube(m, [(1.0, 0, 7), (3.6, -.5, 7.9), (5.2, -.7, 10)], lambda s: .85 - .25 * s, 'Choc', 4, 6); swirl(m, (5.7, -.8, 12.0), (.35, -.3, 1), 2.7, 2.7, ('Yel', 'Or'), 1, 10, (.55, 1), .7, ball=True)
     tube(m, [(-.4, 0, 11.5), (-3.2, .6, 11.0), (-4.9, 1.0, 12.6)], lambda s: .75 - .2 * s, 'Choc', 4, 6); swirl(m, (-5.4, 1.1, 14.3), (-.4, .3, 1), 2.2, 2.2, ('Vio', 'Cream'), 1, 10, (.55, 1), -.7, ball=True)
@@ -123,20 +132,20 @@ def candy_a(m):
 def candy_b(m):
     """Капкейк: гофрированная юбка, мятный крем одним толстым жгутом в три витка, вишня, вафельная трубочка."""
     n = 28; pl = lambda r, z: [p * A(1 - .1 * (j % 2), 1 - .1 * (j % 2), 1) for j, p in enumerate(circ(r, z, n))]; rings(m, [pl(4.4, 0), pl(6.0, 5.6)], lambda i, j: ('Choc', 'Waffle')[(j // 2) % 2], 'wrap', (False, False))
-    f = lambda s: A((4.3 * (1 - s) ** .8 + .05) * math.cos(TAU * 2.8 * s + 1), (4.3 * (1 - s) ** .8 + .05) * math.sin(TAU * 2.8 * s + 1), 6.5 + 5.6 * s ** .92); R = lambda s: 2.15 - 1.2 * s; m.pipe(f, R, ['Mint'], 'Body', 'cream', n=28, sides=6, tip=False); m.lathe([(5.2, 5.2), (4.9, 6.6), (3.4, 8.5), (1.4, 11)], ['Mint', 'MintD'], sides=14)
+    f = lambda s: A((4.3 * (1 - s) ** .8 + .05) * math.cos(TAU * 2.8 * s + 1), (4.3 * (1 - s) ** .8 + .05) * math.sin(TAU * 2.8 * s + 1), 6.5 + 5.6 * s ** .92); R = lambda s: 2.15 - 1.2 * s; m.pipe(f, R, ['Mint'], 'Body', 'cream', n=28, sides=6, tip=False); m.lathe([(5.1, 5.3), (4.9, 6.6), (3.4, 8.5), (1.4, 11)], ['Mint', 'MintD'], sides=14)
     m.lathe([(.7, -1.5), (1.65, -.8), (1.75, .2), (1.1, 1.1), (.2, .95)], ['RedD', 'Red', 'Red', 'Red'], (-.2, 0, 12.8), (0, 8, 0), 8); tube(m, [(0, 0, 13.6), (.2, 0, 14.9), (1.4, 0, 15.8)], .22, 'LimeD', 3, 4)
     stripes(m, [(2.4, 2.0, 7), (4.9, 4.0, 14.2)], 1.0, ('CakeL', 'Choc'), 3, 6, 1.3); d = unit(A(2.5, 2, 7.2)); m.cyl(A(4.9, 4.0, 14.2) - d * .1, A(4.9, 4.0, 14.2) + d * .12, .68, .68, 'Cream', 6)
     rnd = np.random.default_rng(5)
-    for i in range(15): s = .02 + .86 * i / 15; a = TAU * 2.8 * s + 1; o = unit(A(math.cos(a), math.sin(a), .5 + .5 * rnd.uniform(-1, 1))); sprinkle(m, f(s) + o * R(s) * .9, o, rnd.uniform(0, 3), 1.15, .24, SPR[i % 6], 4)
+    for i in range(13): s = .02 + .86 * i / 13; a = TAU * 2.8 * s + 1; o = unit(A(math.cos(a), math.sin(a), .5 + .5 * rnd.uniform(-1, 1))); sprinkle(m, f(s) + o * R(s) * .9, o, rnd.uniform(0, 3), 1.15, .24, SPR[i % 6], 4)
     puddle(m, 5.4, .8, 'Cream', 7, 4)
 
 @K.prop
 def candy_c(m):
     """Эклеровый дольмен: два эклера окунули макушкой в шоколад и поставили, третий лёг сверху, из стыков лезет крем. Каменный круг, который кто-то испёк."""
     for x, h, r, a, sd in ((-3.9, 8.0, 2.15, 4, 1), (3.9, 7.7, 2.2, -5, 2)):
-        P = [(r * k, h * z) for k, z in ((.7, 1.0), (1.0, .86), (1.0, .6), (.96, .34), (1.04, .14), (.8, -.03))]; n0 = len(m.t); m.lathe(P[:0:-1], ['Cake', 'CakeL', 'CakeL', 'CakeL'], sides=8); glaze(m, P, [h * k for k in ((.8, .52, .7, .45) if sd == 1 else (.5, .76, .46, .68))], 'Choc', .34, rows=(.5,), a0=sd * .3, seg=4); m.turn(n0, (0, a, 0), (x, 0, .2))
+        P = [(r * k, h * z) for k, z in ((.7, 1.0), (1.0, .86), (1.0, .6), (.96, .34), (1.04, .14), (.8, -.03))]; n0 = len(m.t); m.lathe(P[:0:-1], ['Cake', 'CakeL', 'CakeL', 'CakeL'], sides=8); glaze(m, P, [h * k for k in ((.62, .36, .54, .3) if sd == 1 else (.34, .6, .3, .5))], 'Choc', .34, a0=sd * .3, seg=4, hollow=True); m.turn(n0, (0, a, 0), (x, 0, .2))
         whip(m, (x * .97, 0, h - .5), 2.6, 1.5, 'Cream', 5, .3, prof=((.8, 0), (1, .55), (.75, 1)))
-    eclair(m, 14.0, 2.05, 'Mint', 'Cream', 3, (0, 2.5, 6), (0, 0, 10.0)); puddle(m, 6.2, .8, 'Cream', 6, 5, sq=.62); gumdrop(m, (.6, -1.9, .7), 1.3, 1.9, 'Red', 'Pink')
+    eclair(m, 14.0, 2.05, 'Mint', 'Cream', 3, (0, 2.5, 6), (0, 0, 10.0)); puddle(m, 6.2, .8, 'Cream', 5, 5, sq=.62); gumdrop(m, (.6, -1.9, .7), 1.3, 1.9, 'Red', 'Pink')
 
 @K.prop
 def candy_side(m):
@@ -154,9 +163,9 @@ def candy_side(m):
 @K.prop
 def candy_bit1(m):
     """Конфета в фантике привалилась к мармеладке."""
-    n0 = len(m.t); G = [circ(r, z, 8, .5 * k) for k, (r, z) in enumerate(((.3, -1.45), (1.0, -.95), (1.25, 0), (1.0, .95), (.3, 1.45)))]; rings(m, G, lambda i, j: ('Vio', 'Cream')[(j // 2) % 2], 'wrap', (False, False))
-    for s in (1, -1): rings(m, [[p * A(1, 1, s) for p in circ(.28, 1.35, 6)], [A(p[0], p[1], s * (2.4 + .25 * (j % 2))) for j, p in enumerate(circ(1.05, 0, 6))]], 'Vio', 'wrap', (False, True))
-    m.turn(n0, (0, 74, 28), (.2, -.5, 1.1)); gumdrop(m, (-.5, 1.1, 0), 1.3, 2.1, 'LimeD', 'Lime', 7, (0, -5, 0)); gumdrop(m, (1.6, 1.0, 0), .85, 1.25, 'Or', 'Yel', 6)
+    n0 = len(m.t); G = [circ(r, z, 8, .5 * k) for k, (r, z) in enumerate(((.4, -1.35), (1.3, -.6), (1.3, .6), (.4, 1.35)))]; rings(m, G, lambda i, j: ('Vio', 'Cream')[(j // 2) % 2], 'wrap', (False, False))
+    for s in (1, -1): rings(m, [[p * A(1, 1, s) for p in circ(.36, 1.25, 6)], [A(p[0], p[1], s * (2.45 + .3 * (j % 2))) for j, p in enumerate(circ(1.25, 0, 6))]], lambda i, j: ('Vio', 'VioD')[j % 2], 'wrap', (False, True))
+    m.turn(n0, (0, 78, 24), (.1, -.7, 1.25)); gumdrop(m, (-.3, 1.3, 0), 1.35, 2.3, 'LimeD', 'Lime', 7, (4, -5, 0))
 
 @K.prop
 def candy_bit2(m):
@@ -166,10 +175,12 @@ def candy_bit2(m):
 
 @K.prop
 def candy_o1(m):
-    """Препятствие: две толстые трости крест-накрест вросли в плитку шоколада, на перекрестье мятный бант со светящейся карамелью."""
+    """Препятствие: две толстые трости крест-накрест вросли в плитку шоколада, на перекрестье светящаяся конфета в мятном фантике."""
     for s, y in ((1, .7), (-1, -.7)): stripes(m, [(-3.2 * s, y, .8), (-.2 * s, y, 4.8), (2.0 * s, y, 7.8), (3.0 * s, y, 9.0), (4.05 * s, y, 8.9), (4.4 * s, y, 7.7), (4.2 * s, y, 6.5)], 1.15, ('Red', 'Cream'), 3, 6, .92)
-    for i in range(3): m.box((-3.55 + 3.55 * i, 0, 1.1), (3.5, 4.8, 2.2), 'Choc', bevel=.4, taper=(.84, .86)); m.box((-3.55 + 3.55 * i, 0, 2.25), (1.9, 2.9, .4), 'ChocD', bevel=0, taper=(.8, .8))
-    bow(m, (0, 0, 4.7), 1.2, ('Mint', 'MintD'), knot=False); swirl(m, (0, 0, 4.8), (0, -1, 0), 1.5, 2.75, ('Glow', 'Or'), 1, 10, (.6, 1.0), .7)
+    for i in range(3): m.box((-3.55 + 3.55 * i, 0, 1.1), (3.5, 4.8, 2.2), 'Choc', bevel=.4, taper=(.84, .86))
+    n = 12
+    for s in (1, -1): rings(m, [[A(s * (x + d * (j % 2)), r * 1.15 * math.cos(TAU * j / n), 4.8 + r * math.sin(TAU * j / n)) for j in range(n)] for x, r, d in ((.9, .7, 0), (2.3, .95, .1), (4.0, 1.75, .45), (3.4, .8, 0))], lambda i, j: 'MintD' if i > 1 else ('Mint', 'MintD')[j % 2], 'fan', (False, True))
+    swirl(m, (0, 0, 4.8), (0, -1, 0), 1.6, 2.8, ('Glow', 'Or'), 1, 10, (.6, 1.0), .7)
     for x in (-4.0, 4.0): whip(m, (x, 0, 1.9), 1.7, 2.4, lobes=5)
 
 @K.prop
@@ -182,8 +193,9 @@ def candy_o2(m):
         Y = [-3.95, -3.3, -2.3, -1.9, -.7, .4, .9, 2.0, 2.4, 3.3, 3.95]; R = [L * k for k in (.95, .98, .95, .62, .8, .8, .62, 1.02, 1.0, .7, .66)]; g = lambda y, k, h: o + d * k + u * h + A(0, y, 0); rings(m, [[g(y, -.2 if s > 0 else 0, .3), g(y, -.2 if s > 0 else 0, 1.05), g(y, r - .35, 1.0), g(y, r, .7), g(y, r, .3)] for y, r in zip(Y, R)], 'Cream', 'glaze')
         for q in (1, -1): stripes(m, [(W * s, D * q, .8), (W * s, D * q, H + .7)], .72, ('Red', 'Cream'), 3, 6, 1.15)
         m.cyl((W * s, 0, 3.4), ((W + .3) * s, 0, 3.4), 1.25, 1.15, 'Cream', 8); m.cyl((W * s, 0, 3.4), ((W + .5) * s, 0, 3.4), .82, .8, 'Glow', 8)
+    for q in (1, -1): pane(m, [(-W + 1.0, 2.1), (W - 1.0, 2.1), (W - 1.0, H - .5), (0, T - 1.7), (-W + 1.0, H - .5)], (0, D * q, 0), (0, q, 0), .22, 'Waffle')
     heart = [[(0, -1.1), (.95, .05), (.9, .62), (.45, .85), (0, .5)], [(0, -1.1), (0, .5), (-.45, .85), (-.9, .62), (-.95, .05)]]
-    for q in (1, -1): m.badge('Red', [[(x * 2.0, z * 2.0 - .1) for x, z in p] for p in heart], (0, D * q, 4.7), (0, q, 0), thick=.6, bone='Body'); m.badge('Glow', [[(x * 1.45, z * 1.45) for x, z in p] for p in heart], (0, (D + .24) * q, 4.7), (0, q, 0), thick=.6, bone='Body')
+    for q in (1, -1): m.badge('Red', [[(x * 2.0, z * 2.0 - .1) for x, z in p] for p in heart], (0, (D + .2) * q, 4.7), (0, q, 0), thick=.6, bone='Body'); m.badge('Glow', [[(x * 1.45, z * 1.45) for x, z in p] for p in heart], (0, (D + .44) * q, 4.7), (0, q, 0), thick=.6, bone='Body')
     for i, y in enumerate((-2.8, 0, 2.8)): gumdrop(m, (0, y, T + .7), .95, 1.2, ('LimeD', 'Vio', 'BlueD')[i], ('Lime', 'Pink', 'Blue')[i], 6)
 
 @K.prop
@@ -202,28 +214,54 @@ def candy_s(m):
 
 @K.prop
 def candy_gate(m):
-    """Въезд сквозь пончик. Огромный надкушенный пончик врыт в землю, глазурь стекает внутрь проёма, наверху рядом с укусом сидит мармеладный мишка с отломанным куском. Опоры тонут во взбитых сливках.
-    Обе стороны лицевые: глазурь облегает и перед, и зад."""
-    def arc(a, b, n, q=241):
-        T = np.linspace(0, math.pi, 4001); P = np.stack([a * np.sign(np.cos(T)) * np.abs(np.cos(T)) ** (2 / n), 0 * T, b * np.abs(np.sin(T)) ** (2 / n)], 1); d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; u = np.linspace(0, d[-1], q); return np.stack([np.interp(u, d, P[:, i]) for i in range(3)], 1)
-    I, O = arc(34.4, 27.6, 5), arc(44.6, 37.4, 3.6); at = lambda u, k: (lambda i: (I[i] + O[i]) / 2 + (O[i] - I[i]) / 2 * k)(int(round(u * 240))); D = 7.0
-    rnd = np.random.default_rng(4); N = 40; U = np.linspace(0, 1, N + 1); bite = range(9, 14); J = 10; dough = []
-    for i, u in enumerate(U):
-        lim = {9: .1, 10: -.32, 11: -.05, 12: -.36, 13: -.02, 14: .1}.get(i, 9); dough.append([at(u, min(lim, math.cos(TAU * j / J)) if i in range(9, 15) else math.cos(TAU * j / J)) + A(0, D * math.sin(TAU * j / J), 0) for j in range(J)])
-    n0 = len(m.t); rings(m, dough, lambda i, j: 'Waffle' if i in range(8, 15) and j in (0, 1, 2, 7, 8, 9) else 'CakeL' if j in (3, 6) else 'Cake', 'dough'); keep = []
-    for k, t in enumerate(m.t[n0:]):
-        i, j = (k // 2) // J, (k // 2) % J
-        if k >= 2 * N * J or i in range(8, 15) or j in (2, 3, 4, 5, 6, 7): keep.append(t)
-    m.t[n0:] = keep
-    for r, sd in ((range(0, 10), 1), (range(14, 41), 2)):
+    """Въезд сквозь пончик. Огромный пончик врыт в землю стоймя, глазурь стекает внутрь проёма. Сверху его надкусили, и виновник сидит прямо в укусе: мармеладный мишка с отломанным куском. Опоры тонут во взбитых сливках.
+    Обе стороны лицевые: глазурь облегает и перед, и зад, мишка смотрит навстречу саням (+Y)."""
+    def arc(a, b, n, q=481):
+        T = np.linspace(0, math.pi, 6001); P = np.stack([a * np.sign(np.cos(T)) * np.abs(np.cos(T)) ** (2 / n), 0 * T, b * np.abs(np.sin(T)) ** (2 / n)], 1); d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; u = np.linspace(0, d[-1], q); return np.stack([np.interp(u, d, P[:, i]) for i in range(3)], 1)
+    I, O = arc(34.4, 31.2, 5), arc(42.9, 41.2, 2.8); at = lambda u, k: (lambda i: (I[i] + O[i]) / 2 + (O[i] - I[i]) / 2 * k)(int(round(u * 480))); D = 8.2; rnd = np.random.default_rng(4); J = 10
+    B = [(.385, .2), (.398, -.35), (.42, -.42), (.435, .05), (.45, -.4), (.475, -.46), (.49, 0), (.505, -.36), (.527, -.3), (.54, .25)]; U = [(u, 9) for u in np.linspace(0, .383, 11)] + B + [(u, 9) for u in np.linspace(.542, 1, 14)]; n = len(U) - 1; bite = range(10, 21)
+    n0 = len(m.t); rings(m, [[at(u, min(l, math.cos(TAU * j / J)) if l < 9 else math.cos(TAU * j / J)) + A(0, D * math.sin(TAU * j / J), 0) for j in range(J)] for u, l in U], lambda i, j: 'Waffle' if i in bite and j in (0, 1, 2, 7, 8, 9) else 'CakeL' if j in (2, 3, 6, 7) else 'Cake', 'dough')
+    m.t[n0:] = [t for k, t in enumerate(m.t[n0:]) if k < 2 * n * J and ((k // 2) // J in bite or (k // 2) % J in (1, 2, 3, 4, 5, 6, 7, 8))]
+    skin = lambda u, a, h: at(u, (1 + h / 5) * math.cos(a)) + A(0, (D + h) * math.sin(a), 0)
+    for lo, hi, k, sd in ((0, .381, 11, 0), (.544, 1, 13, 1)):
         G = []
-        for q, i in enumerate(r):
-            row = [[at(U[i], .98 * math.cos(math.radians(70))) + A(0, -D * .9, 0)] * 0]; e = [math.radians((128 if (i + o) % 4 in (1, 2) else 98) + 9 * rnd.uniform(-1, 1)) for o in (0, 2)]
-            if q in (0, len(r) - 1): e = [math.radians(96)] * 2
-            f = lambda a, h: at(U[i], (1 + h / 5) * math.cos(a)) + A(0, (D + h) * math.sin(a), 0); G.append([f(-e[0], -.4)] + [f(a, 1.0) for a in (-e[0], -e[0] * .72, -e[0] * .36, e[1] * .36, e[1] * .72, e[1])] + [f(e[1], -.4)])
-        rings(m, G, 'Pink', 'glaze', closed=True)
+        for i in range(k + 1):
+            u = lo + (hi - lo) * i / k; e = [math.radians((112 if (i + o) % 3 else 76) + 7 * rnd.uniform(-1, 1)) for o in (sd, sd + 1)]; e = [math.radians(92)] * 2 if i in ((k,) if not sd else (0,)) else e; G.append([skin(u, -e[0], -.5)] + [skin(u, a, 1.1) for a in (-e[0], -e[0] * .66, -e[0] * .3, e[1] * .3, e[1] * .66, e[1])] + [skin(u, e[1], -.5)])
+        rings(m, G, 'Pink', 'glaze')
+        N = (15, 19)[sd]
+        for i in range(N): u = lo + .03 + (hi - lo - .06) * (i + .5) / N; a = math.radians((-62, 26, 58, -30)[i % 4] + 8 * rnd.uniform(-1, 1)); q = skin(u, a, 1.25); sprinkle(m, q, q - at(u, 0), rnd.uniform(0, 3), 3.8, .74, ('Mint', 'Yel', 'Cream', 'Blue', 'Vio', 'Lime')[i % 6], 4)
+    bear(m, (8.4, .6, 33.7), 1.18, 'Lime', 'LimeD', (0, 0, 172)); n0 = len(m.t); rings(m, [circ(1.6, -1.6, 6), circ(2.5, -.6, 6, .3), circ(2.4, .6, 6), circ(1.5, 1.4, 6)], lambda i, j: 'Pink' if i > 1 else 'Waffle', 'chunk'); m.turn(n0, (-35, 0, 20), (7.7, 6.2, 38.0), 1.1)
+    for s in (1, -1):
+        for y in (9.4, -9.4): whip(m, (s * 38.6, y, -.2), 6.4, 9.5, 'Cream', 6, .4, prof=((.88, 0), (1, .12), (.93, .36), (.68, .62), (.36, .84), (0, 1)), dent=.74); m.stone((s * 38.6, y, 9.4), (2.2, 2.2, 2.1), 'Red', 3, 14, flat=-9)
+        gumdrop(m, (s * 34.4, 14.5, 0), 2.4, 3.6, 'BlueD', 'Blue', 6); gumdrop(m, (s * 34.6, -14.3, 0), 2.4, 3.6, 'Or', 'Yel', 6)
 
 @K.prop
-def candy_big(m): m.box((0, 0, 60), (60, 60, 120), 'Choc')
+def candy_big(m):
+    """Торт-замок в пять ярусов: ярусы съехали друг с друга, как в цирке. По ним по спирали бежит светящийся малиновый сироп: по уступу, через край, на следующий уступ и в лужу у подножия. На уступах башни из вафельных рожков, окна горят, на верхушке крем, вишня и свечи."""
+    T = [(39, 3, 30, 0, 0, 0, ('Choc',), 'Cream', 12), (30, 32.5, 27, 2.5, -1, 4, ('Mint',), 'Cream', 10), (21.5, 58.5, 24, -1.5, 1, -6, ('Waffle', 'CakeL'), 'Choc', 8), (14.8, 81, 21, 1.5, 0, 6, ('Vio', 'Cream'), 'Cream', 6), (9.2, 100.5, 15, 1.5, 0, -7, ('Red',), 'Cream', 5)]
+    rnd = np.random.default_rng(6); q = 18; rings(m, [circ(r, z, q) for r, z in ((45, 0), (48, 1.5), (46.5, 4), (36, 4.2))], 'Waffle', caps=(False, False)); frame = []
+    for k, (r, z, h, x, y, a, c, g, n) in enumerate(T):
+        q = 20 - 2 * k; n0 = len(m.t); rings(m, [circ(r * .99, 3.6, q), circ(r, h * .5, q), circ(r * .97, h, q)], lambda i, j: c[j % len(c)], 'tier', (False, False)); rings(m, [circ(r, -1, q), circ(r * 1.05, 1.4, q), circ(r * .98, 3.8, q)], 'Waffle' if k % 2 else 'Cream', 'skirt', (False, False))
+        glaze(m, [(r * .6, h), (r * .97, h), (r, h * .5), (r * .97, 0)], [h * (.6 if i % 2 else .36) * rnd.uniform(.85, 1.15) for i in range(n)], g, 1.3, a0=k * .37, gap=.3, hollow=True); m.turn(n0, (0, a, 0), (x, y, z)); frame.append((rotm(0, a, 0), A(x, y, z)))
+    on = lambda k, a, r, z: frame[k][0] @ A(r * math.cos(math.radians(a)), r * math.sin(math.radians(a)), z) + frame[k][1]
+    # сироп: на каждом ярусе водопад со стены и река по уступу к следующему
+    F = [-20, 10, 52, 96, 140]; W = [15, 14, 13, 13, 13]
+    for k in range(5):
+        r, h, a = T[k][0], T[k][2], F[k]; w = math.degrees(W[k] * .5 / r); Z = [(r * .97 - 3, h + 1.6), (r * .97 + 1.4, h + 1.5), (r + 2.3, h - 3), (r + 2.2, h * .4), (r + 3.6, 1.5), (r + 5.5, 1.0)]
+        G = [[on(k, a - w * f, rr - 1.5, zz), on(k, a - w * f, rr, zz), on(k, a, rr + 1.1, zz + .3), on(k, a + w * f, rr, zz), on(k, a + w * f, rr - 1.5, zz)] for (rr, zz), f in zip(Z, (1, 1.05, .9, .8, 1.0, 1.25))]; rings(m, G, 'GlowPink', 'syrup', (False, False), closed=False)
+        if k: R = T[k][0] + 2, T[k - 1][0] * .97 - 1; b0, b1 = F[k - 1] - 6, a + 14; S = 7; rings(m, [[on(k - 1, b0 + (b1 - b0) * i / S, rr, T[k - 1][2] + zz) for rr, zz in ((R[0] - 2, 1.0), (R[0], 2.2), (R[1] - .6, 2.2), (R[1], .9))] for i in range(S + 1)], 'GlowPink', 'syrup', (False, False), closed=False)
+    puddle(m, 13, 2.4, 'GlowPink', 6, 3, (43 * math.cos(math.radians(-20)), 43 * math.sin(math.radians(-20)), 0))
+    # окна и ворота
+    arch = lambda w, h: [(-w, 0), (w, 0), (w, h * .6), (w * .55, h * .92), (0, h), (-w * .55, h * .92), (-w, h * .6)]
+    for k, a, z, w, h in ((0, 90, 3, 5.5, 14), (0, 270, 3, 5.5, 14), (0, 50, 8, 3, 8.5), (0, 130, 8, 3, 8.5), (0, 205, 8, 3, 8.5), (0, 310, 8, 3, 8.5), (1, 110, 7, 3, 9), (1, 180, 7, 3, 9), (1, 250, 7, 3, 9), (1, 300, 7, 3, 9), (2, 20, 6, 2.6, 8), (2, 160, 6, 2.6, 8), (2, 270, 6, 2.6, 8)):
+        r = T[k][0]; o = on(k, a, r + .3, z); d = frame[k][0] @ A(math.cos(math.radians(a)), math.sin(math.radians(a)), 0); pane(m, [(x * 1.35, y * 1.16 - .6) for x, y in arch(w, h)], o, d, 1.0, 'Red' if w > 5 else 'PinkD'); pane(m, arch(w, h), o, d, 1.5, 'Glow')
+    # башни-рожки на уступах
+    for k, a, rr, r, h, c in ((0, 78, 35, 6.0, 15, 'Vio'), (0, 165, 35, 6.8, 21, 'Blue'), (0, 285, 35, 6.4, 17, 'Or'), (1, 215, 26, 5.4, 16, 'Lime'), (2, 330, 18.5, 4.4, 13, 'Blue')):
+        o = on(k, a, rr, T[k][2]); stripes(m, [tuple(o), tuple(o + A(0, 0, h))], r * .8, (c, 'Cream'), 2, 8, 1.6); n0 = len(m.t); rings(m, [circ(r * 1.25, -.5, 8), circ(r * 1.35, .8, 8), circ(r * .7, h * .5, 8), circ(0, h * 1.05, 1)], lambda i, j: 'Cream' if i == 0 else ('Waffle', 'CakeL')[(i + j) % 2], 'cone', (True, False)); m.turn(n0, (0, 0, 0), tuple(o + A(0, 0, h))); m.stone(tuple(o + A(0, 0, h * 2.05)), (r * .42,) * 3, 'Red', 3, 10, flat=-9)
+    # верхушка
+    o = on(4, 0, 0, T[4][2] + .8); whip(m, tuple(o), 8.4, 13, 'Cream', 6, .5, prof=((.85, 0), (1, .14), (.84, .38), (.5, .7), (.22, .95)), dent=.72); m.lathe([(2.2, -3.6), (4.6, -1.6), (4.8, .8), (3.0, 3.2), (.6, 2.8)], ['RedD', 'Red', 'Red', 'Red'], tuple(o + A(0, 0, 14.5)), (0, 8, 0), 9); tube(m, [tuple(o + A(0, 0, 17)), tuple(o + A(.6, 0, 21)), tuple(o + A(4, 0, 24))], .7, 'LimeD', 3, 5)
+    for k, a, rr, h in ((3, 200, 12.4, 9), (3, 300, 12.4, 11), (2, 185, 18.5, 11)):
+        o = on(k, a, rr, T[k][2]); m.cyl(o, o + A(0, 0, h), 1.3, 1.3, 'Mint', 6); m.lathe([(.2, 0), (1.5, 1.8), (.9, 3.6), (0, 6)], ['Glow'], tuple(o + A(0, 0, h + .3)), sides=5)
+    o = on(1, 35, 27, T[1][2]); m.cyl(o, o + A(0, 0, 13), .9, .9, 'Cream', 5); swirl(m, tuple(o + A(0, 0, 18)), (.55, .8, .1), 7.2, 2.2, ('Mint', 'Cream'), 1, 12, (.35, .7, 1.0), 1.0)
 
 K.done()

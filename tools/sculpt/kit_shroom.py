@@ -8,7 +8,7 @@ import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().par
 from props import *
 
 K = Kit('shroom', {'Vio': '#8F55FF', 'VioL': '#C9A0FF', 'VioD': '#5A2BC4', 'Pink': '#FF5CAE', 'PinkL': '#FFAAD6', 'PinkD': '#B92C80', 'Blue': '#3E8BFF', 'BlueL': '#93CBFF', 'BlueD': '#2450C8',
-    'Red': '#FF4632', 'RedL': '#FF8A4A', 'RedD': '#AE1B38', 'Stem': '#FFF1D8', 'Stem2': '#FFCDB5', 'Stem3': '#D08FB4', 'Gill': '#3B2A7E', 'Root': '#A25C7C', 'RootL': '#E89A8E', 'RootD': '#613069',
+    'Red': '#FF4632', 'RedL': '#FF8A4A', 'RedD': '#AE1B38', 'Stem': '#FFE9C4', 'Stem2': '#FFC2A3', 'Stem3': '#D988B4', 'Gill': '#3B2A7E', 'Root': '#A25C7C', 'RootL': '#E89A8E', 'RootD': '#613069',
     'Moss': '#4FD089', 'MossL': '#B4F060', 'MossD': '#1E8A7C', 'Spot': '#FFF6E2', 'Dark': '#2A1B4A', 'Wood': '#A9683F', 'Gold': '#FFC23A', 'Glow': '#5CFFD0', 'GlowWarm': '#FFDF5E', 'GlowPink': '#FF7FE6'})
 
 # ---------- помощники ----------
@@ -76,8 +76,36 @@ def cap(m, at, R, H, cols, rot=(0, 0, 0), prof=DOME, n=12, lobe=(0, 0), hole=.2,
     return on
 
 def wart(m, p, n, r, h, col, sides=5, top=None):
+    """Бородавка. top: цвет светящегося купола в воротничке col."""
     n = unit(A(*n)); x = unit(np.cross(n, A(.3, 1, .2))); y = np.cross(n, x); ring = lambda k, z: [A(*p) + (x * math.cos(2 * math.pi * j / sides) + y * math.sin(2 * math.pi * j / sides)) * r * k + n * z for j in range(sides)]
-    shape(m, [ring(1, -h * .6), ring(.72, h * .8), [A(*p) + n * h * 1.1]], (lambda i, j, c, q: (top or col) if i else col), 'wart', ends=(False, True))
+    if top: shape(m, [ring(1, -h * .5), ring(.95, h * .4), ring(.72, h * .5), ring(.5, h * 1.05), [A(*p) + n * h * 1.25]], lambda i, j, c, q: top if i > 1 else col, 'wart', ends=(False, True))
+    else: shape(m, [ring(1, -h * .6), ring(.72, h * .8), [A(*p) + n * h * 1.1]], col, 'wart', ends=(False, True))
+
+def disc(m, at, r, h, cols=('Glow', 'Pink'), n=7, dip=.35, rot=(0, 0, 0)):
+    """Трутовик, ступень, далёкий гриб без ножки: линза, снизу свет."""
+    n0 = len(m.t); shape(m, [[A(0, 0, -h * dip)], [A(r * math.cos(2 * math.pi * j / n), r * math.sin(2 * math.pi * j / n), 0) for j in range(n)], [A(r * .7 * math.cos(2 * math.pi * (j + .5) / n), r * .7 * math.sin(2 * math.pi * (j + .5) / n), h * .75) for j in range(n)], [A(0, 0, h)]], lambda i, j, c, q: cols[min(i, len(cols) - 1)], 'cap'); m.turn(n0, rot, at)
+
+def window(m, p, n, w, h, frame='Wood', glow='GlowWarm', t=1.0):
+    """Арочное окно на стене: рама и светящееся стекло, без задних граней."""
+    N = unit(A(*n)); X = unit(np.cross(A(0, 0, 1), N)); Y = np.cross(N, X); arch = ((-.5, -.5), (.5, -.5), (.5, .12), (.3, .5), (-.3, .5), (-.5, .12)); ring = lambda k, z: [A(*p) + X * x * w * k + Y * y * h * k + N * z for x, y in arch]
+    shape(m, [ring(1, -t), ring(.96, t)], frame, 'win', ends=(False, True)); shape(m, [ring(.7, t * .5), ring(.68, t * 1.3)], glow, 'win', ends=(False, True))
+
+def ground(m):
+    """Всё, что ушло под пол, ложится на z = 0; грани целиком на полу выбрасываются."""
+    out = []
+    for t in m.t:
+        t[1] = t[1].copy(); t[1][:, 2] = np.maximum(t[1][:, 2], 0)
+        if t[1][:, 2].max() > 1e-6 and np.linalg.norm(np.cross(t[1][1] - t[1][0], t[1][2] - t[1][0])) > 1e-6: out.append(t)
+    m.t = out
+
+def frond(m, at, yaw, l, rise, cols=('MossL', 'Moss', 'MossD'), pairs=4, w=.34):
+    """Лист папоротника дугой: жилка и пары листочков."""
+    a = math.radians(yaw); d, x, o = A(math.cos(a), math.sin(a), 0), A(-math.sin(a), math.cos(a), 0), A(*at); S = lambda s: o + d * l * (.15 * s + .85 * s ** .9) + A(0, 0, rise * (2.6 * s - 2.3 * s * s))
+    rope(m, S, lambda s: l * .05 * (1.3 - s), cols[1], 3, 3, tip=True, group='leaf', ends=(False, False))
+    for i in range(pairs):
+        s = .3 + .6 * i / pairs; p, t = S(s), unit(S(s + .05) - S(s)); k = l * w * math.sin(math.pi * (.32 + .56 * i / pairs))
+        for e in (1, -1): leaf(m, p, x * e + t * .55 - A(0, 0, .12), np.cross(t, x) * 1.0, k * 1.25, k * .33, (cols[0] if i % 2 else cols[1], cols[2]), k * .1, .1, at=.5)
+    leaf(m, S(.86), S(1) - S(.86) + d * .1, (0, 0, 1), l * .3, l * .085, (cols[0], cols[2]), l * .03, .1)
 
 def leaf(m, p, d, up, l, w, cols, t=.22, bend=0.0, group='leaf', at=.42):
     """Лист, перо, лепесток из восьми граней: cols верх и низ."""
@@ -127,27 +155,30 @@ def fern(m, at, yaw, h, r, cols=('Moss', 'MossL', 'MossD'), turns=1.75, n=22, si
 # ---------- декор ----------
 @K.prop
 def shroom_a(m):
-    stem(m, [(-2.6, 0, -.2), (-1.5, 0, 3), (.7, .1, 8), (1.5, 0, 13), (.7, 0, 18.6)], [3.4, 1.95, 1.6, 1.55, 1.8], 7, 8)
-    on = cap(m, (.6, 0, 16.4), 8.8, 9.9, ('Vio', 'VioL', 'Pink'), (0, -9, 0), BELL, 14, (5, .06), hole=.2, sag=.2, pleats=10, warts=7, spot=('Spot', .17, .45), seed=2, crown=3)
+    stem(m, [(-2.6, 0, -.2), (-1.5, 0, 3), (.7, .1, 8), (1.5, 0, 13), (.7, 0, 18.2)], [3.4, 1.95, 1.6, 1.55, 1.8], 6, 8)
+    on = cap(m, (.6, 0, 16.0), 8.8, 9.7, ('Vio', 'VioL', 'Pink'), (0, -9, 0), BELL, 14, (5, .06), hole=.2, sag=.2, pleats=9, warts=7, spot=('Spot', .17, .45), seed=2, crown=3)
     skirt(m, (1.45, 0, 12.8), (0, 4, 0), 1.5, 3.9, 2.0, 7)
-    for i, a in enumerate((25, 118, 200, 290)): p, q = on(0, a); drop(m, p * A(.94, .94, 1) + A(0, 0, .1), (2.8, 4.4, 3.4, 5.0)[i], .85)
+    for i, a in enumerate((25, 118, 200, 290)): p, q = on(0, a); drop(m, p * A(.94, .94, 1) + A(0, 0, .1), (2.8, 4.4, 3.4, 5.0)[i], .95)
     shroom(m, (3.6, -1.8, 0), 6.6, 4.3, 3.8, ('Pink', 'PinkL', 'PinkD'), (12, 20), 9, 6, warts=3, seed=3)
-    shroom(m, (-5.0, 2.0, 0), 3.4, 2.8, 2.5, ('Blue', 'BlueL', 'BlueD'), (-14, -20), 7, 5, warts=2, seed=4, stemn=2, pleats=5)
+    shroom(m, (-5.0, 2.0, 0), 3.4, 2.8, 2.5, ('Blue', 'BlueL', 'BlueD'), (-14, -20), 7, 5, warts=2, seed=4, stemn=2, pleats=5); ground(m)
 
 @K.prop
 def shroom_b(m):
     T = A(0, 0, 7.0)
-    for i, (a, l) in enumerate(((10, 7.2), (82, 6.0), (150, 7.4), (222, 6.2), (296, 6.8))): d = A(math.cos(math.radians(a)), math.sin(math.radians(a)), 0); rope(m, [T + d * .4 + A(0, 0, 1.0), A(0, 0, 6.8) + d * l * .45, A(0, 0, 3.4) + d * l * .84, d * l + A(0, 0, -.1)], [1.6, 1.15, .85, 1.25], tone('Root', 'MossL' if i % 2 else 'RootL', 'RootD', .4), 4, 5, ends=(False, False))
+    for i, (a, l) in enumerate(((10, 7.4), (82, 6.2), (150, 7.6), (222, 6.4), (296, 7.0))): d = A(math.cos(math.radians(a)), math.sin(math.radians(a)), 0); rope(m, [T + d * .4 + A(0, 0, 1.0), A(0, 0, 6.9) + d * l * .5, A(0, 0, 3.4) + d * l * .9, d * l + A(0, 0, -.1)], [1.6, 1.15, .85, 1.3], tone('Root', 'MossL' if i % 2 else 'RootL', 'RootD', .4), 4, 5, ends=(False, False))
     stem(m, [(0, 0, 6.0), (-.5, 0, 8.6), (.2, 0, 11.6)], [2.8, 1.8, 2.2], 3, 8)
-    bead(m, (0, 0, 2.7), 1.7, 'Glow', 1.4)
-    cap(m, (.2, 0, 11.2), 10.0, 4.6, ('Pink', 'PinkL', 'PinkD'), (4, 7, 0), FLAT, 14, (4, .05), hole=.24, sag=.1, pleats=10, warts=8, spot=('Spot', .15, .4), seed=5, crown=2)
-    d = A(math.cos(3.5), math.sin(3.5), 0); cap(m, A(0, 0, 8.6) + d * 2.6, 3.4, 2.3, ('Vio', 'VioL', 'VioD'), (0, 0, 0), DOME, 8, hole=.1, pleats=5, crown=2, seed=2)
+    bead(m, (0, 0, 2.9), 1.9, 'Glow', 1.3)
+    on = cap(m, (.2, 0, 10.9), 9.8, 4.6, ('Pink', 'PinkL', 'PinkD'), (3, 5, 0), FLAT, 14, (4, .05), hole=.24, sag=.17, pleats=10, warts=9, spot=('Spot', .16, .5), seed=5, crown=2)
+    for i, a in enumerate((70, 185, 310)): p, q = on(0, a); drop(m, p * A(.94, .94, 1), (3.0, 4.2, 2.4)[i], .9)
+    d = A(math.cos(3.5), math.sin(3.5), 0); disc(m, A(0, 0, 8.0) + d * 2.6, 3.4, 2.0, ('Glow', 'Vio', 'VioL'), 8)
     for i, (a, l) in enumerate(((46, 5.4), (186, 5.0), (262, 5.6))): mini(m, (l * math.cos(math.radians(a)), l * math.sin(math.radians(a)), 0), 1.6 + .5 * i, 1.35 + .2 * i, ('Blue', 'BlueL'), (0, 8 - 8 * i))
+    ground(m)
 
 @K.prop
 def shroom_c(m):
-    fern(m, (-1.4, .5, 0), 18, 12, .95, n=22, leaves=8); fern(m, (1.4, -1.4, 0), -75, 8.2, .72, n=17, leaves=6); fern(m, (-1.4, -1.0, 0), 200, 5.8, .58, n=15, leaves=5)
-    m.stone((0, 0, 0), (3.2, 3.0, 1.1), 'RootD', 3, 14, flat=-.05, top='MossD', topn=.5)
+    fern(m, (-1.4, .5, 0), 18, 12, .95, n=20, leaves=0); fern(m, (1.4, -1.4, 0), -75, 8.2, .75, n=15, leaves=0); fern(m, (-1.4, -1.0, 0), 200, 5.6, .6, n=13, sides=4, leaves=0)
+    for i, (a, l) in enumerate(((62, 6.4), (128, 5.6), (240, 6.2), (322, 5.6))): frond(m, (0, 0, .3), a, l, 2.9 + .5 * (i % 2), pairs=4)
+    m.stone((0, 0, 0), (2.7, 2.5, 1.2), 'RootD', 3, 12, flat=-.05, top='MossD', topn=.5); ground(m)
 
 @K.prop
 def shroom_side(m):
@@ -172,57 +203,89 @@ def shroom_bit2(m):
 # ---------- препятствия ----------
 @K.prop
 def shroom_o1(m):
-    P = [(-4.5, -1.3, -.2), (-3.7, -1.3, 1.6), (-1.0, -1.2, 3.0), (2.2, -.9, 4.3), (3.6, -.3, 6.3), (2.2, .2, 8.3), (-.2, .3, 8.9), (-2.6, .3, 8.0), (-3.6, .5, 6.0), (-2.0, 1.0, 4.0), (1.0, 1.2, 2.9), (3.7, 1.3, 1.5), (4.5, 1.3, -.2)]; S = spline(P)
-    rope(m, S, lambda s: 1.0 + .22 * math.sin(math.pi * s) + (.25 if s < .04 or s > .96 else 0), lambda i, j, c, n: 'GlowWarm' if i % 4 == 1 else 'RedD' if n[2] < -.35 else 'RedL' if n[2] > .5 else 'Red', 26, 7)
-    C = A(0, 0, 6.2)
-    for i, s in enumerate((.16, .3, .39, .47, .55, .63, .72, .86)): p = S(s); d = unit(S(s + .01) - S(s - .01)); o = p - C if .28 < s < .74 else A(0, 0, 1); o = unit(o - d * (o @ d)); m.cyl(p + o * .8, p + o * 2.3, .55, 0, 'Spot', 5, group='thorn')
-    drop(m, (-.1, .2, 7.9), 2.2, .95, 'GlowWarm', 'RedD')
-    for a, x in ((0, -4.4), (180, 4.4)): m.stone((x * .98, -1.3 if x < 0 else 1.3, 0), (1.3, 2.2, .9), 'RootD', 4, 12, flat=-.05, top='Moss', topn=.5)
-    shroom(m, (-3.6, 1.8, 0), 2.4, 1.6, 1.4, ('Red', 'RedL', 'RedD'), (-10, -12), 7, 5, warts=3, spot=('GlowWarm', .26, .3), gill=('Spot', 'RedD')); shroom(m, (3.3, -1.9, 0), 3.0, 1.9, 1.6, ('Red', 'RedL', 'RedD'), (12, 10), 7, 5, warts=3, spot=('GlowWarm', .26, .3), gill=('Spot', 'RedD'), seed=2)
+    P = [(-4.4, -1.3, -.2), (-3.6, -1.3, 1.5), (-1.0, -1.2, 2.8), (2.2, -.9, 4.0), (3.5, -.3, 5.8), (2.2, .2, 7.7), (-.2, .3, 8.3), (-2.6, .3, 7.5), (-3.5, .5, 5.6), (-2.0, 1.0, 3.8), (1.0, 1.2, 2.8), (3.6, 1.3, 1.5), (4.4, 1.3, -.2)]; S = spline(P)
+    rope(m, S, lambda s: 1.05 + .28 * math.sin(math.pi * s) + (.25 if s < .04 or s > .96 else 0), lambda i, j, c, n: 'GlowWarm' if i % 4 == 1 else 'RedD' if n[2] < -.35 else 'RedL' if n[2] > .5 else 'Red', 26, 7)
+    C = A(0, 0, 5.8)
+    for i, s in enumerate((.3, .385, .465, .545, .625, .7)): p = S(s); d = unit(S(s + .01) - S(s - .01)); o = p - C; o = unit(o - d * (o @ d)); m.cyl(p + o * .9, p + o * 2.15, .95, .12, 'Spot', 6, .0, group='thorn')
+    drop(m, (-.1, .2, 7.4), 2.0, 1.1, 'GlowWarm', 'RedD')
+    for x, y in ((-4.3, -1.3), (4.3, 1.3)): m.stone((x, y, 0), (1.3, 2.4, .9), 'RootD', 4, 12, flat=-.05, top='Moss', topn=.5)
+    for x, y, h, R, l, sd in ((-3.5, 1.9, 2.4, 1.75, (-10, -12), 1), (3.3, -2.0, 3.0, 2.0, (12, 10), 2)): shroom(m, (x, y, 0), h, R, R * .85, ('Red', 'RedL', 'RedD'), l, 7, 5, warts=3, spot=('GlowWarm', .3, .45), gill=('Spot', 'RedD'), seed=sd, stemn=2, pleats=4)
+    ground(m)
 
 @K.prop
 def shroom_o2(m):
-    P = [(.5, 0, -.1), (-.1, 0, 2.0), (-.2, 0, 4.0), (.2, 0, 5.8)]
-    rope(m, P, [2.9, 2.2, 1.9, 2.0], lambda i, j, c, n: ('Red', 'Spot')[i % 2], 6, 9, group='stem', ends=(False, False))
-    on = cap(m, (.2, 0, 5.0), 5.5, 5.1, ('Red', 'RedL', 'RedD'), (5, -5, 0), [(.86, -.12), (1.0, -.02), (1.0, .2), (.84, .52), (.5, .84), (0, 1)], 13, (6, .05), hole=.34, pleats=9, gill=('GlowWarm', 'RedD'), seed=1)
-    for t, a, r in ((.32, 20, 1.15), (.3, 95, .95), (.34, 160, 1.2), (.28, 230, 1.0), (.33, 300, 1.15), (.66, 60, .95), (.62, 185, .9), (.66, 290, .85), (.95, 0, 1.15)): p, n = on(t, a); wart(m, p, n, r, r * .5, 'Spot', 6, 'GlowWarm')
-    skirt(m, (-.15, 0, 4.4), (0, 0, 0), 1.9, 3.4, 1.3, 8, ('Spot', 'RedD'), .5)
-    shroom(m, (3.6, 1.5, 0), 2.6, 1.9, 1.7, ('Red', 'RedL', 'RedD'), (-8, 14), 8, 6, warts=3, spot=('GlowWarm', .26, .3), gill=('Spot', 'RedD'), seed=2)
-    for a in (40, 130, 215, 320): d = A(math.cos(math.radians(a)), math.sin(math.radians(a)), 0); rope(m, [d * 1.8 + A(.4, 0, .9), d * 3.2 + A(.4, 0, .6), d * 4.3 + A(.4, 0, -.1)], [.9, .7, .35], tone('Root', 'Moss', 'RootD'), 3, 5)
+    P = [(.9, 0, -.1), (-.1, 0, 2.0), (-.3, 0, 4.2), (.2, 0, 6.6)]
+    rope(m, P, [2.8, 2.1, 1.85, 2.1], lambda i, j, c, n: ('Red', 'Spot')[i % 2], 7, 9, group='stem', ends=(False, False))
+    on = cap(m, (.2, 0, 5.9), 5.4, 4.7, ('Red', 'RedL', 'RedD'), (4, -7, 0), [(.88, -.14), (1.03, -.02), (1.0, .2), (.84, .54), (.5, .86), (0, 1)], 12, (6, .06), hole=.38, sag=.16, pleats=9, gill=('GlowWarm', 'RedD'), seed=1, crown=3)
+    for t, a, r in ((.3, 20, 1.15), (.28, 95, .95), (.32, 160, 1.2), (.27, 230, 1.0), (.31, 300, 1.15), (.64, 60, .95), (.62, 190, .95), (.94, 0, 1.2)): p, n = on(t, a); wart(m, p, n, r, r * .5, 'Spot', 6, 'GlowWarm')
+    skirt(m, (-.25, 0, 4.7), (0, 0, 0), 1.8, 3.2, 1.2, 7, ('Spot', 'RedD'), .5)
+    shroom(m, (3.7, 1.7, 0), 2.6, 1.9, 1.7, ('Red', 'RedL', 'RedD'), (-8, 14), 7, 5, warts=3, spot=('GlowWarm', .3, .45), gill=('Spot', 'RedD'), seed=2, stemn=2, pleats=4)
+    for a in (60, 150, 215, 320): d = A(math.cos(math.radians(a)), math.sin(math.radians(a)), 0); rope(m, [d * 1.8 + A(.6, 0, 1.0), d * 3.0 + A(.6, 0, .6), d * 4.1 + A(.6, 0, -.1)], [.9, .65, .35], tone('Root', 'Moss', 'RootD'), 2, 5)
+    ground(m)
 
 @K.prop
 def shroom_r(m):
-    m.stone((0, 0, 5), (4.2, 4.2, 4.2), 'RedD', 1, 34, flat=-9); N = 30
-    for i in range(N):
-        ph = math.acos(1 - 2 * (i + .5) / N); th = i * 2.39996; n = A(math.cos(th) * math.sin(ph), math.cos(ph), math.sin(th) * math.sin(ph)); sec = int(((math.atan2(n[2], n[0]) / (2 * math.pi)) % 1) * 6) % 2; r = 1.12 + .22 * ((i * 5) % 3) / 2
-        o = A(0, 0, 5) + n * 3.7; x = unit(np.cross(n, A(.2, .3, 1))); y = np.cross(n, x); ring = lambda k, z: [o + (x * math.cos(2 * math.pi * j / 6) + y * math.sin(2 * math.pi * j / 6)) * r * k + n * z for j in range(6)]
-        shape(m, [ring(1.0, 0), ring(.62, 1.3), [o + n * .95]], lambda i, j, c, q, s=sec: 'GlowWarm' if i else ('Red' if s else 'RedL') if j % 2 else ('Red' if s else 'Spot'), 'pore', ends=(False, False))
-    fitball(m)
-
-def fitball(m):
-    """Подгоняет круглый предмет: диаметр ровно 10, центр (0, 0, 5)."""
-    P = np.concatenate([t[1] for t in m.t]) - A(0, 0, 5); k = 5 / np.linalg.norm(P * A(1, 0, 1), axis=1).max()
+    """Споровый шар: дольки вокруг оси Y, как у тыквы, между ними светится шов. По чередованию долек видно, как он катится."""
+    N, B = 8, 6; F = (0, .16, .4, .76)
+    G = []
+    for i in range(B + 1):
+        t = math.pi * i / B; r, y = math.sin(t) ** .8, -4.6 * math.cos(t)
+        G.append([A(0, y * .94, 5)] if i in (0, B) else [A(0, y, 5) + A(math.cos(a), 0, math.sin(a)) * r * (4.3 if q < 2 else 5.2) for j in range(N) for q in range(4) for a in [2 * math.pi * (j + F[q]) / N]])
+    shape(m, G, lambda i, j, c, n: 'GlowWarm' if j % 4 == 0 and 0 < i < B - 1 else 'RedD' if i in (0, B - 1) else ('Red', 'Spot')[j // 4 % 2], 'lobes')
+    for j in range(N):
+        for y, r in (((-1.5, 1.1), (1.9, .8)) if j % 2 else ((1.4, 1.15), (-2.1, .85))): a = 2 * math.pi * (j + .58) / N; n = unit(A(math.cos(a), y * .1, math.sin(a))); wart(m, A(0, y, 5) + A(math.cos(a), 0, math.sin(a)) * 5.0 * math.sqrt(1 - (y / 5.1) ** 2) ** .8, n, r, .3, ('RedL', 'Red')[j % 2], 5)
+    for e in (1, -1): disc(m, (0, 4.1 * e, 5), 2.4, 1.3, ('Glow', 'RedL', 'GlowWarm'), 8, rot=(-90 * e, 0, 0))
+    k = 5 / max(np.linalg.norm((t[1] - A(0, 0, 5)) * A(1, 0, 1), axis=1).max() for t in m.t)
     for t in m.t: t[1] = (t[1] - A(0, 0, 5)) * k + A(0, 0, 5)
 
 @K.prop
 def shroom_s(m):
-    m.lathe([(3.2, 0), (4.4, .22), (3.3, .5), (4.5, .8), (3.4, 1.1), (4.0, 1.35)], ['Stem', 'Stem3', 'Stem', 'Stem3', 'Stem'], sides=14, group='stem')
-    n = 16; prof = [(5.2, 1.0), (6.0, 1.15), (6.0, 1.55), (5.1, 2.15), (3.7, 2.6), (2.0, 2.86), (0, 2.95)]; col = ('Gill', 'VioD', 'Vio', 'Glow', 'Spot', 'GlowPink')
-    shape(m, [[A(r * math.cos(2 * math.pi * j / n), r * math.sin(2 * math.pi * j / n), z) for j in range(n)] if r else [A(0, 0, z)] for r, z in prof], lambda i, j, c, q: col[i], 'cap', ends=(True, True))
+    """Гриб-батут: гармошка, крутой бок со стрелками вверх, пологая мишень."""
+    n = 16; ring = lambda r, z, s=0: [A(r * math.cos(2 * math.pi * (j + s) / n), r * math.sin(2 * math.pi * (j + s) / n), z) for j in range(n)]
+    shape(m, [ring(r, z) for r, z in ((5.3, 0), (4.5, .35), (5.3, .7), (4.6, 1.0))], lambda i, j, c, q: ('Spot', 'PinkD', 'Spot')[i], 'stem', ends=(False, False))
+    shape(m, [ring(4.4, 1.0), ring(6.0, .95), ring(5.9, 1.3), ring(4.9, 2.3), ring(3.6, 2.6), ring(2.6, 2.75), [A(0, 0, 2.8)]], lambda i, j, c, q: ('Gill', 'VioD', 'Vio', 'VioL', 'Glow', 'Pink')[i], 'cap', ends=(False, False))
+    for i in range(8):
+        a = 2 * math.pi * (i + .5) / 8; o = A(5.46 * math.cos(a), 5.46 * math.sin(a), 1.8); N = unit(A(math.cos(a), math.sin(a), .95)); m.badge('Glow', [[(-1.1, -.55), (-1.1, -.05), (0, .6), (0, .05)], [(0, .05), (0, .6), (1.1, -.05), (1.1, -.55)]], o, N, thick=.3, bone='Body', group='mark')
+    for i in range(8): a = 2 * math.pi * i / 8; wart(m, (4.25 * math.cos(a), 4.25 * math.sin(a), 2.42), (math.cos(a) * .25, math.sin(a) * .25, 1), .55, .22, 'Spot')
+    disc(m, (0, 0, 2.72), 1.5, .28, ('Pink', 'GlowPink', 'Spot'), 8)
 
 # ---------- главные кадры ----------
 @K.prop
 def shroom_gate(m):
     """Два исполина кланяются друг другу. Ножки стоят снаружи проёма, шеи гнутся над ним, шляпки сходятся на z = 25."""
-    stem(m, [(39.5, 0, -.3), (39.8, 0, 7), (38.8, 0, 15), (36.6, 0, 22.5), (30.5, 0, 30), (21, 0, 35)], [6.6, 4.6, 4.0, 3.8, 3.8, 4.4], 10, 10)
-    a = cap(m, (19, 0, 34.0), 24.5, 12.4, ('Vio', 'VioL', 'Pink'), (0, -21, 0), DOME, 18, (5, .04), hole=.2, sy=.62, warts=0, seed=1)
-    stem(m, [(-39.8, 0, -.3), (-40, 0, 6), (-38.8, 0, 14), (-36.4, 0, 21), (-31, 0, 27), (-22, 0, 30.5)], [6.0, 4.2, 3.6, 3.4, 3.4, 4.0], 10, 10)
-    b = cap(m, (-21, 0, 30), 19, 10.4, ('Pink', 'PinkL', 'PinkD'), (0, 14, 0), DOME, 16, (4, .04), hole=.2, sy=.66, warts=0, seed=3)
+    stem(m, [(39.2, 0, -.3), (39.8, 0, 7), (38.8, 0, 15), (36.7, 0, 22.5), (30.5, 0, 30), (21, 0, 35)], [6.2, 4.6, 4.0, 3.8, 3.8, 4.4], 10, 10)
+    a = cap(m, (18.4, 0, 33.6), 24.5, 12.2, ('Vio', 'VioL', 'Pink'), (0, -21, 0), DOME, 18, (5, .04), hole=.2, sag=.1, pleats=14, sy=.62, seed=1, crown=3, stripe='VioD')
+    stem(m, [(-39.6, 0, -.3), (-40, 0, 6), (-38.8, 0, 14), (-36.4, 0, 21), (-31, 0, 27), (-22, 0, 30.5)], [6.0, 4.2, 3.6, 3.4, 3.4, 4.0], 10, 10)
+    b = cap(m, (-21.4, 0, 30.4), 19, 10.4, ('Pink', 'PinkL', 'PinkD'), (0, 14, 0), DOME, 16, (4, .04), hole=.2, sag=.1, pleats=12, sy=.66, seed=3, crown=3)
+    for on, k, W in ((a, 1.0, ((.3, 90, 3.4), (.32, 270, 3.4), (.28, 50, 2.6), (.3, 312, 2.6), (.3, 135, 2.7), (.26, 228, 2.7), (.62, 80, 2.8), (.6, 265, 2.9), (.66, 170, 2.6), (.7, 330, 2.4), (.96, 20, 3.3))), (b, .85, ((.3, 80, 3.4), (.3, 285, 3.4), (.3, 130, 2.8), (.28, 230, 2.8), (.66, 100, 2.8), (.62, 255, 2.8), (.95, 150, 3.2)))):
+        for t, g, r in W: p, n = on(t, g); wart(m, p, n, r * k, r * k * .5, 'Spot', 6)
+    for on, D in ((a, ((68, 6), (100, 8.5), (130, 5.5), (245, 7.5), (282, 6), (310, 5))), (b, ((60, 5), (95, 6.5), (240, 6), (275, 5)))):
+        for g, l in D: p, n = on(0, g); drop(m, p * A(1, .95, 1), min(l, p[2] - 26), 1.35)
+    for s, z, x in ((1, 15.5, 38.7), (-1, 14, -38.8)): skirt(m, (x, 0, z), (0, -4 * s, 0), 3.8, 6.4, 3.0, 8, ('Stem', 'Pink' if s > 0 else 'Vio'))
+    for x, y, z, r, c in ((41.6, 2.6, 9.6, 4.2, 'Blue'), (37.6, -3.4, 6.6, 3.6, 'Pink'), (41.4, 0, 20.4, 3.2, 'Blue'), (-41.4, 2.4, 8.2, 3.9, 'Vio'), (-38.4, -3.0, 19.5, 3.2, 'Blue')): disc(m, (x, y, z), min(r, 45 - abs(x)), r * .6, ('Glow', c, c + 'L'), 8)
+    for s in (1, -1):
+        for a0, l in ((62, 10), (118, 9), (242, 9.5), (298, 10)): d = A(math.cos(math.radians(a0)) * .55, math.sin(math.radians(a0)), 0); o = A(39.2 * s, 0, 0); rope(m, [o + d * 3 + A(0, 0, 3.6), o + d * l * .65 + A(0, 0, 1.8), o + d * l * 1.2], [2.4, 1.5, .8], tone('Root', 'MossL', 'RootD', .45), 3, 5, ends=(False, False))
+        fern(m, (41 * s, 8.6, 0), 90 + 60 * s, 13, 1.0, n=16, leaves=0); shroom(m, (36.2 * s, 9.0, 0), 6.4, 3.4, 3.0, ('Blue', 'BlueL', 'BlueD') if s > 0 else ('Vio', 'VioL', 'VioD'), (-10, 4 * s), 8, 6, warts=3, stemn=2, pleats=5); mini(m, (37 * s, -9.4, 0), 4.2, 3.0, ('Pink', 'PinkL') if s < 0 else ('Blue', 'BlueL'), (8, 0), 7)
+    ground(m)
 
 @K.prop
 def shroom_big(m):
-    """Гриб-башня."""
-    stem(m, [(0, 0, -1), (-3, 0, 22), (-2, 0, 48), (4, 0, 72), (4, 0, 98)], [30, 19, 16, 15, 17], 10, 14)
-    cap(m, (4, 0, 88), 60, 46, ('Pink', 'PinkL', 'PinkD'), (0, 6, 0), DOME, 20, (5, .04), hole=.28, warts=14, seed=2)
+    """Гриб-башня: огромная розовая шляпка с мансардными окнами, под ней балкон, по стволу винтом ступени-трутовики, у подножия два гриба-флигеля, наверху фонарь."""
+    S = spline([(0, 0, -1), (-3, 0, 22), (-3, 0, 48), (3, 0, 72), (4, 0, 100)]); Rr = steps([29, 19.5, 16.5, 15, 14.5, 16, 19]); stem(m, S, Rr, 9, 14)
+    H = lambda z: min(np.linspace(0, 1, 200), key=lambda s: abs(S(s)[2] - z)); wall = lambda z, a: (S(H(z)) + A(math.cos(math.radians(a)), math.sin(math.radians(a)), 0) * Rr(H(z)) * .97, A(math.cos(math.radians(a)), math.sin(math.radians(a)), 0))
+    on = cap(m, (4, 0, 88), 60, 44, ('Pink', 'PinkL', 'PinkD'), (0, 6, 0), DOME, 20, (5, .04), hole=.27, sag=.11, pleats=16, seed=2, crown=3, stripe=None)
+    for t, a, r in ((.24, 62, 8), (.26, 122, 9), (.2, 185, 8), (.25, 240, 9), (.22, 305, 9), (.24, 5, 8), (.54, 40, 8), (.5, 150, 8.5), (.55, 212, 7), (.52, 275, 8), (.56, 330, 7), (.78, 95, 7), (.76, 240, 7)): p, n = on(t, a); wart(m, p, n, r, r * .42, 'Spot', 6)
+    for a in (92, 152, 212, 272, 332, 32): p, n = on(.34, a); d = unit(n * A(1, 1, 0)); window(m, p + d * 1.5, d, 10, 14, 'Stem', t=3.5)
+    for z, a in ((30, 95), (30, 215), (46, 130), (46, 60), (58, 175), (60, 85), (58, 280), (38, 330)): p, d = wall(z, a); window(m, p, d, 8.5, 12, 'Wood', t=1.6)
+    p, d = wall(9, 105); window(m, p + d * 1.5, d, 14, 21, 'Wood', t=2.5)
+    for i in range(15): z = 12 + 3.7 * i; p, d = wall(z, 135 + 34 * i); disc(m, p + d * 3.5, 7.2, 3.4, ('Glow', 'Vio', 'VioL') if i % 2 else ('Glow', 'Blue', 'BlueL'), 7)
+    c = S(H(70)); m.lathe([(14, -4), (25, 0), (26, 2.2), (15, 2.2)], ['Glow', 'Wood', 'Stem2'], tuple(c), sides=14)
+    for i in range(14): a = 2 * math.pi * (i + .5) / 14; m.cyl(c + A(24.4 * math.cos(a), 24.4 * math.sin(a), 2), c + A(24.4 * math.cos(a), 24.4 * math.sin(a), 6.5), 1.0, 1.0, 'Wood', 4)
+    for x, y, h, R, Hh, c3, l, sd in ((34, 8, 44, 25, 19, ('Blue', 'BlueL', 'BlueD'), (-3, 9), 2), (-34, 6, 29, 20, 15, ('Vio', 'VioL', 'VioD'), (-4, -8), 4)): shroom(m, (x, y, 0), h, R, Hh, c3, l, 12, 8, warts=6, seed=sd, r=.28, stemn=4, pleats=10); window(m, (x + (1.5 if x > 0 else -1), y + R * .29, h * .42), (0, 1, 0), 6.5, 9.5, 'Wood', t=1.6)
+    mini(m, (12, 34, 0), 11, 8, ('Vio', 'VioL'), (-6, 6), 8); mini(m, (-14, 32, 0), 7, 6, ('Blue', 'BlueL'), (-8, -6), 8); mini(m, (26, -26, 0), 14, 9, ('Vio', 'VioL'), (8, 6), 8)
+    for a, l in ((20, 50), (75, 46), (160, 50), (205, 46), (260, 48), (315, 50)): d = A(math.cos(math.radians(a)), math.sin(math.radians(a)), 0); rope(m, [d * 14 + A(0, 0, 15), d * l * .62 + A(0, 0, 8), d * l], [9, 6, 3], tone('Root', 'MossL', 'RootD', .5), 3, 6, ends=(False, False))
+    t = on(1, 0)[0]; m.lathe([(8, -2), (6, 2), (7, 11), (5, 12)], ['Stem', 'GlowWarm', 'Wood'], tuple(t), sides=8); cap(m, t + A(0, 0, 11), 14, 12, ('Vio', 'VioL', 'Pink'), (0, 6, 0), BELL, 10, hole=.3, pleats=7, sag=.1, crown=3)
+    for a, l in ((40, 14), (85, 20), (128, 15), (180, 18), (235, 14), (290, 18), (340, 14)): p, n = on(0, a); drop(m, p * A(.96, .96, 1), l, 3.2)
+    ground(m)
 
 K.done()

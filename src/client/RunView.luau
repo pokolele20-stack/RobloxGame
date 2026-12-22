@@ -34,6 +34,7 @@ local party: any = nil
 local yeti: Rig.Rig? = nil
 local yetiX, yetiMood = 0, "run" :: Animator.Mood
 local yetiSide = 1
+local ASIDE = 30 -- на сколько сбоку от саней бежит хранитель, когда догоняет
 local camPos: Vector3?, camLook: Vector3? = nil, nil
 local fov = 72
 local counts = { near = 0, smash = 0 }
@@ -405,11 +406,12 @@ local function camera(dt: number, s: Sim.State)
 		look = (at * CFrame.new(0, 13, 2)).Position
 		k = 1 - math.exp(-dt * 5)
 	else
-		-- Чем ближе йети, тем дальше камера: он входит в кадр сбоку от саней.
-		local danger = math.clamp((58 - s.lead) / 58, 0, 1)
+		-- Чем ближе хранитель, тем дальше камера: он входит в кадр сбоку, дорога и сани остаются открыты.
+		local danger = math.clamp((58 - s.lead) / 50, 0, 1)
 		local back = 27 + danger * 27
-		local high = 19 + danger * 11
-		pos = Path.frame(s.d - back, s.x * (0.62 + danger * 0.38), high + s.y * 0.35).Position
+		local high = 19 + danger * 7
+		local clear = math.max(0, ASIDE - (yetiX - s.x) * yetiSide) -- хранителю не хватило места сбоку: камера отходит в другую сторону
+		pos = Path.frame(s.d - back, s.x * (0.62 + danger * 0.38) - yetiSide * clear * danger, high + s.y * 0.35).Position
 		look = Path.frame(s.d + 30, s.x * 0.5, 1 + s.y * 0.6).Position
 	end
 	camPos = if camPos then camPos:Lerp(pos, if phase == "ride" then 1 - math.exp(-dt * 16) else k) else pos
@@ -482,13 +484,14 @@ function RunView.update(dt: number)
 	if yeti then
 		local lead = if phase == "start" then 46 - clock * 4 elseif phase == "ride" then math.max(s.lead, 10) else 10
 		local held = phase == "caught" or phase == "waiting"
-		-- Сбоку от саней, со свободной стороны: так он не закрывает дорогу.
-		if math.abs(s.x) > 6 then
+		-- Сбоку от саней, со свободной стороны. Сторону меняет только далеко за камерой, чтобы не пробежать перед ней.
+		if math.abs(s.x) > 6 and lead > 64 then
 			yetiSide = -math.sign(s.x)
 		end
-		local aside = if held then 0 else yetiSide * 17 * math.clamp((90 - lead) / 50, 0, 1)
+		local aside = if held then 0 else yetiSide * ASIDE * math.clamp((95 - lead) / 40, 0, 1)
 		guardIn = math.max(0, guardIn - dt / 1.3)
-		yetiX += (s.x + aside - yetiX) * (1 - math.exp(-dt * (if held then 10 else 2.2)))
+		local want = if held then s.x else math.clamp(s.x + aside, -Balance.TRACK_HALF - 8, Balance.TRACK_HALF + 8)
+		yetiX += (want - yetiX) * (1 - math.exp(-dt * (if held then 10 else 3)))
 		if phase == "ride" then
 			if clock > roarUntil then
 				yetiMood = if s.lead < 34 then "grab" else "run"
