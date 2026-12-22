@@ -1,0 +1,146 @@
+{
+ "slots": {
+  "Main": "#c9793e",
+  "Second": "#fff0d8",
+  "Dark": "#4b2d1f",
+  "Accent": "#f3c98b",
+  "Eye": "#21130d",
+  "White": "#ffffff"
+ },
+ "nodes": {
+  "Body": {
+   "pivot": [
+    0.0,
+    0.0,
+    3.0
+   ],
+   "pieces": [
+    {
+     "part": "deer_body.part",
+     "slot": "Main",
+     "paint": "deer_body.paint.json"
+    }
+   ]
+  },
+  "Head": {
+   "parent": "Body",
+   "pivot": [
+    0.0,
+    -1.6,
+    4.8
+   ],
+   "pieces": [
+    {
+     "part": "deer_head.part",
+     "slot": "Main",
+     "paint": "deer_head.paint.json"
+    }
+   ]
+  },
+  "EarL": {
+   "parent": "Head",
+   "pivot": [
+    0.96,
+    -1.3,
+    6.0
+   ],
+   "pieces": [
+    {
+     "part": "deer_earl.part",
+     "slot": "Main",
+     "paint": "deer_earl.paint.json"
+    }
+   ]
+  },
+  "EarR": {
+   "parent": "Head",
+   "pivot": [
+    -0.96,
+    -1.3,
+    6.0
+   ],
+   "pieces": [
+    {
+     "part": "deer_earr.part",
+     "slot": "Main",
+     "paint": "deer_earr.paint.json"
+    }
+   ]
+  },
+  "LegFL": {
+   "parent": "Body",
+   "pivot": [
+    0.62,
+    -1.05,
+    2.8
+   ],
+   "pieces": [
+    {
+     "part": "deer_legfl.part",
+     "slot": "Main",
+     "paint": "deer_legfl.paint.json"
+    }
+   ]
+  },
+  "LegFR": {
+   "parent": "Body",
+   "pivot": [
+    -0.62,
+    -1.05,
+    2.8
+   ],
+   "pieces": [
+    {
+     "part": "deer_legfr.part",
+     "slot": "Main",
+     "paint": "deer_legfr.paint.json"
+    }
+   ]
+  },
+  "LegBL": {
+   "parent": "Body",
+   "pivot": [
+    0.62,
+    1.05,
+    2.8
+   ],
+   "pieces": [
+    {
+     "part": "deer_legbl.part",
+     "slot": "Main",
+     "paint": "deer_legbl.paint.json"
+    }
+   ]
+  },
+  "LegBR": {
+   "parent": "Body",
+   "pivot": [
+    -0.62,
+    1.05,
+    2.8
+   ],
+   "pieces": [
+    {
+     "part": "deer_legbr.part",
+     "slot": "Main",
+     "paint": "deer_legbr.paint.json"
+    }
+   ]
+  },
+  "Tail": {
+   "parent": "Body",
+   "pivot": [
+    0.0,
+    1.55,
+    3.45
+   ],
+   "pieces": [
+    {
+     "part": "deer_tail.part",
+     "slot": "Main",
+     "paint": "deer_tail.paint.json"
+    }
+   ]
+  }
+ }
+}

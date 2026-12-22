@@ -1,0 +1,25 @@
+{
+ "id": "log",
+ "assetId": 71348877004777,
+ "size": [
+  11.96,
+  5.833,
+  5.199
+ ],
+ "nodes": {
+  "Body": {
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#9a5a2c",
+  "Second": "#f0b878",
+  "Accent": "#c98545",
+  "White": "#ffffff"
+ },
+ "tris": 350
+}

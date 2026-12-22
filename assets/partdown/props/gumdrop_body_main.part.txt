@@ -1,0 +1,12 @@
+partdown 2
+part "Мармеладина: Body Main" {
+  color "#ff4f9a"
+  material "Painted resin" (density: 0.0011 g/mm3)
+  made by print
+  sc1 = sculpt([
+    limb([[0, 0, 28], [0, 0, 56]], d: [96, 60]),
+    raise(ball([0, 0, 40], d: 140), by: 1.2, rough: 10),
+    cut(slab(rect(2000, 2000), 400, on: xy, at: [0, 0, 0 - 200]))
+  ], blend: 5, detail: 2)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

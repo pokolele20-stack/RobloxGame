@@ -1,0 +1,19 @@
+partdown 2
+part "Домик: Body Accent" {
+  color "#e34b3a"
+  material "Painted resin" (density: 0.0011 g/mm3)
+  made by print
+  sketch sk1 on xz(-122) { o = polygon([[0, 220], [0, 206], [-150, 79], [-156, 90]]) }
+  ex2 = extrude(sk1, 244)
+  sketch sk3 on xz(95) { o = polygon([[0, 134], [0, 123], [-67, 81], [-70, 90]]) }
+  ex4 = extrude(sk3, 51)
+  sketch sk5 on xz(-122) { o = polygon([[156, 90], [150, 79], [0, 206], [0, 220]]) }
+  ex6 = extrude(sk5, 244)
+  sketch sk7 on xz(95) { o = polygon([[70, 90], [67, 81], [0, 123], [0, 134]]) }
+  ex8 = extrude(sk7, 51)
+  frame fr9 = place(origin: [0, -105, 12], z: [0.00000, 0.00000, 1.00000], x: [1.00000, 0.00000, 0.00000])
+  sketch sk10 on fr9 { o = polygon([[-18, -2.5], [18, -2.5], [18, 2.5], [-18, 2.5]]) }
+  ex11 = extrude(sk10, 70)
+  ch12 = chamfer(edges(ex11, convex), 1.5)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,34 @@
+{
+ "id": "cabin",
+ "assetId": 85345984280378,
+ "size": [
+  33.415,
+  23.73,
+  28.992
+ ],
+ "nodes": {
+  "Body": {
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#c7793a",
+  "Second": "#7d4a28",
+  "Accent": "#e34b3a",
+  "Dark": "#7c869c",
+  "Glow": "#ffd95e",
+  "White": "#ffffff"
+ },
+ "tris": 2430,
+ "points": {
+  "door": [
+   0,
+   0.0,
+   -14
+  ]
+ }
+}

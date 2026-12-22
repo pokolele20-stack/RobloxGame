@@ -1,0 +1,27 @@
+partdown 2
+part "Сундук: Body Accent" {
+  color "#ffc62b"
+  material "Painted resin" (density: 0.0011 g/mm3)
+  made by print
+  frame fr1 = place(origin: [-23.5, 0, 1], z: [0.00000, 0.00000, 1.00000], x: [1.00000, 0.00000, 0.00000])
+  sketch sk2 on fr1 { o = polygon([[-3.75, -19.5], [3.75, -19.5], [3.75, 19.5], [-3.75, 19.5]]) }
+  ex3 = extrude(sk2, 29)
+  ch4 = chamfer(edges(ex3, convex), 1.4)
+  frame fr5 = place(origin: [0, 0, 1], z: [0.00000, 0.00000, 1.00000], x: [1.00000, 0.00000, 0.00000])
+  sketch sk6 on fr5 { o = polygon([[-3.75, -19.5], [3.75, -19.5], [3.75, 19.5], [-3.75, 19.5]]) }
+  ex7 = extrude(sk6, 29)
+  ch8 = chamfer(edges(ex7, convex), 1.4)
+  frame fr9 = place(origin: [23.5, 0, 1], z: [0.00000, 0.00000, 1.00000], x: [1.00000, 0.00000, 0.00000])
+  sketch sk10 on fr9 { o = polygon([[-3.75, -19.5], [3.75, -19.5], [3.75, 19.5], [-3.75, 19.5]]) }
+  ex11 = extrude(sk10, 29)
+  ch12 = chamfer(edges(ex11, convex), 1.4)
+  frame fr13 = place(origin: [0, 0, 25.25], z: [0.00000, 0.00000, 1.00000], x: [1.00000, 0.00000, 0.00000])
+  sketch sk14 on fr13 { o = polygon([[-28.75, -19.75], [28.75, -19.75], [28.75, 19.75], [-28.75, 19.75]]) }
+  ex15 = extrude(sk14, 4.5)
+  ch16 = chamfer(edges(ex15, convex), 1.2)
+  frame fr17 = place(origin: [0, 0, 0], z: [0.00000, 0.00000, 1.00000], x: [1.00000, 0.00000, 0.00000])
+  sketch sk18 on fr17 { o = polygon([[-28.75, -19.75], [28.75, -19.75], [28.75, 19.75], [-28.75, 19.75]]) }
+  ex19 = extrude(sk18, 4)
+  ch20 = chamfer(edges(ex19, convex), 1.2)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

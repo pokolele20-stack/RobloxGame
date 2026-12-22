@@ -1,0 +1,32 @@
+{
+ "id": "campfire",
+ "assetId": 104263365470533,
+ "size": [
+  7.173,
+  5.318,
+  7.239
+ ],
+ "nodes": {
+  "Body": {
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Flame": {
+   "parent": "Body",
+   "pivot": [
+    0,
+    1.118,
+    0
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#8a4f28",
+  "Second": "#8f9bb0",
+  "Glow": "#ff9a1f"
+ },
+ "tris": 800
+}

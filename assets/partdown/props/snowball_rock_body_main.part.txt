@@ -1,0 +1,14 @@
+partdown 2
+part "Снежный ком: Body Main" {
+  color "#eef7ff"
+  material "Painted resin" (density: 0.0011 g/mm3)
+  made by print
+  sc1 = sculpt([
+    ball([0, 0, 42], d: 94),
+    ball([26, 10, 22], d: 56),
+    ball([-30, -8, 19], d: 50),
+    raise(ball([0, 0, 40], d: 150), by: 5, rough: 22),
+    cut(slab(rect(2000, 2000), 400, on: xy, at: [0, 0, 0 - 200]))
+  ], blend: 12, detail: 2.5)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

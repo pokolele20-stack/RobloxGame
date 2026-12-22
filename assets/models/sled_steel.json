@@ -1,0 +1,44 @@
+{
+ "id": "sled_steel",
+ "assetId": 93477038010263,
+ "size": [
+  7.05,
+  7.95,
+  13.45
+ ],
+ "nodes": {
+  "Body": {
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#2f7df6",
+  "Second": "#dfe8f2",
+  "Accent": "#ffb11f",
+  "Dark": "#44506a",
+  "Glow": "#5ff2ff",
+  "White": "#c9f4ff"
+ },
+ "tris": 1364,
+ "points": {
+  "seat": [
+   0,
+   3.6,
+   -0.8
+  ],
+  "basket": [
+   0,
+   2.9,
+   3.6
+  ],
+  "hitch": [
+   0,
+   2.4,
+   -6.4
+  ]
+ }
+}

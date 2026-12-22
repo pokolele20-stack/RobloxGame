@@ -1,0 +1,24 @@
+{
+ "id": "ice_spikes",
+ "assetId": 110011429524881,
+ "size": [
+  12.722,
+  10.5,
+  7.351
+ ],
+ "nodes": {
+  "Body": {
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#4cc7ff",
+  "White": "#d8f8ff",
+  "Second": "#ffffff"
+ },
+ "tris": 440
+}

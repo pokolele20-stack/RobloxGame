@@ -1,0 +1,91 @@
+{
+ "id": "deer",
+ "assetId": 135452883357780,
+ "tris": 1776,
+ "size": [
+  5.64,
+  9.54,
+  6.3
+ ],
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    3.0,
+    0.0
+   ]
+  },
+  "Head": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    4.8,
+    -1.6
+   ]
+  },
+  "EarL": {
+   "parent": "Head",
+   "pivot": [
+    -0.96,
+    6.0,
+    -1.3
+   ]
+  },
+  "EarR": {
+   "parent": "Head",
+   "pivot": [
+    0.96,
+    6.0,
+    -1.3
+   ]
+  },
+  "LegFL": {
+   "parent": "Body",
+   "pivot": [
+    -0.62,
+    2.8,
+    -1.05
+   ]
+  },
+  "LegFR": {
+   "parent": "Body",
+   "pivot": [
+    0.62,
+    2.8,
+    -1.05
+   ]
+  },
+  "LegBL": {
+   "parent": "Body",
+   "pivot": [
+    -0.62,
+    2.8,
+    1.05
+   ]
+  },
+  "LegBR": {
+   "parent": "Body",
+   "pivot": [
+    0.62,
+    2.8,
+    1.05
+   ]
+  },
+  "Tail": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    3.45,
+    1.55
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#c9793e",
+  "Second": "#fff0d8",
+  "Dark": "#4b2d1f",
+  "Accent": "#f3c98b",
+  "Eye": "#21130d",
+  "White": "#ffffff"
+ }
+}

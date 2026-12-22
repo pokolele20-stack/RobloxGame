@@ -1,0 +1,23 @@
+{
+ "id": "crystal_cluster",
+ "assetId": 132475909518444,
+ "size": [
+  13.3,
+  13.0,
+  9.522
+ ],
+ "nodes": {
+  "Body": {
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#38b6ff",
+  "Glow": "#8dfff2"
+ },
+ "tris": 394
+}

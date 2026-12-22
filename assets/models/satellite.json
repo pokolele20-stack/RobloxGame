@@ -1,0 +1,27 @@
+{
+ "id": "satellite",
+ "assetId": 85840024331621,
+ "size": [
+  13.9,
+  12.332,
+  6.095
+ ],
+ "nodes": {
+  "Body": {
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#dfe6f3",
+  "Second": "#2f6bff",
+  "Accent": "#ffb52e",
+  "Dark": "#59637d",
+  "White": "#ffffff",
+  "Glow": "#ff4b5c"
+ },
+ "tris": 814
+}

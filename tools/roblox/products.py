@@ -1,0 +1,24 @@
+"""Создаёт товары и пропуска из src/shared/Products.luau, у которых id = 0, и вписывает полученные id. Повтор безопасен.
+Ключу нужны права developer-product:write и game-pass:write. Запуск: bash -c '. tools/roblox/common.sh; export RBX_KEY RBX_UNIVERSE; python3 tools/roblox/products.py'"""
+import json, os, pathlib, re, subprocess, sys, time
+p = pathlib.Path(__file__).resolve().parents[2] / 'src/shared/Products.luau'
+U = os.environ['RBX_UNIVERSE']
+URL = {'passes': (f'https://apis.roblox.com/game-passes/v1/universes/{U}/game-passes', 'gamePassId'),
+       'products': (f'https://apis.roblox.com/developer-products/v2/universes/{U}/developer-products', 'productId')}
+group = None
+lines = p.read_text().split('\n')
+for n, line in enumerate(lines):
+    if re.match(r'\s*(\w*\.)?passes\s*=|.*Products\.passes = ', line): group = 'passes'
+    elif re.match(r'\s*(\w*\.)?products\s*=|.*Products\.products = ', line): group = 'products'
+    m = re.match(r'\s*(\w+) = \{ id = 0, price = (\d+),.* en = "([^"]+)".* den = "([^"]*)"', line)
+    if not m or not group: continue
+    url, field = URL[group]
+    key, price, name, about = m.groups()
+    r = subprocess.run(['curl', '-s', '-X', 'POST', '-H', '@-', '--form-string', f'name={name}', '--form-string', f'description={about}',
+                        '--form-string', f'price={price}', '--form-string', 'isForSale=true', url],
+                       input=f"x-api-key: {os.environ['RBX_KEY']}\n", capture_output=True, text=True).stdout
+    try: new = json.loads(r).get(field) or json.loads(r).get('id')
+    except ValueError: new = None
+    if not new: print(group, key, 'не создан:', r[:300]); sys.exit(1)
+    lines[n] = line.replace('id = 0', f'id = {new}', 1); p.write_text('\n'.join(lines)); print(group, key, new); time.sleep(1)
+print('готово')

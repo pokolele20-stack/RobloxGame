@@ -1,0 +1,131 @@
+{
+ "slots": {
+  "Main": "#a9713f",
+  "Second": "#c99560",
+  "Dark": "#4e3222",
+  "Accent": "#ff9320",
+  "Eye": "#20130c",
+  "White": "#ffffff"
+ },
+ "nodes": {
+  "Body": {
+   "pivot": [
+    0.0,
+    0.0,
+    1.9
+   ],
+   "pieces": [
+    {
+     "part": "capybara_body.part",
+     "slot": "Main",
+     "paint": "capybara_body.paint.json"
+    }
+   ]
+  },
+  "Head": {
+   "parent": "Body",
+   "pivot": [
+    0.0,
+    -1.3,
+    2.7
+   ],
+   "pieces": [
+    {
+     "part": "capybara_head.part",
+     "slot": "Main",
+     "paint": "capybara_head.paint.json"
+    }
+   ]
+  },
+  "EarL": {
+   "parent": "Head",
+   "pivot": [
+    0.75,
+    -1.1,
+    4.0
+   ],
+   "pieces": [
+    {
+     "part": "capybara_earl.part",
+     "slot": "Main",
+     "paint": "capybara_earl.paint.json"
+    }
+   ]
+  },
+  "EarR": {
+   "parent": "Head",
+   "pivot": [
+    -0.75,
+    -1.1,
+    4.0
+   ],
+   "pieces": [
+    {
+     "part": "capybara_earr.part",
+     "slot": "Main",
+     "paint": "capybara_earr.paint.json"
+    }
+   ]
+  },
+  "LegFL": {
+   "parent": "Body",
+   "pivot": [
+    0.95,
+    -1.05,
+    1.35
+   ],
+   "pieces": [
+    {
+     "part": "capybara_legfl.part",
+     "slot": "Main",
+     "paint": "capybara_legfl.paint.json"
+    }
+   ]
+  },
+  "LegFR": {
+   "parent": "Body",
+   "pivot": [
+    -0.95,
+    -1.05,
+    1.35
+   ],
+   "pieces": [
+    {
+     "part": "capybara_legfr.part",
+     "slot": "Main",
+     "paint": "capybara_legfr.paint.json"
+    }
+   ]
+  },
+  "LegBL": {
+   "parent": "Body",
+   "pivot": [
+    0.95,
+    1.35,
+    1.35
+   ],
+   "pieces": [
+    {
+     "part": "capybara_legbl.part",
+     "slot": "Main",
+     "paint": "capybara_legbl.paint.json"
+    }
+   ]
+  },
+  "LegBR": {
+   "parent": "Body",
+   "pivot": [
+    -0.95,
+    1.35,
+    1.35
+   ],
+   "pieces": [
+    {
+     "part": "capybara_legbr.part",
+     "slot": "Main",
+     "paint": "capybara_legbr.paint.json"
+    }
+   ]
+  }
+ }
+}

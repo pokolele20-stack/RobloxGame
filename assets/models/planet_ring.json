@@ -1,0 +1,24 @@
+{
+ "id": "planet_ring",
+ "assetId": 123798685232863,
+ "size": [
+  20.803,
+  12.006,
+  19.658
+ ],
+ "nodes": {
+  "Body": {
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#ff9d4d",
+  "Second": "#ffd08a",
+  "Glow": "#9b7bff"
+ },
+ "tris": 882
+}

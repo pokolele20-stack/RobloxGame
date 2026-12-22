@@ -1,0 +1,25 @@
+{
+ "id": "gate_arch",
+ "assetId": 72577600103377,
+ "size": [
+  93.4,
+  49.0,
+  13.4
+ ],
+ "nodes": {
+  "Body": {
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#6fa8dc",
+  "Second": "#e8f3ff",
+  "Glow": "#5ff2ff",
+  "Accent": "#ff5a4a"
+ },
+ "tris": 1380
+}

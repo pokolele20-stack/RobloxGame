@@ -1,0 +1,99 @@
+{
+ "id": "wolf",
+ "assetId": 114565507642028,
+ "tris": 1722,
+ "size": [
+  4.48,
+  7.55,
+  9.53
+ ],
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    2.9,
+    0.0
+   ]
+  },
+  "Head": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    4.3,
+    -1.6
+   ]
+  },
+  "EarL": {
+   "parent": "Head",
+   "pivot": [
+    -0.952,
+    5.644,
+    -0.872
+   ]
+  },
+  "EarR": {
+   "parent": "Head",
+   "pivot": [
+    0.952,
+    5.644,
+    -0.872
+   ]
+  },
+  "LegFL": {
+   "parent": "Body",
+   "pivot": [
+    -0.82,
+    2.55,
+    -1.2
+   ]
+  },
+  "LegFR": {
+   "parent": "Body",
+   "pivot": [
+    0.82,
+    2.55,
+    -1.2
+   ]
+  },
+  "LegBL": {
+   "parent": "Body",
+   "pivot": [
+    -0.82,
+    2.55,
+    1.3
+   ]
+  },
+  "LegBR": {
+   "parent": "Body",
+   "pivot": [
+    0.82,
+    2.55,
+    1.3
+   ]
+  },
+  "Tail": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    3.25,
+    1.8
+   ]
+  },
+  "Tail2": {
+   "parent": "Tail",
+   "pivot": [
+    -0.0,
+    3.0,
+    3.3
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#6d86ad",
+  "Second": "#eef4fb",
+  "Dark": "#2f3d57",
+  "Accent": "#ffc93c",
+  "Eye": "#141b2b",
+  "White": "#ffffff"
+ }
+}

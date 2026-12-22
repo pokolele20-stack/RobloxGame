@@ -1,0 +1,161 @@
+{
+ "slots": {
+  "Main": "#a8623a",
+  "Second": "#6e3b25",
+  "Dark": "#3c2219",
+  "Accent": "#e9b98a",
+  "Eye": "#170d09",
+  "White": "#fff4dc"
+ },
+ "nodes": {
+  "Body": {
+   "pivot": [
+    0.0,
+    0.0,
+    4.2
+   ],
+   "pieces": [
+    {
+     "part": "mammoth_body.part",
+     "slot": "Main",
+     "paint": "mammoth_body.paint.json"
+    }
+   ]
+  },
+  "Head": {
+   "parent": "Body",
+   "pivot": [
+    0.0,
+    -2.1,
+    4.9
+   ],
+   "pieces": [
+    {
+     "part": "mammoth_head.part",
+     "slot": "Main",
+     "paint": "mammoth_head.paint.json"
+    }
+   ]
+  },
+  "Jaw": {
+   "parent": "Head",
+   "pivot": [
+    0.0,
+    -3.9,
+    4.9
+   ],
+   "pieces": [
+    {
+     "part": "mammoth_jaw.part",
+     "slot": "Main",
+     "paint": "mammoth_jaw.paint.json"
+    }
+   ]
+  },
+  "EarL": {
+   "parent": "Head",
+   "pivot": [
+    1.4,
+    -2.45,
+    6.1
+   ],
+   "pieces": [
+    {
+     "part": "mammoth_earl.part",
+     "slot": "Main",
+     "paint": "mammoth_earl.paint.json"
+    }
+   ]
+  },
+  "EarR": {
+   "parent": "Head",
+   "pivot": [
+    -1.4,
+    -2.45,
+    6.1
+   ],
+   "pieces": [
+    {
+     "part": "mammoth_earr.part",
+     "slot": "Main",
+     "paint": "mammoth_earr.paint.json"
+    }
+   ]
+  },
+  "LegFL": {
+   "parent": "Body",
+   "pivot": [
+    1.15,
+    -1.35,
+    3.0
+   ],
+   "pieces": [
+    {
+     "part": "mammoth_legfl.part",
+     "slot": "Main",
+     "paint": "mammoth_legfl.paint.json"
+    }
+   ]
+  },
+  "LegFR": {
+   "parent": "Body",
+   "pivot": [
+    -1.15,
+    -1.35,
+    3.0
+   ],
+   "pieces": [
+    {
+     "part": "mammoth_legfr.part",
+     "slot": "Main",
+     "paint": "mammoth_legfr.paint.json"
+    }
+   ]
+  },
+  "LegBL": {
+   "parent": "Body",
+   "pivot": [
+    1.15,
+    1.6,
+    3.0
+   ],
+   "pieces": [
+    {
+     "part": "mammoth_legbl.part",
+     "slot": "Main",
+     "paint": "mammoth_legbl.paint.json"
+    }
+   ]
+  },
+  "LegBR": {
+   "parent": "Body",
+   "pivot": [
+    -1.15,
+    1.6,
+    3.0
+   ],
+   "pieces": [
+    {
+     "part": "mammoth_legbr.part",
+     "slot": "Main",
+     "paint": "mammoth_legbr.paint.json"
+    }
+   ]
+  },
+  "Tail": {
+   "parent": "Body",
+   "pivot": [
+    0.0,
+    2.7,
+    4.2
+   ],
+   "pieces": [
+    {
+     "part": "mammoth_tail.part",
+     "slot": "Main",
+     "paint": "mammoth_tail.paint.json"
+    }
+   ]
+  }
+ }
+}

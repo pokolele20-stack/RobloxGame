@@ -6,8 +6,12 @@ set -euo pipefail
 . "$(dirname "$0")/common.sh"
 body=$(mktemp)
 python3 -c 'import json,sys; json.dump({"script": open(sys.argv[1], encoding="utf-8").read()}, open(sys.argv[2], "w"))' "$1" "$body"
+# Слишком частые задачи Roblox отклоняет: ждём и пробуем снова.
+for _ in 1 2 3 4 5 6; do
 r=$(curl -s -X POST -H "x-api-key: $RBX_KEY" -H 'Content-Type: application/json' --data-binary @"$body" "$API/cloud/v2/universes/$RBX_UNIVERSE/places/$RBX_PLACE/luau-execution-session-tasks")
 t=$(echo "$r" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("path",""))')
+[ -n "$t" ] && break; sleep 10
+done
 [ -n "$t" ] || { echo "$r"; exit 1; }
 for _ in $(seq 1 75); do
   sleep 4

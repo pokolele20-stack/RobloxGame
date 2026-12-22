@@ -1,0 +1,99 @@
+{
+ "id": "mammoth",
+ "assetId": 75943384552127,
+ "tris": 2959,
+ "size": [
+  7.44,
+  9.1,
+  11.04
+ ],
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    4.2,
+    0.0
+   ]
+  },
+  "Head": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    4.9,
+    -2.1
+   ]
+  },
+  "Jaw": {
+   "parent": "Head",
+   "pivot": [
+    -0.0,
+    4.9,
+    -3.9
+   ]
+  },
+  "EarL": {
+   "parent": "Head",
+   "pivot": [
+    -1.4,
+    6.1,
+    -2.45
+   ]
+  },
+  "EarR": {
+   "parent": "Head",
+   "pivot": [
+    1.4,
+    6.1,
+    -2.45
+   ]
+  },
+  "LegFL": {
+   "parent": "Body",
+   "pivot": [
+    -1.15,
+    3.0,
+    -1.35
+   ]
+  },
+  "LegFR": {
+   "parent": "Body",
+   "pivot": [
+    1.15,
+    3.0,
+    -1.35
+   ]
+  },
+  "LegBL": {
+   "parent": "Body",
+   "pivot": [
+    -1.15,
+    3.0,
+    1.6
+   ]
+  },
+  "LegBR": {
+   "parent": "Body",
+   "pivot": [
+    1.15,
+    3.0,
+    1.6
+   ]
+  },
+  "Tail": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    4.2,
+    2.7
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#a8623a",
+  "Second": "#6e3b25",
+  "Dark": "#3c2219",
+  "Accent": "#e9b98a",
+  "Eye": "#170d09",
+  "White": "#fff4dc"
+ }
+}

@@ -1,0 +1,16 @@
+partdown 2
+part "Спутник: Body Main" {
+  color "#dfe6f3"
+  material "Painted resin" (density: 0.0011 g/mm3)
+  made by print
+  frame fr1 = place(origin: [0, 0, 31], z: [0.00000, 0.00000, 1.00000], x: [1.00000, 0.00000, 0.00000])
+  sketch sk2 on fr1 { o = polygon([[-19, -19], [19, -19], [19, 19], [-19, 19]]) }
+  ex3 = extrude(sk2, 50)
+  ch4 = chamfer(edges(ex3, convex), 6)
+  frame fr5 = place(origin: [0, 0, 80], z: [0.00000, 0.00000, 1.00000], x: [1.00000, 0.00000, 0.00000])
+  frame fr6 = place(origin: [0, 0, 92], z: [0.00000, 0.00000, 1.00000], x: [1.00000, 0.00000, 0.00000])
+  sketch sk7 on fr5 { o = polygon([[17, 7.042], [7.042, 17], [-7.042, 17], [-17, 7.042], [-17, -7.042], [-7.042, -17], [7.042, -17], [17, -7.042]]) }
+  sketch sk8 on fr6 { o = polygon([[10, 4.142], [4.142, 10], [-4.142, 10], [-10, 4.142], [-10, -4.142], [-4.142, -10], [4.142, -10], [10, -4.142]]) }
+  co9 = loft([sk7, sk8])
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

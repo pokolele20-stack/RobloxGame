@@ -1,0 +1,13 @@
+partdown 2
+part "Вулкан: Body Glow" {
+  color "#ff7a1c"
+  material "Painted resin" (density: 0.0011 g/mm3)
+  made by print
+  sc1 = sculpt([
+    ball([3, 0, 140], d: [56, 56, 16]),
+    limb([[2, -26, 146], [3, -42, 122], [-6, -53, 86], [8, -74, 46], [2, -94, 8]], d: [15, 19, 17, 20, 26]),
+    limb([[24, 12, 146], [42, 16, 120], [56, 20, 80]], d: [12, 15, 12]),
+    cut(slab(rect(2000, 2000), 400, on: xy, at: [0, 0, 0 - 200]))
+  ], blend: 6, detail: 2)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

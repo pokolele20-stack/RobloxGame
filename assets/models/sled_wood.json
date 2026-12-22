@@ -1,0 +1,44 @@
+{
+ "id": "sled_wood",
+ "assetId": 73357161882827,
+ "size": [
+  7.05,
+  6.55,
+  12.4
+ ],
+ "nodes": {
+  "Body": {
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#d9853b",
+  "Second": "#9a5426",
+  "Accent": "#e8412f",
+  "Dark": "#5d6b80",
+  "Glow": "#ffd23e",
+  "White": "#ffe9c9"
+ },
+ "tris": 1920,
+ "points": {
+  "seat": [
+   0,
+   3.6,
+   -0.6
+  ],
+  "basket": [
+   0,
+   2.7,
+   3.7
+  ],
+  "hitch": [
+   0,
+   3.0,
+   -6.3
+  ]
+ }
+}

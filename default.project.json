@@ -4,43 +4,172 @@
     "$className": "DataModel",
     "Workspace": {
       "$className": "Workspace",
-      "Baseplate": {
+      "$properties": {
+        "StreamingEnabled": false,
+        "Gravity": 196.2,
+        "FallenPartsDestroyHeight": -400
+      },
+      "CampFloor": {
         "$className": "Part",
         "$properties": {
           "Anchored": true,
-          "Size": [512, 4, 512],
-          "Position": [0, -2, 0],
-          "Color": [0.36, 0.72, 0.33],
-          "Material": "Grass",
+          "Size": [
+            520,
+            8,
+            420
+          ],
+          "Color": [
+            0.9,
+            0.955,
+            1.0
+          ],
+          "Material": "SmoothPlastic",
           "TopSurface": "Smooth",
-          "BottomSurface": "Smooth"
+          "BottomSurface": "Smooth",
+          "CFrame": {
+            "CFrame": {
+              "position": [
+                0,
+                -4,
+                30
+              ],
+              "orientation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          }
         }
       },
       "SpawnLocation": {
         "$className": "SpawnLocation",
         "$properties": {
           "Anchored": true,
-          "Size": [12, 1, 12],
-          "Position": [0, 0.5, 0],
-          "Color": [0.95, 0.95, 0.95],
+          "Transparency": 1,
+          "CanCollide": false,
+          "Size": [
+            12,
+            1,
+            12
+          ],
+          "Duration": 0,
           "TopSurface": "Smooth",
-          "BottomSurface": "Smooth"
+          "BottomSurface": "Smooth",
+          "CFrame": {
+            "CFrame": {
+              "position": [
+                0,
+                0.5,
+                120
+              ],
+              "orientation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          }
         }
       }
     },
     "Lighting": {
       "$className": "Lighting",
       "$properties": {
-        "ClockTime": 14,
-        "Brightness": 3,
+        "ClockTime": 13,
+        "Brightness": 2.6,
         "GlobalShadows": true,
-        "Ambient": [0.45, 0.45, 0.5],
-        "OutdoorAmbient": [0.6, 0.6, 0.65]
+        "Ambient": [
+          0.52,
+          0.55,
+          0.66
+        ],
+        "OutdoorAmbient": [
+          0.62,
+          0.66,
+          0.76
+        ],
+        "EnvironmentDiffuseScale": 0.6,
+        "EnvironmentSpecularScale": 0.5
       }
     },
     "ServerScriptService": {
       "$className": "ServerScriptService",
-      "Server": { "$path": "src/server" }
+      "LihFolk": {
+        "$path": "vendor/lihfolk-v2/skills/lihfolk-systems/src/Server"
+      },
+      "Server": {
+        "$path": "src/server"
+      }
+    },
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "LihFolk": {
+        "$path": "vendor/lihfolk-v2/skills/lihfolk-systems/src/Shared"
+      },
+      "LihFolkConfig": {
+        "$path": "src/config/LihFolkConfig.luau"
+      },
+      "Shared": {
+        "$path": "src/shared"
+      },
+      "Models": {
+        "$path": "assets/rbxm"
+      }
+    },
+    "ServerStorage": {
+      "$className": "ServerStorage",
+      "LihFolkSecrets": {
+        "$path": "src/config/LihFolkSecrets.luau"
+      }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "$properties": {
+        "CharacterWalkSpeed": 28
+      },
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "Client": {
+          "$path": "src/client"
+        }
+      }
+    },
+    "StarterGui": {
+      "$className": "StarterGui",
+      "$properties": {
+        "ScreenOrientation": "LandscapeSensor"
+      }
+    },
+    "Players": {
+      "$className": "Players",
+      "$properties": {
+        "CharacterAutoLoads": true
+      }
     }
   }
 }

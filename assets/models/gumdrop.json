@@ -1,0 +1,24 @@
+{
+ "id": "gumdrop",
+ "assetId": 85131272251350,
+ "size": [
+  10.991,
+  8.738,
+  10.643
+ ],
+ "nodes": {
+  "Body": {
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#ff4f9a",
+  "White": "#ffffff",
+  "Second": "#ffc0dd"
+ },
+ "tris": 774
+}

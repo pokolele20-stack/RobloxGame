@@ -1,0 +1,57 @@
+partdown 2
+part "Деревянные сани: Body Second" {
+  color "#9a5426"
+  material "Painted resin" (density: 0.0011 g/mm3)
+  made by print
+  frame fr1 = place(origin: [0, -32, 15.5], z: [0.00000, 0.00000, 1.00000], x: [1.00000, 0.00000, 0.00000])
+  sketch sk2 on fr1 { o = polygon([[-32, -4], [32, -4], [32, 4], [-32, 4]]) }
+  ex3 = extrude(sk2, 6)
+  ch4 = chamfer(edges(ex3, convex), 1.5)
+  frame fr5 = place(origin: [-26.595, -32, 5.063], z: [-0.13917, 0.00000, 0.99027], x: [0.99027, 0.00000, 0.13917])
+  sketch sk6 on fr5 { o = polygon([[-3.5, -3.75], [3.5, -3.75], [3.5, 3.75], [-3.5, 3.75]]) }
+  ex7 = extrude(sk6, 13)
+  ch8 = chamfer(edges(ex7, convex), 1.2)
+  frame fr9 = place(origin: [26.595, -32, 5.063], z: [0.13917, 0.00000, 0.99027], x: [0.99027, 0.00000, -0.13917])
+  sketch sk10 on fr9 { o = polygon([[-3.5, -3.75], [3.5, -3.75], [3.5, 3.75], [-3.5, 3.75]]) }
+  ex11 = extrude(sk10, 13)
+  ch12 = chamfer(edges(ex11, convex), 1.2)
+  frame fr13 = place(origin: [0, 0, 15.5], z: [0.00000, 0.00000, 1.00000], x: [1.00000, 0.00000, 0.00000])
+  sketch sk14 on fr13 { o = polygon([[-32, -4], [32, -4], [32, 4], [-32, 4]]) }
+  ex15 = extrude(sk14, 6)
+  ch16 = chamfer(edges(ex15, convex), 1.5)
+  frame fr17 = place(origin: [-26.595, 0, 5.063], z: [-0.13917, 0.00000, 0.99027], x: [0.99027, 0.00000, 0.13917])
+  sketch sk18 on fr17 { o = polygon([[-3.5, -3.75], [3.5, -3.75], [3.5, 3.75], [-3.5, 3.75]]) }
+  ex19 = extrude(sk18, 13)
+  ch20 = chamfer(edges(ex19, convex), 1.2)
+  frame fr21 = place(origin: [26.595, 0, 5.063], z: [0.13917, 0.00000, 0.99027], x: [0.99027, 0.00000, -0.13917])
+  sketch sk22 on fr21 { o = polygon([[-3.5, -3.75], [3.5, -3.75], [3.5, 3.75], [-3.5, 3.75]]) }
+  ex23 = extrude(sk22, 13)
+  ch24 = chamfer(edges(ex23, convex), 1.2)
+  frame fr25 = place(origin: [0, 34, 15.5], z: [0.00000, 0.00000, 1.00000], x: [1.00000, 0.00000, 0.00000])
+  sketch sk26 on fr25 { o = polygon([[-32, -4], [32, -4], [32, 4], [-32, 4]]) }
+  ex27 = extrude(sk26, 6)
+  ch28 = chamfer(edges(ex27, convex), 1.5)
+  frame fr29 = place(origin: [-26.595, 34, 5.063], z: [-0.13917, 0.00000, 0.99027], x: [0.99027, 0.00000, 0.13917])
+  sketch sk30 on fr29 { o = polygon([[-3.5, -3.75], [3.5, -3.75], [3.5, 3.75], [-3.5, 3.75]]) }
+  ex31 = extrude(sk30, 13)
+  ch32 = chamfer(edges(ex31, convex), 1.2)
+  frame fr33 = place(origin: [26.595, 34, 5.063], z: [0.13917, 0.00000, 0.99027], x: [0.99027, 0.00000, -0.13917])
+  sketch sk34 on fr33 { o = polygon([[-3.5, -3.75], [3.5, -3.75], [3.5, 3.75], [-3.5, 3.75]]) }
+  ex35 = extrude(sk34, 13)
+  ch36 = chamfer(edges(ex35, convex), 1.2)
+  frame fr37 = place(origin: [0, 23.5, 25.5], z: [0.00000, 0.00000, 1.00000], x: [1.00000, 0.00000, 0.00000])
+  sketch sk38 on fr37 { o = polygon([[-28, -2.5], [28, -2.5], [28, 2.5], [-28, 2.5]]) }
+  ex39 = extrude(sk38, 29)
+  ch40 = chamfer(edges(ex39, convex), 1.2)
+  frame fr41 = place(origin: [0, 50.5, 25.5], z: [0.00000, 0.00000, 1.00000], x: [1.00000, 0.00000, 0.00000])
+  sketch sk42 on fr41 { o = polygon([[-28, -2.5], [28, -2.5], [28, 2.5], [-28, 2.5]]) }
+  ex43 = extrude(sk42, 29)
+  ch44 = chamfer(edges(ex43, convex), 1.2)
+  frame fr45 = place(origin: [-26.5, 37, 26], z: [0.00000, 0.00000, 1.00000], x: [1.00000, 0.00000, 0.00000])
+  sketch sk46 on fr45 { o = polygon([[-2.5, -14.5], [2.5, -14.5], [2.5, 14.5], [-2.5, 14.5]]) }
+  ex47 = extrude(sk46, 28)
+  frame fr48 = place(origin: [26.5, 37, 26], z: [0.00000, 0.00000, 1.00000], x: [1.00000, 0.00000, 0.00000])
+  sketch sk49 on fr48 { o = polygon([[-2.5, -14.5], [2.5, -14.5], [2.5, 14.5], [-2.5, 14.5]]) }
+  ex50 = extrude(sk49, 28)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

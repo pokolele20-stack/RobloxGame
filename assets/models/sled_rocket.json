@@ -1,0 +1,52 @@
+{
+ "id": "sled_rocket",
+ "assetId": 84536687566346,
+ "size": [
+  8.12,
+  8.6,
+  17.4
+ ],
+ "nodes": {
+  "Body": {
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Flame": {
+   "parent": "Body",
+   "pivot": [
+    0,
+    3.0,
+    6.6
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#f4f7ff",
+  "Second": "#8b4dff",
+  "Accent": "#ff3d5a",
+  "Dark": "#3e4663",
+  "Glow": "#ffb52e",
+  "White": "#9be8ff"
+ },
+ "tris": 1684,
+ "points": {
+  "seat": [
+   0,
+   4.15,
+   -0.8
+  ],
+  "basket": [
+   0,
+   3.6,
+   3.3
+  ],
+  "hitch": [
+   0,
+   3.2,
+   -6.9
+  ]
+ }
+}

@@ -1,0 +1,161 @@
+{
+ "slots": {
+  "Main": "#6d86ad",
+  "Second": "#eef4fb",
+  "Dark": "#2f3d57",
+  "Accent": "#ffc93c",
+  "Eye": "#141b2b",
+  "White": "#ffffff"
+ },
+ "nodes": {
+  "Body": {
+   "pivot": [
+    0.0,
+    0.0,
+    2.9
+   ],
+   "pieces": [
+    {
+     "part": "wolf_body.part",
+     "slot": "Main",
+     "paint": "wolf_body.paint.json"
+    }
+   ]
+  },
+  "Head": {
+   "parent": "Body",
+   "pivot": [
+    0.0,
+    -1.6,
+    4.3
+   ],
+   "pieces": [
+    {
+     "part": "wolf_head.part",
+     "slot": "Main",
+     "paint": "wolf_head.paint.json"
+    }
+   ]
+  },
+  "EarL": {
+   "parent": "Head",
+   "pivot": [
+    0.952,
+    -0.872,
+    5.644
+   ],
+   "pieces": [
+    {
+     "part": "wolf_earl.part",
+     "slot": "Main",
+     "paint": "wolf_earl.paint.json"
+    }
+   ]
+  },
+  "EarR": {
+   "parent": "Head",
+   "pivot": [
+    -0.952,
+    -0.872,
+    5.644
+   ],
+   "pieces": [
+    {
+     "part": "wolf_earr.part",
+     "slot": "Main",
+     "paint": "wolf_earr.paint.json"
+    }
+   ]
+  },
+  "LegFL": {
+   "parent": "Body",
+   "pivot": [
+    0.82,
+    -1.2,
+    2.55
+   ],
+   "pieces": [
+    {
+     "part": "wolf_legfl.part",
+     "slot": "Main",
+     "paint": "wolf_legfl.paint.json"
+    }
+   ]
+  },
+  "LegFR": {
+   "parent": "Body",
+   "pivot": [
+    -0.82,
+    -1.2,
+    2.55
+   ],
+   "pieces": [
+    {
+     "part": "wolf_legfr.part",
+     "slot": "Main",
+     "paint": "wolf_legfr.paint.json"
+    }
+   ]
+  },
+  "LegBL": {
+   "parent": "Body",
+   "pivot": [
+    0.82,
+    1.3,
+    2.55
+   ],
+   "pieces": [
+    {
+     "part": "wolf_legbl.part",
+     "slot": "Main",
+     "paint": "wolf_legbl.paint.json"
+    }
+   ]
+  },
+  "LegBR": {
+   "parent": "Body",
+   "pivot": [
+    -0.82,
+    1.3,
+    2.55
+   ],
+   "pieces": [
+    {
+     "part": "wolf_legbr.part",
+     "slot": "Main",
+     "paint": "wolf_legbr.paint.json"
+    }
+   ]
+  },
+  "Tail": {
+   "parent": "Body",
+   "pivot": [
+    0.0,
+    1.8,
+    3.25
+   ],
+   "pieces": [
+    {
+     "part": "wolf_tail.part",
+     "slot": "Main",
+     "paint": "wolf_tail.paint.json"
+    }
+   ]
+  },
+  "Tail2": {
+   "parent": "Tail",
+   "pivot": [
+    0.0,
+    3.3,
+    3.0
+   ],
+   "pieces": [
+    {
+     "part": "wolf_tail2.part",
+     "slot": "Main",
+     "paint": "wolf_tail2.paint.json"
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,15 @@
+partdown 2
+part "Указатель: Body Main" {
+  color "#e59a4e"
+  material "Painted resin" (density: 0.0011 g/mm3)
+  made by print
+  frame fr1 = place(origin: [0, 0, 69], z: [0.00000, -1.00000, 0.00000], x: [0.99863, 0.00000, -0.05234])
+  sketch sk2 on fr1 { o = polygon([[-26, -8], [19, -8], [33, 0], [19, 8], [-26, 8]]) }
+  ex3 = extrude(sk2, 5.5)
+  ch4 = chamfer(edges(ex3, convex), 1.3)
+  frame fr5 = place(origin: [0, 0, 47], z: [-0.00000, -1.00000, 0.00000], x: [0.99756, 0.00000, 0.06976])
+  sketch sk6 on fr5 { o = polygon([[26, 8], [-19, 8], [-33, 0], [-19, -8], [26, -8]]) }
+  ex7 = extrude(sk6, 5.5)
+  ch8 = chamfer(edges(ex7, convex), 1.3)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

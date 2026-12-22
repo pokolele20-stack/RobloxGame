@@ -15,6 +15,14 @@ if ! command -v rojo >/dev/null; then
   unzip -oq "$tmp/rojo.zip" -d "$HOME/.local/bin"
   chmod +x "$HOME/.local/bin/rojo"
 fi
+# Проверка типов и запуск Luau без Studio.
+if [ ! -x "$HOME/lt/luau-lsp" ]; then
+  tmp=$(mktemp -d); mkdir -p "$HOME/lt"
+  curl -fsSL -o "$tmp/luau.zip" https://github.com/luau-lang/luau/releases/latest/download/luau-ubuntu.zip
+  curl -fsSL -o "$tmp/lsp.zip" https://github.com/JohnnyMorganz/luau-lsp/releases/latest/download/luau-lsp-linux-x86_64.zip
+  unzip -oq "$tmp/luau.zip" -d "$HOME/lt"; unzip -oq "$tmp/lsp.zip" -d "$HOME/lt"; chmod +x "$HOME/lt"/luau*
+  curl -fsSL -o "$HOME/lt/globalTypes.d.luau" https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau
+fi
 # Справочник и готовые системы LihFolk V2: в репозитории не хранится, скачивается в vendor/.
 [ -d vendor/lihfolk-v2/.git ] || git clone -q --depth 1 https://github.com/lihfolk-cy/v2-vault vendor/lihfolk-v2
 python3 -c 'import bpy; print("blender", bpy.app.version_string)'

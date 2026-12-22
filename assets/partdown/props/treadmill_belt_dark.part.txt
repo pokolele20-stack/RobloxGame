@@ -1,0 +1,9 @@
+partdown 2
+part "Дорожка: Belt Dark" {
+  color "#36405a"
+  material "Painted resin" (density: 0.0011 g/mm3)
+  made by print
+  sketch sk1 on yz(-35) { o = polygon([[-82, 13], [-77, 8], [79, 8], [84, 13], [79, 18.5], [-77, 18.5]]) }
+  ex2 = extrude(sk1, 70)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

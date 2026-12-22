@@ -1,0 +1,16 @@
+partdown 2
+part "Сундук: Lid Accent" {
+  color "#ffc62b"
+  material "Painted resin" (density: 0.0011 g/mm3)
+  made by print
+  sketch sk1 on yz(-27.5) { o = polygon([[-19.8, 30], [19.8, 30], [19.8, 37.5], [12, 49], [-12, 49], [-19.8, 37.5]]) }
+  ex2 = extrude(sk1, 8)
+  ch3 = chamfer(edges(ex2, convex), 1.2)
+  sketch sk4 on yz(-4) { o = polygon([[-19.8, 30], [19.8, 30], [19.8, 37.5], [12, 49], [-12, 49], [-19.8, 37.5]]) }
+  ex5 = extrude(sk4, 8)
+  ch6 = chamfer(edges(ex5, convex), 1.2)
+  sketch sk7 on yz(19.5) { o = polygon([[-19.8, 30], [19.8, 30], [19.8, 37.5], [12, 49], [-12, 49], [-19.8, 37.5]]) }
+  ex8 = extrude(sk7, 8)
+  ch9 = chamfer(edges(ex8, convex), 1.2)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,33 @@
+partdown 2
+part "Ракетные сани: Body Accent" {
+  color "#ff3d5a"
+  material "Painted resin" (density: 0.0011 g/mm3)
+  made by print
+  frame fr1 = place(origin: [0, -49, 32], z: [0.00000, -1.00000, 0.00000], x: [1.00000, 0.00000, 0.00000])
+  frame fr2 = place(origin: [0, -69, 32], z: [0.00000, -1.00000, 0.00000], x: [1.00000, 0.00000, 0.00000])
+  sketch sk3 on fr1 { o = polygon([[17.5, 7.249], [7.249, 17.5], [-7.249, 17.5], [-17.5, 7.249], [-17.5, -7.249], [-7.249, -17.5], [7.249, -17.5], [17.5, -7.249]]) }
+  sketch sk4 on fr2 { o = polygon([[4.5, 1.864], [1.864, 4.5], [-1.864, 4.5], [-4.5, 1.864], [-4.5, -1.864], [-1.864, -4.5], [1.864, -4.5], [4.5, -1.864]]) }
+  co5 = loft([sk3, sk4])
+  sketch sk6 on yz(-28) { o = polygon([[18, 30], [58, 16], [66, 22], [50, 40], [22, 44]]) }
+  ex7 = extrude(sk6, 5)
+  ch8 = chamfer(edges(ex7, convex), 1.2)
+  frame fr9 = place(origin: [-25.926, 45.899, 32.482], z: [-0.37157, 0.40674, 0.83457], x: [0.91355, 0.00000, 0.40674])
+  sketch sk10 on fr9 { o = polygon([[-2.5, -14], [2.5, -14], [2.5, 14], [-2.5, 14]]) }
+  ex11 = extrude(sk10, 30)
+  ch12 = chamfer(edges(ex11, convex), 2)
+  sketch sk13 on yz(23) { o = polygon([[18, 30], [58, 16], [66, 22], [50, 40], [22, 44]]) }
+  ex14 = extrude(sk13, 5)
+  ch15 = chamfer(edges(ex14, convex), 1.2)
+  frame fr16 = place(origin: [25.926, 45.899, 32.482], z: [0.37157, 0.40674, 0.83457], x: [0.91355, 0.00000, -0.40674])
+  sketch sk17 on fr16 { o = polygon([[-2.5, -14], [2.5, -14], [2.5, 14], [-2.5, 14]]) }
+  ex18 = extrude(sk17, 30)
+  ch19 = chamfer(edges(ex18, convex), 2)
+  sketch sk20 on yz(-3.5) { o = polygon([[28, 54], [52, 54], [68, 86], [54, 86]]) }
+  ex21 = extrude(sk20, 7)
+  ch22 = chamfer(edges(ex21, convex), 1.2)
+  frame fr23 = place(origin: [0, 7.691, 45.127], z: [0.00000, 0.13917, 0.99027], x: [1.00000, 0.00000, 0.00000])
+  sketch sk24 on fr23 { o = polygon([[-17.5, -3], [17.5, -3], [17.5, 3], [-17.5, 3]]) }
+  ex25 = extrude(sk24, 26)
+  ch26 = chamfer(edges(ex25, convex), 2.5)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,108 @@
+{
+ "id": "dragon",
+ "assetId": 109112520813209,
+ "tris": 2865,
+ "size": [
+  11.25,
+  8.77,
+  12.88
+ ],
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    3.0,
+    0.0
+   ]
+  },
+  "Head": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    5.2,
+    -2.05
+   ]
+  },
+  "Jaw": {
+   "parent": "Head",
+   "pivot": [
+    -0.0,
+    5.315,
+    -2.798
+   ]
+  },
+  "WingL": {
+   "parent": "Body",
+   "pivot": [
+    -0.85,
+    3.9,
+    -0.6
+   ]
+  },
+  "WingR": {
+   "parent": "Body",
+   "pivot": [
+    0.85,
+    3.9,
+    -0.6
+   ]
+  },
+  "LegFL": {
+   "parent": "Body",
+   "pivot": [
+    -1.0,
+    2.4,
+    -1.15
+   ]
+  },
+  "LegFR": {
+   "parent": "Body",
+   "pivot": [
+    1.0,
+    2.4,
+    -1.15
+   ]
+  },
+  "LegBL": {
+   "parent": "Body",
+   "pivot": [
+    -1.0,
+    2.4,
+    1.35
+   ]
+  },
+  "LegBR": {
+   "parent": "Body",
+   "pivot": [
+    1.0,
+    2.4,
+    1.35
+   ]
+  },
+  "Tail": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    3.0,
+    2.1
+   ]
+  },
+  "Tail2": {
+   "parent": "Tail",
+   "pivot": [
+    -0.0,
+    2.5,
+    4.0
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#e0313f",
+  "Second": "#ffcf7a",
+  "Dark": "#5b1230",
+  "Accent": "#ff8a2b",
+  "Eye": "#1c0610",
+  "White": "#fff6e0",
+  "Glow": "#ffd23a"
+ }
+}

@@ -1,0 +1,12 @@
+partdown 2
+part "Ель: Body Dark" {
+  color "#8a5630"
+  material "Painted resin" (density: 0.0011 g/mm3)
+  made by print
+  frame fr1 = place(origin: [0, 0, 0], z: [0.00000, 0.00000, 1.00000], x: [1.00000, 0.00000, 0.00000])
+  frame fr2 = place(origin: [0, 0, 50], z: [0.00000, 0.00000, 1.00000], x: [1.00000, 0.00000, 0.00000])
+  sketch sk3 on fr1 { o = polygon([[15.011, 0], [7.506, 13], [-7.506, 13], [-15.011, 0], [-7.506, -13], [7.506, -13]]) }
+  sketch sk4 on fr2 { o = polygon([[9.238, 0], [4.619, 8], [-4.619, 8], [-9.238, 0], [-4.619, -8], [4.619, -8]]) }
+  co5 = loft([sk3, sk4])
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,156 @@
+{
+ "id": "kitsune",
+ "assetId": 128186948094099,
+ "tris": 2272,
+ "size": [
+  11.24,
+  9.7,
+  7.8
+ ],
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    3.2,
+    0.0
+   ]
+  },
+  "Head": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    4.9,
+    -1.4
+   ]
+  },
+  "EarL": {
+   "parent": "Head",
+   "pivot": [
+    -1.14,
+    6.94,
+    -0.92
+   ]
+  },
+  "EarR": {
+   "parent": "Head",
+   "pivot": [
+    1.14,
+    6.94,
+    -0.92
+   ]
+  },
+  "LegFL": {
+   "parent": "Body",
+   "pivot": [
+    -0.8,
+    2.95,
+    -1.2
+   ]
+  },
+  "LegFR": {
+   "parent": "Body",
+   "pivot": [
+    0.8,
+    2.95,
+    -1.2
+   ]
+  },
+  "LegBL": {
+   "parent": "Body",
+   "pivot": [
+    -0.8,
+    2.95,
+    1.3
+   ]
+  },
+  "LegBR": {
+   "parent": "Body",
+   "pivot": [
+    0.8,
+    2.95,
+    1.3
+   ]
+  },
+  "TailA": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    3.5,
+    1.8
+   ]
+  },
+  "TailB": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    3.5,
+    1.8
+   ]
+  },
+  "TailC": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    3.5,
+    1.8
+   ]
+  },
+  "TailD": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    3.5,
+    1.8
+   ]
+  },
+  "TailE": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    3.5,
+    1.8
+   ]
+  },
+  "TailF": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    3.5,
+    1.8
+   ]
+  },
+  "TailG": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    3.5,
+    1.8
+   ]
+  },
+  "TailH": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    3.5,
+    1.8
+   ]
+  },
+  "TailI": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    3.5,
+    1.8
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#ff7418",
+  "Second": "#fff1d6",
+  "Dark": "#47281d",
+  "Accent": "#19a9c4",
+  "Eye": "#24120c",
+  "White": "#ffffff",
+  "Glow": "#1bbbd8"
+ }
+}

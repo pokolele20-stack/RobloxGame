@@ -1,0 +1,135 @@
+-- Симулятор темпа: бот играет заезды подряд, покупает улучшения, открывает яйца.
+-- Печатает, на какой минуте игрок доходит до каждой зоны.
+local Balance = require("Balance")
+local Sim = require("Sim")
+local Track = require("Track")
+local Zones = require("Zones")
+local PetData = require("PetData")
+local Eggs = require("Eggs")
+
+math.randomseed(7)
+
+-- skill 0..1: точность уклонения
+local function playRun(stats, skill, seed)
+	local s = Sim.new(seed, stats)
+	local hits, near = 0, 0
+	local target, seen = 0, {}
+	while not s.caught and s.t < 400 do
+		-- ближайшее препятствие впереди
+		local best, eggX = nil, nil
+		for index = math.floor(s.d / Track.CHUNK), math.floor((s.d + s.v * 1.2) / Track.CHUNK) do
+			for _, it in Sim.chunk(s, index) do
+				if it.d > s.d + 2 and it.d < s.d + s.v * 1.1 and not s.taken[it.id] then
+					if (it.kind == "block" or it.kind == "roller") and (not best or it.d < best.d) then best = it end
+					if it.kind == "egg" then eggX = it.x end
+				end
+			end
+		end
+		if best then
+			local key = math.floor(best.d / 8)
+			if seen[key] == nil then seen[key] = math.random() < skill end
+			if seen[key] then
+				-- выбираем свободное место среди препятствий ряда
+				local options, row = { -22, -14, -7, 0, 7, 14, 22 }, {}
+				for _, it in Sim.chunk(s, math.floor(best.d / Track.CHUNK)) do
+					if (it.kind == "block" or it.kind == "roller") and math.abs(it.d - best.d) < 6 then table.insert(row, it) end
+				end
+				local bx, bs = s.x, -1e9
+				for _, o in options do
+					local clear = 99
+					for _, it in row do
+						clear = math.min(clear, math.abs(Sim.itemX(it, s.t + (it.d - s.d) / s.v) - o))
+					end
+					local score = math.min(clear, 11) * 10 - math.abs(o - s.x)
+					if score > bs then bx, bs = o, score end
+				end
+				target = bx
+			end
+		elseif eggX then target = eggX end
+		local steer = math.clamp((target - s.x) / 4, -1, 1)
+		for _, e in Sim.step(s, 1 / 30, { steer = steer, jump = false, nitro = s.energy >= 1 and s.lead < 90 }) do
+			if e.kind == "crash" then hits += 1 elseif e.kind == "near" then near += 1 end
+		end
+	end
+	return s, hits, near
+end
+
+local function simulate(skill, hours, label)
+	local speed, coins, rebirths, tread = 0, 0, 0, 1
+	local up = {}
+	local pets = { { s = "arctic_fox", m = "normal" } }
+	local t, runs, best = 0, 0, 0
+	local reached = {}
+	local nests = {}
+	local lastZone = 1
+	local longest, runTime = 0, 0
+	local function team()
+		table.sort(pets, function(a, b) return PetData.power(a.s, a.m) > PetData.power(b.s, b.m) end)
+		local out = {}
+		for i = 1, math.min(#pets, Balance.teamSlots(rebirths, false)) do out[i] = pets[i] end
+		return out
+	end
+	while t < hours * 3600 do
+		local rate = Balance.trainRate(Balance.teamPower(team()), tread, rebirths)
+		local stats = Balance.runStats(speed, up)
+		local s, hits = playRun(stats, skill, math.random(1, 1e6))
+		runs += 1
+		runTime += s.t
+		best = math.max(best, s.d)
+		t += s.t + 22 -- 22 с на базе между заездами
+		speed += rate * (s.t * Balance.RUN_TRAIN + 22)
+		coins += (Balance.distanceCoins(s.d) + s.coins) * Balance.rebirthMult(rebirths)
+		local z = Zones.indexAt(s.d)
+		for i = 1, z do
+			if not reached[i] then
+				reached[i] = t
+				print(string.format("  %-8s зона %d (%s): %6.1f мин, заезд %d, скорость %.3g, перерождений %d, дорожка %d, монет %.3g", label, i, Zones.list[i].id, t / 60, runs, speed, rebirths, tread, coins))
+			end
+		end
+		-- яйца
+		for i = 1, math.min(#s.eggs, stats.basket) do
+			if #nests < 3 then
+				local zoneOfEgg = Zones.indexAt(math.floor(s.eggs[#s.eggs - i + 1] / 1000) * Track.CHUNK + 100)
+				table.insert(nests, { zone = zoneOfEgg, at = t + Eggs.eggs[Eggs.forZone(zoneOfEgg)].seconds })
+			end
+		end
+		for i = #nests, 1, -1 do
+			if nests[i].at <= t then
+				local r, acc = math.random() * 100, 0
+				for _, tier in Eggs.eggs[Eggs.forZone(nests[i].zone)].tiers do
+					acc += tier.weight
+					if r <= acc then
+						local m = math.random()
+						table.insert(pets, { s = tier.items[1].id, m = if m < 0.003 then "rainbow" elseif m < 0.023 then "gold" elseif m < 0.1 then "ice" else "normal" })
+						break
+					end
+				end
+				table.remove(nests, i)
+			end
+		end
+		-- покупки
+		while Balance.treadmills[tread + 1] and coins >= Balance.treadmills[tread + 1].cost do
+			tread += 1
+			coins -= Balance.treadmills[tread].cost
+		end
+		for _, id in Balance.UPGRADE_ORDER do
+			local lvl = up[id] or 0
+			if lvl < Balance.upgrades[id].max and Balance.upgradeCost(id, lvl) < coins * 0.4 then
+				coins -= Balance.upgradeCost(id, lvl)
+				up[id] = lvl + 1
+			end
+		end
+		if speed >= Balance.rebirthNeed(rebirths) then
+			rebirths += 1
+			speed, coins = 0, 0
+			if rebirths <= 12 then print(string.format("  %-8s   перерождение %d на %.1f мин", label, rebirths, t / 60)) end
+		end
+	end
+	print(string.format("%s: заездов %d, средний %.0f с, лучший %.0f studs, перерождений %d, петов %d, runners %d", label, runs, runTime / runs, best, rebirths, #pets, up.runners or 0))
+end
+
+for _, k in { 0.6, 0.85, 0.97 } do
+	local s, h = playRun(Balance.runStats(0, {}), k, 5)
+	print(string.format("первый заезд, точность %.2f: %.0f с, %.0f studs, ударов %d, яиц %d, монет %d+%d", k, s.t, s.d, h, #s.eggs, s.coins, Balance.distanceCoins(s.d)))
+end
+simulate(0.8, 10, "средний")

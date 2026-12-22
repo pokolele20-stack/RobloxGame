@@ -1,0 +1,32 @@
+{
+ "id": "chest",
+ "assetId": 136819321850889,
+ "size": [
+  5.75,
+  4.9,
+  4.33
+ ],
+ "nodes": {
+  "Body": {
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Lid": {
+   "parent": "Body",
+   "pivot": [
+    0,
+    3.0,
+    1.85
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#a8572a",
+  "Accent": "#ffc62b",
+  "Glow": "#6ff5ff"
+ },
+ "tris": 676
+}

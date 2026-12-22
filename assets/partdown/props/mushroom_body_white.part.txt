@@ -1,0 +1,12 @@
+partdown 2
+part "Гриб: Body White" {
+  color "#ffffff"
+  material "Painted resin" (density: 0.0011 g/mm3)
+  made by print
+  sc1 = sculpt([
+    group([ball([3, 0, 54], d: [103.5, 103.5, 77.5]), ball([38, -12, 26], d: [48.5, 48.5, 38.5])]),
+    keep(group([ball([-16, -34, 76], d: 26), ball([26, -24, 84], d: 20), ball([4, 6, 93], d: 26), ball([-38, 8, 74], d: 24), ball([38, 22, 74], d: 26), ball([-6, 42, 70], d: 24), ball([32, -32, 36], d: 12), ball([49, -16, 40], d: 11)])),
+    cut(ball([3, 0, 54], d: [95, 95, 69]))
+  ], blend: 0, detail: 1)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

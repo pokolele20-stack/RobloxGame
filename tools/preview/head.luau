@@ -1,0 +1,108 @@
+-- Прогон клиента в облаке Roblox: настоящие классы и типы, вместо кадра — выгрузка деталей и интерфейса в JSON.
+-- Сцена (tools/preview/scenes/*.luau) дописывается ниже и вызывает shot(имя).
+local RS, H, Lighting = game:GetService("ReplicatedStorage"), game:GetService("HttpService"), game:GetService("Lighting")
+local WS = game:GetService("Workspace")
+local Net = require(RS.LihFolk.Net)
+local answers = {}
+Net.Request = function(name, ...) local a = answers[name] if type(a) == "function" then return a(...) end return a and { ok = true, data = a } or { ok = false, code = "Stub" } end
+Net.On = function() end
+local gui = Instance.new("Folder") gui.Name = "TestGui" gui.Parent = WS
+local char = Instance.new("Model") char.Name = "Me"
+local function limb(n, s, y, x, z, c) local p = Instance.new("Part") p.Name = n p.Size = s p.Anchored = true p.CFrame = CFrame.new(x, y, z) p.Color = c p.Material = "SmoothPlastic" p.Parent = char return p end
+local root = limb("HumanoidRootPart", Vector3.new(2, 2, 1), 3, 0, 0, Color3.new(1, 1, 1)) root.Transparency = 1
+local body = { limb("Torso", Vector3.new(2, 2, 1), 3, 0, 0, Color3.fromHex("2F7BFF")), limb("Head", Vector3.new(1.3, 1.3, 1.3), 4.7, 0, 0, Color3.fromHex("FFD8A8")),
+	limb("L", Vector3.new(0.9, 0.9, 2), 2.2, -0.5, -1.2, Color3.fromHex("2B2B4A")), limb("R", Vector3.new(0.9, 0.9, 2), 2.2, 0.5, -1.2, Color3.fromHex("2B2B4A")) }
+Instance.new("Humanoid", char)
+char.Parent = WS
+local function person(name, attrs, character)
+	return { Name = name, DisplayName = name, UserId = 1, LocaleId = "ru-ru", Character = character, attrs = attrs,
+		GetAttribute = function(self, k) return self.attrs[k] end }
+end
+local me = person("Игрок", {}, char)
+local env = { player = me, gui = gui, players = { me }, view = Vector2.new(1280, 720) }
+_G.TestEnv = env
+local Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
+local function mod(n) return require(Client[n]) end
+local Shared = RS.Shared
+local PetData, Balance = require(Shared.PetData), require(Shared.Balance)
+local function state(o)
+	local s = { speed = 0, rate = 1, best = 0, tread = 1, up = {}, rebirths = 0, pets = {}, team = {}, slots = 3, index = {}, nests = {}, nestSlots = 3, boosts = {},
+		quests = {}, intro = true, runs = 5, hatched = 5, items = {}, coins = 0, coinMult = 1, luck = 1, freeRevive = false, friends = 0, settings = {}, purchases = {} }
+	for k, v in o do s[k] = v end
+	local list = {}
+	for _, uid in s.team do table.insert(list, s.pets[uid].s .. ":" .. s.pets[uid].m) end
+	local nests = {}
+	for _, n in s.nests do table.insert(nests, n.egg .. "@" .. n.at) end
+	me.attrs = { Plot = 1, Team = table.concat(list, ","), Nests = table.concat(nests, ","), NestSlots = s.nestSlots, Tread = s.tread, Runners = s.up.runners or 0, Rebirths = s.rebirths, Speed = s.speed, Coins = s.coins, Rate = s.rate, Best = s.best, Joined = os.time() - 400, PaidRandomAllowed = true }
+	s.stats = Balance.runStats(s.speed, s.up)
+	return s
+end
+local r3 = function(n) return math.floor(n * 100 + 0.5) / 100 end
+local shots = {}
+local function dumpParts(rootInst, list, center)
+	for _, p in rootInst:GetDescendants() do
+		if p:IsA("BasePart") and p.ClassName ~= "Terrain" and p.Transparency < 1 and not (center and (p.Position - center).Magnitude > 1500) then
+			local c = { p.CFrame:GetComponents() }
+			for i = 1, 3 do c[i] = r3(c[i]) end
+			for i = 4, 12 do c[i] = math.floor(c[i] * 1000 + 0.5) / 1000 end
+			local kind = p:IsA("MeshPart") and ("m:" .. p.Parent.Name .. "/" .. p.Name) or p:IsA("WedgePart") and "w" or (p:IsA("Part") and p.Shape == Enum.PartType.Cylinder) and "c" or "b"
+			table.insert(list, { kind, c, { r3(p.Size.X), r3(p.Size.Y), r3(p.Size.Z) }, p.Color:ToHex(), math.max(p.Transparency, p.LocalTransparencyModifier), p.Material == Enum.Material.Neon and 1 or 0 })
+		end
+	end
+end
+local function u2(u) return { u.X.Scale, u.X.Offset, u.Y.Scale, u.Y.Offset } end
+local function cs(seq) local o = {} for _, k in seq.Keypoints do table.insert(o, { k.Time, k.Value:ToHex() }) end return o end
+local function dumpGui(o)
+	if o:IsA("GuiObject") and not o.Visible then return nil end
+	if o:IsA("ScreenGui") and not o.Enabled then return nil end
+	local d = { t = o.ClassName, n = o.Name, c = {} }
+	if o:IsA("GuiObject") then
+		d.p, d.s, d.a, d.b, d.bt, d.z, d.r, d.lo = u2(o.Position), u2(o.Size), { o.AnchorPoint.X, o.AnchorPoint.Y }, o.BackgroundColor3:ToHex(), o.BackgroundTransparency, o.ZIndex, o.Rotation, o.LayoutOrder
+	elseif o:IsA("ScreenGui") then d.z = o.DisplayOrder end
+	if o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then
+		d.x, d.px, d.tc, d.ax, d.ay, d.w, d.tt = o.Text, o.TextSize, o.TextColor3:ToHex(), o.TextXAlignment.Name, o.TextYAlignment.Name, o.TextWrapped, o.TextTransparency
+		if o:IsA("TextBox") and o.Text == "" then d.x = o.PlaceholderText end
+	elseif o:IsA("ImageLabel") then d.i, d.it, d.ic = o.Image, o.ImageTransparency, o.ImageColor3:ToHex()
+	elseif o:IsA("ViewportFrame") then
+		d.v = {} dumpParts(o, d.v)
+		local cam = o.CurrentCamera
+		d.cam = { { cam.CFrame:GetComponents() }, cam.FieldOfView }
+	elseif o:IsA("UICorner") then d.v1 = { o.CornerRadius.Scale, o.CornerRadius.Offset }
+	elseif o:IsA("UIStroke") then d.v1, d.b, d.m, d.bt = o.Thickness, o.Color:ToHex(), o.ApplyStrokeMode.Name, o.Transparency
+	elseif o:IsA("UIGradient") then
+		d.g, d.r = cs(o.Color), o.Rotation
+		local k = o.Transparency.Keypoints
+		if k[1].Value ~= 0 or k[#k].Value ~= 0 then d.gt = { k[1].Value, k[#k].Value } end
+	elseif o:IsA("UIScale") then d.v1 = o.Scale
+	elseif o:IsA("UIGridLayout") then d.s, d.p = u2(o.CellSize), u2(o.CellPadding)
+	elseif o:IsA("UIListLayout") then d.v1 = o.Padding.Offset
+	elseif o:IsA("UIPadding") then d.v1 = { o.PaddingTop.Offset, o.PaddingRight.Offset, o.PaddingBottom.Offset, o.PaddingLeft.Offset } end
+	if not o:IsA("ViewportFrame") then
+		for _, ch in o:GetChildren() do local k = dumpGui(ch) if k then table.insert(d.c, k) end end
+	end
+	return d
+end
+local function shot(name, what)
+	-- фигура человека сидит на санях или стоит там, где HumanoidRootPart
+	local rest = { CFrame.new(0, 0, 0), CFrame.new(0, 1.7, 0), CFrame.new(-0.5, -0.8, -1.2), CFrame.new(0.5, -0.8, -1.2) }
+	for i, p in body do p.CFrame = root.CFrame * rest[i] end
+	for _, g in gui:GetDescendants() do
+		if g.Name == "Flash" then g.Visible = false end
+	end
+	local cam = WS.CurrentCamera
+	local s = { name = name, view = { env.view.X, env.view.Y }, parts = {}, gui = {}, fog = Lighting.Air.Color:ToHex(), sky = Lighting.Air.Decay:ToHex(), clock = Lighting.ClockTime, cam = { { cam.CFrame:GetComponents() }, cam.FieldOfView } }
+	if what ~= "gui" then dumpParts(WS, s.parts, cam.CFrame.Position) end
+	if what ~= "3d" then for _, g in gui:GetChildren() do local d = dumpGui(g) if d then table.insert(s.gui, d) end end end
+	table.insert(shots, s)
+end
+local function done() return H:JSONEncode(shots) end
+local Rig, World, Hud, State, RunView, Camp, Windows, Ui = mod("Rig"), mod("World"), mod("Hud"), mod("State"), mod("RunView"), mod("CampView"), mod("Windows"), mod("Ui")
+World.init()
+local function frame(dt, camp)
+	World.update(dt) RunView.update(dt) Camp.update(dt, camp) if camp then Hud.campUpdate(dt) end Rig.flush()
+end
+local function team(list)
+	local pets, t = {}, {}
+	for i, k in list do local s, m = string.match(k, "([%w_]+):(%w+)") pets["u" .. i] = { s = s, m = m } if i <= 5 then t[i] = "u" .. i end end
+	return pets, t
+end

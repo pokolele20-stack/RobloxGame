@@ -1,0 +1,15 @@
+partdown 2
+part "Вулкан: Body Main" {
+  color "#5a4650"
+  material "Painted resin" (density: 0.0011 g/mm3)
+  made by print
+  sc1 = sculpt([
+    limb([[0, 0, 0], [0, 0, 70], [3, 0, 130]], d: [[200, 180, 80], [120, 110, 80], [74, 70, 40]]),
+    ball([60, -40, 15], d: 70),
+    ball([-65, 30, 10], d: 70),
+    raise(ball([0, 0, 60], d: 300), by: 10, rough: 34),
+    cut(ball([3, 0, 156], d: [52, 52, 50])),
+    cut(slab(rect(2000, 2000), 400, on: xy, at: [0, 0, 0 - 200]))
+  ], blend: 15, detail: 3.5)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

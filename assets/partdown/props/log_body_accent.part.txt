@@ -1,0 +1,13 @@
+partdown 2
+part "Бревно: Body Accent" {
+  color "#c98545"
+  material "Painted resin" (density: 0.0011 g/mm3)
+  made by print
+  frame fr1 = place(origin: [-56, 0, 21], z: [-1.00000, 0.00000, 0.00000], x: [0.00000, 0.00000, 1.00000])
+  sketch sk2 on fr1 { o = polygon([[9.815, 0], [4.907, 8.5], [-4.907, 8.5], [-9.815, 0], [-4.907, -8.5], [4.907, -8.5]]) }
+  ex3 = extrude(sk2, 3.8)
+  frame fr4 = place(origin: [56, 0, 21], z: [1.00000, 0.00000, 0.00000], x: [0.00000, 0.00000, -1.00000])
+  sketch sk5 on fr4 { o = polygon([[8.083, 0], [4.041, 7], [-4.041, 7], [-8.083, 0], [-4.041, -7], [4.041, -7]]) }
+  ex6 = extrude(sk5, 3.8)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

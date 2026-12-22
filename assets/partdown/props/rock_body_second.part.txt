@@ -1,0 +1,12 @@
+partdown 2
+part "Камень: Body Second" {
+  color "#c3d0e2"
+  material "Painted resin" (density: 0.0011 g/mm3)
+  made by print
+  sc1 = sculpt([
+    ball([-10, 4, 53], d: [66, 54, 22]),
+    ball([16, -6, 47], d: [44, 42, 19]),
+    raise(ball([0, 0, 50], d: 140), by: 2.5, rough: 15)
+  ], blend: 5, detail: 1.8)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

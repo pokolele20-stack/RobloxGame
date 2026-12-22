@@ -1,0 +1,24 @@
+{
+ "id": "coin",
+ "assetId": 103903312658879,
+ "size": [
+  3.023,
+  3.023,
+  0.92
+ ],
+ "nodes": {
+  "Body": {
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#ffb400",
+  "Accent": "#ffd84a",
+  "White": "#fff6b8"
+ },
+ "tris": 316
+}
