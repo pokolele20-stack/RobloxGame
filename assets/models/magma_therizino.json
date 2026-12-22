@@ -1,0 +1,199 @@
+{
+ "id": "magma_therizino",
+ "skin": true,
+ "assetId": 114078296233607,
+ "mark": "587273f23d8c",
+ "tris": 9231,
+ "size": [
+  9.43,
+  11.04,
+  8.07
+ ],
+ "core": [
+  6.18,
+  8.95,
+  7.02
+ ],
+ "gait": "biped",
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    3.127,
+    0.826
+   ]
+  },
+  "Chest": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    3.717,
+    0.0
+   ]
+  },
+  "Neck": {
+   "parent": "Chest",
+   "pivot": [
+    -0.0,
+    4.779,
+    -0.649
+   ]
+  },
+  "Neck2": {
+   "parent": "Neck",
+   "pivot": [
+    -0.0,
+    5.487,
+    -1.681
+   ]
+  },
+  "Head": {
+   "parent": "Neck2",
+   "pivot": [
+    -0.0,
+    7.257,
+    -1.032
+   ]
+  },
+  "Jaw": {
+   "parent": "Head",
+   "pivot": [
+    -0.0,
+    8.083,
+    -1.593
+   ]
+  },
+  "Crest": {
+   "parent": "Head",
+   "pivot": [
+    -0.0,
+    8.85,
+    -1.416
+   ]
+  },
+  "ArmL1": {
+   "parent": "Chest",
+   "pivot": [
+    -0.885,
+    4.72,
+    -0.56
+   ]
+  },
+  "ArmR1": {
+   "parent": "Chest",
+   "pivot": [
+    0.885,
+    4.72,
+    -0.56
+   ]
+  },
+  "ArmL2": {
+   "parent": "ArmL1",
+   "pivot": [
+    -1.77,
+    4.071,
+    0.177
+   ]
+  },
+  "ArmR2": {
+   "parent": "ArmR1",
+   "pivot": [
+    1.77,
+    4.071,
+    0.177
+   ]
+  },
+  "ArmL3": {
+   "parent": "ArmL2",
+   "pivot": [
+    -2.566,
+    4.838,
+    -0.649
+   ]
+  },
+  "ArmR3": {
+   "parent": "ArmR2",
+   "pivot": [
+    2.566,
+    4.838,
+    -0.649
+   ]
+  },
+  "LegL1": {
+   "parent": "Body",
+   "pivot": [
+    -0.708,
+    3.068,
+    0.649
+   ]
+  },
+  "LegR1": {
+   "parent": "Body",
+   "pivot": [
+    0.708,
+    3.068,
+    0.649
+   ]
+  },
+  "LegL2": {
+   "parent": "LegL1",
+   "pivot": [
+    -0.855,
+    2.065,
+    -0.354
+   ]
+  },
+  "LegR2": {
+   "parent": "LegR1",
+   "pivot": [
+    0.855,
+    2.065,
+    -0.354
+   ]
+  },
+  "LegL3": {
+   "parent": "LegL2",
+   "pivot": [
+    -0.796,
+    1.091,
+    0.796
+   ]
+  },
+  "LegR3": {
+   "parent": "LegR2",
+   "pivot": [
+    0.796,
+    1.091,
+    0.796
+   ]
+  },
+  "Tail": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    3.186,
+    1.357
+   ]
+  },
+  "Tail2": {
+   "parent": "Tail",
+   "pivot": [
+    -0.0,
+    3.068,
+    2.714
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#674258",
+  "Deep": "#382431",
+  "Rust": "#ab3327",
+  "Orange": "#ff6d1f",
+  "Stone": "#7b6e78",
+  "Light": "#b7a8a8",
+  "Bone": "#f0d9ad",
+  "Dark": "#1e121b",
+  "Glow": "#ffc531",
+  "GlowEye": "#d9ff5c"
+ }
+}

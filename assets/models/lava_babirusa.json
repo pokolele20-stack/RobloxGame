@@ -1,0 +1,208 @@
+{
+ "id": "lava_babirusa",
+ "skin": true,
+ "assetId": 106144223420712,
+ "mark": "fe280e0e25de",
+ "tris": 6860,
+ "size": [
+  5.51,
+  7.76,
+  9.1
+ ],
+ "core": [
+  2.71,
+  5.4,
+  7.41
+ ],
+ "gait": "gallop",
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    3.256,
+    1.85
+   ]
+  },
+  "Chest": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    3.404,
+    0.444
+   ]
+  },
+  "Neck": {
+   "parent": "Chest",
+   "pivot": [
+    -0.0,
+    3.7,
+    -1.332
+   ]
+  },
+  "Head": {
+   "parent": "Neck",
+   "pivot": [
+    -0.0,
+    3.626,
+    -2.442
+   ]
+  },
+  "Jaw": {
+   "parent": "Head",
+   "pivot": [
+    -0.0,
+    3.108,
+    -3.108
+   ]
+  },
+  "EarL": {
+   "parent": "Head",
+   "pivot": [
+    -0.592,
+    4.218,
+    -2.664
+   ]
+  },
+  "EarR": {
+   "parent": "Head",
+   "pivot": [
+    0.592,
+    4.218,
+    -2.664
+   ]
+  },
+  "Mane": {
+   "parent": "Chest",
+   "pivot": [
+    -0.0,
+    4.736,
+    -0.74
+   ]
+  },
+  "LegFL1": {
+   "parent": "Chest",
+   "pivot": [
+    -0.777,
+    3.034,
+    -0.962
+   ]
+  },
+  "LegFR1": {
+   "parent": "Chest",
+   "pivot": [
+    0.777,
+    3.034,
+    -0.962
+   ]
+  },
+  "LegFL2": {
+   "parent": "LegFL1",
+   "pivot": [
+    -0.851,
+    1.924,
+    -0.592
+   ]
+  },
+  "LegFR2": {
+   "parent": "LegFR1",
+   "pivot": [
+    0.851,
+    1.924,
+    -0.592
+   ]
+  },
+  "LegFL3": {
+   "parent": "LegFL2",
+   "pivot": [
+    -0.851,
+    0.851,
+    -0.814
+   ]
+  },
+  "LegFR3": {
+   "parent": "LegFR2",
+   "pivot": [
+    0.851,
+    0.851,
+    -0.814
+   ]
+  },
+  "LegBL1": {
+   "parent": "Body",
+   "pivot": [
+    -0.666,
+    3.108,
+    1.85
+   ]
+  },
+  "LegBR1": {
+   "parent": "Body",
+   "pivot": [
+    0.666,
+    3.108,
+    1.85
+   ]
+  },
+  "LegBL2": {
+   "parent": "LegBL1",
+   "pivot": [
+    -0.851,
+    2.035,
+    1.295
+   ]
+  },
+  "LegBR2": {
+   "parent": "LegBR1",
+   "pivot": [
+    0.851,
+    2.035,
+    1.295
+   ]
+  },
+  "LegBL3": {
+   "parent": "LegBL2",
+   "pivot": [
+    -0.799,
+    1.221,
+    2.294
+   ]
+  },
+  "LegBR3": {
+   "parent": "LegBR2",
+   "pivot": [
+    0.799,
+    1.221,
+    2.294
+   ]
+  },
+  "Tail": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    3.7,
+    2.516
+   ]
+  },
+  "Tail2": {
+   "parent": "Tail",
+   "pivot": [
+    -0.0,
+    4.366,
+    3.404
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#96452f",
+  "Deep": "#5c2730",
+  "Stone": "#51475a",
+  "Light": "#8f8194",
+  "Dark": "#231620",
+  "Rust": "#cc3a1d",
+  "Orange": "#ff7c1f",
+  "Bone": "#ffe0aa",
+  "Snout": "#d9765a",
+  "Glow": "#ffd23f",
+  "GlowEye": "#86f0ff"
+ }
+}

@@ -1,7 +1,7 @@
 {
  "id": "phoenix",
  "skin": true,
- "assetId": null,
+ "assetId": 112746009230035,
  "tris": 10110,
  "size": [
   21.41,
@@ -280,5 +280,6 @@
   "Dark": "#2a0c1a",
   "Glow": "#ffd23a",
   "GlowEye": "#7dfcff"
- }
+ },
+ "mark": "dfd46f6aa95d"
 }

@@ -94,6 +94,7 @@ local function guard(zone: number)
 		local s = sim
 		if phase == "ride" and s and s.lead < 70 then
 			Fx.shake(1.3 * (1 - s.lead / 75))
+			Sound.play("step", 0.5, 1.6 * (1 - s.lead / 80)) -- топот погони: чем ближе, тем громче
 			Fx.burst(CFrame.new(at), 5, { color = Color3.new(1, 1, 1), size = 6, life = 0.6, speed = 18, smoke = true })
 		end
 	end
@@ -169,7 +170,8 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	TrackView.start(seed, intro)
 	sim = Sim.new(seed, stats, intro, done)
 	-- Первый заезд везёт взятая взаймы легендарная упряжка: видно, к чему идти.
-	party = Party.new(Party.parse(if intro then HERO_TEAM else Env.player:GetAttribute("Team") :: string?), if intro then "sled_husky" else (Env.player:GetAttribute("Sled") :: string?) or "sled_start")
+	party = Party.new(Party.parse(if intro then HERO_TEAM else Env.player:GetAttribute("Team") :: string?), if intro then "sled_husky" else (Env.player:GetAttribute("Sled") :: string?) or "sled_start");
+	(party :: any).loud = true
 	local event = ((Workspace:GetAttribute("YetiEvent") :: number?) or 0) > Workspace:GetServerTimeNow()
 	bigger = if event then 1.25 else 1
 	guardId = ""
@@ -207,6 +209,7 @@ local function stop()
 	World.zone(1)
 	seat(false)
 	Hud.runEnd()
+	Sound.ride(nil)
 	Sound.music("camp")
 end
 RunView.stop = stop
@@ -235,6 +238,7 @@ function RunView.revive()
 	phase = "ride"
 	sledFling = 0
 	yetiMood = "run"
+	Sound.bend(1)
 	Hud.closeRevive()
 	Hud.pop(L.t("saved"), "7CFF5C", true)
 	Sound.play("nitro")
@@ -247,6 +251,8 @@ local function caught()
 	yetiMood = "roar"
 	Sound.play("roar")
 	Sound.play("caught")
+	Sound.ride(nil)
+	Sound.bend(0.55)
 	Fx.shake(5)
 	Hud.flash("FF3D4F")
 	task.spawn(function()
@@ -469,6 +475,7 @@ function RunView.update(dt: number)
 	else
 		party:setFire(s.nitro > 0 or s.boost > 0.2)
 		party:update(dt, s.d, s.x, s.y, if phase == "start" then 30 else s.v, s.vx, mood)
+		Sound.ride(if phase == "start" then 30 else s.v, s.y > 0.4)
 	end
 	hold(party:seatFrame() * CFrame.new(0, 1.6, 0), if phase == "ride" then party.frame.LookVector * s.v else Vector3.zero)
 

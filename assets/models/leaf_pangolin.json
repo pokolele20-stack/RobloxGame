@@ -1,8 +1,8 @@
 {
  "id": "leaf_pangolin",
  "skin": true,
- "assetId": null,
- "mark": null,
+ "assetId": 115228144495368,
+ "mark": "cc4a6b5ee463",
  "tris": 5070,
  "size": [
   3.47,
@@ -14,7 +14,7 @@
   4.0,
   4.07
  ],
- "gait": "trot",
+ "gait": "biped",
  "nodes": {
   "Body": {
    "pivot": [

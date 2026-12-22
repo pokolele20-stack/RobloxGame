@@ -20,6 +20,7 @@ local Ui = require(script.Parent.Ui)
 local Hud = require(script.Parent.Hud)
 local L = require(script.Parent.L10n)
 local Fx = require(script.Parent.Fx)
+local Sound = require(script.Parent.Sound)
 
 local Camp = {}
 local folder = Instance.new("Folder")
@@ -287,6 +288,7 @@ local function grow(player: Player, plot: Plot, members: { Party.Member })
 				local anchor = Make.anchor(p.at * CFrame.new(0, p.rig.height + 3, 0), plot.folder)
 				local _, label = billboard(anchor, UDim2.fromScale(12, 3), Vector3.zero)
 				label.Text, label.TextColor3 = L.t("age", pet.level) .. "!", c("B8FF3D")
+				Sound.play("level")
 				Ui.tween(anchor, 1.6, { CFrame = anchor.CFrame * CFrame.new(0, 6, 0) }, Enum.EasingStyle.Quad)
 				task.delay(1.7, anchor.Destroy, anchor)
 			end

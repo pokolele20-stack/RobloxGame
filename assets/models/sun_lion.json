@@ -1,206 +1,208 @@
 {
  "id": "sun_lion",
  "skin": true,
- "assetId": null,
- "tris": 8507,
+ "assetId": 131556825123658,
+ "mark": "c62a95056db2",
+ "tris": 14596,
  "size": [
-  5.46,
-  11.3,
-  13.93
+  10.51,
+  15.32,
+  16.67
  ],
  "core": [
-  4.08,
-  8.64,
-  9.05
+  5.28,
+  10.88,
+  11.74
  ],
  "gait": "gallop",
  "nodes": {
   "Body": {
    "pivot": [
     -0.0,
-    4.7,
-    2.6
+    5.978,
+    3.172
    ]
   },
   "Chest": {
    "parent": "Body",
    "pivot": [
     -0.0,
-    4.8,
-    0.5
+    6.1,
+    0.61
    ]
   },
   "Neck": {
    "parent": "Chest",
    "pivot": [
     -0.0,
-    5.3,
-    -1.6
+    6.71,
+    -1.952
    ]
   },
   "Head": {
    "parent": "Neck",
    "pivot": [
     -0.0,
-    6.8,
-    -2.5
+    8.418,
+    -2.928
    ]
   },
   "Jaw": {
    "parent": "Head",
    "pivot": [
     -0.0,
-    6.35,
-    -3.1
+    7.93,
+    -3.782
    ]
   },
   "EarL": {
    "parent": "Head",
    "pivot": [
-    -0.8,
-    7.9,
-    -2.5
+    -1.037,
+    10.004,
+    -3.172
    ]
   },
   "EarR": {
    "parent": "Head",
    "pivot": [
-    0.8,
-    7.9,
-    -2.5
+    1.037,
+    10.004,
+    -3.172
    ]
   },
   "LegFL1": {
    "parent": "Chest",
    "pivot": [
-    -1.15,
-    4.3,
-    -1.5
+    -1.525,
+    5.49,
+    -1.83
    ]
   },
   "LegFR1": {
    "parent": "Chest",
    "pivot": [
-    1.15,
-    4.3,
-    -1.5
+    1.525,
+    5.49,
+    -1.83
    ]
   },
   "LegFL2": {
    "parent": "LegFL1",
    "pivot": [
-    -1.3,
-    2.75,
-    -1.1
+    -1.708,
+    3.477,
+    -1.342
    ]
   },
   "LegFR2": {
    "parent": "LegFR1",
    "pivot": [
-    1.3,
-    2.75,
-    -1.1
+    1.708,
+    3.477,
+    -1.342
    ]
   },
   "LegFL3": {
    "parent": "LegFL2",
    "pivot": [
-    -1.3,
-    1.1,
-    -1.5
+    -1.708,
+    1.342,
+    -1.83
    ]
   },
   "LegFR3": {
    "parent": "LegFR2",
    "pivot": [
-    1.3,
-    1.1,
-    -1.5
+    1.708,
+    1.342,
+    -1.83
    ]
   },
   "LegBL1": {
    "parent": "Body",
    "pivot": [
-    -0.95,
-    4.3,
-    2.7
+    -1.22,
+    5.49,
+    3.294
    ]
   },
   "LegBR1": {
    "parent": "Body",
    "pivot": [
-    0.95,
-    4.3,
-    2.7
+    1.22,
+    5.49,
+    3.294
    ]
   },
   "LegBL2": {
    "parent": "LegBL1",
    "pivot": [
-    -1.3,
-    2.8,
-    1.9
+    -1.708,
+    3.538,
+    2.257
    ]
   },
   "LegBR2": {
    "parent": "LegBR1",
    "pivot": [
-    1.3,
-    2.8,
-    1.9
+    1.708,
+    3.538,
+    2.257
    ]
   },
   "LegBL3": {
    "parent": "LegBL2",
    "pivot": [
-    -1.2,
-    1.7,
-    3.5
+    -1.61,
+    2.257,
+    4.514
    ]
   },
   "LegBR3": {
    "parent": "LegBR2",
    "pivot": [
-    1.2,
-    1.7,
-    3.5
+    1.61,
+    2.257,
+    4.514
    ]
   },
   "Tail": {
    "parent": "Body",
    "pivot": [
     -0.0,
-    4.9,
-    3.6
+    6.344,
+    4.514
    ]
   },
   "Tail2": {
    "parent": "Tail",
    "pivot": [
     -0.0,
-    4.5,
-    5.3
+    5.734,
+    6.71
    ]
   },
   "Tail3": {
    "parent": "Tail2",
    "pivot": [
     -0.0,
-    6.1,
-    6.8
+    7.32,
+    8.296
    ]
   }
  },
  "slots": {
-  "Main": "#eda23c",
+  "Main": "#f0a03a",
+  "Deep": "#c8702a",
   "Belly": "#ffdf9e",
   "Dark": "#5c1322",
   "Nose": "#2c0d14",
-  "Sun": "#ffd23d",
-  "Gold": "#ffb51f",
-  "Fire": "#ff7e16",
-  "Red": "#e0431a",
-  "Wine": "#9c1f24",
+  "Sun": "#ffc62e",
+  "Gold": "#ffa81f",
+  "Fire": "#ff7418",
+  "Red": "#dd3a1a",
+  "Wine": "#8e1a26",
   "White": "#fff6e0",
   "Glow": "#fff06b",
   "GlowEye": "#66f6ff"

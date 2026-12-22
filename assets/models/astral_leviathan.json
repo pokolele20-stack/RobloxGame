@@ -1,0 +1,205 @@
+{
+ "id": "astral_leviathan",
+ "skin": true,
+ "assetId": 106950895894097,
+ "mark": "961637a796be",
+ "tris": 9355,
+ "size": [
+  24.4,
+  16.66,
+  26.63
+ ],
+ "core": [
+  7.0,
+  13.87,
+  23.57
+ ],
+ "gait": "fly",
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    8.8,
+    1.6
+   ]
+  },
+  "Chest": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    9.5,
+    -1.2
+   ]
+  },
+  "Head": {
+   "parent": "Chest",
+   "pivot": [
+    -0.0,
+    10.6,
+    -4.6
+   ]
+  },
+  "Jaw": {
+   "parent": "Head",
+   "pivot": [
+    -0.0,
+    9.4,
+    -5.0
+   ]
+  },
+  "Tail": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    8.5,
+    3.6
+   ]
+  },
+  "Tail2": {
+   "parent": "Tail",
+   "pivot": [
+    -0.0,
+    8.6,
+    6.6
+   ]
+  },
+  "Tail3": {
+   "parent": "Tail2",
+   "pivot": [
+    -0.0,
+    9.7,
+    9.2
+   ]
+  },
+  "FlukeL": {
+   "parent": "Tail3",
+   "pivot": [
+    -0.4,
+    12.3,
+    11.3
+   ]
+  },
+  "FlukeR": {
+   "parent": "Tail3",
+   "pivot": [
+    0.4,
+    12.3,
+    11.3
+   ]
+  },
+  "FinAL1": {
+   "parent": "Chest",
+   "pivot": [
+    -2.7,
+    8.6,
+    -2.9
+   ]
+  },
+  "FinAR1": {
+   "parent": "Chest",
+   "pivot": [
+    2.7,
+    8.6,
+    -2.9
+   ]
+  },
+  "FinAL2": {
+   "parent": "FinAL1",
+   "pivot": [
+    -6.6,
+    10.6,
+    -3.2
+   ]
+  },
+  "FinAR2": {
+   "parent": "FinAR1",
+   "pivot": [
+    6.6,
+    10.6,
+    -3.2
+   ]
+  },
+  "FinBL1": {
+   "parent": "Body",
+   "pivot": [
+    -2.8,
+    7.4,
+    1.2
+   ]
+  },
+  "FinBR1": {
+   "parent": "Body",
+   "pivot": [
+    2.8,
+    7.4,
+    1.2
+   ]
+  },
+  "FinBL2": {
+   "parent": "FinBL1",
+   "pivot": [
+    -5.6,
+    5.8,
+    2.0
+   ]
+  },
+  "FinBR2": {
+   "parent": "FinBR1",
+   "pivot": [
+    5.6,
+    5.8,
+    2.0
+   ]
+  },
+  "FinCL1": {
+   "parent": "Tail",
+   "pivot": [
+    -1.8,
+    8.2,
+    5.2
+   ]
+  },
+  "FinCR1": {
+   "parent": "Tail",
+   "pivot": [
+    1.8,
+    8.2,
+    5.2
+   ]
+  },
+  "Planet": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    15.3,
+    2.0
+   ]
+  },
+  "Ring": {
+   "parent": "Planet",
+   "pivot": [
+    -0.0,
+    15.3,
+    2.0
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#322f86",
+  "Deep": "#1e1b56",
+  "Dark": "#100d2c",
+  "Neb1": "#5b36b8",
+  "Neb2": "#a746d6",
+  "Neb3": "#ee7fd8",
+  "Belly": "#d9dcff",
+  "Coral": "#ff6f9f",
+  "CoralTip": "#ffe3d6",
+  "Rock": "#564b8c",
+  "RockL": "#a79ce0",
+  "Ring": "#ffb95e",
+  "Mouth": "#5a1c5e",
+  "Glow": "#58f0ff",
+  "GlowStar": "#ffe27a",
+  "GlowCore": "#ff8a3c"
+ }
+}

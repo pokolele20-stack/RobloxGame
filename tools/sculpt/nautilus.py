@@ -28,9 +28,10 @@ for i in range(N):
             faces.append(T); base = 'Pearl' if s_ >= 3 else 'Main'; g_ = (i - 3) % 3      # тигровые языки: широкие у киля, сходят на острие к завитку
             on = not plain and ((g_ == 0 and (s_ < 3 or (s_ == 3 and z == (0 if j < 6 else 1)))) or (g_ == 1 and (s_ < 1 or (s_ == 1 and z == (1 if j < 6 else 0)))))
             cols.append(('Stripe2' if s_ > 1 else 'Stripe') if on else ('Coral2' if plain and s_ < 2 and i == 2 else base))
-faces.append(tuple(range(SID))); cols.append('Dark'); solid(m, V, faces, lambda i: cols[i], 'Body', 'shell')
+faces.append(tuple(range(SID))); cols.append('Hood'); solid(m, V, faces, lambda i: cols[i], 'Body', 'shell')
 for p, k, w_, c_ in ((PH0 - 4, 1.1, 8, 'Gold'), (PH0 + 14, 1.05, 5, 'Coral2'), (PH0 + 28, 1.04, 5, 'Coral2')):      # отогнутая губа и рёбра роста
     a, b_ = sec(p, k), sec(p + w_, k); a2, b2 = sec(p - 1.5, .93), sec(p + w_ + 1.5, .95); V = a2 + a + b_ + b2; solid(m, V, [(r * SID + j, r * SID + (j + 1) % SID, r * SID + SID + (j + 1) % SID, r * SID + SID + j) for r in range(3) for j in range(SID)], c_, 'Body', 'rib')
+mt = [sec(PH0 - 1, .93), sec(PH0 - 9, .9), sec(PH0 - 7, .7)]; solid(m, [v for g in mt for v in g], [(r * SID + j, r * SID + (j + 1) % SID, r * SID + SID + (j + 1) % SID, r * SID + SID + j) for r in range(2) for j in range(SID)] + [tuple(range(2 * SID, 3 * SID))], lambda i: 'Coral2' if i < SID else 'Coral', 'Body', 'rib')      # мантия валиком внутри губы
 # жеода в центре завитка
 for a in range(7): t = 2 * math.pi * a / 7; e = A(0, math.cos(t), math.sin(t)); gem(m, C + e * .42 + A(.6, 0, 0), unit(A(1, 0, 0) + e * .55), .62 + .14 * (a % 2), .2, ['Aqua', 'Stripe2', 'Aqua2', 'Aqua2'], 'Body', 'geode', 5, .5, mirror=True)
 gem(m, C + A(.5, 0, 0), (1, 0, 0), 1.0, .32, ['Aqua', 'Glow', 'Glow', 'Aqua2'], 'Body', 'geode', 6, .55, mirror=True)
@@ -51,7 +52,8 @@ m.lock([(.34, -1.42, .42), (.86, -1.5, .62), (1.4, -.95, .8), (1.42, -.2, 1.05)]
 m.place(('head', 'eye', 'brow'), (0, -.85, 2.35), (2, 0, 0), 1.0)
 def tent(P, r, bones, n, mir=True, c=('Coral', 'Coral2', 'Gold')): m.pipe(P, lambda s: r * (1.05 - .62 * s), list(c), bones, 'tent', n=n, sides=5, border=[.42, .76], mirror=mir)
 for k, (a, b_, c_) in TE.items(): a, b_, c_ = A(*a), A(*b_), A(*c_); tent([a, a * .35 + b_ * .65 + A(0, 0, -.25), b_ + (b_ - a) * .35, c_], .24 if k in 'AC' else .27, [(f'Tent{k}L', 0), (f'Tent{k}L2', .5)], 7)
-for i, (x_, z_, dx, dz, l) in enumerate(((.12, 1.95, .1, .35, 1.1), (.42, 1.95, .5, .3, 1.0), (.3, 1.3, .35, -.5, 1.0), (.1, 1.4, .05, -.35, 1.2), (.7, 1.5, 1.0, -.2, .8))): p = A(x_, -2.35, z_); d = unit(A(dx, -1, dz)); tent([p, p + d * l * .6, p + d * l + A(dx * .3, 0, .35)], .17, 'Head', 4, True, ('Hood', 'Coral', 'Gold'))
+for i, (x_, z_, dx, dz, l) in enumerate(((.13, 1.82, .12, .12, 1.15), (.42, 1.8, .5, .05, 1.05), (.3, 1.3, .35, -.5, 1.1), (.1, 1.4, .05, -.35, 1.25), (.7, 1.5, 1.0, -.25, .9))): p = A(x_, -2.35, z_); d = unit(A(dx, -1, dz)); tent([p, p + d * l * .6, p + d * l + A(dx * .3, 0, .35)], .17, 'Head', 4, True, ('Hood', 'Coral', 'Gold'))
+ball(m, (0, -2.25, 1.6), (.62, .5, .45), 'Hood', 'Head', 'tent', 7, 4)      # основание пучка
 m.pipe([(0, -1.7, 1.35), (0, -2.2, .95), (0, -2.7, .85)], lambda s: .3 - .08 * s, ['Coral2', 'Hood'], 'Head', 'tent', n=3, sides=6, border=[.6], tip=False)      # воронка-сопло
 fit(m, 5.6)
 if __name__ == '__main__': shots(m, face=(A(0, -1.6, 2.0), 1.8))

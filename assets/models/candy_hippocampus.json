@@ -1,0 +1,223 @@
+{
+ "id": "candy_hippocampus",
+ "skin": true,
+ "assetId": 134026533266038,
+ "mark": "b3be05cebeb0",
+ "tris": 9137,
+ "size": [
+  11.32,
+  10.32,
+  12.0
+ ],
+ "core": [
+  2.8,
+  8.82,
+  5.65
+ ],
+ "gait": "fly",
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    3.036,
+    0.38
+   ]
+  },
+  "Chest": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    3.948,
+    -0.456
+   ]
+  },
+  "Neck": {
+   "parent": "Chest",
+   "pivot": [
+    -0.0,
+    5.012,
+    -1.14
+   ]
+  },
+  "Neck2": {
+   "parent": "Neck",
+   "pivot": [
+    -0.0,
+    6.988,
+    -0.874
+   ]
+  },
+  "Head": {
+   "parent": "Neck2",
+   "pivot": [
+    -0.0,
+    7.824,
+    -1.33
+   ]
+  },
+  "Jaw": {
+   "parent": "Head",
+   "pivot": [
+    -0.0,
+    7.444,
+    -1.824
+   ]
+  },
+  "EarL": {
+   "parent": "Head",
+   "pivot": [
+    -0.38,
+    8.584,
+    -1.52
+   ]
+  },
+  "EarR": {
+   "parent": "Head",
+   "pivot": [
+    0.38,
+    8.584,
+    -1.52
+   ]
+  },
+  "LegFL1": {
+   "parent": "Chest",
+   "pivot": [
+    -0.76,
+    4.328,
+    -1.368
+   ]
+  },
+  "LegFR1": {
+   "parent": "Chest",
+   "pivot": [
+    0.76,
+    4.328,
+    -1.368
+   ]
+  },
+  "LegFL2": {
+   "parent": "LegFL1",
+   "pivot": [
+    -1.026,
+    4.404,
+    -2.926
+   ]
+  },
+  "LegFR2": {
+   "parent": "LegFR1",
+   "pivot": [
+    1.026,
+    4.404,
+    -2.926
+   ]
+  },
+  "LegFL3": {
+   "parent": "LegFL2",
+   "pivot": [
+    -0.95,
+    2.808,
+    -2.736
+   ]
+  },
+  "LegFR3": {
+   "parent": "LegFR2",
+   "pivot": [
+    0.95,
+    2.808,
+    -2.736
+   ]
+  },
+  "WingL1": {
+   "parent": "Chest",
+   "pivot": [
+    -0.76,
+    4.86,
+    -0.38
+   ]
+  },
+  "WingR1": {
+   "parent": "Chest",
+   "pivot": [
+    0.76,
+    4.86,
+    -0.38
+   ]
+  },
+  "WingL2": {
+   "parent": "WingL1",
+   "pivot": [
+    -2.28,
+    6.532,
+    0.38
+   ]
+  },
+  "WingR2": {
+   "parent": "WingR1",
+   "pivot": [
+    2.28,
+    6.532,
+    0.38
+   ]
+  },
+  "Mane": {
+   "parent": "Neck",
+   "pivot": [
+    -0.0,
+    6.684,
+    -0.456
+   ]
+  },
+  "Tail": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    3.036,
+    0.418
+   ]
+  },
+  "Tail2": {
+   "parent": "Tail",
+   "pivot": [
+    -0.0,
+    0.739,
+    2.569
+   ]
+  },
+  "Tail3": {
+   "parent": "Tail2",
+   "pivot": [
+    -0.203,
+    1.907,
+    4.805
+   ]
+  },
+  "Tail4": {
+   "parent": "Tail3",
+   "pivot": [
+    0.314,
+    2.684,
+    3.001
+   ]
+  },
+  "Tail5": {
+   "parent": "Tail4",
+   "pivot": [
+    -0.074,
+    1.276,
+    4.388
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#35b7a6",
+  "Deep": "#1d7c82",
+  "Light": "#8cf0d0",
+  "Cream": "#fff1d8",
+  "Caramel": "#ffa932",
+  "Amber": "#d65f1c",
+  "Dark": "#40203a",
+  "Pink": "#ff6fa5",
+  "Glow": "#ffe26b",
+  "GlowEye": "#ff5fb0"
+ }
+}

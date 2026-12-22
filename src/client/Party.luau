@@ -8,6 +8,7 @@ local Make = require(script.Parent.Make)
 local Path = require(script.Parent.Path)
 local Animator = require(script.Parent.Animator)
 local Fx = require(script.Parent.Fx)
+local Sound = require(script.Parent.Sound)
 
 local Party = {}
 Party.__index = Party
@@ -16,6 +17,7 @@ local MAX_SHOWN = 6
 type Puller = { rig: Rig.Rig, ahead: number, lane: number, x: number, rope: Part }
 export type Party = {
 	sled: Rig.Rig, pets: { Puller }, seat: Vector3, frame: CFrame, tilt: number, bounce: number,
+	loud: boolean?, -- слышны ли шаги: только у своей упряжки
 	snow: ParticleEmitter, fire: ParticleEmitter, holder: Part, trails: { Trail },
 	update: (Party, number, number, number, number, number, number, Animator.Mood) -> (),
 	destroy: (Party) -> (),
@@ -76,6 +78,9 @@ function Party.new(team: { Member }, sled: string): Party
 		p.rig.anim.onStep = function(at: Vector3, heavy: number)
 			self.dust.CFrame = CFrame.new(at)
 			puff:Emit(math.clamp(math.floor(1 + heavy * 3), 1, 5))
+			if self.loud then
+				Sound.step(heavy)
+			end
 		end
 	end
 	-- Рывок цвета мира, из которого вожак.

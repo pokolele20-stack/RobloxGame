@@ -1,7 +1,7 @@
 local Controls, Sim, Track = mod("Controls"), require(Shared.Sim), require(Shared.Track)
 Hud.init()
-local pets, t = team({ "frost_kitsune:normal", "red_fox:normal", "penguin:normal", "snow_bunny:gold", "capybara:normal" })
-State.set(state({ speed = 9000, pets = pets, team = t, best = 2400, runs = 1 }))
+local pets, t = team({ "frost_narwhal:normal:900", "snow_markhor:normal:300", "frost_jerboa:gold:200", "leaf_pangolin:normal:100", "moss_shoebill:normal:40" })
+State.set(state({ speed = 9000, pets = pets, team = t, best = 2400, runs = 1, sleds = { sled_start = true, sled_husky = true }, sled = "sled_husky" }))
 local s
 local old = Sim.new
 Sim.new = function(...) s = old(...) return s end
@@ -23,11 +23,10 @@ local function drive(sec)
 	end
 end
 drive(5) shot("ride")
-drive(7) shot("forest")
-s.lead = 24 s.d = 2850 s.v = 100 drive(0.6) s.lead = 20 drive(0.2) shot("danger")
-s.lead = 90 s.d = 6500 drive(1.5) s.lead = 90 s.nitro = 2 drive(0.4) shot("candy")
-s.lead = 80 s.d = 8600 drive(2) shot("lava")
-s.lead = 80 s.d = 13400 drive(2) shot("space")
+drive(4) shot("snow2")
+local function at(name, d, lead, sec) s.lead, s.d, s.v = lead, d, 110 drive(sec or 2) s.lead = lead drive(0.3) shot(name) end
+at("danger", 3300, 24) at("crystal", 7200, 70) at("desert", 11200, 90) at("candy", 16000, 90) at("lava", 21000, 60) at("shroom", 26500, 90)
+s.nitro = 2 at("space", 32500, 80)
 s.lead = -5 s.ghost = 0 frame(1 / 30) for _ = 1, 40 do frame(1 / 30) end
 Hud.askRevive(s) shot("caught")
 return done()

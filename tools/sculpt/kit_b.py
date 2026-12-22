@@ -64,6 +64,21 @@ def gem(m, at, d, l, w, colors, bone, group='crystal', sides=5, neck=.6, spin=.4
     F = [(j, (j + 1) % n, n + (j + 1) % n, n + j) for j in range(n)] + [(n + j, n + (j + 1) % n, 2 * n) for j in range(n)] + [tuple(range(n))[::-1]]
     c = list(colors) + [colors[-1]] * 3; solid(m, V, F, lambda i: (c[0] if i % 2 else c[1]) if i < n else (c[2] if i % 2 else c[3]), bone, group, mirror)
 
+def _split(Q, w, o, m):
+    """Замена lib._split: вершина точно на плоскости разреза идёт в обе половины. В lib она уходит только внутрь, наружный кусок теряет треугольник и на рисунке остаётся дыра."""
+    d = (Q - o) @ m; d = np.where(abs(d) < 1e-7, 0, d)
+    if d.max() <= 0: return [(Q, w)], []
+    if d.min() >= 0: return [], [(Q, w)]
+    I, O = [], []
+    for i in range(3):
+        j = (i + 1) % 3; e = (Q[i], w[i])
+        if d[i] <= 0: I.append(e)
+        if d[i] >= 0: O.append(e)
+        if d[i] * d[j] < 0: k = d[i] / (d[i] - d[j]); e = (Q[i] + (Q[j] - Q[i]) * k, {b: w[i].get(b, 0) * (1 - k) + w[j].get(b, 0) * k for b in {**w[i], **w[j]}}); I.append(e); O.append(e)
+    fan = lambda R: [(np.array([R[0][0], R[i][0], R[i + 1][0]]), [R[0][1], R[i][1], R[i + 1][1]]) for i in range(1, len(R) - 1)]
+    return fan(I), fan(O)
+lib._split = _split
+
 _bend = lib.bend
 def bend(m):
     """Вид 7 для зверей без обычных четырёх ног: изгиб позвоночника, клешней, хвоста, ног-пауков."""
@@ -141,6 +156,21 @@ def cuff(m, a, b, r, colors, wt, group, sides=8, mirror=True, lip=1.12, flat=1.0
     for s, k in ((0, .8), (0, lip), (.25, lip), (.3, 1.0), (.7, 1.0), (.75, lip), (1, lip), (1, .8)): R.append([a + (b - a) * s + (x * math.cos(t) + u * flat * math.sin(t)) * (r[0] + (r[1] - r[0]) * s) * k for t in (2 * math.pi * (j + .5) / sides for j in range(sides))])
     c = colors; m.loft(R, [c[0], c[0], c[0], c[1], c[0], c[0], c[0]], [{wt: 1.0} if isinstance(wt, str) else wt] * 8, group, mirror=mirror)
 
+def _ears(c, n):
+    """Отсечение ушей: треугольники контура c (номера точек), самое толстое ухо первым. Пусто, если контур пересекает сам себя."""
+    k = max(range(3), key=lambda i: abs(n[i])); u, v = (k + 1) % 3, (k + 2) % 3; g = 1 if n[k] > 0 else -1; p = [(q[u], q[v] * g) for q in c]; I = list(range(len(p))); T = []
+    x = lambda a, b, d: (p[b][0] - p[a][0]) * (p[d][1] - p[a][1]) - (p[b][1] - p[a][1]) * (p[d][0] - p[a][0])
+    while len(I) > 3:
+        best = None
+        for i in range(len(I)):
+            a, b, d = I[i - 1], I[i], I[(i + 1) % len(I)]; w = x(a, b, d)
+            if w <= 1e-9 or any(x(a, b, q) >= -1e-9 and x(b, d, q) >= -1e-9 and x(d, a, q) >= -1e-9 for q in I if q not in (a, b, d)): continue
+            r = w / max(math.dist(p[a], p[b]), math.dist(p[b], p[d]), math.dist(p[d], p[a])) ** 2
+            if best is None or r > best[0]: best = (r, i, (a, b, d))
+        if best is None: return []
+        T.append(best[2]); I.pop(best[1])
+    return T + [tuple(I)] if x(*I) > 0 else []
+
 def clean(m, groups=('body', 'head')):
     """После рисунков decal сливает обратно только обрезки одной плоскости и защищает группу от упрощения в objects(): иначе на крупной огранке большие грани складываются в лоскуты."""
     for g in groups:
@@ -157,8 +187,18 @@ def clean(m, groups=('body', 'head')):
         me = bpy.data.meshes.new('c'); me.from_pydata([v.tolist() for v in V], [], F); bm = bmesh.new(); bm.from_mesh(me); L = bm.verts.layers.int.new('i'); bm.verts.ensure_lookup_table(); bm.faces.ensure_lookup_table()
         for i, v in enumerate(bm.verts): v[L] = i
         for f, c in zip(bm.faces, C): f.material_index = c
-        bmesh.ops.dissolve_limit(bm, angle_limit=.0015, verts=bm.verts, edges=bm.edges, delimit={'MATERIAL'}); bmesh.ops.triangulate(bm, faces=bm.faces, ngon_method='EAR_CLIP')
-        m.t = [t for t in m.t if t[3] != g] + [[names[f.material_index], np.array([V[v[L]] for v in f.verts]), [W[v[L]] for v in f.verts], 'web_' + g] for f in bm.faces if f.calc_area() > 1e-7]; bm.free(); bpy.data.meshes.remove(me)
+        bmesh.ops.dissolve_limit(bm, angle_limit=.0015, verts=bm.verts, edges=bm.edges, delimit={'MATERIAL'}); out = []; tri = lambda a, b, c: np.linalg.norm(np.cross(b - a, c - a)) / 2
+        Q = np.array([V[i] for f in F for i in f]).reshape(-1, 3, 3); mid = Q.mean(1); C = np.array(C)
+        for f in bm.faces:      # контур, который не разбивается без перекрытий, заменяется исходными треугольниками под ним
+            P = np.array([V[v[L]] for v in f.verts]); n = np.array(f.normal); K = [v[L] for v in f.verts]; S = _ears(P, n) if len(K) > 3 else [(0, 1, 2)]; a = f.calc_area()
+            if abs(sum(tri(*P[list(t)]) for t in S) - a) < 1e-3 * max(a, .02): out += [(f.material_index, [K[i] for i in t]) for t in S]; continue
+            k = np.argmax(abs(n)); u, w = [(1, 2), (2, 0), (0, 1)][k]; near = np.where((C == f.material_index) & (abs((mid - P[0]) @ n) < .004))[0]
+            for i in near:
+                x, y = mid[i][u], mid[i][w]; odd = False
+                for p, q in zip(P, np.roll(P, -1, 0)):
+                    if (p[w] > y) != (q[w] > y) and x < (q[u] - p[u]) * (y - p[w]) / (q[w] - p[w]) + p[u]: odd = not odd
+                if odd and np.cross(Q[i][1] - Q[i][0], Q[i][2] - Q[i][0]) @ n > 0: out.append((f.material_index, F[i]))
+        bm.free(); bpy.data.meshes.remove(me); m.t = [t for t in m.t if t[3] != g] + [[names[c], np.array([V[i] for i in t]), [W[i] for i in t], 'web_' + g] for c, t in out if tri(*(V[i] for i in t)) > 1e-7]
 
 def cast(b, lo, hi, h=.1, tris=1000):
     """Замена Body.mesh для малого числа граней: упрощает одну половину и отражает её. У симметричного упрощения Blender на грубой сетке одна нога складывается лоскутами."""

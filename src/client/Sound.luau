@@ -1,79 +1,137 @@
 --!strict
--- Звуки. Берёт загруженные из Shared/Assets, иначе встроенные в Roblox.
+-- Звуки. Все эффекты лежат в одном файле, каждый играет свой отрезок; две мелодии сменяют друг друга плавно.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
-local Assets = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Assets"))
+local TweenService = game:GetService("TweenService")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Assets = require(Shared:WaitForChild("Assets"))
+local SoundMap = require(Shared:WaitForChild("SoundMap"))
 
-local BUILTIN: { [string]: { any } } = {
-	-- имя = { файл, громкость, высота }
-	coin = { "electronicpingshort.wav", 0.25, 1.6 },
-	click = { "clickfast.wav", 0.5, 1 },
-	buy = { "electronicpingshort.wav", 0.5, 0.9 },
-	egg = { "electronicpingshort.wav", 0.6, 0.7 },
-	jump = { "action_jump.mp3", 0.5, 1 },
-	land = { "action_jump_land.mp3", 0.5, 1 },
-	crash = { "bass.wav", 0.9, 0.8 },
-	smash = { "bass.wav", 0.7, 1.4 },
-	boost = { "action_get_up.mp3", 0.9, 1.6 },
-	nitro = { "action_get_up.mp3", 1, 1.1 },
-	near = { "snap.mp3", 0.35, 1.4 },
-	zone = { "electronicpingshort.wav", 0.7, 0.55 },
-	roar = { "uuhhh.mp3", 1.4, 0.45 },
-	caught = { "uuhhh.mp3", 1.2, 0.7 },
-	hatch = { "electronicpingshort.wav", 0.8, 1.2 },
-	win = { "electronicpingshort.wav", 0.8, 0.8 },
-}
+-- Громкость там, где она отличается от обычной 0.7.
+local VOLUME: { [string]: number } = { coin = 0.34, click = 0.5, near = 0.5, step = 0.5, crash = 0.95, roar = 1, caught = 1, wild = 0.8, zone = 0.8, win = 0.6 }
+local VOICES = 3
+local MUSIC = 0.4
 
 local Sound = {}
-local pool: { [string]: Sound } = {}
+local pool: { [string]: { Sound } } = {}
+local turn: { [string]: number } = {}
 local group = Instance.new("SoundGroup")
 group.Name = "Effects"
 group.Parent = SoundService
 local musicGroup = Instance.new("SoundGroup")
 musicGroup.Name = "Music"
-musicGroup.Volume = 0.45
+musicGroup.Volume = MUSIC
 musicGroup.Parent = SoundService
-local music: any = nil
 
-function Sound.play(name: string, pitch: number?)
-	local def = BUILTIN[name]
-	local s = pool[name]
-	if not s then
-		s = Instance.new("Sound")
-		s.Name = name
-		s.SoundId = Assets.sounds[name] or (if def then "rbxasset://sounds/" .. def[1] else "")
-		s.Volume = if def then def[2] else 0.7
-		s.SoundGroup = group
-		s.Parent = SoundService
-		pool[name] = s
+local function clip(name: string): Sound?
+	local span = SoundMap[name]
+	if not span then
+		return nil
 	end
-	local base = if Assets.sounds[name] or not def then 1 else def[3]
-	s.PlaybackSpeed = base * (pitch or (0.96 + math.random() * 0.08))
-	s.TimePosition = 0
+	local s = Instance.new("Sound")
+	s.Name = name
+	s.SoundId = Assets.effects
+	s.Volume = VOLUME[name] or 0.7
+	s.PlaybackRegionsEnabled = true
+	s.PlaybackRegion = NumberRange.new(span[1], span[2])
+	s.LoopRegion = NumberRange.new(span[1], span[2])
+	s.SoundGroup = group
+	s.Parent = SoundService
+	return s
+end
+
+-- Одинаковые звуки накладываются: до трёх голосов сразу. loud множит громкость.
+function Sound.play(name: string, pitch: number?, loud: number?)
+	local voices = pool[name] or {}
+	pool[name] = voices
+	local i = (turn[name] or 0) % VOICES + 1
+	turn[name] = i
+	local s = voices[i] or clip(name)
+	if not s then
+		return
+	end
+	voices[i] = s
+	s.PlaybackSpeed = pitch or (0.96 + math.random() * 0.08)
+	s.Volume = (VOLUME[name] or 0.7) * (loud or 1)
 	s:Play()
 end
 
--- Музыка: camp или run.
-function Sound.music(name: string)
-	local id = Assets.sounds["music_" .. name]
-	if not id then
+-- Шаги тяжёлых зверей: не чаще 14 раз в секунду, иначе упряжка превращается в шум.
+local lastStep = 0
+function Sound.step(heavy: number)
+	local now = os.clock()
+	if now - lastStep > 0.07 then
+		lastStep = now
+		Sound.play("step", math.clamp(1.45 - heavy * 0.4, 0.55, 1.3) * (0.94 + math.random() * 0.12), math.clamp((heavy - 0.5) / 1.5, 0.12, 1))
+	end
+end
+
+-- Полозья и ветер: чем быстрее, тем громче и выше. nil выключает.
+local ride: Sound? = nil
+function Sound.ride(speed: number?, air: boolean?)
+	local s = ride or clip("ride")
+	if not s then
 		return
 	end
-	if not music then
-		music = Instance.new("Sound")
-		music.Looped = true
-		music.SoundGroup = musicGroup
-		music.Parent = SoundService
+	ride = s
+	if not speed then
+		s:Stop()
+		return
 	end
-	if music.SoundId ~= id then
-		music.SoundId = id
-		music:Play()
+	if not s.IsPlaying then
+		s.Looped = true
+		s:Play()
+	end
+	s.Volume = math.clamp(speed / 260, 0.08, 0.75) * (if air then 0.45 else 1)
+	s.PlaybackSpeed = math.clamp(0.7 + speed / 320, 0.7, 1.7)
+end
+
+local tracks: { [string]: Sound } = {}
+local playing = ""
+local function fade(s: Sound, volume: number, time: number)
+	TweenService:Create(s, TweenInfo.new(time), { Volume = volume }):Play()
+end
+-- Музыка: camp или run. Старая мелодия гаснет, новая вступает.
+function Sound.music(name: string)
+	if playing == name then
+		return
+	end
+	local old = tracks[playing]
+	playing = name
+	if old then
+		fade(old, 0, 0.8)
+		task.delay(0.9, function()
+			if tracks[playing] ~= old then
+				old:Stop()
+			end
+		end)
+	end
+	local s = tracks[name]
+	if not s then
+		s = Instance.new("Sound")
+		s.SoundId = Assets["music_" .. name] or ""
+		s.Looped = true
+		s.SoundGroup = musicGroup
+		s.Parent = SoundService
+		tracks[name] = s
+	end
+	s.Volume = if name == "run" then 1 else 0
+	s.PlaybackSpeed = 1
+	s:Play()
+	fade(s, 1, 1)
+end
+
+-- Мелодия вязнет, когда сани поймали, и оживает после спасения.
+function Sound.bend(speed: number)
+	local s = tracks[playing]
+	if s then
+		TweenService:Create(s, TweenInfo.new(0.7), { PlaybackSpeed = speed }):Play()
 	end
 end
 
 function Sound.mute(effects: boolean, songs: boolean)
 	group.Volume = if effects then 0 else 1
-	musicGroup.Volume = if songs then 0 else 0.45
+	musicGroup.Volume = if songs then 0 else MUSIC
 end
 
 return Sound

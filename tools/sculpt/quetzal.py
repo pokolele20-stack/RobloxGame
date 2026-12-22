@@ -120,7 +120,7 @@ for dx, dy, dz in ((-.5, -.5, .75), (-.15, -.95, .5), (-.75, -.35, .1)): c = A(4
 # ---------- пух: шея ярусами, воротник-звезда, спина, бёдра ----------
 RW = (.03, .145, .26, .375, .49, .605, .71); PF = NP[::-1]
 m.fur(PF, (1.0, 1.7), RW, 4, (1.35, 1.9), (.42, .7), ['Deep', 'Main', 'Violet', 'Main', 'Teal', 'Main', 'Teal'], lambda s: 'Neck2' if s < .5 else 'Neck', arc=(0, 112), out=.3, up=(0, 1, .3), surf=b, n=3, thick=.3)
-m.fur(PF, (1.0, 1.7), RW, 2, (1.2, 1.8), (.42, .66), ['Pale', 'Peach', 'Pale', 'Mint', 'Pale', 'Mint', 'Pale'], lambda s: 'Neck2' if s < .5 else 'Neck', arc=(132, 180), out=.26, up=(0, 1, .3), surf=b, n=3, thick=.3)
+m.fur(PF, (1.0, 1.7), RW, 2, (1.2, 1.8), (.42, .66), ['Pale', 'Mint', 'Pale', 'Mint', 'Pale', 'Mint', 'Pale'], lambda s: 'Neck2' if s < .5 else 'Neck', arc=(132, 180), out=.26, up=(0, 1, .3), surf=b, n=3, thick=.3)
 m.fur([(0, -1.2, 7.2), (0, -.6, 6.2), (0, .1, 5.0)], 1.9, (.05, .4), 7, (2.0, 1.6), (.68, .62), ['Teal', 'Main'], 'Chest', out=.24, up=(0, 1, .5), surf=b, n=3, thick=.26, tip='Mint', border=.7)
 m.fur([(0, .2, 6.2), (0, 1.2, 5.6), (0, 2.4, 4.6)], 1.3, (.1, .4, .7), 3, (1.6, 1.5), (.56, .5), ['Deep', 'Main', 'Teal'], 'Body', arc=(0, 105), out=.16, up=(0, .3, 1), surf=b, n=3, thick=.28)
 for q in range(5):
@@ -132,7 +132,7 @@ for k_, (P, w) in enumerate(((TL, .42),)):
 m.fur([(0, 1.6, 4.9), (0, 2.4, 4.4), (0, 3.6, 3.9)], .6, (.1, .4), 3, (1.7, 1.9), (.44, .46), ['Main', 'Teal'], 'Body', arc=(0, 150), out=.2, up=(0, .3, 1), n=3, thick=.28, tip='Mint', border=.68)
 for t in m.t: t[1] = t[1] + A(0, 0, LG)
 for n_, (p, u_, v_) in m.bones.items(): m.bones[n_] = (p, u_ + A(0, 0, LG), v_ + A(0, 0, LG))
-SC = .565
+SC = .51
 for t in m.t: t[1] = t[1] * SC
 for n_, (p, u_, v_) in m.bones.items(): m.bones[n_] = (p, u_ * SC, v_ * SC)
 if __name__ == '__main__': shots(m, face=(A(0, -4.2, 14.5 + LG) * SC, 3.0))

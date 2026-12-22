@@ -1,0 +1,186 @@
+{
+ "id": "crystal_nautilus",
+ "skin": true,
+ "assetId": 131778940551091,
+ "mark": "8472236c7861",
+ "tris": 3472,
+ "size": [
+  3.86,
+  5.6,
+  7.0
+ ],
+ "core": [
+  3.86,
+  5.6,
+  7.0
+ ],
+ "gait": "fly",
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    2.902,
+    1.042
+   ]
+  },
+  "Head": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    1.975,
+    -0.463
+   ]
+  },
+  "Crest": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    3.906,
+    0.927
+   ]
+  },
+  "TentAL": {
+   "parent": "Head",
+   "pivot": [
+    -0.479,
+    1.396,
+    -1.969
+   ]
+  },
+  "TentAR": {
+   "parent": "Head",
+   "pivot": [
+    0.479,
+    1.396,
+    -1.969
+   ]
+  },
+  "TentAL2": {
+   "parent": "TentAL",
+   "pivot": [
+    -1.467,
+    1.087,
+    -2.702
+   ]
+  },
+  "TentAR2": {
+   "parent": "TentAR",
+   "pivot": [
+    1.467,
+    1.087,
+    -2.702
+   ]
+  },
+  "TentBL": {
+   "parent": "Head",
+   "pivot": [
+    -0.347,
+    1.203,
+    -2.085
+   ]
+  },
+  "TentBR": {
+   "parent": "Head",
+   "pivot": [
+    0.347,
+    1.203,
+    -2.085
+   ]
+  },
+  "TentBL2": {
+   "parent": "TentBL",
+   "pivot": [
+    -0.888,
+    0.624,
+    -3.011
+   ]
+  },
+  "TentBR2": {
+   "parent": "TentBR",
+   "pivot": [
+    0.888,
+    0.624,
+    -3.011
+   ]
+  },
+  "TentCL": {
+   "parent": "Head",
+   "pivot": [
+    -0.154,
+    1.319,
+    -2.162
+   ]
+  },
+  "TentCR": {
+   "parent": "Head",
+   "pivot": [
+    0.154,
+    1.319,
+    -2.162
+   ]
+  },
+  "TentCL2": {
+   "parent": "TentCL",
+   "pivot": [
+    -0.347,
+    1.049,
+    -3.243
+   ]
+  },
+  "TentCR2": {
+   "parent": "TentCR",
+   "pivot": [
+    0.347,
+    1.049,
+    -3.243
+   ]
+  },
+  "TentDL": {
+   "parent": "Head",
+   "pivot": [
+    -0.386,
+    1.01,
+    -1.699
+   ]
+  },
+  "TentDR": {
+   "parent": "Head",
+   "pivot": [
+    0.386,
+    1.01,
+    -1.699
+   ]
+  },
+  "TentDL2": {
+   "parent": "TentDL",
+   "pivot": [
+    -0.927,
+    0.315,
+    -2.085
+   ]
+  },
+  "TentDR2": {
+   "parent": "TentDR",
+   "pivot": [
+    0.927,
+    0.315,
+    -2.085
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#fff1e2",
+  "Pearl": "#d8c8ff",
+  "Stripe": "#b02468",
+  "Stripe2": "#7a2a9c",
+  "Coral": "#ff6a4d",
+  "Coral2": "#ff9a5f",
+  "Hood": "#d63f5c",
+  "Gold": "#ffd04a",
+  "Aqua": "#35b8e8",
+  "Aqua2": "#a6efff",
+  "Dark": "#26183f",
+  "Glow": "#4affee",
+  "GlowEye": "#ffe860"
+ }
+}

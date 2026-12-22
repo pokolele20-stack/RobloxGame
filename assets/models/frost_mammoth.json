@@ -1,7 +1,7 @@
 {
  "id": "frost_mammoth",
  "skin": true,
- "assetId": null,
+ "assetId": 82834822594431,
  "tris": 9391,
  "size": [
   7.44,
@@ -172,5 +172,6 @@
   "IceDark": "#58aeea",
   "Glow": "#45f0ff",
   "GlowEye": "#ffc62e"
- }
+ },
+ "mark": "26d4886e341d"
 }
