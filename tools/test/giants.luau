@@ -1,6 +1,7 @@
 -- Великаны: каждая форма удара на пяти скоростях. Кто едет: быстрый бот, бот с задержкой 0,35 с, сани без руля.
 -- Проверяет: от предупреждения до удара 1,5–1,9 с, увернуться можно с любого края, вокруг пусто, поймать сразу после удара нельзя.
 local Balance, Sim, Track, Zones, Strike = require("Balance"), require("Sim"), require("Track"), require("Zones"), require("Strike")
+for zone in Zones.list do Strike.AWAKE[zone] = true end -- проверяем все восемь форм, даже если великана ещё не слепили
 local SPEEDS = { 60, 130, 220, 380, 600 }
 local TRIES = 60
 local HARD = { block = true, roller = true, swing = true, pulse = true, drop = true, mud = true, bounce = true, gap = true }

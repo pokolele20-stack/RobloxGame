@@ -184,6 +184,16 @@ local function build(index: number, chunk: Chunk)
 			table.insert(gaps, { item.d, item.d + (item.move :: number) })
 		end
 	end
+	-- Великан стоит справа: на его месте нет ни деревьев, ни камней, ни флагов.
+	local giants = if introNow then {} else Track.giantsOf(seedNow)
+	local function room(d: number, x: number): boolean
+		for _, spot in giants do
+			if math.abs(spot.d + 17 - d) < 62 and x > HALF - 1 and x < HALF + 135 then
+				return false
+			end
+		end
+		return true
+	end
 	local dark = z.ground:Lerp(Color3.new(0, 0, 0), 0.055)
 	for i = 0, Track.CHUNK / SEG - 1 do
 		breathe()
@@ -241,7 +251,11 @@ local function build(index: number, chunk: Chunk)
 			local x = side * (HALF + (if far then 66 + rand() * 50 else 20 + rand() * 26))
 			local id = z.id .. "_" .. KINDS[1 + math.floor(rand() * #KINDS)]
 			local at = Path.frame(d, x, -2.6) * CFrame.Angles(0, rand() * 6.28, 0)
-			table.insert(chunk.props, { model = decor(chunk, id, Rig.tall(id) * (if far then 1.9 else 1) * (0.8 + rand() * 0.45), at, nil, not (small and far)), d = d, x = x, wall = false })
+			local tall = Rig.tall(id) * (if far then 1.9 else 1) * (0.8 + rand() * 0.45)
+			if not room(d, x) then
+				continue
+			end
+			table.insert(chunk.props, { model = decor(chunk, id, tall, at, nil, not (small and far)), d = d, x = x, wall = false })
 		end
 	end
 	for i = 1, 14 do
@@ -249,7 +263,11 @@ local function build(index: number, chunk: Chunk)
 		local side = if i % 2 == 0 then 1 else -1
 		local id = z.id .. (if rand() < 0.5 then "_bit1" else "_bit2")
 		local tall, d, x = Rig.tall(id) * (0.8 + rand() * 0.7), from + rand() * Track.CHUNK, side * (HALF + 15 + rand() * 40)
-		table.insert(chunk.props, { model = decor(chunk, id, tall, Path.frame(d, x, -2.5) * CFrame.Angles(0, rand() * 6.28, 0), nil, not small), d = d, x = x, wall = false })
+		local turn = rand() * 6.28
+		if not room(d, x) then
+			continue
+		end
+		table.insert(chunk.props, { model = decor(chunk, id, tall, Path.frame(d, x, -2.5) * CFrame.Angles(0, turn, 0), nil, not small), d = d, x = x, wall = false })
 	end
 	-- Дальняя гряда: те же предметы мира, но огромные, за ними не видно края земли.
 	for i = 1, 3 do
@@ -282,6 +300,9 @@ local function build(index: number, chunk: Chunk)
 			if best > 200 and best >= from and best < from + Track.CHUNK then
 				local mine = player == Env.player
 				for side = -1, 1, 2 do
+					if not room(best, side * (HALF + 1.5)) then
+						continue
+					end
 					local at = Path.frame(best, side * (HALF + 1.5), 1)
 					Alive.add(Rig.static(if mine then "flag_gold" else "flag", nil, at, nil, folder), best, side * (HALF + 1.5))
 					local anchor = Make.anchor(at * CFrame.new(0, 14, 0), folder)

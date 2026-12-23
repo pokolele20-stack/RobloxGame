@@ -21,6 +21,7 @@ local Hatch = require(script.Parent.Hatch)
 local Path = require(script.Parent.Path)
 local Leap = require(Shared:WaitForChild("Leap"))
 local Guard = require(script.Parent.Guard)
+local Giants = require(script.Parent.Giants)
 local World = require(script.Parent.World)
 local Fx = require(script.Parent.Fx)
 local Sound = require(script.Parent.Sound)
@@ -196,6 +197,7 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	local event = not intro and ((Workspace:GetAttribute("YetiEvent") :: number?) or 0) > Workspace:GetServerTimeNow()
 	bigger = if event then 1.25 else 1
 	Guard.spawn(start, bigger)
+	Giants.clear()
 	recordAt = if intro then 0 else (Env.player:GetAttribute("Best") :: number?) or 0
 	tape, saved = Tape.new(), false
 	held, clock, enterAt, gate = 0, 0, -1, nil
@@ -225,6 +227,7 @@ local function stop()
 		party = nil
 	end
 	Guard.clear()
+	Giants.clear()
 	dropWild()
 	World.setEvent(false)
 	World.weather(Weather.of((Workspace:GetAttribute("Window") :: number?) or 0).id)
@@ -331,10 +334,40 @@ function RunView.giveUp()
 	end
 end
 
+-- Удар великана: чем кончилось для саней. Сам великан рисуется в Giants.
+local function giant(s: Sim.State, e: Sim.Event)
+	if e.kind == "giant_hit" then
+		Sound.play("crash", 0.9)
+		Hud.combo(0)
+		Hud.flash("FF3D4F")
+		Guard.roar(0.9)
+		Fx.shake(5)
+	elseif e.kind == "giant_shield" then
+		Sound.play("crash")
+		Hud.pop(L.t("shield"), true)
+		Fx.shake(3)
+	elseif e.kind == "giant_smash" then
+		Sound.play("smash")
+		Fx.shake(3)
+	elseif e.kind == "giant_lift" then
+		flight = true
+		Sound.play("jump", 0.7)
+	elseif e.kind == "giant_end" and e.value == 2 then
+		-- Проскочил рядом: крупнее обычного «впритирку», с монетами.
+		Sound.play("near", 1.5)
+		Sound.play("level", 1.2, 0.7)
+		Hud.combo(s.combo)
+		Hud.pop(L.t("giant_near"), true, "coin")
+		Fx.burst(party.frame, 26, { color = Color3.fromHex("FFD93D"), color2 = Color3.fromHex("FFFFFF"), size = 2.2, life = 0.7, speed = 34 })
+	end
+end
+
 local function react(s: Sim.State, events: { Sim.Event })
 	for _, e in events do
 		local item = e.item
-		if e.kind == "coin" and item then
+		if Giants.event(e) then
+			giant(s, e)
+		elseif e.kind == "coin" and item then
 			local at = TrackView.take(item.id, true)
 			if at then
 				Fx.coin(at)
@@ -475,14 +508,15 @@ local function camera(dt: number, s: Sim.State)
 	local danger = math.clamp((58 - Guard.lead) / 50, 0, 1)
 	local clear = math.max(0, Guard.ASIDE - (Guard.x - s.x) * Guard.side) -- хранителю не хватило места сбоку: камера отходит в другую сторону
 	local pos: Spot = { d = -29 - away - danger * 26, x = s.x * (0.62 + danger * 0.38) - Guard.side * clear * danger, y = 24 + tall + danger * 6 + s.y * 0.35 }
+	local look: Spot = { d = 45 - tall * 0.35, x = s.x * 0.5, y = 1 - danger * 1 + s.y * 0.6 }
 	pos.x = Guard.keepOff(pos.d, pos.x)
+	local lift = Giants.camera(s.d, pos, look)
 	-- Под воротами мира камера ныряет: у них низкая перекладина.
 	for i = 2, #Zones.list do
 		local near = 1 - math.clamp((math.abs(s.d + pos.d - Zones.list[i].start) - 22) / 40, 0, 1)
 		pos.y += (math.min(pos.y, 17) - pos.y) * near * near * (3 - 2 * near)
 	end
-	local look: Spot = { d = 45 - tall * 0.35, x = s.x * 0.5, y = 1 - danger * 1 + s.y * 0.6 }
-	local wantFov = 60 + math.clamp((s.v - 60) / 140, 0, 1) * 8 + danger * 14 + (if s.nitro > 0 then 14 elseif s.boost > 0 then 7 else 0)
+	local wantFov = 60 + math.clamp((s.v - 60) / 140, 0, 1) * 8 + danger * 14 + (if s.nitro > 0 then 14 elseif s.boost > 0 then 7 else 0) + lift
 	local rate = 14
 	local since = if phase == "start" then clock else clock - enterAt
 	if phase == "caught" or phase == "waiting" then
@@ -568,7 +602,7 @@ function RunView.update(dt: number)
 		end
 		if s.slow > 0.45 then
 			mood = "trip"
-		elseif s.lead < 42 then
+		elseif s.lead < 42 or Giants.busy(1.7) then
 			mood = "panic"
 		end
 	elseif phase == "won" then
@@ -595,6 +629,7 @@ function RunView.update(dt: number)
 
 	TrackView.update(s.d, s.t, dt)
 	updateWild(dt, s)
+	Giants.update(dt, s)
 	if recordAt > 200 and s.d > recordAt then
 		recordAt = 0
 		Hud.pop(L.t("record"))
@@ -631,7 +666,10 @@ function RunView.update(dt: number)
 	hold(party:seatFrame() * CFrame.new(0, 1.6, -0.9 * duck) * CFrame.Angles(-0.35 * duck, 0, 0), if phase == "ride" or phase == "won" or phase == "gate" then party.frame.LookVector * s.v else Vector3.zero)
 
 	if phase == "start" or phase == "ride" or phase == "won" or phase == "gate" then
-		Guard.calm = Lessons.busy() or phase == "won" or phase == "gate"
+		if Giants.busy(3) then
+			Guard.side = -1 -- великан справа, хранитель обходит слева и держится дальше
+		end
+		Guard.calm = Lessons.busy() or Giants.busy(1.8) or phase == "won" or phase == "gate"
 		-- Выход хранителя идёт с обычной скоростью, даже когда сани замедлены.
 		Guard.chase(if enterAt >= 0 and clock - enterAt < TURN then real else dt, s, phase == "start", if gate then Zones.list[gate].start - 34 else nil)
 	end

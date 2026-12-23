@@ -1,5 +1,6 @@
 -- Лента заезда: 420 заездов бота на разной частоте экрана. Сервер по кускам ленты должен получить ровно тот же заезд, до последнего бита.
 local Balance, Sim, Track, Zones, Tape, Strike = require("Balance"), require("Sim"), require("Track"), require("Zones"), require("Tape"), require("Strike")
+for zone in Zones.list do Strike.AWAKE[zone] = true end -- проверяем все восемь форм, даже если великана ещё не слепили
 local FPS = { 24, 30, 60, 75, 144, 240 }
 local HARD = { block = true, roller = true, swing = true, pulse = true, drop = true }
 

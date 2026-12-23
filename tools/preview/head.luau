@@ -121,7 +121,7 @@ local function dumpParts(rootInst, list, center)
 		end
 		if not p:IsA("ParticleEmitter") and p:FindFirstAncestorWhichIsA("Model") and p:FindFirstAncestorWhichIsA("Model"):GetAttribute("Skin") then continue end
 		if dumpArt(p, list) then continue end
-		if p:IsA("BasePart") and p.ClassName ~= "Terrain" and p.Transparency < 1 and not (center and (p.Position - center).Magnitude > 1500) then
+		if p:IsA("BasePart") and p.ClassName ~= "Terrain" and p.Transparency < 1 and not (center and (p.Position - center).Magnitude > (env.far or 1500)) then
 			local c = { p.CFrame:GetComponents() }
 			for i = 1, 3 do c[i] = r3(c[i]) end
 			for i = 4, 12 do c[i] = math.floor(c[i] * 1000 + 0.5) / 1000 end

@@ -1,0 +1,93 @@
+"""Великан без облака и Studio: настоящий Giants.luau и файл великана исполняются в luau CLI, здесь только рисуются. Секунды вместо минут.
+python3 -I tools/preview/giant.py snow [dodge|hit|still] [вид: side|front|sled|top|back] [кадров в секунду] [от,до в секундах от удара]
+Лист: out/giant_<мир>_<режим>_<вид>.jpg. В отчёте: насколько тело уходит под землю или висит, едет ли стоящая лапа, рывки, самое близкое к саням место.
+Окончательный вид всё равно смотри сценой giant (shoot.sh): там свет, земля, частицы и камера игры."""
+import sys, json, re, pathlib, subprocess, os, math
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+root = pathlib.Path(__file__).resolve().parents[2]; a = sys.argv[1:] + [''] * 5
+zone, mode, view, fps = a[0] or 'snow', a[1] or 'dodge', a[2] or 'side', int(a[3] or 8); lo, hi = map(float, (a[4] or '-5,5.2').split(',')); speed = float(os.environ.get('SPEED', 95))
+src = {p.stem: p.read_text() for p in [*(root / 'src/shared').glob('*.luau'), root / 'src/client/Giants.luau', *(root / 'src/client/giants').glob('*.luau')] if p.stem not in ('Net', 'L10n')}
+ids = [m for z in (root / 'src/client/giants').glob('*.luau') for m in re.findall(r'id = "(\w+)"', z.read_text())]; rigs = []
+for i in ids:
+    j = json.loads((root / f'assets/models/{i}.json').read_text()); names = list(j['nodes']); order = []
+    def add(n):
+        if n not in order: (add(j['nodes'][n]['parent']) if 'parent' in j['nodes'][n] else 0); order.append(n)
+    [add(n) for n in names]
+    rigs.append('%s = { height = %s, nodes = { %s } }' % (i, j['core'][1], ', '.join('{ "%s", %d, %s }' % (n, order.index(j['nodes'][n]['parent']) + 1 if 'parent' in j['nodes'][n] else 0, ', '.join(map(str, j['nodes'][n]['pivot']))) for n in order)))
+clean = lambda s: re.sub(r'(?<![\w.])(Balance|Track|Sim|Zones|PetData|Eggs|Weather|Journey|Merchant|Strike|Giants|Rig|Make)\.([A-Z][A-Z_]*[a-z]\w*)(?=\??\s*[,)}=\n]| \|)', 'any', re.sub(r'^\s*export type', 'type', s, flags=re.M))
+head = (root / 'tools/preview/giant.luau').read_text().replace('--RIG', '{ ' + ', '.join(rigs) + ' }').replace('--ARGS', f'"{zone}", "{mode}", {speed}, {fps}')
+top, tail = head.split('-- ---------- клиентские соседи ----------')
+code = 'local __m, __c = {}, {}\n' + top + '\n'.join(f'__m["{n}"] = function()\n{clean(s)}\nend' for n, s in src.items()) + '\n' + tail
+f = root / 'out/giant.luau'; f.parent.mkdir(exist_ok=True); f.write_text(code)
+r = subprocess.run([os.environ.get('LUAU', str(pathlib.Path('/root/lt/luau'))), str(f)], capture_output=True, text=True)
+lines = r.stdout.splitlines(); frames = [l.split('\t') for l in lines if l.startswith('К\t')]; print(*[l for l in lines if not l.startswith('К\t')], r.stderr[:1500], sep='\n')
+if not frames: sys.exit('нет кадров')
+me = re.search(r'id = "(\w+)"', (root / f'src/client/giants/{zone}.luau').read_text())[1]; sk = json.loads((root / f'out/models/{me}.skin.json').read_text()); spec = json.loads((root / f'assets/models/{me}.json').read_text()); slots = list(spec['slots'].values())
+bn = list(sk['bones']); order = []
+def add(n):
+    if n not in order: (add(spec['nodes'][n]['parent']) if 'parent' in spec['nodes'][n] else 0); order.append(n)
+[add(n) for n in spec['nodes']]; at = [order.index(n) for n in bn]; home = np.array([sk['bones'][n] for n in bn])
+P = np.concatenate([np.array(m['p']).reshape(-1, 3) for m in sk['meshes'].values()]); B = np.concatenate([np.array(m['b']).reshape(-1, 4) for m in sk['meshes'].values()]); W = np.concatenate([np.array(m['w']).reshape(-1, 4) for m in sk['meshes'].values()]); W = W / W.sum(1, keepdims=True)
+Cc = np.concatenate([np.array(m['c'])[::3] for m in sk['meshes'].values()]); S = np.concatenate([np.array(m['s']).reshape(-1, 3).mean(1) for m in sk['meshes'].values()])
+rgb = np.array([[int(h[i:i + 2], 16) for i in (1, 3, 5)] for h in slots], float)[Cc] * (.62 + .5 * S)[:, None]
+apart = np.isin(B[:, 0], [i for i, n in enumerate(bn) if 'parent' not in spec['nodes'][n] and n != 'Body'])      # сугробы и волны отдельно от тела
+def skin(fr):
+    R = np.array([[float(x) for x in q.split(',')] for q in fr[2].split(';')])[at]; k = float(fr[1].split()[6]); M = R[:, 3:].reshape(-1, 3, 3); T = R[:, :3]
+    L = P[:, None] * k - home[B] * k; return (((M[B] @ L[..., None])[..., 0] + T[B]) * W[..., None]).sum(1)
+info = [l for l in lines if l.startswith('ВСТРЕЧА')][0].split('\t'); D = float(info[1]); H = 27.5
+floor = lambda x: np.where(np.abs(x) < 28, .05, np.where(np.abs(x) < 31.5, 1.4, -2.4))
+def cam(fr):
+    d, x, y = (float(q) for q in fr[1].split()[3:6])
+    if view == 'side': return (-62, 34, -(D - 88)), (38, 18, -(D + 14)), 50
+    if view == 'front': return (-40, 24, -(D + 20)), (60, 20, -(D + 17)), 60
+    if view == 'back': return (150, 45, -(D + 90)), (40, 12, -(D + 17)), 50
+    if view == 'top': return (30, 190, -(D + 12)), (30.1, 0, -(D + 17)), 50
+    return (x * .6 - 4, 23 + y * .3, -(d - 31)), (x * .5 + 8, 5, -(d + 45)), 72
+wide, tall = 480, 270; light = np.array([-.35, .8, .5]); light /= np.linalg.norm(light)
+def draw(fr):
+    v = skin(fr); eye, to, fov = cam(fr); eye, to = np.array(eye, float), np.array(to, float); z = eye - to; z /= np.linalg.norm(z); x = np.cross((0, 1, 0), z); x /= np.linalg.norm(x); y = np.cross(z, x); foc = tall / 2 / math.tan(math.radians(fov) / 2)
+    im = Image.new('RGB', (wide, tall), '#bfe2fb'); dr = ImageDraw.Draw(im, 'RGBA')
+    def pr(q):
+        q = np.asarray(q, float) - eye; dz = -(q @ z); return np.stack([wide / 2 + (q @ x) * foc / np.maximum(dz, 1), tall / 2 - (q @ y) * foc / np.maximum(dz, 1)], -1), dz
+    def quad(q, c):
+        q = np.asarray(q, float); n = 12; u = np.linspace(0, 1, n + 1); poly = [q[i] + (q[(i + 1) % 4] - q[i]) * t for i in range(4) for t in u[:-1]]; s, dz = pr(poly); s = s[dz > 2]
+        if len(s) > 2: dr.polygon([tuple(p) for p in s], fill=c)
+    far, near = -(D + 420), -(D - 420); quad([(31, -2.4, far), (400, -2.4, far), (400, -2.4, near), (31, -2.4, near)], '#a9d0ee'); quad([(-400, -2.4, far), (-31, -2.4, far), (-31, -2.4, near), (-400, -2.4, near)], '#a9d0ee')
+    for k in range(-420, 420, 24): quad([(-H, 0, -(D + k)), (H, 0, -(D + k)), (H, 0, -(D + k + 24)), (-H, 0, -(D + k + 24))], '#d3e3f1' if k // 24 % 2 else '#c6d8e8')
+    quad([(-31, 1.4, far), (-28, 1.4, far), (-28, 1.4, near), (-31, 1.4, near)], '#5fb8ff'); quad([(28, 1.4, far), (31, 1.4, far), (31, 1.4, near), (28, 1.4, near)], '#5fb8ff')
+    for b in filter(None, fr[3].split(';')):
+        q = b.split(','); n = [float(g) for g in q[:15]]; M = np.array(n[6:15]).reshape(3, 3); c = np.array(n[3:6]); X, Z = M[:, 0] * n[0] / 2, M[:, 2] * n[2] / 2; h = q[15]; quad([c + X + Z, c + X - Z, c - X - Z, c - X + Z], (int(h[:2], 16), int(h[2:4], 16), int(h[4:], 16), int(255 * (1 - float(q[16])))))
+    t = v.reshape(-1, 3, 3); m = t.mean(1); ok = m[:, 1] > floor(m[:, 0]) - .2; sh = t.copy(); sh[..., 1] = floor(m[:, 0])[:, None]; s, dz = pr(sh)
+    lay = Image.new('L', (wide, tall)); dl = ImageDraw.Draw(lay)
+    for i in np.nonzero(ok & (dz.min(1) > 2))[0]: dl.polygon([tuple(p) for p in s[i]], fill=70)
+    im.paste(Image.new('RGB', im.size, '#33507a'), mask=lay); dr = ImageDraw.Draw(im, 'RGBA')
+    no = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); no /= np.maximum(np.linalg.norm(no, axis=1, keepdims=True), 1e-9); face = ((eye - m) * no).sum(1) > 0; li = .66 + .42 * np.maximum(0, no @ light); col = np.clip(rgb * li[:, None], 0, 255).astype(int); s, dz = pr(t); see = ok & face & (dz.min(1) > 2)
+    items = [(dz[i].mean(), s[i], tuple(col[i])) for i in np.nonzero(see)[0]]; d, sx, sy = (float(q) for q in fr[1].split()[3:6])
+    for x0, x1, y0, y1, d0, d1, c in ((-3, 3, 0, 5, -6, 6, (200, 60, 50)), (-5, 5, 0, 7, 12, 34, (90, 90, 190))):     # сани и упряжка коробками
+        for nx, q in ((0, [(x0, y1, d0), (x1, y1, d0), (x1, y1, d1), (x0, y1, d1)]), (1, [(x1, y0, d0), (x1, y1, d0), (x1, y1, d1), (x1, y0, d1)]), (2, [(x0, y0, d0), (x1, y0, d0), (x1, y1, d0), (x0, y1, d0)]), (1, [(x0, y0, d0), (x0, y1, d0), (x0, y1, d1), (x0, y0, d1)])):
+            p, e = pr([(sx + u[0], sy + u[1], -(d + u[2])) for u in q])
+            if e.min() > 2: items.append((e.mean() - (2 if nx == 0 else 0), p, tuple(int(g * (1, .8, .7)[nx]) for g in c)))
+    for _, p, c in sorted(items, key=lambda q: -q[0]): dr.polygon([tuple(q) for q in p], fill=c)
+    for b in filter(None, fr[4].split(';')):
+        q = b.split(','); p, e = pr([[float(g) for g in q[1:4]]]); w = float(q[4]) * 1.6 * foc / max(e[0], 1); dr.ellipse((p[0][0] - w, p[0][1] - w, p[0][0] + w, p[0][1] + w), fill=(255, 255, 255, 90))
+    g = fr[1].split(); dr.text((6, 4), f't {float(g[0]):+.2f} {g[1]} {float(g[2]):.2f}' if g[1] != 'main' else f't {float(g[0]):+.2f}', fill='#123', font=ImageFont.load_default(14)); return im
+# ---------- отчёт ----------
+was = None; rep = []; low = []; close = 1e9
+for i, fr in enumerate(frames):
+    v = skin(fr); g = fr[1].split(); t, d, x = float(g[0]), float(g[3]), float(g[4]); b = v[~apart]; gap = (b[:, 1] - floor(b[:, 0])); low.append((t, g[1], bn[B[~apart][gap.argmin(), 0]], gap.min(), np.sort(gap)[len(gap) // 50])); near = b[(np.abs(-b[:, 2] - d - 12) < 24) & (b[:, 1] < 12)]
+    if len(near): close = min(close, (near[:, 0] - x).min())
+    c = b.mean(0)
+    if was is not None and len(was) > 1:
+        j = np.linalg.norm(c - 2 * was[-1] + was[-2]) * 60
+        if j > 130 and abs(t) > .1: rep.append(f'рывок тела {j:.0f} studs/с на t {t:.2f} {g[1]} {g[2]}')
+    was = [*(was or []), c][-2:]
+print('низ тела против земли (мин и нижние 2 % точек):'); print(' | '.join(f'{q[0]:+.1f}{"" if q[1] == "main" else q[1][0]}:{q[3]:.1f} {q[2]}/{q[4]:.1f}' for q in low[::15])); print('ближе всего к упряжке по ширине', round(close, 1)); print('\n'.join(rep[:12]))
+print('события', ' | '.join(f'{fr[1].split()[0]} {fr[5]}' for fr in frames if len(fr) > 5 and fr[5]))
+pick = []; last = -99
+for fr in frames:
+    g = fr[1].split(); t = float(g[0])
+    if lo <= t <= hi and t - last >= 1 / fps - 1e-3: pick.append(fr); last = t
+cols = 6; sheet = Image.new('RGB', (cols * wide, -(-len(pick) // cols) * tall))
+for i, fr in enumerate(pick): sheet.paste(draw(fr), (i % cols * wide, i // cols * tall))
+o = root / f'out/giant_{zone}_{mode}_{view}.jpg'; sheet.save(o, quality=88); print(o, len(pick), 'кадров')

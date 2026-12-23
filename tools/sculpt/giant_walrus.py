@@ -101,7 +101,7 @@ fir('TreeA', .3, .8, 3.0, .05); fir('TreeB', -1.5, 3.3, 2.3, -.1); fir('TreeC', 
 # ---------- снег на земле: кольцо вокруг лунки и вал, который расходится от шлепка ----------
 def strip(bn, G, cols):
     for i in range(len(G) - 1):
-        for j in range(2):
+        for j in range(len(G[i]) - 1):
             a, b, c, d = G[i][j], G[i][j + 1], G[i + 1][j + 1], G[i + 1][j]
             for t in ((a, b, c), (a, c, d)):
                 q = np.array(t); n = np.cross(q[1] - q[0], q[2] - q[0]); q = q if n[2] > 0 else q[[0, 2, 1]]; m.t.append([cols[(i + j) % len(cols)], q, [one(bn)] * 3, 'round_bank'])
@@ -110,7 +110,13 @@ def crest(o, R_, T, h, w, ends):
     for i, a in enumerate(T):
         k = (.72 + .5 * ((i * 7) % 5) / 4) * (min(1, .15 + 2.6 * min(i, len(T) - 1 - i) / len(T)) if ends else 1); d = A(math.sin(math.radians(a)), -math.cos(math.radians(a)), 0); c = A(*o) + d * A(R_[0], R_[1], 0); G.append([c - d * w * .8 * k - A(0, 0, .2), c + A(0, 0, h * k), c + d * w * k - A(0, 0, .2)])
     return G
-g = crest((0, 1.5, 0), (5.6, 8.2), np.linspace(0, 360, 15), 1.25, 2.1, False); g[-1] = g[0]; strip('Mound', g, ['Snow', 'Snow', 'SnowD'])
+def heap(o, n):       # рыхлый сугроб: пологий снаружи, комья по гребню, внутри засыпан, дна лунки не видно
+    G = []
+    for i in range(n):
+        a = 2 * math.pi * i / n; k = 1 + .13 * math.sin(3 * a + 1) + (.1 if i % 2 else -.06); d = A(math.sin(a), -math.cos(a), 0); up = lambda r, z: A(*o) + d * A(5.6 * r, 7.6 * r, 0) + A(0, 0, z)
+        G.append([up(1.42 * k, -.25), up(1.2 * k, .62 * k), up(1.02 * k, 1.25 * k + (.35 if i % 3 == 0 else 0)), up(.8, 1.05), up(.5, .75), A(*o) + A(0, 0, .7)])
+    return G + [G[0]]
+g = heap((0, 1.5, 0), 18); strip('Mound', g, ['Snow', 'Snow', 'SnowD'])
 g = crest((0, -1.5, 0), (4.6, 5.6), np.linspace(2, 104, 8), 2.0, 1.5, True); strip('WaveL', g, ['Snow', 'SnowD', 'Snow']); strip('WaveR', [[p * A(-1, 1, 1) for p in q] for q in g], ['Snow', 'SnowD', 'Snow'])
 print('ТРЕУГОЛЬНИКОВ', len(m.t), 'КОСТЕЙ', len(m.bones))
 shots(m, face=(A(0, -4.6, 8.0), 3.0))

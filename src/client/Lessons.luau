@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Sim = require(Shared:WaitForChild("Sim"))
 local Track = require(Shared:WaitForChild("Track"))
+local Strike = require(Shared:WaitForChild("Strike"))
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"))
 local Env = require(script.Parent.Env)
 local State = require(script.Parent.State)
@@ -41,8 +42,8 @@ local function device(): string
 end
 
 local CAPS: { [string]: { [string]: { string } } } = {
-	keys = { steer = { "A", "D" }, jump = { "Space" }, mush = { "Shift" } },
-	pad = { steer = { "L" }, jump = { "A" }, mush = { "X" } },
+	keys = { steer = { "A", "D" }, giant = { "A", "D" }, jump = { "Space" }, mush = { "Shift" } },
+	pad = { steer = { "L" }, giant = { "L" }, jump = { "A" }, mush = { "X" } },
 }
 
 local function hide()
@@ -81,7 +82,7 @@ local function show(id: string)
 	for _, cap in caps do
 		wide += math.max(56, Ui.wide(cap, 26) + 34) + 8
 	end
-	local slide = DO[id] ~= nil and how == "touch" and id == "steer"
+	local slide = how == "touch" and (id == "steer" or id == "giant")
 	if slide then
 		wide = 150
 	end
@@ -109,7 +110,7 @@ local function show(id: string)
 end
 
 function Lessons.busy(): boolean
-	return now ~= nil and DO[(now :: Lesson).id] ~= nil
+	return now ~= nil and (DO[(now :: Lesson).id] ~= nil or (now :: Lesson).id == "giant")
 end
 
 function Lessons.reset()
@@ -121,7 +122,7 @@ end
 local function start(s: Sim.State, id: string, item: Track.Item?)
 	now = { id = id, item = item, real = 0, done = false }
 	show(id)
-	if DO[id] then
+	if DO[id] or id == "giant" then
 		if id == "steer" then
 			point(s, item :: Track.Item)
 		end
@@ -157,6 +158,11 @@ end
 -- Что впереди, чего игрок ещё не видел.
 local function look(s: Sim.State, input: Sim.Input)
 	if s.air or s.nitro > 0 or s.ghost > 0 then
+		return
+	end
+	-- Первый великан: метку на дороге уже видно, а до удара ещё далеко. Волну не объехать, её урок это прыжок.
+	if s.giant and s.giant.t > 0.12 and s.giant.shape ~= "wave" and fresh("giant") then
+		start(s, "giant", nil)
 		return
 	end
 	if s.wild and s.wild.gap < 60 and fresh("wild") then
@@ -220,6 +226,15 @@ function Lessons.update(real: number, s: Sim.State, input: Sim.Input): number
 				want, scale = 1, 1
 			end
 			if acted or far < 4 or l.real > PATIENCE then
+				finish()
+				want = 1
+			end
+		elseif l.id == "giant" then
+			-- Время еле идёт, пока сани на метке. Ушёл: дальше почти как обычно, чтобы увидеть сам удар.
+			local g = s.giant
+			local safe = g ~= nil and Strike.clear(g, s.x, 0.5)
+			want = if safe then 0.7 elseif math.abs(input.steer) > 0.2 then 0.5 else 0.2
+			if not g or safe and l.real > 1.4 or l.real > PATIENCE or g.t > Strike.WARN - 0.25 then
 				finish()
 				want = 1
 			end

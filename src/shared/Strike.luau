@@ -18,6 +18,8 @@ local HALF = Balance.TRACK_HALF
 M.WARN = 1.75 -- от предупреждения до удара, секунды. Каждый удар цепочки виден столько же
 M.WIDE = 2.2 -- насколько сани шире своей середины: та же мера, что у обычных препятствий (Sim)
 M.SHAPE = { "half", "chain", "wave", "arc", "rows", "blobs", "wind", "toss" } -- по номеру мира
+-- Миры, чей великан уже умеет себя показать (src/client/giants). В остальных его нет: невидимый удар игрок принял бы за ошибку.
+M.AWAKE = { [1] = true } :: { [number]: boolean }
 M.EVERY = { 2000, 2700 } -- расстояние между встречами
 -- Сколько секунд после первого удара ещё опасно: столько дороги за ним пусто.
 local TAIL: { [string]: number } = { half = 0.3, chain = 0.95, wave = 0.3, arc = 0.3, rows = 0.9, blobs = 0.95, wind = 1.6, toss = 0.5 }
@@ -33,6 +35,9 @@ end
 function M.places(rand: () -> number, busy: (number, number) -> number?): { Spot }
 	local out: { Spot } = {}
 	for zone, z in Zones.list do
+		if not M.AWAKE[zone] then
+			continue
+		end
 		local pace = Balance.yetiPace(z.start)
 		-- После границы: 4 секунды покоя, сцена хранителя и само предупреждение.
 		local at = z.start + 500 + pace * 5 + rand() * 500

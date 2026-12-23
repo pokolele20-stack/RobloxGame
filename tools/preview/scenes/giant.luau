@@ -1,0 +1,69 @@
+-- Встреча с великаном: giant:<мир>[,режим[,номер зерна[,часть 1, 2 или 3]]]. Мир: snow, pine... режим: dodge (по умолчанию, сани уходят), hit (едут прямо), side (камера сбоку, видно тело целиком), lesson.
+-- Кадры идут 8 раз в секунду: движение оценивают по листу, а не по одному кадру.
+local ARGS = string.split("--ARG", ",")
+local Strike, Sim, Track = require(Shared.Strike), require(Shared.Sim), require(Shared.Track)
+local Controls, Path, Giants, TrackView = mod("Controls"), mod("Path"), mod("Giants"), mod("TrackView")
+if ARGS[2] ~= "lesson" then env.view, env.far = Vector2.new(640, 360), 430 end -- лист из мелких кадров
+local zone, mode = 1, ARGS[2] or "dodge"
+for i, z in Zones.list do if z.id == ARGS[1] then zone = i end end
+Strike.AWAKE[zone] = true
+local part = tonumber(ARGS[4]) -- ответ облака не больше 4 МБ: длинная встреча снимается частями по 24 кадра
+local s
+local old = Sim.new
+Sim.new = function(...) s = old(...) return s end
+Hud.init()
+local pets, t = team({ "storm_wolf:normal:900", "snow_markhor:normal:300", "night_panther:gold:200", "frost_jerboa:normal:100" })
+local known = {}
+for _, id in { "steer", "jump", "mush", "roller", "swing", "pulse", "drop", "mud", "bounce", "ramp", "egg", "power", "wild", "giant" } do known["l_" .. id] = id ~= "giant" or mode ~= "lesson" end
+State.set(state({ speed = Zones.list[zone].need * 1.4 + 9000, world = zone, pets = pets, team = t, best = 0, runs = 9, sled = "sled_husky", settings = known }))
+local seed = 977
+local pick
+-- Зерно, где удар правее середины: сани слева увернулись, прямо попадают.
+for n = 1, 60 do
+	local try = n * 70 + 13
+	for _, spot in Track.giantsOf(try) do
+		if spot.zone == zone and not pick and (tonumber(ARGS[3]) == nil and spot.dice[1] < 0.5 or tonumber(ARGS[3]) == n) then seed, pick = try, spot end
+	end
+	if pick then break end
+end
+local go = { steer = 0, jump = false, nitro = false }
+Controls.read = function() return table.clone(go) end
+RunView.begin(false, seed, Balance.runStats(State.data.speed, {}, Balance.sledList[2]), nil, nil, zone, zone)
+for _ = 1, 80 do frame(1 / 30, false) end
+local v = s.stats.cruise
+s.wildNext = 99
+s.d, s.lead, s.v, s.ghost, s.x = pick.d - v * 5.4, 110, v, 0, if mode == "hit" then 0 else -2
+s.giantNext = pick.id
+Sim.clear(s, { 50, v * 6 })
+TrackView.open(s.d - 50, s.d + v * 6)
+print("великан", pick.d, "зерно", seed, "скорость", v)
+local n = 0
+local function side()
+	local at = pick.d + 17
+	local cam = WS.CurrentCamera
+	cam.FieldOfView = 50
+	cam.CFrame = CFrame.lookAt(Path.frame(at - 105, -58, 34).Position, Path.frame(at + 6, 40, 20).Position)
+end
+local slow = if mode == "lesson" then 2.6 else 0
+for k = 1, math.floor((9.5 + slow) * 32) do
+	s.lead = math.max(s.lead, 60)
+	local g = s.giant
+	if g and mode ~= "hit" then
+		local to = Strike.free(g, s.x, 2)
+		local wait = if mode == "lesson" then 0.5 else 0.45
+		go.steer = if to and g.t > wait then math.clamp((to - s.x) / 4, -1, 1) else 0
+		go.jump = g.shape == "wave" and (Strike.span(g.blows[1], g.t) - s.d) / (s.v + g.blows[1].run) < 0.3
+	else go.steer, go.jump = 0, false end
+	frame(1 / 32, false)
+	if k == 40 then TrackView.open(s.d - 50, s.d + v * 5) end
+	local G = Giants.now()
+	if k % 4 == 0 and G and G.t > -4.8 and G.t < 4.2 then
+		if mode == "side" then side() end
+		n += 1
+		if part and math.ceil(n / 24) ~= part then continue end
+		if mode == "lesson" then drawSigns() end
+		shot(string.format("giant_%s_%s_%02d", ARGS[1], mode, n), mode ~= "lesson" and "3d" or nil)
+		print(n, string.format("t %.2f %s x %.1f d %.0f v %.0f", G.t, G.track, s.x, s.d - pick.d, s.v))
+	end
+end
+return done()
