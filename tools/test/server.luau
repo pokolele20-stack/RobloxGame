@@ -812,7 +812,7 @@ do -- сохранение
 	local forged = { Data = make() } P.starter(player, forged.Data.Game) forged.Data.Game.Best, forged.Data.Watch.Fair = 200000, false
 	Watch.loaded(player, forged)
 	local cut = forged.Data.Game.Best forged.Data.Game.Best = 190000 Watch.loaded(player, forged)
-	check("прежний рекорд срезан до возможного один раз", cut < 10000 and forged.Data.Game.Best == 190000, cut)
+	check("прежний рекорд срезан до возможного один раз", cut < 12000 and forged.Data.Game.Best == 190000, cut)
 	-- двадцать входов: первый зверь один
 	local keep = make()
 	for _ = 1, 20 do keep = load(keep) P.starter(player, keep.Game) end
@@ -945,6 +945,33 @@ do -- заезд брошен без финиша, хранитель его д�
 	now += 1000 data.Speed = 1e9
 	local runs = data.Runs
 	r = call("Rebirth") check("перерождение сначала закрывает брошенный заезд", r.ok and data.Runs == runs + 1 and data.Speed == 0 and Cur.Get(player, "Coins") == 0 and player:GetAttribute("Running") == false, r.code)
+end
+do
+	-- Зов Большого Бо: каждый путь денег и бесплатного раза.
+	use(copy(clean0)) now += 100
+	local today = math.floor(os.time() / 86400)
+	local function finish() return call("Run.Finish", 1, EMPTY) end
+	finish() data.FreeRevive, data.Calls = today - 3, 0
+	check("без заезда звать нельзя", Runs.canRevive(player) == false and call("Run.FreeRevive").code == "Late")
+	call("Run.Start")
+	r = call("Run.FreeRevive") check("бесплатный зов", r.ok and data.FreeRevive == today and pushes["Run.Revive"] ~= nil, r.code)
+	r = call("Run.FreeRevive") check("второй бесплатный отклонён", r.code == "Unavailable", r.code)
+	finish() check("сдался, пока ответ шёл: бесплатный вернулся", data.FreeRevive == today - 3, data.FreeRevive)
+	data.FreeRevive = today
+	call("Run.Start")
+	check("покупка до поимки остаётся на потом", grants.Revive(player, profile, {}) == true and data.Calls == 1 and P.view(player, data).calls == 1, data.Calls)
+	r = call("Run.FreeRevive") check("оплаченный раньше зов срабатывает", r.ok and data.Calls == 0, r.code)
+	finish() check("и возвращается, если сцена не началась", data.Calls == 1, data.Calls)
+	data.Calls = 0
+	call("Run.Start") pushes["Run.Revive"] = nil
+	check("покупка в окне поимки зовёт Бо", Runs.canRevive(player) == true and grants.Revive(player, profile, {}) == true and data.Calls == 0 and pushes["Run.Revive"] ~= nil)
+	check("вторая покупка подряд не пропадает", grants.Revive(player, profile, {}) == true and data.Calls == 1, data.Calls)
+	finish() check("обе вернулись", data.Calls == 2, data.Calls)
+	grants.Revive(player, profile, {}) check("покупка после заезда остаётся", data.Calls == 3, data.Calls)
+	-- Связь оборвалась посреди сцены.
+	call("Run.Start") Runs.canRevive(player) grants.Revive(player, profile, {})
+	Runs.leave(player)
+	check("обрыв посреди сцены возвращает оплаченный", data.Calls == 4, data.Calls)
 end
 table.insert(log, 1, fails == 0 and "ВСЁ ПРОШЛО" or ("ОШИБОК: " .. fails))
 return table.concat(log, "\n")

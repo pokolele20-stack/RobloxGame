@@ -90,7 +90,7 @@ local function grant(player: Player, mult: number): boolean
 		end
 	end
 	if not pet then
-		Push("Journey"):Fire(player, { late = true, help = true, item = "treat", count = 2 })
+		Push("Journey"):Fire(player, { help = true, item = "treat", count = 2 })
 		return (Inventory.Add(player, "treat", 2, { force = true }))
 	end
 	feed(player, pet, mult, true)

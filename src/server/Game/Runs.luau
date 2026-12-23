@@ -43,6 +43,7 @@ type Run = {
 	sim: Sim.State, gift: boolean, -- заезд на сервере; положена ли ещё полная шкала из урока рывка
 	next: number, later: { [number]: buffer }, -- какой кусок ленты ждём и те, что пришли раньше него
 	time: number, steps: number, heard: number, halted: boolean, ending: boolean, told: { [string]: boolean }, -- время ленты, запас шагов, когда пришёл кусок, лента остановлена, ждём последние куски, о чём уже сообщено
+	asked: boolean, called: { [number]: number }, -- открывал ли игрок покупку зова; какой по счёту зов был бесплатным и каким до него был день бесплатного
 }
 local active: { [Player]: Run } = {}
 local MAX_RUN = 900
@@ -63,14 +64,14 @@ local rest: { [Player]: number } = {} -- раньше этого времени 
 local shift = 0
 
 -- Занят ли игрок заездом. Заезд, который хранитель давно бы закончил, ничего больше не держит.
--- 20 секунд запаса: выход хранителя, поимка и окно спасения.
+-- 20 секунд запаса: выход хранителя, поимка и окно спасения. Ещё столько же на каждую сцену с Большим Бо.
 function Runs.isRunning(player: Player): boolean
 	local run = active[player]
 	if not run then
 		return false
 	end
 	local _, last = Balance.maxDistance(run.stats, MAX_RUN, run.revives)
-	return Runs.now() - run.started < last + 20
+	return Runs.now() - run.started < last + 20 * (1 + run.revives)
 end
 -- Едет ли на самом деле: лента идёт, и тренировка вчетверо быстрее. Минута тишины это поимка, окно покупки спасения или свёрнутая игра.
 function Runs.isRiding(player: Player): boolean
@@ -84,25 +85,41 @@ local function close(player: Player)
 	player:SetAttribute("Running", false)
 end
 
-local function allowRevive(player: Player): boolean
+local function allowRevive(player: Player, run: Run, was: number?)
+	run.revives += 1
+	if was then
+		run.called[run.revives] = was
+	end
+	Push("Run.Revive"):Fire(player)
+end
+-- Зов оплачен, а спасать уже некого: он остаётся за игроком до следующей поимки.
+local function keepCall(player: Player, data: P.Data)
+	data.Calls += 1
+	P.changed(player)
+	Push("Run.Revive"):Fire(player, true)
+end
+-- Платный зов. Покупка доходит не сразу: игрок мог сдаться и даже уехать в новый заезд, где его ещё не поймали.
+function Runs.grantRevive(player: Player): boolean
+	local data = P.get(player)
 	local run = active[player]
-	if not run or run.intro or run.ending then
+	if not data then
 		return false
 	end
-	run.revives += 1
-	Push("Run.Revive"):Fire(player)
-	return true
-end
--- Платное спасение. Если заезд уже закончился, покупка всё равно засчитана: игрок получает зелье.
-function Runs.grantRevive(player: Player): boolean
-	if not allowRevive(player) then
-		Push("Journey"):Fire(player, { late = true, item = "potion_speed", count = 1 })
-		return (Inventory.Add(player, "potion_speed", 1, { force = true }))
+	if run and run.asked then
+		run.asked = false
+		allowRevive(player, run)
+	else
+		keepCall(player, data)
 	end
 	return true
 end
 function Runs.canRevive(player: Player): (boolean, string?)
-	return active[player] ~= nil, "Late"
+	local run = active[player]
+	if not run or run.intro or run.ending then
+		return false, "Late"
+	end
+	run.asked = true
+	return true, nil
 end
 
 function Runs.grantLasso(player: Player): boolean
@@ -210,7 +227,19 @@ local function settle(player: Player, run: Run): Net.Result
 	local data = P.get(player)
 	local s = run.sim
 	local distance = math.floor(math.min(s.d, (Balance.maxDistance(run.stats, math.min(MAX_RUN, Runs.now() - run.started), run.revives))))
-	if not data or distance < SHORT then
+	if not data then
+		return Net.fail("NoRun")
+	end
+	-- Зов выдан, а в ленте его нет: игрок сдался или вышел, пока Бо был в пути.
+	for i = s.revives + 1, run.revives do
+		if run.called[i] then
+			data.FreeRevive = run.called[i]
+			P.changed(player)
+		else
+			keepCall(player, data)
+		end
+	end
+	if distance < SHORT then
 		return Net.fail("NoRun")
 	end
 	rest[player] = run.started + run.time + OUT + (s.zone - 1) * BORDER + (s.revives + 1) * CATCH
@@ -301,7 +330,7 @@ local function start(player: Player): Net.Result
 	local done = if data.Wild.Window >= P.window() then data.Wild.Got else {}
 	active[player] = {
 		seed = seed, started = math.max(Runs.now(), rest[player] or 0), stats = stats, intro = intro,
-		event = if event > os.time() then event else 0, freeUsed = false, revives = 0, window = P.window(),
+		event = if event > os.time() then event else 0, freeUsed = false, revives = 0, window = P.window(), asked = false, called = {},
 		sim = Sim.new(seed, stats, intro, done), gift = not (data.Settings.l_mush or data.Settings.gift),
 		next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {},
 	}
@@ -371,25 +400,31 @@ function Runs.Init()
 		args = { T.integer(1, 1e5), Tape.valid },
 		handler = finish,
 	})
-	-- Бесплатное спасение: раз в сутки, у VIP и пока оно не продаётся раз за заезд.
+	-- Бесплатный зов: раз в сутки, у VIP и пока он не продаётся раз за заезд. Затем оплаченные раньше и не пригодившиеся.
 	Net.Handle("Run.FreeRevive", {
 		rate = { burst = 2, perSecond = 0.5 },
 		args = {},
 		handler = function(player: Player)
 			local data = P.get(player)
 			local run = active[player]
-			if not data or not run or run.freeUsed then
-				return Net.fail("Unavailable")
+			if not data or not run or run.intro or run.ending then
+				return Net.fail("Late")
 			end
 			local day = math.floor(os.time() / 86400)
-			if not Shop.OwnsPass(player, "Vip") and Products.products.Revive.id ~= 0 then
-				if data.FreeRevive == day then
-					return Net.fail("Unavailable")
+			local was = data.FreeRevive
+			local always = Shop.OwnsPass(player, "Vip") or Products.products.Revive.id == 0
+			if not run.freeUsed and (always or was ~= day) then
+				run.freeUsed = true
+				if not always then
+					data.FreeRevive = day
 				end
-				data.FreeRevive = day
+				allowRevive(player, run, was)
+			elseif data.Calls > 0 then
+				data.Calls -= 1
+				allowRevive(player, run)
+			else
+				return Net.fail("Unavailable")
 			end
-			run.freeUsed = true
-			allowRevive(player)
 			P.changed(player)
 			return Net.ok()
 		end,

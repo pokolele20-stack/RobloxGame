@@ -324,11 +324,11 @@ function TV.sweep(from: number, to: number, x: number, half: number): { CFrame }
 end
 
 -- Убирает препятствия вокруг саней: на время сцены они закрывают хранителя. Сами сани их уже не видят: тот же отрезок расчистил Sim.
--- Монеты и яйца только не рисуются: проедет их и всё равно получит.
-function TV.open(from: number, to: number)
+-- Монеты и яйца только не рисуются: проедет их и всё равно получит. coins: оставить их на виду.
+function TV.open(from: number, to: number, coins: boolean?)
 	for _, chunk in chunks do
 		for _, view in chunk.items do
-			if view.item.d > from and view.item.d < to and view.kind ~= "ramp" and view.kind ~= "gap" then
+			if view.item.d > from and view.item.d < to and view.kind ~= "ramp" and view.kind ~= "gap" and not (coins and (view.kind == "coin" or view.kind == "egg")) then
 				if view.jet then
 					view.jet.Enabled = false
 				end

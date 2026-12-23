@@ -1728,7 +1728,7 @@ end
 -- Хранитель догоняет. Возвращает кнопку «Вырваться». Короче ста метров сервер заездом не считает.
 local function catch()
 	bend(function(s) s.ghost, s.lead, s.d = 0, -5, math.max(s.d, 400) end)
-	return till(function() return find(L.t("escape"), C.gui.Over) end, 6)
+	return till(function() return find(L.t("call"), C.gui.Over) end, 6)
 end
 local function sheet()
 	return C.gui.Over:FindFirstChildWhichIsA("TextLabel", true)
@@ -1828,17 +1828,17 @@ local function runs()
 	-- Поимка: бесплатно раз в сутки, потом за Robux.
 	b = catch()
 	check("первое спасение даром", b and find(L.t("free"), b.Parent) == b)
-	tap("вырваться даром", b, function() return not C.sim.caught and not sheet() end)
+	tap("вырваться даром", b, function() return not C.sim.caught and not sheet() end, 9) -- Бо бежит и отбивает 6,6 с
 	check("бесплатное спасение потрачено", data.FreeRevive == math.floor(os.time() / 86400))
 	driving("после спасения")
 	b = catch()
 	check("второе за Robux, цена на кнопке", till(function() return find(utf8.char(0xE002) .. "19", C.gui.Over) == b end), b and words(b))
 	buys("вырваться за Robux", b, "Revive", true)
-	check("сани снова едут", till(function() return not C.sim.caught and not sheet() end))
+	check("сани снова едут", till(function() return not C.sim.caught and not sheet() end, 9))
 	driving("после покупки")
 	-- Покупка дошла позже, чем закрылось окно.
 	buys("вырваться, деньги идут долго", catch(), "Revive", true, true)
-	check("сани едут, когда деньги дошли", till(function() return not C.sim.caught and not sheet() end))
+	check("сани едут, когда деньги дошли", till(function() return not C.sim.caught and not sheet() end, 9))
 	driving("после долгой покупки")
 	-- Зверь ушёл: на итоге его можно вернуть.
 	local wild
@@ -1852,7 +1852,7 @@ local function runs()
 	data.Best = 0
 	local purse = money()
 	buys("отказ платить", catch(), "Revive", false)
-	check("заезд закончен, итог на экране", till(function() return not RunView.active and find(L.t("again"), C.gui.Over) end, 4))
+	check("заезд закончен, итог на экране", till(function() return not RunView.active and find(L.t("again"), C.gui.Over) end, 9)) -- после отказа Бо можно позвать ещё 4 секунды
 	check("рекорд записан", data.Best > wild.d - 1, data.Best)
 	paid("итог заезда", money() - purse)
 	check("за заезд заплачено", money() >= purse + Balance.distanceCoins(data.Best), money() - purse)
@@ -1888,12 +1888,12 @@ local function runs()
 	ride("в путь", go())
 	tap("вырваться, покупка молчит", catch(), function() return dialog end)
 	dialog = nil
-	tap("вырваться ещё раз", find(L.t("escape"), C.gui.Over), function() return dialog end)
+	tap("вырваться ещё раз", till(function() return find(L.t("call"), C.gui.Over) end), function() return dialog end)
 	tap("сдаться, не дождавшись покупки", till(function() return find(L.t("give_up"), C.gui.Over) end), function() return not RunView.active and find(L.t("again"), C.gui.Over) end, 4)
 	-- Деньги дошли, когда заезд уже кончился.
-	b = have("potion_speed")
+	b = data.Calls
 	pay(true)
-	check("опоздавшее спасение: дано зелье и сказано почему", have("potion_speed") == b + 1 and till(function() return shows(L.t("late_revive"), "Pops") end))
+	check("опоздавший зов остался за игроком, и об этом сказано", data.Calls == b + 1 and till(function() return shows(L.t("call_kept"), "Pops") end), data.Calls)
 	check("заезд не ожил", not RunView.active)
 	ride("ещё раз", find(L.t("again"), C.gui.Over))
 	-- Игрок ничего не нажал: через шесть секунд итог.

@@ -17,7 +17,7 @@ export type State = {
 	lead: number, slow: number, boost: number, nitro: number, energy: number,
 	shields: number, coins: number, coinCount: number, eggs: { number }, combo: number, topCombo: number,
 	mud: number, magnet: number, wild: Chase?, wildNext: number, got: { number }, lost: number?,
-	revives: number, ghost: number, air: boolean, caught: boolean, done: boolean, zone: number,
+	revives: number, ghost: number, held: number, air: boolean, caught: boolean, done: boolean, zone: number,
 	nearCount: number, smashCount: number,
 	tamed: { [number]: boolean }, taken: { [number]: boolean }, near: { [number]: boolean }, chunks: { [number]: { Track.Item } },
 }
@@ -32,8 +32,8 @@ S.MIN_ENERGY = 0.3 -- с какой доли шкалы можно рванут�
 S.TAME = { 1.2, 1.6, 2.1, 2.8 }
 S.PATIENCE = { 8, 8, 8.5, 9 }
 
--- Сколько дороги позади и впереди саней расчищает сцена: выход хранителя и поимка.
-S.ROOM = { zone = { 70, 60 }, caught = { 80, 90 } }
+-- Сколько дороги позади и впереди саней расчищает сцена: выход хранителя, поимка и Бо, который разнёс всё, пока бежал навстречу.
+S.ROOM = { zone = { 70, 60 }, caught = { 80, 90 }, saved = { 0, 180 } }
 
 -- done: миры, чьи звери на этой трассе уже пойманы.
 function S.new(seed: number, stats: Balance.RunStats, intro: boolean?, done: { number }?): State
@@ -47,7 +47,7 @@ function S.new(seed: number, stats: Balance.RunStats, intro: boolean?, done: { n
 		t = 0, d = 0, x = 0, vx = 0, y = 0, vy = 0, v = 20,
 		lead = if intro then 60 else Balance.LEAD_START, slow = 0, boost = 0, nitro = 0, energy = 0.5,
 		shields = stats.shields, coins = 0, coinCount = 0, eggs = {}, combo = 0,
-		nearCount = 0, smashCount = 0, revives = 0, ghost = 0, air = false, caught = false, done = false, zone = 1,
+		nearCount = 0, smashCount = 0, revives = 0, ghost = 0, held = 0, air = false, caught = false, done = false, zone = 1,
 		taken = {}, near = {}, chunks = {},
 	}
 end
@@ -89,19 +89,22 @@ end
 
 -- Сколько пойманные сани ещё скользят, пока их хватают.
 function S.skid(s: State): number
-	return math.min(46, s.v * 0.3)
+	return math.min(Balance.SKID, s.v * 0.3)
 end
 
--- Воскрешение после поимки: йети отброшен, сани на 3 секунды неуязвимы.
+-- Спасение после поимки: Большой Бо отбил хранителя и толкнул сани. Толчок это рывок на 3 с, и пока он длится, сани неуязвимы.
 function S.revive(s: State)
 	s.caught = false
 	s.d += S.skid(s)
 	s.lead = Balance.LEAD_MAX
+	s.held = Balance.HELD
 	s.ghost = 3
 	s.revives += 1
-	s.slow = 0
-	s.boost = 1.5
+	s.slow, s.mud = 0, 0
+	s.nitro = math.max(s.nitro, 3)
+	s.v = s.stats.cruise * 1.5
 	s.y, s.vy, s.air = 0, 0, false -- поймать могли в прыжке, а сцена поимки ставит сани на дорогу
+	clear(s, S.ROOM.saved)
 end
 
 function S.step(s: State, dt: number, input: Input): { Event }
@@ -117,6 +120,7 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	end
 	s.t += dt
 	s.ghost = math.max(0, s.ghost - dt)
+	s.held = math.max(0, s.held - dt)
 	s.slow = math.max(0, s.slow - dt)
 	s.boost = math.max(0, s.boost - dt)
 	s.nitro = math.max(0, s.nitro - dt)
@@ -194,7 +198,8 @@ function S.step(s: State, dt: number, input: Input): { Event }
 			table.insert(events, { kind = "finish" })
 		end
 	else
-		s.lead = math.min(Balance.LEAD_MAX, s.lead + (s.v - pace) * dt)
+		local gain = (s.v - pace) * dt
+		s.lead = math.min(Balance.LEAD_MAX, s.lead + if s.held > 0 then math.max(0, gain) else gain) -- пока Бо держит хранителя, тот не приближается
 		if s.lead <= 0 and s.ghost <= 0 then
 			s.lead = 0
 			s.caught = true
@@ -206,6 +211,7 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	local zone = Zones.indexAt(s.d)
 	if zone ~= s.zone then
 		s.zone = zone
+		s.held = 0 -- в новом мире гонится другой, его никто не держит
 		s.boost = math.max(s.boost, 1.2)
 		s.ghost = math.max(s.ghost, 1.6) -- пока камера смотрит назад, препятствия не страшны
 		clear(s, S.ROOM.zone)
