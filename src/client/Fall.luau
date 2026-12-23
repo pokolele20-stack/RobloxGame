@@ -365,7 +365,7 @@ function Fall.step(f: Fall, t: number, a: number, dt: number, from: CFrame)
 		Animator.step(rig, dt, CFrame.new(grip) * f.place(0, 0, z).Rotation * rot * CFrame.new(-c), "air", 0)
 		rig:place((rig.root :: CFrame) + (grip - Fall.touch(rig, f.m))) -- шея гнётся, а точка в ладони остаётся в ладони
 		if k.bend then
-			k.bend(rig, t, f.m)
+			k.bend(rig, t, f.m, f.place(0, 0, z).Position.Y)
 		end
 		rest(f, f.place(0, 0, z), dt, 12, true)
 		f.turn = if k.hook then CFrame.identity else bone(rig, f.m).Rotation * (f.grab or CFrame.identity)
@@ -391,7 +391,7 @@ function Fall.step(f: Fall, t: number, a: number, dt: number, from: CFrame)
 		rig:place(at:Lerp(rig.root :: CFrame, ease((t - RISE) / 0.22)))
 	end
 	if k.bend then -- до опоры: лежит он на том, что отогнуто
-		k.bend(rig, t, f.m)
+		k.bend(rig, t, f.m, f.place(0, 0, z).Position.Y)
 	end
 	rest(f, f.place(0, 0, z - f.z), dt, if t < STOP then 12 else 5)
 	f.at = (rig:node(if rig:has("Chest") then "Chest" else "Body").Position + rig:node("Body").Position) / 2

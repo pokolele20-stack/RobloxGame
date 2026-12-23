@@ -488,7 +488,7 @@ function Rescue.update(dt: number): boolean
 			g.at = g.rig:node("Chest").Position
 			local bend = Fall.kind(g.rig).bend
 			if bend then
-				bend(g.rig, t, g.m)
+				bend(g.rig, t, g.m, place(0, 0, 0).Position.Y)
 			end
 		else
 			Fall.step(g, t, a, da, Guard.at)
