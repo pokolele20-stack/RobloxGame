@@ -38,7 +38,7 @@ E.shroom_armadillo = { time = 3.2, hero = { turn = 0.12, high = 0.3, look = 0.4,
 	{ t = 0.75, turn = 0.05, high = 0.2, look = 0.34, see = 1.3, on = 0.9 },
 	{ t = 1.5, turn = 0.05, high = 0.12, look = 0.36, see = 1.2, on = 0.9 },
 	{ t = 2.02, turn = 0.24, high = 0.24, look = 0.42, see = 1.2, side = 0.12 },
-	{ t = 2.7, turn = 0.18, high = 0.34, look = 0.42, see = 1.08, side = 0.14 },
+	{ t = 2.7, turn = 0.18, high = 0.34, look = 0.39, see = 1.2, side = 0.12 },
 }, play = function(e: any): Move
 	local h, own = e.tall, puppet(e)
 	local stop, flop, face = 1.42, 1.88, 0.5 -- докатился, раскрылся, куда смотрит в конце
@@ -95,8 +95,8 @@ E.toxic_angler = { time = 3.5, hero = { turn = 0.2, high = 0.3, look = 0.5, see 
 	{ t = 0, turn = 0.05, high = 0.3, look = 0.45, see = 1.05, on = 0.8 },
 	{ t = 0.7, turn = -0.1, high = 0.36, look = 0.5, see = 1.25, on = 0.8 },
 	{ t = 1.6, turn = -0.5, high = 0.22, look = 0.46, see = 1.05, on = 0.8 }, -- камера обходит к самой пасти
-	{ t = 1.95, turn = -0.2, high = 0.26, look = 0.46, see = 1.15, on = 0.8 },
-	{ t = 2.75, turn = 0.1, high = 0.3, look = 0.46, see = 1.08 },
+	{ t = 1.95, turn = -0.2, high = 0.26, look = 0.5, see = 1.2, on = 0.8 },
+	{ t = 2.6, turn = 0.1, high = 0.3, look = 0.56, see = 1.3 },
 }, play = function(e: any): Move
 	local h = e.tall
 	local own = puppet(e)
