@@ -432,7 +432,7 @@ end
 local function caption(e: any)
 	local r, pet = e.r, e.pet
 	local rarity = PetData.RARITY[pet.rarity]
-	local f = Ui.box(e.back, UDim2.fromScale(0.5, if e.tier then 0.845 else 0.87), UDim2.fromOffset(1100, 190), V2(0.5, 0.5))
+	local f = Ui.box(e.back, UDim2.fromScale(0.5, if e.tier then 0.845 else 0.885), UDim2.fromOffset(1100, 190), V2(0.5, 0.5))
 	local name = (if r.m ~= "normal" then L.name(PetData.MUTATION[r.m]) .. " " else "") .. L.name(pet)
 	local px = Ui.fitpx(name, 760, 66, true)
 	local _, wide = Ui.title(f, name, UDim2.fromScale(0.5, 0), px, V2(0.5, 0))
@@ -501,7 +501,8 @@ end
 local function falling(e: any, dt: number)
 	e.t += dt
 	local u = math.clamp(e.t / FALL, 0, 1)
-	local at = V3(10 * (1 - u), 2.5 + 34 * (1 - u * u), 8 * (1 - u))
+	local v = 1 - u * u -- издалека, из неба: виден с первого кадра и растёт, пока летит
+	local at = V3(15 * v, 2.5 + 21 * v, 72 * v)
 	for i, p in e.star do
 		e:put(p, CFrame.new(at + V3(1, 3.4, 0.8) * (i - 1) * 0.2))
 	end
@@ -622,6 +623,7 @@ function Show.hurry(e: any)
 		return
 	end
 	table.clear(e.cues)
+	e:shatter() -- чаша, если зверь ещё сидел в ней
 	e.t = e.time
 	if e.rise then
 		e.up_ = e.up_ or Ascend.begin(e, e.tier.id)
@@ -652,7 +654,7 @@ function Hatch.begin(r: any): any
 	e.skip = Ui.button(e.back, L.t("skip"), UDim2.new(1, -24, 0, 24), UDim2.fromOffset(150, 54), Ui.C.slate, function()
 		e:hurry()
 	end, { anchor = V2(1, 0), px = 24 })
-	e.more = Ui.text(e.back, L.t("tap_close"), UDim2.new(0.5, 0, 1, -8), UDim2.fromOffset(600, 30), 22, { anchor = V2(0.5, 1), over = true })
+	e.more = Ui.text(e.back, L.t("tap_close"), UDim2.new(0.5, 0, 1, -3), UDim2.fromOffset(600, 30), 22, { anchor = V2(0.5, 1), over = true })
 	e.skip.frame.Visible, e.more.Visible = false, false
 	if e.egg then
 		e.need = math.clamp(e.pet.rarity + 2, 3, 6) + (if e.rise then 1 else 0) -- чем реже зверь, тем крепче скорлупа

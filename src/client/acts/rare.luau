@@ -9,7 +9,7 @@ type Move = Kit.Move
 local E: { [string]: Kit.Act } = {}
 
 -- Молния раскалывает яйцо. Волк вылетает боком, тормозит в снегу, рычит в лицо, подходит и воет: гроза отвечает.
-E.storm_wolf = { time = 4.9, hero = { turn = 0.5, high = 0.1, look = 0.4, see = 1.27 }, shots = {
+E.storm_wolf = { time = 4.9, hero = { turn = 0.5, high = 0.1, look = 0.355, see = 1.37 }, shots = {
 	-- Бросок в профиль: камера низко и сбоку, волк летит через кадр.
 	{ t = 0, turn = 0.15, high = 0.1, look = 0.26, see = 1.0, on = 0.55 },
 	{ t = 0.62, turn = 0.05, high = 0.09, look = 0.3, see = 1.15, on = 0.95 },

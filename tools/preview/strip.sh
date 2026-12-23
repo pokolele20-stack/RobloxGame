@@ -11,6 +11,7 @@ if [ -z "${DRAW:-}" ]; then
   bash tools/roblox/run_luau.sh "out/trailer/$n.luau" > "out/trailer/$n.log" 2>&1 || { head -c 1500 "out/trailer/$n.log"; exit 1; }
   python3 -I tools/promo/trailer/tape.py "out/trailer/$n"
 fi
+python3 -I tools/preview/bursts.py "out/trailer/$n.jsonl"
 last=$(($(wc -l < "out/trailer/$n.jsonl") - 1))
 list=$(python3 -c "print(','.join(map(str, range(${FROM:-1}, min(${TO:-$last}, $last) + 1, ${STEP:-5}))))")
 node tools/promo/trailer/render.mjs "$n" 1 "${WIDE:-480}" "$list"

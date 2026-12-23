@@ -8,7 +8,7 @@ type Move = Kit.Move
 local E: { [string]: Kit.Act } = {}
 
 -- Из чаши торчат уши, потом любопытная мордочка. Огляделся, прыгнул, два подскока, чихнул и удивился сам.
-E.frost_jerboa = { time = 3.1, bowl = true, hero = { turn = 0.34, high = 0.34, look = 0.35, see = 1.52 }, shots = {
+E.frost_jerboa = { time = 3.1, bowl = true, hero = { turn = 0.34, high = 0.34, look = 0.36, see = 1.4 }, shots = {
 	{ t = 0, turn = 0.2, high = 0.52, look = 0.36, see = 0.74, on = 0 },
 	{ t = 0.95, turn = 0.02, high = 0.5, look = 0.44, see = 0.7, on = 0 },
 	{ t = 1.5, turn = 0.16, high = 0.35, look = 0.45, see = 1.6, on = 0.7 },
