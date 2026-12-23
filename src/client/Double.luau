@@ -1,0 +1,189 @@
+--!strict
+-- Дублёр: копия персонажа игрока с его внешностью, которую двигает код. Настоящий персонаж ждёт в стороне.
+local Env = require(script.Parent.Env)
+local Rig = require(script.Parent.Rig)
+
+local Double = {}
+local V3, A = Vector3.new, CFrame.Angles
+local sin, cos, pi, max, clamp = math.sin, math.cos, math.pi, math.max, math.clamp
+
+type Leg = { side: number, hip: Vector3, thigh: number, shin: number, sole: number } -- hip от середины корня, sole: высота щиколотки над подошвой
+type Joint = { motor: Motor6D, base: CFrame }
+export type Double = { model: Model, root: BasePart, joints: { [string]: Joint }, stand: number, leg: number, knees: boolean, legs: { Leg }, chest: CFrame, waist: CFrame, mode: string, since: number, soft: number, rel: CFrame }
+
+local function ease(u: number): number
+	u = clamp(u, 0, 1)
+	return u * u * (3 - 2 * u)
+end
+
+function Double.cast(): Double?
+	local char = Env.player.Character
+	if not char or not char:FindFirstChild("HumanoidRootPart") then
+		return nil
+	end
+	local was = char.Archivable
+	char.Archivable = true
+	local model = char:Clone()
+	char.Archivable = was
+	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		model:Destroy()
+		return nil
+	end
+	model.Name = "Double"
+	humanoid.RequiresNeck, humanoid.BreakJointsOnDeath, humanoid.EvaluateStateMachine = false, false, false
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	-- У новых персонажей шарниры другого класса, и повернуть их кодом сразу нельзя: меняем на Motor6D.
+	for _, o in model:GetDescendants() do
+		if o:IsA("AnimationConstraint") then
+			local a, b = o.Attachment0, o.Attachment1
+			if a and b then
+				local motor = Instance.new("Motor6D")
+				motor.Name, motor.C0, motor.C1 = o.Name, a.CFrame, b.CFrame
+				motor.Part0, motor.Part1 = a.Parent :: BasePart, b.Parent :: BasePart
+				motor.Parent = b.Parent
+			end
+			o:Destroy()
+		elseif o:IsA("LuaSourceContainer") or o:IsA("Animator") or o:IsA("Sound") or o:IsA("BallSocketConstraint") or o:IsA("ForceField") then
+			o:Destroy()
+		elseif o:IsA("BasePart") then
+			o.CanCollide, o.CanTouch, o.CanQuery, o.Anchored = false, false, false, o == root
+		end
+	end
+	local joints: { [string]: Joint } = {}
+	for _, o in model:GetDescendants() do
+		if o:IsA("Motor6D") then
+			joints[(string.gsub(o.Name, " ", ""))] = { motor = o, base = o.C0 }
+		end
+	end
+	local knees = joints.LeftKnee ~= nil
+	local self: Double = {
+		model = model, root = root, joints = joints, knees = knees, legs = {}, chest = CFrame.identity, waist = CFrame.identity, mode = "", since = 9, soft = 1, rel = CFrame.identity,
+		stand = if knees then humanoid.HipHeight + root.Size.Y / 2 else 3, leg = if knees then humanoid.HipHeight else 2,
+	}
+	-- Мерки ног в покое: от них считается сгиб колена, чтобы стопа стояла на своём месте.
+	local base: any = joints.Root
+	local low: CFrame = if knees and base then base.base * base.motor.C1:Inverse() else CFrame.identity
+	for i, name in { "Left", "Right" } do
+		local hip, knee, ankle = joints[name .. "Hip"], joints[name .. "Knee"], joints[name .. "Ankle"]
+		local h = if hip then low * hip.base.Position else V3(i * 2 - 3, -1, 0)
+		if hip and knee and ankle then
+			local a = (hip.motor.C1:Inverse() * knee.base).Position.Magnitude
+			local b = (knee.motor.C1:Inverse() * ankle.base).Position.Magnitude
+			table.insert(self.legs, { side = i * 2 - 3, hip = h, thigh = a, shin = b, sole = max(0.05, self.stand + h.Y - a - b) })
+		else
+			table.insert(self.legs, { side = i * 2 - 3, hip = V3((i * 2 - 3) * 0.5, -1, 0), thigh = 1, shin = 1, sole = 0 })
+		end
+	end
+	local waist: any = joints.Waist
+	if knees and waist then
+		self.chest = low * CFrame.new(waist.base.Position)
+	end
+	model.Parent = Rig.root
+	return self
+end
+
+-- Чем занят дублёр. Со сменой занятия поза перетекает в новую за треть секунды.
+function Double.mode(d: Double, mode: string, dt: number)
+	if d.mode ~= mode then
+		d.since = if d.mode == "" then 9 else 0
+		d.mode = mode
+	end
+	d.since += dt
+	d.soft = if d.since < 0.35 then 1 - math.exp(-dt * (8 + 60 * d.since)) else 1
+end
+local function put(d: Double, at: CFrame, root: CFrame)
+	local rel = at:Inverse() * root
+	d.rel = if d.soft < 1 then d.rel:Lerp(rel, d.soft) else rel
+	d.root.CFrame = at * d.rel
+end
+
+-- Поворот шарнира вокруг его точки в осях родителя: x вперёд-вверх.
+local function bend(d: Double, name: string, x: number, y: number?, z: number?)
+	local j = d.joints[name]
+	if j then
+		local at = CFrame.new(j.base.Position)
+		local want = at * A(x, y or 0, z or 0) * at:Inverse() * j.base
+		j.motor.C0 = if d.soft < 1 then j.motor.C0:Lerp(want, d.soft) else want
+	end
+end
+
+-- hip и knee: левая и правая нога; arm и fold: плечи и локти; lean: наклон спины. Опорная стопа всегда на земле.
+export type Pose = { hip: { number }, knee: { number }, arm: { number }, fold: number, lean: number, neck: number, turn: number?, tip: number?, hop: number?, splay: number? }
+local SIDES = { "Left", "Right" }
+function Double.act(d: Double, at: CFrame, p: Pose)
+	local reach = 0
+	for i, side in SIDES do
+		local dir = if i == 1 then -1 else 1
+		local hip, knee = p.hip[i], if d.knees then p.knee[i] else 0
+		bend(d, side .. "Hip", hip)
+		bend(d, side .. "Knee", -knee)
+		bend(d, side .. "Ankle", clamp(knee - hip, -0.8, 0.8) - (p.tip or 0))
+		bend(d, side .. "Shoulder", p.arm[i], 0, dir * (p.splay or 0))
+		bend(d, side .. "Elbow", p.fold)
+		reach = max(reach, if d.knees then (cos(hip) + cos(hip - knee)) / 2 else cos(hip))
+	end
+	bend(d, "Waist", -p.lean)
+	bend(d, "Neck", p.neck, p.turn)
+	put(d, at, at * CFrame.new(0, d.stand - d.leg * (1 - reach) + (p.hop or 0) + (if d.knees then 0.12 * (p.tip or 0) else 0), 0) * A(if d.knees then 0 else -p.lean * 0.5, 0, 0))
+	d.waist = d.root.CFrame * d.chest * A(if d.knees then -p.lean else 0, 0, 0)
+end
+
+-- Шаг бега: фаза u, размах, как высоко поднимается колено.
+function Double.step(u: number, swing: number, lift: number): (number, number)
+	u %= 1
+	if u < 0.5 then
+		return swing - swing * 4 * u, 0.08
+	end
+	local q = u * 2 - 1
+	return -swing + swing * 2 * ease(q) + lift * 0.55 * sin(pi * q), lift * sin(pi * q ^ 0.8)
+end
+
+-- Тянет груз: верёвка через правое плечо, тело лежит вперёд. feet: где стопы (Haul.walk), work 0…1 насколько навалился, jerk толчок рывка.
+function Double.pull(d: Double, at: CFrame, feet: { { len: number, rel: number, up: number, roll: number } }, work: number, jerk: number, turn: number)
+	local lean = 0.1 + 0.4 * work + 0.16 * jerk
+	local back = 0.12 + 0.32 * work + 0.2 * jerk -- спина сверх наклона всего тела
+	local sink = d.leg * (0.04 + 0.1 * work - 0.05 * jerk)
+	local root = at * CFrame.new(0, d.stand - sink, -0.35 * work - 0.3 * jerk) * A(-lean, 0, 0)
+	for i, leg in d.legs do
+		local f, side = feet[i], SIDES[i]
+		local goal = root:PointToObjectSpace(at * V3(leg.hip.X * 1.15, leg.sole + f.up * f.len, f.rel * f.len)) - leg.hip
+		local far = Vector2.new(goal.Y, goal.Z).Magnitude
+		local way = math.atan2(-goal.Z, -goal.Y)
+		if d.knees then
+			far = clamp(far, 0.3, (leg.thigh + leg.shin) * 0.995)
+			local a = math.acos(clamp((leg.thigh ^ 2 + far ^ 2 - leg.shin ^ 2) / (2 * leg.thigh * far), -1, 1))
+			local k = pi - math.acos(clamp((leg.thigh ^ 2 + leg.shin ^ 2 - far ^ 2) / (2 * leg.thigh * leg.shin), -1, 1))
+			bend(d, side .. "Hip", way + a)
+			bend(d, side .. "Knee", -k)
+			bend(d, side .. "Ankle", clamp(k - way - a + lean + f.roll, -1.1, 1.1))
+		else
+			bend(d, side .. "Hip", way)
+		end
+	end
+	-- Обе руки держат верёвку у правого плеча.
+	bend(d, "RightShoulder", 0.75 + 0.2 * jerk, 0, 0.12)
+	bend(d, "RightElbow", 1.75)
+	bend(d, "LeftShoulder", 1.15 + 0.2 * jerk, 0, 0.5)
+	bend(d, "LeftElbow", 1.15)
+	bend(d, "Waist", -back)
+	bend(d, "Neck", 0.7 * (lean + back) + 0.15 * jerk, turn)
+	put(d, at, root)
+	d.waist = d.root.CFrame * d.chest * A(if d.knees then -back else 0, 0, 0)
+end
+
+-- Где верёвка лежит на плече и где её держат руки.
+function Double.grip(d: Double): (Vector3, Vector3)
+	if d.knees then
+		return d.waist * V3(0.62, 1.55, 0.1), d.waist * V3(0.42, 0.95, -1.15)
+	end
+	return d.root.CFrame * V3(0.9, 1.1, 0), d.root.CFrame * V3(0.7, 0.3, -1.3)
+end
+
+function Double.destroy(d: Double)
+	d.model:Destroy()
+end
+
+return Double
