@@ -238,7 +238,7 @@ local WORLD: { [string]: any } = {
 			-- Два кваканья: раздулся, выдохнул, шапка подскочила.
 			local one, two = hump(t, 0.05, 0.62), hump(t, 0.95, 1.5)
 			local s = shake(t, 1.45, 1.6, 2.2, 0.34)
-			return { look = 1, a = 1.15 * one + 1.15 * two, jaw = 1.1 * hump(t, 0.5, 0.85) + 1.1 * hump(t, 1.38, 1.75), b = 1.3 * hump(t, 0.5, 0.8) + 1.3 * hump(t, 1.38, 1.7), rise = 0.7 * one + 0.7 * two, up = 0.14 * (one + two), lid = 0.42, turn = s, tilt = -0.5 * s, lean = 0.4 * hump(t, 0.5, 0.9) }
+			return { look = 1, a = 1.15 * one + 1.15 * two, jaw = 1.4 * hump(t, 0.5, 0.9) + 1.4 * hump(t, 1.38, 1.8), b = 2.6 * hump(t, 0.5, 0.85) + 2.6 * hump(t, 1.38, 1.75), rise = 0.7 * one + 0.7 * two, up = 0.14 * (one + two), lid = 0.3, turn = s, tilt = -0.5 * s, lean = 0.4 * hump(t, 0.5, 0.9) }
 		end,
 		glad = function(t: number)
 			local bow = ease((t - 0.35) / 0.35) * (1 - ease((t - 1.6) / 0.5))
@@ -426,6 +426,10 @@ end
 
 -- Ставит арку мира index. shut: створки закрыты.
 function Gate.put(index: number, shut: boolean): Host
+	local had = live[index] :: any
+	if had and had.wide == not shut then
+		return had -- сцена поставила ворота раньше, чем дорога до них достроилась
+	end
 	Gate.drop(index)
 	local z = Zones.list[index]
 	local rig = Rig.new("host_" .. z.id)

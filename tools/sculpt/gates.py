@@ -86,7 +86,7 @@ class Gate(props.Prop):
             for P in polys:
                 for i in range(1, len(P) - 1):
                     T = np.array([P[0], P[i], P[i + 1]])
-                    if np.linalg.norm(np.cross(T[1] - T[0], T[2] - T[0])) > 1e-4: done.append([t[0], T, t[2], *t[3:]])
+                    if np.linalg.norm(np.cross(T[1] - T[0], T[2] - T[0])) > 1e-4: done.append([t[0], T, t[2], t[3] if len(polys) == 1 else 'web'])      # web: лепка не склеит разрезы обратно
         self.t[n0:] = done
         for t in self.t[n0:]: t[2] = [w(p) for p in t[1]]
         self.flip(n0)
