@@ -38,7 +38,7 @@ function Fall.kind(rig: Rig.Rig): Kind
 end
 -- Точка на теле, куда ударит ладонь. m: зеркало сцены, оно меняет бок и щупальце.
 local function bone(rig: Rig.Rig, m: number): CFrame
-	local node = string.gsub(Fall.kind(rig).node, "%%", if m > 0 then "R" else "L")
+	local node = string.gsub(Fall.kind(rig).node, "[%%#]", { ["%"] = if m > 0 then "R" else "L", ["#"] = if m > 0 then "L" else "R" })
 	return rig:node(if rig:has(node) then node elseif rig:has("Chest") then "Chest" else "Body")
 end
 function Fall.touch(rig: Rig.Rig, m: number): Vector3
@@ -52,7 +52,15 @@ function Fall.new(rig: Rig.Rig, place: (number, number, number) -> CFrame, clock
 	for _, r in k.roll do
 		table.insert(roll, { clock(r[1]), r[2], r[3] * m, r[4] * m })
 	end
-	local parts = table.clone(rig.anim.b.low)
+	local parts: { any } = {}
+	for _, g in rig.anim.b.low do -- у подобранной лапы кожа тянется за телом, и точки кости торчат из неё: опирался бы на них, висел бы над дорогой
+		local sink = (k.skin or {})[(rig.nodes :: any)[g.i].name]
+		if sink and not g.bend then
+			g = table.clone(g)
+			g.sink = sink
+		end
+		table.insert(parts, g)
+	end
 	for name, tips in k.top do
 		if not rig.index[name] then
 			continue
@@ -61,7 +69,7 @@ function Fall.new(rig: Rig.Rig, place: (number, number, number) -> CFrame, clock
 		for _, tip in tips do
 			table.insert(q, tip * rig.scale)
 		end
-		local g: any = { i = rig.index[name], q = q, bend = if string.sub(name, 1, 3) == "Ear" then Vector3.xAxis else nil, sink = (k.sink or {})[name] }
+		local g: any = { i = rig.index[name], q = q, bend = if string.sub(name, 1, 3) == "Ear" then Vector3.xAxis else nil, sink = (k.sink or {})[name] or (k.skin or {})[name] }
 		g.chain = { g }
 		table.insert(parts, g)
 	end
@@ -99,7 +107,7 @@ local function launch(f: Fall, c: Vector3)
 		return k.far * (1 - math.exp(-1.2 * (a - a0))) / (1 - math.exp(-1.2 * (T(last) - a0)))
 	end
 	local path: Puppet.Track = { { a0, x, y, z } }
-	local lie = 0.34 * h -- на такой высоте середина тела, когда он лежит
+	local lie = (k.lie or 0.34) * h -- на такой высоте середина тела, когда он лежит
 	local from = y
 	for _, arc in k.arcs do
 		local s0, s1 = T(math.max(arc[1], f.off)), T(arc[2])
@@ -202,9 +210,10 @@ local function rest(f: Fall, road: CFrame, dt: number, quick: number, soft: bool
 	else
 		left = GAP
 	end
-	-- Поднимается сразу, а опускается падая: лапа убралась из-под тела, и оно не проваливается за кадр, но и не висит.
+	-- Поднимается сразу, а опускается падая: лапа убралась из-под тела, и оно не проваливается за кадр, но и не висит: за 0,07 с просвет вчетверо меньше, а когда встаёт, почти сразу: лапы под ним двигаются сами, и он не отрывается.
 	f.fall += 190 * dt
-	local slow = math.max(0, f.up - f.fall * dt - up)
+	local gap = f.up - up
+	local slow = math.max(0, math.min(gap - f.fall * dt, gap * (if quick < 12 then 0.0005 else 0.25) ^ (dt * 15)))
 	f.up = up + slow
 	if slow == 0 then
 		f.fall = 0
@@ -301,6 +310,11 @@ function Fall.pose(f: Fall, t: number)
 			local w = t * 5 + l.side
 			local limp = 1 - up -- лёжа лапы полусогнуты и чуть шевелятся
 			foot[l.name] = { 0.22 * rise + (0.2 + 0.05 * sin(w)) * limp, (stand - back) / l.len + (if l.front then -0.3 else 0.3) * limp, 0.2 * limp }
+		end
+		-- Встаёт через живот: лапы подобраны, пока корпус переваливается с бока, потом разгибаются и поднимают его.
+		local fold = 0.55 * ease((t - STOP + 0.1) / 0.14) * (1 - ease((t - 5.04) / 0.24))
+		for _, l in anim.b.legs do
+			foot[l.name][1] += fold
 		end
 		local calm = ease((t - DOWN) / 0.16)
 		for _, name in { "look", "tilt", "neck", "head", "ears", "tail", "jaw", "chestY" } do

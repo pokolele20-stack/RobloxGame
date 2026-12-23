@@ -238,6 +238,7 @@ function Rescue.play(o: Options)
 	TrackView.sweep(base + way.bars, base + 40, side0 + 50 * m, 34)
 	TrackView.sweep(base - 60, base + 40, side0 - 38 * m2, 24)
 	TrackView.span(base - 170, base + 300, false)
+	TrackView.open(base - 170, base) -- проеханное стояло бы прозрачной плитой перед камерой за спиной хранителя: поимка чистит только 80 назад
 	TrackView.fill(base - Sim.ROOM.road[1], base + Sim.ROOM.road[2])
 	if o.skip then
 		tap = UserInputService.InputBegan:Connect(function(input: InputObject)
@@ -362,10 +363,12 @@ local function weather(b: Act.Act, f: Drift.Drift, was: number, a0: number, a1: 
 		if way.flat then
 			at = place(way.flat.X * m, 1.5, way.flat.Z) * CFrame.Angles(0, 0, math.pi / 2)
 		end
-		for i = 1, 22 do
-			Drift.puff(f, "wave", at * CFrame.Angles(i / 22 * math.pi * 2, 0, 0) * CFrame.new(0, 11, 0), 2)
+		if not way.quiet then
+			for i = 1, 22 do
+				Drift.puff(f, "wave", at * CFrame.Angles(i / 22 * math.pi * 2, 0, 0) * CFrame.new(0, 11, 0), 2)
+			end
+			Drift.throw(f, b.stage and b.stage.hit or Vector3.zero, -place(0, 0, 0).LookVector * 55 + V(0, 14, 0), 90, 16, 1.2, place(0, 0, -20).Position.Y)
 		end
-		Drift.throw(f, b.stage and b.stage.hit or Vector3.zero, -place(0, 0, 0).LookVector * 55 + V(0, 14, 0), 90, 16, 1.2, place(0, 0, -20).Position.Y)
 		for _, name in { "SnowL", "SnowR" } do
 			local top = bone(b, name) * CFrame.new(0, 4, 0)
 			Drift.puff(f, "dust", top, 22)
