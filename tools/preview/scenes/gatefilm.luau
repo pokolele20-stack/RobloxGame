@@ -34,7 +34,7 @@ local function go(long, every, stop)
 end
 local answer = Net.Request
 local ended = nil
-Net.Request = function(name, ...) if name == "Run.Finish" then ended = clock return { ok = false } end return answer(name, ...) end
+Net.Request = function(name, ...) if name == "Run.Finish" then ended = clock task.wait(99) end return answer(name, ...) end
 local function begin(from)
 	RunView.begin(false, 977, stats, nil, nil, world - 1, if shut then world - 1 else world)
 	go(2.6, nil)
@@ -48,7 +48,7 @@ if kind == "short" then
 	ended = nil
 end
 begin(if shut then gate - 330 else gate - 360)
-(env.gui :: any).Cover.Frame.BackgroundTransparency = 1
+env.gui.Cover.Frame.BackgroundTransparency = 1
 soon = clock
 if shut then
 	go(14, STEP, function() return ended end)

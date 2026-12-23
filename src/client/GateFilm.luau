@@ -25,7 +25,7 @@ local GateFilm = {}
 
 local BRAKE = 1.25 -- сколько тормозят
 local TOUCH = 20 -- с какой скоростью передний зверь доезжает до створок
-local FULL, SHORT = 5.2, 2.3 -- длина сцены от начала торможения
+local FULL, SHORT = 5.2, 2.4 -- длина сцены от начала торможения
 local SKIP = 1 -- раньше сцену не пропустить
 GateFilm.SKIP = SKIP
 local CLODS = 60
@@ -230,7 +230,7 @@ function Film.step(self: any, dt: number, s: Sim.State): string
 	if not self.short and self:once("near", brake - 0.22) then
 		self:cut()
 	end
-	local drop = brake + if self.short then 0.12 else 0.8
+	local drop = brake + if self.short then -0.1 else 0.8
 	if self:once("lock", drop) then
 		self.lock = Gate.lock(host, false)
 		self.lock:show(self.have, self.need, 0)
@@ -246,7 +246,7 @@ function Film.step(self: any, dt: number, s: Sim.State): string
 			Sound.play("coin", 0.32, 1)
 			host:bump(0.35)
 		end
-		local from, long = drop + 0.42, if self.short then 0.45 else 0.8
+		local from, long = drop + (if self.short then 0.34 else 0.42), if self.short then 0.4 else 0.8
 		local u = ease((t - from) / long)
 		lock:show(self.have, self.need, u)
 		local left = math.max(0, self.need - self.have)
