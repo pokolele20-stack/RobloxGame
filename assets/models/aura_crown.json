@@ -1,0 +1,193 @@
+{
+ "id": "aura_crown",
+ "skin": true,
+ "assetId": 76732563423439,
+ "mark": "0196af1467f4",
+ "tris": 2000,
+ "size": [
+  13.9,
+  9.12,
+  16.52
+ ],
+ "core": [
+  13.9,
+  9.12,
+  16.52
+ ],
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "K1": {
+   "parent": "Body",
+   "pivot": [
+    -6.6,
+    11.0,
+    0.0
+   ]
+  },
+  "K2": {
+   "parent": "Body",
+   "pivot": [
+    -4.4,
+    11.0,
+    0.0
+   ]
+  },
+  "K3": {
+   "parent": "Body",
+   "pivot": [
+    -2.2,
+    11.0,
+    0.0
+   ]
+  },
+  "K4": {
+   "parent": "Body",
+   "pivot": [
+    0.0,
+    11.0,
+    0.0
+   ]
+  },
+  "K5": {
+   "parent": "Body",
+   "pivot": [
+    2.2,
+    11.0,
+    0.0
+   ]
+  },
+  "K6": {
+   "parent": "Body",
+   "pivot": [
+    4.4,
+    11.0,
+    0.0
+   ]
+  },
+  "K7": {
+   "parent": "Body",
+   "pivot": [
+    6.6,
+    11.0,
+    0.0
+   ]
+  },
+  "N1": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    5.0,
+    -5.0
+   ]
+  },
+  "N2": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    5.0,
+    -3.636
+   ]
+  },
+  "N3": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    5.0,
+    -2.273
+   ]
+  },
+  "N4": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    5.0,
+    -0.909
+   ]
+  },
+  "N5": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    5.0,
+    0.455
+   ]
+  },
+  "N6": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    5.0,
+    1.818
+   ]
+  },
+  "N7": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    5.0,
+    3.182
+   ]
+  },
+  "N8": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    5.0,
+    4.545
+   ]
+  },
+  "N9": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    5.0,
+    5.909
+   ]
+  },
+  "N10": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    5.0,
+    7.273
+   ]
+  },
+  "N11": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    5.0,
+    8.636
+   ]
+  },
+  "N12": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    5.0,
+    10.0
+   ]
+  }
+ },
+ "slots": {
+  "R1": "FF4F6D",
+  "R2": "FF9A3D",
+  "R3": "FFE04A",
+  "R4": "4FE38A",
+  "R5": "43C8FF",
+  "R6": "5B7BFF",
+  "R7": "C06BFF",
+  "White": "FFFFFF",
+  "Pink": "FFD6F4",
+  "Ice": "D6F4FF",
+  "Gold": "FFF0B8",
+  "Glow": "FFFFFF"
+ },
+ "fx": true
+}

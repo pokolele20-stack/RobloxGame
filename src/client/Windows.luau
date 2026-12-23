@@ -178,9 +178,7 @@ function builders.pets(b: Frame, data: any)
 		local line = Ui.text(side, "", UDim2.fromOffset(8, 174), UDim2.new(1, -16, 0, 24), 17)
 		local shown: { any } = {}
 		for i, skill in skills do
-			local b = Ui.button(side, "", UDim2.new(0.5, (i - (#skills + 1) / 2) * 56, 0, 150), UDim2.fromOffset(50, 52), Ui.INK, function() end, { anchor = MIDDLE, pic = "octo" })
-			Ui.sticker(b.frame, skill.pic, UDim2.new(0.5, 0, 0.5, -3), UDim2.fromOffset(48, 48))
-			b.frame.Name = "Skill"
+			local b: any
 			local function show()
 				for _, other in shown do
 					other.set(Ui.INK)
@@ -189,7 +187,9 @@ function builders.pets(b: Frame, data: any)
 				line.Text = skill.text
 				line.TextSize = Ui.fitpx(skill.text, 296, 18, true)
 			end
-			b.frame.Activated:Connect(show)
+			b = Ui.button(side, "", UDim2.new(0.5, (i - (#skills + 1) / 2) * math.min(56, 300 / #skills), 0, 150), UDim2.fromOffset(math.min(50, 300 / #skills - 4), 52), Ui.INK, show, { anchor = MIDDLE, pic = "octo" })
+			Ui.sticker(b.frame, skill.pic, UDim2.new(0.5, 0, 0.5, -3), UDim2.fromOffset(48, 48))
+			b.frame.Name = "Skill"
 			table.insert(shown, b)
 			if i == math.min(2, #skills) then
 				show()
@@ -311,20 +311,20 @@ local function egg(b: Frame, data: any, nest: any)
 	for i, row in odds do
 		local x, y = (i - 1) % cols, (i - 1) // cols
 		local pet = PetData.pets[row.id]
-		local f = card(b, UDim2.fromOffset(300 + x * 570 / cols, 12 + y * 154), UDim2.fromOffset(570 / cols - 12, 142), Ui.RANK[pet.rarity], UDim2.fromScale(0.3, 0.42))
-		PetIcon.pet(f, row.id, "normal", UDim2.new(0.31, 0, 0, 54), UDim2.fromOffset(126, 126))
+		local f = card(b, UDim2.fromOffset(300 + x * 570 / cols, 12 + y * 138), UDim2.fromOffset(570 / cols - 12, 130), Ui.RANK[pet.rarity], UDim2.fromScale(0.3, 0.42))
+		PetIcon.pet(f, row.id, "normal", UDim2.new(0.31, 0, 0, 48), UDim2.fromOffset(118, 118))
 		Ui.text(f, L.percent(row.chance), UDim2.fromScale(0.56, 0.2), UDim2.fromScale(0.42, 0.3), if cols > 2 then 25 else 34)
-		Ui.text(f, L.name(pet), UDim2.new(0, 8, 1, -42), UDim2.new(1, -16, 0, 30), Ui.fitpx(L.name(pet), 570 / cols - 36, 23, true))
+		Ui.text(f, L.name(pet), UDim2.new(0, 8, 1, -38), UDim2.new(1, -16, 0, 30), Ui.fitpx(L.name(pet), 570 / cols - 36, 23, true))
 	end
 	-- Ступени выпадают сверх этого, шансы у всех яиц одни.
-	Ui.text(b, L.t("tier_odds"), UDim2.fromOffset(302, 312), UDim2.fromOffset(556, 22), 17, { align = LEFT })
+	Ui.text(b, L.t("tier_odds"), UDim2.fromOffset(302, 283), UDim2.fromOffset(556, 22), 17, { align = LEFT })
 	for i, id in PetData.TIER_ORDER do
-		local chip = Ui.panel(b, UDim2.fromOffset(300 + (i - 1) * 142.5, 336), UDim2.fromOffset(131, 42), Ui.TIER[id], nil, "plank")
+		local chip = Ui.panel(b, UDim2.fromOffset(300 + (i - 1) % 4 * 142.5, 306 + (i - 1) // 4 * 38), UDim2.fromOffset(131, 36), Ui.TIER[id], nil, "plank")
 		local tier = L.name(PetData.TIER[id])
 		local dark = if id == "eternal" then Ui.INK else nil
-		Ui.text(chip, tier, UDim2.fromOffset(4, 1), UDim2.new(1, -8, 0, 20), Ui.fitpx(tier, 115, 17), { color = dark, plain = dark ~= nil })
+		Ui.text(chip, tier, UDim2.fromOffset(4, -1), UDim2.new(1, -8, 0, 19), Ui.fitpx(tier, 115, 16), { color = dark, plain = dark ~= nil })
 		local odd = L.t("tier_odd", L.far(1 / (PetData.TIER[id].chance * data.luck) + 0.5))
-		Ui.text(chip, odd, UDim2.fromOffset(4, 18), UDim2.new(1, -8, 0, 20), Ui.fitpx(odd, 115, 16), { color = dark, plain = dark ~= nil })
+		Ui.text(chip, odd, UDim2.fromOffset(4, 15), UDim2.new(1, -8, 0, 18), Ui.fitpx(odd, 115, 15), { color = dark, plain = dark ~= nil })
 	end
 	Ui.button(b, L.t("back"), UDim2.new(0, 300, 1, -4), UDim2.fromOffset(170, 78), C.slate, function()
 		Windows.deal(nil)
@@ -883,25 +883,41 @@ function builders.trade(b: Frame, data: any)
 	untilNext(b, "trade_new")
 end
 
+-- Миры: где можно начать заезд, сколько «Скорости» нужно до закрытого и какой дикий зверь там сейчас.
 function builders.tracks(b: Frame, data: any)
-	for i, w in Track.wildOf((Workspace:GetAttribute("TrackSeed") :: number?) or 1) do
+	local wild = Track.wildOf((Workspace:GetAttribute("TrackSeed") :: number?) or 1)
+	for i, z in Zones.list do
 		local x, y = (i - 1) % 4, (i - 1) // 4
-		local pet = PetData.pets[w.pet]
-		local f = card(b, UDim2.new(x / 4, 5, 0, 10 + y * 206), UDim2.new(1 / 4, -10, 0, 194), if pet then worldColor(i) else worldColor(i):Lerp(Ui.INK, 0.45))
-		local world = L.t("z_" .. Zones.list[i].id)
+		local ready, open = data.speed >= z.need, i <= data.world
+		local f = card(b, UDim2.new(x / 4, 5, 0, 4 + y * 212), UDim2.new(1 / 4, -10, 0, 204), if open then worldColor(i) else worldColor(i):Lerp(Ui.INK, 0.55))
+		local view = Ui.sticker(f, "w_" .. z.id, UDim2.new(0, 68, 0, 54), UDim2.fromOffset(128, 128))
+		view.Rotation = -4
+		view.ImageColor3 = if open then Color3.new(1, 1, 1) else Color3.new(0.3, 0.27, 0.42)
+		local pet = PetData.pets[wild[i].pet]
 		if pet then
-			local known = Hud.knows(data, w.pet)
-			PetIcon.pet(f, w.pet, "normal", UDim2.new(0.5, 0, 0, 56), UDim2.fromOffset(138, 138), not known)
-			local name = if known then L.name(pet) else L.t("some_" .. pet.rarity)
-			Ui.text(f, name, UDim2.fromOffset(8, 116), UDim2.new(1, -16, 0, 28), Ui.fitpx(name, 184, 23, true))
-			Ui.tag(f, L.t("far", L.far(w.d)), UDim2.new(1, 6, 0, -4), 21, C.yellow, V2(1, 0), 4)
+			PetIcon.pet(f, wild[i].pet, "normal", UDim2.new(1, -44, 0, 58), UDim2.fromOffset(88, 88), not Hud.knows(data, wild[i].pet))
 			if table.find(data.wild, i) then
-				tick(f, UDim2.fromOffset(20, 20), 38)
+				tick(f, UDim2.new(1, -18, 0, 26), 30)
 			end
-		else
-			Ui.text(f, L.t("tracks_none"), UDim2.fromOffset(16, 30), UDim2.new(1, -32, 0, 80), 24, { wrap = true })
 		end
-		tile(f, world, UDim2.new(0.5, 0, 1, -13), UDim2.new(1, -20, 0, 36), Ui.fitpx(world, 184, 21, true))
+		local name = L.t("z_" .. z.id)
+		Ui.text(f, name, UDim2.fromOffset(8, 106), UDim2.new(1, -16, 0, 26), Ui.fitpx(name, 190, 24, true))
+		if i > 1 then
+			Ui.tag(f, L.t("world_coins", L.num(z.coin)), UDim2.new(1, 6, 0, -4), 18, C.yellow, V2(1, 0), 4)
+		end
+		if ready then
+			Ui.button(f, L.t("world_go"), UDim2.new(0.5, 0, 1, -13), UDim2.new(1, -22, 0, 52), C.green, function()
+				Windows.close()
+				if Hud.run_ then
+					Hud.run_(i)
+				end
+			end, { anchor = V2(0.5, 1), px = 23 })
+		else
+			local text = L.t("world_have", L.num(data.speed), L.num(z.need))
+			local _, fill = Ui.bar(f, UDim2.new(0.5, 0, 1, -48), UDim2.new(1, -26, 0, 28), C.yellow, V2(0.5, 0))
+			fill.Size = UDim2.fromScale(math.clamp(data.speed / z.need, 0.02, 1), 1)
+			Ui.text(f, text, UDim2.new(0, 8, 1, -49), UDim2.new(1, -16, 0, 28), Ui.fitpx(text, 180, 18, true), { over = true })
+		end
 	end
 	untilNext(b, "tracks_new")
 	if Hud.sold("TrackReroll") then
@@ -1148,7 +1164,7 @@ end
 
 -- Рамка окна: шапка цвета своей кнопки меню, наклейка, крупное название. Соседние окна справа вкладками.
 local TAB: { [string]: string } = {
-	pets = "storm_wolf.normal", nests = "nest", index = "leaf_pangolin.normal", garage = "sled_husky", upgrades = "mill_2", rebirth = "tuft", tracks = "sign", trade = "stall", top = "podium",
+	pets = "storm_wolf.normal", nests = "nest", index = "leaf_pangolin.normal", garage = "sled_husky", upgrades = "mill_2", rebirth = "tuft", tracks = "w_pine", trade = "stall", top = "podium",
 	quests = "treat", gifts = "chest", daily = "campfire", shop = "potion_luck",
 }
 -- Окно, которое строит другой модуль: шапка, крестик и правила те же.

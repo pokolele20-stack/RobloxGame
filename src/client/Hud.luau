@@ -27,7 +27,7 @@ local Advice = require(script.Parent.Advice)
 
 local Hud = {
 	open = nil :: ((string, boolean?) -> ())?, -- открыть окно по имени, ставит Windows
-	run_ = nil :: (() -> ())?, -- начать заезд, ставит Main
+	run_ = nil :: ((world: number?) -> ())?, -- начать заезд, ставит Main
 	offer = nil :: ((string) -> ())?, -- показать, что в наборе, ставит Offer
 	person = nil :: ((Player) -> ())?, -- админ нажал на игрока в списке, ставит Main
 	train_ = nil :: ((string) -> ())?, -- тренировать зверя, ставит Main
@@ -274,14 +274,29 @@ local function buildCamp()
 		end
 	end, { anchor = V2(0.5, 1), pic = "card" })
 	refs.button_go = refs.go.frame
-	Ui.title(refs.go.frame, L.t("go"), UDim2.new(0.5, 0, 0.5, -4), Ui.fitpx(L.t("go"), 250, 56, true), V2(0.5, 0.5))
+	Ui.title(refs.go.frame, L.t("go"), UDim2.new(0.5, 24, 0.5, -4), Ui.fitpx(L.t("go"), 200, 56, true), V2(0.5, 0.5))
+	refs.goWorld = Ui.box(refs.go.frame, UDim2.new(0, 40, 0.5, -6), UDim2.fromOffset(116, 116), V2(0.5, 0.5)) -- мир, из которого поедет
 	refs.best = Ui.text(bottom, "", UDim2.new(0.5, 0, 1, -102), UDim2.fromOffset(420, 28), 22, { anchor = V2(0.5, 1), over = true })
 	-- Что делать новичку.
 	refs.hintBoard = Ui.panel(bottom, UDim2.new(0.5, 0, 1, -134), UDim2.fromOffset(0, 54), C.yellow, V2(0.5, 1))
 	refs.hint = Ui.text(refs.hintBoard, "", UDim2.new(), UDim2.new(1, 0, 1, -5), 26, { color = Ui.INK })
 
-	refs.sky = Ui.text(safe, "", UDim2.new(0.5, 0, 0, -2), UDim2.fromOffset(600, 30), 24, { anchor = V2(0.5, 0), over = true })
-	refs.event = Ui.text(safe, "", UDim2.new(0.5, 0, 0, 29), UDim2.fromOffset(700, 30), 23, { anchor = V2(0.5, 0), over = true })
+	-- Восемь миров: открытые цветные, у ближайшего закрытого полоса, сколько «Скорости» набрано.
+	local strip = Ui.new("ImageButton", { Name = "Worlds", BackgroundTransparency = 1, AutoButtonColor = false, Position = UDim2.new(0.5, 0, 0, -8), AnchorPoint = V2(0.5, 0), Size = UDim2.fromOffset(#Zones.list * 50, 84) }, safe)
+	refs.worlds = strip
+	for i, z in Zones.list do
+		refs["world" .. i] = Ui.sticker(strip, "w_" .. z.id, UDim2.fromOffset(i * 50 - 25, 25), UDim2.fromOffset(58, 58))
+	end
+	refs.worldBar, refs.worldFill = Ui.bar(strip, UDim2.new(0.5, 0, 0, 54), UDim2.fromOffset(330, 26), C.green, V2(0.5, 0))
+	refs.worldText = Ui.text(strip, "", UDim2.new(0.5, 0, 0, 53), UDim2.fromOffset(326, 26), 18, { anchor = V2(0.5, 0), over = true })
+	strip.Activated:Connect(function()
+		Sound.play("click")
+		if Hud.open then
+			Hud.open("tracks")
+		end
+	end)
+	refs.sky = Ui.text(safe, "", UDim2.new(0.5, 0, 0, 80), UDim2.fromOffset(600, 26), 19, { anchor = V2(0.5, 0), over = true })
+	refs.event = Ui.text(safe, "", UDim2.new(0.5, 0, 0, 104), UDim2.fromOffset(700, 30), 23, { anchor = V2(0.5, 0), over = true })
 	-- Путь каюра: одна цель, всегда на экране.
 	local step = note(safe, UDim2.new(1, -20, 0, -2), UDim2.fromOffset(330, 98), V2(1, 0), C.blue, function()
 		Hud.follow()
@@ -439,7 +454,7 @@ end
 function Hud.quiet(on: boolean): boolean
 	local was = quiet
 	quiet = on
-	for _, key in { "bottom", "sky", "event", "boosts", "rate" } do
+	for _, key in { "bottom", "sky", "event", "boosts", "rate", "worlds" } do
 		refs[key].Visible = not on
 	end
 	refs.best.Visible = not guided and refs.tip == nil
@@ -509,6 +524,7 @@ function Hud.refresh(data: any)
 	end)())
 	Hud.showStep(data)
 	showTip(data)
+	Hud.showWorlds(data)
 	refs.starterPrice:SetAttribute("On", Hud.sold("StarterPack") and (data.purchases.StarterPack or 0) == 0 and data.runs >= 3)
 	Hud.price("StarterPack", refs.starterPrice)
 	local up = Balance.treadmills[data.tread + 1] ~= nil and data.coins >= Balance.treadmills[data.tread + 1].cost
@@ -539,6 +555,23 @@ local function stepText(step: Journey.Step): string
 		end
 	end
 	return L.t("j_" .. step.kind, what)
+end
+
+local shownWorlds = ""
+function Hud.showWorlds(data: any)
+	local ready, nextZone = Zones.ready(data.speed), Zones.list[data.world + 1]
+	local key = `{ready}/{data.world}`
+	if key ~= shownWorlds then
+		shownWorlds = key
+		for i in Zones.list do
+			local pic = refs["world" .. i] :: ImageLabel
+			pic.ImageColor3 = if i <= data.world then Color3.new(1, 1, 1) else Color3.new(0.16, 0.13, 0.3)
+			pic.ImageTransparency = if i <= data.world + 1 then 0 else 0.45
+		end
+		refs.goWorld:ClearAllChildren()
+		Ui.sticker(refs.goWorld, "w_" .. Zones.list[ready].id, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1)).Rotation = -6
+	end
+	refs.worldBar.Visible, refs.worldText.Visible = nextZone ~= nil, nextZone ~= nil
 end
 
 local shownStep = 0
@@ -626,6 +659,11 @@ function Hud.campUpdate(dt: number)
 		shownCoins = coins
 	end
 	refs.speed.Text = L.num(shownSpeed)
+	local nextZone = Zones.list[data.world + 1]
+	if nextZone then
+		refs.worldFill.Size = UDim2.fromScale(math.clamp(shownSpeed / nextZone.need, 0.02, 1), 1)
+		refs.worldText.Text = `{L.t("z_" .. nextZone.id)}  {L.t("world_have", L.num(shownSpeed), L.num(nextZone.need))}`
+	end
 	refs.coins.Text = L.num(shownCoins)
 	tickAt -= dt
 	if tickAt > 0 then
@@ -742,11 +780,12 @@ function Hud.run(s: any, dt: number, start: boolean)
 	refs.shieldsText.Text, refs.magnetText.Text = tostring(s.shields), tostring(math.ceil(s.magnet))
 	refs.shields.Position = UDim2.fromOffset(24, 98)
 	refs.magnet.Position = UDim2.fromOffset(if s.shields > 0 then 126 else 24, 98)
-	refs.dist.Text = L.t("far", L.far(s.d))
+	local far = math.min(s.d, s.stop or math.huge) -- у ворот сани докатываются уже без счёта
+	refs.dist.Text = L.t("far", L.far(far))
 	local nextZone = Zones.list[s.zone + 1]
-	refs.ahead.Text = if nextZone then L.t("ahead", L.t("z_" .. nextZone.id), L.far(nextZone.start - s.d)) else L.t("z_" .. Zones.list[s.zone].id)
+	refs.ahead.Text = if nextZone and s.stop and nextZone.start > s.stop then L.t("world_gate", L.t("z_" .. nextZone.id), L.num(nextZone.need)) elseif nextZone then L.t("ahead", L.t("z_" .. nextZone.id), L.far(nextZone.start - s.d)) else L.t("z_" .. Zones.list[s.zone].id)
 	local mult = if State.data then State.data.coinMult else 1
-	refs.runCoins.Text = L.num(math.floor((s.coins * (1 + s.stats.coins) + Balance.distanceCoins(s.d)) * mult)) -- как в Runs: иначе итог не сойдётся с табло
+	refs.runCoins.Text = L.num(math.floor((s.coins * (1 + s.stats.coins) + Balance.distanceCoins(far, s.from)) * mult)) -- как в Runs: иначе итог не сойдётся с табло
 	refs.runCoins.TextSize += (42 - refs.runCoins.TextSize) * math.min(1, dt * 10)
 	refs.runEggs.Text = `{math.min(#s.eggs, s.stats.basket)}/{s.stats.basket}` .. (if #s.eggs > s.stats.basket then ` +{#s.eggs - s.stats.basket}` else "")
 	refs.runEggs.TextColor3 = if #s.eggs >= s.stats.basket then C.yellow else Ui.WHITE
@@ -1219,9 +1258,12 @@ function Hud.result(result: any, s: any)
 		local best = math.max(data.best, result.distance)
 		local nextZone = Zones.list[Zones.indexAt(best) + 1]
 		local wild = Hud.nextWild(data)
-		text = if wild and wild.d > result.distance and wild.d - result.distance < 1500
+		local shut = data.world and Zones.list[data.world + 1]
+		text = if result.gate and shut then L.t("world_gate", L.t("z_" .. shut.id), L.num(shut.need))
+			elseif wild and wild.d > result.distance and wild.d - result.distance < 1500
 			then L.t("goal_wild", L.far(wild.d - result.distance), L.t("some_" .. PetData.pets[wild.pet].rarity .. "_low"))
 			elseif not result.best and best - result.distance < 1500 then L.t("goal_record", L.far(best - result.distance + 1))
+			elseif shut and nextZone == shut then L.t("world_gate", L.t("z_" .. shut.id), L.num(shut.need))
 			elseif nextZone then L.t("goal_zone", L.far(nextZone.start - result.distance), L.t("z_" .. nextZone.id))
 			else ""
 	end

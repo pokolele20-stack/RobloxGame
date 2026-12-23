@@ -69,15 +69,27 @@ function T.wild(seed: number): { Wild }
 		if rand() > 0.55 and zone > 1 then
 			pet = ""
 		end
-		-- В первом мире зверь близко: его видно уже во втором заезде.
+		-- В первом мире зверь близко: его видно уже во втором заезде. В остальных в ближней половине, куда доезжают от ворот.
 		local from = if zone == 1 then 700 else z.start + 400
-		out[zone] = { zone = zone, d = math.floor(from + rand() * (stop - from - 500) * (if zone == 1 then 0.3 else 1)), pet = pet, phase = rand() * 6.28 }
+		out[zone] = { zone = zone, d = math.floor(from + rand() * (stop - from - 500) * (if zone == 1 then 0.15 else 0.55)), pet = pet, phase = rand() * 6.28 }
 	end
 	return out
 end
 
 -- Содержимое куска трассы номер index (с нуля). intro — погоня первой минуты.
-function T.chunk(seed: number, index: number, intro: boolean?): { Item }
+-- stop: за этим местом закрытые ворота, на торможении ничего не лежит.
+function T.chunk(seed: number, index: number, intro: boolean?, stop: number?): { Item }
+	local items = T.fill(seed, index, intro)
+	if stop and (index + 1) * T.CHUNK > stop then
+		for i = #items, 1, -1 do
+			if items[i].d > stop then
+				table.remove(items, i)
+			end
+		end
+	end
+	return items
+end
+function T.fill(seed: number, index: number, intro: boolean?): { Item }
 	local items: { Item } = {}
 	local from = index * T.CHUNK
 	local zone = Zones.indexAt(from + T.CHUNK / 2)
@@ -157,9 +169,10 @@ function T.chunk(seed: number, index: number, intro: boolean?): { Item }
 
 	-- Ряды препятствий на расстоянии примерно одной секунды езды. Отступы от краёв куска держат этот промежуток и на стыке.
 	local pace = Balance.yetiPace(from)
-	local step = math.clamp(pace * (1.15 - math.min(0.35, from / 40000)), 62, 190)
+	local step = math.clamp(pace * (1.15 - math.min(0.35, from / 80000)), 62, 190)
 	local d = from + step * (0.3 + rand() * 0.2)
-	local gapHere = index % 4 == 3 and not calm
+	local border = z.start > from - T.CHUNK and z.start > 0 or Zones.indexAt(from + T.CHUNK) > zone -- у ворот мира пропасти нет: там стартуют
+	local gapHere = index % 4 == 3 and not calm and not border
 	local eggAt = if index % 2 == 1 then from + T.CHUNK * (0.3 + rand() * 0.4) else nil
 	while d < from + T.CHUNK - step * 0.33 do
 		local roll = rand()

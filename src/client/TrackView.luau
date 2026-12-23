@@ -16,6 +16,7 @@ local Env = require(script.Parent.Env)
 local Fx = require(script.Parent.Fx)
 local Alive = require(script.Parent.Alive)
 local Ui = require(script.Parent.Ui)
+local L = require(script.Parent.L10n)
 
 local TV = {}
 local SEG = 20
@@ -32,6 +33,7 @@ local ground = Instance.new("Folder")
 ground.Name, ground.Parent = "Ground", Rig.root
 local views: { [number]: View } = {}
 local seedNow: number, introNow = 0, false
+local stopNow: number?, shutNow: number? = nil, nil -- где заезд кончается и какой мир за закрытыми воротами
 
 -- Дорога, вал и декор не создаются заново: кусок, оставшийся за спиной, отдаёт свои детали следующему. Создание и удаление сотен деталей
 -- раз в секунду останавливало кадр на телефоне. Проеханное лежит на месте, пока не понадобится: сзади его не видно.
@@ -140,12 +142,42 @@ local function breathe()
 	end
 end
 
+-- Створки закрытых ворот: частокол цвета мира, посередине замок и «Скорость», с которой он откроется.
+local function doors(zone: any, folder: Folder)
+	local wood, pale = zone.edge:Lerp(Color3.new(0, 0, 0), 0.35), zone.edge:Lerp(Color3.new(1, 1, 1), 0.35)
+	local wide = HALF * 2 + 6
+	local n = 10
+	for i = 1, n do
+		local x, w = (i - (n + 1) / 2) * wide / n, wide / n
+		local high = 21 + math.abs(i - (n + 1) / 2) * 0.9
+		local at = Path.frame(zone.start, x, 0)
+		local board = Make.part(Vector3.new(w - 0.3, high, 2.4), at * CFrame.new(0, high / 2 - 1, 0), if i % 2 == 0 then wood else wood:Lerp(Color3.new(1, 1, 1), 0.12), folder)
+		studs(board, wood)
+		for side = -1, 1, 2 do -- скат наверху доски
+			local tip = Instance.new("WedgePart")
+			tip.Anchored, tip.CanCollide, tip.Material, tip.Color = true, false, board.Material, pale
+			tip.Size = Vector3.new(2.6, w * 0.5, w * 0.5)
+			tip.CFrame = at * CFrame.new(side * w * 0.25, high - 1 + w * 0.25, 0) * CFrame.Angles(0, side * math.pi / 2, 0)
+			tip.Parent = folder
+		end
+	end
+	for _, y in { 5, 15.5 } do
+		studs(Make.part(Vector3.new(wide, 2.2, 3.6), Path.frame(zone.start, 0, y), pale, folder), pale)
+	end
+	local anchor = Make.anchor(Path.frame(zone.start, 0, 17) * CFrame.new(0, 0, 5), folder)
+	local g = Ui.new("BillboardGui", { Name = "Lock", Size = UDim2.fromScale(34, 17), LightInfluence = 0, AlwaysOnTop = true, MaxDistance = 900 }, anchor)
+	Ui.sticker(g, "w_" .. zone.id, UDim2.fromScale(0.5, 0.26), UDim2.fromScale(0.3, 0.6))
+	for i, text in { L.t("z_" .. zone.id), L.t("rebirth_need", L.num(zone.need)) } do
+		Ui.text(g, text, UDim2.fromScale(0, 0.28 + i * 0.24), UDim2.fromScale(1, 0.23), 40, { over = true, color = if i == 2 then Ui.C.yellow else nil }).TextScaled = true
+	end
+end
+
 local function build(index: number, chunk: Chunk)
 	local folder = chunk.folder
 	local from = index * Track.CHUNK
 	local z = Zones.list[Zones.indexAt(math.max(0, from + 60))]
 	local rand = Track.rng(index * 131 + 7)
-	local items = if index >= 0 then Track.chunk(seedNow, index, introNow) else {}
+	local items = if index >= 0 then Track.chunk(seedNow, index, introNow, stopNow) else {}
 	local gaps = {}
 	for _, item in items do
 		if item.kind == "gap" then
@@ -238,6 +270,9 @@ local function build(index: number, chunk: Chunk)
 	for zi, zone in Zones.list do
 		if zi > 1 and zone.start >= from and zone.start < from + Track.CHUNK then
 			Alive.add(Rig.static(zone.id .. "_gate", nil, Path.frame(zone.start, 0, -1), nil, folder), zone.start, 0)
+			if zi == shutNow then
+				doors(zone, folder)
+			end
 		end
 	end
 	-- Флаги рекордов: чужие обычные, свой золотой.
@@ -370,13 +405,15 @@ function TV.clear()
 	end
 end
 
-function TV.start(seed: number, intro: boolean)
-	if chunks[0] and seed == seedNow and intro == introNow then
+-- d: откуда едем, stop и shut: где кончается заезд и какой мир ещё закрыт.
+function TV.start(seed: number, intro: boolean, d: number?, stop: number?, shut: number?)
+	local here = math.floor((d or 0) / Track.CHUNK)
+	if chunks[here] and seed == seedNow and intro == introNow and stop == stopNow then
 		return -- построено ещё во время фильма
 	end
 	TV.clear()
-	seedNow, introNow = seed, intro
-	for i = 0, 1 do
+	seedNow, introNow, stopNow, shutNow = seed, intro, stop, shut
+	for i = math.max(0, here - 1), here + 1 do
 		begin(i)
 		work(chunks[i], true)
 	end

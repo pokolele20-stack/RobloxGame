@@ -81,7 +81,7 @@ local EMPTY = buffer.create(8)
 -- o: secs сколько ехать, saves сколько раз спастись по-настоящему, away держаться от дикого зверя, hold не отдавать куски, before что сделать с кадром,
 -- out и caught сколько длятся выход хранителя и поимка (у настоящего клиента 2.35 и 2.1).
 local function ride(start, o)
-	local s, reel, out = Sim.new(start.seed, start.stats, false, start.done), Tape.new(), {}
+	local s, reel, out = Sim.new(start.seed, start.stats, false, start.done, start.home, start.open), Tape.new(), {}
 	local saves, saved, last = o.saves or 0, false, nil
 	now += o.out or 2.35
 	local function cut(final)
@@ -89,7 +89,7 @@ local function ride(start, o)
 		table.insert(out, { part, b })
 		if final then last = { part, b } elseif not o.hold then calls["Run.Tape"].handler(player, part, b) end
 	end
-	while s.t < o.secs do
+	while s.t < o.secs and not s.done do
 		if s.caught then
 			cut()
 			if saves == 0 then break end
@@ -187,13 +187,13 @@ data.Pets[pup] = nil
 -- лента заезда: сервер едет сам и верит только нажатиям
 do
 	local far, last = Balance.maxDistance(Balance.runStats(0, {}, Balance.sleds.sled_start), 900, 0)
-	check("стоя в лагере, далеко не уехать", far < 4000 and last < 120, far)
+	check("стоя в лагере, далеко не уехать", far < 6000 and last < 120, far)
 	workspace:SetAttribute("TrackSeed", 5) -- трасса от часов иногда такая, что бот зверя не догоняет: здесь нужна одна и та же
 	local wild = Track.wild(workspace:GetAttribute("TrackSeed"))
 	local wasSpeed = data.Speed
 	data.Speed = 20000
 	data.Settings.l_mush = nil
-	local function begin() signals = {} now += 100 return call("Run.Start").data end
+	local function begin() signals = {} now += 100 return call("Run.Start", 1).data end
 	local function finish(last) local clock = os.clock() local r = call("Run.Finish", last[1], last[2]) return r, os.clock() - clock end
 
 	local runs = data.Runs
@@ -242,9 +242,40 @@ do
 	out[8][2] = half
 	for i = 1, #out - 1 do send(player, unpack(out[i])) end
 	-- Без последних кадров куска сани едут иначе, и дальше, и ближе: сравниваем с такой же короткой лентой, а не с целой.
-	local own = Sim.new(start.seed, start.stats, false, start.done)
+	local own = Sim.new(start.seed, start.stats, false, start.done, start.home, start.open)
 	for i = 1, #out do for k = 0, Tape.frames(out[i][2]) - 1 do Tape.ride(own, Tape.read(out[i][2], k)) end end
 	r = finish(last) check("укороченный кусок: сигнал о расхождении, итог свой", r.ok and signals.drift == 1 and r.data.distance == math.floor(own.d), r.ok and `{r.data.distance} и {math.floor(own.d)}, {heat()}` or r.code)
+
+	-- миры
+	local Zones = require(RS.Shared.Zones)
+	data.Speed, data.Best, data.World = 0, 0, 1
+	now += 60
+	start = call("Run.Start", 3).data check("закрытый мир не выбрать", start.home == 1 and start.open == 1, start.home)
+	Runs.leave(player) now += 60
+	data.Speed = Zones.list[3].need
+	start = call("Run.Start", 2).data check("мир выбран", start.home == 2 and start.open == 3 and data.World == 3, `{start.home} {start.open}`)
+	Runs.leave(player) now += 60
+	start = call("Run.Start").data check("без выбора самый дальний", start.home == 3, start.home)
+	Runs.leave(player)
+	data.Speed = 0 now += 60
+	start = call("Run.Start", 3).data check("после перерождения старт сначала, а миры открыты", start.home == 1 and start.open == 3, `{start.home} {start.open}`)
+	Runs.leave(player)
+	check("номер мира не выдумать", not calls["Run.Start"].args[1](9) and not calls["Run.Start"].args[1](1.5) and calls["Run.Start"].args[1](nil))
+	data.Speed, data.Best, data.World = 5e5, 0, 1
+	local own = { data.Up.runners, data.Sled, data.Sleds.sled_comet }
+	data.Up.runners, data.Sleds.sled_comet = 25, true
+	local gated = false
+	for _ = 1, 12 do -- до закрытых ворот доезжает не каждый заезд
+		now += 60
+		signals = {}
+		start = call("Run.Start", 2).data
+		s, out, last = ride(start, { secs = 300 })
+		r = finish(last)
+		if s.done then gated = true break end
+	end
+	check("закрытые ворота кончают заезд миром", gated and r.ok and r.data.gate == 3 and r.data.distance == math.floor(s.d) and r.data.trip == r.data.distance - 5062 and heat() == "нет", r.ok and `{s.done} {r.data.distance} {r.data.trip} {r.data.gate} {heat()}` or r.code)
+	now += 60 data.World = 1
+	data.Up.runners, data.Sleds.sled_comet = own[1], own[3]
 
 	-- обрыв заезда
 	runs = data.Runs data.Best = 0
@@ -292,7 +323,7 @@ do
 	r = finish(last) check("спасение без сцены поимки остановлено", signals.fast == 1 and r.ok and r.data.distance < s.d - 100, r.ok and `{r.data.distance} из {math.floor(s.d)}` or r.code)
 	s, out, last = ride(begin(), { secs = 300 })
 	r = finish(last) check("заезд до поимки без сигналов", s.caught and heat() == "нет" and r.data.distance == math.floor(s.d), heat())
-	start = call("Run.Start").data -- сразу, сцены поимки не было
+	start = call("Run.Start", 1).data -- сразу, сцены поимки не было
 	s, out, last = ride(start, { secs = 20 })
 	r = finish(last) check("следующий заезд раньше конца сцены остановлен", signals.fast == 1 and not r.ok, `{heat()} {r.code}`)
 	s, out, last = ride(begin(), { secs = 300 })
@@ -408,7 +439,8 @@ do
 	local bad = {}
 	for id, t in PetData.TIER do if math.abs((seen[id] or 0) / n - t.chance) > 2 / n then table.insert(bad, id) end end
 	check("ступени: шанс как в таблице", #bad == 0, table.concat(bad, " "))
-	check("ступени: удача 2 удваивает шанс", Eggs.tier(1.5 / 60, 1) == nil and Eggs.tier(1.5 / 60, 2) == "mythic")
+	check("ступени: удача 2 удваивает шанс", Eggs.tier(0.1, 1) == nil and Eggs.tier(0.1, 2) == "lucky" and Eggs.tier(0.02, 1) == "mythic")
+	local up = true for i, id in PetData.TIER_ORDER do local a, b = PetData.TIER[id], PetData.TIER[PetData.TIER_ORDER[i + 1]] up = up and a.order == i and (not b or (a.chance > b.chance and a.mult < b.mult)) end check("ступени: реже значит сильнее", up and #PetData.TIER_ORDER == 8)
 	check("ступени: сила", PetData.power("storm_wolf", "gold", 0, "eternal") == PetData.power("storm_wolf", "gold", 0) * 20)
 	local pets, team = data.Pets, data.Team
 	data.Pets, data.Team = {}, {}
@@ -424,7 +456,7 @@ do
 	local plain = P.addPet(data, "storm_wolf", "normal") data.Team = { plain }
 	local s0 = P.runStats(player, data)
 	data.Pets[plain].g = "eternal" local s1 = P.runStats(player, data)
-	check("вечный: магнит, щит, рывок, монеты", s1.magnet == s0.magnet + 6 and s1.shields == s0.shields + 1 and math.abs(s1.nitro - s0.nitro - 1) < 1e-9 and math.abs(s1.coins - s0.coins - 0.25) < 1e-9)
+	check("вечный: магнит, щит, рывок, яйцо, монеты", s1.magnet == s0.magnet + 9 and s1.shields == s0.shields + 2 and s1.basket == s0.basket + 1 and math.abs(s1.nitro - s0.nitro - 1) < 1e-9 and math.abs(s1.coins - s0.coins - 0.25) < 1e-9)
 	local two = P.addPet(data, "storm_wolf", "normal", 0, "mythic") data.Team = { plain, two }
 	check("одинаковые прибавки не складываются", P.runStats(player, data).magnet == s1.magnet)
 	P.changed(player) check("ступень видна соседям", string.find(player:GetAttribute("Team"), "storm_wolf:normal:1:eternal", 1, true) ~= nil, player:GetAttribute("Team"))

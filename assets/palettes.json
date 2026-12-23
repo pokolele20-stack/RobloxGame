@@ -1,4 +1,16 @@
 {
+"aura_mane:normal": {
+"colors": [
+"B3140C",
+"F02A12",
+"FF6A14",
+"FFA41F",
+"FFE04D",
+"FFC23A",
+"FFF2A6"
+],
+"id": 127101953892664
+},
 "storm_wolf:normal": {
 "colors": [
 "34458C",
@@ -54,6 +66,23 @@
 "DD93F8"
 ],
 "id": 90858739305615
+},
+"aura_crown:normal": {
+"colors": [
+"FF4F6D",
+"FF9A3D",
+"FFE04A",
+"4FE38A",
+"43C8FF",
+"5B7BFF",
+"C06BFF",
+"FFFFFF",
+"FFD6F4",
+"D6F4FF",
+"FFF0B8",
+"FFFFFF"
+],
+"id": 88826119590074
 },
 "moon_moth:normal": {
 "colors": [
@@ -547,6 +576,17 @@
 ],
 "id": 103738704931289
 },
+"aura_clover:normal": {
+"colors": [
+"4FD04A",
+"9BEB4E",
+"1FA044",
+"E2FFB0",
+"FFD43B",
+"FFF08A"
+],
+"id": 107879913559215
+},
 "dune_secretary:normal": {
 "colors": [
 "FFF3DC",
@@ -919,6 +959,19 @@
 ],
 "id": 133389416939778
 },
+"aura_wings:normal": {
+"colors": [
+"FFFFFF",
+"CDEEFF",
+"6CCBFF",
+"2E9BFF",
+"1F5FE6",
+"FFD24A",
+"FFF0B0",
+"FFF0A8"
+],
+"id": 114714707668189
+},
 "candy_glaucus:normal": {
 "colors": [
 "3FB2F2",
@@ -978,6 +1031,24 @@
 "E493F8"
 ],
 "id": 104067748472255
+},
+"aura_whale:normal": {
+"colors": [
+"2B2A8C",
+"1A1A5E",
+"4A4FE0",
+"8FD8FF",
+"E8F4FF",
+"FF9A4D",
+"FFD9A0",
+"3FD6C0",
+"7BEB9A",
+"FF7BC8",
+"A24DD6",
+"FFF3B8",
+"7CE8FF"
+],
+"id": 79147567256520
 },
 "magma_therizino:normal": {
 "colors": [
@@ -1326,6 +1397,19 @@
 "E489F4"
 ],
 "id": 112960387421482
+},
+"aura_shade:normal": {
+"colors": [
+"1B1330",
+"2C1B52",
+"5B2FB0",
+"C23BD6",
+"D9B8FF",
+"F3E6FF",
+"E05CFF",
+"B07BFF"
+],
+"id": 98187291412028
 },
 "toxic_angler:normal": {
 "colors": [
@@ -1802,6 +1886,17 @@
 "F489F1"
 ],
 "id": 80137284927004
+},
+"aura_flies:normal": {
+"colors": [
+"5A17C4",
+"B23BFF",
+"FF7BEA",
+"FFE0FB",
+"3A1170",
+"FFB8F6"
+],
+"id": 74067345920638
 },
 "moss_shoebill:normal": {
 "colors": [
@@ -2530,6 +2625,18 @@
 "F59AFB"
 ],
 "id": 82526294235334
+},
+"aura_ghosts:normal": {
+"colors": [
+"DDFFF6",
+"8CF7DD",
+"2FD0B6",
+"1B8F9C",
+"143A4A",
+"FFB3D9",
+"B8FFF0"
+],
+"id": 125446911828297
 },
 "candy_kraken:normal": {
 "colors": [

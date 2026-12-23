@@ -1,0 +1,162 @@
+{
+ "id": "aura_whale",
+ "skin": true,
+ "assetId": 70988592982186,
+ "mark": "7e2ec2adbc2f",
+ "tris": 1812,
+ "size": [
+  8.28,
+  8.32,
+  6.55
+ ],
+ "core": [
+  8.28,
+  8.32,
+  6.55
+ ],
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "W": {
+   "parent": "Body",
+   "pivot": [
+    0.0,
+    6.1,
+    0.0
+   ]
+  },
+  "Wb": {
+   "parent": "W",
+   "pivot": [
+    0.0,
+    6.136,
+    0.6
+   ]
+  },
+  "Wc": {
+   "parent": "Wb",
+   "pivot": [
+    0.0,
+    6.208,
+    1.8
+   ]
+  },
+  "Wd": {
+   "parent": "Wc",
+   "pivot": [
+    0.0,
+    6.28,
+    3.0
+   ]
+  },
+  "FR": {
+   "parent": "W",
+   "pivot": [
+    0.95,
+    5.65,
+    -0.9
+   ]
+  },
+  "FL": {
+   "parent": "W",
+   "pivot": [
+    -0.95,
+    5.65,
+    -0.9
+   ]
+  },
+  "P1": {
+   "parent": "Body",
+   "pivot": [
+    -2.6,
+    10.5,
+    0.0
+   ]
+  },
+  "P2": {
+   "parent": "Body",
+   "pivot": [
+    0.0,
+    10.5,
+    0.0
+   ]
+  },
+  "P3": {
+   "parent": "Body",
+   "pivot": [
+    2.6,
+    10.5,
+    0.0
+   ]
+  },
+  "S1": {
+   "parent": "Body",
+   "pivot": [
+    -4.0,
+    13.0,
+    0.0
+   ]
+  },
+  "S2": {
+   "parent": "Body",
+   "pivot": [
+    -2.5,
+    13.0,
+    0.0
+   ]
+  },
+  "S3": {
+   "parent": "Body",
+   "pivot": [
+    -1.0,
+    13.0,
+    0.0
+   ]
+  },
+  "S4": {
+   "parent": "Body",
+   "pivot": [
+    0.5,
+    13.0,
+    0.0
+   ]
+  },
+  "S5": {
+   "parent": "Body",
+   "pivot": [
+    2.0,
+    13.0,
+    0.0
+   ]
+  },
+  "S6": {
+   "parent": "Body",
+   "pivot": [
+    3.5,
+    13.0,
+    0.0
+   ]
+  }
+ },
+ "slots": {
+  "Night": "2B2A8C",
+  "Deep": "1A1A5E",
+  "Indigo": "4A4FE0",
+  "Belly": "8FD8FF",
+  "Pale": "E8F4FF",
+  "Orange": "FF9A4D",
+  "Sand": "FFD9A0",
+  "Teal": "3FD6C0",
+  "Green": "7BEB9A",
+  "Pink": "FF7BC8",
+  "Plum": "A24DD6",
+  "Glow": "FFF3B8",
+  "GlowB": "7CE8FF"
+ },
+ "fx": true
+}

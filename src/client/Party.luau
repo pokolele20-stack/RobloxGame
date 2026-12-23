@@ -320,6 +320,7 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		anim.road = if math.abs(px) + p.body.half + p.rig.size.Z * 0.5 * math.abs(math.sin(turn)) > Balance.TRACK_HALF - 1 then px else nil
 		local petAt = Path.frame(ahead, px, up) * CFrame.Angles(0, turn, 0)
 		if bones == 0 and p.pose then
+			p.rig.at = petAt
 			p.rig:place(petAt * p.pose)
 		else
 			Animator.step(p.rig, bones or dt, petAt, mood, v)

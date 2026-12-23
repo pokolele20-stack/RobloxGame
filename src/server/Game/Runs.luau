@@ -69,7 +69,7 @@ function Runs.isRunning(player: Player): boolean
 	if not run then
 		return false
 	end
-	local _, last = Balance.maxDistance(run.stats, MAX_RUN, run.revives)
+	local _, last = Balance.maxDistance(run.stats, MAX_RUN, run.revives, run.sim.from)
 	return Runs.now() - run.started < last + 20
 end
 -- Едет ли на самом деле: лента идёт, и тренировка вчетверо быстрее. Минута тишины это поимка, окно покупки спасения или свёрнутая игра.
@@ -181,11 +181,12 @@ local function play(player: Player, run: Run, b: buffer)
 		end
 	end
 	-- Готовую ленту можно подобрать перебором и сдать потом. Свёрнутая игра выглядит так же, поэтому это только строка в журнал.
-	if s.revives == 0 and not s.caught and now - run.started - run.time > LATE then
+	if s.revives == 0 and not s.caught and not s.done and now - run.started - run.time > LATE then
 		suspect(player, run, "late", `{math.floor(run.time)} с ленты за {math.floor(now - run.started)} с`)
 	end
 	local d, x = Tape.place(b)
-	if next(run.told) == nil and not (math.abs(d - s.d) < 1 and math.abs(x - s.x) < 1) then
+	-- После закрытых ворот сани у клиента ещё докатываются, это уже не заезд.
+	if next(run.told) == nil and not s.done and not (math.abs(d - s.d) < 1 and math.abs(x - s.x) < 1) then
 		suspect(player, run, "drift", `у клиента {d} и {x}, у сервера {s.d} и {s.x}`)
 	end
 end
@@ -209,11 +210,12 @@ local function settle(player: Player, run: Run): Net.Result
 	close(player)
 	local data = P.get(player)
 	local s = run.sim
-	local distance = math.floor(math.min(s.d, (Balance.maxDistance(run.stats, math.min(MAX_RUN, Runs.now() - run.started), run.revives))))
-	if not data or distance < SHORT then
+	local distance = math.floor(math.min(s.d, (Balance.maxDistance(run.stats, math.min(MAX_RUN, Runs.now() - run.started), run.revives, s.from))))
+	local trip = distance - math.floor(s.from) -- сколько проехано: рекорд считается от начала трассы, остальное от старта
+	if not data or trip < SHORT then
 		return Net.fail("NoRun")
 	end
-	rest[player] = run.started + run.time + OUT + (s.zone - 1) * BORDER + (s.revives + 1) * CATCH
+	rest[player] = run.started + run.time + OUT + (s.zone - s.home) * BORDER + (s.revives + 1) * CATCH
 	-- Погода та, при которой выехали: иначе финиш выгодно придержать до золотого дождя, а честный, выехав под дождём, теряет половину.
 	local sky = Weather.of(run.window)
 
@@ -248,14 +250,14 @@ local function settle(player: Player, run: Run): Net.Result
 			local _, isNew = Pets.give(player, data, species, mutation, nil, tier)
 			table.insert(caught, { s = species, m = mutation, g = tier, new = isNew })
 			Quests.report(player, "wild", 1)
-			if PetData.pets[species].rarity >= 4 or tier then
+			if PetData.pets[species].rarity >= 4 or PetData.loud(tier) then
 				Push("Announce"):FireAll({ kind = "tame", name = player.DisplayName, s = species, m = mutation, g = tier })
 			end
 		end
 	end
 	escaped[player] = if s.lost then wild[s.lost].pet else nil :: any
 	-- Событие йети: проехал 800 во время события — яйцо йети, один раз за событие.
-	if run.event > 0 and distance >= 800 and data.YetiEvent ~= run.event then
+	if run.event > 0 and trip >= 800 and data.YetiEvent ~= run.event then
 		data.YetiEvent = run.event
 		Inventory.Add(player, "egg_yeti", 1)
 		Inventory.Add(player, "tuft", 1, { force = true })
@@ -263,21 +265,21 @@ local function settle(player: Player, run: Run): Net.Result
 		Quests.report(player, "event", 1)
 	end
 
-	local _, earned = Currency.Earn(player, "Coins", (Balance.distanceCoins(distance) + s.coins * (1 + run.stats.coins)) * sky.coins / P.weather().coins, "run")
+	local _, earned = Currency.Earn(player, "Coins", (Balance.distanceCoins(distance, s.from) + s.coins * (1 + run.stats.coins)) * sky.coins / P.weather().coins, "run")
 	local best = distance > data.Best
 	data.Best = math.max(data.Best, distance)
 	data.Runs += 1
-	Leaderboard.Add(player, "Week", distance)
-	if s.caught then -- настоящий заезд кончается только поимкой: сто метров и «финиш» дела не закрывают
+	Leaderboard.Add(player, "Week", trip)
+	if s.caught or s.done then -- настоящий заезд кончается только поимкой или закрытыми воротами: сто метров и «финиш» дела не закрывают
 		Quests.report(player, "run", 1)
 	end
-	Quests.report(player, "distance", distance)
+	Quests.report(player, "distance", trip)
 	Quests.report(player, "pickup", s.coinCount)
 	Quests.report(player, "near", s.nearCount)
 	Quests.report(player, "smash", s.smashCount)
 	Quests.report(player, "combo", s.topCombo)
 	Pets.fillNests(player)
-	return Net.ok({ coins = earned, eggs = kept, lost = lost, distance = distance, best = best, wild = caught, lost_pet = escaped[player] })
+	return Net.ok({ coins = earned, eggs = kept, lost = lost, distance = distance, trip = trip, best = best, gate = if s.done then s.zone + 1 else nil, wild = caught, lost_pet = escaped[player] })
 end
 
 -- Заезд оборвался: игрок вышел или начал новый. Засчитано всё, что сервер успел проиграть; первая погоня просто начнётся заново.
@@ -289,7 +291,8 @@ function Runs.leave(player: Player)
 	active[player], P.trail[player] = nil, nil
 end
 
-local function start(player: Player): Net.Result
+-- home: из какого мира. На что не хватает «Скорости», то заменяется самым дальним по силам.
+local function start(player: Player, home: number?): Net.Result
 	Runs.leave(player)
 	local data = P.get(player)
 	if not data then
@@ -298,17 +301,19 @@ local function start(player: Player): Net.Result
 	local intro = not data.Intro
 	local stats = P.runStats(player, data)
 	local event = (Workspace:GetAttribute("YetiEvent") :: number?) or 0
+	home = if intro then 1 else math.min(home or #Zones.list, Zones.ready(data.Speed))
+	local open = P.world(data)
 	local seed = if intro then 1 else Workspace:GetAttribute("TrackSeed") :: number
 	local done = if data.Wild.Window >= P.window() then data.Wild.Got else {}
 	active[player] = {
 		seed = seed, started = math.max(Runs.now(), rest[player] or 0), stats = stats, intro = intro,
 		event = if event > os.time() then event else 0, freeUsed = false, revives = 0, window = P.window(),
-		sim = Sim.new(seed, stats, intro, done), gift = not (data.Settings.l_mush or data.Settings.gift),
+		sim = Sim.new(seed, stats, intro, done, home, open), gift = not (data.Settings.l_mush or data.Settings.gift),
 		next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {},
 	}
 	P.trail[player] = P.window()
 	player:SetAttribute("Running", true)
-	return Net.ok({ seed = seed, stats = stats, intro = intro, done = done })
+	return Net.ok({ seed = seed, stats = stats, intro = intro, done = done, home = home, open = open })
 end
 
 -- Конец заезда: последний кусок ленты и его номер.
@@ -355,7 +360,7 @@ function Runs.Init()
 			end
 		end
 	end)
-	Net.Handle("Run.Start", { rate = { burst = 3, perSecond = 0.5 }, args = {}, handler = start })
+	Net.Handle("Run.Start", { rate = { burst = 3, perSecond = 0.5 }, args = { T.optional(T.integer(1, #Zones.list)) }, handler = start })
 	-- Лента идёт кусками раз в секунду.
 	Net.Listen("Run.Tape", {
 		rate = { burst = HOLD, perSecond = 3 },

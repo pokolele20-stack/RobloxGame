@@ -11,6 +11,7 @@ local Balance = require(Shared.Balance)
 local Products = require(Shared.Products)
 local PetData = require(Shared.PetData)
 local Weather = require(Shared.Weather)
+local Zones = require(Shared.Zones)
 local LF = ServerScriptService:WaitForChild("LihFolk")
 local PlayerData = require(LF.PlayerData)
 local Inventory = require(LF.Inventory)
@@ -23,6 +24,7 @@ local Push = require(script.Parent.Push)
 export type PetRow = { s: string, m: string, x: number, t: number?, b: number?, g: string? } -- вид, окрас, опыт, окно последней тренировки, рекорд тяги, ступень
 export type Data = {
 	Speed: number, Best: number, Tread: number, Up: { [string]: number }, Rebirths: number,
+	World: number, -- последний открытый мир. Перерождение его не закрывает
 	Pets: { [string]: PetRow }, Team: { string }, Index: { [string]: boolean },
 	Nests: { { egg: string, at: number } }, Boosts: { [string]: number }, LastSeen: number,
 	Quests: { Day: number, List: { { id: string, goal: number, have: number, claimed: boolean } } },
@@ -52,7 +54,7 @@ local SETTINGS = { "music", "sound", "ru", "l_steer", "l_jump", "l_mush", "l_rol
 function P.default(): Data
 	-- Первый зверь выдаётся в P.starter: всё, что лежит здесь, дописывается в каждое сохранение при каждом входе.
 	return {
-		Speed = 0, Best = 0, Tread = 1, Up = {}, Rebirths = 0,
+		Speed = 0, Best = 0, Tread = 1, Up = {}, Rebirths = 0, World = 1,
 		Pets = {}, Team = {}, Index = {},
 		Sleds = { sled_start = true }, Sled = "sled_start", Pity = { 0, 0, 0 }, Journey = { Step = 1, Have = 0 }, Album = 0,
 		Wild = { Window = 0, Got = {} }, Trade = { Window = 0, Sold = {} },
@@ -76,6 +78,12 @@ function P.window(): number
 end
 function P.weather(): Weather.Weather
 	return Weather.of(P.window())
+end
+
+-- До какого мира открыты ворота: хватило «Скорости» или когда-то уже доезжал.
+function P.world(data: Data): number
+	data.World = math.max(data.World, Zones.ready(data.Speed), Zones.indexAt(data.Best))
+	return data.World
 end
 
 -- Множители ------------------------------------------------------------------
@@ -267,7 +275,7 @@ end
 function P.view(player: Player, data: Data): any
 	local profile = PlayerData.Get(player)
 	return {
-		speed = data.Speed, rate = P.rate(player, data), best = data.Best, tread = data.Tread, up = data.Up,
+		speed = data.Speed, rate = P.rate(player, data), best = data.Best, world = P.world(data), tread = data.Tread, up = data.Up,
 		rebirths = data.Rebirths, pets = data.Pets, team = P.teamUids(player, data), slots = P.teamSlots(player, data),
 		index = data.Index, nests = data.Nests, nestSlots = P.nestSlots(player), boosts = data.Boosts,
 		quests = data.Quests.List, intro = data.Intro, runs = data.Runs, hatched = data.Hatched,

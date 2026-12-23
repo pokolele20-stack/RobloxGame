@@ -54,7 +54,7 @@ local function sit()
 end
 local function emitters(f)
 	for _, e in WS:GetDescendants() do
-		if e:IsA("ParticleEmitter") and e.Enabled and e.Rate > 0 and e.Parent:IsA("BasePart") and not (World.indoors and string.find(e.Texture, "rbxassetid")) then
+		if e:IsA("ParticleEmitter") and e.Enabled and e.Rate > 0 and e.Parent:IsA("BasePart") and not ((World.indoors or _G.Soft) and string.find(e.Texture, "rbxassetid")) then
 			local id = emId[e]
 			local p = e.Parent
 			if not id then
@@ -78,9 +78,11 @@ local function snap(what)
 	if _G.Mark then _G.Mark(f, partId) end -- пометки для замера вида (check)
 	local seen = {}
 	-- Сцена вылупления: нарисованный мир, лучи и мягкие частицы. Номер частицам нужен, чтобы облако не мигало от кадра к кадру.
-	if World.indoors then
-		f.x, f.dim = {}, r3(World.gloom)
-		for _, p in WS:GetDescendants() do
+	if World.indoors or _G.Soft then -- _G.Soft: мягкие частицы и лучи записать и под открытым небом (сияния)
+		f.x, f.dim = {}, if World.indoors then r3(World.gloom) else 0
+		local all = WS:GetDescendants()
+		if _G.Soft then all = {} for _, core in mod("Rig").root:GetChildren() do if core.Name == "Aura" then for _, p in core:GetDescendants() do table.insert(all, p) end end end end
+		for _, p in all do
 			local n = #f.x
 			if dumpArt(p, f.x) and #f.x > n and p:IsA("ParticleEmitter") then
 				if not emId[p] then nextId += 1 emId[p] = nextId end
@@ -99,9 +101,12 @@ local function snap(what)
 			local flat = {}
 			for name, w in row[2] do flat[name] = w end
 			f.mv[#f.mv + 1] = { id, flat, row[7], r3(row[3]) } -- row[7]: какие части светятся, глаза закрываются и открываются
-		elseif p:IsA("BasePart") and p.ClassName ~= "Terrain" and p.Transparency < 1 and (p.Position - cam.CFrame.Position).Magnitude < 1300 then
+		elseif p:IsA("BasePart") and p.ClassName ~= "Terrain" and p.Transparency < 1 and (p.Position - cam.CFrame.Position).Magnitude < (_G.Near or 1300) then
 			local up = p:FindFirstAncestorWhichIsA("Model")
 			if up and up:GetAttribute("Skin") then continue end
+			-- Долго стоявшее на месте при записи сияний проверяю раз в 15 кадров: иначе облаку не хватает времени.
+			local old = partWas[p]
+			if _G.Soft and old and (old.same or 0) > 3 and (#tape + (partId[p] or 0)) % 15 ~= 0 then seen[p] = true continue end
 			local x = { p.CFrame:GetComponents() }
 			for i = 1, 3 do x[i] = r3(x[i]) end for i = 4, 12 do x[i] = math.floor(x[i] * 1000 + 0.5) / 1000 end
 			local kind = p.Name == "Head" and p.Parent:FindFirstChildOfClass("Humanoid") and "h" or p:IsA("MeshPart") and ("m:" .. p.Parent.Name .. "/" .. p.Name) or p:IsA("WedgePart") and "w" or p:IsA("CornerWedgePart") and "k" or (p:IsA("Part") and p.Shape == Enum.PartType.Cylinder) and "c" or (p:FindFirstChildOfClass("SpecialMesh") or p:IsA("Part") and p.Shape == Enum.PartType.Ball) and "o" or "b"
@@ -114,9 +119,9 @@ local function snap(what)
 				f.ad[#f.ad + 1] = { id, kind, x, { r3(p.Size.X), r3(p.Size.Y), r3(p.Size.Z) }, p.Color:ToHex(), r3(math.max(p.Transparency, p.LocalTransparencyModifier)), p.Material == Enum.Material.Neon and 1 or 0 }
 				partWas[p] = { look = look, pos = pos }
 			elseif partWas[p].pos ~= pos then
-				partWas[p].pos = pos
+				partWas[p].pos, partWas[p].same = pos, 0
 				f.mv[#f.mv + 1] = { id, x }
-			end
+			else partWas[p].same = (partWas[p].same or 0) + 1 end
 		end
 	end
 	for p, id in partId do if not seen[p] then f.rm[#f.rm + 1] = id partId[p] = nil partWas[p] = nil end end

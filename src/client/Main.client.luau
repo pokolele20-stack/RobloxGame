@@ -13,6 +13,7 @@ local Products = require(Shared:WaitForChild("Products"))
 local Weather = require(Shared:WaitForChild("Weather"))
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"))
 local Loading = require(ReplicatedFirst:WaitForChild("First"):WaitForChild("Loading"))
+local Aura = require(script.Parent.Aura)
 local HatchWorld = require(script.Parent.HatchWorld)
 local Env = require(script.Parent.Env)
 local State = require(script.Parent.State)
@@ -75,7 +76,7 @@ local function begin(r: any, crew: any)
 				Windows.close()
 				Hud.closeResult()
 				Camp.far(false)
-				RunView.begin(false, r.data.seed, r.data.stats, r.data.done)
+				RunView.begin(false, r.data.seed, r.data.stats, r.data.done, nil, r.data.home, r.data.open)
 			end)
 		else
 			Camp.far(false)
@@ -86,12 +87,13 @@ local function begin(r: any, crew: any)
 		Hud.toast(L.t("failed"))
 	end
 end
-local function startRun()
+-- world: из какого мира. Без него сервер берёт самый дальний, на который хватает «Скорости».
+local function startRun(world: number?)
 	if starting or Hud.training or RunView.active or Film.active or World.indoors then
 		return
 	end
 	starting = true
-	local r = Net.Request("Run.Start")
+	local r = Net.Request("Run.Start", world)
 	while World.indoors do
 		task.wait() -- яйцо открыли перед самым стартом: сначала досмотреть
 	end
@@ -204,6 +206,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 		Hud.campUpdate(dt)
 		Windows.update()
 	end
+	Aura.update(dt)
 	Rig.flush()
 	slowTick -= dt
 	if slowTick <= 0 then

@@ -23,7 +23,7 @@ end
 
 -- Скорость хранителя на расстоянии d: { расстояние, скорость }, между точками прямая.
 -- Подобрана так, чтобы каждый следующий мир требовал примерно в 20 раз больше накопленной «Скорости».
-local PACE = { { 0, 58 }, { 2000, 97 }, { 5000, 127 }, { 9000, 150 }, { 13500, 176 }, { 18500, 209 }, { 24000, 247 }, { 30000, 286 }, { 60000, 460 } }
+local PACE = { { 0, 58 }, { 2000, 90 }, { 5000, 108 }, { 11500, 140 }, { 19500, 167 }, { 29000, 194 }, { 40000, 223 }, { 52000, 252 }, { 65500, 282 }, { 120000, 405 } }
 function B.yetiPace(d: number): number
 	for i = 2, #PACE do
 		local a, b = PACE[i - 1], PACE[i]
@@ -32,6 +32,17 @@ function B.yetiPace(d: number): number
 		end
 	end
 	return 0
+end
+
+-- Откуда начинается заезд из мира home: сразу за его воротами.
+function B.startAt(home: number): number
+	return if home > 1 then Zones.list[home].start + 62 else 0
+end
+-- Скорость хранителя в заезде. В дальнем мире он бежит ещё спросонья и разгоняется до своей скорости за WARM секунд:
+-- иначе ловил бы сани, едва те тронулись.
+local WAKE, WARM = 0.74, 60
+function B.chasePace(d: number, t: number, from: number): number
+	return B.yetiPace(d) * (if from > 0 then math.min(1, t / 3) * math.min(1, WAKE + (1 - WAKE) * t / WARM) else 1)
 end
 
 -- Дорожки: множитель тренировки и цена.
@@ -146,15 +157,12 @@ function B.trainRate(teamPower: number, treadmill: number, rebirths: number): nu
 	return teamPower * B.treadmills[treadmill].mult * B.rebirthMult(rebirths)
 end
 
--- Монеты за путь от 0 до d (без множителей).
-function B.distanceCoins(d: number): number
-	local total = 0
+-- Монеты за путь от from до d (без множителей).
+function B.distanceCoins(d: number, from: number?): number
+	local total, start = 0, from or 0
 	for i, z in Zones.list do
 		local stop = if Zones.list[i + 1] then Zones.list[i + 1].start else math.huge
-		if d <= z.start then
-			break
-		end
-		total += (math.min(d, stop) - z.start) / 25 * z.coin
+		total += math.max(0, math.min(d, stop) - math.max(start, z.start)) / 25 * z.coin
 	end
 	return math.floor(total)
 end
@@ -188,15 +196,24 @@ function B.perks(stats: RunStats, team: { any })
 	end
 end
 
+-- Столько секунд после границы мира хранитель не ловит (Sim).
+B.SAFE = 4
+
 -- Наибольшее честное расстояние за t секунд (для проверки на сервере): сани всё время на рывке,
 -- хранитель догоняет их по тем же правилам, что в Sim. Второе число: на какой секунде он их поймает.
-function B.maxDistance(stats: RunStats, t: number, revives: number): (number, number)
+function B.maxDistance(stats: RunStats, t: number, revives: number, from: number?): (number, number)
 	local step, v = 0.1, stats.cruise * 1.5
-	local d, lead, ghost, left = 0, B.LEAD_START, 0, revives
+	local start = from or 0
+	local d, lead, ghost, left = start, B.LEAD_START, 0, revives
+	local zone = Zones.indexAt(start)
 	for now = step, t, step do
 		d += v * step
 		ghost -= step
-		lead = math.min(B.LEAD_MAX, lead + (v - B.yetiPace(d)) * step)
+		if Zones.list[zone + 1] and d >= Zones.list[zone + 1].start then
+			zone += 1
+			ghost = math.max(ghost, B.SAFE)
+		end
+		lead = math.min(B.LEAD_MAX, lead + (v - B.chasePace(d, now, start)) * step)
 		if lead <= 0 and ghost <= 0 then
 			if left == 0 then
 				return d + 60, now
