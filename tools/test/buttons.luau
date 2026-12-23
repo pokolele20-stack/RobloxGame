@@ -975,6 +975,10 @@ local function open(tab)
 	if title() == want then
 		return
 	end
+	local news = C.gui.Guide:FindFirstChild("Close", true)
+	if news then
+		press(news) -- карточка о новом выходит по часам и могла попасть на это место
+	end
 	for _, sign in Hud.SIGNS do
 		if table.find(sign.tabs, tab) then
 			if not tabButton(want) then
@@ -1919,9 +1923,9 @@ end
 ---------------------------------------------------------------------------
 local K = Enum.KeyCode
 -- Ждёт, пока хранитель выйдет и сани поедут под управлением. Препятствия дальше не страшны.
-local function driving(name)
+local function driving(name, wait)
 	C.speed = 3 -- выход хранителя каждый раз смотреть незачем, а задача в облаке живёт не дольше пяти минут
-	check(name .. ": сани едут", till(function() return RunView.active and C.sim and C.sim.t > 0.05 and not C.sim.caught end, 6))
+	check(name .. ": сани едут", till(function() return RunView.active and C.sim and C.sim.t > 0.05 and not C.sim.caught end, wait or 6))
 	C.speed = 1
 	bend(function(s) s.ghost = 1e9 end)
 end
@@ -2499,7 +2503,7 @@ local function slow()
 	sync()
 	local b = catch()
 	twice("вырваться даром", b, "Run.FreeRevive")
-	driving("после спасения на медленной сети")
+	driving("после спасения на медленной сети", 10) -- Бо отбивает 6,6 с, да ещё ответ в пути
 	b = catch()
 	twice("сдаться", find(L.t("give_up"), C.gui.Over), "Run.Finish")
 	till(function() return find(L.t("again"), C.gui.Over) end, 4)
