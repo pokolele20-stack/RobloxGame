@@ -46,4 +46,20 @@ do
 	for _, rig in rigs do rig:destroy() end
 	Aura.update(0)
 end
+-- Качка: зверь стоит и дышит, на сколько десятых своего роста ходит тело и точки, за которые держится летающее сияние.
+for _, tier in { "haunted", "cosmic", "shadow", "eternal" } do
+	local rig = Party.petRig("sun_lion", "normal", 11, nil, tier)
+	WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(0, 12, 30), Vector3.new(0, 5, 0))
+	local a = Aura.list[#Aura.list]
+	local lo, hi = {}, {}
+	for f = 1, 900 do
+		Animator.step(rig, 1 / 60, CFrame.new(), "idle", 0)
+		Aura.update(1 / 60)
+		Rig2.flush()
+		if f > 300 then for i, v in { rig.nodes[1].world.Position.Y / a.s, a.mid.Y, a.tall, a.head } do lo[i], hi[i] = math.min(lo[i] or v, v), math.max(hi[i] or v, v) end end
+	end
+	table.insert(said, string.format("качка %s за 10 с покоя: тело %.3f, середина сияния %.3f, верх спины %.3f, темя %.3f", tier, hi[1] - lo[1], hi[2] - lo[2], hi[3] - lo[3], hi[4] - lo[4]))
+	rig:destroy()
+	Aura.update(0)
+end
 error("\n" .. table.concat(said, "\n"))

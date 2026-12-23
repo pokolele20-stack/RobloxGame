@@ -25,7 +25,7 @@ type Aura = {
 	w: number, l: number, -- половина ширины и длины тела
 	t: number, dt: number, tick: number, seed: number, rnd: Random,
 	ground: CFrame, back: CFrame, mid: Vector3, go: number, speed: number, up: number, turn: number,
-	step: (any) -> (), x: any, wait: number, tall: number, ridge: number?, head: number,
+	step: (any) -> (), x: any, wait: number, tall: number, ridge: number?, crest: number?, head: number,
 	view: number, -- поворот от зверя к камере, сглаженный
 }
 
@@ -103,42 +103,94 @@ end
 
 -- ---------- мифический ----------
 
--- Две шёлковые ленты растут с плеч, поднимаются дугой над спиной и текут назад. Волна бежит от плеча к кисти, лента при этом поворачивается то лицом, то изнанкой.
-local function silk(a: Aura)
-	local P = {}
-	local line = Crest[a.rig.id]
-	dust(a, 1, { tex = "star", colors = { "FFFFFF", "FFB3F5" }, size = 0.075, rate = 6, life = 1.2, speed = 0.03, up = -0.05, glow = 0.7, spin = 30 })
+-- Рой бабочек: каждая летит куда хочет, садится на спину, складывает крылья и снова взлетает. На бегу летят рядом стайкой.
+local function flies(a: Aura)
+	a.x = {}
+	for i = 1, 7 do
+		a.x[i] = { p = V3((if i % 2 == 0 then 1 else -1) * (a.w + 2 + i * 0.4), 4 + i * 0.8, (i - 4) * 0.35 * a.l), v = Vector3.zero, left = i * 0.35, ph = i * 1.3, yaw = i * 0.9, open = 0, seat = nil, name = "F" .. i }
+	end
+	dust(a, 1, { tex = "star", colors = { "FFFFFF", "FF8CF0", "C24DFF" }, size = 0.07, rate = 7, life = 1.1, speed = 0.03, up = -0.12, glow = 0.7, spin = 60 })
+	dust(a, 2, { tex = "star", colors = { "FFFFFF", "FF8CF0", "C24DFF" }, size = 0.07, rate = 7, life = 1.1, speed = 0.03, up = -0.12, glow = 0.7, spin = 60 })
 	a.step = function()
-		local t, go = a.t, a.go
-		local root = (spot(a, line[3]) + spot(a, line[4])) / 2
-		for k = 1, 2 do
-			local side = if k == 1 then 1 else -1
-			local name = if k == 1 then "A" else "B"
-			local lag = if k == 1 then 0 else 1.9
-			local w = a.w
-			-- Опорные точки покоя и бега, между ними по go.
-			local c0 = root + V3(side * w * 0.5, -0.5, 0)
-			local c1 = c0 + V3(side * (1.5 + w * 0.3), 3.6 + 0.5 * sin(t * 0.8 + lag), -0.8):Lerp(V3(side * 1.4, 1.4, 1.5), go)
-			local c2 = c0 + V3(side * (2.6 + w * 0.6), 5.2 + 0.7 * sin(t * 0.7 + lag + 1), 4.2):Lerp(V3(side * 2.3, 1.9, 6), go)
-			local c3 = c0 + V3(side * (1.4 + w * 0.6), 0.6 + 0.8 * sin(t * 0.9 + lag + 2), 8.2):Lerp(V3(side * 1.8, 1.0, 11), go)
-			local c4 = c0 + V3(side * (3.0 + w * 0.6), 1.6 + 1.1 * sin(t * 1.0 + lag + 3), 11.5):Lerp(V3(side * 2.6 - a.turn * 3, 1.6, 15.5), go)
-			local rate, size = 2.3 + 7 * go, 1 - 0.35 * go
-			for i = 0, 11 do
-				local u = i / 11
-				local v = 1 - u
-				local p = c0 * (v * v * v * v) + c1 * (4 * v * v * v * u) + c2 * (6 * v * v * u * u) + c3 * (4 * v * u * u * u) + c4 * (u * u * u * u)
-				local swell = size * min(1, u * 2.2)
-				P[i] = p + V3(sin(u * 5.2 - t * rate * 0.8 + lag) * 0.75, sin(u * 6.5 - t * rate + lag * 1.4) * 0.95, 0) * swell
-			end
-			for i = 0, 11 do
-				local along = P[min(11, i + 1)] - P[max(0, i - 1)]
-				local twist = side * (0.35 + 0.95 * sin(i * 0.33 - t * (0.9 + 1.6 * go) + lag))
-				put(a, 1, name .. (i + 1), trail(P[i], along, UP) * ANG(0, 0, twist))
-			end
-			if k == 1 then
-				dot(a, 1, P[11])
-			end
+		local dt, r, go = a.dt, a.rnd, a.go
+		local line = Crest[a.rig.id]
+		local seated = 0
+		for _, f in a.x do
+			seated += if f.seat then 1 else 0
 		end
+		for i, f in a.x do
+			f.left -= dt
+			if f.seat and go > 0.25 then
+				f.seat, f.left = nil, 0
+			end
+			if f.left <= 0 then
+				if not f.seat and go < 0.15 and seated < 3 and r:NextNumber() < 0.6 then
+					local k = r:NextInteger(3, 8)
+					local free = true
+					for _, o in a.x do
+						free = free and not (o.seat and abs(o.seat - k) < 2)
+					end
+					if free then
+						f.seat, f.left, f.turn = k, 3.5 + r:NextNumber() * 3, r:NextNumber(-0.9, 0.9)
+						seated += 1
+					end
+				elseif f.seat then
+					f.seat = nil
+					seated -= 1
+				end
+				if not f.seat then
+					local side = if r:NextNumber() < 0.75 then math.sign(f.p.X) else -math.sign(f.p.X)
+					f.goal = V3(side * (a.w + 2.2 + r:NextNumber() * 2.8), 2.8 + r:NextNumber() * (a.tall - 0.5), r:NextNumber(-0.3, 0.95) * a.l + go * a.l * 0.4)
+					f.left = 0.8 + r:NextNumber() * 1.3
+				end
+			end
+			local goal = f.goal or f.p
+			local perch = f.seat and spot(a, line[f.seat])
+			if perch then
+				goal = perch + V3(0, 0.12, 0)
+			else
+				-- Через тело не летит: огибает сверху.
+				if abs(f.p.X) < a.w + 0.8 and abs(f.p.Z) < a.l and f.p.Y < a.tall + 1.2 then
+					goal = V3(goal.X, a.tall + 3, goal.Z)
+				end
+				-- Морду не закрывает: от головы относит назад.
+				local face = f.p - V3(0, a.head - 1.5, -a.l * 0.8)
+				if face.Magnitude < 4 then
+					goal += V3(math.sign(f.p.X) * 0.6, 0.5, 1.4) * (4 - face.Magnitude)
+				end
+				for _, o in a.x do
+					local d = f.p - o.p
+					if o ~= f and d.Magnitude < 3 then
+						goal += d * (3 - d.Magnitude)
+					end
+				end
+				goal += V3(sin(a.t * 2.1 + i * 2) * 0.7, sin(a.t * 3.3 + i) * 0.8, cos(a.t * 1.7 + i * 3) * 0.7)
+			end
+			local gap = goal - f.p
+			local near = perch and gap.Magnitude < 0.45
+			if near then
+				f.p, f.v = f.p + gap * (1 - exp(-dt * 14)), Vector3.zero
+			else
+				f.v += (gap * (if perch then 10 else 7) - f.v * (if perch then 5 else 3.2)) * dt
+				f.v = if f.v.Magnitude > 13 then f.v.Unit * 13 else f.v
+				f.p += f.v * dt
+			end
+			f.open += ((if near then 1 else 0) - f.open) * (1 - exp(-dt * 7))
+			-- Взмах сильнее на подъёме, на спуске парит.
+			f.ph += dt * (15 + clamp(f.v.Y, -4, 6) * 0.9 + go * 5)
+			local beat = sin(f.ph)
+			local fly = 0.3 + (0.95 - 0.35 * clamp(-f.v.Y / 5, 0, 1)) * beat
+			local rest = 0.85 + 0.5 * sin(a.t * 1.7 + i * 2.2) * abs(sin(a.t * 0.6 + i))
+			local wing = fly + (rest - fly) * f.open
+			local flat = V3(f.v.X, 0, f.v.Z)
+			local want = if near then f.turn elseif go > 0.3 then -f.v.X * 0.07 elseif flat.Magnitude > 0.6 then math.atan2(-flat.X, -flat.Z) else f.yaw
+			f.yaw += ((want - f.yaw + pi) % (2 * pi) - pi) * (1 - exp(-dt * 6))
+			put(a, 1, f.name, CF(f.p + V3(0, (1 - f.open) * beat * -0.16, 0)) * ANG(0, f.yaw, 0) * ANG((1 - f.open) * (0.5 - 0.25 * go), 0, clamp(-f.v.X * 0.03, -0.4, 0.4)))
+			turn(a, 1, f.name .. "A", ANG(0, 0, wing))
+			turn(a, 1, f.name .. "B", ANG(0, 0, -wing))
+		end
+		dot(a, 1, a.x[1].p)
+		dot(a, 2, a.x[3].p)
 	end
 end
 
@@ -291,37 +343,45 @@ end
 
 -- ---------- вечный ----------
 
--- Семь хвостов кицунэ раскрыты веером за спиной. У каждого своя волна, время от времени веер раскрывается шире и по нему проходит дрожь. На бегу хвосты ложатся назад.
-local function tails(a: Aura)
+-- Корона из семи призм парит над головой, с плеч течёт радуга из семи полос. Призмы стоят порознь, раз в несколько секунд по ним пробегает оборот.
+local function crown(a: Aura)
 	local line = Crest[a.rig.id]
-	a.x = { sway = 0, swayV = 0 }
-	dust(a, 1, { tex = "star", colors = { "FFFFFF", "FFB0E0", "A0F0FF" }, size = 0.1, rate = 9, life = 1.5, speed = 0.06, up = 0.08, glow = 0.9 })
-	a.core.Size = V3(9, 6, 2) * a.s
+	local P = {}
+	dust(a, 1, { tex = "star", colors = { "FFFFFF", "FFB0E0", "A0F0FF" }, size = 0.1, rate = 8, life = 1.4, speed = 0.05, up = 0.05, glow = 0.9 })
+	dust(a, 2, { tex = "shard", colors = { "FF8CC8", "FFE06B", "6BE8FF" }, size = 0.06, rate = 9, life = 1.5, speed = 0.08, up = -0.05, glow = 0.6, spin = 120 })
 	a.step = function()
 		local t, go, x = a.t, a.go, a.x
-		-- Поворот зверя заносит хвосты в сторону пружиной.
-		x.swayV += ((a.turn * 0.5 - x.sway) * 50 - x.swayV * 6) * a.dt
-		x.sway += x.swayV * a.dt
-		local root = spot(a, line.tail)
-		local show = ease((t % 6.2 - 3) / 0.6) * (1 - ease((t % 6.2 - 4.8) / 1.0)) * (1 - go)
+		local head = spot(a, line.head)
+		x.head = if x.head then x.head:Lerp(head, 1 - exp(-a.dt * (1.2 + 5 * go))) else head
+		local top = V3(x.head.X, a.head + 1.4, x.head.Z + 0.4 + 0.5 * go) -- высота от сглаженного темени: на вдохи и кивки корона не отвечает
+		local face = ANG(0, a.view + 0.25 * sin(t * 0.5), 0) -- тиара открыта к игроку: видны все семь
 		for i = 1, 7 do
-			local n = i - 4
-			local seed = i * 1.31
-			local fan = n * (0.31 + 0.07 * show - 0.13 * go)
-			local rise = (1.02 - 0.05 * abs(n)) * (1 - go) + (0.42 + 0.07 * (3 - abs(n))) * go
-			local rate = 1.7 + 6.3 * go
-			local roll = CFrame.fromAxisAngle(Vector3.zAxis, -fan * 1.12 + x.sway * 0.4)
-			put(a, 1, `T{i}a`, CF(root + V3(n * 0.16, 0.15, -0.35 + 0.06 * abs(n))) * roll * ANG(-(rise + 0.06 * sin(t * rate * 0.6 + seed)), 0.1 * sin(t * rate * 0.5 + seed * 2), 0))
-			for j, q in { "b", "c", "d", "e" } do
-				local late = j * 0.75
-				local curl = ({ -0.12, 0.1, 0.2, 0.26 })[j] * (1 - 0.75 * go)
-				local shiver = show * 0.09 * sin(t * 19 - i * 0.9 - late)
-				local lift = (0.1 + 0.05 * go) * sin(t * rate - late + seed)
-				local side = (0.13 + 0.05 * go) * sin(t * rate * 0.77 - late + seed * 1.7) + shiver + x.sway * 0.12
-				turn(a, 1, `T{i}{q}`, ANG(curl + lift, side, 0))
-			end
+			local q = (i - 4) * 0.5
+			local tip = face * V3(sin(q), 0, -cos(q))
+			local chime = ease(((t % 3.6) - 0.09 * i) / 0.75)
+			local p = top + V3(tip.X * 2.1, 0.2 * sin(t * 1.6 + i * 0.95) + 0.35 * sin(chime * pi) + 0.32 * abs(q), tip.Z * 2.1 + 0.6 + 0.5 * go * abs(q))
+			put(a, 1, "K" .. i, grow(p, UP + tip * 0.3 + V3(0, 0, 0.35 * go)) * ANG(0, i + chime * pi * 2, 0))
 		end
+		-- Радуга: дугой со спины на землю позади, на бегу летит следом коротким гребнем: дальше своего места в упряжке не тянется.
+		local root = spot(a, line[4]) + V3(0, 0.1, 0)
+		local far = a.l + 5.5
+		local c1 = root + V3(0, 3.4, 1.5):Lerp(V3(0, 2.6, 2), go)
+		local c2 = root + V3(1.5 * sin(t * 0.6), 4.2, 7):Lerp(V3(-a.turn * 1.2, 3.6, 5.2), go)
+		local c3 = V3(2.2 * sin(t * 0.5 + 1), 0.5, root.Z + far + 3.4):Lerp(root + V3(-a.turn * 2.5, 2.4, 9), go)
+		for i = 0, 11 do
+			local u = i / 11
+			local v = 1 - u
+			local wave = min(1, u * 2) * (0.38 + 0.25 * go)
+			P[i] = root * (v * v * v) + c1 * (3 * v * v * u) + c2 * (3 * v * u * u) + c3 * (u * u * u) + V3(sin(u * 5 - t * (1.7 + 5 * go)) * wave * 1.3, sin(u * 6.5 - t * (2.1 + 6 * go)) * wave, 0)
+		end
+		for i = 0, 11 do
+			local along = P[min(11, i + 1)] - P[max(0, i - 1)]
+			put(a, 1, "N" .. (i + 1), trail(P[i], along, UP) * ANG(0, 0, 0.34 * sin(i * 0.42 - t * (1.2 + 3 * go))))
+		end
+		dot(a, 1, top + V3(0, 1, 0))
+		dot(a, 2, P[8])
 	end
+	a.x = {}
 end
 
 -- ---------- удачливый ----------
@@ -550,13 +610,13 @@ end
 -- Ступень: как двигать, затем модели и во сколько раз они крупнее, чем вылеплены.
 local KIND: { [string]: { any } } = {
 	lucky = { clover, "aura_clover", 1.6 },
-	mythic = { silk, "aura_silk", 1.25 },
+	mythic = { flies, "aura_flies", 1.6 },
 	haunted = { ghosts, "aura_ghosts", 1 },
 	apocalyptic = { mane, "aura_mane", 1.05 },
 	cosmic = { whale, "aura_whale", 1.2 },
 	celestial = { wings, "aura_wings", 1.1 },
 	shadow = { shade, "aura_shade", 1.1 },
-	eternal = { tails, "aura_tails", 1.05 },
+	eternal = { crown, "aura_crown", 1.05 },
 }
 
 -- ---------- жизнь ----------
@@ -667,20 +727,22 @@ function Aura.update(dt: number)
 			end
 			continue
 		end
-		-- Середина зверя без качки от дыхания; прыжок в ней остаётся.
+		-- Середина зверя без качки от дыхания; прыжок в ней остаётся. Стоя дышат медленно, поэтому и сглажено сильнее, чем на бегу.
+		local soft = 0.45 + 1.4 * a.go
 		local body = a.back * rig.nodes[1].world.Position / a.s - V3(0, a.up, 0)
-		a.calm = if a.calm and a.calm.X == a.calm.X then a.calm:Lerp(body, 1 - exp(-dt * 1.6)) else body
+		a.calm = if a.calm and a.calm.X == a.calm.X then a.calm:Lerp(body, 1 - exp(-dt * soft)) else body
 		a.mid = a.calm + V3(0, a.up, 0)
 		local see = a.back * eye.Position
 		local side = math.atan2(see.X, see.Z)
 		a.view += if a.view == 0 then side else ((side - a.view + pi) % (2 * pi) - pi) * (1 - exp(-dt * 2.5))
 		if close or a.tick % 3 == 0 then
-			local head = spot(a, Crest[rig.id].head).Y
+			local head = spot(a, Crest[rig.id].head).Y - a.up
 			local line = Crest[rig.id]
 			local top = max(spot(a, line[4]).Y, spot(a, line[6]).Y) + 0.8 - a.up
-			a.ridge = if a.ridge then a.ridge + (top - a.ridge) * (1 - exp(-a.wait * 2)) else top
+			a.ridge = if a.ridge then a.ridge + (top - a.ridge) * (1 - exp(-a.wait * soft)) else top
 			a.tall = a.ridge + a.up -- чуть выше спины, дыхание сглажено
-			a.head = if a.head and a.head == a.head then a.head + (head - a.head) * (1 - exp(-a.wait * 2)) else head -- темя, сглаженное: голова кивает, а месяц и звёзды нет
+			a.crest = if a.crest then a.crest + (head - a.crest) * (1 - exp(-a.wait * (if head > a.crest then 1.5 else 0.03 + 0.6 * a.go))) else head
+			a.head = a.crest + a.up -- темя: поднимается за головой, а назад почти не опускается, поэтому на кивки луна и кит не отвечают
 			a.dt = min(a.wait, 0.1)
 			a.wait = 0
 			a.step(a)

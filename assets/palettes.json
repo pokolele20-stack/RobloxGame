@@ -11,20 +11,6 @@
 ],
 "id": 127101953892664
 },
-"aura_meteors:normal": {
-"colors": [
-"2B1512",
-"4A221B",
-"7A3A2C",
-"F02A12",
-"FF6A14",
-"FFA41F",
-"FFE04D",
-"FF7A1C",
-"FFF0A0"
-],
-"id": 89760859410184
-},
 "storm_wolf:normal": {
 "colors": [
 "34458C",
@@ -302,19 +288,6 @@
 ],
 "id": 100739500019873
 },
-"aura_lava:normal": {
-"colors": [
-"2B1512",
-"43201A",
-"6B352A",
-"F02A12",
-"FF6A14",
-"FFB52B",
-"FF5A12",
-"FFE88A"
-],
-"id": 105339847751453
-},
 "sun_lion:normal": {
 "colors": [
 "F0A03A",
@@ -446,21 +419,6 @@
 "E290F7"
 ],
 "id": 115588614643204
-},
-"aura_comets:normal": {
-"colors": [
-"FF4F6D",
-"FF9A3D",
-"FFE04A",
-"4FE38A",
-"43C8FF",
-"5B7BFF",
-"C06BFF",
-"FFFFFF",
-"FFD6F4",
-"FFFFFF"
-],
-"id": 86074697160170
 },
 "yeti_king:normal": {
 "colors": [
@@ -1212,18 +1170,6 @@
 ],
 "id": 107039126200397
 },
-"aura_veil:normal": {
-"colors": [
-"7CFFD8",
-"5CE6FF",
-"5CC8FF",
-"5A8CFF",
-"A97CFF",
-"FFF0A8",
-"C8FFF0"
-],
-"id": 107864436459876
-},
 "astral_leviathan:normal": {
 "colors": [
 "322F86",
@@ -1307,17 +1253,6 @@
 "ED78EA"
 ],
 "id": 100893156849345
-},
-"aura_gems:normal": {
-"colors": [
-"5514B8",
-"9A35F5",
-"CE86FF",
-"FF9DF0",
-"FFE3FC",
-"FF8CF0"
-],
-"id": 134268917037894
 },
 "crystal_dragon:normal": {
 "colors": [
@@ -2283,21 +2218,6 @@
 ],
 "id": 118960082788118
 },
-"aura_tails:normal": {
-"colors": [
-"FF4F6D",
-"FF9A3D",
-"FFE04A",
-"4FE38A",
-"43C8FF",
-"5B7BFF",
-"C06BFF",
-"FFFFFF",
-"FFE3F7",
-"FFFFFF"
-],
-"id": 104283095650441
-},
 "phoenix:normal": {
 "colors": [
 "C4202C",
@@ -2349,17 +2269,6 @@
 "D391F7"
 ],
 "id": 100323584721649
-},
-"aura_silk:normal": {
-"colors": [
-"FF6FE4",
-"FF9BEF",
-"8E2BF0",
-"B548FF",
-"FFE6FC",
-"FFC9F8"
-],
-"id": 97663509527556
 },
 "candy_hippocampus:normal": {
 "colors": [
@@ -2728,30 +2637,6 @@
 "B8FFF0"
 ],
 "id": 125446911828297
-},
-"aura_stars:normal": {
-"colors": [
-"FFFFFF",
-"FFF3C2",
-"FFD257",
-"7FD4FF",
-"3AA6FF",
-"FFF6CF",
-"58C4FF"
-],
-"id": 133930319111753
-},
-"aura_moon:normal": {
-"colors": [
-"FFC93C",
-"FFAE2B",
-"FFF0B0",
-"FFFFFF",
-"5CC8FF",
-"3AA6FF",
-"FFF6CF"
-],
-"id": 137360443065068
 },
 "candy_kraken:normal": {
 "colors": [
