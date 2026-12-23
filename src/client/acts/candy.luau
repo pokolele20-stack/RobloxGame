@@ -497,10 +497,10 @@ end }
 ---------------------------------------------------------------------------
 
 -- Запахло палёным. Голова у долгопята крутится, как у совы: повёл носом, обернулся назад, а там горит его хвост. Подпрыгнул, задул, гордо к зрителю, и хвост вспыхнул опять.
-E.ember_tarsier = { time = 3.35, hero = { turn = 0.3, high = 0.34, look = 0.4, see = 1.36 }, shots = {
+E.ember_tarsier = { time = 3.35, hero = { turn = 0.3, high = 0.34, look = 0.36, see = 1.36 }, shots = {
 	{ t = 0, turn = 0.1, high = 0.3, look = 0.46, see = 1.5, on = 0.6 },
-	{ t = 0.5, turn = 0.02, high = 0.36, look = 0.44, see = 1.1 },
-	{ t = 1.36, turn = 0, high = 0.38, look = 0.48, see = 1.0 },
+	{ t = 0.5, turn = 0.02, high = 0.36, look = 0.5, see = 1.24 },
+	{ t = 1.36, turn = 0, high = 0.38, look = 0.54, see = 1.2 },
 	{ t = 1.62, turn = 0.02, high = 0.32, look = 0.46, see = 1.5, on = 0.75 },
 	{ t = 2.1, turn = 0.04, high = 0.34, look = 0.5, see = 1.24 },
 	{ t = 2.8, turn = 0.1, high = 0.34, look = 0.48, see = 1.26 },
@@ -593,7 +593,7 @@ E.ember_tarsier = { time = 3.35, hero = { turn = 0.3, high = 0.34, look = 0.4, s
 end }
 
 -- Вепрь. Вылетел задом к зрителю, развернулся, роет копытом, пар из ноздрей, разгон в экран и юз: рыло в шаге от зрителя.
-E.lava_babirusa = { time = 3.45, hero = { turn = 0.44, high = 0.14, look = 0.36, see = 1.4 }, shots = {
+E.lava_babirusa = { time = 3.45, hero = { turn = 0.44, high = 0.14, look = 0.32, see = 1.4 }, shots = {
 	{ t = 0, turn = -0.15, high = 0.12, look = 0.3, see = 1.3, on = 0.4 },
 	{ t = 0.6, turn = -0.12, high = 0.08, look = 0.32, see = 1.05, on = 0.9 },
 	{ t = 1.1, turn = 0.42, high = 0.12, look = 0.36, see = 1.0, on = 1 },
