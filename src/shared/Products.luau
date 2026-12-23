@@ -4,9 +4,9 @@
 local Products = {}
 
 Products.passes = {
-	SpeedX2 = { id = 0, price = 299, order = 1, en = "Double training", ru = "2x тренировка", den = "Everyone on the treadmill gets twice as much out of it.", dru = "Питомцы качаются вдвое быстрее. Навсегда." },
-	CoinsX2 = { id = 0, price = 249, order = 2, en = "Double coins", ru = "2x монеты", den = "Every run pays twice.", dru = "Вдвое больше монет за каждый заезд." },
-	PackLeader = { id = 0, price = 349, order = 3, en = "Two more in the harness", ru = "+2 места в упряжке", den = "Room for two extra pets up front.", dru = "Ещё два питомца тянут твои сани." },
+	SpeedX2 = { id = 2129217666, price = 299, order = 1, en = "Double training", ru = "2x тренировка", den = "Everyone on the treadmill gets twice as much out of it.", dru = "Питомцы качаются вдвое быстрее. Навсегда." },
+	CoinsX2 = { id = 2132671351, price = 249, order = 2, en = "Double coins", ru = "2x монеты", den = "Every run pays twice.", dru = "Вдвое больше монет за каждый заезд." },
+	PackLeader = { id = 2130421613, price = 349, order = 3, en = "Two more in the harness", ru = "+2 места в упряжке", den = "Room for two extra pets up front.", dru = "Ещё два питомца тянут твои сани." },
 	Vip = { id = 0, price = 399, order = 4, en = "Regular", ru = "Завсегдатай", den = "20% more training and coins, and one free getaway per run.", dru = "+20% ко всему и бесплатное спасение в заезде." },
 	Nests = { id = 0, price = 199, order = 5, en = "Three more nests", ru = "+3 гнезда", den = "Keep six eggs warm at once.", dru = "Высиживай 6 яиц сразу." },
 	Magnet = { id = 0, price = 99, order = 6, en = "Big magnet", ru = "Супермагнит", den = "Pulls in coins from half the trail.", dru = "Монеты летят к тебе с половины трассы." },

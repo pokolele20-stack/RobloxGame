@@ -136,10 +136,10 @@ local function fresh(id: string): boolean
 	return not known[id] and not (State.data and State.data.settings["l_" .. id])
 end
 
--- Сани уже не заденут ни один камень этого ряда.
-local function clear(s: Sim.State, item: Track.Item): boolean
+-- Пройдут ли сани мимо всех камней этого ряда, если поедут по x.
+local function clear(s: Sim.State, item: Track.Item, x: number): boolean
 	for _, other in Sim.chunk(s, math.floor(item.d / Track.CHUNK)) do
-		if other.kind == "block" and math.abs(other.d - item.d) < 6 and math.abs(other.x - s.x) < other.r + 3.4 then
+		if other.kind == "block" and math.abs(other.d - item.d) < 6 and math.abs(other.x - x) < other.r + 2.4 then
 			return false
 		end
 	end
@@ -163,12 +163,15 @@ local function look(s: Sim.State)
 				continue
 			end
 			if item.kind == "block" then
-				local row = 0
-				for _, other in items do
-					row += if other.kind == "block" and math.abs(other.d - item.d) < 6 then 1 else 0
+				if far > DO.steer.from then
+					continue
 				end
-				local id = if row < 3 then "steer" elseif fresh("jump") then "jump" else "mush"
-				if fresh(id) and far < DO[id].from and far > DO[id].wait and (row >= 3 or math.abs(item.x - s.x) < item.r + 5) then
+				local way = false -- есть ли в ряду проезд
+				for x = -20, 20 do
+					way = way or clear(s, item, x)
+				end
+				local id = if way then "steer" elseif fresh("jump") then "jump" else "mush"
+				if fresh(id) and far < DO[id].from and far > DO[id].wait and math.abs(item.x - s.x) < item.r + 5 then
 					if id == "mush" then
 						s.energy = 1
 					end
@@ -199,7 +202,7 @@ function Lessons.update(real: number, s: Sim.State, input: Sim.Input): number
 		local need = DO[l.id]
 		if need then
 			local item = l.item :: Track.Item
-			local acted = if l.id == "steer" then clear(s, item) elseif l.id == "jump" then s.air else s.nitro > 0
+			local acted = if l.id == "steer" then clear(s, item, s.x) elseif l.id == "jump" then s.air else s.nitro > 0
 			want = if far > need.wait then 0.16 else 0.02
 			if l.id == "steer" and math.abs(input.steer) > 0.2 then
 				want = 0.6

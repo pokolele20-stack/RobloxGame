@@ -191,10 +191,11 @@ local function build(index: number, chunk: Chunk)
 			view.beam = mark
 		elseif item.kind == "pulse" then
 			view.model = Rig.static(z.id .. "_s", nil, at * CFrame.new(0, -0.3, 0), nil, folder)
-			local jet = Make.part(Vector3.new(24, 7, 7), at * CFrame.new(0, 12, 0) * CFrame.Angles(0, 0, math.pi / 2), z.edge, folder, Enum.Material.Neon, Enum.PartType.Cylinder)
+			-- Струя: тонкий светящийся столб внутри облака брызг.
+			local jet = Make.part(Vector3.new(24, 2.6, 2.6), at * CFrame.new(0, 12, 0) * CFrame.Angles(0, 0, math.pi / 2), z.edge, folder, Enum.Material.Neon, Enum.PartType.Cylinder)
 			jet.CastShadow = false
 			view.beam = jet
-			view.jet = Make.emitter(Make.anchor(at * CFrame.new(0, 3, 0), folder), { color = z.edge:Lerp(Color3.new(1, 1, 1), 0.4), color2 = z.edge, size = 5, life = 0.6, speed = 46, spread = 9, rate = 70, glow = 1 })
+			view.jet = Make.emitter(Make.anchor(at * CFrame.new(0, 3, 0), folder), { color = z.edge:Lerp(Color3.new(1, 1, 1), 0.4), color2 = z.edge, size = 6, life = 0.6, speed = 46, spread = 8, rate = 110, glow = 1 })
 		elseif item.kind == "mud" or item.kind == "bounce" then
 			view.model = Rig.static(z.id .. "_s", nil, at * CFrame.new(0, 0.05, 0) * CFrame.Angles(0, item.id % 6, 0), nil, folder)
 		elseif item.kind == "power" or item.kind == "rage" then
@@ -352,8 +353,8 @@ function TV.update(d: number, t: number)
 					local on = Sim.pulseOn(item, t)
 					local soon = not on and Sim.pulseOn(item, t + 0.45)
 					view.jet.Enabled = on or soon
-					view.jet.Rate = if on then 70 else 16
-					view.beam.Transparency = if on then 0.25 + 0.15 * math.sin(t * 40) else 1
+					view.jet.Rate = if on then 110 else 16
+					view.beam.Transparency = if on then 0.4 + 0.15 * math.sin(t * 40) else 1
 				elseif rig then
 					if view.kind == "coin" then
 						rig:place(Path.frame(item.d, item.x, item.y + 0.4 * math.sin(t * 3 + item.d)) * CFrame.Angles(0, t * 3.4 + item.d * 0.05, 0))

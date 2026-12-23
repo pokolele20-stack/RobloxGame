@@ -222,7 +222,8 @@ function RunView.revive()
 	if phase ~= "caught" and phase ~= "waiting" then
 		return
 	end
-	Sim.revive(sim :: Sim.State)
+	Sim.revive(sim :: Sim.State);
+	(sim :: Sim.State).d += skid -- сани уже проехали это, пока их хватали
 	phase = "ride"
 	held, enterAt = 0, -1
 	party.pitch, party.cower = 0, 0

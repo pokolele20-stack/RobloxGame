@@ -1,0 +1,77 @@
+-- Запись движения для ролика: каждый кадр хранится как разница с прошлым и сжимается. Дописывается после tools/preview/head.luau.
+local Enc = game:GetService("EncodingService")
+local FPS = 30
+local tape, partId, partWas, nextId, emId, bursts = {}, {}, {}, 0, {}, {}
+local FxRec, MakeRec = mod("Fx"), mod("Make")
+do
+	-- Разовые всплески записываются отдельно: Emit в облаке частиц не создаёт.
+	local old = FxRec.burst
+	FxRec.burst = function(at, count, o)
+		table.insert(bursts, { r3(at.X), r3(at.Y), r3(at.Z), count, o.color:ToHex(), (o.color2 or o.color):ToHex(), r3(o.size), r3(o.life), r3(o.speed), o.spread or 180, o.gravity or 0, o.drag or 0, o.glow or (if o.smoke then 0.1 else 0.8), if o.smoke then 1 else 0 })
+	end
+end
+local function emitters(f)
+	for _, e in WS:GetDescendants() do
+		if e:IsA("ParticleEmitter") and e.Enabled and e.Rate > 0 and e.Parent:IsA("BasePart") then
+			local id = emId[e]
+			local p = e.Parent
+			if not id then
+				nextId += 1 id = nextId emId[e] = id
+				local k = e.Size.Keypoints
+				local tr = e.Transparency.Keypoints
+				f.ed[#f.ed + 1] = { id, e.Color.Keypoints[1].Value:ToHex(), e.Color.Keypoints[#e.Color.Keypoints].Value:ToHex(), r3(k[1].Value), r3(k[#k].Value), r3(tr[1].Value), e.Lifetime.Min, e.Lifetime.Max, e.Speed.Min, e.Speed.Max, e.SpreadAngle.X, r3(e.Acceleration.X), r3(e.Acceleration.Y), r3(e.Acceleration.Z), e.Drag, e.LightEmission, if string.find(e.Texture, "smoke") then 1 else 0 }
+			end
+			local c = p.Position
+			f.em[#f.em + 1] = { id, r3(c.X), r3(c.Y), r3(c.Z), r3(p.Size.X), r3(p.Size.Y), r3(p.Size.Z), e.Rate }
+		end
+	end
+end
+local function snap(what)
+	local rest = { CFrame.new(0, 0, 0), CFrame.new(0, 1.7, 0), CFrame.new(-0.5, -0.8, -1.2), CFrame.new(0.5, -0.8, -1.2) }
+	if not _G.OwnBody then for i, p in body do p.CFrame = root.CFrame * rest[i] end end
+	local cam = WS.CurrentCamera
+	local c = { cam.CFrame:GetComponents() }
+	for i = 1, 3 do c[i] = r3(c[i]) end for i = 4, 12 do c[i] = math.floor(c[i] * 1e4 + 0.5) / 1e4 end
+	local f = { c = c, v = r3(cam.FieldOfView), f = Lighting.Air.Color:ToHex(), s = Lighting.Air.Decay:ToHex(), k = r3(Lighting.ClockTime), ad = {}, mv = {}, rm = {}, ed = {}, em = {}, b = bursts }
+	bursts = {}
+	local seen = {}
+	for _, p in WS:GetDescendants() do
+		if p:IsA("Model") and p:GetAttribute("Skin") then
+			local one = {}
+			dumpParts({ GetDescendants = function() return { p } end }, one)
+			local row = one[1]
+			local id = partId[p]
+			if not id then nextId += 1 id = nextId partId[p] = id f.ad[#f.ad + 1] = { id, row[1], 0, row[3], row[4], row[5], row[6], row[7] } end
+			seen[p] = true
+			local flat = {}
+			for name, w in row[2] do flat[name] = w end
+			f.mv[#f.mv + 1] = { id, flat }
+		elseif p:IsA("BasePart") and p.ClassName ~= "Terrain" and p.Transparency < 1 and (p.Position - cam.CFrame.Position).Magnitude < 1300 then
+			local up = p:FindFirstAncestorWhichIsA("Model")
+			if up and up:GetAttribute("Skin") then continue end
+			local x = { p.CFrame:GetComponents() }
+			for i = 1, 3 do x[i] = r3(x[i]) end for i = 4, 12 do x[i] = math.floor(x[i] * 1000 + 0.5) / 1000 end
+			local kind = p:IsA("MeshPart") and ("m:" .. p.Parent.Name .. "/" .. p.Name) or p:IsA("WedgePart") and "w" or (p:IsA("Part") and p.Shape == Enum.PartType.Cylinder) and "c" or (p:IsA("Part") and p.Shape == Enum.PartType.Ball) and "o" or "b"
+			local look = `{p.Size.X:: any}{p.Size.Y}{p.Size.Z}{p.Color:ToHex()}{r3(math.max(p.Transparency, p.LocalTransparencyModifier))}`
+			local id = partId[p]
+			local pos = table.concat(x, ",")
+			seen[p] = true
+			if not id or partWas[p].look ~= look then
+				if not id then nextId += 1 id = nextId partId[p] = id end
+				f.ad[#f.ad + 1] = { id, kind, x, { r3(p.Size.X), r3(p.Size.Y), r3(p.Size.Z) }, p.Color:ToHex(), r3(math.max(p.Transparency, p.LocalTransparencyModifier)), p.Material == Enum.Material.Neon and 1 or 0 }
+				partWas[p] = { look = look, pos = pos }
+			elseif partWas[p].pos ~= pos then
+				partWas[p].pos = pos
+				f.mv[#f.mv + 1] = { id, x }
+			end
+		end
+	end
+	for p, id in partId do if not seen[p] then f.rm[#f.rm + 1] = id partId[p] = nil partWas[p] = nil end end
+	emitters(f)
+	table.insert(tape, H:JSONEncode(f))
+end
+local function cut(name) table.insert(tape, H:JSONEncode({ cut = name })) end
+local function tapeOut()
+	local z = Enc:CompressBuffer(buffer.fromstring(table.concat(tape, "\n")), Enum.CompressionAlgorithm.Zstd, 12)
+	return buffer.tostring(Enc:Base64Encode(z))
+end
