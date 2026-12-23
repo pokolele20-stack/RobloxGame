@@ -69,8 +69,8 @@ class Body:
             top = np.argsort(-W[i])[:4]; t = W[i][top].sum()
             out.append({side(names[j], s[i]): W[i][j] / t for j in top if W[i][j] > 0})
         return out
-    def mesh(self, lo, hi, h=0.09, tris=4000):
-        """Половина тела (x >= 0) считается, зеркалится и огранивается. Возвращает вершины и треугольники."""
+    def mesh(self, lo, hi, h=0.09, tris=4000, isles=1):
+        """Половина тела (x >= 0) считается, зеркалится и огранивается. Возвращает вершины и треугольники. isles: сколько самых крупных отдельных кусков оставить (парные рукава это 2)."""
         lo, hi = A(*lo), A(*hi); lo[0] = -2 * h
         ax = [np.arange(lo[i], hi[i] + h, h) for i in range(3)]
         g = np.stack(np.meshgrid(*ax, indexing='ij'), -1); d = np.concatenate([self.field(c) for c in np.array_split(g.reshape(-1, 3), 24)]).reshape(g.shape[:3])
@@ -78,7 +78,7 @@ class Body:
         v, f, _, _ = marching_cubes(full, 0, spacing=(h, h, h)); v += A(-(d.shape[0] - 3) * h, lo[1], lo[2])
         me = bpy.data.meshes.new('b'); me.from_pydata(v.tolist(), [], f[:, ::-1].tolist()); ob = bpy.data.objects.new('b', me); bpy.context.scene.collection.objects.link(ob)
         bm = bmesh.new(); bm.from_mesh(me); parts = _islands(bm)
-        for isl in parts[1:]: bmesh.ops.delete(bm, geom=isl, context='VERTS')
+        for isl in parts[isles:]: bmesh.ops.delete(bm, geom=isl, context='VERTS')
         bm.to_mesh(me); bm.free(); me.calc_loop_triangles()
         m = ob.modifiers.new('d', 'DECIMATE'); m.ratio = min(1, tris / len(me.loop_triangles)); m.use_symmetry = True; m.symmetry_axis = 'X'; m.use_collapse_triangulate = True
         e = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); e.calc_loop_triangles()
