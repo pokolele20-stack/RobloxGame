@@ -643,7 +643,7 @@ E.dune_secretary = { time = 3.6, bowl = true, hero = { turn = 0.42, high = 0.2, 
 end }
 
 -- Изваяние. Песок схлынул, на помосте лежит сфинкс, и ничто не движется. Открылись глаза, песок потёк, зверь встал и один раз сомкнул челюсти.
-E.dune_ammit = { time = 4.3, hero = { turn = 0.44, high = 0.12, look = 0.38, see = 1.36 }, shots = {
+E.dune_ammit = { time = 4.3, hero = { turn = 0.44, high = 0.12, look = 0.4, see = 1.42 }, shots = {
 	{ t = 0, turn = 0.0, high = 0.1, look = 0.3, see = 1.25, on = 0 },
 	{ t = 0.75, turn = 0.0, high = 0.07, look = 0.32, see = 1.05, on = 0 },
 	{ t = 1.05, turn = 0.62, high = 0.4, look = 0.03, see = 0.54, node = "Head", fov = 34, cut = true },
