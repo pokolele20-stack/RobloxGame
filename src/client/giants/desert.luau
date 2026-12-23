@@ -145,7 +145,7 @@ local function frame(g: G, dt: number)
 		way[4] += math.sin(clock * 61) * 0.7 * hard
 		way[5] += math.sin(clock * 47) * 0.05 * hard
 	end
-	if g.track == "hit" and g.since > 0.7 and g.since < 1.75 then
+	if g.track == "hit" and g.since > 0.7 and g.since < 2.8 then
 		local ha = math.sin(g.since * 21)
 		way[1] += ha * 2.4
 		way[2] += ha * 1.6
@@ -207,7 +207,7 @@ local function frame(g: G, dt: number)
 	local hum = math.sin(clock * 39) * 0.05
 	if away then
 		local u = g.since
-		heap(g, "HoleA", base, step(u, 0.05, 0.3) * 1.05 - step(u, 2.7, 3.3) * 1.3 + (if u < 0.4 then hum else 0), 1)
+		heap(g, "HoleA", base, step(u, 0.05, 0.3) * 1.05 - step(u, if g.hit then 3.7 else 2.7, if g.hit then 4.3 else 3.3) * 1.3 + (if u < 0.4 then hum else 0), 1)
 	else
 		local boil = step(t, -3.75, -3.15) * (1 - step(t, -3.1, -2.8))
 		heap(g, "HoleA", base, (if t < -3.75 then 0.55 else 0.55 + 0.45 * step(t, -3.75, -3.1)) + boil * (0.2 + hum * 3) - step(t, 0.55, 0.95) * 1.5, 0)
@@ -242,7 +242,8 @@ look = {
 		{ at = 0, pose = "under" }, { at = 0.3, pose = "under" }, { at = 0.55, pose = "peek", ease = "back" }, { at = 0.85, pose = "peek" }, { at = 1.1, pose = "gape", ease = "back" }, { at = 1.75, pose = "gape" },
 		{ at = 2.1, pose = "sulk" }, { at = 2.5, pose = "sulk" }, { at = 3.1, pose = "under", ease = "fall" },
 	},
-	hit = { { at = 0, pose = "under" }, { at = 0.25, pose = "under" }, { at = 0.6, pose = "proud", ease = "back" }, { at = 1.9, pose = "proud" }, { at = 2.2, pose = "stand" }, { at = 2.9, pose = "under", ease = "fall" } },
+	-- Задетые сани едут медленнее, поэтому хохот длиннее.
+	hit = { { at = 0, pose = "under" }, { at = 0.25, pose = "under" }, { at = 0.6, pose = "proud", ease = "back" }, { at = 2.9, pose = "proud" }, { at = 3.2, pose = "stand" }, { at = 3.9, pose = "under", ease = "fall" } },
 	pass = { { at = 0.6, pose = "gulp" }, { at = 1.1, pose = "under", ease = "fall" } },
 	soft = {
 		FeelL1 = { 15, 0.2, 0.09 }, FeelR1 = { 15, 0.2, 0.09 }, FeelL2 = { 11, 0.16, 0.12 }, FeelR2 = { 11, 0.16, 0.12 }, Tuft = { 10, 0.2, 0 }, CheekL = { 16, 0.25, 0.0 }, CheekR = { 16, 0.25, 0.0 },
@@ -259,7 +260,7 @@ look = {
 		Giants.cloud(g, "snore", Vector3.new(3, 2, 3), { tex = "smoke", colors = SAND, size = 4, rate = 14, life = 0.9, speed = 6, up = 10, spin = 40, alpha = 0.4, grow = 1.8 })
 		-- Где он высунется после броска: сани в это время ещё подъезжают.
 		local far = Giants.far(g, 3.2)
-		g.data.farAt, g.data.far, g.data.past = far, Path.frame(far, -62, -2.4).Position, far - g.spot.d + 60
+		g.data.farAt, g.data.far, g.data.past = far, Path.frame(far, -62, -2.4).Position, math.max(300, far - g.spot.d + 60)
 	end,
 	frame = frame,
 	camera = function(g: G, d: number, pos: any, look: any)

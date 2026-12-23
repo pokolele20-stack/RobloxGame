@@ -143,7 +143,7 @@ local function frame(g: G, dt: number)
 		if t > -1.62 and t < -1.4 then -- примеривается: виляет задом
 			add(g, "Hip", 0, math.sin(clock * 30) * 7, math.sin(clock * 30) * 6)
 		end
-	elseif g.track == "hit" and g.since > 0.85 and g.since < 2.2 then
+	elseif g.track == "hit" and g.since > 0.85 and g.since < 2.9 then
 		local ha = math.sin(g.since * 23)
 		add(g, "Root", 1.5 * ha, 0, 0, 0, 1.8 * ha)
 		add(g, "Head", 6 * ha)
@@ -203,7 +203,7 @@ local look: Giants.Look = {
 	miss = {
 		{ at = 0, pose = "plunge" }, { at = 0.52, pose = "plunge" }, { at = 0.78, pose = "rise", ease = "rise" }, { at = 1.0, pose = "gape" }, { at = 1.7, pose = "gape" }, { at = 2.0, pose = "sulk" }, { at = 2.45, pose = "sulk" }, { at = 3.2, pose = "sleep" },
 	},
-	hit = { { at = 0, pose = "plunge" }, { at = 0.52, pose = "plunge" }, { at = 0.78, pose = "rise", ease = "rise" }, { at = 0.98, pose = "laugh" }, { at = 2.2, pose = "laugh" }, { at = 2.5, pose = "stand" }, { at = 3.2, pose = "sleep" } },
+	hit = { { at = 0, pose = "plunge" }, { at = 0.52, pose = "plunge" }, { at = 0.78, pose = "rise", ease = "rise" }, { at = 0.98, pose = "laugh" }, { at = 2.9, pose = "laugh" }, { at = 3.2, pose = "stand" }, { at = 3.9, pose = "sleep" } },
 	pass = { { at = 0.5, pose = "stand" }, { at = 1.1, pose = "stand" }, { at = 2.0, pose = "sleep" } },
 	soft = {
 		BellyC = { 12, 0.12, 0.02 }, FlankL = { 13, 0.13, 0 }, FlankR = { 13, 0.13, 0 }, CheekL = { 15, 0.16, 0 }, CheekR = { 15, 0.16, 0 }, EarL = { 17, 0.2, 0.03 }, EarR = { 17, 0.2, 0.03 },

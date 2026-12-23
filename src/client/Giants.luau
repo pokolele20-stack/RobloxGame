@@ -90,7 +90,8 @@ local function put(list: { number }, i: number, v: { number }, flip: boolean)
 	end
 end
 
-local function spawn(spot: Strike.Spot, pace: number): Giant?
+-- after: где стоит следующий великан.
+local function spawn(spot: Strike.Spot, pace: number, after: number): Giant?
 	local zone = Zones.list[spot.zone]
 	local look = lookOf(zone.id)
 	if not look or not Rig.exists(look.id) then
@@ -132,7 +133,7 @@ local function spawn(spot: Strike.Spot, pace: number): Giant?
 		fixed = {}, root = CFrame.identity, home = Path.frame(place, look.x, -2.4) * CFrame.Angles(0, (90 + look.yaw) * RAD, 0),
 		was = Vector3.zero, speed = Vector3.zero, jerk = Vector3.zero, yaw = 0, pitch = 0, blink = 1,
 		pace = pace, at = place,
-		edge = 0, foot = {}, dust = {}, sled = Vector3.zero, data = {},
+		edge = 0, foot = {}, dust = {}, sled = Vector3.zero, data = { after = after },
 	}
 	if look.build then
 		look.build(g)
@@ -507,12 +508,13 @@ function Giants.update(dt: number, s: Sim.State)
 	local g = now
 	if not g then
 		-- Новичок видит только холм: великаны проснутся в следующем заезде.
-		for _, spot in Track.giantsOf(s.seed) do
+		local all = Track.giantsOf(s.seed)
+		for i, spot in all do
 			if spot.d > s.d + math.clamp(s.v * 4.8, SEE, 1040) then
 				break
 			elseif spot.id > last and spot.d > s.d + 60 and (not s.stop or spot.d < s.stop) then
 				last = spot.id
-				g = spawn(spot, math.max(s.v, s.stats.cruise * 0.9))
+				g = spawn(spot, math.max(s.v, s.stats.cruise * 0.9), if all[i + 1] then all[i + 1].d else math.huge)
 				now = g
 				break
 			end
@@ -642,11 +644,13 @@ end
 -- Место впереди саней, где он покажется ещё раз: удар они уже проехали, а ответ на него хотят увидеть. seconds: через сколько после удара сани будут там.
 function Giants.far(g: Giant, seconds: number): number
 	local next = Zones.list[g.spot.zone + 1]
-	return math.min(g.spot.d + math.clamp(g.pace * seconds, 235, 1300), if next then next.start - 90 else math.huge)
+	local at = math.min(g.spot.d + math.clamp(g.pace * seconds, 235, 1300), if next then next.start - 90 else math.huge)
+	-- На огромной скорости впереди уже просыпается следующий: этот остаётся позади и место ему не занимает.
+	return if g.data.after - g.pace * 3.2 < at + 60 then g.spot.d else at
 end
 -- Переехать туда: d по дороге, x вбок, yaw поворот к дороге. Зовётся, пока он спрятан и сани его уже миновали.
 function Giants.move(g: Giant, d: number, x: number, yaw: number)
-	g.at, g.data.placeX, g.data.placeYaw, g.data.past = d, x, yaw, d - g.spot.d + 60
+	g.at, g.data.placeX, g.data.placeYaw, g.data.past = d, x, yaw, math.max(PAST, d - g.spot.d + 60)
 	g.home = Path.frame(d, x, -2.4) * CFrame.Angles(0, yaw * RAD, 0)
 end
 

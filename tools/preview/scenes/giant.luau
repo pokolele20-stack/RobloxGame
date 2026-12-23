@@ -1,4 +1,4 @@
--- Встреча с великаном: giant:<мир>[,режим[,номер зерна[,часть 1, 2 или 3[,кадров в части, если мир тяжёлый]]]]. Мир: snow, pine... режим: dodge (по умолчанию, сани уходят), hit (едут прямо), side (камера сбоку, видно тело целиком), lesson.
+-- Встреча с великаном: giant:<мир>[,режим[,номер зерна[,часть 1, 2 или 3[,кадров в части, если мир тяжёлый]]]]. Мир: snow, pine... режим: dodge (по умолчанию, сани уходят), hit (едут прямо в метку), side (камера сбоку, видно тело целиком), lesson.
 -- Кадры идут 8 раз в секунду: движение оценивают по листу, а не по одному кадру.
 local ARGS = string.split("--ARG", ",")
 local Strike, Sim, Track = require(Shared.Strike), require(Shared.Sim), require(Shared.Track)
@@ -54,7 +54,7 @@ for k = 1, math.floor((9.5 + slow) * 32) do
 		local wait = if mode == "lesson" then 0.5 else 0.45
 		go.steer = if to and g.t > wait then math.clamp((to - s.x) / 4, -1, 1) else 0
 		go.jump = g.shape == "wave" and (Strike.span(g.blows[1], g.t) - s.d) / (s.v + g.blows[1].run) < 0.3
-	else go.steer, go.jump = 0, false end
+	else go.steer, go.jump = if g and g.t > 0.3 and not g.hit and g.blows[1] then math.clamp((g.blows[1].x - s.x) / 4, -1, 1) else 0, false end -- едут прямо в метку
 	frame(1 / 32, false)
 	if k == 40 then TrackView.open(s.d - 50, s.d + v * 5) end
 	local G = Giants.now()

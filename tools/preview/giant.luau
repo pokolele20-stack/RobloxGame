@@ -170,6 +170,9 @@ for k = 1, 60 * 14 do
 	s.v, s.lead, s.shield = if MODE == "hit" and s.giant and s.giant.hit then s.v else SPEED, 200, 0
 	local g = s.giant
 	local steer, jump = 0, false
+	if g and MODE == "hit" and g.t > 0.3 and not g.hit then
+		steer = math.clamp((g.blows[1].x - s.x) / 4, -1, 1) -- прямо в метку
+	end
 	if g and MODE == "dodge" then
 		local to = Strike.free(g, s.x, 2)
 		steer = if to and g.t > 0.4 then math.clamp((to - s.x) / 4, -1, 1) else 0

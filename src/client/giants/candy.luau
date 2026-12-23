@@ -170,7 +170,7 @@ local PLAN = { plan(1), plan(2), plan(3) }
 local function finale(n: number, hit: boolean): { Move }
 	-- Сначала стекает в лужу и лишь потом надувается впереди.
 	if hit then
-		return { { at = 0.3, to = "rest", lag = 0.2 }, { at = 0.56, to = "rest" }, { at = 0.9, to = "clap", ease = "rise", lag = 0.3 }, { at = 2.4, to = "clap" }, { at = 3.0, to = "rest", lag = 0.3 } }
+		return { { at = 0.3, to = "rest", lag = 0.2 }, { at = 0.56, to = "rest" }, { at = 0.9, to = "clap", ease = "rise", lag = 0.3 }, { at = 3.1, to = "clap" }, { at = 3.7, to = "rest", lag = 0.3 } }
 	elseif n == 2 then
 		return { { at = 0.3, to = "rest", lag = 0.2 }, { at = 0.56, to = "rest" }, { at = 1.0, to = "show", ease = "rise", lag = 0.3 }, { at = 2.0, to = "show" }, { at = 2.7, to = "rest", lag = 0.3 } }
 	end
@@ -280,7 +280,7 @@ local function frame(g: G, dt: number)
 			add(g, "FlankR", 0, 0, 0, -0.3 * jump + 0.5 * sink)
 			lean += (n - 2) * 3 * jump
 		end
-	elseif g.track == "hit" and g.since > 0.9 and g.since < 2.4 then
+	elseif g.track == "hit" and g.since > 0.9 and g.since < 3.1 then
 		local h = math.abs(math.sin(g.since * 9.5))
 		up += 6 * h
 		add(g, "Mid", 0, 0, 0, 0, 0.6 * h - 0.4)
@@ -330,7 +330,7 @@ local look: Giants.Look = {
 		{ at = -0.85, pose = "inhale" }, { at = -0.3, pose = "inhale" }, { at = 0, pose = "work", ease = "fall" }, { at = 1.0, pose = "work" }, { at = 1.25, pose = "stand" },
 	},
 	miss = { { at = 0.3, pose = "coil", ease = "fall" }, { at = 0.52, pose = "coil" }, { at = 0.74, pose = "pop", ease = "rise" }, { at = 1.0, pose = "peek" }, { at = 1.75, pose = "peek" }, { at = 2.0, pose = "sad" }, { at = 2.5, pose = "sad" }, { at = 3.2, pose = "sleep" } },
-	hit = { { at = 0.3, pose = "coil", ease = "fall" }, { at = 0.52, pose = "coil" }, { at = 0.74, pose = "pop", ease = "rise" }, { at = 0.95, pose = "glad" }, { at = 2.4, pose = "glad" }, { at = 2.7, pose = "stand" }, { at = 3.4, pose = "sleep" } },
+	hit = { { at = 0.3, pose = "coil", ease = "fall" }, { at = 0.52, pose = "coil" }, { at = 0.74, pose = "pop", ease = "rise" }, { at = 0.95, pose = "glad" }, { at = 3.1, pose = "glad" }, { at = 3.4, pose = "stand" }, { at = 4.1, pose = "sleep" } },
 	pass = { { at = 0.5, pose = "stand" }, { at = 1.4, pose = "stand" }, { at = 2.3, pose = "sleep" } },
 	soft = {
 		Mid = { 15, 0.16, 0.012 }, Top = { 13, 0.14, 0.02 }, Slice = { 11, 0.12, 0.05 }, FlankL = { 14, 0.16, 0.01 }, FlankR = { 14, 0.16, 0.01 }, CheekL = { 16, 0.2, 0.02 }, CheekR = { 16, 0.2, 0.02 }, Jaw = { 24, 0.3, 0.01 }, BrowL = { 22, 0.3, 0.01 }, BrowR = { 22, 0.3, 0.01 },
