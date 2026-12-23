@@ -230,7 +230,7 @@ function Guide.news(id: string)
 	for _, news in NEWS do
 		if news.id == id then
 			Guide.closeNews()
-			local f = Ui.sheet(layer, UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(720, 360), nil, news.color)
+			local f = Ui.sheet(layer, UDim2.new(0.5, 74, 0.5, 0), UDim2.fromOffset(720, 360), nil, news.color)
 			f.Name = "News"
 			box = f
 			Hud.quiet(true)

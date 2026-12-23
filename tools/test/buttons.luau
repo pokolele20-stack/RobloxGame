@@ -502,6 +502,7 @@ local function join(name, id, o)
 		}, { __index = function(_, key) return (Real:GetService("RunService") :: any)[key] end }),
 		GuiService = { GetGuiInset = function() return Vector2.new(0, 58), Vector2.zero end, TopbarInset = Rect.new(200, 0, 1280, 58) },
 		StarterGui = { SetCoreGuiEnabled = function() end },
+		TextChatService = { WaitForChild = function() return nil end },
 		ContentProvider = { PreloadAsync = function() end },
 		ReplicatedFirst = { WaitForChild = function(_, n) return Real:GetService("ReplicatedFirst"):WaitForChild(n) end, RemoveDefaultLoadingScreen = function() end },
 	}, true)
@@ -1103,7 +1104,7 @@ local function guide()
 	end
 	sync()
 	step("g_team")
-	check("обучение: стрелка у кнопки", till(function() return C.gui.Guide:FindFirstChild("Pointer").Visible end, 2))
+	check("обучение: стрелка у кнопки", till(function() return C.gui.Guide:FindFirstChild("Pointer", true).Visible end, 2))
 	open("pets")
 	press(cross())
 	step("g_ride")
@@ -1127,7 +1128,7 @@ local function guide()
 	end
 	-- Объяснение нового: одна карточка, потом больше не выходит.
 	Guide.news("g_rebirth")
-	tap("объяснение закрыть", till(function() return C.gui.Guide:FindFirstChild("Close", true) end), function() return not C.gui.Guide:FindFirstChild("News") end)
+	tap("объяснение закрыть", till(function() return C.gui.Guide:FindFirstChild("Close", true) end), function() return not C.gui.Guide:FindFirstChild("News", true) end)
 	Guide.news("g_rebirth")
 	tap("объяснение: показать", find(L.t("g_look"), C.gui.Guide), function() return title() == L.t("rebirth") end)
 	press(cross())
@@ -1136,9 +1137,9 @@ local function guide()
 	end
 	sync()
 	-- Третий заезд позади: спокойно постоял в лагере, и вышло предложение.
-	check("предложение вышло само после третьего заезда", till(function() return C.gui.Offer:FindFirstChild("Offer") end, 8), screenNow())
+	check("предложение вышло само после третьего заезда", till(function() return C.gui.Offer:FindFirstChild("Offer", true) end, 8), screenNow())
 	open("pets")
-	check("предложение ушло, когда открыли окно", till(function() return not C.gui.Offer:FindFirstChild("Offer") end, 1))
+	check("предложение ушло, когда открыли окно", till(function() return not C.gui.Offer:FindFirstChild("Offer", true) end, 1))
 	press(cross())
 	data.Runs = runs
 	sync()
@@ -1150,7 +1151,7 @@ local function offer()
 	check("предложение: сначала феникс", pack and pack.key == "PhoenixPack")
 	check("предложение: второй раз подряд молчит", not Offer.tick())
 	Offer.show(pack)
-	tap("предложение закрыть", till(function() return C.gui.Offer:FindFirstChild("Close", true) end), function() return not C.gui.Offer:FindFirstChild("Offer") end)
+	tap("предложение закрыть", till(function() return C.gui.Offer:FindFirstChild("Close", true) end), function() return not C.gui.Offer:FindFirstChild("Offer", true) end)
 	Offer.show(pack)
 	buys("предложение", C.gui.Offer:FindFirstChild("Buy", true), "PhoenixPack", true)
 	check("предложение: феникс у игрока", till(function() return (State.data.purchases.PhoenixPack or 0) > 0 end, 3))
