@@ -17,9 +17,11 @@ export type Rig = {
 	place: (Rig, CFrame) -> (),
 	node: (Rig, string) -> CFrame,
 	part: (Rig, string) -> BasePart?,
+	resize: (Rig, number) -> (),
 	destroy: (Rig) -> (),
 	anim: any, tint: any, full: Vector3?, gait: string?, ground: any, skin: BasePart?, rest: CFrame?, -- skin: корень зверя со скелетом
 	direct: boolean?, -- модель внутри ViewportFrame: BulkMoveTo её не двигает
+	root: CFrame?, -- где стоит: чужих зверей между пересчётами костей двигают целиком
 }
 
 local Rig = {}
@@ -194,6 +196,34 @@ function Rig.new(id: string, height: number?, colors: { [string]: string }?, mut
 	return self
 end
 
+-- Меняет размер зверя со скелетом на ходу (k: во сколько раз против нынешнего). Мерки тела растут вместе с ним.
+local function stretch(t: { [any]: any }, k: number, keys: { string })
+	for _, key in keys do
+		t[key] = t[key] and t[key] * k
+	end
+end
+function Rig.resize(self: any, k: number)
+	self.model:ScaleTo(self.model:GetScale() * k)
+	stretch(self, k, { "scale", "height", "size", "full" })
+	self.rest = CFrame.new(self.rest.Position * k) * self.rest.Rotation
+	for _, node in self.nodes do
+		node.offset = CFrame.new(node.offset.Position * k)
+		node.home *= k
+	end
+	local b = self.anim.b
+	if b then
+		for _, l in b.legs do
+			stretch(l, k, { "h", "a", "toe", "heel", "room", "l1", "l2", "len", "up" })
+		end
+		for _, g in b.low do
+			g.far *= k
+			for i, p in g.q do
+				g.q[i] = p * k
+			end
+		end
+	end
+end
+
 function Rig.has(self: Rig, name: string): boolean
 	return self.index[name] ~= nil
 end
@@ -215,6 +245,7 @@ function Rig.shift(self: Rig, name: string, by: CFrame)
 end
 
 function Rig.place(self: Rig, root: CFrame)
+	self.root = root
 	local skin = self.skin
 	if skin then
 		local at = root * (self.rest :: CFrame)

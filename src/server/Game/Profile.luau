@@ -30,26 +30,34 @@ export type Data = {
 	Journey: { Step: number, Have: number }, Album: number, -- шаг «Пути каюра», сколько призов альбома выдано
 	Wild: { Window: number, Got: { number } }, Trade: { Window: number, Sold: { number } },
 	Intro: boolean, Runs: number, Hatched: number, FreeRevive: number, YetiEvent: number, Settings: { [string]: boolean },
+	Gifts: { Day: number, Sec: number, Got: { number } }, -- посылки за сегодня: сколько секунд сыграно, какие взяты
+	Help: string?, -- кого тренировали последним: ему достанется помощь, оплата которой дошла после перезахода
+	Unknown: any, -- звери и предметы, которых этот сервер не знает (Save)
 }
 
-local P = { check = nil :: ((Player, Data) -> ())? } -- check: «Путь каюра» смотрит цели после каждого изменения
+local P = {
+	check = nil :: ((Player, Data) -> ())?, -- «Путь каюра» смотрит цели после каждого изменения
+	trail = {} :: { [Player]: number }, -- кто сейчас в заезде и в каком окне выехал: монеты считаются по той погоде (Runs)
+}
 local statePush: any = nil
 local pending: { [Player]: boolean } = {}
-local friends: { [Player]: number } = {}
+local FRIENDS = 3 -- больше друзей монет не прибавляет: иначе выгодно держать рядом свои же аккаунты
+local pals: { [Player]: { [Player]: boolean } } = {} -- кто из присутствующих с кем дружит
 
 -- Настройки и отметки «это обучение уже было».
-local SETTINGS = { "music", "sound", "ru", "l_steer", "l_jump", "l_mush", "l_roller", "l_swing", "l_pulse", "l_drop", "l_mud", "l_bounce", "l_ramp", "l_egg", "l_power", "l_wild" }
+local SETTINGS = { "music", "sound", "ru", "l_steer", "l_jump", "l_mush", "l_roller", "l_swing", "l_pulse", "l_drop", "l_mud", "l_bounce", "l_ramp", "l_egg", "l_power", "l_wild", "l_drill" }
 
 function P.default(): Data
-	local first = HttpService:GenerateGUID(false)
+	-- Первый зверь выдаётся в P.starter: всё, что лежит здесь, дописывается в каждое сохранение при каждом входе.
 	return {
 		Speed = 0, Best = 0, Tread = 1, Up = {}, Rebirths = 0,
-		Pets = { [first] = { s = "frost_jerboa", m = "normal", x = 0 } }, Team = { first }, Index = { ["frost_jerboa:normal"] = true },
+		Pets = {}, Team = {}, Index = {},
 		Sleds = { sled_start = true }, Sled = "sled_start", Pity = { 0, 0, 0 }, Journey = { Step = 1, Have = 0 }, Album = 0,
 		Wild = { Window = 0, Got = {} }, Trade = { Window = 0, Sold = {} },
 		Nests = {}, Boosts = {}, LastSeen = 0, Quests = { Day = -1, List = {} },
 		Intro = false, Runs = 0, Hatched = 0, FreeRevive = -1, YetiEvent = 0, Settings = {},
-	}
+		Gifts = { Day = -1, Sec = 0, Got = {} },
+	} :: any
 end
 
 function P.get(player: Player): (Data?, any)
@@ -94,6 +102,15 @@ function P.species(data: Data): number
 	return n
 end
 
+-- Сколько друзей рядом, не больше FRIENDS.
+local function around(player: Player): number
+	local n = 0
+	for _ in pals[player] or {} do
+		n += 1
+	end
+	return math.min(FRIENDS, n)
+end
+
 function P.trainMult(player: Player, data: Data): number
 	local mult = (1 + 0.02 * P.indexCount(data)) * P.weather().train
 	if Shop.OwnsPass(player, "SpeedX2") then
@@ -113,7 +130,7 @@ function P.coinMult(player: Player): number
 	if not data then
 		return 1
 	end
-	local mult = Balance.rebirthMult(data.Rebirths) * P.weather().coins * (1 + 0.1 * (friends[player] or 0))
+	local mult = Balance.rebirthMult(data.Rebirths) * P.weather().coins * (1 + 0.1 * around(player))
 	if Shop.OwnsPass(player, "CoinsX2") then
 		mult *= 2
 	end
@@ -126,7 +143,8 @@ function P.coinMult(player: Player): number
 	return mult
 end
 
-function P.luck(player: Player, data: Data): number
+-- sky: погода, если нужна не нынешняя.
+function P.luck(player: Player, data: Data, sky: Weather.Weather?): number
 	local luck = 1
 	if Shop.OwnsPass(player, "Lucky") and Policy.CanBuyPaidRandom(player) then
 		luck += 0.5
@@ -134,12 +152,16 @@ function P.luck(player: Player, data: Data): number
 	if P.boosted(data, "luck") then
 		luck += 1
 	end
-	return luck * P.weather().luck
+	return luck * (sky or P.weather()).luck
 end
 
-function P.team(data: Data): { PetRow }
+-- Кто тянет. Место от пропуска могло пропасть (вернули деньги, кончилась проба): лишние звери ждут в сохранении, но не считаются.
+function P.teamUids(player: Player, data: Data): { string }
+	return table.move(data.Team, 1, math.min(#data.Team, P.teamSlots(player, data)), 1, {})
+end
+function P.team(player: Player, data: Data): { PetRow }
 	local out = {}
-	for _, uid in data.Team do
+	for _, uid in P.teamUids(player, data) do
 		if data.Pets[uid] then
 			table.insert(out, data.Pets[uid])
 		end
@@ -156,7 +178,7 @@ end
 
 -- «Скорость» в секунду на базе со всеми множителями.
 function P.rate(player: Player, data: Data): number
-	return Balance.trainRate(Balance.teamPower(P.team(data) :: any), data.Tread, data.Rebirths) * P.trainMult(player, data)
+	return Balance.trainRate(Balance.teamPower(P.team(player, data) :: any), data.Tread, data.Rebirths) * P.trainMult(player, data)
 end
 
 function P.runStats(player: Player, data: Data): Balance.RunStats
@@ -165,6 +187,12 @@ function P.runStats(player: Player, data: Data): Balance.RunStats
 		stats.magnet += 14
 	end
 	return stats
+end
+
+-- Какие сани видны. Сани от пропуска держатся на пропуске: в сохранении они остаются, даже когда деньги вернули или покупку подделали.
+function P.sled(player: Player, data: Data): string
+	local pass = Balance.sleds[data.Sled].pass
+	return if pass and not Shop.OwnsPass(player, pass) then Balance.bestSled(data.Sleds).id else data.Sled
 end
 
 -- Питомцы ---------------------------------------------------------------------
@@ -202,10 +230,20 @@ function P.equipBest(player: Player, data: Data)
 	data.Team = table.move(uids, 1, math.min(#uids, P.teamSlots(player, data)), 1, {})
 end
 
+-- Без зверей и без упряжки игрок не остаётся.
+function P.starter(player: Player, data: Data)
+	if next(data.Pets) == nil then
+		P.addPet(data, "frost_jerboa", "normal")
+	end
+	if #data.Team == 0 then
+		P.equipBest(player, data)
+	end
+end
+
 -- Показ: атрибуты видят все игроки, полное состояние только владелец -----------
 function P.publish(player: Player, data: Data)
 	local team = {}
-	for _, pet in P.team(data) do
+	for _, pet in P.team(player, data) do
 		table.insert(team, `{pet.s}:{pet.m}:{PetData.level(pet.x)}`)
 	end
 	local nests = {}
@@ -216,7 +254,7 @@ function P.publish(player: Player, data: Data)
 	player:SetAttribute("Nests", table.concat(nests, ","))
 	player:SetAttribute("NestSlots", P.nestSlots(player))
 	player:SetAttribute("Tread", data.Tread)
-	player:SetAttribute("Sled", data.Sled)
+	player:SetAttribute("Sled", P.sled(player, data))
 	player:SetAttribute("Rebirths", data.Rebirths)
 	player:SetAttribute("Speed", data.Speed)
 	player:SetAttribute("Rate", P.rate(player, data))
@@ -227,15 +265,15 @@ function P.view(player: Player, data: Data): any
 	local profile = PlayerData.Get(player)
 	return {
 		speed = data.Speed, rate = P.rate(player, data), best = data.Best, tread = data.Tread, up = data.Up,
-		rebirths = data.Rebirths, pets = data.Pets, team = data.Team, slots = P.teamSlots(player, data),
+		rebirths = data.Rebirths, pets = data.Pets, team = P.teamUids(player, data), slots = P.teamSlots(player, data),
 		index = data.Index, nests = data.Nests, nestSlots = P.nestSlots(player), boosts = data.Boosts,
 		quests = data.Quests.List, intro = data.Intro, runs = data.Runs, hatched = data.Hatched,
 		items = if profile then profile.Data.Inventory.Stacks else {}, coins = Currency.Get(player, "Coins") or 0,
-		coinMult = P.coinMult(player), luck = P.luck(player, data), stats = P.runStats(player, data),
+		coinMult = P.coinMult(player) * Weather.of(P.trail[player] or P.window()).coins / P.weather().coins, luck = P.luck(player, data), stats = P.runStats(player, data),
 		freeRevive = data.FreeRevive ~= math.floor(os.time() / 86400) or Shop.OwnsPass(player, "Vip") or Products.products.Revive.id == 0, -- пока спасение не продаётся, оно бесплатное раз за заезд
-		sleds = data.Sleds, sled = data.Sled, pity = data.Pity, journey = data.Journey, species = P.species(data),
-		wild = if data.Wild.Window == P.window() then data.Wild.Got else {}, sold = if data.Trade.Window == P.window() then data.Trade.Sold else {},
-		friends = friends[player] or 0, settings = data.Settings,
+		sleds = data.Sleds, sled = P.sled(player, data), pity = data.Pity, journey = data.Journey, species = P.species(data),
+		wild = if data.Wild.Window >= P.window() then data.Wild.Got else {}, sold = if data.Trade.Window >= P.window() then data.Trade.Sold else {},
+		friends = around(player), settings = data.Settings, gifts = data.Gifts.Got,
 		purchases = if profile then profile.Data.Purchases else {},
 	}
 end
@@ -264,23 +302,30 @@ function P.changed(player: Player)
 	end)
 end
 
-local function countFriends()
-	for _, player in Players:GetPlayers() do
-		task.spawn(function()
-			local n = 0
-			for _, other in Players:GetPlayers() do
-				if other ~= player then
-					local ok, yes = pcall(player.IsFriendsWithAsync, player, other.UserId)
-					if ok and yes then
-						n += 1
-					end
-				end
+-- Вошедший знакомится с каждым, кто уже познакомился: один вопрос Roblox на пару, при выходе ни одного.
+P.isFriend = function(player: Player, other: Player): boolean
+	return player:IsFriendsWithAsync(other.UserId)
+end
+function P.meet(player: Player, everyone: { Player })
+	pals[player] = {}
+	for _, other in everyone do
+		if other ~= player and pals[other] then
+			local ok, yes = pcall(P.isFriend, player, other)
+			if ok and yes and pals[player] and pals[other] then
+				pals[player][other], pals[other][player] = true, true
+				P.changed(other)
 			end
-			if player.Parent and friends[player] ~= n then
-				friends[player] = n
-				P.changed(player)
-			end
-		end)
+		end
+	end
+	P.changed(player)
+end
+function P.part(player: Player)
+	pals[player] = nil
+	for other, list in pals do
+		if list[player] then
+			list[player] = nil
+			P.changed(other)
+		end
 	end
 end
 
@@ -314,13 +359,15 @@ function P.Init()
 	PlayerData.Releasing:Connect(function(_player: Player, profile: any)
 		profile.Data.Game.LastSeen = os.time()
 	end)
-	Players.PlayerAdded:Connect(function()
-		task.delay(3, countFriends)
+	Players.PlayerAdded:Connect(function(player: Player)
+		task.wait(3)
+		if player.Parent then
+			P.meet(player, Players:GetPlayers())
+		end
 	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
-		friends[player] = nil
 		pending[player] = nil
-		task.delay(1, countFriends)
+		P.part(player)
 	end)
 end
 

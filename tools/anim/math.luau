@@ -43,7 +43,7 @@ function CFrame.VectorToObjectSpace(c, v) return V(c[4] * v.X + c[7] * v.Y + c[1
 local function makeRig(d, height)
 	local core = d.core or d.size
 	local k = height / core[2]
-	local rig = { id = d.id, nodes = {}, index = {}, height = height, gait = d.gait, ground = { feet = d.feet or {}, low = d.low or {} }, scale = k, anim = {}, skin = true, model = { GetDescendants = function() return { { Name = "GlowEye", IsA = function() return true end } } end } }
+	local rig = { id = d.id, nodes = {}, index = {}, height = height, gait = d.gait, ground = { feet = d.feet or {}, low = d.low or {}, wing = d.wing or {} }, scale = k, anim = {}, skin = true, model = { GetDescendants = function() return { { Name = "GlowEye", IsA = function() return true end } } end } }
 	rig.eye = rig.model:GetDescendants()[1]
 	rig.model.GetDescendants = function() return { rig.eye } end
 	local function add(name) if rig.index[name] then return rig.index[name] end

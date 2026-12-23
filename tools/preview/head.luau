@@ -5,7 +5,7 @@ local WS = game:GetService("Workspace")
 local Net = require(RS.LihFolk.Net)
 local answers = {}
 Net.Request = function(name, ...) local a = answers[name] if type(a) == "function" then return a(...) end return a and { ok = true, data = a } or { ok = false, code = "Stub" } end
-Net.On = function() end
+Net.On, Net.Send = function() end, function() end
 local gui = Instance.new("Folder") gui.Name = "TestGui" gui.Parent = WS
 local char = Instance.new("Model") char.Name = "Me"
 local function limb(n, s, y, x, z, c) local p = Instance.new("Part") p.Name = n p.Size = s p.Anchored = true p.CFrame = CFrame.new(x, y, z) p.Color = c p.Material = "SmoothPlastic" p.Parent = char return p end
@@ -30,7 +30,7 @@ local PetData, Balance = require(Shared.PetData), require(Shared.Balance)
 local function state(o)
 	local s = { speed = 0, rate = 1, best = 0, tread = 1, up = {}, rebirths = 0, pets = {}, team = {}, slots = 3, index = {}, nests = {}, nestSlots = 3, boosts = {},
 		quests = {}, intro = true, runs = 5, hatched = 5, items = {}, coins = 0, coinMult = 1, luck = 1, freeRevive = false, friends = 0, settings = {}, purchases = {},
-		sleds = { sled_start = true }, sled = "sled_start", pity = { 0, 0, 0 }, journey = { Step = 1, Have = 0 }, wild = {}, sold = {} }
+		sleds = { sled_start = true }, sled = "sled_start", pity = { 0, 0, 0 }, journey = { Step = 1, Have = 0 }, wild = {}, sold = {}, gifts = {} }
 	for k, v in o do s[k] = v end
 	local list, seen = {}, {}
 	for _, uid in s.team do table.insert(list, s.pets[uid].s .. ":" .. s.pets[uid].m .. ":" .. PetData.level(s.pets[uid].x or 0)) end
@@ -59,6 +59,8 @@ end
 local function dumpParts(rootInst, list, center)
 	for _, p in rootInst:GetDescendants() do
 		if p:IsA("Model") and p:GetAttribute("Skin") then
+			local body = p:FindFirstChildWhichIsA("MeshPart", true)
+			if body and body.LocalTransparencyModifier >= 1 then continue end -- погас: закрывал собой камеру
 			local bones, glow, back = {}, {}, rest(p)
 			for _, b in p:GetDescendants() do
 				if b:IsA("Bone") then
@@ -71,11 +73,21 @@ local function dumpParts(rootInst, list, center)
 			continue
 		end
 		if p:FindFirstAncestorWhichIsA("Model") and p:FindFirstAncestorWhichIsA("Model"):GetAttribute("Skin") then continue end
+		if p:IsA("Beam") and p.Enabled then -- луч смотрит на камеру: четыре угла, цвет и прозрачность по длине
+			local a, b, eye, ends = p.Attachment0.WorldPosition, p.Attachment1.WorldPosition, WS.CurrentCamera.CFrame.Position, {}
+			for i, at in { a, b } do
+				local side = (b - a):Cross(eye - at).Unit * (i == 1 and p.Width0 or p.Width1) / 2
+				for _, v in { at - side, at + side } do table.insert(ends, v.X) table.insert(ends, v.Y) table.insert(ends, v.Z) end
+			end
+			local keys = {} for _, k in p.Transparency.Keypoints do table.insert(keys, { k.Time, k.Value }) end
+			table.insert(list, { "ray", ends, keys, p.Color.Keypoints[1].Value:ToHex(), 0, 0, p.Color.Keypoints[#p.Color.Keypoints].Value:ToHex() })
+			continue
+		end
 		if p:IsA("BasePart") and p.ClassName ~= "Terrain" and p.Transparency < 1 and not (center and (p.Position - center).Magnitude > 1500) then
 			local c = { p.CFrame:GetComponents() }
 			for i = 1, 3 do c[i] = r3(c[i]) end
 			for i = 4, 12 do c[i] = math.floor(c[i] * 1000 + 0.5) / 1000 end
-			local kind = p:IsA("MeshPart") and ("m:" .. p.Parent.Name .. "/" .. p.Name) or p:IsA("WedgePart") and "w" or (p:IsA("Part") and p.Shape == Enum.PartType.Cylinder) and "c" or (p:FindFirstChildOfClass("SpecialMesh") or p:IsA("Part") and p.Shape == Enum.PartType.Ball) and "o" or "b"
+			local kind = p:IsA("MeshPart") and ((p.TextureID == "" and "t:" or "m:") .. p.Parent.Name .. "/" .. p.Name) or p:IsA("WedgePart") and "w" or p:IsA("CornerWedgePart") and "k" or (p:IsA("Part") and p.Shape == Enum.PartType.Cylinder) and "c" or (p:FindFirstChildOfClass("SpecialMesh") or p:IsA("Part") and p.Shape == Enum.PartType.Ball) and "o" or "b"
 			table.insert(list, { kind, c, { r3(p.Size.X), r3(p.Size.Y), r3(p.Size.Z) }, p.Color:ToHex(), math.max(p.Transparency, p.LocalTransparencyModifier), p.Material == Enum.Material.Neon and 1 or 0 })
 		end
 	end

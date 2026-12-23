@@ -45,6 +45,13 @@ function Show.box(e: any, size: Vector3, at: CFrame, color: Color3, neon: boolea
 	return p
 end
 
+-- Острый кусок: осколок, комок, искра, язык огня.
+function Show.shard(e: any, size: Vector3, at: CFrame, color: Color3, neon: boolean?): BasePart
+	local p = Make.shard(size, STAGE * at, color, e.props, neon)
+	p.CastShadow = not neon
+	return p
+end
+
 -- Лежачий круг радиуса r.
 function Show.disc(e: any, r: number, h: number, at: CFrame, color: Color3, neon: boolean?): Part
 	local p = Make.part(V3(h, r * 2, r * 2), HIDE, color, e.props, if neon then Enum.Material.Neon else nil, Enum.PartType.Cylinder)
@@ -101,7 +108,8 @@ function Show.burst(e: any, at: Vector3, n: number, color: Color3, speed: number
 	for _ = 1, n do
 		local k = s * (0.6 + rnd() * 0.9)
 		local dir = V3(rnd() * 2 - 1, 0.3 + rnd() * 1.1, rnd() * 2 - 1).Unit
-		e:toss(e:box(V3(k, k * (0.5 + rnd() * 0.6), k), CFrame.new(at + dir * s) * CFrame.Angles(rnd() * 6, rnd() * 6, 0), color:Lerp(WHITE, rnd() * 0.35)), dir * speed * (0.6 + rnd() * 0.7))
+		local size3 = V3(k * (0.3 + rnd() * 0.3), k * (0.9 + rnd() * 0.7), k * (0.5 + rnd() * 0.5))
+		e:toss(e:shard(size3, CFrame.new(at + dir * s) * CFrame.Angles(rnd() * 6, rnd() * 6, 0), color:Lerp(WHITE, rnd() * 0.35)), dir * speed * (0.6 + rnd() * 0.7))
 	end
 	Fx.burst(STAGE * CFrame.new(at), n, { color = color, color2 = WHITE, size = s * 1.6, life = 0.7, speed = speed })
 end
@@ -263,8 +271,9 @@ local function crumble(e: any)
 	for i = 1, 36 do
 		local at = skin(e, i * 2.4, (i - 0.5) / 40)
 		local out = (at - V3(0, EGG * 0.45, 0)).Unit
-		local k = 0.8 + rnd() * 0.9
-		e:toss(e:box(V3(k, k, 0.3), CFrame.lookAt(at, at + out), if i % 3 == 0 then spot else main), out * (26 + rnd() * 16) + V3(0, 16, 0))
+		local k = 0.7 + rnd() * 1.1
+		local turn = CFrame.Angles(0, 0, rnd() * 6) * CFrame.Angles(0, math.pi / 2, 0) -- треугольная пластина плашмя к скорлупе
+		e:toss(Make.wedge(V3(0.28, k * 1.3, k), STAGE * CFrame.lookAt(at, at + out) * turn, if i % 3 == 0 then spot else main, e.props), out * (26 + rnd() * 16) + V3(0, 16, 0))
 	end
 	Fx.burst(STAGE * CFrame.new(0, 4, 0), 30, { color = main, color2 = e.tint, size = 2.4, life = 0.8, speed = 40 })
 	e.shell:destroy()
@@ -499,6 +508,9 @@ function Hatch.show(result: any)
 		return
 	end
 	busy = true
+	while not Hud.home() do
+		task.wait(0.2) -- ответ сервера пришёл уже в заезде: сцена подождёт возвращения
+	end
 	-- Остальной интерфейс прячется: он закрыл бы сцену, а сообщение сервера выдало бы зверя раньше времени.
 	local was = Hud.quiet(true)
 	local hidden = {}

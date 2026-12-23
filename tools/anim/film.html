@@ -16,11 +16,12 @@ window.load=async(id,scene,W,H)=>{
   G.setIndex(Array.from({length:N},(_,i)=>i+[0,1,-1][i%3])); // обход в выгрузке обратный, иначе свет падает с изнанки
   G.setAttribute('position',new T.Float32BufferAttribute(m.p,3));G.setAttribute('normal',new T.Float32BufferAttribute(m.n,3));G.setAttribute('color',new T.BufferAttribute(c,3));G.setAttribute('skinIndex',new T.Uint16BufferAttribute(m.b,4));G.setAttribute('skinWeight',new T.Float32BufferAttribute(m.w,4));
   const glow=n!='Skin',o=new T.SkinnedMesh(G,glow?new T.MeshBasicMaterial({color:'#'+C[keys.indexOf(n)],side:T.DoubleSide}):new T.MeshStandardMaterial({vertexColors:true,roughness:.8,side:T.DoubleSide}));o.frustumCulled=false;o.castShadow=!glow;o.receiveShadow=!glow;o.bind(sk,new T.Matrix4());o.bindMode='detached';if(n=='GlowEye')eyes.push(o);s.add(o)}
- const cam=new T.PerspectiveCamera(32,W/H,.1,900),map=names.map(n=>d.names.indexOf(n));const reach=Math.max(d.size[1]*1.15,d.size[2]*.95,d.size[0]*.8);let run=0;
+ const block=new T.Mesh(new T.BoxGeometry(12,7.8,9).translate(0,3.9,0),new T.MeshStandardMaterial({color:'#7d92b5',transparent:true,opacity:.6}));s.add(block);
+ const cam=new T.PerspectiveCamera(32,W/H,.1,900),map=names.map(n=>d.names.indexOf(n));const reach=Math.max(d.size[1]*1.15,d.size[2]*.95,d.size[0]*.8);let run=0;const hop=scene=='jump'?6:0; // прыжок не помещался в кадр: камера дальше и выше
  window.count=d.frames.length;
- window.draw=(i,yaw)=>{const [mood,shut,B]=d.frames[i];if(mood=='run'||mood=='air')run+=1.6;
+ window.draw=(i,yaw)=>{const [mood,shut,B,wall]=d.frames[i];if(mood=='run'||mood=='air'||mood=='leap')run+=1.6;block.visible=wall!=null;block.position.z=wall||0;
   names.forEach((n,j)=>{const c=B[map[j]];bones[j].matrixWorld.set(c[3],c[4],c[5],c[0],c[6],c[7],c[8],c[1],c[9],c[10],c[11],c[2],0,0,0,1)});sk.update();eyes.forEach(e=>e.visible=!shut);
   marks.forEach(m=>{const z=((m.userData[1]+run+40)%80+80)%80-40;m.position.set(m.userData[0],.15,z)});
-  const a=yaw??-2.45;cam.position.set(Math.sin(a)*reach*1.95,d.size[1]*.6+reach*.3,Math.cos(a)*reach*1.95);cam.lookAt(0,d.size[1]*.46,0);R.render(s,cam);return mood};
+  const a=yaw??-2.45;cam.position.set(Math.sin(a)*(reach+hop)*1.95,d.size[1]*.6+reach*.3+hop,Math.cos(a)*(reach+hop)*1.95);cam.lookAt(0,d.size[1]*.46+hop*.7,0);R.render(s,cam);return mood};
  window.ready=1};
 </script>

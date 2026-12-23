@@ -8,7 +8,8 @@ local Make = require(script.Parent.Make)
 local Env = require(script.Parent.Env)
 local Rig = require(script.Parent.Rig)
 
-local World = { indoors = false } -- indoors: сцена вылупления, ровный дневной свет без дымки
+export type Look = { clock: number, sky: Color3, fog: Color3, density: number, dark: number? } -- dark: 0 день, 1 ночь
+local World = { indoors = false, stage = nil :: Look? } -- indoors: сцена вылупления, ровный дневной свет без дымки; stage: свет сцены тренировки
 local atmosphere: any, color: any, bloom: any, blur: any
 local cur = { clock = 13, sky = Color3.fromHex("8FD3FF"), fog = Color3.fromHex("CFEBFF"), haze = 0.6, density = 0.26 }
 local want = table.clone(cur)
@@ -79,6 +80,11 @@ function World.blur(size: number)
 	blur.Size = size
 end
 
+-- Свет, который стоит сейчас: сцена тренировки начинается с него.
+function World.now(): Look
+	return { clock = cur.clock, sky = cur.sky, fog = cur.fog, density = cur.density }
+end
+
 function World.update(dt: number)
 	local k = 1 - math.exp(-dt * 1.6)
 	-- Полная луна, сияние и парад планет приносят ночь.
@@ -89,8 +95,7 @@ function World.update(dt: number)
 	cur.sky = cur.sky:Lerp(if event then Color3.fromHex("FF6A5C") else want.sky, k)
 	cur.fog = cur.fog:Lerp(if event then Color3.fromHex("FFB49A") else want.fog, k)
 	cur.density += (want.density - cur.density) * k
-	Lighting.ClockTime = cur.clock
-	local at = Env.camera().CFrame.Position
+	local at = if World.stage then Vector3.zero else Env.camera().CFrame.Position -- погода лагеря в сцену не летит
 	cloud.CFrame = CFrame.new(at + Vector3.new(0, 42, -30))
 	if weather == "aurora" or weather == "parade" then
 		local t = os.clock()
@@ -101,15 +106,17 @@ function World.update(dt: number)
 			ribbon.Color = Color3.fromHSV((0.36 + 0.12 * math.sin(t * 0.2 + i * 0.7)) % 1, 0.55, 1)
 		end
 	end
-	atmosphere.Color = cur.fog
-	atmosphere.Decay = cur.sky
-	atmosphere.Density = cur.density
+	local look: Look = World.stage or World.now()
+	Lighting.ClockTime = look.clock
+	atmosphere.Color = look.fog
+	atmosphere.Decay = look.sky
+	atmosphere.Density = look.density
 	atmosphere.Haze = want.haze
 	atmosphere.Offset = 0.05
 	atmosphere.Glare = 0
-	local dark = if cur.clock > 18.5 or cur.clock < 5 then 1 else 0
-	Lighting.Ambient = Color3.fromHex("9498A6"):Lerp(cur.sky, 0.25 + dark * 0.35)
-	Lighting.OutdoorAmbient = Color3.fromHex("A3A8B8"):Lerp(cur.fog, 0.3)
+	local dark = look.dark or (if look.clock > 18.5 or look.clock < 5 then 1 else 0)
+	Lighting.Ambient = Color3.fromHex("9498A6"):Lerp(look.sky, 0.25 + dark * 0.35)
+	Lighting.OutdoorAmbient = Color3.fromHex("A3A8B8"):Lerp(look.fog, 0.3)
 	-- Замер по снимку игры: при 2,6 освещённая сторона выходила в 3,3 раза ярче своего цвета, и белое сливалось. Днём нужно около 1,3.
 	Lighting.Brightness = 1.05 + dark * 1.1
 	if World.indoors then

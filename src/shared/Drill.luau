@@ -11,7 +11,7 @@ D.TIME = 35 -- секунд тяги
 D.RATE = 3 -- рывков в секунду: чаще зверь не успевает упереться
 D.LADDER = { 1.5, 1.7, 2, 2.5, 3, 4, 5 }
 D.FLAG = 100 -- метров до флага: за него один раз на зверя дают лакомство
--- Помощь за Robux: табличка появляется один раз за тренировку и ждёт stay секунд. x100 это ровно один уровень.
+-- Помощь за Robux: табличка появляется один раз за тренировку и ждёт stay секунд. x100 это не меньше уровня.
 D.HELP = { { key = "Pull50", mult = 50, at = 11, stay = 6 }, { key = "Pull100", mult = 100, at = 22, stay = 6 } }
 
 export type Board = { at: number, stay: number, side: number, row: number } -- side -1 слева, 1 справа; row 1..3 сверху вниз
@@ -19,6 +19,11 @@ export type Board = { at: number, stay: number, side: number, row: number } -- s
 -- Опыт за один рывок.
 function D.xp(level: number): number
 	return math.max(3, level)
+end
+
+-- Опыт помощи за Robux. Малышу рывок даёт мало: ×100 не должно быть слабее бесплатного лакомства (900).
+function D.helpXp(level: number, mult: number): number
+	return mult * math.max(9, D.xp(level))
 end
 
 -- Когда и где появятся таблички. Сервер по тем же числам проверяет, что пойманная табличка уже была на экране.
@@ -47,7 +52,12 @@ end
 
 -- Отдохнул ли зверь: одна тренировка на каждую трассу (окно меняется раз в 5 минут для всего сервера).
 function D.rested(pet: { t: number? }, window: number): boolean
-	return pet.t ~= window
+	return (pet.t or -1) < window -- меньше бывает на сервере, где трассу не меняли: это те же пять минут
+end
+
+-- Поместится ли в зверя ещё mult рывков. Перед самым взрослением помощь за Robux пропала бы почти целиком.
+function D.room(pet: { x: number }, mult: number): boolean
+	return pet.x + D.helpXp(PetData.level(pet.x), mult) <= PetData.levelXp(PetData.MAX_LEVEL)
 end
 
 function D.grown(pet: { x: number }): boolean

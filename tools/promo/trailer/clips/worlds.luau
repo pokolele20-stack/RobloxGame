@@ -1,21 +1,20 @@
--- Миры с большими зверями, по секунде с небольшим на каждый.
-setup({ "sun_lion:normal:900", "storm_wolf:normal:900", "snow_markhor:normal:900" }, "sled_candy", 1e7)
+-- Миры и их хранители: камера едет перед упряжкой и смотрит назад, звери бегут на зрителя.
+setup({ "sun_lion:normal:900", "storm_wolf:normal:900" }, "sled_candy", 1e7)
 RunView.begin(false, 5, State.data.stats)
 roll(2.6)
-s.stats.cruise = 190
--- Камера едет перед упряжкой и смотрит назад: звери бегут на зрителя, хранитель за ними.
-for _, w in { { 2, 4300, 42, 1 }, { 4, 11300, 40, -1 }, { 5, 16300, 44, 1 }, { 6, 21200, 46, -1 }, { 7, 26600, 44, 1 }, { 8, 32600, 46, -1 } } do
-	s.zone, s.d, s.v, s.lead, s.x = w[1], w[2], 185, w[3], 0
-	s.ghost = 0
+s.stats.cruise = 185
+-- мир, место, отрыв хранителя, сторона камеры, вынос камеры, её высота, угол
+for _, w in { { 3, 8300, 34, -1, 70, 9, 50 }, { 4, 11300, 30, 1, 78, 3.4, 46 }, { 5, 16300, 34, -1, 74, 6, 50 }, { 7, 26600, 30, 1, 76, 5, 50 }, { 8, 32600, 36, -1, 82, 8, 48 } } do
+	s.zone, s.d, s.v, s.lead, s.x, s.ghost, s.wildNext = w[1], w[2], 185, w[3], 0, 0, 999
+	mod("Guard").side = w[4] -- хранитель бежит с той же стороны, где камера: упряжка его не закрывает
 	mod("Guard").spawn(w[1], 1) mod("Guard").chase(4, s, false)
 	World.zone(w[1])
 	cut("w" .. w[1])
-	for i = 1, 54 do
-		mod("TrackView").open(s.d - 60, s.d + 260, s.taken)
+	for i = 1, 46 do
+		bare() wipe(s.d - 60, s.d + 400)
 		frame(1 / FPS) s.lead = w[3]
-		local u = i / 54
-		look(60 - 10 * u, w[4] * (20 - 5 * u), 5 + 4 * u, -14, w[4] * -4, 14, 56)
-		if i > 12 then snap() end
+		look(w[5] - i * 0.25, w[4] * 15, w[6], -8, w[4] * -3, 11, w[7])
+		if i > 14 then snap() end
 	end
 end
 return tapeOut()

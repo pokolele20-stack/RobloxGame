@@ -33,5 +33,5 @@ for _, who in { { "малыш", 1.6, 0.35 }, { "обычный", 2.4, 0.65 }, { 
 end
 for _, level in { 1, 5, 10, 15, 19 } do
 	local x = PetData.levelXp(level)
-	print(string.format("уровень %d: ×50 до %d, ×100 до %d", level, PetData.level(x + 50 * Rules.xp(level) + 1e-3), PetData.level(x + 100 * Rules.xp(level) + 1e-3)))
+	print(string.format("уровень %d: ×50 до %d, ×100 до %d", level, PetData.level(x + Rules.helpXp(level, 50) + 1e-3), PetData.level(x + Rules.helpXp(level, 100) + 1e-3)))
 end

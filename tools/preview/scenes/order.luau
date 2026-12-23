@@ -73,14 +73,17 @@ assert(crashes == 0, "послушался урока и врезался")
 reborn(function() step(0.3) end) step(0.1)
 assert(hum().Sit and hum().WalkSpeed == 0, "возродился в заезде и не сел")
 assert(hrp().Position.Z < -300, "возродился и не едет")
--- 4. Гибель на итоге: стоит у своей площадки.
-s.d = 1990
+-- 4. Победа: хранитель отстаёт, а не прижимает сани. Гибель на итоге: стоит у своей площадки.
+local Guard = mod("Guard")
+s.d = 1940 while not s.done do step(1 / 30) end
+local back = Guard.lead step(0.4)
+assert(RunView.active and Guard.lead > back and not Guard.rig.anim.pin, "победа в первой погоне выглядит поимкой")
 reborn(function() step(0.5, true) for _ = 1, 60 do if not RunView.active then break end step(1 / 30, true) end end)
 task.wait(0.4)
 assert(not RunView.active and (hrp().Position - State.campSpawn().Position).Magnitude < 6, "после гибели на итоге не у своей площадки")
 State.data.intro = true
 -- 5. Вылупление: персонаж стоит, заезд из него не начинается, потом отпущен.
-gui.Over:ClearAllChildren()
+Hud.closeResult()
 task.spawn(mod("Hatch").show, { s = "frost_jerboa", m = "normal", x = 0, new = true })
 task.wait(0.2) assert(World.indoors and hrp().Anchored, "во время вылупления персонаж ходит")
 Hud.run_() assert(not RunView.active, "заезд начался из вылупления")
@@ -94,7 +97,17 @@ step(0.2) local alone = #WS.Live:GetDescendants()
 env.players = { me, guest } step(0.5) local both = #WS.Live:GetDescendants()
 env.players = { me } step(0.5) print(`деталей без соседа {alone}, с ним {both}, после выхода {#WS.Live:GetDescendants()}`)
 assert(both > alone and #WS.Live:GetDescendants() == alone, "после выхода соседа остался мусор")
--- 7. Сервер не ответил после фильма: лагерь, камера за игроком, трасса убрана.
+-- 7. Из лагеря в заезд с неубранным итогом: лист уходит. Яйцо, открытое в затемнение, ждёт возвращения.
+local function sheets() local n = 0 for _, f in gui.Over:GetDescendants() do if f:IsA("ImageLabel") and f.Active then n += 1 end end return n end
+for _ = 1, 2 do Hud.result({ coins = 1, eggs = {}, distance = 500, best = false, wild = {}, lost = 0 }, s) end
+assert(sheets() == 1, "листы итога копятся")
+task.spawn(Hud.run_) task.wait(0.1)
+task.spawn(mod("Hatch").show, { s = "frost_jerboa", m = "normal", x = 0, new = true })
+for _ = 1, 60 do step(1 / 30, true) assert(not World.indoors, "вылупление началось посреди заезда") end
+assert(RunView.active and sheets() == 0, "лист итога остался в новом заезде")
+RunView.stop() task.wait(0.5) assert(World.indoors, "яйцо из очереди не показано после заезда")
+for _ = 1, 50 do if not World.indoors then break end task.wait(0.5) end
+-- 8. Сервер не ответил после фильма: лагерь, камера за игроком, трасса убрана.
 works = false State.data.intro = false
 Film.play(function() return answers["Run.Start"]() end, BEGIN) Film.skip()
 while Film.active do step(1 / 30) end step(0.1)

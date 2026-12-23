@@ -86,7 +86,7 @@ local function show(id: string)
 		wide = 150
 	end
 	local w = Ui.wide(text, px) + 64 + wide + (if wide > 0 then 14 else 0)
-	local f = Ui.pic(Hud.top(), "plank", UDim2.new(0.5, 0, 0, top), UDim2.fromOffset(w, 84), Ui.C.timber, Vector2.new(0.5, 0))
+	local f = Ui.pic(Hud.top(), "plank", UDim2.new(0.5, 0, 0, Hud.under(top)), UDim2.fromOffset(w, 84), Ui.C.timber, Vector2.new(0.5, 0))
 	local x = 28
 	for _, cap in caps do
 		local size = math.max(56, Ui.wide(cap, 26) + 34)
@@ -155,7 +155,7 @@ local function clear(s: Sim.State, item: Track.Item, x: number): boolean
 end
 
 -- Что впереди, чего игрок ещё не видел.
-local function look(s: Sim.State)
+local function look(s: Sim.State, input: Sim.Input)
 	if s.air or s.nitro > 0 or s.ghost > 0 then
 		return
 	end
@@ -181,7 +181,8 @@ local function look(s: Sim.State)
 				local id = if way then "steer" elseif fresh("jump") then "jump" else "mush"
 				if fresh(id) and far < DO[id].from and far > DO[id].wait and math.abs(item.x - s.x) < item.r + 5 then
 					if id == "mush" then
-						s.energy = 1
+						input.gift = true -- полная шкала один раз: сервер запомнит, что урок был
+						known.mush = true
 					end
 					start(s, id, item)
 					return
@@ -201,7 +202,7 @@ end
 function Lessons.update(real: number, s: Sim.State, input: Sim.Input): number
 	top = if s.intro then 0 else 92
 	if not now then
-		look(s)
+		look(s, input)
 	end
 	local want = 1
 	local l = now
