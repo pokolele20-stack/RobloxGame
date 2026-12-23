@@ -24,6 +24,7 @@ export type Party = {
 	sled: Rig.Rig, pets: { Puller }, seat: Vector3, frame: CFrame, tilt: number,
 	pitch: number, cower: number, -- пойманы: насколько задран нос саней, насколько звери обернулись и присели
 	loud: boolean?, -- слышны ли шаги: только у своей упряжки
+	loot: Rig.Rig?, -- украденное яйцо на коленях: едет из фильма до конца первой погони
 	snow: ParticleEmitter, fire: ParticleEmitter, holder: Part, trails: { Trail },
 	update: (Party, number, number, number, number, number, number, Animator.Mood, ((Leap.Hop, number, number, number) -> (number, number))?, boolean?) -> (),
 	destroy: (Party) -> (),
@@ -206,6 +207,9 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	local air = y > 0.4
 	local at = Path.frame(d, x, y + 0.1)
 	self.frame = at * CFrame.Angles(self.pitch + if air then 0.1 else 0, -self.tilt * 0.35, -self.tilt * 0.3)
+	if self.loot then
+		self.loot:place(self:seatFrame() * CFrame.new(0, 1, -2.1))
+	end
 	self:swing(dt, vx, v)
 	self.sled:place(self.frame)
 	self.holder.CFrame = self.frame * CFrame.new(0, 0.4, self.sled.size.Z / 2)
@@ -300,6 +304,9 @@ end
 
 function Party.destroy(self: any)
 	self.sled:destroy()
+	if self.loot then
+		self.loot:destroy()
+	end
 	for _, p in self.pets do
 		p.rig:destroy()
 		p.rope:Destroy()

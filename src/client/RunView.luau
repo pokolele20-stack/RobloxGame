@@ -51,6 +51,7 @@ local HERO_TEAM = "inferno_dragon:normal:16,astral_leviathan:normal:13,spirit_st
 -- Дикий зверь впереди. out: секунды с тех пор, как пойман или ушёл.
 type Beastie = { rig: Rig.Rig, x: number, gap: number, ring: Frame, label: TextLabel, board: BillboardGui, out: number?, won: boolean, hop: Leap.Hop, side: number }
 local wild: Beastie? = nil
+local rider: Humanoid? = nil -- кто посажен в сани
 
 local function character(): (BasePart?, Humanoid?)
 	local char = Env.player.Character
@@ -62,6 +63,7 @@ end
 
 local function seat(on: boolean)
 	local _, humanoid = character()
+	rider = humanoid
 	if humanoid then
 		humanoid.Sit = on
 		humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, not on)
@@ -154,17 +156,18 @@ local function updateWild(dt: number, s: Sim.State)
 	end
 end
 
-function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, done: { number }?)
+-- crew: готовая упряжка из фильма. Её звери бегут дальше с того же шага, и на стыке не надо строить новых.
+function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, done: { number }?, crew: any)
 	TrackView.start(seed, intro)
 	sim = Sim.new(seed, stats, intro, done)
 	-- Первый заезд везёт взятая взаймы легендарная упряжка: видно, к чему идти.
-	party = Party.new(Party.parse(if intro then HERO_TEAM else Env.player:GetAttribute("Team") :: string?), if intro then "sled_husky" else (Env.player:GetAttribute("Sled") :: string?) or "sled_start");
+	party = crew or Party.new(Party.parse(if intro then HERO_TEAM else Env.player:GetAttribute("Team") :: string?), if intro then "sled_husky" else (Env.player:GetAttribute("Sled") :: string?) or "sled_start");
 	(party :: any).loud = true
 	tall = 0
 	for _, p in party.pets do
 		tall = math.max(tall, math.clamp((p.rig.height - 9) * 1.1, 0, 12))
 	end
-	local event = ((Workspace:GetAttribute("YetiEvent") :: number?) or 0) > Workspace:GetServerTimeNow()
+	local event = not intro and ((Workspace:GetAttribute("YetiEvent") :: number?) or 0) > Workspace:GetServerTimeNow()
 	bigger = if event then 1.25 else 1
 	Guard.spawn(1, bigger)
 	recordAt = if intro then 0 else (Env.player:GetAttribute("Best") :: number?) or 0
@@ -180,9 +183,6 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	seat(true)
 	World.zone(1)
 	World.setEvent(event)
-	if intro then
-		World.weather("clear") -- первая погоня всегда при ясном небе
-	end
 	Lessons.reset()
 	Hud.runStart(sim :: any, intro)
 	Sound.play("roar")
@@ -247,6 +247,7 @@ end
 local function caught()
 	phase = "caught"
 	clock = 0
+	Lessons.reset() -- доска урока закрыла бы поимку
 	skid = math.min(46, (sim :: Sim.State).v * 0.3)
 	held = 0
 	local x = (sim :: Sim.State).x
@@ -422,7 +423,7 @@ local function camera(dt: number, s: Sim.State)
 			-- Поймал: ниже, ближе и чуть спереди, медленно подъезжает.
 			local push = 1 - 0.14 * math.min(1, (clock - Guard.STRIKE) / 5)
 			pos = { d = skid + away * 0.62 * push, x = s.x + swingSide * away * 0.84 * push, y = 3.5 + span * 0.1 }
-			look = { d = skid - span * 0.2, x = s.x, y = span * 0.36 }
+			look = { d = skid - span * 0.2, x = s.x, y = span * 0.42 }
 			if held < 1 then
 				held = 1
 				camPos, camLook = nil, nil
@@ -432,7 +433,7 @@ local function camera(dt: number, s: Sim.State)
 			pos = { d = away * 0.2 + skid * 0.5, x = s.x + swingSide * away, y = 6 }
 			look = { d = -span * 0.3 + skid * 0.5, x = s.x, y = span * 0.46 }
 		end
-		wantFov = math.clamp(math.deg(2 * math.atan(span * (if hit then 0.58 else 0.74) / away)), 50, 88)
+		wantFov = math.clamp(math.deg(2 * math.atan(span * (if hit then 0.64 else 0.74) / away)), 50, 88)
 		rate = 9
 	elseif phase == "start" or (enterAt >= 0 and since < TURN + BACK) then
 		pos, look = swing(math.clamp((since - TURN) / BACK, 0, 1), s.x, pos, look)
@@ -516,6 +517,11 @@ function RunView.update(dt: number)
 		party:setFire(s.nitro > 0 or s.boost > 0.2)
 		party:update(dt, s.d, s.x, s.y, if phase == "start" then START_V else s.v, s.vx, mood, s, flight)
 		Sound.ride(if phase == "start" then 30 else s.v, s.y > 0.4)
+	end
+	-- Персонаж погиб и родился заново посреди заезда: садится обратно.
+	local _, humanoid = character()
+	if humanoid ~= rider then
+		seat(true)
 	end
 	hold(party:seatFrame() * CFrame.new(0, 1.6, 0), if phase == "ride" then party.frame.LookVector * s.v else Vector3.zero)
 

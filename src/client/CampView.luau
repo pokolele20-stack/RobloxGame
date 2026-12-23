@@ -25,6 +25,7 @@ local Hatch = require(script.Parent.Hatch)
 local L = require(script.Parent.L10n)
 local Fx = require(script.Parent.Fx)
 local Sound = require(script.Parent.Sound)
+local World = require(script.Parent.World)
 
 local Camp = {}
 local folder = Instance.new("Folder")
@@ -70,6 +71,13 @@ end
 local function solid(size: Vector3, at: CFrame, parent: Instance?): Part
 	local p = Make.part(size, at, Color3.new(1, 1, 1), parent or folder)
 	p.Transparency, p.CanCollide, p.CastShadow = 1, true, false
+	return p
+end
+
+-- По этому ходят: настил, дорога, бордюр. Общий пол лежит ниже, и без опоры ноги уходили в доски по щиколотку.
+-- Ступень не выше 1,3: на неё персонаж поднимается сам, без прыжка.
+local function firm(p: Part): Part
+	p.CanCollide = true
 	return p
 end
 
@@ -150,16 +158,16 @@ function Camp.build()
 	for i = 0, 18 do
 		local long = if i == 18 then 16 else 20
 		local z = 186 - i * 20 - long / 2
-		local road = Make.part(Vector3.new(44, 0.6, long), CFrame.new(0, 0.05, z), if i % 2 == 0 then c("CFDDEA") else c("BFD0E1"), folder)
+		local road = firm(Make.part(Vector3.new(44, 0.6, long), CFrame.new(0, 0.05, z), if i % 2 == 0 then c("CFDDEA") else c("BFD0E1"), folder))
 		TrackView.studs(road, road.Color)
 		for side = -1, 1, 2 do
-			Make.part(Vector3.new(3, 2.2, long), CFrame.new(side * 23.5, 0.6, z), if i % 2 == 0 then c("C8423C") else c("E9EEF3"), folder)
+			firm(Make.part(Vector3.new(3, 2.2, long), CFrame.new(side * 23.5, 0.15, z), if i % 2 == 0 then c("C8423C") else c("E9EEF3"), folder))
 		end
 	end
 	-- Круглая площадь у костра. Верх у дороги, площади и каймы на разной высоте, иначе они мерцают.
-	local plaza = Make.part(Vector3.new(0.6, 124, 124), CFrame.new(0, 0.18, 232) * CFrame.Angles(0, 0, math.pi / 2), c("CBD9E7"), folder, nil, Enum.PartType.Cylinder)
+	local plaza = firm(Make.part(Vector3.new(0.6, 124, 124), CFrame.new(0, 0.18, 232) * CFrame.Angles(0, 0, math.pi / 2), c("CBD9E7"), folder, nil, Enum.PartType.Cylinder))
 	plaza.CastShadow = false
-	Make.part(Vector3.new(0.5, 132, 132), CFrame.new(0, 0, 232) * CFrame.Angles(0, 0, math.pi / 2), c("C8423C"), folder, nil, Enum.PartType.Cylinder).CastShadow = false
+	firm(Make.part(Vector3.new(0.5, 132, 132), CFrame.new(0, 0, 232) * CFrame.Angles(0, 0, math.pi / 2), c("C8423C"), folder, nil, Enum.PartType.Cylinder)).CastShadow = false
 	Rig.static("start_gate", nil, CFrame.new(0, 0, GATE), nil, folder)
 	for side = -1, 1, 2 do
 		solid(Vector3.new(9, 40, 9), CFrame.new(side * 29, 20, GATE))
@@ -219,8 +227,8 @@ function Camp.build()
 		sites[i] = site
 		local base = Plots.frame(i)
 		for side = -1, 1, 2 do
-			Make.part(Vector3.new(69, 0.7, 1.6), base * CFrame.new(0, 0.1, 4 + side * 34), Ui.C.timber, site)
-			Make.part(Vector3.new(1.6, 0.7, 69), base * CFrame.new(side * 33.5, 0.1, 4), Ui.C.timber, site)
+			firm(Make.part(Vector3.new(69, 0.7, 1.6), base * CFrame.new(0, 0.1, 4 + side * 34), Ui.C.timber, site))
+			firm(Make.part(Vector3.new(1.6, 0.7, 69), base * CFrame.new(side * 33.5, 0.1, 4), Ui.C.timber, site))
 		end
 		for k = 1, 7 do
 			local id = TREES[1 + math.floor(rand() * #TREES)]
@@ -438,8 +446,8 @@ local function makePlot(player: Player, key: string): Plot
 	local mill = Rig.new("mill_" .. math.ceil(tread / 2), Rig.tall("mill_" .. math.ceil(tread / 2)) * Plots.MILL)
 	local plot: Plot = { key = key, team = team, members = Party.parse(team), folder = f, pets = {}, eggs = "", nests = {}, party = nil, base = base, mill = mill, sign = nil }
 	-- Настил цвета дорожек в деревянной раме.
-	Make.part(Vector3.new(70, 1, 72), base * CFrame.new(0, 0.1, 4), Ui.C.timber, f)
-	local top = Make.part(Vector3.new(66, 1, 68), base * CFrame.new(0, 0.3, 4), c(DECK[tread]), f)
+	firm(Make.part(Vector3.new(70, 1, 72), base * CFrame.new(0, 0.1, 4), Ui.C.timber, f))
+	local top = firm(Make.part(Vector3.new(66, 1, 68), base * CFrame.new(0, 0.3, 4), c(DECK[tread]), f))
 	TrackView.studs(top, top.Color)
 	fillPets(plot, tread)
 	fillNests(player, plot)
@@ -538,7 +546,7 @@ local gym = { on = false, fresh = true, loose = false, jump = false, since = 0, 
 
 -- Приходит от пробела, кнопки прыжка на экране и геймпада. Первые полсекунды не в счёт: игрок мог на дорожку запрыгнуть.
 UserInputService.JumpRequest:Connect(function()
-	gym.jump = gym.on and os.clock() - gym.since > 0.5
+	gym.jump = gym.on and not World.indoors and os.clock() - gym.since > 0.5
 end)
 
 -- Бег берётся из стандартного сценария персонажа: у каждого свой, купленный.
@@ -640,7 +648,7 @@ end
 local function floorAt(at: Vector3, base: CFrame): number
 	local p = base:PointToObjectSpace(at)
 	local x = math.abs(at.X)
-	return if math.abs(p.X) < 35 and p.Z > -32 and p.Z < 40 then 0.95 elseif x < 22 then 0.5 elseif x < 25 then 1.85 else 0.15
+	return if math.abs(p.X) < 35 and p.Z > -32 and p.Z < 40 then 0.95 elseif x < 22 then 0.5 elseif x < 25 then 1.4 else 0.15
 end
 
 -- Чего новичок ещё не делал: подсказка и место.
