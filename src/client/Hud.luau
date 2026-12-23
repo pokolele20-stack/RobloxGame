@@ -283,6 +283,7 @@ local function buildCamp()
 
 	-- Восемь миров: открытые цветные, у ближайшего закрытого полоса, сколько «Скорости» набрано.
 	local strip = Ui.new("ImageButton", { Name = "Worlds", BackgroundTransparency = 1, AutoButtonColor = false, Position = UDim2.new(0.5, 0, 0, -8), AnchorPoint = V2(0.5, 0), Size = UDim2.fromOffset(#Zones.list * 50, 84) }, safe)
+	refs.worlds = strip
 	for i, z in Zones.list do
 		refs["world" .. i] = Ui.sticker(strip, "w_" .. z.id, UDim2.fromOffset(i * 50 - 25, 25), UDim2.fromOffset(58, 58))
 	end
@@ -453,7 +454,7 @@ end
 function Hud.quiet(on: boolean): boolean
 	local was = quiet
 	quiet = on
-	for _, key in { "bottom", "sky", "event", "boosts", "rate" } do
+	for _, key in { "bottom", "sky", "event", "boosts", "rate", "worlds" } do
 		refs[key].Visible = not on
 	end
 	refs.best.Visible = not guided and refs.tip == nil
@@ -933,18 +934,6 @@ function Hud.zone(index: number)
 	Ui.sticker(f, "egg_" .. id, UDim2.fromOffset(62, 38), UDim2.fromOffset(124, 124)).Rotation = -6
 	Ui.title(f, name, UDim2.new(0, 126, 0.5, -3), 48, V2(0, 0.5))
 	task.spawn(hang, f, UDim2.new(0.5, 0, 0, y), UDim2.new(0.5, 0, 0, -200), 1.7)
-end
-
--- Ворота закрыты: какой мир и какая нужна «Скорость».
-function Hud.gate(index: number)
-	local y = Hud.under(LOW + 4)
-	local z = Zones.list[index]
-	local text = L.t("world_gate", L.t("z_" .. z.id), L.num(z.need))
-	local f = Ui.panel(popsTop, UDim2.new(), UDim2.fromOffset(Ui.wide(text, 34) + 176, 88), Ui.EGG["egg_" .. z.id], V2(0.5, 0))
-	sign = f
-	Ui.sticker(f, "w_" .. z.id, UDim2.fromOffset(62, 38), UDim2.fromOffset(124, 124)).Rotation = -6
-	Ui.text(f, text, UDim2.fromOffset(126, 0), UDim2.new(1, -146, 1, -6), 34, { align = LEFT })
-	task.spawn(hang, f, UDim2.new(0.5, 0, 0, y), UDim2.new(0.5, 0, 0, -200), 4)
 end
 
 function Hud.flash(hex: string)

@@ -178,9 +178,7 @@ function builders.pets(b: Frame, data: any)
 		local line = Ui.text(side, "", UDim2.fromOffset(8, 174), UDim2.new(1, -16, 0, 24), 17)
 		local shown: { any } = {}
 		for i, skill in skills do
-			local b = Ui.button(side, "", UDim2.new(0.5, (i - (#skills + 1) / 2) * 56, 0, 150), UDim2.fromOffset(50, 52), Ui.INK, function() end, { anchor = MIDDLE, pic = "octo" })
-			Ui.sticker(b.frame, skill.pic, UDim2.new(0.5, 0, 0.5, -3), UDim2.fromOffset(48, 48))
-			b.frame.Name = "Skill"
+			local b
 			local function show()
 				for _, other in shown do
 					other.set(Ui.INK)
@@ -189,7 +187,9 @@ function builders.pets(b: Frame, data: any)
 				line.Text = skill.text
 				line.TextSize = Ui.fitpx(skill.text, 296, 18, true)
 			end
-			b.frame.Activated:Connect(show)
+			b = Ui.button(side, "", UDim2.new(0.5, (i - (#skills + 1) / 2) * 56, 0, 150), UDim2.fromOffset(50, 52), Ui.INK, show, { anchor = MIDDLE, pic = "octo" })
+			Ui.sticker(b.frame, skill.pic, UDim2.new(0.5, 0, 0.5, -3), UDim2.fromOffset(48, 48))
+			b.frame.Name = "Skill"
 			table.insert(shown, b)
 			if i == math.min(2, #skills) then
 				show()

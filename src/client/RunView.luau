@@ -431,7 +431,6 @@ local function react(s: Sim.State, events: { Sim.Event })
 			local long = math.max(30, shut.start - (party :: any).length - 14 - s.d)
 			local time = math.clamp(2 * long / s.v, 1.6, 4.2)
 			brake = { from = s.d, long = long, time = time, power = math.max(1.3, s.v * time / long) }
-			Hud.gate(e.value :: number)
 			Sound.play("zone")
 			send()
 			task.delay(time + 1.5, finish)
