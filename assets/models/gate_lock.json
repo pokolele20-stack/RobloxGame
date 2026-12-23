@@ -2,16 +2,16 @@
  "id": "gate_lock",
  "skin": true,
  "assetId": 90342242330794,
- "mark": "c75515fdf0fb",
- "tris": 1484,
+ "mark": "dd0fabe9c6e4",
+ "tris": 1356,
  "size": [
   18.7,
-  36.68,
+  32.08,
   5.4
  ],
  "core": [
   18.7,
-  36.68,
+  32.08,
   5.4
  ],
  "gait": "gate",

@@ -23,7 +23,7 @@ def link(at, h, w, r, turn, b, cols=('Chain', 'ChainD')):
     for j in range(N):
         k = (j + 1) % N; mid = sum(G[j] + G[k]) / 8
         for i in range(4): n = (i + 1) % 4; q = [G[j][i], G[j][n], G[k][n], G[k][i]]; f = np.cross(q[1] - q[0], q[2] - q[0]); q = q[::-1] if f @ (sum(q) / 4 - mid) < 0 else q; col = cols[0] if i in (0, 3) else cols[1]; m.t += [[col, np.array([q[0], q[1], q[2]]), [{b: 1.0}] * 3, 'link'], [col, np.array([q[0], q[2], q[3]]), [{b: 1.0}] * 3, 'link']]
-for i in range(5): link((0, 0, 9.2 - i * 2.3), 1.62, .95, .42, 90 * (i % 2), 'Chain1')      # верх цепи прячется в арке
+for i in range(3): link((0, 0, 4.6 - i * 2.3), 1.62, .95, .42, 90 * (i % 2), 'Chain1')      # верх цепи прячется в арке
 link((0, 0, -2.3), 1.62, .95, .42, 90, 'Chain2'); link((0, 0, -4.6), 1.62, 1.05, .45, 0, 'Chain2')
 # дужка: каждая половина держится за свою половинку замка
 for s, b in ((1, 'HalfL'), (-1, 'HalfR')):

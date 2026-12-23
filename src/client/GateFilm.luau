@@ -11,6 +11,7 @@ local Act = require(script.Parent.Act)
 local Guard = require(script.Parent.Guard)
 local Path = require(script.Parent.Path)
 local Make = require(script.Parent.Make)
+local Art = require(script.Parent.Art)
 local Rig = require(script.Parent.Rig)
 local Fx = require(script.Parent.Fx)
 local Sound = require(script.Parent.Sound)
@@ -20,11 +21,12 @@ local L = require(script.Parent.L10n)
 
 local GateFilm = {}
 
-local BRAKE = 1.35 -- сколько тормозят
+local BRAKE = 1.25 -- сколько тормозят
 local TOUCH = 20 -- с какой скоростью передний зверь доезжает до створок
-local FULL, SHORT = 5, 2.15 -- длина сцены от начала торможения
+local FULL, SHORT = 5.2, 2.3 -- длина сцены от начала торможения
 local SKIP = 1 -- раньше сцену не пропустить
 GateFilm.SKIP = SKIP
+local CLODS = 60
 local AGAIN = 5 -- через сколько заездов те же ворота снова показывают сцену целиком
 
 -- Голос хозяина: какой звук и какой высоты. Отказ и радость.
@@ -96,6 +98,11 @@ function GateFilm.shut(index: number, s: Sim.State, party: any): Film
 	for i, p in party.pets do
 		table.insert(self.beasts, { p = p, act = Act.new(p.rig.anim), lane = p.lane, lead = false, push = 0, wait = i })
 	end
+	local top = 0
+	for _, p in party.pets do
+		top = math.max(top, p.rig.height)
+	end
+	self.high = math.clamp(top + 7, 19, 34) -- камера замка смотрит поверх голов
 	local front = -math.huge
 	for _, b in self.beasts do
 		front = math.max(front, b.p.ahead)
@@ -103,16 +110,21 @@ function GateFilm.shut(index: number, s: Sim.State, party: any): Film
 	for _, b in self.beasts do
 		b.lead = b.p.ahead > front - 3
 	end
-	-- Веер снега или песка из-под полозьев: два источника на всю сцену.
+	-- Веер снега или песка из-под полозьев: облако и комья. Комья сделаны заранее и летают по кругу.
 	local z = Zones.list[index - 1]
+	local pale = z.ground:Lerp(Color3.new(1, 1, 1), 0.8)
 	local a = Make.anchor(party.frame, Rig.root)
 	self.fanAt = a
-	self.fan = Make.emitter(a, { color = z.ground:Lerp(Color3.new(1, 1, 1), 0.55), color2 = z.ground, size = 6.5, life = 0.75, speed = 46, smoke = true })
-	self.chunks = Make.emitter(a, { color = z.ground:Lerp(Color3.new(1, 1, 1), 0.3), color2 = z.ground, size = 1.6, life = 0.8, speed = 58, gravity = 90 })
-	for _, e in { self.fan, self.chunks } do
-		e.EmissionDirection = Enum.NormalId.Front
-		e.SpreadAngle = Vector2.new(34, 22)
-		e.Rate = 0
+	self.fan = Make.emitter(a, { color = pale, color2 = z.ground:Lerp(pale, 0.5), size = 5, life = 0.8, speed = 40, smoke = true, tex = Art.smoke })
+	self.fan.EmissionDirection = Enum.NormalId.Front
+	self.fan.SpreadAngle = Vector2.new(40, 24)
+	self.clods = {}
+	self.due, self.turn = 0, 0
+	for i = 1, CLODS do
+		local size = 0.8 + 1.7 * math.random() ^ 2
+		local p = Make.shard(Vector3.new(size * 1.3, size, size * 1.1), CFrame.new(0, -300, 0), if i % 4 == 0 then z.ground else pale, Rig.root)
+		p.CastShadow = false
+		table.insert(self.clods, { part = p, at = Vector3.new(0, -300, 0), v = Vector3.zero, spin = CFrame.identity, turn = CFrame.Angles(math.random() * 0.3, math.random() * 0.3, math.random() * 0.2), low = size * 0.2 })
 	end
 	host.hear = function()
 		-- Титан бьёт кулаком о землю.
@@ -177,7 +189,9 @@ function Film.step(self: any, dt: number, s: Sim.State): string
 	local power = if t < 0 then 0 else math.clamp(self.v / 90, 0, 1)
 	-- Веер бьёт вперёд и в сторону, куда едет борт.
 	self.fanAt.CFrame = Path.frame(self.d - 1, s.x, 0.6) * CFrame.Angles(0.42, self.side * 0.5, 0)
-	self.fan.Rate, self.chunks.Rate = 130 * power, 90 * power
+	self.fan.Rate = 70 * power
+	self.fan.Enabled = power > 0.05
+	self:spray(dt, s.x, power)
 	if self:once("skid", 0) then
 		Sound.play("land", 0.7)
 		Sound.play("near", 0.45, 1)
@@ -190,7 +204,7 @@ function Film.step(self: any, dt: number, s: Sim.State): string
 		host:play("watch")
 	end
 	if self:once("bump", brake) then
-		host:bump(1.5)
+		host:bump(2.3)
 		Fx.shake(2.4)
 		Sound.play("crash", 0.75, 0.9)
 		Fx.burst(Path.frame(self.g - 2, 0, 5), 16, { color = Zones.list[self.index].edge:Lerp(Color3.new(1, 1, 1), 0.6), size = 4.5, life = 0.6, speed = 20, smoke = true })
@@ -199,11 +213,11 @@ function Film.step(self: any, dt: number, s: Sim.State): string
 				Act.hit(b.act)
 			end
 		end
-		if not self.short then
-			self:cut()
-		end
 	end
-	local drop = brake + if self.short then 0.12 else 0.92
+	if not self.short and self:once("near", brake - 0.22) then
+		self:cut()
+	end
+	local drop = brake + if self.short then 0.12 else 0.8
 	if self:once("lock", drop) then
 		self.lock = Gate.lock(host, false)
 		self.lock:show(self.have, self.need, 0)
@@ -263,6 +277,9 @@ function Film.step(self: any, dt: number, s: Sim.State): string
 		local glance = own - 1.1 - 0.35 * (i % 3)
 		w.look = if own > 0.9 and glance < 0 or glance > 1.6 then (if b.lane >= 0 then 1 else -1) else 0
 	end
+	if not self.short and self:once("wait", drop + 2.4) then
+		self:cut()
+	end
 	-- Хранитель порычал и сел ждать.
 	local foe = Guard.rig
 	if foe and touch > 0.75 then
@@ -280,6 +297,35 @@ function Film.step(self: any, dt: number, s: Sim.State): string
 	return if t < 0 then "run" else "idle"
 end
 
+-- Комья: сани едут боком и сгребают их бортом вперёд. Долетевшие лежат валиком перед полозьями.
+function Film.spray(self: any, dt: number, x: number, power: number)
+	local ahead = Path.frame(self.d).LookVector
+	local right = Path.frame(self.d).RightVector
+	self.due += dt * 95 * power
+	while self.due > 1 do
+		self.due -= 1
+		self.turn = self.turn % CLODS + 1
+		local c = self.clods[self.turn]
+		local r = math.random
+		c.at = Path.frame(self.d + 2 + r() * 2, x + (r() - 0.5) * 11, 0.4).Position
+		c.v = ahead * (self.v * (0.75 + 0.35 * r()) + 8) + right * (r() - 0.5) * 34 + Vector3.new(0, 12 + 32 * r() * (0.4 + 0.6 * power), 0)
+	end
+	for _, c in self.clods do
+		if c.at.Y > -200 then
+			c.v += Vector3.new(0, -95 * dt, 0)
+			c.at += c.v * dt
+			if c.at.Y < c.low then -- лёг: проскальзывает и замирает
+				c.at = Vector3.new(c.at.X, c.low, c.at.Z)
+				c.v = Vector3.new(c.v.X, 0, c.v.Z) * math.exp(-dt * 9)
+			else
+				c.spin *= c.turn
+			end
+			table.insert(Rig.moveParts, c.part)
+			table.insert(Rig.moveFrames, CFrame.new(c.at) * c.spin)
+		end
+	end
+end
+
 -- Где камера: точка, цель и угол обзора. Пока сани не тормозят, работает обычная камера заезда.
 function Film.view(self: any): (CFrame?, number)
 	if self.shot == 0 then
@@ -294,30 +340,37 @@ function Film.view(self: any): (CFrame?, number)
 		to = Path.frame(g, 0, 19 + 6 * u)
 		fov = 58
 	elseif self.shot == 1 then
-		-- Низко сбоку: веер летит к камере, сани разворачивает, вдали тормозит хранитель.
-		local u = age / self.brake
-		at = Path.frame(self.stop + 17, -side * 23, 5.5)
-		to = Path.frame(self.d + 3 - 9 * ease(u), 0, 7.5 + 2 * u)
-		fov = 60
+		-- Низко сбоку: веер летит к камере, сани разворачивает, вдали тормозит хранитель. Издали крупно, вблизи широко.
+		local u = math.clamp(age / self.brake, 0, 1)
+		at = Path.frame(self.stop + 12, -side * 25, 4.5 + 2 * u)
+		to = Path.frame(self.d + 14 - 16 * ease(u), 0, 7 + 2 * u)
+		fov = 30 + 30 * u ^ 1.6
 	elseif self.shot == 2 then
-		-- Удар: из-за плеча переднего зверя вверх на хозяина.
-		local u = ease(age / 0.92)
-		at = Path.frame(g - 50 + 3 * u, side * 21, 8)
-		to = Path.frame(g, 1.5 * side, 15 + 9 * u)
+		-- Удар: сбоку от передних зверей, взгляд поднимается от морды к хозяину.
+		local u = ease((age - 0.1) / 0.75)
+		at = Path.frame(g - 34, side * 25, 6 - 1.5 * u)
+		to = Path.frame(g - 4 + 4 * u, side * (3 - 3 * u), 11 + 11 * u)
+		fov = 60 + 4 * u
+	elseif self.shot == 4 then
+		-- Снова от борта: звери сидят и смотрят на игрока, хранитель сел ждать.
+		at = Path.frame(self.stop + 27 + age, -side * 25, 9)
+		to = Path.frame(self.stop - 8, side * 2, 8)
 		fov = 62
 	else
 		-- Замок и отказ: медленный наезд.
-		local u = ease(age / 2.8)
-		at = Path.frame(g - 66 + 7 * u, side * 9 * (1 - 0.4 * u), 21)
-		to = Path.frame(g, 0, 25.5)
-		fov = 58
+		local u = ease(age / 2.6)
+		at = Path.frame(g - 54 + 7 * u, side * (9 - 8 * u), self.high)
+		to = Path.frame(g, 0, 26 - 1.5 * u)
+		fov = 54
 	end
 	return CFrame.lookAt(at.Position, to.Position), fov
 end
 
 function Film.finish(self: any)
-	self.fan.Rate, self.chunks.Rate = 0, 0
 	self.fanAt:Destroy()
+	for _, c in self.clods do
+		c.part:Destroy()
+	end
 	if self.lock then
 		self.lock:destroy()
 		self.lock = nil

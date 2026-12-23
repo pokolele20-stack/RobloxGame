@@ -88,7 +88,7 @@ end
 local WORLD: { [string]: any } = {
 	-- Олень: старый и строгий. Опускает морду к игроку, медленно мотает рогами и фыркает паром.
 	pine = {
-		face = pi, neck = "Neck", head = "Head", limit = 0.7, lock = Vector3.new(0, 30, 5.2), eyes = { { "EyeL", "LidL", 0.45, "BrowL" }, { "EyeR", "LidR", -0.45, "BrowR" } },
+		face = pi, neck = "Neck", head = "Head", limit = 0.7, lock = Vector3.new(0, 32, 5.2), eyes = { { "EyeL", "LidL", 0.45, "BrowL" }, { "EyeR", "LidR", -0.45, "BrowR" } },
 		draw = function(h: any, c: Pose, t: number)
 			turn(h, "Jaw", -0.5 * c.jaw)
 			for side, name in { [-1] = "EarL", [1] = "EarR" } do
@@ -108,7 +108,7 @@ local WORLD: { [string]: any } = {
 	},
 	-- Хамелеон: сначала на игрока смотрит один глаз, потом голова. Отказывает кончиком хвоста, как пальцем.
 	crystal = {
-		face = -pi / 2, head = "Head", limit = 0.85, lock = Vector3.new(0, 30, 5.6), eyes = { { "EyeL", "LidL", 1.29 }, { "EyeR", "LidR", -1.29 } },
+		face = -pi / 2, head = "Head", limit = 0.85, lock = Vector3.new(0, 32, 5.6), eyes = { { "EyeL", "LidL", 1.29 }, { "EyeR", "LidR", -1.29 } },
 		draw = function(h: any, c: Pose, t: number)
 			h.rig:shift("Belly", CFrame.new(0, 0.5 * sin(t * 1.5) + 2.2 * c.rise, 0))
 			-- Хвост лежит в плоскости ворот и грозит в ней же.
@@ -127,7 +127,7 @@ local WORLD: { [string]: any } = {
 	},
 	-- Два феника: стража. Мотают головой в лад, поднимают лапу, потом переглядываются и кивают друг другу.
 	desert = {
-		face = pi, limit = 0.8, lock = Vector3.new(0, 29, 5.2), eyes = {},
+		face = pi, limit = 0.8, lock = Vector3.new(0, 31, 5.2), eyes = {},
 		draw = function(h: any, c: Pose, t: number)
 			for side, k in { [1] = "L", [-1] = "R" } do -- L стоит слева, если смотреть глазами игрока, наоборот
 				local f = CFrame.Angles(0, pi + 0.349 * side, 0)
@@ -164,7 +164,7 @@ local WORLD: { [string]: any } = {
 	},
 	-- Мармеладный мишка: жадина. Прячет пончик за бок, машет лапой и мотает головой, как малыш.
 	candy = {
-		face = pi, neck = "Chest", head = "Head", limit = 0.7, lock = Vector3.new(0, 31, 5.4), eyes = { { "EyeL", "LidL", 0.35, "BrowL" }, { "EyeR", "LidR", -0.35, "BrowR" } },
+		face = pi, neck = "Chest", head = "Head", limit = 0.7, lock = Vector3.new(0, 33, 5.4), eyes = { { "EyeL", "LidL", 0.35, "BrowL" }, { "EyeR", "LidR", -0.35, "BrowR" } },
 		draw = function(h: any, c: Pose, t: number)
 			turn(h, "Hips", -0.1 * c.lean, 0, 0.05 * sin(t * 1.2) + 0.25 * c.gx, Vector3.new(0, max(-0.3, 1.6 * c.rise), 0))
 			turn(h, "Belly", 0, 0, 0, Vector3.new(0, -0.18 * h.c.rise.v * 0.12, -0.12 * sin(t * 1.9) - 0.25 * c.rise))
@@ -187,7 +187,7 @@ local WORLD: { [string]: any } = {
 	},
 	-- Каменный титан: глаза разгораются, он рычит, заносит кулак и бьёт им о землю.
 	lava = {
-		face = pi, neck = "Chest", head = "Head", limit = 0.42, lock = Vector3.new(0, 30, 6), eyes = {},
+		face = pi, neck = "Chest", head = "Head", limit = 0.42, lock = Vector3.new(0, 32, 6), eyes = {},
 		draw = function(h: any, c: Pose, t: number)
 			turn(h, "Jaw", -0.3 * c.jaw - 0.02 * sin(t * 1.1))
 			for side, k in { [-1] = "L", [1] = "R" } do
@@ -224,7 +224,7 @@ local WORLD: { [string]: any } = {
 	},
 	-- Жаба-привратник: надувает горло, квакает «не-а», шапка-гриб подпрыгивает.
 	shroom = {
-		face = pi, neck = "Hips", head = "Head", limit = 0.35, lock = Vector3.new(0, 29, 5.8), eyes = { { "EyeL", "LidL", 0.35 }, { "EyeR", "LidR", -0.35 } },
+		face = pi, neck = "Hips", head = "Head", limit = 0.35, lock = Vector3.new(0, 31, 5.8), eyes = { { "EyeL", "LidL", 0.35 }, { "EyeR", "LidR", -0.35 } },
 		draw = function(h: any, c: Pose, t: number)
 			turn(h, "Throat", -0.1 * c.a, 0, 0, Vector3.new(0, -0.7 * c.a, -3.4 * c.a - 0.35 * sin(t * 2.6)))
 			turn(h, "Jaw", -0.42 * c.jaw)
@@ -247,7 +247,7 @@ local WORLD: { [string]: any } = {
 	},
 	-- Лунный заяц: выглядывает из кратера и складывает уши крестом.
 	space = {
-		face = pi, neck = "Chest", head = "Head", limit = 0.6, lock = Vector3.new(0, 30.5, 5.4), eyes = { { "EyeL", "LidL", 0.52, "BrowL" }, { "EyeR", "LidR", -0.52, "BrowR" } },
+		face = pi, neck = "Chest", head = "Head", limit = 0.6, lock = Vector3.new(0, 32.5, 5.4), eyes = { { "EyeL", "LidL", 0.52, "BrowL" }, { "EyeR", "LidR", -0.52, "BrowR" } },
 		draw = function(h: any, c: Pose, t: number)
 			turn(h, "Jaw", -0.5 * c.jaw)
 			-- a: уши крестом. b: уши торчком, минус это обвисли.
@@ -593,7 +593,9 @@ function Lock.pose(self: any)
 	local rig = self.rig
 	local b = self.broke
 	rig:set("Chain1", self.sway.x, 0, self.roll.x)
-	rig:set("Chain2", self.lag.x * 0.35, self.twist.x * 0.5, self.roll.x * 0.3)
+	-- Падает из-под арки, из-за головы хозяина: верх цепи висит на месте, нижняя часть с замком летит вниз и вперёд. Перед лицом у него -Z.
+	local x = self.fall.x
+	rig:shift("Chain2", CFrame.new(0, x, 6.5 * clamp(x / 9, 0, 1)) * CFrame.Angles(self.lag.x * 0.35, self.twist.x * 0.5, self.roll.x * 0.3))
 	if not b then
 		rig:set("Lock", self.lag.x * 0.4, self.twist.x * 0.5, 0)
 		rig:set("Board", self.board.x * 0.6, self.twist.x * 0.25, -self.roll.x * 0.5)
@@ -613,7 +615,7 @@ function Lock.pose(self: any)
 			rig.model.Parent = nil
 		end
 	end
-	rig:place(self.hang * CFrame.new(0, self.fall.x, 0))
+	rig:place(self.hang)
 	if not b then
 		-- Надписи лежат на пластине замка и на доске, качаются вместе с ними.
 		local face = rig:node("HalfL") * CFrame.new(3.6, 13.4 - 14.65, -3.2)

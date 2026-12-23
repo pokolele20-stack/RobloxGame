@@ -52,7 +52,7 @@ local function rest(p)
 	local r = rests[id]
 	if not r then
 		r = {} rests[id] = r
-		local source = RS.Models[PetData.pets[id] and PetData.pets[id].model or id]
+		local source = RS.Models:FindFirstChild(PetData.pets[id] and PetData.pets[id].model or id) or RS.Models[p.Name]
 		for _, b in source:GetDescendants() do if b:IsA("Bone") then r[b.Name] = b.WorldCFrame.Rotation:Inverse() end end
 	end
 	return r
@@ -207,19 +207,22 @@ local function drawSigns()
 	local cam = WS.CurrentCamera
 	local function to(at) local p = cam.CFrame:PointToObjectSpace(at) local f = env.view.Y / 2 / math.tan(math.rad(cam.FieldOfView / 2)) / -p.Z return env.view.X / 2 + p.X * f, env.view.Y / 2 - p.Y * f, f, p.Z < -1 end
 	for _, g in WS.Live:GetDescendants() do
-		local x, y, w, h, k = 0, 0, 0, 0, 1
+		local x, y, w, h, k, tilt = 0, 0, 0, 0, 1, 0
 		if g:IsA("BillboardGui") and g.Enabled then
 			local cx, cy, f, ahead = to(g.Parent.Position + g.StudsOffsetWorldSpace)
 			if not ahead or f < 3 then continue end
 			w, h = g.Size.X.Scale * f, g.Size.Y.Scale * f x, y = cx - w / 2, cy - h / 2
 		elseif g:IsA("SurfaceGui") and (cam.CFrame.Position - g.Parent.Position):Dot(g.Parent.CFrame.LookVector) > 0 then
 			local s = g.Parent.Size
-			local ax, ay, f, ahead = to((g.Parent.CFrame * CFrame.new(s.X / 2, s.Y / 2, 0)).Position) local bx, by, _, ahead2 = to((g.Parent.CFrame * CFrame.new(-s.X / 2, -s.Y / 2, 0)).Position)
+			-- Ширина, высота и наклон по серединам краёв: щит может качаться.
+			local ax, ay, f, ahead = to((g.Parent.CFrame * CFrame.new(s.X / 2, 0, 0)).Position) local bx, by, _, ahead2 = to((g.Parent.CFrame * CFrame.new(-s.X / 2, 0, 0)).Position)
+			local cx, cy = to((g.Parent.CFrame * CFrame.new(0, s.Y / 2, 0)).Position) local dx, dy = to((g.Parent.CFrame * CFrame.new(0, -s.Y / 2, 0)).Position)
 			if not ahead or not ahead2 or f < 3 then continue end
-			x, y, w, h = math.min(ax, bx), math.min(ay, by), math.abs(ax - bx), math.abs(ay - by)
+			w, h = math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2), math.sqrt((cx - dx) ^ 2 + (cy - dy) ^ 2)
+			x, y, tilt = (ax + bx) / 2 - w / 2, (ay + by) / 2 - h / 2, math.deg(math.atan2(by - ay, bx - ax))
 			k = w / (s.X * g.PixelsPerStud)
 		else continue end
-		local box = Instance.new("Frame") box.BackgroundTransparency = 1 box.Position = UDim2.fromOffset(x, y) box.Size = UDim2.fromOffset(w, h) box.Parent = signs
+		local box = Instance.new("Frame") box.BackgroundTransparency = 1 box.Position = UDim2.fromOffset(x, y) box.Size = UDim2.fromOffset(w, h) box.Rotation = tilt box.Parent = signs
 		for _, ch in g:GetChildren() do if ch:IsA("GuiObject") then ch:Clone().Parent = box end end
 		fit(box, w, h, k)
 	end
