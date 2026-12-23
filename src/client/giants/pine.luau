@@ -130,12 +130,11 @@ end
 
 -- Выскакивает рядом с санями, а не в них: край бугра всё равно накрывает землёй.
 local function beside(g: G, x: number, wide: number): number
-	local gap = x - g.at.x
-	if math.abs(gap) < wide then
-		local side = if math.abs(gap) < 3 then (if g.at.x > 0 then -1 else 1) else math.sign(gap)
-		x = math.clamp(g.at.x + side * wide, -27, 27)
+	if math.abs(x - g.at.x) >= wide then
+		return x
 	end
-	return x
+	local left, right = g.at.x - wide, g.at.x + wide
+	return if right > 28 or left > -28 and x - left < right - x then left else right
 end
 
 local RUNS = { { -0.54, -0.06 }, { 0.2, 0.37 }, { 0.62, 0.79 } } -- когда ход бежит к каждому бугру
@@ -203,7 +202,6 @@ local look: Giants.Look = {
 				TrackView.sweep(data.far - 34, data.far + 34, 62, 34, Vector3.new(-20, 0, 0))
 			elseif now > 0 then
 				data.x = beside(g, data.spots[now].x, if now == 3 then 21 else 15)
-				data.spots[now].out = data.x
 			end
 		end
 		if now == 4 then
@@ -300,7 +298,7 @@ local look: Giants.Look = {
 		end
 		g.fixed.Hump = hump or CFrame.new(g.home.Position - Vector3.new(0, 60, 0))
 
-		-- Три бугра: пучатся с предупреждения, в миг удара бугра больше нет, вокруг зверя вал земли. Потом оседает.
+		-- Три бугра: пучатся с предупреждения, в миг удара бугра больше нет, на его месте вал земли вокруг ямы. Потом оседает.
 		for i, letter in { "A", "B", "C" } do
 			local spot = if data.spots then data.spots[i] else nil
 			local mound, rim = CFrame.new(g.home.Position - Vector3.new(0, 60, 0)), CFrame.new(g.home.Position - Vector3.new(0, 60, 0))
@@ -316,7 +314,7 @@ local look: Giants.Look = {
 				if late > -0.02 and late < 3 then
 					local u = math.clamp((late + 0.02) / 0.12, 0, 1)
 					local pop = 1 + 2.7 * (u - 1) ^ 3 + 1.7 * (u - 1) ^ 2
-					rim = Path.frame(spot.d, spot.out or spot.x, -6 + 6 * pop - 2 * math.clamp((late - 0.3) / 0.6, 0, 1))
+					rim = Path.frame(spot.d, spot.x, -6 + 6 * pop - 0.8 * math.clamp((late - 0.3) / 0.6, 0, 1))
 				end
 			end
 			g.fixed["Mound" .. letter], g.fixed["Rim" .. letter] = mound, rim
@@ -333,7 +331,9 @@ local look: Giants.Look = {
 		end
 	end,
 	-- Голова выскакивает рядом с санями: камера обходит её с другой стороны.
-	camera = function(g: G, pos: any)
+	camera = function(g: G, pos: any, look: any)
+		local tall = math.clamp((g.t + 1.8) / 0.4, 0, 1) * math.clamp((-0.7 - g.t) / 0.4, 0, 1)
+		look.y += 6 * tall * tall * (3 - 2 * tall) -- на дыбах он выше: морда остаётся под полосой погони
 		local x = g.data.x
 		if x and g.track == "main" then
 			local k = math.clamp((g.t + 0.1) / 0.3, 0, 1) * math.clamp((1.24 - g.t) / 0.2, 0, 1)
