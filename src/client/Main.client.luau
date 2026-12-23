@@ -21,6 +21,7 @@ local World = require(script.Parent.World)
 local Camp = require(script.Parent.CampView)
 local RunView = require(script.Parent.RunView)
 local Film = require(script.Parent.Film)
+local Drill = require(script.Parent.Drill)
 local Controls = require(script.Parent.Controls)
 local Rig = require(script.Parent.Rig)
 local Sound = require(script.Parent.Sound)
@@ -79,7 +80,7 @@ local function begin(r: any, crew: any)
 	end
 end
 local function startRun()
-	if starting or RunView.active or Film.active or World.indoors then
+	if starting or Hud.training or RunView.active or Film.active or World.indoors then
 		return
 	end
 	starting = true
@@ -92,10 +93,17 @@ local function startRun()
 end
 Hud.run_ = startRun
 Hud.giveUp = RunView.giveUp
+Hud.train_ = function(uid: string)
+	if starting or Hud.training or RunView.active or Film.active or World.indoors then
+		return
+	end
+	Windows.close()
+	Drill.start(uid)
+end
 
--- Новости не ложатся поверх фильма, приборов заезда и доски урока.
+-- Новости не ложатся поверх фильма, тренировки, приборов заезда и доски урока.
 local function news(text: string)
-	if not RunView.active and not Film.active then
+	if not RunView.active and not Film.active and not Hud.training then
 		Hud.toast(text, true)
 	end
 end
@@ -160,8 +168,8 @@ RunService.RenderStepped:Connect(function(dt: number)
 			cam.FieldOfView = 70
 		end
 	end
-	Camp.update(dt, not RunView.active)
-	if not RunView.active and not Film.active then
+	Camp.update(dt, not RunView.active and not Hud.training)
+	if not RunView.active and not Film.active and not Hud.training then
 		Hud.campUpdate(dt)
 		Windows.update()
 	end

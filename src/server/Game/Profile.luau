@@ -44,7 +44,7 @@ local FRIENDS = 3 -- больше друзей монет не прибавля�
 local pals: { [Player]: { [Player]: boolean } } = {} -- кто из присутствующих с кем дружит
 
 -- Настройки и отметки «это обучение уже было».
-local SETTINGS = { "music", "sound", "ru", "l_steer", "l_jump", "l_mush", "l_roller", "l_swing", "l_pulse", "l_drop", "l_mud", "l_bounce", "l_ramp", "l_egg", "l_power", "l_wild" }
+local SETTINGS = { "music", "sound", "ru", "l_steer", "l_jump", "l_mush", "l_roller", "l_swing", "l_pulse", "l_drop", "l_mud", "l_bounce", "l_ramp", "l_egg", "l_power", "l_wild", "l_drill" }
 
 function P.default(): Data
 	-- Первый зверь выдаётся в P.starter: всё, что лежит здесь, дописывается в каждое сохранение при каждом входе.

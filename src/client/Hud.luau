@@ -26,6 +26,8 @@ local PetIcon = require(script.Parent.PetIcon)
 local Hud = {
 	open = nil :: ((string, boolean?) -> ())?, -- открыть окно по имени, ставит Windows
 	run_ = nil :: (() -> ())?, -- начать заезд, ставит Main
+	train_ = nil :: ((string) -> ())?, -- тренировать зверя, ставит Main
+	training = false, -- идёт тренировка: заезд, окна и круги лагеря ждут
 	giveUp = nil :: (() -> ())?, -- закончить заезд в сцене поимки, ставит Main
 	-- Стрелки указателя. Внутри окна это вкладки.
 	SIGNS = {
@@ -345,7 +347,7 @@ function Hud.showStep(data: any)
 end
 
 -- Нажатие на цель ведёт туда, где она выполняется.
-local WHERE = { hatch = "nests", sled = "garage", tread = "upgrades", up = "upgrades", level = "pets", fuse = "pets", rebirth = "rebirth", index = "index", trade = "trade" }
+local WHERE = { hatch = "nests", sled = "garage", tread = "upgrades", up = "upgrades", level = "pets", fuse = "pets", rebirth = "rebirth", index = "index", trade = "trade", drill = "pets" }
 function Hud.follow()
 	local step = State.data and Journey.steps[State.data.journey.Step]
 	if not step then
@@ -760,6 +762,7 @@ end
 local ERR: { [string]: string } = {
 	SoldOut = "sold_out", NotEnough = "not_enough", EquipFull = "full", BagFull = "bag_full", Restricted = "restricted", Unavailable = "not_sold", AlreadyOwned = "owned", LimitReached = "owned",
 	TooEarly = "too_early", NotComplete = "too_early", Locked = "too_early", AlreadyClaimed = "taken", Empty = "nest_empty", LastPet = "last_pet", Max = "max", NotOwned = "gone", Late = "too_late",
+	Tired = "drill_tired", ["Drill.Start:Max"] = "drill_max",
 	TooFast = "busy", Busy = "busy", NotReady = "busy", NetworkError = "no_link",
 	["Codes.Redeem:NotFound"] = "code_bad", ["Codes.Redeem:Invalid"] = "code_bad", ["Codes.Redeem:AlreadyRedeemed"] = "code_used", ["Codes.Redeem:Locked"] = "code_wait",
 	["Run.FreeRevive:Unavailable"] = "taken", ["Pets.Fuse:NotEnough"] = "fuse_why", ["Pets.FuseAll:NotEnough"] = "fuse_why", ["Pets.Feed:NotEnough"] = "none_left", ["Potion.Use:NotEnough"] = "none_left", ["Rebirth:NotEnough"] = "slow",
