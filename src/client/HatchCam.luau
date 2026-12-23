@@ -178,12 +178,14 @@ function Cam.step(e: any, dt: number)
 		local was = e.left
 		if was and not (e.act.shots and e.act.shots[1].cut) and e.t < 0.45 then
 			local k = soft(e.t / 0.45)
-			pos, to = was[1]:Lerp(pos, k), was[2]:Lerp(to, k)
+			pos, to, roll = was[1]:Lerp(pos, k), was[2]:Lerp(to, k), was[3] + (roll - was[3]) * k
 		end
 	else
 		pos, to = egg(e)
-		e.left = { pos, to }
+		roll = if e.n then e.n.roll else 0
+		e.left = { pos, to, roll }
 	end
+	e.gap = (to - pos).Magnitude -- от камеры до того, на что она смотрит: Hatch.veer
 	cam.CameraType = Enum.CameraType.Scriptable
 	cam.FieldOfView = fov
 	cam.CFrame = CFrame.lookAt(e.stage * pos, e.stage * to) * CFrame.Angles(0, 0, roll) * Fx.shakeOffset(dt)

@@ -93,7 +93,7 @@ function Egg.new(e: any)
 	local n: any = {
 		k = k, way = plan.ways[way], stuff = stuff, level = 0, pieces = {}, index = {}, webs = {}, chunks = {}, embers = {}, bursts = {}, holes = {}, cues = {}, mid = V3(0, MID * k, 0),
 		lean = Vector3.zero, leanV = Vector3.zero, squash = 0, squashV = 0, hop = 0, hopV = 0, lid = 0, lidV = 0, slide = Vector3.zero, slideTo = Vector3.zero, crook = 0, crookTo = 0,
-		hits = 0, wait = 0.9, main = hex(e.egg.shell), spot = hex(e.egg.spot), inner = hex(stuff.inner), heat = 0, flare = 0, color = color, tilt = 0, lying = 0, damp = 1, sized = 9, yaw = 0, yawV = 0, yawTo = 0,
+		hits = 0, wait = 0.35, roll = 0, rollV = 0, rollTo = 0, slit = 0, main = hex(e.egg.shell), spot = hex(e.egg.spot), inner = hex(stuff.inner), heat = 0, flare = 0, color = color, tilt = 0, lying = 0, damp = 1, sized = 9, yaw = 0, yawV = 0, yawTo = 0,
 	}
 	n.turn = -n.way.turn - EYE
 	-- Первый удар может прийти раньше первого кадра.
@@ -226,7 +226,7 @@ local function tumble(e: any, dt: number)
 		end
 		if s.rest < 1 then
 			s.v -= V3(0, s.fall * dt, 0)
-			local p = s.at.Position + s.v * dt
+			local p = e:veer(s.at.Position + s.v * dt, dt)
 			local turn = s.at.Rotation
 			local inside = p.X * p.X + p.Z * p.Z < e.R * e.R
 			local floor = if inside then s.thin else s.thin - 0.72
@@ -334,7 +334,7 @@ local function lose(e: any, name: string, push: number)
 	local out = n.at:VectorToWorldSpace(piece.out)
 	local side = if rnd() < 0.5 then -1 else 1
 	-- К зрителю летит слабее, чем вбок: иначе кусок закрывает полэкрана.
-	local v = V3(out.X * 17 + side * (3 + rnd() * 5), 9 + rnd() * 6 + out.Y * 6, if out.Z < 0 then out.Z * 8 else out.Z * 14) * push
+	local v = V3(out.X * 17 + side * (3 + rnd() * 5), 9 + rnd() * 6 + out.Y * 6, if out.Z < 0 then out.Z * 3.5 else out.Z * 14) * push
 	chunk(e, piece, v, 6 + rnd() * 5, 2.2 + rnd())
 end
 -- Скорлупа разбита до степени level: куски отлетают, трещины бегут дальше.
@@ -572,7 +572,8 @@ function ACT.last(e, n, at, out, level)
 	n.damp, n.slideTo, n.crookTo = 1, Vector3.zero, 0
 	n.flare = 1.4
 	n.eye.shut, n.eye.want = 9, 0
-	Fx.shake(1)
+	e.freeze = 0.1 -- кадр замер на самом ударе
+	Fx.shake(1.2)
 end
 
 function Egg.knock(e: any)
@@ -599,7 +600,11 @@ function Egg.knock(e: any)
 		burst(e, top, 5 + e.hits, { color = hex(n.stuff.spark[1]), color2 = hex(n.stuff.dust), size = 0.8, life = 1, speed = 7, gravity = 22 * n.stuff.fall, tex = Art[n.stuff.tex], glow = 0.3 })
 	end
 	n.ringV = (n.ringV or 0) + 5 * u
-	e.kick = 0.45 + 0.55 * u;
+	e.kick = 0.45 + 0.55 * u
+	-- Чем ближе к концу, тем сильнее дёргается кадр. После последнего он так и стоит с наклоном, пока яйцо не раскроется.
+	local tip = if out.X > 0 then 1 else -1
+	n.rollV += tip * (0.15 + 0.75 * u * u)
+	n.rollTo = if what == "last" then tip * 0.06 else 0;
 	(ACT[what] :: Act)(e, n, at, out, level)
 end
 
@@ -779,6 +784,27 @@ end
 local function life(e: any, n: any, dt: number)
 	-- Между ударами яйцо живое: прислушалось, вздрогнуло, подпрыгнуло от толчка изнутри. Чем больше разбито, тем чаще.
 	n.wait -= dt
+	if e.hits == 0 then
+		-- Игрок ещё не стучал: раз в секунду зверь толкается сам, то слева, то справа. Яйцо качнулось, гнездо скрипнуло, щели разошлись, и в них свет.
+		if n.wait < 0 then
+			n.wait = 1
+			n.nudge = -(n.nudge or 1)
+			local side = n.nudge
+			shove(n, V3(side, 0, -0.15), 0.8)
+			n.hopV = 7
+			n.squashV += 1.6 * n.stuff.squash
+			n.slit, n.heat = 1, 0.8
+			n.lidV += 5
+			for _, p in n.pieces do
+				if p.id ~= "Ring" and p.id ~= "Cap" and n.at:VectorToWorldSpace(p.out).X * side > 0.35 then
+					p.v += 3 + 2 * rnd()
+				end
+			end
+			Sound.play("land", 1.7, 0.3)
+			Sound.play("click", 0.45 + 0.1 * rnd(), 0.35)
+		end
+		return
+	end
 	if n.wait < 0 and #n.cues == 0 then
 		local what = rnd(1, 3)
 		local k = 0.5 + 0.5 * e.hits / e.need
@@ -822,6 +848,10 @@ function Egg.step(e: any, dt: number)
 	end
 	n.heat *= exp(-dt * 3)
 	n.flare *= exp(-dt * 2.4)
+	n.slit *= exp(-dt * 5)
+	-- Наклон кадра: от удара дёрнулся и вернулся, от последнего остаётся до самого раскрытия.
+	n.rollV += ((n.rollTo - n.roll) * 150 - n.rollV * 13) * dt
+	n.roll += n.rollV * dt
 	n.listen = (n.listen or 0) - dt
 	if n.listen < 0 then
 		n.tilt = 0
@@ -867,9 +897,11 @@ function Egg.step(e: any, dt: number)
 	local lean = n.lean + V3(n.lying + n.crook, 0, 0)
 	local at = CF(n.slide) * CF(lean.X * 1.3 + sin(e.clock * 61) * shake, BASE + n.hop * 0.5, lean.Z * 1.3 + sin(e.clock * 53) * shake) * A(lean.Z, 0, -lean.X) * A(0, n.turn + n.yaw, 0)
 	n.at = at
-	if e.nest and (n.slide - (n.nestAt or Vector3.zero)).Magnitude > 0.004 then
-		n.nestAt = n.slide
-		e.nest:PivotTo(e.stage * CF(n.slide) * A(0, n.slide.X * 0.25, -n.slide.X * 0.05))
+	-- Гнездо едет вместе с яйцом и чуть кренится под его тяжестью.
+	local sag = n.slide + n.lean * 0.2
+	if e.nest and (sag - (n.nestAt or Vector3.zero)).Magnitude > 0.004 then
+		n.nestAt = sag
+		e.nest:PivotTo(e.stage * CF(n.slide) * A(n.lean.Z * 0.2, n.slide.X * 0.25, -n.slide.X * 0.05 - n.lean.X * 0.2))
 	end
 	local s = n.squash - 0.08 * tight + 0.06 * swell
 	local kx, ky = 1 - s * 0.55 + swell * 0.05, 1 + s
@@ -957,7 +989,7 @@ function Egg.step(e: any, dt: number)
 		n.webOut = out
 	end
 	if n.core then
-		n.core.part.Color = n.inner:Lerp(BLACK, 0.35):Lerp(color, clamp(0.02 + 0.13 * hot, 0, 0.8)):Lerp(WHITE, clamp(hot - 1.4, 0, 0.7))
+		n.core.part.Color = n.inner:Lerp(BLACK, 0.35):Lerp(color, clamp(0.02 + 0.13 * hot + 0.7 * n.slit, 0, 0.85)):Lerp(WHITE, clamp(hot - 1.4, 0, 0.7))
 		local open = #n.holes
 		local size = (2.2 + 0.7 * open) * (0.85 + 0.15 * breath) * (1 - 0.7 * tight) + 1.6 * n.flare + 3 * swell
 		-- Глаз заслоняет свет собой: пятно за ним гаснет, а не режет его пополам.

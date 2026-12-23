@@ -376,7 +376,7 @@ local function build(r: any): any
 	local e: any = setmetatable({
 		r = r, pet = pet, egg = egg, zone = zone, rig = rig, act = act, time = act.time, tint = if tier then Color3.fromHex(tier.color) else rare, rare = rare, tier = tier, rise = rise,
 		show = math.max(pet.rarity, if tier then math.min(5, 3 + tier.order // 2) else 0), rainbow = if tier then tier.id == "eternal" else pet.rarity == 5,
-		tall = full.Y, wide = full.X, long = full.Z, size = rig.height, clock = 0, t = 0, phase = "egg", hits = 0, idle = 0, kick = 0,
+		tall = full.Y, wide = full.X, long = full.Z, size = rig.height, clock = 0, t = 0, phase = "egg", hits = 0, idle = 0, kick = 0, freeze = 0,
 		stage = STAGE, lives = {}, cues = {}, fly = {}, turn = {}, plants = {}, scaled = 1, eye = Vector3.zero, spot = Vector3.zero, done = false,
 	}, Show)
 	e.folder = Instance.new("Folder")
@@ -524,7 +524,28 @@ local function falling(e: any, dt: number)
 	end
 end
 
+-- Летящий кусок в точке at (координаты помоста). Попал в конус между камерой и зверем: плавно уходит к его краю, морду не закрывает.
+function Show.veer(e: any, at: Vector3, dt: number): Vector3
+	if e.phase ~= "act" or not e.gap then
+		return at
+	end
+	local cam = Env.camera().CFrame
+	local p = cam:PointToObjectSpace(STAGE * at)
+	local far, off = -p.Z, V2(p.X, p.Y)
+	local need = far * 0.27 - off.Magnitude -- до края кадра по высоте на этой глубине 0.36
+	if far < 0 or far > e.gap * 0.7 or need <= 0 then
+		return at
+	end
+	off += (if off.Magnitude > 0.05 then off.Unit else V2(1, 0)) * math.min(need, 70 * dt)
+	return (STAGE:PointToObjectSpace(cam:PointToWorldSpace(V3(off.X, off.Y, p.Z))))
+end
+
 function Show.step(e: any, dt: number)
+	-- Остановка кадра на самом сильном ударе.
+	if e.freeze > 0 then
+		e.freeze -= dt
+		dt *= 0.08
+	end
 	e.clock += dt
 	e.kick *= math.exp(-dt * 5)
 	for i = #e.fly, 1, -1 do
@@ -534,7 +555,8 @@ function Show.step(e: any, dt: number)
 			table.remove(e.fly, i)
 		else
 			s.v -= V3(0, 75 * dt, 0)
-			s.p.CFrame = (s.p.CFrame + STAGE:VectorToWorldSpace(s.v) * dt) * CFrame.Angles(s.spin.X * dt, s.spin.Y * dt, 0)
+			local now = s.p.CFrame
+			s.p.CFrame = CFrame.new(STAGE * e:veer(STAGE:PointToObjectSpace(now.Position) + s.v * dt, dt)) * now.Rotation * CFrame.Angles(s.spin.X * dt, s.spin.Y * dt, 0)
 		end
 	end
 	sway(e, dt)

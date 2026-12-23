@@ -38,7 +38,7 @@ if not wild then
 	roll(0.7, shell)
 	if shell then roll(0.8, true) end
 	for i = 1, e.need do
-		if i == e.need and not shell then cut("last") end
+		if i == e.need and not shell then cut("last") bursts = {} end -- залпы прошлых ударов в счёт не идут
 		e:tap()
 		-- На раскадровке яйца между ударами видно и ответ зверя, а палец ходит по экрану: глаз следит за ним.
 		if shell and i < e.need and not string.find(arg, ",fast") then

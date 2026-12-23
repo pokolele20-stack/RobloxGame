@@ -12,42 +12,43 @@ local V2, V3, CF, A, rnd = Vector2.new, Vector3.new, CFrame.new, CFrame.Angles, 
 local WHITE = Color3.new(1, 1, 1)
 local TAU = math.pi * 2
 local SKY, PANELS = 165, 24 -- радиус неба и сколько плит в круге: картинка на 120 градусов, соседняя зеркальная
+local TOP = 299 -- выше картинки небо одного цвета, на этой высоте свод: камера может смотреть хоть в зенит
 local FLOOR = -0.75 -- земля вокруг помоста чуть ниже его верха
 local HIGH, LOW = SKY * 1.047, -SKY * 0.12
 
 type Drift = Make.Soft
 type Look = { fog: string, top: string, ray: string, near: { Drift } }
--- fog: дымка у земли, та же, что внизу картинки. near: что летает вокруг, up вверх, side вбок.
+-- fog: дымка у земли, та же, что внизу картинки. top: цвет верхнего края картинки, им же залито небо выше неё. near: что летает вокруг, up вверх, side вбок.
 local LOOK: { [string]: Look } = {
-	snow = { fog = "a9d8fb", top = "141f6e", ray = "dff4ff", near = {
+	snow = { fog = "a9d8fb", top = "3141a0", ray = "dff4ff", near = {
 		{ tex = "flake", colors = { "ffffff", "cfeaff" }, size = 0.9, rate = 26, life = 7, speed = 3, up = -1.2, side = 1, spin = 60 },
 		{ tex = "glow", colors = { "ffffff", "9fe8ff" }, size = 0.5, rate = 22, life = 6, speed = 2, up = -0.8, side = 1.4, glow = 0.6 },
 	} },
-	pine = { fog = "cdf2c0", top = "1c6fb0", ray = "fff3b0", near = {
+	pine = { fog = "cdf2c0", top = "2679b8", ray = "fff3b0", near = {
 		{ tex = "leaf", colors = { "7fd04a", "e9d24c" }, size = 1.1, rate = 12, life = 7, speed = 3, up = -1, side = 2, spin = 140 },
 		{ tex = "glow", colors = { "fff7b0", "d8ff8a" }, size = 0.7, rate = 20, life = 6, speed = 1.5, up = 0.5, glow = 1 },
 	} },
-	crystal = { fog = "d9a4ff", top = "22115f", ray = "ffd2ff", near = {
+	crystal = { fog = "d9a4ff", top = "3a2c82", ray = "ffd2ff", near = {
 		{ tex = "star", colors = { "ffffff", "ff9df2" }, size = 2.6, rate = 14, life = 2.4, speed = 0.6, up = 0.2, glow = 1 },
 		{ tex = "shard", colors = { "ff9df2", "8ff0ff" }, size = 0.9, rate = 10, life = 7, speed = 1.5, up = 0.7, glow = 0.4, spin = 50 },
 	} },
-	desert = { fog = "ffb865", top = "51256f", ray = "ffe9a0", near = {
+	desert = { fog = "ffb865", top = "5f2e75", ray = "ffe9a0", near = {
 		{ tex = "glow", colors = { "ffe9a8", "ff9d4d" }, size = 0.5, rate = 34, life = 5, speed = 5, up = 0.3, side = 5, glow = 0.8 },
 		{ tex = "star", colors = { "fff2b0", "ffcf5c" }, size = 1.8, rate = 8, life = 2.2, speed = 1, side = 2, glow = 1 },
 	} },
-	candy = { fog = "ffd3e6", top = "8f74ec", ray = "ffffff", near = {
+	candy = { fog = "ffd3e6", top = "9d7cf5", ray = "ffffff", near = {
 		{ tex = "sprinkle", colors = { "ff6fb5", "6fe0ff", "ffe05c" }, size = 0.8, rate = 14, life = 7, speed = 3, up = -1.3, side = 0.6, spin = 200 },
 		{ tex = "bubble", colors = { "ffffff", "ffc6ec" }, size = 1.5, rate = 7, life = 7, speed = 1.5, up = 0.8, glow = 0.3 },
 	} },
-	lava = { fog = "d84a22", top = "1d0a1e", ray = "ffb45c", near = {
+	lava = { fog = "d84a22", top = "271022", ray = "ffb45c", near = {
 		{ tex = "ember", colors = { "fff0a0", "ff5a1f" }, size = 0.6, rate = 38, life = 5, speed = 6, up = 3.2, side = 1, glow = 1, spin = 200 },
 		{ tex = "smoke", colors = { "3a1a22", "1d0a1e" }, size = 7, rate = 2, life = 8, speed = 2, up = 0.8 },
 	} },
-	shroom = { fog = "3fb6b4", top = "10164a", ray = "b8fff0", near = {
+	shroom = { fog = "3fb6b4", top = "232c67", ray = "b8fff0", near = {
 		{ tex = "glow", colors = { "9dffe6", "36f2c0" }, size = 0.9, rate = 26, life = 7, speed = 2, up = 0.7, glow = 1 },
 		{ tex = "bubble", colors = { "c8fff4", "9d8bff" }, size = 1.1, rate = 6, life = 6, speed = 1.5, up = 0.9, glow = 0.6 },
 	} },
-	space = { fog = "7d4fe0", top = "0a0628", ray = "f0c8ff", near = {
+	space = { fog = "7d4fe0", top = "44298c", ray = "f0c8ff", near = {
 		{ tex = "star", colors = { "ffffff", "ff9df2" }, size = 2.2, rate = 18, life = 2.6, speed = 0.5, glow = 1 },
 		{ tex = "glow", colors = { "8ad8ff", "ff8af4" }, size = 0.8, rate = 22, life = 7, speed = 1.5, up = 0.5, glow = 1 },
 	} },
@@ -109,7 +110,7 @@ HatchWorld.drift, HatchWorld.shaft = drift, shaft
 -- e: сцена (Hatch), e.stage: её система координат, e.R радиус помоста, e.back: куда смотрит последний кадр.
 function HatchWorld.new(e: any, id: string, parent: Instance): any
 	local look = LOOK[id]
-	local w: any = { e = e, look = look, sky = {}, veil = {}, rays = {}, orbit = {}, comets = {}, clock = 0, light = 0.42, want = 0.42, open = 0, folder = parent, wash = WHITE, washed = 0, washTo = 0 }
+	local w: any = { e = e, look = look, sky = {}, dome = {}, veil = {}, rays = {}, orbit = {}, comets = {}, clock = 0, light = 0.42, want = 0.42, open = 0, folder = parent, wash = WHITE, washed = 0, washTo = 0 }
 	local R = e.R
 	local yaw = e.yawTo
 	-- Середина картинки там, куда смотрит последний кадр.
@@ -126,10 +127,18 @@ function HatchWorld.new(e: any, id: string, parent: Instance): any
 		local q = pic(g, Art[`{id}_{if m < 4 then 1 else 2}`])
 		q.ImageRectOffset, q.ImageRectSize = V2((m % 4 + (if flip then 1 else 0)) * 256, 0), V2(if flip then -256 else 256, 1024)
 		w.sky[i + 1] = q
-		-- За плитой цвет дымки: выше и ниже картинки дырок нет.
-		local back = Make.part(V3(48, 420, 1), e.stage * face * A(0, -a, 0) * CF(0, 210 - 120, SKY + 2), hex(look.top), parent, Enum.Material.Neon)
+		-- Верх картинки растворяется в небе за ней: края не видно.
+		local fade = Instance.new("UIGradient")
+		fade.Rotation, fade.Transparency = 90, NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.16, 0), NumberSequenceKeypoint.new(1, 0) })
+		fade.Parent = q
+		-- За плитой цвет неба: выше и ниже картинки дырок нет. Он темнеет вместе с картинкой (paint).
+		local back = Make.part(V3(48, TOP + 121, 1), e.stage * face * A(0, -a, 0) * CF(0, (TOP - 121) / 2, SKY + 2), hex(look.top), parent, Enum.Material.Neon)
 		back.CastShadow = false
+		w.dome[i + 1] = back
 	end
+	local lid = Make.part(V3(SKY * 2.2, 1, SKY * 2.2), e.stage * CF(0, TOP, 0), hex(look.top), parent, Enum.Material.Neon)
+	lid.CastShadow = false
+	table.insert(w.dome, lid)
 	-- Пол: дымка, как внизу картинки, и свет земли вокруг помоста.
 	local p, g = plane(V2(SKY * 2.1, SKY * 2.1), parent)
 	p.CFrame = e.stage * CF(0, FLOOR, 0) * A(math.pi / 2, 0, 0)
@@ -231,6 +240,10 @@ function HatchWorld.paint(w: any)
 	end
 	for _, q in w.sky do
 		q.ImageColor3 = dim
+	end
+	local top = hex(w.look.top)
+	for _, p in w.dome do
+		p.Color = Color3.new(top.R * dim.R, top.G * dim.G, top.B * dim.B)
 	end
 	local fog = hex(w.look.fog)
 	w.floor.BackgroundColor3 = Color3.new(fog.R * dim.R, fog.G * dim.G, fog.B * dim.B)
