@@ -38,7 +38,7 @@ local pending: { [Player]: boolean } = {}
 local friends: { [Player]: number } = {}
 
 -- Настройки и отметки «это обучение уже было».
-local SETTINGS = { "music", "sound", "ru", "l_steer", "l_jump", "l_mush", "l_roller", "l_swing", "l_pulse", "l_drop", "l_mud", "l_bounce", "l_ramp", "l_egg", "l_power", "l_wild" }
+local SETTINGS = { "music", "sound", "ru", "l_steer", "l_jump", "l_mush", "l_roller", "l_swing", "l_pulse", "l_drop", "l_mud", "l_bounce", "l_ramp", "l_egg", "l_power", "l_wild", "l_drill" }
 
 function P.default(): Data
 	local first = HttpService:GenerateGUID(false)

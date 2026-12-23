@@ -8,6 +8,8 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared:WaitForChild("Balance"))
 local PetData = require(Shared:WaitForChild("PetData"))
+local Drill = require(Shared:WaitForChild("Drill"))
+local Journey = require(Shared:WaitForChild("Journey"))
 local Eggs = require(Shared:WaitForChild("Eggs"))
 local Track = require(Shared:WaitForChild("Track"))
 local Plots = require(Shared:WaitForChild("Plots"))
@@ -30,7 +32,7 @@ local Camp = {}
 local folder = Instance.new("Folder")
 folder.Name = "Camp"
 
-type Runner = { rig: Rig.Rig, at: CFrame, mill: Rig.Rig, block: Part, row: number, reach: number }
+type Runner = { rig: Rig.Rig, at: CFrame, mill: Rig.Rig, block: Part, row: number, reach: number, prompt: ProximityPrompt?, click: ClickDetector? }
 type Nest = { rig: Rig.Rig, at: CFrame, ready: number, label: TextLabel, prompt: ProximityPrompt?, click: ClickDetector? }
 type Plot = {
 	key: string, team: string, members: { Party.Member }, folder: Folder, pets: { Runner },
@@ -320,8 +322,31 @@ local function clearPlot(plot: Plot)
 	plot.folder:Destroy()
 end
 
+-- Зверь этого места в упряжке, если его можно тренировать прямо сейчас.
+local function trainee(row: number): string?
+	local data = State.data
+	local uid = data and data.team[row]
+	local pet = uid and data.pets[uid]
+	return if pet and not Drill.grown(pet) and Drill.rested(pet, (Workspace:GetAttribute("Window") :: number?) or 0) then uid else nil
+end
+
+-- Свой зверь зовёт тренироваться так же, как готовое гнездо: клавишей, кнопкой на экране или нажатием на него.
+local function invite(p: Runner, name: string)
+	p.block.CanQuery = true
+	p.prompt = Ui.new("ProximityPrompt", { ActionText = L.t("train"), ObjectText = name, MaxActivationDistance = 16, RequiresLineOfSight = false, Enabled = false }, p.block) :: ProximityPrompt
+	p.click = Ui.new("ClickDetector", { MaxActivationDistance = 0 }, p.block) :: ClickDetector
+	local function go()
+		local uid = trainee(p.row)
+		if uid and Hud.train_ then
+			Hud.train_(uid)
+		end
+	end
+	(p.prompt :: ProximityPrompt).Triggered:Connect(go);
+	(p.click :: ClickDetector).MouseClick:Connect(go)
+end
+
 -- Звери на дорожках: самые крупные сзади и по центру, остальные перед ними.
-local function fillPets(plot: Plot, tread: number)
+local function fillPets(player: Player, plot: Plot, tread: number)
 	clearPets(plot)
 	local order = {}
 	for i in plot.members do
@@ -346,7 +371,11 @@ local function fillPets(plot: Plot, tread: number)
 		mill:place(at)
 		local block = solid(Vector3.new(9, 12, 17) * k, at * CFrame.new(0, 6 * k, 0), plot.folder)
 		local reach = math.min(Party.reach(pet, 6, 1), gap * 0.95, 24)
-		table.insert(plot.pets, { rig = Party.petRig(pet.s, pet.m, reach, gap * 1.2), at = at * CFrame.new(0, 2.2 * k, 0.6 * k), mill = mill, block = block, row = row, reach = gap * 0.95 })
+		local p: Runner = { rig = Party.petRig(pet.s, pet.m, reach, gap * 1.2), at = at * CFrame.new(0, 2.2 * k, 0.6 * k), mill = mill, block = block, row = row, reach = gap * 0.95 }
+		if player == Env.player then
+			invite(p, L.name(PetData.pets[pet.s]))
+		end
+		table.insert(plot.pets, p)
 	end
 end
 
@@ -367,7 +396,7 @@ local function grow(player: Player, plot: Plot, members: { Party.Member })
 			local old = p.rig
 			p.rig = Party.petRig(pet.s, pet.m, math.min(Party.reach(pet, 6, 1), p.reach, 24), p.reach * 1.26)
 			old:destroy()
-			if player == Env.player and player:GetAttribute("Running") ~= true then
+			if player == Env.player and player:GetAttribute("Running") ~= true and not Hud.training then
 				Fx.burst(p.at * CFrame.new(0, p.rig.height * 0.5, 0), 22, { color = c("FFC94A"), color2 = c("FFE04A"), size = 2, life = 0.8, speed = 20 })
 				rise(p.at * CFrame.new(0, p.rig.height + 3, 0), L.t("age", pet.level), Ui.CREAM, 3)
 				Sound.play("level")
@@ -441,7 +470,7 @@ local function makePlot(player: Player, key: string): Plot
 	Make.part(Vector3.new(70, 1, 72), base * CFrame.new(0, 0.1, 4), Ui.C.timber, f)
 	local top = Make.part(Vector3.new(66, 1, 68), base * CFrame.new(0, 0.3, 4), c(DECK[tread]), f)
 	TrackView.studs(top, top.Color)
-	fillPets(plot, tread)
+	fillPets(player, plot, tread)
 	fillNests(player, plot)
 	-- Дорожка для самого игрока. Вывеска только над своей: на чужой не побежишь.
 	local spot = Plots.mill(number)
@@ -517,7 +546,7 @@ local function sync(player: Player): Plot
 				grow(player, plot, members)
 			else
 				plot.members = members
-				fillPets(plot, (player:GetAttribute("Tread") :: number?) or 1)
+				fillPets(player, plot, (player:GetAttribute("Tread") :: number?) or 1)
 			end
 		end
 		return plot
@@ -656,6 +685,14 @@ local function goal(plot: Plot, now: number): (string, Vector3?)
 			end
 		end
 	end
+	local step = Journey.steps[data.journey.Step]
+	if step and step.kind == "drill" then
+		for _, p in plot.pets do
+			if trainee(p.row) then
+				return "hint_drill", p.at.Position + Vector3.new(0, p.rig.height + 4, 0)
+			end
+		end
+	end
 	if not data.settings.mill then
 		return "hint_mill", Plots.mill((Env.player:GetAttribute("Plot") :: number?) or 1).Position + Vector3.new(0, 7, 2)
 	end
@@ -719,6 +756,10 @@ function Camp.update(dt: number, inCamp: boolean)
 			if inCamp then
 				local away = player:GetAttribute("Running") == true
 				for _, p in plot.pets do
+					if p.prompt and p.click then
+						local ready = not away and not gym.on and not opening and trainee(p.row) ~= nil
+						p.prompt.Enabled, p.click.MaxActivationDistance = ready, if ready then 90 else 0
+					end
 					if away then
 						-- Звери уехали: на площадке остаются пустые дорожки.
 						p.rig:place(CFrame.new(0, -500, 0))

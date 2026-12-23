@@ -21,6 +21,7 @@ local World = require(script.Parent.World)
 local Camp = require(script.Parent.CampView)
 local RunView = require(script.Parent.RunView)
 local Film = require(script.Parent.Film)
+local Drill = require(script.Parent.Drill)
 local Controls = require(script.Parent.Controls)
 local Rig = require(script.Parent.Rig)
 local Sound = require(script.Parent.Sound)
@@ -67,7 +68,7 @@ local function begin(r: any)
 	end
 end
 local function startRun()
-	if starting or RunView.active or Film.active then
+	if starting or Hud.training or RunView.active or Film.active then
 		return
 	end
 	starting = true
@@ -76,6 +77,13 @@ local function startRun()
 	starting = false
 end
 Hud.run_ = startRun
+Hud.train_ = function(uid: string)
+	if starting or RunView.active or Film.active then
+		return
+	end
+	Windows.close()
+	Drill.start(uid)
+end
 
 Net.On("Run.Revive", RunView.revive)
 Net.On("Announce", function(info: any)
@@ -96,14 +104,14 @@ Net.On("Journey", function(info: any)
 	Hud.prize(title, info.item or "coins", if info.item then L.item(info.item) .. (if info.count > 1 then ` ×{info.count}` else "") else "+" .. L.num(info.coins))
 end)
 Net.On("Level", function(info: any)
-	if info.level % 5 == 0 then
+	if info.level % 5 == 0 and not Hud.training then
 		Hud.toast(L.t("level_up", L.name(PetData.pets[info.s]), info.level))
 	end
 end)
 Workspace:GetAttributeChangedSignal("Window"):Connect(function()
 	local weather = Weather.of((Workspace:GetAttribute("Window") :: number?) or 0)
 	-- Обычная погода не новость, и посреди заезда надпись мешает.
-	if weather.id ~= "clear" and not RunView.active and not Film.active then
+	if weather.id ~= "clear" and not RunView.active and not Film.active and not Hud.training then
 		Hud.toast(L.t("track_new", L.name(weather), if L.ru then weather.dru else weather.den))
 	end
 	World.weather(weather.id)
@@ -131,8 +139,8 @@ RunService.RenderStepped:Connect(function(dt: number)
 			cam.FieldOfView = 70
 		end
 	end
-	Camp.update(dt, not RunView.active)
-	if not RunView.active and not Film.active then
+	Camp.update(dt, not RunView.active and not Hud.training)
+	if not RunView.active and not Film.active and not Hud.training then
 		Hud.campUpdate(dt)
 		Windows.update()
 	end
