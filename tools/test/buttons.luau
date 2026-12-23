@@ -1254,12 +1254,32 @@ local function camp()
 	data.Journey = { Step = 1, Have = 0 }
 	data.Runs = 3 -- «Начать заново» показывают не сразу
 	sync()
-	local beast = find(L.t("beast_far", L.far((Hud.nextWild(State.data) or { d = 0 }).d)), C.gui.Camp)
-	tap("карточка ближайшего зверя", beast, function() return title() == L.t("tracks") end)
-	press(cross())
-	task.wait(0.2)
+	-- Свернуть и развернуть каждую панель. Свёрнутое помнит сервер.
+	local function named(name) return C.gui.Camp:FindFirstChild(name, true) end
+	local function drawn(name)
+		local o = named(name)
+		while o and o:IsA("GuiObject") do
+			if not o.Visible then return false end
+			o = o.Parent
+		end
+		return o ~= nil
+	end
+	tap("цель свернуть", named("CloseStep"), function() return drawn("StepSmall") and data.Settings.f_step end)
+	tap("цель развернуть", named("StepSmall"), function() return not drawn("StepSmall") and data.Settings.f_step == false end)
+	tap("совет свернуть", named("CloseTip"), function() return drawn("TipSmall") and data.Settings.f_tip end)
+	tap("совет развернуть", named("TipSmall"), function() return drawn("CloseTip") and data.Settings.f_tip == false end)
+	task.wait(0.5)
+	tap("меню свернуть", named("FoldMenu"), function() return not find(L.t("settings"), C.gui.Camp) and data.Settings.f_menu end)
+	tap("меню развернуть", named("FoldMenu"), function() return find(L.t("settings"), C.gui.Camp) and data.Settings.f_menu == false end)
+	-- Карточка перерождения выходит, только когда оно готово.
+	local slow = data.Speed
+	check("перерождение не готово: карточки нет", not find(L.t("rebirth"), C.gui.Camp))
+	data.Speed = Balance.rebirthNeed(0) + 5
+	sync()
 	tap("доска «Начать заново»", find(L.t("rebirth"), C.gui.Camp), function() return title() == L.t("rebirth") end)
 	press(cross())
+	data.Speed = slow
+	sync()
 	-- Кольца на снегу.
 	local root = player.Character.HumanoidRootPart
 	local home = root.CFrame
@@ -2056,7 +2076,15 @@ end
 local function shop()
 	data.Runs = 3
 	sync()
-	buys("стартовый набор в лагере", till(function() return find(L.name(Products.products.StarterPack), C.gui.Camp) end), "StarterPack", false)
+	tap("стартовый набор: показать, что внутри", till(function() return find(L.name(Products.products.StarterPack), C.gui.Camp) end), function() return C.gui.Offer:FindFirstChild("Offer", true) end)
+	check("набор: в окне зверь и вещи", (function()
+		local seen = {}
+		for _, o in C.gui.Offer:GetDescendants() do if o:IsA("TextLabel") then seen[o.Text] = true end end
+		return seen[L.name(PetData.pets.storm_wolf)] and seen["×3"]
+	end)())
+	buys("набор из окна", C.gui.Offer:FindFirstChild("Buy", true), "StarterPack", false)
+	tap("набор: закрыть окно", C.gui.Offer:FindFirstChild("Close", true), function() return not C.gui.Offer:FindFirstChild("Offer", true) end)
+	tap("набор убрать с экрана", C.gui.Camp:FindFirstChild("CloseStarter", true), function() return not find(L.name(Products.products.StarterPack), C.gui.Camp) end)
 	open("shop")
 	local function pets2()
 		return P.petCount(data)

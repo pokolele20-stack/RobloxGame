@@ -135,6 +135,14 @@ end
 
 function Offer.init()
 	layer = Ui.screen("Offer", 5)
+	-- Нажали на набор в лагере: то же окно, со зверем и всем, что внутри.
+	Hud.offer = function(key: string)
+		for _, pack in PACKS do
+			if pack.key == key then
+				Offer.show(pack)
+			end
+		end
+	end
 end
 
 return Offer

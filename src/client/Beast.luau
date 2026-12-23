@@ -378,7 +378,7 @@ local function stride(g: Gait, u: number, front: boolean): (number, number, numb
 	local q = (u - g.duty) / (1 - g.duty)
 	local e = ease(q)
 	-- Сначала подгиб, затем вынос вперёд с запасом и опускание на землю.
-	local y = g.clear * (if front then 1.1 else 1) * sin(pi * q ^ 0.72) + 0.1 * (1 - q) ^ 3
+	local y = g.clear * (if front then 1.1 else 1) * sin(pi * q ^ 0.78) ^ 1.5 + 0.1 * (1 - ease(q))
 	local z = half - g.step * e - 0.12 * g.step * max(0, sin(pi * q * 1.25 - 0.8)) * q
 	local tilt = if q < 0.35 then -0.75 - 0.6 * ease(q / 0.35) elseif q < 0.85 then -1.35 + 1.65 * ease((q - 0.35) / 0.5) else 0.3 * (1 - ease((q - 0.85) / 0.15))
 	return y, z, tilt
@@ -391,6 +391,12 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	local b = a.b
 	if not b then
 		b = sort(rig)
+		b.joints = {}
+		for _, l in b.legs do
+			for _, name in l.bones do
+				b.joints[name] = true
+			end
+		end
 		a.b = b
 		a.phase, a.seed, a.t, a.mode = math.random(), math.random() * 6, math.random() * 20, math.random(0, 9)
 		a.next, a.blink, a.last, a.diff, a.fade, a.mood = a.t + 1 + math.random() * 3, a.t + math.random() * 4, {}, {}, 0, mood
@@ -453,8 +459,13 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	end
 	local before = a.phase
 	a.phase = (a.phase + dt * rate) % 1
+	-- Счёт шагов подряд: волны с дробной частотой берут его, иначе на каждом повторе цикла они прыгали бы. За 10 шагов сходятся все.
+	if a.phase < before then
+		a.lap = ((a.lap or 0) + 1) % 10
+	end
 	local p = a.phase
 	local w = p * TAU
+	local run = p + (a.lap or 0)
 	for _, l in legs do
 		foot[l.name] = { 0, 0, 0 }
 	end
@@ -889,7 +900,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		pose[x.name] = { wind + o.tail / (1 + x.depth) + tw * (0.7 + 0.4 * x.depth) * sin(tr - lag), tw * (0.8 + 0.5 * x.depth) * sin(t * (if fast then 4.6 else 1.1) - lag + seed), 0 }
 	end
 	-- Змеиное тело: ползущий виляет вбок, летящий идёт волной; к хвосту размах растёт.
-	local flow = if fast then w * 1 else t * 1.7
+	local flow = if fast then run * TAU else t * 1.7
 	for _, x in kind.Spine do
 		local size = (if fast then 0.2 else 0.09) * (0.65 + 0.12 * x.depth)
 		if gaitName == "slither" then
@@ -976,7 +987,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	local crawl = if haul then haul.crawl else nil -- в тяге ноги идут от пройденного пути
 	if b.many then
 		for _, x in kind.Leg do
-			local u = ((crawl or p * (if fast then 1.6 else 0)) + x.row * 0.28 + (if x.side > 0 then 0.5 else 0)) % 1
+			local u = ((crawl or run * (if fast then 1.6 else 0)) + x.row * 0.28 + (if x.side > 0 then 0.5 else 0)) % 1
 			local swing, up = 0, 0
 			if fast or crawl then
 				if u < 0.6 then
@@ -1048,7 +1059,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		local limit = if sum > 0 then wing.up else wing.down
 		local rest = limit * (1 - wing.free)
 		local k = if abs(sum) > limit - rest then (limit - rest * exp((limit - rest - abs(sum)) / rest)) / abs(sum) else 1
-		local fold = 1 - abs(sum) * k / limit
+		local fold = 1 - (abs(sum) * k / limit) ^ 2 -- в квадрате: через середину взмаха крыло проходит без щелчка
 		for _, name in wing.bones do
 			local r = pose[name]
 			pose[name] = if wing.axis == 1 then { r[1] * k, r[2], r[3] } else { r[1], r[2] * fold, r[3] * k }
@@ -1151,7 +1162,13 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			-- Нога отведена вбок: в своей плоскости она длиннее, чем высота таза.
 			local wide = l.a.X - l.h.X
 			local deep = -max(0.2, goal.X * goal.X + goal.Y * goal.Y - wide * wide) ^ 0.5
-			local dist = clamp(Vector2.new(deep, goal.Z).Magnitude, abs(l.l1 - l.l2) + 0.05, (l.l1 + l.l2) * 0.998)
+			local dist = clamp(Vector2.new(deep, goal.Z).Magnitude, abs(l.l1 - l.l2) + 0.05, (l.l1 + l.l2) * (if haul then 0.998 else 2))
+			if not haul then
+				-- У предела нога выпрямляется плавно: резкий упор щёлкал коленом.
+				local full = (l.l1 + l.l2) * 0.998
+				local ease = full * 0.93
+				dist = if dist > ease then ease + (full - ease) * (1 - exp((ease - dist) / (full - ease))) else dist
+			end
 			local ang = math.atan2(goal.Z, deep)
 			local c1 = clamp((l.l1 * l.l1 + dist * dist - l.l2 * l.l2) / (2 * l.l1 * dist), -1, 1)
 			local c2 = clamp((l.l2 * l.l2 + dist * dist - l.l1 * l.l1) / (2 * l.l2 * dist), -1, 1)
@@ -1261,10 +1278,25 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		end
 	end
 
+	-- Хвост, задевший землю, отгибается за пару кадров: разом он дёргался на каждом шаге.
+	for _, g in b.low do
+		if g.bend then
+			g.show = (g.show or g.fix) + (g.fix - (g.show or g.fix)) * (1 - exp(-dt * 22))
+			local r = pose[g.name]
+			pose[g.name] = { r[1] + g.bend.X * (g.show - g.fix), r[2] or 0, (r[3] or 0) + g.bend.Z * (g.show - g.fix) }
+		end
+	end
+	local joints: { [string]: boolean }? = if haul or not fast then nil else b.joints
+	local soften = 1 - exp(-dt * 38)
 	for _, node in rig.nodes do
 		local r = pose[node.name]
 		if r then
+			local was = (node :: any).rot
 			rig:set(node.name, r[1] or 0, r[2] or 0, r[3] or 0)
+			-- Суставы ног не щёлкают: резкий поворот за один кадр растягивается на два-три.
+			if joints and joints[node.name] then
+				(node :: any).rot = was:Lerp((node :: any).rot, soften)
+			end
 		end
 	end
 	a.push = (a.push or 0) + (slack - (a.push or 0)) * (1 - exp(-dt * (if slack > (a.push or 0) then 32 else 9)))

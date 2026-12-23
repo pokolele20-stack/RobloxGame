@@ -28,6 +28,7 @@ local Advice = require(script.Parent.Advice)
 local Hud = {
 	open = nil :: ((string, boolean?) -> ())?, -- открыть окно по имени, ставит Windows
 	run_ = nil :: (() -> ())?, -- начать заезд, ставит Main
+	offer = nil :: ((string) -> ())?, -- показать, что в наборе, ставит Offer
 	person = nil :: ((Player) -> ())?, -- админ нажал на игрока в списке, ставит Main
 	train_ = nil :: ((string) -> ())?, -- тренировать зверя, ставит Main
 	training = false, -- идёт тренировка: заезд, окна и круги лагеря ждут
@@ -59,6 +60,14 @@ local mobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEn
 ---------------------------------------------------------------------------
 local function buildSignpost(parent: Instance)
 	local post = Ui.box(parent, UDim2.fromOffset(16, 124), UDim2.fromOffset(230, 640))
+	refs.post = post
+	-- Стрелка рядом с первой кнопкой сворачивает меню, у края экрана остаётся она одна.
+	refs.menu = Ui.button(parent, "", UDim2.fromOffset(222, 132), UDim2.fromOffset(48, 50), C.ink, function()
+		Hud.fold("f_menu")
+	end, { quiet = true })
+	refs.menu.frame.Name = "FoldMenu"
+	refs.menuArrow = Ui.pic(refs.menu.frame, "arrow", UDim2.new(0.5, 0, 0.5, -3), UDim2.fromOffset(28, 28), nil, V2(0.5, 0.5))
+	refs.menuMark = Ui.badge(refs.menu.frame, UDim2.new(1, -4, 0, 4), 19)
 	-- Пока ни один товар за Robux не создан, магазину показывать нечего.
 	local selling = false
 	for _, list in { Products.passes, Products.products } do
@@ -110,10 +119,28 @@ local function note(parent: Instance, pos: UDim2, size: UDim2, anchor: Vector2, 
 	return Ui.button(parent, "", pos, size, color, onClick, { pic = "card", anchor = anchor })
 end
 
+-- Что игрок свернул. Помнится между входами. Во время обучения меню открыто: ведущий показывает на кнопки.
+local folds: { [string]: boolean } = {}
+local shut = false -- стартовый набор закрыт до следующего входа
+local function folded(key: string): boolean
+	if folds[key] == nil then
+		return State.data ~= nil and State.data.settings[key] == true
+	end
+	return folds[key]
+end
+
+-- Крестик на углу карточки.
+local function closer(parent: Instance, name: string, pos: UDim2, act: () -> ())
+	local b = Ui.button(parent, "", pos, UDim2.fromOffset(42, 44), C.slate, act, { anchor = V2(0.5, 0.5), pic = "octo", quiet = true })
+	b.frame.Name, b.frame.ZIndex = name, 5
+	Ui.pic(b.frame, "cross", UDim2.new(0.5, 0, 0.5, -2), UDim2.fromOffset(18, 18), nil, V2(0.5, 0.5)).ZIndex = 5
+end
+
 -- Игроки сервера справа: место, лицо, имя, яйцо мира, до которого дошёл, скорость. Своя строка жёлтая.
 -- Админ открывает игрока нажатием на строку.
 local WHO_ROW, WHO_MAX = 40, 5
-local folded, whoKey = false, ""
+local whoKey = ""
+local whoSpeed: { TextLabel } = {}
 local function showWho(force: boolean?)
 	local rows: { { player: Player, speed: number, zone: number } } = {}
 	for _, player in Env.players() do
@@ -124,16 +151,25 @@ local function showWho(force: boolean?)
 	end)
 	local key = ""
 	for _, row in rows do
-		key ..= `{row.player.UserId}:{L.num(row.speed)}:{row.zone}:{row.player:GetAttribute("Admin")} `
+		key ..= `{row.player.UserId}:{row.zone}:{row.player:GetAttribute("Admin")} `
 	end
+	-- Порядок прежний: меняются только числа, строка не пропадает из-под пальца.
 	if key == whoKey and not force then
+		for i, row in rows do
+			whoSpeed[i].Text = L.num(row.speed)
+		end
 		return
 	end
+	table.clear(whoSpeed)
 	whoKey = key
 	local list = refs.whoList
 	refs.who.right.Text = tostring(#rows)
-	list.Visible = not folded
-	refs.boosts.Position = UDim2.new(1, -24, 0, if folded then 156 else 158 + math.min(#rows, WHO_MAX) * WHO_ROW)
+	local small = folded("f_who")
+	local top = if refs.stepFill:GetAttribute("On") ~= true then 0 elseif folded("f_step") then 78 else 108
+	list.Visible = not small and refs.who.frame.Visible
+	refs.who.frame.Position, refs.who.frame.Size = UDim2.new(1, -20, 0, top), UDim2.fromOffset(if small then 160 else 300, 40)
+	list.Position = UDim2.new(1, -320, 0, top + 42)
+	refs.boosts.Position = UDim2.new(1, -24, 0, if small then top + 48 else top + 50 + math.min(#rows, WHO_MAX) * WHO_ROW)
 	list.Size = UDim2.fromOffset(304, math.min(#rows, WHO_MAX) * WHO_ROW)
 	list:ClearAllChildren()
 	Ui.new("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }, list)
@@ -155,7 +191,7 @@ local function showWho(force: boolean?)
 		local name = row.player.DisplayName
 		Ui.text(f, name, UDim2.fromOffset(70, 0), UDim2.new(0, 116, 1, -5), Ui.fitpx(name, 116, 19, true), { align = LEFT, raw = true, color = if row.player:GetAttribute("Admin") and not mine then C.yellow else ink }).TextTruncate = Enum.TextTruncate.AtEnd
 		Ui.sticker(f, Eggs.forZone(row.zone), UDim2.new(0, 206, 0.5, -3), UDim2.fromOffset(38, 38))
-		Ui.text(f, L.num(row.speed), UDim2.new(1, -78, 0, 0), UDim2.new(0, 66, 1, -5), 19, { align = RIGHT, color = ink })
+		whoSpeed[i] = Ui.text(f, L.num(row.speed), UDim2.new(1, -78, 0, 0), UDim2.new(0, 66, 1, -5), 19, { align = RIGHT, color = ink })
 	end
 end
 
@@ -165,7 +201,8 @@ local tipKey = ""
 local function showTip(data: any)
 	-- Во время обучения советует ведущий.
 	local tip = if data.settings.g_done or data.rebirths > 0 then Advice.pick(data) else nil
-	local key = if tip then `{tip.title}{tip.pic}{tip.cost}{tip.can}{if tip.can then "" else L.num(data.coins)}` else ""
+	local small = folded("f_tip")
+	local key = if tip then `{tip.title}{tip.pic}{tip.cost}{tip.can}{if tip.can then "" else L.num(data.coins)}{small}` else ""
 	if key == tipKey then
 		return
 	end
@@ -175,8 +212,18 @@ local function showTip(data: any)
 		refs.tip = nil
 	end
 	refs.best.Visible = tip == nil
-	refs.hintBoard.Position = UDim2.new(0.5, 0, 1, if tip then -196 else -134)
+	refs.hintBoard.Position = UDim2.new(0.5, 0, 1, if not tip then -134 elseif small then -176 else -196)
 	if not tip then
+		return
+	end
+	if small then
+		-- Свёрнут до картинки: зелёная, когда есть на что потратить.
+		local b = Ui.button(refs.bottom, "", UDim2.new(0.5, 0, 1, -106), UDim2.fromOffset(66, 58), if tip.can then C.green else C.slate, function()
+			Hud.fold("f_tip")
+		end, { anchor = V2(0.5, 1), quiet = true })
+		b.frame.Name = "TipSmall"
+		Ui.sticker(b.frame, tip.pic, UDim2.new(0.5, 0, 0.5, -6), UDim2.fromOffset(62, 62))
+		refs.tip = b.frame
 		return
 	end
 	local f = Ui.button(refs.bottom, "", UDim2.new(0.5, 0, 1, -106), UDim2.fromOffset(430, 76), if tip.can then C.cyan else C.slate, function()
@@ -206,6 +253,9 @@ local function showTip(data: any)
 		local _, fill = Ui.bar(f, UDim2.new(1, -144, 0, 40), UDim2.fromOffset(126, 14), C.yellow)
 		fill.Size = UDim2.fromScale(math.clamp(data.coins / cost, 0.03, 1), 1)
 	end
+	closer(f, "CloseTip", UDim2.new(1, -4, 0, 2), function()
+		Hud.fold("f_tip")
+	end)
 end
 
 local function buildCamp()
@@ -231,15 +281,6 @@ local function buildCamp()
 	-- Что делать новичку.
 	refs.hintBoard = Ui.panel(bottom, UDim2.new(0.5, 0, 1, -134), UDim2.fromOffset(0, 54), C.yellow, V2(0.5, 1))
 	refs.hint = Ui.text(refs.hintBoard, "", UDim2.new(), UDim2.new(1, 0, 1, -5), 26, { color = Ui.INK })
-	-- Ближайший дикий зверь трассы: ради него и едем.
-	local beast = note(bottom, UDim2.new(0.5, -164, 1, -2), UDim2.fromOffset(262, 84), V2(1, 1), C.leaf, function()
-		if Hud.open then
-			Hud.open("tracks")
-		end
-	end)
-	refs.beast = beast
-	refs.beastName = Ui.text(beast.frame, "", UDim2.fromOffset(104, 9), UDim2.new(1, -116, 0, 32), 23, { align = LEFT })
-	refs.beastFar = Ui.text(beast.frame, "", UDim2.fromOffset(104, 41), UDim2.new(1, -116, 0, 24), 19, { align = LEFT, color = C.yellow })
 	-- Начать заново: сколько осталось, а когда готово, плита жёлтая.
 	local reb = note(bottom, UDim2.new(0.5, 164, 1, -2), UDim2.fromOffset(262, 84), V2(0, 1), C.violet, function()
 		if Hud.open then
@@ -259,28 +300,42 @@ local function buildCamp()
 		Hud.follow()
 	end)
 	refs.step = step
+	closer(step.frame, "CloseStep", UDim2.new(0, 6, 1, -10), function()
+		Hud.fold("f_step")
+	end)
+	refs.stepSmall = Ui.button(safe, "", UDim2.new(1, -20, 0, -2), UDim2.fromOffset(74, 70), C.blue, function()
+		Hud.fold("f_step")
+	end, { anchor = V2(1, 0), quiet = true })
+	refs.stepSmall.frame.Name = "StepSmall"
 	refs.stepText = Ui.text(step.frame, "", UDim2.fromOffset(108, 10), UDim2.new(1, -124, 0, 46), 21, { align = LEFT, wrap = true })
 	refs.stepBar, refs.stepFill = Ui.bar(step.frame, UDim2.new(0, 108, 1, -34), UDim2.new(1, -206, 0, 13), C.yellow)
 	refs.stepHave = Ui.text(step.frame, "", UDim2.new(1, -96, 1, -40), UDim2.fromOffset(78, 24), 17, { align = RIGHT })
 	refs.boosts = Ui.text(safe, "", UDim2.new(1, -24, 0, 108), UDim2.fromOffset(300, 110), 20, { anchor = V2(1, 0), align = RIGHT, over = true, top = true })
 	-- Игроки сервера: кто на какой скорости и до какого мира дошёл.
 	refs.who = Ui.button(safe, L.t("who"), UDim2.new(1, -20, 0, 108), UDim2.fromOffset(300, 40), C.violet, function()
-		folded = not folded
-		showWho(true)
+		Hud.fold("f_who")
 	end, { anchor = V2(1, 0), px = 21, align = LEFT, quiet = true })
 	refs.who.right.TextSize = 21
 	refs.whoList = Ui.scroll(safe, UDim2.new(1, -320, 0, 150), UDim2.fromOffset(304, 0))
 	refs.whoList.Name = "Who"
 	-- Стартовый набор: волк крупно, под ним ценник.
 	local starter = Ui.button(camp, "", UDim2.new(1, -24, 1, -24), UDim2.fromOffset(172, 142), C.orange, function()
-		Hud.buy("StarterPack")
+		-- Сначала показываем, что внутри. Покупка кнопкой в самом окне.
+		if Hud.offer then
+			Hud.offer("StarterPack")
+		end
 	end, { pic = "card", anchor = V2(1, 1) })
+	starter.frame.Name = "Starter"
 	Ui.rays(starter.frame, UDim2.fromScale(0.5, 0.45), 0.22)
 	PetIcon.pet(starter.frame, "storm_wolf", "normal", UDim2.fromScale(0.5, 0.26), UDim2.fromOffset(160, 160))
 	local price = Ui.panel(starter.frame, UDim2.new(0.5, 0, 1, 6), UDim2.fromOffset(188, 46), C.yellow, V2(0.5, 1))
 	Ui.text(price, L.name(Products.products.StarterPack), UDim2.fromOffset(12, 0), UDim2.new(1, -24, 1, -5), Ui.fitpx(L.name(Products.products.StarterPack), 104, 19, true), { align = LEFT, color = Ui.INK })
 	refs.starterPrice = Ui.text(price, "", UDim2.fromOffset(12, 0), UDim2.new(1, -24, 1, -5), 19, { align = RIGHT, color = Ui.INK })
 	refs.starter = starter
+	closer(starter.frame, "CloseStarter", UDim2.new(1, -4, 0, 4), function()
+		shut = true
+		Hud.quiet(false)
+	end)
 end
 
 ---------------------------------------------------------------------------
@@ -395,22 +450,45 @@ function Hud.quiet(on: boolean): boolean
 	for _, key in { "bottom", "sky", "event", "boosts", "rate" } do
 		refs[key].Visible = not on
 	end
-	refs.who.frame.Visible, refs.whoList.Visible = not on, not on and not folded
-	refs.step.frame.Visible = not on and refs.stepFill:GetAttribute("On") == true
-	refs.starter.frame.Visible = not on and refs.starterPrice:GetAttribute("On") == true
+	local goal = not on and refs.stepFill:GetAttribute("On") == true
+	refs.step.frame.Visible, refs.stepSmall.frame.Visible = goal and not folded("f_step"), goal and folded("f_step")
+	refs.who.frame.Visible, refs.whoList.Visible = not on, not on and not folded("f_who")
+	refs.starter.frame.Visible = not on and not shut and refs.starterPrice:GetAttribute("On") == true
+	local data = State.data
+	local menu = data ~= nil and data.settings.g_done == true and folded("f_menu")
+	refs.post.Visible = not menu
+	refs.menu.frame.Visible = not on and data ~= nil and data.settings.g_done == true
+	refs.menu.frame.Position = UDim2.fromOffset(if menu then 16 else 222, 132)
+	refs.menuArrow.Rotation = if menu then 0 else 180
 	return was
 end
 
+-- Свернуть или развернуть панель лагеря.
+function Hud.fold(key: string)
+	folds[key] = not folded(key)
+	task.spawn(Hud.ask, "Setting", key, folds[key])
+	Hud.quiet(quiet)
+	showWho(true)
+	if State.data then
+		showTip(State.data)
+	end
+	Sound.play("click")
+end
+
 local function showMarks()
+	local all = 0
 	for i, sign in Hud.SIGNS do
 		local n = 0
 		for _, tab in sign.tabs do
 			n += if Hud.marks[tab] then 1 else 0
 		end
 		local mark = refs["sign" .. i]
+		all += n
 		mark.Visible = n > 0;
 		(mark:FindFirstChildOfClass("TextLabel") :: TextLabel).Text = tostring(n)
 	end
+	refs.menuMark.Visible = all > 0 and not refs.post.Visible;
+	(refs.menuMark:FindFirstChildOfClass("TextLabel") :: TextLabel).Text = tostring(all)
 end
 
 function Hud.dot(name: string, on: boolean)
@@ -428,7 +506,7 @@ function Hud.refresh(data: any)
 	refs.rebirthBar.Visible = not ready
 	refs.rebirthNeed.Text = if ready then L.t("rebirth_ready") else L.t("rebirth_at", L.num(need))
 	refs.rebirth.set(if ready then C.red else C.violet)
-	refs.rebirth.frame.Visible = data.runs >= 3 or data.rebirths > 0 -- в первые минуты «начать заново» только сбивает
+	refs.rebirth.frame.Visible = ready -- пока рано, хватит окна «Трасса»: лишняя карточка загромождает экран
 	Hud.dot("rebirth", ready)
 	refs.best.Text = if data.best > 0 then L.t("best_far", L.far(data.best)) else ""
 	refs.mult.Text = if data.coinMult > 1.01 then "×" .. L.num(data.coinMult) else ""
@@ -488,6 +566,13 @@ function Hud.showStep(data: any)
 		if old then
 			old:Destroy()
 		end
+		local small = refs.stepSmall.frame:FindFirstChild("Prize")
+		if small then
+			small:Destroy()
+		end
+		small = Ui.box(refs.stepSmall.frame, UDim2.fromOffset(0, -4), UDim2.fromOffset(74, 70))
+		small.Name = "Prize"
+		PetIcon.item(small, step.item or "coins", UDim2.fromScale(0.5, 0.5), if step.item then 78 else 58)
 		local prize = Ui.box(refs.step.frame, UDim2.fromOffset(4, -8), UDim2.fromOffset(104, 104))
 		prize.Name = "Prize"
 		PetIcon.item(prize, step.item or "coins", UDim2.fromScale(0.5, 0.5), if step.item then 108 else 84)
@@ -533,30 +618,6 @@ function Hud.knows(data: any, species: string): boolean
 	return false
 end
 
-local shownBeast = ""
-local function showBeast(data: any)
-	local w = Hud.nextWild(data)
-	local known = w ~= nil and Hud.knows(data, w.pet)
-	local key = if w then `{w.pet}:{known}` else "none"
-	if key == shownBeast then
-		return
-	end
-	shownBeast = key
-	local old = refs.beast.frame:FindFirstChild("Pet")
-	if old then
-		old:Destroy()
-	end
-	if w then
-		PetIcon.pet(refs.beast.frame, w.pet, "normal", UDim2.new(0, 52, 0.36, 0), UDim2.fromOffset(112, 112), not known)
-		local pet = PetData.pets[w.pet]
-		refs.beastName.Text = if known then L.name(pet) else L.t("some_" .. pet.rarity)
-		refs.beastName.TextSize = Ui.fitpx(refs.beastName.Text, 142, 23, true)
-		refs.beastFar.Text = L.t("beast_far", L.far(w.d))
-	else
-		refs.beastName.Text, refs.beastFar.Text = L.t("all_caught"), ""
-	end
-end
-
 -- Раз в кадр в лагере: бегущие цифры, таймеры.
 local tickAt = 0
 function Hud.campUpdate(dt: number)
@@ -591,7 +652,6 @@ function Hud.campUpdate(dt: number)
 		ready = ready or nest.at <= now
 	end
 	Hud.dot("nests", ready)
-	showBeast(data)
 	local weather = Weather.of((Workspace:GetAttribute("Window") :: number?) or 0)
 	local novice = data.runs < 3 -- погода трассы и часы йети пока ни о чём не говорят
 	refs.sky.Text = if novice then "" else `{L.name(weather)}: {if L.ru then weather.dru else weather.den}. {L.time(((Workspace:GetAttribute("WindowEnds") :: number?) or now) - now)}`
@@ -613,7 +673,7 @@ function Hud.campUpdate(dt: number)
 	local event = (Workspace:GetAttribute("YetiEvent") :: number?) or 0
 	local on = event > now
 	local period = (Workspace:GetAttribute("YetiPeriod") :: number?) or 1200
-	refs.event.Text = if on then `{L.t("event_on")}. {L.time(event - now)}` elseif novice then "" else L.t("event_in", L.time(period - now % period))
+	refs.event.Text = if on then `{L.t("event_on")}. {L.time(event - now)}` elseif novice or period - now % period > 180 then "" else L.t("event_in", L.time(period - now % period))
 	refs.event.TextSize = if on then 26 else 19
 	showWho()
 	refs.starter.frame.Position = UDim2.new(1, -24, 1, if camp.Size.X.Scale * Env.view().X < 1270 then -134 else -24) -- на узком экране сбоку от нижних карточек места нет

@@ -717,25 +717,40 @@ end
 -- Игрок на своей дорожке
 ---------------------------------------------------------------------------
 -- fresh: с прошлого раза успел выйти. loose: отпустил клавиши, следующее движение снимет с дорожки.
-local gym = { on = false, fresh = true, loose = false, jump = false, since = 0, clock = 0, track = nil :: AnimationTrack?, hum = nil :: Humanoid? }
+local gym = { on = false, fresh = true, loose = false, jump = false, since = 0, clock = 0, still = 0, go = 0, track = nil :: AnimationTrack?, hum = nil :: Humanoid? }
 
 -- Приходит от пробела, кнопки прыжка на экране и геймпада. Первые полсекунды не в счёт: игрок мог на дорожку запрыгнуть.
 UserInputService.JumpRequest:Connect(function()
 	gym.jump = gym.on and not World.indoors and os.clock() - gym.since > 0.5
 end)
 
--- Бег берётся из стандартного сценария персонажа: у каждого свой, купленный.
-local function legs(hum: Humanoid): AnimationTrack?
+-- Бег берётся из стандартного сценария персонажа: у каждого свой, купленный. own = false или своего нет: обычный бег Roblox.
+local function legs(hum: Humanoid, own: boolean): AnimationTrack?
 	local animate = (hum.Parent :: Instance):FindFirstChild("Animate")
-	local set = animate and animate:FindFirstChild("run")
-	local anim = set and set:FindFirstChildOfClass("Animation")
+	local set = if own and animate then animate:FindFirstChild("run") else nil
+	local anim = if set then set:FindFirstChildOfClass("Animation") else nil
 	local animator = hum:FindFirstChildOfClass("Animator")
-	if not anim or not animator then
+	if not animator then
 		return nil
 	end
-	local track = animator:LoadAnimation(anim)
+	local run = anim or Instance.new("Animation")
+	if not anim then
+		run.AnimationId = if hum.RigType == Enum.HumanoidRigType.R6 then "rbxassetid://180426354" else "rbxassetid://913376220"
+	end
+	local track = animator:LoadAnimation(run)
 	track.Priority, track.Looped = Enum.AnimationPriority.Action, true
 	return track
+end
+
+local function pace(hum: Humanoid, own: boolean)
+	if gym.track then
+		gym.track:Stop(0)
+	end
+	gym.hum, gym.track = hum, legs(hum, own)
+	if gym.track then
+		gym.track:Play(0.15)
+		gym.track:AdjustSpeed(1.25)
+	end
 end
 
 local function leaveMill()
@@ -756,15 +771,11 @@ local function train(dt: number, plot: Plot, root: BasePart)
 	end
 	if not gym.on then
 		local inside = Plots.onMill(number, root.Position)
-		if inside and gym.fresh then
-			gym.on, gym.fresh, gym.loose, gym.jump, gym.since, gym.clock = true, false, false, false, os.clock(), 0
-			if gym.hum ~= hum then
-				gym.hum, gym.track = hum, legs(hum)
-			end
-			if gym.track then
-				gym.track:Play(0.15)
-				gym.track:AdjustSpeed(1.25)
-			end
+		-- Остановился на полотне, не успев сойти: снова бежит, а не стоит столбом на едущей ленте.
+		gym.still = if inside and hum.MoveDirection.Magnitude < 0.1 then gym.still + dt else 0
+		if inside and (gym.fresh or gym.still > 0.25) then
+			gym.on, gym.fresh, gym.loose, gym.jump, gym.since, gym.clock, gym.go = true, false, false, false, os.clock(), 0, 0
+			pace(hum, true)
 			Sound.play("level")
 		elseif not inside then
 			gym.fresh = true
@@ -779,11 +790,17 @@ local function train(dt: number, plot: Plot, root: BasePart)
 	end
 	local moving = hum.MoveDirection.Magnitude
 	gym.loose = gym.loose or moving < 0.1
+	gym.go = if gym.loose and moving > 0.3 then gym.go + dt else 0
+	-- Своя анимация так и не загрузилась или её остановил другой сценарий: обычный бег.
+	if os.clock() - gym.since > 1.5 and gym.track and (gym.track.Length == 0 or not gym.track.IsPlaying) then
+		gym.since = os.clock()
+		pace(hum, false)
+	end
 	if gym.jump then
 		-- Прыжок ставит рядом, со стороны дороги.
 		root.CFrame = spot * CFrame.new(-Plots.side(number) * 9, 3, 0)
 		leaveMill()
-	elseif gym.loose and moving > 0.3 then
+	elseif gym.go > 0.25 then -- задел клавишу: не сходит
 		leaveMill()
 	else
 		local hip = if hum.RigType == Enum.HumanoidRigType.R6 then 3 else hum.HipHeight + root.Size.Y / 2
@@ -933,6 +950,9 @@ function Camp.update(dt: number, inCamp: boolean)
 				other(player, plot, dt, near)
 			end
 			local rare = if inCamp then every(plot.base.Position, 52, 95) else 0
+			if player == Env.player then
+				rare = math.min(rare, 1) -- свои звери всегда плавно, как бы далеко ни стояла камера
+			end
 			plot.owed = math.min(plot.owed + dt, 0.1)
 			if rare > 0 and (frames + ((player:GetAttribute("Plot") :: number?) or 0)) % rare == 0 then
 				local away = player:GetAttribute("Running") == true
@@ -949,9 +969,11 @@ function Camp.update(dt: number, inCamp: boolean)
 							p.rig:place(CFrame.new(0, -500, 0))
 						end
 					else
-						Animator.step(p.rig, dt, p.at, "run", 26)
+						-- Темп по росту: на общей быстрой ленте коротконогие частили и дёргались.
+						local pace = math.clamp(p.rig.height * 2, 12, 24)
+						Animator.step(p.rig, dt, p.at, "run", pace)
 						-- Полотно едет под лапами: сдвиг на шаг планки незаметен.
-						p.mill:shift("Belt", CFrame.new(0, 0, (t * 26 % (BELT * p.mill.scale))))
+						p.mill:shift("Belt", CFrame.new(0, 0, (t * pace % (BELT * p.mill.scale))))
 						p.mill:place(p.base)
 					end
 					-- Игрок ходит между дорожками. Зверь или щит дорожки между ним и камерой закрыл бы его целиком: такой исчезает.

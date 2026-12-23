@@ -119,8 +119,10 @@ function World.update(dt: number)
 	Lighting.OutdoorAmbient = Color3.fromHex("A3A8B8"):Lerp(look.fog, 0.3)
 	-- Замер по снимку игры: при 2,6 освещённая сторона выходила в 3,3 раза ярче своего цвета, и белое сливалось. Днём нужно около 1,3.
 	Lighting.Brightness = 1.05 + dark * 1.1
+	bloom.Intensity = 0.3
 	if World.indoors then
 		Lighting.ClockTime, Lighting.Brightness, atmosphere.Density = 13, 1.05, 0
+		bloom.Intensity = 0.1 -- светящийся круг стоит сразу за зверем
 		Lighting.Ambient, Lighting.OutdoorAmbient = Color3.fromHex("9498A6"), Color3.fromHex("A3A8B8")
 	end
 end

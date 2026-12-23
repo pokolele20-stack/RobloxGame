@@ -23,6 +23,7 @@ local Hatch = {}
 local STAGE = CFrame.new(0, 2000, 4000) * CFrame.Angles(0, math.pi, 0) -- -Z сцены смотрит на солнце: там стоит камера
 local REACH = { 7.5, 9.5, 12.5, 16, 21 } -- рост зверя на сцене по редкости
 local THEME: { [string]: number } = { storm_wolf = 2, phoenix = 6, yeti_king = 1, celestial_qilin = 5, void_tarasque = 8 } -- мир зверей не из обычных яиц
+local Framing = require(script.Parent.HatchFraming)
 local HERO = { 0.42, 0.34, 0.86, 0.5 } -- поворот камеры, её высота и взгляд в ростах зверя, расстояние
 local HIDE = CFrame.new(0, -500, 0)
 local V2, V3, rnd = Vector2.new, Vector3.new, math.random
@@ -196,13 +197,6 @@ local function build(r: any): any
 	e:disc(R + 6, 1.2, CFrame.new(0, -2.5, 0), zone.side)
 	e:disc(R + 2.4, 2.4, CFrame.new(0, -1.5, 0), zone.edge)
 	e:disc(R, 3, CFrame.new(0, -1.5, 0), zone.ground)
-	-- Мир зверя по бокам, середина за спиной свободна.
-	for i, side in { -1, 1, -1, 1, -1, 1 } do
-		local a = side * (0.62 + math.floor((i - 1) / 2) * 0.5)
-		local d = R + 15 + (i % 3) * 6
-		local id = zone.id .. "_" .. ({ "a", "b", "c", "a", "b", "c" })[i]
-		e:prop(id, Rig.tall(id) * math.clamp(R / 17, 0.7, 1.15), CFrame.new(math.sin(a) * d, -3, math.cos(a) * d) * CFrame.Angles(0, i * 1.7, 0))
-	end
 	-- Круг цвета редкости за спиной раскрывается вместе с именем.
 	e.halo = e:disc(0.1, 0.4, HIDE, e.tint:Lerp(dark, 0.45), true)
 	e.rays = {}
@@ -215,6 +209,17 @@ local function build(r: any): any
 	-- Летающие парят выше помоста и машут крыльями.
 	e.up = if rig.gait == "fly" then full.Y * 0.1 else 0
 	e.far *= (if rig.gait == "fly" then 1.16 else 1) * (act.far or 1)
+	e.fit = Framing[r.s] or { 0, 0, 1 }
+	e.unit = 2 * math.tan(math.rad(20)) * e.far * HERO[3] -- высота экрана в studs там, где стоит зверь
+	-- Мир зверя по бокам последнего кадра, целиком в экране: середина за спиной и ногами свободна.
+	local yaw = act.hero or HERO[1]
+	local turn, dist = CFrame.Angles(0, -yaw, 0), e.far * e.fit[3] * HERO[3]
+	for i, f in { -0.72, 0.72, -1.7, 1.7 } do
+		local id = zone.id .. "_" .. ({ "a", "b", "c", "a" })[i]
+		local back = R * 0.55 + 9 + i % 2 * 3
+		local wide = math.tan(math.rad(20)) * math.max(view.X / view.Y, 1.2)
+		e:prop(id, Rig.tall(id) * math.clamp(R / 17, 0.7, 1.15), turn * CFrame.new(f * wide * (dist + back), -3, back) * CFrame.Angles(0, i * 1.7, 0))
+	end
 	e.folder.Parent = Rig.root
 	e.props = Instance.new("Folder")
 	e.props.Parent = e.folder
@@ -330,7 +335,7 @@ local function camera(e: any, dt: number)
 		e.tight = if e.phase == "empty" then e.tight or 0 else 0
 	else
 		local keys = e.act.cam
-		local last = { e.time, HERO[1], HERO[2], HERO[3], HERO[4] }
+		local last = { e.time, e.act.hero or HERO[1], HERO[2], HERO[3], HERO[4] }
 		local a, b = keys[1], keys[1]
 		for i = 1, #keys + 1 do
 			local k = keys[i] or last
@@ -344,6 +349,11 @@ local function camera(e: any, dt: number)
 		local drift = math.max(0, e.t - e.time)
 		yaw = a[2] + (b[2] - a[2]) * u + 0.16 * math.sin(drift * 0.45)
 		high, far, look = (a[3] + (b[3] - a[3]) * u) * e.tall, (a[4] + (b[4] - a[4]) * u) * e.far, (a[5] + (b[5] - a[5]) * u) * e.tall - e.far * 0.055 + e.up
+		-- К последнему кадру зверь целиком в экране: поправка измерена по картинке.
+		local fit = soft((e.t - e.time + 0.8) / 0.8)
+		far *= 1 + (e.fit[3] - 1) * fit
+		look += e.fit[2] * e.unit * fit
+		high += e.fit[2] * e.unit * fit
 		-- Взгляд тянется за зверем.
 		local p = e.here or Vector3.zero
 		spot = V3(p.X, math.max(0, p.Y), p.Z) * 0.45
@@ -436,6 +446,9 @@ function Show.step(e: any, dt: number)
 		end
 		local at, mood, speed, still = e.play(t, dt)
 		if at then
+			-- Зверь встаёт серединой против камеры: у рогатых и хвостатых она не там, где лапы.
+			local yaw = e.act.hero or HERO[1]
+			at = CFrame.new(V3(-math.cos(yaw), 0, -math.sin(yaw)) * e.fit[1] * e.unit * soft((t - e.time + 0.8) / 0.8)) * at
 			e.here = at.Position
 			if t > e.time + (if mood == "roar" then 2 else 1.4) then
 				mood = "idle"

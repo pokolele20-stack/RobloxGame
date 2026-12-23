@@ -7,7 +7,7 @@ local TAU = pi * 2
 local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new()
 
 type Move = (t: number, dt: number) -> ...any
-type Act = { time: number, cam: { { any } }, own: boolean?, far: number?, play: (e: any) -> Move }
+type Act = { time: number, cam: { { any } }, own: boolean?, far: number?, hero: number?, play: (e: any) -> Move }
 
 local function c(hex: string): Color3
 	return Color3.fromHex(hex)
@@ -555,14 +555,14 @@ E.dune_ammit = { time = 3.4, cam = { { 0, 0.5, 0.5, 1.15, 0.5 }, { 1.9, 0.1, 0.4
 end }
 
 -- Солнце всходит из-за бархана, на гребне лев.
-E.sun_lion = { time = 4.4, own = true, cam = { { 0, 0, 0.22, 1.2, 0.55 }, { 2.4, 0, 0.2, 1.05, 0.7 }, { 3.2, 0.25, 0.25, 1.1, 0.5 } }, play = function(e: any): Move
+E.sun_lion = { time = 4.4, own = true, hero = 0.08, cam = { { 0, 0, 0.22, 1.2, 0.55 }, { 2.4, 0, 0.2, 1.05, 0.7 }, { 3.2, 0.04, 0.25, 1.1, 0.5 } }, play = function(e: any): Move
 	local h, r = e.tall, e.R
 	local back = r + 12
-	local sun = e:disc(h * 0.62, 0.6, CF(), c("FFC93D"), true)
-	local ring = e:disc(h * 0.74, 0.5, CF(), c("FF9A2E"), true)
+	local sun = e:disc(h * 0.62, 0.6, CF(), c("FFA62E"), true) -- неон в игре светлее своего цвета
+	local ring = e:disc(h * 0.74, 0.5, CF(), c("E8701C"), true)
 	local rays = {}
 	for i = 1, 14 do
-		rays[i] = e:box(V3(h * 0.09, h * 0.34, 0.5), CF(), if i % 2 == 0 then c("FFB02E") else c("FFD86A"), true)
+		rays[i] = e:box(V3(h * 0.09, h * 0.34, 0.5), CF(), if i % 2 == 0 then c("F08A22") else c("FFB648"), true)
 	end
 	local dune = e:ball(V3(r * 3.4, h * 1.1, r * 1.5), CF(0, -1, r * 0.95), c("E0A650"))
 	e:ball(V3(r * 2, h * 0.6, r), CF(r * 1.3, -1, r * 0.8), c("CF9040"))
@@ -581,13 +581,15 @@ E.sun_lion = { time = 4.4, own = true, cam = { { 0, 0, 0.22, 1.2, 0.55 }, { 2.4,
 		for i, ray in rays do
 			e:put(ray, at * CF(0, 0, 1) * A(0, 0, i / 14 * TAU + t * 0.25) * CF(0, h * (0.62 + 0.36 * out), 0))
 		end
-		dune.Transparency = 0
+		-- Прыгнул: бархан оседает и уходит назад, задние лапы на виду.
+		local sink = soft(t, 2.9, 3.7)
+		e:put(dune, CF(0, -1 - h * 0.18 * sink, r * (0.95 + 0.75 * sink)))
 		local top = h * 0.55 - 1.4
 		local p, mood, speed = e:walk(t, dt, { { 0.8, V3(0, -h * 0.5, r * 1.5) }, { 2, V3(0, top, r * 0.95) }, { 2.45, V3(0, top, r * 0.95) }, { 3, V3(0, 0, 0), h * 0.35 } })
 		if t < 0.8 then
 			return nil
 		end
-		return p, if t > 3 then "roar" else mood, speed
+		return p * A(0, 0.36 * soft(t, 3.1, 3.9), 0), if t > 3 then "roar" else mood, speed
 	end
 end }
 
@@ -1216,6 +1218,9 @@ E.astral_leviathan = { time = 4.8, cam = { { 0, 0.3, 0.7, 1.15, 0.5 }, { 1.2, 0.
 		for i, p in planets do
 			local a = p[3] + t * (1.5 - out * 0.7)
 			local at = CF(polar(a, r * (0.45 + 0.75 * out), h * (0.4 + 0.18 * i * out) + sin(t * 2 + i) * 0.8))
+			-- Кит развернулся мордой: планеты висят за ним дугой и вперёд не заходят.
+			local side = (i - 2.5) / 1.5
+			at = at:Lerp(CF(side * r * 1.25 + r * 0.35, h * (1.02 - 0.3 * side * side) + sin(t * 1.3 + i) * 0.6, r * 0.9), soft(t, 2.2, 3.4))
 			e:put(p[1], at)
 			if p[2] then
 				e:put(p[2], at * A(0.12, 0, 0.32))

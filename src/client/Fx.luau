@@ -69,7 +69,7 @@ function Fx.aura(rig: Rig.Rig, rarity: number, mutation: string, glow: string?)
 		local c = Color3.fromHex(glow or "FFD93D")
 		Make.emitter(body, { color = c, color2 = Color3.new(1, 1, 1), size = 0.12 * rig.height, life = 1.3, speed = 5, rate = 16 })
 		local light = Instance.new("PointLight")
-		light.Color, light.Range, light.Brightness, light.Shadows = c, rig.height * 1.6, 1.4, false
+		light.Color, light.Range, light.Brightness, light.Shadows = c, rig.height * 1.6, 0.3, false -- при 1,4 лампа заливала самого зверя и пол одним цветом
 		light.Parent = body
 		-- Лента за хвостом или спиной.
 		local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
