@@ -133,7 +133,7 @@ E.prism_mantis = { time = 3.4, bowl = true, hero = { turn = 0.42, high = 0.26, l
 	local out, long = V3(1.05, 0, 0), V3(-0.95, 0, 0)
 	local tuck = { ClawL1 = V3(-0.8, 0, 0), ClawR1 = V3(-0.8, 0, 0), ClawL2 = V3(1.1, 0, 0), ClawR2 = V3(1.1, 0, 0) }
 	-- Веер стоит над спиной: хребет выгнут, лучи врозь.
-	local fan: { [string]: Vector3 } = { ClawL1 = V3(0.1, 0.3, 0), ClawR1 = V3(0.1, -0.3, 0), ClawL2 = V3(0.2, 0, 0), ClawR2 = V3(0.2, 0, 0), Spine2 = V3(-0.3, 0, 0), Spine3 = V3(-0.35, 0, 0), Spine4 = V3(-0.35, 0, 0), TailL = V3(-0.1, -0.35, 0), TailR = V3(-0.1, 0.35, 0) }
+	local fan: { [string]: Vector3 } = { ClawL1 = V3(0.1, -0.25, 0), ClawR1 = V3(0.1, 0.25, 0), ClawL2 = V3(0.2, 0, 0), ClawR2 = V3(0.2, 0, 0), Spine2 = V3(-0.3, 0, 0), Spine3 = V3(-0.35, 0, 0), Spine4 = V3(-0.35, 0, 0), TailL = V3(-0.1, -0.35, 0), TailR = V3(-0.1, 0.35, 0) }
 	bones(e, {
 		{ 0, tuck }, { 0.6, tuck }, { 0.71, { ClawR1 = out, ClawR2 = long, ClawL1 = up } }, { 0.8, { ClawR1 = out, ClawR2 = long } }, { 1.0, {} },
 		{ 1.52, { ClawL1 = V3(-0.3, 0, 0), ClawR1 = V3(-0.3, 0, 0) } }, { 1.74, { ClawL1 = up, ClawL2 = fore, ClawR1 = V3(-0.4, 0, 0) } },
@@ -160,8 +160,8 @@ E.prism_mantis = { time = 3.4, bowl = true, hero = { turn = 0.42, high = 0.26, l
 	end)
 	e:cue(1.8, function()
 		e:boom(0.8, "crack", 0.8)
-		fizz(e, V3(rock.X + h * 0.16, h * 0.18, rock.Z), 8, "star", c("BFF4FF"), 2.2, 18, 0)
-		e:spray(V3(rock.X, h * 0.2, rock.Z), V3(-6, 6, -4), 4, 0.8)
+		fizz(e, V3(rock.X + h * 0.16, h * 0.32, rock.Z), 8, "star", c("BFF4FF"), 2.2, 18, 0)
+		e:spray(V3(rock.X, h * 0.34, rock.Z), V3(-6, 6, -4), 4, 0.8)
 	end)
 	e:cue(2, function()
 		broke = true
@@ -176,7 +176,7 @@ E.prism_mantis = { time = 3.4, bowl = true, hero = { turn = 0.42, high = 0.26, l
 			e:toss(e:shard(V3(s, s * 2, s), CF(rock + up + polar(i * 2.4, h * 0.08)) * A(rnd() * 6, rnd() * 6, 0), tint[i % 4 + 1], i % 3 == 0), V3(-8 - rnd() * 26, 8 + rnd() * 22, rnd() * 34 - 22))
 		end
 		-- Хлопок воды после удара: круглый пузырь, который тут же схлопнулся.
-		fizz(e, rock + V3(h * 0.1, h * 0.2, 0), 16, "bubble", c("DFFBFF"), 2.6, 24, 0)
+		fizz(e, rock + V3(h * 0.1, h * 0.32, 0), 16, "bubble", c("DFFBFF"), 2.6, 24, 0)
 		e:puff_(rock, 10, h * 0.16, 20)
 	end)
 	e:cue(2.9, function()
@@ -199,8 +199,8 @@ end }
 
 -- Скорлупа осела, на помосте лежит спинорог с прижатым парусом. Парус раскрывается веером, на лучах по очереди загораются огни. Тяжёлый шаг боком через тьму, морда к зрителю, и крик зажигает небо.
 E.crystal_dimetrodon = { time = 3.5, hero = { turn = -0.42, high = 0.16, look = 0.37, see = 1.4 }, shots = {
-	{ t = 0, turn = 0.06, high = 0.12, look = 0.28, see = 1.02, on = 0 },
-	{ t = 0.45, turn = 0, high = 0.1, look = 0.32, see = 1.08, on = 0.3 },
+	{ t = 0, turn = 0.06, high = 0.12, look = 0.34, see = 1.4, on = 0 },
+	{ t = 0.5, turn = 0, high = 0.1, look = 0.3, see = 1.1, on = 0.3 },
 	{ t = 1.1, turn = -0.03, high = 0.09, look = 0.42, see = 1.36, on = 0.6 },
 	{ t = 1.95, turn = 0.1, high = 0.07, look = 0.43, see = 1.24 },
 	{ t = 2.2, turn = 0.02, high = 0.34, look = 0.02, see = 0.66, node = "Head", fov = 34, cut = true },
@@ -213,20 +213,20 @@ E.crystal_dimetrodon = { time = 3.5, hero = { turn = -0.42, high = 0.16, look = 
 	local far = h * 0.3
 	local play = e:path({
 		{ 0, -h * 0.06, 0, yaw = -1.2 },
-		{ 0.95, -h * 0.06, 0, yaw = -1.3 },
-		{ 2.05, far, -h * 0.04, yaw = -1.2 },
+		{ 1.1, -h * 0.06, 0, yaw = -1.3 },
+		{ 2.1, far, -h * 0.04, yaw = -1.2 },
 		{ 2.65, far + h * 0.04, -h * 0.08, yaw = -0.62 },
 		{ 5, far + h * 0.04, -h * 0.08, yaw = -0.6 },
 	}, 0, 0.36)
 	-- Парус лежит назад и встаёт лучами: передний, средний, задний.
-	local fold = { SailA = V3(-1.05, 0, 0), SailB = V3(-0.9, 0, 0), SailC = V3(-0.75, 0, 0) }
+	local fold = { SailA = V3(1.15, 0, 0), SailB = V3(0.95, 0, 0), SailC = V3(0.7, 0, 0) }
 	local raw = bones(e, {
-		{ 0, fold }, { 0.34, fold }, { 0.62, { SailA = V3(0.1, 0, 0), SailB = V3(-0.4, 0, 0), SailC = V3(-0.5, 0, 0) } }, { 0.8, { SailA = V3(-0.04, 0, 0), SailB = V3(0.1, 0, 0), SailC = V3(-0.1, 0, 0) } }, { 0.96, { SailC = V3(0.06, 0, 0) } }, { 1.1, {} },
+		{ 0, fold }, { 0.5, fold }, { 0.76, { SailA = V3(-0.1, 0, 0), SailB = V3(0.45, 0, 0), SailC = V3(0.5, 0, 0) } }, { 0.92, { SailA = V3(0.05, 0, 0), SailB = V3(-0.1, 0, 0), SailC = V3(0.12, 0, 0) } }, { 1.06, { SailC = V3(-0.07, 0, 0) } }, { 1.2, {} },
 	})
 	e:act_("whip", 1.15, 0.9, 1, 1)
 	local low = { lift = -0.2, F = { 0, 0.12, 0 }, B = { 0, -0.1, 0 }, neck = 0.28, head = 0.12, tail = -0.15 }
 	e:pose({
-		{ 0, low }, { 0.3, low }, { 0.66, { lift = -0.05, neck = -0.06, head = 0.02, tail = 0.25 } }, { 0.95, {} }, { 1.4, { neck = -0.18, head = 0.1, jaw = -0.2 } }, { 1.95, { neck = -0.14, head = 0.06, jaw = -0.12 } },
+		{ 0, low }, { 0.48, low }, { 0.8, { lift = -0.05, neck = -0.06, head = 0.02, tail = 0.25 } }, { 0.95, {} }, { 1.4, { neck = -0.18, head = 0.1, jaw = -0.2 } }, { 1.95, { neck = -0.14, head = 0.06, jaw = -0.12 } },
 		{ 2.35, { neck = -0.2, look = 0.25, head = 0.12, jaw = -0.25, tail = 0.2 } }, { 2.65, { look = 0.3 } }, { 4.1, { look = 0.3 } }, { 4.8, { look = 0.15 } },
 	})
 	local cry = e:act_("roar", 2.52, 1.5, 1, 1)
@@ -256,7 +256,7 @@ E.crystal_dimetrodon = { time = 3.5, hero = { turn = -0.42, high = 0.16, look = 
 	end
 	local glow = e:glow(V3(0, h * 0.6, 0), violet, h * 1.1, 0)
 	for i = 1, 6 do
-		e:cue(0.5 + i * 0.09, function()
+		e:cue(0.62 + i * 0.09, function()
 			Sound.play("coin", 0.7 + i * 0.1, 0.35)
 		end)
 	end
@@ -264,13 +264,13 @@ E.crystal_dimetrodon = { time = 3.5, hero = { turn = -0.42, high = 0.16, look = 
 		local at, mood, speed = play(t, dt)
 		local k = e.rig.scale
 		for i, tip in tips do
-			local one = hump(t, 0.44 + i * 0.09, 0.56 + i * 0.09, 0.7 + i * 0.09, 1.1 + i * 0.09)
+			local one = hump(t, 0.56 + i * 0.09, 0.68 + i * 0.09, 0.82 + i * 0.09, 1.3 + i * 0.09)
 			local all = hump(t, cry - 0.08, cry + 0.1, cry + 0.3, cry + 0.8)
 			e:put(lamps[i], if one + all > 0.02 then node(e, tip[1] :: string) * CF(0, (tip[2] :: number) * 0.85 * k, (tip[3] :: number) * k) else HIDE)
 			e:puff(lamps[i], h * (0.03 + 0.24 * one + 0.3 * all))
 		end
 		glow.Parent.CFrame = e.rig:node("SailB") * CF(0, 3 * k, 0)
-		glow.Brightness = 1.8 * hump(t, 0.4, 0.8, 1.3, 1.9) + 2.4 * hump(t, cry - 0.1, cry + 0.1, cry + 0.8, cry + 1.7)
+		glow.Brightness = 1.8 * hump(t, 0.5, 0.9, 1.4, 2) + 2.4 * hump(t, cry - 0.1, cry + 0.1, cry + 0.8, cry + 1.7)
 		-- На крике парус дрожит, как лист стекла.
 		if t > cry then
 			local shiver = 0.05 * hump(t, cry, cry + 0.1, cry + 0.8, cry + 1.1) * sin(t * 75)
