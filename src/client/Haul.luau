@@ -10,9 +10,11 @@ export type Foot = { len: number, rest: number, work: number, max: number, high:
 export type State = {
 	s: number, v: number, -- где тело по дороге и как быстро едет
 	work: number, -- 0 стоит, 1 тянет не переставая
-	pulls: { { t: number, k: number } }, feet: { [string]: Foot }, list: { Foot },
+	pulls: { { t: number, k: number, go: number } }, feet: { [string]: Foot }, list: { Foot },
 	pound: number?, -- удар о землю, доля от 0 до 1
-	shove: boolean?, -- толкает груз руками на бегу
+	shove: number?, -- толкает груз руками: сколько секунд назад ударил впервые
+	wide: number?, -- на каком расстоянии от середины его кулаки упираются в груз
+	sink: number, -- присед после скачка: 1 только что сел
 	crawl: number?, -- фаза шага многоногих
 	hold: number, -- насколько поза сдвинута, чтобы стоящая лапа доставала до земли
 	onStep: ((string, number) -> ())?,
@@ -69,11 +71,30 @@ local function curve(keys: { Key }, t: number, i: number): number
 end
 
 function Haul.new(s: number): State
-	return { s = s, v = 0, work = 0, hold = 0, pulls = {}, feet = {}, list = {} }
+	return { s = s, v = 0, work = 0, hold = 0, sink = 0, pulls = {}, feet = {}, list = {} }
 end
 
-function Haul.pull(h: State, k: number)
-	table.insert(h.pulls, { t = 0, k = k })
+-- k: сила рывка, go: на сколько studs он сдвинет груз.
+function Haul.pull(h: State, k: number, go: number)
+	table.insert(h.pulls, { t = 0, k = k, go = go })
+end
+
+-- Йети бьёт груз раз в 0,55 с то правой, то левой. Первый и последний удар двумя руками сразу.
+Haul.BLOW, Haul.BLOWS = 0.55, 4
+-- Кулак side (1 правый) в момент t после первого удара: замах от 0 до 1, и сколько прошло с его удара.
+function Haul.fist(t: number, side: number): (number, number)
+	local wind, since = 0, 9
+	for n = 0, Haul.BLOWS - 1 do
+		if n == 0 or n == Haul.BLOWS - 1 or n % 2 == (if side > 0 then 0 else 1) then
+			local left = n * Haul.BLOW - t
+			if left > 0 then
+				wind = max(wind, if left > 0.1 then ease((0.36 - left) / 0.22) else 1 - (1 - left / 0.1) ^ 2)
+			else
+				since = min(since, -left)
+			end
+		end
+	end
+	return wind, since
 end
 
 -- Насколько сейчас натянута верёвка от рывков: 0 провисла, 1 струна.
@@ -85,36 +106,45 @@ function Haul.tight(h: State): number
 	return clamp(out, 0, 1)
 end
 
--- Шаги. Ноги ходят двумя группами, вторая ждёт, пока первая встанет. Нога, которая вот-вот вытянется в струну, шагает раньше.
-function Haul.walk(feet: { Foot }, s: number, v: number, work: number, dt: number, onStep: ((Foot) -> ())?)
-	local need, air = { -9, -9 }, { false, false }
+-- Шаги. Ноги ходят двумя группами, и вторая не поднимется, пока первая не встала: груз такой, что на миг повиснуть над снегом нельзя.
+-- Кто заждался, торопит того, кто в воздухе. hop: оттолкнуться всеми сразу прямо сейчас, число это сколько studs пролетит тело.
+function Haul.walk(feet: { Foot }, s: number, v: number, work: number, dt: number, onStep: ((Foot) -> ())?, hop: number?)
+	local need, stray, air = { -9, -9 }, { 0, 0 }, false
 	for _, f in feet do
 		f.p = f.p or s - f.rest * f.len
+		f.bias = min(f.rest + (f.work - f.rest) * work, f.max - 0.2)
 		if f.u then
-			air[f.group] = true
+			air = true
 		else
+			f.p = max(f.p :: number, s - f.max * f.len) -- нога вытянулась в струну: стопа волочится, но снег не отпускает
 			local rel = (s - f.p :: number) / f.len
-			f.bias = min(f.rest + (f.work - f.rest) * work, f.max - 0.2)
 			need[f.group] = max(need[f.group], rel - f.bias - 0.24, rel - f.max + 0.06)
+			stray[f.group] = max(stray[f.group], abs(rel - f.bias))
+		end
+	end
+	local turn, moving = 0, need[1] > 0 or need[2] > 0 or hop ~= nil
+	if not air then
+		if moving then
+			turn = if need[1] >= need[2] then 1 else 2
+		elseif v < 0.5 then -- встал: переставляет лапы под себя
+			turn = if stray[1] >= stray[2] then 1 else 2
 		end
 	end
 	for _, f in feet do
-		local mine, other = need[f.group], 3 - f.group
-		if not f.u then
+		if f.group == turn then
 			local off = (s - f.p :: number) / f.len - f.bias
-			local go = mine > 0 and off > -0.05 and not air[f.group] and mine >= need[other] and (not air[other] or mine > 0.2)
-			if go or (v < 0.5 and abs(off) > 0.17 and not air[1] and not air[2]) then
+			if hop or (if moving then off > -0.05 else abs(off) > 0.17) then
 				f.u, f.from, f.tilt = 0, f.p :: number, f.roll
 				f.time = clamp(0.2 * (f.len / 4) ^ 0.35, 0.14, 0.32)
 				if v > 0.5 then
 					f.time = max(0.09, min(f.time, 0.5 * f.len / v))
 				end
-				f.to = s + v * f.time - (f.bias - (if go then 0.2 else 0)) * f.len
+				f.to = s + max(v * f.time, hop or 0) - (f.bias - (if moving then 0.2 else 0)) * f.len
 			end
 		end
 		local u = f.u
 		if u then
-			u += dt / f.time
+			u += dt / f.time * (if need[3 - f.group] > 0 then 2 else 1)
 			if u >= 1 then
 				f.p, f.u = f.to, nil
 				if onStep then
@@ -139,18 +169,29 @@ end
 -- Дополняет общую позу кадра. Отдаёт точку, вокруг которой наклоняется тело, и гребок для плавников и щупалец.
 function Haul.pose(h: State, dt: number, o: any, foot: { [string]: { number } }, rest: { [string]: number }, legs: { any }, rig: any): (Vector3, number)
 	local tall = rig.height
-	if h.shove then
-		-- Йети толкает: руки на грузе, дальше шагает и упирается как двуногий.
-		local own = {}
+	local shove = h.shove
+	if shove then
+		-- Йети толкает: кулаки на задней стенке груза, бьют по очереди, ноги шагают и упираются как у двуногого.
+		local own, twist = {}, 0
 		for _, l in legs do
 			if l.front then
-				foot[l.name] = { 1.05, -0.95, 0.2 }
+				local wind, since = Haul.fist(shove, l.side)
+				local press = exp(-since * 7)
+				foot[l.name] = { 1.05 - 0.1 * press, -0.95 + 0.4 * wind - 0.12 * press, 0.2 - 0.3 * wind }
 				rest[l.name] = 0
+				twist += l.side * (wind - 0.6 * press)
 			else
 				table.insert(own, l)
 			end
 		end
 		legs = own
+		local last = (Haul.BLOWS - 1) * Haul.BLOW
+		local cry = ease((shove - last + 0.2) / 0.2) * (1 - ease((shove - last - 0.5) / 0.3))
+		-- Морда поверх груза, корпус идёт за кулаком.
+		o.chestY -= 0.26 * twist
+		o.neck += 0.2
+		o.head += 0.34 + 0.12 * cry
+		o.jaw -= 0.35 + 0.55 * cry
 	end
 	local down, front, back, hips = 0, Vector3.zero, Vector3.zero, 0
 	local bow, squat = 1e9, 1e9 -- на сколько могут просесть передние и задние
@@ -196,6 +237,26 @@ function Haul.pose(h: State, dt: number, o: any, foot: { [string]: { number } },
 	end
 	local lean = if four then -0.07 elseif two then -0.17 * clamp(rig.size.Y / rig.size.Z, 0.8, 1.8) else -0.1
 	local bend = if two then 1.5 else 1
+	-- Прыгучий тянет скачками, один на рывок: присел, оттолкнулся двумя, сел и спружинил. Прыжок начинается, когда груз сорвался.
+	local hops, leap = two and rig.gait == "hop", nil :: number?
+	if hops then
+		for _, p in h.pulls do
+			if p.t >= 0.15 and p.t - dt < 0.15 then
+				leap = 0.62 * p.go
+			end
+		end
+		local u = if h.list[1] then h.list[1].u else nil
+		h.sink = if u then 1 else h.sink * exp(-dt * 9)
+		if u then
+			sum[2] = 0.12 + 0.3 * sin(pi * u)
+			sum[4] += 0.12 * cos(pi * u)
+			sum[8] += 0.3 * cos(pi * u)
+			sum[10] += 0.5 * sin(pi * u)
+			o.ears -= 0.3 * cos(pi * u)
+		else
+			sum[2] = min(sum[2], -0.5 * h.sink * sin(pi * min(1, 1.25 - h.sink)))
+		end
+	end
 	if two and h.pound then
 		sum[4] *= 0.35 -- двуногий не встаёт на дыбы, а топает
 	end
@@ -234,9 +295,9 @@ function Haul.pose(h: State, dt: number, o: any, foot: { [string]: { number } },
 					local middle = string.sub(l.name, 4, 4) == "M"
 					local reach = (0.97 * (l.l1 + l.l2)) ^ 2 - (l.h.Y - l.a.Y) ^ 2
 					local f: Foot = {
-						high = clamp(0.4 * (l.h.Y - l.a.Y - abs(l.l1 - l.l2)) / l.len, 0.06, 0.34),
+						high = if hops then min(0.34, 0.5 / l.len) else clamp(0.4 * (l.h.Y - l.a.Y - abs(l.l1 - l.l2)) / l.len, 0.06, 0.34),
 						len = l.len, rest = 0, bias = 0, tilt = 0, max = max(0.2, (max(0, reach) ^ 0.5 - l.a.Z + l.h.Z) / l.len), work = if two then 0.42 elseif hind then 0.24 else 0.08,
-						group = if two then (if right then 1 else 2) else (if right ~= (hind and not middle) then 1 else 2), -- по диагонали
+						group = if hops then 1 elseif two then (if right then 1 else 2) else (if right ~= (hind and not middle) then 1 else 2), -- по диагонали
 						from = 0, to = 0, time = 0.2, rel = 0, up = 0, roll = 0,
 					}
 					h.feet[l.name] = f
@@ -259,7 +320,7 @@ function Haul.pose(h: State, dt: number, o: any, foot: { [string]: { number } },
 					end
 				end
 			end
-		end)
+		end, leap)
 		for name, f in h.feet do
 			foot[name] = { f.up, f.rel, f.roll }
 		end

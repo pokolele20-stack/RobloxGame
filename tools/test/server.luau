@@ -166,7 +166,21 @@ r = call("Drill.Pull", 0, 1) check("одна табличка один раз", 
 local was = cub.x
 check("помощь ×100 растит зверя", grants.Pull100(player, profile, {}) == true and cub.x - was == 100 * Rules.xp(PetData.level(was)) and pushes["Drill.Help"].mult == 100, cub.x - was)
 r = call("Drill.Stop") check("итог: метры и рекорд", r.ok and r.data.meters == math.floor(had + 1.5) and cub.b == r.data.meters, r.ok and r.data.meters or r.code)
+r = call("Drill.Stop") check("итог можно спросить ещё раз", r.ok and r.data.meters == cub.b, r.ok and r.data.meters or r.code)
 r = call("Drill.Start", pup) check("зверь устал до новой трассы", r.code == "Tired", r.code)
+was = cub.x
+check("помощь, оплаченная до конца, достаётся тому же зверю", data.Help == pup and grants.Pull50(player, profile, {}) == true and cub.x > was and pushes["Drill.Help"].uid == pup and pushes["Drill.Help"].s == "leaf_pangolin", pushes["Drill.Help"].uid)
+cub.t = nil call("Drill.Start", pup)
+r = call("Drill.Stop") check("ни разу не потянул: зверь не устал", r.ok and r.data.meters == 0 and cub.t == nil, cub.t)
+do
+	local team, treats = data.Team, Inventory.Count(player, "treat")
+	data.Team, data.Help = { uid }, nil
+	local x = data.Pets[uid].x
+	check("кого тренировали, неизвестно: помощь тому, кто в упряжке, и он назван", grants.Pull50(player, profile, {}) == true and data.Pets[uid].x > x and pushes["Drill.Help"].uid == uid)
+	data.Pets[uid].x = 18000 pushes.Journey = nil
+	check("растить некого: лакомства и слова об этом", grants.Pull50(player, profile, {}) == true and Inventory.Count(player, "treat") == treats + 2 and pushes.Journey.help == true, Inventory.Count(player, "treat") - treats)
+	data.Pets[uid].x, data.Team = x, team
+end
 cub.t = nil cub.x = 18000
 r = call("Drill.Start", pup) check("взрослого не тренируют", r.code == "Max", r.code)
 data.Pets[pup] = nil
@@ -785,6 +799,14 @@ do -- сохранение
 	-- урок пройден до появления метки подарка
 	local old = { Data = make() } P.starter(player, old.Data.Game) old.Data.Game.Settings.l_mush = true Watch.loaded(player, old)
 	check("старому аккаунту второй раз шкалу не подарить", old.Data.Game.Settings.gift == true)
+	-- вторым шагом «Пути каюра» встала тренировка: старые сохранения сдвигаются один раз
+	local steps = {}
+	for _, step in { 1, 2, 9 } do
+		local save = { Data = make() } P.starter(player, save.Data.Game) save.Data.Watch.Steps, save.Data.Game.Journey = nil, { Step = step, Have = 3 }
+		Watch.loaded(player, save) Watch.loaded(player, save)
+		table.insert(steps, `{save.Data.Game.Journey.Step}:{save.Data.Game.Journey.Have}`)
+	end
+	check("старый «Путь каюра» остался на своём шаге", table.concat(steps, " ") == "1:3 3:3 10:3", table.concat(steps, " "))
 	-- подделанный прежде рекорд срезается один раз
 	local forged = { Data = make() } P.starter(player, forged.Data.Game) forged.Data.Game.Best, forged.Data.Watch.Fair = 200000, false
 	Watch.loaded(player, forged)
@@ -892,6 +914,7 @@ do -- посылки, упряжка, погода, трасса, пропуск
 	check("ушли пятеро: остался один, вопросов не прибавилось", P.view(player, data).friends == 1 and asked == 21)
 	P.part(crowd[6])
 	-- тренировка и заезд разом
+	local Game = require(G.Drill)
 	data.Pets = { [uid0] = { s = "leaf_pangolin", m = "normal", x = 0 } } data.Team = { uid0 }
 	r = call("Drill.Start", uid0) call("Run.Start")
 	local x = data.Pets[uid0].x
@@ -910,7 +933,9 @@ do -- посылки, упряжка, погода, трасса, пропуск
 	r = call("Drill.Stop") check("пара метров в дела не идёт", r.ok and r.data.meters > 0 and r.data.meters < 20 and data.Quests.List[1].have == 0, data.Quests.List[1].have)
 	data.Pets[uid0].t = nil
 	call("Drill.Start", uid0)
-	task.wait(7) call("Drill.Pull", 60, 0)
+	check("тренировка только началась: «Скорость» копится", Game.isPulling(player))
+	task.wait(7) check("семь секунд не тянет: «Скорость» как у стоящего", not Game.isPulling(player))
+	call("Drill.Pull", 60, 0) check("потянул: снова копится", Game.isPulling(player))
 	r = call("Drill.Stop") check("настоящая тренировка идёт", r.ok and r.data.meters >= 20 and data.Quests.List[1].have == 1, `{r.data.meters} м`)
 end
 do -- заезд брошен без финиша, хранитель его давно бы закончил

@@ -55,7 +55,7 @@ local function run(sec, live)
 end
 local function pull(mult, xp)
 	while not e.free do run(1 / 60) end
-	e:pull(mult) have.x += xp or 3 have.meters += mult e:meters(have.meters) h:gain(xp or 3, mult, e:spot())
+	e:pull(mult) have.x += xp or 3 have.meters += mult e:meters(have.meters) h:gain(xp or 3, mult, e:crown())
 end
 run(3.2, false)
 h:hint("tap") run(0.2) shot(name("1_tap"))

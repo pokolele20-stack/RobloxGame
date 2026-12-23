@@ -1438,11 +1438,16 @@ local function drill()
 	if check("зверь на дорожке зовёт тренироваться", prompt) then
 		fire(prompt, "Triggered", player)
 		check("тренировка от зверя началась", till(function() return Hud.training and C.gui:FindFirstChild("Drill") end, 3))
-		task.wait(0.8)
-		key(Enum.KeyCode.Space) -- вступление можно пропустить
+		-- Первое нажатие пропускает вступление, остальные это рывки: кто ни разу не потянул, тот не устал.
+		local function tug()
+			for _ = 1, 5 do
+				task.wait(0.8)
+				key(Enum.KeyCode.Space)
+			end
+		end
+		tug()
 		tap("итог: дальше", till(function() return find(L.t("drill_next"), C.gui.Drill) end, 16), function() return not find(L.t("camp"), C.gui.Drill) end, 5)
-		task.wait(0.8)
-		key(Enum.KeyCode.Space)
+		tug()
 		check("вместе с первым устал и второй", till(function() return find(L.t("camp"), C.gui.Drill) end, 16) and not find(L.t("drill_next"), C.gui.Drill))
 		tap("итог: в лагерь", find(L.t("camp"), C.gui.Drill), function() return not Hud.training end, 4)
 		back("после итога")

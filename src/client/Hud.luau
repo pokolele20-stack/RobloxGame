@@ -699,8 +699,8 @@ function Hud.prize(title: string, item: string, text: string)
 	end
 	prizing = true
 	while #prizes > 0 do
-		-- В сцене вылупления остальные экраны выключены: доска подождёт её конца.
-		while World.indoors do
+		-- В сцене вылупления и на тренировке остальные экраны выключены: доска подождёт конца.
+		while World.indoors or not (Env.gui :: any).Pops.Enabled do
 			task.wait(0.3)
 		end
 		local row = table.remove(prizes, 1) :: { string }

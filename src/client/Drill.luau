@@ -23,6 +23,9 @@ local SIDE = {
 	[Enum.KeyCode.A] = -1, [Enum.KeyCode.Left] = -1, [Enum.KeyCode.ButtonL1] = -1,
 	[Enum.KeyCode.D] = 1, [Enum.KeyCode.Right] = 1, [Enum.KeyCode.ButtonR1] = 1,
 } :: { [Enum.KeyCode]: number }
+local PAY = { [Enum.KeyCode.E] = true, [Enum.KeyCode.ButtonY] = true } -- помощь за Robux: отдельная клавиша, нарисована на самой табличке
+local BACK = { [Enum.KeyCode.ButtonB] = true, [Enum.KeyCode.Backspace] = true }
+local CALM = 0.7 -- столько секунд без нажатий, и следующее уже не очередной рывок по инерции
 
 -- Идущая тренировка. t: секунда тяги. want: нажато раньше времени, играется следующим.
 local now: any = nil
@@ -81,27 +84,33 @@ local function pull(d: any, mult: number, gain: any)
 	d.scene:pull(mult)
 	d.have.x += gain.x
 	d.have.meters += gain.meters
-	d.hud:gain(gain.x, mult, d.scene:spot())
+	d.hud:gain(gain.x, mult, d.scene:crown())
+end
+
+-- Нажато нарочно, а не в серии рывков. Каждое нажатие начинает отсчёт заново.
+local function calm(d: any): boolean
+	local out = d.clock - d.tapAt > CALM
+	d.tapAt = d.clock
+	return out
+end
+
+-- Окно покупки: всё замирает, недошедшие отчёты уходят, чтобы опыт за покупку лёг поверх них.
+local function buy(d: any, b: any)
+	d.buying, d.offer, d.bought, d.asked = b.help, b, false, nil
+	d.scene:pause(true)
+	report(d, 0)
+	task.spawn(function()
+		if Hud.buy(b.help) then
+			d.asked = d.clock
+		else
+			(Env.gui :: any).Pops.Enabled = true -- там надпись, почему не вышло
+			d.closed = b.help -- и вторую табличку не предлагаем
+			d.buying = nil
+		end
+	end)
 end
 
 local function catch(d: any, b: any)
-	if b.help then
-		if d.offer or b.age < 0.35 then
-			return -- окно по ней уже открывали, или табличка только упала под палец: частые нажатия не должны открыть покупку
-		end
-		-- Окно покупки: всё замирает, недошедшие отчёты уходят, чтобы опыт за покупку лёг поверх них.
-		d.buying, d.offer, d.bought, d.asked = b.help, b, false, os.clock()
-		d.scene:pause(true)
-		report(d, 0)
-		task.spawn(function()
-			if not Hud.buy(b.help) then
-				(Env.gui :: any).Pops.Enabled = true -- там надпись, почему не вышло
-				d.closed = b.help -- и вторую табличку не предлагаем
-				d.buying = nil
-			end
-		end)
-		return
-	end
 	local gain = worth(d, b.mult)
 	d.flying = true
 	d.streak = if b.index == d.last + 1 then d.streak + 1 else 1
@@ -122,8 +131,9 @@ end
 
 local function press(d: any)
 	if d.buying then
-		if os.clock() - d.asked > 1.5 then
-			d.buying = nil -- палец дошёл до игры, значит окна покупки уже нет
+		-- Окно закрылось, а Roblox об этом не сообщил: палец доходит до игры, только когда окна уже нет. Первые секунды оно ещё открывается.
+		if d.asked and not d.bought and d.clock - d.asked > 6 then
+			d.buying = nil
 		end
 	elseif d.phase == "pull" then
 		d.want = true
@@ -133,20 +143,31 @@ local function press(d: any)
 end
 
 local function key(d: any, code: Enum.KeyCode)
-	if d.phase == "result" then
-		if os.clock() - d.shown > 1 then
-			if PULL[code] then
+	if d.buying then
+		-- Остальные клавиши идут в окно покупки. На геймпаде пальца нет, поэтому за него отвечает B.
+		if code == Enum.KeyCode.ButtonB then
+			press(d)
+		end
+	elseif d.phase == "result" then
+		if PULL[code] then
+			-- Кто всё ещё жмёт рывок, следующую тренировку не начинает.
+			if calm(d) and os.clock() - d.shown > 1 then
 				d.hud.choice = if d.hud.nextUid then "next" else "camp"
-			elseif code == Enum.KeyCode.ButtonB then
-				d.hud.choice = "camp"
 			end
+		elseif BACK[code] then
+			d.hud.choice = "camp"
 		end
 	elseif PULL[code] then
+		calm(d)
 		press(d)
-	elseif SIDE[code] and d.phase == "pull" and not d.buying then
-		local b = d.hud:beside(SIDE[code])
-		if b then
+	elseif BACK[code] then
+		d.hud:leave()
+	elseif d.phase == "pull" then
+		local b = if PAY[code] then d.hud.paid elseif SIDE[code] then d.hud:beside(SIDE[code]) else nil
+		if b and not b.help then
 			catch(d, b)
+		elseif b and b.state == "hang" and b.age >= 1 and calm(d) then
+			buy(d, b)
 		end
 	end
 end
@@ -167,7 +188,8 @@ local function schedule(d: any)
 	local help = Rules.HELP[d.nextHelp]
 	if help and d.t >= help.at then
 		d.nextHelp += 1
-		if Hud.sold(help.key) and not d.closed and PetData.level(d.have.x) < PetData.MAX_LEVEL then
+		-- На первой тренировке учатся тянуть, а почти взрослому зверю помощь пропала бы впустую.
+		if Hud.sold(help.key) and not d.closed and not d.first and Rules.room(d.have, help.mult) then
 			d.hud:offer(help)
 		end
 	end
@@ -176,13 +198,15 @@ end
 -- Помощь куплена: сервер уже начислил опыт.
 local function assist(d: any)
 	local help = d.gift
-	d.gift, d.buying = nil, nil
+	-- Зверь подрастёт на экране, когда помощь прибежит, а не когда пришли деньги.
+	d.gift, d.buying, d.busy = nil, nil, true
 	d.scene:pause(false)
-	d.have.x = if #d.queue == 0 and d.pulls == 0 then help.x else d.have.x + worth(d, help.mult).x
+	local gain = worth(d, help.mult).x
 	local function go()
-		d.busy = true
+		d.hud:help(gain, help.mult)
+		d.have.x = if #d.queue == 0 and d.pulls == 0 then help.x else d.have.x + gain
 		d.scene:help(help.mult)
-		d.hud:gain(worth(d, help.mult).x, help.mult, d.scene:spot())
+		d.helped = true
 	end
 	if d.offer then
 		d.hud:catch(d.offer, go)
@@ -206,8 +230,9 @@ local function step(d: any, dt: number)
 		d.buying = nil -- оплачено, а сервер ещё не ответил: помощь придёт позже
 	end
 	scene:step(dt)
-	if d.busy and scene.ready then
-		d.busy = false
+	if d.helped and scene.ready then
+		d.busy, d.helped = false, false
+		hud:help()
 	end
 	if d.phase == "intro" and scene.ready then
 		d.phase = "pull"
@@ -265,7 +290,8 @@ local function step(d: any, dt: number)
 			d.phase, d.shown = "result", os.clock();
 			(Env.gui :: any).Pops.Enabled = true
 			local meters = math.floor(d.sure.meters)
-			hud:result(if r.ok then r.data else { meters = meters, best = d.info.best, flag = d.info.best < Rules.FLAG and meters >= Rules.FLAG, x = d.sure.x })
+			-- Late: сервер эту тренировку уже не помнит, лакомства не обещаем.
+			hud:result(if r.ok then r.data else { meters = meters, best = d.info.best, flag = false, x = d.sure.x })
 			Sound.play(if hud.meters > d.info.best then "win" else "buy")
 		else
 			Hud.fail("Drill.Stop", r.code)
@@ -276,9 +302,9 @@ end
 
 local function begin(info: any, chain: boolean): any
 	local d: any = {
-		info = info, phase = "intro", clock = 0, t = 0, since = 0, want = false, tapped = 0, pulls = 0, streak = 0, last = 0, next = 1, nextHelp = 1,
+		info = info, phase = "intro", clock = 0, tapAt = 0, t = 0, since = 0, want = false, tapped = 0, pulls = 0, streak = 0, last = 0, next = 1, nextHelp = 1,
 		have = { x = info.x, meters = 0 }, sure = { x = info.x, meters = 0 }, queue = {}, boards = Rules.boards(info.seed),
-		teach = not State.data.settings.l_drill,
+		teach = not State.data.settings.l_drill, first = not State.data.settings.l_drill,
 	}
 	(Env.gui :: any).Pops.Enabled = false -- чужие новости посреди тяги мешают
 	d.scene = DrillScene.begin({ s = info.s, m = info.m, x = info.x, best = info.best, chain = chain })
@@ -300,8 +326,11 @@ function Drill.touch(at: Vector2)
 		return
 	end
 	local b = if d.phase == "pull" and not d.buying then d.hud:under(at) else nil
-	if b then
+	local meant = calm(d)
+	if b and not b.help then
 		catch(d, b)
+	elseif b and meant and b.age >= 1 then
+		buy(d, b)
 	else
 		press(d)
 	end
@@ -356,6 +385,12 @@ function Drill.start(uid: string)
 					d.asking = false
 				end)
 			elseif choice and choice ~= "next" then
+				d.leaving = true
+			end
+			if d.leaving and not d.asking then
+				if d.following then -- передумал, пока сервер отвечал: следующий зверь не устал
+					task.spawn(Net.Request, "Drill.Stop")
+				end
 				break
 			end
 			if d.following then
@@ -414,11 +449,14 @@ end
 
 Net.On("Drill.Help", function(info: any)
 	local d = now
-	if d and (d.phase == "intro" or d.phase == "pull") then
+	if d and info.uid == d.info.uid and (d.phase == "intro" or d.phase == "pull") then
 		d.gift = info
 	else
-		-- Оплата дошла после конца: зверь вырос без сцены.
-		Hud.toast(L.t("drill_late", PetData.level(info.x)))
+		-- Оплата дошла после конца, или зверь уже взрослый и помощь ушла другому: вырос без сцены.
+		while not (Env.gui :: any).Pops.Enabled do
+			task.wait(0.3)
+		end
+		Hud.toast(L.t("drill_late", L.name(PetData.pets[info.s]), PetData.level(info.x)))
 	end
 end)
 

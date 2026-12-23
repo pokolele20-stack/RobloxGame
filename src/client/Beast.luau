@@ -785,6 +785,9 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	local row = 0 -- гребок плавниками и щупальцами: 1 вперёд, -1 назад
 	if haul then
 		hinge, row = Haul.pose(haul, dt, o, foot, rest, legs, rig)
+		if haul.shove then -- замах кулака идёт от плеча: выше плеча нога-рука сама не поднимется
+			swipe.L, swipe.R = 0.8 * Haul.fist(haul.shove, -1), 0.8 * Haul.fist(haul.shove, 1)
+		end
 	end
 	if a.towed ~= (haul ~= nil) then
 		a.towed, a.fade, a.fresh = haul ~= nil, 1, true -- впрягся или выпрягся: поза перетекает
@@ -1069,7 +1072,9 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			local toe, heel = l.toe, l.heel
 			local roll = if lean < 0 then -toe * (1 - cos(lean)) else heel * (1 - cos(lean))
 			local rise = l.a.Y * cos(lean) + max(-toe * sin(lean), heel * sin(lean), 0)
-			local spot = Vector3.new(l.a.X, max(min(f[1] * l.len, l.room) + l.a.Y * cos(lean), rise) + l.up + earth(l.a.X), l.a.Z + f[2] * l.len + l.a.Y * sin(lean) + roll)
+			-- Кулаки, которые толкают груз, сходятся на его ширину.
+			local side = if haul and haul.wide and l.front then l.side * min(abs(l.a.X), haul.wide) else l.a.X
+			local spot = Vector3.new(side, max(min(f[1] * l.len, l.room) + l.a.Y * cos(lean), rise) + l.up + earth(l.a.X), l.a.Z + f[2] * l.len + l.a.Y * sin(lean) + roll)
 			local hold = if l.down then grip else 0
 			if rest[l.name] then
 				hold = rest[l.name]

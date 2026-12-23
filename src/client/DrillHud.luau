@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local PetData = require(Shared:WaitForChild("PetData"))
 local Rules = require(Shared:WaitForChild("Drill"))
+local Products = require(Shared:WaitForChild("Products"))
 local Env = require(script.Parent.Env)
 local Ui = require(script.Parent.Ui)
 local L = require(script.Parent.L10n)
@@ -26,6 +27,9 @@ local STEP = {
 	{ C.timber, 46, Ui.CREAM }, { C.timber, 52, Ui.CREAM }, { C.bark, 56, Ui.INK }, { C.track, 60, Ui.INK },
 	{ C.card, 66, Ui.INK }, { C.pale, 74, Ui.INK }, { C.pale, 84, C.red },
 } :: { { any } }
+
+-- Что нарисовано на клавишах: рывок, левая и правая табличка, помощь за Robux.
+local CAPS = { keys = { tap = "Space", [-1] = "A", [1] = "D", pay = "E" }, pad = { tap = "A", [-1] = "LB", [1] = "RB", pay = "Y" } } :: { [string]: { [any]: string } }
 
 type Rope = { f: ImageLabel, side: number, cut: number? } -- cut: сколько секунд назад порвалась
 export type Board = {
@@ -91,11 +95,12 @@ function H.begin(info: any): any
 	-- Крест стоит в полосе Roblox у правого края, где кончается вырез экрана: там его не заденут, когда бьют по табличкам.
 	-- Сначала он раскрывается в «В лагерь», уводит второе нажатие.
 	safe.ZIndex = 2
-	local w, _, s = view()
-	local bar = GuiService.TopbarInset
 	local asked, k = -9, if large() > 1 then 1.6 else 1 -- на телефоне крест под палец
 	local quit: Ui.Button, cross: ImageLabel
-	quit = Ui.button(e.safe, "", UDim2.fromOffset((if bar.Width > 0 then bar.Max.X / s else w) - 18, -safe.Position.Y.Offset / 2), UDim2.fromOffset(54 * k, 46 * k), C.timber, function()
+	e.leave = function()
+		if not e.safe.Visible then
+			return
+		end
 		if os.clock() - asked < 3 then
 			e.choice = "quit"
 			return
@@ -107,15 +112,17 @@ function H.begin(info: any): any
 			quit.label.Text, cross.Visible = "", true
 			quit.frame.Size = UDim2.fromOffset(54 * k, 46 * k)
 		end)
-	end, { anchor = V2(1, 0.5), px = 23 * k })
+	end
+	quit = Ui.button(e.safe, "", UDim2.new(), UDim2.fromOffset(54 * k, 46 * k), C.timber, e.leave, { anchor = V2(1, 0.5), px = 23 * k })
+	e.quit = quit.frame
 	cross = Ui.pic(quit.frame, "cross", UDim2.new(0.5, 0, 0.5, -2), UDim2.fromOffset(22 * k, 22 * k), Ui.CREAM, V2(0.5, 0.5))
 	-- Снизу посередине: метры с ближайшей целью, рядом зверь и сколько ему до следующего уровня.
 	local foot = Ui.box(e.root, UDim2.new(0.5, 0, 1, -18), UDim2.fromOffset(600, 78), V2(0.5, 1))
 	e.gauge = foot
 	Ui.scale(foot, large())
 	e.far = Ui.text(foot, "", UDim2.new(), UDim2.fromOffset(260, 58), FAR, { align = LEFT, over = true })
-	e.sub = Ui.text(foot, "", UDim2.fromOffset(2, 55), UDim2.fromOffset(300, 24), 19, { align = LEFT, over = true })
-	Ui.text(foot, L.name(PetData.pets[info.s]), UDim2.fromOffset(270, 18), UDim2.fromOffset(230, 32), 24, { align = LEFT, over = true })
+	e.sub = Ui.text(foot, "", UDim2.fromOffset(2, 55), UDim2.fromOffset(300, 24), if large() > 1 then 26 else 19, { align = LEFT, over = true })
+	e.name = Ui.text(foot, L.name(PetData.pets[info.s]), UDim2.fromOffset(270, 18), UDim2.fromOffset(230, 32), 24, { align = LEFT, over = true })
 	e.lv = Ui.text(foot, "", UDim2.new(1, 0, 0, 14), UDim2.fromOffset(180, 38), 29, { anchor = V2(1, 0), align = RIGHT, over = true })
 	e.lvScale = Ui.scale(e.lv)
 	local lvBack, lvFill = Ui.bar(foot, UDim2.new(1, 0, 0, 58), UDim2.fromOffset(330, 12), C.gold, V2(1, 0))
@@ -126,7 +133,13 @@ function H.begin(info: any): any
 	for i = 1, 6 do
 		local label = Ui.text(e.root, "", UDim2.new(), UDim2.fromOffset(400, 90), 30, { anchor = V2(0.5, 0.5), over = true })
 		label.Visible, label.ZIndex = false, 4 -- щепки летят под числом
-		e.pops[i] = { f = label, stroke = label:FindFirstChildOfClass("UIStroke"), t = 9, at = V2(), big = 1 }
+		e.pops[i] = { f = label, stroke = label:FindFirstChildOfClass("UIStroke"), t = 9, at = V2(), big = 1, px = 60, beat = 0, sum = 0, count = 0 }
+	end
+	-- Цены спрашиваем заранее: к одиннадцатой секунде они уже известны.
+	for _, help in Rules.HELP do
+		if Hud.sold(help.key) then
+			Hud.price(help.key, Ui.new("TextLabel", { Visible = false }, e.root))
+		end
 	end
 	e:set({ x = info.x, meters = 0 })
 	foot.Visible, e.safe.Visible = false, false -- приборы выезжают, когда можно тянуть
@@ -140,6 +153,9 @@ end
 local function home(e: any, b: Board): Vector2
 	local w, h = view()
 	local top = e.safe.Parent.Position.Y.Offset + 98
+	if b.help then -- платная выше и ближе к середине: под большим пальцем и на месте бесплатных её нет
+		return V2(w * 0.74, top + 6)
+	end
 	return V2(w / 2 + b.side * (w / 2 - (if large() > 1 then 235 else 130)), top + (b.row - 1) / 2 * (h - 132 - top))
 end
 
@@ -170,12 +186,20 @@ function H.board(e: any, row: Rules.Board, index: number, mult: number)
 	Sound.play("step", 1.5, 0.5)
 end
 
--- Помощь за Robux: зелёная, справа, число и цена.
+-- Помощь за Robux: зелёная, сверху, число и цена. На клавиатуре и геймпаде у неё своя клавиша.
 function H.offer(e: any, help: any)
 	local b = hang(e, 1, 2, help.stay, help.mult, { C.green }, 196, 138)
-	b.help = help.key
+	b.help, e.paid = help.key, b
 	Ui.text(b.f, times(help.mult), UDim2.fromOffset(0, 10), UDim2.new(1, 0, 0, 72), 66, { color = Ui.CREAM })
-	Hud.price(help.key, Ui.text(b.f, "", UDim2.fromOffset(0, 82), UDim2.new(1, 0, 0, 36), 29, { color = Ui.CREAM }))
+	local price = Ui.text(b.f, "", UDim2.fromOffset(0, 82), UDim2.new(1, 0, 0, 36), 29, { color = Ui.CREAM })
+	Hud.price(help.key, price)
+	if price.Text == "" then -- Roblox молчит с начала тренировки: пока обычная цена
+		price.Text = utf8.char(0xE002) .. Products.products[help.key].price
+	end
+	local cap = CAPS[device()]
+	if cap then
+		Ui.text(Ui.panel(b.f, UDim2.new(1, -30, 0, -14), UDim2.fromOffset(52, 48), C.pale), cap.pay, UDim2.new(), UDim2.new(1, 0, 1, -4), 26)
+	end
 	Sound.play("step", 1.1, 0.8)
 end
 
@@ -185,7 +209,7 @@ function H.under(e: any, at: Vector2): Board?
 	local p = at / s
 	for i = #e.boards, 1, -1 do
 		local b = e.boards[i] :: Board
-		local half = V2(math.max(b.w / 2 + 14, FINGER / 2 / s), math.max(b.h / 2 + 14, FINGER / 2 / s))
+		local half = if b.help then V2(b.w, b.h) / 2 else V2(math.max(b.w / 2 + 14, FINGER / 2 / s), math.max(b.h / 2 + 14, FINGER / 2 / s))
 		if b.state == "hang" and math.abs(p.X - b.at.X) < half.X and math.abs(p.Y - b.at.Y) < half.Y then
 			return b
 		end
@@ -193,10 +217,10 @@ function H.under(e: any, at: Vector2): Board?
 	return nil
 end
 
--- Доска с этой стороны: для клавиш.
+-- Доска с этой стороны: для клавиш. Платной тут нет, у неё своя.
 function H.beside(e: any, side: number): Board?
 	for _, b in e.boards do
-		if b.side == side and b.state == "hang" then
+		if b.side == side and b.state == "hang" and not b.help then
 			return b
 		end
 	end
@@ -340,20 +364,56 @@ end
 ---------------------------------------------------------------------------
 -- Метры и опыт сейчас. Число на экране назад не ходит, даже если сервер насчитал чуть меньше.
 function H.set(e: any, have: any)
-	e.meters = math.max(e.meters, have.meters)
+	e.meters, e.have = math.max(e.meters, have.meters), have.x
+	local x = have.x
+	local h = e.helping
+	if h then
+		x = h.from + h.xp * soft((h.t - 0.7) / 2.6)
+	end
 	local from, to = PetData.levelXp(e.level), PetData.levelXp(e.level + 1)
-	e.goal = if e.level >= PetData.MAX_LEVEL then 1 else math.clamp((have.x - from) / (to - from), 0, 1)
+	e.goal = if e.level >= PetData.MAX_LEVEL then 1 else math.clamp((x - from) / (to - from), 0, 1)
 end
 
--- Число от рывка взлетает над спиной, морду не закрывает. У таблички крупное и золотое.
-function H.gain(e: any, xp: number, mult: number, spot: Vector2)
-	e.popped = e.popped % #e.pops + 1
-	local p = e.pops[e.popped]
+-- Число от рывка взлетает в небо над головой зверя. Частые рывки складываются в одно растущее, у таблички своё, крупное и золотое.
+function H.gain(e: any, xp: number, mult: number, crown: Vector2)
 	local _, _, s = view()
-	p.t, p.big, p.at = 0, mult, spot / s - V2(110 + math.random() * 60, 70)
-	p.f.Text = "+" .. L.num(math.floor(xp + 0.5))
-	p.f.TextSize = if mult > 1 then math.min(96, 44 + mult * 7) else 36
-	p.f.TextColor3 = if mult > 1 then GOLD else Ui.CREAM
+	local sign = mult > 1
+	local p = e.tally
+	if sign or not p or p.t > 0.75 then
+		e.popped = e.popped % #e.pops + 1
+		p = e.pops[e.popped]
+		p.sum, p.count = 0, 0
+		e.tally = if sign then e.tally else p
+		if sign and e.tally == p then
+			e.tally = nil
+		end
+	end
+	p.sum += xp
+	p.count += 1
+	p.t, p.beat, p.big, p.at = 0, 1, mult, V2(crown.X / s + (if sign then 10 else -190), math.max(e.safe.Parent.Position.Y.Offset + 74, crown.Y / s - (if sign then 40 else 10)))
+	p.f.Text = "+" .. L.num(math.floor(p.sum + 0.5))
+	p.px = (if sign then math.min(120, 80 + mult * 8) else 60 + math.min(20, p.count * 2)) * large()
+	p.f.TextColor3 = if sign then GOLD else Ui.CREAM
+end
+
+-- Помощь за Robux: пока она тянет, таблички убраны, а вместо метров бежит опыт. Без xp всё возвращается.
+function H.help(e: any, xp: number?, mult: number?)
+	e.helping = if xp then { xp = xp, t = 0, from = e.have, text = times(mult :: number) } else nil
+	e.name.Visible = xp == nil
+	for _, b in e.boards do
+		if b.state == "hang" then
+			b.f.Visible, b.old = xp == nil, 0 -- повиснет заново, с того же места и с тем же запасом времени
+			for _, rope in b.ropes do
+				rope.f.Visible = xp == nil and not rope.cut
+			end
+		end
+	end
+	e.shown = -1
+	if xp then
+		e.sub.Text, e.far.TextColor3 = "", GOLD
+	else
+		e.far.TextColor3 = Ui.CREAM
+	end
 end
 
 function H.grow(e: any, level: number)
@@ -372,8 +432,12 @@ function H.step(e: any, dt: number, t: number, live: boolean, spot: Vector2)
 			Ui.tween(e.gauge, 0.35, { Position = UDim2.new(0.5, 0, 1, -18) })
 		end
 	end
+	-- Окно сменило размер или Roblox подвинул свои кнопки: крест остаётся в углу.
+	local bar = GuiService.TopbarInset
+	local right = if bar.Width > 0 then bar.Max.X / s else (view())
+	e.quit.Position = UDim2.fromOffset(right - 18, -e.safe.Parent.Position.Y.Offset / 2)
 	for i = #e.boards, 1, -1 do
-		if swing(e, e.boards[i], dt, live, spot / s) then
+		if not (e.helping and e.boards[i].state == "hang") and swing(e, e.boards[i], dt, live, spot / s) then
 			table.remove(e.boards, i)
 		end
 	end
@@ -390,27 +454,36 @@ function H.step(e: any, dt: number, t: number, live: boolean, spot: Vector2)
 	end
 	for _, p in e.pops do
 		p.t += dt
-		local life = if p.big > 1 then 1 else 0.6
+		local life = if p.big > 1 then 1.3 else 1
 		p.f.Visible = p.t < life
 		if p.f.Visible then
 			local u = p.t / life
-			p.f.Position = UDim2.fromOffset(p.at.X, p.at.Y - (1 - (1 - u) ^ 2) * 110)
-			p.f.TextTransparency = soft((u - 0.55) / 0.45)
-			p.stroke.Transparency = 0.35 + 0.65 * soft((u - 0.55) / 0.45)
+			p.beat *= math.exp(-dt * 9)
+			p.f.TextSize = p.px * (1 + 0.28 * p.beat)
+			p.f.Position = UDim2.fromOffset(p.at.X, p.at.Y - soft(u) * 30)
+			p.f.TextTransparency = soft((u - 0.6) / 0.4)
+			p.stroke.Transparency = 0.35 + 0.65 * soft((u - 0.6) / 0.4)
 		end
 	end
-	-- Метры бегут, на рывке число чуть крупнее.
 	local far = math.floor(e.meters)
-	if far ~= e.shown then
+	local h = e.helping
+	if h then
+		h.t += dt
+		e.far.Text = if h.t < 0.8 then h.text else "+" .. L.num(math.floor(h.xp * soft((h.t - 0.7) / 2.6) + 0.5))
+		e.far.TextSize = FAR + 20
+	elseif far ~= e.shown then
+		-- Метры бегут, на рывке число чуть крупнее.
 		e.far.Text = L.t("far", L.far(far))
 		e.far.TextSize = if e.shown >= 0 then FAR + 8 else FAR
 		e.shown = far
 		local best = e.info.best
-		-- Пока не взят флаг, цель это лакомство за него, потом свой рекорд.
-		e.sub.Text = if best < Rules.FLAG then L.t(if far < Rules.FLAG then "drill_flag" else "drill_got", Rules.FLAG) elseif far <= best then L.t("best_far", L.far(best)) else L.t("record")
+		-- Пока не взят флаг, цель это лакомство за него, потом свой рекорд. Про лакомство напоминаем в начале и у самого флага.
+		e.sub.Text = if best < Rules.FLAG then (if far >= Rules.FLAG then L.t("drill_got") elseif far < 15 or far >= Rules.FLAG - 20 then L.t("drill_flag", Rules.FLAG) else "") elseif far <= best then L.t("best_far", L.far(best)) else L.t("record")
 		e.sub.TextColor3 = if far > math.max(best, Rules.FLAG - 1) then GOLD else Ui.CREAM
 	end
-	e.far.TextSize += (FAR - e.far.TextSize) * math.min(1, dt * 12)
+	if not h then
+		e.far.TextSize += (FAR - e.far.TextSize) * math.min(1, dt * 12)
+	end
 	local left = math.max(0, Rules.TIME - t)
 	e.time.Size = UDim2.fromScale(left / Rules.TIME, 1)
 	e.time.BackgroundColor3 = if left < 5 then Color3.fromHex("FF6A4D") else Ui.CREAM
@@ -436,8 +509,6 @@ end
 -- Первая подсказка
 ---------------------------------------------------------------------------
 -- Варежка с поднятым пальцем нажимает: на экран, потом на табличку.
-local CAPS = { keys = { tap = "Space", [-1] = "A", [1] = "D" }, pad = { tap = "A", [-1] = "LB", [1] = "RB" } } :: { [string]: { [any]: string } }
-
 local function mitten(parent: Instance): Frame
 	local f = Ui.box(parent, UDim2.new(), UDim2.fromOffset(72, 100), V2(0.42, 0))
 	f.ZIndex = 5
@@ -468,8 +539,8 @@ function H.hint(e: any, what: string?)
 	local text = L.t(if what == "tap" then "drill_tap" else "drill_sign")
 	local how = device()
 	local px = 30
-	-- Сверху: внизу доска закрывала лапы зверя и самого игрока.
-	local f = Ui.pic(e.root, "plank", UDim2.new(0.5, 0, 0, e.safe.Parent.Position.Y.Offset + 30), UDim2.new(), C.timber, V2(0.5, 0))
+	-- Справа внизу, у большого пальца: сверху доска закрывала уши зверя, посередине внизу его лапы.
+	local f = Ui.pic(e.root, "plank", UDim2.new(1, -70, 1, -120 * large()), UDim2.new(), C.timber, V2(1, 1))
 	f.ZIndex = 5
 	local x = 26
 	if how ~= "touch" then
@@ -478,6 +549,7 @@ function H.hint(e: any, what: string?)
 		x = cap.Size.X.Offset + 36
 	end
 	f.Size = UDim2.fromOffset(x + Ui.wide(text, px) + 30, 84)
+	Ui.scale(f, large())
 	Ui.text(f, text, UDim2.fromOffset(x, 0), UDim2.new(1, -x, 1, -8), px, { color = Ui.CREAM, align = LEFT })
 	e.card, e.hand = f, mitten(e.root)
 end
@@ -487,12 +559,16 @@ function H.teach(e: any)
 		return
 	end
 	local w, h = view()
-	local at = V2(w / 2 + 210, h * 0.6)
+	local at = V2(w - 70 - e.card.Size.X.Offset * large() / 2, h - 120 * large() - 84 * large() - 116)
 	if e.hinted == "sign" then
 		local b = H.beside(e, -1) or H.beside(e, 1)
 		e.hand.Visible = b ~= nil
 		if b then
 			at = b.at + V2(-b.side * 26, b.h / 2 - 12)
+			-- Доска с подсказкой висит с другой стороны: низкую табличку она бы закрыла.
+			local left = b.side > 0
+			e.card.AnchorPoint = V2(if left then 0 else 1, 1)
+			e.card.Position = UDim2.new(if left then 0 else 1, if left then 70 else -70, 1, -120 * large())
 			if e.cap then
 				e.cap.Text = CAPS[device()] and CAPS[device()][b.side] or ""
 			end
@@ -510,12 +586,10 @@ end
 function H.result(e: any, r: any)
 	e:hint(nil)
 	e.back.Visible, e.safe.Visible, e.gauge.Visible = false, false, false
-	local s = e.info.s
-	local f = Ui.sheet(e.root, UDim2.fromScale(0.5, 0.53), UDim2.fromOffset(700, 480))
+	local f = Ui.sheet(e.root, UDim2.fromScale(0.3, 0.53), UDim2.fromOffset(660, 480)) -- слева: справа стоят те, кто дотянул
 	f.ZIndex = 6
 	e.sheet = f
 	local far = Ui.text(f, L.t("far", L.far(r.meters)), UDim2.fromOffset(44, 34), UDim2.fromOffset(400, 84), 80, { align = LEFT })
-	PetIcon.pet(f, s, e.info.m, UDim2.new(1, -156, 0, 128), UDim2.fromOffset(250, 250))
 	if r.best > 0 and r.meters > r.best then
 		Ui.tag(f, L.t("record"), UDim2.fromOffset(70 + Ui.wide(far.Text, 80), 62), 25, C.red).Rotation = 3
 	end
@@ -530,7 +604,7 @@ function H.result(e: any, r: any)
 		Ui.pic(f, "rush", UDim2.fromOffset(x + 14, 149), UDim2.fromOffset(30, 30), C.red, V2(0.5, 0.5)).Rotation = 90
 		Ui.text(f, tostring(now), UDim2.fromOffset(x + 40, 128), UDim2.fromOffset(100, 40), 40, { align = LEFT, color = C.red })
 	end
-	local _, fill = Ui.bar(f, UDim2.fromOffset(44, 180), UDim2.fromOffset(330, 12), C.gold)
+	local _, fill = Ui.bar(f, UDim2.fromOffset(44, 180), UDim2.fromOffset(572, 12), C.gold)
 	local function share(x: number): number
 		local lv = PetData.level(x)
 		local from, to = PetData.levelXp(lv), PetData.levelXp(lv + 1)
@@ -540,13 +614,13 @@ function H.result(e: any, r: any)
 	-- Лакомство за флаг или чего не хватило.
 	line(228)
 	if r.flag then
-		Ui.text(f, L.t("drill_first", Rules.FLAG), UDim2.fromOffset(44, 250), UDim2.fromOffset(420, 40), 26, { align = LEFT })
-		Ui.text(f, "+1 " .. L.t("treat"), UDim2.new(1, -122, 0, 250), UDim2.fromOffset(240, 40), 26, { anchor = V2(1, 0), align = RIGHT })
+		Ui.text(f, L.t("drill_first", Rules.FLAG), UDim2.fromOffset(44, 250), UDim2.fromOffset(330, 40), 30, { align = LEFT })
+		Ui.text(f, "+1 " .. L.t("treat"), UDim2.new(1, -122, 0, 250), UDim2.fromOffset(240, 40), 30, { anchor = V2(1, 0), align = RIGHT })
 		PetIcon.item(f, "treat", UDim2.new(1, -80, 0, 270), 76)
 	else
 		local best = math.max(r.best, r.meters)
 		local text = if best < Rules.FLAG then L.t("drill_short", L.far(Rules.FLAG - r.meters)) elseif r.meters < best then L.t("goal_record", L.far(best - r.meters + 1)) else L.t("best_far", L.far(best))
-		Ui.text(f, text, UDim2.fromOffset(44, 250), UDim2.new(1, -88, 0, 40), 26, { align = LEFT })
+		Ui.text(f, text, UDim2.fromOffset(44, 250), UDim2.new(1, -88, 0, 40), 34, { align = LEFT })
 	end
 	line(312)
 	Ui.button(f, L.t("camp"), UDim2.new(0, 40, 1, -36), UDim2.fromOffset(170, 66), C.timber, function()

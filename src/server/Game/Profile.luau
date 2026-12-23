@@ -31,6 +31,7 @@ export type Data = {
 	Wild: { Window: number, Got: { number } }, Trade: { Window: number, Sold: { number } },
 	Intro: boolean, Runs: number, Hatched: number, FreeRevive: number, YetiEvent: number, Settings: { [string]: boolean },
 	Gifts: { Day: number, Sec: number, Got: { number } }, -- посылки за сегодня: сколько секунд сыграно, какие взяты
+	Help: string?, -- кого тренировали последним: ему достанется помощь, оплата которой дошла после перезахода
 	Unknown: any, -- звери и предметы, которых этот сервер не знает (Save)
 }
 

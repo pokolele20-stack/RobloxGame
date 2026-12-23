@@ -127,7 +127,7 @@ Net.On("Announce", function(info: any)
 end)
 -- «Путь каюра» и альбом: награда приходит сразу. late: деньги за спасение дошли после заезда, вместо него зелье.
 Net.On("Journey", function(info: any)
-	local title = if info.album then L.t("album_done", info.album) else L.t(if info.late then "late_revive" else "step_done")
+	local title = if info.album then L.t("album_done", info.album) else L.t(if info.help then "late_help" elseif info.late then "late_revive" else "step_done")
 	Hud.prize(title, info.item or "coins", if info.item then L.item(info.item) .. (if info.count > 1 then ` ×{info.count}` else "") else "+" .. L.num(info.coins))
 end)
 Net.On("Level", function(info: any)

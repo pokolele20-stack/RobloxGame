@@ -10,12 +10,13 @@ end })
 pushes.State = nil
 
 -- Сеть с задержкой. down: причина отказа вместо ответа.
-local down, buy, lateOnly = nil, nil, nil
+local down, buy, prompts = nil, nil, 0
 local Drill
 Net.Request = function(name, a, b)
 	task.wait(0.08)
 	if down then return { ok = false, code = down } end
 	if name == "Shop.PromptProduct" then
+		prompts += 1
 		task.delay(0.8, function()
 			if buy == "yes" then grants[a](player, profile, {}) Drill.paid(1, Products.products[a].id, true)
 			elseif buy == "no" then Drill.paid(1, Products.products[a].id, false) end
@@ -57,7 +58,7 @@ local function rested() WS:SetAttribute("Window", WS:GetAttribute("Window") + 1)
 local function sum() local n = 0 for _, o in WS:GetDescendants() do if o:IsA("BasePart") then n += 1 end end return n end
 local function screens() local o = {} for _, g in gui:GetChildren() do if g:IsA("ScreenGui") and g.Enabled and g.Name ~= "Drill" then table.insert(o, g.Name) end end table.sort(o) return table.concat(o, ",") end
 
--- Игрок-робот. how: что делать каждый кадр; возвращается, когда Drill.start отпустил.
+-- Игрок-робот. how: что делать каждый кадр; возвращается, когда Drill.start отпустил. at: куда бьёт палец.
 local function play(uid, how)
 	local over, t0 = false, os.clock()
 	task.spawn(function() Drill.start(uid) over = true end)
@@ -66,11 +67,21 @@ local function play(uid, how)
 		task.wait()
 		World.update(1 / 60) Rig.flush()
 		if hud and hud.root.Parent then
-			local s = env.view.Y and hud.root:FindFirstChildOfClass("UIScale") and hud.root:FindFirstChildOfClass("UIScale").Scale or 1
+			local s = hud.root.Parent:FindFirstChildOfClass("UIScale").Scale
+			local paid = hud.paid
+			if paid and paid.state == "hang" then how.offered = true else paid = nil end
+			if paid and hud:beside(1) == paid then how.mixed = true end
 			for _, b in hud.boards do
-				if b.state == "hang" and b.age > 0.4 and (if b.help then how.help else how.catch) then Drill.touch(b.at * s) end
+				if b.state == "hang" and b.age > 0.4 and not b.help and how.catch then Drill.touch(b.at * s) end
 			end
-			if os.clock() - tap > 0.2 and not how.idle then tap = os.clock() Drill.touch(Vector2.new(640, 600)) end
+			-- Помощь покупают нарочно: перестал тянуть, дождался, нажал.
+			if paid and how.help then
+				if paid.age > 1.05 and os.clock() - tap > 0.9 then tap = os.clock() Drill.touch(paid.at * s) end
+			elseif os.clock() - tap > 0.2 then
+				tap = os.clock()
+				how.n = (how.n or 0) + 1
+				Drill.touch(if how.at then how.at[how.n % #how.at + 1] else Vector2.new(640, 600))
+			end
 			if how.each and how.each(hud) then how.each = nil end
 			if hud.sheet and how.seen ~= hud then how.seen, how.wait = hud, os.clock() + 1.2 end
 			if hud.sheet and hud ~= how.done and os.clock() > how.wait then
@@ -95,14 +106,24 @@ local function clean(name)
 end
 local function row(i) return data.Pets[ids[i]] end
 
--- Первая партия в полную длину, со всеми табличками. Заодно цена кадра.
+-- Первая партия в полную длину, со всеми табличками, на телефоне. Палец всё время стучит справа: там, где держат телефон,
+-- и там, где раньше висела платная табличка. Покупка открыться не должна ни разу. Заодно цена кадра.
 local cost = { scene = 0, hud = 0, n = 0 }
-local over, took = play(ids[1], { catch = true, each = function(h)
+local wide = env.view
+env.view, data.Settings.l_drill = Vector2.new(844, 390), true
+mod("Ui").fit()
+rested()
+local full: any = { catch = true, at = { Vector2.new(720, 230), Vector2.new(770, 250) } }
+full.each = function(h)
 	local a, b = scene.step, h.step
 	scene.step = function(...) local t = os.clock() a(...) cost.scene += os.clock() - t cost.n += 1 end
 	h.step = function(...) local t = os.clock() b(...) cost.hud += os.clock() - t end
 	return true
-end })
+end
+local over, took = play(ids[1], full)
+env.view = wide
+mod("Ui").fit()
+check("частые рывки справа покупку не открывают", full.offered and prompts == 0 and not full.mixed, `висела {full.offered}, окон {prompts}, на клавише D {full.mixed}`)
 local r = rounds[1]
 check("полная партия: итог показан", over and r ~= nil, took)
 if r then
@@ -122,7 +143,12 @@ check("цепочка: следующий зверь сыграл сразу", #
 clean("цепочка")
 
 rested() rounds = {}
-play(ids[1], { catch = false })
+data.Settings.l_drill = nil
+P.changed(player) task.wait(0.2)
+local first: any = {}
+play(ids[1], first)
+data.Settings.l_drill = true
+check("на первой тренировке помощь не предлагают", not first.offered and #rounds == 1)
 r = rounds[1]
 check("без табличек: одни рывки", r and r.meters <= Rules.RATE * Rules.TIME + 1 and r.meters > Rules.RATE * Rules.TIME * 0.6, r and r.meters)
 clean("без табличек")
@@ -131,7 +157,7 @@ rested() rounds = {} buy = "yes"
 local x = row(1).x
 play(ids[1], { help = true })
 r = rounds[1]
-check("покупка принята: опыт пришёл, метры нет", r and r.x - x > 150 * Rules.xp(PetData.level(x)) and r.meters <= Rules.RATE * Rules.TIME + 1, r and `{r.x - x} опыта, {r.meters} м`)
+check("покупка принята: опыт пришёл, метры нет", prompts == 2 and r and r.x - x > 150 * Rules.xp(PetData.level(x)) and r.meters <= Rules.RATE * Rules.TIME + 1, r and `{r.x - x} опыта, {r.meters} м`)
 clean("покупка")
 
 rested() rounds = {} buy = "no" x = row(1).x
@@ -168,13 +194,13 @@ clean("нет связи")
 
 rested() rounds = {}
 play(ids[3], { each = function(h) if h.meters < 6 then return false end call("Drill.Stop") return true end })
-check("сервер закончил раньше: итог по его счёту", rounds[1] ~= nil and rounds[1].meters == row(3).b, rounds[1] and rounds[1].meters)
+check("сервер закончил раньше: итог по его счёту", rounds[1] ~= nil and rounds[1].meters == row(3).b and rounds[1].best == 0, rounds[1] and rounds[1].meters)
 clean("Late")
 
 rested() rounds = {}
 play(ids[3], { each = function(h) if h.meters < 9 then return false end h.choice = "quit" return true end })
 task.wait(0.4)
-check("вышел посреди тяги: метры засчитаны", rounds[1] == nil and row(3).b and row(3).b >= 8 and call("Drill.Stop").code == "Late", row(3).b)
+check("вышел посреди тяги: метры засчитаны", rounds[1] == nil and row(3).b and row(3).b >= 8 and call("Drill.Stop").data.meters == row(3).b, row(3).b)
 clean("выход")
 
 rested()

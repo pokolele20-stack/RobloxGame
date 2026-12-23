@@ -50,6 +50,11 @@ function D.rested(pet: { t: number? }, window: number): boolean
 	return (pet.t or -1) < window -- меньше бывает на сервере, где трассу не меняли: это те же пять минут
 end
 
+-- Поместится ли в зверя ещё mult рывков. Перед самым взрослением помощь за Robux пропала бы почти целиком.
+function D.room(pet: { x: number }, mult: number): boolean
+	return pet.x + mult * D.xp(PetData.level(pet.x)) <= PetData.levelXp(PetData.MAX_LEVEL)
+end
+
 function D.grown(pet: { x: number }): boolean
 	return PetData.level(pet.x) >= PetData.MAX_LEVEL
 end

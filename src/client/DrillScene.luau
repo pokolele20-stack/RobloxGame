@@ -29,7 +29,7 @@ local TrackView = require(script.Parent.TrackView)
 local STAGE = CFrame.new(0, 2000, 8000) * CFrame.Angles(0, math.pi, 0) -- -Z сцены смотрит на солнце: там стоит камера
 local HIDE = CFrame.new(0, -400, 0)
 local REACH = { 7.5, 9.5, 12.5, 16, 21 } -- рост взрослого зверя по редкости, как при вылуплении
-local THEME: { [string]: number } = { storm_wolf = 2, phoenix = 6, yeti_king = 1, celestial_qilin = 5, void_tarasque = 8 } -- мир зверей не из обычных яиц
+local THEME: { [string]: number } = { storm_wolf = 2, phoenix = 6, yeti_king = 1, celestial_qilin = 8, void_tarasque = 8 } -- мир зверей не из обычных яиц
 local V2, V3, A, rnd = Vector2.new, Vector3.new, CFrame.Angles, math.random
 local sin, cos, pi, min, max, clamp, exp, abs = math.sin, math.cos, math.pi, math.min, math.max, math.clamp, math.exp, math.abs
 local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new()
@@ -78,13 +78,15 @@ type Own = { turn: number, smoke: Color3?, grow: number? }
 local LOAD: { [string]: Own } = { space = { turn = pi / 2, grow = 1.25 }, lava = { turn = 0, smoke = c("4A3A40") } }
 
 -- Ряды вдоль дальнего края дороги: от и до какого x, шаг, рост, предметы. С ближнего края стоит камера, там пусто.
-type Row = { from: number, to: number, step: number, tall: number, ids: { string } }
+-- near: мелочь у самой камеры, живёт на коротком круге: мимо неё видно, как быстро идёт упряжка.
+type Row = { from: number, to: number, step: number, tall: number, ids: { string }, near: boolean? }
 local ROWS: { Row } = {
 	{ from = 9.5, to = 9.5, step = 20.4, tall = 1, ids = { "side" } },
 	{ from = 22, to = 42, step = 25, tall = 1, ids = { "a", "b", "c", "a", "b" } },
 	{ from = 66, to = 120, step = 40, tall = 2.1, ids = { "a", "b" } },
 	{ from = 175, to = 240, step = 110, tall = 3.8, ids = { "a", "b" } },
 	{ from = 15, to = 24, step = 19, tall = 1.2, ids = { "bit1", "bit2" } },
+	{ from = 3.5, to = 12, step = 9, tall = 0.55, ids = { "bit1", "bit2" }, near = true },
 }
 local CAMP: { Row } = {
 	{ from = 3.6, to = 3.6, step = 50, tall = 1, ids = { "lantern" } },
@@ -98,6 +100,8 @@ local SPAN = 440 -- такой кусок дороги обставлен пре
 local BACK = 340 -- столько из него позади зверя
 local TILE = 20
 local NEAR = 120 -- насколько полотно тянется к камере
+local STRIP = 4 -- ширина полос, которыми за волной стелется новая земля
+local TICKS = 25 -- столько метров вокруг зверя расчерчено поперёк
 
 ---------------------------------------------------------------------------
 -- Сцена
@@ -115,9 +119,9 @@ function Scene.part(e: any, size: Vector3, color: Color3, neon: boolean?, shape:
 	return p
 end
 
--- Ком снега или земли: гора лагеря, уменьшенная и одного цвета. Кубик летел бы деталью конструктора.
+-- Ком снега или земли: гранёный камень одного цвета. Кубик летел бы деталью конструктора.
 function Scene.clod(e: any): BasePart
-	local rock = Rig.static("mount_a", 1, STAGE * HIDE, nil, e.folder)
+	local rock = Rig.static("crystal_bit1", 1, STAGE * HIDE, nil, e.folder)
 	local p = rock:FindFirstChildWhichIsA("MeshPart", true) :: MeshPart
 	p.TextureID, p.CastShadow = "", false
 	return p
@@ -161,7 +165,7 @@ end
 function Scene.toss(e: any, at: Vector3, v: Vector3, size: number, color: Color3)
 	e.nextBit = e.nextBit % #e.bits + 1
 	local b = e.bits[e.nextBit]
-	b.p.Size = V3(size * (0.8 + rnd() * 0.5), size * (0.35 + rnd() * 0.2), size) -- плоский: в полный рост эта гора похожа на сверло
+	b.p.Size = V3(size * (0.8 + rnd() * 0.5), size * (0.75 + rnd() * 0.3), size)
 	b.p.Color = color
 	b.at, b.v, b.live = CFrame.new(at) * A(rnd() * 6, rnd() * 6, 0), v, true
 	b.spin = V3(rnd() * 14 - 7, rnd() * 14 - 7, 0)
@@ -192,7 +196,7 @@ end
 ---------------------------------------------------------------------------
 -- Обстановка: предметы у дороги и плиты самой дороги
 ---------------------------------------------------------------------------
-type Item = { model: Model, s: number, x: number, y: number, turn: number, tall: number, far: number, state: string, t: number, deep: number }
+type Item = { model: Model, s: number, x: number, y: number, turn: number, tall: number, back: number, span: number, state: string, t: number }
 
 local function dress(e: any, one: Land, rows: { Row }, seed: number): { Item }
 	local out: { Item } = {}
@@ -203,20 +207,26 @@ local function dress(e: any, one: Land, rows: { Row }, seed: number): { Item }
 		for _, p in (ReplicatedStorage :: any).Models[first]:GetDescendants() do
 			pieces += if p:IsA("MeshPart") then 1 else 0
 		end
-		local count = math.ceil(SPAN / row.step / (if row.ids[1] == "side" then 1 else pieces ^ 0.5))
+		local back, span = if row.near then 100 else BACK, if row.near then 160 else SPAN
+		local count = math.ceil(span / row.step / (if row.ids[1] == "side" then 1 else pieces ^ 0.85))
 		for i = 1, count do
 			local id = row.ids[1 + (i * 7 + math.floor(rand() * 2)) % #row.ids]
 			local name = if one.id == "camp" then id else one.id .. "_" .. id
 			local wall = id == "side"
 			local tall = Rig.tall(name) * row.tall * (if wall or id == "lantern" then 1 else 0.8 + rand() * 0.45)
-			local s = -BACK + (i - (if wall then 0 else rand() * 0.6)) * SPAN / count
-			local x = -(e.half + row.from + rand() * (row.to - row.from))
+			local s = -back + (i - (if wall then 0 else rand() * 0.6)) * span / count
+			local x = row.from + rand() * (row.to - row.from)
+			if row.near then -- у маленького зверя камера низко и рядом: мелочь ниже неё и дальше от неё
+				tall = min(tall, 0.1 * e.rig.height + 0.6)
+				x *= clamp(e.rig.height / 13, 0.5, 1)
+			end
+			x = if row.near then x + max(e.side, e.rig.size.X / 2) else -e.half - x
 			if one.id == "camp" and s < -230 and tall < 60 then
 				continue -- лагерь виден полторы секунды, его даль закрыта туманом
 			end
 			local model = Rig.static(name, tall, STAGE * HIDE, nil, e.folder)
 			table.insert(out, {
-				model = model, s = s, x = x, y = if wall then -1.6 else -0.9, tall = tall, state = "hid", t = 0, deep = 1, far = 0,
+				model = model, s = s, x = x, y = if wall then -1.6 elseif row.near then -0.1 else -0.9, tall = tall, back = back, span = span, state = "hid", t = 0,
 				turn = if wall then 0 elseif id == "lantern" then pi / 2 elseif HOUSE[id] then pi * 1.5 + (rand() - 0.5) * 0.9 else rand() * 6.28,
 			})
 		end
@@ -412,6 +422,7 @@ function Drill.begin(info: Info): any
 		info = info, pet = pet, level = level, land = land(index), tint = c(PetData.RARITY[pet.rarity].color),
 		clock = 0, t = 0, phase = "intro", ready = false, free = false, done = false, paused = false, moved = {}, frames = {}, bits = {}, nextBit = 0, puffs = {},
 		s = 0, x = 0, v = 0, crawl = 0, aimFor = 0, panned = 0, from = 0, wave = 0, have = 0, zero = 0, strokes = {}, last = -9, heat = 0, hot = 0, hotFor = 0, tight = 0, shiver = 0, kick = 0, kickV = 0, pups = {},
+		punch = 0, slow = 0, closer = 1, tail2 = 0, tailV = 0,
 	}, Scene)
 	e.folder = Instance.new("Folder")
 	e.folder.Name = "Drill"
@@ -427,7 +438,7 @@ function Drill.begin(info: Info): any
 	local rig = Party.petRig(info.s, info.m, REACH[pet.rarity] * PetData.grown(level))
 	e.rig = rig
 	e:measure(1)
-	e.meter = 1.1 + 0.07 * rig.height -- сколько studs в одном метре: крупный шагает шире. На росте не меняется, иначе флаг уедет
+	e.meter = 1.5 + 0.09 * rig.height -- сколько studs в одном метре: крупный шагает шире. На росте не меняется, иначе флаг уедет
 	e.haul = Haul.new(0)
 	rig.anim.haul, rig.anim.dir = e.haul, 1
 	e.old = land(if info.chain then lastWorld else 0)
@@ -450,9 +461,25 @@ function Drill.begin(info: Info): any
 	end
 	e.floor = e:part(V3(1400, 2, 1400), e.old.side)
 	e.floor.CFrame = STAGE * CFrame.new(0, -1.9, 0)
-	e.crest = {}
+	-- Гребень волны: вздыбленные глыбы новой земли, каждая четвёртая светится. За гребнем сразу стелется новая земля.
+	e.crest, e.carpet = {}, {}
 	for i = 1, 36 do
-		e.crest[i] = e:part(Vector3.one, e.land.edge, true)
+		local rock = e:clod()
+		rock.Color = e.land.ground:Lerp(if i % 2 == 0 then WHITE else BLACK, 0.14)
+		if i % 4 == 0 then
+			rock.Color, rock.Material = e.land.edge, Enum.Material.Neon
+		end
+		e.crest[i] = { rock = rock, wide = 0.8 + rnd() * 0.7, tall = 0.5 + rnd() * 1.1, turn = rnd() * 6.28, lean = rnd() - 0.5, off = rnd() - 0.5 }
+	end
+	for i = 1, 14 do
+		e.carpet[i] = { x = -e.half + (i - 0.5) * STRIP, p = e:part(V3(STRIP, 0.1, 1), e.land.ground) }
+	end
+	e.ticks = {}
+	for i = 1, TICKS do
+		local five = i % 5 == 0
+		local p = e:part(V3(e.half + NEAR, 0.04, e.meter * (if five then 0.16 else 0.06)), if five then e.land.line:Lerp(e.land.ground, 0.35) else e.land.ground:Lerp(BLACK, 0.13))
+		p.CastShadow = false
+		e.ticks[i] = { p = p }
 	end
 	e.disc = e:part(V3(0.1, 1, 1), e.land.side, false, Enum.PartType.Cylinder)
 
@@ -482,7 +509,8 @@ function Drill.begin(info: Info): any
 		end
 		return out
 	end
-	e.main, e.left, e.right, e.hand, e.over, e.bridle = line(7, 1.3), line(3), line(3), line(4), line(2), line(2, 1.15)
+	e.main, e.left, e.right, e.bridle = line(7, 1.3), line(3), line(3), line(2, 1.15)
+	e.hand = line(10, 0.13 / thick) -- верёвка игрока по его руке, а не по росту зверя
 	e.bar = e:part(V3(1, thick * 2.6, thick * 2.6), WOOD, false, Enum.PartType.Cylinder)
 	e.ring = e:part(V3(thick * 2.2, thick * 4, thick * 4), c("E3B34A"), false, Enum.PartType.Cylinder)
 
@@ -524,7 +552,7 @@ function Drill.begin(info: Info): any
 		end
 	end
 	Sound.music("run")
-	e.view = { yaw = 0.12, high = 1, far = 5, look = V3(0, 1, 0), s = 0, pace = 0, fov = 40 }
+	e.view = { yaw = 0.12, high = 1, far = 5, look = V3(0, 1, 0), s = 0, pace = 0, fov = 40, pan = 0 }
 	e:step(0)
 	return e
 end
@@ -538,8 +566,15 @@ function Scene.measure(e: any, k: number)
 	local ends = Stretch[e.info.s]
 	e.nose = max(size.Z / 2, ends[1] * size.Y)
 	e.tail = max(size.Z / 2, ends[2] * size.Y * 0.8) + 1.2
-	e.side = size.X / 2 + 2.3 + 0.05 * tall
-	e.mate = 0.16 * size.Z + 1.2 -- игрок чуть позади плеча зверя: никто никого не закрывает
+	-- Игрок стоит дальше взмаха крыла и щупалец. Мелкого зверя он закрыл бы собой, поэтому у такого идёт с дальней стороны
+	-- и чуть впереди морды: сзади его закрыл бы сам зверь.
+	local wide = max(size.X / 2, 0.42 * (rig.full or rig.size).X * k) + 2.3 + 0.05 * tall
+	e.small = e.small or not e.side and rig.height < 8
+	e.side = if e.small then -wide else wide
+	e.mate = 0.16 * size.Z + 1.2 -- чуть позади плеча зверя: никто никого не закрывает
+	if e.small then
+		e.mate = min(e.mate, 0.75 * wide - e.nose - 4)
+	end
 end
 
 ---------------------------------------------------------------------------
@@ -562,9 +597,10 @@ function Scene.pull(e: any, mult: number)
 	e.have += mult
 	table.insert(e.strokes, { t = 0, dist = mult * e.meter, tau = mix(0.2, 0.32, max(e.heat, k)), power = 1 + 1.5 * k ^ 0.7, hit = false })
 	e.heat = min(1, e.heat + 0.4)
-	Haul.pull(e.haul, 1 + 0.45 * k ^ 0.7)
+	Haul.pull(e.haul, 1 + 0.45 * k ^ 0.7, mult * e.meter)
+	e.tailV += 7
 	if mult > 1 then
-		e.hot, e.hotFor = min(1, 0.35 + k), 3.4
+		e.hot, e.hotFor, e.punch = min(1, 0.35 + k), 3.4, 1
 	end
 end
 
@@ -685,13 +721,17 @@ local function ripple(e: any, dt: number)
 	local at = road(e.from) * A(0, 0, pi / 2)
 	e.disc.Size = V3(0.12, r * 2, r * 2)
 	e:move(e.disc, STAGE * CFrame.new(0, -0.8, 0) * STAGE:Inverse() * at)
-	for i, p in e.crest do
-		if u >= 1 then
-			e:move(p, STAGE * HIDE)
-		else
-			p.Size = V3(2 * pi * r / 36 * 1.12, 0.3 + r * 0.02, 0.4 + r * 0.012)
-			e:move(p, road(e.from, 0, 0.1) * A(0, i / 36 * 2 * pi, 0) * CFrame.new(0, 0, -r))
-		end
+	for i, g in e.crest do
+		local at = if u < 1 then road(e.from) * A(0, (i + 0.5 * g.off) / 36 * 2 * pi, 0) else STAGE * HIDE
+		local long = 2 * pi * r / 36
+		local high = (0.7 + r * 0.035) * g.tall * min(1, r / 6)
+		g.rock.Size = V3(long * g.wide, high * 1.6, high * 1.5 + long * 0.15)
+		e:move(g.rock, at * CFrame.new(0, high * 0.35, -r - g.off * long * 0.2) * A(-0.5 + 0.4 * g.lean, g.turn, 0.3 * g.lean))
+	end
+	for _, strip in e.carpet do
+		local half = max(0, r * r - strip.x * strip.x) ^ 0.5
+		strip.p.Size = V3(STRIP, 0.1, min(2 * half, 420) + 0.1)
+		e:move(strip.p, if half > 0 and u < 1 then road(e.from, strip.x, 0) else STAGE * HIDE)
 	end
 	-- По кромке катятся комья.
 	if u < 1 then
@@ -704,7 +744,7 @@ local function ripple(e: any, dt: number)
 				-- Ком, летящий мимо камеры, закрыл бы зверя: вблизи он мельче.
 				local size = min((0.5 + (i * 13 % 7) / 9) * (0.8 + r * 0.03) * e.unit ^ 0.35, 0.05 * (spot.Position - eye).Magnitude)
 				bit.live = false
-				bit.p.Size = V3(size, size * 0.45, size * 1.1)
+				bit.p.Size = V3(size, size * 0.85, size * 1.1)
 				bit.p.Color = if i % 4 == 0 then e.land.edge elseif i % 2 == 0 then e.old.ground else e.land.ground
 				local hop = abs(sin(e.t * 13 + i * 2.3)) * (1 + r * 0.02)
 				e:move(bit.p, spot * CFrame.new(0, size * 0.3 + hop, size * 0.3) * A(e.t * 9 + i, i, 0))
@@ -731,12 +771,12 @@ local function ripple(e: any, dt: number)
 		end
 	end
 	for _, tile in e.oldTiles do
-		if tile.state == "up" and r > abs(tile.s - e.from) then
+		if tile.state == "up" and r > abs(tile.s - e.from) + TILE / 2 then
 			tile.state, tile.t = "down", 0
 		end
 	end
 	for _, tile in e.tiles do
-		if tile.state == "hid" and r > abs(tile.s - e.from) then
+		if tile.state == "hid" and r > abs(tile.s - e.from) + TILE / 2 then
 			tile.state, tile.t = "rise", 0
 		end
 	end
@@ -791,12 +831,11 @@ local function scenery(e: any, dt: number)
 			end
 		elseif it.state == "up" then
 			local behind = e.s - it.s
-			if behind > BACK then
-				it.s += SPAN
+			if behind > it.back then
+				it.s += it.span
 				stand(e, it, 0, 0)
-				it.deep = 0
-			elseif behind > BACK - 50 then -- вдали тихо садится под землю, иначе исчезал бы на глазах
-				stand(e, it, soft((behind - BACK + 50) / 48), 0)
+			elseif behind > it.back - 50 then -- вдали тихо садится под землю, иначе исчезал бы на глазах
+				stand(e, it, soft((behind - it.back + 50) / 48), 0)
 			end
 		end
 	end
@@ -817,8 +856,11 @@ local function scenery(e: any, dt: number)
 		e.floor.Color = e.land.side
 		e.floor.CFrame = road(e.s, 0, -1.8)
 		e.disc:Destroy()
-		for _, p in e.crest do
-			p:Destroy()
+		for _, g in e.crest do
+			g.rock:Destroy()
+		end
+		for _, strip in e.carpet do
+			strip.p:Destroy()
 		end
 	elseif e.settled and abs((e.floorAt or 0) - e.s) > 200 then
 		e.floorAt = e.s
@@ -829,18 +871,22 @@ end
 ---------------------------------------------------------------------------
 -- Помощь: стая и йети
 ---------------------------------------------------------------------------
-local PACK, PUSH = 3.4, 3.7
+local PACK, PUSH = 3.4, 4.1
+local SLAM = 1.35 -- первый удар йети
+local LEAVE = SLAM + (Haul.BLOWS - 1) * Haul.BLOW + 0.5 -- ударил последний раз, рыкнул и ушёл
+local SHARE = { 0.27, 0.21, 0.23, 0.29 } -- доля пути от каждого удара
 
 function Scene.help(e: any, mult: number)
 	if e.phase ~= "pull" then
 		return
 	end
 	e.phase, e.t, e.ready, e.free = if mult >= 100 then "push" else "pack", 0, false, false
-	e.helpAt = { s = e.s, dist = mult * e.meter }
-	e.have += mult
+	-- Метры от помощи не растут, поэтому путь здесь такой, какой хорошо смотрится, а флаги уезжают вперёд на него же.
+	e.helpAt = { s = e.s, dist = (if mult >= 100 then 60 else 40) * e.meter }
+	e.zero += e.helpAt.dist
 	e.heat = 1
 	if e.phase == "push" then
-		local tall = max(20, e.load.tall * 1.15)
+		local tall = max(20, e.load.tall * 1.3)
 		local yeti = Rig.new("yeti_king", tall, nil, "normal", "yeti_king")
 		yeti.anim.onStep = function(at: Vector3, heavy: number)
 			Fx.shake(0.5)
@@ -849,10 +895,10 @@ function Scene.help(e: any, mult: number)
 		end
 		e.yeti = yeti
 		e.shoveWork = Haul.new(0)
-		e.shoveWork.work, e.shoveWork.shove = 1, true
+		e.shoveWork.work, e.blows = 1, 0
 		return
 	end
-	-- Остальная упряжка; если зверь один, прибегают тени его вида.
+	-- Остальная упряжка; если её не набралось и двоих, прибегают тени самого зверя.
 	local data, mine, list = State.data, false, {}
 	for _, uid in if data then data.team else {} do
 		local p = data.pets[uid]
@@ -860,21 +906,20 @@ function Scene.help(e: any, mult: number)
 			if not mine and p.s == e.info.s and p.m == e.info.m then
 				mine = true
 			else
-				table.insert(list, { s = p.s, m = p.m, reach = min(REACH[PetData.pets[p.s].rarity] * PetData.grown(PetData.level(p.x)), 15) })
+				local reach = REACH[PetData.pets[p.s].rarity] * PetData.grown(PetData.level(p.x))
+				table.insert(list, { s = p.s, m = p.m, reach = min(reach, 15, 0.85 * e.rig.height) }) -- главный в кадре тот, кого тренируют
 			end
 		end
 	end
-	local shade = #list == 0
-	if shade then
-		for _ = 1, 2 do
-			table.insert(list, { s = e.info.s, m = "normal", reach = REACH[e.pet.rarity] * PetData.grown(e.level) * 0.9 })
-		end
+	while #list < 2 do
+		table.insert(list, { s = e.info.s, m = "normal", reach = min(0.9 * REACH[e.pet.rarity] * PetData.grown(e.level), 15), shade = true })
 	end
-	local out = { [-1] = e.rig.size.X / 2 + 1, [1] = e.side + 2 }
-	for i = 1, min(4, #list) do
+	-- Все встают с дальней стороны уступом: никто не заслонит ни зверя, ни игрока и не пробежит у самой камеры.
+	local out = if e.small then 1.5 - e.side else e.rig.size.X / 2 + 1.2
+	for i = 1, min(3, #list) do
 		local one = list[i]
 		local rig = Party.petRig(one.s, one.m, one.reach)
-		if shade then
+		if one.shade then
 			for _, p in rig.model:GetDescendants() do
 				if p:IsA("MeshPart") and p.Name == "Skin" then
 					p.TextureID, p.Color, p.Transparency = "", c("2A2F55"), 0.12
@@ -882,18 +927,22 @@ function Scene.help(e: any, mult: number)
 			end
 			rig.model:SetAttribute("Look", one.s .. ":shade")
 		end
-		local side = if i % 2 == 1 then -1 else 1
-		local half = rig.size.X / 2 + 0.12 * (rig.full or rig.size).X + 0.6
-		local x = side * (out[side] + half)
-		out[side] += half * 2
+		local half = max(rig.size.X / 2, 0.36 * (rig.full or rig.size).X) + 0.6
+		local x = -(out + half)
+		out += half * 2
 		rig.anim.onStep = function(at: Vector3, heavy: number)
 			e:puff(at, 3)
 			Sound.step(heavy)
 		end
-		-- Встаёт рядом, но хвостом не в сани.
+		-- Рядом с грузом места нет: хвостом не в сани, а кто дальше края саней, встаёт чуть позади соседа.
 		local room = e.s - e.x - e.load.fz / 2 - 2
+		-- Огромный зверь закрыл бы собой мелкого помощника: тот встаёт впереди его морды.
+		local back = (i - 1) * 0.35 * rig.size.Z - max(0, e.nose - 0.25 * rig.size.Z)
 		local line = e:part(V3(1, e.thick, e.thick), ROPE, false, Enum.PartType.Cylinder)
-		table.insert(e.pups, { rig = rig, x = x, back = clamp(room - rig.size.Z / 2 - 1, -rig.size.Z * 0.4, e.rig.size.Z * 0.25), strap = strap(e, rig, one.s), line = line, late = i * 0.07 })
+		table.insert(e.pups, {
+			rig = rig, x = x, back = if -x - half > e.load.fx / 2 then back else min(back, room - rig.size.Z / 2 - 1), strap = strap(e, rig, one.s), line = line, late = i * 0.09,
+			wide = min(x, -e.load.fx / 2 - half - 1), -- мимо груза пробегает сбоку, а не насквозь
+		})
 	end
 end
 
@@ -908,17 +957,18 @@ local function pack(e: any, dt: number): number
 		local free = max(0, t - go - p.late)
 		local lead = (34 * free * free + 16 * free) * max(1, e.unit * 0.6)
 		s += lead
-		local x = mix(p.x, -e.half - 14, soft((lead - e.nose - p.back - p.rig.size.Z / 2) / (e.nose * 2 + 12)))
+		local x = mix(p.wide, p.x, soft((s - e.x) / max(1, e.s - p.back - e.x)))
+		x = mix(x, -e.half - 14, soft((lead - 4) / (e.nose * 2 + 12)))
 		local turn = if p.was then math.atan2((p.px or x) - x, max(0.05, s - p.was)) else 0
 		p.px = x
 		local at = road(s, x) * A(0, turn, 0)
 		local v = if p.was then clamp((s - p.was) / max(dt, 0.001), 0, 120) else 60
 		p.was = s
 		Animator.step(p.rig, dt, at, if v > 6 then "run" else "idle", v)
-		local left, right = wear(e, p.strap)
+		local _, right = wear(e, p.strap)
 		if t > grab and free == 0 then
 			local q = e.load
-			e:cord(p.line, road(e.x, clamp(p.x, -q.runner, q.runner), q.nose.Y).Position + STAGE:VectorToWorldSpace(V3(0, 0, q.nose.Z)), if p.x < 0 then right else left)
+			e:cord(p.line, road(e.x, -q.runner, q.nose.Y).Position + STAGE:VectorToWorldSpace(V3(0, 0, q.nose.Z)), right)
 			if not p.held then
 				p.held = true
 				e.load.tipV += 0.35
@@ -935,19 +985,47 @@ end
 
 local function shove(e: any, dt: number): number
 	local t = e.t
-	local slam, last = 1.35, 3.1
-	local rig, q = e.yeti, e.load
+	local rig, q, work = e.yeti, e.load, e.shoveWork
 	local tall = rig.height
 	local rise = pop((t - 0.35) / 0.55)
-	local behind = e.x - q.fz / 2 - rig.size.Z * 0.42 -- кулаки как раз достают до груза
-	local away = max(0, t - last)
-	local s = behind - 6 * (1 - soft((t - 0.9) / 0.4)) - 30 * away * away
-	local deep = tall * 1.2 * (1 - rise) + tall * 1.3 * soft((away - 0.15) / 0.45)
+	-- Каждый удар двигает груз на свою долю пути. Груз отскакивает от кулака, йети шагом догоняет его к следующему.
+	local go, since = 0, 9
+	for n = 0, Haul.BLOWS - 1 do
+		local u = t - SLAM - n * Haul.BLOW
+		if u < 0 then
+			break
+		end
+		go, since = go + SHARE[n + 1] * (1 - (1 - min(1, u / 1.05)) ^ 2.6), u
+		if n >= e.blows then
+			e.blows = n + 1
+			local hard = if n == 0 or n == Haul.BLOWS - 1 then 1 else 0.55
+			q.tipV -= 9 * hard
+			q.liftV += 11 * hard
+			q.rollV += (if n % 2 == 0 then 4 else -4) * (1 - hard)
+			e.kickV -= 9 * hard
+			Fx.shake(4 * hard)
+			Sound.play("smash", 0.7 - 0.15 * hard, 0.7 + 0.6 * hard)
+			e:puff(road(e.x - q.fz / 2, 0, q.tall * 0.4).Position, math.floor(24 * hard))
+			for side = -1, 1, 2 do
+				e:spray(road(e.x + q.fz / 2, side * q.runner, 0.4).Position, math.floor(7 * hard), 26 * hard * e.unit ^ 0.3)
+			end
+		end
+	end
+	local reach = 0
+	for _, l in if rig.anim.b then rig.anim.b.legs else {} do
+		if l.front then
+			reach = 0.95 * l.len - l.a.Z
+		end
+	end
+	local behind = e.x - q.fz * 0.3 - reach -- стены стоят дальше края саней: кулаки проходят над краем
+	local away = max(0, t - LEAVE)
+	local lag = 0.16 * tall * (if since < 0.1 then since / 0.1 else 1 - soft((since - 0.1) / 0.3))
+	local s = behind - lag - 6 * (1 - soft((t - 0.75) / 0.4)) - 30 * away * away
+	local deep = tall * 1.2 * (1 - rise) + tall * 1.3 * soft((away - 0.15) / 0.4)
 	local mood = "roar"
-	local work = e.shoveWork
-	if t > slam - 0.12 then
+	if t > SLAM - 0.4 then
 		mood, rig.anim.haul = "idle", work
-		work.s, work.v = s, max(1, e.v)
+		work.s, work.v, work.shove, work.wide = s, max(1, e.v), t - SLAM, q.fx * 0.34
 	end
 	if t < 0.35 then
 		Fx.shake(0.9)
@@ -963,17 +1041,8 @@ local function shove(e: any, dt: number): number
 		end
 		e:puff(road(behind, 0, 2).Position, 30)
 	end
-	if t > slam and not e.slammed then
-		e.slammed = true
-		q.tipV -= 1.6
-		q.liftV += 9
-		e.kickV -= 9
-		Fx.shake(4)
-		Sound.play("smash", 0.55, 1.3)
-		e:puff(road(e.x - q.fz / 2, 0, q.tall * 0.4).Position, 26)
-	end
 	Animator.step(rig, dt, road(s, 0, -deep), mood :: any, 0)
-	return e.helpAt.dist * (soft((t - slam) / (PUSH - slam + 0.1)) ^ 0.8)
+	return e.helpAt.dist * go
 end
 
 local function helped(e: any)
@@ -987,7 +1056,7 @@ local function helped(e: any)
 	e.pups = {}
 	if e.yeti then
 		e.yeti:destroy()
-		e.yeti, e.risen, e.slammed = nil, false, false
+		e.yeti, e.risen = nil, false
 	end
 	e.phase, e.t, e.last = "pull", 0, e.clock
 end
@@ -996,9 +1065,10 @@ end
 -- Финиш: бросок хищника через линию
 ---------------------------------------------------------------------------
 local LEAP = { squat = 0.4, fly = 1.15, land = 0.75 }
+local REST = LEAP.squat + LEAP.fly + LEAP.land -- отдышались: камера отходит вправо, слева повиснет доска с итогом
 -- Замедлена только вершина: срывается и падает зверь в полную силу, иначе он всплывал бы.
 local function hang(u: number): number
-	return u + 0.3 * sin(2 * pi * u) / (2 * pi)
+	return u + 0.12 * sin(2 * pi * u) / (2 * pi)
 end
 -- Приземлился и проехал ещё чуть: с разгона не встают как вкопанные.
 local function skid(t: number): number
@@ -1041,8 +1111,8 @@ local function leap(e: any): (number, number?, number, number)
 	-- Груз срывается следом и падает позже зверя.
 	local w = hang(clamp((t - LEAP.squat - 0.2) / (LEAP.fly + 0.05), 0, 1))
 	local x = j.x + j.rest + j.long * (w + skid(t - LEAP.squat - LEAP.fly - 0.25))
-	j.lift = 4 * w * (1 - w) * e.load.tall * 0.24
-	j.tip = 0.2 * sin(w * pi) - 0.14 * sin(w * 2 * pi)
+	j.lift = 4 * w * (1 - w) * min(e.load.tall * 0.24, e.rig.height * 0.6) -- за мелким зверем груз не взлетает: в кадр лезло бы одно днище
+	j.tip = (0.2 * sin(w * pi) - 0.14 * sin(w * 2 * pi)) * (if e.small then 0.5 else 1)
 	if w >= 1 and not j.fell then
 		j.fell = true
 		Fx.shake(5)
@@ -1106,23 +1176,48 @@ local function boxOf(out: { any }, half: Vector3, mid: Vector3, x: number)
 	end
 end
 
-local function aim(e: any): any
+-- Каждые 25 метров другой ракурс, поворот и высота: полминуты одной картинки утомляют.
+local VIEWS = { { 0, 1 }, { 0.14, 1.6 }, { -0.12, 0.7 }, { 0.06, 2.1 } }
+
+-- Какой сейчас план.
+local function plan(e: any): string
+	if e.phase == "finish" and e.t > REST - 0.2 then
+		return "rest"
+	elseif e.phase == "pull" then
+		if not e.grown and e.slow <= 0 then -- пока зверь растёт, ракурс не меняется: иначе не видно, что он стал крупнее
+			e.angle = e.have // 25 % #VIEWS + 1
+		end
+		return "pull" .. e.angle
+	end
+	return e.phase
+end
+
+local function aim(e: any, name: string): any
 	local rig, q = e.rig, e.load
 	local size, full = rig.size, rig.full or rig.size
 	local points = {}
 	local pull = e.phase == "pull" or e.phase == "intro"
 	-- Тело зверя и игрок стоят между табличками, крылья и рога могут заходить под них.
 	boxOf(points, V3(size.X / 2, full.Y / 2, 0.42 * size.Z), V3(0, full.Y / 2, 0), if pull then 0.56 else 0.8)
-	boxOf(points, V3(full.X * 0.42, full.Y * 0.3, 0.3 * size.Z), V3(0, full.Y * 0.5, 0), if pull then 0.86 else 0.92)
-	-- Кончик морды, бивня или хоботка там, куда зверь дотянулся самое дальнее: шея на рывке вытягивается.
-	local head = road(e.s):PointToObjectSpace(rig:node("Head").Position).Z
-	e.muzzle = e.muzzle or e.nose + head
-	e.snout = max(e.snout or e.nose, e.muzzle - head)
+	boxOf(points, V3(full.X * 0.42, full.Y * (if e.small then 0.5 else 0.3), 0.3 * size.Z), V3(0, full.Y * 0.5, 0), if pull then 0.86 else 0.92)
+	-- Кончик морды: хобот и щупальца на рывке вытягиваются дальше, чем в покое.
+	local lead, here = 0, road(e.s):Inverse()
+	for _, node in rig.nodes do
+		lead = max(lead, -(here * node.world.Position).Z)
+	end
+	e.muzzle = e.muzzle or e.nose - lead
+	e.snout = max(e.snout or e.nose, lead + e.muzzle)
 	table.insert(points, { p = V3(0, 0.45 * e.tall, -e.snout), x = if pull then 0.76 elseif e.phase == "push" then 0.78 else 0.9 })
-	table.insert(points, { p = V3(e.side + 1.2, 0, e.mate), x = 0.62 })
-	table.insert(points, { p = V3(e.side + 1.2, 6, e.mate), x = 0.62 })
-	local yaw, high, top, low, fov = 0.74, 0.2 * e.tall + 1.3, 0.92, 0.68, 40
+	for _, y in { 0, 6 } do
+		table.insert(points, { p = V3(e.side + 1.2, y, e.mate), x = 0.72 })
+	end
+	local yaw, high, top, low, fov, pan = 0.74, 0.2 * e.tall + 1.3, if e.small then 0.88 else 0.92, 0.68, 40, 0
 	local look: Vector3 = V3(0, 0.44 * e.tall, 0)
+	if e.phase == "pull" then
+		local own = VIEWS[e.angle]
+		yaw += own[1] + 0.2 * sin(e.clock * 0.31) - (if e.small then 0.12 else 0)
+		high *= own[2] * (1 + 0.12 * sin(e.clock * 0.23 + 1))
+	end
 	if e.phase == "pack" then
 		yaw, high, top, low = 0.5, 0.34 * e.tall + 3, 0.86, 0.86
 		for _, p in e.pups do
@@ -1130,34 +1225,47 @@ local function aim(e: any): any
 		end
 	elseif e.phase == "push" then
 		local back = e.s - e.x
-		yaw, high, look = 0.62, 0.3 * q.tall + 1.5, V3(0, 0.6 * q.tall, back * 0.45)
+		yaw, high, look = 0.72, 0.22 * q.tall + 1.5, V3(0, 0.7 * q.tall, back * 0.6)
 		boxOf(points, V3(q.fx * 0.4, q.tall / 2, q.fz * 0.4), V3(0, q.tall / 2, back), 0.92)
 		local far = back + q.fz / 2 + 4
-		table.insert(points, { p = V3(0, e.yeti.height * 1.64, far), x = 0.9 })
-		table.insert(points, { p = V3(e.yeti.height * 0.5, e.yeti.height * 0.6, far), x = 0.96 })
+		table.insert(points, { p = V3(0, e.yeti.height * (if e.t < SLAM - 0.2 then 1.75 else 1.1), far), x = 0.9 }) -- на рёве кулаки над головой
+		table.insert(points, { p = V3(e.yeti.height * 0.5, e.yeti.height * 0.6, far + 0.3 * e.yeti.height), x = 0.96 })
 		top, low = 0.94, 0.84
+	elseif name == "rest" then
+		-- Победители справа и крупно, груз пусть уходит под доску.
+		points, yaw, high, pan, top, low = {}, 0.5, 0.14 * e.tall + 1.5, 0.56, 0.86, 0.8
+		boxOf(points, V3(size.X / 2, full.Y / 2, 0.42 * size.Z), V3(0, full.Y / 2, 0), 0.4)
+		boxOf(points, V3(2.4, 4, 1), V3(e.side, 4, e.mate), 0.4) -- руки держат верёвку в стороны
 	elseif e.phase == "finish" then
 		yaw, high, look = 1.12, 0.16 * e.tall + 1.2, V3(0, 0.5 * e.tall + 0.4 * e.jump.high, 0.25 * (e.s - e.x))
 		boxOf(points, V3(1, 1, 1), V3(0, full.Y + e.jump.high, 0), 0.9)
-		boxOf(points, V3(q.fx * 0.2, q.tall * 0.5, q.fz * 0.3), V3(0, q.tall * 0.55, e.s - e.x), 0.97)
+		if not e.small then
+			boxOf(points, V3(q.fx * 0.2, q.tall * 0.5, q.fz * 0.3), V3(0, q.tall * 0.55, e.s - e.x), 0.97)
+		end
 		low = 0.84
 	end
-	return { yaw = yaw, high = high, look = look, fov = fov, far = fit(points, yaw, high, look :: Vector3, fov, top, low) }
+	local far = fit(points, yaw, high, look, fov, top, low)
+	if pull and e.small then -- груз втрое выше зверя: камера отходит, чтобы была видна ближняя его часть, но зверь остаётся крупным
+		boxOf(points, V3(q.fx * 0.3, q.tall * 0.3, q.fz * 0.3), V3(0, q.tall * 0.3, e.s - e.x), 0.97)
+		far = min(far * 1.2, fit(points, yaw, high, look, fov, top, low))
+	end
+	return { yaw = yaw, high = high, look = look, fov = fov, pan = pan, far = far }
 end
 
 local function camera(e: any, dt: number)
 	local v = e.view
 	e.aimFor -= dt
 	e.panned += dt
-	if e.aimFor <= 0 or e.aimed ~= e.phase or e.grown then
-		if e.aimed ~= e.phase then
+	local name = plan(e)
+	if e.aimFor <= 0 and not e.grown or e.aimed ~= name then -- пока зверь растёт, камера стоит: он прибавляет прямо в кадре
+		if e.aimed ~= name then
 			e.panned = 0
 		end
-		e.goal, e.aimFor, e.aimed = aim(e), 0.25, e.phase
+		e.goal, e.aimFor, e.aimed = aim(e, name), 0.25, name
 	end
 	local g = e.goal
 	local yaw, high, far, look, fov = g.yaw, g.high, g.far, g.look, g.fov
-	local rate = if e.phase == "pull" then 3.5 elseif e.phase == "push" then 9 else 5 -- йети встаёт за полсекунды: отъехать надо раньше
+	local rate = if e.slow > 0 then 1.2 elseif e.phase == "pull" then 3.5 elseif e.phase == "push" then 9 elseif name == "rest" then 3 else 5 -- йети встаёт за полсекунды: отъехать надо раньше
 	if e.phase == "intro" then
 		-- Зверь целиком, наезд на лапу, пока она поднимается, удар, и камера отлетает за волной.
 		local rig = e.rig
@@ -1171,12 +1279,15 @@ local function camera(e: any, dt: number)
 		look = paw:Lerp(look, soft(u * 1.2))
 		fov = mix(50, fov, u)
 		rate = 60
-	else
-		-- Серия пойманных табличек: ниже и ближе.
-		far *= 1 - 0.07 * e.hot
+		if rig.full and rig.full.Y > 1.25 * rig.height then -- рога и усы выше роста
+			far *= 1.12
+			look += V3(0, 0.05 * e.tall, 0)
+		end
+	elseif name ~= "rest" then
+		-- Серия пойманных табличек: ниже и ближе. С каждым новым уровнем зверь в кадре чуть крупнее.
+		far *= (1 - 0.07 * e.hot) * e.closer
 		high *= 1 - 0.4 * e.hot
-		yaw += 0.07 * sin(e.clock * 0.31) - 0.08 * e.hot
-		high *= 1 + 0.12 * sin(e.clock * 0.23 + 1)
+		yaw -= 0.08 * e.hot
 		rate *= soft(e.panned / 0.45) -- к новому месту камера разгоняется, а не срывается
 	end
 	local k = if dt == 0 then 1 else near(rate, dt)
@@ -1184,26 +1295,37 @@ local function camera(e: any, dt: number)
 	-- За зверем камера едет с запозданием: на рывке он наезжает на неё.
 	-- Средний ход учтён заранее, иначе на долгой серии зверь уехал бы под таблички.
 	v.pace += (e.v - v.pace) * near(3, dt)
-	v.s += (e.s + 0.17 * v.pace - v.s) * near(5, dt)
-	v.s = clamp(v.s, e.s - 0.05 * v.far, e.s + 0.04 * v.far)
+	v.s += (e.s + 0.34 * v.pace - v.s) * near(2.5, dt)
+	v.s = clamp(v.s, e.s - 0.12 * v.far, e.s + 0.04 * v.far)
+	v.pan = mix(v.pan, g.pan, k)
 	e.kickV += (-90 * e.kick - 13 * e.kickV) * dt
 	e.kick += e.kickV * dt
-	local d = v.far * (1 + e.kick * 0.045)
+	e.punch *= exp(-dt * 3)
+	e.slow -= dt
+	local d = v.far * (1 + e.kick * 0.045 - 0.09 * soft(e.punch))
 	local to = road(v.s) * v.look
 	local from = road(v.s) * (V3(v.look.X, 0, v.look.Z) + V3(sin(v.yaw) * d, max(0.7, v.high), -cos(v.yaw) * d))
 	local cam = Env.camera()
 	cam.CameraType = Enum.CameraType.Scriptable
 	cam.FieldOfView = v.fov
-	local at = CFrame.lookAt(from, to) * A(0, 0, e.kick * 0.012) * Fx.shakeOffset(dt)
+	local at = CFrame.lookAt(from, to)
+	at = (at - at.RightVector * (v.pan * d * math.tan(math.rad(v.fov / 2)) * Env.view().X / Env.view().Y)) * A(0, 0, e.kick * 0.012) * Fx.shakeOffset(dt)
 	cam.CFrame = at + V3(0, max(0, STAGE.Y + 0.6 - at.Y), 0) -- тряска не загоняет камеру под снег
 end
 
--- Где на экране грудь зверя.
-function Scene.spot(e: any): Vector2
+local function onScreen(at: Vector3): Vector2
 	local cam, view = Env.camera(), Env.view()
-	local p = cam.CFrame:PointToObjectSpace((wear(e, e.strap) + e.rig:node(e.strap.bone).Position) / 2)
+	local p = cam.CFrame:PointToObjectSpace(at)
 	local k = view.Y / 2 / math.tan(math.rad(cam.FieldOfView / 2)) / max(1, -p.Z)
 	return V2(view.X / 2 + p.X * k, view.Y / 2 - p.Y * k)
+end
+-- Где на экране грудь зверя и место над его головой.
+function Scene.spot(e: any): Vector2
+	return onScreen((wear(e, e.strap) + e.rig:node(e.strap.bone).Position) / 2)
+end
+function Scene.crown(e: any): Vector2
+	local head = e.rig:node("Head").Position
+	return onScreen(V3(head.X, STAGE.Y + e.tall, head.Z))
 end
 
 ---------------------------------------------------------------------------
@@ -1239,6 +1361,7 @@ local function growth(e: any, dt: number)
 	if u >= 1 then
 		e.grown = nil
 		e.muzzle, e.snout, e.aimFor, e.panned = nil, nil, 0, 0
+		e.slow, e.closer = 2.5, max(0.88, e.closer * 0.955)
 	end
 end
 
@@ -1324,7 +1447,8 @@ local function harness(e: any, dt: number)
 	local across = STAGE.RightVector
 	local half = max(e.rig.size.X * 0.48, 1)
 	-- Конец ваги тянется к игроку.
-	local a, b = bar - across * half, bar + across * max(half, e.side - 0.6)
+	local reach, side = clamp(abs(e.side) - 0.6, half, half + 2), if e.side < 0 then -1 else 1
+	local a, b = bar - across * (if side < 0 then reach else half), bar + across * (if side > 0 then reach else half)
 	e:cord(e.bar, a, b)
 	e:move(e.ring, CFrame.lookAt(bar, bar + across) * CFrame.new(0, 0, 0) * A(0, pi / 2, 0))
 	rope(e, e.left, bar - across * half * 0.92, left, slack * 0.12 * e.rig.height, shake)
@@ -1340,13 +1464,31 @@ local function harness(e: any, dt: number)
 	local hero = e.hero
 	if hero then
 		local shoulder, hands = Double.grip(hero)
-		-- До волны его конец верёвки лежит на снегу.
+		-- Десять звеньев: до плеча, через плечо в руки и хвостик, который на рывке отлетает назад.
+		-- До волны всё это лежит на снегу вдоль дороги.
+		e.tailV += (-70 * e.tail2 - 5 * e.tailV) * dt
+		e.tail2 += e.tailV * dt
 		local held = if e.phase == "intro" then soft((e.t - TAKE) / 0.3) else 1
-		local ground = road(e.s - e.mate - 1.5, e.side + 0.9, 0.2).Position
-		rope(e, e.hand, b - across * 0.3, ground:Lerp(shoulder, held), slack * 0.7, shake * 0.6)
-		local loose = ground + STAGE:VectorToWorldSpace(V3(0.5, 0, -1.6))
-		e:cord(e.over[1], ground:Lerp(shoulder, held), loose:Lerp(hands, held))
-		e:cord(e.over[2], loose:Lerp(hands, held), (loose + STAGE:VectorToWorldSpace(V3(-0.6, 0, -1))):Lerp(hands + STAGE:VectorToWorldSpace(V3(0.15, -1.1, 0.1)), held))
+		local from = bar + across * side * (reach - 0.3)
+		local rest = road(e.s - e.mate, e.side + 1, 0.1).Position
+		local last, tip = from, shoulder
+		for i, p in e.hand do
+			local u, at = i / 6, hands
+			if i <= 6 then
+				at = from:Lerp(shoulder, u) - V3(0, 4 * u * (1 - u) * slack * 0.7 - sin(u * 6.28) * shake * 0.6, 0)
+			elseif i > 7 then
+				local swing = 0.15 + e.tail2 * (0.6 + 0.35 * (i - 7))
+				at = tip + STAGE:VectorToWorldSpace(V3(0, -cos(swing), sin(swing))) * 0.2
+			end
+			tip = at
+			if held < 1 then
+				local lie = V3(from.X, floor + 0.1, from.Z):Lerp(rest, i / 10) + across * (0.6 * sin(i * 1.1))
+				at = lie:Lerp(at, held)
+			end
+			at = V3(at.X, max(at.Y, floor + 0.08), at.Z)
+			e:cord(p, last, at)
+			last = at
+		end
 	end
 end
 
@@ -1357,8 +1499,8 @@ local function person(e: any, dt: number, tau: number?, up: number)
 		return
 	end
 	local s = e.s - e.mate
-	if e.phase == "finish" then
-		s -= 2.6 * clamp((12 - e.tall) / 4, 0, 1) * soft(e.t / 0.6) -- камера сбоку: мелкого зверя он бы закрыл
+	if e.phase == "finish" and not e.small then
+		s -= 2.6 * clamp((12 - e.tall) / 4, 0, 1) * soft(e.t / 0.6) -- камера сбоку: зверя среднего роста он бы закрыл
 	end
 	local at = road(s, e.side)
 	if e.phase == "intro" and e.t < TAKE then
@@ -1396,17 +1538,34 @@ local function person(e: any, dt: number, tau: number?, up: number)
 		return
 	end
 	if tau and tau > -0.2 and tau < 1.5 then
-		-- Вытянулся за верёвкой, приземлился на ноги.
+		-- Летит за верёвкой и болтает ногами, перед землёй выносит их вперёд и садится в присед.
 		Double.mode(hero, "leap", dt)
 		local fly = clamp((tau + 0.2) / 0.3, 0, 1) * (1 - soft((tau - 0.85) / 0.35))
-		local crouch = sin(clamp((tau - 0.8) / 0.7, 0, 1) * pi)
-		Double.act(hero, at * CFrame.new(0, up * 0.75, 0) * A(-0.75 * fly, 0, 0), {
-			hip = { mix(0.3, -0.5, fly) + 0.8 * crouch, mix(-0.2, 0.25, fly) + 0.8 * crouch }, knee = { mix(0.3, 0.9, fly) + 1.2 * crouch, mix(0.4, 0.2, fly) + 1.2 * crouch },
-			arm = { mix(1, 2.7, fly), mix(0.8, 2.5, fly) }, fold = mix(1.2, 0.2, fly), lean = 0.1 + 0.3 * crouch, neck = 0.5 * fly,
+		local crouch = sin(clamp((tau - 0.85) / 0.65, 0, 1) * pi)
+		local ahead = soft((tau - 0.5) / 0.3) * (1 - soft((tau - 0.95) / 0.15))
+		local kick = 0.5 * sin(e.clock * 12) * fly * (1 - ahead)
+		Double.act(hero, at * CFrame.new(0, up * 0.75, 0) * A((-0.85 + 0.75 * ahead) * fly, 0, 0.22 * sin(e.clock * 5.5) * fly), {
+			hip = { mix(0.3, -0.25, fly) + kick + 1.2 * ahead + 0.8 * crouch, mix(-0.2, -0.25, fly) - kick + 1.05 * ahead + 0.8 * crouch },
+			knee = { mix(0.3, 0.75, fly) - 0.7 * kick - 0.35 * ahead + 1.2 * crouch, mix(0.4, 0.75, fly) + 0.7 * kick - 0.35 * ahead + 1.2 * crouch },
+			arm = { mix(1, 2.7, fly) - 0.9 * ahead, mix(0.8, 2.5, fly) - 0.9 * ahead }, fold = mix(1.2, 0.2, fly), lean = 0.1 + 0.3 * crouch, neck = 0.5 * fly * (1 - ahead),
 		})
 		for _, f in e.steps do
 			f.p, f.u = nil, nil
 		end
+		return
+	end
+	if e.phase == "finish" and e.t > LEAP.squat then
+		-- Дотянули: три прыжка с руками вверх, потом стоит, подняв кулак.
+		Double.mode(hero, "win", dt)
+		local w = max(0, e.t - REST + 0.35)
+		local u = w * 1.7 % 1
+		local more = 1 - soft((w - 1.76) / 0.3)
+		local up, squat = 4 * u * (1 - u) * more, max(0, cos(u * 2 * pi)) ^ 3 * more
+		Double.act(hero, at * A(0, -0.5 * soft(w / 0.4) * (if e.side < 0 then 1 else 0.6), 0), {
+			hip = { 0.05 + 0.45 * squat + 0.35 * up, 0.05 + 0.45 * squat - 0.1 * up }, knee = { 0.1 + 0.8 * squat + 0.9 * up, 0.1 + 0.8 * squat + 0.5 * up },
+			arm = { mix(0.15, 2.75 - 0.6 * squat, more), 2.8 - 0.6 * squat + 0.12 * sin(w * 5) }, fold = 0.35 + 0.5 * squat, lean = -0.05 + 0.25 * squat, neck = 0.15,
+			hop = 1.3 * up, splay = 0.25, turn = 0.25 * sin(w * 1.7),
+		})
 		return
 	end
 	local jerk = 0
@@ -1432,7 +1591,7 @@ local function marks(e: any, dt: number)
 	for _, f in e.flags do
 		local s = e.zero + f.m * e.meter + e.nose
 		local up = e.phase ~= "intro" or e.wave > s - e.from
-		if up and abs(s - (f.at or 1e9)) > 0.05 and s - e.s < 160 and e.s - s < 300 then
+		if up and abs(s - (f.at or 1e9)) > 0.05 and min(s, f.at or s) - e.s < 160 and e.s - s < 300 then
 			f.at = s
 			f.model:PivotTo(road(s, -e.half - 1.2 - f.out, 0.4) * A(0, pi, 0))
 			e:move(f.line, road(s, 0, 0.02))
@@ -1440,6 +1599,15 @@ local function marks(e: any, dt: number)
 		if not f.passed and e.phase ~= "intro" and e.s + e.nose > s then
 			f.passed = true
 			e:salute(s)
+		end
+	end
+	-- Метры на дороге: черта, ушедшая назад, встаёт впереди.
+	local first = math.floor(e.s / e.meter) - 14
+	for i, t in e.ticks do
+		local n = first + (i - first) % TICKS
+		if t.n ~= n and e.phase ~= "intro" then -- на снегу лагеря, пока волна не прошла, черты были бы лишними
+			t.n = n
+			e:move(t.p, road(n * e.meter, (NEAR - e.half) / 2, 0.01))
 		end
 	end
 	for _, b in e.line or {} do
@@ -1490,10 +1658,8 @@ function Scene.step(e: any, dt: number)
 		end
 	elseif e.phase == "finish" then
 		s, tau, up, x = leap(e)
-		mood = if tau and tau > 0 and tau < 1 then "air" else "idle"
-		if e.t > LEAP.squat + LEAP.fly + 0.9 then
-			e.done = true
-		end
+		mood = if tau and tau > 0 and tau < 1 then "air" elseif e.t > REST and e.t < REST + 2.4 then "joy" else "idle"
+		e.done = e.done or e.t > REST + 0.15
 	end
 	if e.phase ~= "finish" then
 		x = s - e:gap()
@@ -1533,7 +1699,9 @@ function Scene.step(e: any, dt: number)
 		e:puff(at, 4)
 		Sound.step(heavy)
 	end
-	Animator.step(rig, dt, road(e.s, 0, up), mood :: any, if mood == "idle" then 0 else max(e.v, 20))
+	-- Двуногий тянется в прыжке вперёд всем телом, а перед землёй откидывается: столбом вверх летел бы шест.
+	local dive = if tau and rig.anim.b and rig.anim.b.jump == "hop" then CFrame.new(0, 0.4 * rig.height, 0) * A(-0.55 * sin(pi * clamp(tau / 0.7, 0, 1)) + 0.25 * sin(pi * clamp((tau - 0.7) / 0.3, 0, 1)), 0, 0) * CFrame.new(0, -0.4 * rig.height, 0) else CFrame.identity
+	Animator.step(rig, dt, road(e.s, 0, up) * dive, mood :: any, if mood == "idle" then 0 else max(e.v, 20))
 
 	placeLoad(e, dt)
 	person(e, dt, tau, up)
