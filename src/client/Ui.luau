@@ -163,6 +163,7 @@ local TILT, HOP = { -4, 3, -2, 4, -3, 2 }, { 0, -2, 1, -1, 2 }
 function Ui.title(parent: Instance?, text: string, pos: UDim2, px: number, anchor: Vector2?): (Frame, number)
 	local wide = Ui.wide(text, px)
 	local box = Ui.box(parent, pos, UDim2.fromOffset(wide, px), anchor)
+	box.Name = "Title"
 	if Ui.auto then
 		Ui.text(box, text, UDim2.new(), UDim2.fromScale(1, 1), px, { align = Enum.TextXAlignment.Left }) -- переводчику нужна строка целиком
 		return box, wide
