@@ -1,0 +1,17 @@
+{
+	"shroom_armadillo": { "ahead": 0.14, "tight": 30 },
+	"frost_mammoth": { "ahead": 0.06, "tight": 80 },
+	"grove_tortoise": { "ahead": 0.2, "tight": 60, "keep": ["Neck", "Chest"] },
+	"sun_lion": { "tight": 97 },
+	"phoenix": { "tight": 98 },
+	"star_anomalocaris": { "tight": 98 },
+	"candy_kraken": { "bone": "Mantle", "tilt": 80, "ahead": 0.13, "keep": ["Mantle", "Head", "Body"] },
+	"prism_mantis": { "tilt": 45, "tight": 97 },
+	"toxic_angler": { "tight": 98 },
+	"toxic_hydra": { "ahead": 0.08, "tight": 96, "keep": ["Body", "Chest", "Neck"] },
+	"void_tarasque": { "tight": 98 },
+	"yeti_king": { "tight": 99 },
+	"moon_moth": { "tight": 99 },
+	"candy_baku": { "tight": 98 },
+	"inferno_dragon": { "tight": 70 }
+}

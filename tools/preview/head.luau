@@ -73,11 +73,21 @@ local function dumpParts(rootInst, list, center)
 			continue
 		end
 		if p:FindFirstAncestorWhichIsA("Model") and p:FindFirstAncestorWhichIsA("Model"):GetAttribute("Skin") then continue end
+		if p:IsA("Beam") and p.Enabled then -- луч смотрит на камеру: четыре угла, цвет и прозрачность по длине
+			local a, b, eye, ends = p.Attachment0.WorldPosition, p.Attachment1.WorldPosition, WS.CurrentCamera.CFrame.Position, {}
+			for i, at in { a, b } do
+				local side = (b - a):Cross(eye - at).Unit * (i == 1 and p.Width0 or p.Width1) / 2
+				for _, v in { at - side, at + side } do table.insert(ends, v.X) table.insert(ends, v.Y) table.insert(ends, v.Z) end
+			end
+			local keys = {} for _, k in p.Transparency.Keypoints do table.insert(keys, { k.Time, k.Value }) end
+			table.insert(list, { "ray", ends, keys, p.Color.Keypoints[1].Value:ToHex(), 0, 0, p.Color.Keypoints[#p.Color.Keypoints].Value:ToHex() })
+			continue
+		end
 		if p:IsA("BasePart") and p.ClassName ~= "Terrain" and p.Transparency < 1 and not (center and (p.Position - center).Magnitude > 1500) then
 			local c = { p.CFrame:GetComponents() }
 			for i = 1, 3 do c[i] = r3(c[i]) end
 			for i = 4, 12 do c[i] = math.floor(c[i] * 1000 + 0.5) / 1000 end
-			local kind = p:IsA("MeshPart") and ("m:" .. p.Parent.Name .. "/" .. p.Name) or p:IsA("WedgePart") and "w" or p:IsA("CornerWedgePart") and "k" or (p:IsA("Part") and p.Shape == Enum.PartType.Cylinder) and "c" or (p:FindFirstChildOfClass("SpecialMesh") or p:IsA("Part") and p.Shape == Enum.PartType.Ball) and "o" or "b"
+			local kind = p:IsA("MeshPart") and ((p.TextureID == "" and "t:" or "m:") .. p.Parent.Name .. "/" .. p.Name) or p:IsA("WedgePart") and "w" or p:IsA("CornerWedgePart") and "k" or (p:IsA("Part") and p.Shape == Enum.PartType.Cylinder) and "c" or (p:FindFirstChildOfClass("SpecialMesh") or p:IsA("Part") and p.Shape == Enum.PartType.Ball) and "o" or "b"
 			table.insert(list, { kind, c, { r3(p.Size.X), r3(p.Size.Y), r3(p.Size.Z) }, p.Color:ToHex(), math.max(p.Transparency, p.LocalTransparencyModifier), p.Material == Enum.Material.Neon and 1 or 0 })
 		end
 	end

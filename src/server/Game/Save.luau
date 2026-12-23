@@ -143,6 +143,10 @@ function Save.check(all: { [string]: any }): { string }
 	unknown.Tread = if unknown.Tread > last then unknown.Tread else nil
 	data.Unknown = if next(unknown) ~= nil then unknown else nil
 
+	if data.Help ~= nil and type(data.Help) ~= "string" then
+		data.Help = nil
+		table.insert(fixed, "Help")
+	end
 	for _, pet in data.Pets do
 		number(pet, "x", 0, 1e9)
 		if pet.b ~= nil then

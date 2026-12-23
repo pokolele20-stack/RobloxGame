@@ -1,7 +1,8 @@
 -- Каждая кнопка на живой логике. Код места берётся из самого места, и сервер, и клиент исполняются целиком, начиная с Main.
 -- Подменены только службы, которых в облаке нет: игроки, ввод, магазин, хранилище, кадр экрана. Провод между клиентом и сервером настоящий по правилам:
 -- задержка, копия таблиц через BindableFunction, проверка аргументов и частоты в самой Net.
--- RBX_VERSION=$(cat out/draft) bash tools/roblox/run_luau.sh tools/test/buttons.luau
+-- Запускать через buttons.sh: сценарий длиннее пяти минут, которые даёт облако, поэтому идёт двумя половинами.
+local HALF = 1
 local Real = game
 local RS, SSS, SP = game:GetService("ReplicatedStorage"), game:GetService("ServerScriptService"), game:GetService("StarterPlayer")
 local WS, Http, Logs, SoundService = game:GetService("Workspace"), game:GetService("HttpService"), game:GetService("LogService"), game:GetService("SoundService")
@@ -499,7 +500,7 @@ local function join(name, id, o)
 			IsClient = function() return true end,
 			IsStudio = function() return false end,
 		}, { __index = function(_, key) return (Real:GetService("RunService") :: any)[key] end }),
-		GuiService = { GetGuiInset = function() return Vector2.new(0, 58), Vector2.zero end },
+		GuiService = { GetGuiInset = function() return Vector2.new(0, 58), Vector2.zero end, TopbarInset = Rect.new(200, 0, 1280, 58) },
 		StarterGui = { SetCoreGuiEnabled = function() end },
 		ContentProvider = { PreloadAsync = function() end },
 		ReplicatedFirst = { WaitForChild = function(_, n) return Real:GetService("ReplicatedFirst"):WaitForChild(n) end, RemoveDefaultLoadingScreen = function() end },
@@ -1121,7 +1122,7 @@ local function camp()
 	press(cross())
 	task.wait(0.2)
 	-- Каждая цель ведёт в своё окно.
-	local way = { hatch = "nests", drill = "pets", sled = "garage", tread = "upgrades", up = "upgrades", level = "pets", fuse = "pets", rebirth = "rebirth", index = "index", trade = "trade" }
+	local way = { hatch = "nests", sled = "garage", tread = "upgrades", up = "upgrades", level = "pets", fuse = "pets", rebirth = "rebirth", index = "index", trade = "trade", drill = "pets" }
 	for i, step in server.require(RS.Shared.Journey).steps do
 		local tab = way[step.kind]
 		if tab then
@@ -1234,7 +1235,8 @@ local function nests()
 		n = data.Hatched
 		local o = till(function()
 			for _, d in WS.Live:GetDescendants() do
-				if d:IsA(way) and (way == "ClickDetector" and d.MaxActivationDistance > 0 or way == "ProximityPrompt" and d.Enabled) then
+				-- У своих зверей на дорожках такие же: они зовут тренироваться.
+				if d:IsA(way) and d:FindFirstAncestor("Nests") and (way == "ClickDetector" and d.MaxActivationDistance > 0 or way == "ProximityPrompt" and d.Enabled) then
 					return d
 				end
 			end
@@ -1393,6 +1395,91 @@ local function pets()
 	table.insert(data.Team, pet("storm_wolf"))
 	sync()
 	press(cross())
+end
+
+---------------------------------------------------------------------------
+-- 4½. Тренировка вдвоём: из окна, у зверя в лагере, крест, итог, «Дальше» и «В лагерь». Счёт и помощь за Robux проверяет drillplay.
+---------------------------------------------------------------------------
+local function drill()
+	for _, side in { C, server } do
+		side.require(RS.Shared.Drill).TIME = 5
+	end
+	-- Со сменой трассы все звери отдыхают разом, посреди проверки усталости она лишняя.
+	local left = WS:GetAttribute("WindowEnds") - os.time()
+	if left < 40 then
+		task.wait(left + 2)
+	end
+	local function rest(x)
+		data.Pets, data.Team = {}, {}
+		for _, s in { "storm_wolf", "snow_markhor" } do
+			table.insert(data.Team, pet(s, "normal", x))
+		end
+		sync()
+		return data.Team[1]
+	end
+	local function invited()
+		for _, d in WS.Live:GetDescendants() do
+			if d:IsA("ProximityPrompt") and d.Enabled and not d:FindFirstAncestor("Nests") then
+				return d
+			end
+		end
+		return nil
+	end
+	local function back(name)
+		check(name .. ": лагерь и его кнопки вернулись", till(function() return not Hud.training and C.gui.Camp.Enabled and C.gui.Pops.Enabled and find(L.t("go"), C.gui.Camp) end, 3), screenNow())
+	end
+	local uid = rest(0)
+	open("pets")
+	pick(function(id) return id == uid end)
+	tap("тренировать из окна", win(L.t("train")), function() return Hud.training and not C.gui.Windows.Enabled and shows(L.t("drill_tap"), "Drill") end, 8)
+	key(Enum.KeyCode.Space)
+	check("рывок с клавиши дошёл до сервера", till(function() return data.Pets[uid].x > 0 end, 3))
+	for _ = 1, 3 do
+		key(Enum.KeyCode.Space)
+		task.wait(0.4)
+	end
+	check("урок про табличку", till(function() return shows(L.t("drill_sign"), "Drill") and shows("×1.5", "Drill") end, 4))
+	task.wait(0.3)
+	key(Enum.KeyCode.A)
+	key(Enum.KeyCode.D)
+	check("табличка сбита клавишей, урок записан", till(function() return data.Settings.l_drill and not shows(L.t("drill_sign"), "Drill") end, 3))
+	local function quit()
+		for _, row in buttons() do
+			if row.screen == "Drill" and row.o.Size.Y.Offset == 46 then
+				return row.o
+			end
+		end
+		return nil
+	end
+	tap("крест просит подтвердить", till(quit), function() return find(L.t("camp"), C.gui.Drill) end)
+	press(find(L.t("camp"), C.gui.Drill))
+	back("ушёл посреди тяги")
+	open("pets")
+	pick(function(id) return id == uid end)
+	tap("уставшего не тренировать", win(L.t("train")), said(L.t("drill_tired")))
+	press(cross())
+	uid = rest(4000)
+	local prompt = till(invited, 3)
+	if check("зверь на дорожке зовёт тренироваться", prompt) then
+		fire(prompt, "Triggered", player)
+		check("тренировка от зверя началась", till(function() return Hud.training and C.gui:FindFirstChild("Drill") end, 3))
+		-- Первое нажатие пропускает вступление, остальные это рывки: кто ни разу не потянул, тот не устал.
+		local function tug()
+			for _ = 1, 5 do
+				task.wait(0.8)
+				key(Enum.KeyCode.Space)
+			end
+		end
+		tug()
+		tap("итог: дальше", till(function() return find(L.t("drill_next"), C.gui.Drill) end, 16), function() return not find(L.t("camp"), C.gui.Drill) end, 5)
+		tug()
+		check("вместе с первым устал и второй", till(function() return find(L.t("camp"), C.gui.Drill) end, 16) and not find(L.t("drill_next"), C.gui.Drill))
+		tap("итог: в лагерь", find(L.t("camp"), C.gui.Drill), function() return not Hud.training end, 4)
+		back("после итога")
+	end
+	data.Pets, data.Team = {}, {}
+	table.insert(data.Team, pet("storm_wolf"))
+	sync()
 end
 
 ---------------------------------------------------------------------------
@@ -1845,9 +1932,17 @@ local function shop()
 		return P.petCount(data)
 	end
 	-- Что меняет пропуск: было -> должно стать.
+	local function drakkar()
+		local was = data.Sled
+		data.Sled = "sled_drakkar"
+		local on = P.sled(player, data) == "sled_drakkar"
+		data.Sled = was
+		return if on then 1 else 0
+	end
 	local power = {
 		SpeedX2 = { function() return P.rate(player, data) end, function(n) return n * 2 end }, CoinsX2 = { function() return P.coinMult(player) end, function(n) return n * 2 end },
 		Vip = { function() return P.rate(player, data) end, function(n) return n * 1.2 end }, PackLeader = { function() return P.teamSlots(player, data) end, function(n) return n + 2 end },
+		Nests = { function() return P.nestSlots(player) end, function(n) return n + 3 end }, Drakkar = { drakkar, function() return 1 end },
 		Magnet = { function() return P.runStats(player, data).magnet end, function(n) return n + 14 end }, Lucky = { function() return P.luck(player, data) end, function(n) return n + 0.4 end },
 	}
 	local least = { TrainHour = function() return P.rate(player, data) * 3500 end } -- сама скорость тоже растёт, поэтому мало увидеть «больше»
@@ -2083,40 +2178,36 @@ local function tally()
 		places[line][full] = places[line][full] or C.pressed[full] == true
 	end
 end
-local function coverage()
-	local n = 0
-	for _, all in places do
-		n += 1
-		for full, done in all do
-			if not done then
-				check("нажата кнопка из " .. full, false)
-			end
-		end
-	end
-	check("каждая кнопка из кода была на экране", n == count, n .. " из " .. count)
-end
-
 ---------------------------------------------------------------------------
 local ok, err = pcall(function()
 	client("Newbie", 101, {})
 	first()
-	camp()
-	nests()
-	workshop()
-	garage()
-	rebirth()
-	trail()
-	today()
-	settings()
-	pets()
-	runs()
-	shop()
-	slow()
+	if HALF == 1 then
+		camp()
+		nests()
+		workshop()
+		garage()
+		rebirth()
+		trail()
+		today()
+		settings()
+		pets()
+		drill()
+	else
+		runs()
+		shop()
+		slow()
+		tally()
+		phone()
+	end
 	tally()
-	phone()
-	tally()
-	coverage()
 end)
 check("сценарий дошёл до конца", ok, err)
 
-return table.concat(log, "\n") .. "\nошибок " .. fails
+-- Нажатые кнопки складывает buttons.sh: половина знает только о своих.
+for line, all in places do
+	for full, done in all do
+		table.insert(log, `кнопка {if done then 1 else 0} {line} {full}`)
+	end
+end
+return table.concat(log, "\n") .. `\nвсего {count}\nошибок {fails}`
