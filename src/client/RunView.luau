@@ -262,7 +262,7 @@ local function finish()
 	if phase ~= "won" and phase ~= "gate" then
 		phase = "waiting"
 	end
-	local result = Net.Request("Run.Finish", Tape.cut(tape, s))
+	local result = Net.Request("Run.Finish", Tape.cut(tape, if film then film.ended else s))
 	Hud.fade(function()
 		stop()
 		local root = character()
@@ -439,9 +439,11 @@ local function react(s: Sim.State, events: { Sim.Event })
 			phase, clock = "gate", 0
 			flight, s.nitro, s.boost, s.ghost = false, 0, 0, 1e3
 			Lessons.reset()
-			film = GateFilm.shut(e.value :: number, s, party)
-			Hud.film(true)
 			send()
+			local ended: any = { d = s.d, x = s.x } -- дальше сани ведёт сцена, а сервер сверяет место, где кончилась лента
+			film = GateFilm.shut(e.value :: number, s, party)
+			film.ended = ended
+			Hud.film(true)
 		elseif e.kind == "finish" then
 			-- Ушёл от йети: упряжка докатывается, он отстаёт. Лист итога приходит, когда это уже видно.
 			phase = "won"
