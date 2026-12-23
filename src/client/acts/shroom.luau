@@ -27,6 +27,17 @@ local function puppet(e: any): Puppet
 	end
 	return own
 end
+-- Дикий и слитый зверь выходят не из яйца: чаши нет, он стоит на земле. Первые ключи съёмки до секунды till тогда другие.
+local function bare(e: any, till: number, first: { { [string]: any } })
+	local reel = table.clone(first)
+	for _, s in e.act.shots do
+		if s.t > till then
+			table.insert(reel, s)
+		end
+	end
+	e.act = table.clone(e.act)
+	e.act.shots = reel
+end
 -- Кость зверя в координатах помоста.
 local function bone(e: any, name: string): Vector3
 	return (e.stage:Inverse() * e.rig:node(name)).Position
@@ -281,22 +292,30 @@ E.toxic_hydra = { time = 5.1, bowl = true, hero = { turn = 0.3, high = 0.1, look
 	local cry = 4.05
 	e.world.want, e.world.light = 0.34, 0.34
 	local deep = if e.egg then 1.7 else 0
+	if not e.egg then
+		bare(e, 1.7, {
+			{ t = 0, turn = 0.25, high = 0.08, look = 0.5, see = 1.3, on = 0 },
+			{ t = 1.05, turn = 0.05, high = 0.08, look = 0.5, see = 1.24, on = 0 },
+			{ t = 1.6, turn = 0.08, high = 0.05, look = 0.44, see = 1.16, on = 0.3 },
+		})
+	end
 	local play = e:path({
-		{ 0, 0, 0.8, y = deep - 1.6, yaw = 0 },
+		{ 0, 0, 0.8, y = if e.egg then deep - 1.6 else 0, yaw = 0 },
 		{ 0.4, 0, 0.8, y = deep, yaw = 0 },
 		{ out - 0.2, 0, 0.8, y = deep, yaw = 0 },
 		{ out + 0.1, 0, 0, y = 0, yaw = 0.05 },
 		{ 2.9, 0, 0, yaw = 0.15 },
 		{ 3.7, 0, 0, yaw = 0.3 },
 		{ 9, 0, 0, yaw = 0.3 },
-	}, out - 0.04, 2.3)
+	}, if e.egg then out - 0.04 else -0.1, if e.egg then 2.3 else 0.6)
 	e:act_("rear", out - 0.1, (slam - out + 0.1) / 0.79, 0.75, 1)
 	local rear = slam
 	local roar = e:act_("roar", cry - 0.42, 1.45, 1, -1)
 	e:pose({ { 0, {} }, { 4.7, {} }, { 5.3, { look = -0.2 } }, { 6.4, { look = -0.15 } }, { 7.4, {} } })
 	-- Головы порознь: { секунда, шея вверх, шея вбок, голова вверх, голова вбок, пасть }. L левая от зверя, R правая, A средняя. Вбок плюс: к левому плечу.
+	local nap = if e.egg then 1.7 else -0.55 -- средняя спит: в чаше закинута за край, на земле свесилась вперёд
 	local plan: { [string]: { any } } = {
-		A = { { 0, 1.7, 0, -0.6, 0, 0 }, { 1.05, 1.7, 0, -0.6, 0, 0 }, { 1.4, 0.25, 0, 0.15, 0, -0.2 }, { 1.62, 0.1, 0, -0.25, 0, -0.5 }, { 2.4, 0, 0, 0, 0, 0 }, { 2.85, 0, 0, -0.1, 0, 0 },
+		A = { { 0, nap, 0, -0.6, 0, 0 }, { 1.05, nap, 0, -0.6, 0, 0 }, { 1.4, 0.25, 0, 0.15, 0, -0.2 }, { 1.62, 0.1, 0, -0.25, 0, -0.5 }, { 2.4, 0, 0, 0, 0, 0 }, { 2.85, 0, 0, -0.1, 0, 0 },
 			{ 3.1, 0, 0.12, -0.15, 0.45, 0 }, { 3.36, 0, -0.12, -0.15, -0.45, 0 }, { 3.6, 0.12, 0, 0.05, 0, 0 }, { 3.95, 0, 0, 0, 0, 0 }, { 4.15, -0.1, -0.1, -0.35, -0.05, 0 }, { 4.75, -0.1, -0.1, -0.3, -0.05, 0 }, { 5.3, 0, 0, 0, 0, 0 } },
 		L = { { 0, -0.7, 0.1, 0, 0, 0 }, { 0.22, 0.1, 0.15, 0.1, 0.3, 0 }, { 0.62, 0.1, -0.05, 0.05, -0.7, 0 }, { 0.8, 0.2, 0.2, 0.2, -0.6, -0.6 }, { 0.92, -0.05, -0.4, -0.1, -0.5, 0.1 }, { 1.12, 0.1, 0.1, 0, -0.5, -0.4 }, { 1.45, -0.25, 0.35, -0.3, 0.1, 0 }, { 2.4, 0, 0, 0, 0, 0 },
 			{ 2.9, 0.15, 0.1, 0.1, -0.5, -0.5 }, { 3.02, 0, -0.32, -0.1, -0.55, -0.7 }, { 3.2, 0.1, 0, 0, -0.55, -0.3 }, { 3.32, 0, -0.34, -0.1, -0.5, -0.7 }, { 3.5, 0, 0.05, 0, -0.3, 0 }, { 3.66, -0.12, 0.12, -0.1, 0.1, 0 }, { 3.95, 0, 0.1, 0, 0, 0 }, { 4.15, 0.1, 0.1, -0.1, -0.5, 0 }, { 4.75, 0.1, 0.1, -0.1, -0.5, 0 }, { 5.3, 0, 0.05, 0, -0.3, 0 }, { 5.8, 0, 0.05, 0, -0.3, 0 } },
@@ -374,10 +393,17 @@ E.moon_moth = { time = 3.2, bowl = true, hero = { turn = 0.16, high = 0.4, look 
 	local h, own = e.tall, puppet(e)
 	local open, fly = 1.14, 1.86
 	local rim = if e.egg then 2.4 else 0.6
+	if not e.egg then
+		bare(e, 1.5, {
+			{ t = 0, turn = 0.3, high = 0.4, look = 0.54, see = 1.35, on = 0 },
+			{ t = 0.95, turn = 0.05, high = 0.36, look = 0.58, see = 1.25, on = 0 },
+			{ t = 1.3, turn = 0, high = 0.36, look = 0.6, see = 1.42, on = 0 },
+		})
+	end
 	local mint, moon = c("BFFFF0"), c("F6E9A8")
 	local play = e:path({
-		{ 0, 0, 0, y = rim - 3, yaw = 0.35 },
-		{ 0.34, 0, 0, how = "fly", y = rim - 0.9, yaw = 0.25 },
+		{ 0, 0, 0, y = if e.egg then rim - 3 else 0, yaw = 0.35 },
+		{ 0.34, 0, 0, how = "fly", y = if e.egg then rim - 0.9 else 0, yaw = 0.25 },
 		{ 0.56, 0, 0, how = "fly", y = rim - 0.2, yaw = 0.05 },
 		{ 1.05, 0, 0, how = "fly", y = rim - 0.2, yaw = 0 },
 		{ fly - 0.1, 0, 0, how = "fly", y = rim, yaw = 0 },
@@ -388,7 +414,7 @@ E.moon_moth = { time = 3.2, bowl = true, hero = { turn = 0.16, high = 0.4, look 
 		{ 2.8, h * 0.06, 0, how = "fly", y = h * 0.2, yaw = 0.1 },
 		{ 3.3, 0, 0, how = "fly", y = 0, yaw = 0.3 },
 		{ 9, 0, 0, how = "fly", y = 0, yaw = 0.3 },
-	}, open - 0.06, open + 0.3)
+	}, if e.egg then open - 0.06 else -0.1, if e.egg then open + 0.3 else 0.6)
 	e:pose({
 		{ 0, { head = -0.3 } }, { 0.5, { head = 0.1 } }, { 0.72, { look = 0.4 } }, { 0.9, { look = -0.3 } },
 		{ open - 0.06, { head = -0.35, pitch = -0.1 } }, -- собралась
