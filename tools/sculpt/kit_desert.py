@@ -2,7 +2,7 @@
 Земля, небо и туман здесь золотистые, поэтому декор держится на терракоте, густой зелени и белом камне. Синий с бирюзовыми и золотыми полосами есть только у того, во что можно врезаться.
 Сверху на всём лежит светлый песок. Идущий по трассе видит сторону +Y, поэтому обе стороны лицевые; вал лицом к дороге стороной −X.
 a пальма, которую гнёт ветер: ствол из чешуй, крона из толстых резаных листьев, гроздья фиников; b кактус-великан в цвету, руки подняты для объятий, в дупле кто-то живёт; c каменная кошка в полосатом платке, колонна под ней утонула в песке по самую шею;
-side бархан с острым гребнем и рябью; bit1 кактусы-ежата в цвету; bit2 расписной кувшин в песке; o1 синий кактус-букет с золотыми иглами; o2 барабаны расписной колонны, съехали набок, знаки светятся; r перекати-поле: клубок веток с полосатой лентой, из середины кто-то смотрит;
+side бархан слоями: красный песчаник, белая жила, сверху песок, на нём расписная тумба и цветущий кактус; bit1 кактусы-ежата в цвету; bit2 расписной кувшин в песке; o1 синий кактус-букет с золотыми иглами; o2 барабаны расписной колонны, съехали набок, знаки светятся; r перекати-поле: клубок веток с полосатой лентой, из середины кто-то смотрит;
 s воронка зыбучего песка: спираль тянет к тёмной дыре; gate два фенька-изваяния спина к спине, хвосты сошлись над дорогой и качают солнце; big ступенчатый храм, по бокам две бараньи головы с закрученными рогами, по лестницам бежит вода, наверху солнце в полумесяце."""
 import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from props import *
@@ -59,10 +59,10 @@ def frond(m, at, yaw, L, W, rise, drop, cols=('GreenL', 'Green', 'GreenD'), K_=5
     e = lambda u, k, sg: S(u) + x * sg * w(u) * k - U * w(u) * k * .42 + d * L * .07 * k
     for sg in (1, -1):
         for i in range(K_):
-            u, v = i / K_, (i + 1) / K_; p, q = S(u), S(v); n0, n1 = e(u, .5, sg), e(v, .5, sg) if i < K_ - 1 else S(1) + d * .01; t = e(min(1, v + .02), 1.0, sg) if i < K_ - 1 else None; h = A(0, 0, -th) * (1 - .7 * u); h1 = A(0, 0, -th) * (1 - .7 * v)
-            tri(m, cols[0], (p, q, n0), U, 'leaf')
-            if t is None: tri(m, cols[2], (p + h, q, n0), -U, 'leaf'); continue
-            tri(m, cols[1], (n0, t, n1), U, 'leaf'); tri(m, cols[0], (q, n0, n1), U, 'leaf'); tri(m, cols[2], (p + h, q + h1, n0), -U, 'leaf'); tri(m, cols[2], (q + h1, n0, t), -U, 'leaf'); tri(m, cols[2], (q + h1, t, n1), -U, 'leaf')
+            u, v = i / K_, (i + 1) / K_; p, q = S(u), S(v); n0, n1 = e(u, .5, sg), e(v, .5, sg) if i < K_ - 1 else S(1) + d * .01; t = e(min(1, v + .02), 1.0, sg) if i < K_ - 1 else None; N = unit(np.cross(q - p, x)); h = -N * th * (1 - .7 * u); h1 = -N * th * (1 - .7 * v)     # толщина и лицо грани по самому листу: у свисшего отвесно лист "вверх" смотрит вбок, и зубья пропадали
+            tri(m, cols[0], (p, q, n0), N, 'leaf')
+            if t is None: tri(m, cols[2], (p + h, q, n0), -N, 'leaf'); continue
+            tri(m, cols[1], (n0, t, n1), N, 'leaf'); tri(m, cols[0], (q, n0, n1), N, 'leaf'); tri(m, cols[2], (p + h, q + h1, n0), -N, 'leaf'); tri(m, cols[2], (q + h1, n0, n1), -N, 'leaf'); tri(m, cols[2], (n0 - N * .06, t - N * .06, n1 - N * .06), -N, 'leaf')
 
 EAR = lambda s: .78 + .22 * s / .3 if s < .3 else 1.02 - (s - .3) / .7     # ухо треугольником
 
@@ -92,14 +92,14 @@ def sign(m, polys, o, n, k, color='Glow', off=.14, group='sign'):
     N = unit(A(*n)); X = unit(np.cross(A(0, 0, 1) if abs(N[2]) < .9 else A(0, 1, 0), N)); Y = np.cross(N, X)
     for q in polys: r = [A(*o) + N * off + (X * x + Y * y) * k for x, y in q]; [tri(m, color, (r[0], r[i], r[i + 1]), N, group) for i in range(1, len(r) - 1)]
 
-@K.prop
+@K.prop(nodes={'Sway': (3.0, 0, 22.4)})
 def desert_a(m):
     T = spline([(-3.6, 0, -.4), (-3.2, 0, 5.2), (-1.0, .2, 11.6), (1.8, .1, 17.6), (3.0, 0, 23.0)]); N = 9; tube(m, T, steps([2.2, 1.55, 1.3, 1.15, 1.3]), np.linspace(0, 1, 2 * N + 1), ['TrunkD', 'trunk'], 6, wave=.14, tip=False)
-    c = T(1) + A(0, 0, .2)
+    c = T(1) + A(0, 0, .2); n0 = len(m.t)
     for i in range(7): a = 360 * i / 7 + 12; frond(m, c, a, 10.4 * (1 + .1 * math.cos(math.radians(a)) + .05 * (-1) ** i), 3.1, .42, 1.12, ('GreenL', 'Green', 'GreenD') if i % 2 else ('Green', 'GreenM', 'GreenD'), 5, sweep=.12, th=.9)
     for i in range(4): frond(m, c + A(0, 0, .5), 90 * i + 50, 7.6, 2.6, .95, .95, ('GreenL', 'Green', 'GreenM'), 4, sweep=.12)
     for a in (40, 165, 285): q = A(math.cos(math.radians(a)), math.sin(math.radians(a)), 0); [m.stone(tuple(c + q * (1.7 + .3 * j) + A(.35 * (j % 2), 0, -1.3 - 1.1 * j)), (.95, .95, 1.0), ('Gold', 'GoldD')[j], j + 1, 7, flat=-9) for j in range(2)]
-    heap(m, (-3.4, 0, 0), (5.0, 4.4, 1.8), 3, 16)
+    m.on(n0); heap(m, (-3.4, 0, 0), (5.0, 4.4, 1.8), 3, 16)
     for a in (150, 260): frond(m, (-3.4, 0, .9), a, 4.8, 1.5, .8, .85, ('GreenL', 'Green', 'GreenD'), 2, th=.5)
     m.turn(0, at=(-.2, 0, 0)); ground(m)
 
@@ -122,7 +122,7 @@ def desert_c(m):
     for sx in (1, -1):     # платок в полоску по бокам, уши
         L = [[A(sx * x, y, zz) for x, y in ((3.0, w), (X - .8, w), (X, w - 1.0), (X, 1.0 - w), (X - .8, -w), (3.0, -w))] for zz, X, w in ((10.0, 4.1, 2.5), (8.9, 4.7, 2.7), (7.7, 5.1, 2.8), (6.4, 5.45, 2.95), (5.1, 5.75, 3.1), (3.7, 5.9, 3.2), (2.3, 5.5, 3.0))]
         for i in range(6): [quad(m, ('Gold', 'Lapis')[i % 2], L[i][k], L[i][k + 1], L[i + 1][k + 1], L[i + 1][k], L[i][k] + L[i][k + 1] - A(sx * 5, 0, 2 * L[i][k][2]), 'cloth') for k in range(5)]
-        [tri(m, 'Gold', (L[0][0], L[0][k], L[0][k + 1]), (0, 0, 1), 'cloth') for k in range(1, 5)]
+        [tri(m, 'Gold', (L[0][0], L[0][k], L[0][k + 1]), (0, 0, 1), 'cloth') for k in range(1, 5)]; [quad(m, 'LapisD', L[i][5], L[i][0], L[i + 1][0], L[i + 1][5], (-sx, 0, 0), 'cloth') for i in range(6)]
         n1 = len(m.t); m.lock([(sx * 2.5, 0, 9.0), (sx * 4.2, 0, 11.4), (sx * 5.0, 0, 14.0)], 2.2, 1.1, (0, 1, 0), ['Cream'], 'Body', 'ear', n=3, w0=.95, peak=.2, mirror=False); recol(m, n1, lambda c, n, o: tone('cream', n, 1))
         for sy in (1, -1): m.lock([(sx * 2.8, sy * .6, 9.4), (sx * 4.2, sy * .8, 11.2), (sx * 4.75, sy * .62, 12.9)], 1.3, .6, (0, 1, 0), ['Turq'], 'Body', 'ear', n=2, w0=.9, peak=.3, mirror=False)
     for sy in (1, -1):
@@ -135,29 +135,37 @@ def desert_c(m):
     m.turn(0, (-5, 11, 0), (-.8, 0, -.7), about=(0, 0, 0)); heap(m, (0, 0, 0), (5.6, 5.0, 2.0), 6, 20); heap(m, (3.8, -2.4, 0), (2.8, 2.4, 1.0), 9, 10)
     m.box((-4.8, -2.6, .7), (2.4, 2.0, 1.8), 'TerraM', (14, 10, 30), 0); m.box((4.8, 2.6, .5), (1.9, 1.7, 1.5), 'Turq', (-12, 8, 60), 0); m.turn(0, k=.9); ground(m)
 
+def cliff(m, one):
+    """Слоистый песчаник обрывом к дороге, сверху на него наползла дюна. one: горб посередине, иначе два горба по краям; торцы у обоих одинаковы."""
+    Y = np.linspace(-10.3, 10.3, 10); w = TAU / 20.6; a, b = (.17, -.05) if one else (.02, -.2); Q = [(-4.5, 0, .0), (-4.1, 1.9, .35), (-4.5, 2.3, .35), (-4.2, 3.3, .35), (-3.7, 3.55, .3), (-3.1, 4.7, .25), (-.8, 5.8, 0), (4.5, 0, 0)]
+    m.net([[A(x + ((j % 3 - 1) * dx if 0 < j < 9 else 0) + (.5 * (math.cos(w * y) if one else -math.cos(2 * w * y)) if 0 < i < 7 else 0), y, z * (1 + (a * math.cos(w * y) + b * math.cos(2 * w * y)) * (i / 6) ** .7)) for j, y in enumerate(Y)] for i, (x, z, dx) in enumerate(Q)], ['TerraM', 'TerraD', 'TerraL', 'Cream', 'Terra', 'Sand', 'SandM'], 'cliff', ends='TerraM')
+
 @K.prop
 def desert_side(m):
-    X = (-4.5, -3.7, -2.7, -1.6, 1.2, 4.5); Z0 = (0, 1.7, 3.4, 5.2, 3.4, 0); Y = np.linspace(-10.3, 10.3, 11); w = TAU / 20.6     # крутой склон к дороге рябью, гребень острый и вьётся
-    g = lambda i, y, q=0: A(X[i] + (0 if i in (0, 5) else (.9 * math.sin(w * y + .6) + .3 * q * (i < 3))), y, Z0[i] * (1 + .26 * math.sin(w * y + 2.2) + .07 * math.sin(3 * w * y)))
-    for n, (a, b) in enumerate(zip(Y, Y[1:])):
-        for i in range(5): p, q, r, s = g(i, a, n % 2), g(i + 1, a, n % 2), g(i + 1, b, (n + 1) % 2), g(i, b, (n + 1) % 2); U = (.7 * (i - 2.2), 0, 1); c = ('SandD', 'SandM', 'SandD', 'Sand', 'SandM')[i]; tri(m, c, (p, q, r), U, 'dune' + str(i > 2)); tri(m, c, (p, r, s), U, 'dune' + str(i > 2))
-    for y, s in ((-10.3, -1), (10.3, 1)): [tri(m, 'SandD', (g(0, y), g(i, y), g(i + 1, y)), (0, s, 0), 'cap') for i in (1, 2, 3, 4)]
-    m.box((-3.6, 5.6, 1.2), (2.6, 3.0, 2.8), 'TerraM', (12, -14, 24), 0, (.94, .94)); m.box((-3.75, 5.5, 1.9), (2.8, 3.2, .7), 'Turq', (12, -14, 24), 0); m.box((-3.9, 2.6, .5), (1.6, 1.7, 1.6), 'Cream', (-16, 10, 50), 0)
-    for y, h, r in ((-5.0, 3.6, 1.2),): tube(m, spline([(-4.0, y, 0), (-4.1, y, h * .5), (-4.0, y, h)]), steps([r * .8, r, r * .7]), (0, .5, 1), [('green', 'green')], 8, star=.12); flower(m, (-4.0, y, h + r * .35), (-.3, 0, 1), r * 1.1, 5)
-    heap(m, (-4.2, -7.2, 0), (1.3, 1.6, 1.2), 4, 9)
+    # из обрыва торчит резной камень с лазурной полосой, рядом цветёт кактус
+    cliff(m, True); n0 = len(m.t); [m.box((0, 0, z), (q, q, h), c, (0, 0, 0), 0, (k, k)) for z, q, h, c, k in ((1.6, 2.7, 3.2, 'Cream', .86), (2.5, 2.75, .9, 'Lapis', .96), (3.45, 3.0, .7, 'Gold', .9), (4.2, 1.9, .9, 'Cream', .3))]; m.turn(n0, (7, -13, 24), (-3.6, 5.2, 1.7))
+    n0 = len(m.t); tube(m, spline([(0, 0, 0), (0, 0, 1.8), (0, 0, 3.4)]), steps([1.1, 1.45, .9]), (0, .5, 1), [('green', 'green')], 8, star=.12); flower(m, (0, 0, 3.75), (-.2, 0, 1), 1.35, 5); m.turn(n0, (0, -8, 0), (-3.5, -4.4, 1.9))
     ground(m)
 
 @K.prop
+def desert_side2(m):
+    # в седловине между двумя горбами песок отдал большой кувшин, поодаль низкий кактус
+    cliff(m, False); n0 = len(m.t); m.turned([(1.6, -1.2), (2.2, .4, 0, .2), (2.0, 1.3, 0, .2), (.9, 2.6), (1.35, 3.2), (0, 2.8)], ('Terra', 'Lapis', 'Cream', 'Gold', 'Ink'), 8); m.turn(n0, (24, -10, 0), (-2.0, .3, 3.6))
+    n0 = len(m.t); m.turned([(.9, 0), (1.3, 1.0, .12), (.9, 2.0, .1), (0, 2.5)], lambda i, j, c, v: ('GreenL', 'Green')[j % 2], 8); m.turned([(0, 2.3), (1.0, 3.0, .28, .16), (0, 2.6)], ('FlowerD', 'Flower'), 8, 'petal'); m.turned([(.36, 2.5), (0, 3.2)], ['Gold'], 5); m.turn(n0, (0, -6, 0), (-2.2, 7.4, 4.3)); ground(m)
+
+@K.prop
 def desert_bit1(m):
-    for x, y, r, h in ((-.5, 0, 1.2, 1.9), (1.2, -.4, .8, 1.2)): tube(m, spline([(x, y, 0), (x, y, h * .5), (x, y, h)]), steps([r * .85, r * 1.1, r * .6]), (0, .5, 1), [('green', 'green')], 8, star=.13)
-    flower(m, (-.5, 0, 2.3), (0, 0, 1), 1.1, 5); flower(m, (1.2, -.4, 1.5), (.2, -.2, 1), .7, 4, ('FlowerL', 'Flower')); m.stone((.1, 1.2, 0), (1.0, .8, .7), shade('terra'), 5, 7, flat=-.05); ground(m)
+    # шары-кактусы: рёбра через одно светлые, наверху цветок
+    for x, y, r, h, n in ((-.5, .1, 1.35, 2.1, 10), (1.25, -.5, .85, 1.3, 8)):
+        n0 = len(m.t); m.turned([(r * .7, 0), (r, h * .42, r * .08), (r * .72, h * .84, r * .06), (0, h)], lambda i, j, c, v: (('GreenL', 'Green') if n > 8 else ('Green', 'GreenM'))[j % 2], n)
+        q = r * .7; m.turned([(0, h - .12), (q * .85, h + q * .4, q * .25, q * .16), (0, h + .02)], ('FlowerD', 'Flower') if n > 8 else ('Flower', 'FlowerL'), n, 'petal'); m.turned([(q * .34, h), (0, h + q * .48)], ['Gold'], 5); m.turn(n0, (4, -4 if n > 8 else 10, 0), (x, y, 0))     # чашечка снаружи тёмная, лепестки внутри яркие: сверху видно их
+    ground(m)
 
 @K.prop
 def desert_bit2(m):
-    m.lathe([(.6, 0), (1.2, .8), (1.25, 1.5), (.62, 2.3), (.58, 2.6), (.95, 2.9)], ['Terra', 'Cream', 'Lapis', 'Terra', 'Gold'], (0, 0, .1), (0, 24, 0), 7); del m.t[-14:]; n = unit(A(math.sin(math.radians(24)), 0, math.cos(math.radians(24)))); c = A(0, 0, .1) + n * 2.9; x, u = A(n[2], 0, -n[0]), A(0, 1, 0)
-    for j in range(7): a, b = TAU * j / 7, TAU * (j + 1) / 7; p, q = (x * math.cos(a) + u * math.sin(a)), (x * math.cos(b) + u * math.sin(b)); quad(m, 'GoldL', c + p * .95, c + q * .95, c + q * .66 + n * .02, c + p * .66 + n * .02, n, 'mouth'); tri(m, 'Ink', (c + n * .02, c + p * .66 + n * .02, c + q * .66 + n * .02), n, 'mouth')
-    for sy in (1, -1): m.pipe([(.4, sy * .7, 1.35), (1.0, sy * 1.75, 2.1), (.98, sy * .5, 2.5)], lambda s: .22, ['TerraM'], 'Body', 'handle', n=2, sides=3, tip=False)
-    m.stone((0, .1, 0), (2.0, 1.7, .75), 'SandM', 4, 11, flat=-.05, top='Sand', topn=.4); ground(m)
+    # расписной кувшин лежит в песке, из горла блестит золото
+    n0 = len(m.t); m.turned([(.45, -.2), (1.12, .55), (1.24, 1.25, 0, .16), (.62, 2.1), (.55, 2.4), (.86, 2.75)], ('Terra', 'Cream', 'Lapis', 'Terra', 'Gold'), 8); m.turned([(.86, 2.75), (.52, 2.55), (0, 2.5)], ('GoldL', 'Ink'), 8, 'mouth')
+    m.turn(n0, (34, 14, 0), (0, .45, .35)); m.puff((0, .4, -.35), (1.8, 1.6, 1.15), ['Sand'], 8, low=.2, n=2, wob=.08); ground(m)
 
 @K.prop
 def desert_o1(m):
@@ -192,7 +200,7 @@ def desert_r(m):
         if i % 2 == 0: p = at(.3); q = unit(p - c); t = unit(at(.32) - at(.3)); m.cyl(p, p + (q * .35 + t) * 1.5, .42, 0, 'TerraD', 3)
     for i in range(14):     # полосатая лента, намоталась по дороге
         a, b = (TAU * (i + s) / 14 for s in (0, 1)); q = [[A(4.72 * math.cos(t) * (k and .93 or 1), y, 5 + 4.72 * math.sin(t) * (k and .93 or 1)) for y, k in ((-.95 + .5 * math.sin(t), 0), (.95 + .5 * math.sin(t), 0))] for t in (a, b)]; o = (q[0][0] + q[1][1]) / 2 - c; o[1] = 0; h = [[p - unit((p - c) * A(1, 0, 1)) * .35 for p in r_] for r_ in q]; col = ('Lapis', 'Gold')[i % 2]
-        quad(m, col, q[0][0], q[0][1], q[1][1], q[1][0], o, 'band'); quad(m, 'LapisD', q[0][0], q[1][0], h[1][0], h[0][0], (0, -1, 0), 'band'); quad(m, 'LapisD', q[0][1], q[1][1], h[1][1], h[0][1], (0, 1, 0), 'band')
+        quad(m, col, q[0][0], q[0][1], q[1][1], q[1][0], o, 'band'); quad(m, 'LapisD', q[0][0], q[1][0], h[1][0], h[0][0], (0, -1, 0), 'band'); quad(m, 'LapisD', q[0][1], q[1][1], h[1][1], h[0][1], (0, 1, 0), 'band'); quad(m, 'LapisD', h[0][0], h[0][1], h[1][1], h[1][0], -o, 'band')
     for d in ((.75, .75, .3), (-.6, -.8, .6), (.4, -.6, -.8)): d = unit(A(*d)); flower(m, tuple(c + d * 4.1), tuple(d), 1.5, 5)
     P = np.concatenate([t[1] for t in m.t]); k = 5.15 / np.linalg.norm((P - c) * A(1, 0, 1), axis=1).max(); m.turn(0, k=k, about=(0, 0, 5))
 
@@ -201,7 +209,7 @@ def desert_s(m):
     N = 24; R = (6.0, 5.4, 4.5, 3.6, 2.8, 2.05, 1.4); Z = (0, .74, .5, .66, .42, .5, .22); tw = (0, .06, .42, .9, 1.45, 2.1, 2.9); M = len(R)     # четыре гряды винтом сбегают к тёмной дыре
     G = [[A(R[i] * (1 + (0, .035, 0, -.03)[j % 4]) * math.cos(TAU * j / N + tw[i]), R[i] * (1 + (0, .035, 0, -.03)[j % 4]) * math.sin(TAU * j / N + tw[i]), Z[i] + (0 if i == 0 else (.05, -.02, -.2, -.02)[j % 4] * (1 if i < 6 else .4))) for j in range(N)] for i in range(M)]
     for i in range(M - 1):
-        for j in range(N): k = (j + 1) % N; c = ('SandD', 'SandD', 'TerraM', 'TerraM')[j % 4] if i == 0 else ('Sand', 'SandM', 'TerraD', 'TerraM')[j % 4] if i < 4 else ('SandM', 'SandD', 'Ink', 'TerraD')[j % 4]; quad(m, c, G[i][j], G[i][k], G[i + 1][k], G[i + 1][j], (0, 0, 1), 'swirl')
+        for j in range(N): k = (j + 1) % N; c = ('SandD', 'SandD', 'TerraM', 'TerraM')[j % 4] if i == 0 else ('Sand', 'SandM', 'TerraD', 'TerraM')[j % 4] if i < 4 else ('SandM', 'SandD', 'Ink', 'TerraD')[j % 4]; m.t += [[c, np.array(P), [{'Body': 1.0}] * 3, 'swirl'] for P in ((G[i][j], G[i][k], G[i + 1][k]), (G[i][j], G[i + 1][k], G[i + 1][j]))]     # гребни нависают, поэтому лицо грани по обходу, а не "вверх"
     for j in range(N): tri(m, 'Ink', (A(0, 0, .06), G[-1][j], G[-1][(j + 1) % N]), (0, 0, 1), 'swirl')
     ground(m)
 

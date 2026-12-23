@@ -616,7 +616,7 @@ function Alive.fell(model: Model, side: number, forward: Vector3, slow: boolean?
 		end
 	end
 	local size = model:GetExtentsSize()
-	if string.find(model.Name, "_side$") or size.Y > 9 and size.Y < 0.9 * math.max(size.X, size.Z) then
+	if string.find(model.Name, "_side2?$") or size.Y > 9 and size.Y < 0.9 * math.max(size.X, size.Z) then
 		-- Вал снизу пустой, а арка или валун шире своей высоты на боку похожи на ком: такое рассыпается глыбами.
 		Alive.chips(model.WorldPivot, forward * 0.8, 12, 9)
 		model:Destroy()

@@ -75,7 +75,7 @@ local function build(index: number, chunk: Chunk)
 			hole = hole or (mid > g[1] and mid < g[2])
 		end
 		local even = i % 2 == 0
-		-- Плитки лежат внахлёст: каждая вторая чуть ниже, иначе стык мерцает.
+		-- Плитки лежат внахлёст: каждая вторая чуть ниже, а бортик ещё и чуть дальше от дороги, иначе стык мерцает.
 		local dip = if even then 0 else -0.05
 		if not hole then
 			local road = Make.part(Vector3.new(HALF * 2 + 2, 5, SEG + 1.4), at * CFrame.new(0, -2.5 + dip, 0), if even then z.ground else dark, folder)
@@ -85,7 +85,7 @@ local function build(index: number, chunk: Chunk)
 				Make.part(Vector3.new(0.9, 0.2, 9), at * CFrame.new(lane * HALF / 3, 0, 0), z.ground:Lerp(z.edge, 0.35), folder).CastShadow = false
 			end
 			for side = -1, 1, 2 do
-				Make.part(Vector3.new(3.4, 4.4, SEG + 1.2), at * CFrame.new(side * (HALF + 2.2), -0.8 + dip, 0), if even then z.edge else Color3.new(1, 1, 1), folder)
+				Make.part(Vector3.new(3.4, 4.4, SEG + 1.2), at * CFrame.new(side * (HALF + 2.2 - dip), -0.8 + dip, 0), if even then z.edge else Color3.new(1, 1, 1), folder)
 			end
 		end
 		for side = -1, 1, 2 do
@@ -97,8 +97,20 @@ local function build(index: number, chunk: Chunk)
 		local mid = from + (i + 0.5) * SEG
 		breathe()
 		for side = -1, 1, 2 do
-			local wall = Rig.static(z.id .. "_side", nil, Path.frame(mid, side * (HALF + 9.5), -2.4) * CFrame.Angles(0, if side < 0 then 0 else math.pi, 0), nil, folder)
-			table.insert(chunk.props, { model = wall, d = mid, x = side * (HALF + 9.5), wall = true })
+			-- Секция лежит от стыка до стыка и тянется под их расстояние: поставленная по одной середине, на поворотах она расходилась с соседней на целый stud.
+			local x = side * (HALF + 9.5)
+			local a, b = Path.frame(mid - SEG / 2, x, -2.4).Position, Path.frame(mid + SEG / 2, x, -2.4).Position
+			local at = CFrame.lookAt((a + b) / 2, b)
+			local long = ((b - a).Magnitude + 0.6) / 20.6
+			-- Два вида вперемешку, торцы у них одинаковые: с одним вал повторялся, как обои.
+			local wall = Rig.static(z.id .. (if rand() < 0.5 then "_side" else "_side2"), nil, at * CFrame.Angles(0, if side < 0 then 0 else math.pi, 0), nil, folder)
+			for _, part in wall:GetChildren() do
+				if part:IsA("BasePart") then
+					part.Size *= Vector3.new(1, 1, long)
+					part.CFrame += at.LookVector * (part.Position - at.Position):Dot(at.LookVector) * (long - 1)
+				end
+			end
+			table.insert(chunk.props, { model = wall, d = mid, x = x, wall = true })
 		end
 	end
 	-- Декор: у дороги крупное и мелочь, вдали то же самое вдвое больше.

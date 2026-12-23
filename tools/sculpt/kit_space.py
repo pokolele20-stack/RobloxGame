@@ -1,12 +1,13 @@
 """Мир «космос»: 12 предметов одного набора. Замысел: ночь без воздуха, всё парит и светится само. Земля тёмно-синяя, небо почти чёрное, поэтому камень светлый, сиреневый, с пылью сверху, а месяц, кость и обшивка кремовые: их видно за сто шагов.
 Правило цвета: голубой и розовый свет это декор, тёплый жёлтый с оранжевым это опасность (o1, o2, r, s).
-a три парящие скалы одна над другой, наверху корона кристаллов, вокруг кольцо света; b антенна-цветок: тарелка с лепестками, солнечные листья, тычинка-маячок; c метеорит в кратере: кора треснула, внутри холодный свет, из темени растут кристаллы;
-side гряда астероидов с друзами; bit1 друза; bit2 упавшая звезда; o1 обломок мирной станции: модуль с иллюминаторами, полосатый пояс, погнутая солнечная панель; o2 кристалл в золотой оправе с когтями; r луна: светлая и тёмная половины, между ними горящий шов;
+a три парящие скалы одна над другой, наверху корона кристаллов, вокруг ходит наклонное кольцо света (`Spin`); b антенна-цветок: тарелка с лепестками, солнечные листья, тычинка-маячок; c метеорит в кратере: кора треснула, внутри холодный свет, из темени растут кристаллы;
+side пухлые лунные холмы с кратерами и друзами; bit1 друза; bit2 пухлая упавшая звезда в кратере; o1 обломок мирной станции: модуль с иллюминаторами, полосатый пояс, погнутая солнечная панель; o2 кристалл в золотой оправе с когтями; r луна: светлая и тёмная половины, между ними горящий шов;
 s метеорит с хвостом огня вверх; gate месяц лёг рогами на обочины: арка из луны, вокруг неё кольцо, под ней звёзды на нитках; big скелет небесного кита, в его рёбрах вместо сердца планета с кольцом.
 Ворота и кита игрок видит со стороны +Y: главные виды там."""
 import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from props import *
 from scipy.spatial import SphericalVoronoi
+from mathutils.bvhtree import BVHTree
 
 K = Kit('space', {'Rock': '#8F84E0', 'RockL': '#CFC4FF', 'RockD': '#54469C', 'Dust': '#F3EEFF', 'Moon': '#FFE3A3', 'MoonL': '#FFF8E0', 'MoonD': '#E9A867', 'MoonS': '#8C5FB8', 'Hull': '#F4F1FF', 'Hull2': '#B7BBEA', 'Steel': '#5E66B0', 'Navy': '#23245C',
     'Cry': '#3FC4FF', 'CryL': '#BDF3FF', 'CryD': '#2C68E0', 'Pink': '#FF63CF', 'PinkL': '#FFC2F0', 'PinkD': '#A534C4', 'Gold': '#FFC23A', 'GoldD': '#D97F24', 'Fire': '#FF7A28', 'FireD': '#C93A3F', 'Peach': '#FFB18C', 'Coral': '#FF7088', 'Plum': '#8E3FB0',
@@ -88,10 +89,12 @@ def gem(m, at, d, l, w, cols=CY, sides=6, neck=.66, spin=.3, tip=None):
     d = unit(A(*d)); x = unit(np.cross(d, A(.3, 1, .2))); u = np.cross(d, x); o = A(*at); ring = lambda t, k: [o + d * l * (t + .05 * math.cos(2.1 * j)) + (x * math.cos(2 * math.pi * j / sides + spin) + u * math.sin(2 * math.pi * j / sides + spin)) * w * k for j in range(sides)]
     shape(m, [ring(-.08, .72), ring(neck, 1.0), [o + d * l + x * w * .2]], lambda i, j, c, q: cols[3] if i and j % 3 == 0 else cols[1] if i and j % 3 == 1 else cols[1] if q[2] > .55 else (cols[0], cols[2], cols[0], cols[1])[j % 4] if i == 0 else cols[0], 'gem', ends=(False, False))
 
-def crater(m, p, n, r, cols=('MoonL', 'MoonD', 'MoonS'), sides=7, h=.24):
-    """Кратер: вал, внутренний скат, дно."""
-    n = unit(A(*n)); x = unit(np.cross(n, A(.3, .2, 1) if abs(n[2]) < .9 else A(1, 0, 0))); y = np.cross(n, x); ring = lambda k, z: [A(*p) + (x * math.cos(2 * math.pi * j / sides) + y * math.sin(2 * math.pi * j / sides)) * r * k + n * r * z for j in range(sides)]
-    shape(m, [ring(1.2, -h * .9), ring(.88, h), ring(.6, h * .2), [A(*p) + n * r * h * .2]], lambda i, j, c, q: cols[i], 'crater', ends=(False, False))
+def crater(m, p, n, r, cols=('MoonL', 'MoonD', 'MoonS'), sides=7, h=.24, wide=1.2, wob=0.0, seed=1, hill=None):
+    """Кратер: вал, внутренний скат, дно. wide подошва вала, wob неровность края: ровный шестигранник читался гайкой. hill (BVHTree): кольца ложатся на склон, иначе кратер торчит из него ведром."""
+    e = 1 + wob * np.random.default_rng(seed).uniform(-1, 1, (sides, 2))
+    n = unit(A(*n)); x = unit(np.cross(n, A(.3, .2, 1) if abs(n[2]) < .9 else A(1, 0, 0))); y = np.cross(n, x); ring = lambda k, z: [A(*p) + (x * math.cos(2 * math.pi * j / sides) + y * math.sin(2 * math.pi * j / sides)) * r * k * e[j, 0] + n * r * z * e[j, 1] for j in range(sides)]
+    lie = lambda R, z: [A(*hill.ray_cast(q + n * 9, -n)[0]) + n * r * z * e[j % sides, 1] for j, q in enumerate(R)]; G = [lie(ring(wide, 0), -.05), lie(ring(.9, 0), h), lie(ring(.62, 0), .1), lie([A(*p)], .12)] if hill else [ring(wide, -h * .9), ring(.88, h), ring(.6, h * .2), [A(*p) + n * r * h * .2]]
+    shape(m, G, lambda i, j, c, q: cols[i], 'crater', ends=(False, False))
 
 def hoop(m, at, R, r, rot, col, n=20, sides=3, sy=1.0, arc=(0, 360)):
     """Обруч: тонкое кольцо."""
@@ -132,18 +135,18 @@ def fit(m, x=None, y=None, z=None):
     for t in m.t: t[1] = t[1] * k
 
 # ---------- декор ----------
-@K.prop
+@K.prop(nodes={'Spin': (.6, .2, 14.5)})
 def space_a(m):
     boulder(m, (0, 0, 1.2), (5.8, 5.2, 3.4), 3, 18, flat=-.4, dust='Dust'); boulder(m, (4.4, -3.0, .4), (2.6, 2.3, 1.9), 5, 12, flat=-.3); boulder(m, (-4.4, 2.4, .3), (2.2, 2.4, 1.5), 7, 12, flat=-.3)
     island(m, (1.4, 0, 11.0), 6.0, 1.1, 6.2, 2, 10, lean=(-.8, .3)); island(m, (-1.2, .4, 18.0), 4.3, .8, 4.8, 4, 9, lean=(.7, 0))
     for d, l, w, x, y, c in (((.08, 0, 1), 8.0, 1.75, -1.2, .4, 0), ((.8, .25, 1), 5.4, 1.2, .3, .6, 1), ((-.85, -.1, 1), 5.6, 1.25, -2.6, .2, 0), ((-.1, -.9, 1), 4.6, 1.1, -1.0, -1.1, 1), ((-.2, .9, 1), 4.2, 1.0, -1.4, 1.8, 1)): gem(m, (x, y, 18.4), d, l, w, PK if c else CY)
-    for x, y, z, d, l, w, c in ((4.2, 1.2, 11.6, (.7, .3, 1), 4.8, 1.15, 1), (5.0, -.8, 11.2, (1, -.4, .5), 3.6, .95, 0), (-2.6, -2.4, 1.8, (-.6, -.5, 1), 5.0, 1.2, 1), (-1.4, -3.6, 1.4, (-.2, -1, .8), 3.4, .95, 0), (-3.6, -.6, 11.2, (-.8, -.2, 1), 3.6, .9, 1)): gem(m, (x, y, z), d, l, w, PK if c else CY)
+    for x, y, z, d, l, w, c in ((4.2, 1.2, 11.6, (.7, .3, 1), 4.8, 1.15, 1), (5.0, -.8, 11.0, (1, -.4, .5), 2.3, .95, 0), (-2.6, -2.4, 1.8, (-.6, -.5, 1), 5.0, 1.2, 1), (-1.4, -3.6, 1.4, (-.2, -1, .8), 3.4, .95, 0), (-3.6, -.6, 11.2, (-.8, -.2, 1), 3.6, .9, 1)): gem(m, (x, y, z), d, l, w, PK if c else CY)
     gem(m, (1.2, .2, 6.4), (-.15, .1, -1), 3.4, 1.0); gem(m, (-.8, .4, 14.4), (.15, 0, -1), 3.0, .9, PK)
-    hoop(m, (.6, .2, 13.6), 7.9, .5, (14, -16, 0), 'Glow', 20, 3)
-    for x, y, z, r, s in ((-6.0, .8, 8.6, 1.5, 7), (6.8, 2.0, 17.2, 1.25, 8), (-5.2, -2.0, 16.4, 1.0, 9)): boulder(m, (x, y, z), (r, r * .9, r * 1.1), s, 10)
+    n0 = len(m.t); hoop(m, (.6, .2, 14.5), 7.9, .5, (14, -16, 0), 'Glow', 20, 3); m.on(n0, 'Spin')
+    for x, y, z, r, s in ((-6.0, .8, 7.9, 1.5, 7), (6.8, 2.0, 19.6, 1.25, 8), (-6.0, -2.2, 19.2, 1.0, 9)): boulder(m, (x, y, z), (r, r * .9, r * 1.1), s, 10)
     ground(m)
 
-@K.prop
+@K.prop(nodes={'Sway': (0, -.6, 9.2)})
 def space_b(m):
     boulder(m, (0, 0, .3), (4.4, 4.0, 2.0), 2, 16, flat=-.2, dust='Dust')
     rope(m, [(0, .6, 1), (.2, 1.5, 4.2), (0, .8, 7.2), (0, -.6, 9.2)], [1.5, .95, .85, 1.2], lambda i, j, c, n: 'Glow' if i in (2, 5) else 'Hull' if n[2] > -.2 else 'Hull2', 7, 7, group='stem')
@@ -152,7 +155,7 @@ def space_b(m):
     for i in range(10): a = 2 * math.pi * i / 10; k = i % 2; petal(m, A(math.cos(a), math.sin(a), 0) * 3.2 - A(0, 0, .35 * k), (math.cos(a), math.sin(a), .1 + .1 * k), (0, 0, 1), 4.3 - .5 * k, 1.75, ('PinkL', 'Pink') if k else ('Pink', 'PinkL'))
     shape(m, [[A(0, 0, -1.7)], ring(2.5, -1.2), ring(4.0, .3), ring(3.7, .55), ring(1.7, -.45, .5), [A(0, 0, -.6)]], lambda i, j, c, q: ('Hull2', 'Hull' if j % 3 else 'Cry', 'Gold', 'Hull', 'Hull2')[i], 'dish')
     for i in range(3): a = 2 * math.pi * i / 3; rope(m, [(2.9 * math.cos(a), 2.9 * math.sin(a), .2), (.3 * math.cos(a), .3 * math.sin(a), 3.4)], .24, 'Steel', 1, 3)
-    ball(m, (0, 0, 3.7), 1.15, ['GlowPink'], 6, 4); m.turn(n0, (52, 0, 0), (0, -.9, 9.9))
+    ball(m, (0, 0, 3.7), 1.15, ['GlowPink'], 6, 4); m.turn(n0, (52, 0, 0), (0, -.9, 9.9)); m.on(n0)
     for s, z, y, tl in ((1, 6.2, 1.3, -28), (-1, 4.6, 1.4, 22)):
         n0 = len(m.t); m.beam((0, 0, 0), (1.6, 0, 0), .5, .5, 'Steel', bevel=0); m.box((3.9, 0, 0), (5.0, 3.0, .5), 'Gold', bevel=0)
         for x in (2.35, 3.9, 5.45): m.box((x, 0, 0), (1.25, 2.4, .72), 'Cry' if x != 3.9 else 'CryD', bevel=0)
@@ -168,17 +171,20 @@ def space_c(m):
     for a, r, s in ((40, 6.6, 1.4), (165, 6.8, 1.2), (285, 6.6, 1.3)): boulder(m, (r * math.cos(math.radians(a)), r * math.sin(math.radians(a)), .5), (s, s, s * .9), 6, 10, flat=-.5, dust='Dust')
     ground(m)
 
-@K.prop
-def space_side(m):
-    """Гряда астероидов. Подсыпка с периодом ровно 20,6, торцы одинаковы; глыбы и друзы лежат внутри секции."""
-    L, w = 10.3, 2 * math.pi / 20.6; X = (-4.5, -2.6, .2, 2.7, 4.5); Z = (0, 2.0, 3.1, 1.9, 0); G = [[A(x + (.4 * math.sin(w * y + 2 * x) if 0 < i < 4 else 0), y, z * (1 + .2 * math.cos(w * y + .7 * i))) for i, (x, z) in enumerate(zip(X, Z))] for y in np.linspace(-L, L, 6)]
-    for k, (a, b) in enumerate(zip(G, G[1:])):
-        for i in range(4):
-            q = ((a[i], a[i + 1], b[i + 1]), (a[i], b[i + 1], b[i])) if (i + k) % 2 else ((a[i], a[i + 1], b[i]), (a[i + 1], b[i + 1], b[i]))
-            for P in q: P = np.array(P); m.t.append(['RockD' if i in (0, 3) else 'Rock', P if np.cross(P[1] - P[0], P[2] - P[0])[2] > 0 else P[[0, 2, 1]], [{'Body': 1.0}] * 3, 'mound'])
-    for x, y, z, r, s in ((-.7, -6.8, 2.7, 2.5, 3), (1.0, -1.9, 2.8, 2.9, 5), (-1.1, 3.0, 2.6, 2.4, 7), (.6, 7.4, 2.9, 2.5, 8)): boulder(m, (x, y, z), (r, r * 1.05, r * .95), s, 12, dust='Dust')
-    for x, y, d, l, wd, c in ((-1.9, -2.9, (-.5, .1, 1), 4.6, 1.05, 0), (-2.4, -1.0, (-.6, .5, .8), 3.0, .8, 1), (-2.5, -4.6, (-.6, -.4, .9), 2.6, .75, 1), (1.9, 4.9, (.5, 0, 1), 4.0, 1.0, 1), (2.4, 3.4, (.6, -.3, .7), 2.6, .75, 0), (-1.8, 6.2, (-.6, .2, 1), 3.4, .85, 0)): gem(m, (x, y, 1.8), d, l, wd, PK if c else CY, 5)
+def hills(m, B, k, pits, rock, gems):
+    """Лунная гряда: пухлые холмы, в них пологие кратеры pits (место, нормаль, радиус), лежит астероид rock (место, полуоси), растут друзы gems. Концы одинаковы, стык в складке."""
+    m.bank(B, [(-4.5, 0), (-4.2, 1.8), (-2.4, 3.6), (.8, 4.0), (4.5, 0)], k, ['RockD', 'Rock', 'RockL', 'Rock'], .7, .3)
+    hill = BVHTree.FromPolygons(np.concatenate([t[1] for t in m.t]).tolist(), [(i, i + 1, i + 2) for i in range(0, 3 * len(m.t), 3)])
+    for i, (p, n, r) in enumerate(pits): crater(m, p, n, r, ('RockL', 'Rock', 'RockD'), 9, .26, 1.35, .14, i + 2, hill)
+    boulder(m, *rock, 3, 12, dust='Dust')
+    for x, y, d, l, wd, c in gems: gem(m, (x, y, 1.4), d, l, wd, PK if c else CY, 5)
     ground(m)
+
+@K.prop
+def space_side(m): hills(m, (-10.3, -1.6, 10.3), (1.0, 1.12), (((-2.9, 6.2, 3.5), (-.62, .05, .8), 2.3), ((-3.2, -7.2, 3.0), (-.7, -.1, .7), 1.5)), ((-.9, -4.6, 3.6), (2.2, 2.3, 2.1)), ((-2.2, -1.9, (-.3, .1, 1), 5.4, 1.2, 0), (-2.7, -.2, (-.4, .5, .8), 3.6, .9, 1), (-2.7, -3.4, (-.4, -.4, .9), 3.0, .8, 1), (-1.6, 2.6, (-.4, 0, 1), 4.6, 1.0, 1)))
+
+@K.prop
+def space_side2(m): hills(m, (-10.3, 3.0, 10.3), (1.14, .94), (((-2.0, -3.6, 4.0), (-.55, 0, .85), 2.4), ((-3.0, 6.8, 2.9), (-.7, 0, .7), 1.5)), ((.4, 1.4, 3.4), (1.7, 1.9, 1.8)), ((-2.4, 3.2, (-.3, -.1, 1), 4.8, 1.1, 1), (-2.8, 1.6, (-.4, -.4, .8), 3.2, .85, 0), (.6, -8.4, (.1, -.1, 1), 4.6, 1.0, 0)))
 
 @K.prop
 def space_bit1(m):
@@ -187,9 +193,10 @@ def space_bit1(m):
 
 @K.prop
 def space_bit2(m):
-    star(m, (0, 0, 1.35), 2.0, .8, 'PinkL', (-26, 16, 0), .54); star(m, (0, 0, 1.35), 1.15, .98, 'GlowPink', (-26, 16, 0), .54)
-    for x, y, r, s in ((-1.5, .8, .8, 5), (1.4, .9, .65, 6), (.4, -1.3, .6, 7)): boulder(m, (x, y, .15), (r, r, r * .8), s, 9, flat=-.2, dust='Dust')
-    ground(m); fit(m, z=3)
+    """Упавшая звезда: пухлая, со светящейся серединой, торчит из своего кратера."""
+    crater(m, (0, 0, .28), (0, 0, 1), 1.5, ('Rock', 'RockL', 'RockD'), 9, .24, 1.3, .16, 4); n0 = len(m.t)
+    for s in (1, -1): m.net([[A(r * (1 if j % 2 else .6) * math.sin(math.pi * j / 5 * s), -s * y, r * (1 if j % 2 else .6) * math.cos(math.pi * j / 5)) for j in range(10)] for r, y in ((1.75, 0), (1.05, .55), *([(.5, .64)] if s > 0 else []), (0, .68))], ['Pink', 'PinkL', 'GlowPink'], 'round', loop=True)
+    m.turn(n0, (-14, 14, 20), (0, 0, 1.45)); ground(m); fit(m, z=3)
 
 # ---------- препятствия ----------
 @K.prop
@@ -225,7 +232,7 @@ def space_r(m):
     """Расколотая луна: светлая и тёмная половины, между ними по кругу горящая трещина ровной ширины. Ось качения Y."""
     n = 18; O = A(0, 0, 5); ring = lambda la, zig, s=0: [O + 5 * A(math.cos(t) * math.cos(b), math.sin(t) * math.cos(b), math.sin(b)) for j in range(n) for t, b in [(2 * math.pi * (j + s) / n, math.radians(la + zig * (1 if j % 2 else -1) + zig * .7 * math.sin(j * 2.1)))]]
     dent = lambda R, k: [O + (p - O) * k for p in R]
-    shape(m, [[O - A(0, 0, 5)], ring(-62, 0, .5), ring(-34, 2), ring(-8.5, 5), dent(ring(-6, 5), .93), dent(ring(6, 5), .93), ring(8.5, 5), ring(34, 2), ring(62, 0, .5), [O + A(0, 0, 5)]], lambda i, j, c, q: ('Plum', 'MoonS', 'MoonS', 'Fire', 'GlowWarm', 'Fire', 'Moon', 'Moon', 'MoonL')[i], 'ball')
+    shape(m, [[O - A(0, 0, 5)], ring(-62, 0, .5), ring(-34, 2), ring(-8.5, 5), dent(ring(-6, 5), .93), dent(ring(6, 5), .93), ring(8.5, 5), ring(34, 2), ring(62, 0, .5), [O + A(0, 0, 5)]], lambda i, j, c, q: ('Plum', 'MoonS', 'MoonS', 'Fire', 'GlowWarm', 'Fire', 'Moon', 'Moon', 'MoonL')[i], 'round')
     for th, y, r, g in ((60, .12, 1.9, 1), (113, -.45, 1.45, 0), (84, .72, 1.3, 0), (143, .4, 1.25, 0), (40, -.6, 1.15, 0), (240, -.12, 1.85, 1), (293, .45, 1.5, 0), (228, .68, 1.2, 0), (300, -.55, 1.3, 0)):
         t = math.radians(th); k = math.sqrt(1 - y * y); v = A(math.cos(t) * k, y, math.sin(t) * k); crater(m, O + v * 4.72, v, r, ('MoonL', 'MoonD', 'GlowWarm' if g else 'Peach') if th < 180 else ('Rock', 'RockD', 'GlowWarm' if g else 'Navy'), 7, .16)
     k = 5.08 / max(np.linalg.norm((t[1] - O) * A(1, 0, 1), axis=1).max() for t in m.t)

@@ -2,7 +2,7 @@
  "id": "kit_eggs",
  "kit": true,
  "assetId": 122042183395788,
- "mark": "d5cf67fb24eb",
+ "mark": "272377d1be44",
  "slots": {
   "Snow": "#F6FBFF",
   "Pale": "#CBE4FF",
@@ -335,8 +335,8 @@
   },
   "tuft": {
    "size": [
-    3.41,
-    3.92,
+    3.06,
+    3.8,
     2.96
    ],
    "nodes": {
@@ -346,7 +346,7 @@
      0.0
     ]
    },
-   "tris": 540
+   "tris": 519
   },
   "magnet": {
    "size": [

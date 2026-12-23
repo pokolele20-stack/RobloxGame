@@ -187,10 +187,10 @@ def sled_yeti(m):
     m.seat = (0, .1, 5.4)
 
 def plume(m, at, d, n, l, w, colors, bend=.12, nu=4, bone='Body', mirror=False, t=.2, ridge=.22):
-    """Перо-льдина: плоский клин с ребром посередине. d куда растёт, n куда смотрит лицо, bend загиб кончика от лица, colors от корня к кончику."""
+    """Перо-льдина: плоский клин с ребром посередине. d куда растёт, n куда смотрит лицо, bend загиб кончика от лица, colors от корня к кончику. На самом кончике ребра нет: с ним узкие грани выворачивались и сзади саней зияли дырки."""
     d = unit(A(*d)); n = unit(A(*n) - d * (A(*n) @ d)); x = np.cross(d, n); G = []
     for i in range(nu + 1):
-        s = i / nu; k = w * (.5 + .5 * math.sin(math.pi / 2 * min(1, s / .55))) * (1 if s < .6 else math.sqrt(max(0, 1 - ((s - .6) / .4) ** 2)) + .02); c = A(*at) + d * l * s - n * bend * l * s * s; G.append([c - x * k, c + n * ridge * w * (1 - s * .5) + d * .04 * l, c + x * k])
+        s = i / nu; k = w * (.5 + .5 * math.sin(math.pi / 2 * min(1, s / .55))) * (1 if s < .6 else math.sqrt(max(0, 1 - ((s - .6) / .4) ** 2)) + .02); c = A(*at) + d * l * s - n * bend * l * s * s; G.append([c - x * k, c + n * ridge * w * (1 - s * .5) * (i < nu) + d * .04 * l, c + x * k])
     slab(m, G, lambda i, j: t * (1 - .7 * i / nu), lambda i, j, q: colors[min(len(colors) - 1, int(i / nu * len(colors)))], bone, 'plume', mirror)
 
 @K.prop(nodes={'FlagAurL': (3.0, 1.0, 5.6), 'FlagAurR': (-3.0, 1.0, 5.6), 'SpinStar': (0, 5.9, 9.4), 'FlagTail': (0, 4.6, 4.4)})

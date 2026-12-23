@@ -633,7 +633,9 @@ def record(m, gold):
         a, b = f(i / n, 1), f((i + 1) / n, 1); t = (a + b) / 2 - A(0, 0, 1.0)
         for y in (-1, 1): face(m, trim if not gold else 'Ruby', [p + A(0, .02 * y, 0) for p in (a, b, t)], A(0, y, 0), 'flag', 'Flag')
     c = f(.5, .5); N = lambda y: unit(A(-.55 * 4.2 * math.cos(2.1) * .65 / 4.6, 1, 0)) * y
-    for y in (-1, 1): flat(m, 'Ruby' if gold else 'Snow', [ngon(5, 1.75)] if gold else PAW, c, N(y), .3, k=1 if gold else 1.55, bone='Flag'); flat(m, 'Snow', PAW, c, N(y), .36, k=1.05, bone='Flag') if gold else None
+    for y in (-1, 1):     # нашивка отстоит от складок, поэтому у неё есть изнанка: сбоку она пропадала
+        for s in (1, -1): flat(m, ('Ruby' if gold else 'Snow') if s > 0 else cl[0], [ngon(5, 1.75)] if gold else PAW, c + N(y) * (.28 + .02 * s), N(y) * s, 0, k=1 if gold else 1.55, bone='Flag')
+        if gold: flat(m, 'Snow', PAW, c, N(y), .36, k=1.05, bone='Flag')
     if gold:
         m.lathe([(.5, 0), (.85, .35), (.75, .6)], ['Gold2', 'Gold'], (0, 0, 11.2), sides=5)
         for i in range(5): a = 2 * math.pi * i / 5; cone(m, (.62 * math.cos(a), .62 * math.sin(a), 11.7), (.95 * math.cos(a), .95 * math.sin(a), 12.7), .28, 'Gold', 4)

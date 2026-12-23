@@ -189,7 +189,6 @@ group = lambda *g: lambda p: p.g in g
 # Что и как делить. Препятствия миров (<мир>_o1, o2, r, s) все делятся на осколки, их перечислять не нужно.
 PLAN = {
     'snow_a': lambda m: stack(m, 4, ('Bark', 'FirD')),
-    'snow_b': lambda m: pick(m, [('Sway1', (8.3, -6, 0), near(9, -6, 3.5, 3.6))]),
     'snow_c': lambda m: pick(m, [('Look', (.5, 0, 7.4), lambda p: p.z > 8.6 and abs(p.x) < 3), ('Wing1', (2.4, 0, 6.6), lambda p: p.x > 3 and p.z > 5), ('Wing2', (-2, 0, 6.6), lambda p: p.x < -2.5 and 3 < p.z < 8 and p.vol < 40)]),
     'snow_bit2': lambda m: fan(m, 1, ('Snow',)),
     'snow_gate': lambda m: pick(m, [('Look', (0, 0, 34.5), lambda p: p.z > 36.5 and abs(p.x) < 9.6)]),
@@ -197,7 +196,7 @@ PLAN = {
     'pine_a': lambda m: crown(m, 5, ('Bark', 'BarkL', 'BarkD', 'Rock')),
     'pine_b': lambda m: fan(m, 8, ('Moss',), heads=('stem', 'curl')),
     'pine_c': lambda m: fan(m, 4, ('RockD', 'Moss')),
-    'pine_side': lambda m: fan(m, 3, ('bank', 'rock')), 'pine_bit1': lambda m: fan(m, 2), 'pine_bit2': lambda m: fan(m, 2, ('PineL', 'Lime')),
+    'pine_side': lambda m: fan(m, 3, ('Moss', 'Rock', 'hard', 'disc')), 'pine_bit1': lambda m: fan(m, 2), 'pine_bit2': lambda m: fan(m, 2, ('PineL', 'Lime')),
     'pine_gate': lambda m: pick(m, [('Look', (0, 0, 31), group('stag', 'antler', 'ruff', 'eyes', 'gem'))]
         + [(f'Sway{i + 1}', (x, 0, 33), lambda p, x=x: p.g.startswith('leaf') and abs(p.x - x) < 5.2) for i, x in enumerate((36.5, 26, -26, -36.5))]
         + [(f'Lamp{i + 1}', None, lambda p, x=x: abs(p.x - x) < 2.6 and abs(p.y) < 1.4 and 23 < p.z < 33.6 and max(p.s) < 7) for i, x in enumerate((28, 16, -16, -28))]),
@@ -206,7 +205,7 @@ PLAN = {
     'desert_a': lambda m: crown(m, 7, ('TrunkD', 'Sand'), loose=((3.2, 0, 23), 3.2)),
     'desert_b': lambda m: crown(m, 3, ('Sand', 'TerraD')),
     'desert_c': lambda m: pick(m, [('Ear1', (3.2, .8, 7), near(4, 1, 8, 1.6)), ('Ear2', (-1.6, .8, 8.6), near(-2, 1, 10, 1.6))]),
-    'desert_side': lambda m: pick(m, [('Sway1', (-4, -5, 0), near(-4, -5, 3, 1.7))]), 'desert_bit1': lambda m: fan(m, 2, ('TerraL',)),
+    'desert_side': lambda m: fan(m, 1, ('TerraM', 'Terra', 'hard')), 'desert_bit1': lambda m: fan(m, 2, ('TerraL',)),
     'desert_gate': lambda m: pick(m, [('Rock1', (0, 0, 30), lambda p: abs(p.x) < 10 and p.z > 33 and p.g in ('sun', 'hard', 'sign'))]
         + [(f'Ear{i + 1}', (x, y, 35), lambda p, x=x, y=y: p.g == 'ear' and p.x * x > 0 and p.y * y > 0) for i, (x, y) in enumerate(((38, 3), (38, -3), (-38, 3), (-38, -3)))]),
     'desert_big': lambda m: pick(m, [('Rock1', (0, 0, 125), lambda p: p.z > 119 and p.g in ('sun', 'sign'))]),
@@ -221,7 +220,7 @@ PLAN = {
         + [(f'Float{i + 1}', 'mid', near(*q, 4)) for i, q in enumerate(((27, 6, 112), (3, -25, 112), (-26, 3, 117)))]),
     'shroom_a': lambda m: crown(m, 3, ('Stem', 'Stem2'), heads=('cap',)), 'shroom_b': lambda m: crown(m, 5, ('Root', 'Stem2', 'Stem'), heads=('cap',)),
     'shroom_c': lambda m: fan(m, 6, ('MossD',)), 'shroom_bit1': lambda m: fan(m, 3), 'shroom_bit2': lambda m: fan(m, 2),
-    'shroom_side': lambda m: crown(m, 2, ('Root', 'MossD'), heads=('cap',)),
+    'shroom_side': lambda m: fan(m, 3, ('MossD', 'RootL', 'MossL'), heads=('gill',)),
     'shroom_gate': lambda m: pick(m, [('Sway3', (-4, 0, 31), lambda p: math.hypot(p.x + 4, p.y) < 9 and p.g in ('orb', 'leaf')), ('Sway1', (19, 0, 30), lambda p: p.x > 3 and p.z > 24 and p.g in ('cap', 'gill', 'wart', 'bead')),
         ('Sway2', (-22, 0, 27), lambda p: p.x < -12 and p.z > 24 and p.g in ('cap', 'gill', 'wart', 'bead'))]),
     'space_a': drift, 'space_b': lambda m: crown(m, 1, ('stem', 'Gold', 'hard'), heads=('dish',)), 'space_c': drift,
@@ -250,8 +249,11 @@ PLAN = {
 CORE = {'pine_o1': 'Wood2', 'pine_r': 'Wood', 'candy_r': 'Cream', 'crystal_r': 'PinkL', 'crystal_s': 'PinkL', 'shroom_o1': 'Spot', 'shroom_r': 'Spot', 'shroom_s': 'Spot', 'lava_s': 'GlowRed', 'snow_s': 'Ice2', 'snow_r': 'Ice2', 'space_r': 'Rock'}     # цвет сердцевины на срезе
 
 def split(m):
-    """Точка входа для export.py."""
-    if m.id in PLAN: PLAN[m.id](m)
+    """Точка входа для export.py. Один общий узел Sway или Spin из файла набора сначала возвращается в Body: здесь крона делится мельче."""
+    for t in m.t:
+        if next(iter(t[2][0])) in ('Sway', 'Spin'): t[2] = [{'Body': 1.0}] * 3
+    plan = PLAN.get(m.id) or PLAN.get(m.id.removesuffix('2'))     # второй вид вала делится так же, как первый
+    if plan: plan(m)
     elif m.id.startswith('egg_'): lid(m)
     elif m.id[-3:] in ('_o1', '_o2') or m.id[-2:] in ('_r', '_s'): shards(m)
     live = {next(iter(t[2][0])) for t in m.t}; m.bones = {n: b for n, b in m.bones.items() if n == 'Body' or n in live}     # прежний узел, который разобрали на части, не остаётся пустым

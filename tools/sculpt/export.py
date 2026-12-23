@@ -6,6 +6,7 @@ import sys, os, json, math, pathlib
 here = pathlib.Path(__file__).resolve().parent; root = here.parents[1]; sys.path.insert(0, str(here))
 import lib, feet, bpy, numpy as np
 from split import split
+from mathutils import Vector
 out = root / 'out/models'; out.mkdir(parents=True, exist_ok=True)
 
 def export(m, *a, **k):
@@ -49,6 +50,19 @@ def corners(me, cols):
         for l in reversed(t.loops): v = me.vertices[me.loops[l].vertex_index].co; no = me.corner_normals[l].vector; V['p'].append((-v.x, v.z, v.y)); V['n'] += [round(-no.x, 2), round(no.z, 2), round(no.y, 2)]; V['c'].append(slot[t.polygon_index]); V['s'].append(round(shade[l], 2))
     [me.attributes.remove(me.attributes[k]) for k in ('Col', 'Slot', 'Shade')]; return V
 
+def inside(bvh, lo, hi, n=90):
+    """Худший из 16 ракурсов: сколько процентов видимой площади игрок увидел бы дырой, Roblox рисует грань с одной стороны. Выше 1% смотреть глазами."""
+    o, r, worst = (lo + hi) / 2, np.linalg.norm(hi - lo) / 2, (0, 0, 0)
+    for el in (8, 40):
+        for k in range(8):
+            a, e = k * math.pi / 4, math.radians(el); d = np.array([math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), -math.sin(e)]); x = np.cross(d, (0, 0, 1)); x /= np.linalg.norm(x); y = np.cross(x, d); g = np.linspace(-r, r, n); bad = seen = 0
+            for u in g:
+                for v in g:
+                    hit = bvh.ray_cast(o - d * r * 2 + x * u + y * v, d)
+                    if hit[0]: seen += 1; bad += hit[1] @ Vector(d) > 0
+            worst = max(worst, (100 * bad / max(1, seen), k * 45, el))
+    return 'ИЗНАНКА %.1f%% (азимут %d, наклон %d)' % worst
+
 def export_kit(K):
     from mathutils.bvhtree import BVHTree
     names, view, props, keep = list(K.colors), {}, {}, []; assert len(names) <= 32, 'цветов больше 32'; rb = lambda p: [round(float(-p[0]), 3), round(float(p[2]), 3), round(float(p[1]), 3)]
@@ -63,7 +77,7 @@ def export_kit(K):
                 slot = o.name.split('.')[0][len(name) + 1:] or 'Skin'; V = corners(o.data, 32); o.modifiers.clear(); o.parent = None; o.vertex_groups.clear(); o.data.materials.clear(); o.data.materials.append(bpy.data.materials.new('m')); o.name = o.data.name = f'{name}__{node}__{slot}'; keep.append(o)
                 a = np.array(V['p']); l, h = a.min(0), a.max(0); V['p'] = ((a - (l + h) / 2) / np.maximum(h - l, 1e-6)).round(4).ravel().tolist(); view[name][f'{node}__{slot}'] = V
             bpy.data.objects.remove(rig)
-        print(name, 'TRIS', props[name]['tris'], 'SIZE', props[name]['size'])
+        print(name, 'TRIS', props[name]['tris'], 'SIZE', props[name]['size'], inside(bvh, lo, hi))
     f = out / f'{K.id}.fbx'; bpy.ops.export_scene.fbx(filepath=str(f), object_types={'MESH'}, apply_scale_options='FBX_SCALE_ALL', bake_anim=False, axis_forward='-Z', axis_up='Y', mesh_smooth_type='FACE', colors_type='NONE')
     jf = root / f'assets/models/{K.id}.json'; old = json.loads(jf.read_text()) if jf.exists() else {}
     jf.write_text(json.dumps({'id': K.id, 'kit': True, 'assetId': old.get('assetId'), 'mark': old.get('mark'), 'slots': K.colors, 'props': props}, ensure_ascii=False, indent=1)); (out / f'{K.id}.skin.json').write_text(json.dumps(view, separators=(',', ':')))
