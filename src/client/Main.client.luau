@@ -54,6 +54,16 @@ pcall(function()
 end)
 
 local starting = false
+-- Игрок остаётся в лагере: трасса и упряжка фильма убраны, камера снова за ним.
+local function stay(crew: any)
+	if crew then
+		crew:destroy()
+	end
+	RunView.stop()
+	Camp.far(true)
+	local cam = Env.camera()
+	cam.CameraType, cam.FieldOfView = Enum.CameraType.Custom, 70
+end
 -- crew: упряжка из фильма, она же едет дальше.
 local function begin(r: any, crew: any)
 	if r.ok then
@@ -71,14 +81,7 @@ local function begin(r: any, crew: any)
 			RunView.begin(true, r.data.seed, r.data.stats, nil, crew)
 		end
 	else
-		-- Сервер не ответил: игрок остаётся в лагере, камера снова за ним.
-		if crew then
-			crew:destroy()
-		end
-		RunView.stop()
-		Camp.far(true)
-		local cam = Env.camera()
-		cam.CameraType, cam.FieldOfView = Enum.CameraType.Custom, 70
+		stay(crew) -- сервер не ответил
 		Hud.toast(L.t("failed"))
 	end
 end
@@ -95,6 +98,20 @@ local function startRun()
 	starting = false
 end
 Hud.run_ = startRun
+-- Админ пересматривает фильм первого входа: заезда после него нет.
+AdminPanel.film = function()
+	if starting or Hud.training or RunView.active or Film.active or World.indoors then
+		return
+	end
+	Windows.close()
+	Hud.show(false)
+	Film.play(function(): any
+		return {}
+	end, function(_, crew: any)
+		stay(crew)
+		Hud.show(true)
+	end)
+end
 Hud.giveUp = RunView.giveUp
 Hud.train_ = function(uid: string)
 	if starting or Hud.training or RunView.active or Film.active or World.indoors then

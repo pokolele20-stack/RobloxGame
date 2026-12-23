@@ -153,6 +153,7 @@ local TEXT: { [string]: { string } } = {
 	admin_tread = { "Treadmill", "Дорожка" },
 	admin_yeti = { "Wake the Yeti", "Разбудить йети" },
 	admin_track = { "New track", "Новая трасса" },
+	admin_film = { "Watch intro", "Показать фильм" },
 	admin_say = { "Send", "Отправить" },
 	admin_say_hint = { "Message to everyone", "Сообщение всем" },
 	g_nest = { "Open your egg. You get a new pet", "Открой яйцо. Из него вылезет питомец" },

@@ -19,7 +19,7 @@ local Windows = require(script.Parent.Windows)
 local Film = require(script.Parent.Film)
 local Sound = require(script.Parent.Sound)
 
-local AdminPanel = {}
+local AdminPanel = { film = nil :: (() -> ())? } -- film задаёт Main
 local C, V2 = Ui.C, Vector2.new
 local LEFT = Enum.TextXAlignment.Left
 
@@ -160,8 +160,9 @@ local function shelf(): { Row }
 			local id = Eggs.order[i]
 			put(id, Ui.EGG[id] or C.blue, L.name(Eggs.eggs[id]), "item", id, { 1, 10, 100 }, id)
 		end
-		for id, color in { potion_speed = C.blue, potion_coins = C.orange, potion_luck = C.green, treat = C.pink, tuft = C.cyan } do
-			put(id, color, L.item(id), "item", id, { 1, 10, 100 }, id)
+		for _, row in { { "potion_speed", C.blue }, { "potion_coins", C.orange }, { "potion_luck", C.green }, { "treat", C.pink }, { "tuft", C.cyan } } :: { { any } } do
+			local id = row[1]
+			put(id, row[2], L.item(id), "item", id, { 1, 10, 100 }, id)
 		end
 	elseif kind == "sleds" then
 		for _, sled in Balance.sledList do
@@ -174,7 +175,8 @@ local function shelf(): { Row }
 		put("speed", C.blue, L.t("speed"), "speed", "", { 1e4, 1e6, 1e9 }, nil, "bolt")
 		put("rebirths", C.violet, L.t("rebirths"), "rebirths", "", { 1, 5, 10 }, "podium")
 		put("tread", C.leaf, L.t("admin_tread"), "tread", "", { 1, 4, #Balance.treadmills }, "mill_4")
-		for id, icon in { runners = "rush", magnet = "magnet", nitro = "bolt" } do
+		for _, row in { { "runners", "rush" }, { "magnet", "magnet" }, { "nitro", "bolt" } } do
+			local id, icon = row[1], row[2]
 			put(id, C.cyan, L.t("up_" .. id), "up", id, { 0, 5, Balance.upgrades[id].max }, nil, icon)
 		end
 	end
@@ -323,14 +325,20 @@ local function crowd(b: Frame)
 		target = nil
 		return ok
 	end
-	local yeti = Ui.button(b, L.t("admin_yeti"), UDim2.new(0, 0, 1, -72), UDim2.new(0.5, -6, 0, 66), C.violet, function()
+	local yeti = Ui.button(b, L.t("admin_yeti"), UDim2.new(0, 0, 1, -72), UDim2.new(1 / 3, -8, 0, 66), C.violet, function()
 		me("yeti")
-	end, { anchor = V2(0, 1), px = 27, pic = "plank" })
+	end, { anchor = V2(0, 1), px = 23, pic = "plank" })
 	Ui.sticker(yeti.frame, "yeti_king.normal", UDim2.fromOffset(44, 26), UDim2.fromOffset(96, 96)).Rotation = -6
-	local trail = Ui.button(b, L.t("admin_track"), UDim2.new(1, 0, 1, -72), UDim2.new(0.5, -6, 0, 66), C.leaf, function()
+	local trail = Ui.button(b, L.t("admin_track"), UDim2.new(1, 0, 1, -72), UDim2.new(1 / 3, -8, 0, 66), C.leaf, function()
 		me("track")
-	end, { anchor = V2(1, 1), px = 27, pic = "plank" })
+	end, { anchor = V2(1, 1), px = 23, pic = "plank" })
 	Ui.sticker(trail.frame, "sign", UDim2.fromOffset(44, 26), UDim2.fromOffset(92, 92)).Rotation = -5
+	local film = Ui.button(b, L.t("admin_film"), UDim2.new(0.5, 0, 1, -72), UDim2.new(1 / 3, -8, 0, 66), C.blue, function()
+		if AdminPanel.film then
+			AdminPanel.film()
+		end
+	end, { anchor = V2(0.5, 1), px = 23, pic = "plank" })
+	Ui.sticker(film.frame, "egg_snow", UDim2.fromOffset(44, 26), UDim2.fromOffset(92, 92)).Rotation = -5
 	field(b, UDim2.new(0, 2, 1, -58), UDim2.new(1, -206, 0, 54), message, L.t("admin_say_hint"), function(text: string)
 		message = text
 	end)
@@ -351,9 +359,9 @@ end
 
 -- Кого нажали: луч идёт только по персонажам, снег и дома ему не мешают.
 local function hit(at: Vector2): Player?
-	local chars = {}
+	local chars: { Instance } = {}
 	for _, player in Env.players() do
-		table.insert(chars, player.Character)
+		table.insert(chars, player.Character :: Model)
 	end
 	local ray = Env.camera():ScreenPointToRay(at.X, at.Y)
 	local params = RaycastParams.new()

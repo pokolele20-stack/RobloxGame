@@ -2200,7 +2200,11 @@ local function admin()
 	end
 	C.gui.Windows:FindFirstChildWhichIsA("TextBox", true).Text = "Snow party at the gate"
 	tap("админ: объявление", win(L.t("admin_say")), function() return shows("Snow party at the gate", "Pops") end, 4)
-	press(cross())
+	-- Фильм для админа: идёт до конца или до пропуска, потом снова лагерь, заезд не начался.
+	local rode = #asked
+	tap("админ: показать фильм", till(function() return win(L.t("admin_film")) end), function() return Film.active and not Hud.home() end)
+	tap("админ: пропустить фильм", till(function() return find(L.t("skip"), C.gui:FindFirstChild("Film")) end), function() return not Film.active and Hud.home() and not RunView.active end, 10)
+	check("после фильма заезд не начался", #asked == rode, #asked - rode)
 	table.remove(here, table.find(here, friend))
 	Players.PlayerRemoving:Fire(friend)
 	friend.Parent = nil
