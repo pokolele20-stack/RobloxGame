@@ -1,0 +1,109 @@
+{
+ "id": "bo_rowan",
+ "skin": true,
+ "assetId": 123660840239642,
+ "mark": "68aefad43657",
+ "tris": 3504,
+ "size": [
+  9.86,
+  9.42,
+  8.05
+ ],
+ "core": [
+  9.86,
+  9.42,
+  8.05
+ ],
+ "gait": null,
+ "nodes": {
+  "Trunk1": {
+   "pivot": [
+    -5.1,
+    16.7,
+    3.0
+   ]
+  },
+  "Trunk2": {
+   "parent": "Trunk1",
+   "pivot": [
+    -5.5,
+    18.4,
+    3.3
+   ]
+  },
+  "BranchA1": {
+   "parent": "Trunk2",
+   "pivot": [
+    -6.5,
+    19.7,
+    3.8
+   ]
+  },
+  "BranchA2": {
+   "parent": "BranchA1",
+   "pivot": [
+    -8.8,
+    20.9,
+    3.3
+   ]
+  },
+  "BranchB1": {
+   "parent": "Trunk2",
+   "pivot": [
+    -6.5,
+    19.7,
+    3.8
+   ]
+  },
+  "BranchB2": {
+   "parent": "BranchB1",
+   "pivot": [
+    -7.1,
+    21.3,
+    4.5
+   ]
+  },
+  "Back": {
+   "parent": "Trunk2",
+   "pivot": [
+    -6.5,
+    19.7,
+    3.8
+   ]
+  },
+  "BunchA": {
+   "parent": "BranchA2",
+   "pivot": [
+    -11.7,
+    21.8,
+    2.9
+   ]
+  },
+  "BunchB": {
+   "parent": "BranchB2",
+   "pivot": [
+    -6.9,
+    23.0,
+    4.3
+   ]
+  },
+  "BunchC": {
+   "parent": "Back",
+   "pivot": [
+    -7.9,
+    21.1,
+    6.7
+   ]
+  }
+ },
+ "slots": {
+  "Bark": "#4a3236",
+  "BarkL": "#6d4b45",
+  "Leaf": "#e2702a",
+  "LeafR": "#b93a26",
+  "LeafY": "#f0a63a",
+  "Berry": "#c9202f",
+  "BerryL": "#e8453f",
+  "Snow": "#e8ecf6"
+ }
+}

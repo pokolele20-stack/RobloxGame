@@ -21,13 +21,54 @@ def wisp(m, path, w, t, up, colors, bone, group='fur', border=None, mirror=True,
         G.append([c + x * w * f * a + u * t * f * h + d * z * k for a, h, k in ((-1, -flat * .3, 1), (-.52, 1, -1), (0, groove, 1), (.52, 1, -1), (1, -flat * .3, 1))])
     m.loft(G, C, W, group, mirror=mirror)
 
-class Coat:
-    """Тело b как опора для шерсти: hit находит лучом точку и нормаль на поверхности, rnd даёт повторяемый разброс."""
-    def __init__(self, m, b, seed=5): self.m, self.b, self.rnd = m, b, np.random.default_rng(seed)
-    def hit(self, o, d, far=24):
-        o, d = A(*o), unit(A(*d)); T = np.linspace(0, far, 320); h = self.b.field(o + d * T[:, None])
-        if not (h < 0).any(): return None, None
-        p = o + d * T[np.argmax(h < 0)]; e = np.eye(3) * .08; q = np.concatenate([p + e, p - e]); f = self.b.field(q); return p, unit(f[:3] - f[3:])
+def normal(b, p, e=.06):
+    """Наружная нормаль тела b в точке p и расстояние до поверхности."""
+    q = np.eye(3) * e; f = b.field(np.concatenate([p + q, p - q, [p]])); return unit(f[:3] - f[3:6]), f[6]
+
+def tress(m, b, p, d, L, w, t, colors, bone=None, group='fur', border=.66, sway=0.0, flick=.5, lift=.16, hug=.4, sag=.16, root=.7, tip=.1, n=5, groove=0.0, skew=0.0, mirror=True, soft=.6, floor=-99):
+    """Тяжёлый локон ложится на тело b: от точки p идёт в сторону d длиной L, огибает выпуклости, во впадины провисает, конец круглый и чуть отогнут.
+    w полуширина, t толщина, colors [цвет, цвет конца с доли border], sway изгиб вбок, flick насколько отходит конец, groove глубина ложбинки (0: один плоский верх), skew сдвиг верха вбок.
+    bone: None берёт веса у тела под корнем и концом; имя или [(кость, доля)...] как у lock; функция f(доля, веса тела)."""
+    p, v = A(*p), unit(A(*d)); u, f = normal(b, p); p = p - u * f; C, U = [p - u * t * .35 - v * L * .06], [u]; c, W = p, []; T = [i / n for i in range(n)] + [1]
+    g = 1.0      # g: насколько близко тело; свободный конец висит сам и к телу не липнет
+    for s, q in zip(T, T[1:]):
+        v = unit(v - u * (v @ u) * .85 * g - A(0, 0, 1) * sag * (q - s) * n * .5); c = c + v * L * (q - s); k, f = normal(b, c); o = lift * math.sin(math.pi * min(1, q * 1.2) * .5) + flick * L * .25 * max(0, (q - .45) / .55) ** 2
+        g = max(0, 1 - max(0, f - o) / w); c = c + k * (o - f) * (1 if f < o else hug * g); c = c * A(1, 1, 0) + A(0, 0, max(c[2], floor)); u = unit(u * (1 - .65 * g) + k * .65 * g); C.append(c); U.append(u)
+    X = [unit(np.cross(unit(C[min(n, i + 1)] - C[max(0, i - 1)]), U[i])) for i in range(n + 1)]; C = [q + x * sway * L * math.sin(math.pi * (.15 + 1.2 * s)) for q, x, s in zip(C, X, T)]; C[0] = C[0] - X[0] * sway * L * math.sin(math.pi * .15)
+    base = b.weights(np.array([q - x * f for q, (x, f) in ((q, normal(b, q)) for q in C)]), soft) if bone is None or callable(bone) else None
+    for i, s in enumerate(T): W.append(base[i] if bone is None else bone(s, base[i]) if callable(bone) else _chain(bone, s))
+    G, K = [], []
+    for i, s in enumerate(T):
+        v = unit(C[min(n, i + 1)] - C[max(0, i - 1)]); x = unit(np.cross(v, U[i])); q = np.cross(x, v); last = s >= border - .5 / n; K.append(colors[-1] if last else colors[0])
+        if i == n: G.append([C[i] - q * t * .1]); break
+        f = root + (1 - root) * math.sin(math.pi / 2 * s / .3) if s < .3 else tip + (1 - tip) * (1 - ((s - .3) / .7) ** 1.6); h = f ** .7; z = .2 * w if last and i and K[i - 1] != K[i] else 0
+        G.append([C[i] + x * w * f * a + q * t * h * k + v * z * g for a, k, g in (((-1, -.3, 1), (-.46 + skew, 1, -.6), (skew, 1 - groove, .2), (.46 + skew, 1, -.6), (1, -.3, 1)) if groove else ((-1, -.3, 1), (-.4 + skew, 1, -.5), (.4 + skew, 1, -.5), (1, -.3, 1)))])
+    m.loft(G, K, W, group, mirror=mirror)
+
+def ring(b, o, ax, angles, up=(0, -1, 0), far=9):
+    """Точки поверхности вокруг оси ax из точки o внутри тела: угол 0 со стороны up, 90 наружу (+X). Возвращает [(точка, направление от оси)...]."""
+    o, ax = A(*o), unit(A(*ax)); e = unit(A(*up) - ax * (A(*up) @ ax)); x = np.cross(ax, e); x = x if x[0] >= 0 else -x; T = np.linspace(.2, far, 200); R = []
+    for g in angles: q = e * math.cos(math.radians(g)) + x * math.sin(math.radians(g)); R.append((o + q * T[np.argmax(b.field(o + q * T[:, None]) > 0)], q))
+    return R
+
+def drift(m, b, o, ax, base, tongues, t, bone, n=26, rows=4, peak=0.0, chips=(), up=(0, -1, 0), lip=.6, rough=.06, seed=1, group='snow', color='Snow', mirror=True, far=8):
+    """Сугроб лежит на теле b: лучи из точки o внутри тела расходятся от оси ax, стороны считаются от up через +X, все углы в градусах.
+    base докуда он доходит от оси: 4 числа спереди, снаружи, сзади, изнутри. tongues языки [(сторона, ширина, длина)...]. t толщина, peak насколько выше вершина, край lip от толщины. chips сколы [(сторона, от оси, глубина)...]: плоские грани, без них сугроб читается подушкой."""
+    o, ax = A(*o), unit(A(*ax)); e = unit(A(*up) - ax * (A(*up) @ ax)); x = np.cross(ax, e); x = x if x[0] >= 0 else -x; r = np.random.default_rng(seed); T = np.linspace(.05, far, 260); G = []
+    def way(a, th): a, th = math.radians(a), math.radians(th); return ax * math.cos(th) + (e * math.cos(a) + x * math.sin(a)) * math.sin(th)
+    def at(a, th, h): q = way(a, th); return o + q * (T[np.argmax(b.field(o + q * T[:, None]) > 0)] + h)
+    def ext(a):
+        k = int(a // 90) % 4; f = (1 - math.cos(math.pi * (a % 90) / 90)) / 2; d = lambda c: abs((a - c + 180) % 360 - 180); return base[k] * (1 - f) + base[(k + 1) % 4] * f + max([0] + [l * (1 - (d(c) / w) ** 2) ** .8 for c, w, l in tongues if d(c) < w])
+    S = [360 * i / n for i in range(n)]; E = [ext(a) for a in S]; high = lambda th: t + peak * math.exp(-(th / 30) ** 2)
+    G.append([at(0, 0, high(0))])
+    for k in range(1, rows + 1):
+        j = .3 * (k < rows); G.append([at(a + 360 / n * r.uniform(-j, j), th, high(th) * (1 + r.uniform(-rough, rough))) for i, a in enumerate(S) for th in [E[i] * (k + r.uniform(-j, j)) / rows]])
+    for a, th, h in chips:
+        q = way(a, th); lim = (at(a, th, high(th)) - o) @ q - h; G = [[p - q * max(0, (p - o) @ q - lim) for p in g] for g in G]
+    G += [[at(a, E[i] + 3, t * lip) for i, a in enumerate(S)], [at(a, E[i] - 1, -.1 * t) for i, a in enumerate(S)]]
+    n0 = len(m.t); m.loft(G, [color], [{bone: 1.0}] * len(G), group, mirror=mirror)
+    if group == 'snow':      # каждая грань со своими вершинами: снег гранёный, без гладких переходов
+        for i, x in enumerate(m.t[n0:]): x[3] = f'snow{n0 + i}'
 
 def strata(m, bands, group='body', jag=.35, seed=2):
     """Красит тело под шерстью по высоте в цвет прядей, что лежат сверху: просветы читаются тенью, а не дырой. bands: [(верх, цвет)...] снизу вверх."""
@@ -45,7 +86,7 @@ def eye(m, c, r, look, tilt=8, open_=26, low=-36, iris='Iris', skin='Skin', lash
     def lune(p0, p1, k0, k1, bone, n=8, rows=5):
         G = []
         for i in range(rows):
-            s = p0 + (p1 - p0) * (0 if i == 0 else .1 + .9 * (i - 1) / (rows - 2)); k = k0 + (k1 - k0) * (i > 0); G.append([c + r * k * (h * math.sin(q) + (F * math.cos(math.radians(s)) + U * math.sin(math.radians(s))) * math.cos(q)) for q in np.linspace(-1.5, 1.5, n)])
+            s = p0 + (p1 - p0) * (0 if i == 0 else .1 + .9 * (i - 1) / (rows - 2)); k = k0 + (k1 - k0) * (i > 0); G.append([c + r * k * (h * math.sin(q) + (F * math.cos(math.radians(s)) + U * math.sin(math.radians(s))) * math.cos(q)) for q in np.linspace(-1.565, 1.565, n)])
         I = [[c + (p - c) * .93 for p in q] for q in (G[0],)]; Q = I + G
         for sx in (1, -1):
             for i in range(len(Q) - 1):
@@ -74,11 +115,14 @@ def hand(m, w, d, palm, k=1.0, curl=(10, 20, 26), spread=9, skin='Skin', pad='Sk
             if j: ang += curl[j - 1]; b = math.radians(ang); c = c + (e * math.cos(b) + q * math.sin(b)) * s * L * k
             b = math.radians(ang + (curl[j] * .5 if j < 3 else 0)); v = e * math.cos(b) + q * math.sin(b); y = unit(np.cross(v, t)); R.append([c + t * r * g * math.cos(x) + y * r * g * .95 * math.sin(x) for x in [math.pi * (h + .5) / 3 for h in range(6)]]); W.append([{'ArmL3': .5, 'FingersL': .5}, {'FingersL': .5, 'FingersL2': .5}, {'FingersL2': 1.0}, {'FingersL2': 1.0}][j])
         m.loft(R, [skin], W, 'hand'); v = unit(R[3][0] + R[3][3] - R[2][0] - R[2][3]); y = -unit(np.cross(v, t)) * (1 if np.cross(v, t) @ q > 0 else -1)
-        o = (sum(R[2]) / 6 * .35 + sum(R[3]) / 6 * .65) + y * r * .66; m.loft([[o + t * a * r + v * b * r + y * h * r for a, b in ((-.5, -.5), (.5, -.5), (.42, .62), (-.42, .62))] for h in (-.1, .16)], [nail], [{'FingersL2': 1.0}] * 2, 'nails')
+        o = (sum(R[2]) / 6 * .52 + sum(R[3]) / 6 * .48) + y * r * .74; m.loft([[o + t * a * r + v * b * r + y * (h - .12 * (b > 0)) * r for a, b in ((-.5, -.5), (.5, -.5), (.42, .5), (-.42, .5))] for h in (-.14, .1)], [nail], [{'FingersL2': 1.0}] * 2, 'nails')
+        c = kn + t * z * 1.02 * k - d * .12 * k * abs(z) - q * .36 * k; m.loft([[c + t * a * r * f + d * b * r * f - q * h * r for a, b in ((-.8, -.6), (.8, -.6), (1, .3), (.5, .95), (-.5, .95), (-1, .3))] for h, f in ((-.2, 1.0), (.42, .62))], [skin], [{'ArmL3': 1.0}] * 2, 'knuckle')      # костяшка
     b0 = w + d * .62 * k + t * .95 * k; a = math.radians(thumb); e = unit(d * math.cos(a) + t * math.sin(a) + q * .35); c = b0 - e * .5 * k; R = []; e2 = unit(e + d * .9 + q * .2)
     for s, g, v in ((0, .56, e), (.95, .56, e), (.8, .5, e2), (.45, .32, e2)):
         c = c + v * s * k; x = unit(np.cross(v, q)); y = np.cross(x, v); R.append([c + (x * math.cos(h) + y * math.sin(h)) * g * k for h in [math.pi * (n + .5) / 3 for n in range(6)]])
     m.loft(R, [skin], [{'ArmL3': .6, 'ThumbL': .4}] + [{'ThumbL': 1.0}] * 3, 'hand')
+    # подушки ладони выше кожи: под пальцами и под большим
+    for c, a0, b0, h in ((w + d * 1.55 * k - t * .1 * k, .98, .46, .62), (w + d * .62 * k + t * .5 * k, .5, .62, .72)): m.loft([[c + t * a0 * f * k * math.cos(a) + d * b0 * f * k * math.sin(a) + q * z * k for a in [math.pi / 4 * (i + .5) for i in range(8)]] for f, z in ((1.0, h - .3), (.98, h), (.7, h + .13))], [pad], [{'ArmL3': 1.0}] * 3, 'pad')
     # светлая подушечка: всё, что смотрит туда же, куда ладонь
     for x in m.t:
         if x[3] == 'hand' and x[0] == skin:
@@ -97,7 +141,8 @@ def torso(b):
 
 class Mass(Body):
     """Шерсть крупной лепкой: толстые локоны срастаются у корня в одну форму и расходятся концами. Вместо сотни отдельных прядей даёт чистые большие грани."""
-    def __init__(self): super().__init__(); self.lobes = []
+    def __init__(self): super().__init__(); self.lobes, self.box = [], []
+    def ball(self, bone, c, r, **a): self.box += [A(*c) - A(*r), A(*c) + A(*r)]; return super().ball(bone, c, r, **a)
     def lobe(self, bone, pts, r, k=.4, n=4, fat=(.8, 1.0, .95, .62, .22), flat=None):
         """Локон по точкам pts: r наибольшая полутолщина, fat её доли от корня к концу. bone: имя или [(имя, доля)...]."""
         f = spline(pts) if len(pts) > 2 else (lambda s, a=A(*pts[0]), b=A(*pts[1]): a + (b - a) * s); n = len(fat) - 1; P = [f(i / n) for i in range(n + 1)]
@@ -106,7 +151,7 @@ class Mass(Body):
         self.lobes.append(np.array([f(t) for t in np.linspace(0, 1, 13)])); return self
     def build(self, m, color, tip=None, border=.7, h=.22, tris=1500, group='fur', soft=.4, pad=1.6, jag=.05, keep=None):
         """keep: функция центра грани, False убирает грань (изнанка под телом)."""
-        P = np.concatenate(self.lobes); lo, hi = P.min(0) - pad, P.max(0) + pad; lo[0] = 0; lo[2] = max(lo[2], -.3) if h > .1 else lo[2]; V, F = self.mesh(lo, hi, h, tris, 99); W = self.weights(V, soft); r = np.random.default_rng(1); S = np.linspace(0, 1, 13)
+        P = np.concatenate(self.lobes + [np.array(self.box)] * bool(self.box)); lo, hi = P.min(0) - pad, P.max(0) + pad; lo[0] = 0; lo[2] = max(lo[2], -.3) if h > .1 else lo[2]; V, F = self.mesh(lo, hi, h, tris, 99); W = self.weights(V, soft); r = np.random.default_rng(1); S = np.linspace(0, 1, 13)
         for f in F:
             c = V[list(f)].mean(0)
             if keep and not keep(c * A(np.sign(c[0]) or 1, 1, 1)): continue
@@ -115,22 +160,6 @@ class Mass(Body):
                 q = A(abs(c[0]), c[1], c[2]); s = min(((np.linalg.norm(L - q, axis=1).min(), S[np.linalg.norm(L - q, axis=1).argmin()]) for L in self.lobes), key=lambda x: x[0])[1]; col = tip if s + r.uniform(-jag, jag) > border else color
             m.t.append([col, V[list(f)], [W[i] for i in f], group])
         return self
-
-    def fan(self, bone, o, ax, count, r0, L, r, out=.9, half=0, up=(0, -1, 0), k=.35):
-        """Венец локонов вокруг оси: наручи, сапоги, воротник."""
-        o, ax = A(*o), unit(A(*ax)); e = unit(A(*up) - ax * (A(*up) @ ax)); x = np.cross(ax, e)
-        for i in range(count):
-            g = 2 * math.pi * (i + .5 * half) / count; q = e * math.cos(g) + x * math.sin(g); l = L * (1.12 if i % 2 else .92); self.lobe(bone, [o + q * r0, o + q * (r0 + out * .55) + ax * l * .42, o + q * (r0 + out) + ax * l], r, k)
-        return self
-
-def drape(b, rnd, z, angles, L, r, cy=0.0, out=.45, wave=.4, bone='Body', k=.32, flick=.7, dz=.35):
-    """Ряд тяжёлых локонов вокруг туловища b на высоте z: лежат на теле, концы наружу. angles: 0 спереди, 180 сзади. Длина и высота у соседей разные, иначе ряд читается поясом."""
-    M = Mass(); T = np.linspace(.4, 9, 150)
-    for i, g in enumerate(angles):
-        q = math.radians(g); mid = g < 1 or g > 179; o = A(0 if mid else math.sin(q), -math.cos(q), 0); x = A(-o[1], o[0], 0) * (0 if mid else wave * (1 if i % 2 else -1)); l = L * rnd.uniform(.8, 1.2); h = z + rnd.uniform(-dz, dz)
-        s = lambda d, e: A(0, cy, h - d) + o * (T[np.argmax(b.field(A(0, cy, h - d) + o * T[:, None]) > 0)] + e); p = s(0, 0)
-        M.lobe(bone(p) if callable(bone) else bone, [p - o * .3 + A(0, 0, .3), s(l * .33, out) + x, s(l * .68, out * .8) - x * .8, s(l, out + flick) + x * .3], r * rnd.uniform(.88, 1.12), k)
-    return M
 
 def ball(m, p, r, col, bone, group='ball', mirror=True, n=7, rows=(.8, 1.57, 2.34)):
     """Гранёный шарик: бубенец, ягода, голова птицы. r: число или (rx, ry, rz)."""
