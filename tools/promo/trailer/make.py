@@ -96,7 +96,7 @@ def sound(frames):
         x = clips[name]; q = np.arange(0, x.shape[1] - 1, pitch); put(fx, np.stack([np.interp(q, np.arange(x.shape[1]), c) for c in x]), sec * SR, loud * volume.get(name, .7))
     beat = lambda bar: (bar + LEAD) * BAR; last = {}
     for k, (clip, i) in enumerate(frames):
-        for name, pitch, loud in {tuple(a[:2]): a for a in tapes[clip][i].get('a') or [] if a[0] != 'win'}.values(): # победная мелодия спорит с музыкой
+        for name, pitch, loud in {tuple(a[:2]): a for a in tapes[clip][i].get('a') or []}.values():
             far = name == 'smash' and pitch == .4 # йети ломает обочину: в игре это фон, реже и тише
             if k - last.get((name, pitch), -99) < (10 if far else 3): continue
             last[name, pitch] = k; play(name, pitch, loud * (.3 if far else 1), k / FPS)
