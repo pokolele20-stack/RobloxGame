@@ -27,8 +27,8 @@ local FLAT: Giants.Pose = {
 }
 local poses: { [string]: Giants.Pose } = {
 	-- Спит под снегом: снаружи только шапка с ёлками.
-	sleep = { Root = { -4, 0, 0, 0, -32.5 }, Chest = { -34 }, Chest2 = { -34 }, Neck = { -20 }, Head = { 6 }, LidL = { -78 }, FlipL1 = { 40, 0, -20 } },
-	stir = { Root = { -2, 0, 0, 0, -29 }, Chest = { -34 }, Chest2 = { -34 }, Neck = { -20 }, Head = { 6 }, LidL = { -78 }, FlipL1 = { 40, 0, -20 } },
+	sleep = { Root = { -4, 0, 0, 0, -34 }, Chest = { -34 }, Chest2 = { -34 }, Neck = { -20 }, Head = { 6 }, LidL = { -78 }, FlipL1 = { 40, 0, -20 } },
+	stir = { Root = { -2, 0, 0, 0, -31.5 }, Chest = { -34 }, Chest2 = { -34 }, Neck = { -20 }, Head = { 6 }, LidL = { -78 }, FlipL1 = { 40, 0, -20 } },
 	-- Приседает перед рывком наверх.
 	coil = { Root = { -8, 0, 0, 0, -38 }, Chest = { -40 }, Chest2 = { -38 }, Neck = { -20 }, Head = { 6 }, LidL = { -78 }, FlipL1 = { 40, 0, -20 } },
 	-- Вырвался: свечкой вверх, пасть открыта, ласты врозь.
@@ -177,12 +177,12 @@ local look: Giants.Look = {
 		elseif g.track == "miss" and g.since > 0.85 and g.since < 1.25 then
 			add(g, "Head", 0, math.sin((g.since - 0.85) * 32) * 12)
 		end
-		-- Сугроб вокруг лунки стоит на месте, пока морж ходит, и оседает, когда он ушёл.
+		-- Сугроб стоит на месте всегда: спящего моржа он прячет, при рывке вздувается, под ушедшим оседает.
 		local rise = math.clamp((t + 4.08) / 0.24, 0, 1)
 		local gone = if g.track == "main" then 0 else math.clamp((g.since - 3.1) / 0.8, 0, 1)
-		local high = 1.15 * (1 - (1 - rise) ^ 2) - 0.15 * math.clamp((t + 3.84) / 0.2, 0, 1)
+		local high = 1.8 * (1 - (1 - rise) ^ 2) - 0.8 * math.clamp((t + 3.84) / 0.3, 0, 1)
 		local home = g.home * CFrame.new(0, 0, 1.5 * g.rig.scale)
-		g.fixed.Mound = home * CFrame.new(0, -9 + 9 * high - 9 * gone, 0)
+		g.fixed.Mound = home * CFrame.new(0, -1.6 + 1.6 * high - 1.6 * gone, 0)
 		-- Снежный вал расходится от шлепка вдоль дороги и оседает.
 		local w = math.clamp(t / 0.75, 0, 1)
 		local mark: CFrame = if t < 0 then g.root else (g.data.fall or g.root)
