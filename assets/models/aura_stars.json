@@ -1,0 +1,204 @@
+{
+ "id": "aura_stars",
+ "skin": true,
+ "assetId": 103172509135330,
+ "mark": "89766f864d65",
+ "tris": 1388,
+ "size": [
+  21.05,
+  7.25,
+  9.34
+ ],
+ "core": [
+  21.05,
+  7.25,
+  9.34
+ ],
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "D1": {
+   "parent": "Body",
+   "pivot": [
+    -9.6,
+    4.0,
+    0.0
+   ]
+  },
+  "D2": {
+   "parent": "Body",
+   "pivot": [
+    -7.2,
+    4.0,
+    0.0
+   ]
+  },
+  "D3": {
+   "parent": "Body",
+   "pivot": [
+    -4.8,
+    4.0,
+    0.0
+   ]
+  },
+  "D4": {
+   "parent": "Body",
+   "pivot": [
+    -2.4,
+    4.0,
+    0.0
+   ]
+  },
+  "D5": {
+   "parent": "Body",
+   "pivot": [
+    0.0,
+    4.0,
+    0.0
+   ]
+  },
+  "D6": {
+   "parent": "Body",
+   "pivot": [
+    2.4,
+    4.0,
+    0.0
+   ]
+  },
+  "D7": {
+   "parent": "Body",
+   "pivot": [
+    4.8,
+    4.0,
+    0.0
+   ]
+  },
+  "D8": {
+   "parent": "Body",
+   "pivot": [
+    7.2,
+    4.0,
+    0.0
+   ]
+  },
+  "D9": {
+   "parent": "Body",
+   "pivot": [
+    9.6,
+    4.0,
+    0.0
+   ]
+  },
+  "E": {
+   "parent": "Body",
+   "pivot": [
+    0.0,
+    9.0,
+    -4.0
+   ]
+  },
+  "E1": {
+   "parent": "Body",
+   "pivot": [
+    0.0,
+    9.0,
+    -4.0
+   ]
+  },
+  "E2": {
+   "parent": "Body",
+   "pivot": [
+    0.0,
+    9.0,
+    -2.4
+   ]
+  },
+  "E3": {
+   "parent": "Body",
+   "pivot": [
+    0.0,
+    9.0,
+    -0.8
+   ]
+  },
+  "E4": {
+   "parent": "Body",
+   "pivot": [
+    0.0,
+    9.0,
+    0.8
+   ]
+  },
+  "E5": {
+   "parent": "Body",
+   "pivot": [
+    0.0,
+    9.0,
+    2.4
+   ]
+  },
+  "V1": {
+   "parent": "Body",
+   "pivot": [
+    -4.0,
+    7.0,
+    4.0
+   ]
+  },
+  "V2": {
+   "parent": "Body",
+   "pivot": [
+    -2.4,
+    7.0,
+    4.0
+   ]
+  },
+  "V3": {
+   "parent": "Body",
+   "pivot": [
+    -0.8,
+    7.0,
+    4.0
+   ]
+  },
+  "V4": {
+   "parent": "Body",
+   "pivot": [
+    0.8,
+    7.0,
+    4.0
+   ]
+  },
+  "V5": {
+   "parent": "Body",
+   "pivot": [
+    2.4,
+    7.0,
+    4.0
+   ]
+  },
+  "V6": {
+   "parent": "Body",
+   "pivot": [
+    4.0,
+    7.0,
+    4.0
+   ]
+  }
+ },
+ "slots": {
+  "White": "FFFFFF",
+  "Pale": "FFF3C2",
+  "Gold": "FFD257",
+  "Sky": "7FD4FF",
+  "Blue": "3AA6FF",
+  "Glow": "FFF6CF",
+  "GlowB": "58C4FF"
+ },
+ "fx": true
+}

@@ -16,7 +16,7 @@ src = (root / 'tools/sculpt/lib.py').read_text(); a = src.index('def ramp('); en
 new, jobs = {}, []
 for look, d in models.items():
     base = [c.lstrip('#').upper() for c in d['slots'].values()]
-    for k in ('normal', 'ice', 'gold', 'rainbow'):
+    for k in ('normal',) if d.get('fx') else ('normal', 'ice', 'gold', 'rainbow'):     # fx: сияния ступеней, у них один окрас
         key = f'{look}:{k}'; col = base if k == 'normal' else [mutate(c, k, i, len(base)) for i, c in enumerate(base)]; o = old.get(key)
         new[key] = {'colors': col, 'id': o['id'] if o and o['colors'] == col else None}
         if not new[key]['id']: jobs.append(key)
@@ -30,6 +30,8 @@ def up(key):
     f = tempfile.mktemp('.png'); Image.fromarray((np.clip(g, 0, 1) * 255).round().astype('uint8')).save(f); r = subprocess.run(['bash', str(root / 'tools/roblox/upload_asset.sh'), f, 'Image', 'image/png', 'pal ' + key.replace(':', ' ')], capture_output=True, text=True); os.unlink(f)
     w = r.stdout.split(); new[key]['id'] = int(w[0]) if w and w[0].isdigit() else None; return key, r.stdout.strip()[:200]
 print('палитр', len(new), 'к загрузке', len(jobs))
+only = [a for a in sys.argv[1:] if not a.startswith('-')]      # без имён грузит всё изменённое, с именами только их
+if only: [new.__setitem__(k, old[k]) for k in jobs if k.split(':')[0] not in only and k in old]; jobs = [k for k in jobs if k.split(':')[0] in only]
 if '--dry' not in sys.argv:
     with cf.ThreadPoolExecutor(4) as ex: [print(*x) for x in ex.map(up, jobs)]
 store.write_text(json.dumps(new, indent=0))

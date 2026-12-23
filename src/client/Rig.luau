@@ -21,6 +21,7 @@ export type Rig = {
 	destroy: (Rig) -> (),
 	anim: any, tint: any, full: Vector3?, gait: string?, ground: any, skin: BasePart?, rest: CFrame?, -- skin: корень зверя со скелетом
 	direct: boolean?, -- модель внутри ViewportFrame: BulkMoveTo её не двигает
+	at: CFrame?, pace: number?, -- точка на земле под зверем и скорость бега: за них держится сияние ступени (Aura)
 	root: CFrame?, -- где стоит: чужих зверей между пересчётами костей двигают целиком
 }
 

@@ -65,7 +65,7 @@ local function dumpArt(p, list)
 			for _, v in { at - side, at + side } do table.insert(ends, v.X) table.insert(ends, v.Y) table.insert(ends, v.Z) end
 		end
 		local keys = {} for _, k in p.Transparency.Keypoints do table.insert(keys, { k.Time, k.Value }) end
-		table.insert(list, { "ray", ends, keys, p.Color.Keypoints[1].Value:ToHex(), 0, if p.Texture ~= "" then 1 else 0, p.Color.Keypoints[#p.Color.Keypoints].Value:ToHex() })
+		table.insert(list, { "ray", ends, keys, p.Color.Keypoints[1].Value:ToHex(), 0, if p.Texture ~= "" then 1 else 0, p.Color.Keypoints[#p.Color.Keypoints].Value:ToHex(), if p.LightEmission < 0.5 then 1 else 0 })
 		return true
 	end
 	-- Картинки на плоскостях, пятна лицом к камере, частицы и лампы.
@@ -115,7 +115,8 @@ local function dumpParts(rootInst, list, center)
 					bones[b.Name] = w
 				elseif b:IsA("MeshPart") and b.Name ~= "Skin" and b.Transparency < 1 then glow[b.Name] = b.Color:ToHex() end
 			end
-			table.insert(list, { "s:" .. p.Name, bones, p:GetScale(), p:GetAttribute("Look"), 0, 0, glow })
+			local coat = p:FindFirstChild("Skin")
+			table.insert(list, { "s:" .. p.Name, bones, p:GetScale(), p:GetAttribute("Look"), if coat then r3(coat.Transparency) else 0, 0, glow }) -- пятое: полупрозрачное полотно сияния
 			continue
 		end
 		if not p:IsA("ParticleEmitter") and p:FindFirstAncestorWhichIsA("Model") and p:FindFirstAncestorWhichIsA("Model"):GetAttribute("Skin") then continue end
@@ -183,7 +184,7 @@ local function done() return H:JSONEncode(shots) end
 local Rig, World, Hud, State, RunView, Camp, Windows, Ui = mod("Rig"), mod("World"), mod("Hud"), mod("State"), mod("RunView"), mod("CampView"), mod("Windows"), mod("Ui")
 World.init()
 local function frame(dt, camp)
-	World.update(dt) RunView.update(dt) Camp.update(dt, camp) if camp then Hud.campUpdate(dt) end Rig.flush()
+	World.update(dt) RunView.update(dt) Camp.update(dt, camp) if camp then Hud.campUpdate(dt) end mod("Aura").update(dt) Rig.flush()
 end
 local function team(list)
 	local pets, t = {}, {}

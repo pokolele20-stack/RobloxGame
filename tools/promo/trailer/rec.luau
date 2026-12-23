@@ -54,7 +54,7 @@ local function sit()
 end
 local function emitters(f)
 	for _, e in WS:GetDescendants() do
-		if e:IsA("ParticleEmitter") and e.Enabled and e.Rate > 0 and e.Parent:IsA("BasePart") and not (World.indoors and string.find(e.Texture, "rbxassetid")) then
+		if e:IsA("ParticleEmitter") and e.Enabled and e.Rate > 0 and e.Parent:IsA("BasePart") and not ((World.indoors or _G.Soft) and string.find(e.Texture, "rbxassetid")) then
 			local id = emId[e]
 			local p = e.Parent
 			if not id then
@@ -78,8 +78,8 @@ local function snap(what)
 	if _G.Mark then _G.Mark(f, partId) end -- пометки для замера вида (check)
 	local seen = {}
 	-- Сцена вылупления: нарисованный мир, лучи и мягкие частицы. Номер частицам нужен, чтобы облако не мигало от кадра к кадру.
-	if World.indoors then
-		f.x, f.dim = {}, r3(World.gloom)
+	if World.indoors or _G.Soft then -- _G.Soft: мягкие частицы и лучи записать и под открытым небом (сияния)
+		f.x, f.dim = {}, if World.indoors then r3(World.gloom) else 0
 		for _, p in WS:GetDescendants() do
 			local n = #f.x
 			if dumpArt(p, f.x) and #f.x > n and p:IsA("ParticleEmitter") then
@@ -99,7 +99,7 @@ local function snap(what)
 			local flat = {}
 			for name, w in row[2] do flat[name] = w end
 			f.mv[#f.mv + 1] = { id, flat, row[7] } -- row[7]: какие части светятся, глаза закрываются и открываются
-		elseif p:IsA("BasePart") and p.ClassName ~= "Terrain" and p.Transparency < 1 and (p.Position - cam.CFrame.Position).Magnitude < 1300 then
+		elseif p:IsA("BasePart") and p.ClassName ~= "Terrain" and p.Transparency < 1 and (p.Position - cam.CFrame.Position).Magnitude < (_G.Near or 1300) then
 			local up = p:FindFirstAncestorWhichIsA("Model")
 			if up and up:GetAttribute("Skin") then continue end
 			local x = { p.CFrame:GetComponents() }

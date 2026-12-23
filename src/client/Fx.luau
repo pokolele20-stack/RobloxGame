@@ -4,6 +4,7 @@ local Debris = game:GetService("Debris")
 local Make = require(script.Parent.Make)
 local Rig = require(script.Parent.Rig)
 local Alive = require(script.Parent.Alive)
+local Aura = require(script.Parent.Aura)
 
 local Fx = {}
 Alive.fx = Fx
@@ -116,6 +117,11 @@ local TIER: { [string]: { any } } = {
 function Fx.tier(rig: Rig.Rig, id: string)
 	local body = rig:part("Body")
 	if not body then
+		return
+	end
+	local kind = Aura.PICK[id]
+	if kind then
+		Aura.new(rig, id, kind)
 		return
 	end
 	local h = rig.height
