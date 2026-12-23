@@ -1,7 +1,7 @@
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { createRequire } from 'module';
 const require = createRequire(import.meta.url); const { chromium } = require('playwright');
 const web = process.env.WEB, name = process.argv[2], out = 'out/preview';
-const map = p => p === '/' ? 'tools/preview/page.html' : p === '/geo.json' || p === '/kits.json' ? out + p : p === '/palettes.json' ? 'assets/palettes.json' : p.startsWith('/skin/') ? 'out/models/' + path.basename(p).replace('.json', '.skin.json') : p.startsWith('/three/') ? web + '/node_modules' + p
+const map = p => p === '/' ? 'tools/preview/page.html' : p === '/geo.json' || p === '/kits.json' ? out + p : p === '/palettes.json' || p === '/thin.json' ? 'assets' + p : p.startsWith('/skin/') ? 'out/models/' + path.basename(p).replace('.json', '.skin.json') : p.startsWith('/three/') ? web + '/node_modules' + p
   : p.startsWith('/icons/') ? out + p : p.startsWith('/fonts/') ? p.replace(/\/fonts\/([^/]+)\/(.+)/, (_, f, k) => `${web}/node_modules/@fontsource/${f}/files/${f}-${k}-normal.woff2`) : '';
 const srv = http.createServer((q, r) => { const f = map(q.url); if (!f || !fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.setHeader('content-type', f.endsWith('.js') ? 'text/javascript' : f.endsWith('.html') ? 'text/html' : 'application/octet-stream'); fs.createReadStream(f).pipe(r); }).listen(0);
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });

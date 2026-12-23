@@ -6,12 +6,12 @@ cd "$(dirname "$0")/../.."
 . tools/roblox/common.sh
 up() { # файл имя -> номер картинки
   local r op
-  r=$(curl -s -X POST -H "x-api-key: $RBX_KEY" --form-string "request=$(python3 -c 'import json,sys; print(json.dumps({"assetType":"Image","displayName":sys.argv[1],"description":"","creationContext":{"creator":{"userId":sys.argv[2]},"assetPrivacy":"OpenUse"}}))' "$2" "$RBX_USER")" -F "fileContent=@$1;type=image/png" "$API/assets/v1/assets")
+  r=$(rbx -X POST --form-string "request=$(python3 -c 'import json,sys; print(json.dumps({"assetType":"Image","displayName":sys.argv[1],"description":"","creationContext":{"creator":{"userId":sys.argv[2]},"assetPrivacy":"OpenUse"}}))' "$2" "$RBX_USER")" -F "fileContent=@$1;type=image/png" "$API/assets/v1/assets")
   op=$(python3 -c 'import sys,json; print(json.loads(sys.argv[1]).get("path",""))' "$r"); [ -n "$op" ] || { echo "$r" >&2; return 1; }
-  for _ in $(seq 1 25); do sleep 3; r=$(curl -s -H "x-api-key: $RBX_KEY" "$API/assets/v1/$op"); echo "$r" | grep -q '"done":true' && break; done
+  for _ in $(seq 1 25); do sleep 3; r=$(rbx "$API/assets/v1/$op"); echo "$r" | grep -q '"done":true' && break; done
   python3 -c 'import sys,json; r=json.loads(sys.argv[1]).get("response",{}); print(r["assetId"]); print(sys.argv[2], r["assetId"], r.get("moderationResult",{}).get("moderationState"), file=sys.stderr)' "$r" "$2"
 }
-patch() { curl -s -X PATCH -H "x-api-key: $RBX_KEY" -F "request=$2;type=application/json" "$API/assets/v1/assets/$RBX_PLACE?updateMask=$1"; echo; }
+patch() { rbx -X PATCH -F "request=$2;type=application/json" "$API/assets/v1/assets/$RBX_PLACE?updateMask=$1"; echo; }
 icon=$(up out/promo/icon.png "Race a Yeti icon"); echo "icon $icon" > out/promo/uploaded.txt
 list=
 while IFS='|' read -r name text; do
@@ -26,4 +26,4 @@ eggs|Holding up a glowing space egg
 EOF
 patch icon "{\"assetId\":\"$RBX_PLACE\",\"icon\":\"assets/$icon\"}"
 patch previews "{\"assetId\":\"$RBX_PLACE\",\"previews\":[$list]}"
-sleep 5; for m in icon previews; do curl -s -H "x-api-key: $RBX_KEY" "$API/assets/v1/assets/$RBX_PLACE?readMask=$m"; echo; done
+sleep 5; for m in icon previews; do rbx "$API/assets/v1/assets/$RBX_PLACE?readMask=$m"; echo; done
