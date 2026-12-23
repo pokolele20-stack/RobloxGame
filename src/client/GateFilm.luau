@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Zones = require(Shared:WaitForChild("Zones"))
 local Sim = require(Shared:WaitForChild("Sim"))
+local Track = require(Shared:WaitForChild("Track"))
 local Gate = require(script.Parent.Gate)
 local Act = require(script.Parent.Act)
 local Guard = require(script.Parent.Guard)
@@ -409,7 +410,7 @@ end
 
 -- ===== открылось =====
 -- t настоящее время с начала сцены. Наезд, замок дрожит, раскалывается, створки распахиваются, камера возвращается к саням.
-local AHEAD = 0.8 -- за сколько секунд езды до ворот начинается сцена
+local AHEAD, LATEST = 1, 0.5 -- за сколько секунд езды до ворот начинается сцена, самое раннее и самое позднее
 local CRACK, BURST, BACK, PACE = 0.42, 0.52, 1.05, 0.28
 local Open = {}
 Open.__index = Open
@@ -425,6 +426,22 @@ function GateFilm.await(index: number): Film
 end
 Open.once = Film.once
 
+-- Нет ли препятствий на ближайших studs: наезд прячет сани, и врезаться в это время было бы нечестно.
+local HURT = { block = true, roller = true, swing = true, pulse = true, drop = true }
+local function free(s: Sim.State, reach: number): boolean
+	if s.ghost > 1 then
+		return true
+	end
+	for index = math.floor(s.d / Track.CHUNK), math.floor((s.d + reach) / Track.CHUNK) do
+		for _, item in Sim.chunk(s, index) do
+			if HURT[item.kind] and item.d > s.d - 6 and item.d < s.d + reach and not s.taken[item.id] then
+				return false
+			end
+		end
+	end
+	return true
+end
+
 -- Возвращает, во сколько раз замедлить игру.
 function Open.step(self: any, dt: number, s: Sim.State, party: any): number
 	local host, lock = self.host, self.lock
@@ -438,7 +455,8 @@ function Open.step(self: any, dt: number, s: Sim.State, party: any): number
 			host:play("watch")
 			lock:push(0.5, 0.25)
 		end
-		if gap < math.max(s.v, 60) * AHEAD then
+		local v = math.max(s.v, 60)
+		if gap < v * LATEST or gap < v * AHEAD and free(s, v * 0.75) then
 			self.t = 0
 			opened[self.index] = true
 			Sound.play("near", 0.6, 1)
