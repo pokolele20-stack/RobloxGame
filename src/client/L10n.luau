@@ -136,6 +136,7 @@ local TEXT: { [string]: { string } } = {
 	not_enough = { "Short on coins", "Монет не хватает" },
 	full = { "The harness is full", "В упряжке нет места" },
 	bag_full = { "Too many pets. Set a few free", "Зверей слишком много, отпусти часть" },
+	pass_wait = { "Roblox is still confirming the purchase", "Покупка подтверждается" },
 	restricted = { "Not sold in your region", "В твоём регионе не продаётся" },
 	failed = { "That did not go through. Try again", "Не прошло. Попробуй ещё раз" },
 	event_on = { "The Yeti is up. Run 800 m for one of its eggs", "Йети не спит. Проедь 800 м и забери его яйцо" },

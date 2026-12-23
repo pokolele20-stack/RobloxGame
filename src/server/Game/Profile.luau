@@ -34,7 +34,10 @@ export type Data = {
 	Unknown: any, -- звери и предметы, которых этот сервер не знает (Save)
 }
 
-local P = { check = nil :: ((Player, Data) -> ())? } -- check: «Путь каюра» смотрит цели после каждого изменения
+local P = {
+	check = nil :: ((Player, Data) -> ())?, -- «Путь каюра» смотрит цели после каждого изменения
+	trail = {} :: { [Player]: number }, -- кто сейчас в заезде и в каком окне выехал: монеты считаются по той погоде (Runs)
+}
 local statePush: any = nil
 local pending: { [Player]: boolean } = {}
 local FRIENDS = 3 -- больше друзей монет не прибавляет: иначе выгодно держать рядом свои же аккаунты
@@ -139,7 +142,8 @@ function P.coinMult(player: Player): number
 	return mult
 end
 
-function P.luck(player: Player, data: Data): number
+-- sky: погода, если нужна не нынешняя.
+function P.luck(player: Player, data: Data, sky: Weather.Weather?): number
 	local luck = 1
 	if Shop.OwnsPass(player, "Lucky") and Policy.CanBuyPaidRandom(player) then
 		luck += 0.5
@@ -147,7 +151,7 @@ function P.luck(player: Player, data: Data): number
 	if P.boosted(data, "luck") then
 		luck += 1
 	end
-	return luck * P.weather().luck
+	return luck * (sky or P.weather()).luck
 end
 
 -- Кто тянет. Место от пропуска могло пропасть (вернули деньги, кончилась проба): лишние звери ждут в сохранении, но не считаются.
@@ -182,6 +186,12 @@ function P.runStats(player: Player, data: Data): Balance.RunStats
 		stats.magnet += 14
 	end
 	return stats
+end
+
+-- Какие сани видны. Сани от пропуска держатся на пропуске: в сохранении они остаются, даже когда деньги вернули или покупку подделали.
+function P.sled(player: Player, data: Data): string
+	local pass = Balance.sleds[data.Sled].pass
+	return if pass and not Shop.OwnsPass(player, pass) then Balance.bestSled(data.Sleds).id else data.Sled
 end
 
 -- Питомцы ---------------------------------------------------------------------
@@ -243,7 +253,7 @@ function P.publish(player: Player, data: Data)
 	player:SetAttribute("Nests", table.concat(nests, ","))
 	player:SetAttribute("NestSlots", P.nestSlots(player))
 	player:SetAttribute("Tread", data.Tread)
-	player:SetAttribute("Sled", data.Sled)
+	player:SetAttribute("Sled", P.sled(player, data))
 	player:SetAttribute("Rebirths", data.Rebirths)
 	player:SetAttribute("Speed", data.Speed)
 	player:SetAttribute("Rate", P.rate(player, data))
@@ -258,9 +268,9 @@ function P.view(player: Player, data: Data): any
 		index = data.Index, nests = data.Nests, nestSlots = P.nestSlots(player), boosts = data.Boosts,
 		quests = data.Quests.List, intro = data.Intro, runs = data.Runs, hatched = data.Hatched,
 		items = if profile then profile.Data.Inventory.Stacks else {}, coins = Currency.Get(player, "Coins") or 0,
-		coinMult = P.coinMult(player), luck = P.luck(player, data), stats = P.runStats(player, data),
+		coinMult = P.coinMult(player) * Weather.of(P.trail[player] or P.window()).coins / P.weather().coins, luck = P.luck(player, data), stats = P.runStats(player, data),
 		freeRevive = data.FreeRevive ~= math.floor(os.time() / 86400) or Shop.OwnsPass(player, "Vip") or Products.products.Revive.id == 0, -- пока спасение не продаётся, оно бесплатное раз за заезд
-		sleds = data.Sleds, sled = data.Sled, pity = data.Pity, journey = data.Journey, species = P.species(data),
+		sleds = data.Sleds, sled = P.sled(player, data), pity = data.Pity, journey = data.Journey, species = P.species(data),
 		wild = if data.Wild.Window >= P.window() then data.Wild.Got else {}, sold = if data.Trade.Window >= P.window() then data.Trade.Sold else {},
 		friends = around(player), settings = data.Settings, gifts = data.Gifts.Got,
 		purchases = if profile then profile.Data.Purchases else {},

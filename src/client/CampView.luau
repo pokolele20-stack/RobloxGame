@@ -34,7 +34,7 @@ type Runner = { rig: Rig.Rig, at: CFrame, mill: Rig.Rig, block: Part, row: numbe
 type Nest = { rig: Rig.Rig, at: CFrame, ready: number, label: TextLabel, prompt: ProximityPrompt?, click: ClickDetector? }
 type Plot = {
 	key: string, team: string, built: number, members: { Party.Member }, folder: Folder, pets: { Runner },
-	eggs: string, nests: { Nest }, party: any, base: CFrame, mill: Rig.Rig, sign: BillboardGui?,
+	eggs: string, nests: { Nest }, party: any, raced: number, base: CFrame, mill: Rig.Rig, sign: BillboardGui?,
 }
 type Station = { window: string, at: Vector3, ring: Part, inside: boolean }
 local plots: { [Player]: Plot } = {}
@@ -436,7 +436,7 @@ local function makePlot(player: Player, key: string): Plot
 	local team = (player:GetAttribute("Team") :: string?) or ""
 	local own = player == Env.player
 	local mill = Rig.new("mill_" .. math.ceil(tread / 2), Rig.tall("mill_" .. math.ceil(tread / 2)) * Plots.MILL)
-	local plot: Plot = { key = key, team = team, built = -math.huge, members = Party.parse(team), folder = f, pets = {}, eggs = "", nests = {}, party = nil, base = base, mill = mill, sign = nil }
+	local plot: Plot = { key = key, team = team, built = -math.huge, members = Party.parse(team), folder = f, pets = {}, eggs = "", nests = {}, party = nil, raced = -math.huge, base = base, mill = mill, sign = nil }
 	-- Настил цвета дорожек в деревянной раме.
 	Make.part(Vector3.new(70, 1, 72), base * CFrame.new(0, 0.1, 4), Ui.C.timber, f)
 	local top = Make.part(Vector3.new(66, 1, 68), base * CFrame.new(0, 0.3, 4), c(DECK[tread]), f)
@@ -474,13 +474,10 @@ local function plotKey(player: Player): string
 	return table.concat(keys, "|")
 end
 
--- Чужие сани на трассе.
-local function other(player: Player, plot: Plot, dt: number)
-	local running = player:GetAttribute("Running") == true
-	local char = player.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-	-- С NaN любое сравнение ложно: невозможное место снимает сани, иначе их детали не вернулись бы до конца заезда.
-	if not running or not root or not (root.Position.Z <= Path.START_Z + 40 and root.Position.Magnitude < 1e5) then
+-- Чужие сани на трассе. Где он, сосед решает сам: место сужается до возможного, а невозможное и слишком близкое ко мне прячет сани под снег,
+-- иначе чужие звери встали бы перед моей камерой. near: где на трассе еду я.
+local function other(player: Player, plot: Plot, dt: number, near: number?)
+	if player:GetAttribute("Running") ~= true then
 		lastX[player] = nil
 		if plot.party then
 			plot.party:destroy()
@@ -488,16 +485,31 @@ local function other(player: Player, plot: Plot, dt: number)
 		end
 		return
 	end
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local at = root and root.Position
+	if not root or not at or not (at.Z <= Path.START_Z + 40 and at.Magnitude < 1e5) then -- с NaN любое сравнение ложно
+		lastX[player] = nil
+		if plot.party then
+			plot.party:update(dt, 0, 0, -500, 30, 0, "run")
+		end
+		return
+	end
 	if not plot.party then
+		if os.clock() - plot.raced < 2 then
+			return -- собрать зверей долго: частые «выехал, приехал» тормозили бы всех соседей
+		end
+		plot.raced = os.clock()
 		plot.party = Party.new(Party.parse(player:GetAttribute("Team") :: string?), (player:GetAttribute("Sled") :: string?) or "sled_start")
 	end
-	local d = Path.START_Z - root.Position.Z
+	local d = Path.START_Z - at.Z
 	local cx, cy = Track.curve(d)
-	local x = root.Position.X - cx
+	local x = math.clamp(at.X - cx, -Balance.TRACK_HALF, Balance.TRACK_HALF)
 	local before = lastX[player] or x
 	lastX[player] = x
 	local speed = root.AssemblyLinearVelocity.Magnitude
-	plot.party:update(dt, d, x, math.max(0, root.Position.Y - cy - 5.5), if speed < 1000 then math.max(30, speed) else 30, math.clamp((x - before) / math.max(dt, 0.001), -60, 60), "run")
+	local y = if near and math.abs(d - near) < 60 + plot.party.length then -500 else math.clamp(at.Y - cy - 5.5, 0, 30)
+	plot.party:update(dt, d, x, y, if speed < 1000 then math.max(30, speed) else 30, math.clamp((x - before) / math.max(dt, 0.001), -60, 60), "run")
 end
 
 -- Ничего не изменилось, кроме уровней: звери подрастают на месте.
@@ -714,12 +726,14 @@ function Camp.update(dt: number, inCamp: boolean)
 	local seen: { [Player]: boolean } = {}
 	local now = Workspace:GetServerTimeNow()
 	local t = os.clock()
+	local me = Env.player.Character and Env.player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local near = if me and not inCamp then Path.START_Z - me.Position.Z else nil
 	for _, player in Env.players() do
 		if player:GetAttribute("Plot") and player:GetAttribute("Team") then
 			seen[player] = true
 			local plot = sync(player)
 			if player ~= Env.player then
-				other(player, plot, dt)
+				other(player, plot, dt, near)
 			end
 			if inCamp then
 				local away = player:GetAttribute("Running") == true
