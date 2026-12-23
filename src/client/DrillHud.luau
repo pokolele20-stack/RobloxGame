@@ -111,7 +111,7 @@ function H.begin(info: any): any
 	Ui.scale(foot, large())
 	e.far = Ui.text(foot, "", UDim2.new(), UDim2.fromOffset(280, 66), FAR, { align = LEFT, over = true })
 	e.sub = Ui.text(foot, "", UDim2.fromOffset(2, 62), UDim2.fromOffset(330, 34), 30, { align = LEFT, over = true })
-	e.treat = Ui.sticker(foot, "treat", UDim2.fromOffset(-32, 62), UDim2.fromOffset(84, 84))
+	e.treat = Ui.sticker(foot, "treat", UDim2.fromOffset(-46, 62), UDim2.fromOffset(84, 84))
 	e.treat.Rotation = -8
 	e.lvBar = select(2, Ui.bar(foot, UDim2.new(1, 0, 0, 52), UDim2.fromOffset(270, 24), C.yellow, V2(1, 0)))
 	Ui.new("UIStroke", { Thickness = 3, Color = Ui.WHITE, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, e.lvBar.Parent.Parent)
