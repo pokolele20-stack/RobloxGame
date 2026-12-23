@@ -160,7 +160,7 @@ local function shelf(): { Row }
 			local id = Eggs.order[i]
 			put(id, Ui.EGG[id] or C.blue, L.name(Eggs.eggs[id]), "item", id, { 1, 10, 100 }, id)
 		end
-		for id, color in { potion_speed = C.blue, potion_coins = C.orange, potion_luck = C.green, treat = C.pink, tuft = C.cyan } do
+		for id, color in { potion_speed = C.blue, potion_coins = C.orange, potion_luck = C.green, treat = C.pink, tuft = C.cyan } :: { [string]: Color3 } do
 			put(id, color, L.item(id), "item", id, { 1, 10, 100 }, id)
 		end
 	elseif kind == "sleds" then
@@ -174,7 +174,7 @@ local function shelf(): { Row }
 		put("speed", C.blue, L.t("speed"), "speed", "", { 1e4, 1e6, 1e9 }, nil, "bolt")
 		put("rebirths", C.violet, L.t("rebirths"), "rebirths", "", { 1, 5, 10 }, "podium")
 		put("tread", C.leaf, L.t("admin_tread"), "tread", "", { 1, 4, #Balance.treadmills }, "mill_4")
-		for id, icon in { runners = "rush", magnet = "magnet", nitro = "bolt" } do
+		for id, icon in { runners = "rush", magnet = "magnet", nitro = "bolt" } :: { [string]: string } do
 			put(id, C.cyan, L.t("up_" .. id), "up", id, { 0, 5, Balance.upgrades[id].max }, nil, icon)
 		end
 	end
@@ -353,7 +353,7 @@ end
 local function hit(at: Vector2): Player?
 	local chars = {}
 	for _, player in Env.players() do
-		table.insert(chars, player.Character)
+		table.insert(chars, player.Character :: Instance) -- нет персонажа: nil не вставится
 	end
 	local ray = Env.camera():ScreenPointToRay(at.X, at.Y)
 	local params = RaycastParams.new()
