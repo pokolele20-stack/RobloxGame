@@ -37,9 +37,9 @@ local SET: { [string]: { side: number?, aim: number, fov: number, out: number?, 
 	any = { aim = 0, fov = 54 },
 	crystal = { side = -1, aim = 2, fov = 69 },
 	desert = { aim = 0, fov = 61, up = -1 },
-	lava = { aim = 0, fov = 65, up = -1.5, out = 10 },
+	lava = { aim = 0, fov = 65, up = -1.5, out = 16 },
 	candy = { aim = 0, fov = 60, up = 3 },
-	space = { aim = 0, fov = 67, up = 6 },
+	space = { aim = 0, fov = 72, up = 6 },
 }
 
 -- Голос хозяина: какой звук и какой высоты. Отказ и радость.
