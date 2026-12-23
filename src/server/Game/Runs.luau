@@ -36,6 +36,7 @@ local Runs = {
 	-- revive: спасение, которого сервер не выдавал, bad: кадр невозможной длины или с чужой меткой, fast: лента обогнала часы,
 	-- rate: кадров больше, чем бывает, gift: подарок урока не положен, drift: у клиента другой заезд, late: лента сильно отстала от часов.
 	Suspect = Signal.new(),
+	held = {} :: { [Player]: boolean }, -- кто едет гонку вдвоём (Duels): обычный заезд и тренировка ждут
 }
 
 type Run = {
@@ -67,6 +68,9 @@ local shift = 0
 -- 20 секунд запаса: выход хранителя, поимка и окно спасения. Ещё столько же на каждую сцену с Большим Бо.
 function Runs.isRunning(player: Player): boolean
 	local run = active[player]
+	if Runs.held[player] then
+		return true
+	end
 	if not run then
 		return false
 	end
@@ -222,6 +226,15 @@ local function take(player: Player, run: Run, part: number, b: buffer)
 	end
 end
 
+-- Гонка вдвоём ведёт свои ленты этой же проверкой. Спасений и подарка урока там нет.
+Runs.take = take
+function Runs.lane(sim: Sim.State): Run
+	return {
+		seed = sim.seed, started = 0, stats = sim.stats, intro = false, event = 0, freeUsed = true, revives = 0, window = 0, asked = false, called = {},
+		sim = sim, gift = false, next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {},
+	}
+end
+
 -- Итог заезда по серверной копии. Внутри нет ожиданий, поэтому один заезд нельзя закрыть дважды.
 local function settle(player: Player, run: Run): Net.Result
 	close(player)
@@ -323,6 +336,9 @@ end
 
 -- home: из какого мира. На что не хватает «Скорости», то заменяется самым дальним по силам.
 local function start(player: Player, home: number?): Net.Result
+	if Runs.held[player] then
+		return Net.fail("Busy")
+	end
 	Runs.leave(player)
 	local data = P.get(player)
 	if not data then

@@ -59,6 +59,7 @@ Config.Leaderboard = {
 	boards = {
 		Best = { storeName = "LB_Best_v2", period = "all", topN = 50 },
 		Rebirths = { storeName = "LB_Rebirths_v1", period = "all", topN = 50 },
+		Wins = { storeName = "LB_Wins_v1", period = "weekly", topN = 50 }, -- гонки вдвоём
 		Week = { storeName = "LB_Week_v2", period = "weekly", topN = 50 },
 	} :: { [string]: any },
 }
