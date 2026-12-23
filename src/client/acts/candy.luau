@@ -447,8 +447,8 @@ E.candy_kraken = { time = 5.08, hero = { turn = 0.36, high = 0.14, look = 0.41, 
 		{ 3.42, { reach = -0.9, head = -0.1 } },
 		{ FALL - 0.03, { reach = 0.7, head = -0.2 } },
 		{ FALL + 0.1, { lift = -0.06, reach = 0.8, head = -0.28, pitch = -0.08 } },
-		{ FALL + 0.36, { lift = 0.04, reach = -0.7, head = 0.04, jaw = -0.45, flash = 1 } },
-		{ FALL + 0.8, { reach = -0.5, jaw = -0.4, flash = 1 } },
+		{ FALL + 0.36, { lift = 0.05, reach = 0.35, head = 0.04, jaw = -0.45, flash = 1 } },
+		{ FALL + 0.8, { reach = 0.25, jaw = -0.4, flash = 1 } },
 		{ DING - 0.2, { head = 0.06, reach = 0.2 } },
 		{ DING, { head = 0.05 } },
 		{ DING + 0.12, { head = -0.22, lift = -0.05, shut = 1, reach = 0.4 } },
@@ -486,7 +486,7 @@ E.candy_kraken = { time = 5.08, hero = { turn = 0.36, high = 0.14, look = 0.41, 
 		local v = ramp(t, JET, FALL)
 		local y = if v <= 0 or v >= 1 then 0 else h * 0.46 * (1 - (2 * v ^ 0.82 - 1) ^ 2)
 		-- Щупальца поджаты, поэтому туша садится ниже: касание должно быть видно.
-		y -= h * (0.13 * hump(t, FALL - 0.12, FALL, FALL + 0.16, FALL + 0.5) + 0.05 * soft(t, FALL, FALL + 0.4))
+		y -= h * (0.07 * hump(t, FALL - 0.12, FALL, FALL + 0.12, FALL + 0.34) + 0.045 * soft(t, FALL, FALL + 0.4))
 		local turn = 0.5 * (1 - soft(t, 0, 1.4)) + 0.04 * soft(t, FALL, 5)
 		return pose_(e, t, CF(0, y, 0) * A(0, turn, 0), "idle", 0)
 	end
