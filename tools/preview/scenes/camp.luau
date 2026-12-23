@@ -13,39 +13,6 @@ local LIMBS = { { Vector3.new(2, 2, 1), CFrame.new(), 0, 0, "2F7BFF" }, { Vector
 for _, row in LIMBS do row[6] = limb("Fig", row[1], 0, 0, 0, Color3.fromHex(row[5])) end
 for _, p in body do p.Transparency = 1 end
 local swing = 0
--- Щиты и доски в самом мире снимок не рисует: их копии ложатся поверх кадра туда, где они видны.
-local signs = Instance.new("ScreenGui") signs.Name = "Signs" signs.DisplayOrder = 0 signs.Parent = gui
-local function fit(o, w, h, k)
-	for _, ch in o:GetChildren() do
-		if ch:IsA("GuiObject") then
-			local cw, chh = ch.Size.X.Scale * w + ch.Size.X.Offset, ch.Size.Y.Scale * h + ch.Size.Y.Offset
-			if ch:IsA("TextLabel") and ch.TextScaled then ch.TextScaled = false ch.TextSize = math.max(1, math.min(chh * 0.8, cw / math.max(1, Ui.wide(ch.Text, 100)) * 100)) elseif ch:IsA("TextLabel") then ch.TextSize = math.max(1, ch.TextSize * k) end
-			fit(ch, cw, chh, k)
-		end
-	end
-end
-local function drawSigns()
-	signs:ClearAllChildren()
-	local cam = WS.CurrentCamera
-	local function to(at) local p = cam.CFrame:PointToObjectSpace(at) local f = env.view.Y / 2 / math.tan(math.rad(cam.FieldOfView / 2)) / -p.Z return env.view.X / 2 + p.X * f, env.view.Y / 2 - p.Y * f, f, p.Z < -1 end
-	for _, g in WS.Live:GetDescendants() do
-		local x, y, w, h, k = 0, 0, 0, 0, 1
-		if g:IsA("BillboardGui") and g.Enabled then
-			local cx, cy, f, ahead = to(g.Parent.Position + g.StudsOffsetWorldSpace)
-			if not ahead or f < 3 then continue end
-			w, h = g.Size.X.Scale * f, g.Size.Y.Scale * f x, y = cx - w / 2, cy - h / 2
-		elseif g:IsA("SurfaceGui") and (cam.CFrame.Position - g.Parent.Position):Dot(g.Parent.CFrame.LookVector) > 0 then
-			local s = g.Parent.Size
-			local ax, ay, f, ahead = to((g.Parent.CFrame * CFrame.new(s.X / 2, s.Y / 2, 0)).Position) local bx, by, _, ahead2 = to((g.Parent.CFrame * CFrame.new(-s.X / 2, -s.Y / 2, 0)).Position)
-			if not ahead or not ahead2 or f < 3 then continue end
-			x, y, w, h = math.min(ax, bx), math.min(ay, by), math.abs(ax - bx), math.abs(ay - by)
-			k = w / (s.X * g.PixelsPerStud)
-		else continue end
-		local box = Instance.new("Frame") box.BackgroundTransparency = 1 box.Position = UDim2.fromOffset(x, y) box.Size = UDim2.fromOffset(w, h) box.Parent = signs
-		for _, ch in g:GetChildren() do if ch:IsA("GuiObject") then ch:Clone().Parent = box end end
-		fit(box, w, h, k)
-	end
-end
 local plain = shot
 shot = function(name, what)
 	if what ~= "gui" then drawSigns() else signs:ClearAllChildren() end
