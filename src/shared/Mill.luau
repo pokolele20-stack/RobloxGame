@@ -16,10 +16,10 @@ M.FIRST = 3 -- первая вещь доезжает до игрока на э�
 M.PAW, M.GOLD = 0.4, 4
 M.LADDER = { { 5, 1.5 }, { 15, 2 }, { 30, 3 } } -- лапок подряд без падения и во сколько раз дороже следующие
 
--- high: висит над лентой, взять можно только в прыжке.
+-- soon: вещи следующей полуминуты, экран показывает их заранее. high: висит над лентой, взять можно только в прыжке.
 export type Item = { at: number, lane: number, kind: string, high: boolean }
 export type Event = { kind: string, item: Item, gain: number, mult: number, up: boolean }
-export type Play = { seed: number, t: number, lane: number, from: number, turned: number, jumped: number, streak: number, best: number, gain: number, phase: number, items: { Item }, next: number, late: { Item } }
+export type Play = { seed: number, t: number, lane: number, from: number, turned: number, jumped: number, streak: number, best: number, gain: number, phase: number, items: { Item }, soon: { Item }, next: number, late: { Item } }
 
 -- Темп: длина доли и скорость ленты в studs/с. После шестой полуминуты не растёт.
 function M.beat(phase: number): number
@@ -27,6 +27,18 @@ function M.beat(phase: number): number
 end
 function M.speed(phase: number): number
 	return 25 + 2.5 * math.min(phase, 6)
+end
+
+-- Сколько ленты прошло к секунде t. Новый темп набирается за секунду, без рывка.
+function M.way(t: number): number
+	local out = 0
+	for k = 0, math.floor(t / M.PHASE) do
+		local v, was = M.speed(k), if k > 0 then M.speed(k - 1) else M.speed(k)
+		local u = math.min(M.PHASE, t - k * M.PHASE)
+		local r = math.min(1, u)
+		out += was * r + (v - was) * r * r / 2 + v * (u - r)
+	end
+	return out
 end
 
 function M.mult(streak: number): number
@@ -130,7 +142,7 @@ function M.phase(seed: number, phase: number): { Item }
 end
 
 function M.new(seed: number): Play
-	return { seed = seed, t = 0, lane = 2, from = 2, turned = -9, jumped = -9, streak = 0, best = 0, gain = 0, phase = 0, items = M.phase(seed, 0), next = 1, late = {} }
+	return { seed = seed, t = 0, lane = 2, from = 2, turned = -9, jumped = -9, streak = 0, best = 0, gain = 0, phase = 0, items = M.phase(seed, 0), soon = M.phase(seed, 1), next = 1, late = {} }
 end
 
 function M.airborne(p: Play, t: number): boolean
@@ -160,7 +172,7 @@ function M.step(p: Play, t: number, out: { Event }): { Event }
 				break
 			end
 			p.phase += 1
-			p.items, p.next = M.phase(p.seed, p.phase), 1
+			p.items, p.soon, p.next = p.soon, M.phase(p.seed, p.phase + 1), 1
 			continue
 		end
 		if item.at > t then
@@ -239,8 +251,10 @@ end
 -- Проигрывает посылку. limit: дальше этой секунды время уйти не могло. nil: посылка врёт. Иначе прибавка в секундах прироста.
 function M.replay(p: Play, b: buffer, limit: number): number?
 	local upto = buffer.readu32(b, 0) / 1000
-	if upto > limit or upto < p.t then
+	if upto > limit then
 		return nil
+	elseif upto <= p.t then
+		return 0 -- та же посылка второй раз: ответ на первую не дошёл
 	end
 	local before, out = p.gain, {}
 	for at = 4, buffer.len(b) - 5, 5 do

@@ -54,6 +54,8 @@ local LOOK: { [string]: Look } = {
 	} },
 }
 
+HatchWorld.LOOK = LOOK
+
 local function hex(c: string): Color3
 	return Color3.fromHex(c)
 end
