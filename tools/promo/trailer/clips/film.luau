@@ -34,7 +34,8 @@ while t < 20 do
 	elseif part == "rise" then
 		shoot(LAIR, V(-28, 1.8, -31), V(0, 11, -11), V(-22, 1.5, -26), V(-1, 13, -10), since / 1.2, 58, 66)
 	elseif part == "roar" or part == "slam" then
-		shoot(LAIR, V(-8, 14, -41), V(0, 15, -9), V(-4, 12, -33), V(0, 15.5, -9), since / 1.75, 56, 58) -- на высоте груди: снизу пасть закрывает борода
+		local u = math.clamp((since - 1.45) / 0.35, 0, 1) -- взгляд падает вместе с кулаками
+		shoot(LAIR, V(-25, 34, -46), V(-1, 21.5, -14), V(-19, 27, -45), V(0, 14.5, -18), u * u * (3 - 2 * u), 44, 47) -- сверху сбоку: видно пасть, глаза и корону
 	end
 	if part ~= "" and part ~= "wait" then snap() else heard, bursts = {}, {} end
 end

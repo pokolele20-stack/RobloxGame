@@ -9,21 +9,22 @@ import music
 from dsp import SR
 W = int(sys.argv[1]) if len(sys.argv) > 1 else 1920; H = W * 9 // 16; FPS = 30
 OUT, SND = ROOT / 'out/trailer', ROOT / 'out/sound'; FILE = OUT / ('promo.mp4' if W == 1920 else f'promo_{W}.mp4')
-BAR = 4 * 60 / 152; LEAD, TAIL = 2.5, 2.25 # такт музыки в секундах; сколько тактов до неё и после последнего удара
+BAR = 4 * 60 / 152; LEAD, TAIL = 2.1, 1.45 # такт музыки в секундах; сколько тактов до неё и после последнего удара. Всего не больше 29,5 с: Roblox берёт до 30
 
 # клип, опорный кадр (план, звук в нём или номер кадра), в каком такте этот кадр стоит, начало плана
 SHOTS = [
-    ('film', 'eye', 'near', -2.25, -2.5), ('film', 'rise', 33, -1, -1.7), ('film', 'roar', 'smash', 0, -1), # глаз, встаёт, рёв и удар
+    ('film', 'eye', 'near', -2.1, -2.1), ('film', 'rise', 32, -.8, -1.47), ('film', 'roar', 'smash', 0, -.8), # глаз, встаёт, рёв и удар
     ('gate', '', 'smash', .75, .25),       # прыжок через ворота, приземлился на долю
     ('chase', 'front', 4, 1.25, 1.25), ('chase', 'ride', 20, 2, 2),
     ('leap', '', ('smash', 1), 3.75, 3), ('smash', '', ('smash', 1), 4.5, 4),
     ('wild', '', 'tame', 6, 5),            # приручён ровно на такте
     ('hatch', 'egg', 'hatch', 8, 6.75),    # удары по яйцу на долях, скорлупа лопается на тарелке
-    ('hatch', 'phoenix', 'nitro', 10.25, 10),
-    *[('worlds', f'w{w}', 6, 12 + i / 2, 12 + i / 2) for i, w in enumerate((3, 4, 5, 7, 8))],
-    ('dragon', '', 38, 14.5, 14.5), ('catch', '', 28, 16, 15.5), # лапа накрывает сани на последнем ударе
+    ('hatch', 'phoenix', 'nitro', 10.25, 10.1),
+    *[('worlds', f'w{w}', 6, 11 + i / 2, 11 + i / 2) for i, w in enumerate((3, 4, 5, 7, 8))],
+    ('dragon', '', 38, 13.5, 13.5), ('catch', '', 28, 15, 14.5), # лапа накрывает сани на последнем ударе
 ]
-END = 16 + TAIL
+LAST, SKIP = 15, 11 # последний удар; из музыки вынут такт SKIP: до него яйца, после миры
+END = LAST + TAIL
 at = lambda bar: round((bar + LEAD) * BAR * FPS)
 tapes = {c: [json.loads(x) for x in open(OUT / f'{c}.jsonl')] for c in {s[0] for s in SHOTS}}
 
@@ -64,7 +65,7 @@ def sign():
     for dy, c in ((7, '#33261E'), (0, '#FFF6E4')): d.text((w / 2, up + h / 2 + dy), 'Race a Yeti', font=font, fill=c, anchor='mm', stroke_width=7, stroke_fill='#33261E')
     k = W / 1920; return im.resize((round(w * k), round(im.height * k)), Image.LANCZOS)
 
-DROP = 16.25 # доска падает на вторую долю после удара
+DROP = LAST + .25 # доска падает на вторую долю после удара
 def hang(im, board, t):
     """Доска спускается с перелётом, как в игре (Back, 0,4 с), и докачивается на верёвках."""
     if t < 0: return
@@ -100,16 +101,17 @@ def sound(frames):
             far = name == 'smash' and pitch == .4 # йети ломает обочину: в игре это фон, реже и тише
             if k - last.get((name, pitch), -99) < (10 if far else 3): continue
             last[name, pitch] = k; play(name, pitch, loud * (.3 if far else 1), k / FPS)
-    for name, pitch, loud, bar in (('smash', .5, 1.5, 16), ('caught', 1, .8, 16.05), ('land', .7, 1.3, DROP + .2), ('roar', .8, 1.2, 16.6)): play(name, pitch, loud, beat(bar)) # поимка: в игре эти звуки идут позже, чем нужно склейке
-    # музыка с нулевого такта до шестнадцатого
-    x = load(SND / 'music_run.ogg')[:, :int(16 * BAR * SR)]; x[:, -2000:] *= np.linspace(1, 0, 2000); put(tune, x, beat(0) * SR, 1)
+    for name, pitch, loud, bar in (('smash', .5, 1.5, LAST), ('caught', 1, .8, LAST + .05), ('land', .7, 1.3, DROP + .2), ('roar', .8, 1.2, LAST + .6)): play(name, pitch, loud, beat(bar)) # поимка: в игре эти звуки идут позже, чем нужно склейке
+    # музыка с нулевого такта до шестнадцатого без одного такта
+    x = load(SND / 'music_run.ogg')[:, :int(16 * BAR * SR)]; a, c = int(SKIP * BAR * SR), int((SKIP + 1) * BAR * SR); f = np.linspace(0, 1, 800)
+    x = np.concatenate([x[:, :a - 800], x[:, a - 800:a] * (1 - f) + x[:, c - 800:c] * f, x[:, c:]], 1); x[:, -2000:] *= np.linspace(1, 0, 2000); put(tune, x, beat(0) * SR, 1)
     # до неё удары тайко под склейки и нарастающий ветер
     one = lambda name: np.stack([music.drum(name)] * 2)
-    for bar, g in ((-2.5, .5), (-2.25, .35), (-1.7, .6), (-1, .8), (0, .9)): put(tune, one('taiko'), beat(bar) * SR, g)
+    for bar, g in ((-2.1, .5), (-1.47, .6), (-.8, .8), (0, .9)): put(tune, one('taiko'), beat(bar) * SR, g)
     wind = one('rise'); put(tune, wind, beat(0) * SR - wind.shape[1], .5)
     end = music.Song(152, 6); end.put(0, music.drum('crash'), .35, .2, .4); end.kick(0, 'taiko', 1); end.put(0, music.drum('kick'), .8); end.put(0, music.bass(28, 3.2), .8, 0, .1)
     for k, m in enumerate((52, 59, 64, 67, 71)): end.put(0, music.strings(m, 3.3), .4, -.6 + .3 * k, .4); end.put(0, music.brass(m, 1.6), .2, .5 - .25 * k, .4)
-    end = end.master(2.2, .9); put(tune, end * np.sqrt((x[:, -int(2 * BAR * SR):-2000] ** 2).mean() / (end[:, :SR] ** 2).mean()) * 1.1, beat(16) * SR, 1)
+    end = end.master(2.2, .9); put(tune, end * np.sqrt((x[:, -int(2 * BAR * SR):-2000] ** 2).mean() / (end[:, :SR] ** 2).mean()) * 1.1, beat(LAST) * SR, 1)
     # под рёвом и ударами музыка приседает
     loud = np.abs(fx).max(0); b = 1024; env = np.repeat(np.array([loud[i:i + b].max() for i in range(0, n, b)]), b)[:n]; k = int(.12 * SR); env = np.convolve(np.pad(env, (k, k), 'edge'), np.ones(k) / k, 'same')[k:-k]
     y = .75 * tune / (1 + .8 * env) + .85 * fx; y[:, -int(.5 * SR):] *= np.linspace(1, 0, int(.5 * SR)) ** 1.5
