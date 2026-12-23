@@ -1107,7 +1107,7 @@ local function aim(e: any): any
 	local head = road(e.s):PointToObjectSpace(rig:node("Head").Position).Z
 	e.muzzle = e.muzzle or e.nose + head
 	e.snout = max(e.snout or e.nose, e.muzzle - head)
-	table.insert(points, { p = V3(0, 0.45 * e.tall, -e.snout), x = if pull then 0.76 else 0.9 })
+	table.insert(points, { p = V3(0, 0.45 * e.tall, -e.snout), x = if pull then 0.76 elseif e.phase == "push" then 0.78 else 0.9 })
 	table.insert(points, { p = V3(e.side + 1.2, 0, e.mate), x = 0.62 })
 	table.insert(points, { p = V3(e.side + 1.2, 6, e.mate), x = 0.62 })
 	local yaw, high, top, low, fov = 0.74, 0.2 * e.tall + 1.3, 0.92, 0.68, 40
@@ -1119,10 +1119,10 @@ local function aim(e: any): any
 		end
 	elseif e.phase == "push" then
 		local back = e.s - e.x
-		yaw, high, look = 0.62, 0.3 * q.tall + 1.5, V3(0, 0.42 * q.tall, back * 0.45)
+		yaw, high, look = 0.62, 0.3 * q.tall + 1.5, V3(0, 0.6 * q.tall, back * 0.45)
 		boxOf(points, V3(q.fx * 0.4, q.tall / 2, q.fz * 0.4), V3(0, q.tall / 2, back), 0.92)
 		local far = back + q.fz / 2 + 4
-		table.insert(points, { p = V3(0, e.yeti.height * 1.5, far), x = 0.9 })
+		table.insert(points, { p = V3(0, e.yeti.height * 1.64, far), x = 0.9 })
 		table.insert(points, { p = V3(e.yeti.height * 0.5, e.yeti.height * 0.6, far), x = 0.96 })
 		top, low = 0.94, 0.84
 	elseif e.phase == "finish" then
@@ -1146,16 +1146,17 @@ local function camera(e: any, dt: number)
 	end
 	local g = e.goal
 	local yaw, high, far, look, fov = g.yaw, g.high, g.far, g.look, g.fov
-	local rate = if e.phase == "pull" then 3.5 else 5
+	local rate = if e.phase == "pull" then 3.5 elseif e.phase == "push" then 9 else 5 -- йети встаёт за полсекунды: отъехать надо раньше
 	if e.phase == "intro" then
 		-- Зверь целиком, наезд на лапу, пока она поднимается, удар, и камера отлетает за волной.
 		local rig = e.rig
 		local up = soft(e.t / (HIT - 0.1))
 		local u = soft((e.t - HIT - 0.05) / 1.65)
-		local paw = V3(rig.size.X * 0.2, mix(0.42, 0.3, up) * e.tall, -rig.size.Z * mix(0.1, 0.34, up))
+		local fly = if rig.gait == "hop" or rig.gait == "fly" then 0.45 else 0 -- эти перед ударом взлетают целиком: камера выше и дальше
+		local paw = V3(rig.size.X * 0.2, (mix(0.42, 0.3, up) + fly * 0.7 * up) * e.tall, -rig.size.Z * mix(0.1, 0.34, up))
 		yaw = mix(mix(0.98, 0.8, up), yaw, u)
 		high = mix(mix(0.16, 0.08, up) * rig.height + 0.6, high, u)
-		far = mix(far * mix(0.82, 0.56, up), far, u)
+		far = mix(far * mix(0.82, 0.56 + 0.6 * fly, up), far, u)
 		look = paw:Lerp(look, soft(u * 1.2))
 		fov = mix(50, fov, u)
 		rate = 60
@@ -1182,7 +1183,8 @@ local function camera(e: any, dt: number)
 	local cam = Env.camera()
 	cam.CameraType = Enum.CameraType.Scriptable
 	cam.FieldOfView = v.fov
-	cam.CFrame = CFrame.lookAt(from, to) * A(0, 0, e.kick * 0.012) * Fx.shakeOffset(dt)
+	local at = CFrame.lookAt(from, to) * A(0, 0, e.kick * 0.012) * Fx.shakeOffset(dt)
+	cam.CFrame = at + V3(0, max(0, STAGE.Y + 0.6 - at.Y), 0) -- тряска не загоняет камеру под снег
 end
 
 -- Где на экране грудь зверя.
@@ -1344,6 +1346,9 @@ local function person(e: any, dt: number, tau: number?, up: number)
 		return
 	end
 	local s = e.s - e.mate
+	if e.phase == "finish" then
+		s -= 2.6 * clamp((12 - e.tall) / 4, 0, 1) * soft(e.t / 0.6) -- камера сбоку: мелкого зверя он бы закрыл
+	end
 	local at = road(s, e.side)
 	if e.phase == "intro" and e.t < TAKE then
 		-- Стоит рядом, от удара подлетает и вертит головой: где это мы.
