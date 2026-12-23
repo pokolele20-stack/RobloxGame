@@ -2,7 +2,7 @@
  "id": "kit_crystal",
  "kit": true,
  "assetId": 86077686167717,
- "mark": "6603da2a464f",
+ "mark": "ee636d044b9c",
  "slots": {
   "Rock": "#46338C",
   "RockD": "#2B1B60",
@@ -98,6 +98,21 @@
     ]
    },
    "tris": 228
+  },
+  "crystal_side2": {
+   "size": [
+    10.46,
+    8.35,
+    20.6
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 214
   },
   "crystal_bit1": {
    "size": [

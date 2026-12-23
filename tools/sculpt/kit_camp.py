@@ -586,17 +586,15 @@ def lantern(m):
     beast(m, 'wolf', (0, -.1, 9.65), (-6, 0, 0), .9, more=False, teeth=False); hang(m, (0, -3.6, 10.3), 'Lamp', 2.3); drift(m, (0, -3.0, 10.75), (.5, .8, .35), 3)
     drift(m, (.3, .2, 0), (2.4, 2.1, 1.5), 4); m.stone((-1.5, -1.2, .4), (1.0, .8, .9), 'Stone', 5, 12, flat=-.4, top='Snow', topn=.6)
 
-@K.prop(nodes={'Flame': (0, 0, .8)})
+@K.prop(nodes={'Flame1': (0, 0, .8), 'Flame2': (1.0, .6, .8), 'Flame3': (-.9, .8, .8), 'Flame4': (0, -1.15, .8)})
 def campfire(m):
-    """Костёр: кольцо камней в снегу, шалаш из поленьев, пламя закручено жгутом и вращается вокруг своей оси, внутри светлая сердцевина."""
+    """Костёр: кольцо камней в снегу, шалаш из поленьев, над ним четыре языка пламени, каждый качается сам (Flame1 главный). Брюхо у огня светлое, корни и кончики рыжие."""
     for i in range(9): a = 2 * math.pi * i / 9; m.stone((3.2 * math.cos(a), 3.2 * math.sin(a), .45), (.95, .8, .85), ('Stone', 'Stone2')[i % 2], i + 2, 11, rot=(0, 0, math.degrees(a)), flat=-.5, top='Snow' if i % 3 else None, topn=.7)
     m.cyl((0, 0, 0), (0, 0, .3), 2.8, 2.6, 'Dark', 9)
     for i in range(6): a = 2 * math.pi * (i + .3) / 6; d = A(math.cos(a), math.sin(a), 0); tube(m, [d * 2.5 + A(0, 0, .35), d * 1.2 + A(0, 0, 1.6), d * -.35 + A(d[1] * .3, -d[0] * .3, 2.9)], [.42, .46, .38], ('Log', 'Dark', 'Log2')[i % 3], 6, 'End')
-    # пламя слоями: внутри светлый язык, вокруг рыжие, у корня красные; все закручены в одну сторону
-    m.flame((0, 0, .5), 7.0, 1.5, 'Glow', (.5, .2), .55, 6, 6, 'Flame', .3)
-    for i, (h, r) in enumerate(((5.6, 1.05), (4.4, .95), (6.0, 1.1), (4.0, .9), (5.0, 1.0))): a = 2 * math.pi * i / 5 + .3; m.flame((1.15 * math.cos(a), 1.15 * math.sin(a), .4), h, r, 'GlowFire', (.75 * math.cos(a + 1), .75 * math.sin(a + 1)), .5, 6, 5, 'Flame', .3, i)
-    for i in range(6): a = 2 * math.pi * i / 6; m.flame((1.95 * math.cos(a), 1.95 * math.sin(a), .3), (2.6, 1.9, 2.3)[i % 3], .7, 'Red', (.5 * math.cos(a + .8), .5 * math.sin(a + .8)), .4, 5, 3, 'Flame', .2, i)
-    for i in range(4): a = 2.1 * i + .5; bulb(m, (1.7 * math.cos(a), 1.7 * math.sin(a), 4.9 + .8 * i), .2, 'Glow', 'Flame')
+    m.flame((0, 0, .5), 7.4, 1.6, ((.41, 'Glow'), (9, 'GlowFire')), (.5, .2), .55, 6, 6, 'Flame1', .3)
+    for i, (h, r) in enumerate(((5.6, 1.1), (4.4, .95), (6.0, 1.15), (4.0, .95), (5.0, 1.05))): a = 2 * math.pi * i / 5 + .3; m.flame((1.2 * math.cos(a), 1.2 * math.sin(a), .4), h, r, ((.3, 'GlowFire'), (.5, 'Glow'), (9, 'GlowFire')), (.75 * math.cos(a + 1), .75 * math.sin(a + 1)), .5, 6, 5, f'Flame{(2, 3, 3, 4, 2)[i]}', .3, i)
+    for i in range(4): a = 2.1 * i + .5; bulb(m, (1.7 * math.cos(a), 1.7 * math.sin(a), 4.9 + .8 * i), .2, 'Glow', f'Flame{i + 1}')
     for i in range(4): a = 1.6 * i + .4; drift(m, (3.9 * math.cos(a), 3.9 * math.sin(a), 0), (1.1, .8, .6), i, rot=math.degrees(a) + 90)
 
 @K.prop
@@ -623,7 +621,9 @@ def record(m, gold):
         a, b = f(i / n, 1), f((i + 1) / n, 1); t = (a + b) / 2 - A(0, 0, 1.0)
         for y in (-1, 1): face(m, trim if not gold else 'Ruby', [p + A(0, .02 * y, 0) for p in (a, b, t)], A(0, y, 0), 'flag', 'Flag')
     c = f(.5, .5); N = lambda y: unit(A(-.55 * 4.2 * math.cos(2.1) * .65 / 4.6, 1, 0)) * y
-    for y in (-1, 1): flat(m, 'Ruby' if gold else 'Snow', [ngon(5, 1.75)] if gold else PAW, c, N(y), .3, k=1 if gold else 1.55, bone='Flag'); flat(m, 'Snow', PAW, c, N(y), .36, k=1.05, bone='Flag') if gold else None
+    for y in (-1, 1):     # нашивка отстоит от складок, поэтому у неё есть изнанка: сбоку она пропадала
+        for s in (1, -1): flat(m, ('Ruby' if gold else 'Snow') if s > 0 else cl[0], [ngon(5, 1.75)] if gold else PAW, c + N(y) * (.28 + .02 * s), N(y) * s, 0, k=1 if gold else 1.55, bone='Flag')
+        if gold: flat(m, 'Snow', PAW, c, N(y), .36, k=1.05, bone='Flag')
     if gold:
         m.lathe([(.5, 0), (.85, .35), (.75, .6)], ['Gold2', 'Gold'], (0, 0, 11.2), sides=5)
         for i in range(5): a = 2 * math.pi * i / 5; cone(m, (.62 * math.cos(a), .62 * math.sin(a), 11.7), (.95 * math.cos(a), .95 * math.sin(a), 12.7), .28, 'Gold', 4)

@@ -67,7 +67,7 @@ class Prop(Model):
         """Вал вдоль дороги подушками. B границы подушек по y, prof профиль [(x, z)...] от дороги наружу, k высота каждой подушки, low высота складки между ними. На обоих концах складка, профиль там один: стык соседних секций прячется в ней, торец закрыт цветом cap (color нижнего ряда)."""
         Y, H = [], []
         for a, b, h in zip(B, B[1:], k):
-            for u in ((0, .1, .34, .68, .92) if b - a > 5.5 else (0, .13, .5, .87)): Y.append(a + (b - a) * u); H.append(low if u == 0 else h * math.sin(math.pi * u) ** .42)
+            for u in ((0, .1, .34, .68, .92) if b - a > 5.5 else (0, .13, .5, .87)): Y.append(a + (b - a) * u); H.append(low if u == 0 else max(low * 1.05, h * math.sin(math.pi * u) ** .42))     # у складки всегда подъём: иначе торец соседней секции торчал над ней полоской
         Y.append(B[-1]); H.append(low); n = len(prof) - 1; w = 2 * math.pi / (B[-1] - B[0])
         P = [[A((x + wave * math.sin(w * (y - B[0]) + i)) * (.6 + .4 * h) if 0 < i < n else x, y, z * h) for y, h in zip(Y, H)] for i, (x, z) in enumerate(prof)]; self.net(P, color, group, ends=cap or (color[0] if isinstance(color, (list, tuple)) else color))
     def puff(self, at, size, cols, sides=8, rot=(0, 0, 0), zig=0.0, border=(), low=-.35, n=3, group='round', bone='Body', wob=0.0, seed=1):
@@ -94,8 +94,8 @@ class Prop(Model):
             dr, dz = (*q, 0, 0)[:2]; G.append([A((r + dr * e) * math.cos(a), (r + dr * e) * math.sin(a), z + dz * e) for j in range(sides) for a, e in ((-2 * math.pi * (j + spin) / sides, 1 if j % 2 else -1),)])
         self.net(G, cols, group, bone, loop=True)
     def flame(self, at, h, r, color, sway=(0, 0), twist=.5, sides=6, n=5, bone='Body', wave=.16, seed=0, group='round'):
-        """Язык пламени: капля с тонким хвостом, тело изгибается волной и закручено. sway куда уходит кончик."""
-        o = A(*at); G = []
+        """Язык пламени: капля с тонким хвостом, тело изгибается волной и закручено. sway куда уходит кончик. color: имя или слои жара снизу вверх [(до какой доли высоты, имя)...], граница посреди пояса сетки (доли (i + .5) / n) ложится острыми зубцами."""
+        o = A(*at); G = []; heat = color; color = heat if isinstance(heat, str) else lambda i, j, c, v: next(q for t, q in heat if (c[2] - o[2]) / h < t)
         for i in range(n + 1):
             t = i / n; w = r * (.62 + 1.5 * t if t < .25 else (1 - (t - .25) / .75) ** 1.15); c = o + A(*sway, 0) * t ** 1.6 + A(math.sin(5 * t + seed), math.cos(4 * t + seed), 0) * wave * r * min(1, 3 * t) * (1 - .3 * t) + A(0, 0, h * t)
             G.append([c + A(math.cos(a), math.sin(a), 0) * w * (1.12 if j % 2 else .84) for j in range(sides) for a in (-2 * math.pi * j / sides + twist * 2 * t + seed,)])

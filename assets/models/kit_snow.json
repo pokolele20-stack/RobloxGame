@@ -2,7 +2,7 @@
  "id": "kit_snow",
  "kit": true,
  "assetId": 103019187228682,
- "mark": "648d35b96ebc",
+ "mark": "478868c95010",
  "slots": {
   "Snow": "#F6FAFF",
   "SnowB": "#B3D4F6",
@@ -61,7 +61,7 @@
      0.0
     ]
    },
-   "tris": 767
+   "tris": 791
   },
   "snow_c": {
    "size": [
@@ -91,7 +91,22 @@
      0.0
     ]
    },
-   "tris": 235
+   "tris": 239
+  },
+  "snow_side2": {
+   "size": [
+    9.31,
+    6.36,
+    20.6
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 209
   },
   "snow_bit1": {
    "size": [

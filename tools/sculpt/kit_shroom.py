@@ -189,16 +189,22 @@ def shroom_c(m):
     for i, (a, l) in enumerate(((62, 6.4), (128, 5.6), (240, 6.2), (322, 5.6))): frond(m, (0, 0, .3), a, l, 2.9 + .5 * (i % 2), pairs=4)
     m.on(0); m.stone((0, 0, 0), (2.7, 2.5, 1.2), 'RootD', 3, 12, flat=-.05, top='MossD', topn=.5); ground(m)
 
-@K.prop
-def shroom_side(m):
-    """Два корня заплетены косой вдоль дороги, из-под них лезут шляпки со светящимся исподом. Все кольца лежат в плоскостях y = const, период ровно 20,6: торцы одинаковы и стыкуются."""
-    L, w = 10.3, 2 * math.pi / 20.6
-    m.net([[A(x, y, z * (1 + .16 * math.cos(w * y + math.pi))) for y in np.linspace(-L, L, 4)] for x, z in ((-4.5, 0), (-3.9, 1.8), (0, 2.7), (4.5, 0))], ['MossD', 'Moss', 'Moss'], 'round')
-    for ph, x0, ax, z0, az, r, c, sd in ((.5, -.3, 2.6, 3.5, 1.35, 1.35, ('Root', 'RootL', 'RootD'), 0), (.5 + math.pi, .3, 2.6, 3.5, 1.3, 1.2, ('Root', 'MossL', 'RootD'), .5)):
-        shape(m, [[A(x0 + ax * math.sin(w * y + ph) + k * math.cos(a), y, z0 + az * math.cos(w * y + ph) + k * math.sin(a)) for j in range(5) for a in [2 * math.pi * (j + sd) / 5 + .3]] for i, y in enumerate(np.linspace(-L, L, 9)) for k in [r * (1 + .1 * math.cos(math.pi * i))]], tone(*c, .5, -.35), 'root%d' % (sd * 2))
-    m.t = [t for t in m.t if t[1][:, 2].mean() > 2.5 or t[3] == 'round']     # низ корней утонул во мху и не виден
-    for x, y, h, R, c, t in ((-2.6, -4.2, 2.6, 2.1, ('Pink', 'PinkL'), (4, -6)), (-3.3, -1.5, 1.9, 1.3, ('Vio', 'VioL'), (-10, -8)), (-2.8, 5.6, 2.4, 1.75, ('Blue', 'BlueL'), (-6, -8))): puffcap(m, (x, y, .4), h, R, c, t)
+def braid(m, knot, caps):
+    """Два корня заплетены косой вдоль дороги, из-под них лезут шляпки со светящимся исподом. Корни перекручены, поэтому мох на них лежит зубцами. Все кольца лежат в плоскостях y = const, период ровно 20,6: торцы одинаковы и стыкуются. knot: где у корня наплыв."""
+    L, w = 10.3, 2 * math.pi / 20.6; moss = lambda x, y: np.interp(x, (-4.5, -3.9, 0, 4.5), (0, 1.8, 2.7, 0)) * (1 + .16 * math.cos(w * y + math.pi))
+    m.net([[A(x, y, z * (1 + .16 * math.cos(w * y + math.pi))) for y in np.linspace(-L, L, 4)] for x, z in ((-4.5, 0), (-3.9, 1.8), (0, 2.7), (4.5, 0))], ['MossD', 'Moss', 'Moss'], 'round', ends='MossD')
+    n0 = len(m.t)
+    for q, (ph, x0, az, r, c) in enumerate(((.5, -.3, 1.5, 1.35, ('RootL', 'Stem2', 'Root')), (.5 + math.pi, .3, 1.45, 1.25, ('Root', 'MossL', 'RootD')))):
+        shape(m, [[A(x0 + 2.6 * math.sin(w * y + ph) + k * math.cos(a), y, 3.2 + az * math.cos(w * y + ph) + k * .92 * math.sin(a)) for j in range(6) for a in [2 * math.pi * (j + .5 + (-1) ** q * y / L) / 6]] for y in np.linspace(-L, L, 9) for k in [r * (1 + .3 * math.exp(-(y - knot - 7 * q) ** 2 / 6))]], lambda i, j, p, v: c[(1 if q or (i + j) % 3 else 0) if (e := (p[2] - 3.2 - az * math.cos(w * p[1] + ph)) / r) > .08 else 0 if e > -.45 else 2], 'round%d' % q)
+    m.t[n0:] = [t for t in m.t[n0:] if any(p[2] > moss(p[0], p[1]) - .05 for p in t[1])]     # что целиком утонуло во мху, не видно
+    for x, y, h, R, c, t in caps: puffcap(m, (x, y, .4), h, R, c, t)
     ground(m)
+
+@K.prop
+def shroom_side(m): braid(m, -2.0, ((-2.6, -4.2, 2.6, 2.1, ('Pink', 'PinkL'), (4, -6)), (-3.3, -1.5, 1.9, 1.3, ('Vio', 'VioL'), (-10, -8)), (-2.8, 5.6, 2.4, 1.75, ('Blue', 'BlueL'), (-6, -8))))
+
+@K.prop
+def shroom_side2(m): braid(m, 1.5, ((-2.7, .6, 2.9, 2.3, ('Vio', 'VioL'), (-4, -8)), (-3.4, 7.2, 1.9, 1.4, ('Pink', 'PinkL'), (8, -8)), (-3.4, -6.0, 1.7, 1.2, ('Blue', 'BlueL'), (6, -10))))
 
 @K.prop
 def shroom_bit1(m):

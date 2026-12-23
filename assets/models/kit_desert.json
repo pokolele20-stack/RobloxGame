@@ -2,7 +2,7 @@
  "id": "kit_desert",
  "kit": true,
  "assetId": 97488840919309,
- "mark": "ef66c6239b75",
+ "mark": "43ceb5c177a8",
  "slots": {
   "Sand": "#FFE7AE",
   "SandM": "#EBA24A",
@@ -84,7 +84,7 @@
      0.0
     ]
    },
-   "tris": 653
+   "tris": 677
   },
   "desert_side": {
    "size": [
@@ -101,11 +101,11 @@
    },
    "tris": 252
   },
-  "desert_bit1": {
+  "desert_side2": {
    "size": [
-    3.94,
-    2.63,
-    2.91
+    9.5,
+    7.54,
+    20.6
    ],
    "nodes": {
     "Body": [
@@ -114,7 +114,22 @@
      0.0
     ]
    },
-   "tris": 128
+   "tris": 268
+  },
+  "desert_bit1": {
+   "size": [
+    4.13,
+    2.72,
+    2.77
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 136
   },
   "desert_bit2": {
    "size": [
@@ -174,7 +189,7 @@
      0.0
     ]
    },
-   "tris": 698
+   "tris": 726
   },
   "desert_s": {
    "size": [

@@ -2,7 +2,7 @@
  "id": "kit_space",
  "kit": true,
  "assetId": 137276421712168,
- "mark": "83a3687399bf",
+ "mark": "0c897b4a2bfa",
  "slots": {
   "Rock": "#8F84E0",
   "RockL": "#CFC4FF",
@@ -93,7 +93,7 @@
   },
   "space_side": {
    "size": [
-    9.1,
+    9.23,
     6.48,
     20.6
    ],
@@ -104,7 +104,22 @@
      0.0
     ]
    },
-   "tris": 248
+   "tris": 253
+  },
+  "space_side2": {
+   "size": [
+    9.0,
+    5.98,
+    20.6
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 238
   },
   "space_bit1": {
    "size": [
@@ -123,9 +138,9 @@
   },
   "space_bit2": {
    "size": [
-    3.34,
+    4.2,
     3.0,
-    3.41
+    4.29
    ],
    "nodes": {
     "Body": [
@@ -134,7 +149,7 @@
      0.0
     ]
    },
-   "tris": 115
+   "tris": 123
   },
   "space_o1": {
    "size": [

@@ -947,7 +947,11 @@ function Camp.update(dt: number, inCamp: boolean)
 			faint = if (eye + way * u - base).Magnitude < 4.5 then 1 else 0
 		end
 		item.faint = fade(item.rig, item.faint, faint, dt)
-		item.rig:set("Flame", math.sin(t * 7) * 0.08, t * 1.5, math.cos(t * 9) * 0.08)
+		-- Каждый язык пламени качается на своём корне и тянется вверх своей волной: целиком оно крутилось каруселью.
+		for q = 1, 4 do
+			local s = t * (4.4 + q * 0.9) + q * 2.1
+			item.rig:shift("Flame" .. q, CFrame.new(0, math.sin(s * 1.4) * 0.25, 0) * CFrame.Angles(math.sin(s) * 0.11, math.sin(s * 0.6) * 0.2, math.cos(s * 0.8) * 0.11))
+		end
 		item.rig:set("Flag", 0, math.sin(t * 2.6 + i) * 0.3 + math.sin(t * 7 + i) * 0.08)
 		item.rig:set("Lamp", math.sin(t * 1.9 + i) * 0.07, 0, math.sin(t * 2.3 + i * 2) * 0.09)
 		item.rig:place(item.at)

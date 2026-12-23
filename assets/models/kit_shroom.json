@@ -2,7 +2,7 @@
  "id": "kit_shroom",
  "kit": true,
  "assetId": 119797184174660,
- "mark": "b5755d43f6b5",
+ "mark": "3f18a512cb6b",
  "slots": {
   "Vio": "#8F55FF",
   "VioL": "#C9A0FF",
@@ -93,7 +93,7 @@
   "shroom_side": {
    "size": [
     9.42,
-    6.17,
+    6.18,
     20.6
    ],
    "nodes": {
@@ -103,7 +103,22 @@
      0.0
     ]
    },
-   "tris": 255
+   "tris": 316
+  },
+  "shroom_side2": {
+   "size": [
+    9.83,
+    6.01,
+    20.6
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 316
   },
   "shroom_bit1": {
    "size": [
