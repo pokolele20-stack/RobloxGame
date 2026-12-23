@@ -10,6 +10,7 @@ local Zones = require(Shared.Zones)
 local Eggs = require(Shared.Eggs)
 local PetData = require(Shared.PetData)
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
+local Push = require(script.Parent.Push)
 local LF = ServerScriptService:WaitForChild("LihFolk")
 local PlayerData = require(LF.PlayerData)
 local Currency = require(LF.Currency)
@@ -39,7 +40,7 @@ function Progress.grow(player: Player, team: { P.PetRow }, xp: number): boolean
 		local now = PetData.level(pet.x)
 		if now > before then
 			up = true
-			Net.Push("Level"):Fire(player, { s = pet.s, m = pet.m, level = now })
+			Push("Level"):Fire(player, { s = pet.s, m = pet.m, level = now })
 		end
 	end
 	return up
@@ -75,15 +76,15 @@ local function onLoaded(player: Player, profile: any)
 		Progress.addSpeed(data, gain)
 		Progress.grow(player, P.team(data), away * Balance.OFFLINE_RATE)
 		task.delay(2, function()
-			Net.Push("Offline"):Fire(player, { seconds = away, speed = gain })
+			Push("Offline"):Fire(player, { seconds = away, speed = gain })
 		end)
 	end
 	Pets.fillNests(player)
 end
 
 function Progress.Init()
-	Net.Push("Offline")
-	Net.Push("Level")
+	Push("Offline")
+	Push("Level")
 	PlayerData.Loaded:Connect(onLoaded)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		joined[player] = nil

@@ -8,6 +8,7 @@ local Steps = require(Shared.Journey)
 local Balance = require(Shared.Balance)
 local PetData = require(Shared.PetData)
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
+local Push = require(script.Parent.Push)
 local LF = ServerScriptService:WaitForChild("LihFolk")
 local Currency = require(LF.Currency)
 local Inventory = require(LF.Inventory)
@@ -58,7 +59,7 @@ local function check(player: Player, data: P.Data)
 				local _, earned = Currency.Earn(player, "Coins", math.max(60, Balance.distanceCoins(data.Best)) * (step.runs :: number), "journey")
 				reward.coins = earned
 			end
-			Net.Push("Journey"):Fire(player, reward)
+			Push("Journey"):Fire(player, reward)
 		end
 	end
 	local prize = Steps.album[data.Album + 1]
@@ -68,7 +69,7 @@ local function check(player: Player, data: P.Data)
 			data.Sleds.sled_aurora = true
 		end
 		Inventory.Add(player, prize.item, prize.count, { force = true })
-		Net.Push("Journey"):Fire(player, { album = prize.at, item = prize.item, count = prize.count })
+		Push("Journey"):Fire(player, { album = prize.at, item = prize.item, count = prize.count })
 	end
 end
 
@@ -82,7 +83,7 @@ function J.report(player: Player, kind: string, amount: number)
 end
 
 function J.Init()
-	Net.Push("Journey")
+	Push("Journey")
 	P.check = check
 end
 

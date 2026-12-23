@@ -17,6 +17,7 @@ local Currency = require(LF.Currency)
 local Shop = require(LF.Shop)
 local Policy = require(LF.Policy)
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
+local Push = require(script.Parent.Push)
 
 export type PetRow = { s: string, m: string, x: number } -- вид, окрас, опыт
 export type Data = {
@@ -281,7 +282,7 @@ end
 
 function P.Init()
 	PlayerData.RegisterSlice("Game", P.default)
-	statePush = Net.Push("State")
+	statePush = Push("State")
 	Net.Handle("State.Get", {
 		rate = { burst = 4, perSecond = 1 },
 		args = {},

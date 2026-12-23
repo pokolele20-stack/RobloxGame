@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
+local Push = require(script.Parent.Push)
 
 local Events = {}
 local PERIOD, LENGTH = 1200, 240
@@ -13,7 +14,7 @@ local PLOTS = 8
 function Events.wake(name: string?): boolean
 	local ends = math.max(os.time(), (Workspace:GetAttribute("YetiEvent") :: number?) or 0) + LENGTH
 	Workspace:SetAttribute("YetiEvent", ends)
-	Net.Push("Announce"):FireAll({ kind = "yeti", name = name })
+	Push("Announce"):FireAll({ kind = "yeti", name = name })
 	return true
 end
 

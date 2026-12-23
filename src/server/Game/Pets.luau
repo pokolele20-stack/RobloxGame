@@ -8,6 +8,7 @@ local Balance = require(Shared.Balance)
 local PetData = require(Shared.PetData)
 local Eggs = require(Shared.Eggs)
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
+local Push = require(script.Parent.Push)
 local LF = ServerScriptService:WaitForChild("LihFolk")
 local Inventory = require(LF.Inventory)
 local Shop = require(LF.Shop)
@@ -127,7 +128,7 @@ local function hatch(player: Player, data: P.Data, slot: number): any
 	Quests.report(player, "hatch", 1)
 	Pets.fillNests(player)
 	if PetData.pets[species].rarity >= 4 or mutation == "gold" or mutation == "rainbow" then
-		Net.Push("Announce"):FireAll({ kind = "hatch", name = player.DisplayName, s = species, m = mutation })
+		Push("Announce"):FireAll({ kind = "hatch", name = player.DisplayName, s = species, m = mutation })
 	end
 	return { uid = uid, s = species, m = mutation, egg = nest.egg, new = isNew }
 end
@@ -142,7 +143,7 @@ function Pets.grantSkip(player: Player): boolean
 	local slot = math.clamp(skipSlot[player] or 1, 1, #data.Nests)
 	local result = hatch(player, data, slot)
 	task.defer(function()
-		Net.Push("Hatched"):Fire(player, result)
+		Push("Hatched"):Fire(player, result)
 	end)
 	return true
 end
@@ -155,8 +156,8 @@ function Pets.canSkip(player: Player): (boolean, string?)
 end
 
 function Pets.Init()
-	Net.Push("Announce")
-	Net.Push("Hatched")
+	Push("Announce")
+	Push("Hatched")
 	Journey.fill = Pets.fillNests
 	-- Лакомство: опыт выбранному зверю.
 	Net.Handle("Pets.Feed", {
@@ -191,7 +192,7 @@ function Pets.Init()
 			if not nest then
 				return Net.fail("Empty")
 			end
-			if nest.at > os.time() then
+			if nest.at > os.time() + 1 then -- часы игрока могут спешить на долю секунды
 				return Net.fail("TooEarly")
 			end
 			return Net.ok(hatch(player, data, slot))

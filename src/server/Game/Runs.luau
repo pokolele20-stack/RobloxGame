@@ -12,6 +12,7 @@ local Eggs = require(Shared.Eggs)
 local PetData = require(Shared.PetData)
 local Zones = require(Shared.Zones)
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
+local Push = require(script.Parent.Push)
 local LF = ServerScriptService:WaitForChild("LihFolk")
 local Inventory = require(LF.Inventory)
 local Currency = require(LF.Currency)
@@ -42,7 +43,7 @@ local function allowRevive(player: Player): boolean
 		return false
 	end
 	run.revives += 1
-	Net.Push("Run.Revive"):Fire(player)
+	Push("Run.Revive"):Fire(player)
 	return true
 end
 -- Платное спасение. Если заезд уже закончился, покупка всё равно засчитана: игрок получает зелье.
@@ -65,7 +66,7 @@ function Runs.grantLasso(player: Player): boolean
 	escaped[player] = nil
 	local _, isNew = Pets.give(player, data, species, "normal")
 	P.changed(player)
-	Net.Push("Hatched"):Fire(player, { s = species, m = "normal", new = isNew, wild = true })
+	Push("Hatched"):Fire(player, { s = species, m = "normal", new = isNew, wild = true })
 	return true
 end
 function Runs.canLasso(player: Player): (boolean, string?)
@@ -82,7 +83,7 @@ end
 function Runs.reroll(name: string): boolean
 	shift = (shift + 1) % 10
 	turn()
-	Net.Push("Announce"):FireAll({ kind = "track", name = name })
+	Push("Announce"):FireAll({ kind = "track", name = name })
 	return true
 end
 
@@ -164,7 +165,7 @@ local function finish(player: Player, distance: number, coins: number, eggs: { n
 			table.insert(caught, { s = species, m = mutation, new = isNew })
 			Quests.report(player, "wild", 1)
 			if PetData.pets[species].rarity >= 4 then
-				Net.Push("Announce"):FireAll({ kind = "tame", name = player.DisplayName, s = species, m = mutation })
+				Push("Announce"):FireAll({ kind = "tame", name = player.DisplayName, s = species, m = mutation })
 			end
 		end
 	end
@@ -194,7 +195,7 @@ local function finish(player: Player, distance: number, coins: number, eggs: { n
 end
 
 function Runs.Init()
-	Net.Push("Run.Revive")
+	Push("Run.Revive")
 	turn()
 	task.spawn(function()
 		while true do

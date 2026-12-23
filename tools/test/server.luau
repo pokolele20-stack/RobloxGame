@@ -9,7 +9,10 @@ end
 local Net = require(RS.LihFolk.Net)
 local calls, pushes = {}, {}
 Net.Handle = function(name, spec) calls[name] = spec end
+-- Как в настоящей Net: второе создание канала с тем же именем это ошибка. Мягкая подделка однажды скрыла её, и в игре обрывались все действия.
+local made = {}
 Net.Push = function(name)
+	assert(not made[name], "канал " .. name .. " создан дважды") made[name] = true
 	return { Fire = function(_, p, d) pushes[name] = d or true end, FireAll = function(_, d) pushes[name] = d or true end }
 end
 local LF, G = SSS.LihFolk, SSS.Server.Game
