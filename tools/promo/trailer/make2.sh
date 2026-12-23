@@ -5,7 +5,7 @@
 # Нужны RBX_KEY_FILE, WEB, out/draft (версия игры), out/models, out/sound, out/preview.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
-width=${1:-1920}; name=promo2; which=all; passes=5
+width=${1:-1920}; name=promo2; which=all; passes=6
 [ "$width" = 1920 ] || { name=promo2_$width; which=/2; passes=4; }
 [ "${2:-}" = keep ] || bash tools/promo/trailer/takes.sh
 KEEP=1 node tools/promo/trailer/shoot.mjs "$name" "$width" $which $passes

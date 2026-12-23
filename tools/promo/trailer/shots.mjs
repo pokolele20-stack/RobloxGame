@@ -26,7 +26,7 @@ const RAW = [
   { id: 'gallop', clip: 'train', beats: 1, t: [1.7, 2.1], home: [-79, 10, 147], cam: (q, u) => { const c = q.V(-79, 9.5, 148); return { eye: q.V(-99, 8, 146), at: c, fov: 50 }; } },
   { id: 'match', clip: 'chase', beats: 4, t: [1.02, 2.75], cam: (q, u) => { const c = q.bone('sun_lion', 'Chest'), w = ease((u - .25) / .6); return { eye: q.S(mix(18, 50, w), mix(-26, -17, w), mix(8, 9, w)), at: c.clone().lerp(q.S(-2, 9, 8), w), fov: mix(50, 60, w) }; } },
   // --- погоня
-  { id: 'back', clip: 'chase', beats: 2, t: [6.88, 7.95], cam: (q, u) => ({ eye: q.S(mix(5, 13, ease(u)), mix(-6, -3, u), mix(5, 8, u)), at: q.bone('yeti_king', 'Head').lerp(q.S(-14, 4, 8), mix(.75, .1, ease(u * 2.2))), fov: mix(50, 60, u) }) },
+  { id: 'back', clip: 'chase', beats: 2, t: [6.88, 7.68], cam: (q, u) => ({ eye: q.S(mix(5, 12, ease(u)), mix(-6, -3, u), mix(5, 8, u)), at: q.bone('yeti_king', 'Head').lerp(q.S(-14, 4, 8), mix(.75, .2, ease(u * 1.3))), fov: mix(50, 58, u) }) },
   { id: 'over2', clip: 'chase', beats: 3, t: [5.05, 6.2], k: [[0, 1.2], [.5, .8], [1, .9]], cam: (q, u) => ({ eye: q.P(1822, 15, 1.4), at: q.S(mix(16, -30, ease(u)), mix(5, 27, ease(u)), mix(7, 13, u)), fov: 70 }), sun: [.5, .5], jolt: [[.4, .8]] },
   { id: 'foot', clip: 'chase', beats: 1, t: [1.3, 1.72], cam: (q, u) => ({ eye: q.S(mix(12, 7, u), mix(17, 14, u), 2), at: q.S(-26, 32, 16), fov: 62, roll: -.08 }) },
   { id: 'should', clip: 'chase', beats: 2, t: [0, 1.2], cam: (q, u) => ({ eye: q.S(mix(-74, -66, u), 14, mix(30, 26, u)), at: q.S(14, 10, 5), fov: 56, roll: .04 }) },

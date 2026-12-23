@@ -11,6 +11,8 @@ for s in plan:
     d = max(map(abs, np.diff(g))) / step if len(g) > 1 else 0; near = max((r['near'] for r in R), default=0); up = min((r['up'] for r in R if r['up'] is not None), default=9); gap = max((r.get('gap') or 0 for r in R), default=0)
     flag = ' <-- йети' if d > .9 else ''; flag += ' <-- близко' if near > .3 else ''; flag += ' <-- земля' if up < .4 else ''; flag += ' <-- пусто' if gap > .5 else ''; bad += bool(flag)
     print(f"{s['id']:9} {s['sec']:5.2f} {d:12.2f} {abs(g[-1] - g[0]) if g else 0:12.2f}   | {near:6.2f} | {up:6.1f} | {gap:5.2f}{flag}")
+step = [r['step'] for r in LOG.values() if 'step' in r]
+if step: print(f'копии одного предмета за выдержку расходятся не больше чем на {max(step):.2f} точки в 1080p')
 # Лапа на земле: берётся подошва (низ кожи на последней кости ноги). В каждом касании ищется самый медленный миг: на нём лапа стоит.
 def feet(clip, skin, names, t):
     F = [f for f in T[clip] if t[0] <= f['t'] <= t[1]]; ids = {a[0]: a[3] for f in T[clip] for a in f['ad'] if a[1][2:] == skin and a[1][0] == 's'}; D = json.loads((ROOT / f'out/models/{skin}.skin.json').read_text()); bones = list(D['bones']); g = D['meshes']['Skin']; p = np.array(g['p']).reshape(-1, 3); B, Wt = np.array(g['b']).reshape(-1, 4), np.array(g['w'], float).reshape(-1, 4); out = []
