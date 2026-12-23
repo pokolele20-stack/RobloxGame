@@ -35,6 +35,7 @@ local Hud = {
 	milling = false, -- из них именно игра на дорожке, ставит Mill
 	mill_ = nil :: (() -> ())?, -- играть на дорожке, ставит Main
 	leaveMill = nil :: (() -> ())?, -- сойти с дорожки, ставит CampView
+	onMill = nil :: (() -> ())?, -- игра кончилась, игрок снова бежит в лагере, ставит CampView
 	goMill = nil :: (() -> ())?, -- встать на неё, ставит CampView
 	giveUp = nil :: (() -> ())?, -- закончить заезд в сцене поимки, ставит Main
 	-- Стрелки указателя. Внутри окна это вкладки.
@@ -513,6 +514,7 @@ function Hud.belt(on: boolean)
 	if on then
 		local device = Controls.device()
 		refs.playHow.Text = L.t("mill_" .. device)
+		refs.playHow.TextSize = Ui.fitpx(refs.playHow.Text, 190, 20, true)
 		refs.playKey.Visible = device ~= "touch";
 		(refs.playKey:FindFirstChildOfClass("TextLabel") :: TextLabel).Text = if device == "pad" then "X" else "E"
 		if not Env.test then
@@ -717,7 +719,11 @@ function Hud.campUpdate(dt: number)
 	local nextZone = Zones.list[data.world + 1]
 	if nextZone then
 		refs.worldFill.Size = UDim2.fromScale(math.clamp(shownSpeed / nextZone.need, 0.02, 1), 1)
-		refs.worldText.Text = `{L.t("z_" .. nextZone.id)}  {L.t("world_have", L.num(shownSpeed), L.num(nextZone.need))}`
+		-- На дорожке полоса крупнее: ради неё и бегут.
+		local wide = if onMill then 460 else 330
+		refs.worldText.Text = L.t("world_next", L.t("z_" .. nextZone.id), L.num(shownSpeed), L.num(nextZone.need))
+		refs.worldText.TextSize = Ui.fitpx(refs.worldText.Text, wide - 14, if onMill then 23 else 18, true)
+		refs.worldBar.Size, refs.worldText.Size = UDim2.fromOffset(wide, if onMill then 32 else 26), UDim2.fromOffset(wide - 4, if onMill then 31 else 26)
 	end
 	refs.coins.Text = L.num(shownCoins)
 	tickAt -= dt

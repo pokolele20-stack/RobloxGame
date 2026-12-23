@@ -401,9 +401,16 @@ function Ui.screen(name: string, order: number): (Frame, Frame)
 	Ui.fit()
 	return frame, safe
 end
-function Ui.fit()
+local function factor(): number
 	local view = Env.view()
-	local s = math.clamp(math.min(view.Y / 720, view.X / 1180), 0.5, 1.6)
+	return math.clamp(math.min(view.Y / 720, view.X / 1180), 0.5, 1.6)
+end
+-- Телефон: всё мельче вполовину, поэтому кнопки и мелкие строки берут крупнее.
+function Ui.phone(): boolean
+	return factor() < 0.7
+end
+function Ui.fit()
+	local s = factor()
 	least = math.ceil(11 / s)
 	local top = (if Env.test then 58 else GuiService:GetGuiInset().Y) / s
 	for _, row in screens do

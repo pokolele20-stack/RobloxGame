@@ -1,6 +1,6 @@
 --!strict
 -- Игра на беговой дорожке: связывает сцену, экран, нажатия и сервер. Считает здесь теми же правилами, что на сервере (Shared.Mill),
--- и раз в полторы секунды отсылает, докуда доиграно и что нажато. Чем бы всё ни кончилось, игрок возвращается в лагерь.
+-- и раз в полторы секунды отсылает, докуда доиграно и что нажато. Чем бы всё ни кончилось, игрок снова бежит на своей дорожке в лагере.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -29,7 +29,10 @@ local HOLD = 0.35
 local EARLY = 0.18 -- нажато чуть раньше, чем можно: сыграет, как только станет можно
 local SWIPE = 26 -- столько точек экрана провёл пальцем, и это смена ряда или прыжок
 
+local TAIL = 2 -- столько секунд новая игра ждёт, пока сервер примет конец прошлой
+
 local now: any = nil
+local last: any = nil -- прошлая игра, конец которой ещё не дошёл
 
 ---------------------------------------------------------------------------
 -- Связь с сервером
@@ -43,12 +46,13 @@ local function send(d: any)
 	local fails = 0
 	while d.queue[1] and not d.lost do
 		local e = d.queue[1]
-		local r = Net.Request("Mill.Play", e.b)
+		local r = Net.Request("Mill.Play", d.id, e.b)
 		if r.ok then
 			table.remove(d.queue, 1)
 			fails = 0
 			-- Отсюда счётчик растёт дальше: что было у сервера и что с тех пор собрано.
 			d.base, d.based, d.sure = r.data.speed, d.t, e.gain
+			d.got += r.data.gain
 		else
 			fails += 1
 			if r.code == "Late" or fails == 5 then
@@ -59,6 +63,11 @@ local function send(d: any)
 		end
 	end
 	d.sending = false
+end
+
+-- Дроби рядом с целым счётчиком лишние.
+local function whole(n: number): number
+	return if n < 1000 then math.max(1, math.floor(n + 0.5)) else n
 end
 
 local function report(d: any)
@@ -156,32 +165,51 @@ end
 ---------------------------------------------------------------------------
 -- Ход
 ---------------------------------------------------------------------------
--- Первый раз: сначала ряд, перед первым комом прыжок. Подсказка уходит, когда игрок сделал сам.
+-- Первый раз. Пока лапки лежат прямо под ногами: «Лови лапки». Стрелка появляется перед первой лапкой в чужом ряду и показывает в её сторону,
+-- прыжок перед первым комом в своём. Каждая подсказка пройдена, когда игрок сделал то, что она показывала. Не сделал за TEACH секунд: до следующей игры.
+local SOON = 1.25 -- за столько секунд до вещи
+local TEACH = 40
 local function teach(d: any)
-	local play = d.play
-	if d.teach == "side" and (play.turned > 0 or d.t > 12) then
-		d.teach = "wait"
-		d.hud:hint(nil)
-	elseif d.teach == "side" and d.t > 1.2 then
-		d.hud:hint("side")
-	elseif d.teach == "wait" and d.t > 5 then
-		for i = play.next, #play.items do
-			local item = play.items[i]
-			if item.at - d.t > 1.3 then
-				break
-			elseif item.kind == "snow" then
-				d.teach = "jump"
-				d.hud:hint("jump")
-				break
-			end
-		end
-	elseif d.teach == "jump" and play.jumped > 0 then
+	local play, know = d.play, d.teach
+	if know.side and play.lane == know.side then
+		know.sided = true
+	elseif know.hop and play.jumped >= know.hop then
+		know.hopped = true
+	end
+	know.side, know.hop = nil, nil
+	if know.sided and know.hopped then
 		d.teach = nil
 		d.hud:hint(nil)
 		State.data.settings.l_mill = true
 		task.spawn(Net.Request, "Setting", "l_mill", true)
+		return
+	elseif d.t > TEACH then
+		d.teach = nil
+		d.hud:hint(nil)
+		return
+	end
+	for i = play.next, #play.items do
+		local item = play.items[i]
+		if item.at - d.t > SOON then
+			break
+		elseif item.kind == "snow" and item.lane == play.lane and not know.hopped then
+			know.hop = d.t - 0.3 -- прыгнул чуть раньше подсказки: тоже считается
+			break
+		elseif item.kind ~= "snow" and item.lane ~= play.lane and not know.sided then
+			know.side = item.lane
+			break
+		end
+	end
+	if know.side then
+		d.hud:hint(if know.side < play.lane then "left" else "right")
+	elseif know.hop then
+		d.hud:hint("jump")
+	else
+		d.hud:hint(if not know.sided and d.t > 0.8 then "catch" else nil)
 	end
 end
+
+Mill.teach = teach -- кадрам: показать подсказки в сцене
 
 local function step(d: any, dt: number)
 	d.clock += dt
@@ -212,7 +240,7 @@ local function step(d: any, dt: number)
 			d.flight += event.gain
 			d.scene:take(event)
 		end
-		d.hud:streak(play.streak)
+		d.hud:streak(play.streak, play.best)
 	end
 	d.scene:step(dt, t, play)
 	if d.teach then
@@ -240,7 +268,7 @@ local function rate(): number
 	return ((p:GetAttribute("Rate") :: number?) or 0) / (if p:GetAttribute("Training") then Balance.MILL_TRAIN else Balance.PASSIVE)
 end
 
-local function begin(seed: number): any
+local function begin(info: any): any
 	local data = State.data
 	local speed = (Env.player:GetAttribute("Speed") :: number?) or data.speed
 	local worlds = {}
@@ -248,10 +276,10 @@ local function begin(seed: number): any
 		table.insert(worlds, i)
 	end
 	local d: any = {
-		play = Rules.new(seed), t = 0, ms = 0, clock = 0, wants = {}, moves = {}, queue = {}, sentAt = 0, flight = 0, sure = 0, base = speed, based = 0, rate = rate, world = data.world,
-		teach = if data.settings.l_mill then nil else "side",
+		id = info.id, got = 0, play = Rules.new(info.seed), t = 0, ms = 0, clock = 0, wants = {}, moves = {}, queue = {}, sentAt = 0, flight = 0, sure = 0, base = speed, based = 0, rate = rate, world = data.world,
+		teach = if data.settings.l_mill then nil else { sided = false, hopped = false },
 	}
-	d.hud = MillHud.begin(speed)
+	d.hud = MillHud.begin(speed, data.mill or 0)
 	d.scene = MillScene.begin({ tier = data.tread, worlds = worlds, team = Party.parse(Env.player:GetAttribute("Team") :: string?) })
 	d.scene.aim = d.hud.aim
 	d.scene.onArrive = function(fly: any)
@@ -266,7 +294,32 @@ local function begin(seed: number): any
 	return d
 end
 
--- Возвращается, когда игрок снова в лагере.
+-- Конец игры: последнее собранное тоже засчитывается. Сколько прибавилось, говорит сервер, поэтому сообщение ждёт его ответа.
+local function finish(d: any)
+	report(d)
+	last = d
+	task.spawn(function()
+		while d.queue[1] and not d.lost do
+			task.wait()
+		end
+		if last == d then
+			last = nil
+		end
+		Net.Request("Mill.Stop", d.id)
+		while now == d do
+			task.wait() -- экран ещё закрывается
+		end
+		if d.lost and d.lost ~= "Late" then
+			Hud.fail("Mill.Play", d.lost)
+		elseif d.got > 0 then
+			local best = math.max(State.data.mill or 0, d.play.best)
+			State.data.mill = best
+			Hud.toast(`{L.t("mill_got", L.num(whole(d.got)))}. {L.t("mill_streak", d.play.best)}{if best > d.play.best then ", " .. L.t("mill_record", best) else ""}`)
+		end
+	end)
+end
+
+-- Возвращается, когда игрок снова на дорожке в лагере.
 function Mill.start()
 	local char = Env.player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -274,6 +327,11 @@ function Mill.start()
 		return
 	end
 	Hud.training, Hud.milling = true, true
+	-- Новая игра на сервере закрыла бы прошлую вместе с её последней посылкой.
+	local till = os.clock() + TAIL
+	while last and os.clock() < till do
+		task.wait()
+	end
 	local info = Hud.ask("Mill.Start")
 	if not info then
 		Hud.training, Hud.milling = false, false
@@ -291,7 +349,7 @@ function Mill.start()
 			end
 		end
 		local ok, err = pcall(function()
-			now = begin(info.seed)
+			now = begin(info)
 			links = listen(now)
 		end)
 		if not ok then
@@ -313,14 +371,7 @@ function Mill.start()
 	end
 	local d = now
 	if d then
-		-- Последнее собранное тоже засчитывается.
-		report(d)
-		task.spawn(function()
-			while d.queue[1] and not d.lost do
-				task.wait()
-			end
-			Net.Request("Mill.Stop")
-		end)
+		finish(d)
 	end
 	Hud.fade(function()
 		now = nil
@@ -336,15 +387,10 @@ function Mill.start()
 		end
 		Hud.quiet(was)
 		Hud.training, Hud.milling = false, false
-		if Hud.leaveMill then
-			Hud.leaveMill()
+		if Hud.onMill then
+			Hud.onMill()
 		end
 	end)
-	if d and d.lost and d.lost ~= "Late" then
-		Hud.fail("Mill.Play", d.lost)
-	elseif d and d.play.gain > 0 then
-		Hud.toast(L.t("mill_got", L.num(d.play.gain * rate())))
-	end
 end
 
 return Mill

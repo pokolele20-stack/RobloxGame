@@ -528,23 +528,80 @@ do
 	root.Position = Vector3.new(0, 3, 0)
 	r = call("Mill.Start") check("игра на дорожке: только на ней самой", r.code == "Busy", r.code)
 	root.Position = spot
-	r = call("Mill.Play", Rules.pack(1000, {})) check("игра не начата: посылка не принята", r.code == "Late", r.code)
+	r = call("Mill.Play", 1, Rules.pack(1000, {})) check("игра не начата: посылка не принята", r.code == "Late", r.code)
 	r = call("Mill.Start") check("игра началась, зерно выдал сервер", r.ok and type(r.data.seed) == "number" and Mill.busy(player), r.code)
 	-- Игрок стоит в среднем ряду: первые пять лапок лежат прямо на нём.
-	local mine, out = Rules.new(r.data.seed), {}
+	local id, mine, out = r.data.id, Rules.new(r.data.seed), {}
 	Rules.step(mine, 6, out)
 	local was = data.Speed
 	clock += 6
-	r = call("Mill.Play", Rules.pack(6000, {})) check("собранное начислено по счёту сервера", r.ok and mine.gain > 0 and math.abs(r.data.gain - mine.gain * P.rate(player, data)) < 1e-6 * r.data.gain and math.abs(data.Speed - was - r.data.gain) < 1e-6 * data.Speed, `{r.code} {mine.gain}`)
+	r = call("Mill.Play", id, Rules.pack(6000, {})) check("собранное начислено по счёту сервера", r.ok and mine.gain > 0 and math.abs(r.data.gain - mine.gain * P.rate(player, data)) < 1e-6 * r.data.gain and math.abs(data.Speed - was - r.data.gain) < 1e-6 * data.Speed, `{r.code} {mine.gain}`)
 	check("ответ: сколько стало", r.ok and r.data.speed == data.Speed and player:GetAttribute("Speed") == data.Speed)
+	check("лучшая серия запомнена", data.Mill == mine.best and mine.best > 4, `{data.Mill} {mine.best}`)
 	was = data.Speed
-	r = call("Mill.Play", Rules.pack(6000, {})) check("та же посылка второй раз ничего не даёт", r.ok and r.data.gain == 0 and data.Speed == was, r.code)
-	r = call("Mill.Play", Rules.pack(60000, {})) check("время вперёд часов сервера: игра окончена", r.code == "Late" and data.Speed == was and not Mill.busy(player), r.code)
-	call("Mill.Start") clock += 3
-	r = call("Mill.Play", Rules.pack(2000, { { 1000, 5 } })) check("выдуманное нажатие: игра окончена", r.code == "Late" and not Mill.busy(player), r.code)
-	call("Mill.Start") clock += 3 root.Position = Vector3.new(0, 3, 0)
-	r = call("Mill.Play", Rules.pack(2000, {})) check("ушёл с дорожки: игра окончена", r.code == "Late" and not Mill.busy(player), r.code)
-	root.Position = spot call("Mill.Start") r = call("Mill.Stop") check("игра закончена кнопкой", r.ok and not Mill.busy(player), r.code)
+	r = call("Mill.Play", id, Rules.pack(6000, {})) check("та же посылка второй раз ничего не даёт", r.ok and r.data.gain == 0 and data.Speed == was, r.code)
+	-- Хвост прошлой игры: нынешнюю не трогает, сторож молчит.
+	local reports, tell = 0, Watch.report
+	Watch.report = function(...) reports += 1 return tell(...) end
+	local fresh = call("Mill.Start").data.id
+	r = call("Mill.Play", id, Rules.pack(60000, {})) check("посылка прошлой игры не принята, новая идёт", r.code == "Late" and Mill.busy(player) and data.Speed == was and fresh ~= id, r.code)
+	call("Mill.Stop", id) check("старый «стоп» новую игру не кончает", Mill.busy(player) and reports == 0, reports)
+	r = call("Mill.Play", fresh, Rules.pack(60000, {})) check("время вперёд часов сервера: игра окончена, сторож знает", r.code == "Late" and data.Speed == was and not Mill.busy(player) and reports == 1, `{r.code} {reports}`)
+	id = call("Mill.Start").data.id clock += 3
+	r = call("Mill.Play", id, Rules.pack(2000, { { 1000, 5 } })) check("выдуманное нажатие: игра окончена", r.code == "Late" and not Mill.busy(player), r.code)
+	Watch.report = tell
+	id = call("Mill.Start").data.id clock += 3 root.Position = Vector3.new(0, 3, 0)
+	r = call("Mill.Play", id, Rules.pack(2000, {})) check("ушёл с дорожки: игра окончена", r.code == "Late" and not Mill.busy(player), r.code)
+	root.Position = spot id = call("Mill.Start").data.id r = call("Mill.Stop", id) check("игра закончена кнопкой", r.ok and not Mill.busy(player), r.code)
+	-- Время игры в стороне не копится. bank: начать, заняться другим, сдать всё прошедшее идеальной игрой. Ответ: прибавка в секундах прироста.
+	local function perfect(seed, from, time)
+		local play, plan, lane, last, jump, moves = Rules.new(seed), {}, 2, 0, -9, {}
+		for k = 0, math.floor(time / Rules.PHASE) do for _, it in Rules.phase(seed, k) do if it.kind ~= "snow" then
+			while lane ~= it.lane do local way = if it.lane > lane then 1 else -1 last = math.max(last + 0.13, it.at - 0.22) table.insert(plan, { last, way }) lane += way end
+			if it.high and it.at - jump > Rules.AIR - 0.02 then jump = it.at - (if it.kind == "gold" then 0.3 else 0.08) table.insert(plan, { jump, 0 }) end
+		end end end
+		table.sort(plan, function(a, b) return a[1] < b[1] end)
+		for _, m in plan do local ms = math.floor(m[1] * 1000 + 0.5) if ms / 1000 <= time and Rules.move(play, ms / 1000, m[2], {}) then table.insert(moves, { ms, m[2] }) end end
+		return moves
+	end
+	local function bank(seconds, act)
+		root.Position = spot
+		local g = call("Mill.Start").data
+		if not g then return -1 end
+		if act then act() end
+		clock += seconds
+		local before, rate, moves, i, code = data.Speed, P.rate(player, data), perfect(g.seed, 0, seconds), 1, "Ok"
+		repeat
+			local pack = {}
+			while moves[i] and #pack < 60 do table.insert(pack, moves[i]) i += 1 end
+			local upto = if moves[i] then pack[#pack][1] else seconds * 1000
+			local answer = call("Mill.Play", g.id, Rules.pack(upto, pack))
+			code = if answer.ok then code else answer.code
+			clock += 0.5
+		until not moves[i] and upto >= seconds * 1000
+		call("Mill.Stop", g.id)
+		return (data.Speed - before) / rate, code, rate
+	end
+	local got, code = bank(10) check("десять секунд молчания: засчитано всё, что собрано", got > 5 and code == "Ok", `{got} {code}`)
+	got, code = bank(1800) check("полчаса без посылок: оплачены последние секунды, честного не выгнали", got > 0 and got < 160 and code == "Ok", `{got} {code}`)
+	got = bank(60, function() call("Run.Start") Runs.leave(player) end) check("начал игру и съездил в заезд: прибавка 0", got == 0, got)
+	local uid = P.addPet(data, "storm_wolf", "normal", 0)
+	got = bank(60, function() check("тренировка зверя началась", call("Drill.Start", uid).ok) call("Drill.Stop") end) check("начал игру и потренировал зверя: прибавка 0", got == 0, got)
+	got = bank(1800, function() root.Position = Vector3.new(0, 3, 0) Mill.sweep() root.Position = spot end) check("полчаса вне ленты: прибавка 0", got == 0, got)
+	-- Прирост вырос посреди молчания: по новой цене идёт не больше запаса.
+	local tread = data.Tread
+	data.Tread = 1
+	local g = call("Mill.Start").data
+	clock += 600 data.Tread = 8
+	local before, costs = data.Speed, P.rate(player, data)
+	call("Mill.Play", g.id, Rules.pack(600000, {}))
+	check("накопил и купил дорожку: не больше запаса", (data.Speed - before) / costs < Mill.HOLD * 6, (data.Speed - before) / costs)
+	data.Tread = tread call("Mill.Stop", g.id)
+	-- Перерождение закрывает игру.
+	local keep = { data.Speed, data.Rebirths }
+	call("Mill.Start") data.Speed = Balance.rebirthNeed(data.Rebirths)
+	r = call("Rebirth") check("перерождение кончает игру", r.ok and not Mill.busy(player), r.code)
+	data.Speed, data.Rebirths = keep[1], keep[2]
 	r = call("Setting", "l_mill", true) check("подсказка игры запомнена", r.ok and data.Settings.l_mill == true, r.code)
 	Mill.now = os.clock
 end

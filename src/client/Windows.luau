@@ -454,23 +454,34 @@ local STAT = { tread = C.violet, runners = C.orange, sled = C.gold, magnet = C.r
 function builders.upgrades(b: Frame, data: any)
 	local list = Ui.scroll(b, UDim2.new(), UDim2.fromScale(1, 1))
 	list.Name = "List"
-	Ui.grid(list, UDim2.fromOffset(424, 136), 10)
+	-- На телефоне карточка выше: кнопка под палец (40 точек) и строка «что это даёт» в 12–13 точек.
+	local phone = Ui.phone()
+	Ui.grid(list, UDim2.fromOffset(424, if phone then 188 else 136), 10)
 	local first = Advice.pick(data)
 	for i, stat in Advice.all(data) do
 		local f = card(list, UDim2.new(), UDim2.new(), STAT[stat.id], UDim2.fromScale(0.13, 0.42))
 		f.Name, f.LayoutOrder = "Stat_" .. stat.id, i
-		Ui.sticker(f, stat.pic, UDim2.fromOffset(56, 58), UDim2.fromOffset(120, 120)).Rotation = -4
+		Ui.sticker(f, stat.pic, UDim2.fromOffset(56, if phone then 70 else 58), UDim2.fromOffset(120, 120)).Rotation = -4
 		Ui.text(f, stat.name, UDim2.fromOffset(118, 8), UDim2.new(1, -130, 0, 32), Ui.fitpx(stat.name, 280, 26, true), { align = LEFT })
-		Ui.text(f, stat.what, UDim2.fromOffset(118, 38), UDim2.new(1, -130, 0, 24), Ui.fitpx(stat.what, 286, 18, true), { align = LEFT, color = Ui.DIM })
-		if first and first.id == stat.id and stat.can then
-			Ui.tag(f, L.t("first"), UDim2.fromOffset(-6, 94), 16, C.yellow, nil, -4)
+		if phone then
+			Ui.text(f, stat.what, UDim2.fromOffset(118, 38), UDim2.new(1, -126, 0, 54), 24, { align = LEFT, color = Ui.DIM, wrap = true })
+		else
+			Ui.text(f, stat.what, UDim2.fromOffset(118, 38), UDim2.new(1, -130, 0, 24), Ui.fitpx(stat.what, 286, 18, true), { align = LEFT, color = Ui.DIM })
 		end
-		Ui.change(f, stat.now, stat.next, 118, 72, 152, 27)
-		local pos, wide = UDim2.new(1, -83, 1, -16), UDim2.fromOffset(138, 54)
+		if first and first.id == stat.id and stat.can then
+			Ui.tag(f, L.t("first"), UDim2.fromOffset(-6, if phone then 140 else 94), if phone then 21 else 16, C.yellow, nil, -4)
+		end
+		if phone then
+			Ui.change(f, stat.now, stat.next, 14, 132, 224, 30)
+		else
+			Ui.change(f, stat.now, stat.next, 118, 72, 152, 27)
+		end
+		local pos, wide = UDim2.new(1, if phone then -98 else -83, 1, -16), UDim2.fromOffset(if phone then 168 else 138, if phone then 76 else 54)
 		if stat.max then
 			tile(f, L.t("max"), pos, wide, 22)
 			continue
 		end
+		local px = if phone then 30 else 25
 		local function act()
 			if stat.cost or stat.ask then
 				if ask(table.unpack(stat.ask :: { any })) then
@@ -486,10 +497,10 @@ function builders.upgrades(b: Frame, data: any)
 			end
 		end
 		if stat.cost then
-			pay(f, stat.cost, data.coins, pos, wide, 25, act)
+			pay(f, stat.cost, data.coins, pos, wide, px, act)
 		else
 			local verb = stat.verb or ""
-			Ui.button(f, verb, pos, wide, if stat.can then C.green else C.blue, act, { anchor = V2(0.5, 1), px = Ui.fitpx(verb, 114, 24, true) })
+			Ui.button(f, verb, pos, wide, if stat.can then C.green else C.blue, act, { anchor = V2(0.5, 1), px = Ui.fitpx(verb, wide.X.Offset - 24, px - 1, true) })
 		end
 	end
 end

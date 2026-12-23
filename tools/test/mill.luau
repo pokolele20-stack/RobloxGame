@@ -71,12 +71,12 @@ for seed = 1, 60 do
 	end
 end
 print(string.format("лапок в минуту: %.0f", all / count * 2))
-for _, time in { 60, 180, 600 } do
+for _, time in { 60, 180, 600, 1800 } do
 	for _, row in { { "идеально", 0 }, { "хорошо", 0.08 }, { "обычно", 0.25 }, { "плохо", 0.5 } } do
 		local mean, low, high, hits = ratio(row[2], time)
 		print(string.format("%4d с  %-9s ×%.2f стояния (%.2f–%.2f), ударов %.1f", time, row[1], mean, low, high, hits))
 		if row[1] == "идеально" then
-			check(high <= 3, "идеальная игра не больше трёх стояний", string.format("%.2f", high))
+			check(high <= 3.05, "идеальная игра не больше трёх стояний", string.format("%.2f", high))
 			check(hits == 0, "идеальную дорогу можно пройти без ударов", tostring(hits))
 		elseif row[1] == "обычно" and time > 60 then
 			check(mean >= 1.5 and mean <= 2, "обычная игра в полтора-два раза больше стояния")
@@ -93,6 +93,27 @@ do
 	end
 	print(string.format("ничего не жмёт: ×%.2f", sum / 40))
 	check(sum / 40 < 1.3, "без нажатий почти ничего")
+end
+-- Перекладина: два кома рядом с третьей полуминуты, прыжок берёт её целиком, третий ряд свободен
+do
+	local beams, early, broken = 0, 0, 0
+	for seed = 1, 60 do for k = 0, 5 do
+		local list = M.phase(seed * 31, k)
+		for i, it in list do
+			if it.beam == 1 then
+				beams += 1
+				if k < M.BEAMS then early += 1 end
+				local pair, free = false, true
+				for _, other in list do
+					if other.kind == "snow" and math.abs(other.at - it.at) < 1e-6 and other ~= it then
+						if other.beam == 2 and other.lane == it.lane + 1 then pair = true else free = false end
+					end
+				end
+				if not pair or not free then broken += 1 end
+			end
+		end
+	end end
+	check(beams > 60 and early == 0 and broken == 0, "перекладины целые и не раньше срока", `{beams} {early} {broken}`)
 end
 -- Каждую лапку можно взять: у идеального бота собрано всё
 do

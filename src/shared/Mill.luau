@@ -10,6 +10,7 @@ M.PHASE = 30 -- столько секунд держится один темп �
 M.AIR = 0.6 -- сколько длится прыжок
 M.LATE = 0.1 -- лапку ещё можно схватить, когда она уже под ногами
 M.TURN = 0.12 -- быстрее ряды не меняют
+M.BEAMS = 2 -- с этой полуминуты попадаются перекладины
 M.FIRST = 3 -- первая вещь доезжает до игрока на этой секунде
 -- Чего стоит вещь: секунды обычного прироста «Скорости». Стоящий на дорожке получает за секунду 2 (Balance.MILL_TRAIN).
 -- Подобрано так, чтобы вместе с ними идеальная игра давала меньше трёх таких стояний, обычная около полутора-двух: tools/test/mill.luau.
@@ -17,7 +18,8 @@ M.PAW, M.GOLD = 0.4, 4
 M.LADDER = { { 5, 1.5 }, { 15, 2 }, { 30, 3 } } -- лапок подряд без падения и во сколько раз дороже следующие
 
 -- soon: вещи следующей полуминуты, экран показывает их заранее. high: висит над лентой, взять можно только в прыжке.
-export type Item = { at: number, lane: number, kind: string, high: boolean }
+-- beam: не ком, а низкая перекладина на два ряда. Для правил это два кома рядом, рисуется один раз, там, где beam = 1 (левый ряд).
+export type Item = { at: number, lane: number, kind: string, high: boolean, beam: number? }
 export type Event = { kind: string, item: Item, gain: number, mult: number, up: boolean }
 export type Play = { seed: number, t: number, lane: number, from: number, turned: number, jumped: number, streak: number, best: number, gain: number, phase: number, items: { Item }, soon: { Item }, next: number, late: { Item } }
 
@@ -62,8 +64,8 @@ function M.phase(seed: number, phase: number): { Item }
 	local t, stop = phase * M.PHASE + (if phase == 0 then M.FIRST else 1.4), (phase + 1) * M.PHASE - 0.5
 	local golden = phase * M.PHASE + 12 + rand() * 8
 	local lane, bar = 2, 0
-	local function put(at: number, where: number, kind: string, high: boolean?)
-		table.insert(out, { at = t + at * beat, lane = where, kind = kind, high = high == true })
+	local function put(at: number, where: number, kind: string, high: boolean?, beam: number?)
+		table.insert(out, { at = t + at * beat, lane = where, kind = kind, high = high == true, beam = beam })
 	end
 	while true do
 		bar += 1
@@ -79,6 +81,7 @@ function M.phase(seed: number, phase: number): { Item }
 			elseif pick < 0.16 then "line"
 			elseif pick < 0.42 then "snake"
 			elseif pick < 0.66 then "gate"
+			elseif phase >= M.BEAMS and pick > 0.76 then "beam"
 			elseif pick < 0.86 then "hop"
 			else "wall"
 		if what == "line" then
@@ -93,13 +96,14 @@ function M.phase(seed: number, phase: number): { Item }
 			for i = 0, 2 do
 				put(i * 0.5, lane, "paw")
 			end
+			local late = if phase == 0 and bar == 2 then 0.6 else 0 -- первый поворот в игре: подсказку надо успеть прочесть
 			for i = 0, 2 do
-				put(2 + i * 0.5, side, "paw")
+				put(2 + late + i * 0.5, side, "paw")
 			end
 			if bar > 2 then
 				put(2.5, lane, "snow")
 			end
-			lane, long = side, 4
+			lane, long = side, 4 + late
 		elseif what == "gate" then
 			put(0, lane, "paw")
 			for i = 0, 3 do
@@ -108,13 +112,18 @@ function M.phase(seed: number, phase: number): { Item }
 			put(1.75, lane, "snow")
 			put(1.75, other, "snow")
 			lane = side
-		elseif what == "hop" or what == "wall" then
+		elseif what == "hop" or what == "wall" or what == "beam" then
 			put(0, lane, "paw")
 			put(0.5, lane, "paw")
 			for i = -1, 1 do
 				put(1.6 + i * 0.3, lane, "paw", true)
 			end
-			put(1.6, lane, "snow")
+			if what == "beam" then
+				put(1.6, math.min(lane, side), "snow", false, 1)
+				put(1.6, math.max(lane, side), "snow", false, 2)
+			else
+				put(1.6, lane, "snow")
+			end
 			if what == "wall" then
 				put(1.6, side, "snow")
 				put(1.6, other, "snow")

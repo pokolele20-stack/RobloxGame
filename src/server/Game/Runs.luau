@@ -311,6 +311,7 @@ local function start(player: Player, home: number?): Net.Result
 		next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {},
 	}
 	P.trail[player] = P.window()
+	P.Away:Fire(player)
 	player:SetAttribute("Running", true)
 	return Net.ok({ seed = seed, stats = stats, intro = intro, done = done, home = home, open = open })
 end

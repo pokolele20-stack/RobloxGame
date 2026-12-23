@@ -59,6 +59,7 @@ function Save.check(all: { [string]: any }): { string }
 	number(data, "Tread", 1, 100, true)
 	number(data, "World", 1, #Zones.list, true)
 	number(data, "Album", 0, 100, true)
+	number(data, "Mill", 0, 1e6, true)
 	number(data, "Runs", 0, 1e9, true)
 	number(data, "Hatched", 0, 1e9, true)
 	number(data, "FreeRevive", -1, 1e9)

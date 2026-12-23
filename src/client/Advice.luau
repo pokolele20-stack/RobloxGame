@@ -104,7 +104,7 @@ function Advice.all(data: any): { Stat }
 	})
 	local bottles = data.items.potion_speed or 0
 	table.insert(out, {
-		id = "potion", pic = "potion_speed", name = L.t("potion_speed"), what = L.t("st_potion"), now = "×" .. bottles, can = bottles > 0, ask = if bottles > 0 then { "Potion.Use", "potion_speed" } else nil, window = "trade", verb = L.t(if bottles > 0 then "use" else "trade"),
+		id = "potion", pic = "potion_speed", name = L.t("potion_speed"), what = L.t("st_potion"), now = L.t("st_have", bottles), can = bottles > 0, ask = if bottles > 0 then { "Potion.Use", "potion_speed" } else nil, window = "trade", verb = L.t(if bottles > 0 then "use" else "trade"),
 	})
 	return out
 end
@@ -146,7 +146,10 @@ function Advice.after(data: any, s: any, result: any): (string, Stat?)
 		return L.t("why_gate", L.num(shut.need)), Advice.pick(data, { "tread" })
 	elseif (s.crashes or 0) >= 3 then
 		local cure = if ahead and ahead.shields > best.shields then Advice.pick(data, { "sled" }) else nil
-		return L.t("why_crash", s.crashes), if cure and cure.can then cure else Advice.pick(data, { "nitro", "sled" })
+		if not cure or not cure.can then
+			cure = Advice.pick(data, { "nitro", "sled" })
+		end
+		return if cure and cure.id == "nitro" and cure.can then L.t("why_boost") else L.t("why_crash", s.crashes), cure
 	elseif (result.lost or 0) > 0 and ahead and ahead.basket > best.basket and data.coins >= (ahead.cost or math.huge) then
 		return L.t("why_basket"), Advice.pick(data, { "sled" })
 	end

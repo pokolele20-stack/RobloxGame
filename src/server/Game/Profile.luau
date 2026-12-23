@@ -19,6 +19,7 @@ local Currency = require(LF.Currency)
 local Shop = require(LF.Shop)
 local Policy = require(LF.Policy)
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
+local Signal = require(ReplicatedStorage.LihFolk.Signal)
 local Push = require(script.Parent.Push)
 
 export type PetRow = { s: string, m: string, x: number, t: number?, b: number?, g: string? } -- вид, окрас, опыт, окно последней тренировки, рекорд тяги, ступень
@@ -34,11 +35,13 @@ export type Data = {
 	Intro: boolean, Runs: number, Hatched: number, FreeRevive: number, YetiEvent: number, Settings: { [string]: boolean },
 	Gifts: { Day: number, Sec: number, Got: { number } }, -- посылки за сегодня: сколько секунд сыграно, какие взяты
 	Help: string?, -- кого тренировали последним: ему достанется помощь, оплата которой дошла после перезахода
+	Mill: number, -- лучшая серия лапок в игре на дорожке
 	Unknown: any, -- звери и предметы, которых этот сервер не знает (Save)
 }
 
 local P = {
 	check = nil :: ((Player, Data) -> ())?, -- «Путь каюра» смотрит цели после каждого изменения
+	Away = Signal.new(), -- игрок занялся другим делом (заезд, тренировка зверя, перерождение): игра на дорожке на этом кончается (Mill)
 	trail = {} :: { [Player]: number }, -- кто сейчас в заезде и в каком окне выехал: монеты считаются по той погоде (Runs)
 }
 local statePush: any = nil
@@ -60,7 +63,7 @@ function P.default(): Data
 		Wild = { Window = 0, Got = {} }, Trade = { Window = 0, Sold = {} },
 		Nests = {}, Boosts = {}, LastSeen = 0, Quests = { Day = -1, List = {} },
 		Intro = false, Runs = 0, Hatched = 0, FreeRevive = -1, YetiEvent = 0, Settings = {},
-		Gifts = { Day = -1, Sec = 0, Got = {} },
+		Gifts = { Day = -1, Sec = 0, Got = {} }, Mill = 0,
 	} :: any
 end
 
@@ -284,7 +287,7 @@ function P.view(player: Player, data: Data): any
 		freeRevive = data.FreeRevive ~= math.floor(os.time() / 86400) or Shop.OwnsPass(player, "Vip") or Products.products.Revive.id == 0, -- пока спасение не продаётся, оно бесплатное раз за заезд
 		sleds = data.Sleds, sled = P.sled(player, data), pity = data.Pity, journey = data.Journey, species = P.species(data),
 		wild = if data.Wild.Window >= P.window() then data.Wild.Got else {}, sold = if data.Trade.Window >= P.window() then data.Trade.Sold else {},
-		friends = around(player), settings = data.Settings, gifts = data.Gifts.Got,
+		friends = around(player), settings = data.Settings, gifts = data.Gifts.Got, mill = data.Mill,
 		purchases = if profile then profile.Data.Purchases else {},
 	}
 end

@@ -224,6 +224,7 @@ function Progress.Init()
 				return Net.fail("NotEnough")
 			end
 			Runs.leave(player) -- брошенный заезд не должен закончиться уже после перерождения со старыми санями
+			P.Away:Fire(player)
 			data.Rebirths += 1
 			data.Speed = 0
 			Currency.Set(player, "Coins", 0, "rebirth")

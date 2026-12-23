@@ -827,6 +827,10 @@ function Camp.leave()
 	end
 end
 Hud.leaveMill = Camp.leave
+-- Игра кончилась, он остаётся на ленте с теми же кнопками. «Назад», которое её закончило, ещё нажато: с дорожки оно сводит, только если держать и дальше.
+function Hud.onMill()
+	gym.back, gym.free = -1, os.clock()
+end
 -- Встать на свою дорожку, где бы игрок ни был.
 function Hud.goMill()
 	local char = Env.player.Character

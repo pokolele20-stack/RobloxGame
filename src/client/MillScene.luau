@@ -30,6 +30,7 @@ local HOP = 5.4 -- высота прыжка
 local HIGH, LOW = 6.4, 2.1 -- на какой высоте середина лапки: над комом и над лентой
 local BALL = 3.6 -- рост кома
 local TOUCH = 1.7 -- на столько перед бегуном вещь хватают: иначе она проходила бы сквозь него
+local MISSED = 1.2 -- дальше этого за спиной лапку уже не взять
 local SKY, PANELS = 176, 14 -- нарисованное небо: радиус и сколько плит по 15 градусов
 local SPAN, AHEAD = 172, 158 -- круг, по которому едут деревья, и сколько из него впереди
 local GATE = 0.66 -- размер ворот мира: в заезде они шире дороги
@@ -113,6 +114,34 @@ end
 local function hidePaw(o: any)
 	for _, p in o.parts do
 		move(p, HIDE)
+	end
+end
+
+---------------------------------------------------------------------------
+-- Перекладина на два ряда: полосатый брус на двух стойках, под ногами его видно издалека
+---------------------------------------------------------------------------
+local RED, BLUE = hex("F2413A"), hex("2F6BE0")
+local TALL = 1.75 -- на какой высоте середина бруса
+local function beam(parent: Instance): any
+	local out = { parts = {}, rel = {} }
+	local function put(size: Vector3, color: Color3, at: CFrame, shape: Enum.PartType?)
+		table.insert(out.parts, Make.part(size, HIDE, color, parent, nil, shape))
+		table.insert(out.rel, at)
+	end
+	local wide = LANE * 2 - 0.9
+	for i = 0, 4 do
+		put(V3(wide / 5, 1.15, 1.15), if i % 2 == 0 then RED else WHITE, CF((i - 2) * wide / 5, TALL, 0), Enum.PartType.Cylinder)
+	end
+	for side = -1, 1, 2 do
+		put(V3(0.8, TALL + 0.9, 1.5), BLUE, CF(side * wide / 2, (TALL + 0.9) / 2, 0))
+		put(V3(1.5, 0.45, 2.6), BLUE:Lerp(BLACK, 0.2), CF(side * wide / 2, 0.22, 0))
+		put(V3(1.05, 0.4, 1.75), GOLD, CF(side * wide / 2, TALL + 1, 0))
+	end
+	return out
+end
+local function placeBeam(o: any, at: CFrame)
+	for i, p in o.parts do
+		move(p, at * o.rel[i])
 	end
 end
 
@@ -260,17 +289,17 @@ end
 local function buildBelt(e: any, tier: any)
 	local shell, glow = hex(tier.color), hex(tier.glow)
 	e.slats = {}
-	local dark = hex("2B3550")
+	local dark = hex("5F6F96") -- не темнее: на чёрной ленте пропадали тёмные ноги
 	for i = 1, math.ceil((FAR + BACK) / SLAT) + 1 do
-		local p = Make.part(V3(HALF * 2, 0.7, SLAT - 0.12), HIDE, if i % 2 == 0 then dark else dark:Lerp(WHITE, 0.075), e.folder)
+		local p = Make.part(V3(HALF * 2, 0.7, SLAT - 0.12), HIDE, if i % 2 == 0 then dark else hex("6B7CA4"), e.folder)
 		p.CastShadow = false
 		e.slats[i] = p
 	end
 	local long, mid = FAR + BACK, (BACK - FAR) / 2
-	Make.part(V3(HALF * 2 - 0.3, 0.6, long - 1), STAGE * CF(0, -0.95, mid), hex("171D30"), e.folder).CastShadow = false
+	Make.part(V3(HALF * 2 - 0.3, 0.6, long - 1), STAGE * CF(0, -0.95, mid), hex("3A4668"), e.folder).CastShadow = false
 	for side = -1, 1, 2 do
 		-- Тонкая черта между рядами.
-		local line = Make.part(V3(0.22, 0.1, long), STAGE * CF(side * LANE / 2, 0.02, mid), hex("5A6C96"), e.folder)
+		local line = Make.part(V3(0.22, 0.1, long), STAGE * CF(side * LANE / 2, 0.02, mid), hex("A9B9DE"), e.folder)
 		line.CastShadow = false
 		Make.part(V3(1.7, 2, long + 2), STAGE * CF(side * (HALF + 0.85), -0.5, mid), shell, e.folder)
 		local strip = Make.part(V3(0.5, 0.24, long + 2), STAGE * CF(side * (HALF + 0.7), 0.55, mid), glow, e.folder, Enum.Material.Neon)
@@ -314,7 +343,7 @@ function Scene.begin(info: Info): any
 	local first = Zones.list[info.worlds[1] or 1]
 	local e: any = setmetatable({
 		stage = STAGE, info = info, clock = 0, dt = 0, t = 0, way = 0, x = 0, vx = 0, y = 0, stride = 0, lean = 0, mult = 1, upAt = -9, hitAt = -9, cheerAt = -9, landAt = -9, jumps = 0, trick = "",
-		strips = {}, glow = hex(tier.glow), heat = hex(tier.glow), shown = {}, free = { paw = {}, gold = {}, snow = {} }, flies = {}, bits = {}, nextBit = 0, pets = {}, zone = first, air = false, gone = setmetatable({}, { __mode = "k" }),
+		strips = {}, glow = hex(tier.glow), heat = hex(tier.glow), shown = {}, free = { paw = {}, gold = {}, snow = {}, beam = {} }, flies = {}, bits = {}, nextBit = 0, pets = {}, zone = first, air = false, gone = setmetatable({}, { __mode = "k" }),
 	}, Scene)
 	e.onArrive = function(_fly: any) end -- лапка долетела до счётчика, ставит экран
 	e.onWorld = function(_zone: any) end
@@ -335,6 +364,7 @@ function Scene.begin(info: Info): any
 		table.insert(e.free.paw, paw(false, e.folder))
 	end
 	table.insert(e.free.gold, paw(true, e.folder))
+	table.insert(e.free.beam, beam(e.folder))
 	for i = 1, 26 do
 		e.bits[i] = { p = lump(Vector3.one, WHITE, e.folder), at = HIDE, v = Vector3.zero, live = false, size = 1 }
 	end
@@ -386,6 +416,18 @@ local function chips(e: any, at: Vector3, color: Color3, count: number)
 	end
 end
 
+-- Вещь больше не нужна: убрать и оставить для следующей такой же.
+local function stow(e: any, it: any)
+	if it.kind == "snow" then
+		it.o:place(HIDE)
+	elseif it.kind == "beam" then
+		placeBeam(it.o, HIDE)
+	else
+		hidePaw(it.o)
+	end
+	table.insert(e.free[it.kind], it.o)
+end
+
 -- Собрано: лапка подскакивает и летит к счётчику скорости. Куда лететь, знает экран: Scene.aim.
 function Scene.take(e: any, event: any)
 	local held = e.shown[event.item]
@@ -423,12 +465,19 @@ end
 
 function Scene.hit(e: any, event: any)
 	e.hitAt, e.mult = e.clock, 1
-	local held = e.shown[event.item]
-	local color = e.zone.id == "snow" and hex("EAF4FF") or e.zone.ground:Lerp(WHITE, 0.35)
+	local item = event.item
+	if item.beam then -- рисуется только левый из двух
+		for other, it in e.shown do
+			if other.beam and other.at == item.at then
+				item = other
+			end
+		end
+	end
+	local held = e.shown[item]
+	local color = if item.beam then RED elseif e.zone.id == "snow" then hex("EAF4FF") else e.zone.ground:Lerp(WHITE, 0.35)
 	if held then
-		e.shown[event.item] = nil
-		held.o:place(HIDE)
-		table.insert(e.free.snow, held.o)
+		e.shown[item] = nil
+		stow(e, held)
 	end
 	local at = STAGE * CF(e.x, 2, -1.6)
 	chips(e, at.Position, color, 16)
@@ -566,6 +615,8 @@ local function borrow(e: any, kind: string): any
 	end
 	if kind == "snow" then
 		return Rig.new(e.zone.id .. "_r", BALL)
+	elseif kind == "beam" then
+		return beam(e.folder)
 	end
 	return paw(kind == "gold", e.folder)
 end
@@ -577,8 +628,8 @@ local function items(e: any, play: any)
 			if dist > FAR - 1 then
 				break
 			end
-			if dist > -BACK + 3 and not e.shown[item] and item.at > e.t - 0.2 and not e.gone[item] then
-				local kind = item.kind
+			if dist > -BACK + 3 and not e.shown[item] and item.at > e.t - 0.2 and not e.gone[item] and item.beam ~= 2 then
+				local kind = if item.beam then "beam" else item.kind
 				e.shown[item] = { o = borrow(e, kind), kind = kind, item = item, turn = 0, at = CF(), way = Rules.way(item.at), seed = item.at * 3 }
 				e.gone[item] = true
 			end
@@ -588,14 +639,14 @@ local function items(e: any, play: any)
 	show(play.soon)
 	for item, it in e.shown do
 		local z = e.way - it.way - TOUCH
-		if z > BACK - 1 then
+		-- Лапку, которую уже не схватить, сжимаем: у самой камеры она закрыла бы бегуна.
+		local paws = it.kind == "paw" or it.kind == "gold"
+		if paws and z > MISSED then
+			it.shrink = (it.shrink or 1) - e.dt / 0.13
+		end
+		if z > BACK - 1 or it.shrink and it.shrink <= 0 then
 			e.shown[item] = nil
-			if it.kind == "snow" then
-				it.o:place(HIDE)
-			else
-				hidePaw(it.o)
-			end
-			table.insert(e.free[it.kind], it.o)
+			stow(e, it)
 			continue
 		end
 		local rise = pop((z + FAR) / 12)
@@ -604,12 +655,15 @@ local function items(e: any, play: any)
 			local roll = z / (BALL / 2)
 			it.at = STAGE * CF(x, BALL / 2 * rise, z)
 			it.o:place(it.at * A(roll, 0, 0) * CF(0, -BALL / 2, 0))
+		elseif it.kind == "beam" then
+			it.at = STAGE * CF(x + LANE / 2, (rise - 1) * 3, z)
+			placeBeam(it.o, it.at)
 		else
 			local wave = sin(e.clock * 3.2 + it.seed)
 			it.turn = (if it.kind == "gold" then 0.95 else 0.5) * wave
 			local lift = if item.high then HIGH else LOW
 			it.at = STAGE * CF(x, (if it.kind == "gold" then lift + 0.5 else lift) + 0.22 * sin(e.clock * 4 + it.seed), z)
-			placePaw(it.o, it.at * A(-0.12, it.turn, 0), rise)
+			placePaw(it.o, it.at * A(-0.12, it.turn, 0), rise * soft(it.shrink or 1))
 		end
 	end
 end
