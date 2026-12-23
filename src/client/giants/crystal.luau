@@ -274,8 +274,8 @@ local look: Giants.Look = {
 	end,
 	-- Краб стоит дальше других великанов: чтобы морда была ниже полосы погони, взгляд поднимается сильнее.
 	camera = function(g: G, _pos: any, look: any)
-		local k = math.clamp((g.t + 3.4) / 1, 0, 1) * math.clamp((0.3 - g.t) / 0.6, 0, 1)
-		look.y += 10 * k * k * (3 - 2 * k)
+		local k = math.clamp((g.t + 2.4) / 0.8, 0, 1) * math.clamp((0.3 - g.t) / 0.6, 0, 1)
+		look.y += 7 * k * k * (3 - 2 * k)
 	end,
 	cues = {
 		{ at = -4.7, act = function(g: G)
