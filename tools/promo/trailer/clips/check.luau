@@ -1,6 +1,6 @@
--- Для замера вида (tools/promo/trailer/check.js): мир ARG с самой крупной упряжкой. Выход хранителя, погоня вплотную с виляниями, поимка.
+-- Для замера вида (tools/promo/trailer/check.js): мир ARG с самой крупной упряжкой (+10: средняя, +20: самая длинная, выросшая). Выход хранителя, погоня вплотную с виляниями, поимка.
 local Zones2 = require(Shared.Zones)
-local TEAMS = { { "astral_leviathan:normal:9", "inferno_dragon:normal:9", "void_tarasque:normal:9", "frost_mammoth:normal:9", "celestial_qilin:normal:9" }, { "sun_lion:normal:9", "storm_wolf:normal:9", "snow_markhor:normal:9" } }
+local TEAMS = { { "astral_leviathan:normal:9", "inferno_dragon:normal:9", "void_tarasque:normal:9", "frost_mammoth:normal:9", "celestial_qilin:normal:9" }, { "sun_lion:normal:9", "storm_wolf:normal:9", "snow_markhor:normal:9" }, { "void_tarasque:normal:20", "astral_leviathan:normal:20", "celestial_qilin:normal:20", "yeti_king:normal:20", "phoenix:normal:20" } }
 local w = ARG % 10
 setup(TEAMS[ARG // 10 + 1], "sled_husky", 1e6)
 local EVERY = 4

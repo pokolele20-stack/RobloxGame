@@ -7,7 +7,7 @@ local Rig = require(script.Parent.Rig)
 local Jump = require(script.Parent.Jump)
 
 type Part = { name: string, i: number, depth: number, side: number, seg: number, row: number, dir: Vector3 }
-type Leg = { name: string, parent: number?, bones: { string }, h: Vector3, a: Vector3, toe: number, heel: number, up: number, room: number, steep: number, tight: boolean, l1: number, l2: number, f1: number, f2: number, bend: number, len: number, high: number, side: number, off: number, front: boolean, down: boolean }
+type Leg = { name: string, parent: number?, bones: { string }, h: Vector3, a: Vector3, toe: number, heel: number, up: number, half: number, room: number, steep: number, tight: boolean, l1: number, l2: number, f1: number, f2: number, bend: number, len: number, high: number, stilt: number, side: number, off: number, front: boolean, down: boolean }
 type Bones = { [string]: { number } }
 
 local Beast = {}
@@ -41,10 +41,11 @@ local function hill(u: number, r: number): number
 	return ease(min(u, 1 - u) / r)
 end
 
--- Обочина: у края дороги бордюр, за ним земля ниже. x от середины дороги, размеры те же, что в TrackView.
+-- Обочина: у края дороги бордюр от 27,5 до 30,9, за ним земля ниже. x от середины дороги, размеры те же, что в TrackView.
+-- Скаты лежат снаружи бордюра: внутри него лапа уходила бы в край.
 local function verge(x: number): number
 	local e = abs(x)
-	return 1.4 * ease(e - 26.8) - 3.8 * ease((e - 30.6) / 1.2)
+	return 1.4 * ease(e - 26.3) - 3.8 * ease((e - 31.2) / 1.2)
 end
 
 local function angleOf(v: Vector3): number
@@ -108,11 +109,12 @@ local function sort(rig: any): any
 					local l1, l2 = Vector2.new(v1.Y, v1.Z).Magnitude, Vector2.new(v2.Y, v2.Z).Magnitude
 					local room = max(h.Y * 0.08, h.Y - a.Y - abs(l1 - l2) - 0.05)
 					table.insert(legs, {
-						name = root, parent = nodes[x.i].parent, bones = { x.name, root .. "2", if third then root .. "3" else "" }, h = h, a = a, toe = toe, heel = heel, up = 0, room = room, steep = if toe > room then math.asin(room / toe) else 1.6, tight = false,
+						name = root, parent = nodes[x.i].parent, bones = { x.name, root .. "2", if third then root .. "3" else "" }, h = h, a = a, toe = toe, heel = heel, up = 0, half = 0, room = room, steep = if toe > room then math.asin(room / toe) else 1.6, tight = false,
 						l1 = l1, l2 = l2, f1 = f1, f2 = f2,
 						bend = if abs(bend) > 0.02 then math.sign(bend) elseif front then 1 else -1,
 						-- high: копытный с высоким скакательным суставом, вся голень ниже сустава качается как рычаг.
 						high = clamp((a.Y / h.Y - 0.2) / 0.15, 0, 1), len = max(0.3, h.Y - a.Y * (1 - clamp((a.Y / h.Y - 0.2) / 0.15, 0, 1))), side = x.side, off = if gait then gait.off[root] or 0 else 0, front = front or arm,
+						stilt = clamp((a.Y / h.Y - 0.5) / 0.08, 0, 1), -- доля цевки в ноге больше половины: длинноногая птица
 						-- Стоит ли конечность на земле: руки прямоходящих и поджатые лапки не участвуют в шаге.
 						down = (a.Y < h.Y * 0.62) and (not arm or rig.gait == "ape") and not (front and rig.gait == "hop"),
 					})
@@ -121,6 +123,11 @@ local function sort(rig: any): any
 		end
 	end
 
+	-- Щупальца во все стороны (кракен): тело стоит торчком и бросается макушкой вперёд, наклон обратный.
+	local fore, aft = false, false
+	for _, x in kind.Tent do
+		fore, aft = fore or x.dir.Z < 0, aft or x.dir.Z > 0
+	end
 	-- Пружины: частота, затухание, сила инерции.
 	local big = max(0.75, rig.height / 7) ^ -0.4
 	local soft: { any } = {}
@@ -137,7 +144,7 @@ local function sort(rig: any): any
 	spring(kind.Ear, 21, 0.24, 0.5)
 	spring(kind.Tail, 13, 0.27, 0.42)
 	spring(kind.Spine, 24, 0.7, 0.05)
-	spring(kind.Tent, 10, 0.4, 0.35)
+	spring(kind.Tent, if aft then 10 else 18, 0.4, 0.35) -- короткие передние щупальца успевают сжаться за время приседа
 	spring(kind.Fin, 15, 0.4, 0.25)
 	spring(kind.Wing, 24, 0.55, 0.06, 1)
 	spring(kind.Other, 12, 0.26, 0.45)
@@ -178,6 +185,9 @@ local function sort(rig: any): any
 				for _, l in legs do
 					if l.down and x.name == (if l.bones[3] ~= "" then l.bones[3] else l.bones[2]) then
 						leg = l
+						for _, v in q do
+							l.half = max(l.half, abs(v.X))
+						end
 					end
 				end
 				local flat = Vector2.new(x.dir.X, x.dir.Z)
@@ -208,13 +218,25 @@ local function sort(rig: any): any
 			jump = "leap"
 		end
 	end
-	-- Щупальца во все стороны (кракен): тело стоит торчком и бросается макушкой вперёд, наклон обратный.
-	local fore, aft = false, false
-	for _, x in kind.Tent do
-		fore, aft = fore or x.dir.Z < 0, aft or x.dir.Z > 0
-	end
 	local full = rig.full or rig.size
-	return { span = max(full.X / 2, full.Y - rig.height / 2) / rig.height, low = low, tilt = tilt, kind = kind, legs = legs, soft = soft, many = many, gait = gait, eyes = eyes, jump = if many then "leap" else jump, steps = if many then { { name = "A", front = true, side = 0 }, { name = "C", front = false, side = 0 } } else legs, squid = fore and aft }
+	-- Крылья: суставы каждого и пределы общего взмаха вниз и вверх (free доля без торможения), дальше перепонка заходит за середину тела на второе крыло.
+	local wings: { any } = {}
+	for _, x in kind.Wing do
+		local limit = x.seg == 1 and rig.ground and rig.ground.wing[x.name]
+		if limit then
+			local bones, i = {}, x.i :: number?
+			while i do
+				table.insert(bones, nodes[i].name)
+				i = child[i]
+			end
+			table.insert(wings, { axis = 3, side = x.side, bones = bones, down = limit[1], up = limit[2], free = 0.7 })
+		end
+	end
+	-- Хвост из пяти суставов с плавником на конце достаёт до гривы: вверх он загибается вдвое слабее остальных.
+	if rig.index.Tail5 then
+		table.insert(wings, { axis = 1, side = -1, bones = { "Tail", "Tail2", "Tail3", "Tail4", "Tail5" }, down = 9, up = 0.65, free = 0 })
+	end
+	return { wings = wings, span = max(full.X / 2, full.Y - rig.height / 2) / rig.height, low = low, tilt = tilt, kind = kind, legs = legs, soft = soft, many = many, gait = gait, eyes = eyes, jump = if many then "leap" else jump, steps = if many then { { name = "A", front = true, side = 0 }, { name = "C", front = false, side = 0 } } else legs, squid = fore and aft }
 end
 
 -- Жесты в покое. u от 0 до 1, o это общая поза кадра, foot смещения стоп в длинах ноги.
@@ -893,10 +915,16 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		local out = Vector3.new(x.dir.X, 0, x.dir.Z)
 		out = if out.Magnitude > 0.01 then out.Unit else Vector3.xAxis
 		-- В прыжке все разом отходят назад под тело, перед посадкой выбрасываются вперёд.
+		-- У кого щупальца растут только спереди (наутилус), перед толчком они сжимаются в кулак, а в полёте вытягиваются назад вдоль тела.
 		local sweep = Vector3.zero
 		if jump > 0 then
 			local axis = x.dir:Cross(if o.arms < 0 then Vector3.new(0, -0.45, 0.9) else Vector3.new(0, -0.2, -1))
 			sweep = if axis.Magnitude > 0.01 then axis.Unit * (abs(o.arms) * 0.8 * jump / (1 + 0.7 * x.depth)) else sweep
+			if not b.squid and o.arms < 0 then
+				sweep = Vector3.new((if x.depth > 0 then 1 else 1.3) * o.arms * jump, 0, 0)
+			elseif not b.squid and x.depth > 0 and tau and tau < 0 then
+				sweep = Vector3.new(3 * o.arms * jump, 0, 0)
+			end
 			jet *= 1 - jump
 			wide *= 1 - 0.6 * jump
 		end
@@ -983,6 +1011,21 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	for _, s in b.soft do
 		pose[s.p.name] = s.x
 	end
+	-- Крылья сходятся, но друг сквозь друга не идут: у предела взмах мягко гаснет. Там же оно не складывается назад: задний край ушёл бы за середину тела.
+	for _, wing in b.wings do
+		local sum = 0
+		for _, name in wing.bones do
+			sum += pose[name][wing.axis] * wing.side
+		end
+		local limit = if sum > 0 then wing.up else wing.down
+		local rest = limit * (1 - wing.free)
+		local k = if abs(sum) > limit - rest then (limit - rest * exp((limit - rest - abs(sum)) / rest)) / abs(sum) else 1
+		local fold = 1 - abs(sum) * k / limit
+		for _, name in wing.bones do
+			local r = pose[name]
+			pose[name] = if wing.axis == 1 then { r[1] * k, r[2], r[3] } else { r[1], r[2] * fold, r[3] * k }
+		end
+	end
 
 	-- Ноги и земля. Поза ставится, потом смотрю, что ушло под землю: хвост отгибается, стопа и корпус поднимаются. Так до трёх раз за кадр.
 	local nodes = rig.nodes :: any
@@ -1000,10 +1043,16 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		end
 		return got
 	end
-	-- a.road: где зверь стоит поперёк трассы, a.sunk: насколько его опустили у обочины. Лапы на дороге, на бордюре и за ним стоят на разной высоте.
+	-- a.road: где зверь стоит поперёк трассы, a.turn: куда он повёрнут, a.sunk: насколько его опустили у обочины. Лапы на дороге, на бордюре и за ним стоят на разной высоте.
+	-- Ступня от x до y стоит на самом высоком под ней: бордюр уже широкой лапы и попадает между её краями.
 	local road: number? = a.road
-	local function earth(x: number): number
-		return if road then verge(road + x) + (a.sunk or 0) else 0
+	local along, across = sin(a.turn or 0), cos(a.turn or 0)
+	local function earth(x: number, y: number): number
+		if not road then
+			return 0
+		end
+		local p, q = abs(road + x), abs(road + y)
+		return (if min(p, q) < 29.2 and max(p, q) > 29.2 then 1.4 else max(verge(p), verge(q))) + (a.sunk or 0)
 	end
 	local steps: { [string]: { number } } = {}
 	for _, l in legs :: { Leg } do
@@ -1054,7 +1103,9 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			local toe, heel = l.toe, l.heel
 			local roll = if lean < 0 then -toe * (1 - cos(lean)) else heel * (1 - cos(lean))
 			local rise = l.a.Y * cos(lean) + max(-toe * sin(lean), heel * sin(lean), 0)
-			local spot = Vector3.new(l.a.X, max(min(f[1] * l.len, l.room) + l.a.Y * cos(lean), rise) + l.up + earth(l.a.X), l.a.Z + f[2] * l.len + l.a.Y * sin(lean) + roll)
+			local reach = l.a.Z + f[2] * l.len
+			local x = l.a.X * across + reach * along
+			local spot = Vector3.new(l.a.X, max(min(f[1] * l.len, l.room) + l.a.Y * cos(lean) + earth(x, x), rise + earth(x - l.half, x + l.half)) + l.up, reach + l.a.Y * sin(lean) + roll)
 			local hold = if l.down then grip else 0
 			if rest[l.name] then
 				hold = rest[l.name]
@@ -1103,8 +1154,25 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			local low, tip = y0 - g.reach, Vector3.zero
 			if road or low < 0 then -- высоко поднятую кость по точкам не считаю
 				low = 1e9
+				local sole = 0
+				if road and g.leg then
+					local left, right = 1e9, -1e9
+					for _, q in g.q do
+						local at = c * q
+						local x = at.X * across + at.Z * along
+						left = min(left, x)
+						right = max(right, x)
+					end
+					sole = earth(left, right)
+				end
 				for _, q in g.q do
-					local y = y0 + row:Dot(q) - (if road then earth((c * q).X) else 0)
+					local ground = sole
+					if road and not g.leg then
+						local at = c * q
+						local x = at.X * across + at.Z * along
+						ground = earth(x, x)
+					end
+					local y = y0 + row:Dot(q) - ground
 					if y < low then
 						low, tip = y, q
 					end

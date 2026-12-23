@@ -12,11 +12,11 @@ export RBX_KEY_FILE=<файл с ключом вне репозитория> WEB
 
 1. Лепка: `tools/sculpt/<имя>.py`, правила в `docs/sculpt.md`, список в `docs/roster.md`.
 2. `python3 -I tools/sculpt/export.py <имя файла>` пишет FBX и `assets/models/<id>.json`.
-3. `python3 -I tools/sculpt/feet.py` считает точки опоры лап, хвостов и рук (`src/shared/Ground.luau`).
+3. `python3 -I tools/sculpt/feet.py` считает точки опоры лап, хвостов и рук и пределы взмаха, за которыми крылья прошли бы друг сквозь друга (`src/shared/Ground.luau`).
 4. `python3 tools/sculpt/palette.py` красит и загружает палитры четырёх окрасов (`src/shared/Palettes.luau`).
 5. `python3 tools/sculpt/upload.py <id>`, затем `python3 tools/models/embed.py <id>`: модель приходит в `assets/rbxm/`.
 6. `python3 tools/preview/geo.py` обновляет сетки для кадров.
-7. После публикации `bash tools/anim/stretch.sh` меряет длину зверей на бегу (`src/client/Stretch.luau`), по ней звери в упряжке не касаются друг друга.
+7. `python3 tools/anim/film.py stretch` меряет по вершинам сетки, сколько места зверь занимает на бегу и в прыжке (`src/client/Stretch.luau`): вперёд, назад и до соседа в паре. По этим числам упряжка не проходит сквозь сани и друг друга. Повторять после правки сетки, походки или прыжка.
 
 Обход треугольников в выгрузке обратный: в three нормали надо возвращать индексом (`turn` в `tools/preview/page.html`), иначе свет падает с изнанки, снег серый, шерсть тусклая. Кадры, снятые до 23.12.2026 07:10, темнее и беднее цветом, чем игра.
 

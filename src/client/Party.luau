@@ -56,23 +56,6 @@ function Party.petRig(species: string, mutation: string, reach: number, wide: nu
 	return rig
 end
 
--- Сколько места на бегу от середины зверя до морды и до хвоста.
-local function ends(rig: Rig.Rig, species: string): (number, number)
-	local run = Stretch[species]
-	local fore, aft = (run[1] :: number) * rig.size.Y, (run[2] :: number) * rig.size.Y
-	local nose = 0
-	local tail = 0
-	for _, node: any in rig.nodes do
-		if node.home then
-			nose = math.max(nose, -node.home.Z)
-			tail = math.max(tail, node.home.Z)
-		end
-	end
-	-- Мех и морда выступают за кости: берётся длина тела в покое и сколько к ней добавляет бег.
-	local half = rig.size.Z / 2
-	return math.max(half, nose + 1) + math.max(0, fore - nose), math.max(half, tail) + math.max(-1, aft - tail)
-end
-
 function Party.new(team: { Member }, sled: string): Party
 	local self: any = setmetatable({ pets = {}, pitch = 0, cower = 0, tilt = 0, frame = CFrame.identity, sway = 0, swayV = 0, clock = 0, past = {} }, Party)
 	self.sled = Rig.new(sled, Rig.tall(sled) * SLED)
@@ -104,10 +87,11 @@ function Party.new(team: { Member }, sled: string): Party
 		local front = 0
 		local back = 0
 		for k, rig in row do
-			local nose, tail = ends(rig, species[rig])
-			front = math.max(front, nose)
-			back = math.max(back, tail)
-			local lane = if #row == 1 then 0 else (if k == 1 then -1 else 1) * (math.max(rig.size.X, (rig.full or rig.size).X * 0.85) * 0.5 + 0.7)
+			-- Место по сетке: докуда зверь дотягивается мордой и хвостом на бегу и в прыжке, и полоса, в которой он не задевает соседа.
+			local reach = Stretch[species[rig]]
+			front = math.max(front, reach[1] * rig.size.Y)
+			back = math.max(back, reach[2] * rig.size.Y)
+			local lane = if #row == 1 then 0 else (if k == 1 then -1 else 1) * (reach[3] * rig.size.Y + 0.4)
 			local rope = Make.part(Vector3.new(0.28, 0.28, 1), CFrame.identity, Color3.fromHex("FF4D5E"), Rig.root)
 			rope.CastShadow = false
 			table.insert(self.pets, { rig = rig, ahead = 0, lane = lane, x = 0, rope = rope, row = index, hop = Leap.new(), body = Leap.body(rig) })
@@ -288,8 +272,11 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 			self.puff:Emit(math.clamp(math.floor(6 + p.rig.height), 8, 22))
 		end
 		anim.crouch = self.cower * 0.7
-		anim.road = if math.abs(px) + p.body.half > Balance.TRACK_HALF - 1 then px else nil -- у края дороги лапы встают на бордюр
-		local petAt = Path.frame(d + p.ahead, px, up) * CFrame.Angles(0, self.cower * (if p.lane > 0 then 2.5 else -2.5) - math.clamp(lean, -90, 90) / 95, 0)
+		-- У края дороги лапы встают на бордюр. Повёрнутый зверь достаёт до него и длиной.
+		local turn = self.cower * (if p.lane > 0 then 2.5 else -2.5) - math.clamp(lean, -90, 90) / 95
+		anim.turn = turn
+		anim.road = if math.abs(px) + p.body.half + p.rig.size.Z * 0.5 * math.abs(math.sin(turn)) > Balance.TRACK_HALF - 1 then px else nil
+		local petAt = Path.frame(d + p.ahead, px, up) * CFrame.Angles(0, turn, 0)
 		Animator.step(p.rig, dt, petAt, mood, v)
 		local neck = (petAt * CFrame.new(0, p.rig.height * 0.33, p.rig.size.Z * 0.2)).Position
 		sum += neck
