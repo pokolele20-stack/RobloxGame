@@ -36,7 +36,7 @@ S.PATIENCE = { 8, 8, 8.5, 9 }
 -- Сколько дороги позади и впереди саней расчищает сцена: выход хранителя и поимка.
 S.ROOM = { zone = { 70, 130 }, caught = { 80, 90 } }
 -- Выход хранителя: камера смотрит назад 2,35 с. Столько дорога пуста, и ещё полторы секунды после этого сани ни за что не цепляются.
-S.SCENE, S.SAFE = 2.4, 4
+S.SCENE, S.SAFE = 2.4, Balance.SAFE
 function S.room(s: State): { number }
 	return { S.ROOM.zone[1], math.max(S.ROOM.zone[2], math.max(s.v, s.stats.cruise * 1.38) * S.SCENE + 20) }
 end
@@ -71,7 +71,7 @@ end
 function S.chunk(s: State, index: number): { Track.Item }
 	local c = s.chunks[index]
 	if not c then
-		c = Track.chunk(s.seed, index, s.intro)
+		c = Track.chunk(s.seed, index, s.intro, s.stop)
 		s.chunks[index] = c
 		s.chunks[index - 4] = nil
 	end

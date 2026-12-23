@@ -196,15 +196,23 @@ function B.perks(stats: RunStats, team: { any })
 	end
 end
 
+-- Столько секунд после границы мира хранитель не ловит (Sim).
+B.SAFE = 4
+
 -- Наибольшее честное расстояние за t секунд (для проверки на сервере): сани всё время на рывке,
 -- хранитель догоняет их по тем же правилам, что в Sim. Второе число: на какой секунде он их поймает.
 function B.maxDistance(stats: RunStats, t: number, revives: number, from: number?): (number, number)
 	local step, v = 0.1, stats.cruise * 1.5
 	local start = from or 0
 	local d, lead, ghost, left = start, B.LEAD_START, 0, revives
+	local zone = Zones.indexAt(start)
 	for now = step, t, step do
 		d += v * step
 		ghost -= step
+		if Zones.list[zone + 1] and d >= Zones.list[zone + 1].start then
+			zone += 1
+			ghost = math.max(ghost, B.SAFE)
+		end
 		lead = math.min(B.LEAD_MAX, lead + (v - B.chasePace(d, now, start)) * step)
 		if lead <= 0 and ghost <= 0 then
 			if left == 0 then

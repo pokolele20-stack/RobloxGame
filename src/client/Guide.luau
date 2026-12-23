@@ -206,6 +206,7 @@ end
 -- Первый раз доступно новое: одна карточка с объяснением
 ---------------------------------------------------------------------------
 type News = { id: string, pic: string, color: Color3, window: string, ready: (any) -> boolean }
+local known = 0 -- сколько миров было открыто, когда об этом сказали в последний раз.
 local NEWS: { News } = {
 	{ id = "g_fuse", pic = "moss_shoebill.gold", color = C.violet, window = "pets", ready = function(data)
 		local have: { [string]: number } = {}
@@ -222,7 +223,7 @@ local NEWS: { News } = {
 		return data.speed >= Balance.rebirthNeed(data.rebirths)
 	end },
 	{ id = "g_world", pic = "leaf_pangolin.normal", color = C.leaf, window = "tracks", ready = function(data)
-		return Zones.indexAt(data.best) >= 2
+		return data.world > known
 	end },
 	{ id = "g_trade", pic = "stall", color = C.orange, window = "trade", ready = function(data)
 		return data.runs >= 5
@@ -248,15 +249,19 @@ function Guide.news(id: string)
 			f.Name = "News"
 			box = f
 			Hud.quiet(true)
-			Ui.sticker(f, news.pic, UDim2.fromOffset(170, 160), UDim2.fromOffset(360, 360)).Rotation = -5
+			Ui.sticker(f, if id == "g_world" then "w_" .. Zones.list[State.data.world].id else news.pic, UDim2.fromOffset(170, 160), UDim2.fromOffset(360, 360)).Rotation = -5
 			-- У нового мира в заголовке его имя.
-			local title = if id == "g_world" then L.t("z_" .. Zones.list[math.max(2, Zones.indexAt(State.data.best))].id) else L.t(id)
+			local title = if id == "g_world" then L.t("z_" .. Zones.list[State.data.world].id) else L.t(id)
 			local info = if id == "g_rebirth" then L.t("g_rebirth_d", L.num(Balance.rebirthMult(State.data.rebirths + 1))) else L.t(id .. "_d")
 			Ui.title(f, title, UDim2.fromOffset(326, 44), Ui.fitpx(title, 350, 52, true))
 			Ui.text(f, info, UDim2.fromOffset(326, 108), UDim2.fromOffset(364, 132), if Ui.wide(info, 31) > 364 * 3.4 then 24 elseif Ui.wide(info, 38) > 364 * 2.5 then 31 else 38, { align = LEFT, wrap = true, top = true })
-			Ui.button(f, L.t("g_look"), UDim2.new(1, -36, 1, -36), UDim2.fromOffset(354, 78), C.green, function()
+			Ui.button(f, L.t(if id == "g_world" then "world_go" else "g_look"), UDim2.new(1, -36, 1, -36), UDim2.fromOffset(354, 78), C.green, function()
 				Guide.closeNews()
-				Windows.open(news.window)
+				if id == "g_world" and Hud.run_ then
+					Hud.run_()
+				else
+					Windows.open(news.window)
+				end
 			end, { anchor = V2(1, 1), px = 34 })
 			local close = Ui.button(f, "", UDim2.new(1, -14, 0, 14), UDim2.fromOffset(70, 75), C.yellow, Guide.closeNews, { anchor = V2(0.5, 0.5), pic = "octo" })
 			Ui.pic(close.frame, "cross", UDim2.new(0.5, 0, 0.5, -3), UDim2.fromOffset(34, 34), Ui.INK, V2(0.5, 0.5))
@@ -280,11 +285,14 @@ function Guide.tick(): boolean
 	end
 	for _, news in NEWS do
 		-- Перерождение предлагаем каждый раз, когда оно готово: без напоминания о нём забывают.
-		local again = news.id == "g_rebirth" and offered ~= data.rebirths
+		local again = news.id == "g_rebirth" and offered ~= data.rebirths or news.id == "g_world"
 		if (again or not has(data, news.id)) and news.ready(data) then
 			rest = os.clock() + 90
 			mark(news.id)
-			if again then
+			if news.id == "g_world" then
+				known = data.world
+				Sound.play("win")
+			elseif again then
 				offered = data.rebirths
 			end
 			Guide.news(news.id)
@@ -314,6 +322,7 @@ end
 
 function Guide.init()
 	layer = Ui.screen("Guide", 3)
+	known = State.data.world
 	-- Ведущий держит карточку снизу, вплотную к кнопке заезда.
 	card = Ui.panel(layer, UDim2.new(0.5, 0, 1, -122), UDim2.fromOffset(640, 108), C.yellow, V2(0.5, 1))
 	card.Name, card.Visible = "GuideCard", false

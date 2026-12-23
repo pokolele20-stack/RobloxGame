@@ -43,7 +43,9 @@ for n = 1, 300 do
 	local speed = 10 ^ (rand() * 12)
 	local stats = Balance.runStats(speed, { runners = math.floor(rand() * 25), magnet = math.floor(rand() * 10), nitro = math.floor(rand() * 10) }, Balance.sledList[1 + math.floor(rand() * 9)])
 	local seed, done = math.floor(rand() * 1e7), if rand() < 0.3 then { 1, 3 } else {}
-	local mine, theirs = Sim.new(seed, stats, false, done), Sim.new(seed, stats, false, done)
+	local open = Zones.ready(speed)
+	local home = 1 + n % open
+	local mine, theirs = Sim.new(seed, stats, false, done, home, open), Sim.new(seed, stats, false, done, home, open)
 	local reel, saves, saved, gift = Tape.new(), n % 4, false, n % 5 == 0
 	local skill, target, look, film, lesson = 0.5 + rand() * 0.5, 0, 0, 0, 0
 	local function react(s, events)
@@ -70,7 +72,7 @@ for n = 1, 300 do
 		parts += 1
 		frames += Tape.frames(b)
 	end
-	while mine.t < 150 do
+	while mine.t < 150 and not mine.done do
 		if mine.caught then
 			deliver() -- при поимке кусок уходит сразу
 			shortest = math.min(shortest, mine.d)
@@ -105,7 +107,7 @@ table.sort(list)
 print("заездов 300, кусков", parts, "кадров", frames, "расхождений 0; самый короткий заезд", math.floor(shortest))
 print(table.concat(list, ", "))
 for _, fps in FPS do print(fps .. " к/с:", math.floor(bytes[fps] / secs[fps]), "байт в секунду") end
-for _, kind in { "zone", "caught", "revive", "gift", "wild", "tamed", "escaped", "egg", "near", "smash", "crash", "nitro", "jump", "bounce", "ramp", "mud", "boost", "shield" } do assert(seen[kind], "в заездах не встретилось: " .. kind) end
+for _, kind in { "zone", "gate", "caught", "revive", "gift", "wild", "tamed", "escaped", "egg", "near", "smash", "crash", "nitro", "jump", "bounce", "ramp", "mud", "boost", "shield" } do assert(seen[kind], "в заездах не встретилось: " .. kind) end
 
 -- Кадр, которого настоящая игра не пишет.
 local function raw(long, marks) local b = buffer.create(12) buffer.writeu16(b, 0, long) buffer.writeu8(b, 3, marks) return (Tape.read(b, 0)) end

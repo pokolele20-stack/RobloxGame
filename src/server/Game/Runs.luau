@@ -300,7 +300,7 @@ local function start(player: Player, home: number?): Net.Result
 	local intro = not data.Intro
 	local stats = P.runStats(player, data)
 	local event = (Workspace:GetAttribute("YetiEvent") :: number?) or 0
-	home = if intro then 1 else math.min(home or 1, Zones.ready(data.Speed))
+	home = if intro then 1 else math.min(home or #Zones.list, Zones.ready(data.Speed))
 	local open = P.world(data)
 	local seed = if intro then 1 else Workspace:GetAttribute("TrackSeed") :: number
 	local done = if data.Wild.Window >= P.window() then data.Wild.Got else {}

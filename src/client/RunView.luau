@@ -34,7 +34,7 @@ local Make = require(script.Parent.Make)
 
 local RunView = { active = false }
 
-type Phase = "off" | "start" | "ride" | "caught" | "waiting" | "won"
+type Phase = "off" | "start" | "ride" | "caught" | "waiting" | "won" | "gate"
 local phase: Phase = "off"
 local clock = 0
 local sim: Sim.State? = nil
@@ -51,6 +51,7 @@ local skid = 0 -- сколько studs они ещё проедут
 local enterAt = -1 -- когда начался выход нового хранителя
 local gate: number? = nil -- мир, чей хранитель ещё не вышел: он прыгает через ворота, когда сани от них отъедут
 local swingSide = 1 -- с какой стороны от упряжки камера в сцене
+local brake = { from = 0, long = 0, time = 1, power = 2 } -- закрытые ворота: откуда тормозим, сколько ехать, за сколько секунд и насколько резко
 local bigger = 1 -- рост хранителя: во время события йети больше
 local recordAt = 0
 local HERO_TEAM = "inferno_dragon:normal:16,astral_leviathan:normal:13,spirit_stag:normal:16,storm_wolf:normal:17"
@@ -177,9 +178,12 @@ local function updateWild(dt: number, s: Sim.State)
 end
 
 -- crew: готовая упряжка из фильма. Её звери бегут дальше с того же шага, и на стыке не надо строить новых.
-function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, done: { number }?, crew: any)
-	TrackView.start(seed, intro)
-	sim = Sim.new(seed, stats, intro, done)
+function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, done: { number }?, crew: any, home: number?, open: number?)
+	-- home: из какого мира едем, open: последний открытый.
+	local start = home or 1
+	local s = Sim.new(seed, stats, intro, done, start, open)
+	sim = s
+	TrackView.start(seed, intro, s.from, s.stop, if s.stop then (open :: number) + 1 else nil)
 	-- Первый заезд везёт взятая взаймы легендарная упряжка: видно, к чему идти.
 	party = crew or Party.new(Party.parse(if intro then HERO_TEAM else Env.player:GetAttribute("Team") :: string?), if intro then "sled_husky" else (Env.player:GetAttribute("Sled") :: string?) or "sled_start");
 	(party :: any).loud = true
@@ -191,7 +195,7 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	tall, away = 14 * big + 15 * long, 9 * big + 14 * long
 	local event = not intro and ((Workspace:GetAttribute("YetiEvent") :: number?) or 0) > Workspace:GetServerTimeNow()
 	bigger = if event then 1.25 else 1
-	Guard.spawn(1, bigger)
+	Guard.spawn(start, bigger)
 	recordAt = if intro then 0 else (Env.player:GetAttribute("Best") :: number?) or 0
 	tape, saved = Tape.new(), false
 	held, clock, enterAt, gate = 0, 0, -1, nil
@@ -203,7 +207,7 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	Controls.read() -- нажатое в лагере в заезд не переходит
 	RunView.active = true
 	seat(true)
-	World.zone(1)
+	World.zone(start)
 	World.setEvent(event)
 	Lessons.reset()
 	Hud.runStart(sim :: any, intro)
@@ -243,7 +247,7 @@ end
 -- Заезд окончен: сервер считает итог по ленте. Возвращает в лагерь.
 local function finish()
 	local s = sim :: Sim.State
-	if phase ~= "won" then
+	if phase ~= "won" and phase ~= "gate" then
 		phase = "waiting"
 	end
 	local result = Net.Request("Run.Finish", Tape.cut(tape, s))
@@ -418,6 +422,19 @@ local function react(s: Sim.State, events: { Sim.Event })
 			Sound.play("zone")
 		elseif e.kind == "caught" then
 			caught()
+		elseif e.kind == "gate" then
+			-- Ворота закрыты: сани тормозят перед ними, хранитель остаётся рычать позади.
+			local shut = Zones.list[e.value :: number]
+			phase, clock = "gate", 0
+			flight, s.nitro, s.boost, s.ghost = false, 0, 0, 1e3
+			Lessons.reset()
+			local long = math.max(30, shut.start - (party :: any).length - 14 - s.d)
+			local time = math.clamp(2 * long / s.v, 1.6, 4.2)
+			brake = { from = s.d, long = long, time = time, power = math.max(1.3, s.v * time / long) }
+			Hud.gate(e.value :: number)
+			Sound.play("zone")
+			send()
+			task.delay(time + 1.5, finish)
 		elseif e.kind == "finish" then
 			-- Ушёл от йети: упряжка докатывается, он отстаёт. Лист итога приходит, когда это уже видно.
 			phase = "won"
@@ -560,6 +577,18 @@ function RunView.update(dt: number)
 		s.v *= math.exp(-dt * 0.7)
 		s.vx, s.y = s.vx * math.exp(-dt * 6), s.y * math.exp(-dt * 7)
 		s.lead += 45 * dt
+	elseif phase == "gate" then
+		local u = math.min(1, clock / brake.time)
+		local d = brake.from + brake.long * (1 - (1 - u) ^ brake.power)
+		s.v = (d - s.d) / math.max(dt, 1e-3)
+		s.d = d
+		s.vx, s.y = s.vx * math.exp(-dt * 4), s.y * math.exp(-dt * 7)
+		s.x *= math.exp(-dt * 1.2)
+		s.lead += 60 * dt
+		s.t += dt
+		if s.v < 6 then
+			mood = "idle"
+		end
 	else
 		mood = "idle"
 	end
@@ -599,10 +628,10 @@ function RunView.update(dt: number)
 	end
 	-- Пойман: игрок пригибается к носу саней, подальше от лапы.
 	local duck = if phase == "caught" or phase == "waiting" then party.cower else 0
-	hold(party:seatFrame() * CFrame.new(0, 1.6, -0.9 * duck) * CFrame.Angles(-0.35 * duck, 0, 0), if phase == "ride" or phase == "won" then party.frame.LookVector * s.v else Vector3.zero)
+	hold(party:seatFrame() * CFrame.new(0, 1.6, -0.9 * duck) * CFrame.Angles(-0.35 * duck, 0, 0), if phase == "ride" or phase == "won" or phase == "gate" then party.frame.LookVector * s.v else Vector3.zero)
 
-	if phase == "start" or phase == "ride" or phase == "won" then
-		Guard.calm = Lessons.busy() or phase == "won"
+	if phase == "start" or phase == "ride" or phase == "won" or phase == "gate" then
+		Guard.calm = Lessons.busy() or phase == "won" or phase == "gate"
 		-- Выход хранителя идёт с обычной скоростью, даже когда сани замедлены.
 		Guard.chase(if enterAt >= 0 and clock - enterAt < TURN then real else dt, s, phase == "start", if gate then Zones.list[gate].start - 34 else nil)
 	end
