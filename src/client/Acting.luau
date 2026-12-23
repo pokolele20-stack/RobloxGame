@@ -1,0 +1,563 @@
+--!strict
+-- Игра телом для сцен: поза по ключам, готовые движения и свои ноги. Beast накладывает это поверх покоя, когда у зверя есть anim.act.
+-- Стопа стоит в мире там, где её поставили, и только переступает: скользить она не может ни на шаге, ни в развороте, ни на посадке.
+-- Как пользоваться, написано в docs/hatch.md.
+local Acting = {}
+
+local clamp, sin, cos, pi, max, min, abs, exp = math.clamp, math.sin, math.cos, math.pi, math.max, math.min, math.abs, math.exp
+local V3, CF = Vector3.new, CFrame.new
+local TAU = pi * 2
+
+-- Каналы позы. Доли роста: lift вверх, slide назад, shift вправо. Углы: pitch нос вверх, roll, chest, chestY, neck, head, look влево, tilt, jaw (минус открыта), ears (минус прижаты), tail вверх,
+-- whip хвост вбок, curl змеиная спина вбок, beat крыло вверх, fold крыло сложено, arms руки и щупальца вперёд, reach щупальца в стороны, spread раскрыто.
+-- hinge: вокруг чего наклон, -1 таз, 1 плечи. flash свечение, shut глаза закрыты. FL FR BL BR (F и B парой): лапа поднята { вверх, назад, наклон } в длинах ноги.
+export type Pose = { [string]: any }
+export type Key = { any } -- { секунда, поза }
+type Leg = { on: boolean, p: Vector3, yaw: number, from: Vector3, off: Vector3, age: number, u: number?, time: number, lift: number, wait: number }
+type Move = { name: string, at: number, time: number, k: number, dir: number }
+export type State = {
+	base: CFrame, t: number, keys: { Key }, moves: { Move }, legs: { [string]: Leg }, aside: { [string]: number }, twist: { [string]: number }, pos: Vector3?, vel: Vector3,
+	still: number, crawl: number, whip: number, curl: number, reach: number, drag: boolean, lead: Vector3?,
+	onFoot: ((string, Vector3, number) -> ())?, -- лапа встала: имя, место на помосте, сила
+}
+
+function Acting.new(base: CFrame): State
+	return { base = base, t = 0, keys = {}, moves = {}, legs = {}, aside = {}, twist = {}, vel = Vector3.zero, still = 9, crawl = 0, whip = 0, curl = 0, reach = 0, drag = false }
+end
+
+local function ease(u: number): number
+	u = clamp(u, 0, 1)
+	return u * u * (3 - 2 * u)
+end
+-- Холм: подъём от a до b, стоит, спад от c до d.
+local function hill(u: number, a: number, b: number, c: number, d: number): number
+	return ease((u - a) / (b - a)) * (1 - ease((u - c) / (d - c)))
+end
+
+---------------------------------------------------------------------------
+-- Готовые движения. u от 0 до 1, k сила, dir сторона (1 вправо от зверя, -1 влево). p: каналы, к которым прибавлять. leg: доля ноги в росте.
+-- hit: на какой доле удар о землю, по ней сцена ставит пыль и звук (e:act возвращает эту секунду).
+---------------------------------------------------------------------------
+type Lib = { hit: number?, run: (p: { [string]: number }, u: number, k: number, dir: number, leg: number, foot: (string, number, number, number) -> ()) -> () }
+local MOVE: { [string]: Lib } = {
+	-- Сжался и замер: морда вниз, взгляд вперёд, хвост и загривок вверх.
+	crouch = { run = function(p, u, k, _, leg)
+		local on = hill(u, 0, 0.3, 0.72, 1) * k
+		p.lift -= 0.42 * leg * on
+		p.pitch -= 0.05 * on
+		p.slide += 0.03 * on
+		p.neck -= 0.34 * on
+		p.head += 0.26 * on
+		p.ears -= 0.55 * on
+		p.tail += 0.3 * on
+		p.fold += 0.25 * on
+	end },
+	-- Замах перед броском: тело ушло назад и вниз, грудь у земли, зад выше. Обрывается резко, дальше прыжок или удар.
+	gather = { run = function(p, u, k, _, leg)
+		local on = ease(u / 0.7) * (1 - ease((u - 0.88) / 0.12)) * k
+		p.lift -= 0.34 * leg * on
+		p.slide += 0.11 * on
+		p.pitch -= 0.13 * on
+		p.neck -= 0.12 * on
+		p.head += 0.22 * on
+		p.ears -= 0.7 * on
+		p.tail += 0.45 * on
+		p.beat += 0.55 * on
+		p.arms -= 0.3 * on
+	end },
+	-- Крик вперёд, в лицо зрителю: вдох с откатом, бросок шеи, дрожь, встряхнул мордой.
+	roar = { hit = 0.3, run = function(p, u, k, dir, leg)
+		local draw, cry = hill(u, 0, 0.2, 0.22, 0.31) * k, hill(u, 0.22, 0.31, 0.74, 0.92) * k
+		local shake = sin(u * 210) * cry
+		p.slide += 0.08 * draw - 0.09 * cry
+		p.lift -= 0.1 * leg * draw + 0.2 * leg * cry
+		p.pitch += 0.09 * draw - 0.05 * cry
+		p.chest += 0.1 * draw + 0.03 * cry
+		p.neck += 0.36 * draw - 0.14 * cry
+		p.head += -0.22 * draw + 0.24 * cry + 0.025 * shake
+		p.jaw += 0.05 * draw - 1.05 * cry - 0.03 * shake
+		p.look += (0.16 * sin(u * 15) * cry + 0.32 * hill(u, 0.84, 0.88, 0.94, 1) * sin(u * 95)) * dir
+		p.tilt += 0.3 * hill(u, 0.84, 0.88, 0.94, 1) * sin(u * 95 + 0.8) * dir
+		p.ears -= 0.9 * cry
+		p.tail += 0.3 * cry
+		p.spread += cry
+		p.beat += 0.5 * draw + 0.35 * cry
+		p.arms += 1.1 * cry - 0.2 * draw
+		p.reach += 0.8 * cry - 0.4 * draw
+		p.flash += cry
+	end },
+	-- Вой в небо: опустил голову, набрал воздуха и медленно вытянулся вверх, горло дрожит.
+	howl = { hit = 0.34, run = function(p, u, k, dir, leg)
+		local draw, cry = hill(u, 0, 0.2, 0.2, 0.4) * k, hill(u, 0.2, 0.44, 0.8, 1) * k
+		p.neck += -0.42 * draw + 0.62 * cry
+		p.head += -0.12 * draw + 0.5 * cry + 0.018 * sin(u * 120) * cry
+		p.jaw -= 0.62 * hill(u, 0.26, 0.36, 0.78, 0.9) * k
+		p.chest += -0.05 * draw + 0.12 * cry
+		p.pitch += -0.05 * draw + 0.1 * cry
+		p.hinge -= cry
+		p.lift -= 0.16 * leg * draw
+		p.look += 0.12 * sin(u * 8) * cry * dir
+		p.ears -= 0.75 * cry
+		p.tail += -0.1 * draw + 0.28 * cry
+		p.spread += cry
+		p.beat += 0.55 * cry
+		p.arms += 0.7 * cry
+		p.reach += 0.6 * cry
+		p.flash += cry
+	end },
+	-- Встал на дыбы, молотит передними, рухнул на них всем весом.
+	rear = { hit = 0.79, run = function(p, u, k, dir, leg, foot)
+		local load, up, slam = hill(u, 0, 0.16, 0.16, 0.3) * k, hill(u, 0.16, 0.4, 0.66, 0.79) * k, hill(u, 0.74, 0.8, 0.82, 1) * k
+		p.hinge -= min(1, 2 * up)
+		p.lift -= 0.3 * leg * load + 0.08 * leg * up + 0.4 * leg * slam
+		p.slide += 0.05 * load
+		p.pitch += -0.1 * load + 0.62 * up - 0.09 * slam
+		p.neck += -0.15 * load - 0.12 * up - 0.18 * slam
+		p.head += 0.1 * load - 0.16 * up + 0.12 * slam
+		p.jaw -= 0.7 * up + 0.3 * slam
+		p.ears -= 0.5 * up
+		p.tail -= 0.35 * up - 0.5 * slam
+		p.spread += up
+		p.beat += 0.8 * up - 0.9 * slam
+		p.arms += 1.3 * up - 0.6 * slam
+		p.reach += up
+		if up > 0.02 then
+			foot("FL", up * (0.55 + 0.2 * sin(u * 26)), up * (-0.2 - 0.25 * cos(u * 26)), -0.8 * up)
+			foot("FR", up * (0.55 - 0.2 * sin(u * 26)), up * (-0.2 + 0.25 * cos(u * 26)), -0.8 * up)
+		end
+		p.look += 0.1 * sin(u * 12) * up * dir
+	end },
+	-- Занёс лапу и припечатал.
+	stomp = { hit = 0.58, run = function(p, u, k, dir, leg, foot)
+		local up, slam = hill(u, 0, 0.4, 0.48, 0.58) * k, hill(u, 0.54, 0.6, 0.62, 1) * k
+		p.shift -= 0.035 * up * dir
+		p.roll += 0.05 * (up - slam) * dir
+		p.pitch += 0.09 * up - 0.06 * slam
+		p.lift += 0.03 * leg * up - 0.22 * leg * slam
+		p.neck += 0.14 * up - 0.2 * slam
+		p.head -= 0.1 * up - 0.14 * slam
+		p.beat += 0.4 * up - 0.4 * slam
+		p.arms += 0.8 * up - 0.4 * slam
+		if up > 0.02 then
+			foot(if dir < 0 then "FL" else "FR", 0.62 * up, -0.22 * up, -0.7 * up)
+		end
+	end },
+	-- Отряхнулся: волна от носа к хвосту.
+	shake = { run = function(p, u, k, dir)
+		local head, body, tail = hill(u, 0, 0.12, 0.45, 0.62) * k, hill(u, 0.16, 0.3, 0.62, 0.8) * k, hill(u, 0.35, 0.5, 0.8, 1) * k
+		local w = u * 58 * dir
+		p.tilt += 0.6 * head * sin(w)
+		p.look += 0.3 * head * sin(w + 0.8)
+		p.neck -= 0.22 * head
+		p.chestY += 0.16 * body * sin(w - 0.7)
+		p.roll += 0.12 * body * sin(w - 1.3)
+		p.lift -= 0.025 * body
+		p.whip += 0.75 * tail * sin(w - 2.2)
+		p.curl += 0.4 * body * sin(w - 1.6)
+		p.ears += 0.3 * head * sin(w * 1.1)
+		p.beat += 0.18 * body * sin(w - 1)
+		p.shut += head
+	end },
+	-- Крылья: собрал, распахнул, ударил вниз. Ветер на ударе.
+	flare = { hit = 0.56, run = function(p, u, k, _, leg)
+		local pack, open, beat = hill(u, 0, 0.2, 0.22, 0.4) * k, hill(u, 0.22, 0.42, 0.82, 1) * k, hill(u, 0.44, 0.56, 0.58, 0.76) * k
+		p.fold += 0.55 * pack
+		p.lift += -0.3 * leg * pack + 0.05 * leg * open + 0.03 * beat
+		p.beat += -0.25 * pack + 0.75 * open - 1.35 * beat
+		p.spread += open
+		p.chest += -0.07 * pack + 0.12 * open
+		p.pitch += -0.07 * pack + 0.1 * open
+		p.neck += -0.28 * pack + 0.2 * open
+		p.head += 0.16 * pack - 0.05 * open
+		p.jaw -= 0.35 * open
+		p.tail += 0.2 * pack - 0.15 * open
+		p.arms += 0.9 * open - 0.3 * pack
+		p.reach += open - 0.5 * pack
+	end },
+	-- Хлестнул хвостом: в сторону с замахом.
+	whip = { hit = 0.45, run = function(p, u, k, dir)
+		local back, go = hill(u, 0, 0.25, 0.27, 0.42) * k, hill(u, 0.3, 0.46, 0.5, 1) * k
+		p.whip += (1.15 * go - 0.6 * back) * dir
+		p.tail += 0.2 * back - 0.12 * go
+		p.curl += (0.3 * go - 0.2 * back) * dir
+		p.chestY += (0.07 * go - 0.04 * back) * dir
+		p.look -= 0.12 * go * dir
+	end },
+	-- Взгляд в сторону: сначала глаза и уши, потом голова, за ней грудь.
+	look = { run = function(p, u, k, dir)
+		p.look -= 0.7 * hill(u, 0, 0.16, 0.82, 1) * k * dir
+		p.chestY -= 0.12 * hill(u, 0.08, 0.3, 0.78, 1) * k * dir
+		p.tilt -= 0.1 * hill(u, 0.05, 0.2, 0.8, 1) * k * dir
+		p.ears += 0.25 * hill(u, 0, 0.1, 0.7, 1) * k
+	end },
+	-- Наклонил голову набок: любопытно.
+	tilt = { run = function(p, u, k, dir)
+		local on = hill(u, 0, 0.18, 0.8, 1) * k
+		p.tilt += 0.42 * on * dir
+		p.look += 0.1 * on * dir
+		p.neck += 0.05 * on
+		p.ears += 0.3 * on
+	end },
+	-- Поклон: вес назад, шея дугой вниз, выпрямился.
+	bow = { run = function(p, u, k, _, leg)
+		local on = hill(u, 0, 0.35, 0.6, 1) * k
+		p.lift -= 0.22 * leg * on
+		p.slide += 0.05 * on
+		p.pitch -= 0.14 * on
+		p.hinge -= on
+		p.neck -= 0.42 * on
+		p.head -= 0.14 * on
+		p.tail -= 0.1 * on
+		p.beat += 0.3 * on
+		p.shut += hill(u, 0.3, 0.36, 0.55, 0.62)
+	end },
+	-- Чихнул: три вдоха всё выше и резкий кивок всем телом.
+	sneeze = { hit = 0.62, run = function(p, u, k, _, leg)
+		local draw = (0.35 * hill(u, 0, 0.12, 0.14, 0.2) + 0.65 * hill(u, 0.18, 0.3, 0.32, 0.38) + hill(u, 0.36, 0.5, 0.55, 0.61)) * k
+		local go = hill(u, 0.56, 0.63, 0.66, 0.9) * k
+		p.head += 0.32 * draw - 0.5 * go
+		p.neck += 0.2 * draw - 0.35 * go
+		p.pitch += 0.05 * draw - 0.12 * go
+		p.lift += 0.03 * draw - 0.28 * leg * go
+		p.jaw -= 0.3 * draw + 0.25 * go
+		p.ears += 0.3 * draw - 0.9 * go
+		p.tail += 0.4 * go
+		p.shut += hill(u, 0.3, 0.4, 0.75, 0.85)
+	end },
+	-- Осел под тяжестью и выпрямился с отдачей: посадка того, кто не прыгал, а упал или прилетел.
+	land = { hit = 0.02, run = function(p, u, k, _, leg)
+		local sink, back = hill(u, 0, 0.16, 0.22, 0.6) * k, hill(u, 0.45, 0.65, 0.7, 1) * k
+		p.lift += -0.5 * leg * sink - 0.05 * sink + 0.04 * leg * back
+		p.pitch -= 0.08 * sink
+		p.neck -= 0.32 * sink - 0.08 * back
+		p.head += 0.16 * sink
+		p.tail += 0.5 * sink
+		p.beat += 0.7 * sink - 0.3 * back
+		p.ears -= 0.4 * sink
+		p.jaw -= 0.2 * sink
+		p.arms -= 0.3 * sink
+		p.reach += 0.5 * sink
+	end },
+	-- Свернулся клубком: так зверь сидит в яйце. k 1 и держать сколько надо; отпускает за последнюю четверть.
+	curl = { run = function(p, u, k, dir, leg)
+		local on = (1 - ease((u - 0.75) / 0.25)) * k
+		p.lift -= 0.62 * leg * on
+		p.neck -= 0.55 * on
+		p.head -= 0.2 * on
+		p.look += 0.5 * on * dir
+		p.whip += 0.5 * on * dir
+		p.curl += 0.7 * on * dir
+		p.tail -= 0.1 * on
+		p.fold += 0.7 * on
+		p.beat -= 0.35 * on
+		p.reach -= 0.9 * on
+		p.arms -= 0.3 * on
+		p.ears -= 0.5 * on
+	end },
+}
+Acting.MOVE = MOVE
+
+-- Добавить движение. Возвращает секунду удара (или начала, если удара нет).
+function Acting.add(a: State, name: string, at: number, time: number, k: number?, dir: number?): number
+	assert(MOVE[name], name)
+	table.insert(a.moves, { name = name, at = at, time = time, k = k or 1, dir = dir or 1 })
+	return at + (MOVE[name].hit or 0) * time
+end
+
+---------------------------------------------------------------------------
+-- Ключи позы: чего в ключе нет, то ноль. Между ключами гладко и без перелёта, перелёт дают пружины.
+---------------------------------------------------------------------------
+local FEET = { FL = { true, -1 }, FR = { true, 1 }, BL = { false, -1 }, BR = { false, 1 }, F = { true, 0 }, B = { false, 0 } } :: { [string]: { any } }
+local function glide(keys: { Key }, i: number, u: number, w: number, read: (Key) -> number): number
+	local a, b = keys[i], keys[i + 1]
+	local va, vb = read(a), read(b)
+	local function slope(k: number): number
+		local p, q, r = keys[k - 1], keys[k], keys[k + 1]
+		if not p or not r then
+			return 0
+		end
+		local v = read(q)
+		local one, two = (v - read(p)) / (q[1] - p[1]), (read(r) - v) / (r[1] - q[1])
+		return if one * two <= 0 then 0 else 2 * one * two / (one + two)
+	end
+	local ma, mb = slope(i) * w, slope(i + 1) * w
+	local u2, u3 = u * u, u * u * u
+	return (2 * u3 - 3 * u2 + 1) * va + (u3 - 2 * u2 + u) * ma + (3 * u2 - 2 * u3) * vb + (u3 - u2) * mb
+end
+Acting.glide = glide
+
+local function read(a: State, p: { [string]: number }, foot: (string, number, number, number) -> ())
+	local keys, t = a.keys, a.t
+	local n = #keys
+	if n == 0 or t < keys[1][1] then
+		return
+	end
+	local i = 1
+	while i < n and keys[i + 1][1] <= t do
+		i += 1
+	end
+	local now, next = keys[i], keys[min(n, i + 1)]
+	local w = next[1] - now[1]
+	local names = {}
+	for name in now[2] do
+		names[name] = true
+	end
+	for name in next[2] do
+		names[name] = true
+	end
+	for name in names do
+		if FEET[name] then
+			local v = { 0, 0, 0 }
+			for k = 1, 3 do
+				local function one(key: Key): number
+					local f = key[2][name]
+					return if f then f[k] or 0 else 0
+				end
+				v[k] = if w > 0 then glide(keys, i, (t - now[1]) / w, w, one) else one(now)
+			end
+			if v[1] > 0.015 then
+				foot(name, v[1], v[2], v[3])
+			end
+		else
+			local function one(key: Key): number
+				return key[2][name] or 0
+			end
+			p[name] = (p[name] or 0) + (if w > 0 then glide(keys, i, (t - now[1]) / w, w, one) else one(now))
+		end
+	end
+end
+
+---------------------------------------------------------------------------
+-- Поза и ноги кадра. o, foot и rest это таблицы Beast.
+---------------------------------------------------------------------------
+local ADD = { "lift", "pitch", "roll", "slide", "shift", "chest", "chestY", "neck", "head", "look", "tilt", "jaw", "ears", "tail", "spread", "beat", "fold", "arms", "flash" }
+
+-- Возвращает ось наклона тела.
+function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]: { number } }, rest: { [string]: number }, legs: { any }, rig: any, b: any, fast: boolean, tau: number?, jump: number, hinge: Vector3, stride: (any) -> boolean): Vector3
+	local anim, h = rig.anim, rig.height
+	local p: { [string]: number } = { hinge = 0, whip = 0, curl = 0, reach = 0, shut = 0 }
+	for _, name in ADD do
+		p[name] = 0
+	end
+	local free: { [any]: { number } } = {}
+	local function lift(name: string, up: number, back: number, tilt: number)
+		local side = FEET[name]
+		for _, l in legs do
+			if l.down and (l.front == side[1] or #legs == 2) and (side[2] == 0 or side[2] == l.side) then
+				free[l] = { up, back, tilt }
+			end
+		end
+	end
+	local leg = if legs[1] and b.jump ~= "soar" then legs[1].len / h else 0.12
+	for _, m in a.moves do
+		local u = (a.t - m.at) / m.time
+		if u > 0 and u < 1 then
+			MOVE[m.name].run(p, u, m.k, m.dir, leg, lift)
+		end
+	end
+	read(a, p, lift)
+	for _, name in ADD do
+		o[name] += p[name]
+	end
+	o.blink = o.blink or p.shut > 0.5
+	o.spread = min(o.spread, 1)
+	a.whip, a.curl, a.reach = p.whip, p.curl, p.reach
+
+	-- Где зверь стоит на помосте и как движется.
+	local here = a.base:ToObjectSpace(at)
+	local pos, look = here.Position, here.LookVector
+	local yaw = math.atan2(-look.X, -look.Z)
+	local flat = CF(pos.X, 0, pos.Z) * CFrame.Angles(0, yaw, 0)
+	local vel = Vector3.zero
+	if a.pos and dt > 0 then
+		vel = (V3(pos.X, 0, pos.Z) - a.pos) / dt
+		if vel.Magnitude > 250 then
+			vel = Vector3.zero
+			table.clear(a.legs)
+		end
+	end
+	a.pos = V3(pos.X, 0, pos.Z)
+	a.vel = a.vel:Lerp(vel, 1 - exp(-dt * 16))
+	local speed = a.vel.Magnitude
+	a.crawl += flat:VectorToObjectSpace(vel).Z * dt / -max(0.5, h * 0.3)
+	a.still = if speed > 0.4 or abs(anim.turn or 0) > 0.15 then 0 else a.still + dt
+
+	-- Наклон идёт вокруг середины между лапами, hinge сдвигает ось к тазу или к плечам.
+	local ends, count = { 0, 0 }, { 0, 0 }
+	for _, l in legs do
+		if l.down then
+			local k = if l.front then 1 else 2
+			ends[k] += l.h.Z
+			count[k] += 1
+		end
+	end
+	if count[2] > 0 and jump < 1 then
+		local back = ends[2] / count[2]
+		local front = if count[1] > 0 then ends[1] / count[1] else back
+		local axis = V3(0, legs[1].h.Y * 0.9, (front + back) / 2 + (front - back) / 2 * clamp(p.hinge, -1, 1))
+		hinge = axis:Lerp(hinge, jump)
+	end
+
+	local air, busy = 0, false
+	local best, worst = nil, 0
+	for _, l in legs do
+		if not l.down then
+			continue
+		end
+		local key = foot[l.name]
+		local s: Leg = a.legs[l.name]
+		local home = V3(l.a.X, 0, l.a.Z)
+		if not s then
+			s = { on = true, p = flat * home, yaw = yaw, from = Vector3.zero, off = Vector3.zero, age = 9, time = 0.3, lift = 0, wait = 0, u = nil } :: Leg
+			a.legs[l.name] = s
+		end
+		local function spot(): Vector3
+			return flat * V3(l.a.X, 0, l.a.Z + key[2] * l.len)
+		end
+		local function plant(at: Vector3, power: number)
+			s.on, s.p, s.yaw, s.u, s.wait = true, at, yaw, nil, 0
+			if a.onFoot then
+				a.onFoot(l.name, at, power)
+			end
+		end
+		local function release()
+			if s.on then
+				local q = flat:PointToObjectSpace(s.p)
+				s.on, s.u, s.age, s.off = false, nil, 0, V3(q.X - l.a.X, 0, q.Z - l.a.Z - key[2] * l.len)
+			end
+		end
+		local up = free[l]
+		if up then
+			key[1], key[2], key[3] = up[1], up[2], up[3]
+			release()
+		elseif tau and jump > 0.02 and (rest[l.name] or 1) < 0.5 then
+			release()
+		elseif tau and tau > 0 and tau < 2 and jump > 0.02 then
+			if not s.on and tau > 0.5 then
+				plant(spot(), if l.front or #legs == 2 then 1.4 else 1)
+			end
+		elseif fast then
+			if stride(l) then
+				if not s.on then
+					plant(spot(), 0.8)
+				end
+			else
+				release()
+			end
+		elseif not s.on and not s.u then
+			-- Лапу держала поза, прыжок или бег: ставится на своё место.
+			s.u, s.from, s.time, s.lift = 0.35, flat * V3(l.a.X + s.off.X, 0, l.a.Z + key[2] * l.len + s.off.Z), 0.26, 0.1
+		end
+		if a.drag and s.on then
+			s.p += vel * dt -- юз: лапы упёрты и едут вместе с телом, снег из-под них кидает сцена
+		end
+		if s.u then
+			air += 1
+			busy = busy or s.u < 0.5
+		elseif s.on and not fast and not (tau and jump > 0.02) and not a.drag then
+			local ahead = flat * home + a.vel * 0.12
+			local gone = V3(ahead.X - s.p.X, 0, ahead.Z - s.p.Z).Magnitude / l.len + 0.6 * abs((yaw - s.yaw + pi) % TAU - pi)
+			s.wait += dt
+			if gone > (if a.still > 0.12 then 0.09 else 0.2) and gone * min(1, s.wait * 8) > worst then
+				best, worst = l, gone * min(1, s.wait * 8)
+			end
+		end
+	end
+	local heavy = clamp(h / 8, 0.7, 2)
+	if best and not busy and air < (if count[1] > 0 and count[2] > 0 then 2 else 1) then
+		local l: any = best
+		local clash = false
+		for _, m in legs do
+			local s = a.legs[m.name]
+			clash = clash or (m ~= l and m.down and s ~= nil and s.u ~= nil and (m.front == l.front or m.side == l.side))
+		end
+		if not clash then
+			local s = a.legs[l.name]
+			local time = 0.3 * heavy ^ 0.35
+			s.u, s.on, s.from, s.time, s.lift = 0, false, s.p, max(0.09, if speed > 0.4 then min(time, 0.55 * l.len / speed) else time), if speed > 0.4 then 0.2 + min(0.16, speed / l.len * 0.05) else 0.13
+		end
+	end
+
+	table.clear(a.aside)
+	table.clear(a.twist)
+	for _, l in legs do
+		if not l.down then
+			continue
+		end
+		local s: Leg, key = a.legs[l.name], foot[l.name]
+		if s.u then
+			local u = min(1, s.u + dt / s.time)
+			local left = (1 - u) * s.time
+			local lead = a.vel * s.time * 0.95
+			if lead.Magnitude > 0.42 * l.len then
+				lead = lead.Unit * (0.42 * l.len)
+			end
+			local goal = flat * V3(l.a.X, 0, l.a.Z) + a.vel * left + lead
+			local q = flat:PointToObjectSpace(s.from:Lerp(goal, ease(u)))
+			local hop = sin(pi * u ^ 0.8)
+			key[1], key[2], key[3] = s.lift * hop, (q.Z - l.a.Z) / l.len, if speed > 0.4 then -0.7 * sin(pi * min(1, u / 0.6)) * (if u < 0.6 then 1 else 0) + 0.22 * sin(pi * clamp((u - 0.55) / 0.45, 0, 1)) else -0.3 * hop
+			a.aside[l.name] = q.X - l.a.X
+			-- Вес уходит на стоящие лапы, таз и плечи покачиваются.
+			local side = hill(u, 0, 0.4, 0.6, 1)
+			o.shift -= 0.016 * l.side * side
+			o.roll += 0.022 * l.side * side
+			o.neck += 0.03 * side * (if l.front then 1 else -1)
+			o.head -= 0.02 * side * (if l.front then 1 else -1)
+			s.u = u
+			if u >= 1 then
+				s.on, s.p, s.yaw, s.u, s.wait = true, V3(goal.X, 0, goal.Z), yaw, nil, 0
+				anim.hit -= (0.35 + 0.3 * heavy) * (if speed > 0.4 then 1 else 0.4)
+				if a.onFoot then
+					a.onFoot(l.name, s.p, if speed > 0.4 then 0.6 else 0.25)
+				end
+			end
+		elseif s.on then
+			local q = flat:PointToObjectSpace(s.p)
+			local back = (q.Z - l.a.Z) / l.len
+			key[1], key[2], key[3] = 0, back, -clamp((back - 0.3) * 1.5, 0, 0.85) -- отставшая лапа поднимается на носок
+			a.aside[l.name] = q.X - l.a.X
+			a.twist[l.name] = clamp((s.yaw - yaw + pi) % TAU - pi, -0.7, 0.7)
+			if rest[l.name] then
+				rest[l.name] = 1
+			end
+		else
+			s.age += dt
+			local k = exp(-s.age * 14)
+			key[2] += s.off.Z / l.len * k
+			a.aside[l.name] = s.off.X * k
+		end
+	end
+	return hinge
+end
+
+-- То, чего нет в общей позе: хвост вбок, спина дугой, щупальца в стороны. До пружин, поэтому всё это само отстаёт и хлещет.
+function Acting.bones(a: State, kind: { [string]: { any } }, pose: { [string]: { number } })
+	local function add(name: string, x: number, y: number, z: number)
+		local r = pose[name] or { 0, 0, 0 }
+		pose[name] = { r[1] + x, (r[2] or 0) + y, (r[3] or 0) + z }
+	end
+	if a.whip ~= 0 then
+		for _, x in kind.Tail do
+			add(x.name, 0, a.whip * (0.45 + 0.12 * x.depth), 0)
+		end
+	end
+	if a.curl ~= 0 then
+		for _, x in kind.Spine do
+			add(x.name, 0, a.curl * 0.4, 0)
+		end
+	end
+	if a.reach ~= 0 then
+		for _, x in kind.Tent do
+			local axis = x.dir:Cross(V3(x.dir.X * 0.6, 1, x.dir.Z * 0.6))
+			if axis.Magnitude > 0.01 then
+				axis = axis.Unit * a.reach * 0.45 / (1 + 0.4 * x.depth)
+				add(x.name, axis.X, axis.Y, axis.Z)
+			end
+		end
+		for _, x in kind.Fin do
+			add(x.name, 0, 0, x.side * 0.4 * a.reach / (1 + 0.5 * x.depth))
+		end
+	end
+end
+
+return Acting
