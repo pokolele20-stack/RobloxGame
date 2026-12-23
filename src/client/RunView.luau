@@ -438,7 +438,7 @@ local function swing(u: number, x: number, behind: Spot, ahead: Spot): (Spot, Sp
 	local a = 0.92 + (math.pi - 0.92) * e
 	local r = 37 + (-behind.d - 37) * e
 	local pos = { d = math.cos(a) * r, x = (behind.x + swingSide * math.sin(a) * r) * e + (x * 0.4 + swingSide * math.sin(a) * r) * (1 - e), y = 5 + (behind.y - 5) * e }
-	local look = { d = -34 + (ahead.d + 34) * e, x = ahead.x * e + x * 0.6 * (1 - e), y = 13 + (ahead.y - 13) * e }
+	local look = { d = -34 + (ahead.d + 34) * e, x = ahead.x * e + x * 0.6 * (1 - e), y = 13 + Guard.up * 0.35 + (ahead.y - 13) * e }
 	return pos, look
 end
 

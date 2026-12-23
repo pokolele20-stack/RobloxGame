@@ -202,7 +202,8 @@ end
 
 -- d, x, y — положение саней на трассе; v — скорость; vx — боковая скорость.
 -- s: заезд, по нему звери прыгают и расступаются; flight — сани летят с трамплина, а звери уже внизу.
-function Party.update(self: any, dt: number, d: number, x: number, y: number, v: number, vx: number, mood: Animator.Mood, s: Sim.State?, flight: boolean?)
+-- bones: сколько времени позы зверей не считались. 0: звери едут в прежней позе. Не задано: позы считаются каждый кадр.
+function Party.update(self: any, dt: number, d: number, x: number, y: number, v: number, vx: number, mood: Animator.Mood, s: Sim.State?, flight: boolean?, bones: number?)
 	local k = 1 - math.exp(-dt * 10)
 	self.tilt += (vx / 60 - self.tilt) * k
 	local air = y > 0.4 or y < 0 -- под снегом чужие сани прячет CampView
@@ -293,7 +294,12 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		anim.crouch = self.cower * 0.7
 		anim.road = if math.abs(px) + p.body.half > Balance.TRACK_HALF - 1 then px else nil -- у края дороги лапы встают на бордюр
 		local petAt = Path.frame(d + p.ahead, px, up) * CFrame.Angles(0, self.cower * (if p.lane > 0 then 2.5 else -2.5) - math.clamp(lean, -90, 90) / 95, 0)
-		Animator.step(p.rig, dt, petAt, mood, v)
+		if bones == 0 and p.pose then
+			p.rig:place(petAt * p.pose)
+		else
+			Animator.step(p.rig, bones or dt, petAt, mood, v)
+			p.pose = petAt:ToObjectSpace(p.rig.root)
+		end
 		local neck = (petAt * CFrame.new(0, p.rig.height * 0.33, p.rig.size.Z * 0.2)).Position
 		sum += neck
 		count += 1

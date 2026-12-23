@@ -988,6 +988,25 @@ local function onCard(name, text)
 	end
 	return nil
 end
+-- Сообщение, а следом доска награды: видно и то и другое.
+local function answers(name)
+	server.require(G.Push)("Announce"):Fire(player, { kind = "pass" })
+	till(function() return shows(L.t("pass_wait"), "Pops") end, 1)
+	server.require(G.Push)("Journey"):Fire(player, { step = 1, item = "treat", count = 1 })
+	till(function() return shows(L.t("step_done"), "Pops") end, 1)
+	task.wait(1) -- доска спустилась и висит
+	check(name .. ": доска не закрыла сообщение", shows(L.t("step_done"), "Pops") and shows(L.t("pass_wait"), "Pops"), Http:JSONEncode(hidden))
+end
+-- Монеты на экране как на счету. Число догоняет счёт не сразу.
+local function counted(name)
+	check(name .. ": монеты в лагере как на счету", till(function() return shows(L.num(money()), "Camp") end, 3), L.num(money()))
+end
+-- Монеты на итоге. Цифры набегают почти секунду, сверять надо то, на чём они встали.
+local function paid(name, sum)
+	till(function() return find(L.t("again"), C.gui.Over) or find(L.t("intro_go"), C.gui.Over) end, 5)
+	task.wait(1.2)
+	check(name .. ": монет столько, сколько пришло", shows("+" .. L.num(sum), "Over"), `{L.num(sum)}: {screenNow()}`)
+end
 local prompts = { at = 0, left = 3 } -- окно покупки сервер открывает не чаще раза в две секунды, три подряд с запасом
 local function buys(name, b, key, yes, late)
 	prompts.left = math.min(3, prompts.left + (os.clock() - prompts.at) * 0.45)
@@ -1055,8 +1074,10 @@ local function first()
 	C.speed = 1
 	check("все три урока встретились", taught.l_steer and taught.l_jump and taught.l_mush, Http:JSONEncode(taught))
 	check("первая погоня записана", till(function() return data.Intro end, 4) and money() == 100)
+	paid("итог первой погони", money())
 	tap("итог первой погони", till(function() return find(L.t("intro_go"), C.gui.Over) end), function() return #C.gui.Over:GetDescendants() < 5 end)
 	check("в лагере видна кнопка «В путь»", find(L.t("go"), C.gui.Camp))
+	counted("после первой погони")
 end
 
 ---------------------------------------------------------------------------
@@ -1100,7 +1121,7 @@ local function camp()
 	press(cross())
 	task.wait(0.2)
 	-- Каждая цель ведёт в своё окно.
-	local way = { hatch = "nests", sled = "garage", tread = "upgrades", up = "upgrades", level = "pets", fuse = "pets", rebirth = "rebirth", index = "index", trade = "trade" }
+	local way = { hatch = "nests", drill = "pets", sled = "garage", tread = "upgrades", up = "upgrades", level = "pets", fuse = "pets", rebirth = "rebirth", index = "index", trade = "trade" }
 	for i, step in server.require(RS.Shared.Journey).steps do
 		local tab = way[step.kind]
 		if tab then
@@ -1156,8 +1177,10 @@ local function nests()
 	sync()
 	local n, count = data.Hatched, P.petCount(data)
 	local from = #asked
+	local purse = money()
 	tap("открыть яйцо", win(L.t("hatch")), function() return sent("Nest.Open", from) end)
 	hatched("первое яйцо")
+	check("шаг пути пройден: награда на доске и на счету", till(function() return shows(L.t("step_done"), "Pops") and money() > purse and shows("+" .. L.num(money() - purse), "Pops") end, 4), `{purse} -> {money()}: {screenNow()}`)
 	check("зверь появился в данных", data.Hatched == n + 1 and P.petCount(data) == count + 1)
 	check("после сцены открыто то же окно", title() == L.t("nests"), title())
 	-- Два готовых: двойное нажатие открывает одно, второе остаётся.
@@ -1329,6 +1352,8 @@ local function pets()
 	sync()
 	tap("слить всё", win(L.t("fuse_all")), function() return P.petCount(data) == 8 - 2 + 2 end)
 	hatched("слить всё")
+	task.wait(2.2) -- сообщение начинается после сцены, а не под ней: столько его ещё видно
+	check("сказано, сколько вышло новых зверей", shows(L.t("fused", 2), "Pops"), screenNow())
 	check("из восьми вышли ещё два нового окраса", golden() == 3, golden())
 	task.wait(1)
 	-- Отпустить: с переспросом, и переспрос относится только к этому зверю.
@@ -1373,6 +1398,10 @@ end
 ---------------------------------------------------------------------------
 -- 5. Мастерская, сани, начать заново
 ---------------------------------------------------------------------------
+-- Какими были бы сани при той же скорости, но без купленного: скорость растёт сама, сравнивать с прежней нельзя.
+local function plain(up, sled)
+	return Balance.runStats(State.data.stats.speed, up, Balance.sleds[sled])
+end
 local function workshop()
 	data.Tread, data.Up = 1, {}
 	coins(0)
@@ -1381,11 +1410,17 @@ local function workshop()
 	for _, id in Balance.UPGRADE_ORDER do
 		tap("улучшение " .. id .. ": нет монет", win(L.num(Balance.upgradeCost(id, 0))), said(L.t("not_enough")))
 	end
+	answers("в окне")
 	coins(1e6)
+	counted("мастерская")
+	local rate = player:GetAttribute("Rate")
 	tap("купить дорожку", win(L.num(Balance.treadmills[2].cost)), function() return data.Tread == 2 end)
+	check("новая дорожка тренирует быстрее", till(function() return player:GetAttribute("Rate") >= rate * Balance.treadmills[2].mult / Balance.treadmills[1].mult * 0.99 end, 3), `{rate} -> {player:GetAttribute("Rate")}`)
 	for _, id in Balance.UPGRADE_ORDER do
+		local stat = ({ runners = "cruise", magnet = "magnet", nitro = "nitro" })[id] -- что улучшение меняет в заезде
 		local before = money()
 		tap("купить " .. id, win(L.num(Balance.upgradeCost(id, 0))), function() return data.Up[id] == 1 and money() < before end)
+		check("улучшение " .. id .. " действует", till(function() return State.data.stats[stat] > plain({}, "sled_start")[stat] end), State.data.stats[stat])
 	end
 	data.Tread = #Balance.treadmills
 	for _, id in Balance.UPGRADE_ORDER do
@@ -1415,7 +1450,9 @@ local function garage()
 	end
 	tap("сани: нет монет", onCard(name("sled_husky")), said(L.t("not_enough")))
 	coins(300)
+	counted("гараж")
 	tap("купить сани", onCard(name("sled_husky")), function() return data.Sleds.sled_husky and data.Sled == "sled_husky" and money() < 300 end)
+	check("новые сани быстрее и вместительнее", till(function() return State.data.stats.cruise > plain(data.Up, "sled_start").cruise and State.data.stats.basket == Balance.sleds.sled_husky.basket end), Http:JSONEncode(State.data.stats))
 	check("купленные сани показаны на доске", till(function() return shows(L.t("sled_new"), "Pops") end))
 	tap("надеть другие сани", till(function() return onCard(name("sled_start"), L.t("wear")) end), function() return data.Sled == "sled_start" end)
 	check("сани далёкого мира: сказано, куда доехать", shows(L.t("garage_zone", L.t("z_pine")), "Windows") and not onCard(name("sled_moss")))
@@ -1646,6 +1683,13 @@ local function runs()
 	end
 	check("двойное нажатие начинает один заезд", n == 1, n)
 	check("окно не осталось поверх заезда", title() == nil, title())
+	check("сани едут с купленным", math.abs(C.sim.stats.cruise / State.data.stats.cruise - 1) < 0.01 and C.sim.stats.basket == State.data.stats.basket, Http:JSONEncode({ C.sim.stats, State.data.stats }))
+	answers("в заезде")
+	local under -- что закрыло хоть одну отметку тропы
+	for _, o in C.gui.Ride:FindFirstChild("Guard", true).Parent:GetChildren() do
+		under = under or covered(o)
+	end
+	check("ответы не закрыли тропу погони", not under, under)
 	if title() then
 		C.mod("Windows").close()
 	end
@@ -1723,6 +1767,7 @@ local function runs()
 	buys("отказ платить", catch(), "Revive", false)
 	check("заезд закончен, итог на экране", till(function() return not RunView.active and find(L.t("again"), C.gui.Over) end, 4))
 	check("рекорд записан", data.Best > wild.d - 1, data.Best)
+	paid("итог заезда", money() - purse)
 	check("за заезд заплачено", money() >= purse + Balance.distanceCoins(data.Best), money() - purse)
 	n = P.petCount(data)
 	local lasso = find(L.t("lasso"), C.gui.Over)
