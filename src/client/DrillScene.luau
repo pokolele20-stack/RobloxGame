@@ -411,7 +411,7 @@ function Drill.begin(info: Info): any
 	local e: any = setmetatable({
 		info = info, pet = pet, level = level, land = land(index), tint = c(PetData.RARITY[pet.rarity].color),
 		clock = 0, t = 0, phase = "intro", ready = false, free = false, done = false, paused = false, moved = {}, frames = {}, bits = {}, nextBit = 0, puffs = {},
-		s = 0, x = 0, v = 0, from = 0, wave = 0, have = 0, zero = 0, strokes = {}, last = -9, heat = 0, hot = 0, hotFor = 0, tight = 0, shiver = 0, kick = 0, kickV = 0, pups = {},
+		s = 0, x = 0, v = 0, crawl = 0, aimFor = 0, panned = 0, from = 0, wave = 0, have = 0, zero = 0, strokes = {}, last = -9, heat = 0, hot = 0, hotFor = 0, tight = 0, shiver = 0, kick = 0, kickV = 0, pups = {},
 	}, Scene)
 	e.folder = Instance.new("Folder")
 	e.folder.Name = "Drill"
@@ -426,7 +426,8 @@ function Drill.begin(info: Info): any
 
 	local rig = Party.petRig(info.s, info.m, REACH[pet.rarity] * PetData.grown(level))
 	e.rig = rig
-	e:measure()
+	e:measure(1)
+	e.meter = 1.1 + 0.07 * rig.height -- сколько studs в одном метре: крупный шагает шире. На росте не меняется, иначе флаг уедет
 	e.haul = Haul.new(0)
 	rig.anim.haul, rig.anim.dir = e.haul, 1
 	e.old = land(if info.chain then lastWorld else 0)
@@ -528,18 +529,17 @@ function Drill.begin(info: Info): any
 	return e
 end
 
--- Мерки тела: от них зависят место игрока, длина упряжи и расстояние камеры.
-function Scene.measure(e: any)
+-- Мерки тела: от них зависят место игрока, длина упряжи и расстояние камеры. k: поправка, пока зверь раздут на росте.
+function Scene.measure(e: any, k: number)
 	local rig = e.rig
-	e.unit = rig.height / 6
-	e.tall = (rig.full or rig.size).Y
-	e.meter = 1.1 + 0.07 * rig.height -- сколько studs в одном метре: крупный шагает шире
+	local size, tall = rig.size * k, rig.height * k
+	e.unit = tall / 6
+	e.tall = (rig.full or rig.size).Y * k
 	local ends = Stretch[e.info.s]
-	e.nose = max(rig.size.Z / 2, ends[1] * rig.size.Y)
-	e.muzzle, e.snout = nil, nil
-	e.tail = max(rig.size.Z / 2, ends[2] * rig.size.Y * 0.8) + 1.2
-	e.side = rig.size.X / 2 + 2.3 + 0.05 * rig.height
-	e.mate = 0.16 * rig.size.Z + 1.2 -- игрок чуть позади плеча зверя: никто никого не закрывает
+	e.nose = max(size.Z / 2, ends[1] * size.Y)
+	e.tail = max(size.Z / 2, ends[2] * size.Y * 0.8) + 1.2
+	e.side = size.X / 2 + 2.3 + 0.05 * tall
+	e.mate = 0.16 * size.Z + 1.2 -- игрок чуть позади плеча зверя: никто никого не закрывает
 end
 
 ---------------------------------------------------------------------------
@@ -987,12 +987,6 @@ local function helped(e: any)
 		e.yeti, e.risen, e.slammed = nil, false, false
 	end
 	e.phase, e.t, e.last = "pull", 0, e.clock
-	e.haul = Haul.new(e.s)
-	e.haul.onStep, e.haul.work = e.oldStep, 1
-	e.rig.anim.haul = e.haul
-	for _, f in e.steps or {} do
-		f.p, f.u = nil, nil
-	end
 end
 
 ---------------------------------------------------------------------------
@@ -1142,8 +1136,12 @@ end
 
 local function camera(e: any, dt: number)
 	local v = e.view
-	e.aimFor = (e.aimFor or 0) - dt
-	if e.aimFor <= 0 or e.aimed ~= e.phase then
+	e.aimFor -= dt
+	e.panned += dt
+	if e.aimFor <= 0 or e.aimed ~= e.phase or e.grown then
+		if e.aimed ~= e.phase then
+			e.panned = 0
+		end
 		e.goal, e.aimFor, e.aimed = aim(e), 0.25, e.phase
 	end
 	local g = e.goal
@@ -1167,6 +1165,7 @@ local function camera(e: any, dt: number)
 		high *= 1 - 0.4 * e.hot
 		yaw += 0.07 * sin(e.clock * 0.31) - 0.08 * e.hot
 		high *= 1 + 0.12 * sin(e.clock * 0.23 + 1)
+		rate *= soft(e.panned / 0.45) -- к новому месту камера разгоняется, а не срывается
 	end
 	local k = if dt == 0 then 1 else near(rate, dt)
 	v.yaw, v.high, v.far, v.fov, v.look = mix(v.yaw, yaw, k), mix(v.high, high, k), mix(v.far, far, k), mix(v.fov, fov, k), v.look:Lerp(look, k)
@@ -1209,6 +1208,14 @@ local function growth(e: any, dt: number)
 	local swell = if u < 0.12 then -0.08 * sin(u / 0.12 * pi) elseif u < 1 then 0.26 * sin((u - 0.12) / 0.88 * pi) * (0.55 + 0.45 * abs(sin((u - 0.12) / 0.88 * pi * 3))) else 0
 	local want = mix(g.from, g.to, soft((u - 0.12) / 0.6)) * (1 + swell)
 	rig:resize(want / rig.height)
+	-- Мерки растут вместе с ним. Груз стоит, где стоял: зверь переступает вперёд на то, что прибавил хвостом.
+	local gap = e:gap()
+	e:measure(1 / (1 + swell))
+	local ahead = e:gap() - gap
+	e.s += ahead
+	for _, at in { e.helpAt, e.jump } do
+		at.s += ahead
+	end
 	if was < 0.2 and g.t >= 0.2 then
 		rig.anim.want, rig.anim.next = "roar", rig.anim.t
 		Sound.play("level")
@@ -1218,10 +1225,7 @@ local function growth(e: any, dt: number)
 	end
 	if u >= 1 then
 		e.grown = nil
-		local meter = e.meter
-		e:measure()
-		e.meter = meter -- метр посреди тренировки не меняется, иначе флаг уедет
-		e.aimFor = 0
+		e.muzzle, e.snout, e.aimFor, e.panned = nil, nil, 0, 0
 	end
 end
 
@@ -1365,10 +1369,14 @@ local function person(e: any, dt: number, tau: number?, up: number)
 		local r, rk = Double.step(u + 0.5, 1, 1.7)
 		local wild = e.phase == "push"
 		local wave = sin(u * 2 * pi)
-		Double.act(hero, at * A(-0.16, 0, 0), {
+		Double.act(hero, at, {
+			fall = 0.16,
 			hip = { l, r }, knee = { lk, rk }, arm = if wild then { 2.6 + 0.4 * wave, 2.6 - 0.4 * wave } else { 0.9 + 0.2 * wave, 0.9 - 0.2 * wave },
-			fold = if wild then 0.3 else 1.5, lean = 0.2, neck = 0.1, hop = 0.45 * abs(wave), turn = if wild then 0.9 * sin(u * 0.9) else 0, splay = if wild then 0.5 else 0,
+			fold = if wild then 0.3 else 1.5, lean = 0.2, neck = 0.1, hop = 0.3 * abs(cos(u * 2 * pi)), run = true, turn = if wild then 0.9 * sin(u * 0.9) else 0, splay = if wild then 0.5 else 0,
 		})
+		for _, f in e.steps do
+			f.p, f.u = nil, nil
+		end
 		return
 	end
 	if tau and tau > -0.2 and tau < 1.5 then
@@ -1475,6 +1483,7 @@ function Scene.step(e: any, dt: number)
 		x = s - e:gap()
 	end
 	e.v += ((s - e.s) / max(dt, 1e-3) - e.v) * near(14, dt)
+	e.crawl += (s - e.s) / (rig.size.X * 0.75) -- многоногий: фаза шага от пути, длина шага по размаху ног
 	e.s, e.x = s, x
 	growth(e, dt)
 
@@ -1487,20 +1496,18 @@ function Scene.step(e: any, dt: number)
 		local work = if e.phase == "finish" and e.t > LEAP.squat then 0 else 0.45 + 0.55 * e.heat
 		e.haul.work += (work - e.haul.work) * near(5, dt)
 	end
-	e.haul.s, e.haul.v = e.s, e.v
-	if anim.b and anim.b.many then
-		-- Многоногий: фаза шага от пути, длина шага по размаху ног.
-		e.haul.crawl = e.s / (rig.size.X * 0.75)
-	end
 	local away = mood ~= "idle" or tau ~= nil
 	if away and anim.haul then
-		e.oldStep = e.haul.onStep
 		anim.haul = nil
-	elseif not away and not anim.haul and (e.phase == "finish" or e.phase == "pull") then
+	elseif not away and not anim.haul then
 		local work, step = e.haul.work, e.haul.onStep
 		e.haul = Haul.new(e.s)
 		e.haul.work, e.haul.onStep = work, step
 		anim.haul = e.haul
+	end
+	e.haul.s, e.haul.v = e.s, e.v
+	if anim.b and anim.b.many then
+		e.haul.crawl = e.crawl
 	end
 	if not anim.want or anim.want ~= "roar" and anim.want ~= "look" then
 		anim.next = (anim.t or 0) + 1 -- случайные жесты мешали бы тянуть
@@ -1565,7 +1572,7 @@ end
 -- От зверя до середины груза: хвост, верёвка, полозья.
 function Scene.gap(e: any): number
 	local q = e.load
-	return e.tail + 1.6 + 0.3 * e.rig.height + 0.55 * q.runner - q.nose.Z
+	return e.tail + 1.6 + 1.8 * e.unit + 0.55 * q.runner - q.nose.Z
 end
 
 function Scene.destroy(e: any)

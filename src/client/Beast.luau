@@ -729,6 +729,9 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	if haul then
 		hinge, row = Haul.pose(haul, dt, o, foot, rest, legs, rig)
 	end
+	if a.towed ~= (haul ~= nil) then
+		a.towed, a.fade, a.fresh = haul ~= nil, 1, true -- впрягся или выпрягся: поза перетекает
+	end
 
 	-- Крен и взгляд в поворот.
 	o.roll += clamp(a.turn * 0.09, -0.3, 0.3)
@@ -769,6 +772,8 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	end
 	local body = settle("*body", { o.lift, o.pitch, o.roll })
 	local side = settle("*side", { o.slide, o.shift, grip })
+	local axis = settle("*axis", { hinge.X, hinge.Y, hinge.Z })
+	hinge = Vector3.new(axis[1], axis[2], axis[3])
 	local chest = settle("*chest", { o.chest, o.chestY, o.chestZ })
 	local lift = body[1] + (if float and grip == 0 then a.bob * 0.4 else a.bob)
 	grip = side[3]
@@ -855,7 +860,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			pose[x.name] = { 0.1 * sin(t * (if fast then 5 else 1.6) - x.depth + x.side) + 0.4 * o.arms / x.seg, 0.12 * cos(t * (if fast then 4 else 1.2) + x.side), 0 }
 		elseif gaitName ~= "ape" or not fast then
 			local cur = pose[x.name] or ZERO
-			pose[x.name] = { cur[1] + (o.arms * 0.9 + 0.04 * breath) / x.seg, cur[2] or 0, x.side * 0.35 * o.arms / x.seg }
+			pose[x.name] = settle(x.name, { cur[1] + (o.arms * 0.9 + 0.04 * breath) / x.seg, cur[2] or 0, x.side * 0.35 * o.arms / x.seg })
 		end
 	end
 	for _, x in kind.Other do
@@ -885,7 +890,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			else
 				up = max(0, sin(t * 0.9 + x.row * 1.9 + x.side + seed) - 0.93) * 9 + 0.5 * o.arms * (if x.row == 0 then 1 else 0)
 			end
-			pose[x.name] = if x.seg == 1 then { 0, -x.side * 0.38 * swing, x.side * 0.45 * up } elseif x.seg == 2 then { 0, 0, -x.side * 0.4 * up } else { 0, 0, -x.side * 0.2 * up }
+			pose[x.name] = settle(x.name, if x.seg == 1 then { 0, -x.side * 0.38 * swing, x.side * 0.45 * up } elseif x.seg == 2 then { 0, 0, -x.side * 0.4 * up } else { 0, 0, -x.side * 0.2 * up })
 		end
 	end
 

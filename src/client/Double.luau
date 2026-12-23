@@ -110,8 +110,9 @@ local function bend(d: Double, name: string, x: number, y: number?, z: number?)
 	end
 end
 
--- hip и knee: левая и правая нога; arm и fold: плечи и локти; lean: наклон спины. Опорная стопа всегда на земле.
-export type Pose = { hip: { number }, knee: { number }, arm: { number }, fold: number, lean: number, neck: number, turn: number?, tip: number?, hop: number?, splay: number? }
+-- hip и knee: левая и правая нога; arm и fold: плечи и локти; lean: наклон спины, fall: всего тела. Опорная стопа всегда на земле,
+-- кроме бега (run): там ноги врозь это полёт, а не присед.
+export type Pose = { hip: { number }, knee: { number }, arm: { number }, fold: number, lean: number, neck: number, turn: number?, tip: number?, hop: number?, splay: number?, fall: number?, run: boolean? }
 local SIDES = { "Left", "Right" }
 function Double.act(d: Double, at: CFrame, p: Pose)
 	local reach = 0
@@ -127,7 +128,7 @@ function Double.act(d: Double, at: CFrame, p: Pose)
 	end
 	bend(d, "Waist", -p.lean)
 	bend(d, "Neck", p.neck, p.turn)
-	put(d, at, at * CFrame.new(0, d.stand - d.leg * (1 - reach) + (p.hop or 0) + (if d.knees then 0.12 * (p.tip or 0) else 0), 0) * A(if d.knees then 0 else -p.lean * 0.5, 0, 0))
+	put(d, at, at * A(-(p.fall or 0), 0, 0) * CFrame.new(0, d.stand - (if p.run then 0 else d.leg * (1 - reach)) + (p.hop or 0) + (if d.knees then 0.12 * (p.tip or 0) else 0), 0) * A(if d.knees then 0 else -p.lean * 0.5, 0, 0))
 	d.waist = d.root.CFrame * d.chest * A(if d.knees then -p.lean else 0, 0, 0)
 end
 
