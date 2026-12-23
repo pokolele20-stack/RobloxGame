@@ -124,7 +124,7 @@ end }
 E.prism_mantis = { time = 3.4, bowl = true, hero = { turn = 0.42, high = 0.26, look = 0.49, see = 1.72 }, shots = {
 	{ t = 0, turn = 0.25, high = 0.36, look = 0.3, see = 0.76, on = 0 },
 	{ t = 0.66, turn = 0.05, high = 0.3, look = 0.34, see = 0.7, on = 0 },
-	{ t = 1.0, turn = -0.1, high = 0.14, look = 0.44, see = 1.6, on = 0.8 },
+	{ t = 1.0, turn = -0.1, high = 0.14, look = 0.5, see = 1.78, on = 0.8 },
 	{ t = 1.7, turn = -0.3, high = 0.1, look = 0.52, see = 1.6, side = 0.14 },
 	{ t = 2.15, turn = -0.22, high = 0.1, look = 0.58, see = 1.62, side = 0.12 },
 	{ t = 2.75, turn = 0.25, high = 0.16, look = 0.58, see = 1.72 },
@@ -316,6 +316,8 @@ E.crystal_dimetrodon = { time = 3.4, hero = { turn = -0.42, high = 0.16, look = 
 	return function(t: number, dt: number): ...any
 		local at, mood, speed = play(t, dt)
 		local k = e.rig.scale
+		-- Жёлтые стёкла паруса одного меша с глазом и на моргании чернеют, поэтому здесь он не моргает.
+		e.rig.anim.blink = math.huge
 		-- На крике парус дрожит, как лист стекла.
 		if t > 2.6 then
 			local shiver = 0.05 * hump(t, 2.6, 2.65, cry + 0.8, cry + 1.1) * sin(t * 75)
@@ -325,7 +327,7 @@ E.crystal_dimetrodon = { time = 3.4, hero = { turn = -0.42, high = 0.16, look = 
 			local wave = w[2]
 			local on = 0.55 * hump(t, 0.5 + wave * 1.4, 0.58 + wave * 1.4, 0.62 + wave * 1.4, 0.95 + wave * 1.4) + 0.6 * hump(t, cry + wave, cry + 0.07 + wave, cry + 0.2 + wave, cry + 0.6 + wave)
 			on += 0.4 * hump(t, cry + 0.45 + wave, cry + 0.55 + wave, cry + 0.6 + wave, cry + 1.1 + wave)
-			local clear = 1 - math.min(0.5, on)
+			local clear = 1 - math.min(0.38, on) -- плотнее нельзя: пропадает переплёт витража
 			if w[1].Transparency ~= clear then
 				w[1].Transparency = clear
 			end
