@@ -11,7 +11,7 @@ real.Parent = WS
 real.HumanoidRootPart.Anchored = true
 me.Character = real
 if string.find(arg, "phone") then env.view = Vector2.new(844, 390) end
-if string.find(arg, "ru") then mod("L10n").ru = true Ui.russian() end
+if string.find(arg, "ru") then mod("L10n").ru = true end
 Hud.init() Windows.init() Camp.build()
 local fresh = state({ intro = false, runs = 0 })
 State.set(fresh)

@@ -9,6 +9,7 @@ local Balance = require(Shared:WaitForChild("Balance"))
 local Zones = require(Shared:WaitForChild("Zones"))
 local Weather = require(Shared:WaitForChild("Weather"))
 local PetData = require(Shared:WaitForChild("PetData"))
+local Eggs = require(Shared:WaitForChild("Eggs"))
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"))
 local Env = require(script.Parent.Env)
 local Rig = require(script.Parent.Rig)
@@ -52,7 +53,7 @@ local bigger = 1 -- рост хранителя: во время события 
 local recordAt = 0
 local HERO_TEAM = "inferno_dragon:normal:16,astral_leviathan:normal:13,spirit_stag:normal:16,storm_wolf:normal:17"
 -- Дикий зверь впереди. out: секунды с тех пор, как пойман или ушёл.
-type Beastie = { rig: Rig.Rig, x: number, gap: number, far: number, ring: Frame, label: TextLabel, board: BillboardGui, out: number?, won: boolean, from: number?, hop: Leap.Hop, side: number }
+type Beastie = { rig: Rig.Rig, x: number, gap: number, far: number, ring: Frame, label: TextLabel, board: BillboardGui, pic: string, out: number?, won: boolean, from: number?, hop: Leap.Hop, side: number }
 local wild: Beastie? = nil
 local rider: Humanoid? = nil -- кто посажен в сани
 
@@ -99,8 +100,6 @@ local function meet(s: Sim.State)
 	dropWild()
 	local w = s.wild :: Sim.Chase
 	local pet = PetData.pets[w.pet]
-	local rarity = PetData.RARITY[pet.rarity]
-	local color = Color3.fromHex(rarity.color)
 	-- За длинной упряжкой зверь бежит дальше от камеры: и он, и доска над ним крупнее, чтобы на экране не мельчали. Расстояние до упряжки растёт вместе с ним.
 	local far = math.max(1, (party.length + 50) / 130)
 	local rig = Party.petRig(w.pet, "normal", (7 + pet.rarity * 1.7) * math.min(far, 1.35))
@@ -109,10 +108,10 @@ local function meet(s: Sim.State)
 	local board = Ui.new("BillboardGui", { Size = UDim2.fromScale(20 * far, 6 * far), StudsOffsetWorldSpace = Vector3.new(0, 5, 0), AlwaysOnTop = true, LightInfluence = 0 }, anchor)
 	local label = Ui.text(board, L.name(pet), UDim2.new(), UDim2.fromScale(1, 0.55), 30, { over = true })
 	label.TextScaled = true
-	local back, fill = Ui.bar(board, UDim2.fromScale(0.5, 0.64), UDim2.fromScale(0.7, 0.14), color, Vector2.new(0.5, 0))
-	back.BackgroundColor3 = Ui.INK
-	wild = { rig = rig, x = 0, gap = w.gap * far, far = far, ring = fill, label = label, board = board, out = nil, won = false, hop = Leap.new(), side = 0 }
-	Hud.pop(L.t("wild_near"))
+	local back, fill = Ui.bar(board, UDim2.fromScale(0.5, 0.64), UDim2.fromScale(0.7, 0.18), Ui.RANK[pet.rarity], Vector2.new(0.5, 0))
+	Ui.new("UIStroke", { Thickness = 3, Color = Ui.WHITE, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, back)
+	wild = { rig = rig, x = 0, gap = w.gap * far, far = far, ring = fill, label = label, board = board, pic = w.pet .. ".normal", out = nil, won = false, hop = Leap.new(), side = 0 }
+	Hud.pop(L.t("wild_near"), true)
 	Sound.play("wild")
 end
 
@@ -329,7 +328,7 @@ local function react(s: Sim.State, events: { Sim.Event })
 				Fx.burst(at, 26, { color = Color3.fromHex("FFF27A"), color2 = Color3.fromHex("FF8AF0"), size = 2.6, life = 0.8, speed = 34 })
 			end
 			Sound.play("egg")
-			Hud.pop(L.t("egg_found"))
+			Hud.pop(L.t("egg_found"), false, Eggs.forZone(item.zone))
 			Fx.shake(0.8)
 		elseif e.kind == "near" then
 			Sound.play("near", 1 + math.min(1, (e.value or 1) * 0.06))
@@ -340,7 +339,7 @@ local function react(s: Sim.State, events: { Sim.Event })
 			local caught = wild :: Beastie
 			caught.won = true
 			Sound.play("tame")
-			Hud.pop(L.t("tamed", caught.label.Text))
+			Hud.pop(L.t("tamed", caught.label.Text), false, caught.pic)
 			Hud.flash("B8FF3D")
 			Fx.burst(caught.rig:node("Body"), 40, { color = Color3.fromHex("B8FF3D"), color2 = Color3.fromHex("FFE04A"), size = 3, life = 0.9, speed = 44 })
 			Fx.shake(1.5)
