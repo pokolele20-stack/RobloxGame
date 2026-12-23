@@ -386,13 +386,13 @@ E.night_panther = { time = 3.9, hero = { turn = 0.38, high = 0.16, look = 0.38, 
 		end
 	end
 	local eyes = e:glow(V3(0, 0, 0), teal, h * 0.7, 0)
-	local rim = e:glow(V3(0, 0, 0), c("8FC4FF"), h * 2, 0) -- контровой свет: чёрная спина и голова отделены от тёмного леса
+	local rim = e:glow(V3(0, 0, 0), c("8FC4FF"), h * 1.3, 0) -- контровой свет: чёрная спина и голова отделены от тёмного леса
 	return function(t: number, dt: number): ...any
 		local at, mood, speed = play(t, dt)
 		now = t
 		eyes.Parent.CFrame = e.rig:node("Head") * CF(0, 0, -h * 0.2)
 		eyes.Brightness = 1.6 * hump(t, 0, 0.12, jump, land)
-		rim.Parent.CFrame = e.stage * CF(at.X + h * 0.15, h * 1.05, at.Z + h * 0.62)
+		rim.Parent.CFrame = e.stage * CF(at.X + h * 0.15, h * 0.98, at.Z + h * 0.36)
 		rim.Brightness = 5 * (1 - 0.7 * soft(t, 1.1, 1.6)) * (1 - soft(t, jump, land))
 		return at, mood, speed
 	end
@@ -614,6 +614,7 @@ E.star_anomalocaris = { time = 3.85, hero = { turn = 0.2, high = 0.5, look = 0.6
 	{ t = 3.25, turn = 0.14, high = 0.6, look = 0.58, see = 1.6 },
 }, play = function(e: any): Move
 	local h, own = e.tall, puppet(e)
+	aside(e, -1)
 	local one, two = 0.02, 0.96 -- щелчки хвостом
 	local touch = 2.61
 	local play = e:path({
@@ -768,6 +769,7 @@ E.astral_leviathan = { time = 4.75, hero = { turn = 0.22, high = 0.2, look = 0.5
 	{ t = 3.9, turn = 0.16, high = 0.16, look = 0.54, see = 1.34 },
 }, play = function(e: any): Move
 	local h, own = e.tall, puppet(e)
+	aside(e, -1)
 	local over = 2.3
 	local play = e:path({
 		{ 0, 0, 0, y = 0.2, yaw = -1.1 },
@@ -782,7 +784,9 @@ E.astral_leviathan = { time = 4.75, hero = { turn = 0.22, high = 0.2, look = 0.5
 	}, 0, 1.3)
 	local song = e:act_("howl", 3, 1.8, 0.8)
 	local drop = 4.45
-	e:box(V3(420, 1, 420), CF(0, 240, 0), c("010104"), true) -- камера смотрит в зенит, а нарисованное небо туда не доходит: чёрная крышка, как погасшее небо
+	-- Камера смотрит почти в зенит, а нарисованное небо кончается на высоте 153: чёрная крышка под самым его краем.
+	local lid = e:box(V3(336, 1, 336), CF(0, -500, 0), c("010104"), true)
+	lid.CastShadow = false
 	-- Звёздная пыль: искры встают с помоста, пока он рядом, и осыпаются с последней нотой.
 	local dust = {}
 	for i = 1, 18 do
@@ -797,6 +801,7 @@ E.astral_leviathan = { time = 4.75, hero = { turn = 0.22, high = 0.2, look = 0.5
 	-- Он подходит, и свет гаснет: небо чёрное, видно только его.
 	e:cue(1.15, function()
 		e.world.want = 0.1
+		e:put(lid, CF(0, 151, 0))
 	end)
 	e:cue(1.4, function()
 		e:boom(0, "roar", 0.42)
@@ -807,6 +812,7 @@ E.astral_leviathan = { time = 4.75, hero = { turn = 0.22, high = 0.2, look = 0.5
 	end)
 	e:cue(over, function()
 		e.world.want = 0.5
+		lid:Destroy()
 	end)
 	e:cue(song - 0.05, function()
 		e:boom(1.2, "roar", 0.4)
