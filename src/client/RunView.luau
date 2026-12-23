@@ -60,7 +60,7 @@ local glide: { t: number, from: CFrame, fov: number }? = nil
 local sign: number? = nil -- мир, чья табличка ждёт, пока камера уйдёт от Бо
 local gate: number? = nil -- мир, чей хранитель ещё не вышел: он прыгает через ворота, когда сани от них отъедут
 local swingSide = 1 -- с какой стороны от упряжки камера в сцене
-local brake = { d = 0, x = 0, long = 0, time = 1, power = 2 } -- закрытые ворота: откуда тормозим, сколько ехать, за сколько секунд и насколько резко
+local brake = { from = 0, long = 0, time = 1, power = 2 } -- закрытые ворота: откуда тормозим, сколько ехать, за сколько секунд и насколько резко
 local bigger = 1 -- рост хранителя: во время события йети больше
 local recordAt = 0
 local HERO_TEAM = "inferno_dragon:normal:16,astral_leviathan:normal:13,spirit_stag:normal:16,storm_wolf:normal:17"
@@ -273,8 +273,7 @@ local function finish()
 	if phase ~= "won" and phase ~= "gate" then
 		phase = "waiting"
 	end
-	-- У ворот сани докатились уже без записи: место для сверки то, где заезд кончился.
-	local result = Net.Request("Run.Finish", Tape.cut(tape, if phase == "gate" then brake else s))
+	local result = Net.Request("Run.Finish", Tape.cut(tape, s))
 	Hud.fade(function()
 		stop()
 		local root = character()
@@ -475,7 +474,7 @@ local function react(s: Sim.State, events: { Sim.Event })
 			Lessons.reset()
 			local long = math.max(30, shut.start - (party :: any).length - 14 - s.d)
 			local time = math.clamp(2 * long / s.v, 1.6, 4.2)
-			brake = { d = s.d, x = s.x, long = long, time = time, power = math.max(1.3, s.v * time / long) }
+			brake = { from = s.d, long = long, time = time, power = math.max(1.3, s.v * time / long) }
 			Sound.play("zone")
 			send()
 			task.delay(time + 1.5, finish)
@@ -666,7 +665,7 @@ function RunView.update(dt: number)
 		s.lead += 45 * dt
 	elseif phase == "gate" then
 		local u = math.min(1, clock / brake.time)
-		local d = brake.d + brake.long * (1 - (1 - u) ^ brake.power)
+		local d = brake.from + brake.long * (1 - (1 - u) ^ brake.power)
 		s.v = (d - s.d) / math.max(dt, 1e-3)
 		s.d = d
 		s.vx, s.y = s.vx * math.exp(-dt * 4), s.y * math.exp(-dt * 7)

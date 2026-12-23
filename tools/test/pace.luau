@@ -71,8 +71,11 @@ local function simulate(skill, hours, label)
 	local up = {}
 	local pets = { { s = "frost_jerboa", m = "normal", x = 0 } }
 	local pity, owned, hatched, species, wilds, wildDone, lastWindow = { 0, 0, 0 }, { sled_start = true }, 0, {}, 0, {}, -1
-	local function give(id, m)
-		table.insert(pets, { s = id, m = m, x = 0 })
+	-- Ступени на своём счётчике случайностей: тот же SEED даёт те же броски при любой таблице ступеней.
+	local dice = (SEED or 7) * 7919 + 13
+	local function give(id, m, luck)
+		dice = (dice * 48271) % 2147483647
+		table.insert(pets, { s = id, m = m, x = 0, g = Eggs.tier(dice / 2147483647, luck) })
 		species[id] = true
 	end
 	local t, runs, best = 0, 0, 0
@@ -82,7 +85,7 @@ local function simulate(skill, hours, label)
 	local longest, runTime, drills = 0, 0, 0
 	local open, shut, from, long, short = 1, {}, {}, {}, {} -- открытые миры, заезды до закрытых ворот, по мирам: заездов, секунд, самый короткий
 	local function team()
-		table.sort(pets, function(a, b) return PetData.power(a.s, a.m, a.x) > PetData.power(b.s, b.m, b.x) end)
+		table.sort(pets, function(a, b) return PetData.power(a.s, a.m, a.x, a.g) > PetData.power(b.s, b.m, b.x, b.g) end)
 		local out = {}
 		for i = 1, math.min(#pets, Balance.teamSlots(rebirths, false)) do out[i] = pets[i] end
 		return out
@@ -94,12 +97,13 @@ local function simulate(skill, hours, label)
 		local crew = team()
 		local rate = Balance.trainRate(Balance.teamPower(crew), tread, rebirths) * w.train
 		local stats = Balance.runStats(speed, up, Balance.bestSled(owned))
+		Balance.perks(stats, crew)
 		local seed = (window * 10 + 777770) * 7 + 13
 		local s, hits = playRun(stats, skill, seed, wildDone, Zones.ready(speed), open)
 		for _, zone in s.got do
 			table.insert(wildDone, zone)
 			wilds += 1
-			give(Track.wild(seed)[zone].pet, Eggs.mutation(math.random(), w.luck * w.mutation))
+			give(Track.wild(seed)[zone].pet, Eggs.mutation(math.random(), w.luck * w.mutation), w.luck)
 		end
 		for _, pet in crew do pet.x += s.t * Balance.RUN_TRAIN + 22 end
 		-- Тренировка вдвоём: каждый зверь упряжки раз на трассу, 35 с тяги и 8 с на переходы, остальные тем временем на дорожках.
@@ -153,7 +157,7 @@ local function simulate(skill, hours, label)
 				for k, row in Balance.PITY do
 					if PetData.pets[id].rarity >= row.rarity then pity[k] = 0 end
 				end
-				give(id, Eggs.mutation(math.random(), w.luck * w.mutation))
+				give(id, Eggs.mutation(math.random(), w.luck * w.mutation), w.luck)
 				table.remove(nests, i)
 			end
 		end

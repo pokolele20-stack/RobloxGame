@@ -13,7 +13,7 @@ export type Event = { kind: string, item: Track.Item?, value: number? }
 export type Chase = { zone: number, pet: string, x: number, gap: number, meter: number, t: number, phase: number, rarity: number }
 export type State = {
 	seed: number, intro: boolean, stats: Balance.RunStats,
-	home: number, from: number, stop: number?, -- мир, откуда выехали, где это на трассе и где закрытые ворота
+	home: number, from: number, stop: number?, ended: number?, -- мир, откуда выехали, где это на трассе, где закрытые ворота и где перед ними кончился заезд
 	t: number, d: number, x: number, vx: number, y: number, vy: number, v: number,
 	lead: number, slow: number, boost: number, nitro: number, energy: number,
 	shields: number, coins: number, coinCount: number, eggs: { number }, combo: number, topCombo: number,
@@ -229,7 +229,7 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	end
 
 	if s.stop and s.d >= s.stop and not s.caught then
-		s.done = true
+		s.done, s.ended = true, s.d
 		table.insert(events, { kind = "gate", value = s.zone + 1 })
 	end
 	local zone = Zones.indexAt(s.d)

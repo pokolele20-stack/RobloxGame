@@ -12,7 +12,7 @@ local Workspace = game:GetService("Workspace")
 
 local Loading = {}
 
-local MODELS = 199 -- сколько файлов в assets/rbxm: доля, пока не пришли все
+local MODELS = 207 -- сколько файлов в assets/rbxm: доля, пока не пришли все
 local PATIENCE = 15 -- столько ждём остальное, когда нужное для начала уже есть
 local LIMIT = 45 -- дальше не держим, даже если файл так и не скачался
 local WORKERS = 16

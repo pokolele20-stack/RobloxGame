@@ -1,4 +1,16 @@
 {
+"aura_mane:normal": {
+"colors": [
+"B3140C",
+"F02A12",
+"FF6A14",
+"FFA41F",
+"FFE04D",
+"FFC23A",
+"FFF2A6"
+],
+"id": 127101953892664
+},
 "storm_wolf:normal": {
 "colors": [
 "34458C",
@@ -54,6 +66,23 @@
 "DD93F8"
 ],
 "id": 90858739305615
+},
+"aura_crown:normal": {
+"colors": [
+"FF4F6D",
+"FF9A3D",
+"FFE04A",
+"4FE38A",
+"43C8FF",
+"5B7BFF",
+"C06BFF",
+"FFFFFF",
+"FFD6F4",
+"D6F4FF",
+"FFF0B8",
+"FFFFFF"
+],
+"id": 88826119590074
 },
 "moon_moth:normal": {
 "colors": [
@@ -547,26 +576,16 @@
 ],
 "id": 103738704931289
 },
-"big_bo:normal": {
+"aura_clover:normal": {
 "colors": [
-"E8ECF6",
-"FFE6BD",
-"DFA04E",
-"B46A30",
-"6F3F31",
-"F0E2CF",
-"8F5F57",
-"CF9683",
-"35202C",
-"D2872A",
-"FFFEF8",
-"8A2438",
-"D9747C",
-"E8C0A4",
-"C9202F",
-"E2702A"
+"4FD04A",
+"9BEB4E",
+"1FA044",
+"E2FFB0",
+"FFD43B",
+"FFF08A"
 ],
-"id": 89669047199472
+"id": 107879913559215
 },
 "dune_secretary:normal": {
 "colors": [
@@ -940,6 +959,19 @@
 ],
 "id": 133389416939778
 },
+"aura_wings:normal": {
+"colors": [
+"FFFFFF",
+"CDEEFF",
+"6CCBFF",
+"2E9BFF",
+"1F5FE6",
+"FFD24A",
+"FFF0B0",
+"FFF0A8"
+],
+"id": 114714707668189
+},
 "candy_glaucus:normal": {
 "colors": [
 "3FB2F2",
@@ -999,6 +1031,24 @@
 "E493F8"
 ],
 "id": 104067748472255
+},
+"aura_whale:normal": {
+"colors": [
+"2B2A8C",
+"1A1A5E",
+"4A4FE0",
+"8FD8FF",
+"E8F4FF",
+"FF9A4D",
+"FFD9A0",
+"3FD6C0",
+"7BEB9A",
+"FF7BC8",
+"A24DD6",
+"FFF3B8",
+"7CE8FF"
+],
+"id": 79147567256520
 },
 "magma_therizino:normal": {
 "colors": [
@@ -1119,19 +1169,6 @@
 "DD85F2"
 ],
 "id": 107039126200397
-},
-"bo_rowan:normal": {
-"colors": [
-"4A3236",
-"6D4B45",
-"E2702A",
-"B93A26",
-"F0A63A",
-"C9202F",
-"E8453F",
-"E8ECF6"
-],
-"id": 122493237102613
 },
 "astral_leviathan:normal": {
 "colors": [
@@ -1360,6 +1397,19 @@
 "E489F4"
 ],
 "id": 112960387421482
+},
+"aura_shade:normal": {
+"colors": [
+"1B1330",
+"2C1B52",
+"5B2FB0",
+"C23BD6",
+"D9B8FF",
+"F3E6FF",
+"E05CFF",
+"B07BFF"
+],
+"id": 98187291412028
 },
 "toxic_angler:normal": {
 "colors": [
@@ -1836,6 +1886,17 @@
 "F489F1"
 ],
 "id": 80137284927004
+},
+"aura_flies:normal": {
+"colors": [
+"5A17C4",
+"B23BFF",
+"FF7BEA",
+"FFE0FB",
+"3A1170",
+"FFB8F6"
+],
+"id": 74067345920638
 },
 "moss_shoebill:normal": {
 "colors": [
@@ -2565,17 +2626,17 @@
 ],
 "id": 82526294235334
 },
-"bo_finch:normal": {
+"aura_ghosts:normal": {
 "colors": [
-"E2412C",
-"F4694A",
-"66738C",
-"2A2230",
-"F3F1EE",
-"3D3440",
-"FFFEF8"
+"DDFFF6",
+"8CF7DD",
+"2FD0B6",
+"1B8F9C",
+"143A4A",
+"FFB3D9",
+"B8FFF0"
 ],
-"id": 84621955347150
+"id": 125446911828297
 },
 "candy_kraken:normal": {
 "colors": [
@@ -3124,5 +3185,51 @@
 "FF3E9D"
 ],
 "id": 76160445510733
+},
+"big_bo:normal": {
+"colors": [
+"E8ECF6",
+"FFE6BD",
+"DFA04E",
+"B46A30",
+"6F3F31",
+"F0E2CF",
+"8F5F57",
+"CF9683",
+"35202C",
+"D2872A",
+"FFFEF8",
+"8A2438",
+"D9747C",
+"E8C0A4",
+"C9202F",
+"E2702A"
+],
+"id": 89669047199472
+},
+"bo_rowan:normal": {
+"colors": [
+"4A3236",
+"6D4B45",
+"E2702A",
+"B93A26",
+"F0A63A",
+"C9202F",
+"E8453F",
+"E8ECF6"
+],
+"id": 122493237102613
+},
+"bo_finch:normal": {
+"colors": [
+"E2412C",
+"F4694A",
+"66738C",
+"2A2230",
+"F3F1EE",
+"3D3440",
+"FFFEF8"
+],
+"id": 84621955347150
 }
 }

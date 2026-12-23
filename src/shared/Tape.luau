@@ -44,7 +44,7 @@ function Tape.full(reel: Reel): boolean
 end
 
 -- Отдаёт записанное и начинает новый кусок: номер и сам кусок.
-function Tape.cut(reel: Reel, s: { d: number, x: number }): (number, buffer)
+function Tape.cut(reel: Reel, s: Sim.State): (number, buffer)
 	local size = reel.n * 4
 	local out = buffer.create(size + 8)
 	buffer.copy(out, 0, reel.b, 0, size)

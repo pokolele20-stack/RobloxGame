@@ -21,7 +21,7 @@ function make(d) {
   const [id, k, c, z, h, tr, neon, gl] = d, old = objs[id];
   if (old) S.remove(old);
   kinds[id] = k;
-  if (k[0] == 's') { defs[id] = { model: k.slice(2), scale: z, look: h, glow: gl }; objs[id] = new T.Group(); S.add(objs[id]); return; }
+  if (k[0] == 's') { defs[id] = { model: k.slice(2), scale: z, look: h, glow: gl, tr }; objs[id] = new T.Group(); S.add(objs[id]); return; }
   const o = window.piece(k == 'o' ? 'b' : k, c, z, h, tr, neon);
   if (k == 'o') { o.geometry = ball; o.material.flatShading = false; }
   if (k == 'h') { o.geometry = head; o.material = new T.MeshStandardMaterial({ color: '#' + h, roughness: .7 }); const f = new T.Mesh(head, new T.MeshStandardMaterial({ map: face, transparent: true, roughness: .5, polygonOffset: true, polygonOffsetFactor: -2 })); f.receiveShadow = true; o.add(f); }
@@ -30,7 +30,7 @@ function make(d) {
 }
 function move(id, c) {
   const o = objs[id]; if (!o) return;
-  if (defs[id]) { S.remove(o); const g = new T.Group(), d = defs[id]; window.skinned(g, d.model, c, d.scale, d.look, d.glow, true); for (const m of g.children) lit(m.material); for (const m of o.children) m.geometry.dispose(); objs[id] = g; S.add(g); return; }
+  if (defs[id]) { S.remove(o); const g = new T.Group(), d = defs[id]; window.skinned(g, d.model, c, d.scale, d.look, d.glow, true, d.tr); for (const m of g.children) lit(m.material); for (const m of o.children) m.geometry.dispose(); objs[id] = g; S.add(g); return; }
   o.matrix.copy(M4(c)).scale(new T.Vector3(...o.userData.u));
 }
 // Частицы: мягкое пятно для дыма и снега, звёздочка для искр.
