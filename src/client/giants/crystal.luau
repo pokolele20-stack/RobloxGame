@@ -13,7 +13,9 @@ local Strike = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("St
 type G = Giants.Giant
 local add, puff = Giants.add, Giants.puff
 local STOMP = -1 -- когда нога бьёт по дороге, секунды до встречи волны с санями
-local HOME, NEAR = 92, 78 -- где спит и откуда топает: на второй точке передняя нога стоит у края дороги
+local TALL = 48
+local BIG = TALL / 36 -- сдвиги тела и шаги подобраны при росте 36
+local HOME, NEAR = 100, 85 -- где спит и откуда топает: на второй точке передняя нога стоит у края дороги
 local GEMS = { "8CFFF4", "FF7AD6" }
 
 local function clone(base: Giants.Pose, more: Giants.Pose): Giants.Pose
@@ -77,6 +79,11 @@ local poses: { [string]: Giants.Pose } = {
 	settle = clone(SLEEP, { Root = { 0, 0, 0, 0, -14 }, LidL = { -60 }, StalkL = { -20, 0, 4, 0, -0.3 } }),
 }
 
+for _, pose in poses do
+	local r = pose.Root
+	pose.Root = { r[1], r[2], r[3], r[4] * BIG, r[5] * BIG, r[6] }
+end
+
 -- Группы ног идут через одну: три стоят, три шагают.
 local LEGS = { "AL", "AR", "BL", "BR", "CL", "CR" }
 local TURN = { 1, 2, 2, 1, 1, 2 }
@@ -113,7 +120,7 @@ local function walk(g: G, k: number, from: Vector3, steps: { Step }, t: number):
 			break
 		elseif s.set == TURN[k] then
 			local u = math.clamp((t - s.a) / (s.b - s.a), 0, 1)
-			at = at:Lerp(under(g, k, s.x, s.wide), u * u * (3 - 2 * u)) + Vector3.new(0, s.lift * math.sin(u * math.pi), 0)
+			at = at:Lerp(under(g, k, s.x, s.wide), u * u * (3 - 2 * u)) + Vector3.new(0, s.lift * BIG * math.sin(u * math.pi), 0)
 		end
 	end
 	return at
@@ -122,7 +129,7 @@ end
 local PARTS = { "WaveA", "WaveB", "WaveC", "WaveD", "WaveE" }
 
 local look: Giants.Look = {
-	id = "giant_crab", height = 42, x = HOME, d = 80, yaw = 68, reach = 0, turn = 0.16, sole = 1,
+	id = "giant_crab", height = TALL, x = HOME, d = 80, yaw = 68, reach = 0, turn = 0.16, sole = 1,
 	-- Волна встаёт там, откуда ей ровно секунда до встречи с санями: чем быстрее сани, тем дальше.
 	place = function(v: number): number
 		return 5 - STOMP * (70 + v * 0.25)
@@ -190,7 +197,7 @@ local look: Giants.Look = {
 		lean = lean * lean * (3 - 2 * lean)
 		local bob = if t > -2.3 and t < -1.8 then math.abs(math.sin((t + 2.3) / 0.12 * math.pi)) else 0
 		local home = if after then math.clamp((g.since - 2.05) / 0.5, 0, 1) else 0
-		add(g, "Root", 0, 0, 0, GO * go * (1 - 0.5 * home), 1.6 * bob, far * lean * (1 - home))
+		add(g, "Root", 0, 0, 0, GO * go * (1 - 0.5 * home), 2 * bob, far * lean * (1 - home))
 
 		-- Ноги.
 		for i = 1, 6 do
@@ -202,7 +209,7 @@ local look: Giants.Look = {
 				local down = math.clamp((t + 1.12) / (STOMP + 1.12), 0, 1) ^ 3
 				local h = up * (1 - down)
 				local road = Path.frame(g.spot.d + g.look.d)
-				at += Vector3.new(0, 27 * h, 0) - road.RightVector * (9 * h + 3 * down) + road.LookVector * far * up
+				at += Vector3.new(0, 27 * BIG * h, 0) - road.RightVector * (9 * BIG * h + 3 * down) + road.LookVector * far * up
 			end
 			if after then
 				at = walk(g, i, at, BACK, g.since)
@@ -256,7 +263,7 @@ local look: Giants.Look = {
 				local rise = 1 + 2.7 * (u - 1) ^ 3 + 1.7 * (u - 1) ^ 2
 				local sink = math.clamp((t - blow.hold + 0.25) / 0.4, 0, 1)
 				local ripple = math.sin(clock * 24 - i * 1.3)
-				at = Path.frame((a + b) / 2 + 0.6 * math.sin(clock * 15 + i), (3 - i) * 2.8 * k, -8 + 7 * rise - 8 * sink + 0.35 * ripple) * CFrame.Angles(0, math.pi, math.rad(1.5 * ripple))
+				at = Path.frame((a + b) / 2 + 0.6 * math.sin(clock * 15 + i), (3 - i) * 2.8 * k, -8 + 5.6 * rise - 8 * sink + 0.35 * ripple) * CFrame.Angles(0, math.pi, math.rad(1.5 * ripple))
 			end
 			g.fixed[name] = at
 		end
@@ -292,7 +299,7 @@ local look: Giants.Look = {
 			Sound.play("roar", 1.4, 0.5)
 		end },
 		{ at = STOMP, act = function(g: G)
-			local at = Path.frame(g.spot.d + g.look.d + (g.data.far or 0), 33, 1)
+			local at = Path.frame(g.spot.d + g.look.d + (g.data.far or 0), 36, 1)
 			puff(g, "stomp", at, 0.25)
 			puff(g, "chips", at, 0.22)
 			Fx.smash(at * CFrame.new(0, 2, 0), Vector3.zero)
