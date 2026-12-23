@@ -2,13 +2,55 @@
 local Enc = game:GetService("EncodingService")
 local FPS = 30
 local tape, partId, partWas, nextId, emId, bursts = {}, {}, {}, 0, {}, {}
-local FxRec, MakeRec = mod("Fx"), mod("Make")
+local FxRec, MakeRec, SoundRec = mod("Fx"), mod("Make"), mod("Sound")
 do
 	-- Разовые всплески записываются отдельно: Emit в облаке частиц не создаёт.
-	local old = FxRec.burst
-	FxRec.burst = function(at, count, o)
-		table.insert(bursts, { r3(at.X), r3(at.Y), r3(at.Z), count, o.color:ToHex(), (o.color2 or o.color):ToHex(), r3(o.size), r3(o.life), r3(o.speed), o.spread or 180, o.gravity or 0, o.drag or 0, o.glow or (if o.smoke then 0.1 else 0.8), if o.smoke then 1 else 0 })
+	local old = MakeRec.emitter
+	MakeRec.emitter = function(parent, o)
+		if o.rate then return old(parent, o) end
+		return { Emit = function(_, count)
+			local at = parent.Position
+			table.insert(bursts, { r3(at.X), r3(at.Y), r3(at.Z), count, o.color:ToHex(), (o.color2 or o.color):ToHex(), r3(o.size), r3(o.life), r3(o.speed), o.spread or 180, o.gravity or 0, o.drag or 0, o.glow or (if o.smoke then 0.1 else 0.8), if o.smoke then 1 else 0 })
+		end }
 	end
+end
+-- Звуки игры записываются с кадром, их сводит make.py: удар в ролике там же, где он в игре.
+local heard = {}
+SoundRec.play = function(name, pitch, loud) table.insert(heard, { name, r3(pitch or 1), r3(loud or 1) }) end
+SoundRec.ride = function() end
+-- Вспышка экрана из игры: цвет пишется в кадр, накладывает make.py.
+local blink
+mod("Hud").flash = function(hex) blink = hex end
+-- Осколки, тряска и батут живут по часам записи, а не облака: иначе их скорость зависит от того, как долго пишется кадр.
+local tapeClock = 0
+for _, fn in { FxRec.update, FxRec.smash, FxRec.shakeOffset, SoundRec.step, mod("TrackView").take, mod("TrackView").update } do
+	setfenv(fn, setmetatable({ os = setmetatable({ clock = function() return tapeClock end }, { __index = os }) }, { __index = getfenv(fn) }))
+end
+do
+	local old = frame
+	frame = function(dt, camp) tapeClock += dt old(dt, camp) FxRec.update(dt) end
+end
+-- Вместо фигуры из head.luau настоящее тело R15, в санях оно сидит.
+local real
+do
+	local look = Instance.new("HumanoidDescription")
+	for part, hex in { Head = "F5CD30", LeftArm = "F5CD30", RightArm = "F5CD30", Torso = "1D74D8", LeftLeg = "8FC63D", RightLeg = "8FC63D" } do look[part .. "Color"] = Color3.fromHex(hex) end
+	real = game:GetService("Players"):CreateHumanoidModelFromDescription(look, Enum.HumanoidRigType.R15)
+	char.Parent = nil
+	real.Name = "Me" real.Parent = WS
+	root = real.HumanoidRootPart root.Anchored = true root.Transparency = 1
+	me.Character = real
+end
+local function sit()
+	for _, o in real:GetDescendants() do
+		if not o:IsA("AnimationConstraint") then continue end
+		local at, a = CFrame.new(o.Attachment0.CFrame.Position), if string.find(o.Name, "Hip") then 1.5 elseif string.find(o.Name, "Knee") then -1.4 elseif string.find(o.Name, "Shoulder") then 1.2 elseif string.find(o.Name, "Elbow") then 0.3 else 0
+		local m = Instance.new("Motor6D")
+		m.C0, m.C1, m.Part0, m.Part1 = at * CFrame.Angles(a, 0, 0) * at:Inverse() * o.Attachment0.CFrame, o.Attachment1.CFrame, o.Attachment0.Parent, o.Attachment1.Parent
+		m.Parent = o.Parent
+		o:Destroy()
+	end
+	for _, p in real:GetDescendants() do if p:IsA("BasePart") then p.Anchored = p == root end end
 end
 local function emitters(f)
 	for _, e in WS:GetDescendants() do
@@ -27,13 +69,12 @@ local function emitters(f)
 	end
 end
 local function snap(what)
-	local rest = { CFrame.new(0, 0, 0), CFrame.new(0, 1.7, 0), CFrame.new(-0.5, -0.8, -1.2), CFrame.new(0.5, -0.8, -1.2) }
-	if not _G.OwnBody then for i, p in body do p.CFrame = root.CFrame * rest[i] end end
 	local cam = WS.CurrentCamera
 	local c = { cam.CFrame:GetComponents() }
 	for i = 1, 3 do c[i] = r3(c[i]) end for i = 4, 12 do c[i] = math.floor(c[i] * 1e4 + 0.5) / 1e4 end
-	local f = { c = c, v = r3(cam.FieldOfView), f = Lighting.Air.Color:ToHex(), s = Lighting.Air.Decay:ToHex(), k = r3(Lighting.ClockTime), ad = {}, mv = {}, rm = {}, ed = {}, em = {}, b = bursts }
-	bursts = {}
+	local f = { c = c, v = r3(cam.FieldOfView), f = Lighting.Air.Color:ToHex(), s = Lighting.Air.Decay:ToHex(), k = r3(Lighting.ClockTime), ad = {}, mv = {}, rm = {}, ed = {}, em = {}, b = bursts, a = heard, w = blink }
+	bursts, heard, blink = {}, {}, nil
+	if #tape == 0 then f.b, f.a = {}, {} end -- накопилось до съёмки
 	if _G.Mark then _G.Mark(f, partId) end -- пометки для замера вида (check)
 	local seen = {}
 	for _, p in WS:GetDescendants() do
@@ -46,13 +87,13 @@ local function snap(what)
 			seen[p] = true
 			local flat = {}
 			for name, w in row[2] do flat[name] = w end
-			f.mv[#f.mv + 1] = { id, flat }
+			f.mv[#f.mv + 1] = { id, flat, row[7] } -- row[7]: какие части светятся, глаза закрываются и открываются
 		elseif p:IsA("BasePart") and p.ClassName ~= "Terrain" and p.Transparency < 1 and (p.Position - cam.CFrame.Position).Magnitude < 1300 then
 			local up = p:FindFirstAncestorWhichIsA("Model")
 			if up and up:GetAttribute("Skin") then continue end
 			local x = { p.CFrame:GetComponents() }
 			for i = 1, 3 do x[i] = r3(x[i]) end for i = 4, 12 do x[i] = math.floor(x[i] * 1000 + 0.5) / 1000 end
-			local kind = p:IsA("MeshPart") and ("m:" .. p.Parent.Name .. "/" .. p.Name) or p:IsA("WedgePart") and "w" or (p:IsA("Part") and p.Shape == Enum.PartType.Cylinder) and "c" or (p:IsA("Part") and p.Shape == Enum.PartType.Ball) and "o" or "b"
+			local kind = p.Name == "Head" and p.Parent:FindFirstChildOfClass("Humanoid") and "h" or p:IsA("MeshPart") and ("m:" .. p.Parent.Name .. "/" .. p.Name) or p:IsA("WedgePart") and "w" or (p:IsA("Part") and p.Shape == Enum.PartType.Cylinder) and "c" or (p:FindFirstChildOfClass("SpecialMesh") or p:IsA("Part") and p.Shape == Enum.PartType.Ball) and "o" or "b"
 			local look = `{p.Size.X:: any}{p.Size.Y}{p.Size.Z}{p.Color:ToHex()}{r3(math.max(p.Transparency, p.LocalTransparencyModifier))}`
 			local id = partId[p]
 			local pos = table.concat(x, ",")
@@ -98,6 +139,7 @@ Controls.read = function()
 	return { steer = p.steer or math.clamp((target - s.x) / 3 - s.vx * 0.02, -1, 1), jump = p.jump or false, nitro = p.nitro or false }
 end
 local function setup(list, sled, speed)
+	sit()
 	Hud.init() Windows.init()
 	local pets, t = team(list)
 	State.set(state({ speed = speed or 9000, pets = pets, team = t, best = 0, runs = 9, sleds = { sled_start = true, [sled] = true }, sled = sled, settings = SEEN }))
@@ -107,12 +149,20 @@ local function roll(sec, record) for _ = 1, math.floor(sec * FPS + 0.5) do frame
 local Track3 = mod("Path")
 local function look(d, x, y, d2, x2, y2, fov)
 	local cam = WS.CurrentCamera
-	cam.CFrame = CFrame.lookAt(Track3.frame(s.d + d, x, y).Position, Track3.frame(s.d + d2, x2, y2).Position)
+	cam.CFrame = CFrame.lookAt(Track3.frame(s.d + d, x, y).Position, Track3.frame(s.d + d2, x2, y2).Position) * FxRec.shakeOffset(0)
 	cam.FieldOfView = fov
+end
+-- Монеты, яйца и заряды пролетают сквозь объектив: там, где снимаем вплотную, их с дороги убираем.
+local TV = mod("TrackView")
+local function bare()
+	for i = math.max(0, s.d // 200), (s.d + 500) // 200 do for _, it in Sim.chunk(s, i) do
+		if it.kind == "coin" or it.kind == "egg" or it.kind == "power" or it.kind == "rage" then TV.take(it.id) end
+	end end
 end
 -- Пометки для замера вида (check.js): где хранитель и дорога.
 local GuardM = mod("Guard")
 _G.Mark = function(f, ids)
+	if not s then return end
 	f.g = GuardM.rig and ids[GuardM.rig.model] or 0
 	f.q, f.y = {}, r3(Track3.frame(s.d, 0, 0).Y)
 	for _, d in { 30, 50, 75, 105, 140 } do for x = -16, 16, 8 do local p = Track3.frame(s.d + d, x, 1).Position f.q[#f.q + 1] = { r3(p.X), r3(p.Y), r3(p.Z) } end end

@@ -1,16 +1,19 @@
--- Прыжок через стену, затем рывок сквозь вторую.
-setup({ "storm_wolf:normal:300", "snow_markhor:normal:300", "sun_lion:normal:200" }, "sled_husky")
-RunView.begin(true, 1, State.data.stats)
+-- Рывок: камера стоит у дороги, упряжка пролетает над ней сквозь кристаллы, следом йети.
+setup({ "storm_wolf:normal:300", "sun_lion:normal:300" }, "sled_husky")
+RunView.begin(false, 1, State.data.stats)
 roll(2.6)
-s.d, s.v, s.lead = 660, 86, 30
-roll(0.2)
--- прыжок снят спереди: упряжка летит на камеру, йети ломает стену следом
-local function front() local u = math.clamp((s.d - 660) / 150, 0, 1) look(46 - 16 * u, -15 + 3 * u, 3.5 + 2 * u, -6, 1, 9, 60) end
-while s.d < 694 do frame(1 / FPS) front() snap() end
-press.jump = true
-while s.d < 800 do frame(1 / FPS) front() snap() end
-while s.d < 880 do frame(1 / FPS) end
-cut("rush")
-s.energy = 1 press.nitro = true
-for _ = 1, 48 do frame(1 / FPS) look(-22, 10, 6, 26, -1, 5, 74) snap() end
+s.wildNext = 999
+mod("Guard").side = 1
+local item
+for i = 4, 14 do for _, it in Sim.chunk(s, i) do if it.kind == "block" and math.abs(it.x) < 9 and not item then item = it end end end
+s.d, s.v, s.x, s.vx, s.y, s.air, s.slow, s.energy = item.d - 190, 120, item.x, 0, 0, false, 0, 1
+press.nitro = true
+while s.d < item.d + 75 do
+	s.lead, s.x, s.vx, s.ghost = 42, item.x, 0, 0
+	bare() frame(1 / FPS * (if s.d > item.d + 24 or s.d < item.d - 55 then 1 elseif s.d > item.d then 0.28 else 0.4))
+	if s.d > item.d - 85 then
+		look(item.d + 26 - s.d, item.x + 15, 3.2, math.min(0, item.d - s.d) * 0.35, 0, 7, 62)
+		snap()
+	end
+end
 return tapeOut()
