@@ -50,6 +50,16 @@ local function stream(e: any, size: number, d: Make.Soft): (BasePart, ParticleEm
 	return p, s
 end
 
+-- На крупном плане зверь не моргает: случайное моргание гасит глаза ровно на рыке. После till моргает как всегда.
+local function stare(e: any, t: number, till: number)
+	local a = e.rig.anim
+	if t < till then
+		a.blink = math.huge
+	elseif a.blink == math.huge then
+		a.blink = 0
+	end
+end
+
 local E: { [string]: Kit.Act } = {}
 
 -- Молния раскалывает яйцо. Волк вылетает боком, тормозит в снегу, рычит в лицо, подходит и воет: гроза отвечает.
@@ -140,6 +150,7 @@ E.storm_wolf = { time = 4.9, hero = { turn = 0.5, high = 0.1, look = 0.355, see 
 	return function(t: number, dt: number): ...any
 		local at, mood, speed = play(t, dt)
 		at *= A(0, TURN * soft(t, 0.6, 1.2), 0)
+		stare(e, t, 2.5)
 		if t < cry - 0.05 then
 			e.world.want = if t > 1.6 and t < 1.75 then 0.7 else 0.42
 		end
@@ -383,6 +394,7 @@ E.yeti_king = { time = 5, hero = { turn = 0.4, high = 0.18, look = 0.355, see = 
 	local eyes = e:glow(V3(0, h * 0.5, 0), c("8FF4FF"), h * 0.6, 0)
 	return function(t: number, dt: number): ...any
 		local at, mood, speed = play(t, dt)
+		stare(e, t, fall)
 		if t < fall then
 			e.world.want = if t < 0.6 then 0.5 elseif t < 2.5 then 0.26 else 0.26 + 0.24 * soft(t, 2.5, 3.4)
 		end
@@ -629,6 +641,7 @@ E.void_tarasque = { time = 5.1, hero = { turn = 0.46, high = 0.13, look = 0.33, 
 	local rim = e:glow(V3(h * 0.25, h * 0.85, back + h * 0.55), c("CFA0FF"), h * 1.6, 5)
 	return function(t: number, dt: number): ...any
 		local at, mood, speed = play(t, dt)
+		stare(e, t, hit)
 		if t < hit then
 			e.world.want = 0.2 + 0.1 * soft(t, 0.4, 0.9) + 0.1 * soft(t, 2.1, 3.4)
 		end
