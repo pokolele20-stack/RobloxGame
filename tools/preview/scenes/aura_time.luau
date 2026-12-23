@@ -28,4 +28,22 @@ for _, tier in PetData.TIER_ORDER do
 		table.insert(said, `{tier}: в среднем {math.floor(sum / n * 1e5) / 100} мс, худший {math.floor(worst * 1e5) / 100}, сброс костей {math.floor(flush / n * 1e5) / 100}; деталей {parts}, частиц {dust}, лучей {beams}, осталось сияний {#Aura.list}`)
 	end
 end
+-- Толпа: своя упряжка из пяти старших ступеней рядом и четыре чужие по пять в 40–200 studs.
+do
+	local rigs = {}
+	for i = 1, 25 do rigs[i] = Party.petRig(TEAM[i % 6 + 1], "normal", 11, nil, PetData.TIER_ORDER[8 - i % 5]) end
+	local sum, worst, n, live = 0, 0, 0, 0
+	for f = 1, 240 do
+		local z = -f * 1.6
+		WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(0, 20, 45 + z), Vector3.new(0, 5, z))
+		for i, rig in rigs do local t = (i - 1) // 5 Animator.step(rig, 1 / 60, CFrame.new((i % 2) * 14 - 7 + (t % 2) * 40, 0, z - (i % 5) * 8 - t * 40), "run", 95) end
+		local t = os.clock() Aura.update(1 / 60) local d = os.clock() - t
+		if f > 60 then sum += d n += 1 worst = math.max(worst, d) end
+		Rig2.flush()
+	end
+	for _, a in Aura.list do for _, d in a.dust do if d.Enabled then live += 1 end end end
+	table.insert(said, `толпа из 25: в среднем {math.floor(sum / n * 1e5) / 100} мс, худший {math.floor(worst * 1e5) / 100}, частицы включены у {live} источников`)
+	for _, rig in rigs do rig:destroy() end
+	Aura.update(0)
+end
 error("\n" .. table.concat(said, "\n"))

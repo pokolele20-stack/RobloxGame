@@ -16,7 +16,7 @@ local Aura = {}
 local sin, cos, abs, max, min, exp, pi, clamp, noise = math.sin, math.cos, math.abs, math.max, math.min, math.exp, math.pi, math.clamp, math.noise
 local V3, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
 local UP, SIDE = Vector3.yAxis, Vector3.xAxis
-local FAR, GONE = 90, 280 -- дальше FAR от камеры реже считаю и гашу частицы, дальше GONE сияния нет
+local FAR, CROWD, GONE = 90, 70, 280 -- дальше FAR от камеры реже считаю и гашу частицы (в толпе, когда сияний больше восьми, дальше CROWD), дальше GONE сияния нет
 local AWAY = CF(0, -40, 0) -- сюда убирается то, что сейчас не нужно
 
 type Aura = {
@@ -566,7 +566,7 @@ Aura.list = list
 
 local function build(a: Aura, id: string)
 	local rig = a.rig
-	a.s, a.tick = rig.height / 10, 0
+	a.s, a.tick = rig.height / 10, math.random(0, 2) -- дальние считаются вразнобой
 	a.w, a.l = rig.size.X / 2 / a.s, rig.size.Z / 2 / a.s
 	a.fx, a.nodes, a.off, a.dots, a.dust = {}, {}, {}, {}, {}
 	local row = KIND[id]
@@ -653,7 +653,7 @@ function Aura.update(dt: number)
 		a.t += dt
 		a.wait += dt
 		a.tick += 1
-		local close = far < FAR
+		local close = far < (if #list > 8 then CROWD else FAR)
 		if a.close ~= (close and seen) then
 			a.close = close and seen
 			for _, e in a.dust do
