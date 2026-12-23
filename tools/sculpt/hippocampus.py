@@ -82,6 +82,6 @@ for (p0, d0, bn_), S in ((((1.25, -3.4, 5.4), (0, .75, -.5), 'LegFL2'), 1.0), ((
     for i, a in enumerate((-32, 0, 32)): v = rotm(a, 0, 0) @ unit(A(*d0)); m.lock([A(*p0) - v * .1, A(*p0) + v * .6 * S, A(*p0) + v * (1.35 - .2 * abs(i - 1)) * S], .24, .09, (1, 0, 0), ['Amber', 'Caramel', 'Glow'], bn_, 'cheek', n=3, w0=.6, border=[.4, .78])
 for r_, (y, w_) in enumerate(((-2.35, .5), (-2.95, .42), (-3.45, .34))):      # чешуя на предплечье, тёмные чулки
     for q_ in range(5):
-        a = math.radians(-80 + 42 * q_ + 21 * (r_ % 2)); o = A(math.cos(a), 0, math.sin(a)); P, N = skin(b, (1.12 + .1 * r_, y, 7.32), tuple(o), far=1.6); m.lock([P + A(0, .3, 0) - N * .08, P + N * .16 + A(0, -.3, 0), P + N * .04 + A(0, -.75, 0)], w_, .13, tuple(N), ['Main' if r_ % 2 else 'Deep', 'Light'], 'LegFL1', 'fur', n=2, w0=.8, border=[.5])
+        a = math.radians(-80 + 42 * q_ + 21 * (r_ % 2)); o = A(math.cos(a), 0, math.sin(a)); P, N = skin(b, (1.12 + .1 * r_, y, 7.32), tuple(o), far=1.6); m.lock([P + A(0, .3, 0) - N * .08, P + N * .16 + A(0, -.3, 0), P + N * .04 + A(0, -.75, 0)], w_, .13, tuple(N), ['Main' if r_ % 2 else 'Deep', 'Light'], 'LegFL1' if P[2] > 6.4 else 'LegFL2', 'fur', n=2, w0=.8, border=[.5])      # нижняя чешуйка лежит уже на голени и гнётся с ней
 fit(m, .76); tally(m)
 if __name__ == '__main__': shots(m, face=(A(0, -2.6, 8.6), 2.3))

@@ -90,8 +90,8 @@ function builders.pets(b: Frame, data: any)
 	Ui.button(b, L.t("fuse_all"), UDim2.new(1, -460, 0, 0), UDim2.fromOffset(168, 46), C.timber, function()
 		local got = ask("Pets.FuseAll")
 		if got then
+			Hatch.show(got.best) -- сцена прячет все экраны: сообщение ждёт её конца
 			Hud.toast(L.t("fused", got.count))
-			Hatch.show(got.best)
 		end
 	end, { anchor = V2(1, 0), px = 21 })
 	Ui.button(b, L.t("best_team"), UDim2.new(1, -304, 0, 0), UDim2.fromOffset(148, 46), C.blue, function()

@@ -37,10 +37,10 @@ type Nest = { rig: Rig.Rig, at: CFrame, ready: number, label: TextLabel, prompt:
 type Plot = {
 	key: string, team: string, built: number, members: { Party.Member }, folder: Folder, pets: { Runner },
 	eggs: string, nests: { Nest }, party: any, raced: number, base: CFrame, mill: Rig.Rig, sign: BillboardGui?,
-	owed: number, late: number, gone: boolean, -- сколько времени не показано зверям площадки и упряжке на трассе; звери уехали
+	owed: number, late: number, still: number, gone: boolean, -- сколько не считались позы зверей площадки и упряжки на трассе, сколько упряжка не двигалась; звери уехали
 	buried: boolean, -- упряжка спрятана под снегом
 }
-type Station = { window: string, at: Vector3, ring: Part, inside: boolean }
+type Station = { window: string, at: Vector3, ring: Part, sign: BillboardGui, inside: boolean }
 local plots: { [Player]: Plot } = {}
 local thin: { { model: Model, at: CFrame, faint: number } } = {} -- фонари, флаги, костёр: гаснут между камерой и игроком
 local stations: { Station } = {}
@@ -121,7 +121,7 @@ local function station(window: string, at: Vector3, color: string)
 	local plank = Ui.pic(g, "station", UDim2.new(), UDim2.fromScale(1, 1), Ui.C.timber)
 	local label = Ui.text(plank, L.t(window), UDim2.fromScale(0.1, 0.12), UDim2.fromScale(0.8, 0.66), 24, { color = Ui.CREAM })
 	label.TextScaled = true
-	table.insert(stations, { window = window, at = at, ring = ring, inside = false })
+	table.insert(stations, { window = window, at = at, ring = ring, sign = g, inside = false })
 end
 
 local board: Frame
@@ -507,7 +507,7 @@ local function makePlot(player: Player, key: string): Plot
 	local team = (player:GetAttribute("Team") :: string?) or ""
 	local own = player == Env.player
 	local mill = Rig.new("mill_" .. math.ceil(tread / 2), Rig.tall("mill_" .. math.ceil(tread / 2)) * Plots.MILL)
-	local plot: Plot = { key = key, team = team, built = -math.huge, members = Party.parse(team), folder = f, pets = {}, eggs = "", nests = {}, party = nil, raced = -math.huge, buried = false, base = base, mill = mill, sign = nil, owed = 0, late = 0, gone = false }
+	local plot: Plot = { key = key, team = team, built = -math.huge, members = Party.parse(team), folder = f, pets = {}, eggs = "", nests = {}, party = nil, raced = -math.huge, buried = false, base = base, mill = mill, sign = nil, owed = 0, late = 0, still = 0, gone = false }
 	-- Настил цвета дорожек в деревянной раме.
 	firm(Make.part(Vector3.new(70, 1, 72), base * CFrame.new(0, 0.1, 4), Ui.C.timber, f))
 	local top = firm(Make.part(Vector3.new(66, 1, 68), base * CFrame.new(0, 0.3, 4), c(DECK[tread]), f))
@@ -570,6 +570,15 @@ local function fade(model: Model, now: number, want: number, dt: number): number
 	return now
 end
 
+-- Проходит ли отрезок через коробку: стоит она на точке at, half: её половины.
+local function crosses(at: CFrame, half: Vector3, from: Vector3, to: Vector3): boolean
+	local a = at:PointToObjectSpace(from) - Vector3.new(0, half.Y, 0)
+	local way = at:VectorToObjectSpace(to - from)
+	local one, two = (-half - a) / way, (half - a) / way
+	local low, high = one:Min(two), one:Max(two)
+	return math.max(low.X, low.Y, low.Z, 0) <= math.min(high.X, high.Y, high.Z, 1)
+end
+
 local frames = 0
 local built = 0 -- в каком кадре построена последняя чужая упряжка: две за кадр это рывок
 local SEEN = 900 -- дальше чужих саней не видно
@@ -600,15 +609,20 @@ local function other(player: Player, plot: Plot, dt: number, near: number?)
 	local function close(): boolean
 		return near ~= nil and plot.party ~= nil and math.abs(d - near) < 60 + plot.party.length
 	end
-	-- За кадром упряжка всё же движется, только редко: иначе пружины хвостов рванули бы, когда она вернётся в кадр.
+	-- В кадре упряжка едет каждый кадр, иначе сани дёргаются, а хозяин съезжает с сиденья. Вдали реже считаются только позы зверей.
+	-- За кадром она движется редко, но движется: иначе пружины хвостов рванули бы, когда она вернётся в кадр.
 	-- Спрятать или показать надо сразу, без очереди.
 	local rare = every(at, 60, 120)
-	plot.late = math.min(plot.late + dt, 0.2)
+	plot.late, plot.still = math.min(plot.late + dt, 0.2), math.min(plot.still + dt, 0.2)
 	local turn = (frames + ((player:GetAttribute("Plot") :: number?) or 0)) % (if rare == 0 then 6 else rare) == 0
-	if not turn and (not plot.party or close() == plot.buried) then
+	if not turn and (not plot.party or close() == plot.buried and (plot.buried or rare == 0)) then
 		return
 	end
-	dt, plot.late = plot.late, 0
+	local bones = if turn then plot.late else 0
+	dt, plot.still = plot.still, 0
+	if turn then
+		plot.late = 0
+	end
 	if not plot.party then
 		-- Собрать зверей долго: частые «выехал, приехал» тормозили бы всех соседей.
 		if far > SEEN or built == frames or os.clock() - plot.raced < 2 then
@@ -624,7 +638,7 @@ local function other(player: Player, plot: Plot, dt: number, near: number?)
 	lastX[player] = x
 	local speed = root.AssemblyLinearVelocity.Magnitude
 	local y = if plot.buried then -500 else math.clamp(at.Y - cy - 5.5, 0, 30)
-	plot.party:update(dt, d, x, y, if speed < 1000 then math.max(30, speed) else 30, math.clamp((x - before) / math.max(dt, 0.001), -60, 60), "run")
+	plot.party:update(dt, d, x, y, if speed < 1000 then math.max(30, speed) else 30, math.clamp((x - before) / math.max(dt, 0.001), -60, 60), "run", nil, nil, bones)
 end
 
 -- Ничего не изменилось, кроме уровней: звери подрастают на месте.
@@ -844,6 +858,9 @@ function Camp.update(dt: number, inCamp: boolean)
 	local t = os.clock()
 	local me = Env.player.Character and Env.player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local near = if me and not inCamp then Path.START_Z - me.Position.Z else nil
+	-- От камеры почти до головы игрока. До самой головы нельзя: зверь пропадал бы, стоит подойти к нему вплотную.
+	local eye = Env.camera().CFrame.Position
+	local head = if me then eye:Lerp(me.Position + Vector3.new(0, 1.5, 0), 0.75) else eye
 	for _, player in Env.players() do
 		if player:GetAttribute("Plot") and player:GetAttribute("Team") then
 			seen[player] = true
@@ -868,12 +885,12 @@ function Camp.update(dt: number, inCamp: boolean)
 						-- Полотно едет под лапами: сдвиг на шаг планки незаметен.
 						p.mill:shift("Belt", CFrame.new(0, 0, (t * 26 % (BELT * p.mill.scale))))
 						p.mill:place(p.base)
-						-- Игрок ходит между дорожками, и камера за его спиной попадает внутрь зверя: такой исчезает.
-						local at, size = p.base:PointToObjectSpace(Env.camera().CFrame.Position), p.rig.size / 2
-						local within = math.abs(at.X) < math.min(size.X, p.lane / 2) and math.abs(at.Z) < math.max(size.Z, 10 * p.mill.scale) and at.Y < size.Y * 2 + 2 * p.mill.scale
-						fade(p.mill.model, p.faint, if within then 1 else 0, dt)
-						p.faint = fade(p.rig.model, p.faint, if within then 1 else 0, dt)
 					end
+					-- Игрок ходит между дорожками. Зверь или щит дорожки между ним и камерой закрыл бы его целиком: такой исчезает.
+					local k, body = p.mill.scale, p.rig.full or p.rig.size
+					local within = crosses(p.base, Vector3.new(5.3, 7, 9.7) * k, eye, head) or not away and crosses(p.at, Vector3.new(body.X, p.rig.size.Y, body.Z) / 2, eye, head)
+					fade(p.mill.model, p.faint, if within then 1 else 0, dt)
+					p.faint = fade(p.rig.model, p.faint, if within then 1 else 0, dt)
 				end
 				plot.gone = away
 				local belt = 0
@@ -932,7 +949,7 @@ function Camp.update(dt: number, inCamp: boolean)
 		train(dt, mine, root)
 		guide(mine, root, now, t)
 	end
-	local eye = Env.camera().CFrame.Position * Vector3.new(1, 0, 1)
+	eye *= Vector3.new(1, 0, 1)
 	for _, item in thin do
 		-- Фонарь между камерой и игроком закрыл бы весь экран: такой исчезает.
 		local faint = 0
@@ -980,6 +997,8 @@ function Camp.update(dt: number, inCamp: boolean)
 	-- Станции: шаг в круг открывает окно, второй раз только после выхода. Круг у ворот начинает заезд.
 	for _, s in stations do
 		s.ring.Transparency = 0.45 + 0.2 * math.sin(t * 3)
+		-- У самой камеры вывеска заняла бы весь экран, а в круге и так откроется окно.
+		s.sign.Enabled = (eye - s.at * Vector3.new(1, 0, 1)).Magnitude > 20
 		if root then
 			local inside = (Vector3.new(root.Position.X, 0, root.Position.Z) - s.at).Magnitude < 6.5
 			if inside and not s.inside then

@@ -226,6 +226,7 @@ local TEXT: { [string]: { string } } = {
 	rebirth_lose = { "You lose", "Обнулится" },
 	rebirth_lose_d = { "Speed and coins", "Скорость и монеты" },
 	j_hatch = { "Hatch eggs", "Открой яйца" },
+	j_drill = { "Train a pet by hand", "Потренируй зверя сам" },
 	j_far = { "Get %s m in one run", "Проедь %s м за заезд" },
 	j_sled = { "Buy the %s", "Купи: %s" },
 	j_wild = { "Tame something wild", "Приручи дикого зверя" },

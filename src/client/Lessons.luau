@@ -86,7 +86,7 @@ local function show(id: string)
 		wide = 150
 	end
 	local w = Ui.wide(text, px) + 64 + wide + (if wide > 0 then 14 else 0)
-	local f = Ui.pic(Hud.top(), "plank", UDim2.new(0.5, 0, 0, top), UDim2.fromOffset(w, 84), Ui.C.timber, Vector2.new(0.5, 0))
+	local f = Ui.pic(Hud.top(), "plank", UDim2.new(0.5, 0, 0, Hud.under(top)), UDim2.fromOffset(w, 84), Ui.C.timber, Vector2.new(0.5, 0))
 	local x = 28
 	for _, cap in caps do
 		local size = math.max(56, Ui.wide(cap, 26) + 34)

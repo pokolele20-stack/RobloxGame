@@ -19,6 +19,7 @@ Party.__index = Party
 local MAX_SHOWN = 6
 local SLED = 0.8 -- сани меньше зверей: главные в кадре звери
 local SOLO = 12 -- шире этого зверь занимает весь ряд
+local TALL = 11 -- выше этого рост в заезде прибавляется втрое медленнее: взрослый великан в полный рост один закрывал полдороги
 
 type Puller = { rig: Rig.Rig, ahead: number, lane: number, x: number, rope: Part, row: number, hop: Leap.Hop }
 export type Party = {
@@ -59,18 +60,7 @@ end
 -- Сколько места на бегу от середины зверя до морды и до хвоста.
 function Party.ends(rig: Rig.Rig, species: string): (number, number)
 	local run = Stretch[species]
-	local fore, aft = (run[1] :: number) * rig.size.Y, (run[2] :: number) * rig.size.Y
-	local nose = 0
-	local tail = 0
-	for _, node: any in rig.nodes do
-		if node.home then
-			nose = math.max(nose, -node.home.Z)
-			tail = math.max(tail, node.home.Z)
-		end
-	end
-	-- Мех и морда выступают за кости: берётся длина тела в покое и сколько к ней добавляет бег.
-	local half = rig.size.Z / 2
-	return math.max(half, nose + 1) + math.max(0, fore - nose), math.max(half, tail) + math.max(-1, aft - tail)
+	return run[4] * rig.size.Y, run[5] * rig.size.Y
 end
 
 function Party.new(team: { Member }, sled: string): Party
@@ -87,7 +77,8 @@ function Party.new(team: { Member }, sled: string): Party
 	local open: { Rig.Rig }? = nil
 	for i = 1, math.min(#team, MAX_SHOWN) do
 		local pet = team[i]
-		local rig = Party.petRig(pet.s, pet.m, Party.reach(pet, 7.2, 0.7), 32)
+		local reach = Party.reach(pet, 7.2, 0.7)
+		local rig = Party.petRig(pet.s, pet.m, math.min(reach, TALL + (reach - TALL) * 0.3), 32)
 		species[rig] = pet.s
 		if rig.full and rig.full.X > SOLO then
 			table.insert(rows, { rig })
@@ -104,16 +95,18 @@ function Party.new(team: { Member }, sled: string): Party
 		local front = 0
 		local back = 0
 		for k, rig in row do
-			local nose, tail = Party.ends(rig, species[rig])
-			front = math.max(front, nose)
-			back = math.max(back, tail)
-			local lane = if #row == 1 then 0 else (if k == 1 then -1 else 1) * (math.max(rig.size.X, (rig.full or rig.size).X * 0.85) * 0.5 + 0.7)
+			-- Место по сетке: докуда зверь дотягивается мордой и хвостом на бегу и в прыжке, и полоса, в которой он не задевает соседа.
+			local reach = Stretch[species[rig]]
+			front = math.max(front, reach[1] * rig.size.Y)
+			back = math.max(back, reach[2] * rig.size.Y)
+			local lane = if #row == 1 then 0 else (if k == 1 then -1 else 1) * (reach[3] * rig.size.Y + 0.4)
 			local rope = Make.part(Vector3.new(0.28, 0.28, 1), CFrame.identity, Color3.fromHex("FF4D5E"), Rig.root)
 			rope.CastShadow = false
-			table.insert(self.pets, { rig = rig, ahead = 0, lane = lane, x = 0, rope = rope, row = index, hop = Leap.new(), body = Leap.body(rig) })
+			table.insert(self.pets, { rig = rig, ahead = 0, lane = lane, x = 0, side = 0, lean = 0, fore = 0, rope = rope, row = index, hop = Leap.new(), body = Leap.body(rig) })
 		end
 		for k = #self.pets - #row + 1, #self.pets do
 			self.pets[k].ahead = ahead + back
+			self.pets[k].rig.anim.near = -math.sign(self.pets[k].lane)
 		end
 		ahead += back + front + 1
 	end
@@ -184,7 +177,7 @@ function Party.lanes(self: any, s: Sim.State, d: number, drift: number): { numbe
 	local out: { number } = {}
 	for i, p in self.pets do
 		local own = p.x + p.lane + drift
-		out[i] = Leap.aside(p.hop, s, d + p.ahead, own, p.body) - own
+		out[i] = Leap.aside(p.hop, s, d + p.ahead + p.fore, own, p.body) - own
 		local pair = self.pets[i - 1]
 		if pair and pair.row == p.row then
 			local close = p.lane - pair.lane - (own + out[i] - (pair.x + pair.lane + drift + out[i - 1]))
@@ -202,8 +195,14 @@ end
 
 -- d, x, y — положение саней на трассе; v — скорость; vx — боковая скорость.
 -- s: заезд, по нему звери прыгают и расступаются; flight — сани летят с трамплина, а звери уже внизу.
-function Party.update(self: any, dt: number, d: number, x: number, y: number, v: number, vx: number, mood: Animator.Mood, s: Sim.State?, flight: boolean?)
+-- bones: сколько времени позы зверей не считались. 0: звери едут в прежней позе. Не задано: позы считаются каждый кадр.
+function Party.update(self: any, dt: number, d: number, x: number, y: number, v: number, vx: number, mood: Animator.Mood, s: Sim.State?, flight: boolean?, bones: number?)
 	local k = 1 - math.exp(-dt * 10)
+	-- Упёрлись в край дороги: руль ещё повёрнут, а вбок сани уже не едут, и бежать боком незачем.
+	if x == self.wasX then
+		vx = 0
+	end
+	self.wasX = x
 	self.tilt += (vx / 60 - self.tilt) * k
 	local air = y > 0.4 or y < 0 -- под снегом чужие сани прячет CampView
 	local at = Path.frame(d, x, y + 0.1)
@@ -257,17 +256,21 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 				break
 			end
 		end
-		local side = p.side or 0
+		local side = p.side
 		if spots then
 			side += (spots[i] - side) * (1 - math.exp(-dt * 16))
 		end
-		local px = math.clamp(p.x + p.lane + side, -32, 32)
-		local lean = vx + (side - (p.side or 0)) / math.max(dt, 0.001)
+		-- Куда повёрнут: по тому, как зверь на деле смещается вбок. Разворачивается не рывком, а пара поворачивает строем, как одно целое: иначе хвост одного проходит сквозь другого.
+		local lean = -math.atan((vx + (side - p.side) / math.max(dt, 0.001)) / math.max(v, 60))
+		p.lean += (lean - p.lean) * (1 - math.exp(-dt * 12))
 		p.side = side
+		p.fore = p.lane * math.sin(p.lean)
+		local px = math.clamp(p.x + p.lane * math.cos(p.lean) + side, -32, 32)
+		local ahead = d + p.ahead + p.fore
 		local up = own
 		local anim: any = p.rig.anim
 		if s then
-			local high = Leap.at(p.hop, s, d + p.ahead, px, p.body)
+			local high = Leap.at(p.hop, s, ahead, px, p.body)
 			-- Сани прыгают через то, что зверь уже перемахнул: второй раз он не прыгает. Решается один раз, в начале прыжка саней.
 			if own <= 0.4 then
 				p.skip = nil
@@ -287,13 +290,21 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		anim.tau, anim.up, p.tau = phase, up, phase
 		-- Толчок и посадка: снег из-под лап, тяжёлые бьют сильнее.
 		if phase and was and ((was < 0 and phase >= 0) or (was < 1 and phase >= 1)) then
-			self.dust.CFrame = Path.frame(d + p.ahead + (if phase >= 1 then p.rig.size.Z * 0.3 else -p.rig.size.Z * 0.3), px, 0.4)
+			self.dust.CFrame = Path.frame(ahead + (if phase >= 1 then p.rig.size.Z * 0.3 else -p.rig.size.Z * 0.3), px, 0.4)
 			self.puff:Emit(math.clamp(math.floor(6 + p.rig.height), 8, 22))
 		end
 		anim.crouch = self.cower * 0.7
-		anim.road = if math.abs(px) + p.body.half > Balance.TRACK_HALF - 1 then px else nil -- у края дороги лапы встают на бордюр
-		local petAt = Path.frame(d + p.ahead, px, up) * CFrame.Angles(0, self.cower * (if p.lane > 0 then 2.5 else -2.5) - math.clamp(lean, -90, 90) / 95, 0)
-		Animator.step(p.rig, dt, petAt, mood, v)
+		-- У края дороги лапы встают на бордюр. Повёрнутый зверь достаёт до него и длиной.
+		local turn = self.cower * (if p.lane > 0 then 2.5 else -2.5) + p.lean
+		anim.face = turn
+		anim.road = if math.abs(px) + p.body.half + p.rig.size.Z * 0.5 * math.abs(math.sin(turn)) > Balance.TRACK_HALF - 1 then px else nil
+		local petAt = Path.frame(ahead, px, up) * CFrame.Angles(0, turn, 0)
+		if bones == 0 and p.pose then
+			p.rig:place(petAt * p.pose)
+		else
+			Animator.step(p.rig, bones or dt, petAt, mood, v)
+			p.pose = petAt:ToObjectSpace(p.rig.root)
+		end
 		local neck = (petAt * CFrame.new(0, p.rig.height * 0.33, p.rig.size.Z * 0.2)).Position
 		sum += neck
 		count += 1

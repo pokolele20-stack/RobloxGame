@@ -345,7 +345,7 @@ function Hud.showStep(data: any)
 end
 
 -- Нажатие на цель ведёт туда, где она выполняется.
-local WHERE = { hatch = "nests", sled = "garage", tread = "upgrades", up = "upgrades", level = "pets", fuse = "pets", rebirth = "rebirth", index = "index", trade = "trade" }
+local WHERE = { hatch = "nests", sled = "garage", tread = "upgrades", up = "upgrades", level = "pets", fuse = "pets", rebirth = "rebirth", index = "index", trade = "trade", drill = "pets" }
 function Hud.follow()
 	local step = State.data and Journey.steps[State.data.journey.Step]
 	if not step then
@@ -612,9 +612,9 @@ function Hud.pop(text: string, small: boolean?)
 	end)
 end
 
--- Доска на верёвках: спускается сверху, висит и уезжает обратно.
-local function hang(f: GuiObject, rest: number, hold: number)
-	for _, x in { 0.12, 0.88 } do
+-- Доска на верёвках: спускается сверху, висит и уезжает обратно. free: над ней пусто, иначе верёвки легли бы поверх чужих надписей.
+local function hang(f: GuiObject, rest: number, hold: number, free: boolean)
+	for _, x in if free then { 0.12, 0.88 } else {} do
 		Ui.pic(f, "rope", UDim2.new(x, 0, 0, 8), UDim2.fromOffset(12, 480), Color3.fromHex("C9A878"), V2(0.5, 1)).ZIndex = 0
 	end
 	f.Position = UDim2.new(0.5, 0, 0, if Env.test then rest else -200)
@@ -628,6 +628,21 @@ local function hang(f: GuiObject, rest: number, hold: number)
 	f:Destroy()
 end
 
+-- Ответы игры висят вверху экрана. В заезде там тропа погони, а под ней урок или вывеска мира: ответ встаёт под ними.
+-- Возвращает, докуда занято.
+local function taken(): number
+	local chase = ride.Visible and refs.chase.Visible
+	local board = popsTop:FindFirstChildWhichIsA("ImageLabel") ~= nil
+	return (if chase or board then popsTop.Position.Y.Offset else 0) + (if chase then 84 else 0) + (if board then 92 else 0)
+end
+-- Урок или вывеска, пока ответ ещё висит, встаёт под ним. y: её обычное место.
+function Hud.under(y: number): number
+	for _, f in pops:GetChildren() do
+		y = math.max(y, ((f:GetAttribute("Low") :: number?) or 0) + 6 - popsTop.Position.Y.Offset)
+	end
+	return y
+end
+
 -- Новый мир: его имя на доске.
 local sign: ImageLabel? = nil
 function Hud.zone(index: number)
@@ -639,7 +654,8 @@ function Hud.zone(index: number)
 	local f = Ui.pic(popsTop, "plank", UDim2.new(), UDim2.fromOffset(Ui.wide(name, 46) + 110, 84), C.timber, V2(0.5, 0))
 	sign = f
 	Ui.text(f, name, UDim2.new(), UDim2.new(1, 0, 1, -6), 46, { color = Ui.CREAM })
-	task.spawn(hang, f, 96, 1.7)
+	local rest = Hud.under(96)
+	task.spawn(hang, f, rest, 1.7, rest == 96)
 end
 
 function Hud.flash(hex: string)
@@ -662,6 +678,13 @@ local prize: ImageLabel? = nil -- доска награды, пока висит
 -- news: новость не сбивает ответ на нажатие, а ждёт, пока он уйдёт. Из нескольких остаётся последняя.
 local toast: ImageLabel? = nil
 local later: string? = nil
+-- Место сообщения: под доской награды, если она висит.
+local function spot(f: ImageLabel): UDim2
+	local y = taken()
+	y += if prize and prize.Parent then 76 elseif y > 0 then 0 else 20
+	f:SetAttribute("Low", y + 38)
+	return UDim2.new(0.5, 0, 0, y)
+end
 function Hud.toast(text: string, news: boolean?)
 	if toast and news then
 		later = text
@@ -670,8 +693,9 @@ function Hud.toast(text: string, news: boolean?)
 	if toast then
 		toast:Destroy()
 	end
-	local f = Ui.pic(pops, "slot", UDim2.new(0.5, 0, 0, if prize and prize.Parent then 76 else 20), UDim2.fromOffset(Ui.wide(text, 22) + 40, 38), C.timber, V2(0.5, 0))
+	local f = Ui.pic(pops, "slot", UDim2.new(), UDim2.fromOffset(Ui.wide(text, 22) + 40, 38), C.timber, V2(0.5, 0))
 	toast = f
+	f.Position = spot(f)
 	Ui.text(f, text, UDim2.new(), UDim2.fromScale(1, 1), 22, { color = Ui.CREAM })
 	Ui.tween(Ui.scale(f, if Env.test then 1 else 0.7), 0.18, { Scale = 1 })
 	task.delay(3, function()
@@ -710,7 +734,14 @@ function Hud.prize(title: string, item: string, text: string)
 		if not Env.test then
 			Sound.play("win")
 		end
-		hang(f, 2, if #prizes > 0 then 0.9 else 2.3)
+		local rest = taken() + 2
+		f:SetAttribute("Low", rest + 72)
+		-- Сообщение пришло раньше доски: уступает ей место.
+		local note = toast
+		if note then
+			Ui.tween(note, 0.2, { Position = spot(note) })
+		end
+		hang(f, rest, if #prizes > 0 then 0.9 else 2.3, rest == 2)
 	end
 	prizing = false
 end
