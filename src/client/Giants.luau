@@ -29,13 +29,18 @@ export type Look = {
 	poses: { [string]: Pose },
 	main: { Key }, hit: { Key }, miss: { Key }, pass: { Key }, -- до удара и сам удар; задел; увернулись; встреча не состоялась
 	soft: { [string]: { number } }, -- мягкое: частота, затухание, насколько отстаёт от рывков тела
-	feet: { { string } }, -- лапы: плечо, локоть, кисть
+	feet: { { string } }, -- лапы: плечо, локоть, кисть и, если лап больше двух, имя своего PlantL
 	gaze: { neck: string, head: string, eyes: { string }, lids: { string }, up: number }?,
 	reach: number, -- сколько studs от Root до края тела в миг удара, 0: место удара от саней не зависит
 	cues: { { at: number, act: (Giant) -> () } },
 	build: ((Giant) -> ())?,
 	frame: ((Giant, number) -> ())?,
 	mark: ((Giant, Strike.Live) -> ())?, -- своя метка вместо общей
+	place: ((number) -> number)?, -- вместо d, если место зависит от скорости саней
+	turn: number?, -- когда начинается hit или miss, секунды от удара (обычно 0,45)
+	sole: number?, -- какая доля высоты кисти остаётся под стоящей лапой (обычно 0,62: ласт сплющен)
+	gone: ((Giant) -> boolean)?, -- когда его пора убрать, если не сразу за местом удара
+	camera: ((Giant, any, any) -> ())?, -- поправка камеры сверх общей: место и взгляд
 }
 export type Giant = {
 	look: Look, spot: Strike.Spot, rig: Rig.Rig, zone: Zones.Zone, folder: Folder,
@@ -45,6 +50,7 @@ export type Giant = {
 	fixed: { [string]: CFrame }, -- кости, которые стоят в мире сами по себе (сугроб, волна)
 	root: CFrame, home: CFrame, was: Vector3, speed: Vector3, jerk: Vector3, yaw: number, pitch: number, blink: number,
 	edge: number, foot: { [number]: Vector3 }, dust: { [string]: { any } }, sled: Vector3, data: { [string]: any },
+	at: { d: number, x: number, v: number }, -- сани: место, вбок, скорость
 }
 
 local Giants = {}
@@ -86,11 +92,15 @@ local function put(list: { number }, i: number, v: { number }, flip: boolean)
 	end
 end
 
-local function spawn(spot: Strike.Spot): Giant?
+local function spawn(spot: Strike.Spot, v: number): Giant?
 	local zone = Zones.list[spot.zone]
 	local look = lookOf(zone.id)
 	if not look or not Rig.exists(look.id) then
 		return nil
+	end
+	if look.place then
+		look = table.clone(look)
+		look.d = (look.place :: (number) -> number)(v)
 	end
 	local rig = Rig.new(look.id, nil, nil, "normal", look.id)
 	Rig.resize(rig, look.height / rig.height)
@@ -99,6 +109,11 @@ local function spawn(spot: Strike.Spot): Giant?
 	local names, slot = { "Root", "Gaze", "PlantL", "PlantR" }, {} :: { [string]: number }
 	for _, node in rig.nodes do
 		table.insert(names, node.name)
+	end
+	for _, foot in look.feet do
+		if foot[4] and not table.find(names, foot[4]) then
+			table.insert(names, foot[4])
+		end
 	end
 	for i, name in names do
 		slot[name] = (i - 1) * 6
@@ -127,6 +142,7 @@ local function spawn(spot: Strike.Spot): Giant?
 		fixed = {}, root = CFrame.identity, home = Path.frame(spot.d + look.d, look.x, -2.4) * CFrame.Angles(0, (90 + look.yaw) * RAD, 0),
 		was = Vector3.zero, speed = Vector3.zero, jerk = Vector3.zero, yaw = 0, pitch = 0, blink = 1,
 		edge = 0, foot = {}, dust = {}, sled = Vector3.zero, data = {},
+		at = { d = 0, x = 0, v = v },
 	}
 	if look.build then
 		look.build(g)
@@ -250,7 +266,7 @@ local function plant(g: Giant, k: number, names: { string }, w: number)
 	if not spot then
 		local at = c.world.Position
 		local x = Path.frame(g.spot.d + g.look.d):PointToObjectSpace(at).X
-		spot = Vector3.new(at.X, Path.frame(g.spot.d + g.look.d).Y + Giants.floor(x) + (c.home :: Vector3).Y * 0.62, at.Z)
+		spot = Vector3.new(at.X, Path.frame(g.spot.d + g.look.d).Y + Giants.floor(x) + (c.home :: Vector3).Y * (g.look.sole or 0.62), at.Z)
 		g.foot[k] = spot
 	end
 	local want = c.world.Position:Lerp(spot, w)
@@ -320,7 +336,7 @@ local function apply(g: Giant, dt: number)
 		node.world = base * node.offset * node.rot
 	end
 	for k, names in g.look.feet do
-		plant(g, k, names, now[slot[if string.find(names[1], "L%d*$") then "PlantL" else "PlantR"] + 1])
+		plant(g, k, names, now[slot[names[4] or (if string.find(names[1], "L%d*$") then "PlantL" else "PlantR")] + 1])
 	end
 	rig:place(g.root)
 end
@@ -410,6 +426,8 @@ local function blowMark(zone: Zones.Zone, live: Strike.Live, blow: Strike.Blow)
 		end
 	end
 end
+
+Giants.bar, Giants.colors, Giants.blowMark = bar, colors, blowMark
 
 -- Стрелки рядом с упряжкой: куда уходить. Волну показывают стрелки вперёд по всей дороге, ветер стрелки против него. Кто уже в стороне, их не видит.
 local GAP = 24
@@ -506,7 +524,7 @@ function Giants.update(dt: number, s: Sim.State)
 				break
 			elseif spot.id > last and spot.d > s.d + 60 and (not s.stop or spot.d < s.stop) then
 				last = spot.id
-				g = spawn(spot)
+				g = spawn(spot, math.max(s.v, s.stats.cruise * 0.9))
 				now = g
 				break
 			end
@@ -535,12 +553,13 @@ function Giants.update(dt: number, s: Sim.State)
 	g.struck = g.struck or live ~= nil
 	local look = g.look
 	g.sled = Path.frame(s.d + 6, s.x, 4 + s.y).Position
+	g.at.d, g.at.x, g.at.v = s.d, s.x, v
 	-- Край удара: рядом с санями, а не на них. Задетых сносит снегом, зверь в упряжку не падает.
 	local first = live and live.blows[1]
 	if first and look.reach > 0 and g.t < 0 then
 		g.edge = math.max(first.x - first.r, s.x + 8)
 	end
-	if g.track == "main" and g.t > 0.45 then
+	if g.track == "main" and g.t > (look.turn or 0.45) then
 		switch(g, if g.hit then "hit" else "miss")
 	end
 	sample(g)
@@ -593,7 +612,7 @@ function Giants.update(dt: number, s: Sim.State)
 		arrows(g.zone, live, s)
 	end
 	wipe()
-	if s.d > g.spot.d + PAST then
+	if if look.gone and g.track ~= "pass" then look.gone(g) else s.d > g.spot.d + PAST then
 		finish()
 	end
 end
@@ -624,6 +643,9 @@ function Giants.camera(d: number, pos: any, look: any): number
 	if g.struck and g.look.reach > 0 and far < 60 then
 		local near = 1 - math.clamp((far - 35) / 25, 0, 1)
 		pos.x += (math.min(pos.x, g.edge - 11) - pos.x) * near * math.clamp((g.t + 0.4) / 0.4, 0, 1)
+	end
+	if g.look.camera then
+		g.look.camera(g, pos, look)
 	end
 	return 4 * k
 end
