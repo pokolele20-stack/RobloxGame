@@ -16,6 +16,7 @@ local MODELS = 186 -- сколько файлов в assets/rbxm: доля, по
 local PATIENCE = 15 -- столько ждём остальное, когда нужное для начала уже есть
 local LIMIT = 45 -- дальше не держим, даже если файл так и не скачался
 local WORKERS = 16
+local STUCK = 20 -- один зависший файл не держит очередь дольше: остальное грузим дальше, он дойдёт сам
 
 -- Что нужно для фильма и первой погони, по порядку.
 local FIRST = { "yeti_king", "cave", "egg_snow", "nest", "start_gate", "sled_husky", "inferno_dragon", "astral_leviathan", "spirit_stag", "storm_wolf",
@@ -165,7 +166,7 @@ function Loading.paint(t: number, k: number, view: Vector2)
 	parts.eye.Visible, parts.lid.Visible = open > 0, open == 0
 	for i, name in { "z1", "z2", "z3" } do
 		local u = (t * 0.32 + i / 3) % 1
-		parts[name].Position = at(150 + u * 90 + 10 * math.sin(u * 9), -96 - u * 150)
+		parts[name].Position = at(190 + u * 190, -96 - u * 44 + 8 * math.sin(u * 9)) -- в сторону: выше висит вывеска и отрезала бы буквы
 		parts[name].TextTransparency = 1 - math.sin(u * math.pi) * 0.9 * (1 - open)
 	end
 end
@@ -186,7 +187,14 @@ local function fetch(list: { Instance }, key: string)
 		task.spawn(function()
 			while next < #list do
 				next += 1
-				pcall(ContentProvider.PreloadAsync, ContentProvider, { list[next] })
+				local item, since, came = list[next], os.clock(), false
+				task.spawn(function()
+					pcall(ContentProvider.PreloadAsync, ContentProvider, { item })
+					came = true
+				end)
+				while not came and os.clock() - since < STUCK do
+					task.wait()
+				end
 				done += 1;
 				(share :: any)[key] = done / #list
 			end
@@ -260,10 +268,8 @@ function Loading.open()
 			link:Disconnect()
 			return
 		end
-		local real = 0.25 * share.come + 0.5 * share.first + 0.25 * share.rest
-		if parts.done then
-			real = 1
-		end
+		-- Последние проценты за постройкой лагеря: сто и открытый глаз только тогда, когда правда пора.
+		local real = if parts.done then 1 else 0.24 * share.come + 0.48 * share.first + 0.24 * share.rest
 		shown += (real - shown) * (1 - math.exp(-dt * (if parts.done then 14 else 7)))
 		if real - shown < 0.003 then
 			shown = real
