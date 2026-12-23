@@ -1336,6 +1336,24 @@ local function camp()
 		check(name, till(function() return not playing() and not Hud.training and belt("go") and not Server.busy(player) end, 5), screenNow())
 		check(name .. ": стоит рядом с дорожкой", not on())
 	end
+	-- Бег: конец круга переходит в начало без скачка, и нигде в круге нет шага больше втрое против среднего.
+	local run, most, sum = C.mod("Double").run, 0, 0
+	local function apart(a, b)
+		local far = 0
+		for k, v in a do
+			if type(v) == "table" then
+				for i in v do far = math.max(far, math.abs(v[i] - b[k][i])) end
+			else
+				far = math.max(far, math.abs(v - b[k]))
+			end
+		end
+		return far
+	end
+	for i = 1, 60 do
+		local step = apart(run((i - 1) / 60), run(i / 60))
+		most, sum = math.max(most, step), sum + step
+	end
+	check("бег: на повторе нет скачка", apart(run(0), run(1)) < 1e-6 and apart(run(59 / 60), run(61 / 60)) < 2 * most and most < 3 * sum / 60, `{most} {sum / 60}`)
 	-- Клавиши, подсказки, счёт сервера.
 	data.Settings.l_mill = nil
 	sync()
@@ -1378,7 +1396,8 @@ local function camp()
 		check("игра: подсказка про прыжок пройдена и больше не покажется", data.Settings.l_mill == true)
 		check("игра: сервер насчитал то же", till(function() return #d.queue == 0 and d.sure > 0 end, 3) and data.Speed - before > 0.5 * d.sure * P.rate(player, data), `{data.Speed - before} {d.sure} {d.lost}`)
 		over("игра: кнопка «Стоп»", function() press(find(L.t("stop"), C.gui.Mill)) end)
-		check("игра: сказано, сколько получено", shows(L.t("mill_got", L.num(d.play.gain * P.rate(player, data))), "Pops"), screenNow())
+		local got = L.num(d.play.gain * P.rate(player, data))
+		check("игра: сказано, сколько получено", till(function() return shows(L.t("mill_got", got), "Pops") end, 1), `{got} {screenNow()}`)
 	end
 	begin("игра на дорожке: кнопка", function() press(belt("play")) end)
 	over("игра: клавиша назад", function() key(Enum.KeyCode.Backspace) end)
@@ -2194,8 +2213,11 @@ local function runs()
 	tap("итог: лечение куплено сразу", cure(), function() return data.Tread == 2 end)
 	check("итог: второй раз не купить", till(function() return not cure() and shows(L.t("why_done"), "Over") end), screenNow())
 	tap("итог: в лагерь", find(L.t("camp"), C.gui.Over), function() return not sheet() and go() end)
-	-- Окно покупки не открылось (у Roblox уже висело другое): из сцены поимки есть выход.
-	ride("в путь", go())
+	-- Окно покупки не открылось (у Roblox уже висело другое): из сцены поимки есть выход. Заезд начат прямо с дорожки.
+	Hud.goMill()
+	till(function() return find(L.t("play"), C.gui.Camp) end)
+	task.wait(0.5)
+	ride("заезд с дорожки", go())
 	tap("вырваться, покупка молчит", catch(), function() return dialog end)
 	dialog = nil
 	tap("вырваться ещё раз", find(L.t("escape"), C.gui.Over), function() return dialog end)

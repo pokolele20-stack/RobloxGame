@@ -85,7 +85,7 @@ function Advice.all(data: any): { Stat }
 	})
 	local learner = if pupil then data.pets[pupil] else nil
 	table.insert(out, {
-		id = "drill", pic = "treat", name = L.t("st_drill_n"), what = if learner then L.t("st_drill") else L.t("drill_tired"), now = if learner then L.name(PetData.pets[learner.s]) else L.t("st_drill_no"),
+		id = "drill", pic = "treat", name = L.t("st_drill_n"), what = if learner then L.t("st_drill") else L.t("drill_tired"), now = if learner then L.t("age", PetData.level(learner.x or 0)) else L.t("st_drill_no"),
 		can = pupil ~= nil, train = pupil, window = "pets", verb = L.t(if pupil then "train" else "m_pets"),
 	})
 	local kind, most = "", 0
@@ -95,7 +95,7 @@ function Advice.all(data: any): { Stat }
 		end
 	end
 	table.insert(out, {
-		id = "fuse", pic = if kind ~= "" then kind else "nest", name = L.t("g_fuse"), what = L.t("st_fuse"), now = L.t("of", math.min(most, Balance.FUSE_COUNT), Balance.FUSE_COUNT), can = most >= Balance.FUSE_COUNT, window = "pets", verb = L.t(if most >= Balance.FUSE_COUNT then "fuse" else "m_pets"),
+		id = "fuse", pic = if kind ~= "" then kind else "nest", name = L.t("fuse"), what = L.t("st_fuse"), now = L.t("of", math.min(most, Balance.FUSE_COUNT), Balance.FUSE_COUNT), can = most >= Balance.FUSE_COUNT, window = "pets", verb = L.t(if most >= Balance.FUSE_COUNT then "fuse" else "m_pets"),
 	})
 	local need = Balance.rebirthNeed(data.rebirths)
 	table.insert(out, {
