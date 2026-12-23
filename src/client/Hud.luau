@@ -869,7 +869,11 @@ local function hang(f: GuiObject, rest: UDim2, away: UDim2, hold: number)
 		return
 	end
 	Ui.tween(f, 0.4, { Position = rest })
-	task.wait(hold)
+	-- За сценой вылупления карточку не видно: её время там не идёт.
+	while hold > 0 do
+		local dt = task.wait()
+		hold -= if (Env.gui :: any).Pops.Enabled then dt else 0
+	end
 	Ui.tween(f, 0.3, { Position = away }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
 	task.wait(0.32)
 	f:Destroy()

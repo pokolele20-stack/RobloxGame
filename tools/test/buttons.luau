@@ -1333,7 +1333,7 @@ local function nests()
 	local purse = money()
 	tap("открыть яйцо", win(L.t("hatch")), function() return sent("Nest.Open", from) end)
 	hatched("первое яйцо")
-	check("шаг пути пройден: награда на доске и на счету", till(function() return shows(L.t("step_done"), "Pops") and money() > purse and shows("+" .. L.num(money() - purse), "Pops") end, 4), `{purse} -> {money()}: {Http:JSONEncode(hidden)} {words(C.gui.Pops)} {World.indoors} {C.gui.Pops.Enabled}`)
+	check("шаг пути пройден: награда на доске и на счету", till(function() return shows(L.t("step_done"), "Pops") and money() > purse and shows("+" .. L.num(money() - purse), "Pops") end, 4), `{purse} -> {money()}: {Http:JSONEncode(hidden)} {words(C.gui.Pops)} {C.mod("World").indoors} {C.gui.Pops.Enabled}`)
 	check("зверь появился в данных", data.Hatched == n + 1 and P.petCount(data) == count + 1)
 	check("после сцены открыто то же окно", title() == L.t("nests"), title())
 	-- Два готовых: двойное нажатие открывает одно, второе остаётся.
@@ -2294,7 +2294,8 @@ local function admin()
 	check("объявление не ложится на окно", not shows("Snow party at the gate", "Pops"))
 	press(cross())
 	check("админ: объявление видно, когда окно закрыли", till(function() return shows("Snow party at the gate", "Pops") end, 4), screenNow())
-	press(till(function() return C.gui.Admin:FindFirstChild("AdminButton", true) end))
+	task.wait(0.4) -- прежнее окно ещё уезжает
+	tap("админ: снова кнопка в углу", till(function() return C.gui.Admin:FindFirstChild("AdminButton", true) end), function() return title() == L.t("admin") end)
 	-- Фильм для админа: идёт до конца или до пропуска, потом снова лагерь, заезд не начался.
 	local rode = #asked
 	tap("админ: показать фильм", till(function() return win(L.t("admin_film")) end), function() return Film.active and not Hud.home() end)
