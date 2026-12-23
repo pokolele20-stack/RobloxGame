@@ -431,9 +431,9 @@ local function draw(s: Side, dt: number, state: Sim.State, d: number, x: number,
 		party:setFire(rushing and s.gone < 0)
 		party.cower *= math.exp(-dt * 9)
 		s.mood = if v < 4 then "idle" elseif state.slow > 0.45 then "trip" elseif state.lead < 42 and s.gone < 0 then "panic" else "run"
-		-- Чужая упряжка вдали считает позы реже: разницы не видно.
+		-- Чужая упряжка считает позы через кадр, вдали ещё реже: сдвигается она всё равно каждый кадр.
 		s.bones += dt
-		local every = if s.i == 1 or far < 70 then 0 elseif far < 160 then 0.03 else 0.06
+		local every = if s.i == 1 then 0 elseif far < 80 then 0.024 else 0.05
 		local due = s.bones >= every
 		local clock0 = state.t
 		if s.i == 2 and s.gone < 0 then

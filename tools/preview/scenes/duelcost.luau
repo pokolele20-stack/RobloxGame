@@ -6,6 +6,8 @@ env.view = Vector2.new(844, 390)
 --DUO
 mod("Fx").smash = function() end -- осколки гаснут по настоящим часам, а кадры здесь идут быстрее
 local out = {}
+-- Из чего состоит кадр: по имени модели, крупное сверху.
+local kinds = {}
 local function count()
 	local cam = WS.CurrentCamera
 	local all, seen, casts, clear = 0, 0, 0, 0
@@ -14,6 +16,7 @@ local function count()
 		all += 1
 		local q, r = cam.CFrame:PointToObjectSpace(p.Position), p.Size.Magnitude / 2
 		if q.Z < r and -q.Z < 1300 + r and math.abs(q.X) < -q.Z * tx + r * 1.5 and math.abs(q.Y) < -q.Z * ty + r * 1.5 then
+			local up = p:FindFirstAncestorWhichIsA("Model") local key = if up then string.gsub(up.Name, "%d+$", "") else p.Name kinds[key] = (kinds[key] or 0) + 1
 			seen += 1 if p.CastShadow then casts += 1 end if p.Transparency > 0.02 then clear += 1 end
 		end
 	end end
@@ -22,6 +25,7 @@ end
 local function measure(name, step)
 	local rows, sum, n = {}, 0, 0
 	local mean, times = { 0, 0, 0, 0 }, 0
+	kinds = {}
 	for i = 1, 25 * 60 do
 		local a = os.clock() step(1 / 60) rows[i] = (os.clock() - a) * 1000 sum += rows[i] n = i
 		if i % 150 == 0 then times += 1 for k, x in count() do mean[k] += x end end
@@ -30,6 +34,8 @@ local function measure(name, step)
 	table.sort(rows)
 	for k in mean do mean[k] = math.floor(mean[k] / times + 0.5) end
 	table.insert(out, string.format("%s | кадр средн %.2f p95 %.2f макс %.1f мс | деталей %d, в кадре %d, с тенью %d, прозрачных %d", name, sum / n, rows[math.ceil(n * 0.95)], rows[n], mean[1], mean[2], mean[3], mean[4]))
+	local top = {} for k, v in kinds do table.insert(top, { k, math.floor(v / times + 0.5) }) end table.sort(top, function(x, y) return x[2] > y[2] end)
+	local text = {} for i = 1, math.min(#top, 34) do text[i] = top[i][1] .. " " .. top[i][2] end table.insert(out, table.concat(text, ", "))
 	return { sum / n, rows[math.ceil(n * 0.95)], table.unpack(mean) }
 end
 -- Обычный заезд: сервер отдаёт числа гонки, хранитель держится там же.

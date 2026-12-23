@@ -90,7 +90,7 @@ function DE.start(sides: { { who: Model?, team: { Party.Member } } }, world: num
 		local start = CFrame.new(flank * 5, 0, -10)
 		table.insert(stars, { rider = DuelRider.new(side.who), from = mid * start, to = mid * CFrame.new(spot), win = win, at = if win then 0.45 else 0.75 })
 		-- Звери встают дугой со своей стороны, крупные дальше.
-		local along = 13.5
+		local along = 12.5
 		for k = 1, math.min(3, #side.team) do
 			local pet = side.team[k]
 			local reach = Party.reach(pet, 5.6, 0.7)
@@ -204,7 +204,7 @@ function DE.update(dt: number)
 	local view = Env.view()
 	local a = -0.3 + 0.34 * ease(clock / 7) + 0.05 * math.sin(clock * 0.35)
 	local back = 27 + 10 * (1 - ease(clock / 1.7)) + 5 * ease((clock - 1.7) / 1.1)
-	local shift = -10.5 * ease((clock - 1.7) / 1.1) * math.clamp(view.X / view.Y / 1.7, 0.8, 1.25)
+	local shift = -8.5 * ease((clock - 1.7) / 1.1) * math.clamp(view.X / view.Y / 1.7, 0.8, 1.25)
 	local eye = mid * CFrame.Angles(0, a, 0) * Vector3.new(0, 7.5, -back)
 	local at = CFrame.lookAt(eye, (mid * CFrame.new(0, 7.8, 0)).Position)
 	local cam = Env.camera()

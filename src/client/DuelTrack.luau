@@ -26,11 +26,12 @@ local BUDGET = 0.002
 local small = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 
 type Prop = { model: Model, d: number, x: number, wall: boolean }
-type Chunk = { folder: Folder, items: { any }, props: { Prop }, lent: { any }, index: number, job: thread? }
+type Chunk = { folder: Folder, items: { any }, props: { Prop }, lent: { any }, index: number, job: thread?, hold: boolean? }
 type Lane = { side: number, zone: Zones.Zone, x: number, fore: number, chunks: { [number]: Chunk }, views: { [number]: any }, outer: { number }, plain: boolean }
 local lanes: { Lane } = {}
 local seed = 0
 local deadline = math.huge
+local NEAR = 2 -- чужие препятствия ставятся за столько кусков: дальше их всё равно не разглядеть
 
 -- Всё, что ставится через Path.frame, ложится на эту дорожку. Без номера: обычные координаты трассы.
 function DT.on(side: number?)
@@ -66,34 +67,42 @@ local function build(lane: Lane, chunk: Chunk)
 		end
 		return part, new
 	end
-	for i = 0, CHUNK / SEG - 1 do
+	-- Чужая дорожка складывается из плит вдвое длиннее: рядом две дороги, а деталей почти как у одной. У провала плиты обычные, по его краям.
+	local long1 = if lane.side == 2 and not pit then SEG * 2 else SEG
+	for i = 0, CHUNK / long1 - 1 do
 		breathe()
-		local a = from + i * SEG
-		local mid, even = a + SEG / 2, i % 2 == 0
+		local a = from + i * long1
+		local mid, even = a + long1 / 2, i % 2 == 0
 		local dip = if even then 0 else -0.05
-		local at, long = Path.frame(mid), reach(a, a + SEG, 0)
+		local at, long = Path.frame(mid), reach(a, a + long1, 0)
 		if not (pit and mid > pit[1] and mid < pit[2]) then
 			local color = if even then z.ground else z.ground:Lerp(Color3.new(0, 0, 0), 0.055)
 			local road, new = slab("road", Vector3.new(HALF * 2 + 2, 5, long + 1.4), at * CFrame.new(0, -2.5 + dip, 0), color)
 			TrackView.tint(road, new, color)
 			for k = -1, 1, 2 do
 				slab("curb", Vector3.new(3.4, 4.4, long + 1.2), at * CFrame.new(k * (HALF + 2.2 - dip), -0.8 + dip, 0), if even then z.edge else Color3.new(1, 1, 1))
-				if lane.side == 1 or even then -- по штрихам видно свою скорость, соперника хватает и редких
+				if lane.side == 1 then -- по штрихам видно свою скорость
 					slab("dash", Vector3.new(0.9, 0.2, 9), at * CFrame.new(k * HALF / 3, 0, 0), z.ground:Lerp(z.edge, 0.35)).CastShadow = false
 				end
 			end
 		end
+	end
+	-- Земля за обочиной и под валом посередине.
+	for i = 0, CHUNK / SEG / 2 - 1 do
+		local a = from + i * SEG * 2
+		local even = i % 2 == 0
+		local at, long, color = Path.frame(a + SEG, 0, if even then -5.4 else -5.45), reach(a, a + SEG * 2, 0), if even then z.side else z.side:Lerp(z.ground, 0.12)
 		for _, k in lane.outer do
-			slab("land", Vector3.new(150, 6, long + 4), at * CFrame.new(k * (HALF + 78), -5.4 + dip, 0), if even then z.side else z.side:Lerp(z.ground, 0.12)).CastShadow = false
+			slab("land", Vector3.new(150, 6, long + 6), at * CFrame.new(k * (HALF + 78), 0, 0), color).CastShadow = false
 		end
-		-- Земля под валом посередине.
 		if #lane.outer == 1 then
-			slab("mid", Vector3.new((DT.GAP - HALF * 2) / 2 + 0.2, 6, long + 1.6), at * CFrame.new(-lane.outer[1] * (HALF + (DT.GAP - HALF * 2) / 4), -5.4 + dip, 0), if even then z.side else z.side:Lerp(z.ground, 0.12)).CastShadow = false
+			slab("mid", Vector3.new((DT.GAP - HALF * 2) / 2 + 0.2, 6, long + 1.6), at * CFrame.new(-lane.outer[1] * (HALF + (DT.GAP - HALF * 2) / 4), 0, 0), color).CastShadow = false
 		end
 	end
 	for _, k in lane.outer do
 		slab("far", Vector3.new(1100, 4, CHUNK + 260), Path.frame(from + CHUNK / 2, k * (HALF + 670), -4.55), z.side:Lerp(z.ground, 0.06)).CastShadow = false
 	end
+	local rare = lane.side == 2 -- у соперника украшений и теней меньше: он дальше от глаз
 	-- Вал: снаружи свой, посередине у каждого мира своя половина, лицом к своей дорожке.
 	for i = 0, CHUNK / SEG - 1 do
 		breathe()
@@ -102,30 +111,31 @@ local function build(lane: Lane, chunk: Chunk)
 			local outer = table.find(lane.outer, k) ~= nil
 			local x = k * (HALF + (if outer then 9.5 else (DT.GAP - HALF * 2) / 4 + 1.2))
 			local a, b = Path.frame(d, x, -2.4).Position, Path.frame(d + SEG, x, -2.4).Position
-			local wall = TrackView.decor(chunk, z.id .. (if rand() < 0.5 then "_side" else "_side2"), nil, CFrame.lookAt((a + b) / 2, b) * CFrame.Angles(0, if k < 0 then 0 else math.pi, 0), ((b - a).Magnitude + 0.6) / 20.6, not small)
+			local wall = TrackView.decor(chunk, z.id .. (if rand() < 0.5 then "_side" else "_side2"), nil, CFrame.lookAt((a + b) / 2, b) * CFrame.Angles(0, if k < 0 then 0 else math.pi, 0), ((b - a).Magnitude + 0.6) / 20.6, not small and not rare)
 			if outer then
 				table.insert(chunk.props, { model = wall, d = d + SEG / 2, x = x, wall = true })
 			end
 		end
 	end
 	-- Декор только снаружи: крупное у дороги и вдвое больше вдали, мелочь, гряда на горизонте.
+	local trees = if rare then 5 else 8
 	local KINDS = { "a", "b", "a", "c", "b" }
 	local function kind(): string
 		return z.id .. "_" .. KINDS[1 + math.floor(rand() * #KINDS)]
 	end
 	for _, k in lane.outer do
-		for i = 1, 8 do
+		for i = 1, trees do
 			breathe()
 			local far = i % 3 == 0
-			local id, d, x = kind(), from + (i - rand()) * CHUNK / 8, k * (HALF + (if far then 66 + rand() * 50 else 20 + rand() * 26))
-			table.insert(chunk.props, { model = TrackView.decor(chunk, id, Rig.tall(id) * (if far then 1.9 else 1) * (0.8 + rand() * 0.45), Path.frame(d, x, -2.6) * CFrame.Angles(0, rand() * 6.28, 0), nil, not (small and far)), d = d, x = x, wall = false })
+			local id, d, x = kind(), from + (i - rand()) * CHUNK / trees, k * (HALF + (if far then 66 + rand() * 50 else 20 + rand() * 26))
+			table.insert(chunk.props, { model = TrackView.decor(chunk, id, Rig.tall(id) * (if far then 1.9 else 1) * (0.8 + rand() * 0.45), Path.frame(d, x, -2.6) * CFrame.Angles(0, rand() * 6.28, 0), nil, not (far and (small or rare))), d = d, x = x, wall = false })
 		end
-		for _ = 1, 5 do
+		for _ = 1, if rare then 2 else 5 do
 			breathe()
 			local id, d, x = z.id .. (if rand() < 0.5 then "_bit1" else "_bit2"), from + rand() * CHUNK, k * (HALF + 15 + rand() * 40)
-			table.insert(chunk.props, { model = TrackView.decor(chunk, id, Rig.tall(id) * (0.8 + rand() * 0.7), Path.frame(d, x, -2.5) * CFrame.Angles(0, rand() * 6.28, 0), nil, not small), d = d, x = x, wall = false })
+			table.insert(chunk.props, { model = TrackView.decor(chunk, id, Rig.tall(id) * (0.8 + rand() * 0.7), Path.frame(d, x, -2.5) * CFrame.Angles(0, rand() * 6.28, 0), nil, not small and not rare), d = d, x = x, wall = false })
 		end
-		for i = 1, 3 do
+		for i = 1, if rare then 2 else 3 do
 			breathe()
 			local peak = z.id == "snow" and i < 3
 			local id = if peak then (if rand() < 0.5 then "mount_a" else "mount_b") else kind()
@@ -136,8 +146,12 @@ local function build(lane: Lane, chunk: Chunk)
 			Alive.add(Rig.static(z.id .. "_big", nil, Path.frame(from + 100, x, -8) * CFrame.Angles(0, k * -0.5, 0), nil, chunk.folder), from + 100 + Path.fore, x + Path.lane)
 		end
 	end
+	if rare and chunk.index > NEAR then
+		chunk.hold = true
+		coroutine.yield()
+	end
 	for _, item in items do
-		if item.kind == "coin" and lane.side == 2 then
+		if item.kind == "coin" and rare then
 			continue -- его монеты нужны только ему
 		end
 		breathe()
@@ -349,7 +363,10 @@ local function moving(lane: Lane, d: number, t: number, dt: number, eye: number)
 			begin(lane, i)
 		end
 		local chunk = lane.chunks[i]
-		if chunk.job then
+		if chunk.hold and (i <= here + NEAR or math.abs(eye - d) < 1) then -- смотрю его гонку: препятствия нужны все
+			chunk.hold = nil
+		end
+		if chunk.job and not chunk.hold then
 			work(lane, chunk, i <= here + 1)
 			if i > here + 1 then
 				break
