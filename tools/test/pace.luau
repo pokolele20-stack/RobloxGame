@@ -111,7 +111,7 @@ local function simulate(skill, hours, label)
 		runTime += s.t
 		shut[s.home] = (shut[s.home] or 0) + (if s.done then 1 else 0)
 		from[s.home], long[s.home], short[s.home] = (from[s.home] or 0) + 1, (long[s.home] or 0) + s.t, math.min(short[s.home] or 999, s.t)
-		if VERBOSE and from[s.home] <= 3 then print(string.format("  %-8s   заезд %d из мира %s: %.0f с, %.0f м%s", label, runs, Zones.list[s.home].id, s.t, s.d - s.from, if s.done then ", ворота" else "")) end
+		if VERBOSE and from[s.home] <= 3 then print(string.format("  %-8s   заезд %d из мира %s: %.0f с, %.0f м%s", label, runs, Zones.list[s.home].id, s.t, s.d - s.from, (if s.done then ", ворота" else "") .. string.format(", крейсер %.0f", stats.cruise))) end
 		best = math.max(best, s.d)
 		t += s.t + 22 -- 22 с на базе между заездами
 		speed += rate * (s.t * Balance.RUN_TRAIN + 22)

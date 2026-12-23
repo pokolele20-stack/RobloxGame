@@ -430,7 +430,7 @@ end
 -- Осколки: летят, бьются о дорогу, скользят и гаснут. holder уничтожается вместе с последним куском.
 -- thin: самая тонкая ось куска, на неё он ложится, flat: половина толщины по ней.
 -- dim: насколько растаял у камеры, pin: на чём висит обрывок верёвки.
-type Loose = { parts: { BasePart }, rel: { CFrame }, at: CFrame, v: Vector3, w: Vector3, r: number, thin: Vector3, flat: number, age: number, life: number, holder: Instance, dim: number, pin: Vector3? }
+type Loose = { parts: { BasePart }, rel: { CFrame }, at: CFrame, v: Vector3, w: Vector3, r: number, thin: Vector3, flat: number, age: number, life: number, holder: Instance, dim: number, pin: Vector3?, chip: string? }
 local loose: { Loose } = {}
 -- Далеко за спиной камеры: хранитель крушит всё подряд, но этого никто не видит.
 local function behind(p: Vector3): boolean
@@ -451,6 +451,10 @@ local function floorAt(p: Vector3): number
 	local cx, cy = Track.curve(Path.START_Z - p.Z)
 	return if math.abs(p.X - cx) < HALF + 4 then cy else cy - 2.4
 end
+
+-- Осколки мира не создаются на каждый удар: отлетевший уходит под землю и ждёт следующего.
+local idle: { [string]: { BasePart } } = {}
+local BURIED = CFrame.new(0, -4000, 0)
 
 local function fling(parts: { BasePart }, at: CFrame, v: Vector3, r: number, life: number, holder: Instance, pin: Vector3?)
 	local rel = {}
@@ -474,7 +478,12 @@ local function tumble(dt: number)
 		s.age += dt
 		local left = s.life - s.age
 		if left <= 0 then
-			s.holder:Destroy()
+			if s.chip then
+				s.parts[1].CFrame = BURIED
+				table.insert(idle[s.chip], s.parts[1])
+			else
+				s.holder:Destroy()
+			end
 			loose[i] = loose[#loose]
 			loose[#loose] = nil
 			continue
@@ -537,18 +546,24 @@ function Alive.chips(at: CFrame, forward: Vector3, count: number, long: number?)
 	for i = 1, count do
 		local chip = list[i % #list + 1]
 		local corner = chip.shape == "CornerWedge" or chip.shape == "Wedge"
-		local part: any = Instance.new(if corner then chip.shape .. "Part" else "Part")
-		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
-		part.TopSurface, part.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
-		if not corner then
-			part.Shape = (Enum.PartType :: any)[chip.shape]
+		idle[chip.shape] = idle[chip.shape] or {}
+		local part: any = table.remove(idle[chip.shape])
+		if not part then
+			part = Instance.new(if corner then chip.shape .. "Part" else "Part")
+			part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
+			part.TopSurface, part.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+			if not corner then
+				part.Shape = (Enum.PartType :: any)[chip.shape]
+			end
+			part.Parent = Rig.root
 		end
+		part.Transparency, part.LocalTransparencyModifier = 0, 0
 		local k = (0.6 + 0.9 * math.random() ^ 2) * (if long then 2 else 1)
 		part.Material = if chip.neon then Enum.Material.Neon else Enum.Material.SmoothPlastic
 		part.Size, part.Color = chip.size * k, hex(chip.color)
 		part.CFrame = at * CFrame.new(between(-3.5, 3.5), between(0, 4), between(-1, 1) * (long or 2)) * CFrame.Angles(math.random() * TAU, math.random() * TAU, 0)
-		part.Parent = Rig.root
 		fling({ part }, part.CFrame, forward * between(0.1, 0.4) + V(between(-46, 46), between(28, 78), between(-8, 8)), chip.size.Magnitude * k * 0.35, between(0.9, 1.4), part)
+		loose[#loose].chip = chip.shape
 	end
 end
 

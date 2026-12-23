@@ -88,7 +88,7 @@ end
 
 local SCENES = Runs.SCENES or { out = 2.35, catch = 2.1, border = 0.8 }
 local L, board = mod("L10n"), nil
-for _, label in gui:GetDescendants() do if label:IsA("TextLabel") and label.Size == UDim2.fromOffset(240, 42) and label.Position == UDim2.new(1, -66, 0, 0) then board = label end end
+for _, label in gui:GetDescendants() do if label:IsA("TextLabel") and label.Size == UDim2.fromOffset(240, 48) and label.Position == UDim2.new(1, -84, 0, -4) then board = label end end
 local clock = os.clock()
 for i, o in { { 30, 60, 0 }, { 60, 60, 3e3 }, { 144, 40, 3e4 }, { 24, 90, 1e6 }, { 75, 90, 1e9 }, { 240, 40, 1e8 }, { 60, 120, 1e12 }, { 30, 120, 1e14 } } do
 	local fps, secs = o[1], o[2]
@@ -117,6 +117,7 @@ for i, o in { { 30, 60, 0 }, { 60, 60, 3e3 }, { 144, 40, 3e4 }, { 24, 90, 1e6 },
 		Rig.flush()
 		rode += real
 		frames += 1
+		if frames % 200 == 0 then task.wait() end -- иначе облако обрывает долгий прогон
 		if mine.caught then
 			caught += real
 			if caught > 2.2 then
@@ -131,7 +132,7 @@ for i, o in { { 30, 60, 0 }, { 60, 60, 3e3 }, { 144, 40, 3e4 }, { 24, 90, 1e6 },
 	local parts = sent.parts
 	while not mine.caught do
 		now += 0.017 RunView.update(0.017) border()
-		if sent.parts > parts and not mine.caught then parts = math.huge for _, s in sims do s.lead, s.ghost, s.slow, s.v = 0.1, 0, 3, 20 end end
+		if sent.parts > parts and not mine.caught then parts = sent.parts for _, s in sims do s.lead, s.ghost, s.slow, s.v = 0.1, 0, 3, 20 end end
 	end
 	local shown, lag = board.Text, now - from - mine.t
 	RunView.giveUp()

@@ -12,7 +12,7 @@ GOODS = [g for g in 'SpeedX2 CoinsX2 PackLeader Vip Nests Magnet Drakkar Lucky S
 # Миры: островок из дороги, большого предмета, предмета поменьше и камня. (роль, рост, x, z, поворот)
 WORLDS = {w: [('a', 15, -3.4, 3, 20), ('b', 10, 5, 2.5, -20), ('o1', 5.2, 3.4, -4.6, 10), ('bit1', 3.2, -4.6, -5, 0)] for w in 'snow pine crystal desert candy lava shroom space'.split()}
 LOOKS = ('normal', 'ice', 'gold', 'rainbow')
-names = [f'{p}.normal' for p in pets] + eggs + list(THINGS) + sleds + GOODS + ['yeti_king.normal'] * ('yeti_king' not in pets) + [f'{p}.{k}' for k in LOOKS[1:] for p in pets] + [f'w_{w}' for w in WORLDS]
+names = [f'{p}.normal' for p in pets] + eggs + list(THINGS) + sleds + GOODS + ['yeti_king.normal'] * ('yeti_king' not in pets) + [f'{p}.{k}' for k in LOOKS[1:] for p in pets] + [f'w_{w}' for w in WORLDS] + ['s_shield', 's_nitro', 's_power']
 
 
 def render(part, of):
@@ -24,12 +24,35 @@ def render(part, of):
         if (ST / f'{n}.png').exists(): continue
         if n[:2] == 'w_':
             g[n] = lambda: (island(g, n[2:]), '#fff')[1]
+        elif n[:2] == 's_':
+            g[n] = lambda: (skill(g, n[2:]), '#fff')[1]
         elif '.' in n:
             i, look = n.split('.'); g[n] = lambda: (g['beast'](i, (0, 0, 0), 24, 8, g['IDLE'], 1.3, look=look), '#fff')[1]
         elif n not in GOODS:
             g[n] = lambda: (g['prop'](n, (0, 0, 0), -38 if n in sleds else THINGS.get(n, 14), 1, glow=1.4), '#fff')[1]
         try: g['make'](n, False)
         except Exception as e: print('НЕТ', n, repr(e)[:160], flush=True)
+
+
+def skill(g, n):
+    """Умения ступеней: щит, ускорение, сила. Объёмные плашки с фаской, повёрнуты как магнит."""
+    import numpy as np
+    A = g['rot'](0, 24, -8)
+    def plate(P, color, z=0., d=1., cut=.35, at=(0, 0)):
+        P = np.array(P, float); P = P + np.array(at); c = P.mean(0); n = len(P); E = np.roll(P, -1, 0) - P; N = np.stack([E[:, 1], -E[:, 0]], 1); N /= np.linalg.norm(N, axis=1, keepdims=True); M = N + np.roll(N, 1, 0); M /= (M * N).sum(1, keepdims=True)
+        I = P - M * cut; V = [A @ np.array((x, y, zz)) for Q, zz in ((P, z + d), (P, z + cut), (I, z)) for x, y in Q]
+        F = [(k * n + i, k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n, (k + 1) * n + i) for k in (0, 1) for i in range(n)]; g['solid'](V, F, color)
+        # Лицо треугольниками: фигуры невыпуклые.
+        import mathutils; T = mathutils.geometry.tessellate_polygon([[mathutils.Vector((x, y, 0)) for x, y in I]]); g['solid']([A @ np.array((x, y, z)) for x, y in I], [tuple(a) if np.linalg.det(np.array((I[a[1]] - I[a[0]], I[a[2]] - I[a[0]]))) < 0 else tuple(a)[::-1] for a in T], color)
+    if n == 'shield':
+        L = [(0, 5.2), (2.2, 4.3), (4.2, 4.1), (4.2, .6), (3.2, -2.2), (0, -5.2)]; H = L[::-1] + [(-x, y) for x, y in L[1:-1]]
+        plate(H, '#ffc23a', 0, 1.6, .4); plate([(x * .78, y * .78) for x, y in H], '#2f8bff', -.35, 1, .25)
+        plate([(-1.5, 3.0), (-3.0, 2.9), (-3.0, .5), (-2.2, -1.5), (0, -3.6), (0, 3.6)], '#8fd0ff', -.6, 1, .2)
+    elif n == 'nitro':
+        for i, c in enumerate(('#ff4b2b', '#ff9a1f', '#ffe04a')):
+            y = -4.4 + i * 3.1; k = 1 - .1 * i; plate([(x * k, v + y) for x, v in ((0, 1.2), (4.3, -2), (4.3, 1.2), (0, 4.6), (-4.3, 1.2), (-4.3, -2))], c, -.5 * i, 1.5, .35)
+    else:
+        plate([(1.6, 5.6), (-3.6, -.7), (-.4, -.7), (-1.9, -5.6), (3.7, 1.1), (.5, 1.1), (3.0, 5.6)], '#ffc81f', 0, 1.8, .4)
 
 
 def island(g, w):

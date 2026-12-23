@@ -37,7 +37,10 @@ local cleared = 0 -- докуда дорога уже расчищена
 local quake = 0 -- через сколько от топота упадёт следующее дерево
 local hop = Leap.new()
 local fix = Vector3.zero -- сдвиг тела, при котором лапа лежит на санях
-local from = 0
+local from, fromX = 0, 0
+local vx = 0 -- скорость поперёк дороги: зверь такого роста разгоняется вбок и тормозит, а не прыгает к цели
+local sway, swayV = 0, 0 -- на какой он стороне сейчас: от -1 до 1, между ними переходит дугой
+local wish = 0 -- сколько секунд подряд сани держатся на его стороне
 
 -- Выход: откуда прыгает относительно места приземления. back назад, y вверх (минус: из-под земли), arc высота дуги.
 local ENTER: { [string]: { back: number, y: number, arc: number, lead: number? } } = {
@@ -112,6 +115,7 @@ function Guard.spawn(index: number, big: number, lead: number?)
 	Guard.ASIDE = math.max(30, Guard.half + 9)
 	enter, landed, roar = 0, false, 0
 	Guard.x, cleared = 0, 0
+	vx, sway, swayV, wish = 0, 0, 0, 0
 	fix = Vector3.zero
 	hop = Leap.new()
 	gate = if index == 1 then START else { d = z.start, top = GATE.top, half = GATE.half }
@@ -173,12 +177,18 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	end
 	-- Отстаёт не быстрее, чем уезжают сани: назад по дороге он не скользит.
 	Guard.lead = if start then lead else math.min(Guard.lead + (lead - Guard.lead) * (1 - math.exp(-dt * 4)), Guard.lead + s.v * dt)
-	-- Сторону меняет только далеко за камерой, чтобы не пробежать перед ней.
-	if math.abs(s.x) > 6 and Guard.lead > 64 then
-		Guard.side = -math.sign(s.x)
+	-- Сторону меняет только далеко за камерой и когда сани прижали его надолго, а не от каждого поворота.
+	wish = if s.x * Guard.side > 8 and Guard.lead > 64 then wish + dt else 0
+	if wish > 1.2 then
+		Guard.side, wish = -Guard.side, 0
 	end
-	local aside = if enter < Guard.ENTER then 0 else Guard.side * (Guard.ASIDE + (if s.intro then 6 else 0)) * math.clamp((95 - Guard.lead) / 40, 0, 1)
-	Guard.x += (s.x + aside - Guard.x) * (1 - math.exp(-dt * (if math.abs(aside) > 1 then 5 else 3)))
+	local pull = 2.4 -- переход между сторонами занимает около двух секунд
+	swayV += ((if enter < Guard.ENTER then 0 else Guard.side) - sway) * pull * pull * dt - 2 * pull * swayV * dt
+	sway += swayV * dt
+	local aside = sway * (Guard.ASIDE + (if s.intro then 6 else 0)) * math.clamp((95 - Guard.lead) / 40, 0, 1)
+	pull = 2.8 + 1.8 * math.clamp((45 - Guard.lead) / 20, 0, 1) -- вплотную следит за санями внимательнее, издали не повторяет каждый поворот
+	vx += (s.x + aside - Guard.x) * pull * pull * dt - 2 * pull * vx * dt
+	Guard.x += vx * dt
 	local d = s.d - Guard.lead - 4
 	if hold then
 		-- Тормозит плавно и рычит вслед.
@@ -275,7 +285,8 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	rig.anim.crouch = 0
 	rig.anim.side = Guard.side
 	Guard.d = d
-	Animator.step(rig, dt, Path.frame(d, Guard.x, up - 0.2), mood, speed)
+	-- Вбок идёт, повернувшись туда, а не скользит боком.
+	Animator.step(rig, dt, Path.frame(d, Guard.x, up - 0.2) * CFrame.Angles(0, -math.atan(math.clamp(vx / math.max(speed, 60), -0.4, 0.4)), 0), mood, speed)
 end
 
 -- Камера не подходит к телу хранителя: рядом с ним уходит вбок. d и x камеры относительно саней и трассы.
@@ -293,7 +304,7 @@ end
 -- Бросок начался: запоминает, откуда прыгать. side: какой лапой прижмёт сани, она со стороны камеры.
 function Guard.pounce(side: number)
 	Guard.side = side
-	from = Guard.lead + 4
+	from, fromX = Guard.lead + 4, Guard.x
 	fix = Vector3.zero
 	landed = false
 	roar = 0
@@ -309,7 +320,8 @@ function Guard.catch(dt: number, t: number, s: Sim.State, d: number, sled: CFram
 	local reach = rig.size.Z * 0.5 + 4
 	local ready, strike = 0.3, Guard.STRIKE
 	local u = math.clamp((t - ready) / (strike - ready), 0, 1)
-	Guard.x += (s.x - Guard.x) * (1 - math.exp(-dt * 9))
+	Guard.x = fromX + (s.x - fromX) * u * u * (3 - 2 * u) -- к саням его несёт прыжок, по земле вбок не едет
+	vx, sway, swayV = 0, 0, 0
 	local back = from + (reach - from) * u
 	local up = 0.34 * rig.height * 4 * u * (1 - u)
 	Guard.lead = back
