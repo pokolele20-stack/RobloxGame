@@ -163,7 +163,7 @@ function Drill.Init()
 			pet.t = P.window()
 			data.Help = uid
 			P.changed(player)
-			return Net.ok({ uid = uid, seed = seed, s = pet.s, m = pet.m, x = pet.x, best = pet.b or 0 })
+			return Net.ok({ uid = uid, seed = seed, s = pet.s, m = pet.m, g = pet.g, x = pet.x, best = pet.b or 0 })
 		end,
 	})
 	-- pulls: простых рывков с прошлого раза, board: номер пойманной таблички или 0.

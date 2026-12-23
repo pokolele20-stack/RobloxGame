@@ -1194,7 +1194,7 @@ function Hud.result(result: any, s: any)
 	local coins = Ui.text(purse, "+" .. L.num(result.coins), UDim2.new(0, 0, 1, -62), UDim2.new(1, 0, 0, 50), 42)
 	local haul: { { any } } = {}
 	for _, beast in result.wild or {} do
-		table.insert(haul, { `{beast.s}.{beast.m}`, Ui.RANK[PetData.pets[beast.s].rarity] })
+		table.insert(haul, { `{beast.s}.{beast.m}`, if beast.g then Ui.TIER[beast.g] else Ui.RANK[PetData.pets[beast.s].rarity] })
 	end
 	for _, egg in result.eggs do
 		table.insert(haul, { egg, Ui.EGG[egg] or C.blue })
@@ -1203,7 +1203,7 @@ function Hud.result(result: any, s: any)
 		-- Первая погоня: с игроком остались двое, и яйцо уже в гнезде.
 		for _, uid in data.team do
 			local pet = data.pets[uid]
-			table.insert(haul, { `{pet.s}.{pet.m}`, Ui.RANK[PetData.pets[pet.s].rarity] })
+			table.insert(haul, { `{pet.s}.{pet.m}`, if pet.g then Ui.TIER[pet.g] else Ui.RANK[PetData.pets[pet.s].rarity] })
 		end
 		if data.nests[1] then
 			table.insert(haul, { data.nests[1].egg, Ui.EGG[data.nests[1].egg] })

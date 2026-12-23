@@ -142,7 +142,12 @@ Net.On("Announce", function(info: any)
 	elseif info.kind == "hatch" or info.kind == "tame" then
 		local pet = PetData.pets[info.s]
 		local name = (if info.m ~= "normal" then L.name(PetData.MUTATION[info.m]) .. " " else "") .. L.name(pet)
-		news(L.t("hatched_by", info.name, name), true)
+		if info.g then
+			local tier = PetData.TIER[info.g]
+			news(L.t("hatched_tier", info.name, name, L.name(tier), L.far(1 / tier.chance + 0.5)), true)
+		else
+			news(L.t("hatched_by", info.name, name), true)
+		end
 	elseif info.kind == "track" then
 		news(L.t("track_by", info.name), true)
 	elseif info.kind == "pass" then

@@ -20,7 +20,7 @@ local Policy = require(LF.Policy)
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
 local Push = require(script.Parent.Push)
 
-export type PetRow = { s: string, m: string, x: number, t: number?, b: number? } -- вид, окрас, опыт, окно последней тренировки, рекорд тяги
+export type PetRow = { s: string, m: string, x: number, t: number?, b: number?, g: string? } -- вид, окрас, опыт, окно последней тренировки, рекорд тяги, ступень
 export type Data = {
 	Speed: number, Best: number, Tread: number, Up: { [string]: number }, Rebirths: number,
 	Pets: { [string]: PetRow }, Team: { string }, Index: { [string]: boolean },
@@ -188,6 +188,7 @@ function P.runStats(player: Player, data: Data): Balance.RunStats
 	if Shop.OwnsPass(player, "Magnet") then
 		stats.magnet += 14
 	end
+	Balance.perks(stats, P.team(player, data) :: { any })
 	return stats
 end
 
@@ -198,10 +199,10 @@ function P.sled(player: Player, data: Data): string
 end
 
 -- Питомцы ---------------------------------------------------------------------
-function P.addPet(data: Data, species: string, mutation: string, x: number?): (string, boolean)
+function P.addPet(data: Data, species: string, mutation: string, x: number?, tier: string?): (string, boolean)
 	local uid = HttpService:GenerateGUID(false)
 	local xp: number = if x then x else 0
-	data.Pets[uid] = { s = species, m = mutation, x = xp } :: PetRow
+	data.Pets[uid] = { s = species, m = mutation, x = xp, g = tier } :: PetRow
 	local key = `{species}:{mutation}`
 	local isNew = data.Index[key] == nil
 	data.Index[key] = true
@@ -225,8 +226,8 @@ function P.equipBest(player: Player, data: Data)
 	table.sort(uids, function(a, b)
 		local pa, pb = data.Pets[a], data.Pets[b]
 		-- Неразлучные звери считаются сильнейшими.
-		local x = PetData.power(pa.s, pa.m, pa.x) * (if PetData.pets[pa.s].bond then 1e9 else 1)
-		local y = PetData.power(pb.s, pb.m, pb.x) * (if PetData.pets[pb.s].bond then 1e9 else 1)
+		local x = PetData.power(pa.s, pa.m, pa.x, pa.g) * (if PetData.pets[pa.s].bond then 1e9 else 1)
+		local y = PetData.power(pb.s, pb.m, pb.x, pb.g) * (if PetData.pets[pb.s].bond then 1e9 else 1)
 		return if x == y then a < b else x > y
 	end)
 	data.Team = table.move(uids, 1, math.min(#uids, P.teamSlots(player, data)), 1, {})
@@ -246,7 +247,7 @@ end
 function P.publish(player: Player, data: Data)
 	local team = {}
 	for _, pet in P.team(player, data) do
-		table.insert(team, `{pet.s}:{pet.m}:{PetData.level(pet.x)}`)
+		table.insert(team, `{pet.s}:{pet.m}:{PetData.level(pet.x)}` .. (if pet.g then ":" .. pet.g else ""))
 	end
 	local nests = {}
 	for _, nest in data.Nests do

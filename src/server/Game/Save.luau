@@ -116,7 +116,7 @@ function Save.check(all: { [string]: any }): { string }
 		unknown[name] = if next(aside) ~= nil then aside else nil
 	end
 	sift(data.Pets, "Pets", function(_, pet)
-		return type(pet) == "table" and PetData.pets[pet.s] ~= nil and PetData.MUTATION[pet.m] ~= nil
+		return type(pet) == "table" and PetData.pets[pet.s] ~= nil and PetData.MUTATION[pet.m] ~= nil and (pet.g == nil or PetData.TIER[pet.g] ~= nil)
 	end)
 	sift(data.Sleds, "Sleds", function(id)
 		return Balance.sleds[id] ~= nil

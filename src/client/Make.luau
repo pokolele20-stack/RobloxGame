@@ -1,5 +1,6 @@
 --!strict
 -- Короткие помощники для деталей и частиц.
+local Art = require(script.Parent.Art)
 local Make = {}
 
 function Make.part(size: Vector3, at: CFrame, color: Color3, parent: Instance, material: Enum.Material?, shape: Enum.PartType?): Part
@@ -61,6 +62,35 @@ function Make.emitter(parent: Instance, o: Burst): ParticleEmitter
 	e.RotSpeed = NumberRange.new(-120, 120)
 	e.Parent = parent
 	return e
+end
+
+-- Мягкие частицы: картинки свои (Art), появляются и гаснут плавно. up и side: снос, spin: вращение.
+-- lock: летит вместе с деталью, flat: лежит на земле, z: ближе или дальше от камеры, alpha: прозрачность в середине жизни.
+export type Soft = { tex: string, colors: { string }, size: number, rate: number, life: number, speed: number, up: number?, side: number?, glow: number?, spin: number?, lock: boolean?, flat: boolean?, z: number?, alpha: number?, grow: number? }
+function Make.soft(parent: Instance, d: Soft): ParticleEmitter
+	local keys = {}
+	for i, c in d.colors do
+		keys[i] = ColorSequenceKeypoint.new((i - 1) / math.max(1, #d.colors - 1), Color3.fromHex(c))
+	end
+	local p = Instance.new("ParticleEmitter")
+	p.Texture = Art[d.tex]
+	p.Color = ColorSequence.new(if #keys > 1 then keys else { keys[1], ColorSequenceKeypoint.new(1, keys[1].Value) })
+	local clear = d.alpha or (if d.tex == "smoke" then 0.55 else 0.05)
+	p.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, d.size * 0.4), NumberSequenceKeypoint.new(0.25, d.size, if d.lock then 0 else d.size * 0.35), NumberSequenceKeypoint.new(1, d.size * (d.grow or 0.5)) })
+	p.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.18, clear), NumberSequenceKeypoint.new(0.75, math.min(1, clear + 0.1)), NumberSequenceKeypoint.new(1, 1) })
+	p.Lifetime = NumberRange.new(d.life * 0.6, d.life)
+	p.Speed, p.SpreadAngle = NumberRange.new(if d.flat then 0.02 else 0, if d.flat then 0.02 else d.speed), if d.flat then Vector2.zero else Vector2.new(180, 180)
+	p.Acceleration = Vector3.new((d.side or 0) * 0.5, (d.up or 0) * 0.6, 0)
+	p.Drag, p.Rate = 0.3, d.rate
+	p.LightEmission, p.LightInfluence = d.glow or 0, 0
+	local spin = d.spin or 0
+	p.Rotation, p.RotSpeed = NumberRange.new(if spin > 0 then -180 else 0, if spin > 0 then 180 else 0), NumberRange.new(-spin, spin)
+	p.LockedToPart, p.ZOffset = d.lock == true, d.z or 0
+	if d.flat then
+		p.Orientation = Enum.ParticleOrientation.VelocityPerpendicular
+	end
+	p.Parent = parent
+	return p
 end
 
 return Make

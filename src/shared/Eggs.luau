@@ -83,6 +83,19 @@ function M.mutation(b: number, boost: number): string
 	return "normal"
 end
 
+-- Ступень по случайному числу 0..1: чаще всего никакой.
+function M.tier(b: number, luck: number): string?
+	local edge = 0
+	for i = #PetData.TIER_ORDER, 1, -1 do
+		local id = PetData.TIER_ORDER[i]
+		edge += PetData.TIER[id].chance * luck
+		if b < edge then
+			return id
+		end
+	end
+	return nil
+end
+
 -- a — случайное число 0..1. least: редкость не ниже этой (счётчик удачи).
 function M.species(egg: Egg, luck: number, a: number, least: number?): string
 	local total = 0

@@ -198,6 +198,15 @@ local TEXT: { [string]: { string } } = {
 	event_by = { "%s woke the Yeti", "%s будит йети" },
 	event_in = { "Yeti wakes up in %s", "Йети проснётся через %s" },
 	hatched_by = { "%s got %s", "%s получает: %s" },
+	hatched_tier = { "%s got %s, %s. That's 1 in %s", "%s получает: %s, %s. Такой один из %s" },
+	-- Ступени: что умеют и как часто выпадают
+	perk_mythic = { "Coins fly to the sled from farther away", "Монеты летят в сани издалека" },
+	perk_apocalyptic = { "Your first crash in a run doesn't count", "Первый удар за заезд не считается" },
+	perk_celestial = { "Boost lasts 1 second longer", "Рывок дольше на 1 секунду" },
+	perk_eternal = { "Everything other tiers do, and 25% more coins", "Умеет всё, что другие ступени, и ещё +25% монет" },
+	tier_odds = { "Any pet can also be: %s", "Любой зверь может оказаться ещё и таким: %s" },
+	tier_odd = { "%s, 1 in %s", "%s, 1 из %s" },
+	no_tier = { "No tier", "Без ступени" },
 	-- Обучение на ходу
 	l_steer = { "Go around it", "Объезжай" },
 	l_jump = { "Jump over it", "Прыгай" },
@@ -348,6 +357,7 @@ local TEXT: { [string]: { string } } = {
 	film_egg = { "Just one egg. He won't notice.", "Всего одно яйцо. Он не заметит." },
 	film_noticed = { "He noticed.", "Заметил." },
 	skip = { "Skip", "Пропустить" },
+	tap_close = { "Tap to go back", "Нажми, чтобы вернуться" },
 }
 
 local L = {}

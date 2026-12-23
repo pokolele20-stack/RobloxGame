@@ -121,7 +121,7 @@ end
 ---------------------------------------------------------------------------
 local target: Player? = nil
 local kind = "pets"
-local picked, coat, amount = "", "normal", ""
+local picked, coat, tier, amount = "", "normal", "", ""
 local message = ""
 local doubt: string? = nil -- переспрашиваем: «kick» выгнать, «ban» закрыть вход
 
@@ -254,7 +254,7 @@ local function person(b: Frame, player: Player)
 			kind, picked, amount = name, "", ""
 		end)
 	end
-	local low = if kind == "pets" then 116 else 64
+	local low = if kind == "pets" then 166 else 64
 	local list = Ui.scroll(b, UDim2.fromOffset(224, 48), UDim2.new(1, -224, 1, -56 - low))
 	list.Name = "List"
 	Ui.grid(list, UDim2.fromOffset(150, 142), 8)
@@ -283,6 +283,13 @@ local function person(b: Frame, player: Player)
 			end, { px = 21 })
 			dot.frame.Name = "Coat"
 		end
+		for i, id in { "", table.unpack(PetData.TIER_ORDER) } do
+			local text = if id == "" then L.t("no_tier") else L.name(PetData.TIER[id])
+			Ui.button(b, text, UDim2.new(0, 226 + (i - 1) * 131, 1, -162), UDim2.fromOffset(125, 46), if tier == id then C.yellow else C.slate, function()
+				tier = id
+				Windows.rebuild()
+			end, { px = Ui.fitpx(text, 100, 20, true) }).frame.Name = "Tier"
+		end
 	end
 	local x = 226
 	if #now.sums > 0 then
@@ -298,7 +305,7 @@ local function person(b: Frame, player: Player)
 		end
 	end
 	local give = Ui.button(b, L.t("admin_give"), UDim2.new(1, 0, 1, 2), UDim2.fromOffset(188, 66), C.green, function()
-		if send(now.ask, now.thing, tonumber(amount) or 0, coat) then
+		if send(now.ask, now.thing, tonumber(amount) or 0, if tier == "" then coat else `{coat}:{tier}`) then
 			Hud.toast(L.t("admin_done"))
 		end
 	end, { anchor = V2(1, 1), px = 32 })
@@ -456,8 +463,9 @@ function AdminPanel.init()
 			-- Что выдал админ.
 			local pic, text = info.id, ""
 			if info.what == "pet" then
-				local m = PetData.MUTATION[info.m]
-				pic, text = `{info.id}.{info.m}`, (if info.m ~= "normal" then L.name(m) .. " " else "") .. L.name(PetData.pets[info.id])
+				local parts = string.split(info.m, ":")
+				local m = PetData.MUTATION[parts[1]]
+				pic, text = `{info.id}.{parts[1]}`, (if parts[2] then L.name(PetData.TIER[parts[2]]) .. " " else "") .. (if m.id ~= "normal" then L.name(m) .. " " else "") .. L.name(PetData.pets[info.id])
 			elseif info.what == "item" then
 				text = L.item(info.id) .. (if info.n > 1 then ` ×{L.num(info.n)}` else "")
 			elseif info.what == "sled" then

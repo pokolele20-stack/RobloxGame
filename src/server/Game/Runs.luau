@@ -244,11 +244,12 @@ local function settle(player: Player, run: Run): Net.Result
 			table.insert(data.Wild.Got, zone)
 			local species = wild[zone].pet
 			local mutation = Eggs.mutation(random:NextNumber(), P.luck(player, data, sky) * sky.mutation)
-			local _, isNew = Pets.give(player, data, species, mutation)
-			table.insert(caught, { s = species, m = mutation, new = isNew })
+			local tier = Eggs.tier(random:NextNumber(), P.luck(player, data, sky))
+			local _, isNew = Pets.give(player, data, species, mutation, nil, tier)
+			table.insert(caught, { s = species, m = mutation, g = tier, new = isNew })
 			Quests.report(player, "wild", 1)
-			if PetData.pets[species].rarity >= 4 then
-				Push("Announce"):FireAll({ kind = "tame", name = player.DisplayName, s = species, m = mutation })
+			if PetData.pets[species].rarity >= 4 or tier then
+				Push("Announce"):FireAll({ kind = "tame", name = player.DisplayName, s = species, m = mutation, g = tier })
 			end
 		end
 	end

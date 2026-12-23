@@ -46,12 +46,12 @@ end
 
 -- Новый зверь: на свободное место или вместо самого слабого, если он сильнее.
 -- x: опыт, если зверь приходит уже взрослым.
-function Pets.give(player: Player, data: P.Data, species: string, mutation: string, x: number?): (string, boolean)
+function Pets.give(player: Player, data: P.Data, species: string, mutation: string, x: number?, tier: string?): (string, boolean)
 	-- Места нет: самый слабый зверь вне упряжки уходит в лес и оставляет лакомство.
 	if P.petCount(data) >= cap(player) then
 		local weakest, low = nil, math.huge
 		for uid, pet in data.Pets do
-			local power = PetData.power(pet.s, pet.m, pet.x)
+			local power = PetData.power(pet.s, pet.m, pet.x, pet.g)
 			if power < low and not PetData.pets[pet.s].bond and not table.find(data.Team, uid) then
 				weakest, low = uid, power
 			end
@@ -61,14 +61,14 @@ function Pets.give(player: Player, data: P.Data, species: string, mutation: stri
 			Inventory.Add(player, "treat", 1, { force = true })
 		end
 	end
-	local uid, isNew = P.addPet(data, species, mutation, x)
+	local uid, isNew = P.addPet(data, species, mutation, x, tier)
 	if #data.Team < P.teamSlots(player, data) then
 		table.insert(data.Team, uid)
 	else
-		local weakest, low = nil, PetData.power(species, mutation, x)
+		local weakest, low = nil, PetData.power(species, mutation, x, tier)
 		for i, other in data.Team do
 			local pet = data.Pets[other]
-			local power = if pet then PetData.power(pet.s, pet.m, pet.x) else 0
+			local power = if pet then PetData.power(pet.s, pet.m, pet.x, pet.g) else 0
 			if power < low and not (pet and PetData.pets[pet.s].bond) then
 				weakest, low = i, power
 			end
@@ -80,11 +80,31 @@ function Pets.give(player: Player, data: P.Data, species: string, mutation: stri
 	return uid, isNew
 end
 
+local function rank(pet: { g: string? }): number
+	return if pet.g then PetData.TIER[pet.g].order else 0
+end
+
+-- Кого сплавить из одинаковых: одного с лучшей ступенью и трёх попроще. Взятые уходят из списка.
+local function four(data: P.Data, same: { string }): { string }
+	table.sort(same, function(a, b)
+		local x, y = rank(data.Pets[a]), rank(data.Pets[b])
+		return if x == y then a < b else x < y
+	end)
+	local out = { table.remove(same) :: string }
+	for _ = 2, Balance.FUSE_COUNT do
+		table.insert(out, table.remove(same, 1) :: string)
+	end
+	return out
+end
+
 -- Четыре зверя uids становятся одним с окрасом номер order. Уровень остаётся лучший.
 local function fuse(player: Player, data: P.Data, species: string, order: number, uids: { string }): any
 	local x = 0
+	local tier: string? = nil -- лучшая ступень из четырёх остаётся
 	for _, uid in uids do
-		x = math.max(x, data.Pets[uid].x)
+		local pet = data.Pets[uid]
+		x = math.max(x, pet.x)
+		tier = if rank(pet) > rank({ g = tier }) then pet.g else tier
 		data.Pets[uid] = nil
 		local at = table.find(data.Team, uid)
 		if at then
@@ -92,12 +112,12 @@ local function fuse(player: Player, data: P.Data, species: string, order: number
 		end
 	end
 	local mutation = PetData.MUTATION_ORDER[order]
-	local uid, isNew = P.addPet(data, species, mutation, x)
+	local uid, isNew = P.addPet(data, species, mutation, x, tier)
 	if #data.Team < P.teamSlots(player, data) then
 		table.insert(data.Team, uid)
 	end
 	Quests.report(player, "fuse", 1)
-	return { uid = uid, s = species, m = mutation, new = isNew }
+	return { uid = uid, s = species, m = mutation, g = tier, new = isNew }
 end
 
 -- Сцену вылупления играет клиент, персонаж в ней закреплён. Сервер знает только начало: сама она длится до 16 секунд, нажатиями короче.
@@ -122,6 +142,7 @@ local function hatch(player: Player, data: P.Data, slot: number): any
 	end
 	local species = if data.Hatched == 0 then "snow_markhor" else Eggs.species(egg, P.luck(player, data), random:NextNumber(), least)
 	local mutation = if data.Hatched == 0 then "normal" else Eggs.mutation(random:NextNumber(), P.luck(player, data) * P.weather().mutation)
+	local tier = if data.Hatched == 0 then nil else Eggs.tier(random:NextNumber(), P.luck(player, data))
 	if egg.zone > 0 then
 		for i, row in Balance.PITY do
 			if PetData.pets[species].rarity >= row.rarity then
@@ -132,13 +153,13 @@ local function hatch(player: Player, data: P.Data, slot: number): any
 	table.remove(data.Nests, slot)
 	data.Hatched += 1
 	opened[player] = os.clock()
-	local uid, isNew = Pets.give(player, data, species, mutation)
+	local uid, isNew = Pets.give(player, data, species, mutation, nil, tier)
 	Quests.report(player, "hatch", 1)
 	Pets.fillNests(player)
-	if PetData.pets[species].rarity >= 4 or mutation == "gold" or mutation == "rainbow" then
-		Push("Announce"):FireAll({ kind = "hatch", name = player.DisplayName, s = species, m = mutation })
+	if PetData.pets[species].rarity >= 4 or mutation == "gold" or mutation == "rainbow" or tier then
+		Push("Announce"):FireAll({ kind = "hatch", name = player.DisplayName, s = species, m = mutation, g = tier })
 	end
-	return { uid = uid, s = species, m = mutation, egg = nest.egg, new = isNew }
+	return { uid = uid, s = species, m = mutation, g = tier, egg = nest.egg, new = isNew }
 end
 
 -- Платное «открыть сразу»: слот запоминается при показе покупки.
@@ -278,11 +299,7 @@ function Pets.Init()
 				end
 				for species, same in groups do
 					while #same >= Balance.FUSE_COUNT do
-						local four = table.move(same, #same - Balance.FUSE_COUNT + 1, #same, 1, {})
-						for _ = 1, Balance.FUSE_COUNT do
-							table.remove(same)
-						end
-						table.insert(made, fuse(player, data, species, order + 1, four))
+						table.insert(made, fuse(player, data, species, order + 1, four(data, same)))
 					end
 				end
 			end
@@ -315,7 +332,7 @@ function Pets.Init()
 			if #same < Balance.FUSE_COUNT then
 				return Net.fail("NotEnough")
 			end
-			local result = fuse(player, data, species, order + 1, table.move(same, 1, Balance.FUSE_COUNT, 1, {}))
+			local result = fuse(player, data, species, order + 1, four(data, same))
 			P.changed(player)
 			return Net.ok(result)
 		end,

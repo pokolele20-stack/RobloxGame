@@ -73,12 +73,14 @@ end
 -- Выдача. Каждая возвращает true, если вещь есть в таблицах и число в границах, вещи вместо этого возвращают, сколько легло в сумку.
 type Give = (player: Player, data: P.Data, id: string, n: number, extra: string) -> boolean | number
 local GIVE: { [string]: Give } = {
-	-- n: уровень, extra: окрас.
+	-- n: уровень, extra: окрас или «окрас:ступень».
 	pet = function(player, data, id, n, extra)
-		if not PetData.pets[id] or not PetData.MUTATION[extra] or not whole(n, 1, PetData.MAX_LEVEL) then
+		local parts = string.split(extra, ":")
+		local coat, tier = parts[1], parts[2]
+		if not PetData.pets[id] or not PetData.MUTATION[coat] or (tier and not PetData.TIER[tier]) or not whole(n, 1, PetData.MAX_LEVEL) then
 			return false
 		end
-		Pets.give(player, data, id, extra, PetData.levelXp(n))
+		Pets.give(player, data, id, coat, PetData.levelXp(n), tier)
 		return true
 	end,
 	item = function(player, _, id, n)
@@ -229,7 +231,7 @@ function Admin.Init()
 	Net.Handle("Admin", {
 		rate = { burst = 12, perSecond = 5 },
 		-- что сделать, с кем (UserId), вещь или текст, число, окрас
-		args = { T.oneOf(kinds), T.integer(-1e6, 1e14), T.string(240), T.number(0, 1e15), T.string(16) },
+		args = { T.oneOf(kinds), T.integer(-1e6, 1e14), T.string(240), T.number(0, 1e15), T.string(24) },
 		handler = function(player: Player, kind: string, id: number, what: string, n: number, extra: string)
 			if not Admin.is(player) then
 				return Net.fail("Locked")

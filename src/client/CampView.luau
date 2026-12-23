@@ -156,7 +156,7 @@ local function drawPodium()
 		local team = Party.parse(player:GetAttribute("Team") :: string?)
 		if best > 0 and #team > 0 then
 			table.sort(team, function(a, b)
-				return PetData.power(a.s, a.m) > PetData.power(b.s, b.m)
+				return PetData.power(a.s, a.m, nil, a.g) > PetData.power(b.s, b.m, nil, b.g)
 			end)
 			table.insert(rows, { name = player.DisplayName, best = best, pet = team[1] })
 		end
@@ -166,7 +166,7 @@ local function drawPodium()
 	end)
 	for i, spot in podium do
 		local row = rows[i]
-		local key = if row then `{row.pet.s}:{row.pet.m}` else ""
+		local key = if row then `{row.pet.s}:{row.pet.m}:{row.pet.g}` else ""
 		spot.label.Text = if row then `{row.name}\n{L.t("far", L.far(row.best))}` else ""
 		if key ~= spot.key then
 			spot.key = key
@@ -175,7 +175,7 @@ local function drawPodium()
 				spot.rig = nil
 			end
 			if row then
-				spot.rig = Party.petRig(row.pet.s, row.pet.m, 10 - i, 11)
+				spot.rig = Party.petRig(row.pet.s, row.pet.m, 10 - i, 11, row.pet.g)
 			end
 		end
 	end
@@ -427,12 +427,12 @@ end
 -- Зверь на дорожке не длиннее места до соседней арки и лишь немного шире своего ряда. Возвращает его и расстояние до морды.
 local function runner(pet: Party.Member, gap: number, lane: number): (Rig.Rig, number)
 	local reach = math.min(Party.reach(pet, 6, 1), 24)
-	local rig = Party.petRig(pet.s, pet.m, reach, lane * 1.25)
+	local rig = Party.petRig(pet.s, pet.m, reach, lane * 1.25, pet.g)
 	local nose, tail = Party.ends(rig, pet.s)
 	local k = (gap - 3) / (nose + tail)
 	if k < 1 then
 		rig:destroy()
-		rig = Party.petRig(pet.s, pet.m, reach, (rig.full or rig.size).X * k)
+		rig = Party.petRig(pet.s, pet.m, reach, (rig.full or rig.size).X * k, pet.g)
 		nose *= k
 	end
 	return rig, nose
@@ -718,7 +718,7 @@ local function sync(player: Player): Plot
 			local members = Party.parse(team)
 			local same = #members == #plot.members
 			for i, pet in plot.members do
-				same = same and members[i] ~= nil and members[i].s == pet.s and members[i].m == pet.m
+				same = same and members[i] ~= nil and members[i].s == pet.s and members[i].m == pet.m and members[i].g == pet.g
 			end
 			plot.team = team
 			if same then

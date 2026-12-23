@@ -15,7 +15,7 @@ local SKY, PANELS = 165, 24 -- радиус неба и сколько плит 
 local FLOOR = -0.75 -- земля вокруг помоста чуть ниже его верха
 local HIGH, LOW = SKY * 1.047, -SKY * 0.12
 
-type Drift = { tex: string, colors: { string }, size: number, rate: number, life: number, speed: number, up: number?, side: number?, glow: number?, spin: number?, sway: number? }
+type Drift = Make.Soft
 type Look = { fog: string, top: string, ray: string, near: { Drift } }
 -- fog: дымка у земли, та же, что внизу картинки. near: что летает вокруг, up вверх, side вбок.
 local LOOK: { [string]: Look } = {
@@ -44,7 +44,7 @@ local LOOK: { [string]: Look } = {
 		{ tex = "smoke", colors = { "3a1a22", "1d0a1e" }, size = 7, rate = 2, life = 8, speed = 2, up = 0.8 },
 	} },
 	shroom = { fog = "3fb6b4", top = "10164a", ray = "b8fff0", near = {
-		{ tex = "glow", colors = { "9dffe6", "36f2c0" }, size = 0.9, rate = 26, life = 7, speed = 2, up = 0.7, glow = 1, sway = 1 },
+		{ tex = "glow", colors = { "9dffe6", "36f2c0" }, size = 0.9, rate = 26, life = 7, speed = 2, up = 0.7, glow = 1 },
 		{ tex = "bubble", colors = { "c8fff4", "9d8bff" }, size = 1.1, rate = 6, life = 6, speed = 1.5, up = 0.9, glow = 0.6 },
 	} },
 	space = { fog = "7d4fe0", top = "0a0628", ray = "f0c8ff", near = {
@@ -84,23 +84,8 @@ HatchWorld.plane, HatchWorld.pic = plane, pic
 local function drift(e: any, d: Drift, at: CFrame, size: Vector3, parent: Instance): ParticleEmitter
 	local box = Make.part(size, e.stage * at, WHITE, parent)
 	box.Transparency, box.CastShadow = 1, false
-	local keys = {}
-	for i, c in d.colors do
-		keys[i] = ColorSequenceKeypoint.new((i - 1) / math.max(1, #d.colors - 1), hex(c))
-	end
-	local p = Instance.new("ParticleEmitter")
-	p.Texture = Art[d.tex]
-	p.Color = ColorSequence.new(if #keys > 1 then keys else { keys[1], ColorSequenceKeypoint.new(1, keys[1].Value) })
-	p.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, d.size * 0.4), NumberSequenceKeypoint.new(0.25, d.size, d.size * 0.35), NumberSequenceKeypoint.new(1, d.size * 0.5) })
-	p.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.18, if d.tex == "smoke" then 0.55 else 0.05), NumberSequenceKeypoint.new(0.75, if d.tex == "smoke" then 0.6 else 0.15), NumberSequenceKeypoint.new(1, 1) })
-	p.Lifetime = NumberRange.new(d.life * 0.6, d.life)
-	p.Speed, p.SpreadAngle = NumberRange.new(0, d.speed), V2(180, 180)
-	p.Acceleration = e.stage:VectorToWorldSpace(V3((d.side or 0) * 0.5, (d.up or 0) * 0.6, 0))
-	p.Drag, p.Rate = 0.3, d.rate
-	p.LightEmission, p.LightInfluence = d.glow or 0, 0
-	local spin = d.spin or 0
-	p.Rotation, p.RotSpeed = NumberRange.new(if spin > 0 then -180 else 0, if spin > 0 then 180 else 0), NumberRange.new(-spin, spin)
-	p.Parent = box
+	local p = Make.soft(box, d)
+	p.Acceleration = e.stage:VectorToWorldSpace(p.Acceleration)
 	return p
 end
 
@@ -119,10 +104,12 @@ local function shaft(e: any, color: Color3, parent: Instance): any
 	return { top = top, foot = foot, beam = beam }
 end
 
+HatchWorld.drift, HatchWorld.shaft = drift, shaft
+
 -- e: сцена (Hatch), e.stage: её система координат, e.R радиус помоста, e.back: куда смотрит последний кадр.
 function HatchWorld.new(e: any, id: string, parent: Instance): any
 	local look = LOOK[id]
-	local w: any = { e = e, look = look, sky = {}, veil = {}, rays = {}, orbit = {}, comets = {}, clock = 0, light = 0.42, want = 0.42, open = 0, folder = parent }
+	local w: any = { e = e, look = look, sky = {}, veil = {}, rays = {}, orbit = {}, comets = {}, clock = 0, light = 0.42, want = 0.42, open = 0, folder = parent, wash = WHITE, washed = 0, washTo = 0 }
 	local R = e.R
 	local yaw = e.act.hero or 0.42
 	-- Середина картинки там, куда смотрит последний кадр.
@@ -173,10 +160,10 @@ function HatchWorld.new(e: any, id: string, parent: Instance): any
 		e:prop(kind, Rig.tall(kind) * (if front < 0 then 0.6 else 0.75 + rnd() * 0.45), CF(math.sin(a) * (R + 0.8 + rnd() * 1.6), FLOOR, math.cos(a) * (R + 0.8 + rnd() * 1.6)) * A(0, rnd() * 6, 0))
 	end
 
-	local rarity = e.pet.rarity
-	local beams = rarity + 2
+	local beams = e.pet.rarity + 2
+	local rarity = e.show
 	for i = 1, beams do
-		local s = shaft(e, hex(look.ray):Lerp(e.tint, if rarity >= 3 then 0.45 else 0.15), parent)
+		local s = shaft(e, hex(look.ray):Lerp(e.rare, if e.pet.rarity >= 3 then 0.45 else 0.15), parent)
 		s.at, s.seed = (i - (beams + 1) / 2) / beams * 2, rnd() * 9 -- от -1 слева до 1 справа
 		w.rays[i] = s
 	end
@@ -192,7 +179,7 @@ function HatchWorld.new(e: any, id: string, parent: Instance): any
 	local ring = ({ 0, 0, 4, 6, 8 })[rarity]
 	for i = 1, ring do
 		local b = Make.anchor(e.stage * CF(0, -400, 0), parent)
-		local color = if rarity == 5 then Color3.fromHSV(i / 8, 0.55, 1) else e.tint:Lerp(WHITE, i % 2 * 0.5)
+		local color = if e.rainbow then Color3.fromHSV(i / 8, 0.55, 1) else e.tint:Lerp(WHITE, i % 2 * 0.5)
 		local glow = HatchWorld.sprite(b, "star", color, 4.5)
 		local top, low = Instance.new("Attachment"), Instance.new("Attachment")
 		top.Position, low.Position = V3(0, 0.45, 0), V3(0, -0.45, 0)
@@ -231,8 +218,16 @@ function HatchWorld.sprite(part: BasePart, art: string, color: Color3, size: num
 	return b
 end
 
+function HatchWorld.size(part: BasePart, size: number)
+	(part:FindFirstChildOfClass("BillboardGui") :: BillboardGui).Size = UDim2.fromScale(size, size)
+end
+
+-- wash: в какой цвет уходит весь мир, washed: насколько.
 function HatchWorld.paint(w: any)
 	local dim = Color3.new(w.light, w.light, w.light * 0.94 + 0.06)
+	if w.washed > 0 then
+		dim = dim:Lerp(Color3.new(w.wash.R * w.light, w.wash.G * w.light, w.wash.B * w.light), w.washed)
+	end
 	for _, q in w.sky do
 		q.ImageColor3 = dim
 	end
@@ -245,7 +240,7 @@ end
 -- Имя вышло: кольцо по полу, вспышка искр, всё небо загорается.
 function HatchWorld.reveal(w: any)
 	local e = w.e
-	local rarity = e.pet.rarity
+	local rarity = e.show
 	local tint = e.tint:ToHex()
 	w.want, w.shown = 1, 0
 	for i = 1, math.min(3, 1 + math.floor(rarity / 2)) do
@@ -267,7 +262,12 @@ function HatchWorld.step(w: any, dt: number)
 	local t = w.clock
 	local was = w.light
 	w.light += (w.want - w.light) * (1 - math.exp(-dt * 4))
-	if math.abs(w.light - was) > 1e-4 then
+	local tone = w.washed
+	w.washed += (w.washTo - w.washed) * (1 - math.exp(-dt * 5))
+	if w.prism then
+		w.wash = Color3.fromHSV(t * 0.08 % 1, 0.55, 1)
+	end
+	if w.prism or math.abs(w.light - was) > 1e-4 or math.abs(w.washed - tone) > 1e-4 then
 		HatchWorld.paint(w)
 	end
 	if w.shown then
@@ -292,7 +292,7 @@ function HatchWorld.step(w: any, dt: number)
 		local v: ImageLabel = s.v
 		v.Position = UDim2.fromScale(0, 0.12 + 0.07 * math.sin(s.i * 0.55 + t * 0.35))
 		v.ImageTransparency = 1 - w.open * (0.35 + 0.45 * fold)
-		if e.pet.rarity == 5 then
+		if e.rainbow then
 			v.ImageColor3 = Color3.fromHSV((s.i / 9 + t * 0.06) % 1, 0.6, 1)
 		end
 	end

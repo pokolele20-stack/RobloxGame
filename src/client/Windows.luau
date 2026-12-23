@@ -92,7 +92,7 @@ function builders.pets(b: Frame, data: any)
 			return inTeam[x] == true
 		end
 		local a, c = data.pets[x], data.pets[y]
-		local pa, pc = PetData.power(a.s, a.m, a.x), PetData.power(c.s, c.m, c.x)
+		local pa, pc = PetData.power(a.s, a.m, a.x, a.g), PetData.power(c.s, c.m, c.x, c.g)
 		return if pa == pc then x < y else pa > pc
 	end)
 	if not selected or not data.pets[selected] then
@@ -130,7 +130,7 @@ function builders.pets(b: Frame, data: any)
 	local window = (Workspace:GetAttribute("Window") :: number?) or 0
 	for i, uid in uids do
 		local pet = data.pets[uid]
-		local f = Ui.button(list, "", UDim2.new(), UDim2.fromOffset(124, 152), if uid == selected then C.yellow else Ui.RANK[PetData.pets[pet.s].rarity], function()
+		local f = Ui.button(list, "", UDim2.new(), UDim2.fromOffset(124, 152), if uid == selected then C.yellow elseif pet.g then Ui.TIER[pet.g] else Ui.RANK[PetData.pets[pet.s].rarity], function()
 			selected, doomed = uid, nil
 			Windows.rebuild()
 		end, { pic = "card", quiet = true }).frame
@@ -140,7 +140,11 @@ function builders.pets(b: Frame, data: any)
 		else
 			bare[f] = pet
 		end
-		Ui.text(f, L.num(PetData.power(pet.s, pet.m, pet.x)), UDim2.new(0, 6, 1, -40), UDim2.new(1, -12, 0, 32), 26)
+		Ui.text(f, L.num(PetData.power(pet.s, pet.m, pet.x, pet.g)), UDim2.new(0, 6, 1, -40), UDim2.new(1, -12, 0, 32), 26)
+		if pet.g then
+			local text = L.name(PetData.TIER[pet.g])
+			Ui.tag(f, text, UDim2.new(0.5, 0, 0, 4), Ui.fitpx(text, 96, 17, true), Ui.TIER[pet.g], MIDDLE, -3)
+		end
 		if inTeam[uid] then
 			tick(f, UDim2.new(1, -16, 0, 18), 28)
 		end
@@ -156,10 +160,15 @@ function builders.pets(b: Frame, data: any)
 	local uid = selected :: string
 	local pet = data.pets[uid]
 	local rarity = PetData.pets[pet.s].rarity
-	local side = Ui.panel(b, UDim2.new(1, 0, 0, 0), UDim2.new(0, 316, 1, 0), Ui.RANK[rarity], V2(1, 0), "card")
+	local side = Ui.panel(b, UDim2.new(1, 0, 0, 0), UDim2.new(0, 316, 1, 0), if pet.g and pet.g ~= "eternal" then Ui.TIER[pet.g] else Ui.RANK[rarity], V2(1, 0), "card")
 	Ui.rays(side, UDim2.fromScale(0.5, 0.21), 0.3)
 	local level = PetData.level(pet.x)
-	PetIcon.pet(side, pet.s, pet.m, UDim2.new(0.5, 0, 0, 90), UDim2.fromOffset(238, 238))
+	PetIcon.pet(side, pet.s, pet.m, UDim2.new(0.5, 0, 0, if pet.g then 82 else 90), UDim2.fromOffset(if pet.g then 196 else 238, if pet.g then 196 else 238))
+	if pet.g then
+		local tier, perk = L.name(PetData.TIER[pet.g]), L.t("perk_" .. pet.g)
+		Ui.tag(side, tier, UDim2.fromOffset(-8, 52), 21, Ui.TIER[pet.g], nil, 3)
+		Ui.text(side, perk, UDim2.fromOffset(8, 170), UDim2.new(1, -16, 0, 26), Ui.fitpx(perk, 292, 19))
+	end
 	Ui.tag(side, L.name(PetData.RARITY[rarity]), UDim2.fromOffset(-8, 12), 21, Ui.INK, nil, -5)
 	if pet.m ~= "normal" then
 		Ui.tag(side, L.name(PetData.MUTATION[pet.m]), UDim2.new(1, 8, 0, 12), 21, Color3.fromHex(PetData.MUTATION[pet.m].color), V2(1, 0), 5)
@@ -169,7 +178,7 @@ function builders.pets(b: Frame, data: any)
 	-- Взросление: уровень и сколько осталось до следующего.
 	local from, to = PetData.levelXp(level), PetData.levelXp(level + 1)
 	Ui.text(side, L.t("age", level), UDim2.fromOffset(20, 234), UDim2.fromOffset(140, 26), 21, { align = LEFT })
-	Ui.text(side, L.t("pulls", L.num(PetData.power(pet.s, pet.m, pet.x))), UDim2.new(1, -20, 0, 234), UDim2.fromOffset(140, 26), 21, { anchor = V2(1, 0), align = RIGHT })
+	Ui.text(side, L.t("pulls", L.num(PetData.power(pet.s, pet.m, pet.x, pet.g))), UDim2.new(1, -20, 0, 234), UDim2.fromOffset(140, 26), 21, { anchor = V2(1, 0), align = RIGHT })
 	local _, fill = Ui.bar(side, UDim2.new(0.5, 0, 0, 262), UDim2.new(1, -40, 0, 16), C.yellow, MID)
 	fill.Size = UDim2.fromScale(if level >= PetData.MAX_LEVEL then 1 else math.clamp((pet.x - from) / (to - from), 0.03, 1), 1)
 	-- Что ещё с ним можно сделать, кнопками по две в ряд.
@@ -280,6 +289,12 @@ local function egg(b: Frame, data: any, nest: any)
 		Ui.text(f, L.percent(row.chance), UDim2.fromScale(0.56, 0.2), UDim2.fromScale(0.42, 0.3), if cols > 2 then 25 else 34)
 		Ui.text(f, L.name(pet), UDim2.new(0, 8, 1, -46), UDim2.new(1, -16, 0, 32), Ui.fitpx(L.name(pet), 570 / cols - 36, 24, true))
 	end
+	-- Ступени выпадают сверх этого, шансы у всех яиц одни.
+	local tiers = {}
+	for i, id in PetData.TIER_ORDER do
+		tiers[i] = L.t("tier_odd", L.name(PetData.TIER[id]), L.far(1 / (PetData.TIER[id].chance * data.luck) + 0.5))
+	end
+	Ui.text(b, L.t("tier_odds", table.concat(tiers, ", ")), UDim2.fromOffset(300, 378), UDim2.fromOffset(560, 44), 17, { wrap = true, align = LEFT })
 	Ui.button(b, L.t("back"), UDim2.new(0, 300, 1, -4), UDim2.fromOffset(170, 78), C.slate, function()
 		Windows.deal(nil)
 	end, { anchor = V2(0, 1), px = 28 })

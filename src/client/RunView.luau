@@ -17,6 +17,7 @@ local Animator = require(script.Parent.Animator)
 local TrackView = require(script.Parent.TrackView)
 local Alive = require(script.Parent.Alive)
 local Party = require(script.Parent.Party)
+local Hatch = require(script.Parent.Hatch)
 local Path = require(script.Parent.Path)
 local Leap = require(Shared:WaitForChild("Leap"))
 local Guard = require(script.Parent.Guard)
@@ -255,6 +256,17 @@ local function finish()
 		end
 	end)
 	Hud.result(if result.ok then result.data else nil, s)
+	-- Пойманный зверь оказался со ступенью: его сцена, как только игрок закроет итог.
+	for _, beast in if result.ok then result.data.wild or {} else {} do
+		if beast.g then
+			task.spawn(function()
+				while not Hud.free() do
+					task.wait(0.3)
+				end
+				Hatch.show({ s = beast.s, m = beast.m, g = beast.g, x = 0, new = beast.new, wild = true })
+			end)
+		end
+	end
 end
 
 function RunView.revive()

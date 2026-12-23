@@ -124,10 +124,10 @@ B.FUSE_COUNT = 4
 B.PITY = { { rarity = 4, every = 80 }, { rarity = 3, every = 15 }, { rarity = 2, every = 4 } }
 B.TREAT_XP = 900
 
-function B.teamPower(team: { { s: string, m: string, x: number? } }): number
+function B.teamPower(team: { { s: string, m: string, x: number?, g: string? } }): number
 	local sum, top, bonds = 0, 1, {}
 	for _, pet in team do
-		local power = PetData.power(pet.s, pet.m, pet.x)
+		local power = PetData.power(pet.s, pet.m, pet.x, pet.g)
 		if PetData.pets[pet.s].bond then
 			table.insert(bonds, power)
 		else
@@ -171,6 +171,21 @@ function B.runStats(speed: number, up: { [string]: number }, ride: Sled): RunSta
 		basket = ride.basket,
 		coins = ride.coins,
 	}
+end
+
+-- Прибавки ступеней упряжки к параметрам заезда: каждой по одной, большей.
+function B.perks(stats: RunStats, team: { any })
+	local best: { [string]: number } = {}
+	for _, pet in team do
+		if pet.g then
+			for id, n in PetData.TIER[pet.g].perk do
+				best[id] = math.max(best[id] or 0, n)
+			end
+		end
+	end
+	for id, n in best do
+		(stats :: any)[id] += n
+	end
 end
 
 -- Наибольшее честное расстояние за t секунд (для проверки на сервере): сани всё время на рывке,

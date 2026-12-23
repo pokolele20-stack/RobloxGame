@@ -33,13 +33,13 @@ export type Party = {
 	destroy: (Party) -> (),
 }
 
-export type Member = { s: string, m: string, level: number }
--- "вид:мутация:уровень,..." -> список.
+export type Member = { s: string, m: string, level: number, g: string? }
+-- "вид:мутация:уровень:ступень,..." -> список, ступень есть не у всех.
 function Party.parse(text: string?): { Member }
 	local out = {}
-	for species: any, mutation: any, level: any in string.gmatch(text or "", "([%w_]+):(%w+):(%d+)") do
+	for species: any, mutation: any, level: any, tier: any in string.gmatch(text or "", "([%w_]+):(%w+):(%d+):?(%a*)") do
 		if PetData.pets[species] then
-			table.insert(out, { s = species, m = mutation, level = tonumber(level) :: number })
+			table.insert(out, { s = species, m = mutation, level = tonumber(level) :: number, g = if PetData.TIER[tier] then tier else nil })
 		end
 	end
 	return out
@@ -51,10 +51,13 @@ function Party.reach(pet: Member, base: number, share: number): number
 end
 
 local GLOW = { "C9D3E6", "7FC9FF", "D08CFF", "FFD93D", "FF6BC1" }
-function Party.petRig(species: string, mutation: string, reach: number, wide: number?): Rig.Rig
+function Party.petRig(species: string, mutation: string, reach: number, wide: number?, tier: string?): Rig.Rig
 	local rig = Rig.new(species, Rig.heightFor(species, reach, wide), nil, mutation, species)
 	local pet = PetData.pets[species]
 	Fx.aura(rig, pet.rarity, mutation, GLOW[pet.rarity])
+	if tier then
+		Fx.tier(rig, tier)
+	end
 	return rig
 end
 
@@ -99,7 +102,7 @@ function Party.new(team: { Member }, sled: string): Party
 	for i = 1, math.min(#team, MAX_SHOWN) do
 		local pet = team[i]
 		local reach = Party.reach(pet, 7.2, 0.7)
-		local rig = Party.petRig(pet.s, pet.m, math.min(reach, TALL + (reach - TALL) * 0.3), 32)
+		local rig = Party.petRig(pet.s, pet.m, math.min(reach, TALL + (reach - TALL) * 0.3), 32, pet.g)
 		species[rig] = pet.s
 		if rig.full and rig.full.X > SOLO then
 			table.insert(rows, { rig })

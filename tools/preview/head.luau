@@ -72,7 +72,7 @@ local function dumpParts(rootInst, list, center)
 			table.insert(list, { "s:" .. p.Name, bones, p:GetScale(), p:GetAttribute("Look"), 0, 0, glow })
 			continue
 		end
-		if p:FindFirstAncestorWhichIsA("Model") and p:FindFirstAncestorWhichIsA("Model"):GetAttribute("Skin") then continue end
+		if not p:IsA("ParticleEmitter") and p:FindFirstAncestorWhichIsA("Model") and p:FindFirstAncestorWhichIsA("Model"):GetAttribute("Skin") then continue end
 		if p:IsA("Beam") and p.Enabled then -- луч смотрит на камеру: четыре угла, цвет и прозрачность по длине
 			local a, b, eye, ends = p.Attachment0.WorldPosition, p.Attachment1.WorldPosition, WS.CurrentCamera.CFrame.Position, {}
 			for i, at in { a, b } do
@@ -105,7 +105,9 @@ local function dumpParts(rootInst, list, center)
 			for _, k in p.Size.Keypoints do table.insert(size, { k.Time, k.Value, k.Envelope }) end
 			for _, k in p.Transparency.Keypoints do table.insert(seen, { k.Time, k.Value }) end
 			local colors = {} for _, k in p.Color.Keypoints do table.insert(colors, { k.Time, k.Value:ToHex() }) end
-			table.insert(list, { "dust", { p.Parent.CFrame:GetComponents() }, { p.Parent.Size.X, p.Parent.Size.Y, p.Parent.Size.Z }, { tex = p.Texture, size = size, seen = seen, colors = colors, life = { p.Lifetime.Min, p.Lifetime.Max }, speed = { p.Speed.Min, p.Speed.Max }, a = { a.X, a.Y, a.Z }, drag = p.Drag, rate = p.Rate, turn = { p.Rotation.Min, p.Rotation.Max }, glow = p.LightEmission } })
+			local box = p.Parent:IsA("Attachment") and Vector3.zero or p.Parent.Size
+			local eye = WS.CurrentCamera.CFrame.Position
+			table.insert(list, { "dust", { (p.Parent:IsA("Attachment") and p.Parent.WorldCFrame or p.Parent.CFrame):GetComponents() }, { box.X, box.Y, box.Z }, { flat = p.Orientation == Enum.ParticleOrientation.VelocityPerpendicular, z = p.ZOffset, eye = { eye.X, eye.Y, eye.Z }, lock = p.LockedToPart, tex = p.Texture, size = size, seen = seen, colors = colors, life = { p.Lifetime.Min, p.Lifetime.Max }, speed = { p.Speed.Min, p.Speed.Max }, a = { a.X, a.Y, a.Z }, drag = p.Drag, rate = p.Rate, turn = { p.Rotation.Min, p.Rotation.Max }, glow = p.LightEmission } })
 			continue
 		end
 		if p:IsA("PointLight") and p.Enabled and p.Parent:IsA("BasePart") then

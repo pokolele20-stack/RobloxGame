@@ -32,6 +32,17 @@ local MUTATION: { [string]: any } = {
 }
 local MUTATION_ORDER = { "normal", "ice", "gold", "rainbow" }
 
+-- Ступени: выпадают любому зверю поверх редкости и окраса. mult умножает силу, perk прибавляется к параметрам заезда, пока зверь в упряжке.
+-- Одинаковые прибавки не складываются: берётся большая.
+export type Tier = { id: string, order: number, mult: number, chance: number, en: string, ru: string, color: string, color2: string, perk: { [string]: number } }
+local TIER: { [string]: Tier } = {
+	mythic = { id = "mythic", order = 1, mult = 2, chance = 1 / 60, en = "Mythic", ru = "Мифический", color = "C24DFF", color2 = "FF8CF0", perk = { magnet = 6 } },
+	apocalyptic = { id = "apocalyptic", order = 2, mult = 4, chance = 1 / 400, en = "Apocalyptic", ru = "Апокалипсис", color = "FF3B1F", color2 = "FFB347", perk = { shields = 1 } },
+	celestial = { id = "celestial", order = 3, mult = 8, chance = 1 / 2500, en = "Celestial", ru = "Целестиал", color = "5CC8FF", color2 = "FFF0A8", perk = { nitro = 1 } },
+	eternal = { id = "eternal", order = 4, mult = 20, chance = 1 / 20000, en = "Eternal", ru = "Вечный", color = "FFFFFF", color2 = "FFD6F4", perk = { magnet = 6, shields = 1, nitro = 1, coins = 0.25 } },
+}
+local TIER_ORDER = { "mythic", "apocalyptic", "celestial", "eternal" }
+
 local pets: { [string]: Pet } = {}
 local order: { string } = {}
 
@@ -98,6 +109,8 @@ M.pets = pets
 M.order = order
 M.RARITY = RARITY
 M.MUTATION = MUTATION
+M.TIER = TIER
+M.TIER_ORDER = TIER_ORDER
 M.MUTATION_ORDER = MUTATION_ORDER
 
 -- Взросление. x — секунды работы: на дорожке 1 за секунду, в заезде 4.
@@ -114,8 +127,8 @@ function M.grown(level: number): number
 	return 0.7 + 0.6 * (level - 1) / (M.MAX_LEVEL - 1)
 end
 
-function M.power(petId: string, mutation: string, x: number?): number
-	return pets[petId].power * MUTATION[mutation].mult * (1 + 0.1 * (M.level(x) - 1))
+function M.power(petId: string, mutation: string, x: number?, tier: string?): number
+	return pets[petId].power * MUTATION[mutation].mult * (if tier then TIER[tier].mult else 1) * (1 + 0.1 * (M.level(x) - 1))
 end
 
 return M
