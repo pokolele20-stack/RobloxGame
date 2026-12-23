@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Раскадровка сцены у ворот, 8 кадров в секунду: bash tools/preview/gatefilm.sh 3:shut [3:short:phone 3:open ...]
+# TAKE=1 только снять в облаке, DRAW=1 только нарисовать снятое.
 # Лист out/preview/gf_<имя>.jpg. RBX_KEY_FILE и WEB как у shoot.sh, исполняет черновую версию из out/draft (сохранить: bash tools/roblox/publish.sh draft).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -7,6 +8,7 @@ mkdir -p out/preview
 export RBX_VERSION=$(cat out/draft)
 for a in "$@"; do
   n=gf_$(tr -c 'a-z0-9\n' '_' <<< "$a")
+  if [ -z "${DRAW:-}" ]; then
   python3 -I - "$n" "$a" <<'PY'
 import sys, pathlib
 n, a = sys.argv[1:]
@@ -14,6 +16,8 @@ pathlib.Path(f'out/preview/{n}.luau').write_text(pathlib.Path('tools/preview/hea
 PY
   bash tools/roblox/run_luau.sh "out/preview/$n.luau" > "out/preview/$n.log" 2>&1 || { tail -c 1500 "out/preview/$n.log"; continue; }
   python3 -I tools/preview/unpack.py "out/preview/$n.log" "out/preview/$n.b64"
+  fi
+  [ -z "${TAKE:-}" ] || continue
   rm -f "out/preview/$n"_[0-9]*.png "out/preview/$n"_c*.json
   node -e '
 const fs = require("fs"), n = process.argv[1]

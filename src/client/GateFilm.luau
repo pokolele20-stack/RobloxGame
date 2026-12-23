@@ -110,9 +110,9 @@ function GateFilm.shut(index: number, s: Sim.State, party: any): Film
 	end
 	local top = 0
 	for _, p in party.pets do
-		top = math.max(top, p.rig.height)
+		top = math.max(top, p.rig.height, (p.rig.full or p.rig.size).Y * 0.9) -- хвосты и рога тоже
 	end
-	self.high = math.clamp(top + 7, 19, 34) -- камера замка смотрит поверх голов
+	self.high = math.clamp(top + 6, 19, 36) -- камера замка смотрит поверх голов
 	local front = -math.huge
 	for _, b in self.beasts do
 		front = math.max(front, b.p.ahead)
@@ -131,7 +131,7 @@ function GateFilm.shut(index: number, s: Sim.State, party: any): Film
 	self.clods = {}
 	self.due, self.turn = 0, 0
 	for i = 1, CLODS do
-		local size = 0.8 + 1.7 * math.random() ^ 2
+		local size = 0.6 + 1.3 * math.random() ^ 2
 		local p = Make.shard(Vector3.new(size * 1.3, size, size * 1.1), CFrame.new(0, -300, 0), if i % 4 == 0 then z.ground else pale, Rig.root)
 		p.CastShadow = false
 		table.insert(self.clods, { part = p, at = Vector3.new(0, -300, 0), v = Vector3.zero, spin = CFrame.identity, turn = CFrame.Angles(math.random() * 0.3, math.random() * 0.3, math.random() * 0.2), low = size * 0.2 })
@@ -363,7 +363,7 @@ function Film.view(self: any): (CFrame?, number)
 		fov = 60 + 4 * u
 	elseif self.shot == 4 then
 		-- От ворот назад, глазами хозяина: звери сидят и оглядываются на игрока, хранитель сел ждать.
-		at = Path.frame(g - 4 - 2 * age, -side * 19, math.max(13, self.high - 5))
+		at = Path.frame(g - 4 - 2 * math.min(age, 1.5), -side * 19, math.max(13, self.high - 5))
 		to = Path.frame(self.stop + 14, side * 5, 5)
 		fov = 56
 	else
