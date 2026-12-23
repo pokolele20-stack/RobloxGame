@@ -1,5 +1,6 @@
 --!strict
 -- Тексты: английский, русский включается в настройках. Короткая запись чисел.
+-- Слова утверждены владельцем 23.12: самые простые, как в популярных играх (Race, Quests, Rebirth, Equip). Не усложнять и не украшать.
 -- Тон: коротко и по-человечески, без восклицаний. Событие видно по картинке, текст только добавляет то, чего не видно.
 local Eggs = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Eggs"))
 
@@ -179,7 +180,7 @@ local TEXT: { [string]: { string } } = {
 	how_mill = { "Run on the treadmill to get speed", "Беги на дорожке, растёт скорость" },
 	how_drill = { "Train pets to make them stronger", "Тренируй питомцев, они станут сильнее" },
 	how_sled = { "Buy sleds and upgrades with coins", "Покупай сани и улучшения за монеты" },
-	how_far = { "Do not let the Yeti catch you", "Не дай йети себя поймать" },
+	how_far = { "Don't let the Yeti catch you", "Не дай йети себя поймать" },
 	how_fuse = { "Merge 4 of the same pet into 1", "Соедини 4 одинаковых в одного" },
 	how_over = { "Rebirth to grow faster", "Перерождайся, чтобы расти быстрее" },
 	how_again = { "Play the tutorial", "Пройти обучение" },
@@ -265,7 +266,7 @@ local TEXT: { [string]: { string } } = {
 	album_done = { "%d pets found", "Найдено питомцев: %d" },
 	rebirth_keep = { "You keep", "Останется" },
 	rebirth_lose = { "You lose", "Обнулится" },
-	j_hatch = { "Hatch eggs", "Открой яйца" },
+	j_hatch = { "Open eggs", "Открой яйца" },
 	j_drill = { "Train a pet", "Потренируй питомца" },
 	j_far = { "Reach %s m", "Проедь %s м" },
 	j_sled = { "Buy the %s", "Купи: %s" },
@@ -291,7 +292,7 @@ local TEXT: { [string]: { string } } = {
 	taken = { "Already claimed", "Уже забрано" },
 	nest_empty = { "No egg here", "Здесь нет яйца" },
 	last_pet = { "You need at least one pet", "Нужен хотя бы один питомец" },
-	gone = { "You do not have this", "У тебя этого нет" },
+	gone = { "You don't have this", "У тебя этого нет" },
 	none_left = { "None left", "Больше нет" },
 	slow = { "You need more speed", "Нужно больше скорости" },
 	busy = { "Wait a second", "Секунду" },
@@ -307,12 +308,12 @@ local TEXT: { [string]: { string } } = {
 	z_space = { "Space", "Космос" },
 	-- Магазин: что даёт товар, одной строкой
 	training = { "Speed", "Скорость" },
-	pack_bond = { "Always as strong as your best pet", "Такой же сильный, как твой лучший питомец" },
+	pack_bond = { "Always as strong as your best pet", "Сила как у лучшего питомца" },
 	w_SpeedX2 = { "Speed grows 2x faster", "Скорость растёт в 2 раза быстрее" },
 	w_CoinsX2 = { "2x coins from every race", "В 2 раза больше монет" },
 	w_PackLeader = { "2 more pets in your team", "Ещё 2 питомца в команду" },
 	w_Vip = { "+20% speed and coins, 1 free escape per race", "+20% скорости и монет, 1 спасение за заезд" },
-	w_Nests = { "Hatch 6 eggs at once", "6 яиц сразу" },
+	w_Nests = { "Open 6 eggs at once", "6 яиц сразу" },
 	w_Magnet = { "Grabs coins from half the track", "Тянет монеты с половины трассы" },
 	w_Drakkar = { "New look for your sled", "Новый вид саней" },
 	w_Lucky = { "+50% luck for rare pets", "+50% удачи на редких" },

@@ -8,7 +8,7 @@ Products.passes = {
 	CoinsX2 = { id = 2132671351, price = 249, order = 2, en = "2x Coins", ru = "2x монеты", den = "Get 2x coins from every race. Forever.", dru = "В 2 раза больше монет за каждый заезд. Навсегда." },
 	PackLeader = { id = 2130421613, price = 349, order = 3, en = "+2 Pets", ru = "+2 питомца", den = "Put 2 more pets in your team. Forever.", dru = "Ещё 2 питомца в команде. Навсегда." },
 	Vip = { id = 2130655245, price = 399, order = 4, en = "VIP", ru = "VIP", den = "+20% speed and coins, and 1 free escape every race. Forever.", dru = "+20% скорости и монет и 1 бесплатное спасение за заезд. Навсегда." },
-	Nests = { id = 2128817509, price = 199, order = 5, en = "+3 Nests", ru = "+3 гнезда", den = "Hatch 6 eggs at once. Forever.", dru = "Открывай 6 яиц сразу. Навсегда." },
+	Nests = { id = 2128817509, price = 199, order = 5, en = "+3 Nests", ru = "+3 гнезда", den = "Open 6 eggs at once. Forever.", dru = "Открывай 6 яиц сразу. Навсегда." },
 	Magnet = { id = 2128669383, price = 99, order = 6, en = "Big Magnet", ru = "Большой магнит", den = "Grabs coins from half the track. Forever.", dru = "Тянет монеты с половины трассы. Навсегда." },
 	Drakkar = { id = 2130001559, price = 299, order = 8, en = "Dragon Sled", ru = "Сани-дракон", den = "A dragon look for your sled. Does not change stats.", dru = "Вид дракона для твоих саней. На силу не влияет." },
 	Lucky = { id = 2130211479, price = 249, order = 7, paidModifier = true, en = "+50% Luck", ru = "+50% удачи", den = "Rare pets hatch 1.5x more often. Forever.", dru = "Редкие питомцы выпадают в 1,5 раза чаще. Навсегда." },
@@ -28,7 +28,7 @@ Products.products = {
 	Pull50 = { id = 3750593633, price = 19, order = 93, hidden = true, en = "x50 Pull", ru = "Рывок ×50", den = "This pet gets XP for 50 pulls. If it can't level up, you get 2 treats.", dru = "Питомец получит опыт за 50 рывков. Если расти уже некуда, получишь 2 вкусняшки." },
 	Pull100 = { id = 3750593649, price = 35, order = 94, hidden = true, en = "x100 Pull", ru = "Рывок ×100", den = "This pet gets XP for 100 pulls, at least 1 level. If it can't level up, you get 2 treats.", dru = "Питомец получит опыт за 100 рывков, минимум 1 уровень. Если расти уже некуда, получишь 2 вкусняшки." },
 	Revive = { id = 3750423449, price = 19, order = 90, hidden = true, en = "Escape", ru = "Спастись", den = "", dru = "" },
-	SkipHatch = { id = 3750423458, price = 15, order = 91, hidden = true, paidRandom = true, en = "Hatch Now", ru = "Открыть сразу", den = "Opens your egg right away. If there is no egg, you get a speed potion.", dru = "Открывает яйцо сразу. Если яйца нет, получишь зелье скорости." },
+	SkipHatch = { id = 3750423458, price = 15, order = 91, hidden = true, paidRandom = true, en = "Open Now", ru = "Открыть сразу", den = "Opens your egg right away. If there is no egg, you get a speed potion.", dru = "Открывает яйцо сразу. Если яйца нет, получишь зелье скорости." },
 } :: { [string]: any }
 
 return Products
