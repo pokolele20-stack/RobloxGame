@@ -482,7 +482,7 @@ function Scene.cosmic(s, tier)
 	local one, two = c(tier.color), c(tier.color2)
 	wash(s, "2a2f9e", 0.92, 0.24)
 	e:boom(0.6, "zone", 0.6)
-	local yaw = A(0, -(e.act.hero or 0.42), 0)
+	local yaw = A(0, -e.yawTo, 0)
 	local cast = actor(s, "aura_whale", 1.5)
 	local stars = {}
 	for i = 1, 16 do
@@ -567,7 +567,7 @@ function Scene.shadow(s, tier)
 	local one, two = c(tier.color), c(tier.color2)
 	wash(s, "1a0f33", 0.95, 0.3)
 	e:boom(1, "wild", 0.38)
-	local face = -(e.act.hero or 0.42)
+	local face = -e.yawTo
 	local yaw = A(0, face, 0)
 	local cast = actor(s, "aura_shade", 1.15)
 	for i = 1, 8 do
