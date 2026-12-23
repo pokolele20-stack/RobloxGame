@@ -39,17 +39,17 @@ local SQUAT = clone(STAND, {
 local poses: { [string]: Giants.Pose } = {
 	sleep = SLEEP,
 	-- Один глаз открылся: прислушивается.
-	peek = clone(SLEEP, { Root = { 0, 0, 0, 0, -17 }, StalkR = { -20, 0, -4, 0, -0.3 }, LidR = { -30 }, BrowR = { 0, 0, 14, 0, 0.3 } }),
-	both = clone(SLEEP, { Root = { 0, 0, 0, 0, -16 }, StalkL = { -8, 0, 4 }, LidL = { -10 }, BrowL = { 0, 0, -14, 0, 0.35 } }),
+	peek = clone(SLEEP, { Root = { 0, 0, 0, 0, -17 }, StalkR = { -20, 0, -4, 0, -0.3 }, LidR = { -30 }, BrowR = { 0, 0, 14, 0, 0.1 } }),
+	both = clone(SLEEP, { Root = { 0, 0, 0, 0, -16 }, StalkL = { -8, 0, 4 }, LidL = { -10 }, BrowL = { 0, 0, -14, 0, 0.1 } }),
 	dip = clone(SLEEP, { Root = { 4, 0, 0, 0, -19 }, StalkL = { -26, 0, 4, 0, -0.5 }, LidL = { -40 }, ArmL2 = { -30, 0, -26 } }),
 	-- Встал с запасом: тело выше обычного, клешни в стороны.
-	up = clone(STAND, { Root = { 5, 0, 0, 0, 7 }, ArmL1 = { 16, 26, 26 }, ArmL2 = { 10, 0, 24 }, ClawL = { 8, 0, 14 }, PinchL = { 0, 0, 36 }, Jaw = { -16 }, StalkL = { 8, 0, 6, 0, 0.4 }, LidL = { 8 }, BrowL = { 0, 0, -12, 0, 0.3 }, MustL = { 0, 0, -14 } }),
+	up = clone(STAND, { Root = { 5, 0, 0, 0, 7 }, ArmL1 = { 16, 26, 26 }, ArmL2 = { 10, 0, 24 }, ClawL = { 8, 0, 14 }, PinchL = { 0, 0, 36 }, Jaw = { -16 }, StalkL = { 8, 0, 6, 0, 0.4 }, LidL = { 8 }, BrowL = { 0, 0, -12, 0, 0.15 }, MustL = { 0, 0, -14 } }),
 	stand = STAND,
 	-- Щёлкнул клешнями над головой.
 	clack = clone(STAND, { Root = { 2, 0, 0, 0, 2 }, ArmL1 = { 22, 6, 8 }, ArmL2 = { 14, 0, -6 }, ClawL = { 4, 0, -14 }, PinchL = { 0, 0, -8 }, LidL = { -26 }, Jaw = { -8 }, BrowL = { 0, 0, 10 } }),
-	clackOpen = clone(STAND, { Root = { 2, 0, 0, 0, 3 }, ArmL1 = { 22, 16, 14 }, ArmL2 = { 14, 0, 8 }, ClawL = { 4, 0, 4 }, PinchL = { 0, 0, 40 }, LidL = { -6 }, BrowL = { 0, 0, -6, 0, 0.2 } }),
+	clackOpen = clone(STAND, { Root = { 2, 0, 0, 0, 3 }, ArmL1 = { 22, 16, 14 }, ArmL2 = { 14, 0, 8 }, ClawL = { 4, 0, 4 }, PinchL = { 0, 0, 40 }, LidL = { -6 }, BrowL = { 0, 0, -6, 0, 0.1 } }),
 	-- Заметил: глаза вытянулись к саням.
-	notice = clone(STAND, { Root = { -5, 0, 0, 0, -1 }, StalkL = { -22, 0, 2, 0, 0.35 }, LidL = { 8 }, BrowL = { 0, 0, -10, 0, 0.3 }, ArmL1 = { -4, 0, 4 }, Jaw = { -10 }, PinchL = { 0, 0, 20 } }),
+	notice = clone(STAND, { Root = { -5, 0, 0, 0, -1 }, StalkL = { -22, 0, 2, 0, 0.35 }, LidL = { 8 }, BrowL = { 0, 0, -10, 0, 0.15 }, ArmL1 = { -4, 0, 4 }, Jaw = { -10 }, PinchL = { 0, 0, 20 } }),
 	run = clone(SQUAT, { Root = { -3, 0, 0, 0, -3 } }),
 	squat = SQUAT,
 	-- Нога пошла вверх: тело валится на другую сторону, клешня уравновешивает.
@@ -68,7 +68,7 @@ local poses: { [string]: Giants.Pose } = {
 	-- Стойка после топа: кулаки в землю, смотрит вслед волне.
 	glare = clone(SQUAT, { Root = { -6, 0, 0, -2, -6 }, ArmL1 = { -30, 10, 8 }, ArmL2 = { -44, 0, 6 }, ClawL = { -30, 0, 0 }, LidL = { -34 } }),
 	-- Перепрыгнули: глаза вылезли, рот открыт, клешни повисли.
-	stare = clone(STAND, { Root = { 6, 0, 0, 0, 5 }, StalkL = { 4, 0, 4, 0, 0.95 }, LidL = { 10 }, BrowL = { 0, 0, -18, 0, 0.7 }, Jaw = { -34 }, ArmL1 = { -8, 14, 8 }, ArmL2 = { -104, 0, 12 }, ClawL = { -34, 0, 10 }, PinchL = { 0, 0, 34 }, MustL = { 0, 0, 20 } }),
+	stare = clone(STAND, { Root = { 6, 0, 0, 0, 5 }, StalkL = { 4, 0, 4, 0, 0.95 }, LidL = { 10 }, BrowL = { 0, 0, -18, 0, 0.35 }, Jaw = { -34 }, ArmL1 = { -8, 14, 8 }, ArmL2 = { -104, 0, 12 }, ClawL = { -34, 0, 10 }, PinchL = { 0, 0, 34 }, MustL = { 0, 0, 20 } }),
 	-- Поклон борцу, который выиграл.
 	bow = clone(STAND, { Root = { -22, 0, 0, 0, -5 }, StalkL = { -34, 0, 4 }, LidL = { -112 }, BrowL = { 0, 0, -8 }, ArmL1 = { -10, -22, 0 }, ArmL2 = { -20, 0, -18 }, ClawL = { -10, 0, -14 }, PinchL = { 0, 0, -8 }, Gaze = { 0 } }),
 	-- Попал: качается на ногах и хлопает клешнями.
@@ -128,6 +128,7 @@ local look: Giants.Look = {
 		return 5 - STOMP * (70 + v * 0.25)
 	end,
 	poses = poses,
+	-- Дорожки после удара начинаются с позы на нуле: сдвиг тела добавляет frame, из прошлого кадра его брать нельзя.
 	main = {
 		{ at = -4.7, pose = "sleep" }, { at = -4.45, pose = "peek", ease = "back" }, { at = -4.2, pose = "peek" }, { at = -4.05, pose = "both", ease = "back" }, { at = -3.8, pose = "both" }, { at = -3.62, pose = "dip" },
 		{ at = -3.36, pose = "up", ease = "rise" }, { at = -3.14, pose = "stand", ease = "soft" }, { at = -3.02, pose = "clackOpen", ease = "rise" }, { at = -2.94, pose = "clack", ease = "fall" }, { at = -2.8, pose = "clackOpen", ease = "rise" }, { at = -2.72, pose = "clack", ease = "fall" },
@@ -135,9 +136,9 @@ local look: Giants.Look = {
 		{ at = -1.62, pose = "squat" }, { at = -1.4, pose = "lift" }, { at = -1.24, pose = "hold", ease = "rise" }, { at = -1.13, pose = "hold" }, { at = STOMP, pose = "slam", ease = "fall" }, { at = -0.92, pose = "slam" },
 		{ at = -0.72, pose = "bounce", ease = "rise" }, { at = -0.48, pose = "glare", ease = "back" }, { at = 0.16, pose = "glare" },
 	},
-	miss = { { at = 0.18, pose = "stare", ease = "back" }, { at = 0.95, pose = "stare" }, { at = 1.25, pose = "bow" }, { at = 1.7, pose = "bow" }, { at = 1.95, pose = "stand", ease = "back" }, { at = 2.45, pose = "settle" }, { at = 2.9, pose = "sleep" } },
-	hit = { { at = 0.2, pose = "laugh", ease = "back" }, { at = 1.7, pose = "laugh" }, { at = 1.95, pose = "stand" }, { at = 2.45, pose = "settle" }, { at = 2.9, pose = "sleep" } },
-	pass = { { at = 0.5, pose = "stand" }, { at = 1.6, pose = "notice" }, { at = 2.2, pose = "stand" }, { at = 2.9, pose = "settle" }, { at = 3.4, pose = "sleep" } },
+	miss = { { at = 0, pose = "glare" }, { at = 0.18, pose = "stare", ease = "back" }, { at = 0.95, pose = "stare" }, { at = 1.25, pose = "bow" }, { at = 1.7, pose = "bow" }, { at = 1.95, pose = "stand", ease = "back" }, { at = 2.45, pose = "settle" }, { at = 2.9, pose = "sleep" } },
+	hit = { { at = 0, pose = "glare" }, { at = 0.2, pose = "laugh", ease = "back" }, { at = 1.7, pose = "laugh" }, { at = 1.95, pose = "stand" }, { at = 2.45, pose = "settle" }, { at = 2.9, pose = "sleep" } },
+	pass = { { at = 0, pose = "squat" }, { at = 0.5, pose = "stand" }, { at = 1.6, pose = "notice" }, { at = 2.2, pose = "stand" }, { at = 2.9, pose = "settle" }, { at = 3.4, pose = "sleep" } },
 	soft = {
 		Crys = { 24, 0.16, 0.014 }, StalkL = { 17, 0.2, 0.035 }, StalkR = { 16, 0.2, 0.035 }, MustL = { 14, 0.22, 0.05 }, MustR = { 14, 0.22, 0.05 }, Jaw = { 24, 0.35, 0.02 }, BrowL = { 22, 0.3, 0.02 }, BrowR = { 22, 0.3, 0.02 },
 		ClawL = { 22, 0.35, 0.015 }, ClawR = { 22, 0.35, 0.015 }, PinchL = { 26, 0.3, 0.01 }, PinchR = { 26, 0.3, 0.01 },
@@ -189,33 +190,24 @@ local look: Giants.Look = {
 		lean = lean * lean * (3 - 2 * lean)
 		local bob = if t > -2.3 and t < -1.8 then math.abs(math.sin((t + 2.3) / 0.12 * math.pi)) else 0
 		local home = if after then math.clamp((g.since - 2.05) / 0.5, 0, 1) else 0
-		if g.track == "pass" then
-			go = 0
-		end
 		add(g, "Root", 0, 0, 0, GO * go * (1 - 0.5 * home), 1.6 * bob, far * lean * (1 - home))
 
 		-- Ноги.
-		if g.track == "pass" then
-			for i = 1, 6 do
-				g.foot[i] = g.foot[i] or under(g, i, 0, 1)
+		for i = 1, 6 do
+			local at = walk(g, i, under(g, i, 0, 1.26), STEPS, t)
+			if i == AR and g.track ~= "pass" and t > -1.62 then
+				-- Топ: нога идёт вверх и в сторону, замирает, падает. Потом отходит от дороги.
+				local up = math.clamp((t + 1.6) / 0.34, 0, 1)
+				up = up * up * (3 - 2 * up)
+				local down = math.clamp((t + 1.12) / (STOMP + 1.12), 0, 1) ^ 3
+				local h = up * (1 - down)
+				local road = Path.frame(g.spot.d + g.look.d)
+				at += Vector3.new(0, 27 * h, 0) - road.RightVector * (9 * h + 3 * down) + road.LookVector * far * up
 			end
-		else
-			for i = 1, 6 do
-				local at = walk(g, i, under(g, i, 0, 1.26), STEPS, t)
-				if i == AR and t > -1.62 and t < 0.6 then
-					-- Топ: нога идёт вверх и в сторону, замирает, падает. Потом отходит от дороги.
-					local up = math.clamp((t + 1.6) / 0.34, 0, 1)
-					up = up * up * (3 - 2 * up)
-					local down = math.clamp((t + 1.12) / (STOMP + 1.12), 0, 1) ^ 3
-					local h = up * (1 - down)
-					local road = Path.frame(g.spot.d + g.look.d)
-					at += Vector3.new(0, 27 * h, 0) - road.RightVector * (9 * h + 3 * down) + road.LookVector * far * up
-				end
-				if after then
-					at = walk(g, i, at, BACK, g.since)
-				end
-				g.foot[i] = at
+			if after then
+				at = walk(g, i, at, BACK, g.since)
 			end
+			g.foot[i] = at
 		end
 
 		-- Дышит, усы и глаза живут отдельно.

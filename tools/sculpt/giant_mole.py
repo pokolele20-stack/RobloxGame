@@ -2,7 +2,7 @@
 Силуэт: перевёрнутый треугольник. Огромные плечи и лапы-лопаты до земли, крохотный зад, голова вросла в плечи, сверху пень набекрень.
 Варианты были: сурок столбиком (лапы мелкие, нечем рыть), клин на четырёх (похож на чужого медведя, морда в землю), плечистый с лапами-лопатами и пнём (взят: понятно, чем он бьёт).
 Главное: 1) лапы-лопаты с пятью когтями; 2) розовый нос-звезда и два резца; 3) пень с корнями и мухоморами на макушке, он болтается отдельно.
-Кости сверх обычных: Hat пень, Nose нос-звезда, ClawL пять когтей разом, CheekL щёки, BellyC брюхо, Mound бугор у норы, MoundAL..MoundCL три бугра на дороге из двух половин (раскрываются, когда их пробивают), Hump бегущий кротовый ход."""
+Кости сверх обычных: Hat пень, Nose нос-звезда, ClawL пять когтей разом, CheekL щёки, BellyC брюхо, Mound бугор у норы, MoundA..MoundC три бугра на дороге, RimA..RimC то, что от них остаётся: вал земли вокруг ямы, Hump бегущий кротовый ход."""
 import sys; sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from lib import *
 EYE = A(1.1, -3.32, 8.98); ER = .43
@@ -13,7 +13,7 @@ m = Model('giant_mole', dict(Main='#6a4a78', Deep='#43305c', Mane='#9a6fa0', Fac
  'EarL': ('Head', (1.62, -1.1, 9.3), (2.3, -1.0, 9.9)), 'EyeL': ('Head', tuple(EYE), tuple(EYE + A(0, -.4, 0))), 'LidL': ('Head', tuple(EYE), tuple(EYE + A(0, -.4, 0))), 'BrowL': ('Head', (.7, -3.5, 9.55), (1.6, -3.2, 9.6)),
  'ArmL1': ('Chest', (3.2, -.2, 6.6), (4.9, -.9, 4.2)), 'ArmL2': ('ArmL1', (4.9, -.9, 4.2), (5.2, -2.2, 1.5)), 'ArmL3': ('ArmL2', (5.2, -2.2, 1.5), (5.3, -4.4, .8)), 'ClawL': ('ArmL3', (5.3, -4.0, .95), (5.3, -5.4, .5)),
  'LegL1': ('Body', (1.6, 2.2, 2.6), (2.1, 1.3, 1.4)), 'LegL2': ('LegL1', (2.1, 1.3, 1.4), (2.2, 1.9, .5)), 'LegL3': ('LegL2', (2.2, 1.9, .5), (2.4, -.2, .3)),
- 'Mound': (None, (0, 0, 0), (0, 0, 1)), 'MoundAL': (None, (2.4, -14, 0), (2.4, -14, 1)), 'MoundBL': (None, (2.4, -20, 0), (2.4, -20, 1)), 'MoundCL': (None, (2.4, -26, 0), (2.4, -26, 1)), 'Hump': (None, (0, -9, 0), (0, -9, 1))}, gait='walk')
+ 'Mound': (None, (0, 0, 0), (0, 0, 1)), **{n + 'ABC'[i]: (None, (0, -14 - 6 * i, 0), (0, -14 - 6 * i, 1)) for n in ('Mound', 'Rim') for i in range(3)}, 'Hump': (None, (0, -9, 0), (0, -9, 1))}, gait='walk')
 m.flat = .004
 one = lambda n: {n: 1.0}
 
@@ -28,7 +28,7 @@ b.ball('Head', (0, -1.9, 8.55), (2.0, 1.85, 1.6), k=.4).limb('Head', (0, -2.8, 8
 b.ball('LegL1', (1.75, 1.9, 2.1), (1.15, 1.35, 1.3), k=.5).limb('LegL2', (2.1, 1.4, 1.3), (2.2, 1.7, .6), .85, .7, .3).limb('LegL3', (2.2, 1.6, .5), (2.4, -.1, .42), .68, .72, .25)
 b.ball('Tail', (0, 4.2, 3.0), (.7, .9, .65), k=.4)
 b.carve((1.22, -3.72, 8.98), (.44, .34, .42), k=.2).slab((0, 0, .03), (0, 0, -1), .06)
-V, F = b.mesh((0, -6.0, -.2), (7.6, 5.6, 11), .13, 1780); V, F = b.tidy(V, F); W0 = b.weights(V, .5); m.body(V, F, W0, 'Main')
+V, F = b.mesh((0, -6.0, -.2), (7.6, 5.6, 11), .13, 1735); V, F = b.tidy(V, F); W0 = b.weights(V, .5); m.body(V, F, W0, 'Main')
 def hit(o, d, far=16):
     o, d = A(*o), unit(A(*d)); T = np.linspace(0, far, 320); h = b.field(o + d * T[:, None]); j = np.argmax(h < 0)
     if not (h < 0).any(): return None, None
@@ -124,16 +124,19 @@ def heap():      # кольцо комьев вокруг норы: снаруж
 m.loft(heap(), ['BarkD', 'Soil', 'Soil', 'Soil', 'BarkD', 'BarkD'], [one('Mound')] * 7, 'round_soil', mirror=False)
 for i in range(7):       # куски дёрна по гребню
     a = i * .9 + .2; o = A(5.3 * math.sin(a), -5.3 * math.cos(a), .95); m.rock([(1.0 * math.cos(k * 1.26 + i), .8 * math.sin(k * 1.26 + i)) for k in range(5)], .4, tuple(o), (20 * math.sin(i * 2), 18 * math.cos(i * 3), i * 40), 'Mound', 'rocks', ('Soil', 'MossD', 'Moss'), 1 + .25 * (i % 3), mirror=False)
-def half(cy, bn, turn):   # половина бугра: шов по x = 0 рваный, внутри земля, снаружи дёрн
-    n = 7; at = [-90 + 180 * k / (n - 1) for k in range(n)]
-    def ring(r, z, lump=0): return [A(max(.0, r * math.cos(math.radians(a))) * (1 + lump * math.sin(3 * k + turn)), cy + 1.08 * r * math.sin(math.radians(a)) * (1 + lump * .5 * math.sin(2 * k + turn)), z * (1 + lump * math.sin(4 * k + turn))) for k, a in enumerate(at)] + [A(.05 + .22 * abs(math.sin(5 * q + turn)) * (r > .5), cy - 1.08 * r * q, z * .97) for q in (-.6, -.2, .25, .65)]
-    q0 = len(m.t); m.loft([ring(2.42, -.35), ring(2.3, .12, .05), ring(1.85, .78, .1), ring(1.15, 1.28, .12), ring(.5, 1.5, .05)], ['BarkD', 'Soil', 'Soil', 'Soil'], [one(bn)] * 5, 'round_soil')
-    for t in m.t[q0:]:
-        P = np.abs(t[1][:, 0]); nz = np.cross(t[1][1] - t[1][0], t[1][2] - t[1][0]); nz = nz / (np.linalg.norm(nz) + 1e-9)
-        if P.max() < .3 or nz[2] < -.5: t[0] = 'BarkD'
-    for i, (a, r, z) in enumerate(((-40, 1.75, .8), (35, 1.8, .85))):       # трава клочьями
-        t = math.radians(a); o = A(r * math.cos(t), cy + r * math.sin(t), z - .1); m.lock([o, o + A(.12, .05, .4), o + A(.35 * math.cos(t), .35 * math.sin(t), .75)], .2, .09, (math.cos(t), math.sin(t), .2), ['MossD', 'Moss'], bn, 'grass', n=3, border=.5, w0=.9)
-for cy, bn, t in ((-14, 'MoundAL', .3), (-20, 'MoundBL', 1.7), (-26, 'MoundCL', 3.4)): half(cy, bn, t)
+def dome(cy, bn, turn):       # бугор до удара: земля вспучена, по гребню трещины, сверху клочья травы
+    n = 10
+    def ring(r, z, lump=0.): return [A(r * (1 + lump * math.sin(3 * a + turn)) * math.sin(a), cy - 1.05 * r * (1 + lump * math.sin(2 * a + turn)) * math.cos(a), z * (1 + lump * math.sin(4 * a + turn))) for a in np.linspace(0, 2 * math.pi, n, endpoint=False)]
+    m.loft([ring(2.42, -.35), ring(2.3, .12, .05), ring(1.85, .78, .1), ring(1.15, 1.28, .12), [A(.1, cy, 1.55)]], ['BarkD', 'Soil', 'Soil', 'BarkD'], [one(bn)] * 5, 'round_soil', mirror=False)
+    for a in (.4, 3.2):
+        o = A(1.7 * math.sin(a), cy - 1.7 * math.cos(a), .75); m.lock([o, o + A(.1, .05, .4), o + A(.35 * math.sin(a), -.35 * math.cos(a), .75)], .2, .09, (math.sin(a), -math.cos(a), .2), ['MossD', 'Moss'], bn, 'grass', n=3, border=.5, w0=.9, mirror=False)
+def crater(cy, bn, turn):     # после удара: вал рваной земли вокруг ямы, на гребне куски дёрна
+    n = 10
+    def ring(r, z, lump=0., q=0): return [A(r * k * math.sin(a), cy - r * k * math.cos(a), z * (1 + lump * math.sin(5 * a + turn + q))) for a in np.linspace(0, 2 * math.pi, n, endpoint=False) for k in [1 + .09 * math.sin(3 * a + turn) + .05 * math.sin(7 * a + q)]]
+    m.loft([ring(2.75, -.3), ring(2.4, .42, .35), ring(2.0, .95, .3, 2), ring(1.6, .8, .2, 4), ring(1.15, .22, .1), [A(0, cy, .05)]], ['BarkD', 'Soil', 'Soil', 'BarkD', 'BarkD'], [one(bn)] * 6, 'round_soil', mirror=False)
+    for i in range(3):
+        a = i * 2.1 + turn; m.rock([(.5 * math.cos(k * 1.26 + i), .42 * math.sin(k * 1.26 + i)) for k in range(5)], .24, (2.25 * math.sin(a), cy - 2.25 * math.cos(a), .75), (25 * math.sin(i * 2), 22 * math.cos(i * 3), i * 40), bn, 'rocks', ('Soil', 'MossD', 'Moss'), 1 + .2 * (i % 3), mirror=False)
+for i in range(3): dome(-14 - 6 * i, 'Mound' + 'ABC'[i], .3 + 1.5 * i); crater(-14 - 6 * i, 'Rim' + 'ABC'[i], .8 + 1.7 * i)
 def ridge():      # кротовый ход: круглый лоб впереди, хвост сходит на нет, по гребню трещина
     G = []
     for i, (y, w, z) in enumerate(((-2.0, .5, .25), (-1.5, 1.35, .95), (-.6, 1.8, 1.4), (.6, 1.6, 1.15), (2.0, 1.2, .8), (3.6, .85, .5), (5.2, .35, .15))):
@@ -145,5 +148,5 @@ for t in m.t:
 from collections import Counter; print(Counter(t[3] for t in m.t).most_common())
 print('ТРЕУГОЛЬНИКОВ', len(m.t), 'КОСТЕЙ', len(m.bones))
 import os
-if os.environ.get('ONLY'): m.t = [t for t in m.t if not any(k.startswith(('Mound', 'Hump')) for w in t[2] for k in w)]      # для просмотра одного зверя
+if os.environ.get('ONLY'): m.t = [t for t in m.t if not any(k.startswith(('Mound', 'Rim', 'Hump')) for w in t[2] for k in w)]      # для просмотра одного зверя
 shots(m, face=(A(0, -3.4, 8.4), 3.2))

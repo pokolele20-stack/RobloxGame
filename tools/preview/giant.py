@@ -64,7 +64,7 @@ def draw(fr):
     lay = Image.new('L', (wide, tall)); dl = ImageDraw.Draw(lay)
     for i in np.nonzero(ok & (dz.min(1) > 2))[0]: dl.polygon([tuple(p) for p in s[i]], fill=70)
     im.paste(Image.new('RGB', im.size, '#33507a'), mask=lay); dr = ImageDraw.Draw(im, 'RGBA')
-    no = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); no /= np.maximum(np.linalg.norm(no, axis=1, keepdims=True), 1e-9); face = ((eye - m) * no).sum(1) > 0; li = .66 + .42 * np.maximum(0, no @ light); col = np.clip(rgb * li[:, None], 0, 255).astype(int); s, dz = pr(t); see = ok & face & (dz.min(1) > 2)
+    no = np.cross(t[:, 2] - t[:, 0], t[:, 1] - t[:, 0]); no /= np.maximum(np.linalg.norm(no, axis=1, keepdims=True), 1e-9); face = ((eye - m) * no).sum(1) > 0; li = .66 + .42 * np.maximum(0, no @ light); col = np.clip(rgb * li[:, None], 0, 255).astype(int); s, dz = pr(t); see = ok & face & (dz.min(1) > 2)
     items = [(dz[i].mean(), s[i], tuple(col[i])) for i in np.nonzero(see)[0]]; d, sx, sy = (float(q) for q in fr[1].split()[3:6])
     for x0, x1, y0, y1, d0, d1, c in ((-3, 3, 0, 5, -6, 6, (200, 60, 50)), (-5, 5, 0, 7, 12, 34, (90, 90, 190))):     # сани и упряжка коробками
         for nx, q in ((0, [(x0, y1, d0), (x1, y1, d0), (x1, y1, d1), (x0, y1, d1)]), (1, [(x1, y0, d0), (x1, y1, d0), (x1, y1, d1), (x1, y0, d1)]), (2, [(x0, y0, d0), (x1, y0, d0), (x1, y1, d0), (x0, y1, d0)]), (1, [(x0, y0, d0), (x0, y1, d0), (x0, y1, d1), (x0, y0, d1)])):

@@ -40,7 +40,7 @@ TrackView.open(s.d - 50, s.d + v * 6)
 print("великан", pick.d, "зерно", seed, "скорость", v)
 local n = 0
 local function side()
-	local at = pick.d + 17
+	local at = pick.d + Giants.now().look.d
 	local cam = WS.CurrentCamera
 	cam.FieldOfView = 50
 	cam.CFrame = CFrame.lookAt(Path.frame(at - 105, -58, 34).Position, Path.frame(at + 6, 40, 20).Position)

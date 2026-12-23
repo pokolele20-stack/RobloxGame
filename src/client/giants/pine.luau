@@ -202,7 +202,8 @@ local look: Giants.Look = {
 				data.far = g.at.d + g.at.v * math.clamp(1.75 - (g.at.v - 100) * 0.002, 1.05, 1.75) + 14
 				TrackView.sweep(data.far - 34, data.far + 34, 62, 34, Vector3.new(-20, 0, 0))
 			elseif now > 0 then
-				data.x = beside(g, data.spots[now].x, if now == 3 then 21 else 13)
+				data.x = beside(g, data.spots[now].x, if now == 3 then 21 else 15)
+				data.spots[now].out = data.x
 			end
 		end
 		if now == 4 then
@@ -275,7 +276,7 @@ local look: Giants.Look = {
 
 		-- Бугор у норы: вздувается от рывка, оседает; когда медведь вынырнул впереди, бугор уже там.
 		local rise = math.clamp((t + 3.5) / 0.2, 0, 1)
-		local high = if now == 4 then -7 + 7.4 * math.clamp((g.since - 0.12) / 0.16, 0, 1) - 6 * math.clamp((g.since - 2.4) / 0.6, 0, 1) else 2 * rise - 1 * math.clamp((t + 3.2) / 0.3, 0, 1)
+		local high = if now == 4 then -7 + 7.4 * math.clamp((g.since - 0.12) / 0.16, 0, 1) - 6 * math.clamp((g.since - 2.4) / 0.6, 0, 1) else 1.6 * rise - 1 * math.clamp((t + 3.2) / 0.3, 0, 1)
 		g.fixed.Mound = if now == 4 then Path.frame(data.far, 60, -2.4 + high) else g.home * CFrame.new(0, high, 0)
 
 		-- Бегущий ход: от норы к первому бугру и дальше от бугра к бугру.
@@ -299,25 +300,26 @@ local look: Giants.Look = {
 		end
 		g.fixed.Hump = hump or CFrame.new(g.home.Position - Vector3.new(0, 60, 0))
 
-		-- Три бугра: пучатся с предупреждения, раскрываются от удара двумя створками, потом осыпаются.
-		for i, name in { "MoundA", "MoundB", "MoundC" } do
+		-- Три бугра: пучатся с предупреждения, в миг удара бугра больше нет, вокруг зверя вал земли. Потом оседает.
+		for i, letter in { "A", "B", "C" } do
 			local spot = if data.spots then data.spots[i] else nil
-			local up, open, jolt = -60, 0, 0
+			local mound, rim = CFrame.new(g.home.Position - Vector3.new(0, 60, 0)), CFrame.new(g.home.Position - Vector3.new(0, 60, 0))
 			if spot and g.track ~= "pass" then
 				local late = t - (i - 1) * 0.42
-				local grow = math.clamp((late + 1.6) / 1.3, 0, 1)
-				local near = math.clamp((late + 0.2) / 0.17, 0, 1) -- медведь подошёл
-				up = -7.4 + 4.2 * grow * grow + 2.6 * near * near - 3 * math.clamp((late - 0.15) / 0.25, 0, 1) - 3 * math.clamp((late - 0.8) / 0.9, 0, 1)
-				jolt = math.sin(clock * 41 + i * 2) * (0.25 + 0.5 * grow) * (if late < 0 then 1 else 0)
-				local u = math.clamp((late + 0.03) / 0.13, 0, 1)
-				open = 56 * (1 - (1 - u) ^ 3) - 40 * math.clamp((late - 0.12) / 0.25, 0, 1) ^ 2
+				if late < 0.05 then
+					local grow = math.clamp((late + 1.6) / 1.3, 0, 1)
+					local near = math.clamp((late + 0.2) / 0.17, 0, 1) -- медведь подошёл
+					local jolt = math.sin(clock * 41 + i * 2) * (0.25 + 0.5 * grow)
+					local up = -7.4 + 4.2 * grow * grow + 2.8 * near * near - 9 * math.clamp(late / 0.05, 0, 1)
+					mound = Path.frame(spot.d, spot.x, up + jolt * 0.4) * CFrame.Angles(0, 0, math.rad(jolt * 1.5))
+				end
+				if late > -0.02 and late < 3 then
+					local u = math.clamp((late + 0.02) / 0.12, 0, 1)
+					local pop = 1 + 2.7 * (u - 1) ^ 3 + 1.7 * (u - 1) ^ 2
+					rim = Path.frame(spot.d, spot.out or spot.x, -6 + 6 * pop - 2 * math.clamp((late - 0.3) / 0.6, 0, 1))
+				end
 			end
-			local at = if spot then Path.frame(spot.d, spot.x, up + jolt * 0.5) else CFrame.new(g.home.Position - Vector3.new(0, 60, 0))
-			local out = open / 56
-			local edge = 2.4 * k
-			for half, side in { L = -1, R = 1 } :: { [string]: number } do
-				g.fixed[name .. half] = at * CFrame.new(side * (edge + out * 1.2), -out * 0.6, 0) * CFrame.Angles(0, 0, math.rad(-side * open + jolt * 1.5))
-			end
+			g.fixed["Mound" .. letter], g.fixed["Rim" .. letter] = mound, rim
 		end
 		-- Выныривает впереди: звук и земля один раз.
 		if now == 4 and g.since > 0.14 and not data.up then
