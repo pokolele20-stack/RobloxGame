@@ -9,17 +9,20 @@ type Move = Kit.Move
 local E: { [string]: Kit.Act } = {}
 
 -- Молния раскалывает яйцо. Волк вылетает боком, тормозит в снегу, рычит в лицо, подходит и воет: гроза отвечает.
-E.storm_wolf = { time = 4.9, hero = { turn = 0.5, high = 0.1, look = 0.4, see = 1.42 }, shots = {
+E.storm_wolf = { time = 4.9, hero = { turn = 0.5, high = 0.1, look = 0.4, see = 1.27 }, shots = {
 	-- Бросок в профиль: камера низко и сбоку, волк летит через кадр.
 	{ t = 0, turn = 0.15, high = 0.1, look = 0.26, see = 1.0, on = 0.55 },
-	{ t = 0.62, turn = 0.05, high = 0.09, look = 0.3, see = 1.5, on = 0.8 },
-	{ t = 1.25, turn = -0.1, high = 0.1, look = 0.24, see = 1.3 },
+	{ t = 0.62, turn = 0.05, high = 0.09, look = 0.3, see = 1.15, on = 0.95 },
+	{ t = 1.25, turn = -0.1, high = 0.1, look = 0.3, see = 1.02 },
 	-- Морда крупно: оскал и глаза.
 	{ t = 1.45, turn = 0.3, high = 0.2, look = -0.02, see = 0.6, node = "Head", fov = 34, cut = true },
 	{ t = 2.35, turn = 0.12, high = 0.24, look = 0.0, see = 0.44, node = "Head", fov = 34 },
 	-- Идёт на зрителя, камера у самых лап.
 	{ t = 2.4, turn = 0.1, high = 0.05, look = 0.36, see = 0.95, on = 0.3, cut = true },
-	{ t = 3.3, turn = 0.4, high = 0.06, look = 0.42, see = 1.15, on = 0.8 },
+	{ t = 3.2, turn = 0.3, high = 0.05, look = 0.4, see = 0.95, on = 0.8 },
+	-- Перед воем камера под самой грудью, на вое отъезжает и открывает всё небо.
+	{ t = 3.75, turn = 0.42, high = 0.08, look = 0.45, see = 0.88 },
+	{ t = 4.1, turn = 0.45, high = 0.09, look = 0.45, see = 0.96 },
 }, play = function(e: any): Move
 	local h = e.tall
 	local side, back = h * 0.34, h * 0.36
@@ -32,7 +35,7 @@ E.storm_wolf = { time = 4.9, hero = { turn = 0.5, high = 0.1, look = 0.4, see = 
 		{ 1.12, side + h * 0.14, back, how = "slide", yaw = 0.05 },
 		{ 2.35, side + h * 0.14, back, yaw = 0.1 },
 		{ 3.35, 0, 0, yaw = 0.45 },
-		{ 4.2, 0, 0, yaw = 0 },
+		{ 4.2, 0, 0, yaw = 0.4 },
 	}
 	stops[1].yaw = -1.5
 	local play = e:path(stops, 0, 0.5)
@@ -42,7 +45,6 @@ E.storm_wolf = { time = 4.9, hero = { turn = 0.5, high = 0.1, look = 0.4, see = 
 	end)
 	e:cue(0.6, function()
 		e:slam(land, 1.15, "crash")
-		e.body.keys = {}
 	end)
 	for i = 0, 4 do
 		e:cue(0.66 + i * 0.07, function()
@@ -57,6 +59,8 @@ E.storm_wolf = { time = 4.9, hero = { turn = 0.5, high = 0.1, look = 0.4, see = 
 		e:boom(0.8, "roar", 1.25)
 	end)
 	e:act_("shake", 2.25, 0.6, 0.35)
+	-- После воя голова поворачивается к зрителю, тело остаётся вполоборота.
+	e:pose({ { 0, {} }, { 4.6, {} }, { 5.3, { look = -0.75, chestY = -0.12 } } })
 	local cry = e:act_("howl", 3.2, 2.1, 1.15)
 	local bolts = Kit.bolts(e, { V3(-h * 0.95, 0, h * 1.7), V3(h * 1.05, 0, h * 1.5), V3(h * 0.1, 0, h * 2.1), V3(0, 0, 0.4) }, h * 2.6, blue)
 	-- Молния бьёт в яйцо в миг раскрытия, потом далеко за спиной, на вое сразу две.

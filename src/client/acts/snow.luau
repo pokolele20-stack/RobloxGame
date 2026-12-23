@@ -8,9 +8,9 @@ type Move = Kit.Move
 local E: { [string]: Kit.Act } = {}
 
 -- Из чаши торчат уши, потом любопытная мордочка. Огляделся, прыгнул, два подскока, чихнул и удивился сам.
-E.frost_jerboa = { time = 3.1, bowl = true, hero = { turn = 0.34, high = 0.42, look = 0.4, see = 1.44 }, shots = {
-	{ t = 0, turn = 0.2, high = 0.75, look = 0.5, see = 1.05, on = 0 },
-	{ t = 0.9, turn = 0.05, high = 0.72, look = 0.52, see = 0.92, on = 0 },
+E.frost_jerboa = { time = 3.1, bowl = true, hero = { turn = 0.34, high = 0.34, look = 0.35, see = 1.52 }, shots = {
+	{ t = 0, turn = 0.2, high = 0.52, look = 0.36, see = 0.74, on = 0 },
+	{ t = 0.95, turn = 0.02, high = 0.5, look = 0.44, see = 0.7, on = 0 },
 	{ t = 1.5, turn = 0.16, high = 0.35, look = 0.45, see = 1.6, on = 0.7 },
 	{ t = 2.1, turn = 0.26, high = 0.32, look = 0.36, see = 1.35 },
 }, play = function(e: any): Move
@@ -26,9 +26,9 @@ E.frost_jerboa = { time = 3.1, bowl = true, hero = { turn = 0.34, high = 0.42, l
 		{ 1.62, far, -1.2, yaw = 0.7 },
 		{ 1.88, far * 0.42, -1.5, how = "leap", high = h * 0.2, yaw = 1, sink = 0.1, set = 0.12 },
 		{ 1.98, far * 0.42, -1.5, yaw = 0.6 },
-		{ 2.24, 0, 0, how = "leap", high = h * 0.16, yaw = 0.34, sink = 0.1, set = 0.3 },
-		{ 4, 0, 0, yaw = 0.34 },
-	}, 1.12, 1.42)
+		{ 2.24, 0, 0, how = "leap", high = h * 0.16, yaw = 0.12, sink = 0.1, set = 0.3 },
+		{ 4, 0, 0, yaw = 0.12 },
+	}, 1.12, 1.42, { 0.1, 0.7, e.cub * 1.35 })
 	-- Уши: сначала дёргаются одни они, потом голова.
 	e:pose({ { 0, { ears = -0.5 } }, { 0.2, { ears = 0.5 } }, { 0.28, { ears = -0.2 } }, { 0.36, { ears = 0.5 } }, { 0.5, { ears = 0.2 } }, { 1.6, {} } })
 	e:act_("look", 0.6, 0.32, 0.9, 1)

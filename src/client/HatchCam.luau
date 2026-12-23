@@ -156,8 +156,8 @@ local function egg(e: any): (Vector3, Vector3)
 	local long = if e.span and e.span > 1 then 1 else 0.45
 	local yaw = 0.3 + 0.1 * sin(e.clock * 0.6) - 0.22 * tense * long
 	e.seen = yaw
-	local far = 18.6 - math.min(e.hits or 0, 6) * 0.42 - e.kick * 1.3 - 3.2 * tense * long
-	local high, look = 4.6 - 3.4 * tense * long, 3.55 + 0.5 * tense * long
+	local far = 15.6 - math.min(e.hits or 0, 6) * 0.42 - e.kick * 1.3 - 3.2 * tense * long
+	local high, look = 4.6 - 3.4 * tense * long, 3.75 + 0.5 * tense * long
 	return V3(sin(yaw) * far, high, -cos(yaw) * far), V3(0, look, 0)
 end
 

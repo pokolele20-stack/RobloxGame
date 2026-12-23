@@ -273,16 +273,17 @@ function Show.pose(e: any, keys: { Acting.Key })
 	e.body.keys = keys
 end
 -- Путь зверя. Возвращает готовый play появления: born и grown, когда он растёт от скорлупы до полного роста.
-function Show.path(e: any, stops: { Acting.Stop }, born: number, grown: number, each: ((number, number) -> ())?): (number, number) -> (CFrame, string, number)
+function Show.path(e: any, stops: { Acting.Stop }, born: number, grown: number, warm: { number }?): (number, number) -> (CFrame, string, number)
 	local where = Acting.path(stops)
 	local from = e.scaled
-	return function(t: number, dt: number): (CFrame, string, number)
+	return function(t: number, _dt: number): (CFrame, string, number)
 		local u = math.clamp((t - born) / (grown - born), 0, 1)
-		e:scale(from + (1 - from) * (1 - (1 - u) ^ 2.2))
-		e.body.t = t
-		if each then
-			each(t, dt)
+		local base = from
+		if warm then -- { с, до, размер }: подрос ещё в чаше
+			base += (warm[3] - from) * soft((t - warm[1]) / (warm[2] - warm[1]))
 		end
+		e:scale(base + (1 - base) * (1 - (1 - u) ^ 2.2))
+		e.body.t = t
 		return Acting.follow(e.body, e.rig.anim, where(t))
 	end
 end
@@ -389,7 +390,7 @@ local function build(r: any): any
 	e.props = e.folder
 	local dark = zone.edge:Lerp(zone.sky, 0.4):Lerp(BLACK, 0.74)
 	e.dark = dark
-	local R = math.clamp(math.max(full.X * 0.6, full.Z * 0.62) * (if act.shots then 1.4 else 1), if act.shots then 14 else 11, if act.shots then 32 else 24)
+	local R = math.clamp(math.max(full.X * 0.6, full.Z * 0.62) * (if act.shots then 1.9 else 1), if act.shots then 20 else 11, if act.shots then 46 else 24)
 	e.R = R
 	-- Пригорок мира: верх ровный, бока уходят в туман.
 	e:disc(R, 3, CFrame.new(0, -1.5, 0), zone.ground)
@@ -492,7 +493,7 @@ local FALL = 0.62
 local function drop(e: any)
 	e.phase, e.t = "fall", 0
 	e.hits, e.need = 0, nil
-	e.cub = math.min(4.4 / e.tall, 3.2 / e.wide, 3.7 / e.long)
+	e.cub = 0.24
 	e:scale(e.cub)
 	e.star = { e:orb("glow", e.tint, 9), e:orb("glow", WHITE, 4.5) }
 	Sound.play("zone", 1.5)

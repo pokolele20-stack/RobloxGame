@@ -39,17 +39,17 @@ end
 function Kit.bolts(e: any, spots: { Vector3 }, high: number, color: Color3): (number, number) -> ()
 	local all = {}
 	for i, foot in spots do
-		local parts, p, wide = {}, foot, high * 0.012
-		for k = 1, 7 do
-			local q = foot + V3((math.random() - 0.5) * high * 0.16, high * k / 7, (math.random() - 0.5) * high * 0.05)
+		local parts, p, wide = {}, foot, high * 0.008
+		for k = 1, 11 do
+			local q = foot + V3((if (k + i) % 2 == 0 then 1 else -1) * high * (0.008 + 0.05 * math.random()), high * k / 11, (math.random() - 0.5) * high * 0.05)
 			local mid = CFrame.lookAt((p + q) / 2, q)
 			table.insert(parts, { e:box(V3(wide, wide, (q - p).Magnitude + wide), CF(0, -500, 0), color:Lerp(Color3.new(1, 1, 1), 0.75), true), mid })
-			if k == 3 or k == 5 then
-				local side = p + V3((if (k + i) % 4 < 2 then 1 else -1) * high * 0.12, -high * 0.07, 0)
+			if k == 4 or k == 7 then
+				local side = p + V3((if k == 4 then 1 else -1) * high * (0.07 + 0.05 * math.random()), -high * 0.09, 0)
 				table.insert(parts, { e:box(V3(wide * 0.5, wide * 0.5, (side - p).Magnitude), CF(0, -500, 0), color, true), CFrame.lookAt((p + side) / 2, side) })
 			end
 			p = q
-			wide *= 1.06
+			wide *= 1.05
 		end
 		all[i] = parts
 	end

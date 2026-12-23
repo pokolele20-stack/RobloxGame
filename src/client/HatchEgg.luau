@@ -18,7 +18,7 @@ local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new()
 local TALL = 7 -- рост яйца на сцене вместе с украшением
 local BASE = 0.7 -- дно яйца над помостом: оно лежит в гнезде
 -- Куда приходятся удары: сторона (0 на камеру) и высота скорлупы. Каждый с новой стороны, поэтому яйцо каждый раз качается иначе.
-local HITS = { { 0.62, 0.5 }, { -0.6, 0.6 }, { 0.12, 0.42 }, { -0.75, 0.36 }, { 0.72, 0.68 }, { -0.15, 0.6 }, { 0.3, 0.5 } }
+local HITS = { { 0.62, 0.52 }, { -0.46, 0.44 }, { 0.12, 0.62 }, { 0.5, 0.36 }, { -0.75, 0.62 }, { 0, 0.46 }, { -0.2, 0.56 } }
 -- После какого удара откалывается кусок, по числу нужных ударов.
 local HOLES: { [number]: { [number]: boolean } } = { [3] = { [2] = true }, [4] = { [2] = true }, [5] = { [2] = true, [4] = true }, [6] = { [2] = true, [4] = true }, [7] = { [3] = true, [5] = true } }
 
@@ -101,10 +101,13 @@ function Egg.new(e: any)
 	e.nest = e:prop("nest", 3, CF())
 	e.light = e:glow(V3(0, 4, 0), WHITE, 22, 0)
 	-- Зверь уже внутри: маленький, свернулся и ждёт.
-	e.cub = min(4.4 / e.tall, 3.2 / e.wide, 3.7 / e.long)
+	local size = e.rig.size
+	e.cub = min(5 / size.Y, 4 / size.X, 4.6 / size.Z, 6.2 / e.tall)
 	e:scale(e.cub)
 	n.body = Acting.new(e.stage)
+	n.body.keys = { { 0, { head = 0.3, neck = 0.15, tail = -1.3, spread = -0.6, fold = 0.8, beat = -0.3, reach = -0.6, curl = 0.4 } } }
 	n.head = Vector3.zero
+	n.body.keys[1][2].F, n.body.keys[1][2].B = { 0.55, 0.35, 0 }, { 0.2, -0.1, 0 } -- лапы поджаты, из скорлупы не торчат
 	for _, node in e.rig.nodes do
 		if node.name == "Head" or node.name == "Head1" or (n.head == Vector3.zero and string.find(node.name, "^Head")) then
 			n.head = node.home :: any
@@ -112,6 +115,19 @@ function Egg.new(e: any)
 	end
 	if n.head == Vector3.zero then
 		n.head = V3(0, e.rig.height * 0.6, -e.rig.size.Z * 0.3)
+	end
+	-- Длина морды от шеи до носа: по ней видно, насколько высовываться.
+	n.nose, n.nape = 0.5, 0
+	local low = e.rig.ground and e.rig.ground.low
+	for _, p in low and (low.Head or low.Head1) or {} do
+		n.nose, n.nape = max(n.nose, -p[3] * e.rig.scale), max(n.nape, p[3] * e.rig.scale)
+	end
+	-- У длинных зверей морда вышла бы с ноготь: такой растёт в яйце крупнее, лишнее прячется за скорлупой.
+	local more = clamp(1.2 / n.nose, 1, 1.35)
+	if more > 1.02 then
+		e.cub *= more
+		e:scale(e.cub)
+		n.head, n.nose, n.nape = n.head * more, n.nose * more, n.nape * more
 	end
 end
 
@@ -166,6 +182,9 @@ local function tumble(e: any, dt: number)
 				end
 			end
 			if s.lay then
+				if floor < 0 then
+					s.life = min(s.life, s.t + 0.5) -- укатился за помост: тает, под ним не висит
+				end
 				s.rest = min(1, s.rest + dt * 6)
 				s.v = V3(s.v.X, 0, s.v.Z) * exp(-dt * 9)
 				local up = turn.LookVector
@@ -210,11 +229,11 @@ local function crack(e: any, a: number, y: number, k: number)
 	local side = out:Cross(V3(0, 1, 0)).Unit
 	local up = side:Cross(out)
 	local turn = rnd() * 6
-	local arms = if n.hits >= 5 then 2 else 3
+	local arms = if n.hits >= 3 then 2 else 3
 	for i = 1, arms do
 		local way = turn + i / arms * 2 * pi + (rnd() - 0.5) * 0.7
 		local dir = side * cos(way) + up * sin(way)
-		local p, wide, at = from, 0.17 + 0.05 * k, 0
+		local p, wide, at = from, 0.12 + 0.05 * k, 0
 		for j = 1, 3 do
 			local bend = (if (i + j) % 2 == 0 then 1 else -1) * (0.35 + rnd() * 0.5)
 			local _, normal = onto(o, p)
@@ -240,17 +259,24 @@ local function hole(e: any, a: number, y: number)
 	local mid, out = skin(o, a, y)
 	local side = out:Cross(V3(0, 1, 0)).Unit
 	local up = side:Cross(out)
-	local rim, wide, high = {}, 0.8, over(o, mid)
+	local rim, wide, high = {}, 0.9, over(o, mid)
 	for i = 1, 6 do
 		local w = i / 6 * 2 * pi + (rnd() - 0.5) * 0.4
-		rim[i] = mid + (side * cos(w) + up * sin(w)) * wide * (0.82 + rnd() * 0.36)
+		rim[i] = mid + (side * cos(w) + up * sin(w)) * wide * ((if i % 2 == 0 then 0.74 else 1.04) + rnd() * 0.24)
+		high = max(high, over(o, onto(o, rim[i])), over(o, onto(o, (rim[i] + mid) / 2)))
 	end
+	high += 0.05
 	local one: any = { parts = {}, edge = {}, at = mid, out = out, a = a, cap = (mid - n.split):Dot(V3(0.1, 0.98, 0.16)) > 0 }
 	for i = 1, 6 do
 		local p, q = onto(o, rim[i], high + 0.03), onto(o, rim[i % 6 + 1], high + 0.03)
 		local c = onto(o, mid, high + 0.03)
-		for _, w in e:tri(c, p, q, 0.06, WHITE) do
-			table.insert(one.parts, { w[1], w[2] })
+		-- Глубина: у края тёмное нутро, к середине два слоя света, всё ярче.
+		for layer, part in { 1, 0.74, 0.46 } do
+			local push = out * 0.035 * (layer - 1)
+			for _, w in e:tri(c + push, c:Lerp(p, part) + push, c:Lerp(q, part) + push, 0.05, WHITE) do
+				w[1].Material = if layer == 3 then Enum.Material.Neon else Enum.Material.SmoothPlastic
+				table.insert(one.parts, { w[1], w[2], layer })
+			end
 		end
 		-- Толщина скорлупы по краю: светлая кромка, иначе дыра смотрится наклейкой.
 		local away = ((p + q) / 2 - c).Unit * 0.05
@@ -266,7 +292,11 @@ local function hole(e: any, a: number, y: number)
 end
 
 local function tone(e: any, u: number): Color3
-	return if u >= 1 and e.rise then e.tint else Color3.fromHex(PetData.RARITY[clamp(math.ceil(u * e.pet.rarity), 1, 5)].color)
+	local rank = clamp(math.ceil(u * e.pet.rarity), 1, 5)
+	if rank == 1 then
+		return Color3.fromHex("FFD27A") -- серый цвет обычных не светится, у них тёплая лампа
+	end
+	return if u >= 1 and e.rise then e.tint else Color3.fromHex(PetData.RARITY[rank].color)
 end
 
 -- Удар. Каждый следующий сильнее; на нужном ударе откалывается кусок.
@@ -395,9 +425,15 @@ function Egg.open(e: any, bowl: boolean?)
 		if b.cap then
 			b.part.Size = b.size
 			b.part.Parent = lid
+			if string.find(b.part.Name, "GlowGold") then
+				b.part.Material, b.part.Color = Enum.Material.SmoothPlastic, n.main:Lerp(BLACK, 0.3) -- изнанка скорлупы больше не светится
+			end
 			table.insert(cap, { b.part, CF(n.split):Inverse() * b.at })
 		else
 			table.insert(rest, b)
+			if bowl and string.find(b.part.Name, "GlowGold") then
+				b.part.Color = e.tint:Lerp(WHITE, 0.55)
+			end
 		end
 	end
 	local side = if rnd() < 0.5 then -1 else 1
@@ -468,15 +504,16 @@ local function inside(e: any, dt: number)
 	local want = if n.peek > 0 then 1 else 0
 	n.outV = (n.outV or 0) + ((want - n.out) * (if n.peek < -0.05 then 260 else 130) - (n.outV or 0) * 16) * dt
 	n.out = clamp(n.out + n.outV * dt, -0.1, 1.2)
-	if not spot or e.phase ~= "egg" then
+	if not spot or e.phase ~= "egg" or n.out < 0.03 then
 		rig:place(CF(0, -500, 0)) -- снаружи всё равно не видно
 		return
 	end
-	local head = n.head * (rig.height / e.size) / (n.scaled or 1)
-	local deep = -1.7 + 1.95 * n.out
+	local head = n.head
+	-- Из дырки выходит только морда: шея остаётся за скорлупой.
+	local deep = -n.nose - 0.5 + (0.5 + 0.6 * (n.nose + n.nape)) * n.out
 	local look = CFrame.lookAt(Vector3.zero, V3(spot.out.X, 0, spot.out.Z))
 	local goal = spot.at + spot.out * (deep + over(n.oval, spot.at)) - V3(0, 0.1, 0)
-	local at = n.at * CF(goal) * look * CF(-head)
+	local at = n.at * CF(goal) * look * A(-0.36, 0, 0) * CF(-head) -- грудь и лапы уходят назад, под скорлупу
 	rig.anim.act = body
 	Animator.step(rig, dt, e.stage * at, "idle", 0)
 end
@@ -569,24 +606,25 @@ function Egg.step(e: any, dt: number)
 		local place = if c.cap then lift * c.at else c.at
 		local far = if n.from then (c.at.Position - n.from).Magnitude else 0
 		local ring = max(0, 1 - abs(age * 16 - far) / 1.6)
-		c.glow.Color = color:Lerp(WHITE, clamp(0.25 + ring + 0.35 * breath * u + swell, 0, 1))
+		c.glow.Color = color:Lerp(WHITE, clamp(0.05 + ring + 0.15 * breath * u + swell, 0, 1))
 		if show < 1 or not c.done then
 			c.done = show >= 1
 			local fat = 0.4 + 0.6 * show
 			c.dark.Size = V3(c.wide * fat, 0.1, c.long * show + 0.01)
-			c.glow.Size = V3(c.wide * 0.45 * fat, 0.1, c.long * show + 0.01)
+			c.glow.Size = V3(c.wide * 0.38 * fat, 0.1, c.long * show + 0.01)
 		end
 		local slide = CF(0, 0, c.long * (1 - show) / 2)
 		local base = e.stage * at * CF(place.Position * grow) * place.Rotation * slide
-		c.dark.CFrame, c.glow.CFrame = base * CF(0, 0.01, 0), base * CF(0, 0.035, 0)
+		c.dark.CFrame, c.glow.CFrame = base * CF(0, -0.02, 0), base * CF(0, 0.004, 0)
 	end
 	for _, w in n.holes do
-		local flat = color:Lerp(WHITE, 0.45 + 0.3 * breath + 0.25 * swell)
+		local bright = 0.35 * breath + 0.4 * n.heat + swell
+		local flat = { n.main:Lerp(BLACK, 0.78):Lerp(color, 0.18 + 0.2 * bright), color:Lerp(BLACK, clamp(0.42 - 0.35 * bright, 0, 1)), color:Lerp(WHITE, clamp(0.3 + 0.5 * bright, 0, 1)) }
 		for _, p in w.parts do
 			local place = if w.cap then lift * p[2] else p[2]
-			p[1].CFrame = e.stage * at * CF(place.Position * grow) * place.Rotation
-			if p[1].Material == Enum.Material.Neon then
-				p[1].Color = flat
+			p[1].CFrame = e.stage * at * CF(place.Position * grow + w.out * (0.3 * max(0, s))) * place.Rotation
+			if p[3] then
+				p[1].Color = flat[p[3]]
 			end
 		end
 	end
