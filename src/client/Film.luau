@@ -494,7 +494,7 @@ function Film.update(dt: number)
 			s.enter()
 		end
 	end
-	TrackView.update(0, clock)
+	TrackView.update(0, clock, dt)
 	beast(dt)
 	fall(dt)
 	party:update(dt, 0, 0, 0, if shot >= 4 then 12 else 0, 0, if shot >= 4 then "panic" else "idle")

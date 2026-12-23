@@ -17,13 +17,10 @@ local TEXT: { [string]: { string } } = {
 	fuse_have = { "Merge %d/4", "Соединить %d/4" },
 	pulls = { "Power %s", "Сила %s" },
 	in_harness = { "Team %d/%d", "Команда %d/%d" },
-	hint_steer_touch = { "Drag to turn", "Веди пальцем" },
 	not_sold = { "Coming soon", "Скоро" },
 	intro_go = { "Show me", "Показать" },
 	haul_none = { "Nothing this time", "Ничего" },
-	haul = { "You got", "Добыча" },
 	caught_at = { "%s m", "%s м" },
-	magnet_left = { "Magnet %d s", "Магнит %d с" },
 	rebirth_at = { "at speed %s", "на скорости %s" },
 	rebirth_ready = { "Ready now", "Уже можно" },
 	some_5_low = { "a secret pet", "секретного зверя" },
@@ -37,7 +34,6 @@ local TEXT: { [string]: { string } } = {
 	some_2 = { "Rare", "Редкий" },
 	some_1 = { "Common", "Обычный" },
 	beast_far = { "%s m away", "%s м от старта" },
-	behind = { "%s m behind", "%s м позади" },
 	ahead = { "%s in %s m", "%s через %s м" },
 	of = { "%s of %s", "%s из %s" },
 	best_far = { "Best: %s m", "Рекорд: %s м" },
@@ -196,7 +192,6 @@ local TEXT: { [string]: { string } } = {
 	event_by = { "%s woke the Yeti", "%s разбудил йети" },
 	event_in = { "Yeti wakes up in %s", "Йети проснётся через %s" },
 	hatched_by = { "%s got %s", "%s получает: %s" },
-	hint_steer = { "A and D to turn", "Поворот: A и D" },
 	-- Обучение на ходу
 	l_steer = { "Go around it", "Объезжай" },
 	l_jump = { "Jump over it", "Прыгай" },
@@ -248,8 +243,6 @@ local TEXT: { [string]: { string } } = {
 	worn = { "In use", "Выбраны" },
 	garage_zone = { "Reach %s", "Доедь: %s" },
 	s_look = { "Skin only", "Только вид" },
-	s_shields = { "Shield ×%d", "Щит ×%d" },
-	s_shields_1 = { "Shield ×1", "Щит ×1" },
 	s_tufts = { "Yeti fur %d/%d", "Шерсть йети %d/%d" },
 	s_album = { "Complete the pet index", "Собери всю коллекцию" },
 	trade = { "Trader", "Торговец" },
@@ -327,7 +320,6 @@ local TEXT: { [string]: { string } } = {
 	w_YetiEvent = { "Yeti eggs for the whole server", "Яйца йети для всего сервера" },
 	-- Тренировка вдвоём
 	train = { "Train", "Тренировать" },
-	drill_rested = { "Ready", "Готов" },
 	drill_resting = { "Resting %s", "Отдых %s" },
 	drill_adult = { "Max level", "Максимум" },
 	drill_tap = { "Tap to pull", "Жми, чтобы тянуть" },
@@ -361,11 +353,6 @@ function L.t(key: string, ...: any): string
 	local row = TEXT[key]
 	local text = if row then row[if L.ru then 2 else 1] else key
 	return if select("#", ...) > 0 then string.format(text, ...) else text
-end
-
--- Строка с числом: у единицы свой текст, ключ с _1.
-function L.count(key: string, n: number): string
-	return if n == 1 and TEXT[key .. "_1"] then L.t(key .. "_1") else L.t(key, n)
 end
 
 -- Имя из таблиц данных: у записи есть поля en и ru.

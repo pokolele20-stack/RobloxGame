@@ -14,12 +14,10 @@ local hex = Color3.fromHex
 Ui.INK = hex("22194A") -- чернила: обводка букв, кромка, текст на светлом
 Ui.DIM = hex("DDF3FF") -- второстепенное на цвете
 Ui.WHITE = Color3.new(1, 1, 1)
-Ui.CREAM = Ui.WHITE
 Ui.C = {
 	red = hex("FF4D5E"), orange = hex("FF9A1F"), yellow = hex("FFE23D"), green = hex("3FDC5A"), leaf = hex("2FBF5B"), cyan = hex("2EC4F0"), blue = hex("35A2FF"),
-	violet = hex("8A4DFF"), pink = hex("FF62B0"), slate = hex("4A6A9C"), ink = Ui.INK, white = Ui.WHITE, off = hex("8FA3C4"), -- off: недоступно
+	violet = hex("8A4DFF"), pink = hex("FF62B0"), slate = hex("4A6A9C"), ink = Ui.INK, off = hex("8FA3C4"), -- off: недоступно
 	gold = hex("FFB02E"),
-	timber = Ui.INK, bark = hex("8FA3C4"), card = hex("2A86E8"), pale = hex("2A86E8"), track = Ui.INK, -- старые имена, уходят вместе со старыми окнами
 }
 -- Редкость: обычный, редкий, эпический, легендарный, тайный.
 Ui.RANK = { hex("6F8FB8"), hex("2C8DFF"), hex("9A4DFF"), hex("FF9A1F"), hex("FF3F7F") }

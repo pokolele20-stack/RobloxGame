@@ -29,6 +29,7 @@ Rig.__index = Rig
 
 local moveParts: { BasePart } = {}
 local moveFrames: { CFrame } = {}
+Rig.moveParts, Rig.moveFrames = moveParts, moveFrames -- сюда же кладёт свои части Alive
 
 local ROOT = Workspace:FindFirstChild("Live") or Instance.new("Folder")
 ROOT.Name = "Live"

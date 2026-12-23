@@ -361,7 +361,7 @@ end
 local function hit(at: Vector2): Player?
 	local chars: { Instance } = {}
 	for _, player in Env.players() do
-		table.insert(chars, player.Character :: Model)
+		table.insert(chars, player.Character :: Instance) -- нет персонажа: nil не вставится
 	end
 	local ray = Env.camera():ScreenPointToRay(at.X, at.Y)
 	local params = RaycastParams.new()
