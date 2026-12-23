@@ -1059,9 +1059,11 @@ local function hatched(name, code)
 		n += 1
 		-- Лишние нажатия появление не обрывают: пропускает только своя кнопка.
 		local back = C.gui.Hatch:FindFirstChildWhichIsA("TextButton", true)
-		local skip = n % 25 == 0 and back:FindFirstChildWhichIsA("TextButton", true)
-		if skip and skip.Visible and skip.Parent.Visible then
-			press(skip)
+		for _, o in if n % 12 == 0 then back:GetDescendants() else {} do
+			if C.made[o] and o.Visible then
+				press(o)
+				break
+			end
 		end
 		if code then
 			key(code)
@@ -1331,7 +1333,7 @@ local function nests()
 	local purse = money()
 	tap("открыть яйцо", win(L.t("hatch")), function() return sent("Nest.Open", from) end)
 	hatched("первое яйцо")
-	check("шаг пути пройден: награда на доске и на счету", till(function() return shows(L.t("step_done"), "Pops") and money() > purse and shows("+" .. L.num(money() - purse), "Pops") end, 4), `{purse} -> {money()}: {screenNow()}`)
+	check("шаг пути пройден: награда на доске и на счету", till(function() return shows(L.t("step_done"), "Pops") and money() > purse and shows("+" .. L.num(money() - purse), "Pops") end, 4), `{purse} -> {money()}: {Http:JSONEncode(hidden)} {words(C.gui.Pops)} {World.indoors} {C.gui.Pops.Enabled}`)
 	check("зверь появился в данных", data.Hatched == n + 1 and P.petCount(data) == count + 1)
 	check("после сцены открыто то же окно", title() == L.t("nests"), title())
 	-- Два готовых: двойное нажатие открывает одно, второе остаётся.

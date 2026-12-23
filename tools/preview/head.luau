@@ -169,7 +169,7 @@ local function shot(name, what)
 		if g.Name == "Flash" then g.Visible = false end
 	end
 	local cam = WS.CurrentCamera
-	local s = { name = name, view = { env.view.X, env.view.Y }, parts = {}, gui = {}, fog = Lighting.Air.Color:ToHex(), sky = Lighting.Air.Decay:ToHex(), clock = Lighting.ClockTime, cam = { { cam.CFrame:GetComponents() }, cam.FieldOfView } }
+	local s = { name = name, view = { env.view.X, env.view.Y }, parts = {}, gui = {}, fog = Lighting.Air.Color:ToHex(), sky = Lighting.Air.Decay:ToHex(), clock = Lighting.ClockTime, gloom = (function() local w = mod("World") return if w.indoors then w.gloom else 0 end)(), cam = { { cam.CFrame:GetComponents() }, cam.FieldOfView } }
 	if what ~= "gui" then dumpParts(WS, s.parts, cam.CFrame.Position) end
 	if what ~= "3d" then for _, g in gui:GetChildren() do local d = dumpGui(g) if d then table.insert(s.gui, d) end end end
 	table.insert(shots, s)

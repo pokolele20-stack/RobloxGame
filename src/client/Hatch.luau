@@ -218,6 +218,7 @@ end
 -- Свет мира: сейчас value, в момент at становится next.
 function Show.mood(e: any, value: number, next: number, at: number)
 	e.world.want, e.world.light = value, value
+	HatchWorld.paint(e.world)
 	e:live(function(t: number)
 		if t >= at and not e.named then
 			e.world.want = next
@@ -656,6 +657,7 @@ function Show.hurry(e: any)
 end
 
 function Show.destroy(e: any)
+	World.gloom = 0
 	e.folder:Destroy()
 	e.rig:destroy()
 	if e.shell then

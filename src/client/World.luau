@@ -9,7 +9,7 @@ local Env = require(script.Parent.Env)
 local Rig = require(script.Parent.Rig)
 
 export type Look = { clock: number, sky: Color3, fog: Color3, density: number, dark: number? } -- dark: 0 день, 1 ночь
-local World = { indoors = false, stage = nil :: Look? } -- indoors: сцена вылупления, ровный дневной свет без дымки; stage: свет сцены тренировки
+local World = { indoors = false, gloom = 0, stage = nil :: Look? } -- indoors: сцена вылупления, ровный дневной свет без дымки, gloom: насколько в ней темно, 0..1; stage: свет сцены тренировки
 local atmosphere: any, color: any, bloom: any, blur: any
 local cur = { clock = 13, sky = Color3.fromHex("8FD3FF"), fog = Color3.fromHex("CFEBFF"), haze = 0.6, density = 0.26 }
 local want = table.clone(cur)
@@ -121,9 +121,11 @@ function World.update(dt: number)
 	Lighting.Brightness = 1.05 + dark * 1.1
 	bloom.Intensity = 0.3
 	if World.indoors then
-		Lighting.ClockTime, Lighting.Brightness, atmosphere.Density = 13, 1.05, 0
+		local g = World.gloom
+		Lighting.ClockTime, Lighting.Brightness, atmosphere.Density = 13, 1.05 * (1 - 0.92 * g), 0
 		bloom.Intensity = 0.1 -- светящийся круг стоит сразу за зверем
-		Lighting.Ambient, Lighting.OutdoorAmbient = Color3.fromHex("9498A6"), Color3.fromHex("A3A8B8")
+		local dark = Color3.fromHex("20222E")
+		Lighting.Ambient, Lighting.OutdoorAmbient = Color3.fromHex("9498A6"):Lerp(dark, g), Color3.fromHex("A3A8B8"):Lerp(dark, g)
 	end
 end
 

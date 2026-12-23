@@ -6,6 +6,7 @@ local PetData = require(game:GetService("ReplicatedStorage"):WaitForChild("Share
 local Make = require(script.Parent.Make)
 local Rig = require(script.Parent.Rig)
 local Art = require(script.Parent.Art)
+local World = require(script.Parent.World)
 
 local HatchWorld = {}
 local V2, V3, CF, A, rnd = Vector2.new, Vector3.new, CFrame.new, CFrame.Angles, math.random
@@ -233,6 +234,8 @@ function HatchWorld.paint(w: any)
 	end
 	local fog = hex(w.look.fog)
 	w.floor.BackgroundColor3 = Color3.new(fog.R * dim.R, fog.G * dim.G, fog.B * dim.B)
+	-- Ближние предметы темнеют вместе с небом; в сцене ступени зверь остаётся виден.
+	World.gloom = math.clamp((0.36 - w.light) / 0.3, 0, 1) * (if w.e.up_ then 0.4 else 1)
 	local g = w.e.zone.ground
 	w.ground.ImageColor3 = Color3.new(g.R * dim.R, g.G * dim.G, g.B * dim.B)
 end

@@ -976,13 +976,10 @@ end }
 E.toxic_angler = { far = 1.08, time = 2.9, cam = { { 0, 0, 0.5, 1, 0.5 }, { 1.4, 0, 0.45, 0.8, 0.5 }, { 1.75, 0.05, 0.4, 1, 0.5 } }, play = function(e: any): Move
 	local h, r = e.tall, e.R
 	local z = -r - 7
-	local veil = e:box(V3(230, 260, 1), CF(0, 60, z), e.dark, true)
-	veil.Transparency = 0.12
-	e:mood(0.1, 0.97, 1.5)
-	local lamp = e:ball(Vector3.one * 1.6, CF(), c("C8FF5A"), true)
-	local ring = e:ball(Vector3.one * 2.6, CF(), c("6FD84A"), true)
-	ring.Transparency = 0.6
-	e:gone(veil, 1.5)
+	e:mood(0.07, 0.97, 1.5)
+	local lamp, ring = e:orb("glow", c("F4FFC0"), 1), e:orb("glow", c("7BE84A"), 1)
+	local spark = e:orb("star", c("F4FFC0"), 1)
+	e:gone(spark, 1.5)
 	e:gone(lamp, 1.5)
 	e:gone(ring, 1.5)
 	for i = 0, 2 do
@@ -998,7 +995,10 @@ E.toxic_angler = { far = 1.08, time = 2.9, cam = { { 0, 0, 0.5, 1, 0.5 }, { 1.4,
 		local k = 0.5 + 0.5 * soft(t, 0, 1.3)
 		local at = CF(sin(t * 2.6) * r * 0.55 * (1 - soft(t, 1, 1.4)), h * (0.62 + 0.1 * sin(t * 3.4)), z - 1.5)
 		if lamp.Parent then
-			lamp.Size, ring.Size = Vector3.one * 1.7 * k * (1 + 0.12 * sin(t * 11)), Vector3.one * 3.2 * k * (1 + 0.1 * sin(t * 7))
+			e:puff(lamp, h * 0.3 * k * (1 + 0.12 * sin(t * 11)))
+			e:puff(ring, h * 1.1 * k * (1 + 0.1 * sin(t * 7)))
+			e:puff(spark, h * 0.5 * k * (1 + 0.2 * sin(t * 9)))
+			e:put(spark, at)
 			e:put(lamp, at)
 			e:put(ring, at)
 		end
@@ -1013,15 +1013,13 @@ end }
 E.night_panther = { time = 3.5, cam = { { 0, 0, 0.5, 1, 0.5 }, { 2.05, 0, 0.5, 1, 0.5 }, { 2.5, 0.35, 0.3, 1.1, 0.5 } }, play = function(e: any): Move
 	local h = e.tall
 	local z = -e.R - 7
-	local veil = e:box(V3(230, 260, 1), CF(0, 60, z), e.dark, true)
-	veil.Transparency = 0.12
-	e:mood(0.1, 0.97, 2.1)
-	e:gone(veil, 2.1)
+	e:mood(0.07, 0.97, 2.1)
 	local eyes = {}
 	for side = -1, 1, 2 do
-		eyes[side] = { e:ball(Vector3.one, CF(), c("7CFFD2"), true), e:ball(Vector3.one, CF(), e.dark, true) }
+		eyes[side] = { e:ball(Vector3.one, CF(), c("7CFFD2"), true), e:ball(Vector3.one, CF(), e.dark, true), e:orb("glow", c("38E0B0"), 1) }
 		e:gone(eyes[side][1], 2.1)
 		e:gone(eyes[side][2], 2.1)
+		e:gone(eyes[side][3], 2.1)
 	end
 	local spots = { { 0.1, 0.65, -0.55, 0.3, 0.8 }, { 0.75, 1.25, 0.55, 0.75, 1.1 }, { 1.35, 2.05, 0, 0.5, 2 } }
 	for i, s in spots do
@@ -1050,6 +1048,8 @@ E.night_panther = { time = 3.5, cam = { { 0, 0, 0.5, 1, 0.5 }, { 2.05, 0, 0.5, 1
 						eyes[side][2].Size = V3(h * 0.024 * k, h * 0.058 * k * open + 0.02, 0.5)
 						e:put(eyes[side][1], at)
 						e:put(eyes[side][2], at * CF(0, 0, -0.2))
+						e:puff(eyes[side][3], h * 0.3 * k * open)
+						e:put(eyes[side][3], at * CF(0, 0, 0.4))
 					end
 				end
 			end
@@ -1153,7 +1153,7 @@ E.star_anomalocaris = { far = 1.1, time = 2.8, cam = { { 0, 0, 0.5, 1.1, 0.5 }, 
 	end
 	local stars, lines = {}, {}
 	for i, p in pts do
-		stars[i] = { e:box(Vector3.one * 0.1, CF(p), c("FFF6C8"), true), e:box(Vector3.one * 0.1, CF(p), c("FFF6C8"), true) }
+		stars[i] = { e:orb("star", c("FFF6C8"), 1), e:orb("glow", c("8FC8FF"), 1) }
 		if i > 1 then
 			lines[i - 1] = e:box(V3(0.22, 0.22, 0.1), CF(p), c("8FC8FF"), true)
 		end
@@ -1173,7 +1173,8 @@ E.star_anomalocaris = { far = 1.1, time = 2.8, cam = { { 0, 0, 0.5, 1.1, 0.5 }, 
 		for i, p in stars do
 			local k = pop(t, i * 0.09, i * 0.09 + 0.2) * (1 - out) * (1.5 + 0.3 * sin(t * 12 + i))
 			local at = CF(pts[i] * (1 + out * 0.6)) * A(0, 0, t * 1.5 + i)
-			p[1].Size, p[2].Size = V3(k * 0.3, k * 1.7, k * 0.3) + Vector3.one * 0.02, V3(k * 1.7, k * 0.3, k * 0.3) + Vector3.one * 0.02
+			e:puff(p[1], k * h * 0.12)
+			e:puff(p[2], k * h * 0.1)
 			e:put(p[1], at)
 			e:put(p[2], at)
 		end
