@@ -208,6 +208,9 @@ end
 type News = { id: string, pic: string, color: Color3, window: string, ready: (any) -> boolean }
 local known = 0 -- сколько миров было открыто, когда об этом сказали в последний раз.
 local NEWS: { News } = {
+	{ id = "g_world", pic = "leaf_pangolin.normal", color = C.leaf, window = "tracks", ready = function(data)
+		return data.world > known
+	end },
 	{ id = "g_fuse", pic = "moss_shoebill.gold", color = C.violet, window = "pets", ready = function(data)
 		local have: { [string]: number } = {}
 		for _, pet in data.pets do
@@ -221,9 +224,6 @@ local NEWS: { News } = {
 	end },
 	{ id = "g_rebirth", pic = "tuft", color = C.red, window = "rebirth", ready = function(data)
 		return data.speed >= Balance.rebirthNeed(data.rebirths)
-	end },
-	{ id = "g_world", pic = "leaf_pangolin.normal", color = C.leaf, window = "tracks", ready = function(data)
-		return data.world > known
 	end },
 	{ id = "g_trade", pic = "stall", color = C.orange, window = "trade", ready = function(data)
 		return data.runs >= 5
