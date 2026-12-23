@@ -685,8 +685,13 @@ local function taken(): number
 	local board = popsTop:FindFirstChildWhichIsA("ImageLabel") ~= nil
 	return (if chase or board then popsTop.Position.Y.Offset else 0) + (if chase then LOW else 0) + (if board then 100 else 0)
 end
--- Урок или вывеска, пока ответ ещё висит, встаёт под ним. y: её обычное место.
+-- Урок или вывеска, пока ответ ещё висит, встаёт под ним. y: её обычное место. Карточка сверху одна: урок снимает вывеску.
+local sign: ImageLabel? = nil
 function Hud.under(y: number): number
+	if sign then
+		sign:Destroy()
+		sign = nil
+	end
 	for _, f in pops:GetChildren() do
 		y = math.max(y, ((f:GetAttribute("Low") :: number?) or 0) + 6 - popsTop.Position.Y.Offset)
 	end
@@ -694,11 +699,11 @@ function Hud.under(y: number): number
 end
 
 -- Новый мир: его имя на карточке цвета его яйца.
-local sign: ImageLabel? = nil
 function Hud.zone(index: number)
 	clearPop()
-	if sign then
-		sign:Destroy()
+	local y = Hud.under(LOW + 4)
+	if popsTop:FindFirstChildWhichIsA("ImageLabel") then
+		return -- висит урок, он важнее: этот мир уже был назван слева сверху на подъезде
 	end
 	local id = Zones.list[index].id
 	local name = L.t("z_" .. id)
@@ -707,7 +712,7 @@ function Hud.zone(index: number)
 	Ui.rays(f, UDim2.fromOffset(60, 40), 0.2)
 	Ui.sticker(f, "egg_" .. id, UDim2.fromOffset(62, 38), UDim2.fromOffset(124, 124)).Rotation = -6
 	Ui.title(f, name, UDim2.new(0, 126, 0.5, -3), 48, V2(0, 0.5))
-	task.spawn(hang, f, Hud.under(LOW + 4), 1.7)
+	task.spawn(hang, f, y, 1.7)
 end
 
 function Hud.flash(hex: string)

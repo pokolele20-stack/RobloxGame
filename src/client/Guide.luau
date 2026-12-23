@@ -297,7 +297,7 @@ function Guide.init()
 	card = Ui.panel(layer, UDim2.new(0.5, 0, 1, -152), UDim2.fromOffset(640, 108), C.yellow, V2(0.5, 1))
 	card.Name, card.Visible = "GuideCard", false
 	Ui.sticker(card, "frost_jerboa.normal", UDim2.fromOffset(52, 34), UDim2.fromOffset(160, 160)).Rotation = -6
-	text = Ui.text(card, "", UDim2.fromOffset(122, 8), UDim2.fromOffset(390, 84), 27, { align = LEFT, color = Ui.INK, wrap = true })
+	text = Ui.text(card, "", UDim2.fromOffset(122, 8), UDim2.fromOffset(350, 84), 27, { align = LEFT, color = Ui.INK, wrap = true })
 	pic = Ui.sticker(card, "nest", UDim2.new(1, -62, 0, 44), UDim2.fromOffset(138, 138))
 	local tag = Ui.panel(card, UDim2.fromOffset(126, -16), UDim2.fromOffset(84, 34), C.ink, nil, "chip")
 	tag.Rotation = -3
