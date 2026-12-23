@@ -728,9 +728,9 @@ end }
 
 -- Сначала только когти: вонзились в пол и тащат его из темноты. Потом шея, выше и выше, крошечная голова, гребень вспыхнул: кукареку.
 E.magma_therizino = { time = 4.05, hero = { turn = 0.4, high = 0.12, look = 0.38, see = 1.36 }, shots = {
-	{ t = 0, turn = 0.05, high = 0.12, look = 0.4, see = 1.2, on = 0.5 },
-	{ t = 0.5, turn = 0.0, high = 0.06, look = 0.24, see = 0.86, on = 0.5 },
-	{ t = 1.35, turn = -0.12, high = 0.05, look = 0.22, see = 0.72, on = 0.5 },
+	{ t = 0, turn = 0.05, high = 0.12, look = 0.5, see = 1.5, on = 0.7 },
+	{ t = 0.5, turn = 0.0, high = 0.16, look = 0.24, see = 0.9, on = 0.7 },
+	{ t = 1.35, turn = -0.12, high = 0.17, look = 0.26, see = 0.78, on = 0.6 },
 	{ t = 2.2, turn = 0.0, high = 0.08, look = 0.5, see = 0.9 },
 	{ t = 2.65, turn = 0.12, high = 0.1, look = 0.62, see = 0.8 },
 	{ t = 3.3, turn = 0.3, high = 0.1, look = 0.5, see = 1.25 },
@@ -750,12 +750,12 @@ E.magma_therizino = { time = 4.05, hero = { turn = 0.4, high = 0.12, look = 0.38
 	e:pose({
 		{ 0, { arms = 1.2, neck = -0.5, head = -0.2 } },
 		{ 0.3, { arms = 2.2, neck = -0.5, head = 0.2, chest = 0.2, jaw = -0.5 } },
-		{ STAB, { arms = 0.5, lift = -0.42 * leg, pitch = -0.3, neck = -0.8, head = 0.2, chest = -0.2 } },
-		{ STAB + 0.2, { arms = 0.45, lift = -0.5 * leg, pitch = -0.34, neck = -0.9, head = 0.3, chest = -0.22 } },
-		{ 0.98, { arms = 0.15, lift = -0.54 * leg, pitch = -0.34, neck = -0.95, head = 0.3, chest = -0.2, slide = 0.02 } },
-		{ PULL, { arms = -0.2, lift = -0.5 * leg, pitch = -0.28, neck = -0.95, head = 0.1, chest = -0.1, slide = 0.04 } },
-		{ RISE, { arms = -0.15, lift = -0.5 * leg, pitch = -0.26, neck = -0.9, head = -0.1, look = 0.2 } },
-		{ 1.8, { arms = 0.1, lift = -0.2 * leg, pitch = -0.1, neck = -0.6, head = 0.2, look = -0.3 } },
+		{ STAB, { arms = 0.5, lift = -0.42 * leg, pitch = -0.3, neck = -0.7, head = 0.5, chest = -0.2 } },
+		{ STAB + 0.2, { arms = 0.45, lift = -0.5 * leg, pitch = -0.34, neck = -0.75, head = 0.75, chest = -0.22 } },
+		{ 0.98, { arms = 0.15, lift = -0.54 * leg, pitch = -0.34, neck = -0.8, head = 0.9, chest = -0.2, slide = 0.02, jaw = -0.25 } },
+		{ PULL, { arms = -0.2, lift = -0.5 * leg, pitch = -0.28, neck = -0.8, head = 0.75, chest = -0.1, slide = 0.04 } },
+		{ RISE, { arms = -0.15, lift = -0.5 * leg, pitch = -0.26, neck = -0.75, head = 0.65, look = 0.3, tilt = 0.15 } },
+		{ 1.8, { arms = 0.1, lift = -0.2 * leg, pitch = -0.1, neck = -0.5, head = 0.45, look = -0.3, tilt = -0.1 } },
 		{ 2.15, { arms = 0.2, lift = 0.02, neck = -0.05, head = 0.1, look = 0.35, tilt = 0.1 } },
 		{ CREST - 0.05, { arms = 0.15, lift = 0.03, neck = 0.18, head = 0, look = 0 } },
 		{ CREST + 0.08, { arms = 0.3, lift = 0.03, neck = 0.16, head = -0.12, look = -0.1 } },
@@ -829,7 +829,7 @@ E.magma_therizino = { time = 4.05, hero = { turn = 0.4, high = 0.12, look = 0.38
 		end
 		-- Гребень: лежал, встал дыбом и загорелся.
 		local flare = pop(t, CREST, CREST + 0.22)
-		e.body.extra.Crest = { -0.7 * (1 - flare), 0, 0 }
+		e.body.extra.Crest = { 0.75 * (1 - flare), 0, 0 }
 		local head = bone(e, "Crest")
 		flame(head + V3(0, h * 0.03, h * 0.02), V3(0, 1, 0.25), 1.1 * hump(t, CREST, CREST + 0.1, 3.3, 3.9), t)
 		light.Parent.CFrame = e.stage * CF(head)
@@ -850,8 +850,8 @@ E.inferno_dragon = { time = 5.05, hero = { turn = 0.34, high = 0.09, look = 0.4,
 	{ t = 2.2, turn = 0.38, high = 0.4, look = -0.02, see = 0.36, node = "Head", fov = 34 },
 	-- Столб огня: камера у лап.
 	{ t = 2.32, turn = 0.02, high = 0.2, look = 0.48, see = 0.72, side = 0.1, cut = true },
-	{ t = 2.75, turn = 0.02, high = 0.08, look = 0.5, see = 1.12, side = 0.24 },
-	{ t = 3.35, turn = 0.1, high = 0.06, look = 0.52, see = 1.42, side = 0.24 },
+	{ t = 2.7, turn = 0.02, high = 0.08, look = 0.54, see = 1.3, side = 0.24 },
+	{ t = 3.3, turn = 0.1, high = 0.06, look = 0.56, see = 1.56, side = 0.24 },
 	{ t = 4.0, turn = 0.26, high = 0.06, look = 0.46, see = 1.34, side = 0.02 },
 }, play = function(e: any): Move
 	local h = e.tall
