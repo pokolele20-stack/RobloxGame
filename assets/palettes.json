@@ -259,6 +259,90 @@
 ],
 "id": 100739500019873
 },
+"giant_walrus:normal": {
+"colors": [
+"B8644C",
+"8D4146",
+"EDA584",
+"FFD6B0",
+"5B2740",
+"24122C",
+"FFFFFF",
+"FFFAE2",
+"B0305A",
+"F6FBFF",
+"B7D6F6",
+"2F9A78",
+"1F6B66",
+"7A4A3C",
+"7ED6F7",
+"FFFFFF"
+],
+"id": 92650315816590
+},
+"giant_walrus:ice": {
+"colors": [
+"79C4D8",
+"60B1CB",
+"A9E0EC",
+"C9F0F6",
+"4A9FBC",
+"3588A8",
+"E5FCFF",
+"E0FAFD",
+"62B3CC",
+"E1FAFE",
+"BDEBF3",
+"76C1D6",
+"5DAFC9",
+"5FB0CA",
+"AFE4EE",
+"E5FCFF"
+],
+"id": 139832904486209
+},
+"giant_walrus:gold": {
+"colors": [
+"DB991D",
+"CF8512",
+"EDBC40",
+"F7D364",
+"C1720C",
+"AD5D09",
+"FFE68C",
+"FEE284",
+"D08712",
+"FEE385",
+"F4CB56",
+"DA961B",
+"CD8211",
+"CE8411",
+"F0C146",
+"FFE68C"
+],
+"id": 138704922059483
+},
+"giant_walrus:rainbow": {
+"colors": [
+"E264AF",
+"D75471",
+"F19281",
+"F9C995",
+"CBBE45",
+"96BA36",
+"C5FFA6",
+"A3FEA5",
+"55D889",
+"A3FEEA",
+"8EE6F6",
+"629EE1",
+"515FD6",
+"7753D7",
+"CC85F3",
+"FFA6FD"
+],
+"id": 98958273415442
+},
 "sun_lion:normal": {
 "colors": [
 "F0A03A",
@@ -2919,10 +3003,11 @@
 "EBC36E",
 "C9B0FF",
 "84F6F6",
+"FFE874",
 "FFC23A",
 "FF86F2"
 ],
-"id": 123485538297884
+"id": 100259234265778
 },
 "kit_crystal": {
 "colors": [

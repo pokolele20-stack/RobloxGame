@@ -86,6 +86,25 @@ class Body:
         bpy.data.objects.remove(ob); vol = sum(V[a] @ np.cross(V[b], V[c]) for a, b, c in F)
         return V, (F if vol > 0 else [(a, c, b) for a, b, c in F])
 
+    def tidy(self, V, F, rounds=30, low=.45):
+        """Расправляет складки и щепки огранки на больших гладких телах: грань, чья нормаль спорит с поверхностью, разглаживается, вершины садятся обратно на тело."""
+        V, F = V.copy(), np.array(F); e = np.eye(3) * .05
+        near = [set() for _ in V]
+        for a, b, c in F: near[a] |= {b, c}; near[b] |= {a, c}; near[c] |= {a, b}
+        grad = lambda q: np.stack([self.field(q + d) - self.field(q - d) for d in e], 1)
+        for i in range(rounds):
+            P = V[F]; n = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); L = np.linalg.norm(n, axis=1); g = grad(P.mean(1)); g /= np.linalg.norm(g, axis=1)[:, None] + 1e-9
+            long = np.max([np.linalg.norm(P[:, k] - P[:, (k + 1) % 3], axis=1) for k in range(3)], 0); bad = ((n / (L[:, None] + 1e-9) * g).sum(1) < low) | (L < long * long * .1)
+            if i == 0: print('СКЛАДКИ', int(bad.sum()), 'из', len(F))
+            if not bad.any(): break
+            for v in set(F[bad].ravel()):
+                m = np.mean([V[k] for k in near[v]], 0)
+                if abs(V[v][0]) < 1e-6: m[0] = 0
+                V[v] = V[v] * .4 + m * .6
+            if i > rounds * .6: continue      # складка в самой впадине: на тело её вершины не сажаем, иначе она вернётся
+            q = np.array(sorted(set(F[bad].ravel()))); g = grad(V[q]); V[q] -= g / (np.linalg.norm(g, axis=1)[:, None] + 1e-9) * self.field(V[q])[:, None] * .9
+        print('ОСТАЛОСЬ', int(bad.sum())); return V, [tuple(f) for f in F]
+
 def _islands(bm):
     seen, out = set(), []
     for v in bm.verts:
@@ -356,7 +375,7 @@ class Model:
             for f, c, g in zip(bm.faces, C, S): f.material_index = names.index(c); f[soft] = g
             keep = {v for f, g in zip(bm.faces, G) if g for v in f.verts}     # перепонки не упрощать: иначе при сгибе расходятся швы
             bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=.004)
-            bmesh.ops.dissolve_limit(bm, angle_limit=.03, verts=[v for v in bm.verts if v not in keep], edges=[e for e in bm.edges if not (e.verts[0] in keep and e.verts[1] in keep)], delimit={'MATERIAL'}); bmesh.ops.triangulate(bm, faces=bm.faces)
+            bmesh.ops.dissolve_limit(bm, angle_limit=getattr(self, 'flat', .03), verts=[v for v in bm.verts if v not in keep], edges=[e for e in bm.edges if not (e.verts[0] in keep and e.verts[1] in keep)], delimit={'MATERIAL'}); bmesh.ops.triangulate(bm, faces=bm.faces)
             for e in bm.edges: e.smooth = len(e.link_faces) == 2 and e.calc_face_angle(4) < (1.15 if all(f[soft] for f in e.link_faces) else ang) and e.link_faces[0].material_index == e.link_faces[1].material_index
             sl = bm.faces.layers.int.new('Slot'); order = list(self.colors)
             for f in bm.faces: f.smooth = True; f[sl] = order.index(names[f.material_index]); f.material_index = 0
