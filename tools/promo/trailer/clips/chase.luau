@@ -7,7 +7,12 @@ local function go(d, v, lead) s.d, s.v, s.lead, s.x, s.vx, s.y, s.air, s.ghost, 
 go(560, 95, 40)
 for i = 1, 45 do frame(1 / FPS) s.lead = 90 end
 cut("ride")
-for i = 1, 90 do frame(1 / FPS) s.lead = 90 snap() end
+for i = 1, 90 do
+	frame(1 / FPS) s.lead = 90
+	local cam = WS.CurrentCamera -- у зверей трёхсотого уровня игра отводит камеру далеко, ролику нужны крупные звери
+	cam.CFrame += (root.Position - cam.CFrame.Position) * 0.3
+	snap()
+end
 go(1000, 100, 24)
 for i = 1, 30 do frame(1 / FPS) s.lead = 24 end
 cut("front")

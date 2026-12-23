@@ -9,7 +9,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../../.."
 if [ "${2:-}" != keep ]; then
   bash tools/roblox/publish.sh draft
-  for c in film gate chase leap smash wild hatch worlds dragon catch; do
+  for c in film gate chase leap smash wild hatch tier worlds dragon catch; do
     for try in 1 2 3 4 5; do bash tools/promo/trailer/clip.sh $c && continue 2; done # облако под нагрузкой отвечает пустой ошибкой
     echo "клип $c не записался"; exit 1
   done
