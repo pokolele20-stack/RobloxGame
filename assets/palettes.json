@@ -29,17 +29,17 @@
 },
 "storm_wolf:gold": {
 "colors": [
-"B48A12",
-"AA7F0D",
-"CBA524",
-"E9D15C",
-"FCEE98",
-"996F09",
-"EAD15C",
-"E8CF58",
-"F2DF76"
+"C87B0E",
+"BF700C",
+"D9961A",
+"F0C248",
+"FDE07F",
+"AF5F09",
+"F0C248",
+"EFBF45",
+"F6D05F"
 ],
-"id": 75860332134099
+"id": 121150589238886
 },
 "storm_wolf:rainbow": {
 "colors": [
@@ -91,20 +91,20 @@
 },
 "moon_moth:gold": {
 "colors": [
-"EDD665",
-"F7E686",
-"D7B534",
-"BA9015",
-"E4C84E",
-"A47A0B",
-"FCEF9B",
-"EBD360",
-"CAA423",
-"936A08",
-"F9E98C",
-"F0DC70"
+"F2C750",
+"F9D86E",
+"E2A627",
+"CC8110",
+"ECB93C",
+"BA6B0B",
+"FDE182",
+"F1C44B",
+"D9951A",
+"AA5A09",
+"FBDB73",
+"F5CD59"
 ],
-"id": 99470939024247
+"id": 72348646144466
 },
 "moon_moth:rainbow": {
 "colors": [
@@ -161,21 +161,21 @@
 },
 "snow_markhor:gold": {
 "colors": [
-"EED768",
-"FEF2A2",
-"F7E686",
-"DABA3A",
-"C8A121",
-"B18610",
-"9D730A",
-"B38911",
-"CAA424",
-"E9D05A",
-"F9E98C",
-"EBD35F",
-"E7CD56"
+"F3C852",
+"FEE488",
+"F9D86E",
+"E5AB2C",
+"D79218",
+"C5770D",
+"B3630A",
+"C77A0E",
+"D9951A",
+"F0C146",
+"FBDB74",
+"F1C34A",
+"EEBE42"
 ],
-"id": 119019329295865
+"id": 109115991600952
 },
 "snow_markhor:rainbow": {
 "colors": [
@@ -229,19 +229,19 @@
 },
 "lava_babirusa:gold": {
 "colors": [
-"BE9518",
-"AB810D",
-"B78D13",
-"D3AF2E",
-"976E09",
-"C29A1B",
-"DABA3A",
-"F6E481",
-"D7B534",
-"EFD96B",
-"F0DA6D"
+"D08712",
+"C0710C",
+"C97E0F",
+"DFA022",
+"AE5E09",
+"D38B14",
+"E5AA2B",
+"F9D66A",
+"E2A627",
+"F4CA55",
+"F4CC57"
 ],
-"id": 122124875024727
+"id": 72086031763074
 },
 "lava_babirusa:rainbow": {
 "colors": [
@@ -297,21 +297,21 @@
 },
 "sun_lion:gold": {
 "colors": [
-"E2C549",
-"D1AD2B",
-"F5E37F",
-"A3780B",
-"946B08",
-"EBD461",
-"E4C94F",
-"D8B736",
-"C49D1D",
-"AF840F",
-"FCEF9A",
-"F7E685",
-"EDD767"
+"EBB638",
+"DE9E20",
+"F8D568",
+"B8690A",
+"AB5B09",
+"F1C54C",
+"ECBA3D",
+"E3A728",
+"D48E16",
+"C3750D",
+"FDE181",
+"F9D76D",
+"F3C851"
 ],
-"id": 74922774635342
+"id": 135468357149715
 },
 "sun_lion:rainbow": {
 "colors": [
@@ -363,18 +363,18 @@
 },
 "night_panther:gold": {
 "colors": [
-"A77C0C",
-"9E740A",
-"BC9216",
-"D8B737",
-"F8E98C",
-"8F6708",
-"DCBD3E",
-"D9B939",
-"F5E480",
-"F0DC6F"
+"BC6D0B",
+"B4640A",
+"CE8311",
+"E4A829",
+"FBDA73",
+"A65608",
+"E6AE2F",
+"E4A92A",
+"F8D568",
+"F5CD59"
 ],
-"id": 72717535744717
+"id": 112008945500567
 },
 "night_panther:rainbow": {
 "colors": [
@@ -435,24 +435,24 @@
 },
 "yeti_king:gold": {
 "colors": [
-"FBED97",
-"E9D15B",
-"CEA928",
-"B48A12",
-"A57B0C",
-"C9A221",
-"936A08",
-"E6CC54",
-"FAEB92",
-"C8A120",
-"BD9417",
-"E5CA51",
-"FBED96",
-"BB9116",
-"E7CE57",
-"F4E27D"
+"FCDF7E",
+"F0C147",
+"DC9A1E",
+"C87B0E",
+"BB6B0B",
+"D89319",
+"AA5909",
+"EEBD41",
+"FCDD79",
+"D79218",
+"CF8612",
+"EDBB3E",
+"FCDF7D",
+"CD8311",
+"EFBE43",
+"F8D365"
 ],
-"id": 113002066398135
+"id": 72625782451395
 },
 "yeti_king:rainbow": {
 "colors": [
@@ -513,21 +513,21 @@
 },
 "nebula_quetzal:gold": {
 "colors": [
-"AE840F",
-"9E740A",
-"8F6708",
-"C9A222",
-"EAD25F",
-"C39B1C",
-"D3AF2E",
-"EAD15D",
-"E8CE57",
-"D0AC2B",
-"FCEE98",
-"EFDA6D",
-"F1DD73"
+"C3750C",
+"B4640A",
+"A65608",
+"D89319",
+"F1C34A",
+"D38C15",
+"DFA022",
+"F0C249",
+"EFBF44",
+"DD9D1F",
+"FDE07F",
+"F4CB57",
+"F5CE5C"
 ],
-"id": 128477345898981
+"id": 71377066116244
 },
 "nebula_quetzal:rainbow": {
 "colors": [
@@ -589,23 +589,23 @@
 },
 "dune_secretary:gold": {
 "colors": [
-"FBEE97",
-"E9D05B",
-"C69F1F",
-"DBBB3C",
-"A2770B",
-"B78D13",
-"D4B130",
-"D5B332",
-"E4C84E",
-"C8A221",
-"A67B0C",
-"ECD664",
-"B88F14",
-"EBD461",
-"F4E27D"
+"FDDF7E",
+"F0C147",
+"D69017",
+"E6AC2D",
+"B7680A",
+"C97E0F",
+"E0A223",
+"E1A425",
+"ECB93B",
+"D79318",
+"BB6C0B",
+"F2C74F",
+"CB8010",
+"F1C54C",
+"F8D466"
 ],
-"id": 112700787382134
+"id": 140073533337787
 },
 "dune_secretary:rainbow": {
 "colors": [
@@ -671,24 +671,24 @@
 },
 "toxic_hydra:gold": {
 "colors": [
-"C49C1D",
-"B18610",
-"976E09",
-"D7B636",
-"F7E685",
-"B38811",
-"C49C1D",
-"D7B636",
-"F8E98B",
-"B08610",
-"C1991A",
-"D4B231",
-"E5C950",
-"F5E37E",
-"EED869",
-"EDD767"
+"D48D16",
+"C5770D",
+"AE5E09",
+"E3A728",
+"F9D76D",
+"C67A0E",
+"D48D15",
+"E3A728",
+"FADA73",
+"C4770D",
+"D28A14",
+"E1A324",
+"EDBA3D",
+"F8D466",
+"F3C953",
+"F3C851"
 ],
-"id": 85634434714656
+"id": 131391809532068
 },
 "toxic_hydra:rainbow": {
 "colors": [
@@ -743,18 +743,18 @@
 },
 "ember_tarsier:gold": {
 "colors": [
-"BA9015",
-"A47A0B",
-"D1AD2B",
-"EFD96B",
-"936A08",
-"C1981A",
-"D8B737",
-"FCEE98",
-"F0DB6E",
-"D9B838"
+"CC8110",
+"BA6B0B",
+"DE9E20",
+"F4CA55",
+"AA5A09",
+"D18913",
+"E3A829",
+"FDE07F",
+"F5CC58",
+"E4A92A"
 ],
-"id": 129964792282922
+"id": 126385703061536
 },
 "ember_tarsier:rainbow": {
 "colors": [
@@ -811,22 +811,22 @@
 },
 "prism_mantis:gold": {
 "colors": [
-"D1AD2C",
-"CCA725",
-"C1981A",
-"BF9619",
-"CFAB29",
-"CAA322",
-"DEBF41",
-"EFD96A",
-"FBEC94",
-"EBD461",
-"986F09",
-"E4C94F",
-"ECD562",
-"F4E27D"
+"DE9E21",
+"DA981C",
+"D18913",
+"D08813",
+"DD9B1E",
+"D89419",
+"E8B031",
+"F4CA55",
+"FCDE7B",
+"F1C54D",
+"AF5F09",
+"ECBA3D",
+"F2C54D",
+"F8D466"
 ],
-"id": 92950564264863
+"id": 75149623608085
 },
 "prism_mantis:rainbow": {
 "colors": [
@@ -885,21 +885,21 @@
 },
 "leaf_pangolin:gold": {
 "colors": [
-"B88E14",
-"C9A322",
-"DFC043",
-"EDD767",
-"ECD664",
-"DBBC3D",
-"F7E686",
-"E3C64B",
-"9E740A",
-"DABA3A",
-"FCEF99",
-"E0C346",
-"F8E98B"
+"CB7F10",
+"D89419",
+"E8B132",
+"F3C851",
+"F2C64F",
+"E6AD2E",
+"FAD86E",
+"EBB73A",
+"B4640A",
+"E5AB2B",
+"FDE180",
+"E9B335",
+"FADA73"
 ],
-"id": 95462033220167
+"id": 114900219110151
 },
 "leaf_pangolin:rainbow": {
 "colors": [
@@ -951,18 +951,18 @@
 },
 "candy_glaucus:gold": {
 "colors": [
-"D9B838",
-"BB9216",
-"F2DE75",
-"FDF09E",
-"D5B231",
-"DDBE40",
-"996F09",
-"EFD96A",
-"EED869",
-"F3DF77"
+"E4A92A",
+"CD8311",
+"F6D05E",
+"FEE285",
+"E1A324",
+"E7AF30",
+"B06009",
+"F4CA55",
+"F3C953",
+"F6D160"
 ],
-"id": 95889482804432
+"id": 80083930954802
 },
 "candy_glaucus:rainbow": {
 "colors": [
@@ -1011,18 +1011,18 @@
 },
 "magma_therizino:gold": {
 "colors": [
-"B88F14",
-"A3790B",
-"BC9216",
-"D6B534",
-"CAA423",
-"E2C549",
-"F3E078",
-"946B08",
-"EBD461",
-"F5E37F"
+"CB8010",
+"B9690A",
+"CE8311",
+"E2A527",
+"D9941A",
+"EAB638",
+"F7D161",
+"AA5A09",
+"F1C54C",
+"F8D568"
 ],
-"id": 121087328410905
+"id": 93201527926799
 },
 "magma_therizino:rainbow": {
 "colors": [
@@ -1071,18 +1071,18 @@
 },
 "sand_moloch:gold": {
 "colors": [
-"DDBE40",
-"EAD25F",
-"FBED94",
-"BB9216",
-"ECD462",
-"CCA625",
-"9A7009",
-"CBA524",
-"AA7F0D",
-"E9D05A"
+"E7AF30",
+"F1C34A",
+"FCDE7C",
+"CD8311",
+"F2C54D",
+"DA971B",
+"B16109",
+"DA961B",
+"BF700B",
+"EFC146"
 ],
-"id": 81207830082637
+"id": 129537590519648
 },
 "sand_moloch:rainbow": {
 "colors": [
@@ -1143,24 +1143,24 @@
 },
 "astral_leviathan:gold": {
 "colors": [
-"AC810E",
-"9D730A",
-"8F6608",
-"B88F14",
-"CAA323",
-"E1C447",
-"F4E27C",
-"DDBD3F",
-"F8E88A",
-"BC9216",
-"DFC245",
-"EBD35F",
-"AA7F0D",
-"EBD35F",
-"F4E27D",
-"DFC043"
+"C1720C",
+"B3630A",
+"A65608",
+"CB8010",
+"D9941A",
+"EAB436",
+"F8D365",
+"E7AE2F",
+"FADA71",
+"CD8311",
+"E9B234",
+"F1C34A",
+"BF700B",
+"F1C34A",
+"F8D365",
+"E8B132"
 ],
-"id": 130981166227246
+"id": 113642253747000
 },
 "astral_leviathan:rainbow": {
 "colors": [
@@ -1225,23 +1225,23 @@
 },
 "crystal_dragon:gold": {
 "colors": [
-"C7A020",
-"B78D13",
-"DEC042",
-"FAEC93",
-"A0760A",
-"BB9216",
-"CFAA29",
-"EFDA6C",
-"DBBC3C",
-"EDD666",
-"FAEB92",
-"B28811",
-"C1991A",
-"DFC245",
-"F2DF76"
+"D79118",
+"CA7E0F",
+"E8B132",
+"FCDE7A",
+"B6670A",
+"CD8311",
+"DD9B1E",
+"F4CB56",
+"E6AC2D",
+"F3C751",
+"FCDD79",
+"C6790E",
+"D28A14",
+"E9B234",
+"F6D05F"
 ],
-"id": 119340934248907
+"id": 128917738407623
 },
 "crystal_dragon:rainbow": {
 "colors": [
@@ -1297,19 +1297,19 @@
 },
 "frost_jerboa:gold": {
 "colors": [
-"E0C346",
-"CBA524",
-"EFDA6D",
-"FDF19F",
-"A0750A",
-"EED768",
-"DCBD3E",
-"E1C347",
-"DABA3A",
-"F6E583",
-"EBD461"
+"E9B435",
+"D9961A",
+"F4CB57",
+"FEE385",
+"B6660A",
+"F3C852",
+"E6AD2E",
+"EAB436",
+"E5AB2C",
+"F9D76B",
+"F1C54C"
 ],
-"id": 96737632650434
+"id": 135299237803051
 },
 "frost_jerboa:rainbow": {
 "colors": [
@@ -1369,23 +1369,23 @@
 },
 "toxic_angler:gold": {
 "colors": [
-"BE9518",
-"AA7F0D",
-"8E6607",
-"B78D13",
-"CCA726",
-"E8CF58",
-"CDA827",
-"A4790B",
-"FDF09C",
-"E3C74D",
-"F6E481",
-"C8A121",
-"EFDA6C",
-"EED96A",
-"FBED95"
+"CF8612",
+"BF700C",
+"A45508",
+"C97E0F",
+"DB981C",
+"EFBF44",
+"DB991D",
+"BA6A0A",
+"FDE283",
+"ECB83B",
+"F9D66A",
+"D79218",
+"F4CB56",
+"F3CA54",
+"FCDF7C"
 ],
-"id": 110613002848034
+"id": 100798704381586
 },
 "toxic_angler:rainbow": {
 "colors": [
@@ -1447,22 +1447,22 @@
 },
 "candy_baku:gold": {
 "colors": [
-"CFAB29",
-"9F740A",
-"F8E98B",
-"E9D05A",
-"F5E37E",
-"DDBF41",
-"E8CE57",
-"F5E37F",
-"D4B231",
-"FDF09E",
-"9D730A",
-"E1C448",
-"F8E889",
-"EED96A"
+"DD9C1F",
+"B5650A",
+"FADA73",
+"EFC046",
+"F8D467",
+"E7AF31",
+"EFBF44",
+"F8D467",
+"E1A224",
+"FEE385",
+"B3630A",
+"EAB536",
+"FAD971",
+"F4CA54"
 ],
-"id": 121753530535410
+"id": 116056745124810
 },
 "candy_baku:rainbow": {
 "colors": [
@@ -1525,23 +1525,23 @@
 },
 "celestial_qilin:gold": {
 "colors": [
-"F2DF76",
-"FCEE98",
-"DDBE40",
-"C69F1F",
-"A3780B",
-"EAD25E",
-"D6B433",
-"B88E14",
-"CFAA29",
-"E1C347",
-"EFDA6D",
-"FCEF9A",
-"E6CC54",
-"F9E98C",
-"F1DC71"
+"F6D05F",
+"FDE07F",
+"E7AF30",
+"D69017",
+"B9690A",
+"F0C349",
+"E2A526",
+"CB7F0F",
+"DC9B1E",
+"EAB436",
+"F4CB57",
+"FDE181",
+"EEBD41",
+"FBDB74",
+"F5CD5B"
 ],
-"id": 112980459656017
+"id": 131680130914256
 },
 "celestial_qilin:rainbow": {
 "colors": [
@@ -1607,24 +1607,24 @@
 },
 "shroom_armadillo:gold": {
 "colors": [
-"E2C54A",
-"F0DC70",
-"C9A322",
-"B78D13",
-"FDF09E",
-"F2DE75",
-"E7CD55",
-"FAEC93",
-"DBBB3B",
-"946B08",
-"EFD96A",
-"CEA927",
-"E7CC54",
-"F8E788",
-"DBBB3B",
-"F5E480"
+"EBB638",
+"F5CD59",
+"D89419",
+"CA7F0F",
+"FEE385",
+"F6CF5E",
+"EEBD42",
+"FCDE7A",
+"E5AB2C",
+"AB5B09",
+"F4CA54",
+"DC9A1D",
+"EEBD41",
+"FAD970",
+"E5AB2C",
+"F8D569"
 ],
-"id": 124323152594603
+"id": 111834477489466
 },
 "shroom_armadillo:rainbow": {
 "colors": [
@@ -1685,21 +1685,21 @@
 },
 "star_anomalocaris:gold": {
 "colors": [
-"AA7F0D",
-"996F09",
-"8D6507",
-"C09719",
-"B99015",
-"D0AB2A",
-"E4C94F",
-"ECD664",
-"FAEC92",
-"E5CA51",
-"F1DC70",
-"EFDA6C",
-"ECD562"
+"BF700B",
+"B05F09",
+"A35408",
+"D18913",
+"CC8110",
+"DD9C1F",
+"ECBA3D",
+"F2C64F",
+"FCDD7A",
+"EDBB3F",
+"F5CD5A",
+"F4CB56",
+"F2C54D"
 ],
-"id": 113873146416320
+"id": 128220449642367
 },
 "star_anomalocaris:rainbow": {
 "colors": [
@@ -1763,24 +1763,24 @@
 },
 "dune_ammit:gold": {
 "colors": [
-"E2C549",
-"CFAB29",
-"FBEC93",
-"C7A020",
-"B28710",
-"E4C94F",
-"AB810D",
-"C39B1C",
-"E2C64B",
-"D0AB2A",
-"BD9417",
-"EED868",
-"B88E14",
-"9A7009",
-"F3E17A",
-"EBD461"
+"EAB538",
+"DD9B1E",
+"FCDE7B",
+"D69118",
+"C6790D",
+"ECBA3D",
+"C0710C",
+"D38C15",
+"EBB739",
+"DD9C1F",
+"CE8512",
+"F3C953",
+"CA7F0F",
+"B06009",
+"F7D263",
+"F1C54C"
 ],
-"id": 122745339426068
+"id": 109422552563705
 },
 "dune_ammit:rainbow": {
 "colors": [
@@ -1843,22 +1843,22 @@
 },
 "moss_shoebill:gold": {
 "colors": [
-"C7A120",
-"B38911",
-"E1C347",
-"F6E583",
-"9C7209",
-"E2C64B",
-"CAA423",
-"F2DE75",
-"B88E14",
-"C9A322",
-"DEBF41",
-"F0DB6F",
-"EFD96B",
-"F2DE75"
+"D79218",
+"C67A0E",
+"EAB436",
+"F9D76C",
+"B26209",
+"EBB739",
+"D9951A",
+"F6D05E",
+"CB7F0F",
+"D89419",
+"E8B031",
+"F5CC59",
+"F4CA56",
+"F6D05E"
 ],
-"id": 79275893666945
+"id": 132592197755859
 },
 "moss_shoebill:rainbow": {
 "colors": [
@@ -1917,21 +1917,21 @@
 },
 "crystal_nautilus:gold": {
 "colors": [
-"FBED96",
-"F0DB6E",
-"BC9216",
-"B88E14",
-"D8B636",
-"E4C84E",
-"C8A121",
-"EFD96B",
-"D9B838",
-"F3E077",
-"9B7209",
-"ECD462",
-"F4E27D"
+"FCDF7D",
+"F5CC58",
+"CD8311",
+"CB7F0F",
+"E3A728",
+"ECB93C",
+"D79218",
+"F4CA55",
+"E4A92A",
+"F7D160",
+"B26209",
+"F1C54D",
+"F8D466"
 ],
-"id": 102643366763669
+"id": 90169368663400
 },
 "crystal_nautilus:rainbow": {
 "colors": [
@@ -1997,25 +1997,25 @@
 },
 "grove_tortoise:gold": {
 "colors": [
-"C49D1D",
-"B0850F",
-"E8CF59",
-"9D730A",
-"CBA524",
-"B48A12",
-"E3C64B",
-"B88E14",
-"CEA927",
-"FCEE98",
-"BE9518",
-"D1AD2C",
-"EAD15D",
-"F4E27D",
-"D3AF2E",
-"EBD360",
-"EBD360"
+"D48E16",
+"C4770D",
+"EFC046",
+"B3630A",
+"DA961B",
+"C87B0E",
+"EBB73A",
+"CB7F10",
+"DC991D",
+"FDE07F",
+"CF8612",
+"DE9E21",
+"F0C248",
+"F8D466",
+"DFA022",
+"F1C44B",
+"F1C44B"
 ],
-"id": 129502475756912
+"id": 79949442955006
 },
 "grove_tortoise:rainbow": {
 "colors": [
@@ -2083,24 +2083,24 @@
 },
 "crystal_dimetrodon:gold": {
 "colors": [
-"C9A322",
-"B68C13",
-"E4C84E",
-"FCEF9A",
-"A1760A",
-"BC9317",
-"CDA827",
-"E1C448",
-"E6CC54",
-"F8E98B",
-"DFC043",
-"F4E17B",
-"FAEC93",
-"B38811",
-"E5CA51",
-"F3E077"
+"D89419",
+"C97E0F",
+"ECB93C",
+"FDE181",
+"B7670A",
+"CE8411",
+"DB991D",
+"EAB536",
+"EEBD41",
+"FADA73",
+"E8B133",
+"F7D364",
+"FCDE7A",
+"C67A0E",
+"EDBB3F",
+"F7D160"
 ],
-"id": 101555019232137
+"id": 100032483940145
 },
 "crystal_dimetrodon:rainbow": {
 "colors": [
@@ -2151,16 +2151,16 @@
 },
 "phoenix:gold": {
 "colors": [
-"BA9015",
-"AA7F0D",
-"D6B332",
-"E7CC55",
-"EDD665",
-"936A08",
-"EED96A",
-"F1DD72"
+"CC8210",
+"BF700B",
+"E2A425",
+"EEBD42",
+"F2C74F",
+"AA5A09",
+"F4CA54",
+"F5CE5C"
 ],
-"id": 136638610962837
+"id": 93769195253656
 },
 "phoenix:rainbow": {
 "colors": [
@@ -2207,18 +2207,18 @@
 },
 "candy_hippocampus:gold": {
 "colors": [
-"D6B332",
-"C1981A",
-"EED96A",
-"FBED95",
-"E5CA51",
-"CDA827",
-"A4790B",
-"DDBE3F",
-"F4E17B",
-"DAB939"
+"E2A425",
+"D28A14",
+"F3CA54",
+"FCDF7C",
+"EDBB3F",
+"DB991D",
+"BA6A0A",
+"E7AF30",
+"F7D263",
+"E4AA2B"
 ],
-"id": 100311106275777
+"id": 75155046398010
 },
 "candy_hippocampus:rainbow": {
 "colors": [
@@ -2279,24 +2279,24 @@
 },
 "void_tarasque:gold": {
 "colors": [
-"D7B636",
-"EDD665",
-"BD9417",
-"906708",
-"F8E98B",
-"9C7209",
-"B18710",
-"D2AF2D",
-"A1760A",
-"B68C13",
-"E4C84D",
-"FBEE97",
-"BB9116",
-"CBA524",
-"EFDA6C",
-"ECD462"
+"E3A728",
+"F2C750",
+"CE8511",
+"A65608",
+"FADA73",
+"B26209",
+"C5780D",
+"DF9F21",
+"B7670A",
+"C97E0F",
+"ECB93B",
+"FDE07E",
+"CD8311",
+"DA961B",
+"F4CB56",
+"F2C54D"
 ],
-"id": 84645711154555
+"id": 100571276621758
 },
 "void_tarasque:rainbow": {
 "colors": [
@@ -2357,21 +2357,21 @@
 },
 "inferno_dragon:gold": {
 "colors": [
-"A87D0C",
-"9D730A",
-"936A08",
-"B18710",
-"BB9116",
-"E6CC54",
-"F3E17A",
-"C59E1E",
-"AB800D",
-"D8B737",
-"F8E88B",
-"DDBE40",
-"F4E17B"
+"BD6E0B",
+"B3630A",
+"AA5A09",
+"C5780D",
+"CD8311",
+"EEBD41",
+"F7D263",
+"D58F16",
+"BF710C",
+"E3A829",
+"FADA72",
+"E7AF30",
+"F7D263"
 ],
-"id": 112028516879721
+"id": 100605521425789
 },
 "inferno_dragon:rainbow": {
 "colors": [
@@ -2427,20 +2427,20 @@
 },
 "frost_mammoth:gold": {
 "colors": [
-"C1991A",
-"B68C13",
-"D7B635",
-"ECD462",
-"F9EA8F",
-"A57B0C",
-"B48A11",
-"F8E98B",
-"F0DC6F",
-"DBBB3B",
-"E8CF59",
-"EBD461"
+"D28A14",
+"C97E0F",
+"E3A627",
+"F2C54D",
+"FBDC76",
+"BB6B0B",
+"C77B0E",
+"FADA73",
+"F5CD59",
+"E5AB2C",
+"EFC046",
+"F1C54C"
 ],
-"id": 127714064641006
+"id": 74781973093159
 },
 "frost_mammoth:rainbow": {
 "colors": [
@@ -2497,21 +2497,21 @@
 },
 "spirit_stag:gold": {
 "colors": [
-"C0981A",
-"B18710",
-"D0AC2B",
-"EBD461",
-"FDF09C",
-"9F750A",
-"EDD665",
-"CFAB2A",
-"BB9216",
-"D9B839",
-"E7CD56",
-"F3E077",
-"F8E788"
+"D18913",
+"C5780D",
+"DE9D1F",
+"F1C54C",
+"FDE283",
+"B5650A",
+"F2C750",
+"DD9C1F",
+"CD8311",
+"E4A92A",
+"EEBE43",
+"F7D160",
+"FAD970"
 ],
-"id": 70612596154860
+"id": 124374518341117
 },
 "spirit_stag:rainbow": {
 "colors": [
@@ -2565,19 +2565,19 @@
 },
 "candy_kraken:gold": {
 "colors": [
-"BD9417",
-"AE830F",
-"986F09",
-"F9EA8E",
-"E2C64B",
-"E6CC54",
-"C59E1E",
-"E8CE57",
-"E5C950",
-"F2DE75",
-"EFD96B"
+"CE8511",
+"C2740C",
+"AF5F09",
+"FBDB75",
+"EBB739",
+"EEBD41",
+"D58F16",
+"EFBF44",
+"EDBA3D",
+"F6D05E",
+"F4CA55"
 ],
-"id": 77198426932234
+"id": 125186419527488
 },
 "candy_kraken:rainbow": {
 "colors": [
@@ -2631,20 +2631,20 @@
 },
 "frost_narwhal:gold": {
 "colors": [
-"C7A020",
-"B48A11",
-"9B7109",
-"FCEF99",
-"E9D05B",
-"F6E584",
-"E2C64B",
-"CCA625",
-"E8CE58",
-"FCEF9B",
-"EDD666",
-"F0DC70"
+"D79118",
+"C77B0E",
+"B16109",
+"FDE180",
+"F0C147",
+"F9D76C",
+"EBB739",
+"DA971B",
+"EFBF44",
+"FDE182",
+"F2C750",
+"F5CD59"
 ],
-"id": 75017139377832
+"id": 129753589006070
 },
 "frost_narwhal:rainbow": {
 "colors": [

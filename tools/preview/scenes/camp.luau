@@ -1,3 +1,10 @@
+-- camp:1 снимает то же по-русски, кадры r_...
+local ru = "--ARG" == "1"
+if ru then
+	mod("L10n").ru = true mod("Ui").russian()
+	local en = shot
+	shot = function(name, what) if what ~= "3d" then en("r_" .. name, what) end end
+end
 Hud.init() Windows.init() Camp.build()
 local pets, t = team({ "frost_mammoth:normal:3000", "crystal_dragon:gold:1200", "sun_lion:normal:600", "moss_shoebill:ice:300", "prism_mantis:normal:80", "frost_jerboa:rainbow:40", "leaf_pangolin:normal:40", "candy_baku:normal", "crystal_nautilus:normal", "frost_jerboa:normal", "frost_jerboa:normal", "frost_jerboa:normal", "candy_kraken:normal" })
 local index = {} for _, p in pets do index[p.s .. ":" .. p.m] = true end

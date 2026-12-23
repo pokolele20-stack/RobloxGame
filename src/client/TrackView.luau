@@ -141,7 +141,7 @@ local function build(index: number): Chunk
 					Rig.static(if mine then "flag_gold" else "flag", nil, at, nil, folder)
 					local anchor = Make.anchor(at * CFrame.new(0, 14, 0), folder)
 					local g = Ui.new("BillboardGui", { Size = UDim2.fromScale(16, 3.4), MaxDistance = 260, LightInfluence = 0 }, anchor)
-					local label = Ui.text(g, player.DisplayName, UDim2.new(), UDim2.fromScale(1, 1), 24, { color = Color3.fromHex(if mine then "FFE04A" else "FFFFFF") })
+					local label = Ui.text(g, player.DisplayName, UDim2.new(), UDim2.fromScale(1, 1), 24, { over = true, color = if mine then Color3.fromHex("FFC94A") else nil })
 					label.TextScaled = true
 				end
 			end

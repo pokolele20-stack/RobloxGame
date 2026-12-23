@@ -53,7 +53,7 @@ end
 local PIC: { [string]: { id: string, slice: Rect? } } = {
 	plank = { id = "89042047453590", slice = Rect.new(36, 28, 196, 160) }, chip = { id = "78929156413329", slice = Rect.new(20, 16, 98, 72) },
 	card = { id = "125366415560550", slice = Rect.new(28, 24, 204, 174) }, slot = { id = "102893039965897", slice = Rect.new(12, 12, 64, 50) },
-	arrow = { id = "123183752141684", slice = Rect.new(24, 57, 264, 59) }, octo = { id = "70537850546371" }, sheet = { id = "107236690557897" },
+	station = { id = "102521752333325" }, arrow = { id = "123183752141684", slice = Rect.new(24, 57, 264, 59) }, octo = { id = "70537850546371" }, sheet = { id = "107236690557897" },
 	burst = { id = "103017627805730" }, check = { id = "140150473964567" }, cross = { id = "114246351851416" }, rope = { id = "121172024560712" },
 	coin = { id = "140111629913533" }, egg = { id = "100166870271169" },
 	rush = { id = "111394956913212" }, shield = { id = "112867281608218" }, magnet = { id = "137723814050057" },
@@ -233,7 +233,7 @@ end
 
 -- Картинка питомца: модель внутри ViewportFrame.
 function Ui.model(parent: Instance, rig: any, pos: UDim2, size: UDim2, anchor: Vector2?): ViewportFrame
-	local view = new("ViewportFrame", { BackgroundTransparency = 1, Position = pos, Size = size, AnchorPoint = anchor or Vector2.new(0.5, 0.5), Ambient = Color3.fromRGB(190, 195, 215), LightColor = Color3.new(1, 1, 1), LightDirection = Vector3.new(-0.6, -1, 0.7) }, parent)
+	local view = new("ViewportFrame", { BackgroundTransparency = 1, Position = pos, Size = size, AnchorPoint = anchor or Vector2.new(0.5, 0.5), Ambient = Color3.fromRGB(205, 200, 200), LightColor = Color3.new(1, 1, 1), LightDirection = Vector3.new(-0.6, -1, 0.7) }, parent)
 	rig.model.Parent = view
 	local cam = Instance.new("Camera")
 	cam.FieldOfView = 30
@@ -249,8 +249,14 @@ function Ui.model(parent: Instance, rig: any, pos: UDim2, size: UDim2, anchor: V
 	if lo.X > hi.X then
 		lo, hi = Vector3.new(-s.X / 2, 0, -s.Z / 2), Vector3.new(s.X / 2, s.Y, s.Z / 2)
 	else
-		-- Мех, рога и лапы выступают за кости.
-		local flesh = Vector3.new(0.14, 0.17, 0.14) * s.Y
+		-- Тело выступает за кости на столько же, на сколько меш лепки шире её скелета.
+		local a, b = Vector3.one * 1e6, Vector3.one * -1e6
+		for _, node in rig.nodes do
+			if node.home then
+				a, b = a:Min(node.home), b:Max(node.home)
+			end
+		end
+		local flesh = (((rig.full or s) - (b - a)) * Vector3.new(0.3, 0.45, 0.3)):Max(Vector3.new(0.1, 0.12, 0.1) * s.Y)
 		lo, hi = lo - flesh, hi + flesh
 	end
 	local mid, half = (lo + hi) / 2, (hi - lo) / 2
@@ -258,7 +264,7 @@ function Ui.model(parent: Instance, rig: any, pos: UDim2, size: UDim2, anchor: V
 	local wide = half.X * 0.89 + half.Z * 0.46
 	local tall = half.Y + (half.X + half.Z) * 0.12
 	-- Размах крыльев может слегка выйти за край: важнее крупное тело.
-	local reach = math.max(tall, wide * 0.86) * 1.04
+	local reach = math.max(tall, wide * 0.86)
 	cam.CFrame = CFrame.lookAt(mid + back * (reach / math.tan(math.rad(15)) + half.Z * 0.8), mid)
 	cam.Parent = view
 	view.CurrentCamera = cam

@@ -22,7 +22,7 @@ local function play(r: any)
 	local pet = PetData.pets[r.s]
 	local rarity = PetData.RARITY[pet.rarity]
 	local mutation = PetData.MUTATION[r.m]
-	local back = Ui.new("TextButton", { BackgroundColor3 = Ui.INK, BackgroundTransparency = 0.25, Size = UDim2.fromScale(1, 1), Text = "", AutoButtonColor = false, BorderSizePixel = 0 }, parent)
+	local back = Ui.new("TextButton", { BackgroundColor3 = Ui.INK, BackgroundTransparency = 0.15, Size = UDim2.fromScale(1, 1), Text = "", AutoButtonColor = false, BorderSizePixel = 0 }, parent)
 	if r.egg and not Env.test then
 		-- Скорлупа трескается от нажатий. Свет из трещин с каждым ударом поднимается по цветам редкости.
 		local light = Ui.pic(back, "burst", UDim2.fromScale(0.5, 0.48), UDim2.fromOffset(500, 500), nil, V2(0.5, 0.5))
@@ -101,9 +101,11 @@ function Hatch.show(result: any)
 		return
 	end
 	busy = true
+	local was = Hud.quiet(true)
 	while #queue > 0 do
 		play(table.remove(queue, 1))
 	end
+	Hud.quiet(was)
 	busy = false
 end
 

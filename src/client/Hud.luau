@@ -214,12 +214,16 @@ function Hud.init()
 end
 
 -- Пока открыто окно, на экране остаются только указатель и деньги.
-function Hud.quiet(on: boolean)
+local quiet = false
+function Hud.quiet(on: boolean): boolean
+	local was = quiet
+	quiet = on
 	for _, key in { "bottom", "sky", "event", "boosts" } do
 		refs[key].Visible = not on
 	end
 	refs.step.frame.Visible = not on and refs.stepFill:GetAttribute("On") == true
 	refs.starter.frame.Visible = not on and refs.starterPrice:GetAttribute("On") == true
+	return was
 end
 
 local function showMarks()
@@ -550,7 +554,7 @@ local function clearPop()
 end
 function Hud.pop(text: string, small: boolean?)
 	clearPop()
-	local label = Ui.text(pops, text, UDim2.fromScale(0.5, 0.31), UDim2.fromOffset(1100, 70), if small then 32 else 48, { anchor = V2(0.5, 0.5), over = true })
+	local label = Ui.text(pops, text, UDim2.fromScale(0.5, 0.36), UDim2.fromOffset(1100, 70), if small then 32 else 48, { anchor = V2(0.5, 0.5), over = true })
 	shown = label
 	local scale = Ui.scale(label, if Env.test then 1 else 0.7)
 	Ui.tween(scale, 0.18, { Scale = 1 })

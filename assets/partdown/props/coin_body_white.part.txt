@@ -1,9 +1,0 @@
-partdown 2
-part "Монета: Body White" {
-  color "#fff6b8"
-  material "Painted resin" (density: 0.0011 g/mm3)
-  made by print
-  sketch sk1 on xz(-4.6) { o = polygon([[0, 25], [-2.645, 19.141], [-9.035, 18.436], [-4.28, 14.109], [-5.584, 7.814], [-0, 11], [5.584, 7.814], [4.28, 14.109], [9.035, 18.436], [2.645, 19.141]]) }
-  ex2 = extrude(sk1, 9.2)
-  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
-}

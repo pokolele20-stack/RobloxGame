@@ -9,6 +9,7 @@ local Path = require(script.Parent.Path)
 local Animator = require(script.Parent.Animator)
 local Fx = require(script.Parent.Fx)
 local Sound = require(script.Parent.Sound)
+local Stretch = require(script.Parent.Stretch)
 
 local Party = {}
 Party.__index = Party
@@ -50,17 +51,21 @@ function Party.petRig(species: string, mutation: string, reach: number, wide: nu
 	return rig
 end
 
--- Сколько места от середины зверя до морды и до хвоста.
-local function ends(rig: Rig.Rig): (number, number)
-	local front: number, back: number = rig.size.Z / 2, rig.size.Z / 2
+-- Сколько места на бегу от середины зверя до морды и до хвоста.
+local function ends(rig: Rig.Rig, species: string): (number, number)
+	local run = Stretch[species]
+	local fore, aft = (run[1] :: number) * rig.size.Y, (run[2] :: number) * rig.size.Y
+	local nose = 0
+	local tail = 0
 	for _, node: any in rig.nodes do
-		local home: Vector3? = node.home
-		if home then
-			front = math.max(front, -home.Z)
-			back = math.max(back, home.Z * 0.85)
+		if node.home then
+			nose = math.max(nose, -node.home.Z)
+			tail = math.max(tail, node.home.Z)
 		end
 	end
-	return front, back
+	-- Мех и морда выступают за кости: берётся длина тела в покое и сколько к ней добавляет бег.
+	local half = rig.size.Z / 2
+	return math.max(half, nose + 1) + math.max(0, fore - nose), math.max(half, tail) + math.max(-1, aft - tail)
 end
 
 function Party.new(team: { Member }, sled: string): Party
@@ -73,10 +78,12 @@ function Party.new(team: { Member }, sled: string): Party
 	end)
 	-- Широкие (крылья, щупальца, рога) идут по одному, остальные парами. Ряд занимает место от морды до хвоста.
 	local rows: { { Rig.Rig } } = {}
+	local species: { [Rig.Rig]: string } = {}
 	local open: { Rig.Rig }? = nil
 	for i = 1, math.min(#team, MAX_SHOWN) do
 		local pet = team[i]
 		local rig = Party.petRig(pet.s, pet.m, Party.reach(pet, 7.2, 0.7), 32)
+		species[rig] = pet.s
 		if rig.full and rig.full.X > SOLO then
 			table.insert(rows, { rig })
 		elseif open then
@@ -89,10 +96,12 @@ function Party.new(team: { Member }, sled: string): Party
 	end
 	local ahead = self.sled.size.Z / 2 + 2
 	for index, row in rows do
-		local front, back = 0, 0
+		local front = 0
+		local back = 0
 		for k, rig in row do
-			local nose, tail = ends(rig)
-			front, back = math.max(front, nose), math.max(back, tail)
+			local nose, tail = ends(rig, species[rig])
+			front = math.max(front, nose)
+			back = math.max(back, tail)
 			local lane = if #row == 1 then 0 else (if k == 1 then -1 else 1) * (math.max(rig.size.X, (rig.full or rig.size).X * 0.85) * 0.5 + 0.7)
 			local rope = Make.part(Vector3.new(0.28, 0.28, 1), CFrame.identity, Color3.fromHex("FF4D5E"), Rig.root)
 			rope.CastShadow = false

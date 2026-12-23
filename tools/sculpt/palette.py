@@ -8,7 +8,7 @@ root = pathlib.Path(__file__).resolve().parents[2]; store = root / 'assets/palet
 models = {p.stem: d for p in (root / 'assets/models').glob('*.json') if (d := json.loads(p.read_text())).get('skin')}
 def mutate(h, kind, i, n):
     r, g, b = (int(h[k:k + 2], 16) / 255 for k in (0, 2, 4)); hh, s, v = colorsys.rgb_to_hsv(r, g, b); lum = .3 * r + .59 * g + .11 * b
-    if kind == 'gold': hh, s, v = .115 + .03 * lum, .95 - .6 * lum ** 2, .45 + .55 * lum ** .6
+    if kind == 'gold': hh, s, v = .07 + .06 * lum ** .6, .95 - .5 * lum ** 2.5, .5 + .5 * lum ** .45
     elif kind == 'ice': hh, s, v = .55 - .03 * lum, .75 - .65 * lum, .5 + .5 * lum ** .5
     elif kind == 'rainbow': hh, s, v = (i / n + .9) % 1, .35 + .4 * (1 - lum), .55 + .45 * lum ** .4
     return ''.join(f'{round(x * 255):02X}' for x in colorsys.hsv_to_rgb(hh % 1, min(1, max(0, s)), min(1, v)))

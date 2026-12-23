@@ -64,7 +64,7 @@ local function station(window: string, at: Vector3, color: string)
 	ring.CastShadow = false
 	local anchor = Make.anchor(CFrame.new(at + Vector3.new(0, 9, 0)), folder)
 	local g = Ui.new("BillboardGui", { Size = UDim2.fromScale(12, 3.4), LightInfluence = 0, MaxDistance = 260 }, anchor)
-	local plank = Ui.pic(g, "plank", UDim2.new(), UDim2.fromScale(1, 1), Ui.C.timber)
+	local plank = Ui.pic(g, "station", UDim2.new(), UDim2.fromScale(1, 1), Ui.C.timber)
 	local label = Ui.text(plank, L.t(window), UDim2.fromScale(0.1, 0.12), UDim2.fromScale(0.8, 0.66), 24, { color = Ui.CREAM })
 	label.TextScaled = true
 	table.insert(stations, { window = window, at = at, ring = ring, inside = false })
