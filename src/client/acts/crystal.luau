@@ -43,7 +43,7 @@ local function fizz(e: any, at: Vector3, n: number, art: string, color: Color3, 
 end
 
 -- Из чаши торчит одна друза, будто яйцо в яйце. Повернулась, а под ней глаз. Испугался, пшикнул и уплыл раковиной вперёд, потом любопытство вернуло.
-E.crystal_nautilus = { time = 2.75, bowl = true, hero = { turn = 0.45, high = 0.34, look = 0.4, see = 1.42 }, shots = {
+E.crystal_nautilus = { time = 2.75, bowl = true, hero = { turn = 0.45, high = 0.34, look = 0.38, see = 1.52 }, shots = {
 	{ t = 0, turn = 0.2, high = 0.5, look = 0.4, see = 1.0, on = 0 },
 	{ t = 0.95, turn = 0.02, high = 0.46, look = 0.5, see = 0.98, on = 0 },
 	{ t = 1.42, turn = 0.2, high = 0.3, look = 0.56, see = 1.8, on = 0.75 },
@@ -60,7 +60,7 @@ E.crystal_nautilus = { time = 2.75, bowl = true, hero = { turn = 0.45, high = 0.
 		{ 1.8, -h * 0.66, h * 0.62, y = h * 0.5, how = "fly", yaw = 0.2 },
 		{ 2.36, h * 0.1, -h * 0.05, y = h * 0.18, how = "fly", yaw = 0.75 },
 		{ 2.85, 0, 0, y = h * 0.1, how = "fly", yaw = 0.42 },
-	}, 1.08, 1.42, { 0.1, 0.6, e.cub * 1.15 })
+	}, 1.02, 1.28, { 0.1, 0.6, e.cub * 1.15 })
 	e:pose({
 		{ 0, { reach = -0.8, pitch = -0.2 } },
 		{ 0.44, { reach = -0.8, roll = 0.14 } },
@@ -104,7 +104,7 @@ E.crystal_nautilus = { time = 2.75, bowl = true, hero = { turn = 0.45, high = 0.
 end }
 
 -- Боксёр. Из чаши поднялись глаза на стеблях, осмотрелись. Кулак выбил скорлупу, три шага боком к кристаллу, раз-два, и веер хвоста во всю ширь.
-E.prism_mantis = { time = 3.4, bowl = true, hero = { turn = 0.42, high = 0.26, look = 0.42, see = 1.46 }, shots = {
+E.prism_mantis = { time = 3.4, bowl = true, hero = { turn = 0.42, high = 0.26, look = 0.4, see = 1.56 }, shots = {
 	{ t = 0, turn = 0.25, high = 0.36, look = 0.3, see = 0.76, on = 0 },
 	{ t = 0.66, turn = 0.05, high = 0.3, look = 0.34, see = 0.7, on = 0 },
 	{ t = 1.0, turn = -0.1, high = 0.14, look = 0.44, see = 1.6, on = 0.8 },
@@ -198,7 +198,7 @@ E.prism_mantis = { time = 3.4, bowl = true, hero = { turn = 0.42, high = 0.26, l
 end }
 
 -- Скорлупа осела, на помосте лежит спинорог с прижатым парусом. Парус раскрывается веером, на лучах по очереди загораются огни. Тяжёлый шаг боком через тьму, морда к зрителю, и крик зажигает небо.
-E.crystal_dimetrodon = { time = 3.5, hero = { turn = -0.42, high = 0.16, look = 0.37, see = 1.4 }, shots = {
+E.crystal_dimetrodon = { time = 3.5, hero = { turn = -0.42, high = 0.16, look = 0.35, see = 1.5 }, shots = {
 	{ t = 0, turn = 0.06, high = 0.12, look = 0.34, see = 1.4, on = 0 },
 	{ t = 0.5, turn = 0, high = 0.1, look = 0.3, see = 1.1, on = 0.3 },
 	{ t = 1.1, turn = -0.03, high = 0.09, look = 0.42, see = 1.36, on = 0.6 },
@@ -459,7 +459,7 @@ E.crystal_dragon = { time = 5, hero = { turn = 0.42, high = 0.2, look = 0.54, se
 end }
 
 -- Сердитая кочка с куском скорлупы на голове: ничего не видит, идёт раскачиваясь, стукается об обломок колонны, стряхивает шлем и делает вид, что так и было.
-E.sand_moloch = { time = 3.1, hero = { turn = 0.46, high = 0.3, look = 0.4, see = 1.68 }, shots = {
+E.sand_moloch = { time = 3.1, hero = { turn = 0.46, high = 0.3, look = 0.36, see = 1.78 }, shots = {
 	{ t = 0, turn = 0.1, high = 0.42, look = 0.46, see = 1.95, on = 0.3 },
 	{ t = 1.0, turn = 0.02, high = 0.3, look = 0.5, see = 1.95, on = 0.6, side = -0.16 },
 	{ t = 1.7, turn = 0.12, high = 0.3, look = 0.48, see = 1.75, on = 0.9 },
@@ -564,7 +564,7 @@ E.sand_moloch = { time = 3.1, hero = { turn = 0.46, high = 0.3, look = 0.4, see 
 end }
 
 -- Хозяйка подиума. Пинком разбила чашу, прошлась на ходулях, заметила, что за ней крадётся горшок. Посмотрела, горшок замер. Хохолок дыбом, нога медленно вверх, и от горшка черепки.
-E.dune_secretary = { time = 3.6, bowl = true, hero = { turn = 0.42, high = 0.2, look = 0.4, see = 1.36 }, shots = {
+E.dune_secretary = { time = 3.6, bowl = true, hero = { turn = 0.42, high = 0.2, look = 0.39, see = 1.46 }, shots = {
 	{ t = 0, turn = 0.18, high = 0.4, look = 0.42, see = 0.9, on = 0 },
 	{ t = 0.8, turn = 0.0, high = 0.34, look = 0.42, see = 0.85, on = 0 },
 	{ t = 1.15, turn = -0.05, high = 0.1, look = 0.42, see = 1.35, on = 0.6 },
