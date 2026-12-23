@@ -2,6 +2,7 @@
 -- Упряжка: сани и питомцы впереди. Одинаково рисует свои сани и сани других игроков.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local PetData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("PetData"))
+local Balance = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Balance"))
 local Zones = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Zones"))
 local Rig = require(script.Parent.Rig)
 local Make = require(script.Parent.Make)
@@ -24,6 +25,7 @@ export type Party = {
 	sled: Rig.Rig, pets: { Puller }, seat: Vector3, frame: CFrame, tilt: number,
 	pitch: number, cower: number, -- пойманы: насколько задран нос саней, насколько звери обернулись и присели
 	loud: boolean?, -- слышны ли шаги: только у своей упряжки
+	loot: Rig.Rig?, -- украденное яйцо на коленях: едет из фильма до конца первой погони
 	snow: ParticleEmitter, fire: ParticleEmitter, holder: Part, trails: { Trail },
 	update: (Party, number, number, number, number, number, number, Animator.Mood, ((Leap.Hop, number, number, number) -> (number, number))?, boolean?) -> (),
 	destroy: (Party) -> (),
@@ -55,7 +57,7 @@ function Party.petRig(species: string, mutation: string, reach: number, wide: nu
 end
 
 -- Сколько места на бегу от середины зверя до морды и до хвоста.
-local function ends(rig: Rig.Rig, species: string): (number, number)
+function Party.ends(rig: Rig.Rig, species: string): (number, number)
 	local run = Stretch[species]
 	local fore, aft = (run[1] :: number) * rig.size.Y, (run[2] :: number) * rig.size.Y
 	local nose = 0
@@ -102,7 +104,7 @@ function Party.new(team: { Member }, sled: string): Party
 		local front = 0
 		local back = 0
 		for k, rig in row do
-			local nose, tail = ends(rig, species[rig])
+			local nose, tail = Party.ends(rig, species[rig])
 			front = math.max(front, nose)
 			back = math.max(back, tail)
 			local lane = if #row == 1 then 0 else (if k == 1 then -1 else 1) * (math.max(rig.size.X, (rig.full or rig.size).X * 0.85) * 0.5 + 0.7)
@@ -203,9 +205,12 @@ end
 function Party.update(self: any, dt: number, d: number, x: number, y: number, v: number, vx: number, mood: Animator.Mood, s: Sim.State?, flight: boolean?)
 	local k = 1 - math.exp(-dt * 10)
 	self.tilt += (vx / 60 - self.tilt) * k
-	local air = y > 0.4
+	local air = y > 0.4 or y < 0 -- под снегом чужие сани прячет CampView
 	local at = Path.frame(d, x, y + 0.1)
 	self.frame = at * CFrame.Angles(self.pitch + if air then 0.1 else 0, -self.tilt * 0.35, -self.tilt * 0.3)
+	if self.loot then
+		self.loot:place(self:seatFrame() * CFrame.new(0, 1, -2.1))
+	end
 	self:swing(dt, vx, v)
 	self.sled:place(self.frame)
 	self.holder.CFrame = self.frame * CFrame.new(0, 0.4, self.sled.size.Z / 2)
@@ -227,6 +232,9 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		if self.down > Leap.LAND then
 			self.down, tau = nil, nil
 		end
+	end
+	if y < 0 then
+		table.clear(self.past) -- прячутся все разом, а не волной
 	end
 	table.insert(self.past, 1, { dt = dt, y = if flight then 0 else y, tau = tau })
 	self.past[40] = nil
@@ -283,6 +291,7 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 			self.puff:Emit(math.clamp(math.floor(6 + p.rig.height), 8, 22))
 		end
 		anim.crouch = self.cower * 0.7
+		anim.road = if math.abs(px) + p.body.half > Balance.TRACK_HALF - 1 then px else nil -- у края дороги лапы встают на бордюр
 		local petAt = Path.frame(d + p.ahead, px, up) * CFrame.Angles(0, self.cower * (if p.lane > 0 then 2.5 else -2.5) - math.clamp(lean, -90, 90) / 95, 0)
 		Animator.step(p.rig, dt, petAt, mood, v)
 		local neck = (petAt * CFrame.new(0, p.rig.height * 0.33, p.rig.size.Z * 0.2)).Position
@@ -300,6 +309,9 @@ end
 
 function Party.destroy(self: any)
 	self.sled:destroy()
+	if self.loot then
+		self.loot:destroy()
+	end
 	for _, p in self.pets do
 		p.rig:destroy()
 		p.rope:Destroy()

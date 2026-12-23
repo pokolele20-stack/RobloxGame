@@ -129,12 +129,17 @@ E.frost_mammoth = { time = 4, cam = { { 0, 0.5, 0.35, 1.05, 0.5 }, { 2.1, 0.15, 
 	local size = V3(e.wide * 1.15, e.tall * 1.06, e.long * 0.95)
 	local ice = {}
 	for i, k in { 1, 0.94 } do
-		ice[i] = e:box(size * k, CF(0, size.Y * k / 2, 0) * A(0, (i - 1) * 0.3, 0), if i == 1 then c("9ADCFF") else c("D6F3FF"))
+		ice[i] = e:box(size * V3(0.9, 0.86, 0.9) * k, CF(0, size.Y * 0.43 * k, 0) * A(0, (i - 1) * 0.3, 0), if i == 1 then c("9ADCFF") else c("D6F3FF"))
 		ice[i].Transparency = if i == 1 then 0.35 else 0.55
 		e:gone(ice[i], 2.3)
 	end
-	for i = 1, 6 do
-		e:gone(e:box(V3(3, 4 + i % 3 * 2, 3), CF(polar(i * 1.05, size.X * 0.62, 1)) * A(0.3, i, 0.25), c("BDE9FF")), 2.3)
+	-- Грани вокруг глыбы: высокие спереди ниже, чтобы зверя внутри было видно.
+	for i = 1, 14 do
+		local a = i / 14 * TAU
+		local high = size.Y * (0.62 + i * 5 % 7 * 0.09) * (if cos(a) < -0.2 then 0.5 else 1)
+		local p = e:shard(V3(size.X * 0.34, high, size.X * 0.3), CF(sin(a) * size.X * 0.5, high * 0.46, cos(a) * size.Z * 0.5) * A(0, a + pi * 0.75, 0) * A(0.1, 0, 0.1), c(if i % 2 == 0 then "BDE9FF" else "8FD4FA"))
+		p.Transparency = if i % 3 == 0 then 0.1 else 0.3
+		e:gone(p, 2.3)
 	end
 	local hits = { 0.7, 1.3, 1.9 }
 	for i, at in hits do
@@ -155,7 +160,7 @@ E.frost_mammoth = { time = 4, cam = { { 0, 0.5, 0.35, 1.05, 0.5 }, { 2.1, 0.15, 
 		for _ = 1, 34 do
 			local at = V3((rnd() - 0.5) * size.X, rnd() * size.Y, (rnd() - 0.5) * size.Z)
 			local k = 1.4 + rnd() * 2.6
-			e:toss(e:box(V3(k, k * 1.3, k * 0.7), CF(at) * A(rnd() * 6, rnd() * 6, 0), c("A8E2FF"):Lerp(WHITE, rnd() * 0.6)), V3(at.X * 3, 12 + rnd() * 26, at.Z * 3))
+			e:toss(e:shard(V3(k, k * 1.3, k * 0.7), CF(at) * A(rnd() * 6, rnd() * 6, 0), c("A8E2FF"):Lerp(WHITE, rnd() * 0.6)), V3(at.X * 3, 12 + rnd() * 26, at.Z * 3))
 		end
 	end)
 	e:wave(2.3, WHITE, e.R * 1.3)
@@ -244,7 +249,7 @@ E.grove_tortoise = { time = 3.4, cam = { { 0, 0.6, 0.6, 0.85, 0.2 }, { 2.2, 0.2,
 	for i = 1, 16 do
 		local a = i / 16 * TAU
 		local k = 1.6 + rnd() * 1.6
-		soil[i] = { e:box(V3(k * 1.4, k, k), CF(0, -20, 0), c("7A5636"):Lerp(c("4FA84A"), if i % 3 == 0 then 0.8 else rnd() * 0.2)), a, k }
+		soil[i] = { e:shard(V3(k * 1.4, k, k), CF(0, -20, 0), c("7A5636"):Lerp(c("4FA84A"), if i % 3 == 0 then 0.8 else rnd() * 0.2)), a, k }
 	end
 	local pit = e:disc(w, 0.16, CF(0, 0.08, 0), c("4A3222"))
 	for i = 0, 6 do
@@ -312,7 +317,7 @@ end }
 E.crystal_nautilus = { time = 1.9, cam = { { 0, 0.3, 0.9, 1.3, 0.8 }, { 1.3, 0.35, 0.5, 1.1, 0.5 } }, play = function(e: any): Move
 	local bits = {}
 	for i = 1, 9 do
-		bits[i] = e:box(V3(0.9, 2, 0.9), CF(), ({ c("8FF0FF"), c("C79BFF"), c("FF9AE6") })[i % 3 + 1], i % 3 == 0)
+		bits[i] = e:shard(V3(0.9, 2, 0.9), CF(), ({ c("8FF0FF"), c("C79BFF"), c("FF9AE6") })[i % 3 + 1], i % 3 == 0)
 	end
 	e:cue(1.5, function()
 		e:boom(0.6, "egg", 1.3)
@@ -346,7 +351,7 @@ E.prism_mantis = { time = 2.7, cam = { { 0, 0.18, 0.5, 1, 0.5 }, { 1.2, 0.05, 0.
 				e:flash(WHITE)
 				for _, g in glass do
 					for _ = 1, 5 do
-						local p = e:box(V3(w * (0.12 + rnd() * 0.25), h * (0.12 + rnd() * 0.3), 0.25), CF(g[2] + V3(rnd() - 0.5, rnd() - 0.5, 0) * w) * A(0, 0, rnd() * 6), g[1].Color, true)
+						local p = e:shard(V3(w * (0.2 + rnd() * 0.3), h * (0.2 + rnd() * 0.35), 0.25), CF(g[2] + V3(rnd() - 0.5, rnd() - 0.5, 0) * w) * A(0, 0, rnd() * 6), g[1].Color, true)
 						e:toss(p, V3(g[2].X * 3 + rnd() * 10 - 5, 6 + rnd() * 26, -14 - rnd() * 26))
 					end
 				end
@@ -420,7 +425,7 @@ E.crystal_dragon = { time = 4.3, cam = { { 0, 0.6, 0.5, 1.15, 0.45 }, { 1.9, 0.2
 		e:flash(c("D8C6FF"))
 		for i = 1, 40 do
 			local at = polar(i * 2.4, r * (0.6 + rnd()), rnd() * h)
-			e:toss(e:box(V3(1.4, 2 + rnd() * 3, 1.4), CF(at) * A(rnd() * 6, 0, rnd() * 6), tint[i % 3 + 1]:Lerp(WHITE, rnd() * 0.4), i % 5 == 0), V3(at.X * 4, 10 + rnd() * 26, at.Z * 4))
+			e:toss(e:shard(V3(1.4, 2 + rnd() * 3, 1.4), CF(at) * A(rnd() * 6, 0, rnd() * 6), tint[i % 3 + 1]:Lerp(WHITE, rnd() * 0.4), i % 5 == 0), V3(at.X * 4, 10 + rnd() * 26, at.Z * 4))
 		end
 	end)
 	e:wave(2.2, c("E6D8FF"), e.R * 1.3)
@@ -524,7 +529,7 @@ E.dune_ammit = { time = 3.4, cam = { { 0, 0.5, 0.5, 1.15, 0.5 }, { 1.9, 0.1, 0.4
 	for i = 1, 90 do
 		local y = (i / 90) ^ 0.8
 		local k = 1.6 + y * 2.2
-		whirl[i] = { e:box(V3(k * 1.7, k * 0.7, k * 0.6), CF(), c("F0C06A"):Lerp(c("B97A34"), rnd() * 0.7)), y, i * 2.4, 0.8 + rnd() * 0.4 }
+		whirl[i] = { e:shard(V3(k * 1.7, k * 0.7, k * 0.6), CF(), c("F0C06A"):Lerp(c("B97A34"), rnd() * 0.7)), y, i * 2.4, 0.8 + rnd() * 0.4 }
 		e:gone(whirl[i][1], 2.4)
 	end
 	for i = 0, 5 do
@@ -745,7 +750,7 @@ E.ember_tarsier = { time = 2.1, cam = { { 0, 0.1, 0.9, 1.25, 0.95 }, { 1, 0.15, 
 	local vine = e:box(V3(0.4, 40, 0.4), CF(), c("5A3A2A"))
 	local leaf = {}
 	for i = 1, 5 do
-		leaf[i] = e:box(V3(1.5, 0.25, 0.8), CF(), c("FF7A2E"), true)
+		leaf[i] = e:shard(V3(1.5, 0.25, 0.8), CF(), c("FF7A2E"), true)
 	end
 	e:cue(1.5, function()
 		e:boom(0.9, "land", 1.3)
@@ -786,7 +791,7 @@ E.lava_babirusa = { time = 2.7, cam = { { 0, 0.05, 0.35, 1.05, 0.45 }, { 1.6, 0.
 		if t < 1.55 and (p - last).Magnitude > 4 then
 			last = p
 			local fire = e:box(V3(3.2, 0.3, 4.4), CF(p.X, if p.Z > r then -2.7 else 0.12, p.Z) * A(0, rnd() - 0.5, 0), if rnd() < 0.5 then c("FF6A1F") else c("FFB02E"), true)
-			local tongue = e:box(V3(1.2, 4, 1.2), CF(), if n % 3 == 0 then c("FFD05A") else c("FF8A2E"), true)
+			local tongue = e:shard(V3(1.2, 4, 1.2), CF(), if n % 3 == 0 then c("FFD05A") else c("FF8A2E"), true)
 			n += 1
 			local side = (if n % 2 == 0 then -1 else 1) * (2.2 + rnd() * 1.6)
 			e:live(function(now: number)
@@ -1289,11 +1294,11 @@ E.phoenix = { time = 4.6, cam = { { 0, 0.4, 0.4, 0.75, 0.1 }, { 1.5, 0.3, 0.4, 0
 	for i = 1, 16 do
 		local a = i * 2.4
 		local d = s * 0.95 * math.sqrt(i / 16)
-		coals[i] = e:box(Vector3.one * 0.9, CF(polar(a, d, s * 0.62 * math.sqrt(math.max(0.05, 1.05 - (d / s) ^ 2)))) * A(a, a, 0), c("3A2A2A"), true)
+		coals[i] = e:shard(Vector3.one * 0.9, CF(polar(a, d, s * 0.62 * math.sqrt(math.max(0.05, 1.05 - (d / s) ^ 2)))) * A(a, a, 0), c("3A2A2A"), true)
 	end
 	local flames = {}
 	for i = 1, 36 do
-		flames[i] = e:box(V3(1.6, 3.4, 1.6), CF(0, -30, 0), ({ c("FF5A1F"), c("FF9A2E"), c("FFE07A") })[i % 3 + 1], true)
+		flames[i] = e:shard(V3(1.8, 4.6, 1.8), CF(0, -30, 0), ({ c("FF5A1F"), c("FF9A2E"), c("FFE07A") })[i % 3 + 1], true)
 	end
 	local light = e:glow(V3(0, 5, -3), c("FF8A2E"), 40, 0)
 	for i = 0, 3 do
@@ -1323,7 +1328,7 @@ E.phoenix = { time = 4.6, cam = { { 0, 0.4, 0.4, 0.75, 0.1 }, { 1.5, 0.3, 0.4, 0
 			local u = (t - 1.45 - i * 0.035) / 1.5
 			if u > 0 and u < 1 then
 				local k = sin(u * pi)
-				p.Size = V3(1.9 * k + 0.05, 4.4 * k + 0.05, 1.9 * k + 0.05)
+				p.Size = V3(2.2 * k + 0.05, 6.2 * k + 0.05, 2.2 * k + 0.05)
 				e:put(p, CF(polar(u * 10 + (i % 2) * pi, e.wide * (0.16 + 0.24 * u), u * h * 1.15)) * A(0.3, u * 10, 0.4))
 			else
 				p.Transparency = if u >= 1 then 1 else 0
@@ -1338,7 +1343,7 @@ E.phoenix = { time = 4.6, cam = { { 0, 0.4, 0.4, 0.75, 0.1 }, { 1.5, 0.3, 0.4, 0
 end }
 
 -- Заснеженный холм с ёлками дышит. Это не холм.
-E.yeti_king = { time = 6, cam = { { 0, 0.5, 0.55, 1.2, 0.3 }, { 1.7, 0.25, 0.35, 0.95, 0.35 }, { 2.1, 0.02, 0.3, 0.52, 0.42, true }, { 3, 0.02, 0.3, 0.5, 0.42 }, { 3.1, 0.15, 0.12, 1.05, 0.55, true }, { 5, 0.35, 0.18, 1.08, 0.5 } }, play = function(e: any): Move
+E.yeti_king = { time = 6, cam = { { 0, 0.5, 0.55, 1.2, 0.3 }, { 1.7, 0.25, 0.35, 0.95, 0.35 }, { 2.1, 0.02, 0.3, 0.52, 0.42, true }, { 3, 0.02, 0.3, 0.5, 0.42 }, { 3.1, 0.15, 0.12, 1.13, 0.55, true }, { 5, 0.35, 0.18, 1.17, 0.5 } }, play = function(e: any): Move
 	local h, w, len = e.tall, e.wide, e.long
 	local snow = {}
 	for i, p in { { 0, 0.3, 0.12, 1.15, 0.62, 1 }, { -0.36, 0.14, 0.05, 0.7, 0.42, 0.85 }, { 0.36, 0.14, 0.08, 0.72, 0.44, 0.85 }, { 0, 0.1, -0.3, 0.75, 0.22, 0.4 }, { 0.12, 0.5, 0.18, 0.6, 0.3, 0.55 } } do
@@ -1365,7 +1370,7 @@ E.yeti_king = { time = 6, cam = { { 0, 0.5, 0.55, 1.2, 0.3 }, { 1.7, 0.25, 0.35,
 			for _ = 1, 9 do
 				local at = s[2] + V3(rnd() - 0.5, rnd() * 0.5, rnd() - 0.5) * w * 0.5
 				local k = 1.6 + rnd() * 3
-				e:toss(e:box(V3(k, k * 0.8, k), CF(at) * A(rnd() * 6, rnd() * 6, 0), WHITE:Lerp(c("BFD8EE"), rnd())), V3(at.X * 2.2, 20 + rnd() * 34, at.Z * 2.2 - 14))
+				e:toss(e:shard(V3(k, k * 0.8, k), CF(at) * A(rnd() * 6, rnd() * 6, 0), WHITE:Lerp(c("BFD8EE"), rnd())), V3(at.X * 2.2, 20 + rnd() * 34, at.Z * 2.2 - 14))
 			end
 		end
 	end)
@@ -1471,7 +1476,7 @@ E.void_tarasque = { time = 6.2, cam = { { 0, 0.35, 0.5, 1.25, 0.45 }, { 2.4, 0.1
 	end
 	local junk = {}
 	for i = 1, 14 do
-		junk[i] = { if i % 3 == 0 then e:prop("space_bit1", 3, CF()) else e:box(V3(2, 1.4, 1.8) * (0.7 + rnd()), CF(), e.zone.ground:Lerp(e.zone.edge, rnd() * 0.5)), i * 2.4, 0.5 + rnd() * 1.6 }
+		junk[i] = { if i % 3 == 0 then e:prop("space_bit1", 3, CF()) else e:shard(V3(2, 1.4, 1.8) * (0.7 + rnd()), CF(), e.zone.ground:Lerp(e.zone.edge, rnd() * 0.5)), i * 2.4, 0.5 + rnd() * 1.6 }
 	end
 	for i = 0, 4 do
 		e:cue(0.2 + i * 0.45, function()

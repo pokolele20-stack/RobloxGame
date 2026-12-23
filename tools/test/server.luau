@@ -9,6 +9,7 @@ end
 local Net = require(RS.LihFolk.Net)
 local calls, pushes = {}, {}
 Net.Handle = function(name, spec) calls[name] = spec end
+Net.Listen = Net.Handle
 -- Как в настоящей Net: второе создание канала с тем же именем это ошибка. Мягкая подделка однажды скрыла её, и в игре обрывались все действия.
 local made = {}
 Net.Push = function(name)
@@ -21,6 +22,17 @@ local PlayerData = require(LF.PlayerData)
 local slices = {}
 PlayerData.RegisterSlice = function(n, f) slices[n] = f end
 PlayerData.Configure(Config.PlayerData)
+-- Сторож с подменёнными часами, выходом и баном: никого не выгоняет, только записывает, что сделал бы.
+local Leaderboard, Watch = require(LF.Leaderboard), require(G.Watch)
+local clock, weeks, journal, kicked, bans = 0, 0, {}, {}, {}
+Leaderboard.Add = function(_, _, amount) weeks += amount end
+PlayerData.WaitForProfile = function(p) return PlayerData.Get(p) end
+Watch.now = function() return clock end
+Watch.log = function(text) table.insert(journal, text) end
+Watch.kick = function(_, text) table.insert(kicked, text) end
+Watch.ban = function(c) table.insert(bans, c) end
+Watch.delay = function() return 0 end
+Watch.Init()
 require(LF.Currency).Init(Config.Currency)
 local Inventory = require(LF.Inventory) Inventory.Init(Config.Inventory)
 local Receipts = require(LF.Receipts)
@@ -28,11 +40,11 @@ local grants = {}
 Receipts.SetCustomGrant = function(n, f) grants[n] = f end
 Receipts.Init(Config.Receipts)
 require(LF.Shop).Init(Config.Shop)
+local paid = {} -- какие пропуска «куплены»: настоящие читаются только у настоящего игрока
+require(LF.Shop).OwnsPass = function(_, key) return paid[key] == true end
 Config.Leaderboard.boards.Best.source = function() return 0 end
 Config.Leaderboard.boards.Rebirths.source = function() return 0 end
-local Leaderboard = require(LF.Leaderboard)
 Leaderboard.Init(Config.Leaderboard)
-Leaderboard.Add = function() end
 require(LF.Codes).Init(Secrets.Codes)
 local Eggs, PetData, Sleds, Steps = require(RS.Shared.Eggs), require(RS.Shared.PetData), require(RS.Shared.Balance).sledList, require(RS.Shared.Journey)
 require(LF.DailyRewards).Init(Config.Daily)
@@ -42,13 +54,17 @@ local P, Balance, Track = require(G.Profile), require(RS.Shared.Balance), requir
 local player = Instance.new("Folder")
 player.Name = "Fake"
 local shownName = Instance.new("StringValue") shownName.Name = "DisplayName" shownName.Parent = player -- у папки нет DisplayName, его роль играет ребёнок
+for _, name in { "UserId", "GetNetworkPing" } do local part = Instance.new("StringValue") part.Name = name part.Parent = player end
 local profile = { Data = {}, State = "active" }
 for n, f in slices do profile.Data[n] = f() end
-PlayerData.Get = function(p) return p == player and profile or nil end
+local people = { [player] = profile }
+PlayerData.Get = function(p) return people[p] end
 PlayerData.MarkDirty = function() end
 local data = profile.Data.Game
+P.starter(player, data)
 local function call(name, ...)
 	local spec = calls[name]
+	clock += 1 -- общий лимит запросов: проверка нажимает раз в секунду
 	for i, v in spec.args do
 		if not v((select(i, ...))) then return { ok = false, code = "BadArg" .. i } end
 	end
@@ -56,9 +72,50 @@ local function call(name, ...)
 	return ok and r or { ok = false, code = "ERROR " .. tostring(r) }
 end
 
+-- Заезды: бот едет по тем же правилам, что клиент, и отдаёт куски ленты. Часы сервера идут вместе с лентой.
+local Runs, Sim, Tape = require(G.Runs), require(RS.Shared.Sim), require(RS.Shared.Tape)
+local now, signals = 0, {}
+Runs.now = function() return now end
+Runs.Suspect:Connect(function(_, kind) signals[kind] = (signals[kind] or 0) + 1 end)
+local EMPTY = buffer.create(8)
+-- o: secs сколько ехать, saves сколько раз спастись по-настоящему, away держаться от дикого зверя, hold не отдавать куски, before что сделать с кадром,
+-- out и caught сколько длятся выход хранителя и поимка (у настоящего клиента 2.35 и 2.1).
+local function ride(start, o)
+	local s, reel, out = Sim.new(start.seed, start.stats, false, start.done), Tape.new(), {}
+	local saves, saved, last = o.saves or 0, false, nil
+	now += o.out or 2.35
+	local function cut(final)
+		local part, b = Tape.cut(reel, s)
+		table.insert(out, { part, b })
+		if final then last = { part, b } elseif not o.hold then calls["Run.Tape"].handler(player, part, b) end
+	end
+	while s.t < o.secs do
+		if s.caught then
+			cut()
+			if saves == 0 then break end
+			saves -= 1 now += o.caught or 3
+			call("Run.FreeRevive") -- раз за заезд бесплатно
+			if saves > 0 then Runs.grantRevive(player) end
+			saved = true
+		end
+		local w = s.wild
+		local want = if w then (if o.away then (if w.x > 0 then -20 else 20) else w.x) else 20 * math.sin(s.t)
+		local input = { steer = math.clamp((want - s.x) / 4, -1, 1), jump = false, nitro = s.energy > 0.8, revive = saved }
+		saved = false
+		if o.before then o.before(input, s) end
+		local dt, eaten = Tape.write(reel, 1 / 60, (o.dt or 1 / 60), input)
+		Tape.ride(s, dt, eaten)
+		now += o.real or 1 / 60
+		if Tape.full(reel) then cut() end
+	end
+	cut(true)
+	return s, out, last
+end
+local function heat() for _, kind in { "bad", "fast", "rate", "revive", "gift", "drift", "late" } do if signals[kind] then return kind end end return "нет" end
+
 local r = call("Run.Start")
 check("первый старт — погоня", r.ok and r.data.intro, r.code)
-r = call("Run.Finish", 1950, 60, {}, 0, 0, 60, {}, 0, 0)
+r = call("Run.Finish", 1, EMPTY)
 check("финиш погони: 100 монет и яйцо", r.ok and r.data.coins == 100 and #data.Nests == 1, r.code)
 check("первое яйцо через 5 секунд", data.Nests[1].at - os.time() <= 5)
 r = call("Nest.Open", 1) check("рано открыть нельзя", r.code == "TooEarly", r.code)
@@ -70,8 +127,9 @@ r = call("Nest.Skip", 1) check("skip", r.ok, r.code)
 r = call("Run.Start") check("старт", r.ok and not r.data.intro, r.code)
 local seed = r.data.seed
 r = call("Run.Finish", 150000, 1e12, { 1001, 5 }, 5000, 5000, 20000, { 1, 1, 8 }, 5000, 8)
-check("подделка обрезана", r.ok and r.data.distance < 400 and #r.data.wild == 0 and r.data.lost_pet == nil, r.ok and (r.data.distance .. " studs, монет " .. r.data.coins .. ", яиц " .. #r.data.eggs) or r.code)
-r = call("Run.Finish", 100, 0, {}, 0, 0, 0, {}, 0, 0) check("финиш без старта отклонён", r.code == "NoRun")
+check("числа об успехах не принимаются", r.code == "BadArg1" or r.code == "BadArg2", r.code)
+r = call("Run.Finish", 1, EMPTY) check("финиш без езды ничего не даёт", r.code == "NoRun" and data.Runs == 1, r.code)
+r = call("Run.Finish", 1, EMPTY) check("финиш без старта отклонён", r.code == "NoRun")
 -- честный: подменяем часы через большой Speed и ожидание невозможно, поэтому проверяем яйца напрямую
 local n = 0
 for i = 0, 20 do for _, it in Track.chunk(seed, i) do if it.kind == "egg" then n += 1 end end end
@@ -112,18 +170,197 @@ r = call("Drill.Start", pup) check("зверь устал до новой тра
 cub.t = nil cub.x = 18000
 r = call("Drill.Start", pup) check("взрослого не тренируют", r.code == "Max", r.code)
 data.Pets[pup] = nil
--- дикий зверь: честный результат возможен только со временем, поэтому берём очень быстрые сани
-local wild = Track.wild(workspace:GetAttribute("TrackSeed"))
-call("Run.Start")
-local real = Balance.maxDistance
-Balance.maxDistance = function() return 3000 end
-r = call("Run.Finish", 3000, 0, {}, 0, 0, 0, { 1, 1 }, 0, 0)
-check("дикий зверь пойман один раз", r.ok and #r.data.wild == 1 and r.data.wild[1].s == wild[1].pet, r.code or #r.data.wild)
-call("Run.Start")
-r = call("Run.Finish", 3000, 0, {}, 0, 0, 0, { 1 }, 0, 0) check("второй раз на той же трассе нельзя", r.ok and #r.data.wild == 0, r.code)
-call("Run.Start")
-r = call("Run.Finish", 3000, 0, {}, 0, 0, 0, {}, 0, 1) check("ушедший зверь запомнен для лассо", r.ok and r.data.lost_pet == wild[1].pet, r.code)
-Balance.maxDistance = real
+-- лента заезда: сервер едет сам и верит только нажатиям
+do
+	local far, last = Balance.maxDistance(Balance.runStats(0, {}, Balance.sleds.sled_start), 900, 0)
+	check("стоя в лагере, далеко не уехать", far < 4000 and last < 120, far)
+	local wild = Track.wild(workspace:GetAttribute("TrackSeed"))
+	local wasSpeed = data.Speed
+	data.Speed = 20000
+	data.Settings.l_mush = nil
+	local function begin() signals = {} now += 100 return call("Run.Start").data end
+	local function finish(last) local clock = os.clock() local r = call("Run.Finish", last[1], last[2]) return r, os.clock() - clock end
+
+	local runs = data.Runs
+	local s, out, last = ride(begin(), { secs = 60, away = true, before = function(_, s) if s.t > 10 then data.Speed = 1e9 data.Up.nitro = 9 end end })
+	data.Speed, data.Up.nitro = 20000, nil
+	r = finish(last)
+	check("честный заезд: расстояние с сервера, покупки посреди дороги его не меняют", r.ok and r.data.distance == math.floor(s.d) and data.Best >= r.data.distance and data.Runs == runs + 1, r.ok and r.data.distance or r.code)
+	check("ушедший зверь запомнен для лассо", r.ok and r.data.lost_pet == wild[1].pet, r.ok and tostring(r.data.lost_pet) or r.code)
+	check("яйца только подобранные, по корзине", r.ok and #r.data.eggs == math.min(#s.eggs, P.runStats(player, data).basket) and r.data.lost == #s.eggs - #r.data.eggs, `{#s.eggs}`)
+	check("честный заезд без сигналов", heat() == "нет", heat())
+	check("в заезде копится тренировка, после него нет", not Runs.isRunning(player) and not Runs.isRiding(player))
+
+	s, out, last = ride(begin(), { secs = 60 })
+	check("дикий зверь приручён", table.find(s.got, 1) ~= nil)
+	r = finish(last) check("дикий зверь пойман один раз", r.ok and #r.data.wild == #s.got and r.data.wild[1].s == wild[1].pet, r.ok and #r.data.wild or r.code)
+	s, out, last = ride(begin(), { secs = 60 })
+	r = finish(last) check("второй раз на той же трассе нельзя", r.ok and not table.find(s.got, 1) and #r.data.wild == #s.got, r.code)
+
+	-- куски потерялись, пришли дважды, не по порядку, оборвались
+	local start = begin()
+	s, out, last = ride(start, { secs = 20, hold = true })
+	local send = calls["Run.Tape"].handler
+	send(player, unpack(out[2])) send(player, unpack(out[1])) send(player, unpack(out[1])) send(player, unpack(out[2])) send(player, unpack(out[2]))
+	send(player, out[1][1], out[5][2]) -- чужой кусок под старым номером
+	for i = 3, #out - 1 do if i % 2 == 1 and out[i + 1] and i + 1 < #out then send(player, unpack(out[i + 1])) send(player, unpack(out[i])) elseif i % 2 == 1 then send(player, unpack(out[i])) end end
+	local waited r, waited = finish(last)
+	check("повторы и чужой порядок ничего не меняют", r.ok and r.data.distance == math.floor(s.d) and heat() == "нет", r.ok and (r.data.distance .. " и " .. math.floor(s.d) .. ", " .. heat()) or r.code)
+	check("ничего не потеряно: ждать нечего", waited < 0.5, waited)
+
+	s, out, last = ride(begin(), { secs = 20, hold = true })
+	for i = 1, #out - 1 do if i ~= 12 then send(player, unpack(out[i])) end end
+	task.delay(0.6, function() send(player, unpack(out[12])) end)
+	r, waited = finish(last)
+	check("опоздавший кусок дождались", r.ok and r.data.distance == math.floor(s.d) and waited > 0.5 and waited < 1.5, r.ok and `{r.data.distance}, {waited} с` or r.code)
+
+	s, out, last = ride(begin(), { secs = 20, hold = true })
+	for i = 1, #out - 1 do if i ~= 12 then send(player, unpack(out[i])) end end
+	r, waited = finish(last)
+	check("пропавший кусок: засчитано до него, ждали 2 секунды", r.ok and r.data.distance < s.d and r.data.distance > 300 and waited > 1.9 and waited < 2.6, r.ok and `{r.data.distance} из {math.floor(s.d)}, {waited} с` or r.code)
+
+	start = begin()
+	s, out, last = ride(start, { secs = 20, hold = true })
+	local half = buffer.create(buffer.len(out[8][2]) - 200) buffer.copy(half, 0, out[8][2], 0, buffer.len(half))
+	local torn = buffer.create(41) buffer.copy(torn, 0, out[8][2], 0, 41)
+	check("оборванный кусок отклонён", not calls["Run.Tape"].args[2](torn))
+	out[8][2] = half
+	for i = 1, #out - 1 do send(player, unpack(out[i])) end
+	-- Без последних кадров куска сани едут иначе, и дальше, и ближе: сравниваем с такой же короткой лентой, а не с целой.
+	local own = Sim.new(start.seed, start.stats, false, start.done)
+	for i = 1, #out do for k = 0, Tape.frames(out[i][2]) - 1 do Tape.ride(own, Tape.read(out[i][2], k)) end end
+	r = finish(last) check("укороченный кусок: сигнал о расхождении, итог свой", r.ok and signals.drift == 1 and r.data.distance == math.floor(own.d), r.ok and `{r.data.distance} и {math.floor(own.d)}, {heat()}` or r.code)
+
+	-- обрыв заезда
+	runs = data.Runs data.Best = 0
+	s, out, last = ride(begin(), { secs = 30 })
+	local again = call("Run.Start")
+	check("новый старт закрыл прежний заезд по засчитанному", again.ok and data.Runs == runs + 1 and data.Best > 1000 and data.Best <= math.floor(s.d), data.Best)
+	r = call("Run.Finish", 1, EMPTY) check("второй раз за тот же заезд не платят", r.code == "NoRun" and data.Runs == runs + 1, r.code)
+	data.Best = 0
+	s = ride(begin(), { secs = 30 })
+	Runs.leave(player) check("вышел посреди заезда: засчитано", data.Runs == runs + 2 and data.Best > 1000 and data.Best <= math.floor(s.d) and player:GetAttribute("Running") == false, data.Best)
+	Runs.leave(player) check("выйти дважды нельзя", data.Runs == runs + 2)
+
+	-- спасения
+	data.Speed = 0
+	s, out, last = ride(begin(), { secs = 300, saves = 2 })
+	r = finish(last) check("два настоящих спасения приняты", s.revives == 2 and r.ok and r.data.distance == math.floor(s.d) and heat() == "нет", r.ok and `{r.data.distance}, {heat()}` or r.code)
+	local far = 0
+	s, out, last = ride(begin(), { secs = 300, before = function(input, s) if s.caught then input.revive = true end far = s.d end })
+	local fake = Tape.new() Tape.write(fake, 1, 1 / 60, { steer = 0, jump = false, nitro = false, revive = true })
+	for _ = 1, 120 do Tape.write(fake, 1, 1 / 60, { steer = 0, jump = false, nitro = false }) end
+	now += 5
+	local _, b = Tape.cut(fake, s)
+	check("до выдуманного спасения сторож никого не трогал", #kicked == 0 and profile.Data.Watch.Strikes == 0)
+	r = finish({ last[1], b }) check("выдуманное спасение не принято", signals.revive == 1 and r.ok and r.data.distance == math.floor(s.d), r.ok and `{r.data.distance}, {heat()}` or r.code)
+	task.wait(0.1) check("за выдуманное спасение выход", #kicked == 1 and profile.Data.Watch.Strikes == 1 and profile.Data.Watch.Rule == "revive", profile.Data.Watch.Rule)
+	table.clear(kicked) profile.Data.Watch.Strikes = 0
+
+	-- часы и частота
+	data.Speed = 20000
+	s, out, last = ride(begin(), { secs = 60, real = 1 / 120 })
+	r = finish(last) check("ускоренная вдвое лента остановлена", signals.fast == 1 and r.ok and r.data.distance < s.d * 0.5, r.ok and `{r.data.distance} из {math.floor(s.d)}` or r.code)
+	s, out, last = ride(begin(), { secs = 0.5, dt = 1 / 100000, real = 1 / 100000 })
+	r = finish(last) check("пустые кадры тысячами остановлены", signals.rate == 1, heat())
+	start = begin() now += 5
+	b = buffer.create(12) buffer.writeu16(b, 0, 65535)
+	send(player, 1, b) check("кадр невозможной длины", signals.bad == 1, heat())
+	r = call("Run.Finish", 2, EMPTY) check("после остановки ничего не засчитано и не ждём", r.code == "NoRun", r.code)
+
+	-- Сцены между заездами: кто их пропускает, едет больше заездов в час, чем показывает игра.
+	data.Speed = 0
+	s, out, last = ride(begin(), { secs = 20, out = 0 })
+	r = finish(last) check("без выхода хранителя лента остановлена", signals.fast == 1 and not r.ok, `{heat()} {r.code}`)
+	data.FreeRevive = -1
+	s, out, last = ride(begin(), { secs = 300, saves = 1, caught = 0 })
+	r = finish(last) check("спасение без сцены поимки остановлено", signals.fast == 1 and r.ok and r.data.distance < s.d - 100, r.ok and `{r.data.distance} из {math.floor(s.d)}` or r.code)
+	s, out, last = ride(begin(), { secs = 300 })
+	r = finish(last) check("заезд до поимки без сигналов", s.caught and heat() == "нет" and r.data.distance == math.floor(s.d), heat())
+	start = call("Run.Start").data -- сразу, сцены поимки не было
+	s, out, last = ride(start, { secs = 20 })
+	r = finish(last) check("следующий заезд раньше конца сцены остановлен", signals.fast == 1 and not r.ok, `{heat()} {r.code}`)
+	s, out, last = ride(begin(), { secs = 300 })
+	r = finish(last) now += 2.1
+	start = call("Run.Start").data
+	s, out, last = ride(start, { secs = 20 })
+	r = finish(last) check("сразу после сцены ехать можно", heat() == "нет" and r.ok and r.data.distance == math.floor(s.d), heat())
+	-- Лента собрана заранее и сдана потом: засчитана, но в журнале видна.
+	start = begin() now += 70
+	table.clear(journal)
+	s, out, last = ride(start, { secs = 20 })
+	r = finish(last) check("лента отстала на минуту: строка в журнале, заезд засчитан", signals.late == 1 and r.ok and r.data.distance == math.floor(s.d) and #journal == 1 and string.find(journal[1], "late") ~= nil, journal[1] or heat())
+
+	-- Погода берётся та, при которой выехали.
+	local Weather, Quests = require(RS.Shared.Weather), data.Quests.List
+	local sky, window, roll, luck = Weather.of, P.window(), Eggs.mutation, 0
+	Weather.of = function(w) local one = table.clone(sky(0)) one.coins, one.luck, one.mutation = 1, 1, 1 if w == window + 1 then one.coins, one.luck, one.mutation = 3, 7, 11 end return one end
+	Eggs.mutation = function(_, x) luck = x return "normal" end
+	data.Speed = 20000
+	local function under(from, to)
+		workspace:SetAttribute("Window", window + from) data.Wild.Got = {} luck = 0
+		local s, _, last = ride(begin(), { secs = 40 })
+		workspace:SetAttribute("Window", window + to)
+		local shown = P.view(player, data).coinMult
+		local r = finish(last)
+		return r.data.coins, luck, math.floor((Balance.distanceCoins(s.d) + s.coins * (1 + s.stats.coins)) * shown)
+	end
+	local dry, dryLuck, dryShown = under(0, 0)
+	local late, lateLuck, lateShown = under(0, 1)
+	local wet, wetLuck, wetShown = under(1, 0)
+	workspace:SetAttribute("Window", window) Weather.of, Eggs.mutation = sky, roll
+	check("финиш под золотым дождём не утраивает заезд, начатый без него", dry > 0 and math.abs(late - dry) <= 1 and lateLuck == dryLuck and dryLuck > 0, `{dry} и {late}, удача {dryLuck} и {lateLuck}`)
+	check("выехал под дождём: он держится до финиша", math.abs(wet / dry - 3) < 0.05 and math.abs(wetLuck / dryLuck - 77) < 0.01, `{wet / dry}, удача {wetLuck / dryLuck}`)
+	check("на экране тот же множитель", math.abs(dryShown - dry) <= 1 and math.abs(lateShown - late) <= 1 and math.abs(wetShown - wet) <= 1, `{dryShown}/{dry} {lateShown}/{late} {wetShown}/{wet}`)
+
+	-- «Проедь 5 заездов» это заезды до поимки, а не сто метров и финиш.
+	data.Quests.List = { { id = "runs5", have = 0, goal = 5, claimed = false } }
+	s, out, last = ride(begin(), { secs = 5 })
+	r = finish(last) check("брошенный заезд в дела не идёт", r.ok and data.Quests.List[1].have == 0, data.Quests.List[1].have)
+	data.Speed = 0
+	s, out, last = ride(begin(), { secs = 300 })
+	finish(last) check("заезд до поимки идёт", s.caught and data.Quests.List[1].have == 1, data.Quests.List[1].have)
+	data.Quests.List = Quests
+
+	-- Потерянные яйца во время события: яйцо йети в корзину не входит и потерь не уменьшает.
+	data.Speed = 20000
+	workspace:SetAttribute("YetiEvent", os.time() + 1000)
+	s, out, last = ride(begin(), { secs = 90, away = true, before = function(input, s) -- за яйцами: на любой трассе их больше, чем мест
+		for i = math.floor(s.d / Track.CHUNK), math.floor(s.d / Track.CHUNK) + 1 do for _, it in Sim.chunk(s, i) do
+			if it.kind == "egg" and it.d > s.d and not s.taken[it.id] then input.steer = math.clamp((it.x - s.x) / 4, -1, 1) return end
+		end end
+	end })
+	workspace:SetAttribute("YetiEvent", 0)
+	local basket = P.runStats(player, data).basket
+	r = finish(last) check("потеряно яиц при событии", r.ok and #s.eggs > basket and #r.data.eggs == basket + 1 and r.data.lost == #s.eggs - basket, r.ok and `собрано {#s.eggs}, место {basket}, потеряно {r.data.lost}` or r.code)
+
+	-- подарок урока
+	check("урок ещё не пройден", not data.Settings.l_mush)
+	local gave = 0
+	s, out, last = ride(begin(), { secs = 15, before = function(input, s) if s.t > 5 and gave == 0 then gave = 1 input.gift = true end end })
+	r = finish(last) check("полная шкала из урока принята и урок засчитан", heat() == "нет" and data.Settings.l_mush == true and r.ok and r.data.distance == math.floor(s.d), heat())
+	call("Setting", "l_mush", false)
+	s, out, last = ride(begin(), { secs = 15, before = function(input, s) if s.t > 5 and gave == 1 then gave = 2 input.gift = true end end })
+	r = finish(last) check("второй раз шкалу не подарить, даже сняв метку урока", signals.gift == 1 and not data.Settings.l_mush, heat())
+
+	-- цена: восемь игроков, минута заезда, куски по секунде
+	local tapes = {}
+	for i = 1, 8 do start = begin() _, tapes[i] = ride({ seed = start.seed + i, stats = start.stats, done = {} }, { secs = 60, hold = true }) end
+	local states = {} for i = 1, 8 do states[i] = Sim.new(start.seed + i, start.stats, false, {}) end
+	local cost, top = 0, 0
+	for part = 1, 60 do for i = 1, 8 do
+		local one = tapes[i][part]
+		local clock = os.clock()
+		if one then for k = 0, Tape.frames(one[2]) - 1 do local dt, input = Tape.read(one[2], k) Tape.ride(states[i], dt, input) end end
+		clock = os.clock() - clock cost += clock top = math.max(top, clock)
+	end end
+	local size, count = 0, 0 for i = 1, 8 do for _, one in tapes[i] do size += buffer.len(one[2]) count += 1 end end
+	check("цена проигрывания: 8 игроков", cost / 60 < 0.02, string.format("%.2f мс на секунду заезда на всех, самый долгий кусок %.2f мс, байт в куске %d", cost / 60 * 1000, top * 1000, size / count))
+	data.Wild.Got = {}
+	s, out, last = ride(begin(), { secs = 30, away = true })
+	finish(last) -- ушедший зверь: ниже на него действует «Лассо»
+	data.Speed = wasSpeed
+end
 r = call("Up.Buy", "hack") check("чужой ключ отклонён", r.code == "BadArg1")
 r = call("Rebirth") check("рано переродиться", r.code == "NotEnough")
 data.Speed = 31000
@@ -191,7 +428,7 @@ r = call("Quest.Claim", 1) check("награда за дело один раз",
 for _, key in { "music", "sound", "ru" } do r = call("Setting", key, true) check("настройка " .. key, r.ok and data.Settings[key] == true, r.code) end
 for _, key in { "Best", "Week", "Rebirths" } do r = call("Leaderboard.Get", key) check("таблица " .. key, r.ok and type(r.data) == "table", r.code) end
 r = call("Shop.PromptProduct", "StarterPack") check("товар без номера не продаётся", require(RS.Shared.Products).products.StarterPack.id ~= 0 or r.code == "Unavailable", r.code)
--- посылки: время в игре идёт с события загрузки
+-- посылки: время в игре идёт с события загрузки и копится за день
 PlayerData.Loaded:Fire(player, profile) task.wait(0.1)
 r = call("Gift.Claim", 1) check("посылка ещё не пришла", r.code == "TooEarly", r.code)
 -- своя дорожка: вдвое быстрее только на ней, место персонажа сервер смотрит сам
@@ -207,9 +444,481 @@ rate, on = speedUp(Plots.mill(4).Position + Vector3.new(0, 4.7, 0)) check("св�
 check("HUD видит удвоенную скорость", math.abs(player:GetAttribute("Rate") / P.rate(player, data) - 2) < 0.01, player:GetAttribute("Rate"))
 call("Run.Start")
 rate, on = speedUp(Plots.mill(4).Position + Vector3.new(0, 4.7, 0)) check("в заезде дорожка не добавляется", math.abs(rate - 4) < 0.01 and on == false, rate)
+now += 55
+rate = speedUp(Vector3.new(0, 3, 0)) check("выбор в окне спасения: всё ещё вчетверо", math.abs(rate - 4) < 0.01, rate)
+now += 10
+rate = speedUp(Vector3.new(0, 3, 0)) check("лента молчит минуту: тренировка обычная", math.abs(rate - 1) < 0.01 and Runs.isRunning(player), rate)
+calls["Run.Tape"].handler(player, 1, EMPTY)
+rate = speedUp(Vector3.new(0, 3, 0)) check("лента пошла: снова вчетверо", math.abs(rate - 4) < 0.01, rate)
+for i = 2, 40 do now += 50 calls["Run.Tape"].handler(player, i, EMPTY) end
+rate = speedUp(Vector3.new(0, 3, 0)) check("долгий честный заезд тренирует до конца", math.abs(rate - 4) < 0.01, rate)
 for i = 1, 8 do
 	local at = Plots.frame(i):PointToObjectSpace(Plots.mill(i).Position)
 	if math.abs(at.X) > 27 or at.Z < -28 or at.Z > -14 then check("дорожка внутри площадки " .. i, false, tostring(at)) end
+end
+---------------------------------------------------------------------------
+-- Защита: мусор в каждый запрос, траты разом, сторож, сохранение
+---------------------------------------------------------------------------
+root.Position = Vector3.new(0, 3, 0)
+local copy, nan = PlayerData.deepCopy, 0 / 0
+local clean0, uid0, Products = nil, nil, require(RS.Shared.Products)
+local Http = game:GetService("HttpService")
+-- Богатство игрока одним списком: что из этого выросло и нет ли NaN.
+local function wealth()
+	local d, all = data, profile.Data
+	local out = { speed = d.Speed, rebirths = d.Rebirths, tread = d.Tread, nests = #d.Nests, best = d.Best, pets = 0, sleds = 0, xp = 0, up = 0, items = 0, album = d.Album, coins = all.Currency.Balances.Coins }
+	for _, pet in d.Pets do out.pets += 1 out.xp += pet.x end
+	for _ in d.Sleds do out.sleds += 1 end
+	for _, n in d.Up do out.up += n end
+	for _, n in all.Inventory.Stacks do out.items += n end
+	for _, till in d.Boosts do out.items += till / 1e12 end
+	return out
+end
+local function use(all) profile.Data = all data = all.Game end
+do -- мусор: сервер не дал ничего сверх того, что было, и обработчик не упал
+	local deep, huge, wide = {}, {}, {}
+	local at = deep for _ = 1, 200 do at.x = {} at = at.x end
+	for i = 1, 5000 do huge[i] = i wide["k" .. i] = nan end
+	local long, uid1 = string.rep("я", 100000), data.Team[1]
+	local noise = buffer.create(4096) for i = 0, 4095 do buffer.writeu8(noise, i, i * 37 % 256) end
+	-- Ленты верного размера: сплошной шум, и настоящие кадры, у которых в конце вместо места саней NaN.
+	local hiss, blind = buffer.create(2056), buffer.create(248)
+	for i = 0, 2055 do buffer.writeu8(hiss, i, i * i * 31 % 251) end
+	for i = 0, 59 do buffer.writeu32(blind, i * 4, 8738) end
+	buffer.writef32(blind, 240, nan) buffer.writef32(blind, 244, nan)
+	local JUNK = { "nil", "", "abc", long, "\0", nan, math.huge, -math.huge, -1, -1e300, 0, 0.5, 1.5, 1, 3, 1e15, 1e300, 2 ^ 53, true, false, {}, deep, huge, wide, { nan }, { -1 }, { 1, 1, 1 }, { uid1, uid1 }, { [2] = 1 }, { a = 1 },
+		Vector3.new(nan, 0, 0), workspace, "00000000-0000-0000-0000-000000000000", uid1, "frost_jerboa", "normal", "sled_comet", "Coins", "__index", buffer.create(0), buffer.create(8), noise, buffer.create(1000000), hiss, blind }
+	local COUNT = #JUNK
+	JUNK[1] = nil :: any
+	-- Первое подходящее на каждое место: с ним испорченный сосед доходит до обработчика.
+	local function fitting(name)
+		local good = {}
+		for i, valid in calls[name].args do for k = 2, COUNT do if valid(JUNK[k]) then good[i] = JUNK[k] break end end end
+		return good
+	end
+	local last = fitting("Run.Finish")
+	call("Run.Finish", table.unpack(last, 1, #calls["Run.Finish"].args)) call("Drill.Stop")
+	-- Бедный игрок, которому нечего получать: всё, что выросло, взялось из мусора.
+	local clean = copy(profile.Data)
+	local g = clean.Game
+	clean.Currency.Balances.Coins, clean.Inventory.Stacks, g.Nests, g.Speed = 0, {}, {}, 0
+	g.Pets = { [uid1] = g.Pets[uid1] } g.Team = { uid1 }
+	for _, row in g.Quests.List do row.have = 0 end
+	local names, sent, inside, grown, thrown = {}, 0, 0, {}, {}
+	for name in calls do if not table.find(Watch.TRAPS, name) then table.insert(names, name) end end
+	table.sort(names)
+	clean0, uid0 = clean, uid1
+	local function try(name, n, ...)
+		use(copy(clean))
+		clock += 1
+		sent += 1
+		local before = wealth()
+		local ok, err = Net.checkArgs(calls[name].args, ...)
+		if not ok then return end
+		inside += 1
+		ok, err = pcall(calls[name].handler, player, ...)
+		-- Окно покупки у поддельного игрока открыть нельзя, это ошибка проверки, а не сервера.
+		if not ok and not string.find(name, "^Shop%.Prompt") then table.insert(thrown, name .. ": " .. tostring(err)) end
+		for key, value in wealth() do if not (value <= before[key]) then table.insert(grown, `{name} {n}: {key} {before[key]} → {value}`) end end
+		if PlayerData.findUnsavable(profile.Data) then table.insert(grown, name .. ": сохранение испорчено") end
+	end
+	for _, name in names do
+		local args = calls[name].args
+		local good = fitting(name)
+		try(name, 0) try(name, 0, table.unpack(good, 1, #args))
+		try(name, 0, table.unpack(good, 1, #args), 1)
+		for i = 1, math.max(1, #args) do
+			for k = 1, COUNT do
+				local list = table.clone(good)
+				list[i] = JUNK[k]
+				try(name, k, table.unpack(list, 1, math.max(1, #args)))
+			end
+		end
+	end
+	check(`мусор в {#names} запросов: {sent} вызовов, {inside} дошло до обработчика, ничего не выросло`, #grown == 0 and sent > 1000, #grown > 0 and table.concat(grown, "; ", 1, math.min(5, #grown)) or nil)
+	check("мусор: ни один обработчик не упал", #thrown == 0, #thrown > 0 and table.concat(thrown, "; ", 1, math.min(5, #thrown)) or nil)
+	-- То же с начатым заездом: больше, чем можно проехать за это мгновение, не дают.
+	local most, runs = 0, 0
+	for i, valid in calls["Run.Finish"].args do
+		for k = 1, COUNT do
+			if valid(JUNK[k]) then
+				use(copy(clean)) call("Run.Start") now += 3
+				local list = table.clone(last)
+				list[i] = JUNK[k]
+				local got = call("Run.Finish", table.unpack(list, 1, #calls["Run.Finish"].args))
+				runs += 1
+				most = math.max(most, if got.ok then got.data.coins else 0, data.Best - clean.Game.Best, #data.Nests * 1000)
+			end
+		end
+	end
+	check(`мусор в итоге начатого заезда: {runs} раз, не больше 400 монет и метров, яиц нет`, runs > 0 and most <= 400, most)
+	use(copy(clean))
+end
+do -- траты разом: монет хватает ровно на одну
+	local spends = { { "Tread.Buy" }, { "Up.Buy", "magnet" }, { "Up.Buy", "runners" }, { "Sled.Buy", "sled_husky" }, { "Trade.Buy", 1 }, { "Trade.Buy", 2 }, { "Trade.Buy", 3 }, { "Trade.Buy", 4 }, { "Trade.Buy", 5 }, { "Up.Buy", "magnet" } }
+	local start = copy(profile.Data)
+	start.Game.Tread, start.Game.Up, start.Game.Sleds, start.Game.Sled, start.Game.Trade = 1, {}, { sled_start = true }, "sled_start", { Window = 0, Sold = {} }
+	local prices = {}
+	for i, spend in spends do
+		use(copy(start)) profile.Data.Currency.Balances.Coins = 1e9
+		local got = call(table.unpack(spend))
+		prices[i] = if got.ok then 1e9 - profile.Data.Currency.Balances.Coins else nil
+	end
+	local rounds, wrong = 0, {}
+	for count = 2, 10, 8 do
+		for shift = 0, #spends - 1 do
+			local first = prices[shift + 1]
+			if first then
+				use(copy(start)) profile.Data.Currency.Balances.Coins = first
+				local paid, done = 0, 0
+				for i = 0, count - 1 do
+					task.spawn(function()
+						local at = (i + shift) % #spends + 1
+						local before = profile.Data.Currency.Balances.Coins
+						local got = call(table.unpack(spends[at]))
+						done += 1
+						if got.ok then paid += before - profile.Data.Currency.Balances.Coins end
+					end)
+				end
+				rounds += 1
+				local left = profile.Data.Currency.Balances.Coins
+				if done ~= count or paid > first or left < 0 or left ~= first - paid then table.insert(wrong, `{count} с {spends[shift + 1][1]}: было {first}, ушло {paid}, осталось {left}`) end
+			end
+		end
+	end
+	check(`траты разом по две и по десять: {rounds} раз, больше имеющегося не ушло`, rounds >= 10 and #wrong == 0, wrong[1] or rounds)
+	-- одну и ту же вещь дважды разом
+	use(copy(start)) profile.Data.Inventory.Stacks.treat = 1
+	local fed = 0
+	for _ = 1, 10 do task.spawn(function() if call("Pets.Feed", data.Team[1]).ok then fed += 1 end end) end
+	check("одно лакомство десятью запросами съедено один раз", fed == 1, fed)
+	use(copy(start))
+end
+do -- сторож: очки, приманки, меры
+	local save = copy(profile.Data)
+	-- Каждый вход это новый игрок с тем же сохранением: очки живут до выхода, счёт мер в сохранении.
+	local function enter(all)
+		local p = Instance.new("Folder")
+		for _, name in { "UserId", "GetNetworkPing", "DisplayName" } do local part = Instance.new("StringValue") part.Name = name part.Parent = p end
+		people[p] = { Data = all or copy(save), State = "active" }
+		return p, people[p].Data
+	end
+	local function broke(p, name, code) Net.Violation:Fire(p, name, code, "arg 1 rejected") end
+	local function acted() task.wait(0.1) local n = #kicked table.clear(kicked) return n end
+	acted() table.clear(bans)
+	local p, all = enter()
+	local report, asked = Watch.report, 0
+	Watch.report = function(...) asked += 1 return report(...) end
+	for _ = 1, 10000 do clock += 0.0001 broke(p, "Team.Toggle", "TooFast") end
+	Watch.report = report
+	check("поток отказов не заставляет считать очки на каждый", asked >= 9 and asked <= 11, asked)
+	check("десять тысяч частых нажатий ничего не значат", acted() == 0 and Watch.level(p) <= 4 and all.Watch.Strikes == 0, Watch.level(p))
+	for i = 1, 600 do clock += 1 broke(p, "Pets.Feed", "Invalid") broke(p, "Codes.Redeem", "Invalid") if i % 200 == 0 then Watch.report(p, "drift") end end
+	check("ошибка нашего клиента десять минут подряд никого не выгоняет", acted() == 0 and all.Watch.Strikes == 0, Watch.level(p))
+	local high = Watch.level(p) clock += 300
+	local low = Watch.level(p) clock += 3600
+	check("очки затухают", low < high - 4 and Watch.level(p) == 0, `{high} → {low} → {Watch.level(p)}`)
+	p = enter() for i = 1, 60 do broke(p, "R" .. i % 7, "Invalid") end
+	check("семь запросов с мусором ещё не верный сигнал", acted() == 0, nil)
+	p, all = enter() for i = 1, 24 do broke(p, "R" .. i % 8, "Invalid") end
+	check("мусор в восьми запросах подряд: выход", acted() == 1 and all.Watch.Strikes == 1 and all.Watch.Rule == "garbage", all.Watch.Rule)
+	p = enter() for _, kind in { "bad", "bad", "fast", "fast", "rate" } do Watch.report(p, kind) end
+	check("одни только сигналы заезда не выгоняют", acted() == 0, Watch.level(p))
+	for _ = 1, 8 do broke(p, "Pets.Feed", "Invalid") end
+	check("второго вида мало", acted() == 0, Watch.level(p))
+	broke(p, "Pets.Feed", "Invalid") broke(p, "Pets.Feed", "Invalid")
+	check("два вида вместе: выход", acted() == 1 and #bans == 0, Watch.level(p))
+	-- Между сигналами проходит время: три сигнала по 5 не должны из-за секунды остаться у самой черты.
+	local weak = {}
+	for _, set in { { 1, "pass", "pass", "bad" }, { 60, "pass", "pass", "bad" }, { 1, "pass", "bad", "fast" }, { 60, "pass", "bad", "fast" }, { 60, "pass", "bad", "bad" }, { 1, "bad", "bad", "place", "place", "place", "place", "place" }, { 1, "pass", "pass", "place", "place", "place", "place", "place" }, { 60, "pass", "pass", "bad", "bad" } } do
+		local one = enter()
+		for i = 2, #set do clock += set[1] Watch.report(one, set[i]) end
+		if acted() ~= 1 then table.insert(weak, table.concat(set, "+") .. " = " .. Watch.level(one)) end
+	end
+	check("сигналы с паузой в секунду и в минуту складываются", #weak == 0, weak[1])
+	local calm = enter() for _ = 1, 9 do for _, kind in { "gift", "drift", "late" } do Watch.report(calm, kind) end end for _ = 1, 40 do Watch.report(calm, "refused") Watch.report(calm, "spam") end
+	check("все слабые сигналы вместе никого не выгоняют", acted() == 0, Watch.level(calm))
+	Watch.report(p, "trap") check("за один вход одна мера", acted() == 0 and people[p].Data.Watch.Strikes == 1)
+	-- приманки
+	local caught = 0
+	for _, name in Watch.TRAPS do
+		p = enter() Net.checkArgs(calls[name].args) local got = calls[name].handler(p, 1e9)
+		local quiet = #kicked == 0
+		if got.ok and quiet and acted() == 1 then caught += 1 end
+	end
+	check(`приманки: {caught} из {#Watch.TRAPS} поймали, ответ обычный`, caught == #Watch.TRAPS)
+	p = enter() local steps = 0
+	for name in calls do steps += 1 broke(p, name, "Invalid") if #kicked > 0 or people[p].Data.Watch.Strikes > 0 then break end end
+	check("перебор всех имён пойман", acted() == 1, steps)
+	-- лестница мер на одном сохранении
+	table.clear(bans)
+	local ladder = {}
+	local one = copy(save)
+	for _ = 1, 5 do p = enter(one) Watch.report(p, "trap") acted() table.insert(ladder, if #bans > 0 then bans[#bans].Duration else 0) end
+	check("меры: выход, сутки, неделя, навсегда", table.concat(ladder, " ") == "0 86400 604800 -1 -1", table.concat(ladder, " "))
+	check("бан не трогает другие аккаунты, тексты в пределах Roblox", bans[1].ExcludeAltAccounts == true and #bans[1].DisplayReason < 400 and #bans[1].PrivateReason < 1000 and string.find(bans[4].DisplayReason, one.Watch.Case) ~= nil and not string.find(bans[1].DisplayReason, "trap"), (string.gsub(bans[1].DisplayReason, "\n", " / ")))
+	local soft = copy(save) soft.Watch.Strikes = 7
+	p = enter(soft) for _ = 1, 2 do Watch.report(p, "bad") Watch.report(p, "pass") end acted()
+	check("по одним очкам бан не дольше недели", bans[#bans].Duration == 604800, bans[#bans].Duration)
+	local before = weeks
+	Leaderboard.Add(p, "Week", 100) check("отмеченный не попадает в таблицу недели", weeks == before and Watch.marked(people[p]) and next(soft.Leaderboards.Values) == nil)
+	Leaderboard.Add(player, "Week", 100) check("честный попадает", weeks == before + 100 and not Watch.marked(profile))
+	-- бан не прошёл: всё равно выход
+	local realBan, tries = Watch.ban, 0
+	Watch.ban = function() tries += 1 error("сеть") end
+	p = enter(copy(one)) Watch.report(p, "trap") task.wait(15)
+	check("бан трижды не прошёл: игрок всё равно вышел", tries == 3 and acted() == 1, tries)
+	Watch.ban = realBan
+	Secrets.Watch.punish = false
+	p, all = enter() Watch.report(p, "trap") check("выключатель: только журнал", acted() == 0 and all.Watch.Strikes == 0)
+	Secrets.Watch.punish = true
+	-- журнал и общий лимит
+	p = enter() table.clear(journal)
+	for _ = 1, 60 do clock += 1 Watch.report(p, "drift", "0.4") end
+	check("журнал: о том же не чаще раза в 30 секунд", #journal == 2, #journal)
+	local quiet = enter() for _ = 1, 5 do broke(quiet, "Team.Toggle", "TooFast") end check("несколько частых нажатий в журнал не идут", #journal == 2, #journal)
+	check("в журнале номер, а не имя", string.find(journal[1], "UserId") ~= nil and not string.find(journal[1], "Fake"), journal[1])
+	p = enter() local passed, stopped = 0, 0
+	for _ = 1, 100 do local got = calls["Daily.Status"].handler(p) if got.code == "TooFast" then stopped += 1 else passed += 1 end end
+	check("общий лимит: сорок сразу, дальше отказ", passed == 40 and stopped == 60, passed)
+	clock += 1 passed = 0
+	for _ = 1, 100 do if calls["Daily.Status"].handler(p).code ~= "TooFast" then passed += 1 end end
+	check("и ещё двадцать за секунду", passed == 20 and acted() == 0, passed)
+	local ran = 0
+	for _ = 1, 3 do Watch.safe(p, function() ran += 1 error("сломано") end) end
+	check("ошибка на одном игроке не рвёт обход", ran == 3)
+	Watch.report(p, "нет такого") check("незнакомое правило не роняет", true)
+end
+do -- персонажи
+	local P3 = Vector3.new
+	local here, still = P3(0, 3, 40), P3(0, 0, 0)
+	check("обычное место, крыша и фильм не трогаются", not Watch.place(here, still, false) and not Watch.place(P3(30, 90, 10), still, false) and not Watch.place(P3(0, -60, 120), still, false))
+	check("заезд: 60 000 вперёд не нарушение", not Watch.place(P3(74, 12, -60000), P3(0, 0, -900), true) and not Watch.place(P3(74, 12, -60000), still, false))
+	check("NaN, бесконечность и бешеная скорость", Watch.place(P3(nan, 0, 0), still, true) == "wrong" and Watch.place(P3(0, math.huge, 0), still, false) == "wrong" and Watch.place(here, P3(nan, 0, 0), false) == "wrong" and Watch.place(here, P3(0, 1e6, 0), true) == "wrong")
+	check("под картой и в небе: вернуть без очков", Watch.place(P3(0, -300, 0), still, false) == "away" and Watch.place(P3(0, 900, 0), still, false) == "away")
+	local p = Instance.new("Folder") local model = Instance.new("Model") model.Name = "Character" model.Parent = p
+	for _, name in { "UserId", "GetNetworkPing" } do local v = Instance.new("StringValue") v.Name = name v.Parent = p end
+	local base = Instance.new("Part") base.Name = "HumanoidRootPart" base.Anchored = true base.Parent = model
+	Watch.dress(model)
+	local hat = Instance.new("Part") hat.Parent = model
+	check("игроки проходят друг сквозь друга", base.CollisionGroup == "Players" and hat.CollisionGroup == "Players" and not game:GetService("PhysicsService"):CollisionGroupsAreCollidable("Players", "Players") and game:GetService("PhysicsService"):CollisionGroupsAreCollidable("Players", "Default"))
+	p:SetAttribute("Plot", 4)
+	base.CFrame = CFrame.new(0, -350, 0) Watch.patrol(p)
+	local home = (Plots.frame(4) * CFrame.new(0, 4, -48)).Position
+	check("провалившийся возвращён на свою площадку", (base.Position - home).Magnitude < 1 and Watch.level(p) == 0, base.Position)
+	base.CFrame = CFrame.new(nan, nan, nan) Watch.patrol(p)
+	check("персонаж с NaN возвращён", (base.Position - home).Magnitude < 1, base.Position)
+	Watch.level(p)
+end
+do -- сохранение
+	local Save, Json = require(G.Save), function(v) return Http:JSONDecode(Http:JSONEncode(v)) end
+	local function make() local out = {} for name, f in slices do out[name] = f() end return out end
+	local function same(a, b)
+		if type(a) ~= "table" or type(b) ~= "table" then return a == b end
+		for k, v in a do if not same(v, b[k]) then return false end end
+		for k in b do if a[k] == nil then return false end end
+		return true
+	end
+	-- Загрузка как в игре: разбор записи, проверка, первый зверь.
+	local function load(all)
+		local rec = PlayerData.prepare({ Schema = 1, Data = Json(all) }, 1, {}, make)
+		local before = copy(rec.Data)
+		return rec.Data, Save.check(rec.Data), before
+	end
+	local rich = copy(profile.Data)
+	local middle = make() P.starter(player, middle.Game)
+	middle.Game.Speed, middle.Game.Best, middle.Game.Tread, middle.Currency.Balances.Coins = 812.4375, 2310, 3, 1520
+	middle.Game.Nests = { { egg = "egg_snow", at = os.time() + 40 } } middle.Inventory.Stacks = { treat = 3 }
+	local second = copy(middle) -- запись второй версии: без посылок, без времени тренировки
+	second.Game.Gifts, second.Watch, second.Game.Trade, second.Game.Wild = nil, nil, nil, nil
+	local fresh = make()
+	local intact, list = 0, { fresh, middle, second, rich, one }
+	for i, all in { fresh, middle, second, rich } do
+		local after, fixed, before = load(all)
+		if #fixed == 0 and same(after, before) then intact += 1 else check("честное сохранение " .. i, false, table.concat(fixed, ",")) end
+	end
+	check(`честных сохранений {intact} из 4 не изменилось ни в чём`, intact == 4)
+	-- первая версия игры: у зверей нет опыта, часть видов больше не существует
+	local first = make()
+	first.Game = { Speed = 5400, Best = 8000, Tread = 4, Up = { magnet = 2, bumper = 1, basket = 1 }, Rebirths = 1, Index = { ["arctic_fox:normal"] = true },
+		Pets = { a = { s = "arctic_fox", m = "normal" }, b = { s = "spirit_stag", m = "gold" } }, Team = { "a", "b" }, Nests = {}, Boosts = {}, LastSeen = os.time() - 3600, Intro = true, Runs = 9, Hatched = 4, Settings = {} }
+	local after = load(first)
+	check("первая версия: знакомый зверь остался, прежний отложен", after.Game.Pets.b and after.Game.Pets.b.x == 0 and not after.Game.Pets.a and after.Game.Unknown.Pets.a.s == "arctic_fox" and #after.Game.Team == 1 and after.Game.Speed == 5400)
+	local again, fixed = load(after)
+	check("вторая загрузка того же ничего не меняет", #fixed == 0 and same(again, after), table.concat(fixed, ","))
+	-- зверь появился в новой версии: возвращается
+	after.Game.Unknown.Pets.a.s = "leaf_pangolin" load(after)
+	local back = Json(after) Save.check(back) check("отложенный зверь вернулся, когда стал знаком", back.Game.Pets.a ~= nil and (back.Game.Unknown == nil or back.Game.Unknown.Pets == nil))
+	-- порча
+	local broken = copy(middle)
+	local g = broken.Game
+	g.Speed, g.Best, g.Rebirths, g.Tread, g.Sled, g.Up = nan, -5, 1e9, 99, "sled_none", { magnet = math.huge, runners = -3 }
+	g.Pets.odd, g.Pets.wrong, g.Pets.text = { s = "none", m = "normal", x = 1 }, { s = "leaf_pangolin", m = "none", x = 1 }, "зверь"
+	g.Pets.big = { s = "leaf_pangolin", m = "normal", x = nan, t = 1e300, b = -1 }
+	g.Team = { "odd", "big", "big", "нет" } g.Nests = { { egg = "egg_none", at = 0 }, { egg = "egg_snow", at = math.huge }, 5 }
+	g.Quests = { Day = 5, List = { { id = "none", have = 1, goal = 1 }, { id = "runs5", have = nan, goal = 5 } } } g.Pity = { nan } g.Journey, g.Boosts = "путь", { speed = 1e300 }
+	g.Wild, g.Trade = { Window = 1e300, Got = {} }, { Window = 0, Sold = 7 }
+	g.Sleds = { sled_start = true, sled_none = true } broken.Currency.Balances.Coins, broken.Inventory.Stacks = -5, { treat = -2, none = 4, tuft = 1e300 }
+	broken.Daily.LastDay, broken.Purchases.Vip = nan, nan
+	local ok, err = pcall(Save.check, broken)
+	local function finite(v) if type(v) == "table" then for _, x in v do if not finite(x) then return false end end return true end return type(v) ~= "number" or math.abs(v) < math.huge end
+	check("испорченное сохранение починено без падения", ok and finite(broken) and PlayerData.findUnsavable(broken) == nil, err)
+	check("числа в пределах", g.Speed == 0 and g.Best == 0 and g.Rebirths == 100 and g.Tread == #Balance.treadmills and g.Sled == "sled_start" and broken.Currency.Balances.Coins == 0 and broken.Inventory.Stacks.treat == 0 and broken.Inventory.Stacks.tuft == 1e6 and #g.Pity == 3 and g.Journey.Step == 1, `{g.Speed} {g.Best} {g.Rebirths} {g.Tread}`)
+	check("незнакомое отложено, а не стёрто", g.Unknown.Pets.odd and g.Unknown.Pets.wrong and g.Unknown.Pets.text and g.Unknown.Sleds.sled_none and g.Unknown.Stacks.none == 4 and #g.Unknown.Nests == 2 and g.Unknown.Tread == 99 and #g.Nests == 1)
+	check("упряжка без повторов и пропавших", #g.Team == 1 and g.Team[1] == "big")
+	for name, value in broken do profile.Data[name] = value end data = profile.Data.Game
+	local rate = P.rate(player, data) Progress.train(player, 1) check("с починенным можно играть", rate > 0 and rate < math.huge and data.Speed > 0, rate)
+	-- раздел испорчен целиком
+	local crashed = {}
+	for _, path in { "Game", "Currency", "Currency.Balances", "Currency.Earned", "Inventory", "Inventory.Stacks", "Purchases", "Daily", "Watch", "Watch.Claimed", "Codes", "Codes.Redeemed" } do
+		for _, junk in { 5, "текст", true } do
+			local all = copy(middle)
+			local section, part = string.match(path, "^(%w+)%.?(%w*)$")
+			if part == "" then all[section] = junk else all[section][part] = junk end
+			local ok, list = pcall(Save.check, all)
+			local now = if part == "" then all[section] else ok and all[section][part]
+			if not ok or type(now) ~= "table" or not table.find(list, if part == "" then section else part) then table.insert(crashed, `{path}={junk}: {list}`) break end
+		end
+	end
+	check("испорченный целиком раздел начинается заново, остальные целы", #crashed == 0, table.concat(crashed, "; "))
+	local marks = copy(middle) marks.Watch.Strikes = nan Save.check(marks) check("счёт мер это число", marks.Watch.Strikes == 0, marks.Watch.Strikes)
+	-- урок пройден до появления метки подарка
+	local old = { Data = make() } P.starter(player, old.Data.Game) old.Data.Game.Settings.l_mush = true Watch.loaded(player, old)
+	check("старому аккаунту второй раз шкалу не подарить", old.Data.Game.Settings.gift == true)
+	-- подделанный прежде рекорд срезается один раз
+	local forged = { Data = make() } P.starter(player, forged.Data.Game) forged.Data.Game.Best, forged.Data.Watch.Fair = 200000, false
+	Watch.loaded(player, forged)
+	local cut = forged.Data.Game.Best forged.Data.Game.Best = 190000 Watch.loaded(player, forged)
+	check("прежний рекорд срезан до возможного один раз", cut < 10000 and forged.Data.Game.Best == 190000, cut)
+	-- двадцать входов: первый зверь один
+	local keep = make()
+	for _ = 1, 20 do keep = load(keep) P.starter(player, keep.Game) end
+	local pets = 0 for _ in keep.Game.Pets do pets += 1 end
+	check("двадцать входов: зверь по-прежнему один", pets == 1 and #keep.Game.Team == 1, pets)
+end
+do -- посылки, упряжка, погода, трасса, пропуск, товары, друзья
+	use(copy(clean0)) data.Gifts = { Day = -1, Sec = 0, Got = {} }
+	PlayerData.Loaded:Fire(player, profile) task.wait(0.1)
+	data.Gifts.Sec = 130 PlayerData.Loaded:Fire(player, profile) task.wait(0.1)
+	r = call("Gift.Claim", 1) check("посылка: время прежних входов засчитано", r.ok, r.code)
+	for _ = 1, 5 do PlayerData.Loaded:Fire(player, profile) task.wait() end
+	r = call("Gift.Claim", 1) check("пять входов: та же посылка второй раз не выдана", r.code == "AlreadyClaimed" and P.view(player, data).gifts[1] == 1, r.code)
+	data.Gifts.Day -= 1 PlayerData.Loaded:Fire(player, profile) task.wait(0.1)
+	r = call("Gift.Claim", 1) check("на другой день счёт с начала", r.code == "TooEarly" and #data.Gifts.Got == 0, r.code)
+	-- упряжка: место от пропуска пропало
+	local slots = P.teamSlots(player, data)
+	data.Pets, data.Team = {}, {}
+	for _ = 1, slots + 1 do table.insert(data.Team, (P.addPet(data, "leaf_pangolin", "normal"))) end
+	local lean = P.rate(player, data)
+	local spare = data.Team[slots + 1]
+	check("лишний зверь не тянет, но не потерян", #P.team(player, data) == slots and #data.Team == slots + 1 and #P.view(player, data).team == slots)
+	paid.PackLeader = true local full = P.rate(player, data) paid.PackLeader = nil
+	check("с пропуском тянет", full > lean, full / lean)
+	r = call("Team.Toggle", spare) check("упряжка полна: лишнего не запрячь", r.code == "TeamFull" or not r.ok, r.code)
+	r = call("Team.Toggle", data.Team[1]) check("снять зверя: ждавший встаёт на место", r.ok and #P.team(player, data) == slots, r.code)
+	-- погода минуты входа не умножает восемь часов
+	local Weather, real = require(RS.Shared.Weather), P.weather
+	local gains = {}
+	for _, train in { 1, 2 } do
+		P.weather = function() local w = table.clone(real()) w.train = train return w end
+		data.Speed, data.LastSeen = 0, os.time() - 7200
+		for _, pet in data.Pets do pet.x = 0 end -- за время отсутствия звери тоже растут
+		PlayerData.Loaded:Fire(player, profile) task.wait() table.insert(gains, data.Speed)
+	end
+	P.weather = real
+	check("отсутствие: погода входа не множит", gains[1] > 0 and math.abs(gains[2] / gains[1] - 1) < 0.02, gains[2] / gains[1])
+	-- переход на сервер с меньшим номером той же трассы
+	local window = P.window()
+	profile.Data.Currency.Balances.Coins = 1e9
+	data.Trade = { Window = window + 3, Sold = { 0, 0, 3 } }
+	r = call("Trade.Buy", 3) check("другой сервер не обновляет запас торговца", r.code == "SoldOut", r.code)
+	data.Trade = { Window = window - 10, Sold = { 0, 0, 3 } }
+	r = call("Trade.Buy", 3) check("новая трасса обновляет", r.ok, r.code)
+	data.Wild = { Window = window + 3, Got = { 1 } }
+	r = call("Run.Start") check("другой сервер не возвращает пойманных зверей", r.ok and r.data.done[1] == 1, r.code)
+	Runs.leave(player)
+	check("усталость зверя держится на другом сервере", not Rules.rested({ t = window + 3 }, window) and Rules.rested({ t = window - 10 }, window) and Rules.rested({}, window))
+	-- пропуск объявлен купленным
+	local Store, Shop = require(G.Store), require(LF.Shop)
+	local pass = next(Products.passes)
+	local answers = {}
+	Store.waits = table.create(9, 0)
+	local early, claimed = false, 0 -- действовал ли пропуск до первого «да» и лежала ли заявка в сохранении
+	Store.owns = function(p)
+		early = early or Shop.OwnsPass(p, pass) or p:GetAttribute("Pass_" .. pass) == true
+		if people[p] and people[p].Data.Watch.Claimed[pass] then claimed += 1 end
+		local a = table.remove(answers, 1) if a == "ошибка" then error("сеть") end return a == true
+	end
+	paid[pass] = true
+	local level0 = Watch.level(player)
+	player:SetAttribute("Pass_" .. pass, true) -- так делает Shop по сигналу
+	answers = { "ошибка", false, true } pushes.Announce = nil Store.verify(player, pass)
+	check("купленный пропуск включился с первым «да», штрафа нет", Shop.OwnsPass(player, pass) == true and player:GetAttribute("Pass_" .. pass) == true and Watch.level(player) <= level0, Watch.level(player))
+	check("до ответа Roblox пропуск не действует, игроку сказано ждать", not early and claimed == 3 and pushes.Announce ~= nil and pushes.Announce.kind == "pass" and profile.Data.Watch.Claimed[pass] == nil, claimed)
+	Store.verify(player, pass) check("подтверждённый больше не спрашивается", #answers == 0)
+	local cheat = Instance.new("Folder") for _, name in { "UserId", "GetNetworkPing" } do local v = Instance.new("StringValue") v.Name = name v.Parent = cheat end
+	cheat:SetAttribute("Pass_" .. pass, true)
+	answers = {} early = false Store.verify(cheat, pass)
+	check("подделанный пропуск не действовал ни мига и дал очки", not early and Shop.OwnsPass(cheat, pass) == false and cheat:GetAttribute("Pass_" .. pass) == false and Watch.level(cheat) == 5, Watch.level(cheat))
+	answers = { true } Store.verify(cheat, pass) check("настоящая покупка после отказа возвращает пропуск", Shop.OwnsPass(cheat, pass) == true and cheat:GetAttribute("Pass_" .. pass) == true)
+	-- объявил покупку и вышел раньше проверки: спросят при входе
+	for _, real in { false, true } do
+		local back = Instance.new("Folder") for _, name in { "UserId", "GetNetworkPing" } do local v = Instance.new("StringValue") v.Name = name v.Parent = back end
+		people[back] = { Data = copy(clean0), State = "active" } people[back].Data.Watch.Claimed = { [pass] = true, ["нет такого"] = true }
+		answers = { real } PlayerData.Loaded:Fire(back, people[back]) task.wait(0.3)
+		local level = Watch.level(back)
+		check(if real then "при входе покупка подтвердилась: пропуск есть, очков нет" else "ушёл от проверки: очки при следующем входе", Shop.OwnsPass(back, pass) == real and level == (if real then 0 else 5) and people[back].Data.Watch.Claimed[pass] == nil, level)
+	end
+	paid[pass] = nil
+	-- сани от пропуска видны, пока есть пропуск
+	data.Sleds, data.Sled = { sled_start = true, sled_husky = true }, "sled_husky"
+	paid.Drakkar = true
+	r = call("Sled.Wear", "sled_drakkar") check("драккар по пропуску надет", r.ok and player:GetAttribute("Sled") == "sled_drakkar", r.code)
+	paid.Drakkar = nil P.changed(player)
+	check("пропуск пропал: видны лучшие из своих саней, в сохранении драккар ждёт", player:GetAttribute("Sled") == "sled_husky" and P.view(player, data).sled == "sled_husky" and data.Sled == "sled_drakkar", player:GetAttribute("Sled"))
+	-- оплаченное, когда применить уже нечего
+	data.Nests = {}
+	local treats, potions = Inventory.Count(player, "treat"), Inventory.Count(player, "potion_speed")
+	check("лассо без зверя: 10 лакомств", grants.Lasso(player, profile, {}) == true and Inventory.Count(player, "treat") == treats + 10)
+	check("открыть сразу без яиц: зелье", grants.SkipHatch(player, profile, {}) == true and Inventory.Count(player, "potion_speed") == potions + 1)
+	-- друзья: один вопрос на пару, прибавка не больше трёх
+	local asked, crowd = 0, {}
+	P.isFriend = function() asked += 1 return true end
+	for i = 1, 6 do crowd[i] = Instance.new("Folder") P.meet(crowd[i], crowd) end
+	table.insert(crowd, player) P.meet(player, crowd)
+	check("семь друзей: 21 вопрос вместо 42", asked == 21, asked)
+	check("прибавка за друзей не больше трёх", P.view(player, data).friends == 3, P.view(player, data).friends)
+	for i = 1, 5 do P.part(crowd[i]) end
+	check("ушли пятеро: остался один, вопросов не прибавилось", P.view(player, data).friends == 1 and asked == 21)
+	P.part(crowd[6])
+	-- тренировка и заезд разом
+	data.Pets = { [uid0] = { s = "leaf_pangolin", m = "normal", x = 0 } } data.Team = { uid0 }
+	r = call("Drill.Start", uid0) call("Run.Start")
+	local x = data.Pets[uid0].x
+	r = call("Drill.Pull", 1, 0) check("в заезде зверя не тянуть", r.code == "Late" and data.Pets[uid0].x == x, r.code)
+	-- рывки, придержанные до финиша: время у тренировки ещё есть, но она уже закрыта
+	Runs.leave(player) now += 100 data.Speed, data.Pets[uid0].t = 20000, nil
+	data.Quests.List = { { id = "drill3", have = 0, goal = 3, claimed = false } }
+	r = call("Drill.Start", uid0)
+	local _, _, last = ride(call("Run.Start").data, { secs = 20 })
+	call("Run.Finish", last[1], last[2])
+	x = data.Pets[uid0].x task.wait(1)
+	r = call("Drill.Pull", 5, 0) check("после заезда прежнюю тренировку не продолжить", r.code == "Late" and data.Pets[uid0].x == x, r.code)
+	-- один рывок и «стоп» это не тренировка
+	data.Pets[uid0].t = nil
+	call("Drill.Start", uid0) task.wait(0.3) call("Drill.Pull", 1, 0)
+	r = call("Drill.Stop") check("пара метров в дела не идёт", r.ok and r.data.meters > 0 and r.data.meters < 20 and data.Quests.List[1].have == 0, data.Quests.List[1].have)
+	data.Pets[uid0].t = nil
+	call("Drill.Start", uid0)
+	task.wait(7) call("Drill.Pull", 60, 0)
+	r = call("Drill.Stop") check("настоящая тренировка идёт", r.ok and r.data.meters >= 20 and data.Quests.List[1].have == 1, `{r.data.meters} м`)
+end
+do -- заезд брошен без финиша, хранитель его давно бы закончил
+	use(copy(clean0)) data.Speed = 20000 now += 100
+	ride(call("Run.Start").data, { secs = 30 })
+	now += 1000 data.Speed = 1e9
+	local runs = data.Runs
+	r = call("Rebirth") check("перерождение сначала закрывает брошенный заезд", r.ok and data.Runs == runs + 1 and data.Speed == 0 and Cur.Get(player, "Coins") == 0 and player:GetAttribute("Running") == false, r.code)
 end
 table.insert(log, 1, fails == 0 and "ВСЁ ПРОШЛО" or ("ОШИБОК: " .. fails))
 return table.concat(log, "\n")

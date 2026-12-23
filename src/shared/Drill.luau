@@ -47,7 +47,7 @@ end
 
 -- Отдохнул ли зверь: одна тренировка на каждую трассу (окно меняется раз в 5 минут для всего сервера).
 function D.rested(pet: { t: number? }, window: number): boolean
-	return pet.t ~= window
+	return (pet.t or -1) < window -- меньше бывает на сервере, где трассу не меняли: это те же пять минут
 end
 
 function D.grown(pet: { x: number }): boolean
