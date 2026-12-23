@@ -5,7 +5,7 @@ mod("L10n").ru = ru
 if small then env.view = Vector2.new(844, 390) end
 Hud.init() Windows.init() Camp.build()
 local now = os.time()
-local pets, t = team({ "frost_mammoth:normal:3000", "crystal_dragon:gold:1200", "sun_lion:normal:600", "moss_shoebill:ice:300", "prism_mantis:normal:80", "frost_jerboa:rainbow:40", "leaf_pangolin:normal:40", "candy_baku:normal", "crystal_nautilus:normal:20", "storm_wolf:normal:400" })
+local pets, t = team({ "frost_mammoth:normal:3000:celestial", "crystal_dragon:gold:1200:eternal", "sun_lion:normal:600:apocalyptic", "moss_shoebill:ice:300:mythic", "prism_mantis:normal:80", "frost_jerboa:rainbow:40", "leaf_pangolin:normal:40", "candy_baku:normal", "crystal_nautilus:normal:20", "storm_wolf:normal:400" })
 local nests = {}
 for i, e in { "egg_snow", "egg_desert", "egg_candy", "egg_crystal", "egg_lava", "egg_space" } do table.insert(nests, { egg = e, at = now + ({ -5, 123, -5, 460, 852, -5 })[i] }) end
 local full = what ~= "nests3"

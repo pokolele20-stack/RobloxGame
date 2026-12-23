@@ -333,14 +333,19 @@ function HatchWorld.step(w: any, dt: number)
 end
 
 -- Картинки мира грузятся заранее: частицы сразу, небо под яйца, которые игроку доступны.
+local warmed: { [string]: boolean } = {}
 function HatchWorld.warm(ids: { string }?)
 	local list = {}
 	for name, id in Art do
+		if warmed[name] then
+			continue
+		end
 		local world = string.match(name, "^(%a+)_[12]$")
 		if (not world and not ids) or (world and ids and table.find(ids, world)) then
 			local i = Instance.new("ImageLabel")
 			i.Image = id
 			table.insert(list, i)
+			warmed[name] = true
 		end
 	end
 	task.spawn(function()

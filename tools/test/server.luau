@@ -401,6 +401,37 @@ check("у каждого товара есть выдача", count == have, cou
 r = call("State.Get") check("состояние клиента", r.ok and r.data.stats ~= nil, r.code)
 for _ = 1, 8 do P.addPet(data, "leaf_pangolin", "normal") end
 r = call("Pets.FuseAll") check("слить всё", r.ok and r.data.count >= 2, r.ok and r.data.count or r.code)
+-- ступени: шанс, сила, слияние, способность в заезде, сохранение
+do
+	local n, seen = 400000, {}
+	for i = 1, n do local g = Eggs.tier((i - 0.5) / n, 1) if g then seen[g] = (seen[g] or 0) + 1 end end
+	local bad = {}
+	for id, t in PetData.TIER do if math.abs((seen[id] or 0) / n - t.chance) > 2 / n then table.insert(bad, id) end end
+	check("ступени: шанс как в таблице", #bad == 0, table.concat(bad, " "))
+	check("ступени: удача 2 удваивает шанс", Eggs.tier(1.5 / 60, 1) == nil and Eggs.tier(1.5 / 60, 2) == "mythic")
+	check("ступени: сила", PetData.power("storm_wolf", "gold", 0, "eternal") == PetData.power("storm_wolf", "gold", 0) * 20)
+	local pets, team = data.Pets, data.Team
+	data.Pets, data.Team = {}, {}
+	local a, b = P.addPet(data, "leaf_pangolin", "normal", 0, "mythic"), P.addPet(data, "leaf_pangolin", "normal", 0, "celestial")
+	for _ = 1, 2 do P.addPet(data, "leaf_pangolin", "normal") end
+	r = call("Pets.FuseAll") check("слить всё: вторую ступень не тратит", r.code == "NotEnough" and data.Pets[a] and data.Pets[b], r.code)
+	r = call("Pets.Fuse", "leaf_pangolin", "normal") check("слияние руками: остаётся лучшая ступень", r.ok and r.data.g == "celestial" and data.Pets[r.data.uid].g == "celestial" and P.petCount(data) == 1, r.code)
+	for _ = 1, 7 do P.addPet(data, "leaf_pangolin", "normal") end P.addPet(data, "leaf_pangolin", "normal", 0, "mythic")
+	r = call("Pets.FuseAll")
+	local tiers = 0 for _, pet in data.Pets do if pet.g then tiers += 1 end end
+	check("слить всё: обе ступени целы", r.ok and tiers == 2, tiers)
+	data.Pets, data.Team = {}, {}
+	local plain = P.addPet(data, "storm_wolf", "normal") data.Team = { plain }
+	local s0 = P.runStats(player, data)
+	data.Pets[plain].g = "eternal" local s1 = P.runStats(player, data)
+	check("вечный: магнит, щит, рывок, монеты", s1.magnet == s0.magnet + 6 and s1.shields == s0.shields + 1 and math.abs(s1.nitro - s0.nitro - 1) < 1e-9 and math.abs(s1.coins - s0.coins - 0.25) < 1e-9)
+	local two = P.addPet(data, "storm_wolf", "normal", 0, "mythic") data.Team = { plain, two }
+	check("одинаковые прибавки не складываются", P.runStats(player, data).magnet == s1.magnet)
+	P.changed(player) check("ступень видна соседям", string.find(player:GetAttribute("Team"), "storm_wolf:normal:1:eternal", 1, true) ~= nil, player:GetAttribute("Team"))
+	local box = { Game = table.clone(data) } box.Game.Pets = { x1 = { s = "storm_wolf", m = "normal", x = 0, g = "eternal" }, x2 = { s = "storm_wolf", m = "normal", x = 0, g = "взлом" } }
+	require(G.Save).check(box) check("сохранение: своя ступень остаётся, чужая убрана", box.Game.Pets.x1 ~= nil and box.Game.Pets.x2 == nil)
+	data.Pets, data.Team = pets, team P.changed(player)
+end
 -- счётчик удачи: за 15 яиц обязательно выйдет эпический
 data.Pity = { 0, 0, 0 }
 local top = 0
@@ -980,6 +1011,8 @@ do -- админ: чужому отказ на всё, админу каждая
 		local _, pet = next(his.Pets)
 		if not (r.ok and pet and pet.s == id and pet.m == m and PetData.level(pet.x) == 7 and #his.Team == 1) then table.insert(bad, id .. ":" .. m) end
 	end end
+	for g in PetData.TIER do his.Pets, his.Team = {}, {} r = go({ "pet", "storm_wolf", 7, "rainbow:" .. g }) local _, pet = next(his.Pets) if not (r.ok and pet and pet.g == g and pet.m == "rainbow") then table.insert(bad, g) end end
+	r = go({ "pet", "storm_wolf", 7, "gold:god" }) if r.ok then table.insert(bad, "gold:god") end
 	check("админ: каждый зверь, окрас и уровень", #bad == 0, table.concat(bad, " "))
 	his.Nests = {} for _ = 1, 9 do table.insert(his.Nests, { egg = "egg_snow", at = 0 }) end -- гнёзда заняты: яйца остаются в сумке
 	for id, def in Config.Inventory.items do

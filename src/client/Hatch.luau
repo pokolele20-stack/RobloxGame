@@ -166,7 +166,7 @@ function Show.orb(e: any, art: string, color: Color3, size: number): any
 	return p
 end
 
-function Show.size(_e: any, orb: BasePart, size: number)
+function Show.puff(_e: any, orb: BasePart, size: number)
 	HatchWorld.size(orb, size)
 end
 
@@ -695,6 +695,14 @@ local busy = false
 local queue: { any } = {}
 local KEYS = { [Enum.KeyCode.Space] = true, [Enum.KeyCode.Return] = true, [Enum.KeyCode.ButtonA] = true }
 
+-- Нажатие по текущей сцене, как пальцем.
+local scene: any = nil
+function Hatch.tap()
+	if scene then
+		scene:tap()
+	end
+end
+
 function Hatch.show(result: any)
 	table.insert(queue, result)
 	if busy then
@@ -732,6 +740,7 @@ function Hatch.show(result: any)
 	end)
 	while #queue > 0 do
 		e = Hatch.begin(table.remove(queue, 1))
+		scene = e
 		-- Ошибка в одной сцене не должна оставить игрока без камеры и кнопок.
 		local ok, err = pcall(function()
 			while not e.done do
@@ -744,6 +753,7 @@ function Hatch.show(result: any)
 		e:destroy()
 	end
 	keys:Disconnect()
+	scene = nil
 	World.indoors = false
 	if root then
 		root.Anchored = false

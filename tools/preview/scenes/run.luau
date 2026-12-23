@@ -1,6 +1,6 @@
 local Controls, Sim, Track = mod("Controls"), require(Shared.Sim), require(Shared.Track)
 Hud.init()
-local pets, t = team({ "frost_narwhal:normal:900", "snow_markhor:normal:300", "frost_jerboa:gold:200", "leaf_pangolin:normal:100", "moss_shoebill:normal:40" })
+local pets, t = team({ "frost_narwhal:normal:900:celestial", "snow_markhor:normal:300:apocalyptic", "frost_jerboa:gold:200:mythic", "leaf_pangolin:normal:100", "moss_shoebill:normal:40" })
 State.set(state({ speed = 9000, pets = pets, team = t, best = 2400, runs = 1, sleds = { sled_start = true, sled_husky = true }, sled = "sled_husky" }))
 local s
 local old = Sim.new

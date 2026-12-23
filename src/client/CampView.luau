@@ -25,6 +25,8 @@ local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
 local Hud = require(script.Parent.Hud)
 local Hatch = require(script.Parent.Hatch)
+local Zones = require(Shared:WaitForChild("Zones"))
+local HatchWorld = require(script.Parent.HatchWorld)
 local L = require(script.Parent.L10n)
 local Fx = require(script.Parent.Fx)
 local Sound = require(script.Parent.Sound)
@@ -540,6 +542,9 @@ local function fillNests(player: Player, plot: Plot)
 		local row = list[i]
 		if row and Eggs.eggs[row.egg] then
 			local _, label = billboard(Make.anchor(at * CFrame.new(0, 9.4, 0), f), UDim2.fromScale(8, 2.4), Vector3.zero)
+			if player == Env.player then
+				HatchWorld.warm({ Zones.list[math.max(1, Eggs.eggs[row.egg].zone)].id })
+			end
 			local nest: Nest = { rig = Rig.new(row.egg), at = at * CFrame.new(0, 1.2, 0), ready = row.at, label = label }
 			if player == Env.player then
 				local touch = Make.anchor(at * CFrame.new(0, 4.5, 0), f)

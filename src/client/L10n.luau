@@ -200,12 +200,12 @@ local TEXT: { [string]: { string } } = {
 	hatched_by = { "%s got %s", "%s получает: %s" },
 	hatched_tier = { "%s got %s, %s. That's 1 in %s", "%s получает: %s, %s. Такой один из %s" },
 	-- Ступени: что умеют и как часто выпадают
-	perk_mythic = { "Coins fly to the sled from farther away", "Монеты летят в сани издалека" },
-	perk_apocalyptic = { "Your first crash in a run doesn't count", "Первый удар за заезд не считается" },
+	perk_mythic = { "Pulls coins from farther away", "Монеты летят в сани издалека" },
+	perk_apocalyptic = { "First crash doesn't count", "Первый удар не считается" },
 	perk_celestial = { "Boost lasts 1 second longer", "Рывок дольше на 1 секунду" },
-	perk_eternal = { "Everything other tiers do, and 25% more coins", "Умеет всё, что другие ступени, и ещё +25% монет" },
-	tier_odds = { "Any pet can also be: %s", "Любой зверь может оказаться ещё и таким: %s" },
-	tier_odd = { "%s, 1 in %s", "%s, 1 из %s" },
+	perk_eternal = { "All three abilities, +25% coins", "Все три умения и +25% монет" },
+	tier_odds = { "Any pet can also be", "Любой зверь может быть ещё и" },
+	tier_odd = { "1 in %s", "1 из %s" },
 	no_tier = { "No tier", "Без ступени" },
 	-- Обучение на ходу
 	l_steer = { "Go around it", "Объезжай" },

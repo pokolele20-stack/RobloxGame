@@ -1055,8 +1055,13 @@ local function hatched(name, code)
 		return
 	end
 	local n = 0
-	while n < 60 and C.gui.Hatch:FindFirstChildWhichIsA("TextButton", true) do
+	while n < 260 and C.gui.Hatch:FindFirstChildWhichIsA("TextButton", true) do
 		n += 1
+		-- Лишние нажатия появление не обрывают: пропускает только своя кнопка.
+		local skip = n % 25 == 0 and find(L.t("skip"), C.gui.Hatch)
+		if skip then
+			press(skip)
+		end
 		if code then
 			key(code)
 		else
@@ -1064,7 +1069,7 @@ local function hatched(name, code)
 		end
 		task.wait(0.12)
 	end
-	check(name .. ": сцена закрылась нажатиями", n < 60)
+	check(name .. ": сцена закрылась нажатиями", n < 260)
 	check(name .. ": экран вернулся", C.gui.Camp.Enabled and C.gui.Windows.Enabled)
 end
 

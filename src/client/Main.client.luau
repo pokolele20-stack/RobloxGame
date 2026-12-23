@@ -13,6 +13,7 @@ local Products = require(Shared:WaitForChild("Products"))
 local Weather = require(Shared:WaitForChild("Weather"))
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"))
 local Loading = require(ReplicatedFirst:WaitForChild("First"):WaitForChild("Loading"))
+local HatchWorld = require(script.Parent.HatchWorld)
 local Env = require(script.Parent.Env)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
@@ -259,6 +260,7 @@ else
 end
 if not Env.test then
 	Loading.close()
+	HatchWorld.warm()
 end
 AdminPanel.init()
 -- Погиб в лагере: рождается у своей площадки, а не посреди дороги. В фильме и в заезде его ставят на место они.

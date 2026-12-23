@@ -33,7 +33,7 @@ local function state(o)
 		sleds = { sled_start = true }, sled = "sled_start", pity = { 0, 0, 0 }, journey = { Step = 1, Have = 0 }, wild = {}, sold = {}, gifts = {} }
 	for k, v in o do s[k] = v end
 	local list, seen = {}, {}
-	for _, uid in s.team do table.insert(list, s.pets[uid].s .. ":" .. s.pets[uid].m .. ":" .. PetData.level(s.pets[uid].x or 0)) end
+	for _, uid in s.team do table.insert(list, s.pets[uid].s .. ":" .. s.pets[uid].m .. ":" .. PetData.level(s.pets[uid].x or 0) .. (if s.pets[uid].g then ":" .. s.pets[uid].g else "")) end
 	s.species = 0
 	for key in s.index do local k = string.match(key, "[%w_]+") if not seen[k] then seen[k] = true s.species += 1 end end
 	local nests = {}
@@ -182,7 +182,7 @@ local function frame(dt, camp)
 end
 local function team(list)
 	local pets, t = {}, {}
-	for i, k in list do local s, m, x = string.match(k, "([%w_]+):(%w+):?(%d*)") pets["u" .. i] = { s = s, m = m, x = tonumber(x) or 0 } if i <= 5 then t[i] = "u" .. i end end
+	for i, k in list do local s, m, x, g = string.match(k, "([%w_]+):(%w+):?(%d*):?(%w*)") pets["u" .. i] = { s = s, m = m, x = tonumber(x) or 0, g = if g ~= "" then g else nil } if i <= 5 then t[i] = "u" .. i end end
 	return pets, t
 end
 -- Щиты и доски в самом мире снимок не рисует: их копии ложатся поверх кадра туда, где они видны.

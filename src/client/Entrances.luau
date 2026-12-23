@@ -1227,11 +1227,11 @@ E.nebula_quetzal = { time = 3.6, cam = { { 0, 0.25, 0.5, 1.15, 0.55 }, { 1.4, 0.
 		end
 		e:put(halo, at * CF(0, 0, 2))
 		e:put(hole, at)
-		e:size(halo, big * 4.4 * open)
-		e:size(hole, big * 3 * open)
+		e:puff(halo, big * 4.4 * open)
+		e:puff(hole, big * 3 * open)
 		for i, p in ring do
 			local a = i / 22 * TAU + t * p[3]
-			e:size(p[1], big * 0.2 * open)
+			e:puff(p[1], big * 0.2 * open)
 			e:put(p[1], if open < 0.03 then CF(0, -90, 0) else at * A(0, 0, a) * CF(0, big * open * p[2], -0.5))
 		end
 		if t < 1.45 then
@@ -1289,6 +1289,7 @@ end }
 -- Три молнии. С третьей на обожжённом круге стоит волк.
 E.storm_wolf = { time = 3.8, cam = { { 0, 0.2, 0.45, 1.15, 0.5 }, { 1.5, 0.05, 0.4, 0.95, 0.5 }, { 1.7, 0.1, 0.25, 0.85, 0.55, true }, { 2.6, 0.35, 0.28, 1.05, 0.5 } }, play = function(e: any): Move
 	local h, r = e.tall, e.R
+	e:mood(0.32, 0.97, 1.75) -- гроза: темно до главного удара
 	local function bolt(to: Vector3, at: number, thick: number, col: Color3, from: Vector3?)
 		local a = from or to + V3(rnd() * 16 - 8, h * 2.6, rnd() * 8)
 		local halo = e:beam(a, to, col, thick * 9)
@@ -1513,7 +1514,7 @@ E.void_tarasque = { time = 6.2, cam = { { 0, 0.35, 0.5, 1.25, 0.45 }, { 2.4, 0.1
 	local big = math.max(h * 0.72, e.long * 0.56)
 	local mid = V3(0, h * 0.42, r * 0.75)
 	-- Дыра: чёрная середина с мягким краем, горящий ободок, наклонные кольца света и пыль, которую затягивает.
-	local far, halo, hole = e:orb("glow", c("7A2BFF"), 1), e:orb("glow", c("FF9AE8"), 1), e:orb("glow", BLACK, 1)
+	local far, halo, hole = e:orb("glow", c("7A2BFF"), 1), e:orb("glow", c("FFB4EE"), 1), e:orb("glow", BLACK, 1)
 	local core = e:orb("glow", BLACK, 1)
 	local rims = {}
 	for i, hue in { "FFE0A8", "FF6BF2", "8F6BFF" } do
@@ -1549,20 +1550,20 @@ E.void_tarasque = { time = 6.2, cam = { { 0, 0.35, 0.5, 1.25, 0.45 }, { 2.4, 0.1
 		e:put(halo, CF(mid + V3(0, 0, 1.5)))
 		e:put(hole, CF(mid))
 		e:put(core, CF(mid + V3(0, 0, -0.1)))
-		e:size(far, k * 3)
-		e:size(halo, k * (1.72 + 0.05 * sin(t * 9)))
-		e:size(hole, k * 1.5)
-		e:size(core, k * 1.25)
+		e:puff(far, k * 3)
+		e:puff(halo, k * (2.5 + 0.08 * sin(t * 9)))
+		e:puff(hole, k * 1.5)
+		e:puff(core, k * 1.25)
 		for i, p in rims do
 			local d = k * (1.5 + i * 0.3) + 0.05
 			p.Size = V3(d, d, 0.05)
-			e:put(p, CF(mid) * A(0.34, 0, 0.18) * A(pi / 2 + 0.05 * sin(t * 2 + i), 0, 0))
+			e:put(p, CF(mid) * A(-0.42, 0, 0.18) * A(pi / 2 + 0.05 * sin(t * 2 + i), 0, 0))
 		end
 		for _, p in ring do
 			local a = p[2] + t * 3.2 / p[3]
 			local d = k * 0.5 * p[3]
-			e:size(p[1], if k < 1 then 0 else p[4])
-			e:put(p[1], CF(mid) * A(0.34, 0, 0.18) * CF(polar(a, d)))
+			e:puff(p[1], if k < 1 then 0 else p[4])
+			e:put(p[1], CF(mid) * A(-0.42, 0, 0.18) * CF(polar(a, d)))
 		end
 		for i, p in junk do
 			-- Обломки по спирали уходят в дыру.

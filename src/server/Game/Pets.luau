@@ -298,7 +298,13 @@ function Pets.Init()
 					end
 				end
 				for species, same in groups do
-					while #same >= Balance.FUSE_COUNT do
+					-- Ступень редкая: «соединить всех» не тратит вторую, такого зверя сливают только руками.
+					local plain = 0
+					for _, uid in same do
+						plain += if data.Pets[uid].g then 0 else 1
+					end
+					while #same >= Balance.FUSE_COUNT and plain >= Balance.FUSE_COUNT - 1 do
+						plain -= if plain == #same then Balance.FUSE_COUNT else Balance.FUSE_COUNT - 1
 						table.insert(made, fuse(player, data, species, order + 1, four(data, same)))
 					end
 				end
