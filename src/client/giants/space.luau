@@ -9,6 +9,7 @@ local Alive = require(script.Parent.Parent.Alive)
 local Fx = require(script.Parent.Parent.Fx)
 local Giants = require(script.Parent.Parent.Giants)
 local Path = require(script.Parent.Parent.Path)
+local TrackView = require(script.Parent.Parent.TrackView)
 local Sound = require(script.Parent.Parent.Sound)
 
 type G = Giants.Giant
@@ -34,7 +35,7 @@ local SIT: Pose = {
 local poses: { [string]: Pose } = {
 	swim = { Body = { 0 }, Head = { -4 }, LidL = { -16 }, FinL1 = { 0, -6, 4 }, Gaze = { 0 } },
 	-- Нос вверх, хвост тянется следом, ласты прижаты.
-	climb = { Body = { 52 }, Chest = { 10 }, Head = { 8 }, Tail1 = { -12 }, Tail2 = { -14 }, Tail3 = { -14 }, Tail4 = { -10 }, FinL1 = { 0, 44, -14 }, FinL2 = { 0, 16, -8 }, FinL3 = { 0, 12, -6 }, LidL = { 8 }, Gaze = { 0 } },
+	climb = { Body = { 52 }, Chest = { 10 }, Head = { 8 }, Tail1 = { 8 }, Tail2 = { 4 }, Tail3 = { -8 }, Tail4 = { -12 }, FinL1 = { 0, 44, -14 }, FinL2 = { 0, 16, -8 }, FinL3 = { 0, 12, -6 }, LidL = { 8 }, Gaze = { 0 } },
 	-- Пируэт: ласты врозь, глаза закрыты от удовольствия.
 	spin = { Body = { 96 }, Chest = { 4 }, Head = { -22 }, Tail1 = { 24 }, Tail2 = { 24 }, Tail3 = { 22 }, Tail4 = { 20 }, FinL1 = { 0, -26, 6 }, FinL2 = { 0, -12, 4 }, FinL3 = { 0, -10, 0 }, LidL = { -78 }, FlukeL1 = { 14 }, Gaze = { 0 } },
 	sit = clone(SIT, {}),
@@ -90,10 +91,15 @@ end
 
 local LIFT = Color3.fromHex("9CFFEF")
 local RAD = math.pi / 180
+-- Куда он опустится, там пусто. Дорога впереди строится по кускам, поэтому место готовится дважды.
+local function room(g: G)
+	local at = g.spot.d + g.look.d
+	TrackView.clearing(at - 62, at + 62, g.side * 66, 42)
+end
 local HIDE = Vector3.new(0, -300, 0)
 local look: Giants.Look = {
 	id = "giant_whale", height = 49, x = 62, d = 53, yaw = 40, reach = 0,
-	far = 2600, wake = 4.9,
+	far = 2600, wake = 4.9, lift = { -3.4, -1.2, 11 },
 	side = function(spot: Strike.Spot): number
 		return if spot.dice[1] < 0.5 then -1 else 1
 	end,
@@ -135,7 +141,8 @@ local look: Giants.Look = {
 		local out = smooth(t, -3.35, -2.0)
 		local x = 9 + (g.look.x - 9) * out
 		x -= 13 * smooth(t, -0.2, 0) * (1 - smooth(t, 0.35, 0.9))
-		local y = 66 + 12 * math.sin(math.pi * math.clamp((t + 3.2) / 1.9, 0, 1)) ^ 2 + (HIGH - 66) * smooth(t, -2.25, -1.4)
+		at += 70 * smooth(t, -3.3, -2.5) * (1 - smooth(t, -1.9, -1.1))
+		local y = 64 + 7 * math.sin(math.pi * math.clamp((t + 3.2) / 1.9, 0, 1)) ^ 2 + (HIGH - 64) * smooth(t, -2.25, -1.4)
 		local turn = -230 * smooth(t, -2.95, -1.55) + 360 -- пируэт длинной стороной
 		-- Замах уводит его назад, с ударом он подаётся вперёд.
 		at += 34 * smooth(t, -1.2, -0.5) * (1 - smooth(t, -0.2, 0))
@@ -284,10 +291,12 @@ local look: Giants.Look = {
 			Sound.play("roar", 1.7, 0.5)
 			Sound.play("boost", 0.4, 0.8)
 		end },
-		{ at = -2.7, act = function()
+		{ at = -2.7, act = function(g: G)
+			room(g)
 			Sound.play("boost", 0.6, 0.8)
 		end },
 		{ at = -1.5, act = function(g: G)
+			room(g)
 			Sound.play("near", 0.8, 0.7)
 			Alive.push(g.spot.d + g.look.d, g.side * 50, 90, 0.8)
 		end },

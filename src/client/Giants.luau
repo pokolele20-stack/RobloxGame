@@ -41,6 +41,7 @@ export type Look = {
 	ahead: { number }?, -- стоит дальше места удара на столько секунд езды: { секунды, не ближе, не дальше }. Долгий удар виден целиком
 	stay: ((Giant) -> number)?, -- когда после удара начинается реакция, секунды. У моржа 0,45
 	side: ((Strike.Spot) -> number)?, -- 1 справа от дороги, -1 слева. Позы пишутся для правой стороны
+	lift: { number }?, -- камера поднимает взгляд, пока великан высоко: { с какой секунды, до какой, на сколько }
 	wake: number?, -- за сколько секунд до удара хранитель и камера уступают место, если больше трёх
 }
 export type Giant = {
@@ -640,6 +641,11 @@ function Giants.camera(d: number, pos: any, look: any): number
 	look.x += 9 * k * g.side
 	look.y += 10 * k -- голова ниже полосы погони
 	pos.d -= 8 * k
+	local lift = g.look.lift
+	if lift then
+		local u = math.clamp((g.t - lift[1]) / 0.6, 0, 1) * math.clamp((lift[2] - g.t) / 0.6, 0, 1)
+		look.y += lift[3] * u * u * (3 - 2 * u)
+	end
 	-- Замах виден целиком, с мордой: камера отходит и смотрит выше.
 	local tall = math.clamp((g.t + 1.25) / 0.6, 0, 1) * math.clamp((0.05 - g.t) / 0.3, 0, 1)
 	tall = tall * tall * (3 - 2 * tall)

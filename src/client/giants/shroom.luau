@@ -101,20 +101,20 @@ local function after(list: { Giants.Key }): { Giants.Key }
 end
 
 -- ---------- клубок ----------
-local START, TOP, FLOOR = -4.5, -2.0, -1.55 -- выкатился рядом с санями, оттолкнулся, встал на хвост
+local START, TOP, FLOOR = -4.5, -1.72, -1.27 -- выкатился рядом с санями, оттолкнулся, встал на хвост
 local STEP = 1 / 60
 -- Где середина клубка в секунду t: вдоль дороги от саней и вбок. Сначала держится рядом с санями, потом уходит вперёд и тормозит у своего места.
 local function lane(g: G, t: number, v: number): number
 	local sled = g.spot.d + t * v
 	local w = math.clamp((t - START) / 1.1, 0, 1)
 	local near = sled - 62 + 172 * w * (2 - w)
-	local u = math.clamp((t - START - 1.25) / (FLOOR - START - 1.25), 0, 1)
+	local u = math.clamp((t - START - 1.6) / (FLOOR - START - 1.6), 0, 1)
 	u = u * u * (3 - 2 * u)
 	return near + (g.spot.d + g.look.d - near) * u
 end
 local function hop(t: number): number
 	-- Подскоки: чем дальше, тем выше последний.
-	for _, b in { { START, START + 0.5, 5 }, { START + 0.5, START + 1.02, 7 }, { START + 1.02, START + 1.55, 6 }, { START + 1.55, TOP - 0.42, 8 }, { TOP - 0.42, TOP, 4 } } do
+	for _, b in { { START, START + 0.5, 5 }, { START + 0.5, START + 1.02, 7 }, { START + 1.02, START + 1.55, 6 }, { START + 1.55, START + 2.15, 8 }, { START + 2.15, TOP - 0.12, 7 }, { TOP - 0.12, TOP, 1.5 } } do
 		if t >= b[1] and t < b[2] then
 			local u = (t - b[1]) / (b[2] - b[1])
 			return 4 * b[3] * u * (1 - u)
@@ -145,17 +145,22 @@ local function blowing(g: G): (number, number) -- сила ветра 0..1 и с
 	return math.clamp(g.t / 0.08, 0, 1) * math.clamp((long - g.t) / 0.16, 0, 1), long
 end
 
+-- Где она встанет, там пусто. Дорога впереди строится по кускам, поэтому место готовится дважды.
+local function room(g: G)
+	local at = g.spot.d + g.look.d
+	TrackView.clearing(at - 50, at + 62, 88, 50)
+end
 local look: Giants.Look = {
-	id = "giant_caterpillar", height = 68, x = 78, d = 14, yaw = 46, reach = 0,
-	far = 2600, ahead = { 0.62, 62, 320 }, wake = 4.6,
+	id = "giant_caterpillar", height = 76, x = 85, d = 14, yaw = 46, reach = 0,
+	far = 2600, ahead = { 0.55, 62, 300 }, wake = 4.6,
 	stay = function(g: G): number
 		return (g.data.long or 1.3) + 0.12
 	end,
 	poses = poses,
 	main = {
-		{ at = START, pose = "coil" }, { at = TOP, pose = "coil" }, { at = TOP + 0.24, pose = "open", ease = "rise" }, { at = FLOOR + 0.06, pose = "land", ease = "fall" }, { at = -1.24, pose = "up", ease = "rise" }, { at = -1.12, pose = "stand" },
-		{ at = -1.03, pose = "plop", ease = "rise" }, { at = -0.88, pose = "notice", ease = "back" }, { at = -0.8, pose = "notice" },
-		{ at = -0.4, pose = "inhale" }, { at = -0.27, pose = "hold", ease = "rise" }, { at = -0.12, pose = "hold" }, { at = 0, pose = "whip", ease = "fall" }, { at = 0.16, pose = "blow", ease = "soft" }, { at = 0.7, pose = "blow" }, { at = 1.3, pose = "empty" }, { at = 1.6, pose = "empty" },
+		{ at = START, pose = "coil" }, { at = TOP, pose = "coil" }, { at = TOP + 0.24, pose = "open", ease = "rise" }, { at = FLOOR + 0.06, pose = "land", ease = "fall" }, { at = -0.99, pose = "up", ease = "rise" }, { at = -0.9, pose = "stand" },
+		{ at = -0.81, pose = "plop", ease = "rise" }, { at = -0.68, pose = "notice", ease = "back" }, { at = -0.62, pose = "notice" },
+		{ at = -0.32, pose = "inhale" }, { at = -0.22, pose = "hold", ease = "rise" }, { at = -0.12, pose = "hold" }, { at = 0, pose = "whip", ease = "fall" }, { at = 0.16, pose = "blow", ease = "soft" }, { at = 0.7, pose = "blow" }, { at = 1.3, pose = "empty" }, { at = 1.6, pose = "empty" },
 	},
 	miss = after({ { at = 0.28, pose = "empty" }, { at = 0.6, pose = "puzzled", ease = "back" }, { at = 1.0, pose = "puzzled" }, { at = 1.3, pose = "pant" }, { at = 1.6, pose = "pant" } }),
 	hit = after({ { at = 0.4, pose = "giggle", ease = "back" }, { at = 1.6, pose = "giggle" } }),
@@ -171,7 +176,6 @@ local look: Giants.Look = {
 		Giants.cloud(g, "spores", Vector3.new(44, 30, 44), { tex = "glow", colors = { "B8FFE6", "5CFFD0" }, size = 2.2, rate = 36, life = 1.4, speed = 16, up = 10, glow = 1 })
 		Giants.cloud(g, "gust", Vector3.new(6, 16, 130), { tex = "leaf", colors = { "FFD23F", "FF62AB", "5CFFD0" }, size = 2.4, rate = 34, life = 0.8, speed = 12, side = -340, spin = 260 })
 		Giants.cloud(g, "hit", Vector3.new(16, 4, 20), { tex = "glow", colors = { "FFFFFF", "FF7FE6", "5CFFD0" }, size = 4, rate = 90, life = 0.7, speed = 26, up = 10, glow = 1 })
-		TrackView.clearing(g.spot.d + g.look.d - 44, g.spot.d + g.look.d + 54, 82, 44)
 		-- Отбойники: здешние грибы-батуты, вылезают у левого края, когда она вдыхает.
 		local bumps = {}
 		for i = 1, BUMPS do
@@ -232,7 +236,7 @@ local look: Giants.Look = {
 			end
 		end
 		-- Шляпка: вылетает из клубка, кувыркается и садится на голову.
-		local toss = (t - TOP - 0.05) / 0.9
+		local toss = (t - TOP - 0.05) / 0.82
 		if g.track == "main" and toss < 1 then
 			local head = g.rig:node("Head") * CFrame.new(0, 2.96 * k, 1.05 * k)
 			if toss <= 0 then
@@ -264,9 +268,9 @@ local look: Giants.Look = {
 		add(g, "Head", -1.6 * math.sin(clock * 2.6 - 4.2) * calm)
 		add(g, "CheekL", 0, 0, 0, -0.05 * math.sin(clock * 2.6))
 		add(g, "CheekR", 0, 0, 0, 0.05 * math.sin(clock * 2.6))
-		if g.track == "main" and t > -0.45 and t < 0 then
+		if g.track == "main" and t > -0.36 and t < 0 then
 			-- Держит воздух: дрожит от натуги.
-			local a = math.clamp((t + 0.45) / 0.15, 0, 1) * math.clamp(-t / 0.06, 0, 1)
+			local a = math.clamp((t + 0.36) / 0.12, 0, 1) * math.clamp(-t / 0.06, 0, 1)
 			add(g, "Head", math.sin(clock * 63) * 1.4 * a, 0, math.sin(clock * 51) * 1.6 * a)
 			add(g, "S3", math.sin(clock * 57) * 0.8 * a)
 			add(g, "Lips", 0, 0, 0, 0, 0, math.sin(clock * 47) * 0.08 * a)
@@ -344,7 +348,7 @@ local look: Giants.Look = {
 		local s, clock = g.s, g.data.clock or 0
 		local bar = Giants.bar
 		-- Вдох: тонкие струйки сходятся ко рту.
-		local pull = math.clamp((g.t + 0.8) / 0.2, 0, 1) * math.clamp((-0.2 - g.t) / 0.15, 0, 1)
+		local pull = math.clamp((g.t + 0.62) / 0.15, 0, 1) * math.clamp((-0.2 - g.t) / 0.15, 0, 1)
 		if pull > 0 then
 			local mouth = g.rig:node("Head") * CFrame.new(0, 0.4 * g.rig.scale, -2.4 * g.rig.scale)
 			for i = 1, 10 do
@@ -369,7 +373,7 @@ local look: Giants.Look = {
 				end
 				local clear = 1 - 0.72 * wind * math.sin(math.pi * u)
 				local a, b, c = spot(u), spot(u + 0.09), spot(u + 0.18)
-				local thick = 0.45 + 0.3 * (i % 2)
+				local thick = 0.8 + 0.5 * (i % 2)
 				bar(Vector3.new(thick, 0.18, (a - b).Magnitude + 0.3), CFrame.lookAt((a + b) / 2, b), if i % 4 == 0 then main else WHITE, clear)
 				bar(Vector3.new(thick * 0.7, 0.18, (b - c).Magnitude + 0.3), CFrame.lookAt((b + c) / 2, c), if i % 4 == 0 then main else WHITE, clear)
 			end
@@ -384,7 +388,8 @@ local look: Giants.Look = {
 			Sound.play("land", 0.6, 1.2)
 			Fx.shake(1)
 		end },
-		{ at = START + 1.02, act = function()
+		{ at = START + 1.02, act = function(g: G)
+			room(g)
 			Sound.play("land", 0.66, 1.1)
 			Fx.shake(0.8)
 		end },
@@ -393,6 +398,7 @@ local look: Giants.Look = {
 			Fx.shake(0.6)
 		end },
 		{ at = TOP, act = function(g: G)
+			room(g)
 			Sound.play("jump", 0.6, 1.3)
 			puff(g, "spores", g.root * CFrame.new(0, 20, 0), 0.25)
 		end },
@@ -402,10 +408,10 @@ local look: Giants.Look = {
 			Alive.push(g.spot.d + g.look.d, g.look.x, 90, 1)
 			Fx.shake(1.4)
 		end },
-		{ at = -1.05, act = function()
+		{ at = -0.84, act = function()
 			Sound.play("near", 0.7, 1)
 		end },
-		{ at = -0.78, act = function()
+		{ at = -0.6, act = function()
 			Sound.play("boost", 0.42, 1.3)
 		end },
 		{ at = -0.02, act = function(g: G)

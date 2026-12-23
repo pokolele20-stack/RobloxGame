@@ -9,7 +9,7 @@ import sys; sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from lib import *
 Z = 6.2; EYE = A(2.3, -8.95, 6.75); ER = 1.06
 FIN = [A(2.9, -3.7, 5.2), A(6.2, -2.7, 4.3), A(9.3, -.6, 4.2), A(12.2, 2.3, 5.0)]; FLU = [A(.35, 12.4, 6.95), A(2.6, 13.4, 7.05), A(5.3, 15.6, 7.3)]
-m = Model('giant_whale', dict(Main='#35bfd0', Light='#93f2e4', Deep='#1f7fb4', Night='#2b4aa0', Belly='#fff3d6', Fold='#ffb765', White='#ffffff', Dark='#1a1244', Iris='#e85fb8', Mouth='#8c2a78', Tongue='#ff7fae', Lip='#17639a', Dust='#e9b8ff', DustD='#a97bf0', Glow='#ffffff', GlowStar='#ffe066'), {
+m = Model('giant_whale', dict(Main='#35bfd0', Light='#93f2e4', Deep='#1f7fb4', Night='#2b4aa0', Belly='#fff3d6', GlowFold='#ffbe5c', White='#ffffff', Dark='#1a1244', Iris='#e85fb8', Mouth='#8c2a78', Tongue='#ff7fae', Lip='#17639a', Dust='#e9b8ff', DustD='#a97bf0', Glow='#ffffff', GlowStar='#ffe066'), {
  'Body': (None, (0, .6, Z), (0, -1.6, Z)), 'Chest': ('Body', (0, -2.2, Z), (0, -4.6, Z)), 'Head': ('Chest', (0, -5.2, Z), (0, -10, Z)), 'Jaw': ('Head', (0, -4.9, 4.9), (0, -10, 4.7)), 'Pouch': ('Chest', (0, -5.4, 3.6), (0, -6.4, 2.4)), 'BellyC': ('Body', (0, -.6, 3.8), (0, -1.0, 2.6)),
  'Tail1': ('Body', (0, 2.6, Z), (0, 4.8, Z)), 'Tail2': ('Tail1', (0, 5.2, 6.4), (0, 7.4, 6.6)), 'Tail3': ('Tail2', (0, 7.8, 6.6), (0, 9.8, 6.8)), 'Tail4': ('Tail3', (0, 10.2, 6.8), (0, 12.2, 6.95)),
  'FlukeL1': ('Tail4', tuple(FLU[0]), tuple(FLU[1])), 'FlukeL2': ('FlukeL1', tuple(FLU[1]), tuple(FLU[2])), 'FinL1': ('Chest', tuple(FIN[0]), tuple(FIN[1])), 'FinL2': ('FinL1', tuple(FIN[1]), tuple(FIN[2])), 'FinL3': ('FinL2', tuple(FIN[2]), tuple(FIN[3])),
@@ -60,8 +60,8 @@ def ridge(x, ys, body, W, col, w=.2):
     for i, (p, n) in enumerate(R):
         k = w * math.sin(math.pi * (i + .45) / (len(R) - .1)) ** .5; s = A(1, 0, 0); G.append([p - s * k - n * .1, p + n * .2 * k / w + s * 0, p + s * k - n * .1])
     m.loft(G, [col], Q, 'round_fold', mirror=abs(x) > .01)
-for x in (0, .8, 1.6, 2.35): ridge(x, np.linspace(-10.3 + .3 * x, -4.6, 6), j, JW, 'Fold')
-for x in (0, .8, 1.6, 2.3): ridge(x, np.linspace(-4.5, 1.6 - .5 * x, 6), b, wt, 'Fold')
+for x in (0, .8, 1.6, 2.35): ridge(x, np.linspace(-10.3 + .3 * x, -4.6, 6), j, JW, 'GlowFold')
+for x in (0, .8, 1.6, 2.3): ridge(x, np.linspace(-4.5, 1.6 - .5 * x, 6), b, wt, 'GlowFold')
 # ---------- глаза ----------
 D = unit(A(.36, -1, -.02)); X = unit(np.cross(A(0, 0, 1), D)); U = np.cross(D, X)
 ballm(EYE, ER, 'White', 'Head', 'eye', (6, 11), (0, 0, 22))

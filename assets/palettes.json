@@ -422,7 +422,7 @@
 "1F7FB4",
 "2B4AA0",
 "FFF3D6",
-"FFB765",
+"FFBE5C",
 "FFFFFF",
 "1A1244",
 "E85FB8",
@@ -434,7 +434,7 @@
 "FFFFFF",
 "FFE066"
 ],
-"id": 87516815464275
+"id": 100681257102535
 },
 "giant_whale:ice": {
 "colors": [
@@ -443,7 +443,7 @@
 "6CBAD1",
 "56A9C4",
 "DBF8FC",
-"B3E5EF",
+"B6E7F0",
 "E5FCFF",
 "3588A8",
 "8BCFE0",
@@ -455,7 +455,7 @@
 "E5FCFF",
 "C7EFF6"
 ],
-"id": 128523548885125
+"id": 79304786677798
 },
 "giant_whale:gold": {
 "colors": [
@@ -464,7 +464,7 @@
 "D58E16",
 "C97D0F",
 "FCDF7D",
-"F1C34A",
+"F1C54D",
 "FFE68C",
 "AD5D09",
 "E3A627",
@@ -476,7 +476,7 @@
 "FFE68C",
 "F7D162"
 ],
-"id": 72641014438160
+"id": 102705862225520
 },
 "giant_whale:rainbow": {
 "colors": [
@@ -485,7 +485,7 @@
 "DC6E5B",
 "D2934D",
 "FDF4A0",
-"D6F388",
+"D7F489",
 "C5FFA6",
 "36BA39",
 "6FE89F",
@@ -497,7 +497,7 @@
 "E0A6FF",
 "F894F6"
 ],
-"id": 101087287996958
+"id": 94316798413629
 },
 "night_panther:normal": {
 "colors": [
@@ -1653,10 +1653,10 @@
 },
 "giant_caterpillar:normal": {
 "colors": [
-"FFD23F",
-"FFF08A",
-"F7932E",
-"FFF3CD",
+"FFE552",
+"FFFAB8",
+"FFB347",
+"FFFAE6",
 "33205C",
 "FF62AB",
 "C22D86",
@@ -1670,14 +1670,14 @@
 "FFFFFF",
 "5CFFD0"
 ],
-"id": 106785332430511
+"id": 107593061988978
 },
 "giant_caterpillar:ice": {
 "colors": [
-"BDEAF2",
-"D3F4F9",
-"9BD9E6",
-"DBF8FC",
+"C8EFF6",
+"DCF8FC",
+"AEE3EE",
+"E1FAFE",
 "4296B5",
 "91D3E2",
 "68B8CF",
@@ -1691,14 +1691,14 @@
 "E5FCFF",
 "B7E8F1"
 ],
-"id": 85964322838959
+"id": 126137458821003
 },
 "giant_caterpillar:gold": {
 "colors": [
-"F4CA55",
-"FAD971",
-"E9B233",
-"FCDE7C",
+"F7D262",
+"FDE07E",
+"EFC045",
+"FEE285",
 "BA6A0A",
 "E5AA2B",
 "D38C15",
@@ -1712,14 +1712,14 @@
 "FFE68C",
 "F2C64F"
 ],
-"id": 83930124963368
+"id": 87199860524044
 },
 "giant_caterpillar:rainbow": {
 "colors": [
-"F68DCC",
-"FB9BB0",
-"ED8A79",
-"FDD09F",
+"F994D0",
+"FDA0B5",
+"F29585",
+"FED3A3",
 "C5B83F",
 "C9EA73",
 "86DB59",
@@ -1733,7 +1733,7 @@
 "E0A6FF",
 "F58AF2"
 ],
-"id": 110190587065804
+"id": 107537109286508
 },
 "celestial_qilin:normal": {
 "colors": [
