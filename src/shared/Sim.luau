@@ -11,7 +11,10 @@ export type Input = { steer: number, jump: boolean, nitro: boolean, revive: bool
 export type Event = { kind: string, item: Track.Item?, value: number? }
 -- Погоня за диким зверем: zone — чей, x — где бежит, gap — на сколько впереди, meter — насколько приручён.
 export type Chase = { zone: number, pet: string, x: number, gap: number, meter: number, t: number, phase: number, rarity: number }
+-- Гонка вдвоём (Duel): своя трасса, скорость хранителя и длина по времени. Мир один, диких зверей и ворот нет.
+export type Race = { time: number, chunk: (number, number) -> { Track.Item }, pace: (number) -> number }
 export type State = {
+	race: Race?,
 	seed: number, intro: boolean, stats: Balance.RunStats,
 	home: number, from: number, stop: number?, ended: number?, -- мир, откуда выехали, где это на трассе, где закрытые ворота и где перед ними кончился заезд
 	t: number, d: number, x: number, vx: number, y: number, vy: number, v: number,
@@ -73,7 +76,7 @@ end
 function S.chunk(s: State, index: number): { Track.Item }
 	local c = s.chunks[index]
 	if not c then
-		c = Track.chunk(s.seed, index, s.intro, s.stop)
+		c = if s.race then s.race.chunk(s.seed, index) else Track.chunk(s.seed, index, s.intro, s.stop)
 		s.chunks[index] = c
 		s.chunks[index - 4] = nil
 	end
@@ -208,7 +211,7 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	S.chase(s, dt, events)
 
 	-- Йети.
-	local pace = Balance.chasePace(s.d, s.t, s.from)
+	local pace = if s.race then s.race.pace(s.t) else Balance.chasePace(s.d, s.t, s.from)
 	if s.intro then
 		-- В первой погоне йети то догоняет, то отстаёт, но не ловит.
 		local want = if s.slow > 0 then 11 else 36 + 17 * math.cos(s.t * 0.6)
@@ -228,6 +231,13 @@ function S.step(s: State, dt: number, input: Input): { Event }
 		end
 	end
 
+	if s.race then
+		if s.t >= s.race.time and not s.caught then
+			s.done = true
+			table.insert(events, { kind = "finish" })
+		end
+		return events
+	end
 	if s.stop and s.d >= s.stop and not s.caught then
 		s.done, s.ended = true, s.d
 		table.insert(events, { kind = "gate", value = s.zone + 1 })
@@ -245,7 +255,7 @@ end
 
 -- Дикий зверь: появляется впереди, петляет, приручается, если держаться за ним.
 function S.chase(s: State, dt: number, events: { Event })
-	if s.intro then
+	if s.intro or s.race then
 		return
 	end
 	local w = s.wild
@@ -290,7 +300,7 @@ function S.touch(s: State, item: Track.Item, before: number, events: { Event })
 			s.taken[item.id] = true
 			s.coins += Zones.list[item.zone].coin * Balance.comboMult(s.combo)
 			s.coinCount += 1
-			s.energy = math.min(1, s.energy + 0.007)
+			s.energy = math.min(1, s.energy + (if s.race then 0.02 else 0.007)) -- в гонке монеты дают только силы на рывок
 			table.insert(events, { kind = "coin", item = item })
 		end
 	elseif item.kind == "egg" then
