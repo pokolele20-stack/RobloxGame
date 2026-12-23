@@ -137,10 +137,10 @@ end }
 
 -- Боднул скорлупу прямо в зрителя, встал на дыбы, ударил копытами, и из снега вырвалась скала. Одним прыжком взлетел на пятачок наверху: теперь это его гора.
 E.snow_markhor = { time = 3.35, hero = { turn = 0.22, high = 0.2, look = 0.38, see = 1.56 }, shots = {
-	{ t = 0, turn = 0.1, high = 0.24, look = 0.42, see = 1.24, on = 0 },
-	{ t = 0.32, turn = 0.02, high = 0.2, look = 0.46, see = 1.36, on = 0.2 },
+	{ t = 0, turn = 0.1, high = 0.26, look = 0.62, see = 1.75, on = 0 },
+	{ t = 0.32, turn = 0.02, high = 0.2, look = 0.5, see = 1.42, on = 0.2 },
 	{ t = 0.9, turn = -0.42, high = 0.1, look = 0.47, see = 1.5, on = 0.8 },
-	{ t = 1.45, turn = -0.5, high = 0.07, look = 0.45, see = 1.58, on = 0.6 },
+	{ t = 1.35, turn = -0.5, high = 0.07, look = 0.53, see = 1.62, on = 0.6 },
 	{ t = 2.2, turn = -0.15, high = 0.09, look = 0.46, see = 1.66, on = 0.75 },
 }, play = function(e: any): Move
 	local h = e.tall
@@ -155,7 +155,7 @@ E.snow_markhor = { time = 3.35, hero = { turn = 0.22, high = 0.2, look = 0.38, s
 		{ 2.24, rx, rz, y = top, how = "leap", high = h * 0.34, yaw = -0.15, sink = 0.24, set = 0.36 },
 		{ 2.8, rx, rz, y = top, yaw = 0.22 },
 		{ 9, rx, rz, y = top, yaw = 0.22 },
-	}, 0, 0.3)
+	}, 0, 0.42)
 	e:pose({
 		{ 0, { neck = -0.4, head = -0.5, chest = -0.1 } },
 		{ 0.28, { neck = -0.42, head = -0.62, chest = -0.12, slide = -0.05 } },
@@ -467,8 +467,8 @@ local SCALES = { c("1D6A45"), c("2F9A4C"), c("4FB148"), c("7CCB45"), c("C4E84A")
 -- Шишка. Клубок из чешуи катится по траве, влетает в гриб, отскакивает, докатывается обратно и разом раскрывается: это панголин, и перед глазами у него звёзды.
 E.leaf_pangolin = { time = 2.9, hero = { turn = 0.36, high = 0.3, look = 0.38, see = 1.42 }, shots = {
 	{ t = 0, turn = 0.25, high = 0.32, look = 0.34, see = 1.1, on = 0 },
-	{ t = 0.5, turn = 0.1, high = 0.24, look = 0.36, see = 1.3, on = 0.75 },
-	{ t = 1.0, turn = 0.12, high = 0.24, look = 0.38, see = 1.3, on = 0.8 },
+	{ t = 0.5, turn = 0.1, high = 0.24, look = 0.42, see = 1.45, on = 0.75 },
+	{ t = 1.0, turn = 0.12, high = 0.24, look = 0.42, see = 1.38, on = 0.8 },
 	{ t = 1.5, turn = 0.24, high = 0.3, look = 0.44, see = 1.15 },
 }, play = function(e: any): Move
 	local h = e.tall
@@ -486,7 +486,7 @@ E.leaf_pangolin = { time = 2.9, hero = { turn = 0.36, high = 0.3, look = 0.38, s
 		elseif t < fall then
 			local u = (t - hit) / (fall - hit)
 			local x = -far + (far - h * 0.24) * u
-			return x, h * 1.5 * u * (1 - u), -far / R + ((far - h * 0.24) / R + TAU) * u
+			return x, h * 0.95 * u * (1 - u), -far / R + ((far - h * 0.24) / R + TAU) * u
 		end
 		local u = math.min(1, (t - fall) / (stop - fall))
 		local x = -h * 0.24 * (1 - u) ^ 1.7
@@ -547,7 +547,7 @@ E.leaf_pangolin = { time = 2.9, hero = { turn = 0.36, high = 0.3, look = 0.38, s
 	local cap = e:prop("pine_bit2", size, AWAY)
 	local capAt = V3(-far - R - h * 0.26, -0.4, z)
 	-- Пыль и трава из-под клубка, пока он на земле.
-	for _, at in { 0.1, 0.18, 0.26, 0.34, 0.42, 0.89, 0.97 } do
+	for _, at in { 0.12, 0.26, 0.4, 0.9 } do
 		e:cue(at, function()
 			local x = ball(at)
 			local way = if at < hit then 1 else -1
