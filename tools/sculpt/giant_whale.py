@@ -92,7 +92,7 @@ def blade(P, chord, th, bones, group, front, knob, sweep=(0, 1, 0), k=10):
     tr = []
     for i in range(n_ - 1):
         for q in range(k):
-            z = (q + 1) % k; up = q < k // 2; edge = q in (0, k // 2 - 1); c = 'Light' if i >= n_ - 3 and up else ('Deep' if edge and up else 'Main') if up else 'Belly'
+            z = (q + 1) % k; up = q < k // 2; edge = q in (0, k // 2 - 1); c = 'Light' if i >= n_ - 3 and up else ('Deep' if edge and up else 'Main') if up else 'Belly' if group == 'fin' else 'Light' if i >= n_ - 3 else 'Main'
             tr += [(c, (G[i][q], G[i + 1][z], G[i + 1][q]), (i, i + 1, i + 1)), (c, (G[i][q], G[i][z], G[i + 1][z]), (i, i, i + 1))]
     for i, fl in ((0, 0), (n_ - 1, 1)):
         c = sum(G[i]) / k

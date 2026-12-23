@@ -176,12 +176,12 @@ local look: Giants.Look = {
 		local bumps = {}
 		for i = 1, BUMPS do
 			local model = Rig.static("shroom_s", 4.6, CFrame.new(0, -400, 0), nil, g.folder)
-			bumps[i] = { model = model, p = 0, v = 0, lean = 0 }
+			bumps[i] = { model = model, p = 0, v = 0, lean = 0, sat = false, shown = false }
 		end
 		g.data.bumps = bumps
 	end,
 	frame = function(g: G, dt: number)
-		local t, d = g.t, g.data
+		local t, d: any = g.t, g.data
 		local k = g.rig.scale
 		local clock = (d.clock or 0) + dt
 		d.clock = clock
@@ -189,7 +189,7 @@ local look: Giants.Look = {
 		-- Клубок катится рядом с санями и обгоняет их. Сколько он прокатился, столько и повернулся.
 		if not d.v then
 			d.v = math.max(s.v, s.stats.cruise * 0.9)
-			local turn, list = 0, {}
+			local turn, list: { number } = 0, {}
 			for n = 0, math.ceil((FLOOR - START) / STEP) do
 				local a = TOP - n * STEP
 				list[n] = turn
@@ -237,9 +237,9 @@ local look: Giants.Look = {
 			local head = g.rig:node("Head") * CFrame.new(0, 2.96 * k, 1.05 * k)
 			if toss <= 0 then
 				g.fixed.Hat = CFrame.new(g.root.Position) - Vector3.new(0, 300, 0)
-				d.hat = nil
+				d.hat = false
 			else
-				local from = d.hat or (g.rig:node("Body") * CFrame.new(0, 6, 0)).Position
+				local from: Vector3 = d.hat or (g.rig:node("Body") * CFrame.new(0, 6, 0)).Position
 				d.hat = from
 				local p = from:Lerp(head.Position, toss) + Vector3.new(0, 4 * 46 * toss * (1 - toss), 0)
 				local _, heading = head:ToEulerAnglesYXZ()
@@ -249,9 +249,9 @@ local look: Giants.Look = {
 		else
 			g.fixed.Hat = nil :: any
 			-- Сидит плотно, от рывков только подскакивает и клонится.
-			local head = g.rig:node("Head").LookVector.Y
-			local jolt = (head - (d.nod or head)) / math.max(dt, 1 / 240)
-			d.nod = head
+			local up = g.rig:node("Head").LookVector.Y
+			local jolt = (up - (d.nod or up)) / math.max(dt, 1 / 240)
+			d.nod = up
 			d.hatV = (d.hatV or 0) + ((math.clamp(jolt, -6, 6) * 0.16 - (d.hatP or 0)) * 300 - (d.hatV or 0) * 15) * dt
 			d.hatP = math.clamp((d.hatP or 0) + d.hatV * dt, -0.5, 0.5)
 			add(g, "Hat", d.hatP * 26, 0, 0, 0, math.abs(d.hatP) * 0.5)

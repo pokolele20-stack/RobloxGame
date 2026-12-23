@@ -171,7 +171,7 @@ local s = Sim.new(seed, { speed = 0, cruise = SPEED, shields = 0, magnet = 0, ni
 s.d, s.v, s.lead, s.ghost, s.wildNext, s.x, s.giantNext = spot.d - SPEED * 5.4, SPEED, 200, 0, 999, if MODE == "hit" then 6 else -2, spot.id
 Sim.clear(s, { 50, SPEED * 9 })
 local function row(c, scale) return { c.p.X, c.p.Y, c.p.Z, unpack(c.r) } end
-local function out(v) local t = {} for i, x in v do t[i] = string.format("%.4g", x) end return table.concat(t, ",") end
+local function out(v) local t = {} for i, x in v do t[i] = string.format(if math.abs(x) > 100 then "%.3f" else "%.5g", x) end return table.concat(t, ",") end
 print("ВСТРЕЧА", spot.d, seed)
 local G
 for k = 1, 60 * 14 do

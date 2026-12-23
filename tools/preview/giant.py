@@ -39,7 +39,10 @@ info = [l for l in lines if l.startswith('ВСТРЕЧА')][0].split('\t'); D = 
 floor = lambda x: np.where(np.abs(x) < 28, .05, np.where(np.abs(x) < 31.5, 1.4, -2.4))
 def cam(fr):
     (eye, to, fov), g = _cam(fr), fr[1].split(); far, sd = float(g[8]) - 17, int(g[9])      # великан стоит дальше или слева: камера вместе с ним
-    if view == 'sled': return eye, to, fov
+    if view == 'sled':      # те же поправки, что в Giants.camera
+        t = float(g[0]); c = lambda q: min(1, max(0, q)); e = lambda q: q * q * (3 - 2 * q)
+        k = e(c((t + 3.6) / 1.2) * c((1.1 - t) / .7)); w = e(c((t + 1.25) / .6) * c((.05 - t) / .3)); l = e(c((t + .25) / .35) * c((1.3 - t) / .7))
+        return (eye[0] - 5 * k * sd, eye[1] + 5 * k, eye[2] + 8 * k + 13 * w + 11 * l), (to[0] - 8 + (9 * k + 8) * sd, to[1] + 10 * k + 9 * w, to[2]), fov + 4 * k
     return (eye[0] * sd, eye[1], eye[2] - far), (to[0] * sd, to[1], to[2] - far), fov
 def _cam(fr):
     d, x, y = (float(q) for q in fr[1].split()[3:6])
