@@ -117,6 +117,12 @@
         "EnvironmentSpecularScale": 0.5
       }
     },
+    "ReplicatedFirst": {
+      "$className": "ReplicatedFirst",
+      "First": {
+        "$path": "src/first"
+      }
+    },
     "ServerScriptService": {
       "$className": "ServerScriptService",
       "LihFolk": {

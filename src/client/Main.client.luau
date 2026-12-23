@@ -1,5 +1,6 @@
 --!strict
--- Запуск клиента: состояние, экран, лагерь, цикл кадра, первая погоня.
+-- Запуск клиента: состояние, экран, лагерь, цикл кадра. Всё строится под экраном загрузки; новичку фильм и первая погоня.
+local ReplicatedFirst = game:GetService("ReplicatedFirst")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
@@ -10,6 +11,7 @@ local PetData = require(Shared:WaitForChild("PetData"))
 local Products = require(Shared:WaitForChild("Products"))
 local Weather = require(Shared:WaitForChild("Weather"))
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"))
+local Loading = require(ReplicatedFirst:WaitForChild("First"):WaitForChild("Loading"))
 local Env = require(script.Parent.Env)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
@@ -18,6 +20,7 @@ local Windows = require(script.Parent.Windows)
 local World = require(script.Parent.World)
 local Camp = require(script.Parent.CampView)
 local RunView = require(script.Parent.RunView)
+local Film = require(script.Parent.Film)
 local Controls = require(script.Parent.Controls)
 local Rig = require(script.Parent.Rig)
 local Sound = require(script.Parent.Sound)
@@ -44,13 +47,7 @@ pcall(function()
 end)
 
 local starting = false
-local function startRun()
-	if starting or RunView.active then
-		return
-	end
-	starting = true
-	Windows.close()
-	local r = Net.Request("Run.Start")
+local function begin(r: any)
 	if r.ok then
 		if not r.data.intro then
 			Hud.fade(function()
@@ -62,8 +59,20 @@ local function startRun()
 			RunView.begin(true, r.data.seed, r.data.stats)
 		end
 	else
+		-- Сервер не ответил: игрок остаётся в лагере, камера снова за ним.
+		local cam = Env.camera()
+		cam.CameraType, cam.FieldOfView = Enum.CameraType.Custom, 70
+		Hud.show(true)
 		Hud.toast(L.t("failed"))
 	end
+end
+local function startRun()
+	if starting or RunView.active or Film.active then
+		return
+	end
+	starting = true
+	Windows.close()
+	begin(Net.Request("Run.Start"))
 	starting = false
 end
 Hud.run_ = startRun
@@ -94,7 +103,7 @@ end)
 Workspace:GetAttributeChangedSignal("Window"):Connect(function()
 	local weather = Weather.of((Workspace:GetAttribute("Window") :: number?) or 0)
 	-- Обычная погода не новость, и посреди заезда надпись мешает.
-	if weather.id ~= "clear" and not RunView.active then
+	if weather.id ~= "clear" and not RunView.active and not Film.active then
 		Hud.toast(L.t("track_new", L.name(weather), if L.ru then weather.dru else weather.den))
 	end
 	World.weather(weather.id)
@@ -111,6 +120,7 @@ local slowTick = 0
 RunService.RenderStepped:Connect(function(dt: number)
 	dt = math.min(dt, 0.1)
 	World.update(dt)
+	Film.update(dt)
 	RunView.update(dt)
 	if wasActive ~= RunView.active then
 		wasActive = RunView.active
@@ -122,7 +132,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 		end
 	end
 	Camp.update(dt, not RunView.active)
-	if not RunView.active then
+	if not RunView.active and not Film.active then
 		Hud.campUpdate(dt)
 		Windows.update()
 	end
@@ -147,6 +157,9 @@ end
 local char = player.Character :: Model
 char:WaitForChild("HumanoidRootPart")
 char:WaitForChild("Humanoid")
+if not Env.test then
+	Loading.ready(Env.gui)
+end
 if State.data.intro then
 	-- Вернувшийся игрок появляется у своей площадки.
 	while not player:GetAttribute("Plot") do
@@ -160,6 +173,15 @@ if State.data.intro then
 		Hud.toast(L.t("event_on"))
 	end
 else
-	-- Новый игрок с первой секунды в погоне.
-	startRun()
+	-- Копия персонажа для фильма снимается, когда на нём уже есть одежда.
+	local wait = 0
+	while not Env.test and not player:HasAppearanceLoaded() and wait < 5 do
+		wait += task.wait()
+	end
+	Film.play(function(): any
+		return Net.Request("Run.Start")
+	end, begin)
+end
+if not Env.test then
+	Loading.close()
 end

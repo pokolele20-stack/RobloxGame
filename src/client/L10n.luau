@@ -247,6 +247,9 @@ local TEXT: { [string]: { string } } = {
 	z_lava = { "The Kettle", "Котёл" },
 	z_shroom = { "Nightcap Woods", "Ночной колпак" },
 	z_space = { "Past the Sky", "Выше неба" },
+	film_egg = { "One egg. He won't notice.", "Одно яйцо. Он не заметит." },
+	film_noticed = { "He noticed.", "Заметил." },
+	skip = { "Skip", "Пропустить" },
 }
 
 local L = {}

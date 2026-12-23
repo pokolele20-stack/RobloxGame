@@ -64,7 +64,7 @@ local function dumpParts(rootInst, list, center)
 					local w = { (b.TransformedWorldCFrame * back[b.Name]):GetComponents() }
 					for i = 1, 12 do w[i] = math.floor(w[i] * 1000 + 0.5) / 1000 end
 					bones[b.Name] = w
-				elseif b:IsA("MeshPart") and b.Name ~= "Skin" then glow[b.Name] = b.Color:ToHex() end
+				elseif b:IsA("MeshPart") and b.Name ~= "Skin" and b.Transparency < 1 then glow[b.Name] = b.Color:ToHex() end
 			end
 			table.insert(list, { "s:" .. p.Name, bones, p:GetScale(), p:GetAttribute("Look"), 0, 0, glow })
 			continue

@@ -22,6 +22,9 @@ local function to(d)
 		_G.Step(1 / 30)
 	end
 end
+-- Фильм целиком снимает film; здесь его пропускают и проверяют переход в заезд.
+mod("Film").skip() run(1) shot("i0") run(0.2)
+assert(s, "фильм не перешёл в заезд")
 run(0.4) shot("i1") run(0.8) shot("i2") run(1.2) shot("i3")
 to(400) shot("i4") to(760) shot("i5") to(1310) shot("i6") to(1600) shot("i7")
 RunView.stop()
