@@ -9,8 +9,10 @@ sleds = [p.stem for p in sorted((root / 'assets/rbxm').glob('sled_*.rbxm'))]
 eggs = [p.stem for p in sorted((root / 'assets/rbxm').glob('egg_*.rbxm'))]
 THINGS = {'nest': 0, 'coin': 20, 'treat': 14, 'tuft': 14, 'sign': 14, 'potion_speed': 14, 'potion_coins': 14, 'potion_luck': 14, 'chest': 30, 'podium': 14, 'flag_gold': 0, 'stall': 24, 'garage': 24, 'mill_1': 34, 'mill_2': 34, 'mill_3': 34, 'mill_4': 34, 'campfire': 0, 'lantern': 0, 'cabin': 24}
 GOODS = [g for g in 'SpeedX2 CoinsX2 PackLeader Vip Nests Magnet Drakkar Lucky StarterPack PhoenixPack TrackReroll Lasso TrainHour CoinsS CoinsM CoinsL Potions YetiEvent Revive SkipHatch Pull50 Pull100'.split()]
+# Миры: островок из дороги, большого предмета, предмета поменьше и камня. (роль, рост, x, z, поворот)
+WORLDS = {w: [('a', 15, -3.4, 3, 20), ('b', 10, 5, 2.5, -20), ('o1', 5.2, 3.4, -4.6, 10), ('bit1', 3.2, -4.6, -5, 0)] for w in 'snow pine crystal desert candy lava shroom space'.split()}
 LOOKS = ('normal', 'ice', 'gold', 'rainbow')
-names = [f'{p}.normal' for p in pets] + eggs + list(THINGS) + sleds + GOODS + ['yeti_king.normal'] * ('yeti_king' not in pets) + [f'{p}.{k}' for k in LOOKS[1:] for p in pets]
+names = [f'{p}.normal' for p in pets] + eggs + list(THINGS) + sleds + GOODS + ['yeti_king.normal'] * ('yeti_king' not in pets) + [f'{p}.{k}' for k in LOOKS[1:] for p in pets] + [f'w_{w}' for w in WORLDS]
 
 
 def render(part, of):
@@ -20,12 +22,23 @@ def render(part, of):
     g = {'__name__': 'items', 'ST': ST}; exec(src, g)
     for n in names[part::of]:
         if (ST / f'{n}.png').exists(): continue
-        if '.' in n:
+        if n[:2] == 'w_':
+            g[n] = lambda: (island(g, n[2:]), '#fff')[1]
+        elif '.' in n:
             i, look = n.split('.'); g[n] = lambda: (g['beast'](i, (0, 0, 0), 24, 8, g['IDLE'], 1.3, look=look), '#fff')[1]
         elif n not in GOODS:
             g[n] = lambda: (g['prop'](n, (0, 0, 0), -38 if n in sleds else THINGS.get(n, 14), 1, glow=1.4), '#fff')[1]
         try: g['make'](n, False)
         except Exception as e: print('НЕТ', n, repr(e)[:160], flush=True)
+
+
+def island(g, w):
+    zones = (root / 'src/shared/Zones.luau').read_text(); row = zones[zones.index(f'id = "{w}"'):][:400]; top, side = (re.search(k + r' = c\("(\w+)"\)', row)[1] for k in ('ground', 'edge'))
+    g['lathe']([(0, -5.2), (3.4, -4.6), (7.6, -2.4), (9.6, -.9), (9.9, 0)], '#' + side, n=40); g['lathe']([(9.9, 0), (9.7, .5), (0, .5)], '#' + top, n=40)
+    for role, tall, x, z, yaw in WORLDS[w]:
+        o = g['prop'](f'{w}_{role}', (0, 0, 0), yaw, 1, glow=1.4); g['bpy'].context.view_layer.update(); z0 = [(q.matrix_world @ v.co).z for q in o for v in q.data.vertices]; k = tall / (max(z0) - min(z0))
+        for q in o: g['bpy'].data.objects.remove(q)
+        g['prop'](f'{w}_{role}', (x, .4 - min(z0) * k, z), yaw, k, glow=1.4)
 
 
 CELL, EDGE = 341, 7

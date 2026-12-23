@@ -34,6 +34,17 @@ function B.yetiPace(d: number): number
 	return 0
 end
 
+-- Откуда начинается заезд из мира home: сразу за его воротами.
+function B.startAt(home: number): number
+	return if home > 1 then Zones.list[home].start + 62 else 0
+end
+-- Скорость хранителя в заезде. В дальнем мире он бежит ещё спросонья и разгоняется до своей скорости за WARM секунд:
+-- иначе ловил бы сани, едва те тронулись.
+local WAKE, WARM = 0.8, 50
+function B.chasePace(d: number, t: number, from: number): number
+	return B.yetiPace(d) * (if from > 0 then math.min(1, t / 3) * math.min(1, WAKE + (1 - WAKE) * t / WARM) else 1)
+end
+
 -- Дорожки: множитель тренировки и цена.
 B.treadmills = {
 	{ id = 1, mult = 1, cost = 0, color = "9FB4CC", glow = "7FE3FF" },
@@ -146,15 +157,12 @@ function B.trainRate(teamPower: number, treadmill: number, rebirths: number): nu
 	return teamPower * B.treadmills[treadmill].mult * B.rebirthMult(rebirths)
 end
 
--- Монеты за путь от 0 до d (без множителей).
-function B.distanceCoins(d: number): number
-	local total = 0
+-- Монеты за путь от from до d (без множителей).
+function B.distanceCoins(d: number, from: number?): number
+	local total, start = 0, from or 0
 	for i, z in Zones.list do
 		local stop = if Zones.list[i + 1] then Zones.list[i + 1].start else math.huge
-		if d <= z.start then
-			break
-		end
-		total += (math.min(d, stop) - z.start) / 25 * z.coin
+		total += math.max(0, math.min(d, stop) - math.max(start, z.start)) / 25 * z.coin
 	end
 	return math.floor(total)
 end
@@ -190,13 +198,14 @@ end
 
 -- Наибольшее честное расстояние за t секунд (для проверки на сервере): сани всё время на рывке,
 -- хранитель догоняет их по тем же правилам, что в Sim. Второе число: на какой секунде он их поймает.
-function B.maxDistance(stats: RunStats, t: number, revives: number): (number, number)
+function B.maxDistance(stats: RunStats, t: number, revives: number, from: number?): (number, number)
 	local step, v = 0.1, stats.cruise * 1.5
-	local d, lead, ghost, left = 0, B.LEAD_START, 0, revives
+	local start = from or 0
+	local d, lead, ghost, left = start, B.LEAD_START, 0, revives
 	for now = step, t, step do
 		d += v * step
 		ghost -= step
-		lead = math.min(B.LEAD_MAX, lead + (v - B.yetiPace(d)) * step)
+		lead = math.min(B.LEAD_MAX, lead + (v - B.chasePace(d, now, start)) * step)
 		if lead <= 0 and ghost <= 0 then
 			if left == 0 then
 				return d + 60, now

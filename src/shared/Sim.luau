@@ -13,6 +13,7 @@ export type Event = { kind: string, item: Track.Item?, value: number? }
 export type Chase = { zone: number, pet: string, x: number, gap: number, meter: number, t: number, phase: number, rarity: number }
 export type State = {
 	seed: number, intro: boolean, stats: Balance.RunStats,
+	home: number, from: number, stop: number?, -- мир, откуда выехали, где это на трассе и где закрытые ворота
 	t: number, d: number, x: number, vx: number, y: number, vy: number, v: number,
 	lead: number, slow: number, boost: number, nitro: number, energy: number,
 	shields: number, coins: number, coinCount: number, eggs: { number }, combo: number, topCombo: number,
@@ -35,21 +36,31 @@ S.PATIENCE = { 8, 8, 8.5, 9 }
 -- Сколько дороги позади и впереди саней расчищает сцена: выход хранителя и поимка.
 S.ROOM = { zone = { 70, 130 }, caught = { 80, 90 } }
 
--- done: миры, чьи звери на этой трассе уже пойманы.
-function S.new(seed: number, stats: Balance.RunStats, intro: boolean?, done: { number }?): State
+-- Закрытые ворота: за сколько до них заезд кончается. Дальше сани докатываются сами, упряжке перед ними нужно место.
+S.BRAKE = 300
+
+-- done: миры, чьи звери на этой трассе уже пойманы. home: из какого мира едем, open: последний открытый, за ним ворота закрыты.
+function S.new(seed: number, stats: Balance.RunStats, intro: boolean?, done: { number }?, home: number?, open: number?): State
 	local taken = {}
+	local from = Balance.startAt(home or 1)
+	local shut = Zones.list[(open or #Zones.list) + 1]
 	for _, zone in done or {} do
 		taken[zone] = true
 	end
-	return {
-		mud = 0, magnet = 0, wild = nil, wildNext = 1, got = {}, lost = nil, topCombo = 0, tamed = taken,
+	local s: State = {
+		home = home or 1, from = from, stop = if shut and not intro then shut.start - S.BRAKE else nil,
+		mud = 0, magnet = 0, wild = nil, wildNext = home or 1, got = {}, lost = nil, topCombo = 0, tamed = taken,
 		seed = seed, intro = intro == true, stats = stats,
-		t = 0, d = 0, x = 0, vx = 0, y = 0, vy = 0, v = 20,
+		t = 0, d = from, x = 0, vx = 0, y = 0, vy = 0, v = 20,
 		lead = if intro then 60 else Balance.LEAD_START, slow = 0, boost = 0, nitro = 0, energy = 0.5,
 		shields = stats.shields, coins = 0, coinCount = 0, eggs = {}, combo = 0,
-		nearCount = 0, smashCount = 0, revives = 0, ghost = 0, air = false, caught = false, done = false, zone = 1,
+		nearCount = 0, smashCount = 0, revives = 0, ghost = 0, air = false, caught = false, done = false, zone = home or 1,
 		taken = {}, near = {}, chunks = {},
 	}
+	if from > 0 then
+		S.clear(s, S.ROOM.zone) -- у ворот мира хранителю и саням нужно место
+	end
+	return s
 end
 
 function S.chunk(s: State, index: number): { Track.Item }
@@ -76,7 +87,7 @@ end
 
 -- На время сцены препятствия закрывали бы хранителя: сани и звери их больше не видят. Монеты, яйца, трамплин и пропасть остаются.
 local STAYS = { coin = true, egg = true, ramp = true, gap = true }
-local function clear(s: State, room: { number })
+function S.clear(s: State, room: { number })
 	local from, to = s.d - room[1], s.d + room[2]
 	for index = math.max(0, math.floor(from / Track.CHUNK)), math.floor(to / Track.CHUNK) do
 		for _, item in S.chunk(s, index) do
@@ -184,7 +195,7 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	S.chase(s, dt, events)
 
 	-- Йети.
-	local pace = Balance.yetiPace(s.d)
+	local pace = Balance.chasePace(s.d, s.t, s.from)
 	if s.intro then
 		-- В первой погоне йети то догоняет, то отстаёт, но не ловит.
 		local want = if s.slow > 0 then 11 else 36 + 17 * math.cos(s.t * 0.6)
@@ -198,17 +209,21 @@ function S.step(s: State, dt: number, input: Input): { Event }
 		if s.lead <= 0 and s.ghost <= 0 then
 			s.lead = 0
 			s.caught = true
-			clear(s, S.ROOM.caught)
+			S.clear(s, S.ROOM.caught)
 			table.insert(events, { kind = "caught" })
 		end
 	end
 
+	if s.stop and s.d >= s.stop and not s.caught then
+		s.done = true
+		table.insert(events, { kind = "gate", value = s.zone + 1 })
+	end
 	local zone = Zones.indexAt(s.d)
 	if zone ~= s.zone then
 		s.zone = zone
 		s.boost = math.max(s.boost, 1.2)
 		s.ghost = math.max(s.ghost, 1.6) -- пока камера смотрит назад, препятствия не страшны
-		clear(s, S.ROOM.zone)
+		S.clear(s, S.ROOM.zone)
 		table.insert(events, { kind = "zone", value = zone })
 	end
 	return events

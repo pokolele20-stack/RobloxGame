@@ -159,7 +159,8 @@ function T.chunk(seed: number, index: number, intro: boolean?): { Item }
 	local pace = Balance.yetiPace(from)
 	local step = math.clamp(pace * (1.15 - math.min(0.35, from / 40000)), 62, 190)
 	local d = from + step * (0.3 + rand() * 0.2)
-	local gapHere = index % 4 == 3 and not calm
+	local border = z.start > from - T.CHUNK and z.start > 0 or Zones.indexAt(from + T.CHUNK) > zone -- у ворот мира пропасти нет: там стартуют
+	local gapHere = index % 4 == 3 and not calm and not border
 	local eggAt = if index % 2 == 1 then from + T.CHUNK * (0.3 + rand() * 0.4) else nil
 	while d < from + T.CHUNK - step * 0.33 do
 		local roll = rand()
