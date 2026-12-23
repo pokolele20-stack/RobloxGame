@@ -51,7 +51,7 @@ local bigger = 1 -- рост хранителя: во время события 
 local recordAt = 0
 local HERO_TEAM = "inferno_dragon:normal:16,astral_leviathan:normal:13,spirit_stag:normal:16,storm_wolf:normal:17"
 -- Дикий зверь впереди. out: секунды с тех пор, как пойман или ушёл.
-type Beastie = { rig: Rig.Rig, x: number, gap: number, ring: Frame, label: TextLabel, board: BillboardGui, out: number?, won: boolean, hop: Leap.Hop, side: number }
+type Beastie = { rig: Rig.Rig, x: number, gap: number, ring: Frame, label: TextLabel, board: BillboardGui, out: number?, won: boolean, hop: Leap.Hop, side: number, from: { number }? }
 local wild: Beastie? = nil
 local rider: Humanoid? = nil -- кто посажен в сани
 
@@ -114,6 +114,8 @@ local function meet(s: Sim.State)
 	Sound.play("wild")
 end
 
+-- Приручённый: присел, прыгнул к упряжке, сел рядом с ней и бежит вместе. Секунды: толчок, полёт, весь путь до коллекции.
+local PUSH, FLY, HOME = 0.2, 0.7, 1.75
 local function updateWild(dt: number, s: Sim.State)
 	local v = wild
 	if not v then
@@ -121,6 +123,7 @@ local function updateWild(dt: number, s: Sim.State)
 	end
 	local w = s.wild
 	local mood: Animator.Mood = "run"
+	local tau: number? = nil -- фаза прыжка к упряжке
 	if w then
 		v.x, v.gap = w.x, w.gap
 		v.ring.Size = UDim2.fromScale(w.meter, 1)
@@ -129,27 +132,47 @@ local function updateWild(dt: number, s: Sim.State)
 		local out = (v.out or 0) + dt
 		v.out = out
 		if v.won then
-			-- Пойман: прыжком к саням.
-			v.gap += (-party.length - v.gap) * (1 - math.exp(-dt * 4))
-			v.x += (s.x - v.x) * (1 - math.exp(-dt * 5))
-			mood = "joy"
+			local from = v.from or { v.gap, v.x, if v.x < s.x then -1 else 1 }
+			v.from = from
+			local air = math.clamp((out - PUSH) / FLY, 0, 1)
+			local half = v.rig.size.X / 2
+			local spot = s.x + from[3] * (half + 13)
+			if math.abs(spot) > Balance.TRACK_HALF - half then
+				spot = s.x - from[3] * (half + 13)
+			end
+			v.gap = from[1] + (-party.length * 0.45 - from[1]) * air
+			v.x = from[2] + (spot - from[2]) * air
+			if out < PUSH then
+				tau = out / PUSH - 1
+			elseif out < PUSH + FLY + Leap.LAND then
+				tau = if air < 1 then air else 1 + (out - PUSH - FLY) / Leap.LAND
+			else
+				mood = "joy"
+			end
 		else
 			v.gap += 190 * dt
 			v.x += math.sign(v.x + 0.01) * 30 * dt
 		end
 		v.board.Enabled = false
-		if out > 1.1 then
+		if out > (if v.won then HOME else 1.1) then
+			if v.won then
+				Fx.burst(v.rig:node("Body"), 30, { color = Color3.fromHex("B8FF3D"), color2 = Color3.fromHex("FFE04A"), size = 3, life = 0.7, speed = 40 })
+			end
 			dropWild()
 			return
 		end
 	end
-	local lift = if v.won then math.sin(math.min(1, (v.out or 0) / 0.9) * math.pi) * 14 else 0
+	local lift = if tau and tau > 0 and tau < 1 then 4 * 13 * tau * (1 - tau) else 0
 	local ahead = s.d + party.length + v.gap
 	local body = Leap.body(v.rig)
 	v.side += (Leap.aside(v.hop, s, ahead, v.x, body) - v.x - v.side) * (1 - math.exp(-dt * 16))
 	local x = v.x + v.side
 	local up = Leap.at(v.hop, s, ahead, x, body)
 	Leap.pose(v.rig.anim, v.hop, up)
+	if tau and lift >= up then
+		local anim: any = v.rig.anim
+		anim.tau, anim.up, anim.vault, anim.floor = tau, lift, false, 0
+	end
 	local at = Path.frame(ahead, x, math.max(lift, up))
 	Animator.step(v.rig, dt, at, mood, s.v)
 	local board = v.rig.model:FindFirstChild("Board") :: BasePart?
