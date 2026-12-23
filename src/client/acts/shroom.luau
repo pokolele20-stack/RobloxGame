@@ -33,7 +33,7 @@ local function bone(e: any, name: string): Vector3
 end
 
 -- Выкатился шаром, а шар кривой: грибы на спине подбрасывают его на каждом обороте. Раскрылся, а голова ещё кружится.
-E.shroom_armadillo = { time = 3.2, hero = { turn = 0.12, high = 0.3, look = 0.4, see = 1.4, side = 0.1 }, shots = {
+E.shroom_armadillo = { time = 3.2, hero = { turn = 0.12, high = 0.3, look = 0.3, see = 1.5, side = 0.1 }, shots = {
 	{ t = 0, turn = 0.1, high = 0.3, look = 0.3, see = 1.05, on = 0.95 },
 	{ t = 0.75, turn = 0.05, high = 0.2, look = 0.34, see = 1.3, on = 0.9 },
 	{ t = 1.5, turn = 0.05, high = 0.12, look = 0.36, see = 1.2, on = 0.9 },
