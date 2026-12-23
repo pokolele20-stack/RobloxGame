@@ -136,6 +136,7 @@ function Ui.button(parent: Instance?, text: string, pos: UDim2, size: UDim2, col
 	end
 	local scale = Ui.scale(b)
 	local last = 0
+	local run: thread? = nil
 	if not opt.quiet then
 		b.MouseEnter:Connect(function()
 			Ui.tween(scale, 0.12, { Scale = 1.03 }, Enum.EasingStyle.Quad)
@@ -147,15 +148,15 @@ function Ui.button(parent: Instance?, text: string, pos: UDim2, size: UDim2, col
 			Ui.tween(scale, 0.06, { Scale = 0.95 }, Enum.EasingStyle.Quad)
 		end)
 	end
-	-- onClick не вызывается чаще 5 раз в секунду.
+	-- onClick не вызывается чаще 5 раз в секунду и пока прошлое нажатие ждёт ответа сервера.
 	b.Activated:Connect(function()
 		Ui.tween(scale, 0.2, { Scale = 1 })
-		if os.clock() - last < 0.2 then
+		if os.clock() - last < 0.2 or run and coroutine.status(run) ~= "dead" then
 			return
 		end
 		last = os.clock()
 		Sound.play("click")
-		onClick()
+		run = task.spawn(onClick)
 	end)
 	return {
 		frame = b, label = label, right = right, scale = scale,
@@ -181,6 +182,7 @@ end
 -- Лист окна на двух верёвках, падает сверху.
 function Ui.sheet(parent: Instance?, pos: UDim2, size: UDim2): ImageLabel
 	local f = Ui.pic(parent, "sheet", pos, size, nil, Vector2.new(0.5, 0.5))
+	f.Active = true -- нажатие по листу не уходит в гнездо, которое стоит за ним
 	for _, x in { 0.156, 0.844 } do
 		Ui.pic(f, "rope", UDim2.new(x, 0, 0, 16), UDim2.fromOffset(12, 480), hex("C9A878"), Vector2.new(0.5, 1)).ZIndex = 0
 	end

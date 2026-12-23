@@ -499,6 +499,9 @@ function Hatch.show(result: any)
 		return
 	end
 	busy = true
+	while not Hud.home() do
+		task.wait(0.2) -- ответ сервера пришёл уже в заезде: сцена подождёт возвращения
+	end
 	-- Остальной интерфейс прячется: он закрыл бы сцену, а сообщение сервера выдало бы зверя раньше времени.
 	local was = Hud.quiet(true)
 	local hidden = {}

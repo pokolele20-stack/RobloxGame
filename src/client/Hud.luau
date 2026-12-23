@@ -25,7 +25,7 @@ local PetIcon = require(script.Parent.PetIcon)
 local Hud = {
 	open = nil :: ((string, boolean?) -> ())?, -- открыть окно по имени, ставит Windows
 	run_ = nil :: (() -> ())?, -- начать заезд, ставит Main
-	giveUp = nil :: (() -> ())?,
+	giveUp = nil :: (() -> ())?, -- закончить заезд в сцене поимки, ставит Main
 	-- Стрелки указателя. Внутри окна это вкладки.
 	SIGNS = {
 		{ id = "m_pets", tabs = { "pets", "nests", "index" } },
@@ -731,7 +731,8 @@ local ERR: { [string]: string } = {
 	SoldOut = "sold_out", NotEnough = "not_enough", EquipFull = "full", BagFull = "bag_full", Restricted = "restricted", Unavailable = "not_sold", AlreadyOwned = "owned", LimitReached = "owned",
 	TooEarly = "too_early", NotComplete = "too_early", Locked = "too_early", AlreadyClaimed = "taken", Empty = "nest_empty", LastPet = "last_pet", Max = "max", NotOwned = "gone", Late = "too_late",
 	TooFast = "busy", Busy = "busy", NotReady = "busy", NetworkError = "no_link",
-	["Pets.Fuse:NotEnough"] = "fuse_why", ["Pets.FuseAll:NotEnough"] = "fuse_why", ["Pets.Feed:NotEnough"] = "none_left", ["Potion.Use:NotEnough"] = "none_left", ["Rebirth:NotEnough"] = "slow",
+	["Codes.Redeem:NotFound"] = "code_bad", ["Codes.Redeem:Invalid"] = "code_bad", ["Codes.Redeem:AlreadyRedeemed"] = "code_used", ["Codes.Redeem:Locked"] = "code_wait",
+	["Run.FreeRevive:Unavailable"] = "taken", ["Pets.Fuse:NotEnough"] = "fuse_why", ["Pets.FuseAll:NotEnough"] = "fuse_why", ["Pets.Feed:NotEnough"] = "none_left", ["Potion.Use:NotEnough"] = "none_left", ["Rebirth:NotEnough"] = "slow",
 }
 function Hud.fail(name: string, code: string)
 	Hud.toast(L.t(ERR[`{name}:{code}`] or ERR[code] or "failed"))
@@ -781,8 +782,12 @@ function Hud.askRevive(s: any): boolean
 		return false
 	end
 	local choice: string? = nil
+	local paying = false -- открыто окно покупки Roblox. Оно могло и не появиться, поэтому обе кнопки работают и дальше.
 	local go = Ui.button(f, L.t("escape"), UDim2.new(0.5, 74, 1, -18), UDim2.fromOffset(330, 80), C.red, function()
 		choice = "go"
+		if paying then
+			Hud.buy("Revive")
+		end
 	end, { anchor = V2(0.5, 1), px = 34, align = LEFT })
 	go.label.Position, go.label.Size = UDim2.fromOffset(26, 0), UDim2.new(1, -52, 1, 0)
 	go.right.Position, go.right.Size = go.label.Position, go.label.Size
@@ -790,8 +795,13 @@ function Hud.askRevive(s: any): boolean
 	if not free then
 		Hud.price("Revive", go.right)
 	end
-	local quit = Ui.button(f, L.t("give_up"), UDim2.new(0.5, -98, 1, -22), UDim2.fromOffset(188, 64), C.timber, function()
-		choice = "quit"
+	Ui.button(f, L.t("give_up"), UDim2.new(0.5, -98, 1, -22), UDim2.fromOffset(188, 64), C.timber, function()
+		if paying and Hud.giveUp then
+			Hud.closeRevive()
+			Hud.giveUp()
+		elseif not choice then
+			choice = "quit"
+		end
 	end, { anchor = V2(1, 1), px = 23 })
 	local back, fill = Ui.bar(f, UDim2.new(0.5, 74, 1, 0), UDim2.fromOffset(330, 7), Ui.CREAM, V2(0.5, 1))
 	back.BackgroundColor3 = Ui.INK
@@ -809,20 +819,29 @@ function Hud.askRevive(s: any): boolean
 		return true
 	end
 	if choice == "go" then
-		quit.frame.Visible = false
 		if free then
-			local r = Net.Request("Run.FreeRevive")
-			if r.ok then
+			-- Нажал «даром»: окно с ценой вместо этого не открывается.
+			if Hud.ask("Run.FreeRevive") then
 				return true
 			end
-		end
-		if Hud.buy("Revive") then
+		elseif Hud.buy("Revive") then
+			paying = true
 			return true
 		end
 		task.wait(1)
 	end
 	Hud.closeRevive()
 	return false
+end
+
+-- Лист итога убирают его кнопки, а ещё открытое окно и новый заезд: игрок может дойти до них пешком.
+local sheet: ImageLabel? = nil
+function Hud.closeResult()
+	if sheet then
+		sheet:Destroy()
+		sheet = nil
+		Hud.quiet(false)
+	end
 end
 
 -- Итог заезда: запись в путевом журнале.
@@ -838,6 +857,7 @@ function Hud.result(result: any, s: any)
 	local far = if intro then s.d else result.distance
 	local W, H = 660, if intro then 420 else 500
 	local f = Ui.sheet(over, UDim2.fromScale(0.5, 0.53), UDim2.fromOffset(W, H))
+	sheet = f
 	local dist = Ui.text(f, L.t("far", L.far(far)), UDim2.fromOffset(44, 34), UDim2.fromOffset(420, 84), 80, { align = LEFT })
 	if result.best or intro then
 		Ui.tag(f, L.t(if intro then "saved" else "record"), UDim2.new(1, -40, 0, 58), 25, C.red, V2(1, 0)).Rotation = 3
@@ -891,28 +911,31 @@ function Hud.result(result: any, s: any)
 		PetIcon.pet(side, result.lost_pet, "normal", UDim2.new(0.5, 0, 0, 100), UDim2.fromOffset(200, 200))
 		Ui.text(side, L.t("lasso_info", L.name(pet)), UDim2.fromOffset(12, 180), UDim2.new(1, -24, 0, 46), 19, { wrap = true })
 		local take = Ui.button(side, L.t("lasso"), UDim2.new(0.5, 0, 1, -12), UDim2.fromOffset(196, 50), C.green, function()
-			if Hud.buy("Lasso") then
-				side.Visible = false
-			end
+			Hud.buy("Lasso")
 		end, { anchor = V2(0.5, 1), px = 23, align = LEFT })
 		Hud.price("Lasso", take.right)
-	end
-	local function close()
-		f:Destroy()
-		Hud.quiet(false)
+		-- Передумал платить: предложение остаётся.
+		local link = MarketplaceService.PromptProductPurchaseFinished:Connect(function(_, id: number, bought: boolean)
+			if bought and id == Products.products.Lasso.id then
+				side.Visible = false
+			end
+		end)
+		f.Destroying:Once(function()
+			link:Disconnect()
+		end)
 	end
 	if intro then
 		Ui.new("Frame", { BackgroundColor3 = C.track, Position = UDim2.fromOffset(44, 190), Size = UDim2.new(1, -88, 0, 2), BorderSizePixel = 0 }, f)
 		Ui.text(f, L.t("intro_end"), UDim2.fromOffset(44, 206), UDim2.new(1, -210, 0, 96), 25, { align = LEFT, wrap = true, top = true })
-		Ui.button(f, L.t("intro_go"), UDim2.new(1, -40, 1, -34), UDim2.fromOffset(300, 78), C.red, close, { anchor = V2(1, 1), px = 34 })
+		Ui.button(f, L.t("intro_go"), UDim2.new(1, -40, 1, -34), UDim2.fromOffset(300, 78), C.red, Hud.closeResult, { anchor = V2(1, 1), px = 34 })
 	else
 		Ui.button(f, L.t("again"), UDim2.new(1, -40, 1, -34), UDim2.fromOffset(300, 82), C.red, function()
-			close()
+			Hud.closeResult()
 			if Hud.run_ then
 				Hud.run_()
 			end
 		end, { anchor = V2(1, 1), px = 38 })
-		Ui.button(f, L.t("camp"), UDim2.new(0, 40, 1, -36), UDim2.fromOffset(170, 66), C.timber, close, { anchor = V2(0, 1), px = 26 })
+		Ui.button(f, L.t("camp"), UDim2.new(0, 40, 1, -36), UDim2.fromOffset(170, 66), C.timber, Hud.closeResult, { anchor = V2(0, 1), px = 26 })
 	end
 	if Env.test then
 		return
@@ -932,6 +955,9 @@ end
 
 function Hud.show(on: boolean)
 	camp.Visible = on
+end
+function Hud.home(): boolean
+	return camp.Visible
 end
 
 return Hud
