@@ -2,7 +2,7 @@
 -- Каждый кусок это своя лента (стоит 1, 2, 3, бежит 1, 2, 3), их разбирает tools/preview/auras.sh. 11…14: по нескольку отдельных кадров, быстро посмотреть.
 local Party, Animator, Aura = mod("Party"), mod("Animator"), mod("Aura")
 local tier, who = ({ "mythic", "apocalyptic", "celestial", "eternal" })[ARG % 10], ({ "snow_markhor", "night_panther", "sun_lion", "frost_mammoth" })[ARG % 10]
-local STILL = ARG >= 10
+local STILL, IDLE, RUN = ARG // 10 == 1, ARG // 10 ~= 3, ARG // 10 ~= 2 -- 21…24: только стоя, 31…34: только бег, всё разом облаку долго
 _G.Soft, _G.Near = true, 190
 setup({ who .. ":normal:9000:" .. tier }, "sled_husky", 9000)
 Camp.build()
@@ -21,7 +21,7 @@ end
 local function fresh() tape, partId, partWas, emId, nextId = {}, {}, {}, {}, 0 end
 -- Сколько секунд сияние живёт до съёмки: чтобы в кадр попало самое заметное место его цикла.
 local START = { { 9, 9, 9 }, { 9, 9, 9 }, { 12.2, 11.4, 9 }, { 9, 13.7, 14.6 } }
-for kind = 1, 3 do
+for kind = 1, if IDLE then 3 else 0 do
 	fresh()
 	Aura.PICK[tier] = kind
 	math.randomseed(7)
@@ -33,8 +33,8 @@ for kind = 1, 3 do
 		for _ = 1, math.floor(sec * FPS + 0.5) do
 			Animator.step(rig, 1 / FPS, at, "idle", 0)
 			World.update(1 / FPS) Camp.update(1 / FPS, true) Aura.update(1 / FPS) Rig.flush() FxRec.update(1 / FPS)
-			cam.CFrame = CFrame.lookAt(at.Position + Vector3.new(0, h * 1.1, span * 3.05), at.Position + Vector3.new(0, h * 0.86, 0))
-			cam.FieldOfView = 46
+			cam.CFrame = CFrame.lookAt(at.Position + Vector3.new(0, h * 1.1, span * 3.05), at.Position + Vector3.new(0, h * 0.93, 0))
+			cam.FieldOfView = 39
 			if record then snap() end
 		end
 	end
@@ -47,7 +47,7 @@ for kind = 1, 3 do
 end
 local make = Party.new
 Party.new = function(...) party = make(...) return party end
-for kind = 1, 3 do
+for kind = 1, if RUN then 3 else 0 do
 	fresh()
 	Aura.PICK[tier] = kind
 	math.randomseed(3)
@@ -60,7 +60,7 @@ for kind = 1, 3 do
 			press = { steer = math.sin(s.t * 1.6) * 0.5 - s.x * 0.02 }
 			for _, a in Aura.list do local e = a.back * cam.CFrame.Position a.view = math.atan2(e.X, e.Z) end -- камера съёмки, а не игры
 			frame(1 / FPS)
-			look(8, 25, 12, 14, 1, 7.5, 50)
+			look(8, 25, 12, 14, 1, 7.5, 43)
 			if record then snap() end
 		end
 	end

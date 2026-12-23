@@ -79,7 +79,13 @@ local function spot(a: Aura, p: { any }): Vector3
 end
 -- Место на земле в мире.
 local function floor(a: Aura, x: number, z: number, yaw: number): CFrame
-	return a.ground * CF(x * a.s, 0, z * a.s) * ANG(0, yaw, 0)
+	local deck = a.rig.deck
+	return a.ground * CF(x * a.s, if deck and abs(x) * a.s > deck.half then -deck.high else 0, z * a.s) * ANG(0, yaw, 0)
+end
+-- Зверь на дорожке: что растёт из земли, отодвигается за её борт, на пол площадки.
+local function aside(a: Aura, x: number): number
+	local deck = a.rig.deck
+	return if deck then math.sign(x) * max(abs(x), deck.half / a.s + 1.6) else x
 end
 
 local function dust(a: Aura, at: number?, d: any): ParticleEmitter
@@ -221,9 +227,10 @@ local function gems(a: Aura)
 					if go > 0.3 then
 						x, z = (if i % 2 == 0 then 1 else -1) * (a.w + 1.3 + r:NextNumber()), a.l * 0.3 - a.speed * 0.2 / a.s -- пробивается впереди, на виду оказывается уже рядом
 					end
+					x = aside(a, x)
 					g.lean = V3(x, 0, z).Unit * r:NextNumber(0.2, 0.42)
-					g.at = floor(a, x + r:NextNumber(-0.4, 0.4), z + r:NextNumber(-0.4, 0.4), 0)
-					g.spin, g.deep = r:NextNumber(0, 6), 6.6
+					g.at = floor(a, x + math.sign(x) * r:NextNumber(0, 0.6), z + r:NextNumber(-0.4, 0.4), 0)
+					g.spin, g.deep, g.sunk = r:NextNumber(0, 6), 6.6, if go > 0.3 then 2.4 else 0 -- на трассе только верхушки: высокие друзы спутаешь с препятствием
 					g.left = if go > 0.3 then 0.15 else 0.42
 					for _ = 1, 2 do
 						local b = a.x.bit[a.x.next]
@@ -247,7 +254,7 @@ local function gems(a: Aura)
 				local down = if g.mode == 1 then 1 - pop(u) elseif g.mode == 3 then ease(u) ^ 1.6 else 0
 				-- Стоящий чуть звенит, когда рядом вырос сосед.
 				local ring = if g.mode == 2 then 0.05 * exp(-u * g.all * 5) * sin(u * g.all * 40) else 0
-				pin(a, 1, g.name, g.at * CF(0, -down * g.deep * a.s, 0) * grow(Vector3.zero, UP + g.lean) * ANG(ring, g.spin, ring))
+				pin(a, 1, g.name, g.at * CF(0, -(down * g.deep + g.sunk) * a.s, 0) * grow(Vector3.zero, UP + g.lean) * ANG(ring, g.spin, ring))
 			end
 		end
 		for i, b in a.x.bit do
@@ -396,7 +403,7 @@ local function lava(a: Aura)
 			local j = a.x.jet[a.x.spurt]
 			a.x.spurt = a.x.spurt % 10 + 1
 			local q, r = a.rnd:NextNumber(0, 6.28), a.rnd:NextNumber(0.9, 2.1)
-			j.at, j.age, j.life = at * CF(cos(q) * r * a.s, 0, sin(q) * r * a.s), -a.rnd:NextNumber(0, 0.12), a.rnd:NextNumber(0.7, 1.15)
+			j.m, j.off, j.age, j.life = m, CF(cos(q) * r * a.s, 0, sin(q) * r * a.s), -a.rnd:NextNumber(0, 0.12), a.rnd:NextNumber(0.7, 1.15)
 		end
 	end
 	local feet = {}
@@ -420,14 +427,18 @@ local function lava(a: Aura)
 		if x.left <= 0 then
 			x.leg = x.leg % #feet + 1
 			local f = feet[x.leg]
-			local run = go > 0.3
-			x.left = if run then 0.1 else 0.8
+			local deck = a.rig.deck
+			local run = go > 0.3 or deck ~= nil
+			x.left = if deck then 0.24 elseif run then 0.1 else 0.8
 			if a.up < 0.5 then
-				stamp(floor(a, f[1] + math.sign(f[1]) * (if run then 1.1 else 1.7), f[2] + math.sign(f[2]) * (if run then 0.4 else 1) - (if run then a.speed * 0.05 / a.s else 0), a.rnd:NextNumber(0, 6.28)), if run then 0.8 else 3.4)
+				stamp(floor(a, f[1] + math.sign(f[1]) * (if deck then 0 elseif run then 1.1 else 1.7), f[2] + math.sign(f[2]) * (if run then 0.4 else 1) - (if run then a.speed * 0.05 / a.s else 0), a.rnd:NextNumber(0, 6.28)), if deck then min(1, (deck.tail + f[2] * a.s) / max(a.speed, 8) - 0.1) elseif run then 0.8 else 3.4)
 			end
 		end
 		for _, m in x.mark do
 			m.age += dt
+			if a.rig.deck and m.at then -- полотно уносит разлом назад
+				m.at += a.ground.LookVector * (-a.speed * dt)
+			end
 			if not m.at or m.age > m.life then
 				for _, n in { m.c, m.g, m.h } do
 					turn(a, 1, n, AWAY)
@@ -447,12 +458,12 @@ local function lava(a: Aura)
 		for i, j in x.jet do
 			j.age += dt
 			local u = j.age / j.life
-			if not j.at or u < 0 or u > 1 then
+			if not j.m or u < 0 or u > 1 or j.m.age > j.m.life then
 				turn(a, 1, j.a, AWAY)
 				continue
 			end
 			local high = if u < 0.25 then pop(u / 0.25) else 1 - ease((u - 0.25) / 0.75)
-			pin(a, 1, j.a, j.at * CF(0, (high - 1) * 4.2 * a.s, 0) * ANG(0.5 * go + 0.12 * sin(a.t * 13 + i), i, 0.16 * sin(a.t * 11 + i)))
+			pin(a, 1, j.a, j.m.at * j.off * CF(0, (high - 1) * 4.2 * a.s, 0) * ANG(0.5 * go + 0.12 * sin(a.t * 13 + i), i, 0.16 * sin(a.t * 11 + i)))
 			turn(a, 1, j.b, ANG(0, 0, 0.45 * sin(a.t * 13 + i * 2 - 1)))
 		end
 	end
@@ -485,6 +496,7 @@ local function meteors(a: Aura)
 					if go > 0.3 then
 						m.x, m.z = (if i % 2 == 0 then 1 else -1) * (a.w + 1.8 + r:NextNumber()), a.l * r:NextNumber(-0.4, 0.3)
 					end
+					m.x = aside(a, m.x)
 					m.from = V3(math.sign(m.x) * r:NextNumber(0.25, 0.5), 1, r:NextNumber(0.35, 0.6)).Unit
 					m.left = if go > 0.3 then 0.45 else 0.75
 				elseif m.mode == 2 then
@@ -986,8 +998,10 @@ function Aura.update(dt: number)
 		local up = rig.anim.up or 0
 		local ground = at * CF(0, -up, 0)
 		local gap = ground.Position - eye.Position
+		-- Зверя убрали из вида или спрятали, пока он закрывает игрока: сияние прячется с ним.
+		local hidden = rig.root and (rig.root.Position - at.Position).Magnitude > rig.height * 4 or rig.skin.LocalTransparencyModifier > 0.5
 		local far = gap.Magnitude
-		local seen = far < GONE and (far < rig.height * 3 or gap:Dot(eye.LookVector) > -rig.height)
+		local seen = not hidden and far < GONE and (far < rig.height * 3 or gap:Dot(eye.LookVector) > -rig.height)
 		-- Скорость и поворот по тому, как зверь на деле сдвинулся. Прыжок через полмира это не бег.
 		local was = a.ground.Position
 		local moved = (ground.Position - was).Magnitude
