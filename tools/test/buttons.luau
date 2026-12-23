@@ -658,6 +658,14 @@ local function words(o)
 		elseif (t == o or t.Parent.Name ~= "Title") and (t:IsA("TextLabel") or t:IsA("TextButton")) and t.Text ~= "" then
 			table.insert(out, t.Text)
 		end
+		-- Крупное название набрано отдельными буквами.
+		local line = ""
+		for _, letter in t:GetChildren() do
+			line ..= if letter:IsA("TextLabel") and utf8.len(letter.Text) == 1 then letter.Text else ""
+		end
+		if line ~= "" then
+			table.insert(out, line)
+		end
 	end
 	return table.concat(out, " / ")
 end
