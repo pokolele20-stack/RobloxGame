@@ -66,9 +66,9 @@ function CFrame.fromAxisAngle(v, a) return axis(v, a) end
 function CFrame.fromEulerAnglesYXZ(x, y, z) return axis(V.new(0, 1, 0), y) * axis(V.new(1, 0, 0), x) * axis(V.new(0, 0, 1), z) end
 CFrame.fromOrientation = CFrame.fromEulerAnglesYXZ
 function CFrame.Angles(x, y, z) return axis(V.new(1, 0, 0), x) * axis(V.new(0, 1, 0), y) * axis(V.new(0, 0, 1), z) end
-function CFrame.lookAt(a, b)
+function CFrame.lookAt(a, b, up)
 	local z = (a - b).Unit
-	local x = V.new(0, 1, 0):Cross(z).Unit
+	local x = (up or V.new(0, 1, 0)):Cross(z).Unit
 	local y = z:Cross(x)
 	return cf(a, { x.X, y.X, z.X, x.Y, y.Y, z.Y, x.Z, y.Z, z.Z })
 end

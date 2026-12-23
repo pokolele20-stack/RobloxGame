@@ -94,7 +94,7 @@ petal('FrilA', (0, -.2, C + 1.75), 90, 4.6, 1.75, False); petal('FrilBL', (1.45,
 def heap(bn, o, r, n, h):      # кольцо осыпи: снаружи полого, гребень рваный, внутри воронка
     ring = lambda k, z, lump, t=0: [A(*o) + A(r * k * q * math.sin(a), -r * k * q * math.cos(a), z * h * (1 + lump * math.sin(5 * a + t) + lump * .5 * math.sin(3 * a))) for a in np.linspace(0, 2 * math.pi, n, endpoint=False) for q in [1 + .07 * math.sin(3 * a + t) + .05 * math.sin(7 * a)]]
     m.loft([ring(1.62, -.35, 0), ring(1.38, .22, .2), ring(1.12, .85, .2, 2), ring(.92, 1.0, .22, 4), ring(.7, .55, .1), ring(.52, -.5, 0)], ['SandD', 'Sand', 'Sand', 'Sand', 'SandD'], [one(bn)] * 6, 'round_sand', mirror=False)
-    for i in range(7): a = i * 2 * math.pi / 7 + .4; k = 1.2 + .22 * (i % 3); m.rock([(.34 * math.cos(t) * (1 + .2 * (q % 2)), .3 * math.sin(t)) for q, t in enumerate(np.arange(5) * 2 * math.pi / 5)], .5, A(*o) + A(r * k * math.sin(a), -r * k * math.cos(a), .25 * h), (10 * i, 8, 40 * i), bn, 'lumps', ('SandD', 'Sand', 'Sand'), k=.7 + .35 * (i % 2), mirror=False)
-heap('HoleA', (0, 6, 0), 2.75, 14, 1.15); heap('HoleB', (0, 24, 0), 2.75, 14, 1.0)
+    for i in range(6): a = i * 2 * math.pi / 6 + .4; k = 1.2 + .22 * (i % 3); m.rock([(.34 * math.cos(t) * (1 + .2 * (q % 2)), .3 * math.sin(t)) for q, t in enumerate(np.arange(5) * 2 * math.pi / 5)], .5, A(*o) + A(r * k * math.sin(a), -r * k * math.cos(a), .25 * h), (10 * i, 8, 40 * i), bn, 'lumps', ('SandD', 'Sand', 'Sand'), k=.7 + .35 * (i % 2), mirror=False)
+heap('HoleA', (0, 6, 0), 2.75, 13, 1.15); heap('HoleB', (0, 24, 0), 2.75, 13, 1.0)
 print('ТРЕУГОЛЬНИКОВ', len(m.t), 'КОСТЕЙ', len(m.bones))
 if __name__ == '__main__': shots(m, face=(A(0, -4, C + .6), 4.6))

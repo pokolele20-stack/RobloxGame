@@ -855,6 +855,90 @@
 ],
 "id": 84097099414917
 },
+"giant_octopus:normal": {
+"colors": [
+"8EDB2F",
+"55AB22",
+"D6F76E",
+"FFDF3D",
+"FF9A2E",
+"F0702A",
+"FFFFFF",
+"FF8AA8",
+"C81E62",
+"F5528F",
+"FFF3D8",
+"FFFDF6",
+"F2477F",
+"34123A",
+"8C1C52",
+"FFFFFF"
+],
+"id": 108634162847437
+},
+"giant_octopus:ice": {
+"colors": [
+"A4DDEA",
+"7FC8DB",
+"C9F0F6",
+"C3EDF5",
+"A0DBE8",
+"89CEDF",
+"E5FCFF",
+"A3DDEA",
+"60B1CB",
+"85CBDD",
+"DCF8FC",
+"E4FBFE",
+"7EC7DA",
+"3A8DAD",
+"52A5C1",
+"E5FCFF"
+],
+"id": 85352053736017
+},
+"giant_octopus:gold": {
+"colors": [
+"ECB83B",
+"DE9D20",
+"F7D364",
+"F6CE5C",
+"EAB638",
+"E2A426",
+"FFE68C",
+"ECB83B",
+"CF8512",
+"E0A123",
+"FCDF7D",
+"FFE589",
+"DD9C1F",
+"B26209",
+"C6790D",
+"FFE68C"
+],
+"id": 108983915318874
+},
+"giant_octopus:rainbow": {
+"colors": [
+"EF7EC2",
+"E46884",
+"F9A495",
+"F7C791",
+"EEE37C",
+"C6E76E",
+"C5FFA6",
+"7EEF81",
+"54D788",
+"6BE6CA",
+"A0EFFD",
+"A5CFFF",
+"6773E3",
+"5E39BF",
+"A14AD0",
+"FFA6FD"
+],
+"id": 89257473138312
+},
 "prism_mantis:normal": {
 "colors": [
 "27B86A",
@@ -2123,6 +2207,90 @@
 ],
 "id": 113927237465586
 },
+"giant_worm:normal": {
+"colors": [
+"8A4FB0",
+"5B2F86",
+"FFC58A",
+"F08E5E",
+"FFB52E",
+"2FD3C4",
+"138C9A",
+"FF7F8F",
+"FFFFFF",
+"FFCF3A",
+"26123A",
+"7A1F4C",
+"FFF6DA",
+"FFDF9C",
+"E8AB58",
+"FFFFFF"
+],
+"id": 81079338884403
+},
+"giant_worm:ice": {
+"colors": [
+"6EBCD2",
+"53A6C2",
+"BDEAF3",
+"9BD9E6",
+"ADE2ED",
+"96D6E5",
+"6DBBD1",
+"9CD9E7",
+"E5FCFF",
+"BBE9F2",
+"378AAA",
+"4FA2BF",
+"DDF9FD",
+"CCF1F7",
+"A6DFEB",
+"E5FCFF"
+],
+"id": 81710548476774
+},
+"giant_worm:gold": {
+"colors": [
+"D69017",
+"C77A0E",
+"F4CA55",
+"E9B233",
+"EFBF44",
+"E7AF30",
+"D58F16",
+"E9B334",
+"FFE68C",
+"F3C953",
+"AF5F09",
+"C4760D",
+"FDE080",
+"F8D467",
+"EDBA3D",
+"FFE68C"
+],
+"id": 132100775261459
+},
+"giant_worm:rainbow": {
+"colors": [
+"DD5DAA",
+"D14B69",
+"F69D8E",
+"EDB679",
+"F2E784",
+"CBEC76",
+"89DD5C",
+"79ED7C",
+"A6FFC9",
+"8CF5DE",
+"37A8BC",
+"4888CE",
+"A1AAFD",
+"B296F9",
+"C980F0",
+"FFA6FD"
+],
+"id": 79725520520981
+},
 "crystal_dimetrodon:normal": {
 "colors": [
 "1F9C70",
@@ -2258,6 +2426,90 @@
 "D391F7"
 ],
 "id": 100323584721649
+},
+"giant_hippo:normal": {
+"colors": [
+"B9527E",
+"8A3566",
+"FFB494",
+"E98AA0",
+"4A2F45",
+"2E1C30",
+"7B5468",
+"FFFAF0",
+"FFB52A",
+"260F22",
+"8E1740",
+"FF7D86",
+"FFF3CF",
+"FFFFFF",
+"FF8A1E",
+"FFD23E"
+],
+"id": 117242293230066
+},
+"giant_hippo:ice": {
+"colors": [
+"76C1D6",
+"5DAFC9",
+"B6E7F0",
+"9DDAE7",
+"4B9FBC",
+"3C8FAF",
+"67B7CF",
+"E1FAFE",
+"ADE2ED",
+"3486A7",
+"4FA2BF",
+"9AD8E6",
+"DBF8FC",
+"E5FCFF",
+"97D6E5",
+"BDEAF2"
+],
+"id": 77708206703562
+},
+"giant_hippo:gold": {
+"colors": [
+"DA961B",
+"CD8211",
+"F2C54D",
+"E9B435",
+"C1730C",
+"B4640A",
+"D28B14",
+"FEE386",
+"EFBF44",
+"AC5B09",
+"C4760D",
+"E8B133",
+"FCDF7C",
+"FFE68C",
+"E7AF30",
+"F4CA55"
+],
+"id": 93535752076034
+},
+"giant_hippo:rainbow": {
+"colors": [
+"E062AE",
+"D6526F",
+"F49989",
+"EEB77A",
+"CCBE45",
+"9CC03B",
+"86DA58",
+"A3FEA6",
+"84F2B0",
+"35B99B",
+"48BACE",
+"78B0ED",
+"9FA9FD",
+"BEA6FF",
+"C377EC",
+"F68DF3"
+],
+"id": 113867886004038
 },
 "candy_hippocampus:normal": {
 "colors": [
