@@ -345,7 +345,11 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	local h = rig.height
 	local heavy = clamp(h / 8, 0.7, 2)
 	local float = gaitName == "fly" or gaitName == "bird"
-	local fast = mood == "run" or mood == "panic" or mood == "trip"
+	-- Рёв и хватка на бегу: ноги бегут дальше, верх тела рычит и бьёт лапой. a.side: с какой стороны добыча.
+	local cry = mood == "roar" or mood == "grab"
+	local fast = mood == "run" or mood == "panic" or mood == "trip" or (cry and speed > 8)
+	a.since = if a.mood == mood then (a.since or 0) + dt else 0
+	local swipe = { L = 0, R = 0 } -- насколько вскинута рука: 1 над головой
 
 	-- Движение корня: поворот, ускорения. От них живут пружины и крен.
 	local pos, look = at.Position, at.LookVector
@@ -509,6 +513,23 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			for _, f in foot do
 				f[2] *= 0.7
 			end
+		elseif cry then
+			local c = (a.since / (1.5 * heavy ^ 0.3)) % 1
+			local up, hit = ease(c / 0.42), ease((c - 0.5) / 0.12)
+			o.jaw = -0.5 - 0.42 * up * (1 - 0.5 * hit)
+			o.neck += 0.2 * up - 0.34 * hit * (1 - c)
+			o.head += 0.2 * up - 0.12 * hit + 0.03 * sin(t * 60) * up
+			o.look += (a.side or 0) * 0.35
+			o.slide -= 0.07 * hit * (1 - ease((c - 0.7) / 0.3))
+			if mood == "grab" then
+				local left = if a.side then a.side > 0 else a.since // (1.5 * heavy ^ 0.3) % 2 < 1
+				swipe[if left then "L" else "R"] = up * (1 - hit)
+				o.chestY += (if left then -1 else 1) * (0.22 * up * (1 - hit) - 0.3 * hit * (1 - ease((c - 0.65) / 0.3)))
+				if hit > 0.5 and not a.slam and type(a.onStep) == "function" then
+					(a.onStep :: any)((at * CFrame.new((if left then -0.3 else 0.3) * h, 0.2, -0.5 * h)).Position, heavy * 1.5)
+				end
+				a.slam = hit > 0.5
+			end
 		end
 	elseif mood == "air" then
 		-- Прыжок: вытянулся на взлёте, нос вниз на спуске, лапы готовятся встать.
@@ -540,16 +561,33 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		for _, l in legs do
 			foot[l.name] = { (if l.front then 0.35 else 0.2) * up, (if l.front then -0.12 else 0.1) * up, -0.5 * up }
 		end
-	elseif mood == "roar" or mood == "grab" then
-		GESTURE.roar.run(o, 0.25 + 0.3 * (0.5 + 0.5 * sin(t * 1.9 + seed)), foot, 1)
+	elseif cry then
+		-- Рёв на месте идёт кругами: вдох, рёв, удар. Обезьянье тело встаёт на дыбы с поднятыми кулаками и бьёт в землю.
+		local u = (a.since / (2.5 * heavy ^ 0.3)) % 1
+		GESTURE.roar.run(o, u, foot, 1)
+		if gaitName == "ape" or gaitName == "biped" then
+			local up = ease((u - 0.12) / 0.2) * (1 - ease((u - 0.74) / 0.09))
+			swipe.L, swipe.R = up, up
+			o.pitch += 0.3 * up
+			o.lift += 0.05 * up
+			o.chest += 0.12 * up
+			if u > 0.8 and not a.slam and type(a.onStep) == "function" then
+				for dir = -1, 1, 2 do
+					(a.onStep :: any)((at * CFrame.new(dir * 0.3 * h, 0.2, -0.42 * h)).Position, heavy * 1.6)
+				end
+			end
+			a.slam = u > 0.8
+		end
 	elseif mood == "sleep" then
 		if not float and gaitName ~= "slither" and #legs > 0 then
 			o.lift = -0.62 * legs[1].len / h
 		end
 		o.lift += 0.012 * breath
 		o.chest = 0.025 * breath
-		o.neck, o.head, o.look, o.ears, o.tail = -0.5 + 0.03 * breath, -0.12, 0.3, -0.3, 0.15
-		o.blink = true
+		-- a.awake: от 0 до 1, проснулся и поднял морду, но ещё лежит.
+		local woke = a.awake or 0
+		o.neck, o.head, o.look, o.ears, o.tail = -0.5 + 0.03 * breath + 0.42 * woke, -0.12 + 0.2 * woke, 0.3 * (1 - woke), -0.3 * (1 - woke), 0.15
+		o.blink = woke < 0.05
 	else
 		-- Покой: дыхание, перенос веса с лапы на лапу, жесты.
 		local weight = sin(t * 0.55 + seed) + 0.35 * sin(t * 0.23 + seed * 3)
@@ -610,7 +648,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		a.mood, a.fade, a.fresh = mood, 1, true
 		a.want, a.next = nil, t + 0.8 + math.random() * 2
 	end
-	a.fade *= exp(-dt * 9)
+	a.fade *= exp(-dt * (a.ease or 9)) -- a.ease: медленный переход для сцен
 
 	-- Отскок корпуса: пружина в долях роста.
 	local bw = 17 / heavy ^ 0.5
@@ -833,6 +871,15 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		if l.bones[3] ~= "" then
 			local bx = select(1, base:ToOrientation())
 			pose[l.bones[3]] = { clamp(lean - a1 - a2 - (bx + body[2]) * (if l.down then grip else 0), -1.6, 1.6), 0, -out }
+		end
+	end
+	for key, want in swipe do
+		local now = (a[key] or 0) + (want - (a[key] or 0)) * (1 - exp(-dt * 20))
+		a[key] = now
+		local one, two = pose["Arm" .. key .. "1"], pose["Arm" .. key .. "2"]
+		if now > 0.004 and one and two then
+			pose["Arm" .. key .. "1"] = { one[1] + 1.75 * now, one[2] or 0, (one[3] or 0) + (if key == "L" then -0.18 else 0.18) * now }
+			pose["Arm" .. key .. "2"] = { two[1] + 0.55 * now, two[2] or 0, two[3] or 0 }
 		end
 	end
 	a.fresh = false

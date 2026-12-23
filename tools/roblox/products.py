@@ -3,6 +3,7 @@
 import json, os, pathlib, re, subprocess, sys, time
 p = pathlib.Path(__file__).resolve().parents[2] / 'src/shared/Products.luau'
 U = os.environ['RBX_UNIVERSE']
+icons = p.parents[2] / 'out/promo/items'      # картинки рисует tools/promo/items.py
 URL = {'passes': (f'https://apis.roblox.com/game-passes/v1/universes/{U}/game-passes', 'gamePassId'),
        'products': (f'https://apis.roblox.com/developer-products/v2/universes/{U}/developer-products', 'productId')}
 group = None
@@ -15,7 +16,7 @@ for n, line in enumerate(lines):
     url, field = URL[group]
     key, price, name, about = m.groups()
     r = subprocess.run(['curl', '-s', '-X', 'POST', '-H', '@-', '--form-string', f'name={name}', '--form-string', f'description={about}',
-                        '--form-string', f'price={price}', '--form-string', 'isForSale=true', url],
+                        '--form-string', f'price={price}', '--form-string', 'isForSale=true', '-F', f'imageFile=@{icons / key}.png;type=image/png', url],
                        input=f"x-api-key: {os.environ['RBX_KEY']}\n", capture_output=True, text=True).stdout
     try: new = json.loads(r).get(field) or json.loads(r).get('id')
     except ValueError: new = None

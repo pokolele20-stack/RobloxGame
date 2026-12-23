@@ -2,10 +2,12 @@
 # Кадры игры без Studio: клиент исполняется в облаке Roblox, выгрузка рисуется в Chromium.
 # RBX_KEY_FILE=... WEB=<папка с node_modules three и шрифтами> bash tools/preview/shoot.sh run|camp ...
 # worlds:3,4 передаёт сцене список миров.
-# Код берётся из опубликованного места: сначала tools/roblox/publish.sh.
+# Код берётся из рабочей папки: сначала сохраняется черновая версия места, игроки её не видят.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 mkdir -p out/preview
+bash tools/roblox/publish.sh draft | tail -2
+export RBX_VERSION=$(cat out/draft)
 for a in "$@"; do (
   s=${a%%:*} s=$s$(tr -dc 0-9 <<< "${a#"$s"}")
   python3 -I - "$s" "$a" <<'PY'

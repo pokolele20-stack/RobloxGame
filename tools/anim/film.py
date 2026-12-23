@@ -1,12 +1,13 @@
 """Видео анимаций зверей без Studio: код игры (src/client/Beast.luau) исполняется здесь же, кадры рисует Chromium.
 Запуск: WEB=<папка с node_modules/three> python3 tools/anim/film.py <сцена> id [id ...]   -> out/anim/<id>_<сцена>.mp4 и .jpg (раскадровка)
-Сцены: show (покой с жестами, бег, поворот, прыжок, приземление, радость), run (бег крупно), idle (12 секунд покоя).
+Сцены: show (покой с жестами, бег, поворот, прыжок, приземление, радость), run (бег крупно), wake (сон, пробуждение, рёв, погоня), idle (12 секунд покоя).
 Сцена check ничего не рисует, а считает по той же сцене show, на сколько процентов роста сетка уходит в землю в каждом состоянии; без id проверяет всех зверей."""
 import sys, json, pathlib, subprocess, os
 root = pathlib.Path(__file__).resolve().parents[2]; scene, ids = sys.argv[1], sys.argv[2:] or sorted(f.name.split('.')[0] for f in (root / 'out/models').glob('*.skin.json') if not f.name.startswith('kit_')); out = root / 'out/anim'; out.mkdir(parents=True, exist_ok=True)
 def lua(v): return '{' + ','.join((f'["{k}"]=' + lua(x)) for k, x in v.items()) + '}' if isinstance(v, dict) else '{' + ','.join(map(lua, v)) + '}' if isinstance(v, list) else json.dumps(v)
 TIMELINE = {  # настроение, секунд, жест
  'show': [('idle', 2.4, 'roar'), ('run', 3.2, ''), ('air', .7, ''), ('run', 1.0, ''), ('idle', 2.6, 'stretch'), ('joy', 2.0, '')],
+ 'wake': [('sleep', 1.2, ''), ('sleep', 1.4, 'awake'), ('roar', 5.6, 'slow'), ('grab', 3.6, 'go')], # пробуждение хранителя, рёв на месте, погоня с ударами лапой
  'run': [('idle', .3, ''), ('run', 2.7, '')], 'idle': [('idle', 12, '')]}[scene.replace('check', 'show')]
 def sink(i, d, order, rows):
     import numpy as np
@@ -32,12 +33,14 @@ for _, part in LINE do
 	if mood == "air" then vy = 26 end
 	while T < was + len do
 		local dt = 1 / 60
-		local speed = if mood == "run" or mood == "air" then 60 else 0
+		local speed = if mood == "run" or mood == "air" or part[3] == "go" then 60 else 0
+		if part[3] == "awake" then rig.anim.awake = math.min(1, (T - was) * 1.5) end
+		rig.anim.ease = if part[3] == "slow" and T - was < 1.6 then 2.4 else nil
 		-- На беге змейка: две дуги, чтобы видеть работу хвоста и крен.
 		local turn = if mood == "run" and len > 2 and T - was > 1 then 1.6 * math.sin((T - was - 1) * 2.6) else 0
 		yaw += turn * dt
 		if mood == "air" then vy -= 74 * dt y = math.max(0, y + vy * dt) else y = 0 end
-		if part[3] ~= "" and rig.anim.next and not rig.anim.want and T - was < 0.6 then rig.anim.want, rig.anim.next, rig.anim.dir = part[3], T * 0 + rig.anim.t, 1 end
+		if part[3] ~= "" and mood == "idle" and rig.anim.next and not rig.anim.want and T - was < 0.6 then rig.anim.want, rig.anim.next, rig.anim.dir = part[3], T * 0 + rig.anim.t, 1 end
 		local at = CFrame.new(0, y, 0) * CFrame.Angles(0, yaw, 0)
 		Beast.step(rig, dt, at, mood, speed)
 		T += dt
