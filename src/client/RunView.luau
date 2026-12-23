@@ -173,6 +173,7 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	Guard.side = -1
 	camPos, camLook = nil, nil
 	phase = "start"
+	Controls.read() -- нажатое в лагере в заезд не переходит
 	RunView.active = true
 	seat(true)
 	World.zone(1)
@@ -464,7 +465,7 @@ function RunView.update(dt: number)
 	end
 	local mood: Animator.Mood = "run"
 	if phase == "start" then
-		mood = if clock < 0.9 then "idle" else "panic"
+		mood = if clock < 0.9 and not s.intro then "idle" else "panic"
 		if clock > TURN + BACK then
 			phase = "ride"
 			Hud.pop(L.t("run"))

@@ -470,8 +470,6 @@ local function stage()
 	folder.Name = "Film"
 	folder.Parent = Rig.root
 	props = folder
-	-- Пол лагеря кончается перед стартом, без заезда там щель.
-	Make.part(V3(400, 8, 18), CFrame.new(0, -4.04, -182), Color3.new(0.82, 0.885, 0.945), folder)
 	-- Тёплое пятно света под яйцом: видно, за чем он пришёл.
 	local glow = Make.part(V3(0.12, 9, 9), LAIR * CFrame.new(NEST) * A(0, 0, pi / 2), Color3.fromHex("FFE3A0"), folder, nil, Enum.PartType.Cylinder)
 	glow.Transparency, glow.CastShadow = 0.35, false
@@ -511,8 +509,7 @@ local function stage()
 end
 
 local function clean()
-	Film.active = false;
-	(Camp :: any).yetiHidden = false
+	Film.active, Camp.film = false, false
 	for _, rig in { yeti, egg } do
 		(rig :: any):destroy()
 	end
@@ -532,8 +529,8 @@ end
 -- request: запрос на сервер, уходит в начале последнего кадра; done получает ответ, когда фильм убран.
 function Film.play(request: () -> any, done: (any) -> ())
 	ask, go, answer = request, done, nil
-	clock, shot, since, seed = 0, 0, 0, os.clock() % 97;
-	(Camp :: any).yetiHidden = true
+	clock, shot, since, seed = 0, 0, 0, os.clock() % 97
+	Camp.film = true
 	local char = Env.player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	home = if root then root.CFrame else home

@@ -704,6 +704,7 @@ end
 
 local slow = 0
 local arrived = false
+Camp.film = false -- идёт фильм: у него свой йети
 function Camp.update(dt: number, inCamp: boolean)
 	local seen: { [Player]: boolean } = {}
 	local now = Workspace:GetServerTimeNow()
@@ -759,7 +760,8 @@ function Camp.update(dt: number, inCamp: boolean)
 	end
 	Fx.update(dt)
 	local char = Env.player.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	-- На время фильма персонаж спрятан под землёй: ни указателей, ни кругов, ни возврата домой.
+	local root = if Camp.film then nil else char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not inCamp then
 		leaveMill()
 		arrived = false
@@ -791,7 +793,9 @@ function Camp.update(dt: number, inCamp: boolean)
 	if not yeti and Rig.exists("yeti_king") then
 		yeti = Rig.new("yeti_king", Rig.heightFor("yeti_king", 26), nil, "normal", "yeti_king")
 	end
-	if yeti then
+	if yeti and Camp.film then
+		yeti:place(CFrame.new(0, -500, 0))
+	elseif yeti then
 		Animator.step(yeti, dt, YETI, if event then "roar" else "sleep", 0)
 	end
 	for _, spot in podium do
@@ -809,6 +813,12 @@ function Camp.update(dt: number, inCamp: boolean)
 		end
 		for i, site in sites do
 			site.Parent = if busy[i] then nil else folder
+		end
+	end
+	if Camp.film then
+		slow = 0 -- сразу после фильма площадки вернутся
+		for _, site in sites do
+			site.Parent = nil -- лес на площадках растёт там, где едет камера
 		end
 	end
 	-- Станции: шаг в круг открывает окно, второй раз только после выхода. Круг у ворот начинает заезд.

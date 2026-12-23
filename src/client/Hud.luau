@@ -712,8 +712,9 @@ function Hud.price(key: string, label: TextLabel)
 		end)
 		if ok and info and info.PriceInRobux then
 			prices[key] = utf8.char(0xE002) .. tostring(info.PriceInRobux)
-			label.Text = prices[key]
 		end
+		-- Roblox не ответил: на кнопке стоит обычная цена, точную всё равно покажет окно покупки.
+		label.Text = prices[key] or utf8.char(0xE002) .. tostring(def.price)
 	end)
 end
 
