@@ -75,16 +75,16 @@ def draw(fr):
         q = b.split(','); p, e = pr([[float(g) for g in q[1:4]]]); w = float(q[4]) * 1.6 * foc / max(e[0], 1); dr.ellipse((p[0][0] - w, p[0][1] - w, p[0][0] + w, p[0][1] + w), fill=(*(int(q[5][i:i + 2], 16) for i in (0, 2, 4)), 110))
     g = fr[1].split(); dr.text((6, 4), f't {float(g[0]):+.2f} {g[1]} {float(g[2]):.2f}' if g[1] != 'main' else f't {float(g[0]):+.2f}', fill='#123', font=ImageFont.load_default(14)); return im
 # ---------- отчёт ----------
-was = None; rep = []; low = []; close = 1e9
+was = None; rep = []; low = []; close = 1e9; when = 0
 for i, fr in enumerate(frames):
-    v = skin(fr); g = fr[1].split(); t, d, x = float(g[0]), float(g[3]), float(g[4]); b = v[~apart]; gap = (b[:, 1] - floor(b[:, 0])); low.append((t, g[1], bn[B[~apart][gap.argmin(), 0]], gap.min(), np.sort(gap)[len(gap) // 50])); near = b[(np.abs(-b[:, 2] - d - 12) < 24) & (b[:, 1] < 12)]
-    if len(near): close = min(close, (near[:, 0] - x).min())
+    v = skin(fr); g = fr[1].split(); t, d, x = float(g[0]), float(g[3]), float(g[4]); b = v[~apart]; gap = (b[:, 1] - floor(b[:, 0])); low.append((t, g[1], bn[B[~apart][gap.argmin(), 0]], gap.min(), np.sort(gap)[len(gap) // 50])); near = b[(np.abs(-b[:, 2] - d - 12) < 24) & (b[:, 1] < 12) & (gap > .5)]
+    if len(near) and np.abs(near[:, 0] - x).min() < close: close, when = np.abs(near[:, 0] - x).min(), t
     c = b.mean(0)
     if was is not None and len(was) > 1:
         j = np.linalg.norm(c - 2 * was[-1] + was[-2]) * 60
         if j > 130 and abs(t) > .1: rep.append(f'рывок тела {j:.0f} studs/с на t {t:.2f} {g[1]} {g[2]}')
     was = [*(was or []), c][-2:]
-print('низ тела против земли (мин и нижние 2 % точек):'); print(' | '.join(f'{q[0]:+.1f}{"" if q[1] == "main" else q[1][0]}:{q[3]:.1f} {q[2]}/{q[4]:.1f}' for q in low[::15])); print('ближе всего к упряжке по ширине', round(close, 1)); print('\n'.join(rep[:12]))
+print('низ тела против земли (мин и нижние 2 % точек):'); print(' | '.join(f'{q[0]:+.1f}{"" if q[1] == "main" else q[1][0]}:{q[3]:.1f} {q[2]}/{q[4]:.1f}' for q in low[::15])); print('ближе всего к упряжке по ширине', round(close, 1), 'на t', round(when, 2)); print('\n'.join(rep[:12]))
 print('события', ' | '.join(f'{fr[1].split()[0]} {fr[5]}' for fr in frames if len(fr) > 5 and fr[5]))
 pick = []; last = -99
 for fr in frames:

@@ -3,6 +3,7 @@
 -- Начатый прыжок всегда доводится до конца, даже если сани уже свернули.
 -- Зверь ниже стены вскакивает на неё и отталкивается от верха. Слишком высокое (сосулька, маятник, гейзер) не перепрыгнуть: звери расступаются, это Leap.aside.
 local Sim = require(script.Parent.Sim)
+local Strike = require(script.Parent.Strike)
 local Track = require(script.Parent.Track)
 
 -- Откуда, докуда и какой высоты. Без to прыжка нет. tau: фаза для позы (Jump), load: сколько studs приседал, rise: доля полёта до верхней точки (с опорой: коснулся верха), leave: оторвался от него, land: где приземлился, top: верх препятствия, на который зверь вскакивает.
@@ -70,6 +71,18 @@ local function ahead(s: Sim.State, d: number, x: number, v: number, body: Body?)
 					table.insert(list, { a = item.d - pad, b = item.d + pad, mid = item.d, need = wall.top + 1.2, top = if item.kind == "block" and wall.top > body.tall * 1.15 then wall.top else nil })
 				end
 			end
+		end
+	end
+	-- Волна великана бежит навстречу: прыжок там, где зверь с ней встретится.
+	local g = s.giant
+	if g and body and g.shape == "wave" then
+		local blow = g.blows[1]
+		local a, b = Strike.span(blow, g.t)
+		local wait = ((a + b) / 2 - d) / (v + blow.run)
+		if wait > LATE * 1.6 and g.t + wait < blow.at + blow.hold then
+			local mid = d + v * wait
+			local pad = (4 + long * 0.3) * v / (v + blow.run)
+			table.insert(list, { a = mid - pad, b = mid + pad, mid = mid, need = 7.5 })
 		end
 	end
 	table.sort(list, function(p: Wall, q: Wall)

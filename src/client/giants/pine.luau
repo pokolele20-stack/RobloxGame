@@ -38,10 +38,10 @@ local function punch(side: string, high: number, curl: number): Giants.Pose
 		["Arm" .. rest .. "1"] = { 20, 0, 20 * s }, ["Arm" .. rest .. "2"] = { 0 }, ["Arm" .. rest .. "3"] = { 0 }, ["Claw" .. rest] = { 0 },
 	}
 end
--- Голова посреди дороги: лапы сложены под подбородком, вширь он не больше бугра.
+-- Голова посреди дороги: лапы под землёй, вширь он не больше бугра.
 local PEEK: Giants.Pose = {
 	Root = { 0, 0, 0, 0, -25 }, Gaze = { 0.6 }, Body = { 4 }, Neck = { 6 }, Head = { 6 }, Jaw = { -26 }, LidL = { 6 }, BrowL = { 0, 0, -12, 0, 0.25 }, EarL = { 10, 0, -14 }, CheekL = { 0, 0, 0, -0.12 },
-	ArmL1 = { 34, 0, 34 }, ArmL2 = { 74, 0, 10 }, ArmL3 = { -92 }, ClawL = { -24 },
+	ArmL1 = { 10, 0, 26, 1.4, -1.2 }, ArmL2 = { 0, 0, 0 }, ArmL3 = { -20 },
 }
 
 local poses: { [string]: Giants.Pose } = {
@@ -95,8 +95,8 @@ local poses: { [string]: Giants.Pose } = {
 	lowL = punch("L", -76, 0), upL = punch("L", -37, 0), curlL = punch("L", -41, 46),
 	lowC = clone(PEEK, { Root = { 0, 0, 0, 0, -64 }, Head = { -14 } }),
 	-- Голова в пне выскочила и огляделась.
-	pop = clone(PEEK, { Root = { 0, 0, 0, 0, -20 }, Head = { 12 } }),
-	look = clone(PEEK, { Root = { 0, 0, 0, 0, -26 }, Head = { 0 }, Jaw = { -10 }, LidL = { -10 } }),
+	pop = clone(PEEK, { Root = { 0, 0, 0, 0, -26 }, Head = { 14 } }),
+	look = clone(PEEK, { Root = { 0, 0, 0, 0, -29 }, Head = { 4 }, Jaw = { -10 }, LidL = { -10 } }),
 	-- Вынырнул на обочине впереди.
 	out = clone(BUST, { Root = { 0, 0, 0, 0, -5 }, Head = { 6 }, Jaw = { -18 }, LidL = { 6 }, BrowL = { 0, 0, -12, 0, 0.25 }, EarL = { -16 } }),
 	-- Промахнулся: лапа чешет под пнём, пень съехал, пасть приоткрыта.
@@ -132,11 +132,8 @@ end
 local function beside(g: G, x: number, wide: number): number
 	local gap = x - g.at.x
 	if math.abs(gap) < wide then
-		local side = if gap == 0 then (if x > 0 then -1 else 1) else math.sign(gap)
-		x = g.at.x + side * wide
-		if math.abs(x) > 23 then
-			x = g.at.x - side * wide
-		end
+		local side = if math.abs(gap) < 3 then (if g.at.x > 0 then -1 else 1) else math.sign(gap)
+		x = math.clamp(g.at.x + side * wide, -27, 27)
 	end
 	return x
 end
@@ -189,10 +186,11 @@ local look: Giants.Look = {
 		data.clock = clock
 		local base = g.spot.d + g.look.d
 		if g.live and not data.spots then
-			data.spots = {}
+			local spots = {}
 			for i, blow in g.live.blows do
-				data.spots[i] = { x = math.clamp(blow.x, -17, 17), d = (blow.a + blow.b) / 2 }
+				spots[i] = { x = math.clamp(blow.x, -17, 17), d = (blow.a + blow.b) / 2 }
 			end
+			data.spots = spots
 		end
 		-- Место: переходит под землёй, снаружи этого не видно.
 		local now = stage(g)
@@ -204,7 +202,7 @@ local look: Giants.Look = {
 				data.far = g.at.d + g.at.v * math.clamp(1.75 - (g.at.v - 100) * 0.002, 1.05, 1.75) + 14
 				TrackView.sweep(data.far - 34, data.far + 34, 62, 34, Vector3.new(-20, 0, 0))
 			elseif now > 0 then
-				data.x = beside(g, data.spots[now].x, if now == 3 then 15 else 12)
+				data.x = beside(g, data.spots[now].x, if now == 3 then 21 else 13)
 			end
 		end
 		if now == 4 then
