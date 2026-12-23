@@ -330,7 +330,7 @@ local function knock(e: any)
 	e.idle, e.kick = 0, 1
 	local last = e.hits >= e.need
 	local color = if last and e.rise then e.tint else Color3.fromHex(PetData.RARITY[math.clamp(math.ceil(e.hits / e.need * e.pet.rarity), 1, 5)].color)
-	e.light.Color, e.light.Brightness = color, 0.8 + e.hits * 0.5
+	e.light.Color, e.light.Brightness = color, 0.45 + 0.75 * e.hits / e.need
 	local a, y = -1.3 + e.hits * 0.5 + rnd() * 0.3, 0.28 + rnd() * 0.15
 	local from = skin(e, a, y)
 	for i = 1, 7 do
@@ -382,7 +382,7 @@ local function charge(e: any)
 		s.dir = CFrame.Angles(0, i * 2.4, 0) * CFrame.Angles(-0.9 + i % 4 * 0.6, 0, 0)
 		e.shafts[i] = s
 	end
-	e.ball = e:orb("glow", e.tint, 1)
+	e.core = e:orb("glow", e.tint, 1)
 	e.world.want = 0.22
 	Sound.play("zone", 1.3)
 end
@@ -403,9 +403,9 @@ local function charging(e: any, dt: number)
 		e:put(s.foot, mid * s.dir * CFrame.new(0, 0, -(6 + 22 * on)))
 		s.beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1 - on * 0.85), NumberSequenceKeypoint.new(1, 1) })
 	end
-	e:put(e.ball, mid)
-	HatchWorld.size(e.ball, EGG * (0.6 + 2.4 * u * u))
-	e.light.Color, e.light.Brightness = e.tint, 2 + 4 * u
+	e:put(e.core, mid)
+	HatchWorld.size(e.core, EGG * (0.6 + 2.4 * u * u))
+	e.light.Color, e.light.Brightness = e.tint, 1.2 + 1.8 * u
 	e.kick = 0.6 * u
 	Fx.shake(0.25 + 1.1 * u)
 end
@@ -414,7 +414,7 @@ local function discharge(e: any)
 		s.top:Destroy()
 		s.foot:Destroy()
 	end
-	e.ball:Destroy()
+	e.core:Destroy()
 	e.kick = 0
 end
 

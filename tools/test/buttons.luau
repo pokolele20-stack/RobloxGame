@@ -1058,8 +1058,9 @@ local function hatched(name, code)
 	while n < 260 and C.gui.Hatch:FindFirstChildWhichIsA("TextButton", true) do
 		n += 1
 		-- Лишние нажатия появление не обрывают: пропускает только своя кнопка.
-		local skip = n % 25 == 0 and find(L.t("skip"), C.gui.Hatch)
-		if skip then
+		local back = C.gui.Hatch:FindFirstChildWhichIsA("TextButton", true)
+		local skip = n % 25 == 0 and back:FindFirstChildWhichIsA("TextButton", true)
+		if skip and skip.Visible and skip.Parent.Visible then
 			press(skip)
 		end
 		if code then
@@ -2118,10 +2119,8 @@ local function shop()
 	sync()
 	tap("стартовый набор: показать, что внутри", till(function() return find(L.name(Products.products.StarterPack), C.gui.Camp) end), function() return C.gui.Offer:FindFirstChild("Offer", true) end)
 	check("набор: в окне зверь и вещи", (function()
-		local seen = {}
-		for _, o in C.gui.Offer:GetDescendants() do if o:IsA("TextLabel") then seen[o.Text] = true end end
-		local all = "" for k in seen do all ..= k .. " | " end
-		return seen[L.name(PetData.pets.storm_wolf)] and seen["×3"], all
+		local all = words(C.gui.Offer)
+		return string.find(all, L.name(PetData.pets.storm_wolf), 1, true) and string.find(all, "×3", 1, true), all
 	end)())
 	buys("набор из окна", C.gui.Offer:FindFirstChild("Buy", true), "StarterPack", false)
 	tap("набор: закрыть окно", C.gui.Offer:FindFirstChild("Close", true), function() return not C.gui.Offer:FindFirstChild("Offer", true) end)
@@ -2246,9 +2245,10 @@ local function admin()
 	end
 	local n = P.petCount(his)
 	tap("админ: окрас", win(L.name(PetData.MUTATION.gold)), function() return true end)
+	tap("админ: ступень", win(L.name(PetData.TIER.mythic)), function() return true end)
 	gives("зверя", L.name(PetData.pets.phoenix), function()
 		for _, p in his.Pets do
-			if p.s == "phoenix" and p.m == "gold" then
+			if p.s == "phoenix" and p.m == "gold" and p.g == "mythic" then
 				return P.petCount(his) == n + 1
 			end
 		end
