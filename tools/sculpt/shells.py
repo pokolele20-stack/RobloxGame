@@ -169,8 +169,8 @@ def build(name, f, nodes):
     return dict(m=m, cfg=cfg, S=S, D=D, V=V, ring=ring, edge=edge, near=near, home=home, names=names, cone=cone, parts=parts, skin=whole, wall=wall, core=core, full=full, base=base)
 
 # ---------- какие куски падают ----------
-def script(e, k):
-    """Вариант k: поворот яйца и что отлетает на каждой степени."""
+def script(e, k, was=()):
+    """Вариант k: поворот яйца и что отлетает на каждой степени. was: первые куски прошлых вариантов, повторять их не надо."""
     cfg = e['cfg']; f = cfg['face']; rnd = np.random.default_rng(cfg['seed'] * 31 + k); side = (1, -1, 1)[k]; turn = f[0] + (15, -15, 20)[k]; names = [n for n in e['names'] if n[0] == 'F' and n != 'Face']; mid, size = {}, {}
     for n in e['names']: c = e['cone'][n]; mid[n] = C + c.c * rad(c.c); size[n] = math.sqrt(c.g.area) * rad(c.c)
     link = {n: set() for n in e['names']}
@@ -178,10 +178,16 @@ def script(e, k):
         x, y = (e['home'][c] for c in cs)
         if x != y: link[x].add(y); link[y].add(x)
     fp = EGG.at(f[0], f[1]); face = {n: max(0, 1 - np.linalg.norm(mid[n] - fp) / (f[2] + .55)) for n in e['names']}
-    def pick(a, z, pool, miss=2.2, big=0):
-        t = EGG.at(turn + a, z); return min(pool, key=lambda n: np.linalg.norm(mid[n] - t) + miss * face[n] + big * max(0, 1.15 - size[n]) + rnd.uniform(0, .15))
-    ok = [n for n in names if mid[n][2] > 1.45]; far = lambda n: abs((math.degrees(math.atan2(mid[n][0], -mid[n][1])) - turn + 180) % 360 - 180)
-    one = pick(side * (30, 28, 34)[k], (2.75, 2.45, 2.2)[k], ok, big=1.5); more = [n for n in link[one] if n in ok and far(n) < 66]; two = pick(side * (32, 24, 20)[k], (3.6, 3.4, 3.0)[k], more or ok, big=.6)
+    def shut(n):
+        """Какая доля дыры закрыта снаружи грибом, бантом или кольцом: глаза за ними не видно."""
+        d = unit(mid[n] - C); u = unit(np.cross(d, A(0, 0, 1))); v = np.cross(u, d); w = unit(d * A(1, 1, .3)); P = [mid[n] + d * .5 + (u * math.cos(t) + v * math.sin(t)) * .4 * i for i in (0, 1) for t in np.linspace(0, 5.2, 6)]
+        return np.mean([e['full'].ray_cast(Vector(p.tolist()), Vector(q.tolist()), 5)[0] is not None for p in P for q in (w, unit(w + u * .45), unit(w - u * .45))])
+    hid = {n: shut(n) for n in names}
+    def pick(a, z, pool, miss=2.2, big=0, open=0):
+        t = EGG.at(turn + a, z); return min(pool, key=lambda n: np.linalg.norm(mid[n] - t) + miss * face[n] + open * hid[n] + big * max(0, 1.4 - size[n]) + (1.3 if open and n in was else 0) + (.07 * max(0, far(n) - 42) if open else 0) + rnd.uniform(0, .15))
+    ok = [n for n in names if mid[n][2] > 1.45]     # far: на сколько градусов кусок отвёрнут от зрителя
+    far = lambda n: abs((math.degrees(math.atan2(mid[n][0], -mid[n][1])) - turn + 180) % 360 - 180)
+    one = pick(side * (30, 28, 34)[k], (3.0, 2.85, 2.75)[k], ok, big=1.5, open=3); more = [n for n in link[one] if n in ok and far(n) < 66]; two = pick(side * (32, 24, 20)[k], (3.6, 3.4, 3.0)[k], more or ok, big=.6)
     pool = [n for n in ok if n not in (one, two) and n not in link[one] and n not in link[two]] or [n for n in ok if n not in (one, two)]; three = pick(-side * (32, 36, 30)[k], (2.0, 2.3, 3.0)[k], pool, big=1)
     # мост между дырами: дешевле в обход лица
     best, prev, heap = {one: 0, two: 0}, {}, [(0, one), (0, two)]
@@ -295,8 +301,8 @@ def export(name):
         glow = {}
         for t in s.t:
             if t[0].startswith('Glow'): glow[t[0]] = glow.get(t[0], 0) + np.linalg.norm(np.cross(t[1][1] - t[1][0], t[1][2] - t[1][0])) / 2
-        back = node[0] == 'F' and unit(e['cone'][node].c * A(1, 1, 0)) @ A(0, -1, 0) < -.2 if node in e['cone'] else False
-        keepglow = sorted(glow, key=glow.get, reverse=True)[:0 if back and name not in ('egg_pine', 'egg_lava') else 1]     # светится самое большое пятно куска, остальное цветом: так деталей меньше
+        back = node[0] == 'F' and unit(e['cone'][node].c * A(1, 1, 0)) @ A(0, -1, 0) < (-.45 if name in ('egg_pine', 'egg_lava') else -.2) if node in e['cone'] else False
+        keepglow = sorted(glow, key=glow.get, reverse=True)[:0 if back else 1]     # светится самое большое пятно куска, остальное цветом: так деталей меньше
         s.colors = {(c if not c.startswith('Glow') or c in keepglow else c): v for c, v in K.colors.items()}; dull = {c for c in glow if c not in keepglow}
         for t in s.t:     # светящихся цветов в отпечатанной палитре яиц нет (кроме голубого), берём ближайший матовый
             if t[0] in dull: t[0] = FLAT.get(t[0], 'dull' + t[0])
@@ -313,7 +319,7 @@ def export(name):
             slot = 'Skin' if o is skin else o.name.split('.')[0].split('_')[-1]; total += len(o.data.polygons); put(o, prop, node, slot, view, keep)
     V = []; put(plain(e['core'], 0, .5), prop, 'Core', 'Core', view, keep); lines = {}
     for k in range(3):
-        s = script(e, k); V.append(s)
+        s = script(e, k, [q['lost'][0] for q in V]); V.append(s)
         for L in range(6):
             for slot, T in cracks(e, s, k, L).items():
                 if T: put(plain(T, 0, .5), prop, f'V{k + 1}L{L + 1}', slot, view, keep); lines[k, L] = lines.get((k, L), 0) + len(T)

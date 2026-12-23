@@ -136,6 +136,8 @@ function Egg.new(e: any)
 		end
 		if slot == "Skin" or #piece.parts == 0 then
 			piece.mid, piece.big = at, q.Size.Magnitude
+			-- Высокий кусок в чаше закрыл бы зверя.
+			piece.low = piece.low and p.Position.Y + p.Size.Y / 2 < 3.7
 		end
 		q.CastShadow = slot == "Skin"
 		table.insert(piece.parts, { part = q, at = at, size = q.Size })
@@ -194,7 +196,11 @@ local function chunk(e: any, piece: any, v: Vector3, spin: number, life: number)
 	if cap then
 		thin = 0.7
 	end
-	table.insert(n.chunks, { parts = parts, at = at, v = v, spin = V3(rnd() * 2 - 1, rnd() * 2 - 1, (rnd() * 2 - 1) * 0.7).Unit * spin, t = 0, life = life, rest = 0, thin = thin, cap = cap, fall = 62 * n.stuff.fall ^ 0.5 })
+	local one = { parts = parts, at = at, v = v, spin = V3(rnd() * 2 - 1, rnd() * 2 - 1, (rnd() * 2 - 1) * 0.7).Unit * spin, t = 0, life = life, rest = 0, thin = thin, cap = cap, fall = 62 * n.stuff.fall ^ 0.5 }
+	table.insert(n.chunks, one)
+	if piece.id == "Cap" then
+		n.cap = one -- появления сами решают, в какую сторону улетит макушка: e.n.cap.v
+	end
 end
 local function tumble(e: any, dt: number)
 	local n = e.n
@@ -231,6 +237,8 @@ local function tumble(e: any, dt: number)
 			if s.lay then
 				if not inside then
 					s.life = min(s.life, s.t + 0.5) -- укатился за помост: тает, под ним не висит
+				elseif p.X * p.X + p.Z * p.Z < (0.5 * e.R) ^ 2 then
+					s.life = min(s.life, s.t + 1.2) -- середина помоста зверю, до конца лежат только крайние куски
 				end
 				s.rest = min(1, s.rest + dt * 6)
 				s.v = V3(s.v.X, 0, s.v.Z) * exp(-dt * 9)
@@ -405,8 +413,8 @@ function ACT.light(e, n, at, out, level)
 	shove(n, -out, 0.8)
 	squeeze(n, 1)
 	e.world.want = 0.26
-	n.flare = 1.6
-	n.hopV = max(n.hopV, 7)
+	n.flare = 2.2
+	n.hopV = max(n.hopV, 9)
 	n.eye.shut = 0.5
 	burst(e, at, 14, { color = n.color:Lerp(WHITE, 0.6), color2 = n.color, size = 1.5, life = 0.9, speed = 20, tex = Art.star, glow = 1 })
 	dustRing(e, 7, 2.2, 11)
@@ -563,7 +571,7 @@ function Egg.knock(e: any)
 	local at, out = spot(n, l)
 	play(n.stuff.hit, 1.12 - 0.3 * u, 0.7 + 0.4 * u)
 	-- Со шляпы, снежной шапки и веток сыплет от каждого удара.
-	if n.stuff.drip then
+	if n.stuff.drip and what ~= "last" then
 		local top = n.at * V3(0, 5 * n.k, 0)
 		burst(e, top, 5 + e.hits, { color = hex(n.stuff.spark[1]), color2 = hex(n.stuff.dust), size = 0.8, life = 1, speed = 7, gravity = 22 * n.stuff.fall, tex = Art[n.stuff.tex], glow = 0.3 })
 	end
@@ -677,9 +685,8 @@ local function boom(e: any, big: boolean)
 	local n = e.n
 	local s: Stuff = n.stuff
 	local mid = V3(0, BASE, 0) + n.mid
-	burst(e, mid, if big then 26 else 14, { color = e.tint:Lerp(WHITE, 0.6), color2 = e.tint, size = 1.6, life = 0.7, speed = 36, gravity = 22, tex = Art.glow, glow = 1 })
-	burst(e, mid, if big then 24 else 14, { color = hex(s.spark[1]), color2 = hex(s.spark[2]), size = 1.5, life = 1.1, speed = 30, gravity = 26 * s.fall, tex = Art[s.tex], glow = if s.glow then 1 else 0.4 })
-	burst(e, V3(0, 1, 0), 12, { color = hex(s.dust), size = 4, life = 0.9, speed = 20, smoke = true, drag = 1.5, tex = Art.smoke })
+	burst(e, mid, if big then 34 else 18, { color = hex(s.spark[1]):Lerp(e.tint, 0.3), color2 = hex(s.spark[2]):Lerp(e.tint, 0.4), size = 1.5, life = 0.9, speed = 34, gravity = 26 * s.fall, tex = Art[s.tex], glow = 0.9 })
+	burst(e, V3(0, 1, 0), 12, { color = hex(s.dust), size = 4, life = 0.8, speed = 20, smoke = true, drag = 1.5, tex = Art.smoke })
 	for i = 1, if big then 16 else 8 do
 		local a = i * 2.4
 		local z = 0.2 + rnd() * 0.32
@@ -927,22 +934,24 @@ function Egg.step(e: any, dt: number)
 		n.webOut = out
 	end
 	if n.core then
-		n.core.part.Color = n.inner:Lerp(BLACK, 0.35):Lerp(color, clamp(0.02 + 0.17 * hot, 0, 0.8)):Lerp(WHITE, clamp(hot - 1.4, 0, 0.7))
+		n.core.part.Color = n.inner:Lerp(BLACK, 0.35):Lerp(color, clamp(0.02 + 0.13 * hot, 0, 0.8)):Lerp(WHITE, clamp(hot - 1.4, 0, 0.7))
 		local open = #n.holes
 		local size = (2.2 + 0.7 * open) * (0.85 + 0.15 * breath) * (1 - 0.7 * tight) + 1.6 * n.flare + 3 * swell
-		e:puff(n.orb, if open > 0 or e.phase == "brace" then size else 0.05)
+		-- Глаз заслоняет свет собой: пятно за ним гаснет, а не режет его пополам.
+		n.shade = (n.shade or 0) + ((if n.eye.near > 0.3 then 1 else 0) - (n.shade or 0)) * (1 - exp(-dt * 16))
+		e:puff(n.orb, max(0.05, if open > 0 or e.phase == "brace" then size * (1 - n.shade) else 0))
 		e:put(n.orb, CF(at * (n.mid * grow)))
 		n.halo.ImageColor3 = color:Lerp(WHITE, clamp(0.25 + 0.3 * hot, 0, 0.9))
 		-- Лучи из двух главных дыр: видны на вспышках, между ударами едва.
 		local first = 0
 		for i, r in n.rays do
 			local l = n.holes[if i == 1 then min(2, open) else open]
-			local k = if l and not (i == 2 and open < 3) then clamp(0.55 * n.flare + 0.08 * u + 1.2 * swell, 0, 0.75) * (1 - tight) else 0
+			local k = if l and not (i == 2 and open < 3) then clamp(0.7 * n.flare + 0.08 * u + 1.2 * swell, 0, 0.92) * (1 - tight) else 0
 			if k > 0.02 then
 				local p, o = spot(n, l)
 				r.top.CFrame, r.foot.CFrame = e.stage * CF(p - o * 0.9), e.stage * CF(p + (o + V3(0, 0.25, 0)) * (5 + 2 * n.flare))
-				r.beam.Width0, r.beam.Width1 = l.r * 1.5, l.r * 5.5
-				r.beam.Color = ColorSequence.new(color:Lerp(WHITE, 0.35))
+				r.beam.Width0, r.beam.Width1 = l.r * 2, l.r * 7
+				r.beam.Color = ColorSequence.new(color:Lerp(WHITE, 0.45))
 				r.beam.Transparency = NumberSequence.new(1 - k, 1)
 				first = 1
 			elseif r.k ~= 0 then
@@ -958,7 +967,7 @@ function Egg.step(e: any, dt: number)
 	if n.eye and (e.phase == "egg" or e.phase == "brace") then
 		local l = n.holes[1]
 		if l then
-			Eye.step(n.eye, dt, hole(e, n, l), color)
+			Eye.step(n.eye, dt, hole(e, n, l), color, if n.core then n.core.part.Color else n.inner)
 		end
 		if n.arm.hole then
 			Eye.reach(n.arm, dt, hole(e, n, n.arm.hole))

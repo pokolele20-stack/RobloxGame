@@ -2,6 +2,7 @@
 -- Кто сидит в яйце: живой глаз в пробоине и лапа, рог или клюв, которым зверь толкает скорлупу изнутри. Модели hatch_* лепит tools/sculpt/kit_hatch.py, красит этот файл.
 -- Новому зверю нужна строка в WHO: цвет глаза, шкуры и когтя, чем толкает, щелью ли зрачок. Без строки берутся цвета по умолчанию.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
 local Env = require(script.Parent.Env)
 local Rig = require(script.Parent.Rig)
@@ -63,7 +64,7 @@ function Eye.point(at: Vector2)
 end
 local function heard(input: InputObject)
 	if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.MouseButton1 then
-		Eye.point(Vector2.new(input.Position.X, input.Position.Y))
+		Eye.point(Vector2.new(input.Position.X, input.Position.Y) + GuiService:GetGuiInset())
 	end
 end
 UserInputService.InputBegan:Connect(heard)
@@ -105,12 +106,13 @@ end
 function Eye.blink(o: any, long: number?)
 	o.shut, o.blink = long or 0.13, 1.2 + rnd() * 2
 end
--- hole: место пробоины в мире, -Z наружу. light: свет внутри, им подсвечена шкура.
-function Eye.step(o: any, dt: number, hole: CFrame, light: Color3)
+-- hole: место пробоины в мире, -Z наружу. light: свет внутри, им подсвечена шкура. back: цвет нутра, в него зверь уходит, когда отодвигается.
+function Eye.step(o: any, dt: number, hole: CFrame, light: Color3, back: Color3)
 	Eye.clock += dt
 	o.nearV += ((o.want - o.near) * 90 - o.nearV * 15) * dt
 	o.near = clamp(o.near + o.nearV * dt, 0, 1.12)
-	if o.near < 0.02 and o.want == 0 then
+	-- Ближе 0.4 его ещё не видно: проступает из темноты нутра и так же в неё уходит.
+	if o.near < 0.4 then
 		if o.on then
 			o.on = false
 			for _, p in o.list do
@@ -153,17 +155,18 @@ function Eye.step(o: any, dt: number, hole: CFrame, light: Color3)
 	local face = CFrame.lookAt(pos, pos + out * 0.45 + to * 0.55) * A(-o.look.Y * 0.1, o.look.X * 0.1, sin(Eye.clock * 1.3) * 0.03)
 	local gaze = A(-o.look.Y * 0.36, o.look.X * 0.44, 0) -- палец справа на экране: глаз смотрит на зрителя, для него это влево, плюс
 	local upper, lower = A(-0.3 + 1.05 * o.lid, 0, 0), A(0.24 - 0.92 * o.lid, 0, 0)
-	local tone = clamp((o.near - 0.1) / 0.8, 0, 1)
-	if math.abs(tone - o.tone) > 0.02 or o.light ~= light then
+	local tone = clamp((o.near - 0.4) / 0.5, 0, 1)
+	local dark = back:Lerp(BLACK, 0.7)
+	if math.abs(tone - o.tone) > 0.02 or o.light ~= light or tone < 1 then
 		o.tone, o.light = tone, light
 		for _, p in o.list do
-			p.part.Color = (if p.neon then p.color else p.color:Lerp(light, 0.16)):Lerp(BLACK, 0.85 * (1 - tone))
+			p.part.Color = (if p.neon then p.color else p.color:Lerp(light, 0.16)):Lerp(if p.neon then dark else back, 1 - tone)
 		end
 	end
 	for _, p in o.list do
 		local turn = if p.node == "LidU" then CFrame.Angles(0, 0, o.frown * (o.side or 1)) * upper elseif p.node == "LidD" then lower elseif p.node == "Face" or p.node == "Ball" then CFrame.identity elseif p.node == "Glint" then A(-o.look.Y * 0.12, o.look.X * 0.14, 0) else gaze
 		table.insert(Rig.moveParts, p.part)
-		table.insert(Rig.moveFrames, face * turn * CF(p.at))
+		table.insert(Rig.moveFrames, if p.node == "Glint" and o.lid < 0.3 then CF(0, -500, 0) else face * turn * CF(p.at))
 	end
 end
 
