@@ -642,10 +642,20 @@ end
 local function inside(p, box)
 	return p.X >= box.lo.X and p.X <= box.hi.X and p.Y >= box.lo.Y and p.Y <= box.hi.Y
 end
+-- Крупные названия набраны отдельными буквами.
+local function spelled(box)
+	local text = {}
+	for _, o in box:GetChildren() do
+		table.insert(text, o.Text)
+	end
+	return table.concat(text)
+end
 local function words(o)
 	local out = {}
 	for _, t in { o, table.unpack(o:GetDescendants()) } do
-		if (t:IsA("TextLabel") or t:IsA("TextButton")) and t.Text ~= "" then
+		if t.Name == "Title" then
+			table.insert(out, spelled(t))
+		elseif (t == o or t.Parent.Name ~= "Title") and (t:IsA("TextLabel") or t:IsA("TextButton")) and t.Text ~= "" then
 			table.insert(out, t.Text)
 		end
 	end
@@ -921,13 +931,8 @@ end
 
 local Products, Balance, PetData = server.require(RS.Shared.Products), server.require(RS.Shared.Balance), server.require(RS.Shared.PetData)
 local function title()
-	-- Название набрано отдельными буквами.
 	local box = C.gui.Windows:FindFirstChild("Title", true)
-	local text = {}
-	for _, o in box and box:GetChildren() or {} do
-		table.insert(text, o.Text)
-	end
-	return if box then table.concat(text) else nil
+	return if box then spelled(box) else nil
 end
 local function tabButton(text)
 	for _, o in C.gui.Windows:GetDescendants() do
@@ -1627,7 +1632,7 @@ local function garage()
 end
 
 local function rebirth()
-	data.Rebirths, data.Speed = 0, 10
+	data.Rebirths, data.Speed, data.Tread = 0, 10, 1 -- на лучшей дорожке скорость набралась бы, пока открывается окно
 	sync()
 	open("rebirth")
 	tap("заново: мало скорости", win(L.t("rebirth_do")), said(L.t("rebirth_need", L.num(Balance.rebirthNeed(0)))))
@@ -1725,6 +1730,7 @@ local function today()
 		check("в посылке " .. i .. " то, что обещано: " .. gift.kind, owned(gift.kind) >= n + (if gift.kind == "coins" then 150 else gift.amount), `{n} -> {owned(gift.kind)}`)
 	end
 	open("daily")
+	sync() -- ответ на последнюю посылку ещё перерисует окно
 	local n = have("potion_speed")
 	tap("забрать листок календаря", till(function() return win(L.t("claim")) end), function() return have("potion_speed") == n + 1 end)
 	check("второй раз не забрать", till(function() return shows(L.t("tomorrow"), "Windows") and not win(L.t("claim")) end))

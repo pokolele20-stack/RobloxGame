@@ -1055,7 +1055,7 @@ local function build(name: string)
 		end
 	end
 	local title = L.t(name)
-	Ui.title(f, title, UDim2.fromOffset(146, 13), Ui.fitpx(title, x - 160, 54, true)).Name = "Title"
+	Ui.title(f, title, UDim2.fromOffset(146, 13), Ui.fitpx(title, x - 160, 54, true))
 	local close = Ui.button(f, "", UDim2.new(1, -14, 0, 14), UDim2.fromOffset(70, 75), C.yellow, Windows.close, { anchor = V2(0.5, 0.5), pic = "octo" })
 	Ui.pic(close.frame, "cross", UDim2.new(0.5, 0, 0.5, -3), UDim2.fromOffset(34, 34), Ui.INK, V2(0.5, 0.5))
 	close.frame.Name, close.frame.Rotation = "Close", 6
