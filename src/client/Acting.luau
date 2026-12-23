@@ -328,6 +328,89 @@ local function read(a: State, p: { [string]: number }, foot: (string, number, nu
 end
 
 ---------------------------------------------------------------------------
+-- Путь по помосту. Место: { секунда, x, z, как = ... }, первое место там, где зверь появляется.
+-- how: чем он сюда пришёл. walk шагом (по умолчанию), run бегом, leap прыжком высоты high, slide юзом на упёртых лапах, fly по воздуху.
+-- yaw: куда смотрит, придя (0 на зрителя, плюс влево от зверя); без него смотрит по ходу. y: высота над помостом. sink и set: сколько длятся присед и посадка.
+---------------------------------------------------------------------------
+export type Stop = { [any]: any }
+export type Place = { at: CFrame, mood: string, speed: number, tau: number?, up: number, drag: boolean }
+function Acting.path(stops: { Stop }): (number) -> Place
+	local yaw = 0
+	for i, s in stops do
+		local was = stops[i - 1]
+		s.y = s.y or 0
+		if s.yaw then
+			yaw = s.yaw
+		elseif was then
+			local x, z = s[2] - was[2], s[3] - was[3]
+			if x * x + z * z > 0.25 then
+				yaw = math.atan2(-x, -z)
+			end
+		end
+		s.face = if was then was.face + (yaw - was.face + pi) % TAU - pi else yaw
+	end
+	local function face(k: any): number
+		return k.face
+	end
+	return function(t: number): Place
+		local n, i = #stops, 1
+		while i < n and stops[i + 1][1] <= t do
+			i += 1
+		end
+		local a, b, c = stops[i], stops[i + 1], stops[i + 2]
+		local out: Place = { at = CFrame.identity, mood = "idle", speed = 0, tau = nil, up = 0, drag = false }
+		local pos, turn = V3(a[2], a.y, a[3]), a.face
+		if b and t >= a[1] then
+			local w = b[1] - a[1]
+			local u = (t - a[1]) / w
+			local how = b.how or "walk"
+			local far = V3(b[2] - a[2], 0, b[3] - a[3]).Magnitude
+			turn = if #stops > 2 then glide(stops, i, u, w, face) else a.face + (b.face - a.face) * ease(u)
+			if how == "leap" then
+				pos = pos:Lerp(V3(b[2], b.y, b[3]), u)
+				out.up = 4 * (b.high or 4) * u * (1 - u)
+				pos += V3(0, out.up, 0)
+				out.tau = u
+			elseif how == "slide" then
+				local v = 1 - (1 - u) ^ 2
+				pos = pos:Lerp(V3(b[2], b.y, b[3]), v)
+				turn = a.face + (b.face - a.face) * ease(v)
+				out.drag = u < 0.96
+			else
+				local function along(k: number): (Key) -> number
+					return function(s: any): number
+						return if k == 1 then s.y else s[k]
+					end
+				end
+				-- Скорость на стыке не рвётся: разгон в начале пути, торможение в конце.
+				pos = V3(glide(stops, i, u, w, along(2)), glide(stops, i, u, w, along(1)), glide(stops, i, u, w, along(3)))
+				if how == "run" then
+					out.mood = "run"
+				elseif how == "fly" then
+					out.mood = "idle"
+				end
+				out.speed = far / w
+			end
+		end
+		-- Присед перед прыжком и посадка после него.
+		if not out.tau and c and c.how == "leap" and b[1] - t < (c.sink or 0.22) then
+			out.tau = (t - b[1]) / (c.sink or 0.22)
+		elseif not out.tau and a.how == "leap" and t - a[1] < (a.set or 0.4) then
+			out.tau = 1 + (t - a[1]) / (a.set or 0.4)
+		end
+		out.at = CF(pos) * CFrame.Angles(0, turn, 0)
+		return out
+	end
+end
+
+-- Кадр сцены: место с пути становится местом зверя. Возвращает место, настроение и скорость для Animator.step.
+function Acting.follow(a: State, anim: any, p: Place): (CFrame, string, number)
+	anim.act, anim.tau, anim.up, anim.floor, anim.vault = a, p.tau, p.up, 0, false
+	a.drag = p.drag
+	return p.at, p.mood, p.speed
+end
+
+---------------------------------------------------------------------------
 -- Поза и ноги кадра. o, foot и rest это таблицы Beast.
 ---------------------------------------------------------------------------
 local ADD = { "lift", "pitch", "roll", "slide", "shift", "chest", "chestY", "neck", "head", "look", "tilt", "jaw", "ears", "tail", "spread", "beat", "fold", "arms", "flash" }
@@ -398,8 +481,13 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 		hinge = axis:Lerp(hinge, jump)
 	end
 
+	-- Где тело окажется через s секунд: туда и ставится лапа.
+	local rate = clamp(anim.turn or 0, -5, 5)
+	local function later(s: number): CFrame
+		return CF(a.vel * s) * CF(flat.Position) * CFrame.Angles(0, yaw + rate * s, 0)
+	end
 	local air, busy = 0, false
-	local best, worst = nil, 0
+	local want: { { any } } = {}
 	for _, l in legs do
 		if not l.down then
 			continue
@@ -430,10 +518,10 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 		if up then
 			key[1], key[2], key[3] = up[1], up[2], up[3]
 			release()
-		elseif tau and jump > 0.02 and (rest[l.name] or 1) < 0.5 then
+		elseif tau and jump > 0.02 and ((rest[l.name] or 1) < 0.5 or tau > 0.08 and tau < 0.5) then
 			release()
 		elseif tau and tau > 0 and tau < 2 and jump > 0.02 then
-			if not s.on and tau > 0.5 then
+			if not s.on and tau > 0.97 then
 				plant(spot(), if l.front or #legs == 2 then 1.4 else 1)
 			end
 		elseif fast then
@@ -453,28 +541,47 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 		end
 		if s.u then
 			air += 1
-			busy = busy or s.u < 0.5
+			busy = busy or s.u < 0.4
 		elseif s.on and not fast and not (tau and jump > 0.02) and not a.drag then
-			local ahead = flat * home + a.vel * 0.12
-			local gone = V3(ahead.X - s.p.X, 0, ahead.Z - s.p.Z).Magnitude / l.len + 0.6 * abs((yaw - s.yaw + pi) % TAU - pi)
+			local ahead = later(0.12) * home
+			-- Считается только отставание: лапа, вынесенная вперёд по ходу, на месте.
+			local drift, late = ahead - flat * home, V3(ahead.X - s.p.X, 0, ahead.Z - s.p.Z)
+			local v = drift.Magnitude / 0.12
+			if v > 0.4 then
+				local way = drift.Unit
+				local along = late:Dot(way)
+				late = way * max(0, along) + (late - way * along) * 0.5
+			end
+			local gone = late.Magnitude / l.len + (if v > 0.4 then 0.2 else 0.6) * abs((yaw - s.yaw + pi) % TAU - pi)
+			-- Лапа, ушедшая под живот и за середину, мешает сильнее всего.
+			local cross = max(0, abs(l.a.X) * 0.4 - flat:PointToObjectSpace(s.p).X * l.side) / l.len
+			gone += if a.still > 0.12 then 0 else cross * 1.5
 			s.wait += dt
-			if gone > (if a.still > 0.12 then 0.09 else 0.2) and gone * min(1, s.wait * 8) > worst then
-				best, worst = l, gone * min(1, s.wait * 8)
+			if gone > (if a.still > 0.12 then 0.09 else 0.2) then
+				table.insert(want, { l, gone * min(1, s.wait * 8) })
 			end
 		end
 	end
 	local heavy = clamp(h / 8, 0.7, 2)
-	if best and not busy and air < (if count[1] > 0 and count[2] > 0 then 2 else 1) then
-		local l: any = best
-		local clash = false
+	table.sort(want, function(x, y)
+		return x[2] > y[2]
+	end)
+	local many = count[1] + count[2] > 4 -- шестиногий шагает по одной лапе с каждой стороны
+	local pair = if count[1] > 0 and count[2] > 0 then 2 else 1
+	for _, one in want do
+		local l = one[1]
+		-- Вместе в воздухе только диагональ. Одна лапа ждёт другую, но не когда ту уже тянет.
+		local clash = air >= pair or (busy and one[2] < 0.32)
 		for _, m in legs do
 			local s = a.legs[m.name]
-			clash = clash or (m ~= l and m.down and s ~= nil and s.u ~= nil and (m.front == l.front or m.side == l.side))
+			clash = clash or (m ~= l and m.down and s ~= nil and s.u ~= nil and (if many then m.side == l.side else m.front == l.front or (m.side == l.side and one[2] < 0.42)))
 		end
 		if not clash then
 			local s = a.legs[l.name]
 			local time = 0.3 * heavy ^ 0.35
-			s.u, s.on, s.from, s.time, s.lift = 0, false, s.p, max(0.09, if speed > 0.4 then min(time, 0.55 * l.len / speed) else time), if speed > 0.4 then 0.2 + min(0.16, speed / l.len * 0.05) else 0.13
+			s.u, s.on, s.from, s.time, s.lift = 0, false, s.p, max(0.09, min(time, 0.42 * l.len / max(0.01, speed + abs(rate) * l.a.Magnitude))), if speed > 0.4 then 0.2 + min(0.16, speed / l.len * 0.05) else 0.13
+			air += 1
+			busy = true
 		end
 	end
 
@@ -488,11 +595,13 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 		if s.u then
 			local u = min(1, s.u + dt / s.time)
 			local left = (1 - u) * s.time
-			local lead = a.vel * s.time * 0.95
-			if lead.Magnitude > 0.42 * l.len then
-				lead = lead.Unit * (0.42 * l.len)
+			local home = V3(l.a.X, 0, l.a.Z)
+			local goal = later(left) * home
+			local lead = later(left + s.time * 0.95) * home - goal
+			if lead.Magnitude > 0.46 * l.len then
+				lead = lead.Unit * (0.46 * l.len)
 			end
-			local goal = flat * V3(l.a.X, 0, l.a.Z) + a.vel * left + lead
+			goal += lead
 			local q = flat:PointToObjectSpace(s.from:Lerp(goal, ease(u)))
 			local hop = sin(pi * u ^ 0.8)
 			key[1], key[2], key[3] = s.lift * hop, (q.Z - l.a.Z) / l.len, if speed > 0.4 then -0.7 * sin(pi * min(1, u / 0.6)) * (if u < 0.6 then 1 else 0) + 0.22 * sin(pi * clamp((u - 0.55) / 0.45, 0, 1)) else -0.3 * hop

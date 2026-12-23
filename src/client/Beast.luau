@@ -1194,7 +1194,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			local c2 = clamp((l.l2 * l.l2 + dist * dist - l.l1 * l.l1) / (2 * l.l2 * dist), -1, 1)
 			local a1 = (ang - l.bend * math.acos(c1) - l.f1 + pi) % TAU - pi
 			local a2 = (ang + l.bend * math.acos(c2) - l.f2 - a1 + pi) % TAU - pi
-			local out = clamp(math.atan2(goal.X, -goal.Y) - math.atan2(wide, -deep), -0.5, 0.5)
+			local out = clamp(math.atan2(goal.X, -goal.Y) - math.atan2(wide, -deep), if act then -0.8 else -0.5, if act then 0.8 else 0.5)
 			local x, y, z = (CFrame.Angles(0, 0, out) * CFrame.Angles(a1, 0, 0)):ToOrientation() -- вбок отходит вся нога, а не бедро
 			pose[l.bones[1]], pose[l.bones[2]] = if cos(a1) < 0 then { pi - x, y + pi, z + pi } else { x, y, z }, { a2, 0, 0 }
 			if l.bones[3] ~= "" then
