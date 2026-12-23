@@ -167,6 +167,10 @@ end
 function Film.cut(self: any)
 	self.shot += 1
 	self.age = 0
+	if self.shot == 4 then -- замок остался у самой камеры и на широком экране лез бы в край кадра
+		self.lock:destroy()
+		self.lock = nil
+	end
 end
 
 function Film.step(self: any, dt: number, s: Sim.State): string
@@ -240,6 +244,9 @@ function Film.step(self: any, dt: number, s: Sim.State): string
 			self:cut()
 		end
 	end
+	if not self.short and self:once("wait", drop + 2.4) then
+		self:cut()
+	end
 	local lock = self.lock
 	if lock then
 		if lock:step(dt) then
@@ -290,9 +297,6 @@ function Film.step(self: any, dt: number, s: Sim.State): string
 		w.sit = if own > (if b.lead then 0.75 else 0.35) then 1 else 0
 		-- Оглядываются на игрока по очереди, потом смотрят на хозяина ворот.
 		w.look = if own > 0.6 and own < 1.4 or touch > 3.3 + 0.14 * (i % 4) then (if b.lane >= 0 then 1 else -1) else 0
-	end
-	if not self.short and self:once("wait", drop + 2.4) then
-		self:cut()
 	end
 	-- Хранитель порычал и сел ждать.
 	local foe = Guard.rig
@@ -368,7 +372,7 @@ function Film.view(self: any): (CFrame?, number)
 		fov = 60 + 4 * u
 	elseif self.shot == 4 then
 		-- От ворот назад, глазами хозяина: звери сидят и оглядываются на игрока, хранитель сел ждать.
-		at = Path.frame(g - (set.out or 13) - 1.2 * math.min(age, 1.5), -side * (if set.out then 27 else 23), math.clamp(self.high - 5, 13, 21))
+		at = Path.frame(g - (set.out or 8) - 1.2 * math.min(age, 1.5), -side * (if set.out then 23 else 21), math.clamp(self.high - 5, 13, 21))
 		to = Path.frame(self.stop + 14, side * 5, 5)
 		fov = 56
 	else
