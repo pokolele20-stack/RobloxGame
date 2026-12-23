@@ -1,0 +1,10 @@
+"""Ответ облака (<имя>.log) -> запись движения <имя>.jsonl. Запуск: tape.py out/trailer/<имя>"""
+import sys, ast, base64, subprocess
+p = sys.argv[1]; line = open(p + '.log', encoding='utf-8').read(); head = line.split('\n')[0]
+if not head.startswith('COMPLETE'): print(line[:1500]); sys.exit(1)
+rest = line[len(head):].strip()
+if rest: print(rest[:800])
+raw = base64.b64decode(ast.literal_eval(head[len('COMPLETE '):head.rindex(' None')])['results'][0])
+open(p + '.zst', 'wb').write(raw)
+subprocess.run(['node', '-e', "const z=require('zlib'),f=require('fs');f.writeFileSync(process.argv[2],z.zstdDecompressSync(f.readFileSync(process.argv[1])))", p + '.zst', p + '.jsonl'], check=True)
+print(p, len(raw) // 1024, 'КБ', sum(1 for _ in open(p + '.jsonl')), 'кадров')
