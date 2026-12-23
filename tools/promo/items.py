@@ -79,6 +79,25 @@ def Revive():
 def SkipHatch():
     prop('nest', (0, 0, 0), 20, 1.1); crack(prop('egg_snow', (0, .8, 0), 0, 1.25, glow=1.4), 4.4); beast('frost_jerboa', (0, 2.4, 0), 10, 5.4, JOY, 1.1); return '#ffb52e'
 
+def rope(path, r=.3): tube(path, r, lambda i: '#e0a65a' if i % 4 < 2 else '#b9793a')
+def Pull50():
+    beast('storm_wolf', (-4.3, 0, -1.6), 10, 7.4, RUN, 1.34); beast('snow_markhor', (4.3, 0, -1.6), -10, 7.4, RUN, 1.5); beast('sun_lion', (0, 0, 2.2), 0, 9, RUN, 1.42)
+    P = [(-7.6, 6.2, 8), (-7.3, 4.6, 3), (-6.6, 3.6, -2), (-5, 3.2, -4.6), (-2.6, 2.9, -4.6), (0, 2.8, -4), (2.6, 2.9, -4.6), (5, 3.2, -4.6), (6.6, 3.6, -2), (7.3, 4.6, 3), (7.6, 6.2, 8)]
+    rope(smooth(P, 90), .46); return '#36a852'
+def smooth(P, n):
+    P = np.array([P[0]] + list(P) + [P[-1]], float); o = []
+    for u in np.linspace(0, len(P) - 3.001, n): i = int(u); t = u - i; a, b, c, d = P[i:i + 4]; o.append(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+    return o
+def Pull100():
+    def e(W):
+        for s, k in (('L', 1), ('R', -1)): turn(W, f'Arm{s}1', x=-77, z=k * 8); turn(W, f'Arm{s}2', x=-16)
+        turn(W, 'Head', x=-8)
+    beast('yeti_king', (0, 0, 6), 0, 17, ROAR, 1.3, edit=e)
+    box((19, 8, 8), '#8fdcff', (0, 5.2, -4), bevel=.5, rough=.25); box((19.4, 1.1, 8.4), '#ffffff', (0, 9.4, -4), bevel=.4, rough=.9)
+    for x in (-7, 7): box((1.4, 1.2, 12), '#8a5a34', (x, .6, -4.6), bevel=.2)
+    for x in (-4, 4): tube([(x, 1.4, -8.2), (x, 10.2, -8.4), (x, 10.2, .4)], .4, '#d8362f', 10)
+    return '#4b35c9'
+
 INK = (58, 40, 30)
 def make(name, small):
     start(('#ffffff', '#ffffff'), sun=(44, -34), power=3.3, warm='#fff4e0', fill=.85); bg = globals()[name](); bg, crop = (bg if isinstance(bg, tuple) else (bg, None)); crop = None if isinstance(crop, str) else crop
@@ -95,5 +114,5 @@ def make(name, small):
     low = Image.new('L', im.size); low.paste(edge, (0, int(16 * k))); full.paste(tuple(int(v * .62) for v in Image.new('RGB', (1, 1), bg).getpixel((0, 0))), mask=low); full.paste(INK, mask=edge); full.alpha_composite(im); full.convert('RGB').resize((512, 512) if not small else (300, 300), 3).save(f); print(f)
 
 if __name__ == '__main__':
-    a = sys.argv[1:]; small = 's' in a; names = [x for x in a if x != 's'] or [n for n in list(globals()) if n[0].isupper() and n in 'SpeedX2 CoinsX2 PackLeader Vip Nests Magnet Drakkar Lucky StarterPack PhoenixPack TrackReroll Lasso TrainHour CoinsS CoinsM CoinsL Potions YetiEvent Revive SkipHatch'.split()]
+    a = sys.argv[1:]; small = 's' in a; names = [x for x in a if x != 's'] or [n for n in list(globals()) if n[0].isupper() and n in 'SpeedX2 CoinsX2 PackLeader Vip Nests Magnet Drakkar Lucky StarterPack PhoenixPack TrackReroll Lasso TrainHour CoinsS CoinsM CoinsL Potions YetiEvent Revive SkipHatch Pull50 Pull100'.split()]
     for n in names: make(n, small)

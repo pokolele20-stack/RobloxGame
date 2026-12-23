@@ -20,17 +20,19 @@ local Quests = require(script.Parent.DailyQuests)
 local T = Net.T
 local Drill = {}
 
-type Work = { uid: string, boards: { Rules.Board }, started: number, runs: number, pulls: number, seen: number, streak: number, meters: number } -- runs: сколько заездов было к началу
+-- runs: сколько заездов было к началу, rest: в каком окне зверь уставал до этого, last: когда засчитан последний рывок.
+type Work = { uid: string, boards: { Rules.Board }, started: number, runs: number, rest: number?, last: number, pulls: number, seen: number, streak: number, meters: number }
 local active: { [Player]: Work } = {}
-local last: { [Player]: string } = {} -- кого тренировали: ему и достанется помощь, оплата которой пришла после конца
+local closed: { [Player]: any } = {} -- итог последней тренировки: клиент мог спросить его уже после закрытия
 local random = Random.new()
 local ENOUGH = 20 -- метров, чтобы тренировка пошла в дела: один рывок и «стоп» это ещё не тренировка
 local GRACE = 120 -- окно покупки останавливает время у клиента: столько ждём сверх срока
+local IDLE = 5 -- секунд без рывков: дальше «Скорость» копится как у стоящего
 
 -- true, если зверь подрос.
-local function feed(player: Player, pet: P.PetRow, pulls: number): boolean
+local function feed(player: Player, pet: P.PetRow, pulls: number, help: boolean?): boolean
 	local before = PetData.level(pet.x)
-	pet.x += pulls * Rules.xp(before)
+	pet.x += if help then Rules.helpXp(before, pulls) else pulls * Rules.xp(before)
 	if PetData.level(pet.x) > before then
 		P.changed(player)
 		return true
@@ -59,34 +61,41 @@ local function finish(player: Player): any
 	if meters >= ENOUGH then
 		Quests.report(player, "drill", 1)
 	end
+	if work.meters == 0 then
+		pet.t = work.rest -- ни разу не потянул, значит и не устал
+	end
 	P.changed(player)
-	return { meters = meters, best = before, flag = flag, x = pet.x }
+	closed[player] = { meters = meters, best = before, flag = flag, x = pet.x }
+	return closed[player]
 end
 
--- Помощь за Robux. Зверь растёт, даже если тренировка успела закончиться; растить некого — лакомства.
+-- Помощь за Robux. Зверь растёт, даже если тренировка успела закончиться или игрок перезашёл: кого тренировали, помнит сохранение.
+-- Его уже нет или он взрослый — помощь другому из упряжки, растить некого — лакомства.
 local function grant(player: Player, mult: number): boolean
 	local data = P.get(player)
 	if not data then
 		return false
 	end
 	local work = active[player]
-	local uid = if work then work.uid else last[player]
+	local uid = if work then work.uid else data.Help
 	local pet = uid and data.Pets[uid]
 	if not pet or Rules.grown(pet) then
 		pet = nil
-		for _, other in P.team(player, data) do
-			if not Rules.grown(other) then
-				pet = other
+		for _, id in data.Team do
+			local other = data.Pets[id]
+			if other and not Rules.grown(other) then
+				uid, pet = id, other
 				break
 			end
 		end
 	end
 	if not pet then
+		Push("Journey"):Fire(player, { late = true, help = true, item = "treat", count = 2 })
 		return (Inventory.Add(player, "treat", 2, { force = true }))
 	end
-	feed(player, pet, mult)
+	feed(player, pet, mult, true)
 	P.changed(player)
-	Push("Drill.Help"):Fire(player, { mult = mult, x = pet.x })
+	Push("Drill.Help"):Fire(player, { mult = mult, uid = uid, s = pet.s, x = pet.x })
 	return true
 end
 function Drill.grantHelp(mult: number): any
@@ -100,16 +109,26 @@ end
 
 -- Идёт ли тяга прямо сейчас: в это время «Скорость» копится как в заезде.
 function Drill.isPulling(player: Player): boolean
-	local work = active[player]
-	return work ~= nil and os.clock() - work.started < Rules.TIME and not Runs.isRunning(player)
+	local work, now = active[player], os.clock()
+	return work ~= nil and now - work.started < Rules.TIME and now - work.last < IDLE and not Runs.isRunning(player)
 end
 
 function Drill.Init()
 	Push("Drill.Help")
-	Players.PlayerRemoving:Connect(function(player: Player)
-		active[player] = nil
-		last[player] = nil
-	end)
+	-- Вышел посреди тяги: метры, рекорд и лакомство засчитываются. Почему слушаем дважды, написано в Runs.
+	local function listen()
+		Players.PlayerRemoving:Connect(function(player: Player)
+			finish(player)
+			closed[player] = nil
+		end)
+		game:BindToClose(function()
+			for player in table.clone(active) do
+				finish(player)
+			end
+		end)
+	end
+	listen()
+	PlayerData.Loaded:Once(listen)
 	Net.Handle("Drill.Start", {
 		rate = { burst = 4, perSecond = 1 },
 		args = { T.guid },
@@ -132,10 +151,11 @@ function Drill.Init()
 				return Net.fail("Tired")
 			end
 			finish(player) -- прошлая оборвалась на полпути: её метры не пропадают
+			closed[player] = nil
+			local seed, now = random:NextInteger(1, 1e6), os.clock()
+			active[player] = { uid = uid, boards = Rules.boards(seed), started = now, runs = data.Runs, rest = pet.t, last = now, pulls = 0, seen = 0, streak = 0, meters = 0 }
 			pet.t = P.window()
-			local seed = random:NextInteger(1, 1e6)
-			active[player] = { uid = uid, boards = Rules.boards(seed), started = os.clock(), runs = data.Runs, pulls = 0, seen = 0, streak = 0, meters = 0 }
-			last[player] = uid
+			data.Help = uid
 			P.changed(player)
 			return Net.ok({ uid = uid, seed = seed, s = pet.s, m = pet.m, x = pet.x, best = pet.b or 0 })
 		end,
@@ -169,6 +189,7 @@ function Drill.Init()
 				work.seen = board
 			end
 			if count > 0 then
+				work.last = os.clock()
 				work.meters += count
 				feed(player, pet, count)
 			end
@@ -179,7 +200,7 @@ function Drill.Init()
 		rate = { burst = 4, perSecond = 1 },
 		args = {},
 		handler = function(player: Player)
-			local result = finish(player)
+			local result = finish(player) or closed[player]
 			return if result then Net.ok(result) else Net.fail("Late")
 		end,
 	})

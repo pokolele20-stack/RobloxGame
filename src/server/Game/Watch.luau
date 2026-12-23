@@ -291,9 +291,15 @@ function Watch.loaded(player: Player, profile: any)
 	if profile.Data.Game.Settings.l_mush then
 		profile.Data.Game.Settings.gift = true
 	end
+	local mark, data = profile.Data.Watch, profile.Data.Game
+	-- Вторым шагом «Пути каюра» встала тренировка. Кто был дальше первого, сдвигается на один: иначе цели, уже взятые, наградили бы ещё раз.
+	if not mark.Steps then
+		mark.Steps = true
+		data.Journey.Step += if data.Journey.Step > 1 then 1 else 0
+		PlayerData.MarkDirty(profile)
+	end
 	-- До 23.12.2026 расстояние присылал клиент. Старый рекорд один раз срезается до того, что возможно с этими санями;
 	-- перерождение обнуляет «Скорость», поэтому после него предел берётся для самой большой.
-	local mark, data = profile.Data.Watch, profile.Data.Game
 	if not mark.Fair then
 		mark.Fair = true
 		local stats = Balance.runStats(if data.Rebirths > 0 then Balance.MAX_STAT else data.Speed, data.Up, Balance.bestSled(data.Sleds))

@@ -26,7 +26,8 @@ local Guard = {
 	ENTER = 1.5, -- сколько длится выход
 	calm = false, -- идёт урок: хранитель держится дальше и не закрывает дорогу
 	STRIKE = 0.95, -- через сколько после броска лапа падает на сани
-	up = 0, -- высота прыжка на старте: камера поднимает взгляд следом
+	d = 0, -- где на дороге стоит
+	up = 0, -- высота прыжка при выходе: камера поднимает взгляд следом
 }
 local mood: Animator.Mood = "run"
 local roar = 0 -- сколько ещё рычать
@@ -39,16 +40,48 @@ local fix = Vector3.zero -- сдвиг тела, при котором лапа 
 local from = 0
 
 -- Выход: откуда прыгает относительно места приземления. back назад, y вверх (минус: из-под земли), arc высота дуги.
-local ENTER: { [string]: { back: number, y: number, arc: number } } = {
-	yeti_king = { back = 106, y = 0, arc = 66 }, -- перемахивает через ворота с рогами и садится уже перед ними
-	storm_wolf = { back = 120, y = 0, arc = 40 },
+local ENTER: { [string]: { back: number, y: number, arc: number, lead: number? } } = {
+	yeti_king = { back = 125, y = 0, arc = 66 }, -- перемахивает через ворота с рогами и садится перед ними
+	storm_wolf = { back = 130, y = 0, arc = 40 },
 	crystal_dimetrodon = { back = 6, y = -34, arc = 26 }, -- пробивает дорогу снизу
 	dune_ammit = { back = 14, y = -36, arc = 34 },
 	candy_kraken = { back = 0, y = -46, arc = 16 },
-	inferno_dragon = { back = 130, y = 120, arc = -20 }, -- пикирует
+	inferno_dragon = { back = 130, y = 120, arc = -20, lead = 28 }, -- пикирует
 	toxic_hydra = { back = 0, y = -48, arc = 14 },
 	void_tarasque = { back = 4, y = 150, arc = 0 }, -- падает с неба
 }
+
+local GATE = { top = 48, half = 16 } -- ворота миров с запасом: высота и половина глубины
+local START = { d = -62, top = 60, half = 15 } -- ворота лагеря
+local ARCH = { top = 59, half = 12.5 } -- арка маятника
+local LEAD = 50 -- на каком расстоянии от саней приземляется
+local gate: { d: number, top: number, half: number }? = nil -- ворота, через которые он сейчас прыгает
+local over = { back = 0, arc = 0, land = 0 }
+local lastD: number? = nil
+local pace = 0 -- с какой скоростью бежит на самом деле
+
+-- На сколько сани отъедут от ворот мира, прежде чем хранитель прыгнет: приземляется он уже за воротами. Сани в это время едут в замедлении 0,45.
+function Guard.wait(v: number): number
+	return math.max(0, LEAD + 4 + 52 - v * 0.45 * Guard.ENTER * 0.6)
+end
+
+-- Высота дуги, при которой тело проходит над воротами. r: сколько ещё до места приземления.
+local function clear(e: any, d: number, half: number, power: number)
+	local g = gate :: any
+	local gap = d - g.d
+	over.back = if e.y == 0 then math.max(e.back, gap + half + 20) else e.back
+	over.arc = e.arc
+	if e.y < 0 then
+		return -- выходит из-под земли уже за воротами
+	end
+	for k = -2, 2 do
+		local r = math.clamp((gap + half * k / 2) / over.back, 0, 1)
+		local u = if e.y > 0 then math.sqrt(1 - r) else 1 - r ^ (1 / power)
+		if r > 0.01 and r < 0.99 then
+			over.arc = math.max(over.arc, math.min(130, (g.top - e.y * r) / (4 * u * (1 - u))))
+		end
+	end
+end
 
 function Guard.clear()
 	if Guard.rig then
@@ -58,7 +91,7 @@ function Guard.clear()
 end
 
 -- Новый хранитель начинает выход. big: рост во время события йети.
-function Guard.spawn(index: number, big: number)
+function Guard.spawn(index: number, big: number, lead: number?)
 	Guard.clear()
 	local z = Zones.list[index]
 	local rig = Rig.new(z.guard, Rig.heightFor(z.guard, z.guardSize * big), nil, if big > 1 then "gold" else "normal", z.guard)
@@ -81,6 +114,11 @@ function Guard.spawn(index: number, big: number)
 	Guard.x, cleared = 0, 0
 	fix = Vector3.zero
 	hop = Leap.new()
+	gate = if index == 1 then START else { d = z.start, top = GATE.top, half = GATE.half }
+	lastD, pace = nil, 0
+	if lead then
+		Guard.lead = math.clamp(lead, 10, (ENTER[z.guard] or ENTER.storm_wolf).lead or LEAD)
+	end
 end
 
 function Guard.roar(seconds: number)
@@ -113,14 +151,15 @@ local function impact(at: CFrame, power: number, dust: number?)
 end
 
 -- Погоня. dt игровое время, start: сани ещё только трогаются.
-function Guard.chase(dt: number, s: Sim.State, start: boolean)
+-- hold: дальше этого места он не бежит. Это ворота следующего мира: свой он не покидает.
+function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	local rig = Guard.rig
 	if not rig then
 		return
 	end
 	enter += dt
 	roar -= dt
-	local lead = if start then 30 else math.max(s.lead, 10)
+	local lead = if start then 24 else math.max(s.lead, 10)
 	if Guard.calm then
 		lead = math.max(lead, 85)
 	end
@@ -130,7 +169,7 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean)
 	end
 	-- Пока идёт выход, хранитель держится на виду, потом занимает своё место.
 	if enter < Guard.ENTER + 0.5 then
-		lead = math.min(lead, 50)
+		lead = math.min(lead, (ENTER[rig.id] or ENTER.storm_wolf).lead or LEAD)
 	end
 	-- Отстаёт не быстрее, чем уезжают сани: назад по дороге он не скользит.
 	Guard.lead = if start then lead else math.min(Guard.lead + (lead - Guard.lead) * (1 - math.exp(-dt * 4)), Guard.lead + s.v * dt)
@@ -141,6 +180,16 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean)
 	local aside = if enter < Guard.ENTER then 0 else Guard.side * (Guard.ASIDE + (if s.intro then 6 else 0)) * math.clamp((95 - Guard.lead) / 40, 0, 1)
 	Guard.x += (s.x + aside - Guard.x) * (1 - math.exp(-dt * (if math.abs(aside) > 1 then 5 else 3)))
 	local d = s.d - Guard.lead - 4
+	if hold then
+		-- Тормозит плавно и рычит вслед.
+		local last = lastD or hold
+		d = math.max(last, math.min(d, last + math.max(0, hold - last) * (1 - math.exp(-dt * 5))))
+		Guard.lead = s.d - d - 4
+	end
+	if lastD and dt > 0 then
+		pace += ((d - lastD) / dt - pace) * (1 - math.exp(-dt * 12))
+	end
+	lastD = d
 	if not start and Guard.lead < 70 then
 		trample(s, cleared, d + 8, Path.frame(d).LookVector)
 	end
@@ -157,29 +206,50 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean)
 	end
 	Alive.push(d + 14, Guard.x, 58, 1.7) -- деревья отшатываются от него
 
+	-- Арки над дорогой он перепрыгивает.
+	if enter > Guard.ENTER * 0.6 and not hop.to then
+		local arches = {}
+		for index = math.max(0, math.floor(d / Track.CHUNK)), math.floor((d + s.v * 1.6 + 120) / Track.CHUNK) do
+			for _, item in Sim.chunk(s, index) do
+				if item.kind == "swing" and item.d > d + 6 then
+					table.insert(arches, { at = item.d, pad = ARCH.half + rig.size.Z * 0.42, need = ARCH.top })
+				end
+			end
+		end
+		table.sort(arches, function(p: any, q: any)
+			return p.at < q.at
+		end)
+		Leap.over(hop, d, s.v, arches)
+	end
+	local flying = hop.to ~= nil and d > hop.from
+	local high = hop.tall > 40
 	local up = Leap.at(hop, s, d, Guard.x)
+	if flying and high and not hop.to then
+		impact(Path.frame(d, Guard.x, 1), 2.6 * math.clamp(1 - Guard.lead / 110, 0.2, 1))
+		Sound.play("smash", 0.5, math.clamp(1 - Guard.lead / 110, 0.2, 1))
+	end
 	Leap.pose(rig.anim, hop, up)
 	-- Обочина ниже дороги: тело опускается, когда на ней уже половина лап, а высоту каждой лапы считает Beast.
 	local sunk = 2.4 * math.clamp((math.abs(Guard.x) - Balance.TRACK_HALF - 2) / 6, 0, 1)
 	rig.anim.road, rig.anim.sunk = Guard.x, sunk + 0.2
 	up -= sunk
-	local speed = if start then 60 else s.v * 1.1
+	-- Лапы идут с той скоростью, с какой он движется: пока стоит, на месте не бежит.
+	local speed = if start then 0 else math.clamp(pace, 0, s.v * 1.5) * 1.1
 	local u = enter / (Guard.ENTER * 0.6)
 	if u < 1 then
-		-- Выход: дуга от своего места до дороги.
+		-- Выход: дуга от своего места до дороги, над воротами.
 		local e = ENTER[rig.id] or ENTER.storm_wolf
-		local way = if e.y > 0 then u * u else 1 - (1 - u) ^ (if start then 2.6 else 1.6) -- от ворот до саней мало места: йети проходит их на самом верху дуги
-		d -= e.back * (1 - way)
-		up = e.y * (1 - way) + e.arc * 4 * u * (1 - u)
-		Guard.up = if start then up else 0
-		-- Опускаясь, йети задевает спиной голову лося и сбивает с неё снег и щепки.
-		if start and u >= 0.86 and (enter - dt) / (Guard.ENTER * 0.6) < 0.86 then
-			for x = -8, 8, 8 do
-				Fx.smash(Path.frame(-50, x, 42), Vector3.new(0, 0, -30))
-			end
-			Fx.burst(Path.frame(-52, 0, 46), 40, { color = Color3.new(1, 1, 1), size = 9, life = 0.7, speed = 34, smoke = true })
-			Sound.play("smash", 0.9, 0.7)
+		local power = if start then 2 else 1.6
+		if enter - dt <= 0 then
+			over.land = d + (if start then 0 else s.v * 0.45 * Guard.ENTER * 0.6)
+			clear(e, over.land, (gate :: any).half + rig.size.Z * 0.42, power)
 		end
+		local way = if e.y > 0 then u * u else 1 - (1 - u) ^ power
+		-- Место приземления выбрано сразу и за санями не едет.
+		d = over.land - over.back * (1 - way)
+		Guard.lead = math.max(10, s.d - 4 - over.land)
+		up = e.y * (1 - way) + over.arc * 4 * u * (1 - u)
+		Guard.up = math.max(0, up)
 		mood = "air"
 		rig.anim.tau, rig.anim.up = if e.y > 0 then nil else u, up -- прыгает так же, как звери; сверху падает иначе
 		if e.y < 0 and not landed and up > -14 then
@@ -199,11 +269,12 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean)
 			mood = "roar"
 		else
 			-- Близко: машет лапой. Отстал: просто бежит. Между порогами зазор, чтобы не дёргался туда-обратно.
-			mood = if s.lead < 34 or (mood == "grab" and s.lead < 42) then "grab" else "run"
+			mood = if speed < 10 and up <= 0.5 then "roar" elseif s.lead < 34 or (mood == "grab" and s.lead < 42) then "grab" else "run"
 		end
 	end
 	rig.anim.crouch = 0
 	rig.anim.side = Guard.side
+	Guard.d = d
 	Animator.step(rig, dt, Path.frame(d, Guard.x, up - 0.2), mood, speed)
 end
 

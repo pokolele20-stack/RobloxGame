@@ -8,6 +8,8 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared:WaitForChild("Balance"))
 local PetData = require(Shared:WaitForChild("PetData"))
+local Drill = require(Shared:WaitForChild("Drill"))
+local Journey = require(Shared:WaitForChild("Journey"))
 local Eggs = require(Shared:WaitForChild("Eggs"))
 local Track = require(Shared:WaitForChild("Track"))
 local Plots = require(Shared:WaitForChild("Plots"))
@@ -32,7 +34,7 @@ local Camp = {}
 local folder = Instance.new("Folder")
 folder.Name = "Camp"
 
-type Runner = { rig: Rig.Rig, at: CFrame, mill: Rig.Rig, base: CFrame, block: Part, row: number, gap: number, lane: number, faint: number }
+type Runner = { rig: Rig.Rig, at: CFrame, mill: Rig.Rig, base: CFrame, block: Part, row: number, gap: number, lane: number, faint: number, prompt: ProximityPrompt?, click: ClickDetector? }
 type Nest = { rig: Rig.Rig, at: CFrame, ready: number, label: TextLabel, prompt: ProximityPrompt?, click: ClickDetector? }
 type Plot = {
 	key: string, team: string, built: number, members: { Party.Member }, folder: Folder, pets: { Runner },
@@ -370,6 +372,30 @@ local function clearPlot(plot: Plot)
 	plot.folder:Destroy()
 end
 
+-- Зверь этого места в упряжке, если его можно тренировать прямо сейчас.
+local function trainee(row: number): string?
+	local data = State.data
+	local uid = data and data.team[row]
+	local pet = uid and data.pets[uid]
+	return if pet and not Drill.grown(pet) and Drill.rested(pet, (Workspace:GetAttribute("Window") :: number?) or 0) then uid else nil
+end
+
+-- Свой зверь зовёт тренироваться так же, как готовое гнездо: клавишей, кнопкой на экране или нажатием на него.
+local function invite(p: Runner, name: string)
+	p.block.CanQuery = true
+	-- Считается от середины дорожки: у большой до торца дальше, чем у гнезда до края.
+	p.prompt = Ui.new("ProximityPrompt", { ActionText = L.t("train"), ObjectText = name, MaxActivationDistance = p.block.Size.Magnitude / 2 + 5, RequiresLineOfSight = false, Enabled = false }, p.block) :: ProximityPrompt
+	p.click = Ui.new("ClickDetector", { MaxActivationDistance = 0 }, p.block) :: ClickDetector
+	local function go()
+		local uid = trainee(p.row)
+		if uid and Hud.train_ then
+			Hud.train_(uid)
+		end
+	end
+	(p.prompt :: ProximityPrompt).Triggered:Connect(go);
+	(p.click :: ClickDetector).MouseClick:Connect(go)
+end
+
 -- Зверь на дорожке не длиннее места до соседней арки и лишь немного шире своего ряда. Возвращает его и расстояние до морды.
 local function runner(pet: Party.Member, gap: number, lane: number): (Rig.Rig, number)
 	local reach = math.min(Party.reach(pet, 6, 1), 24)
@@ -385,7 +411,7 @@ local function runner(pet: Party.Member, gap: number, lane: number): (Rig.Rig, n
 end
 
 -- Звери на дорожках: самые крупные сзади, по одному или по двое в ряд. Дорожки стоят вдоль ряда, друг за другом, и не заходят одна на другую.
-local function fillPets(plot: Plot, tread: number)
+local function fillPets(player: Player, plot: Plot, tread: number)
 	clearPets(plot)
 	local order = {}
 	for i in plot.members do
@@ -415,7 +441,11 @@ local function fillPets(plot: Plot, tread: number)
 			-- Морда рослого зверя держится за аркой, насколько хватает полотна под задними лапами.
 			local spot = at * CFrame.new(0, 2.2 * k, math.clamp(nose - 5.4 * k, 0.6 * k, 2.4 * k))
 			rig:place(spot) -- пока площадки нет в кадре, зверь ждёт на своём месте
-			table.insert(plot.pets, { rig = rig, at = spot, mill = mill, base = at, block = block, row = row, gap = gap, lane = lane, faint = 0 })
+			local p: Runner = { rig = rig, at = spot, mill = mill, base = at, block = block, row = row, gap = gap, lane = lane, faint = 0 }
+			if player == Env.player then
+				invite(p, L.name(PetData.pets[pet.s]))
+			end
+			table.insert(plot.pets, p)
 		end
 	end
 end
@@ -440,7 +470,7 @@ local function grow(player: Player, plot: Plot, members: { Party.Member })
 			old:destroy()
 			p.rig:place(p.at)
 			plot.gone = false
-			if player == Env.player and player:GetAttribute("Running") ~= true then
+			if player == Env.player and player:GetAttribute("Running") ~= true and not Hud.training then
 				Fx.burst(p.at * CFrame.new(0, p.rig.height * 0.5, 0), 22, { color = c("FFC94A"), color2 = c("FFE04A"), size = 2, life = 0.8, speed = 20 })
 				rise(p.at * CFrame.new(0, p.rig.height + 3, 0), L.t("age", pet.level), Ui.CREAM, 3)
 				Sound.play("level")
@@ -516,7 +546,7 @@ local function makePlot(player: Player, key: string): Plot
 	firm(Make.part(Vector3.new(70, 1, 72), base * CFrame.new(0, 0.1, 4), Ui.C.timber, f))
 	local top = firm(Make.part(Vector3.new(66, 1, 68), base * CFrame.new(0, 0.3, 4), c(DECK[tread]), f))
 	TrackView.studs(top, top.Color)
-	fillPets(plot, tread)
+	fillPets(player, plot, tread)
 	fillNests(player, plot)
 	-- Дорожка для самого игрока. Вывеска только над своей: на чужой не побежишь.
 	local spot = Plots.mill(number)
@@ -667,7 +697,7 @@ local function sync(player: Player): Plot
 				grow(player, plot, members)
 			else
 				plot.members = members
-				fillPets(plot, (player:GetAttribute("Tread") :: number?) or 1)
+				fillPets(player, plot, (player:GetAttribute("Tread") :: number?) or 1)
 			end
 		end
 		return plot
@@ -806,6 +836,14 @@ local function goal(plot: Plot, now: number): (string, Vector3?)
 			end
 		end
 	end
+	local step = Journey.steps[data.journey.Step]
+	if step and step.kind == "drill" then
+		for _, p in plot.pets do
+			if trainee(p.row) then
+				return "hint_drill", p.at.Position + Vector3.new(0, p.rig.height + 4, 0)
+			end
+		end
+	end
 	if not data.settings.mill then
 		return "hint_mill", Plots.mill((Env.player:GetAttribute("Plot") :: number?) or 1).Position + Vector3.new(0, 7, 2)
 	end
@@ -879,6 +917,10 @@ function Camp.update(dt: number, inCamp: boolean)
 				local dt = plot.owed
 				plot.owed = 0
 				for _, p in plot.pets do
+					if p.prompt and p.click then
+						local ready = not away and not gym.on and not opening and trainee(p.row) ~= nil
+						p.prompt.Enabled, p.click.MaxActivationDistance = ready, if ready then 90 else 0
+					end
 					if away then
 						-- Звери уехали: на площадке остаются пустые дорожки.
 						if not plot.gone then

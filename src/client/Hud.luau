@@ -26,6 +26,8 @@ local PetIcon = require(script.Parent.PetIcon)
 local Hud = {
 	open = nil :: ((string, boolean?) -> ())?, -- открыть окно по имени, ставит Windows
 	run_ = nil :: (() -> ())?, -- начать заезд, ставит Main
+	train_ = nil :: ((string) -> ())?, -- тренировать зверя, ставит Main
+	training = false, -- идёт тренировка: заезд, окна и круги лагеря ждут
 	giveUp = nil :: (() -> ())?, -- закончить заезд в сцене поимки, ставит Main
 	-- Стрелки указателя. Внутри окна это вкладки.
 	SIGNS = {
@@ -721,8 +723,8 @@ function Hud.prize(title: string, item: string, text: string)
 	end
 	prizing = true
 	while #prizes > 0 do
-		-- В сцене вылупления остальные экраны выключены: доска подождёт её конца.
-		while World.indoors do
+		-- В сцене вылупления и на тренировке остальные экраны выключены: доска подождёт конца.
+		while World.indoors or not (Env.gui :: any).Pops.Enabled do
 			task.wait(0.3)
 		end
 		local row = table.remove(prizes, 1) :: { string }
@@ -791,6 +793,7 @@ end
 local ERR: { [string]: string } = {
 	SoldOut = "sold_out", NotEnough = "not_enough", EquipFull = "full", BagFull = "bag_full", Restricted = "restricted", Unavailable = "not_sold", AlreadyOwned = "owned", LimitReached = "owned",
 	TooEarly = "too_early", NotComplete = "too_early", Locked = "too_early", AlreadyClaimed = "taken", Empty = "nest_empty", LastPet = "last_pet", Max = "max", NotOwned = "gone", Late = "too_late",
+	Tired = "drill_tired", ["Drill.Start:Max"] = "drill_max",
 	TooFast = "busy", Busy = "busy", NotReady = "busy", NetworkError = "no_link",
 	["Codes.Redeem:NotFound"] = "code_bad", ["Codes.Redeem:Invalid"] = "code_bad", ["Codes.Redeem:AlreadyRedeemed"] = "code_used", ["Codes.Redeem:Locked"] = "code_wait",
 	["Run.FreeRevive:Unavailable"] = "taken", ["Pets.Fuse:NotEnough"] = "fuse_why", ["Pets.FuseAll:NotEnough"] = "fuse_why", ["Pets.Feed:NotEnough"] = "none_left", ["Potion.Use:NotEnough"] = "none_left", ["Rebirth:NotEnough"] = "slow",

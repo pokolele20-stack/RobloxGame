@@ -31,6 +31,7 @@ export type Data = {
 	Wild: { Window: number, Got: { number } }, Trade: { Window: number, Sold: { number } },
 	Intro: boolean, Runs: number, Hatched: number, FreeRevive: number, YetiEvent: number, Settings: { [string]: boolean },
 	Gifts: { Day: number, Sec: number, Got: { number } }, -- посылки за сегодня: сколько секунд сыграно, какие взяты
+	Help: string?, -- кого тренировали последним: ему достанется помощь, оплата которой дошла после перезахода
 	Unknown: any, -- звери и предметы, которых этот сервер не знает (Save)
 }
 
@@ -44,7 +45,7 @@ local FRIENDS = 3 -- больше друзей монет не прибавля�
 local pals: { [Player]: { [Player]: boolean } } = {} -- кто из присутствующих с кем дружит
 
 -- Настройки и отметки «это обучение уже было».
-local SETTINGS = { "music", "sound", "ru", "l_steer", "l_jump", "l_mush", "l_roller", "l_swing", "l_pulse", "l_drop", "l_mud", "l_bounce", "l_ramp", "l_egg", "l_power", "l_wild" }
+local SETTINGS = { "music", "sound", "ru", "l_steer", "l_jump", "l_mush", "l_roller", "l_swing", "l_pulse", "l_drop", "l_mud", "l_bounce", "l_ramp", "l_egg", "l_power", "l_wild", "l_drill" }
 
 function P.default(): Data
 	-- Первый зверь выдаётся в P.starter: всё, что лежит здесь, дописывается в каждое сохранение при каждом входе.

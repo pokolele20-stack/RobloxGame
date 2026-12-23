@@ -126,6 +126,33 @@ local function plan(hop: Hop, s: Sim.State, d: number, x: number, v: number, bod
 	end
 end
 
+-- Большой прыжок хранителя через арки над дорогой. at: середина арки, pad: сколько до неё и после неё тело должно быть выше need.
+function Leap.over(hop: Hop, d: number, v: number, list: { { at: number, pad: number, need: number } })
+	local first = list[1]
+	if hop.to or not first then
+		return
+	end
+	v = math.max(v, 40)
+	local reach = math.max(v * 0.5, first.pad * 1.7, 45)
+	local from, to, count = first.at - reach * RISE * 2, first.at + reach * (1 - RISE) * 2, 1
+	if from - v * LOAD > d then
+		return
+	end
+	-- Следующая арка сразу за первой: приземлиться между ними негде, берутся одним прыжком.
+	while list[count + 1] and list[count + 1].at - list[count + 1].pad < to + v * LOAD do
+		count += 1
+		to = list[count].at + reach * (1 - RISE) * 2
+	end
+	from = math.max(from, d + v * LATE)
+	local tall = 0
+	for i = 1, count do
+		for _, at in { list[i].at - list[i].pad, list[i].at, list[i].at + list[i].pad } do
+			tall = math.max(tall, list[i].need / math.max(0.4, curve((at - from) / (to - from), RISE)))
+		end
+	end
+	hop.from, hop.to, hop.load, hop.rise, hop.tall, hop.top = from, to, from - d, RISE, tall, nil
+end
+
 -- Высота зверя на расстоянии d. Без body прыгает только через пропасти: хранитель препятствия сносит.
 function Leap.at(hop: Hop, s: Sim.State, d: number, x: number, body: Body?): number
 	local v = math.max(s.v, 40)

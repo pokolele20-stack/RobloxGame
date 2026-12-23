@@ -1,10 +1,10 @@
--- Звери со скелетом: строка на зверя, столбцы это фазы бега и настроения. BEASTS подставляется из списка ниже.
+-- Звери со скелетом: строка на зверя, столбцы это фазы бега и настроения.
 local Animator, Party = mod("Animator"), mod("Party")
 env.view = Vector2.new(1500, 900)
 char:Destroy() for _, c in WS:GetChildren() do if c:IsA("BasePart") and c.ClassName ~= "Terrain" then c:Destroy() end end
 local cam = WS.CurrentCamera
 local list = {}
-for _, id in PetData.order do if RS.Models:FindFirstChild(PetData.pets[id].model) and RS.Models[PetData.pets[id].model]:GetAttribute("Skin") then table.insert(list, id) end end
+for _, id in PetData.order do if RS.Models:FindFirstChild(id) then table.insert(list, id) end end
 for _, id in list do
 	local rigs = {}
 	local function put(k, row, mood, steps, mut)

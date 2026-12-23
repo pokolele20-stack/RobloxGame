@@ -11,6 +11,7 @@ local Products = require(Shared:WaitForChild("Products"))
 local Zones = require(Shared:WaitForChild("Zones"))
 local Track = require(Shared:WaitForChild("Track"))
 local Merchant = require(Shared:WaitForChild("Merchant"))
+local Drill = require(Shared:WaitForChild("Drill"))
 local Journey = require(Shared:WaitForChild("Journey"))
 local QuestPool = require(Shared:WaitForChild("QuestPool"))
 local Config = require(ReplicatedStorage:WaitForChild("LihFolkConfig")) :: any
@@ -108,6 +109,7 @@ function builders.pets(b: Frame, data: any)
 			end
 		end
 	end)
+	local window = (Workspace:GetAttribute("Window") :: number?) or 0
 	for i, uid in uids do
 		local pet = data.pets[uid]
 		local rarity = PetData.pets[pet.s].rarity
@@ -130,6 +132,10 @@ function builders.pets(b: Frame, data: any)
 		if pet.m ~= "normal" then
 			Ui.text(card.frame, L.name(PetData.MUTATION[pet.m]), UDim2.fromOffset(12, 7), UDim2.fromOffset(90, 20), 16, { align = LEFT })
 		end
+		-- Отдохнул и готов тренироваться.
+		if Drill.rested(pet, window) and not Drill.grown(pet) then
+			Ui.pic(card.frame, "rush", UDim2.new(1, -9, 1, -36), UDim2.fromOffset(28, 28), C.green, V2(1, 1))
+		end
 	end
 	-- Карточка выбранного.
 	if not selected then
@@ -140,23 +146,39 @@ function builders.pets(b: Frame, data: any)
 	local rarity = PetData.pets[pet.s].rarity
 	local side = Ui.panel(b, UDim2.new(1, 0, 0, 0), UDim2.new(0, 284, 1, 0), C.card, V2(1, 0))
 	local level = PetData.level(pet.x)
-	PetIcon.pet(side, pet.s, pet.m, UDim2.new(0.5, 0, 0, 104), UDim2.fromOffset(212, 212))
-	Ui.text(side, L.name(PetData.pets[pet.s]), UDim2.fromOffset(8, 202), UDim2.new(1, -16, 0, 34), 28)
-	Ui.tag(side, (if pet.m ~= "normal" then L.name(PetData.MUTATION[pet.m]) .. ", " else "") .. L.name(PetData.RARITY[rarity]), UDim2.new(0.5, 0, 0, 238), 17, Ui.RANK[rarity], MID)
+	PetIcon.pet(side, pet.s, pet.m, UDim2.new(0.5, 0, 0, 60), UDim2.fromOffset(134, 134))
+	Ui.text(side, L.name(PetData.pets[pet.s]), UDim2.fromOffset(8, 118), UDim2.new(1, -16, 0, 34), 28)
+	Ui.tag(side, (if pet.m ~= "normal" then L.name(PetData.MUTATION[pet.m]) .. ", " else "") .. L.name(PetData.RARITY[rarity]), UDim2.new(0.5, 0, 0, 152), 17, Ui.RANK[rarity], MID)
 	-- Взросление: уровень и сколько осталось до следующего.
 	local from, to = PetData.levelXp(level), PetData.levelXp(level + 1)
-	Ui.text(side, L.t("age", level), UDim2.fromOffset(22, 270), UDim2.fromOffset(120, 24), 20, { align = LEFT })
-	Ui.text(side, L.t("pulls", L.num(PetData.power(pet.s, pet.m, pet.x))), UDim2.new(1, -22, 0, 270), UDim2.fromOffset(140, 24), 20, { anchor = V2(1, 0), align = RIGHT })
-	local _, fill = Ui.bar(side, UDim2.new(0.5, 0, 0, 298), UDim2.new(1, -44, 0, 7), C.gold, MID)
+	Ui.text(side, L.t("age", level), UDim2.fromOffset(22, 180), UDim2.fromOffset(120, 24), 20, { align = LEFT })
+	Ui.text(side, L.t("pulls", L.num(PetData.power(pet.s, pet.m, pet.x))), UDim2.new(1, -22, 0, 180), UDim2.fromOffset(140, 24), 20, { anchor = V2(1, 0), align = RIGHT })
+	local _, fill = Ui.bar(side, UDim2.new(0.5, 0, 0, 206), UDim2.new(1, -44, 0, 7), C.gold, MID)
 	fill.Size = UDim2.fromScale(if level >= PetData.MAX_LEVEL then 1 else math.clamp((pet.x - from) / (to - from), 0.03, 1), 1)
+	-- Тренировка: главная кнопка, под словом состояние зверя.
+	local grown, rested = Drill.grown(pet), Drill.rested(pet, window)
+	local go = Ui.button(side, L.t("train"), UDim2.new(0.5, 0, 0, 219), UDim2.new(1, -36, 0, 66), if rested and not grown then C.red else C.bark, function()
+		if grown or not rested then
+			Hud.toast(L.t(if grown then "drill_max" else "drill_tired"))
+		elseif Hud.train_ then
+			Hud.train_(uid)
+		end
+	end, { anchor = MID, px = 27 })
+	go.label.Position, go.label.Size = UDim2.fromOffset(0, 4), UDim2.new(1, 0, 0, 32)
+	local rest = Ui.text(go.label.Parent, L.t(if grown then "drill_adult" else "drill_rested"), UDim2.fromOffset(0, 33), UDim2.new(1, 0, 0, 22), 20, { color = Ui.CREAM })
+	if not grown and not rested then
+		table.insert(timers, function()
+			rest.Text = L.t("drill_resting", L.time(((Workspace:GetAttribute("WindowEnds") :: number?) or 0) - Workspace:GetServerTimeNow()))
+		end)
+	end
 	local on = inTeam[uid]
-	local y = 318
+	local y = 290 -- четыре кнопки помещаются до низа карточки
 	local function act(text: string, color: Color3, run: () -> ()): Ui.Button
 		local made = Ui.button(side, text, UDim2.new(0.5, 0, 0, y), UDim2.new(1, -36, 0, 44), color, run, { anchor = MID, px = 21 })
 		y += 47
 		return made
 	end
-	act(L.t(if on then "unequip" else "equip"), if on then C.timber else C.red, function()
+	act(L.t(if on then "unequip" else "equip"), if on then C.timber else C.blue, function()
 		ask("Team.Toggle", uid)
 	end)
 	local treats = data.items.treat or 0
@@ -910,8 +932,8 @@ end
 
 -- stay: не закрывать, если окно уже открыто. Так его открывает круг на снегу.
 function Windows.open(name: string, stay: boolean?)
-	if not (layer.Parent :: ScreenGui).Enabled then
-		return -- идёт сцена вылупления
+	if not (layer.Parent :: ScreenGui).Enabled or Hud.training then
+		return -- идёт сцена вылупления или тренировка
 	end
 	if current == name then
 		if not stay then
@@ -988,10 +1010,15 @@ function Windows.init()
 		end
 	end)
 	State.changed:Connect(refresh)
-	Net.On("Hatched", Hatch.show)
+	Net.On("Hatched", function(got: any)
+		while Hud.training do
+			task.wait(0.2) -- купленный зверь появится, когда игрок вернётся в лагерь
+		end
+		Hatch.show(got)
+	end)
 	-- Окна, привязанные к трассе, перерисовываются вместе с ней.
 	Workspace:GetAttributeChangedSignal("Window"):Connect(function()
-		if current == "tracks" or current == "trade" then
+		if current == "tracks" or current == "trade" or current == "pets" then
 			refresh()
 		end
 	end)
