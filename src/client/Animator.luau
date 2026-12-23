@@ -4,7 +4,7 @@
 local Rig = require(script.Parent.Rig)
 local Beast = require(script.Parent.Beast)
 
-export type Mood = "idle" | "run" | "panic" | "air" | "joy" | "sleep" | "trip" | "grab" | "roar"
+export type Mood = "idle" | "run" | "panic" | "air" | "joy" | "sleep" | "trip" | "grab" | "roar" | "pin"
 type Pose = { [string]: { number } }
 
 local Animator = {}

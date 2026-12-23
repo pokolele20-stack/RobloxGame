@@ -542,9 +542,10 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		o.beat = 0.6 * sin(t * 13)
 		o.spread = 1
 		o.arms = 0.9
+		local tuck = 1 - min(1, abs(dive) / 0.3) -- в верхней точке лапы поджаты
 		for _, l in legs do
 			local wag = 0.06 * sin(t * 15 + l.side)
-			foot[l.name] = if l.front then { 0.24, -0.5 + wag, 0.35 } else { 0.16, 0.45 - dive * 1.2 + wag, -0.8 }
+			foot[l.name] = if l.front then { 0.24 + 0.2 * tuck, -0.5 + 0.4 * tuck + wag, 0.35 - 0.7 * tuck } else { 0.16 + 0.22 * tuck, 0.45 - dive * 1.2 - 0.3 * tuck + wag, -0.8 }
 		end
 	elseif mood == "joy" then
 		-- Радуется: пружинит на месте, рявкает, машет всем, чем можно.
@@ -560,6 +561,24 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		o.air, o.flash = up, up * 0.6
 		for _, l in legs do
 			foot[l.name] = { (if l.front then 0.35 else 0.2) * up, (if l.front then -0.12 else 0.1) * up, -0.5 * up }
+		end
+	elseif mood == "pin" then
+		-- Поймал: одна лапа давит на сани (a.pin: высота саней в длинах ноги), морда опускается к добыче. Рычит, раз в пару секунд рявкает в лицо.
+		local c = (a.since / 2.7) % 1
+		local snarl = ease((c - 0.12) / 0.1) * (1 - ease((c - 0.55) / 0.2))
+		o.lift, o.pitch = -0.03 + 0.008 * breath, (if #legs > 0 then -0.12 else 0) - 0.05 * snarl
+		o.chest = 0.02 * breath
+		o.slide = -0.07 * snarl
+		o.neck, o.head = -0.4 + 0.03 * breath + 0.12 * snarl, 0.2 + 0.1 * snarl + 0.025 * sin(t * 55) * snarl
+		o.jaw = -0.3 - 0.04 * sin(t * 9) - 0.6 * snarl
+		o.look, o.tilt = -(0.16 + 0.42 * snarl) * (a.side or 1), 0.1 * sin(t * 0.9)
+		o.ears, o.tail = -0.75, 0.25 + 0.1 * sin(t * 1.4)
+		o.spread, o.beat = 0.9 * snarl + 0.25, 0.2 * sin(t * 3)
+		o.flash = snarl * 0.5
+		for _, l in legs do
+			if l.front and l.side == (a.side or 1) then
+				foot[l.name] = { a.pin or 0.25, -0.35, 0 }
+			end
 		end
 	elseif cry then
 		-- Рёв на месте идёт кругами: вдох, рёв, удар. Обезьянье тело встаёт на дыбы с поднятыми кулаками и бьёт в землю.
@@ -629,6 +648,15 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				a.next = t + 1.2 + math.random() * 3.2
 			end
 		end
+	end
+
+	-- Присед перед прыжком: корпус вниз, морда и уши прижаты, хвост вверх.
+	local low = a.crouch or 0
+	if low > 0 and mood ~= "air" then
+		o.lift -= (if float then 0.05 else 0.36 * (if legs[1] then legs[1].len / h else 0.25)) * low
+		o.pitch -= 0.07 * low
+		o.neck, o.head = o.neck - 0.16 * low, o.head + 0.1 * low
+		o.ears, o.tail = o.ears - 0.4 * low, o.tail + 0.2 * low
 	end
 
 	-- Крен и взгляд в поворот.

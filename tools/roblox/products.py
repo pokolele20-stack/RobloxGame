@@ -15,7 +15,7 @@ for n, line in enumerate(lines):
     if not m or not group: continue
     url, field = URL[group]
     key, price, name, about = m.groups()
-    r = subprocess.run(['curl', '-s', '-X', 'POST', '-H', '@-', '--form-string', f'name={name}', '--form-string', f'description={about}',
+    r = subprocess.run(['curl', '-s', '-X', 'POST', '-H', '@-', '--form-string', f'name={name}', '--form-string', f'description={about or name}',
                         '--form-string', f'price={price}', '--form-string', 'isForSale=true', '-F', f'imageFile=@{icons / key}.png;type=image/png', url],
                        input=f"x-api-key: {os.environ['RBX_KEY']}\n", capture_output=True, text=True).stdout
     try: new = json.loads(r).get(field) or json.loads(r).get('id')

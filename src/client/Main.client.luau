@@ -93,7 +93,10 @@ Net.On("Level", function(info: any)
 end)
 Workspace:GetAttributeChangedSignal("Window"):Connect(function()
 	local weather = Weather.of((Workspace:GetAttribute("Window") :: number?) or 0)
-	Hud.toast(L.t("track_new", L.name(weather), if L.ru then weather.dru else weather.den))
+	-- Обычная погода не новость, и посреди заезда надпись мешает.
+	if weather.id ~= "clear" and not RunView.active then
+		Hud.toast(L.t("track_new", L.name(weather), if L.ru then weather.dru else weather.den))
+	end
 	World.weather(weather.id)
 end)
 MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId: number, productId: number, bought: boolean)

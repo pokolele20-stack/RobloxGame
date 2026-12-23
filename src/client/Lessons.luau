@@ -1,0 +1,238 @@
+--!strict
+-- Обучение на ходу. Первая встреча с препятствием: время замедляется, на доске одна строка и клавиша, нужное действие возвращает скорость.
+local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Sim = require(Shared:WaitForChild("Sim"))
+local Track = require(Shared:WaitForChild("Track"))
+local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"))
+local Env = require(script.Parent.Env)
+local State = require(script.Parent.State)
+local Hud = require(script.Parent.Hud)
+local Sound = require(script.Parent.Sound)
+local Ui = require(script.Parent.Ui)
+local L = require(script.Parent.L10n)
+local Make = require(script.Parent.Make)
+local Path = require(script.Parent.Path)
+local Rig = require(script.Parent.Rig)
+
+local Lessons = {}
+-- Действия, которым учим руками: с какого расстояния замедлять и где время почти стоит, пока игрок не нажмёт.
+local DO = { steer = { from = 88, wait = 40 }, jump = { from = 47, wait = 27 }, mush = { from = 64, wait = 22 } }
+-- Остальное только показываем: чуть замедлить и сказать, что это.
+local SHOW = { roller = "roller", swing = "swing", pulse = "pulse", drop = "drop", mud = "mud", bounce = "bounce", ramp = "ramp", egg = "egg", power = "power" }
+local SHOW_TIME, PATIENCE = 1.7, 9
+
+type Lesson = { id: string, item: Track.Item?, real: number, done: boolean }
+local now: Lesson? = nil
+local known: { [string]: boolean } = {}
+local scale = 1
+local card: GuiObject? = nil
+local keys: { GuiObject } = {}
+local mark: BasePart? = nil
+
+local function device(): string
+	local last = UserInputService:GetLastInputType()
+	if string.find(last.Name, "Gamepad") then
+		return "pad"
+	end
+	return if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then "touch" else "keys"
+end
+
+local CAPS: { [string]: { [string]: { string } } } = {
+	keys = { steer = { "A", "D" }, jump = { "Space" }, mush = { "Shift" } },
+	pad = { steer = { "L" }, jump = { "A" }, mush = { "X" } },
+}
+
+local function hide()
+	if card then
+		card:Destroy()
+		card = nil
+	end
+	keys = {}
+	if mark then
+		mark:Destroy()
+		mark = nil
+	end
+end
+
+-- Крест над камнем: сквозь упряжку его не видно.
+local function point(item: Track.Item)
+	local at = Make.anchor(Path.frame(item.d, item.x, 13), Rig.root)
+	local g = Ui.new("BillboardGui", { Size = UDim2.fromScale(7, 7), AlwaysOnTop = true, LightInfluence = 0 }, at)
+	Ui.pic(g, "cross", UDim2.new(), UDim2.fromScale(1, 1), Ui.C.red)
+	mark = at
+end
+
+local function show(id: string)
+	hide()
+	local how = device()
+	local caps: { string } = CAPS[how] and CAPS[how][id] or {}
+	local text = L.t("l_" .. id)
+	local px = 30
+	local wide = 0
+	for _, cap in caps do
+		wide += math.max(56, Ui.wide(cap, 26) + 34) + 8
+	end
+	local slide = DO[id] ~= nil and how == "touch" and id == "steer"
+	if slide then
+		wide = 150
+	end
+	local w = Ui.wide(text, px) + 64 + wide + (if wide > 0 then 14 else 0)
+	local f = Ui.pic(Hud.top(), "plank", UDim2.new(0.5, 0, 0, 92), UDim2.fromOffset(w, 84), Ui.C.timber, Vector2.new(0.5, 0))
+	local x = 28
+	for _, cap in caps do
+		local size = math.max(56, Ui.wide(cap, 26) + 34)
+		local key = Ui.panel(f, UDim2.fromOffset(x, 11), UDim2.fromOffset(size, 54), Ui.C.pale)
+		Ui.text(key, cap, UDim2.new(), UDim2.new(1, 0, 1, -4), 26)
+		table.insert(keys, key)
+		x += size + 8
+	end
+	if slide then
+		-- Палец ездит по дорожке.
+		Ui.new("Frame", { BackgroundColor3 = Ui.C.track, Position = UDim2.fromOffset(x + 10, 35), Size = UDim2.fromOffset(130, 6), BorderSizePixel = 0 }, f)
+		local dot = Ui.pic(f, "octo", UDim2.fromOffset(x + 75, 38), UDim2.fromOffset(40, 40), Ui.C.pale, Vector2.new(0.5, 0.5))
+		table.insert(keys, dot)
+		x += 150
+	end
+	Ui.text(f, text, UDim2.fromOffset(x + (if wide > 0 then 14 else 4), 0), UDim2.new(0, w, 1, -8), px, { color = Ui.CREAM, align = Enum.TextXAlignment.Left })
+	local grow = Ui.scale(f, 0.8)
+	Ui.tween(grow, 0.16, { Scale = 1 })
+	card = f
+end
+
+function Lessons.busy(): boolean
+	return now ~= nil and DO[(now :: Lesson).id] ~= nil
+end
+
+function Lessons.reset()
+	now, scale = nil, 1
+	hide()
+end
+
+local function start(id: string, item: Track.Item?)
+	now = { id = id, item = item, real = 0, done = false }
+	show(id)
+	if DO[id] then
+		if id == "steer" then
+			point(item :: Track.Item)
+		end
+		Sound.bend(0.6)
+	end
+end
+
+local function finish()
+	local l = now :: Lesson
+	known[l.id] = true
+	now = nil
+	hide()
+	Sound.bend(1)
+	if not Env.test then
+		task.spawn(Net.Request, "Setting", "l_" .. l.id, true)
+	end
+end
+
+local function fresh(id: string): boolean
+	return not known[id] and not (State.data and State.data.settings["l_" .. id])
+end
+
+-- Сани уже не заденут ни один камень этого ряда.
+local function clear(s: Sim.State, item: Track.Item): boolean
+	for _, other in Sim.chunk(s, math.floor(item.d / Track.CHUNK)) do
+		if other.kind == "block" and math.abs(other.d - item.d) < 6 and math.abs(other.x - s.x) < other.r + 3.4 then
+			return false
+		end
+	end
+	return true
+end
+
+-- Что впереди, чего игрок ещё не видел.
+local function look(s: Sim.State)
+	if s.air or s.nitro > 0 or s.ghost > 0 then
+		return
+	end
+	if s.wild and s.wild.gap < 60 and fresh("wild") then
+		start("wild", nil)
+		return
+	end
+	for index = math.max(0, math.floor(s.d / Track.CHUNK)), math.floor((s.d + 170) / Track.CHUNK) do
+		local items = Sim.chunk(s, index)
+		for _, item in items do
+			local far = item.d - s.d
+			if far < 12 or far > 170 or s.taken[item.id] then
+				continue
+			end
+			if item.kind == "block" then
+				local row = 0
+				for _, other in items do
+					row += if other.kind == "block" and math.abs(other.d - item.d) < 6 then 1 else 0
+				end
+				local id = if row < 3 then "steer" elseif fresh("jump") then "jump" else "mush"
+				if fresh(id) and far < DO[id].from and far > DO[id].wait and (row >= 3 or math.abs(item.x - s.x) < item.r + 5) then
+					if id == "mush" then
+						s.energy = 1
+					end
+					start(id, item)
+					return
+				end
+			else
+				local id = SHOW[item.kind]
+				if id and fresh(id) and far < 40 + s.v * 0.55 then
+					start(id, item)
+					return
+				end
+			end
+		end
+	end
+end
+
+-- Вызывается каждый кадр заезда. real: настоящее время кадра. Возвращает, во сколько раз замедлить игру.
+function Lessons.update(real: number, s: Sim.State, input: Sim.Input): number
+	if not now then
+		look(s)
+	end
+	local want = 1
+	local l = now
+	if l then
+		l.real += real
+		local far = if l.item then l.item.d - s.d else 0
+		local need = DO[l.id]
+		if need then
+			local item = l.item :: Track.Item
+			local acted = if l.id == "steer" then clear(s, item) elseif l.id == "jump" then s.air else s.nitro > 0
+			want = if far > need.wait then 0.16 else 0.02
+			if l.id == "steer" and math.abs(input.steer) > 0.2 then
+				want = 0.6
+			elseif (l.id == "jump" and input.jump) or (l.id == "mush" and input.nitro) then
+				want, scale = 1, 1
+			end
+			if acted or far < 4 or l.real > PATIENCE then
+				finish()
+				want = 1
+			end
+		else
+			want = 0.38
+			if l.real > SHOW_TIME or (l.item and far < 0) then
+				finish()
+				want = 1
+			end
+		end
+	end
+	scale += (want - scale) * (1 - math.exp(-real * 11))
+	-- Клавиши на доске нажимаются по очереди, палец ездит.
+	local t = os.clock()
+	for i, key in keys do
+		if #keys == 1 and device() == "touch" then
+			key.Position = UDim2.fromOffset(103 + math.sin(t * 4) * 48, 38)
+		else
+			local down = math.sin(t * 7 + i * math.pi) > 0.2
+			key.Position = UDim2.fromOffset(key.Position.X.Offset, if down then 15 else 10)
+		end
+	end
+	if l and (l.id == "jump" or l.id == "mush") then
+		Hud.press(l.id, 1 + 0.12 * math.abs(math.sin(t * 6)))
+	end
+	return scale
+end
+
+return Lessons

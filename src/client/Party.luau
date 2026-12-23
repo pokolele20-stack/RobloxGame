@@ -5,6 +5,7 @@ local PetData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("P
 local Zones = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Zones"))
 local Rig = require(script.Parent.Rig)
 local Make = require(script.Parent.Make)
+local Leap = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Leap"))
 local Path = require(script.Parent.Path)
 local Animator = require(script.Parent.Animator)
 local Fx = require(script.Parent.Fx)
@@ -17,12 +18,13 @@ local MAX_SHOWN = 6
 local SLED = 0.8 -- сани меньше зверей: главные в кадре звери
 local SOLO = 12 -- шире этого зверь занимает весь ряд
 
-type Puller = { rig: Rig.Rig, ahead: number, lane: number, x: number, rope: Part, row: number }
+type Puller = { rig: Rig.Rig, ahead: number, lane: number, x: number, rope: Part, row: number, hop: Leap.Hop }
 export type Party = {
-	sled: Rig.Rig, pets: { Puller }, seat: Vector3, frame: CFrame, tilt: number, bounce: number,
+	sled: Rig.Rig, pets: { Puller }, seat: Vector3, frame: CFrame, tilt: number,
+	pitch: number, cower: number, -- пойманы: насколько задран нос саней, насколько звери обернулись и присели
 	loud: boolean?, -- слышны ли шаги: только у своей упряжки
 	snow: ParticleEmitter, fire: ParticleEmitter, holder: Part, trails: { Trail },
-	update: (Party, number, number, number, number, number, number, Animator.Mood, ((number, number, number) -> number)?, boolean?) -> (),
+	update: (Party, number, number, number, number, number, number, Animator.Mood, ((Leap.Hop, number, number, number) -> (number, number))?, boolean?) -> (),
 	destroy: (Party) -> (),
 }
 
@@ -69,7 +71,7 @@ local function ends(rig: Rig.Rig, species: string): (number, number)
 end
 
 function Party.new(team: { Member }, sled: string): Party
-	local self: any = setmetatable({ pets = {}, tilt = 0, bounce = 0, frame = CFrame.identity, sway = 0, swayV = 0, clock = 0, past = {} }, Party)
+	local self: any = setmetatable({ pets = {}, pitch = 0, cower = 0, tilt = 0, frame = CFrame.identity, sway = 0, swayV = 0, clock = 0, past = {} }, Party)
 	self.sled = Rig.new(sled, Rig.tall(sled) * SLED)
 	self.seat = ((self.sled.model:GetAttribute("seat") :: Vector3?) or Vector3.new(0, 2.4, 0.6)) * SLED
 
@@ -105,7 +107,7 @@ function Party.new(team: { Member }, sled: string): Party
 			local lane = if #row == 1 then 0 else (if k == 1 then -1 else 1) * (math.max(rig.size.X, (rig.full or rig.size).X * 0.85) * 0.5 + 0.7)
 			local rope = Make.part(Vector3.new(0.28, 0.28, 1), CFrame.identity, Color3.fromHex("FF4D5E"), Rig.root)
 			rope.CastShadow = false
-			table.insert(self.pets, { rig = rig, ahead = 0, lane = lane, x = 0, rope = rope, row = index })
+			table.insert(self.pets, { rig = rig, ahead = 0, lane = lane, x = 0, rope = rope, row = index, hop = Leap.new() })
 		end
 		for k = #self.pets - #row + 1, #self.pets do
 			self.pets[k].ahead = ahead + back
@@ -174,14 +176,13 @@ function Party.swing(self: any, dt: number, vx: number, v: number)
 end
 
 -- d, x, y — положение саней на трассе; v — скорость; vx — боковая скорость.
--- over(d, x, полуширина) — на сколько зверю подпрыгнуть в этом месте; flight — сани летят с трамплина, а звери уже внизу.
-function Party.update(self: any, dt: number, d: number, x: number, y: number, v: number, vx: number, mood: Animator.Mood, over: ((number, number, number) -> number)?, flight: boolean?)
+-- over(прыжок, d, x, полуширина) — высота зверя в этом месте и присед перед толчком; flight — сани летят с трамплина, а звери уже внизу.
+function Party.update(self: any, dt: number, d: number, x: number, y: number, v: number, vx: number, mood: Animator.Mood, over: ((Leap.Hop, number, number, number) -> (number, number))?, flight: boolean?)
 	local k = 1 - math.exp(-dt * 10)
 	self.tilt += (vx / 60 - self.tilt) * k
 	local air = y > 0.4
-	self.bounce = if air then 0.12 else 0.05 * math.sin(os.clock() * 19)
-	local at = Path.frame(d, x, y + 0.1 + self.bounce * 0.8)
-	self.frame = at * CFrame.Angles(if air then 0.1 else 0, -self.tilt * 0.35, -self.tilt * 0.3)
+	local at = Path.frame(d, x, y + 0.1)
+	self.frame = at * CFrame.Angles(self.pitch + if air then 0.1 else 0, -self.tilt * 0.35, -self.tilt * 0.3)
 	self:swing(dt, vx, v)
 	self.sled:place(self.frame)
 	self.holder.CFrame = self.frame * CFrame.new(0, 0.4, self.sled.size.Z / 2)
@@ -211,8 +212,13 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 			end
 		end
 		local px = math.clamp(p.x + p.lane, -29, 29)
-		local up = if over then math.max(own, over(d + p.ahead, px, p.rig.size.X / 2)) else own
-		local petAt = Path.frame(d + p.ahead, px, up) * CFrame.Angles(0, -vx / 95, 0)
+		local up, ready = own, 0
+		if over then
+			local high, low = over(p.hop, d + p.ahead, px, p.rig.size.X / 2)
+			up, ready = math.max(own, high), low
+		end
+		p.rig.anim.crouch = math.max(if own > 0.4 then 0 else ready, self.cower * 0.7)
+		local petAt = Path.frame(d + p.ahead, px, up) * CFrame.Angles(0, self.cower * (if p.lane > 0 then 2.5 else -2.5) - vx / 95, 0)
 		Animator.step(p.rig, dt, petAt, if up > 1.2 and mood ~= "trip" then "air" else mood, v)
 		local neck = (petAt * CFrame.new(0, p.rig.height * 0.33, p.rig.size.Z * 0.2)).Position
 		sum += neck

@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared:WaitForChild("Balance"))
 local Zones = require(Shared:WaitForChild("Zones"))
 local Products = require(Shared:WaitForChild("Products"))
+local Sim = require(Shared:WaitForChild("Sim"))
 local PetData = require(Shared:WaitForChild("PetData"))
 local Track = require(Shared:WaitForChild("Track"))
 local Weather = require(Shared:WaitForChild("Weather"))
@@ -454,8 +455,15 @@ function Hud.runStart(s: any, intro: boolean)
 	wasReady = false
 	refs.nitro.set(C.timber)
 	Hud.combo(0)
-	hintUntil = s.t + 7
-	refs.rideHint.Text = if intro or not State.data or State.data.runs < 4 then L.t(if mobile then "hint_steer_touch" else "hint_steer") else ""
+	refs.rideHint.Text = ""
+end
+
+-- Слой поверх заезда и кнопки, на которые показывает обучение.
+function Hud.top(): Frame
+	return popsTop
+end
+function Hud.press(id: string, size: number)
+	(if id == "jump" then refs.jump else refs.nitro).scale.Scale = size
 end
 
 function Hud.runEnd()
@@ -510,22 +518,21 @@ function Hud.run(s: any, dt: number)
 	refs.chaseLine.BackgroundColor3 = color
 	refs.chaseText.TextColor3 = color
 	refs.chaseText.Text = L.t("behind", math.max(0, math.floor(s.lead)))
-	local pulse = near * (0.55 + 0.25 * math.sin(s.t * (6 + near * 10)))
+	local pulse = if s.caught then 0 else near * (0.28 + 0.14 * math.sin(s.t * (6 + near * 10)))
 	for _, f in danger do
 		f.BackgroundTransparency = 1 - pulse
 	end
 	refs.energy.Size = UDim2.fromScale(math.clamp(s.energy, 0, 1), 1)
-	local ready = s.energy >= 1
+	local ready = s.energy >= Sim.MIN_ENERGY and s.nitro <= 0
 	if ready ~= wasReady then
 		wasReady = ready
 		refs.nitro.set(if ready then C.red else C.timber)
-		if ready and (not State.data or State.data.runs < 6) then
+		if ready and State.data and State.data.runs > 1 and State.data.runs < 6 then
 			refs.rideHint.Text = L.t("hint_nitro")
 			hintUntil = s.t + 4
 		end
 	end
-	refs.energyBack.Visible = not ready
-	refs.nitro.scale.Scale = if ready then 1 + 0.05 * math.sin(s.t * 9) else 0.92
+	refs.nitro.scale.Scale = if s.energy >= 1 then 1 + 0.05 * math.sin(s.t * 9) elseif ready then 1 else 0.92
 	if s.t > hintUntil then
 		refs.rideHint.Text = ""
 	end
@@ -720,7 +727,15 @@ function Hud.askRevive(s: any): boolean
 	reviveFrame = f
 	Ui.text(f, L.t("caught", L.name(PetData.pets[Zones.list[s.zone].guard])), UDim2.fromOffset(0, 0), UDim2.new(1, 0, 0, 52), 44, { over = true })
 	Ui.text(f, L.t("caught_at", L.far(s.d)), UDim2.fromOffset(0, 52), UDim2.new(1, 0, 0, 28), 23, { over = true })
-	local free = State.data and State.data.freeRevive
+	local free = State.data and State.data.freeRevive and s.revives == 0
+	if not free and Products.products.Revive.id == 0 then
+		-- Платного спасения ещё нет в продаже, бесплатное потрачено: мёртвую кнопку не показываем.
+		if not Env.test then
+			task.wait(1.6)
+		end
+		Hud.closeRevive()
+		return false
+	end
 	local choice: string? = nil
 	local go = Ui.button(f, L.t("escape"), UDim2.new(0.5, 74, 1, -18), UDim2.fromOffset(330, 80), C.red, function()
 		choice = "go"

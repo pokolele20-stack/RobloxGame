@@ -17,10 +17,12 @@ function Fx.shakeOffset(dt: number): CFrame
 	if shake < 0.02 then
 		return CFrame.identity
 	end
-	local r = function()
-		return (math.random() - 0.5) * 2 * shake
+	-- Плавный шум: случайное число каждый кадр выглядело как рывки.
+	local t = os.clock() * 11
+	local function r(row: number): number
+		return math.noise(t, row * 7.3) * 2 * shake
 	end
-	return CFrame.new(r() * 0.7, r() * 0.7, 0) * CFrame.Angles(r() * 0.012, r() * 0.012, r() * 0.02)
+	return CFrame.new(r(1) * 0.7, r(2) * 0.7, 0) * CFrame.Angles(r(3) * 0.012, r(4) * 0.012, r(5) * 0.02)
 end
 
 function Fx.burst(at: CFrame, count: number, o: Make.Burst)
@@ -36,13 +38,15 @@ end
 
 -- Разлёт кусков препятствия.
 function Fx.smash(at: CFrame, color: Color3, forward: Vector3)
-	for _ = 1, 12 do
-		local s = 1.2 + math.random() * 2.4
-		local part = Make.part(Vector3.new(s, s, s), at * CFrame.new((math.random() - 0.5) * 7, math.random() * 6, (math.random() - 0.5) * 5), color:Lerp(Color3.new(1, 1, 1), math.random() * 0.4), Rig.root)
+	for i = 1, 14 do
+		-- Осколки: клинья разной формы, мелких больше, чем крупных.
+		local s = 0.7 + 1.9 * math.random() ^ 2
+		local turn = CFrame.Angles(math.random() * 6.28, math.random() * 6.28, 0)
+		local part = Make.wedge(Vector3.new(s * (0.4 + math.random() * 0.5), s * (0.9 + math.random() * 0.8), s * (0.6 + math.random() * 0.7)), at * CFrame.new((math.random() - 0.5) * 8, math.random() * 6, (math.random() - 0.5) * 5) * turn, color:Lerp(if i % 3 == 0 then Color3.new(0.1, 0.12, 0.2) else Color3.new(1, 1, 1), math.random() * 0.4), Rig.root)
 		part.CastShadow = false
 		table.insert(shards, {
 			part = part, die = os.clock() + 1.1,
-			v = forward * (0.5 + math.random() * 0.8) + Vector3.new((math.random() - 0.5) * 70, 30 + math.random() * 50, 0),
+			v = forward * (0.3 + math.random() * 0.6) + Vector3.new((math.random() - 0.5) * 90, 30 + math.random() * 50, 0),
 			spin = Vector3.new(math.random() * 12, math.random() * 12, 0),
 		})
 	end

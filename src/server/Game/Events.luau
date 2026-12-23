@@ -2,9 +2,7 @@
 -- Событие «Йети проснулся»: каждые 20 минут по UTC на 4 минуты, на всех серверах сразу.
 -- Место игрока в лагере тоже раздаётся здесь.
 local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
-local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
 local Push = require(script.Parent.Push)
 
 local Events = {}

@@ -16,7 +16,7 @@ export type State = {
 	lead: number, slow: number, boost: number, nitro: number, energy: number,
 	shields: number, coins: number, coinCount: number, eggs: { number }, combo: number, topCombo: number,
 	mud: number, magnet: number, wild: Chase?, wildNext: number, got: { number }, lost: number?,
-	ghost: number, air: boolean, caught: boolean, done: boolean, zone: number,
+	revives: number, ghost: number, air: boolean, caught: boolean, done: boolean, zone: number,
 	tamed: { [number]: boolean }, taken: { [number]: boolean }, near: { [number]: boolean }, chunks: { [number]: { Track.Item } },
 }
 
@@ -24,6 +24,7 @@ local S = {}
 local HALF = Balance.TRACK_HALF
 local SLED = 3.2
 S.INTRO_END = 1950
+S.MIN_ENERGY = 0.3 -- с какой доли шкалы можно рвануть
 
 -- Сколько секунд надо держаться за зверем каждой редкости, и сколько он терпит.
 S.TAME = { 1.2, 1.6, 2.1, 2.8 }
@@ -41,7 +42,7 @@ function S.new(seed: number, stats: Balance.RunStats, intro: boolean?, done: { n
 		t = 0, d = 0, x = 0, vx = 0, y = 0, vy = 0, v = 20,
 		lead = if intro then 60 else Balance.LEAD_START, slow = 0, boost = 0, nitro = 0, energy = 0.5,
 		shields = stats.shields, coins = 0, coinCount = 0, eggs = {}, combo = 0,
-		ghost = 0, air = false, caught = false, done = false, zone = 1,
+		revives = 0, ghost = 0, air = false, caught = false, done = false, zone = 1,
 		taken = {}, near = {}, chunks = {},
 	}
 end
@@ -73,6 +74,7 @@ function S.revive(s: State)
 	s.caught = false
 	s.lead = Balance.LEAD_MAX
 	s.ghost = 3
+	s.revives += 1
 	s.slow = 0
 	s.boost = 1.5
 end
@@ -129,10 +131,10 @@ function S.step(s: State, dt: number, input: Input): { Event }
 		end
 	end
 
-	-- Нитро тратит полную шкалу.
-	if input.nitro and s.energy >= 1 and s.nitro <= 0 then
+	-- Рывок тратит всё, что накоплено: неполная шкала даёт рывок короче.
+	if input.nitro and s.energy >= S.MIN_ENERGY and s.nitro <= 0 then
+		s.nitro = s.stats.nitro * s.energy
 		s.energy = 0
-		s.nitro = s.stats.nitro
 		s.slow = 0
 		table.insert(events, { kind = "nitro" })
 	end
@@ -153,8 +155,8 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	-- Йети.
 	local pace = Balance.yetiPace(s.d)
 	if s.intro then
-		-- В первой погоне йети держится рядом и не догоняет.
-		local want = if s.slow > 0 then 11 else 21
+		-- В первой погоне йети то догоняет, то отстаёт, но не ловит.
+		local want = if s.slow > 0 then 11 else 36 + 17 * math.cos(s.t * 0.6)
 		s.lead += (want - s.lead) * math.min(1, 0.9 * dt)
 		if s.d >= S.INTRO_END then
 			s.done = true

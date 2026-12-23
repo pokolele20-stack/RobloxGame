@@ -7,6 +7,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared.Balance)
+local Products = require(Shared.Products)
 local Track = require(Shared.Track)
 local Eggs = require(Shared.Eggs)
 local PetData = require(Shared.PetData)
@@ -220,7 +221,7 @@ function Runs.Init()
 		},
 		handler = finish,
 	})
-	-- Бесплатное спасение: раз в сутки, у VIP раз за заезд.
+	-- Бесплатное спасение: раз в сутки, у VIP и пока оно не продаётся раз за заезд.
 	Net.Handle("Run.FreeRevive", {
 		rate = { burst = 2, perSecond = 0.5 },
 		args = {},
@@ -231,7 +232,7 @@ function Runs.Init()
 				return Net.fail("Unavailable")
 			end
 			local day = math.floor(os.time() / 86400)
-			if not Shop.OwnsPass(player, "Vip") then
+			if not Shop.OwnsPass(player, "Vip") and Products.products.Revive.id ~= 0 then
 				if data.FreeRevive == day then
 					return Net.fail("Unavailable")
 				end

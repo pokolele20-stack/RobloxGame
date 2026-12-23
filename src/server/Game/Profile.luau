@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared.Balance)
+local Products = require(Shared.Products)
 local PetData = require(Shared.PetData)
 local Weather = require(Shared.Weather)
 local LF = ServerScriptService:WaitForChild("LihFolk")
@@ -35,6 +36,9 @@ local P = { check = nil :: ((Player, Data) -> ())? } -- check: «Путь каю
 local statePush: any = nil
 local pending: { [Player]: boolean } = {}
 local friends: { [Player]: number } = {}
+
+-- Настройки и отметки «это обучение уже было».
+local SETTINGS = { "music", "sound", "ru", "l_steer", "l_jump", "l_mush", "l_roller", "l_swing", "l_pulse", "l_drop", "l_mud", "l_bounce", "l_ramp", "l_egg", "l_power", "l_wild" }
 
 function P.default(): Data
 	local first = HttpService:GenerateGUID(false)
@@ -228,7 +232,7 @@ function P.view(player: Player, data: Data): any
 		quests = data.Quests.List, intro = data.Intro, runs = data.Runs, hatched = data.Hatched,
 		items = if profile then profile.Data.Inventory.Stacks else {}, coins = Currency.Get(player, "Coins") or 0,
 		coinMult = P.coinMult(player), luck = P.luck(player, data), stats = P.runStats(player, data),
-		freeRevive = data.FreeRevive ~= math.floor(os.time() / 86400) or Shop.OwnsPass(player, "Vip"),
+		freeRevive = data.FreeRevive ~= math.floor(os.time() / 86400) or Shop.OwnsPass(player, "Vip") or Products.products.Revive.id == 0, -- пока спасение не продаётся, оно бесплатное раз за заезд
 		sleds = data.Sleds, sled = data.Sled, pity = data.Pity, journey = data.Journey, species = P.species(data),
 		wild = if data.Wild.Window == P.window() then data.Wild.Got else {}, sold = if data.Trade.Window == P.window() then data.Trade.Sold else {},
 		friends = friends[player] or 0, settings = data.Settings,
@@ -293,7 +297,7 @@ function P.Init()
 	})
 	Net.Handle("Setting", {
 		rate = { burst = 6, perSecond = 2 },
-		args = { Net.T.oneOf({ "music", "sound", "ru" }), Net.T.boolean },
+		args = { Net.T.oneOf(SETTINGS), Net.T.boolean },
 		handler = function(player: Player, key: string, off: boolean)
 			local data = P.get(player)
 			if not data then

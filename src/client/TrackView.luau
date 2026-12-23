@@ -21,7 +21,7 @@ local AHEAD, BEHIND = 5, 1
 local HALF = Balance.TRACK_HALF
 
 type View = { item: Track.Item, node: any, rig: Rig.Rig?, model: Model?, kind: string, faded: boolean?, jet: ParticleEmitter?, beam: BasePart?, landed: boolean?, kick: number? }
-type Chunk = { folder: Folder, items: { View }, index: number }
+type Chunk = { folder: Folder, items: { View }, index: number, job: thread? }
 local chunks: { [number]: Chunk } = {}
 local views: { [number]: View } = {}
 local seedNow: number, introNow = 0, false
@@ -56,9 +56,17 @@ function TV.orb(at: CFrame, what: string, parent: Instance): BasePart
 	return ball
 end
 
-local function build(index: number): Chunk
-	local folder = Instance.new("Folder")
-	folder.Name = "Chunk" .. index
+-- Кусок строится понемногу: за кадр не больше BUDGET секунд. Целиком за один кадр он тормозил картинку, и сани дёргались.
+local BUDGET = 0.002
+local deadline = math.huge
+local function breathe()
+	if os.clock() > deadline then
+		coroutine.yield()
+	end
+end
+
+local function build(index: number, chunk: Chunk)
+	local folder = chunk.folder
 	local from = index * Track.CHUNK
 	local z = Zones.list[Zones.indexAt(math.max(0, from + 60))]
 	local rand = Track.rng(index * 131 + 7)
@@ -71,6 +79,7 @@ local function build(index: number): Chunk
 	end
 	local dark = z.ground:Lerp(Color3.new(0, 0, 0), 0.055)
 	for i = 0, Track.CHUNK / SEG - 1 do
+		breathe()
 		local mid = from + (i + 0.5) * SEG
 		local at = Path.frame(mid)
 		local hole = false
@@ -98,6 +107,7 @@ local function build(index: number): Chunk
 	-- Вал вдоль дороги, у пропасти его нет.
 	for i = 0, Track.CHUNK / SEG - 1 do
 		local mid = from + (i + 0.5) * SEG
+		breathe()
 		for side = -1, 1, 2 do
 			Rig.static(z.id .. "_side", nil, Path.frame(mid, side * (HALF + 9.5), -2.4) * CFrame.Angles(0, if side < 0 then 0 else math.pi, 0), nil, folder)
 		end
@@ -105,6 +115,7 @@ local function build(index: number): Chunk
 	-- Декор: у дороги крупное и мелочь, вдали то же самое вдвое больше.
 	local KINDS = { "a", "b", "a", "c", "b" }
 	for i = 1, 9 do
+		breathe()
 		for side = -1, 1, 2 do
 			local far = i % 3 == 0
 			local d = from + (i - rand()) * Track.CHUNK / 9
@@ -115,6 +126,7 @@ local function build(index: number): Chunk
 		end
 	end
 	for i = 1, 14 do
+		breathe()
 		local side = if i % 2 == 0 then 1 else -1
 		local id = z.id .. (if rand() < 0.5 then "_bit1" else "_bit2")
 		Rig.static(id, Rig.tall(id) * (0.8 + rand() * 0.7), Path.frame(from + rand() * Track.CHUNK, side * (HALF + 15 + rand() * 40), -2.5) * CFrame.Angles(0, rand() * 6.28, 0), nil, folder)
@@ -148,8 +160,8 @@ local function build(index: number): Chunk
 		end
 	end
 
-	local chunk: Chunk = { folder = folder, items = {}, index = index }
 	for _, item in items do
+		breathe()
 		local at = Path.frame(item.d, item.x, item.y)
 		local view: View = { item = item, node = nil, kind = item.kind }
 		if item.kind == "coin" then
@@ -203,8 +215,28 @@ local function build(index: number): Chunk
 		table.insert(chunk.items, view)
 		views[item.id] = view
 	end
-	folder.Parent = Rig.root
-	return chunk
+end
+
+local function begin(index: number)
+	local chunk: Chunk = { folder = Instance.new("Folder"), items = {}, index = index }
+	chunk.folder.Name = "Chunk" .. index
+	chunk.folder.Parent = Rig.root
+	chunk.job = coroutine.create(function()
+		build(index, chunk)
+	end)
+	chunks[index] = chunk
+end
+
+-- Продолжает стройку. whole: достроить сразу, кусок уже близко.
+local function work(chunk: Chunk, whole: boolean)
+	deadline = if whole then math.huge else os.clock() + BUDGET
+	local ok, err = coroutine.resume(chunk.job :: thread)
+	if not ok then
+		warn(err)
+	end
+	if coroutine.status(chunk.job :: thread) == "dead" then
+		chunk.job = nil
+	end
 end
 
 local function drop(view: View)
@@ -236,8 +268,9 @@ end
 function TV.start(seed: number, intro: boolean)
 	TV.clear()
 	seedNow, introNow = seed, intro
-	for i = -1, AHEAD - 1 do
-		chunks[i] = build(i)
+	for i = 0, 1 do
+		begin(i)
+		work(chunks[i], true)
 	end
 end
 
@@ -250,6 +283,9 @@ function TV.take(id: number): CFrame?
 	local at = if view.rig then view.rig:node("Body") elseif view.model then view.model:GetPivot() elseif view.node then view.node.CFrame else nil
 	if view.kind == "bounce" then
 		view.kick = os.clock()
+	elseif view.kind == "pulse" and not view.model and view.beam then
+		view.beam:Destroy()
+		view.beam, view.jet = nil, nil
 	elseif view.kind ~= "boost" and view.kind ~= "ramp" and view.kind ~= "mud" and view.kind ~= "pulse" then
 		drop(view)
 		for _, extra in { view.node, view.beam } do
@@ -260,6 +296,23 @@ function TV.take(id: number): CFrame?
 	return at
 end
 
+-- Убирает препятствия вокруг саней: на время сцены они закрывают хранителя.
+function TV.open(from: number, to: number)
+	for _, chunk in chunks do
+		for _, view in chunk.items do
+			if view.item.d > from and view.item.d < to and view.kind ~= "coin" and view.kind ~= "egg" and view.kind ~= "ramp" and view.kind ~= "gap" then
+				if view.jet then
+					view.jet.Enabled = false
+				end
+				if view.kind == "pulse" or view.kind == "bounce" or view.kind == "mud" or view.kind == "boost" then
+					drop(view)
+				end
+				TV.take(view.item.id)
+			end
+		end
+	end
+end
+
 function TV.update(d: number, t: number)
 	local here = math.floor(d / Track.CHUNK)
 	for index, chunk in chunks do
@@ -268,11 +321,15 @@ function TV.update(d: number, t: number)
 			break
 		end
 	end
-	-- Не больше одного нового куска за кадр.
-	for i = here, here + AHEAD do
+	for i = math.max(0, here), here + AHEAD do
 		if not chunks[i] then
-			chunks[i] = build(i)
-			break
+			begin(i)
+		end
+		if chunks[i].job then
+			work(chunks[i], i <= here + 1)
+			if i > here + 1 then
+				break
+			end
 		end
 	end
 	for _, chunk in chunks do

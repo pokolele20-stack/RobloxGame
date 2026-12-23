@@ -109,30 +109,34 @@ function T.chunk(seed: number, index: number, intro: boolean?): { Item }
 	end
 
 	if intro then
-		-- Погоня: 2 препятствия, ускорение, «ярость» сквозь три стены, трамплин через пропасть.
+		-- Погоня учит по одному действию: объехать, прыгнуть, пробить рывком. Дальше «ярость» сквозь две стены и трамплин через пропасть.
 		if index == 1 then
 			coins(from + 20, 0, 8)
-			add("block", from + 150, -9, 6, 7, 0, "o1")
-			coins(from + 120, 12, 6)
+			add("block", from + 150, -8, 5.6, 7, 0, "o1")
+			add("block", from + 150, 4, 5.6, 7, 0, "o2")
+			coins(from + 128, 17, 7)
 		elseif index == 2 then
 			add("boost", from + 40, 10, 6, 2, 0)
 			coins(from + 60, 10, 8, -8)
 			add("block", from + 170, 10, 6, 7, 0, "o2")
 		elseif index == 3 then
+			wall(from + 130)
+			coins(from + 112, 0, 5, 0, 9)
+		elseif index == 4 then
+			coins(from + 20, -8, 6, 8)
+			wall(from + 150)
+		elseif index == 5 then
 			add("rage", from + 90, 0, HALF, 99, 3)
 			coins(from + 100, 0, 6)
 			wall(from + 190)
-		elseif index == 4 then
-			wall(from + 90)
-			coins(from + 110, -10, 6, 10)
-			wall(from + 190)
-		elseif index == 5 then
-			coins(from + 20, 0, 8)
 		elseif index == 6 then
+			wall(from + 100)
+			coins(from + 110, -10, 6, 10)
+		elseif index == 7 then
 			add("ramp", from + 62, 0, HALF, 99, 0)
 			add("gap", from + 80, 0, HALF, 4, 0).move = 60
 			coins(from + 70, 0, 9, 0, 16)
-		elseif index >= 7 then
+		elseif index >= 8 then
 			coins(from + 10, (rand() - 0.5) * 20, 12, (rand() - 0.5) * 20)
 		end
 		return items

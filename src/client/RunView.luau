@@ -6,7 +6,6 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Sim = require(Shared:WaitForChild("Sim"))
 local Balance = require(Shared:WaitForChild("Balance"))
 local Zones = require(Shared:WaitForChild("Zones"))
-local Track = require(Shared:WaitForChild("Track"))
 local Weather = require(Shared:WaitForChild("Weather"))
 local PetData = require(Shared:WaitForChild("PetData"))
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"))
@@ -16,6 +15,8 @@ local Animator = require(script.Parent.Animator)
 local TrackView = require(script.Parent.TrackView)
 local Party = require(script.Parent.Party)
 local Path = require(script.Parent.Path)
+local Leap = require(Shared:WaitForChild("Leap"))
+local Guard = require(script.Parent.Guard)
 local World = require(script.Parent.World)
 local Fx = require(script.Parent.Fx)
 local Sound = require(script.Parent.Sound)
@@ -24,6 +25,7 @@ local State = require(script.Parent.State)
 local Hud = require(script.Parent.Hud)
 local L = require(script.Parent.L10n)
 local Ui = require(script.Parent.Ui)
+local Lessons = require(script.Parent.Lessons)
 local Make = require(script.Parent.Make)
 
 local RunView = { active = false }
@@ -33,24 +35,20 @@ local phase: Phase = "off"
 local clock = 0
 local sim: Sim.State? = nil
 local party: any = nil
-local yeti: Rig.Rig? = nil
-local yetiX, yetiMood = 0, "run" :: Animator.Mood
-local yetiSide = 1
-local yetiD = 0 -- докуда хранитель уже расчистил дорогу
-local ASIDE = 30 -- на сколько сбоку от саней бежит хранитель, когда догоняет
-local camPos: Vector3?, camLook: Vector3? = nil, nil
+-- Камера живёт в координатах трассы относительно саней: d вперёд, x вбок, y вверх. Сглаживание в мировых координатах дёргало сани в кадре.
+type Spot = { d: number, x: number, y: number }
+local camPos: Spot?, camLook: Spot? = nil, nil
 local fov = 72
 local counts = { near = 0, smash = 0 }
-local acc = 0
-local sledFling = 0
-local roarUntil = 0
-local guardId = ""
-local guardIn = 0 -- 1 сразу после смены хранителя: выбегает сбоку
-local bigger = 1
+local held = 0 -- 0..1: сани пойманы, скользят и разворачиваются
+local skid = 0 -- сколько studs они ещё проедут
+local enterAt = -1 -- когда начался выход нового хранителя
+local swingSide = 1 -- с какой стороны от упряжки камера в сцене
+local bigger = 1 -- рост хранителя: во время события йети больше
 local recordAt = 0
 local HERO_TEAM = "inferno_dragon:normal:16,astral_leviathan:normal:13,spirit_stag:normal:16,storm_wolf:normal:17"
 -- Дикий зверь впереди. out: секунды с тех пор, как пойман или ушёл.
-type Beastie = { rig: Rig.Rig, x: number, gap: number, ring: Frame, label: TextLabel, board: BillboardGui, out: number?, won: boolean }
+type Beastie = { rig: Rig.Rig, x: number, gap: number, ring: Frame, label: TextLabel, board: BillboardGui, out: number?, won: boolean, hop: Leap.Hop }
 local wild: Beastie? = nil
 
 local function character(): (BasePart?, Humanoid?)
@@ -82,50 +80,8 @@ local function hold(at: CFrame, velocity: Vector3)
 	end
 end
 
--- Хранитель мира выходит на трассу.
-local function guard(zone: number)
-	local z = Zones.list[zone]
-	if z.guard == guardId and yeti then
-		return
-	end
-	if yeti then
-		yeti:destroy()
-	end
-	guardId = z.guard
-	guardIn = 1
-	local rig = Rig.new(guardId, Rig.heightFor(guardId, z.guardSize * bigger), nil, if bigger > 1 then "gold" else "normal", guardId)
-	rig.anim.onStep = function(at: Vector3)
-		local s = sim
-		if phase == "ride" and s and s.lead < 70 then
-			Fx.shake(1.3 * (1 - s.lead / 75))
-			Sound.play("step", 0.5, 1.6 * (1 - s.lead / 80)) -- топот погони: чем ближе, тем громче
-			Fx.burst(CFrame.new(at), 5, { color = Color3.new(1, 1, 1), size = 6, life = 0.6, speed = 18, smoke = true })
-		end
-	end
-	yeti = rig
-end
-
--- На сколько подпрыгнуть зверю в точке трассы: через пропасть, а если small, то и через препятствия.
-local flight = false
-local function over(s: Sim.State, d: number, x: number, half: number, small: boolean): number
-	local up = 0
-	for index = math.max(0, math.floor((d - 90) / Track.CHUNK)), math.floor((d + 24) / Track.CHUNK) do
-		for _, item in Sim.chunk(s, index) do
-			if item.kind == "gap" then
-				local u = (d - item.d + 20) / ((item.move :: number) + 32)
-				if u > 0 and u < 1 then
-					up = math.max(up, 60 * u * (1 - u))
-				end
-			elseif small and (item.kind == "block" or item.kind == "roller" or item.kind == "drop" or item.kind == "bounce") and math.abs(item.d - d) < 19 and not s.taken[item.id] then
-				if math.abs(Sim.itemX(item, s.t) - x) < item.r + half then
-					up = math.max(up, 10.5 * (1 - ((d - item.d) / 19) ^ 2))
-				end
-			end
-		end
-	end
-	return up
-end
-
+local START_V = 30
+local flight = false -- сани летят с трамплина, а звери уже внизу
 local function dropWild()
 	if wild then
 		wild.rig:destroy()
@@ -148,7 +104,7 @@ local function meet(s: Sim.State)
 	label.TextScaled = true
 	local back, fill = Ui.bar(board, UDim2.fromScale(0.5, 0.64), UDim2.fromScale(0.7, 0.14), color, Vector2.new(0.5, 0))
 	back.BackgroundColor3 = Ui.INK
-	wild = { rig = rig, x = 0, gap = w.gap, ring = fill, label = label, board = board, out = nil, won = false }
+	wild = { rig = rig, x = 0, gap = w.gap, ring = fill, label = label, board = board, out = nil, won = false, hop = Leap.new() }
 	Hud.pop(L.t("wild_near"))
 	Sound.play("wild")
 end
@@ -184,7 +140,9 @@ local function updateWild(dt: number, s: Sim.State)
 	end
 	local lift = if v.won then math.sin(math.min(1, (v.out or 0) / 0.9) * math.pi) * 14 else 0
 	local ahead = s.d + party.length + v.gap
-	lift = math.max(lift, over(s, ahead, v.x, v.rig.size.X / 2, true))
+	local up, ready = Leap.at(v.hop, s, ahead, v.x, v.rig.size.X / 2, true)
+	lift = math.max(lift, up)
+	v.rig.anim.crouch = ready
 	local at = Path.frame(ahead, v.x, lift)
 	Animator.step(v.rig, dt, at, if lift > 1.2 and mood ~= "joy" then "air" else mood, s.v)
 	local board = v.rig.model:FindFirstChild("Board") :: BasePart?
@@ -201,14 +159,13 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	(party :: any).loud = true
 	local event = ((Workspace:GetAttribute("YetiEvent") :: number?) or 0) > Workspace:GetServerTimeNow()
 	bigger = if event then 1.25 else 1
-	guardId = ""
-	guard(1)
-	guardIn = 0
+	Guard.spawn(1, bigger)
 	recordAt = if intro then 0 else (Env.player:GetAttribute("Best") :: number?) or 0
 	counts = { near = 0, smash = 0 }
-	yetiX, yetiD, sledFling, acc, clock = 0, 0, 0, 0, 0
+	held, clock, enterAt = 0, 0, -1
 	flight = false
-	yetiMood = "roar"
+	swingSide = 1
+	Guard.side = -1
 	camPos, camLook = nil, nil
 	phase = "start"
 	RunView.active = true
@@ -218,6 +175,7 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	if intro then
 		World.weather("clear") -- первая погоня всегда при ясном небе
 	end
+	Lessons.reset()
 	Hud.runStart(sim :: any, intro)
 	Sound.play("roar")
 	Sound.music("run")
@@ -225,16 +183,14 @@ end
 
 local function stop()
 	phase = "off"
+	Lessons.reset()
 	RunView.active = false
 	TrackView.clear()
 	if party then
 		party:destroy()
 		party = nil
 	end
-	if yeti then
-		yeti:destroy()
-		yeti = nil
-	end
+	Guard.clear()
 	dropWild()
 	World.setEvent(false)
 	World.weather(Weather.of((Workspace:GetAttribute("Window") :: number?) or 0).id)
@@ -268,8 +224,10 @@ function RunView.revive()
 	end
 	Sim.revive(sim :: Sim.State)
 	phase = "ride"
-	sledFling = 0
-	yetiMood = "run"
+	held, enterAt = 0, -1
+	party.pitch, party.cower = 0, 0
+	camPos, camLook = nil, nil
+	Guard.roar(1)
 	Sound.bend(1)
 	Hud.closeRevive()
 	Hud.pop(L.t("saved"))
@@ -280,15 +238,19 @@ end
 local function caught()
 	phase = "caught"
 	clock = 0
-	yetiMood = "roar"
-	Sound.play("roar")
-	Sound.play("caught")
+	skid = math.min(46, (sim :: Sim.State).v * 0.3)
+	held = 0
+	local x = (sim :: Sim.State).x
+	swingSide = if math.abs(x) > 4 then -math.sign(x) else -Guard.side
+	Guard.pounce(swingSide)
+	local d = (sim :: Sim.State).d
+	TrackView.open(d - 80, d + 90)
+	camPos, camLook = nil, nil -- новый ракурс, склейка
+	Sound.play("roar", 1.15)
 	Sound.ride(nil)
 	Sound.bend(0.55)
-	Fx.shake(5)
-	Hud.flash("FF3D4F")
 	task.spawn(function()
-		task.wait(1.1)
+		task.wait(2.1)
 		if phase ~= "caught" then
 			return
 		end
@@ -375,8 +337,7 @@ local function react(s: Sim.State, events: { Sim.Event })
 			if e.kind == "crash" then
 				Hud.combo(0)
 				Hud.flash("FF3D4F")
-				yetiMood = "roar"
-				roarUntil = clock + 0.9
+				Guard.roar(0.9)
 				Sound.play("roar", 1.2)
 			else
 				Hud.pop(L.t("shield"), true)
@@ -399,10 +360,13 @@ local function react(s: Sim.State, events: { Sim.Event })
 			Fx.shake(2.5)
 		elseif e.kind == "zone" then
 			World.zone(e.value :: number)
-			guard(e.value :: number)
-			yetiMood = "roar"
-			roarUntil = clock + 1.2
-			Sound.play("roar", 0.9)
+			Guard.spawn(e.value :: number, bigger)
+			enterAt = clock
+			swingSide = if s.x > 0 then -1 else 1
+			Guard.side = -swingSide
+			TrackView.open(s.d - 70, s.d + 60)
+			camPos, camLook = nil, nil
+			s.ghost = math.max(s.ghost, 1.6) -- пока камера смотрит назад, препятствия не страшны
 			Hud.zone(e.value :: number)
 			Sound.play("zone")
 		elseif e.kind == "caught" then
@@ -414,56 +378,70 @@ local function react(s: Sim.State, events: { Sim.Event })
 	end
 end
 
--- Хранитель не обегает препятствия, а сносит их.
-local function trample(s: Sim.State, from: number, to: number)
-	for index = math.max(0, math.floor(from / Track.CHUNK)), math.floor(math.max(0, to) / Track.CHUNK) do
-		for _, item in Sim.chunk(s, index) do
-			if item.d > from and item.d <= to and (item.kind == "block" or item.kind == "drop") and math.abs(item.x - yetiX) < 15 then
-				local at = TrackView.take(item.id)
-				if at then
-					Fx.smash(at, Zones.list[item.zone].edge, party.frame.LookVector * s.v * 0.6)
-					Sound.play("smash", 0.7, 0.6)
-				end
-			end
-		end
-	end
+-- Облёт: камера впереди саней смотрит назад на хранителя, потом по дуге уходит за сани. u от 0 (впереди) до 1 (сзади).
+local function swing(u: number, x: number, behind: Spot, ahead: Spot): (Spot, Spot)
+	local e = u * u * (3 - 2 * u)
+	-- Сбоку от упряжки: спереди зверей не обойти, они закрывают выход хранителя.
+	local a = 0.92 + (math.pi - 0.92) * e
+	local r = 37 + (-behind.d - 37) * e
+	local pos = { d = math.cos(a) * r, x = (behind.x + swingSide * math.sin(a) * r) * e + (x * 0.4 + swingSide * math.sin(a) * r) * (1 - e), y = 5 + (behind.y - 5) * e }
+	local look = { d = -34 + (ahead.d + 34) * e, x = ahead.x * e + x * 0.6 * (1 - e), y = 13 + (ahead.y - 13) * e }
+	return pos, look
 end
+
+local TURN = 1.55 -- когда камера начинает возвращаться за сани
+local BACK = 0.8
 
 local function camera(dt: number, s: Sim.State)
 	local cam = Env.camera()
 	cam.CameraType = Enum.CameraType.Scriptable
-	local k = 1 - math.exp(-dt * 9)
-	local pos: Vector3, look: Vector3
-	if phase == "start" then
-		-- Старт: камера впереди саней, виден йети за спиной, потом облёт за сани.
-		local t = math.clamp(clock / 1.9, 0, 1)
-		local e = t * t * (3 - 2 * t)
-		local front = Path.frame(s.d + 34, 13, 7)
-		local back = Path.frame(s.d - 26, 0, 19)
-		pos = front.Position:Lerp(back.Position, e) + Vector3.new(math.sin(e * math.pi) * 30, 4 * math.sin(e * math.pi), 0)
-		look = Path.frame(s.d - 20, 0, 11).Position:Lerp(Path.frame(s.d + 45, 0, 4).Position, e)
-		k = 1
-	elseif phase == "caught" or phase == "waiting" then
-		local a = clock * 0.35
-		local at = Path.frame(s.d - 6, s.x, 0)
-		pos = (at * CFrame.new(math.cos(a) * 34 + 6, 13, math.sin(a) * 20 - 34)).Position
-		look = (at * CFrame.new(0, 13, 2)).Position
-		k = 1 - math.exp(-dt * 5)
-	else
-		-- Чем ближе хранитель, тем дальше камера: он входит в кадр сбоку, дорога и сани остаются открыты.
-		local danger = math.clamp((58 - s.lead) / 50, 0, 1)
-		local back = 26 + danger * 28
-		local high = 19 + danger * 8
-		local clear = math.max(0, ASIDE - (yetiX - s.x) * yetiSide) -- хранителю не хватило места сбоку: камера отходит в другую сторону
-		pos = Path.frame(s.d - back, s.x * (0.62 + danger * 0.38) - yetiSide * clear * danger, high + s.y * 0.35).Position
-		look = Path.frame(s.d + 45, s.x * 0.5, 4 - danger * 3 + s.y * 0.6).Position
+	-- Чем ближе хранитель, тем дальше камера: он входит в кадр сбоку, дорога и сани остаются открыты.
+	local danger = math.clamp((58 - Guard.lead) / 50, 0, 1)
+	local clear = math.max(0, Guard.ASIDE - (Guard.x - s.x) * Guard.side) -- хранителю не хватило места сбоку: камера отходит в другую сторону
+	local pos: Spot = { d = -29 - danger * 26, x = s.x * (0.62 + danger * 0.38) - Guard.side * clear * danger, y = 24 + danger * 6 + s.y * 0.35 }
+	local look: Spot = { d = 45, x = s.x * 0.5, y = 1 - danger * 1 + s.y * 0.6 }
+	local wantFov = 60 + math.clamp((s.v - 60) / 140, 0, 1) * 8 + danger * 14 + (if s.nitro > 0 then 14 elseif s.boost > 0 then 7 else 0)
+	local rate = 14
+	local since = if phase == "start" then clock else clock - enterAt
+	if phase == "caught" or phase == "waiting" then
+		-- Камера сбоку, у бордюра: упряжка впереди саней её не закрывает. Угол обзора по росту хранителя, поэтому он весь в кадре.
+		local span = Guard.span
+		local away = math.min(Balance.TRACK_HALF + 12 + math.abs(s.x), span * 1.3 + 8)
+		local hit = clock > Guard.STRIKE + 0.12
+		if hit then
+			-- Поймал: ниже, ближе и чуть спереди, медленно подъезжает.
+			local push = 1 - 0.14 * math.min(1, (clock - Guard.STRIKE) / 5)
+			pos = { d = skid + away * 0.62 * push, x = s.x + swingSide * away * 0.84 * push, y = 3.5 + span * 0.1 }
+			look = { d = skid - span * 0.2, x = s.x, y = span * 0.36 }
+			if held < 1 then
+				held = 1
+				camPos, camLook = nil, nil
+			end
+		else
+			-- Бросок: хранитель летит через весь кадр.
+			pos = { d = away * 0.2 + skid * 0.5, x = s.x + swingSide * away, y = 6 }
+			look = { d = -span * 0.3 + skid * 0.5, x = s.x, y = span * 0.46 }
+		end
+		wantFov = math.clamp(math.deg(2 * math.atan(span * (if hit then 0.58 else 0.74) / away)), 50, 88)
+		rate = 9
+	elseif phase == "start" or (enterAt >= 0 and since < TURN + BACK) then
+		pos, look = swing(math.clamp((since - TURN) / BACK, 0, 1), s.x, pos, look)
+		wantFov = if since < TURN then 62 else wantFov
+		rate = 60
 	end
-	camPos = if camPos then camPos:Lerp(pos, if phase == "ride" then 1 - math.exp(-dt * 16) else k) else pos
-	camLook = if camLook then camLook:Lerp(look, if phase == "ride" then 1 - math.exp(-dt * 14) else k) else look
-	local wantFov = 60 + math.clamp((s.v - 60) / 140, 0, 1) * 8 + math.clamp((58 - s.lead) / 50, 0, 1) * 14 + (if s.nitro > 0 then 14 elseif s.boost > 0 then 7 else 0)
-	fov += (wantFov - fov) * (1 - math.exp(-dt * 5))
+	local function follow(now: Spot?, want: Spot): Spot
+		if not now then
+			return want
+		end
+		local k = 1 - math.exp(-dt * rate)
+		return { d = now.d + (want.d - now.d) * k, x = now.x + (want.x - now.x) * k, y = now.y + (want.y - now.y) * k }
+	end
+	local cutTo = camPos == nil
+	local p, l = follow(camPos, pos), follow(camLook, look)
+	camPos, camLook = p, l
+	fov += (wantFov - fov) * (if cutTo then 1 else 1 - math.exp(-dt * 5))
 	cam.FieldOfView = fov
-	cam.CFrame = CFrame.lookAt(camPos :: Vector3, camLook :: Vector3) * CFrame.Angles(0, 0, -s.vx / 1500) * Fx.shakeOffset(dt)
+	cam.CFrame = CFrame.lookAt(Path.frame(s.d + p.d, p.x, p.y).Position, Path.frame(s.d + l.d, l.x, l.y).Position) * CFrame.Angles(0, 0, if phase == "ride" then -s.vx / 1500 else 0) * Fx.shakeOffset(dt)
 end
 
 function RunView.update(dt: number)
@@ -472,23 +450,29 @@ function RunView.update(dt: number)
 	end
 	local s = sim :: Sim.State
 	clock += dt
+	local real = dt
+	-- Замедление: поимка и выход нового хранителя идут как в кино.
+	if (phase == "caught" and clock < Guard.STRIKE + 0.2) or (phase == "ride" and enterAt >= 0 and clock - enterAt < TURN) then
+		dt *= 0.45
+	end
 	local mood: Animator.Mood = "run"
 	if phase == "start" then
-		mood = if clock < 0.7 then "idle" else "panic"
-		if clock > 1.9 then
+		mood = if clock < 0.9 then "idle" else "panic"
+		if clock > TURN + BACK then
 			phase = "ride"
-			yetiMood = "run"
 			Hud.pop(L.t("run"))
 			Fx.shake(1.5)
 		end
 	elseif phase == "ride" then
-		-- Физика идёт ровными шагами 1/60, чтобы итог не зависел от частоты кадров.
-		acc = math.min(acc + dt, 0.1)
+		-- Шаг физики не длиннее 1/60 с и укладывается в кадр целиком: на любой частоте экрана сани едут ровно.
 		local input = Controls.read()
-		while acc >= 1 / 60 and phase == "ride" do
-			acc -= 1 / 60
-			react(s, Sim.step(s, 1 / 60, input))
-			input.jump, input.nitro = false, false
+		dt *= Lessons.update(dt, s, input)
+		local n = math.max(1, math.ceil(dt * 60 - 0.01))
+		for _ = 1, n do
+			if phase == "ride" then
+				react(s, Sim.step(s, dt / n, input))
+				input.jump, input.nitro = false, false
+			end
 		end
 		if s.slow > 0.45 then
 			mood = "trip"
@@ -496,7 +480,7 @@ function RunView.update(dt: number)
 			mood = "panic"
 		end
 	else
-		mood = "trip"
+		mood = "idle"
 	end
 
 	TrackView.update(s.d, s.t)
@@ -510,50 +494,27 @@ function RunView.update(dt: number)
 		end
 	end
 	if phase == "caught" or phase == "waiting" then
-		-- Хранитель схватил сани, держит перед мордой и трясёт.
-		sledFling += (1 - sledFling) * (1 - math.exp(-dt * 6))
-		party:update(dt, s.d, s.x, 0, 0, 0, mood)
-		local head = (yeti :: Rig.Rig):node("Head").Position
-		local ground = Path.frame(s.d, s.x, 0)
-		local grip = ground:PointToObjectSpace(head) + Vector3.new(0, -1, -7)
-		party.frame = ground * CFrame.new(Vector3.zero:Lerp(grip, sledFling)) * CFrame.Angles(0.25 * math.sin(clock * 11), 0.4 * math.sin(clock * 3), 0.35 * math.sin(clock * 9))
-		party.sled:place(party.frame)
+		-- Сани ещё едут, пока хранитель летит. Лапа падает на задок: нос саней задирается, звери оборачиваются и прижимаются к снегу.
+		local slide = 1 - (1 - math.min(1, clock / (Guard.STRIKE + 0.15))) ^ 2
+		local hit = math.clamp((clock - Guard.STRIKE) / 0.12, 0, 1)
+		party.pitch = 0.2 * hit + 0.02 * hit * math.sin(clock * 31)
+		party.cower += (hit - party.cower) * (1 - math.exp(-dt * 6))
+		party:setFire(false)
+		party:update(dt, s.d + skid * slide, s.x, 0, s.v * (1 - slide), 0, if hit > 0 then "idle" else "panic")
+		Guard.catch(dt, clock, s, s.d + skid * slide, party.frame, party.sled.size.Y * 0.34)
 	else
 		party:setFire(s.nitro > 0 or s.boost > 0.2)
-		party:update(dt, s.d, s.x, s.y, if phase == "start" then 30 else s.v, s.vx, mood, function(d: number, x: number, half: number): number
-			return over(s, d, x, half, true)
+		party:update(dt, s.d, s.x, s.y, if phase == "start" then START_V else s.v, s.vx, mood, function(hop: Leap.Hop, d: number, x: number, half: number): (number, number)
+			return Leap.at(hop, s, d, x, half, true)
 		end, flight)
 		Sound.ride(if phase == "start" then 30 else s.v, s.y > 0.4)
 	end
 	hold(party:seatFrame() * CFrame.new(0, 1.6, 0), if phase == "ride" then party.frame.LookVector * s.v else Vector3.zero)
 
-	if yeti then
-		local lead = if phase == "start" then 46 - clock * 4 elseif phase == "ride" then math.max(s.lead, 10) else 10
-		local held = phase == "caught" or phase == "waiting"
-		-- Сбоку от саней, со свободной стороны. Сторону меняет только далеко за камерой, чтобы не пробежать перед ней.
-		if math.abs(s.x) > 6 and lead > 64 then
-			yetiSide = -math.sign(s.x)
-		end
-		local aside = if held then 0 else yetiSide * ASIDE * math.clamp((95 - lead) / 40, 0, 1)
-		guardIn = math.max(0, guardIn - dt / 1.3)
-		local want = if held then s.x else math.clamp(s.x + aside, -Balance.TRACK_HALF - 8, Balance.TRACK_HALF + 8)
-		yetiX += (want - yetiX) * (1 - math.exp(-dt * (if held then 10 else 3)))
-		if phase == "ride" then
-			if clock > roarUntil then
-				yetiMood = if s.lead < 34 then "grab" else "run"
-			end
-		elseif held then
-			yetiMood = if clock < 0.5 then "grab" else "joy"
-		end
-		local behind = s.d - lead - (if held then 0 else 4) - guardIn * 30
-		if phase == "ride" then
-			if lead < 70 then
-				trample(s, yetiD, behind + 8)
-			end
-			yetiD = behind + 8
-		end
-		local at = Path.frame(behind, yetiX + yetiSide * guardIn * guardIn * 60, over(s, behind, yetiX, 0, false) - 0.2)
-		Animator.step(yeti, dt, at, yetiMood, if held or phase == "start" then 0 else s.v * 1.1)
+	if phase == "start" or phase == "ride" then
+		Guard.calm = Lessons.busy()
+		-- Выход хранителя идёт с обычной скоростью, даже когда сани замедлены.
+		Guard.chase(if enterAt >= 0 and clock - enterAt < TURN then real else dt, s, phase == "start")
 	end
 	camera(dt, s)
 	Hud.run(s, dt)
