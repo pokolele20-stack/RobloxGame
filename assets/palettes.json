@@ -795,6 +795,86 @@
 ],
 "id": 88117334729553
 },
+"giant_crab:normal": {
+"colors": [
+"FF5A45",
+"C22A55",
+"FF9A5C",
+"FFE6C4",
+"22123F",
+"FFFFFF",
+"5A42B0",
+"36226F",
+"35DBE4",
+"1787C4",
+"C4FFF7",
+"FF7AD6",
+"FFC63A",
+"B79CFF",
+"8CFFF4"
+],
+"id": 93173692395973
+},
+"giant_crab:ice": {
+"colors": [
+"85CBDD",
+"63B4CC",
+"A4DEEA",
+"D3F4FA",
+"3689AA",
+"E5FCFF",
+"5EB0C9",
+"4499B7",
+"9EDAE8",
+"6FBCD3",
+"D5F5FA",
+"A0DBE8",
+"B6E7F0",
+"A2DDE9",
+"C7EFF6"
+],
+"id": 109413154462324
+},
+"giant_crab:gold": {
+"colors": [
+"E0A123",
+"D08713",
+"ECB93B",
+"FAD971",
+"AE5E09",
+"FFE68C",
+"CD8311",
+"BC6D0B",
+"EAB436",
+"D69017",
+"FBDB74",
+"EAB538",
+"F2C64E",
+"EBB73A",
+"F7D161"
+],
+"id": 78752274096882
+},
+"giant_crab:rainbow": {
+"colors": [
+"E66BB5",
+"D95670",
+"F0957F",
+"FBD59B",
+"BCBC37",
+"DBFFA6",
+"6DD652",
+"41C75C",
+"7BEEC0",
+"5DDEDE",
+"9CD5FC",
+"7C93EE",
+"9F8AF4",
+"C27DEF",
+"F893F8"
+],
+"id": 132329539261295
+},
 "ember_tarsier:normal": {
 "colors": [
 "5B4A63",
@@ -1062,6 +1142,90 @@
 "E493F8"
 ],
 "id": 104067748472255
+},
+"giant_mole:normal": {
+"colors": [
+"6A4A78",
+"43305C",
+"9A6FA0",
+"FFD9A6",
+"FF5F8A",
+"1F1430",
+"FFFFFF",
+"FFF1CF",
+"8FD43C",
+"4A9A3C",
+"B0642F",
+"6E3A2C",
+"FFCF86",
+"F0413F",
+"8A5238",
+"FFFFFF"
+],
+"id": 120389329577044
+},
+"giant_mole:ice": {
+"colors": [
+"60B1CB",
+"4B9FBD",
+"7FC7DA",
+"CAF0F7",
+"8DD0E1",
+"3588A9",
+"E5FCFF",
+"DAF7FC",
+"A2DCE9",
+"77C2D7",
+"75C1D6",
+"55A8C3",
+"C2EDF4",
+"75C1D6",
+"66B6CE",
+"E5FCFF"
+],
+"id": 83236268294049
+},
+"giant_mole:gold": {
+"colors": [
+"CF8512",
+"C1730C",
+"DD9D1F",
+"F7D365",
+"E3A728",
+"AD5D09",
+"FFE68C",
+"FCDE7A",
+"EBB739",
+"DA971B",
+"D9961A",
+"C87B0E",
+"F5CE5B",
+"D9961A",
+"D28914",
+"FFE68C"
+],
+"id": 89068001000159
+},
+"giant_mole:rainbow": {
+"colors": [
+"D754A3",
+"CC4664",
+"E47A67",
+"F9CA95",
+"E8DC70",
+"96BB36",
+"C5FFA6",
+"9FFDA1",
+"7DEFAB",
+"62E1C5",
+"61CDE0",
+"4C8BD1",
+"909BF7",
+"8461E0",
+"AC57DA",
+"FFA6FD"
+],
+"id": 95744525627165
 },
 "magma_therizino:normal": {
 "colors": [
