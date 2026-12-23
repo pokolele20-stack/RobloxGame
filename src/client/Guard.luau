@@ -173,6 +173,18 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean)
 	Animator.step(rig, dt, Path.frame(d, Guard.x, up - 0.2), mood, speed)
 end
 
+-- Камера не подходит к телу хранителя: рядом с ним уходит вбок. d и x камеры относительно саней и трассы.
+function Guard.keepOff(d: number, x: number): number
+	local rig = Guard.rig
+	if not rig then
+		return x
+	end
+	local past = math.abs(d + Guard.lead + 4) - rig.size.Z * 0.5
+	local near = math.clamp((26 - past) / 16, 0, 1)
+	local free = Guard.x - Guard.side * (rig.size.X * 0.5 + 9)
+	return if (x - free) * Guard.side > 0 then x + (free - x) * near else x
+end
+
 -- Бросок начался: запоминает, откуда прыгать. side: какой лапой прижмёт сани, она со стороны камеры.
 function Guard.pounce(side: number)
 	Guard.side = side

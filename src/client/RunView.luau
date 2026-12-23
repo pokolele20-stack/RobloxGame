@@ -39,6 +39,7 @@ local party: any = nil
 type Spot = { d: number, x: number, y: number }
 local camPos: Spot?, camLook: Spot? = nil, nil
 local fov = 72
+local tall = 0 -- на сколько поднята камера: за рослой упряжкой иначе не видно дорогу
 local counts = { near = 0, smash = 0 }
 local held = 0 -- 0..1: сани пойманы, скользят и разворачиваются
 local skid = 0 -- сколько studs они ещё проедут
@@ -157,6 +158,10 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	-- Первый заезд везёт взятая взаймы легендарная упряжка: видно, к чему идти.
 	party = Party.new(Party.parse(if intro then HERO_TEAM else Env.player:GetAttribute("Team") :: string?), if intro then "sled_husky" else (Env.player:GetAttribute("Sled") :: string?) or "sled_start");
 	(party :: any).loud = true
+	tall = 0
+	for _, p in party.pets do
+		tall = math.max(tall, math.clamp((p.rig.height - 9) * 1.1, 0, 12))
+	end
 	local event = ((Workspace:GetAttribute("YetiEvent") :: number?) or 0) > Workspace:GetServerTimeNow()
 	bigger = if event then 1.25 else 1
 	Guard.spawn(1, bigger)
@@ -399,8 +404,9 @@ local function camera(dt: number, s: Sim.State)
 	-- Чем ближе хранитель, тем дальше камера: он входит в кадр сбоку, дорога и сани остаются открыты.
 	local danger = math.clamp((58 - Guard.lead) / 50, 0, 1)
 	local clear = math.max(0, Guard.ASIDE - (Guard.x - s.x) * Guard.side) -- хранителю не хватило места сбоку: камера отходит в другую сторону
-	local pos: Spot = { d = -29 - danger * 26, x = s.x * (0.62 + danger * 0.38) - Guard.side * clear * danger, y = 24 + danger * 6 + s.y * 0.35 }
-	local look: Spot = { d = 45, x = s.x * 0.5, y = 1 - danger * 1 + s.y * 0.6 }
+	local pos: Spot = { d = -29 - danger * 26, x = s.x * (0.62 + danger * 0.38) - Guard.side * clear * danger, y = 24 + tall + danger * 6 + s.y * 0.35 }
+	pos.x = Guard.keepOff(pos.d, pos.x)
+	local look: Spot = { d = 45 - tall, x = s.x * 0.5, y = 1 - danger * 1 + s.y * 0.6 }
 	local wantFov = 60 + math.clamp((s.v - 60) / 140, 0, 1) * 8 + danger * 14 + (if s.nitro > 0 then 14 elseif s.boost > 0 then 7 else 0)
 	local rate = 14
 	local since = if phase == "start" then clock else clock - enterAt
