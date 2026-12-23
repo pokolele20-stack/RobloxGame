@@ -108,7 +108,7 @@ local WORLD: { [string]: any } = {
 	},
 	-- Хамелеон: сначала на игрока смотрит один глаз, потом голова. Отказывает кончиком хвоста, как пальцем.
 	crystal = {
-		face = -pi / 2, head = "Head", limit = 0.85, lock = Vector3.new(0, 32, 5.6), eyes = { { "EyeL", "LidL", 1.29 }, { "EyeR", "LidR", -1.29 } },
+		face = -pi / 2, head = "Head", limit = 0.85, lock = Vector3.new(0, 32, 7.2), eyes = { { "EyeL", "LidL", 1.29 }, { "EyeR", "LidR", -1.29 } },
 		draw = function(h: any, c: Pose, t: number)
 			h.rig:shift("Belly", CFrame.new(0, 0.5 * sin(t * 1.5) + 2.2 * c.rise, 0))
 			-- Хвост лежит в плоскости ворот и грозит в ней же.

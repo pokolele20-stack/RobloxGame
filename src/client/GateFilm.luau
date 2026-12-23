@@ -35,7 +35,7 @@ local AGAIN = 5 -- через сколько заездов те же ворот
 -- Камера у ворот: с какой стороны снимать удар, куда вбок смотреть и насколько широко. Голова хамелеона на правом конце арки, феники по краям.
 local SET: { [string]: { side: number?, aim: number, fov: number, out: number?, up: number? } } = {
 	any = { aim = 0, fov = 54 },
-	crystal = { side = -1, aim = 8, fov = 60 },
+	crystal = { side = -1, aim = 2, fov = 69 },
 	desert = { aim = 0, fov = 61, up = -1 },
 	lava = { aim = 0, fov = 65, up = -1.5, out = 10 },
 	candy = { aim = 0, fov = 60, up = 3 },
