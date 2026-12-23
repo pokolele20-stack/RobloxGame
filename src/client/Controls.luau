@@ -2,7 +2,7 @@
 -- Управление санями: клавиатура, геймпад, палец. Палец: провёл в сторону — сани едут туда.
 local UserInputService = game:GetService("UserInputService")
 
-local Controls = { steer = 0, jump = false, nitro = false }
+local Controls = { steer = 0, jump = false, nitro = false, tap = false } -- tap: нажали что угодно, этим пропускают сцену
 local keys: { [string]: boolean } = {}
 local stick = 0
 local touch: InputObject? = nil
@@ -16,6 +16,9 @@ local NITRO = { [Enum.KeyCode.LeftShift] = true, [Enum.KeyCode.RightShift] = tru
 
 function Controls.init()
 	UserInputService.InputBegan:Connect(function(input: InputObject, used: boolean)
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 or JUMP[input.KeyCode] then
+			Controls.tap = true
+		end
 		if input.UserInputType == Enum.UserInputType.Touch and not used and not touch then
 			touch = input
 			anchorX = input.Position.X

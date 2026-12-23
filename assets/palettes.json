@@ -2919,10 +2919,11 @@
 "EBC36E",
 "C9B0FF",
 "84F6F6",
+"FFE874",
 "FFC23A",
 "FF86F2"
 ],
-"id": 123485538297884
+"id": 129206978633679
 },
 "kit_crystal": {
 "colors": [
@@ -3078,5 +3079,321 @@
 "FF3E9D"
 ],
 "id": 76160445510733
+},
+"lock_pine:normal": {
+"colors": [
+"FFB422",
+"FFE08A",
+"C76A14",
+"86C93A",
+"3A2433",
+"C9C3D4",
+"7D7890",
+"EE9A52",
+"8A4430",
+"7DFFB8"
+],
+"id": 86231938818263
+},
+"lock_crystal:normal": {
+"colors": [
+"FF62CF",
+"FFC9F3",
+"A92AA8",
+"5CEBC9",
+"24124E",
+"BFFFF6",
+"2B8FB8",
+"6F58C9",
+"3A2780",
+"8CFFF4"
+],
+"id": 72094413989685
+},
+"lock_desert:normal": {
+"colors": [
+"FFC72C",
+"FFF1A0",
+"D07A1C",
+"24CFBD",
+"2A1630",
+"E8C598",
+"A06A48",
+"E2653B",
+"8A3433",
+"7DFFE9"
+],
+"id": 104032055417393
+},
+"lock_candy:normal": {
+"colors": [
+"F52C4C",
+"FF8FA0",
+"AE113F",
+"FFF6E4",
+"4B2430",
+"5CE5C6",
+"1BA69E",
+"FF8F2B",
+"B4511C",
+"FFF08A"
+],
+"id": 82227975692658
+},
+"lock_lava:normal": {
+"colors": [
+"7A78B4",
+"B3B0E6",
+"43406E",
+"FF7420",
+"1E1732",
+"B3A3AE",
+"5C5470",
+"5F5F92",
+"2F2C52",
+"FFAE1C"
+],
+"id": 82280816842526
+},
+"lock_shroom:normal": {
+"colors": [
+"FF5CAE",
+"FFAAD6",
+"B92C80",
+"FFE9C4",
+"2A1B4A",
+"B4F060",
+"2F9A6C",
+"A25C7C",
+"613069",
+"5CFFD0"
+],
+"id": 102746332407422
+},
+"lock_space:normal": {
+"colors": [
+"F4F1FF",
+"FFFFFF",
+"9A9EDC",
+"FFC23A",
+"23245C",
+"B7BBEA",
+"5E66B0",
+"5E66B0",
+"2F3478",
+"7DF6FF"
+],
+"id": 78337562020228
+},
+"host_pine:normal": {
+"colors": [
+"1E7F5A",
+"0E4748",
+"46A84A",
+"BCE64A",
+"86C93A",
+"C4652F",
+"74382B",
+"EE9A52",
+"F0BE7C",
+"C98343",
+"8390AE",
+"515C80",
+"F2453F",
+"B4263F",
+"FFF4DC",
+"F3EFE9",
+"352D40",
+"FFB422",
+"DE7414",
+"7A5AF0",
+"B8A0FF",
+"E9D09A",
+"FFE27A",
+"7DFFB8"
+],
+"id": 89750567021038
+},
+"host_space:normal": {
+"colors": [
+"8F84E0",
+"CFC4FF",
+"54469C",
+"F3EEFF",
+"FFE3A3",
+"FFF8E0",
+"E9A867",
+"8C5FB8",
+"F4F1FF",
+"B7BBEA",
+"5E66B0",
+"23245C",
+"3FC4FF",
+"BDF3FF",
+"2C68E0",
+"FF63CF",
+"FFC2F0",
+"A534C4",
+"FFC23A",
+"D97F24",
+"FF7A28",
+"C93A3F",
+"FFB18C",
+"FF7088",
+"8E3FB0",
+"FBF1E0",
+"CDB7E0",
+"7DF6FF",
+"FF7BF3",
+"FFDD55"
+],
+"id": 89808726526389
+},
+"host_lava:normal": {
+"colors": [
+"EADFDB",
+"B3A3AE",
+"5F5F92",
+"8584BC",
+"38355F",
+"2B2346",
+"4A66D8",
+"7A4BC4",
+"4C2F3C",
+"7A4A50",
+"E02F1B",
+"8E1524",
+"FF7420",
+"F7DD55",
+"FFAE1C",
+"FF4E12",
+"FFE88A"
+],
+"id": 127829461877022
+},
+"host_shroom:normal": {
+"colors": [
+"8F55FF",
+"C9A0FF",
+"5A2BC4",
+"FF5CAE",
+"FFAAD6",
+"B92C80",
+"4C9BFF",
+"A4D8FF",
+"2A5CD6",
+"FF4632",
+"FF8A4A",
+"AE1B38",
+"FFE9C4",
+"FFC2A3",
+"D988B4",
+"3B2A7E",
+"A25C7C",
+"E89A8E",
+"613069",
+"4FD089",
+"B4F060",
+"1E8A7C",
+"FFF6E2",
+"2A1B4A",
+"A9683F",
+"FFC23A",
+"5CFFD0",
+"FFDF5E",
+"FF7FE6"
+],
+"id": 109423973042329
+},
+"host_candy:normal": {
+"colors": [
+"FFF6E4",
+"7B4030",
+"4B2430",
+"C67A3E",
+"F0AE5E",
+"FFCB6B",
+"5CE5C6",
+"1BA69E",
+"F52C4C",
+"AE113F",
+"4DB5FF",
+"2B68DC",
+"9C66F7",
+"5A34B8",
+"FFDA3A",
+"FF8F2B",
+"FF62B4",
+"CF2F88",
+"A4EA4C",
+"4DA836",
+"FFF08A",
+"86FFE6",
+"FF3E9D"
+],
+"id": 76160445510733
+},
+"host_desert:normal": {
+"colors": [
+"FFE7AE",
+"EBA24A",
+"C46A30",
+"FFA268",
+"E2653B",
+"B94431",
+"7B2A35",
+"FFF7E2",
+"E8C598",
+"A4EA58",
+"37B963",
+"168A62",
+"0D5956",
+"B56C3E",
+"6A3331",
+"77A8FF",
+"2F63EA",
+"1D2E94",
+"A4FFEA",
+"24CFBD",
+"107F90",
+"FFF1A0",
+"FFC72C",
+"E07F1A",
+"FFC4DB",
+"FF4A8C",
+"B2205E",
+"2A1630",
+"7DFFE9",
+"FFEA70"
+],
+"id": 134052060201612
+},
+"host_crystal:normal": {
+"colors": [
+"46338C",
+"2B1B60",
+"6F58C9",
+"5CEBC9",
+"1E9E9C",
+"FFC9F3",
+"FF62CF",
+"D934B2",
+"8B1F96",
+"BFFFF6",
+"38DDE6",
+"169BCB",
+"17569F",
+"FFF1A6",
+"FFC22E",
+"FF8B1F",
+"C74A1E",
+"FFF7FF",
+"1C1040",
+"4A1766",
+"8CFFF4",
+"FF9BF2",
+"FFE874"
+],
+"id": 101540317408273
 }
 }

@@ -88,7 +88,7 @@ local function chest(rig: Rig.Rig): CFrame
 end
 
 function Party.new(team: { Member }, sled: string): Party
-	local self: any = setmetatable({ pets = {}, lines = {}, pitch = 0, cower = 0, tilt = 0, frame = CFrame.identity, sway = 0, swayV = 0, clock = 0, past = {} }, Party)
+	local self: any = setmetatable({ pets = {}, lines = {}, pitch = 0, yaw = 0, bank = 0, cower = 0, tilt = 0, frame = CFrame.identity, sway = 0, swayV = 0, clock = 0, past = {} }, Party)
 	self.sled = Rig.new(sled, Rig.tall(sled) * SLED)
 	self.seat = ((self.sled.model:GetAttribute("seat") :: Vector3?) or Vector3.new(0, 2.4, 0.6)) * SLED
 
@@ -232,7 +232,7 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	self.tilt += (vx / 60 - self.tilt) * k
 	local air = y > 0.4 or y < 0 -- под снегом чужие сани прячет CampView
 	local at = Path.frame(d, x, y + 0.1)
-	self.frame = at * CFrame.Angles(self.pitch + if air then 0.1 else 0, -self.tilt * 0.35, -self.tilt * 0.3)
+	self.frame = at * CFrame.Angles(0, self.yaw, 0) * CFrame.Angles(self.pitch + if air then 0.1 else 0, -self.tilt * 0.35, -self.tilt * 0.3 + self.bank)
 	if self.loot then
 		self.loot:place(self:seatFrame() * CFrame.new(0, 1, -2.1))
 	end
@@ -286,7 +286,7 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		p.side = side
 		p.fore = p.lane * math.sin(p.lean)
 		local px = math.clamp(p.x + p.lane * math.cos(p.lean) + side, -32, 32)
-		local ahead = d + p.ahead + p.fore
+		local ahead = d + p.ahead + p.fore + (p.push or 0) -- push: в сцене зверь подался вперёд или назад
 		local up = own
 		local anim: any = p.rig.anim
 		if s then
@@ -322,7 +322,7 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		if bones == 0 and p.pose then
 			p.rig:place(petAt * p.pose)
 		else
-			Animator.step(p.rig, bones or dt, petAt, mood, v)
+			Animator.step(p.rig, bones or dt, petAt, p.mood or mood, p.speed or v)
 			p.pose = petAt:ToObjectSpace(p.rig.root)
 		end
 		-- Привязан за грудь: кость и середина обхвата измерены для каждого зверя.

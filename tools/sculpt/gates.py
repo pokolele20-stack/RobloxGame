@@ -17,7 +17,7 @@ def kit(world, patch=()):
 
 class Gate(props.Prop):
     def __init__(self, world, patch=()):
-        self.env = e = kit(world, patch); super().__init__('host_' + world, e['K'].colors); self.gait, self.kit, self.palette, self.world = 'gate', True, 'kit_' + world, world; e[f'{world}_gate'](self); self.shell = len(self.t)
+        self.env = e = kit(world, patch); c = e['K'].colors; super().__init__('host_' + world, c if any(k.startswith('Glow') for k in c) else {**c, 'Glow': '#FFE96B'}); self.gait, self.kit, self.palette, self.world = 'gate', True, 'kit_' + world, world; e[f'{world}_gate'](self); self.shell = len(self.t)
         for n, p, x in (('DoorL1', None, WIDE), ('DoorL2', 'DoorL1', WIDE * .67), ('DoorL3', 'DoorL2', WIDE * .34)): self.bone(n, p or 'Body', (x, 0, 0))
     def bone(self, name, parent, at, yaw=None, base=(0, 0, 0)):
         """Новая кость; у левой правая пара создаётся сама. yaw и base: точка дана в осях хозяина, см. face."""
@@ -200,6 +200,7 @@ def candy(g):
     g.face(n0, (4.6, -.6, 34.4), bones=(('Hips', 'Body', (0, 0, 1)), ('Chest', 'Hips', (0, 0, 7)), ('Belly', 'Hips', (0, -1, 5.6)), ('Head', 'Chest', (0, 0, 12.4)), ('Jaw', 'Head', (0, -2.6, 13)), ('ArmL1', 'Chest', (3.8, -.6, 10.6)), ('ArmL2', 'ArmL1', (7.0, -1.6, 7.8)), ('LegL', 'Hips', (3.2, -2.0, 2.8))))
     # створки: вафля в карамельной раме, сверху течёт глазурь
     n0 = len(g.t); W = WIDE; g.box((W / 2, 0, 10.6), (W - 1.0, 1.7, 20.4), 'CakeL', bevel=.2)
+    for x in (6.0, 15.7, 25.4): [g.ball((x, y, 9.6), 1.5, 'Glow') for y in (1.9, -1.9)]      # леденцы светятся; без второй сетки Roblox не ставит модели RootPart
     for y in (1.05, -1.05):
         for i in range(6):
             for j in range(4): g.box((3.6 + i * 4.85, y, 3.6 + j * 4.5), (4.0, .9, 3.7), 'Waffle', bevel=0, taper=(1, 1))

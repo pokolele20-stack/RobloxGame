@@ -1,9 +1,9 @@
 """Замок ворот на цепи: корень наверху цепи (z = 0), всё висит вниз, лицо в -Y. Цифры и полоса рисуются в игре поверх пластины и доски.
-Половинки Half... расходятся по трещине, когда мир открывается. Цвета восьми миров в LOOKS, порядок как в основном наборе."""
+Половинки Half... расходятся по трещине, когда мир открывается. Излом светится: Glow. Цвета семи миров в LOOKS, порядок как в основном наборе."""
 import sys; sys.path.insert(0, __file__.rsplit('/', 1)[0])
 import lib, props
 from lib import *
-C = ('Metal', 'MetalL', 'MetalD', 'Rim', 'Plate', 'Chain', 'ChainD', 'Board', 'BoardD', 'Core')
+C = ('Metal', 'MetalL', 'MetalD', 'Rim', 'Plate', 'Chain', 'ChainD', 'Board', 'BoardD', 'Glow')
 LOOKS = {
     'pine': ('#FFB422', '#FFE08A', '#C76A14', '#86C93A', '#3A2433', '#C9C3D4', '#7D7890', '#EE9A52', '#8A4430', '#7DFFB8'),
     'crystal': ('#FF62CF', '#FFC9F3', '#A92AA8', '#5CEBC9', '#24124E', '#BFFFF6', '#2B8FB8', '#6F58C9', '#3A2780', '#8CFFF4'),
@@ -40,9 +40,9 @@ def half(s, b, W, D, x0, y0, y1, cols, cut, zs=Z, zz=ZZ):
         n = unit(np.cross(t[1][1] - t[1][0], t[1][2] - t[1][0])); c = t[1].mean(0); inner = n[0] * s < -.4 and abs(c[0]) < 1.6
         t[0] = cut if inner else cols(c, n)
 for s, b in ((1, 'HalfL'), (-1, 'HalfR')):
-    half(s, b, W, D, True, lambda d: -d, lambda d: d, lambda c, n: 'MetalL' if n[2] > .5 or abs(n[0]) > .35 and n[1] < -.3 else 'MetalD' if n[2] < -.4 or n[1] > .3 else 'Metal', 'Core')
-    half(s, b, [w * k for w, k in zip([6.0] * 6, (.9, 1, 1, 1, 1, .9))], [1] * 6, False, lambda d: -2.95, lambda d: -1.6, lambda c, n: 'Rim', 'Core', [-17.9, -17.4, -15.4, -13.6, -11.9, -11.4], [-.6, .9, -.9, .8, -.8, .2])
-    half(s, b, [w * k for w, k in zip([5.4] * 6, (.93, 1, 1, 1, 1, .93))], [1] * 6, False, lambda d: -3.1, lambda d: -2.5, lambda c, n: 'Plate', 'Core', [-17.3, -16.9, -15.4, -13.6, -12.4, -12.0], [-.6, .9, -.9, .8, -.8, .2])
+    half(s, b, W, D, True, lambda d: -d, lambda d: d, lambda c, n: 'MetalL' if n[2] > .5 or abs(n[0]) > .35 and n[1] < -.3 else 'MetalD' if n[2] < -.4 or n[1] > .3 else 'Metal', 'Glow')
+    half(s, b, [w * k for w, k in zip([6.0] * 6, (.9, 1, 1, 1, 1, .9))], [1] * 6, False, lambda d: -2.95, lambda d: -1.6, lambda c, n: 'Rim', 'Glow', [-17.9, -17.4, -15.4, -13.6, -11.9, -11.4], [-.6, .9, -.9, .8, -.8, .2])
+    half(s, b, [w * k for w, k in zip([5.4] * 6, (.93, 1, 1, 1, 1, .93))], [1] * 6, False, lambda d: -3.1, lambda d: -2.5, lambda c, n: 'Plate', 'Glow', [-17.3, -16.9, -15.4, -13.6, -12.4, -12.0], [-.6, .9, -.9, .8, -.8, .2])
     for x, z in ((6.55, -17.6), (6.5, -11.6)): m.lathe([(.55, 0), (.42, .4), (0, .5)], ['MetalL'], (x * s, -2.1, z), (90, 0, 0), 6, bone=b)
     link((s * 5.2, 0, -19.9), .95, .7, .3, 90, 'Board')
 # доска с полосой

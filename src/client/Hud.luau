@@ -935,16 +935,23 @@ function Hud.zone(index: number)
 	task.spawn(hang, f, UDim2.new(0.5, 0, 0, y), UDim2.new(0.5, 0, 0, -200), 1.7)
 end
 
--- Ворота закрыты: какой мир и какая нужна «Скорость».
-function Hud.gate(index: number)
-	local y = Hud.under(LOW + 4)
-	local z = Zones.list[index]
-	local text = L.t("world_gate", L.t("z_" .. z.id), L.num(z.need))
-	local f = Ui.panel(popsTop, UDim2.new(), UDim2.fromOffset(Ui.wide(text, 34) + 176, 88), Ui.EGG["egg_" .. z.id], V2(0.5, 0))
-	sign = f
-	Ui.sticker(f, "w_" .. z.id, UDim2.fromOffset(62, 38), UDim2.fromOffset(124, 124)).Rotation = -6
-	Ui.text(f, text, UDim2.fromOffset(126, 0), UDim2.new(1, -146, 1, -6), 34, { align = LEFT })
-	task.spawn(hang, f, UDim2.new(0.5, 0, 0, y), UDim2.new(0.5, 0, 0, -200), 4)
+-- Сцена у ворот: приборы убраны, число на замке. Подпись снизу говорит, что сцену можно пропустить.
+local hint: TextLabel? = nil
+function Hud.film(on: boolean)
+	ride.Visible = not on
+	if on then
+		Hud.under(0)
+	end
+	if hint then
+		hint:Destroy()
+		hint = nil
+	end
+end
+function Hud.skippable()
+	if not hint then
+		local text = L.t("tap_skip")
+		hint = Ui.text(popsTop.Parent, text, UDim2.new(0.5, 0, 1, -22), UDim2.fromOffset(Ui.wide(text, 24) + 40, 34), 24, { over = true, anchor = V2(0.5, 1) })
+	end
 end
 
 function Hud.flash(hex: string)

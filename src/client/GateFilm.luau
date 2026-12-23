@@ -1,0 +1,429 @@
+--!strict
+-- Две сцены у ворот мира. Закрыто: сани тормозят боком, передний зверь тычется носом в створки, хозяин ворот отказывает, падает замок с нужной скоростью.
+-- Открылось: игрок впервые доехал до мира, который ему стал доступен, замок раскалывается, створки распахиваются на полном ходу.
+-- Исход заезда здесь не решается: сервер кончает его событием gate, сцена только рисует. Раскадровка и числа в docs/gates.md.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Zones = require(Shared:WaitForChild("Zones"))
+local Sim = require(Shared:WaitForChild("Sim"))
+local Gate = require(script.Parent.Gate)
+local Act = require(script.Parent.Act)
+local Guard = require(script.Parent.Guard)
+local Path = require(script.Parent.Path)
+local Make = require(script.Parent.Make)
+local Rig = require(script.Parent.Rig)
+local Fx = require(script.Parent.Fx)
+local Sound = require(script.Parent.Sound)
+local State = require(script.Parent.State)
+local Controls = require(script.Parent.Controls)
+local L = require(script.Parent.L10n)
+
+local GateFilm = {}
+
+local BRAKE = 1.35 -- сколько тормозят
+local TOUCH = 20 -- с какой скоростью передний зверь доезжает до створок
+local FULL, SHORT = 5, 2.15 -- длина сцены от начала торможения
+local SKIP = 1 -- раньше сцену не пропустить
+GateFilm.SKIP = SKIP
+local AGAIN = 5 -- через сколько заездов те же ворота снова показывают сцену целиком
+
+-- Голос хозяина: какой звук и какой высоты. Отказ и радость.
+local VOICE: { [string]: { { any } } } = {
+	pine = { { "roar", 1.35, 0.5 }, { "roar", 1.6, 0.5 } },
+	crystal = { { "near", 0.5, 1 }, { "tame", 1.2, 0.8 } },
+	desert = { { "roar", 2.5, 0.35 }, { "roar", 2.8, 0.4 } },
+	candy = { { "roar", 1.9, 0.5 }, { "tame", 1, 0.9 } },
+	lava = { { "roar", 0.6, 1 }, { "roar", 0.7, 1 } },
+	shroom = { { "feed", 0.5, 1 }, { "feed", 0.7, 1 } },
+	space = { { "near", 1.6, 1 }, { "hatch", 1.4, 0.7 } },
+}
+local function voice(id: string, glad: boolean)
+	local v = VOICE[id][if glad then 2 else 1]
+	Sound.play(v[1], v[2], v[3])
+end
+
+local function ease(u: number): number
+	u = math.clamp(u, 0, 1)
+	return u * u * (3 - 2 * u)
+end
+
+-- ===== память: какие ворота уже видел =====
+local seen: { [number]: number } = {} -- мир: в каком по счёту заезде о него упирались
+local opened: { [number]: boolean } = {}
+
+local function runs(): number
+	return if State.data then State.data.runs else 0
+end
+
+-- Ворота, которые игрок ещё ни разу не проезжал: по пути из from они стоят закрытыми и распахнутся перед ним.
+function GateFilm.fresh(from: number, stop: number?): { [number]: boolean }
+	local out: { [number]: boolean } = {}
+	local best = if State.data then State.data.best else math.huge
+	for i = 2, #Zones.list do
+		local at = Zones.list[i].start
+		if at > from + 200 and at > best and at < (stop or math.huge) and not opened[i] then
+			out[i] = true
+		end
+	end
+	return out
+end
+
+-- ===== закрыто =====
+type Beast = { p: any, act: Act.Act, lane: number, lead: boolean, push: number, wait: number }
+export type Film = any
+local Film = {}
+Film.__index = Film
+
+function GateFilm.shut(index: number, s: Sim.State, party: any): Film
+	local host = Gate.get(index) or Gate.put(index, true)
+	local short = seen[index] ~= nil and runs() - seen[index] <= AGAIN
+	seen[index] = runs()
+	local g = Zones.list[index].start
+	local stop = g - 2.4 - party.length -- сани здесь, когда нос переднего касается створок
+	local way = math.max(20, stop - s.d)
+	local v = math.max(s.v, 70)
+	local brake = if short then 0.95 else BRAKE
+	local slow = math.min(brake * (v + TOUCH) / 2, way - 5)
+	local self: any = setmetatable({
+		index = index, id = Zones.list[index].id, host = host, short = short, long = if short then SHORT else FULL, party = party,
+		g = g, stop = stop, from = s.d, slow = stop - slow, v0 = v, v = s.v, t = -(way - slow) / v, x0 = s.x, d = s.d,
+		side = if s.x > 1 then 1 elseif s.x < -1 then -1 else (if math.random() < 0.5 then 1 else -1), -- задок саней заносит сюда
+		beasts = {}, said = {}, recoil = 0, back = 0, over = false, shot = 0, lock = nil, need = Zones.list[index].need, have = if State.data then State.data.speed else 0,
+	}, Film)
+	self.brake = 2 * (stop - self.slow) / (v + TOUCH)
+	Guard.rest, Guard.calm = true, false
+	self.hold = stop - 40 - Guard.reach()
+	for i, p in party.pets do
+		table.insert(self.beasts, { p = p, act = Act.new(p.rig.anim), lane = p.lane, lead = false, push = 0, wait = i })
+	end
+	local front = -math.huge
+	for _, b in self.beasts do
+		front = math.max(front, b.p.ahead)
+	end
+	for _, b in self.beasts do
+		b.lead = b.p.ahead > front - 3
+	end
+	-- Веер снега или песка из-под полозьев: два источника на всю сцену.
+	local z = Zones.list[index - 1]
+	local a = Make.anchor(party.frame, Rig.root)
+	self.fanAt = a
+	self.fan = Make.emitter(a, { color = z.ground:Lerp(Color3.new(1, 1, 1), 0.55), color2 = z.ground, size = 6.5, life = 0.75, speed = 46, smoke = true })
+	self.chunks = Make.emitter(a, { color = z.ground:Lerp(Color3.new(1, 1, 1), 0.3), color2 = z.ground, size = 1.6, life = 0.8, speed = 58, gravity = 90 })
+	for _, e in { self.fan, self.chunks } do
+		e.EmissionDirection = Enum.NormalId.Front
+		e.SpreadAngle = Vector2.new(34, 22)
+		e.Rate = 0
+	end
+	host.hear = function()
+		-- Титан бьёт кулаком о землю.
+		Fx.shake(2.6)
+		Fx.burst(Path.frame(g, -39, 1), 22, { color = z.ground, size = 6, life = 0.7, speed = 26, smoke = true })
+		Sound.play("smash", 0.55)
+		host:bump(0.55)
+		if self.lock then
+			self.lock:push(0.7, 0.3)
+		end
+	end
+	Controls.tap = false
+	return self
+end
+
+-- Один раз за сцену, когда время перешло через at.
+function Film.once(self: any, name: string, at: number): boolean
+	if self.said[name] or self.t < at then
+		return false
+	end
+	self.said[name] = true
+	return true
+end
+
+function Film.cut(self: any)
+	self.shot += 1
+	self.age = 0
+end
+
+function Film.step(self: any, dt: number, s: Sim.State): string
+	local before = self.d
+	self.t += dt
+	self.age = (self.age or 0) + dt
+	local t, brake, party, host = self.t, self.brake, self.party, self.host
+	-- Путь: ровный ход, потом ровное торможение, у створок ещё катится и упирается.
+	local touch = t - brake
+	if t < 0 then
+		self.d = self.slow + self.v0 * t
+	elseif touch < 0 then
+		self.d = self.slow + self.v0 * t + (TOUCH - self.v0) * t * t / (2 * brake)
+	else
+		-- Ткнулись: упряжка пружинит назад и замирает.
+		self.d = self.stop + 1.1 * math.exp(-touch * 9) * math.sin(math.min(touch * 16, math.pi)) - 3.2 * ease((touch - 0.1) / 0.55)
+	end
+	self.v = (self.d - before) / math.max(dt, 1e-3)
+	s.d, s.v = self.d, math.max(0, self.v)
+	local settle = ease((t + 0.5) / (brake + 0.4))
+	s.x = self.x0 * (1 - settle)
+	s.vx, s.y = s.vx * math.exp(-dt * 4), s.y * math.exp(-dt * 7)
+	s.lead = 46
+	s.t += dt
+
+	-- Сани разворачивает боком, к остановке задок возвращается не до конца и качается.
+	local yaw = if t < 0 then 0 else 1.02 * ease(t / (brake * 0.62)) - 0.58 * ease((t - brake * 0.62) / (brake * 0.5))
+	if touch > 0 then
+		yaw += 0.09 * math.exp(-touch * 3.4) * math.sin(touch * 13)
+	end
+	party.yaw = -self.side * yaw
+	local lean = if t < 0 then 0 else 0.2 * ease(t / 0.35) * (1 - ease((t - brake * 0.75) / 0.3)) - (if touch > 0 then 0.13 * math.exp(-touch * 5) * math.sin(touch * 15) else 0)
+	party.bank = self.side * lean
+	party.pitch = if t < 0 then 0 else -0.05 * ease(t / 0.3) * (1 - ease(touch / 0.25))
+	local power = if t < 0 then 0 else math.clamp(self.v / 90, 0, 1)
+	-- Веер бьёт вперёд и в сторону, куда едет борт.
+	self.fanAt.CFrame = Path.frame(self.d - 1, s.x, 0.6) * CFrame.Angles(0.42, self.side * 0.5, 0)
+	self.fan.Rate, self.chunks.Rate = 130 * power, 90 * power
+	if self:once("skid", 0) then
+		Sound.play("land", 0.7)
+		Sound.play("near", 0.45, 1)
+		Fx.shake(1.2)
+		self:cut()
+	end
+
+	-- Хозяин ворот просыпается, когда упряжка уже рядом.
+	if self:once("wake", if self.short then -0.1 else brake - 0.15) then
+		host:play("watch")
+	end
+	if self:once("bump", brake) then
+		host:bump(1.5)
+		Fx.shake(2.4)
+		Sound.play("crash", 0.75, 0.9)
+		Fx.burst(Path.frame(self.g - 2, 0, 5), 16, { color = Zones.list[self.index].edge:Lerp(Color3.new(1, 1, 1), 0.6), size = 4.5, life = 0.6, speed = 20, smoke = true })
+		for _, b in self.beasts do
+			if b.lead then
+				Act.hit(b.act)
+			end
+		end
+		if not self.short then
+			self:cut()
+		end
+	end
+	local drop = brake + if self.short then 0.12 else 0.92
+	if self:once("lock", drop) then
+		self.lock = Gate.lock(host, false)
+		self.lock:show(self.have, self.need, 0)
+		if not self.short then
+			self:cut()
+		end
+	end
+	local lock = self.lock
+	if lock then
+		if lock:step(dt) then
+			Fx.shake(2)
+			Sound.play("smash", 0.8)
+			Sound.play("coin", 0.32, 1)
+			host:bump(0.35)
+		end
+		local from, long = drop + 0.42, if self.short then 0.45 else 0.8
+		local u = ease((t - from) / long)
+		lock:show(self.have, self.need, u)
+		local left = math.max(0, self.need - self.have)
+		if self:once("left", from + long) then
+			lock:left(L.t("gate_left", L.num(math.ceil(left))))
+			Sound.play("coin", 0.7)
+		end
+		if t > from and t < from + long and t - (self.tick or 0) > 0.11 then
+			self.tick = t
+			Sound.play("click", 0.8 + u * 0.8, 0.5)
+		end
+	end
+	if self:once("no", drop + if self.short then 0.1 else 0.5) then
+		host:play("no")
+		voice(self.id, false)
+	end
+	if host.mode == "no" and host.since > 2.5 then
+		host:play("watch")
+	end
+
+	-- Звери.
+	for i, b in self.beasts do
+		local w, p = b.act.want, b.p
+		local late = 0.05 * (i % 3)
+		w.brace = if t > late and touch < 0.12 then 1 else 0
+		-- Задние по инерции подъезжают к передним, передний тычется в створки и пятится.
+		local want = 0
+		if touch > 0 and touch < 0.16 then
+			want = if b.lead then 1.6 else 2.2
+		elseif touch >= 0.16 then
+			want = if b.lead then -1.8 else -0.4
+		end
+		b.push += (want - b.push) * (1 - math.exp(-dt * (if want > 0 then 20 else 7)))
+		p.push = b.push
+		p.mood = if t < 0 then nil else "idle"
+		p.speed = if t < 0 then nil else 0
+		local own = touch - 0.25 - 0.16 * (i % 4)
+		w.no = if b.lead and touch > 0.22 and touch < 0.95 then 1 else 0
+		w.sit = if own > (if b.lead then 0.75 else 0.35) then 1 else 0
+		-- Оглядываются на игрока по очереди, потом смотрят на хозяина ворот.
+		local glance = own - 1.1 - 0.35 * (i % 3)
+		w.look = if own > 0.9 and glance < 0 or glance > 1.6 then (if b.lane >= 0 then 1 else -1) else 0
+	end
+	-- Хранитель порычал и сел ждать.
+	local foe = Guard.rig
+	if foe and touch > 0.75 then
+		self.foe = self.foe or Act.new(foe.anim)
+		self.foe.want.sit = 1
+		self.foe.want.look = if touch > 2.4 then 0.35 else 0
+	end
+	if t > SKIP and Controls.tap then
+		self.over = true
+	end
+	Controls.tap = false
+	if t > self.long then
+		self.over = true
+	end
+	return if t < 0 then "run" else "idle"
+end
+
+-- Где камера: точка, цель и угол обзора. Пока сани не тормозят, работает обычная камера заезда.
+function Film.view(self: any): (CFrame?, number)
+	if self.shot == 0 then
+		return nil, 60
+	end
+	local g, side, age = self.g, self.side, self.age or 0
+	local at, to, fov
+	if self.short then
+		-- Одним кадром: из-за упряжки на ворота.
+		local u = ease(age / (self.brake + 0.5))
+		at = Path.frame(g - 74 + 14 * u, side * 13, 15 + 4 * u)
+		to = Path.frame(g, 0, 19 + 6 * u)
+		fov = 58
+	elseif self.shot == 1 then
+		-- Низко сбоку: веер летит к камере, сани разворачивает, вдали тормозит хранитель.
+		local u = age / self.brake
+		at = Path.frame(self.stop + 17, -side * 23, 5.5)
+		to = Path.frame(self.d + 3 - 9 * ease(u), 0, 7.5 + 2 * u)
+		fov = 60
+	elseif self.shot == 2 then
+		-- Удар: из-за плеча переднего зверя вверх на хозяина.
+		local u = ease(age / 0.92)
+		at = Path.frame(g - 50 + 3 * u, side * 21, 8)
+		to = Path.frame(g, 1.5 * side, 15 + 9 * u)
+		fov = 62
+	else
+		-- Замок и отказ: медленный наезд.
+		local u = ease(age / 2.8)
+		at = Path.frame(g - 66 + 7 * u, side * 9 * (1 - 0.4 * u), 21)
+		to = Path.frame(g, 0, 25.5)
+		fov = 58
+	end
+	return CFrame.lookAt(at.Position, to.Position), fov
+end
+
+function Film.finish(self: any)
+	self.fan.Rate, self.chunks.Rate = 0, 0
+	self.fanAt:Destroy()
+	if self.lock then
+		self.lock:destroy()
+		self.lock = nil
+	end
+	for _, b in self.beasts do
+		b.act.clear()
+		b.p.push, b.p.mood, b.p.speed = nil, nil, nil
+	end
+	if self.foe then
+		self.foe.clear()
+	end
+	self.host.hear = nil
+	self.party.yaw, self.party.bank, self.party.pitch = 0, 0, 0
+	Guard.rest = false
+end
+
+-- ===== открылось =====
+local AHEAD = 1.05 -- за сколько секунд до ворот раскалывается замок
+local Open = {}
+Open.__index = Open
+
+-- Замок уже висит на закрытых воротах, хозяин дремлет.
+function GateFilm.await(index: number): Film
+	local host = Gate.get(index)
+	local lock = Gate.lock(host, true)
+	local need = Zones.list[index].need
+	lock:show(need, need, 1)
+	lock:left(L.t("speed"))
+	return setmetatable({ index = index, id = Zones.list[index].id, host = host, lock = lock, g = Zones.list[index].start, said = {}, t = -1, over = false }, Open)
+end
+Open.once = Film.once
+
+-- Возвращает, во сколько раз замедлить игру: полсекунды, пока створки распахиваются.
+function Open.step(self: any, dt: number, s: Sim.State, party: any): number
+	local host, lock = self.host, self.lock
+	local gap = self.g - s.d - party.length
+	if self.t < 0 then
+		if gap > 700 then
+			return 1
+		end
+		if gap < 330 and not self.said.wake then
+			self.said.wake = true
+			host:play("watch")
+			lock:push(0.5, 0.25)
+		end
+		-- Перед тем как лопнуть, замок дрожит и трещит по середине.
+		local near = gap / math.max(s.v, 60)
+		if near < AHEAD + 0.55 then
+			lock.gap = 0.5 * ease(1 - (near - AHEAD) / 0.55)
+			lock:push((math.random() - 0.5) * 1.4, (math.random() - 0.5) * 1.4)
+			if not self.said.crack then
+				self.said.crack = true
+				Sound.play("crack", 0.8)
+			end
+		end
+		if near < AHEAD then
+			self.t = 0
+			opened[self.index] = true
+			lock:crack()
+			local at = lock:at()
+			Fx.burst(at, 34, { color = Color3.fromHex("FFE04A"), color2 = Color3.fromHex("FFFFFF"), size = 2.8, life = 0.9, speed = 60, gravity = 70 })
+			Fx.burst(at, 16, { color = Color3.new(1, 1, 1), size = 7, life = 0.5, speed = 34, smoke = true })
+			Fx.shake(1.6)
+			Sound.play("smash", 0.9)
+			host:play("glad")
+			voice(self.id, true)
+		end
+	else
+		self.t += dt
+	end
+	if self.t > 0.12 and not self.said.doors then
+		self.said.doors = true
+		host:burst()
+		Fx.shake(2)
+		Sound.play("crash", 0.8, 0.8)
+		Sound.play("win")
+	end
+	host.hear = nil
+	if not lock.gone then
+		lock:step(dt)
+	end
+	if self.t > 0.5 and gap < 6 and not self.said.party then
+		self.said.party = true
+		local c = Zones.list[self.index]
+		for side = -1, 1, 2 do
+			Fx.burst(Path.frame(self.g + 14, side * 22, 12), 32, { color = c.edge:Lerp(Color3.new(1, 1, 1), 0.3), color2 = Color3.fromHex("FFE04A"), size = 2.4, life = 1.1, speed = 46, gravity = 40 })
+		end
+	end
+	if gap < -150 then
+		self.over = true
+	end
+	return if self.t >= 0 and self.t < 0.62 then 0.6 + 0.4 * ease((self.t - 0.42) / 0.2) else 1
+end
+
+-- Камера: опускается к саням, проходит под аркой и возвращается. Сдвиг к обычной камере заезда.
+function Open.dip(self: any, s: Sim.State): (number, number)
+	if self.t < 0 then
+		return 0, 0
+	end
+	local cam = self.g - (s.d - 30) -- сколько камере до арки
+	local down = ease(self.t / 0.45) * (1 - ease((-cam - 6) / 50))
+	return down, down
+end
+
+function Open.finish(self: any)
+	self.lock:destroy()
+end
+
+return GateFilm

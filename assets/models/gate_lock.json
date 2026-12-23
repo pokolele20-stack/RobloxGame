@@ -1,8 +1,8 @@
 {
  "id": "gate_lock",
  "skin": true,
- "assetId": null,
- "mark": null,
+ "assetId": 90342242330794,
+ "mark": "c75515fdf0fb",
  "tris": 1484,
  "size": [
   18.7,
@@ -168,6 +168,6 @@
   "ChainD": "#7D7890",
   "Board": "#EE9A52",
   "BoardD": "#8A4430",
-  "Core": "#7DFFB8"
+  "Glow": "#7DFFB8"
  }
 }

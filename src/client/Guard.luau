@@ -25,6 +25,7 @@ local Guard = {
 	half = 20, -- половина этой ширины
 	ENTER = 1.5, -- сколько длится выход
 	calm = false, -- идёт урок: хранитель держится дальше и не закрывает дорогу
+	rest = false, -- сцена у закрытых ворот: порычал и ждёт
 	STRIKE = 0.95, -- через сколько после броска лапа падает на сани
 	d = 0, -- где на дороге стоит
 	up = 0, -- высота прыжка при выходе: камера поднимает взгляд следом
@@ -33,6 +34,7 @@ local mood: Animator.Mood = "run"
 local roar = 0 -- сколько ещё рычать
 local enter = math.huge -- время с начала выхода
 local landed = false
+local still = 0 -- сколько секунд стоит на месте
 local cleared = 0 -- докуда дорога уже расчищена
 local quake = 0 -- через сколько от топота упадёт следующее дерево
 local hop = Leap.new()
@@ -54,7 +56,7 @@ local ENTER: { [string]: { back: number, y: number, arc: number, lead: number? }
 	void_tarasque = { back = 4, y = 150, arc = 0 }, -- падает с неба
 }
 
-local GATE = { top = 48, half = 16 } -- ворота миров с запасом: высота и половина глубины
+local GATE = { top = 58, half = 16 } -- ворота миров с запасом: высота и половина глубины
 local START = { d = -62, top = 60, half = 15 } -- ворота лагеря
 local ARCH = { top = 59, half = 12.5 } -- арка маятника
 local LEAD = 50 -- на каком расстоянии от саней приземляется
@@ -64,6 +66,11 @@ local lastD: number? = nil
 local pace = 0 -- с какой скоростью бежит на самом деле
 
 -- На сколько сани отъедут от ворот мира, прежде чем хранитель прыгнет: приземляется он уже за воротами. Сани в это время едут в замедлении 0,45.
+-- На сколько от своего места он вытянут вперёд: ближе к саням встать нельзя.
+function Guard.reach(): number
+	return if Guard.rig then Guard.rig.size.Z * 0.5 else 0
+end
+
 function Guard.wait(v: number): number
 	return math.max(0, LEAD + 4 + 52 - v * 0.45 * Guard.ENTER * 0.6)
 end
@@ -205,7 +212,7 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	end
 	cleared = math.max(cleared, d + 8)
 	quake -= dt
-	if not start and quake < 0 and enter > Guard.ENTER and Guard.lead < 60 then
+	if not start and not Guard.rest and quake < 0 and enter > Guard.ENTER and Guard.lead < 60 then
 		-- Падает секунду, поэтому начинает далеко впереди: ложится, когда сани рядом. И с другого края: свой он закрывает собой.
 		local at = TrackView.quake(s.d + 25 + s.v * 0.7, -Guard.side, Path.frame(s.d).LookVector)
 		if at then
@@ -279,7 +286,8 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 			mood = "roar"
 		else
 			-- Близко: машет лапой. Отстал: просто бежит. Между порогами зазор, чтобы не дёргался туда-обратно.
-			mood = if speed < 10 and up <= 0.5 then "roar" elseif s.lead < 34 or (mood == "grab" and s.lead < 42) then "grab" else "run"
+			still = if speed < 10 and up <= 0.5 then still + dt else 0
+			mood = if still > 0 then (if Guard.rest and still > 1.1 then "idle" else "roar") elseif s.lead < 34 or (mood == "grab" and s.lead < 42) then "grab" else "run"
 		end
 	end
 	rig.anim.crouch = 0
