@@ -368,7 +368,7 @@ E.candy_hippocampus = { time = 3.7, hero = { turn = 0.4, high = 0.2, look = 0.44
 end }
 
 -- Король без короны. Щупальца бьют о пол, с каждым ударом он больше. Открывает глаза, взмывает, рушится, и корона падает на своё место.
-E.candy_kraken = { time = 5.3, hero = { turn = 0.36, high = 0.14, look = 0.44, see = 1.52 }, shots = {
+E.candy_kraken = { time = 5.08, hero = { turn = 0.36, high = 0.14, look = 0.44, see = 1.52 }, shots = {
 	{ t = 0, turn = 0.1, high = 0.1, look = 0.2, see = 0.66, on = 0.5 },
 	{ t = 1.55, turn = -0.1, high = 0.05, look = 0.38, see = 1.12 },
 	-- Глаза.
@@ -384,7 +384,7 @@ E.candy_kraken = { time = 5.3, hero = { turn = 0.36, high = 0.14, look = 0.44, s
 	local pink, deep = c("FF8AC4"), c("B0246E")
 	e.world.want, e.world.light = 0.22, 0.3
 	local HIT = { 0.34, 0.68, 1.02, 1.4 }
-	local JET, FALL, DING = 2.95, 3.72, 4.86
+	local JET, FALL, DING = 2.95, 3.72, 4.64
 	local size = grow(e, { { 0, 0.4, 0.3 }, { HIT[1], 0.54, 0.22 }, { HIT[2], 0.68, 0.22 }, { HIT[3], 0.82, 0.22 }, { HIT[4], 1, 0.3 } })
 	-- Щупальца: корень и два звена, ось подъёма у каждого своя.
 	local arms = {}
@@ -453,7 +453,7 @@ E.candy_kraken = { time = 5.3, hero = { turn = 0.36, high = 0.14, look = 0.44, s
 		{ DING, { head = 0.05 } },
 		{ DING + 0.12, { head = -0.22, lift = -0.05, shut = 1, reach = 0.4 } },
 		{ DING + 0.34, { head = 0.05 } },
-		{ 5.9, {} },
+		{ 5.7, {} },
 	})
 	local eyes = e:glow(V3(0, h * 0.4, 0), c("52FFE0"), h * 0.7, 0)
 	return function(t: number, dt: number): ...any
@@ -645,13 +645,14 @@ E.lava_babirusa = { time = 3.45, hero = { turn = 0.44, high = 0.14, look = 0.36,
 	})
 	e:cue(0.3, function()
 		local p = e.here
-		e:slam(V3(p.X, 0, p.Z), 0.6)
+		e:slam(V3(p.X, 0, p.Z), 0.35)
+		e:boom(0.4)
 	end)
 	for i = 0, 4 do
 		e:cue(0.6 + i * 0.07, function()
 			local p = e.here
 			e:spray(V3(p.X, 0, p.Z + h * 0.1), V3(-6, 0, 12 - i * 2), 3, 1)
-			if i % 2 == 0 then
+			if i == 3 then
 				e:puff_(V3(p.X, 0, p.Z), 6, 2.8, 12)
 			end
 		end)
