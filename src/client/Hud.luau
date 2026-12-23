@@ -200,16 +200,23 @@ end
 
 -- Совет над кнопкой заезда: что купить или сделать сейчас. По карману: цена на зелёной плите, нажал и купил.
 -- Не хватает: полоса, сколько накоплено, нажатие открывает нужное окно.
-local tipKey = ""
+-- Числа на карточке меняются на месте: пересозданная под пальцем карточка теряла нажатие.
+local tipKey, tipNumbers = "", ""
+local tipLive: ((tip: any, coins: number) -> ())? = nil
 local function showTip(data: any)
 	-- Во время обучения советует ведущий.
 	local tip = if not onMill and (data.settings.g_done or data.rebirths > 0) then Advice.pick(data) else nil
 	local small = folded("f_tip")
-	local key = if tip then `{tip.id}{tip.name}{tip.now}{tip.pic}{tip.cost}{tip.can}{if tip.can then "" else L.num(data.coins)}{small}` else ""
+	local key = if tip then `{tip.id}{tip.name}{tip.pic}{tip.cost}{tip.can}{small}` else ""
+	local numbers = if tip then `{tip.now}{tip.next}{L.num(data.coins)}` else ""
 	if key == tipKey then
+		if tip and tipLive and numbers ~= tipNumbers then
+			tipLive(tip, data.coins)
+		end
+		tipNumbers = numbers
 		return
 	end
-	tipKey = key
+	tipKey, tipNumbers, tipLive = key, numbers, nil
 	if refs.tip then
 		refs.tip:Destroy()
 		refs.tip = nil
@@ -242,7 +249,9 @@ local function showTip(data: any)
 	refs.tip = f
 	Ui.sticker(f, tip.pic, UDim2.fromOffset(46, 30), UDim2.fromOffset(98, 98)).Rotation = -5
 	Ui.text(f, tip.name, UDim2.fromOffset(100, 6), UDim2.fromOffset(182, 32), Ui.fitpx(tip.name, 182, 23, true), { align = LEFT })
-	Ui.change(f, tip.now, tip.next, 100, 34, 182, 21)
+	local values = Ui.box(f, UDim2.new(), UDim2.fromScale(1, 1))
+	Ui.change(values, tip.now, tip.next, 100, 34, 182, 21)
+	local have: TextLabel?, fill: Frame? = nil, nil
 	if tip.can then
 		local plate = Ui.panel(f, UDim2.new(1, -14, 0.5, -3), UDim2.fromOffset(126, 50), C.green, V2(1, 0.5))
 		local text = if tip.cost then L.num(tip.cost) else tip.verb or ""
@@ -252,9 +261,18 @@ local function showTip(data: any)
 		end
 	else
 		local cost = tip.cost :: number
-		Ui.text(f, L.t("of", L.num(data.coins), L.num(cost)), UDim2.new(1, -144, 0, 8), UDim2.fromOffset(126, 28), 18)
-		local _, fill = Ui.bar(f, UDim2.new(1, -144, 0, 40), UDim2.fromOffset(126, 14), C.yellow)
-		fill.Size = UDim2.fromScale(math.clamp(data.coins / cost, 0.03, 1), 1)
+		have = Ui.text(f, L.t("of", L.num(data.coins), L.num(cost)), UDim2.new(1, -144, 0, 8), UDim2.fromOffset(126, 28), 18)
+		local _, bar = Ui.bar(f, UDim2.new(1, -144, 0, 40), UDim2.fromOffset(126, 14), C.yellow)
+		bar.Size = UDim2.fromScale(math.clamp(data.coins / cost, 0.03, 1), 1)
+		fill = bar
+	end
+	tipLive = function(new: any, coins: number)
+		values:ClearAllChildren()
+		Ui.change(values, new.now, new.next, 100, 34, 182, 21)
+		if have and fill then
+			have.Text = L.t("of", L.num(coins), L.num(new.cost))
+			fill.Size = UDim2.fromScale(math.clamp(coins / new.cost, 0.03, 1), 1)
+		end
 	end
 	closer(f, "CloseTip", UDim2.new(1, -4, 0, 2), function()
 		Hud.fold("f_tip")

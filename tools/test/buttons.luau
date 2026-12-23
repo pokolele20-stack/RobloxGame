@@ -1292,6 +1292,13 @@ local function camp()
 	end
 	tap("цель свернуть", named("CloseStep"), function() return drawn("StepSmall") and data.Settings.f_step end)
 	tap("цель развернуть", named("StepSmall"), function() return not drawn("StepSmall") and data.Settings.f_step == false end)
+	-- Числа на совете растут на месте: карточка под пальцем не пересоздаётся.
+	coins(0)
+	if till(function() return named("Tip") end) then
+		local card = named("Tip")
+		coins(7)
+		check("совет: монеты прибавились, карточка та же", till(function() return shows(L.num(7), "Camp") end) and card == named("Tip") and card:IsDescendantOf(C.gui), screenNow())
+	end
 	tap("совет свернуть", named("CloseTip"), function() return drawn("TipSmall") and data.Settings.f_tip end)
 	tap("совет развернуть", named("TipSmall"), function() return drawn("CloseTip") and data.Settings.f_tip == false end)
 	task.wait(0.5)

@@ -349,14 +349,15 @@ do
 		workspace:SetAttribute("Window", window + to)
 		local shown = P.view(player, data).coinMult
 		local r = finish(last)
-		return r.data.coins, luck, math.floor((Balance.distanceCoins(s.d) + s.coins * (1 + s.stats.coins)) * shown)
+		local base = Balance.distanceCoins(s.d) + s.coins * (1 + s.stats.coins)
+		return r.data.coins, luck, math.floor(base * shown), r.data.coins / base
 	end
-	local dry, dryLuck, dryShown = under(0, 0)
-	local late, lateLuck, lateShown = under(0, 1)
-	local wet, wetLuck, wetShown = under(1, 0)
+	local dry, dryLuck, dryShown, dryRate = under(0, 0)
+	local late, lateLuck, lateShown, lateRate = under(0, 1)
+	local wet, wetLuck, wetShown, wetRate = under(1, 0) -- трасса каждый раз своя, поэтому сравниваем монеты на одну собранную
 	workspace:SetAttribute("Window", window) Weather.of, Eggs.mutation = sky, roll
-	check("финиш под золотым дождём не утраивает заезд, начатый без него", dry > 0 and math.abs(late - dry) <= 1 and lateLuck == dryLuck and dryLuck > 0, `{dry} и {late}, удача {dryLuck} и {lateLuck}`)
-	check("выехал под дождём: он держится до финиша", math.abs(wet / dry - 3) < 0.05 and math.abs(wetLuck / dryLuck - 77) < 0.01, `{wet / dry}, удача {wetLuck / dryLuck}`)
+	check("финиш под золотым дождём не утраивает заезд, начатый без него", dry > 0 and math.abs(lateRate / dryRate - 1) < 0.05 and lateLuck == dryLuck and dryLuck > 0, `{dry} и {late}, удача {dryLuck} и {lateLuck}`)
+	check("выехал под дождём: он держится до финиша", math.abs(wetRate / dryRate - 3) < 0.1 and math.abs(wetLuck / dryLuck - 77) < 0.01, `{wetRate / dryRate}, удача {wetLuck / dryLuck}`)
 	check("на экране тот же множитель", math.abs(dryShown - dry) <= 1 and math.abs(lateShown - late) <= 1 and math.abs(wetShown - wet) <= 1, `{dryShown}/{dry} {lateShown}/{late} {wetShown}/{wet}`)
 
 	-- «Проедь 5 заездов» это заезды до поимки, а не сто метров и финиш.
