@@ -53,7 +53,7 @@ end
 local E: { [string]: Kit.Act } = {}
 
 -- Из чаши торчат уши, потом любопытная мордочка. Огляделся, прыгнул, два подскока, чихнул и удивился сам.
-E.frost_jerboa = { time = 2.8, bowl = true, hero = { turn = 0.34, high = 0.34, look = 0.36, see = 1.4 }, shots = {
+E.frost_jerboa = { time = 2.8, bowl = true, hero = { turn = 0.34, high = 0.34, look = 0.39, see = 1.5 }, shots = {
 	{ t = 0, turn = 0.2, high = 0.52, look = 0.36, see = 0.74, on = 0 },
 	{ t = 0.84, turn = 0.02, high = 0.5, look = 0.46, see = 0.76, on = 0 },
 	{ t = 1.16, turn = 0.14, high = 0.32, look = 0.5, see = 1.75, on = 0.75 },
@@ -108,7 +108,7 @@ E.frost_jerboa = { time = 2.8, bowl = true, hero = { turn = 0.34, high = 0.34, l
 end }
 
 -- Боднул скорлупу прямо в зрителя, встал на дыбы, ударил копытами, и из снега вырвалась скала. Одним прыжком взлетел на пятачок наверху: теперь это его гора.
-E.snow_markhor = { time = 3.35, hero = { turn = 0.22, high = 0.2, look = 0.36, see = 1.46 }, shots = {
+E.snow_markhor = { time = 3.35, hero = { turn = 0.22, high = 0.2, look = 0.38, see = 1.56 }, shots = {
 	{ t = 0, turn = 0.1, high = 0.24, look = 0.32, see = 1.05, on = 0 },
 	{ t = 0.32, turn = 0.02, high = 0.22, look = 0.34, see = 1.1, on = 0.2 },
 	{ t = 0.9, turn = -0.42, high = 0.1, look = 0.42, see = 1.4, on = 0.8 },
