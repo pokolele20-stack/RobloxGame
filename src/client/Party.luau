@@ -2,6 +2,7 @@
 -- Упряжка: сани и питомцы впереди. Одинаково рисует свои сани и сани других игроков.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local PetData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("PetData"))
+local Balance = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Balance"))
 local Zones = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Zones"))
 local Rig = require(script.Parent.Rig)
 local Make = require(script.Parent.Make)
@@ -287,6 +288,7 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 			self.puff:Emit(math.clamp(math.floor(6 + p.rig.height), 8, 22))
 		end
 		anim.crouch = self.cower * 0.7
+		anim.road = if math.abs(px) + p.body.half > Balance.TRACK_HALF - 1 then px else nil -- у края дороги лапы встают на бордюр
 		local petAt = Path.frame(d + p.ahead, px, up) * CFrame.Angles(0, self.cower * (if p.lane > 0 then 2.5 else -2.5) - math.clamp(lean, -90, 90) / 95, 0)
 		Animator.step(p.rig, dt, petAt, mood, v)
 		local neck = (petAt * CFrame.new(0, p.rig.height * 0.33, p.rig.size.Z * 0.2)).Position

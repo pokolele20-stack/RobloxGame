@@ -149,7 +149,10 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean)
 
 	local up = Leap.at(hop, s, d, Guard.x)
 	Leap.pose(rig.anim, hop, up)
-	up -= 2.4 * math.clamp((math.abs(Guard.x) - rig.size.X * 0.4 - Balance.TRACK_HALF - 2) / 6, 0, 1) -- обочина ниже дороги; ближние к дороге лапы сходят последними
+	-- Обочина ниже дороги: тело опускается, когда на ней уже половина лап, а высоту каждой лапы считает Beast.
+	local sunk = 2.4 * math.clamp((math.abs(Guard.x) - Balance.TRACK_HALF - 2) / 6, 0, 1)
+	rig.anim.road, rig.anim.sunk = Guard.x, sunk + 0.2
+	up -= sunk
 	local speed = if start then 60 else s.v * 1.1
 	local u = enter / (Guard.ENTER * 0.6)
 	if u < 1 then
@@ -248,6 +251,7 @@ function Guard.catch(dt: number, t: number, s: Sim.State, d: number, sled: CFram
 			fix = if fix.Magnitude > 24 then fix.Unit * 24 else fix
 		end
 	end
+	anim.road, anim.sunk = Guard.x + fix.X, 0.2
 	Animator.step(rig, dt, Path.frame(d - back, Guard.x, up - 0.2) + fix, mood, if t < ready then s.v else 0)
 end
 
