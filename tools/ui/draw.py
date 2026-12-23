@@ -1,111 +1,65 @@
-"""Материалы интерфейса: доски с неровно спиленными углами, как у указателя в лагере.
-python3 tools/ui/draw.py -> out/ui/*.png. Белые картинки красит ImageColor3, лист окна цветной.
-Всё рисуется вчетверо крупнее и уменьшается вдвое: в игре SliceScale 0.5."""
-import pathlib, random
+"""Детали интерфейса «наклейки»: сочная заливка, белый кант, чернильная кромка снизу, спилы на углах, как у моделей.
+python3 tools/ui/draw.py -> out/ui/*.png. Деталь это две картинки: *_rim (кант и кромка, не красится) и *_fill (белая, красит ImageColor3).
+Рисуется вчетверо крупнее и уменьшается вдвое: в игре SliceScale 0.5. Числа среза печатаются и переносятся в PIC в src/client/Ui.luau."""
+import pathlib, math
 from PIL import Image, ImageDraw
-OUT = pathlib.Path('out/ui'); OUT.mkdir(parents=True, exist_ok=True)
-S = 4  # пикселей черновика на точку экрана
+OUT = pathlib.Path(__file__).resolve().parents[2] / 'out/ui'; OUT.mkdir(parents=True, exist_ok=True)
+S, INK, W = 4, (34, 25, 74, 255), (255, 255, 255, 255)
 
 
 def save(im, name, k=2):
     im.resize((im.width // k, im.height // k), Image.LANCZOS).save(OUT / f'{name}.png'); print(name, im.width // k, im.height // k)
 
 
-def g(v):
-    return (int(255 * v),) * 3 + (255,)
+def cut(x0, y0, x1, y1, c):
+    return [(x * S, y * S) for x, y in [(x0 + c, y0), (x1 - c, y0), (x1, y0 + c), (x1, y1 - c), (x1 - c, y1), (x0 + c, y1), (x0, y1 - c), (x0, y0 + c)]]
 
 
-def cut(w, h, c, y0=0):
-    """Прямоугольник со спилами c = (лв, пв, пн, лн), у каждого угла свои катеты."""
-    a, b, d, e = c
-    return [(a[0], y0), (w - b[0], y0), (w, y0 + b[1]), (w, h - d[1]), (w - d[0], h), (e[0], h), (0, h - e[1]), (0, y0 + a[1])]
+def slab(name, c, edge, lip, w=None):
+    """c: спил, edge: белый кант, lip: кромка снизу."""
+    w = w or 2 * c + 16; h = w + lip
+    im = Image.new('RGBA', (w * S, h * S), (*INK[:3], 0)); d = ImageDraw.Draw(im); d.polygon(cut(0, lip, w, h, c), fill=INK); d.polygon(cut(0, 0, w, h - lip, c), fill=W)
+    if lip: d.rectangle((0, c * S, w * S - 1, (h - c) * S), fill=W); d.polygon([(0, (h - lip - c) * S), (c * S, (h - lip) * S), ((w - c) * S, (h - lip) * S), (w * S, (h - lip - c) * S), (w * S, (h - c) * S), ((w - c) * S, h * S), (c * S, h * S), (0, (h - c) * S)], fill=INK)
+    save(im, name + '_rim'); r = edge
+    im = Image.new('RGBA', (w * S, h * S), (255, 255, 255, 0)); ImageDraw.Draw(im).polygon(cut(r, r, w - r, h - lip - r, c - r * .59), fill=W); save(im, name + '_fill')
+    print('   срез', [2 * (c + 2), 2 * (c + 2), 2 * (w - c - 2), 2 * (h - lip - c - 2)])
 
 
-def board(name, w, h, c, lip, shade=True):
-    im = Image.new('RGBA', (w * S, h * S)); d = ImageDraw.Draw(im); q = lambda p: [(x * S, y * S) for x, y in p]
-    if lip:
-        d.polygon(q(cut(w, h, c, lip)), fill=g(.66))
-    d.polygon(q(cut(w, h - lip, c)), fill=g(.93 if shade else 1))
-    if shade:  # верхняя грань светлее, правая кромка темнее: свет слева сверху, как в мире
-        a, b, _, _ = c
-        d.polygon(q([(a[0], 0), (w - b[0], 0), (w - b[0] - 3, 3), (a[0] + 1, 3)]), fill=g(1))
-        d.polygon(q([(a[0], 0), (a[0] + 1, 3), (3, a[1] + 1), (0, a[1])]), fill=g(1))
-    save(im, name)
+slab('win', 31, 7, 11); slab('plank', 15, 4.5, 6); slab('chip', 10, 3.5, 5); slab('card', 19, 5, 7)
+# Плоские: без канта и кромки, для вкладок, полей ввода и счётчиков.
+for n, c in (('flat', 10), ('slot', 6)):
+    w = 2 * c + 12; im = Image.new('RGBA', (w * S, w * S), (255, 255, 255, 0)); ImageDraw.Draw(im).polygon(cut(0, 0, w, w, c), fill=W); save(im, n); print('   срез', [2 * (c + 1), 2 * (c + 1), 2 * (w - c - 1), 2 * (w - c - 1)])
+
+# Круглая кнопка заезда и крестик: восьмиугольник целиком, без среза.
+n, lip, edge = 150, 10, 8
+im = Image.new('RGBA', (n * S, n * S), (*INK[:3], 0)); d = ImageDraw.Draw(im); m = n - lip; c = 41; d.polygon(cut(0, lip, m, n, c), fill=INK); d.rectangle((0, c * S, m * S, (n - c) * S), fill=INK); d.polygon(cut(0, 0, m, m, c), fill=W); save(im.crop((0, 0, m * S, n * S)), 'octo_rim')
+im = Image.new('RGBA', (m * S, n * S), (255, 255, 255, 0)); ImageDraw.Draw(im).polygon(cut(edge, edge, m - edge, m - edge, c - edge * .59), fill=W); save(im, 'octo_fill')
+
+# Лучи за зверем и яйцом, полосатые: белые, прозрачность задаёт игра.
+R = 512
+im = Image.new('RGBA', (R * 2, R * 2), (255, 255, 255, 0)); d = ImageDraw.Draw(im)
+for i in range(10): a, b = [math.radians(8 + i * 36 + t) for t in (0, 18)]; d.polygon([(R, R), (R + 2 * R * math.cos(a), R + 2 * R * math.sin(a)), (R + 2 * R * math.cos(b), R + 2 * R * math.sin(b))], fill=W)
+save(im, 'rays')
+# Косой блик на кнопке меню: одна плоская полоса.
+im = Image.new('RGBA', (70 * S, 90 * S), (255, 255, 255, 0)); ImageDraw.Draw(im).polygon([(38 * S, 0), (70 * S, 0), (70 * S, 90 * S), (0, 90 * S)], fill=W); save(im, 'slant')
 
 
-board('plank', 120, 100, ((13, 9), (20, 13), (10, 14), (17, 8)), 6)
-board('station', 240, 68, ((13, 9), (20, 13), (10, 14), (17, 8)), 6)  # над кругами в лагере: целиком, без нарезки
-board('chip', 60, 48, ((6, 4), (9, 6), (5, 7), (8, 4)), 4)
-board('card', 120, 100, ((9, 7), (16, 10), (8, 11), (12, 6)), 0, False)
-board('slot', 40, 32, ((4, 3), (6, 4), (3, 5), (5, 3)), 0, False)
-
-# Стрелка указателя: высота всегда 58, тянется только в ширину.
-w, h, l = 160, 58, 6
-im = Image.new('RGBA', (w * S, h * S)); d = ImageDraw.Draw(im)
-arrow = lambda y: [((x) * S, (y + v) * S) for x, v in [(7, 0), (w - 26, 0), (w, 24), (w - 22, h - l), (3, h - l), (9, 36), (0, 22)]]
-d.polygon(arrow(l), fill=g(.62)); d.polygon(arrow(0), fill=g(.93)); d.polygon([(7 * S, 0), ((w - 26) * S, 0), ((w - 28) * S, 3 * S), (6 * S, 3 * S)], fill=g(1)); save(im, 'arrow')
-
-# Восьмиугольник для кнопок заезда, как плита ускорения на трассе.
-n = 150
-def octo(p, y=0, k=0):
-    c = 40; a, b = k, n - k - p
-    return [(x * S, (v + y) * S) for x, v in [(a + c, a), (n - k - c + 6, a), (n - k, a + c - 3), (n - k, b - c + 6), (n - k - c, b), (a + c - 5, b), (a, b - c), (a, a + c + 2)]]
-im = Image.new('RGBA', (n * S, n * S)); d = ImageDraw.Draw(im)
-d.polygon(octo(9, 9), fill=g(.62)); d.polygon(octo(9), fill=g(.93)); d.polygon(octo(9, 0, 9), fill=g(1)); save(im, 'octo')
-
-# Вспышка за зверем: рваная гранёная звезда вместо лучей.
-import math
-rnd = random.Random(5); N = 9; R = 256
-im = Image.new('RGBA', (R * 4, R * 4)); d = ImageDraw.Draw(im); mid = (R * 2, R * 2)
-for i in range(N):
-    a, b, c = [2 * math.pi * (i + t) / N for t in (0, .5, 1)]
-    far, near = 2 * R * rnd.uniform(.84, .99), 2 * R * .66
-    p = lambda an, r: (mid[0] + math.cos(an) * r, mid[1] + math.sin(an) * r)
-    d.polygon([mid, p(a, near), p(b, far)], fill=g(1)); d.polygon([mid, p(b, far), p(c, near)], fill=g(.84))
-save(im, 'burst')
-
-# Верёвка, на которой висит окно.
-im = Image.new('RGBA', (14 * S, 28 * S)); d = ImageDraw.Draw(im)
-for k in range(-2, 5):
-    y = k * 14 * S
-    d.polygon([(2 * S, y + 10 * S), (12 * S, y), (12 * S, y + 9 * S), (2 * S, y + 19 * S)], fill=g(1)); d.polygon([(2 * S, y + 5 * S), (12 * S, y - 5 * S), (12 * S, y), (2 * S, y + 10 * S)], fill=g(.72))
-save(im, 'rope')
-
-# Отметки: галка и крест, вырезанные теми же прямыми срезами.
-im = Image.new('RGBA', (48 * S, 48 * S)); ImageDraw.Draw(im).polygon([(x * S, y * S) for x, y in [(3, 26), (11, 17), (19, 26), (37, 5), (46, 13), (20, 43)]], fill=g(1)); save(im, 'check')
-im = Image.new('RGBA', (48 * S, 48 * S)); d = ImageDraw.Draw(im)
-d.polygon([(x * S, y * S) for x, y in [(4, 11), (12, 4), (44, 36), (36, 45)]], fill=g(1)); d.polygon([(x * S, y * S) for x, y in [(37, 3), (45, 12), (13, 44), (4, 37)]], fill=g(1)); save(im, 'cross')
-
-# Монета и яйцо сняты с моделей (shoot.sh pics): обрезать поля, монету высветлить.
-for name, gain in (('coin', 1.32), ('egg_snow', 1.12)):
-    if (OUT / f'{name}.png').exists():
-        im = Image.open(OUT / f'{name}.png').convert('RGBA'); im = im.crop(im.getbbox()); r, gg, b, a = im.split()
-        im = Image.merge('RGBA', [c.point(lambda v: min(255, int(v * gain))) for c in (r, gg, b)] + [a]); im.save(OUT / ('egg.png' if name == 'egg_snow' else 'coin_ui.png'))
-
-# Знаки подарков на трассе: рывок, щит, магнит.
-def glyph(name, *polys):
-    im = Image.new('RGBA', (96 * S, 96 * S)); d = ImageDraw.Draw(im)
+def glyph(name, *polys, ink=0, n=96):
+    """Знак из прямых срезов; ink: толщина чернильной обводки."""
+    im = Image.new('RGBA', (n * S, n * S), (255, 255, 255, 0)); d = ImageDraw.Draw(im)
     for v, p in polys:
-        d.polygon([(x * S, y * S) for x, y in p], fill=g(v))
+        if ink: q = [(x * S, y * S) for x, y in p]; d.line(q + q[:2], fill=INK, width=ink * 2 * S, joint='curve')
+    for v, p in polys: d.polygon([(x * S, y * S) for x, y in p], fill=v if isinstance(v, str) else (int(255 * v),) * 3 + (255,))
     save(im, name)
+glyph('check', (1, [(12, 52), (26, 38), (40, 54), (72, 14), (88, 28), (42, 84)]))
+glyph('cross', (1, [(14, 28), (28, 14), (48, 34), (68, 14), (82, 28), (62, 48), (82, 68), (68, 82), (48, 62), (28, 82), (14, 68), (34, 48)]))
+glyph('bolt', ('#ff9a1f', [(60, 6), (18, 54), (42, 54), (32, 90), (78, 38), (52, 38)]), ('#ffd23d', [(60, 6), (18, 54), (42, 54)]), ink=5)
+glyph('arrow', (1, [(8, 34), (50, 34), (50, 12), (90, 48), (50, 84), (50, 62), (8, 62)]))
 glyph('rush', *[(v, [(12, y + 22), (47, y), (84, y + 20), (84, y + 40), (48, y + 21), (12, y + 42)]) for v, y in ((1, 4), (.88, 28), (.74, 52))])
 glyph('shield', (1, [(48, 6), (48, 90), (22, 72), (11, 44), (14, 17)]), (.82, [(48, 6), (84, 18), (86, 45), (73, 73), (48, 90)]))
-glyph('magnet', (1, [(12, 12), (34, 12), (34, 50), (41, 62), (54, 62), (62, 50), (62, 12), (84, 12), (84, 54), (70, 78), (47, 86), (25, 77), (12, 54)]), (.55, [(12, 12), (34, 12), (34, 30), (12, 30)]), (.55, [(62, 12), (84, 12), (84, 30), (62, 30)]))
-
-# Лист окна 960x620: берёзовая доска, набранная крупными гранями, тёмная кромка снизу и справа.
-W, H, L, k = 960, 620, 10, 2
-rnd = random.Random(11); im = Image.new('RGBA', (W * k, H * k)); d = ImageDraw.Draw(im); e = ((26, 15), (38, 22), (18, 27), (30, 14)); q = lambda p: [(x * k, y * k) for x, y in p]
-d.polygon(q(cut(W, H, e, L)), fill='#6f4a2f')
-face = Image.new('RGBA', im.size); f = ImageDraw.Draw(face); nx, ny = 6, 4
-pt = [[((i + (rnd.uniform(-.3, .3) if 0 < i < nx else 0)) * W / nx, (j + (rnd.uniform(-.3, .3) if 0 < j < ny else 0)) * H / ny) for i in range(nx + 1)] for j in range(ny + 1)]
-base = (236, 225, 200)
-for j in range(ny):
-    for i in range(nx):
-        a, b, c, z = pt[j][i], pt[j][i + 1], pt[j + 1][i + 1], pt[j + 1][i]
-        for t in ((a, b, z), (b, c, z)) if rnd.random() < .5 else ((a, b, c), (a, c, z)):
-            v = rnd.uniform(-5, 5); f.polygon(q(t), fill=tuple(int(x + v) for x in base) + (255,))
-mask = Image.new('L', im.size); ImageDraw.Draw(mask).polygon(q(cut(W, H - L, e)), fill=255); im.paste(face, (0, 0), mask); d = ImageDraw.Draw(im)
-d.polygon(q([(26, 0), (W - 38, 0), (W - 40, 4), (27, 4)]), fill='#fbf3e0')
-for x in (150, W - 150):
-    d.regular_polygon((x * k, 15 * k, 7 * k), 6, fill='#6f4a2f'); d.regular_polygon(((x - 1) * k, 14 * k, 5 * k), 6, fill='#c9b48c')
-save(im.resize((W * 2, H * 2)), 'sheet', 2)
+glyph('magnet', (1, [(12, 12), (34, 12), (34, 50), (41, 62), (54, 62), (62, 50), (62, 12), (84, 12), (84, 54), (70, 78), (47, 86), (25, 77), (12, 54)]), (.55, [(12, 12), (34, 12), (34, 30), (12, 30)]))
+glyph('lock', ('#22194a', [(26, 44), (26, 24), (38, 10), (58, 10), (70, 24), (70, 44), (58, 44), (58, 28), (52, 22), (44, 22), (38, 28), (38, 44)]), ('#22194a', [(16, 42), (80, 42), (84, 48), (84, 82), (78, 88), (18, 88), (12, 82), (12, 48)]), (1, [(48, 54), (56, 62), (52, 68), (54, 78), (42, 78), (44, 68), (40, 62)]))
+# Шестерня для настроек.
+def ring(r, n, t=0): return [(48 + r * math.cos(math.radians(a * 360 / n + t)), 48 + r * math.sin(math.radians(a * 360 / n + t))) for a in range(n)]
+teeth = [(48 + r * math.cos(math.radians(i * 45 + a)), 48 + r * math.sin(math.radians(i * 45 + a))) for i in range(8) for a, r in ((-13, 30), (-9, 41), (9, 41), (13, 30))]
+glyph('gear', ('#cfe0f5', teeth), ('#22194a', ring(15, 8, 22.5)), ('#7f97bd', ring(10, 8, 22.5)), ink=5)

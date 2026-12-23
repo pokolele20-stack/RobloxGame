@@ -1,0 +1,62 @@
+"""Наклейки: звери, яйца, сани, предметы и товары с белым кантом, снятые с моделей игры.
+python3 -I tools/ui/stickers.py render [часть/частей]  -> out/ui/st/<имя>.png 512x512, готовые пропускает
+python3 tools/ui/stickers.py pack                      -> out/ui/atlas_<n>.png 1024x1024 по 9 штук и out/ui/atlas.json
+python3 tools/ui/stickers.py sheet                     -> out/ui/sheet.jpg, посмотреть глазами"""
+import sys, pathlib, json, re
+root = pathlib.Path(__file__).resolve().parents[2]; ST = root / 'out/ui/st'; ST.mkdir(parents=True, exist_ok=True)
+pets = re.findall(r'^add\("(\w+)"', (root / 'src/shared/PetData.luau').read_text(), re.M)
+sleds = [p.stem for p in sorted((root / 'assets/rbxm').glob('sled_*.rbxm'))]
+eggs = [p.stem for p in sorted((root / 'assets/rbxm').glob('egg_*.rbxm'))]
+THINGS = {'nest': 0, 'coin': 20, 'treat': 14, 'tuft': 14, 'sign': 14, 'potion_speed': 14, 'potion_coins': 14, 'potion_luck': 14, 'chest': 30, 'podium': 14, 'flag_gold': 0, 'stall': 24, 'garage': 24, 'mill_1': 34, 'mill_2': 34, 'mill_3': 34, 'mill_4': 34, 'campfire': 0, 'lantern': 0, 'cabin': 24}
+GOODS = [g for g in 'SpeedX2 CoinsX2 PackLeader Vip Nests Magnet Drakkar Lucky StarterPack PhoenixPack TrackReroll Lasso TrainHour CoinsS CoinsM CoinsL Potions YetiEvent Revive SkipHatch Pull50 Pull100'.split()]
+LOOKS = ('normal', 'ice', 'gold', 'rainbow')
+names = [f'{p}.normal' for p in pets] + eggs + list(THINGS) + sleds + GOODS + ['yeti_king.normal'] * ('yeti_king' not in pets) + [f'{p}.{k}' for k in LOOKS[1:] for p in pets]
+
+
+def render(part, of):
+    src = (root / 'tools/promo/items.py').read_text().split("if __name__")[0].replace('str(pathlib.Path(__file__).resolve().parent)', repr(str(root / 'tools/promo')))
+    src = src.replace('(1024, 1024), 64, small', '(512, 512), 40, small')
+    src = src[:src.index('    im = Image.open(f)')] + "    Image.open(f).convert('RGBA').save(ST / (name + '.png')); print(name, flush=True)\n"
+    g = {'__name__': 'items', 'ST': ST}; exec(src, g)
+    for n in names[part::of]:
+        if (ST / f'{n}.png').exists(): continue
+        if '.' in n:
+            i, look = n.split('.'); g[n] = lambda: (g['beast'](i, (0, 0, 0), 24, 8, g['IDLE'], 1.3, look=look), '#fff')[1]
+        elif n not in GOODS:
+            g[n] = lambda: (g['prop'](n, (0, 0, 0), -38 if n in sleds else THINGS.get(n, 14), 1, glow=1.4), '#fff')[1]
+        try: g['make'](n, False)
+        except Exception as e: print('НЕТ', n, repr(e)[:160], flush=True)
+
+
+CELL, EDGE = 341, 7
+def sticker(p):
+    from PIL import Image, ImageFilter
+    im = Image.open(p).convert('RGBA'); a = im.split()[3].point(lambda v: 255 if v > 40 else 0); im = im.crop(a.getbbox()); k = (CELL - 2 * EDGE - 6) / max(im.size)
+    im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS); box = Image.new('RGBA', (CELL, CELL)); box.paste(im, ((CELL - im.width) // 2, (CELL - im.height) // 2))
+    big = box.split()[3].resize((CELL * 2,) * 2, Image.LANCZOS).point(lambda v: 255 if v > 70 else 0)
+    # Кант закрывает и щели между частями: иначе между лапами белая каша.
+    big = big.filter(ImageFilter.MaxFilter(2 * EDGE * 2 + 1)).filter(ImageFilter.GaussianBlur(5)).point(lambda v: 255 if v > 118 else 0).filter(ImageFilter.GaussianBlur(1)); edge = big.resize((CELL, CELL), Image.LANCZOS)
+    o = Image.new('RGBA', (CELL, CELL), (255, 255, 255, 0)); o.paste((255, 255, 255, 255), mask=edge); o.alpha_composite(box); return o
+
+
+def pack():
+    from PIL import Image
+    have = [n for n in names if (ST / f'{n}.png').exists()]; at = {}
+    for page in range(0, len(have), 9):
+        im = Image.new('RGBA', (1024, 1024), (255, 255, 255, 0))
+        for k, n in enumerate(have[page:page + 9]): im.paste(sticker(ST / f'{n}.png'), (k % 3 * CELL, k // 3 * CELL)); at[n] = [page // 9 + 1, k % 3 * CELL, k // 3 * CELL]
+        im.save(root / f'out/ui/atlas_{page // 9 + 1}.png')
+    (root / 'out/ui/atlas.json').write_text(json.dumps(at)); print(len(have), 'из', len(names), 'наклеек,', (len(have) + 8) // 9, 'листов')
+
+
+def sheet():
+    from PIL import Image
+    have = [n for n in names if (ST / f'{n}.png').exists()]; w = 14; im = Image.new('RGB', (w * 140, -(-len(have) // w) * 140), '#2ec4f0')
+    for k, n in enumerate(have): s = sticker(ST / f'{n}.png').resize((136, 136), Image.LANCZOS); im.paste(s, (k % w * 140 + 2, k // w * 140 + 2), s)
+    im.save(root / 'out/ui/sheet.jpg', quality=90)
+
+
+if __name__ == '__main__':
+    a = sys.argv[1:]
+    if a[0] == 'render': render(*(int(x) for x in (a[1] if len(a) > 1 else '0/1').split('/')))
+    else: globals()[a[0]]()
