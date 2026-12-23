@@ -105,7 +105,7 @@ function Egg.new(e: any)
 	e.cub = min(5 / size.Y, 4 / size.X, 4.6 / size.Z, 6.2 / e.tall)
 	e:scale(e.cub)
 	n.body = Acting.new(e.stage)
-	n.body.keys = { { 0, { head = 0.3, neck = 0.15, tail = -1.3, spread = -0.6, fold = 0.8, beat = -0.3, reach = -0.6, curl = 0.4 } } }
+	n.body.keys = { { 0, { head = 0.3, neck = 0.15, tail = -0.8, spread = -0.3, fold = 0.8, beat = -0.3, reach = -0.6, curl = 0.4 } } }
 	n.head = Vector3.zero
 	n.body.keys[1][2].F, n.body.keys[1][2].B = { 0.55, 0.35, 0 }, { 0.2, -0.1, 0 } -- лапы поджаты, из скорлупы не торчат
 	for _, node in e.rig.nodes do
@@ -123,7 +123,7 @@ function Egg.new(e: any)
 		n.nose, n.nape = max(n.nose, -p[3] * e.rig.scale), max(n.nape, p[3] * e.rig.scale)
 	end
 	-- У длинных зверей морда вышла бы с ноготь: такой растёт в яйце крупнее, лишнее прячется за скорлупой.
-	local more = clamp(1.2 / n.nose, 1, 1.35)
+	local more = clamp(1.2 / n.nose, 1, 1.2)
 	if more > 1.02 then
 		e.cub *= more
 		e:scale(e.cub)
@@ -388,7 +388,8 @@ local function pieces(e: any, y0: number, y1: number, rows: number, v: number, l
 				local parts, place = slab(e, t[1], t[2], t[3], 0.26, if (i * 5 + j * 3 + k) % 4 == 0 then n.spot else n.main)
 				local out = -place.LookVector
 				out = V3(place.Position.X, 0, place.Position.Z).Unit * 0.8 + V3(0, 0.25 + rnd() * 0.5, 0) + out * 0.3
-				chunk(e, parts, CF(0, BASE, 0) * place, out * v * (0.6 + rnd() * 0.75), if rnd() < 0.3 then 1e9 else life + rnd() * 0.6)
+				local go = out * v * (0.6 + rnd() * 0.75)
+				chunk(e, parts, CF(0, BASE, 0) * CF(go * 0.05) * place, go, if rnd() < 0.3 then 1e9 else life + rnd() * 0.6) -- уже тронулись: целого многогранника не видно ни кадра
 			end
 		end
 	end
@@ -516,6 +517,18 @@ local function inside(e: any, dt: number)
 	local at = n.at * CF(goal) * look * A(-0.36, 0, 0) * CF(-head) -- грудь и лапы уходят назад, под скорлупу
 	rig.anim.act = body
 	Animator.step(rig, dt, e.stage * at, "idle", 0)
+	-- Пышный хвост в скорлупе не помещается: пока зверь в яйце, хвост отодвинут за него, спереди его не видно.
+	local away = false
+	for _, node in rig.nodes do
+		local up = node.parent and rig.nodes[node.parent]
+		if string.find(node.name, "^Tail") and not (up and string.find(up.name, "^Tail")) then
+			node.rot = CF(0, -3.6, 4.6) * node.rot
+			away = true
+		end
+	end
+	if away then
+		rig:place(rig.root)
+	end
 end
 
 function Egg.step(e: any, dt: number)
