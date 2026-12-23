@@ -219,5 +219,31 @@ for i = 1, 8 do
 	local at = Plots.frame(i):PointToObjectSpace(Plots.mill(i).Position)
 	if math.abs(at.X) > 27 or at.Z < -28 or at.Z > -14 then check("дорожка внутри площадки " .. i, false, tostring(at)) end
 end
+-- Зов Большого Бо: каждый путь денег и бесплатного раза.
+local Runs = require(G.Runs)
+local today = math.floor(os.time() / 86400)
+local function finish() return call("Run.Finish", 100, 0, {}, 0, 0, 0, {}, 0, 0) end
+finish() data.FreeRevive, data.Calls = today - 3, 0
+check("без заезда звать нельзя", Runs.canRevive(player) == false and call("Run.FreeRevive").code == "Late")
+call("Run.Start")
+r = call("Run.FreeRevive") check("бесплатный зов", r.ok and data.FreeRevive == today and pushes["Run.Revive"] ~= nil, r.code)
+r = call("Run.FreeRevive") check("второй бесплатный отклонён", r.code == "Unavailable", r.code)
+finish() check("сдался, пока ответ шёл: бесплатный вернулся", data.FreeRevive == today - 3, data.FreeRevive)
+data.FreeRevive = today
+call("Run.Start")
+check("покупка до поимки остаётся на потом", grants.Revive(player, profile, {}) == true and data.Calls == 1 and P.view(player, data).calls == 1, data.Calls)
+r = call("Run.FreeRevive") check("оплаченный раньше зов срабатывает", r.ok and data.Calls == 0, r.code)
+finish() check("и возвращается, если сцена не началась", data.Calls == 1, data.Calls)
+data.Calls = 0
+call("Run.Start") pushes["Run.Revive"] = nil
+check("покупка в окне поимки зовёт Бо", Runs.canRevive(player) == true and grants.Revive(player, profile, {}) == true and data.Calls == 0 and pushes["Run.Revive"] ~= nil)
+check("вторая покупка подряд не пропадает", grants.Revive(player, profile, {}) == true and data.Calls == 1, data.Calls)
+finish() check("обе вернулись", data.Calls == 2, data.Calls)
+grants.Revive(player, profile, {}) check("покупка после заезда остаётся", data.Calls == 3, data.Calls)
+-- Связь оборвалась посреди сцены.
+call("Run.Start") Runs.canRevive(player) grants.Revive(player, profile, {})
+PlayerData.Releasing:Fire(player, profile) task.wait()
+check("обрыв посреди сцены возвращает оплаченный", data.Calls == 4, data.Calls)
+finish() data.Calls = 0
 table.insert(log, 1, fails == 0 and "ВСЁ ПРОШЛО" or ("ОШИБОК: " .. fails))
 return table.concat(log, "\n")

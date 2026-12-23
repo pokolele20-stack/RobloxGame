@@ -7,7 +7,7 @@ Products.passes = {
 	SpeedX2 = { id = 2129217666, price = 299, order = 1, en = "Double training", ru = "2x тренировка", den = "Everyone on the treadmill gets twice as much out of it.", dru = "Питомцы качаются вдвое быстрее. Навсегда." },
 	CoinsX2 = { id = 2132671351, price = 249, order = 2, en = "Double coins", ru = "2x монеты", den = "Every run pays twice.", dru = "Вдвое больше монет за каждый заезд." },
 	PackLeader = { id = 2130421613, price = 349, order = 3, en = "Two more in the harness", ru = "+2 места в упряжке", den = "Room for two extra pets up front.", dru = "Ещё два питомца тянут твои сани." },
-	Vip = { id = 2130655245, price = 399, order = 4, en = "Regular", ru = "Завсегдатай", den = "20% more training and coins, and one free getaway per run.", dru = "+20% ко всему и бесплатное спасение в заезде." },
+	Vip = { id = 2130655245, price = 399, order = 4, en = "Regular", ru = "Завсегдатай", den = "20% more training and coins, and one free call to Big Bo per run.", dru = "+20% ко всему и один бесплатный зов Большого Бо за заезд." },
 	Nests = { id = 2128817509, price = 199, order = 5, en = "Three more nests", ru = "+3 гнезда", den = "Keep six eggs warm at once.", dru = "Высиживай 6 яиц сразу." },
 	Magnet = { id = 2128669383, price = 99, order = 6, en = "Big magnet", ru = "Супермагнит", den = "Pulls in coins from half the trail.", dru = "Монеты летят к тебе с половины трассы." },
 	Drakkar = { id = 2130001559, price = 299, order = 8, en = "Drakkar", ru = "Драккар", den = "A longship with a serpent up front. Looks only.", dru = "Корабль с головой морского змея. Вид для любых саней." },
@@ -27,7 +27,7 @@ Products.products = {
 	YetiEvent = { id = 3750423435, price = 249, order = 7, en = "Wake the Yeti", ru = "Разбудить йети", den = "Everyone on the server gets a shot at its eggs.", dru = "Запускает событие йети для всего сервера." },
 	Pull50 = { id = 0, price = 19, order = 93, hidden = true, en = "The pack pulls", ru = "Стая тянет", den = "x50 on one pull. The rest of your team grabs the rope.", dru = "Один рывок x50: за верёвку берётся вся упряжка." },
 	Pull100 = { id = 0, price = 35, order = 94, hidden = true, en = "The Yeti pushes", ru = "Йети толкает", den = "x100 on one pull. About one whole level for this pet.", dru = "Один рывок x100: около одного уровня этому зверю." },
-	Revive = { id = 3750423449, price = 19, order = 90, hidden = true, en = "Slip away", ru = "Спастись!", den = "", dru = "" },
+	Revive = { id = 3750423449, price = 19, order = 90, hidden = true, en = "Call Big Bo", ru = "Позвать Бо", den = "", dru = "" },
 	SkipHatch = { id = 3750423458, price = 15, order = 91, hidden = true, paidRandom = true, en = "Hatch now", ru = "Открыть сразу", den = "", dru = "" },
 } :: { [string]: any }
 

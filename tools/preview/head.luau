@@ -29,7 +29,7 @@ local Shared = RS.Shared
 local PetData, Balance = require(Shared.PetData), require(Shared.Balance)
 local function state(o)
 	local s = { speed = 0, rate = 1, best = 0, tread = 1, up = {}, rebirths = 0, pets = {}, team = {}, slots = 3, index = {}, nests = {}, nestSlots = 3, boosts = {},
-		quests = {}, intro = true, runs = 5, hatched = 5, items = {}, coins = 0, coinMult = 1, luck = 1, freeRevive = false, friends = 0, settings = {}, purchases = {},
+		quests = {}, intro = true, runs = 5, hatched = 5, items = {}, coins = 0, coinMult = 1, luck = 1, freeRevive = false, calls = 0, friends = 0, settings = {}, purchases = {},
 		sleds = { sled_start = true }, sled = "sled_start", pity = { 0, 0, 0 }, journey = { Step = 1, Have = 0 }, wild = {}, sold = {} }
 	for k, v in o do s[k] = v end
 	local list, seen = {}, {}

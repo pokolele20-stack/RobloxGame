@@ -19,6 +19,7 @@ local Inventory = require(LF.Inventory)
 local Currency = require(LF.Currency)
 local Leaderboard = require(LF.Leaderboard)
 local Shop = require(LF.Shop)
+local PlayerData = require(LF.PlayerData)
 local P = require(script.Parent.Profile)
 local Pets = require(script.Parent.Pets)
 local Quests = require(script.Parent.DailyQuests)
@@ -26,7 +27,8 @@ local Quests = require(script.Parent.DailyQuests)
 local T = Net.T
 local Runs = {}
 
-type Run = { seed: number, started: number, stats: Balance.RunStats, intro: boolean, event: number, freeUsed: boolean, revives: number, window: number }
+-- asked: игрок открыл покупку зова в этом заезде. called: когда позвали Бо; was: каким до этого был день бесплатного зова, у оплаченного его нет.
+type Run = { seed: number, started: number, stats: Balance.RunStats, intro: boolean, event: number, freeUsed: boolean, revives: number, window: number, asked: boolean?, called: { at: number, was: number? }? }
 local active: { [Player]: Run } = {}
 local MAX_RUN = 900
 local random = Random.new()
@@ -35,34 +37,49 @@ local escaped: { [Player]: string } = {}
 local shift = 0
 
 -- Заезд, который хранитель давно бы закончил, тренировку в четыре раза быстрее уже не даёт.
--- 20 секунд запаса: выход хранителя, поимка и окно спасения.
+-- 20 секунд запаса: выход хранителя, поимка и окно спасения. Ещё столько же на каждую сцену с Большим Бо.
 function Runs.isRunning(player: Player): boolean
 	local run = active[player]
 	if not run then
 		return false
 	end
 	local _, last = Balance.maxDistance(run.stats, MAX_RUN, run.revives)
-	return os.clock() - run.started < last + 20
+	return os.clock() - run.started < last + 20 * (1 + run.revives)
 end
 
-local function allowRevive(player: Player): boolean
+local function allowRevive(player: Player, run: Run, was: number?)
+	run.revives += 1
+	run.called = { at = os.clock(), was = was }
+	Push("Run.Revive"):Fire(player)
+end
+-- Зов оплачен, а спасать уже некого: он остаётся за игроком до следующей поимки.
+local function keepCall(player: Player, data: P.Data)
+	data.Calls += 1
+	P.changed(player)
+	Push("Run.Revive"):Fire(player, true)
+end
+-- Платный зов. Покупка доходит не сразу: игрок мог сдаться и даже уехать в новый заезд, где его ещё не поймали.
+function Runs.grantRevive(player: Player): boolean
+	local data = P.get(player)
 	local run = active[player]
-	if not run or run.intro then
+	if not data then
 		return false
 	end
-	run.revives += 1
-	Push("Run.Revive"):Fire(player)
-	return true
-end
--- Платное спасение. Если заезд уже закончился, покупка всё равно засчитана: игрок получает зелье.
-function Runs.grantRevive(player: Player): boolean
-	if not allowRevive(player) then
-		return (Inventory.Add(player, "potion_speed", 1, { force = true }))
+	if run and run.asked then
+		run.asked = false
+		allowRevive(player, run)
+	else
+		keepCall(player, data)
 	end
 	return true
 end
 function Runs.canRevive(player: Player): (boolean, string?)
-	return active[player] ~= nil, "Late"
+	local run = active[player]
+	if not run or run.intro then
+		return false, "Late"
+	end
+	run.asked = true
+	return true, nil
 end
 
 function Runs.grantLasso(player: Player): boolean
@@ -120,6 +137,14 @@ local function finish(player: Player, distance: number, coins: number, eggs: { n
 	end
 	active[player] = nil
 	player:SetAttribute("Running", false)
+	-- Сцена со спасением длится дольше: итог пришёл раньше, значит игрок сдался, пока ответ был в пути.
+	if run.called and os.clock() - run.called.at < 3 then
+		if run.called.was then
+			data.FreeRevive = run.called.was
+		else
+			keepCall(player, data)
+		end
+	end
 
 	local elapsed = math.min(MAX_RUN, os.clock() - run.started)
 	if run.intro then
@@ -228,32 +253,47 @@ function Runs.Init()
 		},
 		handler = finish,
 	})
-	-- Бесплатное спасение: раз в сутки, у VIP и пока оно не продаётся раз за заезд.
+	-- Бесплатный зов: раз в сутки, у VIP и пока он не продаётся раз за заезд. Затем оплаченные раньше и не пригодившиеся.
 	Net.Handle("Run.FreeRevive", {
 		rate = { burst = 2, perSecond = 0.5 },
 		args = {},
 		handler = function(player: Player)
 			local data = P.get(player)
 			local run = active[player]
-			if not data or not run or run.freeUsed then
-				return Net.fail("Unavailable")
+			if not data or not run or run.intro then
+				return Net.fail("Late")
 			end
 			local day = math.floor(os.time() / 86400)
-			if not Shop.OwnsPass(player, "Vip") and Products.products.Revive.id ~= 0 then
-				if data.FreeRevive == day then
-					return Net.fail("Unavailable")
+			local was = data.FreeRevive
+			local always = Shop.OwnsPass(player, "Vip") or Products.products.Revive.id == 0
+			if not run.freeUsed and (always or was ~= day) then
+				run.freeUsed = true
+				if not always then
+					data.FreeRevive = day
 				end
-				data.FreeRevive = day
+				allowRevive(player, run, was)
+			elseif data.Calls > 0 then
+				data.Calls -= 1
+				allowRevive(player, run)
+			else
+				return Net.fail("Unavailable")
 			end
-			run.freeUsed = true
-			allowRevive(player)
 			P.changed(player)
 			return Net.ok()
 		end,
 	})
+	-- Связь оборвалась посреди сцены: оплаченный зов не пропадает.
+	PlayerData.Releasing:Connect(function(player: Player, profile: any)
+		local run = active[player]
+		if run and run.called and not run.called.was and os.clock() - run.called.at < 8 then
+			profile.Data.Game.Calls += 1
+		end
+	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
-		active[player] = nil
-		escaped[player] = nil
+		task.defer(function() -- после записи данных: ей ещё нужен заезд
+			active[player] = nil
+			escaped[player] = nil
+		end)
 	end)
 end
 

@@ -9,6 +9,8 @@ local B = {}
 B.LEAD_START = 130 -- на сколько studs йети позади на старте
 B.LEAD_MAX = 160
 B.TRACK_HALF = 27 -- половина ширины трассы
+B.SKID = 46 -- сколько studs самое большее скользят пойманные сани
+B.HELD = 10 -- сколько секунд после спасения Большой Бо держит хранителя
 B.RUN_TRAIN = 4 -- в заезде тренировка идёт в 4 раза быстрее
 B.PASSIVE = 1
 B.MILL_TRAIN = 2 -- игрок сам бежит на своей дорожке в лагере
@@ -177,17 +179,23 @@ end
 -- хранитель догоняет их по тем же правилам, что в Sim. Второе число: на какой секунде он их поймает.
 function B.maxDistance(stats: RunStats, t: number, revives: number): (number, number)
 	local step, v = 0.1, stats.cruise * 1.5
-	local d, lead, ghost, left = 0, B.LEAD_START, 0, revives
+	local d, lead, ghost, left, held, zone = 0, B.LEAD_START, 0, revives, 0, 1
 	for now = step, t, step do
 		d += v * step
 		ghost -= step
-		lead = math.min(B.LEAD_MAX, lead + (v - B.yetiPace(d)) * step)
+		held -= step
+		-- Спасённых до границы мира никто не догоняет.
+		if Zones.indexAt(d) ~= zone then
+			zone, held = Zones.indexAt(d), 0
+		end
+		lead = math.min(B.LEAD_MAX, lead + math.max(v - B.yetiPace(d), if held > 0 then 0 else -math.huge) * step)
 		if lead <= 0 and ghost <= 0 then
 			if left == 0 then
 				return d + 60, now
 			end
 			left -= 1
-			lead, ghost = B.LEAD_MAX, 3
+			lead, ghost, held = B.LEAD_MAX, 3, B.HELD
+			d += B.SKID
 		end
 	end
 	return d + 60, t

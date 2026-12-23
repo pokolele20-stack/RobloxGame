@@ -8,7 +8,7 @@ local Assets = require(Shared:WaitForChild("Assets"))
 local SoundMap = require(Shared:WaitForChild("SoundMap"))
 
 -- Громкость там, где она отличается от обычной 0.7.
-local VOLUME: { [string]: number } = { coin = 0.34, click = 0.5, near = 0.5, step = 0.5, crash = 0.95, roar = 1, caught = 1, wild = 0.8, zone = 0.8, win = 0.6 }
+local VOLUME: { [string]: number } = { coin = 0.34, click = 0.5, near = 0.5, step = 0.5, crash = 0.95, roar = 1, caught = 1, wild = 0.8, zone = 0.8, win = 0.6, bo_hit = 1, bo_growl = 0.95, bo_gallop = 0.85, bo_fly = 0.6, bo_breath = 0.6 }
 local VOICES = 3
 local MUSIC = 0.4
 
@@ -119,6 +119,31 @@ function Sound.music(name: string)
 	s.PlaybackSpeed = 1
 	s:Play()
 	fade(s, 1, 1)
+end
+
+-- Сцена спасения: своя музыка на 6,6 с. Её последняя доля это толчок, с него же вступает мелодия заезда, сразу с громкой части.
+local HOT = 25.263 -- такт 16 из 32 при 152 ударах в минуту
+local rescue: Sound? = nil
+function Sound.rescue(on: boolean)
+	local s, run = rescue, tracks.run
+	if on then
+		s = s or clip("rescue")
+		if s then
+			rescue = s
+			s.SoundGroup = musicGroup
+			s.Volume = 1
+			s:Play()
+		end
+		if run then
+			fade(run, 0, 0.15)
+		end
+	elseif s and s.IsPlaying then
+		fade(s, 0, 0.5)
+		if run and playing == "run" then
+			run.TimePosition, run.PlaybackSpeed = HOT, 1
+			fade(run, 1, 0.05)
+		end
+	end
 end
 
 -- Мелодия вязнет, когда сани поймали, и оживает после спасения.

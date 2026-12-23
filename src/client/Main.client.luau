@@ -128,9 +128,8 @@ Workspace:GetAttributeChangedSignal("Window"):Connect(function()
 	end
 end)
 MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId: number, productId: number, bought: boolean)
-	if userId == player.UserId and productId == Products.products.Revive.id and not bought then
-		Hud.closeRevive()
-		RunView.giveUp()
+	if userId == player.UserId and productId == Products.products.Revive.id then
+		Hud.promptDone(bought)
 	end
 end)
 

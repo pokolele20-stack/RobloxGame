@@ -22,11 +22,11 @@ local Sound = require(script.Parent.Sound)
 local World = require(script.Parent.World)
 local Controls = require(script.Parent.Controls)
 local PetIcon = require(script.Parent.PetIcon)
+local Rig = require(script.Parent.Rig)
 
 local Hud = {
 	open = nil :: ((string, boolean?) -> ())?, -- открыть окно по имени, ставит Windows
 	run_ = nil :: (() -> ())?, -- начать заезд, ставит Main
-	giveUp = nil :: (() -> ())?,
 	-- Стрелки указателя. Внутри окна это вкладки.
 	SIGNS = {
 		{ id = "m_pets", tabs = { "pets", "nests", "index" } },
@@ -494,6 +494,11 @@ function Hud.runEnd()
 	camp.Visible = true
 end
 
+-- Приборы заезда: на время сцены спасения их нет.
+function Hud.riding(on: boolean)
+	ride.Visible = on
+end
+
 function Hud.coin()
 	refs.runCoins.TextSize = 42
 end
@@ -543,7 +548,7 @@ function Hud.run(s: any, dt: number)
 	local color = Ui.CREAM:Lerp(Color3.fromHex("FF6A4D"), math.clamp(near * 1.6, 0, 1))
 	refs.chaseLine.BackgroundColor3 = color
 	refs.chaseText.TextColor3 = color
-	refs.chaseText.Text = L.t("behind", math.max(0, math.floor(s.lead)))
+	refs.chaseText.Text = if s.held > 0 then L.t("held", math.ceil(s.held)) else L.t("behind", math.max(0, math.floor(s.lead)))
 	local pulse = if s.caught then 0 else near * (0.28 + 0.14 * math.sin(s.t * (6 + near * 10)))
 	for _, f in danger do
 		f.BackgroundTransparency = 1 - pulse
@@ -767,6 +772,8 @@ end
 -- Спасение и итог
 ---------------------------------------------------------------------------
 local reviveFrame: Frame? = nil
+-- Что сейчас с зовом: open ждём игрока, ask думает сервер, prompt открыта покупка Roblox, paid Бо уже в пути.
+local call = "open"
 function Hud.closeRevive()
 	if reviveFrame then
 		reviveFrame:Destroy()
@@ -774,69 +781,133 @@ function Hud.closeRevive()
 	end
 end
 
--- Внизу экрана, чтобы была видна морда того, кто поймал. Возвращает true, если покупка открыта и заезд ждёт ответа.
-function Hud.askRevive(s: any): boolean
+-- Окно покупки Roblox закрылось.
+function Hud.promptDone(bought: boolean)
+	call = if bought then "paid" else "open"
+end
+
+-- Портрет Большого Бо: голова крупно. Пока модели нет, на её месте пустая дощечка.
+local function portrait(parent: Instance, pos: UDim2, px: number)
+	local plate = Ui.pic(parent, "octo", pos, UDim2.fromOffset(px, px), C.gold, V2(0.5, 0.5))
+	if not Rig.exists("big_bo") then
+		return
+	end
+	local view, rig = PetIcon.pet(plate, "big_bo", "normal", UDim2.fromScale(0.5, 0.47), UDim2.fromScale(0.78, 0.78))
+	local head = rig:node("Head").Position
+	local cam = view.CurrentCamera :: Camera
+	cam.CFrame = CFrame.lookAt(head + Vector3.new(-0.35, 0.08, -0.93) * rig.height * 1.7, head)
+end
+
+local WAIT = 6 -- сколько секунд думает игрок
+local AGAIN = 4 -- и сколько у него остаётся после отказа, чтобы нажать ещё раз
+-- Окно поимки: внизу экрана, чтобы была видна морда того, кто поймал, и свет впереди. Возвращается, когда игрок сдался, время вышло или Бо пришёл.
+function Hud.askRevive(s: any)
 	Hud.closeRevive()
 	clearPop()
 	if sign then
 		sign:Destroy()
 	end
-	local f = Ui.box(over, UDim2.new(0.5, 0, 1, -26), UDim2.fromOffset(620, 206), V2(0.5, 1))
+	local f = Ui.box(over, UDim2.new(0.5, 0, 1, -26), UDim2.fromOffset(700, 176), V2(0.5, 1))
 	reviveFrame = f
 	Ui.text(f, L.t("caught", L.name(PetData.pets[Zones.list[s.zone].guard])), UDim2.fromOffset(0, 0), UDim2.new(1, 0, 0, 52), 44, { over = true })
-	Ui.text(f, L.t("caught_at", L.far(s.d)), UDim2.fromOffset(0, 52), UDim2.new(1, 0, 0, 28), 23, { over = true })
-	local free = State.data and State.data.freeRevive and s.revives == 0
+	local free = State.data and ((State.data.freeRevive and s.revives == 0) or State.data.calls > 0)
 	if not free and Products.products.Revive.id == 0 then
-		-- Платного спасения ещё нет в продаже, бесплатное потрачено: мёртвую кнопку не показываем.
+		-- Платного зова ещё нет в продаже, бесплатный потрачен: мёртвую кнопку не показываем.
 		if not Env.test then
 			task.wait(1.6)
 		end
 		Hud.closeRevive()
-		return false
+		return
 	end
-	local choice: string? = nil
-	local go = Ui.button(f, L.t("escape"), UDim2.new(0.5, 74, 1, -18), UDim2.fromOffset(330, 80), C.red, function()
-		choice = "go"
-	end, { anchor = V2(0.5, 1), px = 34, align = LEFT })
-	go.label.Position, go.label.Size = UDim2.fromOffset(26, 0), UDim2.new(1, -52, 1, 0)
+	call = "open"
+	local left, since = WAIT, 0
+	local quit, slow = false, false
+	local go: Ui.Button
+	local function face()
+		local busy = call ~= "open"
+		go.set(if busy then C.timber else C.red)
+		go.label.Text = L.t(if not busy then "call" elseif call == "paid" then "call_on" else "busy")
+		go.right.Visible = not busy
+	end
+	local function price()
+		if free then
+			go.right.Text = L.t(if State.data.freeRevive and s.revives == 0 then "free" else "call_paid")
+		else
+			Hud.price("Revive", go.right)
+		end
+	end
+	-- Ответ сервера. Опоздавший не страшен: Бо придёт, если сани ещё держат, иначе зов останется за игроком.
+	local function ask()
+		if free then
+			local r = Net.Request("Run.FreeRevive")
+			if reviveFrame ~= f then
+				return
+			end
+			call = if r.ok then "paid" else "open"
+			if r.ok then
+				return
+			elseif r.code == "Unavailable" then
+				free = false
+				price()
+				Hud.toast(L.t("free_gone"))
+			else
+				Hud.fail("", r.code)
+			end
+			return
+		end
+		local opened = Hud.buy("Revive")
+		if reviveFrame == f and (call == "ask" or slow) then
+			call = if opened then "prompt" else "open"
+		end
+	end
+	go = Ui.button(f, L.t("call"), UDim2.new(1, 0, 1, -18), UDim2.fromOffset(440, 88), C.red, function()
+		if call == "open" then
+			call, since, slow = "ask", 0, false
+			task.spawn(ask)
+		end
+	end, { anchor = V2(1, 1), px = 34, align = LEFT })
+	go.label.Position, go.label.Size = UDim2.fromOffset(118, 0), UDim2.new(1, -142, 1, 0)
 	go.right.Position, go.right.Size = go.label.Position, go.label.Size
-	go.right.Text = L.t("free")
-	if not free then
-		Hud.price("Revive", go.right)
-	end
-	local quit = Ui.button(f, L.t("give_up"), UDim2.new(0.5, -98, 1, -22), UDim2.fromOffset(188, 64), C.timber, function()
-		choice = "quit"
-	end, { anchor = V2(1, 1), px = 23 })
-	local back, fill = Ui.bar(f, UDim2.new(0.5, 74, 1, 0), UDim2.fromOffset(330, 7), Ui.CREAM, V2(0.5, 1))
+	portrait(go.frame, UDim2.new(0, 46, 0.5, -10), 128)
+	price()
+	Ui.button(f, L.t("give_up"), UDim2.new(0, 0, 1, -24), UDim2.fromOffset(188, 64), C.timber, function()
+		quit = true
+	end, { px = 23, anchor = V2(0, 1) })
+	local back, fill = Ui.bar(f, UDim2.new(1, -4, 1, 0), UDim2.fromOffset(318, 7), Ui.CREAM, V2(1, 1))
 	back.BackgroundColor3 = Ui.INK
 	back.BackgroundTransparency = 0.5
 	fill.Size = UDim2.fromScale(1, 1)
 	if Env.test then
-		return false
+		return
 	end
-	local t = 6
-	while t > 0 and not choice and reviveFrame == f do
-		t -= task.wait()
-		fill.Size = UDim2.fromScale(math.max(0, t / 6), 1)
-	end
-	if reviveFrame ~= f then
-		return true
-	end
-	if choice == "go" then
-		quit.frame.Visible = false
-		if free then
-			local r = Net.Request("Run.FreeRevive")
-			if r.ok then
-				return true
+	local was = call
+	while not quit and reviveFrame == f do
+		local dt = task.wait()
+		if call ~= was then
+			if call == "open" then
+				left = math.max(left, AGAIN) -- покупку закрыли или она не прошла: можно нажать ещё раз
 			end
+			was, since = call, 0
+			face()
+			back.Visible = call == "open"
 		end
-		if Hud.buy("Revive") then
-			return true
+		since += dt
+		if call == "open" then
+			left -= dt
+			fill.Size = UDim2.fromScale(math.clamp(left / WAIT, 0, 1), 1)
+			if left <= 0 then
+				break
+			end
+		elseif call == "ask" and since > 8 then
+			call, slow = "open", true
+			Hud.toast(L.t("no_link"))
+		elseif call == "paid" and since > 20 then
+			break -- ответ потерялся: сервер оставит зов за игроком
 		end
-		task.wait(1)
 	end
-	Hud.closeRevive()
-	return false
+	if reviveFrame == f then
+		Hud.closeRevive()
+	end
 end
 
 -- Итог заезда: запись в путевом журнале.
