@@ -969,15 +969,17 @@ local function win(text, n)
 	if not n then
 		return find(text, C.gui.Windows)
 	end
+	-- n-я по месту на экране: по рядам сверху вниз, в ряду слева направо. Порядок в дереве у равных по ZIndex случаен.
+	local out = {}
 	for _, row in buttons() do
 		if row.o:IsDescendantOf(C.gui.Windows) and string.find(words(row.o), text, 1, true) then
-			n -= 1
-			if n == 0 then
-				return row.o
-			end
+			table.insert(out, row)
 		end
 	end
-	return nil
+	table.sort(out, function(a, b)
+		return if math.abs(a.lo.Y - b.lo.Y) > 4 then a.lo.Y < b.lo.Y else a.lo.X < b.lo.X
+	end)
+	return out[n] and out[n].o
 end
 -- Окно открывается так, как его открывает игрок: стрелка указателя, потом вкладка.
 local function open(tab)
