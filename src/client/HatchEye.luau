@@ -95,13 +95,13 @@ end
 ---------------------------------------------------------------------------
 -- Глаз
 ---------------------------------------------------------------------------
--- near: 0 его нет, 1 прижался к пробоине. wide: насколько раскрыт (1 обычно, 1.3 удивлён, 0.4 щурится).
-function Eye.new(e: any, k: number): any
+-- out: насколько глаз ближе к поверхности, чем обычно. near: 0 его нет, 1 прижался к пробоине. wide: насколько раскрыт (1 обычно, 1.3 удивлён, 0.4 щурится).
+function Eye.new(e: any, k: number, out: number?): any
 	local who = Eye.who(e.r.s)
 	local fur = Color3.fromHex(who[2])
 	local colors = { GlowMain = fur, GlowDark = fur:Lerp(BLACK, 0.82), GlowIris = Color3.fromHex(who[1]), GlowWhite = Color3.new(1, 1, 1) }
 	local model, list = take("hatch_eye", k, colors, e.props, if who[5] then "Pupil" else "Slit")
-	return { e = e, k = k, model = model, list = list, near = 0, nearV = 0, want = 0, lid = 0, wide = 1, blink = 1.2, shut = 0, look = Vector2.zero, aim = Vector2.zero, idle = 0, tone = -1, frown = if e.pet.rarity >= 3 then 0.2 else 0 }
+	return { e = e, k = k, out = out or 0, model = model, list = list, near = 0, nearV = 0, want = 0, lid = 0, wide = 1, blink = 1.2, shut = 0, look = Vector2.zero, aim = Vector2.zero, idle = 0, tone = -1, frown = if e.pet.rarity >= 3 then 0.2 else 0 }
 end
 function Eye.blink(o: any, long: number?)
 	o.shut, o.blink = long or 0.13, 1.2 + rnd() * 2
@@ -135,7 +135,7 @@ function Eye.step(o: any, dt: number, hole: CFrame, light: Color3, back: Color3)
 	o.lid += (open - o.lid) * (1 - exp(-dt * (if open < o.lid then 34 else 15)))
 	-- Куда смотрит: на палец, а если его давно нет, осматривается.
 	local cam = Env.camera()
-	local pos = hole * V3(0, 0, (0.34 + o.k * 1.02) + (1 - o.near) * 1.5)
+	local pos = hole * V3(0, 0, (0.34 - o.out + o.k * 1.02) + (1 - o.near) * 1.5)
 	if finger and Eye.clock - moved < 2.6 then
 		local at, seen = cam:WorldToViewportPoint(pos)
 		if seen then

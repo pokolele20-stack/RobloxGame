@@ -34,12 +34,13 @@ local PLAN: { [number]: { { any } } } = {
 }
 
 -- Из чего яйцо: crumb цвета крошки, glow светится ли она, dust цвет пыли, tex и spark чем сыплет, swing и squash во сколько раз мягче качается и мнётся, fall тяжесть, inner цвет нутра,
+-- eye: насколько глаз ближе к дыре (у шишки его закрывает чешуя соседей),
 -- cools: во что остывает светящийся слой под камнями, пока яйцо бьют (от удара он снова раскаляется),
 -- hit и chip звуки удара и скола { имя, высота, громкость }, drip чем сыплет сверху при каждом ударе.
-type Stuff = { crumb: { string }, glow: boolean?, dust: string, tex: string, spark: { string }, swing: number, squash: number, fall: number, inner: string, hit: { { any } }, chip: { { any } }, drip: boolean?, cools: string? }
+type Stuff = { crumb: { string }, glow: boolean?, dust: string, tex: string, spark: { string }, swing: number, squash: number, fall: number, inner: string, hit: { { any } }, chip: { { any } }, drip: boolean?, cools: string?, eye: number? }
 local STUFF: { [string]: Stuff } = {
 	egg_snow = { crumb = { "FFFFFF", "CBE4FF", "7CCBFF" }, dust = "FFFFFF", tex = "flake", spark = { "FFFFFF", "9FE8FF" }, swing = 1, squash = 0.8, fall = 1, inner = "17356E", hit = { { "crack", 1.25, 0.9 }, { "step", 1.3, 0.8 } }, chip = { { "smash", 1.7, 0.6 }, { "coin", 0.62, 0.25 } }, drip = true },
-	egg_pine = { crumb = { "7A4A2C", "C07F3E", "63C23F" }, dust = "E7D3A6", tex = "leaf", spark = { "BDEB55", "FFC23A" }, swing = 1.25, squash = 1, fall = 0.9, inner = "5A2C10", hit = { { "land", 1.9, 0.8 }, { "crack", 0.85, 0.7 } }, chip = { { "crash", 1.5, 0.5 }, { "crack", 0.7, 1 } }, drip = true },
+	egg_pine = { crumb = { "7A4A2C", "C07F3E", "63C23F" }, dust = "E7D3A6", tex = "leaf", spark = { "BDEB55", "FFC23A" }, swing = 1.25, squash = 1, fall = 0.9, inner = "5A2C10", eye = 0.38, hit = { { "land", 1.9, 0.8 }, { "crack", 0.85, 0.7 } }, chip = { { "crash", 1.5, 0.5 }, { "crack", 0.7, 1 } }, drip = true },
 	egg_crystal = { crumb = { "8F63F2", "F58CFF", "C9B0FF" }, glow = true, dust = "E3CCFF", tex = "shard", spark = { "FFFFFF", "FF9DF2" }, swing = 0.7, squash = 0.35, fall = 1.1, inner = "2A1266", hit = { { "coin", 0.55, 0.45 }, { "crack", 1.5, 0.8 } }, chip = { { "smash", 1.9, 0.8 }, { "coin", 0.8, 0.4 } } },
 	egg_desert = { crumb = { "FFC53A", "E28A1C", "EBC36E" }, dust = "FFD79A", tex = "glow", spark = { "FFE9A8", "FF9D4D" }, swing = 0.85, squash = 0.5, fall = 1.15, inner = "4A2410", hit = { { "land", 1.5, 0.8 }, { "click", 0.6, 1 } }, chip = { { "smash", 1.15, 0.7 }, { "land", 1.2, 0.6 } }, drip = true },
 	egg_candy = { crumb = { "FF6DB4", "25BDB4", "FFC53A", "F03F58" }, dust = "FFE3F2", tex = "sprinkle", spark = { "FFF1D2", "FF6FB5" }, swing = 1.15, squash = 1.35, fall = 0.9, inner = "5E1030", hit = { { "crack", 1.6, 0.9 }, { "jump", 1.7, 0.25 } }, chip = { { "smash", 1.6, 0.55 }, { "crack", 1.1, 1 } } },
@@ -95,6 +96,8 @@ function Egg.new(e: any)
 		hits = 0, wait = 0.9, main = hex(e.egg.shell), spot = hex(e.egg.spot), inner = hex(stuff.inner), heat = 0, flare = 0, color = color, tilt = 0, lying = 0, damp = 1, sized = 9, yaw = 0, yawV = 0, yawTo = 0,
 	}
 	n.turn = -n.way.turn - EYE
+	-- Первый удар может прийти раньше первого кадра.
+	n.at, n.grow, n.clock = CF(0, BASE, 0) * A(0, n.turn, 0), Vector3.one, 0
 	local low: { [string]: boolean } = {}
 	for _, name in plan.low do
 		low[name] = true
@@ -152,6 +155,9 @@ function Egg.new(e: any)
 		piece.out = if piece.id == "Ring" or piece.id == "Cap" then V3(0, 1, 0) else out.Unit
 		piece.side = V3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).Unit
 	end
+	for _, piece in n.pieces do
+		piece.now = n.at * CF(piece.mid)
+	end
 	model.Parent = e.props
 	n.model = model
 	n.home = e.stage
@@ -164,7 +170,7 @@ function Egg.new(e: any)
 	for i = 1, 2 do
 		n.rays[i] = HatchWorld.shaft(e, color, e.props)
 	end
-	n.eye = Eye.new(e, 0.7)
+	n.eye = Eye.new(e, 0.7, stuff.eye)
 	n.arm = Eye.arm(e, 0.95)
 	n.arm.hold = 0.6
 	-- Зверь до раскрытия спрятан, а размер уже тот, с которым он вырвется из скорлупы.
@@ -356,7 +362,7 @@ end
 local function face(n: any, l: any)
 	local out = A(0, n.turn, 0) * l.out
 	local off = (math.atan2(out.X, -out.Z) - EYE + pi) % (2 * pi) - pi
-	n.yawTo = clamp(off - clamp(off, -0.2, 0.2), -0.7, 0.7)
+	n.yawTo = clamp(off - clamp(off, -0.08, 0.08), -0.95, 0.95)
 end
 
 -- Толчок всему яйцу: into куда заваливается, k сила.
@@ -788,7 +794,7 @@ function Egg.step(e: any, dt: number)
 	if not n then
 		return
 	end
-	n.clock = (n.clock or 0) + dt
+	n.clock += dt
 	for i = #n.cues, 1, -1 do
 		local c = n.cues[i]
 		if n.clock >= c.at then
@@ -872,8 +878,8 @@ function Egg.step(e: any, dt: number)
 		end
 		local base: CFrame
 		if p.id == "Ring" then
-			-- Кольцо космического яйца плывёт вокруг, от удара разгоняется и качается.
-			local tip = n.lean * 0.7
+			-- Кольцо космического яйца плывёт вокруг, от удара разгоняется, а качается вдвое слабее самого яйца.
+			local tip = A(0, -n.turn - n.yaw, 0) * n.lean * -0.5
 			base = CF(p.mid * grow) * A(tip.Z, 0, -tip.X) * CFrame.fromAxisAngle(V3(0.332, 0.912, -0.242), n.spin)
 		else
 			if p.x ~= 0 or p.v ~= 0 then
