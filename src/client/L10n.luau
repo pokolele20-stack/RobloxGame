@@ -86,11 +86,8 @@ local TEXT: { [string]: { string } } = {
 	treadmill = { "Treadmill %d", "Дорожка %d" },
 	max = { "Max", "Максимум" },
 	up_runners = { "Sled speed", "Скорость саней" },
-	up_runners_d = { "+0.6% per level", "+0,6% за уровень" },
 	up_magnet = { "Magnet", "Магнит" },
-	up_magnet_d = { "Grabs coins from farther away", "Дальше тянет монеты" },
 	up_nitro = { "Boost", "Рывок" },
-	up_nitro_d = { "Boost lasts longer", "Рывок длится дольше" },
 	rebirth_gain = { "Speed and coins", "Скорость и монеты" },
 	rebirth_slot = { "+1 pet in your team", "+1 питомец в команду" },
 	rebirth_need = { "Need speed %s", "Нужна скорость %s" },
@@ -151,10 +148,6 @@ local TEXT: { [string]: { string } } = {
 	admin_tread = { "Treadmill", "Дорожка" },
 	admin_yeti = { "Wake the Yeti", "Разбудить йети" },
 	admin_track = { "New track", "Новая трасса" },
-	tip_team = { "Free team slot", "Есть место в команде" },
-	tip_team_d = { "Add your strongest pet", "Возьми самого сильного" },
-	tip_sled = { "+%.0f%% speed", "+%.0f%% скорости" },
-	tip_mill = { "Speed ×%s, now ×%s", "Скорость ×%s, было ×%s" },
 	who = { "Players", "Игроки" },
 	admin_film = { "Watch intro", "Показать фильм" },
 	admin_say = { "Send", "Отправить" },
@@ -164,7 +157,7 @@ local TEXT: { [string]: { string } } = {
 	g_drill = { "Walk up to your pet and train it", "Подойди к питомцу и начни тренировку" },
 	g_team = { "Pick your team. Strong pets run faster", "Собери команду. Сильные питомцы бегут быстрее" },
 	g_ride = { "Press Race or walk through the gate", "Нажми «Старт» или иди к воротам" },
-	g_sled = { "Spend coins on sleds and upgrades", "Трать монеты на сани и улучшения" },
+	g_sled = { "Spend coins here to ride farther", "Трать монеты здесь, чтобы ехать дальше" },
 	g_trail = { "Get faster to open new worlds", "Качай скорость, она открывает миры" },
 	g_again = { "Train and race again", "Потренируйся и проедь ещё раз" },
 	g_look = { "Show me", "Показать" },
@@ -303,7 +296,42 @@ local TEXT: { [string]: { string } } = {
 	j_trade = { "Buy from the trader", "Купи у торговца" },
 	run_here = { "Train here", "Тренируйся здесь" },
 	run_sled = { "Sled speed %s", "Сани: скорость %s" },
-	hint_off = { "Speed ×2. Jump to get off", "Скорость ×2. Прыгни, чтобы сойти" },
+	hint_mill = { "Catch paws to gain Speed faster", "Лови лапки, скорость растёт быстрее" },
+	play = { "Play", "Играть" },
+	stop = { "Stop", "Стоп" },
+	mill_keys = { "A, D and Space", "A, D и пробел" },
+	mill_touch = { "Swipe or tap", "Проводи или жми" },
+	mill_pad = { "Stick and A", "Стик и A" },
+	mill_side = { "Move left and right", "Беги влево и вправо" },
+	mill_side_touch = { "Swipe or tap a side", "Проведи или нажми сбоку" },
+	mill_jump = { "Jump", "Прыгай" },
+	mill_jump_touch = { "Swipe up to jump", "Проведи вверх: прыжок" },
+	mill_faster = { "Faster now", "Теперь быстрее" },
+	mill_open = { "New world is open", "Открыт новый мир" },
+	sec = { "%s s", "%s с" },
+	first = { "Do this first", "Сначала это" },
+	st_tread = { "Speed you get per second", "Скорости за секунду" },
+	st_runners = { "Your sled goes faster", "Сани едут быстрее" },
+	st_sled = { "Faster and stronger", "Быстрее и прочнее" },
+	st_magnet = { "Grabs coins from farther away", "Дальше тянет монеты" },
+	st_nitro = { "Boost lasts longer", "Рывок длится дольше" },
+	st_team_n = { "Team", "Команда" },
+	st_team = { "More pets, more Speed", "Больше зверей, больше скорости" },
+	st_drill_n = { "Pet training", "Тренировка" },
+	st_drill = { "Makes a pet stronger", "Зверь станет сильнее" },
+	st_drill_no = { "Resting", "Отдыхают" },
+	st_fuse = { "4 same pets make 1 stronger", "4 одинаковых станут 1 сильным" },
+	st_rebirth = { "Speed always grows faster", "Скорость всегда растёт быстрее" },
+	st_rebirth_at = { "Opens at Speed %s", "Нужна скорость %s" },
+	st_potion = { "Speed grows ×2 for 15 min", "Рост скорости ×2 на 15 мин" },
+	why_gate = { "You need Speed %s to go on", "Дальше нужна скорость %s" },
+	why_slow = { "%s is faster than you", "%s быстрее тебя" },
+	why_crash = { "You hit %d obstacles", "Ударов о препятствия: %d" },
+	why_basket = { "Not all eggs fit in", "Не все яйца влезли" },
+	why_run = { "Run on your treadmill", "Беги на своей дорожке" },
+	why_go = { "Run", "Бежать" },
+	why_done = { "Bought. Try again", "Куплено. Попробуй ещё" },
+	mill_got = { "+%s speed from paws", "+%s скорости за лапки" },
 	too_early = { "Not yet", "Ещё рано" },
 	late_help = { "All pets are max level. Take this instead", "Все питомцы на максимуме. Держи взамен" },
 	late_revive = { "The race was over. Take this instead", "Заезд уже кончился. Держи взамен" },
@@ -441,6 +469,12 @@ local function dot(text: string): string
 end
 function L.percent(n: number): string
 	return dot(string.format("%.1f", n)) .. "%"
+end
+
+-- Дробное число: не больше digits знаков, лишние нули отброшены.
+function L.dec(n: number, digits: number): string
+	local text = string.format(`%.{digits}f`, n)
+	return dot(if string.find(text, ".", 1, true) then (string.gsub(string.gsub(text, "0+$", ""), "%.$", "")) else text)
 end
 
 -- Расстояние целиком.

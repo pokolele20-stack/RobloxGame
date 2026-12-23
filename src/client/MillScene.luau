@@ -459,29 +459,6 @@ local function blend(a: any, b: any, u: number): any
 	return out
 end
 
--- Шаг бега по кругу u: пока стопа на ленте, нога идёт назад ровно, потом складывается и выносится коленом вперёд.
-local function leg(u: number, swing: number): (number, number)
-	u %= 1
-	if u < 0.42 then -- стопа на ленте: в середине колено чуть пружинит
-		local q = u / 0.42
-		return swing * (0.85 - 1.85 * q), 0.18 + 0.3 * sin(pi * q)
-	end
-	local q = (u - 0.42) / 0.58
-	local fold = sin(pi * q ^ 0.75)
-	return mix(-swing, swing * 0.85, soft(q)) + 0.8 * fold, 0.18 + 1.85 * fold
-end
-
-local function running(e: any): any
-	local u = e.stride
-	local l, lk = leg(u, 0.86)
-	local r, rk = leg(u + 0.5, 0.86)
-	local beat = u * 2 * pi
-	local wave = sin(beat + 0.35)
-	return {
-		hip = { l + 0.16, r + 0.16 }, knee = { lk, rk }, arm = { 0.15 - 0.95 * wave, 0.15 + 0.95 * wave }, fold = 1.45 + 0.15 * cos(beat * 2),
-		lean = 0.13 + 0.03 * cos(beat * 2), neck = 0.02, fall = 0.13, twist = 0.2 * wave, splay = 0.08, hop = 0.34 - 0.34 * cos(beat * 2 + 1.1), side = 0.045 * sin(beat), turn = 0,
-	}
-end
 local function flying(e: any, u: number): any
 	local tuck = sin(pi * clamp(u * 1.08, 0, 1))
 	if e.trick == "flip" then
@@ -521,7 +498,7 @@ local function hero(e: any, dt: number, jumped: number)
 	if not d then
 		return
 	end
-	local pose = running(e)
+	local pose = Double.run(e.stride)
 	-- Ступень взята: кулаки вверх, но ноги бегут.
 	local c = e.clock - e.cheerAt
 	if c < 1 then

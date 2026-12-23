@@ -1,6 +1,6 @@
 -- Игра на дорожке, только картинка. mill:<мир>+<мир>…,<слова>: t<сек>;<сек> свои моменты, miss (бот ошибается), stand (не играет),
 -- jump<n>, hit, cheer<n>: двенадцать кадров с n-го прыжка, удара, ступени. side: камера сбоку, видно тело.
--- phone, old (тело R6), tier<1..8>, solo (без зверей), strip<сек> двенадцать кадров подряд с этого момента через 1/20 с.
+-- hud: вместе с экраном (ru по-русски), teach: первый раз, с подсказками. phone, old (тело R6), tier<1..8>, solo (без зверей), strip<сек> двенадцать кадров подряд с этого момента через 1/20 с.
 local arg = "--ARG"
 local function has(w) return string.find(arg, "," .. w, 1, true) ~= nil end
 local Scene, Fx, Rules = mod("MillScene"), mod("Fx"), require(Shared.Mill)
@@ -12,7 +12,7 @@ char.Parent = nil
 real.Parent = WS
 real.HumanoidRootPart.Anchored = true
 me.Character = real
-if has("phone") then env.view = Vector2.new(844, 390) end
+if has("phone") then env.view = Vector2.new(844, 390) mod("Controls").device = function() return "touch" end end
 local pets, t = team({ "storm_wolf:normal:20000", "grove_tortoise:normal:3000", "leaf_pangolin:normal:200", "candy_glaucus:gold:900" })
 State.set(state({ pets = pets, team = t }))
 for _, g in gui:GetChildren() do if g:IsA("ScreenGui") then g.Enabled = false end end
@@ -21,6 +21,16 @@ local worlds = {}
 for n in string.gmatch(string.match(arg, "^[^,]+"), "%d+") do table.insert(worlds, tonumber(n)) end
 local e = Scene.begin({ tier = tonumber(string.match(arg, ",tier(%d)")) or 3, worlds = worlds, team = if has("solo") then {} else mod("Party").parse(me.attrs.Team) })
 local play, plan = Rules.new(977), {}
+mod("L10n").ru = has("ru")
+local L, hud, base, flight = mod("L10n"), nil, 640, 0
+if has("hud") then
+	hud = mod("MillHud").begin(base)
+	e.aim = hud.aim
+	e.onArrive = function(fly) flight -= fly.gain hud:arrive(fly.gain * 14, fly.kind == "gold") end
+	e.onWorld = function(zone) if e.t > 5 then hud:card(L.t("z_" .. zone.id), L.t("mill_faster"), zone) end end
+	for _, g in gui:GetChildren() do if g:IsA("ScreenGui") then g.Enabled = g.Name == "Mill" end end
+	gui = hud and gui
+end
 local lane, last, jump = 2, 0, -9
 if not has("stand") then
 	math.randomseed(4)
@@ -40,7 +50,11 @@ local function run(to)
 		local out = {}
 		while plan[1] and plan[1][1] <= now do local m = table.remove(plan, 1) if Rules.move(play, m[1], m[2], out) then if m[2] == 0 then e:jump() else e:turn(m[2]) end end end
 		Rules.step(play, now, out)
-		for _, ev in out do if ev.kind == "hit" then e:hit(ev) else e:take(ev) end end
+		for _, ev in out do if ev.kind == "hit" then e:hit(ev) else flight += ev.gain e:take(ev) end if hud then hud:streak(play.streak) end end
+		if hud then
+			if has("teach") then hud:hint(if now < 1.2 then nil elseif now < 4 then "side" elseif now < 7 then "jump" else nil) end
+			hud:set(base + 14 * (2 * now + play.gain - flight), 1) hud:step(dt)
+		end
 		World.update(dt) e:step(dt, now, play) Fx.update(dt) Rig.flush()
 	end
 end
@@ -56,7 +70,7 @@ local strip = tonumber(string.match(arg, ",strip([%d%.]+)"))
 if what then elseif strip then for i = 0, 11 do table.insert(at, strip + i / 20) end
 else for s in string.gmatch(string.match(arg, ",t([%d%.;]+)") or "0.3;2.5;5;8.7;12;17;29;30.4;31.5;45", "[%d%.]+") do table.insert(at, tonumber(s)) end end
 local from = os.clock()
-for i, s in at do run(s) if has("side") then local cam = WS.CurrentCamera local base = CFrame.new(e.x, 2600, -9000) cam.FieldOfView = 34 cam.CFrame = CFrame.lookAt((base * CFrame.new(-15, 4, -5)).Position, (base * CFrame.new(0, 3.4 + e.y * 0.6, 0)).Position) end shot(string.format("mill_%s_%02d", (string.gsub(arg, "%W", "_")), i), "3d") end
+for i, s in at do run(s) if has("side") then local cam = WS.CurrentCamera local base = CFrame.new(e.x, 2600, -9000) cam.FieldOfView = 34 cam.CFrame = CFrame.lookAt((base * CFrame.new(-15, 4, -5)).Position, (base * CFrame.new(0, 3.4 + e.y * 0.6, 0)).Position) end shot(string.format("mill_%s_%02d", (string.gsub(arg, "%W", "_")), i), if hud then nil else "3d") end
 local count = 0 for _, p in WS:GetDescendants() do if p:IsA("BasePart") and (p:FindFirstAncestor("Mill") or p:FindFirstAncestor("Live")) then count += 1 end end
 print("ДЕТАЛЕЙ", count, "секунд на прогон", os.clock() - from, "игры", now)
 return done()

@@ -45,7 +45,7 @@ local STEPS: { Step } = {
 	{ id = "g_ride", pic = "sled_start", sign = "go", done = function(data, was)
 		return data.runs > was.runs + 1
 	end },
-	{ id = "g_sled", pic = "sled_husky", window = "garage", sign = "m_up" },
+	{ id = "g_sled", pic = "sled_husky", window = "upgrades", sign = "m_up" },
 	{ id = "g_trail", pic = "sign", window = "tracks", sign = "m_pets" },
 	{ id = "g_again", pic = "flag_gold", sign = "go", done = function(data, was)
 		return data.runs > was.runs + 2

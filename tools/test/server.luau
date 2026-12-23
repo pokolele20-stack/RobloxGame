@@ -519,6 +519,35 @@ local rate, on = speedUp(Vector3.new(0, 3, 0)) check("на дороге трен
 rate, on = speedUp(Plots.mill(3).Position + Vector3.new(0, 4.7, 0)) check("чужая дорожка не считается", math.abs(rate - 1) < 0.01 and on == false, rate)
 rate, on = speedUp(Plots.mill(4).Position + Vector3.new(0, 4.7, 0)) check("своя дорожка: ×2 и подсказка пройдена", math.abs(rate - 2) < 0.01 and on == true and data.Settings.mill == true, rate)
 check("HUD видит удвоенную скорость", math.abs(player:GetAttribute("Rate") / P.rate(player, data) - 2) < 0.01, player:GetAttribute("Rate"))
+-- игра на дорожке: зерно от сервера, счёт по присланным нажатиям, часы свои
+do
+	local Mill, Rules = require(G.Mill), require(RS.Shared.Mill)
+	local clock = 100
+	Mill.now = function() return clock end
+	local spot = Plots.mill(4).Position + Vector3.new(0, 4.7, 0)
+	root.Position = Vector3.new(0, 3, 0)
+	r = call("Mill.Start") check("игра на дорожке: только на ней самой", r.code == "Busy", r.code)
+	root.Position = spot
+	r = call("Mill.Play", Rules.pack(1000, {})) check("игра не начата: посылка не принята", r.code == "Late", r.code)
+	r = call("Mill.Start") check("игра началась, зерно выдал сервер", r.ok and type(r.data.seed) == "number" and Mill.busy(player), r.code)
+	-- Игрок стоит в среднем ряду: первые пять лапок лежат прямо на нём.
+	local mine, out = Rules.new(r.data.seed), {}
+	Rules.step(mine, 6, out)
+	local was = data.Speed
+	clock += 6
+	r = call("Mill.Play", Rules.pack(6000, {})) check("собранное начислено по счёту сервера", r.ok and mine.gain > 0 and math.abs(r.data.gain - mine.gain * P.rate(player, data)) < 1e-6 * r.data.gain and math.abs(data.Speed - was - r.data.gain) < 1e-6 * data.Speed, `{r.code} {mine.gain}`)
+	check("ответ: сколько стало", r.ok and r.data.speed == data.Speed and player:GetAttribute("Speed") == data.Speed)
+	was = data.Speed
+	r = call("Mill.Play", Rules.pack(6000, {})) check("та же посылка второй раз ничего не даёт", r.ok and r.data.gain == 0 and data.Speed == was, r.code)
+	r = call("Mill.Play", Rules.pack(60000, {})) check("время вперёд часов сервера: игра окончена", r.code == "Late" and data.Speed == was and not Mill.busy(player), r.code)
+	call("Mill.Start") clock += 3
+	r = call("Mill.Play", Rules.pack(2000, { { 1000, 5 } })) check("выдуманное нажатие: игра окончена", r.code == "Late" and not Mill.busy(player), r.code)
+	call("Mill.Start") clock += 3 root.Position = Vector3.new(0, 3, 0)
+	r = call("Mill.Play", Rules.pack(2000, {})) check("ушёл с дорожки: игра окончена", r.code == "Late" and not Mill.busy(player), r.code)
+	root.Position = spot call("Mill.Start") r = call("Mill.Stop") check("игра закончена кнопкой", r.ok and not Mill.busy(player), r.code)
+	r = call("Setting", "l_mill", true) check("подсказка игры запомнена", r.ok and data.Settings.l_mill == true, r.code)
+	Mill.now = os.clock
+end
 call("Run.Start")
 rate, on = speedUp(Plots.mill(4).Position + Vector3.new(0, 4.7, 0)) check("в заезде дорожка не добавляется", math.abs(rate - 4) < 0.01 and on == false, rate)
 now += 55
