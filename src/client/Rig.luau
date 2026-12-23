@@ -20,6 +20,7 @@ export type Rig = {
 	destroy: (Rig) -> (),
 	anim: any, tint: any, full: Vector3?, gait: string?, ground: any, skin: BasePart?, rest: CFrame?, -- skin: корень зверя со скелетом
 	direct: boolean?, -- модель внутри ViewportFrame: BulkMoveTo её не двигает
+	root: CFrame?, -- где стоит: чужих зверей между пересчётами костей двигают целиком
 }
 
 local Rig = {}
@@ -215,6 +216,7 @@ function Rig.shift(self: Rig, name: string, by: CFrame)
 end
 
 function Rig.place(self: Rig, root: CFrame)
+	self.root = root
 	local skin = self.skin
 	if skin then
 		local at = root * (self.rest :: CFrame)

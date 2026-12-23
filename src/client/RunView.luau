@@ -51,7 +51,7 @@ local bigger = 1 -- рост хранителя: во время события 
 local recordAt = 0
 local HERO_TEAM = "inferno_dragon:normal:16,astral_leviathan:normal:13,spirit_stag:normal:16,storm_wolf:normal:17"
 -- Дикий зверь впереди. out: секунды с тех пор, как пойман или ушёл.
-type Beastie = { rig: Rig.Rig, x: number, gap: number, ring: Frame, label: TextLabel, board: BillboardGui, out: number?, won: boolean, hop: Leap.Hop, side: number, from: { number }? }
+type Beastie = { rig: Rig.Rig, x: number, gap: number, far: number, ring: Frame, label: TextLabel, board: BillboardGui, out: number?, won: boolean, from: number?, hop: Leap.Hop, side: number }
 local wild: Beastie? = nil
 local rider: Humanoid? = nil -- кто посажен в сани
 
@@ -101,21 +101,23 @@ local function meet(s: Sim.State)
 	local pet = PetData.pets[w.pet]
 	local rarity = PetData.RARITY[pet.rarity]
 	local color = Color3.fromHex(rarity.color)
-	local rig = Party.petRig(w.pet, "normal", 7 + pet.rarity * 1.7)
+	-- За длинной упряжкой зверь бежит дальше от камеры: и он, и доска над ним крупнее, чтобы на экране не мельчали. Расстояние до упряжки растёт вместе с ним.
+	local far = math.max(1, (party.length + 50) / 130)
+	local rig = Party.petRig(w.pet, "normal", (7 + pet.rarity * 1.7) * math.min(far, 1.35))
 	local anchor = Make.anchor(CFrame.identity, rig.model)
 	anchor.Name = "Board"
-	local board = Ui.new("BillboardGui", { Size = UDim2.fromScale(20, 6), StudsOffsetWorldSpace = Vector3.new(0, 5, 0), AlwaysOnTop = true, LightInfluence = 0 }, anchor)
+	local board = Ui.new("BillboardGui", { Size = UDim2.fromScale(20 * far, 6 * far), StudsOffsetWorldSpace = Vector3.new(0, 5, 0), AlwaysOnTop = true, LightInfluence = 0 }, anchor)
 	local label = Ui.text(board, L.name(pet), UDim2.new(), UDim2.fromScale(1, 0.55), 30, { over = true })
 	label.TextScaled = true
 	local back, fill = Ui.bar(board, UDim2.fromScale(0.5, 0.64), UDim2.fromScale(0.7, 0.14), color, Vector2.new(0.5, 0))
 	back.BackgroundColor3 = Ui.INK
-	wild = { rig = rig, x = 0, gap = w.gap, ring = fill, label = label, board = board, out = nil, won = false, hop = Leap.new(), side = 0 }
+	wild = { rig = rig, x = 0, gap = w.gap * far, far = far, ring = fill, label = label, board = board, out = nil, won = false, hop = Leap.new(), side = 0 }
 	Hud.pop(L.t("wild_near"))
 	Sound.play("wild")
 end
 
--- Приручённый: присел, прыгнул к упряжке, сел рядом с ней и бежит вместе. Секунды: толчок, полёт, весь путь до коллекции.
-local PUSH, FLY, HOME = 0.2, 0.7, 1.75
+-- Приручённый прыгает к саням. Секунды: толчок, полёт.
+local PUSH, FLY = 0.2, 0.9
 local function updateWild(dt: number, s: Sim.State)
 	local v = wild
 	if not v then
@@ -123,38 +125,31 @@ local function updateWild(dt: number, s: Sim.State)
 	end
 	local w = s.wild
 	local mood: Animator.Mood = "run"
-	local tau: number? = nil -- фаза прыжка к упряжке
+	local tau: number? = nil -- фаза прыжка к саням
+	local lift = 0
 	if w then
-		v.x, v.gap = w.x, w.gap
+		v.x, v.gap = w.x, w.gap * v.far
 		v.ring.Size = UDim2.fromScale(w.meter, 1)
 		mood = if w.meter > 0.5 then "panic" else "run"
 	else
 		local out = (v.out or 0) + dt
 		v.out = out
 		if v.won then
-			local from = v.from or { v.gap, v.x, if v.x < s.x then -1 else 1 }
-			v.from = from
-			local air = math.clamp((out - PUSH) / FLY, 0, 1)
-			local half = v.rig.size.X / 2
-			local spot = s.x + from[3] * (half + 13)
-			if math.abs(spot) > Balance.TRACK_HALF - half then
-				spot = s.x - from[3] * (half + 13)
-			end
-			v.gap = from[1] + (-party.length * 0.45 - from[1]) * air
-			v.x = from[2] + (spot - from[2]) * air
-			if out < PUSH then
-				tau = out / PUSH - 1
-			elseif out < PUSH + FLY + Leap.LAND then
-				tau = if air < 1 then air else 1 + (out - PUSH - FLY) / Leap.LAND
-			else
-				mood = "joy"
+			-- Пойман: присел и прыжком через всю упряжку к саням. Сначала вверх, потом назад, иначе пролетел бы сквозь передних.
+			local u = math.clamp((out - PUSH) / FLY, 0, 1)
+			v.from = v.from or v.gap
+			v.gap = v.from - (party.length + v.from) * u * u * (3 - 2 * u)
+			lift = 4 * u * (1 - u) * (14 + tall * 1.3)
+			tau = if out < PUSH then out / PUSH - 1 else u
+			if u > 0 then
+				v.x += (s.x - v.x) * (1 - math.exp(-dt * 5))
 			end
 		else
 			v.gap += 190 * dt
 			v.x += math.sign(v.x + 0.01) * 30 * dt
 		end
 		v.board.Enabled = false
-		if out > (if v.won then HOME else 1.1) then
+		if out > (if v.won then PUSH + FLY else 1.1) then -- сел в сани: стоять на них нельзя, он закрыл бы дорогу
 			if v.won then
 				Fx.burst(v.rig:node("Body"), 30, { color = Color3.fromHex("B8FF3D"), color2 = Color3.fromHex("FFE04A"), size = 3, life = 0.7, speed = 40 })
 			end
@@ -162,7 +157,6 @@ local function updateWild(dt: number, s: Sim.State)
 			return
 		end
 	end
-	local lift = if tau and tau > 0 and tau < 1 then 4 * 13 * tau * (1 - tau) else 0
 	local ahead = s.d + party.length + v.gap
 	local body = Leap.body(v.rig)
 	v.side += (Leap.aside(v.hop, s, ahead, v.x, body) - v.x - v.side) * (1 - math.exp(-dt * 16))
@@ -190,7 +184,7 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	(party :: any).loud = true
 	tall = 0
 	for _, p in party.pets do
-		tall = math.max(tall, math.clamp((p.rig.height - 9) * 1.1, 0, 12))
+		tall = math.max(tall, math.clamp((p.rig.height - 9) * 2.2, 0, 16))
 	end
 	local event = not intro and ((Workspace:GetAttribute("YetiEvent") :: number?) or 0) > Workspace:GetServerTimeNow()
 	bigger = if event then 1.25 else 1
@@ -438,7 +432,7 @@ local function swing(u: number, x: number, behind: Spot, ahead: Spot): (Spot, Sp
 	local a = 0.92 + (math.pi - 0.92) * e
 	local r = 37 + (-behind.d - 37) * e
 	local pos = { d = math.cos(a) * r, x = (behind.x + swingSide * math.sin(a) * r) * e + (x * 0.4 + swingSide * math.sin(a) * r) * (1 - e), y = 5 + (behind.y - 5) * e }
-	local look = { d = -34 + (ahead.d + 34) * e, x = ahead.x * e + x * 0.6 * (1 - e), y = 13 + (ahead.y - 13) * e }
+	local look = { d = -34 + (ahead.d + 34) * e, x = ahead.x * e + x * 0.6 * (1 - e), y = 13 + Guard.up * 0.35 + (ahead.y - 13) * e }
 	return pos, look
 end
 

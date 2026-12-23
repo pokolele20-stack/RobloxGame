@@ -6,7 +6,7 @@
 local Jump = {}
 
 type Key = { t: number, pitch: number, hinge: number, lift: number, chest: number, neck: number, head: number, tail: number, beat: number, F: { number }, H: { number }, arms: number }
-type Leg = { name: string, front: boolean, side: number }
+type Leg = { name: string, front: boolean, side: number, stilt: number? }
 
 local function key(t: number, pitch: number, hinge: number, lift: number, chest: number, neck: number, head: number, tail: number, beat: number, F: { number }, H: { number }, arms: number?): Key
 	return { t = t, pitch = pitch, hinge = hinge, lift = lift, chest = chest, neck = neck, head = head, tail = tail, beat = beat, F = F, H = H, arms = arms or 0 }
@@ -70,8 +70,8 @@ local SOAR: { Key } = {
 	key(-0.45, -0.16, 0, 0, -0.1, 0.1, 0.1, -0.35, 0.8, { 0.3, 0.1, -0.7, 0 }, { 0.3, 0.1, -0.7, 0 }, 0.6),
 	key(-0.12, 0.34, -1, 0.05, 0.1, 0.1, 0, 0.35, -0.1, { 0.45, -0.4, -0.6, 0 }, { 0.1, 0.5, -0.9, 0 }, -0.3),
 	key(0.08, 0.6, -1, 0.1, 0.12, -0.05, -0.1, 0.25, -0.9, { 0.4, -0.8, -0.2, 0 }, { 0.1, 0.9, -1.2, 0 }, -1),
-	key(0.34, 0.3, 0, 0.1, 0.06, -0.1, -0.05, 0, -0.1, { 0.4, -0.9, 0.1, 0 }, { 0.2, 1, -1.4, 0 }, -0.9),
-	key(0.62, -0.18, 0, 0.1, -0.06, -0.05, 0.05, -0.15, 0.2, { 0.3, -0.5, 0, 0 }, { 0.35, 0.8, -1.3, 0 }, -0.5),
+	key(0.34, 0.3, 0, 0.1, 0.06, -0.1, -0.05, 0, -0.1, { 0.4, -0.9, 0.1, 0 }, { 0.2, 1, -1.4, 0 }, -1),
+	key(0.62, -0.18, 0, 0.1, -0.06, -0.05, 0.05, -0.15, 0.2, { 0.3, -0.5, 0, 0 }, { 0.35, 0.8, -1.3, 0 }, -0.8),
 	key(0.88, -0.5, 0.6, 0.08, -0.1, 0.15, 0.15, -0.3, 0.8, { 0.15, -0.7, 0.2, 0 }, { 0.4, 0.4, -1, 0 }, 0.5),
 	key(1.08, -0.28, 0.8, 0.03, -0.06, 0.25, 0.15, -0.1, 0.1, { 0.1, -0.5, 0.1, 0 }, { 0.4, 0.1, -0.7, 0 }, 0.8),
 	key(1.4, 0.16, 0, -0.02, 0, 0.1, 0.05, 0.25, -0.6, { 0.35, 0.1, -0.7, 0 }, { 0.3, 0.2, -0.7, 0 }, 0.2),
@@ -127,6 +127,7 @@ function Jump.pose(body: string, vault: boolean, tau: number, legs: { Leg }): { 
 			return k[name]
 		end)
 	end
+	local deep = 0
 	for _, l in legs do
 		-- Ведущая лапа чуть раньше своей пары.
 		local t = tau + l.side * (if l.front then 0.05 else 0.025)
@@ -136,7 +137,13 @@ function Jump.pose(body: string, vault: boolean, tau: number, legs: { Leg }): { 
 			end)
 			out[l.name .. i] = if i == 1 then math.max(0, v) elseif i == 4 then math.clamp(v, 0, 1) else v
 		end
+		-- Голенастые (секретарь, китоглав): прямая цевка держит корпус высоко, перед толчком она ложится назад, и птица садится глубже.
+		if body == "hop" and tau < 0 and l.stilt and out.lift < 0 then
+			out[l.name .. 3] -= 1.6 * l.stilt * out.lift * out[l.name .. 4]
+			deep = math.max(deep, l.stilt)
+		end
 	end
+	out.lift *= 1 + 0.4 * deep
 	local w = math.min(math.clamp((tau + 1) / 0.4, 0, 1), math.clamp((2 - tau) / 0.35, 0, 1))
 	out.w = w * w * (3 - 2 * w)
 	return out

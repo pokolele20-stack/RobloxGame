@@ -174,6 +174,7 @@ data.Pets[pup] = nil
 do
 	local far, last = Balance.maxDistance(Balance.runStats(0, {}, Balance.sleds.sled_start), 900, 0)
 	check("стоя в лагере, далеко не уехать", far < 4000 and last < 120, far)
+	workspace:SetAttribute("TrackSeed", 5) -- трасса от часов иногда такая, что бот зверя не догоняет: здесь нужна одна и та же
 	local wild = Track.wild(workspace:GetAttribute("TrackSeed"))
 	local wasSpeed = data.Speed
 	data.Speed = 20000
@@ -193,7 +194,7 @@ do
 
 	s, out, last = ride(begin(), { secs = 60 })
 	check("дикий зверь приручён", table.find(s.got, 1) ~= nil)
-	r = finish(last) check("дикий зверь пойман один раз", r.ok and #r.data.wild == #s.got and r.data.wild[1].s == wild[1].pet, r.ok and #r.data.wild or r.code)
+	r = finish(last) check("дикий зверь пойман один раз", r.ok and #r.data.wild == #s.got and r.data.wild[1] ~= nil and r.data.wild[1].s == wild[1].pet, r.ok and #r.data.wild or r.code)
 	s, out, last = ride(begin(), { secs = 60 })
 	r = finish(last) check("второй раз на той же трассе нельзя", r.ok and not table.find(s.got, 1) and #r.data.wild == #s.got, r.code)
 
