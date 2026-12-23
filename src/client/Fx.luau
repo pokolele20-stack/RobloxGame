@@ -120,7 +120,7 @@ function Fx.tier(rig: Rig.Rig, id: string)
 	end
 	local h = rig.height
 	local foot = Instance.new("Attachment")
-	foot.Position = (rig.rest or body.CFrame):PointToObjectSpace(Vector3.new(0, 0.25, 0))
+	foot.Position = body.CFrame:PointToObjectSpace((rig.root or CFrame.identity) * Vector3.new(0, 0.25, 0)) -- новый зверь стоит лапами в начале координат
 	foot.Parent = body
 	for _, row in TIER[id] do
 		local d = table.clone(row)
