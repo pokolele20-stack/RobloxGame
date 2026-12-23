@@ -272,7 +272,7 @@ E.phoenix = { time = 5, hero = { turn = 0.36, high = 0.16, look = 0.37, see = 1.
 end }
 
 -- Король йети. Кулаки раньше морды: выбивает яйцо изнутри, обрушивается на лёд, снег накрывает его горой. Гора поднимает глаза, бьёт в землю ещё дважды и встаёт во весь рост.
-E.yeti_king = { time = 5, hero = { turn = 0.4, high = 0.2, look = 0.36, see = 1.4 }, shots = {
+E.yeti_king = { time = 5, hero = { turn = 0.4, high = 0.18, look = 0.34, see = 1.5 }, shots = {
 	-- Кулаки летят в объектив.
 	{ t = 0, turn = 0.12, high = 0.06, look = 0.42, see = 1.3, on = 0 },
 	{ t = 0.22, turn = 0.07, high = 0.05, look = 0.52, see = 1.42, on = 0 },
@@ -420,10 +420,9 @@ E.celestial_qilin = { time = 4.95, hero = { turn = 0.44, high = 0.14, look = 0.3
 		{ 1.4, tops[2].X, tops[2].Z, y = tops[2].Y, yaw = 4.9 },
 		{ lands[3], tops[3].X, tops[3].Z, y = tops[3].Y, how = "leap", high = h * 0.13, yaw = 5.9, sink = 0.16, set = 0.18 },
 		{ 2.02, tops[3].X, tops[3].Z, y = tops[3].Y, yaw = 6.7 },
-		{ 2.44, h * 0.14, h * 0.02, how = "leap", high = h * 0.09, yaw = 7.1, sink = 0.14, set = 0.28 },
-		{ 2.66, h * 0.14, h * 0.02, yaw = 7.0 },
-		{ 3.35, 0, 0, yaw = 6.6 },
-		{ 7, 0, 0, yaw = 6.5 },
+		-- Встаёт сразу на место поклона: дальше копыта не двигаются.
+		{ 2.44, 0, 0, how = "leap", high = h * 0.09, yaw = 6.62, sink = 0.14, set = 0.28 },
+		{ 7, 0, 0, yaw = 6.62 },
 	}, 0, 0.5)
 	e:pose(lanes({
 		tail = { { 0, 0 }, { 2.4, 0.1 }, { 3.3, 0.1 }, { 3.9, -0.1 }, { 4.6, 0.3 }, { 5.6, 0.05 } },
@@ -491,7 +490,7 @@ E.celestial_qilin = { time = 4.95, hero = { turn = 0.44, high = 0.14, look = 0.3
 end }
 
 -- Тараск. Вес пустоты: гора шипов поднимается на шести лапах, и всё вокруг теряет вес. Идёт в темноте, бьёт лапами, и камни падают разом.
-E.void_tarasque = { time = 5.1, hero = { turn = 0.46, high = 0.13, look = 0.37, see = 1.4 }, shots = {
+E.void_tarasque = { time = 5.1, hero = { turn = 0.46, high = 0.13, look = 0.33, see = 1.46 }, shots = {
 	{ t = 0, turn = 0.45, high = 0.08, look = 0.26, see = 1.05, on = 0.3 },
 	{ t = 1.15, turn = 0.25, high = 0.05, look = 0.3, see = 1.02, on = 0.6 },
 	-- Глаза открываются в темноте.
