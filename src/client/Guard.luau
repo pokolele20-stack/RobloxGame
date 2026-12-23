@@ -9,6 +9,7 @@ local Zones = require(Shared:WaitForChild("Zones"))
 local Rig = require(script.Parent.Rig)
 local Animator = require(script.Parent.Animator)
 local TrackView = require(script.Parent.TrackView)
+local Alive = require(script.Parent.Alive)
 local Path = require(script.Parent.Path)
 local Leap = require(Shared:WaitForChild("Leap"))
 local Fx = require(script.Parent.Fx)
@@ -26,7 +27,6 @@ local Guard = {
 	calm = false, -- идёт урок: хранитель держится дальше и не закрывает дорогу
 	STRIKE = 0.95, -- через сколько после броска лапа падает на сани
 }
-local zone = 0
 local mood: Animator.Mood = "run"
 local roar = 0 -- сколько ещё рычать
 local enter = math.huge -- время с начала выхода
@@ -48,22 +48,16 @@ local ENTER: { [string]: { back: number, y: number, arc: number } } = {
 	void_tarasque = { back = 4, y = 150, arc = 0 }, -- падает с неба
 }
 
-local function color(): Color3
-	return Zones.list[math.max(1, zone)].edge
-end
-
 function Guard.clear()
 	if Guard.rig then
 		Guard.rig:destroy()
 		Guard.rig = nil
 	end
-	zone = 0
 end
 
 -- Новый хранитель начинает выход. big: рост во время события йети.
 function Guard.spawn(index: number, big: number)
 	Guard.clear()
-	zone = index
 	local z = Zones.list[index]
 	local rig = Rig.new(z.guard, Rig.heightFor(z.guard, z.guardSize * big), nil, if big > 1 then "gold" else "normal", z.guard)
 	rig.anim.onStep = function(at: Vector3, heavy: number)
@@ -96,16 +90,14 @@ local function trample(s: Sim.State, a: number, b: number, forward: Vector3)
 	for index = math.max(0, math.floor(a / Track.CHUNK)), math.floor(math.max(0, b) / Track.CHUNK) do
 		for _, item in Sim.chunk(s, index) do
 			if item.d > a and item.d <= b and (item.kind == "block" or item.kind == "drop") and math.abs(item.x - Guard.x) < math.min(Guard.half, 20) then
-				local at = TrackView.take(item.id)
-				if at then
-					Fx.smash(at, Zones.list[item.zone].edge, forward * s.v * 0.6)
+				if TrackView.smash(item.id, forward * s.v * 0.6) then
 					Sound.play("smash", 0.7, 0.6)
 				end
 			end
 		end
 	end
-	for i, at in TrackView.sweep(a, b, Guard.x, Guard.half * 0.7) do
-		Fx.smash(at * CFrame.new(0, 4, 0), Zones.list[Zones.indexAt(b)].edge, forward * s.v * 0.5)
+	for i, at in TrackView.sweep(a, b, Guard.x, Guard.half * 0.7, forward * s.v) do
+		Fx.smash(at * CFrame.new(0, 4, 0), forward * s.v * 0.5)
 		if i == 1 then
 			Sound.play("smash", 0.4, 0.8)
 		end
@@ -113,7 +105,7 @@ local function trample(s: Sim.State, a: number, b: number, forward: Vector3)
 end
 
 local function impact(at: CFrame, power: number)
-	Fx.smash(at, color(), Vector3.zero)
+	Fx.smash(at, Vector3.zero)
 	Fx.burst(at, 34, { color = Color3.new(1, 1, 1), size = 9, life = 0.9, speed = 46, smoke = true })
 	Fx.shake(power)
 end
@@ -146,6 +138,7 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean)
 		trample(s, cleared, d + 8, Path.frame(d).LookVector)
 	end
 	cleared = math.max(cleared, d + 8)
+	Alive.push(d + 14, Guard.x, 58, 1.7) -- деревья отшатываются от него
 
 	local up = Leap.at(hop, s, d, Guard.x)
 	Leap.pose(rig.anim, hop, up)

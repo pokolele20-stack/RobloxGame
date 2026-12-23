@@ -3,10 +3,11 @@
 local Debris = game:GetService("Debris")
 local Make = require(script.Parent.Make)
 local Rig = require(script.Parent.Rig)
+local Alive = require(script.Parent.Alive)
 
 local Fx = {}
+Alive.fx = Fx
 local shake = 0
-local shards: { { part: BasePart, v: Vector3, spin: Vector3, die: number } } = {}
 
 function Fx.shake(power: number)
 	shake = math.max(shake, power)
@@ -36,35 +37,18 @@ function Fx.coin(at: CFrame)
 	Fx.burst(at, 7, { color = Color3.fromHex("FFD93D"), color2 = Color3.fromHex("FFFFFF"), size = 1.5, life = 0.45, speed = 16 })
 end
 
--- Разлёт кусков препятствия.
-function Fx.smash(at: CFrame, color: Color3, forward: Vector3)
-	for i = 1, 14 do
-		-- Осколки: клинья разной формы, мелких больше, чем крупных.
-		local s = 0.7 + 1.9 * math.random() ^ 2
-		local turn = CFrame.Angles(math.random() * 6.28, math.random() * 6.28, 0)
-		local part = Make.wedge(Vector3.new(s * (0.4 + math.random() * 0.5), s * (0.9 + math.random() * 0.8), s * (0.6 + math.random() * 0.7)), at * CFrame.new((math.random() - 0.5) * 8, math.random() * 6, (math.random() - 0.5) * 5) * turn, color:Lerp(if i % 3 == 0 then Color3.new(0.1, 0.12, 0.2) else Color3.new(1, 1, 1), math.random() * 0.4), Rig.root)
-		part.CastShadow = false
-		table.insert(shards, {
-			part = part, die = os.clock() + 1.1,
-			v = forward * (0.3 + math.random() * 0.6) + Vector3.new((math.random() - 0.5) * 90, 30 + math.random() * 50, 0),
-			spin = Vector3.new(math.random() * 12, math.random() * 12, 0),
-		})
-	end
+-- Удар: крошка здешнего мира и облако. Целый предмет на свои куски разбирает TrackView.smash.
+function Fx.smash(at: CFrame, forward: Vector3)
+	Alive.chips(at, forward, 14)
+	Fx.puff(at)
+end
+
+function Fx.puff(at: CFrame)
 	Fx.burst(at * CFrame.new(0, 3, 0), 14, { color = Color3.new(1, 1, 1), size = 4, life = 0.6, speed = 26, smoke = true })
 end
 
 function Fx.update(dt: number)
-	local now = os.clock()
-	for i = #shards, 1, -1 do
-		local s = shards[i]
-		if now > s.die then
-			s.part:Destroy()
-			table.remove(shards, i)
-		else
-			s.v -= Vector3.new(0, 150 * dt, 0)
-			s.part.CFrame = (s.part.CFrame + s.v * dt) * CFrame.Angles(s.spin.X * dt, s.spin.Y * dt, 0)
-		end
-	end
+	Alive.update(dt)
 end
 
 local AURA = {

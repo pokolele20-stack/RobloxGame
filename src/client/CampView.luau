@@ -18,6 +18,7 @@ local Party = require(script.Parent.Party)
 local Path = require(script.Parent.Path)
 local Animator = require(script.Parent.Animator)
 local TrackView = require(script.Parent.TrackView)
+local Alive = require(script.Parent.Alive)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
 local Hud = require(script.Parent.Hud)
@@ -38,7 +39,6 @@ type Plot = {
 }
 type Station = { window: string, at: Vector3, ring: Part, inside: boolean }
 local plots: { [Player]: Plot } = {}
-local lively: { { rig: Rig.Rig, at: CFrame } } = {} -- костёр, флаги, фонари: у них качаются узлы
 local stations: { Station } = {}
 local lastX: { [Player]: number } = {}
 local yeti: Rig.Rig? = nil
@@ -60,12 +60,6 @@ local function billboard(parent: BasePart, size: UDim2, offset: Vector3): (Billb
 	return g, label
 end
 
-local function alive(id: string, at: CFrame)
-	local rig = Rig.new(id)
-	rig:place(at)
-	table.insert(lively, { rig = rig, at = at })
-end
-
 -- Невидимая преграда.
 local function solid(size: Vector3, at: CFrame, parent: Instance?): Part
 	local p = Make.part(size, at, Color3.new(1, 1, 1), parent or folder)
@@ -79,6 +73,11 @@ local function house(id: string, at: CFrame)
 	local middle, size = model:GetBoundingBox()
 	model:PivotTo(at)
 	solid(size * Vector3.new(0.8, 1, 0.8), at * middle)
+end
+
+-- Дым из трубы.
+local function smoke(at: CFrame, size: number)
+	Make.emitter(Make.anchor(at, folder), { color = c("E9EEF5"), color2 = c("C9D3E0"), size = size, life = 5, speed = 5, spread = 9, rate = 5, smoke = true, gravity = -1.2 })
 end
 
 -- Круг на снегу: зашёл в него, открылось окно.
@@ -238,9 +237,11 @@ function Camp.build()
 		end
 	end
 	for side = -1, 1, 2 do
-		house("cabin", CFrame.new(side * 92, 0, 262) * CFrame.Angles(0, side * 0.9, 0))
+		local at = CFrame.new(side * 92, 0, 262) * CFrame.Angles(0, side * 0.9, 0)
+		house("cabin", at)
+		smoke(at * CFrame.new(-6.6, 27, 3.4), 3)
 		for i = 0, 4 do
-			alive("lantern", CFrame.new(side * 27, 0, 168 - i * 76) * CFrame.Angles(0, side * math.pi / 2, 0))
+			Rig.static("lantern", nil, CFrame.new(side * 27, 0, 168 - i * 76) * CFrame.Angles(0, side * math.pi / 2, 0), nil, folder)
 		end
 		for i = 0, 6 do
 			Rig.static("fence", nil, CFrame.new(side * 106, 0, 158 - i * 44) * CFrame.Angles(0, math.pi / 2, 0), nil, folder)
@@ -248,8 +249,12 @@ function Camp.build()
 	end
 	-- Площадь.
 	house("lodge", CFrame.new(0, 0, 296))
+	smoke(CFrame.new(-9, 45, 301), 4.6)
 	house("stall", CFrame.new(-44, 0, 236) * CFrame.Angles(0, -math.pi / 2, 0))
-	house("garage", CFrame.new(44, 0, 236) * CFrame.Angles(0, math.pi / 2, 0))
+	local shed = CFrame.new(44, 0, 236) * CFrame.Angles(0, math.pi / 2, 0)
+	house("garage", shed)
+	Rig.static("sled_crystal", nil, shed * CFrame.new(0.8, 1.4, 0), nil, folder)
+	Rig.static("sign", 12, CFrame.new(27, 0, 196) * CFrame.Angles(0, 0.35, 0), nil, folder)
 	house("podium", CFrame.new(0, 0, 262))
 	for i, spot in { { 0, 6 }, { -8.6, 4.2 }, { 8.6, 3 } } do
 		local at = CFrame.new(spot[1], spot[2], 262)
@@ -257,10 +262,10 @@ function Camp.build()
 		label.TextColor3 = c(({ "FFE04A", "E6F0FF", "FFB27A" })[i])
 		podium[i] = { rig = nil, key = "", at = at, label = label }
 	end
-	alive("campfire", CFrame.new(0, 0.3, 222))
+	Rig.static("campfire", nil, CFrame.new(0, 0.3, 222), nil, folder)
 	Make.emitter(Make.anchor(CFrame.new(0, 4, 222), folder), { color = c("FFB347"), color2 = c("FF5A1F"), size = 1.4, life = 1.6, speed = 9, spread = 24, rate = 14, gravity = -4 })
 	for i = 1, 4 do
-		alive("flag", CFrame.new((if i % 2 == 0 then 1 else -1) * 30, 0, if i > 2 then 186 else -112))
+		Rig.static("flag", nil, CFrame.new((if i % 2 == 0 then 1 else -1) * 30, 0, if i > 2 then 186 else -112), nil, folder)
 	end
 	-- Доска следов у ворот.
 	local boardAt = CFrame.new(-42, 0, -146) * CFrame.Angles(0, -2.6, 0)
@@ -273,6 +278,11 @@ function Camp.build()
 	Workspace:GetAttributeChangedSignal("TrackSeed"):Connect(drawBoard)
 	-- Пещера, в которой спит король йети.
 	house("cave", YETI * CFrame.new(0, 0, 10))
+	for _, model in folder:GetDescendants() do
+		if model:IsA("Model") then
+			Alive.add(model)
+		end
+	end
 
 	station("trade", Vector3.new(-28, 0, 236), "FFD93D")
 	station("garage", Vector3.new(26, 0, 236), "FF6B7A")
@@ -745,9 +755,7 @@ function Camp.update(dt: number, inCamp: boolean)
 					end
 					n.label.Text = if ready then L.t("hatch") else L.time(n.ready - now)
 					n.label.TextColor3 = if ready then c("FFC94A") else Color3.new(1, 1, 1)
-					local wobble = if ready then math.sin(t * 18) * 0.16 * math.max(0, math.sin(t * 3 + i)) else math.sin(t * 2 + i) * 0.03
-					local hop = if ready then math.abs(math.sin(t * 3 + i)) * 0.8 else 0
-					n.rig:place(n.at * CFrame.new(0, hop, 0) * CFrame.Angles(0, 0, wobble))
+					Alive.nest(n.rig, n.at, ready, i)
 				end
 			end
 		end
@@ -781,12 +789,6 @@ function Camp.update(dt: number, inCamp: boolean)
 		end
 		train(dt, mine, root)
 		guide(mine, root, now, t)
-	end
-	for i, item in lively do
-		item.rig:set("Flame", math.sin(t * 7) * 0.08, t * 1.5, math.cos(t * 9) * 0.08)
-		item.rig:set("Flag", 0, math.sin(t * 2.6 + i) * 0.3 + math.sin(t * 7 + i) * 0.08)
-		item.rig:set("Lamp", math.sin(t * 1.9 + i) * 0.07, 0, math.sin(t * 2.3 + i * 2) * 0.09)
-		item.rig:place(item.at)
 	end
 	-- Йети спит, пока его не разбудят.
 	local event = ((Workspace:GetAttribute("YetiEvent") :: number?) or 0) > now

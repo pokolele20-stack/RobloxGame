@@ -5,6 +5,7 @@
 import sys, os, json, math, pathlib
 here = pathlib.Path(__file__).resolve().parent; root = here.parents[1]; sys.path.insert(0, str(here))
 import lib, feet, bpy, numpy as np
+from split import split
 out = root / 'out/models'; out.mkdir(parents=True, exist_ok=True)
 
 def export(m, *a, **k):
@@ -52,12 +53,12 @@ def export_kit(K):
     from mathutils.bvhtree import BVHTree
     names, view, props, keep = list(K.colors), {}, {}, []; assert len(names) <= 32, 'цветов больше 32'; rb = lambda p: [round(float(-p[0]), 3), round(float(p[2]), 3), round(float(p[1]), 3)]
     for name, f, nodes in K.list:
-        m = K.make(name, f, nodes); P = np.concatenate([t[1] for t in m.t]); lo, hi = P.min(0), P.max(0); view[name] = {}
+        m = K.make(name, f, nodes); split(m); P = np.concatenate([t[1] for t in m.t]); lo, hi = P.min(0), P.max(0); view[name] = {}
         props[name] = {'size': [round(float(v), 2) for v in (hi - lo)[[0, 2, 1]]], 'nodes': {n: rb(b[1]) for n, b in m.bones.items()}, 'tris': 0, **({'seat': rb(m.seat)} if m.seat else {})}; bvh = BVHTree.FromPolygons(P.tolist(), [(i, i + 1, i + 2) for i in range(0, len(P), 3)])
         for node in m.bones:
             q = [t for t in m.t if next(iter(t[2][0])) == node]
             if not q: continue
-            s = type(m)(name, K.colors, nodes); s.t, s._bvh, s._lo, s._hi, s._sz = q, bvh, lo[2], hi[2], np.linalg.norm(hi - lo); old = set(bpy.data.objects); rig, obs = s.objects(); props[name]['tris'] += sum(s.tris)
+            s = type(m)(name, K.colors, nodes); s.bones = m.bones; s.t, s._bvh, s._lo, s._hi, s._sz = q, bvh if node not in getattr(m, 'free', ()) else BVHTree.FromPolygons([v for t in q for v in t[1].tolist()], [(i, i + 1, i + 2) for i in range(0, 3 * len(q), 3)]), lo[2], hi[2], np.linalg.norm(hi - lo); old = set(bpy.data.objects); rig, obs = s.objects(); props[name]['tris'] += sum(s.tris)
             for o in obs:
                 slot = o.name.split('.')[0][len(name) + 1:] or 'Skin'; V = corners(o.data, 32); o.modifiers.clear(); o.parent = None; o.vertex_groups.clear(); o.data.materials.clear(); o.data.materials.append(bpy.data.materials.new('m')); o.name = o.data.name = f'{name}__{node}__{slot}'; keep.append(o)
                 a = np.array(V['p']); l, h = a.min(0), a.max(0); V['p'] = ((a - (l + h) / 2) / np.maximum(h - l, 1e-6)).round(4).ravel().tolist(); view[name][f'{node}__{slot}'] = V
