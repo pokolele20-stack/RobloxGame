@@ -218,6 +218,8 @@ local function drawSigns()
 			local ax, ay, f, ahead = to((g.Parent.CFrame * CFrame.new(s.X / 2, 0, 0)).Position) local bx, by, _, ahead2 = to((g.Parent.CFrame * CFrame.new(-s.X / 2, 0, 0)).Position)
 			local cx, cy = to((g.Parent.CFrame * CFrame.new(0, s.Y / 2, 0)).Position) local dx, dy = to((g.Parent.CFrame * CFrame.new(0, -s.Y / 2, 0)).Position)
 			if not ahead or not ahead2 or f < 3 then continue end
+			local mx, my = to(g.Parent.Position) -- щит вне кадра, видимый с ребра, растянулся бы на пол-экрана
+			if mx < -200 or mx > env.view.X + 200 or my < -200 or my > env.view.Y + 200 then continue end
 			w, h = math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2), math.sqrt((cx - dx) ^ 2 + (cy - dy) ^ 2)
 			x, y, tilt = (ax + bx) / 2 - w / 2, (ay + by) / 2 - h / 2, math.deg(math.atan2(by - ay, bx - ax))
 			k = w / (s.X * g.PixelsPerStud)
