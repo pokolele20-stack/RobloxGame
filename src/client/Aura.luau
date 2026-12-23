@@ -591,7 +591,7 @@ local function shade(a: Aura)
 				turn(a, 1, name .. n, ANG((0.1 + 0.05 * j) * sin(late * 0.8 + 1) * size, 0, (0.1 + 0.08 * j) * sin(late) * size + (0.3 * bow - 0.22 * flare) * j * 0.6))
 			end
 		end
-		local want = V3(-a.turn * 0.8, max(a.tall + 2.6, a.head + 1.2) - 0.4 * go, a.mid.Z + 0.5 * a.l + 0.8 * go)
+		local want = V3(-a.turn * 0.8, max(a.tall + 2.6, a.head + 1.2) - 1.7 * go, a.mid.Z + 0.5 * a.l + 0.8 * go)
 		x.v = (x.v or Vector3.zero) + ((want - (x.p or want)) * 40 - (x.v or Vector3.zero) * 9) * dt
 		x.p = (x.p or want) + x.v * dt
 		local at = CF(x.p + V3(0, 0.3 * sin(t * 0.9), 0)) * ANG(0, a.view + 0.35 * sin(t * 0.4), 0)
