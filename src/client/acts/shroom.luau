@@ -785,8 +785,8 @@ E.astral_leviathan = { time = 4.75, hero = { turn = 0.22, high = 0.2, look = 0.5
 	local song = e:act_("howl", 3, 1.8, 0.8)
 	local drop = 4.45
 	-- Камера смотрит почти в зенит, а нарисованное небо кончается на высоте 153: чёрная крышка под самым его краем.
-	local lid = e:box(V3(336, 1, 336), CF(0, -500, 0), c("010104"), true)
-	lid.CastShadow = false
+	local lid = e:box(V3(336, 1, 336), CF(0, 151, 0), c("010104"), true)
+	lid.Transparency = 1
 	-- Звёздная пыль: искры встают с помоста, пока он рядом, и осыпаются с последней нотой.
 	local dust = {}
 	for i = 1, 18 do
@@ -801,7 +801,6 @@ E.astral_leviathan = { time = 4.75, hero = { turn = 0.22, high = 0.2, look = 0.5
 	-- Он подходит, и свет гаснет: небо чёрное, видно только его.
 	e:cue(1.15, function()
 		e.world.want = 0.1
-		e:put(lid, CF(0, 151, 0))
 	end)
 	e:cue(1.4, function()
 		e:boom(0, "roar", 0.42)
@@ -812,7 +811,6 @@ E.astral_leviathan = { time = 4.75, hero = { turn = 0.22, high = 0.2, look = 0.5
 	end)
 	e:cue(over, function()
 		e.world.want = 0.5
-		lid:Destroy()
 	end)
 	e:cue(song - 0.05, function()
 		e:boom(1.2, "roar", 0.4)
@@ -826,6 +824,7 @@ E.astral_leviathan = { time = 4.75, hero = { turn = 0.22, high = 0.2, look = 0.5
 	end)
 	return function(t: number, dt: number): ...any
 		local at, mood, speed = play(t, dt)
+		lid.Transparency = if t < over + 0.02 then 1 - soft(t, 1.6, 2.02) else 1 -- темнеет вместе с небом, после склейки не нужна
 		for _, s in dust do
 			local i = s.i
 			local rise = soft(t, 0.1 + i * 0.04, 1.4 + i * 0.05)
