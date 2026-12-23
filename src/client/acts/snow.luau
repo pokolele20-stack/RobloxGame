@@ -108,12 +108,12 @@ E.frost_jerboa = { time = 2.8, bowl = true, hero = { turn = 0.34, high = 0.34, l
 end }
 
 -- Боднул скорлупу прямо в зрителя, встал на дыбы, ударил копытами, и из снега вырвалась скала. Одним прыжком взлетел на пятачок наверху: теперь это его гора.
-E.snow_markhor = { time = 3.35, hero = { turn = 0.22, high = 0.22, look = 0.3, see = 1.62 }, shots = {
+E.snow_markhor = { time = 3.35, hero = { turn = 0.22, high = 0.2, look = 0.36, see = 1.46 }, shots = {
 	{ t = 0, turn = 0.1, high = 0.24, look = 0.32, see = 1.05, on = 0 },
 	{ t = 0.32, turn = 0.02, high = 0.22, look = 0.34, see = 1.1, on = 0.2 },
 	{ t = 0.9, turn = -0.42, high = 0.1, look = 0.42, see = 1.4, on = 0.8 },
 	{ t = 1.45, turn = -0.5, high = 0.07, look = 0.44, see = 1.55, on = 0.6 },
-	{ t = 2.2, turn = -0.15, high = 0.09, look = 0.44, see = 1.8, on = 0.75 },
+	{ t = 2.2, turn = -0.15, high = 0.09, look = 0.46, see = 1.66, on = 0.75 },
 }, play = function(e: any): Move
 	local h = e.tall
 	local fx, fz = -h * 0.12, -h * 0.26 -- где остановился
@@ -186,13 +186,15 @@ E.snow_markhor = { time = 3.35, hero = { turn = 0.22, high = 0.22, look = 0.3, s
 	end)
 	return function(t: number, dt: number): ...any
 		local up = pop(t, hit + 0.04, hit + 0.3)
-		e:put(rock, if t < hit then AWAY else CF(rx, top - tallRock - (1 - up) * top * 1.3, rz) * A(0, 0.5, wobble(t, 2.24, 30, 9) * 0.02))
+		e:put(rock, if t < hit then AWAY else CF(rx, top + h * 0.025 - tallRock - (1 - up) * top * 1.3, rz) * A(0, 0.5, wobble(t, 2.24, 30, 9) * 0.02))
 		for _, p in teeth do
 			local k = pop(t, hit + 0.1 + p[5], hit + 0.32 + p[5])
 			e:put(p[1], if t < hit then AWAY else CF(p[2], -0.3 - (1 - k) * p[4] * 1.2, p[3]) * A(0, p[6], 0))
 		end
 		sit(e)
-		return play(t, dt)
+		local at, mood, speed = play(t, dt)
+		-- На скале борода и рога мешают ему опуститься: снимаем этот подъём, копыта стоят в снегу.
+		return at * CF(0, -(e.rig.anim.raise or 0) * soft(t, 2.2, 2.4), 0), mood, speed
 	end
 end }
 
@@ -300,11 +302,11 @@ E.frost_mammoth = { time = 4.75, hero = { turn = 0.46, high = 0.09, look = 0.36,
 	-- Труба сбоку: хобот дугой читается на небе, а не на своей же груди.
 	{ t = 2.95, turn = -1.05, high = 0.05, look = 0.44, see = 1.2, side = -0.12, cut = true },
 	{ t = 3.9, turn = -0.92, high = 0.05, look = 0.46, see = 1.34, side = -0.14 },
-	{ t = 3.94, turn = 0.2, high = 0.05, look = 0.4, see = 1.12, cut = true },
+	{ t = 3.94, turn = 0.2, high = 0.05, look = 0.45, see = 1.4, cut = true },
 }, play = function(e: any): Move
 	local h = e.tall
 	local pale = c("DDF4FF")
-	e.world.want, e.world.light = 0.42, 0.42
+	e.world.want, e.world.light = 0.45, 0.6
 	local far = -h * 0.22
 	local play = e:path({
 		{ 0, 0, 0, yaw = 0.1 },
@@ -325,8 +327,8 @@ E.frost_mammoth = { time = 4.75, hero = { turn = 0.46, high = 0.09, look = 0.36,
 		{ 2.8, { neck = -0.08, head = -0.2, jaw = -0.9 } },
 		-- Вдох и труба.
 		{ 3.12, { neck = -0.3, head = -0.12, jaw = 0.6, slide = 0.05, lift = -0.04, ears = 0.5 } },
-		{ 3.34, { neck = 0.24, head = -0.9, jaw = -2.5, chest = 0.12, slide = -0.03, lift = 0.02, ears = -1, flash = 1, tail = 0.5 } },
-		{ 3.95, { neck = 0.22, head = -0.92, jaw = -2.6, chest = 0.12, look = 0.1, ears = -0.9, flash = 1, tail = 0.4 } },
+		{ 3.34, { neck = 0.32, head = -0.55, jaw = -2.6, chest = 0.12, slide = -0.03, lift = 0.02, ears = -1, flash = 1, tail = 0.5 } },
+		{ 3.95, { neck = 0.3, head = -0.58, jaw = -2.7, chest = 0.12, look = 0.1, ears = -0.9, flash = 1, tail = 0.4 } },
 		{ 4.45, { neck = 0.03, head = -0.05, jaw = -0.5 } },
 		{ 5.2, {} },
 	})
@@ -477,9 +479,9 @@ end }
 
 -- Скорлупа разлетелась, а он спит стоя на одной ноге, только крыльями качнул. Открыл глаз, поставил вторую ногу, вытянулся и молча уставился. Наклонил голову. Клацнул клювом в лицо и распахнул крылья.
 E.moss_shoebill = { time = 3.4, hero = { turn = 0.28, high = 0.14, look = 0.36, see = 1.3 }, shots = {
-	{ t = 0, turn = 0.22, high = 0.26, look = 0.3, see = 1.15, on = 0 },
-	{ t = 0.6, turn = 0.1, high = 0.24, look = 0.3, see = 0.85, on = 0 },
-	{ t = 1.0, turn = 0.04, high = 0.26, look = 0.34, see = 0.78, on = 0 },
+	{ t = 0, turn = 0.36, high = 0.2, look = 0.4, see = 1.4, on = 0 },
+	{ t = 0.5, turn = 0.42, high = 0.16, look = 0.46, see = 1.26, on = 0 },
+	{ t = 1.0, turn = 0.34, high = 0.16, look = 0.5, see = 1.16, on = 0 },
 	{ t = 1.5, turn = 0, high = 0.4, look = 0.62, see = 1.0 },
 	{ t = 2.15, turn = 0, high = 0.56, look = 0.68, see = 0.62 },
 	{ t = 2.6, turn = 0.02, high = 0.52, look = 0.66, see = 0.66 },
@@ -487,17 +489,17 @@ E.moss_shoebill = { time = 3.4, hero = { turn = 0.28, high = 0.14, look = 0.36, 
 }, play = function(e: any): Move
 	local h = e.tall
 	local play = e:path({ { 0, 0, 0, yaw = 0 }, { 9, 0, 0, yaw = 0 } }, 0, 0.3)
-	local up = { 0.62, -0.12, -0.9 } -- поджатая нога
-	local nap = { neck = -0.42, head = -0.3, beat = -0.15, chest = -0.05, shut = 1, FL = up }
+	local up = { 0.62, 0.1, -0.9 } -- поджатая нога
+	local nap = { neck = -0.42, head = -0.3, beat = -0.15, chest = -0.05, shut = 1, BL = up }
 	local keys: { any } = {
-		{ 0, { neck = -0.4, head = -0.3, beat = 0.5, spread = 1, shut = 1, FL = up } },
-		{ 0.16, { neck = -0.36, head = -0.3, beat = 0.85, spread = 1, roll = 0.1, shift = -0.03, shut = 1, FL = up } },
-		{ 0.34, { neck = -0.4, head = -0.3, beat = 0.1, spread = 0.6, roll = -0.07, shift = 0.03, shut = 1, FL = up } },
-		{ 0.5, { neck = -0.42, head = -0.3, beat = 0.15, roll = 0.03, shut = 1, FL = up } },
+		{ 0, { neck = -0.4, head = -0.3, beat = 0.5, spread = 1, shut = 1, BL = up } },
+		{ 0.16, { neck = -0.36, head = -0.3, beat = 0.85, spread = 1, roll = 0.1, shift = -0.03, shut = 1, BL = up } },
+		{ 0.34, { neck = -0.4, head = -0.3, beat = 0.1, spread = 0.6, roll = -0.07, shift = 0.03, shut = 1, BL = up } },
+		{ 0.5, { neck = -0.42, head = -0.3, beat = 0.15, roll = 0.03, shut = 1, BL = up } },
 		{ 0.62, nap },
 		{ 0.76, nap },
-		{ 0.77, { neck = -0.42, head = -0.3, beat = -0.15, chest = -0.05, FL = up } }, -- глаз открылся, больше не движется ничего
-		{ 0.98, { neck = -0.42, head = -0.26, beat = -0.15, chest = -0.05, FL = up } },
+		{ 0.77, { neck = -0.42, head = -0.3, beat = -0.15, chest = -0.05, BL = up } }, -- глаз открылся, больше не движется ничего
+		{ 0.98, { neck = -0.42, head = -0.26, beat = -0.15, chest = -0.05, BL = up } },
 		{ 1.12, { neck = -0.1, head = -0.1, lift = -0.02 } },
 		{ 1.36, { neck = 0.32, head = -0.05, lift = 0.012 } },
 		{ 1.6, { neck = 0.06 } },
@@ -582,7 +584,7 @@ E.grove_tortoise = { time = 3.95, hero = { turn = 0.42, high = 0.16, look = 0.34
 		{ 2.46, { neck = -0.06 } },
 		{ 3.2, {} },
 	})
-	lid(e, -1)
+	lid(e, 1)
 	local hit = e:act_("stomp", 2.5, 0.95, 1, -1)
 	local crown = V3(0, h * 0.86, h * 0.08)
 	e:cue(0.62, function()
@@ -626,25 +628,26 @@ E.grove_tortoise = { time = 3.95, hero = { turn = 0.42, high = 0.16, look = 0.34
 end }
 
 -- Из яйца проросло дерево: ветви тянутся вверх, на них листья. Под деревом открылись глаза. Это рога. Он кланяется, и от взмаха рогов приходит утро.
-E.spirit_stag = { time = 4.95, bowl = true, hero = { turn = 0.44, high = 0.12, look = 0.38, see = 1.36 }, shots = {
+E.spirit_stag = { time = 4.95, bowl = true, hero = { turn = 0.44, high = 0.12, look = 0.41, see = 1.4 }, shots = {
 	{ t = 0, turn = 0.25, high = 0.2, look = 0.19, see = 0.42, on = 0 },
-	{ t = 1.1, turn = 0.1, high = 0.19, look = 0.21, see = 0.36, on = 0 },
-	{ t = 1.55, turn = 0.04, high = 0.2, look = 0.22, see = 0.33, on = 0 },
-	{ t = 2.15, turn = 0.1, high = 0.08, look = 0.46, see = 1.25, on = 0.5 },
+	{ t = 1.0, turn = 0.1, high = 0.19, look = 0.22, see = 0.38, on = 0 },
+	{ t = 1.4, turn = 0.02, high = 0.2, look = 0.21, see = 0.25, on = 0 },
+	{ t = 1.62, turn = 0, high = 0.2, look = 0.21, see = 0.24, on = 0 },
+	{ t = 2.15, turn = 0.1, high = 0.08, look = 0.48, see = 1.32, on = 0.5 },
 	{ t = 2.9, turn = 0.3, high = 0.07, look = 0.42, see = 1.24 },
 	{ t = 3.6, turn = 0.2, high = 0.09, look = 0.34, see = 1.02 },
-	{ t = 4.3, turn = 0.34, high = 0.08, look = 0.4, see = 1.26 },
+	{ t = 4.3, turn = 0.34, high = 0.08, look = 0.45, see = 1.36 },
 }, play = function(e: any): Move
 	local h = e.tall
-	e.world.want, e.world.light = 0.3, 0.3
+	e.world.want, e.world.light = 0.42, 0.42
 	local cub = e.cub
 	e:scale(cub * 0.4) -- рога шире чаши: внутри он совсем маленький и растёт уже над краем
 	local fz = -h * 0.3
 	local play = e:path({
 		{ 0, 0, 0, y = 1.2, yaw = -0.1 },
 		{ 0.5, 0, 0, y = 2.0, yaw = -0.05 },
-		{ 1.2, 0, 0, y = 1.5, yaw = 0 },
-		{ 1.75, 0, 0, y = 1.7, yaw = 0.05 },
+		{ 1.2, 0, 0, y = 1.5, yaw = 0.35 }, -- глаза у него по бокам: смотрит вполоборота
+		{ 1.75, 0, 0, y = 1.7, yaw = 0.3 },
 		{ 2.25, 0, -h * 0.1, how = "leap", high = h * 0.12, yaw = 0.1, sink = 0.28, set = 0.5 },
 		{ 2.5, 0, -h * 0.1, yaw = 0.15 },
 		{ 3.15, 0, fz, yaw = 0.25 },
@@ -654,7 +657,8 @@ E.spirit_stag = { time = 4.95, bowl = true, hero = { turn = 0.44, high = 0.12, l
 		{ 0, { neck = -0.3, head = -0.3, shut = 1 } },
 		{ 1.1, { neck = -0.25, head = -0.3, shut = 1 } },
 		{ 1.3, { neck = -0.05, head = 0, shut = 1 } },
-		{ 1.34, { neck = -0.05 } },
+		{ 1.34, { neck = -0.05, flash = 1 } },
+		{ 1.6, { neck = -0.02, look = 0.15 } },
 		{ 1.7, {} },
 		{ 3.95, {} },
 		{ 4.2, { neck = 0.22, head = 0.22, chest = 0.06, spread = 1, flash = 1 } }, -- взмах рогами
@@ -694,12 +698,15 @@ E.spirit_stag = { time = 4.95, bowl = true, hero = { turn = 0.44, high = 0.12, l
 		flurry(e, top, "glow", 26, 1.4, 26, c("FFF7B0"), c("B8FF9A"))
 	end)
 	-- Светлячки: вылетели из яйца, кружат вокруг, на взмахе садятся в рога и там остаются.
+	-- Лунный свет спереди: тёмная шерсть не сливается с ночным лесом.
+	local moon = e:glow(V3(-h * 0.7, h * 0.75, -h * 1.1), c("D6FFE4"), h * 2.2, 0)
 	local flies = {}
 	for i = 1, 9 do
-		flies[i] = e:orb("glow", if i % 3 == 0 then c("B8FF9A") else c("FFF0A0"), h * 0.05)
+		flies[i] = e:orb("glow", if i % 3 == 0 then c("B8FF9A") else c("FFF0A0"), h * 0.065)
 	end
 	return function(t: number, dt: number): ...any
 		local at, mood, speed = play(t, dt)
+		moon.Brightness = 1.3 * soft(t, 1.9, 2.4) * (1 - soft(t, wake, wake + 0.8))
 		local wide, sit = soft(t, 1.7, 2.5), soft(t, wake - 0.35, wake + 0.25)
 		for i, p in flies do
 			local a = t * (0.9 + i % 3 * 0.25) + i * 0.7 * TAU / 2.3
