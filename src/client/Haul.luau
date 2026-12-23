@@ -14,11 +14,12 @@ export type State = {
 	pound: number?, -- удар о землю, доля от 0 до 1
 	shove: boolean?, -- толкает груз руками на бегу
 	crawl: number?, -- фаза шага многоногих
+	hold: number, -- насколько поза сдвинута, чтобы стоящая лапа доставала до земли
 	onStep: ((string, number) -> ())?,
 }
 type Key = { number }
 
-local clamp, sin, pi, max, min, abs = math.clamp, math.sin, math.pi, math.max, math.min, math.abs
+local clamp, sin, cos, pi, max, min, abs, exp = math.clamp, math.sin, math.cos, math.pi, math.max, math.min, math.abs, math.exp
 
 local function ease(u: number): number
 	u = clamp(u, 0, 1)
@@ -68,7 +69,7 @@ local function curve(keys: { Key }, t: number, i: number): number
 end
 
 function Haul.new(s: number): State
-	return { s = s, v = 0, work = 0, pulls = {}, feet = {}, list = {} }
+	return { s = s, v = 0, work = 0, hold = 0, pulls = {}, feet = {}, list = {} }
 end
 
 function Haul.pull(h: State, k: number)
@@ -152,16 +153,19 @@ function Haul.pose(h: State, dt: number, o: any, foot: { [string]: { number } },
 		legs = own
 	end
 	local down, front, back, hips = 0, Vector3.zero, Vector3.zero, 0
-	local bow = 1e9 -- на сколько могут просесть передние
+	local bow, squat = 1e9, 1e9 -- на сколько могут просесть передние и задние
+	local stand = 0 -- высота таза над щиколоткой
 	for _, l in legs do
 		if l.down then
 			down += 1
+			local fold = min(0.33 * (l.h.Y - l.a.Y), 0.4 * (l.h.Y - l.a.Y - abs(l.l1 - l.l2)))
 			if l.front then
 				front += Vector3.new(0, l.h.Y, l.h.Z)
-				bow = min(bow, 0.33 * (l.h.Y - l.a.Y), 0.4 * (l.h.Y - l.a.Y - abs(l.l1 - l.l2)))
+				bow = min(bow, fold)
 			else
 				back += Vector3.new(0, l.h.Y, l.h.Z)
 				hips += 1
+				squat, stand = min(squat, fold), l.h.Y - l.a.Y
 			end
 		end
 	end
@@ -203,14 +207,16 @@ function Haul.pose(h: State, dt: number, o: any, foot: { [string]: { number } },
 	end
 	if two then -- двуногий толкает вытянутыми ногами: таз впереди стоп, присед мелкий
 		sum[2] *= if h.pound then 1 else 0.5
-		sum[3] *= 1.5
+		sum[3] *= 1.5 * min(1, 3 * stand / tall) -- у приземистого колено перекидывалось бы через стопу
 	end
 	o.lift += (sum[2] - (if two then 0.05 else 0.12) * w) * len
 	o.slide += sum[3] - 0.03 * w
 	o.pitch += (sum[4] + lean * w) * bend
 	o.chest += sum[5]
-	o.neck += sum[6] - (if two then 0 else 0.16) * w
-	o.head += sum[7] + 0.1 * w
+	-- Рык в упряжи идёт вперёд: в небо морда пряталась бы за гривой от низкой камеры.
+	local cry = (o.flash or 0) * w
+	o.neck += sum[6] - (if two then 0 else 0.16) * w - 0.3 * cry
+	o.head += sum[7] + 0.1 * w - 0.4 * cry
 	o.tail += (sum[8] + 0.12 * w) * (if swim then 1.5 else 1)
 	o.jaw += sum[9] - 0.12 * w
 	o.ears -= 0.4 * w + 0.35 * max(0, -sum[9])
@@ -290,6 +296,41 @@ function Haul.pose(h: State, dt: number, o: any, foot: { [string]: { number } },
 		o.pitch *= k
 	elseif two and hips > 0 then
 		hinge = back / hips
+		o.lift = max(o.lift, -max(0, squat) / tall)
+	end
+	-- Стоящая лапа не отрывается и не едет за телом: у четвероногого таз не выше, чем достают задние ноги,
+	-- двуногий бросает тело вперёд и назад, только пока хватает ноги.
+	if (four or two) and fore == 0 then
+		local pitch: number, near: number, far: number = o.pitch, -1e9, 1e9
+		for _, l in legs do
+			local f = h.feet[l.name]
+			if f and not l.front then
+				local long = ((if two then 0.985 else 0.998) * (l.l1 + l.l2)) ^ 2
+				local ankle = (if l.bones[3] ~= "" then l.a.Y * cos(f.roll) - l.toe * sin(f.roll) else l.a.Y) + f.up * l.len
+				local tail = l.a.Z + f.rel * l.len - l.h.Z -- насколько стопа позади таза
+				local high = l.h.Y + o.lift * tall + (rig.anim.raise or 0) - ankle
+				if two then
+					local span = max(0, long - high * high) ^ 0.5
+					near, far = max(near, tail - span), min(far, tail + span)
+				elseif l.h.Z > hinge.Z then
+					local behind = tail - o.slide * tall
+					pitch = max(pitch, (high - max(0, long - behind * behind) ^ 0.5) / (l.h.Z - hinge.Z))
+				end
+			end
+		end
+		-- Поправка входит за пару кадров, а отпускает медленнее: лапа поднялась, а таз не подпрыгнул.
+		local want = 0
+		if two then
+			want = clamp(o.slide * tall, min(near :: number, far :: number), max(near :: number, far :: number)) / tall - o.slide
+		else
+			want = max(0, min(0, pitch) - o.pitch)
+		end
+		h.hold += (want - h.hold) * (1 - exp(-dt * (if abs(want) > abs(h.hold) then 40 else 9)))
+		if two then
+			o.slide += h.hold
+		else
+			o.pitch += h.hold
+		end
 	end
 	return hinge, sum[10]
 end

@@ -85,6 +85,7 @@ function H.begin(info: any): any
 	-- Сверху только тихая полоса времени: там голова зверя.
 	local back, fill = Ui.bar(e.safe, UDim2.new(0.5, 0, 0, 8), UDim2.fromOffset(300, 6), Ui.CREAM, V2(0.5, 0))
 	back.BackgroundColor3, back.BackgroundTransparency = Ui.INK, 0.55
+	Ui.new("UIStroke", { Thickness = 2, Color = Ui.INK, Transparency = 0.35 }, back) -- на розовом и снежном небе светлая полоса терялась
 	fill.AnchorPoint, fill.Position = V2(0.5, 0), UDim2.fromScale(0.5, 0)
 	e.time = fill
 	-- Крест стоит в полосе Roblox у правого края, где кончается вырез экрана: там его не заденут, когда бьют по табличкам.
@@ -344,14 +345,14 @@ function H.set(e: any, have: any)
 	e.goal = if e.level >= PetData.MAX_LEVEL then 1 else math.clamp((have.x - from) / (to - from), 0, 1)
 end
 
--- Число от рывка у груди зверя. У таблички крупное и золотое.
+-- Число от рывка взлетает над спиной, морду не закрывает. У таблички крупное и золотое.
 function H.gain(e: any, xp: number, mult: number, spot: Vector2)
 	e.popped = e.popped % #e.pops + 1
 	local p = e.pops[e.popped]
 	local _, _, s = view()
-	p.t, p.big, p.at = 0, mult, spot / s + V2((math.random() - 0.5) * 90, -56)
+	p.t, p.big, p.at = 0, mult, spot / s - V2(110 + math.random() * 60, 70)
 	p.f.Text = "+" .. L.num(math.floor(xp + 0.5))
-	p.f.TextSize = if mult > 1 then math.min(96, 44 + mult * 7) else 30
+	p.f.TextSize = if mult > 1 then math.min(96, 44 + mult * 7) else 36
 	p.f.TextColor3 = if mult > 1 then GOLD else Ui.CREAM
 end
 
@@ -467,7 +468,8 @@ function H.hint(e: any, what: string?)
 	local text = L.t(if what == "tap" then "drill_tap" else "drill_sign")
 	local how = device()
 	local px = 30
-	local f = Ui.pic(e.root, "plank", UDim2.new(0.5, 0, 1, -34 - 78 * large()), UDim2.new(), C.timber, V2(0.5, 1))
+	-- Сверху: внизу доска закрывала лапы зверя и самого игрока.
+	local f = Ui.pic(e.root, "plank", UDim2.new(0.5, 0, 0, e.safe.Parent.Position.Y.Offset + 30), UDim2.new(), C.timber, V2(0.5, 0))
 	f.ZIndex = 5
 	local x = 26
 	if how ~= "touch" then
@@ -497,7 +499,8 @@ function H.teach(e: any)
 		end
 	end
 	local press = math.max(0, math.sin(e.t * 9)) -- палец опускается на доску и отходит
-	e.hand.Position = UDim2.fromOffset(at.X, at.Y + 22 - press * 22)
+	-- Под низкой табличкой рука ушла бы за край экрана.
+	e.hand.Position = UDim2.fromOffset(at.X, math.min(at.Y, h - 124) + 22 - press * 22)
 end
 
 ---------------------------------------------------------------------------

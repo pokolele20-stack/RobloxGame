@@ -49,11 +49,13 @@ def pose(i, line, t, seed=7, yaw=0):
     key = hashlib.md5(json.dumps([i, line, t, seed, d.get('mark'), (root / 'src/client/Beast.luau').stat().st_mtime]).encode()).hexdigest()[:12]; f = out / f'pose_{key}.json'
     if not f.exists():
         def lua(v): return '{' + ','.join((f'["{k}"]=' + lua(x)) for k, x in v.items()) + '}' if isinstance(v, dict) else '{' + ','.join(map(lua, v)) + '}' if isinstance(v, (list, tuple)) else json.dumps(v)
-        beast = (root / 'src/client/Beast.luau').read_text().replace('local Rig = require(script.Parent.Rig)', 'local Rig = {}').replace('--!strict', ''); beast = beast[:beast.rindex('return Beast')].replace('local Beast = {}', 'Beast = {}').replace('local Jump = require(script.Parent.Jump)', '')
-        jump = (root / 'src/client/Jump.luau').read_text().replace('--!strict', ''); jump = jump[:jump.rindex('return Jump')].replace('local Jump = {}', 'Jump = {}')     # поза прыжка отдельным файлом
+        beast = (root / 'src/client/Beast.luau').read_text().replace('local Rig = require(script.Parent.Rig)', 'local Rig = {}').replace('--!strict', ''); beast = beast[:beast.rindex('return Beast')].replace('local Beast = {}', 'Beast = {}').replace('local Jump = require(script.Parent.Jump)', '').replace('local Haul = require(script.Parent.Haul)', '')
+        jump = ''     # поза прыжка и поза тяги лежат отдельными файлами
+        for name in ('Jump', 'Haul'): part = (root / f'src/client/{name}.luau').read_text().replace('--!strict', ''); jump += 'do\n' + part[:part.rindex('return ' + name)].replace(f'local {name} = {{}}', name + ' = {}') + '\nend\n'
         keep = {k: d.get(k) for k in ('id', 'size', 'core', 'gait', 'feet', 'low', 'nodes') if d.get(k)}; keep['order'] = order
-        code = (root / 'tools/anim/math.luau').read_text() + f'math.randomseed({seed})\nlocal Beast, Jump\ndo\n{jump}\nend\ndo\n{beast}\nend\nlocal D, LINE, STOP = {lua(keep)}, {lua([list(x) + ["", 0][len(x) - 2:] for x in line])}, {t}\n' + '''
+        code = (root / 'tools/anim/math.luau').read_text() + f'math.randomseed({seed})\nlocal Beast, Jump, Haul\n{jump}do\n{beast}\nend\nlocal D, LINE, STOP = {lua(keep)}, {lua([list(x) + ["", 0][len(x) - 2:] for x in line])}, {t}\n' + '''
 local rig = makeRig(D, (D.core or D.size)[2]) local yaw, T = 0, 0
+rig.full, rig.size = Vector3.new(table.unpack(D.size)), Vector3.new(table.unpack(D.core or D.size))
 for _, part in LINE do local mood, was = part[1], T
 	while T < was + part[2] and T < STOP do
 		if part[3] ~= "" and rig.anim.next and not rig.anim.want and T - was < 0.6 then rig.anim.want, rig.anim.next, rig.anim.dir = part[3], T * 0 + rig.anim.t, 1 end

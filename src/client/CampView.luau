@@ -364,7 +364,8 @@ end
 -- Свой зверь зовёт тренироваться так же, как готовое гнездо: клавишей, кнопкой на экране или нажатием на него.
 local function invite(p: Runner, name: string)
 	p.block.CanQuery = true
-	p.prompt = Ui.new("ProximityPrompt", { ActionText = L.t("train"), ObjectText = name, MaxActivationDistance = 16, RequiresLineOfSight = false, Enabled = false }, p.block) :: ProximityPrompt
+	-- Считается от середины дорожки: у большой до торца дальше, чем у гнезда до края.
+	p.prompt = Ui.new("ProximityPrompt", { ActionText = L.t("train"), ObjectText = name, MaxActivationDistance = p.block.Size.Magnitude / 2 + 5, RequiresLineOfSight = false, Enabled = false }, p.block) :: ProximityPrompt
 	p.click = Ui.new("ClickDetector", { MaxActivationDistance = 0 }, p.block) :: ClickDetector
 	local function go()
 		local uid = trainee(p.row)

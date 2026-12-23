@@ -1082,18 +1082,25 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			local top = -max(0.3 * (l.h.Y - l.a.Y), 0.85 * abs(l.l1 - l.l2))
 			l.tight = goal.Y > top -- корпус присел ниже поднятой лапы: колено сложено до предела, выше стопа не поднимется
 			goal = Vector3.new(goal.X, min(goal.Y, top), goal.Z)
-			local dist = clamp(Vector2.new(goal.Y, goal.Z).Magnitude, abs(l.l1 - l.l2) + 0.05, (l.l1 + l.l2) * 0.998)
-			local ang = math.atan2(goal.Z, goal.Y)
+			-- Нога отведена вбок: в своей плоскости она длиннее, чем высота таза.
+			local wide = l.a.X - l.h.X
+			local deep = -max(0.2, goal.X * goal.X + goal.Y * goal.Y - wide * wide) ^ 0.5
+			local dist = clamp(Vector2.new(deep, goal.Z).Magnitude, abs(l.l1 - l.l2) + 0.05, (l.l1 + l.l2) * 0.998)
+			local ang = math.atan2(goal.Z, deep)
 			local c1 = clamp((l.l1 * l.l1 + dist * dist - l.l2 * l.l2) / (2 * l.l1 * dist), -1, 1)
 			local c2 = clamp((l.l2 * l.l2 + dist * dist - l.l1 * l.l1) / (2 * l.l2 * dist), -1, 1)
 			local a1 = (ang - l.bend * math.acos(c1) - l.f1 + pi) % TAU - pi
 			local a2 = (ang + l.bend * math.acos(c2) - l.f2 - a1 + pi) % TAU - pi
-			local out = clamp(math.atan2(goal.X, max(0.2, -goal.Y)) - math.atan2(l.a.X - l.h.X, l.h.Y - l.a.Y), -0.5, 0.5)
-			pose[l.bones[1]], pose[l.bones[2]] = { a1, 0, out }, { a2, 0, 0 }
+			local out = clamp(math.atan2(goal.X, -goal.Y) - math.atan2(wide, -deep), -0.5, 0.5)
+			local x, y, z = (CFrame.Angles(0, 0, out) * CFrame.Angles(a1, 0, 0)):ToOrientation() -- вбок отходит вся нога, а не бедро
+			pose[l.bones[1]], pose[l.bones[2]] = if cos(a1) < 0 then { pi - x, y + pi, z + pi } else { x, y, z }, { a2, 0, 0 }
 			if l.bones[3] ~= "" then
 				local bx = select(1, base:ToOrientation())
 				-- Корпус в крене, а ступня лежит на земле всей подошвой.
-				pose[l.bones[3]] = { clamp((lean - a1 - a2 - (bx + body[2]) * hold + pi) % TAU - pi, -1.6, 1.6), 0, -out - body[3] * hold } -- без целых оборотов: иначе стопа на кадр выворачивалась вверх
+				local flat = lean - (bx + body[2]) * hold
+				local turn = clamp((flat - a1 - a2 + pi) % TAU - pi, -1.6, 1.6) -- без целых оборотов: иначе стопа на кадр выворачивалась вверх
+				x, y, z = (CFrame.Angles(turn - flat, 0, 0) * CFrame.Angles(0, 0, -out - body[3] * hold) * CFrame.Angles(flat, 0, 0)):ToOrientation()
+				pose[l.bones[3]] = { x, y, z }
 			end
 		end
 		for key in swipe do

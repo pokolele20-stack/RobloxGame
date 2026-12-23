@@ -161,7 +161,7 @@ end
 function Scene.toss(e: any, at: Vector3, v: Vector3, size: number, color: Color3)
 	e.nextBit = e.nextBit % #e.bits + 1
 	local b = e.bits[e.nextBit]
-	b.p.Size = V3(size * (0.7 + rnd() * 0.5), size * (0.5 + rnd() * 0.5), size)
+	b.p.Size = V3(size * (0.8 + rnd() * 0.5), size * (0.35 + rnd() * 0.2), size) -- плоский: в полный рост эта гора похожа на сверло
 	b.p.Color = color
 	b.at, b.v, b.live = CFrame.new(at) * A(rnd() * 6, rnd() * 6, 0), v, true
 	b.spin = V3(rnd() * 14 - 7, rnd() * 14 - 7, 0)
@@ -695,16 +695,19 @@ local function ripple(e: any, dt: number)
 	end
 	-- По кромке катятся комья.
 	if u < 1 then
+		local eye = Env.camera().CFrame.Position
 		for i = 1, 40 do
 			local bit = e.bits[i]
 			if i > 16 or u > 0.22 then
 				local turn = (i + 0.4 * sin(i * 7)) / 40 * 2 * pi
-				local size = (0.5 + (i * 13 % 7) / 9) * (0.8 + r * 0.03) * e.unit ^ 0.35
+				local spot = road(e.from) * A(0, turn, 0) * CFrame.new(0, 0, r)
+				-- Ком, летящий мимо камеры, закрыл бы зверя: вблизи он мельче.
+				local size = min((0.5 + (i * 13 % 7) / 9) * (0.8 + r * 0.03) * e.unit ^ 0.35, 0.05 * (spot.Position - eye).Magnitude)
 				bit.live = false
-				bit.p.Size = V3(size, size * 0.8, size * 1.1)
+				bit.p.Size = V3(size, size * 0.45, size * 1.1)
 				bit.p.Color = if i % 4 == 0 then e.land.edge elseif i % 2 == 0 then e.old.ground else e.land.ground
 				local hop = abs(sin(e.t * 13 + i * 2.3)) * (1 + r * 0.02)
-				e:move(bit.p, road(e.from, 0, size * 0.3 + hop) * A(0, turn, 0) * CFrame.new(0, 0, r + size * 0.3) * A(e.t * 9 + i, i, 0))
+				e:move(bit.p, spot * CFrame.new(0, size * 0.3 + hop, size * 0.3) * A(e.t * 9 + i, i, 0))
 			end
 		end
 		Fx.shake(0.5 * (1 - u))
@@ -992,7 +995,15 @@ end
 ---------------------------------------------------------------------------
 -- Финиш: бросок хищника через линию
 ---------------------------------------------------------------------------
-local LEAP = { squat = 0.4, fly = 1.75, land = 0.75 }
+local LEAP = { squat = 0.4, fly = 1.15, land = 0.75 }
+-- Замедлена только вершина: срывается и падает зверь в полную силу, иначе он всплывал бы.
+local function hang(u: number): number
+	return u + 0.3 * sin(2 * pi * u) / (2 * pi)
+end
+-- Приземлился и проехал ещё чуть: с разгона не встают как вкопанные.
+local function skid(t: number): number
+	return if t <= 0 then 0 else 0.08 * (1 - exp(-t / 0.09))
+end
 
 function Scene.finish(e: any)
 	if e.phase == "finish" then
@@ -1026,10 +1037,10 @@ local function leap(e: any): (number, number?, number, number)
 		return j.s + go, t / LEAP.squat - 1, 0, j.x + go
 	end
 	local u = (t - LEAP.squat) / LEAP.fly
-	local far = j.long * clamp(u, 0, 1)
+	local way = hang(clamp(u, 0, 1))
 	-- Груз срывается следом и падает позже зверя.
-	local w = clamp((t - LEAP.squat - 0.22) / (LEAP.fly + 0.05), 0, 1)
-	local x = j.x + j.rest + j.long * w
+	local w = hang(clamp((t - LEAP.squat - 0.2) / (LEAP.fly + 0.05), 0, 1))
+	local x = j.x + j.rest + j.long * (w + skid(t - LEAP.squat - LEAP.fly - 0.25))
 	j.lift = 4 * w * (1 - w) * e.load.tall * 0.24
 	j.tip = 0.2 * sin(w * pi) - 0.14 * sin(w * 2 * pi)
 	if w >= 1 and not j.fell then
@@ -1051,11 +1062,11 @@ local function leap(e: any): (number, number?, number, number)
 		e:puff(road(j.s + go + j.long + e.rig.size.Z * 0.3, 0, 0.3).Position, 16)
 		e:salute(j.line)
 	end
-	local tau: number? = if u < 1 then u else 1 + (t - LEAP.squat - LEAP.fly) / LEAP.land
+	local tau: number? = if u < 1 then way else 1 + (t - LEAP.squat - LEAP.fly) / LEAP.land
 	if tau and tau >= 2 then
 		tau = nil
 	end
-	return j.s + go + far, tau, j.high * 4 * clamp(u, 0, 1) * (1 - clamp(u, 0, 1)), x
+	return j.s + go + j.long * (way + skid(t - LEAP.squat - LEAP.fly)), tau, j.high * 4 * way * (1 - way), x
 end
 
 ---------------------------------------------------------------------------

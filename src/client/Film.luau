@@ -1,13 +1,14 @@
 --!strict
 -- Фильм для нового игрока: он крадёт яйцо из-под носа у йети, йети просыпается, игрок бежит к саням. Последний кадр
 -- совпадает с первым кадром заезда, поэтому погоня начинается без склейки.
--- Играет дублёр: копия персонажа с простыми шарнирами. Настоящий персонаж ждёт под полом.
+-- Играет дублёр (Double). Настоящий персонаж ждёт под полом.
 local Env = require(script.Parent.Env)
 local Rig = require(script.Parent.Rig)
 local Make = require(script.Parent.Make)
 local Party = require(script.Parent.Party)
 local Path = require(script.Parent.Path)
 local Animator = require(script.Parent.Animator)
+local Double = require(script.Parent.Double)
 local Camp = require(script.Parent.CampView)
 local TrackView = require(script.Parent.TrackView)
 local Fx = require(script.Parent.Fx)
@@ -18,7 +19,7 @@ local L = require(script.Parent.L10n)
 local Film = { active = false }
 
 local V2, V3, A = Vector2.new, Vector3.new, CFrame.Angles
-local sin, cos, pi, min, max, clamp = math.sin, math.cos, math.pi, math.min, math.max, math.clamp
+local sin, pi, min, max, clamp = math.sin, math.pi, math.min, math.max, math.clamp
 local LAIR = CFrame.new(96, 0, -150) * A(0, 2.5, 0) -- где спит йети, то же место, что в лагере
 local NEST = V3(-0.5, 0, -24) -- яйцо у него под носом
 local STAND = V3(2.4, 0, -26.8) -- отсюда игрок его берёт
@@ -36,101 +37,10 @@ local function mix(a: number, b: number, u: number): number
 	return a + (b - a) * u
 end
 
--- Дублёр -------------------------------------------------------------------
+local hero: Double.Double? = nil
+local act, step = Double.act, Double.step
 
-type Double = { model: Model, root: BasePart, joints: { [string]: { motor: Motor6D, base: CFrame } }, stand: number, leg: number, knees: boolean }
-local hero: Double? = nil
-
-local function castDouble(): Double?
-	local char = Env.player.Character
-	if not char or not char:FindFirstChild("HumanoidRootPart") then
-		return nil
-	end
-	local was = char.Archivable
-	char.Archivable = true
-	local model = char:Clone()
-	char.Archivable = was
-	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
-	local humanoid = model:FindFirstChildOfClass("Humanoid")
-	if not humanoid then
-		model:Destroy()
-		return nil
-	end
-	model.Name = "Double"
-	humanoid.RequiresNeck, humanoid.BreakJointsOnDeath, humanoid.EvaluateStateMachine = false, false, false
-	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
-	-- У новых персонажей шарниры другого класса, и повернуть их кодом сразу нельзя: меняем на Motor6D.
-	for _, o in model:GetDescendants() do
-		if o:IsA("AnimationConstraint") then
-			local a, b = o.Attachment0, o.Attachment1
-			if a and b then
-				local motor = Instance.new("Motor6D")
-				motor.Name, motor.C0, motor.C1 = o.Name, a.CFrame, b.CFrame
-				motor.Part0, motor.Part1 = a.Parent :: BasePart, b.Parent :: BasePart
-				motor.Parent = b.Parent
-			end
-			o:Destroy()
-		elseif o:IsA("LuaSourceContainer") or o:IsA("Animator") or o:IsA("Sound") or o:IsA("BallSocketConstraint") or o:IsA("ForceField") then
-			o:Destroy()
-		elseif o:IsA("BasePart") then
-			o.CanCollide, o.CanTouch, o.CanQuery, o.Anchored = false, false, false, o == root
-		end
-	end
-	local joints = {}
-	for _, o in model:GetDescendants() do
-		if o:IsA("Motor6D") then
-			joints[(string.gsub(o.Name, " ", ""))] = { motor = o, base = o.C0 }
-		end
-	end
-	local knees = joints.LeftKnee ~= nil
-	model.Parent = Rig.root
-	return {
-		model = model, root = root, joints = joints, knees = knees,
-		stand = if knees then humanoid.HipHeight + root.Size.Y / 2 else 3, leg = if knees then humanoid.HipHeight else 2,
-	}
-end
-
--- Поворот шарнира вокруг его точки в осях родителя: x вперёд-вверх.
-local function bend(d: Double, name: string, x: number, y: number?, z: number?)
-	local j = d.joints[name]
-	if j then
-		local at = CFrame.new(j.base.Position)
-		j.motor.C0 = at * A(x, y or 0, z or 0) * at:Inverse() * j.base
-	end
-end
-
--- hip и knee: левая и правая нога; arm и fold: плечи и локти; lean: наклон спины. Опорная стопа всегда на земле.
-type Pose = { hip: { number }, knee: { number }, arm: { number }, fold: number, lean: number, neck: number, turn: number?, tip: number?, hop: number?, splay: number? }
-local SIDES = { "Left", "Right" }
-local function act(d: Double, at: CFrame, p: Pose)
-	local reach = 0
-	for i, side in SIDES do
-		local dir = if i == 1 then -1 else 1
-		local hip, knee = p.hip[i], if d.knees then p.knee[i] else 0
-		bend(d, side .. "Hip", hip)
-		bend(d, side .. "Knee", -knee)
-		bend(d, side .. "Ankle", clamp(knee - hip, -0.8, 0.8) - (p.tip or 0))
-		bend(d, side .. "Shoulder", p.arm[i], 0, dir * (p.splay or 0))
-		bend(d, side .. "Elbow", p.fold)
-		reach = max(reach, if d.knees then (cos(hip) + cos(hip - knee)) / 2 else cos(hip))
-	end
-	bend(d, "Waist", -p.lean)
-	bend(d, "Neck", p.neck, p.turn)
-	d.root.CFrame = at * CFrame.new(0, d.stand - d.leg * (1 - reach) + (p.hop or 0) + (if d.knees then 0.12 * (p.tip or 0) else 0), 0) * A(if d.knees then 0 else -p.lean * 0.5, 0, 0)
-end
-
--- Шаг: фаза u, размах, как высоко поднимается колено.
-local function step(u: number, swing: number, lift: number): (number, number)
-	u %= 1
-	if u < 0.5 then
-		return mix(swing, -swing, u * 2), 0.08
-	end
-	local q = u * 2 - 1
-	return mix(-swing, swing, ease(q)) + lift * 0.55 * sin(pi * q), lift * sin(pi * q ^ 0.8)
-end
-
-local function tiptoe(d: Double, at: CFrame, phase: number)
+local function tiptoe(d: Double.Double, at: CFrame, phase: number)
 	local l, lk = step(phase, 0.42, 1.5)
 	local r, rk = step(phase + 0.5, 0.42, 1.5)
 	local sway = sin(phase * 2 * pi)
@@ -138,7 +48,7 @@ local function tiptoe(d: Double, at: CFrame, phase: number)
 end
 
 local OVER = 2.9 -- руки над головой держат яйцо
-local function sprint(d: Double, at: CFrame, phase: number)
+local function sprint(d: Double.Double, at: CFrame, phase: number)
 	local l, lk = step(phase, 1, 1.7)
 	local r, rk = step(phase + 0.5, 1, 1.7)
 	act(d, at * A(-0.16, 0, 0), { hip = { l, r }, knee = { lk, rk }, arm = { OVER, OVER }, fold = 0.15, lean = 0.12, neck = 0.1, hop = 0.5 * math.abs(sin(phase * 2 * pi)), turn = 0.25 * sin(phase * 1.3) })
@@ -166,7 +76,7 @@ local function hold(over: CFrame)
 		egg:place(over)
 	end
 end
-local function aloft(d: Double, wobble: number): CFrame
+local function aloft(d: Double.Double, wobble: number): CFrame
 	return d.root.CFrame * CFrame.new(0, if d.knees then d.stand - 0.15 else 2.4, -0.15) * A(0, 0, wobble)
 end
 
@@ -519,7 +429,7 @@ local function clean()
 	Film.active, Camp.film = false, false
 	(yeti :: any):destroy()
 	if hero then
-		hero.model:Destroy()
+		Double.destroy(hero)
 	end
 	if props then
 		props:Destroy()
@@ -536,7 +446,7 @@ function Film.play(request: () -> any, done: (any, any) -> ())
 	local char = Env.player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	home = if root then root.CFrame else home
-	hero = castDouble()
+	hero = Double.cast()
 	-- Трасса первой погони всегда одна и та же. Строится под фильмом: в последнем кадре она уже видна, и на стыке ничего не выскакивает.
 	Camp.far(false)
 	TrackView.start(1, true)
