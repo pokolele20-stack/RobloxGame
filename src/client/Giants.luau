@@ -609,7 +609,8 @@ function Giants.camera(d: number, pos: any, look: any): number
 	pos.y += 5 * k
 	pos.x -= 5 * k
 	look.x += 9 * k
-	look.y += 5 * k
+	look.y += 10 * k -- голова ниже полосы погони
+	pos.d -= 8 * k
 	-- Замах виден целиком, с мордой: камера отходит и смотрит выше.
 	local tall = math.clamp((g.t + 1.25) / 0.6, 0, 1) * math.clamp((0.05 - g.t) / 0.3, 0, 1)
 	tall = tall * tall * (3 - 2 * tall)
