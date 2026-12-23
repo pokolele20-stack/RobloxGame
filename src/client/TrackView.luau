@@ -1,6 +1,7 @@
 --!strict
 -- Строит трассу кусками вокруг игрока: полотно, бордюры, обочины, декор, препятствия, монеты, яйца.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Track = require(Shared:WaitForChild("Track"))
 local Zones = require(Shared:WaitForChild("Zones"))
@@ -25,10 +26,86 @@ local ROLL = Leap.HURDLE.roller.top / 2 -- радиус катящегося
 -- node: луч над яйцом. Остальные детали вещи (верёвка, струя, тень) ставит и двигает Alive, они лежат в extra.
 type View = { item: Track.Item, node: any, rig: Rig.Rig?, model: Model?, kind: string, faded: boolean?, extra: Folder?, at: CFrame?, kicked: number?, rope: { BasePart }? }
 type Prop = { model: Model, d: number, x: number, wall: boolean }
-type Chunk = { folder: Folder, items: { View }, props: { Prop }, index: number, job: thread? } -- props: деревья, камни и вал у дороги
+type Chunk = { folder: Folder, items: { View }, props: { Prop }, lent: { Lent }, index: number, job: thread? } -- props: деревья, камни и вал у дороги
 local chunks: { [number]: Chunk } = {}
+local ground = Instance.new("Folder")
+ground.Name, ground.Parent = "Ground", Rig.root
 local views: { [number]: View } = {}
 local seedNow: number, introNow = 0, false
+
+-- Дорога, вал и декор не создаются заново: кусок, оставшийся за спиной, отдаёт свои детали следующему. Создание и удаление сотен деталей
+-- раз в секунду останавливало кадр на телефоне. Проеханное лежит на месте, пока не понадобится: сзади его не видно.
+type Lent = { key: string, model: Model?, parts: { BasePart }, rest: { CFrame }, size: { Vector3 }, color: { Color3 } }
+local spare: { [string]: { Lent } } = {}
+local small = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled -- телефон: мелочь и вал без теней
+local AWAY = CFrame.new(0, -4000, 0)
+
+local function borrow(chunk: Chunk, key: string): Lent?
+	local list = spare[key]
+	local got = list and table.remove(list, 1)
+	if got then
+		table.insert(chunk.lent, got)
+	end
+	return got
+end
+
+-- Плита дороги или обочины.
+local function slab(chunk: Chunk, key: string, size: Vector3, at: CFrame, color: Color3): (Part, boolean)
+	local got = borrow(chunk, key)
+	if got then
+		local part = got.parts[1] :: Part
+		if part.Color ~= color then
+			part.Color = color
+		end
+		part.CFrame = at
+		return part, false
+	end
+	local part = Make.part(size, at, color, ground)
+	table.insert(chunk.lent, { key = key, parts = { part :: BasePart }, rest = {}, size = {}, color = {} })
+	return part, true
+end
+
+-- Предмет декора. long: вал тянется вдоль дороги. shade: бросает ли тень.
+local function decor(chunk: Chunk, id: string, height: number?, at: CFrame, long: number?, shade: boolean): Model
+	local got = borrow(chunk, id)
+	if not got then
+		local model = Rig.static(id, nil, CFrame.identity, nil, ground)
+		local new: Lent = { key = id, model = model, parts = {}, rest = {}, size = {}, color = {} }
+		for i, part in model:GetChildren() do
+			if part:IsA("BasePart") then
+				table.insert(new.parts, part)
+				table.insert(new.rest, part.CFrame)
+				table.insert(new.size, part.Size)
+				table.insert(new.color, part.Color)
+			end
+		end
+		table.insert(chunk.lent, new)
+		got = new
+	end
+	local lent = got :: Lent
+	local model = lent.model :: Model
+	local k = if height then height / Rig.tall(id) else 1
+	local stretch = Vector3.new(k, k, k * (long or 1))
+	for i, part in lent.parts do
+		local size, rest = lent.size[i] * stretch, lent.rest[i]
+		if part.Size ~= size then
+			part.Size = size
+		end
+		if part.Color ~= lent.color[i] then
+			part.Color = lent.color[i] -- огонь в окнах мигал, запоминается исходный
+		end
+		if part.CastShadow ~= shade then
+			part.CastShadow = shade
+		end
+		part.CFrame = at * CFrame.new(rest.Position * stretch) * rest.Rotation
+		local light = part:FindFirstChildOfClass("PointLight")
+		if light then
+			light:Destroy()
+		end
+	end
+	model.WorldPivot = at
+	return model
+end
 
 local function studs(part: BasePart, tint: Color3)
 	if Assets.studs == "" then
@@ -41,6 +118,16 @@ local function studs(part: BasePart, tint: Color3)
 	t.Transparency = 0.72
 	t.Color3 = tint
 	t.Parent = part
+end
+local function tint(part: Part, new: boolean, color: Color3)
+	if new then
+		studs(part, color)
+	else
+		local t = part:FindFirstChildOfClass("Texture")
+		if t and t.Color3 ~= color then
+			t.Color3 = color
+		end
+	end
 end
 TV.studs = studs
 
@@ -78,19 +165,24 @@ local function build(index: number, chunk: Chunk)
 		-- Плитки лежат внахлёст: каждая вторая чуть ниже, а бортик ещё и чуть дальше от дороги, иначе стык мерцает.
 		local dip = if even then 0 else -0.05
 		if not hole then
-			local road = Make.part(Vector3.new(HALF * 2 + 2, 5, SEG + 1.4), at * CFrame.new(0, -2.5 + dip, 0), if even then z.ground else dark, folder)
-			studs(road, if even then z.ground else dark)
+			local road, new = slab(chunk, "road", Vector3.new(HALF * 2 + 2, 5, SEG + 1.4), at * CFrame.new(0, -2.5 + dip, 0), if even then z.ground else dark)
+			tint(road, new, if even then z.ground else dark)
 			-- Штрихи полос: по ним видно скорость.
 			for lane = -1, 1, 2 do
-				Make.part(Vector3.new(0.9, 0.2, 9), at * CFrame.new(lane * HALF / 3, 0, 0), z.ground:Lerp(z.edge, 0.35), folder).CastShadow = false
+				slab(chunk, "dash", Vector3.new(0.9, 0.2, 9), at * CFrame.new(lane * HALF / 3, 0, 0), z.ground:Lerp(z.edge, 0.35)).CastShadow = false
 			end
 			for side = -1, 1, 2 do
-				Make.part(Vector3.new(3.4, 4.4, SEG + 1.2), at * CFrame.new(side * (HALF + 2.2 - dip), -0.8 + dip, 0), if even then z.edge else Color3.new(1, 1, 1), folder)
+				slab(chunk, "curb", Vector3.new(3.4, 4.4, SEG + 1.2), at * CFrame.new(side * (HALF + 2.2 - dip), -0.8 + dip, 0), if even then z.edge else Color3.new(1, 1, 1))
 			end
 		end
 		for side = -1, 1, 2 do
-			Make.part(Vector3.new(150, 6, SEG + 3), at * CFrame.new(side * (HALF + 78), -5.4 + dip, 0), if even then z.side else z.side:Lerp(z.ground, 0.12), folder).CastShadow = false
+			slab(chunk, "land", Vector3.new(150, 6, SEG + 3), at * CFrame.new(side * (HALF + 78), -5.4 + dip, 0), if even then z.side else z.side:Lerp(z.ground, 0.12)).CastShadow = false
 		end
+	end
+	-- Дальше обочины земля до самого горизонта: одна плита на кусок с каждой стороны. Нахлёст закрывает повороты, на границе миров плиты на разной высоте.
+	for side = -1, 1, 2 do
+		local far = slab(chunk, "far", Vector3.new(1100, 4, Track.CHUNK + 260), Path.frame(from + Track.CHUNK / 2, side * (HALF + 670), -4.55 - Zones.indexAt(math.max(0, from + 60)) % 2 * 0.1), z.side:Lerp(z.ground, 0.06))
+		far.CastShadow = false
 	end
 	-- Вал вдоль дороги, у пропасти его нет.
 	for i = 0, Track.CHUNK / SEG - 1 do
@@ -103,13 +195,7 @@ local function build(index: number, chunk: Chunk)
 			local at = CFrame.lookAt((a + b) / 2, b)
 			local long = ((b - a).Magnitude + 0.6) / 20.6
 			-- Два вида вперемешку, торцы у них одинаковые: с одним вал повторялся, как обои.
-			local wall = Rig.static(z.id .. (if rand() < 0.5 then "_side" else "_side2"), nil, at * CFrame.Angles(0, if side < 0 then 0 else math.pi, 0), nil, folder)
-			for _, part in wall:GetChildren() do
-				if part:IsA("BasePart") then
-					part.Size *= Vector3.new(1, 1, long)
-					part.CFrame += at.LookVector * (part.Position - at.Position):Dot(at.LookVector) * (long - 1)
-				end
-			end
+			local wall = decor(chunk, z.id .. (if rand() < 0.5 then "_side" else "_side2"), nil, at * CFrame.Angles(0, if side < 0 then 0 else math.pi, 0), long, not small)
 			table.insert(chunk.props, { model = wall, d = mid, x = x, wall = true })
 		end
 	end
@@ -123,7 +209,7 @@ local function build(index: number, chunk: Chunk)
 			local x = side * (HALF + (if far then 66 + rand() * 50 else 20 + rand() * 26))
 			local id = z.id .. "_" .. KINDS[1 + math.floor(rand() * #KINDS)]
 			local at = Path.frame(d, x, -2.6) * CFrame.Angles(0, rand() * 6.28, 0)
-			table.insert(chunk.props, { model = Rig.static(id, Rig.tall(id) * (if far then 1.9 else 1) * (0.8 + rand() * 0.45), at, nil, folder), d = d, x = x, wall = false })
+			table.insert(chunk.props, { model = decor(chunk, id, Rig.tall(id) * (if far then 1.9 else 1) * (0.8 + rand() * 0.45), at, nil, not (small and far)), d = d, x = x, wall = false })
 		end
 	end
 	for i = 1, 14 do
@@ -131,7 +217,16 @@ local function build(index: number, chunk: Chunk)
 		local side = if i % 2 == 0 then 1 else -1
 		local id = z.id .. (if rand() < 0.5 then "_bit1" else "_bit2")
 		local tall, d, x = Rig.tall(id) * (0.8 + rand() * 0.7), from + rand() * Track.CHUNK, side * (HALF + 15 + rand() * 40)
-		table.insert(chunk.props, { model = Rig.static(id, tall, Path.frame(d, x, -2.5) * CFrame.Angles(0, rand() * 6.28, 0), nil, folder), d = d, x = x, wall = false })
+		table.insert(chunk.props, { model = decor(chunk, id, tall, Path.frame(d, x, -2.5) * CFrame.Angles(0, rand() * 6.28, 0), nil, not small), d = d, x = x, wall = false })
+	end
+	-- Дальняя гряда: те же предметы мира, но огромные, за ними не видно края земли.
+	for i = 1, 3 do
+		for side = -1, 1, 2 do
+			breathe()
+			local peak = z.id == "snow" and i < 3
+			local id = if peak then (if rand() < 0.5 then "mount_a" else "mount_b") else z.id .. "_" .. KINDS[1 + math.floor(rand() * #KINDS)]
+			decor(chunk, id, Rig.tall(id) * (if peak then 1 + rand() * 0.6 else 3.4 + rand() * 2.2), Path.frame(from + (i - rand()) * Track.CHUNK / 3, side * (HALF + 270 + rand() * 170), -3.6) * CFrame.Angles(0, rand() * 6.28, 0), nil, false)
+		end
 	end
 	-- Ориентир на горизонте: по одному на 600 studs, то слева, то справа.
 	if index % 3 == 1 then
@@ -210,7 +305,7 @@ local function build(index: number, chunk: Chunk)
 end
 
 local function begin(index: number)
-	local chunk: Chunk = { folder = Instance.new("Folder"), items = {}, props = {}, index = index }
+	local chunk: Chunk = { folder = Instance.new("Folder"), items = {}, props = {}, lent = {}, index = index }
 	chunk.folder.Name = "Chunk" .. index
 	chunk.folder.Parent = Rig.root
 	chunk.job = coroutine.create(function()
@@ -248,6 +343,16 @@ local function remove(chunk: Chunk)
 		views[view.item.id] = nil
 	end
 	chunk.folder:Destroy()
+	for _, lent in chunk.lent do
+		if not lent.model or lent.model.Parent == ground then -- сломанное хранителем рассыпалось, его уже нет
+			local list = spare[lent.key]
+			if not list then
+				list = {}
+				spare[lent.key] = list
+			end
+			table.insert(list, lent)
+		end
+	end
 	chunks[chunk.index] = nil
 end
 
@@ -256,6 +361,13 @@ function TV.clear()
 		remove(chunk)
 	end
 	Alive.clear()
+	for _, list in spare do
+		for _, lent in list do
+			for _, part in lent.parts do
+				part.CFrame = AWAY
+			end
+		end
+	end
 end
 
 function TV.start(seed: number, intro: boolean)
@@ -388,6 +500,15 @@ function TV.update(d: number, t: number, dt: number)
 			if i > here + 1 then
 				break
 			end
+		end
+	end
+	-- Декор пройденного мира больше не нужен: уходит по одному предмету за кадр.
+	local near, coming = Zones.list[Zones.indexAt(math.max(0, d - 300))].id, Zones.list[Zones.indexAt(d + 1200)].id
+	for key, list in spare do
+		local lent = list[1]
+		if lent and lent.model and not string.find(key, "mount") and string.sub(key, 1, #near) ~= near and string.sub(key, 1, #coming) ~= coming then
+			(table.remove(list, 1) :: any).model:Destroy()
+			break
 		end
 	end
 	for _, chunk in chunks do

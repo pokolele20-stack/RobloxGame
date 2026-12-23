@@ -1050,14 +1050,20 @@ function builders.settings(b: Frame, data: any)
 			ask("Setting", key, not off)
 		end)
 	end
-	-- Экран построен на одном языке, другой включается при следующем входе. Ключ прежний, ru: у кого стоял русский, тот его не потеряет.
-	local ru = data.settings.ru == true
-	line(3, L.t("translate"), L.t(if ru then "on" else "off"), ru, function()
-		if ask("Setting", "ru", not ru) then
-			local english = string.sub(LocalizationService.RobloxLocaleId, 1, 2) == "en"
-			Hud.toast(L.t(if not ru and english then "translate_where" else "translate_next"))
-		end
-	end)
+	-- Язык меняется сразу. Второй зависит от языка самого Roblox: русский из наших строк, остальные переводит Roblox.
+	local locale = LocalizationService.RobloxLocaleId
+	local tongue = row(3, L.t("translate"))
+	for i, name in { "English", L.other(locale) } do
+		local on = (data.settings.ru == true) == (i == 2)
+		local b = Ui.button(tongue, name, UDim2.new(1, if i == 2 then -20 else -230, 0.5, -3), UDim2.fromOffset(200, 60), if on then C.green else C.off, function()
+			if not on and ask("Setting", "ru", i == 2) then
+				local auto = L.choose(i == 2, locale)
+				Ui.speak(auto, L.turner())
+				State.changed:Fire(State.data)
+			end
+		end, { anchor = V2(1, 0.5), px = 28 })
+		b.label.AutoLocalize = false
+	end
 	local f = row(4, L.t("codes"))
 	local slot = Ui.panel(f, UDim2.new(0, 270, 0.5, -3), UDim2.new(1, -510, 0, 58), Ui.WHITE, V2(0, 0.5), "plank")
 	local box = Ui.new("TextBox", {
