@@ -56,4 +56,4 @@
 
 ## Кадры
 
-`shoot.sh belt` дорожка в лагере (`:ru`, `:phone`, `:side` двенадцать кадров бега сбоку, `:side:old` тело R6). `shoot.sh "mill:1+3,hud"` игра в мирах 1 и 3 с экраном; слова `phone`, `ru`, `teach`, `solo`, `side`, `old`, `hit`, `tier8`, секунды `t5;17`.
+`shoot.sh belt` дорожка в лагере (`:ru`, `:phone`, `:side` двенадцать кадров бега сбоку, `:side:old` тело R6). `shoot.sh "mill:1+3,hud"` игра в мирах 1 и 3 с экраном; слова `phone`, `ru`, `teach`, `solo`, `side`, `old`, `hit`, `beam` и `beamhit` (перекладина), `miss`, `light`, `auras`, `tier8`, секунды `t5;17`.

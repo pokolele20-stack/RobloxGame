@@ -1,6 +1,6 @@
 -- Игра на дорожке, только картинка. mill:<мир>+<мир>…,<слова>: t<сек>;<сек> свои моменты, miss (бот ошибается), stand (не играет),
 -- jump<n>, hit, cheer<n>: двенадцать кадров с n-го прыжка, удара, ступени. side: камера сбоку, видно тело.
--- beam: двенадцать кадров с перекладиной, beamhit: удар о неё. light: светлые штаны.
+-- beam: двенадцать кадров с перекладиной, beamhit: удар о неё. light: светлые штаны. auras: звери со ступенями.
 -- hud: вместе с экраном (ru по-русски), teach: первый раз, с подсказками. phone, old (тело R6), tier<1..8>, solo (без зверей), strip<сек> двенадцать кадров подряд с этого момента через 1/20 с.
 local arg = "--ARG"
 local function has(w) return string.find(arg, "," .. w, 1, true) ~= nil end
@@ -15,7 +15,7 @@ real.Parent = WS
 real.HumanoidRootPart.Anchored = true
 me.Character = real
 if has("phone") then env.view = Vector2.new(844, 390) mod("Controls").device = function() return "touch" end end
-local pets, t = team({ "storm_wolf:normal:20000", "grove_tortoise:normal:3000", "leaf_pangolin:normal:200", "candy_glaucus:gold:900" })
+local pets, t = team(if has("auras") then { "storm_wolf:normal:20000:eternal", "grove_tortoise:normal:3000:cosmic", "leaf_pangolin:normal:200:mythic", "candy_glaucus:gold:900:celestial" } else { "storm_wolf:normal:20000", "grove_tortoise:normal:3000", "leaf_pangolin:normal:200", "candy_glaucus:gold:900" })
 State.set(state({ pets = pets, team = t }))
 for _, g in gui:GetChildren() do if g:IsA("ScreenGui") then g.Enabled = false end end
 World.zone(1) World.weather("clear")
@@ -59,7 +59,7 @@ local function run(to)
 			if has("teach") then if lesson.teach then lesson.t = now Mill.teach(lesson) end end
 			hud:set(base + 14 * (2 * now + play.gain - flight), 1) hud:step(dt)
 		end
-		World.update(dt) e:step(dt, now, play) Fx.update(dt) Rig.flush()
+		World.update(dt) e:step(dt, now, play) Fx.update(dt) mod("Aura").update(dt) Rig.flush()
 	end
 end
 local at = {}
