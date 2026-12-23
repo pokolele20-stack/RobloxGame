@@ -1,0 +1,85 @@
+--!strict
+-- Лента заезда: что нажато в каждом кадре. Клиент едет по собственной записи, сервер проигрывает её и получает тот же заезд.
+-- Кадр занимает 4 байта: длительность (u16, доли TICK), руль (i8), метки (u8). В конце куска место саней у клиента, только для сверки.
+local Sim = require(script.Parent.Sim)
+
+local Tape = {}
+local TICK = 1 / 524288 -- степень двойки: сумма длительностей считается без ошибки
+local LONGEST = 52429 -- 0,1 с: кадр длиннее клиент сам режет
+local JUMP, NITRO, REVIVE, GIFT = 1, 2, 4, 8
+local EVERY = 1 -- раз в сколько секунд кусок уходит на сервер
+Tape.MOST = 512 -- кадров в куске: с запасом на 360 к/с
+
+export type Reel = { b: buffer, n: number, part: number, age: number }
+
+function Tape.new(): Reel
+	return { b = buffer.create(Tape.MOST * 4), n = 0, part = 1, age = 0 }
+end
+
+-- Кадр из ленты: длительность и нажатия. Длительность nil: такого настоящая игра не пишет.
+function Tape.read(b: buffer, i: number): (number?, Sim.Input)
+	local long, marks = buffer.readu16(b, i * 4), buffer.readu8(b, i * 4 + 3)
+	local input: Sim.Input = {
+		steer = buffer.readi8(b, i * 4 + 2) / 127,
+		jump = bit32.btest(marks, JUMP), nitro = bit32.btest(marks, NITRO),
+		revive = bit32.btest(marks, REVIVE), gift = bit32.btest(marks, GIFT),
+	}
+	return if long < 1 or long > LONGEST or marks > 15 then nil else long * TICK, input
+end
+
+-- Записывает кадр и отдаёт его уже округлённым. real: сколько он длился по часам, dt: сколько прошло в игре.
+function Tape.write(reel: Reel, real: number, dt: number, input: Sim.Input): (number, Sim.Input)
+	local at = reel.n * 4
+	buffer.writeu16(reel.b, at, math.clamp(math.round(dt / TICK), 1, LONGEST))
+	buffer.writei8(reel.b, at + 2, math.round(math.clamp(input.steer, -1, 1) * 127))
+	buffer.writeu8(reel.b, at + 3, (if input.jump then JUMP else 0) + (if input.nitro then NITRO else 0) + (if input.revive then REVIVE else 0) + (if input.gift then GIFT else 0))
+	reel.n += 1
+	reel.age += real
+	local short, eaten = Tape.read(reel.b, reel.n - 1)
+	return short :: number, eaten
+end
+
+function Tape.full(reel: Reel): boolean
+	return reel.n == Tape.MOST or reel.n > 0 and reel.age >= EVERY
+end
+
+-- Отдаёт записанное и начинает новый кусок: номер и сам кусок.
+function Tape.cut(reel: Reel, s: Sim.State): (number, buffer)
+	local size = reel.n * 4
+	local out = buffer.create(size + 8)
+	buffer.copy(out, 0, reel.b, 0, size)
+	buffer.writef32(out, size, s.d)
+	buffer.writef32(out, size + 4, s.x)
+	reel.n, reel.age = 0, 0
+	reel.part += 1
+	return reel.part - 1, out
+end
+
+-- Один кадр заезда, общий для клиента и сервера. Шаг физики не длиннее 1/60 с и укладывается в кадр целиком:
+-- на любой частоте экрана сани едут ровно. Возвращает число шагов.
+function Tape.ride(s: Sim.State, dt: number, input: Sim.Input, react: ((Sim.State, { Sim.Event }) -> ())?): number
+	local n = math.max(1, math.ceil(dt * 60 - 0.01))
+	for _ = 1, n do
+		local events = Sim.step(s, dt / n, input)
+		input.jump, input.nitro, input.revive, input.gift = false, false, false, false
+		if react then
+			react(s, events)
+		end
+	end
+	return n
+end
+
+-- Сколько кадров в куске и где в его конце были сани у клиента.
+function Tape.frames(b: buffer): number
+	return buffer.len(b) / 4 - 2
+end
+function Tape.place(b: buffer): (number, number)
+	return buffer.readf32(b, buffer.len(b) - 8), buffer.readf32(b, buffer.len(b) - 4)
+end
+
+-- Проверка куска, пришедшего по сети.
+function Tape.valid(b: any): boolean
+	return type(b) == "buffer" and buffer.len(b) % 4 == 0 and buffer.len(b) >= 8 and buffer.len(b) <= Tape.MOST * 4 + 8
+end
+
+return Tape

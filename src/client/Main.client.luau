@@ -21,6 +21,7 @@ local World = require(script.Parent.World)
 local Camp = require(script.Parent.CampView)
 local RunView = require(script.Parent.RunView)
 local Film = require(script.Parent.Film)
+local Drill = require(script.Parent.Drill)
 local Controls = require(script.Parent.Controls)
 local Rig = require(script.Parent.Rig)
 local Sound = require(script.Parent.Sound)
@@ -54,7 +55,11 @@ local starting = false
 local function begin(r: any, crew: any)
 	if r.ok then
 		if not r.data.intro then
+			Hud.show(false) -- уже не в лагере: сцена вылупления не начнётся посреди затемнения
 			Hud.fade(function()
+				-- Окно могли открыть, пока сервер отвечал.
+				Windows.close()
+				Hud.closeResult()
 				Camp.far(false)
 				RunView.begin(false, r.data.seed, r.data.stats, r.data.done)
 			end)
@@ -75,20 +80,31 @@ local function begin(r: any, crew: any)
 	end
 end
 local function startRun()
-	if starting or RunView.active or Film.active or World.indoors then
+	if starting or Hud.training or RunView.active or Film.active or World.indoors then
 		return
 	end
 	starting = true
-	Windows.close()
-	begin(Net.Request("Run.Start"))
+	local r = Net.Request("Run.Start")
+	while World.indoors do
+		task.wait() -- яйцо открыли перед самым стартом: сначала досмотреть
+	end
+	begin(r)
 	starting = false
 end
 Hud.run_ = startRun
+Hud.giveUp = RunView.giveUp
+Hud.train_ = function(uid: string)
+	if starting or Hud.training or RunView.active or Film.active or World.indoors then
+		return
+	end
+	Windows.close()
+	Drill.start(uid)
+end
 
--- Новости не ложатся поверх фильма, приборов заезда и доски урока.
+-- Новости не ложатся поверх фильма, тренировки, приборов заезда и доски урока.
 local function news(text: string)
-	if not RunView.active and not Film.active then
-		Hud.toast(text)
+	if not RunView.active and not Film.active and not Hud.training then
+		Hud.toast(text, true)
 	end
 end
 
@@ -105,11 +121,13 @@ Net.On("Announce", function(info: any)
 		news(L.t("hatched_by", info.name, name))
 	elseif info.kind == "track" then
 		news(L.t("track_by", info.name))
+	elseif info.kind == "pass" then
+		Hud.toast(L.t("pass_wait"))
 	end
 end)
--- «Путь каюра» и альбом: награда приходит сразу.
+-- «Путь каюра» и альбом: награда приходит сразу. late: деньги за спасение дошли после заезда, вместо него зелье.
 Net.On("Journey", function(info: any)
-	local title = if info.album then L.t("album_done", info.album) else L.t("step_done")
+	local title = if info.album then L.t("album_done", info.album) else L.t(if info.help then "late_help" elseif info.late then "late_revive" else "step_done")
 	Hud.prize(title, info.item or "coins", if info.item then L.item(info.item) .. (if info.count > 1 then ` ×{info.count}` else "") else "+" .. L.num(info.coins))
 end)
 Net.On("Level", function(info: any)
@@ -150,8 +168,8 @@ RunService.RenderStepped:Connect(function(dt: number)
 			cam.FieldOfView = 70
 		end
 	end
-	Camp.update(dt, not RunView.active)
-	if not RunView.active and not Film.active then
+	Camp.update(dt, not RunView.active and not Hud.training)
+	if not RunView.active and not Film.active and not Hud.training then
 		Hud.campUpdate(dt)
 		Windows.update()
 	end

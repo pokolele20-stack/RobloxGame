@@ -18,17 +18,17 @@ Products.products = {
 	StarterPack = { id = 3750423257, price = 99, limit = 1, order = 1, en = "Head start", ru = "Стартовый набор", den = "A Storm Wolf that keeps up with your strongest pet, plus 6 potions. Once per player.", dru = "Грозовой волк, всегда не слабее твоего лучшего зверя, и 6 зелий. Один раз." },
 	PhoenixPack = { id = 3750423277, price = 449, limit = 1, order = 1.5, en = "Phoenix", ru = "Набор феникса", den = "Keeps up with your strongest pet. Comes with 20 treats and 3 luck potions.", dru = "Феникс, всегда не слабее твоего лучшего зверя, 20 лакомств и 3 зелья удачи." },
 	TrackReroll = { id = 3750423300, price = 99, order = 8, en = "Change the trail", ru = "Сменить трассу", den = "New animals, weather and trader stock for everyone here.", dru = "Новые дикие звери, погода и товары для всего сервера." },
-	Lasso = { id = 3750423319, price = 79, order = 92, hidden = true, en = "Lasso", ru = "Лассо", den = "", dru = "" },
+	Lasso = { id = 3750423319, price = 79, order = 92, hidden = true, en = "Lasso", ru = "Лассо", den = "Brings back the animal that got away. If there is nobody left to catch, you get 10 treats.", dru = "Возвращает ушедшего зверя. Если ловить уже некого, придут 10 лакомств." },
 	TrainHour = { id = 3750423332, price = 59, order = 2, en = "An hour on the treadmill", ru = "+1 час тренировки", den = "Skip straight to the end of it.", dru = "Час тренировки сразу." },
 	CoinsS = { id = 3750423348, price = 49, order = 3, mult = 15, en = "Sock of coins", ru = "Мешок монет", den = "About 15 of your best runs.", dru = "Как 15 твоих лучших заездов." },
 	CoinsM = { id = 3750423383, price = 149, order = 4, mult = 60, en = "Bucket of coins", ru = "Сундук монет", den = "About 60 of your best runs.", dru = "Как 60 твоих лучших заездов." },
 	CoinsL = { id = 3750423398, price = 399, order = 5, mult = 200, en = "Sled full of coins", ru = "Гора монет", den = "About 200 of your best runs.", dru = "Как 200 твоих лучших заездов." },
 	Potions = { id = 3750423418, price = 79, order = 6, en = "Six potions", ru = "Набор зелий", den = "Three for training, three for coins.", dru = "3 зелья скорости и 3 зелья монет." },
 	YetiEvent = { id = 3750423435, price = 249, order = 7, en = "Wake the Yeti", ru = "Разбудить йети", den = "Everyone on the server gets a shot at its eggs.", dru = "Запускает событие йети для всего сервера." },
-	Pull50 = { id = 0, price = 19, order = 93, hidden = true, en = "The pack pulls", ru = "Стая тянет", den = "x50 on one pull. The rest of your team grabs the rope.", dru = "Один рывок x50: за верёвку берётся вся упряжка." },
-	Pull100 = { id = 0, price = 35, order = 94, hidden = true, en = "The Yeti pushes", ru = "Йети толкает", den = "x100 on one pull. About one whole level for this pet.", dru = "Один рывок x100: около одного уровня этому зверю." },
+	Pull50 = { id = 0, price = 19, order = 93, hidden = true, en = "The pack pulls", ru = "Стая тянет", den = "Experience of 50 pulls for this pet. Metres stay the same. If nobody is left to grow, you get 2 treats.", dru = "Опыт как за 50 рывков этому зверю. Метры не меняются. Если растить уже некого, придут 2 лакомства." },
+	Pull100 = { id = 0, price = 35, order = 94, hidden = true, en = "The Yeti pushes", ru = "Йети толкает", den = "Experience of 100 pulls for this pet, at least one level. Metres stay the same. If nobody is left to grow, you get 2 treats.", dru = "Опыт как за 100 рывков этому зверю, не меньше одного уровня. Метры не меняются. Если растить уже некого, придут 2 лакомства." },
 	Revive = { id = 3750423449, price = 19, order = 90, hidden = true, en = "Slip away", ru = "Спастись!", den = "", dru = "" },
-	SkipHatch = { id = 3750423458, price = 15, order = 91, hidden = true, paidRandom = true, en = "Hatch now", ru = "Открыть сразу", den = "", dru = "" },
+	SkipHatch = { id = 3750423458, price = 15, order = 91, hidden = true, paidRandom = true, en = "Hatch now", ru = "Открыть сразу", den = "Opens the egg right away. If the nests are empty, you get a speed potion.", dru = "Открывает яйцо сразу. Если гнёзда уже пустые, придёт зелье скорости." },
 } :: { [string]: any }
 
 return Products

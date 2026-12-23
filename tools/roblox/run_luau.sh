@@ -14,7 +14,7 @@ t=$(echo "$r" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("pat
 [ -n "$t" ] && break; sleep 10
 done
 [ -n "$t" ] || { echo "$r"; exit 1; }
-for _ in $(seq 1 75); do
+for _ in $(seq 1 120); do
   sleep 4
   r=$(curl -s -H "x-api-key: $RBX_KEY" "$API/cloud/v2/$t")
   st=$(echo "$r" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("state"))')
