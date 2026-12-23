@@ -61,12 +61,13 @@ E.frost_jerboa = { time = 2.8, bowl = true, hero = { turn = 0.34, high = 0.34, l
 }, play = function(e: any): Move
 	local h = e.tall
 	local bowl = 2.5 -- на чём стоит внутри чаши
+	local egg = if e.r.egg then 1 else 0 -- дикий приходит без чаши: стоит на снегу
 	local far = h * 0.62
 	local play = e:path({
-		{ 0, 0, 0.2, y = bowl - 2.4, yaw = -0.35 },
-		{ 0.34, 0, 0.2, y = bowl - 1.05, yaw = -0.35 },
-		{ 0.6, 0, 0.2, y = bowl + 0.45, yaw = -0.1 },
-		{ 0.96, 0, 0.2, y = bowl + 0.3, yaw = 0.2 },
+		{ 0, 0, 0.2, y = (bowl - 2.4) * egg, yaw = -0.35 },
+		{ 0.34, 0, 0.2, y = (bowl - 1.05) * egg, yaw = -0.35 },
+		{ 0.6, 0, 0.2, y = (bowl + 0.45) * egg, yaw = -0.1 },
+		{ 0.96, 0, 0.2, y = (bowl + 0.3) * egg, yaw = 0.2 },
 		{ 1.32, far, -1.2, how = "leap", high = h * 0.42, yaw = -0.9, sink = 0.24, set = 0.16 },
 		{ 1.45, far, -1.2, yaw = 0.7 },
 		{ 1.7, far * 0.42, -1.5, how = "leap", high = h * 0.2, yaw = 1, sink = 0.1, set = 0.12 },
@@ -643,11 +644,12 @@ E.spirit_stag = { time = 4.95, bowl = true, hero = { turn = 0.44, high = 0.12, l
 	local cub = e.cub
 	e:scale(cub * 0.4) -- рога шире чаши: внутри он совсем маленький и растёт уже над краем
 	local fz = -h * 0.3
+	local egg = if e.r.egg then 1 else 0 -- дикий приходит без чаши: растёт прямо из травы
 	local play = e:path({
-		{ 0, 0, 0, y = 1.2, yaw = -0.1 },
-		{ 0.5, 0, 0, y = 2.0, yaw = -0.05 },
-		{ 1.2, 0, 0, y = 1.5, yaw = 0.35 }, -- глаза у него по бокам: смотрит вполоборота
-		{ 1.75, 0, 0, y = 1.7, yaw = 0.3 },
+		{ 0, 0, 0, y = 1.2 * egg, yaw = -0.1 },
+		{ 0.5, 0, 0, y = 2.0 * egg, yaw = -0.05 },
+		{ 1.2, 0, 0, y = 1.5 * egg, yaw = 0.35 }, -- глаза у него по бокам: смотрит вполоборота
+		{ 1.75, 0, 0, y = 1.7 * egg, yaw = 0.3 },
 		{ 2.25, 0, -h * 0.1, how = "leap", high = h * 0.12, yaw = 0.1, sink = 0.28, set = 0.5 },
 		{ 2.5, 0, -h * 0.1, yaw = 0.15 },
 		{ 3.15, 0, fz, yaw = 0.25 },
