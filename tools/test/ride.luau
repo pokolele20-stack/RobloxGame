@@ -1,0 +1,131 @@
+-- Клиент и сервер вместе: настоящий RunView пишет ленту, настоящие обработчики Runs её проигрывают. Заезды на сервере и на экране должны совпасть до последнего бита.
+-- RBX_VERSION=$(cat out/draft) bash tools/roblox/run_luau.sh tools/test/ride.luau
+local RS, SSS, WS = game:GetService("ReplicatedStorage"), game:GetService("ServerScriptService"), game:GetService("Workspace")
+local Net, Sim, Track = require(RS.LihFolk.Net), require(RS.Shared.Sim), require(RS.Shared.Track)
+local log, fails = {}, 0
+local function check(name, cond, extra)
+	if not cond then fails += 1 end
+	table.insert(log, (if cond then "ok   " else "FAIL ") .. name .. (if extra then " — " .. tostring(extra) else ""))
+end
+
+-- Вместо сети прямые вызовы, вместо игрока таблица: у обеих сторон она одна.
+local calls, client, sent = {}, {}, { bytes = 0, parts = 0, last = nil }
+Net.Handle = function(name, spec) calls[name] = spec end
+Net.Listen = Net.Handle
+Net.Push = function(name)
+	local function fire(d) if client[name] then client[name](d) end end
+	return { Fire = function(_, _, d) fire(d) end, FireAll = function(_, d) fire(d) end }
+end
+Net.On = function(name, f) client[name] = f end
+local char = Instance.new("Model")
+local root = Instance.new("Part") root.Name = "HumanoidRootPart" root.Anchored = true root.Parent = char
+Instance.new("Humanoid", char)
+char.Parent = WS
+local me = { Name = "Тест", DisplayName = "Тест", UserId = 1, LocaleId = "en-us", Character = char, Parent = game:GetService("Players"), attrs = {},
+	GetAttribute = function(self, k) return self.attrs[k] end, SetAttribute = function(self, k, v) self.attrs[k] = v end }
+local function call(name, ...)
+	local spec = calls[name]
+	if not spec then return { ok = false, code = "Stub" } end
+	for i, v in spec.args do if not v((select(i, ...))) then return { ok = false, code = "BadArg" .. i } end end
+	return spec.handler(me, ...)
+end
+Net.Send = function(name, part, b) sent.bytes += buffer.len(b) sent.parts += 1 call(name, part, b) end
+Net.Request = function(name, ...) local r = call(name, ...) if name == "Run.Finish" then sent.last = r end return r end
+
+-- Сервер.
+local LF, G = SSS.LihFolk, SSS.Server.Game
+local Config, PlayerData, slices = require(RS.LihFolkConfig), require(LF.PlayerData), {}
+PlayerData.RegisterSlice = function(n, f) slices[n] = f end
+PlayerData.Configure(Config.PlayerData)
+require(LF.Currency).Init(Config.Currency) require(LF.Inventory).Init(Config.Inventory) require(LF.Receipts).Init(Config.Receipts) require(LF.Shop).Init(Config.Shop)
+require(LF.Leaderboard).Add = function() end
+for _, n in { "Profile", "DailyQuests", "Pets", "Runs", "Journey" } do require(G[n]).Init() end
+local P, Runs = require(G.Profile), require(G.Runs)
+local profile = { Data = {}, State = "active" }
+for n, f in slices do profile.Data[n] = f() end
+PlayerData.Get = function() return profile end
+PlayerData.MarkDirty = function() end
+local data = profile.Data.Game
+data.Intro = true
+P.publish(me, data)
+local now, signals = 0, {}
+Runs.now = function() return now end
+Runs.Suspect:Connect(function(_, kind, detail) table.insert(signals, kind .. " " .. detail) end)
+
+-- Клиент.
+local gui = Instance.new("Folder") gui.Parent = WS
+_G.TestEnv = { player = me, gui = gui, players = { me }, view = Vector2.new(1280, 720) }
+local Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
+local function mod(n) return require(Client[n]) end
+local Rig, World, Hud, State, RunView, Controls = mod("Rig"), mod("World"), mod("Hud"), mod("State"), mod("RunView"), mod("Controls")
+State.set(P.view(me, data))
+World.init() Hud.init()
+client["Run.Revive"] = RunView.revive
+client.State = State.set
+local sims = {}
+local new = Sim.new
+Sim.new = function(...) local s = new(...) table.insert(sims, s) return s end
+
+local function differ(a, b, path)
+	if type(a) ~= "table" or type(b) ~= "table" then return if a == b then nil else `{path}: {a} и {b}` end
+	for k, v in a do if k ~= "chunks" then local bad = differ(v, b[k], `{path}.{k}`) if bad then return bad end end end
+	for k in b do if a[k] == nil and k ~= "chunks" then return `{path}.{k} лишнее` end end
+	return nil
+end
+
+local rand = Track.rng(20261223)
+local mine: any
+Controls.read = function()
+	if not mine then return { steer = 0, jump = false, nitro = false } end
+	local s, best = mine, nil
+	for i = math.floor(s.d / 200), math.floor((s.d + 130) / 200) do for _, it in Sim.chunk(s, i) do
+		if it.d > s.d + 4 and it.d < s.d + 130 and (it.kind == "block" or it.kind == "roller") and not s.taken[it.id] and (not best or it.d < best.d) then best = it end
+	end end
+	local want = if s.wild then s.wild.x elseif best then (if best.x > s.x then best.x - 13 else best.x + 13) else 0
+	return { steer = math.clamp((want - s.x) / 4 + (rand() - 0.5) * 0.2, -1, 1), jump = rand() < 0.01, nitro = s.energy > 0.8 and rand() < 0.1 }
+end
+
+local clock = os.clock()
+for i, o in { { 30, 60, 0 }, { 60, 60, 3e3 }, { 144, 40, 3e4 }, { 24, 90, 1e6 }, { 75, 90, 1e9 }, { 240, 40, 1e8 }, { 60, 120, 1e12 }, { 30, 120, 1e14 } } do
+	local fps, secs = o[1], o[2]
+	data.Speed = o[3]
+	if i > 1 then for _, id in { "steer", "jump", "roller", "swing", "pulse", "drop", "mud", "bounce", "ramp", "egg", "power", "wild" } do data.Settings["l_" .. id] = true end end -- в первом заезде идут уроки
+	State.set(P.view(me, data))
+	table.clear(sims) table.clear(signals)
+	sent.bytes, sent.parts, sent.last = 0, 0, nil
+	now += 60
+	local start = call("Run.Start").data
+	RunView.begin(false, start.seed, start.stats, start.done)
+	mine = sims[2]
+	local rode, caught, saves, frames = 0, 0, 0, 0
+	while rode < secs do
+		local real = (0.7 + rand() * 0.6) / fps
+		now += real
+		RunView.update(real)
+		Rig.flush()
+		rode += real
+		frames += 1
+		if mine.caught then
+			caught += real
+			if caught > 2.2 then
+				caught = 0
+				if saves == 2 then break end
+				saves += 1
+				if saves == 1 then call("Run.FreeRevive") else Runs.grantRevive(me) end
+			end
+		end
+	end
+	-- Время вышло: сразу после очередного куска, пока обе стороны в одном месте, хранитель ставится вплотную.
+	local parts = sent.parts
+	while not mine.caught do
+		now += 0.017 RunView.update(0.017)
+		if sent.parts > parts and not mine.caught then parts = math.huge for _, s in sims do s.lead, s.ghost, s.slow, s.v = 0.1, 0, 3, 20 end end
+	end
+	RunView.giveUp()
+	local bad = differ(mine, sims[1], "заезд")
+	local r = sent.last
+	check(`{fps} к/с, скорость {o[3]}: на экране и на сервере одно и то же`, not bad and r and r.ok and r.data.distance == math.floor(mine.d) and #signals == 0, bad or (if r and r.ok then `{r.data.distance} studs, мир {mine.zone}, яиц {#mine.eggs}, звери {#mine.got}, спасений {mine.revives}, кадров {frames}, {sent.bytes // rode} байт/с, монет {r.data.coins}` else tostring(r and r.code)) .. " " .. table.concat(signals, "; "))
+	RunView.stop()
+end
+table.insert(log, 1, (if fails == 0 then "ВСЁ ПРОШЛО" else "ОШИБОК: " .. fails) .. string.format(", %.0f с", os.clock() - clock))
+return table.concat(log, "\n")

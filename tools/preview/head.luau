@@ -5,7 +5,7 @@ local WS = game:GetService("Workspace")
 local Net = require(RS.LihFolk.Net)
 local answers = {}
 Net.Request = function(name, ...) local a = answers[name] if type(a) == "function" then return a(...) end return a and { ok = true, data = a } or { ok = false, code = "Stub" } end
-Net.On = function() end
+Net.On, Net.Send = function() end, function() end
 local gui = Instance.new("Folder") gui.Name = "TestGui" gui.Parent = WS
 local char = Instance.new("Model") char.Name = "Me"
 local function limb(n, s, y, x, z, c) local p = Instance.new("Part") p.Name = n p.Size = s p.Anchored = true p.CFrame = CFrame.new(x, y, z) p.Color = c p.Material = "SmoothPlastic" p.Parent = char return p end

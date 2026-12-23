@@ -147,7 +147,7 @@ local function clear(s: Sim.State, item: Track.Item, x: number): boolean
 end
 
 -- Что впереди, чего игрок ещё не видел.
-local function look(s: Sim.State)
+local function look(s: Sim.State, input: Sim.Input)
 	if s.air or s.nitro > 0 or s.ghost > 0 then
 		return
 	end
@@ -173,7 +173,8 @@ local function look(s: Sim.State)
 				local id = if way then "steer" elseif fresh("jump") then "jump" else "mush"
 				if fresh(id) and far < DO[id].from and far > DO[id].wait and math.abs(item.x - s.x) < item.r + 5 then
 					if id == "mush" then
-						s.energy = 1
+						input.gift = true -- полная шкала один раз: сервер запомнит, что урок был
+						known.mush = true
 					end
 					start(id, item)
 					return
@@ -192,7 +193,7 @@ end
 -- Вызывается каждый кадр заезда. real: настоящее время кадра. Возвращает, во сколько раз замедлить игру.
 function Lessons.update(real: number, s: Sim.State, input: Sim.Input): number
 	if not now then
-		look(s)
+		look(s, input)
 	end
 	local want = 1
 	local l = now

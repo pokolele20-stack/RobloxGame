@@ -320,8 +320,8 @@ function TV.sweep(from: number, to: number, x: number, half: number): { CFrame }
 	return out
 end
 
--- Убирает препятствия вокруг саней: на время сцены они закрывают хранителя. taken: отметить, чтобы сани и звери их тоже не видели.
-function TV.open(from: number, to: number, taken: { [number]: boolean })
+-- Убирает препятствия вокруг саней: на время сцены они закрывают хранителя. Сами сани их уже не видят: тот же отрезок расчистил Sim.
+function TV.open(from: number, to: number)
 	for _, chunk in chunks do
 		for _, view in chunk.items do
 			if view.item.d > from and view.item.d < to and view.kind ~= "coin" and view.kind ~= "egg" and view.kind ~= "ramp" and view.kind ~= "gap" then
@@ -332,7 +332,6 @@ function TV.open(from: number, to: number, taken: { [number]: boolean })
 					drop(view)
 				end
 				TV.take(view.item.id)
-				taken[view.item.id] = true
 			end
 		end
 	end

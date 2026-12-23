@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Sim = require(Shared:WaitForChild("Sim"))
+local Tape = require(Shared:WaitForChild("Tape"))
 local Balance = require(Shared:WaitForChild("Balance"))
 local Zones = require(Shared:WaitForChild("Zones"))
 local Weather = require(Shared:WaitForChild("Weather"))
@@ -40,7 +41,8 @@ type Spot = { d: number, x: number, y: number }
 local camPos: Spot?, camLook: Spot? = nil, nil
 local fov = 72
 local tall = 0 -- на сколько поднята камера: за рослой упряжкой иначе не видно дорогу
-local counts = { near = 0, smash = 0 }
+local tape = Tape.new()
+local saved = false -- спасён: следующий кадр ленты начинается со спасения
 local held = 0 -- 0..1: сани пойманы, скользят и разворачиваются
 local skid = 0 -- сколько studs они ещё проедут
 local enterAt = -1 -- когда начался выход нового хранителя
@@ -168,7 +170,7 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	bigger = if event then 1.25 else 1
 	Guard.spawn(1, bigger)
 	recordAt = if intro then 0 else (Env.player:GetAttribute("Best") :: number?) or 0
-	counts = { near = 0, smash = 0 }
+	tape, saved = Tape.new(), false
 	held, clock, enterAt = 0, 0, -1
 	flight = false
 	swingSide = 1
@@ -210,11 +212,19 @@ local function stop()
 end
 RunView.stop = stop
 
--- Отправляет итог и возвращает в лагерь.
+-- Кусок ленты уходит на сервер. Первая погоня не проверяется, её лента никому не нужна.
+local function send()
+	local part, b = Tape.cut(tape, sim :: Sim.State)
+	if not (sim :: Sim.State).intro then
+		Net.Send("Run.Tape", part, b)
+	end
+end
+
+-- Заезд окончен: сервер считает итог по ленте. Возвращает в лагерь.
 local function finish()
 	local s = sim :: Sim.State
 	phase = "waiting"
-	local result = Net.Request("Run.Finish", s.d, s.coins, s.eggs, counts.near, counts.smash, s.coinCount, s.got, s.topCombo, s.lost or 0)
+	local result = Net.Request("Run.Finish", Tape.cut(tape, s))
 	Hud.fade(function()
 		stop()
 		local root = character()
@@ -230,8 +240,7 @@ function RunView.revive()
 	if phase ~= "caught" and phase ~= "waiting" then
 		return
 	end
-	Sim.revive(sim :: Sim.State);
-	(sim :: Sim.State).d += skid -- сани уже проехали это, пока их хватали
+	saved = true
 	phase = "ride"
 	held, enterAt = 0, -1
 	party.pitch, party.cower = 0, 0
@@ -247,13 +256,14 @@ end
 local function caught()
 	phase = "caught"
 	clock = 0
-	skid = math.min(46, (sim :: Sim.State).v * 0.3)
+	skid = Sim.skid(sim :: Sim.State)
 	held = 0
 	local x = (sim :: Sim.State).x
 	swingSide = if math.abs(x) > 4 then -math.sign(x) else -Guard.side
 	Guard.pounce(swingSide)
 	local s = sim :: Sim.State
-	TrackView.open(s.d - 80, s.d + 90, s.taken)
+	TrackView.open(s.d - Sim.ROOM.caught[1], s.d + Sim.ROOM.caught[2])
+	send() -- сцена долгая: сервер узнаёт о поимке сразу
 	camPos, camLook = nil, nil -- новый ракурс, склейка
 	Sound.play("roar", 1.15)
 	Sound.ride(nil)
@@ -300,7 +310,6 @@ local function react(s: Sim.State, events: { Sim.Event })
 			Hud.pop(L.t("egg_found"))
 			Fx.shake(0.8)
 		elseif e.kind == "near" then
-			counts.near += 1
 			Sound.play("near", 1 + math.min(1, (e.value or 1) * 0.06))
 			Hud.combo(e.value or 1)
 		elseif e.kind == "wild" then
@@ -333,7 +342,6 @@ local function react(s: Sim.State, events: { Sim.Event })
 			TrackView.take(item.id)
 			Sound.play("jump", 0.7)
 		elseif e.kind == "smash" and item then
-			counts.smash += 1
 			local at = TrackView.take(item.id)
 			Fx.smash(at or party.frame, Zones.list[item.zone].edge, party.frame.LookVector * s.v)
 			Sound.play("smash")
@@ -373,9 +381,8 @@ local function react(s: Sim.State, events: { Sim.Event })
 			enterAt = clock
 			swingSide = if s.x > 0 then -1 else 1
 			Guard.side = -swingSide
-			TrackView.open(s.d - 70, s.d + 60, s.taken)
+			TrackView.open(s.d - Sim.ROOM.zone[1], s.d + Sim.ROOM.zone[2])
 			camPos, camLook = nil, nil
-			s.ghost = math.max(s.ghost, 1.6) -- пока камера смотрит назад, препятствия не страшны
 			Hud.zone(e.value :: number)
 			Sound.play("zone")
 		elseif e.kind == "caught" then
@@ -474,15 +481,14 @@ function RunView.update(dt: number)
 			Fx.shake(1.5)
 		end
 	elseif phase == "ride" then
-		-- Шаг физики не длиннее 1/60 с и укладывается в кадр целиком: на любой частоте экрана сани едут ровно.
-		local input = Controls.read()
+		-- Кадр сначала записывается, потом играется по записи: сервер по той же ленте получит тот же заезд.
+		local input = Controls.read() :: Sim.Input
 		dt *= Lessons.update(dt, s, input)
-		local n = math.max(1, math.ceil(dt * 60 - 0.01))
-		for _ = 1, n do
-			if phase == "ride" then
-				react(s, Sim.step(s, dt / n, input))
-				input.jump, input.nitro = false, false
-			end
+		input.revive, saved = saved, false
+		dt, input = Tape.write(tape, real, dt, input)
+		Tape.ride(s, dt, input, react)
+		if Tape.full(tape) then
+			send()
 		end
 		if s.slow > 0.45 then
 			mood = "trip"
