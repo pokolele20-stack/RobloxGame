@@ -10,6 +10,7 @@ local Zones = require(Shared:WaitForChild("Zones"))
 local Env = require(script.Parent.Env)
 local Ui = require(script.Parent.Ui)
 local L = require(script.Parent.L10n)
+local Skills = require(script.Parent.Skills)
 local Hud = require(script.Parent.Hud)
 local Sound = require(script.Parent.Sound)
 local World = require(script.Parent.World)
@@ -432,7 +433,7 @@ end
 local function caption(e: any)
 	local r, pet = e.r, e.pet
 	local rarity = PetData.RARITY[pet.rarity]
-	local f = Ui.box(e.back, UDim2.fromScale(0.5, if e.tier then 0.845 else 0.885), UDim2.fromOffset(1100, 190), V2(0.5, 0.5))
+	local f = Ui.box(e.back, UDim2.fromScale(0.5, if e.tier then 0.8 else 0.885), UDim2.fromOffset(1160, if e.tier then 230 else 190), V2(0.5, 0.5))
 	local name = (if r.m ~= "normal" then L.name(PetData.MUTATION[r.m]) .. " " else "") .. L.name(pet)
 	local px = Ui.fitpx(name, 760, 66, true)
 	local _, wide = Ui.title(f, name, UDim2.fromScale(0.5, 0), px, V2(0.5, 0))
@@ -453,7 +454,19 @@ local function caption(e: any)
 		x += one[4] + 12
 	end
 	if e.tier then
-		Ui.text(f, L.t("perk_" .. e.tier.id), UDim2.new(0.5, 0, 0, 144), UDim2.fromOffset(900, 34), 25, { anchor = V2(0.5, 0), over = true })
+		-- Сила и умения: картинка, название и что оно делает. Выскакивают по одному.
+		local skills = Skills.of(e.tier.id)
+		local wide = math.min(236, 1150 / #skills)
+		for i, skill in skills do
+			local plate = Ui.panel(f, UDim2.new(0.5, (i - (#skills + 1) / 2) * wide, 0, 184), UDim2.fromOffset(wide - 12, 76), Ui.INK, V2(0.5, 0.5), "card")
+			Ui.sticker(plate, skill.pic, UDim2.new(0, 28, 0.5, -3), UDim2.fromOffset(70, 70)).Rotation = -6
+			Ui.text(plate, skill.name, UDim2.fromOffset(68, 7), UDim2.new(1, -76, 0, 26), Ui.fitpx(skill.name, wide - 84, 21, true), { align = Enum.TextXAlignment.Left, color = Ui.C.yellow })
+			Ui.text(plate, skill.text, UDim2.fromOffset(68, 31), UDim2.new(1, -76, 0, 36), 14, { align = Enum.TextXAlignment.Left, wrap = true })
+			local pop = Ui.scale(plate, if Env.test then 1 else 0.01)
+			task.delay(0.3 + i * 0.14, function()
+				Ui.tween(pop, 0.3, { Scale = 1 })
+			end)
+		end
 	end
 	if r.new then
 		Ui.tag(f, L.t("new"), UDim2.new(0.5, wide / 2 + 18, 0, 20), 26, Ui.C.red, V2(0, 0.5), 6)

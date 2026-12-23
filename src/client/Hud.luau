@@ -35,10 +35,10 @@ local Hud = {
 	giveUp = nil :: (() -> ())?, -- закончить заезд в сцене поимки, ставит Main
 	-- Стрелки указателя. Внутри окна это вкладки.
 	SIGNS = {
-		{ id = "m_pets", tabs = { "pets", "nests", "index" }, pic = "storm_wolf.normal", color = Ui.C.red, body = Ui.C.cyan },
-		{ id = "m_sled", tabs = { "garage", "upgrades", "rebirth" }, pic = "sled_husky", color = Ui.C.orange, body = Ui.C.blue },
-		{ id = "m_trail", tabs = { "tracks", "trade", "top" }, pic = "sign", color = Ui.C.leaf, body = Color3.fromHex("2BC7C0") },
-		{ id = "m_today", tabs = { "quests", "gifts", "daily" }, pic = "treat", color = Ui.C.pink, body = Ui.C.violet },
+		{ id = "m_pets", tabs = { "pets", "nests", "index", "tracks" }, pic = "storm_wolf.normal", color = Ui.C.red, body = Ui.C.cyan },
+		{ id = "m_up", tabs = { "upgrades", "garage", "trade" }, pic = "sled_husky", color = Ui.C.orange, body = Ui.C.blue },
+		{ id = "m_rebirth", tabs = { "rebirth" }, pic = "tuft", color = Ui.C.leaf, body = Color3.fromHex("2BC7C0") },
+		{ id = "m_today", tabs = { "quests", "gifts", "daily", "top" }, pic = "treat", color = Ui.C.pink, body = Ui.C.violet },
 		{ id = "shop", tabs = { "shop" }, pic = "potion_luck", color = Ui.C.violet, body = Ui.C.pink },
 		{ id = "settings", tabs = { "settings" }, pic = "gear", color = Ui.C.slate, body = Ui.C.blue },
 	},
@@ -88,15 +88,7 @@ local function buildSignpost(parent: Instance)
 		local text = L.t(sign.id)
 		local b = Ui.button(post, "", UDim2.fromOffset(0, (i - 1) * 80), UDim2.fromOffset(200, 70), sign.color, function()
 			if Hud.open then
-				-- Открываем ту вкладку, где что-то ждёт.
-				local tab = sign.tabs[1]
-				for _, name in sign.tabs do
-					if Hud.marks[name] then
-						tab = name
-						break
-					end
-				end
-				Hud.open(tab)
+				Hud.open(sign.tabs[1]) -- всегда то, что написано на кнопке; где что-то ждёт, показывает значок на вкладке
 			end
 		end)
 		local shine = Ui.pic(b.frame, "slant", UDim2.new(1, -9, 0, 5), UDim2.fromOffset(52, 54), Ui.WHITE, V2(1, 0))
@@ -107,6 +99,11 @@ local function buildSignpost(parent: Instance)
 			Ui.pic(b.frame, "gear", UDim2.fromOffset(42, 32), UDim2.fromOffset(62, 62), nil, V2(0.5, 0.5))
 		else
 			Ui.sticker(b.frame, sign.pic, UDim2.fromOffset(42, 26), UDim2.fromOffset(92, 92)).Rotation = -5
+		end
+		if sign.id == "m_rebirth" then
+			-- Сколько осталось до перерождения, видно всегда.
+			b.label.Size = UDim2.new(1, -98, 1, -20)
+			refs.rebirthBar, refs.rebirthFill = Ui.bar(b.frame, UDim2.new(0, 92, 1, -27), UDim2.new(1, -108, 0, 11), C.yellow)
 		end
 		b.frame.Rotation = TILT[i]
 		refs["button_" .. sign.id] = b.frame
@@ -239,7 +236,7 @@ local function showTip(data: any)
 	refs.tip = f
 	Ui.sticker(f, tip.pic, UDim2.fromOffset(46, 30), UDim2.fromOffset(98, 98)).Rotation = -5
 	Ui.text(f, tip.title, UDim2.fromOffset(100, 6), UDim2.fromOffset(182, 32), Ui.fitpx(tip.title, 182, 23, true), { align = LEFT })
-	Ui.text(f, tip.why, UDim2.fromOffset(100, 36), UDim2.fromOffset(182, 24), Ui.fitpx(tip.why, 182, 18, true), { align = LEFT, color = Ui.DIM })
+	Ui.text(f, tip.why, UDim2.fromOffset(100, 34), UDim2.fromOffset(182, 34), if Ui.wide(tip.why, 18) > 182 then 14 else 18, { align = LEFT, color = Ui.DIM, wrap = true })
 	if tip.can then
 		local plate = Ui.panel(f, UDim2.new(1, -14, 0.5, -3), UDim2.fromOffset(126, 50), C.green, V2(1, 0.5))
 		local text = if tip.cost then L.num(tip.cost) else tip.verb or ""
@@ -282,17 +279,6 @@ local function buildCamp()
 	-- Что делать новичку.
 	refs.hintBoard = Ui.panel(bottom, UDim2.new(0.5, 0, 1, -134), UDim2.fromOffset(0, 54), C.yellow, V2(0.5, 1))
 	refs.hint = Ui.text(refs.hintBoard, "", UDim2.new(), UDim2.new(1, 0, 1, -5), 26, { color = Ui.INK })
-	-- Начать заново: сколько осталось, а когда готово, плита жёлтая.
-	local reb = note(bottom, UDim2.new(0.5, 164, 1, -2), UDim2.fromOffset(244, 84), V2(0, 1), C.violet, function()
-		if Hud.open then
-			Hud.open("rebirth")
-		end
-	end)
-	refs.rebirth = reb
-	Ui.sticker(reb.frame, "tuft", UDim2.new(0, 50, 0.4, 0), UDim2.fromOffset(112, 112)).Rotation = -5
-	Ui.text(reb.frame, L.t("rebirth"), UDim2.fromOffset(104, 8), UDim2.new(1, -116, 0, 30), Ui.fitpx(L.t("rebirth"), 126, 23, true), { align = LEFT })
-	refs.rebirthNeed = Ui.text(reb.frame, "", UDim2.fromOffset(104, 35), UDim2.new(1, -116, 0, 22), 17, { align = LEFT, color = C.yellow })
-	refs.rebirthBar, refs.rebirthFill = Ui.bar(reb.frame, UDim2.new(0, 104, 1, -25), UDim2.new(1, -124, 0, 11), C.yellow)
 
 	refs.sky = Ui.text(safe, "", UDim2.new(0.5, 0, 0, -2), UDim2.fromOffset(600, 30), 24, { anchor = V2(0.5, 0), over = true })
 	refs.event = Ui.text(safe, "", UDim2.new(0.5, 0, 0, 29), UDim2.fromOffset(700, 30), 23, { anchor = V2(0.5, 0), over = true })
@@ -456,7 +442,7 @@ function Hud.quiet(on: boolean): boolean
 	for _, key in { "bottom", "sky", "event", "boosts", "rate" } do
 		refs[key].Visible = not on
 	end
-	refs.best.Visible = not guided
+	refs.best.Visible = not guided and refs.tip == nil
 	local goal = not on and not guided and refs.stepFill:GetAttribute("On") == true
 	refs.step.frame.Visible, refs.stepSmall.frame.Visible = goal and not folded("f_step"), goal and folded("f_step")
 	refs.who.frame.Visible, refs.whoList.Visible = not on, not on and not folded("f_who")
@@ -510,10 +496,6 @@ function Hud.refresh(data: any)
 	local need = Balance.rebirthNeed(data.rebirths)
 	local ready = data.speed >= need
 	refs.rebirthFill.Size = UDim2.fromScale(math.clamp(math.log10(1 + data.speed) / math.log10(1 + need), 0.04, 1), 1)
-	refs.rebirthBar.Visible = not ready
-	refs.rebirthNeed.Text = if ready then L.t("rebirth_ready") else L.t("rebirth_at", L.num(need))
-	refs.rebirth.set(if ready then C.red else C.violet)
-	refs.rebirth.frame.Visible = ready -- пока рано, хватит окна «Трасса»: лишняя карточка загромождает экран
 	Hud.dot("rebirth", ready)
 	refs.best.Text = if data.best > 0 then L.t("best_far", L.far(data.best)) else ""
 	refs.mult.Text = if data.coinMult > 1.01 then "×" .. L.num(data.coinMult) else ""

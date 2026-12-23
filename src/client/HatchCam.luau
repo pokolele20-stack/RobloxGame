@@ -25,9 +25,9 @@ export type Hero = { turn: number?, high: number?, look: number?, see: number?, 
 function Cam.hero(e: any): Shot
 	local h: Hero = e.act.hero or {}
 	local view = Env.view()
-	local plan = (h.see or 1.38) * (if e.tier then 1.08 else 1) -- у ступеней подпись выше на строку
+	local plan = (h.see or 1.38) * (if e.tier then 1.19 else 1) -- у ступеней под именем ещё ряд умений: зверь выше и чуть мельче
 	local see = math.max(plan, e.wide * 1.2 / (view.X / view.Y) / e.tall)
-	return { t = e.time, turn = h.turn or 0.42, high = h.high or 0.3, look = (h.look or 0.36) + (see - (h.see or 1.38)) * (if e.tier and see == plan then -0.35 else 0.26), see = see, side = h.side or 0, on = 1 }
+	return { t = e.time, turn = h.turn or 0.42, high = h.high or 0.3, look = (h.look or 0.36) - (if e.tier then 0.13 else 0) + (see - plan) * (if e.tier then 0.14 else 0.26), see = see, side = h.side or 0, on = 1 }
 end
 
 local NAMES = 9

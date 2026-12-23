@@ -412,7 +412,8 @@ local function react(s: Sim.State, events: { Sim.Event })
 		elseif e.kind == "zone" then
 			World.zone(e.value :: number)
 			gate = e.value :: number
-			TrackView.open(s.d - Sim.ROOM.zone[1], s.d + Sim.ROOM.zone[2])
+			local room = Sim.room(s)
+			TrackView.open(s.d - room[1], s.d + room[2])
 			Hud.zone(e.value :: number)
 			Sound.play("zone")
 		elseif e.kind == "caught" then
