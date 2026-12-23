@@ -91,7 +91,7 @@ function Egg.new(e: any)
 	local stuff = STUFF[e.r.egg]
 	local color = hex("FFD27A")
 	local n: any = {
-		k = k, way = plan.ways[way], stuff = stuff, level = 0, pieces = {}, index = {}, webs = {}, chunks = {}, embers = {}, holes = {}, cues = {}, mid = V3(0, MID * k, 0),
+		k = k, way = plan.ways[way], stuff = stuff, level = 0, pieces = {}, index = {}, webs = {}, chunks = {}, embers = {}, bursts = {}, holes = {}, cues = {}, mid = V3(0, MID * k, 0),
 		lean = Vector3.zero, leanV = Vector3.zero, squash = 0, squashV = 0, hop = 0, hopV = 0, lid = 0, lidV = 0, slide = Vector3.zero, slideTo = Vector3.zero, crook = 0, crookTo = 0,
 		hits = 0, wait = 0.9, main = hex(e.egg.shell), spot = hex(e.egg.spot), inner = hex(stuff.inner), heat = 0, flare = 0, color = color, tilt = 0, lying = 0, damp = 1, sized = 9, yaw = 0, yawV = 0, yawTo = 0,
 	}
@@ -294,7 +294,20 @@ local function flush(n: any)
 		c.fn(true)
 	end
 end
+-- Вспышек разом не больше восьми: если стучать очень быстро, лишние пропускаются.
+local BURSTS = 8
 local function burst(e: any, at: Vector3, count: number, o: any)
+	local live = e.n.bursts
+	local now = e.n.clock
+	for i = #live, 1, -1 do
+		if live[i] < now then
+			table.remove(live, i)
+		end
+	end
+	if #live >= BURSTS then
+		return
+	end
+	table.insert(live, now + o.life + 0.3)
 	Fx.burst(e.stage * CF(at), count, o)
 end
 -- Крошка здешней скорлупы из точки at в сторону out.

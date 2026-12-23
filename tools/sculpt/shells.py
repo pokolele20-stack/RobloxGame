@@ -26,7 +26,7 @@ EGGS = {
     'egg_pine': dict(tight=True, face=(14, 2.9, .5), cut=(('Straw', .62), ('Wood', .5), ('Bark', .3)), cap=4.45, top=(), seed=4),
     'egg_crystal': dict(face=(16, 2.75, 1.25), cut=(('Lilac', .75), ('Pink', .5), ('Vio2', .3)), cap=4.35, top=(), seed=7, whole=('rim',)),
     'egg_desert': dict(face=(14, 2.5, 1.0), cut=(('Straw', .7), ('Gold2', .5), ('Bark', .35)), cap=4.3, top=('horn',), seed=5),
-    'egg_candy': dict(face=(9, 2.3, .8), cut=(('Cream', .75), ('Gold2', .6), ('Red', .22)), cap=4.4, top=('stem',), seed=6),
+    'egg_candy': dict(face=(9, 2.3, .8), cut=(('Cream', .75), ('Gold2', .6), ('Red', .22)), cap=4.4, top=('stem',), seed=6, first=(((31, 2.4), (12, 3.75)), ((0, 2.6), (-25, 3.45)), ((0, 2.6), (31, 2.4)))),
     'egg_lava': dict(face=(12, 2.8, .4), cut=(('Obs2', .7), ('Red', .55), ('Obs', .3)), cap=4.3, top=('flame', 'horn'), seed=8),
     'egg_shroom': dict(face=(14, 1.9, .6), cut=(('Cream', .7), ('Lilac', .5), ('Teal2', .25)), cap=3.75, top=('cap', 'gill'), seed=9),
     'egg_space': dict(face=(12, 3.1, 1.2), cut=(('Lilac', .7), ('GlowPink', .45), ('Night', .3)), cap=4.4, top=(), seed=10),
@@ -191,6 +191,8 @@ def script(e, k, was=()):
     if size[one] < 1.6 or cfg.get('tight'):      # маленький кусок откалывается вместе с соседом сверху: иначе глазу тесно
         near = [n for n in link[one] if n in ok and far(n) < 60 and size[n] < 1.9]
         if near: first.append(min(near, key=lambda n: np.linalg.norm(mid[n] - mid[one] - A(0, 0, .5)) + 2.2 * face[n] + .04 * max(0, far(n) - 30)))
+    if 'first' in cfg:      # бант: рвётся первым, иначе он закрывает любую дыру вместе с глазом
+        first = [min(ok, key=lambda n: np.linalg.norm(mid[n] - EGG.at(a, z))) for a, z in cfg['first'][k]]; one = first[0]
     more = [n for n in {q for w in first for q in link[w]} if n in ok and n not in first and far(n) < 66]; two = pick(side * (32, 24, 20)[k], (3.6, 3.4, 3.0)[k], more or [n for n in ok if n not in first], big=.6)
     used = [*first, two]; pool = [n for n in ok if n not in used and not any(n in link[q] for q in used)] or [n for n in ok if n not in used]; three = pick(-side * (32, 36, 30)[k], (2.0, 2.3, 3.0)[k], pool, big=1)
     # мост между дырами: дешевле в обход лица
