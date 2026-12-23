@@ -11,7 +11,7 @@
 | **`bash tools/promo/trailer/hatch.sh`** | **переснять только сцены вылупления** и собрать ролик заново. Остальные кадры берутся из `promo2.clean.mp4` (ролик без надписей, его оставляет монтаж) |
 | `bash tools/promo/trailer/takes.sh chase leap` | переписать отдельные дубли |
 | `node tools/promo/trailer/shoot.mjs проба 480 @zoom/6,@title/8 3` | шесть кадров одного плана и восемь другого, по три прохода |
-| `python3 tools/promo/trailer/check2.py promo2 promo2.mp4` | замеры, пока не удалён `out/trailer/promo2.json` |
+| `python3 tools/promo/trailer/check2.py promo2 promo2.mp4` | замеры по записи рендера `out/trailer/promo2.json` и готовому видео |
 
 Нужны `RBX_KEY_FILE`, `WEB` и номер версии игры в `out/draft`. Перед `hatch.sh` там должна стоять версия с новыми сценами вылупления. Если в них сдвинулись удары по яйцу, взрыв или прыжок зверя, поправить отрезки `t` у планов `egg1`…`drake` в `shots.mjs`: сейчас удары на 0,17, 0,57, 0,97, 1,37, 1,77 и 2,17 с дубля, взрыв на 4,13, прыжок льва с 6 по 7,2, пламя дракона с 6.
 

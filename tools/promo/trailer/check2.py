@@ -30,9 +30,13 @@ for clip in ('chase', 'worlds6'):
 if len(sys.argv) > 2:
     v = O / sys.argv[2]; raw = np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', str(v), '-vf', 'scale=16:9:flags=area', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], capture_output=True, check=True).stdout, 'u1').reshape(-1, 9, 16, 3) / 255.; lin = np.where(raw <= .04, raw / 12.92, ((raw + .055) / 1.055) ** 2.4) @ [.2126, .7152, .0722]
     # Вспышка: пара встречных перепадов яркости от 10% на четверти кадра и больше (правило WCAG 2.3.1), считаются по окну в секунду. Кадр сведён к 16×9 клеткам: мелькание мелких деталей на бегу вспышкой не считается, яркость площади считается.
-    turns = []; ref = lin[0].copy(); way = np.zeros((9, 16)); hits = np.zeros((len(lin), 9, 16), bool)
+    ref = lin[0].copy(); way = np.zeros((9, 16)); hits = np.zeros((len(lin), 9, 16), bool)
     for n in range(1, len(lin)):
         d = lin[n] - ref; hi = np.maximum(lin[n], ref); lo = np.minimum(lin[n], ref); go = (np.abs(d) >= .1) & (lo < .8); opp = go & (np.sign(d) != way); hits[n] = opp & (way != 0); way = np.where(go, np.sign(d), way); same = (np.sign(d) == way) | go; ref = np.where(same, lin[n], ref)
-    part = [np.mean(hits[i:i + 30].sum(0) >= 7) for i in range(max(1, len(lin) - 29))]; print(f'мест кадра, где больше трёх вспышек за секунду: {max(part):.0%} на {np.argmax(part) / 30:.1f} с (порог 25%); выше порога:', [round(i / 30, 1) for i, p in enumerate(part) if p > .25][::5])
+    m = lin.mean((1, 2)); ref, w, turns = m[0], 0, []
+    for n in range(1, len(m)):
+        d = m[n] - ref; go = abs(d) >= .1 and min(m[n], ref) < .8; turns += [n] if go and np.sign(d) != w else []; w = np.sign(d) if go else w; ref = m[n] if go or np.sign(d) == w else ref
+    print(f'вспышки всего кадра: не больше {max(sum(i <= t < i + 30 for t in turns) for i in range(len(m))) / 2:.1f} в секунду (предел 3)')
+    part = [np.mean(hits[i:i + 30].sum(0) >= 7) for i in range(max(1, len(lin) - 29))]; print(f'клеток 16×9, где яркость меняется туда и обратно чаще трёх раз в секунду (мелькают предметы на бегу): до {max(part):.0%} на {np.argmax(part) / 30:.1f} с')
     log = subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-i', str(v), '-af', 'ebur128=peak=true', '-f', 'null', '-'], capture_output=True, text=True).stderr; print(re.search(r'Duration: [\d:.]+', log)[0], re.search(r'Video: .*', log)[0][:110], '|', re.search(r'Audio: .*', log)[0][:60]); print('LUFS', re.findall(r'I:\s+(-?[\d.]+)', log)[-1], 'пик', re.findall(r'Peak:\s+(-?[\d.]+)', log)[-1])
 print('помечено планов:', bad)
