@@ -27,6 +27,9 @@ local player = Env.player
 -- Язык и настройки известны до постройки экрана.
 State.load()
 L.ru = State.data.settings.ru == true
+if L.ru then
+	Ui.russian()
+end
 World.init()
 World.weather(Weather.of((Workspace:GetAttribute("Window") :: number?) or 0).id)
 Controls.init()
@@ -59,7 +62,7 @@ local function startRun()
 			RunView.begin(true, r.data.seed, r.data.stats)
 		end
 	else
-		Hud.toast(L.t("failed"), "FF8A7A")
+		Hud.toast(L.t("failed"))
 	end
 	starting = false
 end
@@ -68,14 +71,14 @@ Hud.run_ = startRun
 Net.On("Run.Revive", RunView.revive)
 Net.On("Announce", function(info: any)
 	if info.kind == "yeti" then
-		Hud.toast(if info.name then L.t("event_by", info.name) else L.t("event_on"), "FF8A7A")
+		Hud.toast(if info.name then L.t("event_by", info.name) else L.t("event_on"))
 		Sound.play("roar")
 	elseif info.kind == "hatch" or info.kind == "tame" then
 		local pet = PetData.pets[info.s]
 		local name = (if info.m ~= "normal" then L.name(PetData.MUTATION[info.m]) .. " " else "") .. L.name(pet)
-		Hud.toast(L.t("hatched_by", info.name, name), PetData.RARITY[pet.rarity].color)
+		Hud.toast(L.t("hatched_by", info.name, name))
 	elseif info.kind == "track" then
-		Hud.toast(L.t("track_by", info.name), "FFE04A")
+		Hud.toast(L.t("track_by", info.name))
 	end
 end)
 -- «Путь каюра» и альбом: награда приходит сразу.
@@ -85,12 +88,12 @@ Net.On("Journey", function(info: any)
 end)
 Net.On("Level", function(info: any)
 	if info.level % 5 == 0 then
-		Hud.toast(L.t("level_up", L.name(PetData.pets[info.s]), info.level), "B8FF3D")
+		Hud.toast(L.t("level_up", L.name(PetData.pets[info.s]), info.level))
 	end
 end)
 Workspace:GetAttributeChangedSignal("Window"):Connect(function()
 	local weather = Weather.of((Workspace:GetAttribute("Window") :: number?) or 0)
-	Hud.toast(L.t("track_new", L.name(weather), if L.ru then weather.dru else weather.den), weather.color)
+	Hud.toast(L.t("track_new", L.name(weather), if L.ru then weather.dru else weather.den))
 	World.weather(weather.id)
 end)
 MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId: number, productId: number, bought: boolean)
@@ -151,7 +154,7 @@ if State.data.intro then
 	Hud.show(true)
 	Sound.music("camp")
 	if ((Workspace:GetAttribute("YetiEvent") :: number?) or 0) > Workspace:GetServerTimeNow() then
-		Hud.toast(L.t("event_on"), "FF8A7A")
+		Hud.toast(L.t("event_on"))
 	end
 else
 	-- Новый игрок с первой секунды в погоне.

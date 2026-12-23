@@ -41,7 +41,7 @@ end
 TV.studs = studs
 
 -- Подарок на дороге: светящийся шар со знаком.
-local ORB = { rage = { "FF5C3D", "bolt" }, shield = { "4FA8FF", "check" }, magnet = { "FFD93D", "coin" } }
+local ORB = { rage = { "FF5C3D", "rush" }, shield = { "4FA8FF", "shield" }, magnet = { "FFD93D", "magnet" } }
 function TV.orb(at: CFrame, what: string, parent: Instance): BasePart
 	local look = ORB[what]
 	local color = Color3.fromHex(look[1])
@@ -52,7 +52,7 @@ function TV.orb(at: CFrame, what: string, parent: Instance): BasePart
 	core.Transparency = 0.2
 	Make.emitter(ball, { color = color, color2 = Color3.new(1, 1, 1), size = 1.8, life = 0.9, speed = 9, rate = 22 })
 	local g = Ui.new("BillboardGui", { Size = UDim2.fromScale(5.4, 5.4), LightInfluence = 0, MaxDistance = 500 }, ball)
-	Ui.icon(g, look[2], UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1))
+	Ui.pic(g, look[2], UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.8, 0.8), nil, Vector2.new(0.5, 0.5))
 	return ball
 end
 

@@ -46,7 +46,7 @@ end
 
 local function billboard(parent: BasePart, size: UDim2, offset: Vector3): (BillboardGui, TextLabel)
 	local g = Ui.new("BillboardGui", { Size = size, StudsOffsetWorldSpace = offset, AlwaysOnTop = false, MaxDistance = 220, LightInfluence = 0 }, parent)
-	local label = Ui.text(g, "", UDim2.new(), UDim2.fromScale(1, 1), 24)
+	local label = Ui.text(g, "", UDim2.new(), UDim2.fromScale(1, 1), 24, { over = true })
 	label.TextScaled = true
 	return g, label
 end
@@ -58,14 +58,14 @@ local function alive(id: string, at: CFrame)
 end
 
 -- Круг на снегу: зашёл в него, открылось окно.
-local function station(window: string, icon: string, at: Vector3, color: string)
+local function station(window: string, at: Vector3, color: string)
 	local ring = Make.part(Vector3.new(0.5, 13, 13), CFrame.new(at + Vector3.new(0, 0.35, 0)) * CFrame.Angles(0, 0, math.pi / 2), c(color), folder, Enum.Material.Neon, Enum.PartType.Cylinder)
 	ring.Transparency = 0.45
 	ring.CastShadow = false
 	local anchor = Make.anchor(CFrame.new(at + Vector3.new(0, 9, 0)), folder)
-	local g = Ui.new("BillboardGui", { Size = UDim2.fromScale(9, 9), LightInfluence = 0, MaxDistance = 260 }, anchor)
-	Ui.icon(g, icon, UDim2.fromScale(0.5, 0.36), UDim2.fromScale(0.72, 0.72))
-	local label = Ui.text(g, L.t(window), UDim2.fromScale(0, 0.7), UDim2.fromScale(1, 0.28), 24)
+	local g = Ui.new("BillboardGui", { Size = UDim2.fromScale(12, 3.4), LightInfluence = 0, MaxDistance = 260 }, anchor)
+	local plank = Ui.pic(g, "plank", UDim2.new(), UDim2.fromScale(1, 1), Ui.C.timber)
+	local label = Ui.text(plank, L.t(window), UDim2.fromScale(0.1, 0.12), UDim2.fromScale(0.8, 0.66), 24, { color = Ui.CREAM })
 	label.TextScaled = true
 	table.insert(stations, { window = window, at = at, ring = ring, inside = false })
 end
@@ -74,14 +74,13 @@ local board: Frame
 -- Доска «Следы»: кто бегает по нынешней трассе.
 local function drawBoard()
 	board:ClearAllChildren()
-	Ui.text(board, L.t("tracks"), UDim2.fromScale(0, 0.01), UDim2.fromScale(1, 0.14), 62, { color = c("FFE04A") })
+	Ui.text(board, L.t("tracks"), UDim2.fromScale(0, 0.01), UDim2.fromScale(1, 0.14), 62)
 	local y = 0.17
 	for _, w in Track.wildOf((Workspace:GetAttribute("TrackSeed") :: number?) or 1) do
 		if w.pet ~= "" and y < 0.95 then
 			local pet = PetData.pets[w.pet]
-			local rarity = PetData.RARITY[pet.rarity]
-			Ui.text(board, L.name(pet), UDim2.fromScale(0.03, y), UDim2.fromScale(0.68, 0.11), 44, { align = Enum.TextXAlignment.Left, color = c(rarity.color) })
-			Ui.text(board, `{L.num(w.d)} {L.t("m")}`, UDim2.fromScale(0.7, y), UDim2.fromScale(0.27, 0.11), 44, { align = Enum.TextXAlignment.Right })
+			Ui.text(board, L.name(pet), UDim2.fromScale(0.03, y), UDim2.fromScale(0.68, 0.11), 44, { align = Enum.TextXAlignment.Left, color = Ui.RANK[pet.rarity] })
+			Ui.text(board, L.t("far", L.far(w.d)), UDim2.fromScale(0.7, y), UDim2.fromScale(0.27, 0.11), 44, { align = Enum.TextXAlignment.Right })
 			y += 0.115
 		end
 	end
@@ -107,7 +106,7 @@ local function drawPodium()
 	for i, spot in podium do
 		local row = rows[i]
 		local key = if row then `{row.pet.s}:{row.pet.m}` else ""
-		spot.label.Text = if row then `{i}. {row.name}\n{L.num(row.best)} {L.t("m")}` else ""
+		spot.label.Text = if row then `{row.name}\n{L.t("far", L.far(row.best))}` else ""
 		if key ~= spot.key then
 			spot.key = key
 			if spot.rig then
@@ -126,16 +125,16 @@ function Camp.build()
 	-- Дорога от площади к старту.
 	for i = 0, 17 do
 		local z = 176 - i * 20
-		local road = Make.part(Vector3.new(44, 0.6, 20), CFrame.new(0, 0.05, z), if i % 2 == 0 then c("FFF4D6") else c("FFE9B8"), folder)
+		local road = Make.part(Vector3.new(44, 0.6, 20), CFrame.new(0, 0.05, z), if i % 2 == 0 then c("EDF4FA") else c("DCE8F3"), folder)
 		TrackView.studs(road, road.Color)
 		for side = -1, 1, 2 do
-			Make.part(Vector3.new(3, 2.2, 20), CFrame.new(side * 23.5, 0.6, z), if i % 2 == 0 then c("FF5C7A") else Color3.new(1, 1, 1), folder)
+			Make.part(Vector3.new(3, 2.2, 20), CFrame.new(side * 23.5, 0.6, z), if i % 2 == 0 then c("C8423C") else Color3.new(1, 1, 1), folder)
 		end
 	end
 	-- Круглая площадь у костра.
-	local plaza = Make.part(Vector3.new(0.6, 124, 124), CFrame.new(0, 0.06, 232) * CFrame.Angles(0, 0, math.pi / 2), c("FFF4D6"), folder, nil, Enum.PartType.Cylinder)
+	local plaza = Make.part(Vector3.new(0.6, 124, 124), CFrame.new(0, 0.06, 232) * CFrame.Angles(0, 0, math.pi / 2), c("E4EEF7"), folder, nil, Enum.PartType.Cylinder)
 	plaza.CastShadow = false
-	Make.part(Vector3.new(0.5, 132, 132), CFrame.new(0, 0.04, 232) * CFrame.Angles(0, 0, math.pi / 2), c("FF5C7A"), folder, nil, Enum.PartType.Cylinder).CastShadow = false
+	Make.part(Vector3.new(0.5, 132, 132), CFrame.new(0, 0.04, 232) * CFrame.Angles(0, 0, math.pi / 2), c("C8423C"), folder, nil, Enum.PartType.Cylinder).CastShadow = false
 	Rig.static("start_gate", nil, CFrame.new(0, 0, Path.START_Z + 62), nil, folder)
 	-- Старт виден из лагеря: снежная дорога уходит вдаль.
 	for i = 0, 24 do
@@ -213,10 +212,10 @@ function Camp.build()
 	-- Пещера, в которой спит король йети.
 	Rig.static("cave", nil, YETI * CFrame.new(0, 0, 10), nil, folder)
 
-	station("trade", "coin", Vector3.new(-28, 0, 236), "FFD93D")
-	station("garage", "vip", Vector3.new(26, 0, 236), "FF6B7A")
-	station("top", "crown", Vector3.new(0, 0, 244), "C79BFF")
-	station("tracks", "paw", Vector3.new(-32, 0, -132), "5CD6FF")
+	station("trade", Vector3.new(-28, 0, 236), "FFD93D")
+	station("garage", Vector3.new(26, 0, 236), "FF6B7A")
+	station("top", Vector3.new(0, 0, 244), "C79BFF")
+	station("tracks", Vector3.new(-32, 0, -132), "5CD6FF")
 end
 
 -- Дальняя дорога мешает настоящей трассе: на время заезда прячется.
@@ -284,10 +283,10 @@ local function grow(player: Player, plot: Plot, members: { Party.Member })
 			p.rig = Party.petRig(pet.s, pet.m, math.min(Party.reach(pet, 6, 1), p.reach, 24), p.reach * 1.26)
 			old:destroy()
 			if player == Env.player and player:GetAttribute("Running") ~= true then
-				Fx.burst(p.at * CFrame.new(0, p.rig.height * 0.5, 0), 22, { color = c("B8FF3D"), color2 = c("FFE04A"), size = 2, life = 0.8, speed = 20 })
+				Fx.burst(p.at * CFrame.new(0, p.rig.height * 0.5, 0), 22, { color = c("FFC94A"), color2 = c("FFE04A"), size = 2, life = 0.8, speed = 20 })
 				local anchor = Make.anchor(p.at * CFrame.new(0, p.rig.height + 3, 0), plot.folder)
 				local _, label = billboard(anchor, UDim2.fromScale(12, 3), Vector3.zero)
-				label.Text, label.TextColor3 = L.t("age", pet.level) .. "!", c("B8FF3D")
+				label.Text, label.TextColor3 = L.t("age", pet.level), Ui.CREAM
 				Sound.play("level")
 				Ui.tween(anchor, 1.6, { CFrame = anchor.CFrame * CFrame.new(0, 6, 0) }, Enum.EasingStyle.Quad)
 				task.delay(1.7, anchor.Destroy, anchor)
@@ -423,8 +422,8 @@ function Camp.update(dt: number, inCamp: boolean)
 				end
 				for i, n in plot.nests do
 					local ready = n.ready <= now
-					n.label.Text = if ready then L.t("hatch") .. "!" else L.time(n.ready - now)
-					n.label.TextColor3 = if ready then c("B8FF3D") else Color3.new(1, 1, 1)
+					n.label.Text = if ready then L.t("hatch") else L.time(n.ready - now)
+					n.label.TextColor3 = if ready then c("FFC94A") else Color3.new(1, 1, 1)
 					local wobble = if ready then math.sin(t * 18) * 0.16 * math.max(0, math.sin(t * 3 + i)) else math.sin(t * 2 + i) * 0.03
 					local hop = if ready then math.abs(math.sin(t * 3 + i)) * 0.8 else 0
 					n.rig:place(n.at * CFrame.new(0, hop, 0) * CFrame.Angles(0, 0, wobble))

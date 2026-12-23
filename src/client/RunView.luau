@@ -144,12 +144,12 @@ local function meet(s: Sim.State)
 	local anchor = Make.anchor(CFrame.identity, rig.model)
 	anchor.Name = "Board"
 	local board = Ui.new("BillboardGui", { Size = UDim2.fromScale(20, 6), StudsOffsetWorldSpace = Vector3.new(0, 5, 0), AlwaysOnTop = true, LightInfluence = 0 }, anchor)
-	local label = Ui.text(board, L.name(pet), UDim2.new(), UDim2.fromScale(1, 0.55), 30, { color = color })
+	local label = Ui.text(board, L.name(pet), UDim2.new(), UDim2.fromScale(1, 0.55), 30, { over = true })
 	label.TextScaled = true
-	local back, fill = Ui.bar(board, UDim2.fromScale(0.5, 0.62), UDim2.fromScale(0.8, 0.26), { rarity.color, "FFFFFF" }, Vector2.new(0.5, 0))
-	back.BackgroundTransparency = 0.2
+	local back, fill = Ui.bar(board, UDim2.fromScale(0.5, 0.64), UDim2.fromScale(0.7, 0.14), color, Vector2.new(0.5, 0))
+	back.BackgroundColor3 = Ui.INK
 	wild = { rig = rig, x = 0, gap = w.gap, ring = fill, label = label, board = board, out = nil, won = false }
-	Hud.pop(L.t("wild_near"), rarity.color, true)
+	Hud.pop(L.t("wild_near"))
 	Sound.play("wild")
 end
 
@@ -272,7 +272,7 @@ function RunView.revive()
 	yetiMood = "run"
 	Sound.bend(1)
 	Hud.closeRevive()
-	Hud.pop(L.t("saved"), "7CFF5C", true)
+	Hud.pop(L.t("saved"))
 	Sound.play("nitro")
 	Fx.shake(2)
 end
@@ -326,7 +326,7 @@ local function react(s: Sim.State, events: { Sim.Event })
 				Fx.burst(at, 26, { color = Color3.fromHex("FFF27A"), color2 = Color3.fromHex("FF8AF0"), size = 2.6, life = 0.8, speed = 34 })
 			end
 			Sound.play("egg")
-			Hud.pop(L.t("egg_found"), "FFE04A", true)
+			Hud.pop(L.t("egg_found"))
 			Fx.shake(0.8)
 		elseif e.kind == "near" then
 			counts.near += 1
@@ -338,25 +338,25 @@ local function react(s: Sim.State, events: { Sim.Event })
 			local caught = wild :: Beastie
 			caught.won = true
 			Sound.play("tame")
-			Hud.pop(L.t("tamed", caught.label.Text), "B8FF3D", true)
+			Hud.pop(L.t("tamed", caught.label.Text))
 			Hud.flash("B8FF3D")
 			Fx.burst(caught.rig:node("Body"), 40, { color = Color3.fromHex("B8FF3D"), color2 = Color3.fromHex("FFE04A"), size = 3, life = 0.9, speed = 44 })
 			Fx.shake(1.5)
 		elseif e.kind == "escaped" then
-			Hud.pop(L.t("escaped"), "FF8A7A")
+			Hud.pop(L.t("escaped"), true)
 		elseif e.kind == "rage" and item then
 			TrackView.take(item.id)
 			Sound.play("nitro")
-			Hud.pop(L.t("rage"), "FF7A3D", true)
+			Hud.pop(L.t("rage"))
 			Hud.flash("FF9A3D")
 			Fx.shake(3)
 		elseif (e.kind == "shield_up" or e.kind == "magnet_up") and item then
 			TrackView.take(item.id)
 			Sound.play("egg")
-			Hud.pop(L.t(e.kind), if e.kind == "shield_up" then "8FC8FF" else "FFE04A", true)
+			Hud.pop(L.t(e.kind), true)
 		elseif e.kind == "mud" then
 			Sound.play("land", 0.7)
-			Hud.pop(L.t("mud"), "D9A86B")
+			Hud.pop(L.t("mud"), true)
 		elseif e.kind == "bounce" and item then
 			flight = true
 			TrackView.take(item.id)
@@ -379,7 +379,7 @@ local function react(s: Sim.State, events: { Sim.Event })
 				roarUntil = clock + 0.9
 				Sound.play("roar", 1.2)
 			else
-				Hud.pop(L.t("shield"), "8FE3FF")
+				Hud.pop(L.t("shield"), true)
 			end
 		elseif e.kind == "boost" then
 			Sound.play("boost")
@@ -478,7 +478,7 @@ function RunView.update(dt: number)
 		if clock > 1.9 then
 			phase = "ride"
 			yetiMood = "run"
-			Hud.pop(L.t("run"), "FFE04A", true)
+			Hud.pop(L.t("run"))
 			Fx.shake(1.5)
 		end
 	elseif phase == "ride" then
@@ -503,7 +503,7 @@ function RunView.update(dt: number)
 	updateWild(dt, s)
 	if recordAt > 200 and s.d > recordAt then
 		recordAt = 0
-		Hud.pop(L.t("record"), "FFE04A", true)
+		Hud.pop(L.t("record"))
 		Sound.play("win")
 		for side = -1, 1, 2 do
 			Fx.burst(Path.frame(s.d + 12, side * 24, 8), 40, { color = Color3.fromHex("FFE04A"), color2 = Color3.fromHex("FF6BF2"), size = 2.6, life = 1.2, speed = 60, gravity = 40 })

@@ -1,8 +1,9 @@
 <!doctype html><meta charset=utf-8><style>
-@font-face{font-family:F;src:url(/fonts/nunito-cyrillic.woff2);unicode-range:U+0400-04FF}
-@font-face{font-family:F;src:url(/fonts/nunito-latin.woff2);unicode-range:U+0000-03FF,U+2000-2BFF}
+@font-face{font-family:DenkOne;src:url(/fonts/denk-one/latin-400)}
+@font-face{font-family:Oswald;src:url(/fonts/oswald/cyrillic-700);unicode-range:U+0400-04FF}
+@font-face{font-family:Oswald;src:url(/fonts/oswald/latin-700);unicode-range:U+0000-03FF,U+2000-2BFF}
 *{box-sizing:border-box;margin:0}body{overflow:hidden;background:#000}#s{position:relative;overflow:hidden}
-canvas{position:absolute;left:0;top:0}.g{position:absolute}.t{position:absolute;inset:0;display:flex;font-family:F;font-weight:900;line-height:1.0;white-space:nowrap;paint-order:stroke fill;-webkit-text-stroke-linejoin:round}
+canvas{position:absolute;left:0;top:0}.g{position:absolute}.t{position:absolute;inset:0;display:flex;font-family:DenkOne;line-height:1.0;white-space:nowrap;paint-order:stroke fill;-webkit-text-stroke-linejoin:round}
 </style><div id=s></div><script type=importmap>{"imports":{"three":"/three/build/three.module.js"}}</script><script type=module>
 import * as T from 'three';
 const geo=await (await fetch('/geo.json')).json(), cache={}, col=h=>new T.Color('#'+h);
@@ -28,6 +29,14 @@ function scene(parts,sh){const s=new T.Scene();for(const [k,c,z,h,tr,neon,gl] of
 function camera(cam,a){const [c,fov]=cam,q=new T.PerspectiveCamera(fov,a,.1,4000);const m=new T.Matrix4().set(c[3],c[4],c[5],c[0],c[6],c[7],c[8],c[1],c[9],c[10],c[11],c[2],0,0,0,1);q.position.setFromMatrixPosition(m);q.quaternion.setFromRotationMatrix(m);return q}
 const R=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});R.shadowMap.enabled=true;R.toneMapping=T.NoToneMapping;
 function small(v,w,h){R.setSize(w,h);R.setClearColor(0,0);const s=scene(v.v,false);s.add(new T.AmbientLight(0xffffff,1.9));const l=new T.DirectionalLight(0xffffff,2.1);l.position.set(-.6,1,-.7);s.add(l);R.render(s,camera(v.cam,w/h));return R.domElement.toDataURL()}
+const imgs={};async function pics(d){const ids=new Set;JSON.stringify(d,(k,v)=>{if(k=='i'&&typeof v=='string')ids.add(v.replace(/\D/g,''));return v});for(const i of ids)if(!imgs[i]){const m=new Image;m.src='/icons/'+i+'.png';try{await m.decode();imgs[i]=m}catch{console.error('нет картинки',i)}}}
+// Картинка интерфейса: вписанная, растянутая, нарезанная на девять частей или плиткой, и покрашенная.
+function pic(o,w,h){const c=document.createElement('canvas'),m=imgs[o.i.replace(/\D/g,'')],K=2;c.width=Math.max(1,w*K);c.height=Math.max(1,h*K);c.style.cssText='position:absolute;left:0;top:0;width:'+w+'px;height:'+h+'px';if(!m)return c;const x=c.getContext('2d');x.scale(K,K);x.imageSmoothingQuality='high';const W=m.width,H=m.height;
+ if(o.sm=='Slice'){const [a,b,r,q]=o.sc,z=o.ss,L=a*z,T=b*z,R=(W-r)*z,B=(H-q)*z,f=Math.min(1,w/(L+R),h/(T+B)),X=[0,L*f,w-R*f,w],Y=[0,T*f,h-B*f,h],U=[0,a,r,W],V=[0,b,q,H];for(let i=0;i<3;i++)for(let j=0;j<3;j++)if(X[i+1]>X[i]&&Y[j+1]>Y[j])x.drawImage(m,U[i],V[j],U[i+1]-U[i],V[j+1]-V[j],X[i],Y[j],X[i+1]-X[i]+(i<2?.3:0),Y[j+1]-Y[j]+(j<2?.3:0))}
+ else if(o.sm=='Tile'){for(let y=0;y<h;y+=o.ts[3])for(let i=0;i<w;i+=o.ts[1])x.drawImage(m,i,y,o.ts[1],o.ts[3])}
+ else if(o.sm=='Fit'){const k=Math.min(w/W,h/H);x.drawImage(m,(w-W*k)/2,(h-H*k)/2,W*k,H*k)}else x.drawImage(m,0,0,w,h);
+ if(o.ic.toLowerCase()!='ffffff'){const n=document.createElement('canvas');n.width=c.width;n.height=c.height;const y=n.getContext('2d');y.drawImage(c,0,0);y.globalCompositeOperation='multiply';y.fillStyle='#'+o.ic;y.fillRect(0,0,n.width,n.height);y.globalCompositeOperation='destination-in';y.drawImage(c,0,0);n.style.cssText=c.style.cssText;n.style.opacity=1-o.it;return n}
+ c.style.opacity=1-o.it;return c}
 const P=(u,i)=>`calc(${u[i]*100}% + ${u[i+1]}px)`;
 const grad=(g,op)=>`linear-gradient(${(g.r||0)+90}deg,${g.gt?`${op}`:g.g.map(k=>`#${k[1]} ${k[0]*100}%`).join(',')})`;
 function gui(o,par){const ch=o.c||[],one=t=>ch.find(c=>c.t==t),e=document.createElement('div');e.className='g';
@@ -40,17 +49,18 @@ function gui(o,par){const ch=o.c||[],one=t=>ch.find(c=>c.t==t),e=document.create
  e.style.zIndex=o.z;const g=one('UIGradient'),k=one('UICorner'),st=one('UIStroke');
  if(o.bt<1){const bg=document.createElement('div');bg.style.cssText='position:absolute;inset:0;z-index:0';bg.style.opacity=1-o.bt;bg.style.background=g?(g.gt?`linear-gradient(${(g.r||0)+90}deg,#${o.b},transparent)`:grad(g)):'#'+o.b;if(k)bg.style.borderRadius=k.v1[1]+'px';if(st&&st.m=='Border')bg.style.boxShadow=`0 0 0 ${st.v1}px #${st.b}`;e.append(bg)}
  par.append(e);
- if(o.x!==undefined&&o.x!==''){const t=document.createElement('div');t.className='t';t.textContent=o.x;t.style.fontSize=o.px*.93+'px';t.style.color='#'+o.tc;t.style.opacity=1-(o.tt||0);t.style.alignItems=o.ay=='Top'?'flex-start':'center';t.style.justifyContent={Left:'flex-start',Right:'flex-end',Center:'center'}[o.ax];t.style.textAlign=o.ax.toLowerCase();t.style.whiteSpace=o.w?'pre-wrap':'pre';if(st&&st.m!='Border')t.style.webkitTextStroke=`${st.v1*2}px #${st.b}`;e.append(t);
+ if(o.x!==undefined&&o.x!==''){const t=document.createElement('div');t.className='t';t.textContent=o.x;t.style.fontSize=o.px*({DenkOne:.8,Oswald:.68}[o.f]||.8)+'px';t.style.fontFamily=o.f;t.style.color='#'+o.tc;t.style.opacity=1-(o.tt||0);t.style.alignItems=o.ay=='Top'?'flex-start':'center';t.style.justifyContent={Left:'flex-start',Right:'flex-end',Center:'center'}[o.ax];t.style.textAlign=o.ax.toLowerCase();t.style.whiteSpace=o.w?'pre-wrap':'pre';if(st&&st.m!='Border')t.style.webkitTextStroke=`${st.v1*2}px #${st.b}${Math.round(255*(1-(st.bt||0))).toString(16).padStart(2,'0')}`;e.append(t);
   requestAnimationFrame(()=>{if(t.scrollWidth>e.clientWidth*1+3||t.scrollHeight>e.clientHeight+6){(window.over??=[]).push(`${o.x} (${t.scrollWidth}x${t.scrollHeight} в ${e.clientWidth}x${e.clientHeight})`)}})}
- if(o.i){const im=new Image;im.src='/icons/'+o.i.replace(/\D/g,'')+'.png';im.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:contain';im.style.opacity=1-o.it;im.onerror=()=>im.remove();e.append(im)}
+ if(o.i)e.append(pic(o,e.clientWidth,e.clientHeight));
  if(o.v){const w=e.clientWidth||100,h=e.clientHeight||100,im=new Image;im.src=small(o,w*2,h*2);im.style.cssText='position:absolute;inset:0;width:100%;height:100%';e.append(im)}
  let host=e;const gl=one('UIGridLayout'),ll=one('UIListLayout'),pad=one('UIPadding');
  if(o.t=='ScrollingFrame'){e.style.overflow='hidden'}
- if(gl){host=document.createElement('div');host.style.cssText='display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-start';host.style.gap=gl.p[1]+'px';host._grid=gl;e.append(host)}
- if(ll){host=document.createElement('div');host.style.cssText='display:flex;flex-direction:column;align-items:center';host.style.gap=ll.v1+'px';host._list=1;e.append(host)}
+ if(gl){host=document.createElement('div');host.style.cssText='display:flex;flex-wrap:wrap;justify-content:flex-start;align-content:flex-start';host.style.gap=gl.p[1]+'px';host._grid=gl;e.append(host)}
+ if(ll){host=document.createElement('div');host.style.cssText='display:flex;flex-direction:column;align-items:flex-start';host.style.gap=ll.v1+'px';host._list=1;e.append(host)}
  if(pad&&host!=e)host.style.padding=pad.v1.map(x=>x+'px').join(' ');
  (gl||ll?[...ch].sort((a,b)=>(a.lo||0)-(b.lo||0)):ch).filter(c=>c.a).forEach(c=>gui(c,host))}
-window.draw=async d=>{await need(d);window.over=[];const S=document.getElementById('s');S.innerHTML='';S.style.width=d.view[0]+'px';S.style.height=d.view[1]+'px';S.style.background=`linear-gradient(#${d.sky},#${d.fog} 60%)`;
+window.small=small;window.need=need;
+window.draw=async d=>{await need(d);await pics(d);await Promise.all(['DenkOne','Oswald'].map(f=>document.fonts.load('20px '+f,'aя')));window.over=[];const S=document.getElementById('s');S.innerHTML='';S.style.width=d.view[0]+'px';S.style.height=d.view[1]+'px';S.style.background=`linear-gradient(#${d.sky},#${d.fog} 60%)`;
  if(d.parts.length){const s=scene(d.parts,true),dark=d.clock>18.5||d.clock<5;s.background=null;s.fog=new T.Fog('#'+d.fog,240,1150);s.add(new T.HemisphereLight(0xffffff,'#'+d.fog,dark?1.7:1.9));const l=new T.DirectionalLight(0xfff4e0,dark?1.2:2.2),c=camera(d.cam,d.view[0]/d.view[1]);const f=new T.Vector3(0,0,-70).applyQuaternion(c.quaternion).add(c.position);l.position.copy(f).add(new T.Vector3(-90,170,60));l.target.position.copy(f);l.castShadow=true;l.shadow.mapSize.set(4096,4096);const q=l.shadow.camera;q.left=q.bottom=-170;q.right=q.top=170;q.far=500;l.shadow.bias=-.0006;l.shadow.normalBias=.4;s.add(l,l.target);R.setSize(...d.view);R.setClearColor(0,0);R.render(s,c);const im=new Image;im.src=R.domElement.toDataURL();im.style.cssText='position:absolute;left:0;top:0';S.append(im)}
  d.gui.forEach(g=>gui(g,S))};window.ready=1;
 </script>

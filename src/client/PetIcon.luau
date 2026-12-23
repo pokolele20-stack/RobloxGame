@@ -17,7 +17,7 @@ function PetIcon.pet(parent: Instance, species: string, mutation: string, pos: U
 	if shadow then
 		for _, part in rig.model:GetDescendants() do
 			if part:IsA("BasePart") then
-				part.Color = Color3.fromHex("2A2450")
+				part.Color = Ui.INK
 				part.Material = Enum.Material.SmoothPlastic
 				if part:IsA("MeshPart") then
 					part.TextureID = ""
@@ -39,7 +39,7 @@ end
 -- Предмет из сумки или монеты. px — сторона квадрата.
 function PetIcon.item(parent: Instance, id: string, pos: UDim2, px: number)
 	if id == "coins" then
-		Ui.icon(parent, "coin", pos, UDim2.fromOffset(px * 0.86, px * 0.86))
+		Ui.pic(parent, "coin", pos, UDim2.fromOffset(px, px), nil, Vector2.new(0.5, 0.5))
 	else
 		PetIcon.thing(parent, id, pos, UDim2.fromOffset(px, px))
 	end
