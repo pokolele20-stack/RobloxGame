@@ -19,6 +19,8 @@ local SPIN: { [string]: Vector3 } = { Halo = Vector3.zAxis, Sun = Vector3.yAxis,
 local KNOWN = { "Tail", "Wing", "Fin", "Spine", "Tent", "Leg", "Arm", "Claw", "Neck", "Head", "Jaw", "Ear", "Body", "Chest" }
 -- Гибкие части: упёршись в землю, отгибаются сами; остальные поднимают всё тело.
 local BEND: { [string]: boolean } = { Tail = true, Fluke = true, Wing = true, Fin = true, Tent = true, Claw = true, Spine = true, Whisker = true, Trunk = true }
+-- Лицо и пальцы держит сама сцена: на пружинах глаза дрожали бы вместе с бородой. Рога жёсткие.
+local STILL: { [string]: boolean } = { Horn = true, Brow = true, Lid = true, Low = true, Lip = true, Fingers = true, Thumb = true }
 local ROW: { [string]: number } = { [""] = 0, F = 0, M = 1, B = 1, A = 0, C = 2, D = 3 }
 
 -- Походка: доля цикла на земле, длина шага и высота переноса в длинах ноги, момент касания каждой ноги, предел частоты.
@@ -81,7 +83,7 @@ local function sort(rig: any): any
 			dir = Vector3.yAxis
 		end
 		local part: Part = { name = node.name, i = i, depth = depth, side = if side == "L" then -1 elseif side == "R" then 1 else 0, seg = tonumber(seg) or 1, row = ROW[tostring(letter or "")] or 0, dir = dir }
-		if head ~= "Horn" then -- рога жёсткие
+		if not STILL[head] and not (head == "Eye" and rig.index.LidL) then -- глаза без век сидят на стебельках и качаются
 			table.insert(kind[head] or kind.Other, part)
 		end
 		if head == "Leg" and letter == "A" then
