@@ -33,7 +33,9 @@ S.TAME = { 1.2, 1.6, 2.1, 2.8 }
 S.PATIENCE = { 8, 8, 8.5, 9 }
 
 -- Сколько дороги позади и впереди саней расчищает сцена: выход хранителя, поимка и Бо, который разнёс всё, пока бежал навстречу.
-S.ROOM = { zone = { 70, 130 }, caught = { 80, 90 }, saved = { 0, 180 } }
+-- road: на этом отрезке Бо едет без трамплинов и пропастей: сцена идёт по ровной дороге, и толчок не отправляет сани в яму.
+S.ROOM = { zone = { 70, 130 }, caught = { 80, 90 }, saved = { 0, 180 }, road = { 170, 300 } }
+S.RAMP = 18 -- пропасть начинается через столько после своего трамплина
 
 -- done: миры, чьи звери на этой трассе уже пойманы.
 function S.new(seed: number, stats: Balance.RunStats, intro: boolean?, done: { number }?): State
@@ -74,13 +76,14 @@ function S.pulseOn(item: Track.Item, t: number): boolean
 	return (t + (item.phase :: number)) % 2.4 < 1.2
 end
 
--- На время сцены препятствия закрывали бы хранителя: сани и звери их больше не видят. Монеты, яйца, трамплин и пропасть остаются.
+-- На время сцены препятствия закрывали бы хранителя: сани и звери их больше не видят. Монеты, яйца, трамплин и пропасть остаются, кроме спасения.
 local STAYS = { coin = true, egg = true, ramp = true, gap = true }
-local function clear(s: State, room: { number })
+local function clear(s: State, room: { number }, road: boolean?)
 	local from, to = s.d - room[1], s.d + room[2]
 	for index = math.max(0, math.floor(from / Track.CHUNK)), math.floor(to / Track.CHUNK) do
 		for _, item in S.chunk(s, index) do
-			if item.d > from and item.d < to and not STAYS[item.kind] then
+			local which = if road then item.kind == "ramp" or item.kind == "gap" else not STAYS[item.kind]
+			if which and item.d > from and item.d - (if item.kind == "gap" then S.RAMP else 0) < to then
 				s.taken[item.id] = true
 			end
 		end
@@ -105,6 +108,7 @@ function S.revive(s: State)
 	s.v = s.stats.cruise * 1.5
 	s.y, s.vy, s.air = 0, 0, false -- поймать могли в прыжке, а сцена поимки ставит сани на дорогу
 	clear(s, S.ROOM.saved)
+	clear(s, S.ROOM.road, true)
 end
 
 function S.step(s: State, dt: number, input: Input): { Event }
@@ -199,7 +203,7 @@ function S.step(s: State, dt: number, input: Input): { Event }
 		end
 	else
 		local gain = (s.v - pace) * dt
-		s.lead = math.min(Balance.LEAD_MAX, s.lead + if s.held > 0 then math.max(0, gain) else gain) -- пока Бо держит хранителя, тот не приближается
+		s.lead = math.min(Balance.LEAD_MAX, s.lead + if s.held > 0 then math.max(0, gain) else gain) -- пока Бо держит хранителя, тот не приближается. На границе мира остаток не сгорает: новый выходит, но догонять начинает после
 		if s.lead <= 0 and s.ghost <= 0 then
 			s.lead = 0
 			s.caught = true
@@ -211,7 +215,6 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	local zone = Zones.indexAt(s.d)
 	if zone ~= s.zone then
 		s.zone = zone
-		s.held = 0 -- в новом мире гонится другой, его никто не держит
 		s.boost = math.max(s.boost, 1.2)
 		s.ghost = math.max(s.ghost, 1.6) -- пока камера смотрит назад, препятствия не страшны
 		clear(s, S.ROOM.zone)

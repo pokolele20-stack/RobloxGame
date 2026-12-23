@@ -40,8 +40,11 @@ guard = max(((a[3], a[1][2:]) for a in F[0]['ad'] if a[1][:2] == 's:' and a[1] !
 scale = max(a[3] for a in F[0]['ad'] if a[1] == 's:' + guard); H = scale * (lambda d: (d.get('core') or d['size'])[1])(json.load(open(f'assets/models/{guard}.json')))
 # Чем и когда Бо касается хранителя (src/client/BoWays.luau): по умолчанию ладонь до конца стоп-кадра, таран плечом, хват до броска, подбивка двумя ладонями.
 WAY = {'crystal_dimetrodon': ('Shoulder', 3.05, 3.13), 'dune_ammit': ('Shoulder', 3.05, 3.13), 'yeti_king': ('Arm', 3.05, 3.83), 'candy_kraken': ('Arm', 3.05, 3.83), 'toxic_hydra': ('Arm', 3.43, 3.56), 'void_tarasque': ('Arm', 3.43, 3.56)}
+# Из Foes: когда кончается последний полёт (дальше хранитель лежит, а не висит) и что ему можно погрузить в снег.
+kind = re.search(r'\n\t' + guard + r' = \{(.*?)\n\t\},', pathlib.Path('src/client/Foes.luau').read_text(), re.S)[1]
+LAND = float(re.findall(r'\{ [\d.]+, ([\d.]+), [\d.]+ \}', re.search(r'arcs = (.*)', kind)[1])[-1]) + .1; sink = re.search(r'sink = \{(.*?)\}', kind); SINK = max(map(float, re.findall(r'= ([\d.]+)', sink[1]))) if sink else 0
 SHOULDER = [('SnowL', 'ArmL1', 'ArmL2'), ('SnowR', 'ArmR1', 'ArmR2')]
-RULE = {'Бо под дорогой': 1.44, f'{guard} под дорогой': .03 * H, 'камера внутри или ближе 6 к Бо': 0, f'камера ближе 6 к {guard}': 0, 'касание снаружи тела': 1 if guard == 'candy_kraken' else .5, 'касание внутри тела': 3 if guard in ('yeti_king', 'candy_kraken') else 1.5, 'Бо сквозь игрока': 0, 'Бо сквозь сани': .3, 'Бо сквозь упряжку': .3}
+RULE = {'Бо под дорогой': 1.44, f'{guard} под дорогой': (.03 + SINK) * H, f'{guard} висит над дорогой': .5, 'камера внутри или ближе 6 к Бо': 0, f'камера ближе 6 к {guard}': 0, 'касание снаружи тела': 1 if guard == 'candy_kraken' else .5, 'касание внутри тела': 3 if guard in ('yeti_king', 'candy_kraken') else 1.5, 'Бо сквозь игрока': 0, 'Бо сквозь сани': .3, 'Бо сквозь упряжку': .3}
 for i, f in enumerate(F):
     t = (i + 1) / 60; row = {}
     def note(k, v, where=''):
@@ -69,7 +72,7 @@ for i, f in enumerate(F):
         if m[:3] in ('big', 'bo_'): continue
         Q, N = pose(m, c, k); mine = m == guard and k == scale
         if mine:
-            hq = road(Q); gn, *_, gt = mesh(m); note(f'{guard} под дорогой', -hq.min(), gn[gt[hq.argmin()]]); note(f'камера ближе 6 к {guard}', 6 - np.linalg.norm(Q - eye, axis=1).min()); cloud[guard] = (Q[::7], [gn[x] for x in gt[::7]])
+            hq = road(Q); gn, *_, gt = mesh(m); note(f'{guard} под дорогой', -hq.min(), gn[gt[hq.argmin()]]); LAND < t < max(4.8, LAND + .25) and note(f'{guard} висит над дорогой', hq.min()); note(f'камера ближе 6 к {guard}', 6 - np.linalg.norm(Q - eye, axis=1).min()); cloud[guard] = (Q[::7], [gn[x] for x in gt[::7]])
             kind, a, b = WAY.get(guard, ('Arm', 3.05, 3.13))
             if a < t < b: s = min((depth(V[group(g)], Q, N).min() for g in (PALM.values() if kind == 'Arm' else SHOULDER)), key=abs); note('касание снаружи тела', s); note('касание внутри тела', -s) # сцена бывает зеркальной: сторона та, что ближе
         near = ((V > Q.min(0) - .5) & (V < Q.max(0) + .5)).all(1)

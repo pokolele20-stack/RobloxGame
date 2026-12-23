@@ -48,6 +48,12 @@ local function ride(speed, seed, revives)
 					if HARD[it.kind] and it.d > s.d and it.d < s.d + 180 then check(s.taken[it.id], "препятствие осталось", speed, seed, it.d - s.d) end
 				end
 			end
+			for index = math.max(0, math.floor((s.d - 170) / Track.CHUNK)), math.floor((s.d + 300) / Track.CHUNK) do
+				for _, it in Sim.chunk(s, index) do
+					if it.kind == "ramp" and it.d > s.d - 170 and it.d < s.d + 300 then check(s.taken[it.id], "трамплин остался", speed, seed, it.d - s.d) end
+					if it.kind == "gap" and it.d > s.d - 170 and it.d < s.d + 300 then check(s.taken[it.id], "пропасть осталась", speed, seed, it.d - s.d) end
+				end
+			end
 			check(s.v >= s.stats.cruise * 1.5 - 0.01, "скорость не рывковая", s.v, s.stats.cruise)
 		end
 		local lead = s.lead
@@ -55,10 +61,8 @@ local function ride(speed, seed, revives)
 		if saved then
 			local past = s.t - saved.t
 			for _, e in events do if e.kind == "crash" or e.kind == "shield" then check(past >= 3, "удар в первые 3 с", past) end end
-			if s.zone ~= saved.zone then
-				check(s.held == 0, "держат и в новом мире", s.held)
-				saved = nil
-			elseif past < 9.9 then
+			-- Граница мира остаток не сжигает: в новом мире правило то же.
+			if past < 9.9 then
 				check(s.lead >= lead - 1e-6, "хранитель приблизился на", past, "с")
 			elseif past > 10.1 then
 				check(s.held == 0, "держат дольше 10 с", past)

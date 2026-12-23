@@ -67,6 +67,7 @@ local TEXT: { [string]: { string } } = {
 	call_on = { "He is coming", "Бо уже бежит" },
 	call_paid = { "paid", "оплачено" },
 	call_kept = { "Big Bo will come the next time you get caught", "Бо придёт, когда поймают в следующий раз" },
+	call_late = { "Payment is still going through. Big Bo will come next time", "Оплата ещё идёт. Бо придёт в следующий раз" },
 	free = { "free", "даром" },
 	free_gone = { "The free call is used for today", "Бесплатный зов на сегодня уже был" },
 	held = { "Big Bo holds it, %d s", "Бо держит, %d с" },

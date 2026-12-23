@@ -24,7 +24,7 @@ local ROLL = Leap.HURDLE.roller.top / 2 -- радиус катящегося
 
 type View = { item: Track.Item, node: any, rig: Rig.Rig?, model: Model?, kind: string, faded: boolean?, jet: ParticleEmitter?, beam: BasePart?, landed: boolean?, kick: number? }
 type Prop = { model: Model, d: number, x: number, wall: boolean }
-type Chunk = { folder: Folder, items: { View }, props: { Prop }, spans: { { model: Model, d: number } }, index: number, job: thread? } -- props: деревья, камни и вал у дороги, spans: ворота и арки над ней
+type Chunk = { folder: Folder, items: { View }, props: { Prop }, spans: { { model: Model, d: number, ramp: boolean? } }, holes: { { from: number, to: number, i: number } }, index: number, job: thread? } -- props: деревья, камни и вал у дороги, spans: ворота и арки над ней, holes: каких плит нет
 local chunks: { [number]: Chunk } = {}
 local views: { [number]: View } = {}
 local seedNow: number, introNow = 0, false
@@ -68,10 +68,29 @@ local function breathe()
 	end
 end
 
+local function zoneOf(from: number): Zones.Zone
+	return Zones.list[Zones.indexAt(math.max(0, from + 60))]
+end
+-- Плита дороги с бордюрами, i: которая в куске. Плитки лежат внахлёст: каждая вторая чуть ниже, иначе стык мерцает.
+local function plate(from: number, i: number, folder: Folder)
+	local z, even = zoneOf(from), i % 2 == 0
+	local dip = if even then 0 else -0.05
+	local tint = if even then z.ground else z.ground:Lerp(Color3.new(0, 0, 0), 0.055)
+	local at = Path.frame(from + (i + 0.5) * SEG)
+	studs(Make.part(Vector3.new(HALF * 2 + 2, 5, SEG + 1.4), at * CFrame.new(0, -2.5 + dip, 0), tint, folder), tint)
+	-- Штрихи полос: по ним видно скорость.
+	for lane = -1, 1, 2 do
+		Make.part(Vector3.new(0.9, 0.2, 9), at * CFrame.new(lane * HALF / 3, 0, 0), z.ground:Lerp(z.edge, 0.35), folder).CastShadow = false
+	end
+	for side = -1, 1, 2 do
+		Make.part(Vector3.new(3.4, 4.4, SEG + 1.2), at * CFrame.new(side * (HALF + 2.2), -0.8 + dip, 0), if even then z.edge else Color3.new(1, 1, 1), folder)
+	end
+end
+
 local function build(index: number, chunk: Chunk)
 	local folder = chunk.folder
 	local from = index * Track.CHUNK
-	local z = Zones.list[Zones.indexAt(math.max(0, from + 60))]
+	local z = zoneOf(from)
 	local rand = Track.rng(index * 131 + 7)
 	local items = if index >= 0 then Track.chunk(seedNow, index, introNow) else {}
 	local gaps = {}
@@ -80,28 +99,20 @@ local function build(index: number, chunk: Chunk)
 			table.insert(gaps, { item.d, item.d + (item.move :: number) })
 		end
 	end
-	local dark = z.ground:Lerp(Color3.new(0, 0, 0), 0.055)
 	for i = 0, Track.CHUNK / SEG - 1 do
 		breathe()
 		local mid = from + (i + 0.5) * SEG
 		local at = Path.frame(mid)
-		local hole = false
+		local hole = nil
 		for _, g in gaps do
-			hole = hole or (mid > g[1] and mid < g[2])
+			hole = if mid > g[1] and mid < g[2] then g else hole
 		end
 		local even = i % 2 == 0
-		-- Плитки лежат внахлёст: каждая вторая чуть ниже, иначе стык мерцает.
 		local dip = if even then 0 else -0.05
-		if not hole then
-			local road = Make.part(Vector3.new(HALF * 2 + 2, 5, SEG + 1.4), at * CFrame.new(0, -2.5 + dip, 0), if even then z.ground else dark, folder)
-			studs(road, if even then z.ground else dark)
-			-- Штрихи полос: по ним видно скорость.
-			for lane = -1, 1, 2 do
-				Make.part(Vector3.new(0.9, 0.2, 9), at * CFrame.new(lane * HALF / 3, 0, 0), z.ground:Lerp(z.edge, 0.35), folder).CastShadow = false
-			end
-			for side = -1, 1, 2 do
-				Make.part(Vector3.new(3.4, 4.4, SEG + 1.2), at * CFrame.new(side * (HALF + 2.2), -0.8 + dip, 0), if even then z.edge else Color3.new(1, 1, 1), folder)
-			end
+		if hole then
+			table.insert(chunk.holes, { from = hole[1], to = hole[2], i = i })
+		else
+			plate(from, i, folder)
 		end
 		for side = -1, 1, 2 do
 			Make.part(Vector3.new(150, 6, SEG + 3), at * CFrame.new(side * (HALF + 78), -5.4 + dip, 0), if even then z.side else z.side:Lerp(z.ground, 0.12), folder).CastShadow = false
@@ -215,7 +226,7 @@ local function build(index: number, chunk: Chunk)
 				Make.wedge(Vector3.new(4, 6.3, 18.2), ramp.CFrame * CFrame.new(k * 10.5, 0, 0), Color3.new(1, 1, 1), whole)
 			end
 			whole.Parent = folder
-			table.insert(chunk.spans, { model = whole, d = item.d })
+			table.insert(chunk.spans, { model = whole, d = item.d, ramp = true })
 		elseif item.kind == "gap" then
 			local len = item.move :: number
 			local pool = Make.part(Vector3.new(HALF * 2 + 8, 1, len + 14), Path.frame(item.d + len / 2, 0, -16), z.edge:Lerp(Color3.new(1, 1, 1), 0.25), folder, Enum.Material.Neon)
@@ -227,7 +238,7 @@ local function build(index: number, chunk: Chunk)
 end
 
 local function begin(index: number)
-	local chunk: Chunk = { folder = Instance.new("Folder"), items = {}, props = {}, spans = {}, index = index }
+	local chunk: Chunk = { folder = Instance.new("Folder"), items = {}, props = {}, spans = {}, holes = {}, index = index }
 	chunk.folder.Name = "Chunk" .. index
 	chunk.folder.Parent = Rig.root
 	chunk.job = coroutine.create(function()
@@ -332,6 +343,26 @@ function TV.span(from: number, to: number, shown: boolean)
 		for _, p in chunk.spans do
 			if p.d > from and p.d < to then
 				p.model.Parent = if shown then chunk.folder else nil
+			end
+		end
+	end
+end
+
+-- Закрывает пропасти плитами, а трамплины перед ними убирает насовсем: на том же отрезке их больше нет и в Sim (S.ROOM.road).
+function TV.fill(from: number, to: number)
+	for _, chunk in chunks do
+		for i = #chunk.holes, 1, -1 do
+			local h = chunk.holes[i]
+			if h.to > from and h.from - Sim.RAMP < to then
+				plate(chunk.index * Track.CHUNK, h.i, chunk.folder)
+				table.remove(chunk.holes, i)
+			end
+		end
+		for i = #chunk.spans, 1, -1 do
+			local p = chunk.spans[i]
+			if p.ramp and p.d > from and p.d < to then
+				p.model:Destroy()
+				table.remove(chunk.spans, i)
 			end
 		end
 	end

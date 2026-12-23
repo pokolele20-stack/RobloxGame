@@ -179,15 +179,11 @@ end
 -- хранитель догоняет их по тем же правилам, что в Sim. Второе число: на какой секунде он их поймает.
 function B.maxDistance(stats: RunStats, t: number, revives: number): (number, number)
 	local step, v = 0.1, stats.cruise * 1.5
-	local d, lead, ghost, left, held, zone = 0, B.LEAD_START, 0, revives, 0, 1
+	local d, lead, ghost, left, held = 0, B.LEAD_START, 0, revives, 0
 	for now = step, t, step do
 		d += v * step
 		ghost -= step
 		held -= step
-		-- Спасённых до границы мира никто не догоняет.
-		if Zones.indexAt(d) ~= zone then
-			zone, held = Zones.indexAt(d), 0
-		end
 		lead = math.min(B.LEAD_MAX, lead + math.max(v - B.yetiPace(d), if held > 0 then 0 else -math.huge) * step)
 		if lead <= 0 and ghost <= 0 then
 			if left == 0 then

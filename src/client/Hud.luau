@@ -466,7 +466,10 @@ end
 ---------------------------------------------------------------------------
 local wasReady, hintUntil, chaser = false, 0, 0
 local glow = 0 -- сила красных краёв сейчас
+local hushed = false
+local skipLine: TextLabel? = nil
 function Hud.runStart(s: any, intro: boolean)
+	hushed = false
 	camp.Visible = false
 	ride.Visible = true
 	local old = refs.chase:FindFirstChild("Sled")
@@ -503,8 +506,19 @@ function Hud.runEnd()
 end
 
 -- Приборы заезда: на время сцены спасения их нет.
-function Hud.riding(on: boolean)
+-- calm: только кнопки. Тропа погони легла бы на морду Бо, пока камера ещё на нём.
+function Hud.riding(on: boolean, calm: boolean?)
 	ride.Visible = on
+	hushed = calm == true
+end
+-- Сцену можно пропустить касанием: мелкая строка внизу, иначе об этом не узнать.
+function Hud.skip(on: boolean)
+	if on and not skipLine then
+		skipLine = Ui.text(pops, L.t("skip"), UDim2.new(0.5, 0, 1, -22), UDim2.fromOffset(400, 28), 22, { anchor = V2(0.5, 1), over = true })
+	elseif not on and skipLine then
+		skipLine:Destroy()
+		skipLine = nil
+	end
 end
 
 function Hud.coin()
@@ -537,7 +551,7 @@ function Hud.run(s: any, dt: number)
 	refs.runCoins.TextSize += (36 - refs.runCoins.TextSize) * math.min(1, dt * 10)
 	refs.runEggs.Text = L.t("of", math.min(#s.eggs, s.stats.basket), s.stats.basket) .. (if #s.eggs > s.stats.basket then ` +{#s.eggs - s.stats.basket}` else "")
 	-- Поймали: кнопки уже ни к чему, а тропа погони легла бы на морду хранителя.
-	refs.chase.Visible = not s.intro and not s.caught
+	refs.chase.Visible = not s.intro and not s.caught and not hushed
 	refs.nitro.frame.Visible, refs.jump.frame.Visible = not s.caught, not s.caught
 	-- Погоня.
 	if chaser ~= s.zone then
@@ -835,6 +849,7 @@ function Hud.promptDone(bought: boolean)
 end
 
 local WAIT = 6 -- сколько секунд думает игрок
+local owed = false -- оплата не дошла, пока окно ждало: об этом скажет лист итога
 local AGAIN = 4 -- и сколько у него остаётся после отказа, чтобы нажать ещё раз
 -- Окно поимки: внизу экрана, чтобы была видна морда того, кто поймал, и свет впереди. Возвращается, когда игрок сдался, время вышло или Бо пришёл.
 function Hud.askRevive(s: any)
@@ -939,6 +954,7 @@ function Hud.askRevive(s: any)
 			call, slow = "open", true
 			Hud.toast(L.t("no_link"))
 		elseif call == "paid" and since > 20 then
+			owed = not free
 			break -- ответ потерялся: сервер оставит зов за игроком
 		end
 	end
@@ -962,6 +978,10 @@ function Hud.result(result: any, s: any)
 	Hud.closeRevive()
 	Hud.closeResult()
 	clearPop()
+	if owed then
+		owed = false
+		task.delay(0.4, Hud.toast, L.t("call_late"), false) -- поверх листа, а не под ним
+	end
 	if not result then
 		Hud.toast(L.t("failed"))
 		return

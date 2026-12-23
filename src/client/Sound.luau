@@ -146,6 +146,20 @@ function Sound.rescue(on: boolean)
 	end
 end
 
+-- Долгий кадр сцена обрезает, а музыка нет: клип подтягивается ко времени сцены. Не чаще двух раз в секунду, иначе он заикался бы.
+local pulled = 0
+function Sound.follow(t: number)
+	local s = rescue
+	if not s or not s.IsPlaying or not s.IsLoaded or os.clock() - pulled < 0.5 then
+		return
+	end
+	local at = SoundMap.rescue[1] + t
+	if math.abs(s.TimePosition - at) > 0.12 then
+		pulled = os.clock()
+		s.TimePosition = at
+	end
+end
+
 -- Мелодия вязнет, когда сани поймали, и оживает после спасения.
 function Sound.bend(speed: number)
 	local s = tracks[playing]

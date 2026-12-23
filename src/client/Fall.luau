@@ -19,7 +19,7 @@ export type Fall = {
 	free: number, off: number, -- отпустил сани; его отпустил Бо
 	parts: { any }, flat: { [number]: Vector3 }, -- куда отогнуты хвосты: направление помнится, иначе у отвесного хвоста оно скачет
 	bent: { [number]: CFrame }, -- и как они стояли в прошлом кадре: перехлестнуть за кадр хвост не может
-	up: number, -- насколько дорога приподняла тело
+	up: number, fall: number, -- насколько дорога приподняла тело и с какой скоростью оно с этого опускается
 	grab: CFrame?, turn: CFrame, -- как его схватили и как он с тех пор повёрнут: кисть Бо поворачивается вместе с ним
 	pace: { { t: number, from: number, to: number } }, at: Vector3, on: boolean, z: number, lands: { number },
 }
@@ -61,7 +61,7 @@ function Fall.new(rig: Rig.Rig, place: (number, number, number) -> CFrame, clock
 		for _, tip in tips do
 			table.insert(q, tip * rig.scale)
 		end
-		local g: any = { i = rig.index[name], q = q, bend = if string.sub(name, 1, 3) == "Ear" then Vector3.xAxis else nil }
+		local g: any = { i = rig.index[name], q = q, bend = if string.sub(name, 1, 3) == "Ear" then Vector3.xAxis else nil, sink = (k.sink or {})[name] }
 		g.chain = { g }
 		table.insert(parts, g)
 	end
@@ -78,7 +78,7 @@ function Fall.new(rig: Rig.Rig, place: (number, number, number) -> CFrame, clock
 		rig = rig, kind = k, path = {}, roll = roll, miss = Vector3.zero,
 		place = function(x: number, y: number, z: number): CFrame
 			return place(x * m, y, z)
-		end, clock = clock, m = m, pace = pace, at = Vector3.zero, on = false, z = 0, up = 0, grab = nil, turn = CFrame.identity, flat = {}, bent = {}, parts = parts,
+		end, clock = clock, m = m, pace = pace, at = Vector3.zero, on = false, z = 0, up = 0, fall = 0, grab = nil, turn = CFrame.identity, flat = {}, bent = {}, parts = parts,
 		free = free, off = if k.hold then k.hold[#k.hold][1] else free, lands = lands,
 	}
 end
@@ -142,7 +142,7 @@ local function rest(f: Fall, road: CFrame, dt: number, quick: number, soft: bool
 	local hard = math.huge
 	for _, g in parts do
 		if not g.bend then
-			hard = math.min(hard, (lowest(rig, g, road)))
+			hard = math.min(hard, (lowest(rig, g, road)) + (g.sink or 0) * rig.height)
 		end
 	end
 	local up = 0 -- насколько тело поднято над своим путём
@@ -195,16 +195,20 @@ local function rest(f: Fall, road: CFrame, dt: number, quick: number, soft: bool
 	-- Что не отогнулось, держит на себе всё тело: на голову он тоже опирается. Кончикам хвостов можно уйти в снег.
 	local left = 0
 	for _, g in parts do
-		left = math.min(left, (lowest(rig, g, road)) + (if g.bend then 0.02 * rig.height else 0))
+		left = math.min(left, (lowest(rig, g, road)) + (if g.bend then 0.02 else g.sink or 0) * rig.height)
 	end
 	if left < GAP and not soft then
 		up += GAP - left
 	else
 		left = GAP
 	end
-	-- Поднимается сразу, а опускается не быстрее падения: лапа убралась из-под тела, и оно не проваливается за кадр.
-	local slow = math.max(0, f.up - 45 * dt - up)
+	-- Поднимается сразу, а опускается падая: лапа убралась из-под тела, и оно не проваливается за кадр, но и не висит.
+	f.fall += 190 * dt
+	local slow = math.max(0, f.up - f.fall * dt - up)
 	f.up = up + slow
+	if slow == 0 then
+		f.fall = 0
+	end
 	if left < GAP or slow > 0 then
 		rig:place((rig.root :: CFrame) + road.UpVector * (GAP - left + slow))
 	end
@@ -346,11 +350,11 @@ function Fall.step(f: Fall, t: number, a: number, dt: number, from: CFrame)
 		anim.ease, anim.crouch = 16, 0
 		Animator.step(rig, dt, CFrame.new(grip) * f.place(0, 0, z).Rotation * rot * CFrame.new(-c), "air", 0)
 		rig:place((rig.root :: CFrame) + (grip - Fall.touch(rig, f.m))) -- шея гнётся, а точка в ладони остаётся в ладони
-		rest(f, f.place(0, 0, z), dt, 12, true)
 		if k.bend then
 			k.bend(rig, t, f.m)
 		end
-		f.turn = bone(rig, f.m).Rotation * (f.grab or CFrame.identity)
+		rest(f, f.place(0, 0, z), dt, 12, true)
+		f.turn = if k.hook then CFrame.identity else bone(rig, f.m).Rotation * (f.grab or CFrame.identity)
 		f.at = (rig:node(if rig:has("Chest") then "Chest" else "Body").Position + rig:node("Body").Position) / 2
 		return
 	elseif hold then
@@ -372,10 +376,10 @@ function Fall.step(f: Fall, t: number, a: number, dt: number, from: CFrame)
 	if t < RISE + 0.22 then -- пока не встал, корпус ведёт кувырок: покачивание стоящего зверя здесь дало бы рывок
 		rig:place(at:Lerp(rig.root :: CFrame, ease((t - RISE) / 0.22)))
 	end
-	rest(f, f.place(0, 0, z - f.z), dt, if t < STOP then 12 else 5)
-	if k.bend then
+	if k.bend then -- до опоры: лежит он на том, что отогнуто
 		k.bend(rig, t, f.m)
 	end
+	rest(f, f.place(0, 0, z - f.z), dt, if t < STOP then 12 else 5)
 	f.at = (rig:node(if rig:has("Chest") then "Chest" else "Body").Position + rig:node("Body").Position) / 2
 end
 

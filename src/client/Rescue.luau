@@ -34,8 +34,9 @@ local LEAP, HIT, THAW, CUT = 2.26, 3.05, 3.135, Act.CUT -- прыжок, уда�
 -- Звуки стоят на долях музыки: до толчка ровно четыре такта, такт 1,579 с. Что звучит между прыжком и вставанием, знает приём.
 local CUES: { { any } } = {
 	{ 0.284, "bo_far" }, { 0.679, "bo_far" }, { 1.074, "bo_gallop" }, { 1.468, "bo_gallop" }, { 1.863, "bo_gallop" },
-	{ 4.95, "bo_growl" }, { CUT, "bo_hum" }, { 5.82, "bo_breath" }, { PUSH, "bo_push" },
+	{ CUT, "bo_hum" }, { 5.82, "bo_breath" }, { PUSH, "bo_push" },
 }
+local WARM: { [number]: number } = { [6] = 3, [7] = 4, [8] = 4 } -- яркость тёплого света на лице Бо у саней по мирам
 local LAST = 6.1 -- пропуск переводит сюда: толчок виден всегда
 local NEAR = 42 -- длиннее этого упряжка на время сцены подбирается: Бо перелетает её одним прыжком
 local FAST = 130 -- быстрее этого он над ней не летит, лучше меньше замедления
@@ -46,7 +47,8 @@ local OPEN: { Ways.Shot } = {
 	{ till = 2.2, eye = { { 0.8, 23, 27, -36 }, { 2.2, 22, 25, -34 } }, aim = { { 0.8, 0, 12, 150 }, { 1.5, 0, 12, 110 }, { 2.2, -1, 20, 72 } }, fov = { { 0.8, 22 }, { 1.5, 23 }, { 2.2, 27 } } },
 }
 local CLOSE: { Ways.Shot } = {
-	{ till = CUT, eye = { { 4.5, 84, 12, -70 }, { 5.42, 79, 12, -68 } }, aim = { { 4.5, 0, 22, -58 }, { 5.42, 0, 22, -58 } }, fov = { { 4.5, 48 }, { 5.42, 46 } } },
+	-- Из-за спины хранителя: он поднимается у края кадра, а Бо рявкает прямо на него и на камеру.
+	{ till = CUT, back = true, eye = { { 4.7, 34, 9, -44 }, { CUT, 33, 9, -41 } }, aim = { { 4.7, 6, 20, 48 }, { CUT, 6, 20, 48 } }, fov = { { 4.7, 44 }, { CUT, 42 } } },
 	{ till = LAST, eye = { { CUT, -13, 7, 9 }, { 6.1, -12, 7.4, 7.5 } }, aim = { { CUT, 7, 19, -9 }, { 6.1, 6, 18, -9 } }, fov = { { CUT, 62 }, { 6.1, 58 } } },
 	{ till = 99, eye = { { 6.1, -37, 12, 5 }, { 6.6, -38, 14, 2 } }, aim = { { 6.1, 4, 17, -11 }, { 6.6, 3, 16, -8 }, { 7.1, 3, 17, -9 } }, fov = { { 6.1, 58 }, { 6.6, 60 } } },
 }
@@ -71,6 +73,7 @@ local perch = CFrame.identity -- место снегиря на носу сан�
 local trail: Vector3? = nil -- докуда дошла борозда
 local rows: { { ahead: number, lane: number, near: number, by: number } } = {} -- места зверей: обычное и подобранное
 local shift = 0 -- насколько ладонь качнула сани
+local crest = 0 -- рост самого рослого зверя с той стороны, где стоит камера
 
 local function place(x: number, y: number, z: number): CFrame
 	return Path.frame(base + z, side0 + x, y)
@@ -113,6 +116,21 @@ function Rescue.warm(zone: number)
 	end
 end
 
+-- Тёплый свет Бо: сначала впереди на дороге, потом у саней на его лице.
+local function lamp(at: CFrame, bright: number)
+	local g = glow
+	if not g then
+		g = Make.anchor(CFrame.identity, Rig.root)
+		glow = g;
+		(g :: Part).Name = "BoLamp" -- по имени его находит запись клипа
+		local light = Instance.new("PointLight")
+		light.Color, light.Range, light.Shadows = Color3.fromHex("FFB45A"), 60, false
+		light.Parent = g
+	end
+	(g :: Part).CFrame = at;
+	((g :: Part):FindFirstChildOfClass("PointLight") :: PointLight).Brightness = bright
+end
+
 -- Пока игрок решает: впереди тёплый свет, на каждый далёкий шаг снег у саней подпрыгивает.
 function Rescue.tease(dt: number, time: number)
 	local rig = Guard.rig
@@ -120,17 +138,8 @@ function Rescue.tease(dt: number, time: number)
 		return
 	end
 	local d = Path.START_Z - rig:node("Body").Position.Z
-	local g = glow
-	if not g then
-		g = Make.anchor(CFrame.identity, Rig.root)
-		glow = g
-		local light = Instance.new("PointLight")
-		light.Color, light.Range, light.Shadows = Color3.fromHex("FFB45A"), 60, false
-		light.Parent = g
-	end
-	local beat = time % 1.6;
-	(g :: Part).CFrame = Path.frame(d + 60, 0, 14);
-	((g :: Part):FindFirstChildOfClass("PointLight") :: PointLight).Brightness = math.min(1, time / 2) * (3 + 2 * math.exp(-beat * 5))
+	local beat = time % 1.6
+	lamp(Path.frame(d + 60, 0, 14), math.min(1, time / 2) * (3 + 2 * math.exp(-beat * 5)))
 	if beat < dt then
 		Sound.play("bo_far", 1)
 		Fx.shake(0.5)
@@ -141,6 +150,7 @@ end
 -- Упряжка подбирается: ряды ближе, а длинная встаёт в две колонны.
 local function gather(party: any): number
 	table.clear(rows)
+	crest = 0
 	local long = party.length
 	local two = long * 0.78 > NEAR
 	local ends = { 10, 10 }
@@ -152,15 +162,24 @@ local function gather(party: any): number
 			r.near, r.by = ends[k] + size / 2, (if k == 1 then -9 else 9)
 			ends[k] += size
 		end
+		if r.by * m > -2 then
+			crest = math.max(crest, p.rig.height)
+		end
 		table.insert(rows, r)
 	end
 	return if two then math.max(ends[1], ends[2]) else math.min(long, NEAR)
+end
+-- Крылья зверь держит сложенными: раскрытые закрыли бы камере перелёт Бо.
+local function tuck(o: any): number?
+	o.spread -= 5
+	return nil
 end
 -- close 1: подобраны, 0: по местам. away: на сколько отойти вперёд. Сани ладонь качает, а звери стоят где стояли.
 local function line(party: any, close: number, away: number)
 	for i, p in party.pets do
 		local r = rows[i]
 		if r then
+			p.rig.anim.act = if close > 0 and t < 2.9 then tuck else nil
 			p.ahead, p.lane = r.ahead + (r.near - r.ahead) * close + away - shift, r.lane + (r.by - r.lane) * close
 		end
 	end
@@ -187,11 +206,11 @@ function Rescue.play(o: Options)
 	now, t, skipped, shift = o, 0, false, 0
 	base, side0 = o.s.d + o.skid, o.s.x
 	far = base + 260
-	local from = gather(o.party) + 20
 	local rig = Guard.rig
 	way = Ways[if rig then Fall.kind(rig).way else "slap"]
 	-- Камера стоит над дорогой, а не в лесу: с той стороны, где до обочины дальше. Хранитель держит сани другой.
 	m = Guard.side
+	local from = gather(o.party) + 20
 	local turned = if way.flip then -m else m
 	m2 = if side0 > 8 then -1 else 1 -- у саней лицо к солнцу, пока Бо помещается на дороге
 	timing(math.clamp(((from - Act.HIT) / FAST - 0.235) / 0.485, 0.3, 1))
@@ -201,7 +220,8 @@ function Rescue.play(o: Options)
 		local at = place(0, 0, 0):PointToObjectSpace(Fall.touch(rig, turned))
 		spot = V(at.X * turned, at.Y, -at.Z)
 	end
-	Act.plan(bo :: Act.Act, { at = place, clock = clock, m = turned, m2 = m2, from = from, run = 106, spot = spot, hit = place(0, 17, -5).Position, turn = CFrame.identity, way = if rig then Fall.kind(rig).way else "slap" })
+	local stand = if rig then Fall.kind(rig).stand else "stomp"
+	Act.plan(bo :: Act.Act, { at = place, clock = clock, m = turned, m2 = m2, from = from, run = 106, spot = spot, hit = place(0, 17, -5).Position, turn = CFrame.identity, way = if rig then Fall.kind(rig).way else "slap", stand = stand, mend = if rig then Fall.kind(rig).mend else "tilt" })
 	shots, cues = {}, {}
 	for _, list in { OPEN, way.shots, CLOSE } do
 		table.move(list, 1, #list, #shots + 1, shots)
@@ -209,12 +229,16 @@ function Rescue.play(o: Options)
 	for _, list: { { any } } in { CUES, way.cues } do
 		table.move(list, 1, #list, #cues + 1, cues)
 	end
+	if stand ~= "hush" then
+		table.insert(cues, { 4.95, "bo_growl" })
+	end
 	trail = nil
 	perch = nose(o.party)
 	-- Камера стоит за бордюром: деревья и вал там убраны. Последний план с другой стороны.
 	TrackView.sweep(base + way.bars, base + 40, side0 + 50 * m, 34)
 	TrackView.sweep(base - 60, base + 40, side0 - 38 * m2, 24)
 	TrackView.span(base - 170, base + 300, false)
+	TrackView.fill(base - Sim.ROOM.road[1], base + Sim.ROOM.road[2])
 	if o.skip then
 		tap = UserInputService.InputBegan:Connect(function(input: InputObject)
 			local kind = input.UserInputType
@@ -228,6 +252,11 @@ end
 -- К последним кадрам перед толчком: сам толчок и лицо Бо видны всегда.
 function Rescue.skip()
 	skipped = true
+end
+
+-- Можно ли сейчас пропустить касанием: строка об этом внизу экрана.
+function Rescue.canSkip(): boolean
+	return tap ~= nil and not skipped and t > 1.5 and t < LAST
 end
 
 function Rescue.clear()
@@ -387,12 +416,25 @@ local function film(dt: number)
 	local side = if t < CUT then m else m2
 	local x, y, z = Puppet.at(shot.eye, t)
 	local ax, ay, az = Puppet.at(shot.aim, t)
+	if t < 0.8 and guard then
+		local k = Fall.kind(guard.rig).near or 1
+		x, z, ay = x * k, z * k, ay + 12 * (k - 1)
+	end
+	if shot.back and guard and #guard.path > 0 then
+		local rest = guard.path[#guard.path][4]
+		z, az = z + rest, az + rest
+		x += math.min(8, 4 * math.max(0, guard.rig.height - 36)) -- на событии йети хранитель крупнее и закрыл бы Бо
+	end
 	if t > 0.8 and t < 2.2 then
 		if guard then
 			local by = Fall.kind(guard.rig).eye or V(1.4 * math.max(0, guard.rig.height - 30), 0, 0) -- мимо хвостов и крыльев рослых
 			x, y, z = x + by.X, y + by.Y, z + by.Z
 		end
 		ax += 0.75 * side * (Puppet.at((bo :: Act.Act).tracks.hips, clock(t))) -- к плечевому удару Бо заходит дугой
+	end
+	if t >= 2.2 and t < 2.73 then -- перелёт снят снизу из-за упряжки: над рослыми зверями камера выше и ближе к обочине
+		local k = math.clamp((crest - 8) / 10, 0, 1)
+		x, y, ay = x + 10 * k, y + 9 * k, ay + 2 * k
 	end
 	for _, beat in { 1.074, 1.863 } do -- ладони бьют в дорогу: камера приседает вместе с ней
 		local u = (t - beat) / 0.2
@@ -401,6 +443,7 @@ local function film(dt: number)
 		end
 	end
 	local cam = Env.camera()
+	cam.CameraType = Enum.CameraType.Scriptable -- персонаж погиб и родился посреди сцены: Roblox вернул бы камеру игроку
 	cam.CFrame = CFrame.lookAt(place(x * side, y, z).Position, place(ax * side, ay, az).Position) * Fx.shakeOffset(dt)
 	-- Рослого хранителя показывает план пошире.
 	local tall = if guard and t > HIT and t < CUT then guard.rig.height else 26
@@ -421,6 +464,9 @@ function Rescue.update(dt: number): boolean
 	end
 	local s, party = o.s, o.party
 	local pushed = was >= PUSH
+	if not pushed then
+		Sound.follow(t)
+	end
 	for _, cue in cues do
 		if was < cue[1] and t >= cue[1] then
 			Sound.play(cue[2], cue[3] or 1)
@@ -437,12 +483,18 @@ function Rescue.update(dt: number): boolean
 			Fall.pose(g, t)
 			Guard.catch(da, 9, s, base, party.frame, party.sled.size.Y * 0.34, party.seat.Z + 1.6)
 			g.at = g.rig:node("Chest").Position
+			local bend = Fall.kind(g.rig).bend
+			if bend then
+				bend(g.rig, t, g.m)
+			end
 		else
 			Fall.step(g, t, a, da, Guard.at)
 		end
 		if t < math.max(THAW, g.off) then
 			local stage = b.stage :: Act.Stage
 			stage.hit, stage.turn = Fall.touch(g.rig, g.m), g.turn
+		elseif t > 3.45 and g.kind.again then
+			(b.stage :: Act.Stage).hit = g.rig:node(g.kind.again).Position
 		end
 	end
 	for _, cut in { 0.8, CUT } do -- до позы: иначе первый кадр плана согнул бы локти по-старому
@@ -457,7 +509,7 @@ function Rescue.update(dt: number): boolean
 	w.fly = t > HIT - 0.28 and t < CUT
 	ride(w, party)
 	Bo.step(w, da)
-	if was < 4.5 and t >= 4.5 then
+	if was < 4.7 and t >= 4.7 then
 		Drift.hush(f)
 	end
 
@@ -480,7 +532,7 @@ function Rescue.update(dt: number): boolean
 		return false
 	end
 	if t >= PUSH then
-		TrackView.span(base + 60, math.huge, true) -- камера сейчас смотрит вбок: возвращение не видно. Ближние вернутся, когда сцена уйдёт
+		TrackView.span(base + 12, math.huge, true) -- камера сейчас смотрит вбок: возвращение не видно. Что позади, вернётся, когда сцена уйдёт
 	end
 
 	-- Сани: подпрыгивают на шагах, на ударе нос падает и качается, ладонь поправляет и откатывает перед толчком.
@@ -502,6 +554,9 @@ function Rescue.update(dt: number): boolean
 	line(party, if t >= 0.8 and t < 6.1 then 1 else 0, if t >= CUT and t < 6.1 then 16 else 0)
 	party:setFire(false)
 	party:update(da, base + shift, s.x, hop, 0, 0, "idle")
+	if t >= CUT then -- в тёмных мирах лицо у саней без него не читается
+		lamp(place(-8 * m2, 13, 4), (WARM[o.zone] or 0) * (1 - ease((t - 6.3) / 0.3)))
+	end
 	film(dt)
 	return t >= PUSH
 end
