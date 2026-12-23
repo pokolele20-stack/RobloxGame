@@ -27,6 +27,7 @@ local Guard = {
 	STRIKE = 0.95, -- через сколько после броска лапа падает на сани
 	d = 0, -- где на дороге стоит
 	up = 0, -- высота прыжка при выходе: камера поднимает взгляд следом
+	at = CFrame.identity, -- где стоит, пока держит сани: отсюда его сбивает Бо
 }
 local zone = 0
 local mood: Animator.Mood = "run"
@@ -341,7 +342,8 @@ function Guard.catch(dt: number, t: number, s: Sim.State, d: number, sled: CFram
 		end
 	end
 	anim.road, anim.sunk = Guard.x + fix.X, 0.2
-	Animator.step(rig, dt, Path.frame(d - back, Guard.x, up - 0.2) + fix, mood, if t < ready then s.v else 0)
+	Guard.at = Path.frame(d - back, Guard.x, up - 0.2) + fix
+	Animator.step(rig, dt, Guard.at, mood, if t < ready then s.v else 0)
 end
 
 return Guard

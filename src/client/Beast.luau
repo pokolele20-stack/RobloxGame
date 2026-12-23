@@ -723,6 +723,12 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		end
 	end
 
+	-- Сцена правит позу поверх настроения: общая поза, стопы, опора.
+	local act: ((any, any) -> number?)? = (a :: any).act
+	if act then
+		grip = act(o, foot) or grip
+	end
+
 	-- Присед перед прыжком: корпус вниз, морда и уши прижаты, хвост вверх.
 	local low = a.crouch or 0
 	if low > 0 and mood ~= "air" then

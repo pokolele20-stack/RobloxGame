@@ -76,7 +76,9 @@ check("второе спасение", again ~= nil, again)
 -- 3. Граница мира сразу после спасения.
 s.d = Zones.list[2].start - 40
 check("новый мир", till(2, function() return s.zone == 2 end) ~= nil)
-task.wait(0.3) check("в новом мире никто не держит", s.held == 0 and mod("Guard").rig.id == Zones.list[2].guard, s.held)
+-- Новый хранитель выходит, когда сани отъедут от ворот.
+local out = till(4, function() return mod("Guard").rig.id == Zones.list[2].guard end)
+check("в новом мире никто не держит", s.held == 0 and out ~= nil, `{s.held} {out}`)
 -- 4. Персонаж погиб и родился заново во время сцены.
 check("третье окно", catch() ~= nil)
 RunView.revive() task.wait(1)

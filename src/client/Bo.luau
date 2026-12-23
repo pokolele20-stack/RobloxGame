@@ -9,7 +9,7 @@ local sin, cos, rad, exp, clamp, pi, TAU = math.sin, math.cos, math.rad, math.ex
 local V3 = Vector3.new
 
 type Spring = { x: Vector3, v: Vector3, hz: number, damp: number, limit: number, wind: number }
-type Bird = { rig: Rig.Rig, air: number, dip: number, yaw: number, want: number, next: number, was: boolean }
+type Bird = { rig: Rig.Rig, air: number, dip: number, yaw: number, want: number, next: number, was: boolean, guest: CFrame?, spread: number? }
 export type Bo = {
 	rig: Rig.Rig, tree: Rig.Rig, birds: { Bird },
 	stern: number, happy: number, open: number, -- грозный, добрый, пасть открыта
@@ -192,6 +192,9 @@ local function flock(self: Bo, dt: number)
 		local to = sit:Lerp(ring, u) + V3(0, sin(pi * u) * 2 * k, 0)
 		local flap = sin(t * TAU * 7 + i * 2)
 		local open = clamp(b.air * 5, 0, 1)
+		if b.guest then -- птицей распоряжается сцена: где она и насколько раскрыты крылья
+			to, open = b.guest, b.spread or 0
+		end
 		local up, tip = CFrame.Angles(0, 0, -0.75 * flap - 0.15), CFrame.Angles(0, 0, 0.5 * cos(t * TAU * 7 + i * 2))
 		local one, two = FOLD:Lerp(up, open), FOLD2:Lerp(tip, open)
 		local bird = b.rig

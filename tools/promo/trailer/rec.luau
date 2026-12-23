@@ -72,7 +72,7 @@ local function snap(what)
 	local cam = WS.CurrentCamera
 	local c = { cam.CFrame:GetComponents() }
 	for i = 1, 3 do c[i] = r3(c[i]) end for i = 4, 12 do c[i] = math.floor(c[i] * 1e4 + 0.5) / 1e4 end
-	local f = { c = c, v = r3(cam.FieldOfView), f = Lighting.Air.Color:ToHex(), s = Lighting.Air.Decay:ToHex(), k = r3(Lighting.ClockTime), ad = {}, mv = {}, rm = {}, ed = {}, em = {}, b = bursts, a = heard, w = blink }
+	local f = { c = c, v = r3(cam.FieldOfView), f = Lighting.Air.Color:ToHex(), s = Lighting.Air.Decay:ToHex(), k = r3(Lighting.ClockTime), ad = {}, mv = {}, rm = {}, ed = {}, em = {}, b = bursts, a = heard, w = blink, d = FPS, r = r3(mod("Rescue").rate or 1) }
 	bursts, heard, blink = {}, {}, nil
 	if #tape == 0 then f.b, f.a = {}, {} end -- накопилось до съёмки
 	if _G.Mark then _G.Mark(f, partId) end -- пометки для замера вида (check)

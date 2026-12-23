@@ -24,7 +24,7 @@ local ROLL = Leap.HURDLE.roller.top / 2 -- радиус катящегося
 
 type View = { item: Track.Item, node: any, rig: Rig.Rig?, model: Model?, kind: string, faded: boolean?, jet: ParticleEmitter?, beam: BasePart?, landed: boolean?, kick: number? }
 type Prop = { model: Model, d: number, x: number, wall: boolean }
-type Chunk = { folder: Folder, items: { View }, props: { Prop }, index: number, job: thread? } -- props: деревья, камни и вал у дороги
+type Chunk = { folder: Folder, items: { View }, props: { Prop }, spans: { { model: Model, d: number } }, index: number, job: thread? } -- props: деревья, камни и вал у дороги, spans: ворота и арки над ней
 local chunks: { [number]: Chunk } = {}
 local views: { [number]: View } = {}
 local seedNow: number, introNow = 0, false
@@ -144,7 +144,7 @@ local function build(index: number, chunk: Chunk)
 	-- Ворота на границе мира.
 	for zi, zone in Zones.list do
 		if zi > 1 and zone.start >= from and zone.start < from + Track.CHUNK then
-			Rig.static(zone.id .. "_gate", nil, Path.frame(zone.start, 0, -1), nil, folder)
+			table.insert(chunk.spans, { model = Rig.static(zone.id .. "_gate", nil, Path.frame(zone.start, 0, -1), nil, folder), d = zone.start })
 		end
 	end
 	-- Флаги рекордов: чужие обычные, свой золотой.
@@ -187,7 +187,7 @@ local function build(index: number, chunk: Chunk)
 		elseif item.kind == "swing" then
 			view.rig = Rig.new(z.id .. "_s")
 			view.beam = Make.part(Vector3.new(0.5, 0.5, 1), at, Color3.fromHex("5A3020"), folder)
-			Rig.static(z.id .. "_arch", nil, Path.frame(item.d, 0, -2.6), nil, folder)
+			table.insert(chunk.spans, { model = Rig.static(z.id .. "_arch", nil, Path.frame(item.d, 0, -2.6), nil, folder), d = item.d })
 		elseif item.kind == "drop" then
 			view.rig = Rig.new(z.id .. "_s")
 			-- Метка: сюда упадёт.
@@ -224,7 +224,7 @@ local function build(index: number, chunk: Chunk)
 end
 
 local function begin(index: number)
-	local chunk: Chunk = { folder = Instance.new("Folder"), items = {}, props = {}, index = index }
+	local chunk: Chunk = { folder = Instance.new("Folder"), items = {}, props = {}, spans = {}, index = index }
 	chunk.folder.Name = "Chunk" .. index
 	chunk.folder.Parent = Rig.root
 	chunk.job = coroutine.create(function()
@@ -321,6 +321,17 @@ function TV.sweep(from: number, to: number, x: number, half: number): { CFrame }
 		end
 	end
 	return out
+end
+
+-- Ворота и арки над дорогой: на сцену спасения их нет. Бо выше перекладины, а столб закрыл бы удар.
+function TV.span(from: number, to: number, shown: boolean)
+	for _, chunk in chunks do
+		for _, p in chunk.spans do
+			if p.d > from and p.d < to then
+				p.model.Parent = if shown then chunk.folder else nil
+			end
+		end
+	end
 end
 
 -- Убирает препятствия вокруг саней: на время сцены они закрывают хранителя. Сами сани их уже не видят: тот же отрезок расчистил Sim.

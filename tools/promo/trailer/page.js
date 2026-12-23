@@ -60,12 +60,12 @@ function particles(f, dt) {
 let sky = '', key = null;
 const light = c => { const a = Math.atan2(-c[5], -c[11]), at = (b, h) => new T.Vector3(Math.sin(a + b), h, Math.cos(a + b)).normalize().multiplyScalar(210); return { sun: at(Math.PI + .75, 1.25), rim: at(-.5, .7) }; };
 window.filmStep = async (lines, w, h, still) => { // проигрывает строки, рисует последнюю
-  let f; const dt = 1 / FPS;
+  let f;
   for (const line of lines) { f = JSON.parse(line); if (f.cut) { for (const p of parts.splice(0)) S.remove(p.o); window.filmCut = f.cut; key = null; continue; }
     key ||= light(f.c);
     for (const d of f.ad) if (d[1][0] == 's') await window.need({ k: d[1] });
     f.ad.forEach(make); f.rm.forEach(i => { if (objs[i]) S.remove(objs[i]); delete objs[i]; delete defs[i]; }); f.last = f.mv; for (const [i, c, g] of f.mv) if (!defs[i]) move(i, c); else { window.pend[i] = c; if (g) defs[i].glow = g; }
-    particles(f, dt); }
+    particles(f, (f.r ?? 1) / (f.d || FPS)); } // d: кадров в секунду у записи, r: замедление сцены
   if (!f || f.cut) return null;
   for (const i in window.pend) move(i, window.pend[i]); window.pend = {};
   if (still) return Object.assign(window.measure(f), { part: window.filmCut });

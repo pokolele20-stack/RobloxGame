@@ -49,10 +49,10 @@ local skid = 0 -- сколько studs они ещё проедут
 local enterAt = -1 -- когда начался выход нового хранителя
 local asked = -1 -- когда открылось окно поимки
 local scenes = 0 -- сколько раз Бо уже приходил: со второго раза сцену можно пропустить
-local TAIL = 2.5 -- сколько секунд после толчка Бо ещё держит хранителя на глазах
+local TAIL = 5 -- сколько секунд после толчка сцена за спиной доигрывает: Бо держит хранителя, снегирь едет на санях
 local tail = 0
--- После сцены камера плавно переходит на своё место: откуда (относительно саней) и сколько прошло.
-local GLIDE = 0.6
+-- После сцены камера плавно переходит на своё место: откуда и сколько прошло. Трогается она с места позже саней, поэтому Бо успевает махнуть.
+local GLIDE = 1.4
 local glide: { t: number, from: CFrame, fov: number }? = nil
 local gate: number? = nil -- мир, чей хранитель ещё не вышел: он прыгает через ворота, когда сани от них отъедут
 local swingSide = 1 -- с какой стороны от упряжки камера в сцене
@@ -307,7 +307,7 @@ local function push(s: Sim.State)
 	party.pitch, party.cower = 0, 0
 	camPos, camLook = nil, nil
 	local d = s.d + skid -- отсюда сани и сорвутся
-	glide = { t = 0, from = Path.frame(d):ToObjectSpace(cam.CFrame), fov = cam.FieldOfView }
+	glide = { t = 0, from = cam.CFrame, fov = cam.FieldOfView }
 	TrackView.open(d - 10, d + Sim.ROOM.saved[2], true) -- сцена разбила не всё, если её пропустили
 	Guard.lead = Balance.LEAD_MAX
 	if wild then
@@ -531,8 +531,8 @@ local function camera(dt: number, s: Sim.State)
 	if glide then
 		glide.t += dt
 		local k = math.min(1, glide.t / GLIDE)
-		k = k * k * (3 - 2 * k)
-		at, wide = (Path.frame(s.d) * glide.from):Lerp(at, k), glide.fov + (fov - glide.fov) * k
+		k = k * k * k * (10 - 15 * k + 6 * k * k)
+		at, wide = glide.from:Lerp(at, k), glide.fov + (fov - glide.fov) * k
 		if k == 1 then
 			glide = nil
 		end
