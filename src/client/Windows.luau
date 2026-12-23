@@ -25,6 +25,7 @@ local Hud = require(script.Parent.Hud)
 local Hatch = require(script.Parent.Hatch)
 local Sound = require(script.Parent.Sound)
 local PetIcon = require(script.Parent.PetIcon)
+local Skills = require(script.Parent.Skills)
 
 local Windows = {}
 local C, V2 = Ui.C, Vector2.new
@@ -145,6 +146,11 @@ function builders.pets(b: Frame, data: any)
 			local text = L.name(PetData.TIER[pet.g])
 			Ui.tag(f, text, UDim2.new(0.5, 0, 0, 4), Ui.fitpx(text, 96, 17, true), Ui.TIER[pet.g], MIDDLE, -3)
 		end
+		for k, skill in if pet.g then Skills.of(pet.g) else {} do
+			if k > 1 then -- сила и так написана внизу
+				Ui.sticker(f, skill.pic, UDim2.new(1, -17, 0, 28 + (k - 1) * 23), UDim2.fromOffset(30, 30))
+			end
+		end
 		if inTeam[uid] then
 			tick(f, UDim2.new(1, -16, 0, 18), 28)
 		end
@@ -163,11 +169,32 @@ function builders.pets(b: Frame, data: any)
 	local side = Ui.panel(b, UDim2.new(1, 0, 0, 0), UDim2.new(0, 316, 1, 0), if pet.g and pet.g ~= "eternal" then Ui.TIER[pet.g] else Ui.RANK[rarity], V2(1, 0), "card")
 	Ui.rays(side, UDim2.fromScale(0.5, 0.21), 0.3)
 	local level = PetData.level(pet.x)
-	PetIcon.pet(side, pet.s, pet.m, UDim2.new(0.5, 0, 0, if pet.g then 82 else 90), UDim2.fromOffset(if pet.g then 196 else 238, if pet.g then 196 else 238))
+	PetIcon.pet(side, pet.s, pet.m, UDim2.new(0.5, 0, 0, if pet.g then 66 else 90), UDim2.fromOffset(if pet.g then 162 else 238, if pet.g then 162 else 238))
 	if pet.g then
-		local tier, perk = L.name(PetData.TIER[pet.g]), L.t("perk_" .. pet.g)
+		local tier = L.name(PetData.TIER[pet.g])
 		Ui.tag(side, tier, UDim2.fromOffset(-8, 52), 21, Ui.TIER[pet.g], nil, 3)
-		Ui.text(side, perk, UDim2.fromOffset(8, 170), UDim2.new(1, -16, 0, 26), Ui.fitpx(perk, 292, 19))
+		-- Умения картинками. Нажал на картинку, под ней написано, что она даёт.
+		local skills = Skills.of(pet.g)
+		local line = Ui.text(side, "", UDim2.fromOffset(8, 174), UDim2.new(1, -16, 0, 24), 17)
+		local shown: { any } = {}
+		for i, skill in skills do
+			local b = Ui.button(side, "", UDim2.new(0.5, (i - (#skills + 1) / 2) * 56, 0, 150), UDim2.fromOffset(50, 52), Ui.INK, function() end, { anchor = MIDDLE, pic = "octo" })
+			Ui.sticker(b.frame, skill.pic, UDim2.new(0.5, 0, 0.5, -3), UDim2.fromOffset(48, 48))
+			b.frame.Name = "Skill"
+			local function show()
+				for _, other in shown do
+					other.set(Ui.INK)
+				end
+				b.set(C.green)
+				line.Text = skill.text
+				line.TextSize = Ui.fitpx(skill.text, 296, 18, true)
+			end
+			b.frame.Activated:Connect(show)
+			table.insert(shown, b)
+			if i == math.min(2, #skills) then
+				show()
+			end
+		end
 	end
 	Ui.tag(side, L.name(PetData.RARITY[rarity]), UDim2.fromOffset(-8, 12), 21, Ui.INK, nil, -5)
 	if pet.m ~= "normal" then

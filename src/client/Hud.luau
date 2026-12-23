@@ -236,7 +236,7 @@ local function showTip(data: any)
 	refs.tip = f
 	Ui.sticker(f, tip.pic, UDim2.fromOffset(46, 30), UDim2.fromOffset(98, 98)).Rotation = -5
 	Ui.text(f, tip.title, UDim2.fromOffset(100, 6), UDim2.fromOffset(182, 32), Ui.fitpx(tip.title, 182, 23, true), { align = LEFT })
-	Ui.text(f, tip.why, UDim2.fromOffset(100, 36), UDim2.fromOffset(182, 24), Ui.fitpx(tip.why, 182, 18, true), { align = LEFT, color = Ui.DIM })
+	Ui.text(f, tip.why, UDim2.fromOffset(100, 34), UDim2.fromOffset(182, 34), if Ui.wide(tip.why, 18) > 182 then 14 else 18, { align = LEFT, color = Ui.DIM, wrap = true })
 	if tip.can then
 		local plate = Ui.panel(f, UDim2.new(1, -14, 0.5, -3), UDim2.fromOffset(126, 50), C.green, V2(1, 0.5))
 		local text = if tip.cost then L.num(tip.cost) else tip.verb or ""

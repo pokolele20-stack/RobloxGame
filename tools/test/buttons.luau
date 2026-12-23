@@ -1489,6 +1489,22 @@ local function pets()
 	sync()
 	tap("лучшие", win(L.t("best_team")), function() return table.find(data.Team, strong) and #data.Team == P.teamSlots(player, data) end)
 	sync()
+	-- Умения ступени: нажал на картинку, под ней сказано, что она даёт.
+	local plain = data.Pets[strong].g
+	data.Pets[strong].g = "eternal"
+	sync()
+	pick(function(id) return id == strong end)
+	local icons = till(function()
+		local out = {}
+		for _, o in C.gui.Windows:GetDescendants() do
+			if o.Name == "Skill" then table.insert(out, o) end
+		end
+		return #out == 5 and out
+	end) or {}
+	check("у вечного пять картинок", #icons == 5, #icons)
+	tap("умение: щит", icons[3], function() return shows(L.t("sk_shields_d", 1), "Windows") end)
+	data.Pets[strong].g = plain
+	sync()
 	data.Team = { strong }
 	sync()
 	pick(harnessed)
