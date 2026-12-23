@@ -32,11 +32,13 @@ local CLODS = 60
 local AGAIN = 5 -- через сколько заездов те же ворота снова показывают сцену целиком
 
 -- Камера у ворот: с какой стороны снимать удар, куда вбок смотреть и насколько широко. Голова хамелеона на правом конце арки, феники по краям.
-local SET: { [string]: { side: number?, aim: number, fov: number, out: number? } } = {
+local SET: { [string]: { side: number?, aim: number, fov: number, out: number?, up: number? } } = {
 	any = { aim = 0, fov = 54 },
 	crystal = { side = -1, aim = 8, fov = 60 },
 	desert = { aim = 0, fov = 57 },
 	lava = { aim = 0, fov = 57, out = 13 },
+	candy = { aim = 0, fov = 60, up = 3 },
+	space = { aim = 0, fov = 67, up = 4 },
 }
 
 -- Голос хозяина: какой звук и какой высоты. Отказ и радость.
@@ -372,7 +374,7 @@ function Film.view(self: any): (CFrame?, number)
 		local u = ease(age / 2.6)
 		side = set.side or side
 		at = Path.frame(g - 54 + 7 * u, side * (9 - 8 * u), self.high)
-		to = Path.frame(g, set.aim, 26 - 1.5 * u)
+		to = Path.frame(g, set.aim, 26 - 1.5 * u + (set.up or 0))
 		fov = set.fov
 	end
 	if self.short or self.shot == 3 then
