@@ -5,7 +5,7 @@ local Acting = require(script.Parent.Parent.Acting)
 local Sound = require(script.Parent.Parent.Sound)
 local Fx = require(script.Parent.Parent.Fx)
 local Art = require(script.Parent.Parent.Art)
-local V3, A, CF, rnd, sin, cos, exp, pi, TAU, WHITE = Vector3.new, CFrame.Angles, CFrame.new, math.random, math.sin, math.cos, math.exp, math.pi, math.pi * 2, Color3.new(1, 1, 1)
+local V3, A, CF, rnd, sin, exp, pi, TAU, WHITE = Vector3.new, CFrame.Angles, CFrame.new, math.random, math.sin, math.exp, math.pi, math.pi * 2, Color3.new(1, 1, 1)
 local c, soft, pop, hump, about, polar = Kit.c, Kit.soft, Kit.pop, Kit.hump, Kit.about, Kit.polar
 type Move = Kit.Move
 local AWAY = CF(0, -500, 0)
@@ -300,9 +300,9 @@ E.frost_mammoth = { time = 4.75, hero = { turn = 0.46, high = 0.09, look = 0.36,
 	{ t = 2.05, turn = 0.12, high = 0.09, look = 0.47, see = 1.0, on = 0.9 },
 	{ t = 2.85, turn = 0.02, high = 0.13, look = 0.5, see = 0.86, on = 0.9 },
 	-- Труба сбоку: хобот дугой читается на небе, а не на своей же груди.
-	{ t = 2.95, turn = -1.05, high = 0.05, look = 0.44, see = 1.2, side = -0.12, cut = true },
-	{ t = 3.9, turn = -0.92, high = 0.05, look = 0.46, see = 1.34, side = -0.14 },
-	{ t = 3.94, turn = 0.2, high = 0.05, look = 0.45, see = 1.4, cut = true },
+	{ t = 2.95, turn = -1.05, high = 0.05, look = 0.48, see = 1.34, side = -0.1, cut = true },
+	{ t = 3.9, turn = -0.92, high = 0.05, look = 0.52, see = 1.5, side = -0.12 },
+	{ t = 3.94, turn = 0.2, high = 0.05, look = 0.5, see = 1.5, cut = true },
 }, play = function(e: any): Move
 	local h = e.tall
 	local pale = c("DDF4FF")
@@ -328,8 +328,8 @@ E.frost_mammoth = { time = 4.75, hero = { turn = 0.46, high = 0.09, look = 0.36,
 		-- Вдох и труба.
 		{ 3.12, { neck = -0.3, head = -0.12, jaw = 0.6, slide = 0.05, lift = -0.04, ears = 0.5 } },
 		{ 3.34, { neck = 0.32, head = -0.55, jaw = -2.6, chest = 0.12, slide = -0.03, lift = 0.02, ears = -1, flash = 1, tail = 0.5 } },
-		{ 3.95, { neck = 0.3, head = -0.58, jaw = -2.7, chest = 0.12, look = 0.1, ears = -0.9, flash = 1, tail = 0.4 } },
-		{ 4.45, { neck = 0.03, head = -0.05, jaw = -0.5 } },
+		{ 3.8, { neck = 0.3, head = -0.58, jaw = -2.7, chest = 0.12, look = 0.1, ears = -0.9, flash = 1, tail = 0.4 } },
+		{ 4.12, { neck = 0.05, head = -0.05, jaw = -0.3 } },
 		{ 5.2, {} },
 	})
 	lid(e, 1)
