@@ -920,16 +920,17 @@ end
 
 local Products, Balance, PetData = server.require(RS.Shared.Products), server.require(RS.Shared.Balance), server.require(RS.Shared.PetData)
 local function title()
-	for _, o in C.gui.Windows:GetDescendants() do
-		if o:IsA("TextButton") and o.TextSize == 42 then
-			return o.Text
-		end
+	-- Название набрано отдельными буквами.
+	local box = C.gui.Windows:FindFirstChild("Title", true)
+	local text = {}
+	for _, o in box and box:GetChildren() or {} do
+		table.insert(text, o.Text)
 	end
-	return nil
+	return if box then table.concat(text) else nil
 end
 local function tabButton(text)
 	for _, o in C.gui.Windows:GetDescendants() do
-		if o:IsA("TextButton") and o.Text == text then
+		if o.Name == "Tab" and words(o) == text then
 			return o
 		end
 	end
@@ -970,7 +971,7 @@ local function open(tab)
 end
 local function cross()
 	for _, row in buttons() do
-		if row.o:IsDescendantOf(C.gui.Windows) and row.o.Size.X.Offset == 60 and row.o.Size.Y.Offset == 54 then
+		if row.o:IsDescendantOf(C.gui.Windows) and row.o.Name == "Close" then
 			return row.o
 		end
 	end
@@ -1282,7 +1283,7 @@ local function pick(fits)
 		if fits(uid, data.Pets[uid], table.find(data.Team, uid) ~= nil) then
 			local ok, why = press(cards()[i])
 			check("карточка зверя", ok, why)
-			till(function() return cards()[i] and cards()[i].ImageColor3 == Color3.new(1, 1, 1) end, 1)
+			till(function() return cards()[i] and cards()[i].Fill.ImageColor3 == C.mod("Ui").C.yellow end, 1)
 			return uid
 		end
 	end
@@ -1378,7 +1379,7 @@ local function pets()
 	list.CanvasPosition = Vector2.new(0, 1e5)
 	task.wait(0.6)
 	local all = cards()
-	check("у последней карточки есть картинка", #all > 70 and all[#all]:FindFirstChildWhichIsA("ViewportFrame", true), #all)
+	check("у последней карточки есть картинка", #all > 70 and all[#all]:FindFirstChild("Pet"), #all)
 	-- Полно: самый слабый уходит и оставляет лакомство.
 	local cap = if player:GetAttribute("Pass_Nests") then Balance.PET_CAP_PASS else Balance.PET_CAP
 	for _ = P.petCount(data) + 1, cap do
@@ -1588,19 +1589,19 @@ local function trail()
 	data.Best = 3500
 	coins(0)
 	open("trade")
-	tap("торговец: нет монет", cell(0, 32), said(L.t("not_enough")))
+	tap("торговец: нет монет", cell(0, 26), said(L.t("not_enough")))
 	coins(1e9)
 	local goods = server.require(RS.Shared.Merchant).goods(WS:GetAttribute("Window"))
 	for i, good in goods do
 		local before = money()
 		local id = server.require(RS.Shared.Merchant).offer(good, data.Best)
 		local n = owned(id)
-		tap("купить у торговца " .. good.kind, cell((i - 1) / 5, 32), function() return data.Trade.Sold[i] == 1 and money() < before end)
+		tap("купить у торговца " .. good.kind, cell((i - 1) / 5, 26), function() return data.Trade.Sold[i] == 1 and money() < before end)
 		check("сказано, что куплено", till(said("+1 " .. L.item(id))))
 		check("торговец отдал " .. id, owned(id) == n + 1, `{n} -> {owned(id)}`)
 		task.wait(0.2)
 	end
-	check("разобранного товара не купить", till(function() return not cell(3 / 5, 32) and shows(L.t("sold_out"), "Windows") end))
+	check("разобранного товара не купить", till(function() return not cell(3 / 5, 26) and shows(L.t("sold_out"), "Windows") end))
 	open("top")
 	check("таблица рекордов заполнена", till(function() return shows("User 555", "Windows") end), screenNow())
 	tap("вкладка перерождений", win(L.t("rebirths")), function() return shows("User 556", "Windows") end)
@@ -1632,7 +1633,7 @@ local function today()
 	end
 	check("забирать больше нечего", not win(L.t("claim")))
 	open("gifts")
-	tap("посылка ещё не пришла", cell(3 / 4, 228 + 28), said(L.t("too_early")))
+	tap("посылка ещё не пришла", cell(3 / 4, 238 + 12), said(L.t("too_early")))
 	for _, side in { server, C } do
 		for _, gift in side.require(RS.Shared.Balance).gifts do
 			gift.at = 0
@@ -1641,7 +1642,7 @@ local function today()
 	for i = 1, #Balance.gifts do
 		task.wait(0.3)
 		local function b()
-			return cell((i - 1) % 4 / 4, math.floor((i - 1) / 4) * 228 + 28)
+			return cell((i - 1) % 4 / 4, math.floor((i - 1) / 4) * 238 + 12)
 		end
 		local gift = Balance.gifts[i]
 		local n = owned(gift.kind)
@@ -2113,7 +2114,7 @@ local function slow()
 	open("garage")
 	twice("сани", onCard(L.name(Balance.sleds.sled_husky)), "Sled.Buy")
 	open("trade")
-	twice("торговец", cell(0, 32), "Trade.Buy")
+	twice("торговец", cell(0, 26), "Trade.Buy")
 	open("quests")
 	twice("дело", win(L.t("claim")), "Quest.Claim")
 	open("pets")

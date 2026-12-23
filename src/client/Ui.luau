@@ -263,6 +263,7 @@ end
 
 -- Бирка с подписью: редкость, «готово», «новое». tilt поворачивает, как наклеенную от руки.
 function Ui.tag(parent: Instance?, text: string, pos: UDim2, px: number, color: Color3, anchor: Vector2?, tilt: number?): ImageLabel
+	px = math.max(px, least)
 	local f = Ui.panel(parent, pos, UDim2.fromOffset(Ui.wide(text, px) + px * 1.4, px * 1.5 + 10), color, anchor, "chip")
 	f.Rotation = tilt or 0
 	Ui.text(f, text, UDim2.new(), UDim2.new(1, 0, 1, -5), px, if Ui.light(color) then { color = Ui.INK } else nil)
