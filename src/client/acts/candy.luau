@@ -596,12 +596,12 @@ end }
 E.lava_babirusa = { time = 3.45, hero = { turn = 0.44, high = 0.14, look = 0.36, see = 1.4 }, shots = {
 	{ t = 0, turn = -0.15, high = 0.12, look = 0.3, see = 1.3, on = 0.4 },
 	{ t = 0.6, turn = -0.12, high = 0.08, look = 0.32, see = 1.05, on = 0.9 },
-	{ t = 1.1, turn = 0.24, high = 0.09, look = 0.26, see = 0.74, on = 1 },
-	{ t = 1.56, turn = 0.18, high = 0.07, look = 0.26, see = 0.7, on = 1 },
-	{ t = 1.78, turn = 0.04, high = 0.05, look = 0.34, see = 1.2, on = 0.2 },
-	{ t = 2.05, turn = 0.04, high = 0.05, look = 0.38, see = 1.15, on = 0.4 },
-	{ t = 2.45, turn = 0.1, high = 0.07, look = 0.36, see = 0.95, on = 1 },
-	{ t = 2.85, turn = 0.2, high = 0.08, look = 0.36, see = 1.0, on = 1 },
+	{ t = 1.1, turn = 0.42, high = 0.12, look = 0.36, see = 1.0, on = 1 },
+	{ t = 1.56, turn = 0.32, high = 0.1, look = 0.36, see = 0.94, on = 0.95 },
+	{ t = 1.86, turn = 0.1, high = 0.06, look = 0.38, see = 1.16, on = 0.45 },
+	{ t = 2.1, turn = 0.04, high = 0.05, look = 0.4, see = 1.16, on = 0.45 },
+	{ t = 2.45, turn = 0.1, high = 0.07, look = 0.42, see = 1.12, on = 1 },
+	{ t = 2.85, turn = 0.2, high = 0.08, look = 0.42, see = 1.14, on = 1 },
 }, play = function(e: any): Move
 	local h, far = e.tall, e.R * 0.8
 	e.world.want = 0.42
@@ -616,7 +616,7 @@ E.lava_babirusa = { time = 3.45, hero = { turn = 0.44, high = 0.14, look = 0.36,
 		{ BRAKE, 0, h * 0.34, how = "run", yaw = 0 },
 		{ STILL, 0, 0, how = "slide", yaw = 0.12 },
 		{ 3.0, 0, 0, yaw = 0.12 },
-		{ 3.6, 0, 0, yaw = 0.08 },
+		{ 3.6, 0, 0, yaw = -0.08 },
 	}, 0, 0.4)
 	local function hoof(t: number, k: number): { any }
 		return { t, { FR = { 0.42 * k, -0.35 * k, -0.6 * k }, lift = -0.05, neck = -0.28, head = 0.04, pitch = -0.05, ears = -0.6, tail = 0.5 } }
@@ -661,7 +661,9 @@ E.lava_babirusa = { time = 3.45, hero = { turn = 0.44, high = 0.14, look = 0.36,
 			local p = bone(e, "LegFR3")
 			e:spray(V3(p.X, 0, p.Z), V3(-2, 0, 16), 5, 0.8)
 			e:puff_(V3(p.X, 0, p.Z + 1), 4, 2.2, 10)
-			e:burst(V3(p.X, 0.4, p.Z), 3, c("FF9A2E"), 16, 0.35)
+			if i == 1 then
+				e:burst(V3(p.X, 0.4, p.Z), 3, c("FF9A2E"), 16, 0.35)
+			end
 			e:boom(0.5 + 0.2 * i, "step", 0.8)
 		end)
 	end
