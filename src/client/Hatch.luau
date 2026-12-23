@@ -124,24 +124,17 @@ function Show.burst(e: any, at: Vector3, n: number, color: Color3, speed: number
 	Fx.burst(here, math.ceil(n * 0.3), { color = color:Lerp(WHITE, 0.65), size = s * 3, life = 0.9, speed = speed * 0.45, smoke = true, tex = Art.smoke })
 end
 
--- Кольцо по полу от удара.
+-- Пыль от удара: расходится по полу во все стороны.
+function Show.dust(e: any, color: Color3, r: number, from: Vector3?)
+	local dust = Make.anchor(STAGE * CFrame.new((from or Vector3.zero) + V3(0, 0.6, 0)), e.props)
+	local puff = Make.emitter(dust, { color = color:Lerp(WHITE, 0.55), size = r * 0.16, life = 1, speed = r * 1.6, spread = 180, smoke = true, drag = 3, tex = Art.smoke })
+	puff.SpreadAngle = V2(180, 4)
+	puff.EmissionDirection = Enum.NormalId.Front
+	puff:Emit(18)
+end
 function Show.wave(e: any, at: number, color: Color3, r: number, from: Vector3?)
-	local p, g = HatchWorld.plane(V2(1, 1), e.props)
-	local pic = HatchWorld.pic(g, Art.ring, color)
-	p.CFrame = STAGE * CFrame.new((from or Vector3.zero) + V3(0, 0.3, 0)) * CFrame.Angles(math.pi / 2, 0, 0)
-	e:live(function(t: number)
-		local u = math.clamp((t - at) / 0.7, 0, 1)
-		local d = 1 + r * 2.6 * (1 - (1 - u) ^ 2)
-		p.Size = V3(d, d, 0.05)
-		pic.ImageTransparency = if u <= 0 or u >= 1 then 1 else u * u
-	end)
 	e:cue(at, function()
-		-- Пыль от удара расходится по полу.
-		local dust = Make.anchor(STAGE * CFrame.new((from or Vector3.zero) + V3(0, 0.6, 0)), e.props)
-		local puff = Make.emitter(dust, { color = color:Lerp(WHITE, 0.55), size = r * 0.16, life = 1, speed = r * 1.6, spread = 180, smoke = true, drag = 3, tex = Art.smoke })
-		puff.SpreadAngle = V2(180, 4)
-		puff.EmissionDirection = Enum.NormalId.Front
-		puff:Emit(18)
+		Show.dust(e, color, r, from)
 	end)
 end
 

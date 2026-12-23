@@ -4,10 +4,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local PetData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("PetData"))
 local Models = ReplicatedStorage:WaitForChild("Models")
 local Rig = require(script.Parent.Rig)
-local Make = require(script.Parent.Make)
 local Fx = require(script.Parent.Fx)
 local HatchWorld = require(script.Parent.HatchWorld)
-local Art = require(script.Parent.Art)
 
 local Ascend = {}
 local V3, CF, A, rnd = Vector3.new, CFrame.new, CFrame.Angles, math.random
@@ -25,25 +23,16 @@ end
 local c = Color3.fromHex
 
 -- Ход сцены: реплики и всё, что живёт по её часам.
-type Run = { e: any, t: number, cues: { any }, lives: { (number, number) -> () } }
+type Run = { e: any, t: number, cues: { any } }
 
 local function cue(s: Run, at: number, fn: () -> ())
 	table.insert(s.cues, { at = at, fn = fn })
 end
-local function live(s: Run, fn: (number, number) -> ())
-	table.insert(s.lives, fn)
-end
 
--- Кольцо света по полу. back: сходится к лапам вместо того, чтобы расходиться.
-local function ring(s: Run, at: number, color: Color3, r: number, back: boolean?)
-	local p, g = HatchWorld.plane(Vector2.new(1, 1), s.e.props)
-	local pic = HatchWorld.pic(g, Art.ring, color)
-	p.CFrame = s.e.stage * CF(0, 0.32, 0) * A(pi / 2, 0, 0)
-	live(s, function(t: number)
-		local u = math.clamp((t - at) / 0.75, 0, 1)
-		local k = if back then (1 - u) ^ 1.5 else 1 - (1 - u) ^ 2
-		p.Size = V3(1 + r * 2.4 * k, 1 + r * 2.4 * k, 0.05)
-		pic.ImageTransparency = if u <= 0 or u >= 1 then 1 elseif back then 1 - sin(u * pi) else u * u
+-- Пыль расходится от лап по полу.
+local function dust(s: Run, at: number, color: Color3, r: number)
+	cue(s, at, function()
+		s.e:dust(color, r)
 	end)
 end
 
@@ -141,7 +130,6 @@ function Scene.mythic(s, tier)
 	end
 	local core, halo = e:orb("star", WHITE, h * 0.5), e:orb("glow", one, h * 0.7)
 	for i = 0, 2 do
-		ring(s, 0.2 + i * 0.55, one:Lerp(two, i / 2), r * 1.5, true)
 		cue(s, 0.25 + i * 0.55, function()
 			e:boom(0.4, "near", 0.8 + i * 0.15)
 		end)
@@ -151,9 +139,7 @@ function Scene.mythic(s, tier)
 		e:boom(3, "roar", 1)
 		wash(s, "b46bff", 0.45, 1)
 	end)
-	for i = 0, 2 do
-		ring(s, 2.45 + i * 0.16, two:Lerp(WHITE, i * 0.3), r * (2 - i * 0.3))
-	end
+	dust(s, 2.45, two, r * 2)
 	local top = V3(0, h * 1.18, 0)
 	return 3.7, function(t: number)
 		for i, o in sparks do
@@ -222,9 +208,7 @@ function Scene.apocalyptic(s, tier)
 		e:boom(5, "roar", 0.72)
 		wash(s, "ff4a22", 0.5, 0.95)
 	end)
-	for i = 0, 2 do
-		ring(s, 3.15 + i * 0.14, one:Lerp(two, i / 2), R * (1.7 - i * 0.25))
-	end
+	dust(s, 3.15, one, R * 1.7)
 	return 4.6, function(t: number)
 		for _, p in cracks do
 			p.p.Transparency = if t < p.on then 1 else 0.05 + 0.25 * (0.5 + 0.5 * sin(t * 7 + p.on * 9))
@@ -297,9 +281,7 @@ function Scene.celestial(s, tier)
 		local rain = HatchWorld.drift(e, { tex = "petal", colors = { "ffffff", "fff0a8", "a8e0ff" }, size = h * 0.09, rate = 16, life = 5, speed = 2, up = -2.2, glow = 0.8, spin = 90 }, CF(0, h * 1.3, 0), V3(e.wide * 1.8 + 10, h * 0.4, e.long + 6), e.props)
 		rain:Emit(26)
 	end)
-	for i = 0, 2 do
-		ring(s, 3.4 + i * 0.16, gold:Lerp(blue, i / 2), e.R * (1.6 - i * 0.2))
-	end
+	dust(s, 3.4, gold, e.R * 1.6)
 	return 4.9, function(t: number)
 		-- Два взмаха, потом крылья складываются в зверя.
 		local flap = if t > 1.7 then 0.45 * sin((t - 1.7) * 7.4) * (1 - span(t, 2.9, 3.4)) else 0
@@ -351,7 +333,7 @@ function Scene.eternal(s, tier)
 			e:burst(heart, 7, hue, 20, 0.8)
 			e.world.want = 0.1 + i * 0.045
 		end)
-		ring(s, at, hue, R * 0.9)
+		dust(s, at, hue, R * 0.9)
 	end
 	local ball = e:orb("glow", WHITE, 1)
 	local star = e:orb("star", WHITE, 1)
@@ -370,9 +352,7 @@ function Scene.eternal(s, tier)
 		wash(s, "ffffff", 0.35, 0.9)
 		e.world.prism = true
 	end)
-	for i = 0, 5 do
-		ring(s, 3.6 + i * 0.12, Color3.fromHSV(i / 6, 0.6, 1), R * (2.2 - i * 0.22))
-	end
+	dust(s, 3.6, WHITE, R * 2.2)
 	return 5.4, function(t: number)
 		local gather = span(t, 2.7, 3.55)
 		for i, o in rays do
@@ -656,7 +636,7 @@ end
 
 -- Ставит сцену ступени. step(dt) -> смещение зверя, его дело, кончилась ли сцена.
 function Ascend.begin(e: any, id: string): any
-	local s: Run = { e = e, t = 0, cues = {}, lives = {} }
+	local s: Run = { e = e, t = 0, cues = {} }
 	-- Всё, что сцена ставит заранее, лежит в своей папке: при пропуске она исчезает целиком.
 	local all, own = e.props, Instance.new("Folder")
 	own.Parent = all
@@ -672,9 +652,6 @@ function Ascend.begin(e: any, id: string): any
 			if s.cues[i].at <= t then
 				table.remove(s.cues, i).fn()
 			end
-		end
-		for _, fn in s.lives do
-			fn(t, dt)
 		end
 		-- Камера подбирается ближе, от удара отходит и возвращается на место.
 		local hit = time - 1.3
