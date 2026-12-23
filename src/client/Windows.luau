@@ -2,6 +2,7 @@
 -- Окна на листе фанеры. Соседние окна одной стрелки указателя открываются вкладками.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
+local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared:WaitForChild("Balance"))
 local PetData = require(Shared:WaitForChild("PetData"))
@@ -32,22 +33,13 @@ local body: any = nil
 local selected: string? = nil
 local board = "Best"
 local giftDone: { [number]: boolean } = {}
+local doomed: string? = nil -- кого переспросили, точно ли отпустить
+local typed = "" -- недописанный код
 local timers: { () -> () } = {}
 local builders: { [string]: (Frame, any) -> () } = {}
 local LEFT = Enum.TextXAlignment.Left
 local RIGHT = Enum.TextXAlignment.Right
-
-
-local ERR = { SoldOut = "sold_out", NotEnough = "not_enough", EquipFull = "full", BagFull = "bag_full", Restricted = "restricted" }
--- Запрос с сообщением об ошибке.
-local function ask(name: string, ...: any): any
-	local r = Net.Request(name, ...)
-	if not r.ok then
-		Hud.toast(L.t(ERR[r.code] or "failed"))
-		return nil
-	end
-	return r.data or true
-end
+local ask = Hud.ask
 
 local MID = Vector2.new(0.5, 0)
 -- Пояснение мелким шрифтом.
@@ -179,11 +171,10 @@ function builders.pets(b: Frame, data: any)
 		end)
 	end
 	if not on then
-		local sure = false
 		local del: Ui.Button
-		del = act(L.t("delete"), C.bark, function()
-			if not sure then
-				sure = true
+		del = act(L.t(if doomed == uid then "sure" else "delete"), C.bark, function()
+			if doomed ~= uid then
+				doomed = uid
 				del.label.Text = L.t("sure")
 				return
 			end
@@ -208,7 +199,7 @@ function builders.nests(b: Frame, data: any)
 			local size = if tall then 208 else 104
 			local view = PetIcon.thing(card, nest.egg, UDim2.new(0.5, 0, 0, size * 0.54), UDim2.fromOffset(size, size))
 			Ui.text(card, L.name(Eggs.eggs[nest.egg]), UDim2.fromOffset(20, size + 2), UDim2.new(1, -40, 0, 28), 23, { align = LEFT })
-			local canPay = Env.player:GetAttribute("PaidRandomAllowed") ~= false and Products.products.SkipHatch.id ~= 0
+			local canPay = Env.player:GetAttribute("PaidRandomAllowed") ~= false and Hud.sold("SkipHatch")
 			local time = Ui.text(card, "", UDim2.fromOffset(20, size + 2), UDim2.new(1, -40, 0, 28), 23, { align = RIGHT })
 			local open = Ui.button(card, L.t("hatch"), UDim2.new(0.5, 0, 1, -14), UDim2.new(1, -36, 0, 52), C.red, function()
 				local got = ask("Nest.Open", i)
@@ -242,7 +233,7 @@ function builders.nests(b: Frame, data: any)
 		end
 	end
 	Ui.text(b, L.t("in_bag", bag), UDim2.fromOffset(2, -2), UDim2.new(1, 0, 0, 30), 24, { align = LEFT })
-	if data.nestSlots <= 3 then
+	if tall and Hud.sold("Nests") then
 		local more = Ui.button(b, L.name(Products.passes.Nests), UDim2.new(1, -6, 0, -8), UDim2.fromOffset(270, 42), C.green, function()
 			Hud.buy("Nests")
 		end, { anchor = V2(1, 0), px = 20, align = LEFT })
@@ -273,6 +264,31 @@ local function row(parent: Instance, order: number, h: number, color: Color3?): 
 	local f = Ui.panel(parent, UDim2.new(), UDim2.new(1, -6, 0, h), color or C.card)
 	f.LayoutOrder = order
 	return f
+end
+
+-- Зелья из сумки: в мастерской и в магазине.
+local function potionBag(list: Instance, data: any, order: number)
+	local have = false
+	local potions = Ui.box(list, UDim2.new(), UDim2.new(1, -4, 0, 100))
+	potions.LayoutOrder = order + 1
+	for i, id in { "potion_speed", "potion_coins", "potion_luck" } do
+		local count = data.items[id] or 0
+		have = have or count > 0
+		local card = Ui.panel(potions, UDim2.new((i - 1) / 3, (i - 1) * 3, 0, 0), UDim2.new(1 / 3, -6, 0, 92), C.card)
+		PetIcon.item(card, id, UDim2.new(0, 48, 0.5, 0), 82)
+		Ui.text(card, L.t(id), UDim2.fromOffset(94, 12), UDim2.new(1, -100, 0, 26), 19, { align = LEFT })
+		Ui.text(card, L.t("have", count), UDim2.fromOffset(94, 48), UDim2.fromOffset(90, 26), 18, { align = LEFT, color = Ui.DIM })
+		if count > 0 then
+			Ui.button(card, L.t("use"), UDim2.new(1, -12, 1, -10), UDim2.fromOffset(92, 38), C.red, function()
+				if ask("Potion.Use", id) then
+					Sound.play("buy")
+				end
+			end, { anchor = V2(1, 1), px = 19 })
+		end
+	end
+	local bag = Ui.text(list, L.t("your_bag"), UDim2.new(), UDim2.new(1, -12, 0, 36), 27, { align = LEFT })
+	bag.LayoutOrder = order
+	bag.Visible, potions.Visible = have, have
 end
 
 function builders.upgrades(b: Frame, data: any)
@@ -314,6 +330,7 @@ function builders.upgrades(b: Frame, data: any)
 			Ui.text(f, L.t("max"), UDim2.new(1, -24, 0.5, 0), UDim2.fromOffset(200, 40), 24, { anchor = V2(1, 0.5), color = Ui.DIM })
 		end
 	end
+	potionBag(list, data, #Balance.UPGRADE_ORDER + 1)
 end
 
 ---------------------------------------------------------------------------
@@ -344,10 +361,11 @@ function builders.shop(b: Frame, data: any)
 		return made
 	end
 	local function section(title: string, rows: { any }, order: number, passes: boolean)
-		if title ~= "" then
-			local head = Ui.text(list, title, UDim2.new(), UDim2.new(1, -12, 0, 36), 27, { align = LEFT })
-			head.LayoutOrder = order
+		if #rows == 0 then
+			return
 		end
+		local head = Ui.text(list, title, UDim2.new(), UDim2.new(1, -12, 0, 36), 27, { align = LEFT })
+		head.LayoutOrder = order
 		local box = Ui.box(list, UDim2.new(), UDim2.new(1, -4, 0, math.ceil(#rows / 2) * 136))
 		box.LayoutOrder = order + 1
 		for i, item in rows do
@@ -362,7 +380,12 @@ function builders.shop(b: Frame, data: any)
 	-- Два набора со зверем: крупно и сверху.
 	local packs = Ui.box(list, UDim2.new(), UDim2.new(1, -4, 0, 190))
 	packs.LayoutOrder = 0
+	packs.Visible = false
 	for i, pack in { { "StarterPack", "storm_wolf" }, { "PhoenixPack", "phoenix" } } do
+		if not Hud.sold(pack[1]) then
+			continue
+		end
+		packs.Visible = true
 		local def = Products.products[pack[1]]
 		local card = Ui.panel(packs, UDim2.new((i - 1) * 0.5, (i - 1) * 5, 0, 0), UDim2.new(0.5, -5, 0, 182), pale(PetData.pets[pack[2]].rarity))
 		PetIcon.pet(card, pack[2], "normal", UDim2.new(0, 100, 0.5, 0), UDim2.fromOffset(174, 174))
@@ -373,7 +396,7 @@ function builders.shop(b: Frame, data: any)
 	local function collect(source: any): { any }
 		local rows: { any } = {}
 		for key, def in source do
-			if LOOK[key] and not def.hidden and (allowed or not (def.paidModifier or def.paidRandom)) then
+			if LOOK[key] and Hud.sold(key) and not def.hidden and (allowed or not (def.paidModifier or def.paidRandom)) then
 				table.insert(rows, { key = key, def = def })
 			end
 		end
@@ -384,28 +407,7 @@ function builders.shop(b: Frame, data: any)
 	end
 	section(L.t("passes"), collect(Products.passes), 1, true)
 	section(L.t("boosts"), collect(Products.products), 3, false)
-	-- Зелья из сумки.
-	local have = false
-	local potions = Ui.box(list, UDim2.new(), UDim2.new(1, -4, 0, 100))
-	potions.LayoutOrder = 6
-	for i, id in { "potion_speed", "potion_coins", "potion_luck" } do
-		local count = data.items[id] or 0
-		have = have or count > 0
-		local card = Ui.panel(potions, UDim2.new((i - 1) / 3, (i - 1) * 3, 0, 0), UDim2.new(1 / 3, -6, 0, 92), C.card)
-		PetIcon.item(card, id, UDim2.new(0, 48, 0.5, 0), 82)
-		Ui.text(card, L.t(id), UDim2.fromOffset(94, 12), UDim2.new(1, -100, 0, 26), 19, { align = LEFT })
-		Ui.text(card, L.t("have", count), UDim2.fromOffset(94, 48), UDim2.fromOffset(90, 26), 18, { align = LEFT, color = Ui.DIM })
-		if count > 0 then
-			Ui.button(card, L.t("use"), UDim2.new(1, -12, 1, -10), UDim2.fromOffset(92, 38), C.red, function()
-				if ask("Potion.Use", id) then
-					Sound.play("buy")
-				end
-			end, { anchor = V2(1, 1), px = 19 })
-		end
-	end
-	local bag = Ui.text(list, L.t("your_bag"), UDim2.new(), UDim2.new(1, -12, 0, 36), 27, { align = LEFT })
-	bag.LayoutOrder = 5
-	bag.Visible, potions.Visible = have, have
+	potionBag(list, data, 5)
 end
 
 ---------------------------------------------------------------------------
@@ -540,6 +542,9 @@ function builders.garage(b: Frame, data: any)
 	local reached = Zones.indexAt(data.best)
 	for i, sled in Balance.sledList do
 		local has = data.sleds[sled.id] == true or (sled.pass ~= nil and Env.player:GetAttribute("Pass_" .. sled.pass) == true)
+		if sled.pass and not has and not Hud.sold(sled.pass) then
+			continue
+		end
 		local worn = data.sled == sled.id
 		local near = sled.zone <= reached
 		local card = Ui.panel(list, UDim2.new(), UDim2.new(), if worn then Ui.WHITE else C.card)
@@ -570,7 +575,7 @@ function builders.garage(b: Frame, data: any)
 				ask("Sled.Wear", sled.id)
 			end
 		elseif sled.pass then
-			color = if Products.passes[sled.pass].id ~= 0 then C.green else C.bark
+			color = C.green
 			act = function()
 				Hud.buy(sled.pass :: string)
 			end
@@ -585,7 +590,9 @@ function builders.garage(b: Frame, data: any)
 			text = if sled.cost then L.num(sled.cost) else L.t("s_tufts", fur, sled.tufts)
 			color = if can then C.red else C.bark
 			act = function()
-				if ask("Sled.Buy", sled.id) then
+				if not can and sled.tufts then
+					Hud.toast(L.t("s_tufts", fur, sled.tufts))
+				elseif ask("Sled.Buy", sled.id) then
 					Sound.play("win")
 					Hud.prize(L.t("sled_new"), sled.id, L.name(sled))
 				end
@@ -654,7 +661,7 @@ function builders.tracks(b: Frame, data: any)
 		end
 	end
 	untilNext(b)
-	if Products.products.TrackReroll.id ~= 0 then
+	if Hud.sold("TrackReroll") then
 		local again = Ui.button(b, L.name(Products.products.TrackReroll), UDim2.new(1, -4, 1, 4), UDim2.fromOffset(280, 46), C.green, function()
 			Hud.buy("TrackReroll")
 		end, { anchor = V2(1, 1), px = 21, align = LEFT })
@@ -742,8 +749,6 @@ end
 
 function builders.rebirth(b: Frame, data: any)
 	local need = Balance.rebirthNeed(data.rebirths)
-	local speed = (Env.player:GetAttribute("Speed") :: number?) or data.speed
-	local ready = speed >= need
 	Ui.text(b, "×" .. L.num(Balance.rebirthMult(data.rebirths + 1)), UDim2.fromOffset(0, 0), UDim2.fromOffset(280, 120), 112, { align = LEFT, color = C.red })
 	Ui.text(b, L.t("rebirth_gain", L.num(Balance.rebirthMult(data.rebirths))), UDim2.fromOffset(300, 16), UDim2.new(1, -310, 0, 60), 27, { align = LEFT, wrap = true })
 	if Balance.teamSlots(data.rebirths + 1, false) > Balance.teamSlots(data.rebirths, false) then
@@ -755,10 +760,13 @@ function builders.rebirth(b: Frame, data: any)
 		Ui.text(card, L.t(key .. "_d"), UDim2.fromOffset(24, 54), UDim2.new(1, -48, 0, 80), 21, { wrap = true, align = LEFT, top = true, color = Ui.DIM })
 	end
 	local _, fill = Ui.bar(b, UDim2.fromOffset(2, 350), UDim2.new(1, -4, 0, 10), C.gold)
-	fill.Size = UDim2.fromScale(math.clamp(speed / need, 0.01, 1), 1)
-	Ui.text(b, L.t("rebirth_have", L.num(speed), L.num(need)), UDim2.fromOffset(2, 316), UDim2.new(1, -4, 0, 30), 22, { align = LEFT })
-	Ui.button(b, L.t("rebirth_do"), UDim2.new(1, -4, 1, 0), UDim2.fromOffset(320, 76), if ready then C.red else C.bark, function()
-		if not ready then
+	local have = Ui.text(b, "", UDim2.fromOffset(2, 316), UDim2.new(1, -4, 0, 30), 22, { align = LEFT })
+	-- Скорость растёт, пока окно открыто.
+	local function speed(): number
+		return (Env.player:GetAttribute("Speed") :: number?) or data.speed
+	end
+	local again = Ui.button(b, L.t("rebirth_do"), UDim2.new(1, -4, 1, 0), UDim2.fromOffset(320, 76), C.bark, function()
+		if speed() < need then
 			Hud.toast(L.t("rebirth_need", L.num(need)))
 			return
 		end
@@ -769,6 +777,12 @@ function builders.rebirth(b: Frame, data: any)
 			Sound.play("win")
 		end
 	end, { anchor = V2(1, 1), px = 32 })
+	table.insert(timers, function()
+		local now = speed()
+		fill.Size = UDim2.fromScale(math.clamp(now / need, 0.01, 1), 1)
+		have.Text = L.t("rebirth_have", L.num(now), L.num(need))
+		again.set(if now >= need then C.red else C.bark)
+	end)
 end
 
 function builders.settings(b: Frame, data: any)
@@ -794,12 +808,15 @@ function builders.settings(b: Frame, data: any)
 	Ui.text(f, L.t("codes"), UDim2.fromOffset(28, 0), UDim2.fromOffset(160, 82), 28, { align = LEFT })
 	local slot = Ui.pic(f, "slot", UDim2.new(0, 200, 0.5, 0), UDim2.new(1, -420, 0, 52), Ui.WHITE, V2(0, 0.5))
 	local box = Ui.new("TextBox", {
-		BackgroundTransparency = 1, Position = UDim2.fromOffset(18, 0), Size = UDim2.new(1, -36, 1, 0), Text = "", PlaceholderText = L.t("code_hint"), TextSize = 23, PlaceholderColor3 = Ui.DIM,
+		BackgroundTransparency = 1, Position = UDim2.fromOffset(18, 0), Size = UDim2.new(1, -36, 1, 0), Text = typed, PlaceholderText = L.t("code_hint"), TextSize = 23, PlaceholderColor3 = Ui.DIM,
 		FontFace = Ui.font(), TextColor3 = Ui.INK, ClearTextOnFocus = false, TextXAlignment = LEFT,
 	}, slot)
+	box:GetPropertyChangedSignal("Text"):Connect(function()
+		typed = box.Text
+	end)
 	Ui.button(f, L.t("redeem"), UDim2.new(1, -20, 0.5, 0), UDim2.fromOffset(180, 54), C.red, function()
 		local r = Net.Request("Codes.Redeem", box.Text)
-		Hud.toast(L.t(if r.ok then "code_ok" elseif r.code == "AlreadyRedeemed" then "code_used" else "code_bad"))
+		Hud.toast(L.t(if r.ok then "code_ok" elseif r.code == "AlreadyRedeemed" then "code_used" elseif r.code == "Locked" then "code_wait" elseif r.code == "NetworkError" then "no_link" else "code_bad"))
 		if r.ok then
 			box.Text = ""
 			Sound.play("win")
@@ -875,11 +892,15 @@ local function drawHead(f: GuiObject, name: string)
 	end
 end
 
-function Windows.open(name: string)
+-- stay: не закрывать, если окно уже открыто. Так его открывает круг на снегу.
+function Windows.open(name: string, stay: boolean?)
 	if current == name then
-		Windows.close()
+		if not stay then
+			Windows.close()
+		end
 		return
 	end
+	doomed = nil
 	if not frame then
 		local f = Ui.sheet(layer, UDim2.new(0.5, 72, 0.5, 26), UDim2.fromOffset(960, 620))
 		frame = f
@@ -902,7 +923,20 @@ function Windows.open(name: string)
 	end
 end
 
+-- Перерисовка уничтожает кнопки. Пока палец или мышь нажаты либо игрок печатает, она ждёт: иначе нажатие пропадёт.
+local press: InputObject? = nil
+local stale = false
+local function refresh()
+	stale = press ~= nil and press.UserInputState ~= Enum.UserInputState.End and press.UserInputState ~= Enum.UserInputState.Cancel or UserInputService:GetFocusedTextBox() ~= nil
+	if not stale then
+		Windows.rebuild()
+	end
+end
+
 function Windows.update()
+	if stale then
+		refresh()
+	end
 	for _, run in timers do
 		run()
 	end
@@ -922,14 +956,17 @@ end
 function Windows.init()
 	layer = Ui.screen("Windows", 4)
 	Hud.open = Windows.open
-	State.changed:Connect(function()
-		Windows.rebuild()
+	UserInputService.InputBegan:Connect(function(input: InputObject)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			press = input
+		end
 	end)
+	State.changed:Connect(refresh)
 	Net.On("Hatched", Hatch.show)
 	-- Окна, привязанные к трассе, перерисовываются вместе с ней.
 	Workspace:GetAttributeChangedSignal("Window"):Connect(function()
 		if current == "tracks" or current == "trade" then
-			Windows.rebuild()
+			refresh()
 		end
 	end)
 	Net.On("Offline", Windows.offline)

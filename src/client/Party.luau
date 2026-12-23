@@ -118,6 +118,7 @@ function Party.new(team: { Member }, sled: string): Party
 	-- Снег из-под лап: один источник на всю упряжку, переставляется под каждый шаг.
 	self.dust = Make.anchor(CFrame.identity, Rig.root)
 	local puff = Make.emitter(self.dust, { color = Color3.new(1, 1, 1), size = 1.5, life = 0.5, speed = 9, spread = 50, smoke = true, gravity = -4 })
+	self.puff = puff
 	for _, p in self.pets do
 		p.rig.anim.onStep = function(at: Vector3, heavy: number)
 			self.dust.CFrame = CFrame.new(at)
@@ -191,7 +192,21 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		trail.Enabled = not air
 	end
 	-- Прыжок бежит по упряжке волной: каждый ряд чуть позже.
-	table.insert(self.past, 1, { dt = dt, y = if flight then 0 else y })
+	-- tau: фаза прыжка по высоте и скорости саней. Полёт симметричный, поэтому середина там, где скорость ноль.
+	local vy = (y - (self.lastY or y)) / math.max(dt, 0.001)
+	self.lastY = y
+	local tau: number? = nil
+	if y > 0.4 and not flight then
+		tau = math.clamp(0.5 - vy / (2 * math.sqrt(vy * vy + 210 * y)), 0, 1)
+		self.down = 0
+	elseif self.down then
+		self.down += dt
+		tau = 1 + self.down / Leap.LAND
+		if self.down > Leap.LAND then
+			self.down, tau = nil, nil
+		end
+	end
+	table.insert(self.past, 1, { dt = dt, y = if flight then 0 else y, tau = tau })
 	self.past[40] = nil
 	-- Верёвка идёт от саней к первому ряду, от него к следующему.
 	local hitch = (self.frame * CFrame.new(0, 1.6, -self.sled.size.Z / 2)).Position
@@ -203,9 +218,9 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		-- Передние поворачивают первыми, задние тянутся следом.
 		local lead = math.clamp(p.ahead / 30, 0.3, 1.2)
 		p.x += (x + vx * 0.09 * lead - p.x) * (1 - math.exp(-dt * (15 - 2 * lead)))
-		local wait, own = p.row * 0.035, y
+		local wait, own, ownTau = p.row * 0.035, y, tau
 		for _, was in self.past do
-			own = was.y
+			own, ownTau = was.y, was.tau
 			wait -= was.dt
 			if wait <= 0 then
 				break
@@ -215,11 +230,28 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		local up, ready = own, 0
 		if over then
 			local high, low = over(p.hop, d + p.ahead, px, p.rig.size.X / 2)
+			-- Зверь уже перемахнул это препятствие: прыжок саней его второй раз не поднимает.
+			local land = p.hop.land
+			if Leap.style > 0 and (p.hop.to or (land and d + p.ahead - land < p.ahead + v * 0.45)) then
+				own, ownTau = 0, nil
+			end
 			up, ready = math.max(own, high), low
 		end
 		p.rig.anim.crouch = math.max(if own > 0.4 then 0 else ready, self.cower * 0.7)
+		local phase = if own > 0.4 and own >= up then ownTau else p.hop.tau or ownTau
+		local anim: any = p.rig.anim
+		if Leap.style > 0 then
+			-- Толчок и посадка: снег из-под лап, тяжёлые бьют сильнее.
+			local was = anim.tau
+			if phase and was and ((was < 0 and phase >= 0) or (was < 1 and phase >= 1)) then
+				self.dust.CFrame = Path.frame(d + p.ahead + (if phase >= 1 then p.rig.size.Z * 0.3 else -p.rig.size.Z * 0.3), px, 0.4)
+				self.puff:Emit(math.clamp(math.floor(6 + p.rig.height), 8, 22))
+			end
+			anim.tau, anim.style, anim.up = phase, if p.hop.vault and p.hop.tau then 3 elseif Leap.style == 3 then 1 else Leap.style, up
+			anim.floor = if anim.style == 3 and phase and phase > 0.2 and phase < 0.82 then Leap.TOP else 0
+		end
 		local petAt = Path.frame(d + p.ahead, px, up) * CFrame.Angles(0, self.cower * (if p.lane > 0 then 2.5 else -2.5) - vx / 95, 0)
-		Animator.step(p.rig, dt, petAt, if up > 1.2 and mood ~= "trip" then "air" else mood, v)
+		Animator.step(p.rig, dt, petAt, if up > 1.2 and mood ~= "trip" and Leap.style == 0 then "air" else mood, v)
 		local neck = (petAt * CFrame.new(0, p.rig.height * 0.33, p.rig.size.Z * 0.2)).Position
 		sum += neck
 		count += 1

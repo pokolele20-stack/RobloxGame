@@ -4,6 +4,7 @@
 -- жесты в покое; хвосты, уши, гривы и концы крыльев на пружинах, которые отстают, догоняют и хлещут на поворотах.
 -- Углы вокруг осей модели: x > 0 поднимает морду и выносит ногу вперёд, y поворот влево, z крен. Левая сторона это -X.
 local Rig = require(script.Parent.Rig)
+local Jump = require(script.Parent.Jump)
 
 type Part = { name: string, i: number, depth: number, side: number, seg: number, row: number, dir: Vector3 }
 type Leg = { name: string, parent: number?, bones: { string }, h: Vector3, a: Vector3, toe: number, heel: number, up: number, room: number, steep: number, l1: number, l2: number, f1: number, f2: number, bend: number, len: number, high: number, side: number, off: number, front: boolean, down: boolean }
@@ -659,6 +660,49 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		o.ears, o.tail = o.ears - 0.4 * low, o.tail + 0.2 * low
 	end
 
+	-- Прыжок ложится поверх бега: a.tau фаза, a.up высота над дорогой, a.floor высота опоры под лапами.
+	local tau: number? = a.tau
+	local jump = if tau then Jump.weight(tau) else 0
+	local rest: { [string]: number } = {} -- опора каждой лапы: 1 стоит на земле, 0 висит с телом
+	local hinge = Vector3.zero
+	if tau and jump > 0 then
+		local j = Jump.body(a.style, tau)
+		for _, name in { "pitch", "chest", "neck", "head", "tail" } do
+			o[name] += (j[name] - o[name]) * jump
+		end
+		o.pitch = o.pitch * (if float then 0.6 else 1)
+		o.lift += (j.lift - o.lift) * jump
+		o.roll *= 1 - jump
+		o.slide *= 1 - jump
+		o.jaw += (-0.45 - o.jaw) * jump * (if tau > 0 and tau < 1 then 1 else 0.3)
+		o.ears += (-0.9 * j.pitch - 0.3 - o.ears) * jump
+		o.beat = j.beat
+		local ends = { Vector3.zero, Vector3.zero }
+		local count = { 0, 0 }
+		for _, l in legs do
+			if l.down or float then
+				local k = if l.front then 1 else 2
+				ends[k] += Vector3.new(0, l.h.Y, l.h.Z)
+				count[k] += 1
+				local y, z, r, c = Jump.leg(a.style, tau, l.front, l.side)
+				local f = foot[l.name]
+				f[1] += (y - f[1]) * jump
+				f[2] += (z - f[2]) * jump
+				f[3] += (r - f[3]) * jump
+				rest[l.name] = 1 + (c - 1) * jump
+			end
+		end
+		if count[1] > 0 and count[2] > 0 then
+			local front, back = ends[1] / count[1], ends[2] / count[2]
+			hinge = ((front + back) / 2 + (front - back) / 2 * j.hinge) * jump
+		else
+			hinge = Vector3.new(0, h * 0.4, 0) * jump
+		end
+		if tau > 0 and tau < 1.5 then
+			a.phase = 0.12 -- после посадки бег продолжается с толчка задних
+		end
+	end
+
 	-- Крен и взгляд в поворот.
 	o.roll += clamp(a.turn * 0.09, -0.3, 0.3)
 	o.chestY += clamp(a.turn * 0.05, -0.18, 0.18)
@@ -751,6 +795,8 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		elseif mood == "idle" or mood == "sleep" then
 			fold = (if gaitName == "fly" then 0.12 else 0.42) * (1 - min(1, o.spread))
 		end
+		beat += (o.beat - beat) * jump
+		fold *= 1 - jump
 		local arm = settle("*wing", { beat, fold, 0 })
 		for _, x in kind.Wing do
 			local d = 1 / (1 + 0.45 * x.depth)
@@ -856,7 +902,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	lift += (a.raise or 0) / h
 
 	-- Ноги: стопа держит своё место, пока корпус качается, колено подстраивается.
-	local shift = CFrame.new(side[2] * h, lift * h, side[1] * h) * CFrame.Angles(body[2], 0, body[3])
+	local shift = CFrame.new(side[2] * h, lift * h, side[1] * h) * CFrame.new(hinge) * CFrame.Angles(body[2], 0, body[3]) * CFrame.new(-hinge)
 	local inverse = shift:Inverse()
 	local nodes = rig.nodes :: any
 	local worlds: { [number]: CFrame } = {}
@@ -884,7 +930,12 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		local roll = if lean < 0 then -toe * (1 - cos(lean)) else heel * (1 - cos(lean))
 		local rise = l.a.Y * cos(lean) + max(-toe * sin(lean), heel * sin(lean), 0)
 		local spot = Vector3.new(l.a.X, max(min(f[1] * l.len, l.room) + l.a.Y * cos(lean), rise) + l.up, l.a.Z + f[2] * l.len + l.a.Y * sin(lean) + roll)
-		local aim = (inverse * spot):Lerp(spot, 1 - (if l.down then grip else 0))
+		local hold = if l.down then grip else 0
+		if rest[l.name] then
+			hold = rest[l.name]
+			spot -= Vector3.new(0, (a.up - a.floor) * hold, 0)
+		end
+		local aim = (inverse * spot):Lerp(spot, 1 - hold)
 		local base = world(l.parent)
 		local home = if l.parent then nodes[l.parent].home else Vector3.zero
 		local goal = base:PointToObjectSpace(aim) + home - l.h
@@ -898,7 +949,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		pose[l.bones[1]], pose[l.bones[2]] = { a1, 0, out }, { a2, 0, 0 }
 		if l.bones[3] ~= "" then
 			local bx = select(1, base:ToOrientation())
-			pose[l.bones[3]] = { clamp(lean - a1 - a2 - (bx + body[2]) * (if l.down then grip else 0), -1.6, 1.6), 0, -out }
+			pose[l.bones[3]] = { clamp(lean - a1 - a2 - (bx + body[2]) * hold, -1.6, 1.6), 0, -out }
 		end
 	end
 	for key, want in swipe do
@@ -914,7 +965,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 
 	-- Земля твёрдая: смотрю, что ушло под неё, и поднимаю ровно на столько; обратно отпускаю не дальше касания.
 	local push = 0 -- что не успело отогнуться, за пару кадров выталкивает зверя целиком
-	if mood ~= "air" then
+	if mood ~= "air" and not (tau and tau > 0 and tau < 1) then
 		local free = 1e9
 		local relax = 1 - exp(-dt * 5)
 		for _, g in b.low do

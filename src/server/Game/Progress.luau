@@ -9,6 +9,7 @@ local Balance = require(Shared.Balance)
 local Zones = require(Shared.Zones)
 local Eggs = require(Shared.Eggs)
 local PetData = require(Shared.PetData)
+local Plots = require(Shared.Plots)
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
 local Push = require(script.Parent.Push)
 local LF = ServerScriptService:WaitForChild("LihFolk")
@@ -46,22 +47,36 @@ function Progress.grow(player: Player, team: { P.PetRow }, xp: number): boolean
 	return up
 end
 
-local function tick(dt: number)
-	for _, player in Players:GetPlayers() do
-		local data, profile = P.get(player)
-		if data then
-			local work = if Runs.isRunning(player) then Balance.RUN_TRAIN else Balance.PASSIVE
-			local rate = P.rate(player, data) * work
-			Progress.addSpeed(data, rate * dt)
-			PlayerData.MarkDirty(profile)
-			player:SetAttribute("Speed", data.Speed)
-			player:SetAttribute("Rate", rate)
-			-- Упряжка взрослеет за работой.
-			if Progress.grow(player, P.team(data), dt * work) then
-				P.changed(player)
-			end
-		end
+-- Стоит ли игрок на своей дорожке. Место персонажа сервер видит сам, клиента не спрашивает.
+local function onMill(player: Player): boolean
+	local plot = player:GetAttribute("Plot") :: number?
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	return plot ~= nil and root ~= nil and Plots.onMill(plot, root.Position)
+end
+
+function Progress.train(player: Player, dt: number)
+	local data, profile = P.get(player)
+	if not data then
+		return
 	end
+	local running = Runs.isRunning(player)
+	local mill = not running and onMill(player)
+	local work = if running then Balance.RUN_TRAIN elseif mill then Balance.MILL_TRAIN else Balance.PASSIVE
+	local rate = P.rate(player, data) * work
+	Progress.addSpeed(data, rate * dt)
+	PlayerData.MarkDirty(profile)
+	-- Упряжка взрослеет за работой. Первая тренировка запоминается: подсказки больше не нужны.
+	local learned = mill and not data.Settings.mill
+	if learned then
+		data.Settings.mill = true
+	end
+	if Progress.grow(player, P.team(data), dt * work) or learned then
+		P.changed(player)
+	end
+	player:SetAttribute("Speed", data.Speed)
+	player:SetAttribute("Rate", rate)
+	player:SetAttribute("Training", mill)
 end
 
 local function onLoaded(player: Player, profile: any)
@@ -95,7 +110,9 @@ function Progress.Init()
 		while true do
 			task.wait(1)
 			local now = os.clock()
-			tick(now - last)
+			for _, player in Players:GetPlayers() do
+				Progress.train(player, now - last)
+			end
 			last = now
 		end
 	end)
@@ -235,7 +252,7 @@ function Progress.Init()
 			if gifts[player][index] then
 				return Net.fail("AlreadyClaimed")
 			end
-			if os.time() - since < gift.at then
+			if os.time() + 1 - since < gift.at then -- часы игрока могут спешить на долю секунды
 				return Net.fail("TooEarly")
 			end
 			gifts[player][index] = true

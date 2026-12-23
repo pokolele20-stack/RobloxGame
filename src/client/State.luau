@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local LF = ReplicatedStorage:WaitForChild("LihFolk")
 local Net = require(LF:WaitForChild("Net"))
 local Signal = require(LF:WaitForChild("Signal"))
+local Plots = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Plots"))
 local Env = require(script.Parent.Env)
 
 local State = { data = nil :: any, changed = Signal.new() }
@@ -25,16 +26,9 @@ function State.load()
 	end
 end
 
--- Место игрока в лагере: два ряда по четыре площадки вдоль дороги.
-function State.plotFrame(plot: number): CFrame
-	local side = if plot % 2 == 1 then -1 else 1
-	local row = math.floor((plot - 1) / 2)
-	return CFrame.new(side * 66, 0, 130 - row * 76) * CFrame.Angles(0, side * math.pi / 2, 0)
-end
-
+-- Место игрока в лагере: на дороге, лицом к своей площадке.
 function State.campSpawn(): CFrame
-	local plot = (Env.player:GetAttribute("Plot") :: number?) or 1
-	return State.plotFrame(plot) * CFrame.new(0, 4, -44)
+	return Plots.frame((Env.player:GetAttribute("Plot") :: number?) or 1) * CFrame.new(0, 4, -48) * CFrame.Angles(0, math.pi, 0)
 end
 
 return State

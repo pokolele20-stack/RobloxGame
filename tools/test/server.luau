@@ -138,5 +138,57 @@ local bad = {}
 for i, step in Steps.steps do if step.item and not Eggs.eggs[step.item] and not Config.Inventory.items[step.item] then table.insert(bad, i) end end
 check("награды пути существуют", #bad == 0, table.concat(bad, ","))
 check("грозовой волк в упряжке", string.find(player:GetAttribute("Team") or "", "storm_wolf") ~= nil, player:GetAttribute("Team"))
+-- отказы, которые игрок видит словами: код должен быть ровно тот, для которого в Hud есть текст
+data.Nests = {}
+r = call("Nest.Open", 1) check("пустое гнездо", r.code == "Empty", r.code)
+data.Nests = { { egg = "egg_snow", at = os.time() + 1 } }
+r = call("Nest.Open", 1) check("часы игрока спешат на секунду, яйцо открылось", r.ok, r.code)
+r = call("Pets.Fuse", "void_tarasque", "normal") check("слить нечего", r.code == "NotEnough", r.code)
+call("Pets.FuseAll") r = call("Pets.FuseAll") check("слить всё нечего", r.code == "NotEnough", r.code)
+data.Team = { data.Team[1] }
+r = call("Team.Toggle", data.Team[1]) check("последнего зверя не распрячь", r.code == "LastPet", r.code)
+local free
+for uid in data.Pets do if uid ~= data.Team[1] then free = uid end end
+r = call("Team.Toggle", free) check("запрячь второго", r.ok and #data.Team == 2, r.code)
+r = call("Pets.Delete", { free }) check("зверя в упряжке не отпустить", r.ok and data.Pets[free] ~= nil, r.code)
+call("Team.Toggle", free)
+r = call("Pets.Delete", { free }) check("отпустить зверя", r.ok and data.Pets[free] == nil, r.code)
+Inventory.RemoveStack(player, "treat", Inventory.Count(player, "treat"))
+r = call("Pets.Feed", data.Team[1]) check("лакомств нет", r.code == "NotEnough", r.code)
+Inventory.RemoveStack(player, "potion_luck", Inventory.Count(player, "potion_luck"))
+r = call("Potion.Use", "potion_luck") check("зелья нет", r.code == "NotEnough", r.code)
+Cur.Set(player, "Coins", 0, "t")
+r = call("Tread.Buy") check("на дорожку не хватает", r.code == "NotEnough", r.code)
+r = call("Up.Buy", "runners") check("на полозья не хватает", r.code == "NotEnough", r.code)
+r = call("Trade.Buy", 1) check("торговцу не хватает", r.code == "NotEnough" or r.code == "SoldOut", r.code)
+r = call("Daily.Claim") check("календарь второй раз за день", r.code == "AlreadyClaimed", r.code)
+data.Quests.List[1].have, data.Quests.List[1].claimed = 0, false
+r = call("Quest.Claim", 1) check("дело не доделано", r.code == "NotComplete", r.code)
+data.Quests.List[1].have = data.Quests.List[1].goal
+r = call("Quest.Claim", 1) check("награда за дело", r.ok and r.data.item ~= nil, r.code)
+r = call("Quest.Claim", 1) check("награда за дело один раз", r.code == "AlreadyClaimed", r.code)
+for _, key in { "music", "sound", "ru" } do r = call("Setting", key, true) check("настройка " .. key, r.ok and data.Settings[key] == true, r.code) end
+for _, key in { "Best", "Week", "Rebirths" } do r = call("Leaderboard.Get", key) check("таблица " .. key, r.ok and type(r.data) == "table", r.code) end
+r = call("Shop.PromptProduct", "StarterPack") check("товар без номера не продаётся", require(RS.Shared.Products).products.StarterPack.id ~= 0 or r.code == "Unavailable", r.code)
+-- посылки: время в игре идёт с события загрузки
+PlayerData.Loaded:Fire(player, profile) task.wait(0.1)
+r = call("Gift.Claim", 1) check("посылка ещё не пришла", r.code == "TooEarly", r.code)
+-- своя дорожка: вдвое быстрее только на ней, место персонажа сервер смотрит сам
+local Plots, Progress = require(RS.Shared.Plots), require(G.Progress)
+local body = Instance.new("Model") body.Name = "Character" body.Parent = player
+local root = Instance.new("Part") root.Name = "HumanoidRootPart" root.Anchored = true root.Parent = body
+data.Settings.mill = nil
+player:SetAttribute("Plot", 4)
+local function speedUp(at) root.Position = at local was = data.Speed Progress.train(player, 1) return (data.Speed - was) / P.rate(player, data), player:GetAttribute("Training") end
+local rate, on = speedUp(Vector3.new(0, 3, 0)) check("на дороге тренировка обычная", math.abs(rate - 1) < 0.01 and on == false and not data.Settings.mill, rate)
+rate, on = speedUp(Plots.mill(3).Position + Vector3.new(0, 4.7, 0)) check("чужая дорожка не считается", math.abs(rate - 1) < 0.01 and on == false, rate)
+rate, on = speedUp(Plots.mill(4).Position + Vector3.new(0, 4.7, 0)) check("своя дорожка: ×2 и подсказка пройдена", math.abs(rate - 2) < 0.01 and on == true and data.Settings.mill == true, rate)
+check("HUD видит удвоенную скорость", math.abs(player:GetAttribute("Rate") / P.rate(player, data) - 2) < 0.01, player:GetAttribute("Rate"))
+call("Run.Start")
+rate, on = speedUp(Plots.mill(4).Position + Vector3.new(0, 4.7, 0)) check("в заезде дорожка не добавляется", math.abs(rate - 4) < 0.01 and on == false, rate)
+for i = 1, 8 do
+	local at = Plots.frame(i):PointToObjectSpace(Plots.mill(i).Position)
+	if math.abs(at.X) > 27 or at.Z < -28 or at.Z > -14 then check("дорожка внутри площадки " .. i, false, tostring(at)) end
+end
 table.insert(log, 1, fails == 0 and "ВСЁ ПРОШЛО" or ("ОШИБОК: " .. fails))
 return table.concat(log, "\n")

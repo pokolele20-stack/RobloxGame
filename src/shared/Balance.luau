@@ -11,6 +11,7 @@ B.LEAD_MAX = 160
 B.TRACK_HALF = 27 -- половина ширины трассы
 B.RUN_TRAIN = 4 -- в заезде тренировка идёт в 4 раза быстрее
 B.PASSIVE = 1
+B.MILL_TRAIN = 2 -- игрок сам бежит на своей дорожке в лагере
 B.OFFLINE_CAP = 8 * 3600
 B.OFFLINE_RATE = 0.5
 B.MAX_STAT = 1e15

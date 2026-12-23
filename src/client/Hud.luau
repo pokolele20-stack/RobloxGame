@@ -23,7 +23,7 @@ local Controls = require(script.Parent.Controls)
 local PetIcon = require(script.Parent.PetIcon)
 
 local Hud = {
-	open = nil :: ((string) -> ())?, -- открыть окно по имени, ставит Windows
+	open = nil :: ((string, boolean?) -> ())?, -- открыть окно по имени, ставит Windows
 	run_ = nil :: (() -> ())?, -- начать заезд, ставит Main
 	giveUp = nil :: (() -> ())?,
 	-- Стрелки указателя. Внутри окна это вкладки.
@@ -36,6 +36,7 @@ local Hud = {
 		{ id = "settings", tabs = { "settings" } },
 	},
 	marks = {} :: { [string]: boolean }, -- где игрока что-то ждёт
+	hint = "", -- подсказка в лагере, её выбирает CampView
 }
 local C, V2 = Ui.C, Vector2.new
 local LEFT, RIGHT = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
@@ -54,6 +55,21 @@ local function buildSignpost(parent: Instance)
 	Ui.scale(post, if mobile then 1.25 else 1)
 	Ui.new("Frame", { BackgroundColor3 = Ui.C.timber, Position = UDim2.fromOffset(38, -8), Size = UDim2.fromOffset(17, 900), BorderSizePixel = 0 }, post)
 	Ui.new("Frame", { BackgroundColor3 = Ui.C.timber:Lerp(Ui.INK, 0.45), Position = UDim2.fromOffset(49, -8), Size = UDim2.fromOffset(6, 900), BorderSizePixel = 0 }, post)
+	-- Пока ни один товар за Robux не создан, магазину показывать нечего.
+	local selling = false
+	for _, list in { Products.passes, Products.products } do
+		for key in list do
+			selling = selling or Hud.sold(key)
+		end
+	end
+	if not selling then
+		for i, sign in Hud.SIGNS do
+			if sign.id == "shop" then
+				table.remove(Hud.SIGNS, i)
+				break
+			end
+		end
+	end
 	local LOOK = { { C.red, 186, -1.6 }, { C.blue, 172, 1.2 }, { C.green, 180, -0.8 }, { C.gold, 176, 1.6 }, { C.red, 164, -1.2 }, { C.timber, 158, 0.8 } }
 	for i, sign in Hud.SIGNS do
 		local look = LOOK[i]
@@ -268,7 +284,7 @@ function Hud.refresh(data: any)
 		return false
 	end)())
 	Hud.showStep(data)
-	refs.starterPrice:SetAttribute("On", (data.purchases.StarterPack or 0) == 0 and data.runs >= 3)
+	refs.starterPrice:SetAttribute("On", Hud.sold("StarterPack") and (data.purchases.StarterPack or 0) == 0 and data.runs >= 3)
 	Hud.price("StarterPack", refs.starterPrice)
 	local up = Balance.treadmills[data.tread + 1] ~= nil and data.coins >= Balance.treadmills[data.tread + 1].cost
 	for _, id in Balance.UPGRADE_ORDER do
@@ -416,7 +432,8 @@ function Hud.campUpdate(dt: number)
 	showBeast(data)
 	local weather = Weather.of((Workspace:GetAttribute("Window") :: number?) or 0)
 	refs.sky.Text = `{L.name(weather)}: {if L.ru then weather.dru else weather.den}. {L.time(((Workspace:GetAttribute("WindowEnds") :: number?) or now) - now)}`
-	refs.hint.Text = if ready and data.hatched < 3 then L.t("hint_nest") else ""
+	refs.hint.Text = if Hud.hint ~= "" then L.t(Hud.hint) else ""
+	refs.rate.TextColor3 = if Env.player:GetAttribute("Training") then Color3.fromHex("FFC94A") else Ui.CREAM
 	local boosts = {}
 	for _, key in { "speed", "coins", "luck" } do
 		local left = (data.boosts[key] or 0) - now
@@ -671,6 +688,11 @@ end
 ---------------------------------------------------------------------------
 -- Цены и покупки за Robux
 ---------------------------------------------------------------------------
+-- Создан ли товар в Roblox. Пока номера нет, его нигде не показывают.
+function Hud.sold(key: string): boolean
+	return (Products.passes[key] or Products.products[key]).id ~= 0
+end
+
 local prices: { [string]: string } = {}
 function Hud.price(key: string, label: TextLabel)
 	if prices[key] then
@@ -698,9 +720,30 @@ end
 function Hud.buy(key: string): boolean
 	local r = Net.Request(if Products.passes[key] then "Shop.PromptPass" else "Shop.PromptProduct", key)
 	if not r.ok then
-		Hud.toast(L.t(if r.code == "Restricted" then "restricted" elseif r.code == "Unavailable" then "not_sold" elseif r.code == "AlreadyOwned" or r.code == "LimitReached" then "owned" else "failed"))
+		Hud.fail("", r.code)
 	end
 	return r.ok
+end
+
+-- Отказ сервера словами. Один код в разных запросах значит разное, поэтому сначала ищется «запрос:код».
+local ERR: { [string]: string } = {
+	SoldOut = "sold_out", NotEnough = "not_enough", EquipFull = "full", BagFull = "bag_full", Restricted = "restricted", Unavailable = "not_sold", AlreadyOwned = "owned", LimitReached = "owned",
+	TooEarly = "too_early", NotComplete = "too_early", Locked = "too_early", AlreadyClaimed = "taken", Empty = "nest_empty", LastPet = "last_pet", Max = "max", NotOwned = "gone", Late = "too_late",
+	TooFast = "busy", Busy = "busy", NotReady = "busy", NetworkError = "no_link",
+	["Pets.Fuse:NotEnough"] = "fuse_why", ["Pets.FuseAll:NotEnough"] = "fuse_why", ["Pets.Feed:NotEnough"] = "none_left", ["Potion.Use:NotEnough"] = "none_left", ["Rebirth:NotEnough"] = "slow",
+}
+function Hud.fail(name: string, code: string)
+	Hud.toast(L.t(ERR[`{name}:{code}`] or ERR[code] or "failed"))
+end
+
+-- Запрос к серверу. Отказ показывается игроку, возвращается nil.
+function Hud.ask(name: string, ...: any): any
+	local r = Net.Request(name, ...)
+	if not r.ok then
+		Hud.fail(name, r.code)
+		return nil
+	end
+	return r.data or true
 end
 
 ---------------------------------------------------------------------------
