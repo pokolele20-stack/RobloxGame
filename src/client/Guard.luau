@@ -33,6 +33,7 @@ local roar = 0 -- сколько ещё рычать
 local enter = math.huge -- время с начала выхода
 local landed = false
 local cleared = 0 -- докуда дорога уже расчищена
+local quake = 0 -- через сколько от топота упадёт следующее дерево
 local hop = Leap.new()
 local fix = Vector3.zero -- сдвиг тела, при котором лапа лежит на санях
 local from = 0
@@ -144,6 +145,16 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean)
 		trample(s, cleared, d + 8, Path.frame(d).LookVector)
 	end
 	cleared = math.max(cleared, d + 8)
+	quake -= dt
+	if not start and quake < 0 and enter > Guard.ENTER and Guard.lead < 60 then
+		-- Падает секунду, поэтому начинает далеко впереди: ложится, когда сани рядом. И с другого края: свой он закрывает собой.
+		local at = TrackView.quake(s.d + 25 + s.v * 0.7, -Guard.side, Path.frame(s.d).LookVector)
+		if at then
+			quake = 1 + math.random() * 0.5
+			Fx.burst(at * CFrame.new(0, 2, 0), 10, { color = Color3.new(1, 1, 1), size = 5, life = 0.7, speed = 16, smoke = true })
+			Sound.play("smash", 0.5, 0.5)
+		end
+	end
 	Alive.push(d + 14, Guard.x, 58, 1.7) -- деревья отшатываются от него
 
 	local up = Leap.at(hop, s, d, Guard.x)

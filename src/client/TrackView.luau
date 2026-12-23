@@ -23,7 +23,7 @@ local HALF = Balance.TRACK_HALF
 local ROLL = Leap.HURDLE.roller.top / 2 -- радиус катящегося
 
 -- node: луч над яйцом. Остальные детали вещи (верёвка, струя, тень) ставит и двигает Alive, они лежат в extra.
-type View = { item: Track.Item, node: any, rig: Rig.Rig?, model: Model?, kind: string, faded: boolean?, extra: Folder?, at: CFrame?, kicked: number? }
+type View = { item: Track.Item, node: any, rig: Rig.Rig?, model: Model?, kind: string, faded: boolean?, extra: Folder?, at: CFrame?, kicked: number?, rope: { BasePart }? }
 type Prop = { model: Model, d: number, x: number, wall: boolean }
 type Chunk = { folder: Folder, items: { View }, props: { Prop }, index: number, job: thread? } -- props: деревья, камни и вал у дороги
 local chunks: { [number]: Chunk } = {}
@@ -320,6 +320,29 @@ function TV.sweep(from: number, to: number, x: number, half: number, forward: Ve
 	return out
 end
 
+-- От топота хранителя впереди падает высокое дерево: те, что он ломает сам, уже за спиной камеры. Отдаёт место, если нашлось какое.
+function TV.quake(d: number, side: number, forward: Vector3): CFrame?
+	local best, home, index = 30, nil :: Chunk?, 0
+	for _, chunk in chunks do
+		for i, p in chunk.props do
+			local far = math.abs(p.d - d)
+			if far < best and not p.wall and p.x * side > 0 and math.abs(p.x) < HALF + 48 then
+				local size = p.model:GetExtentsSize()
+				if size.Y > 14 and size.Y > 0.96 * math.max(size.X, size.Z) then -- арки и валуны падать не умеют
+					best, home, index = far, chunk, i
+				end
+			end
+		end
+	end
+	if not home then
+		return nil
+	end
+	local model = home.props[index].model
+	table.remove(home.props, index)
+	Alive.fell(model, side, forward, true)
+	return model.WorldPivot
+end
+
 -- Убирает препятствия вокруг саней: на время сцены они закрывают хранителя. Сами сани их уже не видят: тот же отрезок расчистил Sim.
 -- Монеты и яйца только не рисуются: проедет их и всё равно получит.
 function TV.open(from: number, to: number)
@@ -363,6 +386,9 @@ function TV.update(d: number, t: number, dt: number)
 				local past = math.clamp((d - 7 - view.item.d) / 12, 0, 1)
 				if past > 0 and not view.faded then
 					view.faded = past == 1
+					for _, part in view.rope or {} do -- верёвка проходит у самой камеры, гаснет вся
+						part.LocalTransparencyModifier = past
+					end
 					local shown = if view.rig then view.rig.model else view.model
 					if shown and view.kind ~= "ramp" then
 						for _, part in shown:GetDescendants() do

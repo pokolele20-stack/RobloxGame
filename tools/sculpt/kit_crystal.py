@@ -50,7 +50,7 @@ def gem(m, at, d, l, w, pal, sides=6, neck=.7, base=.7, spin=0.0, lean=.25, cut=
     else: R.append(ring(neck, 1, zig))
     for i in range(len(R) - 1):
         for j in range(n):
-            k = (j + 1) % n; nn = unit(np.cross(R[i][k] - R[i][j], R[i + 1][j] - R[i][j])); nn = nn if nn @ (v[j] + v[k]) > 0 else -nn; c = tone(pal2 if i % 2 else pal, nn, 1 if cut and j % 2 == 0 else 0); quad(m, c, R[i][j], R[i][k], R[i + 1][k], R[i + 1][j], v[j] + v[k], group)
+            k = (j + 1) % n; nn = unit(np.cross(R[i][k] - R[i][j], R[i + 1][j] - R[i][j])); nn = nn if nn @ (v[j] + v[k]) > 0 else -nn; c = tone(pal2 if i % 2 else pal, nn, 1 if cut and j % 2 == 0 else 0); quad(m, c, R[i][j], R[i][k], R[i + 1][k], R[i + 1][j], v[j] + v[k], 'glint' if cut and j % 2 == 0 and group == 'gem' else group)     # по фаскам split.py пускает бегущий свет
     q = R[-1]
     if stub:
         c = sum(q) / n; I = [c + (p - c) * .84 for p in q]; c = c + d * w * slope[0] * .42
@@ -99,7 +99,7 @@ def crystal_b(m):
     for f, r, S_, L in ((S, steps([3.1, 2.4, 2.0, 1.7, 1.25]), (.2, .36, .5, .64, .78, .92), (2.6, 3.6, 4.6, 5.2, 4.8, 3.6)), (Z, steps([2.7, 2.1, 1.7, 1.2]), (.35, .6, .85), (2.6, 3.4, 3.4))):
         for i, (s, l) in enumerate(zip(S_, L)):
             p, dd = f(s), unit(f(min(1, s + .02)) - f(s - .02)); o = unit(np.cross(dd, A(0, 1, 0))); o = o if o @ (p - A(.6, 0, 3)) > 0 else -o
-            gem(m, p, o + dd * .55, l + r(s), 1.45 - .3 * s, 'pink', cut=i in (1, 2), spin=i)
+            gem(m, p, o + dd * .55, l + r(s), 1.45 - .3 * s, 'pink', cut=i > 0, spin=i)
             for sy in (1, -1): gem(m, p + A(0, sy * r(s) * .5, 0), o * .8 + dd * .5 + A(0, sy * .85, 0), l * .56 + r(s) * .5, .9, ('teal', 'pink')[i % 2], sides=5, spin=i + sy) if i % 2 == 0 or f is S and i == 1 else None
     gem(m, (3.8, 0, 10.0), (-.25, 0, 1), 3.4, 1.15, 'glow', neck=.42, foot=.45, cut=False); gem(m, (2.4, .7, 8.6), (.5, .2, 1), 1.5, .45, 'pink', sides=5, neck=.4, foot=.4); gem(m, (4.6, -.8, 13.6), (.3, -.2, 1), 1.7, .5, 'teal', sides=5, neck=.4, foot=.4)
     boulder(m, (-5.8, 0, 0), (4.2, 4.6, 2.4), 7, 16); boulder(m, (6.8, 0, 0), (3.6, 4.0, 2.0), 8, 14); gem(m, (-4.6, -3.0, .4), (.3, -.35, 1), 4.6, 1.1, 'teal', spin=1); gem(m, (5.6, 2.8, .4), (-.2, .4, 1), 3.8, 1.0, 'teal', spin=2)

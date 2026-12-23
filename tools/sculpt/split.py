@@ -1,7 +1,7 @@
 """Делит готовый предмет на подвижные узлы: ярусы кроны, шляпки, головы, фонари, полотнища, осколки препятствий. Формы и файлы наборов не меняются:
 предметы и так слеплены из отдельных кусков, здесь только решается, какой кусок за каким узлом едет. Зовёт export.py перед выгрузкой.
 Имена узлов читает src/client/Alive.luau: Sway сидит на Body и запаздывает, Stack цепочкой друг на друге, Cloth полосы полотнища от древка, Drape от перекладины вниз, Float парит сам по себе,
-Look голова, Lamp и Flag висят на петле, Wing машет, Spin крутится, Flame и Ember огонь и искры, Run бегущий огонь, Cap макушка яйца, Puff дым, Bit осколок (до удара неподвижен).
+Look голова, Lamp и Flag висят на петле, Wing машет, Spin крутится, Flame и Ember огонь и искры, Run бегущий огонь, Glint свет по рёбрам кристалла, Cap макушка яйца, Puff дым, Bit осколок (до удара неподвижен).
 Посмотреть деление: OUT=папка python3 -I tools/sculpt/split.py kit_pine pine_a,pine_b   (каждый узел своим цветом; третьим словом x части раздвинуты)"""
 import math, bpy, numpy as np
 from collections import Counter
@@ -144,12 +144,36 @@ def cut(m, ids, at, n):
     return out
 
 def cloth(m, tag, pick, n=4, down=False):
-    """Полотнище: n полос от древка к краю (down: от перекладины вниз), каждая висит на предыдущей, поэтому волна бежит. Старый узел флага больше не нужен."""
+    """Полотнище: n полос от древка к краю (down: от перекладины вниз), каждая висит на предыдущей, поэтому волна бежит. Старый узел флага больше не нужен.
+    Полосы жёсткие, на изгибе между ними открывалась щель. Поэтому каждая заходит под предыдущую на lap и там чуть утоплена, а ось лежит на самой складке.
+    Длиннее и глубже нельзя: конец нахлёста вылезет на изгибе планкой, а утопленный глубже толщины ткани (.02) сам себя затенит."""
+    lap = .13 if down else .05     # шов висячего флага волнистый, ось на нём не везде
     g = [p for p in pieces(m) if pick(p)]; lo, hi = np.min([p.lo for p in g], 0), np.max([p.hi for p in g], 0); ids = [i for p in g for i in p.ids]; mid = (lo + hi) / 2; ax = 2 if down else 0
-    a, b = (hi[2], lo[2]) if down else (lo[0], hi[0]) if mid[0] > 0 else (hi[0], lo[0]); nrm = np.eye(3)[ax]
+    a, b = (hi[2], lo[2]) if down else (lo[0], hi[0]) if mid[0] > 0 else (hi[0], lo[0]); nrm = np.eye(3)[ax]; way = math.copysign(1, b - a); names = [f"{'Drape' if down else 'Cloth'}{tag}{i + 1}" for i in range(n)]
     for i in range(1, n): ids = cut(m, ids, nrm * (a + (b - a) * i / n), nrm)
+    S = [[j for j in ids if min(n - 1, int((m.t[j][1][:, ax].mean() - a) / (b - a) * n)) == i] for i in range(n)]; drop = set()
+    for i, q in enumerate(S):
+        at = mid.copy(); at[ax] = edge = a + (b - a) * i / n; under = []
+        if i:
+            P = np.concatenate([m.t[j][1] for j in q]); at[1] = P[np.abs(P[:, ax] - edge) < 2e-3][:, 1].mean()
+            for j in S[i - 1]: c, P, w, u = m.t[j]; k = np.cross(P[1] - P[0], P[2] - P[0]); m.t.append([c, P - .012 * k / max(np.linalg.norm(k), 1e-9), w, u]); under.append(len(m.t) - 1)
+            under = cut(m, under, nrm * (edge - way * lap), nrm); keep = [j for j in under if (m.t[j][1][:, ax].mean() - edge) * way > -lap]; drop |= set(under) - set(keep); under = keep
+        bind(m, names[i], at, [Piece(m, q + under)])
+    m.free = getattr(m, 'free', set()) | set(names); m.t[:] = [t for j, t in enumerate(m.t) if j not in drop]     # тень у полос своя: спрятанный нахлёст иначе вышел бы чёрным
+
+def petals(m, n=6):
+    """Хрустальный лотос: лепестки по секторам, ось каждого у серёдки цветка, поэтому он дышит, приоткрываясь."""
+    g = [p for p in pieces(m) if p.g == 'petal']; S = [[p for p in g if int((math.atan2(p.y, p.x) / (2 * math.pi) % 1) * n) == i] for i in range(n)]
+    for i, q in enumerate(S): a = 2 * math.pi * (i + .5) / n; bind(m, f'Sway{i + 1}', (.9 * math.cos(a), .9 * math.sin(a), 2.4), q)
+
+def glint(m, n=4):
+    """Кристалл: светлые фаски на рёбрах становятся полосами света, n поясов снизу вверх. По ним бежит волна (Alive, Glint)."""
+    for t in m.t: t[0] = 'Glow' if t[3] == 'glint' else t[0]
+    ids = [i for i, t in enumerate(m.t) if t[3] == 'glint' and next(iter(t[2][0])) == 'Body']; P = np.concatenate([m.t[i][1] for i in ids]); lo, hi = P[:, 2].min(), P[:, 2].max(); up = A(0, 0, 1)
+    for i in range(1, n): ids = cut(m, ids, up * (lo + (hi - lo) * i / n), up)
     for i in range(n):
-        q = [j for j in ids if min(n - 1, int((m.t[j][1][:, ax].mean() - a) / (b - a) * n)) == i]; at = mid.copy(); at[ax] = a + (b - a) * i / n; bind(m, f"{'Drape' if down else 'Cloth'}{tag}{i + 1}", at, [Piece(m, q)])
+        q = [j for j in ids if min(n - 1, int((m.t[j][1][:, 2].mean() - lo) / (hi - lo) * n)) == i]
+        bind(m, f'Glint{i + 1}', (0, 0, lo + (hi - lo) * i / n), [Piece(m, q)])
 
 def pick(m, rows):
     """Узлы вручную: имя, ось, условие на кусок. Без оси берётся верх середины куска (подвес), у огня низ, 'mid' середина."""
@@ -200,7 +224,8 @@ PLAN = {
     'shroom_side': lambda m: crown(m, 2, ('Root', 'MossD'), heads=('cap',)),
     'shroom_gate': lambda m: pick(m, [('Sway3', (-4, 0, 31), lambda p: math.hypot(p.x + 4, p.y) < 9 and p.g in ('orb', 'leaf')), ('Sway1', (19, 0, 30), lambda p: p.x > 3 and p.z > 24 and p.g in ('cap', 'gill', 'wart', 'bead')),
         ('Sway2', (-22, 0, 27), lambda p: p.x < -12 and p.z > 24 and p.g in ('cap', 'gill', 'wart', 'bead'))]),
-    'space_a': drift, 'space_b': lambda m: crown(m, 1, ('stem', 'Gold', 'hard'), heads=('dish',)), 'space_c': drift, 'crystal_a': drift, 'crystal_b': drift, 'crystal_c': drift,
+    'space_a': drift, 'space_b': lambda m: crown(m, 1, ('stem', 'Gold', 'hard'), heads=('dish',)), 'space_c': drift,
+    'crystal_a': lambda m: (drift(m), glint(m)), 'crystal_b': lambda m: (drift(m), glint(m)), 'crystal_c': lambda m: (drift(m), petals(m)),
     'space_gate': lambda m: pick(m, [('Float1', 'mid', near(39, 0, 40, 2))] + [(f'Lamp{i + 1}', None, lambda p, x=x: abs(p.x - x) < 1 and 25 < p.z < 33 and p.g in ('star', 'hard')) for i, x in enumerate((0, -11, 11, -21, 21))]),
     'space_big': lambda m: pick(m, [('Wing1', (40, 36, 88), lambda p: p.y > 40 and p.g in ('leaf', 'fin')), ('Wing2', (40, -36, 88), lambda p: p.y < -40 and p.g in ('leaf', 'fin')), ('Tail', (-93, 0, 124), near(-100, 0, 139, 3))]),
     'crystal_gate': lambda m: pick(m, [('Eye1', 'mid', lambda p: p.x < -35 and p.y < -3 and 33 < p.z < 38), ('Eye2', 'mid', lambda p: p.x < -35 and p.y > 3 and 33 < p.z < 38), ('Sway1', (27, 0, 30), group('tail'))]),
@@ -217,8 +242,6 @@ PLAN = {
     'sign': lambda m: pick(m, [('Look', (0, 0, 7.8), lambda p: p.z > 7.65)]
         + [(f'Rock{i + 1}', (0, 0, z), lambda p, z=z: abs(p.z - z) < .75 and p.y < 0 and p.z < 7.65 and p.g not in ('log', 'hoop')) for i, z in enumerate((6.9, 5.2, 3.5))]),
     'podium': lambda m: (cloth(m, 'A', lambda p: p.g == 'flag' and p.x > 0), cloth(m, 'B', lambda p: p.g == 'flag' and p.x < 0)),
-    'campfire': lambda m: (pick(m, [(f'Flame{i + 1}', None, lambda p, q=q: p.bone == 'Flame' and p.g != 'bulb' and math.dist((p.x, p.y), q) < .3) for i, q in enumerate([(p.x, p.y) for p in pieces(m) if p.bone == 'Flame' and p.g != 'bulb'])]),
-        pick(m, [(f'Ember{i + 1}', 'mid', lambda p, z=z: p.g == 'bulb' and abs(p.z - z) < .05) for i, z in enumerate(sorted(p.z for p in pieces(m) if p.g == 'bulb'))])),
     'flag': lambda m: cloth(m, 'A', lambda p: p.bone == 'Flag', down=True), 'flag_gold': lambda m: cloth(m, 'A', lambda p: p.bone == 'Flag', down=True),
     'boost': lambda m: [bind(m, f'Run{i + 1}', (p.x, p.y, p.z), [p]) or [m.t[j].__setitem__(0, 'GlowIce') for j in p.ids] for i, p in enumerate(sorted((p for p in pieces(m) if p.g == 'mark'), key=lambda p: p.y))],
     'potion_speed': lambda m: pick(m, [('Wing1', (1.3, 0, 1.6), lambda p: p.g == 'wing' and p.x > 0), ('Wing2', (-1.3, 0, 1.6), lambda p: p.g == 'wing' and p.x < 0)]),

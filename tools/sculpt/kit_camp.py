@@ -586,17 +586,27 @@ def lantern(m):
     beast(m, 'wolf', (0, -.1, 9.65), (-6, 0, 0), .9, more=False, teeth=False); hang(m, (0, -3.6, 10.3), 'Lamp', 2.3); drift(m, (0, -3.0, 10.75), (.5, .8, .35), 3)
     drift(m, (.3, .2, 0), (2.4, 2.1, 1.5), 4); m.stone((-1.5, -1.2, .4), (1.0, .8, .9), 'Stone', 5, 12, flat=-.4, top='Snow', topn=.6)
 
-@K.prop(nodes={'Flame': (0, 0, .8)})
+def tongue(m, at, h, r, sway, bend, color, bone, turn=0.0, sides=7, n=7):
+    """Язык пламени: от узкого корня раздувается, кверху сходит в тонкий загнутый кончик. sway куда уходит кончик, bend насколько тело вильнуло по дороге в другую сторону."""
+    o = A(*at); s = A(*sway, 0); q = unit(A(-s[1], s[0], 0) + A(1e-6, 0, 0)); G = []
+    for i in range(n + 1):
+        t = i / n; w = r * (.62 + .38 * math.sin(math.pi / 2 * min(1, t / .3)) if t < .3 else (1 - ((t - .3) / .7) ** 1.25) ** 1.2); c = o + A(0, 0, h * t) + s * (t ** 2.2 - .55 * math.sin(math.pi * min(1, t / .72)) * bend) + q * .3 * r * math.sin(5 * t + turn)
+        G.append([c] if i == n else [c + A(math.cos(a), math.sin(a), 0) * w * (1.1 if j % 2 else .9) for j in range(sides) for a in (2 * math.pi * j / sides + turn + .9 * t,)])
+    m.loft(G, [color], [{bone: 1.0}] * (n + 1), 'fire', mirror=False)
+
+@K.prop
 def campfire(m):
-    """Костёр: кольцо камней в снегу, шалаш из поленьев, пламя закручено жгутом и вращается вокруг своей оси, внутри светлая сердцевина."""
+    """Костёр: кольцо камней в снегу, шалаш из поленьев, пламя в три слоя. Снаружи низкие жёлтые языки, за ними оранжевые, из середины бьют высокие красные: с любой стороны видно все три цвета. Каждый язык свой узел."""
     for i in range(9): a = 2 * math.pi * i / 9; m.stone((3.2 * math.cos(a), 3.2 * math.sin(a), .45), (.95, .8, .85), ('Stone', 'Stone2')[i % 2], i + 2, 11, rot=(0, 0, math.degrees(a)), flat=-.5, top='Snow' if i % 3 else None, topn=.7)
     m.cyl((0, 0, 0), (0, 0, .3), 2.8, 2.6, 'Dark', 9)
     for i in range(6): a = 2 * math.pi * (i + .3) / 6; d = A(math.cos(a), math.sin(a), 0); tube(m, [d * 2.5 + A(0, 0, .35), d * 1.2 + A(0, 0, 1.6), d * -.35 + A(d[1] * .3, -d[0] * .3, 2.9)], [.42, .46, .38], ('Log', 'Dark', 'Log2')[i % 3], 6, 'End')
-    b = dict(bone='Flame')
-    for i in range(5):
-        a = 2 * math.pi * i / 5; R = lambda r, t, z: (r * math.cos(a + t), r * math.sin(a + t), z); h = (6.6, 4.2, 5.8, 3.8, 5.0)[i]; m.lock([R(1.2, 0, .5), R(1.75, .25, h * .3), R(1.35, .7, h * .58), R(1.1, 1.05, h * .8), R(1.75, 1.35, h)], .95, .7, (math.cos(a), math.sin(a), 0), ['GlowFire'], 'Flame', 'fire', n=4, w0=.8, mirror=False)
-    m.lathe([(.9, .5), (1.4, 1.7), (1.1, 3.2), (.5, 5.2), (0, 7.4)], ['Glow'], sides=6, **b)
-    for i in range(4): a = 2.1 * i + .5; bulb(m, (1.7 * math.cos(a), 1.7 * math.sin(a), 4.2 + 1.0 * i), .2, 'Glow', 'Flame')
+    k = 0
+    for node, c, ring in (('FlameR', 'GlowFire', ((.25, 40, 8.2, 1.25, 1.5, 1.1), (.7, 165, 6.6, 1.05, 1.5, .9), (.7, 285, 5.7, 1.05, 1.4, .8))),
+                          ('FlameO', 'GlowFire', ((1.4, 10, 4.4, .9, 1.0, .9), (1.35, 82, 5.2, .95, 1.1, .8), (1.4, 154, 4.0, .9, 1.0, 1.0), (1.35, 226, 4.9, .95, 1.1, .9), (1.4, 298, 4.3, .9, 1.0, .9))),
+                          ('FlameY', 'Glow', ((1.85, 52, 3.0, .72, .6, .9), (1.8, 140, 2.4, .75, .6, .8), (1.9, 232, 3.3, .75, .65, .9), (1.8, 322, 2.7, .75, .6, .8)))):
+        for i, (r, a, h, w, sw, b) in enumerate(ring):
+            k += 1; a = math.radians(a); g = a + 1.0 + .5 * math.sin(k * 2.3); q = A(r * math.cos(a), r * math.sin(a), .45); m.bones[f'{node}{i + 1}'] = ('Body', q, q + A(0, 0, 1)); tongue(m, q, h, w, (sw * math.cos(g), sw * math.sin(g)), b, c, f'{node}{i + 1}', k * .7)
+    for i in range(4): a = 2.1 * i + .5; q = A(1.7 * math.cos(a), 1.7 * math.sin(a), 4.2 + 1.0 * i); m.bones[f'Ember{i + 1}'] = ('Body', q, q + A(0, 0, 1)); bulb(m, q, .2, 'Glow', f'Ember{i + 1}')
     for i in range(4): a = 1.6 * i + .4; drift(m, (3.9 * math.cos(a), 3.9 * math.sin(a), 0), (1.1, .8, .6), i, rot=math.degrees(a) + 90)
 
 @K.prop

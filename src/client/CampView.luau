@@ -42,7 +42,8 @@ type Plot = {
 }
 type Station = { window: string, at: Vector3, ring: Part, sign: BillboardGui, inside: boolean }
 local plots: { [Player]: Plot } = {}
-local thin: { { model: Model, at: CFrame, faint: number } } = {} -- фонари, флаги, костёр: гаснут между камерой и игроком
+type Thin = { model: Model, at: CFrame, faint: number, spark: ParticleEmitter? }
+local thin: { Thin } = {} -- фонари, флаги, указатель, костёр: гаснут между камерой и игроком
 local stations: { Station } = {}
 local lastX: { [Player]: number } = {}
 local yeti: Rig.Rig? = nil
@@ -64,8 +65,10 @@ local function billboard(parent: BasePart, size: UDim2, offset: Vector3): (Billb
 	return g, label
 end
 
-local function lone(id: string, at: CFrame)
-	table.insert(thin, { model = Rig.static(id, nil, at, nil, folder), at = at, faint = 0 })
+local function lone(id: string, at: CFrame, height: number?): Thin
+	local item: Thin = { model = Rig.static(id, height, at, nil, folder), at = at, faint = 0 }
+	table.insert(thin, item)
+	return item
 end
 
 -- Невидимая преграда.
@@ -286,7 +289,8 @@ function Camp.build()
 	local shed = CFrame.new(44, 0, 236) * CFrame.Angles(0, math.pi / 2, 0)
 	house("garage", shed)
 	Rig.static("sled_crystal", nil, shed * CFrame.new(0.8, 1.4, 0), nil, folder)
-	Rig.static("sign", 12, CFrame.new(27, 0, 196) * CFrame.Angles(0, 0.35, 0), nil, folder)
+	lone("sign", CFrame.new(27, 0, 196) * CFrame.Angles(0, 0.35, 0), 12)
+	post(1, 12, CFrame.new(27, 0, 196))
 	house("podium", CFrame.new(0, 0, 262))
 	for i, spot in { { 0, 6 }, { -8.6, 4.2 }, { 8.6, 3 } } do
 		local at = CFrame.new(spot[1], spot[2], 262)
@@ -294,9 +298,9 @@ function Camp.build()
 		label.TextColor3 = c(({ "FFE04A", "E6F0FF", "FFB27A" })[i])
 		podium[i] = { rig = nil, key = "", at = at, label = label }
 	end
-	lone("campfire", CFrame.new(0, 0.3, 222))
+	local fire = lone("campfire", CFrame.new(0, 0.3, 222))
 	post(4.2, 10, CFrame.new(0, 0, 222)) -- выше прыжка: в огонь не запрыгнуть
-	Make.emitter(Make.anchor(CFrame.new(0, 4, 222), folder), { color = c("FFB347"), color2 = c("FF5A1F"), size = 1.4, life = 1.6, speed = 9, spread = 24, rate = 14, gravity = -4 })
+	fire.spark = Make.emitter(Make.anchor(CFrame.new(0, 4, 222), folder), { color = c("FFB347"), color2 = c("FF5A1F"), size = 1.4, life = 1.6, speed = 9, spread = 24, rate = 14, gravity = -4 })
 	for i = 1, 4 do
 		local at = CFrame.new((if i % 2 == 0 then 1 else -1) * 30, 0, if i > 2 then 186 else -112)
 		lone("flag", at)
@@ -960,6 +964,10 @@ function Camp.update(dt: number, inCamp: boolean)
 			faint = if (eye + way * u - base).Magnitude < 4.5 then 1 else 0
 		end
 		item.faint = fade(item.model, item.faint, faint, dt)
+		if item.spark and item.spark.Enabled == (item.faint > 0.3) then -- искры растаявшего костра летели поверх игрока
+			item.spark.Enabled = item.faint <= 0.3
+			item.spark:Clear()
+		end
 	end
 	-- Йети спит, пока его не разбудят.
 	local event = ((Workspace:GetAttribute("YetiEvent") :: number?) or 0) > now

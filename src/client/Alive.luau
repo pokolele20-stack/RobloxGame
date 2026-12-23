@@ -56,6 +56,7 @@ local LOOK: { [string]: Look } = {
 	lava_b = { hz = 0.7, z = 0.12, lean = 0, node = 0.05 },
 	shroom_a = { hz = 0.6, z = 0.07, lean = 0.03, node = 0.07 }, shroom_b = { hz = 0.7, z = 0.09, lean = 0, node = 0.05 }, shroom_c = { hz = 0.9, z = 0.08, lean = 0, node = 0.13 },
 	space_b = { hz = 0.6, z = 0.08, lean = 0.03, node = 0.1 },
+	crystal_c = { hz = 0.45, z = 0.1, lean = 0, node = 0.06 }, -- хрустальный лотос дышит лепестками
 	bit = { hz = 1.6, z = 0.12, lean = 0, node = 0.14 }, side = { hz = 1.3, z = 0.12, lean = 0, node = 0.07 },
 	sled_crystal = { hz = 0.9, z = 0.06, lean = 0.03, node = 0 }, -- сани на витрине стоят на полозьях и покачиваются
 	gate = { hz = 0.6, z = 0.09, lean = 0, node = 0.03 }, arch = { hz = 0.55, z = 0.09, lean = 0, node = 0.05 }, big = { hz = 0.22, z = 0.12, lean = 0, node = 0.025 },
@@ -109,10 +110,11 @@ local function shape(id: string): Shape | false
 	return shapes[id]
 end
 
-type Node = { move: (any, any, Vector3, Vector3, number) -> ...any, n: number, up: Node?, off: CFrame, parts: { BasePart }, rel: { CFrame }, size: { Vector3 }, mid: Vector3, seed: number, w: number, z: number, p: Vector3, v: Vector3, world: CFrame }
+type Node = { lit: number?, move: (any, any, Vector3, Vector3, number) -> ...any, n: number, up: Node?, off: CFrame, parts: { BasePart }, rel: { CFrame }, size: { Vector3 }, mid: Vector3, seed: number, w: number, z: number, p: Vector3, v: Vector3, world: CFrame }
 type Live = {
 	id: string, at: CFrame, k: number, look: Look, big: boolean, nodes: { Node }, parts: { BasePart }, rel: { CFrame }, w: number, z: number, p: Vector3, v: Vector3,
 	d: number, x: number, wind: Vector3, out: Vector3, fore: Vector3, flow: number, on: number, fire: { { part: BasePart, color: Color3, hot: boolean } }, light: PointLight?,
+	hub: Vector3?, -- вокруг чего ходят мелкие осколки кристаллов
 }
 -- span: за сколько до предмета он оживает (крупное видно раньше), wait: время с его прошлого шага.
 type Prop = { model: Model, d: number, x: number, pos: Vector3, reach: number, span: number, wait: number, live: Live? }
@@ -161,9 +163,17 @@ end
 function MOVE.Flag(n, a, wind, push, dt)
 	return CFrame.Angles(0, a.on * (0.5 * sin(a.flow * 0.5 + n.seed) + 0.6 * noise(clock * 0.3, n.seed)), 0)
 end
--- Сам по себе: плывёт вверх-вниз и крутится. Большое только покачивается, иначе повернётся изнанкой.
+-- Сам по себе: плывёт вверх-вниз и крутится. Большое только покачивается, иначе повернётся изнанкой. Мелкие осколки кристаллов ходят хороводом вокруг главного.
 function MOVE.Float(n, a, wind, push, dt)
 	local s = clock * (0.9 + 0.35 * sin(n.seed)) + n.seed
+	if a.hub then
+		if n.n == 1 then
+			return CFrame.new(spring(n, push * 3, dt) + Vector3.new(0, a.on * a.k * (0.5 + 0.9 * sin(s)), 0)) * CFrame.fromEulerAnglesYXZ(0.1 * a.on * sin(s * 0.7), s * 0.45 * a.on, 0.1 * a.on * sin(s * 0.9 + 1))
+		end
+		local arm = n.off.Position - a.hub
+		local round = CFrame.Angles(0, a.on * (clock * 0.55 + 2.2 * push.Magnitude), 0):VectorToWorldSpace(arm)
+		return CFrame.new(round - arm + Vector3.new(0, a.on * a.k * (1.4 + 0.8 * sin(s * 1.3)), 0)) * CFrame.Angles(0.4 * sin(s), s * 1.4, 0)
+	end
 	local turn = if a.big then 0.35 * sin(s * 0.6) else s * (if n.n % 2 == 0 then 0.5 else -0.4)
 	local tilt = if a.big then 0.05 else 0.12
 	return CFrame.new(spring(n, push * 3, dt) + Vector3.new(0, 0.5 * a.on * (if a.big then 3 else 1) * sin(s), 0)) * CFrame.fromEulerAnglesYXZ(tilt * a.on * sin(s * 0.7), turn * a.on, tilt * a.on * sin(s * 0.9 + 1))
@@ -226,10 +236,23 @@ function MOVE.Ember(n, a, wind, push, dt)
 end
 -- Огоньки ускорителя бегут вперёд.
 local DIM, LIT = hex("1F6F9A"), hex("D8FFFF")
+local SLEEP, WAKE = hex("3FA9BE"), hex("C9FFF8")
 function MOVE.Run(n, a, wind, push, dt)
 	local b = math.max(0, sin(clock * 9 - (3 - n.n) * -1.1)) ^ 3
 	for _, part in n.parts do
 		part.Color = DIM:Lerp(LIT, b)
+	end
+	return nil
+end
+-- Свет поднимается по рёбрам кристалла к верхушке. Когда мимо проносятся сани, друза вспыхивает вся.
+function MOVE.Glint(n, a, wind, push, dt)
+	local b = math.min(1, math.max(0, sin(clock * 2.1 - n.n * 0.85 + a.flow * 0.02 + a.d * 0.05)) ^ 5 + 0.7 * push.Magnitude)
+	b = math.floor(b * 16) / 16 -- почти всё время грань спит, незачем писать ей один и тот же цвет
+	if b ~= n.lit then
+		n.lit = b
+		for _, part in n.parts do
+			part.Color = SLEEP:Lerp(WAKE, b)
+		end
 	end
 	return nil
 end
@@ -255,6 +278,11 @@ local function wake(prop: Prop): Live
 		id = model.Name, at = at, k = k, look = look, big = s.big, nodes = {}, parts = {}, rel = {}, w = look.hz * TAU * slow, z = look.z, p = ZERO, v = ZERO, d = prop.d, x = prop.x,
 		wind = at:VectorToObjectSpace(WIND), out = at:VectorToObjectSpace(way.RightVector * math.sign(prop.x)), fore = at:VectorToObjectSpace(way.LookVector), flow = prop.pos.X + prop.pos.Z * 0.3, on = 0, fire = {},
 	}
+	if string.sub(a.id, 1, 8) == "crystal_" and not s.big then
+		for _, bone in s.bones do
+			a.hub = if bone.kind == "Float" and bone.n == 1 then bone.pivot * k else a.hub
+		end
+	end
 	if look.lean > 0 then
 		for name, rel in s.body do
 			if found[name] then
@@ -282,14 +310,15 @@ local function wake(prop: Prop): Live
 	end
 	for name, part in found do
 		local glow = string.match(name, "__Glow(%a*)$")
-		if glow and not string.find(name, "^Run") then
-			table.insert(a.fire, { part = part, color = part.Color, hot = glow == "" or glow == "Warm" or glow == "Hot" or glow == "Fire" or glow == "Red" })
+		if glow and not string.find(name, "^Run") and not string.find(name, "^Glint") then
+			-- Высокие языки костра красные, своего цвета им в палитре набора не хватило.
+			table.insert(a.fire, { part = part, color = if string.find(name, "^FlameR") then hex("FF5420") else part.Color, hot = glow == "" or glow == "Warm" or glow == "Hot" or glow == "Fire" or glow == "Red" })
 		end
 	end
 	if a.id == "campfire" then
 		local light = Instance.new("PointLight")
 		light.Color, light.Range, light.Shadows = hex("FFA24D"), 34, false
-		light.Parent = a.nodes[1].parts[1]
+		light.Parent = found["FlameR1__GlowFire"]
 		a.light = light
 	end
 	return a
@@ -400,12 +429,19 @@ end
 
 -- Осколки: летят, бьются о дорогу, скользят и гаснут. holder уничтожается вместе с последним куском.
 -- thin: самая тонкая ось куска, на неё он ложится, flat: половина толщины по ней.
-type Loose = { parts: { BasePart }, rel: { CFrame }, at: CFrame, v: Vector3, w: Vector3, r: number, thin: Vector3, flat: number, age: number, life: number, holder: Instance }
+-- dim: насколько растаял у камеры, pin: на чём висит обрывок верёвки.
+type Loose = { parts: { BasePart }, rel: { CFrame }, at: CFrame, v: Vector3, w: Vector3, r: number, thin: Vector3, flat: number, age: number, life: number, holder: Instance, dim: number, pin: Vector3? }
 local loose: { Loose } = {}
 -- Далеко за спиной камеры: хранитель крушит всё подряд, но этого никто не видит.
 local function behind(p: Vector3): boolean
 	local cam = Env.camera().CFrame
 	return (p - cam.Position):Dot(cam.LookVector) < -20
+end
+-- Кусок у самой камеры закрыл бы сани и дорогу, поэтому подлетая он тает: крупный раньше, мелкий позже. 1: не виден.
+local function close(p: Vector3, r: number): number
+	local cam = Env.camera().CFrame
+	local far = clamp(10 + 5 * r, 12, 28)
+	return clamp(2 - 2 * (p - cam.Position):Dot(cam.LookVector) / far, 0, 1)
 end
 
 local function floorAt(p: Vector3): number
@@ -416,7 +452,7 @@ local function floorAt(p: Vector3): number
 	return if math.abs(p.X - cx) < HALF + 4 then cy else cy - 2.4
 end
 
-local function fling(parts: { BasePart }, at: CFrame, v: Vector3, r: number, life: number, holder: Instance)
+local function fling(parts: { BasePart }, at: CFrame, v: Vector3, r: number, life: number, holder: Instance, pin: Vector3?)
 	local rel = {}
 	local main = parts[1]
 	for i, part in parts do
@@ -429,7 +465,7 @@ local function fling(parts: { BasePart }, at: CFrame, v: Vector3, r: number, lif
 	local size = main.Size
 	local least = math.min(size.X, size.Y, size.Z)
 	local axis = if least == size.X then Vector3.xAxis elseif least == size.Y then Vector3.yAxis else Vector3.zAxis
-	table.insert(loose, { parts = parts, rel = rel, at = at, v = v, w = Vector3.new(between(-1, 1), between(-1, 1), between(-1, 1)) * clamp(18 / r, 5, 16), r = r, thin = at:VectorToObjectSpace(main.CFrame:VectorToWorldSpace(axis)), flat = least / 2, age = 0, life = life, holder = holder })
+	table.insert(loose, { parts = parts, rel = rel, at = at, v = v, w = Vector3.new(between(-1, 1), between(-1, 1), between(-1, 1)) * clamp(18 / r, 5, 16), r = r, thin = at:VectorToObjectSpace(main.CFrame:VectorToWorldSpace(axis)), flat = least / 2, age = 0, life = life, holder = holder, dim = 0, pin = pin })
 end
 
 local function tumble(dt: number)
@@ -445,7 +481,14 @@ local function tumble(dt: number)
 		elseif behind(s.at.Position) then
 			continue
 		end
-		s.v -= Vector3.new(0, 150 * dt, 0)
+		local dim = close(s.at.Position, s.r)
+		if dim ~= s.dim then
+			s.dim = dim
+			for _, part in s.parts do
+				part.LocalTransparencyModifier = dim
+			end
+		end
+		s.v -= Vector3.new(0, if s.pin then 0 else 150 * dt, 0)
 		local p = s.at.Position + s.v * dt
 		local up = s.at:VectorToWorldSpace(s.thin)
 		up = if up.Y < 0 then -up else up
@@ -462,7 +505,7 @@ local function tumble(dt: number)
 				s.w = s.w * exp(-dt * 9) + up:Cross(Vector3.yAxis) * (60 * dt)
 			end
 		end
-		s.at = CFrame.new(p) * CFrame.fromEulerAnglesXYZ(s.w.X * dt, s.w.Y * dt, s.w.Z * dt) * s.at.Rotation
+		s.at = if s.pin then CFrame.new(s.pin) * CFrame.Angles(0, 0, 0.5 * s.v.X * sin(s.age * 11)) else CFrame.new(p) * CFrame.fromEulerAnglesXYZ(s.w.X * dt, s.w.Y * dt, s.w.Z * dt) * s.at.Rotation
 		for k, part in s.parts do
 			put(part, s.at * s.rel[k])
 			if left < 0.4 then
@@ -477,7 +520,7 @@ type Chip = { shape: string, size: Vector3, color: string, neon: boolean? }
 local V = Vector3.new
 local CHIP: { [string]: { Chip } } = {
 	snow = { { shape = "Wedge", size = V(0.35, 2.7, 1), color = "8FD0FF" }, { shape = "Wedge", size = V(0.3, 1.6, 0.8), color = "4E9BE8" }, { shape = "Ball", size = V(1.2, 1.2, 1.2), color = "F4FAFF" } },
-	pine = { { shape = "Block", size = V(0.35, 0.45, 2.8), color = "C58A4E" }, { shape = "Wedge", size = V(0.5, 0.4, 1.9), color = "7A4B2E" }, { shape = "Wedge", size = V(1.5, 0.12, 1.2), color = "5FBF3F" } },
+	pine = { { shape = "Wedge", size = V(0.4, 0.5, 1.6), color = "C58A4E" }, { shape = "Wedge", size = V(0.5, 0.35, 1.1), color = "7A4B2E" }, { shape = "Wedge", size = V(1.2, 0.12, 1), color = "5FBF3F" } },
 	crystal = { { shape = "CornerWedge", size = V(0.8, 2.6, 0.8), color = "FF8AF0" }, { shape = "CornerWedge", size = V(0.7, 1.7, 0.7), color = "4FD3CF" }, { shape = "CornerWedge", size = V(0.5, 1.2, 0.5), color = "9CF7F2", neon = true } },
 	desert = { { shape = "Block", size = V(1.3, 0.8, 1.1), color = "E0B070" }, { shape = "Wedge", size = V(0.9, 1.1, 1), color = "B8743C" }, { shape = "Block", size = V(0.6, 0.25, 0.8), color = "3FC9C0" } },
 	candy = { { shape = "Ball", size = V(1.2, 1.2, 1.2), color = "FF5C8A" }, { shape = "Cylinder", size = V(0.5, 1.3, 1.3), color = "FFF3E0" }, { shape = "Ball", size = V(0.8, 0.8, 0.8), color = "5FE0B8" } },
@@ -505,7 +548,7 @@ function Alive.chips(at: CFrame, forward: Vector3, count: number, long: number?)
 		part.Size, part.Color = chip.size * k, hex(chip.color)
 		part.CFrame = at * CFrame.new(between(-3.5, 3.5), between(0, 4), between(-1, 1) * (long or 2)) * CFrame.Angles(math.random() * TAU, math.random() * TAU, 0)
 		part.Parent = Rig.root
-		fling({ part }, part.CFrame, forward * between(0.25, 0.85) + V(between(-46, 46), between(28, 78), between(-8, 8)), chip.size.Magnitude * k * 0.35, between(0.9, 1.4), part)
+		fling({ part }, part.CFrame, forward * between(0.1, 0.4) + V(between(-46, 46), between(28, 78), between(-8, 8)), chip.size.Magnitude * k * 0.35, between(0.9, 1.4), part)
 	end
 end
 
@@ -516,10 +559,15 @@ function Alive.smash(view: any, forward: Vector3): boolean
 	if behind(mid.Position) then
 		return false
 	end
-	for _, part in view.rope or {} do
-		part.Parent = Rig.root
-		fling({ part }, part.CFrame, V(between(-12, 12), between(5, 20), 0), 0.8, 1.2, part)
+	if view.rope then
+		-- Верёвка лопнула у груза: верхние звенья качнутся и растают, нижние пропадут вместе с ним.
+		local top, below = view.rope[1], view.rope[2]
+		top.Parent, below.Parent = Rig.root, top
+		local hook = Path.frame(view.item.d, 0, 40)
+		fling({ top, below }, hook, V(if mid.X > hook.X then -1 else 1, 0, 0), 1, 0.5, top, hook.Position)
 	end
+	local tall = view.kind == "drop" or view.kind == "swing" -- его куски на высоте камеры: сани расталкивают их в стороны, а не себе под нос
+	local line = if tall and Alive.home then Alive.home.Position.X else mid.X
 	local bits: { [string]: { BasePart } } = {}
 	for _, part in model:GetChildren() do
 		local name = string.match(part.Name, "^(Bit%d+)__")
@@ -545,9 +593,11 @@ function Alive.smash(view: any, forward: Vector3): boolean
 		end
 		centre /= mass
 		local out = centre - mid.Position
-		local side = if math.abs(out.X) > 0.4 then math.sign(out.X) else (if math.random() < 0.5 then -1 else 1)
+		local aside = centre.X - line
+		local side = if math.abs(aside) > 0.4 then math.sign(aside) else (if math.random() < 0.5 then -1 else 1)
 		local light = clamp(2.2 / r, 0.6, 1.3)
-		fling(group, CFrame.new(centre), forward * between(0.25, 0.6) * light + V(side * between(16, 40) * light, between(30, 52) * light + out.Y * 3, out.Z * 4), r, 1.5, model)
+		local throw = if tall then V(side * between(60, 90), between(5, 15), out.Z * 4) else V(side * between(16, 40) * light, between(30, 52) * light + out.Y * 3, out.Z * 4)
+		fling(group, CFrame.new(centre), forward * between(0.25, 0.6) * light + throw, r, 1.5, model)
 	end
 	return true
 end
@@ -555,7 +605,9 @@ end
 -- Дерево, которое снёс хранитель: валится от него, подпрыгивает на кроне и тает. Вал и камни разлетаются.
 type Fall = { model: Model, parts: { BasePart }, rel: { CFrame }, at: CFrame, axis: Vector3, away: Vector3, turn: number, spin: number, age: number }
 local falls: { Fall } = {}
-function Alive.fell(model: Model, side: number, forward: Vector3)
+local SHUT: { [string]: boolean } = { snow = true, pine = true, lava = true } -- у этих дно своё
+-- slow: никто не толкнул, дерево кренится само и падает с разгоном.
+function Alive.fell(model: Model, side: number, forward: Vector3, slow: boolean?)
 	for i, p in props do
 		if p.model == model then
 			props[i] = props[#props]
@@ -573,6 +625,17 @@ function Alive.fell(model: Model, side: number, forward: Vector3)
 	model.Parent = Rig.root
 	local parts: { BasePart }, rel: { CFrame } = {}, {}
 	local at = CFrame.new(model.WorldPivot.Position)
+	local zone = Zones.list[Zones.indexAt(math.max(0, Path.START_Z - at.Z))]
+	local body = model:FindFirstChild("Body__Skin") :: BasePart?
+	if body and size.Y >= 9 and not SHUT[zone.id] then
+		-- Дна у модели нет, стоя его не видно. Вывороченная уносит на корнях ком земли.
+		local clod = Rig.static("gob", nil, at, nil, model):FindFirstChildWhichIsA("BasePart") :: BasePart
+		clod.Material, clod.Color = Enum.Material.SmoothPlastic, zone.side
+		clod.Size = V(body.Size.X * 0.86, 3.4, body.Size.Z * 0.86)
+		clod.CFrame = CFrame.new(body.Position.X, at.Y + 0.4, body.Position.Z) * model.WorldPivot.Rotation
+		table.insert(parts, clod)
+		table.insert(rel, (at:ToObjectSpace(clod.CFrame)))
+	end
 	for _, part in model:GetChildren() do
 		if part:IsA("BasePart") then
 			table.insert(parts, part)
@@ -584,7 +647,7 @@ function Alive.fell(model: Model, side: number, forward: Vector3)
 		return
 	end
 	local away = (V(side, 0, 0) + forward.Unit * between(0.4, 1)).Unit
-	table.insert(falls, { model = model, parts = parts, rel = rel, at = at, axis = Vector3.yAxis:Cross(away), away = away, turn = 0, spin = between(1.6, 2.6), age = 0 })
+	table.insert(falls, { model = model, parts = parts, rel = rel, at = at, axis = Vector3.yAxis:Cross(away), away = away, turn = 0, spin = if slow then 0.9 else between(1.6, 2.6), age = 0 })
 end
 
 local function topple(dt: number)
@@ -615,8 +678,9 @@ local function topple(dt: number)
 end
 
 -- Собранное: монета подскакивает, делает оборот и падает в сани; яйцо сперва сжимается. Летит в системе саней, поэтому не отстаёт на скорости.
-type Fly = { model: Model, parts: { BasePart }, rel: { CFrame }, size: { Vector3 }, from: Vector3, turn: CFrame, age: number, time: number, egg: boolean }
+type Fly = { model: Model, parts: { BasePart }, rel: { CFrame }, size: { Vector3 }, from: Vector3, turn: CFrame, age: number, time: number, egg: boolean, lane: number }
 local flies: { Fly } = {}
+local coins, coinAt = 0, 0 -- которая по счёту монета и когда собрана прошлая
 function Alive.collect(rig: Rig.Rig, kind: string)
 	local home = Alive.home
 	if not home then
@@ -632,7 +696,14 @@ function Alive.collect(rig: Rig.Rig, kind: string)
 			table.insert(size, part.Size)
 		end
 	end
-	table.insert(flies, { model = rig.model, parts = parts, rel = rel, size = size, from = home:PointToObjectSpace(mid.Position), turn = home:ToObjectSpace(mid).Rotation, age = 0, time = if kind == "coin" then 0.5 else 0.75, egg = kind ~= "coin" })
+	-- Монеты подряд летят тремя дугами по очереди и быстрее, иначе слипаются в ком.
+	local coin = kind == "coin"
+	local rush = coin and clock - coinAt < 0.2
+	if coin then
+		coins += 1
+		coinAt = clock
+	end
+	table.insert(flies, { model = rig.model, parts = parts, rel = rel, size = size, from = home:PointToObjectSpace(mid.Position), turn = home:ToObjectSpace(mid).Rotation, age = 0, time = if not coin then 0.75 elseif rush then 0.3 else 0.5, egg = not coin, lane = if coin then coins % 3 - 1 else 0 })
 end
 
 local BASKET = V(0, 3.4, 2)
@@ -652,12 +723,12 @@ local function soar(dt: number)
 		end
 		local hold = if f.egg then 0.16 else 0 -- яйцо приседает перед прыжком
 		local e = math.max(0, (u - hold) / (1 - hold)) ^ 1.3
-		local top = f.from + V(0, if f.egg then 11 else 7, -2)
+		local top = f.from + V(f.lane * 6.5, if f.egg then 11 else 8 - 3 * f.lane, -2) -- дуга берёт половину сдвига, монета шириной 3,4
 		local p = f.from:Lerp(top, e):Lerp(top:Lerp(BASKET, e), e)
 		local squash = if f.egg and u < hold then -0.32 * sin(u / hold * math.pi) else 0.22 * sin(math.min(1, e * 1.6) * math.pi)
-		local s = 1 - 0.72 * math.max(0, (e - 0.5) / 0.5) ^ 2
+		local s = if f.egg then 1 - 0.72 * math.max(0, (e - 0.5) / 0.5) ^ 2 else 1 - 0.6 * math.min(1, e * 1.3)
 		local grow = V(s * (1 - squash * 0.6), s * (1 + squash), s * (1 - squash * 0.6))
-		local at = home * CFrame.new(p) * CFrame.Angles(-e * 2.2, e * (if f.egg then 5 else 9), 0) * f.turn
+		local at = home * CFrame.new(p) * CFrame.Angles(-e * 2.2, e * (if f.egg then 5 else 8 + 3 * f.lane), 0) * f.turn
 		for k, part in f.parts do
 			local rel = f.rel[k]
 			part.Size = f.size[k] * grow
@@ -737,6 +808,7 @@ function ITEM.egg(view, item, at, gap, t)
 	local up = if u < 0.5 then 4 * (u / 0.5) * (1 - u / 0.5) else 0
 	local rest = math.max(0, u - 0.5)
 	view.rig:shift("Cap", CFrame.new(0, 0.5 * exp(-rest * 7) * math.abs(sin(rest * 22)), 0)) -- на ударе о снег макушка подскакивает
+	view.node.Transparency = 0.72 + 0.28 * clamp((45 - gap) / 30, 0, 1) -- рядом яйцо и так видно, а луч прошёл бы у камеры полосой через весь кадр
 	view.rig:place(at * CFrame.new(0, 0.4 + 2.6 * up, 0) * CFrame.fromEulerAnglesYXZ(0.1 * up, t * 1.1, 0.22 * exp(-rest * 8) * sin(rest * 34)))
 end
 -- Подарки: крылатое зелье порхает, магнит рвётся к монетам, щит пружинит на колу.
@@ -824,6 +896,12 @@ function ITEM.pulse(view, item, at, gap, t)
 	if gap > 330 then
 		return
 	end
+	-- Проеханная струя гаснет за девять studs: у камеры она слепила и закрывала сани.
+	local gone = clamp(-gap / 9, 0, 1)
+	if gap < 0 and view.jet.Enabled then
+		view.jet.Enabled = false
+		view.jet:Clear()
+	end
 	local c = (t + (item.phase :: number)) % 2.4 -- бьёт первые 1,2 с
 	local swell = clamp((c - 1.6) / 0.8, 0, 1)
 	local tall = 0
@@ -857,13 +935,13 @@ function ITEM.pulse(view, item, at, gap, t)
 			x, y, z = if hump then 0 else 2.1 * sin(a), 2.2 + (if hump then 0 else 0.7 * swell), if hump then 0 else 2.1 * math.cos(a)
 		end
 		local seen = w > 0.05
-		part.Transparency = if seen then 0.1 else 1
+		part.Transparency = if seen then 0.1 + 0.9 * gone else 1
 		if seen then
 			part.Size = V(w, h, w)
 			part.CFrame = at * CFrame.new(x, y + h / 2, z) * CFrame.Angles(0, a + t * 2.5, 0)
 		end
 	end
-	view.jet.Enabled = c < 1.15 or c > 2.05
+	view.jet.Enabled = gap >= 0 and (c < 1.15 or c > 2.05)
 	view.jet.Rate = if c < 1.15 then 90 else 18
 	if c < 0.12 and not view.shot then
 		Alive.push(item.d, item.x, 40, 0.7)
