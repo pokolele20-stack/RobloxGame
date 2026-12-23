@@ -1088,6 +1088,14 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		end
 	end
 
+	-- Кости, которыми сцена двигает сама (хобот, щупальце, гребень): без пружин, чтобы удар попал в свою секунду.
+	if act then
+		for name, add in act.extra do
+			local r = pose[name] or ZERO
+			pose[name] = { r[1] + (add[1] or 0), (r[2] or 0) + (add[2] or 0), (r[3] or 0) + (add[3] or 0) }
+		end
+	end
+
 	-- Ноги и земля. Поза ставится, потом смотрю, что ушло под землю: хвост отгибается, стопа и корпус поднимаются. Так до трёх раз за кадр.
 	local nodes = rig.nodes :: any
 	local worlds: { [number]: CFrame } = {}
@@ -1318,6 +1326,9 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		if r then
 			local was = (node :: any).rot
 			rig:set(node.name, r[1] or 0, r[2] or 0, r[3] or 0)
+			if act and act.move[node.name] then
+				(node :: any).rot = act.move[node.name] * (node :: any).rot
+			end
 			-- Суставы ног не щёлкают: резкий поворот за один кадр растягивается на два-три.
 			if joints and joints[node.name] then
 				(node :: any).rot = was:Lerp((node :: any).rot, soften)
