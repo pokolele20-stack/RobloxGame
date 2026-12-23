@@ -1,7 +1,7 @@
 -- Большой Бо в лагере: виден ли с точек появления, что с ним рядом, приветствие по шагам. campbo:phone то же на экране телефона 844×390, campbo:full все площадки заняты, campbo:ru по-русски.
 local Plots = require(Shared.Plots)
 local arg = "--ARG"
-if arg == "ru" then mod("L10n").ru = true Ui.russian() end
+if arg == "ru" then mod("L10n").ru = true end
 if arg == "phone" then env.view = Vector2.new(844, 390) end
 local LIMBS = { { Vector3.new(2, 2, 1), CFrame.new(), "2F7BFF" }, { Vector3.new(1.3, 1.3, 1.3), CFrame.new(0, 1.65, 0), "FFD8A8" }, { Vector3.new(0.9, 2, 0.9), CFrame.new(-1.45, 0, 0), "FFD8A8" },
 	{ Vector3.new(0.9, 2, 0.9), CFrame.new(1.45, 0, 0), "FFD8A8" }, { Vector3.new(0.95, 2, 0.95), CFrame.new(-0.5, -2, 0), "2B2B4A" }, { Vector3.new(0.95, 2, 0.95), CFrame.new(0.5, -2, 0), "2B2B4A" } }

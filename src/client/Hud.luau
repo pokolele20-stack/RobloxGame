@@ -366,7 +366,7 @@ local function buildRide()
 	Ui.panel(chase, UDim2.fromOffset(0, 28), UDim2.fromOffset(CHASE, 36), Ui.INK)
 	refs.chaseLine = Ui.new("Frame", { Position = UDim2.fromOffset(10, 37), Size = UDim2.fromOffset(CHASE - 20, 13), BorderSizePixel = 0 }, chase)
 	Ui.new("UICorner", { CornerRadius = UDim.new(0, 3) }, refs.chaseLine)
-	refs.chaseText = Ui.text(chase, "", UDim2.new(), UDim2.fromOffset(120, 30), 28, { over = true, anchor = V2(0.5, 0) })
+	refs.chaseText = Ui.text(chase, "", UDim2.new(), UDim2.fromOffset(200, 30), 28, { over = true, anchor = V2(0.5, 0) })
 	refs.chaseText.ZIndex = 2
 	-- Добыча.
 	Ui.sticker(safe, "coin", UDim2.new(1, -46, 0, 20), UDim2.fromOffset(62, 62))
@@ -1217,6 +1217,9 @@ function Hud.askRevive(s: any)
 	local was = call
 	while not quit and reviveFrame == f do
 		local dt = task.wait()
+		if reviveFrame ~= f then
+			break -- пока ждали кадра, окно закрыли: Бо уже пришёл или начался новый заезд
+		end
 		if call ~= was then
 			if call == "open" then
 				left = math.max(left, AGAIN) -- покупку закрыли или она не прошла: можно нажать ещё раз

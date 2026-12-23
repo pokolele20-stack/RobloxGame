@@ -291,7 +291,10 @@ function Camp.build()
 		for k = 1, 7 do
 			local id = TREES[1 + math.floor(rand() * #TREES)]
 			local at = base * CFrame.new(-26 + (k - 1) % 4 * 17 + rand() * 6, 0, (if k > 4 then -2 else 22) + rand() * 10)
-			tree(id, 0.6 + rand() * 0.4, CFrame.new(at.Position) * CFrame.Angles(0, rand() * 6.28, 0), site)
+			local size, turn = 0.6 + rand() * 0.4, rand() * 6.28
+			if (at.Position - CampBo.AT.Position).Magnitude > 75 then -- перед Бо пусто: ёлка закрывала бы его от того, кто подошёл
+				tree(id, size, CFrame.new(at.Position) * CFrame.Angles(0, turn, 0), site)
+			end
 		end
 	end
 	-- Изгородь у края лагеря, под горами и вдоль начала трассы.

@@ -6,7 +6,7 @@ local z, how = string.match("--ARG", "^(%d+)(%a*)$")
 z = tonumber(z)
 local ask, n = string.gsub(how, "ask$", "")
 how, ask = ask, n > 0
-if how == "ru" then mod("L10n").ru = true Ui.russian() end
+if how == "ru" then mod("L10n").ru = true end
 if how == "phone" then env.view = Vector2.new(844, 390) end
 local s
 local old = Sim.new
