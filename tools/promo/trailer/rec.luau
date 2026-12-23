@@ -1,6 +1,8 @@
 -- Запись движения для ролика: каждый кадр хранится как разница с прошлым и сжимается. Дописывается после tools/preview/head.luau.
 local Enc = game:GetService("EncodingService")
 local FPS = 30
+local SOLID = false -- true: проеханное не прозрачнеет, в ролике камера бывает и сзади, и сбоку
+local function clear(p) return if SOLID then p.Transparency else math.max(p.Transparency, p.LocalTransparencyModifier) end
 local tape, partId, partWas, nextId, emId, bursts = {}, {}, {}, 0, {}, {}
 local FxRec, MakeRec, SoundRec = mod("Fx"), mod("Make"), mod("Sound")
 do
@@ -105,13 +107,13 @@ local function snap(what)
 			local x = { p.CFrame:GetComponents() }
 			for i = 1, 3 do x[i] = r3(x[i]) end for i = 4, 12 do x[i] = math.floor(x[i] * 1000 + 0.5) / 1000 end
 			local kind = p.Name == "Head" and p.Parent:FindFirstChildOfClass("Humanoid") and "h" or p:IsA("MeshPart") and ("m:" .. p.Parent.Name .. "/" .. p.Name) or p:IsA("WedgePart") and "w" or p:IsA("CornerWedgePart") and "k" or (p:IsA("Part") and p.Shape == Enum.PartType.Cylinder) and "c" or (p:FindFirstChildOfClass("SpecialMesh") or p:IsA("Part") and p.Shape == Enum.PartType.Ball) and "o" or "b"
-			local look = `{p.Size.X:: any}{p.Size.Y}{p.Size.Z}{p.Color:ToHex()}{r3(math.max(p.Transparency, p.LocalTransparencyModifier))}`
+			local look = `{p.Size.X:: any}{p.Size.Y}{p.Size.Z}{p.Color:ToHex()}{r3(clear(p))}`
 			local id = partId[p]
 			local pos = table.concat(x, ",")
 			seen[p] = true
 			if not id or partWas[p].look ~= look then
 				if not id then nextId += 1 id = nextId partId[p] = id end
-				f.ad[#f.ad + 1] = { id, kind, x, { r3(p.Size.X), r3(p.Size.Y), r3(p.Size.Z) }, p.Color:ToHex(), r3(math.max(p.Transparency, p.LocalTransparencyModifier)), p.Material == Enum.Material.Neon and 1 or 0 }
+				f.ad[#f.ad + 1] = { id, kind, x, { r3(p.Size.X), r3(p.Size.Y), r3(p.Size.Z) }, p.Color:ToHex(), r3(clear(p)), p.Material == Enum.Material.Neon and 1 or 0 }
 				partWas[p] = { look = look, pos = pos }
 			elseif partWas[p].pos ~= pos then
 				partWas[p].pos = pos
