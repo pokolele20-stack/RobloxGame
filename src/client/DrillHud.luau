@@ -124,7 +124,7 @@ function H.begin(info: any): any
 	e.back = Ui.new("TextButton", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Text = "", AutoButtonColor = false, ZIndex = 4 }, e.root) :: TextButton
 	for i = 1, 6 do
 		local label = Ui.text(e.root, "", UDim2.new(), UDim2.fromOffset(400, 90), 30, { anchor = V2(0.5, 0.5), over = true })
-		label.Visible, label.ZIndex = false, 3
+		label.Visible, label.ZIndex = false, 4 -- щепки летят под числом
 		e.pops[i] = { f = label, stroke = label:FindFirstChildOfClass("UIStroke"), t = 9, at = V2(), big = 1 }
 	end
 	e:set({ x = info.x, meters = 0 })
