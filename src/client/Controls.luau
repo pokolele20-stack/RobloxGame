@@ -12,7 +12,7 @@ local drag = 0
 local LEFT = { [Enum.KeyCode.A] = true, [Enum.KeyCode.Left] = true }
 local RIGHT = { [Enum.KeyCode.D] = true, [Enum.KeyCode.Right] = true }
 local JUMP = { [Enum.KeyCode.Space] = true, [Enum.KeyCode.W] = true, [Enum.KeyCode.Up] = true, [Enum.KeyCode.ButtonA] = true }
-local NITRO = { [Enum.KeyCode.LeftShift] = true, [Enum.KeyCode.E] = true, [Enum.KeyCode.ButtonX] = true, [Enum.KeyCode.ButtonR2] = true }
+local NITRO = { [Enum.KeyCode.LeftShift] = true, [Enum.KeyCode.RightShift] = true, [Enum.KeyCode.E] = true, [Enum.KeyCode.ButtonX] = true, [Enum.KeyCode.ButtonR2] = true }
 
 function Controls.init()
 	UserInputService.InputBegan:Connect(function(input: InputObject, used: boolean)
@@ -22,7 +22,8 @@ function Controls.init()
 			drag = 0
 			return
 		end
-		if used then
+		-- Клавиши читаются, даже если их уже взял Roblox: Shift он забирает под поворот камеры. Не читаются, только когда игрок печатает.
+		if UserInputService:GetFocusedTextBox() then
 			return
 		end
 		if LEFT[input.KeyCode] then

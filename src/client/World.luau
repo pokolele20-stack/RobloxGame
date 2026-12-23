@@ -10,7 +10,7 @@ local Rig = require(script.Parent.Rig)
 
 local World = {}
 local atmosphere: any, color: any, bloom: any, blur: any
-local cur = { clock = 13, sky = Color3.fromHex("8FD3FF"), fog = Color3.fromHex("CFEBFF"), haze = 1.2, density = 0.26 }
+local cur = { clock = 13, sky = Color3.fromHex("8FD3FF"), fog = Color3.fromHex("CFEBFF"), haze = 0.6, density = 0.26 }
 local want = table.clone(cur)
 local event = false
 local weather = "clear"
@@ -33,9 +33,10 @@ function World.init()
 	local sky = get("Sky", "Sky")
 	sky.StarCount = 5000
 	sky.SunAngularSize = 14
-	color.Saturation = 0.16
-	color.Contrast = 0.07
-	bloom.Intensity, bloom.Size, bloom.Threshold = 0.55, 28, 1.25
+	color.Saturation = 0.12
+	color.Contrast = 0.05
+	-- Светится только неон. Порог ниже 1,5 размывал снег по всему экрану.
+	bloom.Intensity, bloom.Size, bloom.Threshold = 0.3, 18, 1.8
 	blur.Size = 0
 	-- Облако частиц летит вместе с камерой.
 	cloud = Make.part(Vector3.new(170, 1, 170), CFrame.identity, Color3.new(), Rig.root)
@@ -66,7 +67,7 @@ end
 
 function World.zone(index: number)
 	local z = Zones.list[index]
-	want = { clock = z.clock, sky = z.sky, fog = z.fog, haze = 1.4, density = if z.clock > 18.5 or z.clock < 5 then 0.2 else 0.27 }
+	want = { clock = z.clock, sky = z.sky, fog = z.fog, haze = 0.6, density = if z.clock > 18.5 or z.clock < 5 then 0.2 else 0.27 }
 end
 
 -- Во время события йети небо краснеет.
@@ -104,12 +105,13 @@ function World.update(dt: number)
 	atmosphere.Decay = cur.sky
 	atmosphere.Density = cur.density
 	atmosphere.Haze = want.haze
-	atmosphere.Offset = 0.15
-	atmosphere.Glare = 0.2
+	atmosphere.Offset = 0.05
+	atmosphere.Glare = 0
 	local dark = if cur.clock > 18.5 or cur.clock < 5 then 1 else 0
-	Lighting.Ambient = Color3.fromHex("8A8FA8"):Lerp(cur.sky, 0.35 + dark * 0.25)
-	Lighting.OutdoorAmbient = Color3.fromHex("9EA6BE"):Lerp(cur.fog, 0.35)
-	Lighting.Brightness = 2.6
+	Lighting.Ambient = Color3.fromHex("9498A6"):Lerp(cur.sky, 0.25 + dark * 0.35)
+	Lighting.OutdoorAmbient = Color3.fromHex("A3A8B8"):Lerp(cur.fog, 0.3)
+	-- Замер по снимку игры: при 2,6 освещённая сторона выходила в 3,3 раза ярче своего цвета, и белое сливалось. Днём нужно около 1,3.
+	Lighting.Brightness = 1.05 + dark * 1.1
 end
 
 return World

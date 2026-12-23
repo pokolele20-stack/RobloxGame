@@ -125,14 +125,14 @@ function Camp.build()
 	-- Дорога от площади к старту.
 	for i = 0, 17 do
 		local z = 176 - i * 20
-		local road = Make.part(Vector3.new(44, 0.6, 20), CFrame.new(0, 0.05, z), if i % 2 == 0 then c("EDF4FA") else c("DCE8F3"), folder)
+		local road = Make.part(Vector3.new(44, 0.6, 20), CFrame.new(0, 0.05, z), if i % 2 == 0 then c("CFDDEA") else c("BFD0E1"), folder)
 		TrackView.studs(road, road.Color)
 		for side = -1, 1, 2 do
 			Make.part(Vector3.new(3, 2.2, 20), CFrame.new(side * 23.5, 0.6, z), if i % 2 == 0 then c("C8423C") else Color3.new(1, 1, 1), folder)
 		end
 	end
 	-- Круглая площадь у костра.
-	local plaza = Make.part(Vector3.new(0.6, 124, 124), CFrame.new(0, 0.06, 232) * CFrame.Angles(0, 0, math.pi / 2), c("E4EEF7"), folder, nil, Enum.PartType.Cylinder)
+	local plaza = Make.part(Vector3.new(0.6, 124, 124), CFrame.new(0, 0.06, 232) * CFrame.Angles(0, 0, math.pi / 2), c("CBD9E7"), folder, nil, Enum.PartType.Cylinder)
 	plaza.CastShadow = false
 	Make.part(Vector3.new(0.5, 132, 132), CFrame.new(0, 0.04, 232) * CFrame.Angles(0, 0, math.pi / 2), c("C8423C"), folder, nil, Enum.PartType.Cylinder).CastShadow = false
 	Rig.static("start_gate", nil, CFrame.new(0, 0, Path.START_Z + 62), nil, folder)
@@ -140,11 +140,11 @@ function Camp.build()
 	for i = 0, 24 do
 		local d = i * 20 + 10
 		local at = Path.frame(d)
-		local road = Make.part(Vector3.new(Balance.TRACK_HALF * 2 + 2, 5, 21.4), at * CFrame.new(0, -2.55, 0), if i % 2 == 0 then c("EAF6FF") else c("DDEDFA"), folder)
+		local road = Make.part(Vector3.new(Balance.TRACK_HALF * 2 + 2, 5, 21.4), at * CFrame.new(0, -2.55, 0), if i % 2 == 0 then c("D3E3F1") else c("C6D9EA"), folder)
 		road.Name = "Far"
 		for side = -1, 1, 2 do
 			Make.part(Vector3.new(3.4, 3.6, 21.2), at * CFrame.new(side * (Balance.TRACK_HALF + 2.2), -0.45, 0), if i % 2 == 0 then c("5FB8FF") else Color3.new(1, 1, 1), folder).Name = "Far"
-			Make.part(Vector3.new(150, 6, 23), at * CFrame.new(side * (Balance.TRACK_HALF + 78), -5.45, 0), c("BFE4FF"), folder).Name = "Far"
+			Make.part(Vector3.new(150, 6, 23), at * CFrame.new(side * (Balance.TRACK_HALF + 78), -5.45, 0), c("A9D0EE"), folder).Name = "Far"
 		end
 	end
 	-- Горы стоят кольцом в два ряда, проём только там, где уходит трасса.

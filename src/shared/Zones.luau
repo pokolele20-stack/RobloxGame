@@ -20,7 +20,7 @@ export type Zone = {
 local c = Color3.fromHex
 
 local Zones: { Zone } = {
-	{ id = "snow", start = 0, coin = 1, ground = c("EAF6FF"), side = c("BFE4FF"), edge = c("5FB8FF"), sky = c("8FD3FF"), fog = c("CFEBFF"), clock = 13,
+	{ id = "snow", start = 0, coin = 1, ground = c("D3E3F1"), side = c("A9D0EE"), edge = c("5FB8FF"), sky = c("8FD3FF"), fog = c("CFEBFF"), clock = 13,
 		special = "drop", guard = "yeti_king", guardSize = 30 },
 	{ id = "pine", start = 3000, coin = 5, ground = c("9BE36A"), side = c("4FB84A"), edge = c("2E8B3D"), sky = c("7CC8FF"), fog = c("BDEBC8"), clock = 14,
 		special = "swing", guard = "storm_wolf", guardSize = 26 },
