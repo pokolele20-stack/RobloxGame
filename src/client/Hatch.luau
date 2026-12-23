@@ -270,7 +270,7 @@ local function build(r: any): any
 	local act = Entrances[r.s]
 	local e: any = setmetatable({
 		r = r, pet = pet, egg = egg, zone = zone, rig = rig, act = act, time = act.time, tint = if tier then Color3.fromHex(tier.color) else rare, rare = rare, tier = tier, rise = rise,
-		show = math.max(pet.rarity, if tier then math.min(5, tier.order + 3) else 0), rainbow = if tier then tier.id == "eternal" else pet.rarity == 5,
+		show = math.max(pet.rarity, if tier then math.min(5, 3 + tier.order // 2) else 0), rainbow = if tier then tier.id == "eternal" else pet.rarity == 5,
 		tall = full.Y, wide = full.X, long = full.Z, size = rig.height, clock = 0, t = 0, phase = "egg", hits = 0, idle = 0, kick = 0,
 		stage = STAGE, lives = {}, cues = {}, fly = {}, turn = {}, eye = Vector3.zero, spot = Vector3.zero, done = false,
 	}, Show)

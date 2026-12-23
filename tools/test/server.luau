@@ -408,7 +408,8 @@ do
 	local bad = {}
 	for id, t in PetData.TIER do if math.abs((seen[id] or 0) / n - t.chance) > 2 / n then table.insert(bad, id) end end
 	check("ступени: шанс как в таблице", #bad == 0, table.concat(bad, " "))
-	check("ступени: удача 2 удваивает шанс", Eggs.tier(1.5 / 60, 1) == nil and Eggs.tier(1.5 / 60, 2) == "mythic")
+	check("ступени: удача 2 удваивает шанс", Eggs.tier(0.1, 1) == nil and Eggs.tier(0.1, 2) == "lucky" and Eggs.tier(0.02, 1) == "mythic")
+	local up = true for i, id in PetData.TIER_ORDER do local a, b = PetData.TIER[id], PetData.TIER[PetData.TIER_ORDER[i + 1]] up = up and a.order == i and (not b or (a.chance > b.chance and a.mult < b.mult)) end check("ступени: реже значит сильнее", up and #PetData.TIER_ORDER == 8)
 	check("ступени: сила", PetData.power("storm_wolf", "gold", 0, "eternal") == PetData.power("storm_wolf", "gold", 0) * 20)
 	local pets, team = data.Pets, data.Team
 	data.Pets, data.Team = {}, {}
@@ -424,7 +425,7 @@ do
 	local plain = P.addPet(data, "storm_wolf", "normal") data.Team = { plain }
 	local s0 = P.runStats(player, data)
 	data.Pets[plain].g = "eternal" local s1 = P.runStats(player, data)
-	check("вечный: магнит, щит, рывок, монеты", s1.magnet == s0.magnet + 6 and s1.shields == s0.shields + 1 and math.abs(s1.nitro - s0.nitro - 1) < 1e-9 and math.abs(s1.coins - s0.coins - 0.25) < 1e-9)
+	check("вечный: магнит, щит, рывок, яйцо, монеты", s1.magnet == s0.magnet + 9 and s1.shields == s0.shields + 2 and s1.basket == s0.basket + 1 and math.abs(s1.nitro - s0.nitro - 1) < 1e-9 and math.abs(s1.coins - s0.coins - 0.25) < 1e-9)
 	local two = P.addPet(data, "storm_wolf", "normal", 0, "mythic") data.Team = { plain, two }
 	check("одинаковые прибавки не складываются", P.runStats(player, data).magnet == s1.magnet)
 	P.changed(player) check("ступень видна соседям", string.find(player:GetAttribute("Team"), "storm_wolf:normal:1:eternal", 1, true) ~= nil, player:GetAttribute("Team"))

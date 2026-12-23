@@ -231,6 +231,88 @@ def aura_tails(m):
         m.pipe(lambda s: P(*(c + A(0, .5 * S(pi * s), L * s))), r, [f'R{i + 1}', 'White'], [(t, .2 * j) for j, t in enumerate(T)], f'round{i}', n=17, sides=8, border=(.66,), zig=.5, mirror=False, squash=.86)
         star(m, tuple(c + A(0, 0, L + .9)), .36, ('Glow',), T[-1], pinch=.22)   # лисий огонёк у кончика
 
+# ---------- удачливый, призрачный, космический, теневой ----------
+@model({'Green': '4FD04A', 'Lime': '9BEB4E', 'Deep': '1FA044', 'Pale': 'E2FFB0', 'Gold': 'FFD43B', 'Glow': 'FFF08A'})
+def aura_clover(m):
+    """Семь клеверов о четырёх листьях L1…L7 (лицо вверх, стебель вниз) и восемь кустиков S1…S8, которые проклёвываются из земли."""
+    def head(c, k, b, gold, small=False):
+        c = A(*c)
+        for q in range(4):
+            a = q * pi / 2 + pi / 4; rot = lambda x, z, y=0: tuple(c + A(C(a) * x - S(a) * z, y, S(a) * x + C(a) * z) * k); L = [(.06, 0), (.45, -.46), (.98, -.34), (.84, 0), (.98, .34), (.45, .46)] if small else [(.06, 0), (.34, -.36), (.66, -.5), (.95, -.36), (1.02, -.14), (.86, 0), (1.02, .14), (.95, .36), (.66, .5), (.34, .36)]; h = len(L) // 2
+            up = lambda x: .06 + .26 * x      # листья приподняты к краю, как чашка
+            for half, col in ((L[:h + 1], 'Lime' if not gold else 'Gold'), ([L[0]] + L[h:], 'Green')):
+                top = [P(*rot(x, z, up(x))) for x, z in half]; m.loft([[t - A(0, 0, .13 * k) for t in top], top], [col], [{b: 1.0}] * 2, 'leaf', mirror=False)
+            if small: continue
+            mark = [(.3, 0), (.52, -.22), (.7, -.2), (.6, 0), (.7, .2), (.52, .22)]; m.loft([[P(*rot(x, z, up(x) - .02)) for x, z in mark], [P(*rot(x, z, up(x) + .035)) for x, z in mark]], ['Pale'], [{b: 1.0}] * 2, 'mark', mirror=False)
+        if small: return
+        m.pipe([P(*c), P(*(c + A(.05, -.55, .02) * k)), P(*(c + A(.28, -1.05, .05) * k))], lambda t: .07 * k, ['Deep'], [(b, 0)], 'stem', n=4, sides=5, mirror=False)
+        bipyr(m, c + A(0, .1, 0) * k, .14 * k, .06 * k, .12 * k, ('Glow',), b, sides=6)
+    for i in range(7): b = f'L{i + 1}'; c = ((i % 4) * 2.7 - 4, 5 + 3.4 * (i // 4), 0); bone(m, b, c); head(c, (1.0, .82, .92, .74, .88, .7, .8)[i], b, i in (0, 3))
+    for i in range(8):
+        b = f'S{i + 1}'; c = A(i * 1.9 - 6.6, 0, 5); bone(m, b, tuple(c))
+        for j, (x, z, h, k) in enumerate(((0, 0, 1.15, .42), (.42, .2, .75, .33), (-.36, .28, .9, .36))[:3 if i % 2 == 0 else 2]):
+            m.pipe([P(*(c + A(x * .3, -.2, z * .3))), P(*(c + A(x * .5, h * .5, z * .5))), P(*(c + A(x, h, z)))], lambda t: .06, ['Deep'], [(b, 0)], 'stem', n=3, sides=5, mirror=False); head(c + A(x, h, z), k, b, j == 0 and i % 4 == 0, True)
+@model({'White': 'DDFFF6', 'Mint': '8CF7DD', 'Teal': '2FD0B6', 'Deep': '1B8F9C', 'Ink': '143A4A', 'Rose': 'FFB3D9', 'Glow': 'B8FFF0'})
+def aura_ghosts(m):
+    """Четыре призрака: голова G1 (лицом к -Z), хвост G1a, G1b, G1c назад и вниз. Шесть блуждающих огоньков W1…W6."""
+    for i in range(4):
+        k = (1.25, 1.0, 1.1, .9)[i]; c = A(i * 4.4 - 6.6, 6, 0); g = f'G{i + 1}'; bone(m, g, tuple(c)); T = [g + q for q in 'abc']; at = lambda s: c + A(0, -1.9 * s + .55 * S(3.1 * s) * s, 3.5 * s) * k
+        for j, t in enumerate(T): bone(m, t, tuple(at(.25 + .25 * j)), T[j - 1] if j else g)
+        R, W, Q = [], [], []; w = lambda s: next(({(T[j - 1] if j else g): 1 - (s - .25 * j) / .25, T[j]: (s - .25 * j) / .25} for j in range(3) if .25 * j < s < .25 * (j + 1)), {T[2]: 1.0} if s >= .75 else {g: 1.0})
+        def ring(o, d, r, z=0): u = np.cross(A(1, 0, 0), d); return [P(*(o + A(1, 0, 0) * C(2 * pi * (j + .5) / 10) * r - u * S(2 * pi * (j + .5) / 10) * r + d * (z if j % 2 else -z))) for j in range(10)]
+        d0 = unit(at(.05) - at(0)); R.append([P(*(c - d0 * 1.04 * k))]); W.append({g: 1.0}); Q.append('White')
+        for e in (1.18, .82, .42): R.append(ring(c - d0 * S(e) * k, d0, C(e) * k)); W.append({g: 1.0}); Q.append('White')
+        for n_, s_ in enumerate((0, .13, .27, .42, .57, .72, .87, 1)):
+            d = unit(at(min(1, s_ + .02)) - at(max(0, s_ - .02))); R.append([P(*at(s_))] if n_ == 7 else ring(at(s_), d, k * (1.0, .97, .88, .74, .56, .37, .18)[n_], .13 * k if n_ in (2, 4) else 0)); W.append(w(s_)); Q.append(('White', 'White', 'Mint', 'Mint', 'Teal', 'Teal', 'Teal', 'Teal')[n_])
+        m.loft(R, Q, W, f'round{i}', mirror=False)
+        for sx in (1, -1):
+            f = lambda x, y, z=0: tuple(c + A(x * sx, y, z) * k)
+            m.ball(P(*f(.36, .16, -.9)), (.16 * k, .1 * k, .26 * k), 'Ink', bone=g); m.ball(P(*f(.41, .28, -.985)), .06 * k, 'Glow', bone=g); m.ball(P(*f(.62, -.14, -.78)), (.13 * k, .06 * k, .08 * k), 'Rose', bone=g)
+            m.lock([P(*f(.8, -.2, -.2)), P(*f(1.25, -.1, -.45)), P(*f(1.5, .2 if (i + sx) % 2 else -.4, -.7))], .26 * k, .2 * k, (0, 0, 1), ['White', 'Mint'], g, 'arm', n=4, sides=6, border=.6, mirror=False)
+        m.ball(P(*(c + A(0, -.2, -.96) * k)), ((.1 if i % 2 else .17) * k, .07 * k, .13 * k), 'Ink', bone=g)
+    for i in range(6): b = f'W{i + 1}'; c = (i * 1.8 - 4.5, 10, 0); bone(m, b, c); tongue(m, c, .95, .27, ['Glow'], [(b, 0)], border=(), n=5, sides=5); tongue(m, (c[0], c[1] - .12, c[2]), 1.5, .2, ['Teal', 'Mint'], [(b, 0)], border=(.5,), n=5, sides=5)
+@model({'Night': '2B2A8C', 'Deep': '1A1A5E', 'Indigo': '4A4FE0', 'Belly': '8FD8FF', 'Pale': 'E8F4FF', 'Orange': 'FF9A4D', 'Sand': 'FFD9A0', 'Teal': '3FD6C0', 'Green': '7BEB9A', 'Pink': 'FF7BC8', 'Plum': 'A24DD6', 'Glow': 'FFF3B8', 'GlowB': '7CE8FF'})
+def aura_whale(m):
+    """Космический кит: голова W (к -Z), середина Wb, хвост Wc, плавник хвоста Wd, плавники FR и FL. Планеты P1…P3, звёздочки S1…S6."""
+    rnd = np.random.default_rng(3); c = A(0, 6, 0); prof = ((-2.5, .0, 0), (-2.35, .55, -.05), (-1.8, .98, .02), (-1.0, 1.2, .06), (-.1, 1.18, .06), (.8, .95, .1), (1.6, .66, .16), (2.4, .4, .24), (3.1, .24, .32)); N = 12
+    B = (('W', 0), ('Wb', .6), ('Wc', 1.8), ('Wd', 3.0)); [bone(m, b, tuple(c + A(0, .1 + .06 * z, z)), B[i - 1][0] if i else 'Body') for i, (b, z) in enumerate(B)]
+    def w(z):
+        for (a, x), (b, y) in zip(B, B[1:]):
+            mid = (x + y) / 2 if x else .1
+            if z < y: f = min(1, max(0, (z - y + .7) / .7)); return {a: 1 - f, b: f} if 1e-6 < f < 1 - 1e-6 else {(b if f > .5 else a): 1.0}
+        return {'Wd': 1.0}
+    R = [[P(*(c + A(C(2 * pi * j / N) * r * 1.08, S(2 * pi * j / N) * r * (.92 if S(2 * pi * j / N) > 0 else .8) + y, z))) for j in range(N)] if r else [P(*(c + A(0, y, z)))] for z, r, y in prof]
+    n0 = len(m.t); m.loft(R, ['Night'], [w(z) for z, _, _ in prof], 'roundw', mirror=False)
+    for t in m.t[n0:]: q = t[1].mean(0) - P(*c); h = q[2] - .03 * q[1]; t[0] = 'Belly' if h < -.42 and -q[1] * 0 + q[1] < 1.9 else 'Indigo' if h < .3 else 'Night'
+    for i in range(16):      # звёзды на спине и боках
+        z = rnd.uniform(-1.9, 2.2); a = rnd.uniform(.25, pi - .25); r = np.interp(z, [p[0] for p in prof], [p[1] for p in prof]); y = np.interp(z, [p[0] for p in prof], [p[2] for p in prof]); o = c + A(C(a) * r * 1.08, S(a) * r * .92 + y, z); ww = w(z); b = max(ww, key=ww.get); star(m, tuple(o), (.2, .13, .16)[i % 3], ('Glow',) if i % 3 else ('GlowB',), b, pinch=.3)
+    for sx, b in ((1, 'FR'), (-1, 'FL')):
+        o = c + A(.95 * sx, -.35, -.9); bone(m, b, tuple(o), 'W'); m.lock([P(*o), P(*(o + A(1.1 * sx, -.15, .35))), P(*(o + A(2.1 * sx, -.1, 1.25)))], .46, .1, (0, 0, 1), ['Night', 'Indigo'], b, 'fin', n=5, sides=4, border=.55, mirror=False)
+        t = c + A(.05 * sx, .3, 3.0); m.lock([P(*t), P(*(t + A(.8 * sx, .12, .35))), P(*(t + A(1.55 * sx, .3, 1.05)))], .42, .1, (0, 0, 1), ['Night', 'Belly'], 'Wd', 'fluke', n=5, sides=4, border=.6, mirror=False)
+        e = c + A(1.06 * sx, -.12, -1.72); m.ball(P(*e), (.1, .16, .19), 'Pale', bone='W'); m.ball(P(*(e + A(.07 * sx, 0, -.03))), (.06, .1, .13), 'Deep', bone='W'); m.ball(P(*(e + A(.12 * sx, .06, -.06))), .045, 'Glow', bone='W')
+    for i, (r, cols) in enumerate(((1.0, ('Orange', 'Sand', 'Orange', 'Sand', 'Orange')), (.72, ('Teal', 'Green', 'Teal', 'Teal', 'Green')), (.56, ('Plum', 'Pink', 'Pink', 'Plum', 'Pink')))):
+        b = f'P{i + 1}'; o = A(i * 2.6 - 2.6, 10.5, 0); bone(m, b, tuple(o)); E = (-pi / 2, -.95, -.42, .02, .5, 1.0, pi / 2)
+        m.loft([[P(*(o + A(C(2 * pi * j / 10) * C(e), S(e), S(2 * pi * j / 10) * C(e)) * r)) for j in range(10)] if abs(e) < 1.5 else [P(*(o + A(0, S(e) * r, 0)))] for e in E], list(cols) + [cols[0]], [{b: 1.0}] * 7, f'roundp{i}', mirror=False)
+    for i in range(6): b = f'S{i + 1}'; q = (i * 1.5 - 4, 13, 0); bone(m, b, q); star(m, q, (.42, .3, .36)[i % 3], ('Glow',) if i % 2 else ('GlowB',), b, pinch=.22)
+@model({'Black': '1B1330', 'Night': '2C1B52', 'Violet': '5B2FB0', 'Rose': 'C23BD6', 'Moon': 'D9B8FF', 'Pale': 'F3E6FF', 'Glow': 'E05CFF', 'GlowB': 'B07BFF'})
+def aura_shade(m):
+    """Тени: восемь щупалец мрака T1…T8 (a, b, c, d снизу вверх) со светящейся кромкой и завитком, тёмный месяц M с горящим краем, шесть осколков ночи S1…S6."""
+    for i in range(8):
+        k = (1.15, 1.0, 1.25, .95, 1.1, .9, 1.2, 1.0)[i]; c = A(i * 2.6 - 9.1, 0, 0); T = [f'T{i + 1}{q}' for q in 'abcd']; L = 6.4 * k; curl = lambda s: A(.5 * S(2.2 * s) + (1.0 * (s - .62) ** 2 * 6 if s > .62 else 0), L * (s if s < .8 else .8 + (s - .8) * .55), -.2 * S(3 * s))
+        at = lambda s: c + curl(s) - A(0, .7, 0) * (1 - s)
+        for j, t in enumerate(T): bone(m, t, tuple(at(.25 * j)), T[j - 1] if j else 'Body')
+        ch = [(t, .25 * j) for j, t in enumerate(T)]; r = lambda s: k * .66 * (.75 + .25 * S(pi * min(1, s * 2.4))) * max(0, 1 - s) ** .72
+        m.pipe(lambda s: P(*at(s)), r, ['Black', 'Night', 'Violet', 'Rose'], ch, f'round{i}', n=15, sides=7, border=(.34, .62, .86), zig=.22 * k, mirror=False)
+        m.pipe(lambda s: P(*(at(.12 + .8 * s) + A(.8, .1, -.55) * r(.12 + .8 * s) * .92)), lambda s: .1 * k * S(pi * min(1, .08 + s * .92)) ** .5, ['Glow'], [(t, max(0, (.25 * j - .12) / .8)) for j, t in enumerate(T)], f'edge{i}', n=12, sides=4, mirror=False)
+        for q, s in enumerate((.4, .62)): o = at(s); b = T[min(3, int(s * 4))]; m.lock([P(*o), P(*(o + A(-.55, .35, .1) * k)), P(*(o + A(-.75, .95, .2) * k))], .2 * k, .14 * k, (0, 0, 1), ['Night', 'Violet'], b, 'thorn', n=3, sides=4, border=.5, mirror=False)
+    c = A(0, 12, 0); bone(m, 'M', tuple(c)); R = 2.7; arc = lambda s: radians(118 + 215 * s); at = lambda s, r=R, z=0: c + A(C(arc(s)) * r, S(arc(s)) * r, z); N = 16; G, H = [], []
+    for i in range(N + 1):
+        s = i / N; w = max(.0, S(pi * s)) ** .8 * .84 + .02; d = w * .6; o = R + .12; G.append([P(*at(s, o, 0)), P(*at(s, o - w * .7, d)), P(*at(s, o - 1.75 * w, 0)), P(*at(s, o - w * .7, -d))]); q = max(0, S(pi * s)) ** .7 * .13 + .01; H.append([P(*at(s, o + .02 + q * 1.4, 0)), P(*at(s, o + .02, q)), P(*at(s, o + .02 - q, 0)), P(*at(s, o + .02, -q))])
+    n0 = len(m.t); m.loft(G, ['Night'], [{'M': 1.0}] * (N + 1), 'gem', mirror=False)
+    for t in m.t[n0:]: q = t[1].mean(0) - P(*c); r_ = np.hypot(q[0], q[2]); t[0] = 'Violet' if r_ > R - .32 else 'Night'
+    m.loft(H, ['GlowB'], [{'M': 1.0}] * (N + 1), 'rim', mirror=False)
+    for i in range(6): b = f'S{i + 1}'; q = (i * 1.6 - 4, 16, 0); bone(m, b, q); bipyr(m, q, .5, .36, .2, ('Violet', 'Glow', 'Night', 'Rose'), b, sides=4)
+
 for name, colors, f in MODELS:
     pick = [a for a in sys.argv[1:] if a.startswith('aura_')]
     if pick and name not in pick: continue

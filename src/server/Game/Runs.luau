@@ -248,7 +248,7 @@ local function settle(player: Player, run: Run): Net.Result
 			local _, isNew = Pets.give(player, data, species, mutation, nil, tier)
 			table.insert(caught, { s = species, m = mutation, g = tier, new = isNew })
 			Quests.report(player, "wild", 1)
-			if PetData.pets[species].rarity >= 4 or tier then
+			if PetData.pets[species].rarity >= 4 or PetData.loud(tier) then
 				Push("Announce"):FireAll({ kind = "tame", name = player.DisplayName, s = species, m = mutation, g = tier })
 			end
 		end

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Сияния ступеней из настоящего кода игры: bash tools/preview/auras.sh rec 1…4 (11…14: отдельные кадры), затем draw <ступень> [ширина] [высота] [куски].
+# Сияния ступеней из настоящего кода игры: bash tools/preview/auras.sh rec 41…48 (кадры), 51…58 (стоя), 61…68 (бег), вторая цифра это ступень, затем draw <то же число> [ширина] [высота] [куски].
 # Черновая версия места должна быть свежей: bash tools/roblox/publish.sh draft
 set -euo pipefail
 cd "$(dirname "$0")/../.."; mkdir -p out/trailer; do=$1 n=$2

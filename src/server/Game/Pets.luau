@@ -100,7 +100,7 @@ end
 -- Четыре зверя uids становятся одним с окрасом номер order. Уровень остаётся лучший.
 local function fuse(player: Player, data: P.Data, species: string, order: number, uids: { string }): any
 	local x = 0
-	local tier: string? = nil -- лучшая ступень из четырёх остаётся
+	local tier: string? = nil -- лучшая ступень из четырёх зверей остаётся
 	for _, uid in uids do
 		local pet = data.Pets[uid]
 		x = math.max(x, pet.x)
@@ -156,7 +156,7 @@ local function hatch(player: Player, data: P.Data, slot: number): any
 	local uid, isNew = Pets.give(player, data, species, mutation, nil, tier)
 	Quests.report(player, "hatch", 1)
 	Pets.fillNests(player)
-	if PetData.pets[species].rarity >= 4 or mutation == "gold" or mutation == "rainbow" or tier then
+	if PetData.pets[species].rarity >= 4 or mutation == "gold" or mutation == "rainbow" or PetData.loud(tier) then
 		Push("Announce"):FireAll({ kind = "hatch", name = player.DisplayName, s = species, m = mutation, g = tier })
 	end
 	return { uid = uid, s = species, m = mutation, g = tier, egg = nest.egg, new = isNew }

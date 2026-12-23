@@ -618,6 +618,17 @@
 ],
 "id": 103738704931289
 },
+"aura_clover:normal": {
+"colors": [
+"4FD04A",
+"9BEB4E",
+"1FA044",
+"E2FFB0",
+"FFD43B",
+"FFF08A"
+],
+"id": 107879913559215
+},
 "dune_secretary:normal": {
 "colors": [
 "FFF3DC",
@@ -1063,6 +1074,24 @@
 ],
 "id": 104067748472255
 },
+"aura_whale:normal": {
+"colors": [
+"2B2A8C",
+"1A1A5E",
+"4A4FE0",
+"8FD8FF",
+"E8F4FF",
+"FF9A4D",
+"FFD9A0",
+"3FD6C0",
+"7BEB9A",
+"FF7BC8",
+"A24DD6",
+"FFF3B8",
+"7CE8FF"
+],
+"id": 79147567256520
+},
 "magma_therizino:normal": {
 "colors": [
 "674258",
@@ -1433,6 +1462,19 @@
 "E489F4"
 ],
 "id": 112960387421482
+},
+"aura_shade:normal": {
+"colors": [
+"1B1330",
+"2C1B52",
+"5B2FB0",
+"C23BD6",
+"D9B8FF",
+"F3E6FF",
+"E05CFF",
+"B07BFF"
+],
+"id": 98187291412028
 },
 "toxic_angler:normal": {
 "colors": [
@@ -2674,6 +2716,18 @@
 "F59AFB"
 ],
 "id": 82526294235334
+},
+"aura_ghosts:normal": {
+"colors": [
+"DDFFF6",
+"8CF7DD",
+"2FD0B6",
+"1B8F9C",
+"143A4A",
+"FFB3D9",
+"B8FFF0"
+],
+"id": 125446911828297
 },
 "aura_stars:normal": {
 "colors": [

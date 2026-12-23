@@ -3,9 +3,8 @@ local Party, Animator, Aura, Rig2 = mod("Party"), mod("Animator"), mod("Aura"), 
 local TEAM = { "snow_markhor", "night_panther", "sun_lion", "frost_mammoth", "storm_wolf", "spirit_stag" }
 local said = {}
 WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(0, 20, 60), Vector3.new(0, 5, 0))
-for _, tier in { "mythic", "apocalyptic", "celestial", "eternal" } do
-	for kind = 1, 3 do
-		Aura.PICK[tier] = kind
+for _, tier in PetData.TIER_ORDER do
+	do
 		local rigs = {}
 		for i, id in TEAM do rigs[i] = Party.petRig(id, "normal", 11, nil, tier) end
 		local parts, dust, beams = 0, 0, 0
@@ -15,7 +14,7 @@ for _, tier in { "mythic", "apocalyptic", "celestial", "eternal" } do
 			if m:IsA("BasePart") then parts += 1 end
 			for _, d in m:GetDescendants() do parts += if d:IsA("BasePart") then 1 else 0 dust += if d:IsA("ParticleEmitter") then 1 else 0 beams += if d:IsA("Beam") then 1 else 0 end
 		end
-		local sum, worst, n, flush, base = 0, 0, 0, 0, 0
+		local sum, worst, n, flush = 0, 0, 0, 0
 		for f = 1, 240 do
 			local z = -f * 1.6
 			WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(0, 20, 45 + z), Vector3.new(0, 5, z))
@@ -26,8 +25,7 @@ for _, tier in { "mythic", "apocalyptic", "celestial", "eternal" } do
 		end
 		for _, rig in rigs do rig:destroy() end
 		Aura.update(0)
-		local q = os.clock() for _ = 1, 0 do end
-		table.insert(said, `{tier} {kind}: в среднем {math.floor(sum / n * 1e5) / 100} мс, худший {math.floor(worst * 1e5) / 100}, сброс костей {math.floor(flush / n * 1e5) / 100}; деталей {parts}, частиц {dust}, лучей {beams}, осталось сияний {#Aura.list}`)
+		table.insert(said, `{tier}: в среднем {math.floor(sum / n * 1e5) / 100} мс, худший {math.floor(worst * 1e5) / 100}, сброс костей {math.floor(flush / n * 1e5) / 100}; деталей {parts}, частиц {dust}, лучей {beams}, осталось сияний {#Aura.list}`)
 	end
 end
 error("\n" .. table.concat(said, "\n"))
