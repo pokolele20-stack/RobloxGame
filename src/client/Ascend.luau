@@ -164,7 +164,7 @@ function Scene.apocalyptic(s, tier)
 			from = to
 		end
 	end
-	local yaw = A(0, -(e.act.hero or 0.42), 0)
+	local yaw = A(0, -e.yawTo, 0)
 	local rocks = {}
 	for i = 1, 8 do
 		local side = if i % 2 == 0 then 1 else -1
@@ -228,7 +228,7 @@ function Scene.celestial(s, tier)
 	wash(s, "3f6dff", 0.7, 0.4)
 	local w0 = math.max(e.size * 0.95, e.wide * 0.55) -- размах крыла: по телу, рога не в счёт
 	local back = e.long * 0.22
-	local yaw = A(0, -(e.act.hero or 0.42), 0)
+	local yaw = A(0, -e.yawTo, 0)
 	local stars, lines = {}, {}
 	for side = -1, 1, 2 do
 		for i = 1, #WING do
@@ -302,7 +302,7 @@ function Scene.eternal(s, tier)
 	local e = s.e
 	local h, R = e.tall, e.R
 	wash(s, "20203a", 0.85, 0.1)
-	local yaw = A(0, -(e.act.hero or 0.42), 0)
+	local yaw = A(0, -e.yawTo, 0)
 	local heart = V3(0, h * 0.5, 0)
 	local rays = {}
 	for i = 1, 7 do

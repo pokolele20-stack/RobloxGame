@@ -153,6 +153,7 @@ bash tools/preview/shoot.sh hatch:strip_<зверь>,wild     # без яйца
 bash tools/preview/shoot.sh hatch:strip_<зверь>,skip     # нажали «Пропустить»
 DRAW=1 WIDE=960 FROM=60 TO=90 STEP=2 COLS=4 bash tools/preview/strip.sh strip_<зверь>  # крупно, без облака
 bash tools/preview/shoot.sh hatch:<зверь>,phone          # телефон 844×390 с подписью
+bash tools/preview/shoot.sh tiers:apocalyptic,<зверь>    # со ступенью: под именем ряд умений, кадр сам поднимает зверя
 python3 tools/anim/film.py plant <зверь>                 # скольжение лап числом: до 9 % роста это перекат стопы
 python3 tools/anim/film.py act <зверь>                   # все движения подряд на этом скелете, видео
 bash tools/preview/shoot.sh order hatch:9                # ничего не сломано вокруг
