@@ -20,11 +20,12 @@ def sink(i, d, order, rows):
     print(f'{i:20}', ' '.join(f'{m} {a:6.1f}% {b:8}' for m, (a, b) in low.items()), flush=True)
 beast = (root / 'src/client/Beast.luau').read_text().replace('local Rig = require(script.Parent.Rig)', 'local Rig = {}').replace('--!strict', '')
 beast = beast[:beast.rindex('return Beast')]
+jump = (root / 'src/client/Jump.luau').read_text().replace('--!strict', ''); jump = 'do\n' + jump[:jump.rindex('return Jump')].replace('local Jump = {}', 'Jump = {}') + '\nend\n' # поза прыжка отдельным файлом
 procs = []
 for i in ids:
     d = json.loads((root / f'assets/models/{i}.json').read_text()); d['order'] = list(d['nodes'])
     keep = {k: d.get(k) for k in ('id', 'size', 'core', 'gait', 'feet', 'low', 'nodes', 'order') if d.get(k)}
-    code = (root / 'tools/anim/math.luau').read_text() + 'math.randomseed(7)\nlocal Beast\ndo\n' + beast.replace('local Beast = {}', 'Beast = {}') + '\nend\n' + f'local D, LINE = {lua(keep)}, {lua([list(x) for x in TIMELINE])}\n' + '''
+    code = (root / 'tools/anim/math.luau').read_text() + 'math.randomseed(7)\nlocal Beast, Jump\n' + jump + 'do\n' + beast.replace('local Beast = {}', 'Beast = {}').replace('local Jump = require(script.Parent.Jump)', '') + '\nend\n' + f'local D, LINE = {lua(keep)}, {lua([list(x) for x in TIMELINE])}\n' + '''
 local rig = makeRig(D, (D.core or D.size)[2])
 local x, yaw, y, vy, T, worst = 0, 0, 0, 0, 0, 0
 for _, part in LINE do

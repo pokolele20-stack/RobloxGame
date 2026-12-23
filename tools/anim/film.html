@@ -13,6 +13,7 @@ window.load=async(id,scene,W,H)=>{
  const sk=new T.Skeleton(bones,inv),C=Object.values(d.colors).map(c=>c.replace('#','')),keys=Object.keys(d.colors),eyes=[];
  for(const [n,m] of Object.entries(g.meshes)){const N=m.p.length/3,G=new T.BufferGeometry(),c=new Float32Array(N*3);const col=new T.Color();
   for(let i=0;i<N;i++){col.setRGB(...ramp(C[m.c[i]],m.s[i]),T.SRGBColorSpace);col.toArray(c,i*3)}
+  G.setIndex(Array.from({length:N},(_,i)=>i+[0,1,-1][i%3])); // обход в выгрузке обратный, иначе свет падает с изнанки
   G.setAttribute('position',new T.Float32BufferAttribute(m.p,3));G.setAttribute('normal',new T.Float32BufferAttribute(m.n,3));G.setAttribute('color',new T.BufferAttribute(c,3));G.setAttribute('skinIndex',new T.Uint16BufferAttribute(m.b,4));G.setAttribute('skinWeight',new T.Float32BufferAttribute(m.w,4));
   const glow=n!='Skin',o=new T.SkinnedMesh(G,glow?new T.MeshBasicMaterial({color:'#'+C[keys.indexOf(n)],side:T.DoubleSide}):new T.MeshStandardMaterial({vertexColors:true,roughness:.8,side:T.DoubleSide}));o.frustumCulled=false;o.castShadow=!glow;o.receiveShadow=!glow;o.bind(sk,new T.Matrix4());o.bindMode='detached';if(n=='GlowEye')eyes.push(o);s.add(o)}
  const cam=new T.PerspectiveCamera(32,W/H,.1,900),map=names.map(n=>d.names.indexOf(n));const reach=Math.max(d.size[1]*1.15,d.size[2]*.95,d.size[0]*.8);let run=0;
