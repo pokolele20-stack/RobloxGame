@@ -9,11 +9,13 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared.Balance)
 local Products = require(Shared.Products)
 local LF = ServerScriptService:WaitForChild("LihFolk")
+local PlayerData = require(LF.PlayerData)
 local Receipts = require(LF.Receipts)
 local Currency = require(LF.Currency)
 local Inventory = require(LF.Inventory)
 local Shop = require(LF.Shop)
 local P = require(script.Parent.Profile)
+local Push = require(script.Parent.Push)
 local Pets = require(script.Parent.Pets)
 local Runs = require(script.Parent.Runs)
 local Events = require(script.Parent.Events)
@@ -27,41 +29,49 @@ local Store = {
 	owns = function(player: Player, pass: number): boolean
 		return MarketplaceService:UserOwnsGamePassAsync(player.UserId, pass)
 	end,
-	waits = { 2, 8, 50, 60, 120, 600 },
+	waits = { 0, 1, 2, 5, 10, 30, 60, 120, 600 },
 }
 local denied: { [Player]: { [string]: boolean } } = {}
-local checked: { [Player]: { [string]: number } } = {} -- когда начата проверка; куплено и подтверждено, значит больше не спрашиваем
+local checked: { [Player]: { [string]: number } } = {} -- когда начата последняя проверка
+local SURE = 7 -- столько ответов «нет» (почти две минуты) уже не задержка Roblox
 
--- Shop верит сигналу о покупке пропуска на слово. Переспрашиваем Roblox: пока ответа нет, пропуск действует,
--- три ответа «нет» его снимают, поздний «да» возвращает. Ошибка сети ответом не считается.
--- Третий вопрос через минуту: сразу после настоящей покупки Roblox иногда отвечает прежним «нет».
-function Store.verify(player: Player, key: string)
+-- Shop верит сигналу о покупке пропуска на слово, а сигнал умеет послать и сам игрок. Поэтому пропуск действует с первого «да» от Roblox:
+-- после настоящей покупки оно приходит сразу. Ошибка сети ответом не считается.
+-- Заявка лежит в сохранении: кто объявил покупку и вышел, того переспросят при входе (again), а тогда Roblox уже не отстаёт.
+function Store.verify(player: Player, key: string, again: boolean?)
 	local mine, off = checked[player] or {}, denied[player] or {}
 	checked[player], denied[player] = mine, off
 	if mine[key] and (not off[key] or os.clock() - mine[key] < 15) then
 		return
 	end
-	mine[key] = os.clock()
+	local mark = os.clock()
+	mine[key], off[key] = mark, true
+	local _, profile = P.get(player)
+	local claims = if profile then profile.Data.Watch.Claimed else {}
+	claims[key] = true
 	local no = 0
-	for _, pause in Store.waits do
+	for i, pause in Store.waits do
 		task.wait(pause)
-		if checked[player] ~= mine then
-			return -- вышел
+		if checked[player] ~= mine or mine[key] ~= mark then
+			return -- вышел или спросил заново
 		end
+		player:SetAttribute(`Pass_{key}`, false) -- Shop уже успел поставить true
 		local ok, yes = pcall(Store.owns, player, Products.passes[key].id)
-		if ok and yes then
-			if off[key] then
-				off[key] = false
-				player:SetAttribute(`Pass_{key}`, true)
-				P.changed(player)
-			end
+		if checked[player] ~= mine or mine[key] ~= mark then
 			return
 		end
-		no += if ok then 1 else 0
-		if ok and no == 3 then
-			off[key] = true
-			player:SetAttribute(`Pass_{key}`, false)
+		if ok and yes then
+			off[key], claims[key] = false, nil
+			player:SetAttribute(`Pass_{key}`, true)
 			P.changed(player)
+			return
+		end
+		if i == 1 and not again then
+			Push("Announce"):Fire(player, { kind = "pass" })
+		end
+		no += if ok then 1 else 0
+		if ok and no == (if again then 1 else SURE) then
+			claims[key] = nil
 			Watch.report(player, "pass", key)
 		end
 	end
@@ -77,6 +87,13 @@ function Store.Init()
 		for key, pass in Products.passes do
 			if bought and pass.id == id then
 				Store.verify(player, key)
+			end
+		end
+	end)
+	PlayerData.Loaded:Connect(function(player: Player, profile: any)
+		for key in table.clone(profile.Data.Watch.Claimed) do
+			if Products.passes[key] then
+				task.spawn(Store.verify, player, key, true)
 			end
 		end
 	end)

@@ -112,6 +112,8 @@ Net.On("Announce", function(info: any)
 		news(L.t("hatched_by", info.name, name))
 	elseif info.kind == "track" then
 		news(L.t("track_by", info.name))
+	elseif info.kind == "pass" then
+		Hud.toast(L.t("pass_wait"))
 	end
 end)
 -- «Путь каюра» и альбом: награда приходит сразу. late: деньги за спасение дошли после заезда, вместо него зелье.

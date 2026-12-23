@@ -1,4 +1,5 @@
--- Клиент и сервер вместе: настоящий RunView пишет ленту, настоящие обработчики Runs её проигрывают. Заезды на сервере и на экране должны совпасть до последнего бита.
+-- Клиент и сервер вместе: настоящий RunView пишет ленту, настоящие обработчики Runs её проигрывают. Заезды на сервере и на экране должны совпасть до последнего бита,
+-- монеты на табло с начисленными, а сцены клиента не короче тех, что ждёт сервер.
 -- RBX_VERSION=$(cat out/draft) bash tools/roblox/run_luau.sh tools/test/ride.luau
 local RS, SSS, WS = game:GetService("ReplicatedStorage"), game:GetService("ServerScriptService"), game:GetService("Workspace")
 local Net, Sim, Track = require(RS.LihFolk.Net), require(RS.Shared.Sim), require(RS.Shared.Track)
@@ -85,23 +86,34 @@ Controls.read = function()
 	return { steer = math.clamp((want - s.x) / 4 + (rand() - 0.5) * 0.2, -1, 1), jump = rand() < 0.01, nitro = s.energy > 0.8 and rand() < 0.1 }
 end
 
+local SCENES = Runs.SCENES or { out = 2.35, catch = 2.1, border = 0.8 }
+local L, board = mod("L10n"), nil
+for _, label in gui:GetDescendants() do if label:IsA("TextLabel") and label.Size == UDim2.fromOffset(240, 42) and label.Position == UDim2.new(1, -66, 0, 0) then board = label end end
 local clock = os.clock()
 for i, o in { { 30, 60, 0 }, { 60, 60, 3e3 }, { 144, 40, 3e4 }, { 24, 90, 1e6 }, { 75, 90, 1e9 }, { 240, 40, 1e8 }, { 60, 120, 1e12 }, { 30, 120, 1e14 } } do
 	local fps, secs = o[1], o[2]
 	data.Speed = o[3]
+	if i > 2 then data.Sleds.sled_comet = true end -- с санями, от которых монет больше
 	if i > 1 then for _, id in { "steer", "jump", "roller", "swing", "pulse", "drop", "mud", "bounce", "ramp", "egg", "power", "wild" } do data.Settings["l_" .. id] = true end end -- в первом заезде идут уроки
 	State.set(P.view(me, data))
 	table.clear(sims) table.clear(signals)
 	sent.bytes, sent.parts, sent.last = 0, 0, nil
 	now += 60
-	local start = call("Run.Start").data
+	local start, from = call("Run.Start").data, now
 	RunView.begin(false, start.seed, start.stats, start.done)
 	mine = sims[2]
 	local rode, caught, saves, frames = 0, 0, 0, 0
+	-- Пойман посреди выхода нового хранителя: замедление оборвалось, и лента отстала меньше.
+	local zone, entered, cuts = 1, -math.huge, 0
+	local function border()
+		if mine.zone ~= zone then zone, entered = mine.zone, now end
+		if mine.caught and now - entered < 1.6 then entered, cuts = -math.huge, cuts + 1 end
+	end
 	while rode < secs do
 		local real = (0.7 + rand() * 0.6) / fps
 		now += real
 		RunView.update(real)
+		border()
 		Rig.flush()
 		rode += real
 		frames += 1
@@ -118,14 +130,31 @@ for i, o in { { 30, 60, 0 }, { 60, 60, 3e3 }, { 144, 40, 3e4 }, { 24, 90, 1e6 },
 	-- Время вышло: сразу после очередного куска, пока обе стороны в одном месте, хранитель ставится вплотную.
 	local parts = sent.parts
 	while not mine.caught do
-		now += 0.017 RunView.update(0.017)
+		now += 0.017 RunView.update(0.017) border()
 		if sent.parts > parts and not mine.caught then parts = math.huge for _, s in sims do s.lead, s.ghost, s.slow, s.v = 0.1, 0, 3, 20 end end
 	end
+	local shown, lag = board.Text, now - from - mine.t
 	RunView.giveUp()
 	local bad = differ(mine, sims[1], "заезд")
 	local r = sent.last
 	check(`{fps} к/с, скорость {o[3]}: на экране и на сервере одно и то же`, not bad and r and r.ok and r.data.distance == math.floor(mine.d) and #signals == 0, bad or (if r and r.ok then `{r.data.distance} studs, мир {mine.zone}, яиц {#mine.eggs}, звери {#mine.got}, спасений {mine.revives}, кадров {frames}, {sent.bytes // rode} байт/с, монет {r.data.coins}` else tostring(r and r.code)) .. " " .. table.concat(signals, "; "))
+	check("на табло столько же монет, сколько начислено", r and r.ok and shown == L.num(r.data.coins), `{shown} и {r and r.ok and L.num(r.data.coins)}`)
+	local least = SCENES.out + (mine.zone - 1 - cuts) * SCENES.border + mine.revives * SCENES.catch
+	check("сцены не короче, чем ждёт сервер", lag > least - 0.01, string.format("лента отстала на %.2f с, сервер ждёт не меньше %.2f", lag, least))
 	RunView.stop()
 end
+-- Сцена поимки идёт по настоящим часам: от поимки до окна спасения.
+task.wait(2.5) table.clear(sims)
+now += 60
+local asked: number? = nil
+Hud.askRevive = function() asked = os.clock() return true end
+local start = call("Run.Start").data
+RunView.begin(false, start.seed, start.stats, start.done)
+mine = sims[2]
+while not mine.caught do now += 0.017 RunView.update(0.017) if mine.t > 3 then for _, s in sims do s.lead, s.ghost, s.slow, s.v = 0.1, 0, 3, 20 end end end
+local at = os.clock()
+while not asked and os.clock() - at < 5 do task.wait() end
+check("поимка не короче, чем ждёт сервер", asked and asked - at >= SCENES.catch - 0.02, asked and asked - at)
+RunView.stop()
 table.insert(log, 1, (if fails == 0 then "ВСЁ ПРОШЛО" else "ОШИБОК: " .. fails) .. string.format(", %.0f с", os.clock() - clock))
 return table.concat(log, "\n")

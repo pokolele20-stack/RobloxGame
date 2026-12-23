@@ -205,7 +205,7 @@ end
 function Party.update(self: any, dt: number, d: number, x: number, y: number, v: number, vx: number, mood: Animator.Mood, s: Sim.State?, flight: boolean?)
 	local k = 1 - math.exp(-dt * 10)
 	self.tilt += (vx / 60 - self.tilt) * k
-	local air = y > 0.4
+	local air = y > 0.4 or y < 0 -- под снегом чужие сани прячет CampView
 	local at = Path.frame(d, x, y + 0.1)
 	self.frame = at * CFrame.Angles(self.pitch + if air then 0.1 else 0, -self.tilt * 0.35, -self.tilt * 0.3)
 	if self.loot then
@@ -232,6 +232,9 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		if self.down > Leap.LAND then
 			self.down, tau = nil, nil
 		end
+	end
+	if y < 0 then
+		table.clear(self.past) -- прячутся все разом, а не волной
 	end
 	table.insert(self.past, 1, { dt = dt, y = if flight then 0 else y, tau = tau })
 	self.past[40] = nil

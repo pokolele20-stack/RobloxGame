@@ -58,14 +58,16 @@ local RULES: { [string]: Rule } = {
 	rate = { kind = "run", weight = 5, cap = 10, fade = 0.5 },
 	gift = { kind = "run", weight = 1, cap = 2, fade = 0.5 },
 	drift = { kind = "run", weight = 1, cap = 2, fade = 0.5 }, -- разный процессор считает синусы чуть по-разному
+	late = { kind = "notice", weight = 1, cap = 1, fade = 1 }, -- отдельный вид с потолком в одно очко: виден в журнале, но ничего не решает
 	-- Экономика.
 	pass = { kind = "economy", weight = 5, cap = 10, fade = 0.1 }, -- пропуск объявлен купленным, а Roblox покупки не видит
 	refused = { kind = "economy", weight = 0.1, cap = 4, fade = 2 }, -- просит то, чего кнопки не предлагают
 	-- Персонаж: возвращаем в лагерь, это только пометка.
 	place = { kind = "movement", weight = 1, cap = 6, fade = 1 },
 }
-local FULL = 15 -- столько очков вместе...
-local PART = 5 -- ...и хотя бы столько в двух видах
+-- Меньше ровных 15 и 5: между сигналами проходит время, очки успевают чуть уйти, и три сигнала по 5 до пятнадцати не дотягивали.
+local FULL = 13.5 -- столько очков вместе...
+local PART = 4.5 -- ...и хотя бы столько в двух видах
 local ODD, ODD_NAMES = 20, 8 -- невозможных типов за минуту и в скольких разных запросах. Ошибка нашего клиента сидит в одном-двух
 local QUIET = 30 -- строка в журнал о том же правиле не чаще
 local BANS = { 86400, 7 * 86400, -1 } -- второй раз сутки, третий неделя, дальше навсегда
@@ -209,7 +211,12 @@ local function onViolation(player: Player, name: string, code: string, detail: s
 	if name == "Codes.Redeem" then
 		return -- длинный текст в поле кода может вставить кто угодно
 	elseif code == "TooFast" then
-		return Watch.report(player, "spam", name)
+		-- Сам отказ дешёвый, а счёт очков нет: на поток в тысячи запросов хватит десяти раз в секунду.
+		local mark = rowOf(player).marks.spam
+		if not mark or Watch.now() - mark.at >= 0.1 then
+			Watch.report(player, "spam", name)
+		end
+		return
 	elseif table.find(Watch.TRAPS, name) then
 		return Watch.report(player, "trap", name)
 	end
@@ -280,6 +287,10 @@ function Watch.loaded(player: Player, profile: any)
 		Watch.log(`[Watch] {player.UserId} сохранение исправлено: {table.concat(fixed, ", ")}`)
 		PlayerData.MarkDirty(profile)
 	end
+	-- Кто прошёл урок до появления метки gift, подарок уже получил. Делается до первого запроса, пока l_mush не снять.
+	if profile.Data.Game.Settings.l_mush then
+		profile.Data.Game.Settings.gift = true
+	end
 	-- До 23.12.2026 расстояние присылал клиент. Старый рекорд один раз срезается до того, что возможно с этими санями;
 	-- перерождение обнуляет «Скорость», поэтому после него предел берётся для самой большой.
 	local mark, data = profile.Data.Watch, profile.Data.Game
@@ -293,7 +304,7 @@ end
 -- Зовётся сразу после PlayerData.Configure: проверка сохранения должна подключиться раньше всех, а общий лимит обернуть все запросы.
 function Watch.Init()
 	PlayerData.RegisterSlice("Watch", function()
-		return { Strikes = 0, Fair = false }
+		return { Strikes = 0, Fair = false, Claimed = {} } -- Claimed: пропуска, о покупке которых пришёл сигнал, а подтверждения ещё нет (Store)
 	end)
 	PlayerData.Loaded:Connect(Watch.loaded)
 	Net.Violation:Connect(onViolation)

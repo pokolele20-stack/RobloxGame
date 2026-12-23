@@ -17,6 +17,21 @@ local items = Config.Inventory.items
 -- Ничего не ждёт и не падает на любых значениях. Возвращает названия исправленного.
 function Save.check(all: { [string]: any }): { string }
 	local fixed: { string } = {}
+	-- Раздел, испорченный целиком, начинается заново: на нём споткнулась бы и загрузка остальных.
+	for name, default in { Game = P.default(), Currency = {}, Inventory = {}, Purchases = {}, Daily = {}, Watch = {}, Codes = {} } :: { [string]: any } do
+		if type(all[name]) ~= "table" then
+			all[name] = default
+			table.insert(fixed, name)
+		end
+	end
+	for name, parts in { Currency = { "Balances", "Earned" }, Inventory = { "Stacks" }, Watch = { "Claimed" }, Codes = { "Redeemed" } } :: { [string]: { string } } do
+		for _, part in parts do
+			if type(all[name][part]) ~= "table" then
+				all[name][part] = {}
+				table.insert(fixed, part)
+			end
+		end
+	end
 	local data = all.Game
 	local soon = math.floor(os.time() / Balance.WINDOW) * 10 + 20 -- окна трассы дальше этого ещё не было
 
@@ -166,6 +181,7 @@ function Save.check(all: { [string]: any }): { string }
 	end
 	number(all.Daily, "LastDay", -1, 1e6, true)
 	number(all.Daily, "Streak", 0, 1e6, true)
+	number(all.Watch, "Strikes", 0, 100, true)
 	return fixed
 end
 
