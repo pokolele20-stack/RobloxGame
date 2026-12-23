@@ -62,6 +62,10 @@ local function pop(u: number): number
 	return 1 + 2.4 * u * u * u + 1.4 * u * u
 end
 
+local function laneX(lane: number): number
+	return (lane - 2) * LANE
+end
+
 local Scene = {}
 Scene.__index = Scene
 
@@ -480,7 +484,13 @@ function Scene.hit(e: any, event: any)
 		stow(e, held)
 	end
 	local at = STAGE * CF(e.x, 2, -1.6)
-	chips(e, at.Position, color, 16)
+	if item.beam then
+		for i = 0, 2 do
+			chips(e, (STAGE * CF(laneX(item.lane) + i * LANE / 2, TALL, -1.6)).Position, if i == 1 then WHITE else color, 8)
+		end
+	else
+		chips(e, at.Position, color, 16)
+	end
 	Fx.burst(at, 18, { color = color, size = 2.6, life = 0.55, speed = 22, smoke = true })
 	Sound.play("crash", 1.2, 0.8)
 	Fx.shake(0.55)
@@ -604,10 +614,6 @@ end
 ---------------------------------------------------------------------------
 -- Что едет навстречу
 ---------------------------------------------------------------------------
-local function laneX(lane: number): number
-	return (lane - 2) * LANE
-end
-
 local function borrow(e: any, kind: string): any
 	local o = table.remove(e.free[kind])
 	if o then

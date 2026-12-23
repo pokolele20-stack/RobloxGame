@@ -469,7 +469,7 @@ function builders.upgrades(b: Frame, data: any)
 			Ui.text(f, stat.what, UDim2.fromOffset(118, 38), UDim2.new(1, -130, 0, 24), Ui.fitpx(stat.what, 286, 18, true), { align = LEFT, color = Ui.DIM })
 		end
 		if first and first.id == stat.id and stat.can then
-			Ui.tag(f, L.t("first"), UDim2.fromOffset(-6, if phone then 140 else 94), if phone then 21 else 16, C.yellow, nil, -4)
+			Ui.tag(f, L.t("first"), UDim2.fromOffset(-6, if phone then 98 else 94), if phone then 21 else 16, C.yellow, nil, -4)
 		end
 		if phone then
 			Ui.change(f, stat.now, stat.next, 14, 132, 224, 30)

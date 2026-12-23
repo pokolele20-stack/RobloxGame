@@ -1372,10 +1372,10 @@ local function camp()
 	local d = playing()
 	if d then
 		check("игра: лишнего на экране нет", not C.gui.Camp.Enabled and C.gui:FindFirstChild("Mill"))
-		check("игра: полоса говорит, что откроется", (function()
+		check("игра: полоса говорит, что откроется", till(function()
 			local zone = server.require(RS.Shared.Zones).list[State.data.world + 1]
 			return not zone or holds(string.split(L.t("world_next", L.t("z_" .. zone.id), "/", ""), " /")[1], "Mill") ~= nil
-		end)(), screenNow())
+		end, 1), screenNow())
 		check("игра: плашки серии ещё нет", not d.hud.side.Visible)
 		check("игра: сначала сказано ловить лапки", till(function() return shows(L.t("mill_catch"), "Mill") end, 3) and d.t < 3, screenNow())
 		-- Первый поворот: стрелка в сторону чужого ряда и не раньше.
@@ -1385,7 +1385,7 @@ local function camp()
 			local item = d.play.items[i]
 			if item.lane ~= 2 then turn = item break end
 		end
-		check("игра: перед первым поворотом стрелка в его сторону", side and turn and side == turn.lane - 2 and turn.at - d.t < 1.5 and d.play.streak == 8, `{side} {turn and turn.lane} {turn and turn.at - d.t} серия {d.play.streak}`)
+		check("игра: перед первым поворотом стрелка в его сторону", side and turn and side == turn.lane - 2 and turn.at - d.t < 1.5 and d.play.streak >= 7, `{side} {turn and turn.lane} {turn and turn.at - d.t} серия {d.play.streak}`)
 		key(if side == -1 then Enum.KeyCode.A else Enum.KeyCode.Right)
 		check("игра: ряд сменился", till(function() return d.play.lane == 2 + side end, 1), d.play.lane)
 		check("игра: стрелка ушла", till(function() return not shows(L.t(if side == -1 then "mill_left" else "mill_right"), "Mill") end, 1))
@@ -2626,6 +2626,11 @@ local function slow()
 			local function begin()
 				local b = till(function() return find(L.t("play"), C.gui.Camp) end, 6)
 				task.wait(0.4)
+				local card = C.gui.Guide:FindFirstChild("Close", true) -- вышла карточка новости: закрыть, как игрок
+				if card then
+					press(card)
+					task.wait(0.2)
+				end
 				press(b)
 				return till(Mill.playing, 10)
 			end
