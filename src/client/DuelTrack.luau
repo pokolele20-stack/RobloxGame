@@ -335,10 +335,11 @@ function DT.guards(on: boolean)
 	end
 end
 
-local function moving(lane: Lane, d: number, t: number, dt: number)
-	local here = math.floor(d / CHUNK)
+-- eye: где камера в координатах этой дорожки. Строится то, что видно ей: отстал соперник или пойман, его мир рядом со мной не кончается.
+local function moving(lane: Lane, d: number, t: number, dt: number, eye: number)
+	local here = math.floor(eye / CHUNK)
 	for index, chunk in lane.chunks do
-		if index < here - 1 and d > 60 or index > here + AHEAD[lane.side] then
+		if index < here - 1 and eye > 60 or index > here + AHEAD[lane.side] then
 			remove(lane, chunk)
 			break
 		end
@@ -357,7 +358,7 @@ local function moving(lane: Lane, d: number, t: number, dt: number)
 	end
 	DT.on(lane.side)
 	for _, chunk in lane.chunks do
-		if chunk.index * CHUNK < d + 620 then
+		if chunk.index * CHUNK < eye + 620 then
 			for _, view in chunk.items do
 				Alive.item(view, d, t, dt)
 				local past = math.clamp((d - 7 - view.item.d) / 12, 0, 1)
@@ -379,11 +380,13 @@ local function moving(lane: Lane, d: number, t: number, dt: number)
 end
 
 -- a и b: где по дорожке едут сани и сколько идёт гонка у каждого. Своя дорожка достраивается первой.
-function DT.update(dt: number, a: { d: number, t: number }, b: { d: number, t: number }?)
-	Alive.road(DT.BASE + a.d, dt)
-	moving(lanes[1], a.d, a.t, dt)
+-- eye: за какими санями камера, в координатах моей дорожки.
+function DT.update(dt: number, a: { d: number, t: number }, b: { d: number, t: number }?, eye: number?)
+	local at = eye or a.d
+	Alive.road(DT.BASE + at, dt)
+	moving(lanes[1], a.d, a.t, dt, at)
 	if b and lanes[2] then
-		moving(lanes[2], b.d, b.t, dt)
+		moving(lanes[2], b.d, b.t, dt, at - lanes[2].fore)
 	end
 end
 

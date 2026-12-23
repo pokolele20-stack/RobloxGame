@@ -26,7 +26,7 @@ local clock = 0
 local done: { [string]: boolean } = {}
 local draw = false
 local HERE = 60 -- место на дороге
-local TOP, SECOND = Vector3.new(0, 6, 0), Vector3.new(-8.6, 4.2, 0)
+local TOP, SECOND = Vector3.new(0, 6, 0), Vector3.new(8.6, 4.2, 0) -- ступень «2» слева от зрителя
 
 local GOLD, PALE = Color3.fromHex("FFB81F"), Color3.fromHex("FFE27A")
 -- Золотой кубок из цилиндров и шаров, высота 3.
@@ -84,19 +84,20 @@ function DE.start(sides: { { who: Model?, team: { Party.Member } } }, world: num
 	for i, side in sides do
 		local win = winner == i or winner == 0
 		-- Победитель идёт на верх, второй на ступень рядом. При ничьей оба на верху, плечом к плечу.
-		local spot = if draw then TOP + Vector3.new(if i == 1 then 1.7 else -1.7, 0, 0) elseif win then TOP else SECOND
-		local start = CFrame.new(if i == 1 then 5.5 else -5.5, 0, -11)
+		local spot = if draw then TOP + Vector3.new(if i == 1 then -1.7 else 1.7, 0, 0) elseif win then TOP else SECOND
+		-- Победитель и его звери справа от зрителя, второй слева: там же ляжет лист итога, и пляску он не закроет.
+		local flank = if draw then (if i == 1 then -1 else 1) elseif win then -1 else 1
+		local start = CFrame.new(flank * 5, 0, -10)
 		table.insert(stars, { rider = DuelRider.new(side.who), from = mid * start, to = mid * CFrame.new(spot), win = win, at = if win then 0.45 else 0.75 })
 		-- Звери встают дугой со своей стороны, крупные дальше.
-		local flank = if draw then (if i == 1 then 1 else -1) elseif win then 1 else -1
-		local along = 15
+		local along = 13.5
 		for k = 1, math.min(3, #side.team) do
 			local pet = side.team[k]
-			local reach = Party.reach(pet, 7.2, 0.7)
-			local rig = Party.petRig(pet.s, pet.m, math.min(reach, 11.5), 17, pet.g)
+			local reach = Party.reach(pet, 5.6, 0.7)
+			local rig = Party.petRig(pet.s, pet.m, math.min(reach, 8.6), 13, pet.g)
 			local half = math.max(rig.size.X, (rig.full or rig.size).X * 0.75) / 2
 			along += half
-			local at = mid * CFrame.new(flank * along, -0.1, -2 - (k - 1) * 5)
+			local at = mid * CFrame.new(flank * along, -0.1, 2 - (k - 1) * 3.5)
 			along += half + 1.5
 			-- Морды к зрителю и чуть к середине.
 			table.insert(beasts, { rig = rig, at = at * CFrame.Angles(0, flank * 0.42, 0), win = win, seed = k * 1.7 + i })
@@ -168,7 +169,7 @@ function DE.update(dt: number)
 				else
 					-- Хлопает и поглядывает на победителя.
 					local clap = math.sin(clock * 9)
-					neck = if (clock * 0.32) % 1 < 0.6 then -0.75 else -0.1
+					neck = if (clock * 0.32) % 1 < 0.6 then 0.75 else 0.1
 					DuelRider.stand(r, dt, at, { hip = sink.hip + 0.04, knee = sink.knee + 0.08, arm = 1.15 + 0.06 * clap, fold = 1.0, splay = -0.28 + 0.2 * clap, neck = 0.12, turn = neck, lean = 0.05 })
 				end
 			end
@@ -194,18 +195,18 @@ function DE.update(dt: number)
 		else
 			-- Вторые живые: смотрят на победителя, роют снег, встряхиваются.
 			anim.act = function(o: any)
-				o.look += 0.5 * ease((clock - 1) / 0.6) * (if (clock * 0.21 + b.seed) % 1 < 0.7 then -1 else 0.2)
+				o.look += 0.5 * ease((clock - 1) / 0.6) * (if (clock * 0.21 + b.seed) % 1 < 0.7 then 1 else -0.2)
 			end
 		end
 		Animator.step(b.rig, dt, b.at, mood, 0)
 	end
-	-- Камера спереди: облетает понемногу. Лист итога справа, поэтому пьедестал левее середины.
+	-- Камера спереди: подъезжает и понемногу облетает. Лист итога слева, поэтому пьедестал правее середины.
 	local view = Env.view()
-	local a = 0.3 - 0.34 * ease(clock / 7) + 0.05 * math.sin(clock * 0.35)
-	local back = 34 + 26 * (1 - ease(clock / 1.6)) * 0.5
-	local shift = 9.5 * ease((clock - 1.7) / 1.1) * math.clamp(view.X / view.Y / 1.7, 0.8, 1.25)
-	local eye = mid * CFrame.Angles(0, a, 0) * Vector3.new(0, 11, -back - shift * 0.8)
-	local at = CFrame.lookAt(eye, (mid * CFrame.new(0, 7.4, 0)).Position)
+	local a = -0.3 + 0.34 * ease(clock / 7) + 0.05 * math.sin(clock * 0.35)
+	local back = 27 + 10 * (1 - ease(clock / 1.7)) + 5 * ease((clock - 1.7) / 1.1)
+	local shift = -10.5 * ease((clock - 1.7) / 1.1) * math.clamp(view.X / view.Y / 1.7, 0.8, 1.25)
+	local eye = mid * CFrame.Angles(0, a, 0) * Vector3.new(0, 7.5, -back)
+	local at = CFrame.lookAt(eye, (mid * CFrame.new(0, 7.8, 0)).Position)
 	local cam = Env.camera()
 	cam.CameraType, cam.FieldOfView = Enum.CameraType.Scriptable, 58
 	cam.CFrame = at * CFrame.new(shift, 0, 0) * Fx.shakeOffset(dt)

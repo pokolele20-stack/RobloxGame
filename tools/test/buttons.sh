@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Каждая кнопка игры на живой логике (buttons.luau), две половины сразу, около трёх минут. RBX_VERSION=<номер> для черновика.
+# Каждая кнопка игры на живой логике (buttons.luau), три части сразу, около трёх минут. RBX_VERSION=<номер> для черновика.
 cd "$(dirname "$0")/../.."
-for half in 1 2; do
+for half in 1 2 3; do
   sed "s/^local HALF = 1$/local HALF = $half/" tools/test/buttons.luau > "out/buttons$half.luau"
   bash tools/roblox/run_luau.sh "out/buttons$half.luau" > "out/buttons$half.log" 2>&1 &
 done
@@ -9,7 +9,7 @@ wait
 python3 -I - <<'PY'
 import re
 bad, seen, count = 0, {}, 0
-for half in '12':
+for half in '123':
     text = open(f'out/buttons{half}.log', encoding='utf-8').read().replace('\\\\n', '\n').replace('\\n', '\n')
     done = re.search(r'^ошибок (\d+)', text, re.M)
     print(re.sub(r'^кнопка .*\n', '', text, flags=re.M))

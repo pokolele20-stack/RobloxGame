@@ -89,6 +89,7 @@ local plate: BasePart? = nil
 local lines: Folder? = nil
 local LEAD, STOP = Rules.LEAD_IN, 2.05 -- выезд к линии длится STOP секунд
 local BEHIND = 95 -- откуда выезжают
+local TURN = 3.55 -- когда камера уходит за сани
 local GUARD = 2.35 -- когда в кадр прыгают хранители
 
 local function root(): BasePart?
@@ -451,6 +452,11 @@ local function draw(s: Side, dt: number, state: Sim.State, d: number, x: number,
 			s.guard.side = if s.i == 1 then -1 else 1 -- бежит по внешней обочине, между дорожками он закрыл бы соперника
 			local d0, v0 = state.d, state.v
 			state.d, state.v = d, v
+			if clock < 0 then
+				-- Приземляется сразу за санями, а когда камера зашла за них и его не видит, отходит с её места.
+				local back = clock + LEAD > TURN + 0.5
+				state.lead, state.v = if back then 100 else 62, if back then 60 else 0
+			end
 			if s.i == 1 or state.lead < 110 or clock < 0.5 then
 				s.guard.chase(dt, state, false, nil) -- на старте встаёт за камерой: ближе он закрыл бы дорогу
 			end
@@ -480,7 +486,6 @@ local function put(cam: Camera, dt: number, d: number, pos: Spot, look: Spot, wa
 	cam.CFrame = CFrame.lookAt(Path.frame(base + p.d, p.x, p.y).Position, Path.frame(base + l.d, l.x, l.y).Position) * CFrame.Angles(0, 0, roll) * Fx.shakeOffset(dt)
 end
 
-local TURN = 3.55 -- когда камера уходит за сани
 -- s: за кем смотрим, state и d: его сани, delta: на сколько второй впереди.
 local function camera(dt: number, s: Side, state: Sim.State, d: number, x: number, y: number, v: number, vx: number, delta: number)
 	local cam = Env.camera()
@@ -491,9 +496,9 @@ local function camera(dt: number, s: Side, state: Sim.State, d: number, x: numbe
 	local danger = if s.gone >= 0 then 0 else math.clamp((58 - s.guard.lead) / 50, 0, 1)
 	-- Рядом едут вровень: камера отходит и сдвигается к соседу, чтобы были видны обе упряжки.
 	local pair = math.clamp(1 - math.max(0, delta - 60, -delta - 5) / 90, 0, 1) * (if s.i == 1 and him.gone < 0 then 1 else 0.6)
-	local pos: Spot = { d = -31 - away - danger * 22 - pair * 13 / wide, x = x * (0.62 + danger * 0.3) + other * pair * 11, y = 25 + tall + danger * 5 + pair * 6 + y * 0.35 }
+	local pos: Spot = { d = -31 - away - danger * 22 - pair * 13 / wide, x = x * (0.62 + danger * 0.3) + other * pair * 15, y = 25 + tall + danger * 5 + pair * 6 + y * 0.35 }
 	pos.x = s.guard.keepOff(pos.d, pos.x)
-	local look: Spot = { d = 46 - tall * 0.3, x = x * 0.5 + other * pair * 17, y = 1 + y * 0.6 }
+	local look: Spot = { d = 46 - tall * 0.3, x = x * 0.5 + other * pair * 23, y = 1 + y * 0.6 }
 	local want = 61 + math.clamp((v - 60) / 140, 0, 1) * 7 + danger * 10 + (if state.nitro > 0 then 9 elseif state.boost > 0 then 5 else 0)
 	local rate = 14
 	if s.gone >= 0 and state.caught then
@@ -520,12 +525,13 @@ local function camera(dt: number, s: Side, state: Sim.State, d: number, x: numbe
 		local e = smooth((c - TURN) / 1.25)
 		local long = math.max(me.party.length, him.party.length)
 		local mid = DuelTrack.GAP / 2
-		local reach = (long + 40) / wide
-		local front: Spot = { d = reach - 8 * smooth(c / 3), x = mid - 30 + 12 * smooth(c / 3.4), y = 12 }
+		-- Камера почти стоит у линии: упряжки подъезжают к ней, а не висят перед ней.
+		local reach = long + 42 / wide - d * 0.7
+		local front: Spot = { d = reach - 6 * smooth(c / 3), x = mid - 22 + 12 * smooth(c / 3.4), y = 9 }
 		local a = { d = long * 0.1, x = mid, y = 7 + 7 * smooth((c - GUARD) / 0.8) }
 		-- По дуге слева от своей упряжки, над обочиной: зверей не задевает.
 		local bend = math.sin(e * math.pi)
-		pos = { d = front.d + (pos.d - front.d) * e, x = front.x + (pos.x - front.x) * e - 34 * bend, y = front.y + (pos.y - front.y) * e + 16 * bend }
+		pos = { d = front.d + (pos.d - front.d) * e, x = front.x + (pos.x - front.x) * e - 52 * bend, y = front.y + (pos.y - front.y) * e + 22 * bend }
 		look = { d = a.d + (look.d - a.d) * e, x = a.x + (look.x - a.x) * e, y = a.y + (look.y - a.y) * e }
 		want = 58 + (want - 58) * e
 		rate = 60
@@ -723,14 +729,21 @@ function DV.update(dt: number)
 	me.look = if (clock % 7) < 0.9 and near > 0.3 then -0.8 else 0
 	him.look = if ((clock + 3) % 6) < 1 and near > 0.3 then 0.85 else 0
 
-	DuelTrack.update(dt, { d = d, t = s.t }, { d = g.d, t = g.play })
+	DuelTrack.update(dt, { d = d, t = s.t }, { d = g.d, t = g.play }, if watching then g.d + Ghost.FORE else d)
 	-- При поимке время тянется, как в обычном заезде. Гонку соперника это не задерживает.
 	local slow = if me.gone >= 0 and s.caught and me.gone < Guard.STRIKE + 0.2 then 0.45 else 1
 	if slow < 1 then
 		me.gone -= dt * (1 - slow)
 	end
-	draw(me, dt * slow, s, d, s.x, s.y, s.v, s.vx, 0)
-	draw(him, dt, g.s, g.d, g.x, g.y, g.v, g.vx, math.abs(delta))
+	-- Кто далеко за камерой или за горизонтом, того не считаем.
+	local ahead = if watching then -delta else delta
+	local seen = ahead > -120 - him.party.length and ahead < 800
+	if seen or not watching then
+		draw(me, dt * slow, s, d, s.x, s.y, s.v, s.vx, 0)
+	end
+	if seen or watching then
+		draw(him, dt, g.s, g.d, g.x, g.y, g.v, g.vx, math.abs(delta))
+	end
 	Alive.home = me.party.frame
 	if plate then
 		plate.CFrame = him.party.frame * CFrame.new(0, 7.5 + him.party.sled.size.Y * 0.5, 0)

@@ -136,7 +136,7 @@ function DH.cardState(state: string)
 end
 function DH.card(player: Player, id: number, act: () -> (), close: () -> ())
 	DH.closeCard()
-	local f = Ui.panel(layer, UDim2.fromScale(0.5, 0.52), UDim2.fromOffset(460, 372), C.violet, V2(0.5, 0.5), "card")
+	local f = Ui.panel(layer, UDim2.fromScale(0.5, 0.52), UDim2.fromOffset(460, 346), C.violet, V2(0.5, 0.5), "card")
 	card = f
 	f.Name, f.Active = "Player", true
 	Ui.rays(f, UDim2.fromOffset(90, 84), 0.2)
@@ -145,8 +145,7 @@ function DH.card(player: Player, id: number, act: () -> (), close: () -> ())
 	Ui.text(f, name, UDim2.fromOffset(158, 22), UDim2.fromOffset(250, 42), Ui.fitpx(name, 250, 36, true), { align = LEFT, raw = true })
 	Ui.cup(f, UDim2.fromOffset(178, 94), 40)
 	Ui.text(f, tostring((player:GetAttribute("Wins") :: number?) or 0), UDim2.fromOffset(206, 76), UDim2.fromOffset(200, 36), 28, { align = LEFT })
-	Ui.text(f, L.t("duel_pick"), UDim2.new(0, 0, 0, 144), UDim2.new(1, 0, 0, 28), 22)
-	DH.worlds(f, UDim2.new(0.5, 0, 0, 178), 420)
+	DH.worlds(f, UDim2.new(0.5, 0, 0, 152), 420)
 	ask = Ui.button(f, "", UDim2.new(0.5, 0, 1, -22), UDim2.fromOffset(400, 74), C.off, act, { anchor = V2(0.5, 1), px = 34 })
 	ask.frame.Name = "Ask"
 	local x = Ui.button(f, "", UDim2.new(1, -8, 0, 8), UDim2.fromOffset(52, 54), C.red, close, { anchor = V2(0.5, 0.5), pic = "octo", quiet = true })
@@ -250,7 +249,7 @@ function DH.stop()
 	end
 end
 
--- Итог: справа, слева на экране пьедестал.
+-- Итог: слева, справа на экране пьедестал.
 local sheet: ImageLabel? = nil
 local again: Ui.Button? = nil
 function DH.closeResult()
@@ -262,7 +261,7 @@ end
 function DH.result(r: any, his: { id: number, name: string }, rematch: () -> (), home: () -> ())
 	DH.closeResult()
 	local won, draw = r.result == "won", r.result == "draw"
-	local f = Ui.sheet(layer, UDim2.new(1, -292, 0.5, 10), UDim2.fromOffset(540, 520), if won then C.orange elseif draw then C.blue else C.slate, C.violet)
+	local f = Ui.sheet(layer, UDim2.new(0, 292, 0.5, 10), UDim2.fromOffset(540, 520), if won then C.orange elseif draw then C.blue else C.slate, C.violet)
 	sheet = f
 	f.Name = "Result"
 	Ui.title(f, L.t(if won then "duel_won" elseif draw then "duel_draw" else "duel_lost"), UDim2.new(0.5, 0, 0, 38), 46, V2(0.5, 0.5))
@@ -296,7 +295,7 @@ function DH.result(r: any, his: { id: number, name: string }, rematch: () -> (),
 	DH.again(if r.left then "gone" else "ask")
 	if not Env.test then
 		local rest = f.Position
-		f.Position = UDim2.new(1, 320, 0.5, 10)
+		f.Position = UDim2.new(0, -320, 0.5, 10)
 		Ui.tween(f, 0.45, { Position = rest })
 	end
 end

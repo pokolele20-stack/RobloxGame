@@ -191,11 +191,12 @@ local function showWho(force: boolean?)
 		Ui.text(f, tostring(i), UDim2.fromOffset(8, 0), UDim2.new(0, 22, 1, -5), 19, { color = ink })
 		Ui.new("ImageLabel", { BackgroundTransparency = 1, Image = `rbxthumb://type=AvatarHeadShot&id={row.player.UserId}&w=48&h=48`, Position = UDim2.fromOffset(33, 2), Size = UDim2.fromOffset(30, 30) }, f)
 		local name = row.player.DisplayName
-		Ui.text(f, name, UDim2.fromOffset(70, 0), UDim2.new(0, 116, 1, -5), Ui.fitpx(name, 116, 19, true), { align = LEFT, raw = true, color = if row.player:GetAttribute("Admin") and not mine then C.yellow else ink }).TextTruncate = Enum.TextTruncate.AtEnd
 		local wins = (row.player:GetAttribute("Wins") :: number?) or 0
+		local wide = if wins > 0 then 106 else 116
+		Ui.text(f, name, UDim2.fromOffset(70, 0), UDim2.new(0, wide, 1, -5), Ui.fitpx(name, wide, 19, true), { align = LEFT, raw = true, color = if row.player:GetAttribute("Admin") and not mine then C.yellow else ink }).TextTruncate = Enum.TextTruncate.AtEnd
 		if wins > 0 then
-			Ui.cup(f, UDim2.new(0, 200, 0.5, -3), 24)
-			Ui.text(f, L.num(wins), UDim2.fromOffset(214, 0), UDim2.new(0, 28, 1, -5), Ui.fitpx(L.num(wins), 28, 17), { align = LEFT, color = ink })
+			Ui.cup(f, UDim2.new(0, 194, 0.5, -3), 22)
+			Ui.text(f, L.num(wins), UDim2.fromOffset(208, 0), UDim2.new(0, 26, 1, -5), Ui.fitpx(L.num(wins), 25, 17), { align = LEFT, color = ink })
 		else
 			Ui.sticker(f, Eggs.forZone(row.zone), UDim2.new(0, 206, 0.5, -3), UDim2.fromOffset(38, 38))
 		end

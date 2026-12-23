@@ -13,7 +13,7 @@ for a in "$@"; do (
   python3 -I - "$s" "$a" <<'PY'
 import sys, pathlib
 s, a = sys.argv[1], (sys.argv[2] + ':').split(':', 1); main = pathlib.Path('src/client/Main.client.luau').read_text().replace('--!strict', '').replace('script.Parent.', 'Client.').replace('RunService.RenderStepped:Connect(function', '_G.Step = (function')
-pathlib.Path(f'out/preview/{s}.luau').write_text(pathlib.Path('tools/preview/head.luau').read_text() + '\n' + pathlib.Path(f'tools/preview/scenes/{a[0]}.luau').read_text().replace('--MAIN', main).replace('--ARG', a[1].rstrip(':')))
+pathlib.Path(f'out/preview/{s}.luau').write_text(pathlib.Path('tools/preview/head.luau').read_text() + '\n' + pathlib.Path(f'tools/preview/scenes/{a[0]}.luau').read_text().replace('--MAIN', main).replace('--DUO', pathlib.Path('tools/preview/duo.luau').read_text()).replace('--ARG', a[1].rstrip(':')))
 PY
   bash tools/roblox/run_luau.sh "out/preview/$s.luau" > "out/preview/$s.log" 2>&1
   python3 -I tools/preview/unpack.py "out/preview/$s.log" "out/preview/$s.json" && node tools/preview/render.mjs "$s"

@@ -1,7 +1,7 @@
 -- Каждая кнопка на живой логике. Код места берётся из самого места, и сервер, и клиент исполняются целиком, начиная с Main.
 -- Подменены только службы, которых в облаке нет: игроки, ввод, магазин, хранилище, кадр экрана. Провод между клиентом и сервером настоящий по правилам:
 -- задержка, копия таблиц через BindableFunction, проверка аргументов и частоты в самой Net.
--- Запускать через buttons.sh: сценарий длиннее пяти минут, которые даёт облако, поэтому идёт двумя половинами.
+-- Запускать через buttons.sh: сценарий длиннее пяти минут, которые даёт облако, поэтому идёт тремя частями.
 local HALF = 1
 local Real = game
 local RS, SSS, SP = game:GetService("ReplicatedStorage"), game:GetService("ServerScriptService"), game:GetService("StarterPlayer")
@@ -90,7 +90,7 @@ local function newPlayer(name, id)
 	local gui = Instance.new("Folder")
 	gui.Name = "PlayerGui"
 	gui.Parent = attrs
-	local p = { Name = name, DisplayName = name, UserId = id, LocaleId = "en-us", CharacterAdded = signal(), gui = gui, attrs = attrs }
+	local p = { Name = name, DisplayName = name, UserId = id, LocaleId = "en-us", CharacterAdded = signal(), gui = gui, attrs = attrs, heard = {} }
 	for _, method in { "GetAttribute", "SetAttribute", "GetAttributeChangedSignal", "WaitForChild", "FindFirstChild" } do
 		p[method] = function(_, ...)
 			return (attrs :: any)[method](attrs, ...)
@@ -240,6 +240,7 @@ local function newRemote(class)
 	}
 	function r.FireClient(_, player, ...)
 		if player.mute then
+			table.insert(player.heard, { r.Name, ... })
 			return -- сосед без своего экрана
 		end
 		assert(table.find(here, player), "сообщение тому, кого нет")
@@ -506,6 +507,7 @@ local function join(name, id, o)
 		GuiService = { GetGuiInset = function() return Vector2.new(0, 58), Vector2.zero end, TopbarInset = Rect.new(200, 0, 1280, 58) },
 		StarterGui = { SetCoreGuiEnabled = function() end },
 		LocalizationService = { RobloxLocaleId = o.locale or "en-us" },
+		SocialService = { CanSendGameInviteAsync = function() return true end, PromptGameInvite = function() C.invited = true end },
 		TextChatService = { WaitForChild = function() return nil end },
 		ContentProvider = { PreloadAsync = function() end },
 		ReplicatedFirst = { WaitForChild = function(_, n) return Real:GetService("ReplicatedFirst"):WaitForChild(n) end, RemoveDefaultLoadingScreen = function() end },
@@ -1868,6 +1870,8 @@ local function settings()
 		tap(key .. " включить", onCard(L.t(key), L.t("off")), function() return data.Settings[key] == false and onCard(L.t(key), L.t("on")) end)
 		check(key .. " снова слышно", till(function() return loud(group) end, 1))
 	end
+	tap("вызовы на гонку выключить", onCard(L.t("duel_set"), L.t("on")), function() return data.Settings.duel_off == true and onCard(L.t("duel_set"), L.t("off")) end)
+	tap("вызовы на гонку включить", onCard(L.t("duel_set"), L.t("off")), function() return data.Settings.duel_off == false and onCard(L.t("duel_set"), L.t("on")) end)
 	-- У сервера проверки язык Roblox английский: второй язык русский. Меняется сразу, без перезахода.
 	check("сначала всё на английском", not L.ru and not C.mod("Ui").auto and not data.Settings.ru)
 	tap("русский включить", win("Русский"), function() return L.ru and title() == "Настройки" and find("Питомцы", C.gui.Camp) and data.Settings.ru == true end)
@@ -2517,6 +2521,187 @@ local function slow()
 end
 
 ---------------------------------------------------------------------------
+-- 12а. Гонка вдвоём. Сосед без экрана: его кнопки и ленту нажимает проверка, сервер между ними настоящий.
+---------------------------------------------------------------------------
+local function duel()
+	local friend = newPlayer("Friend", 102)
+	friend.mute, friend.Parent = true, Players
+	friend.Character.HumanoidRootPart.Anchored = true
+	friend.Character:PivotTo(CFrame.new(600, 5, 600))
+	table.insert(here, friend)
+	Players.PlayerAdded:Fire(friend)
+	local his = till(function() return P.get(friend) end, 10)
+	local Rules, SimS, TapeS, View = server.require(RS.Shared.Duel), server.require(RS.Shared.Sim), server.require(RS.Shared.Tape), C.mod("DuelView")
+	local RSZ = server.require(RS.Shared.Zones).list
+	local function says(name, ...) -- запрос соседа
+		local r = remotes:FindFirstChild(name)
+		if r.ClassName == "RemoteFunction" then
+			return r.OnServerInvoke(friend, wire(...))
+		end
+		r.OnServerEvent:Fire(friend, wire(...))
+		return nil
+	end
+	local function heard(name) -- последнее, что сервер ему сказал
+		for i = #friend.heard, 1, -1 do
+			if friend.heard[i][1] == name then
+				return friend.heard[i][2] or true
+			end
+		end
+		return nil
+	end
+	local function named(name)
+		local o = C.gui.Duel:FindFirstChild(name, true)
+		return if o and C.made[o] then o else nil
+	end
+	local function line()
+		return find(friend.DisplayName, C.gui.Camp)
+	end
+	local function toCard()
+		task.wait(0.6)
+		tap("гонка: игрок из списка", till(line), function() return named("Ask") end)
+	end
+	data.Speed, data.Settings.g_done = 1e6, true -- открыты три мира
+	sync()
+	tap("гонка: позвать друга в игру", till(function() return C.gui.Camp:FindFirstChild("InviteFriend", true) end), function() return C.invited end)
+	-- Сосед ещё в обучении: кнопка говорит, почему нельзя.
+	toCard()
+	check("гонка: новичка не позвать", till(function() return find(L.t("duel_New"), C.gui.Duel) end), screenNow())
+	his.Intro = true
+	check("гонка: освободился, кнопка сама стала зелёной", till(function() return find(L.t("duel_ask"), C.gui.Duel) end, 6))
+	tap("гонка: выбрать мир", named("World2"), function() return shows(L.t("duel_lane", L.t("z_" .. RSZ[2].id)), "Duel") end)
+	press(named("World8"))
+	check("гонка: закрытый мир не выбрать", shows(L.t("duel_lane", L.t("z_" .. RSZ[2].id)), "Duel"))
+	tap("гонка: закрыть карточку", named("Close"), function() return not named("Ask") end)
+	-- Табличка над игроком, который стоит рядом.
+	friend.Character:PivotTo(player.Character.HumanoidRootPart.CFrame * CFrame.new(0, 0, -9))
+	local plate = till(function()
+		local g = C.gui:FindFirstChild("DuelPlate")
+		return g and g.Enabled and g.Adornee == friend.Character.Head and g:FindFirstChild("RaceHim")
+	end)
+	if check("гонка: табличка над соседом", plate) then
+		C.pressed[C.made[plate].full] = true
+		fire(plate, "Activated", { UserInputType = Enum.UserInputType.MouseButton1, UserInputState = Enum.UserInputState.End }, 1)
+		check("гонка: табличка открыла карточку", till(function() return named("Ask") end))
+	end
+	till(function() return find(L.t("duel_ask"), C.gui.Duel) end)
+	tap("гонка: позвать", named("Ask"), function() return heard("Duel.Invite") and find(L.t("duel_stop"), C.gui.Duel) end)
+	check("гонка: сосед видит, какой мир я взял", heard("Duel.Invite").world == 2)
+	task.wait(1)
+	tap("гонка: отозвать", named("Ask"), function() return heard("Duel.Off") and heard("Duel.Off").kind == "gone" and find(L.t("duel_ask"), C.gui.Duel) end)
+	task.wait(1.5)
+	tap("гонка: позвать снова", named("Ask"), function() return find(L.t("duel_stop"), C.gui.Duel) end)
+	task.wait(0.2)
+	says("Duel.Answer", false, 1)
+	check("гонка: отказ виден", till(function() return shows(L.t("duel_refused", "Friend"), "Pops") and find(L.t("duel_Cooldown"), C.gui.Duel) end), screenNow())
+	press(named("Close"))
+	-- Он зовёт меня.
+	friend.heard = {}
+	says("Duel.Ask", player.UserId, 1)
+	tap("гонка: не сейчас", till(function() return named("No") end), function() return heard("Duel.Off") and heard("Duel.Off").kind == "no" and not named("Yes") end)
+	ahead += 700
+	says("Duel.Ask", player.UserId, 1)
+	till(function() return named("Yes") end)
+	local wheel = nil -- лента соседа: good объезжает, иначе едет прямо до поимки
+	local shift = ahead
+	View.now = function() return WS:GetServerTimeNow() + ahead - shift end
+	local function rides(good)
+		local start = till(function() return heard("Duel.Start") end)
+		shift = ahead
+		says("Duel.Ready")
+		local go = till(function() return heard("Duel.Go") end, 6)
+		if not check("гонка: оба готовы, старт назначен", start and go) then
+			return
+		end
+		local s, reel, me = Rules.new(start.seed, start.world), TapeS.new(), {}
+		wheel = me
+		task.spawn(function()
+			local t = 0
+			while wheel == me and not s.caught and not s.done do
+				task.wait()
+				while t < View.now() - go and not s.caught and not s.done do
+					t += 1 / 60
+					local want, first = s.x, nil
+					for index = s.d // 200, (s.d + 150) // 200 do
+						for _, it in SimS.chunk(s, index) do
+							if (it.kind == "block" or it.kind == "roller") and it.d > s.d + 3 and it.d < s.d + 140 and (not first or it.d < first.d) then
+								first = it
+							end
+						end
+					end
+					local top = -1e9
+					for x = -22, if first and good then 22 else -23, 4 do
+						local open = 11
+						for _, it in SimS.chunk(s, first.d // 200) do
+							if (it.kind == "block" or it.kind == "roller") and math.abs(it.d - first.d) < 7 then
+								open = math.min(open, math.abs(SimS.itemX(it, s.t + (it.d - s.d) / s.v) - x))
+							end
+						end
+						if open * 10 - math.abs(x - s.x) > top then
+							want, top = x, open * 10 - math.abs(x - s.x)
+						end
+					end
+					local dt, eaten = TapeS.write(reel, 1 / 60, 1 / 60, { steer = if good then math.clamp((want - s.x) / 4, -1, 1) else 0, jump = false, nitro = good and s.energy > 0.8 })
+					TapeS.ride(s, dt, eaten)
+					if reel.age >= Rules.PIECE or s.caught or s.done then
+						says("Duel.Tape", TapeS.cut(reel, s))
+					end
+				end
+			end
+		end)
+	end
+	-- Первая: стою на месте, меня ловят, досматриваю соседа и ухожу.
+	tap("гонка: согласиться", named("Yes"), function() return RunView.active and heard("Duel.Start") end, 3)
+	rides(true)
+	C.speed = 3
+	check("гонка: отсчёт", till(function() return shows("2", "Duel") end, 6), screenNow())
+	check("гонка: полоса с отрывом", till(function() return shows("1:00", "Duel") or shows("0:59", "Duel") end, 6), screenNow())
+	check("гонка: приборов заезда нет, кнопки рывка и прыжка есть", find(L.t("nitro"), C.gui.Ride) ~= nil or #buttons() > 0)
+	-- Персонаж погиб посреди гонки: она идёт дальше.
+	local fresh = Real:GetService("Players"):CreateHumanoidModelFromDescription(LOOK, Enum.HumanoidRigType.R15)
+	fresh.Parent = WS
+	player.Character:Destroy()
+	player.Character = fresh
+	player.CharacterAdded:Fire(fresh)
+	check("гонка: сброс персонажа её не ломает", till(function() return fresh.HumanoidRootPart.Anchored end) and RunView.active)
+	C.speed = 3
+	local out = till(function() return named("Leave") end, 25)
+	check("гонка: пойман, жду второго", out and shows(L.t("duel_watch", "Friend"), "Duel"), screenNow())
+	C.speed = 1
+	tap("гонка: сдаться", out, function() return not RunView.active and go() end, 3)
+	check("гонка: сосед победил", till(function() return heard("Duel.End") and heard("Duel.End").result == "won" end) and his.Wins == 1)
+	check("гонка: персонаж снова свободен", till(function() return not fresh.HumanoidRootPart.Anchored end))
+	check("гонка: кубок в списке", till(function() return shows("1", "Camp") end))
+	-- Вторая: оба едут прямо, итог, реванш, и сосед выходит из игры.
+	wheel = nil
+	friend.heard = {}
+	ahead += 60
+	says("Duel.Ask", player.UserId, 1)
+	tap("гонка: согласиться ещё раз", till(function() return named("Yes") end), function() return RunView.active end, 3)
+	rides(false)
+	C.speed = 3
+	local again = till(function() return named("Again") end, 40)
+	C.speed = 1
+	task.wait(1)
+	local finish = heard("Duel.End")
+	check("гонка: лист итога", again and finish and shows(L.t("far", L.far(finish.his)), "Duel"), screenNow())
+	friend.heard = {}
+	tap("гонка: реванш", again, function() return find(L.t("duel_again_wait"), C.gui.Duel) and heard("Duel.Again") end)
+	says("Duel.Again", true)
+	check("гонка: реванш начался", till(function() return heard("Duel.Start") and not named("Again") end, 4))
+	rides(false)
+	C.speed = 3
+	till(function() return shows("0:57", "Duel") end, 10)
+	table.remove(here, table.find(here, friend))
+	friend.Parent = nil
+	Players.PlayerRemoving:Fire(friend)
+	check("гонка: сосед вышел, победа моя", till(function() return shows(L.t("duel_gone"), "Duel") end, 10) and data.Wins >= 1, screenNow())
+	C.speed = 1
+	task.wait(1)
+	tap("гонка: в лагерь", till(function() return named("Home") end), function() return not RunView.active and go() and not named("Home") end, 3)
+	friend.Character:Destroy()
+end
+
+---------------------------------------------------------------------------
 -- 13. Есть ли в коде кнопка, которую проверка не видела или не нажала
 ---------------------------------------------------------------------------
 local places, pressed, count = {}, {}, 0
@@ -2531,7 +2716,9 @@ end
 local ok, err = pcall(function()
 	client("Newbie", 101, {})
 	first()
-	if HALF == 1 then
+	if HALF == 3 then
+		duel()
+	elseif HALF == 1 then
 		guide()
 		camp()
 		nests()
