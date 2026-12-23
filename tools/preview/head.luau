@@ -27,6 +27,7 @@ local Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
 local function mod(n) return require(Client[n]) end
 local Shared = RS.Shared
 local PetData, Balance = require(Shared.PetData), require(Shared.Balance)
+local Zones = require(Shared.Zones)
 local function state(o)
 	local s = { speed = 0, rate = 1, best = 0, tread = 1, up = {}, rebirths = 0, pets = {}, team = {}, slots = 3, index = {}, nests = {}, nestSlots = 3, boosts = {},
 		quests = {}, intro = true, runs = 5, hatched = 5, items = {}, coins = 0, coinMult = 1, luck = 1, freeRevive = false, friends = 0, settings = {}, purchases = {},
@@ -40,7 +41,7 @@ local function state(o)
 	for _, n in s.nests do table.insert(nests, n.egg .. "@" .. n.at) end
 	me.attrs = { Plot = 1, Team = table.concat(list, ","), Nests = table.concat(nests, ","), NestSlots = s.nestSlots, Tread = s.tread, Sled = s.sled, Rebirths = s.rebirths, Speed = s.speed, Coins = s.coins, Rate = s.rate, Best = s.best, Joined = os.time() - 400, PaidRandomAllowed = true }
 	s.stats = Balance.runStats(s.speed, s.up, Balance.bestSled(s.sleds))
-	return s
+	s.world = s.world or math.max(Zones.ready(s.speed), Zones.indexAt(s.best)) return s
 end
 local r3 = function(n) return math.floor(n * 100 + 0.5) / 100 end
 local shots = {}
