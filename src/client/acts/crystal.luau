@@ -133,7 +133,7 @@ E.prism_mantis = { time = 3.4, bowl = true, hero = { turn = 0.42, high = 0.26, l
 	local out, long = V3(1.05, 0, 0), V3(-0.95, 0, 0)
 	local tuck = { ClawL1 = V3(-0.8, 0, 0), ClawR1 = V3(-0.8, 0, 0), ClawL2 = V3(1.1, 0, 0), ClawR2 = V3(1.1, 0, 0) }
 	-- Веер стоит над спиной: хребет выгнут, лучи врозь.
-	local fan: { [string]: Vector3 } = { ClawL1 = V3(0.1, -0.25, 0), ClawR1 = V3(0.1, 0.25, 0), ClawL2 = V3(0.2, 0, 0), ClawR2 = V3(0.2, 0, 0), Spine2 = V3(-0.3, 0, 0), Spine3 = V3(-0.35, 0, 0), Spine4 = V3(-0.35, 0, 0), TailL = V3(-0.1, -0.35, 0), TailR = V3(-0.1, 0.35, 0) }
+	local fan: { [string]: Vector3 } = { ClawL1 = V3(0.1, 0.3, 0), ClawR1 = V3(0.1, -0.3, 0), ClawL2 = V3(0.2, 0, 0), ClawR2 = V3(0.2, 0, 0), Spine2 = V3(-0.3, 0, 0), Spine3 = V3(-0.35, 0, 0), Spine4 = V3(-0.35, 0, 0), TailL = V3(-0.1, -0.35, 0), TailR = V3(-0.1, 0.35, 0) }
 	bones(e, {
 		{ 0, tuck }, { 0.6, tuck }, { 0.71, { ClawR1 = out, ClawR2 = long, ClawL1 = up } }, { 0.8, { ClawR1 = out, ClawR2 = long } }, { 1.0, {} },
 		{ 1.52, { ClawL1 = V3(-0.3, 0, 0), ClawR1 = V3(-0.3, 0, 0) } }, { 1.74, { ClawL1 = up, ClawL2 = fore, ClawR1 = V3(-0.4, 0, 0) } },
