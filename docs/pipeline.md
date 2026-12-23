@@ -48,6 +48,7 @@ export RBX_KEY_FILE=<файл с ключом вне репозитория> WEB
 | `bash tools/preview/shoot.sh chase:0 chase:3 chase:hop lesson` | погоня покадрово: старт, выход и бросок хранителя мира 3, прыжки упряжки, обучение в замедлении |
 | `bash tools/promo/trailer/clip.sh gate`, затем `node tools/promo/trailer/render.mjs gate` | клип для ролика: запись движения из настоящего кода игры и кадры 1920×1080 со снегом и искрами, `out/trailer/gate/` |
 | `RBX_VERSION=$(cat out/draft) bash tools/roblox/run_luau.sh tools/test/boot.luau` | настоящий старт сервера: каждый модуль поднимается по очереди, печатает ok или FAIL |
+| `RBX_VERSION=$(cat out/draft) bash tools/roblox/run_luau.sh tools/test/buttons.luau` | каждая кнопка на живой логике: настоящие сервер и клиент в одном месте, запрос идёт в настоящий обработчик. Нажимает всё, что есть в окнах, лагере и заезде, и сверяет следствие. Идёт около четырёх минут, в конце «ошибок 0». Кнопку из кода, которую ни разу не нажали, называет сама |
 | `bash tools/preview/shoot.sh run camp main phone hatch hop icons teams` | кадры настоящего клиента: код исполняется в облаке Roblox, рисует Chromium. Берёт опубликованное место, поэтому сначала publish |
 | `bash tools/preview/shoot.sh worlds:1,2` | миры по номерам. `camp:1` снимает лагерь и окна по-русски |
 | `bash tools/preview/shoot.sh props:1` … `props:8`, `props:9`, `props:10` | все предметы вблизи: миры, лагерь, яйца и мелочи |

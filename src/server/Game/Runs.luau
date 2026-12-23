@@ -57,6 +57,7 @@ end
 -- Платное спасение. Если заезд уже закончился, покупка всё равно засчитана: игрок получает зелье.
 function Runs.grantRevive(player: Player): boolean
 	if not allowRevive(player) then
+		Push("Journey"):Fire(player, { late = true, item = "potion_speed", count = 1 })
 		return (Inventory.Add(player, "potion_speed", 1, { force = true }))
 	end
 	return true

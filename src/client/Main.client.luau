@@ -55,6 +55,9 @@ local function begin(r: any, crew: any)
 	if r.ok then
 		if not r.data.intro then
 			Hud.fade(function()
+				-- Окно могли открыть, пока сервер отвечал.
+				Windows.close()
+				Hud.closeResult()
 				Camp.far(false)
 				RunView.begin(false, r.data.seed, r.data.stats, r.data.done)
 			end)
@@ -79,11 +82,15 @@ local function startRun()
 		return
 	end
 	starting = true
-	Windows.close()
-	begin(Net.Request("Run.Start"))
+	local r = Net.Request("Run.Start")
+	while World.indoors do
+		task.wait() -- яйцо открыли перед самым стартом: сначала досмотреть
+	end
+	begin(r)
 	starting = false
 end
 Hud.run_ = startRun
+Hud.giveUp = RunView.giveUp
 
 -- Новости не ложатся поверх фильма, приборов заезда и доски урока.
 local function news(text: string)
@@ -107,9 +114,9 @@ Net.On("Announce", function(info: any)
 		news(L.t("track_by", info.name))
 	end
 end)
--- «Путь каюра» и альбом: награда приходит сразу.
+-- «Путь каюра» и альбом: награда приходит сразу. late: деньги за спасение дошли после заезда, вместо него зелье.
 Net.On("Journey", function(info: any)
-	local title = if info.album then L.t("album_done", info.album) else L.t("step_done")
+	local title = if info.album then L.t("album_done", info.album) else L.t(if info.late then "late_revive" else "step_done")
 	Hud.prize(title, info.item or "coins", if info.item then L.item(info.item) .. (if info.count > 1 then ` ×{info.count}` else "") else "+" .. L.num(info.coins))
 end)
 Net.On("Level", function(info: any)

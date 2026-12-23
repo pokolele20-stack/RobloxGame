@@ -227,7 +227,7 @@ local function finish()
 end
 
 function RunView.revive()
-	if phase ~= "caught" and phase ~= "waiting" then
+	if phase ~= "caught" then
 		return
 	end
 	Sim.revive(sim :: Sim.State);
