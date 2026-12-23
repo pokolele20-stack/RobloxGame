@@ -35,6 +35,11 @@ n, lip, edge = 150, 10, 8
 im = Image.new('RGBA', (n * S, n * S), (*INK[:3], 0)); d = ImageDraw.Draw(im); m = n - lip; c = 41; d.polygon(cut(0, lip, m, n, c), fill=INK); d.rectangle((0, c * S, m * S, (n - c) * S), fill=INK); d.polygon(cut(0, 0, m, m, c), fill=W); save(im.crop((0, 0, m * S, n * S)), 'octo_rim')
 im = Image.new('RGBA', (m * S, n * S), (255, 255, 255, 0)); ImageDraw.Draw(im).polygon(cut(edge, edge, m - edge, m - edge, c - edge * .59), fill=W); save(im, 'octo_fill')
 
+# Вывеска в самом мире: целиком, без среза, вдали срез на углах слипался бы.
+w, h, lip, edge, c = 240, 74, 9, 7, 17
+im = Image.new('RGBA', (w * S, h * S), (*INK[:3], 0)); d = ImageDraw.Draw(im); d.polygon(cut(0, lip, w, h, c), fill=INK); d.rectangle((0, c * S, w * S, (h - c) * S), fill=INK); d.polygon(cut(0, 0, w, h - lip, c), fill=W); save(im, 'world_rim')
+im = Image.new('RGBA', (w * S, h * S), (255, 255, 255, 0)); ImageDraw.Draw(im).polygon(cut(edge, edge, w - edge, h - lip - edge, c - edge * .59), fill=W); save(im, 'world_fill')
+
 # Лучи за зверем и яйцом, полосатые: белые, прозрачность задаёт игра.
 R = 512
 im = Image.new('RGBA', (R * 2, R * 2), (255, 255, 255, 0)); d = ImageDraw.Draw(im)

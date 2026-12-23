@@ -51,100 +51,134 @@ local function at(x: number, y: number): UDim2
 	return UDim2.new(0.5, x, 0.5, y)
 end
 local px = UDim2.fromOffset
+local INK, WHITE = hex("22194A"), hex("FFFFFF")
 
 local function text(parent: Instance, words: string, pos: UDim2, size: UDim2, height: number, color: Color3): TextLabel
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency, label.Text, label.TextSize, label.TextColor3 = 1, words, height, color
-	label.FontFace = Font.new("rbxasset://fonts/families/DenkOne.json")
+	label.FontFace = Font.new("rbxassetid://12187374954", Enum.FontWeight.Heavy)
 	label.Position, label.Size, label.AnchorPoint = pos, size, V2(0.5, 0.5)
+	local line = Instance.new("UIStroke")
+	line.Thickness, line.Color, line.Parent = height / 11, INK, label
 	label.Parent = parent
 	return label
 end
+
+-- Плита со спилами на углах, как в самой игре: чернильная кромка, белый кант, заливка. Собрана из полос и ромбов.
+local function slab(parent: Instance, pos: UDim2, w: number, h: number, c: number, color: Color3): Frame
+	local f = box(parent, pos, px(w, h), color, { BackgroundTransparency = 1 })
+	for _, layer in { { 0, 10, INK, 0 }, { 0, 0, WHITE, 1 }, { 7, 0, color, 2 } } :: { { any } } do
+		local e, z = layer[1] :: number, { ZIndex = layer[4] }
+		local cc = c - e * 0.59
+		local function put(x: number, y: number, a: number, b: number)
+			box(f, UDim2.fromOffset(x, y + layer[2]), px(a, b), layer[3], z)
+		end
+		put(w / 2, h / 2, w - 2 * e - 2 * cc, h - 2 * e)
+		put(w / 2, h / 2, w - 2 * e, h - 2 * e - 2 * cc)
+		for _, x in { e + cc, w - e - cc } do
+			for _, y in { e + cc, h - e - cc } do
+				box(f, UDim2.fromOffset(x, y + layer[2]), px(cc * 1.415, cc * 1.415), layer[3], { ZIndex = layer[4], Rotation = 45 })
+			end
+		end
+	end
+	return f
+end
+
+local NAME = { { "R", 0.53 }, { "a", 0.46 }, { "c", 0.4 }, { "e", 0.47 }, { " ", 0.19 }, { "a", 0.46 }, { " ", 0.19 }, { "Y", 0.52 }, { "e", 0.47 }, { "t", 0.34 }, { "i", 0.24 } } :: { { any } }
 
 -- Йети спит за сугробом, над ним вывеска, под ним полоса. Размеры для экрана высотой 720.
 function Loading.draw(parent: Instance): ScreenGui
 	local screen = Instance.new("ScreenGui")
 	screen.Name, screen.ResetOnSpawn, screen.IgnoreGuiInset, screen.DisplayOrder = "Loading", false, true, 100
 	screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	local back = box(screen, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1), hex("BFE2F7"))
-	local all = box(back, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1), hex("BFE2F7"), { BackgroundTransparency = 1 })
+	local back = box(screen, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1), hex("2EC4F0"))
+	local all = box(back, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1), WHITE, { BackgroundTransparency = 1 })
 	local scale = Instance.new("UIScale")
 	scale.Parent = all
+	local mid = at
+	-- Лучи из-за головы.
+	for i = 0, 5 do
+		box(all, at(0, 60), px(2600, 150), hex("5BD3F5"), { Rotation = 15 + i * 30 })
+	end
 	-- Горы: ромбы, низ которых закрыт снегом.
-	for _, m in { { -560, 150, 300 }, { -330, 190, 230 }, { 350, 180, 250 }, { 590, 140, 330 }, { -820, 170, 280 }, { 860, 190, 260 } } do
-		local peak = box(all, at(m[1], m[2]), px(m[3], m[3]), hex("94B4D8"), { Rotation = 45 })
-		box(peak, UDim2.fromOffset(m[3] * 0.16, m[3] * 0.16), px(m[3] * 0.32, m[3] * 0.32), hex("EAF4FC"))
+	for i, m in { { -590, 190, 330 }, { -360, 230, 250 }, { 380, 220, 270 }, { 620, 180, 360 }, { -850, 210, 300 }, { 890, 230, 280 } } do
+		local peak = box(all, at(m[1], m[2]), px(m[3], m[3]), if i % 2 == 0 then hex("35A2FF") else hex("2C7FE0"), { Rotation = 45 })
+		box(peak, UDim2.fromOffset(m[3] * 0.17, m[3] * 0.17), px(m[3] * 0.34, m[3] * 0.34), WHITE)
 	end
-	-- Йети.
-	local beast = box(all, at(0, 60), px(10, 10), Color3.new(), { BackgroundTransparency = 1 })
+	-- Йети наклейкой: силуэт рисуется трижды, чернилами, белым кантом и цветом.
+	local beast = box(all, at(0, 60), px(10, 10), WHITE, { BackgroundTransparency = 1 })
 	parts.beast = beast
-	local mid = function(x: number, y: number): UDim2
-		return UDim2.new(0.5, x, 0.5, y)
-	end
+	local body: { { any } } = {}
 	for side = -1, 1, 2 do
 		-- Рог завивается вниз.
 		for i, h in { { 178, -70, 96, 66, -14 }, { 246, -52, 82, 58, 28 }, { 286, 0, 70, 48, 78 }, { 278, 52, 54, 36, 124 }, { 250, 80, 38, 24, 160 } } do
-			box(beast, mid(side * h[1], h[2]), px(h[3], h[4]), if i % 2 == 0 then hex("5B4F8C") else hex("6C60A2"), { Rotation = side * h[5], round = 14 })
+			table.insert(body, { side * h[1], h[2], h[3], h[4], if i % 2 == 0 then hex("6A3FD0") else hex("8A4DFF"), side * h[5], 14 })
 		end
 	end
-	for i, s in { { 0, -178, 74 }, { -62, -160, 58 }, { 62, -160, 58 }, { -114, -132, 44 }, { 114, -132, 44 } } do
-		local spike = box(beast, mid(s[1], s[2]), px(s[3], s[3]), if i % 2 == 1 then hex("74D0F5") else hex("A9E4FA"), { Rotation = 45 })
-		spike.Size = px(s[3] * 0.8, s[3] * 0.8)
+	for i, s in { { 0, -178, 59 }, { -62, -160, 46 }, { 62, -160, 46 }, { -114, -132, 35 }, { 114, -132, 35 } } do
+		table.insert(body, { s[1], s[2], s[3], s[3], if i % 2 == 1 then hex("2EC4F0") else hex("9DEBFF"), 45, 0 })
 	end
-	box(beast, mid(0, 40), px(400, 360), hex("A3C6F4"), { round = 150 })
+	table.insert(body, { 0, 40, 400, 360, hex("7FB4FF"), 0, 150 })
 	for i = -4, 4 do
-		box(beast, mid(i * 40, -112 + math.abs(i) ^ 1.7 * 7), px(46, 46), if i % 2 == 0 then hex("DCEBFC") else hex("C3DAF8"), { Rotation = 45 + i * 7, round = 6 })
+		table.insert(body, { i * 40, -112 + math.abs(i) ^ 1.7 * 7, 46, 46, if i % 2 == 0 then hex("E4F1FF") else hex("B9D8FF"), 45 + i * 7, 6 })
 	end
-	box(beast, mid(0, 50), px(280, 190), hex("3A4678"), { round = 80 })
+	for _, layer in { { 38, 12, INK }, { 30, 0, WHITE }, { 0, 0 } } :: { { any } } do
+		for _, b in body do
+			box(beast, mid(b[1], b[2] + layer[2]), px(b[3] + layer[1], b[4] + layer[1]), layer[3] or b[5], { Rotation = b[6], round = if b[7] > 0 then b[7] + layer[1] / 2 else 0 })
+		end
+	end
+	box(beast, mid(0, 50), px(280, 190), hex("2C2A6B"), { round = 80 })
 	for side = -1, 1, 2 do
-		box(beast, mid(side * 72, -14), px(120, 34), hex("DCEBFC"), { Rotation = side * 13, round = 12 })
+		box(beast, mid(side * 72, -14), px(120, 34), hex("E4F1FF"), { Rotation = side * -9, round = 12 })
 		-- Веко дугой вниз: спит.
-		local lid = box(beast, mid(side * 66, 24), px(70, 30), hex("3A4678"), { BackgroundTransparency = 1 })
-		for i, a in { { -24, -5, 34 }, { 0, 3, 0 }, { 24, -5, -34 } } do
-			box(lid, mid(a[1], a[2]), px(30, 8), hex("9DB7F0"), { Rotation = a[3], round = 4 })
+		local lid = box(beast, mid(side * 66, 24), px(70, 30), WHITE, { BackgroundTransparency = 1 })
+		for _, a in { { -24, -5, 34 }, { 0, 3, 0 }, { 24, -5, -34 } } do
+			box(lid, mid(a[1], a[2]), px(32, 10), hex("9DEBFF"), { Rotation = a[3], round = 5 })
 		end
 		if side > 0 then
 			parts.lid = lid
-			parts.eye = box(beast, mid(side * 66, 24), px(62, 0), hex("9DFBFF"), { Rotation = 6, round = 13 })
-			box(parts.eye, UDim2.fromScale(0.5, 0.5), UDim2.new(0, 10, 0.84, 0), hex("11142B"), { round = 4 })
+			parts.eye = box(beast, mid(side * 66, 24), px(62, 0), hex("FFE23D"), { Rotation = 6, round = 13 })
+			box(parts.eye, UDim2.fromScale(0.5, 0.5), UDim2.new(0, 11, 0.84, 0), INK, { round = 4 })
 		end
-		box(beast, mid(side * 16, 66), px(16, 11), hex("11142B"), { round = 5 })
-		box(beast, mid(side * 74, 98), px(22, 52), hex("FFF3D6"), { Rotation = side * 6, round = 9 })
+		box(beast, mid(side * 17, 62), px(20, 14), INK, { round = 7 })
+		box(beast, mid(side * 74, 98), px(24, 54), WHITE, { Rotation = side * 6, round = 9 })
 	end
 	for i, name in { "z1", "z2", "z3" } do
-		parts[name] = text(all, "z", at(170, -120), px(80, 80), 38 + i * 14, hex("5B7FB0"))
+		parts[name] = text(all, "z", at(170, -120), px(90, 90), 44 + i * 16, WHITE)
+		parts[name .. "s"] = parts[name]:FindFirstChildOfClass("UIStroke")
 	end
 	-- Сугробы.
-	box(all, at(-420, 560), px(1500, 700), hex("DCEAF6"), { round = 350 })
-	box(all, at(470, 600), px(1700, 760), hex("E9F2FA"), { round = 380 })
-	box(all, at(0, 660), px(1500, 760), hex("F5FAFE"), { round = 380 })
-	box(back, UDim2.new(0.5, 0, 1, 0), UDim2.new(1, 0, 0.12, 0), hex("F5FAFE"), { AnchorPoint = V2(0.5, 1) })
-	local low = box(back, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1), hex("FFFFFF"), { BackgroundTransparency = 1 })
+	box(all, at(-420, 560), px(1500, 700), hex("A9DDFB"), { round = 350 })
+	box(all, at(470, 600), px(1700, 760), hex("CFECFD"), { round = 380 })
+	box(all, at(0, 660), px(1500, 760), WHITE, { round = 380 })
+	box(back, UDim2.new(0.5, 0, 1, 0), UDim2.new(1, 0, 0.12, 0), WHITE, { AnchorPoint = V2(0.5, 1) })
+	local low = box(back, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1), WHITE, { BackgroundTransparency = 1 })
 	local lowScale = Instance.new("UIScale")
 	lowScale.Parent = low
-	-- Вывеска на верёвках.
-	for side = -1, 1, 2 do
-		box(low, UDim2.new(0.5, side * 236, 0, 40), px(9, 190), hex("C9A878"))
+	-- Название на красной плите, буквы вразнобой.
+	local sign = slab(low, UDim2.new(0.5, 0, 0, 112), 640, 136, 30, hex("FF4D5E"))
+	sign.Rotation = -2
+	local BIG, wide = 122, 0
+	for _, letter in NAME do
+		wide += letter[2] * BIG
 	end
-	local sign = box(low, UDim2.new(0.5, 0, 0, 128), px(640, 118), hex("5B4030"), { round = 8, Rotation = -1 })
-	box(sign, UDim2.fromScale(0.5, 0.34), px(612, 3), hex("4A3325"))
-	box(sign, UDim2.fromScale(0.44, 0.7), px(520, 3), hex("4A3325"))
-	for side = -1, 1, 2 do
-		box(sign, UDim2.new(0.5, side * 236, 0, 18), px(13, 13), hex("2E2019"), { round = 6 })
+	local x = 320 - wide / 2
+	for i, letter in NAME do
+		local label = text(sign, letter[1], UDim2.fromOffset(x + letter[2] * BIG / 2, 66 + (i % 3 - 1) * 4), px(120, 130), BIG, if i > 7 then hex("FFE23D") else WHITE)
+		label.Rotation, label.ZIndex = ({ -4, 3, -2, 4, -3 })[i % 5 + 1], 3
+		x += letter[2] * BIG
 	end
-	for _, s in { { -250, 90, 22 }, { -170, 130, 30 }, { 40, 90, 20 }, { 210, 150, 28 } } do
-		box(sign, UDim2.new(0.5, s[1], 0, 1), px(s[2], s[3]), hex("F5FAFE"), { round = s[3] / 2 })
-	end
-	text(sign, "Race a Yeti", UDim2.fromScale(0.5, 0.52), UDim2.fromScale(1, 1), 92, hex("FFF6E4"))
-	-- Полоса: жёлоб в доске, по нему катится яйцо.
-	local rail = box(low, UDim2.new(0.5, 0, 1, -92), px(620, 44), hex("5B4030"), { round = 8 })
-	local track = box(rail, UDim2.fromScale(0.5, 0.5), px(596, 20), hex("3A281D"), { round = 4 })
-	parts.fill = box(track, UDim2.fromScale(0, 0.5), UDim2.fromScale(0, 1), hex("C6403A"), { AnchorPoint = V2(0, 0.5), round = 4 })
-	local egg = box(track, UDim2.fromScale(0, 0.5), px(38, 46), hex("EAF4FC"), { round = 19 })
-	box(egg, UDim2.fromScale(0.5, 0.52), UDim2.new(1, 0, 0, 11), hex("4FA3DD"))
-	box(egg, UDim2.fromScale(0.5, 0.52), px(9, 9), hex("EAF4FC"), { Rotation = 45 })
+	-- Полоса: по чернильному жёлобу катится яйцо.
+	local rail = slab(low, UDim2.new(0.5, 0, 1, -104), 660, 54, 15, INK)
+	local track = box(rail, UDim2.fromScale(0.5, 0.5), px(632, 26), INK, { ZIndex = 3 })
+	parts.fill = box(track, UDim2.fromScale(0, 0.5), UDim2.fromScale(0, 1), hex("FFE23D"), { AnchorPoint = V2(0, 0.5), round = 5 })
+	local egg = box(track, UDim2.fromScale(0, 0.5), px(66, 78), INK, { round = 33 })
+	box(egg, UDim2.fromScale(0.5, 0.5), px(60, 72), WHITE, { round = 30 })
+	box(egg, UDim2.fromScale(0.5, 0.5), px(48, 60), hex("35B6FF"), { round = 24 })
+	box(egg, UDim2.fromScale(0.5, 0.5), px(48, 16), WHITE)
+	box(egg, UDim2.fromScale(0.5, 0.5), px(16, 16), hex("FF4D5E"), { Rotation = 45 })
 	parts.egg = egg
-	parts.number = text(low, "0%", UDim2.new(0.5, 0, 1, -44), px(200, 40), 30, hex("5B4030"))
+	parts.number = text(low, "0%", UDim2.new(0.5, 0, 1, -40), px(220, 46), 40, WHITE)
 	parts.scale, parts.lowScale, parts.all, parts.low, parts.back = scale, lowScale, all, low, back
 	screen.Parent = parent
 	return screen
@@ -167,7 +201,8 @@ function Loading.paint(t: number, k: number, view: Vector2)
 	for i, name in { "z1", "z2", "z3" } do
 		local u = (t * 0.32 + i / 3) % 1
 		parts[name].Position = at(190 + u * 190, -96 - u * 44 + 8 * math.sin(u * 9)) -- в сторону: выше висит вывеска и отрезала бы буквы
-		parts[name].TextTransparency = 1 - math.sin(u * math.pi) * 0.9 * (1 - open)
+		local faint = 1 - math.sin(u * math.pi) * (1 - open)
+		parts[name].TextTransparency, parts[name .. "s"].Transparency = faint, faint
 	end
 end
 

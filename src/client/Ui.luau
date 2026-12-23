@@ -86,12 +86,13 @@ local SLAB: { [string]: { rim: string, fill: string, slice: Rect?, lip: number }
 	chip = { rim = "118707564258023", fill = "133457526777392", slice = Rect.new(24, 24, 48, 48), lip = 5 },
 	card = { rim = "81185335740424", fill = "140687586796716", slice = Rect.new(42, 42, 66, 66), lip = 7 },
 	octo = { rim = "73494392305010", fill = "122116121316054", lip = 10 },
+	world = { rim = "110152859194742", fill = "81536075520466", lip = 6 }, -- вывеска в самом мире, тянется целиком
 }
 -- Плоские, без канта: вкладки, поля ввода, счётчики.
 local FLAT: { [string]: { id: string, slice: Rect } } = { flat = { id = "140435208816768", slice = Rect.new(22, 22, 42, 42) }, slot = { id = "84631636192691", slice = Rect.new(14, 14, 34, 34) } }
 local PIC: { [string]: { id: string } } = {
 	rays = { id = "121914129459713" }, slant = { id = "122942269437001" }, check = { id = "101085508371800" }, cross = { id = "134452176419900" }, bolt = { id = "128830108004613" }, arrow = { id = "91332690036078" }, rush = { id = "127786935505589" }, shield = { id = "98796489388769" }, magnet = { id = "138944604848032" }, lock = { id = "133401741033881" }, gear = { id = "134012873229324" },
-	station = { id = "102521752333325" }, coin = { id = "140111629913533" }, egg = { id = "100166870271169" },
+	coin = { id = "140111629913533" }, egg = { id = "100166870271169" },
 }
 -- Знак или плоская плашка. Знаки красятся color, цветные картинки оставляем белыми.
 function Ui.pic(parent: Instance?, name: string, pos: UDim2, size: UDim2, color: Color3?, anchor: Vector2?): ImageLabel

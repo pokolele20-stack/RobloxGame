@@ -368,16 +368,14 @@ local function screen()
 	end
 	gui.top, gui.low, gui.open = bar(0), bar(1), 0
 	gui.words = Ui.text(frame, "", UDim2.fromScale(0.5, 0.865), UDim2.fromScale(0.8, 0.08), 40, { over = true, anchor = V2(0.5, 1) })
-	-- Название: буквы с толщиной, как вырезанные на воротах.
-	local title = Ui.box(frame, UDim2.fromScale(0.665, 0.71), UDim2.fromOffset(520, 110), V2(0.5, 0.5))
-	for i, color in { Ui.INK, Ui.CREAM } do
-		local label = Ui.text(title, "Race a Yeti", UDim2.fromOffset(0, if i == 1 then 4 else 0), UDim2.fromScale(1, 1), 100, { color = color })
-		label.FontFace = Font.new("rbxasset://fonts/families/DenkOne.json")
-		Ui.new("UIStroke", { Thickness = 4, Color = Ui.INK, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual }, label)
+	-- Название: буквы вразнобой, «Yeti» жёлтым, как на экране загрузки.
+	local title = Ui.title(frame, "Race a Yeti", UDim2.fromScale(0.645, 0.7), 94, V2(0.5, 0.5))
+	for i, letter in title:GetChildren() do
+		(letter :: TextLabel).TextColor3 = if i > 7 then Ui.C.yellow else Ui.WHITE
 	end
 	title.Visible = false
 	gui.title, gui.titleScale = title, Ui.scale(title)
-	gui.skip = Ui.button(frame, L.t("skip"), UDim2.new(1, -20, 1, -5), UDim2.fromOffset(Ui.wide(L.t("skip"), 28) + 64, 58), Ui.C.timber, Film.skip, { anchor = V2(1, 1), px = 28 })
+	gui.skip = Ui.button(frame, L.t("skip"), UDim2.new(1, -20, 1, -5), UDim2.fromOffset(Ui.wide(L.t("skip"), 28) + 64, 58), Ui.C.slate, Film.skip, { anchor = V2(1, 1), px = 28 })
 end
 
 local function stage()

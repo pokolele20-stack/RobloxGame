@@ -2,7 +2,7 @@
 local arg = "--ARG"
 local wide, ru = tonumber(string.sub(arg, 1, -2)), string.sub(arg, -1) == "1"
 env.view = Vector2.new(wide, ({ [844] = 390, [1024] = 768 })[wide] or 720)
-if ru then mod("L10n").ru = true Ui.russian() end
+if ru then mod("L10n").ru = true end
 local Products, Rules = require(Shared.Products), require(Shared.Drill)
 Products.products.Pull50.id, Products.products.Pull100.id = 1, 1
 Hud.init() Windows.init() Camp.build()
