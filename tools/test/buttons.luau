@@ -469,6 +469,13 @@ local function till(fn, limit)
 	end
 	return fn()
 end
+-- Сцены здесь иногда идут быстрее часов (C.speed). Часы сервера обгоняют настоящие на столько же, иначе он сочтёт заезд ускоренным.
+local ahead = 0
+do
+	local Runs = server.require(G.Runs)
+	local now = Runs.now
+	Runs.now = function() return now() + ahead end
+end
 local function join(name, id, o)
 	local input = { InputBegan = signal(), InputChanged = signal(), InputEnded = signal(), JumpRequest = signal(), WindowFocusReleased = signal(), TouchEnabled = o.touch == true, KeyboardEnabled = o.touch ~= true, MouseEnabled = o.touch ~= true, GamepadEnabled = false }
 	function input.GetFocusedTextBox()
@@ -507,6 +514,7 @@ local function join(name, id, o)
 			for _ = 1, if side.alive then side.speed else 0 do
 				render:Fire(dt)
 			end
+			ahead += dt * math.max(0, side.speed - 1)
 		end
 	end)
 	C.require(Real:GetService("ReplicatedFirst").First.Start)
