@@ -61,18 +61,18 @@ local function sled(id: string, en: string, ru: string, tier: number, cost: numb
 	return { id = id, en = en, ru = ru, tier = tier, cost = cost, zone = zone, speed = speed, shields = shields, basket = basket, magnet = magnet or 0, nitro = nitro or 0, coins = coins or 0 }
 end
 B.sledList = {
-	sled("sled_start", "Grandpa's sled", "Санки", 1, 0, 1, 0, 0, 1),
-	sled("sled_husky", "Husky", "Нарты каюра", 2, 250, 1, 0.02, 0, 2),
-	sled("sled_moss", "Moss canoe", "Лесной чёлн", 3, 6000, 2, 0.04, 1, 2),
-	sled("sled_crystal", "Glass coach", "Хрустальная карета", 4, 120000, 3, 0.06, 1, 3, 3),
-	sled("sled_sun", "Sun barge", "Ладья солнца", 5, 2e6, 4, 0.08, 1, 3, 3, 0.4),
-	sled("sled_candy", "Gingerbread", "Карамельные сани", 6, 3e7, 5, 0.1, 2, 3, 3, 0.4, 0.15),
-	sled("sled_lava", "The Bull", "Лавовый вездеход", 7, 5e8, 6, 0.12, 2, 4, 4, 0.8, 0.15),
-	sled("sled_shroom", "Snail house", "Грибной дом", 8, 8e9, 7, 0.14, 2, 5, 5, 0.8, 0.25),
-	sled("sled_comet", "Comet", "Комета", 9, 1.5e11, 8, 0.17, 3, 6, 7, 1.2, 0.4),
-	sled("sled_yeti", "Yeti's chair", "Трон йети", 0, nil, 1, 0, 0, 0),
-	sled("sled_aurora", "Northern lights", "Северное сияние", 0, nil, 1, 0, 0, 0),
-	sled("sled_drakkar", "Drakkar", "Драккар", 0, nil, 1, 0, 0, 0),
+	sled("sled_start", "Wooden Sled", "Деревянные сани", 1, 0, 1, 0, 0, 1),
+	sled("sled_husky", "Husky Sled", "Сани хаски", 2, 250, 1, 0.02, 0, 2),
+	sled("sled_moss", "Forest Sled", "Лесные сани", 3, 6000, 2, 0.04, 1, 2),
+	sled("sled_crystal", "Crystal Sled", "Кристальные сани", 4, 120000, 3, 0.06, 1, 3, 3),
+	sled("sled_sun", "Desert Sled", "Пустынные сани", 5, 2e6, 4, 0.08, 1, 3, 3, 0.4),
+	sled("sled_candy", "Candy Sled", "Сладкие сани", 6, 3e7, 5, 0.1, 2, 3, 3, 0.4, 0.15),
+	sled("sled_lava", "Lava Sled", "Лавовые сани", 7, 5e8, 6, 0.12, 2, 4, 4, 0.8, 0.15),
+	sled("sled_shroom", "Mushroom Sled", "Грибные сани", 8, 8e9, 7, 0.14, 2, 5, 5, 0.8, 0.25),
+	sled("sled_comet", "Comet Sled", "Сани-комета", 9, 1.5e11, 8, 0.17, 3, 6, 7, 1.2, 0.4),
+	sled("sled_yeti", "Yeti Sled", "Сани йети", 0, nil, 1, 0, 0, 0),
+	sled("sled_aurora", "Swan Sled", "Сани-лебедь", 0, nil, 1, 0, 0, 0),
+	sled("sled_drakkar", "Dragon Sled", "Сани-дракон", 0, nil, 1, 0, 0, 0),
 }
 B.sleds = {} :: { [string]: Sled }
 for _, row in B.sledList do

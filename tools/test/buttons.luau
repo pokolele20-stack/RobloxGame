@@ -1096,7 +1096,7 @@ local function first()
 	check("первая погоня записана", till(function() return data.Intro end, 4) and money() == 100)
 	paid("итог первой погони", money())
 	tap("итог первой погони", till(function() return find(L.t("intro_go"), C.gui.Over) end), function() return #C.gui.Over:GetDescendants() < 5 end)
-	check("в лагере видна кнопка «В путь»", find(L.t("go"), C.gui.Camp))
+	check("в лагере видна кнопка «Старт»", find(L.t("go"), C.gui.Camp))
 	counted("после первой погони")
 end
 
@@ -2226,10 +2226,10 @@ local function phone()
 	policy.ArePaidRandomItemsRestricted = true
 	client("Newbie", 101, { locale = "ru-ru", touch = true, view = Vector2.new(844, 390) })
 	check("вернувшийся сразу в лагере", till(function() return C.gui:FindFirstChild("Camp") and C.gui.Camp:FindFirstChildWhichIsA("Frame").Visible and find(L.t("go"), C.gui.Camp) end, 20))
-	check("язык русский", L.ru and L.t("go") == "В путь")
+	check("язык русский", L.ru and L.t("go") == "Старт")
 	check("«Пока тебя не было» на экране", till(function() return find(L.t("great"), C.gui.Windows) end, 4))
 	-- Лист не закрыли и сразу поехали: на дорогу он не попадает.
-	check("под листом нет «В путь»", not go())
+	check("под листом нет «Старт»", not go())
 	C.sim = nil
 	player.Character.HumanoidRootPart.CFrame = CFrame.new(0, 4, C.mod("Path").START_Z + 72)
 	driving("от ворот мимо листа")
@@ -2341,7 +2341,7 @@ local function slow()
 	press(cross())
 	hatched("окно закрыли раньше ответа", Enum.KeyCode.Space)
 	check("после сцены лагерь целый", not title() and go())
-	-- Открыл яйцо и сразу «В путь»: сцена не пропадает, заезд начинается после неё.
+	-- Открыл яйцо и сразу «Старт»: сцена не пропадает, заезд начинается после неё.
 	C.sim = nil
 	open("nests")
 	press(win(L.t("hatch")))
