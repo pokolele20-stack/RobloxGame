@@ -987,12 +987,12 @@ local function loadBoard(key: string)
 	end
 end
 function builders.top(b: Frame, _data: any)
-	for i, key in { "Best", "Week", "Rebirths" } do
-		Ui.button(b, L.t(({ "top_best", "week", "rebirths" })[i]), UDim2.new((i - 1) / 3, 5, 0, 0), UDim2.new(1 / 3, -10, 0, 58), if board == key then C.red else C.leaf, function()
+	for i, key in { "Best", "Week", "Rebirths", "Wins" } do
+		Ui.button(b, L.t(({ "top_best", "week", "rebirths", "duel_wins" })[i]), UDim2.new((i - 1) / 4, 5, 0, 0), UDim2.new(1 / 4, -10, 0, 58), if board == key then C.red else C.leaf, function()
 			board = key
 			Windows.rebuild()
 			loadBoard(key)
-		end, { px = 25 })
+		end, { px = 22 })
 	end
 	local list = Ui.scroll(b, UDim2.fromOffset(4, 66), UDim2.new(1, -4, 1, -66))
 	list.Name = "List"
@@ -1012,7 +1012,10 @@ function builders.top(b: Frame, _data: any)
 		Ui.text(f, tostring(entry.rank), mid - UDim2.fromOffset(0, 3), UDim2.fromOffset(70, 50), if i <= 3 then 34 else 28, { anchor = MIDDLE, color = if i <= 3 then Ui.INK else nil })
 		Ui.new("ImageLabel", { BackgroundTransparency = 1, Image = `rbxthumb://type=AvatarHeadShot&id={entry.userId}&w=100&h=100`, Position = UDim2.new(0, 116, 0.5, -3), Size = UDim2.fromOffset(54, 54), AnchorPoint = MIDDLE }, f)
 		Ui.text(f, entry.displayName, UDim2.fromOffset(154, 0), UDim2.new(1, -400, 1, -6), 28, { align = LEFT, raw = true })
-		Ui.text(f, if board == "Rebirths" then L.num(entry.value) else L.t("far", L.far(entry.value)), UDim2.new(1, -240, 0, 0), UDim2.new(0, 216, 1, -6), 30, { align = RIGHT, color = C.yellow })
+		if board == "Wins" then
+			Ui.cup(f, UDim2.new(1, -44, 0.5, -3), 40)
+		end
+		Ui.text(f, if board == "Rebirths" or board == "Wins" then L.num(entry.value) else L.t("far", L.far(entry.value)), UDim2.new(1, if board == "Wins" then -290 else -240, 0, 0), UDim2.new(0, 216, 1, -6), 30, { align = RIGHT, color = C.yellow })
 	end
 end
 
@@ -1073,10 +1076,14 @@ function builders.rebirth(b: Frame, data: any)
 end
 
 function builders.settings(b: Frame, data: any)
-	local COLOR, PICTURE = { C.violet, C.pink, C.orange, C.cyan, C.leaf }, { "note", "speaker", "globe", "chest", "frost_jerboa.normal" }
+	-- Музыка и звуки делят первую строку, гонкам вторая.
+	local COLOR, PICTURE = { C.violet, C.pink, C.orange, C.cyan, C.leaf, C.blue }, { "note", "speaker", "globe", "chest", "frost_jerboa.normal", "cup" }
+	local PLACE = { 1, 1, 3, 4, 5, 2 }
 	local function row(i: number, text: string): ImageLabel
-		local f = Ui.panel(b, UDim2.new(0, 4, 0, 4 + (i - 1) * 95), UDim2.new(1, -8, 0, 86), COLOR[i], nil, "card")
-		if i <= 3 then
+		local f = Ui.panel(b, UDim2.new(if i == 2 then 0.5 else 0, 4, 0, 4 + (PLACE[i] - 1) * 95), UDim2.new(if i <= 2 then 0.5 else 1, -8, 0, 86), COLOR[i], nil, "card")
+		if PICTURE[i] == "cup" then
+			Ui.cup(f, UDim2.new(0, 62, 0.5, -4), 66)
+		elseif i <= 3 then
 			Ui.pic(f, PICTURE[i], UDim2.new(0, 62, 0.5, -4), UDim2.fromOffset(76, 76), nil, MIDDLE)
 		else
 			Ui.sticker(f, PICTURE[i], UDim2.new(0, 62, 0.5, -8), UDim2.fromOffset(112, 112)).Rotation = -5
@@ -1085,7 +1092,7 @@ function builders.settings(b: Frame, data: any)
 		return f
 	end
 	local function line(i: number, text: string, value: string, on: boolean, act: () -> ())
-		Ui.button(row(i, text), value, UDim2.new(1, -20, 0.5, -3), UDim2.fromOffset(200, 60), if on then C.green else C.off, act, { anchor = V2(1, 0.5), px = 28 })
+		Ui.button(row(i, text), value, UDim2.new(1, -20, 0.5, -3), UDim2.fromOffset(if i <= 2 then 130 else 200, 60), if on then C.green else C.off, act, { anchor = V2(1, 0.5), px = 28 })
 	end
 	for i, key in { "music", "sound" } do
 		local off = data.settings[key] == true
@@ -1093,6 +1100,10 @@ function builders.settings(b: Frame, data: any)
 			ask("Setting", key, not off)
 		end)
 	end
+	local shut = data.settings.duel_off == true
+	line(6, L.t("duel_set"), L.t(if shut then "off" else "on"), not shut, function()
+		ask("Setting", "duel_off", not shut)
+	end)
 	-- Язык меняется сразу. Второй зависит от языка самого Roblox: русский из наших строк, остальные переводит Roblox.
 	local locale = LocalizationService.RobloxLocaleId
 	local tongue = row(3, L.t("translate"))

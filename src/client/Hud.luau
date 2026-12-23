@@ -29,7 +29,8 @@ local Hud = {
 	open = nil :: ((string, boolean?) -> ())?, -- открыть окно по имени, ставит Windows
 	run_ = nil :: ((world: number?) -> ())?, -- начать заезд, ставит Main
 	offer = nil :: ((string) -> ())?, -- показать, что в наборе, ставит Offer
-	person = nil :: ((Player) -> ())?, -- админ нажал на игрока в списке, ставит Main
+	person = nil :: ((Player) -> ())?, -- нажали на игрока в списке, ставит Main
+	invite = nil :: (() -> ())?, -- позвать друга в игру, ставит Duel
 	train_ = nil :: ((string) -> ())?, -- тренировать зверя, ставит Main
 	training = false, -- идёт тренировка: заезд, окна и круги лагеря ждут
 	-- Стрелки указателя. Внутри окна это вкладки.
@@ -133,10 +134,11 @@ local function closer(parent: Instance, name: string, pos: UDim2, act: () -> ())
 end
 
 -- Игроки сервера справа: место, лицо, имя, яйцо мира, до которого дошёл, скорость. Своя строка жёлтая.
--- Админ открывает игрока нажатием на строку.
+-- У кого есть кубки гонок, вместо яйца они. Нажатие на чужую строку зовёт на гонку, админу открывает его панель.
 local WHO_ROW, WHO_MAX = 40, 5
 local whoKey = ""
 local whoSpeed: { TextLabel } = {}
+local INVITE = 42 -- кнопка «Позвать друга» под списком
 local function showWho(force: boolean?)
 	local rows: { { player: Player, speed: number, zone: number } } = {}
 	for _, player in Env.players() do
@@ -147,7 +149,7 @@ local function showWho(force: boolean?)
 	end)
 	local key = ""
 	for _, row in rows do
-		key ..= `{row.player.UserId}:{row.zone}:{row.player:GetAttribute("Admin")} `
+		key ..= `{row.player.UserId}:{row.zone}:{row.player:GetAttribute("Admin")}:{row.player:GetAttribute("Wins")} `
 	end
 	-- Порядок прежний: меняются только числа, строка не пропадает из-под пальца.
 	if key == whoKey and not force then
@@ -165,7 +167,11 @@ local function showWho(force: boolean?)
 	list.Visible = not small and refs.who.frame.Visible
 	refs.who.frame.Position, refs.who.frame.Size = UDim2.new(1, -20, 0, top), UDim2.fromOffset(if small then 160 else 300, 40)
 	list.Position = UDim2.new(1, -320, 0, top + 42)
-	refs.boosts.Position = UDim2.new(1, -24, 0, if small then top + 48 else top + 50 + math.min(#rows, WHO_MAX) * WHO_ROW)
+	local low = top + 42 + math.min(#rows, WHO_MAX) * WHO_ROW
+	if refs.whoInvite then
+		refs.whoInvite.Visible, refs.whoInvite.Position = list.Visible, UDim2.new(1, -20, 0, low)
+	end
+	refs.boosts.Position = UDim2.new(1, -24, 0, if small then top + 48 else low + 8 + (if refs.whoInvite then INVITE else 0))
 	list.Size = UDim2.fromOffset(304, math.min(#rows, WHO_MAX) * WHO_ROW)
 	list:ClearAllChildren()
 	Ui.new("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }, list)
@@ -173,7 +179,7 @@ local function showWho(force: boolean?)
 		local mine = row.player == Env.player
 		local size = UDim2.fromOffset(300, WHO_ROW - 2)
 		local color = if mine then C.yellow else C.slate
-		local f: GuiObject = if Env.player:GetAttribute("Admin")
+		local f: GuiObject = if not mine or Env.player:GetAttribute("Admin")
 			then Ui.button(list, "", UDim2.new(), size, color, function()
 				if Hud.person then
 					Hud.person(row.player)
@@ -186,9 +192,29 @@ local function showWho(force: boolean?)
 		Ui.new("ImageLabel", { BackgroundTransparency = 1, Image = `rbxthumb://type=AvatarHeadShot&id={row.player.UserId}&w=48&h=48`, Position = UDim2.fromOffset(33, 2), Size = UDim2.fromOffset(30, 30) }, f)
 		local name = row.player.DisplayName
 		Ui.text(f, name, UDim2.fromOffset(70, 0), UDim2.new(0, 116, 1, -5), Ui.fitpx(name, 116, 19, true), { align = LEFT, raw = true, color = if row.player:GetAttribute("Admin") and not mine then C.yellow else ink }).TextTruncate = Enum.TextTruncate.AtEnd
-		Ui.sticker(f, Eggs.forZone(row.zone), UDim2.new(0, 206, 0.5, -3), UDim2.fromOffset(38, 38))
+		local wins = (row.player:GetAttribute("Wins") :: number?) or 0
+		if wins > 0 then
+			Ui.cup(f, UDim2.new(0, 200, 0.5, -3), 24)
+			Ui.text(f, L.num(wins), UDim2.fromOffset(214, 0), UDim2.new(0, 28, 1, -5), Ui.fitpx(L.num(wins), 28, 17), { align = LEFT, color = ink })
+		else
+			Ui.sticker(f, Eggs.forZone(row.zone), UDim2.new(0, 206, 0.5, -3), UDim2.fromOffset(38, 38))
+		end
 		whoSpeed[i] = Ui.text(f, L.num(row.speed), UDim2.new(1, -78, 0, 0), UDim2.new(0, 66, 1, -5), 19, { align = RIGHT, color = ink })
 	end
+end
+
+-- Друга на сервере нет: кнопка под списком. Появляется, когда Roblox разрешает приглашать (Duel).
+function Hud.who()
+	if Hud.invite and not refs.whoInvite then
+		local f = Ui.button(refs.who.frame.Parent, L.t("duel_invite"), UDim2.new(1, -20, 0, 0), UDim2.fromOffset(300, INVITE - 4), C.green, function()
+			if Hud.invite then
+				Hud.invite()
+			end
+		end, { anchor = V2(1, 0), px = 20, quiet = true }).frame
+		f.Name = "InviteFriend"
+		refs.whoInvite = f
+	end
+	showWho(true)
 end
 
 -- Совет над кнопкой заезда: что купить или сделать сейчас. По карману: цена на зелёной плите, нажал и купил.
@@ -460,6 +486,9 @@ function Hud.quiet(on: boolean): boolean
 	local goal = not on and not guided and refs.stepFill:GetAttribute("On") == true
 	refs.step.frame.Visible, refs.stepSmall.frame.Visible = goal and not folded("f_step"), goal and folded("f_step")
 	refs.who.frame.Visible, refs.whoList.Visible = not on, not on and not folded("f_who")
+	if refs.whoInvite then
+		refs.whoInvite.Visible = refs.whoList.Visible
+	end
 	refs.starter.frame.Visible = not on and not shut and refs.starterPrice:GetAttribute("On") == true
 	local data = State.data
 	local menu = data ~= nil and data.settings.g_done == true and folded("f_menu")
@@ -1096,7 +1125,7 @@ end
 local ERR: { [string]: string } = {
 	SoldOut = "sold_out", NotEnough = "not_enough", EquipFull = "full", BagFull = "bag_full", Restricted = "restricted", Unavailable = "not_sold", AlreadyOwned = "owned", LimitReached = "owned",
 	TooEarly = "too_early", NotComplete = "too_early", Locked = "too_early", AlreadyClaimed = "taken", Empty = "nest_empty", LastPet = "last_pet", Max = "max", NotOwned = "gone", Late = "too_late",
-	Tired = "drill_tired", Gone = "admin_gone", ["Admin:BagFull"] = "admin_full", ["Drill.Start:Max"] = "drill_max",
+	Tired = "drill_tired", Gone = "admin_gone", ["Admin:BagFull"] = "admin_full", ["Drill.Start:Max"] = "drill_max", ["Duel.Answer:Late"] = "duel_missed",
 	TooFast = "busy", Busy = "busy", NotReady = "busy", NetworkError = "no_link",
 	["Codes.Redeem:NotFound"] = "code_bad", ["Codes.Redeem:Invalid"] = "code_bad", ["Codes.Redeem:AlreadyRedeemed"] = "code_used", ["Codes.Redeem:Locked"] = "code_wait",
 	["Run.FreeRevive:Unavailable"] = "taken", ["Pets.Fuse:NotEnough"] = "fuse_why", ["Pets.FuseAll:NotEnough"] = "fuse_why", ["Pets.Feed:NotEnough"] = "none_left", ["Potion.Use:NotEnough"] = "none_left", ["Rebirth:NotEnough"] = "slow",

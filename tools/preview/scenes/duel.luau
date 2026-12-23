@@ -13,7 +13,16 @@ local tail = `{mineW}{hisW}` .. (if has("ru") then "_ru" else "") .. (if has("ph
 local pets, t = team({ "storm_wolf:normal:200", "snow_markhor:normal:120", "sun_lion:gold:60" })
 State.set(state({ speed = 1e13, pets = pets, team = t, best = 3000, runs = 9, sled = "sled_husky", world = 8, wins = 4, settings = { g_done = true } }))
 -- Соперник: свой персонаж и своя упряжка.
-local other = char:Clone() other.Name = "Fox" other.Parent = WS
+local function human(shirt, skin)
+	local look = Instance.new("HumanoidDescription")
+	for part, hex in { Head = skin, LeftArm = skin, RightArm = skin, Torso = shirt, LeftLeg = "2B2B4A", RightLeg = "2B2B4A" } do look[part .. "Color"] = Color3.fromHex(hex) end
+	local m = game:GetService("Players"):CreateHumanoidModelFromDescription(look, Enum.HumanoidRigType.R15)
+	m.Parent = WS m.HumanoidRootPart.Transparency = 1
+	return m
+end
+char.Parent = nil
+local mine = human("1D74D8", "F5CD30") me.Character = mine root = mine.HumanoidRootPart
+local other = human("E0489D", "C68642") other.HumanoidRootPart.Anchored = true
 table.insert(env.players, setmetatable({ DisplayName = "NordicFox", Name = "NordicFox", UserId = 77, Character = other, attrs = { Team = "night_panther:normal:12,frost_narwhal:normal:12:celestial,leaf_pangolin:gold:9", Wins = 7, Speed = 5e5, Best = 9000 } }, { __index = me }))
 root.CFrame = State.campSpawn()
 local now, his, line = 1000, nil, {}

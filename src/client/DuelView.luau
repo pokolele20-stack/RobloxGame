@@ -81,9 +81,9 @@ local tall, away = 0, 0
 type Spot = { d: number, x: number, y: number }
 local eye: Spot?, aim: Spot? = nil, nil
 local fov = 70
-local watch = 0 -- 0 смотрю за собой, 1 за соперником
-local watching = false
+local watching = false -- пойман первым и смотрю гонку соперника
 local outcome: any = nil -- итог с сервера
+local quiet = 0 -- сколько секунд сервер должен был ответить и молчит
 local settled = 0 -- сколько прошло с итога
 local plate: BasePart? = nil
 local lines: Folder? = nil
@@ -196,7 +196,7 @@ local function build(new: Info)
 	Ui.text(g, new.name, UDim2.new(), UDim2.fromScale(1, 1), 40, { over = true, raw = true, color = Ui.C.yellow }).TextScaled = true
 	plate = anchor
 	tape, clock, goAt, ran, counted, gap, outcome, settled = Tape.new(), -LEAD, nil, false, 4, 0, nil, 0
-	eye, aim, watch, watching = nil, nil, 0, false
+	eye, aim, watching, quiet = nil, nil, false, 0
 	table.clear(mine)
 	fov = 62
 	phase = "build"
@@ -208,6 +208,7 @@ local function build(new: Info)
 	Hud.runStart(sim :: any, false, true)
 	Hud.riding(false)
 	DuelHud.stop()
+	DuelHud.closeResult()
 	Sound.music("run")
 end
 
@@ -451,7 +452,7 @@ local function draw(s: Side, dt: number, state: Sim.State, d: number, x: number,
 			local d0, v0 = state.d, state.v
 			state.d, state.v = d, v
 			if s.i == 1 or state.lead < 110 or clock < 0.5 then
-				s.guard.chase(dt, state, clock < 0, nil)
+				s.guard.chase(dt, state, false, nil) -- на старте встаёт за камерой: ближе он закрыл бы дорогу
 			end
 			state.d, state.v, state.lead = d0, v0, far0
 		end
@@ -519,8 +520,8 @@ local function camera(dt: number, s: Side, state: Sim.State, d: number, x: numbe
 		local e = smooth((c - TURN) / 1.25)
 		local long = math.max(me.party.length, him.party.length)
 		local mid = DuelTrack.GAP / 2
-		local reach = (long + 58) / wide
-		local front: Spot = { d = reach - 8 * smooth(c / 3), x = mid - 30 + 12 * smooth(c / 3.4), y = 15 }
+		local reach = (long + 40) / wide
+		local front: Spot = { d = reach - 8 * smooth(c / 3), x = mid - 30 + 12 * smooth(c / 3.4), y = 12 }
 		local a = { d = long * 0.1, x = mid, y = 7 + 7 * smooth((c - GUARD) / 0.8) }
 		-- По дуге слева от своей упряжки, над обочиной: зверей не задевает.
 		local bend = math.sin(e * math.pi)
@@ -586,6 +587,12 @@ function DV.update(dt: number)
 		return
 	end
 	park(true)
+	-- Связь пропала, и сервер молчит: в лагерь, а не ждать вечно.
+	quiet = if goAt and clock < Rules.TIME + Rules.GRACE + 6 or phase == "podium" then 0 else quiet + dt
+	if quiet > 25 or goAt and quiet > 2 then
+		quiet = -1e9
+		task.spawn(DV.leave)
+	end
 	if phase == "podium" then
 		if me == nil then
 			DuelEnd.update(dt)

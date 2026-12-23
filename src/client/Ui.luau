@@ -445,4 +445,27 @@ function Ui.model(parent: Instance, rig: any, pos: UDim2, size: UDim2, anchor: V
 	return view
 end
 
+-- Кубок наклейкой: белый кант, под ним золото. size: высота.
+function Ui.cup(parent: Instance, pos: UDim2, size: number): Frame
+	local box = Ui.box(parent, pos, UDim2.fromOffset(size, size), Vector2.new(0.5, 0.5))
+	local function piece(x: number, y: number, w: number, h: number, round: number, color: Color3, grow: number, z: number)
+		local f = Ui.new("Frame", { BackgroundColor3 = color, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, y), Size = UDim2.new(w, grow, h, grow), ZIndex = z }, box)
+		Ui.new("UICorner", { CornerRadius = UDim.new(round, 0) }, f)
+	end
+	for z, row in { { Ui.WHITE, math.max(6, size * 0.12) }, { Ui.C.gold, 0 } } :: { { any } } do
+		for side = -1, 1, 2 do -- ручки: кольца, середину закрывает чаша
+			piece(0.5 + side * 0.27, 0.27, 0.36, 0.32, 0.5, row[1], row[2], z)
+		end
+		piece(0.5, 0.29, 0.54, 0.42, 0.3, row[1], row[2], z + 2)
+		piece(0.5, 0.17, 0.54, 0.2, 0.12, row[1], row[2], z + 2)
+		piece(0.5, 0.6, 0.13, 0.32, 0.2, row[1], row[2], z + 2)
+		piece(0.5, 0.83, 0.46, 0.15, 0.25, row[1], row[2], z + 2)
+	end
+	for side = -1, 1, 2 do
+		piece(0.5 + side * 0.32, 0.27, 0.14, 0.15, 0.5, Ui.WHITE, 0, 2)
+	end
+	piece(0.36, 0.25, 0.08, 0.2, 0.5, Ui.C.yellow, 0, 5)
+	return box
+end
+
 return Ui

@@ -26,6 +26,8 @@ local Offer = require(script.Parent.Offer)
 local World = require(script.Parent.World)
 local Camp = require(script.Parent.CampView)
 local RunView = require(script.Parent.RunView)
+local Duel = require(script.Parent.Duel)
+local DuelView = require(script.Parent.DuelView)
 local Film = require(script.Parent.Film)
 local Drill = require(script.Parent.Drill)
 local Controls = require(script.Parent.Controls)
@@ -48,6 +50,7 @@ Hud.init()
 Windows.init()
 Guide.init()
 Offer.init()
+Duel.init()
 Hud.show(false)
 pcall(function()
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
@@ -101,9 +104,14 @@ local function startRun(world: number?)
 	starting = false
 end
 Hud.run_ = startRun
-Hud.person = function(player: Player)
-	AdminPanel.open(player)
+Hud.person = function(who: Player)
+	if player:GetAttribute("Admin") then
+		AdminPanel.open(who)
+	else
+		Duel.open(who)
+	end
 end
+AdminPanel.race = Duel.open
 -- Админ пересматривает фильм первого входа: заезда после него нет.
 AdminPanel.film = function()
 	if starting or Hud.training or RunView.active or Film.active or World.indoors then
@@ -190,6 +198,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 	World.update(dt)
 	Film.update(dt)
 	RunView.update(dt)
+	DuelView.update(dt)
 	if wasActive ~= RunView.active then
 		wasActive = RunView.active
 		if not wasActive then

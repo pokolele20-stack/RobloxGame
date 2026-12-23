@@ -5,7 +5,6 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Rules = require(Shared:WaitForChild("Duel"))
 local Zones = require(Shared:WaitForChild("Zones"))
 local Env = require(script.Parent.Env)
-local Hud = require(script.Parent.Hud)
 local L = require(script.Parent.L10n)
 local Sound = require(script.Parent.Sound)
 local State = require(script.Parent.State)
@@ -22,29 +21,6 @@ function DH.face(parent: Instance, id: number, pos: UDim2, size: number, color: 
 	local pic = Ui.new("ImageLabel", { BackgroundColor3 = C.slate, BorderSizePixel = 0, Image = `rbxthumb://type=AvatarHeadShot&id={id}&w=150&h=150`, AnchorPoint = V2(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -8, 1, -8) }, ring)
 	Ui.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, pic)
 	return ring
-end
-
--- Кубок наклейкой: белый кант, под ним золото. size: высота.
-function DH.cup(parent: Instance, pos: UDim2, size: number): Frame
-	local box = Ui.box(parent, pos, UDim2.fromOffset(size, size), V2(0.5, 0.5))
-	local function piece(x: number, y: number, w: number, h: number, round: number, color: Color3, grow: number, z: number)
-		local f = Ui.new("Frame", { BackgroundColor3 = color, BorderSizePixel = 0, AnchorPoint = V2(0.5, 0.5), Position = UDim2.fromScale(x, y), Size = UDim2.new(w, grow, h, grow), ZIndex = z }, box)
-		Ui.new("UICorner", { CornerRadius = UDim.new(round, 0) }, f)
-	end
-	for z, row in { { Ui.WHITE, math.max(6, size * 0.12) }, { C.gold, 0 } } :: { { any } } do
-		for side = -1, 1, 2 do -- ручки: кольца, середину закрывает чаша
-			piece(0.5 + side * 0.27, 0.27, 0.36, 0.32, 0.5, row[1], row[2], z)
-		end
-		piece(0.5, 0.29, 0.54, 0.42, 0.3, row[1], row[2], z + 2)
-		piece(0.5, 0.17, 0.54, 0.2, 0.12, row[1], row[2], z + 2)
-		piece(0.5, 0.6, 0.13, 0.32, 0.2, row[1], row[2], z + 2)
-		piece(0.5, 0.83, 0.46, 0.15, 0.25, row[1], row[2], z + 2)
-	end
-	for side = -1, 1, 2 do
-		piece(0.5 + side * 0.32, 0.27, 0.14, 0.15, 0.5, Ui.WHITE, 0, 2)
-	end
-	piece(0.36, 0.25, 0.08, 0.2, 0.5, C.yellow, 0, 5)
-	return box
 end
 
 -- Ряд открытых миров: мир своей дорожки. Возвращает, какой выбран сейчас.
@@ -147,21 +123,18 @@ function DH.closeCard()
 		card, ask = nil, nil
 	end
 end
-function DH.cardFor(): boolean
-	return card ~= nil
-end
--- state: "ask" можно звать, "wait" ждём ответа, иначе слово причины.
-function DH.cardState(state: string, name: string)
+-- state: ask можно звать, wait ждём ответа, load спрашиваем сервер, иначе код отказа.
+function DH.cardState(state: string)
 	local b = ask
 	if b then
 		local free = state == "ask" or state == "wait"
-		b.label.Text = if state == "ask" then L.t("duel_ask") elseif state == "wait" then L.t("duel_stop") else L.t("duel_" .. state)
+		b.label.Text = if state == "ask" then L.t("duel_ask") elseif state == "wait" then L.t("duel_stop") elseif state == "load" then "" else L.t("duel_" .. state)
 		b.label.TextSize = Ui.fitpx(b.label.Text, 330, if state == "ask" then 34 else 26, true)
 		b.set(if state == "ask" then C.green elseif state == "wait" then C.orange else C.off)
 		b.frame.Active = free
 	end
 end
-function DH.card(player: Player, id: number, act: () -> ())
+function DH.card(player: Player, id: number, act: () -> (), close: () -> ())
 	DH.closeCard()
 	local f = Ui.panel(layer, UDim2.fromScale(0.5, 0.52), UDim2.fromOffset(460, 372), C.violet, V2(0.5, 0.5), "card")
 	card = f
@@ -170,13 +143,13 @@ function DH.card(player: Player, id: number, act: () -> ())
 	DH.face(f, id, UDim2.fromOffset(84, 78), 116, C.yellow)
 	local name = player.DisplayName
 	Ui.text(f, name, UDim2.fromOffset(158, 22), UDim2.fromOffset(250, 42), Ui.fitpx(name, 250, 36, true), { align = LEFT, raw = true })
-	DH.cup(f, UDim2.fromOffset(178, 94), 40)
+	Ui.cup(f, UDim2.fromOffset(178, 94), 40)
 	Ui.text(f, tostring((player:GetAttribute("Wins") :: number?) or 0), UDim2.fromOffset(206, 76), UDim2.fromOffset(200, 36), 28, { align = LEFT })
 	Ui.text(f, L.t("duel_pick"), UDim2.new(0, 0, 0, 144), UDim2.new(1, 0, 0, 28), 22)
 	DH.worlds(f, UDim2.new(0.5, 0, 0, 178), 420)
 	ask = Ui.button(f, "", UDim2.new(0.5, 0, 1, -22), UDim2.fromOffset(400, 74), C.off, act, { anchor = V2(0.5, 1), px = 34 })
 	ask.frame.Name = "Ask"
-	local x = Ui.button(f, "", UDim2.new(1, -8, 0, 8), UDim2.fromOffset(52, 54), C.red, DH.closeCard, { anchor = V2(0.5, 0.5), pic = "octo", quiet = true })
+	local x = Ui.button(f, "", UDim2.new(1, -8, 0, 8), UDim2.fromOffset(52, 54), C.red, close, { anchor = V2(0.5, 0.5), pic = "octo", quiet = true })
 	x.frame.Name = "Close"
 	Ui.pic(x.frame, "cross", UDim2.new(0.5, 0, 0.5, -2), UDim2.fromOffset(22, 22), nil, V2(0.5, 0.5))
 end
@@ -214,8 +187,8 @@ function DH.run(dt: number, gap: number, left: number, shield: boolean, mine: bo
 	b.side = if math.abs(far) > 1.5 then math.sign(far) else b.side
 	b.fill.BackgroundColor3 = if b.side >= 0 then C.green else C.red
 	local whole = math.floor(math.abs(far) + 0.5)
-	b.gap.Text = if whole == 0 then L.t("duel_even") else (if far > 0 then "+" else MINUS) .. L.t("far", whole)
-	b.gap.TextColor3 = if whole == 0 then Ui.WHITE elseif b.side > 0 then C.green:Lerp(Ui.WHITE, 0.25) else C.red:Lerp(Ui.WHITE, 0.3)
+	b.gap.Text = if whole == 0 or b.side == 0 then L.t("duel_even") else (if far > 0 then "+" else MINUS) .. L.t("far", whole)
+	b.gap.TextColor3 = if whole == 0 or b.side == 0 then Ui.WHITE elseif b.side > 0 then C.green:Lerp(Ui.WHITE, 0.25) else C.red:Lerp(Ui.WHITE, 0.3)
 	b.time.Text = string.format("%d:%02d", math.max(0, math.ceil(left)) // 60, math.max(0, math.ceil(left)) % 60)
 	b.shield.Visible = shield
 	for face, out in { [b.me] = mine, [b.him] = his } do
@@ -276,11 +249,6 @@ function DH.stop()
 		bar = nil
 	end
 end
-function DH.hideBar()
-	if bar then
-		bar.box.Visible = false
-	end
-end
 
 -- Итог: справа, слева на экране пьедестал.
 local sheet: ImageLabel? = nil
@@ -304,7 +272,7 @@ function DH.result(r: any, his: { id: number, name: string }, rematch: () -> (),
 		local p = Ui.panel(f, UDim2.fromOffset(if i == 1 then 26 else 278, 96), UDim2.fromOffset(236, 166), if best then C.gold else C.slate, nil, "card")
 		DH.face(p, row.id, UDim2.new(0.5, 0, 0, 54), 86, if i == 1 then C.yellow else Ui.WHITE)
 		if best then
-			DH.cup(p, UDim2.new(0.5, 62, 0, 34), 56).Rotation = 10
+			Ui.cup(p, UDim2.new(0.5, 62, 0, 34), 56).Rotation = 10
 		end
 		Ui.text(p, row.name, UDim2.fromOffset(10, 98), UDim2.new(1, -20, 0, 22), Ui.fitpx(row.name, 210, 18, true), { raw = true })
 		Ui.text(p, if r.left and i == 2 then L.t("duel_gone") else L.t("far", L.far(row.far)), UDim2.fromOffset(6, 116), UDim2.new(1, -12, 0, 38), if r.left and i == 2 then 24 else 34)
@@ -314,7 +282,7 @@ function DH.result(r: any, his: { id: number, name: string }, rematch: () -> (),
 		Ui.sticker(prize, "coin", UDim2.fromOffset(56, 40), UDim2.fromOffset(92, 92)).Rotation = -6
 		Ui.text(prize, "+" .. L.num(r.coins), UDim2.fromOffset(108, 0), UDim2.new(0, if r.cup then 170 else 360, 1, -6), 42, { align = LEFT })
 		if r.cup then
-			DH.cup(prize, UDim2.new(1, -166, 0.5, -3), 68)
+			Ui.cup(prize, UDim2.new(1, -166, 0.5, -3), 68)
 			Ui.text(prize, "+1", UDim2.new(1, -126, 0, 0), UDim2.new(0, 60, 1, -6), 42, { align = LEFT })
 			Ui.text(prize, L.t("duel_total", r.wins), UDim2.new(1, -70, 0, 0), UDim2.new(0, 62, 1, -6), 20)
 		end
@@ -325,7 +293,7 @@ function DH.result(r: any, his: { id: number, name: string }, rematch: () -> (),
 	Ui.button(f, L.t("camp"), UDim2.new(0, 26, 1, -34), UDim2.fromOffset(160, 74), C.slate, home, { anchor = V2(0, 1), px = 26 }).frame.Name = "Home"
 	again = Ui.button(f, "", UDim2.new(1, -26, 1, -34), UDim2.fromOffset(312, 84), C.green, rematch, { anchor = V2(1, 1), px = 34 });
 	(again :: Ui.Button).frame.Name = "Again"
-	DH.again(if r.left then "gone" else "ask", his.name)
+	DH.again(if r.left then "gone" else "ask")
 	if not Env.test then
 		local rest = f.Position
 		f.Position = UDim2.new(1, 320, 0.5, 10)
@@ -333,7 +301,7 @@ function DH.result(r: any, his: { id: number, name: string }, rematch: () -> (),
 	end
 end
 -- Кнопка реванша: ask можно звать, wait ждём его, call он уже хочет, gone его нет.
-function DH.again(state: string, name: string)
+function DH.again(state: string)
 	local b = again
 	if b then
 		local text = L.t("duel_again_" .. state)
@@ -345,10 +313,6 @@ function DH.again(state: string, name: string)
 			Sound.play("zone", 1.2)
 		end
 	end
-end
-
-function DH.show(on: boolean)
-	Hud.show(on)
 end
 
 return DH

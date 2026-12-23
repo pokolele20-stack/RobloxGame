@@ -220,6 +220,7 @@ function Duels.tick()
 	for player, row in table.clone(again) do
 		if now >= row.ends then
 			again[player] = nil
+			Push("Duel.Off"):Fire(player, { kind = "bye" })
 		end
 	end
 	local seen: { [Race]: boolean } = {}
