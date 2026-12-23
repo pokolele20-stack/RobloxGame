@@ -5,7 +5,7 @@ return {
 	["astral_leviathan:ice"] = "rbxassetid://83424620426866",
 	["astral_leviathan:normal"] = "rbxassetid://76714214190047",
 	["astral_leviathan:rainbow"] = "rbxassetid://100893156849345",
-	["big_bo:normal"] = "rbxassetid://76273134670182",
+	["big_bo:normal"] = "rbxassetid://89669047199472",
 	["bo_finch:normal"] = "rbxassetid://84621955347150",
 	["bo_rowan:normal"] = "rbxassetid://122493237102613",
 	["candy_baku:gold"] = "rbxassetid://116056745124810",

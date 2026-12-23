@@ -1,4 +1,4 @@
--- Большой Бо в настоящем движке. bo: спереди, сзади, лицо, рядом хранитель и сани. bo:face три лица, bo:roar рёв и бег, bo:fly птицы и рябина после удара, bo:world Бо на трассе в снегу, лаве и космосе.
+-- Большой Бо в настоящем движке. bo: спереди, сзади, лицо, рядом хранитель и сани. bo:face три лица, bo:act рёв, приветствие и скачок, bo:fly птицы и рябина после удара, bo:icon лицо для кнопки, bo:world Бо на трассе в снегу, лаве и космосе.
 local Rig, Animator, Bo = mod("Rig"), mod("Animator"), mod("Bo")
 local arg = "--ARG"
 if arg == "world" then
@@ -51,17 +51,31 @@ if arg == "face" then
 		run(40)
 		look("bo_" .. f[1], V3(-14, 38, -58), V3(0, 38, -4), 32)
 	end
-elseif arg == "roar" then
-	-- Рёв и бег походки ape: борода не тонет в груди, снег остаётся на плечах.
-	for i, m in { "roar", "roar", "grab", "run", "idle" } do
-		for _ = 1, if i == 1 then 24 else 12 do
-			Animator.step(bo.rig, 1 / 30, CFrame.identity, m, if m == "run" or m == "grab" then 60 else 0)
-			Bo.step(bo, 1 / 30)
-		end
-		Rig.flush()
-		look("bo_r" .. i, V3(-60, 34, -86), V3(0, 32, 0), 46)
+elseif arg == "act" then
+	-- Свои позы по времени: вдох и рёв, приветствие, скачок на месте.
+	bo.act = "roar"
+	for i = 1, 3 do run(11) look("bo_roar" .. i, V3(-44, 24, -118), V3(0, 28, 0), 38) end
+	bo.act = nil run(50)
+	bo.act = "wave"
+	for i = 1, 6 do run(13) look("bo_wave" .. i, V3(-14, 34, -120), V3(4, 30, 0), 40) end
+	bo.act = nil run(60)
+	bo.act, bo.pace = "run", 60
+	run(30)
+	for i = 1, 8 do run(4) look("bo_run" .. i, V3(-120, 32, -26), V3(0, 24, 0), 40) end
+elseif arg == "icon" then
+	-- Лицо на прозрачном: одна и та же модель на чёрном и на белом, tools/preview/icon.py вычитает фон.
+	env.view = Vector2.new(1024, 512)
+	bo.happy = 0.6
+	run(40)
+	local screen = Instance.new("ScreenGui") screen.Parent = gui
+	for i = 0, 1 do
+		local back = Instance.new("Frame") back.Size, back.Position = UDim2.fromOffset(512, 512), UDim2.fromOffset(512 * i, 0) back.BackgroundColor3 = Color3.new(i, i, i) back.BorderSizePixel = 0 back.Parent = screen
+		local view = Instance.new("ViewportFrame") view.Size = UDim2.fromScale(1, 1) view.BackgroundTransparency = 1 view.Parent = back
+		bo.rig.model:Clone().Parent = view
+		local eye = Instance.new("Camera") eye.FieldOfView = 23 eye.CFrame = CFrame.lookAt(V3(-16, 38, -84), V3(-3.5, 38.5, -2)) eye.Parent = view
+		view.CurrentCamera = eye
 	end
-	bo.rig.anim.want, bo.rig.anim.next = nil, 1e9
+	shot("bo_icon", "gui")
 elseif arg == "fly" then
 	bo.fly = true
 	run(16)

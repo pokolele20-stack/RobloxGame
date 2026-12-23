@@ -19,6 +19,7 @@ local Make = require(script.Parent.Make)
 local Party = require(script.Parent.Party)
 local Path = require(script.Parent.Path)
 local Animator = require(script.Parent.Animator)
+local CampBo = require(script.Parent.CampBo)
 local TrackView = require(script.Parent.TrackView)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
@@ -306,6 +307,8 @@ function Camp.build()
 	-- Пещера, в которой спит король йети.
 	house("cave", YETI * CFrame.new(0, 0, 10))
 	solid(Vector3.new(36, 30, 16), YETI * CFrame.new(0, 15, -5.4)) -- до края бороды и лап: под спящего не зайти
+
+	CampBo.build(folder)
 
 	station("trade", Vector3.new(-28, 0, 236), "FFD93D")
 	station("garage", Vector3.new(26, 0, 236), "FF6B7A")
@@ -1004,6 +1007,7 @@ function Camp.update(dt: number, inCamp: boolean)
 	elseif yeti then
 		Animator.step(yeti, dt, YETI, if event then "roar" else "sleep", 0)
 	end
+	CampBo.update(dt, every(CampBo.AT.Position, 60, 150), frames, Camp.film)
 	for _, spot in podium do
 		if spot.rig then
 			Animator.step(spot.rig, dt, spot.at, "idle", 0)
