@@ -48,7 +48,7 @@ Leaderboard.Init(Config.Leaderboard)
 require(LF.Codes).Init(Secrets.Codes)
 local Eggs, PetData, Sleds, Steps = require(RS.Shared.Eggs), require(RS.Shared.PetData), require(RS.Shared.Balance).sledList, require(RS.Shared.Journey)
 require(LF.DailyRewards).Init(Config.Daily)
-for _, n in { "Profile", "DailyQuests", "Pets", "Runs", "Progress", "Drill", "Events", "Store", "Journey", "Merchant" } do require(G[n]).Init() end
+for _, n in { "Profile", "DailyQuests", "Pets", "Runs", "Progress", "Drill", "Events", "Store", "Journey", "Merchant", "Admin" } do require(G[n]).Init() end
 
 local P, Balance, Track = require(G.Profile), require(RS.Shared.Balance), require(RS.Shared.Track)
 local player = Instance.new("Folder")
@@ -945,6 +945,85 @@ do -- заезд брошен без финиша, хранитель его д�
 	now += 1000 data.Speed = 1e9
 	local runs = data.Runs
 	r = call("Rebirth") check("перерождение сначала закрывает брошенный заезд", r.ok and data.Runs == runs + 1 and data.Speed == 0 and Cur.Get(player, "Coins") == 0 and player:GetAttribute("Running") == false, r.code)
+end
+do -- админ: чужому отказ на всё, админу каждая вещь, числа и вещи только из таблиц
+	use(copy(clean0))
+	local Admin = require(G.Admin)
+	local target, targetProfile = Instance.new("Folder"), { Data = copy(clean0), State = "active" }
+	for name, value in { DisplayName = "Гость", UserId = "" } do local part = Instance.new("StringValue") part.Name, part.Value, part.Parent = name, value, target end
+	people[target] = targetProfile
+	local his = targetProfile.Data.Game
+	Admin.find = function(id) return if id == 7 then target elseif id == 1 then player else nil end
+	Admin.filter = function(_, text) return "чисто: " .. text end
+	local all = {
+		{ "pet", "storm_phoenix", 10, "gold" }, { "item", "egg_space", 5, "" }, { "sled", "sled_comet", 0, "" }, { "coins", "", 5000, "" }, { "speed", "", 5000, "" }, { "rebirths", "", 3, "" },
+		{ "tread", "", 4, "" }, { "up", "magnet", 5, "" }, { "bring", "", 0, "" }, { "visit", "", 0, "" }, { "kick", "", 0, "" }, { "ban", "", 0, "" }, { "yeti", "", 0, "" }, { "track", "", 0, "" }, { "say", "всем привет", 0, "" },
+	}
+	for id in PetData.pets do if PetData.pets[id].rarity == 5 then all[1][2] = id break end end
+	local function go(row, id) return call("Admin", row[1], id or 7, row[2], row[3], row[4]) end
+	local wealth = function(d) return game:GetService("HttpService"):JSONEncode({ d.Speed, d.Rebirths, d.Tread, d.Up, d.Sleds, d.Team }) end
+	local before, coins, open = wealth(his), Cur.Get(target, "Coins"), {}
+	pushes.Announce = nil table.clear(kicked) table.clear(bans)
+	player:SetAttribute("Admin", true) -- подделанная метка прав не даёт
+	for _, row in all do r = go(row) if r.code ~= "Locked" then table.insert(open, row[1] .. ":" .. tostring(r.code)) end end
+	check("не админ: отказ на всё, ничего не выдано", #open == 0 and wealth(his) == before and Cur.Get(target, "Coins") == coins and #kicked == 0 and #bans == 0 and pushes.Announce == nil, table.concat(open, " "))
+	check("отказы видит сторож", Watch.level(player) > 0, Watch.level(player))
+	player:SetAttribute("Admin", nil)
+	Admin.enter(player) check("обычный игрок вошёл: метки нет", not Admin.is(player) and player:GetAttribute("Admin") == nil)
+	Admin.owner = function(p) return p == player end
+	Admin.enter(player) check("создатель вошёл: метку видят все", Admin.is(player) and player:GetAttribute("Admin") == true)
+	-- каждый зверь каждого окраса, каждый предмет, каждые сани
+	local bad = {}
+	for id in PetData.pets do for m in PetData.MUTATION do
+		his.Pets, his.Team = {}, {}
+		r = go({ "pet", id, 7, m })
+		local _, pet = next(his.Pets)
+		if not (r.ok and pet and pet.s == id and pet.m == m and PetData.level(pet.x) == 7 and #his.Team == 1) then table.insert(bad, id .. ":" .. m) end
+	end end
+	check("админ: каждый зверь, окрас и уровень", #bad == 0, table.concat(bad, " "))
+	his.Nests = {} for _ = 1, 9 do table.insert(his.Nests, { egg = "egg_snow", at = 0 }) end -- гнёзда заняты: яйца остаются в сумке
+	for id, def in Config.Inventory.items do
+		local had = Inventory.Count(target, id)
+		r = go({ "item", id, 3, "" }) if not r.ok or Inventory.Count(target, id) ~= had + 3 then table.insert(bad, id) end
+		go({ "item", id, def.maxStack, "" }) if Inventory.Count(target, id) ~= def.maxStack then table.insert(bad, id .. " сверх") end
+	end
+	check("админ: каждый предмет, больше стопки не бывает", #bad == 0, table.concat(bad, " "))
+	for id, sled in Balance.sleds do r = go({ "sled", id, 0, "" }) if r.ok ~= (sled.pass == nil) or sled.pass == nil and his.Sled ~= id then table.insert(bad, id) end end
+	check("админ: все сани, кроме саней от пропуска", #bad == 0, table.concat(bad, " "))
+	coins = Cur.Get(target, "Coins")
+	r = go({ "coins", "", 5000, "" }) check("админ: монеты", r.ok and Cur.Get(target, "Coins") == coins + 5000, r.code)
+	r = go({ "coins", "", 1e15, "" }) check("админ: монет не больше предела", r.ok and Cur.Get(target, "Coins") == 1e15, Cur.Get(target, "Coins"))
+	his.Speed = 100 r = go({ "speed", "", 5000, "" }) check("админ: скорость", r.ok and his.Speed == 5100, r.code)
+	his.Rebirths = 99 r = go({ "rebirths", "", 3, "" }) check("админ: перерождения до ста", r.ok and his.Rebirths == 100, r.code)
+	r = go({ "tread", "", 8, "" }) check("админ: дорожка", r.ok and his.Tread == 8, r.code)
+	for id, def in Balance.upgrades do r = go({ "up", id, def.max, "" }) if not r.ok or his.Up[id] ~= def.max then table.insert(bad, id) end end
+	check("админ: мастерская", #bad == 0, table.concat(bad, " "))
+	check("получивший видит, что пришло", pushes.Announce.kind == "gift" and pushes.Announce.what == "up")
+	check("выданное проходит проверку сохранения", #require(G.Save).check(targetProfile.Data) == 0)
+	-- чего нет в таблицах
+	before = wealth(his) coins = Cur.Get(target, "Coins")
+	for _, row in { { "pet", "nobody", 1, "normal" }, { "pet", "storm_wolf", 21, "normal" }, { "pet", "storm_wolf", 0, "normal" }, { "pet", "storm_wolf", 1.5, "normal" }, { "pet", "storm_wolf", 1, "black" }, { "item", "gold", 1, "" }, { "item", "treat", 0, "" }, { "item", "treat", 1e6, "" },
+		{ "sled", "sled_drakkar", 0, "" }, { "sled", "x", 0, "" }, { "coins", "", 0, "" }, { "coins", "", 0.5, "" }, { "coins", "", 1e16, "" }, { "coins", "", 0 / 0, "" }, { "speed", "", 1 / 0, "" }, { "rebirths", "", 101, "" }, { "tread", "", 9, "" }, { "tread", "", 0, "" }, { "up", "magnet", 11, "" }, { "up", "wings", 1, "" }, { "ban", "", 5, "" }, { "say", "  ", 0, "" }, { "wipe", "", 0, "" } } do
+		r = go(row) if r.ok then table.insert(bad, row[1] .. " " .. tostring(row[2]) .. " " .. tostring(row[3])) end
+	end
+	check("админ: лишнего не выдать", #bad == 0 and wealth(his) == before and Cur.Get(target, "Coins") == coins, table.concat(bad, ", "))
+	r = go({ "coins", "", 5, "" }, 99) check("игрока уже нет", r.code == "Gone", r.code)
+	-- перенос, выход, бан
+	for _, p in { player, target } do local char, root = Instance.new("Model"), Instance.new("Part") root.Name, root.Anchored, root.Parent, char.Parent = "HumanoidRootPart", true, char, workspace local v = Instance.new("ObjectValue") v.Name, v.Parent = "Character", p end
+	table.clear(kicked) table.clear(bans)
+	r = go({ "kick", "", 0, "" }) check("админ: выгнать", r.ok and #kicked == 1, r.code)
+	r = go({ "ban", "", 7, "" }) check("админ: закрыть вход на неделю", r.ok and bans[1].Duration == 7 * 86400 and bans[1].ApplyToUniverse == true, r.code)
+	r = go({ "ban", "", 0, "" }) check("админ: закрыть вход навсегда", r.ok and bans[2].Duration == -1, r.code)
+	r = go({ "ban", "", 0, "" }, 1) check("себя не выгнать", r.code == "Bad" and go({ "kick", "", 0, "" }, 1).code == "Bad" and #bans == 2, r.code)
+	r = go({ "yeti", "", 0, "" }, 1) check("админ: йети проснулся", r.ok and pushes.Announce.kind == "yeti", r.code)
+	local seed = workspace:GetAttribute("TrackSeed")
+	r = go({ "track", "", 0, "" }, 1) check("админ: новая трасса", r.ok and workspace:GetAttribute("TrackSeed") ~= seed, r.code)
+	r = go({ "say", "всем привет", 0, "" }, 1) check("админ: объявление через фильтр", r.ok and pushes.Announce.text == "чисто: всем привет", r.code)
+	Admin.filter = function() return nil end
+	r = go({ "say", "привет", 0, "" }, 1) check("фильтр не ответил: объявления нет", r.code == "Bad", r.code)
+	weeks = 0 Leaderboard.Add(player, "Week", 5) Leaderboard.Add(target, "Week", 7)
+	check("рекорды админа в таблицу не идут", weeks == 7, weeks)
+	people[target] = nil
 end
 table.insert(log, 1, fails == 0 and "ВСЁ ПРОШЛО" or ("ОШИБОК: " .. fails))
 return table.concat(log, "\n")

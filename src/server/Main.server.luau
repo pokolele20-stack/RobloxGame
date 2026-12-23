@@ -20,11 +20,13 @@ local Receipts = require(LF.Receipts)
 Receipts.Init(Config.Receipts)
 require(LF.Shop).Init(Config.Shop)
 
-Config.Leaderboard.boards.Best.source = function(_player: Player, profile: any): number
-	return if Watch.marked(profile) then 0 else profile.Data.Game.Best
+-- Сторожем отмеченные и админ в общие таблицы не попадают.
+local Admin = require(Game.Admin)
+Config.Leaderboard.boards.Best.source = function(player: Player, profile: any): number
+	return if Watch.marked(profile) or Admin.is(player) then 0 else profile.Data.Game.Best
 end
-Config.Leaderboard.boards.Rebirths.source = function(_player: Player, profile: any): number
-	return if Watch.marked(profile) then 0 else profile.Data.Game.Rebirths
+Config.Leaderboard.boards.Rebirths.source = function(player: Player, profile: any): number
+	return if Watch.marked(profile) or Admin.is(player) then 0 else profile.Data.Game.Rebirths
 end
 require(LF.Leaderboard).Init(Config.Leaderboard)
 require(LF.Codes).Init(Secrets.Codes)
@@ -40,6 +42,7 @@ require(Game.Drill).Init()
 require(Game.Events).Init()
 require(Game.Merchant).Init()
 require(Game.Store).Init()
+Admin.Init()
 
 Receipts.Start()
 PlayerData.Start()

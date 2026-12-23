@@ -121,7 +121,7 @@ end
 function Watch.marked(profile: any): boolean
 	return profile.Data.Watch.Strikes > 0
 end
-local function forget(player: Player, profile: any)
+function Watch.forget(player: Player, profile: any)
 	profile.Data.Leaderboards.Values = {}
 	for _, board in Config.Leaderboard.boards do
 		task.spawn(function()
@@ -153,7 +153,7 @@ local function act(player: Player, name: string)
 			mark.Strikes += 1
 			mark.Case, mark.Rule, mark.At = case, name, os.time()
 			PlayerData.MarkDirty(profile)
-			forget(player, profile)
+			Watch.forget(player, profile)
 			strikes = mark.Strikes
 		end
 		-- Навсегда только по верному сигналу.

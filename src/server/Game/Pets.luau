@@ -45,7 +45,8 @@ function Pets.fillNests(player: Player)
 end
 
 -- Новый зверь: на свободное место или вместо самого слабого, если он сильнее.
-function Pets.give(player: Player, data: P.Data, species: string, mutation: string): (string, boolean)
+-- x: опыт, если зверь приходит уже взрослым.
+function Pets.give(player: Player, data: P.Data, species: string, mutation: string, x: number?): (string, boolean)
 	-- Места нет: самый слабый зверь вне упряжки уходит в лес и оставляет лакомство.
 	if P.petCount(data) >= cap(player) then
 		local weakest, low = nil, math.huge
@@ -60,11 +61,11 @@ function Pets.give(player: Player, data: P.Data, species: string, mutation: stri
 			Inventory.Add(player, "treat", 1, { force = true })
 		end
 	end
-	local uid, isNew = P.addPet(data, species, mutation)
+	local uid, isNew = P.addPet(data, species, mutation, x)
 	if #data.Team < P.teamSlots(player, data) then
 		table.insert(data.Team, uid)
 	else
-		local weakest, low = nil, PetData.power(species, mutation)
+		local weakest, low = nil, PetData.power(species, mutation, x)
 		for i, other in data.Team do
 			local pet = data.Pets[other]
 			local power = if pet then PetData.power(pet.s, pet.m, pet.x) else 0
