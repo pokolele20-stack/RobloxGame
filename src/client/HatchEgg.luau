@@ -332,9 +332,9 @@ local function lose(e: any, name: string, push: number)
 		return
 	end
 	local out = n.at:VectorToWorldSpace(piece.out)
-	local side = if rnd() < 0.5 then -1 else 1
-	-- К зрителю летит слабее, чем вбок: иначе кусок закрывает полэкрана.
-	local v = V3(out.X * 17 + side * (3 + rnd() * 5), 9 + rnd() * 6 + out.Y * 6, if out.Z < 0 then out.Z * 3.5 else out.Z * 14) * push
+	local side = if abs(out.X) > 0.12 then math.sign(out.X) elseif rnd() < 0.5 then -1 else 1
+	-- Почти не летит к зрителю, а уходит вбок: иначе кусок закрывает полэкрана или падает перед самой дырой.
+	local v = V3(out.X * 13 + side * ((if out.Z < 0 then 9 else 3) + rnd() * 5), 9 + rnd() * 6 + out.Y * 6, if out.Z < 0 then out.Z * 3.5 else out.Z * 14) * push
 	chunk(e, piece, v, 6 + rnd() * 5, 2.2 + rnd())
 end
 -- Скорлупа разбита до степени level: куски отлетают, трещины бегут дальше.
@@ -663,7 +663,7 @@ local function scatter(e: any, v: number, life: number, pick: (any) -> boolean)
 			local side = if rnd() < 0.5 then -1 else 1
 			chunk(e, piece, V3(side * (15 + rnd() * 5), 34, 10), 7, life + 1.2)
 		elseif piece.id == "Ring" then
-			chunk(e, piece, V3((rnd() - 0.5) * 12, 40, 16), 5, life + 0.6)
+			chunk(e, piece, V3((if rnd() < 0.5 then -1 else 1) * (24 + rnd() * 6), 20, 24), 5, life) -- вбок и за спину: иначе висит перед зверем
 		else
 			local out = n.at:VectorToWorldSpace(piece.out)
 			local flat = V3(out.X, 0, out.Z)

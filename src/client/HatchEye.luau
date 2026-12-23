@@ -83,6 +83,7 @@ local function take(id: string, k: number, colors: { [string]: Color3 }, parent:
 			p.CastShadow = false
 			local neon = slot == "GlowIris" or slot == "GlowWhite"
 			p.Material = if neon then Enum.Material.Neon else Enum.Material.SmoothPlastic
+			p.Color = colors[slot] or p.Color
 			p.CFrame = CF(0, -500, 0)
 			p.Parent = model
 			table.insert(list, { part = p, node = node, at = source.Position * k, color = colors[slot], neon = neon })
@@ -135,7 +136,7 @@ function Eye.step(o: any, dt: number, hole: CFrame, light: Color3, back: Color3)
 	o.lid += (open - o.lid) * (1 - exp(-dt * (if open < o.lid then 34 else 15)))
 	-- Куда смотрит: на палец, а если его давно нет, осматривается.
 	local cam = Env.camera()
-	local pos = hole * V3(0, 0, (0.34 - o.out + o.k * 1.02) + (1 - o.near) * 1.5)
+	local pos = hole * V3(0, 0, (0.34 - o.out + o.k * 1.02) + (1 - o.near) * 0.35) -- дальше нельзя: лицо ушло бы в нутро яйца, и из него торчало бы светлое кольцо
 	if finger and Eye.clock - moved < 2.6 then
 		local at, seen = cam:WorldToViewportPoint(pos)
 		if seen then
@@ -155,7 +156,7 @@ function Eye.step(o: any, dt: number, hole: CFrame, light: Color3, back: Color3)
 	local face = CFrame.lookAt(pos, pos + out * 0.45 + to * 0.55) * A(-o.look.Y * 0.1, o.look.X * 0.1, sin(Eye.clock * 1.3) * 0.03)
 	local gaze = A(-o.look.Y * 0.36, o.look.X * 0.44, 0) -- палец справа на экране: глаз смотрит на зрителя, для него это влево, плюс
 	local upper, lower = A(-0.3 + 1.05 * o.lid, 0, 0), A(0.24 - 0.92 * o.lid, 0, 0)
-	local tone = clamp((o.near - 0.4) / 0.5, 0, 1)
+	local tone = clamp((o.near - 0.42) / 0.4, 0, 1)
 	local dark = back:Lerp(BLACK, 0.7)
 	if math.abs(tone - o.tone) > 0.02 or o.light ~= light or tone < 1 then
 		o.tone, o.light = tone, light
@@ -196,6 +197,9 @@ function Eye.reach(o: any, dt: number, hole: CFrame): number
 	o.on = true
 	local w = clamp((t - 0.2) / 0.3, 0, 1) * (if t < o.hold then 1 else 0)
 	local at = hole * A(0.1 + 0.16 * sin(t * 13) * w, 0.26 * sin(t * 9) * w, o.spin + 0.2 * sin(t * 7) * w) * CF(0, 0, 0.35 * o.k + 2.7 * o.k * (1 - out))
+	if o.kind == "hoof" then
+		at *= CF(0, 0.5 * o.k, -0.9 * o.k) * A(-0.75, 0, 0) -- копыто торцом похоже на кубик: выставлено дальше и опущено, видно ногу
+	end
 	for _, p in o.list do
 		table.insert(Rig.moveParts, p.part)
 		table.insert(Rig.moveFrames, at * CF(p.at))

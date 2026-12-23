@@ -152,7 +152,8 @@ function HatchWorld.new(e: any, id: string, parent: Instance): any
 	local high = math.max(26, e.tall * 1.5)
 	for _, d in look.near do
 		local up = d.up or 0
-		drift(e, d, CF(0, if up < 0 then high * 0.75 else high * 0.4, 6), V3(R * 2 + 40, high * (if up < 0 then 0.6 else 0.9), R * 2 + 30), parent)
+		-- Перед зрителем погоды нет: снежинка или искра у самого объектива закрыла бы морду.
+		drift(e, d, face * CF(0, if up < 0 then high * 0.75 else high * 0.4, R * 0.25 + 10), V3(R * 2 + 40, high * (if up < 0 then 0.6 else 0.9), R * 1.5 + 22), parent)
 	end
 	-- Туман стелется за помостом и зверя не закрывает.
 	local back = face
