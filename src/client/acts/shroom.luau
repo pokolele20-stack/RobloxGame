@@ -8,16 +8,19 @@ type Move = Kit.Move
 local E: { [string]: Kit.Act } = {}
 
 -- Кукловод: то, чего нет в общей игре телом. bend[кость] поворот поверх позы (головы гидры живут порознь), spin кувырок всего тела.
+-- hold[кость] от 0 до 1: своя поза кости гаснет, остаётся только bend (крылья в покое машут со случайного места, а раскрытию нужен точный миг).
 -- Поза зверя пишется заново каждый кадр, поэтому добавка не копится: отдельно помнится, что стояло до неё.
-local function puppet(e: any): { bend: { [string]: CFrame }, spin: CFrame? }
-	local own: { bend: { [string]: CFrame }, spin: CFrame? } = { bend = {}, spin = nil }
+type Puppet = { bend: { [string]: CFrame }, hold: { [string]: number }, spin: CFrame? }
+local function puppet(e: any): Puppet
+	local own: Puppet = { bend = {}, hold = {}, spin = nil }
 	local place, was = e.rig.place, {}
 	e.rig.place = function(rig: any, root: CFrame)
 		for name, turn in own.bend do
 			local node = rig.nodes[rig.index[name]]
 			local last = was[name]
 			local base = if last and last[2] == node.rot then last[1] else node.rot
-			node.rot = base * turn
+			local hold = own.hold[name]
+			node.rot = (if hold then base:Lerp(CF(), hold) else base) * turn
 			was[name] = { base, node.rot }
 		end
 		place(rig, if own.spin then root * own.spin else root)
@@ -260,15 +263,15 @@ end }
 
 -- Три головы не ладят. Боковые выглядывают из скорлупы и цапаются, средняя поднимается между ними, и обе смолкают. Потом все трое рычат разом.
 E.toxic_hydra = { time = 5.1, bowl = true, hero = { turn = 0.3, high = 0.1, look = 0.38, see = 1.42 }, shots = {
-	{ t = 0, turn = 0.16, high = 0.3, look = 0.21, see = 0.46, on = 0 },
-	{ t = 1.05, turn = -0.06, high = 0.22, look = 0.21, see = 0.37, on = 0 },
-	{ t = 1.6, turn = 0.02, high = 0.12, look = 0.24, see = 0.42, on = 0 },
+	{ t = 0, turn = 0.2, high = 0.4, look = 0.24, see = 0.44, on = 0 },
+	{ t = 1.05, turn = 0.05, high = 0.36, look = 0.26, see = 0.37, on = 0 },
+	{ t = 1.6, turn = 0.08, high = 0.16, look = 0.28, see = 0.44, on = 0 },
 	-- Чаша лопнула: камера падает к лапам, гидра растёт над ней.
 	{ t = 2.05, turn = 0.3, high = 0.05, look = 0.42, see = 1.3, on = 0.5 },
 	{ t = 2.75, turn = 0.25, high = 0.05, look = 0.45, see = 1.25 },
 	-- Перебранка крупно.
-	{ t = 2.95, turn = -0.12, high = 0.5, look = 0.68, see = 0.72, cut = true },
-	{ t = 3.85, turn = 0.05, high = 0.46, look = 0.68, see = 0.66 },
+	{ t = 2.95, turn = -0.12, high = 0.5, look = 0.68, see = 0.8, cut = true },
+	{ t = 3.85, turn = 0.05, high = 0.46, look = 0.68, see = 0.78 },
 	{ t = 3.9, turn = 0.2, high = 0.05, look = 0.46, see = 1.12, cut = true },
 	{ t = 4.5, turn = 0.26, high = 0.06, look = 0.46, see = 1.24 },
 }, play = function(e: any): Move
@@ -277,11 +280,11 @@ E.toxic_hydra = { time = 5.1, bowl = true, hero = { turn = 0.3, high = 0.1, look
 	local out, slam = 1.66, 2.62
 	local cry = 4.05
 	e.world.want, e.world.light = 0.34, 0.34
-	local deep = if e.egg then 0.3 else 0
+	local deep = if e.egg then 1.7 else 0
 	local play = e:path({
-		{ 0, 0, 0.3, y = deep - 0.9, yaw = 0 },
-		{ 0.5, 0, 0.3, y = deep, yaw = 0 },
-		{ out - 0.2, 0, 0.3, y = deep, yaw = 0 },
+		{ 0, 0, 0.8, y = deep - 1.6, yaw = 0 },
+		{ 0.4, 0, 0.8, y = deep, yaw = 0 },
+		{ out - 0.2, 0, 0.8, y = deep, yaw = 0 },
 		{ out + 0.1, 0, 0, y = 0, yaw = 0.05 },
 		{ 2.9, 0, 0, yaw = 0.15 },
 		{ 3.7, 0, 0, yaw = 0.3 },
@@ -293,7 +296,7 @@ E.toxic_hydra = { time = 5.1, bowl = true, hero = { turn = 0.3, high = 0.1, look
 	e:pose({ { 0, {} }, { 4.7, {} }, { 5.3, { look = -0.2 } }, { 6.4, { look = -0.15 } }, { 7.4, {} } })
 	-- Головы порознь: { секунда, шея вверх, шея вбок, голова вверх, голова вбок, пасть }. L левая от зверя, R правая, A средняя. Вбок плюс: к левому плечу.
 	local plan: { [string]: { any } } = {
-		A = { { 0, -1.15, 0, -0.5, 0, 0 }, { 1.05, -1.15, 0, -0.5, 0, 0 }, { 1.4, 0.25, 0, 0.15, 0, -0.2 }, { 1.62, 0.1, 0, -0.25, 0, -0.5 }, { 2.4, 0, 0, 0, 0, 0 }, { 2.85, 0, 0, -0.1, 0, 0 },
+		A = { { 0, 1.7, 0, -0.6, 0, 0 }, { 1.05, 1.7, 0, -0.6, 0, 0 }, { 1.4, 0.25, 0, 0.15, 0, -0.2 }, { 1.62, 0.1, 0, -0.25, 0, -0.5 }, { 2.4, 0, 0, 0, 0, 0 }, { 2.85, 0, 0, -0.1, 0, 0 },
 			{ 3.1, 0, 0.12, -0.15, 0.45, 0 }, { 3.36, 0, -0.12, -0.15, -0.45, 0 }, { 3.6, 0.12, 0, 0.05, 0, 0 }, { 3.95, 0, 0, 0, 0, 0 }, { 4.15, -0.1, -0.1, -0.35, -0.05, 0 }, { 4.75, -0.1, -0.1, -0.3, -0.05, 0 }, { 5.3, 0, 0, 0, 0, 0 } },
 		L = { { 0, -0.7, 0.1, 0, 0, 0 }, { 0.22, 0.1, 0.15, 0.1, 0.3, 0 }, { 0.62, 0.1, -0.05, 0.05, -0.7, 0 }, { 0.8, 0.2, 0.2, 0.2, -0.6, -0.6 }, { 0.92, -0.05, -0.4, -0.1, -0.5, 0.1 }, { 1.12, 0.1, 0.1, 0, -0.5, -0.4 }, { 1.45, -0.25, 0.35, -0.3, 0.1, 0 }, { 2.4, 0, 0, 0, 0, 0 },
 			{ 2.9, 0.15, 0.1, 0.1, -0.5, -0.5 }, { 3.02, 0, -0.32, -0.1, -0.55, -0.7 }, { 3.2, 0.1, 0, 0, -0.55, -0.3 }, { 3.32, 0, -0.34, -0.1, -0.5, -0.7 }, { 3.5, 0, 0.05, 0, -0.3, 0 }, { 3.66, -0.12, 0.12, -0.1, 0.1, 0 }, { 3.95, 0, 0.1, 0, 0, 0 }, { 4.15, 0.1, 0.1, -0.1, -0.5, 0 }, { 4.75, 0.1, 0.1, -0.1, -0.5, 0 }, { 5.3, 0, 0.05, 0, -0.3, 0 }, { 5.8, 0, 0.05, 0, -0.3, 0 } },
@@ -360,7 +363,7 @@ E.toxic_hydra = { time = 5.1, bowl = true, hero = { turn = 0.3, high = 0.1, look
 end }
 
 -- Вылезла с мятыми крыльями, дрожит, греется. Расправила, и на них четыре глаза-луны во весь экран. Вспорхнула неловко, как пушинка.
-E.moon_moth = { time = 3.2, bowl = true, hero = { turn = 0.16, high = 0.4, look = 0.5, see = 1.42 }, shots = {
+E.moon_moth = { time = 3.2, bowl = true, hero = { turn = 0.16, high = 0.4, look = 0.58, see = 1.55 }, shots = {
 	{ t = 0, turn = 0.3, high = 0.62, look = 0.42, see = 0.82, on = 0 },
 	{ t = 0.95, turn = 0.05, high = 0.44, look = 0.5, see = 0.66, on = 0 },
 	{ t = 1.3, turn = 0, high = 0.42, look = 0.72, see = 1.3, on = 0 },
@@ -387,13 +390,19 @@ E.moon_moth = { time = 3.2, bowl = true, hero = { turn = 0.16, high = 0.4, look 
 		{ 9, 0, 0, how = "fly", y = 0, yaw = 0.3 },
 	}, open - 0.06, open + 0.3)
 	e:pose({
-		{ 0, { fold = 1.3, beat = -0.5, head = -0.3 } }, { 0.5, { fold = 1.3, beat = -0.45, head = 0.1 } }, { 0.72, { fold = 1.3, beat = -0.45, look = 0.4 } }, { 0.9, { fold = 1.3, beat = -0.45, look = -0.3 } },
-		{ open - 0.06, { fold = 1.5, beat = 0.3, head = -0.35, pitch = -0.1 } }, -- собралась
-		{ open + 0.16, { fold = -0.35, beat = 0.25, head = 0.15, pitch = 0.18 } }, -- распахнула
-		{ open + 0.5, { fold = -0.3, beat = 0.12, head = 0.05, pitch = 0.12 } },
-		{ fly - 0.05, { beat = 0.9, pitch = -0.05 } }, { fly + 0.1, { beat = -0.9, pitch = 0.1 } }, { fly + 0.26, {} },
+		{ 0, { head = -0.3 } }, { 0.5, { head = 0.1 } }, { 0.72, { look = 0.4 } }, { 0.9, { look = -0.3 } },
+		{ open - 0.06, { head = -0.35, pitch = -0.1 } }, -- собралась
+		{ open + 0.16, { head = 0.15, pitch = 0.18 } }, -- распахнула
+		{ open + 0.5, { head = 0.05, pitch = 0.12 } },
+		{ fly - 0.05, { pitch = -0.05 } }, { fly + 0.1, { pitch = 0.1 } }, { fly + 0.26, {} },
 		{ 3.2, {} }, { 3.6, { tilt = 0.25, look = 0.15 } }, { 4.4, { tilt = 0.2, look = 0.1 } }, { 5, {} },
 	})
+	-- Крылья: { секунда, вверх, сложены }.
+	local plan = {
+		{ 0, -0.5, 1.3 }, { 0.5, -0.45, 1.3 }, { 0.94, -0.45, 1.3 }, { open - 0.04, 0.3, 1.5 },
+		{ open + 0.13, -0.28, -0.45 }, { open + 0.27, 0.12, -0.28 }, { open + 0.42, 0.02, -0.33 }, { fly - 0.2, 0.08, -0.3 }, -- хлоп и качнулись
+		{ fly - 0.03, 1, 0 }, { fly + 0.12, -0.8, 0 }, { fly + 0.26, 0, 0 }, { 9, 0, 0 },
+	}
 	-- Пыльца на раскрытии сыплется с крыльев.
 	e:cue(open + 0.08, function()
 		e:boom(0.5, "egg", 1.35)
@@ -419,11 +428,23 @@ E.moon_moth = { time = 3.2, bowl = true, hero = { turn = 0.16, high = 0.4, look 
 		local curl = 1 - soft(t, open, open + 0.2)
 		local shiver = 0.13 * sin(t * 88) * hump(t, 0.55, 0.75, open - 0.1, open)
 		local flap = 0.75 * sin((t - fly) * 27) * hump(t, fly + 0.1, fly + 0.2, 2.7, 3.3)
+		local i = 1
+		while i < #plan - 1 and plan[i + 1][1] <= t do
+			i += 1
+		end
+		local u = soft(t, plan[i][1], plan[i + 1][1])
+		local up, fold = plan[i][2] + (plan[i + 1][2] - plan[i][2]) * u, plan[i][3] + (plan[i + 1][3] - plan[i][3]) * u
+		local mine = 1 - soft(t, 2.7, 3.4) -- дальше машет сама
 		for side = -1, 1, 2 do
 			local tail = if side < 0 then "L" else "R"
-			own.bend["WingF" .. tail .. "1"] = A(0, 0, side * (shiver + flap))
-			own.bend["WingH" .. tail .. "1"] = A(0, 0, side * (shiver + flap * 0.7))
-			own.bend["WingF" .. tail .. "2"] = A(0, -side * 0.9 * curl, side * -0.8 * curl)
+			for _, row in { "F", "H" } do
+				local one = "Wing" .. row .. tail .. "1"
+				own.hold[one] = mine
+				own.bend[one] = A(0.12 * fold, -side * 0.75 * fold, side * (up - 0.12 * fold + shiver + flap * (if row == "F" then 1 else 0.7)))
+			end
+			local tip = "WingF" .. tail .. "2"
+			own.hold[tip] = mine
+			own.bend[tip] = A(0.08 * fold, -side * 0.5 * fold, side * (0.7 * up - 0.12 * fold)) * A(0, -side * 0.9 * curl, side * -0.8 * curl)
 		end
 		own.spin = CF(0, h * 0.4, 0) * A(0, 0, 0.3 * sin((t - fly) * 9) * hump(t, fly + 0.1, 2.2, 2.6, 3.1)) * CF(0, -h * 0.4, 0)
 		return at, mood, speed
