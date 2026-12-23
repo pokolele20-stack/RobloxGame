@@ -9,6 +9,7 @@ end
 local LF, Game = SSS.LihFolk, SSS.Server.Game
 local Config, Secrets = require(RS.LihFolkConfig), require(SS.LihFolkSecrets)
 step("PlayerData", function() require(LF.PlayerData).Configure(Config.PlayerData) end)
+step("Watch", function() require(Game.Watch).Init() end)
 step("Policy", function() require(LF.Policy).Init() end)
 step("Currency", function() require(LF.Currency).Init(Config.Currency) end)
 step("Inventory", function() require(LF.Inventory).Init(Config.Inventory) end)

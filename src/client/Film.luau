@@ -9,6 +9,7 @@ local Party = require(script.Parent.Party)
 local Path = require(script.Parent.Path)
 local Animator = require(script.Parent.Animator)
 local Camp = require(script.Parent.CampView)
+local TrackView = require(script.Parent.TrackView)
 local Fx = require(script.Parent.Fx)
 local Sound = require(script.Parent.Sound)
 local Ui = require(script.Parent.Ui)
@@ -150,11 +151,12 @@ local egg: Rig.Rig? = nil
 local party: any = nil
 local props: Folder? = nil
 local ground: Part? = nil -- трещины под ногами
+local lid: Part? = nil -- шерстинка на уголке глаза
 local gui: any = {}
 local clock, shot, since = 0, 0, 0
 local heroAt = CFrame.identity
 local ask: (() -> any)? = nil
-local go: ((any) -> ())? = nil
+local go: ((any, any) -> ())? = nil
 local answer: any = nil
 local seed = 0
 local home = CFrame.identity -- где стоял персонаж до фильма
@@ -392,6 +394,7 @@ local SHOTS: { Shot } = {
 	-- 7. Первый кадр заезда: камера перед санями смотрит на ворота, по дороге несётся йети.
 	{ time = 1.1, enter = function()
 		Sound.play("roar", 1)
+		party.loot = egg
 		local f = ask
 		if f then
 			task.spawn(function()
@@ -403,7 +406,6 @@ local SHOTS: { Shot } = {
 			local seat = party:seatFrame() * CFrame.new(SEAT)
 			act(hero, seat, { hip = { 1.5, 1.5 }, knee = { 1.4, 1.4 }, arm = { 1.2, 1.2 }, fold = 0.3, lean = 0, neck = 0, turn = 0.6 * sin(t * 5) })
 			hero.root.CFrame = seat
-			hold(seat * CFrame.new(0, -0.6, -2.1))
 		end
 		gui.open = ease((u - 0.35) / 0.6)
 		-- Кончается на первом кадре RunView: камера сбоку от упряжки, d 22,4, x 29,4, высота 5; взгляд на d −34, высота 13.
@@ -426,7 +428,7 @@ local function beast(dt: number)
 		rig.anim.crouch = 0
 		mood, speed = "run", 46
 		if shot == 5 then
-			at = chase() * CFrame.new(-18 + 3 * since, 0, 33 - 37 * since)
+			at = chase() * CFrame.new(-18 + 3 * since, 0, 33 - 29 * since) -- не быстрее: иначе лапа проходит сквозь столб ворот
 			mood = "grab"
 		elseif shot == 6 then
 			at = run(V3(-26, 0, 0), V3(-14, 0, -60), since * 46)
@@ -436,6 +438,9 @@ local function beast(dt: number)
 		end
 	end
 	Animator.step(rig, if shot == 4 and since < RISE then dt * 0.55 else dt, at, mood, speed)
+	if lid then
+		lid.CFrame = rig:node("Head") * CFrame.new(-1.28, -0.95, -6.8) * A(0, 0.4, 0.35)
+	end
 end
 
 local function bars()
@@ -494,6 +499,8 @@ local function stage()
 	ice.Transparency = 1
 	ground = ice
 
+	-- Уголок глаза выходит из-под нижнего века у носа. На крупном плане его прикрывает шерстинка.
+	lid = Make.part(V3(0.24, 0.13, 0.22), LAIR, Color3.fromHex("131525"), folder)
 	yeti = Rig.new("yeti_king", Rig.heightFor("yeti_king", 26), nil, "normal", "yeti_king")
 	local rig = yeti :: Rig.Rig
 	rig.anim.onStep = function(at: Vector3, heavy: number)
@@ -510,12 +517,7 @@ end
 
 local function clean()
 	Film.active, Camp.film = false, false
-	for _, rig in { yeti, egg } do
-		(rig :: any):destroy()
-	end
-	if party then
-		party:destroy()
-	end
+	(yeti :: any):destroy()
 	if hero then
 		hero.model:Destroy()
 	end
@@ -523,11 +525,11 @@ local function clean()
 		props:Destroy()
 	end
 	gui.frame.Parent:Destroy()
-	yeti, egg, party, hero, props, ground, gui, clods = nil, nil, nil, nil, nil, nil, {}, {}
+	yeti, hero, props, ground, lid, gui, clods = nil, nil, nil, nil, nil, {}, {}
 end
 
--- request: запрос на сервер, уходит в начале последнего кадра; done получает ответ, когда фильм убран.
-function Film.play(request: () -> any, done: (any) -> ())
+-- request: запрос на сервер, уходит в начале последнего кадра; done получает ответ и упряжку с яйцом, когда фильм убран.
+function Film.play(request: () -> any, done: (any, any) -> ())
 	ask, go, answer = request, done, nil
 	clock, shot, since, seed = 0, 0, 0, os.clock() % 97
 	Camp.film = true
@@ -535,6 +537,9 @@ function Film.play(request: () -> any, done: (any) -> ())
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	home = if root then root.CFrame else home
 	hero = castDouble()
+	-- Трасса первой погони всегда одна и та же. Строится под фильмом: в последнем кадре она уже видна, и на стыке ничего не выскакивает.
+	Camp.far(false)
+	TrackView.start(1, true)
 	stage()
 	screen()
 	Film.active = true
@@ -581,6 +586,7 @@ function Film.update(dt: number)
 			s.enter()
 		end
 	end
+	TrackView.update(0, clock)
 	beast(dt)
 	fall(dt)
 	party:update(dt, 0, 0, 0, if shot >= 4 then 12 else 0, 0, if shot >= 4 then "panic" else "idle")
@@ -589,13 +595,14 @@ function Film.update(dt: number)
 	end)
 	bars()
 	if shot == #SHOTS and since >= s.time and answer then
-		local f, r = go, answer
+		local f, r, crew = go, answer, party
+		party, egg = nil, nil
 		clean()
 		if root then
 			root.CFrame, root.Anchored = home, false
 		end
 		if f then
-			f(r)
+			f(r, crew)
 		end
 	end
 end

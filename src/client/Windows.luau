@@ -32,7 +32,10 @@ local frame: any = nil
 local body: any = nil
 local selected: string? = nil
 local board = "Best"
-local giftDone: { [number]: boolean } = {}
+local giftDone: { [number]: boolean } = {} -- взятые только что: ответ сервера ещё в пути
+local function giftGot(i: number): boolean
+	return giftDone[i] or table.find(State.data.gifts, i) ~= nil
+end
 local doomed: string? = nil -- кого переспросили, точно ли отпустить
 local typed = "" -- недописанный код
 local timers: { () -> () } = {}
@@ -40,6 +43,7 @@ local builders: { [string]: (Frame, any) -> () } = {}
 local LEFT = Enum.TextXAlignment.Left
 local RIGHT = Enum.TextXAlignment.Right
 local ask = Hud.ask
+local refresh: () -> ()
 
 local MID = Vector2.new(0.5, 0)
 -- Пояснение мелким шрифтом.
@@ -93,17 +97,29 @@ function builders.pets(b: Frame, data: any)
 	Ui.button(b, L.t("best_team"), UDim2.new(1, -304, 0, 0), UDim2.fromOffset(148, 46), C.blue, function()
 		ask("Team.Best")
 	end, { anchor = V2(1, 0), px = 21 })
+	-- Модели первых шестидесяти строятся сразу, остальные когда до них докрутят.
+	local bare: { [GuiObject]: any } = {}
+	table.insert(timers, function()
+		for frame, pet in bare do
+			local y = frame.AbsolutePosition.Y - list.AbsolutePosition.Y
+			if y > -frame.AbsoluteSize.Y and y < list.AbsoluteSize.Y * 1.5 then
+				bare[frame] = nil
+				PetIcon.pet(frame, pet.s, pet.m, UDim2.fromScale(0.5, 0.41), UDim2.fromOffset(120, 120)).ZIndex = 0
+			end
+		end
+	end)
 	for i, uid in uids do
 		local pet = data.pets[uid]
 		local rarity = PetData.pets[pet.s].rarity
 		local card = Ui.button(list, "", UDim2.new(), UDim2.fromOffset(132, 146), if uid == selected then Ui.WHITE else pale(rarity), function()
-			selected = uid
+			selected, doomed = uid, nil
 			Windows.rebuild()
 		end, { pic = "card", quiet = true })
 		card.frame.LayoutOrder = i
-		-- Модели строятся только для видимой части списка: остальное добирается при прокрутке.
 		if i <= 60 then
 			PetIcon.pet(card.frame, pet.s, pet.m, UDim2.fromScale(0.5, 0.41), UDim2.fromOffset(120, 120))
+		else
+			bare[card.frame] = pet
 		end
 		rankCard(card.frame, rarity)
 		Ui.text(card.frame, L.num(PetData.power(pet.s, pet.m, pet.x)), UDim2.new(0, 12, 1, -32), UDim2.new(1, -24, 0, 31), 23, { align = LEFT, color = Ui.CREAM })
@@ -208,8 +224,9 @@ function builders.nests(b: Frame, data: any)
 				end
 			end, { anchor = V2(0.5, 1), px = 26 })
 			local skip = Ui.button(card, L.t("hatch_now"), UDim2.new(0.5, 0, 1, -14), UDim2.new(1, -36, 0, 48), C.green, function()
-				Net.Request("Nest.Skip", i)
-				Hud.buy("SkipHatch")
+				if ask("Nest.Skip", i) then
+					Hud.buy("SkipHatch")
+				end
 			end, { anchor = V2(0.5, 1), px = 21, align = LEFT })
 			Hud.price("SkipHatch", skip.right)
 			table.insert(timers, function()
@@ -454,15 +471,15 @@ function builders.gifts(b: Frame, _data: any)
 		PetIcon.item(f, id, UDim2.new(0.5, 0, 0, 76), if id == "coins" then 88 else 128)
 		Ui.text(f, L.item(id), UDim2.fromOffset(8, 136), UDim2.new(1, -16, 0, 26), 20)
 		local get = Ui.button(f, "", UDim2.new(0.5, 0, 1, -10), UDim2.new(1, -28, 0, 46), C.bark, function()
-			if not giftDone[i] and ask("Gift.Claim", i) then
+			if not giftGot(i) and ask("Gift.Claim", i) then
 				giftDone[i] = true
 				Sound.play("win")
 			end
 		end, { anchor = V2(0.5, 1), px = 22 })
 		table.insert(timers, function()
 			local since = Workspace:GetServerTimeNow() - ((Env.player:GetAttribute("Joined") :: number?) or Workspace:GetServerTimeNow())
-			local ready = since >= gift.at and not giftDone[i]
-			get.label.Text = if giftDone[i] then L.t("claimed") elseif ready then L.t("claim") else L.time(gift.at - since)
+			local ready = since >= gift.at and not giftGot(i)
+			get.label.Text = if giftGot(i) then L.t("claimed") elseif ready then L.t("claim") else L.time(gift.at - since)
 			get.set(if ready then C.red else C.bark)
 		end)
 	end
@@ -471,11 +488,11 @@ end
 -- Есть ли готовая посылка: для отметки на указателе.
 function Windows.giftReady(): boolean
 	local joined = Env.player:GetAttribute("Joined") :: number?
-	if not joined then
+	if not joined or not State.data then
 		return false
 	end
 	for i, gift in Balance.gifts do
-		if not giftDone[i] and Workspace:GetServerTimeNow() - joined >= gift.at then
+		if not giftGot(i) and Workspace:GetServerTimeNow() - joined >= gift.at then
 			return true
 		end
 	end
@@ -522,7 +539,7 @@ function builders.daily(b: Frame, _data: any)
 			if ask("Daily.Claim") then
 				Sound.play("win")
 				Windows.loadDaily()
-				Windows.rebuild()
+				refresh()
 			end
 		end, { anchor = V2(0.5, 1), px = 28 })
 	else
@@ -712,32 +729,32 @@ function builders.index(b: Frame, data: any)
 end
 
 local boards: { [string]: any } = {}
+-- Таблицы листают быстрее, чем сервер разрешает спрашивать: спросить ещё раз, пока игрок на неё смотрит.
+local function loadBoard(key: string)
+	while current == "top" and board == key do
+		local r = Net.Request("Leaderboard.Get", key)
+		if r.ok then
+			boards[key] = r.data
+			refresh()
+			return
+		end
+		task.wait(1)
+	end
+end
 function builders.top(b: Frame, _data: any)
 	for i, key in { "Best", "Week", "Rebirths" } do
 		Ui.button(b, L.t(({ "top_best", "week", "rebirths" })[i]), UDim2.fromOffset((i - 1) * 196, -4), UDim2.fromOffset(188, 46), if board == key then C.red else C.timber, function()
 			board = key
-			local r = Net.Request("Leaderboard.Get", key)
-			boards[key] = if r.ok then r.data else {}
 			Windows.rebuild()
+			loadBoard(key)
 		end, { px = 21 })
-	end
-	if not boards[board] and not Env.test then
-		local key = board
-		boards[key] = {}
-		task.spawn(function()
-			local r = Net.Request("Leaderboard.Get", key)
-			boards[key] = if r.ok then r.data else {}
-			if current == "top" then
-				Windows.rebuild()
-			end
-		end)
 	end
 	local list = Ui.scroll(b, UDim2.fromOffset(0, 52), UDim2.new(1, 0, 1, -52))
 	list.Name = "List"
 	Ui.list(list, 6)
 	local rows = boards[board] or {}
 	if #rows == 0 then
-		Ui.text(list, L.t("top_empty"), UDim2.new(), UDim2.new(1, 0, 0, 60), 22, { color = Ui.DIM })
+		Ui.text(list, L.t(if boards[board] then "top_empty" else "busy"), UDim2.new(), UDim2.new(1, 0, 0, 60), 22, { color = Ui.DIM })
 	end
 	for i, entry in rows do
 		local f = row(list, i, 50, if i == 1 then Ui.WHITE else nil)
@@ -815,9 +832,8 @@ function builders.settings(b: Frame, data: any)
 		typed = box.Text
 	end)
 	Ui.button(f, L.t("redeem"), UDim2.new(1, -20, 0.5, 0), UDim2.fromOffset(180, 54), C.red, function()
-		local r = Net.Request("Codes.Redeem", box.Text)
-		Hud.toast(L.t(if r.ok then "code_ok" elseif r.code == "AlreadyRedeemed" then "code_used" elseif r.code == "Locked" then "code_wait" elseif r.code == "NetworkError" then "no_link" else "code_bad"))
-		if r.ok then
+		if ask("Codes.Redeem", box.Text) then
+			Hud.toast(L.t("code_ok"))
 			box.Text = ""
 			Sound.play("win")
 		end
@@ -894,6 +910,9 @@ end
 
 -- stay: не закрывать, если окно уже открыто. Так его открывает круг на снегу.
 function Windows.open(name: string, stay: boolean?)
+	if not (layer.Parent :: ScreenGui).Enabled then
+		return -- идёт сцена вылупления
+	end
 	if current == name then
 		if not stay then
 			Windows.close()
@@ -901,7 +920,9 @@ function Windows.open(name: string, stay: boolean?)
 		return
 	end
 	doomed = nil
-	if not frame then
+	Hud.closeResult()
+	if not body then
+		Windows.close() -- лист «Пока тебя не было»
 		local f = Ui.sheet(layer, UDim2.new(0.5, 72, 0.5, 26), UDim2.fromOffset(960, 620))
 		frame = f
 		Ui.button(f, "", UDim2.new(1, -26, 0, 26), UDim2.fromOffset(60, 54), C.red, Windows.close, { anchor = V2(1, 0) })
@@ -917,16 +938,18 @@ function Windows.open(name: string, stay: boolean?)
 		task.spawn(function()
 			Windows.loadDaily()
 			if current == "daily" then
-				Windows.rebuild()
+				refresh()
 			end
 		end)
+	elseif name == "top" and not Env.test then
+		task.spawn(loadBoard, board)
 	end
 end
 
 -- Перерисовка уничтожает кнопки. Пока палец или мышь нажаты либо игрок печатает, она ждёт: иначе нажатие пропадёт.
 local press: InputObject? = nil
 local stale = false
-local function refresh()
+function refresh()
 	stale = press ~= nil and press.UserInputState ~= Enum.UserInputState.End and press.UserInputState ~= Enum.UserInputState.Cancel or UserInputService:GetFocusedTextBox() ~= nil
 	if not stale then
 		Windows.rebuild()
@@ -944,13 +967,14 @@ end
 
 -- «Пока тебя не было».
 function Windows.offline(info: any)
+	Windows.close()
 	local f = Ui.sheet(layer, UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(560, 330))
+	frame = f
+	Hud.quiet(true)
 	Ui.text(f, L.t("offline"), UDim2.fromOffset(40, 40), UDim2.new(1, -80, 0, 44), 36, { align = LEFT })
 	Ui.text(f, L.t("offline_info", L.time(info.seconds)), UDim2.fromOffset(40, 84), UDim2.new(1, -80, 0, 30), 22, { align = LEFT, color = Ui.DIM })
 	Ui.text(f, L.t("offline_gain", L.num(info.speed)), UDim2.fromOffset(40, 128), UDim2.new(1, -80, 0, 72), 54, { align = LEFT, color = C.red })
-	Ui.button(f, L.t("great"), UDim2.new(1, -36, 1, -34), UDim2.fromOffset(220, 68), C.red, function()
-		f:Destroy()
-	end, { anchor = V2(1, 1), px = 28 })
+	Ui.button(f, L.t("great"), UDim2.new(1, -36, 1, -34), UDim2.fromOffset(220, 68), C.red, Windows.close, { anchor = V2(1, 1), px = 28 })
 end
 
 function Windows.init()
@@ -959,6 +983,8 @@ function Windows.init()
 	UserInputService.InputBegan:Connect(function(input: InputObject)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 			press = input
+		elseif (input.KeyCode == Enum.KeyCode.Backspace or input.KeyCode == Enum.KeyCode.ButtonB) and (layer.Parent :: ScreenGui).Enabled and not UserInputService:GetFocusedTextBox() then
+			Windows.close()
 		end
 	end)
 	State.changed:Connect(refresh)
@@ -969,7 +995,12 @@ function Windows.init()
 			refresh()
 		end
 	end)
-	Net.On("Offline", Windows.offline)
+	Net.On("Offline", function(info: any)
+		while not Hud.free() do
+			task.wait(0.2) -- уже уехал или читает другой лист: этот подождёт
+		end
+		Windows.offline(info)
+	end)
 end
 
 return Windows
