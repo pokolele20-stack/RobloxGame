@@ -16,7 +16,7 @@ Instance.new("Humanoid", char)
 char.Parent = WS
 local function person(name, attrs, character)
 	return { Name = name, DisplayName = name, UserId = 1, LocaleId = "en-us", Character = character, attrs = attrs,
-		GetAttribute = function(self, k) return self.attrs[k] end }
+		GetAttribute = function(self, k) return self.attrs[k] end, GetAttributeChangedSignal = function() return Instance.new("BindableEvent").Event end }
 end
 local me = person("Игрок", {}, char)
 local born = Instance.new("BindableEvent") me.CharacterAdded = born.Event
