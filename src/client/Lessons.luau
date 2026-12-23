@@ -1,5 +1,5 @@
 --!strict
--- Обучение на ходу. Первая встреча с препятствием: время замедляется, на доске одна строка и клавиша, нужное действие возвращает скорость.
+-- Обучение на ходу. Первая встреча с препятствием: время замедляется, на карточке одна строка и клавиша, нужное действие возвращает скорость.
 local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -30,7 +30,7 @@ local scale = 1
 local card: GuiObject? = nil
 local keys: { GuiObject } = {}
 local mark: Folder? = nil
-local top = 0 -- где висит доска: в обычном заезде под тропой погони, в первом ей места уступать нечему
+local top = 0 -- где висит карточка: в обычном заезде под полосой погони, в первом ей места уступать нечему
 
 local function device(): string
 	local last = UserInputService:GetLastInputType()
@@ -57,7 +57,7 @@ local function hide()
 	end
 end
 
--- Крест на светлой доске над каждым камнем ряда: сами камни закрывает упряжка, а голый крест терялся на крыльях.
+-- Крест на красной плашке над каждым камнем ряда: сами камни закрывает упряжка, а голый крест терялся на крыльях.
 local function point(s: Sim.State, item: Track.Item)
 	local folder = Instance.new("Folder")
 	folder.Parent = Rig.root
@@ -65,8 +65,8 @@ local function point(s: Sim.State, item: Track.Item)
 	for _, other in Sim.chunk(s, math.floor(item.d / Track.CHUNK)) do
 		if other.kind == "block" and math.abs(other.d - item.d) < 6 then
 			local g = Ui.new("BillboardGui", { Size = UDim2.fromScale(9, 9), AlwaysOnTop = true, LightInfluence = 0 }, Make.anchor(Path.frame(other.d, other.x, 9), folder))
-			Ui.pic(g, "octo", UDim2.new(), UDim2.fromScale(1, 1), Ui.C.pale)
-			Ui.pic(g, "cross", UDim2.fromScale(0.5, 0.47), UDim2.fromScale(0.62, 0.62), Ui.C.red, Vector2.new(0.5, 0.5))
+			Ui.panel(g, UDim2.new(), UDim2.fromScale(1, 1), Ui.C.red, nil, "octo")
+			Ui.pic(g, "cross", UDim2.fromScale(0.5, 0.465), UDim2.fromScale(0.62, 0.62), nil, Vector2.new(0.5, 0.5))
 		end
 	end
 end
@@ -86,23 +86,23 @@ local function show(id: string)
 		wide = 150
 	end
 	local w = Ui.wide(text, px) + 64 + wide + (if wide > 0 then 14 else 0)
-	local f = Ui.pic(Hud.top(), "plank", UDim2.new(0.5, 0, 0, Hud.under(top)), UDim2.fromOffset(w, 84), Ui.C.timber, Vector2.new(0.5, 0))
+	local f = Ui.panel(Hud.top(), UDim2.new(0.5, 0, 0, Hud.under(top)), UDim2.fromOffset(w, 84), Ui.C.yellow, Vector2.new(0.5, 0))
 	local x = 28
 	for _, cap in caps do
 		local size = math.max(56, Ui.wide(cap, 26) + 34)
-		local key = Ui.panel(f, UDim2.fromOffset(x, 11), UDim2.fromOffset(size, 54), Ui.C.pale)
-		Ui.text(key, cap, UDim2.new(), UDim2.new(1, 0, 1, -4), 26)
+		local key = Ui.panel(f, UDim2.fromOffset(x, 11), UDim2.fromOffset(size, 54), Ui.WHITE)
+		Ui.text(key, cap, UDim2.new(), UDim2.new(1, 0, 1, -5), 26, { color = Ui.INK })
 		table.insert(keys, key)
 		x += size + 8
 	end
 	if slide then
 		-- Палец ездит по дорожке.
-		Ui.new("Frame", { BackgroundColor3 = Ui.C.track, Position = UDim2.fromOffset(x + 10, 35), Size = UDim2.fromOffset(130, 6), BorderSizePixel = 0 }, f)
-		local dot = Ui.pic(f, "octo", UDim2.fromOffset(x + 75, 38), UDim2.fromOffset(40, 40), Ui.C.pale, Vector2.new(0.5, 0.5))
+		Ui.new("Frame", { BackgroundColor3 = Ui.INK, Position = UDim2.fromOffset(x + 10, 34), Size = UDim2.fromOffset(130, 8), BorderSizePixel = 0 }, f)
+		local dot = Ui.panel(f, UDim2.fromOffset(x + 75, 38), UDim2.fromOffset(46, 49), Ui.C.red, Vector2.new(0.5, 0.5), "octo")
 		table.insert(keys, dot)
 		x += 150
 	end
-	Ui.text(f, text, UDim2.fromOffset(x + (if wide > 0 then 14 else 4), 0), UDim2.new(0, w, 1, -8), px, { color = Ui.CREAM, align = Enum.TextXAlignment.Left })
+	Ui.text(f, text, UDim2.fromOffset(x + (if wide > 0 then 14 else 4), 0), UDim2.new(0, w, 1, -8), px, { color = Ui.INK, align = Enum.TextXAlignment.Left })
 	local grow = Ui.scale(f, 0.8)
 	Ui.tween(grow, 0.16, { Scale = 1 })
 	card = f
@@ -200,7 +200,7 @@ end
 
 -- Вызывается каждый кадр заезда. real: настоящее время кадра. Возвращает, во сколько раз замедлить игру.
 function Lessons.update(real: number, s: Sim.State, input: Sim.Input): number
-	top = if s.intro then 0 else 92
+	top = if s.intro then 0 else 102
 	if not now then
 		look(s, input)
 	end
@@ -232,7 +232,7 @@ function Lessons.update(real: number, s: Sim.State, input: Sim.Input): number
 		end
 	end
 	scale += (want - scale) * (1 - math.exp(-real * 11))
-	-- Клавиши на доске нажимаются по очереди, палец ездит.
+	-- Клавиши на карточке нажимаются по очереди, палец ездит.
 	local t = os.clock()
 	for i, key in keys do
 		if #keys == 1 and device() == "touch" then

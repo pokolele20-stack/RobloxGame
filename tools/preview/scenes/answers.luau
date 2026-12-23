@@ -3,7 +3,7 @@ local arg = "--ARG"
 local L = mod("L10n")
 local tail = (if string.find(arg, "phone") then "_phone" else "") .. (if string.find(arg, "ru") then "_ru" else "")
 if string.find(arg, "phone") then env.view = Vector2.new(844, 390) end
-if string.find(arg, "ru") then L.ru = true Ui.russian() end
+if string.find(arg, "ru") then L.ru = true end
 Hud.init() Windows.init() Camp.build()
 local pets, t = team({ "snow_markhor:normal:200", "frost_jerboa:gold:60", "leaf_pangolin:normal:20" })
 State.set(state({ speed = 8.4e3, rate = 52, coins = 310, pets = pets, team = t, best = 1230, tread = 2, quests = { { id = "runs5", goal = 5, have = 5, claimed = false } } }))

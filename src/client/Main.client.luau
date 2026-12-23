@@ -108,7 +108,7 @@ end
 -- raw: в строке имя игрока, Roblox её не переводит.
 local function news(text: string, raw: boolean?)
 	if not RunView.active and not Film.active and not Hud.training then
-		Hud.toast(text, true, raw)
+		Hud.toast(text, true, nil, raw)
 	end
 end
 

@@ -1085,6 +1085,80 @@ end
 ---------------------------------------------------------------------------
 -- 2. Лагерь: указатель, карточки, закрытие окон
 ---------------------------------------------------------------------------
+-- Обучение: каждый шаг закрывается делом. Дальше проверка идёт без него.
+local function guide()
+	local Guide = C.mod("Guide")
+	local function step(id)
+		return check("обучение: шаг " .. id, till(function() return shows(L.t(id), "Guide") end, 4), screenNow())
+	end
+	step("g_nest")
+	data.Hatched += 1
+	sync()
+	step("g_mill")
+	data.Settings.mill = true
+	sync()
+	step("g_drill")
+	for _, p in data.Pets do
+		p.t = 1
+	end
+	sync()
+	step("g_team")
+	check("обучение: стрелка у кнопки", till(function() return C.gui.Guide:FindFirstChild("Pointer").Visible end, 2))
+	open("pets")
+	press(cross())
+	step("g_ride")
+	local runs = data.Runs
+	data.Runs = 2
+	sync()
+	step("g_sled")
+	open("garage")
+	press(cross())
+	step("g_trail")
+	open("tracks")
+	press(cross())
+	step("g_again")
+	check("обучение: открытые окна помнит сервер", till(function() return data.Settings.g_team and data.Settings.g_sled and data.Settings.g_trail end, 3), Http:JSONEncode(data.Settings))
+	data.Runs = 3
+	sync()
+	check("обучение закончилось само", till(function() return data.Settings.g_done and not Guide.active() end, 3))
+	data.Hatched, data.Settings.mill = 0, nil
+	for _, p in data.Pets do
+		p.t = nil
+	end
+	-- Объяснение нового: одна карточка, потом больше не выходит.
+	Guide.news("g_rebirth")
+	tap("объяснение закрыть", till(function() return C.gui.Guide:FindFirstChild("Close", true) end), function() return not C.gui.Guide:FindFirstChild("News") end)
+	Guide.news("g_rebirth")
+	tap("объяснение: показать", find(L.t("g_look"), C.gui.Guide), function() return title() == L.t("rebirth") end)
+	press(cross())
+	for _, id in { "g_fuse", "g_rebirth", "g_world", "g_trade" } do
+		data.Settings[id] = true
+	end
+	sync()
+	-- Третий заезд позади: спокойно постоял в лагере, и вышло предложение.
+	check("предложение вышло само после третьего заезда", till(function() return C.gui.Offer:FindFirstChild("Offer") end, 8), screenNow())
+	open("pets")
+	check("предложение ушло, когда открыли окно", till(function() return not C.gui.Offer:FindFirstChild("Offer") end, 1))
+	press(cross())
+	data.Runs = runs
+	sync()
+end
+-- Предложение зверя: только после заезда, цена из Roblox, крестик сразу.
+local function offer()
+	local Offer = C.mod("Offer")
+	local pack = Offer.pick(State.data)
+	check("предложение: сначала феникс", pack and pack.key == "PhoenixPack")
+	check("предложение: второй раз подряд молчит", not Offer.tick())
+	Offer.show(pack)
+	tap("предложение закрыть", till(function() return C.gui.Offer:FindFirstChild("Close", true) end), function() return not C.gui.Offer:FindFirstChild("Offer") end)
+	Offer.show(pack)
+	buys("предложение", C.gui.Offer:FindFirstChild("Buy", true), "PhoenixPack", true)
+	check("предложение: феникс у игрока", till(function() return (State.data.purchases.PhoenixPack or 0) > 0 end, 3))
+	check("предложение: купленное больше не предлагают", till(function()
+		local next = Offer.pick(State.data)
+		return next and next.key == "StarterPack"
+	end, 3))
+end
 local function camp()
 	for _, sign in Hud.SIGNS do
 		for _, tab in sign.tabs do
@@ -1671,9 +1745,23 @@ local function settings()
 		tap(key .. " включить", onCard(L.t(key), L.t("off")), function() return data.Settings[key] == false and onCard(L.t(key), L.t("on")) end)
 		check(key .. " снова слышно", till(function() return loud(group) end, 1))
 	end
-	tap("язык", onCard("Language", "English"), said("Русский включится при следующем входе"))
-	check("язык записан", data.Settings.ru == true)
-	tap("язык обратно", till(function() return onCard("Language", "Русский") end), said("English from the next time you join"))
+	-- У сервера проверки язык Roblox английский: переводить не на что, строка говорит, где его сменить.
+	check("сначала всё на английском", not L.ru and not C.mod("Ui").auto and not data.Settings.ru)
+	tap("перевод включить", onCard(L.t("translate"), L.t("off")), said(L.t("translate_where")))
+	check("перевод записан", data.Settings.ru == true)
+	tap("перевод выключить", till(function() return onCard(L.t("translate"), L.t("on")) end), said(L.t("translate_next")))
+	for _, row in { { false, "ru-ru", false, false }, { true, "ru-ru", true, false }, { true, "es-es", false, true }, { true, "en-us", false, false }, { false, "es-es", false, false } } do
+		local auto = L.choose(row[1], row[2])
+		check(`язык {row[1]} {row[2]}`, L.ru == row[3] and auto == row[4], `{L.ru} {auto}`)
+	end
+	L.ru = false
+	-- Окно «Как играть» и обучение с начала.
+	tap("как играть", onCard(L.t("how"), L.t("how_open")), function() return title() == L.t("guide") end)
+	data.Settings.g_done = true
+	sync()
+	tap("обучение снова", win(L.t("how_again")), function() return title() == nil and not data.Settings.g_done and C.mod("Guide").active() end, 6)
+	tap("обучение пропустить", till(function() return find(L.t("skip"), C.gui.Guide) end), function() return data.Settings.g_done == true and not C.mod("Guide").active() end)
+	open("settings")
 	local function code(text)
 		local box = C.gui.Windows:FindFirstChildWhichIsA("TextBox", true)
 		C.typing = box
@@ -2184,6 +2272,7 @@ local ok, err = pcall(function()
 	client("Newbie", 101, {})
 	first()
 	if HALF == 1 then
+		guide()
 		camp()
 		nests()
 		workshop()
@@ -2192,6 +2281,7 @@ local ok, err = pcall(function()
 		trail()
 		today()
 		settings()
+		offer()
 		pets()
 		drill()
 	else

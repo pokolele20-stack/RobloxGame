@@ -305,7 +305,7 @@ function Guide.init()
 	local skip = Ui.button(card, L.t("skip"), UDim2.new(1, -128, 0, -18), UDim2.fromOffset(130, 42), C.slate, Guide.skip, { anchor = V2(1, 0), px = 19 })
 	skip.frame.Name = "Skip"
 	pointer = Ui.pic(layer, "arrow", UDim2.new(), UDim2.fromOffset(84, 84), C.yellow, V2(0, 0.5))
-	pointer.Rotation, pointer.Visible = 180, false
+	pointer.Name, pointer.Rotation, pointer.Visible = "Pointer", 180, false
 	Windows.add("guide", "frost_jerboa.normal", C.green, C.cyan, manual)
 end
 

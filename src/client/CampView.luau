@@ -57,6 +57,7 @@ local sites: { Folder } = {} -- свободные площадки: рама н
 local function c(hex: string): Color3
 	return Color3.fromHex(hex)
 end
+local WOOD = c("5B4030")
 
 local function billboard(parent: BasePart, size: UDim2, offset: Vector3): (BillboardGui, TextLabel)
 	local g = Ui.new("BillboardGui", { Size = size, StudsOffsetWorldSpace = offset, AlwaysOnTop = false, MaxDistance = 220, LightInfluence = 0 }, parent)
@@ -110,15 +111,16 @@ local function house(id: string, at: CFrame)
 end
 
 -- Круг на снегу: зашёл в него, открылось окно.
+local SIGN = { trade = "stall", garage = "garage", top = "podium", tracks = "sign", go = "sled_husky" }
 local function station(window: string, at: Vector3, color: string)
 	local ring = Make.part(Vector3.new(0.5, 13, 13), CFrame.new(at + Vector3.new(0, 0.35, 0)) * CFrame.Angles(0, 0, math.pi / 2), c(color), folder, Enum.Material.Neon, Enum.PartType.Cylinder)
 	ring.Transparency = 0.45
 	ring.CastShadow = false
 	local anchor = Make.anchor(CFrame.new(at + Vector3.new(0, 9, 0)), folder)
-	local g = Ui.new("BillboardGui", { Size = UDim2.fromScale(12, 3.4), LightInfluence = 0, MaxDistance = 260 }, anchor)
-	local plank = Ui.pic(g, "station", UDim2.new(), UDim2.fromScale(1, 1), Ui.C.timber)
-	local label = Ui.text(plank, L.t(window), UDim2.fromScale(0.1, 0.12), UDim2.fromScale(0.8, 0.66), 24, { color = Ui.CREAM })
-	label.TextScaled = true
+	local g = Ui.new("BillboardGui", { Size = UDim2.fromScale(15.5, 6), LightInfluence = 0, MaxDistance = 260 }, anchor)
+	local plate = Ui.panel(g, UDim2.fromScale(0.12, 0.2), UDim2.fromScale(0.88, 0.68), c(color), nil, "world")
+	Ui.text(plate, L.t(window), UDim2.fromScale(0.27, 0.16), UDim2.fromScale(0.67, 0.58), 24).TextScaled = true
+	Ui.sticker(g, SIGN[window], UDim2.fromScale(0.19, 0.5), UDim2.fromScale(0.39, 1))
 	table.insert(stations, { window = window, at = at, ring = ring, sign = g, inside = false })
 end
 
@@ -131,7 +133,7 @@ local function drawBoard()
 	for _, w in Track.wildOf((Workspace:GetAttribute("TrackSeed") :: number?) or 1) do
 		if w.pet ~= "" and y < 0.95 then
 			local pet = PetData.pets[w.pet]
-			Ui.text(board, L.name(pet), UDim2.fromScale(0.03, y), UDim2.fromScale(0.68, 0.11), 44, { align = Enum.TextXAlignment.Left, color = Ui.RANK[pet.rarity] })
+			Ui.text(board, L.name(pet), UDim2.fromScale(0.03, y), UDim2.fromScale(0.68, 0.11), 44, { align = Enum.TextXAlignment.Left, color = Ui.RANK[pet.rarity]:Lerp(Ui.WHITE, 0.4) })
 			Ui.text(board, L.t("far", L.far(w.d)), UDim2.fromScale(0.7, y), UDim2.fromScale(0.27, 0.11), 44, { align = Enum.TextXAlignment.Right })
 			y += 0.115
 		end
@@ -247,8 +249,8 @@ function Camp.build()
 		sites[i] = site
 		local base = Plots.frame(i)
 		for side = -1, 1, 2 do
-			firm(Make.part(Vector3.new(69, 0.7, 1.6), base * CFrame.new(0, 0.1, 4 + side * 34), Ui.C.timber, site))
-			firm(Make.part(Vector3.new(1.6, 0.7, 69), base * CFrame.new(side * 33.5, 0.1, 4), Ui.C.timber, site))
+			firm(Make.part(Vector3.new(69, 0.7, 1.6), base * CFrame.new(0, 0.1, 4 + side * 34), WOOD, site))
+			firm(Make.part(Vector3.new(1.6, 0.7, 69), base * CFrame.new(side * 33.5, 0.1, 4), WOOD, site))
 		end
 		for k = 1, 7 do
 			local id = TREES[1 + math.floor(rand() * #TREES)]
@@ -308,11 +310,11 @@ function Camp.build()
 	house("cave", YETI * CFrame.new(0, 0, 10))
 	solid(Vector3.new(36, 30, 16), YETI * CFrame.new(0, 15, -5.4)) -- до края бороды и лап: под спящего не зайти
 
-	station("trade", Vector3.new(-28, 0, 236), "FFD93D")
-	station("garage", Vector3.new(26, 0, 236), "FF6B7A")
-	station("top", Vector3.new(0, 0, 244), "C79BFF")
-	station("tracks", Vector3.new(-32, 0, -132), "5CD6FF")
-	station("go", Vector3.new(0, 0, GATE + 10), "FF6B4A")
+	station("trade", Vector3.new(-28, 0, 236), "FF9A1F")
+	station("garage", Vector3.new(26, 0, 236), "FF4D5E")
+	station("top", Vector3.new(0, 0, 244), "8A4DFF")
+	station("tracks", Vector3.new(-32, 0, -132), "2EC4F0")
+	station("go", Vector3.new(0, 0, GATE + 10), "3FDC5A")
 end
 
 -- Дальняя дорога мешает настоящей трассе: на время заезда прячется.
@@ -454,7 +456,7 @@ local function grow(player: Player, plot: Plot, members: { Party.Member })
 			plot.gone = false
 			if player == Env.player and player:GetAttribute("Running") ~= true and not Hud.training then
 				Fx.burst(p.at * CFrame.new(0, p.rig.height * 0.5, 0), 22, { color = c("FFC94A"), color2 = c("FFE04A"), size = 2, life = 0.8, speed = 20 })
-				rise(p.at * CFrame.new(0, p.rig.height + 3, 0), L.t("age", pet.level), Ui.CREAM, 3)
+				rise(p.at * CFrame.new(0, p.rig.height + 3, 0), L.t("age", pet.level), Ui.C.yellow, 3)
 				Sound.play("level")
 			end
 		end
@@ -525,7 +527,7 @@ local function makePlot(player: Player, key: string): Plot
 	local mill = Rig.new("mill_" .. math.ceil(tread / 2), Rig.tall("mill_" .. math.ceil(tread / 2)) * Plots.MILL)
 	local plot: Plot = { key = key, team = team, built = -math.huge, members = Party.parse(team), folder = f, pets = {}, eggs = "", nests = {}, party = nil, raced = -math.huge, buried = false, base = base, mill = mill, sign = nil, owed = 0, late = 0, still = 0, gone = false }
 	-- Настил цвета дорожек в деревянной раме.
-	firm(Make.part(Vector3.new(70, 1, 72), base * CFrame.new(0, 0.1, 4), Ui.C.timber, f))
+	firm(Make.part(Vector3.new(70, 1, 72), base * CFrame.new(0, 0.1, 4), WOOD, f))
 	local top = firm(Make.part(Vector3.new(66, 1, 68), base * CFrame.new(0, 0.3, 4), c(DECK[tread]), f))
 	TrackView.studs(top, top.Color)
 	fillPets(player, plot, tread)
@@ -536,19 +538,19 @@ local function makePlot(player: Player, key: string): Plot
 	solid(Vector3.new(8, Plots.BELT, 14), spot * CFrame.new(0, Plots.BELT / 2, 0), f)
 	if own then
 		plot.sign = Ui.new("BillboardGui", { Size = UDim2.fromScale(21, 6), LightInfluence = 0, MaxDistance = 300 }, Make.anchor(spot * CFrame.new(0, 17.5, 0), f)) :: BillboardGui
-		local plank = Ui.pic(plot.sign, "station", UDim2.new(), UDim2.fromScale(1, 1), Ui.C.red)
-		Ui.text(plank, L.t("run_here"), UDim2.fromScale(0.07, 0.07), UDim2.fromScale(0.86, 0.44), 24, { color = Ui.CREAM }).TextScaled = true
-		Ui.text(plank, L.t("run_x2"), UDim2.fromScale(0.07, 0.5), UDim2.fromScale(0.86, 0.3), 24, { color = Ui.CREAM }).TextScaled = true
+		local plate = Ui.panel(plot.sign, UDim2.new(), UDim2.fromScale(1, 1), Ui.C.red, nil, "world")
+		Ui.text(plate, L.t("run_here"), UDim2.fromScale(0.07, 0.09), UDim2.fromScale(0.86, 0.45), 24).TextScaled = true
+		Ui.text(plate, L.t("run_x2"), UDim2.fromScale(0.07, 0.53), UDim2.fromScale(0.86, 0.27), 24, { color = Ui.C.yellow }).TextScaled = true
 	end
 	-- Доска с именем хозяина на столбах позади зверей.
 	for side = -1, 1, 2 do
-		firm(Make.part(Vector3.new(1.6, 30, 1.6), base * CFrame.new(side * 15, 15, 39), Ui.C.timber, f))
+		firm(Make.part(Vector3.new(1.6, 30, 1.6), base * CFrame.new(side * 15, 15, 39), WOOD, f))
 	end
-	Make.part(Vector3.new(40, 8, 0.8), base * CFrame.new(0, 26, 38), Ui.C.timber, f)
-	local face = Make.part(Vector3.new(38, 6.4, 0.6), base * CFrame.new(0, 26, 37.6), if own then Ui.C.red else c("A9814F"), f)
+	Make.part(Vector3.new(40, 8, 0.8), base * CFrame.new(0, 26, 38), WOOD, f)
+	local face = Make.part(Vector3.new(38, 6.4, 0.6), base * CFrame.new(0, 26, 37.6), if own then Ui.C.red else Ui.C.blue, f)
 	local g = Ui.new("SurfaceGui", { Face = Enum.NormalId.Front, PixelsPerStud = 24, LightInfluence = 0.3, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud }, face)
 	local rebirths = (player:GetAttribute("Rebirths") :: number?) or 0
-	local name = Ui.text(g, (if player:GetAttribute("Pass_Vip") then "[VIP] " else "") .. player.DisplayName .. (if rebirths > 0 then `  ★{rebirths}` else ""), UDim2.fromScale(0.04, 0.06), UDim2.fromScale(0.92, 0.88), 120, { color = Ui.CREAM, raw = true })
+	local name = Ui.text(g, (if player:GetAttribute("Pass_Vip") then "[VIP] " else "") .. player.DisplayName .. (if rebirths > 0 then `  ★{rebirths}` else ""), UDim2.fromScale(0.04, 0.06), UDim2.fromScale(0.92, 0.88), 120, { raw = true })
 	name.TextScaled = true
 	return plot
 end
