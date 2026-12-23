@@ -77,12 +77,12 @@ local poses: { [string]: Giants.Pose } = {
 		CheekL = { 0, 0, 0, -0.5, -0.25 }, LidL = { -78 }, Tail = { 30 }, Tail2 = { 30 }, Jaw = { -16 }, Gaze = { 0 },
 	}),
 	bounce = clone(FLAT, { Root = { 0, -16, 0, 1, 2.6 }, Body = { -4, 0, 0, 0, 0.2 }, Chest = { -22 }, Chest2 = { -14 }, Head = { 60 }, FlankL = { 0, 0, 0, 0.1 }, LidL = { -30 }, Tail = { 4 }, Tail2 = { 0 }, Gaze = { 0.7 } }),
-	rest = clone(FLAT, { Gaze = { 1 } }),
+	rest = clone(FLAT, { Head = { 60 }, Gaze = { 0.6 } }),
 	-- Промахнулся: приподнял голову, моргает вслед, усы вниз.
 	puzzled = clone(FLAT, { Chest = { -16 }, Chest2 = { -8 }, Neck = { 10 }, Head = { 34, 0, 14 }, Gaze = { 1 }, BrowL = { 0, 0, -12, 0, 0.22 }, LidL = { 4 }, PadL = { -10 }, Jaw = { -6 } }),
 	huff = clone(FLAT, { Chest = { -24 }, Chest2 = { -14 }, Neck = { 4 }, Head = { 44 }, Gaze = { 0.4 }, BrowL = { 0, 0, 16, 0, -0.16 }, LidL = { -40 }, PadL = { 16 }, CheekL = { 0, 0, 0, -0.45 }, Jaw = { 0 } }),
 	-- Попал: грудь колесом, голова назад, хохочет.
-	proud = clone(FLAT, { Body = { 2 }, Chest = { -6 }, Chest2 = { -2 }, Neck = { 12 }, Head = { 20 }, Gaze = { 0.7 }, Jaw = { -30 }, BrowL = { 0, 0, -14, 0, 0.2 }, LidL = { -44 }, PadL = { 14 }, CheekL = { 0, 0, 0, -0.2, 0.15 } }),
+	proud = clone(FLAT, { Body = { -2 }, Chest = { -16 }, Chest2 = { -10 }, Neck = { 12 }, Head = { 38 }, Gaze = { 0.6 }, Jaw = { -30 }, BrowL = { 0, 0, -14, 0, 0.2 }, LidL = { -44 }, PadL = { 14 }, CheekL = { 0, 0, 0, -0.2, 0.15 } }),
 	-- Сползает назад двумя толчками.
 	push = clone(STAND, { Root = { 0, -6, 0, 0.62, -0.4 }, Body = { 2, 0, 0, 0, 0.2 }, Chest = { -8 }, Chest2 = { -10 }, Neck = { -4 }, Head = { 22 }, Gaze = { 0.6 }, PlantL = { 0 }, FlipL1 = { -18, 0, -16 }, FlipL2 = { -10 }, FlipL3 = { 20 }, Tail = { 14 } }),
 	slide = clone(STAND, { Root = { 0, -2, 0, 0.3, -3 }, Body = { -4 }, Chest = { -18 }, Chest2 = { -14 }, Neck = { -4 }, Head = { 26 }, Gaze = { 0.6 }, PlantL = { 0 }, FlipL1 = { 12, 0, -22 }, FlipL2 = { 6 }, Tail = { 6 } }),
@@ -130,6 +130,7 @@ local look: Giants.Look = {
 		Giants.cloud(g, "burst", Vector3.new(60, 6, 60), { tex = "smoke", colors = WHITE, size = 17, rate = 70, life = 1, speed = 26, up = -22, spin = 60, alpha = 0.12, grow = 1.3 })
 		Giants.cloud(g, "flakes", Vector3.new(66, 10, 66), { tex = "flake", colors = { "FFFFFF" }, size = 2.6, rate = 60, life = 1.5, speed = 34, up = -34, spin = 120 })
 		Giants.cloud(g, "wave", Vector3.new(12, 5, 74), { tex = "smoke", colors = WHITE, size = 20, rate = 90, life = 0.9, speed = 30, up = -26, spin = 60, alpha = 0.1, grow = 1.4 })
+		Giants.cloud(g, "hit", Vector3.new(16, 3, 26), { tex = "smoke", colors = WHITE, size = 9, rate = 60, life = 0.8, speed = 14, up = -10, spin = 60, alpha = 0.15, grow = 1.5 })
 		Giants.cloud(g, "breath", Vector3.new(4, 3, 4), { tex = "smoke", colors = WHITE, size = 6, rate = 24, life = 0.8, speed = 9, up = 6, spin = 40, alpha = 0.35, grow = 1.8 })
 	end,
 	frame = function(g: G, dt: number)

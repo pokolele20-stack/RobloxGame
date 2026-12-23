@@ -50,7 +50,7 @@ export type Giant = {
 local Giants = {}
 local HALF = Balance.TRACK_HALF
 local RAD = math.pi / 180
-local SEE, PAST = 940, 300 -- с какого расстояния стоит и когда его убрать
+local SEE, PAST = 940, 300 -- с какого расстояния стоит (на большой скорости дальше) и когда его убрать
 local now: Giant? = nil
 local last = 0 -- кого уже показали
 
@@ -134,6 +134,7 @@ local function spawn(spot: Strike.Spot): Giant?
 	return g
 end
 
+-- Облако с именем hit само накрывает сани, если их задело.
 -- Облако, которое включается на время: частицы заводятся один раз и ходят по местам.
 function Giants.cloud(g: Giant, name: string, size: Vector3, soft: Make.Soft)
 	local part = Make.anchor(CFrame.new(0, -500, 0), g.folder)
@@ -425,9 +426,13 @@ local function arrows(zone: Zones.Zone, live: Strike.Live, s: Sim.State)
 		return
 	end
 	local a = if live.shape == "wind" then s.d + 170 else first.a - 6
-	local row = math.ceil((s.d + 34) / GAP)
+	-- Чем быстрее, тем реже и крупнее, чтобы не сливались.
+	local big = math.clamp(s.v / 150, 1, 2.4)
+	local gap = GAP * math.ceil(big * 2) / 2
+	local wide = 1 + (big - 1) * 0.35
+	local row = math.ceil((s.d + 34) / gap)
 	for i = row, row + 5 do
-		local d = i * GAP
+		local d = i * gap
 		if d > a then
 			break
 		end
@@ -435,8 +440,8 @@ local function arrows(zone: Zones.Zone, live: Strike.Live, s: Sim.State)
 		for _, x in if way == 0 then { -15, 15 } else { math.clamp(s.x + (way :: number) * 13, -22, 22) } do
 			for side = -1, 1, 2 do
 				local at = Path.frame(d, x, 0.32)
-				at *= if way == 0 then CFrame.new(side * 3.1, 0, 0) * CFrame.Angles(0, side * 0.85, 0) else CFrame.new(0, 0, side * 3) * CFrame.Angles(0, (way :: number) * side * 0.72, 0)
-				bar(Vector3.new(9, 0.3, 2.8), at, if i % 2 == 0 then main else rim, 1 - lit * 0.9)
+				at *= if way == 0 then CFrame.new(side * 3.1 * wide, 0, 0) * CFrame.Angles(0, side * 0.85, 0) else CFrame.new(0, 0, side * 3 * wide) * CFrame.Angles(0, (way :: number) * side * 0.72, 0)
+				bar(Vector3.new(9 * wide, 0.3, 2.8 * wide), at, if i % 2 == 0 then main else rim, 1 - lit * 0.9)
 			end
 		end
 	end
@@ -480,6 +485,9 @@ function Giants.event(e: Sim.Event): boolean
 	elseif e.kind == "giant_hit" or e.kind == "giant_smash" or e.kind == "giant_shield" then
 		if g then
 			g.hit = true
+			if g.dust.hit then
+				Giants.puff(g, "hit", CFrame.new(g.sled), 0.3)
+			end
 		end
 		return true
 	end
@@ -494,7 +502,7 @@ function Giants.update(dt: number, s: Sim.State)
 	if not g then
 		-- Новичок видит только холм: великаны проснутся в следующем заезде.
 		for _, spot in Track.giantsOf(s.seed) do
-			if spot.d > s.d + SEE then
+			if spot.d > s.d + math.clamp(s.v * 4.8, SEE, 1040) then
 				break
 			elseif spot.id > last and spot.d > s.d + 60 and (not s.stop or spot.d < s.stop) then
 				last = spot.id
@@ -552,6 +560,12 @@ function Giants.update(dt: number, s: Sim.State)
 		local jerk = g.root:VectorToObjectSpace((speed - g.speed) / math.max(dt, 1 / 120))
 		g.jerk = g.jerk:Lerp(if jerk.Magnitude > 900 then jerk.Unit * 900 else jerk, 0.6)
 		g.speed, g.was = speed, at
+	end
+	-- Быстрые сани видят великана уже проснувшимся: что он сделал раньше, вдогонку не звучит.
+	if g.cue == 1 then
+		while look.cues[g.cue] and look.cues[g.cue].at < g.t - 0.15 do
+			g.cue += 1
+		end
 	end
 	while look.cues[g.cue] and g.t >= look.cues[g.cue].at do
 		if g.track ~= "pass" or look.cues[g.cue].at < -Strike.WARN then
