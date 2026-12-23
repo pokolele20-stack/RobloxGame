@@ -98,6 +98,9 @@ def pane(m, q, o, d, h, color):
     """Плоская накладка без задней стенки: контур q [(вправо, вверх)...] стоит на поверхности в точке o, нормаль d, выступ h."""
     d = unit(A(*d)); x = unit(np.cross(A(0, 0, 1), d)); y = np.cross(d, x); a, b = [[A(*o) + x * u + y * v + d * k for u, v in q] for k in (-1, h)]; n = len(q); T = [(a[i], a[(i + 1) % n], b[(i + 1) % n]) for i in range(n)] + [(a[i], b[(i + 1) % n], b[i]) for i in range(n)] + [(b[0], b[i], b[i + 1]) for i in range(1, n - 1)]; m.t += [[color, np.array(t), [{'Body': 1.0}] * 3, 'pane'] for t in T]
 
+def floor(m):
+    for t in m.t: t[1][:, 2] = np.maximum(t[1][:, 2], 0)
+
 def puddle(m, R, h, col, n=7, seed=1, at=(0, 0, 0), sq=1.0, top=None, inner=0):
     """Лужа глазури: круглые языки, валик по краю."""
     rnd = np.random.default_rng(seed); C = [((i + g + .1 * rnd.uniform(-1, 1)) * TAU / n, k) for i in range(n) for g, k in zip((-.26, .26, .5), [1.05 + .1 * rnd.uniform(-1, 1)] * 2 + [.93])]; f = lambda s, z: [A(R * s * k * math.cos(a), R * s * k * math.sin(a) * sq, z) + A(*at) for a, k in C]
@@ -110,13 +113,13 @@ def bear(m, at, k, col, dark, rot=(0, 0, 0)):
     for s in (1, -1): m.stone((s * .95, -1.95, 7.35), (.46, .32, .56), 'ChocD', 3, 10, flat=-9); m.stone((s * 2.2, -4.5, 1.05), (.72, .35, .78), dark, 4, 10, flat=-9)
     m.stone((0, -2.75, 6.6), (.42, .3, .3), 'ChocD', 5, 10, flat=-9); m.turn(n0, rot, at, k)
 
-@K.prop
+@K.prop(nodes={'Sway': (1.0, 0, 8.4)})
 def candy_a(m):
     """Дерево-леденец: толстый ствол-трость согнут ветром, крона из плоского леденца и двух шаров на ветках, под ним лужа сливок на шоколаде."""
-    stripes(m, [(-1.9, 0, .5), (.5, 0, 4.6), (1.2, 0, 9), (-.8, 0, 13.6), (-.9, 0, 18.5)], lambda s: 1.7 - .6 * s, ('MintD', 'Cream'), 3, 6, 1.35)
+    stripes(m, [(-1.9, 0, .5), (.5, 0, 4.6), (1.2, 0, 9), (-.8, 0, 13.6), (-.9, 0, 18.5)], lambda s: 1.7 - .6 * s, ('MintD', 'Cream'), 3, 6, 1.35); n0 = len(m.t)
     swirl(m, (0, 0, 20.1), (.35, -1, .1), 5.8, 1.9, ('Mint', 'Cream', 'Red', 'Cream'), 1, 16, (.32, .6, .84, 1.0), 1.25)
     tube(m, [(1.0, 0, 7), (3.6, -.5, 7.9), (5.2, -.7, 10)], lambda s: .85 - .25 * s, 'Choc', 4, 6); swirl(m, (5.7, -.8, 12.0), (.35, -.3, 1), 2.7, 2.7, ('Yel', 'Or'), 1, 10, (.55, 1), .7, ball=True)
-    tube(m, [(-.4, 0, 11.5), (-3.2, .6, 11.0), (-4.9, 1.0, 12.6)], lambda s: .75 - .2 * s, 'Choc', 4, 6); swirl(m, (-5.4, 1.1, 14.3), (-.4, .3, 1), 2.2, 2.2, ('Vio', 'Cream'), 1, 10, (.55, 1), -.7, ball=True)
+    tube(m, [(-.4, 0, 11.5), (-3.2, .6, 11.0), (-4.9, 1.0, 12.6)], lambda s: .75 - .2 * s, 'Choc', 4, 6); swirl(m, (-5.4, 1.1, 14.3), (-.4, .3, 1), 2.2, 2.2, ('Vio', 'Cream'), 1, 10, (.55, 1), -.7, ball=True); m.on(n0)
     puddle(m, 4.6, 1.1, 'Choc', 6, 3, (-.8, 0, 0)); puddle(m, 3.3, .7, 'Cream', 5, 4, (-1.2, 0, .9)); gumdrop(m, (3.4, -2.0, .3), 1.4, 2.1, 'Red', 'Pink'); gumdrop(m, (-4.6, 1.6, .3), 1.2, 1.7, 'Or', 'Yel', 6)
 
 @K.prop
@@ -154,15 +157,17 @@ def candy_side(m):
 @K.prop
 def candy_bit1(m):
     """Конфета в фантике привалилась к мармеладке."""
-    n0 = len(m.t); G = [circ(r, z, 8, .5 * k) for k, (r, z) in enumerate(((.4, -1.35), (1.3, -.6), (1.3, .6), (.4, 1.35)))]; rings(m, G, lambda i, j: ('Vio', 'Cream')[(j // 2) % 2], 'wrap', (False, False))
-    for s in (1, -1): rings(m, [[p * A(1, 1, s) for p in circ(.36, 1.25, 6)], [A(p[0], p[1], s * (2.45 + .3 * (j % 2))) for j, p in enumerate(circ(1.25, 0, 6))]], lambda i, j: ('Vio', 'VioD')[j % 2], 'wrap', (False, True))
-    m.turn(n0, (0, 78, 24), (.1, -.7, 1.25)); gumdrop(m, (-.3, 1.3, 0), 1.35, 2.3, 'LimeD', 'Lime', 7, (4, -5, 0)); m.turn(0, k=.87)
+    n0 = len(m.t)
+    m.turned([(.34, -1.2), (1.15, -2.3, .12, .3), (.36, -1.15), (1.2, -.55), (1.2, .55), (.36, 1.15), (1.15, 2.3, .12, .3), (.34, 1.2)], lambda i, j, c, v: ('VioD', 'VioD', 'Vio', 'Vio', 'Vio', 'VioD', 'VioD')[i] if i in (1, 5) and j % 2 or i in (2, 3, 4) and j // 2 % 2 else ('Vio' if i in (1, 5) else 'Cream' if i in (2, 3, 4) else 'VioD'), 8)
+    m.turn(n0, (0, 80, 24), (.15, -.75, 1.0)); m.puff((-.3, 1.3, -.2), (1.3, 1.3, 2.3), ['LimeD', 'Lime'], 7, zig=.06, border=(1,), low=.08, n=2); floor(m)
 
 @K.prop
 def candy_bit2(m):
-    """Цветок-леденец с двумя лакричными листьями."""
-    tube(m, [(0, 0, 0), (.25, 0, 1.0), (0, 0, 1.9)], .22, 'LimeD', 2, 4); swirl(m, (0, -.1, 2.2), (.2, -1, .5), 1.2, .5, ('Yel', 'Red'), 1, 8, (.6, 1.0), .6)
-    m.lock([(.1, 0, 0), (1.0, -.2, 1.6), (2.1, -.3, .5)], .55, .24, (0, 0, 1), ['Lime'], 'Body', 'leaf', n=3, w0=.6, mirror=False); m.lock([(-.1, 0, 0), (-.9, .4, 1.4), (-1.9, .7, .3)], .52, .24, (0, 0, 1), ['LimeD'], 'Body', 'leaf', n=3, w0=.6, mirror=False); m.turn(0, k=.88)
+    """Цветок из драже на полосатой палочке."""
+    n0 = len(m.t); m.puff((0, -.28, 0), (.62, .62, .5), ['Yel'], 5, (90, 0, 0), low=0, n=2)
+    for i in range(5): a = TAU * i / 5 + .3; m.ball((1.0 * math.sin(a), 0, 1.0 * math.cos(a)), (.72, .42, .72), 'Blue')
+    m.turn(n0, (-24, 8, 14), (0, 0, 2.0)); m.turned([(.2, 0), (.17, 2.0)], lambda i, j, c, v: ('Cream', 'Red')[j % 2], 4)
+    m.leaf((0, 0, .2), 200, 1.7, .55, .9, ('Lime', 'LimeD', 'LimeD'), .95); floor(m)
 
 @K.prop
 def candy_o1(m):
@@ -192,7 +197,7 @@ def candy_o2(m):
 @K.prop
 def candy_r(m):
     """Катится: мятный диск с выпуклыми лопастями и светящейся серединой. Ось Y, центр (0, 0, 5)."""
-    swirl(m, (0, 0, 5), (0, -1, 0), 5.02, 2.6, ('Red', 'Cream'), 2, 24, (.26, .46, .66, .85, 1.0), 1.15, core='GlowMint')
+    swirl(m, (0, 0, 5), (0, -1, 0), 5.02, 2.6, ('Red', 'Cream'), 2, 24, (.26, .46, .66, .85, 1.0), 1.15, group='round', core='GlowMint')
 
 @K.prop
 def candy_s(m):
@@ -228,7 +233,7 @@ def candy_gate(m):
 
 @K.prop
 def candy_big(m):
-    """Торт-замок в пять ярусов: ярусы съехали друг с друга, как в цирке. По ним по спирали бежит светящийся малиновый сироп: по уступу, через край, на следующий уступ и в лужу у подножия. На уступах башни из вафельных рожков, окна горят, на верхушке крем, вишня и свечи."""
+    """Торт-замок в пять ярусов: ярусы съехали друг с друга, как в цирке. По ним по спирали бежит густой малиновый сироп: по уступу, через край, на следующий уступ и в лужу у подножия. На уступах башни из вафельных рожков, окна горят, на верхушке крем, вишня и свечи."""
     T = [(39, 3, 30, 0, 0, 0, ('Choc',), 'Cream', 12), (30, 32.5, 27, 2.5, -1, 4, ('Mint',), 'Cream', 10), (21.5, 58.5, 24, -1.5, 1, -6, ('Waffle', 'CakeL'), 'Choc', 8), (14.8, 81, 21, 1.5, 0, 6, ('Vio', 'Cream'), 'Cream', 6), (9.2, 100.5, 15, 1.5, 0, -7, ('Red',), 'Cream', 5)]
     rnd = np.random.default_rng(6); q = 18; rings(m, [circ(r, z, q) for r, z in ((45, 0), (48, 1.5), (46.5, 4), (36, 4.2))], 'Waffle', caps=(False, False)); frame = []
     for k, (r, z, h, x, y, a, c, g, n) in enumerate(T):
@@ -239,9 +244,9 @@ def candy_big(m):
     F = [-20, 10, 52, 96, 140]; W = [15, 14, 13, 13, 13]
     for k in range(5):
         r, h, a = T[k][0], T[k][2], F[k]; lw = T[k - 1][0] * .97 - r - 1.5 if k else 7; w = math.degrees(W[k] * .5 / r); Z = [(r * .97 - 3, h + 1.6), (r * .97 + 1.4, h + 1.5), (r + 2.3, h - 3), (r + 2.2, h * .4), (r + min(3.6, lw * .5), 1.5), (r + min(5.5, lw * .85), 1.0)]
-        G = [[on(k, a - w * f, rr - 1.5, zz), on(k, a - w * f, rr, zz), on(k, a, rr + 1.1, zz + .3), on(k, a + w * f, rr, zz), on(k, a + w * f, rr - 1.5, zz)] for (rr, zz), f in zip(Z, (1, 1.05, .9, .8, 1.0, 1.25))]; rings(m, G, 'GlowPink', 'syrup', (False, False), closed=False)
-        if k: R = T[k][0] + 2, T[k - 1][0] * .97 - 1; b0, b1 = F[k - 1] - 6, a + 14; S = 7; rings(m, [[on(k - 1, b0 + (b1 - b0) * i / S, rr, T[k - 1][2] + zz) for rr, zz in ((R[0] - 2, 1.0), (R[0], 2.2), (R[1] - .6, 2.2), (R[1], .9))] for i in range(S + 1)], 'GlowPink', 'syrup', (False, False), closed=False)
-    puddle(m, 13, 2.4, 'GlowPink', 6, 3, (43 * math.cos(math.radians(-20)), 43 * math.sin(math.radians(-20)), 0))
+        G = [[on(k, a - w * f, rr - 1.5, zz), on(k, a - w * f, rr, zz), on(k, a, rr + 1.1, zz + .3), on(k, a + w * f, rr, zz), on(k, a + w * f, rr - 1.5, zz)] for (rr, zz), f in zip(Z, (1, 1.05, .9, .8, 1.0, 1.25))]; rings(m, G, lambda i, j: 'Pink' if j in (1, 2) else 'PinkD', 'syrup', (False, False), closed=False)
+        if k: R = T[k][0] + 2, T[k - 1][0] * .97 - 1; b0, b1 = F[k - 1] - 6, a + 14; S = 7; rings(m, [[on(k - 1, b0 + (b1 - b0) * i / S, rr, T[k - 1][2] + zz) for rr, zz in ((R[0] - 2, 1.0), (R[0], 2.2), (R[1] - .6, 2.2), (R[1], .9))] for i in range(S + 1)], lambda i, j: 'Pink' if j == 1 else 'PinkD', 'syrup', (False, False), closed=False)
+    puddle(m, 13, 2.4, 'PinkD', 6, 3, (43 * math.cos(math.radians(-20)), 43 * math.sin(math.radians(-20)), 0), top='Pink')
     # окна и ворота
     arch = lambda w, h: [(-w, 0), (w, 0), (w, h * .6), (w * .55, h * .92), (0, h), (-w * .55, h * .92), (-w, h * .6)]
     for k, a, z, w, h in ((0, 90, 3, 5.5, 14), (0, 270, 3, 5.5, 14), (0, 50, 8, 3, 8.5), (0, 130, 8, 3, 8.5), (0, 205, 8, 3, 8.5), (0, 310, 8, 3, 8.5), (1, 110, 7, 3, 9), (1, 180, 7, 3, 9), (1, 250, 7, 3, 9), (1, 300, 7, 3, 9), (2, 160, 6, 2.6, 8), (2, 270, 6, 2.6, 8)):

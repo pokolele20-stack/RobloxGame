@@ -2,7 +2,7 @@
  "id": "kit_lava",
  "kit": true,
  "assetId": 104555224824796,
- "mark": "c6585cdfd370",
+ "mark": "75aec5f752da",
  "slots": {
   "Ash": "#EADFDB",
   "AshD": "#B3A3AE",
@@ -85,9 +85,9 @@
   },
   "lava_bit1": {
    "size": [
-    3.76,
-    2.45,
-    3.08
+    4.01,
+    2.44,
+    2.44
    ],
    "nodes": {
     "Body": [
@@ -96,13 +96,13 @@
      0.0
     ]
    },
-   "tris": 132
+   "tris": 135
   },
   "lava_bit2": {
    "size": [
-    3.64,
-    3.05,
-    3.33
+    3.3,
+    3.18,
+    3.0
    ],
    "nodes": {
     "Body": [
@@ -111,7 +111,7 @@
      0.0
     ]
    },
-   "tris": 132
+   "tris": 138
   },
   "lava_o1": {
    "size": [

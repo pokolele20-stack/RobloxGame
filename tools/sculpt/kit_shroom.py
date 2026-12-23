@@ -1,7 +1,7 @@
 """Мир «светящийся лес»: 12 предметов одного набора. Замысел: ночь, лес выше головы, свет идёт снизу, из-под шляпок. Земля тёмная, бирюзовая, поэтому всё держится на кремовых ножках, сиреневых и розовых шляпках и мятных пластинках.
 Правило цвета: мятный свет это декор и польза, тёплый жёлтый на красном это опасность (o1, o2, r). Верх у шляпок светлее, корни сверху во мху.
 a колокол: высокий гриб на гнутой ножке с юбкой, под краем висят капли света, у ног двое детей; b гриб на ходулях: корни подняли ножку над землёй аркой, под ней горит огонёк, шляпка широкая, как стол; c три папоротника-улитки, в середине завитка светится бусина;
-side вал из переплетённых корней во мху; bit1 трое светлячковых грибов; bit2 молодой завиток и камешек; o1 корень завязался красной петлёй с шипами, в петле висит тёплый плод; o2 поганка: толстая, красная, полосатая ножка, горящие бородавки; r споровый шар с порами;
+side два корня заплетены косой, из-под них лезут светящиеся шляпки; bit1 три пухлых гриба трёх красок; bit2 молодой завиток с розовой бусиной; o1 корень завязался красной петлёй с шипами, в петле висит тёплый плод; o2 поганка: толстая, красная, полосатая ножка, горящие бородавки; r споровый шар с порами;
 s гриб-батут: ножка-гармошка и шляпка-мишень со стрелками вверх; gate два гриба-исполина кланяются друг другу и сводят шляпки над дорогой; big гриб-башня: окна, ступени-трутовики винтом, балкон, два гриба-флигеля.
 Ворота и башню игрок видит со стороны +Y: главные виды там."""
 import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -140,6 +140,11 @@ def mini(m, at, h, R, cols, lean=(0, 0), n=6, gill='Glow'):
     n0 = len(m.t); shape(m, [[A(k * math.cos(1.571 * j), k * math.sin(1.571 * j), z) for j in range(4)] for k, z in ((R * .44, -.1), (R * .3, h))], 'Stem', 'stem', ends=(False, False)); ring = lambda r, z, s=0: [A(r * R * math.cos(2 * math.pi * (j + s) / n), r * R * math.sin(2 * math.pi * (j + s) / n), h + z * R) for j in range(n)]
     shape(m, [[A(0, 0, h - R * .16)], ring(1, 0), ring(.74, .62, .5), [A(0, 0, h + R * .95)]], lambda i, j, p, q: gill if i == 0 else cols[0] if i == 1 else cols[1], 'cap'); m.turn(n0, (lean[0], lean[1], 0), at)
 
+def puffcap(m, at, h, R, cols, lean=(0, 0), sides=6, gill='Glow', lo=True):
+    """Гриб для мелочи и валов: пухлая круглая шляпка с зубчатой каймой и светящийся испод. sides чётное; lo: на пояс меньше."""
+    n0 = len(m.t); m.turned([(R * .3, 0), (R * .24, h)], ['Stem'], 3 if lo else 5); m.turned([(R * .22, h), (R, h - R * .16)], [gill], sides, 'gill')
+    m.turned([(R, h - R * .16), (R * .86, h + R * .36, 0, R * .1), (0, h + R * .8)] if lo else [(R, h - R * .16), (R * .92, h + R * .24, 0, R * .1), (R * .55, h + R * .66), (0, h + R * .8)], cols, sides); m.turn(n0, (*lean, 0), at)
+
 def fern(m, at, yaw, h, r, cols=('Moss', 'MossL', 'MossD'), turns=1.75, n=22, sides=5, leaves=7, L=.3, core='GlowWarm', k=.27, upto=.62):
     """Папоротник-улитка: стебель поднимается и закручивается, по спинке идут пары листочков, в середине бусина. L длина листочка от h, k радиус завитка от h."""
     q = h * k; C = A(q - .06 * h, 0, h - q * 1.05); P = [A(.12 * h, 0, -.02 * h), A(.02 * h, 0, .26 * h)]; M = 18
@@ -157,13 +162,13 @@ def fit(m, x=None, y=None, z=None):
     for t in m.t: t[1] = t[1] * k
 
 # ---------- декор ----------
-@K.prop
+@K.prop(nodes={'Sway': (1.4, 0, 12.6)})
 def shroom_a(m):
-    stem(m, [(-2.6, 0, -.2), (-1.5, 0, 3), (.7, .1, 8), (1.5, 0, 13), (.7, 0, 18.2)], [3.4, 1.95, 1.6, 1.55, 1.8], 6, 8)
+    stem(m, [(-2.6, 0, -.2), (-1.5, 0, 3), (.7, .1, 8), (1.5, 0, 13), (.7, 0, 18.2)], [3.4, 1.95, 1.6, 1.55, 1.8], 6, 8); n0 = len(m.t)
     on = cap(m, (.6, 0, 16.0), 8.8, 9.7, ('Vio', 'VioL', 'Pink'), (0, -9, 0), BELL, 14, (5, .06), hole=.2, sag=.2, pleats=8, warts=7, spot=('Spot', .17, .45), seed=2, crown=3)
     skirt(m, (1.45, 0, 12.8), (0, 4, 0), 1.5, 3.9, 2.0, 6)
     for i, a in enumerate((25, 118, 200, 290)): p, q = on(0, a); drop(m, p * A(.94, .94, 1) + A(0, 0, .1), (2.8, 4.4, 3.4, 5.0)[i], .95)
-    shroom(m, (3.6, -1.8, 0), 6.6, 4.3, 3.8, ('Pink', 'PinkL', 'PinkD'), (12, 20), 9, 6, warts=3, seed=3)
+    m.on(n0); shroom(m, (3.6, -1.8, 0), 6.6, 4.3, 3.8, ('Pink', 'PinkL', 'PinkD'), (12, 20), 9, 6, warts=3, seed=3)
     shroom(m, (-5.0, 2.0, 0), 3.4, 2.8, 2.5, ('Blue', 'BlueL', 'BlueD'), (-14, -20), 7, 5, warts=2, seed=4, stemn=2, pleats=5); ground(m)
 
 @K.prop
@@ -178,36 +183,33 @@ def shroom_b(m):
     for i, (a, l) in enumerate(((46, 5.4), (186, 5.0), (262, 5.6))): mini(m, (l * math.cos(math.radians(a)), l * math.sin(math.radians(a)), 0), 1.6 + .5 * i, 1.35 + .2 * i, ('Blue', 'BlueL'), (0, 8 - 8 * i))
     ground(m)
 
-@K.prop
+@K.prop(nodes={'Sway': (0, 0, .5)})
 def shroom_c(m):
     fern(m, (-1.4, .5, 0), 18, 12, .95, n=20, leaves=0, core='GlowPink'); fern(m, (1.4, -1.4, 0), -75, 8.2, .75, n=15, leaves=0, core='GlowPink'); fern(m, (-1.4, -1.0, 0), 200, 5.6, .6, n=13, sides=4, leaves=0, core='GlowPink')
     for i, (a, l) in enumerate(((62, 6.4), (128, 5.6), (240, 6.2), (322, 5.6))): frond(m, (0, 0, .3), a, l, 2.9 + .5 * (i % 2), pairs=4)
-    m.stone((0, 0, 0), (2.7, 2.5, 1.2), 'RootD', 3, 12, flat=-.05, top='MossD', topn=.5); ground(m)
+    m.on(0); m.stone((0, 0, 0), (2.7, 2.5, 1.2), 'RootD', 3, 12, flat=-.05, top='MossD', topn=.5); ground(m)
 
 @K.prop
 def shroom_side(m):
-    """Два корня заплетены косой вдоль дороги, под ними мшистая гряда. Все кольца лежат в плоскостях y = const, период ровно 20,6: торцы одинаковы и стыкуются."""
-    L, w = 10.3, 2 * math.pi / 20.6; X = (-4.5, -2.8, 0, 2.8, 4.5); Z = (0, 1.8, 2.7, 1.8, 0); B = lambda P, c, g: m.t.append([c, P if np.cross(P[1] - P[0], P[2] - P[0])[2] > 0 else P[[0, 2, 1]], [{'Body': 1.0}] * 3, g])
-    G = [[A(x + (.45 * math.sin(w * y + x) if 0 < i < 4 else 0), y, z * (1 + .18 * math.sin(2 * w * y + i))) for i, (x, z) in enumerate(zip(X, Z))] for y in np.linspace(-L, L, 6)]
-    for k, (a, b) in enumerate(zip(G, G[1:])):
-        for i in range(4):
-            q = ((a[i], a[i + 1], b[i + 1]), (a[i], b[i + 1], b[i])) if (i + k) % 2 else ((a[i], a[i + 1], b[i]), (a[i + 1], b[i + 1], b[i]))
-            for P in q: B(np.array(P), 'MossD' if i in (0, 3) else 'Moss', 'mound')
+    """Два корня заплетены косой вдоль дороги, из-под них лезут шляпки со светящимся исподом. Все кольца лежат в плоскостях y = const, период ровно 20,6: торцы одинаковы и стыкуются."""
+    L, w = 10.3, 2 * math.pi / 20.6
+    m.net([[A(x, y, z * (1 + .16 * math.cos(w * y + math.pi))) for y in np.linspace(-L, L, 4)] for x, z in ((-4.5, 0), (-3.9, 1.8), (0, 2.7), (4.5, 0))], ['MossD', 'Moss', 'Moss'], 'round')
     for ph, x0, ax, z0, az, r, c, sd in ((.5, -.3, 2.6, 3.5, 1.35, 1.35, ('Root', 'RootL', 'RootD'), 0), (.5 + math.pi, .3, 2.6, 3.5, 1.3, 1.2, ('Root', 'MossL', 'RootD'), .5)):
         shape(m, [[A(x0 + ax * math.sin(w * y + ph) + k * math.cos(a), y, z0 + az * math.cos(w * y + ph) + k * math.sin(a)) for j in range(5) for a in [2 * math.pi * (j + sd) / 5 + .3]] for i, y in enumerate(np.linspace(-L, L, 9)) for k in [r * (1 + .1 * math.cos(math.pi * i))]], tone(*c, .5, -.35), 'root%d' % (sd * 2))
-    disc(m, (-3.1, -3.4, 3.4), 1.4, 1.3, ('Glow', 'Pink'), 5, .1, (0, -20, 0)); disc(m, (3.0, 6.2, 3.5), 1.45, 1.4, ('Glow', 'Vio'), 5, .1, (0, 20, 0))
+    m.t = [t for t in m.t if t[1][:, 2].mean() > 2.5 or t[3] == 'round']     # низ корней утонул во мху и не виден
+    for x, y, h, R, c, t in ((-2.6, -4.2, 2.6, 2.1, ('Pink', 'PinkL'), (4, -6)), (-3.3, -1.5, 1.9, 1.3, ('Vio', 'VioL'), (-10, -8)), (-2.8, 5.6, 2.4, 1.75, ('Blue', 'BlueL'), (-6, -8))): puffcap(m, (x, y, .4), h, R, c, t)
+    ground(m)
 
 @K.prop
 def shroom_bit1(m):
-    mini(m, (0, .2, 0), 2.0, 1.35, ('Vio', 'VioL'), (0, 6)); mini(m, (1.4, -.6, 0), 1.2, .95, ('Pink', 'PinkL'), (6, 18)); mini(m, (-1.3, -.6, 0), .8, .85, ('Blue', 'BlueL'), (8, -16))
-    for a, l in ((100, 1.9), (215, 1.7), (330, 2.0)): leaf(m, (0, 0, .1), (math.cos(math.radians(a)), math.sin(math.radians(a)), .45), (0, 0, 1), l, .45, ('MossL', 'MossD'), .12, .3)
+    puffcap(m, (0, .2, 0), 1.7, 1.5, ('Vio', 'VioL'), (0, 6), 8, lo=False); puffcap(m, (1.4, -.7, 0), 1.0, 1.05, ('Pink', 'PinkL'), (6, 18)); puffcap(m, (-1.3, -.7, 0), .7, .85, ('Blue', 'BlueL'), (8, -16))
     ground(m); fit(m, z=3)
 
 @K.prop
 def shroom_bit2(m):
-    fern(m, (0, 0, 0), 25, 3.0, .36, n=11, sides=4, leaves=0, k=.3, turns=1.2, core='GlowPink')
-    for a, l in ((60, 1.9), (190, 2.0), (305, 1.7)): d = A(math.cos(math.radians(a)), math.sin(math.radians(a)), .5); leaf(m, (0, 0, .05), d, (0, 0, 1), l, .5, ('MossL', 'MossD'), .14, .25)
-    m.stone((1.3, .9, 0), (.95, .8, .7), 'Root', 5, 9, flat=-.05, top='RootL', topn=.4); ground(m)
+    fern(m, (0, 0, 0), 25, 3.0, .36, n=10, sides=4, leaves=0, k=.3, turns=1.2, core='GlowPink')
+    for a, l, w in ((60, 2.0, .62), (190, 2.1, .66), (305, 1.8, .6)): m.leaf((0, 0, .1), a, l, w, .75, ('MossL', 'Moss', 'MossD'), .62)
+    ground(m)
 
 # ---------- препятствия ----------
 @K.prop

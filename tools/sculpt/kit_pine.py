@@ -1,7 +1,7 @@
 """Мир «лес»: 12 предметов одного набора. Замысел: старый великаний бор на закате лета. Рыжие гнутые стволы, тёмная сине-зелёная хвоя облаками, лаймовый верх крон и мох, красные мухоморы, тёплые фонари.
 Земля ярко-зелёная, поэтому кроны темнее и холоднее земли, а стволы оранжевые: силуэт держится на них. Кроны собраны из ярусов-звёзд (layer), края растрёпаны и свисают.
-a сосна на ветру: ствол дугой, крона пятью облаками в одну сторону; b папоротник выше саней с двумя улитками-побегами; c замшелый валун с шапкой и лесенкой мухоморов;
-side вал: травяной откос, кусты, валуны; bit1 колокольчики; bit2 мухоморчики; o1 пень с корнями, в дупле светятся глаза; o2 берёзовый бурелом: белый с чёрными полосами, один ствол стоймя; r толстый чурбак, катится торцом к игроку, на торце кольца;
+a сосна на ветру: ствол дугой, крона пятью облаками в одну сторону; b папоротник: широкие зубчатые листья и два побега-улитки; c замшелый валун с шапкой и лесенкой мухоморов;
+side вал: стриженые кусты в две краски на травяном откосе, под ними мухомор; bit1 колокольчики; bit2 мухоморчики; o1 пень с корнями, в дупле светятся глаза; o2 берёзовый бурелом: белый с чёрными полосами, один ствол стоймя; r толстый чурбак, катится торцом к игроку, на торце кольца;
 s улей-качели: соломенные кольца, мёд течёт, вокруг пчёлы, наверху петля; gate две сосны сплелись аркой, в середине резной олень с двумя лицами, рога-ветви; big дерево-исполин с домиками, лестницей вокруг ствола и огнями."""
 import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from props import *
@@ -67,33 +67,31 @@ def lamp(m, at, k=1.0, rope=0.0):
     x, y, z = at; m.lathe([(0, -1.2 * k), (.85 * k, -.7 * k), (.9 * k, 0), (.75 * k, .65 * k), (1.3 * k, .7 * k), (0, 1.6 * k)], ['BarkD', 'Glow', 'Glow', 'BarkD', 'Cap2'], at, sides=6)
     if rope: m.cyl((x, y, z + 1.3 * k), (x, y, z + rope), .16 * k, .16 * k, 'Rope', 3); del m.t[-6:]
 
-@K.prop
+@K.prop(nodes={'Sway': (0, .3, 10.6)})
 def pine_a(m):
-    T = spline([(-1.8, 0, -.6), (.6, 0, 5), (.0, .3, 10.6), (2.2, 0, 16), (5.6, 0, 20.4)]); m.pipe(T, steps([2.6, 1.8, 1.5, 1.15, .6]), ['BarkD', 'Bark', 'BarkL'], 'Body', 'trunk', n=8, sides=7, border=(.25, .62), zig=.5, tip=False)
+    T = spline([(-1.8, 0, -.6), (.6, 0, 5), (.0, .3, 10.6), (2.2, 0, 16), (5.6, 0, 20.4)]); m.pipe(T, steps([2.6, 1.8, 1.5, 1.15, .6]), ['BarkD', 'Bark', 'BarkL'], 'Body', 'trunk', n=8, sides=7, border=(.25, .62), zig=.5, tip=False); n0 = len(m.t)
     for s, e, r in ((.5, (-6.0, 1.2, 15.6), .8), (.64, (9.6, -2.4, 14.2), .75), (.76, (1.4, 4.8, 18.4), .55), (.36, (-3.8, -3.6, 10.6), .6)): p = T(s); m.lock([p, (p + A(*e)) / 2 + A(0, 0, -.9), e], r, r, (0, .2, 1), ['Bark'], 'Body', 'trunk', n=2, w0=1, peak=.05, sides=5, mirror=False); del m.t[-5:]
     for i, (at, rx, ry, h, n, t, k) in enumerate((((5.4, 0, 19.6), 8.4, 7.4, 6.2, 8, (0, 9), 3), ((-6.0, 1.2, 15.0), 5.4, 4.8, 3.6, 7, (0, -8), 2), ((10.0, -2.6, 13.8), 4.9, 4.4, 3.2, 7, (4, 14), 2), ((1.0, 5.2, 17.6), 4.6, 4.2, 3.0, 6, (-10, 0), 2), ((-4.0, -3.8, 10.2), 3.5, 3.2, 2.5, 6, (8, -8), 2))): cloud(m, at, rx, ry, h, n, i, t, k)
+    m.on(n0)
     for yaw, l in ((10, 4.6), (85, 3.6), (165, 4.6), (235, 3.8), (305, 4.4)): root(m, (-1.5, 0, 0), yaw, l, 1.2, 2.2, 'BarkD'); del m.t[-5:]
     m.stone((2.8, -2.6, .3), (2.2, 1.7, 1.7), 'Rock', 5, 12, flat=-.2, top='Moss', topn=.4); ground(m)
 
-@K.prop
+@K.prop(nodes={'Sway': (0, 0, .8)})
 def pine_b(m):
-    def frond(yaw, l, h, w, k=9):
-        """Лист: гнутый стебель и гребёнка толстых листочков поперёк него, к концу мельче и светлее."""
-        a = math.radians(yaw); d, x = A(math.cos(a), math.sin(a), 0), A(-math.sin(a), math.cos(a), 0); q3 = lambda t: A(0, 0, .3) * (1 - t) ** 2 + (d * l * .42 + A(0, 0, h * 1.62)) * 2 * t * (1 - t) + (d * l + A(0, 0, h * .42)) * t * t
-        g = np.linspace(0, 1, 60); C = np.cumsum([0] + [np.linalg.norm(q3(a_) - q3(b_)) for a_, b_ in zip(g, g[1:])]); at = lambda s: q3(float(np.interp(s * C[-1], C, g)))
-        m.pipe(at, lambda s: .55 - .4 * s, ['Pine', 'PineL'], 'Body', 'stem', n=5, sides=3, border=(.6,)); del m.t[-3:]
-        for i in range(k):
-            s0 = .16 + .84 * (i / k) ** .95; p, q = at(s0), at(min(1, s0 + .066)); f = unit(q - p); u = unit(np.cross(f, x)); W = w * math.sin(math.pi * (.2 + .8 * i / k)) ** .8 + .35; th = .34; c = 'Pine' if i < 2 else 'PineL' if i < 6 else 'Lime'
-            for sg in (1, -1):
-                tip = q + x * sg * W + f * W * .22 - u * W * .3
-                for P, o, up in (((p + u * th, q + u * th, tip), u, 1), ((p - u * th, q - u * th, tip), -u, 0), ((p + u * th, p - u * th, tip), -f, 0), ((q + u * th, q - u * th, tip), f, 1)): tri(m, c if up else 'Pine', P, o, 'fr')
-    for yaw, l, h in ((15, 11.4, 11.6), (72, 10.4, 15.8), (135, 11.4, 12.2), (195, 10.4, 16.4), (255, 11.4, 11.2), (315, 10.6, 15.0)): frond(yaw, l, h, 3.7)
-    for x, y, h, r, sg, bx in ((-1.2, -3.0, 8.6, 2.2, -1, -1.6), (1.4, 2.4, 12.4, 2.7, 1, 2.2)):
+    def frond(yaw, l, h, w, z0=.4, k=6, light=0):
+        """Лист папоротника: одна широкая гнутая пластина с крупными зубцами вперёд, жилка выше краёв, к концу светлеет."""
+        a = math.radians(yaw); d, x = A(math.cos(a), math.sin(a), 0), A(-math.sin(a), math.cos(a), 0); N = 2 * k; q = lambda t: d * l * (1.2 * t - .2 * t * t) + A(0, 0, z0 + h * (2.3 * t - 1.75 * t * t)); T = np.linspace(.08, 1, N + 1); M = [q(t) for t in T[:-1]] + [q(1.09)]
+        W = [.3] + [w * float(np.interp(t, (0, .34, 1), (.45, 1, .22))) * (1.12 if i % 2 else .62) for i, t in enumerate(T)][1:-1] + [0]; E = {s: [q(min(1, t + (.05 * (1 - .6 * t) if i % 2 else -.015))) + x * s * W[i] - A(0, 0, .5 * W[i]) for i, t in enumerate(T)] for s in (1, -1)}
+        for s in (1, -1): m.net([E[1], M] if s > 0 else [M, E[-1]], lambda i, j, *_: 'Lime' if j > N - 4 - 2 * light else 'PineL' if s > 0 or j > N - 7 else 'Pine', 'fr')
+        m.net([E[-1], E[1]], 'PineD', 'frb')
+    for i, (yaw, l, h, w) in enumerate(((20, 10.6, 9.5, 2.7), (92, 10.2, 10.6, 2.6), (165, 10.8, 9.0, 2.8), (235, 10.4, 10.2, 2.7), (305, 10.8, 8.6, 2.8))): frond(yaw, l, h, w, light=i % 2)
+    for i, (yaw, l, h, w) in enumerate(((58, 6.6, 14.6, 2.1), (190, 6.8, 13.6, 2.2), (285, 6.4, 15.0, 2.1))): frond(yaw, l, h, w, 1.0, 5, 1)
+    for x, y, h, r, sg, bx in ((-1.4, -2.6, 8.6, 2.0, -1, -1.4), (1.2, 1.6, 12.6, 2.3, 1, 1.6)):
         def P(s, x=x, y=y, h=h, r=r, sg=sg, bx=bx):
             if s < .4: u = s / .4; return A(x + bx * u * u, y, h * u)
             u = (s - .4) / .6; q = r * (1 - .8 * u); return A(x + bx + sg * (r - q * math.cos(8.4 * u)), y, h + q * math.sin(8.4 * u))
-        m.pipe(P, lambda s: .5 + .36 * math.exp(-((s - .52) / .2) ** 2) - .16 * s, ['PineL', 'Lime'], 'Body', 'curl', n=14, sides=5, border=(.42,), tip=False)
-    m.stone((0, 0, 0), (3.4, 3.2, 1.2), 'Moss', 3, 14, flat=-.05); ground(m)
+        m.pipe(P, lambda s: .5 + .36 * math.exp(-((s - .52) / .2) ** 2) - .16 * s, ['PineL', 'Lime'], 'Body', 'curl', n=12, sides=5, border=(.42,), tip=False)
+    m.on(0); m.puff((0, 0, -.2), (3.4, 3.2, 1.6), ['Moss'], 8, low=.1, n=2, wob=.08); ground(m)
 
 @K.prop
 def pine_c(m):
@@ -105,25 +103,24 @@ def pine_c(m):
 
 @K.prop
 def pine_side(m):
-    X = (-4.5, -3.0, -.6, 1.8, 4.5); P0 = (0, 2.6, 3.8, 3.0, 0); Y = np.linspace(-10.3, 10.3, 7); w = 2 * math.pi / 20.6; g = lambda i, y: A(X[i], y, P0[i] * (1 + .2 * math.sin(w * y + 1.3 * i)))
-    for a, b in zip(Y, Y[1:]):
-        for i in range(4): p, q, r, s = g(i, a), g(i + 1, a), g(i + 1, b), g(i, b); c = ('PineL', 'Moss', 'Moss', 'PineL')[i]; tri(m, c, (p, q, r), (0, 0, 1), 'bank'); tri(m, c, (p, r, s), (0, 0, 1), 'bank')
-    for y, s in ((-10.3, -1), (10.3, 1)):
-        for i in (1, 2, 3): tri(m, 'Pine', (g(0, y), g(i, y), g(i + 1, y)), (0, s, 0), 'cap')
-    for i, (x, y, r, h, z, t) in enumerate(((.7, -6.0, 4.1, 3.4, 3.2, (0, 10)), (-.6, .4, 4.3, 4.2, 3.0, (0, -6)), (.4, 6.4, 3.8, 3.1, 3.3, (6, 6)))): layer(m, (x, y, z), r, r * 1.05, h, 7, i, .3, ('Pine', ('PineL', 'Lime', 'PineL')[i]), None, t, .7)
-    for x, y, s, sd in ((3.3, -2.8, 1.8, 1), (-3.3, -3.6, 1.7, 2), (3.1, 3.6, 1.6, 3), (-3.4, 4.2, 1.9, 4)): m.stone((x, y, 1.0), (s, s * 1.1, s), 'Rock', sd, 10, flat=-.5, top='Moss', topn=.5)
-    ground(m)
-    for t in m.t: t[1] = t[1] * A(.87, 1, .97)
+    # подушки кустов на моховой гряде: у каждого тёмный низ, зелёная середина и лаймовая шапка, границы зубцами, как у крон
+    m.bank((-10.3, 10.3), [(-4.5, 0), (-4.0, 1.9), (-.6, 2.9), (4.5, 0)], (1.05,), ['Moss', 'Moss', 'PineL'], .8)
+    for i, (x, y, z, rx, ry, h) in enumerate(((-1.0, -6.9, 1.2, 3.3, 3.5, 4.1), (.6, -1.6, 1.4, 3.7, 3.2, 5.0), (-1.2, 2.6, 1.0, 2.9, 2.6, 3.6), (.1, 7.0, 1.3, 3.6, 3.4, 4.5))): m.puff((x, y, z), (rx, ry, h), ('PineD', 'Pine' if i % 2 else 'PineL', 'PineL' if i % 2 else 'Lime'), 8, (0, (-6, 5, -8, 4)[i], 20 * i), .1, (1, 2), -.05, wob=.09, seed=i)
+    shroom(m, (-3.1, -4.2, 1.6), 1.7, 1.45, (6, -6), 6, 0, True); m.stone((-3.4, 4.9, 1.1), (1.4, 1.6, 1.4), 'Rock', 2, 10, flat=-.5, top='Moss', topn=.5); ground(m)
 
 @K.prop
 def pine_bit1(m):
-    grass(m, (0, 0, 0), 4, 2.3, .45, ('PineL', 'Pine'))
-    for x, y, h, c in ((.5, .4, 2.7, 'Vio'), (-.8, .2, 2.1, 'VioL'), (.1, -.9, 1.7, 'Vio')): m.cyl((x * .3, y * .3, 0), (x, y, h), .24, .21, 'Pine', 3); m.lathe([(.2, .5), (.62, .1), (.8, -.6)], [c], (x, y, h - .1), (10 * y, 12 * x, 0), 5)
-    ground(m); m.turn(0, k=.94)
+    for yaw, l, w in ((40, 1.9, .55), (165, 2.0, .6), (290, 1.8, .55)): m.leaf((0, 0, .1), yaw, l, w, .8, ('Lime', 'PineL', 'Pine'), .7)
+    for x, y, h, c in ((.6, .4, 2.6, 'Vio'), (-.85, .3, 2.1, 'VioL'), (.0, -.9, 1.7, 'Vio')): n0 = len(m.t); m.cyl((x * .2, y * .2, 0), (x, y, h), .16, .13, 'Pine', 3); del m.t[-6:]; n0 = len(m.t); m.turned([(.88, -.74), (.58, -.46), (.4, .22), (0, .4)], ({'Vio': 'VioL', 'VioL': 'Vio'}[c], c, 'PineL'), 6 if h > 2 else 5); m.turn(n0, (-20 * y, 22 * x, 0), (x, y, h - .1))
+    ground(m)
 
 @K.prop
 def pine_bit2(m):
-    shroom(m, (.2, 0, 0), 1.6, 1.35, (6, 8), 6, 3, True); shroom(m, (-1.3, -.7, 0), .9, .85, (10, -16), 6, 0, True); grass(m, (.6, .7, 0), 2, 1.9, .42, ('PineL', 'Lime'), 2); ground(m)
+    def toad(at, h, r, tilt, n, dots):
+        n0 = len(m.t); m.turned([(r * .34, 0), (r * .27, h)], ['Cream'], 4); m.turned([(r * .25, h), (r, h - r * .14)], ['Wood'], n, 'gill'); m.turned([(r, h - r * .14), (r * .84, h + r * .4), (r * .42, h + r * .74), (0, h + r * .82)][:4 if dots else 3] if dots else [(r, h - r * .14), (r * .74, h + r * .5), (0, h + r * .78)], ['Cap'], n)
+        for a, e in ((.4, .72), (2.5, .78), (4.6, .7), (0, 0))[:dots]: z = h + r * float(np.interp(e, (0, .42, .84), (.8, .72, .38))); d = unit(A(e * math.cos(a), e * math.sin(a), .45 + (e == 0))); p = A(r * e * math.cos(a), r * e * math.sin(a), z); x = unit(np.cross(d, (0, 1, .1))); u = np.cross(d, x); m.net([[p + (x * math.cos(t) - u * math.sin(t)) * r * .22 for t in 1.2566 * np.arange(5)], [p + d * r * .12] * 5], 'Cream', 'round', loop=True)
+        m.turn(n0, (*tilt, 0), at)
+    toad((.25, 0, 0), 1.55, 1.4, (6, 8), 8, 4); toad((-1.3, -.8, 0), .85, .95, (10, -16), 6, 0); m.leaf((.5, .8, 0), 60, 1.7, .5, .9, ('Lime', 'PineL', 'Pine'), .7); ground(m)
 
 @K.prop
 def pine_o1(m):

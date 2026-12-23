@@ -2,7 +2,7 @@
  "id": "kit_camp",
  "kit": true,
  "assetId": 84053344894526,
- "mark": "c2b02c15b535",
+ "mark": "f01d1ac02d94",
  "slots": {
   "Log": "#B06A36",
   "Log2": "#D08C4A",
@@ -281,7 +281,7 @@
   "campfire": {
    "size": [
     8.91,
-    7.43,
+    7.53,
     8.69
    ],
    "nodes": {
@@ -296,7 +296,7 @@
      0.0
     ]
    },
-   "tris": 671
+   "tris": 965
   },
   "fence": {
    "size": [

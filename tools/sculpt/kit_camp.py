@@ -592,11 +592,11 @@ def campfire(m):
     for i in range(9): a = 2 * math.pi * i / 9; m.stone((3.2 * math.cos(a), 3.2 * math.sin(a), .45), (.95, .8, .85), ('Stone', 'Stone2')[i % 2], i + 2, 11, rot=(0, 0, math.degrees(a)), flat=-.5, top='Snow' if i % 3 else None, topn=.7)
     m.cyl((0, 0, 0), (0, 0, .3), 2.8, 2.6, 'Dark', 9)
     for i in range(6): a = 2 * math.pi * (i + .3) / 6; d = A(math.cos(a), math.sin(a), 0); tube(m, [d * 2.5 + A(0, 0, .35), d * 1.2 + A(0, 0, 1.6), d * -.35 + A(d[1] * .3, -d[0] * .3, 2.9)], [.42, .46, .38], ('Log', 'Dark', 'Log2')[i % 3], 6, 'End')
-    b = dict(bone='Flame')
-    for i in range(5):
-        a = 2 * math.pi * i / 5; R = lambda r, t, z: (r * math.cos(a + t), r * math.sin(a + t), z); h = (6.6, 4.2, 5.8, 3.8, 5.0)[i]; m.lock([R(1.2, 0, .5), R(1.75, .25, h * .3), R(1.35, .7, h * .58), R(1.1, 1.05, h * .8), R(1.75, 1.35, h)], .95, .7, (math.cos(a), math.sin(a), 0), ['GlowFire'], 'Flame', 'fire', n=4, w0=.8, mirror=False)
-    m.lathe([(.9, .5), (1.4, 1.7), (1.1, 3.2), (.5, 5.2), (0, 7.4)], ['Glow'], sides=6, **b)
-    for i in range(4): a = 2.1 * i + .5; bulb(m, (1.7 * math.cos(a), 1.7 * math.sin(a), 4.2 + 1.0 * i), .2, 'Glow', 'Flame')
+    # пламя слоями: внутри светлый язык, вокруг рыжие, у корня красные; все закручены в одну сторону
+    m.flame((0, 0, .5), 7.0, 1.5, 'Glow', (.5, .2), .55, 6, 6, 'Flame', .3)
+    for i, (h, r) in enumerate(((5.6, 1.05), (4.4, .95), (6.0, 1.1), (4.0, .9), (5.0, 1.0))): a = 2 * math.pi * i / 5 + .3; m.flame((1.15 * math.cos(a), 1.15 * math.sin(a), .4), h, r, 'GlowFire', (.75 * math.cos(a + 1), .75 * math.sin(a + 1)), .5, 6, 5, 'Flame', .3, i)
+    for i in range(6): a = 2 * math.pi * i / 6; m.flame((1.95 * math.cos(a), 1.95 * math.sin(a), .3), (2.6, 1.9, 2.3)[i % 3], .7, 'Red', (.5 * math.cos(a + .8), .5 * math.sin(a + .8)), .4, 5, 3, 'Flame', .2, i)
+    for i in range(4): a = 2.1 * i + .5; bulb(m, (1.7 * math.cos(a), 1.7 * math.sin(a), 4.9 + .8 * i), .2, 'Glow', 'Flame')
     for i in range(4): a = 1.6 * i + .4; drift(m, (3.9 * math.cos(a), 3.9 * math.sin(a), 0), (1.1, .8, .6), i, rot=math.degrees(a) + 90)
 
 @K.prop
