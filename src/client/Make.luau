@@ -15,6 +15,16 @@ function Make.part(size: Vector3, at: CFrame, color: Color3, parent: Instance, m
 	return p
 end
 
+-- Острый скол: лёд, стекло, искры, языки огня. Кубики в осколках смотрятся конструктором.
+function Make.shard(size: Vector3, at: CFrame, color: Color3, parent: Instance, neon: boolean?): BasePart
+	local p: any = Instance.new("CornerWedgePart")
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
+	p.Material = if neon then Enum.Material.Neon else Enum.Material.SmoothPlastic
+	p.Size, p.CFrame, p.Color = size, at, color
+	p.Parent = parent
+	return p
+end
+
 function Make.wedge(size: Vector3, at: CFrame, color: Color3, parent: Instance): WedgePart
 	local p = Instance.new("WedgePart")
 	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false

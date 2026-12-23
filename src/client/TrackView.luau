@@ -247,6 +247,9 @@ function TV.clear()
 end
 
 function TV.start(seed: number, intro: boolean)
+	if chunks[0] and seed == seedNow and intro == introNow then
+		return -- построено ещё во время фильма
+	end
 	TV.clear()
 	seedNow, introNow = seed, intro
 	for i = 0, 1 do
@@ -317,16 +320,16 @@ function TV.sweep(from: number, to: number, x: number, half: number, forward: Ve
 	return out
 end
 
--- Убирает препятствия вокруг саней: на время сцены они закрывают хранителя. taken: отметить, чтобы сани и звери их тоже не видели.
-function TV.open(from: number, to: number, taken: { [number]: boolean })
+-- Убирает препятствия вокруг саней: на время сцены они закрывают хранителя. Сами сани их уже не видят: тот же отрезок расчистил Sim.
+-- Монеты и яйца только не рисуются: проедет их и всё равно получит.
+function TV.open(from: number, to: number)
 	for _, chunk in chunks do
 		for _, view in chunk.items do
-			if view.item.d > from and view.item.d < to and view.kind ~= "coin" and view.kind ~= "egg" and view.kind ~= "ramp" and view.kind ~= "gap" then
+			if view.item.d > from and view.item.d < to and view.kind ~= "ramp" and view.kind ~= "gap" then
 				if view.kind == "pulse" or view.kind == "bounce" or view.kind == "mud" or view.kind == "boost" then
 					drop(view)
 				end
 				TV.take(view.item.id)
-				taken[view.item.id] = true
 			end
 		end
 	end

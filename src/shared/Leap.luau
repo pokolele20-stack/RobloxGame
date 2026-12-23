@@ -67,7 +67,7 @@ local function ahead(s: Sim.State, d: number, x: number, v: number, body: Body?)
 				local wait = (item.d - d) / v
 				if math.abs(Sim.itemX(item, s.t + wait) - x - s.vx * math.min(wait, 0.4)) < item.r + body.half + MARGIN then
 					local pad = wall.deep + long * 0.3
-					table.insert(list, { a = item.d - pad, b = item.d + pad, mid = item.d, need = math.max(4, wall.top + 1.2 - body.tall * 0.09), top = if item.kind == "block" and wall.top > body.tall * 1.15 then wall.top else nil })
+					table.insert(list, { a = item.d - pad, b = item.d + pad, mid = item.d, need = wall.top + 1.2, top = if item.kind == "block" and wall.top > body.tall * 1.15 then wall.top else nil })
 				end
 			end
 		end

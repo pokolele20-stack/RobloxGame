@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Sim = require(Shared:WaitForChild("Sim"))
+local Tape = require(Shared:WaitForChild("Tape"))
 local Balance = require(Shared:WaitForChild("Balance"))
 local Weather = require(Shared:WaitForChild("Weather"))
 local PetData = require(Shared:WaitForChild("PetData"))
@@ -30,7 +31,7 @@ local Make = require(script.Parent.Make)
 
 local RunView = { active = false }
 
-type Phase = "off" | "start" | "ride" | "caught" | "waiting"
+type Phase = "off" | "start" | "ride" | "caught" | "waiting" | "won"
 local phase: Phase = "off"
 local clock = 0
 local sim: Sim.State? = nil
@@ -40,7 +41,8 @@ type Spot = { d: number, x: number, y: number }
 local camPos: Spot?, camLook: Spot? = nil, nil
 local fov = 72
 local tall = 0 -- на сколько поднята камера: за рослой упряжкой иначе не видно дорогу
-local counts = { near = 0, smash = 0 }
+local tape = Tape.new()
+local saved = false -- спасён: следующий кадр ленты начинается со спасения
 local held = 0 -- 0..1: сани пойманы, скользят и разворачиваются
 local skid = 0 -- сколько studs они ещё проедут
 local enterAt = -1 -- когда начался выход нового хранителя
@@ -49,8 +51,9 @@ local bigger = 1 -- рост хранителя: во время события 
 local recordAt = 0
 local HERO_TEAM = "inferno_dragon:normal:16,astral_leviathan:normal:13,spirit_stag:normal:16,storm_wolf:normal:17"
 -- Дикий зверь впереди. out: секунды с тех пор, как пойман или ушёл.
-type Beastie = { rig: Rig.Rig, x: number, gap: number, ring: Frame, label: TextLabel, board: BillboardGui, out: number?, won: boolean, hop: Leap.Hop, side: number }
+type Beastie = { rig: Rig.Rig, x: number, gap: number, ring: Frame, label: TextLabel, board: BillboardGui, out: number?, won: boolean, hop: Leap.Hop, side: number, from: { number }? }
 local wild: Beastie? = nil
+local rider: Humanoid? = nil -- кто посажен в сани
 
 local function character(): (BasePart?, Humanoid?)
 	local char = Env.player.Character
@@ -62,6 +65,7 @@ end
 
 local function seat(on: boolean)
 	local _, humanoid = character()
+	rider = humanoid
 	if humanoid then
 		humanoid.Sit = on
 		humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, not on)
@@ -110,6 +114,8 @@ local function meet(s: Sim.State)
 	Sound.play("wild")
 end
 
+-- Приручённый: присел, прыгнул к упряжке, сел рядом с ней и бежит вместе. Секунды: толчок, полёт, весь путь до коллекции.
+local PUSH, FLY, HOME = 0.2, 0.7, 1.75
 local function updateWild(dt: number, s: Sim.State)
 	local v = wild
 	if not v then
@@ -117,6 +123,7 @@ local function updateWild(dt: number, s: Sim.State)
 	end
 	local w = s.wild
 	local mood: Animator.Mood = "run"
+	local tau: number? = nil -- фаза прыжка к упряжке
 	if w then
 		v.x, v.gap = w.x, w.gap
 		v.ring.Size = UDim2.fromScale(w.meter, 1)
@@ -125,27 +132,47 @@ local function updateWild(dt: number, s: Sim.State)
 		local out = (v.out or 0) + dt
 		v.out = out
 		if v.won then
-			-- Пойман: прыжком к саням.
-			v.gap += (-party.length - v.gap) * (1 - math.exp(-dt * 4))
-			v.x += (s.x - v.x) * (1 - math.exp(-dt * 5))
-			mood = "joy"
+			local from = v.from or { v.gap, v.x, if v.x < s.x then -1 else 1 }
+			v.from = from
+			local air = math.clamp((out - PUSH) / FLY, 0, 1)
+			local half = v.rig.size.X / 2
+			local spot = s.x + from[3] * (half + 13)
+			if math.abs(spot) > Balance.TRACK_HALF - half then
+				spot = s.x - from[3] * (half + 13)
+			end
+			v.gap = from[1] + (-party.length * 0.45 - from[1]) * air
+			v.x = from[2] + (spot - from[2]) * air
+			if out < PUSH then
+				tau = out / PUSH - 1
+			elseif out < PUSH + FLY + Leap.LAND then
+				tau = if air < 1 then air else 1 + (out - PUSH - FLY) / Leap.LAND
+			else
+				mood = "joy"
+			end
 		else
 			v.gap += 190 * dt
 			v.x += math.sign(v.x + 0.01) * 30 * dt
 		end
 		v.board.Enabled = false
-		if out > 1.1 then
+		if out > (if v.won then HOME else 1.1) then
+			if v.won then
+				Fx.burst(v.rig:node("Body"), 30, { color = Color3.fromHex("B8FF3D"), color2 = Color3.fromHex("FFE04A"), size = 3, life = 0.7, speed = 40 })
+			end
 			dropWild()
 			return
 		end
 	end
-	local lift = if v.won then math.sin(math.min(1, (v.out or 0) / 0.9) * math.pi) * 14 else 0
+	local lift = if tau and tau > 0 and tau < 1 then 4 * 13 * tau * (1 - tau) else 0
 	local ahead = s.d + party.length + v.gap
 	local body = Leap.body(v.rig)
 	v.side += (Leap.aside(v.hop, s, ahead, v.x, body) - v.x - v.side) * (1 - math.exp(-dt * 16))
 	local x = v.x + v.side
 	local up = Leap.at(v.hop, s, ahead, x, body)
 	Leap.pose(v.rig.anim, v.hop, up)
+	if tau and lift >= up then
+		local anim: any = v.rig.anim
+		anim.tau, anim.up, anim.vault, anim.floor = tau, lift, false, 0
+	end
 	local at = Path.frame(ahead, x, math.max(lift, up))
 	Animator.step(v.rig, dt, at, mood, s.v)
 	local board = v.rig.model:FindFirstChild("Board") :: BasePart?
@@ -154,21 +181,22 @@ local function updateWild(dt: number, s: Sim.State)
 	end
 end
 
-function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, done: { number }?)
+-- crew: готовая упряжка из фильма. Её звери бегут дальше с того же шага, и на стыке не надо строить новых.
+function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, done: { number }?, crew: any)
 	TrackView.start(seed, intro)
 	sim = Sim.new(seed, stats, intro, done)
 	-- Первый заезд везёт взятая взаймы легендарная упряжка: видно, к чему идти.
-	party = Party.new(Party.parse(if intro then HERO_TEAM else Env.player:GetAttribute("Team") :: string?), if intro then "sled_husky" else (Env.player:GetAttribute("Sled") :: string?) or "sled_start");
+	party = crew or Party.new(Party.parse(if intro then HERO_TEAM else Env.player:GetAttribute("Team") :: string?), if intro then "sled_husky" else (Env.player:GetAttribute("Sled") :: string?) or "sled_start");
 	(party :: any).loud = true
 	tall = 0
 	for _, p in party.pets do
 		tall = math.max(tall, math.clamp((p.rig.height - 9) * 1.1, 0, 12))
 	end
-	local event = ((Workspace:GetAttribute("YetiEvent") :: number?) or 0) > Workspace:GetServerTimeNow()
+	local event = not intro and ((Workspace:GetAttribute("YetiEvent") :: number?) or 0) > Workspace:GetServerTimeNow()
 	bigger = if event then 1.25 else 1
 	Guard.spawn(1, bigger)
 	recordAt = if intro then 0 else (Env.player:GetAttribute("Best") :: number?) or 0
-	counts = { near = 0, smash = 0 }
+	tape, saved = Tape.new(), false
 	held, clock, enterAt = 0, 0, -1
 	flight = false
 	swingSide = 1
@@ -180,9 +208,6 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	seat(true)
 	World.zone(1)
 	World.setEvent(event)
-	if intro then
-		World.weather("clear") -- первая погоня всегда при ясном небе
-	end
 	Lessons.reset()
 	Hud.runStart(sim :: any, intro)
 	Sound.play("roar")
@@ -210,11 +235,21 @@ local function stop()
 end
 RunView.stop = stop
 
--- Отправляет итог и возвращает в лагерь.
+-- Кусок ленты уходит на сервер. Первая погоня не проверяется, её лента никому не нужна.
+local function send()
+	local part, b = Tape.cut(tape, sim :: Sim.State)
+	if not (sim :: Sim.State).intro then
+		Net.Send("Run.Tape", part, b)
+	end
+end
+
+-- Заезд окончен: сервер считает итог по ленте. Возвращает в лагерь.
 local function finish()
 	local s = sim :: Sim.State
-	phase = "waiting"
-	local result = Net.Request("Run.Finish", s.d, s.coins, s.eggs, counts.near, counts.smash, s.coinCount, s.got, s.topCombo, s.lost or 0)
+	if phase ~= "won" then
+		phase = "waiting"
+	end
+	local result = Net.Request("Run.Finish", Tape.cut(tape, s))
 	Hud.fade(function()
 		stop()
 		local root = character()
@@ -227,12 +262,13 @@ local function finish()
 end
 
 function RunView.revive()
-	if phase ~= "caught" and phase ~= "waiting" then
+	if phase ~= "caught" then
 		return
 	end
-	Sim.revive(sim :: Sim.State);
-	(sim :: Sim.State).d += skid -- сани уже проехали это, пока их хватали
+	saved = true
 	phase = "ride"
+	Controls.read() -- нажатое, пока хранитель держал сани, не должно сработать теперь
+	flight = false
 	held, enterAt = 0, -1
 	party.pitch, party.cower = 0, 0
 	camPos, camLook = nil, nil
@@ -247,13 +283,15 @@ end
 local function caught()
 	phase = "caught"
 	clock = 0
-	skid = math.min(46, (sim :: Sim.State).v * 0.3)
+	Lessons.reset() -- доска урока закрыла бы поимку
+	skid = Sim.skid(sim :: Sim.State)
 	held = 0
 	local x = (sim :: Sim.State).x
 	swingSide = if math.abs(x) > 4 then -math.sign(x) else -Guard.side
 	Guard.pounce(swingSide)
 	local s = sim :: Sim.State
-	TrackView.open(s.d - 80, s.d + 90, s.taken)
+	TrackView.open(s.d - Sim.ROOM.caught[1], s.d + Sim.ROOM.caught[2])
+	send() -- сцена долгая: сервер узнаёт о поимке сразу
 	camPos, camLook = nil, nil -- новый ракурс, склейка
 	Sound.play("roar", 1.15)
 	Sound.ride(nil)
@@ -300,7 +338,6 @@ local function react(s: Sim.State, events: { Sim.Event })
 			Hud.pop(L.t("egg_found"))
 			Fx.shake(0.8)
 		elseif e.kind == "near" then
-			counts.near += 1
 			Sound.play("near", 1 + math.min(1, (e.value or 1) * 0.06))
 			Hud.combo(e.value or 1)
 		elseif e.kind == "wild" then
@@ -333,7 +370,6 @@ local function react(s: Sim.State, events: { Sim.Event })
 			TrackView.take(item.id)
 			Sound.play("jump", 0.7)
 		elseif e.kind == "smash" and item then
-			counts.smash += 1
 			TrackView.smash(item.id, party.frame.LookVector * s.v)
 			Sound.play("smash")
 			Fx.shake(2)
@@ -371,16 +407,24 @@ local function react(s: Sim.State, events: { Sim.Event })
 			enterAt = clock
 			swingSide = if s.x > 0 then -1 else 1
 			Guard.side = -swingSide
-			TrackView.open(s.d - 70, s.d + 60, s.taken)
+			TrackView.open(s.d - Sim.ROOM.zone[1], s.d + Sim.ROOM.zone[2])
 			camPos, camLook = nil, nil
-			s.ghost = math.max(s.ghost, 1.6) -- пока камера смотрит назад, препятствия не страшны
 			Hud.zone(e.value :: number)
 			Sound.play("zone")
 		elseif e.kind == "caught" then
 			caught()
 		elseif e.kind == "finish" then
+			-- Ушёл от йети: упряжка докатывается, он отстаёт. Лист итога приходит, когда это уже видно.
+			phase = "won"
+			flight, s.nitro, s.boost = false, 0, 0
+			Lessons.reset()
+			TrackView.open(s.d, s.d + 220)
 			Sound.play("win")
-			task.spawn(finish)
+			Hud.pop(L.t("saved"))
+			for side = -1, 1, 2 do
+				Fx.burst(Path.frame(s.d + 45, side * 20, 8), 40, { color = Color3.fromHex("FFE04A"), color2 = Color3.fromHex("FF6BF2"), size = 2.6, life = 1.2, speed = 60, gravity = 40 })
+			end
+			task.delay(1.1, finish)
 		end
 	end
 end
@@ -420,7 +464,7 @@ local function camera(dt: number, s: Sim.State)
 			-- Поймал: ниже, ближе и чуть спереди, медленно подъезжает.
 			local push = 1 - 0.14 * math.min(1, (clock - Guard.STRIKE) / 5)
 			pos = { d = skid + away * 0.62 * push, x = s.x + swingSide * away * 0.84 * push, y = 3.5 + span * 0.1 }
-			look = { d = skid - span * 0.2, x = s.x, y = span * 0.36 }
+			look = { d = skid - span * 0.2, x = s.x, y = span * 0.42 }
 			if held < 1 then
 				held = 1
 				camPos, camLook = nil, nil
@@ -430,7 +474,7 @@ local function camera(dt: number, s: Sim.State)
 			pos = { d = away * 0.2 + skid * 0.5, x = s.x + swingSide * away, y = 6 }
 			look = { d = -span * 0.3 + skid * 0.5, x = s.x, y = span * 0.46 }
 		end
-		wantFov = math.clamp(math.deg(2 * math.atan(span * (if hit then 0.58 else 0.74) / away)), 50, 88)
+		wantFov = math.clamp(math.deg(2 * math.atan(span * (if hit then 0.64 else 0.74) / away)), 50, 88)
 		rate = 9
 	elseif phase == "start" or (enterAt >= 0 and since < TURN + BACK) then
 		pos, look = swing(math.clamp((since - TURN) / BACK, 0, 1), s.x, pos, look)
@@ -468,25 +512,31 @@ function RunView.update(dt: number)
 		mood = if clock < 0.9 and not s.intro then "idle" else "panic"
 		if clock > TURN + BACK then
 			phase = "ride"
+			Controls.read() -- и нажатое до старта тоже
 			Hud.pop(L.t("run"))
 			Fx.shake(1.5)
 		end
 	elseif phase == "ride" then
-		-- Шаг физики не длиннее 1/60 с и укладывается в кадр целиком: на любой частоте экрана сани едут ровно.
-		local input = Controls.read()
+		-- Кадр сначала записывается, потом играется по записи: сервер по той же ленте получит тот же заезд.
+		local input = Controls.read() :: Sim.Input
 		dt *= Lessons.update(dt, s, input)
-		local n = math.max(1, math.ceil(dt * 60 - 0.01))
-		for _ = 1, n do
-			if phase == "ride" then
-				react(s, Sim.step(s, dt / n, input))
-				input.jump, input.nitro = false, false
-			end
+		input.revive, saved = saved, false
+		dt, input = Tape.write(tape, real, dt, input)
+		Tape.ride(s, dt, input, react)
+		if Tape.full(tape) then
+			send()
 		end
 		if s.slow > 0.45 then
 			mood = "trip"
 		elseif s.lead < 42 then
 			mood = "panic"
 		end
+	elseif phase == "won" then
+		-- Эту погоню сервер не проигрывает, поэтому сани можно докатить здесь.
+		s.d += s.v * dt
+		s.v *= math.exp(-dt * 0.7)
+		s.vx, s.y = s.vx * math.exp(-dt * 6), s.y * math.exp(-dt * 7)
+		s.lead += 45 * dt
 	else
 		mood = "idle"
 	end
@@ -509,17 +559,24 @@ function RunView.update(dt: number)
 		party.cower += (hit - party.cower) * (1 - math.exp(-dt * 6))
 		party:setFire(false)
 		party:update(dt, s.d + skid * slide, s.x, 0, s.v * (1 - slide), 0, if hit > 0 then "idle" else "panic")
-		Guard.catch(dt, clock, s, s.d + skid * slide, party.frame, party.sled.size.Y * 0.34)
+		Guard.catch(dt, clock, s, s.d + skid * slide, party.frame, party.sled.size.Y * 0.34, party.seat.Z + 1.6)
 	else
 		party:setFire(s.nitro > 0 or s.boost > 0.2)
 		party:update(dt, s.d, s.x, s.y, if phase == "start" then START_V else s.v, s.vx, mood, s, flight)
 		Sound.ride(if phase == "start" then 30 else s.v, s.y > 0.4)
 	end
 	Alive.home = party.frame -- сюда летит собранное
-	hold(party:seatFrame() * CFrame.new(0, 1.6, 0), if phase == "ride" then party.frame.LookVector * s.v else Vector3.zero)
+	-- Персонаж погиб и родился заново посреди заезда: садится обратно.
+	local _, humanoid = character()
+	if humanoid ~= rider then
+		seat(true)
+	end
+	-- Пойман: игрок пригибается к носу саней, подальше от лапы.
+	local duck = if phase == "caught" or phase == "waiting" then party.cower else 0
+	hold(party:seatFrame() * CFrame.new(0, 1.6, -0.9 * duck) * CFrame.Angles(-0.35 * duck, 0, 0), if phase == "ride" or phase == "won" then party.frame.LookVector * s.v else Vector3.zero)
 
-	if phase == "start" or phase == "ride" then
-		Guard.calm = Lessons.busy()
+	if phase == "start" or phase == "ride" or phase == "won" then
+		Guard.calm = Lessons.busy() or phase == "won"
 		-- Выход хранителя идёт с обычной скоростью, даже когда сани замедлены.
 		Guard.chase(if enterAt >= 0 and clock - enterAt < TURN then real else dt, s, phase == "start")
 	end

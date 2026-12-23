@@ -2,8 +2,9 @@
 Анимация катит ступню через носок и не пускает хвосты, плавники и живот под землю. Поля лежат в assets/models/<id>.json, игра берёт их из src/shared/Ground.luau.
 Запуск после export.py: python3 -I tools/sculpt/feet.py [id ...]"""
 import sys, json, pathlib
+from math import sin, cos, pi
 root = pathlib.Path(__file__).resolve().parents[2]
-WAYS = [(0, -1, 0), (.8, -.6, 0), (-.8, -.6, 0), (0, -.6, .8), (0, -.6, -.8)]
+WAYS = [(0, -1, 0)] + [(sin(e) * sin(k * pi / 6), -cos(e), sin(e) * cos(k * pi / 6)) for e in (.4, .8, 1.2, 1.5, 2, 2.6) for k in range(12)]  # первые 49 вниз и вбок, дальше вверх: поднятый хвост и колено на бегу переворачиваются
 
 def ground(view, d):
     names = list(view['bones']); nodes = d['nodes']; H = d['size'][1]; own = {n: [] for n in names}; feet, low = {}, {}
@@ -12,11 +13,13 @@ def ground(view, d):
             w, b = max(zip(m['w'][i * 4:i * 4 + 4], m['b'][i * 4:i * 4 + 4])); a = view['bones'][names[b]]; own[names[b]].append([m['p'][i * 3 + k] - a[k] for k in range(3)])
     for n, P in own.items():
         a = view['bones'][n]
-        if not P or min(p[1] for p in P) + a[1] > H * (.9 if n.startswith(('Tail', 'Fluke')) else .5): continue  # хвост на бегу опускается
-        q = []
-        for w in WAYS:
-            v = [round(c, 2) for c in max(P, key=lambda p: sum(x * y for x, y in zip(p, w)))]
-            if v not in q: q.append(v)
+        if not P or (min(p[1] for p in P) + a[1] > H * .5 and not n.startswith(('Tail', 'Fluke', 'Arm'))): continue  # хвост на бегу опускается, руки с когтями в приседе
+        far = lambda S, w: max(p[0] * w[0] + p[1] * w[1] + p[2] * w[2] for p in S)
+        top = {w: [round(c, 2) for c in max(P, key=lambda p: p[0] * w[0] + p[1] * w[1] + p[2] * w[2])] for w in (WAYS if n.startswith(('Tail', 'Fluke', 'Leg')) else WAYS[:49])}; q = [top[WAYS[0]]]
+        while True:  # добавляю самую нужную точку, пока при любом повороте под землю не уходит больше 1,5 % роста
+            gap, w = max((far([top[w]], w) - far(q, w), w) for w in top)
+            if gap < H * .015: break
+            q.append(top[w])
         low[n] = q
         if n.startswith('Leg') and n.endswith('3') and n[:-1] + '2' in names:
             up = [c for c in names if nodes[c].get('parent') == n]; z = [p[2] for p in P if p[1] + a[1] < max(.12, a[1] * .15)] + [p[2] + view['bones'][c][2] - a[2] for c in up for p in own[c]]

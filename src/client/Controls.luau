@@ -57,6 +57,10 @@ function Controls.init()
 			keys.right = false
 		end
 	end)
+	-- Клавишу отпустили в другом окне: Roblox об этом не скажет, и сани уехали бы вбок.
+	UserInputService.WindowFocusReleased:Connect(function()
+		table.clear(keys)
+	end)
 end
 
 -- Считывает ввод за кадр. Нажатия прыжка и нитро действуют один кадр.
