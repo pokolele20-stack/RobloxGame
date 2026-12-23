@@ -518,7 +518,7 @@ function RunView.update(dt: number)
 		party.cower += (hit - party.cower) * (1 - math.exp(-dt * 6))
 		party:setFire(false)
 		party:update(dt, s.d + skid * slide, s.x, 0, s.v * (1 - slide), 0, if hit > 0 then "idle" else "panic")
-		Guard.catch(dt, clock, s, s.d + skid * slide, party.frame, party.sled.size.Y * 0.34)
+		Guard.catch(dt, clock, s, s.d + skid * slide, party.frame, party.sled.size.Y * 0.34, party.seat.Z + 1.6)
 	else
 		party:setFire(s.nitro > 0 or s.boost > 0.2)
 		party:update(dt, s.d, s.x, s.y, if phase == "start" then START_V else s.v, s.vx, mood, s, flight)
@@ -529,7 +529,9 @@ function RunView.update(dt: number)
 	if humanoid ~= rider then
 		seat(true)
 	end
-	hold(party:seatFrame() * CFrame.new(0, 1.6, 0), if phase == "ride" then party.frame.LookVector * s.v else Vector3.zero)
+	-- Пойман: игрок пригибается к носу саней, подальше от лапы.
+	local duck = if phase == "caught" or phase == "waiting" then party.cower else 0
+	hold(party:seatFrame() * CFrame.new(0, 1.6, -0.9 * duck) * CFrame.Angles(-0.35 * duck, 0, 0), if phase == "ride" then party.frame.LookVector * s.v else Vector3.zero)
 
 	if phase == "start" or phase == "ride" then
 		Guard.calm = Lessons.busy()

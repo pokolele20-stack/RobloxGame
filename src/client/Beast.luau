@@ -624,7 +624,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		o.spread, o.beat = 0.9 * snarl + 0.25, 0.2 * sin(t * 3)
 		o.flash = snarl * 0.5
 		for _, l in legs do
-			if l.front and l.side == (a.side or 1) then
+			if (l.front or #legs == 2) and l.side == (a.side or 1) then
 				foot[l.name] = { a.pin or 0.25, -0.35, 0 }
 			end
 		end

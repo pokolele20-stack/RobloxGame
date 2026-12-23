@@ -112,9 +112,9 @@ local function trample(s: Sim.State, a: number, b: number, forward: Vector3)
 	end
 end
 
-local function impact(at: CFrame, power: number)
+local function impact(at: CFrame, power: number, dust: number?)
 	Fx.smash(at, color(), Vector3.zero)
-	Fx.burst(at, 34, { color = Color3.new(1, 1, 1), size = 9, life = 0.9, speed = 46, smoke = true })
+	Fx.burst(at, dust or 34, { color = Color3.new(1, 1, 1), size = 9, life = 0.9, speed = 46, smoke = true })
 	Fx.shake(power)
 end
 
@@ -208,8 +208,8 @@ function Guard.pounce(side: number)
 	roar = 0
 end
 
--- Бросок и поимка. t: время с начала, sled: где сани, deck: высота, на которую ляжет лапа.
-function Guard.catch(dt: number, t: number, s: Sim.State, d: number, sled: CFrame, deck: number)
+-- Бросок и поимка. t: время с начала, sled: где сани, deck: высота, на которую ляжет лапа, free: где кончается спина игрока.
+function Guard.catch(dt: number, t: number, s: Sim.State, d: number, sled: CFrame, deck: number, free: number)
 	local rig = Guard.rig
 	if not rig then
 		return
@@ -232,7 +232,7 @@ function Guard.catch(dt: number, t: number, s: Sim.State, d: number, sled: CFram
 	else
 		if not landed then
 			landed = true
-			impact(sled * CFrame.new(0, 0, 4), 6)
+			impact(sled * CFrame.new(0, 0, 9), 6, 12) -- снега немного и позади: игрока и лапу должно быть видно
 			anim.hit = -7
 			anim.pin = nil
 		end
@@ -240,13 +240,15 @@ function Guard.catch(dt: number, t: number, s: Sim.State, d: number, sled: CFram
 		-- Тело сдвигается так, чтобы лапа легла точно на задок саней.
 		local paw = nil
 		for _, leg in anim.b.legs do
-			if leg.front and leg.side == Guard.side then
+			if (leg.front or #anim.b.legs == 2) and leg.side == Guard.side then
 				paw = leg
 			end
 		end
 		if paw then
 			anim.pin = deck / paw.len
-			local off = (sled * CFrame.new(0, 0, 3.4)).Position - rig:node(paw.bones[3]).Position
+			-- Пальцы ложатся на задок сразу за спиной игрока, а не на него. У рук длина кисти в Ground не измерена.
+			local toe = if paw.toe > 0 then paw.toe else rig.height * 0.22
+			local off = (sled * CFrame.new(0, 0, free + toe)).Position - rig:node(paw.bones[3]).Position
 			fix += Vector3.new(off.X, 0, off.Z) * (1 - math.exp(-dt * 9))
 			fix = if fix.Magnitude > 24 then fix.Unit * 24 else fix
 		end
