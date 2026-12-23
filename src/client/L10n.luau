@@ -4,6 +4,8 @@
 local Eggs = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Eggs"))
 
 local TEXT: { [string]: { string } } = {
+	big_bo = { "Big Bo", "Большой Бо" },
+	big_bo_call = { "If you get caught, you can call him", "Если тебя поймают, его можно позвать" },
 	offline_gain = { "+%s speed", "+%s скорости" },
 	rebirth_done = { "From the top", "С начала" },
 	rebirth_have = { "Speed %s of %s", "Скорость %s из %s" },

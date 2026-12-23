@@ -110,7 +110,7 @@ def side(name, right):
 class Model:
     def __init__(self, mid, colors, bones, gait='gallop'):
         """gait: как двигается (docs/sculpt.md). bones: имя -> (родитель, голова, хвост); у левых костей правая пара создаётся сама."""
-        self.id, self.colors, self.t, self.bones, self.gait = mid, colors, [], {}, gait
+        self.id, self.colors, self.t, self.bones, self.gait, self.lit, self.tall = mid, colors, [], {}, gait, None, None      # tall: рост, если он не по верху тела. lit: наименьший тон в точке. Бок под рукой в позе лепки запекается чёрным, а в игре рука поднята
         for n, (p, a, b) in bones.items():
             self.bones[n] = (p, A(*a), A(*b)); r = side(n, True)
             if r != n: self.bones[r] = (side(p, True) if p else p, A(-a[0], *a[1:]), A(-b[0], *b[1:]))
@@ -321,6 +321,7 @@ class Model:
                         memo[key] = 1 - occ / len(D)
                     ao = memo[key]; z = (v.z - self._lo) / (self._hi - self._lo)
                     sh[l] = .6 * ao ** 1.25 + .1 * fn.z + .12 * (z - .45) + .035 * jit[f.index] + .03
+                    if self.lit: sh[l] = max(sh[l], self.lit(v) + .1 * fn.z + .035 * jit[f.index])
         sh = np.clip(sh, 0, 1); a = me.attributes.new('Shade', 'FLOAT', 'CORNER'); a.data.foreach_set('value', sh)
         col = me.color_attributes.new('Col', 'BYTE_COLOR', 'CORNER')
         for f in me.polygons:

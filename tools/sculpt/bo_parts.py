@@ -51,21 +51,22 @@ def ring(b, o, ax, angles, up=(0, -1, 0), far=9):
     for g in angles: q = e * math.cos(math.radians(g)) + x * math.sin(math.radians(g)); R.append((o + q * T[np.argmax(b.field(o + q * T[:, None]) > 0)], q))
     return R
 
-def drift(m, b, o, ax, base, tongues, t, bone, n=26, rows=4, peak=0.0, chips=(), up=(0, -1, 0), lip=.6, rough=.06, seed=1, group='snow', color='Snow', mirror=True, far=8):
+def drift(m, b, o, ax, base, tongues, t, bone, n=26, rows=4, peak=0.0, chips=(), up=(0, -1, 0), lip=.6, rough=.06, seed=1, group='snow', color='Snow', mirror=True, far=8, folds=()):
     """Сугроб лежит на теле b: лучи из точки o внутри тела расходятся от оси ax, стороны считаются от up через +X, все углы в градусах.
-    base докуда он доходит от оси: 4 числа спереди, снаружи, сзади, изнутри. tongues языки [(сторона, ширина, длина)...]. t толщина, peak насколько выше вершина, край lip от толщины. chips сколы [(сторона, от оси, глубина)...]: плоские грани, без них сугроб читается подушкой."""
+    base докуда он доходит от оси: 4 числа спереди, снаружи, сзади, изнутри. tongues языки [(сторона, ширина, длина)...]. t толщина, peak насколько выше вершина, край lip от толщины. chips сколы [(сторона, от оси, глубина)...]: плоские грани, без них сугроб читается подушкой. folds складки поперёк [(от оси, ширина, высота)...].
+    Кромка заворачивается внутрь тела на .45: когда тело под снегом поворачивается, изнанка не открывается."""
     o, ax = A(*o), unit(A(*ax)); e = unit(A(*up) - ax * (A(*up) @ ax)); x = np.cross(ax, e); x = x if x[0] >= 0 else -x; r = np.random.default_rng(seed); T = np.linspace(.05, far, 260); G = []
     def way(a, th): a, th = math.radians(a), math.radians(th); return ax * math.cos(th) + (e * math.cos(a) + x * math.sin(a)) * math.sin(th)
     def at(a, th, h): q = way(a, th); return o + q * (T[np.argmax(b.field(o + q * T[:, None]) > 0)] + h)
     def ext(a):
         k = int(a // 90) % 4; f = (1 - math.cos(math.pi * (a % 90) / 90)) / 2; d = lambda c: abs((a - c + 180) % 360 - 180); return base[k] * (1 - f) + base[(k + 1) % 4] * f + max([0] + [l * (1 - (d(c) / w) ** 2) ** .8 for c, w, l in tongues if d(c) < w])
-    S = [360 * i / n for i in range(n)]; E = [ext(a) for a in S]; high = lambda th: t + peak * math.exp(-(th / 30) ** 2)
+    S = [360 * i / n for i in range(n)]; E = [ext(a) for a in S]; high = lambda th: t + peak * math.exp(-(th / 30) ** 2) + sum(h * math.exp(-((th - c) / w) ** 2) for c, w, h in folds)
     G.append([at(0, 0, high(0))])
     for k in range(1, rows + 1):
         j = .3 * (k < rows); G.append([at(a + 360 / n * r.uniform(-j, j), th, high(th) * (1 + r.uniform(-rough, rough))) for i, a in enumerate(S) for th in [E[i] * (k + r.uniform(-j, j)) / rows]])
     for a, th, h in chips:
         q = way(a, th); lim = (at(a, th, high(th)) - o) @ q - h; G = [[p - q * max(0, (p - o) @ q - lim) for p in g] for g in G]
-    G += [[at(a, E[i] + 3, t * lip) for i, a in enumerate(S)], [at(a, E[i] - 1, -.1 * t) for i, a in enumerate(S)]]
+    G += [[at(a, E[i] + 3, t * lip) for i, a in enumerate(S)], [at(a, E[i] - 4, -.45) for i, a in enumerate(S)]]
     n0 = len(m.t); m.loft(G, [color], [{bone: 1.0}] * len(G), group, mirror=mirror)
     if group == 'snow':      # каждая грань со своими вершинами: снег гранёный, без гладких переходов
         for i, x in enumerate(m.t[n0:]): x[3] = f'snow{n0 + i}'
@@ -104,25 +105,30 @@ def joints(w, d, palm, k=1.0, fl=(1.75, 2.05, 1.95, 1.55), thumb=62):
     w, d = A(*w), unit(A(*d)); q = A(*palm); q = unit(q - d * (q @ d)); t = np.cross(q, d); a = math.radians(thumb); kn = w + d * 1.95 * k; b0 = w + d * .62 * k + t * .95 * k
     return [tuple(p) for p in (kn, kn + d * .35 * sum(fl) / 4 * k + q * .08 * k, kn + d * .9 * sum(fl) / 4 * k + q * .4 * k, b0, b0 + (d * math.cos(a) + t * math.sin(a)) * 1.7 * k)]
 
-def hand(m, w, d, palm, k=1.0, curl=(10, 20, 26), spread=9, skin='Skin', pad='SkinL', nail='Nail', fl=(1.75, 2.05, 1.95, 1.55), thumb=62):
-    """Открытая левая ладонь: w запястье, d куда смотрят пальцы, palm куда смотрит ладонь. Пальцы гнутся в двух местах, FingersL и FingersL2, большой на ThumbL. Где суставы, считает joints."""
-    w, d = A(*w), unit(A(*d)); q = A(*palm); q = unit(q - d * (q @ d)); t = np.cross(q, d); S = lambda c, a, b, n=8, sq=.72: [c + t * a * math.copysign(abs(math.cos(x)) ** sq, math.cos(x)) + q * b * math.copysign(abs(math.sin(x)) ** sq, math.sin(x)) for x in [2 * math.pi * (j + .5) / n for j in range(n)]]
-    m.loft([S(w - d * .5 * k, .95 * k, .72 * k), S(w + d * .35 * k, 1.12 * k, .68 * k), S(w + d * 1.2 * k + t * .04 * k, 1.42 * k, .64 * k), S(w + d * 2.05 * k, 1.42 * k, .56 * k), S(w + d * 2.35 * k, 1.3 * k, .42 * k)], [skin], [{'ArmL3': 1.0}] * 5, 'hand')
+def hand(m, w, d, palm, k=1.0, curl=(10, 20, 26), spread=9, skin='Skin', pad='SkinL', nail='Nail', fl=(1.75, 2.05, 1.95, 1.55), thumb=62, long=None):
+    """Открытая левая ладонь: w запястье, d куда смотрят пальцы, palm куда смотрит ладонь. Пальцы гнутся в двух местах, FingersL и FingersL2, большой на ThumbL. Где суставы, считает joints.
+    long: длина пальцев, если она больше fl: суставы остаются на месте, растёт всё, что за вторым."""
+    w, d = A(*w), unit(A(*d)); q = A(*palm); q = unit(q - d * (q @ d)); t = np.cross(q, d); long = long or fl; S = lambda c, a, b, n=8, sq=.72: [c + t * a * math.copysign(abs(math.cos(x)) ** sq, math.cos(x)) + q * b * math.copysign(abs(math.sin(x)) ** sq, math.sin(x)) for x in [2 * math.pi * (j + .5) / n for j in range(n)]]
+    m.loft([S(w - d * .5 * k, .95 * k, .72 * k), S(w + d * .35 * k, 1.12 * k, .68 * k), S(w + d * 1.2 * k + t * .04 * k, 1.42 * k, .64 * k), S(w + d * 1.85 * k, 1.42 * k, .56 * k), S(w + d * 2.12 * k, 1.28 * k, .36 * k)], [skin], [{'ArmL3': 1.0}] * 5, 'hand')
     kn = w + d * 2.0 * k
-    for i, L in enumerate(fl):
-        z = (1.5 - i) / 1.5; r = (.42, .45, .44, .38)[i] * k; a = math.radians(spread * z); e = unit(d * math.cos(a) + t * math.sin(a)); c = kn + t * z * 1.02 * k - d * .12 * k * abs(z); ang = 0; R = []; W = []
-        for j, (s, g) in enumerate(((0, .96), (.36, 1.04), (.40, .96), (.24, .62))):
-            if j: ang += curl[j - 1]; b = math.radians(ang); c = c + (e * math.cos(b) + q * math.sin(b)) * s * L * k
-            b = math.radians(ang + (curl[j] * .5 if j < 3 else 0)); v = e * math.cos(b) + q * math.sin(b); y = unit(np.cross(v, t)); R.append([c + t * r * g * math.cos(x) + y * r * g * .95 * math.sin(x) for x in [math.pi * (h + .5) / 3 for h in range(6)]]); W.append([{'ArmL3': .5, 'FingersL': .5}, {'FingersL': .5, 'FingersL2': .5}, {'FingersL2': 1.0}, {'FingersL2': 1.0}][j])
-        m.loft(R, [skin], W, 'hand'); v = unit(R[3][0] + R[3][3] - R[2][0] - R[2][3]); y = -unit(np.cross(v, t)) * (1 if np.cross(v, t) @ q > 0 else -1)
-        o = (sum(R[2]) / 6 * .52 + sum(R[3]) / 6 * .48) + y * r * .74; m.loft([[o + t * a * r + v * b * r + y * (h - .12 * (b > 0)) * r for a, b in ((-.5, -.5), (.5, -.5), (.42, .5), (-.42, .5))] for h in (-.14, .1)], [nail], [{'FingersL2': 1.0}] * 2, 'nails')
-        c = kn + t * z * 1.02 * k - d * .12 * k * abs(z) - q * .36 * k; m.loft([[c + t * a * r * f + d * b * r * f - q * h * r for a, b in ((-.8, -.6), (.8, -.6), (1, .3), (.5, .95), (-.5, .95), (-1, .3))] for h, f in ((-.2, 1.0), (.42, .62))], [skin], [{'ArmL3': 1.0}] * 2, 'knuckle')      # костяшка
-    b0 = w + d * .62 * k + t * .95 * k; a = math.radians(thumb); e = unit(d * math.cos(a) + t * math.sin(a) + q * .35); c = b0 - e * .5 * k; R = []; e2 = unit(e + d * .9 + q * .2)
-    for s, g, v in ((0, .56, e), (.95, .56, e), (.8, .5, e2), (.45, .32, e2)):
-        c = c + v * s * k; x = unit(np.cross(v, q)); y = np.cross(x, v); R.append([c + (x * math.cos(h) + y * math.sin(h)) * g * k for h in [math.pi * (n + .5) / 3 for n in range(6)]])
-    m.loft(R, [skin], [{'ArmL3': .6, 'ThumbL': .4}] + [{'ThumbL': 1.0}] * 3, 'hand')
-    # подушки ладони выше кожи: под пальцами и под большим
-    for c, a0, b0, h in ((w + d * 1.55 * k - t * .1 * k, .98, .46, .62), (w + d * .62 * k + t * .5 * k, .5, .62, .72)): m.loft([[c + t * a0 * f * k * math.cos(a) + d * b0 * f * k * math.sin(a) + q * z * k for a in [math.pi / 4 * (i + .5) for i in range(8)]] for f, z in ((1.0, h - .3), (.98, h), (.7, h + .13))], [pad], [{'ArmL3': 1.0}] * 3, 'pad')
+    def plate(a, b, y, r):
+        """Ноготь на тыльной стороне между точками a и b, за кончик не выходит."""
+        v = b - a; x = unit(np.cross(v, y)); n = unit(np.cross(x, v)); n = n if n @ y > 0 else -n; m.loft([[a + v * s + x * c * r + n * h * r for s, c in ((.06, -.44), (.06, .44), (.8, .38), (.98, 0), (.8, -.38))] for h in (-.2, .1)], [nail], [bone] * 2, 'nails')
+    for i, (L0, L) in enumerate(zip(fl, long)):
+        z = (1.5 - i) / 1.5; r = (.42, .45, .44, .38)[i] * k; a = math.radians(spread * z); e = unit(d * math.cos(a) + t * math.sin(a)); c = c0 = kn + t * z * 1.02 * k - d * .12 * k * abs(z); ang = 0; R = []; W = []; C = []; near = .36 * L0; rest = L - near
+        for j, (s, g, bend) in enumerate(((0, .98, 0), (near, 1.08, curl[0]), (rest * .44, .97, curl[1]), (rest * .34, .84, curl[2]), (rest * .18, .52, curl[2] * .4), (rest * .04, 0, 0))):
+            ang += bend; b = math.radians(ang); v = e * math.cos(b) + q * math.sin(b); c = c + v * s * k; b = math.radians(ang + (curl[j] * .5 if j < 3 else 0)); v = e * math.cos(b) + q * math.sin(b); y = unit(np.cross(v, t)); y = y if y @ q < 0 else -y; C.append((c, y))
+            R.append([c + t * r * g * math.cos(x) + y * r * g * .95 * math.sin(x) for x in [math.pi * (h + .5) / 3 for h in range(6)]] if g else [c]); W.append([{'ArmL3': .5, 'FingersL': .5}, {'FingersL': .5, 'FingersL2': .5}][j] if j < 2 else {'FingersL2': 1.0})
+        m.loft(R, [skin], W, 'hand'); bone = {'FingersL2': 1.0}; (p, y), (o, y2) = C[3], C[4]; plate(p + y * r * .8 - unit(o - p) * r * .12, o + y2 * r * .5, y, r)
+        # костяшка с гребнем к запястью: между соседними остаётся канавка, в кулаке спереди видно четыре бугра
+        m.loft([[c0 + d * s * k + t * x * u * k - q * (.4 + h * f) * k for x, f in ((-1, -.4), (-.62, .7), (0, 1), (.62, .7), (1, -.4))] for s, u, h in ((-1.0, .13, .16), (-.45, .22, .27), (-.02, .3, .4), (.28, .3, .33), (.5, .21, 0))], [skin], [{'ArmL3': 1.0}] * 5, 'knuckle')
+    b0 = w + d * .62 * k + t * .95 * k; a = math.radians(thumb); e = unit(d * math.cos(a) + t * math.sin(a) + q * .35); c = b0 - e * .75 * k; R = []; C = []; e2 = unit(e + d * .9 + q * .2)
+    for s, g, v in ((0, .66, e), (.75, .68, e), (.62, .56, e), (.72, .52, e2), (.5, .4, e2), (.24, .2, e2), (.05, 0, e2)):
+        c = c + v * s * k; x = unit(np.cross(v, q)); y = np.cross(x, v); y = y if y @ q < 0 else -y; C.append((c, y)); R.append([c + (x * math.cos(h) + y * math.sin(h)) * g * k for h in [math.pi * (n + .5) / 3 for n in range(6)]] if g else [c])
+    m.loft(R, [skin], [{'ArmL3': 1.0}, {'ArmL3': .6, 'ThumbL': .4}] + [{'ThumbL': 1.0}] * 5, 'hand'); bone = {'ThumbL': 1.0}; plate(C[3][0] + C[3][1] * .47 * k + e2 * .16 * k, C[5][0] + C[5][1] * .2 * k, C[4][1], .5 * k)
+    # подушки ладони выше кожи: под пальцами и под большим, эта тянется до запястья
+    for c, a0, b0, h, turn in ((w + d * 1.55 * k - t * .1 * k, .98, .46, .62, 0), (w + d * .62 * k + t * .56 * k, .5, .86, .7, -24)):
+        u, v = (t * math.cos(math.radians(turn)) + d * math.sin(math.radians(turn)), d * math.cos(math.radians(turn)) - t * math.sin(math.radians(turn))); m.loft([[c + u * a0 * f * k * math.cos(a) + v * b0 * f * k * math.sin(a) + q * z * k for a in [math.pi / 4 * (i + .5) for i in range(8)]] for f, z in ((1.0, h - .3), (.98, h), (.7, h + .13))], [pad], [{'ArmL3': 1.0}] * 3, 'pad')
     # светлая подушечка: всё, что смотрит туда же, куда ладонь
     for x in m.t:
         if x[3] == 'hand' and x[0] == skin:

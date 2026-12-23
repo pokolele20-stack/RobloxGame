@@ -27,10 +27,10 @@ def leaf(p, d, n, L, bone):
     d = unit(d); n = unit(n - d * (n @ d)); x = np.cross(d, n); color = rnd.choice(['Leaf', 'Leaf', 'LeafR', 'LeafY']); at = lambda s: p + d * L * s - n * L * .16 * s * s
     for s, a, k in ((.24, 1, .4), (.24, -1, .4), (.52, 1, .42), (.52, -1, .42), (.62, 0, .46)): leaflet(at(s), d * (.5 if a else 1) + x * a * .86 - n * .14, n, L * k, L * k * .29, color, bone)
     m.loft([[p + x * .06, p + n * .06, p - x * .06], [at(.7)]], ['LeafR'], [{bone: 1.0}] * 2, 'leaf', mirror=False)
-def bunch(p, out, n, bone, r=.41):
-    """Гроздь: ягода у стебля, под ней кольцо и конец."""
+def bunch(p, out, n, bone, r=.3):
+    """Гроздь: ягода у стебля, под ней кольцо и конец. Ягоды мельче, чем просится: крупные делают из великана куклу."""
     c = p + out * .35 - A(0, 0, .95); m.loft([[p + A(math.cos(a), math.sin(a), 0) * .07 for a in (0, 2.1, 4.2)], [c]], ['Bark'], [{bone: 1.0}] * 2, 'tree', mirror=False); f = rnd.uniform(0, 6)
-    for q in [A(0, 0, .1)] + [A(math.cos(f + i * 2 * math.pi / (n - 3)) * .68, math.sin(f + i * 2 * math.pi / (n - 3)) * .68, -.34 + rnd.uniform(-.12, .12)) for i in range(n - 3)] + [A(.26 * math.cos(f), .26 * math.sin(f), -.86), A(-.3 * math.cos(f), -.3 * math.sin(f), -.98)]: ball(m, c + q, r * rnd.uniform(.94, 1.06), 'BerryL' if rnd.random() < .3 else 'Berry', bone, 'berry', mirror=False, n=6, rows=(.75, 1.57, 2.4))
+    for q in [A(0, 0, .1)] + [A(math.cos(f + i * 2 * math.pi / (n - 3)) * .52, math.sin(f + i * 2 * math.pi / (n - 3)) * .52, -.28 + rnd.uniform(-.1, .1)) for i in range(n - 3)] + [A(.2 * math.cos(f), .2 * math.sin(f), -.66), A(-.24 * math.cos(f), -.24 * math.sin(f), -.76)]: ball(m, c + q, r * rnd.uniform(.94, 1.06), 'BerryL' if rnd.random() < .3 else 'Berry', bone, 'berry', mirror=False, n=6, rows=(.75, 1.57, 2.4))
 def tip(p, out, bone, hang, angles=(-68, 2, 66), L=2.9, n=6):
     """Конец ветки: розетка листьев в плоскости, которая смотрит наружу и на 28° вверх, и гроздь."""
     p, out = A(*p), unit(A(*out)); N = unit(out * math.cos(math.radians(28)) + A(0, 0, 1) * math.sin(math.radians(28))); s = unit(np.cross(A(0, 0, 1), N)); v = np.cross(N, s)

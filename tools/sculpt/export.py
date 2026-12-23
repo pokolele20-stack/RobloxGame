@@ -31,11 +31,12 @@ def export(m, *a, **k):
         mt = bpy.data.materials.new(o.name + '_m'); me.materials.clear(); me.materials.append(mt)
     P = np.concatenate([t[1] for t in m.t]); lo, hi = P.min(0), P.max(0); rb = lambda p: [round(float(-p[0]), 3), round(float(p[2]), 3), round(float(p[1]), 3)]
     q = [t[1] for t in m.t if t[3] in ('body', 'head')]; core = np.concatenate(q).max(0) - np.minimum(np.concatenate(q).min(0), [99, 99, 0]) if q else hi - lo     # тело без крыльев, хвостов и рогов: по нему ставится рост и место в упряжке
+    core[2] = m.tall or core[2]
     f = out / f'{m.id}.fbx'
     bpy.ops.export_scene.fbx(filepath=str(f), object_types={'ARMATURE', 'MESH'}, apply_scale_options='FBX_SCALE_ALL', bake_anim=False, axis_forward='-Z', axis_up='Y', mesh_smooth_type='FACE', add_leaf_bones=False, colors_type='NONE', use_armature_deform_only=False)
     jf = root / f'assets/models/{m.id}.json'; old = json.loads(jf.read_text()) if jf.exists() else {}; nodes = {n: {**({'parent': p} if p else {}), 'pivot': rb(a)} for n, (p, a, b) in m.bones.items()}
     mark = {'size': [round(float(v), 2) for v in (hi - lo)[[0, 2, 1]]], 'nodes': nodes}; jf.write_text(json.dumps({'id': m.id, 'skin': True, 'assetId': old.get('assetId'), 'mark': old.get('mark'), 'tris': sum(m.tris), 'size': [round(float(v), 2) for v in (hi - lo)[[0, 2, 1]]], 'core': [round(float(v), 2) for v in core[[0, 2, 1]]], 'gait': m.gait,
-        'nodes': nodes, **feet.ground(view, mark), 'slots': m.colors}, ensure_ascii=False, indent=1))
+        'nodes': nodes, **(feet.ground(view, mark) if m.gait else {}), 'slots': m.colors}, ensure_ascii=False, indent=1))
     (out / f'{m.id}.skin.json').write_text(json.dumps(view, separators=(',', ':')))
     print('FBX', f, f.stat().st_size // 1024, 'КБ')
 
