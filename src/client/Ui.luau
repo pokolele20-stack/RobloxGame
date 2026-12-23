@@ -9,6 +9,7 @@ local Sound = require(script.Parent.Sound)
 local Stickers = require(script.Parent.Stickers)
 
 local Ui = {}
+Ui.auto = false -- экран переводит Roblox: ставит Main до постройки
 local hex = Color3.fromHex
 Ui.INK = hex("22194A") -- чернила: обводка букв, кромка, текст на светлом
 Ui.DIM = hex("DDF3FF") -- второстепенное на цвете
@@ -67,6 +68,9 @@ end
 type Props = { [string]: any }
 local function new(class: string, props: Props, parent: Instance?): any
 	local o = Instance.new(class) :: any
+	if class == "ScreenGui" or class == "BillboardGui" or class == "SurfaceGui" or class == "ProximityPrompt" then
+		o.AutoLocalize = Ui.auto -- иначе Roblox переводит сам, без спроса
+	end
 	for key, value in props do
 		o[key] = value
 	end
@@ -143,8 +147,26 @@ end
 function Ui.light(color: Color3): boolean
 	return color.R * 0.3 + color.G * 0.59 + color.B * 0.11 > 0.8
 end
-type TextOpt = { anchor: Vector2?, color: Color3?, align: Enum.TextXAlignment?, wrap: boolean?, over: boolean?, top: boolean?, plain: boolean? }
--- plain: без обводки. over: поверх игры, обводка толще. Мельче 11 пикселей на экране не читается: на телефоне мелкие строки крупнее.
+type TextOpt = { anchor: Vector2?, color: Color3?, align: Enum.TextXAlignment?, wrap: boolean?, over: boolean?, top: boolean?, plain: boolean?, raw: boolean? }
+-- Перевод Roblox бывает длиннее нашей строки: размер убавляется, пока строка не влезет.
+local function squeeze(label: TextLabel)
+	local full, now, last = label.TextSize, label.TextSize, Vector2.zero
+	local function fit()
+		if label.TextBounds == last or label.AbsoluteSize.X < 1 or label.TextScaled then
+			return
+		end
+		if label.TextSize ~= now then
+			full = label.TextSize -- размер сменила сама игра
+		end
+		label.TextSize = full
+		while not label.TextFits and label.TextSize > 9 do
+			label.TextSize -= 1
+		end
+		now, last = label.TextSize, label.TextBounds
+	end
+	label:GetPropertyChangedSignal("TextBounds"):Connect(fit)
+end
+-- plain: без обводки. raw: имя игрока, не переводится. over: поверх игры, обводка толще. Мельче 11 пикселей на экране не читается: на телефоне мелкие строки крупнее.
 local least = 0
 function Ui.text(parent: Instance?, text: string, pos: UDim2, size: UDim2, px: number, o: TextOpt?): TextLabel
 	local opt: any = o or {}
@@ -155,6 +177,11 @@ function Ui.text(parent: Instance?, text: string, pos: UDim2, size: UDim2, px: n
 		TextYAlignment = if opt.top then Enum.TextYAlignment.Top else Enum.TextYAlignment.Center,
 	}, parent)
 	new("UIStroke", { Thickness = math.clamp(px / (if opt.over then 8 else 10), 1.4, 6), Color = Ui.INK, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual, Enabled = opt.color ~= Ui.INK and not opt.plain }, label)
+	if opt.raw then
+		label.AutoLocalize = false
+	elseif Ui.auto then
+		squeeze(label)
+	end
 	return label
 end
 
@@ -178,7 +205,6 @@ function Ui.title(parent: Instance?, text: string, pos: UDim2, px: number, ancho
 	end
 	return box, wide
 end
-Ui.auto = false -- экран переводит Roblox: ставит Main
 
 function Ui.tween(o: Instance, t: number, props: Props, style: Enum.EasingStyle?, dir: Enum.EasingDirection?): Tween?
 	if Env.test then

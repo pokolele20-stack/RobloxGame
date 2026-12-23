@@ -39,6 +39,7 @@ local Hud = {
 		{ id = "settings", tabs = { "settings" }, pic = "gear", color = Ui.C.slate, body = Ui.C.blue },
 	},
 	marks = {} :: { [string]: boolean }, -- где игрока что-то ждёт
+	window = nil :: string?, -- какое окно открыто, ставит Windows
 	hint = "", -- подсказка в лагере, её выбирает CampView
 }
 local C, V2 = Ui.C, Vector2.new
@@ -96,6 +97,7 @@ local function buildSignpost(parent: Instance)
 			Ui.sticker(b.frame, sign.pic, UDim2.fromOffset(42, 26), UDim2.fromOffset(98, 98)).Rotation = -5
 		end
 		b.frame.Rotation = TILT[i]
+		refs["button_" .. sign.id] = b.frame
 		refs["sign" .. i] = Ui.badge(b.frame, UDim2.new(1, -8, 0, 6), 21)
 	end
 end
@@ -236,6 +238,11 @@ function Hud.init()
 	flash = Ui.new("Frame", { BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), BorderSizePixel = 0 }, gui)
 	ride.Visible = false
 	State.changed:Connect(Hud.refresh)
+end
+
+-- Кнопка меню: на неё показывает обучение.
+function Hud.sign(id: string): GuiObject?
+	return refs["button_" .. id]
 end
 
 -- Пока открыто окно, на экране остаются только указатель и деньги.
@@ -683,7 +690,7 @@ local prize: ImageLabel? = nil -- доска награды, пока висит
 -- Короткое сообщение, одно на экране. Новое сменяет старое и заметно подпрыгивает, даже если слова те же.
 -- news: новость не сбивает ответ на нажатие, а ждёт, пока он уйдёт. Из нескольких остаётся последняя.
 local toast: ImageLabel? = nil
-local later: string? = nil
+local later: { any }? = nil
 -- Место сообщения: под доской награды, если она висит.
 local function spot(f: ImageLabel): UDim2
 	local y = taken()
@@ -691,9 +698,9 @@ local function spot(f: ImageLabel): UDim2
 	f:SetAttribute("Low", y + 38)
 	return UDim2.new(0.5, 0, 0, y)
 end
-function Hud.toast(text: string, news: boolean?)
+function Hud.toast(text: string, news: boolean?, raw: boolean?)
 	if toast and news then
-		later = text
+		later = { text, raw }
 		return
 	end
 	if toast then
@@ -702,7 +709,7 @@ function Hud.toast(text: string, news: boolean?)
 	local f = Ui.pic(pops, "slot", UDim2.new(), UDim2.fromOffset(Ui.wide(text, 22) + 40, 38), C.timber, V2(0.5, 0))
 	toast = f
 	f.Position = spot(f)
-	Ui.text(f, text, UDim2.new(), UDim2.fromScale(1, 1), 22, { color = Ui.CREAM })
+	Ui.text(f, text, UDim2.new(), UDim2.fromScale(1, 1), 22, { color = Ui.CREAM, raw = raw })
 	Ui.tween(Ui.scale(f, if Env.test then 1 else 0.7), 0.18, { Scale = 1 })
 	task.delay(3, function()
 		if toast == f then
@@ -711,7 +718,7 @@ function Hud.toast(text: string, news: boolean?)
 			if later then
 				local next = later
 				later = nil
-				Hud.toast(next)
+				Hud.toast(next[1], nil, next[2])
 			end
 		end
 	end)
@@ -797,7 +804,7 @@ end
 local ERR: { [string]: string } = {
 	SoldOut = "sold_out", NotEnough = "not_enough", EquipFull = "full", BagFull = "bag_full", Restricted = "restricted", Unavailable = "not_sold", AlreadyOwned = "owned", LimitReached = "owned",
 	TooEarly = "too_early", NotComplete = "too_early", Locked = "too_early", AlreadyClaimed = "taken", Empty = "nest_empty", LastPet = "last_pet", Max = "max", NotOwned = "gone", Late = "too_late",
-	Tired = "drill_tired", ["Drill.Start:Max"] = "drill_max",
+	Tired = "drill_tired", Gone = "admin_gone", ["Drill.Start:Max"] = "drill_max",
 	TooFast = "busy", Busy = "busy", NotReady = "busy", NetworkError = "no_link",
 	["Codes.Redeem:NotFound"] = "code_bad", ["Codes.Redeem:Invalid"] = "code_bad", ["Codes.Redeem:AlreadyRedeemed"] = "code_used", ["Codes.Redeem:Locked"] = "code_wait",
 	["Run.FreeRevive:Unavailable"] = "taken", ["Pets.Fuse:NotEnough"] = "fuse_why", ["Pets.FuseAll:NotEnough"] = "fuse_why", ["Pets.Feed:NotEnough"] = "none_left", ["Potion.Use:NotEnough"] = "none_left", ["Rebirth:NotEnough"] = "slow",

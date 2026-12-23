@@ -1,6 +1,7 @@
 --!strict
 -- Окна на листе фанеры. Соседние окна одной стрелки указателя открываются вкладками.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local LocalizationService = game:GetService("LocalizationService")
 local Workspace = game:GetService("Workspace")
 local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -786,7 +787,7 @@ function builders.top(b: Frame, _data: any)
 	for i, entry in rows do
 		local f = row(list, i, 50, if i == 1 then Ui.WHITE else nil)
 		Ui.text(f, tostring(entry.rank), UDim2.fromOffset(18, 0), UDim2.fromOffset(60, 50), 26, { align = LEFT, color = if i <= 3 then C.red else Ui.DIM })
-		Ui.text(f, entry.displayName, UDim2.fromOffset(84, 0), UDim2.new(1, -300, 1, 0), 24, { align = LEFT })
+		Ui.text(f, entry.displayName, UDim2.fromOffset(84, 0), UDim2.new(1, -300, 1, 0), 24, { align = LEFT, raw = true })
 		Ui.text(f, if board == "Rebirths" then L.num(entry.value) else L.t("far", L.far(entry.value)), UDim2.new(1, -240, 0, 0), UDim2.new(0, 220, 1, 0), 24, { align = RIGHT })
 	end
 end
@@ -841,11 +842,12 @@ function builders.settings(b: Frame, data: any)
 			ask("Setting", key, not off)
 		end)
 	end
-	-- Экран построен на одном языке, другой включается при следующем входе.
+	-- Экран построен на одном языке, другой включается при следующем входе. Ключ прежний, ru: у кого стоял русский, тот его не потеряет.
 	local ru = data.settings.ru == true
-	line(3, "Language", if ru then "Русский" else "English", true, function()
+	line(3, L.t("translate"), L.t(if ru then "on" else "off"), ru, function()
 		if ask("Setting", "ru", not ru) then
-			Hud.toast(if ru then "English from the next time you join" else "Русский включится при следующем входе")
+			local english = string.sub(LocalizationService.RobloxLocaleId, 1, 2) == "en"
+			Hud.toast(L.t(if not ru and english then "translate_where" else "translate_next"))
 		end
 	end)
 	local f = Ui.panel(b, UDim2.new(0, 0, 0, 276), UDim2.new(1, 0, 0, 82), C.card)
@@ -857,6 +859,9 @@ function builders.settings(b: Frame, data: any)
 	}, slot)
 	box:GetPropertyChangedSignal("Text"):Connect(function()
 		typed = box.Text
+	end)
+	line(5, L.t("how"), L.t("how_open"), true, function()
+		Windows.open("guide")
 	end)
 	Ui.button(f, L.t("redeem"), UDim2.new(1, -20, 0.5, 0), UDim2.fromOffset(180, 54), C.red, function()
 		if ask("Codes.Redeem", box.Text) then
@@ -871,7 +876,7 @@ end
 -- Лист окна
 ---------------------------------------------------------------------------
 function Windows.close()
-	current = nil
+	current, Hud.window = nil, nil
 	table.clear(timers)
 	if frame then
 		frame:Destroy()
@@ -902,12 +907,18 @@ function Windows.rebuild()
 end
 
 -- Рамка окна: шапка цвета своей кнопки меню, наклейка, крупное название. Соседние окна справа вкладками.
-local TAB = {
+local TAB: { [string]: string } = {
 	pets = "storm_wolf.normal", nests = "nest", index = "leaf_pangolin.normal", garage = "sled_husky", upgrades = "mill_2", rebirth = "tuft", tracks = "sign", trade = "stall", top = "podium",
 	quests = "treat", gifts = "chest", daily = "campfire", shop = "potion_luck",
 }
+-- Окно, которое строит другой модуль: шапка, крестик и правила те же.
+local own: { [string]: any } = {}
+function Windows.add(name: string, pic: string, color: Color3, back: Color3, run: (Frame, any) -> ())
+	TAB[name], own[name], builders[name] = pic, { color = color, body = back, tabs = { name } }, run
+end
+
 local function build(name: string)
-	local sign: any = nil
+	local sign: any = own[name]
 	for _, row in Hud.SIGNS do
 		if table.find(row.tabs, name) then
 			sign = row
@@ -964,7 +975,7 @@ function Windows.open(name: string, stay: boolean?)
 	Windows.close()
 	frame = build(name)
 	Hud.quiet(true)
-	current = name
+	current, Hud.window = name, name
 	Windows.rebuild()
 	if name == "daily" then
 		task.spawn(function()
