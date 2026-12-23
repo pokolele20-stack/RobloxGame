@@ -113,6 +113,12 @@ function Drill.isPulling(player: Player): boolean
 	return work ~= nil and now - work.started < Rules.TIME and now - work.last < IDLE and not Runs.isRunning(player)
 end
 
+-- Игрок на тренировке: место персонажа держит его клиент.
+function Drill.busy(player: Player): boolean
+	local work = active[player]
+	return work ~= nil and os.clock() - work.started < Rules.TIME + GRACE
+end
+
 function Drill.Init()
 	Push("Drill.Help")
 	-- Вышел посреди тяги: метры, рекорд и лакомство засчитываются. Почему слушаем дважды, написано в Runs.
@@ -157,7 +163,7 @@ function Drill.Init()
 			pet.t = P.window()
 			data.Help = uid
 			P.changed(player)
-			return Net.ok({ uid = uid, seed = seed, s = pet.s, m = pet.m, x = pet.x, best = pet.b or 0 })
+			return Net.ok({ uid = uid, seed = seed, s = pet.s, m = pet.m, g = pet.g, x = pet.x, best = pet.b or 0 })
 		end,
 	})
 	-- pulls: простых рывков с прошлого раза, board: номер пойманной таблички или 0.

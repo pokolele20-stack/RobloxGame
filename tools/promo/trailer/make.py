@@ -19,7 +19,7 @@ SHOTS = [
     ('leap', '', ('smash', 1), 3.75, 3), ('smash', '', ('smash', 1), 4.5, 4),
     ('wild', '', 'tame', 6, 5),            # приручён ровно на такте
     ('hatch', 'egg', 'hatch', 8, 6.75),    # удары по яйцу на долях, скорлупа лопается на тарелке
-    ('hatch', 'phoenix', 'nitro', 10.25, 10.1),
+    ('tier', '', 17, 10.25, 10),              # ступень: вспышка на доле
     *[('worlds', f'w{w}', 6, 11 + i / 2, 11 + i / 2) for i, w in enumerate((3, 4, 5, 7, 8))],
     ('dragon', '', 38, 13.5, 13.5), ('catch', '', 28, 15, 14.5), # лапа накрывает сани на последнем ударе
 ]
@@ -48,30 +48,27 @@ def render(frames):
         print('рисую', clip, len(need), flush=True)
         subprocess.run(['node', 'tools/promo/trailer/render.mjs', clip, '1', str(W), ','.join(map(str, need))], cwd=ROOT, check=True)
 
-def tint(name, color):
-    """Белая картинка интерфейса, покрашенная как ImageColor3."""
-    p = np.asarray(Image.open(ROOT / f'out/ui/{name}.png').convert('RGBA'), float); return Image.fromarray((p * np.array([*ImageColor.getrgb(color), 255]) / 255).astype('uint8'), 'RGBA')
-
 def sign():
-    """Доска интерфейса на верёвках, растянута за середину; буквы как на указателе в лагере."""
-    w, h, up = 860, 210, 460; im = Image.new('RGBA', (w, h + up + 8)); rope, p = tint('rope', '#C9A878'), tint('plank', '#6B4A36')
-    for x in (128, w - 156):
-        for y in range(0, up + 20, rope.height): im.alpha_composite(rope, (x, y))
-    a = 64; X, Y, U, V = (0, a, p.width - a, p.width), (0, a, p.height - a, p.height), (0, a, w - a, w), (0, a, h - a, h)
-    for i in range(3):
-        for j in range(3): im.alpha_composite(p.crop((X[i], Y[j], X[i + 1], Y[j + 1])).resize((U[i + 1] - U[i], V[j + 1] - V[j])), (U[i], up + V[j]))
-    d = ImageDraw.Draw(im); font = ImageFont.truetype(os.environ['WEB'] + '/node_modules/@fontsource/denk-one/files/denk-one-latin-400-normal.woff', 148)
-    for x in (142, w - 142): d.regular_polygon((x, up + 24, 10), 6, fill='#33261E')
-    for dy, c in ((7, '#33261E'), (0, '#FFF6E4')): d.text((w / 2, up + h / 2 + dy), 'Race a Yeti', font=font, fill=c, anchor='mm', stroke_width=7, stroke_fill='#33261E')
-    k = W / 1920; return im.resize((round(w * k), round(im.height * k)), Image.LANCZOS)
+    """Название наклейками, как на экране загрузки: буквы вразнобой, Yeti жёлтым. Каждая буква отдельной картинкой с местом середины."""
+    px = round(150 * W / 1920); font = ImageFont.truetype(os.environ['WEB'] + '/node_modules/@fontsource/fira-sans/files/fira-sans-latin-900-normal.woff', px); out, x = [], 0
+    for i, c in enumerate('Race a Yeti'):
+        w = font.getlength(c); s = px * 2; im = Image.new('RGBA', (s, s)); d = ImageDraw.Draw(im); edge = round(px * .085)
+        for dy, f in ((px * .055, '#22194A'), (0, '#FFE23D' if i > 6 else '#FFFFFF')): d.text((s / 2, s / 2 + dy), c, font=font, fill=f, anchor='ms', stroke_width=edge, stroke_fill='#22194A')
+        if c != ' ': out.append((im.rotate(-TILT[(i + 1) % 6], Image.BICUBIC), x + w / 2, HOP[(i + 1) % 5] * px / 60))
+        x += w
+    return [(im, cx - x / 2, y) for im, cx, y in out]
 
-DROP = LAST + .25 # доска падает на вторую долю после удара
+TILT, HOP = (-4, 3, -2, 4, -3, 2), (0, -2, 1, -1, 2)
+DROP = LAST + .25 # буквы падают со второй доли после удара
 def hang(im, board, t):
-    """Доска спускается с перелётом, как в игре (Back, 0,4 с), и докачивается на верёвках."""
-    if t < 0: return
-    u = min(t / .4, 1) - 1; y = 1 + 2.70158 * u ** 3 + 1.70158 * u * u; big = Image.new('RGBA', (board.width * 2, board.height * 2)); big.paste(board, (board.width // 2, board.height))
-    turn = big.rotate(2.6 * math.exp(-2.2 * t) * math.sin(6.5 * t), Image.BICUBIC, center=(board.width, board.height)) # крутится вокруг верха верёвок
-    im.paste(turn, (round(W * .285) - board.width, round((y - 1) * board.height - board.height - W * .115)), turn)
+    """Буквы сыплются одна за другой с перелётом (Back, 0,3 с)."""
+    for k, (pic, x, y) in enumerate(board):
+        q = t - k * .045
+        if q < 0: return
+        u = min(q / .3, 1) - 1; s = 1 + 2.70158 * u ** 3 + 1.70158 * u * u; big = max(.05, 1.9 - .9 * s) # летит от зрителя к своему месту
+        g = pic.resize((round(pic.width * big),) * 2, Image.BICUBIC)
+        if q < .08: g.putalpha(g.getchannel('A').point(lambda a, f=q / .08: int(a * f)))
+        im.paste(g, (round(W * .285 + x - g.width / 2), round(H * .24 + y - g.height / 2)), g)
 
 def picture(frames):
     board = sign(); glow, color = 0, None

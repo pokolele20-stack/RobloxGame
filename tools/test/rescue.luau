@@ -88,5 +88,33 @@ for _, speed in { 0, 4e3, 1e5, 3e6, 1e9 } do
 	print(string.format("скорость %7.0e: крейсер %3.0f, без Бо %6.0f, с одним зовом %6.0f, дальше на %5.0f (от %.0f до %.0f), это %2.0f%% заезда и %4.1f с, в следующий мир переехал %d из %d",
 		speed, Balance.cruise(speed, 0), was, now, now - was, gains[4], gains[N - 3], (now - was) / was * 100, time, border, N))
 end
+
+-- Граница мира: один зов у ворот не хуже, чем посреди мира. Скорость такая, что хранитель у границы чуть быстрее саней.
+local function gain(speed, seed, at)
+	math.randomseed(seed)
+	local s = Sim.new(seed, Balance.runStats(speed, {}, Balance.sledList[1]), false)
+	s.d, s.zone, s.t, s.v, s.lead, s.caught = at, Zones.indexAt(at), 60, s.stats.cruise, 0, true
+	Sim.revive(s)
+	local seen = {}
+	while s.t < 900 and not s.caught do
+		Sim.step(s, 1 / 60, { steer = math.clamp((steer(s, seen) - s.x) / 4, -1, 1), jump = false, nitro = s.energy >= 1 and s.lead < 90 })
+	end
+	return s.d - at
+end
+local edge, middle = 0, 0
+for w = 2, 8 do
+	local line, speed = Zones.list[w].start, 0
+	for e = 0, 15, 0.1 do if Balance.cruise(10 ^ e, 0) * 1.06 < Balance.yetiPace(line) then speed = 10 ^ e end end
+	local got = {}
+	for i, off in { -1200, -200, 5, 1200 } do
+		local sum = 0
+		for seed = 1, 16 do sum += gain(speed, seed * 7 + 13, line + off) / 16 end
+		got[i] = sum
+	end
+	middle += (got[1] + got[4]) / 2 edge += (got[2] + got[3]) / 2
+	print(string.format("граница мира %d: за 1200 до неё %.0f, за 200 до неё %.0f, сразу за ней %.0f, 1200 за ней %.0f", w, table.unpack(got)))
+end
+print(string.format("у границы один зов даёт %.0f%% от того, что вдали от неё", edge / middle * 100))
+check(edge > middle * 0.9, "у границы мира спасение даёт меньше", edge / middle)
 print("нарушений правил", bad)
 assert(bad == 0)

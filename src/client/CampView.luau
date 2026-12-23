@@ -9,7 +9,6 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared:WaitForChild("Balance"))
 local PetData = require(Shared:WaitForChild("PetData"))
 local Drill = require(Shared:WaitForChild("Drill"))
-local Journey = require(Shared:WaitForChild("Journey"))
 local Eggs = require(Shared:WaitForChild("Eggs"))
 local Track = require(Shared:WaitForChild("Track"))
 local Plots = require(Shared:WaitForChild("Plots"))
@@ -17,14 +16,18 @@ local Env = require(script.Parent.Env)
 local Rig = require(script.Parent.Rig)
 local Make = require(script.Parent.Make)
 local Party = require(script.Parent.Party)
+local Guide = require(script.Parent.Guide)
 local Path = require(script.Parent.Path)
 local Animator = require(script.Parent.Animator)
 local CampBo = require(script.Parent.CampBo)
 local TrackView = require(script.Parent.TrackView)
+local Alive = require(script.Parent.Alive)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
 local Hud = require(script.Parent.Hud)
 local Hatch = require(script.Parent.Hatch)
+local Zones = require(Shared:WaitForChild("Zones"))
+local HatchWorld = require(script.Parent.HatchWorld)
 local L = require(script.Parent.L10n)
 local Fx = require(script.Parent.Fx)
 local Sound = require(script.Parent.Sound)
@@ -40,11 +43,13 @@ type Plot = {
 	key: string, team: string, built: number, members: { Party.Member }, folder: Folder, pets: { Runner },
 	eggs: string, nests: { Nest }, party: any, raced: number, base: CFrame, mill: Rig.Rig, sign: BillboardGui?,
 	owed: number, late: number, still: number, gone: boolean, -- сколько не считались позы зверей площадки и упряжки на трассе, сколько упряжка не двигалась; звери уехали
+	goes: TextLabel?, -- «скорость саней» на вывеске дорожки: видно, зачем бегать
 	buried: boolean, -- упряжка спрятана под снегом
 }
 type Station = { window: string, at: Vector3, ring: Part, sign: BillboardGui, inside: boolean }
 local plots: { [Player]: Plot } = {}
-local lively: { { rig: Rig.Rig, at: CFrame, faint: number } } = {} -- костёр, флаги, фонари: у них качаются узлы
+type Thin = { model: Model, at: CFrame, faint: number, spark: ParticleEmitter? }
+local thin: { Thin } = {} -- фонари, флаги, указатель, костёр: гаснут между камерой и игроком
 local stations: { Station } = {}
 local lastX: { [Player]: number } = {}
 local yeti: Rig.Rig? = nil
@@ -58,6 +63,7 @@ local sites: { Folder } = {} -- свободные площадки: рама н
 local function c(hex: string): Color3
 	return Color3.fromHex(hex)
 end
+local WOOD = c("5B4030")
 
 local function billboard(parent: BasePart, size: UDim2, offset: Vector3): (BillboardGui, TextLabel)
 	local g = Ui.new("BillboardGui", { Size = size, StudsOffsetWorldSpace = offset, AlwaysOnTop = false, MaxDistance = 220, LightInfluence = 0 }, parent)
@@ -66,10 +72,10 @@ local function billboard(parent: BasePart, size: UDim2, offset: Vector3): (Billb
 	return g, label
 end
 
-local function alive(id: string, at: CFrame)
-	local rig = Rig.new(id)
-	rig:place(at)
-	table.insert(lively, { rig = rig, at = at, faint = 0 })
+local function lone(id: string, at: CFrame, height: number?): Thin
+	local item: Thin = { model = Rig.static(id, height, at, nil, folder), at = at, faint = 0 }
+	table.insert(thin, item)
+	return item
 end
 
 -- Невидимая преграда.
@@ -110,16 +116,22 @@ local function house(id: string, at: CFrame)
 	solid(size * Vector3.new(0.8, 1, 0.8), at * middle)
 end
 
+-- Дым из трубы.
+local function smoke(at: CFrame, size: number)
+	Make.emitter(Make.anchor(at, folder), { color = c("E9EEF5"), color2 = c("C9D3E0"), size = size, life = 5, speed = 5, spread = 9, rate = 5, smoke = true, gravity = -1.2 })
+end
+
 -- Круг на снегу: зашёл в него, открылось окно.
+local SIGN = { trade = "stall", garage = "garage", top = "podium", tracks = "sign", go = "sled_husky" }
 local function station(window: string, at: Vector3, color: string)
 	local ring = Make.part(Vector3.new(0.5, 13, 13), CFrame.new(at + Vector3.new(0, 0.35, 0)) * CFrame.Angles(0, 0, math.pi / 2), c(color), folder, Enum.Material.Neon, Enum.PartType.Cylinder)
 	ring.Transparency = 0.45
 	ring.CastShadow = false
 	local anchor = Make.anchor(CFrame.new(at + Vector3.new(0, 9, 0)), folder)
-	local g = Ui.new("BillboardGui", { Size = UDim2.fromScale(12, 3.4), LightInfluence = 0, MaxDistance = 260 }, anchor)
-	local plank = Ui.pic(g, "station", UDim2.new(), UDim2.fromScale(1, 1), Ui.C.timber)
-	local label = Ui.text(plank, L.t(window), UDim2.fromScale(0.1, 0.12), UDim2.fromScale(0.8, 0.66), 24, { color = Ui.CREAM })
-	label.TextScaled = true
+	local g = Ui.new("BillboardGui", { Size = UDim2.fromScale(15.5, 6), LightInfluence = 0, MaxDistance = 260 }, anchor)
+	local plate = Ui.panel(g, UDim2.fromScale(0.12, 0.2), UDim2.fromScale(0.88, 0.68), c(color), nil, "world")
+	Ui.text(plate, L.t(window), UDim2.fromScale(0.27, 0.16), UDim2.fromScale(0.67, 0.58), 24).TextScaled = true
+	Ui.sticker(g, SIGN[window], UDim2.fromScale(0.19, 0.5), UDim2.fromScale(0.39, 1))
 	table.insert(stations, { window = window, at = at, ring = ring, sign = g, inside = false })
 end
 
@@ -132,7 +144,7 @@ local function drawBoard()
 	for _, w in Track.wildOf((Workspace:GetAttribute("TrackSeed") :: number?) or 1) do
 		if w.pet ~= "" and y < 0.95 then
 			local pet = PetData.pets[w.pet]
-			Ui.text(board, L.name(pet), UDim2.fromScale(0.03, y), UDim2.fromScale(0.68, 0.11), 44, { align = Enum.TextXAlignment.Left, color = Ui.RANK[pet.rarity] })
+			Ui.text(board, L.name(pet), UDim2.fromScale(0.03, y), UDim2.fromScale(0.68, 0.11), 44, { align = Enum.TextXAlignment.Left, color = Ui.RANK[pet.rarity]:Lerp(Ui.WHITE, 0.4) })
 			Ui.text(board, L.t("far", L.far(w.d)), UDim2.fromScale(0.7, y), UDim2.fromScale(0.27, 0.11), 44, { align = Enum.TextXAlignment.Right })
 			y += 0.115
 		end
@@ -148,7 +160,7 @@ local function drawPodium()
 		local team = Party.parse(player:GetAttribute("Team") :: string?)
 		if best > 0 and #team > 0 then
 			table.sort(team, function(a, b)
-				return PetData.power(a.s, a.m) > PetData.power(b.s, b.m)
+				return PetData.power(a.s, a.m, nil, a.g) > PetData.power(b.s, b.m, nil, b.g)
 			end)
 			table.insert(rows, { name = player.DisplayName, best = best, pet = team[1] })
 		end
@@ -158,7 +170,7 @@ local function drawPodium()
 	end)
 	for i, spot in podium do
 		local row = rows[i]
-		local key = if row then `{row.pet.s}:{row.pet.m}` else ""
+		local key = if row then `{row.pet.s}:{row.pet.m}:{row.pet.g}` else ""
 		spot.label.Text = if row then `{row.name}\n{L.t("far", L.far(row.best))}` else ""
 		if key ~= spot.key then
 			spot.key = key
@@ -167,7 +179,7 @@ local function drawPodium()
 				spot.rig = nil
 			end
 			if row then
-				spot.rig = Party.petRig(row.pet.s, row.pet.m, 10 - i, 11)
+				spot.rig = Party.petRig(row.pet.s, row.pet.m, 10 - i, 11, row.pet.g)
 			end
 		end
 	end
@@ -226,20 +238,45 @@ function Camp.build()
 		solid(Vector3.new(4, 100, (to - from).Magnitude + 4), CFrame.lookAt((from + to) / 2, to))
 	end
 	Rig.static("snow_big", nil, CFrame.new(-210, -4, 250) * CFrame.Angles(0, -2.2, 0), nil, folder)
-	-- Лес по склонам и мелочь.
-	local TREES = { "pine_a", "pine_b", "snow_a", "pine_a", "snow_b", "pine_c", "snow_c" }
+	-- Лес и мелочь до подножий: дальше margin от скал, иначе кроны торчали прямо из камня.
+	local function clear(x: number, z: number, margin: number): boolean
+		local inside = false
+		for i, a in EDGE do
+			local b = EDGE[i % #EDGE + 1]
+			local wide, deep = b[1] - a[1], b[2] - a[2]
+			local u = math.clamp(((x - a[1]) * wide + (z - a[2]) * deep) / (wide * wide + deep * deep), 0, 1)
+			if math.sqrt((x - a[1] - wide * u) ^ 2 + (z - a[2] - deep * u) ^ 2) < margin then
+				return false
+			end
+			if (a[2] > z) ~= (b[2] > z) and x < wide * (z - a[2]) / deep + a[1] then
+				inside = not inside
+			end
+		end
+		return inside
+	end
+	local TREES = { "snow_a", "snow_b", "snow_a", "snow_a", "snow_c", "snow_a" }
 	for i = 1, 64 do
 		local side = if i % 2 == 0 then 1 else -1
-		local x, z = side * (142 + rand() * 124), 300 - rand() * 440 -- не ближе: камера за спиной игрока у края площадки попадала внутрь дерева
+		local x, z = 0, 0
+		for _ = 1, 30 do
+			x, z = side * (142 + rand() * 104), 260 - rand() * 400
+			if clear(x, z, 13) then
+				break
+			end
+		end
+		-- x от 142, не ближе: камера за спиной игрока у края площадки попадала внутрь дерева
 		local id = TREES[1 + math.floor(rand() * #TREES)]
-		if (Vector3.new(x, 0, z) - YETI.Position).Magnitude > 48 then
+		if clear(x, z, 13) and (Vector3.new(x, 0, z) - YETI.Position).Magnitude > 48 then
 			tree(id, 0.8 + rand() * 0.5, CFrame.new(x, -0.3, z) * CFrame.Angles(0, rand() * 6.28, 0), folder)
 		end
 	end
 	for i = 1, 40 do
 		local side = if i % 2 == 0 then 1 else -1
 		local id = if rand() < 0.5 then "snow_bit1" else "snow_bit2"
-		Rig.static(id, Rig.tall(id) * (0.8 + rand() * 0.8), CFrame.new(side * (104 + rand() * 60), 0, 290 - rand() * 420) * CFrame.Angles(0, rand() * 6.28, 0), nil, folder)
+		local x, z = side * (104 + rand() * 60), 290 - rand() * 420
+		if clear(x, z, 3) then
+			Rig.static(id, Rig.tall(id) * (0.8 + rand() * 0.8), CFrame.new(x, 0, z) * CFrame.Angles(0, rand() * 6.28, 0), nil, folder)
+		end
 	end
 	-- Свободная площадка не пустует: рама и деревья, пока не придёт хозяин.
 	for i = 1, 8 do
@@ -248,8 +285,8 @@ function Camp.build()
 		sites[i] = site
 		local base = Plots.frame(i)
 		for side = -1, 1, 2 do
-			firm(Make.part(Vector3.new(69, 0.7, 1.6), base * CFrame.new(0, 0.1, 4 + side * 34), Ui.C.timber, site))
-			firm(Make.part(Vector3.new(1.6, 0.7, 69), base * CFrame.new(side * 33.5, 0.1, 4), Ui.C.timber, site))
+			firm(Make.part(Vector3.new(69, 0.7, 1.6), base * CFrame.new(0, 0.1, 4 + side * 34), WOOD, site))
+			firm(Make.part(Vector3.new(1.6, 0.7, 69), base * CFrame.new(side * 33.5, 0.1, 4), WOOD, site))
 		end
 		for k = 1, 7 do
 			local id = TREES[1 + math.floor(rand() * #TREES)]
@@ -267,9 +304,11 @@ function Camp.build()
 		end
 	end
 	for side = -1, 1, 2 do
-		house("cabin", CFrame.new(side * 92, 0, 262) * CFrame.Angles(0, side * 0.9, 0))
+		local at = CFrame.new(side * 92, 0, 262) * CFrame.Angles(0, side * 0.9, 0)
+		house("cabin", at)
+		smoke(at * CFrame.new(-6.6, 27, 3.4), 3)
 		for i = 0, 4 do
-			alive("lantern", CFrame.new(side * 27, 0, 168 - i * 76) * CFrame.Angles(0, side * math.pi / 2, 0))
+			lone("lantern", CFrame.new(side * 27, 0, 168 - i * 76) * CFrame.Angles(0, side * math.pi / 2, 0))
 			post(1, 11, CFrame.new(side * 27, 0, 168 - i * 76))
 		end
 		for i = 0, 6 do
@@ -278,21 +317,27 @@ function Camp.build()
 	end
 	-- Площадь.
 	house("lodge", CFrame.new(0, 0, 296))
+	smoke(CFrame.new(-9, 45, 301), 4.6)
 	house("stall", CFrame.new(-44, 0, 236) * CFrame.Angles(0, -math.pi / 2, 0))
-	house("garage", CFrame.new(44, 0, 236) * CFrame.Angles(0, math.pi / 2, 0))
+	local shed = CFrame.new(44, 0, 236) * CFrame.Angles(0, math.pi / 2, 0)
+	house("garage", shed)
+	Rig.static("sled_crystal", nil, shed * CFrame.new(0.8, 1.4, 0), nil, folder)
+	lone("sign", CFrame.new(27, 0, 196) * CFrame.Angles(0, 0.35, 0), 12)
+	post(1, 12, CFrame.new(27, 0, 196))
 	house("podium", CFrame.new(0, 0, 262))
 	for i, spot in { { 0, 6 }, { -8.6, 4.2 }, { 8.6, 3 } } do
 		local at = CFrame.new(spot[1], spot[2], 262)
 		local _, label = billboard(Make.anchor(at * CFrame.new(0, 12, 0), folder), UDim2.fromScale(9, 3.6), Vector3.zero)
 		label.TextColor3 = c(({ "FFE04A", "E6F0FF", "FFB27A" })[i])
+		label.AutoLocalize = false
 		podium[i] = { rig = nil, key = "", at = at, label = label }
 	end
-	alive("campfire", CFrame.new(0, 0.3, 222))
+	local fire = lone("campfire", CFrame.new(0, 0.3, 222))
 	post(4.2, 10, CFrame.new(0, 0, 222)) -- выше прыжка: в огонь не запрыгнуть
-	Make.emitter(Make.anchor(CFrame.new(0, 4, 222), folder), { color = c("FFB347"), color2 = c("FF5A1F"), size = 1.4, life = 1.6, speed = 9, spread = 24, rate = 14, gravity = -4 })
+	fire.spark = Make.emitter(Make.anchor(CFrame.new(0, 4, 222), folder), { color = c("FFB347"), color2 = c("FF5A1F"), size = 1.4, life = 1.6, speed = 9, spread = 24, rate = 14, gravity = -4 })
 	for i = 1, 4 do
 		local at = CFrame.new((if i % 2 == 0 then 1 else -1) * 30, 0, if i > 2 then 186 else -112)
-		alive("flag", at)
+		lone("flag", at)
 		post(0.8, 12, at)
 	end
 	-- Доска следов у ворот.
@@ -306,15 +351,20 @@ function Camp.build()
 	Workspace:GetAttributeChangedSignal("TrackSeed"):Connect(drawBoard)
 	-- Пещера, в которой спит король йети.
 	house("cave", YETI * CFrame.new(0, 0, 10))
+	for _, model in folder:GetDescendants() do
+		if model:IsA("Model") then
+			Alive.add(model)
+		end
+	end
 	solid(Vector3.new(36, 30, 16), YETI * CFrame.new(0, 15, -5.4)) -- до края бороды и лап: под спящего не зайти
 
 	CampBo.build(folder)
 
-	station("trade", Vector3.new(-28, 0, 236), "FFD93D")
-	station("garage", Vector3.new(26, 0, 236), "FF6B7A")
-	station("top", Vector3.new(0, 0, 244), "C79BFF")
-	station("tracks", Vector3.new(-32, 0, -132), "5CD6FF")
-	station("go", Vector3.new(0, 0, GATE + 10), "FF6B4A")
+	station("trade", Vector3.new(-28, 0, 236), "FF9A1F")
+	station("garage", Vector3.new(26, 0, 236), "FF4D5E")
+	station("top", Vector3.new(0, 0, 244), "8A4DFF")
+	station("tracks", Vector3.new(-32, 0, -132), "2EC4F0")
+	station("go", Vector3.new(0, 0, GATE + 10), "3FDC5A")
 end
 
 -- Дальняя дорога мешает настоящей трассе: на время заезда прячется.
@@ -383,12 +433,12 @@ end
 -- Зверь на дорожке не длиннее места до соседней арки и лишь немного шире своего ряда. Возвращает его и расстояние до морды.
 local function runner(pet: Party.Member, gap: number, lane: number): (Rig.Rig, number)
 	local reach = math.min(Party.reach(pet, 6, 1), 24)
-	local rig = Party.petRig(pet.s, pet.m, reach, lane * 1.25)
+	local rig = Party.petRig(pet.s, pet.m, reach, lane * 1.25, pet.g)
 	local nose, tail = Party.ends(rig, pet.s)
 	local k = (gap - 3) / (nose + tail)
 	if k < 1 then
 		rig:destroy()
-		rig = Party.petRig(pet.s, pet.m, reach, (rig.full or rig.size).X * k)
+		rig = Party.petRig(pet.s, pet.m, reach, (rig.full or rig.size).X * k, pet.g)
 		nose *= k
 	end
 	return rig, nose
@@ -456,7 +506,7 @@ local function grow(player: Player, plot: Plot, members: { Party.Member })
 			plot.gone = false
 			if player == Env.player and player:GetAttribute("Running") ~= true and not Hud.training then
 				Fx.burst(p.at * CFrame.new(0, p.rig.height * 0.5, 0), 22, { color = c("FFC94A"), color2 = c("FFE04A"), size = 2, life = 0.8, speed = 20 })
-				rise(p.at * CFrame.new(0, p.rig.height + 3, 0), L.t("age", pet.level), Ui.CREAM, 3)
+				rise(p.at * CFrame.new(0, p.rig.height + 3, 0), L.t("age", pet.level), Ui.C.yellow, 3)
 				Sound.play("level")
 			end
 		end
@@ -496,6 +546,9 @@ local function fillNests(player: Player, plot: Plot)
 		local row = list[i]
 		if row and Eggs.eggs[row.egg] then
 			local _, label = billboard(Make.anchor(at * CFrame.new(0, 9.4, 0), f), UDim2.fromScale(8, 2.4), Vector3.zero)
+			if player == Env.player then
+				HatchWorld.warm({ Zones.list[math.max(1, Eggs.eggs[row.egg].zone)].id })
+			end
 			local nest: Nest = { rig = Rig.new(row.egg), at = at * CFrame.new(0, 1.2, 0), ready = row.at, label = label }
 			if player == Env.player then
 				local touch = Make.anchor(at * CFrame.new(0, 4.5, 0), f)
@@ -527,7 +580,7 @@ local function makePlot(player: Player, key: string): Plot
 	local mill = Rig.new("mill_" .. math.ceil(tread / 2), Rig.tall("mill_" .. math.ceil(tread / 2)) * Plots.MILL)
 	local plot: Plot = { key = key, team = team, built = -math.huge, members = Party.parse(team), folder = f, pets = {}, eggs = "", nests = {}, party = nil, raced = -math.huge, buried = false, base = base, mill = mill, sign = nil, owed = 0, late = 0, still = 0, gone = false }
 	-- Настил цвета дорожек в деревянной раме.
-	firm(Make.part(Vector3.new(70, 1, 72), base * CFrame.new(0, 0.1, 4), Ui.C.timber, f))
+	firm(Make.part(Vector3.new(70, 1, 72), base * CFrame.new(0, 0.1, 4), WOOD, f))
 	local top = firm(Make.part(Vector3.new(66, 1, 68), base * CFrame.new(0, 0.3, 4), c(DECK[tread]), f))
 	TrackView.studs(top, top.Color)
 	fillPets(player, plot, tread)
@@ -538,19 +591,21 @@ local function makePlot(player: Player, key: string): Plot
 	solid(Vector3.new(8, Plots.BELT, 14), spot * CFrame.new(0, Plots.BELT / 2, 0), f)
 	if own then
 		plot.sign = Ui.new("BillboardGui", { Size = UDim2.fromScale(21, 6), LightInfluence = 0, MaxDistance = 300 }, Make.anchor(spot * CFrame.new(0, 17.5, 0), f)) :: BillboardGui
-		local plank = Ui.pic(plot.sign, "station", UDim2.new(), UDim2.fromScale(1, 1), Ui.C.red)
-		Ui.text(plank, L.t("run_here"), UDim2.fromScale(0.07, 0.07), UDim2.fromScale(0.86, 0.44), 24, { color = Ui.CREAM }).TextScaled = true
-		Ui.text(plank, L.t("run_x2"), UDim2.fromScale(0.07, 0.5), UDim2.fromScale(0.86, 0.3), 24, { color = Ui.CREAM }).TextScaled = true
+		local plate = Ui.panel(plot.sign, UDim2.new(), UDim2.fromScale(1, 1), Ui.C.red, nil, "world")
+		Ui.text(plate, L.t("run_here"), UDim2.fromScale(0.07, 0.09), UDim2.fromScale(0.86, 0.45), 24).TextScaled = true
+		local goes = Ui.text(plate, "", UDim2.fromScale(0.07, 0.53), UDim2.fromScale(0.86, 0.27), 24, { color = Ui.C.yellow })
+		goes.TextScaled = true
+		plot.goes = goes
 	end
 	-- Доска с именем хозяина на столбах позади зверей.
 	for side = -1, 1, 2 do
-		firm(Make.part(Vector3.new(1.6, 30, 1.6), base * CFrame.new(side * 15, 15, 39), Ui.C.timber, f))
+		firm(Make.part(Vector3.new(1.6, 30, 1.6), base * CFrame.new(side * 15, 15, 39), WOOD, f))
 	end
-	Make.part(Vector3.new(40, 8, 0.8), base * CFrame.new(0, 26, 38), Ui.C.timber, f)
-	local face = Make.part(Vector3.new(38, 6.4, 0.6), base * CFrame.new(0, 26, 37.6), if own then Ui.C.red else c("A9814F"), f)
+	Make.part(Vector3.new(40, 8, 0.8), base * CFrame.new(0, 26, 38), WOOD, f)
+	local face = Make.part(Vector3.new(38, 6.4, 0.6), base * CFrame.new(0, 26, 37.6), if own then Ui.C.red else Ui.C.blue, f)
 	local g = Ui.new("SurfaceGui", { Face = Enum.NormalId.Front, PixelsPerStud = 24, LightInfluence = 0.3, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud }, face)
 	local rebirths = (player:GetAttribute("Rebirths") :: number?) or 0
-	local name = Ui.text(g, (if player:GetAttribute("Pass_Vip") then "[VIP] " else "") .. player.DisplayName .. (if rebirths > 0 then `  ★{rebirths}` else ""), UDim2.fromScale(0.04, 0.06), UDim2.fromScale(0.92, 0.88), 120, { color = Ui.CREAM })
+	local name = Ui.text(g, (if player:GetAttribute("Pass_Vip") then "[VIP] " else "") .. player.DisplayName .. (if rebirths > 0 then `  ★{rebirths}` else ""), UDim2.fromScale(0.04, 0.06), UDim2.fromScale(0.92, 0.88), 120, { raw = true })
 	name.TextScaled = true
 	return plot
 end
@@ -576,10 +631,10 @@ local function every(at: Vector3, size: number, near: number): number
 end
 
 -- Гасит то, что закрыло бы собой весь экран, и возвращает обратно. Отдаёт, насколько оно уже погасло.
-local function fade(rig: Rig.Rig, now: number, want: number, dt: number): number
+local function fade(model: Model, now: number, want: number, dt: number): number
 	if now ~= want then
 		now += math.clamp(want - now, -dt * 7, dt * 7)
-		for _, part in rig.model:GetDescendants() do
+		for _, part in model:GetDescendants() do
 			if part:IsA("BasePart") then
 				part.LocalTransparencyModifier = now
 			end
@@ -674,7 +729,7 @@ local function sync(player: Player): Plot
 			local members = Party.parse(team)
 			local same = #members == #plot.members
 			for i, pet in plot.members do
-				same = same and members[i] ~= nil and members[i].s == pet.s and members[i].m == pet.m
+				same = same and members[i] ~= nil and members[i].s == pet.s and members[i].m == pet.m and members[i].g == pet.g
 			end
 			plot.team = team
 			if same then
@@ -698,25 +753,40 @@ end
 -- Игрок на своей дорожке
 ---------------------------------------------------------------------------
 -- fresh: с прошлого раза успел выйти. loose: отпустил клавиши, следующее движение снимет с дорожки.
-local gym = { on = false, fresh = true, loose = false, jump = false, since = 0, clock = 0, track = nil :: AnimationTrack?, hum = nil :: Humanoid? }
+local gym = { on = false, fresh = true, loose = false, jump = false, since = 0, clock = 0, still = 0, go = 0, track = nil :: AnimationTrack?, hum = nil :: Humanoid? }
 
 -- Приходит от пробела, кнопки прыжка на экране и геймпада. Первые полсекунды не в счёт: игрок мог на дорожку запрыгнуть.
 UserInputService.JumpRequest:Connect(function()
 	gym.jump = gym.on and not World.indoors and os.clock() - gym.since > 0.5
 end)
 
--- Бег берётся из стандартного сценария персонажа: у каждого свой, купленный.
-local function legs(hum: Humanoid): AnimationTrack?
+-- Бег берётся из стандартного сценария персонажа: у каждого свой, купленный. own = false или своего нет: обычный бег Roblox.
+local function legs(hum: Humanoid, own: boolean): AnimationTrack?
 	local animate = (hum.Parent :: Instance):FindFirstChild("Animate")
-	local set = animate and animate:FindFirstChild("run")
-	local anim = set and set:FindFirstChildOfClass("Animation")
+	local set = if own and animate then animate:FindFirstChild("run") else nil
+	local anim = if set then set:FindFirstChildOfClass("Animation") else nil
 	local animator = hum:FindFirstChildOfClass("Animator")
-	if not anim or not animator then
+	if not animator then
 		return nil
 	end
-	local track = animator:LoadAnimation(anim)
+	local run = anim or Instance.new("Animation")
+	if not anim then
+		run.AnimationId = if hum.RigType == Enum.HumanoidRigType.R6 then "rbxassetid://180426354" else "rbxassetid://913376220"
+	end
+	local track = animator:LoadAnimation(run)
 	track.Priority, track.Looped = Enum.AnimationPriority.Action, true
 	return track
+end
+
+local function pace(hum: Humanoid, own: boolean)
+	if gym.track then
+		gym.track:Stop(0)
+	end
+	gym.hum, gym.track = hum, legs(hum, own)
+	if gym.track then
+		gym.track:Play(0.15)
+		gym.track:AdjustSpeed(1.25)
+	end
 end
 
 local function leaveMill()
@@ -737,15 +807,11 @@ local function train(dt: number, plot: Plot, root: BasePart)
 	end
 	if not gym.on then
 		local inside = Plots.onMill(number, root.Position)
-		if inside and gym.fresh then
-			gym.on, gym.fresh, gym.loose, gym.jump, gym.since, gym.clock = true, false, false, false, os.clock(), 0
-			if gym.hum ~= hum then
-				gym.hum, gym.track = hum, legs(hum)
-			end
-			if gym.track then
-				gym.track:Play(0.15)
-				gym.track:AdjustSpeed(1.25)
-			end
+		-- Остановился на полотне, не успев сойти: снова бежит, а не стоит столбом на едущей ленте.
+		gym.still = if inside and hum.MoveDirection.Magnitude < 0.1 then gym.still + dt else 0
+		if inside and (gym.fresh or gym.still > 0.25) then
+			gym.on, gym.fresh, gym.loose, gym.jump, gym.since, gym.clock, gym.go = true, false, false, false, os.clock(), 0, 0
+			pace(hum, true)
 			Sound.play("level")
 		elseif not inside then
 			gym.fresh = true
@@ -753,13 +819,24 @@ local function train(dt: number, plot: Plot, root: BasePart)
 		return
 	end
 	local spot = Plots.mill(number)
+	-- Админ перенёс игрока: дорожка его больше не держит.
+	if (root.Position - spot.Position).Magnitude > 25 then
+		leaveMill()
+		return
+	end
 	local moving = hum.MoveDirection.Magnitude
 	gym.loose = gym.loose or moving < 0.1
+	gym.go = if gym.loose and moving > 0.3 then gym.go + dt else 0
+	-- Своя анимация так и не загрузилась или её остановил другой сценарий: обычный бег.
+	if os.clock() - gym.since > 1.5 and gym.track and (gym.track.Length == 0 or not gym.track.IsPlaying) then
+		gym.since = os.clock()
+		pace(hum, false)
+	end
 	if gym.jump then
 		-- Прыжок ставит рядом, со стороны дороги.
 		root.CFrame = spot * CFrame.new(-Plots.side(number) * 9, 3, 0)
 		leaveMill()
-	elseif gym.loose and moving > 0.3 then
+	elseif gym.go > 0.25 then -- задел клавишу: не сходит
 		leaveMill()
 	else
 		local hip = if hum.RigType == Enum.HumanoidRigType.R6 then 3 else hum.HipHeight + root.Size.Y / 2
@@ -768,7 +845,7 @@ local function train(dt: number, plot: Plot, root: BasePart)
 		gym.clock += dt
 		if gym.clock > 1 then
 			gym.clock -= 1
-			rise(spot * CFrame.new(0, Plots.BELT + 6, 0), "+" .. L.num((Env.player:GetAttribute("Rate") :: number?) or 0), c("FFC94A"), 1.6)
+			rise(spot * CFrame.new(5, Plots.BELT + 1, 0), "+" .. L.num((Env.player:GetAttribute("Rate") :: number?) or 0), c("FFC94A"), 1.1) -- сбоку: над головой цифра ложилась на строку погоды
 		end
 	end
 end
@@ -807,39 +884,51 @@ local function floorAt(at: Vector3, base: CFrame): number
 	return if math.abs(p.X) < 35 and p.Z > -32 and p.Z < 40 then 0.95 elseif x < 22 then 0.5 elseif x < 25 then 1.4 else 0.15
 end
 
--- Чего новичок ещё не делал: подсказка и место.
-local function goal(plot: Plot, now: number): (string, Vector3?)
-	local data = State.data
-	if not data then
-		return "", nil
-	end
-	if data.hatched < 3 then
+-- Место шага обучения. nil: показать негде или сейчас нечего делать.
+local function spotOf(plot: Plot, step: string, now: number): Vector3?
+	if step == "g_nest" then
+		local soon: Nest? = nil
 		for _, n in plot.nests do
-			if n.ready <= now then
-				return "hint_nest", n.at.Position + Vector3.new(0, 11, 0)
+			if n.ready <= now or State.data.hatched == 0 and not soon then
+				soon = n
 			end
 		end
-	end
-	local step = Journey.steps[data.journey.Step]
-	if step and step.kind == "drill" then
+		return if soon then soon.at.Position + Vector3.new(0, 11, 0) else nil
+	elseif step == "g_drill" then
 		for _, p in plot.pets do
 			if trainee(p.row) then
-				return "hint_drill", p.at.Position + Vector3.new(0, p.rig.height + 4, 0)
+				return p.at.Position + Vector3.new(0, p.rig.height + 4, 0)
 			end
 		end
+	elseif step == "g_mill" then
+		return Plots.mill((Env.player:GetAttribute("Plot") :: number?) or 1).Position + Vector3.new(0, 7, 2)
 	end
-	if not data.settings.mill then
-		return "hint_mill", Plots.mill((Env.player:GetAttribute("Plot") :: number?) or 1).Position + Vector3.new(0, 7, 2)
+	return nil
+end
+local PLACES = { g_nest = true, g_drill = true, g_mill = true } -- остальные шаги это кнопки на экране
+
+-- Шаг обучения и его место. После обучения остаётся одна подсказка: новичку о готовом яйце.
+local function goal(plot: Plot, now: number): (string?, Vector3?)
+	local data = State.data
+	if not data then
+		return nil, nil
 	end
-	return if data.runs < 3 then "hint_gate" else "", if data.runs < 3 then Vector3.new(0, 14, GATE + 10) else nil
+	local step = Guide.now(data, function(id: string): boolean
+		return not PLACES[id] or spotOf(plot, id, now) ~= nil
+	end)
+	if not step and data.hatched < 3 then
+		return nil, spotOf(plot, "g_nest", now)
+	end
+	return step, if step then spotOf(plot, step, now) else nil
 end
 
-local function guide(plot: Plot, root: BasePart, now: number, t: number)
+local function guide(plot: Plot, root: BasePart, now: number, t: number, dt: number)
 	if #arrow == 0 then
 		buildGuide()
 	end
-	local hint, to = goal(plot, now)
-	Hud.hint = if gym.on then "hint_off" else hint
+	local step, to = goal(plot, now)
+	Hud.hint = if gym.on then "hint_off" elseif not step and to then "hint_nest" else ""
+	Guide.show(if gym.on then nil else step, to, dt)
 	local on = to ~= nil and not gym.on
 	if on ~= shown then
 		shown = on
@@ -895,6 +984,9 @@ function Camp.update(dt: number, inCamp: boolean)
 				other(player, plot, dt, near)
 			end
 			local rare = if inCamp then every(plot.base.Position, 52, 95) else 0
+			if player == Env.player then
+				rare = math.min(rare, 1) -- свои звери всегда плавно, как бы далеко ни стояла камера
+			end
 			plot.owed = math.min(plot.owed + dt, 0.1)
 			if rare > 0 and (frames + ((player:GetAttribute("Plot") :: number?) or 0)) % rare == 0 then
 				local away = player:GetAttribute("Running") == true
@@ -911,16 +1003,18 @@ function Camp.update(dt: number, inCamp: boolean)
 							p.rig:place(CFrame.new(0, -500, 0))
 						end
 					else
-						Animator.step(p.rig, dt, p.at, "run", 26)
+						-- Темп по росту: на общей быстрой ленте коротконогие частили и дёргались.
+						local pace = math.clamp(p.rig.height * 2, 12, 24)
+						Animator.step(p.rig, dt, p.at, "run", pace)
 						-- Полотно едет под лапами: сдвиг на шаг планки незаметен.
-						p.mill:shift("Belt", CFrame.new(0, 0, (t * 26 % (BELT * p.mill.scale))))
+						p.mill:shift("Belt", CFrame.new(0, 0, (t * pace % (BELT * p.mill.scale))))
 						p.mill:place(p.base)
 					end
 					-- Игрок ходит между дорожками. Зверь или щит дорожки между ним и камерой закрыл бы его целиком: такой исчезает.
 					local k, body = p.mill.scale, p.rig.full or p.rig.size
 					local within = crosses(p.base, Vector3.new(5.3, 7, 9.7) * k, eye, head) or not away and crosses(p.at, Vector3.new(body.X, p.rig.size.Y, body.Z) / 2, eye, head)
-					fade(p.mill, p.faint, if within then 1 else 0, dt)
-					p.faint = fade(p.rig, p.faint, if within then 1 else 0, dt)
+					fade(p.mill.model, p.faint, if within then 1 else 0, dt)
+					p.faint = fade(p.rig.model, p.faint, if within then 1 else 0, dt)
 				end
 				plot.gone = away
 				local belt = 0
@@ -933,6 +1027,10 @@ function Camp.update(dt: number, inCamp: boolean)
 			if inCamp and (rare > 0 or player == Env.player) then
 				if plot.sign then
 					plot.sign.Enabled = not gym.on
+					if plot.goes and State.data then
+						local fast = Balance.cruise((player:GetAttribute("Speed") :: number?) or 0, State.data.up.runners or 0)
+						plot.goes.Text = L.t("run_sled", string.format("%.1f", fast))
+					end
 					-- Кто дорожку уже освоил, тому большая вывеска ни к чему: вблизи она ложится на надписи вверху экрана.
 					local known = State.data ~= nil and State.data.settings.mill == true
 					plot.sign.Size, plot.sign.StudsOffsetWorldSpace = if known then UDim2.fromScale(11, 3.2) else UDim2.fromScale(21, 6), Vector3.new(0, if known then -3 else 0, 0)
@@ -944,9 +1042,7 @@ function Camp.update(dt: number, inCamp: boolean)
 					end
 					n.label.Text = if ready then L.t("hatch") else L.time(n.ready - now)
 					n.label.TextColor3 = if ready then c("FFC94A") else Color3.new(1, 1, 1)
-					local wobble = if ready then math.sin(t * 18) * 0.16 * math.max(0, math.sin(t * 3 + i)) else math.sin(t * 2 + i) * 0.03
-					local hop = if ready then math.abs(math.sin(t * 3 + i)) * 0.8 else 0
-					n.rig:place(n.at * CFrame.new(0, hop, 0) * CFrame.Angles(0, 0, wobble))
+					Alive.nest(n.rig, n.at, ready, i)
 				end
 			end
 		end
@@ -963,6 +1059,7 @@ function Camp.update(dt: number, inCamp: boolean)
 	local root = if Camp.film then nil else char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not inCamp then
 		leaveMill()
+		Guide.show(nil, nil, dt)
 		arrived = false
 		return
 	end
@@ -979,10 +1076,10 @@ function Camp.update(dt: number, inCamp: boolean)
 			Env.camera().CFrame = CFrame.lookAt((home * CFrame.new(0, 7, 15)).Position, (home * CFrame.new(0, 0, -20)).Position)
 		end
 		train(dt, mine, root)
-		guide(mine, root, now, t)
+		guide(mine, root, now, t, dt)
 	end
 	eye *= Vector3.new(1, 0, 1)
-	for i, item in lively do
+	for _, item in thin do
 		-- Фонарь между камерой и игроком закрыл бы весь экран: такой исчезает.
 		local faint = 0
 		if root then
@@ -991,11 +1088,11 @@ function Camp.update(dt: number, inCamp: boolean)
 			local u = math.clamp((base - eye):Dot(way) / math.max(way:Dot(way), 0.01), 0, 0.75)
 			faint = if (eye + way * u - base).Magnitude < 4.5 then 1 else 0
 		end
-		item.faint = fade(item.rig, item.faint, faint, dt)
-		item.rig:set("Flame", math.sin(t * 7) * 0.08, t * 1.5, math.cos(t * 9) * 0.08)
-		item.rig:set("Flag", 0, math.sin(t * 2.6 + i) * 0.3 + math.sin(t * 7 + i) * 0.08)
-		item.rig:set("Lamp", math.sin(t * 1.9 + i) * 0.07, 0, math.sin(t * 2.3 + i * 2) * 0.09)
-		item.rig:place(item.at)
+		item.faint = fade(item.model, item.faint, faint, dt)
+		if item.spark and item.spark.Enabled == (item.faint > 0.3) then -- искры растаявшего костра летели поверх игрока
+			item.spark.Enabled = item.faint <= 0.3
+			item.spark:Clear()
+		end
 	end
 	-- Йети спит, пока его не разбудят.
 	local event = ((Workspace:GetAttribute("YetiEvent") :: number?) or 0) > now
@@ -1041,7 +1138,7 @@ function Camp.update(dt: number, inCamp: boolean)
 			if inside and not s.inside then
 				local go, open = Hud.run_, Hud.open
 				if s.window == "go" and go then
-					task.spawn(go)
+					task.spawn(go, nil)
 				elseif open then
 					open(s.window, true)
 				end

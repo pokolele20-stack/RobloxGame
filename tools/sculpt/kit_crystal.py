@@ -1,8 +1,8 @@
 """Мир «кристаллы»: 12 предметов одного набора. Замысел: под землёй кто-то живой, и всё здесь растёт по спирали к свету. Порода тёмная, индиго, сверху бархатный бирюзовый мох; из неё лезут толстые гранёные кристаллы двух семей, розовые и бирюзовые.
 Земля, небо и туман здесь сиреневые, поэтому сиреневого в наборе почти нет: декор держится на тёмной породе, бирюзе и горячем розовом. Янтарь с тёмными полосами, как у осы, есть только у того, во что можно врезаться.
 Свет падает слева (−X): левые грани кристаллов светлые, правые тёмные, верхние почти белые, у всех предметов одинаково. Идущий по трассе видит сторону +Y, поэтому обе стороны лицевые; вал лицом к дороге стороной −X.
-a друза-вихрь: кристаллы поднимаются винтовой лестницей, верхушка главного откололась и парит; b разомкнутая арка с гривой аметистов, замковый камень висит в разрыве; c хрустальный лотос, над ним семя света;
-side гряда породы со щётками кристаллов; bit1 кустик-друза; bit2 бутон на мху; o1 осиная друза: янтарь в тёмную полоску; o2 столб-аметист, изломанный наискось, внутри свет; r жеода: срезы с агатовыми кольцами и друзой, снаружи порода;
+a друза-вихрь: кристаллы поднимаются винтовой лестницей, верхушка главного откололась, парит и вращается (`Spin`); b разомкнутая арка с гривой аметистов, замковый камень висит в разрыве; c хрустальный лотос, над ним вращается семя света (`Spin`);
+side порода в два уступа, на каждом мох свисает зубцами, из него растут кристаллы; bit1 кустик-друза; bit2 хрустальный тюльпан на мху; o1 осиная друза: янтарь в тёмную полоску; o2 столб-аметист, изломанный наискось, внутри свет; r жеода: срезы с агатовыми кольцами и друзой, снаружи порода;
 s звёздный разлом, из которого пышет свет, вокруг корона кристаллов; gate хамелеон-мост: стоит над дорогой четырьмя лапами на друзах, гребень из кристаллов, хвост спиралью, шкура переливается; big гора-жеода, разрезанная насквозь, в проёме парит сердце, над горой венец кристаллов."""
 import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from props import *
@@ -50,7 +50,7 @@ def gem(m, at, d, l, w, pal, sides=6, neck=.7, base=.7, spin=0.0, lean=.25, cut=
     else: R.append(ring(neck, 1, zig))
     for i in range(len(R) - 1):
         for j in range(n):
-            k = (j + 1) % n; nn = unit(np.cross(R[i][k] - R[i][j], R[i + 1][j] - R[i][j])); nn = nn if nn @ (v[j] + v[k]) > 0 else -nn; c = tone(pal2 if i % 2 else pal, nn, 1 if cut and j % 2 == 0 else 0); quad(m, c, R[i][j], R[i][k], R[i + 1][k], R[i + 1][j], v[j] + v[k], group)
+            k = (j + 1) % n; nn = unit(np.cross(R[i][k] - R[i][j], R[i + 1][j] - R[i][j])); nn = nn if nn @ (v[j] + v[k]) > 0 else -nn; c = tone(pal2 if i % 2 else pal, nn, 1 if cut and j % 2 == 0 else 0); quad(m, c, R[i][j], R[i][k], R[i + 1][k], R[i + 1][j], v[j] + v[k], 'glint' if cut and j % 2 == 0 and group == 'gem' else group)     # по фаскам split.py пускает бегущий свет
     q = R[-1]
     if stub:
         c = sum(q) / n; I = [c + (p - c) * .84 for p in q]; c = c + d * w * slope[0] * .42
@@ -77,7 +77,7 @@ def ground(m, z=0.0):
     for t in m.t: t[1] = np.stack([t[1][:, 0], t[1][:, 1], np.maximum(t[1][:, 2], z)], 1)
     m.t[:] = [t for t in m.t if t[1][:, 2].max() > z + 1e-3 and np.linalg.norm(np.cross(t[1][1] - t[1][0], t[1][2] - t[1][0])) > 1e-5]
 
-@K.prop
+@K.prop(nodes={'Spin': (2.1, -.8, 20.4)})
 def crystal_a(m):
     boulder(m, (.3, .2, 0), (6.6, 6.0, 2.6), 3, 20); crag(m, (-4.6, -2.6, 0), 4.4, 2.3, 2); crag(m, (4.4, 3.2, 0), 3.2, 2.4, 5); crag(m, (4.6, -3.2, 0), 2.2, 1.7, 9)
     N = 11     # винтовая лестница: каждый следующий выше и ближе к середине
@@ -85,9 +85,9 @@ def crystal_a(m):
         t = i / (N - 1); a = math.radians(-100 + 47 * i); r = 5.3 - 2.6 * t; o = A(r * math.cos(a), r * math.sin(a), .8); T = A(-math.sin(a), math.cos(a), 0); R = A(math.cos(a), math.sin(a), 0)
         gem(m, o, R * (.36 - .2 * t) + T * .24 + A(0, 0, 1), 4.6 + 13.2 * t ** 1.15, 1.15 + .95 * t, ('teal', 'pink', 'teal', 'pink', 'teal')[i % 5], sides=6 if i > 4 else 5, spin=i, cut=i > 6)
     d = unit(A(.1, -.04, 1)); gem(m, (.2, 0, 1), d, 25, 2.7, 'teal', neck=.64, cut=True, stub='Glow', spin=.3)
-    c = A(.2, 0, 1) + d * 19.4; gem(m, c, unit(A(.22, -.05, 1)), 6.6, 2.75, 'teal', neck=.26, base=.84, foot=.16, cut=True, spin=.3, lean=.35)
-    for p, l, w, q in (((-3.4, .9, 17.6), 2.8, .75, 'pink'), ((4.6, -.9, 16.8), 2.4, .65, 'teal'), ((3.9, 2.2, 20.8), 1.9, .55, 'pink'), ((-1.6, -2.4, 21.0), 1.7, .5, 'teal')): gem(m, p, (.3, .1, 1), l, w, q, sides=5, neck=.4, foot=.3)
-    m.turn(0, k=.985); ground(m)
+    n0 = len(m.t); c = A(.2, 0, 1) + d * 19.4; gem(m, c, unit(A(.22, -.05, 1)), 6.6, 2.75, 'teal', neck=.26, base=.84, foot=.16, cut=True, spin=.3, lean=.35)
+    for p, l, w, q in (((-2.2, .9, 19.7), 2.8, .75, 'pink'), ((5.2, -.9, 20.2), 2.4, .65, 'teal'), ((3.9, 2.2, 20.8), 1.9, .55, 'pink'), ((-1.6, -2.4, 21.0), 1.7, .5, 'teal')): gem(m, p, (.3, .1, 1), l, w, q, sides=5, neck=.4, foot=.3)
+    m.on(n0, 'Spin'); m.turn(0, k=.985); ground(m)
 
 @K.prop
 def crystal_b(m):
@@ -99,47 +99,50 @@ def crystal_b(m):
     for f, r, S_, L in ((S, steps([3.1, 2.4, 2.0, 1.7, 1.25]), (.2, .36, .5, .64, .78, .92), (2.6, 3.6, 4.6, 5.2, 4.8, 3.6)), (Z, steps([2.7, 2.1, 1.7, 1.2]), (.35, .6, .85), (2.6, 3.4, 3.4))):
         for i, (s, l) in enumerate(zip(S_, L)):
             p, dd = f(s), unit(f(min(1, s + .02)) - f(s - .02)); o = unit(np.cross(dd, A(0, 1, 0))); o = o if o @ (p - A(.6, 0, 3)) > 0 else -o
-            gem(m, p, o + dd * .55, l + r(s), 1.45 - .3 * s, 'pink', cut=i in (1, 2), spin=i)
+            gem(m, p, o + dd * .55, l + r(s), 1.45 - .3 * s, 'pink', cut=i > 0, spin=i)
             for sy in (1, -1): gem(m, p + A(0, sy * r(s) * .5, 0), o * .8 + dd * .5 + A(0, sy * .85, 0), l * .56 + r(s) * .5, .9, ('teal', 'pink')[i % 2], sides=5, spin=i + sy) if i % 2 == 0 or f is S and i == 1 else None
     gem(m, (3.8, 0, 10.0), (-.25, 0, 1), 3.4, 1.15, 'glow', neck=.42, foot=.45, cut=False); gem(m, (2.4, .7, 8.6), (.5, .2, 1), 1.5, .45, 'pink', sides=5, neck=.4, foot=.4); gem(m, (4.6, -.8, 13.6), (.3, -.2, 1), 1.7, .5, 'teal', sides=5, neck=.4, foot=.4)
     boulder(m, (-5.8, 0, 0), (4.2, 4.6, 2.4), 7, 16); boulder(m, (6.8, 0, 0), (3.6, 4.0, 2.0), 8, 14); gem(m, (-4.6, -3.0, .4), (.3, -.35, 1), 4.6, 1.1, 'teal', spin=1); gem(m, (5.6, 2.8, .4), (-.2, .4, 1), 3.8, 1.0, 'teal', spin=2)
     m.turn(0, at=(-.4, 0, 0), k=.93); ground(m)
 
-@K.prop
+@K.prop(nodes={'Spin': (0, 0, 8.8)})
 def crystal_c(m):
     boulder(m, (0, 0, 0), (5.4, 5.0, 2.6), 4, 22)
     def ring(n, a0, r, z, L, w, out, rise, cols, b=.6):
         for i in range(n):
             a = TAU * (i + a0) / n; R = A(math.cos(a), math.sin(a), 0); o = R * r + A(0, 0, z); m.lock([o, o + R * L * out * .75 + A(0, 0, L * rise * .3), o + R * L * out + A(0, 0, L * rise)], w, w * .42, tuple(A(0, 0, 1) - R * .4), cols, 'Body', 'petal', n=3, border=b, w0=.6, peak=.45, mirror=False)
     ring(7, 0, 1.6, 1.8, 6.4, 1.9, .95, .22, ['TealM', 'Teal'], .5); ring(7, .5, 1.5, 2.6, 6.2, 1.9, .78, .72, ['PinkM', 'Pink']); ring(6, .2, 1.1, 3.0, 6.2, 1.7, .45, .98, ['Pink', 'PinkL']); ring(4, 0, .5, 3.2, 4.6, 1.2, .2, 1.0, ['PinkL', 'White'])
-    gem(m, (0, 0, 8.8), (0, 0, 1), 2.8, 1.25, 'glowg', neck=.36, foot=.4, lean=0)
+    n0 = len(m.t); gem(m, (0, 0, 8.8), (0, 0, 1), 2.8, 1.25, 'glowg', neck=.36, foot=.4, lean=0)
     for i in range(4): a = 1.57 * i + .5; gem(m, (2.5 * math.cos(a), 2.5 * math.sin(a), 8.6 + .5 * math.sin(2 * a)), (-math.sin(a) * .7, math.cos(a) * .7, 1), 1.3, .4, ('teal', 'pink')[i % 2], sides=4, neck=.4, foot=.4)
+    m.on(n0, 'Spin')
     for x, y, h, r, s in ((-4.6, -2.6, 2.2, 1.5, 3), (3.4, 4.4, 1.8, 1.4, 6)): crag(m, (x, y, 0), h, r, s); gem(m, (x * .82, y * 1.35, 0), (x * .06, y * .08, 1), 3.4, .85, 'teal', sides=5, spin=s)
     ground(m)
 
-@K.prop
-def crystal_side(m):
-    X = (-4.5, -3.5, -1.2, 1.6, 4.5); Z0 = (0, 3.0, 4.9, 3.9, 0); Y = np.linspace(-10.3, 10.3, 11); w = TAU / 20.6     # уступ с дерниной мха: край зубчатый, свисает на породу
-    g = lambda i, y, q=0: A(X[i] + (.7 * math.sin(2 * w * y + i) if 0 < i < 4 else 0) - (.5 * q if i == 1 else 0), y, Z0[i] * (1 + .24 * math.sin(3 * w * y + 1.3 * i)) - (1.1 * q if i == 1 else 1.7 * q if i == 3 else 0))
-    for n, (a, b) in enumerate(zip(Y, Y[1:])):
-        for i in range(4): p, q, r, s = g(i, a, n % 2), g(i + 1, a, n % 2), g(i + 1, b, (n + 1) % 2), g(i, b, (n + 1) % 2); U = (.6 * (i - 1.5), 0, 1); c = (('Rock', 'RockL')[n % 2], 'MintD' if n % 3 == 1 else 'Mint', 'Mint', ('RockD', 'Rock')[n % 2])[i]; tri(m, c, (p, q, r), U, 'ridge'); tri(m, c, (p, r, s), U, 'ridge')
-    for y, s in ((-10.3, -1), (10.3, 1)): [tri(m, 'RockD', (g(0, y), g(i, y), g(i + 1, y)), (0, s, 0), 'cap') for i in (1, 2, 3)]
-    for i, (x, y, z, l, r, d, q) in enumerate(((-2.0, -5.4, 2.6, 4.9, 1.35, (-.35, -.2, 1), 'teal'), (-3.5, -3.2, 1.2, 4.0, 1.05, (-.8, .4, 1), 'pink'), (-3.6, -7.4, .9, 3.9, 1.0, (-.8, -.4, 1), 'teal'), (-1.8, 3.6, 2.4, 5.2, 1.45, (-.3, .14, 1), 'pink'), (-3.4, 6.0, 1.2, 4.4, 1.1, (-.75, .45, 1), 'teal'), (-3.6, 1.4, 1.0, 3.8, 1.0, (-.85, -.4, 1), 'pink'), (2.4, 6.6, 1.8, 4.2, 1.2, (.6, .1, 1), 'teal'), (2.6, -1.4, 1.8, 4.2, 1.2, (.65, -.2, 1), 'pink'))): gem(m, (x, y, z), d, l, r, q, sides=5, spin=i)
+def ledge(m, one, gems):
+    """Уступы породы ступенями к дороге, на каждой полка мха с рваным краем, из-под полок лезут друзы gems. one: горб посередине, иначе два горба по краям; торцы у обоих одинаковы."""
+    Y = np.linspace(-10.3, 10.3, 10); w = TAU / 20.6; Q = [(-4.5, 0, 0, 0), (-3.9, 2.0, .3, 0), (-4.2, 2.5, -.35, .28), (-2.7, 2.8, .25, .12), (-2.3, 4.5, .3, .22), (-2.6, 5.0, -.35, .3), (1.6, 5.2, .3, .2), (4.5, 0, 0, 0)]
+    m.net([[A(x + (j % 2 * 2 - 1) * dx * (0 < j < 9) + .35 * (1 if one else -1) * math.cos((1 + (i + 1 - one) % 2) * w * y) * (0 < i < 7), y, z * (1 + .1 * one * math.cos(w * y) - (.1 if one else .2) * math.cos(2 * w * y)) + (j % 2 * 2 - 1) * dz * (0 < j < 9)) for j, y in enumerate(Y)] for i, (x, z, dx, dz) in enumerate(Q)], lambda i, j, c, n: ('RockL', 'RockD', 'Mint', 'RockL', 'RockD', 'Mint', 'Rock')[i] if i in (1, 2, 4, 5) or j % 2 else 'Rock', 'ridge', ends='RockD')
+    for i, (x, y, z, l, r, d, q) in enumerate(gems): gem(m, (x, y, z), d, l, r, q, sides=5, spin=i)
     ground(m)
 
 @K.prop
+def crystal_side(m): ledge(m, 1, ((-2.4, -5.0, 2.6, 5.4, 1.45, (-.42, -.15, 1), 'teal'), (-3.5, -3.1, 1.4, 4.0, 1.05, (-.8, .45, 1), 'pink'), (-3.6, -7.3, 1.2, 3.8, 1.0, (-.8, -.4, 1), 'teal'), (-2.2, 4.0, 2.6, 5.6, 1.5, (-.38, .1, 1), 'pink'), (-3.4, 6.2, 1.4, 4.2, 1.1, (-.75, .45, 1), 'teal'), (2.0, .2, 2.8, 5.0, 1.35, (.4, -.1, 1), 'teal')))
+
+@K.prop
+def crystal_side2(m): ledge(m, 0, ((-2.3, -.4, 2.2, 6.6, 1.7, (-.3, .12, 1), 'pink'), (-3.4, 1.7, 1.3, 4.4, 1.15, (-.7, .5, 1), 'pink'), (-3.5, -2.4, 1.3, 3.8, 1.05, (-.7, -.5, 1), 'teal'), (1.8, -6.0, 3.2, 4.6, 1.3, (.35, -.1, 1), 'pink'), (-3.4, 7.6, 1.6, 3.4, .95, (-.8, .1, 1), 'teal')))
+
+@K.prop
 def crystal_bit1(m):
-    m.stone((0, 0, 0), (1.9, 1.7, .8), rocky, 4, 12, flat=-.05, top='Mint', topn=.45)
-    for d, l, w, q in (((.12, 0, 1), 3.0, .68, 'teal'), ((.95, .3, 1), 2.4, .52, 'pink'), ((-.85, -.45, 1), 2.2, .52, 'teal'), ((-.3, .95, 1), 1.9, .45, 'pink')): gem(m, (d[0] * .4, d[1] * .4, .1), d, l, w, q, sides=5, spin=l)
-    m.turn(0, k=0.96); ground(m)
+    m.puff((0, 0, -.25), (1.9, 1.7, .95), ['MintD', 'Mint'], 9, border=(1,), low=.2, n=2, wob=.08)
+    for d, l, w, q in (((.12, 0, 1), 3.1, .74, 'teal'), ((.8, -.4, 1), 2.3, .55, 'pink'), ((-.85, -.45, 1), 2.1, .55, 'teal'), ((-.3, .95, 1), 2.0, .5, 'pink')): gem(m, (d[0] * .4, d[1] * .4, .1), d, l, w, q, sides=5, spin=l)
+    ground(m)
 
 @K.prop
 def crystal_bit2(m):
-    m.stone((0, 0, 0), (1.9, 1.7, .75), 'MintD', 6, 12, flat=-.05, top='Mint', topn=.3); m.pipe([(0, 0, .2), (-.3, 0, 1.3), (.35, 0, 2.0)], lambda s: .2, ['TealD'], 'Body', 'hard', n=2, sides=4, tip=False)
-    for i in range(3): a = 2.09 * i + .3; o = A(.35, 0, 1.75); R = A(math.cos(a), math.sin(a), 0); m.lock([o, o + R * .9 + A(0, 0, .5), o + R * .55 + A(0, 0, 1.6)], .6, .28, tuple(R), ['Pink', 'PinkL'], 'Body', 'petal', n=2, border=.5, w0=.6, mirror=False)
-    gem(m, (.35, 0, 2.0), (0, 0, 1), .9, .3, 'glowg', sides=4, neck=.4)
-    for a, l in ((200, 2.0), (320, 1.8), (80, 1.7)): a = math.radians(a); R = A(math.cos(a), math.sin(a), 0); m.lock([(0, 0, .3), tuple(R * l * .5 + A(0, 0, 1.3)), tuple(R * l + A(0, 0, .7))], .5, .2, (0, 0, 1), ['TealM'], 'Body', 'leaf', n=2, mirror=False)
-    m.turn(0, k=0.89); ground(m)
+    # хрустальный тюльпан: чаша с зубчатым краем, внутри светится самоцвет
+    m.puff((0, 0, -.25), (1.6, 1.5, .8), ['Mint'], 7, low=.2, n=2)
+    for a, l, w in ((205, 2.1, .66), (335, 1.9, .6)): m.leaf((0, 0, .3), a, l, w, .85, ('Teal', 'TealM', 'TealD'), .85)
+    n0 = len(m.t); m.turned([(.17, -1.5), (.14, 0)], ['TealD'], 4); m.turned([(.12, 0), (.62, .3), (.72, .8, .04, .06), (.62, 1.35, .22, .28), (.3, .5)], ('PinkM', 'Pink', 'PinkL', 'PinkM'), 8); gem(m, (0, 0, .5), (0, 0, 1), 1.2, .34, 'glowg', sides=4, neck=.5); m.turn(n0, (6, 10, 0), (.1, 0, 1.6)); ground(m)
 
 @K.prop
 def crystal_o1(m):

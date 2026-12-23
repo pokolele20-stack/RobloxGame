@@ -25,7 +25,7 @@ local function till(sec, f) local t = os.clock() while os.clock() - t < sec do i
 local function start(o)
 	RunView.stop() table.clear(sent) table.clear(said) table.clear(press) results = 0
 	State.set(state({ speed = 4000, runs = 9, freeRevive = o.free or false, calls = o.calls or 0 }))
-	RunView.begin(false, 5, State.data.stats)
+	RunView.begin(false, 5, State.data.stats) -- без последнего открытого мира ворота открыты все
 	task.wait(2.6)
 	s.d = o.d or 500
 end

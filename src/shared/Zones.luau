@@ -5,6 +5,7 @@
 export type Zone = {
 	id: string,
 	start: number,
+	need: number, -- с какой накопленной «Скоростью» мир открывается
 	coin: number, -- монет за каждые 25 studs пути и за одну монетку
 	ground: Color3,
 	side: Color3,
@@ -20,21 +21,21 @@ export type Zone = {
 local c = Color3.fromHex
 
 local Zones: { Zone } = {
-	{ id = "snow", start = 0, coin = 1, ground = c("D3E3F1"), side = c("A9D0EE"), edge = c("5FB8FF"), sky = c("8FD3FF"), fog = c("CFEBFF"), clock = 13,
+	{ id = "snow", start = 0, need = 0, coin = 1, ground = c("D3E3F1"), side = c("A9D0EE"), edge = c("5FB8FF"), sky = c("8FD3FF"), fog = c("CFEBFF"), clock = 13,
 		special = "drop", guard = "yeti_king", guardSize = 30 },
-	{ id = "pine", start = 3000, coin = 5, ground = c("9BE36A"), side = c("4FB84A"), edge = c("2E8B3D"), sky = c("7CC8FF"), fog = c("BDEBC8"), clock = 14,
+	{ id = "pine", start = 5000, need = 10000, coin = 5, ground = c("9BE36A"), side = c("4FB84A"), edge = c("2E8B3D"), sky = c("7CC8FF"), fog = c("BDEBC8"), clock = 14,
 		special = "swing", guard = "storm_wolf", guardSize = 26 },
-	{ id = "crystal", start = 6500, coin = 25, ground = c("CDB8FF"), side = c("8F6BFF"), edge = c("5A36D6"), sky = c("A78BFF"), fog = c("D8C6FF"), clock = 17.3,
+	{ id = "crystal", start = 11500, need = 600000, coin = 25, ground = c("CDB8FF"), side = c("8F6BFF"), edge = c("5A36D6"), sky = c("A78BFF"), fog = c("D8C6FF"), clock = 17.3,
 		special = "pulse", guard = "crystal_dimetrodon", guardSize = 30 },
-	{ id = "desert", start = 10500, coin = 130, ground = c("FFD98A"), side = c("F2B04E"), edge = c("D9822B"), sky = c("FFC98A"), fog = c("FFE6BF"), clock = 15,
+	{ id = "desert", start = 19500, need = 1.5e7, coin = 130, ground = c("FFD98A"), side = c("F2B04E"), edge = c("D9822B"), sky = c("FFC98A"), fog = c("FFE6BF"), clock = 15,
 		special = "mud", guard = "dune_ammit", guardSize = 30 },
-	{ id = "candy", start = 15000, coin = 700, ground = c("FFC4E6"), side = c("FF8AC9"), edge = c("E0489D"), sky = c("FFB3E1"), fog = c("FFE0F3"), clock = 12,
+	{ id = "candy", start = 29000, need = 3e8, coin = 700, ground = c("FFC4E6"), side = c("FF8AC9"), edge = c("E0489D"), sky = c("FFB3E1"), fog = c("FFE0F3"), clock = 12,
 		special = "bounce", guard = "candy_kraken", guardSize = 34 },
-	{ id = "lava", start = 20000, coin = 3800, ground = c("6B4A4A"), side = c("3A2529"), edge = c("FF5A1F"), sky = c("FF8A5C"), fog = c("8A3B2C"), clock = 18.1,
+	{ id = "lava", start = 40000, need = 5e9, coin = 3800, ground = c("6B4A4A"), side = c("3A2529"), edge = c("FF5A1F"), sky = c("FF8A5C"), fog = c("8A3B2C"), clock = 18.1,
 		special = "pulse", guard = "inferno_dragon", guardSize = 36 },
-	{ id = "shroom", start = 25500, coin = 21000, ground = c("4E8C86"), side = c("27545C"), edge = c("36F2C0"), sky = c("2B3A7A"), fog = c("31507A"), clock = 20,
+	{ id = "shroom", start = 52000, need = 6e10, coin = 21000, ground = c("4E8C86"), side = c("27545C"), edge = c("36F2C0"), sky = c("2B3A7A"), fog = c("31507A"), clock = 20,
 		special = "bounce", guard = "toxic_hydra", guardSize = 34 },
-	{ id = "space", start = 31500, coin = 120000, ground = c("4B4F9E"), side = c("2A2C66"), edge = c("FF6BF2"), sky = c("1A1640"), fog = c("2B2260"), clock = 0,
+	{ id = "space", start = 65500, need = 8e11, coin = 120000, ground = c("4B4F9E"), side = c("2A2C66"), edge = c("FF6BF2"), sky = c("1A1640"), fog = c("2B2260"), clock = 0,
 		special = "drop", guard = "void_tarasque", guardSize = 36 },
 }
 
@@ -45,6 +46,17 @@ function M.indexAt(d: number): number
 	local best = 1
 	for i, z in Zones do
 		if d >= z.start then
+			best = i
+		end
+	end
+	return best
+end
+
+-- До какого мира хватает «Скорости»: из него уже можно начинать заезд.
+function M.ready(speed: number): number
+	local best = 1
+	for i, z in Zones do
+		if speed >= z.need then
 			best = i
 		end
 	end

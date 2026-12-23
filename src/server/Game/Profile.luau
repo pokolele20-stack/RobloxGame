@@ -11,6 +11,7 @@ local Balance = require(Shared.Balance)
 local Products = require(Shared.Products)
 local PetData = require(Shared.PetData)
 local Weather = require(Shared.Weather)
+local Zones = require(Shared.Zones)
 local LF = ServerScriptService:WaitForChild("LihFolk")
 local PlayerData = require(LF.PlayerData)
 local Inventory = require(LF.Inventory)
@@ -20,9 +21,10 @@ local Policy = require(LF.Policy)
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
 local Push = require(script.Parent.Push)
 
-export type PetRow = { s: string, m: string, x: number, t: number?, b: number? } -- вид, окрас, опыт, окно последней тренировки, рекорд тяги
+export type PetRow = { s: string, m: string, x: number, t: number?, b: number?, g: string? } -- вид, окрас, опыт, окно последней тренировки, рекорд тяги, ступень
 export type Data = {
 	Speed: number, Best: number, Tread: number, Up: { [string]: number }, Rebirths: number,
+	World: number, -- последний открытый мир. Перерождение его не закрывает
 	Pets: { [string]: PetRow }, Team: { string }, Index: { [string]: boolean },
 	Nests: { { egg: string, at: number } }, Boosts: { [string]: number }, LastSeen: number,
 	Quests: { Day: number, List: { { id: string, goal: number, have: number, claimed: boolean } } },
@@ -45,12 +47,14 @@ local FRIENDS = 3 -- больше друзей монет не прибавля�
 local pals: { [Player]: { [Player]: boolean } } = {} -- кто из присутствующих с кем дружит
 
 -- Настройки и отметки «это обучение уже было».
-local SETTINGS = { "music", "sound", "ru", "l_steer", "l_jump", "l_mush", "l_roller", "l_swing", "l_pulse", "l_drop", "l_mud", "l_bounce", "l_ramp", "l_egg", "l_power", "l_wild", "l_drill" }
+local SETTINGS = { "music", "sound", "ru", "l_steer", "l_jump", "l_mush", "l_roller", "l_swing", "l_pulse", "l_drop", "l_mud", "l_bounce", "l_ramp", "l_egg", "l_power", "l_wild", "l_drill",
+	"g_done", "g_team", "g_sled", "g_trail", "g_fuse", "g_rebirth", "g_world", "g_trade",
+	"f_menu", "f_step", "f_who", "f_tip" } -- f_: панель лагеря свёрнута
 
 function P.default(): Data
 	-- Первый зверь выдаётся в P.starter: всё, что лежит здесь, дописывается в каждое сохранение при каждом входе.
 	return {
-		Speed = 0, Best = 0, Tread = 1, Up = {}, Rebirths = 0,
+		Speed = 0, Best = 0, Tread = 1, Up = {}, Rebirths = 0, World = 1,
 		Pets = {}, Team = {}, Index = {},
 		Sleds = { sled_start = true }, Sled = "sled_start", Pity = { 0, 0, 0 }, Journey = { Step = 1, Have = 0 }, Album = 0,
 		Wild = { Window = 0, Got = {} }, Trade = { Window = 0, Sold = {} },
@@ -74,6 +78,12 @@ function P.window(): number
 end
 function P.weather(): Weather.Weather
 	return Weather.of(P.window())
+end
+
+-- До какого мира открыты ворота: хватило «Скорости» или когда-то уже доезжал.
+function P.world(data: Data): number
+	data.World = math.max(data.World, Zones.ready(data.Speed), Zones.indexAt(data.Best))
+	return data.World
 end
 
 -- Множители ------------------------------------------------------------------
@@ -186,6 +196,7 @@ function P.runStats(player: Player, data: Data): Balance.RunStats
 	if Shop.OwnsPass(player, "Magnet") then
 		stats.magnet += 14
 	end
+	Balance.perks(stats, P.team(player, data) :: { any })
 	return stats
 end
 
@@ -196,10 +207,10 @@ function P.sled(player: Player, data: Data): string
 end
 
 -- Питомцы ---------------------------------------------------------------------
-function P.addPet(data: Data, species: string, mutation: string, x: number?): (string, boolean)
+function P.addPet(data: Data, species: string, mutation: string, x: number?, tier: string?): (string, boolean)
 	local uid = HttpService:GenerateGUID(false)
 	local xp: number = if x then x else 0
-	data.Pets[uid] = { s = species, m = mutation, x = xp } :: PetRow
+	data.Pets[uid] = { s = species, m = mutation, x = xp, g = tier } :: PetRow
 	local key = `{species}:{mutation}`
 	local isNew = data.Index[key] == nil
 	data.Index[key] = true
@@ -223,8 +234,8 @@ function P.equipBest(player: Player, data: Data)
 	table.sort(uids, function(a, b)
 		local pa, pb = data.Pets[a], data.Pets[b]
 		-- Неразлучные звери считаются сильнейшими.
-		local x = PetData.power(pa.s, pa.m, pa.x) * (if PetData.pets[pa.s].bond then 1e9 else 1)
-		local y = PetData.power(pb.s, pb.m, pb.x) * (if PetData.pets[pb.s].bond then 1e9 else 1)
+		local x = PetData.power(pa.s, pa.m, pa.x, pa.g) * (if PetData.pets[pa.s].bond then 1e9 else 1)
+		local y = PetData.power(pb.s, pb.m, pb.x, pb.g) * (if PetData.pets[pb.s].bond then 1e9 else 1)
 		return if x == y then a < b else x > y
 	end)
 	data.Team = table.move(uids, 1, math.min(#uids, P.teamSlots(player, data)), 1, {})
@@ -244,7 +255,7 @@ end
 function P.publish(player: Player, data: Data)
 	local team = {}
 	for _, pet in P.team(player, data) do
-		table.insert(team, `{pet.s}:{pet.m}:{PetData.level(pet.x)}`)
+		table.insert(team, `{pet.s}:{pet.m}:{PetData.level(pet.x)}` .. (if pet.g then ":" .. pet.g else ""))
 	end
 	local nests = {}
 	for _, nest in data.Nests do
@@ -264,7 +275,7 @@ end
 function P.view(player: Player, data: Data): any
 	local profile = PlayerData.Get(player)
 	return {
-		speed = data.Speed, rate = P.rate(player, data), best = data.Best, tread = data.Tread, up = data.Up,
+		speed = data.Speed, rate = P.rate(player, data), best = data.Best, world = P.world(data), tread = data.Tread, up = data.Up,
 		rebirths = data.Rebirths, pets = data.Pets, team = P.teamUids(player, data), slots = P.teamSlots(player, data),
 		index = data.Index, nests = data.Nests, nestSlots = P.nestSlots(player), boosts = data.Boosts,
 		quests = data.Quests.List, intro = data.Intro, runs = data.Runs, hatched = data.Hatched,

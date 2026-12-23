@@ -5,6 +5,7 @@ local PetData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("P
 local Balance = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Balance"))
 local Zones = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Zones"))
 local Rig = require(script.Parent.Rig)
+local Harness: { [string]: { any } } = require(script.Parent.Harness)
 local Make = require(script.Parent.Make)
 local Leap = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Leap"))
 local Sim = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Sim"))
@@ -21,7 +22,7 @@ local SLED = 0.8 -- сани меньше зверей: главные в кад
 local SOLO = 12 -- шире этого зверь занимает весь ряд
 local TALL = 11 -- выше этого рост в заезде прибавляется втрое медленнее: взрослый великан в полный рост один закрывал полдороги
 
-type Puller = { rig: Rig.Rig, ahead: number, lane: number, x: number, rope: Part, row: number, hop: Leap.Hop }
+type Puller = { rig: Rig.Rig, ahead: number, lane: number, x: number, rope: Part, row: number, hop: Leap.Hop, hook: CFrame? }
 export type Party = {
 	sled: Rig.Rig, pets: { Puller }, seat: Vector3, frame: CFrame, tilt: number,
 	pitch: number, cower: number, -- пойманы: насколько задран нос саней, насколько звери обернулись и присели
@@ -32,13 +33,13 @@ export type Party = {
 	destroy: (Party) -> (),
 }
 
-export type Member = { s: string, m: string, level: number }
--- "вид:мутация:уровень,..." -> список.
+export type Member = { s: string, m: string, level: number, g: string? }
+-- "вид:мутация:уровень:ступень,..." -> список, ступень есть не у всех.
 function Party.parse(text: string?): { Member }
 	local out = {}
-	for species: any, mutation: any, level: any in string.gmatch(text or "", "([%w_]+):(%w+):(%d+)") do
+	for species: any, mutation: any, level: any, tier: any in string.gmatch(text or "", "([%w_]+):(%w+):(%d+):?(%a*)") do
 		if PetData.pets[species] then
-			table.insert(out, { s = species, m = mutation, level = tonumber(level) :: number })
+			table.insert(out, { s = species, m = mutation, level = tonumber(level) :: number, g = if PetData.TIER[tier] then tier else nil })
 		end
 	end
 	return out
@@ -50,10 +51,13 @@ function Party.reach(pet: Member, base: number, share: number): number
 end
 
 local GLOW = { "C9D3E6", "7FC9FF", "D08CFF", "FFD93D", "FF6BC1" }
-function Party.petRig(species: string, mutation: string, reach: number, wide: number?): Rig.Rig
+function Party.petRig(species: string, mutation: string, reach: number, wide: number?, tier: string?): Rig.Rig
 	local rig = Rig.new(species, Rig.heightFor(species, reach, wide), nil, mutation, species)
 	local pet = PetData.pets[species]
 	Fx.aura(rig, pet.rarity, mutation, GLOW[pet.rarity])
+	if tier then
+		Fx.tier(rig, tier)
+	end
 	return rig
 end
 
@@ -63,8 +67,28 @@ function Party.ends(rig: Rig.Rig, species: string): (number, number)
 	return run[4] * rig.size.Y, run[5] * rig.size.Y
 end
 
+-- Верёвка между двумя точками.
+local function tie(rope: Part, a: Vector3, b: Vector3, thick: number)
+	local gap = b - a
+	rope.Size = Vector3.new(thick, thick, math.max(gap.Magnitude, 0.05))
+	rope.CFrame = CFrame.lookAt(a + gap / 2, b)
+end
+
+-- Середина груди внутри зверя. Без замера берётся середина тела.
+local function chest(rig: Rig.Rig): CFrame
+	local ring = Harness[rig.id]
+	if not ring then
+		return CFrame.new(rig:node("Body").Position)
+	end
+	local mid = Vector3.zero
+	for i = 2, #ring do
+		mid += Vector3.new(ring[i][1], ring[i][2], ring[i][3])
+	end
+	return rig:node(ring[1]) * CFrame.new(mid / (#ring - 1) * rig.scale)
+end
+
 function Party.new(team: { Member }, sled: string): Party
-	local self: any = setmetatable({ pets = {}, pitch = 0, cower = 0, tilt = 0, frame = CFrame.identity, sway = 0, swayV = 0, clock = 0, past = {} }, Party)
+	local self: any = setmetatable({ pets = {}, lines = {}, pitch = 0, cower = 0, tilt = 0, frame = CFrame.identity, sway = 0, swayV = 0, clock = 0, past = {} }, Party)
 	self.sled = Rig.new(sled, Rig.tall(sled) * SLED)
 	self.seat = ((self.sled.model:GetAttribute("seat") :: Vector3?) or Vector3.new(0, 2.4, 0.6)) * SLED
 
@@ -78,7 +102,7 @@ function Party.new(team: { Member }, sled: string): Party
 	for i = 1, math.min(#team, MAX_SHOWN) do
 		local pet = team[i]
 		local reach = Party.reach(pet, 7.2, 0.7)
-		local rig = Party.petRig(pet.s, pet.m, math.min(reach, TALL + (reach - TALL) * 0.3), 32)
+		local rig = Party.petRig(pet.s, pet.m, math.min(reach, TALL + (reach - TALL) * 0.3), 32, pet.g)
 		species[rig] = pet.s
 		if rig.full and rig.full.X > SOLO then
 			table.insert(rows, { rig })
@@ -104,6 +128,8 @@ function Party.new(team: { Member }, sled: string): Party
 			rope.CastShadow = false
 			table.insert(self.pets, { rig = rig, ahead = 0, lane = lane, x = 0, side = 0, lean = 0, fore = 0, rope = rope, row = index, hop = Leap.new(), body = Leap.body(rig) })
 		end
+		self.lines[index] = Make.part(Vector3.new(0.36, 0.36, 1), CFrame.identity, Color3.fromHex("D93A4C"), Rig.root)
+		self.lines[index].CastShadow = false
 		for k = #self.pets - #row + 1, #self.pets do
 			self.pets[k].ahead = ahead + back
 			self.pets[k].rig.anim.near = -math.sign(self.pets[k].lane)
@@ -237,14 +263,8 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	end
 	table.insert(self.past, 1, { dt = dt, y = if flight then 0 else y, tau = tau })
 	self.past[40] = nil
-	-- Верёвка идёт от саней к первому ряду, от него к следующему.
-	local hitch = (self.frame * CFrame.new(0, 1.6, -self.sled.size.Z / 2)).Position
-	local row, sum, count = 1, Vector3.zero, 0
 	local spots = if s then self:lanes(s, d, vx * 0.05) else nil
 	for i, p in self.pets do
-		if p.row ~= row then
-			row, hitch, sum, count = p.row, sum / count, Vector3.zero, 0
-		end
 		-- Передние поворачивают первыми, задние тянутся следом.
 		local lead = math.clamp(p.ahead / 30, 0.3, 1.2)
 		p.x += (x + vx * 0.09 * lead - p.x) * (1 - math.exp(-dt * (15 - 2 * lead)))
@@ -305,12 +325,29 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 			Animator.step(p.rig, bones or dt, petAt, mood, v)
 			p.pose = petAt:ToObjectSpace(p.rig.root)
 		end
-		local neck = (petAt * CFrame.new(0, p.rig.height * 0.33, p.rig.size.Z * 0.2)).Position
-		sum += neck
-		count += 1
-		local gap = neck - hitch
-		p.rope.Size = Vector3.new(0.28, 0.28, gap.Magnitude)
-		p.rope.CFrame = CFrame.lookAt(hitch + gap / 2, neck)
+		-- Привязан за грудь: кость и середина обхвата измерены для каждого зверя.
+		if bones ~= 0 or not p.hook then
+			p.hook = petAt:ToObjectSpace(chest(p.rig))
+		end
+		p.neck = (petAt * p.hook).Position
+	end
+	-- Общая верёвка идёт от саней посередине через все ряды. От неё к каждому из пары своя, впереди идущий один привязан прямо к ней.
+	local from = (self.frame * CFrame.new(0, 1.6, -self.sled.size.Z / 2)).Position
+	local i = 1
+	for row, line in self.lines do
+		local a, b = self.pets[i], self.pets[i + 1]
+		local pair = b ~= nil and b.row == row
+		local knot = a.neck
+		if pair then
+			local mid = (a.neck + b.neck) / 2
+			knot = mid + (from - mid).Unit * math.min((from - mid).Magnitude * 0.6, (a.neck - b.neck).Magnitude * 0.55)
+			tie(a.rope, knot, a.neck, 0.26)
+			tie(b.rope, knot, b.neck, 0.26)
+		end
+		a.rope.Transparency = if pair then 0 else 1
+		tie(line, from, knot, 0.36)
+		from = knot
+		i += if pair then 2 else 1
 	end
 end
 
@@ -326,6 +363,9 @@ function Party.destroy(self: any)
 	for _, p in self.pets do
 		p.rig:destroy()
 		p.rope:Destroy()
+	end
+	for _, line in self.lines do
+		line:Destroy()
 	end
 	self.holder:Destroy()
 	self.dust:Destroy()

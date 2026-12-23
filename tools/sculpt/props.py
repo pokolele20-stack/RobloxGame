@@ -53,9 +53,59 @@ class Prop(Model):
         rnd = np.random.default_rng(seed); g = (1 + 5 ** .5) / 2; i = np.arange(n) + .5; ph = np.arccos(1 - 2 * i / n); th = 2 * math.pi * i / g
         P = np.stack([np.cos(th) * np.sin(ph), np.sin(th) * np.sin(ph), np.cos(ph)], 1) * rnd.uniform(.82, 1.12, (n, 1)) + rnd.normal(0, .05, (n, 3)); P[:, 2] = np.maximum(P[:, 2], flat); P = (P * A(*size)) @ rotm(*rot).T + A(*at)
         h = ConvexHull(P); col = color if top is None else (lambda c, m: top if m[2] > topn else (color(c, m) if callable(color) else color)); self.faces(P, [tuple(s) for s in h.simplices], col, bone, group, mirror)
+    def net(self, P, color, group='net', bone='Body', loop=False, ends=None):
+        """Сетка точек P[i][j]: вал, полотнище, скорлупа. Лицо смотрит вдоль (по i) x (по j). color: имя, список по i или функция(i, j, центр, нормаль) -> имя. loop: замкнуть по j. ends: цвет торцов вала, у которого первый и последний ряд лежат на полу."""
+        n = len(P[0]); n0 = len(P)
+        for i in range(n0 - 1):
+            for j in range(n if loop else n - 1):
+                k = (j + 1) % n; a, b, c, d = P[i][j], P[i + 1][j], P[i + 1][k], P[i][k]
+                for q in (((a, b, c), (a, c, d)) if np.linalg.norm(a - c) <= np.linalg.norm(b - d) else ((a, b, d), (b, c, d))):
+                    q = np.array(q); v = np.cross(q[1] - q[0], q[2] - q[0])
+                    if np.linalg.norm(v) > 1e-6: self.t.append([color(i, j, q.mean(0), unit(v)) if callable(color) else color[min(i, len(color) - 1)] if isinstance(color, (list, tuple)) else color, q, [{bone: 1.0}] * 3, group])
+        if ends: [self.net([[r[j] for r in P][::s], [A(0, P[0][j][1], 0)] * n0], ends, 'cap', bone) for j, s in ((0, 1), (-1, -1))]
+    def bank(self, B, prof, k, color, low=.62, wave=0.0, group='round', cap=None):
+        """Вал вдоль дороги подушками. B границы подушек по y, prof профиль [(x, z)...] от дороги наружу, k высота каждой подушки, low высота складки между ними. На обоих концах складка, профиль там один: стык соседних секций прячется в ней, торец закрыт цветом cap (color нижнего ряда)."""
+        Y, H = [], []
+        for a, b, h in zip(B, B[1:], k):
+            for u in ((0, .1, .34, .68, .92) if b - a > 5.5 else (0, .13, .5, .87)): Y.append(a + (b - a) * u); H.append(low if u == 0 else max(low * 1.05, h * math.sin(math.pi * u) ** .42))     # у складки всегда подъём: иначе торец соседней секции торчал над ней полоской
+        Y.append(B[-1]); H.append(low); n = len(prof) - 1; w = 2 * math.pi / (B[-1] - B[0])
+        P = [[A((x + wave * math.sin(w * (y - B[0]) + i)) * (.6 + .4 * h) if 0 < i < n else x, y, z * h) for y, h in zip(Y, H)] for i, (x, z) in enumerate(prof)]; self.net(P, color, group, ends=cap or (color[0] if isinstance(color, (list, tuple)) else color))
+    def puff(self, at, size, cols, sides=8, rot=(0, 0, 0), zig=0.0, border=(), low=-.35, n=3, group='round', bone='Body', wob=0.0, seed=1):
+        """Пухлый купол без дна: сугроб, куст, ягода, шляпка. size полуоси, low низ в долях высоты, n поясов; border: на каких поясах цвет меняется на следующий из cols (или cols функция, как в net), zig: зубцы на этой границе."""
+        R = rotm(*rot); rnd = np.random.default_rng(seed); e = np.linspace(math.asin(low), math.pi / 2, n + 1); w = 1 + wob * rnd.uniform(-1, 1, sides); G = []
+        for i, t in enumerate(e):
+            z = math.sin(t); G.append([R @ (A(math.cos(t) * math.cos(a) * w[j], math.cos(t) * math.sin(a) * w[j], z + (zig * (1 if j % 2 else -1) if i in border else 0)) * A(*size)) + A(*at) for j, a in enumerate(-2 * math.pi * (np.arange(sides) + (.5 if i % 2 and not zig else 0)) / sides)])
+        self.net(G, cols if callable(cols) else [cols[min(len(cols) - 1, sum(i >= b for b in border))] for i in range(n)], group, bone, loop=True)
+    def ball(self, at, size, color, rot=(0, 0, 0), bone='Body', group='round'):
+        """Ягода, ком, горошина: икосаэдр с мягкими нормалями, 20 треугольников и круглый вид. size радиус или полуоси, color имя или функция(центр, нормаль)."""
+        g = (1 + 5 ** .5) / 2; V = np.array([(a, b * g, 0) for a in (-1, 1) for b in (-1, 1)] + [(0, a, b * g) for a in (-1, 1) for b in (-1, 1)] + [(b * g, 0, a) for a in (-1, 1) for b in (-1, 1)]) / (1 + g * g) ** .5
+        self.faces(V * (A(*size) if hasattr(size, '__len__') else size) @ rotm(*rot).T + A(*at), [tuple(f) for f in ConvexHull(V).simplices], color, bone, group)
+    def leaf(self, at, yaw, l, w, h, cols, bend=.4, lobes=0, fold=.3, bone='Body', group='leaf', roll=0.0):
+        """Лист домиком: жилка выше краёв, снизу плоское дно, поэтому у него есть толщина. h подъём у корня, bend провис к концу (доли длины), lobes зубцов на краю, cols: светлая половина, тёмная, низ."""
+        a, r = math.radians(yaw), math.radians(roll); d, x = A(math.cos(a), math.sin(a), 0), A(-math.sin(a) * math.cos(r), math.cos(a) * math.cos(r), math.sin(r)); o = A(*at); n = max(3, 2 * lobes + 1); T = np.linspace(0, 1, n + 1); Z = A(0, 0, 1)
+        W = [w * math.sin(math.pi * min(1, t * .86 + .1)) ** .8 * ((1.12 if i % 2 else .74) if lobes else 1) * (0 if i == n else 1) for i, t in enumerate(T)]; c = lambda t: o + d * l * t + Z * l * (h * t - bend * t * t)
+        M = [c(t) for t in T]; E = {s: [c(t + (.05 if lobes and i % 2 else 0)) + x * s * W[i] - Z * fold * W[i] for i, t in enumerate(T)] for s in (1, -1)}
+        for s in (1, -1): self.net([E[s], M] if s > 0 else [M, E[s]], cols[0 if s > 0 else 1], group, bone)
+        self.net([E[-1], E[1]], cols[2], group + 'b', bone)
+    def turned(self, rows, cols, sides=8, group='round', bone='Body', spin=0.0):
+        """Тело вращения с зубцами снизу вверх. rows: (радиус, z[, dr[, dz]]), dr и dz сдвигают вершины через одну: рёбра, зубчатый край, лепестки. cols как в net."""
+        G = []
+        for r, z, *q in rows:
+            dr, dz = (*q, 0, 0)[:2]; G.append([A((r + dr * e) * math.cos(a), (r + dr * e) * math.sin(a), z + dz * e) for j in range(sides) for a, e in ((-2 * math.pi * (j + spin) / sides, 1 if j % 2 else -1),)])
+        self.net(G, cols, group, bone, loop=True)
+    def flame(self, at, h, r, color, sway=(0, 0), twist=.5, sides=6, n=5, bone='Body', wave=.16, seed=0, group='round'):
+        """Язык пламени: капля с тонким хвостом, тело изгибается волной и закручено. sway куда уходит кончик. color: имя или слои жара снизу вверх [(до какой доли высоты, имя)...], граница посреди пояса сетки (доли (i + .5) / n) ложится острыми зубцами."""
+        o = A(*at); G = []; heat = color; color = heat if isinstance(heat, str) else lambda i, j, c, v: next(q for t, q in heat if (c[2] - o[2]) / h < t)
+        for i in range(n + 1):
+            t = i / n; w = r * (.62 + 1.5 * t if t < .25 else (1 - (t - .25) / .75) ** 1.15); c = o + A(*sway, 0) * t ** 1.6 + A(math.sin(5 * t + seed), math.cos(4 * t + seed), 0) * wave * r * min(1, 3 * t) * (1 - .3 * t) + A(0, 0, h * t)
+            G.append([c + A(math.cos(a), math.sin(a), 0) * w * (1.12 if j % 2 else .84) for j in range(sides) for a in (-2 * math.pi * j / sides + twist * 2 * t + seed,)])
+        self.net(G, color, group, bone, loop=True)
     def blob(self, build, color, lo, hi, h=.12, tris=500, group='blob', bone='Body'):
         """Слитная мягкая форма из мышц lib.Body: build(Body). Симметрична по x. Рисунок по ней: decal, poly, under с group='blob'."""
         b = Body(); build(b); V, F = b.mesh(lo, hi, h, tris); self.body(V, F, [{bone: 1.0}] * len(V), color, group); return b
+    def on(self, n0, bone='Sway'):
+        """Всё, что добавлено после n0, вешает на подвижный узел: крона, плод, парящий осколок."""
+        for t in self.t[n0:]: t[2] = [{bone: 1.0}] * 3
     def turn(self, n0, rot=(0, 0, 0), at=(0, 0, 0), k=1.0, about=(0, 0, 0)):
         """Поворачивает и сдвигает всё, что добавлено после n0 = len(m.t)."""
         R = rotm(*rot); o = A(*about)

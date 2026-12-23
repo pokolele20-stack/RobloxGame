@@ -4,6 +4,7 @@ local ReplicatedFirst = game:GetService("ReplicatedFirst")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
+local LocalizationService = game:GetService("LocalizationService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -12,11 +13,15 @@ local Products = require(Shared:WaitForChild("Products"))
 local Weather = require(Shared:WaitForChild("Weather"))
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"))
 local Loading = require(ReplicatedFirst:WaitForChild("First"):WaitForChild("Loading"))
+local HatchWorld = require(script.Parent.HatchWorld)
 local Env = require(script.Parent.Env)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
 local Hud = require(script.Parent.Hud)
 local Windows = require(script.Parent.Windows)
+local AdminPanel = require(script.Parent.AdminPanel)
+local Guide = require(script.Parent.Guide)
+local Offer = require(script.Parent.Offer)
 local World = require(script.Parent.World)
 local Camp = require(script.Parent.CampView)
 local RunView = require(script.Parent.RunView)
@@ -28,12 +33,9 @@ local Sound = require(script.Parent.Sound)
 local L = require(script.Parent.L10n)
 
 local player = Env.player
--- Язык и настройки известны до постройки экрана.
+-- Язык и настройки известны до постройки экрана: другой язык включается при следующем входе.
 State.load()
-L.ru = State.data.settings.ru == true
-if L.ru then
-	Ui.russian()
-end
+Ui.auto = L.choose(State.data.settings.ru == true, LocalizationService.RobloxLocaleId)
 World.init()
 -- Фильм и первая погоня идут при ясном небе: ночь или метель снаружи меняли бы свет на стыке.
 if State.data.intro then
@@ -43,6 +45,8 @@ Controls.init()
 Camp.build()
 Hud.init()
 Windows.init()
+Guide.init()
+Offer.init()
 Hud.show(false)
 pcall(function()
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
@@ -51,6 +55,16 @@ pcall(function()
 end)
 
 local starting = false
+-- Игрок остаётся в лагере: трасса и упряжка фильма убраны, камера снова за ним.
+local function stay(crew: any)
+	if crew then
+		crew:destroy()
+	end
+	RunView.stop()
+	Camp.far(true)
+	local cam = Env.camera()
+	cam.CameraType, cam.FieldOfView = Enum.CameraType.Custom, 70
+end
 -- crew: упряжка из фильма, она же едет дальше.
 local function begin(r: any, crew: any)
 	if r.ok then
@@ -61,30 +75,24 @@ local function begin(r: any, crew: any)
 				Windows.close()
 				Hud.closeResult()
 				Camp.far(false)
-				RunView.begin(false, r.data.seed, r.data.stats, r.data.done)
+				RunView.begin(false, r.data.seed, r.data.stats, r.data.done, nil, r.data.home, r.data.open)
 			end)
 		else
 			Camp.far(false)
 			RunView.begin(true, r.data.seed, r.data.stats, nil, crew)
 		end
 	else
-		-- Сервер не ответил: игрок остаётся в лагере, камера снова за ним.
-		if crew then
-			crew:destroy()
-		end
-		RunView.stop()
-		Camp.far(true)
-		local cam = Env.camera()
-		cam.CameraType, cam.FieldOfView = Enum.CameraType.Custom, 70
+		stay(crew) -- сервер не ответил
 		Hud.toast(L.t("failed"))
 	end
 end
-local function startRun()
+-- world: из какого мира. Без него сервер берёт самый дальний, на который хватает «Скорости».
+local function startRun(world: number?)
 	if starting or Hud.training or RunView.active or Film.active or World.indoors then
 		return
 	end
 	starting = true
-	local r = Net.Request("Run.Start")
+	local r = Net.Request("Run.Start", world)
 	while World.indoors do
 		task.wait() -- яйцо открыли перед самым стартом: сначала досмотреть
 	end
@@ -92,6 +100,23 @@ local function startRun()
 	starting = false
 end
 Hud.run_ = startRun
+Hud.person = function(player: Player)
+	AdminPanel.open(player)
+end
+-- Админ пересматривает фильм первого входа: заезда после него нет.
+AdminPanel.film = function()
+	if starting or Hud.training or RunView.active or Film.active or World.indoors then
+		return
+	end
+	Windows.close()
+	Hud.show(false)
+	Film.play(function(): any
+		return {}
+	end, function(_, crew: any)
+		stay(crew)
+		Hud.show(true)
+	end)
+end
 Hud.train_ = function(uid: string)
 	if starting or Hud.training or RunView.active or Film.active or World.indoors then
 		return
@@ -101,30 +126,36 @@ Hud.train_ = function(uid: string)
 end
 
 -- Новости не ложатся поверх фильма, тренировки, приборов заезда и доски урока.
-local function news(text: string)
+-- raw: в строке имя игрока, Roblox её не переводит.
+local function news(text: string, raw: boolean?)
 	if not RunView.active and not Film.active and not Hud.training then
-		Hud.toast(text, true)
+		Hud.toast(text, true, nil, raw)
 	end
 end
 
 Net.On("Run.Revive", RunView.revive)
 Net.On("Announce", function(info: any)
 	if info.kind == "yeti" then
-		news(if info.name then L.t("event_by", info.name) else L.t("event_on"))
+		news(if info.name then L.t("event_by", info.name) else L.t("event_on"), info.name ~= nil)
 		if not Film.active then
 			Sound.play("roar")
 		end
 	elseif info.kind == "hatch" or info.kind == "tame" then
 		local pet = PetData.pets[info.s]
 		local name = (if info.m ~= "normal" then L.name(PetData.MUTATION[info.m]) .. " " else "") .. L.name(pet)
-		news(L.t("hatched_by", info.name, name))
+		if info.g then
+			local tier = PetData.TIER[info.g]
+			news(L.t("hatched_tier", info.name, name, L.name(tier), L.far(1 / tier.chance + 0.5)), true)
+		else
+			news(L.t("hatched_by", info.name, name), true)
+		end
 	elseif info.kind == "track" then
-		news(L.t("track_by", info.name))
+		news(L.t("track_by", info.name), true)
 	elseif info.kind == "pass" then
 		Hud.toast(L.t("pass_wait"))
 	end
 end)
--- «Путь каюра» и альбом: награда приходит сразу. late: деньги за спасение дошли после заезда, вместо него зелье.
+-- «Путь каюра» и альбом: награда приходит сразу.
 Net.On("Journey", function(info: any)
 	local title = if info.album then L.t("album_done", info.album) else L.t(if info.help then "late_help" else "step_done")
 	Hud.prize(title, info.item or "coins", if info.item then L.item(info.item) .. (if info.count > 1 then ` ×{info.count}` else "") else "+" .. L.num(info.coins))
@@ -152,6 +183,7 @@ end)
 
 local wasActive = false
 local slowTick = 0
+local calm = 0
 RunService.RenderStepped:Connect(function(dt: number)
 	dt = math.min(dt, 0.1)
 	World.update(dt)
@@ -177,7 +209,14 @@ RunService.RenderStepped:Connect(function(dt: number)
 		slowTick = 1
 		Hud.dot("gifts", Windows.giftReady())
 		Ui.fit()
+		-- Свободен в лагере третью секунду подряд: новое объяснение или предложение, но не то и другое разом.
+		calm = if Hud.free() and not Guide.active() and not Hud.training and not Film.active and not RunView.active and not World.indoors and not player:GetAttribute("Training") then calm + 1 else 0
+		if calm >= 3 and (Guide.tick() or Offer.tick()) then
+			calm = 0
+		end
 	end
+	Offer.update(dt)
+	Guide.update()
 end)
 
 State.changed:Connect(function(data: any)
@@ -220,7 +259,9 @@ else
 end
 if not Env.test then
 	Loading.close()
+	HatchWorld.warm()
 end
+AdminPanel.init()
 -- Погиб в лагере: рождается у своей площадки, а не посреди дороги. В фильме и в заезде его ставят на место они.
 player.CharacterAdded:Connect(function()
 	local root = body()

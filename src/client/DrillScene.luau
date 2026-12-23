@@ -412,7 +412,7 @@ local function flags(e: any)
 end
 
 local Drill = {}
-type Info = { s: string, m: string, x: number, best: number, chain: boolean? }
+type Info = { s: string, m: string, g: string?, x: number, best: number, chain: boolean? }
 
 function Drill.begin(info: Info): any
 	local pet = PetData.pets[info.s]
@@ -435,7 +435,7 @@ function Drill.begin(info: Info): any
 	end
 	kept.count += 1
 
-	local rig = Party.petRig(info.s, info.m, REACH[pet.rarity] * PetData.grown(level))
+	local rig = Party.petRig(info.s, info.m, REACH[pet.rarity] * PetData.grown(level), nil, info.g)
 	e.rig = rig
 	e:measure(1)
 	e.meter = 1.5 + 0.09 * rig.height -- сколько studs в одном метре: крупный шагает шире. На росте не меняется, иначе флаг уедет

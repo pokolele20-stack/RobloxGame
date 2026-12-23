@@ -9,6 +9,7 @@ local Zones = require(Shared:WaitForChild("Zones"))
 local Rig = require(script.Parent.Rig)
 local Animator = require(script.Parent.Animator)
 local TrackView = require(script.Parent.TrackView)
+local Alive = require(script.Parent.Alive)
 local Path = require(script.Parent.Path)
 local Leap = require(Shared:WaitForChild("Leap"))
 local Fx = require(script.Parent.Fx)
@@ -29,15 +30,18 @@ local Guard = {
 	up = 0, -- высота прыжка при выходе: камера поднимает взгляд следом
 	at = CFrame.identity, -- где стоит, пока держит сани: отсюда его сбивает Бо
 }
-local zone = 0
 local mood: Animator.Mood = "run"
 local roar = 0 -- сколько ещё рычать
 local enter = math.huge -- время с начала выхода
 local landed = false
 local cleared = 0 -- докуда дорога уже расчищена
+local quake = 0 -- через сколько от топота упадёт следующее дерево
 local hop = Leap.new()
 local fix = Vector3.zero -- сдвиг тела, при котором лапа лежит на санях
-local from = 0
+local from, fromX = 0, 0
+local vx = 0 -- скорость поперёк дороги: зверь такого роста разгоняется вбок и тормозит, а не прыгает к цели
+local sway, swayV = 0, 0 -- на какой он стороне сейчас: от -1 до 1, между ними переходит дугой
+local wish = 0 -- сколько секунд подряд сани держатся на его стороне
 
 -- Выход: откуда прыгает относительно места приземления. back назад, y вверх (минус: из-под земли), arc высота дуги.
 local ENTER: { [string]: { back: number, y: number, arc: number, lead: number? } } = {
@@ -83,22 +87,16 @@ local function clear(e: any, d: number, half: number, power: number)
 	end
 end
 
-local function color(): Color3
-	return Zones.list[math.max(1, zone)].edge
-end
-
 function Guard.clear()
 	if Guard.rig then
 		Guard.rig:destroy()
 		Guard.rig = nil
 	end
-	zone = 0
 end
 
 -- Новый хранитель начинает выход. big: рост во время события йети.
 function Guard.spawn(index: number, big: number, lead: number?)
 	Guard.clear()
-	zone = index
 	local z = Zones.list[index]
 	local rig = Rig.new(z.guard, Rig.heightFor(z.guard, z.guardSize * big), nil, if big > 1 then "gold" else "normal", z.guard)
 	rig.anim.onStep = function(at: Vector3, heavy: number)
@@ -118,6 +116,7 @@ function Guard.spawn(index: number, big: number, lead: number?)
 	Guard.ASIDE = math.max(30, Guard.half + 9)
 	enter, landed, roar = 0, false, 0
 	Guard.x, cleared = 0, 0
+	vx, sway, swayV, wish = 0, 0, 0, 0
 	fix = Vector3.zero
 	hop = Leap.new()
 	gate = if index == 1 then START else { d = z.start, top = GATE.top, half = GATE.half }
@@ -136,16 +135,14 @@ local function trample(s: Sim.State, a: number, b: number, forward: Vector3)
 	for index = math.max(0, math.floor(a / Track.CHUNK)), math.floor(math.max(0, b) / Track.CHUNK) do
 		for _, item in Sim.chunk(s, index) do
 			if item.d > a and item.d <= b and (item.kind == "block" or item.kind == "drop") and math.abs(item.x - Guard.x) < math.min(Guard.half, 20) then
-				local at = TrackView.take(item.id)
-				if at then
-					Fx.smash(at, Zones.list[item.zone].edge, forward * s.v * 0.6)
+				if TrackView.smash(item.id, forward * s.v * 0.6) then
 					Sound.play("smash", 0.7, 0.6)
 				end
 			end
 		end
 	end
-	for i, at in TrackView.sweep(a, b, Guard.x, Guard.half * 0.7) do
-		Fx.smash(at * CFrame.new(0, 4, 0), Zones.list[Zones.indexAt(b)].edge, forward * s.v * 0.5)
+	for i, at in TrackView.sweep(a, b, Guard.x, Guard.half * 0.7, forward * s.v) do
+		Fx.smash(at * CFrame.new(0, 4, 0), forward * s.v * 0.5)
 		if i == 1 then
 			Sound.play("smash", 0.4, 0.8)
 		end
@@ -153,7 +150,7 @@ local function trample(s: Sim.State, a: number, b: number, forward: Vector3)
 end
 
 local function impact(at: CFrame, power: number, dust: number?)
-	Fx.smash(at, color(), Vector3.zero)
+	Fx.smash(at, Vector3.zero)
 	Fx.burst(at, dust or 34, { color = Color3.new(1, 1, 1), size = 9, life = 0.9, speed = 46, smoke = true })
 	Fx.shake(power)
 end
@@ -181,12 +178,18 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	end
 	-- Отстаёт не быстрее, чем уезжают сани: назад по дороге он не скользит.
 	Guard.lead = if start then lead else math.min(Guard.lead + (lead - Guard.lead) * (1 - math.exp(-dt * 4)), Guard.lead + s.v * dt)
-	-- Сторону меняет только далеко за камерой, чтобы не пробежать перед ней.
-	if math.abs(s.x) > 6 and Guard.lead > 64 then
-		Guard.side = -math.sign(s.x)
+	-- Сторону меняет только далеко за камерой и когда сани прижали его надолго, а не от каждого поворота.
+	wish = if s.x * Guard.side > 8 and Guard.lead > 64 then wish + dt else 0
+	if wish > 1.2 then
+		Guard.side, wish = -Guard.side, 0
 	end
-	local aside = if enter < Guard.ENTER then 0 else Guard.side * (Guard.ASIDE + (if s.intro then 6 else 0)) * math.clamp((95 - Guard.lead) / 40, 0, 1)
-	Guard.x += (s.x + aside - Guard.x) * (1 - math.exp(-dt * (if math.abs(aside) > 1 then 5 else 3)))
+	local pull = 2.4 -- переход между сторонами занимает около двух секунд
+	swayV += ((if enter < Guard.ENTER then 0 else Guard.side) - sway) * pull * pull * dt - 2 * pull * swayV * dt
+	sway += swayV * dt
+	local aside = sway * (Guard.ASIDE + (if s.intro then 6 else 0)) * math.clamp((95 - Guard.lead) / 40, 0, 1)
+	pull = 2.8 + 1.8 * math.clamp((45 - Guard.lead) / 20, 0, 1) -- вплотную следит за санями внимательнее, издали не повторяет каждый поворот
+	vx += (s.x + aside - Guard.x) * pull * pull * dt - 2 * pull * vx * dt
+	Guard.x += vx * dt
 	local d = s.d - Guard.lead - 4
 	if hold then
 		-- Тормозит плавно и рычит вслед.
@@ -202,6 +205,17 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 		trample(s, cleared, d + 8, Path.frame(d).LookVector)
 	end
 	cleared = math.max(cleared, d + 8)
+	quake -= dt
+	if not start and quake < 0 and enter > Guard.ENTER and Guard.lead < 60 then
+		-- Падает секунду, поэтому начинает далеко впереди: ложится, когда сани рядом. И с другого края: свой он закрывает собой.
+		local at = TrackView.quake(s.d + 25 + s.v * 0.7, -Guard.side, Path.frame(s.d).LookVector)
+		if at then
+			quake = 1 + math.random() * 0.5
+			Fx.burst(at * CFrame.new(0, 2, 0), 10, { color = Color3.new(1, 1, 1), size = 5, life = 0.7, speed = 16, smoke = true })
+			Sound.play("smash", 0.5, 0.5)
+		end
+	end
+	Alive.push(d + 14, Guard.x, 58, 1.7) -- деревья отшатываются от него
 
 	-- Арки над дорогой он перепрыгивает.
 	if enter > Guard.ENTER * 0.6 and not hop.to then
@@ -272,7 +286,8 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	rig.anim.crouch = 0
 	rig.anim.side = Guard.side
 	Guard.d = d
-	Animator.step(rig, dt, Path.frame(d, Guard.x, up - 0.2), mood, speed)
+	-- Вбок идёт, повернувшись туда, а не скользит боком.
+	Animator.step(rig, dt, Path.frame(d, Guard.x, up - 0.2) * CFrame.Angles(0, -math.atan(math.clamp(vx / math.max(speed, 60), -0.4, 0.4)), 0), mood, speed)
 end
 
 -- Камера не подходит к телу хранителя: рядом с ним уходит вбок. d и x камеры относительно саней и трассы.
@@ -290,7 +305,7 @@ end
 -- Бросок начался: запоминает, откуда прыгать. side: какой лапой прижмёт сани, она со стороны камеры.
 function Guard.pounce(side: number)
 	Guard.side = side
-	from = Guard.lead + 4
+	from, fromX = Guard.lead + 4, Guard.x
 	fix = Vector3.zero
 	landed = false
 	roar = 0
@@ -306,7 +321,8 @@ function Guard.catch(dt: number, t: number, s: Sim.State, d: number, sled: CFram
 	local reach = rig.size.Z * 0.5 + 4
 	local ready, strike = 0.3, Guard.STRIKE
 	local u = math.clamp((t - ready) / (strike - ready), 0, 1)
-	Guard.x += (s.x - Guard.x) * (1 - math.exp(-dt * 9))
+	Guard.x = fromX + (s.x - fromX) * u * u * (3 - 2 * u) -- к саням его несёт прыжок, по земле вбок не едет
+	vx, sway, swayV = 0, 0, 0
 	local back = from + (reach - from) * u
 	local up = 0.34 * rig.height * 4 * u * (1 - u)
 	Guard.lead = back

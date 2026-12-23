@@ -307,7 +307,7 @@ local function begin(info: any, chain: boolean): any
 		teach = not State.data.settings.l_drill, first = not State.data.settings.l_drill,
 	}
 	(Env.gui :: any).Pops.Enabled = false -- чужие новости посреди тяги мешают
-	d.scene = DrillScene.begin({ s = info.s, m = info.m, x = info.x, best = info.best, chain = chain })
+	d.scene = DrillScene.begin({ s = info.s, m = info.m, g = info.g, x = info.x, best = info.best, chain = chain })
 	d.hud = DrillHud.begin(info)
 	d.hud.back.InputBegan:Connect(function(input: InputObject)
 		if input.UserInputState ~= Enum.UserInputState.Begin or input.UserInputType ~= Enum.UserInputType.Touch and input.UserInputType ~= Enum.UserInputType.MouseButton1 then
@@ -329,7 +329,7 @@ function Drill.touch(at: Vector2)
 	local meant = calm(d)
 	if b and not b.help then
 		catch(d, b)
-	elseif b and meant and b.age >= 1 then
+	elseif b and (meant or d.hud:aimed(b, at)) and b.age >= 0.6 then
 		buy(d, b)
 	else
 		press(d)

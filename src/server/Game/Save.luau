@@ -8,6 +8,7 @@ local Balance = require(Shared.Balance)
 local PetData = require(Shared.PetData)
 local Eggs = require(Shared.Eggs)
 local QuestPool = require(Shared.QuestPool)
+local Zones = require(Shared.Zones)
 local Config = require(ReplicatedStorage:WaitForChild("LihFolkConfig")) :: any
 local P = require(script.Parent.Profile)
 
@@ -56,6 +57,7 @@ function Save.check(all: { [string]: any }): { string }
 	number(data, "Best", 0, 200000, true)
 	number(data, "Rebirths", 0, 100, true)
 	number(data, "Tread", 1, 100, true)
+	number(data, "World", 1, #Zones.list, true)
 	number(data, "Album", 0, 100, true)
 	number(data, "Runs", 0, 1e9, true)
 	number(data, "Hatched", 0, 1e9, true)
@@ -117,7 +119,7 @@ function Save.check(all: { [string]: any }): { string }
 		unknown[name] = if next(aside) ~= nil then aside else nil
 	end
 	sift(data.Pets, "Pets", function(_, pet)
-		return type(pet) == "table" and PetData.pets[pet.s] ~= nil and PetData.MUTATION[pet.m] ~= nil
+		return type(pet) == "table" and PetData.pets[pet.s] ~= nil and PetData.MUTATION[pet.m] ~= nil and (pet.g == nil or PetData.TIER[pet.g] ~= nil)
 	end)
 	sift(data.Sleds, "Sleds", function(id)
 		return Balance.sleds[id] ~= nil

@@ -9,8 +9,10 @@ sleds = [p.stem for p in sorted((root / 'assets/rbxm').glob('sled_*.rbxm'))]
 eggs = [p.stem for p in sorted((root / 'assets/rbxm').glob('egg_*.rbxm'))]
 THINGS = {'nest': 0, 'coin': 20, 'treat': 14, 'tuft': 14, 'sign': 14, 'potion_speed': 14, 'potion_coins': 14, 'potion_luck': 14, 'chest': 30, 'podium': 14, 'flag_gold': 0, 'stall': 24, 'garage': 24, 'mill_1': 34, 'mill_2': 34, 'mill_3': 34, 'mill_4': 34, 'campfire': 0, 'lantern': 0, 'cabin': 24}
 GOODS = [g for g in 'SpeedX2 CoinsX2 PackLeader Vip Nests Magnet Drakkar Lucky StarterPack PhoenixPack TrackReroll Lasso TrainHour CoinsS CoinsM CoinsL Potions YetiEvent Revive SkipHatch Pull50 Pull100'.split()]
+# Миры: островок из дороги, большого предмета, предмета поменьше и камня. (роль, рост, x, z, поворот)
+WORLDS = {w: [('a', 15, -3.4, 3, 20), ('b', 10, 5, 2.5, -20), ('o1', 5.2, 3.4, -4.6, 10), ('bit1', 3.2, -4.6, -5, 0)] for w in 'snow pine crystal desert candy lava shroom space'.split()}
 LOOKS = ('normal', 'ice', 'gold', 'rainbow')
-names = [f'{p}.normal' for p in pets] + eggs + list(THINGS) + sleds + GOODS + ['yeti_king.normal'] * ('yeti_king' not in pets) + [f'{p}.{k}' for k in LOOKS[1:] for p in pets]
+names = [f'{p}.normal' for p in pets] + eggs + list(THINGS) + sleds + GOODS + ['yeti_king.normal'] * ('yeti_king' not in pets) + [f'{p}.{k}' for k in LOOKS[1:] for p in pets] + [f'w_{w}' for w in WORLDS] + ['s_shield', 's_nitro', 's_power', 'big_bo']
 
 
 def render(part, of):
@@ -20,12 +22,56 @@ def render(part, of):
     g = {'__name__': 'items', 'ST': ST}; exec(src, g)
     for n in names[part::of]:
         if (ST / f'{n}.png').exists(): continue
-        if '.' in n:
+        if n[:2] == 'w_':
+            g[n] = lambda: (island(g, n[2:]), '#fff')[1]
+        elif n[:2] == 's_':
+            g[n] = lambda: (skill(g, n[2:]), '#fff')[1]
+        elif n == 'big_bo':
+            g[n] = lambda: (g['bo'](-8, 16, 0, False), ('#fff', (.02, .74, .58)))[1]
+        elif '.' in n:
             i, look = n.split('.'); g[n] = lambda: (g['beast'](i, (0, 0, 0), 24, 8, g['IDLE'], 1.3, look=look), '#fff')[1]
         elif n not in GOODS:
             g[n] = lambda: (g['prop'](n, (0, 0, 0), -38 if n in sleds else THINGS.get(n, 14), 1, glow=1.4), '#fff')[1]
         try: g['make'](n, False)
         except Exception as e: print('НЕТ', n, repr(e)[:160], flush=True)
+        if n == 'big_bo': round_(ST / f'{n}.png')
+
+
+def round_(f):
+    """Портрет по грудь: ниже глаз всё срезано кругом, макушка выходит за него."""
+    from PIL import Image, ImageDraw, ImageChops
+    im = Image.open(f); w, h = im.size; m = Image.new('L', im.size); d = ImageDraw.Draw(m); d.rectangle((w * .14, 0, w * .86, h * .5), fill=255); d.ellipse((w * .14, h * .14, w * .86, h * .86), fill=255)
+    im.putalpha(ImageChops.multiply(im.split()[3], m)); im.save(f)
+
+
+def skill(g, n):
+    """Умения ступеней: щит, ускорение, сила. Объёмные плашки с фаской, повёрнуты как магнит."""
+    import numpy as np
+    A = g['rot'](0, 24, -8)
+    def plate(P, color, z=0., d=1., cut=.35, at=(0, 0)):
+        P = np.array(P, float); P = P + np.array(at); c = P.mean(0); n = len(P); E = np.roll(P, -1, 0) - P; N = np.stack([E[:, 1], -E[:, 0]], 1); N /= np.linalg.norm(N, axis=1, keepdims=True); M = N + np.roll(N, 1, 0); M /= (M * N).sum(1, keepdims=True)
+        I = P - M * cut; V = [A @ np.array((x, y, zz)) for Q, zz in ((P, z + d), (P, z + cut), (I, z)) for x, y in Q]
+        F = [(k * n + i, k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n, (k + 1) * n + i) for k in (0, 1) for i in range(n)]; g['solid'](V, F, color)
+        # Лицо треугольниками: фигуры невыпуклые.
+        import mathutils; T = mathutils.geometry.tessellate_polygon([[mathutils.Vector((x, y, 0)) for x, y in I]]); g['solid']([A @ np.array((x, y, z)) for x, y in I], [tuple(a) if np.linalg.det(np.array((I[a[1]] - I[a[0]], I[a[2]] - I[a[0]]))) < 0 else tuple(a)[::-1] for a in T], color)
+    if n == 'shield':
+        L = [(0, 5.2), (2.2, 4.3), (4.2, 4.1), (4.2, .6), (3.2, -2.2), (0, -5.2)]; H = L[::-1] + [(-x, y) for x, y in L[1:-1]]
+        plate(H, '#ffc23a', 0, 1.6, .4); plate([(x * .78, y * .78) for x, y in H], '#2f8bff', -.35, 1, .25)
+        plate([(-1.5, 3.0), (-3.0, 2.9), (-3.0, .5), (-2.2, -1.5), (0, -3.6), (0, 3.6)], '#8fd0ff', -.6, 1, .2)
+    elif n == 'nitro':
+        for i, c in enumerate(('#ff4b2b', '#ff9a1f', '#ffe04a')):
+            y = -4.4 + i * 3.1; k = 1 - .1 * i; plate([(x * k, v + y) for x, v in ((0, 1.2), (4.3, -2), (4.3, 1.2), (0, 4.6), (-4.3, 1.2), (-4.3, -2))], c, -.5 * i, 1.5, .35)
+    else:
+        plate([(1.6, 5.6), (-3.6, -.7), (-.4, -.7), (-1.9, -5.6), (3.7, 1.1), (.5, 1.1), (3.0, 5.6)], '#ffc81f', 0, 1.8, .4)
+
+
+def island(g, w):
+    zones = (root / 'src/shared/Zones.luau').read_text(); row = zones[zones.index(f'id = "{w}"'):][:400]; top, side = (re.search(k + r' = c\("(\w+)"\)', row)[1] for k in ('ground', 'edge'))
+    g['lathe']([(0, -5.2), (3.4, -4.6), (7.6, -2.4), (9.6, -.9), (9.9, 0)], '#' + side, n=40); g['lathe']([(9.9, 0), (9.7, .5), (0, .5)], '#' + top, n=40)
+    for role, tall, x, z, yaw in WORLDS[w]:
+        o = g['prop'](f'{w}_{role}', (0, 0, 0), yaw, 1, glow=1.4); g['bpy'].context.view_layer.update(); z0 = [(q.matrix_world @ v.co).z for q in o for v in q.data.vertices]; k = tall / (max(z0) - min(z0))
+        for q in o: g['bpy'].data.objects.remove(q)
+        g['prop'](f'{w}_{role}', (x, .4 - min(z0) * k, z), yaw, k, glow=1.4)
 
 
 CELL, EDGE = 341, 7
@@ -46,7 +92,25 @@ def pack():
         im = Image.new('RGBA', (1024, 1024), (255, 255, 255, 0))
         for k, n in enumerate(have[page:page + 9]): im.paste(sticker(ST / f'{n}.png'), (k % 3 * CELL, k // 3 * CELL)); at[n] = [page // 9 + 1, k % 3 * CELL, k // 3 * CELL]
         im.save(root / f'out/ui/atlas_{page // 9 + 1}.png')
-    (root / 'out/ui/atlas.json').write_text(json.dumps(at)); print(len(have), 'из', len(names), 'наклеек,', (len(have) + 8) // 9, 'листов')
+    (root / 'out/ui/atlas.json').write_text(json.dumps(at)); module(at); print(len(have), 'из', len(names), 'наклеек,', (len(have) + 8) // 9, 'листов')
+
+
+def module(at):
+    """src/client/Stickers.luau: на каком листе и где лежит наклейка. Номера листов из assets/stickers.json, их пишет upload."""
+    ids = json.loads((root / 'assets/stickers.json').read_text()) if (root / 'assets/stickers.json').exists() else {}; n = max(v[0] for v in at.values())
+    (root / 'src/client/Stickers.luau').write_text('--!strict\n-- Собирает tools/ui/stickers.py: листы наклеек и место каждой.\nlocal S = { CELL = %d }\nS.pages = { %s }\nS.at = {\n%s\n} :: { [string]: { number } }\nreturn S\n' % (CELL, ', '.join('"%s"' % ids.get(str(i + 1), 0) for i in range(n)), '\n'.join('\t["%s"] = { %d, %d, %d },' % (k, *v) for k, v in at.items())))
+
+
+def upload():
+    """Листы в Roblox: bash tools/roblox/common.sh должен найти ключ (RBX_KEY_FILE или прокси)."""
+    import subprocess, hashlib
+    f = root / 'assets/stickers.json'; ids = json.loads(f.read_text()) if f.exists() else {}
+    for p in sorted((root / 'out/ui').glob('atlas_*.png')):
+        n = p.stem.split('_')[1]; h = hashlib.md5(p.read_bytes()).hexdigest()
+        if ids.get(n + 'h') == h: continue
+        r = subprocess.run(['bash', str(root / 'tools/roblox/upload_asset.sh'), str(p), 'Image', 'image/png', f'stickers {n}'], capture_output=True, text=True).stdout.split('\n')[-2]; print(n, r, flush=True); ids[n], ids[n + 'h'] = r.split()[0], h; f.write_text(json.dumps(ids))
+        (root / 'out/preview/icons').mkdir(parents=True, exist_ok=True); (root / f'out/preview/icons/{ids[n]}.png').write_bytes(p.read_bytes())
+    module(json.loads((root / 'out/ui/atlas.json').read_text()))
 
 
 def sheet():

@@ -4,17 +4,20 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Sim = require(Shared:WaitForChild("Sim"))
+local Zones = require(Shared:WaitForChild("Zones"))
 local Tape = require(Shared:WaitForChild("Tape"))
 local Balance = require(Shared:WaitForChild("Balance"))
-local Zones = require(Shared:WaitForChild("Zones"))
 local Weather = require(Shared:WaitForChild("Weather"))
 local PetData = require(Shared:WaitForChild("PetData"))
+local Eggs = require(Shared:WaitForChild("Eggs"))
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"))
 local Env = require(script.Parent.Env)
 local Rig = require(script.Parent.Rig)
 local Animator = require(script.Parent.Animator)
 local TrackView = require(script.Parent.TrackView)
+local Alive = require(script.Parent.Alive)
 local Party = require(script.Parent.Party)
+local Hatch = require(script.Parent.Hatch)
 local Path = require(script.Parent.Path)
 local Leap = require(Shared:WaitForChild("Leap"))
 local Guard = require(script.Parent.Guard)
@@ -32,7 +35,7 @@ local Rescue = require(script.Parent.Rescue)
 
 local RunView = { active = false }
 
-type Phase = "off" | "start" | "ride" | "caught" | "saved" | "waiting" | "won"
+type Phase = "off" | "start" | "ride" | "caught" | "saved" | "waiting" | "won" | "gate"
 local phase: Phase = "off"
 local clock = 0
 local sim: Sim.State? = nil
@@ -41,7 +44,7 @@ local party: any = nil
 type Spot = { d: number, x: number, y: number }
 local camPos: Spot?, camLook: Spot? = nil, nil
 local fov = 72
-local tall = 0 -- на сколько поднята камера: за рослой упряжкой иначе не видно дорогу
+local tall, away = 0, 0 -- на сколько камера поднята и отодвинута: звери растут с уровнем, и дорогу за ними иначе не видно
 local tape = Tape.new()
 local saved = false -- спасён: следующий кадр ленты начинается со спасения
 local held = 0 -- 0..1: сани пойманы, скользят и разворачиваются
@@ -57,11 +60,12 @@ local glide: { t: number, from: CFrame, fov: number }? = nil
 local sign: number? = nil -- мир, чья табличка ждёт, пока камера уйдёт от Бо
 local gate: number? = nil -- мир, чей хранитель ещё не вышел: он прыгает через ворота, когда сани от них отъедут
 local swingSide = 1 -- с какой стороны от упряжки камера в сцене
+local brake = { d = 0, x = 0, long = 0, time = 1, power = 2 } -- закрытые ворота: откуда тормозим, сколько ехать, за сколько секунд и насколько резко
 local bigger = 1 -- рост хранителя: во время события йети больше
 local recordAt = 0
 local HERO_TEAM = "inferno_dragon:normal:16,astral_leviathan:normal:13,spirit_stag:normal:16,storm_wolf:normal:17"
 -- Дикий зверь впереди. out: секунды с тех пор, как пойман или ушёл.
-type Beastie = { rig: Rig.Rig, x: number, gap: number, far: number, ring: Frame, label: TextLabel, board: BillboardGui, out: number?, won: boolean, from: number?, hop: Leap.Hop, side: number }
+type Beastie = { rig: Rig.Rig, x: number, gap: number, far: number, ring: Frame, label: TextLabel, board: BillboardGui, pic: string, out: number?, won: boolean, from: number?, hop: Leap.Hop, side: number }
 local wild: Beastie? = nil
 local rider: Humanoid? = nil -- кто посажен в сани
 
@@ -119,8 +123,6 @@ local function meet(s: Sim.State)
 	dropWild()
 	local w = s.wild :: Sim.Chase
 	local pet = PetData.pets[w.pet]
-	local rarity = PetData.RARITY[pet.rarity]
-	local color = Color3.fromHex(rarity.color)
 	-- За длинной упряжкой зверь бежит дальше от камеры: и он, и доска над ним крупнее, чтобы на экране не мельчали. Расстояние до упряжки растёт вместе с ним.
 	local far = math.max(1, (party.length + 50) / 130)
 	local rig = Party.petRig(w.pet, "normal", (7 + pet.rarity * 1.7) * math.min(far, 1.35))
@@ -129,10 +131,10 @@ local function meet(s: Sim.State)
 	local board = Ui.new("BillboardGui", { Size = UDim2.fromScale(20 * far, 6 * far), StudsOffsetWorldSpace = Vector3.new(0, 5, 0), AlwaysOnTop = true, LightInfluence = 0 }, anchor)
 	local label = Ui.text(board, L.name(pet), UDim2.new(), UDim2.fromScale(1, 0.55), 30, { over = true })
 	label.TextScaled = true
-	local back, fill = Ui.bar(board, UDim2.fromScale(0.5, 0.64), UDim2.fromScale(0.7, 0.14), color, Vector2.new(0.5, 0))
-	back.BackgroundColor3 = Ui.INK
-	wild = { rig = rig, x = 0, gap = w.gap * far, far = far, ring = fill, label = label, board = board, out = nil, won = false, hop = Leap.new(), side = 0 }
-	Hud.pop(L.t("wild_near"))
+	local back, fill = Ui.bar(board, UDim2.fromScale(0.5, 0.64), UDim2.fromScale(0.7, 0.18), Ui.RANK[pet.rarity], Vector2.new(0.5, 0))
+	Ui.new("UIStroke", { Thickness = 3, Color = Ui.WHITE, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, back)
+	wild = { rig = rig, x = 0, gap = w.gap * far, far = far, ring = fill, label = label, board = board, pic = w.pet .. ".normal", out = nil, won = false, hop = Leap.new(), side = 0 }
+	Hud.pop(L.t("wild_near"), true)
 	Sound.play("wild")
 end
 
@@ -159,7 +161,7 @@ local function updateWild(dt: number, s: Sim.State)
 			local u = math.clamp((out - PUSH) / FLY, 0, 1)
 			v.from = v.from or v.gap
 			v.gap = v.from - (party.length + v.from) * u * u * (3 - 2 * u)
-			lift = 4 * u * (1 - u) * (14 + tall * 1.3)
+			lift = 4 * u * (1 - u) * (14 + math.min(tall, 16) * 1.3)
 			tau = if out < PUSH then out / PUSH - 1 else u
 			if u > 0 then
 				v.x += (s.x - v.x) * (1 - math.exp(-dt * 5))
@@ -196,19 +198,24 @@ local function updateWild(dt: number, s: Sim.State)
 end
 
 -- crew: готовая упряжка из фильма. Её звери бегут дальше с того же шага, и на стыке не надо строить новых.
-function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, done: { number }?, crew: any)
-	TrackView.start(seed, intro)
-	sim = Sim.new(seed, stats, intro, done)
+function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, done: { number }?, crew: any, home: number?, open: number?)
+	-- home: из какого мира едем, open: последний открытый.
+	local start = home or 1
+	local s = Sim.new(seed, stats, intro, done, start, open)
+	sim = s
+	TrackView.start(seed, intro, s.from, s.stop, if s.stop then (open :: number) + 1 else nil)
 	-- Первый заезд везёт взятая взаймы легендарная упряжка: видно, к чему идти.
 	party = crew or Party.new(Party.parse(if intro then HERO_TEAM else Env.player:GetAttribute("Team") :: string?), if intro then "sled_husky" else (Env.player:GetAttribute("Sled") :: string?) or "sled_start");
 	(party :: any).loud = true
-	tall = 0
+	local top = 0
 	for _, p in party.pets do
-		tall = math.max(tall, math.clamp((p.rig.height - 9) * 2.2, 0, 16))
+		top = math.max(top, p.rig.height)
 	end
+	local big, long = math.clamp((top - 7) / 7, 0, 1), math.clamp(((party :: any).length - 40) / 110, 0, 1)
+	tall, away = 14 * big + 15 * long, 9 * big + 14 * long
 	local event = not intro and ((Workspace:GetAttribute("YetiEvent") :: number?) or 0) > Workspace:GetServerTimeNow()
 	bigger = if event then 1.25 else 1
-	Guard.spawn(1, bigger)
+	Guard.spawn(start, bigger)
 	recordAt = if intro then 0 else (Env.player:GetAttribute("Best") :: number?) or 0
 	tape, saved = Tape.new(), false
 	held, clock, enterAt, tail, glide, gate, sign = 0, 0, -1, 0, nil, nil, nil
@@ -220,7 +227,7 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	Controls.read() -- нажатое в лагере в заезд не переходит
 	RunView.active = true
 	seat(true)
-	World.zone(1)
+	World.zone(start)
 	World.setEvent(event)
 	Lessons.reset()
 	Hud.runStart(sim :: any, intro)
@@ -263,10 +270,11 @@ end
 -- Заезд окончен: сервер считает итог по ленте. Возвращает в лагерь.
 local function finish()
 	local s = sim :: Sim.State
-	if phase ~= "won" then
+	if phase ~= "won" and phase ~= "gate" then
 		phase = "waiting"
 	end
-	local result = Net.Request("Run.Finish", Tape.cut(tape, s))
+	-- У ворот сани докатились уже без записи: место для сверки то, где заезд кончился.
+	local result = Net.Request("Run.Finish", Tape.cut(tape, if phase == "gate" then brake else s))
 	Hud.fade(function()
 		stop()
 		local root = character()
@@ -276,6 +284,17 @@ local function finish()
 		end
 	end)
 	Hud.result(if result.ok then result.data else nil, s)
+	-- Пойманный зверь оказался со ступенью: его сцена, как только игрок закроет итог.
+	for _, beast in if result.ok then result.data.wild or {} else {} do
+		if beast.g then
+			task.spawn(function()
+				while not Hud.free() do
+					task.wait(0.3)
+				end
+				Hatch.show({ s = beast.s, m = beast.m, g = beast.g, x = 0, new = beast.new, wild = true })
+			end)
+		end
+	end
 end
 
 -- Бо позвали. later: оплата дошла, когда спасать уже некого, зов остался за игроком.
@@ -357,19 +376,19 @@ local function react(s: Sim.State, events: { Sim.Event })
 	for _, e in events do
 		local item = e.item
 		if e.kind == "coin" and item then
-			local at = TrackView.take(item.id)
+			local at = TrackView.take(item.id, true)
 			if at then
 				Fx.coin(at)
 			end
 			Sound.play("coin", 1.4 + math.min(0.6, (s.coinCount % 12) * 0.05))
 			Hud.coin()
 		elseif e.kind == "egg" and item then
-			local at = TrackView.take(item.id)
+			local at = TrackView.take(item.id, true)
 			if at then
 				Fx.burst(at, 26, { color = Color3.fromHex("FFF27A"), color2 = Color3.fromHex("FF8AF0"), size = 2.6, life = 0.8, speed = 34 })
 			end
 			Sound.play("egg")
-			Hud.pop(L.t("egg_found"))
+			Hud.pop(L.t("egg_found"), false, Eggs.forZone(item.zone))
 			Fx.shake(0.8)
 		elseif e.kind == "near" then
 			Sound.play("near", 1 + math.min(1, (e.value or 1) * 0.06))
@@ -380,20 +399,20 @@ local function react(s: Sim.State, events: { Sim.Event })
 			local caught = wild :: Beastie
 			caught.won = true
 			Sound.play("tame")
-			Hud.pop(L.t("tamed", caught.label.Text))
+			Hud.pop(L.t("tamed", caught.label.Text), false, caught.pic)
 			Hud.flash("B8FF3D")
 			Fx.burst(caught.rig:node("Body"), 40, { color = Color3.fromHex("B8FF3D"), color2 = Color3.fromHex("FFE04A"), size = 3, life = 0.9, speed = 44 })
 			Fx.shake(1.5)
 		elseif e.kind == "escaped" then
 			Hud.pop(L.t("escaped"), true)
 		elseif e.kind == "rage" and item then
-			TrackView.take(item.id)
+			TrackView.take(item.id, true)
 			Sound.play("nitro")
 			Hud.pop(L.t("rage"))
 			Hud.flash("FF9A3D")
 			Fx.shake(3)
 		elseif (e.kind == "shield_up" or e.kind == "magnet_up") and item then
-			TrackView.take(item.id)
+			TrackView.take(item.id, true)
 			Sound.play("egg")
 			Hud.pop(L.t(e.kind), true)
 		elseif e.kind == "mud" then
@@ -404,13 +423,11 @@ local function react(s: Sim.State, events: { Sim.Event })
 			TrackView.take(item.id)
 			Sound.play("jump", 0.7)
 		elseif e.kind == "smash" and item then
-			local at = TrackView.take(item.id)
-			Fx.smash(at or party.frame, Zones.list[item.zone].edge, party.frame.LookVector * s.v)
+			TrackView.smash(item.id, party.frame.LookVector * s.v)
 			Sound.play("smash")
 			Fx.shake(2)
 		elseif (e.kind == "crash" or e.kind == "shield") and item then
-			local at = TrackView.take(item.id)
-			Fx.smash(at or party.frame, Zones.list[item.zone].edge, party.frame.LookVector * s.v)
+			TrackView.smash(item.id, party.frame.LookVector * s.v)
 			Sound.play("crash")
 			Fx.shake(if e.kind == "crash" then 4.5 else 2)
 			if e.kind == "crash" then
@@ -440,7 +457,8 @@ local function react(s: Sim.State, events: { Sim.Event })
 		elseif e.kind == "zone" then
 			World.zone(e.value :: number)
 			gate = e.value :: number
-			TrackView.open(s.d - Sim.ROOM.zone[1], s.d + Sim.ROOM.zone[2])
+			local room = Sim.room(s)
+			TrackView.open(s.d - room[1], s.d + room[2])
 			if glide then
 				sign = e.value
 			else
@@ -449,6 +467,18 @@ local function react(s: Sim.State, events: { Sim.Event })
 			Sound.play("zone")
 		elseif e.kind == "caught" then
 			caught()
+		elseif e.kind == "gate" then
+			-- Ворота закрыты: сани тормозят перед ними, хранитель остаётся рычать позади.
+			local shut = Zones.list[e.value :: number]
+			phase, clock = "gate", 0
+			flight, s.nitro, s.boost, s.ghost = false, 0, 0, 1e3
+			Lessons.reset()
+			local long = math.max(30, shut.start - (party :: any).length - 14 - s.d)
+			local time = math.clamp(2 * long / s.v, 1.6, 4.2)
+			brake = { d = s.d, x = s.x, long = long, time = time, power = math.max(1.3, s.v * time / long) }
+			Sound.play("zone")
+			send()
+			task.delay(time + 1.5, finish)
 		elseif e.kind == "finish" then
 			-- Ушёл от йети: упряжка докатывается, он отстаёт. Лист итога приходит, когда это уже видно.
 			phase = "won"
@@ -473,6 +503,9 @@ local function swing(u: number, x: number, behind: Spot, ahead: Spot): (Spot, Sp
 	local r = 37 + (-behind.d - 37) * e
 	local pos = { d = math.cos(a) * r, x = (behind.x + swingSide * math.sin(a) * r) * e + (x * 0.4 + swingSide * math.sin(a) * r) * (1 - e), y = 5 + (behind.y - 5) * e }
 	local look = { d = -34 + (ahead.d + 34) * e, x = ahead.x * e + x * 0.6 * (1 - e), y = (13 + Guard.up * 0.45) * (1 - e) + ahead.y * e }
+	if phase == "start" then
+		look.y = math.min(look.y, 21) -- йети взлетает высоко: выше взгляд не поднимаем, сани остаются в нижней трети кадра
+	end
 	return pos, look
 end
 
@@ -485,14 +518,14 @@ local function camera(dt: number, s: Sim.State)
 	-- Чем ближе хранитель, тем дальше камера: он входит в кадр сбоку, дорога и сани остаются открыты.
 	local danger = math.clamp((58 - Guard.lead) / 50, 0, 1)
 	local clear = math.max(0, Guard.ASIDE - (Guard.x - s.x) * Guard.side) -- хранителю не хватило места сбоку: камера отходит в другую сторону
-	local pos: Spot = { d = -29 - danger * 26, x = s.x * (0.62 + danger * 0.38) - Guard.side * clear * danger, y = 24 + tall + danger * 6 + s.y * 0.35 }
+	local pos: Spot = { d = -29 - away - danger * 26, x = s.x * (0.62 + danger * 0.38) - Guard.side * clear * danger, y = 24 + tall + danger * 6 + s.y * 0.35 }
 	pos.x = Guard.keepOff(pos.d, pos.x)
 	-- Под воротами мира камера ныряет: у них низкая перекладина.
 	for i = 2, #Zones.list do
 		local near = 1 - math.clamp((math.abs(s.d + pos.d - Zones.list[i].start) - 22) / 40, 0, 1)
 		pos.y += (math.min(pos.y, 17) - pos.y) * near * near * (3 - 2 * near)
 	end
-	local look: Spot = { d = 45 - tall, x = s.x * 0.5, y = 1 - danger * 1 + s.y * 0.6 }
+	local look: Spot = { d = 45 - tall * 0.35, x = s.x * 0.5, y = 1 - danger * 1 + s.y * 0.6 }
 	local wantFov = 60 + math.clamp((s.v - 60) / 140, 0, 1) * 8 + danger * 14 + (if s.nitro > 0 then 14 elseif s.boost > 0 then 7 else 0)
 	local rate = 14
 	local since = if phase == "start" then clock else clock - enterAt
@@ -570,7 +603,7 @@ function RunView.update(dt: number)
 	local s = sim :: Sim.State
 	if phase == "saved" then
 		Controls.read() -- нажатое во время сцены в заезд не переходит
-		TrackView.update(s.d + skid, s.t)
+		TrackView.update(s.d + skid, s.t, dt)
 		local go = Rescue.update(dt)
 		Hud.skip(Rescue.canSkip())
 		ridden(Vector3.zero)
@@ -631,11 +664,23 @@ function RunView.update(dt: number)
 		s.v *= math.exp(-dt * 0.7)
 		s.vx, s.y = s.vx * math.exp(-dt * 6), s.y * math.exp(-dt * 7)
 		s.lead += 45 * dt
+	elseif phase == "gate" then
+		local u = math.min(1, clock / brake.time)
+		local d = brake.d + brake.long * (1 - (1 - u) ^ brake.power)
+		s.v = (d - s.d) / math.max(dt, 1e-3)
+		s.d = d
+		s.vx, s.y = s.vx * math.exp(-dt * 4), s.y * math.exp(-dt * 7)
+		s.x *= math.exp(-dt * 1.2)
+		s.lead += 60 * dt
+		s.t += dt
+		if s.v < 6 then
+			mood = "idle"
+		end
 	else
 		mood = "idle"
 	end
 
-	TrackView.update(s.d, s.t)
+	TrackView.update(s.d, s.t, dt)
 	updateWild(dt, s)
 	if recordAt > 200 and s.d > recordAt then
 		recordAt = 0
@@ -662,7 +707,8 @@ function RunView.update(dt: number)
 		party:update(dt, s.d, s.x, s.y, if phase == "start" then 0 else s.v, s.vx, mood, s, flight)
 		Sound.ride(if phase == "start" then 30 else s.v, s.y > 0.4)
 	end
-	ridden(if phase == "ride" or phase == "won" then party.frame.LookVector * s.v else Vector3.zero)
+	Alive.home = party.frame -- сюда летит собранное
+	ridden(if phase == "ride" or phase == "won" or phase == "gate" then party.frame.LookVector * s.v else Vector3.zero)
 
 	if tail > 0 then
 		tail -= real
@@ -671,8 +717,8 @@ function RunView.update(dt: number)
 		if tail <= 0 then
 			Rescue.clear()
 		end
-	elseif phase == "start" or phase == "ride" or phase == "won" then
-		Guard.calm = Lessons.busy() or phase == "won"
+	elseif phase == "start" or phase == "ride" or phase == "won" or phase == "gate" then
+		Guard.calm = Lessons.busy() or phase == "won" or phase == "gate"
 		-- Выход хранителя идёт с обычной скоростью, даже когда сани замедлены.
 		Guard.chase(if enterAt >= 0 and clock - enterAt < TURN then real else dt, s, phase == "start", if gate then Zones.list[gate].start - 34 else nil)
 	end
@@ -680,7 +726,7 @@ function RunView.update(dt: number)
 	if phase == "caught" and asked >= 0 then
 		Rescue.tease(real, clock - asked)
 	end
-	Hud.run(s, dt)
+	Hud.run(s, dt, phase == "start")
 end
 
 return RunView

@@ -383,7 +383,7 @@ local function weather(b: Act.Act, f: Drift.Drift, was: number, a0: number, a1: 
 				local power = if i == 1 then 1 else 0.7
 				Drift.ring(f, where, g.rig.height * 0.35, 12, math.floor(4 * power))
 				Drift.throw(f, where.Position, -where.LookVector * 40 + V(0, 34, 0), 60, math.floor(20 * power), 1.3, where.Position.Y)
-				Fx.smash(where, Zones.list[(now :: Options).zone].edge, -where.LookVector * 40)
+				Fx.smash(where, -where.LookVector * 40)
 				Fx.shake(3.4 * power)
 				trail = where.Position
 			end
@@ -520,7 +520,7 @@ function Rescue.update(dt: number): boolean
 			for _, item in Sim.chunk(s, index) do
 				local there = if item.d > base + z - 12 and item.d <= far and item.kind ~= "coin" and item.kind ~= "egg" then TrackView.take(item.id) else nil
 				if there then
-					Fx.smash(there, Zones.list[item.zone].edge, V(0, 0, 90))
+					Fx.smash(there, V(0, 0, 90))
 				end
 			end
 		end

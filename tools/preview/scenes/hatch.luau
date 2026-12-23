@@ -16,7 +16,9 @@ if part == 9 then
 	task.wait(1) World.update(1 / 30)
 	assert(World.indoors and light.Air.Density == 0 and not gui.Camp.Enabled and cam.CameraType == Enum.CameraType.Scriptable, "сцена не началась")
 	local t = os.clock()
-	while World.indoors and os.clock() - t < 40 do task.wait(0.1) end
+	task.wait(4) assert(World.indoors, "сцена кончилась без нажатий")
+	local touch = Hatch.tap
+	while World.indoors and os.clock() - t < 60 do task.wait(0.1) touch() end
 	World.update(1 / 30)
 	assert(not World.indoors, "сцена не кончилась")
 	assert(cam.CameraType == Enum.CameraType.Custom and cam.FieldOfView == 70 and cam.CFrame == CFrame.new(1, 2, 3), "камера не вернулась")
@@ -61,13 +63,13 @@ else
 	e = Hatch.begin({ s = "void_tarasque", m = "normal", x = 0, new = true, egg = "egg_space" })
 	run(0.5) shot("00_egg_a")
 	e:tap() run(0.1) e:tap() run(0.06) shot("00_egg_b") run(0.2) e:tap() e:tap() run(0.05) shot("00_egg_c")
-	run(0.35) shot("00_egg_d") run(0.6) shot("00_egg_e") e:destroy()
+	e:tap() run(0.35) e:tap() e:tap() run(0.6) shot("00_egg_d") run(1.4) shot("00_egg_e") e:destroy()
 	for id in { egg_snow = 1, egg_pine = 1, egg_crystal = 1, egg_candy = 1, egg_lava = 1, egg_shroom = 1, egg_yeti = 1 } do
 		e = Hatch.begin({ s = "storm_wolf", m = "normal", x = 0, egg = id })
 		run(0.1) e:tap() e:tap() e:tap() run(0.2) shot("00_shell_" .. id, "3d") e:destroy()
 	end
 	e = Hatch.begin({ s = "sun_lion", m = "gold", x = 900, new = true, egg = "egg_desert" })
-	run(2.6) shot("00_egg_f") run(4) shot("00_egg_g") e:destroy()
+	run(2.6) assert(e.phase == "egg", "яйцо треснуло само") for _ = 1, 6 do e:tap() run(0.3) end shot("00_egg_f") run(9) shot("00_egg_g") e:destroy()
 	e = Hatch.begin({ s = "dune_secretary", m = "normal", x = 0, wild = true, new = true })
 	run(0.5) e:tap() run(0.4) shot("00_egg_h") e:destroy()
 end

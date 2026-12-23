@@ -54,7 +54,7 @@ local function sit()
 end
 local function emitters(f)
 	for _, e in WS:GetDescendants() do
-		if e:IsA("ParticleEmitter") and e.Enabled and e.Rate > 0 and e.Parent:IsA("BasePart") then
+		if e:IsA("ParticleEmitter") and e.Enabled and e.Rate > 0 and e.Parent:IsA("BasePart") and not (World.indoors and string.find(e.Texture, "rbxassetid")) then
 			local id = emId[e]
 			local p = e.Parent
 			if not id then
@@ -79,6 +79,17 @@ local function snap(what)
 	if #tape == 0 then f.b, f.a = {}, {} end -- накопилось до съёмки
 	if _G.Mark then _G.Mark(f, partId) end -- пометки для замера вида (check)
 	local seen = {}
+	-- Сцена вылупления: нарисованный мир, лучи и мягкие частицы. Номер частицам нужен, чтобы облако не мигало от кадра к кадру.
+	if World.indoors then
+		f.x, f.dim = {}, r3(World.gloom)
+		for _, p in WS:GetDescendants() do
+			local n = #f.x
+			if dumpArt(p, f.x) and #f.x > n and p:IsA("ParticleEmitter") then
+				if not emId[p] then nextId += 1 emId[p] = nextId end
+				f.x[#f.x][4].id = emId[p]
+			end
+		end
+	end
 	for _, p in WS:GetDescendants() do
 		if p:IsA("Model") and p:GetAttribute("Skin") then
 			local one = {}

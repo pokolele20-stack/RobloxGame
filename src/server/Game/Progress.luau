@@ -75,7 +75,7 @@ function Progress.train(player: Player, dt: number)
 	if joined[player] then
 		data.Gifts.Sec = os.time() - joined[player]
 	end
-	if Progress.grow(player, P.team(player, data), dt * work) or learned then
+	if Progress.grow(player, P.team(player, data), dt * work) or learned or Zones.ready(data.Speed) > data.World then
 		P.changed(player)
 	end
 	player:SetAttribute("Speed", data.Speed)

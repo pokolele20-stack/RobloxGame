@@ -15,12 +15,12 @@ math.randomseed(SEED or 7)
 local HARD = { block = true, roller = true, swing = true, pulse = true, drop = true }
 
 -- skill 0..1: точность уклонения
-local function playRun(stats, skill, seed, done)
-	local s = Sim.new(seed, stats, false, done)
+local function playRun(stats, skill, seed, done, home, open)
+	local s = Sim.new(seed, stats, false, done, home, open)
 	local hits, near = 0, 0
 	local target, seen = 0, {}
 	local calls = CALLS or 0 -- сколько раз за заезд игрок зовёт Большого Бо
-	while s.t < 400 do
+	while not s.done and s.t < 400 do
 		if s.caught then
 			if calls == 0 then break end
 			calls -= 1
@@ -80,6 +80,7 @@ local function simulate(skill, hours, label)
 	local nests = {}
 	local lastZone = 1
 	local longest, runTime, drills = 0, 0, 0
+	local open, shut, from, long, short = 1, {}, {}, {}, {} -- открытые миры, заезды до закрытых ворот, по мирам: заездов, секунд, самый короткий
 	local function team()
 		table.sort(pets, function(a, b) return PetData.power(a.s, a.m, a.x) > PetData.power(b.s, b.m, b.x) end)
 		local out = {}
@@ -94,7 +95,7 @@ local function simulate(skill, hours, label)
 		local rate = Balance.trainRate(Balance.teamPower(crew), tread, rebirths) * w.train
 		local stats = Balance.runStats(speed, up, Balance.bestSled(owned))
 		local seed = (window * 10 + 777770) * 7 + 13
-		local s, hits = playRun(stats, skill, seed, wildDone)
+		local s, hits = playRun(stats, skill, seed, wildDone, Zones.ready(speed), open)
 		for _, zone in s.got do
 			table.insert(wildDone, zone)
 			wilds += 1
@@ -114,10 +115,17 @@ local function simulate(skill, hours, label)
 		end
 		runs += 1
 		runTime += s.t
+		shut[s.home] = (shut[s.home] or 0) + (if s.done then 1 else 0)
+		from[s.home], long[s.home], short[s.home] = (from[s.home] or 0) + 1, (long[s.home] or 0) + s.t, math.min(short[s.home] or 999, s.t)
+		if VERBOSE and from[s.home] <= 3 then print(string.format("  %-8s   заезд %d из мира %s: %.0f с, %.0f м%s", label, runs, Zones.list[s.home].id, s.t, s.d - s.from, (if s.done then ", ворота" else "") .. string.format(", крейсер %.0f", stats.cruise))) end
 		best = math.max(best, s.d)
 		t += s.t + 22 -- 22 с на базе между заездами
 		speed += rate * (s.t * Balance.RUN_TRAIN + 22)
-		coins += (Balance.distanceCoins(s.d) + s.coins * (1 + stats.coins)) * Balance.rebirthMult(rebirths) * w.coins
+		coins += (Balance.distanceCoins(s.d, s.from) + s.coins * (1 + stats.coins)) * Balance.rebirthMult(rebirths) * w.coins
+		while Zones.ready(speed) > open do
+			open += 1
+			print(string.format("  %-8s   мир %s открыт на %.1f мин, заезд %d", label, Zones.list[open].id, t / 60, runs))
+		end
 		local z = Zones.indexAt(s.d)
 		for i = 1, z do
 			if not reached[i] then
@@ -179,6 +187,7 @@ local function simulate(skill, hours, label)
 	for _ in species do kinds += 1 end
 	for _, pet in pets do top = math.max(top, PetData.level(pet.x)) end
 	print(string.format("  тренировок вдвоём %d", drills))
+	for i, n in from do print(string.format("  из мира %s: заездов %d, средний %.0f с, самый короткий %.0f с, до закрытых ворот %d%%", Zones.list[i].id, n, long[i] / n, short[i], shut[i] / n * 100)) end
 	print(string.format("  диких поймано %d, видов %d, яиц %d, лучший уровень %d", wilds, kinds, hatched, top))
 	print(string.format("%s: заездов %d, средний %.0f с, лучший %.0f studs, перерождений %d, петов %d, runners %d", label, runs, runTime / runs, best, rebirths, #pets, up.runners or 0))
 end

@@ -1,13 +1,13 @@
 --!strict
 -- Появления зверей в сцене вылупления (Hatch). У каждого своё: time секунд до стойки, cam ключи камеры
--- { время, поворот, высота, расстояние, взгляд, true = склейка }, far отодвигает камеру, own: свой круг за спиной, play(e) ставит реквизит и возвращает ход зверя:
+-- { время, поворот, высота, расстояние, взгляд, true = склейка }, far отодвигает камеру, play(e) ставит реквизит и возвращает ход зверя:
 -- место, настроение, скорость, замер ли. nil вместо места: зверя ещё не видно. Помост: центр в нуле, верх y = 0, камера со стороны -Z.
 local V3, A, CF, rnd, sin, cos, pi = Vector3.new, CFrame.Angles, CFrame.new, math.random, math.sin, math.cos, math.pi
 local TAU = pi * 2
 local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new()
 
 type Move = (t: number, dt: number) -> ...any
-type Act = { time: number, cam: { { any } }, own: boolean?, far: number?, play: (e: any) -> Move }
+type Act = { time: number, cam: { { any } }, far: number?, hero: number?, play: (e: any) -> Move }
 
 local function c(hex: string): Color3
 	return Color3.fromHex(hex)
@@ -335,22 +335,53 @@ end }
 -- Витраж между зверем и камерой. Два удара, и стекло летит на зрителя.
 E.prism_mantis = { time = 2.7, cam = { { 0, 0.18, 0.5, 1, 0.5 }, { 1.2, 0.05, 0.45, 0.95, 0.5 }, { 1.5, 0.3, 0.4, 1.1, 0.5 } }, play = function(e: any): Move
 	local w, h, z = e.wide * 0.42, e.tall * 0.4, -e.size * 0.95
-	local glass = {}
-	for x = -1.5, 1.5 do
-		for y = 0, 2 do
-			local p = e:box(V3(w - 0.3, h - 0.3, 0.4), CF(x * w, y * h + h / 2, z), ({ c("7FE6FF"), c("A58BFF"), c("FF8FE0"), c("6F8CFF") })[(x * 2 + 3 + y * 3) // 2 % 4 + 1], true)
-			p.Transparency = 0.35
-			table.insert(glass, { p, V3(x * w, y * h + h / 2, z) })
-			e:gone(p, 1.3)
+	-- Витраж: неровные треугольники в светящихся перемычках.
+	local glass, dots = {}, {}
+	for x = 0, 4 do
+		dots[x] = {}
+		for y = 0, 3 do
+			local free = V3(if x % 4 == 0 then 0 else (rnd() - 0.5) * w * 0.55, if y % 3 == 0 then 0 else (rnd() - 0.5) * h * 0.55, 0)
+			dots[x][y] = V3((x - 2) * w, y * h, z) + free
 		end
 	end
+	local HUE = { c("7FE6FF"), c("A58BFF"), c("FF8FE0"), c("6F8CFF"), c("FFE38A"), c("8BFFD0") }
+	local rims = {}
+	local function rim(a: Vector3, b: Vector3)
+		local p = e:box(V3(0.28, 0.28, (b - a).Magnitude + 0.2), CFrame.lookAt((a + b) / 2, b), c("F4F0FF"), true)
+		table.insert(rims, { p, CFrame.lookAt((a + b) / 2, b) })
+		e:gone(p, 1.3)
+	end
+	for x = 0, 3 do
+		for y = 0, 2 do
+			local a, b, d, f = dots[x][y], dots[x + 1][y], dots[x][y + 1], dots[x + 1][y + 1]
+			local list = if (x + y) % 2 == 0 then { { a, b, d }, { b, f, d } } else { { a, b, f }, { a, f, d } }
+			for k, q in list do
+				local mid = (q[1] + q[2] + q[3]) / 3
+				for _, half in e:tri(q[1], q[2], q[3], 0.2, HUE[(x * 3 + y * 5 + k * 2) % 6 + 1]) do
+					half[1].Transparency = 0.38
+					table.insert(glass, { half[1], mid, half[2] })
+					e:gone(half[1], 1.3)
+				end
+			end
+			rim(a, b)
+			rim(a, d)
+			rim(if (x + y) % 2 == 0 then b else a, if (x + y) % 2 == 0 then d else f)
+		end
+		rim(dots[x][3], dots[x + 1][3])
+	end
+	for y = 0, 2 do
+		rim(dots[4][y], dots[4][y + 1])
+	end
+	local shine = e:orb("glow", c("FFC8F4"), h * 5)
+	e:put(shine, CF(0, h * 1.5, z + 3))
+	e:gone(shine, 1.3)
 	for _, at in { 0.65, 1.3 } do
 		e:cue(at, function()
 			e:boom(if at > 1 then 3 else 1.6, if at > 1 then "smash" else "crash", 1.3)
 			if at > 1 then
 				e:flash(WHITE)
 				for _, g in glass do
-					for _ = 1, 5 do
+					for _ = 1, 2 do
 						local p = e:shard(V3(w * (0.2 + rnd() * 0.3), h * (0.2 + rnd() * 0.35), 0.25), CF(g[2] + V3(rnd() - 0.5, rnd() - 0.5, 0) * w) * A(0, 0, rnd() * 6), g[1].Color, true)
 						e:toss(p, V3(g[2].X * 3 + rnd() * 10 - 5, 6 + rnd() * 26, -14 - rnd() * 26))
 					end
@@ -362,7 +393,12 @@ E.prism_mantis = { time = 2.7, cam = { { 0, 0.18, 0.5, 1, 0.5 }, { 1.2, 0.05, 0.
 		for _, g in glass do
 			local k = if t > 0.65 then math.exp(-(t - 0.65) * 4) else 0
 			if g[1].Parent then
-				e:put(g[1], CF(g[2] + V3(0, 0, -k * 1.2 * (1 + sin(t * 50 + g[2].X)))) * A(0.1 * k * sin(t * 40 + g[2].Y), 0, 0))
+				e:put(g[1], CF(0, 0, -k * 1.2 * (1 + sin(t * 50 + g[2].X))) * g[3])
+			end
+		end
+		for _, g in rims do
+			if g[1].Parent then
+				e:put(g[1], CF(0, 0, if t > 0.65 then -math.exp(-(t - 0.65) * 4) * 1.2 * (1 + sin(t * 50)) else 0) * g[2])
 			end
 		end
 		local z0 = e.R
@@ -555,15 +591,13 @@ E.dune_ammit = { time = 3.4, cam = { { 0, 0.5, 0.5, 1.15, 0.5 }, { 1.9, 0.1, 0.4
 end }
 
 -- Солнце всходит из-за бархана, на гребне лев.
-E.sun_lion = { time = 4.4, own = true, cam = { { 0, 0, 0.22, 1.2, 0.55 }, { 2.4, 0, 0.2, 1.05, 0.7 }, { 3.2, 0.25, 0.25, 1.1, 0.5 } }, play = function(e: any): Move
+E.sun_lion = { time = 4.4, hero = 0.08, cam = { { 0, 0, 0.22, 1.2, 0.55 }, { 2.4, 0, 0.2, 1.05, 0.7 }, { 3.2, 0.04, 0.25, 1.1, 0.5 } }, play = function(e: any): Move
 	local h, r = e.tall, e.R
 	local back = r + 12
-	local sun = e:disc(h * 0.62, 0.6, CF(), c("FFC93D"), true)
-	local ring = e:disc(h * 0.74, 0.5, CF(), c("FF9A2E"), true)
-	local rays = {}
-	for i = 1, 14 do
-		rays[i] = e:box(V3(h * 0.09, h * 0.34, 0.5), CF(), if i % 2 == 0 then c("FFB02E") else c("FFD86A"), true)
-	end
+	-- Солнце из мягкого света: жар, ореол и блик, который вспыхивает на рыке.
+	local halo = e:orb("glow", c("FF9A3C"), h * 3.4)
+	local sun = e:orb("glow", c("FFE9A0"), h * 1.7)
+	local flare = e:orb("star", c("FFF6D0"), 1)
 	local dune = e:ball(V3(r * 3.4, h * 1.1, r * 1.5), CF(0, -1, r * 0.95), c("E0A650"))
 	e:ball(V3(r * 2, h * 0.6, r), CF(r * 1.3, -1, r * 0.8), c("CF9040"))
 	e:ball(V3(r * 1.8, h * 0.5, r), CF(-r * 1.4, -1, r * 0.75), c("CF9040"))
@@ -575,19 +609,20 @@ E.sun_lion = { time = 4.4, own = true, cam = { { 0, 0, 0.22, 1.2, 0.55 }, { 2.4,
 	return function(t: number, dt: number): ...any
 		local y = -h * 0.45 + h * soft(t, 0, 1.7)
 		local at = CF(0, y, back)
-		e:put(sun, at * A(pi / 2, 0, 0))
-		e:put(ring, at * CF(0, 0, 0.6) * A(pi / 2, 0, 0))
-		local out = pop(t, 3, 3.5)
-		for i, ray in rays do
-			e:put(ray, at * CF(0, 0, 1) * A(0, 0, i / 14 * TAU + t * 0.25) * CF(0, h * (0.62 + 0.36 * out), 0))
-		end
-		dune.Transparency = 0
+		e:put(sun, at)
+		e:put(halo, at * CF(0, 0, 2))
+		e:put(flare, at * CF(0, 0, -2))
+		local out = h * (1.2 + 3.4 * pop(t, 3, 3.5) + 0.25 * sin(t * 2))
+		flare.Art.Size = UDim2.fromScale(out, out)
+		-- Прыгнул: бархан оседает и уходит назад, задние лапы на виду.
+		local sink = soft(t, 2.9, 3.7)
+		e:put(dune, CF(0, -1 - h * 0.8 * sink, r * (0.95 + 0.75 * sink)))
 		local top = h * 0.55 - 1.4
 		local p, mood, speed = e:walk(t, dt, { { 0.8, V3(0, -h * 0.5, r * 1.5) }, { 2, V3(0, top, r * 0.95) }, { 2.45, V3(0, top, r * 0.95) }, { 3, V3(0, 0, 0), h * 0.35 } })
 		if t < 0.8 then
 			return nil
 		end
-		return p, if t > 3 then "roar" else mood, speed
+		return p * A(0, 0.36 * soft(t, 3.1, 3.9), 0), if t > 3 then "roar" else mood, speed
 	end
 end }
 
@@ -941,11 +976,10 @@ end }
 E.toxic_angler = { far = 1.08, time = 2.9, cam = { { 0, 0, 0.5, 1, 0.5 }, { 1.4, 0, 0.45, 0.8, 0.5 }, { 1.75, 0.05, 0.4, 1, 0.5 } }, play = function(e: any): Move
 	local h, r = e.tall, e.R
 	local z = -r - 7
-	local veil = e:box(V3(230, 260, 1), CF(0, 60, z), e.dark, true)
-	local lamp = e:ball(Vector3.one * 1.6, CF(), c("C8FF5A"), true)
-	local ring = e:ball(Vector3.one * 2.6, CF(), c("6FD84A"), true)
-	ring.Transparency = 0.6
-	e:gone(veil, 1.5)
+	e:mood(0.07, 0.97, 1.5)
+	local lamp, ring = e:orb("glow", c("F4FFC0"), 1), e:orb("glow", c("7BE84A"), 1)
+	local spark = e:orb("star", c("F4FFC0"), 1)
+	e:gone(spark, 1.5)
 	e:gone(lamp, 1.5)
 	e:gone(ring, 1.5)
 	for i = 0, 2 do
@@ -961,7 +995,10 @@ E.toxic_angler = { far = 1.08, time = 2.9, cam = { { 0, 0, 0.5, 1, 0.5 }, { 1.4,
 		local k = 0.5 + 0.5 * soft(t, 0, 1.3)
 		local at = CF(sin(t * 2.6) * r * 0.55 * (1 - soft(t, 1, 1.4)), h * (0.62 + 0.1 * sin(t * 3.4)), z - 1.5)
 		if lamp.Parent then
-			lamp.Size, ring.Size = Vector3.one * 1.7 * k * (1 + 0.12 * sin(t * 11)), Vector3.one * 3.2 * k * (1 + 0.1 * sin(t * 7))
+			e:puff(lamp, h * 0.3 * k * (1 + 0.12 * sin(t * 11)))
+			e:puff(ring, h * 1.1 * k * (1 + 0.1 * sin(t * 7)))
+			e:puff(spark, h * 0.5 * k * (1 + 0.2 * sin(t * 9)))
+			e:put(spark, at)
 			e:put(lamp, at)
 			e:put(ring, at)
 		end
@@ -976,13 +1013,13 @@ end }
 E.night_panther = { time = 3.5, cam = { { 0, 0, 0.5, 1, 0.5 }, { 2.05, 0, 0.5, 1, 0.5 }, { 2.5, 0.35, 0.3, 1.1, 0.5 } }, play = function(e: any): Move
 	local h = e.tall
 	local z = -e.R - 7
-	local veil = e:box(V3(230, 260, 1), CF(0, 60, z), e.dark, true)
-	e:gone(veil, 2.1)
+	e:mood(0.07, 0.97, 2.1)
 	local eyes = {}
 	for side = -1, 1, 2 do
-		eyes[side] = { e:ball(Vector3.one, CF(), c("7CFFD2"), true), e:ball(Vector3.one, CF(), e.dark, true) }
+		eyes[side] = { e:ball(Vector3.one, CF(), c("7CFFD2"), true), e:ball(Vector3.one, CF(), e.dark, true), e:orb("glow", c("38E0B0"), 1) }
 		e:gone(eyes[side][1], 2.1)
 		e:gone(eyes[side][2], 2.1)
+		e:gone(eyes[side][3], 2.1)
 	end
 	local spots = { { 0.1, 0.65, -0.55, 0.3, 0.8 }, { 0.75, 1.25, 0.55, 0.75, 1.1 }, { 1.35, 2.05, 0, 0.5, 2 } }
 	for i, s in spots do
@@ -1011,6 +1048,8 @@ E.night_panther = { time = 3.5, cam = { { 0, 0, 0.5, 1, 0.5 }, { 2.05, 0, 0.5, 1
 						eyes[side][2].Size = V3(h * 0.024 * k, h * 0.058 * k * open + 0.02, 0.5)
 						e:put(eyes[side][1], at)
 						e:put(eyes[side][2], at * CF(0, 0, -0.2))
+						e:puff(eyes[side][3], h * 0.3 * k * open)
+						e:put(eyes[side][3], at * CF(0, 0, 0.4))
 					end
 				end
 			end
@@ -1114,7 +1153,7 @@ E.star_anomalocaris = { far = 1.1, time = 2.8, cam = { { 0, 0, 0.5, 1.1, 0.5 }, 
 	end
 	local stars, lines = {}, {}
 	for i, p in pts do
-		stars[i] = { e:box(Vector3.one * 0.1, CF(p), c("FFF6C8"), true), e:box(Vector3.one * 0.1, CF(p), c("FFF6C8"), true) }
+		stars[i] = { e:orb("star", c("FFF6C8"), 1), e:orb("glow", c("8FC8FF"), 1) }
 		if i > 1 then
 			lines[i - 1] = e:box(V3(0.22, 0.22, 0.1), CF(p), c("8FC8FF"), true)
 		end
@@ -1134,7 +1173,8 @@ E.star_anomalocaris = { far = 1.1, time = 2.8, cam = { { 0, 0, 0.5, 1.1, 0.5 }, 
 		for i, p in stars do
 			local k = pop(t, i * 0.09, i * 0.09 + 0.2) * (1 - out) * (1.5 + 0.3 * sin(t * 12 + i))
 			local at = CF(pts[i] * (1 + out * 0.6)) * A(0, 0, t * 1.5 + i)
-			p[1].Size, p[2].Size = V3(k * 0.3, k * 1.7, k * 0.3) + Vector3.one * 0.02, V3(k * 1.7, k * 0.3, k * 0.3) + Vector3.one * 0.02
+			e:puff(p[1], k * h * 0.12)
+			e:puff(p[2], k * h * 0.1)
 			e:put(p[1], at)
 			e:put(p[2], at)
 		end
@@ -1157,11 +1197,15 @@ E.nebula_quetzal = { time = 3.6, cam = { { 0, 0.25, 0.5, 1.15, 0.55 }, { 1.4, 0.
 	local h, r = e.tall, e.R
 	local big = math.max(h * 0.62, e.wide * 0.6)
 	local z = r * 0.75
-	local hole = e:disc(1, 0.4, CF(), c("120C36"), true)
-	local inner = e:disc(1, 0.42, CF(), c("5A3AC8"), true)
+	-- Врата: тёмная середина, светящиеся кольца в плоскости и искры, которые несёт по кругу.
+	local halo, hole = e:orb("glow", c("A24DFF"), 1), e:orb("glow", c("0B0630"), 1)
+	local rings = {}
+	for i, hue in { "FF6BF2", "6FD8FF", "FFFFFF" } do
+		rings[i] = e:film("ring", c(hue))
+	end
 	local ring = {}
-	for i = 1, 28 do
-		ring[i] = e:box(V3(big * 0.2, big * 0.13, 1.6), CF(), if i % 4 == 0 then c("FFFFFF") elseif i % 2 == 0 then c("FF6BF2") else c("6FD8FF"), true)
+	for i = 1, 22 do
+		ring[i] = { e:orb(if i % 3 == 0 then "star" else "glow", if i % 4 == 0 then WHITE elseif i % 2 == 0 then c("FF6BF2") else c("6FD8FF"), big * 0.2), 0.86 + rnd() * 0.4, 1.6 + rnd() * 1.6 }
 	end
 	e:cue(0.1, function()
 		e:boom(0.8, "zone", 1.1)
@@ -1177,14 +1221,19 @@ E.nebula_quetzal = { time = 3.6, cam = { { 0, 0.25, 0.5, 1.15, 0.55 }, { 1.4, 0.
 	return function(t: number): ...any
 		local open = pop(t, 0.05, 0.9) * (1 - soft(t, 2.3, 2.8))
 		local at = CF(0, big * 0.95, z)
-		local lie = A(pi / 2, 0, 0)
-		hole.Size, inner.Size = V3(0.4, big * 1.9 * open + 0.05, big * 1.9 * open + 0.05), V3(0.42, big * (1 + 0.12 * sin(t * 8)) * open + 0.05, big * (1 + 0.12 * sin(t * 8)) * open + 0.05)
-		e:put(hole, at * lie)
-		e:put(inner, at * CF(0, 0, -0.1) * lie)
+		for i, p in rings do
+			local d = big * (2.15 + i * 0.28 + 0.1 * sin(t * 5 + i * 2)) * open + 0.05
+			p.Size = V3(d, d, 0.05)
+			e:put(p, at * CF(0, 0, -0.1 * i) * A(0.06 * sin(t * 3 + i), 0.06 * math.cos(t * 3 + i), 0))
+		end
+		e:put(halo, at * CF(0, 0, 2))
+		e:put(hole, at)
+		e:puff(halo, big * 4.4 * open)
+		e:puff(hole, big * 3 * open)
 		for i, p in ring do
-			local a = i / 28 * TAU + t * 2.4
-			p.Transparency = if open < 0.03 then 1 else 0
-			e:put(p, at * A(0, 0, a) * CF(0, big * open, 0) * A(0, 0, 0.35))
+			local a = i / 22 * TAU + t * p[3]
+			e:puff(p[1], big * 0.2 * open)
+			e:put(p[1], if open < 0.03 then CF(0, -90, 0) else at * A(0, 0, a) * CF(0, big * open * p[2], -0.5))
 		end
 		if t < 1.45 then
 			return nil
@@ -1216,6 +1265,9 @@ E.astral_leviathan = { time = 4.8, cam = { { 0, 0.3, 0.7, 1.15, 0.5 }, { 1.2, 0.
 		for i, p in planets do
 			local a = p[3] + t * (1.5 - out * 0.7)
 			local at = CF(polar(a, r * (0.45 + 0.75 * out), h * (0.4 + 0.18 * i * out) + sin(t * 2 + i) * 0.8))
+			-- Кит развернулся мордой: планеты висят за ним дугой и вперёд не заходят.
+			local side = (i - 2.5) / 1.5
+			at = at:Lerp(CF(side * r * 1.25 + r * 0.35, h * (1.02 - 0.3 * side * side) + sin(t * 1.3 + i) * 0.6, r * 0.9), soft(t, 2.2, 3.4))
 			e:put(p[1], at)
 			if p[2] then
 				e:put(p[2], at * A(0.12, 0, 0.32))
@@ -1238,8 +1290,14 @@ end }
 -- Три молнии. С третьей на обожжённом круге стоит волк.
 E.storm_wolf = { time = 3.8, cam = { { 0, 0.2, 0.45, 1.15, 0.5 }, { 1.5, 0.05, 0.4, 0.95, 0.5 }, { 1.7, 0.1, 0.25, 0.85, 0.55, true }, { 2.6, 0.35, 0.28, 1.05, 0.5 } }, play = function(e: any): Move
 	local h, r = e.tall, e.R
+	e:mood(0.32, 0.97, 1.75) -- гроза: темно до главного удара
 	local function bolt(to: Vector3, at: number, thick: number, col: Color3, from: Vector3?)
 		local a = from or to + V3(rnd() * 16 - 8, h * 2.6, rnd() * 8)
+		local halo = e:beam(a, to, col, thick * 9)
+		e:live(function(t: number)
+			local d = t - at
+			halo(if d < 0 or d > 0.42 or (d > 0.1 and d < 0.15) then 0 else 0.75 * (1 - d / 0.42))
+		end)
 		for i = 1, 8 do
 			local b = if i == 8 then to else a:Lerp(to, 1 / (9 - i)) + V3(rnd() * 5 - 2.5, 0, rnd() * 3 - 1.5) * thick
 			local p = e:box(V3(thick, thick, (b - a).Magnitude + thick * 0.6), CFrame.lookAt((a + b) / 2, b), col, true)
@@ -1424,10 +1482,6 @@ E.celestial_qilin = { time = 6, cam = { { 0, 0.1, 0.5, 1.5, 0.95 }, { 1.4, 0.2, 
 		path[i + 1] = { s.on, s.at + V3(0, 0.3, 0), h * 0.12 }
 	end
 	path[9] = { 3.95, V3(0, 0, 0), h * 0.3 }
-	local ring = {}
-	for i = 1, 24 do
-		ring[i] = e:box(V3(h * 0.13, h * 0.05, 0.6), CF(0, -60, 0), if i % 3 == 0 then c("FF9A5C") else c("FFE08A"), true)
-	end
 	e:cue(3.95, function()
 		e:boom(2.4, "land", 0.8)
 		e:flash(c("FFE7A0"))
@@ -1447,13 +1501,6 @@ E.celestial_qilin = { time = 6, cam = { { 0, 0.1, 0.5, 1.5, 0.95 }, { 1.4, 0.2, 
 			s.plate.Transparency = if t < s.on then 1 else 0
 			e:put(s.plate, CF(at + V3(0, 0.05, 0)))
 		end
-		local open = pop(t, 4, 4.6)
-		for i, p in ring do
-			if open > 0 then
-				local a = i / 24 * TAU + t * 0.5
-				e:put(p, CF(0, h * 0.62, e.long * 0.3) * A(0, 0, a) * CF(0, h * 0.5 * open, 0))
-			end
-		end
 		if t < 0.95 then
 			return nil
 		end
@@ -1467,12 +1514,16 @@ E.void_tarasque = { time = 6.2, cam = { { 0, 0.35, 0.5, 1.25, 0.45 }, { 2.4, 0.1
 	local h, r = e.tall, e.R
 	local big = math.max(h * 0.72, e.long * 0.56)
 	local mid = V3(0, h * 0.42, r * 0.75)
-	local hole = e:ball(Vector3.one * 0.1, CF(mid), c("05020C"), true)
-	local rim = e:ball(Vector3.one * 0.1, CF(mid), c("B05CFF"), true)
-	rim.Transparency = 0.72
+	-- Дыра: чёрная середина с мягким краем, горящий ободок, наклонные кольца света и пыль, которую затягивает.
+	local far, halo, hole = e:orb("glow", c("7A2BFF"), 1), e:orb("glow", c("FFB4EE"), 1), e:orb("glow", BLACK, 1)
+	local core = e:orb("glow", BLACK, 1)
+	local rims = {}
+	for i, hue in { "FFE0A8", "FF6BF2", "8F6BFF" } do
+		rims[i] = e:film("ring", c(hue))
+	end
 	local ring = {}
-	for i = 1, 54 do
-		ring[i] = { e:box(V3(2.6, 0.5, 1.2), CF(), ({ c("FF6BF2"), c("8F6BFF"), c("FFE0A8") })[i % 3 + 1], true), i * 2.4, 1.12 + rnd() * 0.42 }
+	for i = 1, 34 do
+		ring[i] = { e:orb(if i % 4 == 0 then "star" else "glow", ({ c("FF6BF2"), c("8F6BFF"), c("FFE0A8") })[i % 3 + 1], 1), i * 2.4, 1.05 + rnd() * 0.6, big * (0.07 + rnd() * 0.12) }
 	end
 	local junk = {}
 	for i = 1, 14 do
@@ -1496,12 +1547,24 @@ E.void_tarasque = { time = 6.2, cam = { { 0, 0.35, 0.5, 1.25, 0.45 }, { 2.4, 0.1
 	e:wave(4.55, c("D8A8FF"), r * 1.6, V3(0, 0, 0))
 	return function(t: number, dt: number): ...any
 		local k = big * 2 * pop(t, 0.1, 2.2) * (1 - soft(t, 4.2, 4.6)) * (1 + 0.015 * sin(t * 20))
-		hole.Size, rim.Size = Vector3.one * (k + 0.05), Vector3.one * (k * 1.07 + 0.05)
+		e:put(far, CF(mid + V3(0, 0, 3)))
+		e:put(halo, CF(mid + V3(0, 0, 1.5)))
+		e:put(hole, CF(mid))
+		e:put(core, CF(mid + V3(0, 0, -0.1)))
+		e:puff(far, k * 3)
+		e:puff(halo, k * (2.5 + 0.08 * sin(t * 9)))
+		e:puff(hole, k * 1.5)
+		e:puff(core, k * 1.25)
+		for i, p in rims do
+			local d = k * (1.5 + i * 0.3) + 0.05
+			p.Size = V3(d, d, 0.05)
+			e:put(p, CF(mid) * A(-0.42, 0, 0.18) * A(pi / 2 + 0.05 * sin(t * 2 + i), 0, 0))
+		end
 		for _, p in ring do
 			local a = p[2] + t * 3.2 / p[3]
 			local d = k * 0.5 * p[3]
-			p[1].Transparency = if k < 1 then 1 else 0
-			e:put(p[1], CF(mid) * A(0.32, 0, 0.16) * CF(polar(a, d)) * A(0, a, 0))
+			e:puff(p[1], if k < 1 then 0 else p[4])
+			e:put(p[1], CF(mid) * A(-0.42, 0, 0.18) * CF(polar(a, d)))
 		end
 		for i, p in junk do
 			-- Обломки по спирали уходят в дыру.

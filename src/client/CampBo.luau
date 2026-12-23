@@ -33,8 +33,8 @@ function CampBo.build(folder: Instance)
 	wall.Transparency, wall.CanCollide, wall.CastShadow = 1, true, false
 	local spot = Make.anchor(AT * CFrame.new(0, 8, -18), folder) -- выше роста: не закрывает того, кто стоит рядом
 	plank = Ui.new("BillboardGui", { Size = UDim2.fromScale(14, 3.9), LightInfluence = 0, MaxDistance = 300 }, spot) :: BillboardGui
-	local wood = Ui.pic(plank, "station", UDim2.new(), UDim2.fromScale(1, 1), Ui.C.timber)
-	Ui.text(wood, L.t("big_bo"), UDim2.fromScale(0.1, 0.12), UDim2.fromScale(0.8, 0.66), 24, { color = Ui.CREAM }).TextScaled = true
+	local plate = Ui.panel(plank, UDim2.new(), UDim2.fromScale(1, 1), Ui.C.orange, nil, "world")
+	Ui.text(plate, L.t("big_bo"), UDim2.fromScale(0.1, 0.16), UDim2.fromScale(0.8, 0.58), 24).TextScaled = true
 	note = Ui.new("BillboardGui", { Size = UDim2.fromScale(24, 2.4), StudsOffsetWorldSpace = V3(0, 3.4, 0), LightInfluence = 0, MaxDistance = 120, Enabled = false }, spot) :: BillboardGui
 	Ui.text(note, L.t("big_bo_call"), UDim2.new(), UDim2.fromScale(1, 1), 24, { over = true }).TextScaled = true
 end

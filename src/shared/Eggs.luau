@@ -7,14 +7,14 @@ export type Egg = { id: string, zone: number, seconds: number, en: string, ru: s
 
 local HATCH = { 15, 45, 120, 300, 600, 1200, 2400, 3600 }
 local LOOK = {
-	{ "egg_snow", "Cold egg", "Снежное яйцо", "EAF6FF", "6FC3FF" },
-	{ "egg_pine", "Mossy egg", "Лесное яйцо", "8FE05A", "2E8B3D" },
-	{ "egg_crystal", "Glass egg", "Хрустальное яйцо", "B79BFF", "5A36D6" },
-	{ "egg_desert", "Sandy egg", "Пустынное яйцо", "FFD27A", "D9822B" },
-	{ "egg_candy", "Sugar egg", "Сладкое яйцо", "FF9AD5", "FFF27A" },
-	{ "egg_lava", "Hot egg", "Лавовое яйцо", "4A2A2E", "FF6A1F" },
-	{ "egg_shroom", "Glowing egg", "Светящееся яйцо", "2F6F7A", "4AFFC8" },
-	{ "egg_space", "Starry egg", "Космическое яйцо", "2E2A7A", "FF6BF2" },
+	{ "egg_snow", "Snow Egg", "Снежное яйцо", "EAF6FF", "6FC3FF" },
+	{ "egg_pine", "Forest Egg", "Лесное яйцо", "8FE05A", "2E8B3D" },
+	{ "egg_crystal", "Crystal Egg", "Кристальное яйцо", "B79BFF", "5A36D6" },
+	{ "egg_desert", "Desert Egg", "Пустынное яйцо", "FFD27A", "D9822B" },
+	{ "egg_candy", "Candy Egg", "Сладкое яйцо", "FF9AD5", "FFF27A" },
+	{ "egg_lava", "Lava Egg", "Лавовое яйцо", "4A2A2E", "FF6A1F" },
+	{ "egg_shroom", "Mushroom Egg", "Грибное яйцо", "2F6F7A", "4AFFC8" },
+	{ "egg_space", "Space Egg", "Космическое яйцо", "2E2A7A", "FF6BF2" },
 }
 
 -- Секретный зверь прячется в яйцах этих миров.
@@ -41,7 +41,7 @@ for zone, look in LOOK do
 end
 
 eggs.egg_yeti = {
-	id = "egg_yeti", zone = 0, seconds = 900, en = "Yeti egg", ru = "Яйцо йети", shell = "F2FAFF", spot = "2E5A9A",
+	id = "egg_yeti", zone = 0, seconds = 900, en = "Yeti Egg", ru = "Яйцо йети", shell = "F2FAFF", spot = "2E5A9A",
 	tiers = {
 		{ name = "rare", rarity = 2, weight = 60, items = { { id = "dune_secretary", weight = 1 } } },
 		{ name = "epic", rarity = 3, weight = 30, items = { { id = "candy_hippocampus", weight = 1 } } },
@@ -81,6 +81,19 @@ function M.mutation(b: number, boost: number): string
 		end
 	end
 	return "normal"
+end
+
+-- Ступень по случайному числу 0..1: чаще всего никакой.
+function M.tier(b: number, luck: number): string?
+	local edge = 0
+	for i = #PetData.TIER_ORDER, 1, -1 do
+		local id = PetData.TIER_ORDER[i]
+		edge += PetData.TIER[id].chance * luck
+		if b < edge then
+			return id
+		end
+	end
+	return nil
 end
 
 -- a — случайное число 0..1. least: редкость не ниже этой (счётчик удачи).

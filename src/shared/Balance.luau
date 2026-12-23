@@ -25,7 +25,7 @@ end
 
 -- Скорость хранителя на расстоянии d: { расстояние, скорость }, между точками прямая.
 -- Подобрана так, чтобы каждый следующий мир требовал примерно в 20 раз больше накопленной «Скорости».
-local PACE = { { 0, 58 }, { 2000, 97 }, { 5000, 127 }, { 9000, 150 }, { 13500, 176 }, { 18500, 209 }, { 24000, 247 }, { 30000, 286 }, { 60000, 460 } }
+local PACE = { { 0, 58 }, { 2000, 90 }, { 5000, 108 }, { 11500, 140 }, { 19500, 167 }, { 29000, 194 }, { 40000, 223 }, { 52000, 252 }, { 65500, 282 }, { 120000, 405 } }
 function B.yetiPace(d: number): number
 	for i = 2, #PACE do
 		local a, b = PACE[i - 1], PACE[i]
@@ -34,6 +34,17 @@ function B.yetiPace(d: number): number
 		end
 	end
 	return 0
+end
+
+-- Откуда начинается заезд из мира home: сразу за его воротами.
+function B.startAt(home: number): number
+	return if home > 1 then Zones.list[home].start + 62 else 0
+end
+-- Скорость хранителя в заезде. В дальнем мире он бежит ещё спросонья и разгоняется до своей скорости за WARM секунд:
+-- иначе ловил бы сани, едва те тронулись.
+local WAKE, WARM = 0.74, 60
+function B.chasePace(d: number, t: number, from: number): number
+	return B.yetiPace(d) * (if from > 0 then math.min(1, t / 3) * math.min(1, WAKE + (1 - WAKE) * t / WARM) else 1)
 end
 
 -- Дорожки: множитель тренировки и цена.
@@ -63,18 +74,18 @@ local function sled(id: string, en: string, ru: string, tier: number, cost: numb
 	return { id = id, en = en, ru = ru, tier = tier, cost = cost, zone = zone, speed = speed, shields = shields, basket = basket, magnet = magnet or 0, nitro = nitro or 0, coins = coins or 0 }
 end
 B.sledList = {
-	sled("sled_start", "Grandpa's sled", "Санки", 1, 0, 1, 0, 0, 1),
-	sled("sled_husky", "Husky", "Нарты каюра", 2, 250, 1, 0.02, 0, 2),
-	sled("sled_moss", "Moss canoe", "Лесной чёлн", 3, 6000, 2, 0.04, 1, 2),
-	sled("sled_crystal", "Glass coach", "Хрустальная карета", 4, 120000, 3, 0.06, 1, 3, 3),
-	sled("sled_sun", "Sun barge", "Ладья солнца", 5, 2e6, 4, 0.08, 1, 3, 3, 0.4),
-	sled("sled_candy", "Gingerbread", "Карамельные сани", 6, 3e7, 5, 0.1, 2, 3, 3, 0.4, 0.15),
-	sled("sled_lava", "The Bull", "Лавовый вездеход", 7, 5e8, 6, 0.12, 2, 4, 4, 0.8, 0.15),
-	sled("sled_shroom", "Snail house", "Грибной дом", 8, 8e9, 7, 0.14, 2, 5, 5, 0.8, 0.25),
-	sled("sled_comet", "Comet", "Комета", 9, 1.5e11, 8, 0.17, 3, 6, 7, 1.2, 0.4),
-	sled("sled_yeti", "Yeti's chair", "Трон йети", 0, nil, 1, 0, 0, 0),
-	sled("sled_aurora", "Northern lights", "Северное сияние", 0, nil, 1, 0, 0, 0),
-	sled("sled_drakkar", "Drakkar", "Драккар", 0, nil, 1, 0, 0, 0),
+	sled("sled_start", "Wooden Sled", "Деревянные сани", 1, 0, 1, 0, 0, 1),
+	sled("sled_husky", "Husky Sled", "Сани хаски", 2, 250, 1, 0.02, 0, 2),
+	sled("sled_moss", "Forest Sled", "Лесные сани", 3, 6000, 2, 0.04, 1, 2),
+	sled("sled_crystal", "Crystal Sled", "Кристальные сани", 4, 120000, 3, 0.06, 1, 3, 3),
+	sled("sled_sun", "Desert Sled", "Пустынные сани", 5, 2e6, 4, 0.08, 1, 3, 3, 0.4),
+	sled("sled_candy", "Candy Sled", "Сладкие сани", 6, 3e7, 5, 0.1, 2, 3, 3, 0.4, 0.15),
+	sled("sled_lava", "Lava Sled", "Лавовые сани", 7, 5e8, 6, 0.12, 2, 4, 4, 0.8, 0.15),
+	sled("sled_shroom", "Mushroom Sled", "Грибные сани", 8, 8e9, 7, 0.14, 2, 5, 5, 0.8, 0.25),
+	sled("sled_comet", "Comet Sled", "Сани-комета", 9, 1.5e11, 8, 0.17, 3, 6, 7, 1.2, 0.4),
+	sled("sled_yeti", "Yeti Sled", "Сани йети", 0, nil, 1, 0, 0, 0),
+	sled("sled_aurora", "Swan Sled", "Сани-лебедь", 0, nil, 1, 0, 0, 0),
+	sled("sled_drakkar", "Dragon Sled", "Сани-дракон", 0, nil, 1, 0, 0, 0),
 }
 B.sleds = {} :: { [string]: Sled }
 for _, row in B.sledList do
@@ -126,10 +137,10 @@ B.FUSE_COUNT = 4
 B.PITY = { { rarity = 4, every = 80 }, { rarity = 3, every = 15 }, { rarity = 2, every = 4 } }
 B.TREAT_XP = 900
 
-function B.teamPower(team: { { s: string, m: string, x: number? } }): number
+function B.teamPower(team: { { s: string, m: string, x: number?, g: string? } }): number
 	local sum, top, bonds = 0, 1, {}
 	for _, pet in team do
-		local power = PetData.power(pet.s, pet.m, pet.x)
+		local power = PetData.power(pet.s, pet.m, pet.x, pet.g)
 		if PetData.pets[pet.s].bond then
 			table.insert(bonds, power)
 		else
@@ -148,15 +159,12 @@ function B.trainRate(teamPower: number, treadmill: number, rebirths: number): nu
 	return teamPower * B.treadmills[treadmill].mult * B.rebirthMult(rebirths)
 end
 
--- Монеты за путь от 0 до d (без множителей).
-function B.distanceCoins(d: number): number
-	local total = 0
+-- Монеты за путь от from до d (без множителей).
+function B.distanceCoins(d: number, from: number?): number
+	local total, start = 0, from or 0
 	for i, z in Zones.list do
 		local stop = if Zones.list[i + 1] then Zones.list[i + 1].start else math.huge
-		if d <= z.start then
-			break
-		end
-		total += (math.min(d, stop) - z.start) / 25 * z.coin
+		total += math.max(0, math.min(d, stop) - math.max(start, z.start)) / 25 * z.coin
 	end
 	return math.floor(total)
 end
@@ -175,16 +183,40 @@ function B.runStats(speed: number, up: { [string]: number }, ride: Sled): RunSta
 	}
 end
 
+-- Прибавки ступеней упряжки к параметрам заезда: каждой по одной, большей.
+function B.perks(stats: RunStats, team: { any })
+	local best: { [string]: number } = {}
+	for _, pet in team do
+		if pet.g then
+			for id, n in PetData.TIER[pet.g].perk do
+				best[id] = math.max(best[id] or 0, n)
+			end
+		end
+	end
+	for id, n in best do
+		(stats :: any)[id] += n
+	end
+end
+
+-- Столько секунд после границы мира хранитель не ловит (Sim).
+B.SAFE = 4
+
 -- Наибольшее честное расстояние за t секунд (для проверки на сервере): сани всё время на рывке,
 -- хранитель догоняет их по тем же правилам, что в Sim. Второе число: на какой секунде он их поймает.
-function B.maxDistance(stats: RunStats, t: number, revives: number): (number, number)
+function B.maxDistance(stats: RunStats, t: number, revives: number, from: number?): (number, number)
 	local step, v = 0.1, stats.cruise * 1.5
-	local d, lead, ghost, left, held = 0, B.LEAD_START, 0, revives, 0
+	local start = from or 0
+	local d, lead, ghost, left, held = start, B.LEAD_START, 0, revives, 0
+	local zone = Zones.indexAt(start)
 	for now = step, t, step do
 		d += v * step
 		ghost -= step
 		held -= step
-		lead = math.min(B.LEAD_MAX, lead + math.max(v - B.yetiPace(d), if held > 0 then 0 else -math.huge) * step)
+		if Zones.list[zone + 1] and d >= Zones.list[zone + 1].start then
+			zone += 1
+			ghost = math.max(ghost, B.SAFE)
+		end
+		lead = math.min(B.LEAD_MAX, lead + math.max(v - B.chasePace(d, now, start), if held > 0 then 0 else -math.huge) * step)
 		if lead <= 0 and ghost <= 0 then
 			if left == 0 then
 				return d + 60, now

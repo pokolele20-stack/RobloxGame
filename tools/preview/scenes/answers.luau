@@ -3,7 +3,7 @@ local arg = "--ARG"
 local L = mod("L10n")
 local tail = (if string.find(arg, "phone") then "_phone" else "") .. (if string.find(arg, "ru") then "_ru" else "")
 if string.find(arg, "phone") then env.view = Vector2.new(844, 390) end
-if string.find(arg, "ru") then L.ru = true Ui.russian() end
+if string.find(arg, "ru") then L.ru = true end
 Hud.init() Windows.init() Camp.build()
 local pets, t = team({ "snow_markhor:normal:200", "frost_jerboa:gold:60", "leaf_pangolin:normal:20" })
 State.set(state({ speed = 8.4e3, rate = 52, coins = 310, pets = pets, team = t, best = 1230, tread = 2, quests = { { id = "runs5", goal = 5, have = 5, claimed = false } } }))
@@ -23,5 +23,6 @@ Hud.prize(L.t("call_kept"), "potion_luck", L.item("potion_luck")) shot("an_resul
 Hud.closeResult()
 RunView.begin(false, 977, State.data.stats)
 for _ = 1, 120 do frame(1 / 30) end
-Hud.prize(L.t("step_done"), "coins", "+500") shot("an_ride" .. tail)
+Hud.prize(L.t("step_done"), "coins", "+500") shot("an_ride" .. tail) clear()
+Hud.zone(2) Hud.pop(L.t("wild_near"), true) shot("an_zone" .. tail)
 return done()

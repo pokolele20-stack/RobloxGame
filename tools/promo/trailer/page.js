@@ -58,6 +58,12 @@ function particles(f, dt) {
   for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.age += dt; const u = p.age / p.life; if (u >= 1) { S.remove(p.o); p.o.material.dispose(); parts.splice(i, 1); continue; }
     p.v.addScaledVector(p.acc, dt); if (p.drag) p.v.multiplyScalar(Math.pow(2, -p.drag * dt)); p.o.position.addScaledVector(p.v, dt); p.o.scale.setScalar(Math.max(.01, p.s0 + (p.s1 - p.s0) * u)); p.o.material.opacity = (1 - p.t0) * (1 - u); p.o.material.color.copy(p.c0).lerp(p.c1, u); p.o.material.rotation += p.spin * dt; }
 }
+// Нарисованный мир вылупления строится каждый кадр заново: картинок немного. was: где источник был в миг рождения частицы.
+const art = new T.Group(), trail = {}; let clock = 0; S.add(art);
+const places = f => { for (const q of f.x || []) if (q[0] == 'dust') (trail[q[3].id] ||= { from: clock, m: [] }).m.push(M4(q[1])); };
+async function scenery(f) { for (const o of art.children) { o.geometry?.dispose(); o.material?.dispose(); } art.clear(); art.userData.n = 0; if (!f.x) return;
+  for (const q of f.x) if (q[0] == 'dust') { const d = trail[q[3].id]; q[3].t = clock - d.from + 3; q[3].was = t => d.m[Math.max(0, Math.min(d.m.length - 1, Math.round((t - 3) * FPS)))]; }
+  await window.softs(f.x, art); }
 let sky = '', key = null;
 const light = c => { const a = Math.atan2(-c[5], -c[11]), at = (b, h) => new T.Vector3(Math.sin(a + b), h, Math.cos(a + b)).normalize().multiplyScalar(210); return { sun: at(Math.PI + .75, 1.25), rim: at(-.5, .7) }; };
 window.filmStep = async (lines, w, h, still) => { // проигрывает строки, рисует последнюю
@@ -66,7 +72,8 @@ window.filmStep = async (lines, w, h, still) => { // проигрывает ст
     key ||= light(f.c);
     for (const d of f.ad) if (d[1][0] == 's') await window.need({ k: d[1] });
     f.ad.forEach(make); f.rm.forEach(i => { if (objs[i]) S.remove(objs[i]); delete objs[i]; delete defs[i]; }); f.last = f.mv; for (const [i, c, g] of f.mv) if (!defs[i]) move(i, c); else { window.pend[i] = c; if (g) defs[i].glow = g; }
-    particles(f, (f.r ?? 1) / (f.d || FPS)); } // d: кадров в секунду у записи, r: замедление сцены
+    const dt = (f.r ?? 1) / (f.d || FPS); // d: кадров в секунду у записи, r: замедление сцены
+    particles(f, dt); clock += dt; places(f); }
   if (!f || f.cut) return null;
   for (const i in window.pend) move(i, window.pend[i]); window.pend = {};
   if (still) return Object.assign(window.measure(f), { part: window.filmCut });
@@ -77,6 +84,8 @@ window.filmStep = async (lines, w, h, still) => { // проигрывает ст
   // Свет ставится на каждый план заново: ключевой из-за левого плеча камеры, контровой навстречу.
   const at = new T.Vector3(0, 0, -55).applyQuaternion(cam.quaternion).add(cam.position); sun.position.copy(at).add(key.sun); sun.target.position.copy(at); rim.position.copy(at).add(key.rim); rim.target.position.copy(at);
   for (const i in objs) if (objs[i].geometry == ball || kinds[i] == 'w') { const o = objs[i]; o.visible = cam.position.distanceTo(new T.Vector3().setFromMatrixPosition(o.matrix)) > 17; } // ком снега или осколок у самого объектива закрывает пол-экрана
+  const dim = 1 - (f.dim || 0); hemi.intensity *= .2 + .8 * dim; sun.intensity *= .08 + .92 * dim; rim.intensity *= .08 + .92 * dim;
+  await scenery(f); art.traverse(o => { if (o.isPointLight) o.intensity *= .35; }); // здесь свет не срезается на единице, лампа сцены выжгла бы пол
   window.paint(S, cam, w, h, grade); return true;
 };
 // Кадр через те же поправки, что в игре (World.init): насыщенность, контраст и ореол вокруг светящегося.

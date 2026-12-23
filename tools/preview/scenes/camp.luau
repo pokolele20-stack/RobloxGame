@@ -1,7 +1,7 @@
 -- camp:1 снимает то же по-русски, кадры r_...
 local ru = "--ARG" == "1"
 if ru then
-	mod("L10n").ru = true mod("Ui").russian()
+	mod("L10n").ru = true
 	local en = shot
 	shot = function(name, what) if what ~= "3d" then en("r_" .. name, what) end end
 end

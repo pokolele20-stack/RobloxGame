@@ -27,20 +27,21 @@ local Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
 local function mod(n) return require(Client[n]) end
 local Shared = RS.Shared
 local PetData, Balance = require(Shared.PetData), require(Shared.Balance)
+local Zones = require(Shared.Zones)
 local function state(o)
 	local s = { speed = 0, rate = 1, best = 0, tread = 1, up = {}, rebirths = 0, pets = {}, team = {}, slots = 3, index = {}, nests = {}, nestSlots = 3, boosts = {},
 		quests = {}, intro = true, runs = 5, hatched = 5, items = {}, coins = 0, coinMult = 1, luck = 1, freeRevive = false, calls = 0, friends = 0, settings = {}, purchases = {},
 		sleds = { sled_start = true }, sled = "sled_start", pity = { 0, 0, 0 }, journey = { Step = 1, Have = 0 }, wild = {}, sold = {}, gifts = {} }
 	for k, v in o do s[k] = v end
 	local list, seen = {}, {}
-	for _, uid in s.team do table.insert(list, s.pets[uid].s .. ":" .. s.pets[uid].m .. ":" .. PetData.level(s.pets[uid].x or 0)) end
+	for _, uid in s.team do table.insert(list, s.pets[uid].s .. ":" .. s.pets[uid].m .. ":" .. PetData.level(s.pets[uid].x or 0) .. (if s.pets[uid].g then ":" .. s.pets[uid].g else "")) end
 	s.species = 0
 	for key in s.index do local k = string.match(key, "[%w_]+") if not seen[k] then seen[k] = true s.species += 1 end end
 	local nests = {}
 	for _, n in s.nests do table.insert(nests, n.egg .. "@" .. n.at) end
 	me.attrs = { Plot = 1, Team = table.concat(list, ","), Nests = table.concat(nests, ","), NestSlots = s.nestSlots, Tread = s.tread, Sled = s.sled, Rebirths = s.rebirths, Speed = s.speed, Coins = s.coins, Rate = s.rate, Best = s.best, Joined = os.time() - 400, PaidRandomAllowed = true }
 	s.stats = Balance.runStats(s.speed, s.up, Balance.bestSled(s.sleds))
-	return s
+	s.world = s.world or math.max(Zones.ready(s.speed), Zones.indexAt(s.best)) return s
 end
 local r3 = function(n) return math.floor(n * 100 + 0.5) / 100 end
 local shots = {}
@@ -55,6 +56,52 @@ local function rest(p)
 		for _, b in source:GetDescendants() do if b:IsA("Bone") then r[b.Name] = b.WorldCFrame.Rotation:Inverse() end end
 	end
 	return r
+end
+-- Лучи, картинки, пятна, частицы и лампы: одной строкой в список. Возвращает правду, если вещь из таких.
+local function dumpArt(p, list)
+	if p:IsA("Beam") and p.Enabled then -- луч смотрит на камеру: четыре угла, цвет и прозрачность по длине
+		local a, b, eye, ends = p.Attachment0.WorldPosition, p.Attachment1.WorldPosition, WS.CurrentCamera.CFrame.Position, {}
+		for i, at in { a, b } do
+			local side = (b - a):Cross(eye - at).Unit * (i == 1 and p.Width0 or p.Width1) / 2
+			for _, v in { at - side, at + side } do table.insert(ends, v.X) table.insert(ends, v.Y) table.insert(ends, v.Z) end
+		end
+		local keys = {} for _, k in p.Transparency.Keypoints do table.insert(keys, { k.Time, k.Value }) end
+		table.insert(list, { "ray", ends, keys, p.Color.Keypoints[1].Value:ToHex(), 0, if p.Texture ~= "" then 1 else 0, p.Color.Keypoints[#p.Color.Keypoints].Value:ToHex() })
+		return true
+	end
+	-- Картинки на плоскостях, пятна лицом к камере, частицы и лампы.
+	if p:IsA("SurfaceGui") and p.Name == "Art" then
+		local c, s = { p.Parent.CFrame:GetComponents() }, p.Parent.Size
+		for _, o in p:GetDescendants() do
+			local bare = o:IsA("Frame")
+			if o:IsA("ImageLabel") and o.ImageTransparency < 1 or bare then
+				table.insert(list, { "img", c, { s.X, s.Y }, (if bare then o.BackgroundColor3 else o.ImageColor3):ToHex(), if bare then 0 else r3(o.ImageTransparency), if bare then "" else o.Image,
+					{ o.Position.X.Scale, o.Position.Y.Scale, o.Size.X.Scale, o.Size.Y.Scale }, if bare or o.ImageRectSize.X == 0 then 0 else { o.ImageRectOffset.X, o.ImageRectOffset.Y, o.ImageRectSize.X, o.ImageRectSize.Y } })
+			end
+		end
+		return true
+	end
+	if p:IsA("BillboardGui") and p.Name == "Art" and p.Enabled then
+		local at, i = p.Parent.Position, p:FindFirstChildWhichIsA("ImageLabel")
+		table.insert(list, { "spot", { at.X, at.Y, at.Z }, p.Size.X.Scale, i.ImageColor3:ToHex(), i.ImageTransparency, i.Image })
+		return true
+	end
+	if p:IsA("ParticleEmitter") and p.Enabled and p.Rate > 0 and string.find(p.Texture, "rbxassetid") then
+		local size, seen, a = {}, {}, p.Acceleration
+		for _, k in p.Size.Keypoints do table.insert(size, { k.Time, k.Value, k.Envelope }) end
+		for _, k in p.Transparency.Keypoints do table.insert(seen, { k.Time, k.Value }) end
+		local colors = {} for _, k in p.Color.Keypoints do table.insert(colors, { k.Time, k.Value:ToHex() }) end
+		local box = p.Parent:IsA("Attachment") and Vector3.zero or p.Parent.Size
+		local eye = WS.CurrentCamera.CFrame.Position
+		table.insert(list, { "dust", { (p.Parent:IsA("Attachment") and p.Parent.WorldCFrame or p.Parent.CFrame):GetComponents() }, { box.X, box.Y, box.Z }, { flat = p.Orientation == Enum.ParticleOrientation.VelocityPerpendicular, z = p.ZOffset, eye = { eye.X, eye.Y, eye.Z }, lock = p.LockedToPart, tex = p.Texture, size = size, seen = seen, colors = colors, life = { p.Lifetime.Min, p.Lifetime.Max }, speed = { p.Speed.Min, p.Speed.Max }, a = { a.X, a.Y, a.Z }, drag = p.Drag, rate = p.Rate, turn = { p.Rotation.Min, p.Rotation.Max }, glow = p.LightEmission } })
+		return true
+	end
+	if p:IsA("PointLight") and p.Enabled and p.Parent:IsA("BasePart") then
+		local at = p.Parent.Position
+		table.insert(list, { "lamp", { at.X, at.Y, at.Z }, p.Range, p.Color:ToHex(), p.Brightness })
+		return true
+	end
+	return false
 end
 local function dumpParts(rootInst, list, center)
 	for _, p in rootInst:GetDescendants() do
@@ -72,17 +119,8 @@ local function dumpParts(rootInst, list, center)
 			table.insert(list, { "s:" .. p.Name, bones, p:GetScale(), p:GetAttribute("Look"), 0, 0, glow })
 			continue
 		end
-		if p:FindFirstAncestorWhichIsA("Model") and p:FindFirstAncestorWhichIsA("Model"):GetAttribute("Skin") then continue end
-		if p:IsA("Beam") and p.Enabled then -- луч смотрит на камеру: четыре угла, цвет и прозрачность по длине
-			local a, b, eye, ends = p.Attachment0.WorldPosition, p.Attachment1.WorldPosition, WS.CurrentCamera.CFrame.Position, {}
-			for i, at in { a, b } do
-				local side = (b - a):Cross(eye - at).Unit * (i == 1 and p.Width0 or p.Width1) / 2
-				for _, v in { at - side, at + side } do table.insert(ends, v.X) table.insert(ends, v.Y) table.insert(ends, v.Z) end
-			end
-			local keys = {} for _, k in p.Transparency.Keypoints do table.insert(keys, { k.Time, k.Value }) end
-			table.insert(list, { "ray", ends, keys, p.Color.Keypoints[1].Value:ToHex(), 0, 0, p.Color.Keypoints[#p.Color.Keypoints].Value:ToHex() })
-			continue
-		end
+		if not p:IsA("ParticleEmitter") and p:FindFirstAncestorWhichIsA("Model") and p:FindFirstAncestorWhichIsA("Model"):GetAttribute("Skin") then continue end
+		if dumpArt(p, list) then continue end
 		if p:IsA("BasePart") and p.ClassName ~= "Terrain" and p.Transparency < 1 and not (center and (p.Position - center).Magnitude > 1500) then
 			local c = { p.CFrame:GetComponents() }
 			for i = 1, 3 do c[i] = r3(c[i]) end
@@ -100,20 +138,22 @@ local function dumpGui(o)
 	local d = { t = o.ClassName, n = o.Name, c = {} }
 	if o:IsA("GuiObject") then
 		d.p, d.s, d.a, d.b, d.bt, d.z, d.r, d.lo = u2(o.Position), u2(o.Size), { o.AnchorPoint.X, o.AnchorPoint.Y }, o.BackgroundColor3:ToHex(), o.BackgroundTransparency, o.ZIndex, o.Rotation, o.LayoutOrder
+		d.cl = o.ClipsDescendants or nil
 	elseif o:IsA("ScreenGui") then d.z = o.DisplayOrder end
 	if o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then
 		d.x, d.px, d.tc, d.ax, d.ay, d.w, d.tt = o.Text, o.TextSize, o.TextColor3:ToHex(), o.TextXAlignment.Name, o.TextYAlignment.Name, o.TextWrapped, o.TextTransparency
-		d.f = string.match(o.FontFace.Family, "families/(%w+)")
-		if o:IsA("TextBox") and o.Text == "" then d.x = o.PlaceholderText end
+		d.f = string.match(o.FontFace.Family, "families/(%w+)") or "Fira"
+		if o:IsA("TextBox") and o.Text == "" then d.x, d.tc = o.PlaceholderText, o.PlaceholderColor3:ToHex() end
 	elseif o:IsA("ImageLabel") or o:IsA("ImageButton") then
 		d.i, d.it, d.ic, d.sm, d.ss = o.Image, o.ImageTransparency, o.ImageColor3:ToHex(), o.ScaleType.Name, o.SliceScale
 		d.sc, d.ts = { o.SliceCenter.Min.X, o.SliceCenter.Min.Y, o.SliceCenter.Max.X, o.SliceCenter.Max.Y }, u2(o.TileSize)
+		if o.ImageRectSize.X > 0 then d.ir = { o.ImageRectOffset.X, o.ImageRectOffset.Y, o.ImageRectSize.X, o.ImageRectSize.Y } end
 	elseif o:IsA("ViewportFrame") then
 		d.v = {} dumpParts(o, d.v)
 		local cam = o.CurrentCamera
 		d.cam = { { cam.CFrame:GetComponents() }, cam.FieldOfView }
 	elseif o:IsA("UICorner") then d.v1 = { o.CornerRadius.Scale, o.CornerRadius.Offset }
-	elseif o:IsA("UIStroke") then d.v1, d.b, d.m, d.bt = o.Thickness, o.Color:ToHex(), o.ApplyStrokeMode.Name, o.Transparency
+	elseif o:IsA("UIStroke") then if not o.Enabled then return nil end d.v1, d.b, d.m, d.bt = o.Thickness, o.Color:ToHex(), o.ApplyStrokeMode.Name, o.Transparency
 	elseif o:IsA("UIGradient") then
 		d.g, d.r = cs(o.Color), o.Rotation
 		local k = o.Transparency.Keypoints
@@ -135,7 +175,7 @@ local function shot(name, what)
 		if g.Name == "Flash" then g.Visible = false end
 	end
 	local cam = WS.CurrentCamera
-	local s = { name = name, view = { env.view.X, env.view.Y }, parts = {}, gui = {}, fog = Lighting.Air.Color:ToHex(), sky = Lighting.Air.Decay:ToHex(), clock = Lighting.ClockTime, cam = { { cam.CFrame:GetComponents() }, cam.FieldOfView } }
+	local s = { name = name, view = { env.view.X, env.view.Y }, parts = {}, gui = {}, fog = Lighting.Air.Color:ToHex(), sky = Lighting.Air.Decay:ToHex(), clock = Lighting.ClockTime, gloom = (function() local w = mod("World") return if w.indoors then w.gloom else 0 end)(), cam = { { cam.CFrame:GetComponents() }, cam.FieldOfView } }
 	if what ~= "gui" then dumpParts(WS, s.parts, cam.CFrame.Position) end
 	if what ~= "3d" then for _, g in gui:GetChildren() do local d = dumpGui(g) if d then table.insert(s.gui, d) end end end
 	table.insert(shots, s)
@@ -148,7 +188,7 @@ local function frame(dt, camp)
 end
 local function team(list)
 	local pets, t = {}, {}
-	for i, k in list do local s, m, x = string.match(k, "([%w_]+):(%w+):?(%d*)") pets["u" .. i] = { s = s, m = m, x = tonumber(x) or 0 } if i <= 5 then t[i] = "u" .. i end end
+	for i, k in list do local s, m, x, g = string.match(k, "([%w_]+):(%w+):?(%d*):?(%w*)") pets["u" .. i] = { s = s, m = m, x = tonumber(x) or 0, g = if g ~= "" then g else nil } if i <= 5 then t[i] = "u" .. i end end
 	return pets, t
 end
 -- Щиты и доски в самом мире снимок не рисует: их копии ложатся поверх кадра туда, где они видны.
