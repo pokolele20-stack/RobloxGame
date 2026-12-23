@@ -156,6 +156,7 @@ for i, o in { { 30, 60, 0 }, { 60, 60, 3e3 }, { 144, 40, 3e4 }, { 24, 90, 1e6 },
 	local least = SCENES.out + (mine.zone - mine.home - cuts) * SCENES.border + mine.revives * SCENES.catch
 	check("сцены не короче, чем ждёт сервер", lag > least - 0.01, string.format("лента отстала на %.2f с, сервер ждёт не меньше %.2f", lag, least))
 	RunView.stop()
+	task.wait(1.5) -- занавес итога закрывает заезд с опозданием: без паузы он гасил следующий, и проверка крутилась вечно
 end
 -- Сцена поимки идёт по настоящим часам: от поимки до окна спасения.
 task.wait(2.5) table.clear(sims)
