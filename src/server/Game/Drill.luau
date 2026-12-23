@@ -73,7 +73,7 @@ local function grant(player: Player, mult: number): boolean
 	local pet = uid and data.Pets[uid]
 	if not pet or Rules.grown(pet) then
 		pet = nil
-		for _, other in P.team(data) do
+		for _, other in P.team(player, data) do
 			if not Rules.grown(other) then
 				pet = other
 				break
@@ -100,7 +100,7 @@ end
 -- Идёт ли тяга прямо сейчас: в это время «Скорость» копится как в заезде.
 function Drill.isPulling(player: Player): boolean
 	local work = active[player]
-	return work ~= nil and os.clock() - work.started < Rules.TIME
+	return work ~= nil and os.clock() - work.started < Rules.TIME and not Runs.isRunning(player)
 end
 
 function Drill.Init()
@@ -150,7 +150,7 @@ function Drill.Init()
 				return Net.fail("Late")
 			end
 			local passed = os.clock() - work.started
-			if passed > Rules.TIME + GRACE then
+			if passed > Rules.TIME + GRACE or Runs.isRunning(player) then -- уехал в заезд: тянуть и ехать сразу нельзя
 				finish(player)
 				return Net.fail("Late")
 			end

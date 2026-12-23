@@ -22,11 +22,11 @@ local Runs = require(script.Parent.Runs)
 local Pets = require(script.Parent.Pets)
 local Quests = require(script.Parent.DailyQuests)
 local Drill = require(script.Parent.Drill)
+local Watch = require(script.Parent.Watch)
 
 local T = Net.T
 local Progress = {}
-local joined: { [Player]: number } = {}
-local gifts: { [Player]: { [number]: boolean } } = {}
+local joined: { [Player]: number } = {} -- начало сегодняшней игры: сейчас минус всё, что сыграно за день
 local POTION = { potion_speed = "speed", potion_coins = "coins", potion_luck = "luck" }
 
 function Progress.addSpeed(data: P.Data, amount: number)
@@ -61,7 +61,7 @@ function Progress.train(player: Player, dt: number)
 	if not data then
 		return
 	end
-	local running = Runs.isRunning(player)
+	local running = Runs.isRiding(player)
 	local mill = not running and onMill(player)
 	local work = if running or Drill.isPulling(player) then Balance.RUN_TRAIN elseif mill then Balance.MILL_TRAIN else Balance.PASSIVE
 	local rate = P.rate(player, data) * work
@@ -72,7 +72,10 @@ function Progress.train(player: Player, dt: number)
 	if learned then
 		data.Settings.mill = true
 	end
-	if Progress.grow(player, P.team(data), dt * work) or learned then
+	if joined[player] then
+		data.Gifts.Sec = os.time() - joined[player]
+	end
+	if Progress.grow(player, P.team(player, data), dt * work) or learned then
 		P.changed(player)
 	end
 	player:SetAttribute("Speed", data.Speed)
@@ -82,15 +85,21 @@ end
 
 local function onLoaded(player: Player, profile: any)
 	local data = profile.Data.Game :: P.Data
-	joined[player] = os.time()
-	gifts[player] = {}
-	player:SetAttribute("Joined", os.time())
+	P.starter(player, data)
+	-- Посылки раз в день, сколько бы раз игрок ни входил. Полночь посреди игры их не обнуляет.
+	local day = math.floor(os.time() / 86400)
+	if data.Gifts.Day ~= day then
+		data.Gifts = { Day = day, Sec = 0, Got = {} }
+	end
+	joined[player] = os.time() - data.Gifts.Sec
+	player:SetAttribute("Joined", joined[player])
 	Quests.refresh(data)
 	local away = if data.LastSeen > 0 then math.min(Balance.OFFLINE_CAP, os.time() - data.LastSeen) else 0
 	if away > 120 then
-		local gain = P.rate(player, data) * away * Balance.OFFLINE_RATE
+		-- Погода минуты, в которую вошёл, на восемь прошедших часов не действует.
+		local gain = P.rate(player, data) / P.weather().train * away * Balance.OFFLINE_RATE
 		Progress.addSpeed(data, gain)
-		Progress.grow(player, P.team(data), away * Balance.OFFLINE_RATE)
+		Progress.grow(player, P.team(player, data), away * Balance.OFFLINE_RATE)
 		task.delay(2, function()
 			Push("Offline"):Fire(player, { seconds = away, speed = gain })
 		end)
@@ -104,7 +113,6 @@ function Progress.Init()
 	PlayerData.Loaded:Connect(onLoaded)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		joined[player] = nil
-		gifts[player] = nil
 	end)
 	task.spawn(function()
 		local last = os.clock()
@@ -112,7 +120,7 @@ function Progress.Init()
 			task.wait(1)
 			local now = os.clock()
 			for _, player in Players:GetPlayers() do
-				Progress.train(player, now - last)
+				Watch.safe(player, Progress.train, now - last)
 			end
 			last = now
 		end
@@ -215,6 +223,7 @@ function Progress.Init()
 			if data.Speed < Balance.rebirthNeed(data.Rebirths) then
 				return Net.fail("NotEnough")
 			end
+			Runs.leave(player) -- брошенный заезд не должен закончиться уже после перерождения со старыми санями
 			data.Rebirths += 1
 			data.Speed = 0
 			Currency.Set(player, "Coins", 0, "rebirth")
@@ -250,15 +259,16 @@ function Progress.Init()
 				return Net.fail("NotReady")
 			end
 			local gift = Balance.gifts[index]
-			if gifts[player][index] then
+			if table.find(data.Gifts.Got, index) then
 				return Net.fail("AlreadyClaimed")
 			end
 			if os.time() + 1 - since < gift.at then -- часы игрока могут спешить на долю секунды
 				return Net.fail("TooEarly")
 			end
-			gifts[player][index] = true
+			table.insert(data.Gifts.Got, index)
 			if gift.kind == "coins" then
 				local _, amount = Currency.Earn(player, "Coins", math.max(150, Balance.distanceCoins(data.Best) * gift.amount), "gift")
+				P.changed(player)
 				return Net.ok({ coins = amount })
 			end
 			local id = if gift.kind == "egg" then Eggs.forZone(Zones.indexAt(data.Best)) else gift.kind

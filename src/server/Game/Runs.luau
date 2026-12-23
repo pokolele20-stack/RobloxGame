@@ -26,13 +26,14 @@ local Shop = require(LF.Shop)
 local P = require(script.Parent.Profile)
 local Pets = require(script.Parent.Pets)
 local Quests = require(script.Parent.DailyQuests)
+local Watch = require(script.Parent.Watch)
 
 local T = Net.T
 local Runs = {
 	now = os.clock, -- проверки подставляют свои часы
-	-- Подозрительное в ленте: (игрок, вид, подробность), каждый вид не чаще раза за заезд. Настоящая игра не может послать
-	-- bad (кадр невозможной длины или с чужой меткой) и revive (спасение, которого сервер не выдавал).
-	-- gift: подарок урока не положен, fast: лента обогнала часы, rate: кадров больше, чем бывает, drift: у клиента другой заезд.
+	-- Подозрительное в ленте: (игрок, вид, подробность), каждый вид не чаще раза за заезд. Очки за них считает сторож (Watch).
+	-- revive: спасение, которого сервер не выдавал, bad: кадр невозможной длины или с чужой меткой, fast: лента обогнала часы,
+	-- rate: кадров больше, чем бывает, gift: подарок урока не положен, drift: у клиента другой заезд.
 	Suspect = Signal.new(),
 }
 
@@ -54,7 +55,7 @@ local random = Random.new()
 local escaped: { [Player]: string } = {}
 local shift = 0
 
--- Заезд, который хранитель давно бы закончил, тренировку в четыре раза быстрее уже не даёт.
+-- Занят ли игрок заездом. Заезд, который хранитель давно бы закончил, ничего больше не держит.
 -- 20 секунд запаса: выход хранителя, поимка и окно спасения.
 function Runs.isRunning(player: Player): boolean
 	local run = active[player]
@@ -64,7 +65,7 @@ function Runs.isRunning(player: Player): boolean
 	local _, last = Balance.maxDistance(run.stats, MAX_RUN, run.revives)
 	return Runs.now() - run.started < last + 20
 end
--- Едет ли на самом деле: лента идёт. Перерыв до 20 секунд это поимка, окно спасения и сцена после него.
+-- Едет ли на самом деле: лента идёт, и тренировка вчетверо быстрее. Перерыв до 20 секунд это поимка, окно спасения и сцена после него.
 function Runs.isRiding(player: Player): boolean
 	local run = active[player]
 	return run ~= nil and Runs.isRunning(player) and (run.intro or Runs.now() - run.heard < 20)
@@ -123,7 +124,6 @@ end
 local function suspect(player: Player, run: Run, kind: string, detail: string)
 	if not run.told[kind] then
 		run.told[kind] = true
-		warn(`[Лента] {player.Name} {kind}: {detail}`)
 		Runs.Suspect:Fire(player, kind, detail)
 	end
 end
@@ -213,7 +213,7 @@ local function settle(player: Player, run: Run): Net.Result
 		end
 	end
 	-- Дикие звери: каждый один раз за окно трассы.
-	if data.Wild.Window ~= run.window then
+	if data.Wild.Window < run.window then -- меньше бывает на сервере, где трассу не меняли: это те же пять минут
 		data.Wild = { Window = run.window, Got = {} }
 	end
 	local wild = Track.wild(run.seed)
@@ -275,7 +275,7 @@ local function start(player: Player): Net.Result
 	local stats = P.runStats(player, data)
 	local event = (Workspace:GetAttribute("YetiEvent") :: number?) or 0
 	local seed = if intro then 1 else Workspace:GetAttribute("TrackSeed") :: number
-	local done = if data.Wild.Window == P.window() then data.Wild.Got else {}
+	local done = if data.Wild.Window >= P.window() then data.Wild.Got else {}
 	active[player] = {
 		seed = seed, started = Runs.now(), stats = stats, intro = intro,
 		event = if event > os.time() then event else 0, freeUsed = false, revives = 0, window = P.window(),
@@ -315,6 +315,7 @@ local function finish(player: Player, part: number, b: buffer): Net.Result
 end
 
 function Runs.Init()
+	Runs.Suspect:Connect(Watch.report)
 	Push("Run.Revive")
 	turn()
 	task.spawn(function()
