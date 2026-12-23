@@ -1011,6 +1011,16 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	for _, s in b.soft do
 		pose[s.p.name] = s.x
 	end
+	-- a.near: с какой стороны бежит сосед по паре (1 справа). В его сторону хвост почти не машет, наружу как хочет.
+	local near = a.near or 0
+	if near ~= 0 then
+		for _, x in kind.Tail do
+			local r = pose[x.name]
+			if r[2] * near > 0 then
+				pose[x.name] = { r[1], r[2] * 0.1, r[3] }
+			end
+		end
+	end
 	-- Крылья сходятся, но друг сквозь друга не идут: у предела взмах мягко гаснет. Там же оно не складывается назад: задний край ушёл бы за середину тела.
 	for _, wing in b.wings do
 		local sum = 0
@@ -1043,10 +1053,10 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		end
 		return got
 	end
-	-- a.road: где зверь стоит поперёк трассы, a.turn: куда он повёрнут, a.sunk: насколько его опустили у обочины. Лапы на дороге, на бордюре и за ним стоят на разной высоте.
+	-- a.road: где зверь стоит поперёк трассы, a.face: куда он повёрнут, a.sunk: насколько его опустили у обочины. Лапы на дороге, на бордюре и за ним стоят на разной высоте.
 	-- Ступня от x до y стоит на самом высоком под ней: бордюр уже широкой лапы и попадает между её краями.
 	local road: number? = a.road
-	local along, across = sin(a.turn or 0), cos(a.turn or 0)
+	local along, across = sin(a.face or 0), cos(a.face or 0)
 	local function earth(x: number, y: number): number
 		if not road then
 			return 0

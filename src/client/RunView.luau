@@ -51,7 +51,7 @@ local bigger = 1 -- рост хранителя: во время события 
 local recordAt = 0
 local HERO_TEAM = "inferno_dragon:normal:16,astral_leviathan:normal:13,spirit_stag:normal:16,storm_wolf:normal:17"
 -- Дикий зверь впереди. out: секунды с тех пор, как пойман или ушёл.
-type Beastie = { rig: Rig.Rig, x: number, gap: number, ring: Frame, label: TextLabel, board: BillboardGui, out: number?, won: boolean, hop: Leap.Hop, side: number }
+type Beastie = { rig: Rig.Rig, x: number, gap: number, far: number, ring: Frame, label: TextLabel, board: BillboardGui, out: number?, won: boolean, from: number?, hop: Leap.Hop, side: number }
 local wild: Beastie? = nil
 local rider: Humanoid? = nil -- кто посажен в сани
 
@@ -101,15 +101,17 @@ local function meet(s: Sim.State)
 	local pet = PetData.pets[w.pet]
 	local rarity = PetData.RARITY[pet.rarity]
 	local color = Color3.fromHex(rarity.color)
-	local rig = Party.petRig(w.pet, "normal", 7 + pet.rarity * 1.7)
+	-- За длинной упряжкой зверь бежит дальше от камеры: и он, и доска над ним крупнее, чтобы на экране не мельчали. Расстояние до упряжки растёт вместе с ним.
+	local far = math.max(1, (party.length + 50) / 130)
+	local rig = Party.petRig(w.pet, "normal", (7 + pet.rarity * 1.7) * math.min(far, 1.35))
 	local anchor = Make.anchor(CFrame.identity, rig.model)
 	anchor.Name = "Board"
-	local board = Ui.new("BillboardGui", { Size = UDim2.fromScale(20, 6), StudsOffsetWorldSpace = Vector3.new(0, 5, 0), AlwaysOnTop = true, LightInfluence = 0 }, anchor)
+	local board = Ui.new("BillboardGui", { Size = UDim2.fromScale(20 * far, 6 * far), StudsOffsetWorldSpace = Vector3.new(0, 5, 0), AlwaysOnTop = true, LightInfluence = 0 }, anchor)
 	local label = Ui.text(board, L.name(pet), UDim2.new(), UDim2.fromScale(1, 0.55), 30, { over = true })
 	label.TextScaled = true
 	local back, fill = Ui.bar(board, UDim2.fromScale(0.5, 0.64), UDim2.fromScale(0.7, 0.14), color, Vector2.new(0.5, 0))
 	back.BackgroundColor3 = Ui.INK
-	wild = { rig = rig, x = 0, gap = w.gap, ring = fill, label = label, board = board, out = nil, won = false, hop = Leap.new(), side = 0 }
+	wild = { rig = rig, x = 0, gap = w.gap * far, far = far, ring = fill, label = label, board = board, out = nil, won = false, hop = Leap.new(), side = 0 }
 	Hud.pop(L.t("wild_near"))
 	Sound.play("wild")
 end
@@ -121,16 +123,20 @@ local function updateWild(dt: number, s: Sim.State)
 	end
 	local w = s.wild
 	local mood: Animator.Mood = "run"
+	local lift = 0
 	if w then
-		v.x, v.gap = w.x, w.gap
+		v.x, v.gap = w.x, w.gap * v.far
 		v.ring.Size = UDim2.fromScale(w.meter, 1)
 		mood = if w.meter > 0.5 then "panic" else "run"
 	else
 		local out = (v.out or 0) + dt
 		v.out = out
 		if v.won then
-			-- Пойман: прыжком к саням.
-			v.gap += (-party.length - v.gap) * (1 - math.exp(-dt * 4))
+			-- Пойман: прыжком через всю упряжку к саням. Сначала вверх, потом назад, иначе пролетел бы сквозь передних.
+			local u = math.min(1, out / 0.9)
+			v.from = v.from or v.gap
+			v.gap = v.from - (party.length + v.from) * u * u * (3 - 2 * u)
+			lift = 4 * u * (1 - u) * (14 + tall * 1.3)
 			v.x += (s.x - v.x) * (1 - math.exp(-dt * 5))
 			mood = "joy"
 		else
@@ -138,12 +144,11 @@ local function updateWild(dt: number, s: Sim.State)
 			v.x += math.sign(v.x + 0.01) * 30 * dt
 		end
 		v.board.Enabled = false
-		if out > 1.1 then
+		if out > (if v.won then 0.9 else 1.1) then -- сел в сани: стоять на них нельзя, он закрыл бы дорогу
 			dropWild()
 			return
 		end
 	end
-	local lift = if v.won then math.sin(math.min(1, (v.out or 0) / 0.9) * math.pi) * 14 else 0
 	local ahead = s.d + party.length + v.gap
 	local body = Leap.body(v.rig)
 	v.side += (Leap.aside(v.hop, s, ahead, v.x, body) - v.x - v.side) * (1 - math.exp(-dt * 16))
@@ -167,7 +172,7 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	(party :: any).loud = true
 	tall = 0
 	for _, p in party.pets do
-		tall = math.max(tall, math.clamp((p.rig.height - 9) * 1.1, 0, 12))
+		tall = math.max(tall, math.clamp((p.rig.height - 9) * 2.2, 0, 16))
 	end
 	local event = not intro and ((Workspace:GetAttribute("YetiEvent") :: number?) or 0) > Workspace:GetServerTimeNow()
 	bigger = if event then 1.25 else 1

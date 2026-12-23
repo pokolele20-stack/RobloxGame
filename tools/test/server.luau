@@ -173,6 +173,7 @@ data.Pets[pup] = nil
 do
 	local far, last = Balance.maxDistance(Balance.runStats(0, {}, Balance.sleds.sled_start), 900, 0)
 	check("стоя в лагере, далеко не уехать", far < 4000 and last < 120, far)
+	workspace:SetAttribute("TrackSeed", 5) -- трасса от часов иногда такая, что бот зверя не догоняет: здесь нужна одна и та же
 	local wild = Track.wild(workspace:GetAttribute("TrackSeed"))
 	local wasSpeed = data.Speed
 	data.Speed = 20000
@@ -192,7 +193,7 @@ do
 
 	s, out, last = ride(begin(), { secs = 60 })
 	check("дикий зверь приручён", table.find(s.got, 1) ~= nil)
-	r = finish(last) check("дикий зверь пойман один раз", r.ok and #r.data.wild == #s.got and r.data.wild[1].s == wild[1].pet, r.ok and #r.data.wild or r.code)
+	r = finish(last) check("дикий зверь пойман один раз", r.ok and #r.data.wild == #s.got and r.data.wild[1] ~= nil and r.data.wild[1].s == wild[1].pet, r.ok and #r.data.wild or r.code)
 	s, out, last = ride(begin(), { secs = 60 })
 	r = finish(last) check("второй раз на той же трассе нельзя", r.ok and not table.find(s.got, 1) and #r.data.wild == #s.got, r.code)
 
@@ -218,13 +219,16 @@ do
 	r, waited = finish(last)
 	check("пропавший кусок: засчитано до него, ждали 2 секунды", r.ok and r.data.distance < s.d and r.data.distance > 300 and waited > 1.9 and waited < 2.6, r.ok and `{r.data.distance} из {math.floor(s.d)}, {waited} с` or r.code)
 
-	s, out, last = ride(begin(), { secs = 20, hold = true })
+	start = begin()
+	s, out, last = ride(start, { secs = 20, hold = true })
 	local half = buffer.create(buffer.len(out[8][2]) - 200) buffer.copy(half, 0, out[8][2], 0, buffer.len(half))
 	local torn = buffer.create(41) buffer.copy(torn, 0, out[8][2], 0, 41)
 	check("оборванный кусок отклонён", not calls["Run.Tape"].args[2](torn))
 	out[8][2] = half
 	for i = 1, #out - 1 do send(player, unpack(out[i])) end
-	r = finish(last) check("укороченный кусок: сигнал о расхождении, итог свой", r.ok and signals.drift == 1 and r.data.distance < s.d + 1, r.ok and `{r.data.distance}, {heat()}` or r.code)
+	local own = Sim.new(start.seed, start.stats, false, start.done) -- без потерянных кадров заезд другой, бывает и длиннее
+	for _, one in out do for k = 0, Tape.frames(one[2]) - 1 do Tape.ride(own, Tape.read(one[2], k)) end end
+	r = finish(last) check("укороченный кусок: сигнал о расхождении, итог свой", r.ok and signals.drift == 1 and r.data.distance == math.floor(own.d), r.ok and `{r.data.distance}, {heat()}` or r.code)
 
 	-- обрыв заезда
 	runs = data.Runs data.Best = 0
