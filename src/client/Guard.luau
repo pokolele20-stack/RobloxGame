@@ -9,6 +9,7 @@ local Zones = require(Shared:WaitForChild("Zones"))
 local Rig = require(script.Parent.Rig)
 local Animator = require(script.Parent.Animator)
 local TrackView = require(script.Parent.TrackView)
+local Alive = require(script.Parent.Alive)
 local Path = require(script.Parent.Path)
 local Leap = require(Shared:WaitForChild("Leap"))
 local Fx = require(script.Parent.Fx)
@@ -28,12 +29,12 @@ local Guard = {
 	d = 0, -- где на дороге стоит
 	up = 0, -- высота прыжка при выходе: камера поднимает взгляд следом
 }
-local zone = 0
 local mood: Animator.Mood = "run"
 local roar = 0 -- сколько ещё рычать
 local enter = math.huge -- время с начала выхода
 local landed = false
 local cleared = 0 -- докуда дорога уже расчищена
+local quake = 0 -- через сколько от топота упадёт следующее дерево
 local hop = Leap.new()
 local fix = Vector3.zero -- сдвиг тела, при котором лапа лежит на санях
 local from = 0
@@ -82,22 +83,16 @@ local function clear(e: any, d: number, half: number, power: number)
 	end
 end
 
-local function color(): Color3
-	return Zones.list[math.max(1, zone)].edge
-end
-
 function Guard.clear()
 	if Guard.rig then
 		Guard.rig:destroy()
 		Guard.rig = nil
 	end
-	zone = 0
 end
 
 -- Новый хранитель начинает выход. big: рост во время события йети.
 function Guard.spawn(index: number, big: number, lead: number?)
 	Guard.clear()
-	zone = index
 	local z = Zones.list[index]
 	local rig = Rig.new(z.guard, Rig.heightFor(z.guard, z.guardSize * big), nil, if big > 1 then "gold" else "normal", z.guard)
 	rig.anim.onStep = function(at: Vector3, heavy: number)
@@ -135,16 +130,14 @@ local function trample(s: Sim.State, a: number, b: number, forward: Vector3)
 	for index = math.max(0, math.floor(a / Track.CHUNK)), math.floor(math.max(0, b) / Track.CHUNK) do
 		for _, item in Sim.chunk(s, index) do
 			if item.d > a and item.d <= b and (item.kind == "block" or item.kind == "drop") and math.abs(item.x - Guard.x) < math.min(Guard.half, 20) then
-				local at = TrackView.take(item.id)
-				if at then
-					Fx.smash(at, Zones.list[item.zone].edge, forward * s.v * 0.6)
+				if TrackView.smash(item.id, forward * s.v * 0.6) then
 					Sound.play("smash", 0.7, 0.6)
 				end
 			end
 		end
 	end
-	for i, at in TrackView.sweep(a, b, Guard.x, Guard.half * 0.7) do
-		Fx.smash(at * CFrame.new(0, 4, 0), Zones.list[Zones.indexAt(b)].edge, forward * s.v * 0.5)
+	for i, at in TrackView.sweep(a, b, Guard.x, Guard.half * 0.7, forward * s.v) do
+		Fx.smash(at * CFrame.new(0, 4, 0), forward * s.v * 0.5)
 		if i == 1 then
 			Sound.play("smash", 0.4, 0.8)
 		end
@@ -152,7 +145,7 @@ local function trample(s: Sim.State, a: number, b: number, forward: Vector3)
 end
 
 local function impact(at: CFrame, power: number, dust: number?)
-	Fx.smash(at, color(), Vector3.zero)
+	Fx.smash(at, Vector3.zero)
 	Fx.burst(at, dust or 34, { color = Color3.new(1, 1, 1), size = 9, life = 0.9, speed = 46, smoke = true })
 	Fx.shake(power)
 end
@@ -201,6 +194,17 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 		trample(s, cleared, d + 8, Path.frame(d).LookVector)
 	end
 	cleared = math.max(cleared, d + 8)
+	quake -= dt
+	if not start and quake < 0 and enter > Guard.ENTER and Guard.lead < 60 then
+		-- Падает секунду, поэтому начинает далеко впереди: ложится, когда сани рядом. И с другого края: свой он закрывает собой.
+		local at = TrackView.quake(s.d + 25 + s.v * 0.7, -Guard.side, Path.frame(s.d).LookVector)
+		if at then
+			quake = 1 + math.random() * 0.5
+			Fx.burst(at * CFrame.new(0, 2, 0), 10, { color = Color3.new(1, 1, 1), size = 5, life = 0.7, speed = 16, smoke = true })
+			Sound.play("smash", 0.5, 0.5)
+		end
+	end
+	Alive.push(d + 14, Guard.x, 58, 1.7) -- деревья отшатываются от него
 
 	-- Арки над дорогой он перепрыгивает.
 	if enter > Guard.ENTER * 0.6 and not hop.to then

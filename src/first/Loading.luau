@@ -12,7 +12,7 @@ local Workspace = game:GetService("Workspace")
 
 local Loading = {}
 
-local MODELS = 186 -- сколько файлов в assets/rbxm: доля, пока не пришли все
+local MODELS = 196 -- сколько файлов в assets/rbxm: доля, пока не пришли все
 local PATIENCE = 15 -- столько ждём остальное, когда нужное для начала уже есть
 local LIMIT = 45 -- дальше не держим, даже если файл так и не скачался
 local WORKERS = 16
@@ -20,7 +20,7 @@ local STUCK = 20 -- один зависший файл не держит оче�
 
 -- Что нужно для фильма и первой погони, по порядку.
 local FIRST = { "yeti_king", "cave", "egg_snow", "nest", "start_gate", "sled_husky", "inferno_dragon", "astral_leviathan", "spirit_stag", "storm_wolf",
-	"snow_a", "snow_b", "snow_c", "snow_o1", "snow_o2", "snow_r", "snow_s", "snow_side", "snow_bit1", "snow_bit2", "snow_big", "coin", "ramp", "boost", "chest",
+	"snow_a", "snow_b", "snow_c", "snow_o1", "snow_o2", "snow_r", "snow_s", "snow_side", "snow_side2", "snow_bit1", "snow_bit2", "snow_big", "coin", "ramp", "boost", "chest",
 	"pine_a", "pine_b", "pine_c", "mount_a", "mount_b", "board", "lantern", "fence", "flag", "cabin", "lodge" }
 
 local hex = Color3.fromHex

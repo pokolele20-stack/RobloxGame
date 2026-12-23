@@ -20,6 +20,7 @@ local Party = require(script.Parent.Party)
 local Path = require(script.Parent.Path)
 local Animator = require(script.Parent.Animator)
 local TrackView = require(script.Parent.TrackView)
+local Alive = require(script.Parent.Alive)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
 local Hud = require(script.Parent.Hud)
@@ -43,7 +44,8 @@ type Plot = {
 }
 type Station = { window: string, at: Vector3, ring: Part, sign: BillboardGui, inside: boolean }
 local plots: { [Player]: Plot } = {}
-local lively: { { rig: Rig.Rig, at: CFrame, faint: number } } = {} -- костёр, флаги, фонари: у них качаются узлы
+type Thin = { model: Model, at: CFrame, faint: number, spark: ParticleEmitter? }
+local thin: { Thin } = {} -- фонари, флаги, указатель, костёр: гаснут между камерой и игроком
 local stations: { Station } = {}
 local lastX: { [Player]: number } = {}
 local yeti: Rig.Rig? = nil
@@ -65,10 +67,10 @@ local function billboard(parent: BasePart, size: UDim2, offset: Vector3): (Billb
 	return g, label
 end
 
-local function alive(id: string, at: CFrame)
-	local rig = Rig.new(id)
-	rig:place(at)
-	table.insert(lively, { rig = rig, at = at, faint = 0 })
+local function lone(id: string, at: CFrame, height: number?): Thin
+	local item: Thin = { model = Rig.static(id, height, at, nil, folder), at = at, faint = 0 }
+	table.insert(thin, item)
+	return item
 end
 
 -- Невидимая преграда.
@@ -107,6 +109,11 @@ local function house(id: string, at: CFrame)
 	local middle, size = model:GetBoundingBox()
 	model:PivotTo(at)
 	solid(size * Vector3.new(0.8, 1, 0.8), at * middle)
+end
+
+-- Дым из трубы.
+local function smoke(at: CFrame, size: number)
+	Make.emitter(Make.anchor(at, folder), { color = c("E9EEF5"), color2 = c("C9D3E0"), size = size, life = 5, speed = 5, spread = 9, rate = 5, smoke = true, gravity = -1.2 })
 end
 
 -- Круг на снегу: зашёл в него, открылось окно.
@@ -266,9 +273,11 @@ function Camp.build()
 		end
 	end
 	for side = -1, 1, 2 do
-		house("cabin", CFrame.new(side * 92, 0, 262) * CFrame.Angles(0, side * 0.9, 0))
+		local at = CFrame.new(side * 92, 0, 262) * CFrame.Angles(0, side * 0.9, 0)
+		house("cabin", at)
+		smoke(at * CFrame.new(-6.6, 27, 3.4), 3)
 		for i = 0, 4 do
-			alive("lantern", CFrame.new(side * 27, 0, 168 - i * 76) * CFrame.Angles(0, side * math.pi / 2, 0))
+			lone("lantern", CFrame.new(side * 27, 0, 168 - i * 76) * CFrame.Angles(0, side * math.pi / 2, 0))
 			post(1, 11, CFrame.new(side * 27, 0, 168 - i * 76))
 		end
 		for i = 0, 6 do
@@ -277,8 +286,13 @@ function Camp.build()
 	end
 	-- Площадь.
 	house("lodge", CFrame.new(0, 0, 296))
+	smoke(CFrame.new(-9, 45, 301), 4.6)
 	house("stall", CFrame.new(-44, 0, 236) * CFrame.Angles(0, -math.pi / 2, 0))
-	house("garage", CFrame.new(44, 0, 236) * CFrame.Angles(0, math.pi / 2, 0))
+	local shed = CFrame.new(44, 0, 236) * CFrame.Angles(0, math.pi / 2, 0)
+	house("garage", shed)
+	Rig.static("sled_crystal", nil, shed * CFrame.new(0.8, 1.4, 0), nil, folder)
+	lone("sign", CFrame.new(27, 0, 196) * CFrame.Angles(0, 0.35, 0), 12)
+	post(1, 12, CFrame.new(27, 0, 196))
 	house("podium", CFrame.new(0, 0, 262))
 	for i, spot in { { 0, 6 }, { -8.6, 4.2 }, { 8.6, 3 } } do
 		local at = CFrame.new(spot[1], spot[2], 262)
@@ -286,12 +300,12 @@ function Camp.build()
 		label.TextColor3 = c(({ "FFE04A", "E6F0FF", "FFB27A" })[i])
 		podium[i] = { rig = nil, key = "", at = at, label = label }
 	end
-	alive("campfire", CFrame.new(0, 0.3, 222))
+	local fire = lone("campfire", CFrame.new(0, 0.3, 222))
 	post(4.2, 10, CFrame.new(0, 0, 222)) -- выше прыжка: в огонь не запрыгнуть
-	Make.emitter(Make.anchor(CFrame.new(0, 4, 222), folder), { color = c("FFB347"), color2 = c("FF5A1F"), size = 1.4, life = 1.6, speed = 9, spread = 24, rate = 14, gravity = -4 })
+	fire.spark = Make.emitter(Make.anchor(CFrame.new(0, 4, 222), folder), { color = c("FFB347"), color2 = c("FF5A1F"), size = 1.4, life = 1.6, speed = 9, spread = 24, rate = 14, gravity = -4 })
 	for i = 1, 4 do
 		local at = CFrame.new((if i % 2 == 0 then 1 else -1) * 30, 0, if i > 2 then 186 else -112)
-		alive("flag", at)
+		lone("flag", at)
 		post(0.8, 12, at)
 	end
 	-- Доска следов у ворот.
@@ -305,6 +319,11 @@ function Camp.build()
 	Workspace:GetAttributeChangedSignal("TrackSeed"):Connect(drawBoard)
 	-- Пещера, в которой спит король йети.
 	house("cave", YETI * CFrame.new(0, 0, 10))
+	for _, model in folder:GetDescendants() do
+		if model:IsA("Model") then
+			Alive.add(model)
+		end
+	end
 	solid(Vector3.new(36, 30, 16), YETI * CFrame.new(0, 15, -5.4)) -- до края бороды и лап: под спящего не зайти
 
 	station("trade", Vector3.new(-28, 0, 236), "FFD93D")
@@ -573,10 +592,10 @@ local function every(at: Vector3, size: number, near: number): number
 end
 
 -- Гасит то, что закрыло бы собой весь экран, и возвращает обратно. Отдаёт, насколько оно уже погасло.
-local function fade(rig: Rig.Rig, now: number, want: number, dt: number): number
+local function fade(model: Model, now: number, want: number, dt: number): number
 	if now ~= want then
 		now += math.clamp(want - now, -dt * 7, dt * 7)
-		for _, part in rig.model:GetDescendants() do
+		for _, part in model:GetDescendants() do
 			if part:IsA("BasePart") then
 				part.LocalTransparencyModifier = now
 			end
@@ -916,8 +935,8 @@ function Camp.update(dt: number, inCamp: boolean)
 					-- Игрок ходит между дорожками. Зверь или щит дорожки между ним и камерой закрыл бы его целиком: такой исчезает.
 					local k, body = p.mill.scale, p.rig.full or p.rig.size
 					local within = crosses(p.base, Vector3.new(5.3, 7, 9.7) * k, eye, head) or not away and crosses(p.at, Vector3.new(body.X, p.rig.size.Y, body.Z) / 2, eye, head)
-					fade(p.mill, p.faint, if within then 1 else 0, dt)
-					p.faint = fade(p.rig, p.faint, if within then 1 else 0, dt)
+					fade(p.mill.model, p.faint, if within then 1 else 0, dt)
+					p.faint = fade(p.rig.model, p.faint, if within then 1 else 0, dt)
 				end
 				plot.gone = away
 				local belt = 0
@@ -941,9 +960,7 @@ function Camp.update(dt: number, inCamp: boolean)
 					end
 					n.label.Text = if ready then L.t("hatch") else L.time(n.ready - now)
 					n.label.TextColor3 = if ready then c("FFC94A") else Color3.new(1, 1, 1)
-					local wobble = if ready then math.sin(t * 18) * 0.16 * math.max(0, math.sin(t * 3 + i)) else math.sin(t * 2 + i) * 0.03
-					local hop = if ready then math.abs(math.sin(t * 3 + i)) * 0.8 else 0
-					n.rig:place(n.at * CFrame.new(0, hop, 0) * CFrame.Angles(0, 0, wobble))
+					Alive.nest(n.rig, n.at, ready, i)
 				end
 			end
 		end
@@ -979,7 +996,7 @@ function Camp.update(dt: number, inCamp: boolean)
 		guide(mine, root, now, t)
 	end
 	eye *= Vector3.new(1, 0, 1)
-	for i, item in lively do
+	for _, item in thin do
 		-- Фонарь между камерой и игроком закрыл бы весь экран: такой исчезает.
 		local faint = 0
 		if root then
@@ -988,11 +1005,11 @@ function Camp.update(dt: number, inCamp: boolean)
 			local u = math.clamp((base - eye):Dot(way) / math.max(way:Dot(way), 0.01), 0, 0.75)
 			faint = if (eye + way * u - base).Magnitude < 4.5 then 1 else 0
 		end
-		item.faint = fade(item.rig, item.faint, faint, dt)
-		item.rig:set("Flame", math.sin(t * 7) * 0.08, t * 1.5, math.cos(t * 9) * 0.08)
-		item.rig:set("Flag", 0, math.sin(t * 2.6 + i) * 0.3 + math.sin(t * 7 + i) * 0.08)
-		item.rig:set("Lamp", math.sin(t * 1.9 + i) * 0.07, 0, math.sin(t * 2.3 + i * 2) * 0.09)
-		item.rig:place(item.at)
+		item.faint = fade(item.model, item.faint, faint, dt)
+		if item.spark and item.spark.Enabled == (item.faint > 0.3) then -- искры растаявшего костра летели поверх игрока
+			item.spark.Enabled = item.faint <= 0.3
+			item.spark:Clear()
+		end
 	end
 	-- Йети спит, пока его не разбудят.
 	local event = ((Workspace:GetAttribute("YetiEvent") :: number?) or 0) > now

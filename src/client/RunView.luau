@@ -4,9 +4,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Sim = require(Shared:WaitForChild("Sim"))
+local Zones = require(Shared:WaitForChild("Zones"))
 local Tape = require(Shared:WaitForChild("Tape"))
 local Balance = require(Shared:WaitForChild("Balance"))
-local Zones = require(Shared:WaitForChild("Zones"))
 local Weather = require(Shared:WaitForChild("Weather"))
 local PetData = require(Shared:WaitForChild("PetData"))
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"))
@@ -14,6 +14,7 @@ local Env = require(script.Parent.Env)
 local Rig = require(script.Parent.Rig)
 local Animator = require(script.Parent.Animator)
 local TrackView = require(script.Parent.TrackView)
+local Alive = require(script.Parent.Alive)
 local Party = require(script.Parent.Party)
 local Path = require(script.Parent.Path)
 local Leap = require(Shared:WaitForChild("Leap"))
@@ -317,14 +318,14 @@ local function react(s: Sim.State, events: { Sim.Event })
 	for _, e in events do
 		local item = e.item
 		if e.kind == "coin" and item then
-			local at = TrackView.take(item.id)
+			local at = TrackView.take(item.id, true)
 			if at then
 				Fx.coin(at)
 			end
 			Sound.play("coin", 1.4 + math.min(0.6, (s.coinCount % 12) * 0.05))
 			Hud.coin()
 		elseif e.kind == "egg" and item then
-			local at = TrackView.take(item.id)
+			local at = TrackView.take(item.id, true)
 			if at then
 				Fx.burst(at, 26, { color = Color3.fromHex("FFF27A"), color2 = Color3.fromHex("FF8AF0"), size = 2.6, life = 0.8, speed = 34 })
 			end
@@ -347,13 +348,13 @@ local function react(s: Sim.State, events: { Sim.Event })
 		elseif e.kind == "escaped" then
 			Hud.pop(L.t("escaped"), true)
 		elseif e.kind == "rage" and item then
-			TrackView.take(item.id)
+			TrackView.take(item.id, true)
 			Sound.play("nitro")
 			Hud.pop(L.t("rage"))
 			Hud.flash("FF9A3D")
 			Fx.shake(3)
 		elseif (e.kind == "shield_up" or e.kind == "magnet_up") and item then
-			TrackView.take(item.id)
+			TrackView.take(item.id, true)
 			Sound.play("egg")
 			Hud.pop(L.t(e.kind), true)
 		elseif e.kind == "mud" then
@@ -364,13 +365,11 @@ local function react(s: Sim.State, events: { Sim.Event })
 			TrackView.take(item.id)
 			Sound.play("jump", 0.7)
 		elseif e.kind == "smash" and item then
-			local at = TrackView.take(item.id)
-			Fx.smash(at or party.frame, Zones.list[item.zone].edge, party.frame.LookVector * s.v)
+			TrackView.smash(item.id, party.frame.LookVector * s.v)
 			Sound.play("smash")
 			Fx.shake(2)
 		elseif (e.kind == "crash" or e.kind == "shield") and item then
-			local at = TrackView.take(item.id)
-			Fx.smash(at or party.frame, Zones.list[item.zone].edge, party.frame.LookVector * s.v)
+			TrackView.smash(item.id, party.frame.LookVector * s.v)
 			Sound.play("crash")
 			Fx.shake(if e.kind == "crash" then 4.5 else 2)
 			if e.kind == "crash" then
@@ -548,7 +547,7 @@ function RunView.update(dt: number)
 		mood = "idle"
 	end
 
-	TrackView.update(s.d, s.t)
+	TrackView.update(s.d, s.t, dt)
 	updateWild(dt, s)
 	if recordAt > 200 and s.d > recordAt then
 		recordAt = 0
@@ -575,6 +574,7 @@ function RunView.update(dt: number)
 		party:update(dt, s.d, s.x, s.y, if phase == "start" then 0 else s.v, s.vx, mood, s, flight)
 		Sound.ride(if phase == "start" then 30 else s.v, s.y > 0.4)
 	end
+	Alive.home = party.frame -- сюда летит собранное
 	-- Персонаж погиб и родился заново посреди заезда: садится обратно.
 	local _, humanoid = character()
 	if humanoid ~= rider then

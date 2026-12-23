@@ -336,14 +336,14 @@ class Model:
         for name, pick in [(self.id, lambda c: not c.startswith(glow))] + [(f'{self.id}_{g}', lambda c, g=g: c == g) for g in self.colors if g.startswith(glow)]:
             T = [t for t in self.t if pick(t[0])]
             if not T: continue
-            key, V, W, F, C, G = {}, [], [], [], [], []
+            key, V, W, F, C, G, S = {}, [], [], [], [], [], []
             for c, q, w, g in T:
                 f = []
                 for p, x in zip(q, w):
                     k = (tuple(np.round(p, 4)), g)
                     if k not in key: key[k] = len(V); V.append(p); W.append(x)
                     f.append(key[k])
-                if len(set(f)) == 3: F.append(f); C.append(c); G.append(g.startswith('web'))
+                if len(set(f)) == 3: F.append(f); C.append(c); G.append(g.startswith('web')); S.append(g.startswith('round'))
             me = bpy.data.meshes.new(name); me.from_pydata([v.tolist() for v in V], [], F); me.update()
             ob = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(ob)
             for i, w in enumerate(W):
@@ -352,11 +352,12 @@ class Model:
                     (ob.vertex_groups.get(b) or ob.vertex_groups.new(name=b)).add([i], x, 'REPLACE')
             me.polygons.foreach_set('use_smooth', [True] * len(me.polygons)); ang = math.radians(smooth)
             bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table(); names = sorted(set(C))
-            for f, c in zip(bm.faces, C): f.material_index = names.index(c)
+            soft = bm.faces.layers.int.new('Soft')     # группа round...: круглое при малом числе граней (снег, ягоды, пламя)
+            for f, c, g in zip(bm.faces, C, S): f.material_index = names.index(c); f[soft] = g
             keep = {v for f, g in zip(bm.faces, G) if g for v in f.verts}     # перепонки не упрощать: иначе при сгибе расходятся швы
             bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=.004)
             bmesh.ops.dissolve_limit(bm, angle_limit=.03, verts=[v for v in bm.verts if v not in keep], edges=[e for e in bm.edges if not (e.verts[0] in keep and e.verts[1] in keep)], delimit={'MATERIAL'}); bmesh.ops.triangulate(bm, faces=bm.faces)
-            for e in bm.edges: e.smooth = len(e.link_faces) == 2 and e.calc_face_angle(4) < ang and e.link_faces[0].material_index == e.link_faces[1].material_index
+            for e in bm.edges: e.smooth = len(e.link_faces) == 2 and e.calc_face_angle(4) < (1.15 if all(f[soft] for f in e.link_faces) else ang) and e.link_faces[0].material_index == e.link_faces[1].material_index
             sl = bm.faces.layers.int.new('Slot'); order = list(self.colors)
             for f in bm.faces: f.smooth = True; f[sl] = order.index(names[f.material_index]); f.material_index = 0
             bm.to_mesh(me); bm.free(); self._shade(me, order, name == self.id); self.tris = getattr(self, 'tris', []) + [len(me.polygons)]

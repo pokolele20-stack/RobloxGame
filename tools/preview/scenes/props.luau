@@ -4,7 +4,7 @@ local Zones = require(Shared.Zones)
 local n = tonumber("--ARG") or 1
 local ids = {}
 if n <= 8 then
-	for _, k in { "a", "b", "c", "side", "bit1", "bit2", "o1", "o2", "r", "s", "gate", "big" } do table.insert(ids, Zones.list[n].id .. "_" .. k) end
+	for _, k in { "a", "b", "c", "side", "side2", "bit1", "bit2", "o1", "o2", "r", "s", "gate", "big" } do table.insert(ids, Zones.list[n].id .. "_" .. k) end
 elseif n == 9 then
 	ids = { "board", "cabin", "lodge", "campfire", "cave", "fence", "garage", "lantern", "podium", "sign", "stall", "start_gate", "mount_a", "mount_b", "mill_1", "mill_2", "mill_3", "mill_4" }
 else
@@ -22,7 +22,8 @@ for i, id in ids do
 	local m = Rig.static(id, nil, base, nil, Rig.root)
 	local box, size = m:GetBoundingBox()
 	local r = math.max(size.Y, size.X * 0.75, size.Z * 0.75)
-	cam.CFrame = CFrame.lookAt(box.Position + Vector3.new(-0.75, 0.42, -1).Unit * r * 1.75, box.Position)
+	local from = if string.find(id, "_side") then Vector3.new(1, 0.45, -0.5) else Vector3.new(-0.75, 0.42, -1) -- вал снимаем с дороги, а не с тыла
+	cam.CFrame = CFrame.lookAt(box.Position + from.Unit * r * 1.75, box.Position)
 	shot(id, "3d")
 end
 return done()
