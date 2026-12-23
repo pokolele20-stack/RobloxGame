@@ -14,6 +14,7 @@ data({ runs = 2 })
 root.CFrame = State.campSpawn()
 for _ = 1, 30 do frame(1 / 30, true) end
 WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(-8, 14, 150), Vector3.new(-66, 5, 122))
+Offer.update(1 / 30)
 assert(not Offer.tick(), "до заезда предлагать нельзя")
 data({ runs = 3 }) assert(Offer.tick(), "после третьего заезда должно выйти")
 for _ = 1, 10 do Offer.update(1 / 30) end
