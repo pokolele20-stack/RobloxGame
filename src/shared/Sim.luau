@@ -34,6 +34,11 @@ S.PATIENCE = { 8, 8, 8.5, 9 }
 
 -- Сколько дороги позади и впереди саней расчищает сцена: выход хранителя и поимка.
 S.ROOM = { zone = { 70, 130 }, caught = { 80, 90 } }
+-- Выход хранителя: камера смотрит назад 2,35 с. Столько дорога пуста, и ещё полторы секунды после этого сани ни за что не цепляются.
+S.SCENE, S.SAFE = 2.4, 4
+function S.room(s: State): { number }
+	return { S.ROOM.zone[1], math.max(S.ROOM.zone[2], math.max(s.v, s.stats.cruise * 1.38) * S.SCENE + 20) }
+end
 
 -- done: миры, чьи звери на этой трассе уже пойманы.
 function S.new(seed: number, stats: Balance.RunStats, intro: boolean?, done: { number }?): State
@@ -207,8 +212,8 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	if zone ~= s.zone then
 		s.zone = zone
 		s.boost = math.max(s.boost, 1.2)
-		s.ghost = math.max(s.ghost, 1.6) -- пока камера смотрит назад, препятствия не страшны
-		clear(s, S.ROOM.zone)
+		s.ghost = math.max(s.ghost, S.SAFE)
+		clear(s, S.room(s))
 		table.insert(events, { kind = "zone", value = zone })
 	end
 	return events

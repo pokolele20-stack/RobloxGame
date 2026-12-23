@@ -42,6 +42,7 @@ type Plot = {
 	key: string, team: string, built: number, members: { Party.Member }, folder: Folder, pets: { Runner },
 	eggs: string, nests: { Nest }, party: any, raced: number, base: CFrame, mill: Rig.Rig, sign: BillboardGui?,
 	owed: number, late: number, still: number, gone: boolean, -- сколько не считались позы зверей площадки и упряжки на трассе, сколько упряжка не двигалась; звери уехали
+	goes: TextLabel?, -- «скорость саней» на вывеске дорожки: видно, зачем бегать
 	buried: boolean, -- упряжка спрятана под снегом
 }
 type Station = { window: string, at: Vector3, ring: Part, sign: BillboardGui, inside: boolean }
@@ -591,7 +592,9 @@ local function makePlot(player: Player, key: string): Plot
 		plot.sign = Ui.new("BillboardGui", { Size = UDim2.fromScale(21, 6), LightInfluence = 0, MaxDistance = 300 }, Make.anchor(spot * CFrame.new(0, 17.5, 0), f)) :: BillboardGui
 		local plate = Ui.panel(plot.sign, UDim2.new(), UDim2.fromScale(1, 1), Ui.C.red, nil, "world")
 		Ui.text(plate, L.t("run_here"), UDim2.fromScale(0.07, 0.09), UDim2.fromScale(0.86, 0.45), 24).TextScaled = true
-		Ui.text(plate, L.t("run_x2"), UDim2.fromScale(0.07, 0.53), UDim2.fromScale(0.86, 0.27), 24, { color = Ui.C.yellow }).TextScaled = true
+		local goes = Ui.text(plate, "", UDim2.fromScale(0.07, 0.53), UDim2.fromScale(0.86, 0.27), 24, { color = Ui.C.yellow })
+		goes.TextScaled = true
+		plot.goes = goes
 	end
 	-- Доска с именем хозяина на столбах позади зверей.
 	for side = -1, 1, 2 do
@@ -1023,6 +1026,10 @@ function Camp.update(dt: number, inCamp: boolean)
 			if inCamp and (rare > 0 or player == Env.player) then
 				if plot.sign then
 					plot.sign.Enabled = not gym.on
+					if plot.goes and State.data then
+						local fast = Balance.cruise((player:GetAttribute("Speed") :: number?) or 0, State.data.up.runners or 0)
+						plot.goes.Text = L.t("run_sled", string.format("%.1f", fast))
+					end
 					-- Кто дорожку уже освоил, тому большая вывеска ни к чему: вблизи она ложится на надписи вверху экрана.
 					local known = State.data ~= nil and State.data.settings.mill == true
 					plot.sign.Size, plot.sign.StudsOffsetWorldSpace = if known then UDim2.fromScale(11, 3.2) else UDim2.fromScale(21, 6), Vector3.new(0, if known then -3 else 0, 0)

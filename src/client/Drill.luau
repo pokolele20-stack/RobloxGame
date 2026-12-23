@@ -329,7 +329,7 @@ function Drill.touch(at: Vector2)
 	local meant = calm(d)
 	if b and not b.help then
 		catch(d, b)
-	elseif b and meant and b.age >= 1 then
+	elseif b and (meant or d.hud:aimed(b, at)) and b.age >= 0.6 then
 		buy(d, b)
 	else
 		press(d)

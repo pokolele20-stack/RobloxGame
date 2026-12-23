@@ -151,7 +151,6 @@ end
 
 local function hang(e: any, side: number, row: number, stay: number, mult: number, look: { any }, wide: number, tall: number): Board
 	local f = Ui.panel(e.root, UDim2.fromOffset(-900, -900), UDim2.fromOffset(wide, tall), look[1], V2(0.5, 0.5), "card")
-	Ui.rays(f, UDim2.fromScale(0.5, 0.5), 0.2)
 	f.ZIndex = 2
 	local big = large()
 	local b: Board = {
@@ -209,6 +208,13 @@ function H.under(e: any, at: Vector2): Board?
 		end
 	end
 	return nil
+end
+
+-- Палец попал в жёлтую середину с ценой: на телефоне между рывками пауз не бывает, это и есть покупка.
+function H.aimed(_e: any, b: Board, at: Vector2): boolean
+	local _, _, s = view()
+	local p = at / s - b.at
+	return math.abs(p.X) < b.w * 0.42 and math.abs(p.Y) < b.h * 0.42
 end
 
 -- Доска с этой стороны: для клавиш. Платной тут нет, у неё своя.
@@ -609,7 +615,6 @@ function H.result(e: any, r: any)
 	local best = math.max(r.best, r.meters)
 	local text = if r.flag then L.t("drill_first", Rules.FLAG) elseif best < Rules.FLAG then L.t("drill_short", L.far(Rules.FLAG - r.meters)) elseif r.meters < best then L.t("goal_record", L.far(best - r.meters + 1)) else L.t("best_far", L.far(best))
 	local card = Ui.panel(f, UDim2.fromOffset(28, 222), UDim2.fromOffset(604, 104), if r.flag then C.pink else C.blue)
-	Ui.rays(card, UDim2.fromOffset(66, 48), 0.2)
 	Ui.sticker(card, if r.flag then "treat" else "flag_gold", UDim2.fromOffset(66, 44), UDim2.fromOffset(136, 136)).Rotation = -6
 	Ui.text(card, text, UDim2.fromOffset(134, if r.flag then 10 else 0), UDim2.new(1, -150, if r.flag then 0 else 1, if r.flag then 38 else -7), Ui.fitpx(text, 440, 31, true), { align = LEFT })
 	if r.flag then
