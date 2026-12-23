@@ -40,6 +40,23 @@ local function lid(e: any, side: number)
 		cap.v = V3(math.abs(cap.v.X) * side, cap.v.Y, cap.v.Z)
 	end
 end
+-- Дикий приходит без яйца, стоять в чаше ему не на чем. Возвращает 1 с яйцом и 0 без него, а съёмку до секунды till опускает на drop.
+local function bare(e: any, till: number, drop: number): number
+	if e.r.egg then
+		return 1
+	end
+	local act = table.clone(e.act)
+	act.shots = table.clone(act.shots)
+	for i, one in act.shots do
+		if one.t < till then
+			local low = table.clone(one)
+			low.look -= drop / e.tall
+			act.shots[i] = low
+		end
+	end
+	e.act, e.reel = act, nil
+	return 0
+end
 -- Борода и клюв, задевшие землю, приподнимают всё тело, и вниз оно сходит медленно: после поклона зверь висел бы над опорой. Здесь сходит за три кадра.
 local function sit(e: any)
 	local a = e.rig.anim
@@ -61,7 +78,7 @@ E.frost_jerboa = { time = 2.8, bowl = true, hero = { turn = 0.34, high = 0.34, l
 }, play = function(e: any): Move
 	local h = e.tall
 	local bowl = 2.5 -- на чём стоит внутри чаши
-	local egg = if e.r.egg then 1 else 0 -- дикий приходит без чаши: стоит на снегу
+	local egg = bare(e, 1, 2.6)
 	local far = h * 0.62
 	local play = e:path({
 		{ 0, 0, 0.2, y = (bowl - 2.4) * egg, yaw = -0.35 },
@@ -644,7 +661,7 @@ E.spirit_stag = { time = 4.95, bowl = true, hero = { turn = 0.44, high = 0.12, l
 	local cub = e.cub
 	e:scale(cub * 0.4) -- рога шире чаши: внутри он совсем маленький и растёт уже над краем
 	local fz = -h * 0.3
-	local egg = if e.r.egg then 1 else 0 -- дикий приходит без чаши: растёт прямо из травы
+	local egg = bare(e, 1.8, 1.9) -- дикий растёт прямо из травы
 	local play = e:path({
 		{ 0, 0, 0, y = 1.2 * egg, yaw = -0.1 },
 		{ 0.5, 0, 0, y = 2.0 * egg, yaw = -0.05 },
