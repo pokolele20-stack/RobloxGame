@@ -135,7 +135,6 @@ E.candy_glaucus = { time = 2.95, hero = { turn = 0.36, high = 0.26, look = 0.38,
 		{ GLASS - 0.12, { reach = -1.2, tail = 0.2 } },
 		{ GLASS + 0.12, { reach = 0.9, head = 0.12, tail = 0.5 } },
 		{ 1.62, { reach = 0.3, tilt = 0.45, head = 0.05 } },
-		{ 1.68, { reach = 0.35, tilt = 0.42, head = 0.05, shut = 1 } },
 		{ 1.78, { reach = 0.3, tilt = 0.2 } },
 		{ 1.92, { reach = 0.1, tilt = -0.35, head = -0.08 } },
 		{ BACK, { reach = -0.6, head = 0.05 } },
@@ -145,7 +144,6 @@ E.candy_glaucus = { time = 2.95, hero = { turn = 0.36, high = 0.26, look = 0.38,
 		{ 3.4, { reach = 0.7, tail = 0.7 } },
 		{ 4.4, { tail = 0.4 } },
 	})
-	-- Моргнул в стекло.
 	e:cue(0.02, function()
 		e:boom(0.2, "jump", 1.5)
 	end)
@@ -201,16 +199,18 @@ E.candy_baku = { time = 3.6, bowl = true, hero = { turn = 0.4, high = 0.3, look 
 		{ DROP + 0.26, 0, 0, how = "fly", yaw = 0.7 },
 		{ SIP, 0, 0, yaw = 1.0 },
 		{ BLOW - 0.1, 0, 0, yaw = 1.0 },
-		{ BLOW + 0.75, 0, 0, yaw = 0.3 },
+		{ BLOW + 0.2, 0, 0, yaw = 1.0 },
+		{ BLOW + 0.95, 0, 0, yaw = 0.05 },
 	}, DROP, DROP + 0.34, { 0.02, 0.5, e.cub * 1.3 })
 	-- Сон висит над хоботом: комки сахарной ваты.
-	local pink = { c("FFB3DC"), WHITE, c("FFD1EC"), c("BFE6FF") }
 	local puffs = {}
-	for i = 1, 11 do
+	for i = 1, 20 do
 		local a = i * 2.4
-		local d = h * 0.115 * math.sqrt(i - 1)
-		local k = h * (0.25 - 0.008 * i)
-		puffs[i] = { e:ball(V3(k, k * 0.9, k), AWAY, pink[i % 4 + 1]), V3(cos(a) * d * 1.15, sin(a) * d * 0.62, sin(i * 5) * h * 0.05), SIP + 0.2 + (12 - i) * 0.062, k }
+		local d = h * 0.078 * math.sqrt(i - 1)
+		local k = h * (0.25 - 0.006 * i)
+		local y = sin(a) * d * 0.6
+		-- Низ у облака плоский и темнее, верх кудрявый и белый.
+		puffs[i] = { e:ball(V3(k, k * 0.9, k), AWAY, c("FFA9D6"):Lerp(c("FFF4FB"), math.clamp(0.5 + y / h * 4, 0, 1))), V3(cos(a) * d * 1.35, if y < 0 then y * 0.5 else y, sin(i * 5) * h * 0.07), SIP + 0.2 + (21 - i) * 0.034, k }
 	end
 	local bubble = e:orb("bubble", WHITE, 0.1)
 	e:act_("sneeze", BLOW - 0.52, 0.95, 0.55)
@@ -222,7 +222,10 @@ E.candy_baku = { time = 3.6, bowl = true, hero = { turn = 0.4, high = 0.3, look 
 		{ WAKE + 0.05, { shut = 1, lift = -0.4 * leg / h, neck = 0.05, ears = 0.5 } },
 		{ WAKE + 0.12, { shut = 0, lift = -0.35 * leg / h, neck = 0.1, ears = 0.6 } },
 		{ SIP + 0.05, { neck = 0.12, head = 0.12, ears = 0.5, F = { 0, 0, 0 } } },
-		{ SIP + 0.35, { neck = 0.2, head = 0.05, slide = -0.03, pitch = 0.03, ears = 0.3 } },
+		{ SIP + 0.22, { neck = 0.02, head = -0.05, slide = -0.05, pitch = -0.05, chest = -0.08, ears = -0.3, lift = -0.03 } },
+		{ SIP + 0.5, { neck = 0.14, head = 0.04, slide = 0.0, pitch = 0.02, chest = 0.05, ears = 0.5 } },
+		{ SIP + 0.62, { neck = 0.12, head = 0, slide = -0.01, pitch = 0, chest = 0.02, ears = 0.1 } },
+		{ SIP + 0.78, { neck = 0.24, head = 0.08, slide = 0.03, pitch = 0.06, chest = 0.1, ears = 0.5 } },
 		{ SIP + 0.95, { neck = 0.3, head = 0.12, slide = 0.05, pitch = 0.09, chest = 0.12, ears = 0.2, tail = 0.4 } },
 		{ BLOW - 0.06, { neck = 0.35, head = 0.2, slide = 0.07, pitch = 0.1, chest = 0.16, shut = 1, tail = 0.6 } },
 		{ BLOW + 0.12, { neck = 0.25, head = 0.35, slide = -0.05, pitch = 0.02, jaw = -0.7, tail = 0.3 } },
@@ -272,7 +275,7 @@ E.candy_baku = { time = 3.6, bowl = true, hero = { turn = 0.4, high = 0.3, look 
 		e:put(bubble, CF(tip + V3(0, h * 0.05 * puff, -0.6)))
 		-- Вата спускается к хоботу и уходит в него, комок за комком.
 		local yaw = 1
-		local base = V3(-sin(yaw), 0, -cos(yaw)) * h * 0.9 + V3(0, h * (0.66 + 1.0 * (1 - soft(t, 0.7, SIP)) + 0.015 * sin(t * 5)), 0)
+		local base = V3(-sin(yaw), 0, -cos(yaw)) * h * 0.9 + V3(0, h * (0.64 + 0.7 * (1 - soft(t, 0.6, SIP - 0.1)) + 0.015 * sin(t * 5)), 0)
 		for _, p in puffs do
 			local u = ramp(t, p[3], p[3] + 0.3)
 			if u >= 1 or t < 0.6 then
@@ -290,10 +293,10 @@ E.candy_baku = { time = 3.6, bowl = true, hero = { turn = 0.4, high = 0.3, look 
 end }
 
 -- Прибой. Вылетел дугой, обошёл сцену виражом и мчит над самым полом: концы крыльев режут сахар. Осадил себя на дыбы, крылья настежь.
-E.candy_hippocampus = { time = 3.7, hero = { turn = 0.4, high = 0.2, look = 0.46, see = 1.5 }, shots = {
-	{ t = 0, turn = 0.05, high = 0.2, look = 0.5, see = 1.3, on = 0.5 },
-	{ t = 0.5, turn = 0, high = 0.16, look = 0.42, see = 1.5, on = 0.75 },
-	{ t = 1.2, turn = 0.04, high = 0.12, look = 0.38, see = 1.4, on = 0.8 },
+E.candy_hippocampus = { time = 3.7, hero = { turn = 0.4, high = 0.2, look = 0.44, see = 1.42 }, shots = {
+	{ t = 0, turn = 0.05, high = 0.2, look = 0.62, see = 1.7, on = 0.7 },
+	{ t = 0.5, turn = 0, high = 0.16, look = 0.42, see = 1.4, on = 0.8 },
+	{ t = 1.2, turn = 0, high = 0.12, look = 0.38, see = 1.3, on = 0.85 },
 	{ t = 1.75, turn = 0.1, high = 0.07, look = 0.42, see = 1.3, on = 0.85 },
 	{ t = 2.2, turn = 0.08, high = 0.05, look = 0.52, see = 1.34, on = 0.9 },
 	{ t = 2.75, turn = 0.16, high = 0.05, look = 0.52, see = 1.36 },
@@ -303,15 +306,15 @@ E.candy_hippocampus = { time = 3.7, hero = { turn = 0.4, high = 0.2, look = 0.46
 	local STOP, DOWN = 2.16, 2.86
 	local fly = soar(e, {
 		{ 0, V3(0, h * 0.02, 0), 1.4, 0.5 },
-		{ 0.42, V3(-h * 0.5, h * 0.36, h * 0.22), 1.8, 0 },
-		{ 0.8, V3(-h * 0.36, h * 0.44, h * 0.9), 3, 0 },
-		{ 1.14, V3(h * 0.3, h * 0.36, h * 1.0), 4.7, 0 },
-		{ 1.45, V3(h * 0.86, h * 0.16, h * 0.5), 6, 0 },
-		{ 1.74, V3(h * 0.72, h * 0.02, -h * 0.08), 7.3, 0 },
+		{ 0.42, V3(-h * 0.5, h * 0.2, h * 0.16), 1.9, 0 },
+		{ 0.8, V3(-h * 0.46, h * 0.34, h * 0.6), 3.1, 0 },
+		{ 1.14, V3(-h * 0.02, h * 0.32, h * 0.72), 4.7, 0 },
+		{ 1.45, V3(h * 0.4, h * 0.16, h * 0.36), 5.9, 0 },
+		{ 1.74, V3(h * 0.46, h * 0.02, -h * 0.16), 7.2, 0 },
 		{ STOP, V3(h * 0.04, h * 0.05, -h * 0.12), TAU + 1.25, 0.8 },
 		{ 2.5, V3(-h * 0.08, h * 0.2, 0), TAU + 1.05, 1 },
-		{ DOWN, V3(0, h * 0.04, 0), TAU + 0.7, 1 },
-		{ 3.5, V3(0, h * 0.03, 0), TAU + 0.25, 1 },
+		{ DOWN, V3(0, -h * 0.02, 0), TAU + 0.6, 1 },
+		{ 3.5, V3(0, -h * 0.03, 0), TAU, 1 },
 	}, 0.2, h * 0.35)
 	e:pose({
 		{ 0, { fold = 1, neck = -0.4, head = -0.2, tail = -0.5 } },
@@ -421,7 +424,7 @@ E.candy_kraken = { time = 5.3, hero = { turn = 0.36, high = 0.14, look = 0.44, s
 			e:puff_(V3(sin(a) * h * 0.45, 0, cos(a) * h * 0.45), 6, h * 0.12, 16, pink)
 		end
 	end)
-	local cry = e:act_("roar", FALL + 0.2, 0.85, 0.4)
+	local cry = e:act_("roar", FALL + 0.2, 0.85, 0.22)
 	e:cue(cry, function()
 		e:boom(1.6, "roar", 0.75)
 		e:gust(V3(0, 0, -4), 0.5)
@@ -442,10 +445,10 @@ E.candy_kraken = { time = 5.3, hero = { turn = 0.36, high = 0.14, look = 0.44, s
 		{ JET - 0.06, { lift = -0.16, reach = 0.9, head = -0.15, pitch = -0.05 } },
 		{ JET + 0.12, { lift = 0.05, reach = -1.8, head = 0.2, pitch = 0.1 } },
 		{ 3.42, { reach = -0.9, head = -0.1 } },
-		{ FALL - 0.03, { reach = 1.6, head = -0.25 } },
-		{ FALL + 0.1, { lift = -0.12, reach = 1.7, head = -0.3, pitch = -0.08 } },
-		{ FALL + 0.4, { lift = 0.02, reach = 1.2, head = -0.05, jaw = -0.9, flash = 1 } },
-		{ FALL + 0.8, { reach = 1.0, jaw = -0.7, flash = 1 } },
+		{ FALL - 0.03, { reach = 0.7, head = -0.2 } },
+		{ FALL + 0.1, { lift = -0.06, reach = 0.8, head = -0.28, pitch = -0.08 } },
+		{ FALL + 0.36, { lift = 0.04, reach = -0.7, head = 0.04, jaw = -0.45, flash = 1 } },
+		{ FALL + 0.8, { reach = -0.5, jaw = -0.4, flash = 1 } },
 		{ DING - 0.2, { head = 0.06, reach = 0.2 } },
 		{ DING, { head = 0.05 } },
 		{ DING + 0.12, { head = -0.22, lift = -0.05, shut = 1, reach = 0.4 } },
@@ -482,6 +485,8 @@ E.candy_kraken = { time = 5.3, hero = { turn = 0.36, high = 0.14, look = 0.44, s
 		eyes.Brightness = 2.4 * hump(t, 2.0, 2.12, 2.6, 3)
 		local v = ramp(t, JET, FALL)
 		local y = if v <= 0 or v >= 1 then 0 else h * 0.46 * (1 - (2 * v ^ 0.82 - 1) ^ 2)
+		-- Щупальца поджаты, поэтому туша садится ниже: касание должно быть видно.
+		y -= h * (0.13 * hump(t, FALL - 0.12, FALL, FALL + 0.16, FALL + 0.5) + 0.05 * soft(t, FALL, FALL + 0.4))
 		local turn = 0.5 * (1 - soft(t, 0, 1.4)) + 0.04 * soft(t, FALL, 5)
 		return pose_(e, t, CF(0, y, 0) * A(0, turn, 0), "idle", 0)
 	end
@@ -497,8 +502,8 @@ E.ember_tarsier = { time = 3.35, hero = { turn = 0.3, high = 0.34, look = 0.4, s
 	{ t = 0.5, turn = 0.02, high = 0.36, look = 0.44, see = 1.1 },
 	{ t = 1.36, turn = 0, high = 0.38, look = 0.48, see = 1.0 },
 	{ t = 1.62, turn = 0.02, high = 0.32, look = 0.46, see = 1.5, on = 0.75 },
-	{ t = 2.1, turn = 0.04, high = 0.34, look = 0.44, see = 1.1 },
-	{ t = 2.8, turn = 0.1, high = 0.34, look = 0.44, see = 1.16 },
+	{ t = 2.1, turn = 0.04, high = 0.34, look = 0.5, see = 1.24 },
+	{ t = 2.8, turn = 0.1, high = 0.34, look = 0.48, see = 1.26 },
 }, play = function(e: any): Move
 	local h = e.tall
 	local far = h * 0.2
@@ -564,7 +569,7 @@ E.ember_tarsier = { time = 3.35, hero = { turn = 0.3, high = 0.34, look = 0.4, s
 		e:boom(0.1, "boost", 1.8)
 	end)
 	e:cue(BLOW + 0.16, function()
-		e:puff_(tip(), 9, 2, 8, c("6A5A60"))
+		e:puff_(tip(), 9, 2.6, 9, c("E8DCE0"))
 	end)
 	e:cue(FLARE, function()
 		e:boom(0.8, "nitro", 1.6)
@@ -835,27 +840,30 @@ E.magma_therizino = { time = 4.05, hero = { turn = 0.4, high = 0.12, look = 0.38
 end }
 
 -- Огонь внутри. Закрыт крыльями, во тьме один глаз. Вдох: угли со всей сцены летят в пасть, темнеет. Удержал. И столб огня в небо, крылья настежь.
-E.inferno_dragon = { time = 5.2, hero = { turn = 0.36, high = 0.08, look = 0.4, see = 1.42 }, shots = {
+E.inferno_dragon = { time = 5.05, hero = { turn = 0.34, high = 0.09, look = 0.4, see = 1.38 }, shots = {
 	{ t = 0, turn = 0.3, high = 0.06, look = 0.26, see = 0.95, on = 0.6 },
 	{ t = 0.95, turn = 0.2, high = 0.05, look = 0.28, see = 0.82, on = 1 },
 	-- Глаз и пасть.
-	{ t = 1.05, turn = 0.55, high = 0.3, look = 0.0, see = 0.42, node = "Head", fov = 34, cut = true },
-	{ t = 2.2, turn = 0.38, high = 0.26, look = 0.01, see = 0.34, node = "Head", fov = 34 },
+	{ t = 1.0, turn = 0.55, high = 0.34, look = -0.01, see = 0.42, node = "Head", fov = 34, cut = true },
+	{ t = 2.2, turn = 0.38, high = 0.4, look = -0.02, see = 0.36, node = "Head", fov = 34 },
 	-- Столб огня: камера у лап.
-	{ t = 2.36, turn = 0.16, high = 0.04, look = 0.5, see = 1.35, cut = true },
-	{ t = 3.5, turn = 0.26, high = 0.05, look = 0.52, see = 1.6 },
-	{ t = 4.2, turn = 0.32, high = 0.06, look = 0.42, see = 1.35 },
+	{ t = 2.32, turn = 0.02, high = 0.2, look = 0.48, see = 0.72, side = 0.1, cut = true },
+	{ t = 2.75, turn = 0.02, high = 0.08, look = 0.5, see = 1.12, side = 0.24 },
+	{ t = 3.35, turn = 0.1, high = 0.06, look = 0.52, see = 1.42, side = 0.24 },
+	{ t = 4.0, turn = 0.26, high = 0.06, look = 0.46, see = 1.34, side = 0.02 },
 }, play = function(e: any): Move
 	local h = e.tall
 	local leg = 0.13
-	local INHALE, HOLD, BLOW, OVER, BEAT = 1.25, 2.12, 2.4, 3.55, 4.0
+	local INHALE, HOLD, BLOW, OVER, BEAT = 1.2, 2.08, 2.36, 3.45, 3.86
 	e.world.want, e.world.light = 0.22, 0.3
 	local play = e:path({
 		{ 0, 0, 0, y = 0.6, yaw = 0.55 },
 		{ 0.34, 0, h * 0.06, how = "leap", high = h * 0.08, yaw = 0.45, sink = 0.01, set = 0.4 },
-		{ 2.2, 0, h * 0.06, yaw = 0.35 },
-		{ 3.6, 0, h * 0.06, yaw = 0.3 },
-		{ 4.4, 0, 0, yaw = 0.3 },
+		{ 1.6, 0, h * 0.06, yaw = 0.6 },
+		{ 2.2, 0, h * 0.06, yaw = 0.95 },
+		{ OVER, 0, h * 0.06, yaw = 1.0 },
+		{ BEAT + 0.35, 0, 0, yaw = 0.25 },
+		{ 5, 0, 0, yaw = 0 },
 	}, 0, 0.45)
 	e:pose({
 		{ 0, { fold = 1.2, beat = -0.6, neck = -0.8, head = -0.3, lift = -leg * 0.8, shut = 1 } },
@@ -865,13 +873,13 @@ E.inferno_dragon = { time = 5.2, hero = { turn = 0.36, high = 0.08, look = 0.4, 
 		{ INHALE + 0.1, { fold = 1.0, beat = -0.6, neck = -0.5, head = 0.05, lift = -leg * 0.6, jaw = -0.45 } },
 		{ HOLD, { fold = 0.9, beat = -0.5, neck = 0.35, head = -0.25, lift = -leg * 0.7, chest = 0.2, slide = 0.07, jaw = -0.55, flash = 0.6 } },
 		{ BLOW - 0.06, { fold = 0.9, beat = -0.5, neck = 0.4, head = -0.4, lift = -leg * 0.9, chest = 0.24, slide = 0.1, jaw = 0, shut = 1, flash = 1 } },
-		{ BLOW + 0.1, { spread = 1, beat = 0.7, neck = 0.3, head = 0.75, lift = 0.02, chest = 0.1, pitch = 0.1, jaw = -1.1, flash = 1, tail = 0.2 } },
-		{ 3.1, { spread = 1, beat = 0.75, neck = 0.38, head = 0.85, lift = 0.03, chest = 0.14, pitch = 0.12, jaw = -1.1, flash = 1, tail = 0.15 } },
-		{ OVER, { spread = 1, beat = 0.7, neck = 0.3, head = 0.6, chest = 0.1, pitch = 0.08, jaw = -0.8, flash = 1 } },
+		{ BLOW + 0.1, { spread = 1, beat = 0.7, neck = 0.1, head = 0.34, lift = 0.02, chest = 0.1, pitch = 0.1, jaw = -1.1, flash = 1, tail = 0.2 } },
+		{ 3.1, { spread = 1, beat = 0.85, neck = 0.16, head = 0.46, lift = 0.03, chest = 0.14, pitch = 0.12, jaw = -1.1, flash = 1, tail = 0.15 } },
+		{ OVER, { spread = 1, beat = 0.7, neck = 0.16, head = 0.42, chest = 0.1, pitch = 0.08, jaw = -0.8, flash = 1 } },
 		{ BEAT - 0.18, { spread = 1, beat = 0.95, neck = 0.15, head = 0.2, lift = 0.02, jaw = -0.3 } },
 		{ BEAT, { spread = 1, beat = -0.75, neck = -0.2, head = 0.1, lift = -leg * 0.5, tail = 0.3 } },
 		{ BEAT + 0.4, { spread = 1, beat = 0.3, neck = -0.1, head = 0.05 } },
-		{ 5.1, { spread = 0.8, beat = 0.3, neck = -0.05, head = 0.02 } },
+		{ 5.0, { spread = 1, beat = 0.4, neck = 0, head = 0.02 } },
 		{ 6.2, { spread = 0.4, beat = 0.1 } },
 	})
 	e:cue(0.34, function()
@@ -950,8 +958,8 @@ E.inferno_dragon = { time = 5.2, hero = { turn = 0.36, high = 0.08, look = 0.4, 
 			if on < 0.05 then
 				e:put(p, AWAY)
 			else
-				e:puff(p, h * (0.09 + 0.42 * u) * on * (1 - 0.6 * soft(u, 0.7, 1)))
-				e:put(p, CF(mouth + way * h * 0.95 * u ^ 0.85 + (side * sin(i * 2.4) + over * cos(i * 2.4)) * h * 0.06 * u + V3(0, h * 0.1 * u * u, 0)))
+				e:puff(p, h * (0.1 + 0.55 * u) * on * (1 - 0.6 * soft(u, 0.75, 1)))
+				e:put(p, CF(mouth + way * h * 1.15 * u ^ 0.85 + (side * sin(i * 2.4) + over * cos(i * 2.4)) * h * 0.06 * u + V3(0, h * 0.1 * u * u, 0)))
 			end
 		end
 		for i, p in tongues do
@@ -962,8 +970,8 @@ E.inferno_dragon = { time = 5.2, hero = { turn = 0.36, high = 0.08, look = 0.4, 
 				e:put(p, AWAY)
 			else
 				local a = i * 2.4 + t * 6
-				local q = mouth + way * h * 0.9 * u + (side * sin(a) + over * cos(a)) * h * (0.015 + 0.1 * u) + V3(0, h * 0.08 * u * u, 0)
-				p.Size = V3(h * 0.05 * k, h * 0.05 * k, h * 0.17 * k)
+				local q = mouth + way * h * 1.1 * u + (side * sin(a) + over * cos(a)) * h * (0.015 + 0.1 * u) + V3(0, h * 0.08 * u * u, 0)
+				p.Size = V3(h * 0.055 * k, h * 0.055 * k, h * 0.2 * k)
 				e:put(p, CFrame.lookAt(q, q + way + (side * sin(a) + over * cos(a)) * 0.25) * A(0, 0, a))
 			end
 		end
