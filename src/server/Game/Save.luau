@@ -63,6 +63,7 @@ function Save.check(all: { [string]: any }): { string }
 	number(data, "Runs", 0, 1e9, true)
 	number(data, "Hatched", 0, 1e9, true)
 	number(data, "FreeRevive", -1, 1e9)
+	number(data, "Calls", 0, 1e6, true)
 	number(data, "YetiEvent", 0, 1e11)
 	number(data, "LastSeen", 0, 1e11)
 	number(data.Journey, "Step", 1, 1000, true)

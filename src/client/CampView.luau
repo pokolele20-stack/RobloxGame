@@ -21,6 +21,7 @@ local Guide = require(script.Parent.Guide)
 local Path = require(script.Parent.Path)
 local Animator = require(script.Parent.Animator)
 local Double = require(script.Parent.Double)
+local CampBo = require(script.Parent.CampBo)
 local TrackView = require(script.Parent.TrackView)
 local Alive = require(script.Parent.Alive)
 local State = require(script.Parent.State)
@@ -292,7 +293,10 @@ function Camp.build()
 		for k = 1, 7 do
 			local id = TREES[1 + math.floor(rand() * #TREES)]
 			local at = base * CFrame.new(-26 + (k - 1) % 4 * 17 + rand() * 6, 0, (if k > 4 then -2 else 22) + rand() * 10)
-			tree(id, 0.6 + rand() * 0.4, CFrame.new(at.Position) * CFrame.Angles(0, rand() * 6.28, 0), site)
+			local size, turn = 0.6 + rand() * 0.4, rand() * 6.28
+			if (at.Position - CampBo.AT.Position).Magnitude > 75 then -- перед Бо пусто: ёлка закрывала бы его от того, кто подошёл
+				tree(id, size, CFrame.new(at.Position) * CFrame.Angles(0, turn, 0), site)
+			end
 		end
 	end
 	-- Изгородь у края лагеря, под горами и вдоль начала трассы.
@@ -358,6 +362,8 @@ function Camp.build()
 		end
 	end
 	solid(Vector3.new(36, 30, 16), YETI * CFrame.new(0, 15, -5.4)) -- до края бороды и лап: под спящего не зайти
+
+	CampBo.build(folder)
 
 	station("trade", Vector3.new(-28, 0, 236), "FF9A1F")
 	station("garage", Vector3.new(26, 0, 236), "FF4D5E")
@@ -1166,6 +1172,7 @@ function Camp.update(dt: number, inCamp: boolean)
 	elseif yeti then
 		Animator.step(yeti, dt, YETI, if event then "roar" else "sleep", 0)
 	end
+	CampBo.update(dt, every(CampBo.AT.Position, 60, 150), frames, Camp.film)
 	for _, spot in podium do
 		if spot.rig then
 			Animator.step(spot.rig, dt, spot.at, "idle", 0)

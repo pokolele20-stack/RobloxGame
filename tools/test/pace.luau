@@ -19,7 +19,13 @@ local function playRun(stats, skill, seed, done, home, open)
 	local s = Sim.new(seed, stats, false, done, home, open)
 	local hits, near = 0, 0
 	local target, seen = 0, {}
-	while not s.caught and not s.done and s.t < 400 do
+	local calls = CALLS or 0 -- сколько раз за заезд игрок зовёт Большого Бо
+	while not s.done and s.t < 400 do
+		if s.caught then
+			if calls == 0 then break end
+			calls -= 1
+			Sim.revive(s)
+		end
 		-- ближайшее препятствие впереди
 		local best, eggX = nil, nil
 		for index = math.floor(s.d / Track.CHUNK), math.floor((s.d + s.v * 1.2) / Track.CHUNK) do

@@ -1,10 +1,12 @@
 --!strict
 -- Тексты: английский, русский включается в настройках. Короткая запись чисел.
--- Слова самые простые, как в популярных играх (Race, Quests, Rebirth, Equip). Не усложнять и не украшать. Одна вещь называется одним словом: заезд race, рывок boost, сбежать escape.
+-- Слова самые простые, как в популярных играх (Race, Quests, Rebirth, Equip). Не усложнять и не украшать. Одна вещь называется одним словом: заезд race, рывок boost, позвать Бо call.
 -- Тон: коротко и по-человечески, без восклицаний. Событие видно по картинке, текст только добавляет то, чего не видно.
 local Eggs = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Eggs"))
 
 local TEXT: { [string]: { string } } = {
+	big_bo = { "Big Bo", "Большой Бо" },
+	big_bo_call = { "Call me when you get caught", "Поймают, зови меня" },
 	offline_gain = { "+%s speed", "+%s скорости" },
 	rebirth_done = { "Rebirth done", "Перерождение" },
 	rebirth_have = { "Speed %s of %s", "Скорость %s из %s" },
@@ -49,7 +51,13 @@ local TEXT: { [string]: { string } } = {
 	shield = { "Shield saved you", "Щит спас" },
 	egg_found = { "Got an egg", "Яйцо твоё" },
 	saved = { "You escaped", "Побег удался" },
-	escape = { "Escape", "Сбежать" },
+	call = { "Call Big Bo", "Позвать Бо" },
+	call_on = { "Bo is coming", "Бо бежит" },
+	call_paid = { "Paid", "Оплачено" },
+	call_kept = { "Bo will come next time", "Бо придёт в следующий раз" },
+	call_late = { "Purchase is loading. Bo will come next time", "Покупка загружается. Бо придёт в следующий раз" },
+	free_gone = { "Free call already used today", "Бесплатный зов сегодня уже был" },
+	held = { "Bo holds it, %d s", "Бо держит, %d с" },
 	free = { "Free", "Бесплатно" },
 	give_up = { "Give up", "Сдаться" },
 	record = { "New record", "Новый рекорд" },
@@ -346,7 +354,6 @@ local TEXT: { [string]: { string } } = {
 	mill_record = { "best %d", "рекорд %d" },
 	too_early = { "Not yet", "Ещё рано" },
 	late_help = { "All pets are max level. Take this instead", "Все питомцы на максимуме. Держи взамен" },
-	late_revive = { "The race was over. Take this instead", "Заезд уже кончился. Держи взамен" },
 	too_late = { "Too late", "Уже поздно" },
 	taken = { "Already claimed", "Уже забрано" },
 	nest_empty = { "No egg here", "Здесь нет яйца" },
@@ -372,7 +379,7 @@ local TEXT: { [string]: { string } } = {
 	w_SpeedX2 = { "Speed grows 2x faster", "Скорость растёт в 2 раза быстрее" },
 	w_CoinsX2 = { "2x coins from every race", "В 2 раза больше монет" },
 	w_PackLeader = { "2 more pets in your team", "Ещё 2 питомца в команду" },
-	w_Vip = { "+20% speed and coins, 1 free escape per race", "+20% скорости и монет, 1 побег за заезд" },
+	w_Vip = { "+20% speed and coins, 1 free call per race", "+20% скорости и монет, 1 зов Бо за заезд" },
 	w_Nests = { "Open 6 eggs at once", "6 яиц сразу" },
 	w_Magnet = { "Grabs coins from half the track", "Тянет монеты с половины трассы" },
 	w_Drakkar = { "Dragon skin for your sled", "Скин дракона для саней" },

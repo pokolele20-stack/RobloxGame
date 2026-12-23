@@ -28,13 +28,13 @@ local function skin(j)
 	local model = IS:LoadAsset(j.assetId):FindFirstChildWhichIsA("Model")
 	model.Name = j.id
 	for _, d in model:GetDescendants() do if d:IsA("Folder") or d:IsA("CFrameValue") or d:IsA("AnimationController") then d:Destroy() end end
-	local root, parts, notes = model:FindFirstChild("RootPart", true), 0, {}
+	local root, parts, notes = model:FindFirstChild("RootPart", true) or model:FindFirstChildWhichIsA("MeshPart", true), 0, {} -- зверя из одной сетки импорт отдаёт без корня, кости лежат прямо в ней
 	model.PrimaryPart = root
 	model.WorldPivot = CFrame.identity
 	for _, p in model:GetDescendants() do
 		if p:IsA("BasePart") then
 			p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.Massless = p == root, false, false, false, true
-			if p == root then p.Transparency = 1 p.Size = Vector3.one continue end
+			if p.Name == "RootPart" then p.Transparency = 1 p.Size = Vector3.one continue end
 			local slot = string.sub(p.Name, #j.id + 2)
 			p.Name = slot == "" and "Skin" or slot
 			p.TextureID = ""

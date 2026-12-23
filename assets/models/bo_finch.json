@@ -1,0 +1,84 @@
+{
+ "id": "bo_finch",
+ "skin": true,
+ "assetId": 90131225105592,
+ "mark": "34b075b26055",
+ "tris": 612,
+ "size": [
+  6.59,
+  2.75,
+  4.17
+ ],
+ "core": [
+  2.04,
+  2.75,
+  3.34
+ ],
+ "gait": null,
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    0.5,
+    0.1
+   ]
+  },
+  "Head": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    1.75,
+    -0.6
+   ]
+  },
+  "Tail": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    1.0,
+    1.0
+   ]
+  },
+  "WingL1": {
+   "parent": "Body",
+   "pivot": [
+    -0.76,
+    1.5,
+    -0.3
+   ]
+  },
+  "WingR1": {
+   "parent": "Body",
+   "pivot": [
+    0.76,
+    1.5,
+    -0.3
+   ]
+  },
+  "WingL2": {
+   "parent": "WingL1",
+   "pivot": [
+    -1.6,
+    1.68,
+    -0.3
+   ]
+  },
+  "WingR2": {
+   "parent": "WingR1",
+   "pivot": [
+    1.6,
+    1.68,
+    -0.3
+   ]
+  }
+ },
+ "slots": {
+  "Red": "#e2412c",
+  "RedL": "#f4694a",
+  "Slate": "#66738c",
+  "Black": "#2a2230",
+  "White": "#f3f1ee",
+  "Beak": "#3d3440",
+  "Eye": "#fffef8"
+ }
+}

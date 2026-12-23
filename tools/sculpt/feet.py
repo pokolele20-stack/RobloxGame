@@ -59,5 +59,7 @@ if __name__ == '__main__':
     for f in sorted((root / 'out/models').glob('*.skin.json')):
         i = f.name.split('.')[0]; jf = root / f'assets/models/{i}.json'
         if i.startswith('kit_') or (sys.argv[1:] and i not in sys.argv[1:]) or not jf.exists(): continue
-        d = json.loads(jf.read_text()); d.update(ground(json.loads(f.read_text()), d)); jf.write_text(json.dumps(d, ensure_ascii=False, indent=1))
+        d = json.loads(jf.read_text())
+        if not d['gait']: continue      # рябина и снегирь Большого Бо не ходят
+        d.update(ground(json.loads(f.read_text()), d)); jf.write_text(json.dumps(d, ensure_ascii=False, indent=1))
     print('зверей в Ground.luau', module())
