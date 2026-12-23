@@ -43,52 +43,52 @@ local function fizz(e: any, at: Vector3, n: number, art: string, color: Color3, 
 end
 
 -- Из чаши торчит одна друза, будто яйцо в яйце. Повернулась, а под ней глаз. Испугался, пшикнул и уплыл раковиной вперёд, потом любопытство вернуло.
-E.crystal_nautilus = { time = 3, bowl = true, hero = { turn = 0.45, high = 0.34, look = 0.42, see = 1.42 }, shots = {
+E.crystal_nautilus = { time = 2.75, bowl = true, hero = { turn = 0.45, high = 0.34, look = 0.4, see = 1.42 }, shots = {
 	{ t = 0, turn = 0.2, high = 0.5, look = 0.4, see = 1.0, on = 0 },
-	{ t = 1.15, turn = 0.02, high = 0.42, look = 0.44, see = 0.8, on = 0 },
-	{ t = 1.7, turn = 0.2, high = 0.3, look = 0.42, see = 1.75, on = 0.75 },
-	{ t = 2.4, turn = 0.4, high = 0.3, look = 0.4, see = 1.6 },
+	{ t = 0.95, turn = 0.02, high = 0.46, look = 0.5, see = 0.98, on = 0 },
+	{ t = 1.42, turn = 0.2, high = 0.3, look = 0.56, see = 1.8, on = 0.75 },
+	{ t = 2.15, turn = 0.4, high = 0.3, look = 0.42, see = 1.6 },
 }, play = function(e: any): Move
 	local h = e.tall
 	local play = e:path({
-		{ 0, 0, 0.2, y = -2.2, yaw = 2.9 },
-		{ 0.34, 0, 0.2, y = 1.3, yaw = 2.9 },
-		{ 0.62, 0, 0.2, y = 1.1, yaw = 2.75 },
-		{ 1, 0, 0.2, y = 1.9, yaw = 0.1 },
-		{ 1.3, 0, 0, y = 1.6, yaw = 0 },
-		{ 1.72, -h * 0.72, h * 0.75, y = h * 0.62, how = "fly", yaw = -0.75 },
-		{ 2.05, -h * 0.66, h * 0.62, y = h * 0.5, how = "fly", yaw = 0.2 },
-		{ 2.62, h * 0.1, -h * 0.05, y = h * 0.16, how = "fly", yaw = 0.75 },
-		{ 3.1, 0, 0, y = h * 0.04, how = "fly", yaw = 0.42 },
-	}, 1.32, 1.66, { 0.1, 0.8, e.cub * 1.15 })
+		{ 0, 0, 0.2, y = -2, yaw = 2.9 },
+		{ 0.28, 0, 0.2, y = 1.5, yaw = 2.9 },
+		{ 0.46, 0, 0.2, y = 1.3, yaw = 2.75 },
+		{ 0.8, 0, 0.2, y = 2.1, yaw = 0.1 },
+		{ 1.06, 0, 0, y = 1.7, yaw = 0 },
+		{ 1.48, -h * 0.72, h * 0.75, y = h * 0.62, how = "fly", yaw = -0.75 },
+		{ 1.8, -h * 0.66, h * 0.62, y = h * 0.5, how = "fly", yaw = 0.2 },
+		{ 2.36, h * 0.1, -h * 0.05, y = h * 0.18, how = "fly", yaw = 0.75 },
+		{ 2.85, 0, 0, y = h * 0.1, how = "fly", yaw = 0.42 },
+	}, 1.08, 1.42, { 0.1, 0.6, e.cub * 1.15 })
 	e:pose({
 		{ 0, { reach = -0.8, pitch = -0.2 } },
-		{ 0.62, { reach = -0.8, roll = 0.12 } },
-		{ 0.75, { reach = -0.6, roll = -0.12 } },
-		{ 1.0, { reach = 0.7, pitch = 0.05 } },
-		{ 1.22, { reach = 0.9, pitch = 0.1, lift = 0.03 } },
-		{ 1.33, { reach = -1.4, pitch = 0.25, lift = -0.06 } },
-		{ 1.5, { reach = -1.6, pitch = -0.75 } },
-		{ 1.85, { reach = 0.5, pitch = -0.25 } },
-		{ 2.1, { reach = -1.2, pitch = 0.1, roll = 0.1 } },
-		{ 2.3, { reach = -1.3, pitch = 0.3, roll = -0.25 } },
-		{ 2.62, { reach = 1.3, pitch = -0.22, roll = 0.1 } },
-		{ 3.0, { reach = 0.3 } },
-		{ 3.4, {} },
+		{ 0.44, { reach = -0.8, roll = 0.14 } },
+		{ 0.58, { reach = -0.6, roll = -0.14 } },
+		{ 0.8, { reach = 0.7, pitch = 0.05 } },
+		{ 0.98, { reach = 0.9, pitch = 0.1, lift = 0.03 } },
+		{ 1.09, { reach = -1.4, pitch = 0.25, lift = -0.06 } },
+		{ 1.26, { reach = -1.6, pitch = -0.75 } },
+		{ 1.6, { reach = 0.5, pitch = -0.25 } },
+		{ 1.85, { reach = -1.2, pitch = 0.1, roll = 0.1 } },
+		{ 2.05, { reach = -1.3, pitch = 0.3, roll = -0.25 } },
+		{ 2.36, { reach = 1.3, pitch = -0.22, roll = 0.1 } },
+		{ 2.75, { reach = 0.3 } },
+		{ 3.2, {} },
 	})
-	e:act_("tilt", 1.02, 0.3, 0.7, 1)
-	e:act_("tilt", 2.75, 1.1, 0.9, -1)
-	e:cue(0.62, function()
+	e:act_("tilt", 0.8, 0.3, 0.7, 1)
+	e:act_("tilt", 2.5, 1.1, 0.9, -1)
+	e:cue(0.46, function()
 		e:boom(0, "tame", 1.7)
 	end)
-	e:cue(1.34, function()
+	e:cue(1.1, function()
 		e:shatter()
 		e:boom(0.8, "jump", 0.8)
 		e:gust(V3(0, 0, 0), 0.3)
 		fizz(e, V3(0, 3.5, -1), 14, "bubble", c("BFF4FF"), 1.7, 26)
 	end)
 	-- Два толчка воды: пузыри остаются там, откуда он ушёл.
-	for i, at in { 1.5, 2.12, 2.24 } do
+	for i, at in { 1.26, 1.87, 1.99 } do
 		e:cue(at, function()
 			fizz(e, node(e, "TentCL").Position, 7, "bubble", c("BFF4FF"), 1.5 - i * 0.2, 11)
 			if i > 1 then
@@ -96,7 +96,7 @@ E.crystal_nautilus = { time = 3, bowl = true, hero = { turn = 0.45, high = 0.34,
 			end
 		end)
 	end
-	e:cue(2.62, function()
+	e:cue(2.36, function()
 		e:gust(V3(0, 0, 0), 0.25)
 		e:puff_(V3(0, 0, -1), 6, 2, 12)
 	end)
@@ -104,62 +104,66 @@ E.crystal_nautilus = { time = 3, bowl = true, hero = { turn = 0.45, high = 0.34,
 end }
 
 -- Боксёр. Из чаши поднялись глаза на стеблях, осмотрелись. Кулак выбил скорлупу, три шага боком к кристаллу, раз-два, и веер хвоста во всю ширь.
-E.prism_mantis = { time = 3.5, bowl = true, hero = { turn = 0.36, high = 0.24, look = 0.38, see = 1.38 }, shots = {
-	{ t = 0, turn = 0.25, high = 0.32, look = 0.27, see = 0.72, on = 0 },
-	{ t = 0.75, turn = 0.05, high = 0.26, look = 0.29, see = 0.62, on = 0 },
-	{ t = 1.1, turn = -0.1, high = 0.14, look = 0.34, see = 1.3, on = 0.8 },
-	{ t = 1.75, turn = -0.3, high = 0.1, look = 0.3, see = 1.12, side = 0.16 },
-	{ t = 2.2, turn = -0.2, high = 0.1, look = 0.32, see = 1.02, side = 0.12 },
-	{ t = 2.75, turn = 0.2, high = 0.14, look = 0.36, see = 1.25 },
+E.prism_mantis = { time = 3.4, bowl = true, hero = { turn = 0.42, high = 0.26, look = 0.42, see = 1.46 }, shots = {
+	{ t = 0, turn = 0.25, high = 0.36, look = 0.3, see = 0.76, on = 0 },
+	{ t = 0.66, turn = 0.05, high = 0.3, look = 0.34, see = 0.7, on = 0 },
+	{ t = 1.0, turn = -0.1, high = 0.14, look = 0.44, see = 1.6, on = 0.8 },
+	{ t = 1.7, turn = -0.3, high = 0.1, look = 0.4, see = 1.4, side = 0.14 },
+	{ t = 2.15, turn = -0.22, high = 0.1, look = 0.42, see = 1.28, side = 0.12 },
+	{ t = 2.75, turn = 0.25, high = 0.16, look = 0.44, see = 1.4 },
 }, play = function(e: any): Move
 	local h = e.tall
-	local rock = V3(-h * 0.68, 0, h * 0.05)
+	local rock = V3(-h * 0.76, 0, h * 0.1)
 	local play = e:path({
-		{ 0, 0, 0.3, y = -2.6, yaw = 0.3 },
-		{ 0.3, 0, 0.3, y = -0.5, yaw = 0.25 },
-		{ 0.74, 0, 0.3, y = -0.1, yaw = -0.1 },
-		{ 1.06, h * 0.12, -h * 0.02, how = "leap", high = h * 0.12, yaw = 0.35, sink = 0.14, set = 0.2 },
-		{ 1.3, h * 0.12, 0, yaw = 0.9 },
-		{ 1.62, -h * 0.13, h * 0.04, how = "run", yaw = 1.35 },
-		{ 2.3, -h * 0.13, h * 0.04, yaw = 1.35 },
-		{ 2.85, 0, -h * 0.02, yaw = 0.25 },
-		{ 4, 0, 0, yaw = 0.25 },
-	}, 0.76, 1.04, { 0.1, 0.5, e.cub * 1.2 })
-	e:act_("look", 0.32, 0.22, 1, 1)
-	e:act_("look", 0.52, 0.24, 1, -1)
-	-- Кулаки: замах и удар за два кадра. Третий удар двойной, в сторону зрителя уже победный подъём.
-	local back, hit = V3(-0.75, 0, 0), V3(1.35, 0, 0)
+		{ 0, 0, 0.5, y = -1.2, yaw = 0.3 },
+		{ 0.26, 0, 0.5, y = 1.5, yaw = 0.25 },
+		{ 0.66, 0, 0.5, y = 1.7, yaw = -0.1 },
+		{ 0.98, h * 0.12, -h * 0.02, how = "leap", high = h * 0.1, yaw = 0.35, sink = 0.14, set = 0.2 },
+		{ 1.2, h * 0.12, 0, yaw = 0.9 },
+		{ 1.52, -h * 0.13, h * 0.04, how = "run", yaw = 1.35 },
+		{ 2.2, -h * 0.13, h * 0.04, yaw = 1.35 },
+		{ 2.75, 0, -h * 0.02, yaw = 0.3 },
+		{ 4, 0, 0, yaw = 0.3 },
+	}, 0.68, 0.96)
+	e:act_("look", 0.28, 0.2, 1, 1)
+	e:act_("look", 0.46, 0.22, 1, -1)
+	e:act_("look", 1.1, 0.5, 0.6, -1)
+	-- Кулак: замах к груди, удар прямой рукой за два кадра. Плечо идёт вперёд, локоть разгибается навстречу, и кулак летит ровно.
+	local up, fore = V3(-0.7, 0, 0), V3(0.7, 0, 0)
+	local out, long = V3(1.05, 0, 0), V3(-0.95, 0, 0)
+	local tuck = { ClawL1 = V3(-0.8, 0, 0), ClawR1 = V3(-0.8, 0, 0), ClawL2 = V3(1.1, 0, 0), ClawR2 = V3(1.1, 0, 0) }
+	-- Веер стоит над спиной: хребет выгнут, лучи врозь.
+	local fan: { [string]: Vector3 } = { ClawL1 = V3(0.1, 0.3, 0), ClawR1 = V3(0.1, -0.3, 0), ClawL2 = V3(0.2, 0, 0), ClawR2 = V3(0.2, 0, 0), Spine2 = V3(-0.3, 0, 0), Spine3 = V3(-0.35, 0, 0), Spine4 = V3(-0.35, 0, 0), TailL = V3(-0.1, -0.35, 0), TailR = V3(-0.1, 0.35, 0) }
 	bones(e, {
-		{ 0.62, {} }, { 0.74, { ClawR1 = back, ClawR2 = V3(-0.5, 0, 0) } }, { 0.79, { ClawR1 = hit, ClawR2 = V3(0.5, 0, 0) } }, { 1.05, {} },
-		{ 1.62, { ClawL1 = V3(-0.3, 0, 0), ClawR1 = V3(-0.3, 0, 0) } }, { 1.84, { ClawL1 = back, ClawR1 = V3(-0.4, 0, 0), ClawL2 = V3(-0.5, 0, 0) } },
-		{ 1.9, { ClawL1 = hit, ClawL2 = V3(0.6, 0, 0), ClawR1 = back, ClawR2 = V3(-0.5, 0, 0) } }, { 2.02, { ClawL1 = V3(0.2, 0, 0), ClawR1 = back, ClawR2 = V3(-0.6, 0, 0) } },
-		{ 2.08, { ClawR1 = hit * 1.1, ClawR2 = V3(0.6, 0, 0) } }, { 2.32, { ClawR1 = hit * 1.05, ClawR2 = V3(0.6, 0, 0) } }, { 2.7, {} },
-		{ 3.0, { ClawL1 = V3(1.1, 0.3, 0), ClawR1 = V3(1.1, -0.3, 0), ClawL2 = V3(0.8, 0, 0), ClawR2 = V3(0.8, 0, 0) } },
-		{ 3.7, { ClawL1 = V3(0.9, 0.3, 0), ClawR1 = V3(0.9, -0.3, 0), ClawL2 = V3(0.7, 0, 0), ClawR2 = V3(0.7, 0, 0) } }, { 4.6, {} },
+		{ 0, tuck }, { 0.6, tuck }, { 0.71, { ClawR1 = out, ClawR2 = long, ClawL1 = up } }, { 0.8, { ClawR1 = out, ClawR2 = long } }, { 1.0, {} },
+		{ 1.52, { ClawL1 = V3(-0.3, 0, 0), ClawR1 = V3(-0.3, 0, 0) } }, { 1.74, { ClawL1 = up, ClawL2 = fore, ClawR1 = V3(-0.4, 0, 0) } },
+		{ 1.8, { ClawL1 = out, ClawL2 = long, ClawR1 = up, ClawR2 = fore } }, { 1.94, { ClawL1 = V3(0.2, 0, 0), ClawR1 = up * 1.2, ClawR2 = fore * 1.2 } },
+		{ 2.0, { ClawR1 = out, ClawR2 = long } }, { 2.24, { ClawR1 = out, ClawR2 = long } }, { 2.6, {} },
+		{ 2.92, fan }, { 3.9, fan }, { 4.9, {} },
 	})
 	e:pose({
-		{ 0, {} }, { 0.66, { slide = 0.05, pitch = -0.05 } }, { 0.8, { slide = -0.05, pitch = 0.05 } }, { 1.1, {} },
-		{ 1.62, { slide = 0.02 } }, { 1.84, { slide = 0.1, pitch = 0.06, tail = 0.3 } }, { 1.92, { slide = -0.1, pitch = -0.04, chestY = -0.12 } },
-		{ 2.02, { slide = 0.04, chestY = 0.1, pitch = 0.05 } }, { 2.1, { slide = -0.14, chestY = 0.16, pitch = -0.06, tail = 0.4 } }, { 2.34, { slide = -0.13, pitch = -0.05, tail = 0.35 } },
-		{ 2.75, { tail = -0.1, lift = -0.03 } }, { 3.05, { tail = 0.55, spread = 1, pitch = 0.12, lift = 0.03, neck = 0.1 } }, { 3.8, { tail = 0.4, spread = 1, pitch = 0.08 } }, { 4.8, {} },
+		{ 0, { pitch = 0.25 } }, { 0.55, { slide = 0.05, pitch = 0.2 } }, { 0.72, { slide = -0.05, pitch = 0.05 } }, { 1.0, {} },
+		{ 1.52, { slide = 0.02 } }, { 1.74, { slide = 0.1, pitch = 0.06 } }, { 1.82, { slide = -0.1, pitch = -0.04, chestY = -0.12 } },
+		{ 1.94, { slide = 0.05, chestY = 0.1, pitch = 0.05 } }, { 2.02, { slide = -0.14, chestY = 0.16, pitch = -0.06 } }, { 2.26, { slide = -0.13, pitch = -0.05 } },
+		{ 2.65, { lift = -0.05, pitch = -0.05 } }, { 2.95, { spread = 1, pitch = 0.14, lift = 0.03, neck = 0.05 } }, { 3.8, { spread = 1, pitch = 0.1 } }, { 4.8, {} },
 	})
 	-- Кристалл выбило из-под снега взрывом скорлупы.
-	local gem = e:prop("crystal_c", h * 0.44, HIDE)
+	local gem = e:prop("crystal_a", h * 0.95, HIDE)
 	local broke = false
-	e:cue(0.79, function()
+	e:cue(0.7, function()
 		e:shatter()
 		e:boom(1, "smash", 1.35)
 		fizz(e, V3(-0.6, 3, -3), 12, "star", c("FFC8F4"), 2.4, 22, 0)
 	end)
-	e:cue(1.06, function()
+	e:cue(0.98, function()
 		e:slam(V3(h * 0.12, 0, 0), 0.4)
 	end)
-	e:cue(1.9, function()
+	e:cue(1.8, function()
 		e:boom(0.8, "crack", 0.8)
 		fizz(e, V3(rock.X + h * 0.16, h * 0.18, rock.Z), 8, "star", c("BFF4FF"), 2.2, 18, 0)
 		e:spray(V3(rock.X, h * 0.2, rock.Z), V3(-6, 6, -4), 4, 0.8)
 	end)
-	e:cue(2.08, function()
+	e:cue(2, function()
 		broke = true
 		e:put(gem, HIDE)
 		e:boom(1.7, "smash", 0.95)
@@ -167,7 +171,7 @@ E.prism_mantis = { time = 3.5, bowl = true, hero = { turn = 0.36, high = 0.24, l
 		e:gust(rock, 0.6)
 		local tint = { c("7FE6FF"), c("FF8FE0"), c("A58BFF"), c("38DDE6") }
 		for i = 1, 26 do
-			local up = V3(0, h * (0.05 + 0.3 * rnd()), 0)
+			local up = V3(0, h * (0.05 + 0.5 * rnd()), 0)
 			local s = h * (0.03 + 0.05 * rnd())
 			e:toss(e:shard(V3(s, s * 2, s), CF(rock + up + polar(i * 2.4, h * 0.08)) * A(rnd() * 6, rnd() * 6, 0), tint[i % 4 + 1], i % 3 == 0), V3(-8 - rnd() * 26, 8 + rnd() * 22, rnd() * 34 - 22))
 		end
@@ -175,7 +179,7 @@ E.prism_mantis = { time = 3.5, bowl = true, hero = { turn = 0.36, high = 0.24, l
 		fizz(e, rock + V3(h * 0.1, h * 0.2, 0), 16, "bubble", c("DFFBFF"), 2.6, 24, 0)
 		e:puff_(rock, 10, h * 0.16, 20)
 	end)
-	e:cue(3.02, function()
+	e:cue(2.9, function()
 		e:boom(0.3, "tame", 1.2)
 		e:gust(V3(0, 0, h * 0.3), 0.3)
 		fizz(e, V3(0, h * 0.7, h * 0.25), 10, "star", c("9DFFE6"), 2, 14, 0)
@@ -183,8 +187,8 @@ E.prism_mantis = { time = 3.5, bowl = true, hero = { turn = 0.36, high = 0.24, l
 	return function(t: number, dt: number): ...any
 		local at, mood, speed = play(t, dt)
 		if not broke then
-			local jolt = if t > 1.9 then math.exp(-(t - 1.9) * 9) else 0
-			e:put(gem, CF(rock + V3(-jolt * 1.2, -h * 0.5 * (1 - pop(t, 0.02, 0.3)), 0)) * A(0, 0.6, jolt * 0.2 * cos((t - 1.9) * 40)))
+			local jolt = if t > 1.8 then math.exp(-(t - 1.8) * 9) else 0
+			e:put(gem, CF(rock + V3(-jolt * 1.2, -h * 0.7 * (1 - pop(t, 0.02, 0.35)), 0)) * A(0, 0.6, jolt * 0.2 * cos((t - 1.8) * 40)))
 		end
 		-- Боком ноги перебирают от пройденного пути, как и вперёд.
 		local v = e.body.vel
@@ -193,59 +197,47 @@ E.prism_mantis = { time = 3.5, bowl = true, hero = { turn = 0.36, high = 0.24, l
 	end
 end }
 
--- Парус первым: над чашей раскрывается витраж. Чаша лопнула под тяжестью, зверь идёт боком через тьму, огни бегут по парусу, и крик зажигает небо.
-E.crystal_dimetrodon = { time = 4, bowl = true, hero = { turn = -0.42, high = 0.16, look = 0.36, see = 1.38 }, shots = {
-	{ t = 0, turn = 0.12, high = 0.22, look = 0.24, see = 0.62, on = 0 },
-	{ t = 0.95, turn = -0.05, high = 0.14, look = 0.25, see = 0.58, on = 0 },
-	{ t = 1.35, turn = -0.05, high = 0.09, look = 0.34, see = 1.2, on = 0.6 },
-	{ t = 2.35, turn = 0.1, high = 0.07, look = 0.4, see = 1.02 },
-	{ t = 2.75, turn = -0.3, high = 0.16, look = 0.0, see = 0.62, node = "Head", fov = 34, cut = true },
-	{ t = 3.35, turn = -0.42, high = 0.12, look = 0.04, see = 0.56, node = "Head", fov = 34 },
-	{ t = 3.62, turn = -0.42, high = 0.12, look = 0.36, see = 1.22 },
+-- Скорлупа осела, на помосте лежит спинорог с прижатым парусом. Парус раскрывается веером, на лучах по очереди загораются огни. Тяжёлый шаг боком через тьму, морда к зрителю, и крик зажигает небо.
+E.crystal_dimetrodon = { time = 3.5, hero = { turn = -0.42, high = 0.16, look = 0.37, see = 1.4 }, shots = {
+	{ t = 0, turn = 0.06, high = 0.12, look = 0.28, see = 1.02, on = 0 },
+	{ t = 0.45, turn = 0, high = 0.1, look = 0.32, see = 1.08, on = 0.3 },
+	{ t = 1.1, turn = -0.03, high = 0.09, look = 0.42, see = 1.36, on = 0.6 },
+	{ t = 1.95, turn = 0.1, high = 0.07, look = 0.43, see = 1.24 },
+	{ t = 2.2, turn = 0.02, high = 0.34, look = 0.02, see = 0.66, node = "Head", fov = 34, cut = true },
+	{ t = 2.75, turn = -0.2, high = 0.36, look = 0.02, see = 0.54, node = "Head", fov = 34 },
+	{ t = 3.02, turn = -0.36, high = 0.12, look = 0.38, see = 1.3 },
 }, play = function(e: any): Move
 	local h = e.tall
 	local violet, mint = c("C79BFF"), c("8FF0FF")
-	e.world.want = 0.42
+	e.world.want = 0.5
 	local far = h * 0.3
 	local play = e:path({
-		{ 0, 0, 0.2, y = -3.4, yaw = -1.3 },
-		{ 0.5, 0, 0.2, y = 0.1, yaw = -1.3 },
-		{ 1, 0, 0.2, y = 0.4, yaw = -1.3 },
-		{ 1.24, 0, 0, how = "leap", high = h * 0.05, yaw = -1.3, sink = 0.12, set = 0.5 },
-		{ 1.5, 0, 0, yaw = -1.3 },
-		{ 2.6, far, -h * 0.04, yaw = -1.2 },
-		{ 3.2, far + h * 0.04, -h * 0.08, yaw = -0.75 },
-		{ 5, far + h * 0.04, -h * 0.08, yaw = -0.72 },
-	}, 1.02, 1.3, { 0.05, 0.9, e.cub * 1.4 })
+		{ 0, -h * 0.06, 0, yaw = -1.2 },
+		{ 0.95, -h * 0.06, 0, yaw = -1.3 },
+		{ 2.05, far, -h * 0.04, yaw = -1.2 },
+		{ 2.65, far + h * 0.04, -h * 0.08, yaw = -0.62 },
+		{ 5, far + h * 0.04, -h * 0.08, yaw = -0.6 },
+	})
 	-- Парус лежит назад и встаёт лучами: передний, средний, задний.
-	local fold = { SailA = V3(-1.1, 0, 0), SailB = V3(-0.9, 0, 0), SailC = V3(-0.7, 0, 0) }
+	local fold = { SailA = V3(-1.05, 0, 0), SailB = V3(-0.9, 0, 0), SailC = V3(-0.75, 0, 0) }
 	local raw = bones(e, {
-		{ 0, fold }, { 0.3, { SailA = V3(-0.8, 0, 0), SailB = V3(-0.8, 0, 0), SailC = V3(-0.7, 0, 0) } },
-		{ 0.62, { SailA = V3(0.12, 0, 0), SailB = V3(-0.3, 0, 0), SailC = V3(-0.5, 0, 0) } }, { 0.85, { SailB = V3(0.1, 0, 0), SailC = V3(0.05, 0, 0) } }, { 1.02, {} }, { 1.26, fold }, { 1.75, {} },
+		{ 0, fold }, { 0.34, fold }, { 0.62, { SailA = V3(0.1, 0, 0), SailB = V3(-0.4, 0, 0), SailC = V3(-0.5, 0, 0) } }, { 0.8, { SailA = V3(-0.04, 0, 0), SailB = V3(0.1, 0, 0), SailC = V3(-0.1, 0, 0) } }, { 0.96, { SailC = V3(0.06, 0, 0) } }, { 1.1, {} },
 	})
-	e:act_("land", 1.24, 0.9, 1.1)
-	e:act_("whip", 1.55, 0.9, 1, 1)
-	e:act_("look", 1.7, 0.8, 0.5, -1)
+	e:act_("whip", 1.15, 0.9, 1, 1)
+	local low = { lift = -0.2, F = { 0, 0.12, 0 }, B = { 0, -0.1, 0 }, neck = 0.28, head = 0.12, tail = -0.15 }
 	e:pose({
-		{ 0, { neck = -0.2 } }, { 1.5, {} }, { 1.9, { neck = -0.18, head = 0.1, jaw = -0.2 } }, { 2.5, { neck = -0.14, head = 0.06, jaw = -0.12 } },
-		{ 2.9, { neck = -0.2, look = -0.25, head = 0.12, jaw = -0.25, tail = 0.2 } }, { 3.2, { look = -0.3 } }, { 4.6, { look = -0.3 } }, { 5.2, { look = -0.15 } },
+		{ 0, low }, { 0.3, low }, { 0.66, { lift = -0.05, neck = -0.06, head = 0.02, tail = 0.25 } }, { 0.95, {} }, { 1.4, { neck = -0.18, head = 0.1, jaw = -0.2 } }, { 1.95, { neck = -0.14, head = 0.06, jaw = -0.12 } },
+		{ 2.35, { neck = -0.2, look = 0.25, head = 0.12, jaw = -0.25, tail = 0.2 } }, { 2.65, { look = 0.3 } }, { 4.1, { look = 0.3 } }, { 4.8, { look = 0.15 } },
 	})
-	local cry = e:act_("roar", 3.1, 1.5, 1, 1)
-	e:cue(0.6, function()
-		e:boom(0.2, "tame", 0.8)
+	local cry = e:act_("roar", 2.52, 1.5, 1, 1)
+	e:cue(0.02, function()
+		e:slam(V3(0, 0, 0), 0.9)
 	end)
-	e:cue(1.03, function()
-		e:shatter()
-		e:boom(1.4, "smash", 0.75)
-	end)
-	e:cue(1.24, function()
-		e:slam(V3(0, 0, 0), 1.2)
-	end)
-	e:cue(1.55 + 0.9 * 0.45, function()
+	e:cue(1.15 + 0.9 * 0.45, function()
 		-- Хвост сгрёб остатки скорлупы с помоста.
 		local tail = node(e, "Tail3").Position
 		e:spray(V3(tail.X, 0, tail.Z), V3(4, 4, -14), 7, 1)
-		e:puff_(tail, 6, h * 0.12, 16)
+		e:puff_(V3(tail.X, 0, tail.Z), 5, h * 0.07, 14)
 		e:boom(0.5, "near", 0.7)
 	end)
 	e:cue(cry, function()
@@ -257,14 +249,14 @@ E.crystal_dimetrodon = { time = 4, bowl = true, hero = { turn = -0.42, high = 0.
 		fizz(e, mouth, 14, "shard", mint, 1.8, 30, 6)
 	end)
 	-- Огни на концах лучей: загораются от загривка к хвосту, на крике все разом.
-	local tips = { { "SailA", 4.6, 0.1 }, { "SailA", 5.6, 1.1 }, { "SailB", 6.3, -0.4 }, { "SailB", 6.3, 0.7 }, { "SailC", 5.4, -0.1 }, { "SailC", 4.2, 1 } }
+	local tips = { { "SailA", 2.2, 0.1 }, { "SailA", 2.9, 1.1 }, { "SailB", 3.4, -0.4 }, { "SailB", 3.4, 0.7 }, { "SailC", 2.9, -0.1 }, { "SailC", 2.1, 1 } }
 	local lamps = {}
 	for i in tips do
 		lamps[i] = e:orb("glow", if i % 2 == 0 then mint else violet, 1)
 	end
 	local glow = e:glow(V3(0, h * 0.6, 0), violet, h * 1.1, 0)
 	for i = 1, 6 do
-		e:cue(1.8 + i * 0.12, function()
+		e:cue(0.5 + i * 0.09, function()
 			Sound.play("coin", 0.7 + i * 0.1, 0.35)
 		end)
 	end
@@ -272,13 +264,13 @@ E.crystal_dimetrodon = { time = 4, bowl = true, hero = { turn = -0.42, high = 0.
 		local at, mood, speed = play(t, dt)
 		local k = e.rig.scale
 		for i, tip in tips do
-			local one = hump(t, 1.74 + i * 0.12, 1.86 + i * 0.12, 2 + i * 0.12, 2.5 + i * 0.12)
-			local all = hump(t, cry - 0.08, cry + 0.1, cry + 0.7, cry + 1.5)
-			e:put(lamps[i], if one + all > 0.02 then node(e, tip[1] :: string) * CF(0, (tip[2] :: number) * k, (tip[3] :: number) * k) else HIDE)
-			e:puff(lamps[i], h * (0.03 + 0.2 * one + 0.26 * all))
+			local one = hump(t, 0.44 + i * 0.09, 0.56 + i * 0.09, 0.7 + i * 0.09, 1.1 + i * 0.09)
+			local all = hump(t, cry - 0.08, cry + 0.1, cry + 0.3, cry + 0.8)
+			e:put(lamps[i], if one + all > 0.02 then node(e, tip[1] :: string) * CF(0, (tip[2] :: number) * 0.85 * k, (tip[3] :: number) * k) else HIDE)
+			e:puff(lamps[i], h * (0.03 + 0.24 * one + 0.3 * all))
 		end
 		glow.Parent.CFrame = e.rig:node("SailB") * CF(0, 3 * k, 0)
-		glow.Brightness = 1.6 * hump(t, 1.8, 2.2, 2.6, 3) + 2.4 * hump(t, cry - 0.1, cry + 0.1, cry + 0.8, cry + 1.7)
+		glow.Brightness = 1.8 * hump(t, 0.4, 0.8, 1.3, 1.9) + 2.4 * hump(t, cry - 0.1, cry + 0.1, cry + 0.8, cry + 1.7)
 		-- На крике парус дрожит, как лист стекла.
 		if t > cry then
 			local shiver = 0.05 * hump(t, cry, cry + 0.1, cry + 0.8, cry + 1.1) * sin(t * 75)
@@ -331,14 +323,16 @@ local function turnTo(from: Vector3, to: Vector3): CFrame
 end
 
 -- Столб света, из него бесконечное тело. Круг над миром, бросок над самым помостом в лицо зрителю, свернулся кольцом, и на рёв из земли встали кристаллы.
-E.crystal_dragon = { time = 5.2, hero = { turn = 0.42, high = 0.14, look = 0.42, see = 1.42 }, shots = {
-	{ t = 0, turn = 0.12, high = 0.07, look = 0.62, see = 2.1, on = 0 },
-	{ t = 1.1, turn = 0.05, high = 0.06, look = 0.95, see = 2.9, on = 0 },
-	{ t = 2.1, turn = -0.05, high = 0.08, look = 0.8, see = 2.6, on = 0.1 },
-	{ t = 2.45, turn = -0.2, high = 0.12, look = 0.0, see = 0.95, node = "Head", fov = 46, cut = true },
-	{ t = 3.1, turn = 0.1, high = 0.14, look = 0.0, see = 0.85, node = "Head", fov = 46 },
-	{ t = 3.75, turn = 0.35, high = 0.08, look = 0.42, see = 1.5 },
-	{ t = 4.3, turn = 0.38, high = 0.09, look = 0.44, see = 1.24 },
+E.crystal_dragon = { time = 5, hero = { turn = 0.42, high = 0.2, look = 0.54, see = 1.44 }, shots = {
+	{ t = 0, turn = 0.12, high = 0.07, look = 0.4, see = 1.15, on = 0 },
+	{ t = 0.75, turn = 0.08, high = 0.2, look = 0.66, see = 1.5, on = 0.1 },
+	{ t = 1.4, turn = 0.02, high = 0.4, look = 0.74, see = 1.45, on = 0.5 },
+	{ t = 2.2, turn = -0.08, high = 0.4, look = 0.62, see = 1.2, on = 0.6 },
+	{ t = 2.45, turn = -0.2, high = 0.36, look = 0.0, see = 0.95, node = "Head", fov = 46, cut = true },
+	{ t = 2.78, turn = -0.05, high = 0.36, look = 0.0, see = 0.95, node = "Head", fov = 46 },
+	{ t = 3.12, turn = 0.2, high = 0.5, look = 0.46, see = 1.7 },
+	{ t = 3.75, turn = 0.35, high = 0.3, look = 0.52, see = 1.5 },
+	{ t = 4.3, turn = 0.38, high = 0.22, look = 0.54, see = 1.34 },
 }, play = function(e: any): Move
 	local h = e.tall
 	local pale, violet = c("E6D8FF"), c("B79BFF")
@@ -358,8 +352,8 @@ E.crystal_dragon = { time = 5.2, hero = { turn = 0.42, high = 0.14, look = 0.42,
 	end
 	local rest = V3(0, home.Y + h * 0.03, home.Z)
 	local way = curve({
-		V3(0, -h * 0.4, 0), V3(0, h * 0.3, 0), V3(h * 0.12, h * 1.0, h * 0.12), V3(h * 0.85, h * 1.5, h * 0.7), V3(h * 0.35, h * 1.32, h * 1.75), V3(-h * 0.9, h * 1.05, h * 1.35),
-		V3(-h * 1.15, h * 0.62, h * 0.15), V3(-h * 0.55, h * 0.4, -h * 0.65), V3(h * 0.3, h * 0.42, -h * 0.62), V3(h * 0.68, h * 0.62, h * 0.05), V3(h * 0.3, h * 0.72, h * 0.5), rest + V3(0, h * 0.12, h * 0.22), rest,
+		V3(0, -h * 0.4, 0), V3(0, h * 0.3, 0), V3(h * 0.12, h * 1.0, h * 0.12), V3(h * 0.8, h * 1.36, h * 0.45), V3(h * 0.4, h * 1.22, h * 1.2), V3(-h * 0.75, h * 0.98, h * 1.0),
+		V3(-h * 1.1, h * 0.62, h * 0.1), V3(-h * 0.55, h * 0.4, -h * 0.65), V3(h * 0.3, h * 0.42, -h * 0.62), V3(h * 0.68, h * 0.62, h * 0.05), V3(h * 0.3, h * 0.72, h * 0.5), rest + V3(0, h * 0.12, h * 0.22), rest,
 	})
 	-- Разгон из скорлупы, ровный полёт, торможение у места.
 	local stop = 3.75
@@ -464,12 +458,12 @@ E.crystal_dragon = { time = 5.2, hero = { turn = 0.42, high = 0.14, look = 0.42,
 	end
 end }
 
--- Сердитая кочка с куском скорлупы на голове: ничего не видит, идёт раскачиваясь, стукается о камень, стряхивает шлем и делает вид, что так и было.
-E.sand_moloch = { time = 3.1, hero = { turn = 0.46, high = 0.3, look = 0.38, see = 1.66 }, shots = {
+-- Сердитая кочка с куском скорлупы на голове: ничего не видит, идёт раскачиваясь, стукается об обломок колонны, стряхивает шлем и делает вид, что так и было.
+E.sand_moloch = { time = 3.1, hero = { turn = 0.46, high = 0.3, look = 0.4, see = 1.68 }, shots = {
 	{ t = 0, turn = 0.1, high = 0.42, look = 0.46, see = 1.95, on = 0.3 },
 	{ t = 1.0, turn = 0.02, high = 0.3, look = 0.5, see = 1.95, on = 0.6, side = -0.16 },
 	{ t = 1.7, turn = 0.12, high = 0.3, look = 0.48, see = 1.75, on = 0.9 },
-	{ t = 2.3, turn = 0.3, high = 0.2, look = 0.4, see = 1.45 },
+	{ t = 2.3, turn = 0.3, high = 0.2, look = 0.46, see = 1.56 },
 }, play = function(e: any): Move
 	local h = e.tall
 	local s = e.rig.scale / e.scaled
@@ -519,8 +513,8 @@ E.sand_moloch = { time = 3.1, hero = { turn = 0.46, high = 0.3, look = 0.38, see
 			end
 		end
 	end
-	local rock = e:prop("desert_bit2", h * 0.42, HIDE)
-	local stone = V3(x + h * 0.78, 0, -h * 0.12)
+	local rock = e:prop("desert_o2", h * 0.62, HIDE)
+	local stone = V3(x + h * 0.92, 0, -h * 0.12)
 	local off, v, spin, loose = nil :: CFrame?, V3(-3, 24, -30), 0, 1.74
 	e:cue(0.3, function()
 		e:slam(V3(0, 0, 0), 0.5)
@@ -543,7 +537,7 @@ E.sand_moloch = { time = 3.1, hero = { turn = 0.46, high = 0.3, look = 0.38, see
 	return function(t: number, dt: number): ...any
 		local at, mood, speed = play(t, dt)
 		local jolt = if t > 1.13 then math.exp(-(t - 1.13) * 8) * sin((t - 1.13) * 34) else 0
-		e:put(rock, CF(stone + V3(jolt * 0.5, -h * 0.45 * (1 - soft(t, 0.05, 0.3)), 0)) * A(0, 0.5, -jolt * 0.16))
+		e:put(rock, CF(stone + V3(jolt * 0.5, -h * 0.7 * (1 - soft(t, 0.02, 0.28)), 0)) * A(0, 0.5, -jolt * 0.16))
 		local place: CFrame
 		if off then
 			v -= V3(0, 70 * dt, 0)
@@ -569,7 +563,7 @@ E.sand_moloch = { time = 3.1, hero = { turn = 0.46, high = 0.3, look = 0.38, see
 	end
 end }
 
--- Хозяйка подиума. Пинком разбила чашу, прошлась на ходулях, заметила, что под песком кто-то ползёт, хохолок дыбом, замерла на одной ноге и припечатала.
+-- Хозяйка подиума. Пинком разбила чашу, прошлась на ходулях, заметила, что за ней крадётся горшок. Посмотрела, горшок замер. Хохолок дыбом, нога медленно вверх, и от горшка черепки.
 E.dune_secretary = { time = 3.6, bowl = true, hero = { turn = 0.42, high = 0.2, look = 0.4, see = 1.36 }, shots = {
 	{ t = 0, turn = 0.18, high = 0.4, look = 0.42, see = 0.9, on = 0 },
 	{ t = 0.8, turn = 0.0, high = 0.34, look = 0.42, see = 0.85, on = 0 },
@@ -596,22 +590,18 @@ E.dune_secretary = { time = 3.6, bowl = true, hero = { turn = 0.42, high = 0.2, 
 	bones(e, { { 0, flat }, { 0.4, flat }, { 0.52, fan }, { 0.8, {} }, { 1.1, flat }, { 1.4, {} }, { 1.98, {} }, { 2.08, fan }, { 2.6, fan }, { 2.68, flat }, { 2.95, {} }, { 3.15, fan }, { 4.2, fan }, { 5, {} } })
 	e:act_("look", 0.45, 0.36, 0.9, 1)
 	e:pose({
-		{ 0, { neck = -0.4 } }, { 0.4, { neck = 0.1 } }, { 0.7, {} }, { 0.82, { FR = { 0.5, 0.3, -0.5 }, pitch = 0.05 } }, { 0.9, { FR = { 0.7, -0.75, 0.2 }, pitch = 0.18 } }, { 1.02, { FR = { 0.3, -0.3, 0 } } }, { 1.12, {} },
+		{ 0, { neck = -0.4 } }, { 0.4, { neck = 0.1 } }, { 0.7, {} }, { 0.8, { FR = { 0.3, 0.2, -0.5 }, pitch = 0.05 } }, { 0.88, { FR = { 0.5, -0.5, 1.1 }, pitch = 0.18 } }, { 1.02, { FR = { 0.3, -0.3, 0.6 } } }, { 1.12, {} },
 		{ 1.5, { neck = 0.12, head = 0.06, tail = 0.15 } }, { 1.95, { neck = 0.1, head = 0.05, tail = 0.15 } },
 		-- Увидела: шея вниз, один глаз на песок. Потом нога медленно вверх и пауза.
-		{ 2.12, { neck = -0.35, head = -0.25, tilt = 0.35, tail = 0.3 } }, { 2.3, { neck = -0.3, head = -0.2, tilt = 0.3, FR = { 0.25, -0.1, -0.4 }, tail = 0.4 } },
-		{ 2.46, { neck = -0.1, head = -0.25, FR = { 1.05, -0.45, -0.6 }, pitch = 0.1, lift = 0.02, beat = 0.7, spread = 1, tail = 0.1 } },
-		{ 2.62, { neck = -0.08, head = -0.28, FR = { 1.12, -0.5, -0.6 }, pitch = 0.12, lift = 0.03, beat = 0.9, spread = 1, tail = 0.05 } },
+		{ 2.12, { neck = -0.35, head = -0.25, tilt = 0.35, tail = 0.3 } }, { 2.3, { neck = -0.3, head = -0.2, tilt = 0.3, FR = { 0.12, -0.05, -0.5 }, tail = 0.4 } },
+		{ 2.46, { neck = -0.1, head = -0.25, FR = { 0.6, -0.4, 0.9 }, pitch = 0.1, lift = 0.02, beat = 0.7, spread = 1, tail = 0.1 } },
+		{ 2.62, { neck = -0.08, head = -0.28, FR = { 0.62, -0.45, 1.1 }, pitch = 0.12, lift = 0.03, beat = 0.9, spread = 1, tail = 0.05 } },
 		{ 2.7, { neck = -0.4, head = -0.1, FR = { 0.02, -0.42, 0 }, pitch = -0.14, lift = -0.05, beat = -0.6, spread = 1, tail = 0.6 } },
 		{ 2.88, { neck = -0.32, head = -0.15, FR = { 0.02, -0.42, 0 }, pitch = -0.1, lift = -0.03, tail = 0.4 } },
 		{ 3.25, { neck = 0.2, head = 0.12, FR = { 0.02, -0.42, 0 }, chest = 0.08, beat = 0.55, spread = 1, tail = 0.1 } }, { 3.7, { neck = 0.16, head = 0.08, FR = { 0.02, -0.42, 0 }, beat = 0.3, spread = 0.8 } },
 		{ 4.4, {} },
 	})
-	local sand = e.zone.ground:Lerp(c("E0A650"), 0.35)
-	local worm = {}
-	for i = 1, 4 do
-		worm[i] = e:ball(V3(1, 1, 1), HIDE, sand:Lerp(c("B97A34"), i * 0.07))
-	end
+	local pot = e:prop("desert_bit2", h * 0.25, HIDE)
 	local foot = V3(x - h * 0.16, 0, -h * 0.3)
 	local kick, hit = 0.89, 2.7
 	e:cue(kick, function()
@@ -627,8 +617,10 @@ E.dune_secretary = { time = 3.6, bowl = true, hero = { turn = 0.42, high = 0.2, 
 	e:cue(hit, function()
 		e:slam(foot, 1.25, "land")
 		Sound.play("crash", 1.4, 0.6)
-		for i = 1, 10 do
-			e:spray(foot, polar(i * 0.63, 11, 12), 1, 1.1)
+		local tint = { c("2F63EA"), c("77A8FF"), c("FFF7E2") }
+		for i = 1, 14 do
+			local s = h * (0.03 + 0.035 * rnd())
+			e:toss(e:shard(V3(s, s * 1.6, s * 0.6), CF(foot + V3(0, h * 0.1, 0)) * A(rnd() * 6, rnd() * 6, 0), tint[i % 3 + 1]), polar(i * 2.4, 9 + rnd() * 9, 12 + rnd() * 14))
 		end
 	end)
 	e:cue(3.2, function()
@@ -637,18 +629,15 @@ E.dune_secretary = { time = 3.6, bowl = true, hero = { turn = 0.42, high = 0.2, 
 	end)
 	return function(t: number, dt: number): ...any
 		local at, mood, speed = play(t, dt)
-		-- Горбик ползёт под песком и замирает, когда на него посмотрели.
-		local u = soft(t, 1.0, 2.2)
-		local flatten = soft(t, hit - 0.02, hit + 0.04)
-		for i, b in worm do
-			local back = (i - 1) * 0.075
-			local k = u - back
-			local head = V3(h * 1.05, 0, -h * 0.75):Lerp(foot, math.max(-0.1, k)) + V3(0, 0, sin(k * 9) * h * 0.05 * (1 - k))
-			local size = h * (0.2 - i * 0.03) * soft(t, 0.95 + i * 0.05, 1.2 + i * 0.05) * (1 + 0.12 * sin(t * 16 - i))
-			local tall = size * 0.75 * (1 - flatten)
-			b.Size = V3(size * (1 + flatten * 0.8) + 0.05, tall + 0.05, size * (1 + flatten * 0.8) + 0.05)
-			e:put(b, if size > 0.1 and t < hit + 0.5 then CF(head) else HIDE)
-		end
+		-- Горшок крадётся прыжочками и замирает, когда на него посмотрели.
+		local hops = 5
+		local u = ramp(t, 0.9, 2.02) * hops
+		local n = math.min(hops, math.floor(u))
+		local k = (n + soft(u - n, 0.15, 0.85)) / hops
+		local up = math.max(0, sin(pi * ramp(u - n, 0.15, 0.85))) * (if n < hops then 1 else 0)
+		local fear = if t > 2.4 and t < hit then sin(t * 70) * 0.06 else 0 -- дрожит под занесённой ногой
+		local rise = soft(t, 0.02, 0.3)
+		e:put(pot, if t < hit then CF(V3(h * 0.92, 0, -h * 0.62):Lerp(foot, k) + V3(0, up * h * 0.07 - h * 0.3 * (1 - rise), 0)) * A(0, k * 3, up * 0.25 * (if n % 2 == 0 then 1 else -1) + fear) else HIDE)
 		return at, mood, speed
 	end
 end }
@@ -657,8 +646,8 @@ end }
 E.dune_ammit = { time = 4.3, hero = { turn = 0.44, high = 0.12, look = 0.38, see = 1.36 }, shots = {
 	{ t = 0, turn = 0.0, high = 0.1, look = 0.3, see = 1.25, on = 0 },
 	{ t = 0.75, turn = 0.0, high = 0.07, look = 0.32, see = 1.05, on = 0 },
-	{ t = 1.05, turn = 0.16, high = 0.05, look = 0.0, see = 0.5, node = "Head", fov = 34, cut = true },
-	{ t = 1.7, turn = 0.1, high = 0.05, look = 0.02, see = 0.4, node = "Head", fov = 34 },
+	{ t = 1.05, turn = 0.62, high = 0.4, look = 0.03, see = 0.54, node = "Head", fov = 34, cut = true },
+	{ t = 1.7, turn = 0.5, high = 0.4, look = 0.03, see = 0.44, node = "Head", fov = 34 },
 	{ t = 1.75, turn = 0.3, high = 0.05, look = 0.34, see = 1.1, cut = true },
 	{ t = 2.6, turn = 0.22, high = 0.05, look = 0.4, see = 1.2 },
 	{ t = 3.3, turn = 0.3, high = 0.07, look = 0.46, see = 0.98 },
@@ -674,7 +663,7 @@ E.dune_ammit = { time = 4.3, hero = { turn = 0.44, high = 0.12, look = 0.38, see
 		{ 5, 0, -h * 0.08, yaw = 0.3 },
 	}, 0, 0.34)
 	-- Поза сфинкса: живот на песке, передние вытянуты к зрителю, голова высоко и прямо.
-	local lie = { lift = -0.17, F = { 0.02, -0.75, 0 }, B = { 0.02, -0.12, 0 }, neck = 0.12, head = 0.02, chest = 0.06, tail = -0.3, pitch = 0.03 }
+	local lie = { lift = -0.3, F = { 0.02, -0.85, 0 }, B = { 0.02, -0.2, 0 }, neck = 0.1, head = -0.2, jaw = 0.22, chest = 0.06, tail = -0.3, pitch = 0.04 }
 	local function pose(more: { [string]: any }): { [string]: any }
 		local out = table.clone(lie :: any)
 		for name, value in more do
@@ -683,7 +672,7 @@ E.dune_ammit = { time = 4.3, hero = { turn = 0.44, high = 0.12, look = 0.38, see
 		return out
 	end
 	e:pose({
-		{ 0, pose({ shut = 1 }) }, { 1.28, pose({ shut = 1 }) }, { 1.3, pose({ flash = 1 }) }, { 1.5, pose({ flash = 1, neck = 0.16, look = 0.1 }) }, { 1.75, pose({ look = -0.12, neck = 0.1 }) },
+		{ 0, pose({ shut = 1 }) }, { 1.28, pose({ shut = 1 }) }, { 1.3, pose({ flash = 1 }) }, { 1.42, pose({ flash = 1 }) }, { 1.6, pose({ flash = 0.6, look = -0.3, neck = 0.14 }) }, { 1.75, pose({ look = -0.3, neck = 0.1, jaw = 0.1 }) },
 		-- Встаёт тяжело: сначала грудь, потом круп.
 		{ 2.0, { lift = -0.09, F = { 0.02, -0.4, 0 }, B = { 0.02, -0.1, 0 }, pitch = 0.12, hinge = -1, neck = -0.05, tail = 0.2 } }, { 2.35, { lift = -0.01, pitch = 0.02, neck = -0.08 } }, { 2.6, {} },
 		{ 3.05, { neck = -0.1, jaw = -0.1 } },
@@ -696,7 +685,7 @@ E.dune_ammit = { time = 4.3, hero = { turn = 0.44, high = 0.12, look = 0.38, see
 	local snap = 3.7
 	-- Барханы, под которыми он лежал.
 	local dunes = {}
-	for i, d in { { 0.46, 0.1, 0.34, 0.25 }, { -0.5, 0.14, 0.38, pi - 0.2 }, { 0.05, 0.62, 0.42, pi / 2 } } do
+	for i, d in { { 0.62, 0.05, 0.24, pi / 2 + 0.25 }, { -0.64, 0.08, 0.27, pi / 2 - 0.3 }, { 0.05, 0.5, 0.36, pi / 2 } } do
 		dunes[i] = { e:prop(if i == 2 then "desert_side2" else "desert_side", h * (d[3] :: number), HIDE), V3(h * d[1], 0, h * d[2]), h * (d[3] :: number), d[4] }
 	end
 	-- Песок стекает со спины струйками.
@@ -713,7 +702,7 @@ E.dune_ammit = { time = 4.3, hero = { turn = 0.44, high = 0.12, look = 0.38, see
 	end)
 	e:cue(1.85, function()
 		e:boom(1, "smash", 0.6)
-		e:puff_(V3(0, 0, 0), 12, h * 0.16, 26)
+		e:puff_(V3(0, 0, 0), 12, h * 0.1, 26)
 	end)
 	e:cue(foot, function()
 		e:slam(V3(-h * 0.1, 0, -h * 0.35), 1.1)
@@ -728,7 +717,7 @@ E.dune_ammit = { time = 4.3, hero = { turn = 0.44, high = 0.12, look = 0.38, see
 		e:flash(c("FFF1A0"))
 		e.world.want = 1
 		for i = 1, 3 do
-			e:puff_(V3((i - 2) * h * 0.3, h * 0.05, -h * 0.4), 5, h * 0.13, 30)
+			e:puff_(V3((i - 2) * h * 0.3, h * 0.05, -h * 0.4), 4, h * 0.08, 30)
 		end
 	end)
 	local eyes = e:glow(V3(0, h * 0.5, 0), turq, h * 0.8, 0)
@@ -758,14 +747,14 @@ E.dune_ammit = { time = 4.3, hero = { turn = 0.44, high = 0.12, look = 0.38, see
 end }
 
 -- Ночь. Лев встаёт из осколков на дыбы выше всего мира и рушится. Медленные лапы на зрителя, закрытые глаза, открыл, поднял голову, и с его гривы начинается день.
-E.sun_lion = { time = 5.3, hero = { turn = 0.4, high = 0.1, look = 0.37, see = 1.38 }, shots = {
-	{ t = 0, turn = 0.35, high = 0.06, look = 0.4, see = 1.25, on = 0 },
-	{ t = 0.8, turn = 0.42, high = 0.05, look = 0.56, see = 1.55, on = 0.5 },
-	{ t = 1.4, turn = 0.4, high = 0.05, look = 0.36, see = 1.3, on = 0.6 },
+E.sun_lion = { time = 5.3, hero = { turn = 0.4, high = 0.1, look = 0.36, see = 1.3 }, shots = {
+	{ t = 0, turn = 0.35, high = 0.06, look = 0.42, see = 1.15, on = 0 },
+	{ t = 0.8, turn = 0.42, high = 0.05, look = 0.52, see = 1.22, on = 0.5 },
+	{ t = 1.4, turn = 0.4, high = 0.05, look = 0.36, see = 1.08, on = 0.6 },
 	{ t = 1.75, turn = -0.42, high = 0.05, look = 0.13, see = 0.5, on = 0.75, cut = true },
 	{ t = 2.75, turn = -0.3, high = 0.05, look = 0.16, see = 0.56, on = 0.95 },
-	{ t = 2.8, turn = 0.14, high = 0.06, look = 0.01, see = 0.5, node = "Head", fov = 34, cut = true },
-	{ t = 3.6, turn = 0.05, high = 0.06, look = 0.02, see = 0.4, node = "Head", fov = 34 },
+	{ t = 2.8, turn = 0.2, high = 0.4, look = 0.01, see = 0.54, node = "Head", fov = 34, cut = true },
+	{ t = 3.6, turn = 0.08, high = 0.4, look = 0.0, see = 0.42, node = "Head", fov = 34 },
 	{ t = 3.95, turn = 0.25, high = 0.06, look = 0.4, see = 0.95 },
 	{ t = 4.5, turn = 0.36, high = 0.06, look = 0.42, see = 1.2 },
 }, play = function(e: any): Move
@@ -780,11 +769,11 @@ E.sun_lion = { time = 5.3, hero = { turn = 0.4, high = 0.1, look = 0.37, see = 1
 		{ 4.4, -h * 0.03, -h * 0.36, yaw = 0.32 },
 		{ 6, -h * 0.03, -h * 0.36, yaw = 0.35 },
 	}, 0, 0.42)
-	local fall = e:act_("rear", -0.32, 1.85, 1.15, 1)
+	local fall = e:act_("rear", -0.32, 1.85, 1.45, 1)
 	e:act_("whip", 1.7, 1.1, 0.8, -1)
 	e:pose({
-		{ 0, {} }, { 1.5, { neck = -0.1 } }, { 2.0, { neck = -0.24, head = 0.1, jaw = -0.05 } }, { 2.7, { neck = -0.26, head = 0.06, shut = 1 } },
-		{ 3.2, { neck = -0.28, head = 0.02, shut = 1 } }, { 3.24, { neck = -0.28, head = 0.04 } }, { 3.6, { neck = -0.24, head = 0.12, jaw = -0.12 } }, { 4.0, {} },
+		{ 0, {} }, { 1.5, { neck = -0.1 } }, { 2.0, { neck = -0.24, head = 0.1, jaw = -0.05 } }, { 2.7, { neck = -0.3, head = -0.3, jaw = 0.1, shut = 1 } },
+		{ 3.12, { neck = -0.34, head = -0.34, jaw = 0.1, shut = 1 } }, { 3.16, { neck = -0.34, head = -0.34, jaw = 0.1 } }, { 3.32, { neck = -0.32, head = -0.3, jaw = 0.1 } }, { 3.62, { neck = -0.14, head = -0.02 } }, { 4.0, {} },
 	})
 	local cry = e:act_("roar", 3.72, 1.75, 1.15, 1)
 	e:cue(0.02, function()
@@ -795,7 +784,7 @@ E.sun_lion = { time = 5.3, hero = { turn = 0.4, high = 0.1, look = 0.37, see = 1
 		e:slam(V3(0, 0, -h * 0.25), 1.6, "crash")
 		Sound.play("land", 0.7)
 	end)
-	e:cue(3.24, function()
+	e:cue(3.14, function()
 		e:boom(0.2, "zone", 0.9)
 	end)
 	-- Искры с гривы: редкие в темноте, на рёве сноп.
@@ -823,7 +812,7 @@ E.sun_lion = { time = 5.3, hero = { turn = 0.4, high = 0.1, look = 0.37, see = 1
 			local on = t > 1.7 and (i <= 6 or t > cry)
 			local r = h * (0.2 + 0.34 * u * (0.4 + heat))
 			local p = head.Position + V3(sin(s[2]) * r, h * (0.02 + 0.3 * u) + cos(s[2]) * r * 0.7, h * 0.1)
-			local z = (1 - u) * sin(pi * math.min(1, u * 4)) * h * 0.035
+			local z = (1 - u) * sin(pi * math.min(1, u * 4)) * h * 0.075
 			s[1].Size = V3(0.5, 1, 0.5) * z + V3(0.05, 0.05, 0.05)
 			e:put(s[1], if on and t < cry + 2 then CF(p) * A(u * 5, i, 0) else HIDE)
 		end
