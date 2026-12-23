@@ -368,7 +368,7 @@ end
 -- Удар на земле: кайма сразу во весь размер, внутри полосы растут к мигу удара и мигают всё чаще. Пятно отличается от полосы самой каймой.
 local function blowMark(zone: Zones.Zone, live: Strike.Live, blow: Strike.Blow)
 	local wait = blow.at - live.t
-	if wait > Strike.WARN or live.t > blow.at + math.min(blow.hold, 0.3) then
+	if wait > Strike.WARN or live.t > blow.at + math.min(blow.hold, 0.14) then
 		return
 	end
 	local main, rim = colors(zone)
@@ -596,6 +596,11 @@ function Giants.camera(d: number, pos: any, look: any): number
 	pos.x -= 5 * k
 	look.x += 9 * k
 	look.y += 5 * k
+	-- Замах виден целиком, с мордой: камера отходит и смотрит выше.
+	local tall = math.clamp((g.t + 1.25) / 0.6, 0, 1) * math.clamp((0.05 - g.t) / 0.3, 0, 1)
+	tall = tall * tall * (3 - 2 * tall)
+	pos.d -= 13 * tall
+	look.y += 9 * tall
 	-- В миг удара камера чуть отстаёт: последствия и морда остаются в кадре дольше.
 	local late = math.clamp((g.t + 0.25) / 0.35, 0, 1) * math.clamp((1.3 - g.t) / 0.7, 0, 1)
 	pos.d -= 11 * late * late * (3 - 2 * late)
