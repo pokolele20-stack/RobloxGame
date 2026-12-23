@@ -831,11 +831,11 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	end
 	for _, x in kind.Head do
 		local own = x.side * 2.1
-		-- Голова держит горизонт, пока корпус качается под ней.
-		pose[x.name] = { o.head - (body[2] + chest[1]) * 0.55 + (if x.side ~= 0 then 0.08 * sin(t * 2.2 + own) else 0), o.look * 0.62 + (if x.side ~= 0 then 0.18 * sin(t * 0.9 + own) else 0), o.tilt - body[3] * 0.6 }
+		-- Голова держит горизонт, пока корпус качается под ней. В крике запрокидывается: иначе нижняя челюсть тонет в шерсти на горле.
+		pose[x.name] = { o.head + max(0, -0.4 - o.jaw) * 0.55 - (body[2] + chest[1]) * 0.55 + (if x.side ~= 0 then 0.08 * sin(t * 2.2 + own) else 0), o.look * 0.62 + (if x.side ~= 0 then 0.18 * sin(t * 0.9 + own) else 0), o.tilt - body[3] * 0.6 }
 	end
 	for _, x in kind.Jaw do
-		pose[x.name] = { o.jaw * (if x.side == 0 then 1 else 0.6 + 0.7 * max(0, sin(t * 1.9 + x.side * 2))) }
+		pose[x.name] = { max(-0.95, o.jaw * (if x.side == 0 then 1 else 0.6 + 0.7 * max(0, sin(t * 1.9 + x.side * 2)))) }
 	end
 	local twitch = if (t * 0.7 + seed) % 2.6 < 0.09 then -0.6 else 0
 	for _, x in kind.Ear do
