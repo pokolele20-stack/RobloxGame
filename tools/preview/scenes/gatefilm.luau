@@ -44,9 +44,11 @@ end
 if kind == "short" then
 	begin(gate - 330) go(12, nil, function() return ended end)
 	RunView.stop()
+	task.wait(0.8) -- затемнение после первого заезда
 	ended = nil
 end
 begin(if shut then gate - 330 else gate - 360)
+(env.gui :: any).Cover.Frame.BackgroundTransparency = 1
 soon = clock
 if shut then
 	go(14, STEP, function() return ended end)

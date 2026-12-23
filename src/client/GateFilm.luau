@@ -35,7 +35,7 @@ local AGAIN = 5 -- через сколько заездов те же ворот
 local SET: { [string]: { side: number?, aim: number, fov: number, out: number?, up: number? } } = {
 	any = { aim = 0, fov = 54 },
 	crystal = { side = -1, aim = 8, fov = 60 },
-	desert = { aim = 0, fov = 57 },
+	desert = { aim = 0, fov = 61, up = -1 },
 	lava = { aim = 0, fov = 57, out = 13 },
 	candy = { aim = 0, fov = 60, up = 3 },
 	space = { aim = 0, fov = 67, up = 4 },
@@ -366,7 +366,7 @@ function Film.view(self: any): (CFrame?, number)
 		fov = 60 + 4 * u
 	elseif self.shot == 4 then
 		-- От ворот назад, глазами хозяина: звери сидят и оглядываются на игрока, хранитель сел ждать.
-		at = Path.frame(g - (set.out or 4) - 2 * math.min(age, 1.5), -side * 19, math.max(13, self.high - 5))
+		at = Path.frame(g - (set.out or 8) - 1.2 * math.min(age, 1.5), -side * 21, math.max(13, self.high - 5))
 		to = Path.frame(self.stop + 14, side * 5, 5)
 		fov = 56
 	else
@@ -380,7 +380,7 @@ function Film.view(self: any): (CFrame?, number)
 	if self.short or self.shot == 3 then
 		-- На вытянутом экране телефона замок крупнее, на высоком арка не режется с боков.
 		local view = Env.view()
-		local k = math.clamp(16 / 9 * view.Y / math.max(1, view.X), 0.8, 1.7)
+		local k = math.clamp(16 / 9 * view.Y / math.max(1, view.X), 0.94, 1.7)
 		fov = math.deg(2 * math.atan(math.tan(math.rad(fov / 2)) * k))
 	end
 	return CFrame.lookAt(at.Position, to.Position), fov
