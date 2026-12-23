@@ -39,6 +39,7 @@ local SET: { [string]: { side: number?, aim: number, fov: number, out: number?, 
 	desert = { aim = 0, fov = 61, up = -1 },
 	lava = { aim = 0, fov = 65, up = -1.5, out = 16 },
 	candy = { aim = 0, fov = 60, up = 3 },
+	shroom = { aim = 0, fov = 55, up = -1.5 },
 	space = { aim = 0, fov = 72, up = 6 },
 }
 
@@ -367,7 +368,7 @@ function Film.view(self: any): (CFrame?, number)
 		fov = 60 + 4 * u
 	elseif self.shot == 4 then
 		-- От ворот назад, глазами хозяина: звери сидят и оглядываются на игрока, хранитель сел ждать.
-		at = Path.frame(g - (set.out or 8) - 1.2 * math.min(age, 1.5), -side * (if set.out then 27 else 21), math.clamp(self.high - 5, 13, 21))
+		at = Path.frame(g - (set.out or 13) - 1.2 * math.min(age, 1.5), -side * (if set.out then 27 else 23), math.clamp(self.high - 5, 13, 21))
 		to = Path.frame(self.stop + 14, side * 5, 5)
 		fov = 56
 	else
