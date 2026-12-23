@@ -1,3 +1,4 @@
+-- hatch:void_tarasque,frost_jerboa — эти звери в шести моментах; слова phone и tablet меняют экран.
 -- Вылупление: hatch:1 … hatch:8 — появления всех зверей по пять штук в четырёх моментах, hatch:0 — яйцо, пустое гнездо, дикий, пропуск, hatch:9 — очередь из двух яиц целиком: после неё камера, свет и интерфейс как были.
 Hud.init()
 local Hatch, Fx = mod("Hatch"), mod("Fx")
@@ -27,7 +28,22 @@ end
 local function run(sec)
 	for _ = 1, math.max(1, math.floor(sec * 30 + 0.5)) do e:step(1 / 30) Fx.update(1 / 30) World.update(1 / 30) Rig.flush() end
 end
-if part > 0 then
+local views = { phone = Vector2.new(844, 390), tablet = Vector2.new(1024, 768) }
+if string.find("--ARG", "%a") then
+	local tail = ""
+	for word in string.gmatch("--ARG", "[%a_]+") do if views[word] then env.view, tail = views[word], "_" .. word end end
+	Ui.fit()
+	for id in string.gmatch("--ARG", "[%a_]+") do
+		if PetData.pets[id] then
+			e = Hatch.begin({ s = id, m = "normal", x = 0, new = true })
+			local T, at = e.time, 0
+			for i, want in { T * 0.2, T * 0.4, T * 0.6, T * 0.8, T + 0.9, T + 4 } do
+				run(want - at) at = want shot(`h_{id}{tail}_{i}`)
+			end
+			e:destroy()
+		end
+	end
+elseif part > 0 then
 	local ids = {}
 	for id, p in PetData.pets do table.insert(ids, { id, p.zone * 10 + p.rarity }) end
 	table.sort(ids, function(a, b) return a[2] < b[2] or a[2] == b[2] and a[1] < b[1] end)

@@ -9,6 +9,7 @@ local Party = require(script.Parent.Party)
 local Path = require(script.Parent.Path)
 local Animator = require(script.Parent.Animator)
 local Camp = require(script.Parent.CampView)
+local TrackView = require(script.Parent.TrackView)
 local Fx = require(script.Parent.Fx)
 local Sound = require(script.Parent.Sound)
 local Ui = require(script.Parent.Ui)
@@ -154,7 +155,7 @@ local gui: any = {}
 local clock, shot, since = 0, 0, 0
 local heroAt = CFrame.identity
 local ask: (() -> any)? = nil
-local go: ((any) -> ())? = nil
+local go: ((any, any) -> ())? = nil
 local answer: any = nil
 local seed = 0
 local home = CFrame.identity -- где стоял персонаж до фильма
@@ -392,6 +393,7 @@ local SHOTS: { Shot } = {
 	-- 7. Первый кадр заезда: камера перед санями смотрит на ворота, по дороге несётся йети.
 	{ time = 1.1, enter = function()
 		Sound.play("roar", 1)
+		party.loot = egg
 		local f = ask
 		if f then
 			task.spawn(function()
@@ -403,7 +405,6 @@ local SHOTS: { Shot } = {
 			local seat = party:seatFrame() * CFrame.new(SEAT)
 			act(hero, seat, { hip = { 1.5, 1.5 }, knee = { 1.4, 1.4 }, arm = { 1.2, 1.2 }, fold = 0.3, lean = 0, neck = 0, turn = 0.6 * sin(t * 5) })
 			hero.root.CFrame = seat
-			hold(seat * CFrame.new(0, -0.6, -2.1))
 		end
 		gui.open = ease((u - 0.35) / 0.6)
 		-- Кончается на первом кадре RunView: камера сбоку от упряжки, d 22,4, x 29,4, высота 5; взгляд на d −34, высота 13.
@@ -510,12 +511,7 @@ end
 
 local function clean()
 	Film.active, Camp.film = false, false
-	for _, rig in { yeti, egg } do
-		(rig :: any):destroy()
-	end
-	if party then
-		party:destroy()
-	end
+	(yeti :: any):destroy()
 	if hero then
 		hero.model:Destroy()
 	end
@@ -523,11 +519,11 @@ local function clean()
 		props:Destroy()
 	end
 	gui.frame.Parent:Destroy()
-	yeti, egg, party, hero, props, ground, gui, clods = nil, nil, nil, nil, nil, nil, {}, {}
+	yeti, hero, props, ground, gui, clods = nil, nil, nil, nil, {}, {}
 end
 
--- request: запрос на сервер, уходит в начале последнего кадра; done получает ответ, когда фильм убран.
-function Film.play(request: () -> any, done: (any) -> ())
+-- request: запрос на сервер, уходит в начале последнего кадра; done получает ответ и упряжку с яйцом, когда фильм убран.
+function Film.play(request: () -> any, done: (any, any) -> ())
 	ask, go, answer = request, done, nil
 	clock, shot, since, seed = 0, 0, 0, os.clock() % 97
 	Camp.film = true
@@ -535,6 +531,9 @@ function Film.play(request: () -> any, done: (any) -> ())
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	home = if root then root.CFrame else home
 	hero = castDouble()
+	-- Трасса первой погони всегда одна и та же. Строится под фильмом: в последнем кадре она уже видна, и на стыке ничего не выскакивает.
+	Camp.far(false)
+	TrackView.start(1, true)
 	stage()
 	screen()
 	Film.active = true
@@ -581,6 +580,7 @@ function Film.update(dt: number)
 			s.enter()
 		end
 	end
+	TrackView.update(0, clock)
 	beast(dt)
 	fall(dt)
 	party:update(dt, 0, 0, 0, if shot >= 4 then 12 else 0, 0, if shot >= 4 then "panic" else "idle")
@@ -589,13 +589,14 @@ function Film.update(dt: number)
 	end)
 	bars()
 	if shot == #SHOTS and since >= s.time and answer then
-		local f, r = go, answer
+		local f, r, crew = go, answer, party
+		party, egg = nil, nil
 		clean()
 		if root then
 			root.CFrame, root.Anchored = home, false
 		end
 		if f then
-			f(r)
+			f(r, crew)
 		end
 	end
 end

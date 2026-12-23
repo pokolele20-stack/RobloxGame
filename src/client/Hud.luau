@@ -19,6 +19,7 @@ local Ui = require(script.Parent.Ui)
 local L = require(script.Parent.L10n)
 local State = require(script.Parent.State)
 local Sound = require(script.Parent.Sound)
+local World = require(script.Parent.World)
 local Controls = require(script.Parent.Controls)
 local PetIcon = require(script.Parent.PetIcon)
 
@@ -52,7 +53,7 @@ local mobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEn
 ---------------------------------------------------------------------------
 local function buildSignpost(parent: Instance)
 	local post = Ui.box(parent, UDim2.fromOffset(16, 124), UDim2.fromOffset(230, 640))
-	Ui.scale(post, if mobile then 1.25 else 1)
+	Ui.scale(post, if mobile then 1.16 else 1) -- больше нельзя: нижняя стрелка уходит под край телефона
 	Ui.new("Frame", { BackgroundColor3 = Ui.C.timber, Position = UDim2.fromOffset(38, -8), Size = UDim2.fromOffset(17, 900), BorderSizePixel = 0 }, post)
 	Ui.new("Frame", { BackgroundColor3 = Ui.C.timber:Lerp(Ui.INK, 0.45), Position = UDim2.fromOffset(49, -8), Size = UDim2.fromOffset(6, 900), BorderSizePixel = 0 }, post)
 	-- Пока ни один товар за Robux не создан, магазину показывать нечего.
@@ -118,7 +119,9 @@ local function buildCamp()
 		end
 	end, { anchor = V2(0.5, 1), px = 48 })
 	refs.best = Ui.text(bottom, "", UDim2.new(0.5, 0, 1, -98), UDim2.fromOffset(420, 26), 22, { anchor = V2(0.5, 1), over = true })
-	refs.hint = Ui.text(bottom, "", UDim2.new(0.5, 0, 1, -130), UDim2.fromOffset(700, 34), 27, { anchor = V2(0.5, 1), over = true })
+	-- Что делать новичку: на доске, иначе строка терялась на ногах персонажа.
+	refs.hintBoard = Ui.pic(bottom, "slot", UDim2.new(0.5, 0, 1, -128), UDim2.fromOffset(0, 48), C.timber, V2(0.5, 1))
+	refs.hint = Ui.text(refs.hintBoard, "", UDim2.new(), UDim2.new(1, 0, 1, -2), 26, { color = Ui.CREAM })
 	-- Ближайший дикий зверь трассы: ради него и едем.
 	local beast = note(bottom, UDim2.new(0.5, -172, 1, -2), UDim2.fromOffset(256, 84), V2(1, 1), function()
 		if Hud.open then
@@ -270,6 +273,7 @@ function Hud.refresh(data: any)
 	refs.rebirthBar.Visible = not ready
 	refs.rebirthNeed.Text = if ready then L.t("rebirth_ready") else L.t("rebirth_at", L.num(need))
 	refs.rebirth.set(if ready then C.gold else C.pale)
+	refs.rebirth.frame.Visible = data.runs >= 3 or data.rebirths > 0 -- в первые минуты «начать заново» только сбивает
 	refs.rebirthText.TextColor3 = if ready then Ui.CREAM else Ui.INK
 	refs.rebirthNeed.TextColor3 = if ready then Ui.CREAM else Ui.DIM
 	Hud.dot("rebirth", ready)
@@ -431,8 +435,11 @@ function Hud.campUpdate(dt: number)
 	Hud.dot("nests", ready)
 	showBeast(data)
 	local weather = Weather.of((Workspace:GetAttribute("Window") :: number?) or 0)
-	refs.sky.Text = `{L.name(weather)}: {if L.ru then weather.dru else weather.den}. {L.time(((Workspace:GetAttribute("WindowEnds") :: number?) or now) - now)}`
+	local novice = data.runs < 3 -- погода трассы и часы йети пока ни о чём не говорят
+	refs.sky.Text = if novice then "" else `{L.name(weather)}: {if L.ru then weather.dru else weather.den}. {L.time(((Workspace:GetAttribute("WindowEnds") :: number?) or now) - now)}`
 	refs.hint.Text = if Hud.hint ~= "" then L.t(Hud.hint) else ""
+	refs.hintBoard.Visible = Hud.hint ~= ""
+	refs.hintBoard.Size = UDim2.fromOffset(Ui.wide(refs.hint.Text, 26) + 48, 48)
 	refs.rate.TextColor3 = if Env.player:GetAttribute("Training") then Color3.fromHex("FFC94A") else Ui.CREAM
 	local boosts = {}
 	for _, key in { "speed", "coins", "luck" } do
@@ -448,7 +455,7 @@ function Hud.campUpdate(dt: number)
 	local event = (Workspace:GetAttribute("YetiEvent") :: number?) or 0
 	local on = event > now
 	local period = (Workspace:GetAttribute("YetiPeriod") :: number?) or 1200
-	refs.event.Text = if on then `{L.t("event_on")}. {L.time(event - now)}` else L.t("event_in", L.time(period - now % period))
+	refs.event.Text = if on then `{L.t("event_on")}. {L.time(event - now)}` elseif novice then "" else L.t("event_in", L.time(period - now % period))
 	refs.event.TextSize = if on then 26 else 19
 end
 
@@ -459,7 +466,6 @@ local wasReady, hintUntil, chaser = false, 0, 0
 function Hud.runStart(s: any, intro: boolean)
 	camp.Visible = false
 	ride.Visible = true
-	refs.chase.Visible = not intro
 	local old = refs.chase:FindFirstChild("Sled")
 	if old then
 		old:Destroy()
@@ -517,6 +523,9 @@ function Hud.run(s: any, dt: number)
 	refs.runCoins.Text = L.num(math.floor((s.coins + Balance.distanceCoins(s.d)) * mult))
 	refs.runCoins.TextSize += (36 - refs.runCoins.TextSize) * math.min(1, dt * 10)
 	refs.runEggs.Text = L.t("of", math.min(#s.eggs, s.stats.basket), s.stats.basket) .. (if #s.eggs > s.stats.basket then ` +{#s.eggs - s.stats.basket}` else "")
+	-- Поймали: кнопки уже ни к чему, а тропа погони легла бы на морду хранителя.
+	refs.chase.Visible = not s.intro and not s.caught
+	refs.nitro.frame.Visible, refs.jump.frame.Visible = not s.caught, not s.caught
 	-- Погоня.
 	if chaser ~= s.zone then
 		chaser = s.zone
@@ -670,6 +679,13 @@ function Hud.prize(title: string, item: string, text: string)
 	end
 	prizing = true
 	while #prizes > 0 do
+		-- Награда приходит вместе с яйцом или итогом. Ждёт, пока уйдут сцена вылупления, окно и лист итога: за ними её не видно.
+		while not Env.test do
+			task.wait(0.3)
+			if not World.indoors and not quiet then
+				break
+			end
+		end
 		local row = table.remove(prizes, 1) :: { string }
 		local f = Ui.panel(popsTop, UDim2.new(), UDim2.fromOffset(math.max(340, Ui.wide(row[3], 28) + 170), 104), C.pale, V2(0.5, 0))
 		PetIcon.item(f, row[2], UDim2.new(0, 66, 0.5, 0), if row[2] == "coins" then 74 else 108)
@@ -752,7 +768,6 @@ end
 ---------------------------------------------------------------------------
 local reviveFrame: Frame? = nil
 function Hud.closeRevive()
-	refs.nitro.frame.Visible, refs.jump.frame.Visible = true, true
 	if reviveFrame then
 		reviveFrame:Destroy()
 		reviveFrame = nil
@@ -766,7 +781,6 @@ function Hud.askRevive(s: any): boolean
 	if sign then
 		sign:Destroy()
 	end
-	refs.nitro.frame.Visible, refs.jump.frame.Visible = false, false
 	local f = Ui.box(over, UDim2.new(0.5, 0, 1, -26), UDim2.fromOffset(620, 206), V2(0.5, 1))
 	reviveFrame = f
 	Ui.text(f, L.t("caught", L.name(PetData.pets[Zones.list[s.zone].guard])), UDim2.fromOffset(0, 0), UDim2.new(1, 0, 0, 52), 44, { over = true })
