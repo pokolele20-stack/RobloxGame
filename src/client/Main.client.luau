@@ -34,7 +34,10 @@ if L.ru then
 	Ui.russian()
 end
 World.init()
-World.weather(Weather.of((Workspace:GetAttribute("Window") :: number?) or 0).id)
+-- Фильм и первая погоня идут при ясном небе: ночь или метель снаружи меняли бы свет на стыке.
+if State.data.intro then
+	World.weather(Weather.of((Workspace:GetAttribute("Window") :: number?) or 0).id)
+end
 Controls.init()
 Camp.build()
 Hud.init()
@@ -47,7 +50,8 @@ pcall(function()
 end)
 
 local starting = false
-local function begin(r: any)
+-- crew: упряжка из фильма, она же едет дальше.
+local function begin(r: any, crew: any)
 	if r.ok then
 		if not r.data.intro then
 			Hud.fade(function()
@@ -56,18 +60,22 @@ local function begin(r: any)
 			end)
 		else
 			Camp.far(false)
-			RunView.begin(true, r.data.seed, r.data.stats)
+			RunView.begin(true, r.data.seed, r.data.stats, nil, crew)
 		end
 	else
 		-- Сервер не ответил: игрок остаётся в лагере, камера снова за ним.
+		if crew then
+			crew:destroy()
+		end
+		RunView.stop()
+		Camp.far(true)
 		local cam = Env.camera()
 		cam.CameraType, cam.FieldOfView = Enum.CameraType.Custom, 70
-		Hud.show(true)
 		Hud.toast(L.t("failed"))
 	end
 end
 local function startRun()
-	if starting or RunView.active or Film.active then
+	if starting or RunView.active or Film.active or World.indoors then
 		return
 	end
 	starting = true
@@ -77,17 +85,26 @@ local function startRun()
 end
 Hud.run_ = startRun
 
+-- Новости не ложатся поверх фильма, приборов заезда и доски урока.
+local function news(text: string)
+	if not RunView.active and not Film.active then
+		Hud.toast(text)
+	end
+end
+
 Net.On("Run.Revive", RunView.revive)
 Net.On("Announce", function(info: any)
 	if info.kind == "yeti" then
-		Hud.toast(if info.name then L.t("event_by", info.name) else L.t("event_on"))
-		Sound.play("roar")
+		news(if info.name then L.t("event_by", info.name) else L.t("event_on"))
+		if not Film.active then
+			Sound.play("roar")
+		end
 	elseif info.kind == "hatch" or info.kind == "tame" then
 		local pet = PetData.pets[info.s]
 		local name = (if info.m ~= "normal" then L.name(PetData.MUTATION[info.m]) .. " " else "") .. L.name(pet)
-		Hud.toast(L.t("hatched_by", info.name, name))
+		news(L.t("hatched_by", info.name, name))
 	elseif info.kind == "track" then
-		Hud.toast(L.t("track_by", info.name))
+		news(L.t("track_by", info.name))
 	end
 end)
 -- «Путь каюра» и альбом: награда приходит сразу.
@@ -97,16 +114,18 @@ Net.On("Journey", function(info: any)
 end)
 Net.On("Level", function(info: any)
 	if info.level % 5 == 0 then
-		Hud.toast(L.t("level_up", L.name(PetData.pets[info.s]), info.level))
+		news(L.t("level_up", L.name(PetData.pets[info.s]), info.level))
 	end
 end)
 Workspace:GetAttributeChangedSignal("Window"):Connect(function()
 	local weather = Weather.of((Workspace:GetAttribute("Window") :: number?) or 0)
-	-- Обычная погода не новость, и посреди заезда надпись мешает.
-	if weather.id ~= "clear" and not RunView.active and not Film.active then
-		Hud.toast(L.t("track_new", L.name(weather), if L.ru then weather.dru else weather.den))
+	-- Обычная погода не новость.
+	if weather.id ~= "clear" then
+		news(L.t("track_new", L.name(weather), if L.ru then weather.dru else weather.den))
 	end
-	World.weather(weather.id)
+	if State.data.intro then
+		World.weather(weather.id)
+	end
 end)
 MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId: number, productId: number, bought: boolean)
 	if userId == player.UserId and productId == Products.products.Revive.id and not bought then
@@ -151,12 +170,13 @@ end)
 State.changed:Fire(State.data)
 task.spawn(Windows.loadDaily)
 
-if not player.Character then
-	player.CharacterAdded:Wait()
+-- Персонаж берётся заново каждый раз: за время загрузки он мог погибнуть и родиться другим.
+local function body(): BasePart
+	local char = player.Character or player.CharacterAdded:Wait()
+	char:WaitForChild("Humanoid")
+	return char:WaitForChild("HumanoidRootPart") :: BasePart
 end
-local char = player.Character :: Model
-char:WaitForChild("HumanoidRootPart")
-char:WaitForChild("Humanoid")
+body()
 if not Env.test then
 	Loading.ready(Env.gui)
 end
@@ -165,8 +185,8 @@ if State.data.intro then
 	while not player:GetAttribute("Plot") do
 		task.wait()
 	end
-	task.wait(0.2);
-	(char :: any).HumanoidRootPart.CFrame = State.campSpawn()
+	task.wait(0.2)
+	body().CFrame = State.campSpawn()
 	Hud.show(true)
 	Sound.music("camp")
 	if ((Workspace:GetAttribute("YetiEvent") :: number?) or 0) > Workspace:GetServerTimeNow() then
@@ -185,3 +205,11 @@ end
 if not Env.test then
 	Loading.close()
 end
+-- Погиб в лагере: рождается у своей площадки, а не посреди дороги. В фильме и в заезде его ставят на место они.
+player.CharacterAdded:Connect(function()
+	local root = body()
+	task.wait(0.2)
+	if not Film.active and not RunView.active then
+		root.CFrame = State.campSpawn()
+	end
+end)

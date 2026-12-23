@@ -511,6 +511,12 @@ function Hatch.show(result: any)
 	local cam = Env.camera()
 	local kind, fov, at = cam.CameraType, cam.FieldOfView, cam.CFrame
 	World.indoors = true
+	-- Игрок стоит: клавиши движения и пробел сейчас стучат по яйцу, а не ведут его к воротам.
+	local char = Env.player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root then
+		root.Anchored = true
+	end
 	local e: any
 	local keys = UserInputService.InputBegan:Connect(function(input: InputObject)
 		if KEYS[input.KeyCode] and e then
@@ -532,6 +538,9 @@ function Hatch.show(result: any)
 	end
 	keys:Disconnect()
 	World.indoors = false
+	if root then
+		root.Anchored = false
+	end
 	cam.CameraType, cam.FieldOfView, cam.CFrame = kind, fov, at
 	for _, gui in hidden do
 		gui.Enabled = true

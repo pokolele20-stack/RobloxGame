@@ -272,6 +272,9 @@ function TV.clear()
 end
 
 function TV.start(seed: number, intro: boolean)
+	if chunks[0] and seed == seedNow and intro == introNow then
+		return -- построено ещё во время фильма
+	end
 	TV.clear()
 	seedNow, introNow = seed, intro
 	for i = 0, 1 do
@@ -321,10 +324,11 @@ function TV.sweep(from: number, to: number, x: number, half: number): { CFrame }
 end
 
 -- Убирает препятствия вокруг саней: на время сцены они закрывают хранителя. taken: отметить, чтобы сани и звери их тоже не видели.
+-- Монеты и яйца только не рисуются: проедет их и всё равно получит.
 function TV.open(from: number, to: number, taken: { [number]: boolean })
 	for _, chunk in chunks do
 		for _, view in chunk.items do
-			if view.item.d > from and view.item.d < to and view.kind ~= "coin" and view.kind ~= "egg" and view.kind ~= "ramp" and view.kind ~= "gap" then
+			if view.item.d > from and view.item.d < to and view.kind ~= "ramp" and view.kind ~= "gap" then
 				if view.jet then
 					view.jet.Enabled = false
 				end
@@ -332,7 +336,9 @@ function TV.open(from: number, to: number, taken: { [number]: boolean })
 					drop(view)
 				end
 				TV.take(view.item.id)
-				taken[view.item.id] = true
+				if view.kind ~= "coin" and view.kind ~= "egg" then
+					taken[view.item.id] = true
+				end
 			end
 		end
 	end

@@ -18,7 +18,7 @@ local Rig = require(script.Parent.Rig)
 
 local Lessons = {}
 -- Действия, которым учим руками: с какого расстояния замедлять и где время почти стоит, пока игрок не нажмёт.
-local DO = { steer = { from = 88, wait = 40 }, jump = { from = 47, wait = 27 }, mush = { from = 64, wait = 22 } }
+local DO = { steer = { from = 78, wait = 40 }, jump = { from = 47, wait = 27 }, mush = { from = 64, wait = 22 } }
 -- Остальное только показываем: чуть замедлить и сказать, что это.
 local SHOW = { roller = "roller", swing = "swing", pulse = "pulse", drop = "drop", mud = "mud", bounce = "bounce", ramp = "ramp", egg = "egg", power = "power" }
 local SHOW_TIME, PATIENCE = 1.7, 9
@@ -29,7 +29,8 @@ local known: { [string]: boolean } = {}
 local scale = 1
 local card: GuiObject? = nil
 local keys: { GuiObject } = {}
-local mark: BasePart? = nil
+local mark: Folder? = nil
+local top = 0 -- где висит доска: в обычном заезде под тропой погони, в первом ей места уступать нечему
 
 local function device(): string
 	local last = UserInputService:GetLastInputType()
@@ -56,12 +57,18 @@ local function hide()
 	end
 end
 
--- Крест над камнем: сквозь упряжку его не видно.
-local function point(item: Track.Item)
-	local at = Make.anchor(Path.frame(item.d, item.x, 13), Rig.root)
-	local g = Ui.new("BillboardGui", { Size = UDim2.fromScale(7, 7), AlwaysOnTop = true, LightInfluence = 0 }, at)
-	Ui.pic(g, "cross", UDim2.new(), UDim2.fromScale(1, 1), Ui.C.red)
-	mark = at
+-- Крест на светлой доске над каждым камнем ряда: сами камни закрывает упряжка, а голый крест терялся на крыльях.
+local function point(s: Sim.State, item: Track.Item)
+	local folder = Instance.new("Folder")
+	folder.Parent = Rig.root
+	mark = folder
+	for _, other in Sim.chunk(s, math.floor(item.d / Track.CHUNK)) do
+		if other.kind == "block" and math.abs(other.d - item.d) < 6 then
+			local g = Ui.new("BillboardGui", { Size = UDim2.fromScale(9, 9), AlwaysOnTop = true, LightInfluence = 0 }, Make.anchor(Path.frame(other.d, other.x, 9), folder))
+			Ui.pic(g, "octo", UDim2.new(), UDim2.fromScale(1, 1), Ui.C.pale)
+			Ui.pic(g, "cross", UDim2.fromScale(0.5, 0.47), UDim2.fromScale(0.62, 0.62), Ui.C.red, Vector2.new(0.5, 0.5))
+		end
+	end
 end
 
 local function show(id: string)
@@ -79,7 +86,7 @@ local function show(id: string)
 		wide = 150
 	end
 	local w = Ui.wide(text, px) + 64 + wide + (if wide > 0 then 14 else 0)
-	local f = Ui.pic(Hud.top(), "plank", UDim2.new(0.5, 0, 0, 92), UDim2.fromOffset(w, 84), Ui.C.timber, Vector2.new(0.5, 0))
+	local f = Ui.pic(Hud.top(), "plank", UDim2.new(0.5, 0, 0, top), UDim2.fromOffset(w, 84), Ui.C.timber, Vector2.new(0.5, 0))
 	local x = 28
 	for _, cap in caps do
 		local size = math.max(56, Ui.wide(cap, 26) + 34)
@@ -108,14 +115,15 @@ end
 function Lessons.reset()
 	now, scale = nil, 1
 	hide()
+	Sound.bend(1)
 end
 
-local function start(id: string, item: Track.Item?)
+local function start(s: Sim.State, id: string, item: Track.Item?)
 	now = { id = id, item = item, real = 0, done = false }
 	show(id)
 	if DO[id] then
 		if id == "steer" then
-			point(item :: Track.Item)
+			point(s, item :: Track.Item)
 		end
 		Sound.bend(0.6)
 	end
@@ -152,7 +160,7 @@ local function look(s: Sim.State)
 		return
 	end
 	if s.wild and s.wild.gap < 60 and fresh("wild") then
-		start("wild", nil)
+		start(s, "wild", nil)
 		return
 	end
 	for index = math.max(0, math.floor(s.d / Track.CHUNK)), math.floor((s.d + 170) / Track.CHUNK) do
@@ -175,13 +183,13 @@ local function look(s: Sim.State)
 					if id == "mush" then
 						s.energy = 1
 					end
-					start(id, item)
+					start(s, id, item)
 					return
 				end
 			else
 				local id = SHOW[item.kind]
 				if id and fresh(id) and far < 40 + s.v * 0.55 then
-					start(id, item)
+					start(s, id, item)
 					return
 				end
 			end
@@ -191,6 +199,7 @@ end
 
 -- Вызывается каждый кадр заезда. real: настоящее время кадра. Возвращает, во сколько раз замедлить игру.
 function Lessons.update(real: number, s: Sim.State, input: Sim.Input): number
+	top = if s.intro then 0 else 92
 	if not now then
 		look(s)
 	end
