@@ -23,7 +23,7 @@ FULL = {n: p['size'] for n, p in json.loads((root / 'assets/models/kit_eggs.json
 # face: где лицо яйца (угол, высота, радиус): его берегут до последнего. cut: излом снаружи и глубже, изнанка (цвет, тон). cap: выше этой высоты всё едет макушкой. whole: группы лепки, что не режутся и едут с макушкой.
 EGGS = {
     'egg_snow': dict(face=(14, 3.2, .9), cut=(('Pale', .8), ('Ice', .55), ('Ice2', .3)), cap=4.35, top=('swirl',), seed=3),
-    'egg_pine': dict(face=(14, 2.9, .5), cut=(('Straw', .62), ('Wood', .5), ('Bark', .3)), cap=4.45, top=(), seed=4),
+    'egg_pine': dict(tight=True, face=(14, 2.9, .5), cut=(('Straw', .62), ('Wood', .5), ('Bark', .3)), cap=4.45, top=(), seed=4),
     'egg_crystal': dict(face=(16, 2.75, 1.25), cut=(('Lilac', .75), ('Pink', .5), ('Vio2', .3)), cap=4.35, top=(), seed=7, whole=('rim',)),
     'egg_desert': dict(face=(14, 2.5, 1.0), cut=(('Straw', .7), ('Gold2', .5), ('Bark', .35)), cap=4.3, top=('horn',), seed=5),
     'egg_candy': dict(face=(9, 2.3, .8), cut=(('Cream', .75), ('Gold2', .6), ('Red', .22)), cap=4.4, top=('stem',), seed=6),
@@ -187,10 +187,14 @@ def script(e, k, was=()):
         t = EGG.at(turn + a, z); return min(pool, key=lambda n: np.linalg.norm(mid[n] - t) + miss * face[n] + open * hid[n] + big * max(0, 1.4 - size[n]) + (1.3 if open and n in was else 0) + (.07 * max(0, far(n) - 42) if open else 0) + rnd.uniform(0, .15))
     ok = [n for n in names if mid[n][2] > 1.45]     # far: на сколько градусов кусок отвёрнут от зрителя
     far = lambda n: abs((math.degrees(math.atan2(mid[n][0], -mid[n][1])) - turn + 180) % 360 - 180)
-    one = pick(side * (30, 28, 34)[k], (3.0, 2.85, 2.75)[k], ok, big=1.5, open=3); more = [n for n in link[one] if n in ok and far(n) < 66]; two = pick(side * (32, 24, 20)[k], (3.6, 3.4, 3.0)[k], more or ok, big=.6)
-    pool = [n for n in ok if n not in (one, two) and n not in link[one] and n not in link[two]] or [n for n in ok if n not in (one, two)]; three = pick(-side * (32, 36, 30)[k], (2.0, 2.3, 3.0)[k], pool, big=1)
+    one = pick(side * (30, 28, 34)[k], (3.0, 2.85, 2.75)[k], ok, big=1.5, open=3); first = [one]
+    if size[one] < 1.6 or cfg.get('tight'):      # маленький кусок откалывается вместе с соседом сверху: иначе глазу тесно
+        near = [n for n in link[one] if n in ok and far(n) < 60 and size[n] < 1.9]
+        if near: first.append(min(near, key=lambda n: np.linalg.norm(mid[n] - mid[one] - A(0, 0, .5)) + 2.2 * face[n] + .04 * max(0, far(n) - 30)))
+    more = [n for n in {q for w in first for q in link[w]} if n in ok and n not in first and far(n) < 66]; two = pick(side * (32, 24, 20)[k], (3.6, 3.4, 3.0)[k], more or [n for n in ok if n not in first], big=.6)
+    used = [*first, two]; pool = [n for n in ok if n not in used and not any(n in link[q] for q in used)] or [n for n in ok if n not in used]; three = pick(-side * (32, 36, 30)[k], (2.0, 2.3, 3.0)[k], pool, big=1)
     # мост между дырами: дешевле в обход лица
-    best, prev, heap = {one: 0, two: 0}, {}, [(0, one), (0, two)]
+    best, prev, heap = {q: 0 for q in used}, {}, [(0, q) for q in used]
     while heap:
         d, n = heapq.heappop(heap)
         for q in link[n]:
@@ -198,12 +202,14 @@ def script(e, k, was=()):
             c = d + 1 + 2.5 * face[q] + (far(q) > 60) * 3
             if c < best.get(q, 1e9): best[q] = c; prev[q] = n; heapq.heappush(heap, (c, q))
     four, n = [], prev.get(three)
-    while n and n not in (one, two): four.append(n); n = prev.get(n)
-    if not four: four = [pick(0, 1.9, [n for n in ok if n not in (one, two, three)])]
-    drop = [[], [one], [two], [three], four[:2], []]; lost, lev = [], []
+    while n and n not in used: four.append(n); n = prev.get(n)
+    if not four: four = [pick(0, 1.9, [n for n in ok if n not in (*used, three)])]
+    # островок между дырами не держится: падает вместе с перемычкой
+    gone = {*used, three, *four[:2]}; lone = sorted((n for n in ok if n not in gone and len(link[n] & gone) >= .55 * len(link[n]) and face[n] < .45), key=lambda n: -len(link[n] & gone) / len(link[n]))[:1]
+    drop = [[], first, [two], [three], four[:2] + lone, []]; lost, lev = [], []
     for i, q in enumerate(drop):
         lost += q; hit = q or ([one] if i == 0 else [n for n in link[lost[-1]] if n in ok and n not in lost][:1] or [one]); p = sum(mid[n] for n in hit) / len(hit); d = unit(p - C)
-        lev.append(dict(drop=q, at=C + d * rad(d), out=unit(EGG.on(C + d, .1) - EGG.on(C + d)), r=max(size[n] for n in hit) * .5))
+        lev.append(dict(drop=q, at=C + d * rad(d), out=unit(EGG.on(C + d, .1) - EGG.on(C + d)), r=math.sqrt(sum(size[n] ** 2 for n in hit)) * .5))
     return dict(turn=turn, levels=lev, lost=lost, mid=mid, link=link)
 
 # ---------- трещины ----------

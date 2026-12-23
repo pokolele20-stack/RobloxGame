@@ -34,15 +34,16 @@ local PLAN: { [number]: { { any } } } = {
 }
 
 -- Из чего яйцо: crumb цвета крошки, glow светится ли она, dust цвет пыли, tex и spark чем сыплет, swing и squash во сколько раз мягче качается и мнётся, fall тяжесть, inner цвет нутра,
+-- cools: во что остывает светящийся слой под камнями, пока яйцо бьют (от удара он снова раскаляется),
 -- hit и chip звуки удара и скола { имя, высота, громкость }, drip чем сыплет сверху при каждом ударе.
-type Stuff = { crumb: { string }, glow: boolean?, dust: string, tex: string, spark: { string }, swing: number, squash: number, fall: number, inner: string, hit: { { any } }, chip: { { any } }, drip: boolean? }
+type Stuff = { crumb: { string }, glow: boolean?, dust: string, tex: string, spark: { string }, swing: number, squash: number, fall: number, inner: string, hit: { { any } }, chip: { { any } }, drip: boolean?, cools: string? }
 local STUFF: { [string]: Stuff } = {
 	egg_snow = { crumb = { "FFFFFF", "CBE4FF", "7CCBFF" }, dust = "FFFFFF", tex = "flake", spark = { "FFFFFF", "9FE8FF" }, swing = 1, squash = 0.8, fall = 1, inner = "17356E", hit = { { "crack", 1.25, 0.9 }, { "step", 1.3, 0.8 } }, chip = { { "smash", 1.7, 0.6 }, { "coin", 0.62, 0.25 } }, drip = true },
 	egg_pine = { crumb = { "7A4A2C", "C07F3E", "63C23F" }, dust = "E7D3A6", tex = "leaf", spark = { "BDEB55", "FFC23A" }, swing = 1.25, squash = 1, fall = 0.9, inner = "5A2C10", hit = { { "land", 1.9, 0.8 }, { "crack", 0.85, 0.7 } }, chip = { { "crash", 1.5, 0.5 }, { "crack", 0.7, 1 } }, drip = true },
 	egg_crystal = { crumb = { "8F63F2", "F58CFF", "C9B0FF" }, glow = true, dust = "E3CCFF", tex = "shard", spark = { "FFFFFF", "FF9DF2" }, swing = 0.7, squash = 0.35, fall = 1.1, inner = "2A1266", hit = { { "coin", 0.55, 0.45 }, { "crack", 1.5, 0.8 } }, chip = { { "smash", 1.9, 0.8 }, { "coin", 0.8, 0.4 } } },
 	egg_desert = { crumb = { "FFC53A", "E28A1C", "EBC36E" }, dust = "FFD79A", tex = "glow", spark = { "FFE9A8", "FF9D4D" }, swing = 0.85, squash = 0.5, fall = 1.15, inner = "4A2410", hit = { { "land", 1.5, 0.8 }, { "click", 0.6, 1 } }, chip = { { "smash", 1.15, 0.7 }, { "land", 1.2, 0.6 } }, drip = true },
 	egg_candy = { crumb = { "FF6DB4", "25BDB4", "FFC53A", "F03F58" }, dust = "FFE3F2", tex = "sprinkle", spark = { "FFF1D2", "FF6FB5" }, swing = 1.15, squash = 1.35, fall = 0.9, inner = "5E1030", hit = { { "crack", 1.6, 0.9 }, { "jump", 1.7, 0.25 } }, chip = { { "smash", 1.6, 0.55 }, { "crack", 1.1, 1 } } },
-	egg_lava = { crumb = { "3B2A44", "66496A", "FF7A2A" }, glow = true, dust = "4A3038", tex = "ember", spark = { "FFF0A0", "FF5A1F" }, swing = 0.75, squash = 0.5, fall = 1.2, inner = "7A1E08", hit = { { "land", 0.95, 0.9 }, { "crack", 0.65, 0.9 } }, chip = { { "crash", 1.1, 0.6 }, { "boost", 1.7, 0.25 } } },
+	egg_lava = { crumb = { "3B2A44", "66496A", "FF7A2A" }, glow = true, dust = "4A3038", tex = "ember", spark = { "FFF0A0", "FF5A1F" }, swing = 0.75, squash = 0.5, fall = 1.2, inner = "7A1E08", cools = "F0440C", hit = { { "land", 0.95, 0.9 }, { "crack", 0.65, 0.9 } }, chip = { { "crash", 1.1, 0.6 }, { "boost", 1.7, 0.25 } } },
 	egg_shroom = { crumb = { "25BDB4", "C9B0FF", "FFF1D2" }, dust = "BFF5E6", tex = "bubble", spark = { "9DFFE6", "36F2C0" }, swing = 1.3, squash = 1.8, fall = 0.75, inner = "0C3440", hit = { { "feed", 0.8, 0.6 }, { "land", 1.6, 0.6 } }, chip = { { "feed", 0.55, 0.9 }, { "smash", 1.35, 0.4 } }, drip = true },
 	egg_space = { crumb = { "4C3DBE", "FFC53A", "FF86F2" }, glow = true, dust = "B9A2FF", tex = "star", spark = { "FFFFFF", "FF9DF2" }, swing = 1.1, squash = 0.4, fall = 0.45, inner = "1A1050", hit = { { "coin", 0.38, 0.6 }, { "land", 1.3, 0.5 } }, chip = { { "coin", 0.5, 0.6 }, { "smash", 1.45, 0.6 } } },
 	egg_yeti = { crumb = { "F6FBFF", "CBE4FF", "2B3C94" }, dust = "FFFFFF", tex = "flake", spark = { "FFFFFF", "84F6F6" }, swing = 1.1, squash = 1.3, fall = 1, inner = "14285E", hit = { { "land", 1.35, 0.8 }, { "crack", 1.05, 0.7 } }, chip = { { "smash", 1.4, 0.6 }, { "roar", 1.9, 0.12 } }, drip = true },
@@ -89,7 +90,7 @@ function Egg.new(e: any)
 	local stuff = STUFF[e.r.egg]
 	local color = hex("FFD27A")
 	local n: any = {
-		k = k, way = plan.ways[way], stuff = stuff, level = 0, pieces = {}, index = {}, webs = {}, chunks = {}, holes = {}, cues = {}, mid = V3(0, MID * k, 0),
+		k = k, way = plan.ways[way], stuff = stuff, level = 0, pieces = {}, index = {}, webs = {}, chunks = {}, embers = {}, holes = {}, cues = {}, mid = V3(0, MID * k, 0),
 		lean = Vector3.zero, leanV = Vector3.zero, squash = 0, squashV = 0, hop = 0, hopV = 0, lid = 0, lidV = 0, slide = Vector3.zero, slideTo = Vector3.zero, crook = 0, crookTo = 0,
 		hits = 0, wait = 0.9, main = hex(e.egg.shell), spot = hex(e.egg.spot), inner = hex(stuff.inner), heat = 0, flare = 0, color = color, tilt = 0, lying = 0, damp = 1, sized = 9, yaw = 0, yawV = 0, yawTo = 0,
 	}
@@ -141,6 +142,9 @@ function Egg.new(e: any)
 		end
 		q.CastShadow = slot == "Skin"
 		table.insert(piece.parts, { part = q, at = at, size = q.Size })
+		if stuff.cools and slot ~= "Skin" then
+			table.insert(n.embers, { part = q, color = q.Color })
+		end
 		q.Parent = model
 	end
 	for _, piece in n.pieces do
@@ -960,6 +964,15 @@ function Egg.step(e: any, dt: number)
 			r.k = k
 		end
 		n.lit = first
+	end
+	if #n.embers > 0 and n.core then
+		local cold = clamp(e.hits * 0.4, 0, 0.8) * clamp(1.1 - 0.7 * n.heat - 0.3 * n.flare - swell, 0, 1)
+		if abs(cold - (n.cold or 0)) > 0.02 then
+			n.cold = cold
+			for _, m in n.embers do
+				m.part.Color = m.color:Lerp(hex(stuff.cools or "FFFFFF"), cold)
+			end
+		end
 	end
 	n.after = (n.after or 0) * exp(-dt * 4)
 	e.light.Color = color
