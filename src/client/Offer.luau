@@ -27,6 +27,7 @@ local PACKS = {
 
 local layer: Frame
 local sheet: ImageLabel? = nil
+local wares = "" -- что показано
 local rig: Rig.Rig? = nil
 local spin: ImageLabel? = nil
 local clock, times, last, seen = 0, 0, -math.huge, nil :: number?
@@ -48,7 +49,7 @@ function Offer.show(pack: any)
 	Hud.quiet(true)
 	local f = Ui.sheet(layer, UDim2.new(0.5, 74, 0.52, 0), UDim2.fromOffset(860, 500), nil, pack.color)
 	f.Name = "Offer"
-	sheet = f
+	sheet, wares = f, pack.key
 	clock = 0
 	-- Свои лучи: крупнее и медленно идут по кругу.
 	spin = Ui.rays(f, UDim2.fromOffset(250, 250), 0.34)
@@ -76,9 +77,7 @@ function Offer.show(pack: any)
 		Ui.text(c, "×" .. row[2], UDim2.new(1, -72, 1, -50), UDim2.fromOffset(62, 36), 30)
 	end
 	local buy = Ui.button(f, "", UDim2.fromOffset(x, 378), UDim2.fromOffset(310, 88), C.yellow, function()
-		if Hud.buy(pack.key) then
-			Offer.close()
-		end
+		Hud.buy(pack.key)
 	end, { pic = "card", px = 42 })
 	buy.frame.Name = "Buy"
 	Hud.price(pack.key, buy.label)
@@ -108,10 +107,7 @@ function Offer.tick(): boolean
 	if not data then
 		return false
 	end
-	if not seen then
-		seen = data.runs -- сразу при входе не предлагаем: только после заезда
-	end
-	if data.runs <= (seen :: number) or data.runs < RUNS or times >= TIMES or os.clock() - last < GAP then
+	if data.runs <= (seen or data.runs) or data.runs < RUNS or times >= TIMES or os.clock() - last < GAP then
 		return false
 	end
 	local pack = Offer.pick(data)
@@ -124,8 +120,11 @@ function Offer.tick(): boolean
 end
 
 function Offer.update(dt: number)
-	if sheet and (Hud.window or not Hud.home()) then
-		Offer.close() -- открыли окно или уехали
+	if not seen and State.data then
+		seen = State.data.runs -- сразу при входе не предлагаем: только после заезда
+	end
+	if sheet and (Hud.window or not Hud.home() or (State.data.purchases[wares] or 0) > 0) then
+		Offer.close() -- открыли окно, уехали или купили
 	end
 	if rig then
 		clock += dt

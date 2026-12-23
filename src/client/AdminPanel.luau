@@ -292,7 +292,7 @@ local function person(b: Frame, player: Player)
 			Ui.button(b, L.num(n), UDim2.new(0, x + 222 + (i - 1) * 74, 1, -56), UDim2.fromOffset(68, 50), if tonumber(amount) == n then C.yellow else C.slate, function()
 				amount = tostring(n)
 				Windows.rebuild()
-			end, { px = 20 })
+			end, { px = 18 })
 		end
 	end
 	local give = Ui.button(b, L.t("admin_give"), UDim2.new(1, 0, 1, 2), UDim2.fromOffset(188, 66), C.green, function()
