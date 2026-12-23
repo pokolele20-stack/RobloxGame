@@ -196,9 +196,13 @@ function T.chunk(seed: number, index: number, intro: boolean?): { Item }
 				add("mud", d, x, 9, 0.5, 0, "s")
 				coins(d - 18, if x > 0 then x - 18 else x + 18, 5)
 			elseif z.special == "swing" then
-				local item = add("swing", d, 0, 4.6, 99, 0, "s")
-				item.move = HALF - 10
-				item.phase = rand() * 6.28
+				if d < z.start + 140 then
+					coins(d, 0, 9) -- у ворот арку не ставим: хранителю негде приземлиться между ними
+				else
+					local item = add("swing", d, 0, 4.6, 99, 0, "s")
+					item.move = HALF - 10
+					item.phase = rand() * 6.28
+				end
 			else
 				-- Два рядом: пышут или падают со сдвигом.
 				local other = if x > 0 then x - 20 else x + 20

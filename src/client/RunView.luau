@@ -54,6 +54,7 @@ local tail = 0
 -- После сцены камера плавно переходит на своё место: откуда (относительно саней) и сколько прошло.
 local GLIDE = 0.6
 local glide: { t: number, from: CFrame, fov: number }? = nil
+local gate: number? = nil -- мир, чей хранитель ещё не вышел: он прыгает через ворота, когда сани от них отъедут
 local swingSide = 1 -- с какой стороны от упряжки камера в сцене
 local bigger = 1 -- рост хранителя: во время события йети больше
 local recordAt = 0
@@ -104,7 +105,6 @@ local function ridden(velocity: Vector3)
 	hold(party:seatFrame() * CFrame.new(0, 1.6, -0.9 * duck) * CFrame.Angles(-0.35 * duck, 0, 0), velocity)
 end
 
-local START_V = 30
 local flight = false -- сани летят с трамплина, а звери уже внизу
 local function dropWild()
 	if wild then
@@ -210,7 +210,7 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	Guard.spawn(1, bigger)
 	recordAt = if intro then 0 else (Env.player:GetAttribute("Best") :: number?) or 0
 	tape, saved = Tape.new(), false
-	held, clock, enterAt, tail, glide = 0, 0, -1, 0, nil
+	held, clock, enterAt, tail, glide, gate = 0, 0, -1, 0, nil, nil
 	flight = false
 	swingSide = 1
 	Guard.side = -1
@@ -294,7 +294,7 @@ function RunView.revive(later: boolean?)
 		wild.rig.model.Parent = nil -- Бо бежит ровно там, где на месте топчется дикий зверь
 	end
 	Sound.rescue(true)
-	Rescue.play({ s = s, party = party, zone = s.zone, skid = skid, skip = scenes > 1 })
+	Rescue.play({ s = s, party = party, zone = if gate then gate - 1 else s.zone, skid = skid, skip = scenes > 1 })
 end
 
 -- Толчок: сани срываются с места, управление у игрока с этого же кадра.
@@ -322,7 +322,7 @@ end
 local function caught()
 	phase = "caught"
 	clock, asked = 0, -1
-	Rescue.warm((sim :: Sim.State).zone)
+	Rescue.warm(if gate then gate - 1 else (sim :: Sim.State).zone) -- за воротами до выхода нового хранителя ловит прежний
 	Lessons.reset() -- доска урока закрыла бы поимку
 	skid = Sim.skid(sim :: Sim.State)
 	held = 0
@@ -436,17 +436,8 @@ local function react(s: Sim.State, events: { Sim.Event })
 			Fx.shake(2.5)
 		elseif e.kind == "zone" then
 			World.zone(e.value :: number)
-			if tail > 0 then
-				tail = 0
-				Rescue.clear()
-			end
-			glide = nil
-			Guard.spawn(e.value :: number, bigger)
-			enterAt = clock
-			swingSide = if s.x > 0 then -1 else 1
-			Guard.side = -swingSide
+			gate = e.value :: number
 			TrackView.open(s.d - Sim.ROOM.zone[1], s.d + Sim.ROOM.zone[2])
-			camPos, camLook = nil, nil
 			Hud.zone(e.value :: number)
 			Sound.play("zone")
 		elseif e.kind == "caught" then
@@ -474,7 +465,7 @@ local function swing(u: number, x: number, behind: Spot, ahead: Spot): (Spot, Sp
 	local a = 0.92 + (math.pi - 0.92) * e
 	local r = 37 + (-behind.d - 37) * e
 	local pos = { d = math.cos(a) * r, x = (behind.x + swingSide * math.sin(a) * r) * e + (x * 0.4 + swingSide * math.sin(a) * r) * (1 - e), y = 5 + (behind.y - 5) * e }
-	local look = { d = -34 + (ahead.d + 34) * e, x = ahead.x * e + x * 0.6 * (1 - e), y = 13 + Guard.up * 0.35 + (ahead.y - 13) * e }
+	local look = { d = -34 + (ahead.d + 34) * e, x = ahead.x * e + x * 0.6 * (1 - e), y = (13 + Guard.up * 0.45) * (1 - e) + ahead.y * e }
 	return pos, look
 end
 
@@ -489,6 +480,11 @@ local function camera(dt: number, s: Sim.State)
 	local clear = math.max(0, Guard.ASIDE - (Guard.x - s.x) * Guard.side) -- хранителю не хватило места сбоку: камера отходит в другую сторону
 	local pos: Spot = { d = -29 - danger * 26, x = s.x * (0.62 + danger * 0.38) - Guard.side * clear * danger, y = 24 + tall + danger * 6 + s.y * 0.35 }
 	pos.x = Guard.keepOff(pos.d, pos.x)
+	-- Под воротами мира камера ныряет: у них низкая перекладина.
+	for i = 2, #Zones.list do
+		local near = 1 - math.clamp((math.abs(s.d + pos.d - Zones.list[i].start) - 22) / 40, 0, 1)
+		pos.y += (math.min(pos.y, 17) - pos.y) * near * near * (3 - 2 * near)
+	end
 	local look: Spot = { d = 45 - tall, x = s.x * 0.5, y = 1 - danger * 1 + s.y * 0.6 }
 	local wantFov = 60 + math.clamp((s.v - 60) / 140, 0, 1) * 8 + danger * 14 + (if s.nitro > 0 then 14 elseif s.boost > 0 then 7 else 0)
 	local rate = 14
@@ -566,9 +562,24 @@ function RunView.update(dt: number)
 	if (phase == "caught" and clock < Guard.STRIKE + 0.2) or (phase == "ride" and enterAt >= 0 and clock - enterAt < TURN) then
 		dt *= 0.45
 	end
+	if gate and phase == "ride" and s.d > Zones.list[gate].start + Guard.wait(s.v) then
+		if tail > 0 then
+			tail = 0
+			Rescue.clear()
+		end
+		glide = nil
+		Guard.spawn(gate, bigger, s.lead)
+		gate, enterAt = nil, clock
+		swingSide = if s.x > 0 then -1 else 1
+		Guard.side = -swingSide
+		camPos, camLook = nil, nil
+	end
 	local mood: Animator.Mood = "run"
 	if phase == "start" then
-		mood = if clock < 0.9 and not s.intro then "idle" else "panic"
+		-- Упряжка стоит: йети приземлился, звери прижались к снегу и рвут с места, когда сани трогаются.
+		mood = "idle"
+		local fright = if clock > Guard.ENTER * 0.6 and clock < TURN + BACK - 0.25 then 0.35 else 0
+		party.cower += (fright - party.cower) * (1 - math.exp(-dt * 9))
 		if clock > TURN + BACK then
 			phase = "ride"
 			Controls.read() -- и нажатое до старта тоже
@@ -621,7 +632,10 @@ function RunView.update(dt: number)
 		Guard.catch(dt, clock, s, s.d + skid * slide, party.frame, party.sled.size.Y * 0.34, party.seat.Z + 1.6)
 	else
 		party:setFire(s.nitro > 0 or s.boost > 0.2)
-		party:update(dt, s.d, s.x, s.y, if phase == "start" then START_V else s.v, s.vx, mood, s, flight)
+		if phase == "ride" then
+			party.cower *= math.exp(-dt * 9)
+		end
+		party:update(dt, s.d, s.x, s.y, if phase == "start" then 0 else s.v, s.vx, mood, s, flight)
 		Sound.ride(if phase == "start" then 30 else s.v, s.y > 0.4)
 	end
 	ridden(if phase == "ride" or phase == "won" then party.frame.LookVector * s.v else Vector3.zero)
@@ -636,7 +650,7 @@ function RunView.update(dt: number)
 	elseif phase == "start" or phase == "ride" or phase == "won" then
 		Guard.calm = Lessons.busy() or phase == "won"
 		-- Выход хранителя идёт с обычной скоростью, даже когда сани замедлены.
-		Guard.chase(if enterAt >= 0 and clock - enterAt < TURN then real else dt, s, phase == "start")
+		Guard.chase(if enterAt >= 0 and clock - enterAt < TURN then real else dt, s, phase == "start", if gate then Zones.list[gate].start - 34 else nil)
 	end
 	camera(dt, s)
 	if phase == "caught" and asked >= 0 then

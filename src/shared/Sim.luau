@@ -33,7 +33,7 @@ S.TAME = { 1.2, 1.6, 2.1, 2.8 }
 S.PATIENCE = { 8, 8, 8.5, 9 }
 
 -- Сколько дороги позади и впереди саней расчищает сцена: выход хранителя, поимка и Бо, который разнёс всё, пока бежал навстречу.
-S.ROOM = { zone = { 70, 60 }, caught = { 80, 90 }, saved = { 0, 180 } }
+S.ROOM = { zone = { 70, 130 }, caught = { 80, 90 }, saved = { 0, 180 } }
 
 -- done: миры, чьи звери на этой трассе уже пойманы.
 function S.new(seed: number, stats: Balance.RunStats, intro: boolean?, done: { number }?): State
