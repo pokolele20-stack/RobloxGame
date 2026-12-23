@@ -648,7 +648,7 @@ E.dune_ammit = { time = 4.3, hero = { turn = 0.44, high = 0.12, look = 0.4, see 
 	{ t = 0.75, turn = 0.0, high = 0.07, look = 0.32, see = 1.05, on = 0 },
 	{ t = 1.05, turn = 0.62, high = 0.4, look = 0.03, see = 0.54, node = "Head", fov = 34, cut = true },
 	{ t = 1.7, turn = 0.5, high = 0.4, look = 0.03, see = 0.44, node = "Head", fov = 34 },
-	{ t = 1.75, turn = 0.3, high = 0.05, look = 0.34, see = 1.1, cut = true },
+	{ t = 1.75, turn = 0.3, high = 0.05, look = 0.41, see = 1.24, cut = true },
 	{ t = 2.6, turn = 0.22, high = 0.05, look = 0.4, see = 1.2 },
 	{ t = 3.3, turn = 0.3, high = 0.08, look = 0.5, see = 1.12 },
 	{ t = 3.75, turn = 0.34, high = 0.1, look = 0.47, see = 1.16 },
@@ -751,14 +751,14 @@ E.dune_ammit = { time = 4.3, hero = { turn = 0.44, high = 0.12, look = 0.4, see 
 end }
 
 -- Ночь. Лев встаёт из осколков на дыбы выше всего мира и рушится. Медленные лапы на зрителя, закрытые глаза, открыл, поднял голову, и с его гривы начинается день.
-E.sun_lion = { time = 5.1, hero = { turn = 0.4, high = 0.1, look = 0.36, see = 1.3 }, shots = {
+E.sun_lion = { time = 5.1, hero = { turn = 0.4, high = 0.1, look = 0.35, see = 1.34 }, shots = {
 	{ t = 0, turn = 0.35, high = 0.06, look = 0.56, see = 1.32, on = 0 },
 	{ t = 0.8, turn = 0.42, high = 0.05, look = 0.52, see = 1.22, on = 0.5 },
 	{ t = 1.4, turn = 0.4, high = 0.05, look = 0.36, see = 1.08, on = 0.6 },
 	{ t = 1.75, turn = -0.42, high = 0.05, look = 0.13, see = 0.5, on = 0.75, cut = true },
 	{ t = 2.75, turn = -0.3, high = 0.05, look = 0.16, see = 0.56, on = 0.95 },
-	{ t = 2.8, turn = 0.2, high = 0.4, look = 0.01, see = 0.54, node = "Head", fov = 34, cut = true },
-	{ t = 3.6, turn = 0.08, high = 0.4, look = 0.0, see = 0.42, node = "Head", fov = 34 },
+	{ t = 2.8, turn = 0.2, high = 0.4, look = 0.01, see = 0.6, node = "Head", fov = 34, cut = true },
+	{ t = 3.6, turn = 0.08, high = 0.4, look = 0.0, see = 0.5, node = "Head", fov = 34 },
 	{ t = 3.95, turn = 0.25, high = 0.06, look = 0.4, see = 0.95 },
 	{ t = 4.5, turn = 0.36, high = 0.06, look = 0.42, see = 1.2 },
 }, play = function(e: any): Move
