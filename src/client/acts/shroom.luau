@@ -455,7 +455,7 @@ end }
 E.star_anomalocaris = { time = 3.6, hero = { turn = 0.2, high = 0.5, look = 0.62, see = 1.62 }, shots = {
 	{ t = 0, turn = 0.1, high = 0.4, look = 0.6, see = 1.7, on = 0.9 },
 	{ t = 0.6, turn = 0, high = 0.5, look = 0.55, see = 1.7, on = 0.8 },
-	{ t = 1.4, turn = -0.1, high = 0.6, look = 0.5, see = 1.55, on = 0.8 },
+	{ t = 1.4, turn = -0.1, high = 0.6, look = 0.62, see = 1.65, on = 0.8 },
 	{ t = 2.05, turn = 0, high = 0.72, look = 0.62, see = 1.5, on = 0.6 },
 	{ t = 2.55, turn = 0.04, high = 0.74, look = 0.68, see = 1.42, on = 0.6 },
 	{ t = 3.0, turn = 0.14, high = 0.6, look = 0.58, see = 1.6 },
@@ -522,22 +522,22 @@ end }
 
 -- Взмыла из скорлупы тяжёлыми взмахами, прошла над помостом на вираже и садится как большая птица: крылья парусом, лапы вперёд, пробежка. Укрылась крыльями и выросла из них: шея до неба, крылья настежь.
 E.nebula_quetzal = { time = 4.1, hero = { turn = 0.4, high = 0.08, look = 0.4, see = 1.4, side = 0.04 }, shots = {
-	{ t = 0, turn = 0.1, high = 0.1, look = 0.42, see = 1.3, on = 0.95 },
-	{ t = 0.5, turn = 0, high = 0.05, look = 0.42, see = 1.35, on = 0.9 },
-	{ t = 1.2, turn = -0.1, high = 0.05, look = 0.42, see = 1.35, on = 0.95 },
-	{ t = 2, turn = 0.05, high = 0.04, look = 0.45, see = 1.35, on = 0.95 },
-	{ t = 2.55, turn = 0.2, high = 0.05, look = 0.4, see = 1.2 },
+	{ t = 0, turn = 0.1, high = 0.12, look = 0.5, see = 1.4, on = 0.7 },
+	{ t = 0.5, turn = 0, high = 0.1, look = 0.5, see = 1.3, on = 0.7 },
+	{ t = 1.2, turn = -0.1, high = 0.1, look = 0.5, see = 1.25, on = 0.7 },
+	{ t = 2, turn = 0.05, high = 0.06, look = 0.47, see = 1.35, on = 0.8 },
+	{ t = 2.55, turn = 0.2, high = 0.05, look = 0.5, see = 1.3 },
 	-- Шея растёт вверх, камера ползёт за ней от лап к гребню.
-	{ t = 3.1, turn = 0.3, high = 0.05, look = 0.5, see = 1.0 },
+	{ t = 3.1, turn = 0.3, high = 0.05, look = 0.52, see = 1.14 },
 }, play = function(e: any): Move
 	local h, own = e.tall, puppet(e)
 	local low, down = 1.72, 2.12
 	local play = e:path({
 		{ 0, 0, 0, y = 0.4, yaw = -1.1 },
-		{ 0.42, h * 0.35, h * 0.3, how = "fly", y = h * 0.42, yaw = -1.5 },
-		{ 0.85, h * 0.8, h * 0.85, how = "fly", y = h * 0.62, yaw = -2.6 },
-		{ 1.3, -h * 0.1, h * 1.35, how = "fly", y = h * 0.52, yaw = -4.6 },
-		{ low, -h * 0.55, h * 0.9, how = "fly", y = h * 0.3, yaw = -5.9 },
+		{ 0.42, h * 0.35, h * 0.3, how = "fly", y = h * 0.3, yaw = -1.5 },
+		{ 0.85, h * 0.7, h * 0.65, how = "fly", y = h * 0.42, yaw = -2.6 },
+		{ 1.3, -h * 0.1, h * 1.05, how = "fly", y = h * 0.4, yaw = -4.6 },
+		{ low, -h * 0.55, h * 0.9, how = "fly", y = h * 0.24, yaw = -5.9 },
 		{ down, -h * 0.32, h * 0.42, how = "fly", y = 0, yaw = -6.0 },
 		{ 2.62, 0, 0, yaw = -6.05 },
 		{ 3.4, 0, 0, yaw = -5.85 },
@@ -600,15 +600,15 @@ end }
 
 -- Рядом с левиафаном всё теряет вес: камни сами встают с земли. Он проходит над самой камерой, закрывая небо, разворачивается и поёт. Песня кончилась, и камни падают.
 E.astral_leviathan = { time = 5.1, hero = { turn = 0.22, high = 0.2, look = 0.52, see = 1.62 }, shots = {
-	{ t = 0, turn = 0.1, high = 0.14, look = 0.22, see = 0.72, on = 0.8 },
+	{ t = 0, turn = 0.1, high = 0.14, look = 0.34, see = 1.0, on = 0.7 },
 	{ t = 0.75, turn = -0.05, high = 0.08, look = 0.4, see = 1.15, on = 0.7 },
 	-- Камера легла на помост и ждёт: он проходит над ней брюхом.
-	{ t = 1.45, turn = 0, high = 0.05, look = 0.42, see = 1.3, on = 0, fov = 50 },
-	{ t = 1.9, turn = 0, high = 0.05, look = 0.52, see = 1.3, on = 0, fov = 56 },
+	{ t = 1.45, turn = 0, high = 0.05, look = 0.36, see = 1.3, on = 0, fov = 50 },
+	{ t = 1.9, turn = 0, high = 0.05, look = 0.42, see = 1.3, on = 0, fov = 56 },
 	{ t = 2.4, turn = 0, high = 0.05, look = 1.0, see = 1.3, on = 0, fov = 60 },
 	{ t = 2.75, turn = 0, high = 0.05, look = 1.3, see = 1.3, on = 0, fov = 62 },
 	{ t = 2.8, turn = -0.1, high = 0.22, look = 0.42, see = 1.5, on = 0.75, cut = true },
-	{ t = 3.6, turn = 0.05, high = 0.2, look = 0.44, see = 1.2 },
+	{ t = 3.6, turn = 0.05, high = 0.2, look = 0.52, see = 1.42 },
 	{ t = 4.3, turn = 0.16, high = 0.16, look = 0.54, see = 1.34 },
 }, play = function(e: any): Move
 	local h, own = e.tall, puppet(e)
@@ -616,8 +616,8 @@ E.astral_leviathan = { time = 5.1, hero = { turn = 0.22, high = 0.2, look = 0.52
 	local play = e:path({
 		{ 0, 0, 0, y = 0.2, yaw = -1.1 },
 		{ 0.6, h * 0.35, h * 0.45, how = "fly", y = h * 0.14, yaw = -1.9 },
-		{ 1.15, h * 0.3, h * 1.2, how = "fly", y = h * 0.34, yaw = -4.1 },
-		{ 1.6, h * 0.08, h * 1.05, how = "fly", y = h * 0.36, yaw = -5.9 },
+		{ 1.15, h * 0.3, h * 1.2, how = "fly", y = h * 0.24, yaw = -4.1 },
+		{ 1.6, h * 0.08, h * 1.05, how = "fly", y = h * 0.22, yaw = -5.9 },
 		{ over, 0, -h * 1.15, how = "fly", y = h * 0.3, yaw = -TAU },
 		{ over + 0.01, h * 1, h * 1.1, how = "fly", y = h * 0.4, yaw = -7.3 },
 		{ 3.55, -h * 0.08, h * 0.25, how = "fly", y = h * 0.02, yaw = -6.5 },
@@ -630,12 +630,16 @@ E.astral_leviathan = { time = 5.1, hero = { turn = 0.22, high = 0.2, look = 0.52
 	local stones = {}
 	for i = 1, 16 do
 		local a, far = (i * 0.618 % 1 - 0.5) * 4.6, h * (0.5 + 0.05 * i)
-		local size = h * (0.035 + 0.03 * (i % 4) / 3)
+		local size = h * (0.05 + 0.045 * (i % 4) / 3)
 		stones[i] = { e:shard(V3(size, size * 0.8, size * 1.1), CF(0, -500, 0), e.zone.ground:Lerp(WHITE, 0.15 + 0.1 * (i % 3))), V3(sin(a) * far, 0, cos(a) * far), h * (0.12 + 0.42 * (i * 0.382 % 1)), size, i }
 	end
 	e:cue(0.05, function()
 		e:boom(0.8, "zone", 0.55)
 		e:puff_(V3(0, 0, 0), 9, 3, 8)
+	end)
+	-- Он подходит, и свет гаснет: небо чёрное, видно только его.
+	e:cue(1.15, function()
+		e.world.want = 0.1
 	end)
 	e:cue(1.4, function()
 		e:boom(0, "roar", 0.42)
@@ -643,7 +647,6 @@ E.astral_leviathan = { time = 5.1, hero = { turn = 0.22, high = 0.2, look = 0.52
 	e:cue(2.05, function()
 		e:boom(1.2, "ride", 0.42)
 		e:gust(V3(0, 0, h), 0.9)
-		e.world.want = 0.22 -- его тень накрыла помост
 	end)
 	e:cue(over, function()
 		e.world.want = 0.5
