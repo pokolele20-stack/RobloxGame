@@ -30,7 +30,7 @@ export type Look = {
 	main: { Key }, hit: { Key }, miss: { Key }, pass: { Key }, -- до удара и сам удар; задел; увернулись; встреча не состоялась
 	soft: { [string]: { number } }, -- мягкое: частота, затухание, насколько отстаёт от рывков тела
 	feet: { { string } }, -- лапы: плечо, локоть, кисть
-	gaze: { neck: string, head: string, eyes: { string }, lids: { string }, up: number }?,
+	gaze: { neck: string, head: string, eyes: { string }, lids: { string }, up: number, shut: number? }?, -- shut: при каком наклоне веко закрыто, обычно -78
 	reach: number, -- сколько studs от Root до края тела в миг удара, 0: место удара от саней не зависит
 	cues: { { at: number, act: (Giant) -> () } },
 	build: ((Giant) -> ())?,
@@ -231,7 +231,7 @@ local function gaze(g: Giant, dt: number)
 		local shut = 1 - math.abs(g.blink / 0.08 + 1)
 		for _, lid in z.lids do
 			local i = g.slot[lid] + 1
-			g.now[i] += (-78 - g.now[i]) * math.max(0, shut)
+			g.now[i] += ((z.shut or -78) - g.now[i]) * math.max(0, shut)
 		end
 	end
 end

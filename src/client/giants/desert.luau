@@ -19,37 +19,37 @@ local GO = -0.54 -- бросок
 local TIE = 10 -- ниже этой высоты шея уже не гнётся, а просто уходит в песок
 
 -- Way: { высота головы над песком, отклон назад, вынос вперёд, вбок, раскрыт ли воротник 0..1, круглость шеи }
-local UNDER: Giants.Pose = { Way = { -52, 0, 0, 0, 0 }, Gaze = { 0 }, LidL = { -80 }, Jaw = { 0 } }
-local STAND: Giants.Pose = { Way = { 46, 9, 12, 0, 0.42 }, Gaze = { 1 }, Head = { -6 }, LidL = { -8 } }
-local DIVE: Giants.Pose = { Way = { 34, 20, 6, 0, -0.05 }, Gaze = { 0 }, Head = { -2 }, LidL = { -46 }, BrowL = { 0, 0, 14, 0, -0.14 }, Jaw = { 3 } }
+local UNDER: Giants.Pose = { Way = { -52, 0, 0, 0, 0 }, Gaze = { 0 }, LidL = { -114 }, Jaw = { 0 } }
+local STAND: Giants.Pose = { Way = { 46, 9, 12, 0, 0.42 }, Gaze = { 1 }, Head = { -6 }, LidL = { -11 } }
+local DIVE: Giants.Pose = { Way = { 34, 20, 6, 0, -0.05 }, Gaze = { 0 }, Head = { -2 }, LidL = { -62 }, BrowL = { 0, 0, 14, 0, -0.14 }, Jaw = { 3 } }
 local poses: { [string]: Giants.Pose } = {
 	-- Спит: из дюны торчит одна голова, щекой на песке.
-	sleep = { Way = { 7, 0, 10, 0, 0.12 }, Gaze = { 0 }, Head = { -3, 14, 9 }, LidL = { -80 }, BrowL = { 0, 0, -6, 0, -0.1 }, Jaw = { -4 } },
+	sleep = { Way = { 7, 0, 10, 0, 0.12 }, Gaze = { 0 }, Head = { -3, 14, 9 }, LidL = { -114 }, BrowL = { 0, 0, -6, 0, -0.1 }, Jaw = { -4 } },
 	-- Подскочил: глаза круглые, воротник дёрнулся.
 	wake = { Way = { 21, 5, 7, 0, 0.75 }, Gaze = { 0.7 }, Head = { 2 }, LidL = { 10 }, BrowL = { 0, 0, -10, 0, 0.32 }, Jaw = { -10 } },
-	gulp = { Way = { 15, 2, 5, 0, 0.1 }, Gaze = { 0.3 }, Head = { 16 }, LidL = { -40 }, CheekL = { 0, 0, 0, -0.3 }, Jaw = { 0 } },
+	gulp = { Way = { 15, 2, 5, 0, 0.1 }, Gaze = { 0.3 }, Head = { 16 }, LidL = { -54 }, CheekL = { 0, 0, 0, -0.3 }, Jaw = { 0 } },
 	under = UNDER,
 	-- Свечкой вверх, пасть настежь, воротник прижат ветром.
-	burst = { Way = { 64, -3, 1, 0, 0.1, 1 }, Gaze = { 0 }, Head = { 26 }, LidL = { -30 }, Jaw = { -38 }, BrowL = { 0, 0, -8, 0, 0.25 }, FeelL1 = { -30, 20 }, FeelL2 = { -30 } },
+	burst = { Way = { 64, -3, 1, 0, 0.1, 1 }, Gaze = { 0 }, Head = { 26 }, LidL = { -40 }, Jaw = { -38 }, BrowL = { 0, 0, -8, 0, 0.25 }, FeelL1 = { -30, 20 }, FeelL2 = { -30 } },
 	hang = { Way = { 69, 2, 4, 0, 0.75, 1 }, Gaze = { 0.2 }, Head = { 8 }, LidL = { 8 }, Jaw = { -30 }, BrowL = { 0, 0, -10, 0, 0.3 }, FeelL1 = { 24, -10 }, FeelL2 = { 30 } },
 	-- Осел: шея сложилась под весом головы.
-	land = { Way = { 33, 13, 15, 0, 0.3 }, Gaze = { 0.4 }, Head = { -20 }, LidL = { -66 }, Jaw = { -5 }, CheekL = { 0, 0, 0, -0.15, -0.25 } },
+	land = { Way = { 33, 13, 15, 0, 0.3 }, Gaze = { 0.4 }, Head = { -20 }, LidL = { -89 }, Jaw = { -5 }, CheekL = { 0, 0, 0, -0.15, -0.25 } },
 	stand = STAND,
 	-- Заметил: голова вперёд и вниз, брови домиком внутрь.
-	notice = { Way = { 41, 2, 25, 0, 0.62 }, Gaze = { 1 }, Head = { -10, 0, -8 }, LidL = { -20 }, BrowL = { 0, 0, 16, 0, -0.18, -0.05 }, Jaw = { -3 } },
+	notice = { Way = { 41, 2, 25, 0, 0.62 }, Gaze = { 1 }, Head = { -10, 0, -8 }, LidL = { -27 }, BrowL = { 0, 0, 16, 0, -0.18, -0.05 }, Jaw = { -3 } },
 	-- Втягивает воздух и уходит назад, воротник раскрывается цветком.
-	inhale = { Way = { 45, 24, 3, 0, 1 }, Gaze = { 0.9 }, Head = { 8 }, LidL = { -4 }, BrowL = { 0, 0, -8, 0, 0.2 }, Jaw = { -30 }, CheekL = { 0, 0, 0, -0.3 } },
+	inhale = { Way = { 45, 24, 3, 0, 1 }, Gaze = { 0.9 }, Head = { 8 }, LidL = { -5 }, BrowL = { 0, 0, -8, 0, 0.2 }, Jaw = { -30 }, CheekL = { 0, 0, 0, -0.3 } },
 	-- Сжался пружиной и держит: щёки надуты, пасть закрыта.
-	hold = { Way = { 31, 31, 3, 0, 1.12 }, Gaze = { 0.9 }, Head = { 0 }, LidL = { -24 }, BrowL = { 0, 0, 22, 0, -0.2, -0.05 }, Jaw = { 2 }, CheekL = { 0, 0, 0, -0.55 } },
+	hold = { Way = { 31, 31, 3, 0, 1.12 }, Gaze = { 0.9 }, Head = { 0 }, LidL = { -32 }, BrowL = { 0, 0, 22, 0, -0.2, -0.05 }, Jaw = { 2 }, CheekL = { 0, 0, 0, -0.55 } },
 	dive = DIVE,
-	dig = over(DIVE, { LidL = { -80 } }),
+	dig = over(DIVE, { LidL = { -114 } }),
 	-- Высунулся слева впереди.
 	peek = { Way = { 17, 0, 6, 0, 0.15 }, Gaze = { 1 }, Head = { 2, 0, 10 }, LidL = { 6 }, BrowL = { 0, 0, -6, 0, 0.2 } },
 	-- Промахнулся: глаза на лоб, челюсть отвисла, воротник повис.
 	gape = { Way = { 45, 3, 12, 0, 0.5 }, Gaze = { 1 }, Head = { -6, 0, 12 }, LidL = { 12 }, BrowL = { 0, 0, -14, 0, 0.34 }, Jaw = { -30 } },
-	sulk = { Way = { 36, 4, 15, 0, 0.02 }, Gaze = { 0.7 }, Head = { -20, 0, -10 }, LidL = { -44 }, BrowL = { 0, 0, -16, 0, 0.1 }, Jaw = { -2 }, FeelL1 = { -20 }, FeelL2 = { -24 } },
+	sulk = { Way = { 36, 4, 15, 0, 0.02 }, Gaze = { 0.7 }, Head = { -20, 0, -10 }, LidL = { -59 }, BrowL = { 0, 0, -16, 0, 0.1 }, Jaw = { -2 }, FeelL1 = { -20 }, FeelL2 = { -24 } },
 	-- Попал: вытянулся столбом и хохочет.
-	proud = { Way = { 56, 8, 8, 0, 1 }, Gaze = { 0.8 }, Head = { 10 }, LidL = { -52 }, BrowL = { 0, 0, -12, 0, 0.24 }, Jaw = { -34 } },
+	proud = { Way = { 56, 8, 8, 0, 1 }, Gaze = { 0.8 }, Head = { 10 }, LidL = { -70 }, BrowL = { 0, 0, -12, 0, 0.24 }, Jaw = { -34 } },
 }
 
 local look: Giants.Look
@@ -250,7 +250,7 @@ look = {
 		FrilA = { 15, 0.24, 0.05 }, FrilBL = { 16, 0.24, 0.05 }, FrilBR = { 16, 0.24, 0.05 }, FrilCL = { 14, 0.24, 0.05 }, FrilCR = { 14, 0.24, 0.05 }, Jaw = { 24, 0.34, 0.02 }, BrowL = { 22, 0.3, 0 }, BrowR = { 22, 0.3, 0 },
 	},
 	feet = {},
-	gaze = { neck = "Head", head = "Head", eyes = { "EyeL", "EyeR" }, lids = { "LidL", "LidR" }, up = 0 },
+	gaze = { neck = "Head", head = "Head", eyes = { "EyeL", "EyeR" }, lids = { "LidL", "LidR" }, up = 0, shut = -114 },
 	build = function(g: G)
 		Giants.cloud(g, "burst", Vector3.new(30, 4, 30), { tex = "smoke", colors = SAND, size = 16, rate = 60, life = 1, speed = 26, up = -14, spin = 60, alpha = 0.12, grow = 1.4 })
 		Giants.cloud(g, "grit", Vector3.new(24, 6, 24), { tex = "shard", colors = { "FFE2A0", "D99A45" }, size = 2, rate = 60, life = 1.1, speed = 40, up = -70, spin = 160 })

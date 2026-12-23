@@ -1,4 +1,4 @@
--- Встреча с великаном: giant:<мир>[,режим[,номер зерна[,часть 1, 2 или 3[,кадров в части, если мир тяжёлый]]]]. Мир: snow, pine... режим: dodge (по умолчанию, сани уходят), hit (едут прямо в метку), side (камера сбоку, видно тело целиком), lesson.
+-- Встреча с великаном: giant:<мир>[,режим[,номер зерна[,часть 1, 2 или 3[,кадров в части, если мир тяжёлый]]]]. Мир: snow, pine... режим: dodge (по умолчанию, сани уходят), hit (едут прямо в метку), side (камера сбоку, видно тело целиком), close (лицо вблизи: веки, взгляд, рот), lesson.
 -- Кадры идут 8 раз в секунду: движение оценивают по листу, а не по одному кадру.
 local ARGS = string.split("--ARG", ",")
 local Strike, Sim, Track = require(Shared.Strike), require(Shared.Sim), require(Shared.Track)
@@ -45,6 +45,15 @@ local function side()
 	cam.FieldOfView = 50
 	cam.CFrame = CFrame.lookAt(Path.frame(at - 105, -58, 34).Position, Path.frame(at + 6, 40, 20).Position)
 end
+-- Камера перед мордой: так видно, закрыты ли глаза и куда он смотрит.
+local function close(G)
+	local at = G.rig:node(if G.rig.index.Head then "Head" else "Mid")
+	local way = at.LookVector * Vector3.new(1, 0, 1)
+	way = if way.Magnitude > 0.2 then way.Unit else G.home.LookVector
+	local cam = WS.CurrentCamera
+	cam.FieldOfView = 50
+	cam.CFrame = CFrame.lookAt(at.Position + way * 72 + Vector3.new(0, 10, 0) + way:Cross(Vector3.yAxis) * 18, at.Position + way * 10)
+end
 local slow = if mode == "lesson" then 2.6 else 0
 for k = 1, math.floor((9.5 + slow) * 32) do
 	s.lead = math.max(s.lead, 60)
@@ -59,7 +68,7 @@ for k = 1, math.floor((9.5 + slow) * 32) do
 	if k == 40 then TrackView.open(s.d - 50, s.d + v * 5) end
 	local G = Giants.now()
 	if k % 4 == 0 and G and G.t > -4.8 and G.t < 4.2 then
-		if mode == "side" then side() end
+		if mode == "side" then side() elseif mode == "close" then close(G) end
 		n += 1
 		if part and math.ceil(n / (tonumber(ARGS[5]) or if mode == "lesson" then 14 else 24)) ~= part then continue end
 		if mode == "lesson" then drawSigns() end

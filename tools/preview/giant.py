@@ -47,7 +47,7 @@ def cam(fr):
     return (x * .6 - 4, 23 + y * .3, -(d - 31)), (x * .5 + 8, 5, -(d + 45)), 72
 wide, tall = 480, 270; tint = {'desert': ('#f2b04e', '#eaa845', '#ffd98a', '#f1cd82', '#d9822b', '#ffc98a'), 'candy': ('#ff8ac9', '#ff8ac9', '#ffc4e6', '#f1b9d9', '#e0489d', '#ffb3e1'), 'lava': ('#3a2529', '#3a2529', '#6b4a4a', '#654646', '#ff5a1f', '#ff8a5c')}.get(zone, ('#a9d0ee', '#a9d0ee', '#d3e3f1', '#c6d8e8', '#5fb8ff', '#bfe2fb')); light = np.array([-.35, .8, .5]); light /= np.linalg.norm(light)
 def draw(fr):
-    v = skin(fr); eye, to, fov = cam(fr); eye, to = np.array(eye, float), np.array(to, float); z = eye - to; z /= np.linalg.norm(z); x = np.cross((0, 1, 0), z); x /= np.linalg.norm(x); y = np.cross(z, x); foc = tall / 2 / math.tan(math.radians(fov) / 2)
+    v = skin(fr); eye, to, fov = cam(fr); fov = float(os.environ.get('FOV', fov)); eye, to = np.array(eye, float), np.array(to, float); z = eye - to; z /= np.linalg.norm(z); x = np.cross((0, 1, 0), z); x /= np.linalg.norm(x); y = np.cross(z, x); foc = tall / 2 / math.tan(math.radians(fov) / 2)
     im = Image.new('RGB', (wide, tall), tint[5]); dr = ImageDraw.Draw(im, 'RGBA')
     def pr(q):
         q = np.asarray(q, float) - eye; dz = -(q @ z); return np.stack([wide / 2 + (q @ x) * foc / np.maximum(dz, 1), tall / 2 - (q @ y) * foc / np.maximum(dz, 1)], -1), dz

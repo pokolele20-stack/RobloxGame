@@ -21,35 +21,35 @@ local LATE = { 0, 0.36, 0.72 } -- шлепки: так их расставляе
 -- Body: { наклон, поворот, завал, вбок, вверх, вперёд } в studs. Mid и Top поднимают купол, FlankL раздаёт его вбок.
 local MELT: Giants.Pose = {
 	Body = { 0, 0, 0, 0, -1.5 }, Mid = { 6, 0, 0, 0, -1.75, 0.1 }, Top = { 4, 0, 0, 0, -1.65 }, FlankL = { 0, 0, 0, -1.0, -0.35 }, Gaze = { 0 },
-	LidL = { -84 }, BrowL = { 0, 0, -8, 0, -0.35 }, Jaw = { -2 }, Slice = { 0, 0, -26 }, LegAL1 = { 4 }, CheekL = { 0, 0, 0, -0.2, -0.1 },
+	LidL = { -114 }, BrowL = { 0, 0, -8, 0, -0.35 }, Jaw = { -2 }, Slice = { 0, 0, -26 }, LegAL1 = { 4 }, CheekL = { 0, 0, 0, -0.2, -0.1 },
 }
-local STAND: Giants.Pose = { Gaze = { 1 }, LidL = { -10 } }
+local STAND: Giants.Pose = { Gaze = { 1 }, LidL = { -14 } }
 local poses: { [string]: Giants.Pose } = {
 	sleep = MELT,
 	-- Приоткрыл один глаз.
-	stir = over(MELT, { LidL = { -84 }, LidR = { -34 }, BrowR = { 0, 0, 8, 0, 0.1 }, Mid = { 6, 0, 0, 0, -1.55, 0.1 } }),
-	coil = over(MELT, { Mid = { 8, 0, 0, 0, -2.25, 0.1 }, Top = { 6, 0, 0, 0, -1.95 }, FlankL = { 0, 0, 0, -1.4, -0.5 }, LidL = { -84 }, LidR = { -84 } }),
+	stir = over(MELT, { LidL = { -114 }, LidR = { -46 }, BrowR = { 0, 0, 8, 0, 0.1 }, Mid = { 6, 0, 0, 0, -1.55, 0.1 } }),
+	coil = over(MELT, { Mid = { 8, 0, 0, 0, -2.25, 0.1 }, Top = { 6, 0, 0, 0, -1.95 }, FlankL = { 0, 0, 0, -1.4, -0.5 }, LidL = { -114 }, LidR = { -114 } }),
 	-- Выскочил из формы: вытянулся, глаза во всю ширину, долька подлетела.
 	pop = { Body = { 0, 0, 0, 0, 5 }, Mid = { -4, 0, 0, 0, 1.15 }, Top = { -3, 0, 0, 0, 1.35 }, FlankL = { 0, 0, 0, 0.75, 0.3 }, Gaze = { 0.3 }, LidL = { 16 }, BrowL = { 0, 0, -10, 0, 0.5 }, Jaw = { -20, 0, 0, 0, -0.2 }, Slice = { 0, 0, 20, 0, 3.4 } },
-	land = { Mid = { 3, 0, 0, 0, -0.95 }, Top = { 2, 0, 0, 0, -0.8 }, FlankL = { 0, 0, 0, -0.8, -0.2 }, Gaze = { 0.4 }, LidL = { -40 }, Jaw = { -4 }, Slice = { 0, 0, -10, 0, 0.2 } },
+	land = { Mid = { 3, 0, 0, 0, -0.95 }, Top = { 2, 0, 0, 0, -0.8 }, FlankL = { 0, 0, 0, -0.8, -0.2 }, Gaze = { 0.4 }, LidL = { -54 }, Jaw = { -4 }, Slice = { 0, 0, -10, 0, 0.2 } },
 	stand = STAND,
 	-- Заметил и ухмыляется: брови внутрь, глаза щёлками.
-	smirk = { Mid = { -7, 0, 5, 0, -0.1, -0.2 }, Top = { -5, 0, 4 }, Gaze = { 1 }, LidL = { -30 }, BrowL = { 0, 0, 17, 0, -0.22, -0.05 }, Jaw = { -9 }, CheekL = { 0, 0, 0, -0.1, 0.2 } },
+	smirk = { Mid = { -7, 0, 5, 0, -0.1, -0.2 }, Top = { -5, 0, 4 }, Gaze = { 1 }, LidL = { -40 }, BrowL = { 0, 0, 17, 0, -0.22, -0.05 }, Jaw = { -9 }, CheekL = { 0, 0, 0, -0.1, 0.2 } },
 	-- Замах: уходит назад, щёки надуты.
-	inhale = { Body = { 5, 0, 0, 0, 0, 2.5 }, Mid = { 9, 0, 0, 0, 0.35, 0.3 }, Top = { 7, 0, 0, 0, 0.4 }, FlankL = { 0, 0, 0, 0.2 }, Gaze = { 1 }, LidL = { -2 }, BrowL = { 0, 0, 12, 0, 0.1 }, Jaw = { 3 }, CheekL = { 0, 0, 0, -0.45, 0, -0.1 } },
+	inhale = { Body = { 5, 0, 0, 0, 0, 2.5 }, Mid = { 9, 0, 0, 0, 0.35, 0.3 }, Top = { 7, 0, 0, 0, 0.4 }, FlankL = { 0, 0, 0, 0.2 }, Gaze = { 1 }, LidL = { -3 }, BrowL = { 0, 0, 12, 0, 0.1 }, Jaw = { 3 }, CheekL = { 0, 0, 0, -0.45, 0, -0.1 } },
 	-- Шлёпает: лицо сосредоточено, тело двигают сами шлепки.
-	work = { Body = { -3, 0, 0, 0, 0, -1.5 }, Mid = { -4 }, Gaze = { 0.9 }, LidL = { -20 }, BrowL = { 0, 0, 20, 0, -0.2, -0.05 }, Jaw = { -12 } },
+	work = { Body = { -3, 0, 0, 0, 0, -1.5 }, Mid = { -4 }, Gaze = { 0.9 }, LidL = { -27 }, BrowL = { 0, 0, 20, 0, -0.2, -0.05 }, Jaw = { -12 } },
 	-- Промахнулся: заглядывает под лопатку.
 	peek = { Mid = { -10, 12, 9 }, Top = { -6, 0, 8 }, Gaze = { 0.2 }, LidL = { 12 }, BrowL = { 0, 0, -12, 0, 0.35 }, BrowR = { 0, 0, 12, 0, 0.1 }, Jaw = { -8 } },
-	sad = { Mid = { -6, 0, 0, 0, -0.6 }, Top = { -8, 0, 0, 0, -0.6 }, FlankL = { 0, 0, 0, -0.4, -0.1 }, Gaze = { 0.6 }, LidL = { -40 }, BrowL = { 0, 0, -20, 0, 0.15 }, Jaw = { 2 }, Slice = { -20, 0, -22 } },
+	sad = { Mid = { -6, 0, 0, 0, -0.6 }, Top = { -8, 0, 0, 0, -0.6 }, FlankL = { 0, 0, 0, -0.4, -0.1 }, Gaze = { 0.6 }, LidL = { -54 }, BrowL = { 0, 0, -20, 0, 0.15 }, Jaw = { 2 }, Slice = { -20, 0, -22 } },
 	-- Попал: хлопает лопатками и подпрыгивает.
-	glad = { Mid = { 6, 0, 0, 0, 0.3 }, Top = { 6, 0, 0, 0, 0.35 }, Gaze = { 0.5 }, LidL = { -62 }, BrowL = { 0, 0, -10, 0, 0.35 }, Jaw = { -26, 0, 0, 0, -0.15 }, CheekL = { 0, 0, 0, -0.1, 0.35 } },
+	glad = { Mid = { 6, 0, 0, 0, 0.3 }, Top = { 6, 0, 0, 0, 0.35 }, Gaze = { 0.5 }, LidL = { -84 }, BrowL = { 0, 0, -10, 0, 0.35 }, Jaw = { -26, 0, 0, 0, -0.15 }, CheekL = { 0, 0, 0, -0.1, 0.35 } },
 }
 
 -- ---------- лапы ----------
 -- Плечо, направление от тела, куда идёт удар. Все точки в мире.
 local SHAPES: { [string]: (G, number, Vector3, number) -> { Vector3 } } = {}
-local FLAT: { [string]: number } = { rest = 1, down = 1, press = 1, peel = 0.6 }
+local FLAT: { [string]: number } = { rest = 1, rub = 1, down = 1, press = 1, peel = 0.6 }
 local function side(g: G): (Vector3, Vector3, Vector3)
 	local home = g.home
 	return home.LookVector, home.RightVector, Path.frame(g.at).LookVector -- вперёд от тела, вправо от тела, вдоль дороги
@@ -76,15 +76,19 @@ function SHAPES.rub(g, n, s, clock)
 	if w == 0 then
 		return SHAPES.sway(g, n, s, clock)
 	end
-	local a = math.sin(clock * 15)
-	local c = g.home.Position + f * (40 + a * 2.5 * w) + UP * (30 + a * 3.5 * w) + r * (w * 3.4)
-	return { s, s + f * 9 + UP * 3 + r * w * 5, s + f * 20 + UP * 5 + r * w * 11, c - f * 8 - UP * 11 + r * w * 9, c - UP * 5 + r * w * 2, c + UP * 5 - f * 2, c + UP * 16 - f * 6 + r * w * 1.5 }
+	-- Ладонь на ладони, низко перед собой: лицо остаётся на виду.
+	local a = math.sin(clock * 15) * w
+	local c = g.home.Position + f * (36 + a * 4) + UP * (if w > 0 then 9.5 + a * 0.7 else 5) + r * (w * 3)
+	return { s, s + f * 5 + UP * 2 + r * w * 11, s + f * 14 + UP * 4 + r * w * 19, c - f * 11 + UP * 2 + r * w * 13, c + r * w * 6, c + f * 5 - r * w * 3, c + f * 7 - r * w * 13 }
 end
 -- Стоит столбиком и покачивается.
 function SHAPES.sway(g, n, s, clock)
 	local f, r = side(g)
 	local w = n - 2
 	local a, b = math.sin(clock * 3 + n), math.sin(clock * 3 + n - 0.9)
+	if w == 0 then -- средняя лежит завитком внизу и постукивает кончиком, лицо она не закрывает
+		return { s, s + f * 8 + UP * 1.5 - r * 2, s + f * 15 - UP * 1 - r * 5, s + f * 21 - UP * 2 - r * 11, s + f * 22 - UP * 2 - r * 19, s + f * 17 - UP * 1 - r * 25, s + f * 10 + UP * (3 + 3 * b) - r * 26 }
+	end
 	return { s, s + f * 9 + UP * 2 + r * w * 5, s + f * 17 + UP * 10 + r * w * 9, s + f * 18 + UP * 22 + r * (w * 11 + a * 2), s + f * 14 + UP * 33 + r * (w * 12 + a * 4), s + f * 15 + UP * 43 + r * (w * 12 + b * 6), s + f * 22 + UP * 50 + r * (w * 12 + b * 8) }
 end
 -- Куда ложится лапа: начало и конец полосы и направление на неё от плеча.
@@ -107,6 +111,10 @@ end
 local function high(g: G, n: number, s: Vector3, back: number, clock: number): { Vector3 }
 	local _, _, to = target(g, n, s)
 	local shake = math.sin(clock * 57 + n) * 0.6 * back
+	if n == 2 then -- средняя растёт прямо из-под морды: обходит её с дальней от саней стороны
+		local _, r = side(g)
+		return { s, s + UP * 5 + r * 11, s + UP * 24 + r * 19 - to * 6 * back, s + UP * 44 + r * 15 - to * (2 + 13 * back), s + UP * (60 - 3 * back) + r * 9 + to * (5 - 20 * back), s + UP * (70 - 2 * back) + r * 4 + to * (17 - 25 * back) + UP * shake, s + UP * (71 + 6 * back) + to * (31 - 24 * back) + UP * shake }
+	end
 	return { s, s + UP * 14 - to * (3 + 3 * back), s + UP * 31 - to * (5 + 9 * back), s + UP * 47 - to * (2 + 15 * back), s + UP * (61 - 3 * back) + to * (7 - 20 * back), s + UP * (70 - 2 * back) + to * (19 - 25 * back) + UP * shake, s + UP * (70 + 6 * back) + to * (33 - 24 * back) + UP * shake }
 end
 function SHAPES.up(g, n, s, clock)
@@ -120,7 +128,9 @@ local function laid(g: G, n: number, s: Vector3, low: number): { Vector3 }
 	local a, b, to, far = target(g, n, s)
 	local along = (b - a).Unit
 	local top = math.clamp(far * 0.52, 22, 40)
-	return { s, s + to * far * 0.16 + UP * top * 0.62, s + to * far * 0.42 + UP * top, s + to * far * 0.76 + UP * top * 0.8 - along * 6, a - along * 2 + UP * (3.5 - low), a + along * 17 - UP * low, b - along * 0.5 - UP * low }
+	local _, r = side(g)
+	local past = if n == 2 then r * 9 else Vector3.zero
+	return { s, s + to * far * 0.16 + UP * top * 0.62 + past, s + to * far * 0.42 + UP * top, s + to * far * 0.76 + UP * top * 0.8 - along * 6, a - along * 2 + UP * (3.5 - low), a + along * 17 - UP * low, b - along * 0.5 - UP * low }
 end
 function SHAPES.down(g, n, s)
 	return laid(g, n, s, 0)
@@ -137,7 +147,8 @@ end
 function SHAPES.show(g, n, s, clock)
 	local f, r = side(g)
 	local a = math.sin(clock * 6) * 1.5
-	return { s, s + f * 11 + UP * 1, s + f * 22 + UP * 6, s + f * 29 + UP * 16 + r * 2, s + f * 28 + UP * 27 + r * 3, s + f * 24 + UP * 36 + r * a, s + f * 17 + UP * 44 + r * a }
+	-- Впереди саней он стоит слева от дороги, и сани видят его справа: лопатка уходит в другую сторону.
+	return { s, s + f * 8 + UP * 1 - r * 6, s + f * 15 + UP * 5 - r * 14, s + f * 19 + UP * 15 - r * 19, s + f * 19 + UP * 26 - r * 20, s + f * 16 + UP * 35 - r * (19 + a), s + f * 10 + UP * 43 - r * (18 + a) }
 end
 -- Хлопает: w это сторона, в хлопке лопатки сходятся.
 function SHAPES.clap(g, n, s, clock)
@@ -147,8 +158,9 @@ function SHAPES.clap(g, n, s, clock)
 		return SHAPES.sway(g, n, s, clock)
 	end
 	local gap = 2 + 17 * math.abs(math.sin(clock * 9.5)) ^ 1.4
-	local c = g.home.Position + f * 33 + UP * 40
-	return { s, s + f * 8 + UP * 4 + r * w * 8, s + f * 15 + UP * 10 + r * w * 15, c - UP * 14 + r * w * (gap + 11), c - UP * 6 + r * w * (gap + 6), c + UP * 5 + r * w * gap, c + UP * 17 + r * w * (gap + 1) }
+	-- Над головой: перед мордой они закрывали бы смех.
+	local c = g.home.Position + f * 17 + UP * 62
+	return { s, s + f * 7 + UP * 5 + r * w * 12, s + f * 7 + UP * 22 + r * w * 22, c - UP * 15 + r * w * (gap + 14), c - UP * 5 + r * w * (gap + 7), c + UP * 5 + r * w * gap, c + UP * 17 + r * w * (gap + 1) }
 end
 
 local EASE: { [string]: (number) -> number } = {
@@ -336,7 +348,7 @@ local look: Giants.Look = {
 		Mid = { 15, 0.16, 0.012 }, Top = { 13, 0.14, 0.02 }, Slice = { 11, 0.12, 0.05 }, FlankL = { 14, 0.16, 0.01 }, FlankR = { 14, 0.16, 0.01 }, CheekL = { 16, 0.2, 0.02 }, CheekR = { 16, 0.2, 0.02 }, Jaw = { 24, 0.3, 0.01 }, BrowL = { 22, 0.3, 0.01 }, BrowR = { 22, 0.3, 0.01 },
 	},
 	feet = {},
-	gaze = { neck = "Mid", head = "Mid", eyes = { "EyeL", "EyeR" }, lids = { "LidL", "LidR" }, up = 3.4 },
+	gaze = { neck = "Mid", head = "Mid", eyes = { "EyeL", "EyeR" }, lids = { "LidL", "LidR" }, up = 3.4, shut = -114 },
 	build = function(g: G)
 		for _, name in { "slapA", "slapB" } do
 			Giants.cloud(g, name, Vector3.new(16, 2, 34), { tex = "smoke", colors = SUGAR, size = 9, rate = 70, life = 0.7, speed = 24, up = -14, spin = 60, alpha = 0.15, grow = 1.4 })
