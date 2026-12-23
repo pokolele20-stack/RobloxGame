@@ -23,7 +23,8 @@ local HALF = Balance.TRACK_HALF
 local ROLL = Leap.HURDLE.roller.top / 2 -- радиус катящегося
 
 type View = { item: Track.Item, node: any, rig: Rig.Rig?, model: Model?, kind: string, faded: boolean?, jet: ParticleEmitter?, beam: BasePart?, landed: boolean?, kick: number? }
-type Chunk = { folder: Folder, items: { View }, index: number, job: thread? }
+type Prop = { model: Model, d: number, x: number, wall: boolean }
+type Chunk = { folder: Folder, items: { View }, props: { Prop }, index: number, job: thread? } -- props: деревья, камни и вал у дороги
 local chunks: { [number]: Chunk } = {}
 local views: { [number]: View } = {}
 local seedNow: number, introNow = 0, false
@@ -111,7 +112,8 @@ local function build(index: number, chunk: Chunk)
 		local mid = from + (i + 0.5) * SEG
 		breathe()
 		for side = -1, 1, 2 do
-			Rig.static(z.id .. "_side", nil, Path.frame(mid, side * (HALF + 9.5), -2.4) * CFrame.Angles(0, if side < 0 then 0 else math.pi, 0), nil, folder)
+			local wall = Rig.static(z.id .. "_side", nil, Path.frame(mid, side * (HALF + 9.5), -2.4) * CFrame.Angles(0, if side < 0 then 0 else math.pi, 0), nil, folder)
+			table.insert(chunk.props, { model = wall, d = mid, x = side * (HALF + 9.5), wall = true })
 		end
 	end
 	-- Декор: у дороги крупное и мелочь, вдали то же самое вдвое больше.
@@ -124,14 +126,15 @@ local function build(index: number, chunk: Chunk)
 			local x = side * (HALF + (if far then 66 + rand() * 50 else 20 + rand() * 26))
 			local id = z.id .. "_" .. KINDS[1 + math.floor(rand() * #KINDS)]
 			local at = Path.frame(d, x, -2.6) * CFrame.Angles(0, rand() * 6.28, 0)
-			Rig.static(id, Rig.tall(id) * (if far then 1.9 else 1) * (0.8 + rand() * 0.45), at, nil, folder)
+			table.insert(chunk.props, { model = Rig.static(id, Rig.tall(id) * (if far then 1.9 else 1) * (0.8 + rand() * 0.45), at, nil, folder), d = d, x = x, wall = false })
 		end
 	end
 	for i = 1, 14 do
 		breathe()
 		local side = if i % 2 == 0 then 1 else -1
 		local id = z.id .. (if rand() < 0.5 then "_bit1" else "_bit2")
-		Rig.static(id, Rig.tall(id) * (0.8 + rand() * 0.7), Path.frame(from + rand() * Track.CHUNK, side * (HALF + 15 + rand() * 40), -2.5) * CFrame.Angles(0, rand() * 6.28, 0), nil, folder)
+		local tall, d, x = Rig.tall(id) * (0.8 + rand() * 0.7), from + rand() * Track.CHUNK, side * (HALF + 15 + rand() * 40)
+		table.insert(chunk.props, { model = Rig.static(id, tall, Path.frame(d, x, -2.5) * CFrame.Angles(0, rand() * 6.28, 0), nil, folder), d = d, x = x, wall = false })
 	end
 	-- Ориентир на горизонте: по одному на 600 studs, то слева, то справа.
 	if index % 3 == 1 then
@@ -221,7 +224,7 @@ local function build(index: number, chunk: Chunk)
 end
 
 local function begin(index: number)
-	local chunk: Chunk = { folder = Instance.new("Folder"), items = {}, index = index }
+	local chunk: Chunk = { folder = Instance.new("Folder"), items = {}, props = {}, index = index }
 	chunk.folder.Name = "Chunk" .. index
 	chunk.folder.Parent = Rig.root
 	chunk.job = coroutine.create(function()
@@ -297,6 +300,24 @@ function TV.take(id: number): CFrame?
 		view.node, view.beam = nil, nil
 	end
 	return at
+end
+
+-- Хранитель бежит обочиной: ломает деревья и вал под собой. Отдаёт места сломанного, не чаще трёх за раз.
+function TV.sweep(from: number, to: number, x: number, half: number): { CFrame }
+	local out: { CFrame } = {}
+	for _, chunk in chunks do
+		for i = #chunk.props, 1, -1 do
+			local p = chunk.props[i]
+			if p.d > from and p.d < to and math.abs(p.x - x) < half + (if p.wall then 3 else 5) then
+				if #out < 3 then
+					table.insert(out, p.model.WorldPivot)
+				end
+				p.model:Destroy()
+				table.remove(chunk.props, i)
+			end
+		end
+	end
+	return out
 end
 
 -- Убирает препятствия вокруг саней: на время сцены они закрывают хранителя. taken: отметить, чтобы сани и звери их тоже не видели.

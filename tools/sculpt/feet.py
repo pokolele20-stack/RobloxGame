@@ -12,7 +12,7 @@ def ground(view, d):
             w, b = max(zip(m['w'][i * 4:i * 4 + 4], m['b'][i * 4:i * 4 + 4])); a = view['bones'][names[b]]; own[names[b]].append([m['p'][i * 3 + k] - a[k] for k in range(3)])
     for n, P in own.items():
         a = view['bones'][n]
-        if not P or min(p[1] for p in P) + a[1] > H * .5: continue
+        if not P or min(p[1] for p in P) + a[1] > H * (.9 if n.startswith(('Tail', 'Fluke')) else .5): continue  # хвост на бегу опускается
         q = []
         for w in WAYS:
             v = [round(c, 2) for c in max(P, key=lambda p: sum(x * y for x, y in zip(p, w)))]

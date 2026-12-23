@@ -17,7 +17,7 @@ local TAU = pi * 2
 local SPIN: { [string]: Vector3 } = { Halo = Vector3.zAxis, Sun = Vector3.yAxis, Planet = Vector3.yAxis }
 local KNOWN = { "Tail", "Wing", "Fin", "Spine", "Tent", "Leg", "Arm", "Claw", "Neck", "Head", "Jaw", "Ear", "Body", "Chest" }
 -- Гибкие части: упёршись в землю, отгибаются сами; остальные поднимают всё тело.
-local BEND: { [string]: boolean } = { Tail = true, Wing = true, Fin = true, Tent = true, Claw = true, Spine = true, Whisker = true }
+local BEND: { [string]: boolean } = { Tail = true, Fluke = true, Wing = true, Fin = true, Tent = true, Claw = true, Spine = true, Whisker = true }
 local ROW: { [string]: number } = { [""] = 0, F = 0, M = 1, B = 1, A = 0, C = 2, D = 3 }
 
 -- Походка: доля цикла на земле, длина шага и высота переноса в длинах ноги, момент касания каждой ноги, предел частоты.
@@ -984,7 +984,8 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 
 	-- Земля твёрдая: смотрю, что ушло под неё, и поднимаю ровно на столько; обратно отпускаю не дальше касания.
 	local push = 0 -- что не успело отогнуться, за пару кадров выталкивает зверя целиком
-	if mood ~= "air" and not (tau and tau > 0 and tau < 1) then
+	if mood ~= "air" or tau then
+		local above = if tau and tau > 0 and tau < 1 then a.up or 0 else 0 -- в прыжке земля ниже на высоту полёта
 		local free = 1e9
 		local relax = 1 - exp(-dt * 5)
 		for _, g in b.low do
@@ -994,8 +995,13 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			for _, p in g.q do
 				low = min(low, row:Dot(p))
 			end
-			low += c.Position.Y
+			low += c.Position.Y + above
 			if g.bend then
+				-- Отогнуть не вышло: зверя поднимает целиком.
+				g.sunk = if low < -0.25 then (g.sunk or 0) + dt else 0
+				if g.sunk > 0.05 or low < -0.05 * h then
+					push = max(push, -low)
+				end
 				g.fix = clamp(g.fix - (if low < 0 then low / g.far else min(g.fix * relax, low / g.far)), 0, 0.8)
 			elseif g.leg then
 				push = max(push, -low)

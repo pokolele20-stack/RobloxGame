@@ -15,7 +15,7 @@ for name in sys.argv[1:]:
             near = min(r['near'].items(), key=lambda x: x[1]) if r['near'] else ('', 99)
             if near[1] < 6: why.append(f"{near[0]} в {near[1]} от камеры")
             low = min(r['low'].items(), key=lambda x: x[1]) if r['low'] else ('', 0)
-            if low[1] < -1 and part != 'enter': why.append(f"{low[0]} под дорогой на {-low[1]}")
+            if low[1] < -1 and part != 'enter': why.append(f"{low[0]} под дорогой на {-low[1]} ({r.get('bone', {}).get(low[0], '')})")
             for k, h in r.get('hit', {}).items(): why.append(f"{k} насквозь: {h[0]} точек, {h[1]}")
             if why: bad.append((r['i'], r['n'], ', '.join(why)))
         m = lambda k: sum(x[k] for x in L) / len(L)

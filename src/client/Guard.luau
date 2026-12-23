@@ -20,7 +20,8 @@ local Guard = {
 	x = 0,
 	lead = 0, -- отставание на экране: догоняет настоящее плавно
 	span = 30, -- размер для камеры
-	ASIDE = 30, -- на сколько сбоку от саней бежит, когда догоняет
+	ASIDE = 30, -- на сколько сбоку от саней бежит, когда догоняет: по своей ширине с крыльями
+	half = 20, -- половина этой ширины
 	ENTER = 1.5, -- сколько длится выход
 	calm = false, -- идёт урок: хранитель держится дальше и не закрывает дорогу
 	STRIKE = 0.95, -- через сколько после броска лапа падает на сани
@@ -78,6 +79,8 @@ function Guard.spawn(index: number, big: number)
 	end
 	Guard.rig = rig
 	Guard.span = math.max(rig.height, rig.size.Z * 0.7, 20)
+	Guard.half = (rig.full or rig.size).X * 0.57 -- на бегу хвост и крылья ходят шире, чем в покое
+	Guard.ASIDE = math.max(30, Guard.half + 9)
 	enter, landed, roar = 0, false, 0
 	Guard.x, cleared = 0, 0
 	fix = Vector3.zero
@@ -88,17 +91,23 @@ function Guard.roar(seconds: number)
 	roar = seconds
 end
 
--- Хранитель не обегает препятствия, а сносит их.
+-- Хранитель не обегает препятствия, а сносит их, и деревья у обочины тоже.
 local function trample(s: Sim.State, a: number, b: number, forward: Vector3)
 	for index = math.max(0, math.floor(a / Track.CHUNK)), math.floor(math.max(0, b) / Track.CHUNK) do
 		for _, item in Sim.chunk(s, index) do
-			if item.d > a and item.d <= b and (item.kind == "block" or item.kind == "drop") and math.abs(item.x - Guard.x) < 15 then
+			if item.d > a and item.d <= b and (item.kind == "block" or item.kind == "drop") and math.abs(item.x - Guard.x) < math.min(Guard.half, 20) then
 				local at = TrackView.take(item.id)
 				if at then
 					Fx.smash(at, Zones.list[item.zone].edge, forward * s.v * 0.6)
 					Sound.play("smash", 0.7, 0.6)
 				end
 			end
+		end
+	end
+	for i, at in TrackView.sweep(a, b, Guard.x, Guard.half * 0.7) do
+		Fx.smash(at * CFrame.new(0, 4, 0), Zones.list[Zones.indexAt(b)].edge, forward * s.v * 0.5)
+		if i == 1 then
+			Sound.play("smash", 0.4, 0.8)
 		end
 	end
 end
@@ -131,8 +140,7 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean)
 		Guard.side = -math.sign(s.x)
 	end
 	local aside = if enter < Guard.ENTER then 0 else Guard.side * Guard.ASIDE * math.clamp((95 - Guard.lead) / 40, 0, 1)
-	local want = math.clamp(s.x + aside, -Balance.TRACK_HALF - 8, Balance.TRACK_HALF + 8)
-	Guard.x += (want - Guard.x) * (1 - math.exp(-dt * 3))
+	Guard.x += (s.x + aside - Guard.x) * (1 - math.exp(-dt * (if math.abs(aside) > 1 then 5 else 3)))
 	local d = s.d - Guard.lead - 4
 	if not start and Guard.lead < 70 then
 		trample(s, cleared, d + 8, Path.frame(d).LookVector)
@@ -141,16 +149,17 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean)
 
 	local up = Leap.at(hop, s, d, Guard.x)
 	Leap.pose(rig.anim, hop, up)
+	up -= 2.4 * math.clamp((math.abs(Guard.x) - rig.size.X * 0.4 - Balance.TRACK_HALF - 2) / 6, 0, 1) -- обочина ниже дороги; ближние к дороге лапы сходят последними
 	local speed = if start then 60 else s.v * 1.1
 	local u = enter / (Guard.ENTER * 0.6)
 	if u < 1 then
 		-- Выход: дуга от своего места до дороги.
-		rig.anim.tau = nil
 		local e = ENTER[rig.id] or ENTER.storm_wolf
 		local way = if e.y > 0 then u * u else 1 - (1 - u) ^ 1.6
 		d -= e.back * (1 - way)
 		up = e.y * (1 - way) + e.arc * 4 * u * (1 - u)
 		mood = "air"
+		rig.anim.tau, rig.anim.up = if e.y > 0 then nil else u, up -- прыгает так же, как звери; сверху падает иначе
 		if e.y < 0 and not landed and up > -14 then
 			landed = true
 			impact(Path.frame(d, Guard.x, 1), 2.4)
@@ -183,7 +192,7 @@ function Guard.keepOff(d: number, x: number): number
 	end
 	local past = math.abs(d + Guard.lead + 4) - rig.size.Z * 0.5
 	local near = math.clamp((26 - past) / 16, 0, 1)
-	local free = Guard.x - Guard.side * (rig.size.X * 0.5 + 9)
+	local free = Guard.x - Guard.side * (Guard.half + 9)
 	return if (x - free) * Guard.side > 0 then x + (free - x) * near else x
 end
 
@@ -211,11 +220,11 @@ function Guard.catch(dt: number, t: number, s: Sim.State, d: number, sled: CFram
 	local up = 0.34 * rig.height * 4 * u * (1 - u)
 	Guard.lead = back
 	anim.side = Guard.side
+	anim.vault, anim.floor, anim.up = false, 0, up
+	anim.tau = if u >= 1 then nil elseif t < ready then t / ready - 1 else u
 	if t < ready then
-		anim.crouch = math.min(1, t / ready * 1.3)
 		mood = "run"
 	elseif u < 1 then
-		anim.crouch = 0
 		mood = "air"
 	else
 		if not landed then
