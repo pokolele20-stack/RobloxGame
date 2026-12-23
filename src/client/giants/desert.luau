@@ -324,7 +324,7 @@ look = {
 			Sound.play("smash", 0.5, 1.2)
 		end },
 		{ at = 1.05, act = function(g: G)
-			Giants.crush(g, -62, 26, 34, g.data.farAt)
+			Giants.crush(g, -58, 32, 80, g.data.farAt - 40)
 			puff(g, "pour", CFrame.new(g.data.far), 0.3)
 			Sound.play("step", 0.5, 1)
 		end },

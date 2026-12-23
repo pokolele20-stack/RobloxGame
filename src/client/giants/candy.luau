@@ -89,14 +89,13 @@ function SHAPES.sway(g, n, s, clock)
 end
 -- Куда ложится лапа: начало и конец полосы и направление на неё от плеча.
 local function target(g: G, n: number, s: Vector3): (Vector3, Vector3, Vector3, number)
-	local blow = g.live and g.live.blows[n]
+	local blow = g.data.blows and g.data.blows[n]
 	local d0, d1, x = g.spot.d + 38, g.spot.d + 2, 0
 	if blow then
 		d0, d1, x = blow.a, blow.b, blow.x
 		if n == 1 then
 			d0, d1 = d1, d0 -- ближний ряд: кончик к игроку
 		end
-		-- На большой скорости полоса уезжает, лопатка всё равно лежит на ней целиком.
 	else
 		d0, d1, x = g.at - (2 - n) * 34, g.at - (2 - n) * 34 + (if n == 1 then -36 else 36), -18 + n * 9
 	end
@@ -252,11 +251,14 @@ local function frame(g: G, dt: number)
 	local t, data, k = g.t, g.data, g.rig.scale
 	local clock = (data.clock or 0) + dt
 	data.clock = clock
+	if g.live then -- быстрые сани уезжают раньше последнего шлепка, а лапе всё равно надо лечь на своё место
+		data.blows = g.live.blows
+	end
 	local o, i = g.now, g.slot.Body
 	if (g.track == "hit" or g.track == "miss") and g.since > 0.36 and not data.moved then
 		data.moved = true
 		Giants.move(g, Giants.far(g, 3.5), -74, -124)
-		Giants.crush(g, -74, 40, 52)
+		Giants.crush(g, -72, 44, 90, g.at - 36)
 		for n = 1, 3 do -- лапы переезжают вместе с телом
 			data["arm" .. n].from = nil
 		end
@@ -306,7 +308,7 @@ end
 
 local function slap(n: number): (G) -> ()
 	return function(g: G)
-		local blow = g.live and g.live.blows[n]
+		local blow = g.data.blows and g.data.blows[n]
 		if not blow then
 			return
 		end

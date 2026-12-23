@@ -165,6 +165,7 @@ local function row(c, scale) return { c.p.X, c.p.Y, c.p.Z, unpack(c.r) } end
 local function out(v) local t = {} for i, x in v do t[i] = string.format("%.4g", x) end return table.concat(t, ",") end
 print("ВСТРЕЧА", spot.d, seed)
 local G
+local struck = {}
 for k = 1, 60 * 14 do
 	s.v, s.lead, s.shield = if MODE == "hit" and s.giant and s.giant.hit then s.v else SPEED, 200, 0
 	local g = s.giant
@@ -179,6 +180,19 @@ for k = 1, 60 * 14 do
 	Giants.update(1 / 60, s)
 	G = Giants.now()
 	if not G or (G.track ~= "main" and G.since > 4.6) then if G then break end continue end
+	-- В миг каждого удара: какая кость ближе всего к середине метки.
+	for n, blow in if s.giant then s.giant.blows else {} do
+		if not struck[n] and s.giant.t >= blow.at and blow.kind == "hit" then
+			struck[n] = true
+			local best, far = "", math.huge
+			for _, node in G.rig.nodes do
+				local p = node.world.Position
+				local gap = Vector3.new(math.max(0, math.abs(p.X - blow.x) - (if blow.round then 0 else blow.r * 0.5)), p.Y, math.max(0, math.abs(-p.Z - (blow.a + blow.b) / 2) - (if blow.round then 0 else (blow.b - blow.a) * 0.4))).Magnitude
+				if gap < far then best, far = node.name, gap end
+			end
+			print(string.format("удар %d в %.2f с: %s в %.1f studs от середины метки, метка %.0f на %.0f", n, G.t, best, far, blow.r * 2, blow.b - blow.a))
+		end
+	end
 	if G.t < -5 then continue end
 	local rows = {}
 	for i, n in G.rig.nodes do rows[i] = out(row(n.world)) end

@@ -190,7 +190,7 @@ local function build(index: number, chunk: Chunk)
 		for _, spot in giants do
 			-- Осьминог и бегемот стоят тем дальше, чем быстрее сани (ahead в их файлах).
 			local far = if spot.zone == 5 or spot.zone == 6 then Balance.yetiPace(spot.d) * 0.55 else 0
-			if d > spot.d - 45 and d < spot.d + 79 + far and x > HALF - 1 and x < HALF + 135 then
+			if d > spot.d - (if spot.zone >= 4 and x < HALF + 60 then 110 else 45) and d < spot.d + 79 + far and x > HALF - 1 and x < HALF + 135 then
 				return false
 			end
 		end

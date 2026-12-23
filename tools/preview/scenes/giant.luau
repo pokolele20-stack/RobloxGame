@@ -1,4 +1,4 @@
--- Встреча с великаном: giant:<мир>[,режим[,номер зерна[,часть 1, 2 или 3]]]. Мир: snow, pine... режим: dodge (по умолчанию, сани уходят), hit (едут прямо), side (камера сбоку, видно тело целиком), lesson.
+-- Встреча с великаном: giant:<мир>[,режим[,номер зерна[,часть 1, 2 или 3[,кадров в части, если мир тяжёлый]]]]. Мир: snow, pine... режим: dodge (по умолчанию, сани уходят), hit (едут прямо), side (камера сбоку, видно тело целиком), lesson.
 -- Кадры идут 8 раз в секунду: движение оценивают по листу, а не по одному кадру.
 local ARGS = string.split("--ARG", ",")
 local Strike, Sim, Track = require(Shared.Strike), require(Shared.Sim), require(Shared.Track)
@@ -61,7 +61,7 @@ for k = 1, math.floor((9.5 + slow) * 32) do
 	if k % 4 == 0 and G and G.t > -4.8 and G.t < 4.2 then
 		if mode == "side" then side() end
 		n += 1
-		if part and math.ceil(n / (if mode == "lesson" then 14 else 24)) ~= part then continue end
+		if part and math.ceil(n / (tonumber(ARGS[5]) or if mode == "lesson" then 14 else 24)) ~= part then continue end
 		if mode == "lesson" then drawSigns() end
 		shot(string.format("giant_%s_%s_%02d", ARGS[1], mode, n), mode ~= "lesson" and "3d" or nil)
 		print(n, string.format("t %.2f %s x %.1f d %.0f v %.0f", G.t, G.track, s.x, s.d - pick.d, s.v))

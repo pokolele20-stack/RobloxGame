@@ -16,39 +16,39 @@ local SPLASH = -0.62 -- миг, когда он падает в озеро
 
 -- Root: { наклон, поворот, завал, вбок, вверх, вдоль } в studs. Дно озера неглубокое: стоит он по колено.
 local SLEEP: Giants.Pose = {
-	Root = { 0, 0, 0, 0, -27 }, Body = { 0, 0, 0, 0, 0, 1.3 }, Head = { 5 }, Gaze = { 0 }, LidL = { -86 }, BrowL = { 0, 0, -4, 0, -0.25 }, EarL = { 0, 0, 34 }, Jaw = { 0 },
+	Root = { 0, 0, 0, 0, -31 }, Body = { 0, 0, 0, 0, 0, 1.3 }, Head = { 5 }, Gaze = { 0 }, LidL = { -86 }, BrowL = { 0, 0, -4, 0, -0.25 }, EarL = { 0, 0, 34 }, Jaw = { 0 },
 }
-local STAND: Giants.Pose = { Root = { 0, 0, 0, 0, -7 }, Body = { 0, 0, 0, 0, 0, 1.3 }, Gaze = { 1 }, LidL = { -12 }, Jaw = { -2 } }
+local STAND: Giants.Pose = { Root = { 0, 0, 0, 0, -8 }, Body = { 0, 0, 0, 0, 0, 1.3 }, Gaze = { 1 }, LidL = { -12 }, Jaw = { -2 } }
 local poses: { [string]: Giants.Pose } = {
 	sleep = SLEEP,
 	-- Глаз приоткрылся, ухо дёрнулось.
-	stir = over(SLEEP, { LidL = { -86 }, LidR = { -30 }, BrowR = { 0, 0, 6, 0, 0.15 }, EarR = { 0, 0, 10 }, Root = { 0, 0, 0, 0, -25 } }),
-	sink = over(SLEEP, { Root = { -6, 0, 0, 0, -35 }, LidR = { -86 }, EarL = { 0, 0, 40 } }),
+	stir = over(SLEEP, { LidL = { -86 }, LidR = { -30 }, BrowR = { 0, 0, 6, 0, 0.15 }, EarR = { 0, 0, 10 }, Root = { 0, 0, 0, 0, -29 } }),
+	sink = over(SLEEP, { Root = { -6, 0, 0, 0, -40 }, LidR = { -86 }, EarL = { 0, 0, 40 } }),
 	-- Вырастает из лавы: сначала спина и круп, морда последней.
-	rise = over(STAND, { Root = { -7, 0, 0, 0, 5 }, Head = { -20 }, Gaze = { 0 }, LidL = { -86 }, BellyC = { 0, 0, 0, 0, -0.5 }, FlankL = { 0, 0, 0, 0.3, -0.2 }, EarL = { 0, 0, -20 }, Jaw = { 0 }, LegFL1 = { -8 }, LegBL1 = { 8 } }),
-	settle = over(STAND, { Root = { 3, 0, 0, 0, -13 }, Head = { 10 }, Gaze = { 0 }, LidL = { -70 }, BellyC = { 0, 0, 0, 0, 0.35 }, FlankL = { 0, 0, 0, -0.5, 0.1 }, CheekL = { 0, 0, 0, -0.1, -0.25 }, LegFL1 = { 14, 0, -6 }, LegFL2 = { -14 }, LegBL1 = { -14, 0, -6 }, LegBL2 = { 14 } }),
+	rise = over(STAND, { Root = { -7, 0, 0, 0, 6 }, Head = { -20 }, Gaze = { 0 }, LidL = { -86 }, BellyC = { 0, 0, 0, 0, -0.5 }, FlankL = { 0, 0, 0, 0.3, -0.2 }, EarL = { 0, 0, -20 }, Jaw = { 0 }, LegFL1 = { -8 }, LegBL1 = { 8 } }),
+	settle = over(STAND, { Root = { 3, 0, 0, 0, -15 }, Head = { 10 }, Gaze = { 0 }, LidL = { -70 }, BellyC = { 0, 0, 0, 0, 0.35 }, FlankL = { 0, 0, 0, -0.5, 0.1 }, CheekL = { 0, 0, 0, -0.1, -0.25 }, LegFL1 = { 14, 0, -6 }, LegFL2 = { -14 }, LegBL1 = { -14, 0, -6 }, LegBL2 = { 14 } }),
 	stand = STAND,
 	-- Зевает: голова запрокинута, пасть настежь, глаза зажмурены.
-	yawn = over(STAND, { Root = { 5, 0, 0, 0, -8 }, Chest = { 6 }, Head = { 30 }, Jaw = { -58 }, Gaze = { 0 }, LidL = { -86 }, BrowL = { 0, 0, -16, 0, 0.3 }, EarL = { 0, 0, 30 }, CheekL = { 0, 0, 0, 0.1, 0.25 }, NoseL = { 0, 0, 0, -0.12, 0.1 } }),
+	yawn = over(STAND, { Root = { 5, 0, 0, 0, -9 }, Chest = { 6 }, Head = { 30 }, Jaw = { -58 }, Gaze = { 0 }, LidL = { -86 }, BrowL = { 0, 0, -16, 0, 0.3 }, EarL = { 0, 0, 30 }, CheekL = { 0, 0, 0, 0.1, 0.25 }, NoseL = { 0, 0, 0, -0.12, 0.1 } }),
 	-- Заметил: пасть захлопнулась, уши торчком, глаза круглые.
-	notice = over(STAND, { Root = { 0, 0, 0, 0, -5 }, Head = { -3 }, Gaze = { 1 }, LidL = { 12 }, BrowL = { 0, 0, -8, 0, 0.42 }, EarL = { 0, 0, -16 }, Jaw = { 2 } }),
+	notice = over(STAND, { Root = { 0, 0, 0, 0, -6 }, Head = { -3 }, Gaze = { 1 }, LidL = { 12 }, BrowL = { 0, 0, -8, 0, 0.42 }, EarL = { 0, 0, -16 }, Jaw = { 2 } }),
 	-- Задумал: ухмылка, брови внутрь.
-	grin = over(STAND, { Root = { -3, 0, 0, 0, -8 }, Head = { -9, 0, 8 }, Gaze = { 1 }, LidL = { -30 }, BrowL = { 0, 0, 18, 0, -0.2 }, Jaw = { -13 }, CheekL = { 0, 0, 0, -0.1, 0.25 }, EarL = { 0, 0, 12 } }),
+	grin = over(STAND, { Root = { -3, 0, 0, 0, -9 }, Head = { -9, 0, 8 }, Gaze = { 1 }, LidL = { -30 }, BrowL = { 0, 0, 18, 0, -0.2 }, Jaw = { -13 }, CheekL = { 0, 0, 0, -0.1, 0.25 }, EarL = { 0, 0, 12 } }),
 	-- Присел: зад вверх, морда к лаве.
-	squat = over(STAND, { Root = { -9, 0, 0, 0, -20 }, Chest = { -6 }, Hip = { -8, 0, 0, 0, 0.3 }, Head = { 4 }, Gaze = { 0.7 }, LidL = { -26 }, BrowL = { 0, 0, 24, 0, -0.3 }, Jaw = { 3 }, BellyC = { 0, 0, 0, 0, 0.4 }, FlankL = { 0, 0, 0, -0.75, 0 }, EarL = { 0, 0, 38 }, CheekL = { 0, 0, 0, -0.2 }, LegFL1 = { 20, 0, -8 }, LegFL2 = { -20 }, LegBL1 = { -16, 0, -8 }, LegBL2 = { 16 } }),
+	squat = over(STAND, { Root = { -9, 0, 0, 0, -23 }, Chest = { -6 }, Hip = { -8, 0, 0, 0, 0.3 }, Head = { 4 }, Gaze = { 0.7 }, LidL = { -26 }, BrowL = { 0, 0, 24, 0, -0.3 }, Jaw = { 3 }, BellyC = { 0, 0, 0, 0, 0.4 }, FlankL = { 0, 0, 0, -0.75, 0 }, EarL = { 0, 0, 38 }, CheekL = { 0, 0, 0, -0.2 }, LegFL1 = { 20, 0, -8 }, LegFL2 = { -20 }, LegBL1 = { -16, 0, -8 }, LegBL2 = { 16 } }),
 	-- Вылетел: вытянут вверх, лапы болтаются.
-	leap = { Root = { 32, 0, 0, 0, 22 }, Body = { 0, 0, 0, 0, 0, 1.3 }, Chest = { 7 }, Hip = { 9 }, Head = { 16 }, Gaze = { 0 }, LidL = { 8 }, BrowL = { 0, 0, -10, 0, 0.35 }, Jaw = { -26 }, EarL = { 0, 0, 44 }, BellyC = { 0, 0, 0, 0, -0.55 }, FlankL = { 0, 0, 0, 0.35, -0.25 }, LegFL1 = { -24, 0, -12 }, LegFL2 = { -20 }, LegBL1 = { -34, 0, -8 }, LegBL2 = { -24 } },
+	leap = { Root = { 32, 0, 0, 0, 25 }, Body = { 0, 0, 0, 0, 0, 1.3 }, Chest = { 7 }, Hip = { 9 }, Head = { 16 }, Gaze = { 0 }, LidL = { 8 }, BrowL = { 0, 0, -10, 0, 0.35 }, Jaw = { -26 }, EarL = { 0, 0, 44 }, BellyC = { 0, 0, 0, 0, -0.55 }, FlankL = { 0, 0, 0, 0.35, -0.25 }, LegFL1 = { -24, 0, -12 }, LegFL2 = { -20 }, LegBL1 = { -34, 0, -8 }, LegBL2 = { -24 } },
 	-- Завис бомбочкой: поджал лапы, надул щёки, зажмурился.
-	ball = { Root = { 6, 0, 0, 0, 55 }, Body = { 0, 0, 0, 0, 0, 1.3 }, Chest = { -9 }, Hip = { 12 }, Head = { -10 }, Gaze = { 0 }, LidL = { -86 }, BrowL = { 0, 0, 22, 0, -0.3 }, Jaw = { 4 }, CheekL = { 0, 0, 0, -0.62, 0.05 }, EarL = { 0, 0, -26 }, FlankL = { 0, 0, 0, -0.35, 0.1 }, BellyC = { 0, 0, 0, 0, 0.1 }, LegFL1 = { 58, 0, -14 }, LegFL2 = { -74 }, LegBL1 = { 54, 0, -14 }, LegBL2 = { -66 } },
-	plunge = { Root = { -4, 0, 0, 0, -44 }, Body = { 0, 0, 0, 0, 0, 1.3 }, Chest = { -9 }, Hip = { 12 }, Head = { -10 }, Gaze = { 0 }, LidL = { -86 }, BrowL = { 0, 0, 22, 0, -0.3 }, CheekL = { 0, 0, 0, -0.62, 0.05 }, EarL = { 0, 0, -50 }, FlankL = { 0, 0, 0, -0.6, 0.3 }, BellyC = { 0, 0, 0, 0, 0.5 }, LegFL1 = { 58, 0, -14 }, LegFL2 = { -74 }, LegBL1 = { 54, 0, -14 }, LegBL2 = { -66 } },
+	ball = { Root = { 6, 0, 0, 0, 63 }, Body = { 0, 0, 0, 0, 0, 1.3 }, Chest = { -9 }, Hip = { 12 }, Head = { -10 }, Gaze = { 0 }, LidL = { -86 }, BrowL = { 0, 0, 22, 0, -0.3 }, Jaw = { 4 }, CheekL = { 0, 0, 0, -0.62, 0.05 }, EarL = { 0, 0, -26 }, FlankL = { 0, 0, 0, -0.35, 0.1 }, BellyC = { 0, 0, 0, 0, 0.1 }, LegFL1 = { 58, 0, -14 }, LegFL2 = { -74 }, LegBL1 = { 54, 0, -14 }, LegBL2 = { -66 } },
+	plunge = { Root = { -4, 0, 0, 0, -51 }, Body = { 0, 0, 0, 0, 0, 1.3 }, Chest = { -9 }, Hip = { 12 }, Head = { -10 }, Gaze = { 0 }, LidL = { -86 }, BrowL = { 0, 0, 22, 0, -0.3 }, CheekL = { 0, 0, 0, -0.62, 0.05 }, EarL = { 0, 0, -50 }, FlankL = { 0, 0, 0, -0.6, 0.3 }, BellyC = { 0, 0, 0, 0, 0.5 }, LegFL1 = { 58, 0, -14 }, LegFL2 = { -74 }, LegBL1 = { 54, 0, -14 }, LegBL2 = { -66 } },
 	-- Всплыл по глаза и подглядывает.
-	peek = over(SLEEP, { Root = { 0, 0, 0, 0, -25 }, Gaze = { 1 }, LidL = { 8 }, BrowL = { 0, 0, -6, 0, 0.35 }, EarL = { 0, 0, -10 } }),
+	peek = over(SLEEP, { Root = { 0, 0, 0, 0, -29 }, Gaze = { 1 }, LidL = { 8 }, BrowL = { 0, 0, -6, 0, 0.35 }, EarL = { 0, 0, -10 } }),
 	-- Промахнулся: морда вытянулась, челюсть отвисла.
-	gape = over(STAND, { Root = { 0, 0, 0, 0, -9 }, Head = { 2, 0, 12 }, Gaze = { 1 }, LidL = { 14 }, BrowL = { 0, 0, -16, 0, 0.45 }, Jaw = { -34 }, EarL = { 0, 0, 50 } }),
+	gape = over(STAND, { Root = { 0, 0, 0, 0, -10 }, Head = { 2, 0, 12 }, Gaze = { 1 }, LidL = { 14 }, BrowL = { 0, 0, -16, 0, 0.45 }, Jaw = { -34 }, EarL = { 0, 0, 50 } }),
 	-- Надулся и уходит под лаву, пуская пузыри.
-	sulk = over(STAND, { Root = { -4, 0, 0, 0, -20 }, Head = { -10, 0, -6 }, Gaze = { 0.6 }, LidL = { -46 }, BrowL = { 0, 0, 20, 0, -0.28 }, Jaw = { 3 }, CheekL = { 0, 0, 0, -0.5 }, EarL = { 0, 0, 62 } }),
+	sulk = over(STAND, { Root = { -4, 0, 0, 0, -23 }, Head = { -10, 0, -6 }, Gaze = { 0.6 }, LidL = { -46 }, BrowL = { 0, 0, 20, 0, -0.28 }, Jaw = { 3 }, CheekL = { 0, 0, 0, -0.5 }, EarL = { 0, 0, 62 } }),
 	-- Попал: хохочет, запрокинув голову.
-	laugh = over(STAND, { Root = { 7, 0, 0, 0, -5 }, Chest = { 5 }, Head = { 18 }, Gaze = { 0.4 }, LidL = { -64 }, BrowL = { 0, 0, -14, 0, 0.36 }, Jaw = { -44 }, CheekL = { 0, 0, 0, -0.1, 0.35 }, EarL = { 0, 0, -14 } }),
+	laugh = over(STAND, { Root = { 7, 0, 0, 0, -6 }, Chest = { 5 }, Head = { 18 }, Gaze = { 0.4 }, LidL = { -64 }, BrowL = { 0, 0, -14, 0, 0.36 }, Jaw = { -44 }, CheekL = { 0, 0, 0, -0.1, 0.35 }, EarL = { 0, 0, -14 } }),
 }
 
 -- Капля летит от озера к своему кругу. Чем дальше её миг, тем выше дуга.
@@ -66,7 +66,7 @@ local function drops(g: G, k: number)
 		local spot: CFrame? = spots[n]
 		if spot and t > SPLASH and t < late + 0.05 then
 			-- Вылетают веером с разных мест кольца, а не пучком.
-			local a = g.data.lake + CFrame.Angles(0, (n - 3) * 0.62, 0):VectorToWorldSpace((spot.Position - g.data.lake) * Vector3.new(1, 0, 1)).Unit * 24 + UP * 3
+			local a = g.data.lake + CFrame.Angles(0, (n - 3) * 0.62, 0):VectorToWorldSpace((spot.Position - g.data.lake) * Vector3.new(1, 0, 1)).Unit * 27 + UP * 3
 			local b = spot.Position + UP * 2.5
 			local far = late - SPLASH
 			local u = (t - SPLASH) / far
@@ -100,8 +100,8 @@ local function frame(g: G, dt: number)
 	local away = g.track == "hit" or g.track == "miss"
 	if away and g.since > 0.02 and not data.moved then
 		data.moved = true
-		Giants.move(g, Giants.far(g, 3.45), -80, -124)
-		Giants.crush(g, -80, 44, 56)
+		Giants.move(g, Giants.far(g, 3.45), -87, -124)
+		Giants.crush(g, -80, 52, 95, g.at - 36)
 	end
 	-- Дышит: спина ходит вверх и вниз, бока раздаются, ноздри шевелятся, сопка пыхает на выдохе.
 	local calm = if t < -4.3 then 1 else 0.6
@@ -192,7 +192,7 @@ local function splat(n: number): (G) -> ()
 end
 
 local look: Giants.Look = {
-	id = "giant_hippo", height = 40, x = 80, d = 18, ahead = 0.34, yaw = 30, reach = 0, wait = 1.05,
+	id = "giant_hippo", height = 46, x = 87, d = 18, ahead = 0.22, yaw = 30, reach = 0, wait = 1.05,
 	poses = poses,
 	main = {
 		{ at = -4.95, pose = "sleep" }, { at = -4.75, pose = "stir" }, { at = -4.48, pose = "stir" }, { at = -4.22, pose = "sink" }, { at = -3.84, pose = "rise", ease = "rise" }, { at = -3.56, pose = "settle" },

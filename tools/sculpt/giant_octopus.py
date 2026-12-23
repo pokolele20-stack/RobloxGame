@@ -63,7 +63,7 @@ def limb(n, x, y, mirror):
     w = lambda s: 1.22 - .55 * s if s < .55 else float(np.interp(s, [.55, .64, .74, .88, .95, .98, 1.0], [.92, 1.05, 1.62, 1.72, 1.36, .85, .4])); t = lambda s: 1.15 - .5 * s if s < .6 else float(np.interp(s, [.6, .75, .95, 1.0], [.85, .72, .62, .3]))
     G = [[o + A(math.sin(q) * w(s), -LEN * s, math.cos(q) * t(s) * (1 if math.cos(q) > 0 else .62)) for q in (np.arange(S) + .5) * 2 * math.pi / S] for s in T] + [[o + A(0, -LEN, 0)]]
     # цвет: лайм, жёлтый, апельсин; низ светлый
-    first = len(m.t); m.loft(G, ['Main'], [wa(n, s) for s in T] + [wa(n, 1)], 'arm' + n, mirror=mirror)
+    first = len(m.t); m.loft(G, ['Main'], [wa(n, s) for s in T] + [wa(n, 1)], 'web_arm' + n, mirror=mirror)      # web: кольца нужны для сгиба, экспорт их не склеивает
     for q in m.t[first:]:
         c = q[1].mean(0); s = -(c[1] - y) / LEN; no = np.cross(q[1][1] - q[1][0], q[1][2] - q[1][0]); q[0] = 'Pith' if no[2] < -.35 * np.linalg.norm(no) else ('Main' if s < .27 else 'Light' if s < .42 else 'Yellow' if s < .72 else 'Orange')
     for s in (.3, .42, .54):      # присоски по одной, на лопатке в два ряда
