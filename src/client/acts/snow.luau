@@ -560,7 +560,7 @@ E.leaf_pangolin = { time = 2.9, hero = { turn = 0.36, high = 0.3, look = 0.38, s
 		e:boom(1.1, "jump", 0.75)
 		Sound.play("land", 1.3, 0.8)
 		e:gust(V3(-far, 0, 0), 0.4)
-		e:burst(V3(-far - R, h * 0.4, z), 6, c("7FD04A"), 18, 0.6)
+		e:spray(V3(-far - R, h * 0.4, z), V3(14, 8, -3), 6, h * 0.09) -- комья без искр: источники частиц уже на пределе
 	end)
 	e:cue(fall, function()
 		e:boom(0.5, "land", 1.35)
