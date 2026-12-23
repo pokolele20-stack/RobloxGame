@@ -551,7 +551,7 @@ function Hatch.show(result: any)
 		end
 	end
 	local cam = Env.camera()
-	local kind, fov, at = cam.CameraType, cam.FieldOfView, cam.CFrame
+	local fov, at = cam.FieldOfView, cam.CFrame
 	World.indoors = true
 	-- Игрок стоит: клавиши движения и пробел сейчас стучат по яйцу, а не ведут его к воротам.
 	local char = Env.player.Character
@@ -583,7 +583,8 @@ function Hatch.show(result: any)
 	if root then
 		root.Anchored = false
 	end
-	cam.CameraType, cam.FieldOfView, cam.CFrame = kind, fov, at
+	-- Сцена бывает только в лагере, там камера всегда у игрока. Прежний режим не возвращаем: его мог держать показ места из обучения.
+	cam.CameraType, cam.FieldOfView, cam.CFrame = Enum.CameraType.Custom, fov, at
 	for _, gui in hidden do
 		gui.Enabled = true
 	end

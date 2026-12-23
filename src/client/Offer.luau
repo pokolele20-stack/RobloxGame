@@ -21,8 +21,8 @@ local LEFT = Enum.TextXAlignment.Left
 local GAP, TIMES, RUNS = 600, 2, 3
 -- Сначала топовый.
 local PACKS = {
-	{ key = "PhoenixPack", pet = "phoenix", line = "offer_phoenix", color = C.red, extra = { { "treat", 20 }, { "potion_luck", 3 } } },
-	{ key = "StarterPack", pet = "storm_wolf", line = "offer_wolf", color = C.violet, extra = { { "potion_speed", 3 }, { "potion_coins", 3 } } },
+	{ key = "PhoenixPack", pet = "phoenix", color = C.blue, extra = { { "treat", 20 }, { "potion_luck", 3 } } },
+	{ key = "StarterPack", pet = "storm_wolf", color = C.orange, extra = { { "potion_speed", 3 }, { "potion_coins", 3 } } },
 }
 
 local layer: Frame
@@ -69,19 +69,20 @@ function Offer.show(pack: any)
 	local name = L.name(pet)
 	Ui.tag(f, L.name(PetData.RARITY[pet.rarity]), UDim2.fromOffset(x, 40), 22, Ui.RANK[pet.rarity], nil, -3)
 	Ui.title(f, name, UDim2.fromOffset(x, 88), Ui.fitpx(name, 330, 66, true)).ZIndex = 3
-	Ui.text(f, L.t(pack.line), UDim2.fromOffset(x, 164), UDim2.fromOffset(330, 66), 26, { align = LEFT, wrap = true, top = true })
+	Ui.text(f, L.t("pack_bond"), UDim2.fromOffset(x, 164), UDim2.fromOffset(330, 66), 26, { align = LEFT, wrap = true, top = true })
 	-- Что ещё лежит в наборе.
 	for i, row in pack.extra do
 		local c = Ui.panel(f, UDim2.fromOffset(x + (i - 1) * 160, 244), UDim2.fromOffset(150, 118), C.ink)
 		Ui.sticker(c, row[1], UDim2.new(0.5, -14, 0.5, -8), UDim2.fromOffset(124, 124)).Rotation = -5
 		Ui.text(c, "×" .. row[2], UDim2.new(1, -72, 1, -50), UDim2.fromOffset(62, 36), 30)
 	end
-	local buy = Ui.button(f, "", UDim2.fromOffset(x, 378), UDim2.fromOffset(310, 88), C.yellow, function()
+	local buy = Ui.button(f, L.t("buy"), UDim2.fromOffset(x, 378), UDim2.fromOffset(310, 88), C.yellow, function()
 		Hud.buy(pack.key)
-	end, { pic = "card", px = 42 })
+	end, { pic = "card", px = 38, align = LEFT })
 	buy.frame.Name = "Buy"
-	Hud.price(pack.key, buy.label)
-	Ui.text(f, L.t("offer_once"), UDim2.fromOffset(60, 452), UDim2.fromOffset(380, 26), 19).ZIndex = 3
+	buy.label.Position, buy.right.Position = UDim2.fromOffset(26, 0), UDim2.fromOffset(2, 0)
+	Hud.price(pack.key, buy.right)
+	Ui.text(f, L.t("offer_once"), UDim2.fromOffset(50, 446), UDim2.fromOffset(400, 32), 26).ZIndex = 3
 	local close = Ui.button(f, "", UDim2.new(1, -14, 0, 14), UDim2.fromOffset(74, 79), C.yellow, Offer.close, { anchor = V2(0.5, 0.5), pic = "octo" })
 	Ui.pic(close.frame, "cross", UDim2.new(0.5, 0, 0.5, -3), UDim2.fromOffset(36, 36), Ui.INK, V2(0.5, 0.5))
 	close.frame.Name, close.frame.Rotation = "Close", 6

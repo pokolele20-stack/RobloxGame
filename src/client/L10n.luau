@@ -79,6 +79,7 @@ local TEXT: { [string]: { string } } = {
 	sure = { "Sure?", "Точно?" },
 	hatch = { "Open", "Открыть" },
 	hatch_now = { "Now", "Сразу" },
+	back = { "Back", "Назад" },
 	ready = { "Ready", "Готово" },
 	sure_by = { "Guaranteed:", "Точно выпадет:" },
 	sure_in = { "%s in %d", "%s через %d" },
@@ -86,7 +87,7 @@ local TEXT: { [string]: { string } } = {
 	new = { "New", "Новый" },
 	treadmill = { "Treadmill %d", "Дорожка %d" },
 	max = { "Max", "Максимум" },
-	up_runners = { "Speed", "Скорость" },
+	up_runners = { "Sled speed", "Скорость саней" },
 	up_runners_d = { "+0.6% per level", "+0,6% за уровень" },
 	up_magnet = { "Magnet", "Магнит" },
 	up_magnet_d = { "Grabs coins from farther away", "Дальше тянет монеты" },
@@ -125,7 +126,9 @@ local TEXT: { [string]: { string } } = {
 	pass_wait = { "Purchase is loading", "Покупка загружается" },
 	restricted = { "Not sold in your region", "В твоём регионе не продаётся" },
 	admin = { "Admin", "Админ" },
-	admin_in = { "Admin %s joined", "Админ %s на сервере" },
+	admin_tag = { "ADMIN", "АДМИН" },
+	admin_in = { "%s joined", "%s на сервере" },
+	admin_full = { "Player's bag is full", "Сумка игрока полная" },
 	admin_gift = { "Gift from the admin", "Подарок от админа" },
 	admin_gone = { "Player left", "Игрок вышел" },
 	admin_done = { "Given", "Выдано" },
@@ -135,6 +138,7 @@ local TEXT: { [string]: { string } } = {
 	admin_kick = { "Kick", "Выгнать" },
 	admin_ban = { "Ban", "Забанить" },
 	admin_sure = { "Ban for how long?", "Бан на сколько?" },
+	admin_kick_sure = { "Kick this player?", "Выгнать игрока?" },
 	admin_week = { "Week", "Неделя" },
 	admin_ever = { "Forever", "Навсегда" },
 	admin_no = { "Cancel", "Отмена" },
@@ -159,19 +163,18 @@ local TEXT: { [string]: { string } } = {
 	admin_say_hint = { "Message to everyone", "Сообщение всем" },
 	g_nest = { "Open your egg to get a pet", "Открой яйцо, там питомец" },
 	g_mill = { "Run on the treadmill to get speed", "Беги на дорожке, скорость растёт" },
-	g_drill = { "Train your pet to make it stronger", "Тренируй питомца, он станет сильнее" },
+	g_drill = { "Walk up to your pet and train it", "Подойди к питомцу и начни тренировку" },
 	g_team = { "Pick your team. Strong pets run faster", "Собери команду. Сильные питомцы бегут быстрее" },
-	g_ride = { "Go to the gate and start a race", "Иди к воротам и начни заезд" },
+	g_ride = { "Press Race or walk through the gate", "Нажми «Старт» или иди к воротам" },
 	g_sled = { "Spend coins on sleds and upgrades", "Трать монеты на сани и улучшения" },
-	g_trail = { "Go farther to get better pets and eggs", "Чем дальше едешь, тем лучше питомцы и яйца" },
+	g_trail = { "Press Track to see what is ahead", "Нажми «Трасса», там видно, кто впереди" },
 	g_again = { "Train and race again", "Потренируйся и проедь ещё раз" },
 	g_look = { "Show me", "Показать" },
 	g_fuse = { "4 of the same pet", "4 одинаковых питомца" },
 	g_fuse_d = { "Merge them into 1 stronger pet", "Соедини их в одного, он будет сильнее" },
 	g_rebirth = { "Rebirth", "Перерождение" },
 	g_rebirth_d = { "Speed and coins reset, then grow faster forever", "Скорость и монеты обнулятся, зато навсегда растут быстрее" },
-	g_world = { "New world", "Новый мир" },
-	g_world_d = { "Pets and eggs here are stronger", "Питомцы и яйца здесь сильнее" },
+	g_world_d = { "New world. Pets and eggs there are stronger", "Новый мир. Питомцы и яйца там сильнее" },
 	g_trade = { "Trader", "Торговец" },
 	g_trade_d = { "Buy eggs and potions for coins", "Продаёт яйца и зелья за монеты" },
 	how = { "How to play", "Как играть" },
@@ -186,8 +189,6 @@ local TEXT: { [string]: { string } } = {
 	how_fuse = { "Merge 4 of the same pet into 1", "Соедини 4 одинаковых в одного" },
 	how_over = { "Rebirth to grow faster", "Перерождайся, чтобы расти быстрее" },
 	how_again = { "Play the tutorial", "Пройти обучение" },
-	offer_phoenix = { "Always as strong as your best pet", "Сила всегда как у твоего лучшего питомца" },
-	offer_wolf = { "Always as strong as your best pet", "Сила всегда как у твоего лучшего питомца" },
 	offer_once = { "One per player", "Можно купить один раз" },
 	translate = { "Translate", "Перевод" },
 	translate_next = { "Rejoin to change language", "Перезайди, чтобы сменить язык" },
@@ -240,6 +241,8 @@ local TEXT: { [string]: { string } } = {
 	tracks = { "Wild pets", "Дикие звери" },
 	tracks_none = { "Empty", "Никого" },
 	tracks_new = { "New track in %s", "Новая трасса через %s" },
+	trade_new = { "New items in %s", "Новый товар через %s" },
+	sky = { "%s: %s, %s left", "%s: %s, ещё %s" },
 	track_by = { "%s changed the track", "%s меняет трассу" },
 	track_new = { "New track. %s, %s", "Новая трасса. %s, %s" },
 	all_caught = { "All caught", "Все пойманы" },
@@ -248,13 +251,15 @@ local TEXT: { [string]: { string } } = {
 	worn = { "In use", "Выбраны" },
 	garage_zone = { "Reach %s", "Доедь: %s" },
 	s_look = { "Skin only", "Только скин" },
+	s_shields = { "Shields", "Щиты" },
+	s_basket = { "Egg slots", "Места для яиц" },
 	s_tufts = { "Yeti fur %d/%d", "Шерсть йети %d/%d" },
 	s_album = { "Complete the pet index", "Собери всю коллекцию" },
 	trade = { "Trader", "Торговец" },
 	sold_out = { "Sold out", "Продано" },
 	treat = { "Treat", "Вкусняшка" },
 	tuft = { "Yeti fur", "Шерсть йети" },
-	feed = { "Feed %d", "Кормить %d" },
+	feed = { "Feed", "Кормить" },
 	fuse_all = { "Merge all", "Соединить всех" },
 	fused = { "New pets: %d", "Новых питомцев: %d" },
 	age = { "Level %d", "Уровень %d" },
@@ -307,7 +312,8 @@ local TEXT: { [string]: { string } } = {
 	z_space = { "Space", "Космос" },
 	-- Магазин: что даёт товар, одной строкой
 	training = { "Speed", "Скорость" },
-	pack_bond = { "Always as strong as your best pet", "Сила как у лучшего питомца" },
+	pack_bond = { "As strong as your best pet", "Сила как у лучшего питомца" },
+	buy = { "Buy", "Купить" },
 	w_SpeedX2 = { "Speed grows 2x faster", "Скорость растёт в 2 раза быстрее" },
 	w_CoinsX2 = { "2x coins from every race", "В 2 раза больше монет" },
 	w_PackLeader = { "2 more pets in your team", "Ещё 2 питомца в команду" },
@@ -370,11 +376,19 @@ function L.item(id: string): string
 	return if Eggs.eggs[id] then L.name(Eggs.eggs[id]) else L.t(id)
 end
 
--- Расстояние целиком, с запятыми: 12,480.
+-- Числа по-русски: дробь через запятую, тысячи через неразрывный пробел. По-английски 12,480 и 1.5.
+local function dot(text: string): string
+	return if L.ru then (string.gsub(text, "%.", ",")) else text
+end
+function L.percent(n: number): string
+	return dot(string.format("%.1f", n)) .. "%"
+end
+
+-- Расстояние целиком.
 function L.far(n: number): string
 	local text = tostring(math.floor(n))
 	while true do
-		local out, count = string.gsub(text, "^(%d+)(%d%d%d)", "%1,%2")
+		local out, count = string.gsub(text, "^(%d+)(%d%d%d)", if L.ru then "%1\u{A0}%2" else "%1,%2")
 		text = out
 		if count == 0 then
 			return text
@@ -385,11 +399,11 @@ end
 local SUFFIX = { "K", "M", "B", "T", "Qa", "Qi" }
 function L.num(n: number): string
 	if n < 1000 then
-		return if n < 100 and n % 1 > 0.05 then string.format("%.1f", n) else tostring(math.floor(n))
+		return if n < 100 and n % 1 > 0.05 then dot(string.format("%.1f", n)) else tostring(math.floor(n))
 	end
 	local i = math.min(#SUFFIX, math.floor(math.log10(n) / 3))
 	local v = n / 1000 ^ i
-	return string.format(if v < 10 then "%.2f" elseif v < 100 then "%.1f" else "%.0f", math.floor(v * 100) / 100) .. SUFFIX[i]
+	return dot(string.format(if v < 10 then "%.2f" elseif v < 100 then "%.1f" else "%.0f", math.floor(v * 100) / 100)) .. SUFFIX[i]
 end
 
 function L.time(sec: number): string

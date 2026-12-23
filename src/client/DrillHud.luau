@@ -37,12 +37,6 @@ export type Board = {
 local H = {}
 H.__index = H
 
--- Множитель словами экрана: ×1.5, по-русски ×1,5.
-local function times(mult: number): string
-	local text = "×" .. L.num(mult)
-	return if L.ru then (string.gsub(text, "%.", ",")) else text
-end
-
 local function soft(u: number): number
 	u = math.clamp(u, 0, 1)
 	return u * u * (3 - 2 * u)
@@ -116,7 +110,9 @@ function H.begin(info: any): any
 	e.gauge = foot
 	Ui.scale(foot, large())
 	e.far = Ui.text(foot, "", UDim2.new(), UDim2.fromOffset(280, 66), FAR, { align = LEFT, over = true })
-	e.sub = Ui.text(foot, "", UDim2.fromOffset(2, 66), UDim2.fromOffset(300, 26), if large() > 1 then 26 else 21, { align = LEFT, over = true })
+	e.sub = Ui.text(foot, "", UDim2.fromOffset(2, 62), UDim2.fromOffset(330, 34), 30, { align = LEFT, over = true })
+	e.treat = Ui.sticker(foot, "treat", UDim2.fromOffset(-32, 62), UDim2.fromOffset(84, 84))
+	e.treat.Rotation = -8
 	e.lvBar = select(2, Ui.bar(foot, UDim2.new(1, 0, 0, 52), UDim2.fromOffset(270, 24), C.yellow, V2(1, 0)))
 	Ui.new("UIStroke", { Thickness = 3, Color = Ui.WHITE, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, e.lvBar.Parent.Parent)
 	PetIcon.pet(foot, info.s, info.m, UDim2.fromOffset(332, 34), UDim2.fromOffset(136, 136))
@@ -175,7 +171,7 @@ function H.board(e: any, row: Rules.Board, index: number, mult: number)
 	local step = table.find(Rules.LADDER, mult) or 1
 	local look = STEP[step]
 	local px = look[2] :: number
-	local text = times(mult)
+	local text = "×" .. L.num(mult)
 	local b = hang(e, row.side, row.row, row.stay, mult, look, math.max(160, Ui.wide(text, px) + 60), px + 52)
 	b.index = index
 	Ui.text(b.f, text, UDim2.new(), UDim2.new(1, 0, 1, -7), px)
@@ -187,7 +183,7 @@ function H.offer(e: any, help: any)
 	local b = hang(e, 1, 2, help.stay, help.mult, { C.yellow }, 250, 144)
 	b.help, e.paid = help.key, b
 	Ui.sticker(b.f, help.key, UDim2.fromOffset(52, 62), UDim2.fromOffset(150, 150)).Rotation = -6
-	local text = times(help.mult)
+	local text = "×" .. L.num(help.mult)
 	Ui.text(b.f, text, UDim2.fromOffset(104, 10), UDim2.new(1, -114, 0, 76), Ui.fitpx(text, 132, 68, true), { color = C.red })
 	local price = Ui.text(b.f, "", UDim2.fromOffset(104, 86), UDim2.new(1, -114, 0, 38), 32, { color = Ui.INK })
 	Hud.price(help.key, price)
@@ -396,7 +392,7 @@ end
 
 -- Помощь за Robux: пока она тянет, таблички убраны, а вместо метров бежит опыт. Без xp всё возвращается.
 function H.help(e: any, xp: number?, mult: number?)
-	e.helping = if xp then { xp = xp, t = 0, from = e.have, text = times(mult :: number) } else nil
+	e.helping = if xp then { xp = xp, t = 0, from = e.have, text = "×" .. L.num(mult :: number) } else nil
 	for _, b in e.boards do
 		if b.state == "hang" then
 			b.f.Visible, b.old = xp == nil, 0 -- повиснет заново, с того же места и с тем же запасом времени
@@ -476,6 +472,7 @@ function H.step(e: any, dt: number, t: number, live: boolean, spot: Vector2)
 		local best = e.info.best
 		-- Пока не взят флаг, цель это лакомство за него, потом свой рекорд. Про лакомство напоминаем в начале и у самого флага.
 		e.sub.Text = if best < Rules.FLAG then (if far >= Rules.FLAG then L.t("drill_got") elseif far < 15 or far >= Rules.FLAG - 20 then L.t("drill_flag", Rules.FLAG) else "") elseif far <= best then L.t("best_far", L.far(best)) else L.t("record")
+		e.treat.Visible = best < Rules.FLAG and e.sub.Text ~= ""
 		e.sub.TextColor3 = if far > math.max(best, Rules.FLAG - 1) then C.yellow else Ui.WHITE
 	end
 	if not h then

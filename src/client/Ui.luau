@@ -43,6 +43,7 @@ for _, row in WIDE do
 		widths[row[1] + i - 1] = (string.byte(row[2], i) - 25) / 100
 	end
 end
+widths[160] = widths[32] -- неразрывный пробел в русских тысячах
 -- Ширина строки в точках.
 function Ui.wide(text: string, px: number): number
 	local sum = 0
@@ -94,6 +95,9 @@ local SLAB: { [string]: { rim: string, fill: string, slice: Rect?, lip: number }
 local FLAT: { [string]: { id: string, slice: Rect } } = { flat = { id = "140435208816768", slice = Rect.new(22, 22, 42, 42) }, slot = { id = "84631636192691", slice = Rect.new(14, 14, 34, 34) } }
 local PIC: { [string]: { id: string } } = {
 	rays = { id = "121914129459713" }, slant = { id = "122942269437001" }, check = { id = "101085508371800" }, cross = { id = "134452176419900" }, bolt = { id = "128830108004613" }, arrow = { id = "91332690036078" }, rush = { id = "127786935505589" }, shield = { id = "98796489388769" }, magnet = { id = "138944604848032" }, lock = { id = "133401741033881" }, gear = { id = "134012873229324" },
+	note = { id = "86569125213415" },
+	speaker = { id = "133733478182279" },
+	globe = { id = "107056088721291" },
 	coin = { id = "140111629913533" }, egg = { id = "100166870271169" },
 }
 -- Знак или плоская плашка. Знаки красятся color, цветные картинки оставляем белыми.
@@ -325,7 +329,7 @@ end
 function Ui.scroll(parent: Instance?, pos: UDim2, size: UDim2): ScrollingFrame
 	return new("ScrollingFrame", {
 		BackgroundTransparency = 1, Position = pos, Size = size, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, BorderSizePixel = 0,
-		ScrollBarThickness = 8, ScrollBarImageColor3 = Ui.INK, ScrollingDirection = Enum.ScrollingDirection.Y,
+		ScrollBarThickness = 12, ScrollBarImageColor3 = Ui.INK, ScrollingDirection = Enum.ScrollingDirection.Y,
 	}, parent)
 end
 

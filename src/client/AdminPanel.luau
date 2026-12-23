@@ -18,6 +18,7 @@ local Hud = require(script.Parent.Hud)
 local Windows = require(script.Parent.Windows)
 local Film = require(script.Parent.Film)
 local Sound = require(script.Parent.Sound)
+local World = require(script.Parent.World)
 
 local AdminPanel = { film = nil :: (() -> ())? } -- film задаёт Main
 local C, V2 = Ui.C, Vector2.new
@@ -32,7 +33,7 @@ end
 ---------------------------------------------------------------------------
 local plates: { { string } } = {}
 local plating = false
--- Крупная плашка вверху экрана, по одной. Фильм и тренировку не перебивает: ждёт.
+-- Крупная плашка вверху экрана, по одной. Ждёт, пока игрок свободен в лагере: ни дорогу в заезде, ни окно она не закрывает. В чате строка сразу.
 function AdminPanel.plate(title: string, text: string)
 	table.insert(plates, { title, text })
 	if plating then
@@ -40,17 +41,17 @@ function AdminPanel.plate(title: string, text: string)
 	end
 	plating = true
 	while #plates > 0 do
-		while not Env.test and (Hud.training or Film.active or not (Env.gui :: any).Pops.Enabled) do
+		while not Env.test and (not Hud.free() or Hud.training or Film.active or World.indoors) do
 			task.wait(0.3)
 		end
 		local row = table.remove(plates, 1) :: { string }
 		local px = Ui.fitpx(row[2], 640, 40, true)
 		local wide = math.max(400, math.min(640, Ui.wide(row[2], px)) + 180)
-		local f = Ui.panel(Hud.top(), UDim2.new(0.5, 0, 0, 66), UDim2.fromOffset(wide, 116), C.red, V2(0.5, 0))
+		local f = Ui.panel(Hud.top(), UDim2.new(0.5, 0, 0, 78), UDim2.fromOffset(wide, 116), C.red, V2(0.5, 0))
 		f.Name = "AdminPlate"
 		Ui.rays(f, UDim2.new(0, 70, 0.5, 0), 0.2)
 		Ui.sticker(f, "yeti_king.normal", UDim2.fromOffset(62, 42), UDim2.fromOffset(158, 158)).Rotation = -6
-		Ui.tag(f, "ADMIN", UDim2.fromOffset(150, -14), 22, C.yellow, nil, -3)
+		Ui.tag(f, L.t("admin_tag"), UDim2.fromOffset(150, -14), 22, C.yellow, nil, -3)
 		Ui.text(f, row[1], UDim2.fromOffset(250, 8), UDim2.new(1, -270, 0, 26), 21, { align = LEFT, raw = true })
 		Ui.text(f, row[2], UDim2.fromOffset(152, 34), UDim2.new(1, -172, 0, 66), px, { align = LEFT, wrap = true, raw = true })
 		if Env.test then
@@ -69,16 +70,18 @@ end
 local function plain(text: string): string
 	return (string.gsub(string.gsub(string.gsub(text, "&", "&amp;"), "<", "&lt;"), ">", "&gt;"))
 end
-local MARK = `<font color="#{C.red:ToHex()}"><b>[ADMIN]</b></font> `
+local function mark(): string
+	return `<font color="#{C.red:ToHex()}"><b>[{L.t("admin_tag")}]</b></font> `
+end
 
-local function welcome(player: Player)
-	local text = L.t("admin_in", player.DisplayName)
-	task.spawn(AdminPanel.plate, "", text)
+-- Плашка и строка в чате. who: имя мелко над словами.
+local function tell(who: string, text: string)
+	task.spawn(AdminPanel.plate, who, text)
 	task.spawn(function()
 		local list = TextChatService:WaitForChild("TextChannels", 20)
 		local channel = list and list:WaitForChild("RBXSystem", 20)
 		if channel then
-			(channel :: TextChannel):DisplaySystemMessage(MARK .. plain(text))
+			(channel :: TextChannel):DisplaySystemMessage(mark() .. plain(if who ~= "" then `{who}: {text}` else text))
 		end
 	end)
 end
@@ -90,7 +93,7 @@ function AdminPanel.wear(char: Instance)
 		return
 	end
 	local g = Ui.new("BillboardGui", { Name = "AdminTag", Size = UDim2.fromOffset(120, 44), StudsOffsetWorldSpace = Vector3.new(0, 3.4, 0), MaxDistance = 160, LightInfluence = 0, AutoLocalize = false }, head)
-	Ui.tag(g, "ADMIN", UDim2.fromScale(0.5, 0.5), 22, C.red, V2(0.5, 0.5))
+	Ui.tag(g, L.t("admin_tag"), UDim2.fromScale(0.5, 0.5), 22, C.red, V2(0.5, 0.5))
 end
 
 -- fresh: игрок вошёл при нас. Кто уже был на сервере, у того только метка.
@@ -102,7 +105,7 @@ local function meet(player: Player, fresh: boolean)
 		end
 		done = true
 		if fresh then
-			welcome(player)
+			tell("", L.t("admin_in", player.DisplayName))
 		end
 		player.CharacterAdded:Connect(AdminPanel.wear)
 		if player.Character then
@@ -120,7 +123,7 @@ local target: Player? = nil
 local kind = "pets"
 local picked, coat, amount = "", "normal", ""
 local message = ""
-local doomed = false -- переспрашиваем, точно ли закрыть вход
+local doubt: string? = nil -- переспрашиваем: «kick» выгнать, «ban» закрыть вход
 
 local function face(parent: Instance, player: Player, pos: UDim2, px: number)
 	local f = Ui.panel(parent, pos, UDim2.fromOffset(px, px + 6), C.cyan, V2(0.5, 0.5), "card")
@@ -134,7 +137,7 @@ end
 local function field(parent: Instance, pos: UDim2, size: UDim2, text: string, hint: string, set: (string) -> ()): TextBox
 	local slot = Ui.pic(parent, "slot", pos, size, Ui.WHITE)
 	local box = Ui.new("TextBox", {
-		BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -28, 1, 0), Text = text, PlaceholderText = hint, TextSize = 24, PlaceholderColor3 = C.slate,
+		BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -28, 1, 0), Text = text, PlaceholderText = hint, TextSize = 24, PlaceholderColor3 = C.off,
 		FontFace = Ui.font(), TextColor3 = Ui.INK, ClearTextOnFocus = false, TextXAlignment = LEFT, ClipsDescendants = true,
 	}, slot)
 	box:GetPropertyChangedSignal("Text"):Connect(function()
@@ -173,11 +176,10 @@ local function shelf(): { Row }
 	else
 		put("coins", C.orange, L.t("coins"), "coins", "", { 1e4, 1e6, 1e9 }, "coin")
 		put("speed", C.blue, L.t("speed"), "speed", "", { 1e4, 1e6, 1e9 }, nil, "bolt")
-		put("rebirths", C.violet, L.t("rebirths"), "rebirths", "", { 1, 5, 10 }, "podium")
+		put("rebirths", C.violet, L.t("rebirths"), "rebirths", "", { 1, 5, 10 }, "tuft")
 		put("tread", C.leaf, L.t("admin_tread"), "tread", "", { 1, 4, #Balance.treadmills }, "mill_4")
-		for _, row in { { "runners", "rush" }, { "magnet", "magnet" }, { "nitro", "bolt" } } do
-			local id, icon = row[1], row[2]
-			put(id, C.cyan, L.t("up_" .. id), "up", id, { 0, 5, Balance.upgrades[id].max }, nil, icon)
+		for id, look in { runners = { "sled_husky", C.orange }, magnet = { "Magnet", C.red }, nitro = { "potion_speed", C.leaf } } :: { [string]: { any } } do
+			put(id, look[2], L.t("up_" .. id), "up", id, { 0, 5, Balance.upgrades[id].max }, look[1])
 		end
 	end
 	return out
@@ -201,19 +203,19 @@ local function person(b: Frame, player: Player)
 		Ui.button(side, text, UDim2.fromOffset(16, y), UDim2.fromOffset(182, 50), color, run, { px = 23 })
 		y += 55
 	end
-	if doomed then
-		Ui.text(side, L.t("admin_sure"), UDim2.fromOffset(14, y), UDim2.new(1, -28, 0, 50), 21, { wrap = true })
+	if doubt then
+		Ui.text(side, L.t(if doubt == "ban" then "admin_sure" else "admin_kick_sure"), UDim2.fromOffset(14, y), UDim2.new(1, -28, 0, 50), 21, { wrap = true })
 		y += 55
-		for _, row in { { "admin_week", 7 }, { "admin_ever", 0 } } :: { { any } } do
+		for _, row in if doubt == "ban" then { { "admin_week", 7 }, { "admin_ever", 0 } } else { { "admin_kick", 0 } } :: { { any } } do
 			act(L.t(row[1]), C.ink, function()
-				if send("ban", "", row[2]) then
-					target, doomed = nil, false
+				if send(doubt :: string, "", row[2]) then
+					target, doubt = nil, nil
 					Windows.rebuild()
 				end
 			end)
 		end
 		act(L.t("admin_no"), C.green, function()
-			doomed = false
+			doubt = nil
 			Windows.rebuild()
 		end)
 	else
@@ -229,13 +231,11 @@ local function person(b: Frame, player: Player)
 				send("visit")
 			end)
 			act(L.t("admin_kick"), C.ink, function()
-				if send("kick") then
-					target = nil
-					Windows.rebuild()
-				end
+				doubt = "kick"
+				Windows.rebuild()
 			end)
 			act(L.t("admin_ban"), C.ink, function()
-				doomed = true
+				doubt = "ban"
 				Windows.rebuild()
 			end)
 		end
@@ -352,7 +352,7 @@ end
 
 -- shelf_: какая полка открыта, sure: сразу с вопросом о запрете входа.
 function AdminPanel.open(player: Player?, shelf_: string?, sure: boolean?)
-	target, kind, doomed, amount = player, shelf_ or kind, sure == true, ""
+	target, kind, doubt, amount = player, shelf_ or kind, if sure then "ban" else nil, ""
 	Windows.close()
 	Windows.open("admin")
 end
@@ -425,7 +425,7 @@ function AdminPanel.init()
 			local from = message.TextSource and Players:GetPlayerByUserId(message.TextSource.UserId)
 			if from and from:GetAttribute("Admin") == true then
 				local look = Instance.new("TextChatMessageProperties")
-				look.PrefixText = MARK .. message.PrefixText
+				look.PrefixText = mark() .. message.PrefixText
 				return look
 			end
 			return nil
@@ -451,7 +451,7 @@ function AdminPanel.init()
 	end
 	Net.On("Announce", function(info: any)
 		if info.kind == "say" then
-			AdminPanel.plate(info.name, info.text)
+			tell(info.name, info.text)
 		elseif info.kind == "gift" then
 			-- Что выдал админ.
 			local pic, text = info.id, ""
@@ -463,7 +463,7 @@ function AdminPanel.init()
 			elseif info.what == "sled" then
 				text = L.name(Balance.sleds[info.id])
 			elseif info.what == "coins" or info.what == "speed" or info.what == "rebirths" then
-				pic, text = if info.what == "coins" then "coins" elseif info.what == "speed" then "mill_2" else "podium", `{L.t(info.what)} +{L.num(info.n)}`
+				pic, text = if info.what == "coins" then "coins" elseif info.what == "speed" then "mill_2" else "tuft", `{L.t(info.what)} +{L.num(info.n)}`
 			else
 				pic, text = "mill_4", L.t(if info.what == "tread" then "admin_tread" else "up_" .. info.id) .. ": " .. L.num(info.n)
 			end

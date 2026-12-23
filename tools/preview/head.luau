@@ -135,7 +135,7 @@ local function dumpGui(o)
 	if o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then
 		d.x, d.px, d.tc, d.ax, d.ay, d.w, d.tt = o.Text, o.TextSize, o.TextColor3:ToHex(), o.TextXAlignment.Name, o.TextYAlignment.Name, o.TextWrapped, o.TextTransparency
 		d.f = string.match(o.FontFace.Family, "families/(%w+)") or "Fira"
-		if o:IsA("TextBox") and o.Text == "" then d.x = o.PlaceholderText end
+		if o:IsA("TextBox") and o.Text == "" then d.x, d.tc = o.PlaceholderText, o.PlaceholderColor3:ToHex() end
 	elseif o:IsA("ImageLabel") or o:IsA("ImageButton") then
 		d.i, d.it, d.ic, d.sm, d.ss = o.Image, o.ImageTransparency, o.ImageColor3:ToHex(), o.ScaleType.Name, o.SliceScale
 		d.sc, d.ts = { o.SliceCenter.Min.X, o.SliceCenter.Min.Y, o.SliceCenter.Max.X, o.SliceCenter.Max.Y }, u2(o.TileSize)

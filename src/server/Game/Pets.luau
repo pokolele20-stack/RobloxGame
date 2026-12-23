@@ -100,6 +100,12 @@ local function fuse(player: Player, data: P.Data, species: string, order: number
 	return { uid = uid, s = species, m = mutation, new = isNew }
 end
 
+-- Сцену вылупления играет клиент, персонаж в ней закреплён. Сервер знает только начало: сама она длится до 16 секунд, нажатиями короче.
+local opened: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any
+function Pets.hatching(player: Player): boolean
+	return os.clock() - (opened[player] or -math.huge) < 12
+end
+
 -- Открывает гнездо. Таймер уже проверен вызывающим.
 local function hatch(player: Player, data: P.Data, slot: number): any
 	local nest = data.Nests[slot]
@@ -125,6 +131,7 @@ local function hatch(player: Player, data: P.Data, slot: number): any
 	end
 	table.remove(data.Nests, slot)
 	data.Hatched += 1
+	opened[player] = os.clock()
 	local uid, isNew = Pets.give(player, data, species, mutation)
 	Quests.report(player, "hatch", 1)
 	Pets.fillNests(player)

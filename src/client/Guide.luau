@@ -13,6 +13,7 @@ local State = require(script.Parent.State)
 local Hud = require(script.Parent.Hud)
 local Windows = require(script.Parent.Windows)
 local Sound = require(script.Parent.Sound)
+local World = require(script.Parent.World)
 
 local Guide = {}
 local C, V2 = Ui.C, Vector2.new
@@ -41,12 +42,12 @@ local STEPS: { Step } = {
 		return drilled(data) > was.drills
 	end },
 	{ id = "g_team", pic = "storm_wolf.normal", window = "pets", sign = "m_pets" },
-	{ id = "g_ride", pic = "sled_start", done = function(data, was)
+	{ id = "g_ride", pic = "sled_start", sign = "go", done = function(data, was)
 		return data.runs > was.runs + 1
 	end },
 	{ id = "g_sled", pic = "sled_husky", window = "garage", sign = "m_sled" },
 	{ id = "g_trail", pic = "sign", window = "tracks", sign = "m_trail" },
-	{ id = "g_again", pic = "flag_gold", done = function(data, was)
+	{ id = "g_again", pic = "flag_gold", sign = "go", done = function(data, was)
 		return data.runs > was.runs + 2
 	end },
 }
@@ -58,6 +59,9 @@ local shown: string? = nil
 local clock = 0
 local look: { t: number, from: CFrame, to: CFrame }? = nil -- камера показывает место
 local LOOK = 2.6
+local fresh = false -- место нового шага ещё не показано: ждём, пока экран освободится
+local seen = 0 -- сколько секунд карточка шага на экране
+local reached = 1 -- до какого шага дошли: назад счётчик не ходит
 local sent: { [string]: boolean } = {} -- отметки, которые уже ушли на сервер, а ответ ещё в пути
 
 local function mark(key: string)
@@ -76,8 +80,8 @@ function Guide.now(data: any, can: (string) -> boolean): string?
 	if has(data, "g_done") or was == ZERO and data.rebirths > 0 then
 		return nil
 	end
-	for _, step in STEPS do
-		local done = if step.done then step.done(data, was) else has(data, step.id)
+	for i, step in STEPS do
+		local done = i < reached or if step.done then step.done(data, was) else has(data, step.id)
 		if not done and can(step.id) then
 			return step.id
 		end
@@ -107,6 +111,7 @@ function Guide.again()
 	local data = State.data
 	Windows.close()
 	was, milled = { hatched = data.hatched, runs = data.runs - 1, drills = drilled(data), fresh = false }, false
+	reached = 1
 	for _, key in { "g_done", "g_team", "g_sled", "g_trail" } do
 		sent[key] = nil
 		if data.settings[key] then
@@ -135,7 +140,8 @@ function Guide.show(id: string?, at: Vector3?, dt: number)
 	milled = milled or Env.player:GetAttribute("Training") == true
 	if id ~= shown then
 		stopLook()
-		shown = id
+		shown, fresh, seen = id, id ~= nil, 0
+		Hud.guide(id ~= nil)
 		if id then
 			local step, i = stepOf(id)
 			text.Text, count.Text = L.t(id), L.t("of", i, #STEPS)
@@ -150,35 +156,42 @@ function Guide.show(id: string?, at: Vector3?, dt: number)
 				local s = card:FindFirstChildOfClass("UIScale") or Ui.scale(card)
 				s.Scale = 0.7
 				Ui.tween(s, 0.3, { Scale = 1 })
-				-- Коротко показать, где это.
-				if at then
-					local cam = Env.camera()
-					local eye = at + Vector3.new(if at.X < 0 then 34 else -34, 16, 26)
-					look = { t = 0, from = cam.CFrame, to = CFrame.lookAt(eye, at - Vector3.new(0, 5, 0)) }
-				end
 			end
 		end
 	end
-	local free = Hud.free()
+	local free = Hud.free() and not World.indoors
 	card.Visible = shown ~= nil and free
 	local step = if shown then stepOf(shown) else nil
-	-- Нужная кнопка меню: стрелка сбоку от неё.
+	-- Нужная кнопка: стрелка сбоку от неё.
 	local sign = if step and step.sign and free then Hud.sign(step.sign) else nil
 	pointer.Visible = sign ~= nil
 	if sign then
-		local k = (layer:FindFirstChildOfClass("UIScale") :: UIScale).Scale
-		local from = layer.AbsolutePosition
-		pointer.Position = UDim2.fromOffset((sign.AbsolutePosition.X + sign.AbsoluteSize.X - from.X) / k + 12 + math.abs(math.sin(clock * 4)) * 18, (sign.AbsolutePosition.Y + sign.AbsoluteSize.Y / 2 - from.Y) / k)
+		pointer.Parent, pointer.Position = sign, UDim2.new(1, 12 + math.abs(math.sin(clock * 4)) * 18, 0.5, 0)
 	end
 	if step and step.window and Hud.window == step.window then
 		mark(step.id)
 	end
+	local body = Env.player.Character and Env.player.Character:FindFirstChildOfClass("Humanoid")
+	local walking = body ~= nil and body.MoveDirection.Magnitude > 0.1
+	if shown and free then
+		seen += dt
+		if seen > 1 then
+			reached = math.max(reached, select(2, stepOf(shown)) :: number)
+		end
+		-- Коротко показать, где это. Кто уже идёт сам, тому не мешаем.
+		if fresh and seen > 0.4 then
+			fresh = false
+			if at and not walking and not Env.test then
+				local eye = at + Vector3.new(if at.X < 0 then 34 else -34, 16, 26)
+				look = { t = 0, from = Env.camera().CFrame, to = CFrame.lookAt(eye, at - Vector3.new(0, 5, 0)) }
+			end
+		end
+	end
 	local now = look
 	if now then
-		local root = Env.player.Character and Env.player.Character:FindFirstChildOfClass("Humanoid")
 		now.t += dt
 		-- Пошёл сам или открыл окно: камеру не держим.
-		if not free or now.t > LOOK or now.t > 0.5 and root and root.MoveDirection.Magnitude > 0.1 then
+		if not free or now.t > LOOK or now.t > 0.5 and walking then
 			stopLook()
 		else
 			local k = math.min(1, now.t / 0.7, (LOOK - now.t) / 0.7)
@@ -205,7 +218,7 @@ local NEWS: { News } = {
 		end
 		return false
 	end },
-	{ id = "g_rebirth", pic = "podium", color = C.red, window = "rebirth", ready = function(data)
+	{ id = "g_rebirth", pic = "tuft", color = C.red, window = "rebirth", ready = function(data)
 		return data.speed >= Balance.rebirthNeed(data.rebirths)
 	end },
 	{ id = "g_world", pic = "leaf_pangolin.normal", color = C.leaf, window = "tracks", ready = function(data)
@@ -235,9 +248,11 @@ function Guide.news(id: string)
 			box = f
 			Hud.quiet(true)
 			Ui.sticker(f, news.pic, UDim2.fromOffset(170, 160), UDim2.fromOffset(360, 360)).Rotation = -5
-			local title = L.t(id)
+			-- У нового мира в заголовке его имя.
+			local title = if id == "g_world" then L.t("z_" .. Zones.list[math.max(2, Zones.indexAt(State.data.best))].id) else L.t(id)
+			local info = L.t(id .. "_d")
 			Ui.title(f, title, UDim2.fromOffset(326, 44), Ui.fitpx(title, 350, 52, true))
-			Ui.text(f, L.t(id .. "_d"), UDim2.fromOffset(326, 112), UDim2.fromOffset(360, 120), 26, { align = LEFT, wrap = true, top = true })
+			Ui.text(f, info, UDim2.fromOffset(326, 108), UDim2.fromOffset(364, 132), if Ui.wide(info, 38) > 364 * 2.5 then 31 else 38, { align = LEFT, wrap = true, top = true })
 			Ui.button(f, L.t("g_look"), UDim2.new(1, -36, 1, -36), UDim2.fromOffset(354, 78), C.green, function()
 				Guide.closeNews()
 				Windows.open(news.window)
@@ -278,7 +293,7 @@ end
 ---------------------------------------------------------------------------
 local CARDS: { { any } } = {
 	{ "how_egg", "egg_snow", C.blue }, { "how_pull", "frost_mammoth.normal", C.violet }, { "how_mill", "mill_2", C.orange }, { "how_drill", "sun_lion.normal", C.red },
-	{ "how_sled", "sled_husky", C.leaf }, { "how_far", "yeti_king.normal", C.slate }, { "how_fuse", "crystal_dragon.gold", C.pink }, { "how_over", "podium", C.gold },
+	{ "how_sled", "sled_husky", C.leaf }, { "how_far", "yeti_king.normal", C.slate }, { "how_fuse", "crystal_dragon.gold", C.pink }, { "how_over", "tuft", C.gold },
 }
 local function manual(b: Frame)
 	for i, row in CARDS do
@@ -293,8 +308,8 @@ end
 
 function Guide.init()
 	layer = Ui.screen("Guide", 3)
-	-- Ведущий держит карточку снизу, над кнопкой заезда.
-	card = Ui.panel(layer, UDim2.new(0.5, 0, 1, -152), UDim2.fromOffset(640, 108), C.yellow, V2(0.5, 1))
+	-- Ведущий держит карточку снизу, вплотную к кнопке заезда.
+	card = Ui.panel(layer, UDim2.new(0.5, 0, 1, -122), UDim2.fromOffset(640, 108), C.yellow, V2(0.5, 1))
 	card.Name, card.Visible = "GuideCard", false
 	Ui.sticker(card, "frost_jerboa.normal", UDim2.fromOffset(52, 34), UDim2.fromOffset(160, 160)).Rotation = -6
 	text = Ui.text(card, "", UDim2.fromOffset(122, 8), UDim2.fromOffset(350, 84), 27, { align = LEFT, color = Ui.INK, wrap = true })

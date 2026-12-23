@@ -19,6 +19,7 @@ local Inventory = require(LF.Inventory)
 local Leaderboard = require(LF.Leaderboard)
 local P = require(script.Parent.Profile)
 local Pets = require(script.Parent.Pets)
+local Drill = require(script.Parent.Drill)
 local Progress = require(script.Parent.Progress)
 local Runs = require(script.Parent.Runs)
 local Events = require(script.Parent.Events)
@@ -39,8 +40,14 @@ local Admin = {
 		elseif game.CreatorType == Enum.CreatorType.User then
 			return player.UserId == game.CreatorId
 		end
-		local ok, info = pcall(GroupService.GetGroupInfoAsync, GroupService, game.CreatorId)
-		return ok and info.Owner ~= nil and info.Owner.Id == player.UserId
+		for try = 1, 5 do -- один сбой Roblox не должен оставить владельца без панели
+			local ok, info = pcall(GroupService.GetGroupInfoAsync, GroupService, game.CreatorId)
+			if ok then
+				return info.Owner ~= nil and info.Owner.Id == player.UserId
+			end
+			task.wait(try * 2)
+		end
+		return false
 	end,
 	find = function(id: number): Player?
 		return Players:GetPlayerByUserId(id)
@@ -63,8 +70,8 @@ local function whole(n: number, low: number, high: number): boolean
 	return n % 1 == 0 and n >= low and n <= high
 end
 
--- Выдача. Каждая возвращает true, если вещь есть в таблицах и число в границах.
-type Give = (player: Player, data: P.Data, id: string, n: number, extra: string) -> boolean
+-- Выдача. Каждая возвращает true, если вещь есть в таблицах и число в границах, вещи вместо этого возвращают, сколько легло в сумку.
+type Give = (player: Player, data: P.Data, id: string, n: number, extra: string) -> boolean | number
 local GIVE: { [string]: Give } = {
 	-- n: уровень, extra: окрас.
 	pet = function(player, data, id, n, extra)
@@ -84,7 +91,7 @@ local GIVE: { [string]: Give } = {
 			Inventory.Add(player, id, count, { force = true })
 		end
 		Pets.fillNests(player)
-		return true
+		return count
 	end,
 	-- Сани от пропуска не выдаются: без пропуска их всё равно не видно.
 	sled = function(_, data, id)
@@ -134,10 +141,10 @@ local GIVE: { [string]: Give } = {
 	end,
 }
 
--- В заезде, на тренировке и в фильме место персонажа держит клиент.
+-- В заезде, на тренировке, в вылуплении и в фильме место персонажа держит клиент.
 local function root(player: Player): BasePart?
 	local data = P.get(player)
-	if not data or not data.Intro or player:GetAttribute("Running") then
+	if not data or not data.Intro or player:GetAttribute("Running") or Drill.busy(player) or Pets.hatching(player) then
 		return nil
 	end
 	return player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -238,11 +245,12 @@ function Admin.Init()
 			if not data then
 				return Net.fail("NotReady")
 			end
-			if not GIVE[kind](target, data, what, n, extra) then
-				return Net.fail("Bad")
+			local got = GIVE[kind](target, data, what, n, extra)
+			if not got or got == 0 then
+				return Net.fail(if got then "BagFull" else "Bad")
 			end
 			P.changed(target)
-			Push("Announce"):Fire(target, { kind = "gift", what = kind, id = what, n = n, m = extra })
+			Push("Announce"):Fire(target, { kind = "gift", what = kind, id = what, n = if type(got) == "number" then got else n, m = extra })
 			return Net.ok()
 		end,
 	})
