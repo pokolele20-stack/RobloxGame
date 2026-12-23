@@ -27,6 +27,7 @@ local World = require(script.Parent.World)
 local Camp = require(script.Parent.CampView)
 local RunView = require(script.Parent.RunView)
 local Duel = require(script.Parent.Duel)
+local DuelHud = require(script.Parent.DuelHud)
 local DuelView = require(script.Parent.DuelView)
 local Film = require(script.Parent.Film)
 local Drill = require(script.Parent.Drill)
@@ -221,7 +222,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 		Hud.dot("gifts", Windows.giftReady())
 		Ui.fit()
 		-- Свободен в лагере третью секунду подряд: новое объяснение или предложение, но не то и другое разом.
-		calm = if Hud.free() and not Guide.active() and not Hud.training and not Film.active and not RunView.active and not World.indoors and not player:GetAttribute("Training") then calm + 1 else 0
+		calm = if Hud.free() and not DuelHud.open() and not Guide.active() and not Hud.training and not Film.active and not RunView.active and not World.indoors and not player:GetAttribute("Training") then calm + 1 else 0
 		if calm >= 3 and (Guide.tick() or Offer.tick()) then
 			calm = 0
 		end

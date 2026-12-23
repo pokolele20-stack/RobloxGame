@@ -2524,6 +2524,7 @@ end
 -- 12а. Гонка вдвоём. Сосед без экрана: его кнопки и ленту нажимает проверка, сервер между ними настоящий.
 ---------------------------------------------------------------------------
 local function duel()
+	local FAST = 1.8 -- быстрее нельзя: куски лент пойдут чаще, чем принимает сервер
 	local friend = newPlayer("Friend", 102)
 	friend.mute, friend.Parent = true, Players
 	friend.Character.HumanoidRootPart.Anchored = true
@@ -2652,7 +2653,7 @@ local function duel()
 	-- Первая: стою на месте, меня ловят, досматриваю соседа и ухожу.
 	tap("гонка: согласиться", named("Yes"), function() return RunView.active and heard("Duel.Start") end, 3)
 	rides(true)
-	C.speed = 3
+	C.speed = FAST
 	check("гонка: отсчёт", till(function() return shows("2", "Duel") end, 6), screenNow())
 	check("гонка: полоса с отрывом", till(function() return shows("1:00", "Duel") or shows("0:59", "Duel") end, 6), screenNow())
 	check("гонка: приборов заезда нет, кнопки рывка и прыжка есть", find(L.t("nitro"), C.gui.Ride) ~= nil or #buttons() > 0)
@@ -2663,7 +2664,7 @@ local function duel()
 	player.Character = fresh
 	player.CharacterAdded:Fire(fresh)
 	check("гонка: сброс персонажа её не ломает", till(function() return fresh.HumanoidRootPart.Anchored end) and RunView.active)
-	C.speed = 3
+	C.speed = FAST
 	local out = till(function() return named("Leave") end, 25)
 	check("гонка: пойман, жду второго", out and shows(L.t("duel_watch", "Friend"), "Duel"), screenNow())
 	C.speed = 1
@@ -2678,7 +2679,7 @@ local function duel()
 	says("Duel.Ask", player.UserId, 1)
 	tap("гонка: согласиться ещё раз", till(function() return named("Yes") end), function() return RunView.active end, 3)
 	rides(false)
-	C.speed = 3
+	C.speed = FAST
 	local again = till(function() return named("Again") end, 40)
 	C.speed = 1
 	task.wait(1)
@@ -2689,7 +2690,7 @@ local function duel()
 	says("Duel.Again", true)
 	check("гонка: реванш начался", till(function() return heard("Duel.Start") and not named("Again") end, 4))
 	rides(false)
-	C.speed = 3
+	C.speed = FAST
 	till(function() return shows("0:57", "Duel") end, 10)
 	table.remove(here, table.find(here, friend))
 	friend.Parent = nil

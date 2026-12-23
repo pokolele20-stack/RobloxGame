@@ -123,6 +123,10 @@ function DH.closeCard()
 		card, ask = nil, nil
 	end
 end
+-- Открыта карточка игрока или вызов: новости и предложения подождут.
+function DH.open(): boolean
+	return card ~= nil or invite ~= nil
+end
 -- state: ask можно звать, wait ждём ответа, load спрашиваем сервер, иначе код отказа.
 function DH.cardState(state: string)
 	local b = ask
