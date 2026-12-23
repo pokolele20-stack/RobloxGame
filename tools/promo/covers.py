@@ -78,7 +78,7 @@ def eggs(small):
 def tame(small):
     """Дикий олень в лесу: игрок накинул петлю."""
     start(('#1f8bff', '#dcffd0'), sun=(40, -36), power=4.1, warm='#fff0c8', fill=1.0); ground('#7fcf55', bump=.8, hill=3, flat=34); road('#ffffff', '#2f8b3d', w=32)
-    trees(['pine_a', 'pine_b', 'pine_c'], 6, 34, 42, (20, 200)); prop('pine_big', (74, -2, 200), 160, .7)
+    trees(['pine_a', 'pine_b', 'pine_c'], 6, 34, 42, (20, 200)); prop('pine_big', (-96, -2, 200), 200, .8)
     beast('spirit_stag', (10.5, 0, 3), -10, h=19, t=1.5, edit=lambda W: turn(W, 'Head', y=-4, x=-8))
     ride('sled_moss', (-7.6, 1.8, -7), 8, 1.05, pitch=8, roll=-3, man=2.8, big=1.3, arms=((-168, 0, -44), (-168, 0, 40)), head=(-2, -2, -4), face='smile')
     beast('leaf_pangolin', (-19.5, 0, -6), 10, h=8.6, t=1.5); beast('snow_markhor', (20.5, 0, -3), -8, h=9.5, t=1.6, edit=lambda W: turn(W, 'Head', x=-6))

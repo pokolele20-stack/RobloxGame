@@ -75,3 +75,30 @@ local function tapeOut()
 	local z = Enc:CompressBuffer(buffer.fromstring(table.concat(tape, "\n")), Enum.CompressionAlgorithm.Zstd, 12)
 	return buffer.tostring(Enc:Base64Encode(z))
 end
+-- Автопилот для клипов: ведёт сани в проезды и к диким зверям, как живой игрок.
+local Sim, Zones = require(Shared.Sim), require(Shared.Zones)
+local Controls = mod("Controls")
+local s
+do local old = Sim.new Sim.new = function(...) s = old(...) return s end end
+local press = {}
+local SEEN = { l_steer = true, l_jump = true, l_mush = true, l_roller = true, l_swing = true, l_pulse = true, l_drop = true, l_mud = true, l_bounce = true, l_ramp = true, l_egg = true, l_power = true, l_wild = true }
+Controls.read = function()
+	local target, best = 0, nil
+	for i = math.max(0, math.floor(s.d / 200)), math.floor((s.d + 170) / 200) do for _, it in Sim.chunk(s, i) do
+		if it.d > s.d + 4 and it.d < s.d + 130 and (it.kind == "block" or it.kind == "roller" or it.kind == "swing" or it.kind == "drop" or it.kind == "pulse") and not s.taken[it.id] and (not best or it.d < best.d) then best = it end
+	end end
+	if s.wild then target = s.wild.x elseif best then
+		local bs = -1e9
+		for x = -20, 20, 2 do local clear = 99
+			for _, it in Sim.chunk(s, math.floor(best.d / 200)) do if it.kind ~= "coin" and math.abs(it.d - best.d) < 8 and it.kind ~= "egg" and it.kind ~= "ramp" and it.kind ~= "gap" and it.kind ~= "boost" then clear = math.min(clear, math.abs(Sim.itemX(it, s.t + (it.d - s.d) / s.v) - x) - it.r) end end
+			local sc = math.min(clear, 7) * 12 - math.abs(x - s.x) - math.abs(x) * 0.1 if sc > bs then bs, target = sc, x end end
+	end
+	local p = press press = {}
+	return { steer = p.steer or math.clamp((target - s.x) / 3 - s.vx * 0.02, -1, 1), jump = p.jump or false, nitro = p.nitro or false }
+end
+local function setup(list, sled, speed)
+	Hud.init() Windows.init()
+	local pets, t = team(list)
+	State.set(state({ speed = speed or 9000, pets = pets, team = t, best = 0, runs = 9, sleds = { sled_start = true, [sled] = true }, sled = sled, settings = SEEN }))
+end
+local function roll(sec, record) for _ = 1, math.floor(sec * FPS + 0.5) do frame(1 / FPS, false) if record then snap() end end end
