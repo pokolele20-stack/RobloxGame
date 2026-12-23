@@ -66,10 +66,15 @@ function Ui.fitpx(text: string, width: number, px: number, line: boolean?): numb
 end
 
 type Props = { [string]: any }
+local guis: { [Instance]: boolean } = {} -- все экраны и вывески: Ui.speak меняет на них язык
 local function new(class: string, props: Props, parent: Instance?): any
 	local o = Instance.new(class) :: any
 	if class == "ScreenGui" or class == "BillboardGui" or class == "SurfaceGui" or class == "ProximityPrompt" then
 		o.AutoLocalize = Ui.auto -- иначе Roblox переводит сам, без спроса
+		guis[o] = true
+		o.Destroying:Once(function()
+			guis[o] = nil
+		end)
 	end
 	for key, value in props do
 		o[key] = value
@@ -195,6 +200,8 @@ function Ui.title(parent: Instance?, text: string, pos: UDim2, px: number, ancho
 	local wide = Ui.wide(text, px)
 	local box = Ui.box(parent, pos, UDim2.fromOffset(wide, px), anchor)
 	box.Name = "Title"
+	box:SetAttribute("Text", text)
+	box:SetAttribute("Px", px)
 	if Ui.auto then
 		Ui.text(box, text, UDim2.new(), UDim2.fromScale(1, 1), px, { align = Enum.TextXAlignment.Left }) -- переводчику нужна строка целиком
 		return box, wide
@@ -209,6 +216,34 @@ function Ui.title(parent: Instance?, text: string, pos: UDim2, px: number, ancho
 		x += w
 	end
 	return box, wide
+end
+
+-- Язык сменили посреди игры. turn: строка старого языка на новом или nil, если она не наша. auto: экран переводит Roblox.
+function Ui.speak(auto: boolean, turn: (string) -> string?)
+	local fresh = auto and not Ui.auto
+	Ui.auto = auto
+	for g in guis do
+		(g :: any).AutoLocalize = auto
+		for _, o in g:GetDescendants() do
+			if o.Name == "Title" and o:GetAttribute("Text") then
+				local text, px, at, anchor, parent = turn(o:GetAttribute("Text") :: string) or o:GetAttribute("Text") :: string, o:GetAttribute("Px") :: number, (o :: Frame).Position, (o :: Frame).AnchorPoint, o.Parent
+				local was = (o :: Frame).Size.X.Offset
+				o:Destroy()
+				Ui.title(parent, text, at, math.min(px, Ui.fitpx(text, math.max(was, 200), px, true)), anchor)
+			elseif o:IsA("TextLabel") and o.AutoLocalize and o.Text ~= "" and not (o.Parent and o.Parent.Name == "Title") then
+				local text = turn(o.Text)
+				if text and text ~= o.Text then
+					local px = (o:GetAttribute("Px") :: number?) or o.TextSize
+					o:SetAttribute("Px", px)
+					local wide = if o.Size.X.Offset > 20 then o.Size.X.Offset else o.AbsoluteSize.X / math.max(0.01, if o.TextBounds.Y > 0 then o.TextBounds.Y / o.TextSize else 1)
+					o.Text, o.TextSize = text, if wide > 20 then Ui.fitpx(text, wide, px, not o.TextWrapped) else px
+				end
+				if fresh then
+					squeeze(o)
+				end
+			end
+		end
+	end
 end
 
 function Ui.tween(o: Instance, t: number, props: Props, style: Enum.EasingStyle?, dir: Enum.EasingDirection?): Tween?

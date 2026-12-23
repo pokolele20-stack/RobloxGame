@@ -1287,12 +1287,11 @@ local function camp()
 	task.wait(0.5)
 	tap("меню свернуть", named("FoldMenu"), function() return not find(L.t("settings"), C.gui.Camp) and data.Settings.f_menu end)
 	tap("меню развернуть", named("FoldMenu"), function() return find(L.t("settings"), C.gui.Camp) and data.Settings.f_menu == false end)
-	-- Карточка перерождения выходит, только когда оно готово.
+	-- Перерождение в меню слева всегда.
 	local slow = data.Speed
-	check("перерождение не готово: карточки нет", not find(L.t("rebirth"), C.gui.Camp))
 	data.Speed = Balance.rebirthNeed(0) + 5
 	sync()
-	tap("доска «Начать заново»", find(L.t("rebirth"), C.gui.Camp), function() return title() == L.t("rebirth") end)
+	tap("меню: перерождение", find(L.t("m_rebirth"), C.gui.Camp), function() return title() == L.t("rebirth") end)
 	press(cross())
 	data.Speed = slow
 	sync()
@@ -1489,6 +1488,22 @@ local function pets()
 	end
 	sync()
 	tap("лучшие", win(L.t("best_team")), function() return table.find(data.Team, strong) and #data.Team == P.teamSlots(player, data) end)
+	sync()
+	-- Умения ступени: нажал на картинку, под ней сказано, что она даёт.
+	local plain = data.Pets[strong].g
+	data.Pets[strong].g = "eternal"
+	sync()
+	pick(function(id) return id == strong end)
+	local icons = till(function()
+		local out = {}
+		for _, o in C.gui.Windows:GetDescendants() do
+			if o.Name == "Skill" then table.insert(out, o) end
+		end
+		return #out == 5 and out
+	end) or {}
+	check("у вечного пять картинок", #icons == 5, #icons)
+	tap("умение: щит", icons[3], function() return shows(L.t("sk_shields_d", 1), "Windows") end)
+	data.Pets[strong].g = plain
 	sync()
 	data.Team = { strong }
 	sync()
@@ -1849,12 +1864,12 @@ local function settings()
 		tap(key .. " включить", onCard(L.t(key), L.t("off")), function() return data.Settings[key] == false and onCard(L.t(key), L.t("on")) end)
 		check(key .. " снова слышно", till(function() return loud(group) end, 1))
 	end
-	-- У сервера проверки язык Roblox английский: переводить не на что, строка говорит, где его сменить.
+	-- У сервера проверки язык Roblox английский: второй язык русский. Меняется сразу, без перезахода.
 	check("сначала всё на английском", not L.ru and not C.mod("Ui").auto and not data.Settings.ru)
-	tap("перевод включить", onCard(L.t("translate"), L.t("off")), said(L.t("translate_where")))
-	check("перевод записан", data.Settings.ru == true)
-	tap("перевод выключить", till(function() return onCard(L.t("translate"), L.t("on")) end), said(L.t("translate_next")))
-	for _, row in { { false, "ru-ru", false, false }, { true, "ru-ru", true, false }, { true, "es-es", false, true }, { true, "en-us", false, false }, { false, "es-es", false, false } } do
+	tap("русский включить", win("Русский"), function() return L.ru and title() == "Настройки" and find("Питомцы", C.gui.Camp) and data.Settings.ru == true end)
+	task.wait(0.3)
+	tap("английский вернуть", till(function() return win("English") end), function() return not L.ru and title() == "Settings" and find("Pets", C.gui.Camp) and not data.Settings.ru end)
+	for _, row in { { false, "ru-ru", false, false }, { true, "ru-ru", true, false }, { true, "es-es", false, true }, { true, "en-us", true, false }, { false, "es-es", false, false } } do
 		local auto = L.choose(row[1], row[2])
 		check(`язык {row[1]} {row[2]}`, L.ru == row[3] and auto == row[4], `{L.ru} {auto}`)
 	end

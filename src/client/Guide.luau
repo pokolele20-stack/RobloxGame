@@ -45,8 +45,8 @@ local STEPS: { Step } = {
 	{ id = "g_ride", pic = "sled_start", sign = "go", done = function(data, was)
 		return data.runs > was.runs + 1
 	end },
-	{ id = "g_sled", pic = "sled_husky", window = "garage", sign = "m_sled" },
-	{ id = "g_trail", pic = "sign", window = "tracks", sign = "m_trail" },
+	{ id = "g_sled", pic = "sled_husky", window = "garage", sign = "m_up" },
+	{ id = "g_trail", pic = "sign", window = "tracks", sign = "m_pets" },
 	{ id = "g_again", pic = "flag_gold", sign = "go", done = function(data, was)
 		return data.runs > was.runs + 2
 	end },
@@ -229,6 +229,7 @@ local NEWS: { News } = {
 	end },
 }
 local box: ImageLabel? = nil
+local offered = -1 -- на каком счёте перерождений карточка уже выходила в этот вход
 local rest = 0 -- раньше этого времени следующая карточка не выходит
 
 function Guide.closeNews()
@@ -250,9 +251,9 @@ function Guide.news(id: string)
 			Ui.sticker(f, news.pic, UDim2.fromOffset(170, 160), UDim2.fromOffset(360, 360)).Rotation = -5
 			-- У нового мира в заголовке его имя.
 			local title = if id == "g_world" then L.t("z_" .. Zones.list[math.max(2, Zones.indexAt(State.data.best))].id) else L.t(id)
-			local info = L.t(id .. "_d")
+			local info = if id == "g_rebirth" then L.t("g_rebirth_d", L.num(Balance.rebirthMult(State.data.rebirths + 1))) else L.t(id .. "_d")
 			Ui.title(f, title, UDim2.fromOffset(326, 44), Ui.fitpx(title, 350, 52, true))
-			Ui.text(f, info, UDim2.fromOffset(326, 108), UDim2.fromOffset(364, 132), if Ui.wide(info, 38) > 364 * 2.5 then 31 else 38, { align = LEFT, wrap = true, top = true })
+			Ui.text(f, info, UDim2.fromOffset(326, 108), UDim2.fromOffset(364, 132), if Ui.wide(info, 31) > 364 * 3.4 then 24 elseif Ui.wide(info, 38) > 364 * 2.5 then 31 else 38, { align = LEFT, wrap = true, top = true })
 			Ui.button(f, L.t("g_look"), UDim2.new(1, -36, 1, -36), UDim2.fromOffset(354, 78), C.green, function()
 				Guide.closeNews()
 				Windows.open(news.window)
@@ -278,9 +279,14 @@ function Guide.tick(): boolean
 		return false
 	end
 	for _, news in NEWS do
-		if not has(data, news.id) and news.ready(data) then
+		-- Перерождение предлагаем каждый раз, когда оно готово: без напоминания о нём забывают.
+		local again = news.id == "g_rebirth" and offered ~= data.rebirths
+		if (again or not has(data, news.id)) and news.ready(data) then
 			rest = os.clock() + 90
 			mark(news.id)
+			if again then
+				offered = data.rebirths
+			end
 			Guide.news(news.id)
 			return true
 		end
