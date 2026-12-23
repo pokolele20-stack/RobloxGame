@@ -58,7 +58,7 @@ local poses: { [string]: Pose } = {
 		Body = { 74 }, Chest = { -14 }, Head = { -50 }, Tail1 = { 62 }, Tail2 = { 28 }, Tail3 = { 8 }, Tail4 = { 2 }, FlukeL1 = { -16 }, FlukeL2 = { -12 }, LidL = { -72 }, BrowL = { 0, 0, 16, 0, 0, -0.15 }, FinL1 = { 0, 52, -22 }, FinL2 = { 0, 22, -16 }, FinL3 = { 0, 14, -12 },
 	}),
 	press = clone(SIT, {
-		Body = { 72 }, Chest = { -16 }, Head = { -50 }, Tail1 = { 64 }, Tail2 = { 28 }, Tail3 = { 8 }, Tail4 = { 2 }, FlukeL1 = { 4 }, FlukeL2 = { 6 }, LidL = { -40 }, FinL1 = { 0, 44, -10 }, FinL2 = { 0, 18, -8 },
+		Body = { 72 }, Chest = { -16 }, Head = { -50 }, Tail1 = { 64 }, Tail2 = { 28 }, Tail3 = { 8 }, Tail4 = { 2 }, FlukeL1 = { 4 }, FlukeL2 = { 6 }, LidL = { -40 }, FinL1 = { 0, 66, -34 }, FinL2 = { 0, 26, -20 }, FinL3 = { 0, 16, -12 },
 	}),
 	-- Никого: разводит ластами, смотрит то на хвост, то вслед.
 	puzzled = clone(SIT, { Head = { -74, 0, -14 }, Jaw = { -14 }, LidL = { 12 }, BrowL = { 0, 0, -14, 0, 0, 0.4 }, FinL1 = { 0, 6, 46 }, FinL2 = { 0, 6, 30 }, FinL3 = { 0, 4, 20 }, Tail4 = { 26 }, FlukeL1 = { -14 } }),
@@ -109,7 +109,7 @@ local look: Giants.Look = {
 	poses = poses,
 	main = {
 		{ at = START, pose = "swim" }, { at = -3.2, pose = "swim" }, { at = -2.6, pose = "climb" }, { at = -2.1, pose = "spin" }, { at = -1.9, pose = "spin" }, { at = -1.5, pose = "sit", ease = "rise" }, { at = -1.25, pose = "notice", ease = "back" }, { at = -1.08, pose = "notice" },
-		{ at = -0.46, pose = "wind" }, { at = -0.3, pose = "peak", ease = "rise" }, { at = -0.13, pose = "peak" }, { at = -0.055, pose = "lash", ease = "fall" }, { at = 0, pose = "slap" }, { at = 0.16, pose = "press" }, { at = 0.34, pose = "press" }, { at = 0.62, pose = "sit" },
+		{ at = -0.46, pose = "wind" }, { at = -0.3, pose = "peak", ease = "rise" }, { at = -0.13, pose = "peak" }, { at = -0.055, pose = "lash", ease = "fall" }, { at = 0, pose = "slap" }, { at = 0.16, pose = "press" }, { at = 0.34, pose = "press" }, { at = 0.55, pose = "press" }, { at = 0.8, pose = "sit" },
 	},
 	miss = after({ { at = 0.3, pose = "puzzled", ease = "back" }, { at = 1.2, pose = "puzzled" } }),
 	hit = after({ { at = 0.25, pose = "laugh", ease = "back" }, { at = 1.3, pose = "laugh" } }),
@@ -140,7 +140,7 @@ local look: Giants.Look = {
 		local at = along(g, t, d.v) - g.spot.d - g.look.d
 		local out = smooth(t, -3.35, -2.0)
 		local x = 9 + (g.look.x - 9) * out
-		x -= 13 * smooth(t, -0.2, 0) * (1 - smooth(t, 0.35, 0.9))
+		x -= 13 * smooth(t, -0.2, 0) * (1 - smooth(t, 0.14, 0.42))
 		at += 70 * smooth(t, -3.3, -2.5) * (1 - smooth(t, -1.9, -1.1))
 		local y = 64 + 7 * math.sin(math.pi * math.clamp((t + 3.2) / 1.9, 0, 1)) ^ 2 + (HIGH - 64) * smooth(t, -2.25, -1.4)
 		local turn = -230 * smooth(t, -2.95, -1.55) + 360 -- пируэт длинной стороной

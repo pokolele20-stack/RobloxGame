@@ -317,6 +317,9 @@ local look: Giants.Look = {
 		for i, b in d.bumps do
 			local at = g.spot.d + 6 + (i - 0.5) / BUMPS * v * 1.5
 			local want = if g.track == "pass" then 0 else math.clamp(rise * 1.6 - i * 0.6 / BUMPS, 0, 1) * (1 - gone)
+			if s.x < -15 and at - s.d > -14 and at - s.d < 14 + v * 0.1 then
+				want = math.min(want, 0.22) -- сани на нём: проминается и выпрыгивает следом
+			end
 			b.v += ((want - b.p) * 420 - b.v * 15) * dt
 			b.p += b.v * dt
 			b.lean += (wind * 0.16 * (1 + 0.5 * math.sin(clock * 19 + i)) - b.lean) * math.min(1, dt * 14)
