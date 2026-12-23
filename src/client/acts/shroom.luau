@@ -88,7 +88,7 @@ E.shroom_armadillo = { time = 3.2, hero = { turn = 0.12, high = 0.3, look = 0.4,
 end }
 
 -- Охотится на собственный фонарь: в полутьме светляк летит на огонёк, пасть раскрывается всё шире. Щёлк, проглотил, икнул светом.
-E.toxic_angler = { time = 3.5, hero = { turn = 0.2, high = 0.3, look = 0.42, see = 1.36, side = -0.03 }, shots = {
+E.toxic_angler = { time = 3.5, hero = { turn = 0.2, high = 0.3, look = 0.5, see = 1.4, side = -0.03 }, shots = {
 	{ t = 0, turn = 0.05, high = 0.3, look = 0.45, see = 1.05, on = 0.8 },
 	{ t = 0.7, turn = -0.1, high = 0.36, look = 0.5, see = 1.25, on = 0.8 },
 	{ t = 1.6, turn = -0.5, high = 0.22, look = 0.46, see = 1.05, on = 0.8 }, -- камера обходит к самой пасти
@@ -423,12 +423,12 @@ E.moon_moth = { time = 3.2, bowl = true, hero = { turn = 0.16, high = 0.4, look 
 end }
 
 -- Креветка плавает задом наперёд: щелчок хвостом, и её уносит спиной вперёд. Остановилась, вытаращила глаза на стебельках и щупает экран хоботами.
-E.star_anomalocaris = { time = 3.6, hero = { turn = 0.2, high = 0.5, look = 0.56, see = 1.62 }, shots = {
-	{ t = 0, turn = 0.1, high = 0.4, look = 0.5, see = 1.3, on = 0.7 },
-	{ t = 0.6, turn = 0, high = 0.5, look = 0.5, see = 1.7, on = 0.7 },
+E.star_anomalocaris = { time = 3.6, hero = { turn = 0.2, high = 0.5, look = 0.62, see = 1.62 }, shots = {
+	{ t = 0, turn = 0.1, high = 0.4, look = 0.6, see = 1.7, on = 0.9 },
+	{ t = 0.6, turn = 0, high = 0.5, look = 0.55, see = 1.7, on = 0.8 },
 	{ t = 1.4, turn = -0.1, high = 0.6, look = 0.5, see = 1.55, on = 0.8 },
 	{ t = 2.05, turn = 0, high = 0.72, look = 0.62, see = 1.5, on = 0.6 },
-	{ t = 2.55, turn = 0.04, high = 0.74, look = 0.66, see = 1.28, on = 0.6 },
+	{ t = 2.55, turn = 0.04, high = 0.74, look = 0.68, see = 1.42, on = 0.6 },
 	{ t = 3.0, turn = 0.14, high = 0.6, look = 0.58, see = 1.6 },
 }, play = function(e: any): Move
 	local h, own = e.tall, puppet(e)
@@ -483,7 +483,7 @@ E.star_anomalocaris = { time = 3.6, hero = { turn = 0.2, high = 0.5, look = 0.56
 			own.bend["Arm" .. tail .. "3"] = A(straight, 0, 0)
 			-- Глаза на стебельках смотрят каждый в свою сторону, потом оба в экран.
 			local own_ = hump(t, 1.2, 1.4, 2, 2.2) + 0.6 * hump(t, 2.95, 3.1, 3.4, 3.7)
-			own.bend["Eye" .. tail] = A(0.5 * own_ * sin(t * 9 + side), side * 0.5 * own_ * sin(t * 6 + side * 1.4), side * -0.3 * feel)
+			own.bend["Eye" .. tail] = A(0.5 * own_ * sin(t * 9 + side), side * (0.5 * own_ * sin(t * 6 + side * 1.4) + 0.95 * feel), 0)
 		end
 		local lie = -0.62 * glide - 0.04 * feel - 0.12
 		own.spin = CF(0, h * 0.45, 0) * A(lie, 0, 0.35 * glide * sin(t * 8)) * CF(0, -h * 0.45, 0)
