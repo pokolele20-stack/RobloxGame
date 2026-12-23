@@ -9,5 +9,5 @@ s.stats.cruise = 130
 World.zone(w.zone) s.zone = w.zone
 local n = 0
 roll(1.2)
-while n < 150 do frame(1 / FPS) snap() n += 1 s.lead = 140 if #s.got > 0 and n > 100 then break end end
+while n < 150 do frame(1 / FPS) local u = n / 150 look(48 - 12 * u, 17 - 5 * u, 6 + 2 * u, 0, -1, 7, 56) snap() n += 1 s.lead = 140 if #s.got > 0 and n > 100 then break end end
 return tapeOut()

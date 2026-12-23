@@ -74,7 +74,7 @@ local function dumpParts(rootInst, list, center)
 			local c = { p.CFrame:GetComponents() }
 			for i = 1, 3 do c[i] = r3(c[i]) end
 			for i = 4, 12 do c[i] = math.floor(c[i] * 1000 + 0.5) / 1000 end
-			local kind = p:IsA("MeshPart") and ("m:" .. p.Parent.Name .. "/" .. p.Name) or p:IsA("WedgePart") and "w" or (p:IsA("Part") and p.Shape == Enum.PartType.Cylinder) and "c" or "b"
+			local kind = p:IsA("MeshPart") and ("m:" .. p.Parent.Name .. "/" .. p.Name) or p:IsA("WedgePart") and "w" or (p:IsA("Part") and p.Shape == Enum.PartType.Cylinder) and "c" or (p:FindFirstChildOfClass("SpecialMesh") or p:IsA("Part") and p.Shape == Enum.PartType.Ball) and "o" or "b"
 			table.insert(list, { kind, c, { r3(p.Size.X), r3(p.Size.Y), r3(p.Size.Z) }, p.Color:ToHex(), math.max(p.Transparency, p.LocalTransparencyModifier), p.Material == Enum.Material.Neon and 1 or 0 })
 		end
 	end

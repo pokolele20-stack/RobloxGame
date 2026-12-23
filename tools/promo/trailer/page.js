@@ -2,7 +2,7 @@
 import * as T from 'three';
 const W = 1920, H = 1080, FPS = 30;
 let rand = (() => { let a = 7; return () => (a = (a * 16807) % 2147483647) / 2147483647; })();
-const S = new T.Scene(), objs = {}, defs = {};
+const S = new T.Scene(), objs = {}, defs = {}, kinds = {}; window.film = { S, objs, defs, kinds };
 const hemi = new T.HemisphereLight(0xdfe8ff, 0xffffff, 1.5), sun = new T.DirectionalLight(0xfff4e0, 2.5);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .6;
 { const q = sun.shadow.camera; q.left = q.bottom = -130; q.right = q.top = 130; q.far = 500; }
@@ -12,6 +12,7 @@ const ball = new T.IcosahedronGeometry(.5, 3);
 function make(d) {
   const [id, k, c, z, h, tr, neon, gl] = d, old = objs[id];
   if (old) S.remove(old);
+  kinds[id] = k;
   if (k[0] == 's') { defs[id] = { model: k.slice(2), scale: z, look: h, glow: gl }; objs[id] = new T.Group(); S.add(objs[id]); return; }
   const o = window.piece(k == 'o' ? 'b' : k, c, z, h, tr, neon);
   if (k == 'o') o.geometry = ball;
@@ -46,12 +47,13 @@ function particles(f, dt) {
 let sky = '';
 window.filmStep = async (lines, w, h, still) => { // проигрывает строки, рисует последнюю
   let f; const dt = 1 / FPS;
-  for (const line of lines) { f = JSON.parse(line); if (f.cut) { for (const p of parts.splice(0)) S.remove(p.o); continue; }
+  for (const line of lines) { f = JSON.parse(line); if (f.cut) { for (const p of parts.splice(0)) S.remove(p.o); window.filmCut = f.cut; continue; }
     for (const d of f.ad) if (d[1][0] == 's') await window.need({ k: d[1] });
     f.ad.forEach(make); f.rm.forEach(i => { if (objs[i]) S.remove(objs[i]); delete objs[i]; delete defs[i]; }); f.last = f.mv; for (const [i, c] of f.mv) if (!defs[i]) move(i, c); else window.pend[i] = c;
     particles(f, dt); }
   if (!f || f.cut) return null;
   for (const i in window.pend) move(i, window.pend[i]); window.pend = {};
+  if (still) return Object.assign(window.measure(f), { part: window.filmCut });
   const dark = f.k > 18.5 || f.k < 5, cam = window.lens([f.c, f.v], w / h);
   if (sky != f.s + f.f) { sky = f.s + f.f; const c = document.createElement('canvas'); c.width = 4; c.height = 256; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#' + f.s); g.addColorStop(.62, '#' + f.f); x.fillStyle = g; x.fillRect(0, 0, 4, 256); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; S.background = t; S.fog = new T.Fog('#' + f.f, 240, 1150); }
   hemi.groundColor.set('#' + f.f); hemi.intensity = dark ? 1.7 : 1.5; sun.intensity = dark ? 1.2 : 2.5;

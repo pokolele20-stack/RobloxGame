@@ -7,10 +7,10 @@ canvas{position:absolute;left:0;top:0}.g{position:absolute}.t{position:absolute;
 </style><div id=s></div><script type=importmap>{"imports":{"three":"/three/build/three.module.js"}}</script><script type=module>
 import * as T from 'three';
 const geo=await (await fetch('/geo.json')).json(), cache={}, col=h=>new T.Color('#'+h);
-const box=new T.BoxGeometry(1,1,1), cyl=new T.CylinderGeometry(.5,.5,1,20).rotateZ(Math.PI/2);
+const box=new T.BoxGeometry(1,1,1), cyl=new T.CylinderGeometry(.5,.5,1,20).rotateZ(Math.PI/2), ball=new T.IcosahedronGeometry(.5,3);
 const wedge=new T.BufferGeometry();{const a=[-.5,-.5,-.5],b=[.5,-.5,-.5],c=[.5,-.5,.5],d=[-.5,-.5,.5],e=[-.5,.5,.5],f=[.5,.5,.5];
  wedge.setAttribute('position',new T.Float32BufferAttribute([a,b,c,a,c,d,d,c,f,d,f,e,a,e,f,a,f,b,a,d,e,b,f,c].flat(),3));wedge.computeVertexNormals();}
-function G(k){if(k=='b')return box;if(k=='c')return cyl;if(k=='w')return wedge;if(!cache[k]){const g=new T.BufferGeometry(),p=geo[k.slice(2)];if(!p)return box;g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.computeVertexNormals();cache[k]=g}return cache[k]}
+function G(k){if(k=='b')return box;if(k=='c')return cyl;if(k=='w')return wedge;if(k=='o')return ball;if(!cache[k]){const g=new T.BufferGeometry(),p=geo[k.slice(2)];if(!p)return box;g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.computeVertexNormals();cache[k]=g}return cache[k]}
 const hsv=(h,s,v)=>{const f=n=>{const k=(n+h*6)%6;return v-v*s*Math.max(0,Math.min(k,4-k,1))};return[f(5),f(3),f(1)]};
 const ramp=(x,v)=>{const c=[0,2,4].map(i=>parseInt(x.slice(i,i+2),16)/255);if(v<.6){const k=(.6-v)/.6,M=Math.max(...c),m=Math.min(...c),d=M-m;let h=d?(M==c[0]?(c[1]-c[2])/d:M==c[1]?2+(c[2]-c[0])/d:4+(c[0]-c[1])/d)/6:0;h=(h+1)%1;const s=M?d/M:0,to=((.75-h+.5)%1+1)%1-.5;return hsv(((h+Math.max(-.085,Math.min(.085,to*.5))*k)%1+1)%1,Math.min(1,s*(1+.3*k)+.05*k),M*(1-.6*k))}const k=(v-.6)/.4,w=[1,.98,.93];return c.map((a,i)=>a*(1-k)+(a+(w[i]-a)*.42)*k)};
 const skins={},pal=await (await fetch('/palettes.json')).json(),kits=await (await fetch('/kits.json')).json(),kitCache={};

@@ -8,7 +8,7 @@ local Make = require(script.Parent.Make)
 local Env = require(script.Parent.Env)
 local Rig = require(script.Parent.Rig)
 
-local World = {}
+local World = { indoors = false } -- indoors: сцена вылупления, ровный дневной свет без дымки
 local atmosphere: any, color: any, bloom: any, blur: any
 local cur = { clock = 13, sky = Color3.fromHex("8FD3FF"), fog = Color3.fromHex("CFEBFF"), haze = 0.6, density = 0.26 }
 local want = table.clone(cur)
@@ -112,6 +112,10 @@ function World.update(dt: number)
 	Lighting.OutdoorAmbient = Color3.fromHex("A3A8B8"):Lerp(cur.fog, 0.3)
 	-- Замер по снимку игры: при 2,6 освещённая сторона выходила в 3,3 раза ярче своего цвета, и белое сливалось. Днём нужно около 1,3.
 	Lighting.Brightness = 1.05 + dark * 1.1
+	if World.indoors then
+		Lighting.ClockTime, Lighting.Brightness, atmosphere.Density = 13, 1.05, 0
+		Lighting.Ambient, Lighting.OutdoorAmbient = Color3.fromHex("9498A6"), Color3.fromHex("A3A8B8")
+	end
 end
 
 return World

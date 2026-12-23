@@ -1,109 +1,540 @@
 --!strict
--- Открытие яйца: яйцо трясётся всё сильнее, вспышка, появляется питомец с именем и редкостью.
+-- Вылупление: отдельная сцена высоко над миром. Яйцо трескается от нажатий, потом зверь появляется по-своему (Entrances) и встаёт мордой к игроку.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local PetData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("PetData"))
+local UserInputService = game:GetService("UserInputService")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local PetData = require(Shared:WaitForChild("PetData"))
+local Eggs = require(Shared:WaitForChild("Eggs"))
+local Zones = require(Shared:WaitForChild("Zones"))
 local Env = require(script.Parent.Env)
 local Ui = require(script.Parent.Ui)
 local L = require(script.Parent.L10n)
 local Hud = require(script.Parent.Hud)
 local Sound = require(script.Parent.Sound)
-local PetIcon = require(script.Parent.PetIcon)
+local World = require(script.Parent.World)
 local Animator = require(script.Parent.Animator)
+local Rig = require(script.Parent.Rig)
+local Party = require(script.Parent.Party)
+local Make = require(script.Parent.Make)
+local Fx = require(script.Parent.Fx)
+local Entrances = require(script.Parent.Entrances)
 
 local Hatch = {}
-local layer: Frame? = nil
-local busy = false
-local queue: { any } = {}
-local V2 = Vector2.new
+local STAGE = CFrame.new(0, 2000, 4000) * CFrame.Angles(0, math.pi, 0) -- -Z сцены смотрит на солнце: там стоит камера
+local REACH = { 7.5, 9.5, 12.5, 16, 21 } -- рост зверя на сцене по редкости
+local THEME: { [string]: number } = { storm_wolf = 2, phoenix = 6, yeti_king = 1, celestial_qilin = 5, void_tarasque = 8 } -- мир зверей не из обычных яиц
+local HERO = { 0.42, 0.34, 0.86, 0.5 } -- поворот камеры, её высота и взгляд в ростах зверя, расстояние
+local HIDE = CFrame.new(0, -500, 0)
+local V2, V3, rnd = Vector2.new, Vector3.new, math.random
+local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new()
 
-local function play(r: any)
-	local parent = layer or Ui.screen("Hatch", 8)
-	layer = parent
-	local pet = PetData.pets[r.s]
-	local rarity = PetData.RARITY[pet.rarity]
-	local mutation = PetData.MUTATION[r.m]
-	local back = Ui.new("TextButton", { BackgroundColor3 = Ui.INK, BackgroundTransparency = 0.15, Size = UDim2.fromScale(1, 1), Text = "", AutoButtonColor = false, BorderSizePixel = 0 }, parent)
-	if r.egg and not Env.test then
-		-- Скорлупа трескается от нажатий. Свет из трещин с каждым ударом поднимается по цветам редкости.
-		local light = Ui.pic(back, "burst", UDim2.fromScale(0.5, 0.48), UDim2.fromOffset(500, 500), nil, V2(0.5, 0.5))
-		light.ImageTransparency = 1
-		local view = PetIcon.thing(back, r.egg, UDim2.fromScale(0.5, 0.48), UDim2.fromOffset(380, 380))
-		local hint = Ui.text(back, L.t("crack"), UDim2.fromScale(0.5, 0.86), UDim2.fromOffset(800, 60), 38, { anchor = V2(0.5, 0.5), over = true })
-		local hits, need, idle, kick, t = 0, math.max(2, pet.rarity), 0, 0, 0
-		local function hit()
-			hits += 1
-			idle, kick = 0, 1
-			local step = PetData.RARITY[math.min(hits, pet.rarity)]
-			light.ImageColor3 = Color3.fromHex(step.color)
-			light.ImageTransparency = 0.7 - 0.6 * hits / need
-			light.Size = UDim2.fromOffset(460 + 420 * hits / need, 460 + 420 * hits / need)
-			Sound.play("crack", 0.85 + hits * 0.12)
-			Hud.flash(step.color)
-		end
-		local tap = back.Activated:Connect(hit)
-		while hits < need or kick > 0.55 do
-			local dt = task.wait()
-			t += dt
-			idle += dt
-			kick *= math.exp(-dt * 5)
-			-- Не нажимают: яйцо трескается само.
-			if idle > (if hits == 0 then 1.8 else 0.9) then
-				hit()
-			end
-			local grow = 380 + 70 * hits / need + 90 * kick
-			view.Rotation = math.sin(t * 34) * 22 * kick + math.sin(t * 5) * 3
-			view.Size = UDim2.fromOffset(grow, grow)
-			light.Rotation = t * 40
-		end
-		tap:Disconnect()
-		light:Destroy()
-		view:Destroy()
-		hint:Destroy()
-	end
-	Hud.flash(if pet.rarity >= 4 then rarity.color else "FFFFFF")
-	Sound.play(if pet.rarity >= 4 then "win" else "hatch")
-	local tint = Color3.fromHex(rarity.color)
-	local rays = Ui.pic(back, "burst", UDim2.fromScale(0.5, 0.43), UDim2.fromOffset(600, 600), tint, V2(0.5, 0.5))
-	local view, rig = PetIcon.pet(back, r.s, r.m, UDim2.fromScale(0.5, 0.45), UDim2.fromOffset(460, 460))
-	local name = (if r.m ~= "normal" then L.name(mutation) .. " " else "") .. L.name(pet)
-	Ui.text(back, name, UDim2.fromScale(0.5, 0.79), UDim2.fromOffset(1000, 66), 58, { anchor = V2(0.5, 0.5), over = true })
-	Ui.tag(back, L.name(rarity), UDim2.fromScale(0.5, 0.865), 26, Ui.RANK[pet.rarity], V2(0.5, 0.5))
-	Ui.text(back, L.t("pulls", L.num(PetData.power(r.s, r.m, r.x))), UDim2.fromScale(0.5, 0.925), UDim2.fromOffset(600, 34), 25, { anchor = V2(0.5, 0.5), over = true })
-	if r.wild then
-		Ui.text(back, L.t("caught_wild"), UDim2.fromScale(0.5, 0.1), UDim2.fromOffset(800, 60), 36, { anchor = V2(0.5, 0.5), over = true })
-	end
-	if r.new then
-		Ui.tag(back, L.t("new"), UDim2.new(0.5, 210, 0.2, 0), 28, Ui.C.red, V2(0.5, 0.5)).Rotation = 5
-	end
-	if Env.test then
-		return
-	end
-	local scale = Ui.scale(view, 0.2)
-	Ui.tween(scale, 0.45, { Scale = 1 })
-	rig.direct = true
-	local done, t = false, 0
-	back.Activated:Connect(function()
-		done = t > 0.35
-	end)
-	while not done and t < 6 do
-		local dt = task.wait()
-		t += dt
-		rays.Rotation = t * 30
-		Animator.step(rig, dt, CFrame.Angles(0, math.sin(t * 1.2) * 0.35, 0), if t < 1.6 then "joy" else "idle", 0)
-	end
-	back:Destroy()
+local function soft(u: number): number
+	u = math.clamp(u, 0, 1)
+	return u * u * (3 - 2 * u)
 end
 
--- Открытия идут по очереди.
+---------------------------------------------------------------------------
+-- Сцена: детали в координатах помоста, реплики по времени, полёт осколков
+---------------------------------------------------------------------------
+local Show = {}
+Show.__index = Show
+
+function Show.box(e: any, size: Vector3, at: CFrame, color: Color3, neon: boolean?): Part
+	local p = Make.part(size, STAGE * at, color, e.props, if neon then Enum.Material.Neon else nil)
+	p.CastShadow = not neon
+	return p
+end
+
+-- Лежачий круг радиуса r.
+function Show.disc(e: any, r: number, h: number, at: CFrame, color: Color3, neon: boolean?): Part
+	local p = Make.part(V3(h, r * 2, r * 2), HIDE, color, e.props, if neon then Enum.Material.Neon else nil, Enum.PartType.Cylinder)
+	p.CastShadow = not neon
+	e.turn[p] = CFrame.Angles(0, 0, math.pi / 2)
+	e:put(p, at)
+	return p
+end
+
+function Show.ball(e: any, size: Vector3, at: CFrame, color: Color3, neon: boolean?): Part
+	local p = e:box(size, at, color, neon)
+	Instance.new("SpecialMesh", p).MeshType = Enum.MeshType.Sphere
+	return p
+end
+
+function Show.prop(e: any, id: string, height: number, at: CFrame): Model
+	return Rig.static(id, height, STAGE * at, nil, e.props)
+end
+
+function Show.put(e: any, p: any, at: CFrame)
+	if p:IsA("Model") then
+		p:PivotTo(STAGE * at)
+	else
+		p.CFrame = STAGE * at * (e.turn[p] or CFrame.identity)
+	end
+end
+
+-- fn(t, dt) каждый кадр; при пропуске сцены вызывается один раз с её последним временем.
+function Show.live(e: any, fn: (number, number) -> ())
+	table.insert(e.lives, fn)
+end
+
+-- Один раз в момент at: удар, звук, вспышка. При пропуске не играет.
+function Show.cue(e: any, at: number, fn: () -> ())
+	table.insert(e.cues, { at = at, fn = fn })
+end
+
+function Show.gone(e: any, p: Instance, at: number)
+	e:live(function(t: number)
+		if t >= at and p.Parent then
+			p:Destroy()
+		end
+	end)
+end
+
+function Show.toss(e: any, p: BasePart, v: Vector3)
+	p.CastShadow = false
+	table.insert(e.fly, { p = p, v = v, spin = V3(rnd() * 14 - 7, rnd() * 14 - 7, 0), die = e.clock + 1.3 + rnd() * 0.5 })
+end
+
+-- Осколки во все стороны из точки.
+function Show.burst(e: any, at: Vector3, n: number, color: Color3, speed: number, size: number?)
+	local s = size or 1
+	for _ = 1, n do
+		local k = s * (0.6 + rnd() * 0.9)
+		local dir = V3(rnd() * 2 - 1, 0.3 + rnd() * 1.1, rnd() * 2 - 1).Unit
+		e:toss(e:box(V3(k, k * (0.5 + rnd() * 0.6), k), CFrame.new(at + dir * s) * CFrame.Angles(rnd() * 6, rnd() * 6, 0), color:Lerp(WHITE, rnd() * 0.35)), dir * speed * (0.6 + rnd() * 0.7))
+	end
+	Fx.burst(STAGE * CFrame.new(at), n, { color = color, color2 = WHITE, size = s * 1.6, life = 0.7, speed = speed })
+end
+
+-- Кольцо по полу от удара.
+function Show.wave(e: any, at: number, color: Color3, r: number, from: Vector3?)
+	local p = e:disc(0.1, 0.16, CFrame.new((from or Vector3.zero) + V3(0, 0.12, 0)), color, true)
+	e:live(function(t: number)
+		local u = math.clamp((t - at) / 0.5, 0, 1)
+		p.Size = V3(0.16, r * 2 * u, r * 2 * u)
+		p.Transparency = if u <= 0 or u >= 1 then 1 else 0.35 + 0.65 * u
+	end)
+end
+
+function Show.boom(_e: any, power: number, sound: string?, pitch: number?)
+	Fx.shake(power)
+	if sound then
+		Sound.play(sound, pitch)
+	end
+end
+
+function Show.glow(e: any, at: Vector3, color: Color3, range: number, power: number): PointLight
+	local light = Instance.new("PointLight")
+	light.Color, light.Range, light.Brightness, light.Shadows = color, range, power, false
+	light.Parent = Make.anchor(STAGE * CFrame.new(at), e.props)
+	return light
+end
+
+function Show.flash(_e: any, color: Color3)
+	Hud.flash(color:ToHex())
+end
+
+-- Идёт или прыгает по точкам { время, место, высота прыжка }. Морда по ходу, в конце к камере.
+function Show.walk(e: any, t: number, dt: number, path: { any }): (CFrame, string, number)
+	local from = path[1]
+	local pos, mood, speed, yaw = from[2], "idle", 0, 0
+	for i = 2, #path do
+		local to = path[i]
+		pos = to[2]
+		if t < to[1] then
+			local u = math.clamp((t - from[1]) / (to[1] - from[1]), 0, 1)
+			local move, high = to[2] - from[2], to[3] or 0
+			pos = from[2] + move * u + V3(0, high * 4 * u * (1 - u), 0)
+			speed = move.Magnitude / (to[1] - from[1])
+			mood = if high > 0 then "air" elseif speed > 1 then "run" else "idle"
+			yaw = if math.abs(move.X) + math.abs(move.Z) > 0.5 then math.atan2(-move.X, -move.Z) else e.yaw or 0
+			break
+		end
+		from = to
+	end
+	local now = e.yaw or yaw
+	e.yaw = now + ((yaw - now + math.pi) % (math.pi * 2) - math.pi) * (1 - math.exp(-dt * 13))
+	return CFrame.new(pos) * CFrame.Angles(0, e.yaw, 0), mood, speed
+end
+
+---------------------------------------------------------------------------
+-- Помост
+---------------------------------------------------------------------------
+local function build(r: any): any
+	local pet = PetData.pets[r.s]
+	local egg = if r.egg then Eggs.eggs[r.egg] else nil
+	local index = if egg then math.max(1, egg.zone) else THEME[r.s] or pet.zone
+	local zone = Zones.list[index]
+	local rig = Party.petRig(r.s, r.m, REACH[pet.rarity])
+	local full = rig.full or rig.size
+	local act = Entrances[r.s]
+	local e: any = setmetatable({
+		r = r, pet = pet, egg = egg, zone = zone, rig = rig, act = act, time = act.time, tint = Color3.fromHex(PetData.RARITY[pet.rarity].color),
+		tall = full.Y, wide = full.X, long = full.Z, size = rig.height, clock = 0, t = 0, phase = "egg", hits = 0, idle = 0, kick = 0,
+		lives = {}, cues = {}, fly = {}, turn = {}, eye = Vector3.zero, spot = Vector3.zero, done = false,
+	}, Show)
+	e.folder = Instance.new("Folder")
+	e.folder.Name = "Hatch"
+	e.props = e.folder
+	local dark = zone.edge:Lerp(zone.sky, 0.4):Lerp(BLACK, 0.74)
+	e.dark = dark
+	local R = math.clamp(math.max(full.X * 0.6, full.Z * 0.62), 11, 24)
+	e.R = R
+	-- Тёмная студия: стены и пол одного цвета, свет на неё не действует.
+	for i = 0, 19 do
+		e:box(V3(56, 260, 2), CFrame.Angles(0, i / 20 * math.pi * 2, 0) * CFrame.new(0, 90, 165), dark, true)
+	end
+	e:disc(170, 1, CFrame.new(0, -3.5, 0), dark:Lerp(zone.edge, 0.07), true)
+	e:disc(R + 6, 1.2, CFrame.new(0, -2.5, 0), zone.side)
+	e:disc(R + 2.4, 2.4, CFrame.new(0, -1.5, 0), zone.edge)
+	e:disc(R, 3, CFrame.new(0, -1.5, 0), zone.ground)
+	-- Мир зверя по бокам, середина за спиной свободна.
+	for i, side in { -1, 1, -1, 1, -1, 1 } do
+		local a = side * (0.62 + math.floor((i - 1) / 2) * 0.5)
+		local d = R + 15 + (i % 3) * 6
+		local id = zone.id .. "_" .. ({ "a", "b", "c", "a", "b", "c" })[i]
+		e:prop(id, Rig.tall(id) * math.clamp(R / 17, 0.7, 1.15), CFrame.new(math.sin(a) * d, -3, math.cos(a) * d) * CFrame.Angles(0, i * 1.7, 0))
+	end
+	-- Круг цвета редкости за спиной раскрывается вместе с именем.
+	e.halo = e:disc(0.1, 0.4, HIDE, e.tint:Lerp(dark, 0.45), true)
+	e.rays = {}
+	for i = 1, if pet.rarity >= 4 then 12 else 0 do
+		e.rays[i] = e:box(V3(0.1, 0.1, 0.3), HIDE, e.tint:Lerp(dark, 0.62), true)
+	end
+	-- Расстояние, с которого зверь целиком в верхних трёх четвертях экрана.
+	local view = Env.view()
+	e.far = math.max(full.Y / 0.6, full.X / (0.82 * view.X / view.Y)) / 0.728 + full.Z * 0.3
+	-- Летающие парят выше помоста и машут крыльями.
+	e.up = if rig.gait == "fly" then full.Y * 0.1 else 0
+	e.far *= (if rig.gait == "fly" then 1.16 else 1) * (act.far or 1)
+	e.folder.Parent = Rig.root
+	e.props = Instance.new("Folder")
+	e.props.Parent = e.folder
+	rig:place(STAGE * HIDE)
+	return e
+end
+
+---------------------------------------------------------------------------
+-- Яйцо
+---------------------------------------------------------------------------
+local EGG = 7 -- рост яйца на сцене
+local function lay(e: any)
+	e.shell = Rig.new(e.r.egg, EGG)
+	e.nest = e:prop("nest", 3, CFrame.new(0, 0, 0))
+	e.need = math.max(2, math.min(4, e.pet.rarity))
+	e.light = e:glow(V3(0, 4, 0), WHITE, 22, 0)
+	e.cracks = {}
+end
+
+-- Точка на скорлупе: a вокруг, y по высоте от 0 до 1.
+local function skin(e: any, a: number, y: number): Vector3
+	local k = EGG * 0.365 * math.sqrt(math.max(0.05, 1 - ((y - 0.37) / 0.5) ^ 2))
+	return V3(math.sin(a) * k, y * EGG, -math.cos(a) * k)
+end
+
+-- Удар по скорлупе: новая светящаяся трещина. Свет поднимается по цветам редкости.
+local function knock(e: any)
+	e.hits += 1
+	e.idle, e.kick = 0, 1
+	local color = Color3.fromHex(PetData.RARITY[math.min(e.hits, e.pet.rarity)].color)
+	e.light.Color, e.light.Brightness = color, 0.8 + e.hits * 0.7
+	local a, y = -1.1 + e.hits * 0.62 + rnd() * 0.3, 0.28 + rnd() * 0.15
+	local from = skin(e, a, y)
+	for i = 1, 7 do
+		a += (if i % 2 == 0 then -1 else 1) * (0.1 + rnd() * 0.2) + 0.05
+		y += 0.05 + rnd() * 0.03
+		local to = skin(e, a, y)
+		local mid, way = (from + to) / 2, to - from
+		local bar = e:box(V3(0.17, 0.5, way.Magnitude + 0.1), CFrame.identity, color, true)
+		table.insert(e.cracks, { p = bar, at = CFrame.lookAt(mid, to, mid * V3(1, 0, 1)) })
+		from = to
+	end
+	for _, c in e.cracks do
+		c.p.Color = color
+	end
+	e:burst(skin(e, rnd() * 2 - 1, 0.6), 5, Color3.fromHex(e.egg.shell), 16, 0.5)
+	Sound.play("crack", 0.85 + e.hits * 0.12)
+	Fx.shake(0.5 + e.hits * 0.3)
+end
+
+local function crumble(e: any)
+	-- Скорлупа разлетается пластинами.
+	local main, spot = Color3.fromHex(e.egg.shell), Color3.fromHex(e.egg.spot)
+	for i = 1, 36 do
+		local at = skin(e, i * 2.4, (i - 0.5) / 40)
+		local out = (at - V3(0, EGG * 0.45, 0)).Unit
+		local k = 0.8 + rnd() * 0.9
+		e:toss(e:box(V3(k, k, 0.3), CFrame.lookAt(at, at + out), if i % 3 == 0 then spot else main), out * (26 + rnd() * 16) + V3(0, 16, 0))
+	end
+	Fx.burst(STAGE * CFrame.new(0, 4, 0), 30, { color = main, color2 = e.tint, size = 2.4, life = 0.8, speed = 40 })
+	e.shell:destroy()
+	e.hint:Destroy()
+	for _, c in e.cracks do
+		c.p:Destroy()
+	end
+	e.shell, e.cracks = nil, {}
+	e.light.Brightness = 0
+	Sound.play("hatch")
+	Fx.shake(2)
+end
+
+---------------------------------------------------------------------------
+-- Имя и редкость
+---------------------------------------------------------------------------
+local function caption(e: any)
+	local r, pet = e.r, e.pet
+	local rarity = PetData.RARITY[pet.rarity]
+	local f = Ui.box(e.back, UDim2.fromScale(0.5, 0.885), UDim2.fromOffset(1100, 190), V2(0.5, 0.5))
+	local name = (if r.m ~= "normal" then L.name(PetData.MUTATION[r.m]) .. " " else "") .. L.name(pet)
+	Ui.text(f, name, UDim2.new(0.5, 0, 0, 0), UDim2.fromOffset(1000, 66), 58, { anchor = V2(0.5, 0), over = true })
+	Ui.tag(f, L.name(rarity), UDim2.new(0.5, 0, 0, 88), 26, Ui.RANK[pet.rarity], V2(0.5, 0.5))
+	Ui.text(f, L.t("pulls", L.num(PetData.power(r.s, r.m, r.x))), UDim2.new(0.5, 0, 0, 114), UDim2.fromOffset(600, 34), 25, { anchor = V2(0.5, 0), over = true })
+	if r.new then
+		Ui.tag(f, L.t("new"), UDim2.new(0.5, Ui.wide(name, 58) / 2 + 24, 0, 22), 24, Ui.C.red, V2(0, 0.5)).Rotation = 5
+	end
+	if r.wild then
+		Ui.tag(f, L.t("caught_wild"), UDim2.new(0.5, -Ui.wide(name, 58) / 2 - 24, 0, 40), 24, Ui.C.green, V2(1, 0.5)).Rotation = -4
+	end
+	local scale = Ui.scale(f, if Env.test then 1 else 0.5)
+	Ui.tween(scale, 0.35, { Scale = 1 })
+	Sound.play(if pet.rarity >= 4 then "win" else "hatch")
+end
+
+---------------------------------------------------------------------------
+-- Кадр
+---------------------------------------------------------------------------
+local function camera(e: any, dt: number)
+	local cam = Env.camera()
+	local yaw, high, far, look
+	local spot = Vector3.zero
+	if e.phase == "egg" or e.phase == "empty" then
+		local near = 21 - e.hits * 1.6 - e.kick * 1.2
+		yaw, high, far, look = 0.3 + 0.12 * math.sin(e.clock * 0.7), 5.4, near, 2.7
+		if e.phase == "empty" then
+			far, high = 15, 7.5
+			look = 1.4
+		end
+		e.tight = if e.phase == "empty" then e.tight or 0 else 0
+	else
+		local keys = e.act.cam
+		local last = { e.time, HERO[1], HERO[2], HERO[3], HERO[4] }
+		local a, b = keys[1], keys[1]
+		for i = 1, #keys + 1 do
+			local k = keys[i] or last
+			b = k
+			if e.t < k[1] then
+				break
+			end
+			a = k
+		end
+		local u = if b[6] or a == b then 0 else soft((e.t - a[1]) / (b[1] - a[1])) -- шестым в ключе true: склейка, а не проезд
+		local drift = math.max(0, e.t - e.time)
+		yaw = a[2] + (b[2] - a[2]) * u + 0.16 * math.sin(drift * 0.45)
+		high, far, look = (a[3] + (b[3] - a[3]) * u) * e.tall, (a[4] + (b[4] - a[4]) * u) * e.far, (a[5] + (b[5] - a[5]) * u) * e.tall - e.far * 0.055 + e.up
+		-- Взгляд тянется за зверем.
+		local p = e.here or Vector3.zero
+		spot = V3(p.X, math.max(0, p.Y), p.Z) * 0.45
+		if a ~= e.lastKey and a[6] then
+			e.spot = spot
+		end
+		e.lastKey = a
+	end
+	e.spot = e.spot:Lerp(spot, 1 - math.exp(-dt * 7))
+	local pos = V3(math.sin(yaw) * far, high, -math.cos(yaw) * far) + e.spot * 0.5
+	local to = V3(0, look, 0) + e.spot
+	cam.CameraType = Enum.CameraType.Scriptable
+	cam.FieldOfView = 40
+	cam.CFrame = CFrame.lookAt(STAGE * pos, STAGE * to) * Fx.shakeOffset(dt)
+	-- Круг и лучи всегда ровно за зверем.
+	local open = if e.phase == "act" and not e.act.own then soft((e.t - e.time + 0.15) / 0.4) else 0
+	if open > 0 then
+		local back = CFrame.lookAt(to + (to - pos).Unit * (e.R + 26), pos) * CFrame.new(0, e.far * 0.05, 0)
+		local r = e.tall * 0.62 * open * (1 + (e.R + 26) / e.far)
+		e.halo.Size = V3(0.4, r * 2, r * 2)
+		e.halo.CFrame = STAGE * back * CFrame.Angles(0, math.pi / 2, 0)
+		for i, ray in e.rays do
+			ray.Size = V3(r * 0.2, r * 0.7, 0.3)
+			ray.CFrame = STAGE * back * CFrame.Angles(0, 0, i / 12 * math.pi * 2 + e.clock * 0.12) * CFrame.new(0, r * 1.5, 1)
+		end
+	end
+end
+
+local function start(e: any)
+	e.phase, e.t = "act", 0
+	if e.nest then
+		e.nest:Destroy()
+	end
+	e.play = e.act.play(e)
+end
+
+function Show.step(e: any, dt: number)
+	e.clock += dt
+	e.kick *= math.exp(-dt * 5)
+	for i = #e.fly, 1, -1 do
+		local s = e.fly[i]
+		if e.clock > s.die then
+			s.p:Destroy()
+			table.remove(e.fly, i)
+		else
+			s.v -= V3(0, 75 * dt, 0)
+			s.p.CFrame = (s.p.CFrame + STAGE:VectorToWorldSpace(s.v) * dt) * CFrame.Angles(s.spin.X * dt, s.spin.Y * dt, 0)
+		end
+	end
+	if e.phase == "egg" then
+		e.idle += dt
+		-- Не нажимают: яйцо трескается само.
+		if e.idle > (if e.hits == 0 then 1.8 else 0.9) then
+			knock(e)
+		end
+		local t = e.clock
+		local at = CFrame.new(0, 1 + e.kick * 0.9, 0) * CFrame.Angles(math.sin(t * 27) * 0.12 * e.kick, 0, math.sin(t * 34) * 0.3 * e.kick + math.sin(t * 5) * 0.05)
+		e.shell:place(STAGE * at)
+		for _, c in e.cracks do
+			c.p.CFrame = STAGE * at * c.at
+		end
+		if e.hits >= e.need and e.idle > 0.28 then
+			crumble(e)
+			if e.pet.rarity == 5 then
+				-- Обманка: свет погас, гнездо пустое.
+				e.phase, e.t = "empty", 0
+			else
+				e:flash(if e.pet.rarity >= 4 then e.tint else WHITE)
+				start(e)
+			end
+		end
+	elseif e.phase == "empty" then
+		e.t += dt
+		if e.t > 1.5 then
+			e:flash(e.tint)
+			start(e)
+		end
+	else
+		e.t += dt
+		local t = e.t
+		for i = #e.cues, 1, -1 do
+			local c = e.cues[i]
+			if c.at <= t then
+				table.remove(e.cues, i)
+				c.fn()
+			end
+		end
+		for _, fn in e.lives do
+			fn(t, dt)
+		end
+		local at, mood, speed, still = e.play(t, dt)
+		if at then
+			e.here = at.Position
+			if t > e.time + (if mood == "roar" then 2 else 1.4) then
+				mood = "idle"
+			end
+			Animator.step(e.rig, if still then 0 else dt, STAGE * at, mood, speed or 0)
+		else
+			e.rig:place(STAGE * HIDE)
+		end
+		if t >= e.time and not e.named then
+			e.named = true
+			caption(e)
+		end
+		e.done = e.done or t > e.time + 7
+	end
+	camera(e, dt)
+end
+
+-- Нажатие: стучит по яйцу, потом пропускает появление, потом закрывает.
+function Show.tap(e: any)
+	if e.phase == "egg" then
+		if e.hits < e.need then
+			knock(e)
+		end
+	elseif e.phase == "empty" then
+		e.t = 9
+	elseif e.t < e.time then
+		if e.t > 0.4 then
+			table.clear(e.cues)
+			e.t = e.time
+		end
+	elseif e.t > e.time + 0.4 then
+		e.done = true
+	end
+end
+
+function Show.destroy(e: any)
+	e.folder:Destroy()
+	e.rig:destroy()
+	if e.shell then
+		e.shell:destroy()
+	end
+	e.back:Destroy()
+end
+
+local layer: Frame? = nil
+function Hatch.begin(r: any): any
+	local parent = layer or Ui.screen("Hatch", 8)
+	layer = parent
+	local e = build(r)
+	e.back = Ui.new("TextButton", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Text = "", AutoButtonColor = false }, parent)
+	e.back.Activated:Connect(function()
+		e:tap()
+	end)
+	if e.egg then
+		lay(e)
+		local hint = Ui.text(e.back, L.t("crack"), UDim2.fromScale(0.5, 0.88), UDim2.fromOffset(800, 60), 38, { anchor = V2(0.5, 0.5), over = true })
+		e.hint = hint
+	else
+		start(e)
+	end
+	return e
+end
+
+---------------------------------------------------------------------------
+-- Очередь
+---------------------------------------------------------------------------
+local busy = false
+local queue: { any } = {}
+local KEYS = { [Enum.KeyCode.Space] = true, [Enum.KeyCode.Return] = true, [Enum.KeyCode.ButtonA] = true }
+
 function Hatch.show(result: any)
 	table.insert(queue, result)
 	if busy then
 		return
 	end
 	busy = true
+	-- Остальной интерфейс прячется: он закрыл бы сцену, а сообщение сервера выдало бы зверя раньше времени.
 	local was = Hud.quiet(true)
+	local hidden = {}
+	for _, gui in Env.gui:GetChildren() do
+		if gui:IsA("ScreenGui") and gui.Enabled and gui.Name ~= "Hatch" and gui.Name ~= "Cover" then
+			gui.Enabled = false
+			table.insert(hidden, gui)
+		end
+	end
+	local cam = Env.camera()
+	local kind, fov, at = cam.CameraType, cam.FieldOfView, cam.CFrame
+	World.indoors = true
+	local e: any
+	local keys = UserInputService.InputBegan:Connect(function(input: InputObject)
+		if KEYS[input.KeyCode] and e then
+			e:tap()
+		end
+	end)
 	while #queue > 0 do
-		play(table.remove(queue, 1))
+		e = Hatch.begin(table.remove(queue, 1))
+		-- Ошибка в одной сцене не должна оставить игрока без камеры и кнопок.
+		local ok, err = pcall(function()
+			while not e.done do
+				e:step(math.min(task.wait(), 0.1))
+			end
+		end)
+		if not ok then
+			warn(err)
+		end
+		e:destroy()
+	end
+	keys:Disconnect()
+	World.indoors = false
+	cam.CameraType, cam.FieldOfView, cam.CFrame = kind, fov, at
+	for _, gui in hidden do
+		gui.Enabled = true
 	end
 	Hud.quiet(was)
 	busy = false
