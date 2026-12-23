@@ -68,6 +68,7 @@ local TEXT: { [string]: { string } } = {
 	duel_go = { "Go", "Вперёд" },
 	duel_even = { "Even", "Вровень" },
 	duel_time = { "Time is up", "Время вышло" },
+	duel_out = { "%s is caught", "Пойман: %s" },
 	duel_watch = { "Waiting for %s", "Ждём: %s" },
 	duel_won = { "You won", "Победа" },
 	duel_lost = { "You lost", "Проигрыш" },

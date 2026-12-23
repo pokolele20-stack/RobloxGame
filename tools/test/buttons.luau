@@ -2666,7 +2666,7 @@ local function duel()
 	check("гонка: сброс персонажа её не ломает", till(function() return fresh.HumanoidRootPart.Anchored end) and RunView.active)
 	C.speed = FAST
 	local out = till(function() return named("Leave") end, 25)
-	check("гонка: пойман, жду второго", out and shows(L.t("duel_watch", "Friend"), "Duel"), screenNow())
+	check("гонка: пойман, жду второго", out and till(function() return shows(L.t("duel_watch", "Friend"), "Duel") end), screenNow())
 	C.speed = 1
 	tap("гонка: сдаться", out, function() return not RunView.active and go() end, 3)
 	check("гонка: сосед победил", till(function() return heard("Duel.End") and heard("Duel.End").result == "won" end) and his.Wins == 1)

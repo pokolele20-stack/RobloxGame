@@ -337,6 +337,10 @@ local function react(s: Side, state: Sim.State, events: { Sim.Event })
 				eye, aim = nil, nil
 				Sound.ride(nil)
 				Sound.bend(0.55)
+			elseif me.gone < 0 then
+				-- Он уже далеко сзади, в кадре поимки не видно: говорю словами и дальним рёвом.
+				Hud.pop(L.t("duel_out", info.name), true)
+				Sound.play("roar", 0.9, 0.3)
 			end
 		elseif e.kind == "finish" then
 			s.gone = 0
