@@ -24,7 +24,8 @@ function M.Init()
 				return Net.fail("NotReady")
 			end
 			local window = P.window()
-			if data.Trade.Window ~= window then
+			-- Меньший номер бывает на сервере, где трассу не меняли: это те же пять минут, запас уже начат.
+			if data.Trade.Window < window then
 				data.Trade = { Window = window, Sold = { 0, 0, 0, 0, 0 } }
 			end
 			local good = Goods.goods(window)[slot]

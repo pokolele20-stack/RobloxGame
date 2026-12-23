@@ -32,7 +32,10 @@ local frame: any = nil
 local body: any = nil
 local selected: string? = nil
 local board = "Best"
-local giftDone: { [number]: boolean } = {}
+local giftDone: { [number]: boolean } = {} -- взятые только что: ответ сервера ещё в пути
+local function giftGot(i: number): boolean
+	return giftDone[i] or table.find(State.data.gifts, i) ~= nil
+end
 local doomed: string? = nil -- кого переспросили, точно ли отпустить
 local typed = "" -- недописанный код
 local timers: { () -> () } = {}
@@ -454,15 +457,15 @@ function builders.gifts(b: Frame, _data: any)
 		PetIcon.item(f, id, UDim2.new(0.5, 0, 0, 76), if id == "coins" then 88 else 128)
 		Ui.text(f, L.item(id), UDim2.fromOffset(8, 136), UDim2.new(1, -16, 0, 26), 20)
 		local get = Ui.button(f, "", UDim2.new(0.5, 0, 1, -10), UDim2.new(1, -28, 0, 46), C.bark, function()
-			if not giftDone[i] and ask("Gift.Claim", i) then
+			if not giftGot(i) and ask("Gift.Claim", i) then
 				giftDone[i] = true
 				Sound.play("win")
 			end
 		end, { anchor = V2(0.5, 1), px = 22 })
 		table.insert(timers, function()
 			local since = Workspace:GetServerTimeNow() - ((Env.player:GetAttribute("Joined") :: number?) or Workspace:GetServerTimeNow())
-			local ready = since >= gift.at and not giftDone[i]
-			get.label.Text = if giftDone[i] then L.t("claimed") elseif ready then L.t("claim") else L.time(gift.at - since)
+			local ready = since >= gift.at and not giftGot(i)
+			get.label.Text = if giftGot(i) then L.t("claimed") elseif ready then L.t("claim") else L.time(gift.at - since)
 			get.set(if ready then C.red else C.bark)
 		end)
 	end
@@ -471,11 +474,11 @@ end
 -- Есть ли готовая посылка: для отметки на указателе.
 function Windows.giftReady(): boolean
 	local joined = Env.player:GetAttribute("Joined") :: number?
-	if not joined then
+	if not joined or not State.data then
 		return false
 	end
 	for i, gift in Balance.gifts do
-		if not giftDone[i] and Workspace:GetServerTimeNow() - joined >= gift.at then
+		if not giftGot(i) and Workspace:GetServerTimeNow() - joined >= gift.at then
 			return true
 		end
 	end

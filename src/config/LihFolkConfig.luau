@@ -55,10 +55,11 @@ Config.Daily = {
 Config.Leaderboard = {
 	writeSeconds = 120,
 	refreshSeconds = 120,
+	-- v2: в прежних таблицах могли остаться подделанные расстояния.
 	boards = {
-		Best = { storeName = "LB_Best_v1", period = "all", topN = 50 },
+		Best = { storeName = "LB_Best_v2", period = "all", topN = 50 },
 		Rebirths = { storeName = "LB_Rebirths_v1", period = "all", topN = 50 },
-		Week = { storeName = "LB_Week_v1", period = "weekly", topN = 50 },
+		Week = { storeName = "LB_Week_v2", period = "weekly", topN = 50 },
 	} :: { [string]: any },
 }
 

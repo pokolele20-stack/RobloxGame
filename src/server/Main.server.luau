@@ -11,6 +11,8 @@ local Secrets = require(ServerStorage:WaitForChild("LihFolkSecrets")) :: any
 
 local PlayerData = require(LF.PlayerData)
 PlayerData.Configure(Config.PlayerData)
+local Watch = require(Game.Watch)
+Watch.Init()
 require(LF.Policy).Init()
 require(LF.Currency).Init(Config.Currency)
 require(LF.Inventory).Init(Config.Inventory)
@@ -19,10 +21,10 @@ Receipts.Init(Config.Receipts)
 require(LF.Shop).Init(Config.Shop)
 
 Config.Leaderboard.boards.Best.source = function(_player: Player, profile: any): number
-	return profile.Data.Game.Best
+	return if Watch.marked(profile) then 0 else profile.Data.Game.Best
 end
 Config.Leaderboard.boards.Rebirths.source = function(_player: Player, profile: any): number
-	return profile.Data.Game.Rebirths
+	return if Watch.marked(profile) then 0 else profile.Data.Game.Rebirths
 end
 require(LF.Leaderboard).Init(Config.Leaderboard)
 require(LF.Codes).Init(Secrets.Codes)
