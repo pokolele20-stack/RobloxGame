@@ -56,7 +56,7 @@ local PIC: { [string]: { id: string, slice: Rect? } } = {
 	station = { id = "102521752333325" }, arrow = { id = "123183752141684", slice = Rect.new(24, 57, 264, 59) }, octo = { id = "70537850546371" }, sheet = { id = "107236690557897" },
 	burst = { id = "103017627805730" }, check = { id = "140150473964567" }, cross = { id = "114246351851416" }, rope = { id = "121172024560712" },
 	coin = { id = "140111629913533" }, egg = { id = "100166870271169" },
-	rush = { id = "111394956913212" }, shield = { id = "112867281608218" }, magnet = { id = "137723814050057" },
+	rush = { id = "111394956913212" }, shield = { id = "112867281608218" }, magnet = { id = "137723814050057" }, bo = { id = "119907473148120" },
 }
 function Ui.pic(parent: Instance?, name: string, pos: UDim2, size: UDim2, color: Color3?, anchor: Vector2?): ImageLabel
 	local pic = PIC[name]

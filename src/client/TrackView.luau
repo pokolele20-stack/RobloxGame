@@ -209,10 +209,13 @@ local function build(index: number, chunk: Chunk)
 			view.model = Rig.static("boost", nil, at, nil, folder)
 		elseif item.kind == "ramp" then
 			-- Клин поднимается по ходу движения.
-			local ramp = Make.wedge(Vector3.new(HALF * 2, 6, 18), at * CFrame.new(0, 2.8, -9) * CFrame.Angles(0, math.pi, 0), z.edge, folder)
+			local whole = Instance.new("Model") -- на сцену спасения уходит вместе с воротами и арками
+			local ramp = Make.wedge(Vector3.new(HALF * 2, 6, 18), at * CFrame.new(0, 2.8, -9) * CFrame.Angles(0, math.pi, 0), z.edge, whole)
 			for k = -2, 2 do
-				Make.wedge(Vector3.new(4, 6.3, 18.2), ramp.CFrame * CFrame.new(k * 10.5, 0, 0), Color3.new(1, 1, 1), folder)
+				Make.wedge(Vector3.new(4, 6.3, 18.2), ramp.CFrame * CFrame.new(k * 10.5, 0, 0), Color3.new(1, 1, 1), whole)
 			end
+			whole.Parent = folder
+			table.insert(chunk.spans, { model = whole, d = item.d })
 		elseif item.kind == "gap" then
 			local len = item.move :: number
 			local pool = Make.part(Vector3.new(HALF * 2 + 8, 1, len + 14), Path.frame(item.d + len / 2, 0, -16), z.edge:Lerp(Color3.new(1, 1, 1), 0.25), folder, Enum.Material.Neon)
@@ -323,7 +326,7 @@ function TV.sweep(from: number, to: number, x: number, half: number): { CFrame }
 	return out
 end
 
--- Ворота и арки над дорогой: на сцену спасения их нет. Бо выше перекладины, а столб закрыл бы удар.
+-- Ворота, арки и трамплины: на сцену спасения их нет. Бо выше перекладины, а столб или клин закрыл бы его от камеры.
 function TV.span(from: number, to: number, shown: boolean)
 	for _, chunk in chunks do
 		for _, p in chunk.spans do

@@ -22,7 +22,6 @@ local Sound = require(script.Parent.Sound)
 local World = require(script.Parent.World)
 local Controls = require(script.Parent.Controls)
 local PetIcon = require(script.Parent.PetIcon)
-local Rig = require(script.Parent.Rig)
 
 local Hud = {
 	open = nil :: ((string, boolean?) -> ())?, -- открыть окно по имени, ставит Windows
@@ -835,18 +834,6 @@ function Hud.promptDone(bought: boolean)
 	call = if bought then "paid" else "open"
 end
 
--- Портрет Большого Бо: голова крупно. Пока модели нет, на её месте пустая дощечка.
-local function portrait(parent: Instance, pos: UDim2, px: number)
-	local plate = Ui.pic(parent, "octo", pos, UDim2.fromOffset(px, px), C.gold, V2(0.5, 0.5))
-	if not Rig.exists("big_bo") then
-		return
-	end
-	local view, rig = PetIcon.pet(plate, "big_bo", "normal", UDim2.fromScale(0.5, 0.47), UDim2.fromScale(0.78, 0.78))
-	local head = rig:node("Head").Position
-	local cam = view.CurrentCamera :: Camera
-	cam.CFrame = CFrame.lookAt(head + Vector3.new(-0.35, 0.08, -0.93) * rig.height * 1.7, head)
-end
-
 local WAIT = 6 -- сколько секунд думает игрок
 local AGAIN = 4 -- и сколько у него остаётся после отказа, чтобы нажать ещё раз
 -- Окно поимки: внизу экрана, чтобы была видна морда того, кто поймал, и свет впереди. Возвращается, когда игрок сдался, время вышло или Бо пришёл.
@@ -917,7 +904,8 @@ function Hud.askRevive(s: any)
 	end, { anchor = V2(1, 1), px = 34, align = LEFT })
 	go.label.Position, go.label.Size = UDim2.fromOffset(118, 0), UDim2.new(1, -142, 1, 0)
 	go.right.Position, go.right.Size = go.label.Position, go.label.Size
-	portrait(go.frame, UDim2.new(0, 46, 0.5, -10), 128)
+	local plate = Ui.pic(go.frame, "octo", UDim2.new(0, 46, 0.5, -10), UDim2.fromOffset(128, 128), C.gold, V2(0.5, 0.5))
+	Ui.pic(plate, "bo", UDim2.fromScale(0.5, 0.47), UDim2.fromScale(0.86, 0.86), nil, V2(0.5, 0.5))
 	price()
 	Ui.button(f, L.t("give_up"), UDim2.new(0, 0, 1, -24), UDim2.fromOffset(188, 64), C.timber, function()
 		quit = true

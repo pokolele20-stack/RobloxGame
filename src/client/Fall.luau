@@ -1,40 +1,32 @@
 --!strict
 -- Хранитель в сцене спасения: заметил Бо, согнулся вокруг ладони, отлетел кувырком, два раза ударился о дорогу, проехал на брюхе, встал и пятится.
 -- Позу и пружины даёт Beast, здесь путь тела, вращение и опора: в кувырке тело лежит на дороге той точкой, которая сейчас ниже всех.
--- Чем хранители отличаются друг от друга, записано в KIND.
+-- Чем хранители отличаются друг от друга, записано в Foes.
 local Animator = require(script.Parent.Animator)
 local Puppet = require(script.Parent.Puppet)
 local Rig = require(script.Parent.Rig)
+local Foes = require(script.Parent.Foes)
 
 local Fall = {}
 local V = Vector3.new
-local rad, clamp, sin = math.rad, math.clamp, math.sin
+local rad, clamp, sin, cos = math.rad, math.clamp, math.sin, math.cos
 
-export type Kind = {
-	node: string, touch: Vector3, -- куда приходится ладонь: кость и точка от неё в долях роста
-	mid: number, -- высота середины тела в долях роста, вокруг неё он вращается
-	top: { [string]: { Vector3 } }, -- верх тела: в мерках земли (Ground) его нет, а в кувырке он на дороге. Точки от кости в единицах модели
-	roll: { { number } }, -- вращение по ключам: { время, через спину, вбок, завал }
-}
-local KIND: { [string]: Kind } = {
-	-- Волк катится кубарем: на спину, на лапы, дальше на брюхе.
-	storm_wolf = {
-		node = "Neck", touch = V(-0.13, 0.07, -0.13), mid = 0.42,
-		top = { Body = { V(-0.18, 1.11, -1.65), V(0.24, 0.93, 0.41), V(0.74, 0.55, -2.25), V(-1.05, 0.42, 0.65), V(-0.68, 0.62, -2.05), V(1.12, 0.29, 1.01) }, Chest = { V(0, 1.95, -1.36), V(-1.08, 1.2, -2.65), V(1.08, 1.2, -2.65), V(1.3, 0.69, -0.43), V(-1.18, 1.06, -0.81), V(0.54, 0.82, 0.3) }, Neck = { V(0.1, 2.63, -0.73), V(-0.54, 2.42, -1.25), V(1.06, 1.58, -1.14), V(-0.74, 1.34, 0.62), V(0.54, 2.42, -1.25), V(0.42, -0.67, -1.22) }, Head = { V(0, 2.24, 0.62), V(0, 1.82, 2.25), V(1.12, 1.06, -0.77), V(2.06, 1.28, 0.76), V(-1.12, 1.06, -0.77), V(-2.06, 1.28, 0.76) }, Jaw = { V(-0.24, -0.39, -1.62) }, EarL = { V(-0.55, 1.57, -0.05), V(0.48, 0.1, -0.31), V(-0.5, -0.26, 0.05), V(-0.33, 0.55, -0.45), V(-0.04, -0.14, -0.43) }, EarR = { V(0.55, 1.57, -0.05), V(-0.48, 0.1, -0.31), V(0.5, -0.26, 0.05), V(0.33, 0.55, -0.45), V(0.04, -0.14, -0.43) }, LegFL1 = { V(0.24, -1.04, 0.99), V(-0.05, -0.1, -0.84) }, LegFR1 = { V(-0.24, -1.04, 0.99), V(0.05, -0.13, -0.84) }, LegFL2 = { V(0.42, -2, -0.62), V(0.52, -0.03, -0.2) }, LegFR2 = { V(-0.36, -0, -0.4), V(0.39, 0, 0.43) }, LegFL3 = { V(-0.97, -0.89, -1) }, LegFR3 = { V(-0.79, -0.77, -0.36), V(0.97, -0.89, -1) }, LegBL1 = { V(0.7, -0.74, 0.34), V(-0.09, -1.56, -1.25), V(-0.89, -0.71, -0.53) }, LegBR1 = { V(-0.4, -0.28, 0.89), V(0.84, -0.64, -0.65), V(0.09, -1.56, -1.25) }, LegBL2 = { V(0.41, -1.1, 1.4), V(-0.32, -0.02, 0.77) }, LegBR2 = { V(-0.41, -1.1, 1.4), V(-0.06, -0.22, 1.63) }, LegBL3 = { V(0.2, 0, 0.27) }, LegBR3 = { V(0.16, 0.05, 0.32), V(-0.33, 0.04, 0.13) }, TailA = { V(0.12, 0.76, 1.66), V(-0.21, 2.22, 3.09), V(-0.31, 0.84, 1.59), V(0.14, 0.17, -0.02) }, TailA2 = { V(-0.26, 3.42, 0.96), V(0.8, 1.49, 0.17), V(0.68, 3.4, 0.73), V(-0.68, 3.4, 0.73), V(-0.25, 1.66, -0.39), V(0.74, 4.58, 0.08) }, TailBL2 = { V(-0.47, 1.22, -0.47), V(-1.33, 4.96, -0.43), V(-1.47, 1.08, 0.34) }, TailBR2 = { V(0.47, 1.22, -0.47), V(1.33, 4.96, -0.43), V(1.47, 1.08, 0.34), V(0.83, 1.21, 0.83) }, TailCL = { V(-0.82, 0.02, 1.45), V(-1.68, 1.24, 2.4) }, TailCR = { V(1.68, 1.24, 2.4), V(0.82, 0.02, 1.45) }, TailCL2 = { V(-1.07, 0.81, 0.56), V(-2.01, 0.27, 0.28), V(-1.53, 2.09, -0.41), V(-0.42, 0.36, -0.42), V(-1.43, -0.28, 0.41) }, TailCR2 = { V(1.95, 0.27, -0.08), V(1.07, 0.81, 0.56), V(0.42, 0.36, -0.42), V(1.53, 2.09, -0.41), V(1.43, -0.28, 0.41) } },
-		roll = { { 3.05, 0, 0, 0 }, { 3.135, 4, -4, 5 }, { 3.32, 52, -14, 16 }, { 3.837, 208, 12, 14 }, { 4.05, 285, 18, -8 }, { 4.232, 338, 14, -6 }, { 4.36, 360, 12, 0 } },
-	},
-}
+type Kind = Foes.Kind
+local KIND = Foes.KIND
 
 export type Fall = {
-	rig: Rig.Rig, kind: Kind, start: CFrame, path: Puppet.Track, roll: Puppet.Track, miss: Vector3, place: (number, number, number) -> CFrame, clock: (number) -> number,
+	rig: Rig.Rig, kind: Kind, path: Puppet.Track, roll: Puppet.Track, miss: Vector3, place: (number, number, number) -> CFrame, clock: (number) -> number, m: number,
+	free: number, off: number, -- отпустил сани; его отпустил Бо
 	parts: { any }, flat: { [number]: Vector3 }, -- куда отогнуты хвосты: направление помнится, иначе у отвесного хвоста оно скачет
 	bent: { [number]: CFrame }, -- и как они стояли в прошлом кадре: перехлестнуть за кадр хвост не может
-	pace: { { t: number, from: number, to: number } }, at: Vector3, on: boolean, z: number,
+	up: number, -- насколько дорога приподняла тело
+	grab: CFrame?, turn: CFrame, -- как его схватили и как он с тех пор повёрнут: кисть Бо поворачивается вместе с ним
+	pace: { { t: number, from: number, to: number } }, at: Vector3, on: boolean, z: number, lands: { number },
 }
 
-local HIT, FREE = 3.05, 3.135 -- удар и конец стоп-кадра
-local LAND, AGAIN, DOWN, STOP, RISE = 3.837, 4.232, 4.34, 4.8, 4.86 -- упал, упал ещё раз, лёг на брюхо, остановился, встаёт
-Fall.LAND, Fall.AGAIN, Fall.STOP = LAND, AGAIN, STOP
+local HIT, DOWN, STOP, RISE, BACK = 3.05, 4.34, 4.8, 4.98, 5.1 -- удар, улёгся, трясёт головой, встаёт, пятится
+
+local GAP = 0.15 -- просвет под опорной точкой: точек на теле немного, между ними сетка чуть ниже
 
 local function ease(u: number): number
 	u = clamp(u, 0, 1)
@@ -44,18 +36,21 @@ end
 function Fall.kind(rig: Rig.Rig): Kind
 	return KIND[rig.id] or KIND.storm_wolf
 end
--- Точка на теле, куда ударит ладонь.
-function Fall.touch(rig: Rig.Rig): Vector3
-	local k = Fall.kind(rig)
-	return rig:node(if rig:has(k.node) then k.node elseif rig:has("Chest") then "Chest" else "Body") * (k.touch * rig.height)
+-- Точка на теле, куда ударит ладонь. m: зеркало сцены, оно меняет бок и щупальце.
+local function bone(rig: Rig.Rig, m: number): CFrame
+	local node = string.gsub(Fall.kind(rig).node, "%%", if m > 0 then "R" else "L")
+	return rig:node(if rig:has(node) then node elseif rig:has("Chest") then "Chest" else "Body")
+end
+function Fall.touch(rig: Rig.Rig, m: number): Vector3
+	return bone(rig, m) * (Fall.kind(rig).touch * V(m, 1, 1) * rig.height)
 end
 
--- t: сцена в настоящих секундах. at: где он стоит, пока держит сани. x, z: то же место в мерках сцены.
-function Fall.new(rig: Rig.Rig, place: (number, number, number) -> CFrame, clock: (number) -> number): Fall
+-- place: точка на трассе в мерках сцены, clock: время движения, m: зеркало сцены, free: когда он отпускает сани.
+function Fall.new(rig: Rig.Rig, place: (number, number, number) -> CFrame, clock: (number) -> number, m: number, free: number): Fall
 	local k = Fall.kind(rig)
 	local roll: Puppet.Track = {}
 	for _, r in k.roll do
-		table.insert(roll, { clock(r[1]), r[2], r[3], r[4] })
+		table.insert(roll, { clock(r[1]), r[2], r[3] * m, r[4] * m })
 	end
 	local parts = table.clone(rig.anim.b.low)
 	for name, tips in k.top do
@@ -73,39 +68,54 @@ function Fall.new(rig: Rig.Rig, place: (number, number, number) -> CFrame, clock
 	-- Пятится: пары лап по очереди, каждая переставляется, пока тело едет назад.
 	local pace = {}
 	for i = 0, 6 do
-		table.insert(pace, { t = 5.3 + i * 0.3, from = i * 3.2, to = (i + 2) * 3.2 })
+		table.insert(pace, { t = BACK + i * 0.3, from = i * 5, to = (i + 2) * 5 })
 	end
-	return { rig = rig, kind = k, start = CFrame.identity, path = {}, roll = roll, miss = Vector3.zero, place = place, clock = clock, pace = pace, at = Vector3.zero, on = false, z = 0, flat = {}, bent = {}, parts = parts }
+	local lands = {}
+	for _, arc in k.arcs do
+		table.insert(lands, arc[2])
+	end
+	return {
+		rig = rig, kind = k, path = {}, roll = roll, miss = Vector3.zero,
+		place = function(x: number, y: number, z: number): CFrame
+			return place(x * m, y, z)
+		end, clock = clock, m = m, pace = pace, at = Vector3.zero, on = false, z = 0, up = 0, grab = nil, turn = CFrame.identity, flat = {}, bent = {}, parts = parts,
+		free = free, off = if k.hold then k.hold[#k.hold][1] else free, lands = lands,
+	}
 end
 
--- Удар: отсюда тело летит само. from: где он стоял.
-function Fall.launch(f: Fall, from: CFrame)
-	local h = f.rig.height
-	local c = (from * CFrame.new(0, f.kind.mid * h, 0)).Position
-	local o = f.place(0, 0, 0):PointToObjectSpace(c)
-	local x, y, z = o.X, o.Y, -o.Z
-	local T = f.clock
-	local a0 = T(FREE)
-	local function far(t: number): number -- разгон ладонью, дальше гасит воздух
-		return 72 * (1 - math.exp(-1.2 * (T(t) - a0))) / 0.542
+-- Где точка мира в мерках сцены.
+local function inside(f: Fall, p: Vector3): (number, number, number)
+	local o = f.place(0, 0, 0):PointToObjectSpace(p)
+	return o.X * f.m, o.Y, -o.Z
+end
+
+-- Тело отпущено и летит само: дуги по очереди, скорость гасит воздух, потом скользит и встаёт.
+local function launch(f: Fall, c: Vector3)
+	local h, k, T = f.rig.height, f.kind, f.clock
+	local x, y, z = inside(f, c)
+	local a0 = T(f.off)
+	local last = k.arcs[#k.arcs][2]
+	local function far(a: number): number
+		return k.far * (1 - math.exp(-1.2 * (a - a0))) / (1 - math.exp(-1.2 * (T(last) - a0)))
 	end
-	local path: Puppet.Track = { { T(HIT), x, y, z }, { a0, x, y - 0.3, z - 0.6 } }
+	local path: Puppet.Track = { { a0, x, y, z } }
 	local lie = 0.34 * h -- на такой высоте середина тела, когда он лежит
-	for i, leg in { { FREE, LAND, y - 0.3, 26 }, { LAND, AGAIN, lie, 13 } } do
-		local s0, s1 = T(leg[1]), T(leg[2])
-		local span = s1 - s0
+	local from = y
+	for _, arc in k.arcs do
+		local s0, s1 = T(math.max(arc[1], f.off)), T(arc[2])
 		for j = 1, 6 do
-			local u = j / 6
-			local t = leg[1] + (leg[2] - leg[1]) * u
-			local w = (T(t) - s0) / span
-			table.insert(path, { T(t), x + (-6 - x) * ease((t - FREE) / 1.2), leg[3] + (lie - leg[3]) * w + leg[4] * 4 * w * (1 - w) * (if i == 1 then 0.55 else 0.5), z - 0.6 - far(t) })
+			local a = s0 + (s1 - s0) * j / 6
+			local w = j / 6
+			table.insert(path, { a, x + (k.side - x) * ease((a - a0) / 0.9), from + (lie - from) * w + arc[3] * 4 * w * (1 - w), z - far(a) })
 		end
+		from = lie
 	end
-	local z2 = path[#path][4]
-	table.insert(path, { T(4.42), -6, 0, z2 - 9 })
-	table.insert(path, { T(STOP), -6, 0, z2 - 15 })
-	table.insert(path, { T(12), -6, 0, z2 - 15.01 })
-	f.path, f.start, f.on = path, from, true
+	-- Дальше высоту держит дорога (rest): середина нарочно ниже, чем он может лечь.
+	local low, z2 = 0.1 * h, path[#path][4]
+	table.insert(path, { T(last + 0.14), k.side, low, z2 - 9 })
+	table.insert(path, { T(last + 0.5), k.side, low, z2 - 15 })
+	table.insert(path, { T(12), k.side, low, z2 - 15.01 })
+	f.path = path
 	f.miss = c - f.place(x, y, z).Position
 end
 
@@ -125,7 +135,8 @@ local function lowest(rig: Rig.Rig, g: any, road: CFrame): (number, Vector3)
 	return low, tip
 end
 -- Кладёт тело на дорогу: поднимает, если оно ниже, а хвосты и крылья отгибает.
-local function rest(f: Fall, road: CFrame, dt: number)
+-- soft: только отгибает: тело держит Бо. quick: быстрее этого, рад/с, хвост не гнётся.
+local function rest(f: Fall, road: CFrame, dt: number, quick: number, soft: boolean?)
 	local rig = f.rig
 	local parts = f.parts
 	local hard = math.huge
@@ -134,8 +145,10 @@ local function rest(f: Fall, road: CFrame, dt: number)
 			hard = math.min(hard, (lowest(rig, g, road)))
 		end
 	end
-	if hard < -0.1 then
-		rig:place((rig.root :: CFrame) + road.UpVector * (-0.1 - hard))
+	local up = 0 -- насколько тело поднято над своим путём
+	if hard < GAP and not soft then
+		up = GAP - hard
+		rig:place((rig.root :: CFrame) + road.UpVector * up)
 	end
 	for _ = 1, 2 do
 		local turns: { [number]: { axis: Vector3, by: number } } = {}
@@ -173,7 +186,7 @@ local function rest(f: Fall, road: CFrame, dt: number)
 			local was = f.bent[i]
 			if was and was ~= node.rot then
 				local _, angle = (was:Inverse() * node.rot):ToAxisAngle()
-				node.rot = was:Lerp(node.rot, math.min(1, 12 * dt / math.max(angle, 1e-3)))
+				node.rot = was:Lerp(node.rot, math.min(1, quick * dt / math.max(angle, 1e-3)))
 			end
 			f.bent[i] = node.rot
 		end
@@ -184,50 +197,92 @@ local function rest(f: Fall, road: CFrame, dt: number)
 	for _, g in parts do
 		left = math.min(left, (lowest(rig, g, road)) + (if g.bend then 0.02 * rig.height else 0))
 	end
-	if left < -0.1 then
-		rig:place((rig.root :: CFrame) + road.UpVector * (-0.1 - left))
+	if left < GAP and not soft then
+		up += GAP - left
+	else
+		left = GAP
+	end
+	-- Поднимается сразу, а опускается не быстрее падения: лапа убралась из-под тела, и оно не проваливается за кадр.
+	local slow = math.max(0, f.up - 45 * dt - up)
+	f.up = up + slow
+	if left < GAP or slow > 0 then
+		rig:place((rig.root :: CFrame) + road.UpVector * (GAP - left + slow))
 	end
 end
 
--- Поправки позы: сперва смотрит на бегущего Бо, на ударе голова отстаёт от тела, в кувырке лапы болтаются, потом встаёт с опущенной головой.
+-- Толчок: 0 до второго second, за 3 кадра до 1, потом гаснет.
+local function jolt(t: number, second: number, fade: number): number
+	return if t < second then 0 else ease((t - second) / 0.05) * math.exp(-math.max(0, t - second - 0.05) * fade)
+end
+
+-- Поправки позы: вздрагивает на шагах, смотрит на бегущего Бо, на ударе сжимается, в полёте болтается, потом лежит, трясёт головой и пятится.
 function Fall.pose(f: Fall, t: number)
-	local anim = f.rig.anim
+	local anim, m = f.rig.anim, f.m
+	local h = f.rig.height
 	anim.act = function(o: any, foot: { [string]: { number } }): number?
-		if t < FREE then
-			local see = ease((t - 0.3) / 0.35)
+		if t < f.free then
+			local one, two = jolt(t, 0.284, 7), jolt(t, 0.679, 5)
+			local see = ease((t - 0.34) / 0.12)
+			local over = 1 + 0.15 * math.exp(-math.max(0, t - 0.46) * 9) * cos(math.max(0, t - 0.46) * 16)
 			local fear = ease((t - 1.7) / 0.9)
-			o.look *= 1 - see
-			o.neck += 0.34 * see + 0.22 * fear
-			o.head += 0.1 * see + 0.12 * fear
-			o.jaw += (-0.12 - o.jaw) * see * (1 - fear)
+			local crush = ease((t - HIT) / 0.034)
+			o.look = o.look * (1 - see) - 0.35 * m * see * over * (1 - fear)
+			o.neck += (0.02 - o.neck) * see * over + 0.3 * fear - 0.45 * crush -- голова с добычи поднимается ровно вперёд, на дорогу
+			o.head += (0.08 - o.head) * see + 0.12 * fear
+			o.jaw += (-0.08 - o.jaw) * math.max(one, see * (1 - fear)) + (-0.5 - o.jaw) * crush
 			o.pitch += 0.07 * fear
 			o.slide += 0.05 * fear
-			o.ears -= 0.3 * fear
+			o.spread -= 4 * ease((t - 2.3) / 0.4) -- крылья прижал: раскрытые закрыли бы удар
+			o.ears -= 0.6 * math.max(one, two) + 0.3 * fear
+			o.tail -= 0.5 * ease((t - 0.679) / 0.12)
+			o.lift -= (1.1 * one + 0.8 * two + 1.5 * crush) / h
+			o.tilt += 0.35 * m * crush
+			o.chestY -= 0.3 * m * crush
+			for _, l in anim.b.legs do -- на втором ударе отступает задней
+				if not l.front and l.side == -m and l.down then
+					local u = clamp((t - 0.7) / 0.22, 0, 1)
+					foot[l.name][1] += 0.22 * sin(math.pi * u)
+					foot[l.name][2] -= 2.5 / l.len * ease(u) * (if l.front then 0 else 1)
+				end
+			end
 			return nil
 		end
-		if t < DOWN then
-			local whip = math.exp(-(t - FREE) * 5)
-			o.look, o.tilt = -0.9 * whip, 0.5 * whip
-			o.chestY = -0.35 * whip
-			o.neck = -0.5 * whip + 0.25 * sin((t - FREE) * 9)
+		local wide, beat = o.spread, o.beat
+		if t < DOWN + 0.16 then
+			local own = f.kind.air
+			local whip = math.exp(-(t - f.free) * 5)
+			o.look, o.tilt = -0.9 * whip * m, 0.5 * whip * m
+			o.chestY = -0.35 * whip * m
+			o.neck = -0.5 * whip + 0.25 * sin((t - f.free) * 9)
 			o.jaw, o.ears = -0.5, -0.6
-			o.tail = 0.5 * sin((t - FREE) * 8)
+			o.tail = 0.5 * sin((t - f.free) * 8)
 			o.pitch, o.lift = 0, 0
 			for _, l in anim.b.legs do
-				local w = (t - FREE) * 13 + (if l.front then 0 else 1.9) + l.side * 0.7
+				local w = (t - f.free) * 13 + (if l.front then 0 else 1.9) + l.side * 0.7
 				foot[l.name] = { 0.24 + 0.16 * sin(w), (if l.front then -0.25 else 0.25) + 0.3 * sin(w + 1), 0.3 * sin(w) }
 			end
-			return 0
+			if own then
+				own(o, foot, t, anim.b, f.m)
+			end
+			if t < DOWN then
+				return 0
+			end
+		end
+		-- Поза лёжа приходит за 0,16 с поверх кувырка.
+		local fly, kick = table.clone(o), {}
+		for name, v in foot do
+			kick[name] = table.clone(v)
 		end
 		-- Лежит, трясёт головой, встаёт низко, хвост поджат, пятится.
-		local up = ease((t - RISE) / 0.5)
-		local shake = sin((t - STOP) * 34) * math.exp(-math.max(0, t - STOP) * 5) * ease((t - STOP) / 0.08)
-		o.look += 0.28 * shake
-		o.tilt += 0.3 * shake
-		o.neck -= 0.3 * up
-		o.head += 0.16 * up
-		o.ears, o.tail = -0.9, -0.55 * up
-		o.jaw = -0.1
+		local up = ease((t - RISE) / 0.22)
+		local shake = sin((t - STOP) * 34) * math.exp(-math.max(0, t - STOP - 0.12) * 9) * ease((t - STOP) / 0.06)
+		o.look = 0.34 * shake
+		o.tilt = 0.34 * shake
+		o.neck += (-0.28 - o.neck) * (1 - up) - 0.55 * up
+		o.head += 0.35 * up
+		o.ears, o.tail = -0.95, 0.15 - 0.85 * up
+		o.jaw = -0.12 * (1 - up)
+		o.pitch *= up
 		local back = f.z
 		for _, l in anim.b.legs do
 			local pair = (l.front == (l.side > 0))
@@ -239,39 +294,89 @@ function Fall.pose(f: Fall, t: number)
 					rise = sin(math.pi * u)
 				end
 			end
-			foot[l.name] = { 0.22 * rise, (stand - back) / l.len, 0 }
+			local w = t * 5 + l.side
+			local limp = 1 - up -- лёжа лапы полусогнуты и чуть шевелятся
+			foot[l.name] = { 0.22 * rise + (0.2 + 0.05 * sin(w)) * limp, (stand - back) / l.len + (if l.front then -0.3 else 0.3) * limp, 0.2 * limp }
 		end
-		return nil
+		local calm = ease((t - DOWN) / 0.16)
+		for _, name in { "look", "tilt", "neck", "head", "ears", "tail", "jaw", "chestY" } do
+			o[name] = fly[name] + (o[name] - fly[name]) * calm
+		end
+		o.spread, o.beat = fly.spread + (wide - fly.spread) * calm, fly.beat + (beat - fly.beat) * calm -- крылья складываются вместе с падением
+		for name, v in foot do
+			for i = 1, 3 do
+				v[i] = kick[name][i] + (v[i] - kick[name][i]) * calm
+			end
+		end
+		return if up < 1 then up else nil
 	end
 end
 
--- t: время сцены, a и dt: время движения.
-function Fall.step(f: Fall, t: number, a: number, dt: number)
-	local rig = f.rig
+-- t: время сцены, a и dt: время движения. from: где он стоял, когда отпустил сани.
+function Fall.step(f: Fall, t: number, a: number, dt: number, from: CFrame)
+	local rig, k = f.rig, f.kind
 	local anim = rig.anim
+	local mid = CFrame.new(0, k.mid * rig.height, 0)
 	Fall.pose(f, t)
 	anim.tau, anim.up, anim.road, anim.sunk, anim.face = nil, 0, nil, 0, nil
 	anim.next = anim.t + 9 -- жестам покоя здесь не место
-	local x, y, z = Puppet.at(f.path, a)
 	local turn, yaw, roll = Puppet.at(f.roll, a)
-	local mid = f.kind.mid * rig.height
-	f.miss *= math.exp(-dt * 6)
-	if t < DOWN then
-		local c = CFrame.new(f.place(x, y, z).Position + f.miss) * f.place(0, 0, z).Rotation
-		anim.ease = 16
-		anim.crouch = 0
-		Animator.step(rig, dt, c * CFrame.Angles(0, rad(yaw), 0) * CFrame.Angles(rad(turn), 0, 0) * CFrame.Angles(0, 0, rad(roll)) * CFrame.new(0, -mid, 0), "air", 0)
-		rest(f, f.place(0, 0, z), dt)
-	else
-		-- Назад тело идёт ровно, лапы шагают под ним.
-		local p = f.pace
-		f.z = clamp((t - p[1].t - 0.05) / 0.3, 0, #p - 1) * 3.2
-		anim.ease = if t < RISE then 13 else 6
-		anim.awake = ease((t - 4.5) / 0.3)
-		anim.crouch = 0.75 * ease((t - RISE) / 0.3)
-		Animator.step(rig, dt, f.place(x, 0, z - f.z) * CFrame.Angles(0, rad(yaw), 0), if t < RISE then "sleep" else "idle", 0)
+	local rot = CFrame.Angles(0, rad(yaw), 0) * CFrame.Angles(rad(turn), 0, 0) * CFrame.Angles(0, 0, rad(roll))
+	local hold = k.hold
+	if hold and #f.path == 0 then
+		local x, y, z = inside(f, Fall.touch(rig, f.m))
+		for i, h in hold do
+			table.insert(f.path, { f.clock(h[1]), h[2], h[3], h[4] })
+			if i == 1 then
+				f.path[1] = { f.clock(f.free), x, y, z }
+			end
+		end
+		f.miss = Fall.touch(rig, f.m) - f.place(x, y, z).Position
+		f.grab = bone(rig, f.m).Rotation:Inverse()
+	elseif not hold and not f.on then
+		launch(f, (from * mid).Position)
 	end
-	f.at = (rig:node("Chest").Position + rig:node("Body").Position) / 2
+	f.on = true
+	if hold and t < f.off then
+		local x, y, z = Puppet.at(f.path, a)
+		local grip = f.place(x, y, z).Position + f.miss
+		f.miss *= math.exp(-dt * 6)
+		local root = (rig.root :: CFrame)
+		local c = root:PointToObjectSpace(Fall.touch(rig, f.m))
+		anim.ease, anim.crouch = 16, 0
+		Animator.step(rig, dt, CFrame.new(grip) * f.place(0, 0, z).Rotation * rot * CFrame.new(-c), "air", 0)
+		rig:place((rig.root :: CFrame) + (grip - Fall.touch(rig, f.m))) -- шея гнётся, а точка в ладони остаётся в ладони
+		rest(f, f.place(0, 0, z), dt, 12, true)
+		if k.bend then
+			k.bend(rig, t, f.m)
+		end
+		f.turn = bone(rig, f.m).Rotation * (f.grab or CFrame.identity)
+		f.at = (rig:node(if rig:has("Chest") then "Chest" else "Body").Position + rig:node("Body").Position) / 2
+		return
+	elseif hold then
+		launch(f, ((rig.root :: CFrame) * mid).Position)
+		k = table.clone(k)
+		k.hold = nil
+		f.kind = k
+	end
+	local x, y, z = Puppet.at(f.path, a)
+	f.miss *= math.exp(-dt * 6)
+	-- Назад тело идёт ровно, лапы шагают под ним.
+	local p = f.pace
+	f.z = clamp((t - p[1].t - 0.05) / 0.3, 0, #p - 1) * 5
+	anim.ease = if t < DOWN then 16 elseif t < RISE then 9 else 12
+	anim.crouch = if t < RISE then 0 else ease((t - RISE) / 0.2)
+	local c = CFrame.new(f.place(x, y, z - f.z).Position + f.miss) * f.place(0, 0, z - f.z).Rotation
+	local at = c * rot * mid:Inverse()
+	Animator.step(rig, dt, at, if t < RISE then "air" else "idle", 0)
+	if t < RISE + 0.22 then -- пока не встал, корпус ведёт кувырок: покачивание стоящего зверя здесь дало бы рывок
+		rig:place(at:Lerp(rig.root :: CFrame, ease((t - RISE) / 0.22)))
+	end
+	rest(f, f.place(0, 0, z - f.z), dt, if t < STOP then 12 else 5)
+	if k.bend then
+		k.bend(rig, t, f.m)
+	end
+	f.at = (rig:node(if rig:has("Chest") then "Chest" else "Body").Position + rig:node("Body").Position) / 2
 end
 
 return Fall

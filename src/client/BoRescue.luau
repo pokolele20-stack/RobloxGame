@@ -1,12 +1,14 @@
 --!strict
 -- Большой Бо в сцене спасения: все его позы по ключам. Время ключей настоящее, секунды сцены; места в studs от саней:
--- x вбок, y вверх, вперёд по трассе. Бо бежит навстречу саням, поэтому его правая рука это минус x, со стороны камеры.
+-- x вбок, y вверх, вперёд по трассе. Бо бежит навстречу саням, поэтому его правая рука это минус x, а камера стоит со стороны плюса.
 -- Углы в градусах: наклон вперёд, поворот влево, завал. Таз начинает раньше груди, грудь раньше плеча, ладонь последней.
 local Puppet = require(script.Parent.Puppet)
 local Rig = require(script.Parent.Rig)
+local Ways = require(script.Parent.BoWays)
 
 local Act = {
 	HIT = 17, -- где таз в миг удара: дальше от хранителя на длину руки
+	CUT = 5.42, -- склейка: дальше Бо сидит у саней
 }
 local V = Vector3.new
 local SIDES: { [string]: number } = { L = -1, R = 1 }
@@ -15,12 +17,14 @@ local rad = math.rad
 -- Сцена: как поставить точку на трассе, как настоящее время переводится во время движения, и где что стоит.
 export type Stage = {
 	at: (number, number, number) -> CFrame, clock: (number) -> number,
-	from: number, -- где таз в миг отрыва перед перелётом
-	run: number, -- скорость скачки
-	hit: Vector3, -- точка на теле хранителя, куда придётся ладонь: сцена двигает её вместе с телом до самого удара
+	m: number, m2: number, -- 1 или -1: сцена зеркальна по обочинам, m до склейки у саней, m2 после. Ключи и камеры пишутся для 1
+	from: number, run: number, -- где таз в миг отрыва перед перелётом и как быстро он бежит, studs/с
+	spot: Vector3, -- где у хранителя место касания, когда сцена началась: вбок, вверх, вперёд от саней
+	hit: Vector3, turn: CFrame, -- оно же в мире: сцена двигает его вместе с телом, пока ладонь держит
+	way: string, -- приём (BoWays)
 }
 type Grip = { any } -- { время, пространство, x, y, z, пальцы или носок, ладонь или подъём, snap }
-export type Act = { doll: Puppet.Doll, tracks: { [string]: Puppet.Track }, limbs: { [string]: { Grip } }, stage: Stage?, steps: { { any } } }
+export type Act = { doll: Puppet.Doll, tracks: { [string]: Puppet.Track }, limbs: { [string]: { Grip } }, stage: Stage?, steps: { { any } }, stern: number, happy: number }
 
 local HAND = V(0.6, -6, -4.1) -- от запястья до середины ладони у основания пальцев (правая рука), studs
 local FOOT = V(1.3, -3.1, -4.5) -- от щиколотки до подушечки стопы
@@ -40,6 +44,11 @@ local OPEN = { V(0.75, 0.65, -0.1), V(0, 0.1, -1) } -- разведены, ла�
 local ASIDE = { V(1, -0.25, -0.2), V(-0.2, -1, -0.3) } -- вбок, ладонью вниз: через неё ладонь переходит из-за спины вперёд
 local LEAD = { V(0.3, -0.3, -1), V(0, -1, 0.3) } -- вперёд, ладонью вниз: держит равновесие в прыжке
 local WAVE = { V(0.15, 1, 0), V(0, 0, -1) }
+local FOLD = { V(-0.8, 0.5, -0.3), V(-0.3, 0, 1) } -- согнута перед грудью, ладонью к себе
+local GRAB = { V(-0.1, -0.55, -0.8), V(0, -0.8, 0.55) } -- берёт сверху
+local HAUL = { V(-0.2, 0.9, -0.4), V(0, -0.4, -0.9) } -- держит над головой
+local LIFT = { V(-0.45, 0.05, -0.9), V(-0.5, 0.75, -0.3) } -- разворачивается ладонью вверх
+local SCOOP = { V(-0.5, 0.15, -0.85), V(-0.1, 1, 0.2) } -- ладонью вверх, под тело
 local PUSH = { V(-0.6, 0.8, 0.1), V(0, 0, 1) } -- на задке саней: пальцы вверх и наискось, ладонь вперёд по трассе
 
 local SOFT: { [string]: { any } } = { -- конец, Гц, затухание, предел, доля инерции
@@ -48,12 +57,10 @@ local SOFT: { [string]: { any } } = { -- конец, Гц, затухание, �
 	Belly = { V(0, -1, -3.2), 2.1, 0.3, 5, 0.12 },
 	CapeL = { V(-0.6, -4, 0.8), 1.5, 0.32, 16, 0.25 },
 	CapeR = { V(0.6, -4, 0.8), 1.5, 0.32, 16, 0.25 },
-	SnowL = { V(-0.8, 1, 2.5), 2.6, 0.3, 6, 0.2 },
-	SnowR = { V(0.8, 1, 2.5), 2.6, 0.3, 6, 0.2 },
 }
 
 function Act.new(rig: Rig.Rig): Act
-	return { doll = Puppet.new(rig, SOFT, { "ArmL", "ArmR", "LegL", "LegR" }), tracks = {}, limbs = {}, stage = nil, steps = {} }
+	return { doll = Puppet.new(rig, SOFT, { "ArmL", "ArmR", "LegL", "LegR" }), tracks = {}, limbs = {}, stage = nil, steps = {}, stern = 1, happy = 0 }
 end
 
 -- Наклон носка вниз и разворот стопы наружу -> направления носка и подъёма.
@@ -62,14 +69,39 @@ local function sole(down: number, out: number): { Vector3 }
 	return { c.LookVector, c.UpVector }
 end
 
-function Act.plan(bo: Act, s: Stage)
-	bo.stage = s
+-- Направления кисти и заготовки ключей для приёмов (BoWays).
+local AIM = { FLAT = FLAT, OFF = OFF, TRAIL = TRAIL, SWING = SWING, REACH = REACH, HANG = HANG, SIDE = SIDE, COCK = COCK, SLAP = SLAP, ACROSS = ACROSS, OPEN = OPEN, ASIDE = ASIDE, LEAD = LEAD, WAVE = WAVE, PUSH = PUSH, FOLD = FOLD, GRAB = GRAB, HAUL = HAUL, SCOOP = SCOOP, LIFT = LIFT }
+export type Kit = {
+	s: Stage, aim: { [string]: { Vector3 } }, T: (number) -> number, tracks: { [string]: Puppet.Track },
+	key: (string, number, ...number) -> (), keys: (string, { { number } }) -> (),
+	hand: (number, number, string, number, number, number, { Vector3 }, boolean?) -> (),
+	foot: (number, number, string, number, number, number, number, number?, boolean?) -> (),
+	step: (number, number, number, number, boolean?) -> (),
+	bound: (number, number, (number) -> number, (number) -> number, number?) -> (),
+	leap: (number, Vector3, number?) -> (), stance: (number, number) -> (),
+	cut: (number, string?) -> (), -- выбрасывает ключи после этого мига, все или только рук: скачка обрывается ударом
+}
+local G = 330 -- падение в перелёте
+
+local function kit(bo: Act, s: Stage): Kit
 	local T = s.clock
-	local tr: { [string]: Puppet.Track } = { hips = {}, turn = {}, chest = {}, head = {}, brow = {}, lip = {}, low = {}, lid = {}, jaw = {}, curl = {} }
+	local tr: { [string]: Puppet.Track } = { hips = {}, turn = {}, chest = {}, head = {}, stern = {}, happy = {}, lid = {}, eye = {}, jaw = {}, curl = {} }
 	local arms: { [string]: { Grip } } = { ArmL = {}, ArmR = {}, LegL = {}, LegR = {} }
-	bo.steps = {}
+	bo.tracks, bo.limbs, bo.steps = tr, arms, {}
+	-- Зеркало: вбок, повороты и завалы меняют знак, руки и ноги меняются местами.
 	local function key(name: string, t: number, ...: number)
-		table.insert(tr[name], { T(t), ... })
+		local m = if t < Act.CUT then s.m else s.m2
+		local a, b, c = ...
+		if name == "hips" then
+			a *= m
+		elseif name == "turn" or name == "chest" or name == "head" then
+			b, c = (b or 0) * m, (c or 0) * m
+		elseif name == "eye" then
+			a *= m
+		elseif name == "curl" and m < 0 then
+			a, b = b, a
+		end
+		table.insert(tr[name], { T(t), a, b, c })
 	end
 	local function keys(name: string, list: { { number } })
 		for _, k in list do
@@ -78,16 +110,19 @@ function Act.plan(bo: Act, s: Stage)
 	end
 	-- side: 1 правая, -1 левая. where: "g" место на трассе, "b" от таза, "c" от груди, "h" от точки удара.
 	local function limb(name: string, side: number, t: number, where: string, x: number, y: number, z: number, aim: { Vector3 }, snap: boolean?)
+		local m = if t < Act.CUT then s.m else s.m2
+		side *= m
 		local flip = V(side, 1, 1)
-		local k: any = { T(t), where, if where == "g" then V(x, y, z) else V(x * side, y, z), aim[1] * flip, aim[2] * flip }
+		local k: any = { T(t), where, if where == "g" then V(x * m, y, z) else V(x * side, y, z), aim[1] * flip, aim[2] * flip }
 		k.snap = snap
 		k.tip = TIP[name]
+		local list = arms[name .. (if side > 0 then "R" else "L")]
 		if snap and where == "g" then -- на землю приходит сверху, а не скользя
 			local near = table.clone(k)
 			near[1], near[3], near.snap = T(t - 0.035), k[3] + V(0, 3.5, 0), nil
-			table.insert(arms[name .. (if side > 0 then "R" else "L")], near)
+			table.insert(list, near)
 		end
-		table.insert(arms[name .. (if side > 0 then "R" else "L")], k)
+		table.insert(list, k)
 	end
 	local function hand(side: number, t: number, where: string, x: number, y: number, z: number, aim: { Vector3 }, snap: boolean?)
 		limb("Arm", side, t, where, x, y, z, aim, snap)
@@ -97,25 +132,26 @@ function Act.plan(bo: Act, s: Stage)
 	end
 	-- Касание земли: отсюда снег, след и тряска.
 	local function step(t: number, x: number, z: number, power: number, palm: boolean?)
-		table.insert(bo.steps, { t, x, z, power, palm == true })
+		table.insert(bo.steps, { t, x * (if t < Act.CUT then s.m else s.m2), z, power, palm == true })
 	end
 
-	-- Скачка. Удар ладоней на долю, ступни через долю после них, полёт перед следующими ладонями.
-	local gather = s.from + 21 -- таз, когда ступни встают под прыжок
-	local function run(t: number): number
-		return gather + s.run * (2.05 - t)
-	end
-	for i, b in { 0.284, 1.074 } do
-		local lead = if i % 2 == 1 then 1 else -1 -- какая ладонь падает первой
+	-- Одна скачка с доли b. lead: какая ладонь падает первой. run и lane: где таз по трассе и вбок, soon меньше 1: ступни встают раньше.
+	local function bound(b: number, lead: number, run: (number) -> number, lane: (number) -> number, soon: number?)
 		for _, k in { { 0, 15.6 }, { 0.09, 13.8 }, { 0.22, 13.3 }, { 0.395, 12.4 }, { 0.48, 10.8 }, { 0.6, 15 }, { 0.7, 17.6 } } do
-			key("hips", b + k[1], 1.2 * lead * math.cos(k[1] / 0.79 * 6.28), k[2], run(b + k[1]))
+			key("hips", b + k[1], lane(b + k[1]) + 1.2 * lead * math.cos(k[1] / 0.79 * 6.28), k[2], run(b + k[1]))
 		end
-		keys("turn", { { b, 50, 5 * lead, 4 * lead }, { b + 0.1, 46, 2 * lead, 2 * lead }, { b + 0.25, 35, -4 * lead, -3 * lead }, { b + 0.4, 23, -5 * lead, -3 * lead }, { b + 0.48, 26, -2 * lead, 0 }, { b + 0.6, 38, 3 * lead, 2 * lead }, { b + 0.7, 47, 5 * lead, 4 * lead } })
+		local function yaw(t: number): number -- смотрит туда, куда бежит
+			return math.deg(math.atan2(lane(t + 0.05) - lane(t - 0.05), run(t - 0.05) - run(t + 0.05)))
+		end
+		local list: { any } = { { 0, 50, 5, 4 }, { 0.1, 46, 2, 2 }, { 0.25, 35, -4, -3 }, { 0.4, 23, -5, -3 }, { 0.48, 26, -2, 0 }, { 0.6, 38, 3, 2 }, { 0.7, 47, 5, 4 } }
+		for _, k in list do
+			key("turn", b + k[1], k[2], k[3] * lead + yaw(b + k[1]), k[4] * lead)
+		end
 		keys("chest", { { b + 0.02, 24, 6 * lead, 3 * lead }, { b + 0.12, 13, 2 * lead, 0 }, { b + 0.28, 14, -5 * lead, -3 * lead }, { b + 0.44, 17, -6 * lead, -2 * lead }, { b + 0.62, 20, 3 * lead, 2 * lead }, { b + 0.74, 27, 7 * lead, 4 * lead } })
 		keys("head", { { b + 0.03, 10, 0, 2 * lead }, { b + 0.14, -3, 2 * lead, 0 }, { b + 0.36, 1, 0, -2 * lead }, { b + 0.52, 9, -2 * lead, 0 }, { b + 0.7, 1, 0, 2 * lead } })
 		for side = -1, 1, 2 do
 			local d = if side == lead then 0 else 0.045
-			local x = -9.5 * side
+			local x = lane(b + d) - 9.5 * side
 			local z = run(b + d) - 25
 			hand(side, b + d, "g", x, 0, z, FLAT, true)
 			hand(side, b + d + 0.17, "g", x, 0, z, FLAT)
@@ -126,130 +162,114 @@ function Act.plan(bo: Act, s: Stage)
 			hand(side, b + d + 0.67, "b", 14, -2, -27, REACH)
 			step(b + d, x, z, if side == lead then 1 else 0, true)
 			d = if side == lead then 0.395 else 0.435
-			x, z = -8 * side, run(b + d) - 13
+			x, z = lane(b + d) - 8 * side, run(b + d) - 13
 			foot(side, b + d, "g", x, 0, z, 0, 8, true)
 			foot(side, b + d + 0.1, "g", x, 0, z, 0)
 			foot(side, b + d + 0.2, "g", x, 0.2, z, 52)
-			local soon = if i == 2 then 0.8 else 1 -- перед прыжком ступни встают раньше
+			local k = soon or 1
 			foot(side, b + d + 0.28, "b", 7, -9, 14, 70)
-			foot(side, b + d + 0.44 * soon, "b", 7.5, -10, 6, 40)
-			foot(side, b + d + 0.64 * soon, "b", 8, -9, -13, -8)
+			foot(side, b + d + 0.44 * k, "b", 7.5, -10, 6, 40)
+			foot(side, b + d + 0.64 * k, "b", 8, -9, -13, -8)
 			step(b + d, x, z, if side == lead then 0.8 else 0)
 		end
 	end
 
-	-- Последние ладони, присед под прыжок, отрыв.
-	local fly, land = 2.33, 3.4
-	keys("hips", { { 1.863, 0, 15.6, run(1.863) }, { 1.95, 0, 13.2, run(1.95) }, { 2.05, 0, 11.6, gather }, { 2.16, 0, 9, gather - 8 }, { 2.25, 0, 11.8, gather - 14 } })
-	keys("turn", { { 1.863, 50, 5, 4 }, { 1.96, 46, 2, 2 }, { 2.08, 44, -2, 0 }, { 2.18, 46, 0, 0 }, { fly, 26, 0, 0 } })
-	keys("chest", { { 1.883, 24, 6, 3 }, { 1.98, 13, 0, 0 }, { 2.12, 20, -3, 0 }, { 2.22, 22, 0, 0 }, { 2.37, 0, 0, 0 } })
-	keys("head", { { 1.89, 10, 0, 2 }, { 2.0, -3, 0, 0 }, { 2.17, 4, 0, 0 }, { 2.36, -8, 0, 0 } })
-	for side = -1, 1, 2 do
-		local d = if side == 1 then 0 else 0.045
-		local z = run(1.863 + d) - 25
-		hand(side, 1.863 + d, "g", -9.5 * side, 0, z, FLAT, true)
-		hand(side, 2.03 + d, "g", -9.5 * side, 0, z, FLAT)
-		hand(side, 2.08 + d, "g", -9.5 * side, 2.4, z, OFF)
-		step(1.863 + d, -9.5 * side, z, if side == 1 then 1.15 else 0, true)
-		z = gather - 12
-		foot(side, 2.05, "g", -8.5 * side, 0, z, 0, 14, true)
-		foot(side, 2.24, "g", -8.5 * side, 0, z, 0, 14)
-		foot(side, fly, "g", -8.5 * side, 0.2, z, 48, 14)
-		step(2.05, -8.5 * side, z, if side == 1 then 0.9 else 0)
-		step(fly, -8.5 * side, z, if side == 1 then 0.6 else 0)
+	-- Последние ладони, присед и перелёт через упряжку. at: миг, к которому таз приходит в точку to по дуге броска. bend: меньше 2, если вбок уходит раньше.
+	local function leap(at: number, to: Vector3, bend: number?)
+		local function run(t: number): number
+			return s.from + 21 + s.run * (2.05 - t)
+		end
+		local gather, fly = s.from + 21, 2.33
+		keys("hips", { { 1.863, 0, 15.6, run(1.863) }, { 1.95, 0, 13.2, run(1.95) }, { 2.05, 0, 11.6, gather }, { 2.16, 0, 9, gather - 8 }, { 2.25, 0, 11.8, gather - 14 } })
+		keys("turn", { { 1.863, 50, 5, 4 }, { 1.96, 46, 2, 2 }, { 2.08, 44, -2, 0 }, { 2.18, 46, 0, 0 }, { fly, 26, 0, 0 } })
+		keys("chest", { { 1.883, 24, 6, 3 }, { 1.98, 13, 0, 0 }, { 2.12, 20, -3, 0 }, { 2.22, 22, 0, 0 }, { 2.37, 0, 0, 0 } })
+		keys("head", { { 1.89, 10, 0, 2 }, { 2.0, -3, 0, 0 }, { 2.17, 4, 0, 0 }, { 2.36, -8, 0, 0 } })
+		for side = -1, 1, 2 do
+			local d = if side == 1 then 0 else 0.045
+			local z = run(1.863 + d) - 25
+			hand(side, 1.863 + d, "g", -9.5 * side, 0, z, FLAT, true)
+			hand(side, 2.03 + d, "g", -9.5 * side, 0, z, FLAT)
+			hand(side, 2.08 + d, "g", -9.5 * side, 2.4, z, OFF)
+			step(1.863 + d, -9.5 * side, z, if side == 1 then 1.15 else 0, true)
+			z = gather - 12
+			foot(side, 2.05, "g", -8.5 * side, 0, z, 0, 14, true)
+			foot(side, 2.24, "g", -8.5 * side, 0, z, 0, 14)
+			foot(side, fly, "g", -8.5 * side, 0.5, z, 48, 14)
+			step(2.05, -8.5 * side, z, if side == 1 then 0.9 else 0)
+			step(fly, -8.5 * side, z, if side == 1 then 0.6 else 0)
+		end
+		local a0, a1 = T(fly), T(at)
+		local up = (to.Y - 17.5) / (a1 - a0) + G * (a1 - a0) / 2
+		for i = 0, 5 do
+			local u = i / 5
+			local a = a0 + (a1 - a0) * u
+			table.insert(tr.hips, { a, to.X * u ^ (bend or 2) * s.m, 17.5 + up * (a - a0) - G / 2 * (a - a0) ^ 2, s.from + (to.Z - s.from) * u })
+		end
 	end
 
-	-- Перелёт: таз идёт по дуге броска, на ней он и бьёт.
-	local a0, a1 = T(fly), T(3.05)
-	local G = 330
-	local up = (28 - 17.5) / (a1 - a0) + G * (a1 - a0) / 2
-	for i = 0, 5 do
-		local a = a0 + (a1 - a0) * i / 5
-		local u = i / 5
-		table.insert(tr.hips, { a, 6 * u * u, 17.5 + up * (a - a0) - G / 2 * (a - a0) ^ 2, s.from + (Act.HIT - s.from) * u })
+	-- Встал между хранителем и санями, вдохнул, шагнул и рявкнул. x, z: насколько это место сдвинуто от того, где он встаёт после шлепка.
+	local function stance(x: number, z: number)
+		keys("hips", { { 4.42, 12 + x, 13.6, -24.6 + z }, { 4.63, 12 + x, 16.6, -24.4 + z }, { 4.82, 12 + x, 17.2, -23.9 + z }, { 4.92, 12 + x, 16.4, -26 + z }, { 5.02, 12 + x, 14.2, -30 + z }, { 5.17, 12 + x, 15.6, -31.2 + z }, { Act.CUT - 5e-4, 12 + x, 15.4, -31 + z } })
+		keys("turn", { { 4.42, 20, 2, 0 }, { 4.63, -4, 0, 0 }, { 4.82, -8, 2, 0 }, { 4.92, -3, 3, 0 }, { 5.03, 15, -5, 0 }, { 5.2, 9, -4, 0 }, { Act.CUT - 5e-4, 7, -4, 0 } })
+		keys("chest", { { 4.48, 6, 0, 0 }, { 4.65, -11, 0, 0 }, { 4.84, -16, 0, 0 }, { 4.95, -8, 0, 0 }, { 5.06, 12, 0, 0 }, { 5.24, 4, 0, 0 }, { Act.CUT - 5e-4, 0, 0, 0 } })
+		keys("head", { { 4.5, 6, 0, 0 }, { 4.66, -4, 4, 0 }, { 4.84, -12, 6, 0 }, { 4.97, -2, 6, 0 }, { 5.07, 14, 4, 0 }, { 5.28, 9, 4, 0 }, { Act.CUT - 5e-4, 6, 4, 0 } })
+		for side = -1, 1, 2 do
+			local d = if side == 1 then 0 else 0.03
+			hand(side, 4.45 + d, "c", 24, -4, -12, OPEN)
+			hand(side, 4.68 + d, "c", 28, 11, -4, OPEN)
+			hand(side, 4.86 + d, "c", 28, 16, 0, OPEN)
+			hand(side, 4.98 + d / 2, "c", 28, 14, -6, OPEN)
+			hand(side, 5.06 + d / 2, "c", 25, 8, -18, OPEN)
+			hand(side, 5.2 + d, "c", 27, 7, -14, OPEN)
+			hand(side, Act.CUT - 5e-4, "c", 27, 3, -12, OPEN)
+		end
+		foot(-1, 4.8, "g", 20.5 + x, 0, -17 + z, 0, 14)
+		foot(-1, 4.85, "g", 20.5 + x, 0.2, -17 + z, 26, 14)
+		foot(-1, 4.94, "g", 20.5 + x, 10, -29 + z, 4, 12)
+		foot(-1, 5.02, "g", 20 + x, 0, -37 + z, 0, 12, true)
+		foot(-1, Act.CUT - 5e-4, "g", 20 + x, 0, -37 + z, 0, 12)
+		foot(1, Act.CUT - 5e-4, "g", 4.5 + x, 0, -28 + z, 0, 10)
+		step(5.02, 20 + x, -37 + z, 1.3)
 	end
-	keys("hips", { { 3.135, 6.4, 27.6, Act.HIT - 0.8 }, { 3.26, 11, 24.5, 5 }, { land, 13.4, 15.6, -9.5 }, { 3.53, 13, 11.6, -17.5 }, { 3.66, 12.6, 11.2, -21.5 }, { 3.88, 12, 11.4, -24 }, { 4.14, 12, 11.2, -24.6 }, { 4.42, 12, 13.6, -24.6 }, { 4.65, 12, 16.6, -24.4 }, { 4.84, 12, 15.9, -25 }, { 5.02, 12, 14.8, -29.4 }, { 5.2, 12, 15.7, -30.4 }, { 5.42, 12, 15.8, -30.4 }, { 5.5795, 11.4, 15, -30 } })
-	keys("turn", { { 2.5, 16, -14, 0 }, { 2.72, 4, -24, 6 }, { 2.88, 4, -27, 7 }, { 3.05, 24, 14, 6 }, { 3.135, 26, 16, 6 }, { 3.28, 34, 30, 6 }, { 3.5, 42, 20, 2 }, { 3.68, 40, 12, 0 }, { 4.1, 37, 6, 0 }, { 4.42, 20, 2, 0 }, { 4.65, -5, 0, 0 }, { 4.86, -2, 2, 0 }, { 5.03, 12, -5, 0 }, { 5.22, 7, -4, 0 }, { 5.42, 6, -4, 0 }, { 5.5795, 6, -26, 0 } })
-	keys("chest", { { 2.55, -4, -6, 0 }, { 2.78, -12, -17, 6 }, { 2.92, -12, -20, 7 }, { 3.055, 18, 22, 8 }, { 3.135, 20, 24, 8 }, { 3.3, 22, 34, 5 }, { 3.56, 20, 20, 0 }, { 3.76, 18, 8, 0 }, { 4.15, 16, 2, 0 }, { 4.48, 6, 0, 0 }, { 4.72, -11, 0, 0 }, { 4.92, -6, 0, 0 }, { 5.06, 8, 0, 0 }, { 5.28, 0, 0, 0 }, { 5.42, -1, -4, 0 }, { 5.5795, 0, -34, 0 } })
-	keys("head", { { 2.6, 14, 2, 4 }, { 2.88, 30, 4, 6 }, { 3.05, 32, 4, 0 }, { 3.16, 34, 8, -4 }, { 3.34, 22, 10, -6 }, { 3.6, 4, 2, 0 }, { 4.15, 2, 0, 0 }, { 4.5, 6, 0, 0 }, { 4.74, -8, 8, 0 }, { 5.0, -3, 10, 0 }, { 5.12, 6, 8, 0 }, { 5.36, 0, 6, 0 }, { 5.5795, 10, -112, -4 } })
-	-- Правая рука: назад на отрыве, вверх за голову, удар, проводка мимо тела.
-	hand(1, 2.2, "b", 15, -7, 7, TRAIL)
-	hand(1, fly + 0.05, "b", 17, -1, -8, TRAIL)
-	hand(1, 2.46, "c", 23, -3, -5, ASIDE)
-	hand(1, 2.57, "c", 21, 8, -5, OPEN)
-	hand(1, 2.7, "c", 20, 23, -11, COCK)
-	hand(1, 2.86, "c", 14, 29, -10, COCK)
-	hand(1, 2.97, "c", 15, 23, -13, COCK)
-	hand(1, 3.05, "h", 0, 0, 0, SLAP, true)
-	hand(1, 3.135, "h", 0, 0, 0, SLAP)
-	hand(1, 3.2, "h", -1, -1.5, -10, SLAP)
-	hand(1, 3.36, "b", 1, 0, -25, ACROSS)
-	hand(1, 3.56, "b", -10, -2, -18, ACROSS)
-	hand(1, 3.8, "b", -2, -2, -17, ACROSS)
-	hand(1, 4.15, "b", 12, 2, -13, SIDE)
-	hand(1, 4.45, "c", 21, -5, -10, SIDE)
-	hand(1, 4.7, "c", 29, 13, -2, OPEN)
-	hand(1, 4.95, "c", 29, 10, -4, OPEN)
-	hand(1, 5.08, "c", 27, 6, -11, OPEN)
-	hand(1, 5.3, "c", 29, 10, -6, OPEN)
-	hand(1, 5.5795, "c", 24, -8, -6, OPEN)
-	hand(-1, 2.24, "b", 15, -7, 7, TRAIL)
-	hand(-1, fly + 0.07, "b", 17, -1, -10, TRAIL)
-	hand(-1, 2.6, "c", 24, -4, -8, LEAD)
-	hand(-1, 2.86, "c", 23, -8, -12, LEAD)
-	hand(-1, 3.07, "c", 21, -10, 2, HANG)
-	hand(-1, 3.4, "b", 18, -2, -14, REACH)
-	hand(-1, 3.58, "g", 21, 0, -36, FLAT, true)
-	hand(-1, 4.07, "g", 21, 0, -36, FLAT)
-	hand(-1, 4.17, "g", 21, 2.4, -36, OFF)
-	hand(-1, 4.45, "c", 21, -7, -10, SIDE)
-	hand(-1, 4.76, "c", 29, 14, -2, OPEN)
-	hand(-1, 4.98, "c", 29, 11, -4, OPEN)
-	hand(-1, 5.1, "c", 27, 9, -11, OPEN)
-	hand(-1, 5.32, "c", 29, 12, -6, OPEN)
-	hand(-1, 5.5795, "c", 25, -2, -6, OPEN)
-	step(3.58, 21, -36, 0.7, true)
-	for side = -1, 1, 2 do
-		foot(side, 2.43, "b", 7, -13.5, 7, 66)
-		foot(side, 2.68, "b", 9, -10, 1, 34, 16)
+	local function cut(t: number, only: string?)
+		for _, list in { tr, arms } :: { { [string]: { any } } } do
+			for name, track in list do
+				while (not only or string.sub(name, 1, 3) == only) and name ~= "stern" and name ~= "happy" and name ~= "lid" and #track > 0 and track[#track][1] > T(t) do
+					table.remove(track)
+				end
+			end
+		end
 	end
-	foot(-1, 2.98, "b", 8.5, -11, -5, 6, 12)
-	foot(-1, land, "g", 20.5, 0, -17, 0, 14, true)
-	foot(-1, 4.84, "g", 20.5, 0, -17, 0, 14)
-	foot(-1, 4.88, "g", 20.5, 0.2, -17, 26, 14)
-	foot(-1, 4.96, "g", 20.5, 6, -30, 6, 12)
-	foot(-1, 5.021, "g", 20, 0, -37, 0, 12, true)
-	foot(-1, 5.5795, "g", 20, 0, -37, 0, 12)
-	foot(1, 2.98, "b", 8.5, -8.5, 3, 24, 12)
-	foot(1, land, "b", 8, -9.5, -5, 0, 12)
-	foot(1, 3.52, "g", 4.5, 0, -28, 0, 10, true)
-	foot(1, 5.44, "g", 4.5, 0, -28, 0, 10)
-	foot(1, 5.5, "g", 4, 1.5, -27, 14, 24)
-	foot(1, 5.5795, "g", 2, 2, -24, 8, 60)
-	step(land, 20.5, -17, 1.6)
-	step(3.52, 4.5, -28, 1.6)
-	step(5.021, 20, -37, 1.1)
+	return { s = s, cut = cut, aim = AIM, T = T, tracks = tr, key = key, keys = keys, hand = hand, foot = foot, step = step, bound = bound, leap = leap, stance = stance }
+end
 
-	-- Склейка. Присел у саней сбоку: лицо сверху к игроку, потом ладонь на задок и толчок.
+-- Склейка. Присел у саней сбоку: ещё хмурый, увидел игрока и подобрел, ладонь на задок и толчок.
+local function sled(k: Kit)
+	local keys, hand, foot = k.keys, k.hand, k.foot
 	local yaw = -150
 	local fx, fz = math.sin(rad(yaw)), -math.cos(rad(yaw)) -- куда он смотрит, вбок и по трассе
 	local hx, hz = 15, -25
 	local function spot(right: number, ahead: number): (number, number)
 		return hx + fz * right + fx * ahead, hz - fx * right + fz * ahead
 	end
-	local C = 5.58
-	keys("hips", { { C, hx + 1, 12, hz - 1 }, { 5.74, hx, 10.9, hz }, { 6.05, hx, 11.2, hz }, { 6.2, hx, 11.1, hz }, { 6.42, hx + 1.4, 10.8, hz - 3.4 }, { 6.6, hx - 1.4, 11.6, hz + 3.6 }, { 6.72, hx - 2, 12.4, hz + 5 }, { 7.0, hx - 1, 13.6, hz + 3.6 }, { 7.7, hx - 1, 16.1, hz + 3 }, { 9.2, hx - 1, 16, hz + 3 } })
-	keys("turn", { { C, 26, yaw - 4, 0 }, { 5.76, 32, yaw, 0 }, { 6.2, 31, yaw, 0 }, { 6.44, 27, yaw + 12, 0 }, { 6.6, 38, yaw - 14, 0 }, { 6.73, 35, yaw - 18, 0 }, { 7.0, 14, yaw - 8, 0 }, { 7.7, 2, yaw - 8, 0 }, { 9.2, 2, yaw - 8, 0 } })
-	keys("chest", { { C, 12, 8, 0 }, { 5.8, 20, 4, 0 }, { 5.98, 15, 2, 0 }, { 6.2, 19, 0, 0 }, { 6.46, 16, 12, 0 }, { 6.62, 24, -22, 0 }, { 6.77, 21, -24, 0 }, { 7.05, 1, -4, 0 }, { 7.4, -3, 0, 0 }, { 9.2, -2, 0, 0 } })
-	keys("head", { { C, 24, yaw + 26, 6 }, { 5.8, 30, yaw + 24, 9 }, { 6.05, 27, yaw + 22, 5 }, { 6.25, 30, yaw + 10, 0 }, { 6.46, 26, yaw + 6, 0 }, { 6.64, 22, yaw - 8, 0 }, { 6.84, 14, yaw + 6, 0 }, { 7.1, 4, yaw + 16, 4 }, { 9.2, 3, yaw - 6, 4 } })
+	local C = Act.CUT
+	keys("hips", { { C, hx, 11.9, hz - 0.4 }, { 5.74, hx, 11.9, hz }, { 5.86, hx, 12.2, hz }, { 6.04, hx, 11.1, hz }, { 6.2, hx, 11, hz }, { 6.44, hx + 2.4, 9.4, hz - 6 }, { 6.6, hx - 1.3, 11.6, hz + 4 }, { 6.72, hx - 3, 12.6, hz + 6.4 }, { 7.0, hx - 2, 13.6, hz + 5 }, { 7.7, hx - 1, 16.1, hz + 3 }, { 9.2, hx - 1, 16, hz + 3 } })
+	keys("turn", { { C, 29, yaw + 3, 0 }, { 5.76, 31, yaw, 0 }, { 6.2, 31, yaw, 0 }, { 6.44, 25, yaw + 20, 0 }, { 6.6, 40, yaw - 14, 0 }, { 6.73, 37, yaw - 18, 0 }, { 7.0, 14, yaw - 8, 0 }, { 7.7, 2, yaw - 8, 0 }, { 9.2, 2, yaw - 8, 0 } })
+	keys("chest", { { C, 12, 10, 0 }, { 5.62, 12, 9, 0 }, { 5.86, 13, 4, 0 }, { 6.04, 17, 2, 0 }, { 6.2, 18, 0, 0 }, { 6.46, 14, 14, 0 }, { 6.63, 17, -22, 0 }, { 6.78, 22, -24, 0 }, { 7.05, 1, -4, 0 }, { 7.4, -3, 0, 0 }, { 9.2, -2, 0, 0 } })
+	keys("head", { { C, 14, yaw + 52, 2 }, { 5.62, 15, yaw + 51, 2 }, { 5.77, 29, yaw + 24, 8 }, { 6.05, 27, yaw + 22, 5 }, { 6.25, 30, yaw + 10, 0 }, { 6.46, 26, yaw + 6, 0 }, { 6.64, 22, yaw - 8, 0 }, { 6.84, 14, yaw + 6, 0 }, { 7.1, 4, yaw + 16, 4 }, { 9.2, 3, yaw - 6, 4 } })
+	keys("eye", { { 0, 0 }, { 5.57, 0 }, { 5.64, -15 }, { 5.7, -15 }, { 5.79, 0 }, { 9, 0 } }) -- глаза приходят раньше головы
 	local rx, rz = spot(8.5, 3)
 	local lx, lz = spot(-9, -1)
 	local kx, kz = spot(16, 17)
 	foot(1, C, "g", rx, 0, rz, 0, -yaw + 10)
 	foot(1, 9.2, "g", rx, 0, rz, 0, -yaw + 10)
 	foot(-1, C, "g", lx, 0, lz, 0, yaw + 12)
+	foot(-1, 6.42, "g", lx, 0, lz, 0, yaw + 12)
+	foot(-1, 6.6, "g", lx, 0.2, lz, 30, yaw + 12) -- толкает с носка
+	foot(-1, 6.8, "g", lx, 0.2, lz, 26, yaw + 12)
+	foot(-1, 7.05, "g", lx, 0, lz, 0, yaw + 12)
 	foot(-1, 9.2, "g", lx, 0, lz, 0, yaw + 12)
-	-- Правая держит вес на земле, потом машет.
+	-- Правая держит вес на земле, потом опускается вдоль тела.
 	local lean = CFrame.Angles(0, rad(yaw), 0)
 	local flat = { lean:VectorToWorldSpace(FLAT[1]), FLAT[2] }
 	local off = { lean:VectorToWorldSpace(OFF[1]), lean:VectorToWorldSpace(OFF[2]) }
@@ -259,30 +279,42 @@ function Act.plan(bo: Act, s: Stage)
 	hand(1, 7.08, "c", 19, -4, -9, SIDE)
 	hand(1, 7.5, "b", 15, -5, -4, SIDE)
 	hand(1, 9.2, "b", 15, -5, -4, SIDE)
-	-- Левая: поправила сани двумя пальцами, легла на задок, толкнула и пошла следом.
-	hand(-1, C, "b", 14, -2, -15, HANG)
-	hand(-1, 5.78, "g", 1.5, 10.8, -11, PUSH)
+	-- Левая: поправила сани, легла на задок, толкнула и пошла следом.
+	hand(-1, C, "g", 3, 13, -14, PUSH)
+	hand(-1, 5.62, "g", 3, 13, -14, PUSH)
+	hand(-1, 5.8, "g", 1.5, 10.6, -11, PUSH)
 	hand(-1, 5.92, "g", 1.5, 10, -10.4, PUSH)
 	hand(-1, 6.06, "g", 1.6, 11, -11, PUSH)
 	hand(-1, 6.2, "g", 0.6, 8.5, -8, PUSH)
-	hand(-1, 6.3, "g", 0.6, 8.5, -8, PUSH)
-	hand(-1, 6.44, "g", 0.6, 8.5, -9.4, PUSH)
+	hand(-1, 6.24, "g", 0.6, 8.5, -8, PUSH)
+	hand(-1, 6.44, "g", 0.6, 8.5, -11.2, PUSH)
 	hand(-1, 6.6, "g", 0.6, 8.5, -8, PUSH)
-	hand(-1, 6.72, "g", 0.4, 10, 3, PUSH)
-	-- Толкнувшая рука не опускается, а сразу поднимается и машет: камера уходит за санями и застаёт только первый взмах.
+	hand(-1, 6.72, "g", 0.4, 10, 4, PUSH)
+	-- Толкнувшая рука не опускается, а сразу поднимается и машет в стороне от лица: камера уходит за санями и застаёт первый взмах.
+	hand(-1, 6.81, "c", 29, 5, -9, WAVE)
 	for i = 0, 7 do
-		hand(-1, 6.88 + i * 0.22, "c", if i % 2 == 0 then 22 else 14, if i % 2 == 0 then 8 else 10, -13, WAVE)
+		hand(-1, 6.93 + i * 0.22, "c", if i % 2 == 0 then 30 else 22, if i % 2 == 0 then 16 else 18, -4, WAVE)
 	end
+end
 
-	-- Лицо: грозное до удара, на вставании хмурое, при виде саней добреет.
-	keys("brow", { { 0, 24 }, { 2.4, 24 }, { 2.8, 26 }, { 3.4, 26 }, { 4.6, 22 }, { 5.02, 26 }, { 5.45, 14 }, { 5.62, 2 }, { 5.9, -10 }, { 6.4, -6 }, { 6.6, 4 }, { 7, -10 }, { 9, -10 } })
-	keys("lip", { { 0, 28 }, { 2.7, 28 }, { 3.0, 30 }, { 3.6, 22 }, { 4.7, 26 }, { 5.4, 12 }, { 5.62, 0 }, { 5.92, -12 }, { 6.5, -8 }, { 7, -12 }, { 9, -12 } })
-	keys("low", { { 0, 6 }, { 5.4, 8 }, { 5.6, 8 }, { 5.94, 24 }, { 6.5, 14 }, { 7, 24 }, { 9, 24 } })
-	keys("lid", { { 0, 6 }, { 2.8, 13 }, { 3.4, 13 }, { 5.4, 10 }, { 5.6, 4 }, { 5.8, 4 }, { 5.84, 40 }, { 5.92, 6 }, { 7, 8 }, { 9, 8 } })
-	keys("jaw", { { 0, 6 }, { 2.4, 8 }, { 2.9, 22 }, { 3.1, 26 }, { 3.5, 8 }, { 4.1, 4 }, { 4.62, 14 }, { 4.9, 24 }, { 5.2, 20 }, { 5.44, 4 }, { 5.76, 3 }, { 5.86, 13 }, { 6.02, 8 }, { 6.3, 4 }, { 6.6, 12 }, { 7, 7 }, { 9, 7 } })
-	-- Сгиб пальцев: правая, левая.
-	keys("curl", { { 0, 6, 6 }, { 2.3, 20, 20 }, { 2.8, -6, 0 }, { 3.05, 4, 24 }, { 3.5, 26, 6 }, { 4.3, 24, 20 }, { 4.7, -4, -4 }, { 5.4, -2, -2 }, { 5.5795, 10, 10 }, { C, 6, 34 }, { 5.76, 6, 30 }, { 5.92, 6, 44 }, { 6.08, 6, 20 }, { 6.2, 6, 4 }, { 6.6, 6, 2 }, { 6.75, 20, 4 }, { 6.95, 20, -4 }, { 9, 20, -4 } })
-	bo.tracks, bo.limbs = tr, arms
+function Act.plan(bo: Act, s: Stage)
+	bo.stage = s
+	local k = kit(bo, s)
+	local C = Act.CUT
+	k.keys("stern", { { 0, 1 }, { 5.74, 1 }, { 5.92, 0 }, { 9, 0 } })
+	k.keys("happy", { { 0, 0 }, { 5.78, 0 }, { 5.98, 1 }, { 6.4, 0.8 }, { 6.6, 0.4 }, { 7, 1 }, { 9, 1 } })
+	k.keys("lid", { { 0, 0 }, { 5.68, 0 }, { 5.725, 38 }, { 5.745, 38 }, { 5.8, 0 }, { 7.6, 0 }, { 7.65, 38 }, { 7.67, 38 }, { 7.75, 0 }, { 9, 0 } })
+	Ways[s.way].plan(k)
+	sled(k)
+	k.keys("jaw", { { C - 5e-4, 4 }, { C, 5 }, { 5.74, 4 }, { 5.86, 14 }, { 6.02, 9 }, { 6.3, 5 }, { 6.6, 12 }, { 7, 8 }, { 9, 8 } })
+	k.keys("curl", { { C - 5e-4, 0, 0 }, { C, 6, 26 }, { 5.78, 6, 30 }, { 5.92, 6, 42 }, { 6.08, 6, 20 }, { 6.2, 6, 4 }, { 6.6, 6, 2 }, { 6.75, 20, 4 }, { 6.95, 20, -4 }, { 9, 20, -4 } })
+	for _, list: { any } in { bo.tracks, bo.limbs } :: { any } do -- части добавляют ключи каждая от себя
+		for _, track in list do
+			table.sort(track, function(a: any, b: any): boolean
+				return a[1] < b[1]
+			end)
+		end
+	end
 end
 
 -- Место кисти или стопы: соседние ключи переводятся в мир из своего пространства, кривая идёт уже там. Поэтому рука, лежащая на земле, не едет за телом.
@@ -295,7 +327,7 @@ local function grip(bo: Act, keys: { Grip }, t: number, heading: CFrame, chest: 
 		if k.world then
 			return k.world
 		end
-		local base = if k[2] == "g" then stage.at(k[3].X, k[3].Y, k[3].Z) * CFrame.Angles(0, math.pi, 0) elseif k[2] == "b" then heading elseif k[2] == "c" then chest else (stage.at(0, 0, 0) * CFrame.Angles(0, math.pi, 0)).Rotation + stage.hit
+		local base = if k[2] == "g" then stage.at(k[3].X, k[3].Y, k[3].Z) * CFrame.Angles(0, math.pi, 0) elseif k[2] == "b" then heading elseif k[2] == "c" then chest else stage.turn * (stage.at(0, 0, 0) * CFrame.Angles(0, math.pi, 0)).Rotation + stage.hit
 		local p = if k[2] == "g" then base.Position else base * k[3]
 		local a, b = base:VectorToWorldSpace(k[4]), base:VectorToWorldSpace(k[5])
 		local down = -k[4].Unit.Y
@@ -345,20 +377,12 @@ function Act.step(bo: Act, t: number, dt: number)
 	put(d, "Head", neck:Inverse() * look)
 	for name, side in SIDES do
 		local palm = grip(bo, bo.limbs["Arm" .. name], t, heading, chest, road)
-		Puppet.reach(d, "Arm" .. name, palm * CFrame.new(-HAND * V(side, 1, 1)), chest:VectorToWorldSpace(V(0.75 * side, if t > stage.clock(5.58) and side < 0 then 0 else -0.4, 0.6)), 3.5)
+		Puppet.reach(d, "Arm" .. name, palm * CFrame.new(-HAND * V(side, 1, 1)), chest:VectorToWorldSpace(V(0.75 * side, if t > stage.clock(Act.CUT) and side == -stage.m2 then 0 else -0.4, 0.6)), 3.5)
 		-- Стопа задана носком и подъёмом, а Puppet.palm ждёт «вниз» и «вперёд».
 		local ball = grip(bo, bo.limbs["Leg" .. name], t, heading, chest, road)
 		local toe, up = -ball.UpVector, ball.LookVector
 		ball = Puppet.palm(-up, toe) + ball.Position
 		Puppet.reach(d, "Leg" .. name, ball * CFrame.new(-FOOT * V(side, 1, 1)), heading:VectorToWorldSpace(V(0.4 * side, 0, -1)), 0)
-	end
-	-- Снег лежит на плече сверху: с опущенной рукой он едет вместе, с поднятой почти остаётся на месте.
-	local level = base.Rotation * euler(pitch * 0.3, yaw, 0)
-	for name in SIDES do
-		local arm = d.at["Arm" .. name .. "1"]
-		local off = CFrame.new((d.rig.nodes :: any)[d.rig.index["Snow" .. name]].offset.Position)
-		local down = -(d.at["Arm" .. name .. "2"].Position - arm.Position).Unit.Y
-		put(d, "Snow" .. name, off:Inverse() * (arm.Rotation:Inverse() * level:Lerp(arm.Rotation, 0.5 + 0.35 * down)) * off)
 	end
 	local right, left = at(tr.curl, t)
 	for name in SIDES do
@@ -373,13 +397,14 @@ function Act.step(bo: Act, t: number, dt: number)
 		put(d, "Fingers" .. name .. "2", CFrame.Angles(rad(curl * 1.2 + (-20 - curl * 1.2) * flat), 0, 0))
 		put(d, "Thumb" .. name, CFrame.Angles(rad(curl * 0.5 + (-38 - curl * 0.5) * flat), 0, 0))
 	end
-	local jaw, brow, lip, low, lid = at(tr.jaw, t), at(tr.brow, t), at(tr.lip, t), at(tr.low, t), at(tr.lid, t)
-	put(d, "Jaw", CFrame.Angles(-rad(jaw), 0, 0))
-	for name, side in SIDES do
-		put(d, "Brow" .. name, CFrame.Angles(-rad(math.max(0, brow) * 0.4), 0, rad(brow * side)))
-		put(d, "Lip" .. name, CFrame.Angles(0, 0, -rad(lip * side)))
-		put(d, "Low" .. name, CFrame.Angles(rad(low), 0, 0))
+	-- Лицо ставит Bo по этим двум числам: здесь только веки, челюсть и глаза.
+	bo.stern, bo.happy = at(tr.stern, t), at(tr.happy, t)
+	local lid, eye = at(tr.lid, t), at(tr.eye, t)
+	put(d, "Jaw", CFrame.Angles(-rad((at(tr.jaw, t))), 0, 0))
+	for name in SIDES do
 		put(d, "Lid" .. name, CFrame.Angles(-rad(lid), 0, 0))
+		put(d, "Low" .. name, CFrame.Angles(rad(lid * 0.8), 0, 0))
+		put(d, "Eye" .. name, CFrame.Angles(0, rad(eye), 0))
 	end
 	Puppet.finish(d, dt)
 end

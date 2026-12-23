@@ -23,6 +23,7 @@ export type Bo = {
 	springs: { [string]: Spring }, kept: { [string]: { CFrame } }, t: number, pos: Vector3?, vel: Vector3, push: Vector3,
 	gaze: { number }, mix: { [string]: number }, grip: { [string]: { number } }, phase: number, run: number, last: Vector3?,
 	lumps: { Lump }, shed: { [string]: number }, wind: { [string]: number },
+	snow: { [string]: CFrame }, -- как лежал снег на плечах в прошлом кадре сцены
 	stage: boolean?, -- тело ведёт сцена спасения по своим ключам: здесь остаются лицо, борода, снег, дерево и птицы
 }
 
@@ -82,7 +83,7 @@ function Bo.new(height: number?): Bo
 	-- Ветки медленнее ствола, грозди быстрее и мягче всех: крона приходит за плечом и качается ещё три-четыре раза.
 	return {
 		rig = rig, tree = part("bo_rowan"), birds = birds, stern = 0, happy = 0, open = 0, fly = false, kept = {}, t = 0, vel = Vector3.zero, push = Vector3.zero,
-		hand = {}, since = 0, gaze = { 0, 0, 0, 0 }, mix = {}, grip = { L = { 0, 0, 0, 0, 0 }, R = { 0, 0, 0, 0, 0 } }, phase = 0, run = 0, lumps = {}, shed = { L = 0, R = 0 }, wind = {},
+		hand = {}, since = 0, gaze = { 0, 0, 0, 0 }, mix = {}, grip = { L = { 0, 0, 0, 0, 0 }, R = { 0, 0, 0, 0, 0 } }, phase = 0, run = 0, lumps = {}, snow = {}, shed = { L = 0, R = 0 }, wind = {},
 		springs = {
 			Trunk = spring(1.1, 0.35, 9, 0.006), BranchA = spring(0.8, 0.22, 16, 0.02), BranchB = spring(0.9, 0.22, 16, 0.02), Back = spring(0.84, 0.22, 16, 0.02),
 			Snow = spring(2.2, 0.3, math.deg(0.8), 0), -- не угол, а высота подскока в studs
@@ -424,7 +425,19 @@ local function drape(self: Bo, dt: number)
 		local along = rig.nodes[rig.index["Arm" .. s .. "2"]].offset.Position.Unit
 		local up = ease((math.acos(clamp(along:Dot(arm * along), -1, 1)) - rad(52)) / rad(18))
 		local inward = arm:VectorToObjectSpace(V3(if s == "L" then 1.1 else -1.1, 0, 0)) * up
-		add(self, "Snow" .. s, CFrame.new((inward + V3(0, hop, 0)) * rig.scale) * CFrame.fromAxisAngle(axis, -math.min(bend * 0.5, 0.3)))
+		local lag = CFrame.fromAxisAngle(axis, -math.min(bend * 0.5, 0.3))
+		if self.stage then
+			-- В сцене рука уходит далеко вперёд и вниз: снег остаётся на плече и наклоняется за ней не больше чем на 25 градусов, иначе торчал бы шипом.
+			local to = arm * along
+			local over = along:Cross(to)
+			local tip = if over.Magnitude > 1e-3 then CFrame.fromAxisAngle(over.Unit, math.min(math.acos(clamp(along:Dot(to), -1, 1)), rad(25))) else CFrame.identity
+			local off = CFrame.new(rig.nodes[rig.index["Snow" .. s]].offset.Position)
+			lag = tip:Lerp(arm * lag.Rotation, up)
+			lag = (self.snow[s] or lag):Lerp(lag, 1 - exp(-dt * 16)) -- рука проносится быстро, снег за ней не дёргается
+			self.snow[s] = lag
+			lag = off:Inverse() * arm:Inverse() * lag * off
+		end
+		add(self, "Snow" .. s, CFrame.new((inward + V3(0, hop, 0)) * rig.scale) * lag)
 		if (up > 0.5 or hop > 0.45) and self.t > self.shed[s] then
 			shed(self, s)
 			self.shed[s] = 1e9

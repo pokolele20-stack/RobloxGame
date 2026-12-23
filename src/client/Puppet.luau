@@ -10,7 +10,7 @@ export type Key = { any } -- { время, x, y, z, snap = удар: прихо�
 export type Track = { Key }
 type Soft = { tip: Vector3, w: number, z: number, limit: number, share: number, q: Vector3?, v: Vector3, was: Vector3 }
 type Limb = { up: string, bones: { string }, joint: CFrame, l1: number, l2: number, rest1: CFrame, rest2: CFrame, axis: Vector3, side: Vector3?, dir: Vector3, twist: number, turn: number }
-export type Doll = { rig: Rig.Rig, at: { [string]: CFrame }, rot: { [string]: CFrame }, soft: { [string]: Soft }, limbs: { [string]: Limb }, root: string, dt: number }
+export type Doll = { rig: Rig.Rig, at: { [string]: CFrame }, rot: { [string]: CFrame }, soft: { [string]: Soft }, limbs: { [string]: Limb }, root: string, dt: number, loose: number } -- loose: во сколько раз сильнее отстаёт мягкое
 
 -- Ход кривой между ключами b и c. Через промежуточный ключ она идёт не сбавляя, у крайней точки замирает и дальше ключа не проскакивает.
 -- Соседи ближе 2 мс это склейка: через неё кривая не тянется.
@@ -79,7 +79,7 @@ end
 -- soft: кость -> { конец от точки сгиба, частота Гц, затухание, предел градусов, доля инерции }, в единицах модели.
 function Puppet.new(rig: Rig.Rig, soft: { [string]: { any } }, limbs: { string }): Doll
 	local nodes = rig.nodes :: any
-	local d: Doll = { rig = rig, at = {}, rot = {}, soft = {}, limbs = {}, root = nodes[1].name, dt = 0 }
+	local d: Doll = { rig = rig, at = {}, rot = {}, soft = {}, limbs = {}, root = nodes[1].name, dt = 0, loose = 1 }
 	for name, s in soft do
 		if rig:has(name) then
 			d.soft[name] = { tip = s[1] * rig.scale, w = s[2] * 2 * math.pi, z = s[3], limit = math.rad(s[4]), share = s[5], v = Vector3.zero, was = Vector3.zero }
@@ -170,7 +170,8 @@ function Puppet.reach(d: Doll, name: string, goal: CFrame, pole: Vector3, shrug:
 end
 
 -- Мягкая часть: конец на пружине тянется за своим местом и опаздывает, когда тело разгоняется, встаёт или бьёт.
-local function lag(s: Soft, base: CFrame, dt: number): CFrame
+local function lag(s: Soft, base: CFrame, dt: number, loose: number): CFrame
+	local share = s.share * loose
 	local goal = base * s.tip
 	local q = s.q or goal
 	if not s.q then
@@ -179,8 +180,8 @@ local function lag(s: Soft, base: CFrame, dt: number): CFrame
 	local step = goal - s.was
 	s.was = goal
 	if dt > 0 then
-		q += step * (1 - s.share)
-		local speed = step * s.share / dt
+		q += step * (1 - share)
+		local speed = step * share / dt
 		s.v += ((goal - q) * (s.w * s.w) - (s.v - speed) * (2 * s.z * s.w)) * dt
 		q += s.v * dt
 	end
@@ -216,7 +217,7 @@ function Puppet.finish(d: Doll, dt: number)
 		local base = d.at[nodes[node.parent].name] * node.offset
 		local s = d.soft[node.name]
 		if s then
-			rot *= lag(s, base * rot, dt)
+			rot *= lag(s, base * rot, dt, d.loose)
 		end
 		d.at[node.name] = base * rot
 		d.rig:shift(node.name, rot)

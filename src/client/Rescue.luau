@@ -19,6 +19,7 @@ local Sound = require(script.Parent.Sound)
 local Puppet = require(script.Parent.Puppet)
 local Bo = require(script.Parent.Bo)
 local Act = require(script.Parent.BoRescue)
+local Ways = require(script.Parent.BoWays)
 local Fall = require(script.Parent.Fall)
 local Drift = require(script.Parent.Drift)
 
@@ -29,27 +30,25 @@ export type Options = { s: Sim.State, party: any, zone: number, skid: number, sk
 
 local V = Vector3.new
 local PUSH = 6.6 -- кадр толчка, на него приходится первая доля музыки заезда
-local LEAP, HIT, FREE = 2.26, 3.05, 3.135 -- прыжок, удар, конец стоп-кадра
--- Звуки стоят на долях музыки: до толчка ровно четыре такта, такт 1,579 с.
+local LEAP, HIT, THAW, CUT = 2.26, 3.05, 3.135, Act.CUT -- прыжок, удар, конец стоп-кадра, склейка к саням
+-- Звуки стоят на долях музыки: до толчка ровно четыре такта, такт 1,579 с. Что звучит между прыжком и вставанием, знает приём.
 local CUES: { { any } } = {
 	{ 0.284, "bo_far" }, { 0.679, "bo_far" }, { 1.074, "bo_gallop" }, { 1.468, "bo_gallop" }, { 1.863, "bo_gallop" },
-	{ LEAP, "bo_fly" }, { HIT, "bo_hit" }, { 3.837, "bo_fall" }, { 4.232, "bo_fall", 1.15 }, { 4.63, "bo_growl" }, { 5.42, "bo_hum" }, { 5.82, "bo_breath" }, { PUSH, "bo_push" },
+	{ 4.95, "bo_growl" }, { CUT, "bo_hum" }, { 5.82, "bo_breath" }, { PUSH, "bo_push" },
 }
 local LAST = 6.1 -- пропуск переводит сюда: толчок виден всегда
 local NEAR = 42 -- длиннее этого упряжка на время сцены подбирается: Бо перелетает её одним прыжком
 local FAST = 130 -- быстрее этого он над ней не летит, лучше меньше замедления
 
--- Камеры: till конец плана, eye откуда, aim куда, в мерках сцены (вбок, вверх, вперёд от саней), fov угол. follow: aim считается от летящего хранителя.
-type Shot = { till: number, eye: Puppet.Track, aim: Puppet.Track, fov: Puppet.Track, follow: number? }
-local SHOTS: { Shot } = {
-	{ till = 0.8, eye = { { 0, -16, 5.5, 16 }, { 0.8, -14, 6, 14.5 } }, aim = { { 0, 0, 11.5, -1 }, { 0.8, 0, 12.5, -1 } }, fov = { { 0, 52 }, { 0.8, 50 } } },
-	{ till = 2.2, eye = { { 0.8, -23, 27, -36 }, { 2.2, -22, 25, -34 } }, aim = { { 0.8, 0, 12, 150 }, { 1.5, 0, 12, 110 }, { 2.2, 1, 17, 72 } }, fov = { { 0.8, 20 }, { 1.5, 26 }, { 2.2, 38 } } },
-	{ till = 2.93, eye = { { 2.2, -12.5, 2.6, -6 }, { 2.93, -13.5, 2.4, -9 } }, aim = { { 2.2, 1, 15, 44 }, { 2.5, 2, 24, 36 }, { 2.93, 2, 36, 16 } }, fov = { { 2.2, 56 }, { 2.93, 66 } } },
-	{ till = 3.4, eye = { { 2.93, -44, 11, -42 }, { 3.4, -46, 11, -46 } }, aim = { { 2.93, 0, 28, 6 }, { HIT, 0, 26, 2 }, { 3.4, 2, 20, -14 } }, fov = { { 2.93, 60 }, { HIT, 54 }, { 3.4, 62 } } },
-	{ till = 4.5, eye = { { 3.4, -46, 12, -74 }, { 4.0, -46, 12, -104 }, { 4.5, -42, 13, -112 } }, aim = { { 3.4, 0, 17, 8 }, { 3.8, 0, 13, 8 }, { 4.5, 0, 9, 8 } }, fov = { { 3.4, 66 }, { 4.5, 56 } }, follow = 1 },
-	{ till = 5.58, eye = { { 4.5, -25, 6, -129 }, { 5.58, -25, 6.5, -124 } }, aim = { { 4.5, 22, 19, -40 }, { 5.58, 19, 19, -40 } }, fov = { { 4.5, 46 }, { 5.58, 42 } } },
-	{ till = 6.1, eye = { { 5.58, -13, 7, 9 }, { 6.1, -12, 7.4, 7.5 } }, aim = { { 5.58, 7, 19, -9 }, { 6.1, 6, 18, -9 } }, fov = { { 5.58, 62 }, { 6.1, 58 } } },
-	{ till = 99, eye = { { 6.1, -37, 12, 5 }, { 6.6, -38, 14, 2 } }, aim = { { 6.1, 4, 17, -11 }, { 6.6, 3, 16, -8 } }, fov = { { 6.1, 58 }, { 6.6, 60 } } },
+-- Общие планы; между скачкой и противостоянием камеры ставит приём. Все стоят со стороны плюса: упряжка бежит вправо, хранитель слева.
+local OPEN: { Ways.Shot } = {
+	{ till = 0.8, eye = { { 0, 16, 5.5, 16 }, { 0.8, 14, 6, 14.5 } }, aim = { { 0, 0, 11.5, -1 }, { 0.679, 0, 12.4, -1 }, { 0.8, 0, 12.5, 0.4 } }, fov = { { 0, 52 }, { 0.8, 50 } } },
+	{ till = 2.2, eye = { { 0.8, 23, 27, -36 }, { 2.2, 22, 25, -34 } }, aim = { { 0.8, 0, 12, 150 }, { 1.5, 0, 12, 110 }, { 2.2, -1, 20, 72 } }, fov = { { 0.8, 22 }, { 1.5, 23 }, { 2.2, 27 } } },
+}
+local CLOSE: { Ways.Shot } = {
+	{ till = CUT, eye = { { 4.5, 84, 12, -70 }, { 5.42, 79, 12, -68 } }, aim = { { 4.5, 0, 22, -58 }, { 5.42, 0, 22, -58 } }, fov = { { 4.5, 48 }, { 5.42, 46 } } },
+	{ till = LAST, eye = { { CUT, -13, 7, 9 }, { 6.1, -12, 7.4, 7.5 } }, aim = { { CUT, 7, 19, -9 }, { 6.1, 6, 18, -9 } }, fov = { { CUT, 62 }, { 6.1, 58 } } },
+	{ till = 99, eye = { { 6.1, -37, 12, 5 }, { 6.6, -38, 14, 2 } }, aim = { { 6.1, 4, 17, -11 }, { 6.6, 3, 16, -8 }, { 7.1, 3, 17, -9 } }, fov = { { 6.1, 58 }, { 6.6, 60 } } },
 }
 
 local now: Options? = nil
@@ -64,6 +63,12 @@ local skipped = false
 local far = 0 -- докуда по дороге Бо уже расчистил
 local base = 0 -- где на трассе стоят сани
 local side0 = 0 -- и на сколько они сбоку
+local m, m2 = 1, 1 -- зеркало сцены: до склейки у саней и после
+local way: Ways.Way = Ways.slap
+local shots: { Ways.Shot } = {}
+local cues: { { any } } = CUES
+local perch = CFrame.identity -- место снегиря на носу саней
+local trail: Vector3? = nil -- докуда дошла борозда
 local rows: { { ahead: number, lane: number, near: number, by: number } } = {} -- места зверей: обычное и подобранное
 local shift = 0 -- насколько ладонь качнула сани
 
@@ -75,7 +80,8 @@ end
 -- Камера, музыка и звук идут по настоящему, поэтому удар всегда на своей доле.
 local rates: { { number } } = {}
 local function timing(slow: number)
-	rates = { { 0, 1 }, { 2.4, 1 }, { 2.5, slow }, { 2.84, slow }, { 2.95, 1 }, { HIT, 1 }, { HIT + 0.001, 0.03 }, { FREE, 0.03 }, { FREE + 0.02, 0.7 }, { 3.5, 1 }, { 99, 1 } }
+	local a, b = way.slow[1], way.slow[2]
+	rates = { { 0, 1 }, { a - 0.1, 1 }, { a, slow }, { b, slow }, { b + 0.07, 1 }, { HIT + 0.034, 1 }, { HIT + 0.035, 0.03 }, { THAW, 0.03 }, { THAW + 0.02, 0.7 }, { 3.5, 1 }, { 99, 1 } }
 end
 timing(1)
 local function clock(time: number): number
@@ -96,13 +102,14 @@ local function ease(u: number): number
 	return u * u * (3 - 2 * u)
 end
 
-function Rescue.warm(_zone: number)
+function Rescue.warm(zone: number)
 	if not bo then
 		local w = Bo.new(48)
+		w.stage = true
 		whole, bo = w, Act.new(w.rig)
 		w.rig:place(CFrame.new(0, -400, 0))
 		Bo.step(w, 0.01)
-		snow = Drift.new(Rig.root)
+		snow = Drift.new(Rig.root, Zones.list[zone].ground)
 	end
 end
 
@@ -159,20 +166,54 @@ local function line(party: any, close: number, away: number)
 	end
 end
 
+-- Где у саней нос: доля длины и высоты корпуса, на которой плоско. Сани разные, сетка у каждых своя.
+local NOSE: { [string]: { number } } = {
+	sled_husky = { -0.28, 0.185 }, sled_start = { -0.245, 0.255 }, sled_moss = { -0.36, 0.28 }, sled_crystal = { -0.35, 0.26 }, sled_sun = { -0.35, 0.39 }, sled_candy = { -0.3, 0.17 },
+	sled_lava = { -0.34, 0.3 }, sled_shroom = { -0.38, 0.15 }, sled_comet = { -0.32, 0.35 }, sled_yeti = { -0.26, 0.23 }, sled_aurora = { -0.32, 0.48 }, sled_drakkar = { -0.3, 0.37 },
+}
+local function nose(party: any): CFrame
+	local rig = party.sled
+	local spec, body = NOSE[rig.id], rig.model:FindFirstChild("Body__Skin", true)
+	local at = CFrame.new(0, 6.5, -4.5)
+	if spec and body then
+		at = party.frame:Inverse() * CFrame.new((body.CFrame * CFrame.new(0, spec[2] * body.Size.Y, spec[1] * body.Size.Z)).Position)
+		at = CFrame.new(at.Position)
+	end
+	return at * CFrame.Angles(0, math.pi, 0) -- лицом к игроку
+end
+
 function Rescue.play(o: Options)
 	Rescue.warm(o.zone)
 	now, t, skipped, shift = o, 0, false, 0
 	base, side0 = o.s.d + o.skid, o.s.x
 	far = base + 260
 	local from = gather(o.party) + 20
-	timing(math.clamp(((from - Act.HIT) / FAST - 0.275) / 0.445, 0.3, 1))
 	local rig = Guard.rig
+	way = Ways[if rig then Fall.kind(rig).way else "slap"]
+	-- Камера стоит над дорогой, а не в лесу: с той стороны, где до обочины дальше. Хранитель держит сани другой.
+	m = Guard.side
+	local turned = if way.flip then -m else m
+	m2 = if side0 > 8 then -1 else 1 -- у саней лицо к солнцу, пока Бо помещается на дороге
+	timing(math.clamp(((from - Act.HIT) / FAST - 0.235) / 0.485, 0.3, 1))
+	local spot = Vector3.zero
 	if rig then
-		guard = Fall.new(rig, place, clock)
+		guard = Fall.new(rig, place, clock, turned, way.free)
+		local at = place(0, 0, 0):PointToObjectSpace(Fall.touch(rig, turned))
+		spot = V(at.X * turned, at.Y, -at.Z)
 	end
-	Act.plan(bo :: Act.Act, { at = place, clock = clock, from = from, run = 106, hit = place(0, 17, -5).Position })
-	-- Камера стоит за бордюром со стороны правой руки Бо: деревья и вал там убраны.
-	TrackView.sweep(base - 170, base + 40, side0 - 42, 26)
+	Act.plan(bo :: Act.Act, { at = place, clock = clock, m = turned, m2 = m2, from = from, run = 106, spot = spot, hit = place(0, 17, -5).Position, turn = CFrame.identity, way = if rig then Fall.kind(rig).way else "slap" })
+	shots, cues = {}, {}
+	for _, list in { OPEN, way.shots, CLOSE } do
+		table.move(list, 1, #list, #shots + 1, shots)
+	end
+	for _, list: { { any } } in { CUES, way.cues } do
+		table.move(list, 1, #list, #cues + 1, cues)
+	end
+	trail = nil
+	perch = nose(o.party)
+	-- Камера стоит за бордюром: деревья и вал там убраны. Последний план с другой стороны.
+	TrackView.sweep(base + way.bars, base + 40, side0 + 50 * m, 34)
+	TrackView.sweep(base - 60, base + 40, side0 - 38 * m2, 24)
 	TrackView.span(base - 170, base + 300, false)
 	if o.skip then
 		tap = UserInputService.InputBegan:Connect(function(input: InputObject)
@@ -226,7 +267,6 @@ local function shed(f: Drift.Drift, count: number)
 end
 
 -- Снегирь с рябины: на толчке слетает к саням, три секунды едет на носу, потом поднимается и отстаёт.
-local SEAT = CFrame.new(0, 10, -5.6) * CFrame.Angles(0, math.pi, 0) -- на носу, лицом к игроку
 local BOARD, LEAVE = PUSH + 0.75, PUSH + 3.75 -- сел, взлетел
 local function ride(w: Bo.Bo, party: any)
 	local bird: any = w.birds[1]
@@ -234,17 +274,22 @@ local function ride(w: Bo.Bo, party: any)
 		bird.guest = nil
 		return
 	end
-	local sit = party.frame * SEAT
+	local sit = party.frame * perch
 	if not bird.guest then
 		bird.start = bird.rig:node("Body") * CFrame.new(-bird.rig.nodes[1].home)
 	end
 	local u = math.clamp((t - PUSH) / (BOARD - PUSH), 0, 1)
 	local away = math.max(0, t - LEAVE)
-	local dip = math.exp(-math.max(0, t - BOARD) * 8) * (if t > BOARD then 1 else 0)
+	-- Сел: присел на 0,8 stud за 0,08 с и выпрямился. Перед взлётом приседает снова.
+	local dip = math.max(ease((t - BOARD) / 0.08) * (1 - ease((t - BOARD - 0.08) / 0.3)), ease((t - LEAVE + 0.12) / 0.1) * (1 - ease(away / 0.1)))
+	party.pitch = if away > 0 then 0 else -0.035 * dip -- нос саней клюёт под птицей на 2°
 	u = u * u * (3 - 2 * u)
-	local to = bird.start:Lerp(sit, u) + V(0, 7 * math.sin(math.pi * u) - 0.5 * dip, 0)
+	local to = bird.start:Lerp(sit, u) + V(0, 7 * math.sin(math.pi * u) - 0.8 * dip, 0)
 	bird.guest = to * CFrame.new(-6 * away, 26 * away * away + 5 * away, 34 * away * away) * CFrame.Angles(-0.3 * dip, 0, 0)
 	bird.spread = math.max(math.clamp((1 - u) * 6, 0, 1), math.clamp(away * 8, 0, 1))
+	bird.next = w.t + 9
+	local s = t - BOARD
+	bird.want = if s < 0.35 then 0 elseif s < 0.62 then 0.7 elseif s < 0.95 then 0 elseif s < 1.2 then -0.6 else 0 -- два взгляда на игрока и обратно
 end
 
 -- Удары по земле, снег с плеч, кольцо удара, борозда. was и t: настоящее время прошлого и этого кадра.
@@ -257,7 +302,7 @@ local function weather(b: Act.Act, f: Drift.Drift, was: number, a0: number, a1: 
 		if a0 < when and a1 >= when then
 			local at = place(s[2], 0.1, s[3]) * CFrame.Angles(0, math.pi, 0)
 			local power = s[4] :: number
-			Drift.print(f, at, if s[5] then 9.5 else 10.5, if s[5] then 11 else 12)
+			Drift.print(f, at, s[5])
 			if power > 0 then
 				Drift.ring(f, at, 6, 8, math.floor(1 + power * 2))
 				Drift.throw(f, at.Position + V(0, 1, 0), at.LookVector * 14 + V(0, 20, 0) * power, 34, math.floor(5 * power), 1.7, at.Position.Y)
@@ -265,7 +310,7 @@ local function weather(b: Act.Act, f: Drift.Drift, was: number, a0: number, a1: 
 				for _, name in { "SnowL", "SnowR" } do
 					local top = bone(b, name) * CFrame.new(0, 5, 0)
 					Drift.puff(f, "dust", top, 5)
-					Drift.throw(f, top.Position, V(0, 9, 0) - at.LookVector * 6, 22, math.ceil(2 * power), 1.2, at.Position.Y)
+					Drift.throw(f, top.Position, V(0, 9, 0) - at.LookVector * 6, 22, math.ceil(2 * power), 1.2, at.Position.Y, true)
 				end
 				shed(f, math.ceil(3 * power))
 			end
@@ -283,42 +328,46 @@ local function weather(b: Act.Act, f: Drift.Drift, was: number, a0: number, a1: 
 	end
 	local g = guard
 	if hits(HIT) then
-		-- Кольцо повёрнуто к камере и стоит за телами: удар на его фоне виден, а не закрыт им.
-		local at = b.stage and CFrame.lookAt(b.stage.hit, b.stage.hit + place(0, 0, 0).LookVector) or CFrame.identity
+		-- Кольцо повёрнуто к камере и стоит за телами: удар на его фоне виден, а не закрыт им. От удара о дорогу оно расходится по дороге.
+		local at = b.stage and CFrame.lookAt(b.stage.hit, b.stage.hit + place(0, 0, 0).LookVector) * CFrame.new(-9 * m, 0, 0) or CFrame.identity
+		if way.flat then
+			at = place(way.flat.X * m, 1.5, way.flat.Z) * CFrame.Angles(0, 0, math.pi / 2)
+		end
 		for i = 1, 22 do
-			Drift.puff(f, "cloud", at * CFrame.new(9, 0, 0) * CFrame.Angles(i / 22 * math.pi * 2, 0, 0) * CFrame.new(0, 11, 0), 2)
+			Drift.puff(f, "wave", at * CFrame.Angles(i / 22 * math.pi * 2, 0, 0) * CFrame.new(0, 11, 0), 2)
 		end
 		Drift.throw(f, b.stage and b.stage.hit or Vector3.zero, -place(0, 0, 0).LookVector * 55 + V(0, 14, 0), 90, 16, 1.2, place(0, 0, -20).Position.Y)
 		for _, name in { "SnowL", "SnowR" } do
 			local top = bone(b, name) * CFrame.new(0, 4, 0)
 			Drift.puff(f, "dust", top, 22)
-			Drift.throw(f, top.Position, V(0, 12, 0), 40, 6, 1.5, place(0, 0, 0).Position.Y)
+			Drift.throw(f, top.Position, V(0, 12, 0), 40, 6, 1.5, place(0, 0, 0).Position.Y, true)
 		end
 		shed(f, 10)
 		Fx.shake(7)
 	end
 	if g and g.on then
-		for i, second in { Fall.LAND, Fall.AGAIN } do
+		local where = CFrame.new(g.at.X, 0, g.at.Z) * place(0, 0, 0).Rotation
+		where += V(0, place(0, 0.1, Path.START_Z - g.at.Z - base).Position.Y, 0)
+		local first, last = g.lands[1], g.lands[#g.lands]
+		for i, second in g.lands do
 			if hits(second) then
-				local at = place(0, 0.1, Path.START_Z - g.at.Z - base)
-				at = CFrame.new(g.at.X, at.Position.Y, g.at.Z) * at.Rotation
-				Drift.ring(f, at, 9, 12, if i == 1 then 4 else 3)
-				Drift.throw(f, at.Position, -at.LookVector * 40 + V(0, 34, 0), 60, if i == 1 then 20 else 14, 1.3, at.Position.Y)
-				Fx.smash(at, Zones.list[(now :: Options).zone].edge, -at.LookVector * 40)
-				Fx.shake(if i == 1 then 3.4 else 2.2)
+				local power = if i == 1 then 1 else 0.7
+				Drift.ring(f, where, g.rig.height * 0.35, 12, math.floor(4 * power))
+				Drift.throw(f, where.Position, -where.LookVector * 40 + V(0, 34, 0), 60, math.floor(20 * power), 1.3, where.Position.Y)
+				Fx.smash(where, Zones.list[(now :: Options).zone].edge, -where.LookVector * 40)
+				Fx.shake(3.4 * power)
+				trail = where.Position
 			end
 		end
-		if t > Fall.LAND and t < Fall.STOP then
-			local z = Path.START_Z - g.at.Z - base
-			local at = place(0, 0.1, z)
-			local on = t < 3.95 or t > Fall.AGAIN - 0.03
-			if on then
-				at = CFrame.new(g.at.X, at.Position.Y, g.at.Z) * at.Rotation
-				Drift.puff(f, "puff", at * CFrame.new((math.random() - 0.5) * 8, 1, -8), 2)
-				if not (f :: any).mark or ((f :: any).mark - at.Position).Magnitude > 5 then
-					(f :: any).mark = at.Position
-					Drift.print(f, at, 11, 9)
+		if t > first and t < 4.8 and trail then
+			if t < first + 0.11 or t > last - 0.03 then
+				Drift.puff(f, "puff", where * CFrame.new((math.random() - 0.5) * 8, 1, -8), 2)
+				if (trail - where.Position).Magnitude > 3 then
+					Drift.groove(f, trail, where.Position, g.rig.height * 0.32)
+					trail = where.Position
 				end
+			else
+				trail = where.Position
 			end
 		end
 	end
@@ -328,23 +377,35 @@ local function weather(b: Act.Act, f: Drift.Drift, was: number, a0: number, a1: 
 end
 
 local function film(dt: number)
-	local shot = SHOTS[#SHOTS]
-	for _, s in SHOTS do
+	local shot = shots[#shots]
+	for _, s in shots do
 		if t < s.till then
 			shot = s
 			break
 		end
 	end
+	local side = if t < CUT then m else m2
 	local x, y, z = Puppet.at(shot.eye, t)
 	local ax, ay, az = Puppet.at(shot.aim, t)
-	local eye = place(x, y, z).Position
-	local aim = place(ax, ay, az).Position
-	if shot.follow and guard then
-		aim = V(guard.at.X, aim.Y, guard.at.Z - az)
+	if t > 0.8 and t < 2.2 then
+		if guard then
+			local by = Fall.kind(guard.rig).eye or V(1.4 * math.max(0, guard.rig.height - 30), 0, 0) -- мимо хвостов и крыльев рослых
+			x, y, z = x + by.X, y + by.Y, z + by.Z
+		end
+		ax += 0.75 * side * (Puppet.at((bo :: Act.Act).tracks.hips, clock(t))) -- к плечевому удару Бо заходит дугой
+	end
+	for _, beat in { 1.074, 1.863 } do -- ладони бьют в дорогу: камера приседает вместе с ней
+		local u = (t - beat) / 0.2
+		if u > 0 and u < 1 then
+			y -= 0.6 * (1 - u) * math.min(1, u * 6)
+		end
 	end
 	local cam = Env.camera()
-	cam.CFrame = CFrame.lookAt(eye, aim) * Fx.shakeOffset(dt)
-	cam.FieldOfView = (Puppet.at(shot.fov, t))
+	cam.CFrame = CFrame.lookAt(place(x * side, y, z).Position, place(ax * side, ay, az).Position) * Fx.shakeOffset(dt)
+	-- Рослого хранителя показывает план пошире.
+	local tall = if guard and t > HIT and t < CUT then guard.rig.height else 26
+	local wide = if guard and tall > 26 then Fall.kind(guard.rig).wide or 1 + math.clamp((tall - 26) / 10, 0, 1.6) * 0.16 else 1
+	cam.FieldOfView = (Puppet.at(shot.fov, t)) * (1 + (wide - 1) * ease((t - HIT) / 0.6))
 end
 
 function Rescue.update(dt: number): boolean
@@ -360,7 +421,7 @@ function Rescue.update(dt: number): boolean
 	end
 	local s, party = o.s, o.party
 	local pushed = was >= PUSH
-	for _, cue in CUES do
+	for _, cue in cues do
 		if was < cue[1] and t >= cue[1] then
 			Sound.play(cue[2], cue[3] or 1)
 		end
@@ -369,33 +430,33 @@ function Rescue.update(dt: number): boolean
 	local da = a - a0
 	Rescue.rate = da / dt
 
-	-- Хранитель держит сани до конца стоп-кадра, потом летит сам.
+	-- Хранитель держит сани, пока Бо его не оторвёт, потом летит сам.
 	local g = guard
 	if g then
-		if t < FREE then
+		if t < g.free then
 			Fall.pose(g, t)
 			Guard.catch(da, 9, s, base, party.frame, party.sled.size.Y * 0.34, party.seat.Z + 1.6)
 			g.at = g.rig:node("Chest").Position
-			if t < HIT + dt then
-				(b.stage :: Act.Stage).hit = Fall.touch(g.rig)
-			end
 		else
-			if not g.on then
-				Fall.launch(g, Guard.at)
-			end
-			Fall.step(g, t, a, da)
+			Fall.step(g, t, a, da, Guard.at)
+		end
+		if t < math.max(THAW, g.off) then
+			local stage = b.stage :: Act.Stage
+			stage.hit, stage.turn = Fall.touch(g.rig, g.m), g.turn
 		end
 	end
-	Act.step(b, a, da)
-	local w = whole :: Bo.Bo
-	w.fly = t > HIT - 0.28 and t < 5.6
-	ride(w, party)
-	Bo.step(w, da)
-	for _, cut in { 0.8, 5.58 } do
+	for _, cut in { 0.8, CUT } do -- до позы: иначе первый кадр плана согнул бы локти по-старому
 		if was < cut and t >= cut then
 			Puppet.rest(b.doll)
 		end
 	end
+	b.doll.loose = 1 + ease((t - LEAP - 0.2) / 0.25) * (1 - ease((t - HIT - 0.35) / 0.3)) -- в замедлении борода и мех отстают вдвое сильнее: видно, как он летит
+	Act.step(b, a, da)
+	local w = whole :: Bo.Bo
+	w.stern, w.happy = b.stern, b.happy
+	w.fly = t > HIT - 0.28 and t < CUT
+	ride(w, party)
+	Bo.step(w, da)
 	if was < 4.5 and t >= 4.5 then
 		Drift.hush(f)
 	end
@@ -419,28 +480,28 @@ function Rescue.update(dt: number): boolean
 		return false
 	end
 	if t >= PUSH then
-		TrackView.span(-math.huge, math.huge, true) -- камера сейчас смотрит вбок: возвращение не видно
+		TrackView.span(base + 60, math.huge, true) -- камера сейчас смотрит вбок: возвращение не видно. Ближние вернутся, когда сцена уйдёт
 	end
 
-	-- Сани: вздрагивают на далёких шагах, на ударе нос падает и качается, ладонь поправляет и откатывает перед толчком.
-	local jolt = 0
-	for _, second in { 0.284, 0.679, 1.074, 1.468, 1.863 } do
-		if t > second then
-			jolt = math.max(jolt, math.sin(math.pi * math.min(1, (t - second) / 0.16)))
+	-- Сани: подпрыгивают на шагах, на ударе нос падает и качается, ладонь поправляет и откатывает перед толчком.
+	local hop = 0
+	for _, beat in { { 0.284, 1.2 }, { 0.679, 1.6 }, { 1.074, 0.5 }, { 1.468, 0.4 }, { 1.863, 0.6 } } do
+		if t > beat[1] then
+			hop = math.max(hop, beat[2] * math.sin(math.pi * math.min(1, (t - beat[1]) / 0.2)))
 		end
 	end
-	local free = math.max(0, t - FREE)
-	party.pitch = (if t < FREE then 0.2 else 0.2 * math.exp(-free * 7) * math.cos(free * 17)) + (if t > 5.8 and t < 6.1 then 0.03 * math.sin((t - 5.8) / 0.3 * math.pi) else 0)
+	local free = math.max(0, t - way.free)
+	party.pitch = (if free == 0 then 0.2 else 0.2 * math.exp(-free * 7) * math.cos(free * 17)) + (if t > 5.8 and t < 6.1 then 0.03 * math.sin((t - 5.8) / 0.3 * math.pi) else 0)
 	party.pitch *= 1 - ease((t - 6.1) / 0.3)
 	party.cower = 1 - ease((t - 3.5) / 0.9)
-	shift = if t < 6.3 then 0 elseif t < 6.45 then -1.4 * ease((t - 6.3) / 0.15) else -1.4 * (1 - math.clamp((t - 6.45) / 0.15, 0, 1) ^ 2)
+	shift = if t < 6.46 then -3.2 * ease((t - 6.22) / 0.22) else -3.2 * (1 - math.clamp((t - 6.46) / 0.14, 0, 1) ^ 2)
 	if t >= PUSH then
 		shift = 0
 	end
 	-- На плане с лицом камера стоит среди упряжки: звери отходят, чтобы хвост не закрыл Бо.
-	line(party, if t >= 0.8 and t < 6.1 then 1 else 0, if t >= 5.58 and t < 6.1 then 16 else 0)
+	line(party, if t >= 0.8 and t < 6.1 then 1 else 0, if t >= CUT and t < 6.1 then 16 else 0)
 	party:setFire(false)
-	party:update(da, base + shift, s.x, 0.3 * jolt, 0, 0, "idle")
+	party:update(da, base + shift, s.x, hop, 0, 0, "idle")
 	film(dt)
 	return t >= PUSH
 end
