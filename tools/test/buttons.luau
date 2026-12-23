@@ -2685,7 +2685,7 @@ local function duel()
 	local finish = heard("Duel.End")
 	check("гонка: лист итога", again and finish and shows(L.t("far", L.far(finish.his)), "Duel"), screenNow())
 	friend.heard = {}
-	tap("гонка: реванш", again, function() return find(L.t("duel_again_wait"), C.gui.Duel) and heard("Duel.Again") end)
+	tap("гонка: реванш", again, function() return find(L.t("duel_again_wait"), C.gui.Duel) and heard("Duel.Rematch") end)
 	says("Duel.Again", true)
 	check("гонка: реванш начался", till(function() return heard("Duel.Start") and not named("Again") end, 4))
 	rides(false)

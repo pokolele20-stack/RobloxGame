@@ -273,7 +273,7 @@ end
 Duels.leave = leave
 
 function Duels.Init()
-	for _, name in { "Duel.Invite", "Duel.Off", "Duel.Start", "Duel.Go", "Duel.Tape", "Duel.End", "Duel.Again" } do
+	for _, name in { "Duel.Invite", "Duel.Off", "Duel.Start", "Duel.Go", "Duel.His", "Duel.End", "Duel.Rematch" } do
 		Push(name)
 	end
 	local world = T.integer(1, #Zones.list)
@@ -377,7 +377,7 @@ function Duels.Init()
 				begin(row.rival, his.world, player, row.world)
 			else
 				row.ends, his.ends = Runs.now() + REST, Runs.now() + REST
-				Push("Duel.Again"):Fire(row.rival)
+				Push("Duel.Rematch"):Fire(row.rival)
 			end
 			return Net.ok()
 		end,
@@ -412,7 +412,7 @@ function Duels.Init()
 				if side.player == player and not over(side) then
 					Runs.take(player, side.lane, part, b)
 					if not side.lane.halted then
-						Push("Duel.Tape"):Fire(race.sides[3 - i].player, part, b)
+						Push("Duel.His"):Fire(race.sides[3 - i].player, part, b)
 					end
 				end
 			end

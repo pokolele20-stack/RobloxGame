@@ -7,9 +7,9 @@ local function check(name, cond, extra)
 end
 local Net = require(RS.LihFolk.Net)
 local calls, inbox = {}, {}
-Net.Handle = function(name, spec) calls[name] = spec end
+local made = {} -- имя канала одно на всю игру, как и в настоящей Net
+Net.Handle = function(name, spec) assert(not made[name], "канал " .. name .. " создан дважды") made[name] = true calls[name] = spec end
 Net.Listen = Net.Handle
-local made = {}
 Net.Push = function(name)
 	assert(not made[name], "канал " .. name .. " создан дважды") made[name] = true
 	return { Fire = function(_, p, ...) inbox[p] = inbox[p] or {} table.insert(inbox[p], { name, ... }) end, FireAll = function() end }
@@ -156,11 +156,11 @@ check("кубок один, у победителя", wd.Wins == 1 and da.Wins +
 check("рекорд, заезды, неделя и ворота не тронуты", da.Best == best[1] and db.Best == best[2] and da.Runs == runs and (board.Week == nil or board.Week[a] == nil) and da.World <= 3)
 check("сторож молчит", next(signals) == nil, next(signals))
 check("после гонки оба свободны", a:GetAttribute("Running") == false and not Runs.isRunning(a) and not Runs.isRunning(b))
-local relayed = 0 for _, m in inbox[a] do if m[1] == "Duel.Tape" then relayed += 1 end end
+local relayed = 0 for _, m in inbox[a] do if m[1] == "Duel.His" then relayed += 1 end end
 check("лента соперника доходит до экрана", relayed == lanes[b].sent, `{relayed} из {lanes[b].sent}`)
 
 -- Реванш
-wipe() r = call(a, "Duel.Again", true) check("хочу реванш: соперник видит", r.ok and last(b, "Duel.Again") == nil and inbox[b][1][1] == "Duel.Again", r.code)
+wipe() r = call(a, "Duel.Again", true) check("хочу реванш: соперник видит", r.ok and last(b, "Duel.Rematch") == nil and inbox[b][1][1] == "Duel.Again", r.code)
 r = call(b, "Duel.Again", true) check("оба хотят: поехали", r.ok and last(a, "Duel.Start") ~= nil and last(a, "Duel.Start").world == 3)
 -- Пойманный ждёт, победа за тем, кто дальше
 ea, eb, lanes = race(a, b, { still = true }, {})
@@ -195,7 +195,7 @@ for name, o in { fast = { dt = 1 / 20 }, revive = { cheat = function(i) i.revive
 end
 check("новая гонка", fresh()) call(c, "Duel.Ready") call(b, "Duel.Ready") Duels.tick() wipe()
 local early = Rules.new(5, 1) local reel = Tape.new() local dt, input = Tape.write(reel, 1 / 60, 1 / 60, { steer = 0, jump = false, nitro = false }) Tape.ride(early, dt, input)
-calls["Duel.Tape"].handler(c, Tape.cut(reel, early)) check("лента до старта не принимается", last(b, "Duel.Tape") == nil) call(c, "Duel.Leave")
+calls["Duel.Tape"].handler(c, Tape.cut(reel, early)) check("лента до старта не принимается", last(b, "Duel.His") == nil) call(c, "Duel.Leave")
 r = call(a, "Duel.Ask", 0 / 0, 1) check("номер игрока только числом", r.code == "BadArg1", r.code)
 r = call(a, "Duel.Ask", 2, 9) check("девятого мира нет", r.code == "BadArg2", r.code)
 -- Сохранение

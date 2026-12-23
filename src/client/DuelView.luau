@@ -733,7 +733,7 @@ function DV.update(dt: number)
 	-- При поимке время тянется, как в обычном заезде. Гонку соперника это не задерживает.
 	local slow = if me.gone >= 0 and s.caught and me.gone < Guard.STRIKE + 0.2 then 0.45 else 1
 	if slow < 1 then
-		me.gone -= dt * (1 - slow)
+		me.gone = math.max(0, me.gone - dt * (1 - slow)) -- ниже нуля значит «ещё едет»
 	end
 	-- Кто далеко за камерой или за горизонтом, того не считаем.
 	local ahead = if watching then -delta else delta
