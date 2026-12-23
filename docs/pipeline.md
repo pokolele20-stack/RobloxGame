@@ -12,13 +12,13 @@ export RBX_KEY_FILE=<файл с ключом вне репозитория> WEB
 
 1. Лепка: `tools/sculpt/<имя>.py`, правила в `docs/sculpt.md`, список в `docs/roster.md`.
 2. `python3 -I tools/sculpt/export.py <имя файла>` пишет FBX и `assets/models/<id>.json`.
-3. `python3 -I tools/sculpt/feet.py` считает точки опоры лап (`src/client/Ground.luau`).
+3. `python3 -I tools/sculpt/feet.py` считает точки опоры лап, хвостов и рук (`src/shared/Ground.luau`).
 4. `python3 tools/sculpt/palette.py` красит и загружает палитры четырёх окрасов (`src/shared/Palettes.luau`).
 5. `python3 tools/sculpt/upload.py <id>`, затем `python3 tools/models/embed.py <id>`: модель приходит в `assets/rbxm/`.
 6. `python3 tools/preview/geo.py` обновляет сетки для кадров.
 7. После публикации `bash tools/anim/stretch.sh` меряет длину зверей на бегу (`src/client/Stretch.luau`), по ней звери в упряжке не касаются друг друга.
 
-Движение пишется кодом: `src/client/Beast.luau` (походки, пружины, жесты) и `Animator.luau` (настроения). `python3 tools/anim/film.py check <id> ...` показывает, насколько лапы уходят в землю в процентах роста. Норма до 3% у ног, мягким плавникам и щупальцам можно до 6%.
+Движение пишется кодом: `src/client/Beast.luau` (походки, пружины, жесты) и `Animator.luau` (настроения). `python3 tools/anim/film.py check <id> ...` показывает, насколько лапы уходят в землю в процентах роста. Норма до 3% у ног, мягким плавникам и щупальцам можно до 6%. Позы прыжка лежат отдельно в `Jump.luau`: бросок хищника у четвероногих, прыжок на задних у двуногих, рывок телом у плывущих и безногих. Прыжок целиком, от приседа до посадки, снимает `python3 tools/anim/film.py jump <id> ...`.
 
 ## Наборы: миры, сани, яйца, лагерь
 
