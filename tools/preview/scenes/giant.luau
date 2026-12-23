@@ -50,7 +50,7 @@ for k = 1, math.floor((9.5 + slow) * 32) do
 	s.lead = math.max(s.lead, 60)
 	local g = s.giant
 	if g and mode ~= "hit" then
-		local to = Strike.free(g, s.x, 2)
+		local to = if g.shape == "wind" then 4 else Strike.free(g, s.x, 2) -- против ветра рулят к середине
 		local wait = if mode == "lesson" then 0.5 else 0.45
 		go.steer = if to and g.t > wait then math.clamp((to - s.x) / 4, -1, 1) else 0
 		go.jump = g.shape == "wave" and (Strike.span(g.blows[1], g.t) - s.d) / (s.v + g.blows[1].run) < 0.3

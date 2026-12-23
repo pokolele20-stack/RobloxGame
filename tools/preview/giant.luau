@@ -111,6 +111,7 @@ local function require(m) local n = if type(m) == "table" then m.Name else m if 
 
 -- ---------- клиентские соседи ----------
 local JSON_RIG = --RIG
+local BARS = {}
 local Rig = { root = Instance.new("Folder") }
 Rig.__index = Rig
 function Rig.exists(id) return JSON_RIG[id] ~= nil end
@@ -132,8 +133,15 @@ end
 function Rig.place(self, root) self.root = root for _, n in self.nodes do n.world = (if n.parent then self.nodes[n.parent].world else root) * n.offset * n.rot end end
 function Rig.node(self, name) return self.nodes[self.index[name]].world end
 function Rig.destroy() end
+-- Предмет набора: на листе это столбик.
+function Rig.static(id, height, at)
+	local p = Instance.new("Part") p.Size, p.CFrame, p.Color, p.Transparency = V.new(16, 1, 16), at, Color3.fromHex("FF5CAE"), 0
+	table.insert(BARS, p)
+	function p.PivotTo(self, to) self.CFrame = to * CFrame.new(0, height or 6, 0) end
+	return p
+end
 __c.Rig = Rig
-local BARS, NEWS = {}, {}
+local NEWS = {}
 local function news(k) return function(a, b, c) table.insert(NEWS, k .. (if type(a) == "string" then ":" .. a .. ":" .. tostring(b) else "")) return {} end end
 __c.Make = {
 	part = function(size, at, color) local p = Instance.new("Part") p.Size, p.CFrame, p.Color, p.Transparency = size, at, color, 0 table.insert(BARS, p) return p end,
@@ -143,7 +151,7 @@ __c.Make = {
 __c.Fx = setmetatable({}, { __index = function(_, k) return news(k) end })
 __c.Sound = { play = news("sound") }
 __c.Alive = { push = news("push") }
-__c.TrackView = { sweep = function(...) news("sweep")() return {} end }
+__c.TrackView = { sweep = function(...) return {} end, clearing = function() end }
 __c.Path = { START_Z = -190, frame = function(d, x, y) return CFrame.new(x or 0, y or 0, -d) end }
 
 -- ---------- встреча ----------
@@ -152,9 +160,10 @@ local ZONE, MODE, SPEED, FPS = --ARGS
 for i, z in Zones.list do if z.id == ZONE then ZONE = i end end
 Strike.AWAKE[ZONE] = true
 local seed, spot
+local SIDE = --SIDE
 for n = 1, 300 do
 	for _, s in Track.giantsOf(n * 70 + 13) do
-		if s.zone == ZONE and s.dice[1] < 0.5 then seed, spot = n * 70 + 13, s break end
+		if s.zone == ZONE and (s.dice[1] < 0.5) == (SIDE ~= "right") then seed, spot = n * 70 + 13, s break end
 	end
 	if spot then break end
 end
@@ -170,7 +179,7 @@ for k = 1, 60 * 14 do
 	local g = s.giant
 	local steer, jump = 0, false
 	if g and MODE == "dodge" then
-		local to = Strike.free(g, s.x, 2)
+		local to = if g.shape == "wind" then 4 else Strike.free(g, s.x, 2)
 		steer = if to and g.t > 0.4 then math.clamp((to - s.x) / 4, -1, 1) else 0
 		jump = g.shape == "wave" and (Strike.span(g.blows[1], g.t) - s.d) / (s.v + g.blows[1].run) < 0.3
 	end
@@ -186,6 +195,6 @@ for k = 1, 60 * 14 do
 	for _, b in BARS do if b.Transparency < 0.97 then table.insert(bars, out({ b.Size.X, b.Size.Y, b.Size.Z }) .. "," .. out(row(b.CFrame)) .. "," .. b.Color:ToHex() .. "," .. string.format("%.2f", b.Transparency)) end end
 	local puffs = {}
 	for n, d in G.dust do if d[2].Enabled then local a = d[1].CFrame table.insert(puffs, n .. "," .. out({ a.X, a.Y, a.Z, d[2].soft.size }) .. "," .. d[2].soft.colors[1]) end end
-	print("К", string.format("%.3f %s %.3f %.2f %.2f %.2f %.3f %.2f", G.t, G.track, G.since, s.d, s.x, s.y, G.rig.scale, s.v), table.concat(rows, ";"), table.concat(bars, ";"), table.concat(puffs, ";"), table.concat(NEWS, " "))
+	print("К", string.format("%.3f %s %.3f %.2f %.2f %.2f %.3f %.2f", G.t, G.track, G.since, s.d, s.x, s.y, G.rig.scale, s.v) .. string.format(" %.1f %d", G.look.d, G.side), table.concat(rows, ";"), table.concat(bars, ";"), table.concat(puffs, ";"), table.concat(NEWS, " "))
 	table.clear(NEWS)
 end

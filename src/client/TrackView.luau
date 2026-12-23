@@ -502,6 +502,20 @@ function TV.sweep(from: number, to: number, x: number, half: number, forward: Ve
 	return out
 end
 
+-- Место под великана далеко впереди: декор исчезает без шума. Вал остаётся.
+function TV.clearing(from: number, to: number, x: number, half: number)
+	for _, chunk in chunks do
+		for i = #chunk.props, 1, -1 do
+			local p = chunk.props[i]
+			if not p.wall and p.d > from and p.d < to and math.abs(p.x - x) < half then
+				Alive.forget(p.model)
+				p.model:PivotTo(AWAY)
+				table.remove(chunk.props, i)
+			end
+		end
+	end
+end
+
 -- От топота хранителя впереди падает высокое дерево: те, что он ломает сам, уже за спиной камеры. Отдаёт место, если нашлось какое.
 function TV.quake(d: number, side: number, forward: Vector3): CFrame?
 	local best, home, index = 30, nil :: Chunk?, 0

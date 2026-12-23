@@ -666,8 +666,9 @@ function RunView.update(dt: number)
 	hold(party:seatFrame() * CFrame.new(0, 1.6, -0.9 * duck) * CFrame.Angles(-0.35 * duck, 0, 0), if phase == "ride" or phase == "won" or phase == "gate" then party.frame.LookVector * s.v else Vector3.zero)
 
 	if phase == "start" or phase == "ride" or phase == "won" or phase == "gate" then
-		if Giants.busy(3) then
-			Guard.side = -1 -- великан справа, хранитель обходит слева и держится дальше
+		local taken = Giants.side()
+		if taken then
+			Guard.side = -taken -- хранитель обходит великана с другой стороны дороги и держится дальше
 		end
 		Guard.calm = Lessons.busy() or Giants.busy(1.8) or phase == "won" or phase == "gate"
 		-- Выход хранителя идёт с обычной скоростью, даже когда сани замедлены.
