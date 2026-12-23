@@ -241,9 +241,17 @@ E.night_panther = { time = 3.9, hero = { turn = 0.38, high = 0.16, look = 0.38, 
 		e:slam(V3(0, 0, -h * 0.1), 0.85, "land")
 		e.world.want = 0.97
 	end)
+	-- Подкрадывается бесшумно: до прыжка лапы не пылят и не стучат.
+	local step, now = e.step_, 0
+	function e.step_(self: any, at: Vector3, power: number)
+		if now > jump then
+			step(self, at, power)
+		end
+	end
 	local eyes = e:glow(V3(0, 0, 0), teal, h * 0.7, 0)
 	return function(t: number, dt: number): ...any
 		local at, mood, speed = play(t, dt)
+		now = t
 		eyes.Parent.CFrame = e.rig:node("Head") * CF(0, 0, -h * 0.2)
 		eyes.Brightness = 1.6 * hump(t, 0.1, 0.4, jump, land)
 		return at, mood, speed
@@ -570,7 +578,7 @@ E.nebula_quetzal = { time = 4.1, hero = { turn = 0.4, high = 0.08, look = 0.4, s
 end }
 
 -- Рядом с левиафаном всё теряет вес: камни сами встают с земли. Он проходит над самой камерой, закрывая небо, разворачивается и поёт. Песня кончилась, и камни падают.
-E.astral_leviathan = { time = 5.1, hero = { turn = 0.22, high = 0.2, look = 0.46, see = 1.5 }, shots = {
+E.astral_leviathan = { time = 5.1, hero = { turn = 0.22, high = 0.2, look = 0.52, see = 1.62 }, shots = {
 	{ t = 0, turn = 0.1, high = 0.14, look = 0.22, see = 0.72, on = 0.8 },
 	{ t = 0.75, turn = -0.05, high = 0.08, look = 0.4, see = 1.15, on = 0.7 },
 	-- Камера легла на помост и ждёт: он проходит над ней брюхом.
