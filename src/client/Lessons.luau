@@ -87,7 +87,9 @@ local function show(id: string)
 		wide = 150
 	end
 	local w = Ui.wide(text, px) + 64 + wide + (if wide > 0 then 14 else 0)
-	local f = Ui.panel(Hud.top(), UDim2.new(0.5, 0, 0, Hud.under(top)), UDim2.fromOffset(w, 84), Ui.C.yellow, Vector2.new(0.5, 0))
+	-- Великан и метка стоят у середины и справа: его плашка уходит влево и ничего не закрывает.
+	local side = id == "giant"
+	local f = Ui.panel(Hud.top(), if side then UDim2.new(0, 14, 0, Hud.under(top)) else UDim2.new(0.5, 0, 0, Hud.under(top)), UDim2.fromOffset(w, 84), Ui.C.yellow, Vector2.new(if side then 0 else 0.5, 0))
 	local x = 28
 	for _, cap in caps do
 		local size = math.max(56, Ui.wide(cap, 26) + 34)

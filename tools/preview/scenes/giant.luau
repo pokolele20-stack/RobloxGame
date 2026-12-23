@@ -3,11 +3,12 @@
 local ARGS = string.split("--ARG", ",")
 local Strike, Sim, Track = require(Shared.Strike), require(Shared.Sim), require(Shared.Track)
 local Controls, Path, Giants, TrackView = mod("Controls"), mod("Path"), mod("Giants"), mod("TrackView")
-if ARGS[2] ~= "lesson" then env.view, env.far = Vector2.new(640, 360), 430 end -- лист из мелких кадров
+env.far = 430
+if ARGS[2] ~= "lesson" then env.view = Vector2.new(640, 360) end -- лист из мелких кадров
 local zone, mode = 1, ARGS[2] or "dodge"
 for i, z in Zones.list do if z.id == ARGS[1] then zone = i end end
 Strike.AWAKE[zone] = true
-local part = tonumber(ARGS[4]) -- ответ облака не больше 4 МБ: длинная встреча снимается частями по 24 кадра
+local part = tonumber(ARGS[4]) -- ответ облака не больше 4 МБ: длинная встреча снимается частями по 24 кадра (урок с интерфейсом по 14)
 local s
 local old = Sim.new
 Sim.new = function(...) s = old(...) return s end
@@ -60,7 +61,7 @@ for k = 1, math.floor((9.5 + slow) * 32) do
 	if k % 4 == 0 and G and G.t > -4.8 and G.t < 4.2 then
 		if mode == "side" then side() end
 		n += 1
-		if part and math.ceil(n / 24) ~= part then continue end
+		if part and math.ceil(n / (if mode == "lesson" then 14 else 24)) ~= part then continue end
 		if mode == "lesson" then drawSigns() end
 		shot(string.format("giant_%s_%s_%02d", ARGS[1], mode, n), mode ~= "lesson" and "3d" or nil)
 		print(n, string.format("t %.2f %s x %.1f d %.0f v %.0f", G.t, G.track, s.x, s.d - pick.d, s.v))
