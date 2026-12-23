@@ -121,13 +121,13 @@ E.crystal_nautilus = { time = 2.75, bowl = true, hero = { turn = 0.45, high = 0.
 end }
 
 -- Боксёр. Из чаши поднялись глаза на стеблях, осмотрелись. Кулак выбил скорлупу, три шага боком к кристаллу, раз-два, и веер хвоста во всю ширь.
-E.prism_mantis = { time = 3.4, bowl = true, hero = { turn = 0.42, high = 0.26, look = 0.46, see = 1.68 }, shots = {
+E.prism_mantis = { time = 3.4, bowl = true, hero = { turn = 0.42, high = 0.26, look = 0.49, see = 1.72 }, shots = {
 	{ t = 0, turn = 0.25, high = 0.36, look = 0.3, see = 0.76, on = 0 },
 	{ t = 0.66, turn = 0.05, high = 0.3, look = 0.34, see = 0.7, on = 0 },
 	{ t = 1.0, turn = -0.1, high = 0.14, look = 0.44, see = 1.6, on = 0.8 },
-	{ t = 1.7, turn = -0.3, high = 0.1, look = 0.47, see = 1.54, side = 0.14 },
-	{ t = 2.15, turn = -0.22, high = 0.1, look = 0.5, see = 1.46, side = 0.12 },
-	{ t = 2.75, turn = 0.25, high = 0.16, look = 0.52, see = 1.58 },
+	{ t = 1.7, turn = -0.3, high = 0.1, look = 0.52, see = 1.6, side = 0.14 },
+	{ t = 2.15, turn = -0.22, high = 0.1, look = 0.58, see = 1.62, side = 0.12 },
+	{ t = 2.75, turn = 0.25, high = 0.16, look = 0.58, see = 1.72 },
 }, play = function(e: any): Move
 	local h = e.tall
 	local rock = V3(-h * 0.76, 0, h * 0.1)
@@ -229,8 +229,8 @@ local PANES: { { any } } = {
 -- Скорлупа осела, на помосте лежит спинорог с прижатым парусом. Парус раскрывается веером, хвост хлещет, лапа бьёт в помост. Морда к зрителю, вдох складывает парус, и на крике он распахивается, а по стёклам бежит свет.
 E.crystal_dimetrodon = { time = 3.4, hero = { turn = -0.42, high = 0.16, look = 0.35, see = 1.5 }, shots = {
 	{ t = 0, turn = 0.06, high = 0.12, look = 0.34, see = 1.4, on = 0 },
-	{ t = 0.5, turn = 0, high = 0.1, look = 0.3, see = 1.12, on = 0.3 },
-	{ t = 0.95, turn = -0.03, high = 0.07, look = 0.42, see = 1.24, on = 0.6 },
+	{ t = 0.5, turn = 0, high = 0.1, look = 0.36, see = 1.28, on = 0.3 },
+	{ t = 0.95, turn = -0.03, high = 0.07, look = 0.44, see = 1.28, on = 0.6 },
 	{ t = 1.4, turn = 0.06, high = 0.06, look = 0.4, see = 1.12, on = 0.6 },
 	{ t = 1.42, turn = 0.02, high = 0.34, look = 0.02, see = 0.66, node = "Head", fov = 34, cut = true },
 	{ t = 2.1, turn = -0.2, high = 0.36, look = 0.02, see = 0.56, node = "Head", fov = 34 },
@@ -575,8 +575,8 @@ end }
 E.sand_moloch = { time = 2.9, hero = { turn = 0.46, high = 0.3, look = 0.33, see = 1.8 }, shots = {
 	{ t = 0, turn = 0.1, high = 0.42, look = 0.44, see = 1.6, on = 0.3 },
 	{ t = 0.7, turn = 0.04, high = 0.3, look = 0.46, see = 1.5, on = 0.7, side = -0.08 },
-	{ t = 1.35, turn = 0.08, high = 0.26, look = 0.44, see = 1.62, on = 0.9, side = -0.16 },
-	{ t = 2.1, turn = 0.3, high = 0.2, look = 0.44, see = 1.56 },
+	{ t = 1.35, turn = 0.08, high = 0.26, look = 0.48, see = 1.72, on = 0.9, side = -0.16 },
+	{ t = 2.1, turn = 0.3, high = 0.2, look = 0.48, see = 1.66 },
 }, play = function(e: any): Move
 	local h = e.tall
 	local s = e.rig.scale / e.scaled
@@ -626,7 +626,7 @@ E.sand_moloch = { time = 2.9, hero = { turn = 0.46, high = 0.3, look = 0.33, see
 		pin(e, "Head", one[1], one[2])
 	end
 	local head = e.rig.nodes[e.rig.index.Head]
-	local loose, off, v, laid = 0.97, nil :: CFrame?, V3(4.6, 16, -1.5), 0
+	local loose, off, v, laid = 0.97, nil :: CFrame?, V3(4.4, 16, 5), 0
 	e:cue(0.28, function()
 		e:slam(V3(0, 0, 0), 0.5)
 	end)
@@ -690,7 +690,7 @@ E.sand_moloch = { time = 2.9, hero = { turn = 0.46, high = 0.3, look = 0.33, see
 end }
 
 -- Хозяйка подиума. Пинком разбила чашу, прошлась на ходулях и упёрлась в горшок. Посмотрела на него одним глазом, нога медленно вверх, от горшка черепки. Собралась и раскрылась вся: хохолок и крылья.
-E.dune_secretary = { time = 3.6, bowl = true, hero = { turn = 0.42, high = 0.2, look = 0.38, see = 1.5 }, shots = {
+E.dune_secretary = { time = 3.6, bowl = true, hero = { turn = 0.42, high = 0.2, look = 0.41, see = 1.4 }, shots = {
 	{ t = 0, turn = 0.18, high = 0.4, look = 0.42, see = 0.9, on = 0 },
 	{ t = 0.8, turn = 0.0, high = 0.34, look = 0.42, see = 0.85, on = 0 },
 	{ t = 1.15, turn = -0.05, high = 0.1, look = 0.42, see = 1.35, on = 0.6 },
@@ -709,14 +709,17 @@ E.dune_secretary = { time = 3.6, bowl = true, hero = { turn = 0.42, high = 0.2, 
 		{ 1.95, x, -h * 0.04, yaw = 1.1 },
 		{ 2.3, x, -h * 0.04, yaw = 0.75 },
 		{ 2.86, x, -h * 0.04, yaw = 0.7 },
-		{ 3.3, x * 0.7, -h * 0.06, yaw = 0.42 },
-		{ 5, x * 0.7, -h * 0.06, yaw = 0.42 },
+		{ 3.3, x * 0.7, -h * 0.06, yaw = 0.16 },
+		{ 5, x * 0.7, -h * 0.06, yaw = 0.16 },
 	}, 0.88, 1.12, { 0.1, 0.6, e.cub * 1.25 })
 	-- Хохолок: прижат, веер, снова прижат; на добыче встаёт колом.
 	local flat = { Crest = V3(-0.7, 0, 0), CrestL = V3(-0.7, 0, 0), CrestR = V3(-0.7, 0, 0) }
 	local fan = { Crest = V3(0.45, 0, 0), CrestL = V3(0.3, 0, 0.35), CrestR = V3(0.3, 0, -0.35) }
-	local wide = { Crest = V3(0.6, 0, 0), CrestL = V3(0.45, 0, 0.6), CrestR = V3(0.45, 0, -0.6) }
-	bones(e, { { 0, flat }, { 0.4, flat }, { 0.52, fan }, { 0.8, {} }, { 1.1, flat }, { 1.4, {} }, { 1.98, {} }, { 2.08, fan }, { 2.6, fan }, { 2.68, flat }, { 3.2, flat }, { 3.42, wide }, { 4.5, wide }, { 5.2, {} } })
+	-- Крыло лежит вдоль бока; раскрыть его значит отвести вбок и поднять, чтобы маховые встали веером лицом к зрителю.
+	local wide = { Crest = V3(0.5, 0, 0), CrestL = V3(0.35, 0, 0.5), CrestR = V3(0.35, 0, -0.5), WingL1 = V3(-0.75, -1.25, 0), WingR1 = V3(-0.75, 1.25, 0), WingL2 = V3(-0.25, -0.15, 0), WingR2 = V3(-0.25, 0.15, 0) }
+	local high = table.clone(wide)
+	high.WingL1, high.WingR1 = V3(-1.2, -1.3, 0), V3(-1.2, 1.3, 0)
+	bones(e, { { 0, flat }, { 0.4, flat }, { 0.52, fan }, { 0.8, {} }, { 1.1, flat }, { 1.4, {} }, { 1.98, {} }, { 2.08, fan }, { 2.6, fan }, { 2.68, flat }, { 3.2, flat }, { 3.44, high }, { 3.7, wide }, { 4.8, wide }, { 5.6, {} } })
 	e:act_("look", 0.45, 0.36, 0.9, 1)
 	e:pose({
 		{ 0, { neck = -0.4 } }, { 0.4, { neck = 0.1 } }, { 0.7, {} }, { 0.8, { FR = { 0.3, 0.2, -0.5 }, pitch = 0.05 } }, { 0.88, { FR = { 0.5, -0.5, 1.1 }, pitch = 0.18 } }, { 1.02, { FR = { 0.3, -0.3, 0.6 } } }, { 1.12, {} },
@@ -729,8 +732,8 @@ E.dune_secretary = { time = 3.6, bowl = true, hero = { turn = 0.42, high = 0.2, 
 		{ 2.88, { neck = -0.32, head = -0.15, FR = { 0.02, -0.42, 0 }, pitch = -0.1, lift = -0.03, tail = 0.4 } },
 		-- Собралась, шея вниз, и раскрылась во весь мах. Крылья стоят, пока выходит имя.
 		{ 3.2, { neck = -0.25, head = 0.05, chest = -0.05, lift = -0.05, beat = -0.35, fold = 0.2, tail = 0.2 } },
-		{ 3.44, { neck = 0.24, head = -0.02, look = -0.1, chest = 0.1, pitch = 0.14, lift = 0.03, beat = 1.5, spread = 1.2, tail = -0.1 } }, { 3.62, { neck = 0.2, look = -0.1, chest = 0.09, pitch = 0.12, lift = 0.02, beat = 1.2, spread = 1, tail = 0 } },
-		{ 4.6, { neck = 0.18, look = -0.1, chest = 0.08, pitch = 0.1, beat = 1.05, spread = 1 } }, { 5.4, {} },
+		{ 3.44, { neck = 0.18, head = -0.3, look = -0.12, chest = 0.1, pitch = 0.1, lift = 0.03, beat = 0.3, spread = 1, tail = 0.1 } }, { 3.62, { neck = 0.16, head = -0.3, look = -0.12, chest = 0.09, pitch = 0.08, lift = 0.02, beat = 0.1, spread = 1, tail = 0.1 } },
+		{ 4.6, { neck = 0.14, head = -0.28, look = -0.12, chest = 0.08, pitch = 0.07, spread = 1 } }, { 5.4, {} },
 	})
 	local pot = e:prop("desert_bit2", h * 0.22, HIDE)
 	local foot = V3(x - h * 0.2, 0, -h * 0.3)
@@ -772,7 +775,7 @@ end }
 -- Изваяние. Песок схлынул, на помосте лежит сфинкс, и ничто не движется. Открылись глаза, песок потёк, зверь встал и один раз сомкнул челюсти.
 E.dune_ammit = { time = 4.3, hero = { turn = 0.44, high = 0.12, look = 0.4, see = 1.42 }, shots = {
 	{ t = 0, turn = 0.0, high = 0.1, look = 0.3, see = 1.25, on = 0 },
-	{ t = 0.75, turn = 0.0, high = 0.07, look = 0.32, see = 1.05, on = 0 },
+	{ t = 0.75, turn = 0.0, high = 0.07, look = 0.36, see = 1.16, on = 0 },
 	{ t = 1.05, turn = 0.62, high = 0.4, look = 0.03, see = 0.54, node = "Head", fov = 34, cut = true },
 	{ t = 1.7, turn = 0.5, high = 0.4, look = 0.03, see = 0.44, node = "Head", fov = 34 },
 	{ t = 1.75, turn = 0.3, high = 0.05, look = 0.41, see = 1.24, cut = true },
