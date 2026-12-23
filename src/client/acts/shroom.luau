@@ -1,353 +1,661 @@
 --!strict
 -- Появления: Грибной лес и космос. Приёмы и правила в docs/hatch.md.
 local Kit = require(script.Parent.Parent.ActKit)
-local V3, A, CF, rnd, sin, pi, TAU, WHITE = Vector3.new, CFrame.Angles, CFrame.new, math.random, math.sin, math.pi, math.pi * 2, Color3.new(1, 1, 1)
-local c, ramp, soft, pop, arc, about, polar = Kit.c, Kit.ramp, Kit.soft, Kit.pop, Kit.arc, Kit.about, Kit.polar
+local V3, A, CF, rnd, sin, cos, pi, TAU, WHITE = Vector3.new, CFrame.Angles, CFrame.new, math.random, math.sin, math.cos, math.pi, math.pi * 2, Color3.new(1, 1, 1)
+local c, ramp, soft, arc, hump = Kit.c, Kit.ramp, Kit.soft, Kit.arc, Kit.hump
 type Move = Kit.Move
 
 local E: { [string]: Kit.Act } = {}
 
--- Кто-то роет под полом зигзагом, над ходом лезут грибы, в конце вылезает сам.
-E.shroom_armadillo = { time = 2.1, cam = { { 0, 0.3, 1, 1.3, 0.1 }, { 1.3, 0.3, 0.6, 1.1, 0.4 } }, play = function(e: any): Move
-	local s, r = e.size, e.R
-	local pts = { V3(r * 0.95, 0, r * 0.4), V3(-r * 0.6, 0, r * 0.25), V3(r * 0.45, 0, -r * 0.35), V3(0, 0, 0) }
-	local mound = e:ball(V3(s * 1.5, s * 0.9, s * 1.5), CF(), c("5A4638"))
-	local last, n = V3(0, 0, 99), 0
-	e:cue(1.35, function()
-		e:burst(V3(0, 0.5, 0), 24, c("6A5242"), 24, 1.1)
-		e:boom(1.4, "smash", 1.3)
-	end)
-	return function(t: number): ...any
-		local u = ramp(t, 0, 1.25) * 3
-		local i = math.min(3, math.floor(u) + 1)
-		local p = pts[i]:Lerp(pts[i + 1], u - i + 1)
-		mound.Size = V3(s * 1.5, s * 0.9 * (1 + 0.15 * sin(t * 40)), s * 1.5) * (1 - soft(t, 1.35, 1.5)) + Vector3.one * 0.05
-		e:put(mound, CF(p))
-		if t < 1.2 and (p - last).Magnitude > 2.6 then
-			last = p
-			n += 1
-			e:ball(V3(s * 0.8, s * 0.35, s * 0.8), CF(p), c("4A3A30"))
-			e:burst(p, 2, c("6A5242"), 12, 0.7)
-			if n % 2 == 0 then
-				local cap = e:prop(if n % 4 == 0 then "shroom_bit1" else "shroom_bit2", s * 0.6, CF(p + V3(0, -5, 0)))
-				e:live(function(now: number)
-					e:put(cap, CF(p + V3(0, -s * 0.7 * (1 - pop(now, t + 0.1, t + 0.4)), 0)))
-				end)
-			end
+-- Кукловод: то, чего нет в общей игре телом. bend[кость] поворот поверх позы (головы гидры живут порознь), spin кувырок всего тела.
+-- Поза зверя пишется заново каждый кадр, поэтому добавка не копится: отдельно помнится, что стояло до неё.
+local function puppet(e: any): { bend: { [string]: CFrame }, spin: CFrame? }
+	local own: { bend: { [string]: CFrame }, spin: CFrame? } = { bend = {}, spin = nil }
+	local place, was = e.rig.place, {}
+	e.rig.place = function(rig: any, root: CFrame)
+		for name, turn in own.bend do
+			local node = rig.nodes[rig.index[name]]
+			local last = was[name]
+			local base = if last and last[2] == node.rot then last[1] else node.rot
+			node.rot = base * turn
+			was[name] = { base, node.rot }
 		end
-		if t < 1.3 then
-			return nil
-		end
-		return CF(0, -s * (1 - ramp(t, 1.3, 1.42)) + arc(t, 1.35, 1.75) * s * 0.9, 0), if t < 1.75 then "air" else "joy"
+		place(rig, if own.spin then root * own.spin else root)
 	end
-end }
+	return own
+end
+-- Кость зверя в координатах помоста.
+local function bone(e: any, name: string): Vector3
+	return (e.stage:Inverse() * e.rig:node(name)).Position
+end
 
--- Тёмная завеса, в ней плывёт один огонёк. Потом из темноты вылетает пасть.
-E.toxic_angler = { far = 1.08, time = 2.9, cam = { { 0, 0, 0.5, 1, 0.5 }, { 1.4, 0, 0.45, 0.8, 0.5 }, { 1.75, 0.05, 0.4, 1, 0.5 } }, play = function(e: any): Move
-	local h, r = e.tall, e.R
-	local z = -r - 7
-	e:mood(0.07, 0.97, 1.5)
-	local lamp, ring = e:orb("glow", c("F4FFC0"), 1), e:orb("glow", c("7BE84A"), 1)
-	local spark = e:orb("star", c("F4FFC0"), 1)
-	e:gone(spark, 1.5)
-	e:gone(lamp, 1.5)
-	e:gone(ring, 1.5)
-	for i = 0, 2 do
-		e:cue(0.15 + i * 0.42, function()
-			e:boom(0, "near", 0.5 + i * 0.1)
-		end)
-	end
-	e:cue(1.5, function()
-		e:boom(3, "roar", 1.5)
-		e:flash(c("B8FF3D"))
-	end)
-	return function(t: number): ...any
-		local k = 0.5 + 0.5 * soft(t, 0, 1.3)
-		local at = CF(sin(t * 2.6) * r * 0.55 * (1 - soft(t, 1, 1.4)), h * (0.62 + 0.1 * sin(t * 3.4)), z - 1.5)
-		if lamp.Parent then
-			e:puff(lamp, h * 0.3 * k * (1 + 0.12 * sin(t * 11)))
-			e:puff(ring, h * 1.1 * k * (1 + 0.1 * sin(t * 7)))
-			e:puff(spark, h * 0.5 * k * (1 + 0.2 * sin(t * 9)))
-			e:put(spark, at)
-			e:put(lamp, at)
-			e:put(ring, at)
-		end
-		if t < 1.5 then
-			return nil
-		end
-		return CF(0, 0, 6 - (6 + r * 0.55) * soft(t, 1.5, 1.72) + r * 0.55 * soft(t, 2, 2.5)), if t > 2.6 then "roar" elseif t < 2.1 then "grab" else "idle"
-	end
-end }
-
--- В полной темноте глаза: здесь, там, рядом. Потом прыжок.
-E.night_panther = { time = 3.5, cam = { { 0, 0, 0.5, 1, 0.5 }, { 2.05, 0, 0.5, 1, 0.5 }, { 2.5, 0.35, 0.3, 1.1, 0.5 } }, play = function(e: any): Move
-	local h = e.tall
-	local z = -e.R - 7
-	e:mood(0.07, 0.97, 2.1)
-	local eyes = {}
-	for side = -1, 1, 2 do
-		eyes[side] = { e:ball(Vector3.one, CF(), c("7CFFD2"), true), e:ball(Vector3.one, CF(), e.dark, true), e:orb("glow", c("38E0B0"), 1) }
-		e:gone(eyes[side][1], 2.1)
-		e:gone(eyes[side][2], 2.1)
-		e:gone(eyes[side][3], 2.1)
-	end
-	local spots = { { 0.1, 0.65, -0.55, 0.3, 0.8 }, { 0.75, 1.25, 0.55, 0.75, 1.1 }, { 1.35, 2.05, 0, 0.5, 2 } }
-	for i, s in spots do
-		e:cue(s[1], function()
-			e:boom(0, "wild", 0.5 + i * 0.1)
-		end)
-	end
-	e:cue(2.1, function()
-		e:boom(2.2, "roar", 1.2)
-		e:flash(c("7CFFD2"))
-	end)
-	e:cue(2.6, function()
-		e:boom(1.6, "land", 0.9)
-	end)
-	e:wave(2.6, c("7CFFD2"), e.R * 1.1)
-	return function(t: number): ...any
-		for _, s in spots do
-			if t >= s[1] and t < s[2] or s == spots[3] and t >= s[1] then
-				local open = soft(t, s[1], s[1] + 0.12) * (1 - (if s == spots[3] then 0 else soft(t, s[2] - 0.12, s[2])))
-				open *= 1 - arc(t, s[1] + 0.28, s[1] + 0.42)
-				local k = s[5] * (if s == spots[3] then 0.6 + 0.4 * soft(t, 1.7, 2.05) else 1)
-				for side = -1, 1, 2 do
-					if eyes[side][1].Parent then
-						local at = CF(s[3] * e.wide * 1.3 + side * h * 0.12 * k, h * s[4], z - 1) * A(0, 0, side * 0.3)
-						eyes[side][1].Size = V3(h * 0.12 * k, h * 0.066 * k * open + 0.02, 0.5)
-						eyes[side][2].Size = V3(h * 0.024 * k, h * 0.058 * k * open + 0.02, 0.5)
-						e:put(eyes[side][1], at)
-						e:put(eyes[side][2], at * CF(0, 0, -0.2))
-						e:puff(eyes[side][3], h * 0.3 * k * open)
-						e:put(eyes[side][3], at * CF(0, 0, 0.4))
-					end
-				end
-			end
-		end
-		if t < 2.1 then
-			return nil
-		end
-		local u = ramp(t, 2.1, 2.6)
-		return CF(-e.R * 0.6 * (1 - u), h * 0.3 * (1 - u) + arc(t, 2.1, 2.6) * h * 0.3, e.R * 0.8 * (1 - u)) * A(0, -0.6 * (1 - u), 0), if u < 1 then "air" else "roar"
-	end
-end }
-
--- Три пузыря яда надуваются по очереди. Каждый хлопок выталкивает гидру выше.
-E.toxic_hydra = { time = 4.5, cam = { { 0, 0.4, 0.6, 1.1, 0.3 }, { 2, 0.15, 0.4, 1, 0.4 }, { 2.7, 0.4, 0.25, 1.12, 0.52 } }, play = function(e: any): Move
-	local h, r = e.tall, e.R * 0.9
-	local pool = e:disc(r, 0.2, CF(0, 0.12, 0), c("4FA82E"), true)
-	local shine = e:disc(r * 0.6, 0.22, CF(0, 0.14, 0), c("9BE84A"), true)
-	local pops = { 0.9, 1.5, 2.1 }
-	local spots = { V3(-r * 0.45, 0, -r * 0.15), V3(r * 0.48, 0, 0), V3(0, 0, -r * 0.35) }
-	local balls = {}
-	for i, at in pops do
-		balls[i] = e:ball(Vector3.one, CF(spots[i]), ({ c("B8FF5A"), c("7CFFB0"), c("E4FF7A") })[i], true)
-		balls[i].Transparency = 0.3
-		e:gone(balls[i], at)
+-- Выкатился шаром, а шар кривой: грибы на спине подбрасывают его на каждом обороте. Раскрылся, а голова ещё кружится.
+E.shroom_armadillo = { time = 3.2, hero = { turn = 0.12, high = 0.3, look = 0.4, see = 1.4, side = 0.1 }, shots = {
+	{ t = 0, turn = 0.1, high = 0.3, look = 0.3, see = 1.05, on = 0.95 },
+	{ t = 0.75, turn = 0.05, high = 0.2, look = 0.34, see = 1.3, on = 0.9 },
+	{ t = 1.5, turn = 0.05, high = 0.12, look = 0.36, see = 1.2, on = 0.9 },
+	{ t = 2.02, turn = 0.24, high = 0.24, look = 0.42, see = 1.2, side = 0.12 },
+	{ t = 2.7, turn = 0.18, high = 0.34, look = 0.42, see = 1.08, side = 0.14 },
+}, play = function(e: any): Move
+	local h, own = e.tall, puppet(e)
+	local stop, flop, face = 1.42, 1.88, 0.5 -- докатился, раскрылся, куда смотрит в конце
+	local grow = e:path({ { 0, 0, 0 }, { 9, 0, 0 } }, 0, 1.0)
+	-- Петля: из яйца к зрителю, вбок, за спину и снова к середине.
+	local loop, turns = h * 0.55, 3
+	local mid, ball, cap = h * 0.34, h * 0.31, h * 0.6 -- середина шара от лап, его радиус, макушки грибов от середины
+	local tuck = { F = { 1, 0.4, 0.6 }, B = { 0.9, -0.5, -0.6 }, chest = -0.5, head = -0.9, tail = -1, ears = -1, shut = 1 }
+	e:pose({
+		{ 0, tuck }, { stop + 0.2, tuck }, { flop - 0.1, tuck },
+		{ flop + 0.06, { F = { 0.6, -0.7, 0 }, B = { 0.4, 0.5, 0 }, chest = 0.3, head = 0.55, ears = 0.7, tail = 0.6, jaw = -0.5 } },
+		{ flop + 0.24, { lift = -0.09, head = 0.1, jaw = -0.15, shut = 1 } },
+		-- Кругом пошла голова: тело водит следом, глаза зажмурены.
+		{ flop + 0.42, { roll = 0.09, ears = -0.4, shut = 1 } }, { flop + 0.62, { roll = -0.08, ears = -0.4, shut = 1 } }, { flop + 0.8, { roll = 0.03, ears = -0.1 } }, { flop + 1, {} },
+		{ 3.3, {} }, { 3.6, { look = 0.3, head = 0.08, ears = 0.5, jaw = -0.25 } }, { 4.4, { look = 0.3, ears = 0.3, jaw = -0.2 } }, { 5, {} },
+	})
+	e:act_("shake", flop + 0.74, 0.62, 0.9)
+	-- Кувырки: на грибы шар налетает, подпрыгивает и глухо шлёпается.
+	for i, at in { 0.13, 0.42, 0.85 } do
 		e:cue(at, function()
-			e:boom(1.4 + i * 0.6, "land", 1.3 - i * 0.2)
-			e:burst(spots[i] + V3(0, h * 0.25, 0), 18, balls[i].Color, 30, 1.2)
+			local p = e.here
+			e:puff_(V3(p.X, 0, p.Z), 5, 1 + i * 0.5, 9)
+			e:boom(0.2 + i * 0.12, "step", 1.5 - i * 0.14)
 		end)
 	end
-	for i = 1, 8 do
-		e:prop(if i % 2 == 0 then "shroom_bit1" else "shroom_bit2", 2.6, CF(polar(i / 8 * TAU, r + 1)) * A(0, i, 0))
-	end
-	return function(t: number): ...any
-		local close = 1 - soft(t, 3.4, 4)
-		pool.Size, shine.Size = V3(0.2, r * 2 * close, r * 2 * close), V3(0.22, r * (1.2 + 0.1 * sin(t * 7)) * close, r * (1.2 + 0.1 * sin(t * 7)) * close)
-		for i, b in balls do
-			local k = h * (0.36 + i * 0.05) * soft(t, pops[i] - 0.8, pops[i]) * (1 + 0.05 * sin(t * 30))
-			b.Size = Vector3.one * (k + 0.05)
-			if b.Parent then
-				e:put(b, CF(spots[i] + V3(0, k * 0.32, 0)))
-			end
-		end
-		local up = 0.3 * pop(t, 0.9, 1.2) + 0.3 * pop(t, 1.5, 1.8) + 0.4 * pop(t, 2.1, 2.6)
-		if t < 0.88 then
-			return nil
-		end
-		return CF(0, -h * 1.05 * (1 - up), 0), if t > 2.5 then "roar" else "idle"
-	end
-end }
-
--- Кокон качается на нити, раскрывается пополам, бабочка слетает вниз.
-E.moon_moth = { time = 2.1, cam = { { 0, 0.15, 1.05, 1.15, 1.05 }, { 0.9, 0.1, 1, 1.05, 1.05 }, { 1.6, 0.3, 0.5, 1.1, 0.5 } }, play = function(e: any): Move
-	local s, top = e.size * 0.85, e.tall * 0.9
-	local thread = e:box(V3(0.18, 40, 0.18), CF(), WHITE, true)
-	local halves = {}
-	for side = -1, 1, 2 do
-		local list = {}
-		for i = 1, 6 do
-			local y = (i - 3.5) / 3.5
-			local w = s * 0.72 * math.sqrt(1 - y * y * 0.8)
-			list[i] = { e:ball(V3(w * 0.62, s * 0.36, w), CF(), if i % 2 == 0 then c("CFC3F2") else c("F2ECFF")), CF(side * w * 0.2, y * s * 0.78, 0) }
-		end
-		halves[side] = list
-	end
-	local gleam = e:ball(V3(s * 0.4, s * 1.1, s * 0.4), CF(), c("BFFFF0"), true)
-	e:gone(gleam, 1)
-	e:cue(0.95, function()
-		e:boom(0.6, "egg", 1.2)
-		e:burst(V3(0, top + s * 0.5, 0), 10, c("E6DCFF"), 14, 0.7)
+	local land = flop + 0.17
+	e:cue(land, function()
+		e:slam(V3(0, 0, 0), 0.55, "land")
+		-- Грибы от шлепка пыхнули спорами.
+		e:puff_(V3(0, h * 0.8, 1), 9, 1.3, 9, c("8CFFE8"))
+		e:boom(0, "tame", 1.35)
 	end)
-	return function(t: number): ...any
-		local sway = sin(t * 7) * 0.13 * (1 - soft(t, 0.75, 0.95))
-		local hook = CF(0, top + 40, 0) * A(0, 0, sway)
-		local open = soft(t, 0.95, 1.7)
-		e:put(thread, hook * CF(0, -18 + s * 0.8 + 30 * open, 0))
-		for side, list in halves do
-			for _, p in list do
-				e:put(p[1], hook * CF(side * open * s * 1.6, -40 + s * 0.5 - open * open * 30, 0) * A(0, 0, -side * open * 1.8) * p[2])
-			end
-		end
-		if gleam.Parent then
-			gleam.Transparency = 0.5 - 0.5 * soft(t, 0.4, 0.95)
-			e:put(gleam, hook * CF(0, -40 + s * 0.5, -s * 0.24))
-		end
-		if t < 0.95 then
-			return nil
-		end
-		return CF(sin(t * 6) * 1.5 * (1 - soft(t, 1.5, 1.9)), top * (1 - soft(t, 1.1, 1.85)), 0), if t > 1.85 then "joy" else "run", 20
+	return function(t: number, dt: number): ...any
+		local _, mood, speed = grow(t, dt)
+		local k = e.scaled
+		local s = 1 - (1 - ramp(t, 0, stop)) ^ 1.6 -- катится всё медленнее
+		local yaw = face - TAU * (1 - s)
+		local at = V3(cos(face) - cos(yaw), 0, sin(yaw) - sin(face)) * loop
+		-- Докатился, качнулся туда-сюда и раскрылся.
+		local rest = math.max(0, t - stop)
+		local roll = -TAU * turns * s - 0.55 * sin(rest * 12) * math.exp(-rest * 3) * (1 - soft(t, flop - 0.12, flop))
+		local open = soft(t, flop - 0.06, flop + 0.06)
+		local low = math.max(ball - h * 0.06 * math.max(0, cos(roll)), -cos(roll) * cap) -- грибы внизу: шар подпрыгивает на них
+		local y = (low - mid) * k * (1 - open) + arc(t, flop - 0.08, land) * h * 0.24
+		own.spin = CF(0, mid * k, 0) * A(roll, 0, 0) * CF(0, -mid * k, 0)
+		local daze = hump(t, flop + 0.1, flop + 0.25, flop + 0.5, flop + 0.85)
+		own.bend.Head = A(-1.15 * (1 - open) + 0.22 * daze * cos(t * 15), 0.4 * daze * sin(t * 15), 0.3 * daze * cos(t * 15 + 1))
+		return CF(at.X, y, at.Z) * A(0, yaw, 0), mood, speed
 	end
 end }
 
--- Созвездие: точки, линии между ними, вспышка, и по линиям плывёт сам зверь.
-E.star_anomalocaris = { far = 1.1, time = 2.8, cam = { { 0, 0, 0.5, 1.1, 0.5 }, { 1.7, 0.05, 0.45, 1, 0.5 } }, play = function(e: any): Move
-	local h, w = e.tall, e.wide * 0.62
-	local pts = {}
-	for i, p in { { -1, 0.35 }, { -0.62, 0.72 }, { -0.2, 0.55 }, { 0, 0.92 }, { 0.2, 0.55 }, { 0.62, 0.72 }, { 1, 0.35 }, { 0.45, 0.22 }, { 0, 0.4 }, { -0.45, 0.22 }, { -1, 0.35 } } do
-		pts[i] = V3(p[1] * w, p[2] * h * 1.1, 0)
-	end
-	local stars, lines = {}, {}
-	for i, p in pts do
-		stars[i] = { e:orb("star", c("FFF6C8"), 1), e:orb("glow", c("8FC8FF"), 1) }
-		if i > 1 then
-			lines[i - 1] = e:box(V3(0.22, 0.22, 0.1), CF(p), c("8FC8FF"), true)
+-- Охотится на собственный фонарь: в полутьме светляк летит на огонёк, пасть раскрывается всё шире. Щёлк, проглотил, икнул светом.
+E.toxic_angler = { time = 3.5, hero = { turn = 0.2, high = 0.3, look = 0.42, see = 1.36, side = -0.03 }, shots = {
+	{ t = 0, turn = 0.05, high = 0.3, look = 0.45, see = 1.05, on = 0.8 },
+	{ t = 0.7, turn = -0.1, high = 0.36, look = 0.5, see = 1.25, on = 0.8 },
+	{ t = 1.6, turn = -0.5, high = 0.22, look = 0.46, see = 1.05, on = 0.8 }, -- камера обходит к самой пасти
+	{ t = 1.95, turn = -0.2, high = 0.26, look = 0.46, see = 1.15, on = 0.8 },
+	{ t = 2.75, turn = 0.1, high = 0.3, look = 0.46, see = 1.08 },
+}, play = function(e: any): Move
+	local h = e.tall
+	local own = puppet(e)
+	local bite, gulp, burp = 1.8, 2.12, 2.66
+	local green, pale = c("A4FF38"), c("F2FFC4")
+	e.world.want, e.world.light = 0.16, 0.16
+	-- Пятится из осколков вглубь, висит и ждёт, бросок вперёд, инерция, разворот мордой к зрителю.
+	local play = e:path({
+		{ 0, 0, 0, y = 0, yaw = 1.1 },
+		{ 0.6, h * 0.42, h * 0.3, how = "fly", y = h * 0.06, yaw = 1.25 },
+		{ 1.62, h * 0.52, h * 0.34, how = "fly", y = h * 0.02, yaw = 1.2 },
+		{ bite + 0.05, -h * 0.02, h * 0.1, how = "fly", y = h * 0.05, yaw = 1.2 },
+		{ 2.2, -h * 0.12, 0, how = "fly", y = h * 0.02, yaw = 1 },
+		{ burp - 0.1, -h * 0.05, 0, how = "fly", y = -h * 0.03, yaw = 0.7 },
+		{ 3.3, 0, 0, how = "fly", y = 0, yaw = 0.5 },
+		{ 9, 0, 0, how = "fly", yaw = 0.5 },
+	}, 0, 0.5)
+	e:pose({
+		{ 0, { jaw = -0.2, pitch = -0.15 } }, { 0.6, { jaw = -0.12 } }, { 1, { jaw = -0.2, head = 0.05 } },
+		{ 1.62, { jaw = -1.05, pitch = 0.2, head = 0.35, tail = 0.3, slide = 0.05 } }, -- замах: пасть настежь, хвост поджат
+		{ bite - 0.06, { jaw = -1, pitch = 0.05, head = 0.3, slide = -0.06 } },
+		{ bite + 0.02, { jaw = 0.2, pitch = -0.14, head = -0.2, slide = -0.1 } }, -- щёлк
+		{ gulp, { jaw = 0.1, pitch = 0.22, lift = 0.04 } }, { gulp + 0.18, { jaw = 0.1, pitch = -0.1, lift = -0.05 } },
+		{ burp - 0.14, { jaw = 0.05, pitch = 0.1, lift = 0.02 } }, { burp, { jaw = -0.6, pitch = 0.14, lift = 0.05, head = 0.15 } }, { burp + 0.2, { jaw = -0.12, pitch = -0.05 } },
+		{ 3.3, { jaw = -0.1, look = 0.25 } }, { 4.2, { jaw = -0.25, look = 0.2 } }, { 5.2, {} },
+	})
+	local lamp, bug, belly = e:glow(V3(0, h, 0), pale, h * 1.1, 0), e:orb("glow", pale, 1), e:glow(V3(0, 0, 0), green, h * 0.9, 0)
+	local tail = e:orb("glow", green, 1)
+	e:gone(bug, bite + 0.04)
+	e:gone(tail, bite + 0.04)
+	e:cue(0.02, function()
+		e:puff_(V3(0, 0, 0), 8, 2.6, 14)
+	end)
+	e:cue(0.5, function()
+		e:boom(0, "near", 0.7)
+	end)
+	e:cue(bite + 0.05, function()
+		e:boom(1.5, "crack", 0.7)
+		e:gust(V3(h * 0.4, 0, 0), 0.8)
+		e:puff_(V3(-h * 0.2, 0, 0), 7, 2.4, 16)
+	end)
+	e:cue(gulp + 0.1, function()
+		e:boom(0.3, "feed", 0.75)
+	end)
+	e:cue(burp, function()
+		e:boom(0.7, "feed", 0.55)
+		e.world.want = 0.97
+		local out = bone(e, "Jaw")
+		e:puff_(out + V3(-h * 0.1, h * 0.02, -h * 0.12), 9, 2, 13, green)
+		e:gust(out, 0.5)
+	end)
+	return function(t: number, dt: number): ...any
+		local at, mood, speed = play(t, dt)
+		-- Удочку держит перед самой пастью, на броске она отлетает назад.
+		local fish = 1 - soft(t, bite - 0.12, bite + 0.05) * (1 - 0.12 * soft(t, 2.4, 3.2))
+		local wide = 0.5 * hump(t, 1.05, 1.5, bite, bite + 0.25) + 0.3 * hump(t, bite, bite + 0.2, 2.6, 3.1) -- раскрытая пасть задирает удочку: возвращаем в кадр
+		own.bend.Rod1 = A(-0.42 * fish - 0.1 - wide, 0, 0)
+		own.bend.Rod2 = A(-0.5 * fish - 0.1 + 0.08 * sin(t * 5), 0, 0)
+		local lure = bone(e, "Rod2") - V3(0, h * 0.07, 0)
+		-- Светляк зигзагом сходится к фонарю и вьётся у самых зубов.
+		if t < bite + 0.04 then
+			local near = soft(t, 0.1, 1.35)
+			local loop = h * (0.5 - 0.42 * near)
+			local spot = (lure + V3(-h * 0.03, -h * 0.12, 0)):Lerp(V3(-h * 0.95, h * 0.75, -h * 0.1), 1 - near) + V3(cos(t * 7) * loop * 0.5, sin(t * 9.4) * loop * 0.4, sin(t * 7) * loop * 0.4)
+			e:puff(bug, h * 0.13 * (1 + 0.2 * sin(t * 31)))
+			e:puff(tail, h * 0.3)
+			e:put(bug, CF(spot))
+			e:put(tail, CF(spot))
 		end
-		e:cue(i * 0.09, function()
-			e:boom(0, "coin", 0.8 + i * 0.07)
+		lamp.Parent.CFrame = e.stage * CF(lure)
+		lamp.Brightness = (1.6 + 0.4 * sin(t * 6)) * soft(t, 0.05, 0.5) * (1 - 0.7 * soft(t, burp, 3.2))
+		belly.Parent.CFrame = e.stage * CF(bone(e, "Body") - V3(0, h * 0.05, h * 0.4))
+		belly.Brightness = 3 * hump(t, bite + 0.05, gulp, burp, burp + 0.5)
+		return at, mood, speed
+	end
+end }
+
+-- Крадётся в темноте у самой земли, светятся одни глаза. Замерла, потопталась задом, как любая кошка, и прыгнула прямо к зрителю. Не рычит: щурится.
+E.night_panther = { time = 3.9, hero = { turn = 0.38, high = 0.16, look = 0.38, see = 1.38 }, shots = {
+	{ t = 0, turn = 0.1, high = 0.12, look = 0.24, see = 0.95, on = 0.7 },
+	{ t = 0.6, turn = 0, high = 0.06, look = 0.3, see = 1.2, on = 0.8 },
+	{ t = 1.6, turn = -0.1, high = 0.05, look = 0.3, see = 1.0, on = 0.9 },
+	-- Морда крупно: замерла перед прыжком.
+	{ t = 1.62, turn = 0.12, high = 0.2, look = -0.04, see = 0.72, node = "Head", fov = 32, cut = true },
+	{ t = 2.26, turn = 0.02, high = 0.2, look = -0.02, see = 0.5, node = "Head", fov = 32 },
+	-- Прыжок: камера внизу там, куда она летит.
+	{ t = 2.28, turn = 0.16, high = 0.05, look = 0.45, see = 1.3, on = 0.2, cut = true },
+	{ t = 2.84, turn = 0.24, high = 0.08, look = 0.46, see = 1.3, on = 1 },
+	{ t = 3.3, turn = 0.34, high = 0.13, look = 0.5, see = 1.12 },
+}, play = function(e: any): Move
+	local h = e.tall
+	local jump, land = 2.4, 2.84
+	local far = h * 1.25
+	local teal = c("7CFFD2")
+	e.world.want, e.world.light = 0.1, 0.12
+	-- Выскользнула низом, обошла полукругом, замерла, прыжок.
+	local play = e:path({
+		{ 0, 0, 0, yaw = -1.5 },
+		{ 0.5, h * 0.62, h * 0.5, how = "run", yaw = -2 },
+		{ 0.95, h * 0.72, h * 1.0, yaw = -0.7 },
+		{ 1.62, h * 0.12, far, yaw = 0.55 },
+		{ jump, h * 0.05, far, yaw = 0.1 },
+		{ land, 0, 0, how = "leap", high = h * 0.34, yaw = 0.15, sink = 0.2, set = 0.5 },
+		{ 3.6, 0, 0, yaw = 0.42 },
+		{ 9, 0, 0, yaw = 0.42 },
+	}, 0, 0.5)
+	-- Припала и так идёт: лопатки ходят, голова ниже загривка.
+	e:act_("crouch", -0.3, 3.4, 1.1)
+	e:act_("crouch", 1.6, 1, 0.5)
+	local low = { neck = -0.12, tail = -0.35, ears = -0.2 }
+	local keys = { { 0, low }, { 1.62, low } } :: { any }
+	-- Топчется: таз из стороны в сторону, хвост хлещет следом.
+	for i = 1, 5 do
+		local side = if i % 2 == 0 then 1 else -1
+		table.insert(keys, { 1.72 + i * 0.1, { roll = 0.07 * side, shift = 0.03 * side, whip = -0.7 * side, tail = 0.1, ears = 0.35, hinge = 1 } })
+	end
+	for _, one in {
+		{ jump, { ears = -0.6, tail = 0.4 } },
+		{ land + 0.12, { neck = -0.2, head = 0.15, ears = 0.2 } },
+		{ 3.35, { neck = 0.1, look = -0.45, ears = 0.4, whip = 0.5 } },
+		{ 3.62, { neck = 0.08, look = -0.62, tilt = 0.08, whip = -0.5, tail = 0.1 } },
+		{ 4.2, { neck = 0.04, look = -0.62, tilt = 0.14, whip = 0.3, shut = 1 } }, -- медленно прищурилась
+		{ 4.6, { look = -0.62, tilt = 0.14, whip = -0.4 } },
+		{ 5.6, {} },
+	} do
+		table.insert(keys, one)
+	end
+	e:pose(keys)
+	e:cue(0.02, function()
+		e:puff_(V3(0, 0, 0), 6, 2.4, 12, c("5B4A9C"))
+	end)
+	e:cue(0.55, function()
+		e:boom(0, "wild", 0.6)
+	end)
+	e:cue(1.8, function()
+		e:boom(0, "tame", 0.55)
+	end)
+	e:cue(jump, function()
+		e:puff_(V3(h * 0.05, 0, far + h * 0.3), 8, 2.6, 16)
+		e:spray(V3(h * 0.05, 0, far + h * 0.3), V3(0, 0, 14), 5, 0.9)
+		e:boom(0.4, "jump", 0.8)
+		e.world.want = 0.45
+	end)
+	e:cue(land, function()
+		e:slam(V3(0, 0, -h * 0.1), 0.85, "land")
+		e.world.want = 0.97
+	end)
+	local eyes = e:glow(V3(0, 0, 0), teal, h * 0.7, 0)
+	return function(t: number, dt: number): ...any
+		local at, mood, speed = play(t, dt)
+		eyes.Parent.CFrame = e.rig:node("Head") * CF(0, 0, -h * 0.2)
+		eyes.Brightness = 1.6 * hump(t, 0.1, 0.4, jump, land)
+		return at, mood, speed
+	end
+end }
+
+-- Три головы не ладят. Боковые выглядывают из скорлупы и цапаются, средняя поднимается между ними, и обе смолкают. Потом все трое рычат разом.
+E.toxic_hydra = { time = 5.1, bowl = true, hero = { turn = 0.3, high = 0.1, look = 0.38, see = 1.42 }, shots = {
+	{ t = 0, turn = 0.16, high = 0.3, look = 0.21, see = 0.46, on = 0 },
+	{ t = 1.05, turn = -0.06, high = 0.22, look = 0.21, see = 0.37, on = 0 },
+	{ t = 1.6, turn = 0.02, high = 0.12, look = 0.24, see = 0.42, on = 0 },
+	-- Чаша лопнула: камера падает к лапам, гидра растёт над ней.
+	{ t = 2.05, turn = 0.3, high = 0.05, look = 0.42, see = 1.3, on = 0.5 },
+	{ t = 2.75, turn = 0.25, high = 0.05, look = 0.45, see = 1.25 },
+	-- Перебранка крупно.
+	{ t = 2.95, turn = -0.12, high = 0.5, look = 0.68, see = 0.72, cut = true },
+	{ t = 3.85, turn = 0.05, high = 0.46, look = 0.68, see = 0.66 },
+	{ t = 3.9, turn = 0.2, high = 0.05, look = 0.46, see = 1.12, cut = true },
+	{ t = 4.5, turn = 0.26, high = 0.06, look = 0.46, see = 1.24 },
+}, play = function(e: any): Move
+	local h, own = e.tall, puppet(e)
+	local acid = c("A4FF38")
+	local out, slam = 1.66, 2.62
+	local cry = 4.05
+	e.world.want, e.world.light = 0.34, 0.34
+	local deep = if e.egg then 0.3 else 0
+	local play = e:path({
+		{ 0, 0, 0.3, y = deep - 0.9, yaw = 0 },
+		{ 0.5, 0, 0.3, y = deep, yaw = 0 },
+		{ out - 0.2, 0, 0.3, y = deep, yaw = 0 },
+		{ out + 0.1, 0, 0, y = 0, yaw = 0.05 },
+		{ 2.9, 0, 0, yaw = 0.15 },
+		{ 3.7, 0, 0, yaw = 0.3 },
+		{ 9, 0, 0, yaw = 0.3 },
+	}, out - 0.04, 2.3)
+	e:act_("rear", out - 0.1, (slam - out + 0.1) / 0.79, 0.75, 1)
+	local rear = slam
+	local roar = e:act_("roar", cry - 0.42, 1.45, 1, -1)
+	e:pose({ { 0, {} }, { 4.7, {} }, { 5.3, { look = -0.2 } }, { 6.4, { look = -0.15 } }, { 7.4, {} } })
+	-- Головы порознь: { секунда, шея вверх, шея вбок, голова вверх, голова вбок, пасть }. L левая от зверя, R правая, A средняя. Вбок плюс: к левому плечу.
+	local plan: { [string]: { any } } = {
+		A = { { 0, -1.15, 0, -0.5, 0, 0 }, { 1.05, -1.15, 0, -0.5, 0, 0 }, { 1.4, 0.25, 0, 0.15, 0, -0.2 }, { 1.62, 0.1, 0, -0.25, 0, -0.5 }, { 2.4, 0, 0, 0, 0, 0 }, { 2.85, 0, 0, -0.1, 0, 0 },
+			{ 3.1, 0, 0.12, -0.15, 0.45, 0 }, { 3.36, 0, -0.12, -0.15, -0.45, 0 }, { 3.6, 0.12, 0, 0.05, 0, 0 }, { 3.95, 0, 0, 0, 0, 0 }, { 4.15, -0.1, -0.1, -0.35, -0.05, 0 }, { 4.75, -0.1, -0.1, -0.3, -0.05, 0 }, { 5.3, 0, 0, 0, 0, 0 } },
+		L = { { 0, -0.7, 0.1, 0, 0, 0 }, { 0.22, 0.1, 0.15, 0.1, 0.3, 0 }, { 0.62, 0.1, -0.05, 0.05, -0.7, 0 }, { 0.8, 0.2, 0.2, 0.2, -0.6, -0.6 }, { 0.92, -0.05, -0.4, -0.1, -0.5, 0.1 }, { 1.12, 0.1, 0.1, 0, -0.5, -0.4 }, { 1.45, -0.25, 0.35, -0.3, 0.1, 0 }, { 2.4, 0, 0, 0, 0, 0 },
+			{ 2.9, 0.15, 0.1, 0.1, -0.5, -0.5 }, { 3.02, 0, -0.32, -0.1, -0.55, -0.7 }, { 3.2, 0.1, 0, 0, -0.55, -0.3 }, { 3.32, 0, -0.34, -0.1, -0.5, -0.7 }, { 3.5, 0, 0.05, 0, -0.3, 0 }, { 3.66, -0.12, 0.12, -0.1, 0.1, 0 }, { 3.95, 0, 0.1, 0, 0, 0 }, { 4.15, 0.1, 0.1, -0.1, -0.5, 0 }, { 4.75, 0.1, 0.1, -0.1, -0.5, 0 }, { 5.3, 0, 0.05, 0, -0.3, 0 }, { 5.8, 0, 0.05, 0, -0.3, 0 } },
+		R = { { 0, -0.9, 0, 0, 0, 0 }, { 0.4, -0.7, 0, 0, 0, 0 }, { 0.62, 0.1, 0, 0.1, 0.6, 0 }, { 0.92, 0.15, -0.35, 0.2, 0.6, -0.5 }, { 1.06, -0.05, 0.4, -0.1, 0.5, 0.1 }, { 1.22, 0.1, -0.1, 0, 0.5, -0.4 }, { 1.45, -0.25, -0.35, -0.3, -0.1, 0 }, { 2.4, 0, 0, 0, 0, 0 },
+			{ 2.95, 0.1, 0, 0, 0.5, 0 }, { 3.08, 0.2, -0.25, 0.15, 0.6, -0.6 }, { 3.22, 0, 0.32, -0.1, 0.55, -0.7 }, { 3.4, 0.15, -0.2, 0.1, 0.55, -0.4 }, { 3.55, 0, 0, 0, 0.2, 0 }, { 3.66, -0.12, -0.12, -0.1, -0.1, 0 }, { 3.95, 0, -0.1, 0, 0, 0 }, { 4.15, -0.1, -0.35, 0, 0.3, 0 }, { 4.75, -0.1, -0.35, 0, 0.3, 0 }, { 5.3, 0, -0.2, 0, 0.1, 0 }, { 5.8, 0, -0.2, 0, 0.1, 0 } },
+	}
+	local BONES = { A = { "NeckA", "NeckA2", "HeadA", "JawA" }, L = { "NeckBL", "NeckBL2", "HeadBL", "JawBL" }, R = { "NeckBR", "NeckBR2", "HeadBR", "JawBR" } }
+	for _, at in { 0.92, 1.06, 3.02, 3.22 } do
+		e:cue(at, function()
+			e:boom(0.2, "crack", 1.25 + rnd() * 0.3)
 		end)
 	end
-	e:cue(1.6, function()
-		e:flash(c("C8E4FF"))
-		e:boom(1.6, "egg", 0.8)
-		for _, p in pts do
-			e:burst(p, 3, c("FFF6C8"), 20, 0.7)
-		end
+	e:cue(0.22, function()
+		e:boom(0, "tame", 0.8)
 	end)
-	return function(t: number): ...any
-		local out = soft(t, 1.55, 1.85)
-		for i, p in stars do
-			local k = pop(t, i * 0.09, i * 0.09 + 0.2) * (1 - out) * (1.5 + 0.3 * sin(t * 12 + i))
-			local at = CF(pts[i] * (1 + out * 0.6)) * A(0, 0, t * 1.5 + i)
-			e:puff(p[1], k * h * 0.12)
-			e:puff(p[2], k * h * 0.1)
-			e:put(p[1], at)
-			e:put(p[2], at)
+	e:cue(1.34, function()
+		e:boom(0.5, "roar", 1.25)
+	end)
+	e:cue(out, function()
+		e:shatter()
+		e:boom(1.2, "smash", 0.7)
+		e:puff_(V3(0, 0, 0), 12, 4, 20)
+	end)
+	e:cue(rear, function()
+		e:slam(V3(0, 0, -h * 0.25), 1.35, "crash")
+		e.world.want = 0.5
+	end)
+	e:cue(roar - 0.02, function()
+		e:boom(2, "roar", 0.62)
+		e:boom(0, "zone", 0.7)
+		e:gust(V3(0, 0, h * 0.2), 1)
+		e:flash(acid)
+		e.world.want = 1
+	end)
+	-- Яд капает с зубов, пока рычат: зелёные брызги летят к зрителю.
+	for i = 0, 5 do
+		e:cue(roar + i * 0.09, function()
+			local from = bone(e, ({ "HeadA", "HeadBL", "HeadBR" })[i % 3 + 1])
+			e:puff_(from + V3(0, -h * 0.04, -h * 0.12), 3, 1.4, 22, acid)
+		end)
+	end
+	local glow = e:glow(V3(0, h * 0.6, -h * 0.3), acid, h * 1.1, 0)
+	return function(t: number, dt: number): ...any
+		for id, keys in plan do
+			local i = 1
+			while i < #keys - 1 and keys[i + 1][1] <= t do
+				i += 1
+			end
+			local a, b = keys[i], keys[i + 1]
+			local u = soft(t, a[1], b[1])
+			local v = {}
+			for k = 2, 6 do
+				v[k] = a[k] + (b[k] - a[k]) * u
+			end
+			local names = BONES[id]
+			own.bend[names[1] ] = A(v[2] * 0.6, v[3] * 0.6, 0)
+			own.bend[names[2] ] = A(v[2] * 0.6, v[3] * 0.6, 0)
+			own.bend[names[3] ] = A(v[4], v[5], 0)
+			own.bend[names[4] ] = A(v[6], 0, 0)
 		end
-		for i, p in lines do
-			local u = ramp(t, i * 0.1 + 0.08, i * 0.1 + 0.2)
-			local a, b = pts[i] * (1 + out * 0.6), pts[i + 1] * (1 + out * 0.6)
-			p.Size = V3(0.3, 0.3, (b - a).Magnitude * u + 0.02)
-			p.Transparency = out
-			e:put(p, CFrame.lookAt(a:Lerp(b, u / 2), b))
-		end
-		if t < 1.58 then
-			return nil
-		end
-		return CF(0, h * 0.12 * (1 - soft(t, 1.6, 2.3)), 5 * (1 - soft(t, 1.6, 2.3))) * A(0, 0, (1 - soft(t, 1.6, 2.3)) * 0.4), if t > 2.3 then "roar" else "run", 30
+		glow.Brightness = 0.7 * hump(t, 0.05, 0.3, 1.5, 1.9) + 2.6 * hump(t, roar - 0.1, roar + 0.05, roar + 0.7, roar + 1.3)
+		return play(t, dt)
 	end
 end }
 
--- Кольцо врат раскручивается, из него вылетает ящер.
-E.nebula_quetzal = { time = 3.6, cam = { { 0, 0.25, 0.5, 1.15, 0.55 }, { 1.4, 0.05, 0.4, 1, 0.55 }, { 2.4, 0.35, 0.28, 1.1, 0.5 } }, play = function(e: any): Move
-	local h, r = e.tall, e.R
-	local big = math.max(h * 0.62, e.wide * 0.6)
-	local z = r * 0.75
-	-- Врата: тёмная середина, светящиеся кольца в плоскости и искры, которые несёт по кругу.
-	local halo, hole = e:orb("glow", c("A24DFF"), 1), e:orb("glow", c("0B0630"), 1)
-	local rings = {}
-	for i, hue in { "FF6BF2", "6FD8FF", "FFFFFF" } do
-		rings[i] = e:film("ring", c(hue))
+-- Вылезла с мятыми крыльями, дрожит, греется. Расправила, и на них четыре глаза-луны во весь экран. Вспорхнула неловко, как пушинка.
+E.moon_moth = { time = 3.2, bowl = true, hero = { turn = 0.16, high = 0.4, look = 0.5, see = 1.42 }, shots = {
+	{ t = 0, turn = 0.3, high = 0.62, look = 0.42, see = 0.82, on = 0 },
+	{ t = 0.95, turn = 0.05, high = 0.44, look = 0.5, see = 0.66, on = 0 },
+	{ t = 1.3, turn = 0, high = 0.42, look = 0.72, see = 1.3, on = 0 },
+	{ t = 1.8, turn = -0.04, high = 0.42, look = 0.74, see = 1.24, on = 0 },
+	{ t = 2.2, turn = 0.04, high = 0.36, look = 0.64, see = 1.6, on = 0.7 },
+	{ t = 2.7, turn = 0.1, high = 0.36, look = 0.5, see = 1.38, on = 0.9 },
+}, play = function(e: any): Move
+	local h, own = e.tall, puppet(e)
+	local open, fly = 1.14, 1.86
+	local rim = if e.egg then 2.4 else 0.6
+	local mint, moon = c("BFFFF0"), c("F6E9A8")
+	local play = e:path({
+		{ 0, 0, 0, y = rim - 3, yaw = 0.35 },
+		{ 0.34, 0, 0, how = "fly", y = rim - 0.9, yaw = 0.25 },
+		{ 0.56, 0, 0, how = "fly", y = rim - 0.2, yaw = 0.05 },
+		{ 1.05, 0, 0, how = "fly", y = rim - 0.2, yaw = 0 },
+		{ fly - 0.1, 0, 0, how = "fly", y = rim, yaw = 0 },
+		{ fly + 0.02, 0, 0, how = "fly", y = rim - 0.5, yaw = 0 },
+		-- Порхнула вбок, провалилась, поймала воздух, села на него.
+		{ 2.18, h * 0.34, 0, how = "fly", y = h * 0.4, yaw = -0.45 },
+		{ 2.5, -h * 0.26, 0, how = "fly", y = h * 0.14, yaw = 0.6 },
+		{ 2.8, h * 0.06, 0, how = "fly", y = h * 0.2, yaw = 0.1 },
+		{ 3.3, 0, 0, how = "fly", y = 0, yaw = 0.3 },
+		{ 9, 0, 0, how = "fly", y = 0, yaw = 0.3 },
+	}, open - 0.06, open + 0.3)
+	e:pose({
+		{ 0, { fold = 1.3, beat = -0.5, head = -0.3 } }, { 0.5, { fold = 1.3, beat = -0.45, head = 0.1 } }, { 0.72, { fold = 1.3, beat = -0.45, look = 0.4 } }, { 0.9, { fold = 1.3, beat = -0.45, look = -0.3 } },
+		{ open - 0.06, { fold = 1.5, beat = 0.3, head = -0.35, pitch = -0.1 } }, -- собралась
+		{ open + 0.16, { fold = -0.35, beat = 0.25, head = 0.15, pitch = 0.18 } }, -- распахнула
+		{ open + 0.5, { fold = -0.3, beat = 0.12, head = 0.05, pitch = 0.12 } },
+		{ fly - 0.05, { beat = 0.9, pitch = -0.05 } }, { fly + 0.1, { beat = -0.9, pitch = 0.1 } }, { fly + 0.26, {} },
+		{ 3.2, {} }, { 3.6, { tilt = 0.25, look = 0.15 } }, { 4.4, { tilt = 0.2, look = 0.1 } }, { 5, {} },
+	})
+	-- Пыльца на раскрытии сыплется с крыльев.
+	e:cue(open + 0.08, function()
+		e:boom(0.5, "egg", 1.35)
+		e:boom(0, "zone", 1.6)
+		e:gust(V3(0, 0, 0), 0.45)
+		for side = -1, 1, 2 do
+			e:puff_(V3(side * h * 0.5, rim + h * 0.5, 0.6), 7, 1, 7, if side < 0 then mint else moon)
+		end
+	end)
+	for i = 0, 2 do
+		e:cue(0.6 + i * 0.16, function()
+			e:boom(0, "near", 1.7 + i * 0.12)
+		end)
 	end
-	local ring = {}
-	for i = 1, 22 do
-		ring[i] = { e:orb(if i % 3 == 0 then "star" else "glow", if i % 4 == 0 then WHITE elseif i % 2 == 0 then c("FF6BF2") else c("6FD8FF"), big * 0.2), 0.86 + rnd() * 0.4, 1.6 + rnd() * 1.6 }
-	end
-	e:cue(0.1, function()
-		e:boom(0.8, "zone", 1.1)
+	e:cue(fly, function()
+		e:shatter()
+		e:boom(0.4, "jump", 1.4)
+		e:puff_(V3(0, 0, 0), 7, 2.2, 13)
 	end)
-	e:cue(1.5, function()
-		e:boom(2, "nitro", 0.9)
-		e:flash(c("FF9AF6"))
-	end)
-	e:cue(2.3, function()
-		e:boom(1.6, "land", 0.9)
-	end)
-	e:wave(2.3, c("FF9AF6"), r * 1.1)
-	return function(t: number): ...any
-		local open = pop(t, 0.05, 0.9) * (1 - soft(t, 2.3, 2.8))
-		local at = CF(0, big * 0.95, z)
-		for i, p in rings do
-			local d = big * (2.15 + i * 0.28 + 0.1 * sin(t * 5 + i * 2)) * open + 0.05
-			p.Size = V3(d, d, 0.05)
-			e:put(p, at * CF(0, 0, -0.1 * i) * A(0.06 * sin(t * 3 + i), 0.06 * math.cos(t * 3 + i), 0))
+	return function(t: number, dt: number): ...any
+		local at, mood, speed = play(t, dt)
+		-- Мятые: концы крыльев подвёрнуты, мелкая дрожь. В полёте частые взмахи, под конец редкие и ровные.
+		local curl = 1 - soft(t, open, open + 0.2)
+		local shiver = 0.13 * sin(t * 88) * hump(t, 0.55, 0.75, open - 0.1, open)
+		local flap = 0.75 * sin((t - fly) * 27) * hump(t, fly + 0.1, fly + 0.2, 2.7, 3.3)
+		for side = -1, 1, 2 do
+			local tail = if side < 0 then "L" else "R"
+			own.bend["WingF" .. tail .. "1"] = A(0, 0, side * (shiver + flap))
+			own.bend["WingH" .. tail .. "1"] = A(0, 0, side * (shiver + flap * 0.7))
+			own.bend["WingF" .. tail .. "2"] = A(0, -side * 0.9 * curl, side * -0.8 * curl)
 		end
-		e:put(halo, at * CF(0, 0, 2))
-		e:put(hole, at)
-		e:puff(halo, big * 4.4 * open)
-		e:puff(hole, big * 3 * open)
-		for i, p in ring do
-			local a = i / 22 * TAU + t * p[3]
-			e:puff(p[1], big * 0.2 * open)
-			e:put(p[1], if open < 0.03 then CF(0, -90, 0) else at * A(0, 0, a) * CF(0, big * open * p[2], -0.5))
-		end
-		if t < 1.45 then
-			return nil
-		end
-		-- Пока зверь за плоскостью врат, его не видно: выходит сразу перед ней.
-		local u = soft(t, 1.45, 2.3)
-		return CF(0, h * 0.25 * (1 - u) + arc(t, 1.45, 2.3) * h * 0.2, (z - 1) * (1 - u)) * A(0.25 * arc(t, 1.45, 2.3), 0, 0), if t < 2.3 then "air" else "roar"
+		own.spin = CF(0, h * 0.4, 0) * A(0, 0, 0.3 * sin((t - fly) * 9) * hump(t, fly + 0.1, 2.2, 2.6, 3.1)) * CF(0, -h * 0.4, 0)
+		return at, mood, speed
 	end
 end }
 
--- Планеты кружат над помостом, из-под края выныривает левиафан и проплывает над камерой.
-E.astral_leviathan = { time = 4.8, cam = { { 0, 0.3, 0.7, 1.15, 0.5 }, { 1.2, 0.1, 0.12, 1.25, 0.7 }, { 3.2, 0.1, 0.2, 1.25, 0.6 } }, play = function(e: any): Move
-	local h, r = e.tall, e.R
-	local planets = {}
-	for i, p in { { 3.4, "FF8A5C" }, { 5.2, "7FC8FF" }, { 2.6, "FFE07A" }, { 4.2, "C79BFF" } } :: { any } do
-		local ball = e:ball(Vector3.one * p[1], CF(), c(p[2]))
-		local belt = if i % 2 == 0 then e:disc(p[1] * 0.86, 0.2, CF(), c(p[2]):Lerp(WHITE, 0.5), true) else nil
-		planets[i] = { ball, belt, i / 4 * TAU, p[1] }
+-- Креветка плавает задом наперёд: щелчок хвостом, и её уносит спиной вперёд. Остановилась, вытаращила глаза на стебельках и щупает экран хоботами.
+E.star_anomalocaris = { time = 3.6, hero = { turn = 0.2, high = 0.5, look = 0.56, see = 1.62 }, shots = {
+	{ t = 0, turn = 0.1, high = 0.4, look = 0.5, see = 1.3, on = 0.7 },
+	{ t = 0.6, turn = 0, high = 0.5, look = 0.5, see = 1.7, on = 0.7 },
+	{ t = 1.4, turn = -0.1, high = 0.6, look = 0.5, see = 1.55, on = 0.8 },
+	{ t = 2.05, turn = 0, high = 0.72, look = 0.62, see = 1.5, on = 0.6 },
+	{ t = 2.55, turn = 0.04, high = 0.74, look = 0.66, see = 1.28, on = 0.6 },
+	{ t = 3.0, turn = 0.14, high = 0.6, look = 0.58, see = 1.6 },
+}, play = function(e: any): Move
+	local h, own = e.tall, puppet(e)
+	local one, two = 0.02, 0.72 -- щелчки хвостом
+	local touch = 2.36
+	local play = e:path({
+		{ 0, 0, 0, y = 0.4, yaw = 0.9 },
+		{ 0.36, h * 0.85, h * 0.3, how = "fly", y = h * 0.42, yaw = 1.15 },
+		{ two, h * 1, h * 0.36, how = "fly", y = h * 0.42, yaw = -0.7 },
+		{ 1.1, h * 0.05, h * 1.15, how = "fly", y = h * 0.34, yaw = -0.95 },
+		{ 1.45, -h * 0.3, h * 1.15, how = "fly", y = h * 0.24, yaw = -0.5 },
+		{ 2.2, 0, 0, how = "fly", y = h * 0.02, yaw = 0 },
+		{ 2.7, 0, -h * 0.1, how = "fly", y = -h * 0.02, yaw = 0 },
+		{ 2.95, 0, h * 0.12, how = "fly", y = h * 0.06, yaw = 0.1 },
+		{ 3.6, 0, 0, how = "fly", y = -h * 0.02, yaw = 0.5 },
+		{ 9, 0, 0, how = "fly", y = -h * 0.02, yaw = 0.5 },
+	}, 0, 0.5)
+	for _, at in { one, two } do
+		e:cue(at + 0.02, function()
+			e:boom(0.6, "jump", 1.7)
+			local p = e.here
+			e:puff_(p + V3(0, h * 0.3, 0), 7, 1.7, 18, c("9FE4FF"))
+			e:gust(p, 0.4)
+		end)
 	end
-	e:cue(1.1, function()
-		e:boom(1.6, "zone", 0.7)
+	for i, at in { touch, touch + 0.2, touch + 0.34 } do
+		e:cue(at, function()
+			e:boom(0.12, "click", 0.7 + i * 0.12)
+		end)
+	end
+	e:cue(2.78, function()
+		e:boom(0.2, "tame", 1.5)
 	end)
-	e:cue(1.7, function()
-		e:boom(2.4, "smash", 0.6)
-		e:burst(V3(-r * 0.6, -1, r * 0.7), 24, c("8FA8FF"), 34, 1.3)
+	return function(t: number, dt: number): ...any
+		local at, mood, speed = play(t, dt)
+		-- Щелчок: хвост поджался под брюхо и распрямился, тело откинуло.
+		local function flick(when: number): number
+			return hump(t, when - 0.14, when - 0.01, when + 0.02, when + 0.3)
+		end
+		local snap = flick(one) + flick(two)
+		local glide = hump(t, one, one + 0.12, 0.5, 0.75) + hump(t, two, two + 0.12, 1.25, 1.6)
+		local feel = hump(t, 1.75, touch - 0.08, 2.72, 2.9)
+		for _, name in { "Spine1", "Spine2", "Tail" } do
+			own.bend[name] = A(-0.75 * snap - 0.28 * glide, 0, 0)
+		end
+		for side = -1, 1, 2 do
+			local tail = if side < 0 then "L" else "R"
+			local tap = 0.16 * sin((t - touch) * 19 + side) * hump(t, touch - 0.1, touch, 2.6, 2.75)
+			local straight = 0.55 * glide + 0.4 * feel
+			own.bend["Arm" .. tail .. "1"] = A(0.35 * straight + tap, side * -0.35 * feel, 0)
+			own.bend["Arm" .. tail .. "2"] = A(straight + tap, 0, 0)
+			own.bend["Arm" .. tail .. "3"] = A(straight, 0, 0)
+			-- Глаза на стебельках смотрят каждый в свою сторону, потом оба в экран.
+			local own_ = hump(t, 1.2, 1.4, 2, 2.2) + 0.6 * hump(t, 2.95, 3.1, 3.4, 3.7)
+			own.bend["Eye" .. tail] = A(0.5 * own_ * sin(t * 9 + side), side * 0.5 * own_ * sin(t * 6 + side * 1.4), side * -0.3 * feel)
+		end
+		local lie = -0.62 * glide - 0.04 * feel - 0.12
+		own.spin = CF(0, h * 0.45, 0) * A(lie, 0, 0.35 * glide * sin(t * 8)) * CF(0, -h * 0.45, 0)
+		return at, mood, speed
+	end
+end }
+
+-- Взмыла из скорлупы тяжёлыми взмахами, прошла над помостом на вираже и садится как большая птица: крылья парусом, лапы вперёд, пробежка. Укрылась крыльями и выросла из них: шея до неба, крылья настежь.
+E.nebula_quetzal = { time = 4.1, hero = { turn = 0.4, high = 0.08, look = 0.4, see = 1.4, side = 0.04 }, shots = {
+	{ t = 0, turn = 0.1, high = 0.1, look = 0.42, see = 1.3, on = 0.95 },
+	{ t = 0.5, turn = 0, high = 0.05, look = 0.42, see = 1.35, on = 0.9 },
+	{ t = 1.2, turn = -0.1, high = 0.05, look = 0.42, see = 1.35, on = 0.95 },
+	{ t = 2, turn = 0.05, high = 0.04, look = 0.45, see = 1.35, on = 0.95 },
+	{ t = 2.55, turn = 0.2, high = 0.05, look = 0.4, see = 1.2 },
+	-- Шея растёт вверх, камера ползёт за ней от лап к гребню.
+	{ t = 3.1, turn = 0.3, high = 0.05, look = 0.5, see = 1.0 },
+}, play = function(e: any): Move
+	local h, own = e.tall, puppet(e)
+	local low, down = 1.72, 2.12
+	local play = e:path({
+		{ 0, 0, 0, y = 0.4, yaw = -1.1 },
+		{ 0.42, h * 0.35, h * 0.3, how = "fly", y = h * 0.42, yaw = -1.5 },
+		{ 0.85, h * 0.8, h * 0.85, how = "fly", y = h * 0.62, yaw = -2.6 },
+		{ 1.3, -h * 0.1, h * 1.35, how = "fly", y = h * 0.52, yaw = -4.6 },
+		{ low, -h * 0.55, h * 0.9, how = "fly", y = h * 0.3, yaw = -5.9 },
+		{ down, -h * 0.32, h * 0.42, how = "fly", y = 0, yaw = -6.0 },
+		{ 2.62, 0, 0, yaw = -6.05 },
+		{ 3.4, 0, 0, yaw = -5.85 },
+		{ 9, 0, 0, yaw = -5.85 },
+	}, 0, 0.5)
+	local fly = { spread = 1, fold = -0.2, beat = -0.4, neck = 0.05, head = 0.75, tail = 0.3, B = { 0.35, 0.9, 0.6 } }
+	e:pose({
+		{ 0, { spread = 1, beat = 0.5, neck = -0.1, head = 0.2, B = { 0.3, 0.3, 0 } } }, { 0.3, fly }, { 1.4, fly },
+		{ low + 0.1, { spread = 1, fold = -0.35, beat = -0.55, neck = 0.1, head = -0.2, tail = -0.4, jaw = -0.4, B = { 0.3, -0.6, 0.5 } } }, -- парус: лапы вперёд
+		{ down - 0.04, { spread = 1, fold = -0.3, beat = -0.6, neck = -0.1, head = 0, tail = -0.3, B = { 0.1, -0.35, 0.3 } } },
+		{ down + 0.1, { spread = 1, fold = -0.2, beat = -0.1, lift = -0.05, neck = -0.35, head = 0.3, tail = 0.3 } }, -- осела на лапы
+		{ 2.62, { spread = 0.4, beat = 0.3, neck = -0.25, head = 0.1 } },
+		{ 2.95, { fold = 0.2, beat = 0.55, neck = -0.6, head = -0.15, lift = -0.04, shut = 1 } }, -- укрылась крыльями
+		{ 3.45, { neck = 0.16, head = -0.1, fold = -0.35, lift = 0.02, spread = 1, beat = -0.6, jaw = -0.5 } }, -- выросла и распахнулась
+		{ 4.1, { neck = 0.12, head = -0.12, fold = -0.3, spread = 1, beat = -0.45, look = -0.3 } }, { 5, { neck = 0.06, head = -0.05, spread = 0.6, beat = -0.25, look = -0.4, tilt = 0.12 } }, { 6.2, {} },
+	})
+	local pink = c("FF9AF6")
+	for i, at in { 0.04, 0.36, 0.68 } do
+		e:cue(at, function()
+			e:boom(0.7 - i * 0.12, "ride", 0.62 + i * 0.05)
+			e:gust(V3(0, 0, 0), 0.8 - i * 0.15)
+			if i == 1 then
+				e:puff_(V3(0, 0, 0), 12, 3.4, 26)
+			end
+		end)
+	end
+	for _, at in { low + 0.06, low + 0.26 } do
+		e:cue(at, function()
+			local p = e.here
+			e:puff_(V3(p.X, 0, p.Z), 8, 3, 24)
+			e:gust(p, 0.7)
+			e:boom(0.4, "ride", 0.7)
+		end)
+	end
+	e:cue(down, function()
+		e:slam(e.here, 0.8, "land")
 	end)
-	return function(t: number): ...any
-		local out = soft(t, 1, 2.2)
-		for i, p in planets do
-			local a = p[3] + t * (1.5 - out * 0.7)
-			local at = CF(polar(a, r * (0.45 + 0.75 * out), h * (0.4 + 0.18 * i * out) + sin(t * 2 + i) * 0.8))
-			-- Кит развернулся мордой: планеты висят за ним дугой и вперёд не заходят.
-			local side = (i - 2.5) / 1.5
-			at = at:Lerp(CF(side * r * 1.25 + r * 0.35, h * (1.02 - 0.3 * side * side) + sin(t * 1.3 + i) * 0.6, r * 0.9), soft(t, 2.2, 3.4))
-			e:put(p[1], at)
-			if p[2] then
-				e:put(p[2], at * A(0.12, 0, 0.32))
+	e:cue(3.3, function()
+		e:gust(V3(0, 0, h * 0.2), 0.7)
+		e:boom(0.6, "wild", 0.85)
+		e:puff_(V3(0, h * 0.5, h * 0.1), 8, 1.4, 12, pink)
+	end)
+	return function(t: number, dt: number): ...any
+		local at, mood, speed = play(t, dt)
+		-- В полёте тело ложится, крылья гребут широко: вниз резко, вверх медленнее. На посадке встаёт торчком и тормозит частыми взмахами.
+		local air = hump(t, 0.08, 0.35, low - 0.2, low + 0.12)
+		local sail = hump(t, low - 0.1, low + 0.12, down, down + 0.25)
+		local w = (t - 0.04) / 0.36 * TAU
+		local flap = 0.75 * sin(w + 0.4 * sin(w)) * soft(t, 0, 0.1) * (1 - soft(t, low - 0.3, low)) + 0.4 * sin(t * 31) * sail
+		for side = -1, 1, 2 do
+			local tail = if side < 0 then "L" else "R"
+			own.bend["Wing" .. tail .. "1"] = A(0, 0, side * flap)
+			own.bend["Wing" .. tail .. "2"] = A(0, 0, side * 0.5 * flap)
+		end
+		local bank = 0.65 * hump(t, 0.5, 0.9, 1.25, 1.65)
+		own.spin = CF(0, h * 0.4, 0) * A(-0.8 * air + 0.2 * sail, 0, bank) * CF(0, -h * 0.4, 0)
+		return at, mood, speed
+	end
+end }
+
+-- Рядом с левиафаном всё теряет вес: камни сами встают с земли. Он проходит над самой камерой, закрывая небо, разворачивается и поёт. Песня кончилась, и камни падают.
+E.astral_leviathan = { time = 5.1, hero = { turn = 0.22, high = 0.2, look = 0.46, see = 1.5 }, shots = {
+	{ t = 0, turn = 0.1, high = 0.14, look = 0.22, see = 0.72, on = 0.8 },
+	{ t = 0.75, turn = -0.05, high = 0.08, look = 0.4, see = 1.15, on = 0.7 },
+	-- Камера легла на помост и ждёт: он проходит над ней брюхом.
+	{ t = 1.45, turn = 0, high = 0.05, look = 0.42, see = 1.3, on = 0, fov = 50 },
+	{ t = 1.9, turn = 0, high = 0.05, look = 0.52, see = 1.3, on = 0, fov = 56 },
+	{ t = 2.4, turn = 0, high = 0.05, look = 1.0, see = 1.3, on = 0, fov = 60 },
+	{ t = 2.75, turn = 0, high = 0.05, look = 1.3, see = 1.3, on = 0, fov = 62 },
+	{ t = 2.8, turn = -0.1, high = 0.22, look = 0.42, see = 1.5, on = 0.75, cut = true },
+	{ t = 3.6, turn = 0.05, high = 0.2, look = 0.44, see = 1.2 },
+	{ t = 4.3, turn = 0.16, high = 0.16, look = 0.54, see = 1.34 },
+}, play = function(e: any): Move
+	local h, own = e.tall, puppet(e)
+	local over = 2.79
+	local play = e:path({
+		{ 0, 0, 0, y = 0.2, yaw = -1.1 },
+		{ 0.6, h * 0.35, h * 0.45, how = "fly", y = h * 0.14, yaw = -1.9 },
+		{ 1.15, h * 0.3, h * 1.2, how = "fly", y = h * 0.34, yaw = -4.1 },
+		{ 1.6, h * 0.08, h * 1.05, how = "fly", y = h * 0.36, yaw = -5.9 },
+		{ over, 0, -h * 1.15, how = "fly", y = h * 0.3, yaw = -TAU },
+		{ over + 0.01, h * 1, h * 1.1, how = "fly", y = h * 0.4, yaw = -7.3 },
+		{ 3.55, -h * 0.08, h * 0.25, how = "fly", y = h * 0.02, yaw = -6.5 },
+		{ 4.2, 0, 0, how = "fly", y = -h * 0.12, yaw = -5.95 },
+		{ 9, 0, 0, how = "fly", y = -h * 0.12, yaw = -5.85 },
+	}, 0, 1.3)
+	local song = e:act_("howl", 3.4, 1.8, 0.8)
+	local drop = 4.85
+	-- Камни на помосте: лежат, всплывают, пока он рядом, и валятся с последней нотой.
+	local stones = {}
+	for i = 1, 16 do
+		local a, far = (i * 0.618 % 1 - 0.5) * 4.6, h * (0.5 + 0.05 * i)
+		local size = h * (0.035 + 0.03 * (i % 4) / 3)
+		stones[i] = { e:shard(V3(size, size * 0.8, size * 1.1), CF(0, -500, 0), e.zone.ground:Lerp(WHITE, 0.15 + 0.1 * (i % 3))), V3(sin(a) * far, 0, cos(a) * far), h * (0.12 + 0.42 * (i * 0.382 % 1)), size, i }
+	end
+	e:cue(0.05, function()
+		e:boom(0.8, "zone", 0.55)
+		e:puff_(V3(0, 0, 0), 9, 3, 8)
+	end)
+	e:cue(1.4, function()
+		e:boom(0, "roar", 0.42)
+	end)
+	e:cue(2.05, function()
+		e:boom(1.2, "ride", 0.42)
+		e:gust(V3(0, 0, h), 0.9)
+		e.world.want = 0.22 -- его тень накрыла помост
+	end)
+	e:cue(over, function()
+		e.world.want = 0.5
+	end)
+	e:cue(song - 0.05, function()
+		e:boom(1.2, "roar", 0.4)
+		e:boom(0, "zone", 0.75)
+		e:gust(V3(0, 0, 0), 0.7)
+		e.world.want = 1
+	end)
+	e:cue(drop + 0.2, function()
+		e:boom(1.5, "crash", 0.75)
+		e:gust(V3(0, 0, 0), 0.5)
+		for i = 1, 5 do
+			e:puff_(stones[i * 3][2], 4, 2.4, 11)
+		end
+	end)
+	return function(t: number, dt: number): ...any
+		local at, mood, speed = play(t, dt)
+		for _, s in stones do
+			local up = soft(t, 0.1 + s[5] * 0.04, 1.4 + s[5] * 0.05) * s[3] * (1 + 0.07 * sin(t * 1.7 + s[5]))
+			local fall = math.max(0, t - drop - s[5] * 0.012)
+			up = math.max(0, up - 120 * fall * fall)
+			local turn = math.min(t, drop + 0.25) * (0.5 + 0.1 * s[5] % 0.7)
+			e:put(s[1], CF(s[2] + V3(0, up + s[4] * 0.3, 0)) * A(turn, turn * 0.7 + s[5], 0))
+		end
+		-- Плывёт всем телом: хвост ходит вверх-вниз, плавники гребут следом. Медленно, потому что огромный.
+		local w = t * 3.4
+		for i, name in { "Tail", "Tail2", "Tail3" } do
+			own.bend[name] = A(0.2 * sin(w - i * 0.8), 0, 0)
+		end
+		for side = -1, 1, 2 do
+			local tail = if side < 0 then "L" else "R"
+			for i, row in { "A", "B", "C" } do
+				own.bend["Fin" .. row .. tail .. "1"] = A(0, 0, side * 0.3 * sin(w - i * 0.7))
 			end
 		end
-		if t < 1.4 then
-			return nil
-		end
-		-- Дуга кита: снизу сзади вверх, боком к камере, и разворот мордой к ней.
-		local u = ramp(t, 1.4, 3.4)
-		local e1 = u * u * (3 - 2 * u)
-		local pos = V3(-r * 1.5 * (1 - e1) + sin(u * pi) * r * 0.5, -h * 1.5 * (1 - soft(u, 0, 0.45)) + sin(u * pi) * h * 0.75, r * 1.1 * (1 - e1))
-		return about(pos, A(0, -1.9 * (1 - soft(u, 0.35, 1)), 0) * A(0.95 * (1 - soft(u, 0.1, 0.6)) - 0.3 * arc(u, 0.5, 1), 0, 0) * A(0, 0, 0.4 * sin(u * TAU)), e.size * 0.5), if u >= 1 then "roar" else "run", 40
+		local bank = 0.5 * hump(t, 0.6, 1, 1.2, 1.7) - 0.4 * hump(t, over, over + 0.05, 3.2, 3.9)
+		local nose = -0.28 * hump(t, 1.2, 1.7, over - 0.05, over) - 0.42 * soft(t, over, over + 0.02) * (1 - 0.35 * soft(t, 4.4, 5.2))
+		own.spin = CF(0, h * 0.45, 0) * A(nose, 0, bank) * CF(0, -h * 0.45, 0)
+		return at, mood, speed
 	end
 end }
 
