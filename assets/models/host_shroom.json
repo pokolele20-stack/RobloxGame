@@ -2,7 +2,7 @@
  "id": "host_shroom",
  "skin": true,
  "assetId": 137047319809736,
- "mark": "3615900efe87",
+ "mark": "4e739a249337",
  "tris": 6815,
  "size": [
   89.98,
@@ -173,22 +173,6 @@
     -0.9,
     39.4,
     8.0
-   ]
-  },
-  "BrowL": {
-   "parent": "Head",
-   "pivot": [
-    6.15,
-    43.1,
-    7.6
-   ]
-  },
-  "BrowR": {
-   "parent": "Head",
-   "pivot": [
-    1.45,
-    43.1,
-    7.6
    ]
   }
  },

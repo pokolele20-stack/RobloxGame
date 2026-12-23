@@ -498,10 +498,12 @@ local function camera(dt: number, s: Sim.State)
 		pos.y += (math.min(pos.y, 17) - pos.y) * near * near * (3 - 2 * near)
 	end
 	local look: Spot = { d = 45 - tall * 0.35, x = s.x * 0.5, y = 1 - danger * 1 + s.y * 0.6 }
-	if opening then -- ворота распахиваются: камера ныряет под арку и смотрит на хозяина
-		local low, up = opening:dip(s)
-		pos.y += (math.min(pos.y, 10 + tall * 0.3) - pos.y) * low
-		look.y += 14 * up
+	local near = 0
+	if opening then -- ворота распахиваются: камера наезжает на замок, потом ныряет под арку
+		local low
+		near, low = opening:camera(s)
+		pos.y += (math.min(pos.y, 11 + tall * 0.3) - pos.y) * low
+		look.y += 12 * low
 	end
 	local wantFov = 60 + math.clamp((s.v - 60) / 140, 0, 1) * 8 + danger * 14 + (if s.nitro > 0 then 14 elseif s.boost > 0 then 7 else 0)
 	local rate = 14
@@ -542,8 +544,16 @@ local function camera(dt: number, s: Sim.State)
 	local cutTo = camPos == nil
 	local p, l = follow(camPos, pos), follow(camLook, look)
 	camPos, camLook = p, l
+	if near > 0 then
+		-- Наезд поверх сглаженной камеры: когда он кончится, она уже на своём месте.
+		local gap = opening.g - s.d
+		l = { d = l.d + (gap - l.d) * near, x = l.x * (1 - near), y = l.y + (27 - l.y) * near }
+		cam.FieldOfView = fov + (math.clamp(math.deg(2 * math.atan(33 / (gap - p.d))), 12, 70) - fov) * near
+	end
 	fov += (wantFov - fov) * (if cutTo then 1 else 1 - math.exp(-dt * 5))
-	cam.FieldOfView = fov
+	if near == 0 then
+		cam.FieldOfView = fov
+	end
 	cam.CFrame = CFrame.lookAt(Path.frame(s.d + p.d, p.x, p.y).Position, Path.frame(s.d + l.d, l.x, l.y).Position) * CFrame.Angles(0, 0, if phase == "ride" then -s.vx / 1500 else 0) * Fx.shakeOffset(dt)
 end
 
@@ -667,6 +677,7 @@ function RunView.update(dt: number)
 	camera(dt, s)
 	if not film then
 		Hud.run(s, dt, phase == "start")
+		Hud.clear(opening ~= nil and opening.t >= 0 and opening.t < 1.1)
 	end
 end
 

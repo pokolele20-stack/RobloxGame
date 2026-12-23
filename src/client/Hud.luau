@@ -760,9 +760,10 @@ function Hud.combo(n: number)
 	refs.comboScale.Scale = 1.25
 end
 
+local bare = false -- короткий наезд камеры посреди заезда: приборы не закрывают ворота, кнопки остаются
 -- start: йети только выпрыгивает, камера ещё не за санями. Приборы и кнопки выезжают после, при поимке пропадают: остаются хранитель и метры.
 function Hud.run(s: any, dt: number, start: boolean)
-	refs.rideSafe.Visible = not start and not s.caught
+	refs.rideSafe.Visible = not start and not s.caught and not bare
 	if not start and not steady then
 		steady = true
 		for button, x in { [refs.nitro.frame] = -26, [refs.jump.frame] = -200 } do
@@ -787,7 +788,7 @@ function Hud.run(s: any, dt: number, start: boolean)
 	refs.runCoins.TextSize += (42 - refs.runCoins.TextSize) * math.min(1, dt * 10)
 	refs.runEggs.Text = `{math.min(#s.eggs, s.stats.basket)}/{s.stats.basket}` .. (if #s.eggs > s.stats.basket then ` +{#s.eggs - s.stats.basket}` else "")
 	refs.runEggs.TextColor3 = if #s.eggs >= s.stats.basket then C.yellow else Ui.WHITE
-	refs.chase.Visible = not s.intro
+	refs.chase.Visible = not s.intro and not bare
 	refs.nitro.frame.Visible, refs.jump.frame.Visible = steady and not s.caught, steady and not s.caught
 	-- Погоня.
 	if chaser ~= s.zone then
@@ -947,10 +948,20 @@ function Hud.film(on: boolean)
 		hint = nil
 	end
 end
+function Hud.clear(on: boolean)
+	if on == bare then
+		return
+	end
+	bare = on
+	popsTop.Visible, pops.Visible = not on, not on
+	if on then
+		clearPop()
+	end
+end
 function Hud.skippable()
 	if not hint then
 		local text = L.t("tap_skip")
-		hint = Ui.text(popsTop.Parent, text, UDim2.new(0.5, 0, 1, -22), UDim2.fromOffset(Ui.wide(text, 24) + 40, 34), 24, { over = true, anchor = V2(0.5, 1) })
+		hint = Ui.text(popsTop.Parent, text, UDim2.new(1, -26, 1, -20), UDim2.fromOffset(Ui.wide(text, 24) + 40, 34), 24, { over = true, anchor = V2(1, 1), align = Enum.TextXAlignment.Right })
 	end
 end
 

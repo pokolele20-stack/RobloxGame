@@ -2,7 +2,7 @@
  "id": "host_crystal",
  "skin": true,
  "assetId": 116826683869279,
- "mark": "5038ae2c5065",
+ "mark": "e4c6bdcf7466",
  "tris": 4067,
  "size": [
   90.64,
@@ -141,22 +141,6 @@
     36.9,
     35.4,
     5.6
-   ]
-  },
-  "BrowL": {
-   "parent": "Head",
-   "pivot": [
-    10.2,
-    6.0,
-    -3.5
-   ]
-  },
-  "BrowR": {
-   "parent": "Head",
-   "pivot": [
-    10.2,
-    6.0,
-    3.5
    ]
   }
  },

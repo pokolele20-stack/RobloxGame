@@ -308,6 +308,8 @@ PATCH = {      # правки арки, которые проще внести �
     'lava': (('h0 = len(m.t)\n', 'h0 = m.h0 = len(m.t)\n'),), 'space': (('    belt(m, (0, 0, 39.6)', '    0 and belt(m, (0, 0, 39.6)'),)}
 def show(g):
     """В export.py уходит в игру, иначе снимок со стороны игрока. Поза для проверки костей: {"Head": [x, y, z]} в градусах, оси хозяина."""
+    used = {b for t in g.t for w in t[2] for b in w}
+    while empty := [b for b in g.bones if b != 'Body' and b not in used and all(q[0] != b for q in g.bones.values())]: [g.bones.pop(b) for b in empty]      # кость без единой вершины Roblox выбрасывает
     if getattr(lib, 'kit_export', None): return lib.shots(g)
     out = os.environ.get('OUT', 'out/sculpt'); os.makedirs(out, exist_ok=True); pose = json.loads(sys.argv[1]) if len(sys.argv) > 1 else {}
     if pose: bend(g, pose)

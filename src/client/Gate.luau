@@ -113,12 +113,12 @@ local WORLD: { [string]: any } = {
 			h.rig:shift("Belly", CFrame.new(0, 0.5 * sin(t * 1.5) + 2.2 * c.rise, 0))
 			-- Хвост лежит в плоскости ворот и грозит в ней же.
 			h.rig:set("Tail1", 0, 0, -0.12 * c.a + 0.03 * sin(t * 0.9))
-			h.rig:set("Tail2", 0, 0, -0.35 * c.a + 0.05 * sin(t * 0.9 - 0.7))
-			h.rig:set("Tail3", 0, 0, 0.55 * c.b + 0.07 * sin(t * 0.9 - 1.4))
+			h.rig:set("Tail2", 0, 0, -0.35 * c.a + 0.22 * c.b + 0.05 * sin(t * 0.9 - 0.7))
+			h.rig:set("Tail3", 0, 0, 0.75 * c.b + 0.07 * sin(t * 0.9 - 1.4))
 		end,
 		no = function(t: number)
 			local wag = shake(t, 0.5, 3, 2.1, 1)
-			return { look = ease(t / 0.3), turn = 0.12 * wag, tilt = 0.16 * wag, a = 1.1 * ease((t - 0.1) / 0.35) * (1 - ease((t - 2.1) / 0.4)), b = wag, lid = 0.32, up = 0.06, gx = 0, rise = 0.25 }
+			return { look = ease(t / 0.3), turn = 0.26 * wag, tilt = 0.24 * wag, a = 1.1 * ease((t - 0.1) / 0.35) * (1 - ease((t - 2.1) / 0.4)), b = wag, lid = 0.32, up = 0.06, gx = 0, rise = 0.25 }
 		end,
 		glad = function(t: number)
 			local bow = ease((t - 0.3) / 0.4) * (1 - ease((t - 1.6) / 0.5))
