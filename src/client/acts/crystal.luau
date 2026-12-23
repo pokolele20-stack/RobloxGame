@@ -42,6 +42,16 @@ local function fizz(e: any, at: Vector3, n: number, art: string, color: Color3, 
 	Fx.burst(e.stage * CF(at), n, { color = color, color2 = WHITE, size = size, life = 0.8, speed = speed, gravity = gravity or -4, drag = 2.5, tex = (Art :: any)[art], glow = 0.7 })
 end
 
+-- Пойманный зверь приходит без яйца: чаши под ним нет, поэтому он сразу крупнее и стоит на помосте. Возвращает, на сколько его поднимает чаша.
+local function perch(e: any): number
+	if e.n then
+		return 1
+	end
+	e.cub = 0.5
+	e:scale(e.cub)
+	return 0
+end
+
 -- Из чаши торчит одна друза, будто яйцо в яйце. Повернулась, а под ней глаз. Испугался, пшикнул и уплыл раковиной вперёд, потом любопытство вернуло.
 E.crystal_nautilus = { time = 2.75, bowl = true, hero = { turn = 0.45, high = 0.34, look = 0.38, see = 1.52 }, shots = {
 	{ t = 0, turn = 0.2, high = 0.5, look = 0.4, see = 1.0, on = 0 },
@@ -50,8 +60,9 @@ E.crystal_nautilus = { time = 2.75, bowl = true, hero = { turn = 0.45, high = 0.
 	{ t = 2.15, turn = 0.4, high = 0.3, look = 0.42, see = 1.6 },
 }, play = function(e: any): Move
 	local h = e.tall
+	local seat = perch(e)
 	local play = e:path({
-		{ 0, 0, 0.2, y = -2, yaw = 2.9 },
+		{ 0, 0, 0.2, y = if seat == 1 then -2 else 1, yaw = 2.9 },
 		{ 0.28, 0, 0.2, y = 1.5, yaw = 2.9 },
 		{ 0.46, 0, 0.2, y = 1.3, yaw = 2.75 },
 		{ 0.8, 0, 0.2, y = 2.7, yaw = 0.1 },
@@ -114,10 +125,11 @@ E.prism_mantis = { time = 3.4, bowl = true, hero = { turn = 0.42, high = 0.26, l
 }, play = function(e: any): Move
 	local h = e.tall
 	local rock = V3(-h * 0.76, 0, h * 0.1)
+	local seat = perch(e)
 	local play = e:path({
-		{ 0, 0, 0.5, y = -1.2, yaw = 0.3 },
-		{ 0.26, 0, 0.5, y = 1.5, yaw = 0.25 },
-		{ 0.66, 0, 0.5, y = 1.7, yaw = -0.1 },
+		{ 0, 0, 0.5, y = -1.2 * seat, yaw = 0.3 },
+		{ 0.26, 0, 0.5, y = 1.5 * seat, yaw = 0.25 },
+		{ 0.66, 0, 0.5, y = 1.7 * seat, yaw = -0.1 },
 		{ 0.98, h * 0.12, -h * 0.02, how = "leap", high = h * 0.1, yaw = 0.35, sink = 0.14, set = 0.2 },
 		{ 1.2, h * 0.12, 0, yaw = 0.9 },
 		{ 1.52, -h * 0.13, h * 0.04, how = "run", yaw = 1.35 },
@@ -574,10 +586,11 @@ E.dune_secretary = { time = 3.6, bowl = true, hero = { turn = 0.42, high = 0.2, 
 }, play = function(e: any): Move
 	local h = e.tall
 	local x = -h * 0.34
+	local seat = perch(e)
 	local play = e:path({
-		{ 0, 0, 0.2, y = -3.6, yaw = 0.5 },
-		{ 0.35, 0, 0.2, y = -0.4, yaw = 0.45 },
-		{ 0.85, 0, 0.2, y = 0.3, yaw = 0.1 },
+		{ 0, 0, 0.2, y = -3.6 * seat, yaw = 0.5 },
+		{ 0.35, 0, 0.2, y = -0.4 * seat, yaw = 0.45 },
+		{ 0.85, 0, 0.2, y = 0.3 * seat, yaw = 0.1 },
 		{ 1.15, -h * 0.05, -h * 0.04, how = "leap", high = h * 0.08, yaw = 0.9, sink = 0.12, set = 0.22 },
 		{ 1.95, x, -h * 0.04, yaw = 1.1 },
 		{ 2.3, x, -h * 0.04, yaw = 0.75 },
@@ -674,11 +687,11 @@ E.dune_ammit = { time = 4.3, hero = { turn = 0.44, high = 0.12, look = 0.4, see 
 	e:pose({
 		{ 0, pose({ shut = 1 }) }, { 1.28, pose({ shut = 1 }) }, { 1.3, pose({ flash = 1 }) }, { 1.42, pose({ flash = 1 }) }, { 1.6, pose({ flash = 0.6, look = -0.3, neck = 0.14 }) }, { 1.75, pose({ look = -0.3, neck = 0.1, jaw = 0.1 }) },
 		-- Встаёт тяжело: подтянул одну лапу, другую, и распрямился. Лапы переступают, а не едут по песку.
-		{ 1.88, { lift = -0.22, FL = { 0.02, -0.85, 0 }, FR = { 0.16, -0.5, 0.5 }, B = { 0.02, -0.2, 0 }, pitch = 0.08, neck = 0, head = -0.1 } },
-		{ 2.0, { lift = -0.17, FL = { 0.02, -0.85, 0 }, FR = { 0, 0, 0 }, B = { 0, -0.2, 0 }, pitch = 0.1, neck = -0.05, tail = 0.1 } },
-		{ 2.08, { lift = -0.14, FL = { 0.02, -0.85, 0 }, FR = { 0, 0, 0 }, B = { 0, -0.2, 0 }, pitch = 0.1, neck = -0.05, tail = 0.15 } },
-		{ 2.2, { lift = -0.09, FL = { 0.16, -0.5, 0.5 }, FR = { 0, 0, 0 }, B = { 0, -0.2, 0 }, pitch = 0.09, neck = -0.05, tail = 0.2 } },
-		{ 2.32, { lift = -0.05, FL = { 0, 0, 0 }, FR = { 0, 0, 0 }, B = { 0, -0.2, 0 }, pitch = 0.05, neck = -0.08, tail = 0.2 } }, { 2.6, {} },
+		{ 1.87, { lift = -0.27, FL = { 0.02, -0.85, 0 }, FR = { 0.2, -0.5, 0.5 }, B = { 0.02, -0.2, 0 }, pitch = 0.06, neck = 0.02, head = -0.1 } },
+		{ 1.98, { lift = -0.26, FL = { 0.02, -0.85, 0 }, FR = { 0, 0, 0 }, B = { 0, -0.2, 0 }, pitch = 0.07, neck = -0.05, tail = 0.1 } },
+		{ 2.1, { lift = -0.24, FL = { 0.2, -0.5, 0.5 }, FR = { 0, 0, 0 }, B = { 0, -0.2, 0 }, pitch = 0.09, neck = -0.05, tail = 0.15 } },
+		{ 2.2, { lift = -0.2, FL = { 0, 0, 0 }, FR = { 0, 0, 0 }, B = { 0, -0.2, 0 }, pitch = 0.12, neck = -0.05, tail = 0.2 } },
+		{ 2.42, { lift = -0.04, FL = { 0, 0, 0 }, FR = { 0, 0, 0 }, B = { 0, -0.2, 0 }, pitch = 0.05, neck = -0.08, tail = 0.2 } }, { 2.6, {} },
 		{ 3.05, { neck = -0.1, jaw = -0.1 } },
 		-- Пасть открывается медленно, пауза, и щелчок.
 		{ 3.42, { neck = 0.34, head = 0.25, jaw = -1.2, pitch = 0.1, slide = 0.05, tail = 0.35, spread = 1 } }, { 3.62, { neck = 0.36, head = 0.28, jaw = -1.3, pitch = 0.11, slide = 0.06, tail = 0.4, spread = 1 } },
