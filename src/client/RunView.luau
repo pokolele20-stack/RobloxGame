@@ -49,7 +49,7 @@ local bigger = 1 -- рост хранителя: во время события 
 local recordAt = 0
 local HERO_TEAM = "inferno_dragon:normal:16,astral_leviathan:normal:13,spirit_stag:normal:16,storm_wolf:normal:17"
 -- Дикий зверь впереди. out: секунды с тех пор, как пойман или ушёл.
-type Beastie = { rig: Rig.Rig, x: number, gap: number, ring: Frame, label: TextLabel, board: BillboardGui, out: number?, won: boolean, hop: Leap.Hop }
+type Beastie = { rig: Rig.Rig, x: number, gap: number, ring: Frame, label: TextLabel, board: BillboardGui, out: number?, won: boolean, hop: Leap.Hop, side: number }
 local wild: Beastie? = nil
 
 local function character(): (BasePart?, Humanoid?)
@@ -105,7 +105,7 @@ local function meet(s: Sim.State)
 	label.TextScaled = true
 	local back, fill = Ui.bar(board, UDim2.fromScale(0.5, 0.64), UDim2.fromScale(0.7, 0.14), color, Vector2.new(0.5, 0))
 	back.BackgroundColor3 = Ui.INK
-	wild = { rig = rig, x = 0, gap = w.gap, ring = fill, label = label, board = board, out = nil, won = false, hop = Leap.new() }
+	wild = { rig = rig, x = 0, gap = w.gap, ring = fill, label = label, board = board, out = nil, won = false, hop = Leap.new(), side = 0 }
 	Hud.pop(L.t("wild_near"))
 	Sound.play("wild")
 end
@@ -141,11 +141,13 @@ local function updateWild(dt: number, s: Sim.State)
 	end
 	local lift = if v.won then math.sin(math.min(1, (v.out or 0) / 0.9) * math.pi) * 14 else 0
 	local ahead = s.d + party.length + v.gap
-	local up, ready = Leap.at(v.hop, s, ahead, v.x, v.rig.size.X / 2, true)
-	lift = math.max(lift, up)
-	v.rig.anim.crouch = ready
-	local at = Path.frame(ahead, v.x, lift)
-	Animator.step(v.rig, dt, at, if lift > 1.2 and mood ~= "joy" then "air" else mood, s.v)
+	local body = Leap.body(v.rig)
+	v.side += (Leap.aside(v.hop, s, ahead, v.x, body) - v.x - v.side) * (1 - math.exp(-dt * 16))
+	local x = v.x + v.side
+	local up = Leap.at(v.hop, s, ahead, x, body)
+	Leap.pose(v.rig.anim, v.hop, up)
+	local at = Path.frame(ahead, x, math.max(lift, up))
+	Animator.step(v.rig, dt, at, mood, s.v)
 	local board = v.rig.model:FindFirstChild("Board") :: BasePart?
 	if board then
 		board.CFrame = at * CFrame.new(0, v.rig.height, 0)
@@ -512,9 +514,7 @@ function RunView.update(dt: number)
 		Guard.catch(dt, clock, s, s.d + skid * slide, party.frame, party.sled.size.Y * 0.34)
 	else
 		party:setFire(s.nitro > 0 or s.boost > 0.2)
-		party:update(dt, s.d, s.x, s.y, if phase == "start" then START_V else s.v, s.vx, mood, function(hop: Leap.Hop, d: number, x: number, half: number): (number, number)
-			return Leap.at(hop, s, d, x, half, true)
-		end, flight)
+		party:update(dt, s.d, s.x, s.y, if phase == "start" then START_V else s.v, s.vx, mood, s, flight)
 		Sound.ride(if phase == "start" then 30 else s.v, s.y > 0.4)
 	end
 	hold(party:seatFrame() * CFrame.new(0, 1.6, 0), if phase == "ride" then party.frame.LookVector * s.v else Vector3.zero)

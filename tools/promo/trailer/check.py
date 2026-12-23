@@ -16,6 +16,7 @@ for name in sys.argv[1:]:
             if near[1] < 6: why.append(f"{near[0]} в {near[1]} от камеры")
             low = min(r['low'].items(), key=lambda x: x[1]) if r['low'] else ('', 0)
             if low[1] < -1 and part != 'enter': why.append(f"{low[0]} под дорогой на {-low[1]}")
+            for k, h in r.get('hit', {}).items(): why.append(f"{k} насквозь: {h[0]} точек, {h[1]}")
             if why: bad.append((r['i'], r['n'], ', '.join(why)))
         m = lambda k: sum(x[k] for x in L) / len(L)
         print(f"{name} {part}: кадров {len(L)}, за порогом {len(bad)}; в среднем сани {m('sled'):.0%}, дорога закрыта {m('road') + m('roadG'):.0%}, хранитель {m('guard'):.0%}, упряжка {m('pets'):.0%}")

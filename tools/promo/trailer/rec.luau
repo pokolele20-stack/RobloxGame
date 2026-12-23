@@ -110,3 +110,15 @@ local function look(d, x, y, d2, x2, y2, fov)
 	cam.CFrame = CFrame.lookAt(Track3.frame(s.d + d, x, y).Position, Track3.frame(s.d + d2, x2, y2).Position)
 	cam.FieldOfView = fov
 end
+-- Пометки для замера вида (check.js): где хранитель и дорога.
+local GuardM = mod("Guard")
+_G.Mark = function(f, ids)
+	f.g = GuardM.rig and ids[GuardM.rig.model] or 0
+	f.q, f.y = {}, r3(Track3.frame(s.d, 0, 0).Y)
+	for _, d in { 30, 50, 75, 105, 140 } do for x = -16, 16, 8 do local p = Track3.frame(s.d + d, x, 1).Position f.q[#f.q + 1] = { r3(p.X), r3(p.Y), r3(p.Z) } end end
+	-- высота дороги под каждым зверем: по расстоянию вдоль трассы
+	f.h = {} for i = -8, 12 do local p = Track3.frame(s.d + i * 10, 0, 0).Position f.h[#f.h + 1] = { r3(p.Z), r3(p.Y) } end
+	f.n = { r3(s.d), r3(s.x), r3(s.lead) }
+	local at = Track3.frame(s.d - GuardM.lead - 4, GuardM.x, 0).Position
+	f.o = { r3(at.X), r3(at.Y), r3(at.Z), r3(GuardM.x - s.x) } -- где тело хранителя
+end

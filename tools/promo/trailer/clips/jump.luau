@@ -1,30 +1,34 @@
--- Прыжок сбоку: ARG вид прыжка (0 как было, 1..3 варианты). Первая стена с обычной скоростью, вторая втрое медленнее.
-local Leap, PartyM = require(Shared.Leap), mod("Party")
-Leap.style = ARG
+-- Прыжки сбоку: ARG мир. Сани едут прямо на каждое препятствие мира по очереди (стена, катящееся, особое, пропасть), камера спереди сверху или сбоку (+10), втрое медленнее.
+-- Упряжка: крупный, средний и маленький, чтобы были видны и прыжок, и опора на верх.
+local Sim, Track, PartyM, Zones2 = require(Shared.Sim), require(Shared.Track), mod("Party"), require(Shared.Zones)
+local SIDE = ARG > 10 -- 11…18: сбоку, 1…8: спереди сверху
+ARG %= 10
 local new = PartyM.new
-PartyM.new = function(_, sled)
-	local party = new(PartyM.parse("snow_markhor:normal:90,storm_wolf:normal:1"), sled)
-	local at = party.sled.size.Z / 2 + 3
-	for i, p in party.pets do p.row, p.lane, p.ahead = i, 0, at + p.rig.size.Z * 0.6 at += p.rig.size.Z * 1.25 + 4 end
-	return party
-end
-setup({ "storm_wolf:normal:300" }, "sled_husky")
-RunView.begin(true, 1, State.data.stats)
+PartyM.new = function(_, sled) return new(PartyM.parse("snow_markhor:normal:9,sun_lion:normal:9,frost_mammoth:normal:9,frost_jerboa:normal:1,leaf_pangolin:normal:1"), sled) end
+setup({ "storm_wolf:normal:300" }, "sled_husky", 1e6)
+RunView.begin(false, 5, State.data.stats)
 roll(2.6)
-local function side(far) look(25, 43, 12, 25, 0, 15.5, 72) end
-s.d, s.v, s.x = 600, 110, 0
-local jumped = {}
-local function go(to, wall, dt, each)
-	while s.d < to do
-		s.lead, s.x, s.vx = 200, 0, 0
-		if s.d > wall - 34 and not jumped[wall] then jumped[wall] = true press.jump = true end
-		press.steer = 0
-		frame(dt) side(0)
-		if each then snap() end
+local from = Zones2.list[ARG].start
+s.stats.cruise = 110
+local seen = {}
+local function go(item, x)
+	s.zone, s.d, s.v, s.lead, s.ghost, s.x, s.y, s.air, s.stats.cruise = ARG, item.d - 130, 110, 200, 1e9, x, 0, false, 110
+	cut(item.kind)
+	for _ = 1, 400 do
+		if s.d > item.d + 45 then break end
+		s.lead, s.x, s.vx, s.v, s.ghost = 200, x, 0, 110, 1e9
+		local close = s.d > item.d - 85
+		frame(if close then 1 / FPS / 3 else 1 / FPS)
+		if SIDE then look(30, 40, 11, 30, 0, 9, 78) else look(88, 24, 30, 20, 0, 4, 52) end
+		if close then snap() end
 	end
 end
-go(655, 730, 1 / FPS)
-cut("fast") go(850, 730, 1 / FPS, true)
-go(872, 950, 1 / FPS)
-cut("slow") go(1050, 950, 1 / FPS / 3, true)
+for i = from // Track.CHUNK + 1, from // Track.CHUNK + 14 do
+	for _, item in Sim.chunk(s, i) do
+		if not seen[item.kind] and (item.kind == "block" or item.kind == "roller" or item.kind == "gap" or item.kind == "drop" or item.kind == "swing" or item.kind == "pulse" or item.kind == "bounce") then
+			seen[item.kind] = true
+			go(item, math.clamp(item.x, -12, 12))
+		end
+	end
+end
 return tapeOut()

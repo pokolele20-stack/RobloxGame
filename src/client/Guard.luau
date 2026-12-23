@@ -139,11 +139,13 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean)
 	end
 	cleared = math.max(cleared, d + 8)
 
-	local up, ready = Leap.at(hop, s, d, Guard.x, 0, false)
+	local up = Leap.at(hop, s, d, Guard.x)
+	Leap.pose(rig.anim, hop, up)
 	local speed = if start then 60 else s.v * 1.1
 	local u = enter / (Guard.ENTER * 0.6)
 	if u < 1 then
 		-- Выход: дуга от своего места до дороги.
+		rig.anim.tau = nil
 		local e = ENTER[rig.id] or ENTER.storm_wolf
 		local way = if e.y > 0 then u * u else 1 - (1 - u) ^ 1.6
 		d -= e.back * (1 - way)
@@ -168,7 +170,7 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean)
 			mood = if s.lead < 34 or (mood == "grab" and s.lead < 42) then "grab" else "run"
 		end
 	end
-	rig.anim.crouch = ready
+	rig.anim.crouch = 0
 	rig.anim.side = Guard.side
 	Animator.step(rig, dt, Path.frame(d, Guard.x, up - 0.2), mood, speed)
 end

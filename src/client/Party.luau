@@ -6,6 +6,7 @@ local Zones = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Zon
 local Rig = require(script.Parent.Rig)
 local Make = require(script.Parent.Make)
 local Leap = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Leap"))
+local Sim = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Sim"))
 local Path = require(script.Parent.Path)
 local Animator = require(script.Parent.Animator)
 local Fx = require(script.Parent.Fx)
@@ -107,7 +108,7 @@ function Party.new(team: { Member }, sled: string): Party
 			local lane = if #row == 1 then 0 else (if k == 1 then -1 else 1) * (math.max(rig.size.X, (rig.full or rig.size).X * 0.85) * 0.5 + 0.7)
 			local rope = Make.part(Vector3.new(0.28, 0.28, 1), CFrame.identity, Color3.fromHex("FF4D5E"), Rig.root)
 			rope.CastShadow = false
-			table.insert(self.pets, { rig = rig, ahead = 0, lane = lane, x = 0, rope = rope, row = index, hop = Leap.new() })
+			table.insert(self.pets, { rig = rig, ahead = 0, lane = lane, x = 0, rope = rope, row = index, hop = Leap.new(), body = Leap.body(rig) })
 		end
 		for k = #self.pets - #row + 1, #self.pets do
 			self.pets[k].ahead = ahead + back
@@ -176,9 +177,30 @@ function Party.swing(self: any, dt: number, vx: number, v: number)
 	end
 end
 
+-- Насколько каждому зверю отойти, чтобы ряд обтёк высокое препятствие и пара не столкнулась.
+function Party.lanes(self: any, s: Sim.State, d: number, drift: number): { number }
+	local out: { number } = {}
+	for i, p in self.pets do
+		local own = p.x + p.lane + drift
+		out[i] = Leap.aside(p.hop, s, d + p.ahead, own, p.body) - own
+		local pair = self.pets[i - 1]
+		if pair and pair.row == p.row then
+			local close = p.lane - pair.lane - (own + out[i] - (pair.x + pair.lane + drift + out[i - 1]))
+			if close > 0 then
+				if math.abs(out[i]) < math.abs(out[i - 1]) then
+					out[i] += close
+				else
+					out[i - 1] -= close
+				end
+			end
+		end
+	end
+	return out
+end
+
 -- d, x, y — положение саней на трассе; v — скорость; vx — боковая скорость.
--- over(прыжок, d, x, полуширина) — высота зверя в этом месте и присед перед толчком; flight — сани летят с трамплина, а звери уже внизу.
-function Party.update(self: any, dt: number, d: number, x: number, y: number, v: number, vx: number, mood: Animator.Mood, over: ((Leap.Hop, number, number, number) -> (number, number))?, flight: boolean?)
+-- s: заезд, по нему звери прыгают и расступаются; flight — сани летят с трамплина, а звери уже внизу.
+function Party.update(self: any, dt: number, d: number, x: number, y: number, v: number, vx: number, mood: Animator.Mood, s: Sim.State?, flight: boolean?)
 	local k = 1 - math.exp(-dt * 10)
 	self.tilt += (vx / 60 - self.tilt) * k
 	local air = y > 0.4
@@ -211,7 +233,8 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	-- Верёвка идёт от саней к первому ряду, от него к следующему.
 	local hitch = (self.frame * CFrame.new(0, 1.6, -self.sled.size.Z / 2)).Position
 	local row, sum, count = 1, Vector3.zero, 0
-	for _, p in self.pets do
+	local spots = if s then self:lanes(s, d, vx * 0.05) else nil
+	for i, p in self.pets do
 		if p.row ~= row then
 			row, hitch, sum, count = p.row, sum / count, Vector3.zero, 0
 		end
@@ -226,32 +249,42 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 				break
 			end
 		end
-		local px = math.clamp(p.x + p.lane, -29, 29)
-		local up, ready = own, 0
-		if over then
-			local high, low = over(p.hop, d + p.ahead, px, p.rig.size.X / 2)
-			-- Зверь уже перемахнул это препятствие: прыжок саней его второй раз не поднимает.
-			local land = p.hop.land
-			if Leap.style > 0 and (p.hop.to or (land and d + p.ahead - land < p.ahead + v * 0.45)) then
+		local side = p.side or 0
+		if spots then
+			side += (spots[i] - side) * (1 - math.exp(-dt * 16))
+		end
+		local px = math.clamp(p.x + p.lane + side, -32, 32)
+		local lean = vx + (side - (p.side or 0)) / math.max(dt, 0.001)
+		p.side = side
+		local up = own
+		local anim: any = p.rig.anim
+		if s then
+			local high = Leap.at(p.hop, s, d + p.ahead, px, p.body)
+			-- Сани прыгают через то, что зверь уже перемахнул: второй раз он не прыгает. Решается один раз, в начале прыжка саней.
+			if own <= 0.4 then
+				p.skip = nil
+			elseif p.skip == nil then
+				p.skip = p.hop.to ~= nil or (p.hop.land and d - p.hop.land < v * 0.45) or false
+			end
+			if p.skip then
 				own, ownTau = 0, nil
 			end
-			up, ready = math.max(own, high), low
-		end
-		p.rig.anim.crouch = math.max(if own > 0.4 then 0 else ready, self.cower * 0.7)
-		local phase = if own > 0.4 and own >= up then ownTau else p.hop.tau or ownTau
-		local anim: any = p.rig.anim
-		if Leap.style > 0 then
-			-- Толчок и посадка: снег из-под лап, тяжёлые бьют сильнее.
-			local was = anim.tau
-			if phase and was and ((was < 0 and phase >= 0) or (was < 1 and phase >= 1)) then
-				self.dust.CFrame = Path.frame(d + p.ahead + (if phase >= 1 then p.rig.size.Z * 0.3 else -p.rig.size.Z * 0.3), px, 0.4)
-				self.puff:Emit(math.clamp(math.floor(6 + p.rig.height), 8, 22))
+			up = math.max(own, high)
+			Leap.pose(anim, p.hop, up)
+			if own > 0.4 and own >= high then
+				anim.vault, anim.floor = false, 0
 			end
-			anim.tau, anim.style, anim.up = phase, if p.hop.vault and p.hop.tau then 3 elseif Leap.style == 3 then 1 else Leap.style, up
-			anim.floor = if anim.style == 3 and phase and phase > 0.2 and phase < 0.82 then Leap.TOP else 0
 		end
-		local petAt = Path.frame(d + p.ahead, px, up) * CFrame.Angles(0, self.cower * (if p.lane > 0 then 2.5 else -2.5) - vx / 95, 0)
-		Animator.step(p.rig, dt, petAt, if up > 1.2 and mood ~= "trip" and Leap.style == 0 then "air" else mood, v)
+		local was, phase = p.tau, if own > 0.4 and own >= up then ownTau else p.hop.tau or ownTau
+		anim.tau, anim.up, p.tau = phase, up, phase
+		-- Толчок и посадка: снег из-под лап, тяжёлые бьют сильнее.
+		if phase and was and ((was < 0 and phase >= 0) or (was < 1 and phase >= 1)) then
+			self.dust.CFrame = Path.frame(d + p.ahead + (if phase >= 1 then p.rig.size.Z * 0.3 else -p.rig.size.Z * 0.3), px, 0.4)
+			self.puff:Emit(math.clamp(math.floor(6 + p.rig.height), 8, 22))
+		end
+		anim.crouch = self.cower * 0.7
+		local petAt = Path.frame(d + p.ahead, px, up) * CFrame.Angles(0, self.cower * (if p.lane > 0 then 2.5 else -2.5) - math.clamp(lean, -90, 90) / 95, 0)
+		Animator.step(p.rig, dt, petAt, mood, v)
 		local neck = (petAt * CFrame.new(0, p.rig.height * 0.33, p.rig.size.Z * 0.2)).Position
 		sum += neck
 		count += 1

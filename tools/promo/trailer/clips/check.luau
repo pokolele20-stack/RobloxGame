@@ -1,14 +1,6 @@
--- Для замера вида (tools/promo/trailer/check.mjs): мир ARG с самой крупной упряжкой. Выход хранителя, погоня вплотную с виляниями, поимка.
-local Guard, Track2, Zones2 = mod("Guard"), mod("Path"), require(Shared.Zones)
+-- Для замера вида (tools/promo/trailer/check.js): мир ARG с самой крупной упряжкой. Выход хранителя, погоня вплотную с виляниями, поимка.
+local Zones2 = require(Shared.Zones)
 local TEAMS = { { "astral_leviathan:normal:9", "inferno_dragon:normal:9", "void_tarasque:normal:9", "frost_mammoth:normal:9", "celestial_qilin:normal:9" }, { "sun_lion:normal:9", "storm_wolf:normal:9", "snow_markhor:normal:9" } }
-_G.Mark = function(f, ids)
-	f.g = Guard.rig and ids[Guard.rig.model] or 0
-	f.q, f.y = {}, r3(Track2.frame(s.d, 0, 0).Y)
-	for _, d in { 30, 50, 75, 105, 140 } do for x = -16, 16, 8 do local p = Track2.frame(s.d + d, x, 1).Position f.q[#f.q + 1] = { r3(p.X), r3(p.Y), r3(p.Z) } end end
-	-- высота дороги под каждым зверем: по расстоянию вдоль трассы
-	f.h = {} for i = -8, 12 do local p = Track2.frame(s.d + i * 10, 0, 0).Position f.h[#f.h + 1] = { r3(p.Z), r3(p.Y) } end
-	f.n = { r3(s.d), r3(s.x), r3(s.lead) }
-end
 local w = ARG % 10
 setup(TEAMS[ARG // 10 + 1], "sled_husky", 1e6)
 local EVERY = 4

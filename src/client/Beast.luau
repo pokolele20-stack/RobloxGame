@@ -661,20 +661,40 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	end
 
 	-- Прыжок ложится поверх бега: a.tau фаза, a.up высота над дорогой, a.floor высота опоры под лапами.
+	-- Фаза сменилась рывком (второй прыжок сразу после первого, толчок без приседа): поза доходит за 0,12 с.
 	local tau: number? = a.tau
-	local jump = if tau then Jump.weight(tau) else 0
+	local j: { [string]: number }? = nil
+	if tau then
+		local want = Jump.pose(a.vault == true, tau, legs)
+		if (not a.tauWas and tau > -0.85) or (a.tauWas and tau < a.tauWas - 0.3) then
+			a.mix, a.held = 1, a.leap or { w = 0 }
+		end
+		local mix = a.mix or 0
+		if mix > 0 then
+			for name, value in want do
+				want[name] = value + ((a.held[name] or value) - value) * mix * mix * (3 - 2 * mix)
+			end
+			a.mix = mix - dt / 0.12
+		end
+		a.leap, j = want, want
+	elseif a.leap then
+		a.leap.w -= dt / 0.12
+		j = if a.leap.w > 0 then a.leap else nil
+		a.leap = j
+	end
+	a.tauWas = tau
+	local jump = if j then j.w else 0
 	local rest: { [string]: number } = {} -- опора каждой лапы: 1 стоит на земле, 0 висит с телом
 	local hinge = Vector3.zero
-	if tau and jump > 0 then
-		local j = Jump.body(a.style, tau)
+	if j and jump > 0 then
 		for _, name in { "pitch", "chest", "neck", "head", "tail" } do
 			o[name] += (j[name] - o[name]) * jump
 		end
-		o.pitch = o.pitch * (if float then 0.6 else 1)
+		o.pitch *= if float then 0.6 else 1
 		o.lift += (j.lift - o.lift) * jump
 		o.roll *= 1 - jump
 		o.slide *= 1 - jump
-		o.jaw += (-0.45 - o.jaw) * jump * (if tau > 0 and tau < 1 then 1 else 0.3)
+		o.jaw += (-0.45 - o.jaw) * jump * (if tau and tau > 0 and tau < 1 then 1 else 0.3)
 		o.ears += (-0.9 * j.pitch - 0.3 - o.ears) * jump
 		o.beat = j.beat
 		local ends = { Vector3.zero, Vector3.zero }
@@ -684,12 +704,11 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				local k = if l.front then 1 else 2
 				ends[k] += Vector3.new(0, l.h.Y, l.h.Z)
 				count[k] += 1
-				local y, z, r, c = Jump.leg(a.style, tau, l.front, l.side)
 				local f = foot[l.name]
-				f[1] += (y - f[1]) * jump
-				f[2] += (z - f[2]) * jump
-				f[3] += (r - f[3]) * jump
-				rest[l.name] = 1 + (c - 1) * jump
+				for i = 1, 3 do
+					f[i] += (j[l.name .. i] - f[i]) * jump
+				end
+				rest[l.name] = 1 + (j[l.name .. 4] - 1) * jump
 			end
 		end
 		if count[1] > 0 and count[2] > 0 then
@@ -698,7 +717,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		else
 			hinge = Vector3.new(0, h * 0.4, 0) * jump
 		end
-		if tau > 0 and tau < 1.5 then
+		if tau and tau > 0 and tau < 1.5 then
 			a.phase = 0.12 -- после посадки бег продолжается с толчка задних
 		end
 	end
@@ -933,7 +952,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		local hold = if l.down then grip else 0
 		if rest[l.name] then
 			hold = rest[l.name]
-			spot -= Vector3.new(0, (a.up - a.floor) * hold, 0)
+			spot -= Vector3.new(0, ((a.up or 0) - (a.floor or 0)) * hold, 0)
 		end
 		local aim = (inverse * spot):Lerp(spot, 1 - hold)
 		local base = world(l.parent)

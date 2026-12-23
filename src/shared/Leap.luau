@@ -1,102 +1,204 @@
 --!strict
--- Прыжок зверя через пропасть и препятствие. Начинается заранее: присел, оттолкнулся, пролетел, приземлился.
--- Время полёта одинаковое на любой скорости. Начатый прыжок всегда доводится до конца, даже если сани уже свернули.
+-- Прыжок зверя: присел, оттолкнулся задними, пролетел, приземлился на передние. Высота и длина считаются по препятствию и по самому зверю.
+-- Начатый прыжок всегда доводится до конца, даже если сани уже свернули.
+-- Зверь ниже стены вскакивает на неё и отталкивается от верха. Слишком высокое (сосулька, маятник, гейзер) не перепрыгнуть: звери расступаются, это Leap.aside.
 local Sim = require(script.Parent.Sim)
 local Track = require(script.Parent.Track)
 
--- Откуда, докуда и какой высоты. Без to прыжка нет.
-export type Hop = { from: number, to: number?, tall: number, tau: number?, land: number?, vault: boolean? } -- tau: фаза для позы (Jump), land: где приземлился
+-- Откуда, докуда и какой высоты. Без to прыжка нет. tau: фаза для позы (Jump), load: сколько studs приседал, rise: доля полёта до верхней точки (с опорой: коснулся верха), leave: оторвался от него, land: где приземлился, top: верх препятствия, на который зверь вскакивает.
+export type Hop = { from: number, to: number?, tall: number, load: number, rise: number, leave: number, tau: number?, land: number?, top: number? }
+-- half: половина ширины, long: длина, tall: рост.
+export type Body = { half: number, long: number, tall: number }
 
 local Leap = {}
-local AIR, READY, LATE, SHORT = 0.33, 0.17, 0.09, 0.52 -- половина полёта, присед, самый короткий присед, самый короткий полёт; секунды
-local TOP = 7 -- верх препятствия, куда наступает зверь
-local HURDLE = { block = true, roller = true, drop = true, bounce = true }
+Leap.LAND = 0.24 -- посадка, секунды
+local AIR, LOAD, LATE, SHORT = 0.33, 0.2, 0.09, 0.52 -- половина полёта, присед, самый короткий присед, самый короткий полёт; секунды
+local MARGIN = 2.5 -- прыгает и рядом с препятствием: сани ещё могут довернуть
+local RISE = 0.45 -- доля полёта до верхней точки: вниз дольше по дуге, но быстрее, зверь не висит
+local HURDLE: { [string]: { top: number, deep: number } } = { block = { top = 7.8, deep = 4.5 }, roller = { top = 8.2, deep = 4.2 }, bounce = { top = 3.4, deep = 6 } }
+local TOWER: { [string]: number } = { drop = 6.4, swing = 6, pulse = 6.4 } -- половина ширины
+local EDGE = 31 -- дальше от середины дороги звери не отходят
+Leap.HURDLE, Leap.TOWER = HURDLE, TOWER
 
 function Leap.new(): Hop
-	return { from = 0, tall = 0 }
+	return { from = 0, tall = 0, load = 1, rise = RISE, leave = 0.6 }
 end
 
--- Подъём 45 % времени, спуск быстрее: иначе зверь висит в воздухе. С опорой: вскочил, пробежал по верху, спрыгнул.
+function Leap.body(rig: { size: Vector3, height: number }): Body
+	return { half = rig.size.X / 2, long = rig.size.Z, tall = rig.height }
+end
+
+local function curve(u: number, rise: number): number
+	return if u <= 0 or u >= 1 then 0 elseif u < rise then 1 - (1 - u / rise) ^ 2 else 1 - ((u - rise) / (1 - rise)) ^ 2
+end
+
 local function arc(hop: Hop, u: number): number
-	if hop.vault then
+	local top = hop.top
+	if top then
+		-- Опустился на верх сверху, перебрал лапами, оттолкнулся и спрыгнул. u здесь уже растянута: 0.34 коснулся верха, 0.6 оторвался.
 		if u < 0.34 then
-			return TOP * (1 - (1 - u / 0.34) ^ 2)
+			local q = u / 0.34
+			return top * q + 13 * q * (1 - q)
 		elseif u < 0.6 then
-			return TOP
+			return top
 		end
 		local q = (u - 0.6) / 0.4
-		return TOP * (1 - q ^ 2.2) + 15 * q * (1 - q) ^ 2
+		return top * (1 - q ^ 2.2) + top * 2 * q * (1 - q) ^ 2
 	end
-	return hop.tall * (if u < 0.45 then 1 - (1 - u / 0.45) ^ 2 else 1 - ((u - 0.45) / 0.55) ^ 2)
+	return hop.tall * curve(u, hop.rise)
 end
 
-Leap.style = 0
-Leap.LOAD, Leap.LAND, Leap.HIGH = { 0.2, 0.22, 0.16 }, 0.24, { 1, 1.3, 1 }
-Leap.TOP = TOP
+-- Что на пути: от a до b, need: на какую высоту поднять тело.
+type Wall = { a: number, b: number, mid: number, need: number, top: number? }
 
--- Высота зверя на расстоянии d и насколько он присел перед толчком. small: прыгать и через препятствия.
-function Leap.at(hop: Hop, s: Sim.State, d: number, x: number, half: number, small: boolean): (number, number)
+local function ahead(s: Sim.State, d: number, x: number, v: number, body: Body?): { Wall }
+	local list: { Wall } = {}
+	local long = if body then body.long else 20
+	for index = math.max(0, math.floor(d / Track.CHUNK)), math.floor((d + v * 1.3 + long) / Track.CHUNK) do
+		for _, item in Sim.chunk(s, index) do
+			local wall = HURDLE[item.kind]
+			if item.d <= d + v * LATE * 1.6 then
+				continue -- поздно свернули, препятствие под носом: бежит мимо, мгновенных прыжков нет
+			elseif item.kind == "gap" then
+				local pad = 4 + long * 0.35
+				table.insert(list, { a = item.d - pad, b = item.d + (item.move :: number) + pad, mid = item.d + (item.move :: number) / 2, need = 0 })
+			elseif wall and body and not s.taken[item.id] then
+				-- Где окажется зверь, когда добежит: сани сейчас поворачивают.
+				local wait = (item.d - d) / v
+				if math.abs(Sim.itemX(item, s.t + wait) - x - s.vx * math.min(wait, 0.4)) < item.r + body.half + MARGIN then
+					local pad = wall.deep + long * 0.3
+					table.insert(list, { a = item.d - pad, b = item.d + pad, mid = item.d, need = math.max(4, wall.top + 1.2 - body.tall * 0.09), top = if item.kind == "block" and wall.top > body.tall * 1.15 then wall.top else nil })
+				end
+			end
+		end
+	end
+	table.sort(list, function(p: Wall, q: Wall)
+		return p.a < q.a
+	end)
+	return list
+end
+
+-- Следующий прыжок. На большой скорости одним прыжком берётся два ряда и больше, если между ними негде приземлиться.
+local function plan(hop: Hop, s: Sim.State, d: number, x: number, v: number, body: Body?)
+	local list = ahead(s, d, x, v, body)
+	local first = list[1]
+	if not first or first.a - v * (AIR + LOAD) > d then
+		return
+	end
+	local a, b, count = first.a, first.b, 1
+	local from, to = 0, 0
+	while true do
+		local half = (b - a) / 2
+		local reach = math.max(v * AIR, half * (if first.need > 0 or count > 1 then 1.55 else 1))
+		from, to = (a + b) / 2 - reach * RISE * 2, (a + b) / 2 + reach * (1 - RISE) * 2
+		local more = list[count + 1]
+		if not more or more.a > to + v * LATE * 1.8 or more.b - a > v * 1.1 + 30 then
+			break
+		end
+		b = math.max(b, more.b)
+		count += 1
+	end
+	if from - v * LOAD > d then
+		return
+	end
+	from = math.max(from, d + v * LATE)
+	to = math.max(to, from + v * SHORT)
+	-- Наклон взлёта, при котором хватает самого низкого прыжка: поздно оттолкнулся, взлетает круче.
+	local tall, rise = math.huge, RISE
+	for _, try in { RISE, 0.35, 0.25, 0.16 } do
+		local want = if first.need > 0 then 0 else 9 + (first.b - first.a) * 0.05
+		for i = 1, count do
+			local w = list[i]
+			for _, at in { w.mid - (w.mid - w.a) * 0.6, w.mid, w.mid + (w.b - w.mid) * 0.6 } do
+				want = math.max(want, w.need / math.max(0.45, curve((at - from) / (to - from), try)))
+			end
+		end
+		if want < tall - 0.5 then
+			tall, rise = want, try
+		end
+	end
+	hop.from, hop.to, hop.load, hop.rise, hop.tall = from, to, from - d, rise, tall
+	hop.top = if count == 1 then first.top else nil
+	if hop.top then
+		local deep = HURDLE.block.deep
+		hop.rise = math.clamp((first.mid - deep * 0.8 - from) / (to - from), 0.12, 0.6)
+		hop.leave = math.clamp((first.mid + deep * 0.8 - from) / (to - from), hop.rise + 0.06, 0.8)
+	end
+end
+
+-- Высота зверя на расстоянии d. Без body прыгает только через пропасти: хранитель препятствия сносит.
+function Leap.at(hop: Hop, s: Sim.State, d: number, x: number, body: Body?): number
 	local v = math.max(s.v, 40)
-	local style = Leap.style
-	local READY = if style > 0 then Leap.LOAD[style] else READY
 	hop.tau = nil
 	if hop.to and d < hop.from - 150 then
 		hop.to = nil
 	end
 	if not hop.to then
-		local near = math.huge
-		for index = math.max(0, math.floor(d / Track.CHUNK)), math.floor((d + v * (AIR + READY) + 10) / Track.CHUNK) do
-			for _, item in Sim.chunk(s, index) do
-				local from, to, tall = 0, 0, 0
-				if item.kind == "gap" then
-					local extra = math.max(5, (v * AIR * 2 - (item.move :: number)) / 2)
-					from, to, tall = item.d - extra, item.d + (item.move :: number) + extra, 16
-				elseif small and HURDLE[item.kind] and not s.taken[item.id] then
-					-- Где окажется зверь, когда добежит: сани сейчас поворачивают.
-					local wait = (item.d - d) / v
-					if math.abs(Sim.itemX(item, s.t + wait) - x - s.vx * math.min(wait, 0.4)) >= item.r + half then
-						continue
-					end
-					from, to, tall = item.d - v * AIR, item.d + v * AIR, 11.5
-				end
-				-- Поздно свернули: приседает короче, а если препятствие уже под носом, бежит мимо. Мгновенных прыжков нет.
-				if tall > 0 and item.d > d + v * LATE * 1.6 and item.d < near and from - v * READY <= d then
-					near = item.d
-					hop.from, hop.tall = math.max(from, d + v * LATE), tall
-					hop.to = math.max(to, hop.from + v * SHORT)
-					hop.vault = style == 3 and item.kind == "block"
-					if style > 0 then
-						hop.tall *= Leap.HIGH[style]
-					end
-				end
-			end
-		end
+		plan(hop, s, d, x, v, body)
 	end
 	local to = hop.to
 	if not to then
-		if hop.land and style > 0 then
-			local after = (d - hop.land) / (v * Leap.LAND)
-			hop.tau = if after >= 0 and after < 1 then 1 + after else nil
-		end
-		return 0, 0
+		local after = if hop.land then (d - hop.land) / (v * Leap.LAND) else -1
+		hop.tau = if after >= 0 and after < 1 then 1 + after else nil
+		return 0
 	elseif d < hop.from then
-		if style > 0 then
-			hop.tau = math.clamp((d - hop.from) / (v * READY), -1, 0)
-			return 0, 0
-		end
-		return 0, math.clamp(1.15 - (hop.from - d) / (v * READY), 0, 1)
+		hop.tau = math.clamp((d - hop.from) / hop.load, -1, 0)
+		return 0
 	end
 	local u = (d - hop.from) / (to - hop.from)
 	if u >= 1 then
-		hop.to, hop.land = nil, to
-		hop.tau = if style > 0 then 1 else nil
-		return 0, 0
+		hop.to, hop.land, hop.tau = nil, to, 1
+		return 0
 	end
-	if style > 0 then
-		hop.tau = u
-		return arc(hop, u), 0
+	if hop.top then
+		-- Верх под лапами ровно там, где стоит препятствие, поэтому время опоры зависит от скорости.
+		local a, b = hop.rise, hop.leave
+		u = if u < a then u / a * 0.34 elseif u < b then 0.34 + (u - a) / (b - a) * 0.26 else 0.6 + (u - b) / (1 - b) * 0.4
 	end
-	return hop.tall * 4 * u * (1 - u), 0
+	hop.tau = u
+	return arc(hop, u)
+end
+
+-- Где зверю пройти мимо высокого: ближайшее к x свободное место на дороге. Обычное препятствие он обходит, только если прыгать уже поздно.
+function Leap.aside(hop: Hop, s: Sim.State, d: number, x: number, body: Body): number
+	local v = math.max(s.v, 40)
+	local bad: { { number } } = {}
+	local back = body.long * 0.6 + 4
+	for index = math.max(0, math.floor((d - back) / Track.CHUNK)), math.floor((d + v * 0.55 + 20) / Track.CHUNK) do
+		for _, item in Sim.chunk(s, index) do
+			local half = TOWER[item.kind]
+			if HURDLE[item.kind] and not hop.to and item.d < d + v * LATE * 1.6 and not (hop.land and hop.land > item.d) then
+				half = item.r
+			end
+			if half and not s.taken[item.id] and item.d > d - back and item.d < d + v * 0.55 + 20 then
+				local at = Sim.itemX(item, s.t + math.max(0, (item.d - d) / v))
+				table.insert(bad, { at - half - body.half, at + half + body.half })
+			end
+		end
+	end
+	local best, cost = x, math.huge
+	local function try(spot: number)
+		local sum = math.abs(spot - x) + math.max(0, math.abs(spot) + body.half - EDGE) * 3
+		for _, b in bad do
+			sum += math.max(0, math.min(spot - b[1], b[2] - spot)) * 20
+		end
+		if sum < cost - 0.01 then
+			best, cost = spot, sum
+		end
+	end
+	try(x)
+	for _, b in bad do
+		try(b[1])
+		try(b[2])
+	end
+	return best
+end
+
+-- Отдаёт прыжок позе зверя.
+function Leap.pose(anim: any, hop: Hop, up: number)
+	local tau = hop.tau
+	anim.tau, anim.up, anim.vault = tau, up, hop.top ~= nil
+	anim.floor = if hop.top and tau and tau > 0.2 and tau < 0.82 then hop.top else 0
 end
 
 return Leap

@@ -7,6 +7,7 @@ local Zones = require(Shared:WaitForChild("Zones"))
 local Balance = require(Shared:WaitForChild("Balance"))
 local Eggs = require(Shared:WaitForChild("Eggs"))
 local Sim = require(Shared:WaitForChild("Sim"))
+local Leap = require(Shared:WaitForChild("Leap"))
 local Assets = require(Shared:WaitForChild("Assets"))
 local Rig = require(script.Parent.Rig)
 local Make = require(script.Parent.Make)
@@ -19,6 +20,7 @@ local TV = {}
 local SEG = 20
 local AHEAD, BEHIND = 5, 1
 local HALF = Balance.TRACK_HALF
+local ROLL = Leap.HURDLE.roller.top / 2 -- радиус катящегося
 
 type View = { item: Track.Item, node: any, rig: Rig.Rig?, model: Model?, kind: string, faded: boolean?, jet: ParticleEmitter?, beam: BasePart?, landed: boolean?, kick: number? }
 type Chunk = { folder: Folder, items: { View }, index: number, job: thread? }
@@ -176,9 +178,9 @@ local function build(index: number, chunk: Chunk)
 			Make.emitter(beam, { color = Color3.fromHex(egg.shell), size = 1.6, life = 1.4, speed = 3, rate = 14 })
 		elseif item.kind == "block" then
 			local id = z.id .. "_" .. (item.model :: string)
-			view.model = Rig.static(id, math.min(9, Rig.tall(id)), at * CFrame.new(0, -0.3, 0) * CFrame.Angles(0, (item.id % 5 - 2) * 0.22, 0), nil, folder)
+			view.model = Rig.static(id, math.min(Leap.HURDLE.block.top, Rig.tall(id)), at * CFrame.new(0, -0.3, 0) * CFrame.Angles(0, (item.id % 5 - 2) * 0.22, 0), nil, folder)
 		elseif item.kind == "roller" then
-			view.rig = Rig.new(z.id .. "_r")
+			view.rig = Rig.new(z.id .. "_r", ROLL * 2)
 		elseif item.kind == "swing" then
 			view.rig = Rig.new(z.id .. "_s")
 			view.beam = Make.part(Vector3.new(0.5, 0.5, 1), at, Color3.fromHex("5A3020"), folder)
@@ -388,7 +390,7 @@ function TV.update(d: number, t: number)
 						end
 					else
 						local x = Sim.itemX(item, t)
-						rig:place(Path.frame(item.d, x, 4.8) * CFrame.Angles(0, 0, -x / 5) * CFrame.new(0, -5, 0))
+						rig:place(Path.frame(item.d, x, ROLL - 0.2) * CFrame.Angles(0, 0, -x / ROLL) * CFrame.new(0, -ROLL, 0))
 					end
 				elseif view.kick and view.model then
 					-- Батут пружинит.
