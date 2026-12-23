@@ -297,8 +297,8 @@ function TV.take(id: number): CFrame?
 	return at
 end
 
--- Убирает препятствия вокруг саней: на время сцены они закрывают хранителя.
-function TV.open(from: number, to: number)
+-- Убирает препятствия вокруг саней: на время сцены они закрывают хранителя. taken: отметить, чтобы сани и звери их тоже не видели.
+function TV.open(from: number, to: number, taken: { [number]: boolean })
 	for _, chunk in chunks do
 		for _, view in chunk.items do
 			if view.item.d > from and view.item.d < to and view.kind ~= "coin" and view.kind ~= "egg" and view.kind ~= "ramp" and view.kind ~= "gap" then
@@ -309,6 +309,7 @@ function TV.open(from: number, to: number)
 					drop(view)
 				end
 				TV.take(view.item.id)
+				taken[view.item.id] = true
 			end
 		end
 	end

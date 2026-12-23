@@ -244,8 +244,8 @@ local function caught()
 	local x = (sim :: Sim.State).x
 	swingSide = if math.abs(x) > 4 then -math.sign(x) else -Guard.side
 	Guard.pounce(swingSide)
-	local d = (sim :: Sim.State).d
-	TrackView.open(d - 80, d + 90)
+	local s = sim :: Sim.State
+	TrackView.open(s.d - 80, s.d + 90, s.taken)
 	camPos, camLook = nil, nil -- новый ракурс, склейка
 	Sound.play("roar", 1.15)
 	Sound.ride(nil)
@@ -365,7 +365,7 @@ local function react(s: Sim.State, events: { Sim.Event })
 			enterAt = clock
 			swingSide = if s.x > 0 then -1 else 1
 			Guard.side = -swingSide
-			TrackView.open(s.d - 70, s.d + 60)
+			TrackView.open(s.d - 70, s.d + 60, s.taken)
 			camPos, camLook = nil, nil
 			s.ghost = math.max(s.ghost, 1.6) -- пока камера смотрит назад, препятствия не страшны
 			Hud.zone(e.value :: number)

@@ -102,3 +102,10 @@ local function setup(list, sled, speed)
 	State.set(state({ speed = speed or 9000, pets = pets, team = t, best = 0, runs = 9, sleds = { sled_start = true, [sled] = true }, sled = sled, settings = SEEN }))
 end
 local function roll(sec, record) for _ = 1, math.floor(sec * FPS + 0.5) do frame(1 / FPS, false) if record then snap() end end end
+-- Ракурс для ролика: точка и взгляд в координатах трассы относительно саней.
+local Track3 = mod("Path")
+local function look(d, x, y, d2, x2, y2, fov)
+	local cam = WS.CurrentCamera
+	cam.CFrame = CFrame.lookAt(Track3.frame(s.d + d, x, y).Position, Track3.frame(s.d + d2, x2, y2).Position)
+	cam.FieldOfView = fov
+end
