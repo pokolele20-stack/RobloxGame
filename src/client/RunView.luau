@@ -677,7 +677,10 @@ function RunView.update(dt: number)
 		Guard.chase(if enterAt >= 0 and clock - enterAt < TURN then real else dt, s, phase == "start", if film then film.hold elseif gate then Zones.list[gate].start - 34 else nil)
 	end
 	camera(dt, s)
-	if not film then
+	if not film or not film.counted then -- кадр, в котором упёрлись в ворота, тоже на табло
+		if film then
+			film.counted = true
+		end
 		Hud.run(s, dt, phase == "start")
 		Hud.clear(opening ~= nil and opening.t >= 0 and opening.t < 1.1)
 	end
