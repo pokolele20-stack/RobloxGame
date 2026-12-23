@@ -1,0 +1,62 @@
+{
+ "id": "kit_shell_desert",
+ "kit": true,
+ "look": "kit_eggs",
+ "assetId": 120721145034919,
+ "mark": "8910ad2353a0",
+ "slots": {
+  "Snow": "#F6FBFF",
+  "Pale": "#CBE4FF",
+  "Ice": "#7CCBFF",
+  "Ice2": "#3F8CEB",
+  "Navy": "#2B3C94",
+  "Leaf": "#63C23F",
+  "Leaf2": "#2C8446",
+  "Lime": "#BDEB55",
+  "Bark": "#7A4A2C",
+  "Wood": "#C07F3E",
+  "Cream": "#FFF1D2",
+  "Vio": "#8F63F2",
+  "Vio2": "#5232B0",
+  "Pink": "#F58CFF",
+  "Rose": "#FF6DB4",
+  "Red": "#F03F58",
+  "Gold": "#FFC53A",
+  "Gold2": "#E28A1C",
+  "Teal": "#25BDB4",
+  "Teal2": "#176178",
+  "Lapis": "#2A57D0",
+  "Obs": "#3B2A44",
+  "Obs2": "#66496A",
+  "Orange": "#FF7A2A",
+  "Night": "#2A2478",
+  "Night2": "#4C3DBE",
+  "Straw": "#EBC36E",
+  "Lilac": "#C9B0FF",
+  "GlowIce": "#84F6F6",
+  "GlowGold": "#FFE874",
+  "GlowFire": "#FFC23A",
+  "GlowPink": "#FF86F2",
+  "Dark": "#141020",
+  "Hot": "#FFF0C0",
+  "Far": "#FFD27A",
+  "Core": "#201830"
+ },
+ "props": {
+  "shell_desert": {
+   "size": [
+    4.5,
+    6.5,
+    5.16
+   ],
+   "nodes": {
+    "Body": [
+     0,
+     0,
+     0
+    ]
+   },
+   "tris": 5464
+  }
+ }
+}

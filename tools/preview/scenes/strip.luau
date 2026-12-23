@@ -1,8 +1,10 @@
 -- Раскадровка вылупления, дописывается после tools/promo/trailer/rec.luau. Зовёт shoot.sh:
 -- hatch:strip_storm_wolf — от последнего удара до имени и ещё секунда; hatch:strip_egg_storm_wolf — все удары по яйцу и раскрытие.
 -- Через запятую: wild — без яйца, hold — ещё три секунды после имени, skip — нажали «Пропустить» в начале появления, mythic и другие ступени.
+-- way2 — каким из трёх рисунков бьётся скорлупа (без него случайно), fast — удары без пауз.
 -- Кадров 30 в секунду, рисуется каждый пятый: частицы и осколки живут по настоящим часам.
 setup({ "storm_wolf:normal:300" }, "sled_husky")
+local Eye = mod("HatchEye")
 local Hatch, Eggs = mod("Hatch"), require(Shared.Eggs)
 World.indoors = true
 for _, g in gui:GetChildren() do if g:IsA("ScreenGui") then g.Enabled = false end end
@@ -14,7 +16,7 @@ local egg = "egg_yeti"
 for name, e in Eggs.eggs do if e.zone == pet.zone and egg == "egg_yeti" and pet.zone > 0 then egg = name end end
 local wild, g = string.find(arg, ",wild") ~= nil, nil
 for t in PetData.TIER do if string.find(arg, "," .. t) then g = t end end
-local e = Hatch.begin({ s = id, m = "normal", x = 0, new = true, egg = if wild then nil else egg, wild = wild or nil, g = g })
+local e = Hatch.begin({ s = id, m = "normal", x = 0, new = true, egg = if wild then nil else egg, wild = wild or nil, g = g, way = tonumber(string.match(arg, ",way(%d)")) } :: any)
 local made, t0 = 0, os.clock()
 local peak = 0
 local function count() -- пик за сцену: на телефон не больше 260 своих деталей
@@ -36,7 +38,16 @@ if not wild then
 	if shell then roll(0.8, true) end
 	for i = 1, e.need do
 		if i == e.need and not shell then cut("last") end
-		e:tap() roll(if i == e.need then 1 / FPS else 0.62, shell or i == e.need)
+		e:tap()
+		-- На раскадровке яйца между ударами видно и ответ зверя, а палец ходит по экрану: глаз следит за ним.
+		if shell and i < e.need and not string.find(arg, ",fast") then
+			for k = 1, FPS * 1.4 do
+				Eye.point(Vector2.new(640 + 420 * math.sin(k / 9 + i), 360 + 200 * math.cos(k / 9 + i)))
+				step(1 / FPS, true)
+			end
+		else
+			roll(if i == e.need then 1 / FPS elseif shell then 0.22 else 0.62, shell or i == e.need)
+		end
 	end
 end
 local sec, after = 0, 0

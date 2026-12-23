@@ -1,166 +1,207 @@
 --!strict
--- Яйцо в сцене вылупления: удары, трещины по скорлупе, дырки, зверь внутри, пауза и раскрытие.
--- Форма скорлупы у всех яиц одна (EGG в tools/sculpt/kit_eggs.py), поэтому трещины ложатся точно на неё. Описание: docs/hatch.md.
-local PetData = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("PetData"))
+-- Яйцо в сцене вылупления: удары, трещины, пробоины, зверь внутри, пауза, взрыв скорлупы и чаша. Описание: docs/hatch.md.
+-- Яйцо с первого кадра стоит из настоящих кусков скорлупы (модели shell_*, режет tools/sculpt/shells.py): удар снимает куски, а в конце разлетаются те же самые, подмены нет.
+local ContentProvider = game:GetService("ContentProvider")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local PetData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("PetData"))
 local Rig = require(script.Parent.Rig)
-local Make = require(script.Parent.Make)
 local Fx = require(script.Parent.Fx)
 local Sound = require(script.Parent.Sound)
-local Animator = require(script.Parent.Animator)
-local Acting = require(script.Parent.Acting)
 local Art = require(script.Parent.Art)
 local Shells = require(script.Parent.Shells)
+local Eye = require(script.Parent.HatchEye)
+local HatchWorld = require(script.Parent.HatchWorld)
 
 local Egg = {}
+local MODELS: any = ReplicatedStorage:WaitForChild("Models")
 local V3, CF, A, rnd = Vector3.new, CFrame.new, CFrame.Angles, math.random
 local clamp, sin, cos, pi, exp, max, min, abs = math.clamp, math.sin, math.cos, math.pi, math.exp, math.max, math.min, math.abs
 local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new()
+local HIDE = CF(0, -500, 0)
 local TALL = 7 -- рост яйца на сцене вместе с украшением
 local BASE = 0.7 -- дно яйца над помостом: оно лежит в гнезде
--- Куда приходятся удары: сторона (0 на камеру) и высота скорлупы. Каждый с новой стороны, поэтому яйцо каждый раз качается иначе.
-local HITS = { { 0.62, 0.52 }, { -0.46, 0.44 }, { 0.12, 0.62 }, { 0.5, 0.36 }, { -0.75, 0.62 }, { 0, 0.46 }, { -0.2, 0.56 } }
--- После какого удара откалывается кусок, по числу нужных ударов.
-local HOLES: { [number]: { [number]: boolean } } = { [3] = { [2] = true }, [4] = { [2] = true }, [5] = { [2] = true, [4] = true }, [6] = { [2] = true, [4] = true }, [7] = { [3] = true, [5] = true } }
+local EYE = 0.3 -- с какой стороны стоит камера у яйца (HatchCam)
+local MID = 2.3 -- середина скорлупы в мерках лепки
+
+-- Что происходит на каждом ударе и до какой степени разбита скорлупа (Shells.levels), по числу нужных ударов.
+-- tap пробный стук, chip отлетел кусок, light из дыры бьёт свет, answer зверь толкает изнутри, breath зверь дышит и раздувает скорлупу, rock яйцо шатается и сдвигает гнездо, last трещины по всему яйцу и тишина.
+local PLAN: { [number]: { { any } } } = {
+	[3] = { { 1, "tap" }, { 3, "chip" }, { 6, "last" } },
+	[4] = { { 1, "tap" }, { 2, "chip" }, { 5, "rock" }, { 6, "last" } },
+	[5] = { { 1, "tap" }, { 2, "chip" }, { 4, "answer" }, { 5, "rock" }, { 6, "last" } },
+	[6] = { { 1, "tap" }, { 2, "chip" }, { 3, "light" }, { 4, "answer" }, { 5, "rock" }, { 6, "last" } },
+	[7] = { { 1, "tap" }, { 2, "chip" }, { 3, "light" }, { 4, "answer" }, { 4, "breath" }, { 5, "rock" }, { 6, "last" } },
+}
+
+-- Из чего яйцо: crumb цвета крошки, glow светится ли она, dust цвет пыли, tex и spark чем сыплет, swing и squash во сколько раз мягче качается и мнётся, fall тяжесть, inner цвет нутра,
+-- hit и chip звуки удара и скола { имя, высота, громкость }, drip чем сыплет сверху при каждом ударе.
+type Stuff = { crumb: { string }, glow: boolean?, dust: string, tex: string, spark: { string }, swing: number, squash: number, fall: number, inner: string, hit: { { any } }, chip: { { any } }, drip: boolean? }
+local STUFF: { [string]: Stuff } = {
+	egg_snow = { crumb = { "FFFFFF", "CBE4FF", "7CCBFF" }, dust = "FFFFFF", tex = "flake", spark = { "FFFFFF", "9FE8FF" }, swing = 1, squash = 0.8, fall = 1, inner = "17356E", hit = { { "crack", 1.25, 0.9 }, { "step", 1.3, 0.8 } }, chip = { { "smash", 1.7, 0.6 }, { "coin", 0.62, 0.25 } }, drip = true },
+	egg_pine = { crumb = { "7A4A2C", "C07F3E", "63C23F" }, dust = "E7D3A6", tex = "leaf", spark = { "BDEB55", "FFC23A" }, swing = 1.25, squash = 1, fall = 0.9, inner = "5A2C10", hit = { { "land", 1.9, 0.8 }, { "crack", 0.85, 0.7 } }, chip = { { "crash", 1.5, 0.5 }, { "crack", 0.7, 1 } }, drip = true },
+	egg_crystal = { crumb = { "8F63F2", "F58CFF", "C9B0FF" }, glow = true, dust = "E3CCFF", tex = "shard", spark = { "FFFFFF", "FF9DF2" }, swing = 0.7, squash = 0.35, fall = 1.1, inner = "2A1266", hit = { { "coin", 0.55, 0.45 }, { "crack", 1.5, 0.8 } }, chip = { { "smash", 1.9, 0.8 }, { "coin", 0.8, 0.4 } } },
+	egg_desert = { crumb = { "FFC53A", "E28A1C", "EBC36E" }, dust = "FFD79A", tex = "glow", spark = { "FFE9A8", "FF9D4D" }, swing = 0.85, squash = 0.5, fall = 1.15, inner = "4A2410", hit = { { "land", 1.5, 0.8 }, { "click", 0.6, 1 } }, chip = { { "smash", 1.15, 0.7 }, { "land", 1.2, 0.6 } }, drip = true },
+	egg_candy = { crumb = { "FF6DB4", "25BDB4", "FFC53A", "F03F58" }, dust = "FFE3F2", tex = "sprinkle", spark = { "FFF1D2", "FF6FB5" }, swing = 1.15, squash = 1.35, fall = 0.9, inner = "5E1030", hit = { { "crack", 1.6, 0.9 }, { "jump", 1.7, 0.25 } }, chip = { { "smash", 1.6, 0.55 }, { "crack", 1.1, 1 } } },
+	egg_lava = { crumb = { "3B2A44", "66496A", "FF7A2A" }, glow = true, dust = "4A3038", tex = "ember", spark = { "FFF0A0", "FF5A1F" }, swing = 0.75, squash = 0.5, fall = 1.2, inner = "7A1E08", hit = { { "land", 0.95, 0.9 }, { "crack", 0.65, 0.9 } }, chip = { { "crash", 1.1, 0.6 }, { "boost", 1.7, 0.25 } } },
+	egg_shroom = { crumb = { "25BDB4", "C9B0FF", "FFF1D2" }, dust = "BFF5E6", tex = "bubble", spark = { "9DFFE6", "36F2C0" }, swing = 1.3, squash = 1.8, fall = 0.75, inner = "0C3440", hit = { { "feed", 0.8, 0.6 }, { "land", 1.6, 0.6 } }, chip = { { "feed", 0.55, 0.9 }, { "smash", 1.35, 0.4 } }, drip = true },
+	egg_space = { crumb = { "4C3DBE", "FFC53A", "FF86F2" }, glow = true, dust = "B9A2FF", tex = "star", spark = { "FFFFFF", "FF9DF2" }, swing = 1.1, squash = 0.4, fall = 0.45, inner = "1A1050", hit = { { "coin", 0.38, 0.6 }, { "land", 1.3, 0.5 } }, chip = { { "coin", 0.5, 0.6 }, { "smash", 1.45, 0.6 } } },
+	egg_yeti = { crumb = { "F6FBFF", "CBE4FF", "2B3C94" }, dust = "FFFFFF", tex = "flake", spark = { "FFFFFF", "84F6F6" }, swing = 1.1, squash = 1.3, fall = 1, inner = "14285E", hit = { { "land", 1.35, 0.8 }, { "crack", 1.05, 0.7 } }, chip = { { "smash", 1.4, 0.6 }, { "roar", 1.9, 0.12 } }, drip = true },
+}
 
 local function soft(u: number): number
 	u = clamp(u, 0, 1)
 	return u * u * (3 - 2 * u)
 end
+local function hex(c: string): Color3
+	return Color3.fromHex(c)
+end
+local function play(list: { { any } }, pitch: number, loud: number)
+	for _, s in list do
+		Sound.play(s[1], s[2] * pitch * (0.96 + rnd() * 0.08), s[3] * loud)
+	end
+end
 
 ---------------------------------------------------------------------------
--- Скорлупа: две половины эллипсоидов с общим центром
+-- Сборка
 ---------------------------------------------------------------------------
-type Oval = { mid: Vector3, r: number, lo: number, up: number, k: number, map: { number }? }
-local function onto(o: Oval, p: Vector3, off: number?): (Vector3, Vector3)
-	local q = p - o.mid
-	local h = if q.Y > 0 then o.up else o.lo
-	q = q / ((q.X * q.X + q.Z * q.Z) / (o.r * o.r) + (q.Y / h) ^ 2) ^ 0.5
-	local n = V3(q.X / o.r ^ 2, q.Y / h ^ 2, q.Z / o.r ^ 2).Unit
-	return o.mid + q + n * (off or 0), n
-end
--- a вокруг (0 лицом к -Z), y от 0 до 1 по высоте скорлупы.
-local function skin(o: Oval, a: number, y: number, off: number?): (Vector3, Vector3)
-	local q = o.mid.Y - o.lo + (o.lo + o.up) * y - o.mid.Y
-	local h = if q > 0 then o.up else o.lo
-	local r = o.r * max(0.0025, 1 - (q / h) ^ 2) ^ 0.5
-	return onto(o, o.mid + V3(sin(a) * r, q, -cos(a) * r), off)
-end
-
--- Рельеф этого яйца: мех, пластины, обода. Трещины и дырки ложатся поверх него.
-local ROWS, COLS, STEP = 14, 24, 0.03
-local maps: { [string]: { number } } = {}
-local function relief(id: string): { number }?
-	local text = Shells[id]
-	if text and not maps[id] then
-		local out: { number } = {}
-		for i = 1, #text do
-			out[i] = tonumber(string.sub(text, i, i), 36) or 0
-		end
-		maps[id] = out
+-- Куски качаются заранее: Loading берёт их последними, а сцена просит ещё раз своё яйцо.
+local asked: { [string]: boolean } = {}
+function Egg.fetch(egg: string)
+	local id = "shell_" .. string.sub(egg, 5)
+	local source = MODELS:FindFirstChild(id)
+	if source and not asked[id] then
+		asked[id] = true
+		task.spawn(function()
+			pcall(function()
+				ContentProvider:PreloadAsync({ source, MODELS:FindFirstChild("hatch_eye") })
+			end)
+		end)
 	end
-	return maps[id]
-end
-local function over(o: Oval, p: Vector3): number
-	local map = o.map
-	if not map then
-		return 0
-	end
-	local x = (-math.atan2(p.X, -p.Z) / (2 * pi) * COLS) % COLS
-	local y = clamp((p.Y / o.k - 0.35) / 4.95 * (ROWS - 1), 0, ROWS - 1.001)
-	local i, j = math.floor(y), math.floor(x)
-	local function at(r: number, c: number): number
-		return map[r * COLS + c % COLS + 1]
-	end
-	local u, v = x - j, y - i
-	return ((at(i, j) * (1 - u) + at(i, j + 1) * u) * (1 - v) + (at(i + 1, j) * (1 - u) + at(i + 1, j + 1) * u) * v) * STEP * o.k
-end
--- Точка поверх рельефа.
-local function top(o: Oval, p: Vector3, off: number?): Vector3
-	local q: Vector3 = onto(o, p)
-	return (onto(o, q, over(o, q) + (off or 0)))
 end
 
 function Egg.new(e: any)
-	local shell = Rig.new(e.r.egg, TALL)
-	local k = shell.scale
+	Egg.fetch(e.r.egg)
+	local id = "shell_" .. string.sub(e.r.egg, 5)
+	local source = MODELS:WaitForChild(id)
+	local plan = Shells[e.r.egg]
+	local way = e.r.way or rnd(1, #plan.ways)
+	local k = TALL / (source:GetAttribute("Size") :: Vector3).Y
+	local stuff = STUFF[e.r.egg]
+	local color = hex("FFD27A")
 	local n: any = {
-		shell = shell, oval = { mid = V3(0, 2.3 * k, 0), r = 2.2 * k, lo = 2.42 * k, up = 3.2 * k, k = k, map = relief(e.r.egg) }, base = {}, cracks = {}, holes = {}, chunks = {}, lid = 0, lidV = 0, lean = Vector3.zero, leanV = Vector3.zero, squash = 0, squashV = 0,
-		hop = 0, hopV = 0, hits = 0, wait = 0.9, seed = rnd() * 9, main = Color3.fromHex(e.egg.shell), spot = Color3.fromHex(e.egg.spot), heat = 0, out = 0, peek = 0, turn = 0,
+		k = k, way = plan.ways[way], stuff = stuff, level = 0, pieces = {}, index = {}, webs = {}, chunks = {}, holes = {}, cues = {}, mid = V3(0, MID * k, 0),
+		lean = Vector3.zero, leanV = Vector3.zero, squash = 0, squashV = 0, hop = 0, hopV = 0, lid = 0, lidV = 0, slide = Vector3.zero, slideTo = Vector3.zero, crook = 0, crookTo = 0,
+		hits = 0, wait = 0.9, main = hex(e.egg.shell), spot = hex(e.egg.spot), inner = hex(stuff.inner), heat = 0, flare = 0, color = color, tilt = 0, lying = 0, damp = 1, sized = 9, yaw = 0, yawV = 0, yawTo = 0,
 	}
-	for _, node in shell.nodes do
-		for i, part in node.parts do
-			local pivot = node.offset.Position
-			table.insert(n.base, { part = part, at = CF(pivot) * node.rel[i], size = part.Size, cap = node.name == "Cap" })
-		end
-		if node.name == "Cap" then
-			n.split = node.offset.Position
-		end
+	n.turn = -n.way.turn - EYE
+	local low: { [string]: boolean } = {}
+	for _, name in plan.low do
+		low[name] = true
 	end
-	n.split = n.split or V3(0, TALL * 0.5, 0)
-	e.n, e.shell = n, shell
+	local model = Instance.new("Model")
+	model.Name = id
+	for _, p in source:GetChildren() do
+		local node: string?, slot: string? = string.match(p.Name, "^(%w-)__(%w+)")
+		if not p:IsA("BasePart") or not node then
+			continue
+		end
+		local web, level = string.match(node, "^V(%d)L(%d)$")
+		if web and tonumber(web) ~= way then
+			continue
+		end
+		local q = p:Clone()
+		local at = p.Position * k
+		q.Size *= k
+		if web then
+			-- Трещины ждут своего удара вне мира.
+			q.CastShadow = false
+			q.Material = if slot == "Dark" then Enum.Material.SmoothPlastic else Enum.Material.Neon
+			q.Color = if slot == "Dark" then n.main:Lerp(BLACK, 0.84) else WHITE
+			local l = tonumber(level) :: number
+			n.webs[l] = n.webs[l] or {}
+			table.insert(n.webs[l], { part = q, at = at, size = q.Size, slot = slot })
+			continue
+		end
+		if node == "Core" then
+			q.CastShadow, q.Material, q.Color = false, Enum.Material.SmoothPlastic, n.inner
+			n.core = { part = q, at = at, size = q.Size }
+			q.Parent = model
+			continue
+		end
+		local piece = n.index[node]
+		if not piece then
+			piece = { id = node, parts = {}, low = low[node] == true, mid = at, x = 0, v = 0, big = 0 }
+			n.index[node] = piece
+			table.insert(n.pieces, piece)
+		end
+		if slot == "Skin" or #piece.parts == 0 then
+			piece.mid, piece.big = at, q.Size.Magnitude
+		end
+		q.CastShadow = slot == "Skin"
+		table.insert(piece.parts, { part = q, at = at, size = q.Size })
+		q.Parent = model
+	end
+	for _, piece in n.pieces do
+		local out = piece.mid - n.mid
+		piece.out = if piece.id == "Ring" or piece.id == "Cap" then V3(0, 1, 0) else out.Unit
+		piece.side = V3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).Unit
+	end
+	model.Parent = e.props
+	n.model = model
+	n.home = e.stage
+	e.n, e.shell = n, nil
 	e.nest = e:prop("nest", 3, CF())
-	e.light = e:glow(V3(0, 4, 0), WHITE, 22, 0)
-	-- Зверь уже внутри: маленький, свернулся и ждёт.
+	e.light = e:glow(V3(0, BASE + 2.6, 0), WHITE, 22, 0)
+	n.orb = e:orb("glow", color, 0.1)
+	n.halo = n.orb:FindFirstChildWhichIsA("ImageLabel", true)
+	n.rays = {}
+	for i = 1, 2 do
+		n.rays[i] = HatchWorld.shaft(e, color, e.props)
+	end
+	n.eye = Eye.new(e, 0.7)
+	n.arm = Eye.arm(e, 0.95)
+	n.arm.hold = 0.6
+	-- Зверь до раскрытия спрятан, а размер уже тот, с которым он вырвется из скорлупы.
 	local size = e.rig.size
 	e.cub = min(5 / size.Y, 4 / size.X, 4.6 / size.Z, 6.2 / e.tall)
+	local nose = 0.5
+	local ground = e.rig.ground and e.rig.ground.low
+	for _, p in ground and (ground.Head or ground.Head1) or {} do
+		nose = max(nose, -p[3] * e.rig.scale * e.cub)
+	end
+	local more = clamp(1.2 / nose, 1, 1.2)
+	e.cub *= if more > 1.02 then more else 1
 	e:scale(e.cub)
-	n.body = Acting.new(e.stage)
-	n.body.keys = { { 0, { head = 0.3, neck = 0.15, tail = -0.8, spread = -0.3, fold = 0.8, beat = -0.3, reach = -0.6, curl = 0.4 } } }
-	n.head = Vector3.zero
-	n.body.keys[1][2].F, n.body.keys[1][2].B = { 0.55, 0.35, 0 }, { 0.2, -0.1, 0 } -- лапы поджаты, из скорлупы не торчат
-	for _, node in e.rig.nodes do
-		if node.name == "Head" or node.name == "Head1" or (n.head == Vector3.zero and string.find(node.name, "^Head")) then
-			n.head = node.home :: any
-		end
-	end
-	if n.head == Vector3.zero then
-		n.head = V3(0, e.rig.height * 0.6, -e.rig.size.Z * 0.3)
-	end
-	-- Длина морды от шеи до носа: по ней видно, насколько высовываться.
-	n.nose, n.nape = 0.5, 0
-	local low = e.rig.ground and e.rig.ground.low
-	for _, p in low and (low.Head or low.Head1) or {} do
-		n.nose, n.nape = max(n.nose, -p[3] * e.rig.scale), max(n.nape, p[3] * e.rig.scale)
-	end
-	-- У длинных зверей морда вышла бы с ноготь: такой растёт в яйце крупнее, лишнее прячется за скорлупой.
-	local more = clamp(1.2 / n.nose, 1, 1.2)
-	if more > 1.02 then
-		e.cub *= more
-		e:scale(e.cub)
-		n.head, n.nose, n.nape = n.head * more, n.nose * more, n.nape * more
-	end
+	e.rig:place(HIDE)
 end
 
 ---------------------------------------------------------------------------
--- Куски скорлупы: летят, стукаются о помост, ложатся плашмя и лежат
+-- Куски: летят, стукаются о помост, ложатся плашмя, потом тают
 ---------------------------------------------------------------------------
--- Группа клиньев одним куском: at середина на сцене, своя ось Z наружу.
-local function chunk(e: any, parts: { any }, at: CFrame, v: Vector3, life: number?)
+local function chunk(e: any, piece: any, v: Vector3, spin: number, life: number)
 	local n = e.n
-	table.insert(n.chunks, { parts = parts, at = at, v = v, spin = V3(rnd() * 12 - 6, rnd() * 12 - 6, rnd() * 8 - 4), t = 0, life = life or 1e9, rest = 0 })
-end
--- Треугольник скорлупы. Возвращает детали с местами относительно его середины.
-local function slab(e: any, a: Vector3, b: Vector3, c: Vector3, thick: number, color: Color3, neon: boolean?): ({ any }, CFrame)
-	local mid = (a + b + c) / 3
-	local out = (b - a):Cross(c - a).Unit
-	if out:Dot(mid - e.n.oval.mid) < 0 then
-		out = -out
-	end
+	piece.gone = true
+	local mid = piece.now.Position
+	local out = n.at:VectorToWorldSpace(piece.out)
 	local at = CFrame.lookAt(mid, mid - out, V3(0.01, 1, 0.02))
 	local parts = {}
-	for i, one in e:tri(a, b, c, thick, color) do
-		local p: BasePart = one[1]
-		p.Material = if neon then Enum.Material.Neon else Enum.Material.SmoothPlastic
-		parts[i] = { p, at:ToObjectSpace(one[2]) }
+	local thin = 0.4
+	for i, p in piece.parts do
+		parts[i] = { p.part, at:ToObjectSpace(piece.now * CF((p.at - piece.mid) * n.grow)) }
+		p.part.CastShadow = false
 	end
-	return parts, at
+	local cap = piece.id == "Cap" or piece.id == "Ring"
+	if cap then
+		thin = 0.7
+	end
+	table.insert(n.chunks, { parts = parts, at = at, v = v, spin = V3(rnd() * 2 - 1, rnd() * 2 - 1, (rnd() * 2 - 1) * 0.7).Unit * spin, t = 0, life = life, rest = 0, thin = thin, cap = cap, fall = 62 * n.stuff.fall ^ 0.5 })
 end
 local function tumble(e: any, dt: number)
 	local n = e.n
 	for i = #n.chunks, 1, -1 do
 		local s = n.chunks[i]
 		s.t += dt
-		if s.t > s.life + 0.4 then
+		if s.t > s.life + 0.5 then
 			for _, one in s.parts do
 				one[1]:Destroy()
 			end
@@ -168,27 +209,33 @@ local function tumble(e: any, dt: number)
 			continue
 		end
 		if s.rest < 1 then
-			s.v -= V3(0, 62 * dt, 0)
+			s.v -= V3(0, s.fall * dt, 0)
 			local p = s.at.Position + s.v * dt
 			local turn = s.at.Rotation
-			local floor = if p.X * p.X + p.Z * p.Z < e.R * e.R then 0.12 else -0.6
-			if p.Y < floor + 0.35 and s.v.Y < 0 then
+			local inside = p.X * p.X + p.Z * p.Z < e.R * e.R
+			local floor = if inside then s.thin else s.thin - 0.72
+			if p.Y < floor + 0.2 and s.v.Y < 0 and not s.lay then
 				-- Стукнулся: отскок слабее, вращение гаснет, кусок укладывается плашмя.
 				if s.v.Y < -7 then
 					s.v = V3(s.v.X * 0.55, -s.v.Y * 0.34, s.v.Z * 0.55)
 					s.spin *= 0.5
+					p = V3(p.X, floor + 0.2, p.Z)
+					if not s.said then
+						s.said = true
+						Sound.play("step", 1.3 + rnd() * 0.5, 0.35)
+					end
 				else
 					s.lay = true
 				end
 			end
 			if s.lay then
-				if floor < 0 then
+				if not inside then
 					s.life = min(s.life, s.t + 0.5) -- укатился за помост: тает, под ним не висит
 				end
 				s.rest = min(1, s.rest + dt * 6)
 				s.v = V3(s.v.X, 0, s.v.Z) * exp(-dt * 9)
 				local up = turn.LookVector
-				local flat = CFrame.lookAt(Vector3.zero, if up.Y > 0 then V3(0.08, 1, 0.05) else V3(-0.05, -1, 0.08), turn.UpVector)
+				local flat = if s.cap then turn else CFrame.lookAt(Vector3.zero, if up.Y > 0 then V3(0.08, 1, 0.05) else V3(-0.05, -1, 0.08), turn.UpVector)
 				s.at = CF(p.X, p.Y + (floor - p.Y) * s.rest, p.Z) * turn:Lerp(flat, min(1, s.rest * 0.6))
 				if s.rest >= 1 then
 					s.at = CF(p.X, floor, p.Z) * flat
@@ -196,269 +243,478 @@ local function tumble(e: any, dt: number)
 			else
 				s.at = CF(p) * A(s.spin.X * dt, s.spin.Y * dt, s.spin.Z * dt) * turn
 			end
+		elseif s.t < s.life then
+			continue -- лежит
 		end
-		local sink = if s.t > s.life then (s.t - s.life) * 2.5 else 0
+		local sink = if s.t > s.life then (s.t - s.life) * 4 else 0
+		local at = e.stage * CF(0, -sink, 0) * s.at
 		for _, one in s.parts do
-			one[1].CFrame = e.stage * CF(0, -sink, 0) * s.at * one[2]
+			table.insert(Rig.moveParts, one[1])
+			table.insert(Rig.moveFrames, at * one[2])
 		end
 	end
 end
 
 ---------------------------------------------------------------------------
--- Трещины и дырки
+-- Удар
 ---------------------------------------------------------------------------
-local function segment(e: any, a: Vector3, b: Vector3, wide: number, at: number)
-	local n = e.n
-	a, b = (top(n.oval, a)), (top(n.oval, b))
-	local mid = (a + b) / 2
-	local _, out = onto(n.oval, mid)
-	mid += out * max(0, over(n.oval, mid) - (over(n.oval, a) + over(n.oval, b)) / 2)
-	local long = (b - a).Magnitude + wide * 0.4
-	local place = CFrame.lookAt(mid, b, out)
-	local dark = e:box(V3(wide, 0.1, long), CF(0, -500, 0), n.main:Lerp(BLACK, 0.72))
-	local glow = e:box(V3(wide * 0.45, 0.1, long), CF(0, -500, 0), WHITE, true)
-	dark.CastShadow = false
-	local cap = (mid - n.split):Dot(V3(0.1, 0.98, 0.16)) > 0
-	table.insert(n.cracks, { dark = dark, glow = glow, at = place, long = long, wide = wide, start = e.clock + at, cap = cap, lit = 0 })
-end
--- Из точки удара расходятся ветки: тоньше к концу, с поворотами, от каждой ещё одна.
-local function crack(e: any, a: number, y: number, k: number)
-	local n = e.n
-	local o = n.oval
-	local from, out = skin(o, a, y)
-	local side = out:Cross(V3(0, 1, 0)).Unit
-	local up = side:Cross(out)
-	local turn = rnd() * 6
-	local arms = if n.hits >= 3 then 2 else 3
-	for i = 1, arms do
-		local way = turn + i / arms * 2 * pi + (rnd() - 0.5) * 0.7
-		local dir = side * cos(way) + up * sin(way)
-		local p, wide, at = from, 0.12 + 0.05 * k, 0
-		for j = 1, 3 do
-			local bend = (if (i + j) % 2 == 0 then 1 else -1) * (0.35 + rnd() * 0.5)
-			local _, normal = onto(o, p)
-			dir = (CFrame.fromAxisAngle(normal, bend) * dir)
-			dir = (dir - normal * dir:Dot(normal)).Unit
-			local q = onto(o, p + dir * (0.5 + rnd() * 0.35) * (0.8 + 0.4 * k))
-			if q.Y < 0.7 then
-				break
-			end
-			segment(e, p, q, wide, at)
-			if j == 2 then
-				local fork = CFrame.fromAxisAngle(normal, if bend > 0 then -0.9 else 0.9) * dir
-				segment(e, p, onto(o, p + fork * (0.35 + rnd() * 0.3)), wide * 0.6, at + 0.03)
-			end
-			p, wide, at = q, wide * 0.72, at + 0.035
-		end
-	end
-end
--- Кусок скорлупы вылетает, на его месте светится дыра. Через неё потом высовывается зверь.
-local function hole(e: any, a: number, y: number)
-	local n = e.n
-	local o = n.oval
-	local mid, out = skin(o, a, y)
-	local side = out:Cross(V3(0, 1, 0)).Unit
-	local up = side:Cross(out)
-	local rim, wide, high = {}, 0.9, over(o, mid)
-	for i = 1, 6 do
-		local w = i / 6 * 2 * pi + (rnd() - 0.5) * 0.4
-		rim[i] = mid + (side * cos(w) + up * sin(w)) * wide * ((if i % 2 == 0 then 0.74 else 1.04) + rnd() * 0.24)
-		high = max(high, over(o, onto(o, rim[i])), over(o, onto(o, (rim[i] + mid) / 2)))
-	end
-	high += 0.05
-	local one: any = { parts = {}, edge = {}, at = mid, out = out, a = a, cap = (mid - n.split):Dot(V3(0.1, 0.98, 0.16)) > 0 }
-	for i = 1, 6 do
-		local p, q = onto(o, rim[i], high + 0.03), onto(o, rim[i % 6 + 1], high + 0.03)
-		local c = onto(o, mid, high + 0.03)
-		-- Глубина: у края тёмное нутро, к середине два слоя света, всё ярче.
-		for layer, part in { 1, 0.74, 0.46 } do
-			local push = out * 0.035 * (layer - 1)
-			for _, w in e:tri(c + push, c:Lerp(p, part) + push, c:Lerp(q, part) + push, 0.05, WHITE) do
-				w[1].Material = if layer == 3 then Enum.Material.Neon else Enum.Material.SmoothPlastic
-				table.insert(one.parts, { w[1], w[2], layer })
-			end
-		end
-		-- Толщина скорлупы по краю: светлая кромка, иначе дыра смотрится наклейкой.
-		local away = ((p + q) / 2 - c).Unit * 0.05
-		local edge = e:box(V3(0.13, 0.16 + high, (q - p).Magnitude + 0.08), CF(0, -500, 0), n.main:Lerp(BLACK, 0.35))
-		edge.CastShadow = false
-		table.insert(one.parts, { edge, CFrame.lookAt((p + q) / 2 + away, q + away, out) * CF(0, -high / 2, 0) })
-		if i % 2 == 0 then
-			local parts, at = slab(e, onto(o, mid, high + 0.2), onto(o, rim[i], high + 0.2), onto(o, rim[i % 6 + 1], high + 0.2), 0.24, if i == 4 then n.spot else n.main)
-			chunk(e, parts, CF(0, BASE, 0) * at, out * (13 + rnd() * 6) + side * (rnd() * 10 - 5) + V3(0, 9 + rnd() * 5, 0))
-		end
-	end
-	table.insert(n.holes, one)
-end
-
 local function tone(e: any, u: number): Color3
 	local rank = clamp(math.ceil(u * e.pet.rarity), 1, 5)
 	if rank == 1 then
-		return Color3.fromHex("FFD27A") -- серый цвет обычных не светится, у них тёплая лампа
+		return hex("FFD27A") -- серый цвет обычных не светится, у них тёплая лампа
 	end
-	return if u >= 1 and e.rise then e.tint else Color3.fromHex(PetData.RARITY[rank].color)
+	return if u >= 1 and e.rise then e.tint else hex(PetData.RARITY[rank].color)
+end
+-- Реплика через sec секунд. Следующий удар все оставшиеся доигрывает разом: торопливый палец ничего не ломает.
+local function later(n: any, sec: number, fn: (boolean) -> ())
+	table.insert(n.cues, { at = n.clock + sec, fn = fn })
+end
+local function flush(n: any)
+	local list = n.cues
+	n.cues = {}
+	for _, c in list do
+		c.fn(true)
+	end
+end
+local function burst(e: any, at: Vector3, count: number, o: any)
+	Fx.burst(e.stage * CF(at), count, o)
+end
+-- Крошка здешней скорлупы из точки at в сторону out.
+local function crumbs(e: any, at: Vector3, out: Vector3, count: number, speed: number, size: number)
+	local n = e.n
+	local s: Stuff = n.stuff
+	for i = 1, count do
+		local z = size * (0.6 + rnd() * 0.9)
+		local last = i % #s.crumb + 1
+		e:toss(e:shard(V3(z, z * 1.6, z * 0.8), CF(at) * A(rnd() * 6, rnd() * 6, 0), hex(s.crumb[last]), s.glow == true and last == #s.crumb), ((out + V3(rnd() - 0.5, rnd() * 0.9, rnd() - 0.5) * 1.3).Unit * speed * (0.5 + rnd() * 0.8)))
+	end
+	burst(e, at, count + 4, { color = hex(s.spark[1]), color2 = hex(s.spark[2]), size = 0.7 + size, life = 0.6, speed = speed * 0.9, gravity = 26 * s.fall, tex = Art[s.tex], glow = if s.glow then 1 else 0.3 })
+end
+local function spot(n: any, level: any): (Vector3, Vector3)
+	return n.at * (level.at * n.k * n.grow), n.at:VectorToWorldSpace(level.out)
+end
+-- Кусок отлетает от места удара. push: его вытолкнули изнутри.
+local function lose(e: any, name: string, push: number)
+	local n = e.n
+	local piece = n.index[name]
+	if not piece or piece.gone then
+		return
+	end
+	local out = n.at:VectorToWorldSpace(piece.out)
+	local side = if rnd() < 0.5 then -1 else 1
+	-- К зрителю летит слабее, чем вбок: иначе кусок закрывает полэкрана.
+	local v = V3(out.X * 17 + side * (3 + rnd() * 5), 9 + rnd() * 6 + out.Y * 6, if out.Z < 0 then out.Z * 8 else out.Z * 14) * push
+	chunk(e, piece, v, 6 + rnd() * 5, 2.2 + rnd())
+end
+-- Скорлупа разбита до степени level: куски отлетают, трещины бегут дальше.
+local function crack(e: any, level: number, push: number)
+	local n = e.n
+	if level <= n.level then
+		return
+	end
+	for i = n.level + 1, level do
+		local l = n.way.levels[i]
+		for _, name in l.drop do
+			lose(e, name, push)
+		end
+		if #l.drop > 0 then
+			local at, out = spot(n, l)
+			crumbs(e, at, out, 7, 15 * push, 0.26)
+		end
+		if #l.drop > 0 and i >= level - 1 then
+			local at, out = spot(n, l)
+			burst(e, at + out * 0.4, 7, { color = hex(n.stuff.dust), size = 1.5, life = 0.7, speed = 8, smoke = true, drag = 3, tex = Art.smoke })
+			table.insert(n.holes, l)
+			play(n.stuff.chip, 1, 0.8 + 0.2 * push)
+		end
+	end
+	for _, w in n.web or {} do
+		w.part:Destroy()
+	end
+	n.level, n.web, n.born = level, n.webs[level] or {}, n.clock
+	n.sized = 9
+	for _, w in n.web do
+		if w.slot ~= "Far" then
+			w.part.Parent = n.model
+		end
+	end
 end
 
--- Удар. Каждый следующий сильнее; на нужном ударе откалывается кусок.
+-- Яйцо поворачивается так, чтобы дыра смотрела почти на зрителя: зверь внутри возится и крутит скорлупу.
+local function face(n: any, l: any)
+	local out = A(0, n.turn, 0) * l.out
+	local off = (math.atan2(out.X, -out.Z) - EYE + pi) % (2 * pi) - pi
+	n.yawTo = clamp(off - clamp(off, -0.2, 0.2), -0.7, 0.7)
+end
+
+-- Толчок всему яйцу: into куда заваливается, k сила.
+local function shove(n: any, into: Vector3, k: number)
+	n.leanV += V3(into.X, 0, into.Z).Unit * 4.4 * k * n.stuff.swing
+end
+local function squeeze(n: any, k: number)
+	n.squashV -= 4.4 * k * n.stuff.squash
+end
+local function dustRing(e: any, count: number, size: number, speed: number)
+	burst(e, V3(0, 0.7, 0) + e.n.slide, count, { color = hex(e.n.stuff.dust), size = size, life = 0.65, speed = speed, smoke = true, drag = 2, tex = Art.smoke })
+end
+local function knockIn(e: any, piece: any, k: number)
+	local n = e.n
+	piece.v += 5.5 * k
+	n.heat = max(n.heat, 0.5 + 0.4 * k)
+	n.lidV += 4 * k
+	Sound.play("land", 0.95, 0.35 + 0.35 * k)
+	Fx.shake(0.18 + 0.3 * k)
+end
+
+type Act = (e: any, n: any, at: Vector3, out: Vector3, level: number) -> ()
+local ACT: { [string]: Act } = {}
+
+-- Пробный: стук, яйцо подпрыгнуло, накренилось и прислушалось.
+function ACT.tap(e, n, at, out, level)
+	crack(e, level, 1)
+	crumbs(e, at, out, 4, 10, 0.16)
+	shove(n, -out, 0.75)
+	squeeze(n, 0.7)
+	n.hopV = 12
+	later(n, 0.34, function(late)
+		if not late then
+			n.tilt, n.listen = (if out.X > 0 then 1 else -1) * 0.13, 0.7
+			Sound.play("click", 0.7, 0.4)
+		end
+	end)
+	Fx.shake(0.22)
+end
+-- Отлетел кусок: яйцо швырнуло в другую сторону, пыль, в темноте кто-то открыл глаз.
+function ACT.chip(e, n, at, out, level)
+	crack(e, level, 1)
+	shove(n, -out, 1.35)
+	squeeze(n, 1.1)
+	n.hopV = max(n.hopV, 4)
+	n.flare = 0.7
+	dustRing(e, 6, 2, 9)
+	Fx.shake(0.6)
+	n.eyeAt = 0.3
+	later(n, 0.4, function()
+		face(n, n.way.levels[2])
+		n.eye.want = 1
+	end)
+end
+-- Дыра шире, и из неё бьёт свет: мир темнеет, лучи расходятся, яйцо привстало.
+function ACT.light(e, n, at, out, level)
+	crack(e, level, 1.1)
+	shove(n, -out, 0.8)
+	squeeze(n, 1)
+	e.world.want = 0.26
+	n.flare = 1.6
+	n.hopV = max(n.hopV, 7)
+	n.eye.shut = 0.5
+	burst(e, at, 14, { color = n.color:Lerp(WHITE, 0.6), color2 = n.color, size = 1.5, life = 0.9, speed = 20, tex = Art.star, glow = 1 })
+	dustRing(e, 7, 2.2, 11)
+	Sound.play("zone", 2.1, 0.3)
+	Fx.shake(0.55)
+	for _, piece in n.pieces do
+		if not piece.gone and piece.id ~= "Ring" then
+			piece.v += rnd() * 2.2
+		end
+	end
+	later(n, 0.6, function()
+		n.eye.want = 1
+	end)
+end
+-- Зверь отвечает: стукнул изнутри раз, другой, и лапа вышибла кусок сама.
+local function kickOut(e: any, n: any, level: number, wait: number)
+	local l = n.way.levels[4]
+	local piece = n.index[l.drop[1] or ""]
+	if n.level >= 4 or not piece then
+		crack(e, level, 1.2)
+		return
+	end
+	face(n, l)
+	local function strike()
+		n.arm.hole, n.arm.t, n.arm.spin = l, 0, rnd() * 0.6 - 0.3
+		crack(e, max(4, min(level, 4)), 1.35)
+		local _, out = spot(n, l)
+		shove(n, out, 1.1)
+		n.hopV = max(n.hopV, 6)
+		n.lidV += 7
+		n.flare = 1.2
+		Fx.shake(0.8)
+		Sound.play("land", 0.75, 0.8)
+	end
+	later(n, wait, function(late)
+		if not late then
+			knockIn(e, piece, 0.7)
+		end
+	end)
+	later(n, wait + 0.17, function(late)
+		if not late then
+			knockIn(e, piece, 1)
+		end
+	end)
+	later(n, wait + 0.42, strike)
+end
+function ACT.answer(e, n, at, out, level)
+	crumbs(e, at, out, 5, 11, 0.18)
+	shove(n, -out, 0.6)
+	squeeze(n, 0.7)
+	Fx.shake(0.3)
+	n.eye.want = 0 -- отошёл для замаха
+	kickOut(e, n, level, 0.14)
+	later(n, 1.15, function()
+		face(n, n.way.levels[2])
+		n.eye.want, n.eye.wide = 1, 1.25
+	end)
+end
+-- Дышит: скорлупа раздувается и опадает, из всех дыр валит пар, макушка подскакивает.
+function ACT.breath(e, n, at, out, level)
+	crack(e, level, 1)
+	crumbs(e, at, out, 6, 12, 0.2)
+	shove(n, -out, 0.7)
+	squeeze(n, 1.2)
+	e.world.want = 0.22
+	n.flare = 1
+	n.eye.wide = 0.5
+	later(n, 0.2, function(late)
+		if late then
+			return
+		end
+		n.puff = 0.7
+		n.lidV += 9
+		n.squashV += 4 * n.stuff.squash
+		for _, piece in n.pieces do
+			if not piece.gone and piece.id ~= "Ring" then
+				piece.v += 2 + rnd() * 2.5
+			end
+		end
+		for _, l in n.holes do
+			local p, o = spot(n, l)
+			burst(e, p + o, 5, { color = n.color:Lerp(WHITE, 0.7), size = 1.3, life = 0.8, speed = 11, smoke = true, drag = 2, tex = Art.smoke, glow = 0.6 })
+		end
+		Sound.play("roar", 1.45, 0.45)
+		Fx.shake(0.7)
+	end)
+end
+-- Предпоследний: яйцо ходит ходуном, на краю размаха отрываются куски, гнездо едет и остаётся стоять криво.
+function ACT.rock(e, n, at, out, level)
+	crumbs(e, at, out, 6, 13, 0.22)
+	local side = if out.X > 0 then -1 else 1
+	n.damp = 0.28
+	shove(n, V3(side, 0, 0.15), 2.5)
+	squeeze(n, 1.2)
+	n.slideTo, n.crookTo = V3(side * 0.75, 0, 0.1), side * 0.075
+	e.world.want = 0.24
+	n.flare = 0.9
+	n.eye.wide = 1.35
+	Eye.blink(n.eye, 0.16)
+	dustRing(e, 9, 2.4, 13)
+	Fx.shake(0.75)
+	Sound.play("land", 0.8, 0.8)
+	if n.level < 4 then
+		n.eye.want = 0
+		kickOut(e, n, 4, 0.1)
+	end
+	local wait = if n.level < 4 then 0.72 else 0.27
+	later(n, wait, function()
+		crack(e, level, 1.2)
+		shove(n, V3(-side, 0, 0), 0.9)
+		n.flare = 1.3
+		n.lidV += 8
+		dustRing(e, 5, 2, 12)
+		Fx.shake(0.7)
+	end)
+	later(n, wait + 0.5, function(late)
+		face(n, n.way.levels[2])
+		n.eye.want = 1
+		if not late then
+			n.slideTo, n.damp = n.slideTo * 0.6, 0.8
+			Sound.play("step", 0.8, 0.6)
+			dustRing(e, 4, 1.8, 9)
+		end
+	end)
+end
+-- Последний: трещины разбежались по всему яйцу. Дальше тишина (brace).
+function ACT.last(e, n, at, out, level)
+	crack(e, level, 1.2)
+	crumbs(e, at, out, 9, 17, 0.26)
+	shove(n, -out, 0.9)
+	squeeze(n, 1.8)
+	n.damp, n.slideTo, n.crookTo = 1, Vector3.zero, 0
+	n.flare = 1.4
+	n.eye.shut, n.eye.want = 9, 0
+	Fx.shake(1)
+end
+
 function Egg.knock(e: any)
 	local n = e.n
+	flush(n)
 	e.hits += 1
 	n.hits, e.idle = e.hits, 0
 	local u = e.hits / e.need
-	local place = HITS[(e.hits - 1) % #HITS + 1]
-	local a, y = (e.seen or 0.3) + place[1], place[2]
-	local at, out = skin(n.oval, a, y)
-	local power = 0.55 + 0.75 * u
+	local step = PLAN[e.need][e.hits]
+	local level, what = step[1], step[2]
 	n.color = tone(e, u)
-	n.heat, n.wave, n.from = 1, e.clock, at
-	-- Яйцо заваливается от удара, приседает и пружинит обратно.
-	n.leanV += V3(-out.X, 0, -out.Z).Unit * (3.4 * power)
-	n.squashV -= 4.2 * power
-	n.hopV = max(n.hopV, 5 * power)
-	n.lidV += 5 * power
-	n.wait, n.peek = 0.55, if #n.holes > 0 then -0.2 else 0
-	crack(e, a, y, u)
-	if HOLES[e.need][e.hits] then
-		hole(e, a, y)
-		n.open, n.peekAt = #n.holes, e.clock + 0.24
-		Sound.play("smash", 1.5, 0.5)
+	n.heat = 1
+	n.damp = 1
+	n.tilt, n.listen = 0, 0
+	n.wait = 1.1
+	Eye.blink(n.eye, 0.17)
+	n.eye.wide = 1
+	local l = n.way.levels[if what == "answer" or what == "breath" then max(1, n.level) else level]
+	local at, out = spot(n, l)
+	play(n.stuff.hit, 1.12 - 0.3 * u, 0.7 + 0.4 * u)
+	-- Со шляпы, снежной шапки и веток сыплет от каждого удара.
+	if n.stuff.drip then
+		local top = n.at * V3(0, 5 * n.k, 0)
+		burst(e, top, 5 + e.hits, { color = hex(n.stuff.spark[1]), color2 = hex(n.stuff.dust), size = 0.8, life = 1, speed = 7, gravity = 22 * n.stuff.fall, tex = Art[n.stuff.tex], glow = 0.3 })
 	end
-	-- Крошка от точки удара, а не из середины.
-	local here = CF(0, BASE, 0) * CF(at)
-	for _ = 1, 3 + e.hits do
-		local dir = (out + V3(rnd() - 0.5, rnd() * 0.9, rnd() - 0.5) * 1.3).Unit
-		local s = 0.16 + rnd() * 0.22
-		e:toss(e:shard(V3(s, s * 1.7, s), here * A(rnd() * 6, rnd() * 6, 0), if rnd() < 0.3 then n.spot else n.main), dir * (11 + rnd() * 12) * power)
-	end
-	Fx.burst(e.stage * here, 7 + 2 * e.hits, { color = n.color:Lerp(WHITE, 0.4), color2 = n.color, size = 0.7 + 0.5 * u, life = 0.5, speed = 15 * power, gravity = 20, tex = Art.glow, glow = 1 })
-	Fx.burst(e.stage * CF(0, 0.7, 0), 5 + e.hits, { color = WHITE, size = 2 + u, life = 0.6, speed = 9 * power, smoke = true, tex = Art.smoke })
-	Sound.play("crack", 0.8 + 0.35 * u)
-	Sound.play("land", 1.5 - 0.5 * u, 0.35 + 0.4 * u)
-	Fx.shake(0.25 + 0.75 * u * u)
-	e.kick = 0.5 + 0.5 * u
+	n.ringV = (n.ringV or 0) + 5 * u
+	e.kick = 0.45 + 0.55 * u;
+	(ACT[what] :: Act)(e, n, at, out, level)
 end
 
 ---------------------------------------------------------------------------
--- Последний удар: всё замерло, и скорлупу рвёт изнутри
+-- Тишина перед взрывом
 ---------------------------------------------------------------------------
 function Egg.tension(e: any): number
 	return if e.pet.rarity >= 4 or e.rise then (if e.pet.rarity == 5 then 1.4 else 1.15) else 0.42
 end
 function Egg.brace(e: any)
+	local n = e.n
+	flush(n)
 	e.phase, e.t = "brace", 0
 	e.span = Egg.tension(e)
-	e.world.want = if e.span > 1 then 0.2 else 0.34
-	local n = e.n
-	n.beats = if e.span > 1 then { 0.1, 0.42, 0.68, if e.span > 1.3 then 0.9 else nil } else {}
-	n.peek = -1
+	e.world.want = if e.span > 1 then 0.16 else 0.3
+	n.beats = if e.span > 1 then { 0.08, 0.34, 0.56, if e.span > 1.3 then 0.8 else nil } else {}
 end
 local function bracing(e: any, dt: number)
 	local n = e.n
 	e.t += dt
 	local left = e.span - e.t
-	-- Удары изнутри один за другим, всё сильнее. Потом тишина, скорлупа сжимается, и взрыв.
+	-- У редких зверь бьётся внутри: куски вздуваются то тут, то там, всё сильнее. Потом всё гаснет и сжимается, и взрыв.
 	if n.beats[1] and e.t >= n.beats[1] then
 		local at = table.remove(n.beats, 1) / e.span
 		local side = if #n.beats % 2 == 0 then 1 else -1
-		n.heat, n.wave, n.from = 1, e.clock, n.oval.mid
-		n.squashV += 4 + 3 * at
+		for _, piece in n.pieces do
+			if not piece.gone and piece.id ~= "Ring" and piece.out.X * side > -0.2 then
+				piece.v += (2 + 5 * rnd()) * (0.7 + at)
+			end
+		end
+		n.heat, n.flare = 1, 0.7 + at
 		n.lidV += 9 + 7 * at
-		n.leanV += V3(side * (2.2 + 2 * at), 0, 0)
+		n.squashV += 2
+		shove(n, V3(side, 0, 0), 0.6 + 0.5 * at)
 		Sound.play("land", 0.8, 0.7)
 		Sound.play("crack", 0.7 + 0.3 * at, 0.8)
 		Fx.shake(0.4 + 0.6 * at)
 	end
-	n.tight = soft((0.3 - left) / 0.22)
-	n.swell = soft((0.05 - left) / 0.05)
+	n.tight = soft((0.32 - left) / 0.2)
+	n.swell = soft((0.06 - left) / 0.06)
 end
 
--- Раскрытие. bowl: нижняя половина остаётся чашей, пока появление не разобьёт её само (e:shatter).
-local function pieces(e: any, y0: number, y1: number, rows: number, v: number, life: number)
+---------------------------------------------------------------------------
+-- Раскрытие
+---------------------------------------------------------------------------
+-- Куски, для которых pick, разлетаются от середины яйца.
+local function scatter(e: any, v: number, life: number, pick: (any) -> boolean)
 	local n = e.n
-	local o, sides = n.oval, 7
-	local function at(i: number, j: number): Vector3
-		return (skin(o, (j + (i % 2) * 0.5) / sides * 2 * pi, y0 + (y1 - y0) * i / rows))
-	end
-	for i = 0, rows - 1 do
-		for j = 1, sides do
-			local a, b = at(i, j), at(i, j + 1)
-			local c, d = at(i + 1, j), at(i + 1, j + 1)
-			local odd = i % 2 == 1
-			for k, t in { { a, b, if odd then d else c }, { c, d, if odd then a else b } } do
-				local parts, place = slab(e, t[1], t[2], t[3], 0.26, if (i * 5 + j * 3 + k) % 4 == 0 then n.spot else n.main)
-				local out = -place.LookVector
-				out = V3(place.Position.X, 0, place.Position.Z).Unit * 0.8 + V3(0, 0.25 + rnd() * 0.5, 0) + out * 0.3
-				local go = out * v * (0.6 + rnd() * 0.75)
-				chunk(e, parts, CF(0, BASE, 0) * CF(go * 0.05) * place, go, if rnd() < 0.3 then 1e9 else life + rnd() * 0.6) -- уже тронулись: целого многогранника не видно ни кадра
-			end
+	local count = 0
+	for _, piece in n.pieces do
+		if piece.gone or not pick(piece) then
+			continue
 		end
+		count += 1
+		if piece.id == "Cap" then
+			local side = if rnd() < 0.5 then -1 else 1
+			chunk(e, piece, V3(side * (15 + rnd() * 5), 34, 10), 7, life + 1.2)
+		elseif piece.id == "Ring" then
+			chunk(e, piece, V3((rnd() - 0.5) * 12, 40, 16), 5, life + 0.6)
+		else
+			local out = n.at:VectorToWorldSpace(piece.out)
+			local flat = V3(out.X, 0, out.Z)
+			local go = (if flat.Magnitude > 0.01 then flat.Unit else V3(1, 0, 0)) * (0.55 + 0.45 * flat.Magnitude) + V3(0, 0.32 + 0.35 * rnd() + 0.35 * max(0, out.Y), 0)
+			-- Прямо в объектив не летит: такие куски уходят в стороны.
+			if go.Z < -0.3 then
+				go = V3(go.X + (if go.X < 0 then -0.5 else 0.5), go.Y + 0.1, go.Z * 0.45)
+			end
+			chunk(e, piece, go * v * (0.7 + rnd() * 0.6), 8 + rnd() * 8, if rnd() < 0.2 then 1e9 else life + rnd() * 0.7)
+		end
+	end
+	return count
+end
+-- Нутро, трещины, лучи и глаз кончились.
+local function empty(e: any)
+	local n = e.n
+	for _, w in n.web or {} do
+		w.part:Destroy()
+	end
+	n.web = {}
+	for _, list in n.webs do
+		for _, w in list do
+			w.part:Destroy()
+		end
+	end
+	n.webs = {}
+	if n.core then
+		n.core.part:Destroy()
+		n.core = nil
+	end
+	if n.orb then
+		n.orb:Destroy()
+		n.orb = nil
+	end
+	for _, r in n.rays do
+		r.top:Destroy()
+		r.foot:Destroy()
+	end
+	n.rays = {}
+	if n.eye then
+		n.eye.model:Destroy()
+		n.arm.model:Destroy()
+		n.eye, n.arm = nil, nil
 	end
 end
-local function sweep(e: any, cap: boolean?)
+local function boom(e: any, big: boolean)
 	local n = e.n
-	for i = #n.cracks, 1, -1 do
-		local s = n.cracks[i]
-		if not cap or s.cap then
-			s.dark:Destroy()
-			s.glow:Destroy()
-			table.remove(n.cracks, i)
-		end
-	end
-	for i = #n.holes, 1, -1 do
-		if not cap or n.holes[i].cap then
-			for _, p in n.holes[i].parts do
-				p[1]:Destroy()
-			end
-			table.remove(n.holes, i)
-		end
+	local s: Stuff = n.stuff
+	local mid = V3(0, BASE, 0) + n.mid
+	burst(e, mid, if big then 26 else 14, { color = e.tint:Lerp(WHITE, 0.6), color2 = e.tint, size = 1.6, life = 0.7, speed = 36, gravity = 22, tex = Art.glow, glow = 1 })
+	burst(e, mid, if big then 24 else 14, { color = hex(s.spark[1]), color2 = hex(s.spark[2]), size = 1.5, life = 1.1, speed = 30, gravity = 26 * s.fall, tex = Art[s.tex], glow = if s.glow then 1 else 0.4 })
+	burst(e, V3(0, 1, 0), 12, { color = hex(s.dust), size = 4, life = 0.9, speed = 20, smoke = true, drag = 1.5, tex = Art.smoke })
+	for i = 1, if big then 16 else 8 do
+		local a = i * 2.4
+		local z = 0.2 + rnd() * 0.32
+		local out = V3(sin(a), 0.5 + rnd() * 0.9, cos(a) * 0.8)
+		local last = i % #s.crumb + 1
+		e:toss(e:shard(V3(z, z * 1.6, z * 0.8), CF(mid + out * 1.4) * A(rnd() * 6, rnd() * 6, 0), hex(s.crumb[last]), s.glow == true and last == #s.crumb), out * (14 + rnd() * 14))
 	end
 end
+-- bowl: нижние куски остаются чашей, пока появление не разобьёт её само (e:shatter).
 function Egg.open(e: any, bowl: boolean?)
 	local n = e.n
-	local mid = V3(0, BASE + n.oval.mid.Y, 0)
-	-- Макушка улетает целиком и потом лежит на помосте.
-	local cap = {}
-	local rest = {}
-	local lid = Instance.new("Model")
-	lid.Name, lid.Parent = e.r.egg, e.props
-	local at = CF(0, BASE, 0) * CF(n.split)
-	for _, b in n.base do
-		if b.cap then
-			b.part.Size = b.size
-			b.part.Parent = lid
-			if string.find(b.part.Name, "GlowGold") then
-				b.part.Material, b.part.Color = Enum.Material.SmoothPlastic, n.main:Lerp(BLACK, 0.3) -- изнанка скорлупы больше не светится
-			end
-			table.insert(cap, { b.part, CF(n.split):Inverse() * b.at })
-		else
-			table.insert(rest, b)
-			if bowl and string.find(b.part.Name, "GlowGold") then
-				b.part.Color = e.tint:Lerp(WHITE, 0.55)
-			end
-		end
-	end
-	local side = if rnd() < 0.5 then -1 else 1
-	n.cap = { parts = cap, at = at, v = V3(side * (15 + rnd() * 5), 34, 9), t = 0, spin = V3(3, 1, -side * 6) }
-	n.base = rest
-	n.lid = 0
-	sweep(e, bowl)
+	flush(n)
+	empty(e)
 	if bowl then
+		scatter(e, 24, 1.7, function(p)
+			return not p.low
+		end)
 		n.bowl = true
 		n.squashV -= 5
+		for _, p in n.pieces do
+			p.x, p.v = 0, 0
+		end
 	else
-		pieces(e, 0.03, 0.72, 3, 27, 1.7)
-		e.shell:destroy()
-		e.shell, n.base = nil, {}
+		scatter(e, 27, 1.7, function()
+			return true
+		end)
 		if e.nest then
 			e.nest:Destroy()
 			e.nest = nil
 		end
 	end
-	local tint = e.tint
-	Fx.burst(e.stage * CF(mid), if bowl then 12 else 26, { color = tint:Lerp(WHITE, 0.6), color2 = tint, size = 1.5, life = 0.7, speed = 34, gravity = 22, tex = Art.glow, glow = 1 })
-	Fx.burst(e.stage * CF(0, 1, 0), 14, { color = WHITE, color2 = n.main, size = 4.4, life = 0.9, speed = 20, smoke = true, tex = Art.smoke })
+	boom(e, not bowl)
 	Sound.play("hatch")
-	Sound.play("smash", 0.9, 0.8)
+	play(n.stuff.chip, 0.8, 1.3)
+	Sound.play("smash", 0.9, 0.7)
 	Fx.shake(if bowl then 1.1 else 1.8)
 	n.after = 1
 end
@@ -469,65 +725,50 @@ function Egg.shatter(e: any)
 		return
 	end
 	n.bowl = false
-	sweep(e)
-	pieces(e, 0.03, 0.5, 2, 20, 1.6)
-	if e.shell then
-		e.shell:destroy()
-		e.shell, n.base = nil, {}
-	end
+	scatter(e, 20, 1.6, function()
+		return true
+	end)
+	boom(e, false)
 	if e.nest then
 		e.nest:Destroy()
 		e.nest = nil
 	end
 	n.after = max(n.after or 0, 0.6)
-	Sound.play("smash", 1.2, 0.8)
+	play(n.stuff.chip, 1, 1.1)
 end
 
 ---------------------------------------------------------------------------
 -- Кадр
 ---------------------------------------------------------------------------
--- Зверь внутри: ждёт в темноте, а к дырке подходит, высовывает нос, смотрит и прячется.
-local function inside(e: any, dt: number)
-	local n = e.n
-	local rig, body = e.rig, n.body
-	body.t += dt
-	local spot = n.holes[n.open or 1]
-	if e.phase == "egg" and spot then
-		if n.peekAt and e.clock > n.peekAt then
-			n.peekAt = e.clock + 2.3 + rnd() * 1.2
-			n.peek = 1.15
-			local t = body.t
-			table.clear(body.moves)
-			Acting.add(body, if rnd() < 0.5 then "tilt" else "look", t + 0.3, 0.75, 0.8, if rnd() < 0.5 then 1 else -1)
+-- Место пробоины в мире, -Z наружу.
+local function hole(e: any, n: any, l: any, lift: number?): CFrame
+	local at, out = spot(n, l)
+	return e.stage * CFrame.lookAt(at + out * (lift or 0), at + out * 2)
+end
+
+local function life(e: any, n: any, dt: number)
+	-- Между ударами яйцо живое: прислушалось, вздрогнуло, подпрыгнуло от толчка изнутри. Чем больше разбито, тем чаще.
+	n.wait -= dt
+	if n.wait < 0 and #n.cues == 0 then
+		local what = rnd(1, 3)
+		local k = 0.5 + 0.5 * e.hits / e.need
+		if what == 1 then
+			shove(n, V3(if rnd() < 0.5 then -1 else 1, 0, (rnd() - 0.5) * 0.6), 0.5 * k)
+		elseif what == 2 then
+			n.hopV = 7 * k
+			n.squashV += 2.2 * k * n.stuff.squash
+			-- Толкнул изнутри наугад: один кусок приподнялся, из щелей мигнул свет.
+			local p = n.pieces[rnd(1, #n.pieces)]
+			if not p.gone and p.id ~= "Ring" and n.level > 0 then
+				p.v += 3.5 * k
+			end
+			n.lidV += 5 * k
+			n.heat = max(n.heat, 0.5)
+			Sound.play("land", 1.9, 0.25)
+		else
+			n.tilt, n.listen = (if rnd() < 0.5 then -1 else 1) * 0.12, 0.55
 		end
-	end
-	n.peek -= dt
-	local want = if n.peek > 0 then 1 else 0
-	n.outV = (n.outV or 0) + ((want - n.out) * (if n.peek < -0.05 then 260 else 130) - (n.outV or 0) * 16) * dt
-	n.out = clamp(n.out + n.outV * dt, -0.1, 1.2)
-	if not spot or e.phase ~= "egg" or n.out < 0.03 then
-		rig:place(CF(0, -500, 0)) -- снаружи всё равно не видно
-		return
-	end
-	local head = n.head
-	-- Из дырки выходит только морда: шея остаётся за скорлупой.
-	local deep = -n.nose - 0.5 + (0.5 + 0.6 * (n.nose + n.nape)) * n.out
-	local look = CFrame.lookAt(Vector3.zero, V3(spot.out.X, 0, spot.out.Z))
-	local goal = spot.at + spot.out * (deep + over(n.oval, spot.at)) - V3(0, 0.1, 0)
-	local at = n.at * CF(goal) * look * A(-0.36, 0, 0) * CF(-head) -- грудь и лапы уходят назад, под скорлупу
-	rig.anim.act = body
-	Animator.step(rig, dt, e.stage * at, "idle", 0)
-	-- Пышный хвост в скорлупе не помещается: пока зверь в яйце, хвост отодвинут за него, спереди его не видно.
-	local away = false
-	for _, node in rig.nodes do
-		local up = node.parent and rig.nodes[node.parent]
-		if string.find(node.name, "^Tail") and not (up and string.find(up.name, "^Tail")) then
-			node.rot = CF(0, -3.6, 4.6) * node.rot
-			away = true
-		end
-	end
-	if away then
-		rig:place(rig.root)
+		n.wait = 0.8 + rnd() * 0.8
 	end
 end
 
@@ -536,138 +777,194 @@ function Egg.step(e: any, dt: number)
 	if not n then
 		return
 	end
+	n.clock = (n.clock or 0) + dt
+	for i = #n.cues, 1, -1 do
+		local c = n.cues[i]
+		if n.clock >= c.at then
+			table.remove(n.cues, i)
+			c.fn(false)
+		end
+	end
 	if e.phase == "brace" then
 		bracing(e, dt)
+	elseif e.phase == "egg" then
+		life(e, n, dt)
 	end
-	n.heat *= exp(-dt * 3.2)
-	-- Между ударами яйцо живое: прислушалось, вздрогнуло, подпрыгнуло от толчка изнутри.
-	if e.phase == "egg" then
-		n.wait -= dt
-		if n.wait < 0 then
-			local what = (math.floor(e.clock * 3) + e.hits) % 3
-			local k = 0.5 + 0.5 * e.hits / e.need
-			if what == 0 then
-				n.leanV += V3(if rnd() < 0.5 then -1 else 1, 0, (rnd() - 0.5) * 0.6) * 1.7 * k
-			elseif what == 1 then
-				n.hopV, n.squashV = 6 * k, n.squashV + 2.2 * k
-				n.lidV += 5 * k
-				n.heat = max(n.heat, 0.5)
-				Sound.play("land", 1.9, 0.25)
-			else
-				n.tilt = (if rnd() < 0.5 then -1 else 1) * 0.12
-				n.leanV += V3(0, 0, -0.8)
-			end
-			n.wait = 0.75 + rnd() * 0.7
-			n.listen = 0.55
-		end
-		n.listen = (n.listen or 0) - dt
-		if n.listen < 0 then
-			n.tilt = 0
-		end
+	n.heat *= exp(-dt * 3)
+	n.flare *= exp(-dt * 2.4)
+	n.listen = (n.listen or 0) - dt
+	if n.listen < 0 then
+		n.tilt = 0
 	end
-	-- Пружины: наклон, сжатие, подскок, крышка.
+	-- Пружины: наклон, сжатие, подскок, макушка, сдвиг гнезда.
 	local ease = 1 - exp(-dt * 9)
-	n.lying = (n.lying or 0) + ((n.tilt or 0) - (n.lying or 0)) * ease
+	n.lying += (n.tilt - n.lying) * ease
+	n.yawV += ((n.yawTo - n.yaw) * 90 - n.yawV * 14) * dt
+	n.yaw += n.yawV * dt
+	n.crook += (n.crookTo - n.crook) * (1 - exp(-dt * 6))
+	n.slide = n.slide:Lerp(n.slideTo, 1 - exp(-dt * 7))
+	local stuff: Stuff = n.stuff
 	for _ = 1, 2 do
 		local h = dt / 2
-		n.leanV += (-n.lean * 190 - n.leanV * 6.5) * h
+		n.leanV += (-n.lean * 170 / stuff.swing - n.leanV * 6.5 * n.damp) * h
 		n.lean += n.leanV * h
-		n.squashV += (-n.squash * 420 - n.squashV * 11) * h
+		n.squashV += (-n.squash * 420 / max(0.6, stuff.squash) - n.squashV * 11) * h
 		n.squash = clamp(n.squash + n.squashV * h, -0.2, 0.18)
-		n.hopV -= 60 * h
+		n.hopV -= 60 * stuff.fall * h
 		n.hop += n.hopV * h
 		if n.hop < 0 then
 			if n.hopV < -3 then
-				n.squashV -= 0.35 * -n.hopV
+				n.squashV -= 0.35 * -n.hopV * stuff.squash
+				if n.hopV < -5 and e.phase == "egg" then
+					Sound.play("land", 1.7, 0.2)
+				end
 			end
 			n.hop, n.hopV = 0, 0
 		end
 		n.lidV += (-n.lid * 260 - n.lidV * 12) * h
 		n.lid = clamp(n.lid + n.lidV * h, 0, 0.9)
+		if n.puff then
+			n.puff -= h
+		end
+	end
+	if n.lean.Magnitude > 0.42 then
+		n.lean = n.lean.Unit * 0.42
 	end
 	local u = if e.need then clamp(e.hits / e.need, 0, 1) else 1
 	local tight, swell = n.tight or 0, n.swell or 0
-	local shake = if e.phase == "brace" then (0.02 + 0.05 * e.t / e.span) * (1 - tight) else 0
-	-- Качается на круглом дне: наклон вокруг точки у пола и лёгкий сдвиг туда же.
-	local lean = n.lean + V3(n.lying, 0, 0)
-	local at = CF(lean.X * 1.3 + sin(e.clock * 61) * shake, BASE + n.hop * 0.5, lean.Z * 1.3 + sin(e.clock * 53) * shake) * CFrame.fromEulerAnglesYXZ(lean.Z, n.turn, -lean.X)
+	local shake = if e.phase == "brace" then (0.015 + 0.05 * e.t / e.span) * (1 - tight) else 0
+	-- Качается на круглом дне: наклон вокруг точки у пола и лёгкий сдвиг туда же. Удар вбок, поэтому поворот яйца стоит после наклона.
+	local lean = n.lean + V3(n.lying + n.crook, 0, 0)
+	local at = CF(n.slide) * CF(lean.X * 1.3 + sin(e.clock * 61) * shake, BASE + n.hop * 0.5, lean.Z * 1.3 + sin(e.clock * 53) * shake) * A(lean.Z, 0, -lean.X) * A(0, n.turn + n.yaw, 0)
 	n.at = at
-	local s = n.squash - 0.07 * tight + 0.1 * swell
-	local kx, ky = 1 - s * 0.55 + swell * 0.08, 1 + s
+	if e.nest and (n.slide - (n.nestAt or Vector3.zero)).Magnitude > 0.004 then
+		n.nestAt = n.slide
+		e.nest:PivotTo(e.stage * CF(n.slide) * A(0, n.slide.X * 0.25, -n.slide.X * 0.05))
+	end
+	local s = n.squash - 0.08 * tight + 0.06 * swell
+	local kx, ky = 1 - s * 0.55 + swell * 0.05, 1 + s
 	local grow = V3(kx, ky, kx)
-	-- Крышка приоткрыта тем больше, чем больше ударов: из щели бьёт свет.
-	local gap = n.lid + (if u > 0.55 then 0.05 + 0.1 * u else 0) * (1 - tight)
-	local lift = CF(n.split) * CF(0, gap * 0.5, 0) * A(gap * 0.16, 0, gap * 0.12) * CF(-n.split)
-	local sized = abs(s - (n.sized or 9)) > 0.002
+	n.grow = grow
+	local world = e.stage * at
+	local parts, frames = Rig.moveParts, Rig.moveFrames
+	local sized = abs(s + swell - n.sized) > 0.005
 	if sized then
-		n.sized = s
+		n.sized = s + swell
 	end
-	for _, b in n.base do
-		local place = if b.cap then lift * b.at else b.at
-		if sized then
-			b.part.Size = b.size * grow
+	-- Куски: каждый пружинит наружу сам по себе; перед взрывом все разом расходятся, и из щелей бьёт свет.
+	local part = 0.05 * u * (1 - tight) + 0.16 * swell
+	n.spin = (n.spin or 0) + ((n.ringV or 0) + 0.3) * dt
+	n.ringV = (n.ringV or 0) * exp(-dt * 1.6)
+	for _, p in n.pieces do
+		if p.gone then
+			continue
 		end
-		table.insert(Rig.moveParts, b.part)
-		table.insert(Rig.moveFrames, e.stage * at * CF(place.Position * grow) * place.Rotation)
-	end
-	-- Свет: волна от точки удара бежит по трещинам, потом они тлеют цветом редкости.
-	local color: Color3 = n.color or WHITE
-	local breath = 0.5 + 0.5 * sin(e.clock * (4 + 5 * u))
-	local age = if n.wave then e.clock - n.wave else 9
-	for _, c in n.cracks do
-		local show = clamp((e.clock - c.start) / 0.07, 0, 1)
-		local place = if c.cap then lift * c.at else c.at
-		local far = if n.from then (c.at.Position - n.from).Magnitude else 0
-		local ring = max(0, 1 - abs(age * 16 - far) / 1.6)
-		c.glow.Color = color:Lerp(WHITE, clamp(0.05 + ring + 0.15 * breath * u + swell, 0, 1))
-		if show < 1 or not c.done then
-			c.done = show >= 1
-			local fat = 0.4 + 0.6 * show
-			c.dark.Size = V3(c.wide * fat, 0.1, c.long * show + 0.01)
-			c.glow.Size = V3(c.wide * 0.38 * fat, 0.1, c.long * show + 0.01)
-		end
-		local slide = CF(0, 0, c.long * (1 - show) / 2)
-		local base = e.stage * at * CF(place.Position * grow) * place.Rotation * slide
-		c.dark.CFrame, c.glow.CFrame = base * CF(0, -0.02, 0), base * CF(0, 0.004, 0)
-	end
-	for _, w in n.holes do
-		local bright = 0.35 * breath + 0.4 * n.heat + swell
-		local flat = { n.main:Lerp(BLACK, 0.78):Lerp(color, 0.18 + 0.2 * bright), color:Lerp(BLACK, clamp(0.42 - 0.35 * bright, 0, 1)), color:Lerp(WHITE, clamp(0.3 + 0.5 * bright, 0, 1)) }
-		for _, p in w.parts do
-			local place = if w.cap then lift * p[2] else p[2]
-			p[1].CFrame = e.stage * at * CF(place.Position * grow + w.out * (0.3 * max(0, s))) * place.Rotation
-			if p[3] then
-				p[1].Color = flat[p[3]]
+		local base: CFrame
+		if p.id == "Ring" then
+			-- Кольцо космического яйца плывёт вокруг, от удара разгоняется и качается.
+			local tip = n.lean * 0.7
+			base = CF(p.mid * grow) * A(tip.Z, 0, -tip.X) * CFrame.fromAxisAngle(V3(0.332, 0.912, -0.242), n.spin)
+		else
+			if p.x ~= 0 or p.v ~= 0 then
+				p.v += (-p.x * 420 - p.v * 13) * dt
+				p.x = clamp(p.x + p.v * dt, -0.03, 0.42)
+				if abs(p.x) < 0.002 and abs(p.v) < 0.05 then
+					p.x, p.v = 0, 0
+				end
+			end
+			local push = p.x + (if e.phase == "brace" then part else 0)
+			base = CF(p.mid * grow + p.out * push)
+			if p.id == "Cap" and n.lid > 0.004 then
+				base = CF(p.mid * grow + V3(0, n.lid * 0.5, 0)) * A(n.lid * 0.14, 0, n.lid * 0.1)
+			elseif push > 0.004 then
+				base *= CFrame.fromAxisAngle(p.side, push * 0.35)
 			end
 		end
+		p.now = at * base
+		local place = world * base
+		for _, q in p.parts do
+			if sized then
+				q.part.Size = q.size * grow
+			end
+			table.insert(parts, q.part)
+			table.insert(frames, place * CF((q.at - p.mid) * grow))
+		end
+	end
+	if n.core then
+		if sized then
+			n.core.part.Size = n.core.size * grow
+		end
+		table.insert(parts, n.core.part)
+		table.insert(frames, world * CF(n.core.at * grow))
+	end
+	-- Свет. Нутро тлеет, от удара вспыхивает; у пробоины трещины почти белые, дальше цвета редкости.
+	local color: Color3 = n.color
+	local breath = 0.5 + 0.5 * sin(e.clock * (3 + 4 * u))
+	local hot = (0.25 + 0.25 * u + 0.2 * breath) * (1 - 0.9 * tight) + 0.55 * n.heat + 0.3 * n.flare + 2 * swell
+	if n.web then
+		local age = n.clock - (n.born or 0)
+		if age > 0.07 and not n.webFull then
+			n.webFull = true
+			for _, w in n.web do
+				w.part.Parent = n.model
+			end
+		elseif age <= 0.07 then
+			n.webFull = false
+		end
+		local out = 1 + (if e.phase == "brace" then part / 2.3 else 0)
+		for _, w in n.web do
+			if sized or out ~= (n.webOut or 1) then
+				w.part.Size = w.size * grow * out
+			end
+			if w.slot == "Hot" then
+				w.part.Color = color:Lerp(WHITE, clamp(0.3 + 0.5 * hot, 0, 1)):Lerp(BLACK, clamp(0.25 - hot, 0, 1))
+			elseif w.slot == "Far" then
+				w.part.Color = color:Lerp(BLACK, clamp(0.55 - 0.7 * hot, 0, 1)):Lerp(WHITE, clamp(hot - 1, 0, 0.8))
+			end
+			table.insert(parts, w.part)
+			table.insert(frames, world * CF((n.mid + (w.at - n.mid) * out) * grow))
+		end
+		n.webOut = out
+	end
+	if n.core then
+		n.core.part.Color = n.inner:Lerp(BLACK, 0.35):Lerp(color, clamp(0.02 + 0.17 * hot, 0, 0.8)):Lerp(WHITE, clamp(hot - 1.4, 0, 0.7))
+		local open = #n.holes
+		local size = (2.2 + 0.7 * open) * (0.85 + 0.15 * breath) * (1 - 0.7 * tight) + 1.6 * n.flare + 3 * swell
+		e:puff(n.orb, if open > 0 or e.phase == "brace" then size else 0.05)
+		e:put(n.orb, CF(at * (n.mid * grow)))
+		n.halo.ImageColor3 = color:Lerp(WHITE, clamp(0.25 + 0.3 * hot, 0, 0.9))
+		-- Лучи из двух главных дыр: видны на вспышках, между ударами едва.
+		local first = 0
+		for i, r in n.rays do
+			local l = n.holes[if i == 1 then min(2, open) else open]
+			local k = if l and not (i == 2 and open < 3) then clamp(0.55 * n.flare + 0.08 * u + 1.2 * swell, 0, 0.75) * (1 - tight) else 0
+			if k > 0.02 then
+				local p, o = spot(n, l)
+				r.top.CFrame, r.foot.CFrame = e.stage * CF(p - o * 0.9), e.stage * CF(p + (o + V3(0, 0.25, 0)) * (5 + 2 * n.flare))
+				r.beam.Width0, r.beam.Width1 = l.r * 1.5, l.r * 5.5
+				r.beam.Color = ColorSequence.new(color:Lerp(WHITE, 0.35))
+				r.beam.Transparency = NumberSequence.new(1 - k, 1)
+				first = 1
+			elseif r.k ~= 0 then
+				r.beam.Transparency = NumberSequence.new(1)
+			end
+			r.k = k
+		end
+		n.lit = first
 	end
 	n.after = (n.after or 0) * exp(-dt * 4)
 	e.light.Color = color
-	e.light.Brightness = if e.shell then (0.12 + 0.5 * u) * (0.7 + 0.3 * breath) * (1 - 0.6 * tight) + n.heat * 0.7 + 1.6 * swell + 2 * n.after else 2.5 * n.after
-	if e.phase == "egg" or e.phase == "brace" then
-		inside(e, dt)
+	e.light.Brightness = if n.core then (0.2 + 0.5 * u) * (0.7 + 0.3 * breath) * (1 - 0.8 * tight) + 0.8 * n.heat + 0.8 * n.flare + 2 * swell else 2.5 * n.after
+	if n.eye and (e.phase == "egg" or e.phase == "brace") then
+		local l = n.holes[1]
+		if l then
+			Eye.step(n.eye, dt, hole(e, n, l), color)
+		end
+		if n.arm.hole then
+			Eye.reach(n.arm, dt, hole(e, n, n.arm.hole))
+		end
 	end
 	tumble(e, dt)
-	-- Макушка.
-	local cap = n.cap
-	if cap and cap.t < 9 then
-		cap.t += dt
-		cap.v -= V3(0, 62 * dt, 0)
-		local p = cap.at.Position + cap.v * dt
-		if p.Y < 0.7 and cap.v.Y < 0 then
-			cap.v = V3(cap.v.X * 0.5, if cap.v.Y < -8 then -cap.v.Y * 0.35 else 0, cap.v.Z * 0.5)
-			cap.spin *= 0.45
-			p = V3(p.X, 0.7, p.Z)
-			if cap.v.Y == 0 and cap.v.Magnitude < 1 then
-				cap.t = 10
-			end
-			Sound.play("land", 1.6, 0.3)
-		end
-		cap.at = CF(p) * A(cap.spin.X * dt, cap.spin.Y * dt, cap.spin.Z * dt) * cap.at.Rotation
-		for _, one in cap.parts do
-			one[1].CFrame = e.stage * cap.at * one[2]
-		end
-	end
 end
 
 return Egg
