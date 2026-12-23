@@ -792,7 +792,7 @@ local function train(dt: number, plot: Plot, root: BasePart)
 		gym.clock += dt
 		if gym.clock > 1 then
 			gym.clock -= 1
-			rise(spot * CFrame.new(0, Plots.BELT + 6, 0), "+" .. L.num((Env.player:GetAttribute("Rate") :: number?) or 0), c("FFC94A"), 1.6)
+			rise(spot * CFrame.new(5, Plots.BELT + 1, 0), "+" .. L.num((Env.player:GetAttribute("Rate") :: number?) or 0), c("FFC94A"), 1.1) -- сбоку: над головой цифра ложилась на строку погоды
 		end
 	end
 end

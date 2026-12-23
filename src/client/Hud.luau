@@ -10,6 +10,7 @@ local Zones = require(Shared:WaitForChild("Zones"))
 local Products = require(Shared:WaitForChild("Products"))
 local Sim = require(Shared:WaitForChild("Sim"))
 local PetData = require(Shared:WaitForChild("PetData"))
+local Eggs = require(Shared:WaitForChild("Eggs"))
 local Track = require(Shared:WaitForChild("Track"))
 local Weather = require(Shared:WaitForChild("Weather"))
 local Journey = require(Shared:WaitForChild("Journey"))
@@ -22,10 +23,12 @@ local Sound = require(script.Parent.Sound)
 local World = require(script.Parent.World)
 local Controls = require(script.Parent.Controls)
 local PetIcon = require(script.Parent.PetIcon)
+local Advice = require(script.Parent.Advice)
 
 local Hud = {
 	open = nil :: ((string, boolean?) -> ())?, -- открыть окно по имени, ставит Windows
 	run_ = nil :: (() -> ())?, -- начать заезд, ставит Main
+	person = nil :: ((Player) -> ())?, -- админ нажал на игрока в списке, ставит Main
 	train_ = nil :: ((string) -> ())?, -- тренировать зверя, ставит Main
 	training = false, -- идёт тренировка: заезд, окна и круги лагеря ждут
 	giveUp = nil :: (() -> ())?, -- закончить заезд в сцене поимки, ставит Main
@@ -107,6 +110,104 @@ local function note(parent: Instance, pos: UDim2, size: UDim2, anchor: Vector2, 
 	return Ui.button(parent, "", pos, size, color, onClick, { pic = "card", anchor = anchor })
 end
 
+-- Игроки сервера справа: место, лицо, имя, яйцо мира, до которого дошёл, скорость. Своя строка жёлтая.
+-- Админ открывает игрока нажатием на строку.
+local WHO_ROW, WHO_MAX = 40, 5
+local folded, whoKey = false, ""
+local function showWho(force: boolean?)
+	local rows: { { player: Player, speed: number, zone: number } } = {}
+	for _, player in Env.players() do
+		table.insert(rows, { player = player, speed = (player:GetAttribute("Speed") :: number?) or 0, zone = Zones.indexAt((player:GetAttribute("Best") :: number?) or 0) })
+	end
+	table.sort(rows, function(a: any, b: any)
+		return if a.speed ~= b.speed then a.speed > b.speed else a.player.UserId < b.player.UserId
+	end)
+	local key = ""
+	for _, row in rows do
+		key ..= `{row.player.UserId}:{L.num(row.speed)}:{row.zone}:{row.player:GetAttribute("Admin")} `
+	end
+	if key == whoKey and not force then
+		return
+	end
+	whoKey = key
+	local list = refs.whoList
+	refs.who.right.Text = tostring(#rows)
+	list.Visible = not folded
+	refs.boosts.Position = UDim2.new(1, -24, 0, if folded then 156 else 158 + math.min(#rows, WHO_MAX) * WHO_ROW)
+	list.Size = UDim2.fromOffset(304, math.min(#rows, WHO_MAX) * WHO_ROW)
+	list:ClearAllChildren()
+	Ui.new("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }, list)
+	for i, row in rows do
+		local mine = row.player == Env.player
+		local size = UDim2.fromOffset(300, WHO_ROW - 2)
+		local color = if mine then C.yellow else C.slate
+		local f: GuiObject = if Env.player:GetAttribute("Admin")
+			then Ui.button(list, "", UDim2.new(), size, color, function()
+				if Hud.person then
+					Hud.person(row.player)
+				end
+			end, { quiet = true }).frame
+			else Ui.panel(list, UDim2.new(), size, color, nil, "chip")
+		f.LayoutOrder = i
+		local ink = if mine then Ui.INK else nil
+		Ui.text(f, tostring(i), UDim2.fromOffset(8, 0), UDim2.new(0, 22, 1, -5), 19, { color = ink })
+		Ui.new("ImageLabel", { BackgroundTransparency = 1, Image = `rbxthumb://type=AvatarHeadShot&id={row.player.UserId}&w=48&h=48`, Position = UDim2.fromOffset(33, 2), Size = UDim2.fromOffset(30, 30) }, f)
+		local name = row.player.DisplayName
+		Ui.text(f, name, UDim2.fromOffset(70, 0), UDim2.new(0, 116, 1, -5), Ui.fitpx(name, 116, 19, true), { align = LEFT, raw = true, color = if row.player:GetAttribute("Admin") and not mine then C.yellow else ink }).TextTruncate = Enum.TextTruncate.AtEnd
+		Ui.sticker(f, Eggs.forZone(row.zone), UDim2.new(0, 206, 0.5, -3), UDim2.fromOffset(38, 38))
+		Ui.text(f, L.num(row.speed), UDim2.new(1, -78, 0, 0), UDim2.new(0, 66, 1, -5), 19, { align = RIGHT, color = ink })
+	end
+end
+
+-- Совет над кнопкой заезда: что купить или сделать сейчас. По карману: цена на зелёной плите, нажал и купил.
+-- Не хватает: полоса, сколько накоплено, нажатие открывает нужное окно.
+local tipKey = ""
+local function showTip(data: any)
+	-- Во время обучения советует ведущий.
+	local tip = if data.settings.g_done or data.rebirths > 0 then Advice.pick(data) else nil
+	local key = if tip then `{tip.title}{tip.pic}{tip.cost}{tip.can}{if tip.can then "" else L.num(data.coins)}` else ""
+	if key == tipKey then
+		return
+	end
+	tipKey = key
+	if refs.tip then
+		refs.tip:Destroy()
+		refs.tip = nil
+	end
+	refs.best.Visible = tip == nil
+	refs.hintBoard.Position = UDim2.new(0.5, 0, 1, if tip then -196 else -134)
+	if not tip then
+		return
+	end
+	local f = Ui.button(refs.bottom, "", UDim2.new(0.5, 0, 1, -106), UDim2.fromOffset(430, 76), if tip.can then C.cyan else C.slate, function()
+		if tip.can and tip.ask then
+			if Hud.ask(table.unpack(tip.ask :: { any })) then
+				Sound.play("buy")
+			end
+		elseif Hud.open then
+			Hud.open(tip.window)
+		end
+	end, { pic = "card", anchor = V2(0.5, 1) }).frame
+	f.Name = "Tip"
+	refs.tip = f
+	Ui.sticker(f, tip.pic, UDim2.fromOffset(46, 30), UDim2.fromOffset(98, 98)).Rotation = -5
+	Ui.text(f, tip.title, UDim2.fromOffset(100, 6), UDim2.fromOffset(182, 32), Ui.fitpx(tip.title, 182, 23, true), { align = LEFT })
+	Ui.text(f, tip.why, UDim2.fromOffset(100, 36), UDim2.fromOffset(182, 24), Ui.fitpx(tip.why, 182, 18, true), { align = LEFT, color = Ui.DIM })
+	if tip.can then
+		local plate = Ui.panel(f, UDim2.new(1, -14, 0.5, -3), UDim2.fromOffset(126, 50), C.green, V2(1, 0.5))
+		local text = if tip.cost then L.num(tip.cost) else tip.verb or ""
+		Ui.text(plate, text, UDim2.fromOffset(if tip.cost then -14 else 0, 0), UDim2.new(1, 0, 1, -5), Ui.fitpx(text, 106, 24, true))
+		if tip.cost then
+			Ui.sticker(plate, "coin", UDim2.new(0.5, Ui.wide(text, 24) / 2 + 6, 0.5, -3), UDim2.fromOffset(36, 36))
+		end
+	else
+		local cost = tip.cost :: number
+		Ui.text(f, L.t("of", L.num(data.coins), L.num(cost)), UDim2.new(1, -144, 0, 8), UDim2.fromOffset(126, 28), 18)
+		local _, fill = Ui.bar(f, UDim2.new(1, -144, 0, 40), UDim2.fromOffset(126, 14), C.yellow)
+		fill.Size = UDim2.fromScale(math.clamp(data.coins / cost, 0.03, 1), 1)
+	end
+end
+
 local function buildCamp()
 	local safe
 	camp, safe = Ui.screen("Camp", 1)
@@ -162,15 +263,23 @@ local function buildCamp()
 	refs.stepBar, refs.stepFill = Ui.bar(step.frame, UDim2.new(0, 108, 1, -34), UDim2.new(1, -206, 0, 13), C.yellow)
 	refs.stepHave = Ui.text(step.frame, "", UDim2.new(1, -96, 1, -40), UDim2.fromOffset(78, 24), 17, { align = RIGHT })
 	refs.boosts = Ui.text(safe, "", UDim2.new(1, -24, 0, 108), UDim2.fromOffset(300, 110), 20, { anchor = V2(1, 0), align = RIGHT, over = true, top = true })
+	-- Игроки сервера: кто на какой скорости и до какого мира дошёл.
+	refs.who = Ui.button(safe, L.t("who"), UDim2.new(1, -20, 0, 108), UDim2.fromOffset(300, 40), C.violet, function()
+		folded = not folded
+		showWho(true)
+	end, { anchor = V2(1, 0), px = 21, align = LEFT, quiet = true })
+	refs.who.right.TextSize = 21
+	refs.whoList = Ui.scroll(safe, UDim2.new(1, -320, 0, 150), UDim2.fromOffset(304, 0))
+	refs.whoList.Name = "Who"
 	-- Стартовый набор: волк крупно, под ним ценник.
-	local starter = Ui.button(camp, "", UDim2.new(1, -26, 0.56, 0), UDim2.fromOffset(200, 190), C.orange, function()
+	local starter = Ui.button(camp, "", UDim2.new(1, -24, 1, -24), UDim2.fromOffset(172, 142), C.orange, function()
 		Hud.buy("StarterPack")
-	end, { pic = "card", anchor = V2(1, 0.5) })
+	end, { pic = "card", anchor = V2(1, 1) })
 	Ui.rays(starter.frame, UDim2.fromScale(0.5, 0.45), 0.22)
-	PetIcon.pet(starter.frame, "storm_wolf", "normal", UDim2.fromScale(0.5, 0.3), UDim2.fromOffset(196, 196))
-	local price = Ui.panel(starter.frame, UDim2.new(0.5, 0, 1, 14), UDim2.fromOffset(212, 52), C.yellow, V2(0.5, 1))
-	Ui.text(price, L.name(Products.products.StarterPack), UDim2.fromOffset(16, 0), UDim2.new(1, -32, 1, -5), Ui.fitpx(L.name(Products.products.StarterPack), 116, 21, true), { align = LEFT, color = Ui.INK })
-	refs.starterPrice = Ui.text(price, "", UDim2.fromOffset(16, 0), UDim2.new(1, -32, 1, -5), 21, { align = RIGHT, color = Ui.INK })
+	PetIcon.pet(starter.frame, "storm_wolf", "normal", UDim2.fromScale(0.5, 0.26), UDim2.fromOffset(160, 160))
+	local price = Ui.panel(starter.frame, UDim2.new(0.5, 0, 1, 6), UDim2.fromOffset(188, 46), C.yellow, V2(0.5, 1))
+	Ui.text(price, L.name(Products.products.StarterPack), UDim2.fromOffset(12, 0), UDim2.new(1, -24, 1, -5), Ui.fitpx(L.name(Products.products.StarterPack), 104, 19, true), { align = LEFT, color = Ui.INK })
+	refs.starterPrice = Ui.text(price, "", UDim2.fromOffset(12, 0), UDim2.new(1, -24, 1, -5), 19, { align = RIGHT, color = Ui.INK })
 	refs.starter = starter
 end
 
@@ -286,6 +395,7 @@ function Hud.quiet(on: boolean): boolean
 	for _, key in { "bottom", "sky", "event", "boosts", "rate" } do
 		refs[key].Visible = not on
 	end
+	refs.who.frame.Visible, refs.whoList.Visible = not on, not on and not folded
 	refs.step.frame.Visible = not on and refs.stepFill:GetAttribute("On") == true
 	refs.starter.frame.Visible = not on and refs.starterPrice:GetAttribute("On") == true
 	return was
@@ -331,6 +441,7 @@ function Hud.refresh(data: any)
 		return false
 	end)())
 	Hud.showStep(data)
+	showTip(data)
 	refs.starterPrice:SetAttribute("On", Hud.sold("StarterPack") and (data.purchases.StarterPack or 0) == 0 and data.runs >= 3)
 	Hud.price("StarterPack", refs.starterPrice)
 	local up = Balance.treadmills[data.tread + 1] ~= nil and data.coins >= Balance.treadmills[data.tread + 1].cost
@@ -504,6 +615,8 @@ function Hud.campUpdate(dt: number)
 	local period = (Workspace:GetAttribute("YetiPeriod") :: number?) or 1200
 	refs.event.Text = if on then `{L.t("event_on")}. {L.time(event - now)}` elseif novice then "" else L.t("event_in", L.time(period - now % period))
 	refs.event.TextSize = if on then 26 else 19
+	showWho()
+	refs.starter.frame.Position = UDim2.new(1, -24, 1, if camp.Size.X.Scale * Env.view().X < 1270 then -134 else -24) -- на узком экране сбоку от нижних карточек места нет
 end
 
 ---------------------------------------------------------------------------

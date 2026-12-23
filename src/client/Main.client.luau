@@ -98,6 +98,9 @@ local function startRun()
 	starting = false
 end
 Hud.run_ = startRun
+Hud.person = function(player: Player)
+	AdminPanel.open(player)
+end
 -- Админ пересматривает фильм первого входа: заезда после него нет.
 AdminPanel.film = function()
 	if starting or Hud.training or RunView.active or Film.active or World.indoors then

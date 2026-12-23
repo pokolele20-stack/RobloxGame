@@ -1218,6 +1218,20 @@ local function camp()
 	end
 	check("лист не пропускает нажатия сквозь себя", solid)
 	press(cross())
+	-- Совет над кнопкой заезда: не по карману открывает окно, по карману покупает сразу.
+	local function tip() return C.gui.Camp:FindFirstChild("Tip", true) end
+	coins(0)
+	tap("совет: цель открывает окно", till(tip), function() return title() ~= nil end)
+	press(cross())
+	coins(70)
+	check("совет: улучшение по карману", till(function() return tip() and shows(L.t("up_runners"), "Camp") end), screenNow())
+	tap("совет: купить", tip(), function() return money() == 10 and data.Up.runners == 1 end)
+	data.Up.runners = nil
+	coins(0)
+	local who = C.gui.Camp:FindFirstChild("Who", true)
+	check("список игроков: я в нём", shows(player.DisplayName, "Camp"))
+	tap("список игроков свернуть", find(L.t("who"), C.gui.Camp), function() return not who.Visible end)
+	tap("список игроков развернуть", find(L.t("who"), C.gui.Camp), function() return who.Visible end)
 	local goal = till(function() return find(L.t("j_hatch"), C.gui.Camp) end)
 	C.step = function() return goal end
 	tap("карточка цели", goal, function() return title() == L.t("nests") end)
@@ -2145,6 +2159,10 @@ local function admin()
 	check("админ: всем видно, кто вошёл", till(function() return shows(L.t("admin_in", player.DisplayName), "Pops") end, 3), screenNow())
 	check("админ: метка над головой", till(function() return player.Character.Head:FindFirstChild("AdminTag") end, 3) and not friend.Character.Head:FindFirstChild("AdminTag"))
 	till(function() return not shows(L.t("admin_in", player.DisplayName), "Pops") end, 8)
+	-- Нажатие на строку списка открывает этого игрока.
+	tap("админ: игрок из списка справа", till(function() return find(friend.DisplayName, C.gui.Camp) end), function() return title() == L.t("admin") and win(L.t("admin_give")) end)
+	press(cross())
+	task.wait(0.4)
 	local function panel()
 		if title() ~= L.t("admin") then
 			tap("админ: кнопка в углу", till(function() return C.gui.Admin:FindFirstChild("AdminButton", true) end), function() return title() == L.t("admin") end)
