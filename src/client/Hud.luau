@@ -88,15 +88,7 @@ local function buildSignpost(parent: Instance)
 		local text = L.t(sign.id)
 		local b = Ui.button(post, "", UDim2.fromOffset(0, (i - 1) * 80), UDim2.fromOffset(200, 70), sign.color, function()
 			if Hud.open then
-				-- Открываем ту вкладку, где что-то ждёт.
-				local tab = sign.tabs[1]
-				for _, name in sign.tabs do
-					if Hud.marks[name] then
-						tab = name
-						break
-					end
-				end
-				Hud.open(tab)
+				Hud.open(sign.tabs[1]) -- всегда то, что написано на кнопке; где что-то ждёт, показывает значок на вкладке
 			end
 		end)
 		local shine = Ui.pic(b.frame, "slant", UDim2.new(1, -9, 0, 5), UDim2.fromOffset(52, 54), Ui.WHITE, V2(1, 0))

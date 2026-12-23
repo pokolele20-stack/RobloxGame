@@ -1155,7 +1155,7 @@ local function build(name: string)
 			Ui.pic(b, "flat", UDim2.new(), UDim2.fromScale(1, 1), sign.color:Lerp(Ui.INK, 0.3))
 			Ui.text(b, text, UDim2.new(), UDim2.fromScale(1, 1), 22)
 			if Hud.marks[tab] then
-				Ui.panel(b, UDim2.new(1, -4, 0, 4), UDim2.fromOffset(20, 23), C.yellow, V2(0.5, 0.5), "chip")
+				Ui.badge(b, UDim2.new(1, -4, 0, 4), 15).Name = "Mark"
 			end
 			b.Activated:Connect(function()
 				Sound.play("click")

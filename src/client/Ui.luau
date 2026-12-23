@@ -66,12 +66,15 @@ function Ui.fitpx(text: string, width: number, px: number, line: boolean?): numb
 end
 
 type Props = { [string]: any }
-local guis: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any -- все экраны и вывески: Ui.speak меняет на них язык
+local guis: { [Instance]: boolean } = {} -- все экраны и вывески: Ui.speak меняет на них язык
 local function new(class: string, props: Props, parent: Instance?): any
 	local o = Instance.new(class) :: any
 	if class == "ScreenGui" or class == "BillboardGui" or class == "SurfaceGui" or class == "ProximityPrompt" then
 		o.AutoLocalize = Ui.auto -- иначе Roblox переводит сам, без спроса
 		guis[o] = true
+		o.Destroying:Once(function()
+			guis[o] = nil
+		end)
 	end
 	for key, value in props do
 		o[key] = value

@@ -186,7 +186,7 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	swayV += ((if enter < Guard.ENTER then 0 else Guard.side) - sway) * pull * pull * dt - 2 * pull * swayV * dt
 	sway += swayV * dt
 	local aside = sway * (Guard.ASIDE + (if s.intro then 6 else 0)) * math.clamp((95 - Guard.lead) / 40, 0, 1)
-	pull = if Guard.lead < 40 then 5.5 else 4
+	pull = 2.8 + 1.8 * math.clamp((45 - Guard.lead) / 20, 0, 1) -- вплотную следит за санями внимательнее, издали не повторяет каждый поворот
 	vx += (s.x + aside - Guard.x) * pull * pull * dt - 2 * pull * vx * dt
 	Guard.x += vx * dt
 	local d = s.d - Guard.lead - 4
