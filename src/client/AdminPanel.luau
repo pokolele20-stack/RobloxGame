@@ -254,7 +254,7 @@ local function person(b: Frame, player: Player)
 			kind, picked, amount = name, "", ""
 		end)
 	end
-	local low = if kind == "pets" then 166 else 64
+	local low = if kind == "pets" then 214 else 64
 	local list = Ui.scroll(b, UDim2.fromOffset(224, 48), UDim2.new(1, -224, 1, -56 - low))
 	list.Name = "List"
 	Ui.grid(list, UDim2.fromOffset(150, 142), 8)
@@ -285,7 +285,7 @@ local function person(b: Frame, player: Player)
 		end
 		for i, id in { "", table.unpack(PetData.TIER_ORDER) } do
 			local text = if id == "" then L.t("no_tier") else L.name(PetData.TIER[id])
-			Ui.button(b, text, UDim2.new(0, 226 + (i - 1) * 131, 1, -162), UDim2.fromOffset(125, 46), if tier == id then C.yellow else C.slate, function()
+			Ui.button(b, text, UDim2.new(0, 226 + (i - 1) % 5 * 131, 1, -208 + (i - 1) // 5 * 48), UDim2.fromOffset(125, 44), if tier == id then C.yellow else C.slate, function()
 				tier = id
 				Windows.rebuild()
 			end, { px = Ui.fitpx(text, 100, 20, true) }).frame.Name = "Tier"

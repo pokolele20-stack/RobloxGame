@@ -2,7 +2,6 @@
 -- Мир вокруг сцены вылупления: нарисованное небо с дальним планом по кругу, погода, лучи и то, что загорается вместе с именем зверя.
 -- Чем реже зверь, тем больше: свет с неба, искры по кругу, сияние во всё небо, кометы, у секретных радуга.
 local ContentProvider = game:GetService("ContentProvider")
-local PetData = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("PetData"))
 local Make = require(script.Parent.Make)
 local Rig = require(script.Parent.Rig)
 local Art = require(script.Parent.Art)
@@ -242,17 +241,12 @@ function HatchWorld.paint(w: any)
 	w.ground.ImageColor3 = Color3.new(g.R * dim.R, g.G * dim.G, g.B * dim.B)
 end
 
--- Имя вышло: кольцо по полу, вспышка искр, всё небо загорается.
+-- Имя вышло: вспышка искр, всё небо загорается.
 function HatchWorld.reveal(w: any)
 	local e = w.e
 	local rarity = e.show
 	local tint = e.tint:ToHex()
 	w.want, w.shown = 1, 0
-	for i = 1, math.min(3, 1 + math.floor(rarity / 2)) do
-		w.rings = w.rings or {}
-		local p, g = plane(V2(1, 1), w.folder)
-		table.insert(w.rings, { p = p, pic = pic(g, Art.ring, e.tint:Lerp(WHITE, 0.4)), at = (i - 1) * 0.16 })
-	end
 	local box = CF(0, e.tall * 0.45, 0)
 	local size = V3(e.wide * 0.8, e.tall * 0.7, e.long * 0.6)
 	local sparks = drift(e, { tex = "star", colors = { "ffffff", tint }, size = 2.2 + rarity * 0.5, rate = 4 + rarity * 5, life = 1.8, speed = 3, up = 1.5, glow = 1 }, box, size * 1.5, w.folder)
@@ -327,13 +321,6 @@ function HatchWorld.step(w: any, dt: number)
 			c.trail.Enabled = c.age > 0.05 and c.age < 1.1
 			c.part.CFrame = e.stage * back * CF(if c.age < 1.1 then c.from + c.go * c.age else V3(0, -400, 0))
 		end
-	end
-	for _, r in w.rings or {} do
-		local u = math.clamp((w.shown - r.at) / 0.8, 0, 1)
-		local d = 4 + e.R * 3.4 * (1 - (1 - u) ^ 2)
-		r.p.Size = V3(d, d, 0.05)
-		r.p.CFrame = e.stage * CF(0, 0.25, 0) * A(math.pi / 2, 0, 0)
-		r.pic.ImageTransparency = if u <= 0 or u >= 1 then 1 else u ^ 1.5
 	end
 end
 

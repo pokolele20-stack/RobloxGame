@@ -36,12 +36,16 @@ local MUTATION_ORDER = { "normal", "ice", "gold", "rainbow" }
 -- Одинаковые прибавки не складываются: берётся большая.
 export type Tier = { id: string, order: number, mult: number, chance: number, en: string, ru: string, color: string, color2: string, perk: { [string]: number } }
 local TIER: { [string]: Tier } = {
-	mythic = { id = "mythic", order = 1, mult = 2, chance = 1 / 60, en = "Mythic", ru = "Мифический", color = "C24DFF", color2 = "FF8CF0", perk = { magnet = 6 } },
-	apocalyptic = { id = "apocalyptic", order = 2, mult = 4, chance = 1 / 400, en = "Apocalyptic", ru = "Апокалипсис", color = "FF3B1F", color2 = "FFB347", perk = { shields = 1 } },
-	celestial = { id = "celestial", order = 3, mult = 8, chance = 1 / 2500, en = "Celestial", ru = "Целестиал", color = "5CC8FF", color2 = "FFF0A8", perk = { nitro = 1 } },
-	eternal = { id = "eternal", order = 4, mult = 20, chance = 1 / 20000, en = "Eternal", ru = "Вечный", color = "FFFFFF", color2 = "FFD6F4", perk = { magnet = 6, shields = 1, nitro = 1, coins = 0.25 } },
+	lucky = { id = "lucky", order = 1, mult = 1.5, chance = 1 / 25, en = "Lucky", ru = "Удачливый", color = "4FD04A", color2 = "FFE56B", perk = { coins = 0.05 } },
+	mythic = { id = "mythic", order = 2, mult = 2, chance = 1 / 60, en = "Mythic", ru = "Мифический", color = "C24DFF", color2 = "FF8CF0", perk = { magnet = 6 } },
+	haunted = { id = "haunted", order = 3, mult = 3, chance = 1 / 150, en = "Haunted", ru = "Призрачный", color = "45E0C4", color2 = "E9FFFA", perk = { basket = 1 } },
+	apocalyptic = { id = "apocalyptic", order = 4, mult = 4, chance = 1 / 400, en = "Apocalyptic", ru = "Апокалипсис", color = "FF3B1F", color2 = "FFB347", perk = { shields = 1 } },
+	cosmic = { id = "cosmic", order = 5, mult = 6, chance = 1 / 1000, en = "Cosmic", ru = "Космический", color = "5B5CFF", color2 = "7CE8FF", perk = { magnet = 9, basket = 1 } },
+	celestial = { id = "celestial", order = 6, mult = 8, chance = 1 / 2500, en = "Celestial", ru = "Целестиал", color = "5CC8FF", color2 = "FFF0A8", perk = { nitro = 1 } },
+	shadow = { id = "shadow", order = 7, mult = 12, chance = 1 / 7000, en = "Shadow", ru = "Теневой", color = "6A2BD9", color2 = "E05CFF", perk = { shields = 2 } },
+	eternal = { id = "eternal", order = 8, mult = 20, chance = 1 / 20000, en = "Eternal", ru = "Вечный", color = "FFFFFF", color2 = "FFD6F4", perk = { magnet = 9, shields = 2, nitro = 1, basket = 1, coins = 0.25 } },
 }
-local TIER_ORDER = { "mythic", "apocalyptic", "celestial", "eternal" }
+local TIER_ORDER = { "lucky", "mythic", "haunted", "apocalyptic", "cosmic", "celestial", "shadow", "eternal" }
 
 local pets: { [string]: Pet } = {}
 local order: { string } = {}
@@ -129,6 +133,11 @@ end
 
 function M.power(petId: string, mutation: string, x: number?, tier: string?): number
 	return pets[petId].power * MUTATION[mutation].mult * (if tier then TIER[tier].mult else 1) * (1 + 0.1 * (M.level(x) - 1))
+end
+
+-- О какой ступени слышит весь сервер: «Удачливый» выпадает слишком часто.
+function M.loud(tier: string?): boolean
+	return tier ~= nil and TIER[tier].order >= 2
 end
 
 return M

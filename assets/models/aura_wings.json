@@ -1,0 +1,389 @@
+{
+ "id": "aura_wings",
+ "skin": true,
+ "assetId": 115904216861798,
+ "mark": "06e2c4105233",
+ "tris": 2948,
+ "size": [
+  21.69,
+  7.07,
+  12.48
+ ],
+ "core": [
+  21.69,
+  7.07,
+  12.48
+ ],
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "P1A": {
+   "parent": "Body",
+   "pivot": [
+    1.5,
+    0.0,
+    -4.0
+   ]
+  },
+  "Q1A": {
+   "parent": "P1A",
+   "pivot": [
+    1.5,
+    3.0,
+    -3.4
+   ]
+  },
+  "P2A": {
+   "parent": "Body",
+   "pivot": [
+    3.2,
+    0.0,
+    -4.0
+   ]
+  },
+  "Q2A": {
+   "parent": "P2A",
+   "pivot": [
+    3.2,
+    3.35,
+    -3.33
+   ]
+  },
+  "P3A": {
+   "parent": "Body",
+   "pivot": [
+    4.9,
+    0.0,
+    -4.0
+   ]
+  },
+  "Q3A": {
+   "parent": "P3A",
+   "pivot": [
+    4.9,
+    3.5,
+    -3.3
+   ]
+  },
+  "P4A": {
+   "parent": "Body",
+   "pivot": [
+    6.6,
+    0.0,
+    -4.0
+   ]
+  },
+  "Q4A": {
+   "parent": "P4A",
+   "pivot": [
+    6.6,
+    3.4,
+    -3.32
+   ]
+  },
+  "P5A": {
+   "parent": "Body",
+   "pivot": [
+    8.3,
+    0.0,
+    -4.0
+   ]
+  },
+  "Q5A": {
+   "parent": "P5A",
+   "pivot": [
+    8.3,
+    3.05,
+    -3.39
+   ]
+  },
+  "P6A": {
+   "parent": "Body",
+   "pivot": [
+    10.0,
+    0.0,
+    -4.0
+   ]
+  },
+  "Q6A": {
+   "parent": "P6A",
+   "pivot": [
+    10.0,
+    2.6,
+    -3.48
+   ]
+  },
+  "S1A": {
+   "parent": "Body",
+   "pivot": [
+    1.5,
+    0.0,
+    0.0
+   ]
+  },
+  "S2A": {
+   "parent": "Body",
+   "pivot": [
+    3.2,
+    0.0,
+    0.0
+   ]
+  },
+  "S3A": {
+   "parent": "Body",
+   "pivot": [
+    4.9,
+    0.0,
+    0.0
+   ]
+  },
+  "S4A": {
+   "parent": "Body",
+   "pivot": [
+    6.6,
+    0.0,
+    0.0
+   ]
+  },
+  "S5A": {
+   "parent": "Body",
+   "pivot": [
+    8.3,
+    0.0,
+    0.0
+   ]
+  },
+  "U1A": {
+   "parent": "Body",
+   "pivot": [
+    1.5,
+    0.0,
+    4.0
+   ]
+  },
+  "U2A": {
+   "parent": "Body",
+   "pivot": [
+    3.4,
+    0.0,
+    4.0
+   ]
+  },
+  "U3A": {
+   "parent": "Body",
+   "pivot": [
+    5.3,
+    0.0,
+    4.0
+   ]
+  },
+  "U4A": {
+   "parent": "Body",
+   "pivot": [
+    7.2,
+    0.0,
+    4.0
+   ]
+  },
+  "TA": {
+   "parent": "Body",
+   "pivot": [
+    1.5,
+    0.0,
+    8.0
+   ]
+  },
+  "P1B": {
+   "parent": "Body",
+   "pivot": [
+    -1.5,
+    0.0,
+    -4.0
+   ]
+  },
+  "Q1B": {
+   "parent": "P1B",
+   "pivot": [
+    -1.5,
+    3.0,
+    -3.4
+   ]
+  },
+  "P2B": {
+   "parent": "Body",
+   "pivot": [
+    -3.2,
+    0.0,
+    -4.0
+   ]
+  },
+  "Q2B": {
+   "parent": "P2B",
+   "pivot": [
+    -3.2,
+    3.35,
+    -3.33
+   ]
+  },
+  "P3B": {
+   "parent": "Body",
+   "pivot": [
+    -4.9,
+    0.0,
+    -4.0
+   ]
+  },
+  "Q3B": {
+   "parent": "P3B",
+   "pivot": [
+    -4.9,
+    3.5,
+    -3.3
+   ]
+  },
+  "P4B": {
+   "parent": "Body",
+   "pivot": [
+    -6.6,
+    0.0,
+    -4.0
+   ]
+  },
+  "Q4B": {
+   "parent": "P4B",
+   "pivot": [
+    -6.6,
+    3.4,
+    -3.32
+   ]
+  },
+  "P5B": {
+   "parent": "Body",
+   "pivot": [
+    -8.3,
+    0.0,
+    -4.0
+   ]
+  },
+  "Q5B": {
+   "parent": "P5B",
+   "pivot": [
+    -8.3,
+    3.05,
+    -3.39
+   ]
+  },
+  "P6B": {
+   "parent": "Body",
+   "pivot": [
+    -10.0,
+    0.0,
+    -4.0
+   ]
+  },
+  "Q6B": {
+   "parent": "P6B",
+   "pivot": [
+    -10.0,
+    2.6,
+    -3.48
+   ]
+  },
+  "S1B": {
+   "parent": "Body",
+   "pivot": [
+    -1.5,
+    0.0,
+    0.0
+   ]
+  },
+  "S2B": {
+   "parent": "Body",
+   "pivot": [
+    -3.2,
+    0.0,
+    0.0
+   ]
+  },
+  "S3B": {
+   "parent": "Body",
+   "pivot": [
+    -4.9,
+    0.0,
+    0.0
+   ]
+  },
+  "S4B": {
+   "parent": "Body",
+   "pivot": [
+    -6.6,
+    0.0,
+    0.0
+   ]
+  },
+  "S5B": {
+   "parent": "Body",
+   "pivot": [
+    -8.3,
+    0.0,
+    0.0
+   ]
+  },
+  "U1B": {
+   "parent": "Body",
+   "pivot": [
+    -1.5,
+    0.0,
+    4.0
+   ]
+  },
+  "U2B": {
+   "parent": "Body",
+   "pivot": [
+    -3.4,
+    0.0,
+    4.0
+   ]
+  },
+  "U3B": {
+   "parent": "Body",
+   "pivot": [
+    -5.3,
+    0.0,
+    4.0
+   ]
+  },
+  "U4B": {
+   "parent": "Body",
+   "pivot": [
+    -7.2,
+    0.0,
+    4.0
+   ]
+  },
+  "TB": {
+   "parent": "Body",
+   "pivot": [
+    -1.5,
+    0.0,
+    8.0
+   ]
+  }
+ },
+ "slots": {
+  "White": "FFFFFF",
+  "Ice": "CDEEFF",
+  "Sky": "6CCBFF",
+  "Blue": "2E9BFF",
+  "Deep": "1F5FE6",
+  "Gold": "FFD24A",
+  "Pale": "FFF0B0",
+  "Glow": "FFF0A8"
+ },
+ "fx": true
+}

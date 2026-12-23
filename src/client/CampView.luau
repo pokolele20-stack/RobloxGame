@@ -473,6 +473,7 @@ local function fillPets(player: Player, plot: Plot, tread: number)
 			local rig, nose = runner(pet, gap, lane)
 			-- Морда рослого зверя держится за аркой, насколько хватает полотна под задними лапами.
 			local spot = at * CFrame.new(0, 2.2 * k, math.clamp(nose - 5.4 * k, 0.6 * k, 2.4 * k))
+			rig.deck = { high = 2.2 * k, half = 5.3 * k, tail = 8.5 * k - spot.Position.Z + at.Position.Z }
 			rig:place(spot) -- пока площадки нет в кадре, зверь ждёт на своём месте
 			local p: Runner = { rig = rig, at = spot, mill = mill, base = at, block = block, row = row, gap = gap, lane = lane, faint = 0 }
 			if player == Env.player then
@@ -499,6 +500,7 @@ local function grow(player: Player, plot: Plot, members: { Party.Member })
 		if pet.level ~= plot.members[p.row].level then
 			local old = p.rig
 			p.rig = runner(pet, p.gap, p.lane)
+			p.rig.deck = old.deck
 			p.faint = math.min(p.faint, 0.99) -- новый зверь ещё виден: со следующего кадра погаснет или проявится вместе с дорожкой
 			old:destroy()
 			p.rig:place(p.at)

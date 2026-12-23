@@ -1617,10 +1617,10 @@ local function pets()
 		for _, o in C.gui.Windows:GetDescendants() do
 			if o.Name == "Skill" then table.insert(out, o) end
 		end
-		return #out == 5 and out
+		return #out == 6 and out
 	end) or {}
-	check("у вечного пять картинок", #icons == 5, #icons)
-	tap("умение: щит", icons[3], function() return shows(L.t("sk_shields_d", 1), "Windows") end)
+	check("у вечного шесть картинок", #icons == 6, #icons)
+	tap("умение: щит", icons[3], function() return shows(L.t("sk_shields2_d", 2), "Windows") end)
 	data.Pets[strong].g = plain
 	sync()
 	data.Team = { strong }

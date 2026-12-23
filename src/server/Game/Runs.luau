@@ -181,11 +181,12 @@ local function play(player: Player, run: Run, b: buffer)
 		end
 	end
 	-- Готовую ленту можно подобрать перебором и сдать потом. Свёрнутая игра выглядит так же, поэтому это только строка в журнал.
-	if s.revives == 0 and not s.caught and now - run.started - run.time > LATE then
+	if s.revives == 0 and not s.caught and not s.done and now - run.started - run.time > LATE then
 		suspect(player, run, "late", `{math.floor(run.time)} с ленты за {math.floor(now - run.started)} с`)
 	end
 	local d, x = Tape.place(b)
-	if next(run.told) == nil and not (math.abs(d - s.d) < 1 and math.abs(x - s.x) < 1) then
+	-- После закрытых ворот сани у клиента ещё докатываются, это уже не заезд.
+	if next(run.told) == nil and not s.done and not (math.abs(d - s.d) < 1 and math.abs(x - s.x) < 1) then
 		suspect(player, run, "drift", `у клиента {d} и {x}, у сервера {s.d} и {s.x}`)
 	end
 end
@@ -249,7 +250,7 @@ local function settle(player: Player, run: Run): Net.Result
 			local _, isNew = Pets.give(player, data, species, mutation, nil, tier)
 			table.insert(caught, { s = species, m = mutation, g = tier, new = isNew })
 			Quests.report(player, "wild", 1)
-			if PetData.pets[species].rarity >= 4 or tier then
+			if PetData.pets[species].rarity >= 4 or PetData.loud(tier) then
 				Push("Announce"):FireAll({ kind = "tame", name = player.DisplayName, s = species, m = mutation, g = tier })
 			end
 		end

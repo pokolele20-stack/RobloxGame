@@ -13,6 +13,7 @@ local Products = require(Shared:WaitForChild("Products"))
 local Weather = require(Shared:WaitForChild("Weather"))
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"))
 local Loading = require(ReplicatedFirst:WaitForChild("First"):WaitForChild("Loading"))
+local Aura = require(script.Parent.Aura)
 local HatchWorld = require(script.Parent.HatchWorld)
 local Env = require(script.Parent.Env)
 local State = require(script.Parent.State)
@@ -215,6 +216,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 		Hud.campUpdate(dt)
 		Windows.update()
 	end
+	Aura.update(dt)
 	Rig.flush()
 	slowTick -= dt
 	if slowTick <= 0 then

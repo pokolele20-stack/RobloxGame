@@ -7,7 +7,7 @@ const web = process.env.WEB, [name, step = '1', width = '1920', word] = process.
 const map = p => p === '/' ? 'tools/preview/page.html' : p === '/film.js' ? 'tools/promo/trailer/page.js' : p === '/check.js' ? 'tools/promo/trailer/check.js' : p === '/geo.json' || p === '/kits.json' ? 'out/preview' + p : p === '/palettes.json' || p === '/thin.json' || p === '/art.json' ? 'assets' + p : p.startsWith('/icons/') ? 'out/preview' + p : p.startsWith('/skin/') ? 'out/models/' + path.basename(p).replace('.json', '.skin.json') : p.startsWith('/three/') ? web + '/node_modules' + p : '';
 const srv = http.createServer((q, r) => { const f = map(q.url); if (!f || !fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.setHeader('content-type', f.endsWith('.js') ? 'text/javascript' : f.endsWith('.html') ? 'text/html' : 'application/octet-stream'); fs.createReadStream(f).pipe(r); }).listen(0);
 fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
-const lines = fs.readFileSync(dir + '.jsonl', 'utf8').split('\n'), w = +width, h = Math.round(w * 9 / 16), every = +step, N = lines.length, K = Math.min(+(process.env.PAGES || 3), Math.ceil(N / 20));
+const lines = fs.readFileSync(dir + '.jsonl', 'utf8').split('\n'), w = +width, h = +(process.env.HEIGHT || Math.round(w * 9 / 16)), every = +step, N = lines.length, K = Math.min(+(process.env.PAGES || 3), Math.ceil(N / 20));
 const only = word && !check && new Set(word.split(',').flatMap(r => { const [a, b = a] = r.split('-').map(Number); return Array.from({ length: b - a + 1 }, (_, i) => a + i); }));
 const rows = [];
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });

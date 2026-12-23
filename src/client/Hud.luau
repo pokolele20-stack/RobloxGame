@@ -841,11 +841,12 @@ function Hud.run(s: any, dt: number, start: boolean)
 	refs.shieldsText.Text, refs.magnetText.Text = tostring(s.shields), tostring(math.ceil(s.magnet))
 	refs.shields.Position = UDim2.fromOffset(24, 98)
 	refs.magnet.Position = UDim2.fromOffset(if s.shields > 0 then 126 else 24, 98)
-	refs.dist.Text = L.t("far", L.far(s.d))
+	local far = math.min(s.d, s.stop or math.huge) -- у ворот сани докатываются уже без счёта
+	refs.dist.Text = L.t("far", L.far(far))
 	local nextZone = Zones.list[s.zone + 1]
 	refs.ahead.Text = if nextZone and s.stop and nextZone.start > s.stop then L.t("world_gate", L.t("z_" .. nextZone.id), L.num(nextZone.need)) elseif nextZone then L.t("ahead", L.t("z_" .. nextZone.id), L.far(nextZone.start - s.d)) else L.t("z_" .. Zones.list[s.zone].id)
 	local mult = if State.data then State.data.coinMult else 1
-	refs.runCoins.Text = L.num(math.floor((s.coins * (1 + s.stats.coins) + Balance.distanceCoins(s.d, s.from)) * mult)) -- как в Runs: иначе итог не сойдётся с табло
+	refs.runCoins.Text = L.num(math.floor((s.coins * (1 + s.stats.coins) + Balance.distanceCoins(far, s.from)) * mult)) -- как в Runs: иначе итог не сойдётся с табло
 	refs.runCoins.TextSize += (42 - refs.runCoins.TextSize) * math.min(1, dt * 10)
 	refs.runEggs.Text = `{math.min(#s.eggs, s.stats.basket)}/{s.stats.basket}` .. (if #s.eggs > s.stats.basket then ` +{#s.eggs - s.stats.basket}` else "")
 	refs.runEggs.TextColor3 = if #s.eggs >= s.stats.basket then C.yellow else Ui.WHITE

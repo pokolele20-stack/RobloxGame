@@ -188,7 +188,7 @@ function builders.pets(b: Frame, data: any)
 				line.Text = skill.text
 				line.TextSize = Ui.fitpx(skill.text, 296, 18, true)
 			end
-			b = Ui.button(side, "", UDim2.new(0.5, (i - (#skills + 1) / 2) * 56, 0, 150), UDim2.fromOffset(50, 52), Ui.INK, show, { anchor = MIDDLE, pic = "octo" })
+			b = Ui.button(side, "", UDim2.new(0.5, (i - (#skills + 1) / 2) * math.min(56, 300 / #skills), 0, 150), UDim2.fromOffset(math.min(50, 300 / #skills - 4), 52), Ui.INK, show, { anchor = MIDDLE, pic = "octo" })
 			Ui.sticker(b.frame, skill.pic, UDim2.new(0.5, 0, 0.5, -3), UDim2.fromOffset(48, 48))
 			b.frame.Name = "Skill"
 			table.insert(shown, b)
@@ -312,20 +312,20 @@ local function egg(b: Frame, data: any, nest: any)
 	for i, row in odds do
 		local x, y = (i - 1) % cols, (i - 1) // cols
 		local pet = PetData.pets[row.id]
-		local f = card(b, UDim2.fromOffset(300 + x * 570 / cols, 12 + y * 154), UDim2.fromOffset(570 / cols - 12, 142), Ui.RANK[pet.rarity], UDim2.fromScale(0.3, 0.42))
-		PetIcon.pet(f, row.id, "normal", UDim2.new(0.31, 0, 0, 54), UDim2.fromOffset(126, 126))
+		local f = card(b, UDim2.fromOffset(300 + x * 570 / cols, 12 + y * 138), UDim2.fromOffset(570 / cols - 12, 130), Ui.RANK[pet.rarity], UDim2.fromScale(0.3, 0.42))
+		PetIcon.pet(f, row.id, "normal", UDim2.new(0.31, 0, 0, 48), UDim2.fromOffset(118, 118))
 		Ui.text(f, L.percent(row.chance), UDim2.fromScale(0.56, 0.2), UDim2.fromScale(0.42, 0.3), if cols > 2 then 25 else 34)
-		Ui.text(f, L.name(pet), UDim2.new(0, 8, 1, -42), UDim2.new(1, -16, 0, 30), Ui.fitpx(L.name(pet), 570 / cols - 36, 23, true))
+		Ui.text(f, L.name(pet), UDim2.new(0, 8, 1, -38), UDim2.new(1, -16, 0, 30), Ui.fitpx(L.name(pet), 570 / cols - 36, 23, true))
 	end
 	-- Ступени выпадают сверх этого, шансы у всех яиц одни.
-	Ui.text(b, L.t("tier_odds"), UDim2.fromOffset(302, 312), UDim2.fromOffset(556, 22), 17, { align = LEFT })
+	Ui.text(b, L.t("tier_odds"), UDim2.fromOffset(302, 283), UDim2.fromOffset(556, 22), 17, { align = LEFT })
 	for i, id in PetData.TIER_ORDER do
-		local chip = Ui.panel(b, UDim2.fromOffset(300 + (i - 1) * 142.5, 336), UDim2.fromOffset(131, 42), Ui.TIER[id], nil, "plank")
+		local chip = Ui.panel(b, UDim2.fromOffset(300 + (i - 1) % 4 * 142.5, 306 + (i - 1) // 4 * 38), UDim2.fromOffset(131, 36), Ui.TIER[id], nil, "plank")
 		local tier = L.name(PetData.TIER[id])
 		local dark = if id == "eternal" then Ui.INK else nil
-		Ui.text(chip, tier, UDim2.fromOffset(4, 1), UDim2.new(1, -8, 0, 20), Ui.fitpx(tier, 115, 17), { color = dark, plain = dark ~= nil })
+		Ui.text(chip, tier, UDim2.fromOffset(4, -1), UDim2.new(1, -8, 0, 19), Ui.fitpx(tier, 115, 16), { color = dark, plain = dark ~= nil })
 		local odd = L.t("tier_odd", L.far(1 / (PetData.TIER[id].chance * data.luck) + 0.5))
-		Ui.text(chip, odd, UDim2.fromOffset(4, 18), UDim2.new(1, -8, 0, 20), Ui.fitpx(odd, 115, 16), { color = dark, plain = dark ~= nil })
+		Ui.text(chip, odd, UDim2.fromOffset(4, 15), UDim2.new(1, -8, 0, 18), Ui.fitpx(odd, 115, 15), { color = dark, plain = dark ~= nil })
 	end
 	Ui.button(b, L.t("back"), UDim2.new(0, 300, 1, -4), UDim2.fromOffset(170, 78), C.slate, function()
 		Windows.deal(nil)
