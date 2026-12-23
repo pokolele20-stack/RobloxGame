@@ -184,7 +184,7 @@ E.candy_glaucus = { time = 2.95, hero = { turn = 0.36, high = 0.26, look = 0.38,
 end }
 
 -- Соня. Яйцо под ним развалилось, а он спит. Просыпается нос: хобот нашёл сон из ваты, втянул целиком, и сон вышел звёздами.
-E.candy_baku = { time = 3.6, bowl = true, hero = { turn = 0.4, high = 0.3, look = 0.36, see = 1.4 }, shots = {
+E.candy_baku = { time = 3.6, bowl = true, hero = { turn = 0.4, high = 0.3, look = 0.32, see = 1.4 }, shots = {
 	{ t = 0, turn = 0.2, high = 0.42, look = 0.3, see = 0.74, on = 0 },
 	{ t = 0.85, turn = 0.12, high = 0.36, look = 0.28, see = 0.8, on = 0 },
 	{ t = 1.4, turn = 0.02, high = 0.18, look = 0.42, see = 1.35, side = 0.22 },
@@ -293,7 +293,7 @@ E.candy_baku = { time = 3.6, bowl = true, hero = { turn = 0.4, high = 0.3, look 
 end }
 
 -- Прибой. Вылетел дугой, обошёл сцену виражом и мчит над самым полом: концы крыльев режут сахар. Осадил себя на дыбы, крылья настежь.
-E.candy_hippocampus = { time = 3.7, hero = { turn = 0.4, high = 0.2, look = 0.44, see = 1.42 }, shots = {
+E.candy_hippocampus = { time = 3.7, hero = { turn = 0.4, high = 0.2, look = 0.39, see = 1.42 }, shots = {
 	{ t = 0, turn = 0.05, high = 0.2, look = 0.62, see = 1.7, on = 0.7 },
 	{ t = 0.5, turn = 0, high = 0.16, look = 0.42, see = 1.4, on = 0.8 },
 	{ t = 1.2, turn = 0, high = 0.12, look = 0.38, see = 1.3, on = 0.85 },
@@ -368,7 +368,7 @@ E.candy_hippocampus = { time = 3.7, hero = { turn = 0.4, high = 0.2, look = 0.44
 end }
 
 -- Король без короны. Щупальца бьют о пол, с каждым ударом он больше. Открывает глаза, взмывает, рушится, и корона падает на своё место.
-E.candy_kraken = { time = 5.08, hero = { turn = 0.36, high = 0.14, look = 0.44, see = 1.52 }, shots = {
+E.candy_kraken = { time = 5.08, hero = { turn = 0.36, high = 0.14, look = 0.41, see = 1.52 }, shots = {
 	{ t = 0, turn = 0.1, high = 0.1, look = 0.2, see = 0.66, on = 0.5 },
 	{ t = 1.55, turn = -0.1, high = 0.05, look = 0.38, see = 1.12 },
 	-- Глаза.
@@ -728,12 +728,12 @@ E.lava_babirusa = { time = 3.45, hero = { turn = 0.44, high = 0.14, look = 0.36,
 end }
 
 -- Сначала только когти: вонзились в пол и тащат его из темноты. Потом шея, выше и выше, крошечная голова, гребень вспыхнул: кукареку.
-E.magma_therizino = { time = 4.05, hero = { turn = 0.4, high = 0.12, look = 0.38, see = 1.36 }, shots = {
+E.magma_therizino = { time = 4.05, hero = { turn = 0.4, high = 0.13, look = 0.34, see = 1.36 }, shots = {
 	{ t = 0, turn = 0.05, high = 0.12, look = 0.5, see = 1.5, on = 0.7 },
 	{ t = 0.5, turn = 0.0, high = 0.16, look = 0.24, see = 0.9, on = 0.7 },
 	{ t = 1.35, turn = -0.12, high = 0.17, look = 0.26, see = 0.78, on = 0.6 },
 	{ t = 2.2, turn = 0.0, high = 0.08, look = 0.5, see = 0.9 },
-	{ t = 2.65, turn = 0.12, high = 0.1, look = 0.62, see = 0.8 },
+	{ t = 2.65, turn = 0.12, high = 0.2, look = 0.59, see = 0.84 },
 	{ t = 3.3, turn = 0.3, high = 0.1, look = 0.5, see = 1.25 },
 }, play = function(e: any): Move
 	local h = e.tall
@@ -843,7 +843,7 @@ E.magma_therizino = { time = 4.05, hero = { turn = 0.4, high = 0.12, look = 0.38
 end }
 
 -- Огонь внутри. Закрыт крыльями, во тьме один глаз. Вдох: угли со всей сцены летят в пасть, темнеет. Удержал. И столб огня в небо, крылья настежь.
-E.inferno_dragon = { time = 5.05, hero = { turn = 0.34, high = 0.09, look = 0.4, see = 1.38 }, shots = {
+E.inferno_dragon = { time = 5.05, hero = { turn = 0.34, high = 0.09, look = 0.36, see = 1.38 }, shots = {
 	{ t = 0, turn = 0.3, high = 0.06, look = 0.26, see = 0.95, on = 0.6 },
 	{ t = 0.95, turn = 0.2, high = 0.05, look = 0.28, see = 0.82, on = 1 },
 	-- Глаз и пасть.
