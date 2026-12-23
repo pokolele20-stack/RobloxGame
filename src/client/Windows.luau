@@ -178,7 +178,7 @@ function builders.pets(b: Frame, data: any)
 		local line = Ui.text(side, "", UDim2.fromOffset(8, 174), UDim2.new(1, -16, 0, 24), 17)
 		local shown: { any } = {}
 		for i, skill in skills do
-			local b
+			local b: any
 			local function show()
 				for _, other in shown do
 					other.set(Ui.INK)
