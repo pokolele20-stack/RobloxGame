@@ -47,7 +47,7 @@ local FRIENDS = 3 -- больше друзей монет не прибавля�
 local pals: { [Player]: { [Player]: boolean } } = {} -- кто из присутствующих с кем дружит
 
 -- Настройки и отметки «это обучение уже было».
-local SETTINGS = { "music", "sound", "ru", "l_steer", "l_jump", "l_mush", "l_roller", "l_swing", "l_pulse", "l_drop", "l_mud", "l_bounce", "l_ramp", "l_egg", "l_power", "l_wild", "l_drill",
+local SETTINGS = { "music", "sound", "ru", "l_steer", "l_jump", "l_mush", "l_roller", "l_swing", "l_pulse", "l_drop", "l_mud", "l_bounce", "l_ramp", "l_egg", "l_power", "l_wild", "l_giant", "l_drill",
 	"g_done", "g_team", "g_sled", "g_trail", "g_fuse", "g_rebirth", "g_world", "g_trade",
 	"f_menu", "f_step", "f_who", "f_tip" } -- f_: панель лагеря свёрнута
 

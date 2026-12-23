@@ -75,7 +75,7 @@ local function begin(r: any, crew: any)
 				Windows.close()
 				Hud.closeResult()
 				Camp.far(false)
-				RunView.begin(false, r.data.seed, r.data.stats, r.data.done, nil, r.data.home, r.data.open)
+				RunView.begin(false, r.data.seed, r.data.stats, r.data.done, nil, r.data.home, r.data.open, r.data.calm)
 			end)
 		else
 			Camp.far(false)

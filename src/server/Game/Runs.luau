@@ -304,15 +304,17 @@ local function start(player: Player, home: number?): Net.Result
 	local open = P.world(data)
 	local seed = if intro then 1 else Workspace:GetAttribute("TrackSeed") :: number
 	local done = if data.Wild.Window >= P.window() then data.Wild.Got else {}
+	-- Погоня из фильма засчитана первым заездом. В следующем великаны ещё спят, со второго настоящего просыпаются.
+	local calm = data.Runs < 2
 	active[player] = {
 		seed = seed, started = math.max(Runs.now(), rest[player] or 0), stats = stats, intro = intro,
 		event = if event > os.time() then event else 0, freeUsed = false, revives = 0, window = P.window(),
-		sim = Sim.new(seed, stats, intro, done, home, open), gift = not (data.Settings.l_mush or data.Settings.gift),
+		sim = Sim.new(seed, stats, intro, done, home, open, calm), gift = not (data.Settings.l_mush or data.Settings.gift),
 		next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {},
 	}
 	P.trail[player] = P.window()
 	player:SetAttribute("Running", true)
-	return Net.ok({ seed = seed, stats = stats, intro = intro, done = done, home = home, open = open })
+	return Net.ok({ seed = seed, stats = stats, intro = intro, done = done, home = home, open = open, calm = calm })
 end
 
 -- Конец заезда: последний кусок ленты и его номер.

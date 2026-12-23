@@ -5,6 +5,7 @@ local Zones = require(script.Parent.Zones)
 local Balance = require(script.Parent.Balance)
 local Track = require(script.Parent.Track)
 local PetData = require(script.Parent.PetData)
+local Strike = require(script.Parent.Strike)
 
 -- revive и gift тоже ввод: спасение после поимки и полная шкала рывка в уроке. Сервер проигрывает заезд по тем же нажатиям.
 export type Input = { steer: number, jump: boolean, nitro: boolean, revive: boolean?, gift: boolean? }
@@ -20,6 +21,7 @@ export type State = {
 	mud: number, magnet: number, wild: Chase?, wildNext: number, got: { number }, lost: number?,
 	revives: number, ghost: number, air: boolean, caught: boolean, done: boolean, zone: number,
 	nearCount: number, smashCount: number,
+	giant: Strike.Live?, giantNext: number, grace: number, -- кто сейчас бьёт и кто следующий. 0: великанов в этом заезде нет. grace: сколько ещё после удара хранитель не ловит
 	tamed: { [number]: boolean }, taken: { [number]: boolean }, near: { [number]: boolean }, chunks: { [number]: { Track.Item } },
 }
 
@@ -43,9 +45,12 @@ end
 
 -- Закрытые ворота: за сколько до них заезд кончается. Дальше сани докатываются сами, упряжке перед ними нужно место.
 S.BRAKE = 300
+-- После удара великана столько секунд хранитель держится не ближе этого: мгновенной поимки не бывает.
+S.GRACE = { time = 1.2, lead = 14 }
 
 -- done: миры, чьи звери на этой трассе уже пойманы. home: из какого мира едем, open: последний открытый, за ним ворота закрыты.
-function S.new(seed: number, stats: Balance.RunStats, intro: boolean?, done: { number }?, home: number?, open: number?): State
+-- calm: новичок, великаны его ещё не трогают.
+function S.new(seed: number, stats: Balance.RunStats, intro: boolean?, done: { number }?, home: number?, open: number?, calm: boolean?): State
 	local taken = {}
 	local from = Balance.startAt(home or 1)
 	local shut = Zones.list[(open or #Zones.list) + 1]
@@ -60,8 +65,14 @@ function S.new(seed: number, stats: Balance.RunStats, intro: boolean?, done: { n
 		lead = if intro then 60 else Balance.LEAD_START, slow = 0, boost = 0, nitro = 0, energy = 0.5,
 		shields = stats.shields, coins = 0, coinCount = 0, eggs = {}, combo = 0,
 		nearCount = 0, smashCount = 0, revives = 0, ghost = 0, air = false, caught = false, done = false, zone = home or 1,
+		giant = nil, giantNext = if intro or calm then 0 else 1, grace = 0,
 		taken = {}, near = {}, chunks = {},
 	}
+	-- Великаны позади старта не в счёт.
+	local giants = if s.giantNext > 0 then Track.giantsOf(seed) else {}
+	while giants[s.giantNext] and giants[s.giantNext].d < from do
+		s.giantNext += 1
+	end
 	if from > 0 then
 		S.clear(s, S.ROOM.zone) -- у ворот мира хранителю и саням нужно место
 	end
@@ -88,6 +99,11 @@ end
 -- Гейзер и кристалл опасны половину времени.
 function S.pulseOn(item: Track.Item, t: number): boolean
 	return (t + (item.phase :: number)) % 2.4 < 1.2
+end
+
+-- С этого расстояния великан бьёт. Удар привязан к приближению саней: от предупреждения до него всегда Strike.WARN секунд.
+function S.reach(s: State): number
+	return math.max(s.v, s.stats.cruise * 0.9) * Strike.WARN
 end
 
 -- На время сцены препятствия закрывали бы хранителя: сани и звери их больше не видят. Монеты, яйца, трамплин и пропасть остаются.
@@ -157,7 +173,7 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	s.d += s.v * dt
 
 	-- Руль.
-	local side = (40 + s.v * 0.13) * math.clamp(input.steer, -1, 1)
+	local side = (40 + s.v * 0.13) * (math.clamp(input.steer, -1, 1) + S.wind(s))
 	s.vx += (side - s.vx) * math.min(1, 9 * dt)
 	s.x = math.clamp(s.x + s.vx * dt, -HALF + SLED, HALF - SLED)
 
@@ -198,6 +214,7 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	end
 
 	S.chase(s, dt, events)
+	S.strike(s, dt, before, events)
 
 	-- Йети.
 	local pace = Balance.chasePace(s.d, s.t, s.from)
@@ -211,6 +228,10 @@ function S.step(s: State, dt: number, input: Input): { Event }
 		end
 	else
 		s.lead = math.min(Balance.LEAD_MAX, s.lead + (s.v - pace) * dt)
+		if s.grace > 0 then
+			s.grace -= dt
+			s.lead = math.max(s.lead, S.GRACE.lead)
+		end
 		if s.lead <= 0 and s.ghost <= 0 then
 			s.lead = 0
 			s.caught = true
@@ -270,6 +291,111 @@ function S.chase(s: State, dt: number, events: { Event })
 		s.lost = w.zone
 		table.insert(events, { kind = "escaped", value = w.zone })
 	end
+end
+
+-- Удар или столкновение: сани теряют ход, серия близких проездов обрывается.
+local function stumble(s: State)
+	s.slow = 0.85
+	s.boost = 0
+	s.combo = 0
+	s.v *= 0.5
+end
+
+-- Насколько ветер великана тянет сани вбок, в долях полного руля.
+function S.wind(s: State): number
+	local g = s.giant
+	if g and g.shape == "wind" then
+		for _, blow in g.blows do
+			if blow.kind == "wind" and g.t > blow.at and g.t < blow.at + blow.hold then
+				return blow.x
+			end
+		end
+	end
+	return 0
+end
+
+-- Награда за проезд рядом с ударом: серия, рывок и столько монеток.
+S.DODGE = { near = 6, combo = 3, energy = 0.15, coins = 12 }
+
+-- Великан: предупреждение, удар, разбор. За встречу задевает не больше одного раза, и хранитель после этого сразу не ловит.
+function S.strike(s: State, dt: number, before: number, events: { Event })
+	local g = s.giant
+	if not g then
+		local spot = if s.giantNext > 0 then Track.giantsOf(s.seed)[s.giantNext] else nil
+		if not spot or s.d + S.reach(s) < spot.d then
+			return
+		end
+		s.giantNext += 1
+		-- Проехали раньше, чем он успел, или сейчас не до него: сани неуязвимы после ворот или идут за диким зверем.
+		if s.d > spot.d - 0.8 * S.reach(s) or s.ghost > 0 or s.wild or s.stop and spot.d > s.stop - 60 then
+			table.insert(events, { kind = "giant_skip", value = spot.id })
+			return
+		end
+		local live = Strike.new(spot, math.max(s.v, s.stats.cruise * 0.9))
+		s.giant = live
+		-- Очень быстрым саням место удара длиннее расчищенного.
+		local far = 0
+		for _, blow in live.blows do
+			far = math.max(far, if blow.b < spot.d + 1e5 then blow.b else 0)
+		end
+		S.clear(s, { s.d - spot.d + 40, far + 20 - s.d })
+		table.insert(events, { kind = "giant", value = spot.id })
+		return
+	end
+	g.t += dt
+	for _, blow in g.blows do
+		local a, b = Strike.span(blow, g.t)
+		local over = b + 3 > before and a - 3 < s.d
+		local on = g.t >= blow.at - 0.02 and g.t < blow.at + blow.hold or blow.run > 0 and g.t > 0.6 and g.t < blow.at + blow.hold
+		if blow.kind == "lift" then
+			if on and over and not g.lifted and not s.air and math.abs(s.x - blow.x) < blow.r then
+				g.lifted = true
+				s.air = true
+				s.vy = 58
+				table.insert(events, { kind = "giant_lift", value = g.id })
+			end
+		elseif blow.kind == "hit" and on and over then
+			local gap = if s.y < blow.h then Strike.miss(blow, s.d, s.x, g.t) else 0.01 -- перепрыгнул
+			g.gap = math.min(g.gap, gap)
+			if gap < 0 and not g.hit then
+				g.hit = true
+				if s.nitro > 0 or s.ghost > 0 then
+					s.smashCount += 1
+					table.insert(events, { kind = "giant_smash", value = g.id })
+				elseif s.shields > 0 then
+					s.shields -= 1
+					table.insert(events, { kind = "giant_shield", value = g.id })
+				else
+					stumble(s)
+					s.grace = S.GRACE.time
+					table.insert(events, { kind = "giant_hit", value = g.id })
+				end
+			end
+		end
+	end
+	-- Конец встречи: время вышло или всё опасное уже позади.
+	local over = g.t >= g.last
+	if not over then
+		over = true
+		for _, blow in g.blows do
+			local _, b = Strike.span(blow, g.t)
+			over = over and (blow.kind ~= "hit" or s.d > b + 6 or g.t > blow.at + blow.hold)
+		end
+	end
+	if not over then
+		return
+	end
+	-- Разошлись. value: 0 задел, 1 мимо, 2 мимо совсем рядом.
+	s.giant = nil
+	local near = not g.hit and g.gap < S.DODGE.near
+	if near then
+		s.nearCount += 1
+		s.combo += S.DODGE.combo
+		s.topCombo = math.max(s.topCombo, s.combo)
+		s.energy = math.min(1, s.energy + S.DODGE.energy)
+		s.coins += Zones.list[g.zone].coin * S.DODGE.coins
+	end
+	table.insert(events, { kind = "giant_end", value = if g.hit then 0 elseif near then 2 else 1 })
 end
 
 function S.touch(s: State, item: Track.Item, before: number, events: { Event })
@@ -346,10 +472,7 @@ function S.touch(s: State, item: Track.Item, before: number, events: { Event })
 					s.shields -= 1
 					table.insert(events, { kind = "shield", item = item })
 				else
-					s.slow = 0.85
-					s.boost = 0
-					s.combo = 0
-					s.v *= 0.5
+					stumble(s)
 					table.insert(events, { kind = "crash", item = item })
 				end
 			elseif not s.near[item.id] and dx < item.r + SLED + 4 and s.d > item.d then

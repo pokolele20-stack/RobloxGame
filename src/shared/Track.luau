@@ -4,6 +4,7 @@
 local Zones = require(script.Parent.Zones)
 local Balance = require(script.Parent.Balance)
 local PetData = require(script.Parent.PetData)
+local Strike = require(script.Parent.Strike)
 
 export type Item = {
 	kind: string, -- block | roller | swing | pulse | drop | mud | bounce | coin | boost | power | rage | egg | ramp | gap
@@ -172,9 +173,17 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 	local step = math.clamp(pace * (1.15 - math.min(0.35, from / 80000)), 62, 190)
 	local d = from + step * (0.3 + rand() * 0.2)
 	local border = z.start > from - T.CHUNK and z.start > 0 or Zones.indexAt(from + T.CHUNK) > zone -- у ворот мира пропасти нет: там стартуют
-	local gapHere = index % 4 == 3 and not calm and not border
+	local giants = T.giantsOf(seed)
+	-- Перед великаном пропасти нет подольше: иначе сани прилетят к удару с трамплина.
+	local gapHere = index % 4 == 3 and not calm and not border and not T.giantAt(giants, from + 50, from + 210 + Balance.yetiPace(from) * 1.6)
 	local eggAt = if index % 2 == 1 then from + T.CHUNK * (0.3 + rand() * 0.4) else nil
 	while d < from + T.CHUNK - step * 0.33 do
+		if T.giantAt(giants, d, d + 6) then
+			-- Здесь бьёт великан: ничего, кроме монет, на дороге нет.
+			coins(d, (rand() - 0.5) * 30, 4)
+			d += step * (0.85 + rand() * 0.4)
+			continue
+		end
 		local roll = rand()
 		if calm then
 			roll = roll * 0.3
@@ -273,15 +282,51 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 	return items
 end
 
--- Список диких зверей последней трассы: chunk зовут сотни раз подряд с одним зерном.
+-- Дикие звери и великаны последней трассы: chunk зовут сотни раз подряд с одним зерном.
 local lastSeed = -1
 local lastWild: { Wild } = {}
-function T.wildOf(seed: number): { Wild }
+local lastGiants: { Strike.Spot } = {}
+local function recall(seed: number)
 	if lastSeed ~= seed then
 		lastSeed = seed
 		lastWild = T.wild(seed) :: { Wild }
+		lastGiants = T.giants(seed, lastWild) :: { Strike.Spot }
 	end
+end
+function T.wildOf(seed: number): { Wild }
+	recall(seed)
 	return lastWild
+end
+function T.giantsOf(seed: number): { Strike.Spot }
+	recall(seed)
+	return lastGiants
+end
+
+-- Великаны трассы. Туда, где бежит дикий зверь, не встают, а пропасти сами уступают им место (fill).
+function T.giants(seed: number, wild: { Wild }): { Strike.Spot }
+	return Strike.places(rng(seed * 29 + 71), function(a: number, b: number): number?
+		for _, w in wild do
+			local stop = w.d + math.max(420, Balance.yetiPace(w.d) * 7)
+			if w.pet ~= "" and stop > a and w.d - 100 < b then
+				return stop
+			end
+		end
+		return nil
+	end)
+end
+-- Великан, чьё место задевает отрезок от d до stop.
+function T.giantAt(giants: { Strike.Spot }, d: number, stop: number?): Strike.Spot?
+	for _, spot in giants do
+		if spot.d > d - 1200 then
+			local a, b = Strike.room(spot)
+			if a > (stop or d) then
+				return nil
+			elseif b > d then
+				return spot
+			end
+		end
+	end
+	return nil
 end
 
 -- Сколько монеток лежит до расстояния d и сколько стоит каждая (для проверки на сервере).

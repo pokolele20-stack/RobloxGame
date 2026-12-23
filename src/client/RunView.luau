@@ -178,10 +178,10 @@ local function updateWild(dt: number, s: Sim.State)
 end
 
 -- crew: готовая упряжка из фильма. Её звери бегут дальше с того же шага, и на стыке не надо строить новых.
-function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, done: { number }?, crew: any, home: number?, open: number?)
-	-- home: из какого мира едем, open: последний открытый.
+function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, done: { number }?, crew: any, home: number?, open: number?, calm: boolean?)
+	-- home: из какого мира едем, open: последний открытый, calm: великаны новичка не трогают.
 	local start = home or 1
-	local s = Sim.new(seed, stats, intro, done, start, open)
+	local s = Sim.new(seed, stats, intro, done, start, open, calm)
 	sim = s
 	TrackView.start(seed, intro, s.from, s.stop, if s.stop then (open :: number) + 1 else nil)
 	-- Первый заезд везёт взятая взаймы легендарная упряжка: видно, к чему идти.

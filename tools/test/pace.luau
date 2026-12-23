@@ -9,14 +9,15 @@ local PetData = require("PetData")
 local Eggs = require("Eggs")
 local Weather = require("Weather")
 local Drill = require("Drill")
+local Strike = require("Strike")
 
 math.randomseed(SEED or 7)
 
 local HARD = { block = true, roller = true, swing = true, pulse = true, drop = true }
 
 -- skill 0..1: точность уклонения
-local function playRun(stats, skill, seed, done, home, open)
-	local s = Sim.new(seed, stats, false, done, home, open)
+local function playRun(stats, skill, seed, done, home, open, calm)
+	local s = Sim.new(seed, stats, false, done, home, open, calm)
 	local hits, near = 0, 0
 	local target, seen = 0, {}
 	while not s.caught and not s.done and s.t < 400 do
@@ -30,7 +31,14 @@ local function playRun(stats, skill, seed, done, home, open)
 				end
 			end
 		end
-		if best then
+		local g, jump = s.giant, false
+		if g and not seen[g] then seen[g] = math.random() < skill and 1 or 2 end
+		if g and g.t > 0.35 then
+			if seen[g] == 1 then
+				local b = g.blows[1]
+				if g.shape == "wave" then jump = (Strike.span(b, g.t) - s.d) / (s.v + b.run) < 0.3 else target = Strike.free(g, s.x, 1) or target end
+			end
+		elseif best then
 			local key = math.floor(best.d / 8)
 			if seen[key] == nil then seen[key] = math.random() < skill end
 			if seen[key] then
@@ -53,8 +61,8 @@ local function playRun(stats, skill, seed, done, home, open)
 		elseif s.wild and math.random() < 0.9 then target = s.wild.x
 		elseif eggX then target = eggX end
 		local steer = math.clamp((target - s.x) / 4, -1, 1)
-		for _, e in Sim.step(s, 1 / 30, { steer = steer, jump = false, nitro = s.energy >= 1 and s.lead < 90 }) do
-			if e.kind == "crash" then hits += 1 elseif e.kind == "near" then near += 1 end
+		for _, e in Sim.step(s, 1 / 30, { steer = steer, jump = jump, nitro = s.energy >= 1 and s.lead < 90 }) do
+			if e.kind == "crash" or e.kind == "giant_hit" then hits += 1 elseif e.kind == "near" then near += 1 end
 		end
 	end
 	return s, hits, near
@@ -89,7 +97,7 @@ local function simulate(skill, hours, label)
 		local rate = Balance.trainRate(Balance.teamPower(crew), tread, rebirths) * w.train
 		local stats = Balance.runStats(speed, up, Balance.bestSled(owned))
 		local seed = (window * 10 + 777770) * 7 + 13
-		local s, hits = playRun(stats, skill, seed, wildDone, Zones.ready(speed), open)
+		local s, hits = playRun(stats, skill, seed, wildDone, Zones.ready(speed), open, runs < 1)
 		for _, zone in s.got do
 			table.insert(wildDone, zone)
 			wilds += 1

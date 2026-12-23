@@ -1,5 +1,5 @@
--- Лента заезда: 300 заездов бота на разной частоте экрана. Сервер по кускам ленты должен получить ровно тот же заезд, до последнего бита.
-local Balance, Sim, Track, Zones, Tape = require("Balance"), require("Sim"), require("Track"), require("Zones"), require("Tape")
+-- Лента заезда: 420 заездов бота на разной частоте экрана. Сервер по кускам ленты должен получить ровно тот же заезд, до последнего бита.
+local Balance, Sim, Track, Zones, Tape, Strike = require("Balance"), require("Sim"), require("Track"), require("Zones"), require("Tape"), require("Strike")
 local FPS = { 24, 30, 60, 75, 144, 240 }
 local HARD = { block = true, roller = true, swing = true, pulse = true, drop = true }
 
@@ -13,6 +13,7 @@ end
 
 -- Куда рулить: мимо препятствий, к яйцам и диким зверям.
 local function aim(s)
+	if s.giant then return Strike.free(s.giant, s.x, 1) or s.x end
 	local best, egg
 	for index = math.floor(s.d / Track.CHUNK), math.floor((s.d + s.v * 1.1) / Track.CHUNK) do
 		for _, it in Sim.chunk(s, index) do
@@ -37,7 +38,7 @@ local function aim(s)
 end
 
 local seen, bytes, secs, parts, frames, shortest = {}, {}, {}, 0, 0, math.huge
-for n = 1, 300 do
+for n = 1, 420 do
 	local rand = Track.rng(n * 6151)
 	local fps = FPS[n % #FPS + 1]
 	local speed = 10 ^ (rand() * 12)
@@ -104,10 +105,10 @@ end
 local list = {}
 for kind, count in seen do table.insert(list, kind .. " " .. count) end
 table.sort(list)
-print("заездов 300, кусков", parts, "кадров", frames, "расхождений 0; самый короткий заезд", math.floor(shortest))
+print("заездов 420, кусков", parts, "кадров", frames, "расхождений 0; самый короткий заезд", math.floor(shortest))
 print(table.concat(list, ", "))
 for _, fps in FPS do print(fps .. " к/с:", math.floor(bytes[fps] / secs[fps]), "байт в секунду") end
-for _, kind in { "zone", "gate", "caught", "revive", "gift", "wild", "tamed", "escaped", "egg", "near", "smash", "crash", "nitro", "jump", "bounce", "ramp", "mud", "boost", "shield" } do assert(seen[kind], "в заездах не встретилось: " .. kind) end
+for _, kind in { "zone", "gate", "caught", "revive", "gift", "wild", "tamed", "escaped", "egg", "near", "smash", "crash", "nitro", "jump", "bounce", "ramp", "mud", "boost", "shield", "giant", "giant_hit", "giant_smash", "giant_shield", "giant_end" } do assert(seen[kind], "в заездах не встретилось: " .. kind) end
 
 -- Кадр, которого настоящая игра не пишет.
 local function raw(long, marks) local b = buffer.create(12) buffer.writeu16(b, 0, long) buffer.writeu8(b, 3, marks) return (Tape.read(b, 0)) end

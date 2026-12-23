@@ -81,7 +81,7 @@ local EMPTY = buffer.create(8)
 -- o: secs сколько ехать, saves сколько раз спастись по-настоящему, away держаться от дикого зверя, hold не отдавать куски, before что сделать с кадром,
 -- out и caught сколько длятся выход хранителя и поимка (у настоящего клиента 2.35 и 2.1).
 local function ride(start, o)
-	local s, reel, out = Sim.new(start.seed, start.stats, false, start.done, start.home, start.open), Tape.new(), {}
+	local s, reel, out = Sim.new(start.seed, start.stats, false, start.done, start.home, start.open, start.calm), Tape.new(), {}
 	local saves, saved, last = o.saves or 0, false, nil
 	now += o.out or 2.35
 	local function cut(final)
@@ -242,7 +242,7 @@ do
 	out[8][2] = half
 	for i = 1, #out - 1 do send(player, unpack(out[i])) end
 	-- Без последних кадров куска сани едут иначе, и дальше, и ближе: сравниваем с такой же короткой лентой, а не с целой.
-	local own = Sim.new(start.seed, start.stats, false, start.done, start.home, start.open)
+	local own = Sim.new(start.seed, start.stats, false, start.done, start.home, start.open, start.calm)
 	for i = 1, #out do for k = 0, Tape.frames(out[i][2]) - 1 do Tape.ride(own, Tape.read(out[i][2], k)) end end
 	r = finish(last) check("укороченный кусок: сигнал о расхождении, итог свой", r.ok and signals.drift == 1 and r.data.distance == math.floor(own.d), r.ok and `{r.data.distance} и {math.floor(own.d)}, {heat()}` or r.code)
 
