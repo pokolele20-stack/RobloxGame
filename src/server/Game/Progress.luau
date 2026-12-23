@@ -21,6 +21,7 @@ local P = require(script.Parent.Profile)
 local Runs = require(script.Parent.Runs)
 local Pets = require(script.Parent.Pets)
 local Quests = require(script.Parent.DailyQuests)
+local Drill = require(script.Parent.Drill)
 
 local T = Net.T
 local Progress = {}
@@ -62,7 +63,7 @@ function Progress.train(player: Player, dt: number)
 	end
 	local running = Runs.isRunning(player)
 	local mill = not running and onMill(player)
-	local work = if running then Balance.RUN_TRAIN elseif mill then Balance.MILL_TRAIN else Balance.PASSIVE
+	local work = if running or Drill.isPulling(player) then Balance.RUN_TRAIN elseif mill then Balance.MILL_TRAIN else Balance.PASSIVE
 	local rate = P.rate(player, data) * work
 	Progress.addSpeed(data, rate * dt)
 	PlayerData.MarkDirty(profile)

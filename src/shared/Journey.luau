@@ -12,7 +12,7 @@ end
 
 local J = {}
 J.steps = {
-	coins("hatch", 1, 1), coins("far", 1500, 1), item("sled", 2, "treat"), item("wild", 1, "egg_snow"), coins("tread", 2, 2),
+	coins("hatch", 1, 1), item("drill", 1, "treat"), coins("far", 1500, 1), item("sled", 2, "treat"), item("wild", 1, "egg_snow"), coins("tread", 2, 2),
 	item("near", 10, "potion_coins"), item("far", 3000, "egg_pine"), item("hatch", 4, "treat", 2), coins("up", 3, 3), item("level", 5, "egg_pine"),
 	item("rebirth", 1, "egg_pine", 2), coins("far", 5000, 4), item("combo", 8, "potion_speed"), item("tread", 3, "treat", 2), item("sled", 3, "potion_luck"),
 	item("far", 6500, "egg_crystal", 2), item("wild", 4, "treat", 3), coins("smash", 25, 5), item("index", 8, "egg_crystal", 2), item("fuse", 1, "potion_luck"),

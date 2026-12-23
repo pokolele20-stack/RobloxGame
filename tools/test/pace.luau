@@ -8,8 +8,9 @@ local Zones = require("Zones")
 local PetData = require("PetData")
 local Eggs = require("Eggs")
 local Weather = require("Weather")
+local Drill = require("Drill")
 
-math.randomseed(7)
+math.randomseed(SEED or 7)
 
 local HARD = { block = true, roller = true, swing = true, pulse = true, drop = true }
 
@@ -72,7 +73,7 @@ local function simulate(skill, hours, label)
 	local reached = {}
 	local nests = {}
 	local lastZone = 1
-	local longest, runTime = 0, 0
+	local longest, runTime, drills = 0, 0, 0
 	local function team()
 		table.sort(pets, function(a, b) return PetData.power(a.s, a.m, a.x) > PetData.power(b.s, b.m, b.x) end)
 		local out = {}
@@ -94,6 +95,17 @@ local function simulate(skill, hours, label)
 			give(Track.wild(seed)[zone].pet, Eggs.mutation(math.random(), w.luck * w.mutation))
 		end
 		for _, pet in crew do pet.x += s.t * Balance.RUN_TRAIN + 22 end
+		-- Тренировка вдвоём: каждый зверь упряжки раз на трассу, 35 с тяги и 8 с на переходы, остальные тем временем на дорожках.
+		for _, pet in (if DRILL == false then {} else crew) do
+			if PetData.level(pet.x) < PetData.MAX_LEVEL and pet.t ~= window then
+				pet.t = window
+				for _ = 1, 100 do pet.x += Drill.xp(PetData.level(pet.x)) end
+				for _, other in crew do other.x += 35 * Balance.RUN_TRAIN + 8 end
+				t += 43
+				speed += rate * (35 * Balance.RUN_TRAIN + 8)
+				drills += 1
+			end
+		end
 		runs += 1
 		runTime += s.t
 		best = math.max(best, s.d)
@@ -160,6 +172,7 @@ local function simulate(skill, hours, label)
 	local kinds, top = 0, 0
 	for _ in species do kinds += 1 end
 	for _, pet in pets do top = math.max(top, PetData.level(pet.x)) end
+	print(string.format("  тренировок вдвоём %d", drills))
 	print(string.format("  диких поймано %d, видов %d, яиц %d, лучший уровень %d", wilds, kinds, hatched, top))
 	print(string.format("%s: заездов %d, средний %.0f с, лучший %.0f studs, перерождений %d, петов %d, runners %d", label, runs, runTime / runs, best, rebirths, #pets, up.runners or 0))
 end

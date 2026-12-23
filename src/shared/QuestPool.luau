@@ -8,6 +8,7 @@ local pool: { { Quest } } = {
 		{ id = "coins200", kind = "pickup", goal = 200, en = "Pick up 200 coins on the trail", ru = "Собери 200 монет на трассе", reward = { item = "potion_coins", count = 1 } },
 		{ id = "wild2", kind = "wild", goal = 2, en = "Tame 2 wild animals", ru = "Приручи 2 диких зверей", reward = { item = "treat", count = 3 } },
 		{ id = "near25", kind = "near", goal = 25, en = "Shave past 25 obstacles", ru = "Обойди впритирку 25 препятствий", reward = { item = "potion_speed", count = 1 } },
+		{ id = "drill3", kind = "drill", goal = 3, en = "Train 3 pets by hand", ru = "Потренируй 3 зверей сам", reward = { item = "treat", count = 2 } },
 	},
 	{
 		{ id = "dist20k", kind = "distance", goal = 20000, en = "Cover 20,000 m", ru = "Проедь 20 000 метров", reward = { item = "egg_crystal", count = 1 } },
@@ -31,6 +32,6 @@ end
 
 local M = { byId = byId }
 function M.forDay(day: number): { Quest }
-	return { pool[1][1 + day % 4], pool[2][1 + (day * 3 + 1) % 4], pool[3][1 + (day + math.floor(day / 3)) % 3] }
+	return { pool[1][1 + day % #pool[1]], pool[2][1 + (day * 3 + 1) % #pool[2]], pool[3][1 + (day + math.floor(day / 3)) % #pool[3]] }
 end
 return M

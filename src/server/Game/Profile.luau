@@ -20,7 +20,7 @@ local Policy = require(LF.Policy)
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
 local Push = require(script.Parent.Push)
 
-export type PetRow = { s: string, m: string, x: number } -- вид, окрас, опыт
+export type PetRow = { s: string, m: string, x: number, t: number?, b: number? } -- вид, окрас, опыт, окно последней тренировки, рекорд тяги
 export type Data = {
 	Speed: number, Best: number, Tread: number, Up: { [string]: number }, Rebirths: number,
 	Pets: { [string]: PetRow }, Team: { string }, Index: { [string]: boolean },

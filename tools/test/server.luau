@@ -36,7 +36,7 @@ Leaderboard.Add = function() end
 require(LF.Codes).Init(Secrets.Codes)
 local Eggs, PetData, Sleds, Steps = require(RS.Shared.Eggs), require(RS.Shared.PetData), require(RS.Shared.Balance).sledList, require(RS.Shared.Journey)
 require(LF.DailyRewards).Init(Config.Daily)
-for _, n in { "Profile", "DailyQuests", "Pets", "Runs", "Progress", "Events", "Store", "Journey", "Merchant" } do require(G[n]).Init() end
+for _, n in { "Profile", "DailyQuests", "Pets", "Runs", "Progress", "Drill", "Events", "Store", "Journey", "Merchant" } do require(G[n]).Init() end
 
 local P, Balance, Track = require(G.Profile), require(RS.Shared.Balance), require(RS.Shared.Track)
 local player = Instance.new("Folder")
@@ -91,6 +91,27 @@ call("Trade.Buy", 3) call("Trade.Buy", 3)
 r = call("Trade.Buy", 3) check("товар кончился", r.code == "SoldOut", r.code)
 local uid = data.Team[1]
 r = call("Pets.Feed", uid) check("лакомство растит зверя", r.ok and r.data.level > 1 and data.Pets[uid].x >= 900, r.code)
+-- тренировка вдвоём: часы сервера подменить нельзя, поэтому ждём по-настоящему, но недолго
+local Rules = require(RS.Shared.Drill)
+local pup = P.addPet(data, "leaf_pangolin", "normal")
+local cub = data.Pets[pup]
+r = call("Drill.Pull", 5, 0) check("тянуть без тренировки нельзя", r.code == "Late", r.code)
+r = call("Drill.Start", "00000000-0000-0000-0000-000000000000") check("чужого зверя не потренировать", not r.ok, r.code)
+r = call("Drill.Start", pup) check("тренировка началась", r.ok and r.data.s == "leaf_pangolin" and r.data.best == 0, r.code)
+local boards = Rules.boards(r.data.seed)
+r = call("Drill.Pull", 60, 0) check("лишние рывки не засчитаны", r.ok and r.data.meters <= Rules.RATE * 1.5, r.ok and r.data.meters or r.code)
+local had = r.data.meters
+r = call("Drill.Pull", 0, 3) check("табличка, которой ещё нет, не засчитана", r.ok and r.data.meters == had, r.ok and r.data.meters or r.code)
+task.wait(boards[1].at)
+r = call("Drill.Pull", 0, 1) check("первая табличка ×1,5", r.ok and math.abs(r.data.meters - had - 1.5) < 0.01, r.ok and (r.data.meters - had) or r.code)
+r = call("Drill.Pull", 0, 1) check("одна табличка один раз", r.ok and math.abs(r.data.meters - had - 1.5) < 0.01, r.ok and (r.data.meters - had) or r.code)
+local was = cub.x
+check("помощь ×100 растит зверя", grants.Pull100(player, profile, {}) == true and cub.x - was == 100 * Rules.xp(PetData.level(was)) and pushes["Drill.Help"].mult == 100, cub.x - was)
+r = call("Drill.Stop") check("итог: метры и рекорд", r.ok and r.data.meters == math.floor(had + 1.5) and cub.b == r.data.meters, r.ok and r.data.meters or r.code)
+r = call("Drill.Start", pup) check("зверь устал до новой трассы", r.code == "Tired", r.code)
+cub.t = nil cub.x = 18000
+r = call("Drill.Start", pup) check("взрослого не тренируют", r.code == "Max", r.code)
+data.Pets[pup] = nil
 -- дикий зверь: честный результат возможен только со временем, поэтому берём очень быстрые сани
 local wild = Track.wild(workspace:GetAttribute("TrackSeed"))
 call("Run.Start")

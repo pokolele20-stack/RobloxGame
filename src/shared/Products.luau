@@ -25,6 +25,8 @@ Products.products = {
 	CoinsL = { id = 3750423398, price = 399, order = 5, mult = 200, en = "Sled full of coins", ru = "Гора монет", den = "About 200 of your best runs.", dru = "Как 200 твоих лучших заездов." },
 	Potions = { id = 3750423418, price = 79, order = 6, en = "Six potions", ru = "Набор зелий", den = "Three for training, three for coins.", dru = "3 зелья скорости и 3 зелья монет." },
 	YetiEvent = { id = 3750423435, price = 249, order = 7, en = "Wake the Yeti", ru = "Разбудить йети", den = "Everyone on the server gets a shot at its eggs.", dru = "Запускает событие йети для всего сервера." },
+	Pull50 = { id = 0, price = 19, order = 93, hidden = true, en = "The pack pulls", ru = "Стая тянет", den = "x50 on one pull. The rest of your team grabs the rope.", dru = "Один рывок x50: за верёвку берётся вся упряжка." },
+	Pull100 = { id = 0, price = 35, order = 94, hidden = true, en = "The Yeti pushes", ru = "Йети толкает", den = "x100 on one pull. About one whole level for this pet.", dru = "Один рывок x100: около одного уровня этому зверю." },
 	Revive = { id = 3750423449, price = 19, order = 90, hidden = true, en = "Slip away", ru = "Спастись!", den = "", dru = "" },
 	SkipHatch = { id = 3750423458, price = 15, order = 91, hidden = true, paidRandom = true, en = "Hatch now", ru = "Открыть сразу", den = "", dru = "" },
 } :: { [string]: any }

@@ -19,7 +19,7 @@ Config.Leaderboard.boards.Rebirths.source = function(_, p) return p.Data.Game.Re
 step("Leaderboard", function() require(LF.Leaderboard).Init(Config.Leaderboard) end)
 step("Codes", function() require(LF.Codes).Init(Secrets.Codes) end)
 step("DailyRewards", function() require(LF.DailyRewards).Init(Config.Daily) end)
-for _, n in { "Profile", "Journey", "DailyQuests", "Pets", "Runs", "Progress", "Events", "Merchant", "Store" } do
+for _, n in { "Profile", "Journey", "DailyQuests", "Pets", "Runs", "Progress", "Drill", "Events", "Merchant", "Store" } do
 	step(n, function() require(Game[n]).Init() end)
 end
 step("Receipts.Start", function() require(LF.Receipts).Start() end)

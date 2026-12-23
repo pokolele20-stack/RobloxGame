@@ -15,6 +15,8 @@ local Pets = require(script.Parent.Pets)
 local Runs = require(script.Parent.Runs)
 local Events = require(script.Parent.Events)
 local Progress = require(script.Parent.Progress)
+local Drill = require(script.Parent.Drill)
+local Rules = require(Shared.Drill)
 
 local Store = {}
 
@@ -77,6 +79,10 @@ function Store.Init()
 	end)
 	Receipts.SetCustomGrant("Revive", Runs.grantRevive)
 	Receipts.SetPromptCheck("Revive", Runs.canRevive)
+	for _, help in Rules.HELP do
+		Receipts.SetCustomGrant(help.key, Drill.grantHelp(help.mult))
+		Receipts.SetPromptCheck(help.key, Drill.canHelp)
+	end
 	Receipts.SetCustomGrant("SkipHatch", Pets.grantSkip)
 	Receipts.SetPromptCheck("SkipHatch", Pets.canSkip)
 end
