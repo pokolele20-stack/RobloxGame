@@ -48,6 +48,7 @@ export RBX_KEY_FILE=<файл с ключом вне репозитория> WEB
 | `RBX_VERSION=$(cat out/draft) bash tools/roblox/run_luau.sh tools/test/boot.luau` | настоящий старт сервера: каждый модуль поднимается по очереди, печатает ok или FAIL |
 | `bash tools/preview/shoot.sh run camp main phone hatch hop icons teams` | кадры настоящего клиента: код исполняется в облаке Roblox, рисует Chromium. Берёт опубликованное место, поэтому сначала publish |
 | `bash tools/preview/shoot.sh worlds:1,2` | миры по номерам. `camp:1` снимает лагерь и окна по-русски |
+| `bash tools/preview/shoot.sh props:1` … `props:8`, `props:9`, `props:10` | все предметы вблизи: миры, лагерь, яйца и мелочи |
 | `python3 tools/preview/sheet.py лист.jpg кадр ...` | склейка по два кадра в ряд |
 | `bash tools/roblox/test.sh` | сервер в Roblox: 49 проверок, в конце «ВСЁ ПРОШЛО» |
 | `python3 tools/test/bundle.py tools/test/track.luau`, затем `luau out/test.luau` | 60 трасс до 34 000 м: каждую стену можно объехать, предметы не лежат друг в друге. Все счётчики 0 |
