@@ -217,7 +217,7 @@ E.crystal_dimetrodon = { time = 3.5, hero = { turn = -0.42, high = 0.16, look = 
 		{ 2.05, far, -h * 0.04, yaw = -1.2 },
 		{ 2.65, far + h * 0.04, -h * 0.08, yaw = -0.62 },
 		{ 5, far + h * 0.04, -h * 0.08, yaw = -0.6 },
-	})
+	}, 0, 0.36)
 	-- Парус лежит назад и встаёт лучами: передний, средний, задний.
 	local fold = { SailA = V3(-1.05, 0, 0), SailB = V3(-0.9, 0, 0), SailC = V3(-0.75, 0, 0) }
 	local raw = bones(e, {
@@ -326,8 +326,8 @@ end
 E.crystal_dragon = { time = 5, hero = { turn = 0.42, high = 0.2, look = 0.54, see = 1.44 }, shots = {
 	{ t = 0, turn = 0.12, high = 0.07, look = 0.4, see = 1.15, on = 0 },
 	{ t = 0.75, turn = 0.08, high = 0.2, look = 0.66, see = 1.5, on = 0.1 },
-	{ t = 1.4, turn = 0.02, high = 0.4, look = 0.74, see = 1.45, on = 0.5 },
-	{ t = 2.2, turn = -0.08, high = 0.4, look = 0.62, see = 1.2, on = 0.6 },
+	{ t = 1.4, turn = 0.02, high = 0.42, look = 0.62, see = 1.45, on = 0.5 },
+	{ t = 2.2, turn = -0.08, high = 0.42, look = 0.56, see = 1.2, on = 0.6 },
 	{ t = 2.45, turn = -0.2, high = 0.36, look = 0.0, see = 0.95, node = "Head", fov = 46, cut = true },
 	{ t = 2.78, turn = -0.05, high = 0.36, look = 0.0, see = 0.95, node = "Head", fov = 46 },
 	{ t = 3.12, turn = 0.2, high = 0.5, look = 0.46, see = 1.7 },
@@ -352,7 +352,7 @@ E.crystal_dragon = { time = 5, hero = { turn = 0.42, high = 0.2, look = 0.54, se
 	end
 	local rest = V3(0, home.Y + h * 0.03, home.Z)
 	local way = curve({
-		V3(0, -h * 0.4, 0), V3(0, h * 0.3, 0), V3(h * 0.12, h * 1.0, h * 0.12), V3(h * 0.8, h * 1.36, h * 0.45), V3(h * 0.4, h * 1.22, h * 1.2), V3(-h * 0.75, h * 0.98, h * 1.0),
+		V3(0, -h * 0.4, 0), V3(0, h * 0.3, 0), V3(h * 0.12, h * 0.9, h * 0.12), V3(h * 0.8, h * 1.14, h * 0.45), V3(h * 0.4, h * 1.06, h * 1.2), V3(-h * 0.75, h * 0.9, h * 1.0),
 		V3(-h * 1.1, h * 0.62, h * 0.1), V3(-h * 0.55, h * 0.4, -h * 0.65), V3(h * 0.3, h * 0.42, -h * 0.62), V3(h * 0.68, h * 0.62, h * 0.05), V3(h * 0.3, h * 0.72, h * 0.5), rest + V3(0, h * 0.12, h * 0.22), rest,
 	})
 	-- Разгон из скорлупы, ровный полёт, торможение у места.
@@ -568,9 +568,9 @@ E.dune_secretary = { time = 3.6, bowl = true, hero = { turn = 0.42, high = 0.2, 
 	{ t = 0, turn = 0.18, high = 0.4, look = 0.42, see = 0.9, on = 0 },
 	{ t = 0.8, turn = 0.0, high = 0.34, look = 0.42, see = 0.85, on = 0 },
 	{ t = 1.15, turn = -0.05, high = 0.1, look = 0.42, see = 1.35, on = 0.6 },
-	{ t = 2.0, turn = 0.0, high = 0.07, look = 0.4, see = 1.18 },
-	{ t = 2.55, turn = 0.1, high = 0.05, look = 0.4, see = 1.12 },
-	{ t = 2.75, turn = 0.15, high = 0.06, look = 0.4, see = 1.2 },
+	{ t = 2.0, turn = 0.0, high = 0.09, look = 0.45, see = 1.26 },
+	{ t = 2.55, turn = 0.1, high = 0.08, look = 0.46, see = 1.22 },
+	{ t = 2.75, turn = 0.15, high = 0.08, look = 0.44, see = 1.26 },
 }, play = function(e: any): Move
 	local h = e.tall
 	local x = -h * 0.34
@@ -594,15 +594,15 @@ E.dune_secretary = { time = 3.6, bowl = true, hero = { turn = 0.42, high = 0.2, 
 		{ 1.5, { neck = 0.12, head = 0.06, tail = 0.15 } }, { 1.95, { neck = 0.1, head = 0.05, tail = 0.15 } },
 		-- Увидела: шея вниз, один глаз на песок. Потом нога медленно вверх и пауза.
 		{ 2.12, { neck = -0.35, head = -0.25, tilt = 0.35, tail = 0.3 } }, { 2.3, { neck = -0.3, head = -0.2, tilt = 0.3, FR = { 0.12, -0.05, -0.5 }, tail = 0.4 } },
-		{ 2.46, { neck = -0.1, head = -0.25, FR = { 0.6, -0.4, 0.9 }, pitch = 0.1, lift = 0.02, beat = 0.7, spread = 1, tail = 0.1 } },
-		{ 2.62, { neck = -0.08, head = -0.28, FR = { 0.62, -0.45, 1.1 }, pitch = 0.12, lift = 0.03, beat = 0.9, spread = 1, tail = 0.05 } },
+		{ 2.46, { neck = -0.1, head = -0.25, FR = { 0.85, -0.5, 0.9 }, pitch = 0.1, lift = 0.02, beat = 0.7, spread = 1, tail = 0.1 } },
+		{ 2.62, { neck = -0.08, head = -0.28, FR = { 0.9, -0.55, 1.1 }, pitch = 0.12, lift = 0.03, beat = 0.9, spread = 1, tail = 0.05 } },
 		{ 2.7, { neck = -0.4, head = -0.1, FR = { 0.02, -0.42, 0 }, pitch = -0.14, lift = -0.05, beat = -0.6, spread = 1, tail = 0.6 } },
 		{ 2.88, { neck = -0.32, head = -0.15, FR = { 0.02, -0.42, 0 }, pitch = -0.1, lift = -0.03, tail = 0.4 } },
 		{ 3.25, { neck = 0.2, head = 0.12, FR = { 0.02, -0.42, 0 }, chest = 0.08, beat = 0.55, spread = 1, tail = 0.1 } }, { 3.7, { neck = 0.16, head = 0.08, FR = { 0.02, -0.42, 0 }, beat = 0.3, spread = 0.8 } },
 		{ 4.4, {} },
 	})
-	local pot = e:prop("desert_bit2", h * 0.25, HIDE)
-	local foot = V3(x - h * 0.16, 0, -h * 0.3)
+	local pot = e:prop("desert_bit2", h * 0.22, HIDE)
+	local foot = V3(x - h * 0.2, 0, -h * 0.3)
 	local kick, hit = 0.89, 2.7
 	e:cue(kick, function()
 		e:shatter()
@@ -650,8 +650,8 @@ E.dune_ammit = { time = 4.3, hero = { turn = 0.44, high = 0.12, look = 0.38, see
 	{ t = 1.7, turn = 0.5, high = 0.4, look = 0.03, see = 0.44, node = "Head", fov = 34 },
 	{ t = 1.75, turn = 0.3, high = 0.05, look = 0.34, see = 1.1, cut = true },
 	{ t = 2.6, turn = 0.22, high = 0.05, look = 0.4, see = 1.2 },
-	{ t = 3.3, turn = 0.3, high = 0.07, look = 0.46, see = 0.98 },
-	{ t = 3.75, turn = 0.34, high = 0.09, look = 0.42, see = 1.08 },
+	{ t = 3.3, turn = 0.3, high = 0.08, look = 0.5, see = 1.12 },
+	{ t = 3.75, turn = 0.34, high = 0.1, look = 0.47, see = 1.16 },
 }, play = function(e: any): Move
 	local h = e.tall
 	local turq = c("7DFFE9")
@@ -747,8 +747,8 @@ E.dune_ammit = { time = 4.3, hero = { turn = 0.44, high = 0.12, look = 0.38, see
 end }
 
 -- Ночь. Лев встаёт из осколков на дыбы выше всего мира и рушится. Медленные лапы на зрителя, закрытые глаза, открыл, поднял голову, и с его гривы начинается день.
-E.sun_lion = { time = 5.3, hero = { turn = 0.4, high = 0.1, look = 0.36, see = 1.3 }, shots = {
-	{ t = 0, turn = 0.35, high = 0.06, look = 0.42, see = 1.15, on = 0 },
+E.sun_lion = { time = 5.1, hero = { turn = 0.4, high = 0.1, look = 0.36, see = 1.3 }, shots = {
+	{ t = 0, turn = 0.35, high = 0.06, look = 0.56, see = 1.32, on = 0 },
 	{ t = 0.8, turn = 0.42, high = 0.05, look = 0.52, see = 1.22, on = 0.5 },
 	{ t = 1.4, turn = 0.4, high = 0.05, look = 0.36, see = 1.08, on = 0.6 },
 	{ t = 1.75, turn = -0.42, high = 0.05, look = 0.13, see = 0.5, on = 0.75, cut = true },
@@ -781,7 +781,7 @@ E.sun_lion = { time = 5.3, hero = { turn = 0.4, high = 0.1, look = 0.36, see = 1
 		e:puff_(V3(0, 0, 0), 10, h * 0.14, 24)
 	end)
 	e:cue(fall, function()
-		e:slam(V3(0, 0, -h * 0.25), 1.6, "crash")
+		e:slam(V3(0, 0, -h * 0.25), 1.2, "crash")
 		Sound.play("land", 0.7)
 	end)
 	e:cue(3.14, function()
