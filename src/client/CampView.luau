@@ -234,20 +234,45 @@ function Camp.build()
 		solid(Vector3.new(4, 100, (to - from).Magnitude + 4), CFrame.lookAt((from + to) / 2, to))
 	end
 	Rig.static("snow_big", nil, CFrame.new(-210, -4, 250) * CFrame.Angles(0, -2.2, 0), nil, folder)
-	-- Лес по склонам и мелочь.
-	local TREES = { "pine_a", "pine_b", "snow_a", "pine_a", "snow_b", "pine_c", "snow_c" }
+	-- Лес и мелочь до подножий: дальше margin от скал, иначе кроны торчали прямо из камня.
+	local function clear(x: number, z: number, margin: number): boolean
+		local inside = false
+		for i, a in EDGE do
+			local b = EDGE[i % #EDGE + 1]
+			local wide, deep = b[1] - a[1], b[2] - a[2]
+			local u = math.clamp(((x - a[1]) * wide + (z - a[2]) * deep) / (wide * wide + deep * deep), 0, 1)
+			if math.sqrt((x - a[1] - wide * u) ^ 2 + (z - a[2] - deep * u) ^ 2) < margin then
+				return false
+			end
+			if (a[2] > z) ~= (b[2] > z) and x < wide * (z - a[2]) / deep + a[1] then
+				inside = not inside
+			end
+		end
+		return inside
+	end
+	local TREES = { "snow_a", "snow_b", "snow_a", "snow_a", "snow_c", "snow_a" }
 	for i = 1, 64 do
 		local side = if i % 2 == 0 then 1 else -1
-		local x, z = side * (142 + rand() * 124), 300 - rand() * 440 -- не ближе: камера за спиной игрока у края площадки попадала внутрь дерева
+		local x, z = 0, 0
+		for _ = 1, 30 do
+			x, z = side * (142 + rand() * 104), 260 - rand() * 400
+			if clear(x, z, 13) then
+				break
+			end
+		end
+		-- x от 142, не ближе: камера за спиной игрока у края площадки попадала внутрь дерева
 		local id = TREES[1 + math.floor(rand() * #TREES)]
-		if (Vector3.new(x, 0, z) - YETI.Position).Magnitude > 48 then
+		if clear(x, z, 13) and (Vector3.new(x, 0, z) - YETI.Position).Magnitude > 48 then
 			tree(id, 0.8 + rand() * 0.5, CFrame.new(x, -0.3, z) * CFrame.Angles(0, rand() * 6.28, 0), folder)
 		end
 	end
 	for i = 1, 40 do
 		local side = if i % 2 == 0 then 1 else -1
 		local id = if rand() < 0.5 then "snow_bit1" else "snow_bit2"
-		Rig.static(id, Rig.tall(id) * (0.8 + rand() * 0.8), CFrame.new(side * (104 + rand() * 60), 0, 290 - rand() * 420) * CFrame.Angles(0, rand() * 6.28, 0), nil, folder)
+		local x, z = side * (104 + rand() * 60), 290 - rand() * 420
+		if clear(x, z, 3) then
+			Rig.static(id, Rig.tall(id) * (0.8 + rand() * 0.8), CFrame.new(x, 0, z) * CFrame.Angles(0, rand() * 6.28, 0), nil, folder)
+		end
 	end
 	-- Свободная площадка не пустует: рама и деревья, пока не придёт хозяин.
 	for i = 1, 8 do

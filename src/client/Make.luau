@@ -42,10 +42,10 @@ function Make.anchor(at: CFrame, parent: Instance): Part
 	return p
 end
 
-export type Burst = { color: Color3, color2: Color3?, size: number, life: number, speed: number, spread: number?, rate: number?, smoke: boolean?, glow: number?, gravity: number?, drag: number? }
+export type Burst = { color: Color3, color2: Color3?, size: number, life: number, speed: number, spread: number?, rate: number?, smoke: boolean?, glow: number?, tex: string?, gravity: number?, drag: number? }
 function Make.emitter(parent: Instance, o: Burst): ParticleEmitter
 	local e = Instance.new("ParticleEmitter")
-	e.Texture = if o.smoke then "rbxasset://textures/particles/smoke_main.dds" else "rbxasset://textures/particles/sparkles_main.dds"
+	e.Texture = if o.tex then o.tex elseif o.smoke then "rbxasset://textures/particles/smoke_main.dds" else "rbxasset://textures/particles/sparkles_main.dds"
 	e.Color = ColorSequence.new(o.color, o.color2 or o.color)
 	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, o.size), NumberSequenceKeypoint.new(1, if o.smoke then o.size * 2 else 0) })
 	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, if o.smoke then 0.35 else 0), NumberSequenceKeypoint.new(1, 1) })

@@ -18,6 +18,8 @@ local Party = require(script.Parent.Party)
 local Make = require(script.Parent.Make)
 local Fx = require(script.Parent.Fx)
 local Entrances = require(script.Parent.Entrances)
+local HatchWorld = require(script.Parent.HatchWorld)
+local Art = require(script.Parent.Art)
 
 local Hatch = {}
 local STAGE = CFrame.new(0, 2000, 4000) * CFrame.Angles(0, math.pi, 0) -- -Z сцены смотрит на солнце: там стоит камера
@@ -112,16 +114,30 @@ function Show.burst(e: any, at: Vector3, n: number, color: Color3, speed: number
 		local size3 = V3(k * (0.3 + rnd() * 0.3), k * (0.9 + rnd() * 0.7), k * (0.5 + rnd() * 0.5))
 		e:toss(e:shard(size3, CFrame.new(at + dir * s) * CFrame.Angles(rnd() * 6, rnd() * 6, 0), color:Lerp(WHITE, rnd() * 0.35)), dir * speed * (0.6 + rnd() * 0.7))
 	end
-	Fx.burst(STAGE * CFrame.new(at), n, { color = color, color2 = WHITE, size = s * 1.6, life = 0.7, speed = speed })
+	local here = STAGE * CFrame.new(at)
+	Fx.burst(here, n, { color = color, color2 = WHITE, size = s * 2.6, life = 0.8, speed = speed, tex = Art.star, glow = 1 })
+	Fx.burst(here, math.ceil(n * 0.7), { color = color:Lerp(WHITE, 0.4), color2 = WHITE, size = s * 1.1, life = 1.1, speed = speed * 1.3, gravity = 14, tex = Art.glow, glow = 1 })
+	Fx.burst(here, math.ceil(n * 0.3), { color = color:Lerp(WHITE, 0.65), size = s * 3, life = 0.9, speed = speed * 0.45, smoke = true, tex = Art.smoke })
 end
 
 -- Кольцо по полу от удара.
 function Show.wave(e: any, at: number, color: Color3, r: number, from: Vector3?)
-	local p = e:disc(0.1, 0.16, CFrame.new((from or Vector3.zero) + V3(0, 0.12, 0)), color, true)
+	local p, g = HatchWorld.plane(V2(1, 1), e.props)
+	local pic = HatchWorld.pic(g, Art.ring, color)
+	p.CFrame = STAGE * CFrame.new((from or Vector3.zero) + V3(0, 0.3, 0)) * CFrame.Angles(math.pi / 2, 0, 0)
 	e:live(function(t: number)
-		local u = math.clamp((t - at) / 0.5, 0, 1)
-		p.Size = V3(0.16, r * 2 * u, r * 2 * u)
-		p.Transparency = if u <= 0 or u >= 1 then 1 else 0.35 + 0.65 * u
+		local u = math.clamp((t - at) / 0.7, 0, 1)
+		local d = 1 + r * 2.6 * (1 - (1 - u) ^ 2)
+		p.Size = V3(d, d, 0.05)
+		pic.ImageTransparency = if u <= 0 or u >= 1 then 1 else u * u
+	end)
+	e:cue(at, function()
+		-- Пыль от удара расходится по полу.
+		local dust = Make.anchor(STAGE * CFrame.new((from or Vector3.zero) + V3(0, 0.6, 0)), e.props)
+		local puff = Make.emitter(dust, { color = color:Lerp(WHITE, 0.55), size = r * 0.16, life = 1, speed = r * 1.6, spread = 180, smoke = true, drag = 3, tex = Art.smoke })
+		puff.SpreadAngle = V2(180, 4)
+		puff.EmissionDirection = Enum.NormalId.Front
+		puff:Emit(18)
 	end)
 end
 
@@ -135,8 +151,26 @@ end
 function Show.glow(e: any, at: Vector3, color: Color3, range: number, power: number): PointLight
 	local light = Instance.new("PointLight")
 	light.Color, light.Range, light.Brightness, light.Shadows = color, range, power, false
-	light.Parent = Make.anchor(STAGE * CFrame.new(at), e.props)
+	local spot = Make.anchor(STAGE * CFrame.new(at), e.props)
+	light.Parent = spot
 	return light
+end
+
+-- Пятно мягкого света лицом к камере.
+function Show.orb(e: any, art: string, color: Color3, size: number): any
+	local p = Make.anchor(STAGE * HIDE, e.props)
+	HatchWorld.sprite(p, art, color, size)
+	return p
+end
+
+-- Свет мира: сейчас value, в момент at становится next.
+function Show.mood(e: any, value: number, next: number, at: number)
+	e.world.want, e.world.light = value, value
+	e:live(function(t: number)
+		if t >= at and not e.named then
+			e.world.want = next
+		end
+	end)
 end
 
 function Show.flash(_e: any, color: Color3)
@@ -180,7 +214,7 @@ local function build(r: any): any
 	local e: any = setmetatable({
 		r = r, pet = pet, egg = egg, zone = zone, rig = rig, act = act, time = act.time, tint = Color3.fromHex(PetData.RARITY[pet.rarity].color),
 		tall = full.Y, wide = full.X, long = full.Z, size = rig.height, clock = 0, t = 0, phase = "egg", hits = 0, idle = 0, kick = 0,
-		lives = {}, cues = {}, fly = {}, turn = {}, eye = Vector3.zero, spot = Vector3.zero, done = false,
+		stage = STAGE, lives = {}, cues = {}, fly = {}, turn = {}, eye = Vector3.zero, spot = Vector3.zero, done = false,
 	}, Show)
 	e.folder = Instance.new("Folder")
 	e.folder.Name = "Hatch"
@@ -189,20 +223,8 @@ local function build(r: any): any
 	e.dark = dark
 	local R = math.clamp(math.max(full.X * 0.6, full.Z * 0.62), 11, 24)
 	e.R = R
-	-- Тёмная студия: стены и пол одного цвета, свет на неё не действует.
-	for i = 0, 19 do
-		e:box(V3(56, 260, 2), CFrame.Angles(0, i / 20 * math.pi * 2, 0) * CFrame.new(0, 90, 165), dark, true)
-	end
-	e:disc(170, 1, CFrame.new(0, -3.5, 0), dark:Lerp(zone.edge, 0.07), true)
-	e:disc(R + 6, 1.2, CFrame.new(0, -2.5, 0), zone.side)
-	e:disc(R + 2.4, 2.4, CFrame.new(0, -1.5, 0), zone.edge)
+	-- Пригорок мира: верх ровный, бока уходят в туман.
 	e:disc(R, 3, CFrame.new(0, -1.5, 0), zone.ground)
-	-- Круг цвета редкости за спиной раскрывается вместе с именем.
-	e.halo = e:disc(0.1, 0.4, HIDE, e.tint:Lerp(dark, 0.45), true)
-	e.rays = {}
-	for i = 1, if pet.rarity >= 4 then 12 else 0 do
-		e.rays[i] = e:box(V3(0.1, 0.1, 0.3), HIDE, e.tint:Lerp(dark, 0.62), true)
-	end
 	-- Расстояние, с которого зверь целиком в верхних трёх четвертях экрана.
 	local view = Env.view()
 	e.far = math.max(full.Y / 0.6, full.X / (0.82 * view.X / view.Y)) / 0.728 + full.Z * 0.3
@@ -218,8 +240,9 @@ local function build(r: any): any
 		local id = zone.id .. "_" .. ({ "a", "b", "c", "a" })[i]
 		local back = R * 0.55 + 9 + i % 2 * 3
 		local wide = math.tan(math.rad(20)) * math.max(view.X / view.Y, 1.2)
-		e:prop(id, Rig.tall(id) * math.clamp(R / 17, 0.7, 1.15), turn * CFrame.new(f * wide * (dist + back), -3, back) * CFrame.Angles(0, i * 1.7, 0))
+		e:prop(id, Rig.tall(id) * math.clamp(R / 17, 0.7, 1.15), turn * CFrame.new(f * wide * (dist + back), -0.75, back) * CFrame.Angles(0, i * 1.7, 0))
 	end
+	e.world = HatchWorld.new(e, zone.id, e.folder)
 	e.folder.Parent = Rig.root
 	e.props = Instance.new("Folder")
 	e.props.Parent = e.folder
@@ -368,22 +391,11 @@ local function camera(e: any, dt: number)
 	cam.CameraType = Enum.CameraType.Scriptable
 	cam.FieldOfView = 40
 	cam.CFrame = CFrame.lookAt(STAGE * pos, STAGE * to) * Fx.shakeOffset(dt)
-	-- Круг и лучи всегда ровно за зверем.
-	local open = if e.phase == "act" and not e.act.own then soft((e.t - e.time + 0.15) / 0.4) else 0
-	if open > 0 then
-		local back = CFrame.lookAt(to + (to - pos).Unit * (e.R + 26), pos) * CFrame.new(0, e.far * 0.05, 0)
-		local r = e.tall * 0.62 * open * (1 + (e.R + 26) / e.far)
-		e.halo.Size = V3(0.4, r * 2, r * 2)
-		e.halo.CFrame = STAGE * back * CFrame.Angles(0, math.pi / 2, 0)
-		for i, ray in e.rays do
-			ray.Size = V3(r * 0.2, r * 0.7, 0.3)
-			ray.CFrame = STAGE * back * CFrame.Angles(0, 0, i / 12 * math.pi * 2 + e.clock * 0.12) * CFrame.new(0, r * 1.5, 1)
-		end
-	end
 end
 
 local function start(e: any)
 	e.phase, e.t = "act", 0
+	e.world.want = 0.97
 	if e.nest then
 		e.nest:Destroy()
 	end
@@ -459,11 +471,13 @@ function Show.step(e: any, dt: number)
 		end
 		if t >= e.time and not e.named then
 			e.named = true
+			HatchWorld.reveal(e.world)
 			caption(e)
 		end
 		e.done = e.done or t > e.time + 7
 	end
 	camera(e, dt)
+	HatchWorld.step(e.world, dt)
 end
 
 -- Нажатие: стучит по яйцу, потом пропускает появление, потом закрывает.

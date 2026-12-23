@@ -1,13 +1,13 @@
 --!strict
 -- Появления зверей в сцене вылупления (Hatch). У каждого своё: time секунд до стойки, cam ключи камеры
--- { время, поворот, высота, расстояние, взгляд, true = склейка }, far отодвигает камеру, own: свой круг за спиной, play(e) ставит реквизит и возвращает ход зверя:
+-- { время, поворот, высота, расстояние, взгляд, true = склейка }, far отодвигает камеру, play(e) ставит реквизит и возвращает ход зверя:
 -- место, настроение, скорость, замер ли. nil вместо места: зверя ещё не видно. Помост: центр в нуле, верх y = 0, камера со стороны -Z.
 local V3, A, CF, rnd, sin, cos, pi = Vector3.new, CFrame.Angles, CFrame.new, math.random, math.sin, math.cos, math.pi
 local TAU = pi * 2
 local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new()
 
 type Move = (t: number, dt: number) -> ...any
-type Act = { time: number, cam: { { any } }, own: boolean?, far: number?, hero: number?, play: (e: any) -> Move }
+type Act = { time: number, cam: { { any } }, far: number?, hero: number?, play: (e: any) -> Move }
 
 local function c(hex: string): Color3
 	return Color3.fromHex(hex)
@@ -555,15 +555,13 @@ E.dune_ammit = { time = 3.4, cam = { { 0, 0.5, 0.5, 1.15, 0.5 }, { 1.9, 0.1, 0.4
 end }
 
 -- Солнце всходит из-за бархана, на гребне лев.
-E.sun_lion = { time = 4.4, own = true, hero = 0.08, cam = { { 0, 0, 0.22, 1.2, 0.55 }, { 2.4, 0, 0.2, 1.05, 0.7 }, { 3.2, 0.04, 0.25, 1.1, 0.5 } }, play = function(e: any): Move
+E.sun_lion = { time = 4.4, hero = 0.08, cam = { { 0, 0, 0.22, 1.2, 0.55 }, { 2.4, 0, 0.2, 1.05, 0.7 }, { 3.2, 0.04, 0.25, 1.1, 0.5 } }, play = function(e: any): Move
 	local h, r = e.tall, e.R
 	local back = r + 12
-	local sun = e:disc(h * 0.62, 0.6, CF(), c("FFA62E"), true) -- неон в игре светлее своего цвета
-	local ring = e:disc(h * 0.74, 0.5, CF(), c("E8701C"), true)
-	local rays = {}
-	for i = 1, 14 do
-		rays[i] = e:box(V3(h * 0.09, h * 0.34, 0.5), CF(), if i % 2 == 0 then c("F08A22") else c("FFB648"), true)
-	end
+	-- Солнце из мягкого света: жар, ореол и блик, который вспыхивает на рыке.
+	local halo = e:orb("glow", c("FF9A3C"), h * 3.4)
+	local sun = e:orb("glow", c("FFE9A0"), h * 1.7)
+	local flare = e:orb("star", c("FFF6D0"), 1)
 	local dune = e:ball(V3(r * 3.4, h * 1.1, r * 1.5), CF(0, -1, r * 0.95), c("E0A650"))
 	e:ball(V3(r * 2, h * 0.6, r), CF(r * 1.3, -1, r * 0.8), c("CF9040"))
 	e:ball(V3(r * 1.8, h * 0.5, r), CF(-r * 1.4, -1, r * 0.75), c("CF9040"))
@@ -575,15 +573,14 @@ E.sun_lion = { time = 4.4, own = true, hero = 0.08, cam = { { 0, 0, 0.22, 1.2, 0
 	return function(t: number, dt: number): ...any
 		local y = -h * 0.45 + h * soft(t, 0, 1.7)
 		local at = CF(0, y, back)
-		e:put(sun, at * A(pi / 2, 0, 0))
-		e:put(ring, at * CF(0, 0, 0.6) * A(pi / 2, 0, 0))
-		local out = pop(t, 3, 3.5)
-		for i, ray in rays do
-			e:put(ray, at * CF(0, 0, 1) * A(0, 0, i / 14 * TAU + t * 0.25) * CF(0, h * (0.62 + 0.36 * out), 0))
-		end
+		e:put(sun, at)
+		e:put(halo, at * CF(0, 0, 2))
+		e:put(flare, at * CF(0, 0, -2))
+		local out = h * (1.2 + 3.4 * pop(t, 3, 3.5) + 0.25 * sin(t * 2))
+		flare.Art.Size = UDim2.fromScale(out, out)
 		-- Прыгнул: бархан оседает и уходит назад, задние лапы на виду.
 		local sink = soft(t, 2.9, 3.7)
-		e:put(dune, CF(0, -1 - h * 0.18 * sink, r * (0.95 + 0.75 * sink)))
+		e:put(dune, CF(0, -1 - h * 0.8 * sink, r * (0.95 + 0.75 * sink)))
 		local top = h * 0.55 - 1.4
 		local p, mood, speed = e:walk(t, dt, { { 0.8, V3(0, -h * 0.5, r * 1.5) }, { 2, V3(0, top, r * 0.95) }, { 2.45, V3(0, top, r * 0.95) }, { 3, V3(0, 0, 0), h * 0.35 } })
 		if t < 0.8 then
@@ -944,6 +941,8 @@ E.toxic_angler = { far = 1.08, time = 2.9, cam = { { 0, 0, 0.5, 1, 0.5 }, { 1.4,
 	local h, r = e.tall, e.R
 	local z = -r - 7
 	local veil = e:box(V3(230, 260, 1), CF(0, 60, z), e.dark, true)
+	veil.Transparency = 0.12
+	e:mood(0.1, 0.97, 1.5)
 	local lamp = e:ball(Vector3.one * 1.6, CF(), c("C8FF5A"), true)
 	local ring = e:ball(Vector3.one * 2.6, CF(), c("6FD84A"), true)
 	ring.Transparency = 0.6
@@ -979,6 +978,8 @@ E.night_panther = { time = 3.5, cam = { { 0, 0, 0.5, 1, 0.5 }, { 2.05, 0, 0.5, 1
 	local h = e.tall
 	local z = -e.R - 7
 	local veil = e:box(V3(230, 260, 1), CF(0, 60, z), e.dark, true)
+	veil.Transparency = 0.12
+	e:mood(0.1, 0.97, 2.1)
 	e:gone(veil, 2.1)
 	local eyes = {}
 	for side = -1, 1, 2 do

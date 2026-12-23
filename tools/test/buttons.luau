@@ -2080,7 +2080,8 @@ local function shop()
 	check("набор: в окне зверь и вещи", (function()
 		local seen = {}
 		for _, o in C.gui.Offer:GetDescendants() do if o:IsA("TextLabel") then seen[o.Text] = true end end
-		return seen[L.name(PetData.pets.storm_wolf)] and seen["×3"]
+		local all = "" for k in seen do all ..= k .. " | " end
+		return seen[L.name(PetData.pets.storm_wolf)] and seen["×3"], all
 	end)())
 	buys("набор из окна", C.gui.Offer:FindFirstChild("Buy", true), "StarterPack", false)
 	tap("набор: закрыть окно", C.gui.Offer:FindFirstChild("Close", true), function() return not C.gui.Offer:FindFirstChild("Offer", true) end)

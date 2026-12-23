@@ -80,7 +80,37 @@ local function dumpParts(rootInst, list, center)
 				for _, v in { at - side, at + side } do table.insert(ends, v.X) table.insert(ends, v.Y) table.insert(ends, v.Z) end
 			end
 			local keys = {} for _, k in p.Transparency.Keypoints do table.insert(keys, { k.Time, k.Value }) end
-			table.insert(list, { "ray", ends, keys, p.Color.Keypoints[1].Value:ToHex(), 0, 0, p.Color.Keypoints[#p.Color.Keypoints].Value:ToHex() })
+			table.insert(list, { "ray", ends, keys, p.Color.Keypoints[1].Value:ToHex(), 0, if p.Texture ~= "" then 1 else 0, p.Color.Keypoints[#p.Color.Keypoints].Value:ToHex() })
+			continue
+		end
+		-- Картинки на плоскостях, пятна лицом к камере, частицы и лампы.
+		if p:IsA("SurfaceGui") and p.Name == "Art" then
+			local c, s = { p.Parent.CFrame:GetComponents() }, p.Parent.Size
+			for _, o in p:GetDescendants() do
+				local bare = o:IsA("Frame")
+				if o:IsA("ImageLabel") and o.ImageTransparency < 1 or bare then
+					table.insert(list, { "img", c, { s.X, s.Y }, (if bare then o.BackgroundColor3 else o.ImageColor3):ToHex(), if bare then 0 else r3(o.ImageTransparency), if bare then "" else o.Image,
+						{ o.Position.X.Scale, o.Position.Y.Scale, o.Size.X.Scale, o.Size.Y.Scale }, if bare or o.ImageRectSize.X == 0 then 0 else { o.ImageRectOffset.X, o.ImageRectOffset.Y, o.ImageRectSize.X, o.ImageRectSize.Y } })
+				end
+			end
+			continue
+		end
+		if p:IsA("BillboardGui") and p.Name == "Art" and p.Enabled then
+			local at, i = p.Parent.Position, p:FindFirstChildWhichIsA("ImageLabel")
+			table.insert(list, { "spot", { at.X, at.Y, at.Z }, p.Size.X.Scale, i.ImageColor3:ToHex(), i.ImageTransparency, i.Image })
+			continue
+		end
+		if p:IsA("ParticleEmitter") and p.Enabled and p.Rate > 0 and string.find(p.Texture, "rbxassetid") then
+			local size, seen, a = {}, {}, p.Acceleration
+			for _, k in p.Size.Keypoints do table.insert(size, { k.Time, k.Value, k.Envelope }) end
+			for _, k in p.Transparency.Keypoints do table.insert(seen, { k.Time, k.Value }) end
+			local colors = {} for _, k in p.Color.Keypoints do table.insert(colors, { k.Time, k.Value:ToHex() }) end
+			table.insert(list, { "dust", { p.Parent.CFrame:GetComponents() }, { p.Parent.Size.X, p.Parent.Size.Y, p.Parent.Size.Z }, { tex = p.Texture, size = size, seen = seen, colors = colors, life = { p.Lifetime.Min, p.Lifetime.Max }, speed = { p.Speed.Min, p.Speed.Max }, a = { a.X, a.Y, a.Z }, drag = p.Drag, rate = p.Rate, turn = { p.Rotation.Min, p.Rotation.Max }, glow = p.LightEmission } })
+			continue
+		end
+		if p:IsA("PointLight") and p.Enabled and p.Parent:IsA("BasePart") then
+			local at = p.Parent.Position
+			table.insert(list, { "lamp", { at.X, at.Y, at.Z }, p.Range, p.Color:ToHex(), p.Brightness })
 			continue
 		end
 		if p:IsA("BasePart") and p.ClassName ~= "Terrain" and p.Transparency < 1 and not (center and (p.Position - center).Magnitude > 1500) then
