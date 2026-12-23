@@ -57,7 +57,7 @@ function Party.petRig(species: string, mutation: string, reach: number, wide: nu
 end
 
 -- Сколько места на бегу от середины зверя до морды и до хвоста.
-local function ends(rig: Rig.Rig, species: string): (number, number)
+function Party.ends(rig: Rig.Rig, species: string): (number, number)
 	local run = Stretch[species]
 	local fore, aft = (run[1] :: number) * rig.size.Y, (run[2] :: number) * rig.size.Y
 	local nose = 0
@@ -104,7 +104,7 @@ function Party.new(team: { Member }, sled: string): Party
 		local front = 0
 		local back = 0
 		for k, rig in row do
-			local nose, tail = ends(rig, species[rig])
+			local nose, tail = Party.ends(rig, species[rig])
 			front = math.max(front, nose)
 			back = math.max(back, tail)
 			local lane = if #row == 1 then 0 else (if k == 1 then -1 else 1) * (math.max(rig.size.X, (rig.full or rig.size).X * 0.85) * 0.5 + 0.7)

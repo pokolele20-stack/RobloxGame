@@ -130,6 +130,10 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean)
 	if Guard.calm then
 		lead = math.max(lead, 85)
 	end
+	-- В первой погоне йети не ловит. Ближе он закрывал бы новичку левую половину дороги.
+	if s.intro then
+		lead = math.max(lead, 40)
+	end
 	-- Пока идёт выход, хранитель держится на виду, потом занимает своё место.
 	if enter < Guard.ENTER + 0.5 then
 		lead = math.min(lead, 50)
@@ -161,6 +165,14 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean)
 		local way = if e.y > 0 then u * u else 1 - (1 - u) ^ 1.6
 		d -= e.back * (1 - way)
 		up = e.y * (1 - way) + e.arc * 4 * u * (1 - u)
+		-- Туловище длиннее места за воротами: опускаясь, йети задевает перекладину и сбивает с неё снег и щепки.
+		if rig.id == "yeti_king" and u >= 0.62 and (enter - dt) / (Guard.ENTER * 0.6) < 0.62 then
+			for x = -14, 14, 14 do
+				Fx.smash(Path.frame(-62, x, 47), Color3.fromHex("8A5A34"), Vector3.new(0, 0, -30))
+			end
+			Fx.burst(Path.frame(-62, 0, 54), 40, { color = Color3.new(1, 1, 1), size = 9, life = 0.7, speed = 34, smoke = true })
+			Sound.play("smash", 0.9, 0.7)
+		end
 		mood = "air"
 		rig.anim.tau, rig.anim.up = if e.y > 0 then nil else u, up -- прыгает так же, как звери; сверху падает иначе
 		if e.y < 0 and not landed and up > -14 then

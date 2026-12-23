@@ -996,8 +996,8 @@ function Windows.init()
 		end
 	end)
 	Net.On("Offline", function(info: any)
-		while not Hud.home() do
-			task.wait(0.2) -- уже уехал: лист подождёт в лагере
+		while not Hud.free() do
+			task.wait(0.2) -- уже уехал или читает другой лист: этот подождёт
 		end
 		Windows.offline(info)
 	end)

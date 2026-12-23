@@ -54,6 +54,7 @@ local starting = false
 local function begin(r: any, crew: any)
 	if r.ok then
 		if not r.data.intro then
+			Hud.show(false) -- уже не в лагере: сцена вылупления не начнётся посреди затемнения
 			Hud.fade(function()
 				-- Окно могли открыть, пока сервер отвечал.
 				Windows.close()
@@ -95,7 +96,7 @@ Hud.giveUp = RunView.giveUp
 -- Новости не ложатся поверх фильма, приборов заезда и доски урока.
 local function news(text: string)
 	if not RunView.active and not Film.active then
-		Hud.toast(text)
+		Hud.toast(text, true)
 	end
 end
 

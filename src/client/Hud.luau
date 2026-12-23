@@ -150,8 +150,7 @@ local function buildCamp()
 	end)
 	refs.step = step
 	refs.stepText = Ui.text(step.frame, "", UDim2.fromOffset(98, 14), UDim2.new(1, -110, 0, 44), 21, { align = LEFT, wrap = true })
-	local _, stepFill = Ui.bar(step.frame, UDim2.new(0, 98, 1, -24), UDim2.new(1, -196, 0, 8), C.red)
-	refs.stepFill = stepFill
+	refs.stepBar, refs.stepFill = Ui.bar(step.frame, UDim2.new(0, 98, 1, -24), UDim2.new(1, -196, 0, 8), C.red)
 	refs.stepHave = Ui.text(step.frame, "", UDim2.new(1, -92, 1, -32), UDim2.fromOffset(76, 24), 17, { align = RIGHT, color = Ui.DIM })
 	refs.boosts = Ui.text(safe, "", UDim2.new(1, -24, 0, 104), UDim2.fromOffset(300, 110), 20, { anchor = V2(1, 0), align = RIGHT, over = true, top = true })
 	-- Стартовый набор: волк стоит сам, под ним ценник.
@@ -224,7 +223,7 @@ end
 function Hud.init()
 	buildCamp()
 	buildRide()
-	pops, popsTop = Ui.screen("Pops", 3)
+	pops, popsTop = Ui.screen("Pops", 7) -- выше окон (4) и итога (6): ответ на нажатие виден всегда
 	over = Ui.screen("Over", 6)
 	local gui = Ui.new("ScreenGui", { Name = "Cover", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 50 }, Env.gui)
 	cover = Ui.new("Frame", { BackgroundColor3 = Ui.INK, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), BorderSizePixel = 0 }, gui)
@@ -311,7 +310,7 @@ end
 
 -- Цель «Пути каюра» словами.
 local function stepText(step: Journey.Step): string
-	local what: any = if step.kind == "far" then L.far(step.goal) else L.num(step.goal)
+	local what: any = L.far(step.goal)
 	if step.kind == "sled" then
 		for _, sled in Balance.sledList do
 			what = if sled.tier == step.goal then L.name(sled) else what
@@ -340,7 +339,9 @@ function Hud.showStep(data: any)
 		refs.stepText.Text = stepText(step)
 	end
 	refs.stepFill.Size = UDim2.fromScale(math.clamp(data.journey.Have / step.goal, 0.03, 1), 1)
-	refs.stepHave.Text = L.t("of", L.num(data.journey.Have), L.num(step.goal))
+	-- То же число, что в словах цели, без сокращения. Полоска занимает место, которое оно оставило.
+	refs.stepHave.Text = L.t("of", L.far(data.journey.Have), L.far(step.goal))
+	refs.stepBar.Size = UDim2.new(1, -124 - Ui.wide(refs.stepHave.Text, refs.stepHave.TextSize), 0, 8)
 end
 
 -- Нажатие на цель ведёт туда, где она выполняется.
@@ -463,6 +464,7 @@ end
 -- Заезд
 ---------------------------------------------------------------------------
 local wasReady, hintUntil, chaser = false, 0, 0
+local glow = 0 -- сила красных краёв сейчас
 function Hud.runStart(s: any, intro: boolean)
 	camp.Visible = false
 	ride.Visible = true
@@ -474,9 +476,14 @@ function Hud.runStart(s: any, intro: boolean)
 		local view = PetIcon.thing(refs.chase, State.data.sled, UDim2.fromOffset(-14, 26), UDim2.fromOffset(74, 74))
 		view.Name = "Sled"
 	end
-	chaser = 0
+	chaser, glow = 0, 0
 	wasReady = false
 	refs.nitro.set(C.timber)
+	-- Кнопки выезжают снизу: на стыке фильма и погони экран не меняется за один кадр.
+	for button, x in { [refs.nitro.frame] = -28, [refs.jump.frame] = -190 } do
+		button.Position = UDim2.new(1, x, 1, 160)
+		Ui.tween(button, 0.4, { Position = UDim2.new(1, x, 1, -26) }, Enum.EasingStyle.Quad)
+	end
 	Hud.combo(0)
 	refs.rideHint.Text = ""
 end
@@ -545,8 +552,9 @@ function Hud.run(s: any, dt: number)
 	refs.chaseText.TextColor3 = color
 	refs.chaseText.Text = L.t("behind", math.max(0, math.floor(s.lead)))
 	local pulse = if s.caught then 0 else near * (0.28 + 0.14 * math.sin(s.t * (6 + near * 10)))
+	glow += (pulse - glow) * (1 - math.exp(-dt * 8))
 	for _, f in danger do
-		f.BackgroundTransparency = 1 - pulse
+		f.BackgroundTransparency = 1 - glow
 	end
 	refs.energy.Size = UDim2.fromScale(math.clamp(s.energy, 0, 1), 1)
 	local ready = s.energy >= Sim.MIN_ENERGY and s.nitro <= 0
@@ -648,28 +656,38 @@ function Hud.fade(act: () -> ())
 	Ui.tween(cover, 0.35, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
 end
 
--- Короткие сообщения друг под другом.
-local toasts: { ImageLabel } = {}
-function Hud.toast(text: string)
-	local f = Ui.pic(popsTop, "slot", UDim2.new(0.5, 0, 0, 62), UDim2.fromOffset(Ui.wide(text, 22) + 40, 38), C.timber, V2(0.5, 0))
+-- Ответы игры висят в полосе над окном и листом итога: кнопок там нет, закрывать нечего.
+local prize: ImageLabel? = nil -- доска награды, пока висит
+-- Короткое сообщение, одно на экране. Новое сменяет старое и заметно подпрыгивает, даже если слова те же.
+-- news: новость не сбивает ответ на нажатие, а ждёт, пока он уйдёт. Из нескольких остаётся последняя.
+local toast: ImageLabel? = nil
+local later: string? = nil
+function Hud.toast(text: string, news: boolean?)
+	if toast and news then
+		later = text
+		return
+	end
+	if toast then
+		toast:Destroy()
+	end
+	local f = Ui.pic(pops, "slot", UDim2.new(0.5, 0, 0, if prize and prize.Parent then 76 else 20), UDim2.fromOffset(Ui.wide(text, 22) + 40, 38), C.timber, V2(0.5, 0))
+	toast = f
 	Ui.text(f, text, UDim2.new(), UDim2.fromScale(1, 1), 22, { color = Ui.CREAM })
-	table.insert(toasts, 1, f)
-	if #toasts > 3 then
-		(table.remove(toasts) :: ImageLabel):Destroy()
-	end
-	for i, other in toasts do
-		Ui.tween(other, 0.15, { Position = UDim2.new(0.5, 0, 0, 62 + (i - 1) * 44) }, Enum.EasingStyle.Quad)
-	end
+	Ui.tween(Ui.scale(f, if Env.test then 1 else 0.7), 0.18, { Scale = 1 })
 	task.delay(3, function()
-		local at = table.find(toasts, f)
-		if at then
-			table.remove(toasts, at)
+		if toast == f then
 			f:Destroy()
+			toast = nil
+			if later then
+				local next = later
+				later = nil
+				Hud.toast(next)
+			end
 		end
 	end)
 end
 
--- Награда на доске: картинка предмета, за что, что получено. Идут по очереди.
+-- Награда на доске: картинка предмета, за что, что получено. Идут по очереди, и чем дальше очередь, тем короче висит каждая.
 local prizes: { { string } } = {}
 local prizing = false
 function Hud.prize(title: string, item: string, text: string)
@@ -679,24 +697,20 @@ function Hud.prize(title: string, item: string, text: string)
 	end
 	prizing = true
 	while #prizes > 0 do
-		-- Награда приходит вместе с яйцом или итогом. Ждёт, пока уйдут сцена вылупления, окно и лист итога: за ними её не видно.
-		while not Env.test do
+		-- В сцене вылупления остальные экраны выключены: доска подождёт её конца.
+		while World.indoors do
 			task.wait(0.3)
-			if not World.indoors and not quiet then
-				break
-			end
 		end
 		local row = table.remove(prizes, 1) :: { string }
-		local f = Ui.panel(popsTop, UDim2.new(), UDim2.fromOffset(math.max(340, Ui.wide(row[3], 28) + 170), 104), C.pale, V2(0.5, 0))
-		PetIcon.item(f, row[2], UDim2.new(0, 66, 0.5, 0), if row[2] == "coins" then 74 else 108)
-		Ui.text(f, row[1], UDim2.fromOffset(132, 18), UDim2.new(1, -150, 0, 26), 20, { align = LEFT, color = Ui.DIM })
-		Ui.text(f, row[3], UDim2.fromOffset(132, 44), UDim2.new(1, -150, 0, 36), 28, { align = LEFT })
-		if Env.test then
-			hang(f, 96, 0)
-			break
+		local f = Ui.panel(pops, UDim2.new(), UDim2.fromOffset(math.max(300, math.max(Ui.wide(row[1], 21), Ui.wide(row[3], 28)) + 124), 72), C.pale, V2(0.5, 0))
+		prize = f
+		PetIcon.item(f, row[2], UDim2.new(0, 50, 0.5, 0), if row[2] == "coins" then 54 else 78)
+		Ui.text(f, row[1], UDim2.fromOffset(98, 9), UDim2.new(1, -116, 0, 24), 20, { align = LEFT, color = Ui.DIM })
+		Ui.text(f, row[3], UDim2.fromOffset(98, 30), UDim2.new(1, -116, 0, 34), 28, { align = LEFT })
+		if not Env.test then
+			Sound.play("win")
 		end
-		Sound.play("win")
-		hang(f, 96, 2.3)
+		hang(f, 2, if #prizes > 0 then 0.9 else 2.3)
 	end
 	prizing = false
 end
@@ -861,6 +875,7 @@ end
 -- Итог заезда: запись в путевом журнале.
 function Hud.result(result: any, s: any)
 	Hud.closeRevive()
+	Hud.closeResult()
 	clearPop()
 	if not result then
 		Hud.toast(L.t("failed"))
@@ -922,6 +937,7 @@ function Hud.result(result: any, s: any)
 	if result.lost_pet and Products.products.Lasso.id ~= 0 then
 		local pet = PetData.pets[result.lost_pet]
 		local side = Ui.panel(f, UDim2.new(1, 12, 0.5, 0), UDim2.fromOffset(224, 290), C.pale, V2(0, 0.5))
+		side.Active = true -- как и лист: щелчок мимо кнопки не уходит в гнездо за карточкой
 		PetIcon.pet(side, result.lost_pet, "normal", UDim2.new(0.5, 0, 0, 100), UDim2.fromOffset(200, 200))
 		Ui.text(side, L.t("lasso_info", L.name(pet)), UDim2.fromOffset(12, 180), UDim2.new(1, -24, 0, 46), 19, { wrap = true })
 		local take = Ui.button(side, L.t("lasso"), UDim2.new(0.5, 0, 1, -12), UDim2.fromOffset(196, 50), C.green, function()
@@ -972,6 +988,10 @@ function Hud.show(on: boolean)
 end
 function Hud.home(): boolean
 	return camp.Visible
+end
+-- В лагере и без окна: можно показывать своё.
+function Hud.free(): boolean
+	return camp.Visible and not quiet
 end
 
 return Hud

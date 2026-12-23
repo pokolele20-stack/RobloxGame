@@ -151,6 +151,7 @@ local egg: Rig.Rig? = nil
 local party: any = nil
 local props: Folder? = nil
 local ground: Part? = nil -- трещины под ногами
+local lid: Part? = nil -- шерстинка на уголке глаза
 local gui: any = {}
 local clock, shot, since = 0, 0, 0
 local heroAt = CFrame.identity
@@ -427,7 +428,7 @@ local function beast(dt: number)
 		rig.anim.crouch = 0
 		mood, speed = "run", 46
 		if shot == 5 then
-			at = chase() * CFrame.new(-18 + 3 * since, 0, 33 - 37 * since)
+			at = chase() * CFrame.new(-18 + 3 * since, 0, 33 - 29 * since) -- не быстрее: иначе лапа проходит сквозь столб ворот
 			mood = "grab"
 		elseif shot == 6 then
 			at = run(V3(-26, 0, 0), V3(-14, 0, -60), since * 46)
@@ -437,6 +438,9 @@ local function beast(dt: number)
 		end
 	end
 	Animator.step(rig, if shot == 4 and since < RISE then dt * 0.55 else dt, at, mood, speed)
+	if lid then
+		lid.CFrame = rig:node("Head") * CFrame.new(-1.28, -0.95, -6.8) * A(0, 0.4, 0.35)
+	end
 end
 
 local function bars()
@@ -495,6 +499,8 @@ local function stage()
 	ice.Transparency = 1
 	ground = ice
 
+	-- Уголок глаза выходит из-под нижнего века у носа. На крупном плане его прикрывает шерстинка.
+	lid = Make.part(V3(0.24, 0.13, 0.22), LAIR, Color3.fromHex("131525"), folder)
 	yeti = Rig.new("yeti_king", Rig.heightFor("yeti_king", 26), nil, "normal", "yeti_king")
 	local rig = yeti :: Rig.Rig
 	rig.anim.onStep = function(at: Vector3, heavy: number)
@@ -519,7 +525,7 @@ local function clean()
 		props:Destroy()
 	end
 	gui.frame.Parent:Destroy()
-	yeti, hero, props, ground, gui, clods = nil, nil, nil, nil, {}, {}
+	yeti, hero, props, ground, lid, gui, clods = nil, nil, nil, nil, nil, {}, {}
 end
 
 -- request: запрос на сервер, уходит в начале последнего кадра; done получает ответ и упряжку с яйцом, когда фильм убран.
