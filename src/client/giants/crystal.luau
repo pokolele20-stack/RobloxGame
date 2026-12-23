@@ -70,7 +70,7 @@ local poses: { [string]: Giants.Pose } = {
 	-- Стойка после топа: кулаки в землю, смотрит вслед волне.
 	glare = clone(SQUAT, { Root = { -6, 0, 0, -2, -6 }, ArmL1 = { -30, 10, 8 }, ArmL2 = { -44, 0, 6 }, ClawL = { -30, 0, 0 }, LidL = { -34 } }),
 	-- Перепрыгнули: глаза вылезли, рот открыт, клешни повисли.
-	stare = clone(STAND, { Root = { 6, 0, 0, 0, 5 }, StalkL = { 4, 0, 4, 0, 0.95 }, LidL = { 10 }, BrowL = { 0, 0, -18, 0, 0.35 }, Jaw = { -34 }, ArmL1 = { -8, 14, 8 }, ArmL2 = { -104, 0, 12 }, ClawL = { -34, 0, 10 }, PinchL = { 0, 0, 34 }, MustL = { 0, 0, 20 } }),
+	stare = clone(STAND, { Root = { 6, 0, 0, 0, 5 }, StalkL = { 4, 0, 4, 0, 0.95 }, LidL = { 10 }, BrowL = { 0, 0, -18, 0, 0.12 }, Jaw = { -34 }, ArmL1 = { -8, 14, 8 }, ArmL2 = { -104, 0, 12 }, ClawL = { -34, 0, 10 }, PinchL = { 0, 0, 34 }, MustL = { 0, 0, 20 } }),
 	-- Поклон борцу, который выиграл.
 	bow = clone(STAND, { Root = { -22, 0, 0, 0, -5 }, StalkL = { -34, 0, 4 }, LidL = { -112 }, BrowL = { 0, 0, -8 }, ArmL1 = { -10, -22, 0 }, ArmL2 = { -20, 0, -18 }, ClawL = { -10, 0, -14 }, PinchL = { 0, 0, -8 }, Gaze = { 0 } }),
 	-- Попал: качается на ногах и хлопает клешнями.
@@ -263,7 +263,7 @@ local look: Giants.Look = {
 				local rise = 1 + 2.7 * (u - 1) ^ 3 + 1.7 * (u - 1) ^ 2
 				local sink = math.clamp((t - blow.hold + 0.25) / 0.4, 0, 1)
 				local ripple = math.sin(clock * 24 - i * 1.3)
-				at = Path.frame((a + b) / 2 + 0.6 * math.sin(clock * 15 + i), (3 - i) * 2.8 * k, -8 + 5.6 * rise - 8 * sink + 0.35 * ripple) * CFrame.Angles(0, math.pi, math.rad(1.5 * ripple))
+				at = Path.frame((a + b) / 2 + 0.6 * math.sin(clock * 15 + i), (3 - i) * 2.8 * k, -8 + 6.4 * rise - 8 * sink + 0.35 * ripple) * CFrame.Angles(0, math.pi, math.rad(1.5 * ripple))
 			end
 			g.fixed[name] = at
 		end

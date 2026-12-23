@@ -1,10 +1,10 @@
--- Встреча с великаном: giant:<мир>[,режим[,номер зерна[,часть 1, 2 или 3]]]. Мир: snow, pine... режим: dodge (по умолчанию, сани уходят), hit (едут прямо), side (камера сбоку, видно тело целиком), lesson.
+-- Встреча с великаном: giant:<мир>[,режим[,номер зерна[,часть 1, 2 или 3]]]. Мир: snow, pine... режим: dodge (по умолчанию, сани уходят), hit (едут прямо), phone (как dodge, но экран 844×390 со всем интерфейсом), side (камера сбоку, видно тело целиком), lesson.
 -- Кадры идут 8 раз в секунду: движение оценивают по листу, а не по одному кадру.
 local ARGS = string.split("--ARG", ",")
 local Strike, Sim, Track = require(Shared.Strike), require(Shared.Sim), require(Shared.Track)
 local Controls, Path, Giants, TrackView = mod("Controls"), mod("Path"), mod("Giants"), mod("TrackView")
 env.far = 430
-if ARGS[2] ~= "lesson" then env.view = Vector2.new(640, 360) end -- лист из мелких кадров
+if ARGS[2] == "phone" then env.view = Vector2.new(844, 390) elseif ARGS[2] ~= "lesson" then env.view = Vector2.new(640, 360) end -- лист из мелких кадров
 local zone, mode = 1, ARGS[2] or "dodge"
 for i, z in Zones.list do if z.id == ARGS[1] then zone = i end end
 Strike.AWAKE[zone] = true
@@ -33,7 +33,7 @@ RunView.begin(false, seed, Balance.runStats(State.data.speed, {}, Balance.sledLi
 for _ = 1, 80 do frame(1 / 30, false) end
 local v = s.stats.cruise
 s.wildNext = 99
-s.d, s.lead, s.v, s.ghost, s.x = pick.d - v * 5.4, 110, v, 0, if mode == "hit" then 0 else -2
+s.d, s.lead, s.v, s.ghost, s.x = pick.d - v * 5.4, 110, v, 0, if mode == "hit" then (if zone == 2 then 12 else 0) else -2
 s.giantNext = pick.id
 Sim.clear(s, { 50, v * 6 })
 TrackView.open(s.d - 50, s.d + v * 6)
@@ -61,9 +61,9 @@ for k = 1, math.floor((9.5 + slow) * 32) do
 	if k % 4 == 0 and G and G.t > -4.8 and G.t < 4.2 then
 		if mode == "side" then side() end
 		n += 1
-		if part and math.ceil(n / (if mode == "lesson" then 14 elseif zone == 3 then 16 else 24)) ~= part then continue end
-		if mode == "lesson" then drawSigns() end
-		shot(string.format("giant_%s_%s_%02d", ARGS[1], mode, n), mode ~= "lesson" and "3d" or nil)
+		if part and math.ceil(n / (if mode == "lesson" or mode == "phone" then 14 elseif zone == 3 then 16 else 24)) ~= part then continue end
+		if mode == "lesson" or mode == "phone" then drawSigns() end
+		shot(string.format("giant_%s_%s_%02d", ARGS[1], mode, n), mode ~= "lesson" and mode ~= "phone" and "3d" or nil)
 		print(n, string.format("t %.2f %s x %.1f d %.0f v %.0f", G.t, G.track, s.x, s.d - pick.d, s.v))
 	end
 end
