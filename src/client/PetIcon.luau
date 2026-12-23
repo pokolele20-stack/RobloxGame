@@ -1,48 +1,27 @@
 --!strict
--- Неподвижная модель питомца или яйца для окон.
-local Rig = require(script.Parent.Rig)
-local Animator = require(script.Parent.Animator)
+-- Картинка зверя, яйца или вещи для окон: наклейка с белым кантом.
 local Ui = require(script.Parent.Ui)
 
 local PetIcon = {}
 
-function PetIcon.pet(parent: Instance, species: string, mutation: string, pos: UDim2, size: UDim2, shadow: boolean?): (ViewportFrame, any)
-	local rig = Rig.new(species, Rig.heightFor(species, 6), nil, mutation, species)
-	-- Живая стойка, а не поза лепки.
-	for _ = 1, 12 do
-		Animator.step(rig, 1 / 20, CFrame.identity, "idle", 0)
+-- unknown: ещё не виденный зверь, виден только силуэт.
+function PetIcon.pet(parent: Instance, species: string, mutation: string, pos: UDim2, size: UDim2, unknown: boolean?): ImageLabel
+	local view = Ui.sticker(parent, `{species}.{mutation}`, pos, size)
+	view.Name = "Pet"
+	if unknown then
+		view.ImageColor3 = Ui.INK
 	end
-	Rig.flush()
-	local view = Ui.model(parent, rig, pos, size)
-	if shadow then
-		for _, part in rig.model:GetDescendants() do
-			if part:IsA("BasePart") then
-				part.Color = Ui.INK
-				part.Material = Enum.Material.SmoothPlastic
-				if part:IsA("MeshPart") then
-					part.TextureID = ""
-				end
-			end
-		end
-	end
-	return view, rig
+	return view
 end
 
 -- Яйцо, сани или другой предмет.
-function PetIcon.thing(parent: Instance, id: string, pos: UDim2, size: UDim2): (ViewportFrame, any)
-	local rig = Rig.new(id)
-	rig:place(CFrame.identity)
-	Rig.flush()
-	return Ui.model(parent, rig, pos, size), rig
+function PetIcon.thing(parent: Instance, id: string, pos: UDim2, size: UDim2): ImageLabel
+	return Ui.sticker(parent, id, pos, size)
 end
 
--- Предмет из сумки или монеты. px — сторона квадрата.
+-- Предмет из сумки или монеты. px: сторона квадрата.
 function PetIcon.item(parent: Instance, id: string, pos: UDim2, px: number)
-	if id == "coins" then
-		Ui.pic(parent, "coin", pos, UDim2.fromOffset(px, px), nil, Vector2.new(0.5, 0.5))
-	else
-		PetIcon.thing(parent, id, pos, UDim2.fromOffset(px, px))
-	end
+	Ui.sticker(parent, if id == "coins" then "coin" else id, pos, UDim2.fromOffset(px, px))
 end
 
 return PetIcon

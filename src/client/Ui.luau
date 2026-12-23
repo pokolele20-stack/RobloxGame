@@ -1,37 +1,67 @@
 --!strict
--- Набор интерфейса. Экран сделан из того же, что и лагерь: доски с неровно спиленными углами, вырезанные буквы, верёвки.
--- Цвет сплошной, без градиентов, бликов и обводок. Картинки рисует tools/ui/draw.py: белые, красятся ImageColor3.
--- Размеры заданы для экрана высотой 720; общий UIScale подгоняет их под экран.
+-- Набор интерфейса «наклейки»: сочные плоские цвета, белый кант, чернильная кромка снизу, спилы на углах, как у моделей.
+-- Картинки зверей, яиц и вещей с белым кантом вылезают за край карточек. Детали рисует tools/ui/draw.py, наклейки tools/ui/stickers.py.
+-- Без градиентов и блеска. Размеры заданы для экрана высотой 720; общий UIScale подгоняет их под экран.
 local TweenService = game:GetService("TweenService")
-local TextService = game:GetService("TextService")
 local GuiService = game:GetService("GuiService")
 local Env = require(script.Parent.Env)
 local Sound = require(script.Parent.Sound)
+local Stickers = require(script.Parent.Stickers)
 
 local Ui = {}
 local hex = Color3.fromHex
-Ui.INK = hex("33261E")
-Ui.DIM = hex("8A7254") -- второстепенное на берёзе
-Ui.CREAM = hex("FFF6E4")
+Ui.INK = hex("22194A") -- чернила: обводка букв, кромка, текст на светлом
+Ui.DIM = hex("DDF3FF") -- второстепенное на цвете
 Ui.WHITE = Color3.new(1, 1, 1)
+Ui.CREAM = Ui.WHITE
 Ui.C = {
-	red = hex("C6403A"), blue = hex("2F6AA8"), green = hex("4E8A3E"), gold = hex("D9962B"), timber = hex("5B4030"),
-	bark = hex("B9A885"), card = hex("DECFA8"), pale = hex("F8F0DD"), track = hex("C7B48C"),
+	red = hex("FF4D5E"), orange = hex("FF9A1F"), yellow = hex("FFE23D"), green = hex("3FDC5A"), leaf = hex("2FBF5B"), cyan = hex("2EC4F0"), blue = hex("35A2FF"),
+	violet = hex("8A4DFF"), pink = hex("FF62B0"), slate = hex("4A6A9C"), ink = Ui.INK, white = Ui.WHITE, off = hex("8FA3C4"), -- off: недоступно
+	gold = hex("FFB02E"),
+	timber = Ui.INK, bark = hex("8FA3C4"), card = hex("2A86E8"), pale = hex("2A86E8"), track = Ui.INK, -- старые имена, уходят вместе со старыми окнами
 }
 -- Редкость: обычный, редкий, эпический, легендарный, тайный.
-Ui.RANK = { hex("7E8A99"), hex("2F7FC4"), hex("8A4BC4"), hex("D8871A"), hex("C72F63") }
+Ui.RANK = { hex("6F8FB8"), hex("2C8DFF"), hex("9A4DFF"), hex("FF9A1F"), hex("FF3F7F") }
+-- Цвет карточки яйца: как его мир.
+Ui.EGG = { egg_snow = hex("35B6FF"), egg_pine = hex("2FBF5B"), egg_crystal = hex("9358FF"), egg_desert = hex("FFB02E"), egg_candy = hex("FF62B0"), egg_lava = hex("FF5A3C"), egg_shroom = hex("16B8A6"), egg_space = hex("4B46D8"), egg_yeti = hex("2C6BE0") } :: { [string]: Color3 }
 
--- Буквы вырезаны, как на указателе. В Denk One нет кириллицы, русский набран Oswald.
-local font = { face = Font.new("rbxasset://fonts/families/DenkOne.json"), measure = Enum.Font.DenkOne, wide = 1 }
-function Ui.russian()
-	font = { face = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Bold), measure = Enum.Font.Oswald, wide = 1.14 } -- жирный шире измеряемого
-end
+local FACE = Font.new("rbxassetid://12187374954", Enum.FontWeight.Heavy) -- Fira Sans Black: есть и русские буквы
 function Ui.font(): Font
-	return font.face
+	return FACE
+end
+-- Ширина букв при размере 1000, шаг 10: спросить у Roblox ширину своего шрифта сразу нельзя.
+local WIDE: { { any } } = {
+	{ 32, ",-@JHc[.44?G-<-ELBFFJHJBKJ--FFFCoLMJPEBPP24PE]PSLSNKHOJaLMH4E4IE8GKALH8II11I2_IJKL<C;IEZEFA474F" },
+	{ 215, "F" },
+	{ 8211, "E]" },
+	{ 1025, "E" },
+	{ 1040, "LLMDOEiHPPOP]PSPLJHKcLTMeiWbLGiLGIG>HH[CJJIIRJJJKABFaELGZ]N[EB^H" },
+	{ 1105, "H" },
+}
+local widths: { [number]: number } = {}
+for _, row in WIDE do
+	for i = 1, #row[2] do
+		widths[row[1] + i - 1] = (string.byte(row[2], i) - 25) / 100
+	end
 end
 -- Ширина строки в точках.
 function Ui.wide(text: string, px: number): number
-	return TextService:GetTextSize(text, px, font.measure, Vector2.new(4000, 200)).X * font.wide
+	local sum = 0
+	for _, code in utf8.codes(text) do
+		sum += widths[code] or 0.6
+	end
+	return sum * px
+end
+
+-- Размер, при котором самое длинное слово (или вся строка, если line) влезает в ширину.
+function Ui.fitpx(text: string, width: number, px: number, line: boolean?): number
+	local widest = if line then Ui.wide(text, px) else 0
+	if not line then
+		for word in string.gmatch(text, "%S+") do
+			widest = math.max(widest, Ui.wide(word, px))
+		end
+	end
+	return if widest > width then math.floor(px * width / widest) else px
 end
 
 type Props = { [string]: any }
@@ -49,51 +79,106 @@ function Ui.box(parent: Instance?, x: UDim2, size: UDim2, anchor: Vector2?): Fra
 	return new("Frame", { BackgroundTransparency = 1, Position = x, Size = size, AnchorPoint = anchor or Vector2.zero, BorderSizePixel = 0 }, parent)
 end
 
--- Картинки: у доски тянется середина, спилы на углах остаются своего размера.
-local PIC: { [string]: { id: string, slice: Rect? } } = {
-	plank = { id = "89042047453590", slice = Rect.new(36, 28, 196, 160) }, chip = { id = "78929156413329", slice = Rect.new(20, 16, 98, 72) },
-	card = { id = "125366415560550", slice = Rect.new(28, 24, 204, 174) }, slot = { id = "102893039965897", slice = Rect.new(12, 12, 64, 50) },
-	station = { id = "102521752333325" }, arrow = { id = "123183752141684", slice = Rect.new(24, 57, 264, 59) }, octo = { id = "70537850546371" }, sheet = { id = "107236690557897" },
-	burst = { id = "103017627805730" }, check = { id = "140150473964567" }, cross = { id = "114246351851416" }, rope = { id = "121172024560712" },
-	coin = { id = "140111629913533" }, egg = { id = "100166870271169" },
-	rush = { id = "111394956913212" }, shield = { id = "112867281608218" }, magnet = { id = "137723814050057" },
+-- Плита из двух картинок: кант с кромкой и заливка. У плиты тянется середина, спилы на углах остаются своего размера.
+local SLAB: { [string]: { rim: string, fill: string, slice: Rect?, lip: number } } = {
+	win = { rim = "76591759000165", fill = "100135305110868", slice = Rect.new(66, 66, 90, 90), lip = 11 },
+	plank = { rim = "83889294182256", fill = "96206472713547", slice = Rect.new(34, 34, 58, 58), lip = 6 },
+	chip = { rim = "118707564258023", fill = "133457526777392", slice = Rect.new(24, 24, 48, 48), lip = 5 },
+	card = { rim = "81185335740424", fill = "140687586796716", slice = Rect.new(42, 42, 66, 66), lip = 7 },
+	octo = { rim = "73494392305010", fill = "122116121316054", lip = 10 },
 }
+-- Плоские, без канта: вкладки, поля ввода, счётчики.
+local FLAT: { [string]: { id: string, slice: Rect } } = { flat = { id = "140435208816768", slice = Rect.new(22, 22, 42, 42) }, slot = { id = "84631636192691", slice = Rect.new(14, 14, 34, 34) } }
+local PIC: { [string]: { id: string } } = {
+	rays = { id = "121914129459713" }, slant = { id = "122942269437001" }, check = { id = "101085508371800" }, cross = { id = "134452176419900" }, bolt = { id = "128830108004613" }, arrow = { id = "91332690036078" }, rush = { id = "127786935505589" }, shield = { id = "98796489388769" }, magnet = { id = "138944604848032" }, lock = { id = "133401741033881" }, gear = { id = "134012873229324" },
+	station = { id = "102521752333325" }, coin = { id = "140111629913533" }, egg = { id = "100166870271169" },
+}
+-- Знак или плоская плашка. Знаки красятся color, цветные картинки оставляем белыми.
 function Ui.pic(parent: Instance?, name: string, pos: UDim2, size: UDim2, color: Color3?, anchor: Vector2?): ImageLabel
-	local pic = PIC[name]
-	local o = new("ImageLabel", { BackgroundTransparency = 1, Image = "rbxassetid://" .. pic.id, ImageColor3 = color or Ui.WHITE, Position = pos, Size = size, AnchorPoint = anchor or Vector2.zero }, parent)
-	if pic.slice then
-		o.ScaleType, o.SliceCenter, o.SliceScale = Enum.ScaleType.Slice, pic.slice, 0.5
-	elseif name == "rope" then
-		o.ScaleType, o.TileSize = Enum.ScaleType.Tile, UDim2.fromOffset(12, 24)
-	elseif name ~= "sheet" then
-		o.ScaleType = Enum.ScaleType.Fit
+	local flat = FLAT[name]
+	local o = new("ImageLabel", { BackgroundTransparency = 1, Image = "rbxassetid://" .. (if flat then flat.id else PIC[name].id), ImageColor3 = color or Ui.WHITE, Position = pos, Size = size, AnchorPoint = anchor or Vector2.zero, ScaleType = Enum.ScaleType.Fit }, parent)
+	if flat then
+		o.ScaleType, o.SliceCenter, o.SliceScale = Enum.ScaleType.Slice, flat.slice, 0.5
 	end
 	return o
 end
 
--- Плоская дощечка под содержимое. Мелкие детали берут картинку с мелкими спилами.
-function Ui.panel(parent: Instance?, pos: UDim2, size: UDim2, color: Color3, anchor: Vector2?): ImageLabel
-	local small = size.Y.Scale == 0 and size.Y.Offset > 0 and size.Y.Offset < 60
-	return Ui.pic(parent, if small then "slot" else "card", pos, size, color, anchor)
+local function slab(class: string, parent: Instance?, kind: string, pos: UDim2, size: UDim2, color: Color3, anchor: Vector2?): any
+	local s = SLAB[kind]
+	local root = new(class, { BackgroundTransparency = 1, Image = "rbxassetid://" .. s.rim, Position = pos, Size = size, AnchorPoint = anchor or Vector2.zero }, parent)
+	local fill = new("ImageLabel", { Name = "Fill", BackgroundTransparency = 1, Image = "rbxassetid://" .. s.fill, ImageColor3 = color, Size = UDim2.fromScale(1, 1), ZIndex = 0 }, root)
+	for _, o in { root, fill } do
+		if s.slice then
+			o.ScaleType, o.SliceCenter, o.SliceScale = Enum.ScaleType.Slice, s.slice, 0.5
+		end
+	end
+	return root
+end
+-- Карточка с кантом. kind: card, plank, chip; без него размер решает сам. Содержимое кладётся прямо в неё, снизу lip точек кромки.
+function Ui.panel(parent: Instance?, pos: UDim2, size: UDim2, color: Color3, anchor: Vector2?, kind: string?): ImageLabel
+	local h = if size.Y.Scale == 0 then size.Y.Offset else 999
+	return slab("ImageLabel", parent, kind or (if h < 56 then "chip" elseif h < 100 then "plank" else "card"), pos, size, color, anchor)
+end
+function Ui.paint(o: Instance, color: Color3)
+	(o:FindFirstChild("Fill") :: ImageLabel).ImageColor3 = color
 end
 
-type TextOpt = { anchor: Vector2?, color: Color3?, align: Enum.TextXAlignment?, wrap: boolean?, over: boolean?, top: boolean? }
--- over: текст прямо поверх игры, светлый с мягкой тенью вокруг букв.
--- Мельче 11 пикселей на экране не читается: на телефоне мелкие строки крупнее.
+-- Лучи внутри карточки, расходятся от точки at. Кладутся сразу после карточки, под остальное.
+function Ui.rays(parent: Instance, at: UDim2, strength: number?): ImageLabel
+	local clip = Ui.box(parent, UDim2.fromOffset(9, 9), UDim2.new(1, -18, 1, -25))
+	clip.ClipsDescendants = true
+	return new("ImageLabel", { BackgroundTransparency = 1, Image = "rbxassetid://" .. PIC.rays.id, ImageTransparency = 1 - (strength or 0.16), Position = at, Size = UDim2.fromOffset(1500, 1500), AnchorPoint = Vector2.new(0.5, 0.5) }, clip)
+end
+
+-- Наклейка: зверь, яйцо, сани или вещь с белым кантом. Для зверя имя вида «storm_wolf.gold».
+function Ui.sticker(parent: Instance?, name: string, pos: UDim2, size: UDim2, anchor: Vector2?): ImageLabel
+	local at = Stickers.at[name] or Stickers.at[string.gsub(name, "%.%w+$", ".normal")]
+	return new("ImageLabel", {
+		BackgroundTransparency = 1, Image = if at then "rbxassetid://" .. Stickers.pages[at[1]] else "", ImageRectOffset = if at then Vector2.new(at[2], at[3]) else Vector2.zero, ImageRectSize = Vector2.new(Stickers.CELL, Stickers.CELL),
+		Position = pos, Size = size, AnchorPoint = anchor or Vector2.new(0.5, 0.5), ScaleType = Enum.ScaleType.Fit,
+	}, parent)
+end
+
+-- На светлом текст чернильный, на остальном белый с чернильной обводкой.
+function Ui.light(color: Color3): boolean
+	return color.R * 0.3 + color.G * 0.59 + color.B * 0.11 > 0.8
+end
+type TextOpt = { anchor: Vector2?, color: Color3?, align: Enum.TextXAlignment?, wrap: boolean?, over: boolean?, top: boolean?, plain: boolean? }
+-- plain: без обводки. over: поверх игры, обводка толще. Мельче 11 пикселей на экране не читается: на телефоне мелкие строки крупнее.
 local least = 0
 function Ui.text(parent: Instance?, text: string, pos: UDim2, size: UDim2, px: number, o: TextOpt?): TextLabel
 	local opt: any = o or {}
 	px = math.max(px, least)
 	local label = new("TextLabel", {
-		BackgroundTransparency = 1, Position = pos, Size = size, AnchorPoint = opt.anchor or Vector2.zero, Text = text, TextSize = px, FontFace = font.face,
-		TextColor3 = opt.color or (if opt.over then Ui.CREAM else Ui.INK), TextXAlignment = opt.align or Enum.TextXAlignment.Center, TextWrapped = opt.wrap == true,
+		BackgroundTransparency = 1, Position = pos, Size = size, AnchorPoint = opt.anchor or Vector2.zero, Text = text, TextSize = px, FontFace = FACE,
+		TextColor3 = opt.color or Ui.WHITE, TextXAlignment = opt.align or Enum.TextXAlignment.Center, TextWrapped = opt.wrap == true,
 		TextYAlignment = if opt.top then Enum.TextYAlignment.Top else Enum.TextYAlignment.Center,
 	}, parent)
-	if opt.over then
-		new("UIStroke", { Thickness = math.clamp(px / 13, 1.6, 3.5), Color = hex("2A1C14"), Transparency = 0.35, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual }, label)
-	end
+	new("UIStroke", { Thickness = math.clamp(px / (if opt.over then 8 else 10), 1.4, 6), Color = Ui.INK, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual, Enabled = opt.color ~= Ui.INK and not opt.plain }, label)
 	return label
 end
+
+-- Заголовок из отдельных букв, каждая чуть повёрнута: как набранный вручную. Возвращает и ширину.
+local TILT, HOP = { -4, 3, -2, 4, -3, 2 }, { 0, -2, 1, -1, 2 }
+function Ui.title(parent: Instance?, text: string, pos: UDim2, px: number, anchor: Vector2?): (Frame, number)
+	local wide = Ui.wide(text, px)
+	local box = Ui.box(parent, pos, UDim2.fromOffset(wide, px), anchor)
+	if Ui.auto then
+		Ui.text(box, text, UDim2.new(), UDim2.fromScale(1, 1), px, { align = Enum.TextXAlignment.Left }) -- переводчику нужна строка целиком
+		return box, wide
+	end
+	local x, i = 0, 0
+	for _, code in utf8.codes(text) do
+		local letter = utf8.char(code)
+		local w = Ui.wide(letter, px)
+		i += 1
+		local label = Ui.text(box, letter, UDim2.fromOffset(x + w / 2, px / 2 + HOP[i % 5 + 1] * px / 60), UDim2.fromOffset(w + 8, px), px, { anchor = Vector2.new(0.5, 0.5) })
+		label.Rotation = TILT[i % 6 + 1]
+		x += w
+	end
+	return box, wide
+end
+Ui.auto = false -- экран переводит Roblox: ставит Main
 
 function Ui.tween(o: Instance, t: number, props: Props, style: Enum.EasingStyle?, dir: Enum.EasingDirection?): Tween?
 	if Env.test then
@@ -113,44 +198,49 @@ end
 
 export type Button = { frame: ImageButton, label: TextLabel, right: TextLabel, scale: UIScale, set: (color: Color3) -> () }
 type ButtonOpt = { anchor: Vector2?, px: number?, coin: boolean?, align: Enum.TextXAlignment?, pic: string?, quiet: boolean? }
--- Кнопка-дощечка. right — вторая надпись у правого края: цена. quiet — без звука и без проседания, для карточек.
+-- Кнопка-плита. right: вторая надпись у правого края, цена. pic: вид плиты. quiet: без проседания, для карточек.
 function Ui.button(parent: Instance?, text: string, pos: UDim2, size: UDim2, color: Color3, onClick: () -> (), o: ButtonOpt?): Button
 	local opt: any = o or {}
-	local name = opt.pic or (if size.Y.Offset < 58 then "chip" else "plank")
-	local pic = PIC[name]
-	local lip = if name == "chip" then 4 elseif name == "card" or name == "slot" then 0 elseif name == "octo" then 9 else 6
-	local b = new("ImageButton", { BackgroundTransparency = 1, Image = "rbxassetid://" .. pic.id, ImageColor3 = color, Position = pos, Size = size, AnchorPoint = opt.anchor or Vector2.zero, AutoButtonColor = false }, parent)
-	if pic.slice then
-		b.ScaleType, b.SliceCenter, b.SliceScale = Enum.ScaleType.Slice, pic.slice, 0.5
-	end
+	local kind = opt.pic or (if size.Y.Offset < 56 then "chip" else "plank")
+	local b = slab("ImageButton", parent, kind, pos, size, color, opt.anchor)
+	b.AutoButtonColor = false
 	local px = opt.px or 24
-	local face = Ui.box(b, UDim2.new(), UDim2.new(1, 0, 1, -lip))
-	local label = Ui.text(face, text, UDim2.fromOffset(14, 0), UDim2.new(1, -28, 1, 0), px, { color = Ui.CREAM, align = opt.align })
-	local right = Ui.text(face, "", UDim2.fromOffset(14, 0), UDim2.new(1, -28, 1, 0), px, { color = Ui.CREAM, align = Enum.TextXAlignment.Right })
+	local face = Ui.box(b, UDim2.new(), UDim2.new(1, 0, 1, -SLAB[kind].lip))
+	face.Name = "Face"
+	local label = Ui.text(face, text, UDim2.fromOffset(14, 0), UDim2.new(1, -28, 1, 0), px, { align = opt.align })
+	local right = Ui.text(face, "", UDim2.fromOffset(14, 0), UDim2.new(1, -28, 1, 0), px, { align = Enum.TextXAlignment.Right })
 	if opt.coin then
 		-- Число и монета стоят парой по центру.
 		local w = Ui.wide(text, px)
 		label.Position = UDim2.fromOffset(-px * 0.6, 0)
 		label.Size = UDim2.fromScale(1, 1)
-		Ui.pic(face, "coin", UDim2.new(0.5, w / 2 - px * 0.6 + 6, 0.5, 0), UDim2.fromOffset(px * 1.25, px * 1.25), nil, Vector2.new(0, 0.5))
+		Ui.sticker(face, "coin", UDim2.new(0.5, w / 2 - px * 0.6 + 5, 0.5, 0), UDim2.fromOffset(px * 1.5, px * 1.5), Vector2.new(0, 0.5))
 	end
+	local function set(c: Color3)
+		Ui.paint(b, c)
+		for _, t in { label, right } do
+			t.TextColor3 = if Ui.light(c) then Ui.INK else Ui.WHITE;
+			(t:FindFirstChildOfClass("UIStroke") :: UIStroke).Enabled = not Ui.light(c)
+		end
+	end
+	set(color)
 	local scale = Ui.scale(b)
 	local last = 0
 	local run: thread? = nil
 	if not opt.quiet then
 		b.MouseEnter:Connect(function()
-			Ui.tween(scale, 0.12, { Scale = 1.03 }, Enum.EasingStyle.Quad)
+			Ui.tween(scale, 0.12, { Scale = 1.04 }, Enum.EasingStyle.Quad)
 		end)
 		b.MouseLeave:Connect(function()
 			Ui.tween(scale, 0.12, { Scale = 1 }, Enum.EasingStyle.Quad)
 		end)
 		b.MouseButton1Down:Connect(function()
-			Ui.tween(scale, 0.06, { Scale = 0.95 }, Enum.EasingStyle.Quad)
+			Ui.tween(scale, 0.06, { Scale = 0.93 }, Enum.EasingStyle.Quad)
 		end)
 	end
 	-- onClick не вызывается чаще 5 раз в секунду и пока прошлое нажатие ждёт ответа сервера.
 	b.Activated:Connect(function()
-		Ui.tween(scale, 0.2, { Scale = 1 })
+		Ui.tween(scale, 0.25, { Scale = 1 })
 		if os.clock() - last < 0.2 or run and coroutine.status(run) ~= "dead" then
 			return
 		end
@@ -158,37 +248,49 @@ function Ui.button(parent: Instance?, text: string, pos: UDim2, size: UDim2, col
 		Sound.play("click")
 		run = task.spawn(onClick)
 	end)
-	return {
-		frame = b, label = label, right = right, scale = scale,
-		set = function(c: Color3)
-			b.ImageColor3 = c
-		end,
-	}
+	return { frame = b, label = label, right = right, scale = scale, set = set }
 end
 
+-- Полоса: чернильное ложе, внутри заливка. Возвращает ложе и заливку, ширина заливки в долях.
 function Ui.bar(parent: Instance?, pos: UDim2, size: UDim2, color: Color3, anchor: Vector2?): (Frame, Frame)
-	local back = new("Frame", { BackgroundColor3 = Ui.C.track, Position = pos, Size = size, AnchorPoint = anchor or Vector2.zero, BorderSizePixel = 0 }, parent)
-	local fill = new("Frame", { BackgroundColor3 = color, Size = UDim2.fromScale(0, 1), BorderSizePixel = 0 }, back)
+	local back = new("Frame", { BackgroundColor3 = Ui.INK, Position = pos, Size = size, AnchorPoint = anchor or Vector2.zero, BorderSizePixel = 0 }, parent)
+	new("UICorner", { CornerRadius = UDim.new(0, 4) }, back)
+	local bed = Ui.box(back, UDim2.fromOffset(2, 2), UDim2.new(1, -4, 1, -4))
+	local fill = new("Frame", { BackgroundColor3 = color, Size = UDim2.fromScale(0, 1), BorderSizePixel = 0 }, bed)
+	new("UICorner", { CornerRadius = UDim.new(0, 3) }, fill)
 	return back, fill
 end
 
--- Бирка с подписью: редкость, «новое».
-function Ui.tag(parent: Instance?, text: string, pos: UDim2, px: number, color: Color3, anchor: Vector2?): ImageLabel
-	local f = Ui.pic(parent, "slot", pos, UDim2.fromOffset(Ui.wide(text, px) + px * 1.1, px * 1.55), color, anchor)
-	Ui.text(f, text, UDim2.new(), UDim2.fromScale(1, 1), px, { color = Ui.CREAM })
+-- Бирка с подписью: редкость, «готово», «новое». tilt поворачивает, как наклеенную от руки.
+function Ui.tag(parent: Instance?, text: string, pos: UDim2, px: number, color: Color3, anchor: Vector2?, tilt: number?): ImageLabel
+	local f = Ui.panel(parent, pos, UDim2.fromOffset(Ui.wide(text, px) + px * 1.4, px * 1.5 + 10), color, anchor, "chip")
+	f.Rotation = tilt or 0
+	Ui.text(f, text, UDim2.new(), UDim2.new(1, 0, 1, -5), px, if Ui.light(color) then { color = Ui.INK } else nil)
 	return f
 end
 
--- Лист окна на двух верёвках, падает сверху.
-function Ui.sheet(parent: Instance?, pos: UDim2, size: UDim2): ImageLabel
-	local f = Ui.pic(parent, "sheet", pos, size, nil, Vector2.new(0.5, 0.5))
+-- Кружок с числом: сколько ждёт. Жёлтый, стоит на углу.
+function Ui.badge(parent: Instance?, pos: UDim2, px: number): (ImageLabel, TextLabel)
+	local f = Ui.panel(parent, pos, UDim2.fromOffset(px * 1.6, px * 1.6 + 4), Ui.C.yellow, Vector2.new(0.5, 0.5), "chip")
+	return f, Ui.text(f, "", UDim2.new(), UDim2.new(1, 0, 1, -4), px, { color = Ui.INK })
+end
+
+-- Окно: цветная шапка, белая полоса, тело с лучами. Возвращает плиту; шапка высотой HEAD.
+Ui.HEAD = 76
+function Ui.sheet(parent: Instance?, pos: UDim2, size: UDim2, head: Color3?, color: Color3?): ImageLabel
+	local f = slab("ImageLabel", parent, "win", pos, size, color or Ui.C.cyan, Vector2.new(0.5, 0.5))
 	f.Active = true -- нажатие по листу не уходит в гнездо, которое стоит за ним
-	for _, x in { 0.156, 0.844 } do
-		Ui.pic(f, "rope", UDim2.new(x, 0, 0, 16), UDim2.fromOffset(12, 480), hex("C9A878"), Vector2.new(0.5, 1)).ZIndex = 0
+	Ui.rays(f, UDim2.fromScale(0.5, 0.5), 0.12)
+	if head then
+		local cap = Ui.box(f, UDim2.new(), UDim2.new(1, 0, 0, Ui.HEAD))
+		cap.ClipsDescendants = true
+		local top = new("ImageLabel", { Name = "Cap", BackgroundTransparency = 1, Image = "rbxassetid://" .. SLAB.win.fill, ImageColor3 = head, Size = UDim2.new(1, 0, 0, size.Y.Offset), ScaleType = Enum.ScaleType.Slice, SliceCenter = SLAB.win.slice, SliceScale = 0.5 }, cap)
+		top.ZIndex = 0
+		new("Frame", { BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Position = UDim2.fromOffset(6, Ui.HEAD), Size = UDim2.new(1, -12, 0, 6) }, f)
 	end
 	if not Env.test then
-		f.Position = pos - UDim2.fromOffset(0, 620)
-		Ui.tween(f, 0.38, { Position = pos })
+		local s = Ui.scale(f, 0.7)
+		Ui.tween(s, 0.28, { Scale = 1 })
 	end
 	return f
 end
@@ -196,17 +298,17 @@ end
 function Ui.scroll(parent: Instance?, pos: UDim2, size: UDim2): ScrollingFrame
 	return new("ScrollingFrame", {
 		BackgroundTransparency = 1, Position = pos, Size = size, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, BorderSizePixel = 0,
-		ScrollBarThickness = 6, ScrollBarImageColor3 = Ui.C.timber, ScrollingDirection = Enum.ScrollingDirection.Y,
+		ScrollBarThickness = 8, ScrollBarImageColor3 = Ui.INK, ScrollingDirection = Enum.ScrollingDirection.Y,
 	}, parent)
 end
 
 function Ui.grid(parent: Instance, cell: UDim2, gap: number)
 	new("UIGridLayout", { CellSize = cell, CellPadding = UDim2.fromOffset(gap, gap), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Left }, parent)
-	new("UIPadding", { PaddingBottom = UDim.new(0, 8), PaddingRight = UDim.new(0, 10) }, parent)
+	new("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10), PaddingRight = UDim.new(0, 12) }, parent)
 end
 function Ui.list(parent: Instance, gap: number)
 	new("UIListLayout", { Padding = UDim.new(0, gap), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Left }, parent)
-	new("UIPadding", { PaddingBottom = UDim.new(0, 8), PaddingRight = UDim.new(0, 10) }, parent)
+	new("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10), PaddingRight = UDim.new(0, 12) }, parent)
 end
 
 -- Экран с общим масштабом: 720 по высоте = 1. На телефоне элементы крупнее относительно экрана.

@@ -1,0 +1,29 @@
+-- Окна и лагерь в новом виде. ui: лагерь и гнёзда, ui:<окно> одно окно, ui:<окно>:ru по-русски, ui:<окно>:phone на экране телефона.
+local arg = string.split("--ARG", ":")
+local what, ru, small = arg[1], table.find(arg, "ru") ~= nil, table.find(arg, "phone") ~= nil
+mod("L10n").ru = ru
+if small then env.view = Vector2.new(844, 390) end
+Hud.init() Windows.init() Camp.build()
+local now = os.time()
+local pets, t = team({ "frost_mammoth:normal:3000", "crystal_dragon:gold:1200", "sun_lion:normal:600", "moss_shoebill:ice:300", "prism_mantis:normal:80", "frost_jerboa:rainbow:40", "leaf_pangolin:normal:40", "candy_baku:normal", "crystal_nautilus:normal:20", "storm_wolf:normal:400" })
+local nests = {}
+for i, e in { "egg_snow", "egg_desert", "egg_candy", "egg_crystal", "egg_lava", "egg_space" } do table.insert(nests, { egg = e, at = now + ({ -5, 123, -5, 460, 852, -5 })[i] }) end
+local full = what ~= "nests3"
+WS:SetAttribute("YetiEvent", 0) WS:SetAttribute("YetiPeriod", 1200)
+State.set(state({ speed = 8.01e7, rate = 5200, coins = 75000, coinMult = 6.2, pets = pets, team = t, slots = 4, best = 12480, tread = 4, rebirths = 2, hatched = 60, runs = 30, luck = 1.5, nestSlots = if full then 6 else 3,
+	nests = if full then nests else { nests[1], nests[4] }, sleds = { sled_start = true, sled_husky = true, sled_moss = true }, sled = "sled_husky", up = { magnet = 3 }, index = { ["frost_jerboa:normal"] = true, ["storm_wolf:normal"] = true, ["sun_lion:gold"] = true, ["snow_markhor:normal"] = true },
+	items = { egg_snow = 3, egg_crystal = 1, potion_speed = 2, potion_luck = 1, treat = 14, tuft = 6 }, journey = { Step = 8, Have = 1757 }, pity = { 3, 5, 26 },
+	quests = { { id = "runs5", goal = 5, have = 5, claimed = false }, { id = "coins", goal = 3000, have = 1200, claimed = false }, { id = "hatch3", goal = 3, have = 3, claimed = true } } }))
+answers["Daily.Status"] = { canClaim = true, rewardIndex = 3, nextStreak = 3 }
+root.CFrame = State.campSpawn()
+for _ = 1, 30 do frame(1 / 30, true) end
+WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(-8, 14, 150), Vector3.new(-66, 5, 122))
+local tail = (if ru then "_ru" else "") .. (if small then "_phone" else "")
+if what == "" or what == "camp" or what == "0" then shot("ui_camp" .. tail) return done() end
+for _, w in if what == "all" then { "pets", "nests", "index", "garage", "upgrades", "rebirth", "tracks", "trade", "top", "quests", "gifts", "daily", "shop", "settings" } else { if what == "nests3" then "nests" else what } do
+	Windows.open(w)
+	for _ = 1, 3 do frame(1 / 30, true) end
+	shot("ui_" .. (if what == "nests3" then what else w) .. tail, if what == "all" then "gui" else nil)
+	Windows.close()
+end
+return done()

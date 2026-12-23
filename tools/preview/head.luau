@@ -100,20 +100,22 @@ local function dumpGui(o)
 	local d = { t = o.ClassName, n = o.Name, c = {} }
 	if o:IsA("GuiObject") then
 		d.p, d.s, d.a, d.b, d.bt, d.z, d.r, d.lo = u2(o.Position), u2(o.Size), { o.AnchorPoint.X, o.AnchorPoint.Y }, o.BackgroundColor3:ToHex(), o.BackgroundTransparency, o.ZIndex, o.Rotation, o.LayoutOrder
+		d.cl = o.ClipsDescendants or nil
 	elseif o:IsA("ScreenGui") then d.z = o.DisplayOrder end
 	if o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then
 		d.x, d.px, d.tc, d.ax, d.ay, d.w, d.tt = o.Text, o.TextSize, o.TextColor3:ToHex(), o.TextXAlignment.Name, o.TextYAlignment.Name, o.TextWrapped, o.TextTransparency
-		d.f = string.match(o.FontFace.Family, "families/(%w+)")
+		d.f = string.match(o.FontFace.Family, "families/(%w+)") or "Fira"
 		if o:IsA("TextBox") and o.Text == "" then d.x = o.PlaceholderText end
 	elseif o:IsA("ImageLabel") or o:IsA("ImageButton") then
 		d.i, d.it, d.ic, d.sm, d.ss = o.Image, o.ImageTransparency, o.ImageColor3:ToHex(), o.ScaleType.Name, o.SliceScale
 		d.sc, d.ts = { o.SliceCenter.Min.X, o.SliceCenter.Min.Y, o.SliceCenter.Max.X, o.SliceCenter.Max.Y }, u2(o.TileSize)
+		if o.ImageRectSize.X > 0 then d.ir = { o.ImageRectOffset.X, o.ImageRectOffset.Y, o.ImageRectSize.X, o.ImageRectSize.Y } end
 	elseif o:IsA("ViewportFrame") then
 		d.v = {} dumpParts(o, d.v)
 		local cam = o.CurrentCamera
 		d.cam = { { cam.CFrame:GetComponents() }, cam.FieldOfView }
 	elseif o:IsA("UICorner") then d.v1 = { o.CornerRadius.Scale, o.CornerRadius.Offset }
-	elseif o:IsA("UIStroke") then d.v1, d.b, d.m, d.bt = o.Thickness, o.Color:ToHex(), o.ApplyStrokeMode.Name, o.Transparency
+	elseif o:IsA("UIStroke") then if not o.Enabled then return nil end d.v1, d.b, d.m, d.bt = o.Thickness, o.Color:ToHex(), o.ApplyStrokeMode.Name, o.Transparency
 	elseif o:IsA("UIGradient") then
 		d.g, d.r = cs(o.Color), o.Rotation
 		local k = o.Transparency.Keypoints

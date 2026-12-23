@@ -228,72 +228,77 @@ end
 function builders.nests(b: Frame, data: any)
 	local cols = 3
 	local tall = data.nestSlots <= 3
-	local h = if tall then 320 else 190
+	local h = if tall then 312 else 200
 	for i = 1, data.nestSlots do
 		local x, y = (i - 1) % cols, math.floor((i - 1) / cols)
-		local card = Ui.panel(b, UDim2.new((x + 0.5) / cols, 0, 0, 44 + y * (h + 8)), UDim2.new(1 / cols, -12, 0, h), C.card, MID)
 		local nest = data.nests[i]
-		if nest then
-			local size = if tall then 208 else 104
-			local view = PetIcon.thing(card, nest.egg, UDim2.new(0.5, 0, 0, size * 0.54), UDim2.fromOffset(size, size))
-			Ui.text(card, L.name(Eggs.eggs[nest.egg]), UDim2.fromOffset(20, size + 2), UDim2.new(1, -40, 0, 28), 23, { align = LEFT })
-			local canPay = Env.player:GetAttribute("PaidRandomAllowed") ~= false and Hud.sold("SkipHatch")
-			local time = Ui.text(card, "", UDim2.fromOffset(20, size + 2), UDim2.new(1, -40, 0, 28), 23, { align = RIGHT })
-			local open = Ui.button(card, L.t("hatch"), UDim2.new(0.5, 0, 1, -14), UDim2.new(1, -36, 0, 52), C.red, function()
-				local got = ask("Nest.Open", i)
-				if got then
-					Hatch.show(got)
-				end
-			end, { anchor = V2(0.5, 1), px = 26 })
-			local skip = Ui.button(card, L.t("hatch_now"), UDim2.new(0.5, 0, 1, -14), UDim2.new(1, -36, 0, 48), C.green, function()
-				if ask("Nest.Skip", i) then
-					Hud.buy("SkipHatch")
-				end
-			end, { anchor = V2(0.5, 1), px = 21, align = LEFT })
-			Hud.price("SkipHatch", skip.right)
-			table.insert(timers, function()
-				local left = nest.at - Workspace:GetServerTimeNow()
-				local ready = left <= 0
-				time.Text = if ready then "" else L.time(left)
-				open.frame.Visible = ready
-				skip.frame.Visible = not ready and canPay
-				view.Rotation = if ready then math.sin(os.clock() * 14) * 7 else 0
-			end)
+		local card = Ui.panel(b, UDim2.new((x + 0.5) / cols, 0, 0, 20 + y * (h + 16)), UDim2.new(1 / cols, -14, 0, h), if nest then Ui.EGG[nest.egg] else C.slate, MID, "card")
+		if not nest then
+			Ui.sticker(card, "nest", UDim2.new(0.5, 0, 0, h * 0.33), UDim2.fromOffset(h * 0.62, h * 0.62)).ImageTransparency = 0.45
+			Ui.text(card, L.t("empty_nest"), UDim2.new(0, 22, 0.62, 0), UDim2.new(1, -44, 0.3, 0), 20, { wrap = true })
+			continue
+		end
+		Ui.rays(card, if tall then UDim2.fromScale(0.5, 0.36) else UDim2.fromScale(0.27, 0.36), 0.2)
+		local size = if tall then 232 else 160
+		local view = Ui.sticker(card, nest.egg, if tall then UDim2.new(0.5, 0, 0, 80) else UDim2.fromOffset(78, 48), UDim2.fromOffset(size, size))
+		local name = L.name(Eggs.eggs[nest.egg])
+		if tall then
+			Ui.text(card, name, UDim2.fromOffset(14, 192), UDim2.new(1, -28, 0, 36), Ui.fitpx(name, 240, 27, true))
 		else
-			local view = PetIcon.thing(card, "nest", UDim2.new(0.5, 0, 0, h * 0.36), UDim2.fromOffset(h * 0.62, h * 0.62))
-			view.ImageTransparency = 0.35
-			Ui.text(card, L.t("empty_nest"), UDim2.new(0, 24, 0.66, 0), UDim2.new(1, -48, 0.3, 0), 20, { wrap = true, color = Ui.DIM })
+			Ui.text(card, name, UDim2.fromOffset(150, 20), UDim2.new(1, -164, 0, 52), Ui.fitpx(name, 116, 22), { wrap = true, align = LEFT, top = true })
 		end
+		local ready = Ui.tag(card, L.t("ready"), if tall then UDim2.new(1, -8, 0, 20) else UDim2.fromOffset(150, 78), if tall then 21 else 18, C.red, if tall then V2(1, 0.5) else V2(0, 0), -4)
+		local canPay = Env.player:GetAttribute("PaidRandomAllowed") ~= false and Hud.sold("SkipHatch")
+		local open = Ui.button(card, L.t("hatch"), UDim2.new(0.5, 0, 1, -20), UDim2.new(1, -30, 0, 56), C.green, function()
+			local got = ask("Nest.Open", i)
+			if got then
+				Hatch.show(got)
+			end
+		end, { anchor = V2(0.5, 1), px = 28 })
+		local clock = Ui.panel(card, UDim2.new(0, 15, 1, -20), if canPay then UDim2.fromOffset(92, 56) else UDim2.new(1, -30, 0, 56), Ui.INK, V2(0, 1), "plank")
+		local time = Ui.text(clock, "", UDim2.new(), UDim2.new(1, 0, 1, -6), 24, { plain = true })
+		local skip = Ui.button(card, L.t("hatch_now"), UDim2.new(1, -15, 1, -20), UDim2.new(1, -128, 0, 56), C.yellow, function()
+			if ask("Nest.Skip", i) then
+				Hud.buy("SkipHatch")
+			end
+		end, { anchor = V2(1, 1), px = 21, align = LEFT })
+		Hud.price("SkipHatch", skip.right)
+		table.insert(timers, function()
+			local left = nest.at - Workspace:GetServerTimeNow()
+			local done = left <= 0
+			time.Text = if done then "" else L.time(left)
+			open.frame.Visible, ready.Visible = done, done
+			skip.frame.Visible, clock.Visible = not done and canPay, not done
+			view.Rotation = if done then math.sin(os.clock() * 14) * 7 else -4
+		end)
 	end
-	local bag = 0
-	for id, count in data.items do
-		if Eggs.eggs[id] then
-			bag += count
-		end
-	end
-	Ui.text(b, L.t("in_bag", bag), UDim2.fromOffset(2, -2), UDim2.new(1, 0, 0, 30), 24, { align = LEFT })
 	if tall and Hud.sold("Nests") then
-		local more = Ui.button(b, L.name(Products.passes.Nests), UDim2.new(1, -6, 0, -8), UDim2.fromOffset(270, 42), C.green, function()
+		local more = Ui.button(b, L.name(Products.passes.Nests), UDim2.new(1, -7, 1, -2), UDim2.fromOffset(300, 54), C.yellow, function()
 			Hud.buy("Nests")
-		end, { anchor = V2(1, 0), px = 20, align = LEFT })
+		end, { anchor = V2(1, 1), px = 22, align = LEFT })
 		Hud.price("Nests", more.right)
 	end
-	-- Шансы яйца видны до покупки. Рядом счётчик: когда редкий, эпический и легендарный выйдут наверняка.
+	-- Шансы яйца видны до покупки. Ниже счётчик: через сколько яиц редкий, эпический и легендарный выйдут наверняка.
 	local first = data.nests[1]
 	if first and tall then
 		local parts = {}
 		for _, row in Eggs.odds(Eggs.eggs[first.egg], data.luck) do
 			table.insert(parts, `{L.name(PetData.pets[row.id])} {string.format("%.1f", row.chance)}%`)
 		end
-		Ui.text(b, `{L.name(Eggs.eggs[first.egg])}: ` .. table.concat(parts, ", "), UDim2.new(0, 2, 1, -118), UDim2.new(1, -4, 0, 62), 19, { wrap = true, align = LEFT, top = true })
+		Ui.text(b, `{L.name(Eggs.eggs[first.egg])}: ` .. table.concat(parts, ", "), UDim2.new(0, 8, 0, 344), UDim2.new(1, -16, 0, 50), 18, { wrap = true, align = LEFT, top = true })
 	end
-	local sure: { any } = {}
+	local x = 8
+	local line = Ui.text(b, L.t("sure_by"), UDim2.new(0, x, 1, -34), UDim2.fromOffset(400, 32), 21, { align = LEFT })
+	x += Ui.wide(line.Text, line.TextSize) + 16
 	for i = #Balance.PITY, 1, -1 do
 		local p = Balance.PITY[i]
-		table.insert(sure, L.name(PetData.RARITY[p.rarity]))
-		table.insert(sure, math.max(1, p.every - (data.pity[i] or 0)))
+		local text = L.t("sure_in", L.name(PetData.RARITY[p.rarity]), math.max(1, p.every - (data.pity[i] or 0)))
+		Ui.text(b, text, UDim2.new(0, x, 1, -34), UDim2.fromOffset(400, 32), 21, { align = LEFT, color = Ui.RANK[p.rarity]:Lerp(Ui.WHITE, 0.55) })
+		x += Ui.wide(text, 21) + 18
 	end
-	Ui.text(b, L.t("pity", table.unpack(sure)) .. " " .. L.t("luck", L.num(data.luck)), UDim2.new(0, 2, 1, -50), UDim2.new(1, -4, 0, 44), 18, { wrap = true, align = LEFT, top = true, color = Ui.DIM })
+	if not tall then
+		Ui.text(b, L.t("luck", L.num(data.luck)), UDim2.new(1, -8, 1, -34), UDim2.fromOffset(300, 32), 21, { align = RIGHT, anchor = V2(1, 0), color = C.yellow })
+	end
 end
 
 ---------------------------------------------------------------------------
@@ -896,38 +901,51 @@ function Windows.rebuild()
 	end
 end
 
--- Заголовок окна и вкладки соседей: открытая крупно, остальные мельче на той же строке.
-local heads: Frame? = nil
-local function drawHead(f: GuiObject, name: string)
-	if heads then
-		heads:Destroy()
-	end
-	local box = Ui.box(f, UDim2.fromOffset(40, 28), UDim2.new(1, -140, 0, 54))
-	heads = box
-	local x = 0
-	for _, sign in Hud.SIGNS do
-		if not table.find(sign.tabs, name) then
-			continue
+-- Рамка окна: шапка цвета своей кнопки меню, наклейка, крупное название. Соседние окна справа вкладками.
+local TAB = {
+	pets = "storm_wolf.normal", nests = "nest", index = "leaf_pangolin.normal", garage = "sled_husky", upgrades = "mill_2", rebirth = "tuft", tracks = "sign", trade = "stall", top = "podium",
+	quests = "treat", gifts = "chest", daily = "campfire", shop = "potion_luck",
+}
+local function build(name: string)
+	local sign: any = nil
+	for _, row in Hud.SIGNS do
+		if table.find(row.tabs, name) then
+			sign = row
 		end
-		for _, tab in sign.tabs do
-			local px = if tab == name then 42 else 25
-			local w = Ui.wide(L.t(tab), px)
-			local b = Ui.new("TextButton", {
-				BackgroundTransparency = 1, Position = UDim2.fromOffset(x, if tab == name then 0 else 9), Size = UDim2.fromOffset(w + 6, 46), Text = L.t(tab), TextSize = px, FontFace = Ui.font(),
-				TextColor3 = if tab == name then Ui.INK else Ui.DIM, TextXAlignment = LEFT, AutoButtonColor = false,
-			}, box)
-			if tab ~= name then
-				if Hud.marks[tab] then
-					Ui.pic(b, "slot", UDim2.new(1, 0, 0, 8), UDim2.fromOffset(12, 12), C.red)
-				end
-				b.Activated:Connect(function()
-					Sound.play("click")
-					Windows.open(tab)
-				end)
+	end
+	local f = Ui.sheet(layer, UDim2.new(0.5, 88, 0.5, 26), UDim2.fromOffset(930, 600), sign.color, sign.body)
+	if TAB[name] then
+		Ui.sticker(f, TAB[name], UDim2.fromOffset(70, 34), UDim2.fromOffset(148, 148)).Rotation = -6
+	else
+		Ui.pic(f, "gear", UDim2.fromOffset(68, 38), UDim2.fromOffset(100, 100), nil, V2(0.5, 0.5))
+	end
+	-- Вкладки прижаты к крестику, название берёт остальное место.
+	local x = 930 - 74
+	for i = #sign.tabs, 1, -1 do
+		local tab = sign.tabs[i]
+		if tab ~= name then
+			local text = L.t(tab)
+			local w = Ui.wide(text, 22) + 34
+			x -= w + 8
+			local b = Ui.new("ImageButton", { Name = "Tab", BackgroundTransparency = 1, AutoButtonColor = false, Position = UDim2.fromOffset(x, 18), Size = UDim2.fromOffset(w, 44) }, f)
+			Ui.pic(b, "flat", UDim2.new(), UDim2.fromScale(1, 1), sign.color:Lerp(Ui.INK, 0.3))
+			Ui.text(b, text, UDim2.new(), UDim2.fromScale(1, 1), 22)
+			if Hud.marks[tab] then
+				Ui.panel(b, UDim2.new(1, -4, 0, 4), UDim2.fromOffset(20, 23), C.yellow, V2(0.5, 0.5), "chip")
 			end
-			x += w + 38
+			b.Activated:Connect(function()
+				Sound.play("click")
+				Windows.open(tab)
+			end)
 		end
 	end
+	local title = L.t(name)
+	Ui.title(f, title, UDim2.fromOffset(146, 13), Ui.fitpx(title, x - 160, 54, true))
+	local close = Ui.button(f, "", UDim2.new(1, -14, 0, 14), UDim2.fromOffset(70, 75), C.yellow, Windows.close, { anchor = V2(0.5, 0.5), pic = "octo" })
+	Ui.pic(close.frame, "cross", UDim2.new(0.5, 0, 0.5, -3), UDim2.fromOffset(34, 34), Ui.INK, V2(0.5, 0.5))
+	close.frame.Name, close.frame.Rotation = "Close", 6
+	body = Ui.box(f, UDim2.fromOffset(28, 92), UDim2.new(1, -56, 1, -122))
+	return f
 end
 
 -- stay: не закрывать, если окно уже открыто. Так его открывает круг на снегу.
@@ -943,18 +961,10 @@ function Windows.open(name: string, stay: boolean?)
 	end
 	doomed = nil
 	Hud.closeResult()
-	if not body then
-		Windows.close() -- лист «Пока тебя не было»
-		local f = Ui.sheet(layer, UDim2.new(0.5, 72, 0.5, 26), UDim2.fromOffset(960, 620))
-		frame = f
-		Ui.button(f, "", UDim2.new(1, -26, 0, 26), UDim2.fromOffset(60, 54), C.red, Windows.close, { anchor = V2(1, 0) })
-		Ui.pic(f, "cross", UDim2.new(1, -56, 0, 51), UDim2.fromOffset(26, 26), Ui.CREAM, V2(0.5, 0.5))
-		body = Ui.box(f, UDim2.fromOffset(38, 96), UDim2.new(1, -76, 1, -132))
-		Hud.quiet(true)
-	end
+	Windows.close()
+	frame = build(name)
+	Hud.quiet(true)
 	current = name
-	drawHead(frame, name)
-	body:ClearAllChildren()
 	Windows.rebuild()
 	if name == "daily" then
 		task.spawn(function()
@@ -990,13 +1000,14 @@ end
 -- «Пока тебя не было».
 function Windows.offline(info: any)
 	Windows.close()
-	local f = Ui.sheet(layer, UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(560, 330))
+	local f = Ui.sheet(layer, UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(580, 360), C.orange, C.blue)
 	frame = f
 	Hud.quiet(true)
-	Ui.text(f, L.t("offline"), UDim2.fromOffset(40, 40), UDim2.new(1, -80, 0, 44), 36, { align = LEFT })
-	Ui.text(f, L.t("offline_info", L.time(info.seconds)), UDim2.fromOffset(40, 84), UDim2.new(1, -80, 0, 30), 22, { align = LEFT, color = Ui.DIM })
-	Ui.text(f, L.t("offline_gain", L.num(info.speed)), UDim2.fromOffset(40, 128), UDim2.new(1, -80, 0, 72), 54, { align = LEFT, color = C.red })
-	Ui.button(f, L.t("great"), UDim2.new(1, -36, 1, -34), UDim2.fromOffset(220, 68), C.red, Windows.close, { anchor = V2(1, 1), px = 28 })
+	Ui.sticker(f, "mill_2", UDim2.fromOffset(70, 40), UDim2.fromOffset(150, 150)).Rotation = -6
+	Ui.title(f, L.t("offline"), UDim2.fromOffset(150, 16), Ui.fitpx(L.t("offline"), 400, 46, true))
+	Ui.text(f, L.t("offline_info", L.time(info.seconds)), UDim2.fromOffset(30, 104), UDim2.new(1, -60, 0, 30), 22)
+	Ui.text(f, L.t("offline_gain", L.num(info.speed)), UDim2.fromOffset(30, 140), UDim2.new(1, -60, 0, 80), 60, { color = C.yellow })
+	Ui.button(f, L.t("great"), UDim2.new(0.5, 0, 1, -36), UDim2.fromOffset(280, 72), C.green, Windows.close, { anchor = V2(0.5, 1), px = 32 })
 end
 
 function Windows.init()

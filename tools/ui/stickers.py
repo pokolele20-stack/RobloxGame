@@ -46,7 +46,25 @@ def pack():
         im = Image.new('RGBA', (1024, 1024), (255, 255, 255, 0))
         for k, n in enumerate(have[page:page + 9]): im.paste(sticker(ST / f'{n}.png'), (k % 3 * CELL, k // 3 * CELL)); at[n] = [page // 9 + 1, k % 3 * CELL, k // 3 * CELL]
         im.save(root / f'out/ui/atlas_{page // 9 + 1}.png')
-    (root / 'out/ui/atlas.json').write_text(json.dumps(at)); print(len(have), 'из', len(names), 'наклеек,', (len(have) + 8) // 9, 'листов')
+    (root / 'out/ui/atlas.json').write_text(json.dumps(at)); module(at); print(len(have), 'из', len(names), 'наклеек,', (len(have) + 8) // 9, 'листов')
+
+
+def module(at):
+    """src/client/Stickers.luau: на каком листе и где лежит наклейка. Номера листов из assets/stickers.json, их пишет upload."""
+    ids = json.loads((root / 'assets/stickers.json').read_text()) if (root / 'assets/stickers.json').exists() else {}; n = max(v[0] for v in at.values())
+    (root / 'src/client/Stickers.luau').write_text('--!strict\n-- Собирает tools/ui/stickers.py: листы наклеек и место каждой.\nlocal S = { CELL = %d }\nS.pages = { %s }\nS.at = {\n%s\n} :: { [string]: { number } }\nreturn S\n' % (CELL, ', '.join('"%s"' % ids.get(str(i + 1), 0) for i in range(n)), '\n'.join('\t["%s"] = { %d, %d, %d },' % (k, *v) for k, v in at.items())))
+
+
+def upload():
+    """Листы в Roblox: bash tools/roblox/common.sh должен найти ключ (RBX_KEY_FILE или прокси)."""
+    import subprocess, hashlib
+    f = root / 'assets/stickers.json'; ids = json.loads(f.read_text()) if f.exists() else {}
+    for p in sorted((root / 'out/ui').glob('atlas_*.png')):
+        n = p.stem.split('_')[1]; h = hashlib.md5(p.read_bytes()).hexdigest()
+        if ids.get(n + 'h') == h: continue
+        r = subprocess.run(['bash', str(root / 'tools/roblox/upload_asset.sh'), str(p), 'Image', 'image/png', f'stickers {n}'], capture_output=True, text=True).stdout.split('\n')[-2]; print(n, r, flush=True); ids[n], ids[n + 'h'] = r.split()[0], h; f.write_text(json.dumps(ids))
+        (root / 'out/preview/icons').mkdir(parents=True, exist_ok=True); (root / f'out/preview/icons/{ids[n]}.png').write_bytes(p.read_bytes())
+    module(json.loads((root / 'out/ui/atlas.json').read_text()))
 
 
 def sheet():

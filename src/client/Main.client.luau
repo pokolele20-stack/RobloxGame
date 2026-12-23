@@ -31,9 +31,6 @@ local player = Env.player
 -- Язык и настройки известны до постройки экрана.
 State.load()
 L.ru = State.data.settings.ru == true
-if L.ru then
-	Ui.russian()
-end
 World.init()
 -- Фильм и первая погоня идут при ясном небе: ночь или метель снаружи меняли бы свет на стыке.
 if State.data.intro then
