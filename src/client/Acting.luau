@@ -19,6 +19,7 @@ export type State = {
 	base: CFrame, t: number, keys: { Key }, moves: { Move }, legs: { [string]: Leg }, aside: { [string]: number }, twist: { [string]: number }, pos: Vector3?, vel: Vector3,
 	still: number, free: boolean?, crawl: number, whip: number, curl: number, reach: number, drag: boolean, lead: Vector3?,
 	onFoot: ((string, Vector3, number) -> ())?, -- лапа встала: имя, место на помосте, сила
+	raw: { [string]: Vector3 }?, -- кости, которые сцена гнёт сама: имя, прибавка углов x y z. Для того, чего нет в каналах: клешни, хребет дракона, хохолок
 }
 
 function Acting.new(base: CFrame): State
@@ -665,6 +666,11 @@ function Acting.bones(a: State, kind: { [string]: { any } }, pose: { [string]: {
 		end
 		for _, x in kind.Fin do
 			add(x.name, 0, 0, x.side * 0.4 * a.reach / (1 + 0.5 * x.depth))
+		end
+	end
+	if a.raw then
+		for name, v in a.raw do
+			add(name, v.X, v.Y, v.Z)
 		end
 	end
 end
