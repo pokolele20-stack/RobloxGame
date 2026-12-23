@@ -349,7 +349,7 @@ function Film.view(self: any): (CFrame?, number)
 	if self.short then
 		-- Одним кадром: из-за упряжки на ворота.
 		local u = ease(age / (self.brake + 0.5))
-		at = Path.frame(g - 74 + 14 * u, side * 13, 15 + 4 * u)
+		at = Path.frame(g - 74 + 14 * u, side * 13, 15 + 4 * u + (self.high - 19) * 0.7)
 		to = Path.frame(g, set.aim, 19 + 6 * u)
 		fov = 58
 	elseif self.shot == 1 then
@@ -367,7 +367,7 @@ function Film.view(self: any): (CFrame?, number)
 		fov = 60 + 4 * u
 	elseif self.shot == 4 then
 		-- От ворот назад, глазами хозяина: звери сидят и оглядываются на игрока, хранитель сел ждать.
-		at = Path.frame(g - (set.out or 8) - 1.2 * math.min(age, 1.5), -side * (if set.out then 27 else 21), math.max(13, self.high - 5))
+		at = Path.frame(g - (set.out or 8) - 1.2 * math.min(age, 1.5), -side * (if set.out then 27 else 21), math.clamp(self.high - 5, 13, 21))
 		to = Path.frame(self.stop + 14, side * 5, 5)
 		fov = 56
 	else
