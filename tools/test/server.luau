@@ -988,6 +988,9 @@ do -- админ: чужому отказ на всё, админу каждая
 		go({ "item", id, def.maxStack, "" }) if Inventory.Count(target, id) ~= def.maxStack then table.insert(bad, id .. " сверх") end
 	end
 	check("админ: каждый предмет, больше стопки не бывает", #bad == 0, table.concat(bad, " "))
+	r = go({ "item", "treat", 1, "" }) check("админ: в полную сумку не выдать", r.code == "BagFull", `{r.code} {Inventory.Count(target, "treat")}/{Config.Inventory.items.treat.maxStack}`)
+	Inventory.RemoveStack(target, "treat", 2)
+	r = go({ "item", "treat", 10, "" }) check("админ: в сообщении столько, сколько легло", r.ok and pushes.Announce.n == 2, pushes.Announce.n)
 	for id, sled in Balance.sleds do r = go({ "sled", id, 0, "" }) if r.ok ~= (sled.pass == nil) or sled.pass == nil and his.Sled ~= id then table.insert(bad, id) end end
 	check("админ: все сани, кроме саней от пропуска", #bad == 0, table.concat(bad, " "))
 	coins = Cur.Get(target, "Coins")
@@ -1009,7 +1012,19 @@ do -- админ: чужому отказ на всё, админу каждая
 	check("админ: лишнего не выдать", #bad == 0 and wealth(his) == before and Cur.Get(target, "Coins") == coins, table.concat(bad, ", "))
 	r = go({ "coins", "", 5, "" }, 99) check("игрока уже нет", r.code == "Gone", r.code)
 	-- перенос, выход, бан
-	for _, p in { player, target } do local char, root = Instance.new("Model"), Instance.new("Part") root.Name, root.Anchored, root.Parent, char.Parent = "HumanoidRootPart", true, char, workspace local v = Instance.new("ObjectValue") v.Name, v.Parent = "Character", p end
+	for _, p in { player, target } do local char, root = Instance.new("Model"), Instance.new("Part") root.Name, root.Anchored, root.Parent, char.Name, char.Parent = "HumanoidRootPart", true, char, "Character", p end
+	-- персонажа держит клиент: на тренировке и в вылуплении не переносим
+	local PetsMod = require(G.Pets) local hatchingWas = PetsMod.hatching
+	his.Intro, profile.Data.Game.Intro = true, true
+	PetsMod.hatching = function() return false end -- яйца этот игрок открывал секунду назад, в проверках выше
+	for _, row in { { "Drill", "busy" }, { "Pets", "hatching" } } do
+		local mod = require(G[row[1]]) local real = mod[row[2]]
+		mod[row[2]] = function(p) return p == target end
+		r = go({ "bring", "", 0, "" }) check("админ: занятого не позвать, " .. row[1], r.code == "Busy", r.code)
+		mod[row[2]] = real
+	end
+	r = go({ "bring", "", 0, "" }) check("админ: свободного позвать", r.ok, r.code)
+	PetsMod.hatching = hatchingWas
 	table.clear(kicked) table.clear(bans)
 	r = go({ "kick", "", 0, "" }) check("админ: выгнать", r.ok and #kicked == 1, r.code)
 	r = go({ "ban", "", 7, "" }) check("админ: закрыть вход на неделю", r.ok and bans[1].Duration == 7 * 86400 and bans[1].ApplyToUniverse == true, r.code)

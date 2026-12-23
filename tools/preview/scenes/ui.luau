@@ -1,4 +1,4 @@
--- Окна и лагерь в новом виде. ui: лагерь и гнёзда, ui:<окно> одно окно, ui:<окно>:ru по-русски, ui:<окно>:phone на экране телефона.
+-- Окна и лагерь в новом виде. ui: лагерь и гнёзда, ui:<окно> одно окно, ui:<окно>:ru по-русски, ui:<окно>:phone на экране телефона. ui:egg шансы перед покупкой, ui:sled слова на карточке саней.
 local arg = string.split("--ARG", ":")
 local what, ru, small = arg[1], table.find(arg, "ru") ~= nil, table.find(arg, "phone") ~= nil
 mod("L10n").ru = ru
@@ -22,10 +22,12 @@ Hud.price = function(key, label) label.Text = utf8.char(0xE002) .. (Products.pas
 root.CFrame = State.campSpawn()
 for _ = 1, 30 do frame(1 / 30, true) end
 WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(-8, 14, 150), Vector3.new(-66, 5, 122))
+local EXTRA = { egg = { "nests", function() Windows.deal(4) end }, sled = { "garage", function() Windows.tell("sled_husky") end } }
 local tail = (if ru then "_ru" else "") .. (if small then "_phone" else "")
 if what == "" or what == "camp" or what == "0" then shot("ui_camp" .. tail) return done() end
-for _, w in if what == "all" then { "pets", "nests", "index", "garage", "upgrades", "rebirth", "tracks", "trade", "top", "quests", "gifts", "daily", "shop", "settings" } else { if what == "nests3" then "nests" else what } do
-	Windows.open(w)
+for _, w in if what == "all" then { "pets", "nests", "index", "garage", "upgrades", "rebirth", "tracks", "trade", "top", "quests", "gifts", "daily", "shop", "settings", "egg", "sled" } else { if what == "nests3" then "nests" else what } do
+	Windows.open(if EXTRA[w] then EXTRA[w][1] else w)
+	if EXTRA[w] then EXTRA[w][2]() end
 	for _ = 1, 3 do frame(1 / 30, true) end
 	shot("ui_" .. (if what == "nests3" then what else w) .. tail, if what == "all" then "gui" else nil)
 	Windows.close()

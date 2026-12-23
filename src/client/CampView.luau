@@ -849,12 +849,10 @@ local function spotOf(plot: Plot, step: string, now: number): Vector3?
 		end
 	elseif step == "g_mill" then
 		return Plots.mill((Env.player:GetAttribute("Plot") :: number?) or 1).Position + Vector3.new(0, 7, 2)
-	elseif step == "g_ride" or step == "g_again" then
-		return Vector3.new(0, 14, GATE + 10)
 	end
 	return nil
 end
-local PLACES = { g_nest = true, g_drill = true, g_mill = true, g_ride = true, g_again = true } -- остальные шаги это кнопки меню
+local PLACES = { g_nest = true, g_drill = true, g_mill = true } -- остальные шаги это кнопки на экране
 
 -- Шаг обучения и его место. После обучения остаётся одна подсказка: новичку о готовом яйце.
 local function goal(plot: Plot, now: number): (string?, Vector3?)

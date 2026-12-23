@@ -4,7 +4,7 @@ export type Quest = { id: string, kind: string, goal: number, best: boolean?, en
 
 local pool: { { Quest } } = {
 	{
-		{ id = "runs5", kind = "run", goal = 5, en = "Finish 5 races", ru = "Проедь 5 заездов", reward = { item = "potion_speed", count = 1 } },
+		{ id = "runs5", kind = "run", goal = 5, en = "Finish 5 races", ru = "Сделай 5 заездов", reward = { item = "potion_speed", count = 1 } },
 		{ id = "coins200", kind = "pickup", goal = 200, en = "Collect 200 coins", ru = "Собери 200 монет", reward = { item = "potion_coins", count = 1 } },
 		{ id = "wild2", kind = "wild", goal = 2, en = "Catch 2 wild pets", ru = "Поймай 2 диких зверей", reward = { item = "treat", count = 3 } },
 		{ id = "near25", kind = "near", goal = 25, en = "Get 25 close calls", ru = "Проедь впритирку 25 раз", reward = { item = "potion_speed", count = 1 } },
@@ -17,7 +17,7 @@ local pool: { { Quest } } = {
 		{ id = "smash15", kind = "smash", goal = 15, en = "Break 15 obstacles", ru = "Сломай 15 препятствий", reward = { item = "egg_crystal", count = 1 } },
 	},
 	{
-		{ id = "runs20", kind = "run", goal = 20, en = "Finish 20 races", ru = "Проедь 20 заездов", reward = { item = "egg_yeti", count = 1 } },
+		{ id = "runs20", kind = "run", goal = 20, en = "Finish 20 races", ru = "Сделай 20 заездов", reward = { item = "egg_yeti", count = 1 } },
 		{ id = "hatch15", kind = "hatch", goal = 15, en = "Open 15 eggs", ru = "Открой 15 яиц", reward = { item = "egg_yeti", count = 1 } },
 		{ id = "fuse2", kind = "fuse", goal = 2, en = "Merge pets 2 times", ru = "Соедини питомцев 2 раза", reward = { item = "egg_yeti", count = 1 } },
 	},

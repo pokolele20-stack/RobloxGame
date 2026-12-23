@@ -427,6 +427,9 @@ local function swing(u: number, x: number, behind: Spot, ahead: Spot): (Spot, Sp
 	local r = 37 + (-behind.d - 37) * e
 	local pos = { d = math.cos(a) * r, x = (behind.x + swingSide * math.sin(a) * r) * e + (x * 0.4 + swingSide * math.sin(a) * r) * (1 - e), y = 5 + (behind.y - 5) * e }
 	local look = { d = -34 + (ahead.d + 34) * e, x = ahead.x * e + x * 0.6 * (1 - e), y = (13 + Guard.up * 0.45) * (1 - e) + ahead.y * e }
+	if phase == "start" then
+		look.y = math.min(look.y, 21) -- йети взлетает высоко: выше взгляд не поднимаем, сани остаются в нижней трети кадра
+	end
 	return pos, look
 end
 
@@ -589,7 +592,7 @@ function RunView.update(dt: number)
 		Guard.chase(if enterAt >= 0 and clock - enterAt < TURN then real else dt, s, phase == "start", if gate then Zones.list[gate].start - 34 else nil)
 	end
 	camera(dt, s)
-	Hud.run(s, dt)
+	Hud.run(s, dt, phase == "start")
 end
 
 return RunView

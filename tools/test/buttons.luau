@@ -998,7 +998,7 @@ end
 -- Кнопка на той карточке окна, где написано name.
 local function onCard(name, text)
 	for _, t in C.gui.Windows:GetDescendants() do
-		if t:IsA("TextLabel") and t.Text == name and not t:FindFirstAncestorWhichIsA("GuiButton") then
+		if t:IsA("TextLabel") and t.Text == name then
 			for _, b in t.Parent:GetChildren() do
 				if C.made[b] and b.Visible and (not text or string.find(words(b), text, 1, true)) then
 					return b
@@ -1121,10 +1121,18 @@ local function guide()
 	end
 	sync()
 	step("g_team")
-	check("обучение: стрелка у кнопки", till(function() return C.gui.Guide:FindFirstChild("Pointer", true).Visible end, 2))
+	check("обучение: стрелка у кнопки", till(function() return C.gui.Camp:FindFirstChild("Pointer", true) and C.gui.Camp:FindFirstChild("Pointer", true).Visible end, 2))
 	open("pets")
 	press(cross())
 	step("g_ride")
+	check("обучение: стрелка у кнопки «Старт»", till(function() return C.gui.Camp:FindFirstChild("Pointer", true).Parent == Hud.sign("go") end, 2))
+	-- Зверя продали посреди обучения: счётчик не идёт назад.
+	task.wait(1.5)
+	data.Hatched -= 1
+	sync()
+	task.wait(1)
+	check("обучение: шаг назад не ходит", shows(L.t("g_ride"), "Guide"), screenNow())
+	data.Hatched += 1
 	local runs = data.Runs
 	data.Runs = 2
 	sync()
@@ -1312,7 +1320,22 @@ local function nests()
 	nest("egg_snow", 900)
 	nest("egg_pine", 900)
 	sync()
-	buys("открыть сразу второе", win(L.t("hatch_now"), 2), "SkipHatch", true)
+	-- Сначала видно, чьё яйцо и какие шансы: у соснового свои звери, не снежные.
+	local function chances(name, i, id)
+		tap(name, win(L.t("hatch_now"), i), function()
+			local odds = C.require(RS.Shared.Eggs).odds(C.require(RS.Shared.Eggs).eggs[id], State.data.luck)
+			for _, row in odds do
+				if not shows(L.percent(row.chance), "Windows") or not shows(L.name(PetData.pets[row.id]), "Windows") then
+					return false
+				end
+			end
+			return win(L.t("back"))
+		end)
+	end
+	chances("шансы второго яйца", 2, "egg_pine")
+	tap("шансы: назад", win(L.t("back")), function() return win(L.t("hatch_now"), 2) and not win(L.t("back")) end)
+	chances("шансы второго яйца ещё раз", 2, "egg_pine")
+	buys("открыть сразу второе", win(L.t("hatch_now")), "SkipHatch", true)
 	hatched("купленное второе яйцо", Enum.KeyCode.ButtonA)
 	check("купленное открылось, первое на месте", #data.Nests == 1 and data.Nests[1].egg == "egg_snow", Http:JSONEncode(data.Nests))
 	-- Яйцо ещё не готово: за Robux.
@@ -1320,6 +1343,7 @@ local function nests()
 	nest("egg_pine", 600)
 	sync()
 	n = data.Hatched
+	chances("шансы единственного яйца", 1, "egg_pine")
 	buys("открыть сразу, отказ", win(L.t("hatch_now")), "SkipHatch", false)
 	task.wait(0.3)
 	check("без оплаты яйцо на месте", data.Hatched == n and #data.Nests == 1)
@@ -1432,9 +1456,9 @@ local function pets()
 	give("treat", 2)
 	for left = 2, 1, -1 do
 		local x = data.Pets[strong].x
-		tap("накормить", till(function() return win(L.t("feed", left)) end), function() return data.Pets[strong].x > x and have("treat") == left - 1 end)
+		tap("накормить", till(function() return win("×" .. left) end), function() return data.Pets[strong].x > x and have("treat") == left - 1 end)
 	end
-	check("лакомства кончились, кнопки нет", till(function() return not win(L.t("feed", 1)) end))
+	check("лакомства кончились, кнопки нет", till(function() return not win(L.t("feed")) end))
 	-- Слияние. Зайцев пять, маркхоров три.
 	pick(function(_, row) return row.s == "snow_markhor" end)
 	tap("слить: мало одинаковых", win(L.t("fuse_have", 3)), said(L.t("fuse_why")))
@@ -1637,6 +1661,17 @@ local function garage()
 	local function name(id)
 		return L.name(Balance.sleds[id])
 	end
+	-- Нажали на саму карточку: знаки раскрылись словами, ещё раз: снова картинка.
+	local function body()
+		for _, t in C.gui.Windows:GetDescendants() do
+			if t:IsA("TextLabel") and t.Text == name("sled_husky") then
+				return t.Parent
+			end
+		end
+		return nil
+	end
+	tap("сани: что значат знаки", body(), function() return shows(L.t("s_basket"), "Windows") end)
+	tap("сани: снова картинка", body(), function() return not shows(L.t("s_basket"), "Windows") end)
 	tap("сани: нет монет", onCard(name("sled_husky")), said(L.t("not_enough")))
 	coins(300)
 	counted("гараж")
@@ -2192,6 +2227,7 @@ local function admin()
 	tap("админ: запрет на неделю", till(function() return win(L.t("admin_week")) end), function() return bans[1] == 7 * 86400 and kicked == 1 end)
 	till(function() return win("Friend") end)
 	panel()
+	tap("админ: выгнать переспрашивает", win(L.t("admin_kick")), function() return win(L.t("admin_no")) and kicked == 1 end)
 	tap("админ: выгнать", win(L.t("admin_kick")), function() return kicked == 2 end)
 	tap("админ: новая трасса", till(function() return win(L.t("admin_track")) end), function() return sent("Admin", #asked - 1) and asked[#asked].answer == "Ok" end)
 	tap("админ: разбудить йети", win(L.t("admin_yeti")), function() return asked[#asked].answer == "Ok" and asked[#asked][2] == "yeti" end)
@@ -2199,8 +2235,11 @@ local function admin()
 		return text
 	end
 	C.gui.Windows:FindFirstChildWhichIsA("TextBox", true).Text = "Snow party at the gate"
-	tap("админ: объявление", win(L.t("admin_say")), function() return shows("Snow party at the gate", "Pops") end, 4)
+	tap("админ: объявление", win(L.t("admin_say")), function() return asked[#asked].answer == "Ok" and asked[#asked][2] == "say" end, 4)
+	task.wait(0.5)
+	check("объявление не ложится на окно", not shows("Snow party at the gate", "Pops"))
 	press(cross())
+	check("админ: объявление видно, когда окно закрыли", till(function() return shows("Snow party at the gate", "Pops") end, 4), screenNow())
 	table.remove(here, table.find(here, friend))
 	Players.PlayerRemoving:Fire(friend)
 	friend.Parent = nil
