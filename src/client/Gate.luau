@@ -187,7 +187,7 @@ local WORLD: { [string]: any } = {
 	},
 	-- Каменный титан: глаза разгораются, он рычит, заносит кулак и бьёт им о землю.
 	lava = {
-		face = pi, neck = "Chest", head = "Head", limit = 0.42, lock = Vector3.new(0, 32, 6), eyes = {},
+		face = pi, neck = "Chest", head = "Head", limit = 0.42, lock = Vector3.new(0, 29, 9), eyes = {},
 		draw = function(h: any, c: Pose, t: number)
 			turn(h, "Jaw", -0.3 * c.jaw - 0.02 * sin(t * 1.1))
 			for side, k in { [-1] = "L", [1] = "R" } do
@@ -209,7 +209,7 @@ local WORLD: { [string]: any } = {
 				h:say("thump")
 			end
 			local s = shake(t, 1.25, 1.5, 1.7, 0.34)
-			return { look = 1, turn = s, tilt = 0.12 * up * (1 - down) - 0.25 * s, brow = -1, jaw = 0.25 + 1.0 * hump(t, 0.05, 0.75) + 0.5 * hump(t, 1.3, 2.0), a = up * (1 - down) - 0.02 * down, up = 0.12 * up * (1 - down) - 0.12 * down, lean = 0.7 * down, rise = 0.5 * up * (1 - down), lid = 0.18 }
+			return { look = 1, turn = s, tilt = 0.12 * up * (1 - down) - 0.25 * s, brow = -1, jaw = 0.1 + 1.0 * hump(t, 0.05, 0.75) + 0.3 * hump(t, 1.3, 2.0), a = up * (1 - down) - 0.02 * down, up = 0.12 * up * (1 - down) - 0.06 * down, lean = 0.2 * down, rise = 0.5 * up * (1 - down), lid = 0.18 }
 		end,
 		glad = function(t: number, h: any)
 			local up = ease(t / 0.3)
@@ -507,13 +507,13 @@ function Gate.lock(h: any, hang: boolean): any
 	local plate, g = sheet(Vector3.new(10.4, 4.9, 0.1), rig.model)
 	local bar, b = sheet(Vector3.new(15.6, 3.2, 0.1), rig.model)
 	self.plate, self.bar = plate, bar
-	self.need = Ui.text(g, L.num(z.need), UDim2.fromScale(0.03, 0.26), UDim2.fromScale(0.94, 0.72), 128, { over = true, color = Ui.C.yellow })
+	self.need = Ui.text(g, L.num(z.need), UDim2.fromScale(0.03, 0.34), UDim2.fromScale(0.94, 0.66), 124, { over = true, color = Ui.C.yellow })
 	self.need.TextScaled = true
-	self.more = Ui.text(g, L.t("speed"), UDim2.fromScale(0.05, 0.03), UDim2.fromScale(0.9, 0.3), 50, { over = true })
+	self.more = Ui.text(g, L.t("speed"), UDim2.fromScale(0.03, 0.02), UDim2.fromScale(0.94, 0.37), 64, { over = true })
 	self.more.TextScaled = true
 	local back = Ui.new("Frame", { Position = UDim2.fromScale(0, 0), Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("120C2E"), BorderSizePixel = 0, ClipsDescendants = true }, b)
 	self.fill = Ui.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Ui.C.green, BorderSizePixel = 0 }, back)
-	self.have = Ui.text(b, "", UDim2.fromScale(0.03, 0.12), UDim2.fromScale(0.94, 0.76), 84, { over = true })
+	self.have = Ui.text(b, "", UDim2.fromScale(0.02, 0.06), UDim2.fromScale(0.96, 0.88), 96, { over = true })
 	self.have.TextScaled = true
 	local spot = WORLD[h.id].lock
 	self.hang = h.at * CFrame.new(-spot.X, spot.Y, spot.Z) * CFrame.Angles(0, pi, 0)

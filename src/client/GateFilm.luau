@@ -15,6 +15,7 @@ local Art = require(script.Parent.Art)
 local Rig = require(script.Parent.Rig)
 local Fx = require(script.Parent.Fx)
 local Alive = require(script.Parent.Alive)
+local Env = require(script.Parent.Env)
 local Sound = require(script.Parent.Sound)
 local State = require(script.Parent.State)
 local Controls = require(script.Parent.Controls)
@@ -31,11 +32,11 @@ local CLODS = 60
 local AGAIN = 5 -- через сколько заездов те же ворота снова показывают сцену целиком
 
 -- Камера у ворот: с какой стороны снимать удар, куда вбок смотреть и насколько широко. Голова хамелеона на правом конце арки, феники по краям.
-local SET: { [string]: { side: number?, aim: number, fov: number } } = {
+local SET: { [string]: { side: number?, aim: number, fov: number, out: number? } } = {
 	any = { aim = 0, fov = 54 },
 	crystal = { side = -1, aim = 8, fov = 60 },
-	desert = { aim = 0, fov = 66 },
-	lava = { aim = 0, fov = 62 },
+	desert = { aim = 0, fov = 57 },
+	lava = { aim = 0, fov = 57, out = 13 },
 }
 
 -- Голос хозяина: какой звук и какой высоты. Отказ и радость.
@@ -363,7 +364,7 @@ function Film.view(self: any): (CFrame?, number)
 		fov = 60 + 4 * u
 	elseif self.shot == 4 then
 		-- От ворот назад, глазами хозяина: звери сидят и оглядываются на игрока, хранитель сел ждать.
-		at = Path.frame(g - 4 - 2 * math.min(age, 1.5), -side * 19, math.max(13, self.high - 5))
+		at = Path.frame(g - (set.out or 4) - 2 * math.min(age, 1.5), -side * 19, math.max(13, self.high - 5))
 		to = Path.frame(self.stop + 14, side * 5, 5)
 		fov = 56
 	else
@@ -373,6 +374,12 @@ function Film.view(self: any): (CFrame?, number)
 		at = Path.frame(g - 54 + 7 * u, side * (9 - 8 * u), self.high)
 		to = Path.frame(g, set.aim, 26 - 1.5 * u)
 		fov = set.fov
+	end
+	if self.short or self.shot == 3 then
+		-- На вытянутом экране телефона замок крупнее, на высоком арка не режется с боков.
+		local view = Env.view()
+		local k = math.clamp(16 / 9 * view.Y / math.max(1, view.X), 0.8, 1.7)
+		fov = math.deg(2 * math.atan(math.tan(math.rad(fov / 2)) * k))
 	end
 	return CFrame.lookAt(at.Position, to.Position), fov
 end

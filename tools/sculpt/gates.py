@@ -67,6 +67,27 @@ class Gate(props.Prop):
         a, b, g = WIDE * .34, WIDE * .67, 2.2
         def w(p):
             x = p[0]; u, v = np.clip((x - a) / g + .5, 0, 1), np.clip((x - b) / g + .5, 0, 1); return {k: q for k, q in (('DoorL3', 1 - u), ('DoorL2', u * (1 - v)), ('DoorL1', v * u)) if q > .001}
+        # Длинная грань режется там, где гнутся кости: иначе полотно остаётся прямым, а накладки на нём уходят внутрь.
+        done = []
+        for t in self.t[n0:]:
+            polys = [t[1]]
+            if np.ptp(t[1][:, 0]) > 12:
+                for cut in (a - g / 2, a + g / 2, b - g / 2, b + g / 2):
+                    out = []
+                    for P in polys:
+                        for s in (1, -1):
+                            Q = []
+                            for i in range(len(P)):
+                                p, q = P[i], P[(i + 1) % len(P)]; u, v = (p[0] - cut) * s, (q[0] - cut) * s
+                                if u >= 0: Q.append(p)
+                                if u * v < 0: Q.append(p + (q - p) * u / (u - v))
+                            if len(Q) > 2: out.append(np.array(Q))
+                    polys = out
+            for P in polys:
+                for i in range(1, len(P) - 1):
+                    T = np.array([P[0], P[i], P[i + 1]])
+                    if np.linalg.norm(np.cross(T[1] - T[0], T[2] - T[0])) > 1e-4: done.append([t[0], T, t[2], *t[3:]])
+        self.t[n0:] = done
         for t in self.t[n0:]: t[2] = [w(p) for p in t[1]]
         self.flip(n0)
     def paw(self, at, k, color, bone='Body', dirs=(1, -1), y=1.0, off=.25):
