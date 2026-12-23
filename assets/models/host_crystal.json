@@ -1,0 +1,189 @@
+{
+ "id": "host_crystal",
+ "skin": true,
+ "assetId": null,
+ "mark": null,
+ "tris": 4067,
+ "size": [
+  90.64,
+  46.38,
+  34.75
+ ],
+ "core": [
+  90.64,
+  46.38,
+  34.75
+ ],
+ "gait": "gate",
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "DoorL1": {
+   "parent": "Body",
+   "pivot": [
+    -31.3,
+    0.0,
+    0.0
+   ]
+  },
+  "DoorR1": {
+   "parent": "Body",
+   "pivot": [
+    31.3,
+    0.0,
+    0.0
+   ]
+  },
+  "DoorL2": {
+   "parent": "DoorL1",
+   "pivot": [
+    -20.971,
+    0.0,
+    0.0
+   ]
+  },
+  "DoorR2": {
+   "parent": "DoorR1",
+   "pivot": [
+    20.971,
+    0.0,
+    0.0
+   ]
+  },
+  "DoorL3": {
+   "parent": "DoorL2",
+   "pivot": [
+    -10.642,
+    0.0,
+    0.0
+   ]
+  },
+  "DoorR3": {
+   "parent": "DoorR2",
+   "pivot": [
+    10.642,
+    0.0,
+    0.0
+   ]
+  },
+  "Belly": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    32.0,
+    0.0
+   ]
+  },
+  "Tail1": {
+   "parent": "Body",
+   "pivot": [
+    -34.515,
+    29.387,
+    0.0
+   ]
+  },
+  "Tail2": {
+   "parent": "Tail1",
+   "pivot": [
+    -42.083,
+    34.254,
+    0.0
+   ]
+  },
+  "Tail3": {
+   "parent": "Tail2",
+   "pivot": [
+    -36.969,
+    41.387,
+    0.0
+   ]
+  },
+  "Head": {
+   "parent": "Body",
+   "pivot": [
+    28.0,
+    31.5,
+    -0.0
+   ]
+  },
+  "EyeL": {
+   "parent": "Head",
+   "pivot": [
+    36.9,
+    35.4,
+    -5.6
+   ]
+  },
+  "EyeR": {
+   "parent": "Head",
+   "pivot": [
+    36.9,
+    35.4,
+    5.6
+   ]
+  },
+  "LidL": {
+   "parent": "Head",
+   "pivot": [
+    36.9,
+    35.4,
+    -5.6
+   ]
+  },
+  "LidR": {
+   "parent": "Head",
+   "pivot": [
+    36.9,
+    35.4,
+    5.6
+   ]
+  },
+  "BrowL": {
+   "parent": "Head",
+   "pivot": [
+    10.2,
+    6.0,
+    -3.5
+   ]
+  },
+  "BrowR": {
+   "parent": "Head",
+   "pivot": [
+    10.2,
+    6.0,
+    3.5
+   ]
+  }
+ },
+ "palette": "kit_crystal",
+ "slots": {
+  "Rock": "#46338C",
+  "RockD": "#2B1B60",
+  "RockL": "#6F58C9",
+  "Mint": "#5CEBC9",
+  "MintD": "#1E9E9C",
+  "PinkL": "#FFC9F3",
+  "Pink": "#FF62CF",
+  "PinkM": "#D934B2",
+  "PinkD": "#8B1F96",
+  "TealL": "#BFFFF6",
+  "Teal": "#38DDE6",
+  "TealM": "#169BCB",
+  "TealD": "#17569F",
+  "AmbL": "#FFF1A6",
+  "Amb": "#FFC22E",
+  "AmbM": "#FF8B1F",
+  "AmbD": "#C74A1E",
+  "White": "#FFF7FF",
+  "Ink": "#1C1040",
+  "Plum": "#4A1766",
+  "Glow": "#8CFFF4",
+  "GlowPink": "#FF9BF2",
+  "GlowGold": "#FFE874"
+ }
+}

@@ -1,0 +1,324 @@
+{
+ "id": "host_desert",
+ "skin": true,
+ "assetId": null,
+ "mark": null,
+ "tris": 5594,
+ "size": [
+  92.12,
+  46.2,
+  24.54
+ ],
+ "core": [
+  92.12,
+  46.2,
+  24.54
+ ],
+ "gait": "gate",
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "DoorL1": {
+   "parent": "Body",
+   "pivot": [
+    -31.3,
+    0.0,
+    0.0
+   ]
+  },
+  "DoorR1": {
+   "parent": "Body",
+   "pivot": [
+    31.3,
+    0.0,
+    0.0
+   ]
+  },
+  "DoorL2": {
+   "parent": "DoorL1",
+   "pivot": [
+    -20.971,
+    0.0,
+    0.0
+   ]
+  },
+  "DoorR2": {
+   "parent": "DoorR1",
+   "pivot": [
+    20.971,
+    0.0,
+    0.0
+   ]
+  },
+  "DoorL3": {
+   "parent": "DoorL2",
+   "pivot": [
+    -10.642,
+    0.0,
+    0.0
+   ]
+  },
+  "DoorR3": {
+   "parent": "DoorR2",
+   "pivot": [
+    10.642,
+    0.0,
+    0.0
+   ]
+  },
+  "Sun": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    35.8,
+    0.0
+   ]
+  },
+  "TailL1": {
+   "parent": "Body",
+   "pivot": [
+    -34.6,
+    20.0,
+    -4.0
+   ]
+  },
+  "TailR1": {
+   "parent": "Body",
+   "pivot": [
+    34.6,
+    20.0,
+    -4.0
+   ]
+  },
+  "TailL2": {
+   "parent": "TailL1",
+   "pivot": [
+    -24.0,
+    33.6,
+    0.0
+   ]
+  },
+  "TailR2": {
+   "parent": "TailR1",
+   "pivot": [
+    24.0,
+    33.6,
+    0.0
+   ]
+  },
+  "FoxL": {
+   "parent": "Body",
+   "pivot": [
+    -38.942,
+    15.0,
+    0.66
+   ]
+  },
+  "FoxR": {
+   "parent": "Body",
+   "pivot": [
+    38.942,
+    15.0,
+    0.66
+   ]
+  },
+  "HeadL": {
+   "parent": "FoxL",
+   "pivot": [
+    -38.668,
+    27.4,
+    1.412
+   ]
+  },
+  "HeadR": {
+   "parent": "FoxR",
+   "pivot": [
+    38.668,
+    27.4,
+    1.412
+   ]
+  },
+  "EarAL": {
+   "parent": "HeadL",
+   "pivot": [
+    -36.396,
+    34.0,
+    0.053
+   ]
+  },
+  "EarAR": {
+   "parent": "HeadR",
+   "pivot": [
+    36.396,
+    34.0,
+    0.053
+   ]
+  },
+  "EarBL": {
+   "parent": "HeadL",
+   "pivot": [
+    -41.283,
+    34.0,
+    1.831
+   ]
+  },
+  "EarBR": {
+   "parent": "HeadR",
+   "pivot": [
+    41.283,
+    34.0,
+    1.831
+   ]
+  },
+  "PawL": {
+   "parent": "FoxL",
+   "pivot": [
+    -36.199,
+    23.6,
+    2.642
+   ]
+  },
+  "PawR": {
+   "parent": "FoxR",
+   "pivot": [
+    36.199,
+    23.6,
+    2.642
+   ]
+  },
+  "EyeAL": {
+   "parent": "HeadL",
+   "pivot": [
+    -34.973,
+    33.2,
+    2.94
+   ]
+  },
+  "EyeAR": {
+   "parent": "HeadR",
+   "pivot": [
+    34.973,
+    33.2,
+    2.94
+   ]
+  },
+  "EyeBL": {
+   "parent": "HeadL",
+   "pivot": [
+    -40.517,
+    33.2,
+    4.958
+   ]
+  },
+  "EyeBR": {
+   "parent": "HeadR",
+   "pivot": [
+    40.517,
+    33.2,
+    4.958
+   ]
+  },
+  "LidAL": {
+   "parent": "HeadL",
+   "pivot": [
+    -34.973,
+    33.2,
+    2.94
+   ]
+  },
+  "LidAR": {
+   "parent": "HeadR",
+   "pivot": [
+    34.973,
+    33.2,
+    2.94
+   ]
+  },
+  "LidBL": {
+   "parent": "HeadL",
+   "pivot": [
+    -40.517,
+    33.2,
+    4.958
+   ]
+  },
+  "LidBR": {
+   "parent": "HeadR",
+   "pivot": [
+    40.517,
+    33.2,
+    4.958
+   ]
+  },
+  "BrowAL": {
+   "parent": "HeadL",
+   "pivot": [
+    -34.973,
+    33.2,
+    2.94
+   ]
+  },
+  "BrowAR": {
+   "parent": "HeadR",
+   "pivot": [
+    34.973,
+    33.2,
+    2.94
+   ]
+  },
+  "BrowBL": {
+   "parent": "HeadL",
+   "pivot": [
+    -40.517,
+    33.2,
+    4.958
+   ]
+  },
+  "BrowBR": {
+   "parent": "HeadR",
+   "pivot": [
+    40.517,
+    33.2,
+    4.958
+   ]
+  }
+ },
+ "palette": "kit_desert",
+ "slots": {
+  "Sand": "#FFE7AE",
+  "SandM": "#EBA24A",
+  "SandD": "#C46A30",
+  "TerraL": "#FFA268",
+  "Terra": "#E2653B",
+  "TerraM": "#B94431",
+  "TerraD": "#7B2A35",
+  "Cream": "#FFF7E2",
+  "CreamD": "#E8C598",
+  "GreenL": "#A4EA58",
+  "Green": "#37B963",
+  "GreenM": "#168A62",
+  "GreenD": "#0D5956",
+  "Trunk": "#B56C3E",
+  "TrunkD": "#6A3331",
+  "LapisL": "#77A8FF",
+  "Lapis": "#2F63EA",
+  "LapisD": "#1D2E94",
+  "TurqL": "#A4FFEA",
+  "Turq": "#24CFBD",
+  "TurqD": "#107F90",
+  "GoldL": "#FFF1A0",
+  "Gold": "#FFC72C",
+  "GoldD": "#E07F1A",
+  "FlowerL": "#FFC4DB",
+  "Flower": "#FF4A8C",
+  "FlowerD": "#B2205E",
+  "Ink": "#2A1630",
+  "Glow": "#7DFFE9",
+  "GlowGold": "#FFEA70"
+ }
+}

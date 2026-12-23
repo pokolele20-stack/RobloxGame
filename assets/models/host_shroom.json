@@ -1,0 +1,227 @@
+{
+ "id": "host_shroom",
+ "skin": true,
+ "assetId": null,
+ "mark": null,
+ "tris": 6815,
+ "size": [
+  89.98,
+  46.48,
+  30.96
+ ],
+ "core": [
+  89.98,
+  46.48,
+  30.96
+ ],
+ "gait": "gate",
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "DoorL1": {
+   "parent": "Body",
+   "pivot": [
+    -31.3,
+    0.0,
+    0.0
+   ]
+  },
+  "DoorR1": {
+   "parent": "Body",
+   "pivot": [
+    31.3,
+    0.0,
+    0.0
+   ]
+  },
+  "DoorL2": {
+   "parent": "DoorL1",
+   "pivot": [
+    -20.971,
+    0.0,
+    0.0
+   ]
+  },
+  "DoorR2": {
+   "parent": "DoorR1",
+   "pivot": [
+    20.971,
+    0.0,
+    0.0
+   ]
+  },
+  "DoorL3": {
+   "parent": "DoorL2",
+   "pivot": [
+    -10.642,
+    0.0,
+    0.0
+   ]
+  },
+  "DoorR3": {
+   "parent": "DoorR2",
+   "pivot": [
+    10.642,
+    0.0,
+    0.0
+   ]
+  },
+  "StemL": {
+   "parent": "Body",
+   "pivot": [
+    -39.4,
+    7.0,
+    0.0
+   ]
+  },
+  "StemR": {
+   "parent": "Body",
+   "pivot": [
+    39.4,
+    7.0,
+    0.0
+   ]
+  },
+  "Hips": {
+   "parent": "Body",
+   "pivot": [
+    3.8,
+    26.4,
+    2.4
+   ]
+  },
+  "Head": {
+   "parent": "Hips",
+   "pivot": [
+    3.8,
+    34.4,
+    1.0
+   ]
+  },
+  "Jaw": {
+   "parent": "Head",
+   "pivot": [
+    3.8,
+    34.0,
+    2.8
+   ]
+  },
+  "Throat": {
+   "parent": "Hips",
+   "pivot": [
+    3.8,
+    31.0,
+    6.4
+   ]
+  },
+  "ArmL": {
+   "parent": "Hips",
+   "pivot": [
+    9.8,
+    32.4,
+    6.4
+   ]
+  },
+  "ArmR": {
+   "parent": "Hips",
+   "pivot": [
+    -2.2,
+    32.4,
+    6.4
+   ]
+  },
+  "Hat": {
+   "parent": "Head",
+   "pivot": [
+    3.8,
+    39.0,
+    3.0
+   ]
+  },
+  "EyeL": {
+   "parent": "Head",
+   "pivot": [
+    8.5,
+    39.4,
+    8.0
+   ]
+  },
+  "EyeR": {
+   "parent": "Head",
+   "pivot": [
+    -0.9,
+    39.4,
+    8.0
+   ]
+  },
+  "LidL": {
+   "parent": "Head",
+   "pivot": [
+    8.5,
+    39.4,
+    8.0
+   ]
+  },
+  "LidR": {
+   "parent": "Head",
+   "pivot": [
+    -0.9,
+    39.4,
+    8.0
+   ]
+  },
+  "BrowL": {
+   "parent": "Head",
+   "pivot": [
+    6.15,
+    43.1,
+    7.6
+   ]
+  },
+  "BrowR": {
+   "parent": "Head",
+   "pivot": [
+    1.45,
+    43.1,
+    7.6
+   ]
+  }
+ },
+ "palette": "kit_shroom",
+ "slots": {
+  "Vio": "#8F55FF",
+  "VioL": "#C9A0FF",
+  "VioD": "#5A2BC4",
+  "Pink": "#FF5CAE",
+  "PinkL": "#FFAAD6",
+  "PinkD": "#B92C80",
+  "Blue": "#4C9BFF",
+  "BlueL": "#A4D8FF",
+  "BlueD": "#2A5CD6",
+  "Red": "#FF4632",
+  "RedL": "#FF8A4A",
+  "RedD": "#AE1B38",
+  "Stem": "#FFE9C4",
+  "Stem2": "#FFC2A3",
+  "Stem3": "#D988B4",
+  "Gill": "#3B2A7E",
+  "Root": "#A25C7C",
+  "RootL": "#E89A8E",
+  "RootD": "#613069",
+  "Moss": "#4FD089",
+  "MossL": "#B4F060",
+  "MossD": "#1E8A7C",
+  "Spot": "#FFF6E2",
+  "Dark": "#2A1B4A",
+  "Wood": "#A9683F",
+  "Gold": "#FFC23A",
+  "Glow": "#5CFFD0",
+  "GlowWarm": "#FFDF5E",
+  "GlowPink": "#FF7FE6"
+ }
+}
