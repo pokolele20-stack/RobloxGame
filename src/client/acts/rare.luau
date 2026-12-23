@@ -2,61 +2,89 @@
 -- Появления: Особые и секретные. Приёмы и правила в docs/hatch.md.
 local Kit = require(script.Parent.Parent.ActKit)
 local V3, A, CF, rnd, sin, pi, TAU, WHITE, BLACK = Vector3.new, CFrame.Angles, CFrame.new, math.random, math.sin, math.pi, math.pi * 2, Color3.new(1, 1, 1), Color3.new()
+local hump, Sound = Kit.hump, require(script.Parent.Parent.Sound)
 local c, ramp, soft, pop, arc, polar = Kit.c, Kit.ramp, Kit.soft, Kit.pop, Kit.arc, Kit.polar
 type Move = Kit.Move
 
 local E: { [string]: Kit.Act } = {}
 
--- Три молнии. С третьей на обожжённом круге стоит волк.
-E.storm_wolf = { time = 3.8, cam = { { 0, 0.2, 0.45, 1.15, 0.5 }, { 1.5, 0.05, 0.4, 0.95, 0.5 }, { 1.7, 0.1, 0.25, 0.85, 0.55, true }, { 2.6, 0.35, 0.28, 1.05, 0.5 } }, play = function(e: any): Move
-	local h, r = e.tall, e.R
-	e:mood(0.32, 0.97, 1.75) -- гроза: темно до главного удара
-	local function bolt(to: Vector3, at: number, thick: number, col: Color3, from: Vector3?)
-		local a = from or to + V3(rnd() * 16 - 8, h * 2.6, rnd() * 8)
-		local halo = e:beam(a, to, col, thick * 9)
-		e:live(function(t: number)
-			local d = t - at
-			halo(if d < 0 or d > 0.42 or (d > 0.1 and d < 0.15) then 0 else 0.75 * (1 - d / 0.42))
+-- Молния раскалывает яйцо. Волк вылетает боком, тормозит в снегу, рычит в лицо, подходит и воет: гроза отвечает.
+E.storm_wolf = { time = 4.9, hero = { turn = 0.5, high = 0.1, look = 0.4, see = 1.42 }, shots = {
+	-- Бросок в профиль: камера низко и сбоку, волк летит через кадр.
+	{ t = 0, turn = 0.15, high = 0.1, look = 0.26, see = 1.0, on = 0.55 },
+	{ t = 0.62, turn = 0.05, high = 0.09, look = 0.3, see = 1.5, on = 0.8 },
+	{ t = 1.25, turn = -0.1, high = 0.1, look = 0.24, see = 1.3 },
+	-- Морда крупно: оскал и глаза.
+	{ t = 1.45, turn = 0.3, high = 0.2, look = -0.02, see = 0.6, node = "Head", fov = 34, cut = true },
+	{ t = 2.35, turn = 0.12, high = 0.24, look = 0.0, see = 0.44, node = "Head", fov = 34 },
+	-- Идёт на зрителя, камера у самых лап.
+	{ t = 2.4, turn = 0.1, high = 0.05, look = 0.36, see = 0.95, on = 0.3, cut = true },
+	{ t = 3.3, turn = 0.4, high = 0.06, look = 0.42, see = 1.15, on = 0.8 },
+}, play = function(e: any): Move
+	local h = e.tall
+	local side, back = h * 0.34, h * 0.36
+	local blue, pale = c("5CE8FF"), c("DDF9FF")
+	e.world.want, e.world.light = 0.3, 0.3
+	-- Из скорлупы боком через кадр, юз с разворотом, припал, шаги к середине, вой.
+	local stops = {
+		{ 0, 0, 0, yaw = 1.5, y = 1.2 },
+		{ 0.62, side, back * 0.75, how = "leap", high = h * 0.2, yaw = -1.35, sink = 0.01, set = 0.42 },
+		{ 1.12, side + h * 0.14, back, how = "slide", yaw = 0.05 },
+		{ 2.35, side + h * 0.14, back, yaw = 0.1 },
+		{ 3.35, 0, 0, yaw = 0.45 },
+		{ 4.2, 0, 0, yaw = 0 },
+	}
+	stops[1].yaw = -1.5
+	local play = e:path(stops, 0, 0.5)
+	local land = V3(side, 0, back * 0.75)
+	e:cue(0.02, function()
+		e:puff_(V3(0, 0, 0), 10, 4, 18)
+	end)
+	e:cue(0.6, function()
+		e:slam(land, 1.15, "crash")
+		e.body.keys = {}
+	end)
+	for i = 0, 4 do
+		e:cue(0.66 + i * 0.07, function()
+			local p = e.here
+			e:spray(V3(p.X + h * 0.12, 0, p.Z - 1), V3(14 - i * 2, 0, -5), 4, 1.1 - i * 0.12)
+			e:puff_(V3(p.X + h * 0.1, 0, p.Z), 3, 3 - i * 0.3, 12)
 		end)
-		for i = 1, 8 do
-			local b = if i == 8 then to else a:Lerp(to, 1 / (9 - i)) + V3(rnd() * 5 - 2.5, 0, rnd() * 3 - 1.5) * thick
-			local p = e:box(V3(thick, thick, (b - a).Magnitude + thick * 0.6), CFrame.lookAt((a + b) / 2, b), col, true)
-			p.Transparency = 1
-			e:live(function(t: number)
-				local d = t - at
-				p.Transparency = if d < 0 or d > 0.42 or (d > 0.1 and d < 0.15) then 1 else math.max(0, (d - 0.2) / 0.22)
-			end)
-			a = b
-		end
 	end
-	local scorch = e:disc(0.1, 0.14, CF(0, 0.1, 0), c("22324A"))
-	local ember = e:disc(0.1, 0.12, CF(0, 0.09, 0), c("7CE0FF"), true)
-	for i, s in { { -r * 0.6, r * 0.1, 0.35, 0.9 }, { r * 0.62, -r * 0.1, 0.85, 0.9 }, { 0, 0, 1.6, 2 } } do
-		local to = V3(s[1], 0, s[2])
-		bolt(to, s[3], s[4], c("D6F4FF"))
-		bolt(to, s[3], s[4] * 0.6, c("5CB8FF"))
-		if i == 3 then
-			bolt(to, s[3] + 0.06, 1.2, WHITE)
+	e:act_("crouch", 0.98, 1.5, 1)
+	e:act_("roar", 1.42, 1.05, 0.85, -1)
+	e:cue(1.72, function()
+		e:boom(0.8, "roar", 1.25)
+	end)
+	e:act_("shake", 2.25, 0.6, 0.35)
+	local cry = e:act_("howl", 3.2, 2.1, 1.15)
+	local bolts = Kit.bolts(e, { V3(-h * 0.95, 0, h * 1.7), V3(h * 1.05, 0, h * 1.5), V3(h * 0.1, 0, h * 2.1), V3(0, 0, 0.4) }, h * 2.6, blue)
+	-- Молния бьёт в яйцо в миг раскрытия, потом далеко за спиной, на вое сразу две.
+	bolts(4, 0)
+	bolts(3, 1.62)
+	bolts(1, cry - 0.02)
+	bolts(2, cry + 0.16)
+	e:cue(0, function()
+		e:flash(pale)
+		e:boom(1.8, "crash", 0.9)
+	end)
+	e:cue(cry - 0.02, function()
+		e:boom(1.6, "roar", 0.62)
+		Sound.play("crash", 0.7)
+		e:gust(V3(0, 0, -4), 0.6)
+		e:slam(V3(0, 0, 0), 0.8, "zone")
+		e:flash(pale)
+		e.world.want = 1
+	end)
+	local eyes = e:glow(V3(0, h * 0.5, 0), blue, h * 0.8, 0)
+	return function(t: number, dt: number): ...any
+		local at, mood, speed = play(t, dt)
+		if t < cry - 0.05 then
+			e.world.want = if t > 1.6 and t < 1.75 then 0.7 else 0.42
 		end
-		e:cue(s[3], function()
-			e:flash(c("D6F4FF"))
-			e:boom(1.4 + i * 0.9, "crash", 1.5 - i * 0.25)
-			e:burst(to, 8 + i * 5, c("9FE0FF"), 26, 0.8)
-		end)
-	end
-	-- Разряды бегают по шерсти.
-	for i = 0, 6 do
-		local a = i * 2.2
-		bolt(polar(a, e.wide * 0.8, 0.2), 1.9 + i * 0.22, 0.3, c("9FE8FF"), polar(a + 0.7, e.wide * 0.35, h * 0.75))
-	end
-	e:wave(1.6, c("B8ECFF"), r * 1.4)
-	return function(t: number): ...any
-		local k = e.wide * 0.85 * soft(t, 1.6, 1.75)
-		scorch.Size, ember.Size = V3(0.14, k * 2 + 0.05, k * 2 + 0.05), V3(0.12, k * 2.25 + 0.05, k * 2.25 + 0.05)
-		if t < 1.62 then
-			return nil
-		end
-		return CF(), if t > 1.9 then "roar" else "idle"
+		eyes.Parent.CFrame = e.rig:node("Head")
+		eyes.Brightness = 2.2 * hump(t, 1.5, 1.75, 2.3, 2.9) + 3 * hump(t, cry - 0.1, cry + 0.1, cry + 0.8, cry + 1.6)
+		return at, mood, speed
 	end
 end }
 

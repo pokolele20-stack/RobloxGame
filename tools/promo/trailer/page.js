@@ -70,7 +70,7 @@ window.filmStep = async (lines, w, h, still) => { // проигрывает ст
   for (const line of lines) { f = JSON.parse(line); if (f.cut) { for (const p of parts.splice(0)) S.remove(p.o); window.filmCut = f.cut; key = null; continue; }
     key ||= light(f.c);
     for (const d of f.ad) if (d[1][0] == 's') await window.need({ k: d[1] });
-    f.ad.forEach(make); f.rm.forEach(i => { if (objs[i]) S.remove(objs[i]); delete objs[i]; delete defs[i]; }); f.last = f.mv; for (const [i, c, g] of f.mv) if (!defs[i]) move(i, c); else { window.pend[i] = c; if (g) defs[i].glow = g; }
+    f.ad.forEach(make); f.rm.forEach(i => { if (objs[i]) S.remove(objs[i]); delete objs[i]; delete defs[i]; }); f.last = f.mv; for (const [i, c, g, k] of f.mv) if (!defs[i]) move(i, c); else { window.pend[i] = c; if (g) defs[i].glow = g; if (k) defs[i].scale = k; }
     particles(f, dt); clock += dt; places(f); }
   if (!f || f.cut) return null;
   for (const i in window.pend) move(i, window.pend[i]); window.pend = {};

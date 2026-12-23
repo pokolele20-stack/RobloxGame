@@ -17,7 +17,7 @@ type Leg = { on: boolean, p: Vector3, yaw: number, from: Vector3, off: Vector3, 
 type Move = { name: string, at: number, time: number, k: number, dir: number }
 export type State = {
 	base: CFrame, t: number, keys: { Key }, moves: { Move }, legs: { [string]: Leg }, aside: { [string]: number }, twist: { [string]: number }, pos: Vector3?, vel: Vector3,
-	still: number, crawl: number, whip: number, curl: number, reach: number, drag: boolean, lead: Vector3?,
+	still: number, free: boolean?, crawl: number, whip: number, curl: number, reach: number, drag: boolean, lead: Vector3?,
 	onFoot: ((string, Vector3, number) -> ())?, -- лапа встала: имя, место на помосте, сила
 }
 
@@ -514,7 +514,7 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 				s.on, s.u, s.age, s.off = false, nil, 0, V3(q.X - l.a.X, 0, q.Z - l.a.Z - key[2] * l.len)
 			end
 		end
-		local up = free[l]
+		local up = free[l] or (if a.free and key[1] > 0.02 then key else nil) -- жест от себя: лапу поднимает он
 		if up then
 			key[1], key[2], key[3] = up[1], up[2], up[3]
 			release()
@@ -563,8 +563,8 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 		end
 	end
 	local heavy = clamp(h / 8, 0.7, 2)
-	table.sort(want, function(x, y)
-		return x[2] > y[2]
+	table.sort(want, function(x: { any }, y: { any }): boolean
+		return (x[2] :: number) > (y[2] :: number)
 	end)
 	local many = count[1] + count[2] > 4 -- шестиногий шагает по одной лапе с каждой стороны
 	local pair = if count[1] > 0 and count[2] > 0 then 2 else 1

@@ -461,7 +461,9 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	-- Сцена (Acting): ноги бегут ровно от пройденного пути, жестов от себя зверь не делает.
 	local act: Acting.State? = a.act
 	if act then
-		a.next = a.t + 2
+		if not act.free then
+			a.next = a.t + 0.6
+		end
 		if gait then
 			rate = clamp(speed * gait.duty / (gait.step * (if legs[1] then legs[1].len else h * 0.4)), 0.2, gait.max * 1.4)
 		end

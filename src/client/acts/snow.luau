@@ -7,21 +7,58 @@ type Move = Kit.Move
 
 local E: { [string]: Kit.Act } = {}
 
--- Проскакал мимо, затормозил у края и вернулся.
-E.frost_jerboa = { time = 1.9, cam = { { 0, 0.1, 0.5, 1.3, 0.55 }, { 1.2, 0.1, 0.5, 1.2, 0.5 } }, play = function(e: any): Move
-	local h, r = e.tall, e.R
-	local path: { any } = { { 0, V3(-r - 7, 0, 4) }, { 0.32, V3(-r * 0.45, 0, 0), h * 0.4 }, { 0.66, V3(r * 0.3, 0, -2), h * 0.35 }, { 0.95, V3(r * 0.86, 0, -1), h * 0.35 }, { 1.2, V3(r * 0.86, 0, -1) }, { 1.6, V3(0, 0, 0), h * 0.45 } }
-	for i = 2, #path do
-		e:cue(path[i][1], function()
-			e:burst(path[i][2], 6, WHITE, 14, 0.7)
-			e:boom(0.4, "land", 1.4)
-			for side = -1, 1, 2 do
-				e:disc(0.5, 0.1, CF(path[i][2] + V3(side * 0.7, 0.05, 0)), e.zone.edge)
-			end
+-- Из чаши торчат уши, потом любопытная мордочка. Огляделся, прыгнул, два подскока, чихнул и удивился сам.
+E.frost_jerboa = { time = 3.1, bowl = true, hero = { turn = 0.34, high = 0.42, look = 0.4, see = 1.44 }, shots = {
+	{ t = 0, turn = 0.2, high = 0.75, look = 0.5, see = 1.05, on = 0 },
+	{ t = 0.9, turn = 0.05, high = 0.72, look = 0.52, see = 0.92, on = 0 },
+	{ t = 1.5, turn = 0.16, high = 0.35, look = 0.45, see = 1.6, on = 0.7 },
+	{ t = 2.1, turn = 0.26, high = 0.32, look = 0.36, see = 1.35 },
+}, play = function(e: any): Move
+	local h = e.tall
+	local bowl = 2.5 -- на чём стоит внутри чаши
+	local far = h * 0.62
+	local play = e:path({
+		{ 0, 0, 0.2, y = bowl - 2.4, yaw = -0.35 },
+		{ 0.34, 0, 0.2, y = bowl - 1.05, yaw = -0.35 },
+		{ 0.6, 0, 0.2, y = bowl + 0.45, yaw = -0.1 },
+		{ 1.1, 0, 0.2, y = bowl + 0.3, yaw = 0.2 },
+		{ 1.48, far, -1.2, how = "leap", high = h * 0.42, yaw = -0.9, sink = 0.24, set = 0.16 },
+		{ 1.62, far, -1.2, yaw = 0.7 },
+		{ 1.88, far * 0.42, -1.5, how = "leap", high = h * 0.2, yaw = 1, sink = 0.1, set = 0.12 },
+		{ 1.98, far * 0.42, -1.5, yaw = 0.6 },
+		{ 2.24, 0, 0, how = "leap", high = h * 0.16, yaw = 0.34, sink = 0.1, set = 0.3 },
+		{ 4, 0, 0, yaw = 0.34 },
+	}, 1.12, 1.42)
+	-- Уши: сначала дёргаются одни они, потом голова.
+	e:pose({ { 0, { ears = -0.5 } }, { 0.2, { ears = 0.5 } }, { 0.28, { ears = -0.2 } }, { 0.36, { ears = 0.5 } }, { 0.5, { ears = 0.2 } }, { 1.6, {} } })
+	e:act_("look", 0.6, 0.32, 0.9, 1)
+	e:act_("look", 0.84, 0.3, 0.9, -1)
+	local sneeze = e:act_("sneeze", 2.36, 0.95, 1.25)
+	e:act_("tilt", 3.2, 1, 0.9, 1)
+	e:cue(0.2, function()
+		e:boom(0, "tame", 1.5)
+	end)
+	e:cue(1.12, function()
+		e:shatter()
+		e:boom(0.7, "jump", 1.3)
+		e:gust(V3(0, 0, 0), 0.25)
+	end)
+	for i, at in { 1.48, 1.88, 2.24 } do
+		e:cue(at, function()
+			local p = e.here
+			e:puff_(V3(p.X, 0, p.Z), 8, 2.4 - i * 0.3, 12)
+			e:spray(V3(p.X, 0, p.Z), V3(if i == 1 then 9 else -7, 0, -4), 6 - i, 0.55)
+			e:boom(0.35, "land", 1.5 + i * 0.12)
 		end)
 	end
+	e:cue(sneeze, function()
+		e:boom(0.4, "treat", 1.6)
+		local nose = (e.stage:Inverse() * e.rig:node("Head")).Position
+		e:puff_(nose + V3(0.6, -0.4, -1.4), 7, 1.6, 9, WHITE)
+		e:gust(nose, 0.3)
+	end)
 	return function(t: number, dt: number): ...any
-		return e:walk(t, dt, path)
+		return play(t, dt)
 	end
 end }
 

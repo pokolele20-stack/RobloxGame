@@ -112,7 +112,7 @@ function HatchWorld.new(e: any, id: string, parent: Instance): any
 	local look = LOOK[id]
 	local w: any = { e = e, look = look, sky = {}, veil = {}, rays = {}, orbit = {}, comets = {}, clock = 0, light = 0.42, want = 0.42, open = 0, folder = parent, wash = WHITE, washed = 0, washTo = 0 }
 	local R = e.R
-	local yaw = e.act.hero or 0.42
+	local yaw = e.yawTo
 	-- Середина картинки там, куда смотрит последний кадр.
 	local face = A(0, -yaw, 0)
 	for i = 0, PANELS - 1 do
@@ -158,7 +158,8 @@ function HatchWorld.new(e: any, id: string, parent: Instance): any
 		if front < -0.62 then
 			continue -- перед камерой пусто: там имя и лапы
 		end
-		e:prop(kind, Rig.tall(kind) * (if front < 0 then 0.6 else 0.75 + rnd() * 0.45), CF(math.sin(a) * (R + 0.8 + rnd() * 1.6), FLOOR, math.cos(a) * (R + 0.8 + rnd() * 1.6)) * A(0, rnd() * 6, 0))
+		local bush = e:prop(kind, Rig.tall(kind) * (if front < 0 then 0.6 else 0.75 + rnd() * 0.45), CF(math.sin(a) * (R + 0.8 + rnd() * 1.6), FLOOR, math.cos(a) * (R + 0.8 + rnd() * 1.6)) * A(0, rnd() * 6, 0))
+		table.insert(e.plants, { p = bush })
 	end
 
 	local beams = e.pet.rarity + 2
@@ -278,7 +279,7 @@ function HatchWorld.step(w: any, dt: number)
 		w.open = soft(w.shown / 0.9)
 	end
 	-- Лучи сверху стоят за зверем веером и чуть качаются.
-	local yaw = e.act.hero or 0.42
+	local yaw = e.yawTo
 	local back = A(0, -yaw, 0)
 	local dim = 0.14 + 0.86 * w.open
 	for i, r in w.rays do
