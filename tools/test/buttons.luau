@@ -239,6 +239,9 @@ local function newRemote(class)
 		end,
 	}
 	function r.FireClient(_, player, ...)
+		if player.mute then
+			return -- сосед без своего экрана
+		end
 		assert(table.find(here, player), "сообщение тому, кого нет")
 		local args = table.pack(wire(...))
 		r.sent += 1
@@ -478,7 +481,7 @@ do
 	Runs.now = function() return now() + ahead end
 end
 local function join(name, id, o)
-	local input = { InputBegan = signal(), InputChanged = signal(), InputEnded = signal(), JumpRequest = signal(), WindowFocusReleased = signal(), TouchEnabled = o.touch == true, KeyboardEnabled = o.touch ~= true, MouseEnabled = o.touch ~= true, GamepadEnabled = false }
+	local input = { InputBegan = signal(), InputChanged = signal(), InputEnded = signal(), TouchTap = signal(), JumpRequest = signal(), WindowFocusReleased = signal(), TouchEnabled = o.touch == true, KeyboardEnabled = o.touch ~= true, MouseEnabled = o.touch ~= true, GamepadEnabled = false }
 	function input.GetFocusedTextBox()
 		return C.typing
 	end
@@ -502,6 +505,8 @@ local function join(name, id, o)
 		}, { __index = function(_, key) return (Real:GetService("RunService") :: any)[key] end }),
 		GuiService = { GetGuiInset = function() return Vector2.new(0, 58), Vector2.zero end, TopbarInset = Rect.new(200, 0, 1280, 58) },
 		StarterGui = { SetCoreGuiEnabled = function() end },
+		LocalizationService = { RobloxLocaleId = o.locale or "en-us" },
+		TextChatService = { WaitForChild = function() return nil end },
 		ContentProvider = { PreloadAsync = function() end },
 		ReplicatedFirst = { WaitForChild = function(_, n) return Real:GetService("ReplicatedFirst"):WaitForChild(n) end, RemoveDefaultLoadingScreen = function() end },
 	}, true)
@@ -641,10 +646,20 @@ end
 local function inside(p, box)
 	return p.X >= box.lo.X and p.X <= box.hi.X and p.Y >= box.lo.Y and p.Y <= box.hi.Y
 end
+-- Крупные названия набраны отдельными буквами.
+local function spelled(box)
+	local text = {}
+	for _, o in box:GetChildren() do
+		table.insert(text, o.Text)
+	end
+	return table.concat(text)
+end
 local function words(o)
 	local out = {}
 	for _, t in { o, table.unpack(o:GetDescendants()) } do
-		if (t:IsA("TextLabel") or t:IsA("TextButton")) and t.Text ~= "" then
+		if t.Name == "Title" then
+			table.insert(out, spelled(t))
+		elseif (t == o or t.Parent.Name ~= "Title") and (t:IsA("TextLabel") or t:IsA("TextButton")) and t.Text ~= "" then
 			table.insert(out, t.Text)
 		end
 		-- Крупное название набрано отдельными буквами.
@@ -928,16 +943,12 @@ end
 
 local Products, Balance, PetData = server.require(RS.Shared.Products), server.require(RS.Shared.Balance), server.require(RS.Shared.PetData)
 local function title()
-	for _, o in C.gui.Windows:GetDescendants() do
-		if o:IsA("TextButton") and o.TextSize == 42 then
-			return o.Text
-		end
-	end
-	return nil
+	local box = C.gui.Windows:FindFirstChild("Title", true)
+	return if box then spelled(box) else nil
 end
 local function tabButton(text)
 	for _, o in C.gui.Windows:GetDescendants() do
-		if o:IsA("TextButton") and o.Text == text then
+		if o.Name == "Tab" and words(o) == text then
 			return o
 		end
 	end
@@ -978,7 +989,7 @@ local function open(tab)
 end
 local function cross()
 	for _, row in buttons() do
-		if row.o:IsDescendantOf(C.gui.Windows) and row.o.Size.X.Offset == 60 and row.o.Size.Y.Offset == 54 then
+		if row.o:IsDescendantOf(C.gui.Windows) and row.o.Name == "Close" then
 			return row.o
 		end
 	end
@@ -1092,6 +1103,89 @@ end
 ---------------------------------------------------------------------------
 -- 2. Лагерь: указатель, карточки, закрытие окон
 ---------------------------------------------------------------------------
+-- Обучение: каждый шаг закрывается делом. Дальше проверка идёт без него.
+local function guide()
+	local Guide = C.mod("Guide")
+	local function step(id)
+		return check("обучение: шаг " .. id, till(function() return shows(L.t(id), "Guide") end, 4), screenNow())
+	end
+	step("g_nest")
+	data.Hatched += 1
+	sync()
+	step("g_mill")
+	data.Settings.mill = true
+	sync()
+	step("g_drill")
+	for _, p in data.Pets do
+		p.t = 1
+	end
+	sync()
+	step("g_team")
+	check("обучение: стрелка у кнопки", till(function() return C.gui.Guide:FindFirstChild("Pointer", true).Visible end, 2))
+	open("pets")
+	press(cross())
+	step("g_ride")
+	local runs = data.Runs
+	data.Runs = 2
+	sync()
+	step("g_sled")
+	open("garage")
+	press(cross())
+	step("g_trail")
+	open("tracks")
+	press(cross())
+	step("g_again")
+	check("обучение: открытые окна помнит сервер", till(function() return data.Settings.g_team and data.Settings.g_sled and data.Settings.g_trail end, 3), Http:JSONEncode(data.Settings))
+	data.Runs = 3
+	sync()
+	check("обучение закончилось само", till(function() return data.Settings.g_done and not Guide.active() end, 3))
+	data.Hatched, data.Settings.mill = 0, nil
+	for _, p in data.Pets do
+		p.t = nil
+	end
+	-- Объяснение нового: одна карточка, потом больше не выходит.
+	local function news()
+		Guide.news("g_rebirth")
+	end
+	news()
+	tap("объяснение закрыть", till(function() return C.gui.Guide:FindFirstChild("Close", true) end), function() return not C.gui.Guide:FindFirstChild("News", true) end)
+	news()
+	tap("объяснение: показать", find(L.t("g_look"), C.gui.Guide), function() return title() == L.t("rebirth") end)
+	press(cross())
+	for _, id in { "g_fuse", "g_rebirth", "g_world", "g_trade" } do
+		data.Settings[id] = true
+	end
+	sync()
+	-- Третий заезд позади: спокойно постоял в лагере, и вышло предложение.
+	check("предложение вышло само после третьего заезда", till(function() return C.gui.Offer:FindFirstChild("Offer", true) end, 8), screenNow())
+	buys("предложение, отказ", C.gui.Offer:FindFirstChild("Buy", true), "PhoenixPack", false)
+	tap("предложение само: крестик", C.gui.Offer:FindFirstChild("Close", true), function() return not C.gui.Offer:FindFirstChild("Offer", true) end)
+	data.Runs = runs
+	sync()
+end
+-- Предложение зверя: только после заезда, цена из Roblox, крестик сразу.
+local function offer()
+	local Offer = C.mod("Offer")
+	local pack = Offer.pick(State.data)
+	check("предложение: сначала феникс", pack and pack.key == "PhoenixPack")
+	check("предложение: второй раз подряд молчит", not Offer.tick())
+	local function show()
+		Offer.show(pack)
+	end
+	show()
+	tap("предложение закрыть", till(function() return C.gui.Offer:FindFirstChild("Close", true) end), function() return not C.gui.Offer:FindFirstChild("Offer", true) end)
+	show()
+	open("pets")
+	check("предложение ушло, когда открыли окно", till(function() return not C.gui.Offer:FindFirstChild("Offer", true) end, 1))
+	press(cross())
+	show()
+	buys("предложение", C.gui.Offer:FindFirstChild("Buy", true), "PhoenixPack", true)
+	check("предложение: феникс у игрока", till(function() return (State.data.purchases.PhoenixPack or 0) > 0 end, 3))
+	check("предложение: купленное больше не предлагают", till(function()
+		local next = Offer.pick(State.data)
+		return next and next.key == "StarterPack"
+	end, 3))
+end
 local function camp()
 	for _, sign in Hud.SIGNS do
 		for _, tab in sign.tabs do
@@ -1290,7 +1384,7 @@ local function pick(fits)
 		if fits(uid, data.Pets[uid], table.find(data.Team, uid) ~= nil) then
 			local ok, why = press(cards()[i])
 			check("карточка зверя", ok, why)
-			till(function() return cards()[i] and cards()[i].ImageColor3 == Color3.new(1, 1, 1) end, 1)
+			till(function() return cards()[i] and cards()[i].Fill.ImageColor3 == C.mod("Ui").C.yellow end, 1)
 			return uid
 		end
 	end
@@ -1386,7 +1480,7 @@ local function pets()
 	list.CanvasPosition = Vector2.new(0, 1e5)
 	task.wait(0.6)
 	local all = cards()
-	check("у последней карточки есть картинка", #all > 70 and all[#all]:FindFirstChildWhichIsA("ViewportFrame", true), #all)
+	check("у последней карточки есть картинка", #all > 70 and all[#all]:FindFirstChild("Pet"), #all)
 	-- Полно: самый слабый уходит и оставляет лакомство.
 	local cap = if player:GetAttribute("Pass_Nests") then Balance.PET_CAP_PASS else Balance.PET_CAP
 	for _ = P.petCount(data) + 1, cap do
@@ -1559,7 +1653,7 @@ local function garage()
 end
 
 local function rebirth()
-	data.Rebirths, data.Speed = 0, 10
+	data.Rebirths, data.Speed, data.Tread = 0, 10, 1 -- на лучшей дорожке скорость набралась бы, пока открывается окно
 	sync()
 	open("rebirth")
 	tap("заново: мало скорости", win(L.t("rebirth_do")), said(L.t("rebirth_need", L.num(Balance.rebirthNeed(0)))))
@@ -1590,25 +1684,24 @@ local function trail()
 		task.wait(rest + 1.5)
 	end
 	open("tracks")
-	local seed = WS:GetAttribute("TrackSeed")
 	buys("сменить трассу", win(L.name(Products.products.TrackReroll)), "TrackReroll", true)
 	check("трасса сменилась", WS:GetAttribute("TrackSeed") ~= seed)
 	data.Best = 3500
 	coins(0)
 	open("trade")
-	tap("торговец: нет монет", cell(0, 32), said(L.t("not_enough")))
+	tap("торговец: нет монет", cell(0, 26), said(L.t("not_enough")))
 	coins(1e9)
 	local goods = server.require(RS.Shared.Merchant).goods(WS:GetAttribute("Window"))
 	for i, good in goods do
 		local before = money()
 		local id = server.require(RS.Shared.Merchant).offer(good, data.Best)
 		local n = owned(id)
-		tap("купить у торговца " .. good.kind, cell((i - 1) / 5, 32), function() return data.Trade.Sold[i] == 1 and money() < before end)
+		tap("купить у торговца " .. good.kind, cell((i - 1) / 5, 26), function() return data.Trade.Sold[i] == 1 and money() < before end)
 		check("сказано, что куплено", till(said("+1 " .. L.item(id))))
 		check("торговец отдал " .. id, owned(id) == n + 1, `{n} -> {owned(id)}`)
 		task.wait(0.2)
 	end
-	check("разобранного товара не купить", till(function() return not cell(3 / 5, 32) and shows(L.t("sold_out"), "Windows") end))
+	check("разобранного товара не купить", till(function() return not cell(3 / 5, 26) and shows(L.t("sold_out"), "Windows") end))
 	open("top")
 	check("таблица рекордов заполнена", till(function() return shows("User 555", "Windows") end), screenNow())
 	tap("вкладка перерождений", win(L.t("rebirths")), function() return shows("User 556", "Windows") end)
@@ -1640,7 +1733,7 @@ local function today()
 	end
 	check("забирать больше нечего", not win(L.t("claim")))
 	open("gifts")
-	tap("посылка ещё не пришла", cell(3 / 4, 228 + 28), said(L.t("too_early")))
+	tap("посылка ещё не пришла", cell(3 / 4, 238 + 12), said(L.t("too_early")))
 	for _, side in { server, C } do
 		for _, gift in side.require(RS.Shared.Balance).gifts do
 			gift.at = 0
@@ -1649,7 +1742,7 @@ local function today()
 	for i = 1, #Balance.gifts do
 		task.wait(0.3)
 		local function b()
-			return cell((i - 1) % 4 / 4, math.floor((i - 1) / 4) * 228 + 28)
+			return cell((i - 1) % 4 / 4, math.floor((i - 1) / 4) * 238 + 12)
 		end
 		local gift = Balance.gifts[i]
 		local n = owned(gift.kind)
@@ -1657,6 +1750,7 @@ local function today()
 		check("в посылке " .. i .. " то, что обещано: " .. gift.kind, owned(gift.kind) >= n + (if gift.kind == "coins" then 150 else gift.amount), `{n} -> {owned(gift.kind)}`)
 	end
 	open("daily")
+	sync() -- ответ на последнюю посылку ещё перерисует окно
 	local n = have("potion_speed")
 	tap("забрать листок календаря", till(function() return win(L.t("claim")) end), function() return have("potion_speed") == n + 1 end)
 	check("второй раз не забрать", till(function() return shows(L.t("tomorrow"), "Windows") and not win(L.t("claim")) end))
@@ -1678,9 +1772,23 @@ local function settings()
 		tap(key .. " включить", onCard(L.t(key), L.t("off")), function() return data.Settings[key] == false and onCard(L.t(key), L.t("on")) end)
 		check(key .. " снова слышно", till(function() return loud(group) end, 1))
 	end
-	tap("язык", onCard("Language", "English"), said("Русский включится при следующем входе"))
-	check("язык записан", data.Settings.ru == true)
-	tap("язык обратно", till(function() return onCard("Language", "Русский") end), said("English from the next time you join"))
+	-- У сервера проверки язык Roblox английский: переводить не на что, строка говорит, где его сменить.
+	check("сначала всё на английском", not L.ru and not C.mod("Ui").auto and not data.Settings.ru)
+	tap("перевод включить", onCard(L.t("translate"), L.t("off")), said(L.t("translate_where")))
+	check("перевод записан", data.Settings.ru == true)
+	tap("перевод выключить", till(function() return onCard(L.t("translate"), L.t("on")) end), said(L.t("translate_next")))
+	for _, row in { { false, "ru-ru", false, false }, { true, "ru-ru", true, false }, { true, "es-es", false, true }, { true, "en-us", false, false }, { false, "es-es", false, false } } do
+		local auto = L.choose(row[1], row[2])
+		check(`язык {row[1]} {row[2]}`, L.ru == row[3] and auto == row[4], `{L.ru} {auto}`)
+	end
+	L.ru = false
+	-- Окно «Как играть» и обучение с начала.
+	tap("как играть", onCard(L.t("how"), L.t("how_open")), function() return title() == L.t("guide") end)
+	data.Settings.g_done = true
+	sync()
+	tap("обучение снова", win(L.t("how_again")), function() return title() == nil and not data.Settings.g_done and C.mod("Guide").active() end, 6)
+	tap("обучение пропустить", till(function() return find(L.t("skip"), C.gui.Guide) end), function() return data.Settings.g_done == true and not C.mod("Guide").active() end)
+	open("settings")
 	local function code(text)
 		local box = C.gui.Windows:FindFirstChildWhichIsA("TextBox", true)
 		C.typing = box
@@ -2015,6 +2123,90 @@ local function shop()
 end
 
 ---------------------------------------------------------------------------
+-- 10а. Админ: сначала чужой ничего не видит, потом тот же игрок становится создателем места
+---------------------------------------------------------------------------
+local function admin()
+	local friend = newPlayer("Friend", 102)
+	friend.mute, friend.Parent = true, Players
+	local kicked = 0
+	function friend.Kick()
+		kicked += 1
+	end
+	table.insert(here, friend)
+	Players.PlayerAdded:Fire(friend)
+	local his = till(function() return P.get(friend) end, 10)
+	his.Intro = true
+	check("не админ: ни кнопки, ни метки", not C.gui:FindFirstChild("AdminButton", true) and not WS:FindFirstChild("AdminTag", true))
+	local Admin, Watch = server.require(G.Admin), server.require(G.Watch)
+	Admin.owner = function(p)
+		return p == player
+	end
+	Admin.enter(player)
+	check("админ: всем видно, кто вошёл", till(function() return shows(L.t("admin_in", player.DisplayName), "Pops") end, 3), screenNow())
+	check("админ: метка над головой", till(function() return player.Character.Head:FindFirstChild("AdminTag") end, 3) and not friend.Character.Head:FindFirstChild("AdminTag"))
+	till(function() return not shows(L.t("admin_in", player.DisplayName), "Pops") end, 8)
+	local function panel()
+		if title() ~= L.t("admin") then
+			tap("админ: кнопка в углу", till(function() return C.gui.Admin:FindFirstChild("AdminButton", true) end), function() return title() == L.t("admin") end)
+		end
+		tap("админ: выбрать игрока", win("Friend"), function() return win(L.t("admin_give")) end)
+	end
+	panel()
+	local function gives(name, card, done)
+		tap("админ: карточка " .. name, win(card), function() return win(L.t("admin_give")) end)
+		tap("админ: выдать " .. name, win(L.t("admin_give")), done, 3)
+		task.wait(0.4) -- запросы не чаще пяти в секунду
+	end
+	local n = P.petCount(his)
+	tap("админ: окрас", win(L.name(PetData.MUTATION.gold)), function() return true end)
+	gives("зверя", L.name(PetData.pets.phoenix), function()
+		for _, p in his.Pets do
+			if p.s == "phoenix" and p.m == "gold" then
+				return P.petCount(his) == n + 1
+			end
+		end
+		return false
+	end)
+	tap("админ: полка вещей", win(L.t("admin_items")), function() return win(L.item("treat")) end)
+	local treats = Inventory.Count(friend, "treat")
+	press(win(L.item("treat")))
+	tap("админ: готовое число", win("10"), function() return true end)
+	gives("вещь", L.item("treat"), function() return Inventory.Count(friend, "treat") == treats + 10 end)
+	tap("админ: полка чисел", win(L.t("admin_stats")), function() return win(L.t("admin_tread")) end)
+	local coins2 = Currency.Get(friend, "Coins")
+	gives("монеты", L.t("coins"), function() return Currency.Get(friend, "Coins") == coins2 + 1e4 end)
+	local at = friend.Character.HumanoidRootPart
+	at.CFrame = CFrame.new(300, 4, 300)
+	tap("админ: позвать", win(L.t("admin_bring")), function() return (at.Position - player.Character.HumanoidRootPart.Position).Magnitude < 12 end)
+	at.CFrame = CFrame.new(60, 4, 160)
+	tap("админ: к нему", win(L.t("admin_visit")), function() return (at.Position - player.Character.HumanoidRootPart.Position).Magnitude < 12 end)
+	local bans = {}
+	Watch.ban = function(o)
+		table.insert(bans, o.Duration)
+	end
+	tap("админ: запрет переспрашивает", win(L.t("admin_ban")), function() return win(L.t("admin_no")) and #bans == 0 end)
+	tap("админ: передумал", win(L.t("admin_no")), function() return win(L.t("admin_ban")) and #bans == 0 end)
+	tap("админ: назад к игрокам", win(L.t("admin_players")), function() return not win(L.t("admin_give")) end)
+	panel()
+	press(win(L.t("admin_ban")))
+	tap("админ: запрет на неделю", till(function() return win(L.t("admin_week")) end), function() return bans[1] == 7 * 86400 and kicked == 1 end)
+	till(function() return win("Friend") end)
+	panel()
+	tap("админ: выгнать", win(L.t("admin_kick")), function() return kicked == 2 end)
+	tap("админ: новая трасса", till(function() return win(L.t("admin_track")) end), function() return sent("Admin", #asked - 1) and asked[#asked].answer == "Ok" end)
+	tap("админ: разбудить йети", win(L.t("admin_yeti")), function() return asked[#asked].answer == "Ok" and asked[#asked][2] == "yeti" end)
+	Admin.filter = function(_, text)
+		return text
+	end
+	C.gui.Windows:FindFirstChildWhichIsA("TextBox", true).Text = "Snow party at the gate"
+	tap("админ: объявление", win(L.t("admin_say")), function() return shows("Snow party at the gate", "Pops") end, 4)
+	press(cross())
+	table.remove(here, table.find(here, friend))
+	Players.PlayerRemoving:Fire(friend)
+	friend.Parent = nil
+end
+
+---------------------------------------------------------------------------
 -- 11. Тот же игрок вернулся с телефона, по-русски, из страны с ограничением на случайные покупки
 ---------------------------------------------------------------------------
 local function phone()
@@ -2032,7 +2224,7 @@ local function phone()
 		rows[id] = string.gsub(text, '"LastSeen":%d+', '"LastSeen":' .. os.time() - 7200)
 	end
 	policy.ArePaidRandomItemsRestricted = true
-	client("Newbie", 101, { touch = true, view = Vector2.new(844, 390) })
+	client("Newbie", 101, { locale = "ru-ru", touch = true, view = Vector2.new(844, 390) })
 	check("вернувшийся сразу в лагере", till(function() return C.gui:FindFirstChild("Camp") and C.gui.Camp:FindFirstChildWhichIsA("Frame").Visible and find(L.t("go"), C.gui.Camp) end, 20))
 	check("язык русский", L.ru and L.t("go") == "В путь")
 	check("«Пока тебя не было» на экране", till(function() return find(L.t("great"), C.gui.Windows) end, 4))
@@ -2121,7 +2313,7 @@ local function slow()
 	open("garage")
 	twice("сани", onCard(L.name(Balance.sleds.sled_husky)), "Sled.Buy")
 	open("trade")
-	twice("торговец", cell(0, 32), "Trade.Buy")
+	twice("торговец", cell(0, 26), "Trade.Buy")
 	open("quests")
 	twice("дело", win(L.t("claim")), "Quest.Claim")
 	open("pets")
@@ -2191,6 +2383,7 @@ local ok, err = pcall(function()
 	client("Newbie", 101, {})
 	first()
 	if HALF == 1 then
+		guide()
 		camp()
 		nests()
 		workshop()
@@ -2199,8 +2392,10 @@ local ok, err = pcall(function()
 		trail()
 		today()
 		settings()
+		offer()
 		pets()
 		drill()
+		admin()
 	else
 		runs()
 		shop()

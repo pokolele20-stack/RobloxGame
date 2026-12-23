@@ -90,6 +90,7 @@ local NAME = { { "R", 0.53 }, { "a", 0.46 }, { "c", 0.4 }, { "e", 0.47 }, { " ",
 function Loading.draw(parent: Instance): ScreenGui
 	local screen = Instance.new("ScreenGui")
 	screen.Name, screen.ResetOnSpawn, screen.IgnoreGuiInset, screen.DisplayOrder = "Loading", false, true, 100
+	screen.AutoLocalize = false
 	screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	local back = box(screen, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1), hex("2EC4F0"))
 	local all = box(back, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1), WHITE, { BackgroundTransparency = 1 })

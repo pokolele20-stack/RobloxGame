@@ -1,0 +1,312 @@
+--!strict
+-- Обучение самой игре: в лагере зверь ведёт по шагам «где, что нажать, зачем». Шаг закрывается делом, а не чтением.
+-- Пройденное помнит сервер: дела видны по самим данным, открытые окна и конец обучения лежат в настройках.
+-- Куда показывать в лагере, знает CampView: он спрашивает шаг, ставит стрелку и отдаёт место сюда, для камеры и карточки.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Balance = require(Shared:WaitForChild("Balance"))
+local Zones = require(Shared:WaitForChild("Zones"))
+local Env = require(script.Parent.Env)
+local Ui = require(script.Parent.Ui)
+local L = require(script.Parent.L10n)
+local State = require(script.Parent.State)
+local Hud = require(script.Parent.Hud)
+local Windows = require(script.Parent.Windows)
+local Sound = require(script.Parent.Sound)
+
+local Guide = {}
+local C, V2 = Ui.C, Vector2.new
+local LEFT = Enum.TextXAlignment.Left
+
+-- window: шаг закрывается, когда игрок открыл это окно; sign: какая кнопка меню туда ведёт.
+type Step = { id: string, pic: string, window: string?, sign: string?, done: ((any, any) -> boolean)? }
+-- Окно трассы, в которое тренировали последнего зверя.
+local function drilled(data: any): number
+	local n = 0
+	for _, pet in data.pets do
+		n = math.max(n, pet.t or 0)
+	end
+	return n
+end
+local milled = false -- бежал по дорожке с начала повторного обучения
+-- Второй аргумент: что было, когда обучение запустили заново. В первый раз это нули.
+local STEPS: { Step } = {
+	{ id = "g_nest", pic = "nest", done = function(data, was)
+		return data.hatched > was.hatched
+	end },
+	{ id = "g_mill", pic = "mill_1", done = function(data, was)
+		return data.settings.mill == true and (was.fresh or milled)
+	end },
+	{ id = "g_drill", pic = "treat", done = function(data, was)
+		return drilled(data) > was.drills
+	end },
+	{ id = "g_team", pic = "storm_wolf.normal", window = "pets", sign = "m_pets" },
+	{ id = "g_ride", pic = "sled_start", done = function(data, was)
+		return data.runs > was.runs + 1
+	end },
+	{ id = "g_sled", pic = "sled_husky", window = "garage", sign = "m_sled" },
+	{ id = "g_trail", pic = "sign", window = "tracks", sign = "m_trail" },
+	{ id = "g_again", pic = "flag_gold", done = function(data, was)
+		return data.runs > was.runs + 2
+	end },
+}
+local ZERO = { hatched = 0, runs = 0, drills = 0, fresh = true }
+local was: any = ZERO
+
+local layer: Frame, card: ImageLabel?, text: TextLabel, count: TextLabel, pic: ImageLabel, pointer: ImageLabel
+local shown: string? = nil
+local clock = 0
+local look: { t: number, from: CFrame, to: CFrame }? = nil -- камера показывает место
+local LOOK = 2.6
+local sent: { [string]: boolean } = {} -- отметки, которые уже ушли на сервер, а ответ ещё в пути
+
+local function mark(key: string)
+	if not sent[key] then
+		sent[key] = true
+		task.spawn(Hud.ask, "Setting", key, true)
+	end
+end
+local function has(data: any, key: string): boolean
+	return data.settings[key] == true or sent[key] == true
+end
+
+-- Шаг, который сейчас идёт. can: можно ли его сделать прямо сейчас (все звери устали, яиц нет: шаг пропускается).
+function Guide.now(data: any, can: (string) -> boolean): string?
+	-- Кто уже начинал заново, игру знает: ему обучение только по кнопке.
+	if has(data, "g_done") or was == ZERO and data.rebirths > 0 then
+		return nil
+	end
+	for _, step in STEPS do
+		local done = if step.done then step.done(data, was) else has(data, step.id)
+		if not done and can(step.id) then
+			return step.id
+		end
+	end
+	mark("g_done")
+	return nil
+end
+
+function Guide.active(): boolean
+	return shown ~= nil
+end
+
+local function stopLook()
+	if look then
+		look = nil
+		Env.camera().CameraType = Enum.CameraType.Custom
+	end
+end
+
+function Guide.skip()
+	mark("g_done")
+	Guide.show(nil, nil, 0)
+end
+
+-- Ещё раз с начала: сделанное раньше не считается.
+function Guide.again()
+	local data = State.data
+	Windows.close()
+	was, milled = { hatched = data.hatched, runs = data.runs - 1, drills = drilled(data), fresh = false }, false
+	for _, key in { "g_done", "g_team", "g_sled", "g_trail" } do
+		sent[key] = nil
+		if data.settings[key] then
+			data.settings[key] = false
+			task.spawn(Hud.ask, "Setting", key, false)
+			task.wait(0.4)
+		end
+	end
+end
+
+local function stepOf(id: string): (Step, number)
+	for i, step in STEPS do
+		if step.id == id then
+			return step, i
+		end
+	end
+	error(id)
+end
+
+-- Раз в кадр из лагеря: какой шаг и где он. nil: карточка прячется.
+function Guide.show(id: string?, at: Vector3?, dt: number)
+	if not card then
+		return -- сцена проверки строит лагерь без обучения
+	end
+	clock += dt
+	milled = milled or Env.player:GetAttribute("Training") == true
+	if id ~= shown then
+		stopLook()
+		shown = id
+		if id then
+			local step, i = stepOf(id)
+			text.Text, count.Text = L.t(id), L.t("of", i, #STEPS)
+			text.TextSize = if Ui.wide(text.Text, 27) > 390 * 1.9 then 23 else 27
+			pic:Destroy()
+			pic = Ui.sticker(card, step.pic, UDim2.new(1, -62, 0, 44), UDim2.fromOffset(138, 138))
+			pic.Rotation = 6
+			if i > 1 then
+				Sound.play("level")
+			end
+			if not Env.test then
+				local s = card:FindFirstChildOfClass("UIScale") or Ui.scale(card)
+				s.Scale = 0.7
+				Ui.tween(s, 0.3, { Scale = 1 })
+				-- Коротко показать, где это.
+				if at then
+					local cam = Env.camera()
+					local eye = at + Vector3.new(if at.X < 0 then 34 else -34, 16, 26)
+					look = { t = 0, from = cam.CFrame, to = CFrame.lookAt(eye, at - Vector3.new(0, 5, 0)) }
+				end
+			end
+		end
+	end
+	local free = Hud.free()
+	card.Visible = shown ~= nil and free
+	local step = if shown then stepOf(shown) else nil
+	-- Нужная кнопка меню: стрелка сбоку от неё.
+	local sign = if step and step.sign and free then Hud.sign(step.sign) else nil
+	pointer.Visible = sign ~= nil
+	if sign then
+		local k = (layer:FindFirstChildOfClass("UIScale") :: UIScale).Scale
+		local from = layer.AbsolutePosition
+		pointer.Position = UDim2.fromOffset((sign.AbsolutePosition.X + sign.AbsoluteSize.X - from.X) / k + 12 + math.abs(math.sin(clock * 4)) * 18, (sign.AbsolutePosition.Y + sign.AbsoluteSize.Y / 2 - from.Y) / k)
+	end
+	if step and step.window and Hud.window == step.window then
+		mark(step.id)
+	end
+	local now = look
+	if now then
+		local root = Env.player.Character and Env.player.Character:FindFirstChildOfClass("Humanoid")
+		now.t += dt
+		-- Пошёл сам или открыл окно: камеру не держим.
+		if not free or now.t > LOOK or now.t > 0.5 and root and root.MoveDirection.Magnitude > 0.1 then
+			stopLook()
+		else
+			local k = math.min(1, now.t / 0.7, (LOOK - now.t) / 0.7)
+			local cam = Env.camera()
+			cam.CameraType = Enum.CameraType.Scriptable
+			cam.CFrame = now.from:Lerp(now.to, k * k * (3 - 2 * k))
+		end
+	end
+end
+
+---------------------------------------------------------------------------
+-- Первый раз доступно новое: одна карточка с объяснением
+---------------------------------------------------------------------------
+type News = { id: string, pic: string, color: Color3, window: string, ready: (any) -> boolean }
+local NEWS: { News } = {
+	{ id = "g_fuse", pic = "moss_shoebill.gold", color = C.violet, window = "pets", ready = function(data)
+		local have: { [string]: number } = {}
+		for _, pet in data.pets do
+			local key = `{pet.s}:{pet.m}`
+			have[key] = (have[key] or 0) + 1
+			if have[key] >= 4 and pet.m ~= "rainbow" then
+				return true
+			end
+		end
+		return false
+	end },
+	{ id = "g_rebirth", pic = "podium", color = C.red, window = "rebirth", ready = function(data)
+		return data.speed >= Balance.rebirthNeed(data.rebirths)
+	end },
+	{ id = "g_world", pic = "leaf_pangolin.normal", color = C.leaf, window = "tracks", ready = function(data)
+		return Zones.indexAt(data.best) >= 2
+	end },
+	{ id = "g_trade", pic = "stall", color = C.orange, window = "trade", ready = function(data)
+		return data.runs >= 5
+	end },
+}
+local box: ImageLabel? = nil
+local rest = 0 -- раньше этого времени следующая карточка не выходит
+
+function Guide.closeNews()
+	if box then
+		box:Destroy()
+		box = nil
+		Hud.quiet(Hud.window ~= nil)
+	end
+end
+
+function Guide.news(id: string)
+	for _, news in NEWS do
+		if news.id == id then
+			Guide.closeNews()
+			local f = Ui.sheet(layer, UDim2.new(0.5, 74, 0.5, 0), UDim2.fromOffset(720, 360), nil, news.color)
+			f.Name = "News"
+			box = f
+			Hud.quiet(true)
+			Ui.sticker(f, news.pic, UDim2.fromOffset(170, 160), UDim2.fromOffset(360, 360)).Rotation = -5
+			local title = L.t(id)
+			Ui.title(f, title, UDim2.fromOffset(326, 44), Ui.fitpx(title, 350, 52, true))
+			Ui.text(f, L.t(id .. "_d"), UDim2.fromOffset(326, 112), UDim2.fromOffset(360, 120), 26, { align = LEFT, wrap = true, top = true })
+			Ui.button(f, L.t("g_look"), UDim2.new(1, -36, 1, -36), UDim2.fromOffset(354, 78), C.green, function()
+				Guide.closeNews()
+				Windows.open(news.window)
+			end, { anchor = V2(1, 1), px = 34 })
+			local close = Ui.button(f, "", UDim2.new(1, -14, 0, 14), UDim2.fromOffset(70, 75), C.yellow, Guide.closeNews, { anchor = V2(0.5, 0.5), pic = "octo" })
+			Ui.pic(close.frame, "cross", UDim2.new(0.5, 0, 0.5, -3), UDim2.fromOffset(34, 34), Ui.INK, V2(0.5, 0.5))
+			close.frame.Name, close.frame.Rotation = "Close", 6
+		end
+	end
+end
+
+-- Поверх карточки открыли окно или уехали: она уходит.
+function Guide.update()
+	if box and (Hud.window or not Hud.home()) then
+		Guide.closeNews()
+	end
+end
+
+-- Раз в секунду, когда игрок свободен в лагере. true: карточка вышла.
+function Guide.tick(): boolean
+	local data = State.data
+	if shown or not data or os.clock() < rest or not has(data, "g_done") and data.rebirths == 0 then
+		return false
+	end
+	for _, news in NEWS do
+		if not has(data, news.id) and news.ready(data) then
+			rest = os.clock() + 90
+			mark(news.id)
+			Guide.news(news.id)
+			return true
+		end
+	end
+	return false
+end
+
+---------------------------------------------------------------------------
+-- Окно «Как играть»
+---------------------------------------------------------------------------
+local CARDS: { { any } } = {
+	{ "how_egg", "egg_snow", C.blue }, { "how_pull", "frost_mammoth.normal", C.violet }, { "how_mill", "mill_2", C.orange }, { "how_drill", "sun_lion.normal", C.red },
+	{ "how_sled", "sled_husky", C.leaf }, { "how_far", "yeti_king.normal", C.slate }, { "how_fuse", "crystal_dragon.gold", C.pink }, { "how_over", "podium", C.gold },
+}
+local function manual(b: Frame)
+	for i, row in CARDS do
+		local x, y = (i - 1) % 4, (i - 1) // 4
+		local f = Ui.panel(b, UDim2.fromOffset(x * 220, y * 200), UDim2.fromOffset(212, 192), row[3])
+		Ui.rays(f, UDim2.fromScale(0.5, 0.4), 0.2)
+		Ui.sticker(f, row[2], UDim2.new(0.5, 0, 0, 62), UDim2.fromOffset(156, 156))
+		Ui.text(f, L.t(row[1]), UDim2.fromOffset(12, 122), UDim2.new(1, -24, 0, 58), 20, { wrap = true })
+	end
+	Ui.button(b, L.t("how_again"), UDim2.new(0.5, 0, 1, 4), UDim2.fromOffset(360, 68), C.green, Guide.again, { anchor = V2(0.5, 1), px = 28 })
+end
+
+function Guide.init()
+	layer = Ui.screen("Guide", 3)
+	-- Ведущий держит карточку снизу, над кнопкой заезда.
+	card = Ui.panel(layer, UDim2.new(0.5, 0, 1, -152), UDim2.fromOffset(640, 108), C.yellow, V2(0.5, 1))
+	card.Name, card.Visible = "GuideCard", false
+	Ui.sticker(card, "frost_jerboa.normal", UDim2.fromOffset(52, 34), UDim2.fromOffset(160, 160)).Rotation = -6
+	text = Ui.text(card, "", UDim2.fromOffset(122, 8), UDim2.fromOffset(390, 84), 27, { align = LEFT, color = Ui.INK, wrap = true })
+	pic = Ui.sticker(card, "nest", UDim2.new(1, -62, 0, 44), UDim2.fromOffset(138, 138))
+	local tag = Ui.panel(card, UDim2.fromOffset(126, -16), UDim2.fromOffset(84, 34), C.ink, nil, "chip")
+	tag.Rotation = -3
+	count = Ui.text(tag, "", UDim2.new(), UDim2.new(1, 0, 1, -5), 19)
+	local skip = Ui.button(card, L.t("skip"), UDim2.new(1, -128, 0, -18), UDim2.fromOffset(130, 42), C.slate, Guide.skip, { anchor = V2(1, 0), px = 19 })
+	skip.frame.Name = "Skip"
+	pointer = Ui.pic(layer, "arrow", UDim2.new(), UDim2.fromOffset(84, 84), C.yellow, V2(0, 0.5))
+	pointer.Name, pointer.Rotation, pointer.Visible = "Pointer", 180, false
+	Windows.add("guide", "frost_jerboa.normal", C.green, C.cyan, manual)
+end
+
+return Guide

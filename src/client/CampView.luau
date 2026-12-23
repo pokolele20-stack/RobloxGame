@@ -9,7 +9,6 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared:WaitForChild("Balance"))
 local PetData = require(Shared:WaitForChild("PetData"))
 local Drill = require(Shared:WaitForChild("Drill"))
-local Journey = require(Shared:WaitForChild("Journey"))
 local Eggs = require(Shared:WaitForChild("Eggs"))
 local Track = require(Shared:WaitForChild("Track"))
 local Plots = require(Shared:WaitForChild("Plots"))
@@ -17,6 +16,7 @@ local Env = require(script.Parent.Env)
 local Rig = require(script.Parent.Rig)
 local Make = require(script.Parent.Make)
 local Party = require(script.Parent.Party)
+local Guide = require(script.Parent.Guide)
 local Path = require(script.Parent.Path)
 local Animator = require(script.Parent.Animator)
 local TrackView = require(script.Parent.TrackView)
@@ -300,6 +300,7 @@ function Camp.build()
 		local at = CFrame.new(spot[1], spot[2], 262)
 		local _, label = billboard(Make.anchor(at * CFrame.new(0, 12, 0), folder), UDim2.fromScale(9, 3.6), Vector3.zero)
 		label.TextColor3 = c(({ "FFE04A", "E6F0FF", "FFB27A" })[i])
+		label.AutoLocalize = false
 		podium[i] = { rig = nil, key = "", at = at, label = label }
 	end
 	local fire = lone("campfire", CFrame.new(0, 0.3, 222))
@@ -568,7 +569,7 @@ local function makePlot(player: Player, key: string): Plot
 	local face = Make.part(Vector3.new(38, 6.4, 0.6), base * CFrame.new(0, 26, 37.6), if own then Ui.C.red else Ui.C.blue, f)
 	local g = Ui.new("SurfaceGui", { Face = Enum.NormalId.Front, PixelsPerStud = 24, LightInfluence = 0.3, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud }, face)
 	local rebirths = (player:GetAttribute("Rebirths") :: number?) or 0
-	local name = Ui.text(g, (if player:GetAttribute("Pass_Vip") then "[VIP] " else "") .. player.DisplayName .. (if rebirths > 0 then `  ★{rebirths}` else ""), UDim2.fromScale(0.04, 0.06), UDim2.fromScale(0.92, 0.88), 120)
+	local name = Ui.text(g, (if player:GetAttribute("Pass_Vip") then "[VIP] " else "") .. player.DisplayName .. (if rebirths > 0 then `  ★{rebirths}` else ""), UDim2.fromScale(0.04, 0.06), UDim2.fromScale(0.92, 0.88), 120, { raw = true })
 	name.TextScaled = true
 	return plot
 end
@@ -771,6 +772,11 @@ local function train(dt: number, plot: Plot, root: BasePart)
 		return
 	end
 	local spot = Plots.mill(number)
+	-- Админ перенёс игрока: дорожка его больше не держит.
+	if (root.Position - spot.Position).Magnitude > 25 then
+		leaveMill()
+		return
+	end
 	local moving = hum.MoveDirection.Magnitude
 	gym.loose = gym.loose or moving < 0.1
 	if gym.jump then
@@ -825,39 +831,53 @@ local function floorAt(at: Vector3, base: CFrame): number
 	return if math.abs(p.X) < 35 and p.Z > -32 and p.Z < 40 then 0.95 elseif x < 22 then 0.5 elseif x < 25 then 1.4 else 0.15
 end
 
--- Чего новичок ещё не делал: подсказка и место.
-local function goal(plot: Plot, now: number): (string, Vector3?)
-	local data = State.data
-	if not data then
-		return "", nil
-	end
-	if data.hatched < 3 then
+-- Место шага обучения. nil: показать негде или сейчас нечего делать.
+local function spotOf(plot: Plot, step: string, now: number): Vector3?
+	if step == "g_nest" then
+		local soon: Nest? = nil
 		for _, n in plot.nests do
-			if n.ready <= now then
-				return "hint_nest", n.at.Position + Vector3.new(0, 11, 0)
+			if n.ready <= now or State.data.hatched == 0 and not soon then
+				soon = n
 			end
 		end
-	end
-	local step = Journey.steps[data.journey.Step]
-	if step and step.kind == "drill" then
+		return if soon then soon.at.Position + Vector3.new(0, 11, 0) else nil
+	elseif step == "g_drill" then
 		for _, p in plot.pets do
 			if trainee(p.row) then
-				return "hint_drill", p.at.Position + Vector3.new(0, p.rig.height + 4, 0)
+				return p.at.Position + Vector3.new(0, p.rig.height + 4, 0)
 			end
 		end
+	elseif step == "g_mill" then
+		return Plots.mill((Env.player:GetAttribute("Plot") :: number?) or 1).Position + Vector3.new(0, 7, 2)
+	elseif step == "g_ride" or step == "g_again" then
+		return Vector3.new(0, 14, GATE + 10)
 	end
-	if not data.settings.mill then
-		return "hint_mill", Plots.mill((Env.player:GetAttribute("Plot") :: number?) or 1).Position + Vector3.new(0, 7, 2)
+	return nil
+end
+local PLACES = { g_nest = true, g_drill = true, g_mill = true, g_ride = true, g_again = true } -- остальные шаги это кнопки меню
+
+-- Шаг обучения и его место. После обучения остаётся одна подсказка: новичку о готовом яйце.
+local function goal(plot: Plot, now: number): (string?, Vector3?)
+	local data = State.data
+	if not data then
+		return nil, nil
 	end
-	return if data.runs < 3 then "hint_gate" else "", if data.runs < 3 then Vector3.new(0, 14, GATE + 10) else nil
+	local step = Guide.now(data, function(id: string): boolean
+		return not PLACES[id] or spotOf(plot, id, now) ~= nil
+	end)
+	if not step and data.hatched < 3 then
+		return nil, spotOf(plot, "g_nest", now)
+	end
+	return step, if step then spotOf(plot, step, now) else nil
 end
 
-local function guide(plot: Plot, root: BasePart, now: number, t: number)
+local function guide(plot: Plot, root: BasePart, now: number, t: number, dt: number)
 	if #arrow == 0 then
 		buildGuide()
 	end
-	local hint, to = goal(plot, now)
-	Hud.hint = if gym.on then "hint_off" else hint
+	local step, to = goal(plot, now)
+	Hud.hint = if gym.on then "hint_off" elseif not step and to then "hint_nest" else ""
+	Guide.show(if gym.on then nil else step, to, dt)
 	local on = to ~= nil and not gym.on
 	if on ~= shown then
 		shown = on
@@ -979,6 +999,7 @@ function Camp.update(dt: number, inCamp: boolean)
 	local root = if Camp.film then nil else char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not inCamp then
 		leaveMill()
+		Guide.show(nil, nil, dt)
 		arrived = false
 		return
 	end
@@ -995,7 +1016,7 @@ function Camp.update(dt: number, inCamp: boolean)
 			Env.camera().CFrame = CFrame.lookAt((home * CFrame.new(0, 7, 15)).Position, (home * CFrame.new(0, 0, -20)).Position)
 		end
 		train(dt, mine, root)
-		guide(mine, root, now, t)
+		guide(mine, root, now, t, dt)
 	end
 	eye *= Vector3.new(1, 0, 1)
 	for _, item in thin do

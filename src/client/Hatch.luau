@@ -295,14 +295,18 @@ local function caption(e: any)
 	local rarity = PetData.RARITY[pet.rarity]
 	local f = Ui.box(e.back, UDim2.fromScale(0.5, 0.885), UDim2.fromOffset(1100, 190), V2(0.5, 0.5))
 	local name = (if r.m ~= "normal" then L.name(PetData.MUTATION[r.m]) .. " " else "") .. L.name(pet)
-	Ui.text(f, name, UDim2.new(0.5, 0, 0, 0), UDim2.fromOffset(1000, 66), 58, { anchor = V2(0.5, 0), over = true })
-	Ui.tag(f, L.name(rarity), UDim2.new(0.5, 0, 0, 88), 26, Ui.RANK[pet.rarity], V2(0.5, 0.5))
-	Ui.text(f, L.t("pulls", L.num(PetData.power(r.s, r.m, r.x))), UDim2.new(0.5, 0, 0, 114), UDim2.fromOffset(600, 34), 25, { anchor = V2(0.5, 0), over = true })
+	local px = Ui.fitpx(name, 760, 66, true)
+	local _, wide = Ui.title(f, name, UDim2.fromScale(0.5, 0), px, V2(0.5, 0))
+	-- Две бирки под именем: редкость и сила.
+	local rank, pulls = L.name(rarity), L.t("pulls", L.num(PetData.power(r.s, r.m, r.x)))
+	local a, b = Ui.wide(rank, 30) + 42, Ui.wide(pulls, 30) + 42
+	Ui.tag(f, rank, UDim2.new(0.5, -b / 2 - 6, 0, 112), 30, Ui.RANK[pet.rarity], V2(0.5, 0.5), -3)
+	Ui.tag(f, pulls, UDim2.new(0.5, a / 2 + 6, 0, 112), 30, Ui.INK, V2(0.5, 0.5), 2)
 	if r.new then
-		Ui.tag(f, L.t("new"), UDim2.new(0.5, Ui.wide(name, 58) / 2 + 24, 0, 22), 24, Ui.C.red, V2(0, 0.5)).Rotation = 5
+		Ui.tag(f, L.t("new"), UDim2.new(0.5, wide / 2 + 18, 0, 20), 26, Ui.C.red, V2(0, 0.5), 6)
 	end
 	if r.wild then
-		Ui.tag(f, L.t("caught_wild"), UDim2.new(0.5, -Ui.wide(name, 58) / 2 - 24, 0, 40), 24, Ui.C.green, V2(1, 0.5)).Rotation = -4
+		Ui.tag(f, L.t("caught_wild"), UDim2.new(0.5, -wide / 2 - 18, 0, 20), 26, Ui.C.green, V2(1, 0.5), -5)
 	end
 	local scale = Ui.scale(f, if Env.test then 1 else 0.5)
 	Ui.tween(scale, 0.35, { Scale = 1 })
@@ -487,8 +491,7 @@ function Hatch.begin(r: any): any
 	end)
 	if e.egg then
 		lay(e)
-		local hint = Ui.text(e.back, L.t("crack"), UDim2.fromScale(0.5, 0.88), UDim2.fromOffset(800, 60), 38, { anchor = V2(0.5, 0.5), over = true })
-		e.hint = hint
+		e.hint = Ui.tag(e.back, L.t("crack"), UDim2.fromScale(0.5, 0.88), 38, Ui.C.yellow, V2(0.5, 0.5), -2)
 	else
 		start(e)
 	end
