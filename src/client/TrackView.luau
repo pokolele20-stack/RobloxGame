@@ -78,15 +78,21 @@ local function build(index: number): Chunk
 			hole = hole or (mid > g[1] and mid < g[2])
 		end
 		local even = i % 2 == 0
+		-- Плитки лежат внахлёст: каждая вторая чуть ниже, иначе стык мерцает.
+		local dip = if even then 0 else -0.05
 		if not hole then
-			local road = Make.part(Vector3.new(HALF * 2 + 2, 5, SEG + 1.4), at * CFrame.new(0, -2.5, 0), if even then z.ground else dark, folder)
+			local road = Make.part(Vector3.new(HALF * 2 + 2, 5, SEG + 1.4), at * CFrame.new(0, -2.5 + dip, 0), if even then z.ground else dark, folder)
 			studs(road, if even then z.ground else dark)
+			-- Штрихи полос: по ним видно скорость.
+			for lane = -1, 1, 2 do
+				Make.part(Vector3.new(0.9, 0.2, 9), at * CFrame.new(lane * HALF / 3, 0, 0), z.ground:Lerp(z.edge, 0.35), folder).CastShadow = false
+			end
 			for side = -1, 1, 2 do
-				Make.part(Vector3.new(3.4, 3.6, SEG + 1.2), at * CFrame.new(side * (HALF + 2.2), -0.4, 0), if even then z.edge else Color3.new(1, 1, 1), folder)
+				Make.part(Vector3.new(3.4, 4.4, SEG + 1.2), at * CFrame.new(side * (HALF + 2.2), -0.8 + dip, 0), if even then z.edge else Color3.new(1, 1, 1), folder)
 			end
 		end
 		for side = -1, 1, 2 do
-			Make.part(Vector3.new(150, 6, SEG + 3), at * CFrame.new(side * (HALF + 78), -5.4, 0), if even then z.side else z.side:Lerp(z.ground, 0.12), folder).CastShadow = false
+			Make.part(Vector3.new(150, 6, SEG + 3), at * CFrame.new(side * (HALF + 78), -5.4 + dip, 0), if even then z.side else z.side:Lerp(z.ground, 0.12), folder).CastShadow = false
 		end
 	end
 	-- Вал вдоль дороги, у пропасти его нет.
@@ -164,6 +170,7 @@ local function build(index: number): Chunk
 		elseif item.kind == "swing" then
 			view.rig = Rig.new(z.id .. "_s")
 			view.beam = Make.part(Vector3.new(0.5, 0.5, 1), at, Color3.fromHex("5A3020"), folder)
+			Rig.static(z.id .. "_arch", nil, Path.frame(item.d, 0, -2.6), nil, folder)
 		elseif item.kind == "drop" then
 			view.rig = Rig.new(z.id .. "_s")
 			-- Метка: сюда упадёт.

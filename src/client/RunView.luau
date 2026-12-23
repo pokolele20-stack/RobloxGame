@@ -338,7 +338,7 @@ local function react(s: Sim.State, events: { Sim.Event })
 			local caught = wild :: Beastie
 			caught.won = true
 			Sound.play("tame")
-			Hud.pop(L.t("tamed"), "B8FF3D", true)
+			Hud.pop(L.t("tamed", caught.label.Text), "B8FF3D", true)
 			Hud.flash("B8FF3D")
 			Fx.burst(caught.rig:node("Body"), 40, { color = Color3.fromHex("B8FF3D"), color2 = Color3.fromHex("FFE04A"), size = 3, life = 0.9, speed = 44 })
 			Fx.shake(1.5)
@@ -361,14 +361,12 @@ local function react(s: Sim.State, events: { Sim.Event })
 			flight = true
 			TrackView.take(item.id)
 			Sound.play("jump", 0.7)
-			Hud.pop(L.t("fly"), "FFFFFF", true)
 		elseif e.kind == "smash" and item then
 			counts.smash += 1
 			local at = TrackView.take(item.id)
 			Fx.smash(at or party.frame, Zones.list[item.zone].edge, party.frame.LookVector * s.v)
 			Sound.play("smash")
 			Fx.shake(2)
-			Hud.pop(L.t("smash"), "FF9A3D")
 		elseif (e.kind == "crash" or e.kind == "shield") and item then
 			local at = TrackView.take(item.id)
 			Fx.smash(at or party.frame, Zones.list[item.zone].edge, party.frame.LookVector * s.v)
@@ -385,12 +383,10 @@ local function react(s: Sim.State, events: { Sim.Event })
 			end
 		elseif e.kind == "boost" then
 			Sound.play("boost")
-			Hud.pop(L.t("boost"), "5CFFF2")
 			Fx.shake(1)
 		elseif e.kind == "ramp" then
 			flight = true
 			Sound.play("jump", 0.8)
-			Hud.pop(L.t("fly"), "FFFFFF", true)
 		elseif e.kind == "jump" then
 			Sound.play("jump")
 		elseif e.kind == "land" then
@@ -400,7 +396,6 @@ local function react(s: Sim.State, events: { Sim.Event })
 			Fx.shake(1)
 		elseif e.kind == "nitro" then
 			Sound.play("nitro")
-			Hud.pop(L.t("nitro"), "FF6BF2", true)
 			Fx.shake(2.5)
 		elseif e.kind == "zone" then
 			World.zone(e.value :: number)
@@ -444,9 +439,9 @@ local function camera(dt: number, s: Sim.State)
 		local t = math.clamp(clock / 1.9, 0, 1)
 		local e = t * t * (3 - 2 * t)
 		local front = Path.frame(s.d + 34, 13, 7)
-		local back = Path.frame(s.d - 29, 0, 25)
+		local back = Path.frame(s.d - 26, 0, 19)
 		pos = front.Position:Lerp(back.Position, e) + Vector3.new(math.sin(e * math.pi) * 30, 4 * math.sin(e * math.pi), 0)
-		look = Path.frame(s.d - 20, 0, 11).Position:Lerp(Path.frame(s.d + 30, 0, 1).Position, e)
+		look = Path.frame(s.d - 20, 0, 11).Position:Lerp(Path.frame(s.d + 45, 0, 4).Position, e)
 		k = 1
 	elseif phase == "caught" or phase == "waiting" then
 		local a = clock * 0.35
@@ -457,15 +452,15 @@ local function camera(dt: number, s: Sim.State)
 	else
 		-- Чем ближе хранитель, тем дальше камера: он входит в кадр сбоку, дорога и сани остаются открыты.
 		local danger = math.clamp((58 - s.lead) / 50, 0, 1)
-		local back = 29 + danger * 25
-		local high = 25 + danger * 3
+		local back = 26 + danger * 28
+		local high = 19 + danger * 8
 		local clear = math.max(0, ASIDE - (yetiX - s.x) * yetiSide) -- хранителю не хватило места сбоку: камера отходит в другую сторону
 		pos = Path.frame(s.d - back, s.x * (0.62 + danger * 0.38) - yetiSide * clear * danger, high + s.y * 0.35).Position
-		look = Path.frame(s.d + 30, s.x * 0.5, 1 + s.y * 0.6).Position
+		look = Path.frame(s.d + 45, s.x * 0.5, 4 - danger * 3 + s.y * 0.6).Position
 	end
 	camPos = if camPos then camPos:Lerp(pos, if phase == "ride" then 1 - math.exp(-dt * 16) else k) else pos
 	camLook = if camLook then camLook:Lerp(look, if phase == "ride" then 1 - math.exp(-dt * 14) else k) else look
-	local wantFov = 70 + math.clamp((s.v - 60) / 140, 0, 1) * 14 + (if s.nitro > 0 then 14 elseif s.boost > 0 then 7 else 0)
+	local wantFov = 60 + math.clamp((s.v - 60) / 140, 0, 1) * 8 + math.clamp((58 - s.lead) / 50, 0, 1) * 14 + (if s.nitro > 0 then 14 elseif s.boost > 0 then 7 else 0)
 	fov += (wantFov - fov) * (1 - math.exp(-dt * 5))
 	cam.FieldOfView = fov
 	cam.CFrame = CFrame.lookAt(camPos :: Vector3, camLook :: Vector3) * CFrame.Angles(0, 0, -s.vx / 1500) * Fx.shakeOffset(dt)

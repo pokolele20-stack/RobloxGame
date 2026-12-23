@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
 # Кадры игры без Studio: клиент исполняется в облаке Roblox, выгрузка рисуется в Chromium.
 # RBX_KEY_FILE=... WEB=<папка с node_modules three и шрифтами> bash tools/preview/shoot.sh run|camp ...
+# worlds:3,4 передаёт сцене список миров.
 # Код берётся из опубликованного места: сначала tools/roblox/publish.sh.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 mkdir -p out/preview
-for s in "$@"; do (
-  python3 -I - "$s" <<'PY'
+for a in "$@"; do (
+  s=${a%%:*} s=$s$(tr -dc 0-9 <<< "${a#"$s"}")
+  python3 -I - "$s" "$a" <<'PY'
 import sys, pathlib
-s = sys.argv[1]; main = pathlib.Path('src/client/Main.client.luau').read_text().replace('--!strict', '').replace('script.Parent.', 'Client.').replace('RunService.RenderStepped:Connect(function', '_G.Step = (function')
-pathlib.Path(f'out/preview/{s}.luau').write_text(pathlib.Path('tools/preview/head.luau').read_text() + '\n' + pathlib.Path(f'tools/preview/scenes/{s}.luau').read_text().replace('--MAIN', main))
+s, a = sys.argv[1], (sys.argv[2] + ':').split(':'); main = pathlib.Path('src/client/Main.client.luau').read_text().replace('--!strict', '').replace('script.Parent.', 'Client.').replace('RunService.RenderStepped:Connect(function', '_G.Step = (function')
+pathlib.Path(f'out/preview/{s}.luau').write_text(pathlib.Path('tools/preview/head.luau').read_text() + '\n' + pathlib.Path(f'tools/preview/scenes/{a[0]}.luau').read_text().replace('--MAIN', main).replace('--ARG', a[1]))
 PY
   bash tools/roblox/run_luau.sh "out/preview/$s.luau" > "out/preview/$s.log" 2>&1
   python3 -I tools/preview/unpack.py "out/preview/$s.log" "out/preview/$s.json" && node tools/preview/render.mjs "$s"

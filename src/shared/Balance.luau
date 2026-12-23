@@ -60,17 +60,17 @@ local function sled(id: string, en: string, ru: string, tier: number, cost: numb
 	return { id = id, en = en, ru = ru, tier = tier, cost = cost, zone = zone, speed = speed, shields = shields, basket = basket, magnet = magnet or 0, nitro = nitro or 0, coins = coins or 0 }
 end
 B.sledList = {
-	sled("sled_start", "Old Sled", "Санки", 1, 0, 1, 0, 0, 1),
-	sled("sled_husky", "Musher Sled", "Нарты каюра", 2, 250, 1, 0.02, 0, 2),
-	sled("sled_moss", "Forest Canoe", "Лесной чёлн", 3, 6000, 2, 0.04, 1, 2),
-	sled("sled_crystal", "Crystal Carriage", "Хрустальная карета", 4, 120000, 3, 0.06, 1, 3, 3),
-	sled("sled_sun", "Sun Barge", "Ладья солнца", 5, 2e6, 4, 0.08, 1, 3, 3, 0.4),
-	sled("sled_candy", "Gingerbread Sled", "Карамельные сани", 6, 3e7, 5, 0.1, 2, 3, 3, 0.4, 0.15),
-	sled("sled_lava", "Lava Crawler", "Лавовый вездеход", 7, 5e8, 6, 0.12, 2, 4, 4, 0.8, 0.15),
-	sled("sled_shroom", "Mushroom House", "Грибной дом", 8, 8e9, 7, 0.14, 2, 5, 5, 0.8, 0.25),
+	sled("sled_start", "Grandpa's sled", "Санки", 1, 0, 1, 0, 0, 1),
+	sled("sled_husky", "Husky", "Нарты каюра", 2, 250, 1, 0.02, 0, 2),
+	sled("sled_moss", "Moss canoe", "Лесной чёлн", 3, 6000, 2, 0.04, 1, 2),
+	sled("sled_crystal", "Glass coach", "Хрустальная карета", 4, 120000, 3, 0.06, 1, 3, 3),
+	sled("sled_sun", "Sun barge", "Ладья солнца", 5, 2e6, 4, 0.08, 1, 3, 3, 0.4),
+	sled("sled_candy", "Gingerbread", "Карамельные сани", 6, 3e7, 5, 0.1, 2, 3, 3, 0.4, 0.15),
+	sled("sled_lava", "The Bull", "Лавовый вездеход", 7, 5e8, 6, 0.12, 2, 4, 4, 0.8, 0.15),
+	sled("sled_shroom", "Snail house", "Грибной дом", 8, 8e9, 7, 0.14, 2, 5, 5, 0.8, 0.25),
 	sled("sled_comet", "Comet", "Комета", 9, 1.5e11, 8, 0.17, 3, 6, 7, 1.2, 0.4),
-	sled("sled_yeti", "Yeti Throne", "Трон йети", 0, nil, 1, 0, 0, 0),
-	sled("sled_aurora", "Northern Lights", "Северное сияние", 0, nil, 1, 0, 0, 0),
+	sled("sled_yeti", "Yeti's chair", "Трон йети", 0, nil, 1, 0, 0, 0),
+	sled("sled_aurora", "Northern lights", "Северное сияние", 0, nil, 1, 0, 0, 0),
 	sled("sled_drakkar", "Drakkar", "Драккар", 0, nil, 1, 0, 0, 0),
 }
 B.sleds = {} :: { [string]: Sled }

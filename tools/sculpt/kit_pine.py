@@ -236,4 +236,17 @@ def pine_big(m):
     for x, y, h, r, t in ((-34, -20, 13, 8.5, (6, -8)), (36, 6, 10, 6.5, (0, 10)), (-19, 33, 12, 7.5, (-8, 0)), (19, -34, 8, 5.5, (8, 4))): shroom(m, (x, y, 0), h, r, t, 8, 4)
     ground(m)
 
+@K.prop
+def pine_arch(m):
+    # перекладина маятника: два наклонных ствола по обочинам, между ними гнутая ветвь на высоте 43, верёвка пчелиного улья привязана в середине
+    for sx, sd in ((-1, 0), (1, 1)):
+        T = spline([(sx * 44, 0, -1), (sx * 41, 0, 14), (sx * 39.5, sx, 28), (sx * 36, 0, 42), (sx * 37, 0, 52)]); m.pipe(T, steps([4.2, 2.9, 2.5, 2.3, 1.2]), ['BarkD', 'Bark', 'BarkL'], 'Body', 'trunk%d' % sd, n=8, sides=7, border=(.22, .66), zig=.5, tip=False)
+        for i, (at, rx, ry, h, n, t, k) in enumerate((((sx * 38, 0, 49), 14, 12, 10, 8, (0, sx * 6), 3), ((sx * 49, -3, 39), 8, 7, 5.4, 7, (3, sx * 12), 2), ((sx * 27, 3, 46), 7.5, 7, 5, 7, (-3, -sx * 6), 2))): cloud(m, at, rx, ry, h, n, 50 + 10 * i + sd, t, k)
+        m.lock([T(.6), A(sx * 44, -1.5, 33), A(sx * 49, -3, 40)], 1.5, 1.4, (0, .2, 1), ['Bark'], 'Body', 'limb', n=2, w0=1, peak=.05, sides=5, mirror=False); del m.t[-5:]
+        for yaw, l in ((10, 7), (100, 6), (190, 7), (280, 6)): root(m, (sx * 44, 0, 0), yaw, l, 1.9, 3.6, 'BarkD'); del m.t[-5:]
+    B = spline([(-37, 0, 38), (-20, .8, 45), (0, 0, 43), (20, -.8, 45.5), (37, 0, 39)]); m.pipe(B, steps([2.2, 1.7, 1.5, 1.7, 2.2]), ['Bark', 'BarkL', 'Bark'], 'Body', 'beam', n=11, sides=6, border=(.3, .7), zig=.4, tip=False)
+    m.pipe(lambda s: A(2.1 * math.cos(6.283 * s), .3, 43 + 2.1 * math.sin(6.283 * s)), lambda s: .5, ['Rope'], 'Body', 'knot', n=8, sides=4, tip=False); m.cyl((0, .2, 41.4), (0, 0, 38.6), .45, .45, 'Rope', 4)
+    for x, r in ((-27, 4.0), (-11, 6.5), (13, 5.0), (25, 3.4)): lamp(m, (x, 0, 43.6 - r), 1.4); m.cyl((x, 0, 45.2 - r), (x, 0, 44.6), .4, .4, 'Rope', 4)
+    ground(m)
+
 K.done()

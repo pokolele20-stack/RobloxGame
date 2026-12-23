@@ -24,6 +24,9 @@ local Sound = require(script.Parent.Sound)
 local L = require(script.Parent.L10n)
 
 local player = Env.player
+-- Язык и настройки известны до постройки экрана.
+State.load()
+L.ru = State.data.settings.ru == true
 World.init()
 World.weather(Weather.of((Workspace:GetAttribute("Window") :: number?) or 0).id)
 Controls.init()
@@ -129,7 +132,7 @@ end)
 State.changed:Connect(function(data: any)
 	Sound.mute(data.settings.sound == true, data.settings.music == true)
 end)
-State.load()
+State.changed:Fire(State.data)
 task.spawn(Windows.loadDaily)
 
 if not player.Character then

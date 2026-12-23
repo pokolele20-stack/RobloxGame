@@ -131,7 +131,7 @@ def crystal_side(m):
 def crystal_bit1(m):
     m.stone((0, 0, 0), (1.9, 1.7, .8), rocky, 4, 12, flat=-.05, top='Mint', topn=.45)
     for d, l, w, q in (((.12, 0, 1), 3.0, .68, 'teal'), ((.95, .3, 1), 2.4, .52, 'pink'), ((-.85, -.45, 1), 2.2, .52, 'teal'), ((-.3, .95, 1), 1.9, .45, 'pink')): gem(m, (d[0] * .4, d[1] * .4, .1), d, l, w, q, sides=5, spin=l)
-    ground(m)
+    m.turn(0, k=0.96); ground(m)
 
 @K.prop
 def crystal_bit2(m):
@@ -139,7 +139,7 @@ def crystal_bit2(m):
     for i in range(3): a = 2.09 * i + .3; o = A(.35, 0, 1.75); R = A(math.cos(a), math.sin(a), 0); m.lock([o, o + R * .9 + A(0, 0, .5), o + R * .55 + A(0, 0, 1.6)], .6, .28, tuple(R), ['Pink', 'PinkL'], 'Body', 'petal', n=2, border=.5, w0=.6, mirror=False)
     gem(m, (.35, 0, 2.0), (0, 0, 1), .9, .3, 'glowg', sides=4, neck=.4)
     for a, l in ((200, 2.0), (320, 1.8), (80, 1.7)): a = math.radians(a); R = A(math.cos(a), math.sin(a), 0); m.lock([(0, 0, .3), tuple(R * l * .5 + A(0, 0, 1.3)), tuple(R * l + A(0, 0, .7))], .5, .2, (0, 0, 1), ['TealM'], 'Body', 'leaf', n=2, mirror=False)
-    ground(m)
+    m.turn(0, k=0.89); ground(m)
 
 @K.prop
 def crystal_o1(m):
@@ -217,7 +217,7 @@ def crystal_gate(m):
     # глаз-башенка, улыбка
     e = on(-37.0, 35.2, -1.2); m.lathe([(4.6, -.2), (4.4, .9)], ['PinkL'], tuple(e), (0, 90, -14), 8, mirror=True); m.lathe([(3.9, .6), (3.7, 1.6), (2.7, 2.9), (1.6, 3.5)], ['PinkM', 'Pink', 'GlowGold', 'Ink'], tuple(e), (0, 90, -14), 8, mirror=True); m.lathe([(.6, 3.4), (.45, 3.7)], ['White'], tuple(e + A(0, -.5, .7)), (0, 90, -14), 5, mirror=True)
     inner = lambda y, z: bvh.ray_cast((.05, y, z), (1, 0, 0))[0]     # щека изнутри: лапа снаружи не мешает
-    S = [A(q[0] + .1, q[1], q[2]) for q in (inner(y, z) for y, z in ((-43.9, 30.9), (-42.2, 30.1), (-39.6, 29.7), (-37.0, 29.9), (-34.6, 31.0), (-33.2, 33.0))) if q is not None]; m.pipe(spline(S), steps([.4, .6, .65, .65, .65, .35]), ['Ink'], 'Body', 'mouth', n=6, sides=4, mirror=True)
+    M_ = spline([(0, -43.9, 30.9), (0, -42.2, 30.1), (0, -39.6, 29.7), (0, -37.0, 29.9), (0, -34.6, 31.0), (0, -33.2, 33.0)]); S = [A(q[0] + .8, q[1], q[2]) for q in (inner(*M_(t)[1:]) for t in np.linspace(0, 1, 9)) if q is not None]; m.pipe(spline(S), steps([.4, .6, .65, .65, .65, .35]), ['Ink'], 'Body', 'mouth', n=8, sides=3, mirror=True)
     for x, y in ((5.2, -37.6), (5.2, 38.6)):     # ступни-варежки: два пальца наружу, один внутрь
         for a, l in ((-28, 4.6), (28, 4.6), (180, 3.4)): a = math.radians(a); d = A(math.sin(a), -math.cos(a), 0); o = A(x, y, 17.7); m.lock([o - d * .6, o + d * l * .7 + A(0, 0, 1.2), o + d * l * 1.15 - A(0, 0, 2.0)], 1.8, 1.5, (0, 0, 1), ['Pink', 'PinkL'], 'Body', 'toe', n=2, border=.6, w0=.9, peak=.4)
     m.turn(0, (0, 0, -90))

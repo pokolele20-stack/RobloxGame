@@ -9,6 +9,37 @@ K = Kit('eggs', {'Snow': '#F6FBFF', 'Pale': '#CBE4FF', 'Ice': '#7CCBFF', 'Ice2':
     'Pink': '#F58CFF', 'Rose': '#FF6DB4', 'Red': '#F03F58', 'Gold': '#FFC53A', 'Gold2': '#E28A1C', 'Teal': '#25BDB4', 'Teal2': '#176178', 'Lapis': '#2A57D0', 'Obs': '#3B2A44', 'Obs2': '#66496A', 'Orange': '#FF7A2A', 'Night': '#2A2478', 'Night2': '#4C3DBE', 'Straw': '#EBC36E', 'Lilac': '#C9B0FF',
     'GlowIce': '#84F6F6', 'GlowFire': '#FFC23A', 'GlowPink': '#FF86F2'})
 
+def hidden(m, floor=True):
+    """Убирает треугольники, которых не видно ниоткуда: торцы внутри брёвен, спинки накладок, низ коробок. Из точек грани пускаются лучи наружу; ни один не вышел на простор, значит грань лишняя.
+    floor: снизу стоит земля. Подвижные узлы ничего не заслоняют и проверяются только по себе."""
+    from mathutils.bvhtree import BVHTree
+    node = lambda t: next(iter(t[2][0])); P = np.concatenate([t[1] for t in m.t]); size = np.linalg.norm(P.max(0) - P.min(0)); far = size * 2; near = size * .16; q = []
+    m._bvh = BVHTree.FromPolygons(P.tolist(), [(i, i + 1, i + 2) for i in range(0, len(P), 3)]); m._lo, m._hi, m._sz = P[:, 2].min(), P[:, 2].max(), size     # тени считаются по полной модели
+    g = (1 + 5 ** .5) / 2; i = np.arange(400) + .5; z = 1 - 2 * i / 400; D = np.stack([np.cos(2 * math.pi * i / g) * np.sqrt(1 - z * z), np.sin(2 * math.pi * i / g) * np.sqrt(1 - z * z), z], 1)
+    for b in m.bones:
+        T = [t for t in m.t if node(t) == b]; W = T + ([t for t in m.t if node(t) == 'Belt'] if b == 'Body' else [])
+        if not T: continue
+        V = np.concatenate([t[1] for t in W]); bvh = BVHTree.FromPolygons(V.tolist(), [(i, i + 1, i + 2) for i in range(0, len(V), 3)])
+        for t in T:
+            a, u, v = t[1][0], t[1][1] - t[1][0], t[1][2] - t[1][0]; n = np.cross(u, v); l = np.linalg.norm(n)
+            if l < 1e-6: continue
+            n /= l; k = 9; S = [a + u * (.03 + .91 * x / k) + v * (.03 + .91 * y / k) + n * size * 2e-4 for x in range(k + 1) for y in range(k + 1 - x)]; E = D[D @ n > .02]; seen = False
+            for p in S:
+                for d in E:
+                    r = far if not floor or d[2] >= -.02 else (p[2] - .05) / -d[2]
+                    if r > near and bvh.ray_cast(p.tolist(), d.tolist(), r)[0] is None: seen = True; break
+                if seen: break
+            if seen: q.append(t)
+    m.t = q; return m
+
+make = K.make
+def ready(name, f, nodes):
+    """Ставит предмет на пол и убирает грани, которых не видно ни с одной стороны (яйцо качается, поэтому низ остаётся)."""
+    m = make(name, f, nodes)
+    for t in m.t: t[1] = t[1].copy(); t[1][:, 2] = np.maximum(t[1][:, 2], 0)
+    return hidden(m, floor=False)
+K.make = ready
+
 # ---------- поверхность яйца ----------
 class Oval:
     """Половинки двух эллипсоидов с общим центром: низ пузатый, верх вытянут. Все украшения садятся на неё точно."""
@@ -153,8 +184,8 @@ def egg_desert(m):
     for i, (n, z, w, l, lift, c, t) in enumerate(((9, .05, .74, 1.6, .4, 'Teal', 'Gold'), (9, .0, .66, 1.1, .5, 'Lapis', 'Teal'))): [scale(m, 360 * (j + .5 * (i % 2)) / n, z, w, l, lift, c, t, 'Teal2', ridge=.14) for j in range(n)]
     strip(m, ['Lapis', 'Red', 'Lapis', 'Teal'], [(a, 4.05) for a in np.arange(0, 360, 22.5)], .24, .16); strip(m, 'Gold2', [(a, 4.36) for a in range(0, 360, 30)], .13, .26); a0 = 14
     for s in (1, -1):   # крыло: пять длинных перьев веером в сторону, у плеча короткие золотые
-        for i, (r, l) in enumerate(((58, 2.15), (74, 2.5), (90, 2.5), (106, 2.2), (122, 1.75))): scale(m, a0, 2.6, .34, l, .14, ('Lapis', 'Teal')[i % 2], 'Red', 'Gold2', ridge=.14, rot=-s * r, go=.3)
-        for i, (r, l) in enumerate(((60, 1.15), (82, 1.3), (104, 1.15))): scale(m, a0, 2.6, .36, l, .26, 'Gold', 'Gold2', 'Gold2', ridge=.14, rot=-s * r, go=.3)
+        for i, (r, l) in enumerate(((52, 2.5), (70, 2.95), (88, 3.0), (106, 2.6), (124, 2.0))): scale(m, a0, 2.6, .34, l, .14, ('Lapis', 'Teal')[i % 2], 'Red', 'Gold2', ridge=.14, rot=-s * r, go=.3)
+        for i, (r, l) in enumerate(((58, 1.35), (81, 1.55), (104, 1.35))): scale(m, a0, 2.6, .36, l, .26, 'Gold', 'Gold2', 'Gold2', ridge=.14, rot=-s * r, go=.3)
         for y in (-.35, -.75): mark(m, 'Teal2', [[(s * .3, y), (s * .8, y - .25), (s * .76, y - .42), (s * .3, y - .2)]], a0, 2.3, .22)
         mark(m, 'Teal', [[(s * .03, .3), (s * .46, .2), (s * .5, -.45), (s * .03, -1.0)]], a0, 2.3, .5, inset=.8, side='Teal2')
     mark(m, 'Lapis', [[(-.95, .1), (-.2, .42), (.5, .36), (.95, .06), (.3, -.26), (-.4, -.24)], [(-.12, -.2), (.12, -.2), (.05, -.85), (-.16, -.8)], [(.3, -.2), (.5, -.2), (1.0, -.6), (.85, -.72)]], 194, 2.7, .13); mark(m, 'Snow', [[(-.6, .08), (-.1, .28), (.5, .2), (.68, .04), (.2, -.14), (-.3, -.12)]], 194, 2.7, .19); mark(m, 'Teal2', [ngon(7, .2, 0, .06)], 194, 2.7, .26)
@@ -205,7 +236,7 @@ def egg_shroom(m):
     n0 = len(m.t); cap = Oval(4.0, 3.05, .55, 2.1); n = 16; wave = lambda j: .13 * math.sin(j * 2.1) + .08 * math.sin(j * 5.3)
     rim = [cap.at(360 * j / n, 4.0) + A(0, 0, wave(j)) for j in range(n)]; low = [p * A(.95, .95, 1) - A(0, 0, .2) for p in rim]; I = [EGG.at(360 * j / n, 3.7, -.25) + A(0, 0, .35) for j in range(n)]; T = [[cap.at(360 * (j + .5 * (i % 2)) / n, z) for j in range(n)] for i, z in enumerate((4.75, 5.55), 1)]
     for j in range(n): k = (j + 1) % n; face(m, ('GlowIce', 'Vio2')[j % 2], [low[j], low[k], I[k], I[j]], A(0, 0, -1), 'gill'); face(m, 'Pink', [low[j], low[k], rim[k], rim[j]], rim[j] - cap.C, 'cap')
-    G = [rim] + T
+    face(m, 'Vio2', I, A(0, 0, -1), 'gill'); G = [rim] + T
     for i in range(2):
         for j in range(n):
             k = (j + 1) % n; a, b, c, d = G[i][j], G[i][k], G[i + 1][k], G[i + 1][j]
@@ -213,7 +244,7 @@ def egg_shroom(m):
     for j in range(n): face(m, 'Vio', [T[1][j], T[1][(j + 1) % n], A(0, 0, 6.1)], A(0, 0, 1), 'cap')
     for a, z, r in ((-22, 4.9, .7), (32, 4.65, .56), (82, 5.05, .68), (128, 4.55, .55), (178, 5.05, .7), (226, 4.55, .54), (282, 5.0, .64), (20, 5.8, .46)): mark(m, 'GlowIce', [ngon(7, r)], a, z, .2, o=cap, inset=.74, dome=.07, side='Lilac')
     m.turn(n0, (-22, 7, 0), about=(0, 0, 3.7))
-    N = 18; sk = [[EGG.at(360 * j / N, 3.05, .06) for j in range(N)], [EGG.at(360 * j / N, 2.68 - .28 * (j % 2), .16 + .12 * (j % 2)) for j in range(N)], [EGG.at(360 * j / N, 2.75, .0) for j in range(N)]]
+    N = 18; sk = [[EGG.at(360 * j / N, 3.05, -.03) for j in range(N)], [EGG.at(360 * j / N, 2.68 - .28 * (j % 2), .16 + .12 * (j % 2)) for j in range(N)], [EGG.at(360 * j / N, 2.75, .0) for j in range(N)]]
     for i in range(2):
         for j in range(N): k = (j + 1) % N; q = [sk[i][j], sk[i][k], sk[i + 1][k], sk[i + 1][j]]; face(m, ('Cream', 'Lilac')[i], q, sum(q) / 4 * A(1, 1, 0) * (1 if i == 0 else 0) + A(0, 0, .5 if i == 0 else -1), 'skirt')
     for a, z, r in ((14, 1.6, .5), (44, 1.1, .32), (-18, 1.0, .36), (72, 1.7, .36), (108, 1.3, .46), (150, 1.6, .32), (185, 1.4, .5), (-140, 1.6, .32), (-95, 1.3, .46), (-52, 1.6, .34)): mark(m, 'GlowIce', [ngon(6, r)], a, z, .13, dome=.08, inset=.8)
@@ -348,7 +379,7 @@ def treat(m):
     for x in (1.47, -1.47):
         for z in (.52, -.52): m.lathe([(.55, -.52), (.74, -.36), (.74, .36), (.55, .52)], ['Straw', 'Wood', 'Straw'], (x, 0, z), (90, 0, 0), 9)
     for y in (-1, 1):
-        plate(m, 'Rose', [[(-.88, -.5), (0, -.5), (0, .5), (-.88, .5)], [(0, -.5), (.88, -.5), (.88, .5), (0, .5)], [(.85, -.3), (1.7, -.24), (1.7, .24), (.85, .3)], [(-1.7, -.24), (-.85, -.3), (-.85, .3), (-1.7, .24)]], (0, y * .5, 0), (0, y, 0), .14, inset=1); plate(m, 'Rose', [ngon(8, .6, x, z) for x in (1.47, -1.47) for z in (.52, -.52)], (0, y * .5, 0), (0, y, 0), .17, inset=.9)
+        plate(m, 'Rose', [[(-1.7, -.24), (-.95, -.5), (.95, -.5), (1.7, -.24), (1.7, .24), (.95, .5), (-.95, .5), (-1.7, .24)]], (0, y * .5, 0), (0, y, 0), .14, inset=1); plate(m, 'Rose', [ngon(8, .6, x, z) for x in (1.47, -1.47) for z in (.52, -.52)], (0, y * .5, 0), (0, y, 0), .17, inset=.9)
         for i, (x, z) in enumerate(((-1.6, .6), (-1.35, -.5), (-.7, .15), (-.1, -.2), (.45, .22), (1.0, -.1), (1.55, .65), (1.6, -.45))): r = i * 1.1; u, v = A(math.cos(r), math.sin(r)) * .21, A(-math.sin(r), math.cos(r)) * .09; plate(m, ('Cream', 'GlowFire', 'Teal', 'Lime')[i % 4], [[A(x, z) - u - v, A(x, z) + u - v, A(x, z) + u + v, A(x, z) - u + v]], (0, y * .64, 0), (0, y, 0), .14, inset=.85)
     m.turn(n0, (0, -38, 0)); P = np.concatenate([t[1] for t in m.t[n0:]]); m.turn(n0, at=(0, 0, -P[:, 2].min()))
 

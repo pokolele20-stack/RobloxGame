@@ -1,0 +1,213 @@
+{
+ "id": "kit_crystal",
+ "kit": true,
+ "assetId": 86077686167717,
+ "mark": "edf0524d47a3",
+ "slots": {
+  "Rock": "#46338C",
+  "RockD": "#2B1B60",
+  "RockL": "#6F58C9",
+  "Mint": "#5CEBC9",
+  "MintD": "#1E9E9C",
+  "PinkL": "#FFC9F3",
+  "Pink": "#FF62CF",
+  "PinkM": "#D934B2",
+  "PinkD": "#8B1F96",
+  "TealL": "#BFFFF6",
+  "Teal": "#38DDE6",
+  "TealM": "#169BCB",
+  "TealD": "#17569F",
+  "AmbL": "#FFF1A6",
+  "Amb": "#FFC22E",
+  "AmbM": "#FF8B1F",
+  "AmbD": "#C74A1E",
+  "White": "#FFF7FF",
+  "Ink": "#1C1040",
+  "Plum": "#4A1766",
+  "Glow": "#8CFFF4",
+  "GlowPink": "#FF9BF2",
+  "GlowGold": "#FFE874"
+ },
+ "props": {
+  "crystal_a": {
+   "size": [
+    14.53,
+    26.53,
+    14.75
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 557
+  },
+  "crystal_b": {
+   "size": [
+    20.25,
+    16.5,
+    9.28
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 728
+  },
+  "crystal_c": {
+   "size": [
+    14.6,
+    11.6,
+    14.97
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 711
+  },
+  "crystal_side": {
+   "size": [
+    11.22,
+    7.45,
+    20.6
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 206
+  },
+  "crystal_bit1": {
+   "size": [
+    3.66,
+    2.94,
+    3.26
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 74
+  },
+  "crystal_bit2": {
+   "size": [
+    3.49,
+    2.98,
+    3.07
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 131
+  },
+  "crystal_o1": {
+   "size": [
+    11.98,
+    9.33,
+    8.95
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 582
+  },
+  "crystal_o2": {
+   "size": [
+    11.3,
+    11.11,
+    9.21
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 388
+  },
+  "crystal_r": {
+   "size": [
+    9.82,
+    9.87,
+    9.99
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 594
+  },
+  "crystal_s": {
+   "size": [
+    12.2,
+    3.77,
+    11.97
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 576
+  },
+  "crystal_gate": {
+   "size": [
+    90.64,
+    46.38,
+    34.75
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 2475
+  },
+  "crystal_big": {
+   "size": [
+    150.81,
+    163.91,
+    95.52
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 3275
+  }
+ }
+}

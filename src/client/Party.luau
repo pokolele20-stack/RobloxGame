@@ -13,7 +13,8 @@ local Sound = require(script.Parent.Sound)
 local Party = {}
 Party.__index = Party
 local MAX_SHOWN = 6
-local SOLO = 11 -- шире этого зверь занимает весь ряд
+local SLED = 0.8 -- сани меньше зверей: главные в кадре звери
+local SOLO = 12 -- шире этого зверь занимает весь ряд
 
 type Puller = { rig: Rig.Rig, ahead: number, lane: number, x: number, rope: Part, row: number }
 export type Party = {
@@ -64,8 +65,8 @@ end
 
 function Party.new(team: { Member }, sled: string): Party
 	local self: any = setmetatable({ pets = {}, tilt = 0, bounce = 0, frame = CFrame.identity, sway = 0, swayV = 0, clock = 0, past = {} }, Party)
-	self.sled = Rig.new(sled)
-	self.seat = (self.sled.model:GetAttribute("seat") :: Vector3?) or Vector3.new(0, 2.4, 0.6)
+	self.sled = Rig.new(sled, Rig.tall(sled) * SLED)
+	self.seat = ((self.sled.model:GetAttribute("seat") :: Vector3?) or Vector3.new(0, 2.4, 0.6)) * SLED
 
 	table.sort(team, function(a, b)
 		return Party.reach(a, 6, 1) > Party.reach(b, 6, 1)
@@ -75,7 +76,7 @@ function Party.new(team: { Member }, sled: string): Party
 	local open: { Rig.Rig }? = nil
 	for i = 1, math.min(#team, MAX_SHOWN) do
 		local pet = team[i]
-		local rig = Party.petRig(pet.s, pet.m, Party.reach(pet, 6.2, 0.55), 30)
+		local rig = Party.petRig(pet.s, pet.m, Party.reach(pet, 7.2, 0.7), 32)
 		if rig.full and rig.full.X > SOLO then
 			table.insert(rows, { rig })
 		elseif open then

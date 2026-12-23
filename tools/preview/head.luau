@@ -15,7 +15,7 @@ local body = { limb("Torso", Vector3.new(2, 2, 1), 3, 0, 0, Color3.fromHex("2F7B
 Instance.new("Humanoid", char)
 char.Parent = WS
 local function person(name, attrs, character)
-	return { Name = name, DisplayName = name, UserId = 1, LocaleId = "ru-ru", Character = character, attrs = attrs,
+	return { Name = name, DisplayName = name, UserId = 1, LocaleId = "en-us", Character = character, attrs = attrs,
 		GetAttribute = function(self, k) return self.attrs[k] end }
 end
 local me = person("Игрок", {}, char)

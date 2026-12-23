@@ -292,7 +292,7 @@ function P.Init()
 	})
 	Net.Handle("Setting", {
 		rate = { burst = 6, perSecond = 2 },
-		args = { Net.T.oneOf({ "music", "sound" }), Net.T.boolean },
+		args = { Net.T.oneOf({ "music", "sound", "ru" }), Net.T.boolean },
 		handler = function(player: Player, key: string, off: boolean)
 			local data = P.get(player)
 			if not data then
