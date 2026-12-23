@@ -521,7 +521,7 @@ local function inside(e: any, dt: number)
 	local away = false
 	for _, node in rig.nodes do
 		local up = node.parent and rig.nodes[node.parent]
-		if string.find(node.name, "^Tail") and not (up and string.find(up.name, "^Tail")) then
+		if string.find(node.name, "^Wing[FH][LR]1$") or string.find(node.name, "^Tail") and not (up and string.find(up.name, "^Tail")) then -- и четыре крыла бабочки
 			node.rot = CF(0, -3.6, 4.6) * node.rot
 			away = true
 		end
