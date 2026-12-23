@@ -37,18 +37,20 @@ def paste(im, g, x, y, big, turn=0, fade=1):
 
 def picture():
     plates = [(plate(t, c, i), SHOT[a]['a'], SHOT[z]['b']) for t, c, i, a, z in P['say']]; s = SHOT[P['title'][0]]; hang = s['a'] + (s['b'] - s['a']) * P['title'][1] - 5; title = letters('Race a Yeti', round(178 * W / 1920), lambda i: '#FFE23D' if i > 6 else '#FFFFFF')
-    ff = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-', '-vf', 'scale=out_color_matrix=bt709:out_range=tv', '-c:v', 'libx264', '-preset', 'slow' if W == 1920 else 'fast', '-crf', '16', '-maxrate', '28M', '-bufsize', '40M', '-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-threads', '3', str(TMP) + '.v.mp4'], stdin=subprocess.PIPE); last = None
+    enc = lambda out, crf: subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-', '-vf', 'scale=out_color_matrix=bt709:out_range=tv', '-c:v', 'libx264', '-preset', 'slow' if W == 1920 else 'fast', '-crf', str(crf), *(['-maxrate', '28M', '-bufsize', '40M'] if crf > 12 else []), '-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-threads', '2', out], stdin=subprocess.PIPE)
+    ff, raw = enc(str(TMP) + '.v.mp4', 16), enc(str(TMP) + '.new.mp4', 10); last = None # вторая без надписей: из неё hatch.sh берёт нетронутые кадры
     for n in range(N):
         f = DIR / f'{n:05}.jpg'
         if f.exists(): last = Image.open(f).convert('RGB'); last = last if last.size == (W, H) else last.resize((W, H), Image.LANCZOS)
-        im = last.copy()
+        im = last.copy(); raw.stdin.write(im.tobytes())
         for g, a, z in plates:
             if a <= n < z: u, o = min(1, (n - a + 1) / 8), max(0, (n - z + 5) / 5); paste(im, g, W * .5, H * (.855 + .3 * o * o), max(.05, back(u)), 2.5 * (1 if a % 2 else -1), min(1, (n - a + 1) / 2))
         for k, (g, x, y) in enumerate(title):
             q = (n - hang - k * .8) / 9
             if q > 0: u = min(1, q); paste(im, g, W * .5 + x, H * .84 + y, max(.05, 1.9 - .9 * back(u)), 0, min(1, q * 4))
         ff.stdin.write(im.tobytes())
-    ff.stdin.close(); assert ff.wait() == 0
+    for p in (ff, raw): p.stdin.close(); assert p.wait() == 0
+    os.replace(str(TMP) + '.new.mp4', str(TMP) + '.clean.mp4')
 
 def load(path): return np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', str(path), '-f', 'f32le', '-ac', '2', '-ar', str(SR), '-'], capture_output=True, check=True).stdout, 'f4').reshape(-1, 2).T.astype(float)
 def sound():
