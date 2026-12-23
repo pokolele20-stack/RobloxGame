@@ -215,7 +215,7 @@ function Pets.Init()
 		end,
 	})
 	Net.Handle("Team.Toggle", {
-		rate = { burst = 8, perSecond = 4 },
+		rate = { burst = 8, perSecond = 2 }, -- каждая смена перестраивает площадку у всех соседей
 		args = { T.guid },
 		handler = function(player: Player, uid: string)
 			local data = P.get(player)
@@ -223,7 +223,7 @@ function Pets.Init()
 				return Net.fail("NotOwned")
 			end
 			local at = table.find(data.Team, uid)
-			if at then
+			if at and at <= P.teamSlots(player, data) then
 				if #data.Team <= 1 then
 					return Net.fail("LastPet")
 				end

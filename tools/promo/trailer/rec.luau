@@ -159,6 +159,13 @@ local function bare()
 		if it.kind == "coin" or it.kind == "egg" or it.kind == "power" or it.kind == "rage" then TV.take(it.id) end
 	end end
 end
+-- Дорога чистая и на вид, и для саней: в игре это делают порознь TrackView и Sim.
+local function wipe(from, to)
+	TV.open(from, to)
+	for i = math.max(0, from // 200), to // 200 do for _, it in Sim.chunk(s, i) do
+		if it.d > from and it.d < to and it.kind ~= "coin" and it.kind ~= "egg" and it.kind ~= "ramp" and it.kind ~= "gap" then s.taken[it.id] = true end
+	end end
+end
 -- Пометки для замера вида (check.js): где хранитель и дорога.
 local GuardM = mod("Guard")
 _G.Mark = function(f, ids)

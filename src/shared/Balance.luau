@@ -187,6 +187,7 @@ function B.maxDistance(stats: RunStats, t: number, revives: number): (number, nu
 				return d + 60, now
 			end
 			left -= 1
+			d += 46 -- скольжение, пока хватали (Sim.skid)
 			lead, ghost = B.LEAD_MAX, 3
 		end
 	end

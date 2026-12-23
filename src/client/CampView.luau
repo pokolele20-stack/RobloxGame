@@ -34,7 +34,7 @@ folder.Name = "Camp"
 type Runner = { rig: Rig.Rig, at: CFrame, mill: Rig.Rig, block: Part, row: number, reach: number }
 type Nest = { rig: Rig.Rig, at: CFrame, ready: number, label: TextLabel, prompt: ProximityPrompt?, click: ClickDetector? }
 type Plot = {
-	key: string, team: string, members: { Party.Member }, folder: Folder, pets: { Runner },
+	key: string, team: string, built: number, members: { Party.Member }, folder: Folder, pets: { Runner },
 	eggs: string, nests: { Nest }, party: any, base: CFrame, mill: Rig.Rig, sign: BillboardGui?,
 }
 type Station = { window: string, at: Vector3, ring: Part, inside: boolean }
@@ -444,7 +444,7 @@ local function makePlot(player: Player, key: string): Plot
 	local team = (player:GetAttribute("Team") :: string?) or ""
 	local own = player == Env.player
 	local mill = Rig.new("mill_" .. math.ceil(tread / 2), Rig.tall("mill_" .. math.ceil(tread / 2)) * Plots.MILL)
-	local plot: Plot = { key = key, team = team, members = Party.parse(team), folder = f, pets = {}, eggs = "", nests = {}, party = nil, base = base, mill = mill, sign = nil }
+	local plot: Plot = { key = key, team = team, built = -math.huge, members = Party.parse(team), folder = f, pets = {}, eggs = "", nests = {}, party = nil, base = base, mill = mill, sign = nil }
 	-- Настил цвета дорожек в деревянной раме.
 	firm(Make.part(Vector3.new(70, 1, 72), base * CFrame.new(0, 0.1, 4), Ui.C.timber, f))
 	local top = firm(Make.part(Vector3.new(66, 1, 68), base * CFrame.new(0, 0.3, 4), c(DECK[tread]), f))
@@ -487,7 +487,9 @@ local function other(player: Player, plot: Plot, dt: number)
 	local running = player:GetAttribute("Running") == true
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not running or not root or root.Position.Z > Path.START_Z + 40 then
+	-- С NaN любое сравнение ложно: невозможное место снимает сани, иначе их детали не вернулись бы до конца заезда.
+	if not running or not root or not (root.Position.Z <= Path.START_Z + 40 and root.Position.Magnitude < 1e5) then
+		lastX[player] = nil
 		if plot.party then
 			plot.party:destroy()
 			plot.party = nil
@@ -502,7 +504,8 @@ local function other(player: Player, plot: Plot, dt: number)
 	local x = root.Position.X - cx
 	local before = lastX[player] or x
 	lastX[player] = x
-	plot.party:update(dt, d, x, math.max(0, root.Position.Y - cy - 5.5), math.max(30, root.AssemblyLinearVelocity.Magnitude), math.clamp((x - before) / math.max(dt, 0.001), -60, 60), "run")
+	local speed = root.AssemblyLinearVelocity.Magnitude
+	plot.party:update(dt, d, x, math.max(0, root.Position.Y - cy - 5.5), if speed < 1000 then math.max(30, speed) else 30, math.clamp((x - before) / math.max(dt, 0.001), -60, 60), "run")
 end
 
 -- Ничего не изменилось, кроме уровней: звери подрастают на месте.
@@ -514,7 +517,9 @@ local function sync(player: Player): Plot
 		if plot.eggs ~= ((player:GetAttribute("Nests") :: string?) or "") then
 			fillNests(player, plot)
 		end
-		if plot.team ~= team then
+		-- Чужая упряжка перестраивается не чаще раза в 2 секунды: частые смены тормозили бы всех соседей.
+		if plot.team ~= team and (player == Env.player or os.clock() - plot.built >= 2) then
+			plot.built = os.clock()
 			local members = Party.parse(team)
 			local same = #members == #plot.members
 			for i, pet in plot.members do

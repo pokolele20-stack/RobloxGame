@@ -8,7 +8,7 @@ local n, got, x = 0, 0, 0
 while got < 42 do
 	n += 1
 	s.ghost, s.lead, s.v = 0, 95, 120
-	bare() TV.open(s.d + 30, s.d + 500, s.taken)
+	bare() wipe(s.d + 30, s.d + 500)
 	frame(1 / FPS * (if got > 0 then 0.8 else 1)) -- прыжок к саням чуть медленнее: он короткий
 	if s.wild then x += (s.wild.x - x) * 0.08 end
 	if #s.got > 0 then got += 1 x += (s.x - x) * 0.05 end

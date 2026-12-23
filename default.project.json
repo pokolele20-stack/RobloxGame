@@ -7,6 +7,7 @@
       "$properties": {
         "StreamingEnabled": false,
         "Gravity": 196.2,
+        "RejectCharacterDeletions": "Enabled",
         "FallenPartsDestroyHeight": -400
       },
       "CampFloor": {
@@ -176,7 +177,14 @@
     "Players": {
       "$className": "Players",
       "$properties": {
-        "CharacterAutoLoads": true
+        "CharacterAutoLoads": true,
+        "BanningEnabled": true
+      }
+    },
+    "SoundService": {
+      "$className": "SoundService",
+      "$properties": {
+        "RespectFilteringEnabled": true
       }
     }
   }

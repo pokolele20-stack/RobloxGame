@@ -7,7 +7,7 @@ roll(0.5)
 local n = 0
 while n < 140 do
 	if not s.caught then s.lead, s.ghost, s.slow = 0.001, 0, 0.8 end
-	TV.open(s.d - 60, s.d + 300, s.taken) bare()
+	wipe(s.d - 60, s.d + 300) bare()
 	frame(1 / FPS)
 	if s.caught then
 		n += 1

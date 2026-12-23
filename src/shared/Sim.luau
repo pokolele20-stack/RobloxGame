@@ -6,7 +6,8 @@ local Balance = require(script.Parent.Balance)
 local Track = require(script.Parent.Track)
 local PetData = require(script.Parent.PetData)
 
-export type Input = { steer: number, jump: boolean, nitro: boolean }
+-- revive и gift тоже ввод: спасение после поимки и полная шкала рывка в уроке. Сервер проигрывает заезд по тем же нажатиям.
+export type Input = { steer: number, jump: boolean, nitro: boolean, revive: boolean?, gift: boolean? }
 export type Event = { kind: string, item: Track.Item?, value: number? }
 -- Погоня за диким зверем: zone — чей, x — где бежит, gap — на сколько впереди, meter — насколько приручён.
 export type Chase = { zone: number, pet: string, x: number, gap: number, meter: number, t: number, phase: number, rarity: number }
@@ -17,6 +18,7 @@ export type State = {
 	shields: number, coins: number, coinCount: number, eggs: { number }, combo: number, topCombo: number,
 	mud: number, magnet: number, wild: Chase?, wildNext: number, got: { number }, lost: number?,
 	revives: number, ghost: number, air: boolean, caught: boolean, done: boolean, zone: number,
+	nearCount: number, smashCount: number,
 	tamed: { [number]: boolean }, taken: { [number]: boolean }, near: { [number]: boolean }, chunks: { [number]: { Track.Item } },
 }
 
@@ -30,6 +32,9 @@ S.MIN_ENERGY = 0.3 -- с какой доли шкалы можно рванут�
 S.TAME = { 1.2, 1.6, 2.1, 2.8 }
 S.PATIENCE = { 8, 8, 8.5, 9 }
 
+-- Сколько дороги позади и впереди саней расчищает сцена: выход хранителя и поимка.
+S.ROOM = { zone = { 70, 60 }, caught = { 80, 90 } }
+
 -- done: миры, чьи звери на этой трассе уже пойманы.
 function S.new(seed: number, stats: Balance.RunStats, intro: boolean?, done: { number }?): State
 	local taken = {}
@@ -42,7 +47,7 @@ function S.new(seed: number, stats: Balance.RunStats, intro: boolean?, done: { n
 		t = 0, d = 0, x = 0, vx = 0, y = 0, vy = 0, v = 20,
 		lead = if intro then 60 else Balance.LEAD_START, slow = 0, boost = 0, nitro = 0, energy = 0.5,
 		shields = stats.shields, coins = 0, coinCount = 0, eggs = {}, combo = 0,
-		revives = 0, ghost = 0, air = false, caught = false, done = false, zone = 1,
+		nearCount = 0, smashCount = 0, revives = 0, ghost = 0, air = false, caught = false, done = false, zone = 1,
 		taken = {}, near = {}, chunks = {},
 	}
 end
@@ -69,9 +74,28 @@ function S.pulseOn(item: Track.Item, t: number): boolean
 	return (t + (item.phase :: number)) % 2.4 < 1.2
 end
 
+-- На время сцены препятствия закрывали бы хранителя: сани и звери их больше не видят. Монеты, яйца, трамплин и пропасть остаются.
+local STAYS = { coin = true, egg = true, ramp = true, gap = true }
+local function clear(s: State, room: { number })
+	local from, to = s.d - room[1], s.d + room[2]
+	for index = math.max(0, math.floor(from / Track.CHUNK)), math.floor(to / Track.CHUNK) do
+		for _, item in S.chunk(s, index) do
+			if item.d > from and item.d < to and not STAYS[item.kind] then
+				s.taken[item.id] = true
+			end
+		end
+	end
+end
+
+-- Сколько пойманные сани ещё скользят, пока их хватают.
+function S.skid(s: State): number
+	return math.min(46, s.v * 0.3)
+end
+
 -- Воскрешение после поимки: йети отброшен, сани на 3 секунды неуязвимы.
 function S.revive(s: State)
 	s.caught = false
+	s.d += S.skid(s)
 	s.lead = Balance.LEAD_MAX
 	s.ghost = 3
 	s.revives += 1
@@ -82,6 +106,12 @@ end
 
 function S.step(s: State, dt: number, input: Input): { Event }
 	local events: { Event } = {}
+	if input.revive and s.caught then
+		S.revive(s)
+	end
+	if input.gift then
+		s.energy = 1
+	end
 	if s.caught or s.done then
 		return events
 	end
@@ -168,6 +198,7 @@ function S.step(s: State, dt: number, input: Input): { Event }
 		if s.lead <= 0 and s.ghost <= 0 then
 			s.lead = 0
 			s.caught = true
+			clear(s, S.ROOM.caught)
 			table.insert(events, { kind = "caught" })
 		end
 	end
@@ -176,6 +207,8 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	if zone ~= s.zone then
 		s.zone = zone
 		s.boost = math.max(s.boost, 1.2)
+		s.ghost = math.max(s.ghost, 1.6) -- пока камера смотрит назад, препятствия не страшны
+		clear(s, S.ROOM.zone)
 		table.insert(events, { kind = "zone", value = zone })
 	end
 	return events
@@ -287,6 +320,7 @@ function S.touch(s: State, item: Track.Item, before: number, events: { Event })
 			if dx < item.r + SLED - 1 and s.y < item.h then
 				s.taken[item.id] = true
 				if s.nitro > 0 or s.ghost > 0 then
+					s.smashCount += 1
 					table.insert(events, { kind = "smash", item = item })
 				elseif s.shields > 0 then
 					s.shields -= 1
@@ -300,6 +334,7 @@ function S.touch(s: State, item: Track.Item, before: number, events: { Event })
 				end
 			elseif not s.near[item.id] and dx < item.r + SLED + 4 and s.d > item.d then
 				s.near[item.id] = true
+				s.nearCount += 1
 				s.combo += 1
 				s.topCombo = math.max(s.topCombo, s.combo)
 				s.energy = math.min(1, s.energy + 0.05)
