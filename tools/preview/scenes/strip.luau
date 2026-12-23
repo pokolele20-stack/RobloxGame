@@ -1,6 +1,6 @@
 -- Раскадровка вылупления, дописывается после tools/promo/trailer/rec.luau. Зовёт shoot.sh:
 -- hatch:strip_storm_wolf — от последнего удара до имени и ещё секунда; hatch:strip_egg_storm_wolf — все удары по яйцу и раскрытие.
--- Через запятую: wild — без яйца, hold — ещё три секунды после имени, skip — нажали «Пропустить» в начале появления, mythic и другие ступени.
+-- Через запятую: egg_space — другое яйцо и его мир; wild — без яйца, hold — ещё три секунды после имени, skip — нажали «Пропустить» в начале появления, mythic и другие ступени.
 -- Кадров 30 в секунду, рисуется каждый пятый: частицы и осколки живут по настоящим часам.
 setup({ "storm_wolf:normal:300" }, "sled_husky")
 local Hatch, Eggs = mod("Hatch"), require(Shared.Eggs)
@@ -12,6 +12,7 @@ local id = string.match(arg, if shell then "^strip_egg_([%w_]+)" else "^strip_([
 local pet = assert(PetData.pets[id], "нет зверя " .. id)
 local egg = "egg_yeti"
 for name, e in Eggs.eggs do if e.zone == pet.zone and egg == "egg_yeti" and pet.zone > 0 then egg = name end end
+egg = string.match(arg, ",(egg_%w+)") or egg -- ,egg_space: из другого яйца, мир сцены его
 local wild, g = string.find(arg, ",wild") ~= nil, nil
 for t in PetData.TIER do if string.find(arg, "," .. t) then g = t end end
 local e = Hatch.begin({ s = id, m = "normal", x = 0, new = true, egg = if wild then nil else egg, wild = wild or nil, g = g })
