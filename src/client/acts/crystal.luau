@@ -471,7 +471,7 @@ E.crystal_dragon = { time = 5, hero = { turn = 0.42, high = 0.2, look = 0.54, se
 end }
 
 -- Сердитая кочка с куском скорлупы на голове: ничего не видит, идёт раскачиваясь, стукается об обломок колонны, стряхивает шлем и делает вид, что так и было.
-E.sand_moloch = { time = 3.1, hero = { turn = 0.46, high = 0.3, look = 0.36, see = 1.78 }, shots = {
+E.sand_moloch = { time = 3.1, hero = { turn = 0.46, high = 0.3, look = 0.33, see = 1.8 }, shots = {
 	{ t = 0, turn = 0.1, high = 0.42, look = 0.46, see = 1.95, on = 0.3 },
 	{ t = 1.0, turn = 0.02, high = 0.3, look = 0.5, see = 1.95, on = 0.6, side = -0.16 },
 	{ t = 1.7, turn = 0.12, high = 0.3, look = 0.48, see = 1.75, on = 0.9 },
@@ -576,7 +576,7 @@ E.sand_moloch = { time = 3.1, hero = { turn = 0.46, high = 0.3, look = 0.36, see
 end }
 
 -- Хозяйка подиума. Пинком разбила чашу, прошлась на ходулях, заметила, что за ней крадётся горшок. Посмотрела, горшок замер. Хохолок дыбом, нога медленно вверх, и от горшка черепки.
-E.dune_secretary = { time = 3.6, bowl = true, hero = { turn = 0.42, high = 0.2, look = 0.39, see = 1.46 }, shots = {
+E.dune_secretary = { time = 3.6, bowl = true, hero = { turn = 0.42, high = 0.2, look = 0.36, see = 1.48 }, shots = {
 	{ t = 0, turn = 0.18, high = 0.4, look = 0.42, see = 0.9, on = 0 },
 	{ t = 0.8, turn = 0.0, high = 0.34, look = 0.42, see = 0.85, on = 0 },
 	{ t = 1.15, turn = -0.05, high = 0.1, look = 0.42, see = 1.35, on = 0.6 },
