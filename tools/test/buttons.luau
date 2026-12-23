@@ -20,7 +20,8 @@ local function check(name, ok, extra)
 end
 local seenError = {}
 Logs.MessageOut:Connect(function(text, kind)
-	if (kind == Enum.MessageType.MessageError or kind == Enum.MessageType.MessageWarning) and not seenError[text] then
+	-- Рывки ×50 и ×100 для тренировки вдвоём в магазине ещё не заведены, и сервер об этом честно пишет.
+	if (kind == Enum.MessageType.MessageError or kind == Enum.MessageType.MessageWarning) and not seenError[text] and not string.find(text, "Pull%d+ has id 0") then
 		seenError[text] = true
 		check("консоль чистая", false, string.sub(text, 1, 400))
 	end
@@ -297,6 +298,16 @@ local function newSide(services, client)
 			end
 			local r = newRemote(class)
 			table.insert(remotes.list, r)
+			-- Без ответа: лента заезда. Приходит раньше запроса, отправленного следом.
+			function r.FireServer(_, ...)
+				local args = table.pack(wire(...))
+				local from = player
+				task.delay(LAG, function()
+					if not offline then
+						r.OnServerEvent:Fire(from, table.unpack(args, 1, args.n))
+					end
+				end)
+			end
 			if class == "RemoteFunction" then
 				function r.InvokeServer(self, ...)
 					local args = table.pack(wire(...))
@@ -420,6 +431,29 @@ note("сервер поднялся, каналов " .. #remotes.list)
 local G = SSS.Server.Game
 local P, Currency, Inventory = server.require(G.Profile), server.require(SSS.LihFolk.Currency), server.require(SSS.LihFolk.Inventory)
 
+-- Заезд сервер проигрывает по ленте. Поэтому всё, что проверка подстраивает в санях, случается и у него, на том же шаге физики.
+local trip -- последний заезд сервера: acts[шаг] = что подстроено
+do
+	local Sim = server.require(RS.Shared.Sim)
+	local new, step, trips = Sim.new, Sim.step, {}
+	Sim.new = function(...)
+		local s = new(...)
+		trip = { step = 0, acts = {}, sim = s }
+		trips[s] = trip
+		return s
+	end
+	Sim.step = function(s, ...)
+		local t = trips[s]
+		if t then
+			t.step += 1
+			for _, act in t.acts[t.step] or {} do
+				act(s)
+			end
+		end
+		return step(s, ...)
+	end
+end
+
 ---------------------------------------------------------------------------
 -- Клиент
 ---------------------------------------------------------------------------
@@ -485,11 +519,29 @@ local function join(name, id, o)
 	end, 10)
 	check("данные игрока загружены", data ~= nil)
 	local Sim = C.require(RS.Shared.Sim)
-	local new = Sim.new
+	local new, step = Sim.new, Sim.step
 	Sim.new = function(...)
-		C.sim = new(...)
+		C.sim, C.steps, C.acts, C.trip = new(...), 0, {}, trip
 		return C.sim
 	end
+	Sim.step = function(s, ...)
+		if s == C.sim then
+			C.steps += 1
+			local acts = C.acts
+			if #acts > 0 then
+				C.acts, C.trip.acts[C.steps] = {}, acts
+				for _, act in acts do
+					act(s)
+				end
+			end
+		end
+		return step(s, ...)
+	end
+end
+-- Подстроить что-то в едущих санях: у игрока и у сервера.
+local function bend(act)
+	table.insert(C.acts, act)
+	till(function() return #C.acts == 0 end)
 end
 local function leave()
 	table.remove(here, table.find(here, player))
@@ -670,6 +722,7 @@ local function fire(o, name, ...)
 end
 -- Нажатие целиком: навёл, нажал, подержал, отпустил. Пока держит, игра живёт дальше.
 local old = {} -- надписи, которые висели до нажатия
+local hidden = {} -- что игрок так и не увидел: сообщения, закрытые другим экраном
 local function press(b, twice)
 	if not b then
 		return false, "нет такой кнопки"
@@ -724,26 +777,61 @@ local function tap(name, b, result, limit)
 	if not ok then
 		return check(name, false, why)
 	end
-	return check(name, till(result, limit or 2), "нажалась, но ничего не изменилось")
+	table.clear(hidden)
+	local got = till(result, limit or 2)
+	local text, why = next(hidden)
+	return check(name, got, if why then `«{text}» {why}` else "нажалась, но ничего не изменилось")
 end
--- Сообщение, появившееся после нажатия. Возвращает проверку для tap.
+-- Чем закрыта надпись на экране. nil: игрок её видит.
+local function covered(label)
+	local rows = layout()
+	local at
+	for i, r in rows do
+		at = if r.o == label then i else at
+	end
+	if not at then
+		return "не на экране"
+	end
+	local me = rows[at]
+	local mid = (me.lo + me.hi) / 2
+	if me.clip and not inside(mid, me.clip) then
+		return "за краем списка"
+	end
+	for i = at + 1, #rows do
+		local r = rows[i]
+		local o = r.o
+		local solid = if o:IsA("ImageLabel") or o:IsA("ImageButton") then o.Image ~= "" and o.ImageTransparency < 0.5 else false
+		if (solid or o.BackgroundTransparency < 0.5) and inside(mid, r) and (not r.clip or inside(mid, r.clip)) and not o:IsDescendantOf(label.Parent) then
+			return "закрыта: " .. r.screen
+		end
+	end
+	return nil
+end
+-- Надпись есть и игрок её видит. В окнах список прокручивается, там хватает того, что она есть.
+local function shows(text, screen)
+	for _, t in C.gui[screen]:GetDescendants() do
+		if (t:IsA("TextLabel") or t:IsA("TextButton")) and t.Text == text then
+			local why = screen ~= "Windows" and covered(t)
+			if not why then
+				return t
+			end
+			hidden[text] = why
+		end
+	end
+	return nil
+end
+-- Сообщение, появившееся после нажатия и видное игроку. Возвращает проверку для tap.
 local function said(text)
 	return function()
 		for _, t in C.gui.Pops:GetDescendants() do
 			if t:IsA("TextLabel") and t.Text == text and not old[t] then
-				return true
+				local why = covered(t)
+				hidden[text] = why
+				return not why
 			end
 		end
 		return false
 	end
-end
-local function shows(text, screen)
-	for _, t in C.gui[screen]:GetDescendants() do
-		if (t:IsA("TextLabel") or t:IsA("TextButton")) and t.Text == text then
-			return t
-		end
-	end
-	return nil
 end
 local function screenNow()
 	local out = {}
@@ -793,6 +881,21 @@ end
 local function have(id)
 	return Inventory.Count(player, id)
 end
+-- Сколько у игрока этого всего. Яйцо из рюкзака само ложится в свободное гнездо, поэтому считается и там.
+local EGGS = server.require(RS.Shared.Eggs).order
+local function owned(id)
+	if id == "coins" then
+		return money()
+	end
+	local n = 0
+	for _, egg in if id == "egg" then EGGS else { id } do
+		n += have(egg)
+		for _, nest in data.Nests do
+			n += if nest.egg == egg then 1 else 0
+		end
+	end
+	return n
+end
 local function pet(species, mutation, x)
 	return (P.addPet(data, species, mutation or "normal", x))
 end
@@ -823,8 +926,20 @@ local function tabButton(text)
 	end
 	return nil
 end
-local function win(text)
-	return find(text, C.gui.Windows)
+-- n: которая из одинаковых кнопок, по порядку на экране.
+local function win(text, n)
+	if not n then
+		return find(text, C.gui.Windows)
+	end
+	for _, row in buttons() do
+		if row.o:IsDescendantOf(C.gui.Windows) and string.find(words(row.o), text, 1, true) then
+			n -= 1
+			if n == 0 then
+				return row.o
+			end
+		end
+	end
+	return nil
 end
 -- Окно открывается так, как его открывает игрок: стрелка указателя, потом вкладка.
 local function open(tab)
@@ -883,8 +998,8 @@ local function buys(name, b, key, yes, late)
 		check(name .. ": покупка засчитана", verdict == Enum.ProductPurchaseDecision.PurchaseGranted, verdict)
 	end
 end
--- Сцена вылупления: стучать, пока не закроется.
-local function hatched(name, byKey)
+-- Сцена вылупления: стучать, пока не закроется. code: клавишей, без неё пальцем.
+local function hatched(name, code)
 	local screen = till(function()
 		local g = C.gui:FindFirstChild("Hatch")
 		return g and g:FindFirstChildWhichIsA("TextButton", true)
@@ -895,8 +1010,8 @@ local function hatched(name, byKey)
 	local n = 0
 	while n < 60 and C.gui.Hatch:FindFirstChildWhichIsA("TextButton", true) do
 		n += 1
-		if byKey then
-			key(Enum.KeyCode.Space)
+		if code then
+			key(code)
 		else
 			press(C.gui.Hatch:FindFirstChildWhichIsA("TextButton", true))
 		end
@@ -909,7 +1024,7 @@ end
 ---------------------------------------------------------------------------
 -- 1. Новый игрок: фильм, первая погоня с обучением, первый итог
 ---------------------------------------------------------------------------
-stores.LB_Best_v1 = { ["555"] = Http:JSONEncode({ v = 4321 }) }
+stores.LB_Best_v2 = { ["555"] = Http:JSONEncode({ v = 4321 }) }
 stores.LB_Rebirths_v1 = { ["556"] = Http:JSONEncode({ v = 7 }) }
 local function first()
 	check("фильм начался", till(function() return Film and Film.active end, 40))
@@ -971,9 +1086,28 @@ local function camp()
 	end
 	check("лист не пропускает нажатия сквозь себя", solid)
 	press(cross())
-	tap("карточка цели", till(function() return C.gui.Camp.Enabled and C.mod("Hud") and find(L.t("j_hatch"), C.gui.Camp) end), function() return title() == L.t("nests") end)
+	local goal = till(function() return find(L.t("j_hatch"), C.gui.Camp) end)
+	C.step = function() return goal end
+	tap("карточка цели", goal, function() return title() == L.t("nests") end)
 	press(cross())
 	task.wait(0.2)
+	-- Каждая цель ведёт в своё окно.
+	local way = { hatch = "nests", sled = "garage", tread = "upgrades", up = "upgrades", level = "pets", fuse = "pets", rebirth = "rebirth", index = "index", trade = "trade" }
+	for i, step in server.require(RS.Shared.Journey).steps do
+		local tab = way[step.kind]
+		if tab then
+			way[step.kind] = nil
+			data.Journey = { Step = i, Have = 0 }
+			sync()
+			tap("цель " .. step.kind .. " ведёт в своё окно", C.step(), function() return title() == L.t(tab) end)
+			press(cross())
+			task.wait(0.2)
+		end
+	end
+	check("все виды целей встретились", next(way) == nil, next(way))
+	data.Journey = { Step = 1, Have = 0 }
+	data.Runs = 3 -- «Начать заново» показывают не сразу
+	sync()
 	local beast = find(L.t("beast_far", L.far((Hud.nextWild(State.data) or { d = 0 }).d)), C.gui.Camp)
 	tap("карточка ближайшего зверя", beast, function() return title() == L.t("tracks") end)
 	press(cross())
@@ -1028,8 +1162,25 @@ local function nests()
 	local b = win(L.t("hatch"))
 	press(b)
 	press(b, true)
-	hatched("двойное нажатие", true)
+	hatched("двойное нажатие", Enum.KeyCode.Space)
 	check("двойное нажатие открыло не больше одного яйца", data.Hatched == n + 1, data.Hatched - n)
+	-- Готово второе гнездо, а не первое: открывается именно оно.
+	data.Nests = {}
+	nest("egg_snow", 900)
+	nest("egg_pine", -1)
+	nest("egg_crystal", 900)
+	sync()
+	press(win(L.t("hatch")))
+	hatched("второе гнездо", Enum.KeyCode.Return)
+	check("открылось готовое яйцо, остальные на месте", #data.Nests == 2 and data.Nests[1].egg == "egg_snow" and data.Nests[2].egg == "egg_crystal", Http:JSONEncode(data.Nests))
+	-- За Robux сразу открывается то, у которого нажали.
+	data.Nests = {}
+	nest("egg_snow", 900)
+	nest("egg_pine", 900)
+	sync()
+	buys("открыть сразу второе", win(L.t("hatch_now"), 2), "SkipHatch", true)
+	hatched("купленное второе яйцо", Enum.KeyCode.ButtonA)
+	check("купленное открылось, первое на месте", #data.Nests == 1 and data.Nests[1].egg == "egg_snow", Http:JSONEncode(data.Nests))
 	-- Яйцо ещё не готово: за Robux.
 	data.Nests = {}
 	nest("egg_pine", 600)
@@ -1039,7 +1190,7 @@ local function nests()
 	task.wait(0.3)
 	check("без оплаты яйцо на месте", data.Hatched == n and #data.Nests == 1)
 	buys("открыть сразу", win(L.t("hatch_now")), "SkipHatch", true)
-	hatched("купленное яйцо", true)
+	hatched("купленное яйцо", Enum.KeyCode.Space)
 	check("купленное яйцо открыто", data.Hatched == n + 1)
 	buys("ещё три гнезда", win(L.name(Products.passes.Nests)), "Nests", true)
 	check("гнёзд стало шесть", till(function() return State.data.nestSlots == 6 end) and not win(L.name(Products.passes.Nests)))
@@ -1131,7 +1282,12 @@ local function pets()
 	uid = pick(spare)
 	tap("запрячь", win(L.t("equip")), function() return table.find(data.Team, uid) end)
 	sync()
-	tap("лучшие", win(L.t("best_team")), function() return table.find(data.Team, strong) end)
+	-- В упряжке один слабый: «Лучшие» ставят сильного и занимают все места.
+	for id, row in data.Pets do
+		data.Team = if row.s == "frost_jerboa" then { id } else data.Team
+	end
+	sync()
+	tap("лучшие", win(L.t("best_team")), function() return table.find(data.Team, strong) and #data.Team == P.teamSlots(player, data) end)
 	sync()
 	data.Team = { strong }
 	sync()
@@ -1148,8 +1304,16 @@ local function pets()
 	pick(function(_, row) return row.s == "snow_markhor" end)
 	tap("слить: мало одинаковых", win(L.t("fuse_have", 3)), said(L.t("fuse_why")))
 	pick(function(_, row) return row.s == "frost_jerboa" end)
+	local function golden()
+		local n = 0
+		for _, row in data.Pets do
+			n += if row.s == "frost_jerboa" and row.m == PetData.MUTATION_ORDER[2] then 1 else 0
+		end
+		return n
+	end
 	tap("слить четырёх", win(L.t("fuse")), function() return P.petCount(data) == 6 end)
-	hatched("слияние", true)
+	hatched("слияние", Enum.KeyCode.Space)
+	check("из четырёх вышел один нового окраса", golden() == 1, golden())
 	tap("слить всё: нечего", win(L.t("fuse_all")), said(L.t("fuse_why")))
 	for _ = 1, 8 do
 		pet("frost_jerboa")
@@ -1157,6 +1321,7 @@ local function pets()
 	sync()
 	tap("слить всё", win(L.t("fuse_all")), function() return P.petCount(data) == 8 - 2 + 2 end)
 	hatched("слить всё")
+	check("из восьми вышли ещё два нового окраса", golden() == 3, golden())
 	task.wait(1)
 	-- Отпустить: с переспросом, и переспрос относится только к этому зверю.
 	uid = pick(spare)
@@ -1189,7 +1354,7 @@ local function pets()
 	sync()
 	open("nests")
 	press(win(L.t("hatch")))
-	hatched("зверей под завязку", true)
+	hatched("зверей под завязку", Enum.KeyCode.Space)
 	check("зверей столько же, пришло лакомство", P.petCount(data) == cap and have("treat") == 1, P.petCount(data))
 	data.Pets, data.Team = {}, {}
 	table.insert(data.Team, pet("storm_wolf"))
@@ -1220,10 +1385,16 @@ local function workshop()
 	end
 	sync()
 	check("на пределе кнопок покупки нет", not win(L.num(Balance.treadmills[2].cost)) and shows(L.t("max"), "Windows"))
+	data.Boosts = {}
+	local force = { -- на что действует зелье и насколько
+		speed = { function() return P.rate(player, data) end, 2 }, coins = { function() return P.coinMult(player) end, 2 }, luck = { function() return P.luck(player, data) end, 1.5 },
+	}
 	for _, key in { "speed", "coins", "luck" } do
 		give("potion_" .. key, 1)
 		local n = have("potion_" .. key)
+		local was = force[key][1]()
 		tap("выпить зелье " .. key, onCard(L.t("potion_" .. key), L.t("use")), function() return (data.Boosts[key] or 0) > os.time() and have("potion_" .. key) == n - 1 end)
+		check("зелье " .. key .. " действует", force[key][1]() >= was * force[key][2] * 0.99, `{was} -> {force[key][1]()}`)
 	end
 end
 
@@ -1236,7 +1407,7 @@ local function garage()
 	end
 	tap("сани: нет монет", onCard(name("sled_husky")), said(L.t("not_enough")))
 	coins(300)
-	tap("купить сани", onCard(name("sled_husky")), function() return data.Sleds.sled_husky and data.Sled == "sled_husky" end)
+	tap("купить сани", onCard(name("sled_husky")), function() return data.Sleds.sled_husky and data.Sled == "sled_husky" and money() < 300 end)
 	check("купленные сани показаны на доске", till(function() return shows(L.t("sled_new"), "Pops") end))
 	tap("надеть другие сани", till(function() return onCard(name("sled_start"), L.t("wear")) end), function() return data.Sled == "sled_start" end)
 	check("сани далёкого мира: сказано, куда доехать", shows(L.t("garage_zone", L.t("z_pine")), "Windows") and not onCard(name("sled_moss")))
@@ -1290,8 +1461,11 @@ local function trail()
 	local goods = server.require(RS.Shared.Merchant).goods(WS:GetAttribute("Window"))
 	for i, good in goods do
 		local before = money()
+		local id = server.require(RS.Shared.Merchant).offer(good, data.Best)
+		local n = owned(id)
 		tap("купить у торговца " .. good.kind, cell((i - 1) / 5, 32), function() return data.Trade.Sold[i] == 1 and money() < before end)
-		check("сказано, что куплено", till(said("+1 " .. L.item((server.require(RS.Shared.Merchant).offer(good, data.Best))))))
+		check("сказано, что куплено", till(said("+1 " .. L.item(id))))
+		check("торговец отдал " .. id, owned(id) == n + 1, `{n} -> {owned(id)}`)
 		task.wait(0.2)
 	end
 	check("разобранного товара не купить", till(function() return not cell(3 / 5, 32) and shows(L.t("sold_out"), "Windows") end))
@@ -1318,7 +1492,10 @@ local function today()
 	sync()
 	open("quests")
 	for i, q in data.Quests.List do
+		local prize = server.require(RS.Shared.QuestPool).byId[q.id].reward
+		local n = owned(prize.item)
 		tap("забрать за дело " .. q.id, win(L.t("claim")), function() return q.claimed or data.Quests.List[i].claimed end)
+		check("за дело " .. q.id .. " выдано " .. prize.item, owned(prize.item) == n + prize.count, `{n} -> {owned(prize.item)}`)
 		sync()
 	end
 	check("забирать больше нечего", not win(L.t("claim")))
@@ -1334,7 +1511,10 @@ local function today()
 		local function b()
 			return cell((i - 1) % 4 / 4, math.floor((i - 1) / 4) * 228 + 28)
 		end
+		local gift = Balance.gifts[i]
+		local n = owned(gift.kind)
 		tap("посылка " .. i, b(), function() return b() and words(b()) == L.t("claimed") end)
+		check("в посылке " .. i .. " то, что обещано: " .. gift.kind, owned(gift.kind) >= n + (if gift.kind == "coins" then 150 else gift.amount), `{n} -> {owned(gift.kind)}`)
 	end
 	open("daily")
 	local n = have("potion_speed")
@@ -1347,9 +1527,16 @@ end
 ---------------------------------------------------------------------------
 local function settings()
 	open("settings")
-	for _, key in { "music", "sound" } do
+	for key, group in { music = "Music", sound = "Effects" } do
+		local other = if key == "music" then "Effects" else "Music"
+		local function loud(name)
+			return SoundService:FindFirstChild(name).Volume > 0
+		end
+		check(key .. " слышно", loud(group))
 		tap(key .. " выключить", onCard(L.t(key), L.t("on")), function() return data.Settings[key] == true and onCard(L.t(key), L.t("off")) end)
+		check(key .. " молчит, остальное слышно", till(function() return not loud(group) end, 1) and loud(other))
 		tap(key .. " включить", onCard(L.t(key), L.t("off")), function() return data.Settings[key] == false and onCard(L.t(key), L.t("on")) end)
+		check(key .. " снова слышно", till(function() return loud(group) end, 1))
 	end
 	tap("язык", onCard("Language", "English"), said("Русский включится при следующем входе"))
 	check("язык записан", data.Settings.ru == true)
@@ -1396,7 +1583,7 @@ local function driving(name)
 	C.speed = 3 -- выход хранителя каждый раз смотреть незачем, а задача в облаке живёт не дольше пяти минут
 	check(name .. ": сани едут", till(function() return RunView.active and C.sim and C.sim.t > 0.05 and not C.sim.caught end, 6))
 	C.speed = 1
-	C.sim.ghost = 1e9
+	bend(function(s) s.ghost = 1e9 end)
 end
 local function ride(name, b)
 	C.sim = nil
@@ -1406,9 +1593,9 @@ end
 local function go()
 	return find(L.t("go"), C.gui.Camp)
 end
--- Хранитель догоняет. Возвращает кнопку «Вырваться».
+-- Хранитель догоняет. Возвращает кнопку «Вырваться». Короче ста метров сервер заездом не считает.
 local function catch()
-	C.sim.ghost, C.sim.lead = 0, -5
+	bend(function(s) s.ghost, s.lead, s.d = 0, -5, math.max(s.d, 400) end)
 	return till(function() return find(L.t("escape"), C.gui.Over) end, 6)
 end
 local function sheet()
@@ -1427,8 +1614,7 @@ local function jumps(name, act)
 	check(name .. ": прыжок", till(function() return C.sim.air end, 0.5))
 end
 local function mushes(name, act)
-	C.sim.nitro, C.sim.energy = 0, 1
-	task.wait(0.05)
+	bend(function(s) s.nitro, s.energy = 0, 1 end)
 	act()
 	check(name .. ": рывок", till(function() return C.sim.nitro > 0 and C.sim.energy < 0.2 end, 0.5), C.sim.energy)
 end
@@ -1437,6 +1623,7 @@ local function runs()
 		data.Settings[id] = true
 	end
 	data.FreeRevive, data.Speed, data.Runs = -1, 1e6, 3
+	data.Journey = { Step = 1000, Have = 0 } -- награды «Пути каюра» не должны сойти за плату за заезд
 	sync()
 	local from = #asked
 	local b = go()
@@ -1458,6 +1645,12 @@ local function runs()
 	turns("стрелка влево", K.Left, -1)
 	turns("D", K.D, 1)
 	turns("стрелка вправо", K.Right, 1)
+	local stick = { UserInputType = Enum.UserInputType.Gamepad1, KeyCode = K.Thumbstick1, Position = Vector3.new(-0.9, 0, 0) }
+	C.input.InputChanged:Fire(stick, false)
+	check("стик рулит", till(function() return C.sim.vx < -15 end, 1), C.sim.vx)
+	stick.Position = Vector3.new(0.05, 0, 0)
+	C.input.InputChanged:Fire(stick, false)
+	check("стик отпущен, сани выровнялись", till(function() return math.abs(C.sim.vx) < 3 end, 2), C.sim.vx)
 	for name, code in { ["пробел"] = K.Space, W = K.W, ["стрелка вверх"] = K.Up, ["геймпад A"] = K.ButtonA } do
 		jumps(name, function() key(code) end)
 	end
@@ -1466,7 +1659,7 @@ local function runs()
 		mushes(name, function() key(code) end)
 	end
 	mushes("кнопка рывка", function() press(find(L.t("mush"), C.gui.Ride)) end)
-	C.sim.nitro, C.sim.energy = 0, 0.1
+	bend(function(s) s.nitro, s.energy = 0, 0.1 end)
 	press(find(L.t("mush"), C.gui.Ride))
 	check("рывок без сил не начинается", C.sim.nitro == 0)
 	-- Игрок печатает в чате: буквы не рулят и не прыгают.
@@ -1516,9 +1709,13 @@ local function runs()
 			break
 		end
 	end
-	C.sim.d, C.sim.lost = wild.d + 30, wild.zone
+	bend(function(s) s.d, s.lost = wild.d + 30, wild.zone end)
+	data.Best = 0
+	local purse = money()
 	buys("отказ платить", catch(), "Revive", false)
 	check("заезд закончен, итог на экране", till(function() return not RunView.active and find(L.t("again"), C.gui.Over) end, 4))
+	check("рекорд записан", data.Best > wild.d - 1, data.Best)
+	check("за заезд заплачено", money() >= purse + Balance.distanceCoins(data.Best), money() - purse)
 	n = P.petCount(data)
 	local lasso = find(L.t("lasso"), C.gui.Over)
 	buys("лассо, отказ", lasso, "Lasso", false)
@@ -1527,7 +1724,7 @@ local function runs()
 	check("после отказа лассо можно купить снова", lasso)
 	if lasso then
 		buys("лассо", lasso, "Lasso", true)
-		hatched("зверь на лассо", true)
+		hatched("зверь на лассо", Enum.KeyCode.Space)
 		check("зверь вернулся", P.petCount(data) == n + 1)
 		check("купленное лассо убрано с итога", not find(L.t("lasso"), C.gui.Over))
 	end
@@ -1594,6 +1791,17 @@ local function shop()
 	local function pets2()
 		return P.petCount(data)
 	end
+	-- Что меняет пропуск: было -> должно стать.
+	local power = {
+		SpeedX2 = { function() return P.rate(player, data) end, function(n) return n * 2 end }, CoinsX2 = { function() return P.coinMult(player) end, function(n) return n * 2 end },
+		Vip = { function() return P.rate(player, data) end, function(n) return n * 1.2 end }, PackLeader = { function() return P.teamSlots(player, data) end, function(n) return n + 2 end },
+		Magnet = { function() return P.runStats(player, data).magnet end, function(n) return n + 14 end }, Lucky = { function() return P.luck(player, data) end, function(n) return n + 0.4 end },
+	}
+	local least = { TrainHour = function() return P.rate(player, data) * 3500 end } -- сама скорость тоже растёт, поэтому мало увидеть «больше»
+	for _, key in { "CoinsS", "CoinsM", "CoinsL" } do
+		least[key] = function() return math.max(400, Balance.distanceCoins(data.Best)) * Products.products[key].mult end
+	end
+	local inside2 = { StarterPack = { potion_speed = 3, potion_coins = 3 }, PhoenixPack = { treat = 20, potion_luck = 3 }, Potions = { potion_speed = 3, potion_coins = 3 } }
 	local gain = {
 		StarterPack = pets2, PhoenixPack = pets2, TrainHour = function() return data.Speed end, CoinsS = money, CoinsM = money, CoinsL = money,
 		Potions = function() return have("potion_speed") end, YetiEvent = function() return WS:GetAttribute("YetiEvent") end, TrackReroll = function() return WS:GetAttribute("Window") end,
@@ -1612,7 +1820,15 @@ local function shop()
 			if not pass and not check(name .. ": проверка знает, что товар выдаёт", gain[key]) then
 				continue -- новый товар: дописать его в gain
 			end
-			local before = not pass and gain[key]()
+			if pass and not check(name .. ": проверка знает, что пропуск меняет", power[key]) then
+				continue
+			end
+			local before = if pass then power[key][1]() else gain[key]()
+			local want = if pass then power[key][2](before) * 0.999 else before + (if least[key] then least[key]() else 1e-6)
+			local items = {}
+			for id in inside2[key] or {} do
+				items[id] = have(id)
+			end
 			local function b()
 				return onCard(name, utf8.char(0xE002) .. lookUp(def.id, if pass then Enum.InfoType.GamePass else Enum.InfoType.Product).PriceInRobux)
 			end
@@ -1620,8 +1836,12 @@ local function shop()
 			buys(name, b, key, true)
 			if pass then
 				check(name .. ": теперь твоё", till(function() return player:GetAttribute("Pass_" .. key) and onCard(name, L.t("owned")) end))
+				check(name .. ": действует", till(function() return power[key][1]() >= want end, 1), `{before} -> {power[key][1]()}, ждали {want}`)
 			else
-				check(name .. ": выдано", till(function() return gain[key]() > before end))
+				check(name .. ": выдано", till(function() return gain[key]() >= want end), `{before} -> {gain[key]()}, ждали {want}`)
+				for id, n in items do
+					check(name .. ": внутри " .. id, have(id) == n + inside2[key][id], `{n} -> {have(id)}`)
+				end
 			end
 			if key == "Potions" then
 				tap("выпить купленное", onCard(L.t("potion_speed"), L.t("use")), function() return gain.Potions() == before + 2 end)
@@ -1751,7 +1971,7 @@ local function slow()
 	open("pets")
 	pick(spare)
 	twice("слияние", win(L.t("fuse")), "Pets.Fuse")
-	hatched("слияние на медленной сети", true)
+	hatched("слияние на медленной сети", Enum.KeyCode.Space)
 	open("settings")
 	C.gui.Windows:FindFirstChildWhichIsA("TextBox", true).Text = "run"
 	twice("код", win(L.t("redeem")), "Codes.Redeem")
@@ -1771,7 +1991,7 @@ local function slow()
 	open("nests")
 	press(win(L.t("hatch")))
 	press(cross())
-	hatched("окно закрыли раньше ответа", true)
+	hatched("окно закрыли раньше ответа", Enum.KeyCode.Space)
 	check("после сцены лагерь целый", not title() and go())
 	-- Открыл яйцо и сразу «В путь»: сцена не пропадает, заезд начинается после неё.
 	C.sim = nil
@@ -1779,7 +1999,7 @@ local function slow()
 	press(win(L.t("hatch")))
 	press(cross())
 	press(go())
-	hatched("яйцо перед самым стартом", true)
+	hatched("яйцо перед самым стартом", Enum.KeyCode.Space)
 	driving("после яйца")
 	-- «Вырваться» дважды: одно спасение.
 	data.FreeRevive = -1

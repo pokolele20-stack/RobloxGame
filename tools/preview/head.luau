@@ -59,6 +59,8 @@ end
 local function dumpParts(rootInst, list, center)
 	for _, p in rootInst:GetDescendants() do
 		if p:IsA("Model") and p:GetAttribute("Skin") then
+			local body = p:FindFirstChildWhichIsA("MeshPart", true)
+			if body and body.LocalTransparencyModifier >= 1 then continue end -- погас: закрывал собой камеру
 			local bones, glow, back = {}, {}, rest(p)
 			for _, b in p:GetDescendants() do
 				if b:IsA("Bone") then

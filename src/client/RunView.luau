@@ -31,7 +31,7 @@ local Make = require(script.Parent.Make)
 
 local RunView = { active = false }
 
-type Phase = "off" | "start" | "ride" | "caught" | "waiting"
+type Phase = "off" | "start" | "ride" | "caught" | "waiting" | "won"
 local phase: Phase = "off"
 local clock = 0
 local sim: Sim.State? = nil
@@ -223,7 +223,9 @@ end
 -- Заезд окончен: сервер считает итог по ленте. Возвращает в лагерь.
 local function finish()
 	local s = sim :: Sim.State
-	phase = "waiting"
+	if phase ~= "won" then
+		phase = "waiting"
+	end
 	local result = Net.Request("Run.Finish", Tape.cut(tape, s))
 	Hud.fade(function()
 		stop()
@@ -242,6 +244,8 @@ function RunView.revive()
 	end
 	saved = true
 	phase = "ride"
+	Controls.read() -- нажатое, пока хранитель держал сани, не должно сработать теперь
+	flight = false
 	held, enterAt = 0, -1
 	party.pitch, party.cower = 0, 0
 	camPos, camLook = nil, nil
@@ -389,8 +393,17 @@ local function react(s: Sim.State, events: { Sim.Event })
 		elseif e.kind == "caught" then
 			caught()
 		elseif e.kind == "finish" then
+			-- Ушёл от йети: упряжка докатывается, он отстаёт. Лист итога приходит, когда это уже видно.
+			phase = "won"
+			flight, s.nitro, s.boost = false, 0, 0
+			Lessons.reset()
+			TrackView.open(s.d, s.d + 220)
 			Sound.play("win")
-			task.spawn(finish)
+			Hud.pop(L.t("saved"))
+			for side = -1, 1, 2 do
+				Fx.burst(Path.frame(s.d + 45, side * 20, 8), 40, { color = Color3.fromHex("FFE04A"), color2 = Color3.fromHex("FF6BF2"), size = 2.6, life = 1.2, speed = 60, gravity = 40 })
+			end
+			task.delay(1.1, finish)
 		end
 	end
 end
@@ -478,6 +491,7 @@ function RunView.update(dt: number)
 		mood = if clock < 0.9 and not s.intro then "idle" else "panic"
 		if clock > TURN + BACK then
 			phase = "ride"
+			Controls.read() -- и нажатое до старта тоже
 			Hud.pop(L.t("run"))
 			Fx.shake(1.5)
 		end
@@ -496,6 +510,12 @@ function RunView.update(dt: number)
 		elseif s.lead < 42 then
 			mood = "panic"
 		end
+	elseif phase == "won" then
+		-- Эту погоню сервер не проигрывает, поэтому сани можно докатить здесь.
+		s.d += s.v * dt
+		s.v *= math.exp(-dt * 0.7)
+		s.vx, s.y = s.vx * math.exp(-dt * 6), s.y * math.exp(-dt * 7)
+		s.lead += 45 * dt
 	else
 		mood = "idle"
 	end
@@ -529,10 +549,10 @@ function RunView.update(dt: number)
 	if humanoid ~= rider then
 		seat(true)
 	end
-	hold(party:seatFrame() * CFrame.new(0, 1.6, 0), if phase == "ride" then party.frame.LookVector * s.v else Vector3.zero)
+	hold(party:seatFrame() * CFrame.new(0, 1.6, 0), if phase == "ride" or phase == "won" then party.frame.LookVector * s.v else Vector3.zero)
 
-	if phase == "start" or phase == "ride" then
-		Guard.calm = Lessons.busy()
+	if phase == "start" or phase == "ride" or phase == "won" then
+		Guard.calm = Lessons.busy() or phase == "won"
 		-- Выход хранителя идёт с обычной скоростью, даже когда сани замедлены.
 		Guard.chase(if enterAt >= 0 and clock - enterAt < TURN then real else dt, s, phase == "start")
 	end
