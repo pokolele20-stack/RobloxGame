@@ -94,8 +94,8 @@ function Guard.clear()
 	end
 end
 
--- Новый хранитель начинает выход. big: рост во время события йети.
-function Guard.spawn(index: number, big: number, lead: number?)
+-- Новый хранитель начинает выход. big: рост во время события йети. open: ворот на дороге нет (гонка вдвоём).
+function Guard.spawn(index: number, big: number, lead: number?, open: boolean?)
 	Guard.clear()
 	local z = Zones.list[index]
 	local rig = Rig.new(z.guard, Rig.heightFor(z.guard, z.guardSize * big), nil, if big > 1 then "gold" else "normal", z.guard)
@@ -119,7 +119,7 @@ function Guard.spawn(index: number, big: number, lead: number?)
 	vx, sway, swayV, wish = 0, 0, 0, 0
 	fix = Vector3.zero
 	hop = Leap.new()
-	gate = if index == 1 then START else { d = z.start, top = GATE.top, half = GATE.half }
+	gate = if open then { d = math.huge, top = 0, half = 0 } elseif index == 1 then START else { d = z.start, top = GATE.top, half = GATE.half }
 	lastD, pace = nil, 0
 	if lead then
 		Guard.lead = math.clamp(lead, 10, (ENTER[z.guard] or ENTER.storm_wolf).lead or LEAD)

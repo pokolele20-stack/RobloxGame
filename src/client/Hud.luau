@@ -717,7 +717,9 @@ local glow = 0 -- сила красных краёв сейчас
 local steady = false -- камера встала за санями
 local hushed = false -- камера ещё на Бо: тропы погони пока нет
 local skipLine: TextLabel? = nil
-function Hud.runStart(s: any, intro: boolean)
+local dueling = false -- гонка вдвоём: сверху её полоса с двумя лицами (DuelHud), от приборов заезда только кнопки и красные края
+function Hud.runStart(s: any, intro: boolean, duel: boolean?)
+	dueling = duel == true
 	hushed = false
 	camp.Visible = false
 	ride.Visible = true
@@ -781,7 +783,7 @@ end
 
 -- start: йети только выпрыгивает, камера ещё не за санями. Приборы и кнопки выезжают после, при поимке пропадают: остаются хранитель и метры.
 function Hud.run(s: any, dt: number, start: boolean)
-	refs.rideSafe.Visible = not start and not s.caught
+	refs.rideSafe.Visible = not start and not s.caught and not dueling
 	if not start and not steady then
 		steady = true
 		for button, x in { [refs.nitro.frame] = -26, [refs.jump.frame] = -200 } do

@@ -402,7 +402,13 @@ local function remove(chunk: Chunk)
 		views[view.item.id] = nil
 	end
 	chunk.folder:Destroy()
-	for _, lent in chunk.lent do
+	TV.give(chunk.lent)
+	chunks[chunk.index] = nil
+end
+
+-- Одолженное ждёт следующего куска.
+function TV.give(lent: { Lent })
+	for _, lent in lent do
 		if not lent.model or lent.model.Parent == ground then -- сломанное хранителем рассыпалось, его уже нет
 			local list = spare[lent.key]
 			if not list then
@@ -412,8 +418,8 @@ local function remove(chunk: Chunk)
 			table.insert(list, lent)
 		end
 	end
-	chunks[chunk.index] = nil
 end
+TV.slab, TV.decor, TV.tint = slab, decor, tint -- теми же деталями строится гонка вдвоём (DuelTrack)
 
 function TV.clear()
 	for _, chunk in table.clone(chunks) do

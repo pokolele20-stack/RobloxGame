@@ -16,8 +16,9 @@ local function ease(u: number): number
 	return u * u * (3 - 2 * u)
 end
 
-function Double.cast(): Double?
-	local char = Env.player.Character
+-- who: чужой персонаж, без него свой.
+function Double.cast(who: Model?): Double?
+	local char = who or Env.player.Character
 	if not char or not char:FindFirstChild("HumanoidRootPart") then
 		return nil
 	end
