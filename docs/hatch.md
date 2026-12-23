@@ -150,6 +150,7 @@ end }
 bash tools/preview/shoot.sh hatch:strip_<зверь>          # от последнего удара до имени, 6 кадров в секунду
 bash tools/preview/shoot.sh hatch:strip_egg_<зверь>      # все удары и раскрытие
 bash tools/preview/shoot.sh hatch:strip_<зверь>,wild     # без яйца
+bash tools/preview/shoot.sh hatch:strip_<зверь>,egg_space  # из другого яйца, а не из первого по списку
 bash tools/preview/shoot.sh hatch:strip_<зверь>,skip     # нажали «Пропустить»
 DRAW=1 WIDE=960 FROM=60 TO=90 STEP=2 COLS=4 bash tools/preview/strip.sh strip_<зверь>  # крупно, без облака
 bash tools/preview/shoot.sh hatch:<зверь>,phone          # телефон 844×390 с подписью

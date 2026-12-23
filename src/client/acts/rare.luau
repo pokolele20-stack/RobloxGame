@@ -320,7 +320,7 @@ E.yeti_king = { time = 5, hero = { turn = 0.4, high = 0.18, look = 0.355, see = 
 		e:cue(at, function()
 			e:slam(spot, power, "crash")
 			e:boom(1.2 * power, "step", 0.45)
-			for i = 1, math.ceil(5 * power) do
+			for i = 1, math.ceil(4 * power) do
 				local a = i * 2.1 + at
 				e:toss(e:shard(V3(1.6, 2.6, 1.3) * (0.6 + rnd() * 0.7), CF(spot + polar(a, 2.5, 0.5)) * A(a, a, 0), ice:Lerp(WHITE, rnd() * 0.7)), polar(a, 14 + rnd() * 12, 24 + rnd() * 18))
 			end
@@ -333,9 +333,9 @@ E.yeti_king = { time = 5, hero = { turn = 0.4, high = 0.18, look = 0.355, see = 
 	-- Ступни не звучат сами: на каждый удар есть своё.
 	e.body.onFoot = nil
 	-- С неба осыпается снег, который он стряхнул: белые комья валятся вокруг и на спину.
-	for i = 1, 16 do
-		e:cue(0.66 + i * 0.045, function()
-			local a, d = i * 2.4, h * (0.18 + 0.34 * math.sqrt(i / 16))
+	for i = 1, 12 do
+		e:cue(0.66 + i * 0.06, function()
+			local a, d = i * 2.4, h * (0.18 + 0.34 * math.sqrt(i / 12))
 			local k = h * (0.03 + 0.035 * rnd())
 			e:toss(e:shard(V3(k, k * 0.8, k), CF(polar(a, d, h * 1.05)) * A(a, a, 0), WHITE:Lerp(ice, rnd() * 0.5)), V3(0, -14, 0))
 		end)
@@ -363,7 +363,7 @@ E.yeti_king = { time = 5, hero = { turn = 0.4, high = 0.18, look = 0.355, see = 
 		eyes.Parent.CFrame = e.rig:node("Head")
 		eyes.Brightness = 1.8 * hump(t, 1.86, 1.98, 2.6, 3.2)
 		breath.CFrame = e.rig:node("Jaw") * CF(0, -h * 0.05, -h * 0.24)
-		puff.Enabled = (t > 1.95 and t < 2.3) or (t > 4.95 and t < 5.25)
+		puff.Enabled = (t > 1.95 and t < 2.3) or (t > 4.66 and t < 4.9)
 		-- Рука над головой. Beast сам гасит её к нулю, поэтому на каждом кадре она ставится с поправкой.
 		local hold = math.exp(dt * 20)
 		local left, right = hump(t, one - 0.46, one - 0.16, one - 0.12, one), hump(t, two - 0.36, two - 0.13, two - 0.1, two)
@@ -484,7 +484,7 @@ E.celestial_qilin = { time = 4.95, hero = { turn = 0.44, high = 0.14, look = 0.3
 			e:put(f[1], if up <= 0 then HIDE else CF(f[2] - V3(0, h * 0.11 * (1 - up), 0)) * A(0.12 * sin(t * 2 + f[4]), f[4], 0))
 		end
 		light.Parent.CFrame = e.rig:node("Chest")
-		dust.Enabled = t > 2.5 and t < 5.4
+		dust.Enabled = t > 2.5 and t < 4.8
 		return at, mood, speed
 	end
 end }
