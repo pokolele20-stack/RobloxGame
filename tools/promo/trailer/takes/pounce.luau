@@ -2,7 +2,7 @@
 setup(HERO, "sled_husky")
 RunView.begin(false, 1, State.data.stats)
 roll(2.6)
-hold.lead, hold.v = 30, 120
+hold.lead, hold.v = 30, 70
 GuardT.ASIDE = 6
 place(1, 1250)
 wipe(1100, 1900)

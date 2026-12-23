@@ -46,7 +46,7 @@ def picture():
             if a <= n < z: u, o = min(1, (n - a + 1) / 8), max(0, (n - z + 5) / 5); paste(im, g, W * .5, H * (.855 + .3 * o * o), max(.05, back(u)), 2.5 * (1 if a % 2 else -1), min(1, (n - a + 1) / 2))
         for k, (g, x, y) in enumerate(title):
             q = (n - hang - k * .8) / 9
-            if q > 0: u = min(1, q); paste(im, g, W * .5 + x, H * .27 + y, max(.05, 1.9 - .9 * back(u)), 0, min(1, q * 4))
+            if q > 0: u = min(1, q); paste(im, g, W * .5 + x, H * .84 + y, max(.05, 1.9 - .9 * back(u)), 0, min(1, q * 4))
         ff.stdin.write(im.tobytes())
     ff.stdin.close(); assert ff.wait() == 0
 

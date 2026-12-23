@@ -9,7 +9,7 @@ while not item do
 end
 RunView.begin(false, seed, State.data.stats)
 roll(2.6)
-hold.lead, hold.v = 34, 118
+hold.lead, hold.v = 34, 78
 hold.x = item.x
 GuardT.ASIDE = 10
 place(1, item.d - 420)
