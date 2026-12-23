@@ -173,9 +173,24 @@ function B.runStats(speed: number, up: { [string]: number }, ride: Sled): RunSta
 	}
 end
 
--- Наибольшее честное расстояние за t секунд (для проверки на сервере).
-function B.maxDistance(stats: RunStats, t: number): number
-	return stats.cruise * 1.6 * t + 160
+-- Наибольшее честное расстояние за t секунд (для проверки на сервере): сани всё время на рывке,
+-- хранитель догоняет их по тем же правилам, что в Sim. Второе число: на какой секунде он их поймает.
+function B.maxDistance(stats: RunStats, t: number, revives: number): (number, number)
+	local step, v = 0.1, stats.cruise * 1.5
+	local d, lead, ghost, left = 0, B.LEAD_START, 0, revives
+	for now = step, t, step do
+		d += v * step
+		ghost -= step
+		lead = math.min(B.LEAD_MAX, lead + (v - B.yetiPace(d)) * step)
+		if lead <= 0 and ghost <= 0 then
+			if left == 0 then
+				return d + 60, now
+			end
+			left -= 1
+			lead, ghost = B.LEAD_MAX, 3
+		end
+	end
+	return d + 60, t
 end
 
 -- Подарки за время в игре: секунды с начала сессии.

@@ -112,11 +112,19 @@ r = call("Drill.Start", pup) check("зверь устал до новой тра
 cub.t = nil cub.x = 18000
 r = call("Drill.Start", pup) check("взрослого не тренируют", r.code == "Max", r.code)
 data.Pets[pup] = nil
+-- подделка: простоял 15 минут в лагере и прислал дальний итог
+do
+	local newbie = Balance.runStats(0, {}, Balance.sleds.sled_start)
+	local far, last = Balance.maxDistance(newbie, 900, 0)
+	check("стоя в лагере, далеко не уехать", far < 4000 and last < 120, far)
+	call("Run.Start")
+	r = call("Run.Finish", 200000, 1e15, {}, 0, 0, 0, {}, 0, 0) check("дальний итог сразу после старта срезан", r.ok and r.data.distance < 400, r.ok and r.data.distance or r.code)
+end
 -- дикий зверь: честный результат возможен только со временем, поэтому берём очень быстрые сани
 local wild = Track.wild(workspace:GetAttribute("TrackSeed"))
 call("Run.Start")
 local real = Balance.maxDistance
-Balance.maxDistance = function() return 3000 end
+Balance.maxDistance = function() return 3000, 900 end
 r = call("Run.Finish", 3000, 0, {}, 0, 0, 0, { 1, 1 }, 0, 0)
 check("дикий зверь пойман один раз", r.ok and #r.data.wild == 1 and r.data.wild[1].s == wild[1].pet, r.code or #r.data.wild)
 call("Run.Start")

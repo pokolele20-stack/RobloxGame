@@ -77,6 +77,7 @@ function S.revive(s: State)
 	s.revives += 1
 	s.slow = 0
 	s.boost = 1.5
+	s.y, s.vy, s.air = 0, 0, false -- поймать могли в прыжке, а сцена поимки ставит сани на дорогу
 end
 
 function S.step(s: State, dt: number, input: Input): { Event }

@@ -34,8 +34,15 @@ local random = Random.new()
 local escaped: { [Player]: string } = {}
 local shift = 0
 
+-- Заезд, который хранитель давно бы закончил, тренировку в четыре раза быстрее уже не даёт.
+-- 20 секунд запаса: выход хранителя, поимка и окно спасения.
 function Runs.isRunning(player: Player): boolean
-	return active[player] ~= nil
+	local run = active[player]
+	if not run then
+		return false
+	end
+	local _, last = Balance.maxDistance(run.stats, MAX_RUN, run.revives)
+	return os.clock() - run.started < last + 20
 end
 
 local function allowRevive(player: Player): boolean
@@ -125,7 +132,7 @@ local function finish(player: Player, distance: number, coins: number, eggs: { n
 		return Net.ok({ intro = true, coins = 100, eggs = { "egg_snow" }, distance = 0, best = false })
 	end
 
-	distance = math.floor(math.min(distance, Balance.maxDistance(run.stats, elapsed)))
+	distance = math.floor(math.min(distance, (Balance.maxDistance(run.stats, elapsed, run.revives))))
 	local pickup = math.min(coins, Track.coinValueUpTo(run.seed, distance + 40) * Balance.COMBO_MAX) * (1 + run.stats.coins)
 
 	-- Яйца: только те, что есть на этой трассе до пройденного расстояния, по одному разу.
