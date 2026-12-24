@@ -170,7 +170,7 @@ for k = 1, 60 * 14 do
 	local g = s.giant
 	local steer, jump = 0, false
 	if g and MODE == "dodge" then
-		local to = Strike.free(g, s.x, 2)
+		local to = Strike.free(g, s.x, 2) or Strike.free(g, s.x, 0.6) -- у змейки проезд уже
 		steer = if to and g.t > 0.4 then math.clamp((to - s.x) / 4, -1, 1) else 0
 		jump = g.shape == "wave" and (Strike.span(g.blows[1], g.t) - s.d) / (s.v + g.blows[1].run) < 0.3
 	end
@@ -178,7 +178,7 @@ for k = 1, 60 * 14 do
 	for _, e in events do if Giants.event(e) then table.insert(NEWS, e.kind .. (if e.value then ":" .. e.value else "")) end end
 	Giants.update(1 / 60, s)
 	G = Giants.now()
-	if not G or (G.track ~= "main" and G.since > 4.6) then if G then break end continue end
+	if not G or (G.track ~= "main" and G.since > (if G.look.gone then 3.2 else 4.6)) then if G then break end continue end
 	if G.t < -5 then continue end
 	local rows = {}
 	for i, n in G.rig.nodes do rows[i] = out(row(n.world)) end

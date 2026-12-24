@@ -3,6 +3,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Strike = require(Shared:WaitForChild("Strike"))
 local Track = require(Shared:WaitForChild("Track"))
 local Zones = require(Shared:WaitForChild("Zones"))
 local Balance = require(Shared:WaitForChild("Balance"))
@@ -160,7 +161,8 @@ local function build(index: number, chunk: Chunk)
 	local giants = if introNow then {} else Track.giantsOf(seedNow)
 	local function room(d: number, x: number): boolean
 		for _, spot in giants do
-			if math.abs(spot.d + 17 - d) < 62 and x > HALF - 1 and x < HALF + 135 then
+			local far = if Strike.SHAPE[spot.zone] == "wave" then 150 else 0 -- краб стоит там, откуда бежит волна
+			if d > spot.d - 45 and d < spot.d + 79 + far and x > HALF - 1 and x < HALF + 135 then
 				return false
 			end
 		end
