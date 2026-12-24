@@ -390,7 +390,6 @@ function Scene.begin(info: Info): any
 		local row = (i - 1) // 2
 		table.insert(e.pets, { rig = rig, x = side * (HALF + 3.6 + rig.size.X / 2 + row * 0.6), z = -5.5 - row * 13 - rig.size.Z * 0.1, hopAt = -9, power = 0, wait = 0, mood = "run", moodTo = 0 })
 	end
-	Sound.music("run")
 	return e
 end
 
@@ -837,7 +836,6 @@ function Scene.destroy(e: any)
 	World.indoors = kept.indoors
 	local cam = Env.camera()
 	cam.CameraType, cam.FieldOfView, cam.CFrame = kept.kind, kept.fov, kept.at
-	Sound.music("camp")
 end
 
 return Scene
