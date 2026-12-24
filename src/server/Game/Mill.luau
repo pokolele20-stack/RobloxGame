@@ -67,6 +67,11 @@ function Mill.Init()
 			if not P.get(player) then
 				return Net.fail("NotReady")
 			end
+			-- Игра начинается сама, едва игрок встал: место персонажа доходит сюда чуть позже запроса.
+			local till = os.clock() + 1.5
+			while not Progress.onMill(player) and os.clock() < till do
+				task.wait(0.05)
+			end
 			if not free(player) then
 				return Net.fail("Busy")
 			end

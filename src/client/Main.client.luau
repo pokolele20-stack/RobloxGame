@@ -140,11 +140,11 @@ Hud.train_ = function(uid: string)
 	Camp.leave()
 	Drill.start(uid)
 end
-Hud.mill_ = function()
+Hud.mill_ = function(lesson: boolean?)
 	if starting or Hud.training or RunView.active or Film.active or World.indoors then
 		return
 	end
-	Mill.start()
+	Mill.start(lesson)
 end
 
 -- Новости не ложатся поверх фильма, тренировки, приборов заезда и доски урока.

@@ -86,6 +86,8 @@ function Sound.ride(speed: number?, air: boolean?)
 	s.PlaybackSpeed = math.clamp(0.7 + speed / 320, 0.7, 1.7)
 end
 
+-- Живые записи оркестра: громкость, с какой секунды играть и где круг замыкается (в файле дальше тишина). Заезд начинается с нарастания меди перед ударными.
+local SONG: { [string]: { number } } = { camp = { 0.48, 0, 150.3 }, run = { 1, 6.957, 128.67 } }
 local tracks: { [string]: Sound } = {}
 local playing = ""
 local function fade(s: Sound, volume: number, time: number)
@@ -111,18 +113,21 @@ function Sound.music(name: string)
 		s = Instance.new("Sound")
 		s.SoundId = Assets["music_" .. name] or ""
 		s.Looped = true
+		s.PlaybackRegionsEnabled = true
+		s.PlaybackRegion = NumberRange.new(SONG[name][2], SONG[name][3])
+		s.LoopRegion = s.PlaybackRegion
 		s.SoundGroup = musicGroup
 		s.Parent = SoundService
 		tracks[name] = s
 	end
-	s.Volume = if name == "run" then 1 else 0
+	s.Volume = if name == "run" then SONG.run[1] else 0
 	s.PlaybackSpeed = 1
 	s:Play()
-	fade(s, 1, 1)
+	fade(s, SONG[name][1], 1)
 end
 
 -- Сцена спасения: своя музыка на 6,6 с. Её последняя доля это толчок, с него же вступает мелодия заезда, сразу с громкой части.
-local HOT = 25.263 -- такт 16 из 32 при 152 ударах в минуту
+local HOT = 30.957 -- вторая громкая часть, первая доля
 local rescue: Sound? = nil
 function Sound.rescue(on: boolean)
 	local s, run = rescue, tracks.run
@@ -141,7 +146,7 @@ function Sound.rescue(on: boolean)
 		fade(s, 0, 0.5)
 		if run and playing == "run" then
 			run.TimePosition, run.PlaybackSpeed = HOT, 1
-			fade(run, 1, 0.05)
+			fade(run, SONG.run[1], 0.05)
 		end
 	end
 end

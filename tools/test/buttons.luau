@@ -1341,18 +1341,23 @@ local function camp()
 	local playing = Mill.playing
 	local function on() return Plots.onMill(slot, root.Position) end
 	local function belt(text) return find(L.t(text), C.gui.Camp) end
-	check("дорожка: предложена игра и сказано, как ею управлять", till(function() return belt("play") and shows(L.t("mill_keys"), "Camp") and shows(L.t("hint_mill"), "Camp") end, 1), screenNow())
+	check("дорожка: игра началась сама", till(function() return playing() and Server.busy(player) end, 4), screenNow())
+	press(find(L.t("stop"), C.gui.Mill))
+	check("дорожка: после игры предложена ещё одна и сказано, как ею управлять", till(function() return belt("play") and shows(L.t("mill_keys"), "Camp") and shows(L.t("hint_mill"), "Camp") end, 4), screenNow())
 	check("дорожка: заезд там же", belt("go"))
 	task.wait(0.7)
 	C.input.JumpRequest:Fire()
 	task.wait(0.2)
 	check("прыжок с дорожки не сбивает", on())
 	tap("дорожка: сойти кнопкой", belt("stop"), function() return not on() and not belt("play") and belt("go") end)
+	-- how: чем начать ещё одну. Без него игрок только что встал, и игра начинается сама.
 	local function begin(name, how)
 		root.CFrame = spot
-		till(function() return belt("play") and player:GetAttribute("Training") end, 3)
-		task.wait(0.7)
-		how()
+		if how then
+			till(function() return belt("play") and player:GetAttribute("Training") end, 3)
+			task.wait(0.7)
+			how()
+		end
 		return check(name, till(function() return playing() and Server.busy(player) end, 4), screenNow())
 	end
 	-- После игры он снова бежит на дорожке с теми же кнопками.
@@ -1383,7 +1388,7 @@ local function camp()
 	-- Клавиши, подсказки, счёт сервера.
 	data.Settings.l_mill = nil
 	sync()
-	begin("игра на дорожке: клавиша E", function() key(Enum.KeyCode.E) end)
+	begin("игра на дорожке: сошёл, встал снова")
 	local d = playing()
 	if d then
 		check("игра: лишнего на экране нет", not C.gui.Camp.Enabled and C.gui:FindFirstChild("Mill"))
@@ -1441,11 +1446,23 @@ local function camp()
 	end
 	begin("игра на дорожке: кнопка", function() press(belt("play")) end)
 	over("игра: клавиша назад", function() key(Enum.KeyCode.Backspace) end)
-	begin("игра на дорожке: ещё раз", function() press(belt("play")) end)
+	begin("игра на дорожке: клавиша E", function() key(Enum.KeyCode.E) end)
 	over("игра: уйти назад", function() key(Enum.KeyCode.S, 0.6) end)
 	begin("игра на дорожке: перед обрывом", function() press(belt("play")) end)
 	over("игра: сервер забыл игру, игрок в лагере", function() C.require(RS.LihFolk.Net).Request("Mill.Stop", playing().id) end)
 	tap("дорожка: второй «Стоп» сводит", belt("stop"), function() return not on() and belt("go") and not belt("play") end)
+	-- По шагу обучения игра учит и кончается сама: дальше следующий шаг.
+	data.Settings.l_mill = true
+	sync()
+	root.CFrame = spot
+	till(playing, 4)
+	local own = playing()
+	check("игра: без обучения сама не кончается", own and own.lesson == nil)
+	press(find(L.t("stop"), C.gui.Mill))
+	till(function() return belt("play") end, 5)
+	task.spawn(Hud.mill_, true)
+	check("игра: по шагу обучения кончается сама", till(playing, 4) and till(function() return not playing() and belt("play") end, 16), screenNow())
+	press(belt("stop"))
 	root.CFrame = home
 end
 
@@ -2258,6 +2275,8 @@ local function runs()
 	tap("итог: в лагерь", find(L.t("camp"), C.gui.Over), function() return not sheet() and go() end)
 	-- Окно покупки не открылось (у Roblox уже висело другое): из сцены поимки есть выход. Заезд начат прямо с дорожки.
 	Hud.goMill()
+	till(C.mod("Mill").playing, 4)
+	press(find(L.t("stop"), C.gui.Mill))
 	till(function() return find(L.t("play"), C.gui.Camp) end)
 	task.wait(0.5)
 	ride("заезд с дорожки", go())
@@ -2284,6 +2303,8 @@ local function runs()
 	sync()
 	check("без нажатий заезд кончается сам", till(function() return not RunView.active and find(L.t("again"), C.gui.Over) end, 9))
 	tap("итог: покупать нечего, кнопка ставит на дорожку", cure(), function() return not sheet() and server.require(RS.Shared.Plots).onMill(player:GetAttribute("Plot"), player.Character.HumanoidRootPart.Position) end)
+	check("итог: игра на дорожке началась", till(C.mod("Mill").playing, 4))
+	press(find(L.t("stop"), C.gui.Mill))
 	tap("с дорожки в лагерь", till(function() return find(L.t("stop"), C.gui.Camp) end), function() return not find(L.t("stop"), C.gui.Camp) and find(L.t("go"), C.gui.Camp) end)
 	data.Tread, data.Up, data.Sleds = tread, up, spare
 	sync()
@@ -2641,6 +2662,8 @@ local function slow()
 		player.Character.HumanoidRootPart.CFrame = server.require(RS.Shared.Plots).mill(slot) + Vector3.new(0, 4, 0)
 		data.Settings.l_mill = true
 		sync()
+		till(Mill.playing, 6)
+		press(find(L.t("stop"), C.gui.Mill))
 		for _, lag in { 0.35, 0.8 } do
 			LAG = lag
 			local level = Watch.level(player)

@@ -1,8 +1,8 @@
 --!strict
--- Картинки и звуки, загруженные в Roblox. Звуки делает tools/sound/make.py, места эффектов в общем файле лежат в SoundMap.
+-- Картинки и звуки, загруженные в Roblox. Эффекты делает tools/sound/make.py, места в общем файле лежат в SoundMap. Музыка из каталога Roblox: Cinematic Balkan Feelings в лагере, Slav Wedding в заезде.
 return {
 	studs = "rbxassetid://96291571247169",
 	effects = "rbxassetid://139223921798885",
-	music_camp = "rbxassetid://103149975777055",
-	music_run = "rbxassetid://127417647870083",
+	music_camp = "rbxassetid://1836172780",
+	music_run = "rbxassetid://1836172877",
 } :: { [string]: string }

@@ -45,7 +45,7 @@ export RBX_KEY_FILE=<файл с ключом вне репозитория> WEB
 
 ## Звук
 
-`tools/sound/make.py` синтезирует все звуки и музыку на Python. Карта отрывков в `src/shared/SoundMap.luau`.
+`tools/sound/make.py` синтезирует эффекты и музыку спасения на Python. Карта отрывков в `src/shared/SoundMap.luau`. Музыка лагеря и заезда: живые записи из каталога Roblox, номера в `Assets.luau`, громкость и границы круга в `SONG` (`src/client/Sound.luau`).
 
 ## Сборка, кадры, проверки
 
