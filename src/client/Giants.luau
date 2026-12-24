@@ -530,7 +530,14 @@ end
 function Giants.shown(): boolean
 	local g = now
 	local seen = g and g.data.seen
-	return g ~= nil and g.track ~= "pass" and seen ~= nil and seen[4] > 0.25
+	if not g or g.track == "pass" or not seen then
+		return false
+	end
+	-- К удару морда закрывала полосу: метры возвращаются только через секунду, иначе лягут на пролетающее тело.
+	if g.t > -0.3 and g.t < 0 and seen[4] > 0.25 then
+		g.data.quiet = true
+	end
+	return seen[4] > 0.25 or g.data.quiet == true and g.t < 1
 end
 -- Хранитель схватил сани рядом с великаном: сцене поимки тот не нужен. Зовётся на склейке, поэтому пропажи не видно.
 function Giants.aside(d: number)

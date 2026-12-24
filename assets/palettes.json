@@ -3497,14 +3497,14 @@
 "C81E62",
 "F5528F",
 "FFF3D8",
-"FFC6B4",
+"FFD8C0",
 "FFFDF6",
 "F2477F",
 "34123A",
 "8C1C52",
 "FFFFFF"
 ],
-"id": 101416315865875
+"id": 77084519254150
 },
 "giant_octopus:ice": {
 "colors": [
@@ -3519,14 +3519,14 @@
 "60B1CB",
 "85CBDD",
 "DCF8FC",
-"C2EDF4",
+"CCF1F7",
 "E4FBFE",
 "7EC7DA",
 "3A8DAD",
 "52A5C1",
 "E5FCFF"
 ],
-"id": 114065923386627
+"id": 80607709437586
 },
 "giant_octopus:gold": {
 "colors": [
@@ -3541,14 +3541,14 @@
 "CF8512",
 "E0A123",
 "FCDF7D",
-"F5CD5B",
+"F8D467",
 "FFE589",
 "DD9C1F",
 "B26209",
 "C6790D",
 "FFE68C"
 ],
-"id": 105608424361691
+"id": 81406988876459
 },
 "giant_octopus:rainbow": {
 "colors": [
@@ -3563,14 +3563,14 @@
 "54D771",
 "6BE6B2",
 "A0FDF6",
-"90DAF7",
+"96DDF9",
 "A5C5FF",
 "6768E3",
 "6739BF",
 "A74AD0",
 "FFA6FB"
 ],
-"id": 99142482887571
+"id": 88766915227589
 },
 "giant_mole:normal": {
 "colors": [

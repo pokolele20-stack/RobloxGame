@@ -29,7 +29,7 @@ b.ball('FlipL1', (2.9, -1.7, 4.3), (1.5, 1.45, 1.7), k=1.0).limb('FlipL1', (3.2,
 # голова: лоб, скулы, подбородок
 b.ball('Head', (0, -3.55, 8.75), (1.75, 1.6, 1.45), k=.22).ball('Head', (0, -4.35, 8.35), (1.55, 1.0, .95), k=.4).ball('CheekL', (1.25, -3.95, 7.95), (.78, .95, .8), k=.35)
 b.carve((1.3, -4.98, 9.02), (.46, .36, .44), k=.2).slab((0, 0, .03), (0, 0, -1), .06)
-V, F = b.mesh((0, -6.2, -.2), (6.4, 10, 11), .14, 2620); V, F = b.tidy(V, F); m.body(V, F, b.weights(V, .5), 'Main')
+V, F = b.mesh((0, -6.2, -.2), (6.4, 10, 11), .14, 1880); V, F = b.tidy(V, F); m.body(V, F, b.weights(V, .5), 'Main')
 def hit(o, d, far=16):
     o, d = A(*o), unit(A(*d)); T = np.linspace(0, far, 320); h = b.field(o + d * T[:, None]); j = np.argmax(h < 0)
     if not (h < 0).any(): return None, None
@@ -103,12 +103,18 @@ def heap(o, n):       # рыхлый сугроб: пологий снаружи
     def ring(r, z, lump, turn=0): return [A(*o) + A(5.6 * r * q * math.sin(a), -7.6 * r * q * math.cos(a), z * (1 + lump * math.sin(5 * a + turn))) for a in np.linspace(0, 2 * math.pi, n, endpoint=False) for q in [1 + .09 * math.sin(3 * a + 1) + .05 * math.sin(7 * a + turn)]]
     return [ring(1.5, -.3, 0), ring(1.34, .3, .3), ring(1.16, .95, .22, 2), ring(.98, 1.3, .2, 4), ring(.8, 1.15, .1), ring(.45, .85, .05), [A(*o) + A(0, 0, .8)]]
 m.loft(heap((0, 1.5, 0), 13), ['SnowD', 'Snow', 'Snow', 'Snow', 'Snow', 'Snow'], [one('Mound')] * 7, 'round_snow', mirror=False)
-def bank(side):       # вал дугой: высокий посередине, к концам сходит на нет, снаружи круче
-    G = []
-    for i, a in enumerate(np.linspace(2, 104, 6)):
-        q = math.sin(math.pi * (i + .5) / 6) ** .6; k = q * (1 + .16 * (-1) ** i); d = A(side * math.sin(math.radians(a)), -math.cos(math.radians(a)), 0); c = A(0, -1.5, 0) + d * A(4.6, 5.6, 0)
-        G.append([c + d * r * k + A(0, 0, z * k - .2) for r, z in ((-1.3, 0), (-.6, 1.0), (.3, 1.75), (1.0, 1.1), (1.5, 0))])
-    return G
-for n, x in (('WaveL', 1), ('WaveR', -1)): m.loft(bank(x), ['Snow'], [one(n)] * 6, 'round_snow', mirror=False)
+SNOW = {}; key = lambda v: tuple(round(float(q), 2) for q in v)
+def clod(c, r, n, bn, turn, flat=1.0):      # круглый ком снега: низ в голубой тени, верх белый
+    ring = lambda k, z: [c + A(math.cos(q) * r * k, math.sin(q) * r * k, z * r * flat) for q in np.arange(n) * 2 * math.pi / n + turn]
+    G = [ring(.96, -.3), ring(1.04, .2), ring(.84, .66), ring(.46, .95), [c + A(0, 0, 1.05 * r * flat)]]
+    for g, tone in zip(G, (.62, .72, .84, .92, .96)): SNOW.update({key(v): tone for v in g})
+    m.loft(G, ['SnowD', 'Snow', 'Snow', 'Snow'], [one(bn)] * 5, 'round_snow', mirror=False)
+def bank(side, bn):       # вал дугой: не стенка, а груда комьев, высокая посередине
+    for i, a in enumerate(np.linspace(4, 104, 7)):
+        q = math.sin(math.pi * (i + .6) / 7.2) ** .6; d = A(side * math.sin(math.radians(a)), -math.cos(math.radians(a)), 0); c = A(0, -1.5, 0) + d * A(4.6, 5.6, 0)
+        clod(c + d * .35 * (-1) ** i, 1.32 * q * (1 + .16 * math.sin(i * 2.4)), 7, bn, i, 1.15)
+        if i % 2: clod(c + d * 1.5 + A(.3 * side, .3, 0), .55 + .12 * (i % 3), 6, bn, i)
+bank(1, 'WaveL'); bank(-1, 'WaveR')
+m.lit = lambda v: SNOW.get(key(v), 0)
 print('ТРЕУГОЛЬНИКОВ', len(m.t), 'КОСТЕЙ', len(m.bones))
 shots(m, face=(A(0, -4.6, 8.0), 3.0))

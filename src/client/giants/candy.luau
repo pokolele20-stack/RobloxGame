@@ -15,8 +15,9 @@ local add, puff, over, step = Giants.add, Giants.puff, Giants.over, Giants.step
 local SUGAR = { "FFFFFF", "FFE3F1" }
 local UP = Vector3.yAxis
 local CUT = { 0, 0.17, 0.34, 0.51, 0.68, 0.84 }
+local LONG, BLADE = 20, 0.68 -- длина лапы в модели и доля, с которой начинается лопатка
 local ARMS = { "ArmL", "ArmM", "ArmR" } -- по порядку ударов: левая ближе к игроку
-local BESIDE = 14.5 -- середина лопатки не ближе этого к середине саней
+local BESIDE = 18 -- середина лопатки не ближе этого к середине саней
 local LATE = { 0, 0.36, 0.72 } -- шлепки: так их расставляет Strike
 
 -- Body: { наклон, поворот, завал, вбок, вверх, вперёд } в studs. Mid и Top поднимают купол, FlankL раздаёт его вбок.
@@ -98,8 +99,8 @@ local function target(g: G, n: number, s: Vector3): (Vector3, Vector3, Vector3, 
 	local d0, d1, x = g.spot.d + 38, g.spot.d + 2, 0
 	if blow then
 		d0, d1, x = blow.a, blow.b, blow.x
-		if n == 1 then
-			d0, d1 = d1, d0 -- ближний ряд: кончик к игроку
+		if n ~= 2 then
+			d0, d1 = d1, d0 -- кончик к игроку: лапа спускается за дальним краем метки и уходит вверх раньше, чем подъедет камера
 		end
 	else
 		d0, d1, x = g.at - (2 - n) * 34, g.at - (2 - n) * 34 + (if n == 1 then -36 else 36), -18 + n * 9
@@ -133,10 +134,12 @@ end
 local function laid(g: G, n: number, s: Vector3, low: number): { Vector3 }
 	local a, b, to, far = target(g, n, s)
 	local along = (b - a).Unit
-	local top = math.clamp(far * 0.6, 28, 52)
+	-- До дальнего ряда арка высокая, а спуск отвесный и с наружной стороны ряда: камера проходит под аркой, лапа остаётся за краем кадра.
+	local wide = step(far, 46, 70)
+	local top = math.clamp(far * 0.6, 28, 52) + 18 * wide
 	local _, r = side(g)
-	local past = if n == 2 then r * 9 else Vector3.zero
-	return { s, s + to * far * 0.16 + UP * top * 0.62 + past, s + to * far * 0.42 + UP * top, s + to * far * 0.76 + UP * top * 0.8 - along * 6, a - along * 2 + UP * (3.5 - low), a + along * 17 - UP * low, b - along * 0.5 - UP * low }
+	local past = r * (if n == 2 then 9 else (n - 2) * 12) -- арка встаёт сбоку от морды, глаза видны
+	return { s, s + to * far * 0.16 + UP * top * 0.62 + past, s + to * far * (0.42 + 0.08 * wide) + UP * top + (if n == 2 then Vector3.zero else past * 0.6), s + to * far * (0.76 + 0.25 * wide) + UP * top * (0.8 - 0.1 * wide) - along * 6, a - along * 2 + UP * (3.5 - low), a + along * 17 - UP * low, b - along * 0.5 - UP * low }
 end
 function SHAPES.down(g, n, s)
 	return laid(g, n, s, 0)
@@ -144,10 +147,17 @@ end
 function SHAPES.press(g, n, s)
 	return laid(g, n, s, 0.9)
 end
--- Отлипает: плечо уже вверху, кончик ещё держится.
+-- Отлипает: плечо тянет вверх, кончик ещё держится.
 function SHAPES.peel(g, n, s)
 	local p = laid(g, n, s, 0)
 	return { p[1], p[2] + UP * 9, p[3] + UP * 14, p[4] + UP * 17, p[5] + UP * 16, p[6] + UP * 8, p[7] + UP * 0.5 }
+end
+-- Взлетает над своим рядом и чуть наружу: через дорогу лапа возвращается уже выше кадра.
+function SHAPES.lift(g, n, s)
+	local p = laid(g, n, s, 0)
+	local _, _, to, far = target(g, n, s)
+	local out = to * 10 * step(far, 46, 70)
+	return { p[1], p[2] + UP * 12, p[3] + UP * 24, p[4] + UP * 38 + out, p[5] + UP * 66 + out, p[6] + UP * 74 + out, p[7] + UP * 82 + out }
 end
 -- Заглядывает под неё: лопатка поднята перед лицом.
 function SHAPES.show(g, n, s, clock)
@@ -180,7 +190,7 @@ local function plan(n: number): { Move }
 	local list: { Move } = {
 		{ at = -4.22, to = "rest" }, { at = -3.75, to = "sway", ease = "rise", lag = 0.5 }, { at = -2.75, to = "sway" }, { at = -2.45, to = "rub", lag = 0.2 }, { at = -1.45 + z * 0.35, to = "rub" },
 		{ at = z - 0.82, to = "up", ease = "rise", lag = 0.45 }, { at = z - 0.42, to = "cock", lag = 0.2 }, { at = z - 0.2, to = "cock" },
-		{ at = z, to = "down", ease = "whip", lag = 0.32 }, { at = z + 0.05, to = "press" }, { at = z + 0.14, to = "down" }, { at = z + 0.36, to = "down" }, { at = z + 0.56, to = "peel", lag = 0.1 }, { at = z + 0.95, to = "sway", lag = 0.5 },
+		{ at = z, to = "down", ease = "whip", lag = 0.32 }, { at = z + 0.05, to = "press" }, { at = z + 0.14, to = "down" }, { at = z + 0.16, to = "down" }, { at = z + 0.21, to = "peel", lag = 0.1 }, { at = z + 0.37, to = "lift", ease = "rise", lag = 0.25 }, { at = z + 1.1, to = "sway", lag = 0.2 },
 	}
 	return list
 end
@@ -212,8 +222,8 @@ local function limb(g: G, n: number, body: CFrame, clock: number)
 	end
 	local list: { Move } = if g.track == "main" then PLAN[n] elseif g.track == "hit" then HIT[n] elseif g.track == "miss" then MISS[n] else PASS
 	local real = if g.track == "main" then g.t else g.since
-	-- Задетые сани едут медленно, и последняя лапа, отлипая, прошла бы прямо перед камерой. Она лежит, пока все проедут под аркой.
-	local t = if g.track == "main" and g.hit and n == 3 then math.min(real, LATE[3] + 0.36) else real
+	-- Задетые сани едут медленно, и последняя лапа, возвращаясь, прошла бы прямо перед камерой. Она ждёт наверху, пока все проедут.
+	local t = if g.track == "main" and g.hit and n == 3 then math.min(real, LATE[3] + 0.5) else real
 	local a, b = nil :: Move?, list[1]
 	for i, move in list do
 		if move.at > t then
@@ -255,8 +265,10 @@ local function limb(g: G, n: number, body: CFrame, clock: number)
 	mine.c = c
 	local chord = (mine.p[4] - mine.p[1]) * Vector3.new(1, 0, 1)
 	local plane = UP:Cross(if chord.Magnitude > 2 then chord.Unit else g.home.LookVector)
+	local tail = math.min(LONG * k, c.long) * (1 - BLADE)
 	for i, cut in CUT do
-		local p, way = Thread.at(c, c.long * cut)
+		-- Тянется плечо, а лопатка своей длины не меняет и ложится во всю метку.
+		local p, way = Thread.at(c, if cut < BLADE then (c.long - tail) * cut / BLADE else c.long - tail * (1 - cut) / (1 - BLADE))
 		local out = way:Cross(plane)
 		local q = mine.flat * step(cut, 0.3, 0.6)
 		local up = out:Lerp(UP, q)
@@ -293,14 +305,15 @@ local function frame(g: G, dt: number)
 			local sx = g.ride.x
 			local gap = blow.x - sx
 			local want = 0
+			local room = BESIDE + (if n == 3 then 5 else 0) -- мимо последней бежит вся упряжка
 			local over = g.ride.d + 60 > blow.a and g.ride.d - 10 < blow.b
-			if over and math.abs(gap) < BESIDE and t < late + 0.8 then
+			if over and math.abs(gap) < room and t < late + 0.8 then
 				local way = data.turned[n]
 				if not way then
 					way = if math.abs(blow.x) > 4 then math.sign(blow.x) elseif gap >= 0 then 1 else -1
 					data.turned[n] = way
 				end
-				want = sx + way * BESIDE - blow.x
+				want = sx + way * room - blow.x
 				data.kick = -way
 			else
 				data.turned[n] = nil
@@ -407,7 +420,7 @@ local look: Giants.Look = {
 		pos.d -= 8 * k
 		look.y += 4 * k
 		-- Лапа отлипает рядом с камерой: та держится от неё подальше.
-		local near, shift = step(g.t, 0.3, 0.6) * (1 - step(g.t, 1.15, 1.4)), g.data.shift
+		local near, shift = step(g.t, 0.56, 0.74) * (1 - step(g.t, 1.15, 1.4)), g.data.shift
 		if near > 0 and shift then
 			local edge = -40
 			for n, blow in g.data.blows do
@@ -416,7 +429,9 @@ local look: Giants.Look = {
 					edge = math.max(edge, x)
 				end
 			end
-			pos.x += (math.max(pos.x, edge + 31) - pos.x) * near
+			local aside = (math.max(pos.x, edge + 36) - pos.x) * near
+			pos.x += aside
+			look.x += aside * 0.3
 		end
 	end,
 	cues = {
