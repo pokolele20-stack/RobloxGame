@@ -38,8 +38,12 @@ local poses: { [string]: Giants.Pose } = {
 	squat = over(STAND, { Root = { -9, 0, 0, 0, -23 }, Chest = { -6 }, Hip = { -8, 0, 0, 0, 0.3 }, Head = { 4 }, Gaze = { 0.7 }, LidL = { -35 }, BrowL = { 0, 0, 24, 0, -0.3 }, Jaw = { 3 }, BellyC = { 0, 0, 0, 0, 0.4 }, FlankL = { 0, 0, 0, -0.75, 0 }, EarL = { 0, 0, 38 }, CheekL = { 0, 0, 0, -0.2 }, LegFL1 = { 20, 0, -8 }, LegFL2 = { -20 }, LegBL1 = { -16, 0, -8 }, LegBL2 = { 16 } }),
 	-- Вылетел: вытянут вверх, лапы болтаются.
 	leap = { Root = { 32, 0, 0, 0, 25 }, Body = { 0, 0, 0, 0, 0, 1.3 }, Chest = { 7 }, Hip = { 9 }, Head = { 16 }, Gaze = { 0 }, LidL = { 8 }, BrowL = { 0, 0, -10, 0, 0.22 }, Jaw = { -26 }, EarL = { 0, 0, 44 }, BellyC = { 0, 0, 0, 0, -0.55 }, FlankL = { 0, 0, 0, 0.35, -0.25 }, LegFL1 = { -24, 0, -12 }, LegFL2 = { -20 }, LegBL1 = { -34, 0, -8 }, LegBL2 = { -24 } },
+	-- На взлёте уже сворачивается: голова ныряет, спина горбом.
+	curl = { Root = { 20, 0, 0, 0, 56 }, Body = { 0, 0, 0, 0, 0, 1.3 }, Chest = { -20 }, Hip = { 20 }, Head = { -16 }, Gaze = { 0 }, LidL = { -60 }, BrowL = { 0, 0, 10, 0, 0 }, Jaw = { 0 }, CheekL = { 0, 0, 0, -0.4 }, EarL = { 0, 0, 20 }, FlankL = { 0, 0, 0, 0.1, 0 }, LegFL1 = { 40, 0, -18 }, LegFL2 = { -60 }, LegBL1 = { 30, 0, -16 }, LegBL2 = { -50 } },
+	-- Перевалился и пошёл вниз мордой вперёд.
+	tip = { Root = { -26, 0, 0, 0, 44 }, Body = { 0, 0, 0, 0, 0, 1.3 }, Chest = { -20 }, Hip = { 26 }, Head = { -18 }, Gaze = { 0 }, LidL = { -114 }, BrowL = { 0, 0, 22, 0, -0.3 }, Jaw = { 4 }, CheekL = { 0, 0, 0, -0.62, 0.05 }, EarL = { 0, 0, 50 }, FlankL = { 0, 0, 0, -0.35, 0.1 }, LegFL1 = { 66, 0, -20 }, LegFL2 = { -80 }, LegBL1 = { 60, 0, -20 }, LegBL2 = { -72 } },
 	-- Завис бомбочкой: поджал лапы, надул щёки, зажмурился.
-	ball = { Root = { 6, 0, 0, 0, 63 }, Body = { 0, 0, 0, 0, 0, 1.3 }, Chest = { -9 }, Hip = { 12 }, Head = { -10 }, Gaze = { 0 }, LidL = { -114 }, BrowL = { 0, 0, 22, 0, -0.3 }, Jaw = { 4 }, CheekL = { 0, 0, 0, -0.62, 0.05 }, EarL = { 0, 0, -26 }, FlankL = { 0, 0, 0, -0.35, 0.1 }, BellyC = { 0, 0, 0, 0, 0.1 }, LegFL1 = { 58, 0, -14 }, LegFL2 = { -74 }, LegBL1 = { 54, 0, -14 }, LegBL2 = { -66 } },
+	ball = { Root = { 0, 0, 0, 0, 66 }, Body = { 0, 0, 0, 0, 0, 1.3 }, Chest = { -24 }, Hip = { 28 }, Head = { -22 }, Gaze = { 0 }, LidL = { -114 }, BrowL = { 0, 0, 22, 0, -0.3 }, Jaw = { 4 }, CheekL = { 0, 0, 0, -0.62, 0.05 }, EarL = { 0, 0, -26 }, FlankL = { 0, 0, 0, -0.35, 0.1 }, BellyC = { 0, 0, 0, 0, 0.1 }, LegFL1 = { 58, 0, -14 }, LegFL2 = { -74 }, LegBL1 = { 54, 0, -14 }, LegBL2 = { -66 } },
 	plunge = { Root = { -4, 0, 0, 0, -51 }, Body = { 0, 0, 0, 0, 0, 1.3 }, Chest = { -9 }, Hip = { 12 }, Head = { -10 }, Gaze = { 0 }, LidL = { -114 }, BrowL = { 0, 0, 22, 0, -0.3 }, CheekL = { 0, 0, 0, -0.62, 0.05 }, EarL = { 0, 0, -50 }, FlankL = { 0, 0, 0, -0.6, 0.3 }, BellyC = { 0, 0, 0, 0, 0.5 }, LegFL1 = { 58, 0, -14 }, LegFL2 = { -74 }, LegBL1 = { 54, 0, -14 }, LegBL2 = { -66 } },
 	-- Всплыл по глаза и подглядывает.
 	peek = over(SLEEP, { Root = { 0, 0, 0, 0, -29 }, Gaze = { 1 }, LidL = { 8 }, BrowL = { 0, 0, -6, 0, 0.22 }, EarL = { 0, 0, -10 } }),
@@ -61,7 +65,18 @@ local function drops(g: G, k: number)
 		local drop, pud = hide, hide
 		local spots = g.data.spots
 		if blow then
-			spots[n] = Path.frame((blow.a + blow.b) / 2, blow.x, 0)
+			-- Клякса шлёпается рядом с санями, а не на них: сани цепляет край и волна.
+			local d, x = (blow.a + blow.b) / 2, blow.x
+			local off = g.data.off
+			if t < late + 0.02 then
+				local gap = x - g.ride.x
+				local close = g.ride.d + 45 > d - 8 and g.ride.d - 10 < d + 8 and math.abs(gap) < 13
+				if close then
+					g.data.kick = if gap >= 0 then -1 else 1
+				end
+				off[n] += ((if close then g.ride.x + (if gap >= 0 then 13 else -13) - x else 0) - off[n]) * (1 - math.exp(-g.dt * 14))
+			end
+			spots[n] = Path.frame(d, x + off[n], 0)
 		end
 		local spot: CFrame? = spots[n]
 		if spot and t > SPLASH and t < late + 0.05 then
@@ -72,10 +87,8 @@ local function drops(g: G, k: number)
 			local u = (t - SPLASH) / far
 			local tall = 13 + 27 * far + (n % 2) * 5
 			local at = a:Lerp(b, math.min(u, 1)) + UP * (4 * tall * u * (1 - u))
-			local v = (b - a) / far + UP * (4 * tall * (1 - 2 * u) / far)
-			local side = v:Cross(UP)
-			-- Хвост тянется за каплей, сама она крутится вокруг полёта.
-			drop = CFrame.lookAt(at, at + side, -v) * CFrame.Angles(0, t * 5 + n * 2, 0)
+			-- Летит мягким комом: переваливается и дрожит.
+			drop = CFrame.new(at) * CFrame.Angles(math.sin(t * 15 + n * 2) * 0.4, t * 2.2 + n * 2, math.cos(t * 12 + n) * 0.4)
 			if u > 1 then
 				drop -= UP * ((u - 1) * far * 130)
 			end
@@ -115,7 +128,7 @@ local function frame(g: G, dt: number)
 		add(g, "NoseL", 0, 0, 0, -0.07 * breath)
 		add(g, "NoseR", 0, 0, 0, 0.07 * breath)
 		if breath > 0.86 then
-			puff(g, "cone", g.rig:node("Cone") * CFrame.new(0, 1.9 * k, 0), 0.14)
+			puff(g, "cone", g.rig:node("Body") * CFrame.new(0, 5.4 * k, 0.6 * k), 0.14)
 		end
 	end
 	-- Уши стряхивают искры сами по себе.
@@ -169,12 +182,27 @@ local function frame(g: G, dt: number)
 	elseif data.moved then
 		x, power = g.since - 0.58, 0.55
 	end
-	local high = if x > 0 and x < 0.75 then (math.sin(math.min(x / 0.75, 1) ^ 0.62 * math.pi) * 8.2 * power - 5.4) else -7
-	for _, side in { { "WaveL", -1 }, { "WaveR", 1 } } do
-		local out = math.clamp(x / 0.75, 0, 1)
-		g.fixed[side[1] :: string] = lake * CFrame.new((side[2] :: number) * out * 1.5 * k, math.min(high, 0.7) * k, 0) * CFrame.Angles(0, 0, -(side[2] :: number) * out * 0.42)
+	for i, late in { 0, 0.09, 0.04, 0.13 } do
+		-- Языки растут вразнобой, загибаются наружу и опадают в озеро, у каждого меньше полусекунды.
+		local u = math.clamp((x - late) / 0.44, 0, 1)
+		local tall = if u > 0 and u < 1 then math.sin(u ^ 0.6 * math.pi) else 0
+		local q = (i - 1) * math.pi / 2 + 0.3 + math.pi / 8
+		local out = Vector3.new(-math.sin(q), 0, -math.cos(q))
+		g.fixed["Wave" .. i] = lake * CFrame.new(out * (3.9 + 1.6 * u) * k + UP * (-6.4 + 6.9 * tall * power) * k) * CFrame.fromAxisAngle(UP:Cross(out), -0.15 + 0.85 * u * u)
 	end
+	-- Следом по озеру расходится кольцо.
+	local ring = step(x, 0.02, 0.16) * (1 - step(x, 0.3, 0.75))
+	g.fixed.Swell = lake * CFrame.new(0, (-1.5 + 1.6 * ring * power) * k, 0) * CFrame.Angles(math.sin(clock * 21) * 0.05, clock * 0.7, math.cos(clock * 17) * 0.05)
 	drops(g, k)
+	data.rim.OutlineTransparency = 1 - 0.85 * step(t, -1.4, -1.2) * (1 - step(t, -0.62, -0.5))
+	-- В воздухе лапы подбираются по очереди, тело переваливается.
+	if flying then
+		local a = step(t, -1.24, -1.05)
+		for i, leg in { "LegFL1", "LegFR1", "LegBL1", "LegBR1" } do
+			add(g, leg, math.sin((t + 1.3) * 17 + i * 1.7) * 13 * a)
+		end
+		add(g, "Root", 0, 0, math.sin((t + 1.3) * 7) * 5 * a)
+	end
 end
 
 local function splat(n: number): (G) -> ()
@@ -197,8 +225,8 @@ local look: Giants.Look = {
 	main = {
 		{ at = -4.95, pose = "sleep" }, { at = -4.75, pose = "stir" }, { at = -4.48, pose = "stir" }, { at = -4.22, pose = "sink" }, { at = -3.84, pose = "rise", ease = "rise" }, { at = -3.56, pose = "settle" },
 		{ at = -3.3, pose = "stand", ease = "back" }, { at = -2.95, pose = "stand" }, { at = -2.62, pose = "yawn" }, { at = -2.28, pose = "yawn" }, { at = -2.12, pose = "notice", ease = "fall" }, { at = -1.96, pose = "notice" },
-		{ at = -1.78, pose = "grin" }, { at = -1.66, pose = "grin" }, { at = -1.5, pose = "squat" }, { at = -1.38, pose = "squat" }, { at = -1.2, pose = "leap", ease = "line" }, { at = -0.94, pose = "ball", ease = "rise" }, { at = -0.84, pose = "ball" },
-		{ at = -0.56, pose = "plunge", ease = "fall" }, { at = -0.12, pose = "plunge" }, { at = 0.14, pose = "peek", ease = "back" }, { at = 0.7, pose = "peek" }, { at = 0.98, pose = "plunge" },
+		{ at = -1.78, pose = "grin" }, { at = -1.66, pose = "grin" }, { at = -1.5, pose = "squat" }, { at = -1.38, pose = "squat" }, { at = -1.23, pose = "leap", ease = "line" }, { at = -1.08, pose = "curl", ease = "line" }, { at = -0.96, pose = "ball", ease = "rise" }, { at = -0.84, pose = "ball" }, { at = -0.71, pose = "tip", ease = "fall" },
+		{ at = -0.56, pose = "plunge", ease = "line" }, { at = -0.12, pose = "plunge" }, { at = 0.14, pose = "peek", ease = "back" }, { at = 0.7, pose = "peek" }, { at = 0.98, pose = "plunge" },
 	},
 	miss = {
 		{ at = 0, pose = "plunge" }, { at = 0.52, pose = "plunge" }, { at = 0.78, pose = "rise", ease = "rise" }, { at = 1.0, pose = "gape" }, { at = 1.7, pose = "gape" }, { at = 2.0, pose = "sulk" }, { at = 2.45, pose = "sulk" }, { at = 3.2, pose = "sleep" },
@@ -212,7 +240,13 @@ local look: Giants.Look = {
 	feet = {},
 	gaze = { neck = "Chest", head = "Head", eyes = { "EyeL", "EyeR" }, lids = { "LidL", "LidR" }, up = 7, shut = -114 },
 	build = function(g: G)
-		g.data.spots = {}
+		g.data.spots, g.data.off = {}, { 0, 0, 0, 0, 0 }
+		-- Светлый контур, пока он в воздухе: на тёмном небе лавового мира бегемота иначе не разглядеть.
+		local rim = Instance.new("Highlight")
+		rim.FillTransparency, rim.OutlineColor, rim.OutlineTransparency = 1, Color3.fromHex("FFE3B0"), 1
+		rim.DepthMode = Enum.HighlightDepthMode.Occluded
+		rim.Adornee, rim.Parent = g.rig.model, g.folder
+		g.data.rim = rim
 		g.data.lake = g.home.Position
 		for _, name in { "splatA", "splatB" } do
 			Giants.cloud(g, name, Vector3.new(9, 2, 9), { tex = "ember", colors = FIRE, size = 3.4, rate = 70, life = 0.6, speed = 30, up = -60, spin = 90, glow = 1 })
