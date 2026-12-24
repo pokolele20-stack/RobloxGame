@@ -2784,8 +2784,7 @@ local function duel()
 	his.Intro = true
 	check("гонка: освободился, кнопка сама стала зелёной", till(function() return find(L.t("duel_ask"), C.gui.Duel) end, 6))
 	tap("гонка: выбрать мир", named("World2"), function() return shows(L.t("duel_lane", L.t("z_" .. RSZ[2].id)), "Duel") end)
-	press(named("World8"))
-	check("гонка: закрытый мир не выбрать", shows(L.t("duel_lane", L.t("z_" .. RSZ[2].id)), "Duel"))
+	check("гонка: закрытых миров в ряду нет", named("World3") and not named("World4"))
 	tap("гонка: закрыть карточку", named("Close"), function() return not named("Ask") end)
 	-- Табличка над игроком, который стоит рядом.
 	friend.Character:PivotTo(player.Character.HumanoidRootPart.CFrame * CFrame.new(0, 0, -9))
@@ -2887,10 +2886,40 @@ local function duel()
 	check("гонка: сосед победил", till(function() return heard("Duel.End") and heard("Duel.End").result == "won" end) and his.Wins == 1)
 	check("гонка: персонаж снова свободен", till(function() return not fresh.HumanoidRootPart.Anchored end))
 	check("гонка: кубок в списке", till(function() return shows("1", "Camp") end))
+	-- Он вышел, пока у меня темнеет экран: возвращаюсь в лагерь, а не сижу на пустой линии.
+	wheel = nil
+	friend.heard = {}
+	ahead += 700
+	says("Duel.Ask", player.UserId, 1)
+	press(till(function() return named("Yes") end))
+	till(function() return heard("Duel.Start") end)
+	task.wait(0.05)
+	says("Duel.Leave")
+	check("гонка: вышел в затемнение, я в лагере", till(function() return not View.active and not RunView.active and go() end, 5), screenNow())
+	task.wait(1)
+	check("гонка: и остаюсь в лагере", not View.active and go() ~= nil, screenNow())
+	-- Зову, жму «Старт», а он в этот миг согласился. Сеть 200 мс в одну сторону: меню лагеря не ложится поверх гонки.
+	friend.heard = {}
+	ahead += 700
+	LAG = 0.2
+	C.mod("Duel").open(friend)
+	till(function() return find(L.t("duel_ask"), C.gui.Duel) end, 6)
+	press(named("Ask"))
+	till(function() return heard("Duel.Invite") end)
+	task.wait(0.6)
+	press(go())
+	says("Duel.Answer", true, 1)
+	rides(false)
+	task.wait(1.5)
+	check("гонка: старт и согласие разом, еду гонку", View.active and RunView.active and not C.mod("Hud").home(), screenNow())
+	LAG = 0.04
+	wheel = nil
+	says("Duel.Leave")
+	check("гонка: и из неё возвращаюсь", till(function() local h = named("Home") if h then press(h) end return not View.active and not RunView.active and go() end, 20), screenNow())
 	-- Вторая: оба едут прямо, итог, реванш, и сосед выходит из игры.
 	wheel = nil
 	friend.heard = {}
-	ahead += 60
+	ahead += 700
 	says("Duel.Ask", player.UserId, 1)
 	tap("гонка: согласиться ещё раз", till(function() return named("Yes") end), function() return RunView.active end, 3)
 	rides(false)

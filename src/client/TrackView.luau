@@ -70,12 +70,20 @@ local function slab(chunk: Chunk, key: string, size: Vector3, at: CFrame, color:
 	return part, true
 end
 
--- Предмет декора. long: вал тянется вдоль дороги. shade: бросает ли тень.
-local function decor(chunk: Chunk, id: string, height: number?, at: CFrame, long: number?, shade: boolean): Model
-	local got = borrow(chunk, id)
+-- Предмет декора. long: вал тянется вдоль дороги. shade: бросает ли тень. lite: качается одна часть из нескольких, остальных нет (вал на дорожке соперника).
+local function decor(chunk: Chunk, id: string, height: number?, at: CFrame, long: number?, shade: boolean, lite: boolean?): Model
+	local key = if lite then id .. "~" else id
+	local got = borrow(chunk, key)
 	if not got then
 		local model = Rig.static(id, nil, CFrame.identity, nil, ground)
-		local new: Lent = { key = id, model = model, parts = {}, rest = {}, size = {}, color = {} }
+		if lite then
+			for _, part in model:GetChildren() do
+				if string.match(part.Name, "^Sway[2-9]") then
+					part:Destroy()
+				end
+			end
+		end
+		local new: Lent = { key = key, model = model, parts = {}, rest = {}, size = {}, color = {} }
 		for i, part in model:GetChildren() do
 			if part:IsA("BasePart") then
 				table.insert(new.parts, part)

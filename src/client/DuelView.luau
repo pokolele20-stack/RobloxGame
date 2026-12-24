@@ -420,7 +420,7 @@ local function ready(s: Side, c: number)
 	s.look = 0.95 * other * gaze
 	for k, p in s.party.pets do
 		local anim = p.rig.anim
-		anim.act = if c < LEAD then function(o: any)
+		anim.tweak = if c < LEAD then function(o: any)
 			o.look += 0.85 * other * gaze * (if k == 1 then 1 else 0.75)
 			o.ears -= 0.3 * gaze
 		end else nil
@@ -782,6 +782,7 @@ function DV.update(real: number)
 			-- Сервер подвёл итог раньше: соперник пойман и остался позади, вышел, или телефон был свёрнут.
 			me.gone = 0
 			s.done = true
+			Hud.riding(false) -- жать больше нечего
 			if outcome.result == "won" then
 				Hud.pop(L.t("duel_won"))
 				Sound.play("win")
@@ -822,6 +823,7 @@ function DV.update(real: number)
 	if outcome and not g.ended and settled > (if watching or turning then 0.6 else 1.5) then
 		-- Гонка решена раньше минуты, и лента его больше не придёт: он тоже докатывается.
 		g.ended, g.s.done = true, true
+		DuelHud.waiting()
 		if watching and outcome.result == "lost" then
 			Hud.pop(L.t("duel_his", info.name))
 			Sound.play("win", nil, 0.6)
@@ -854,7 +856,10 @@ function DV.update(real: number)
 	-- Итог подведён: на полосе те же метры, что будут на листе.
 	gap = if outcome then outcome.mine - outcome.his elseif g.ended then s.d - g.s.d else Ghost.lead(s.d, if me.gone >= 0 then s.d else past(g.play), g.d)
 	-- Он пойман, а я ещё еду: сколько осталось до победы.
-	local left = if g.s.caught and me.gone < 0 and not outcome then math.max(1, Rules.goal(g.s.d) - s.d) else nil
+	local left = if g.s.caught and me.gone < 0 and not outcome then Rules.goal(g.s.d) - s.d else nil
+	if left and Rules.goal(g.s.d) <= s.d then
+		left = nil -- уже выиграно: сервер вот-вот остановит гонку
+	end
 	-- Когда рядом, каюры поглядывают друг на друга.
 	local near = math.clamp(1 - math.abs(delta) / 50, 0, 1)
 	me.look = if (clock % 7) < 0.9 and near > 0.3 then -0.8 else 0
@@ -923,6 +928,11 @@ function DV.update(real: number)
 			task.spawn(if outcome.result == "won" and g.s.caught and not outcome.left then again else podium)
 		end
 	end
+end
+
+-- На сколько метров я впереди по полосе: для проверок и записи.
+function DV.lead(): number
+	return gap
 end
 
 return DV

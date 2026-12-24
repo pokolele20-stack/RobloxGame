@@ -422,7 +422,7 @@ end
 
 -- Пойман или доехал первым: строка, чего ждём, и кнопка в лагерь.
 local wait: Frame? = nil
-function DH.waiting(name: string?, act: () -> ())
+function DH.waiting(name: string?, act: (() -> ())?)
 	if wait then
 		wait:Destroy()
 		wait = nil
@@ -433,13 +433,13 @@ function DH.waiting(name: string?, act: () -> ())
 	local f = Ui.box(layer, UDim2.new(0.5, 0, 1, -22), UDim2.fromOffset(560, 100), V2(0.5, 1))
 	wait = f
 	Ui.text(f, L.t("duel_watch", name), UDim2.new(), UDim2.new(1, 0, 0, 34), Ui.fitpx(L.t("duel_watch", name), 540, 26, true), { over = true, raw = true })
-	Ui.button(f, L.t("give_up"), UDim2.new(0.5, 0, 1, 0), UDim2.fromOffset(200, 54), C.slate, act, { anchor = V2(0.5, 1), px = 24 }).frame.Name = "Leave"
+	Ui.button(f, L.t("give_up"), UDim2.new(0.5, 0, 1, 0), UDim2.fromOffset(200, 54), C.slate, act :: () -> (), { anchor = V2(0.5, 1), px = 24 }).frame.Name = "Leave"
 end
 
 function DH.stop()
 	DH.count()
 	DH.name(nil)
-	DH.waiting(nil, function() end)
+	DH.waiting()
 	if bar then
 		bar.box:Destroy()
 		bar.far:Destroy()

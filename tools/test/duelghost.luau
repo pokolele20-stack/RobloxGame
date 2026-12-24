@@ -5,7 +5,7 @@ local function check(name, ok, extra) if not ok then fails += 1 end print((if ok
 
 -- Настоящий соперник: едет, уворачивается, иногда врезается. Куски с временем отправки.
 local function ride(seed, fps)
-	local s, reel, out, t = Rules.new(seed, 3), Tape.new(), {}, 0
+	local s, reel, out, t, way = Rules.new(seed, 3), Tape.new(), {}, 0, {}
 	while not s.done and not s.caught do
 		t += 1 / fps
 		local want, best = s.x, nil
@@ -17,9 +17,10 @@ local function ride(seed, fps)
 			if open * 10 - math.abs(x - s.x) > top then want, top = x, open * 10 - math.abs(x - s.x) end end end
 		local dt, input = Tape.write(reel, 1 / fps, 1 / fps, { steer = math.clamp((want - s.x) / 4, -1, 1), jump = false, nitro = s.energy > 0.9 })
 		Tape.ride(s, dt, input)
+		table.insert(way, { s.t, s.d })
 		if reel.age >= Rules.PIECE or s.done or s.caught then local part, b = Tape.cut(reel, s) table.insert(out, { t, part, b }) end
 	end
-	return s, out
+	return s, out, way
 end
 
 local NETS = {
@@ -64,6 +65,45 @@ for name, net in NETS do
 	check(name .. ": назад не едет", back >= 0, back)
 	check(name .. ": быстрее настоящего не летает", worst < 330, math.floor(worst))
 	check(name .. ": скорость меняется плавно", jerk <= 15.01, string.format("%.1f studs/с за кадр, расхождение с лентой %.1f studs, запас %.2f с", jerk, drift, seconds))
+end
+-- Полоса против картинки: оба едут с рывками. Пока он в пределах 60, число то же, что видно по саням, вместе со сглаживанием полосы. Дальше честное сравнение по времени.
+do
+	local near, far, jump, frames, close = 0, 0, 0, 0, 0
+	for seed = 1, 16 do
+		local real, parts = ride(seed * 91, 60)
+		local _, _, way = ride(seed * 91 + (if seed % 2 == 0 then 0 else 5000), 60) -- то ещё раз он же, то другая дорожка
+		local g, n, clock, bar, i, j, last = Ghost.new(seed * 91, 3), 1, 0, 0, 1, 1, nil
+		while not g.ended and clock < 60 do
+			clock += 1 / 60
+			while parts[n] and parts[n][1] + 0.15 <= clock do Ghost.push(g, parts[n][2], parts[n][3]) n += 1 end
+			Ghost.step(g, 1 / 60, clock)
+			while way[i + 1] and way[i][1] < clock do i += 1 end
+			while way[j + 1] and way[j][1] < g.play do j += 1 end
+			local mine, past = way[i][2], way[j][2]
+			if not way[i + 1] then break end
+			local new = Ghost.lead(mine, past, g.d)
+			bar += (new - bar) * (1 - math.exp(-40 / 60))
+			if clock > 1.5 then
+				frames += 1
+				local seen = mine - g.d - Ghost.FORE
+				if math.abs(seen) < 60 then close += 1 near = math.max(near, math.abs(bar - seen)) end
+				if math.abs(seen) > 130 then far = math.max(far, math.abs(bar - (past - g.d))) end
+				if last then jump = math.max(jump, math.abs(bar - last)) end
+				last = bar
+			end
+		end
+	end
+	check("полоса: рядом говорит то, что на экране", near <= 5 and close > 1000, string.format("расхождение до %.1f, кадров рядом %d из %d", near, close, frames))
+	check("полоса: вдали честное сравнение по времени", far <= 8, string.format("%.1f", far))
+	check("полоса: число не скачет", jump < 12, string.format("%.1f за кадр", jump))
+end
+-- Запас: чужой номер далеко впереди не копится.
+do
+	local g = Ghost.new(5, 3)
+	local n = 0
+	for i = 1, 5000 do Ghost.push(g, i, buffer.create(1)) end
+	for _ in g.parts do n += 1 end
+	check("запас кусков не растёт без края", n <= 101, n)
 end
 if fails > 0 then error(`провалов: {fails}`) end
 print("всё хорошо")

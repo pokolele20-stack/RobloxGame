@@ -14,6 +14,7 @@ local Path = require(script.Parent.Path)
 local Rig = require(script.Parent.Rig)
 local Sound = require(script.Parent.Sound)
 local World = require(script.Parent.World)
+local Zones = require(Shared:WaitForChild("Zones"))
 
 local DE = {}
 type Beast = { rig: Rig.Rig, at: CFrame, win: boolean, seed: number }
@@ -81,6 +82,14 @@ function DE.start(sides: { { who: Model?, team: { Party.Member } } }, world: num
 	table.clear(done)
 	local mid = Path.frame(HERE, 0, 0.1)
 	Rig.static("podium", nil, mid, nil, folder)
+	-- Тёплый фонарь перед пьедесталом: в ночных мирах без него лиц не видно. Имя то же, что у лампы Бо: запись движения знает её.
+	local z = Zones.list[world]
+	local night = z.clock > 17.5 or z.clock < 6.5
+	local lamp = Make.part(Vector3.one, mid * CFrame.new(-3, 15, -15), Color3.new(), folder)
+	lamp.Name, lamp.Transparency = "BoLamp", 1
+	local light = Instance.new("PointLight")
+	light.Color, light.Range, light.Brightness, light.Shadows = Color3.fromHex("FFE2B0"), 44, if night then 1.5 else 0, false
+	light.Parent = lamp
 	for i, side in sides do
 		local win = winner == i or winner == 0
 		-- Победитель идёт на верх, второй на ступень рядом. При ничьей оба на верху, плечом к плечу.
@@ -194,7 +203,7 @@ function DE.update(dt: number)
 			mood = if clock > 0.9 and lap < 0.62 then "joy" else "idle"
 		else
 			-- Вторые живые: смотрят на победителя, роют снег, встряхиваются.
-			anim.act = function(o: any)
+			anim.tweak = function(o: any)
 				o.look += 0.5 * ease((clock - 1) / 0.6) * (if (clock * 0.21 + b.seed) % 1 < 0.7 then 1 else -0.2)
 			end
 		end

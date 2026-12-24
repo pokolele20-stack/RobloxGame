@@ -112,7 +112,7 @@ local function build(lane: Lane, chunk: Chunk)
 			local outer = table.find(lane.outer, k) ~= nil
 			local x = k * (HALF + (if outer then 9.5 else (DT.GAP - HALF * 2) / 4 + 1.2))
 			local a, b = Path.frame(d, x, -2.4).Position, Path.frame(d + SEG, x, -2.4).Position
-			local wall = TrackView.decor(chunk, z.id .. (if rand() < 0.5 then "_side" else "_side2"), nil, CFrame.lookAt((a + b) / 2, b) * CFrame.Angles(0, if k < 0 then 0 else math.pi, 0), ((b - a).Magnitude + 0.6) / 20.6, not small and not rare)
+			local wall = TrackView.decor(chunk, z.id .. (if rand() < 0.5 then "_side" else "_side2"), nil, CFrame.lookAt((a + b) / 2, b) * CFrame.Angles(0, if k < 0 then 0 else math.pi, 0), ((b - a).Magnitude + 0.6) / 20.6, not small and not rare, rare)
 			if outer then
 				table.insert(chunk.props, { model = wall, d = d + SEG / 2, x = x, wall = true })
 			end

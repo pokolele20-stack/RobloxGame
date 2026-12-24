@@ -40,14 +40,18 @@ end
 -- Соперник отстаёт: камера, потом метка у края.
 if has("back") then
 	begin(SEED)
-	run(Rules.LEAD_IN + 6) slipHis = 2
-	local got = {}
-	for _ = 1, 45 * FPS do tick()
-		local gap = mySim.d - his.d
-		for i, want in { 30, 60, 85, 130, 260 } do if gap > want and not got[i] and not got.busy then got[i] = true shot(`d{tail}_b{i}`) break end end
-		if got[5] or his.caught or mySim.caught then break end
+	run(Rules.LEAD_IN + 5)
+	-- Он врезается, пока не отстанет насколько надо, потом едет наравне. Разрыв тот, что на экране: лента приходит с задержкой.
+	for i, want in { 30, 60, 85, 130, 260 } do
+		for _ = 1, 20 * FPS do
+			local gap = DuelView.lead()
+			if gap > want or his.caught or mySim.caught then break end
+			hisDead = mySim.d - his.d < want + 20
+			tick()
+		end
+		print("BACK", i, math.floor(DuelView.lead()), his.caught, mySim.caught) shot(`d{tail}_b{i}`)
 	end
-	slipHis = nil
+	hisDead = false
 end
 if has("catch") then
 	begin(SEED)
