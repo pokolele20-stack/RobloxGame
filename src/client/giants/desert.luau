@@ -80,24 +80,33 @@ local function neck(g: G, base: Vector3, f: Vector3, way: { number }): (any, num
 	return c, c.long - math.max(0, TIE - way[1])
 end
 
--- Дуга над дорогой: один раз за встречу, когда место удара уже известно.
+-- Дуга над дорогой. Ныряет он рядом с санями, а не в них: сани накрывает песок. Пока голова в воздухе, место нырка уступает рулю.
+local BESIDE = 17 -- ось тела не ближе этого к середине саней
+local spots: { Vector3 } = {}
 local function arc(g: G, hole: Vector3): any
+	local data = g.data
 	local blow = g.live and g.live.blows[1]
-	local ed = if blow then (blow.a + blow.b) / 2 else g.spot.d + 13
-	local ex = if blow then blow.x else -8
-	local down = Path.frame(ed, ex, 0).Position
-	local list = { hole - UP * DEEP, hole - UP * DEEP * 0.5, hole - UP * 26 }
+	local mid = data.mark or if blow then blow.x else -8
+	local ed = data.ed or (if blow then (blow.a + blow.b) / 2 else g.spot.d + 13) + 5
+	local x = g.ride.x
+	if not data.kick then
+		data.mark, data.kick, data.x = mid, if x < mid - 5 and mid > -9 then -1 else 1, mid -- kick: в какую сторону от него отбросит сани
+	end
+	local want = if data.kick > 0 then math.min(mid, x - BESIDE) else math.max(mid, x + BESIDE)
+	data.x += (want - data.x) * (1 - math.exp(-g.dt * (if g.t < 0 then 14 else 5)))
+	local ex = data.x
+	local down = Path.frame(ed, ex, math.max(Giants.floor(ex), -2.4)).Position
+	local list = spots
+	list[1], list[2], list[3] = hole - UP * DEEP, hole - UP * DEEP * 0.5, hole - UP * 26
 	local tall = 66
 	for i = 0, 10 do
 		local a = i / 10 * math.pi
 		local u = (1 - math.cos(a)) / 2
-		table.insert(list, hole:Lerp(down, u) + UP * tall * math.sin(a) ^ 0.92)
+		list[4 + i] = hole:Lerp(down, u) + UP * tall * math.sin(a) ^ 0.92
 	end
-	table.insert(list, down - UP * 30)
-	table.insert(list, down - UP * 130)
-	table.insert(list, down - UP * 420)
-	local c = Thread.curve(list)
-	g.data.arc, g.data.down, g.data.x, g.data.ed = c, down, ex, ed
+	list[15], list[16], list[17] = down - UP * 30, down - UP * 130, down - UP * 420
+	local c = Thread.curve(list, data.arc)
+	data.arc, data.down, data.ed = c, down, ed
 	-- Где кривая входит в дорогу: ближайшая к этому месту точка.
 	local best, at = math.huge, 0
 	for i, p in c.p do
@@ -106,7 +115,7 @@ local function arc(g: G, hole: Vector3): any
 			best, at = far, c.s[i]
 		end
 	end
-	g.data.long = at
+	data.long = at
 	return c
 end
 
@@ -161,7 +170,7 @@ local function frame(g: G, dt: number)
 	-- Бросок: с шеи на дугу, дальше голова тянет тело за собой.
 	local w, run, a = 0, 0, nil :: any
 	if g.track == "main" and t >= GO and g.live or data.launched then
-		a = data.arc or arc(g, base)
+		a = if data.arc and (t > 0.6 or away) then data.arc else arc(g, base)
 		if not data.launched then
 			data.launched = true
 			data.from = c.long - DEEP
@@ -213,9 +222,9 @@ local function frame(g: G, dt: number)
 		heap(g, "HoleA", base, (if t < -3.75 then 0.55 else 0.55 + 0.45 * step(t, -3.75, -3.1)) + boil * (0.2 + hum * 3) - step(t, 0.55, 0.95) * 1.5, 0)
 	end
 	local pour = if data.down then math.clamp(t / 0.07, 0, 1) else 0
-	heap(g, "HoleB", (data.down or base - UP * 60) + UP * 0.2, pour * (1.08 + (if t < 0.9 then hum * 1.4 else 0)) - step(t, 0.95, 1.6) * 1.5, 2)
+	heap(g, "HoleB", (if data.down then data.down - right * (data.kick * 5) else base - UP * 60) + UP * 0.2, pour * (0.94 + (if t < 0.9 then hum * 1.4 else 0)) - step(t, 0.95, 1.6) * 1.5, 2)
 	if t >= 0 and t < 0.8 and data.down then
-		puff(g, "spray", CFrame.new(data.down), 0.1)
+		puff(g, "spray", CFrame.new(data.down + right * data.kick * math.min(t * 70, 20)), 0.1) -- песок стеной идёт от норы через сани
 	end
 	if data.launched and t < 0.62 then
 		puff(g, "pour", CFrame.new(g.home.Position), 0.1)
@@ -270,7 +279,7 @@ look = {
 			local near = 1 - math.clamp((math.abs(g.ride.d + pos.d - ed) - 22) / 26, 0, 1)
 			near *= step(g.t, -0.3, 0) * (1 - step(g.t, 0.9, 1.1))
 			local x = g.data.x
-			local free = if pos.x > x or x < -10 then math.max(pos.x, x + 21) else math.min(pos.x, x - 19)
+			local free = if g.data.kick > 0 then math.max(pos.x, x + 30) else math.min(pos.x, x - 25)
 			pos.x += (free - pos.x) * near
 			pos.y -= 6 * near
 		end

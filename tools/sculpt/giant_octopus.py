@@ -12,7 +12,7 @@ bones = {'Body': (None, (0, 0, 1.0), (0, 0, 2)), 'Mid': ('Body', (0, 0, 4.0), (0
  'EyeL': ('Mid', tuple(EYE), tuple(EYE + A(0, -.5, 0))), 'LidL': ('Mid', tuple(EYE), tuple(EYE + A(0, -.5, 0))), 'BrowL': ('Mid', (1.8, -4.0, 6.0), (2.6, -3.8, 6)), 'Jaw': ('Mid', (0, -4.0, 2.75), (0, -4.8, 2.2)), 'CheekL': ('Mid', (3.0, -3.1, 3.0), (3.6, -3.3, 3)),
  **arm('L', 3.65, -2.3), 'ArmM1': ('Body', (0, -3.6, 1.35), (0, -4.6, 1.35)), **{k: v for k, v in arm('M', 0, -3.6).items() if k != 'ArmM1'},
  'LegAL1': ('Body', PA[0], PA[1]), 'LegAL2': ('LegAL1', (6.3, -2.3, .9), PA[3]), 'LegBL1': ('Body', PB[0], PB[1]), 'LegBL2': ('LegBL1', (5.5, 4.2, .9), PB[3]), 'LegC1': ('Body', PC[0], PC[1]), 'LegC2': ('LegC1', (.4, 6.6, .9), PC[3]), 'Pool': (None, (0, .6, 0), (0, .6, 1))}
-m = Model('giant_octopus', dict(Main='#8edb2f', Deep='#55ab22', Light='#d6f76e', Yellow='#ffdf3d', Orange='#ff9a2e', OrangeD='#f0702a', Sugar='#ffffff', Pink='#ff8aa8', Jam='#c81e62', JamL='#f5528f', Pith='#fff3d8', White='#fffdf6', Iris='#f2477f', Dark='#34123a', Mouth='#8c1c52', Glow='#ffffff'), bones, gait='fly')
+m = Model('giant_octopus', dict(Main='#8edb2f', Deep='#55ab22', Light='#d6f76e', Yellow='#ffdf3d', Orange='#ff9a2e', OrangeD='#f0702a', Sugar='#ffffff', Pink='#ff8aa8', Jam='#c81e62', JamL='#f5528f', Pith='#fff3d8', Belly='#ffc6b4', White='#fffdf6', Iris='#f2477f', Dark='#34123a', Mouth='#8c1c52', Glow='#ffffff'), bones, gait='fly')
 m.flat = .004
 
 # ---------- купол: горка с мягкими рёбрами, как из формочки ----------
@@ -65,11 +65,11 @@ def limb(n, x, y, mirror):
     # цвет: лайм, жёлтый, апельсин; низ светлый
     first = len(m.t); m.loft(G, ['Main'], [wa(n, s) for s in T] + [wa(n, 1)], 'web_arm' + n, mirror=mirror)      # web: кольца нужны для сгиба, экспорт их не склеивает
     for q in m.t[first:]:
-        c = q[1].mean(0); s = -(c[1] - y) / LEN; no = np.cross(q[1][1] - q[1][0], q[1][2] - q[1][0]); q[0] = 'Pith' if no[2] < -.35 * np.linalg.norm(no) else ('Main' if s < .27 else 'Light' if s < .42 else 'Yellow' if s < .72 else 'Orange')
+        c = q[1].mean(0); s = -(c[1] - y) / LEN; no = np.cross(q[1][1] - q[1][0], q[1][2] - q[1][0]); q[0] = 'Belly' if no[2] < -.35 * np.linalg.norm(no) else ('Main' if s < .27 else 'Light' if s < .42 else 'Yellow' if s < .72 else 'Orange')
     for s in (.3, .42, .54):      # присоски по одной, на лопатке в два ряда
-        k = t(s) * .62; p = o + A(0, -LEN * s, -k * .86); q = lambda r, z: [p + A(math.cos(a) * r, math.sin(a) * r, -z) for a in np.arange(7) * 2 * math.pi / 7]; m.loft([q(.42, -.1), q(.46, .16), q(.24, .18)], ['Pink', 'JamL'], [wa(n, s)] * 3, 'suck' + n, mirror=mirror)
+        k = t(s) * .62; p = o + A(0, -LEN * s, -k * .86); q = lambda r, z: [p + A(math.cos(a) * r, math.sin(a) * r, -z) for a in np.arange(7) * 2 * math.pi / 7]; m.loft([q(.6, -.1), q(.66, .2), q(.34, .22)], ['Pink', 'JamL'], [wa(n, s)] * 3, 'suck' + n, mirror=mirror)
     for s, x_ in ((.7, .5), (.78, .8), (.86, .8), (.93, .55)):
-        for sx in (-1, 1): p = o + A(x_ * sx, -LEN * s, -t(s) * .62 * .8); r0 = .5 if .75 < s < .9 else .38; q = lambda r, z: [p + A(math.cos(a) * r, math.sin(a) * r, -z) for a in np.arange(7) * 2 * math.pi / 7]; m.loft([q(r0 * .92, -.1), q(r0, .15), q(r0 * .5, .17)], ['Pink', 'JamL'], [wa(n, s)] * 3, 'suck' + n, mirror=mirror)
+        for sx in (-1, 1): p = o + A(x_ * sx, -LEN * s, -t(s) * .62 * .8); r0 = .72 if .75 < s < .9 else .54; q = lambda r, z: [p + A(math.cos(a) * r, math.sin(a) * r, -z) for a in np.arange(7) * 2 * math.pi / 7]; m.loft([q(r0 * .92, -.1), q(r0, .15), q(r0 * .5, .17)], ['Pink', 'JamL'], [wa(n, s)] * 3, 'suck' + n, mirror=mirror)
     old = rnd.uniform(-1, 1, (60, 2))
     for i in range(26 if n == 'M' else 22): s, v = .28 + .68 * ((i * .618) % 1), old[i][0]; ww = w(s) * .8 * v; p = o + A(ww, -LEN * s, t(s) * math.sqrt(max(0, 1 - (.8 * v) ** 2)) * .93); f0 = len(m.t); grain(p, A(v * .5, 0, 1), .17 + .06 * (i % 3), wa(n, s))
 limb('M', 0, -3.6, False); limb('L', 3.65, -2.3, True); 

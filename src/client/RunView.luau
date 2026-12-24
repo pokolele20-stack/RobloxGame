@@ -356,7 +356,7 @@ local function giant(s: Sim.State, e: Sim.Event)
 		TrackView.open(s.d - room[1], s.d + room[2], s.taken)
 	elseif e.kind == "giant_hit" then
 		local g = Giants.now()
-		party:bump(if g then -g.side else -1, 1)
+		party:bump(if g then g.data.kick or -g.side else -1, 1)
 		Fx.burst(party.frame, 22, { color = Color3.new(1, 1, 1), size = 3.4, life = 0.7, speed = 30, smoke = true })
 		Sound.play("crash", 0.9)
 		Hud.combo(0)

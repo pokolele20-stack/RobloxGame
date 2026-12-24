@@ -16,6 +16,7 @@ local SUGAR = { "FFFFFF", "FFE3F1" }
 local UP = Vector3.yAxis
 local CUT = { 0, 0.17, 0.34, 0.51, 0.68, 0.84 }
 local ARMS = { "ArmL", "ArmM", "ArmR" } -- по порядку ударов: левая ближе к игроку
+local BESIDE = 14.5 -- середина лопатки не ближе этого к середине саней
 local LATE = { 0, 0.36, 0.72 } -- шлепки: так их расставляет Strike
 
 -- Body: { наклон, поворот, завал, вбок, вверх, вперёд } в studs. Mid и Top поднимают купол, FlankL раздаёт его вбок.
@@ -103,6 +104,11 @@ local function target(g: G, n: number, s: Vector3): (Vector3, Vector3, Vector3, 
 	else
 		d0, d1, x = g.at - (2 - n) * 34, g.at - (2 - n) * 34 + (if n == 1 then -36 else 36), -18 + n * 9
 	end
+	-- Лопатка хлопает рядом с санями, а не по ним: сбивает волна. Крайние ряды уступают к обочине, средний туда, где саней нет.
+	local shift = g.data.shift
+	if blow and shift then
+		x += shift[n]
+	end
 	local a, b = Path.frame(d0, x, 3.1).Position, Path.frame(d1, x, 2.9).Position
 	local flat = (a - s) * Vector3.new(1, 0, 1)
 	return a, b, flat.Unit, flat.Magnitude
@@ -127,7 +133,7 @@ end
 local function laid(g: G, n: number, s: Vector3, low: number): { Vector3 }
 	local a, b, to, far = target(g, n, s)
 	local along = (b - a).Unit
-	local top = math.clamp(far * 0.52, 22, 40)
+	local top = math.clamp(far * 0.6, 28, 52)
 	local _, r = side(g)
 	local past = if n == 2 then r * 9 else Vector3.zero
 	return { s, s + to * far * 0.16 + UP * top * 0.62 + past, s + to * far * 0.42 + UP * top, s + to * far * 0.76 + UP * top * 0.8 - along * 6, a - along * 2 + UP * (3.5 - low), a + along * 17 - UP * low, b - along * 0.5 - UP * low }
@@ -225,7 +231,14 @@ local function limb(g: G, n: number, body: CFrame, clock: number)
 	for i = 1, 7 do
 		-- Плечо идёт первым, кончик последним.
 		local v = ease(math.clamp(u * (1 + lag) - lag * (i - 1) / 6, 0, 1))
-		mine.p[i] = (old :: { Vector3 })[i]:Lerp(new[i], v)
+		local p, q = (old :: { Vector3 })[i], new[i]
+		if b.ease == "whip" then
+			-- Шлепок сверху: сперва над местом, потом вниз. Наискось лапа прошла бы сквозь упряжку.
+			local w = math.clamp(v * 1.6, 0, 1)
+			mine.p[i] = Vector3.new(p.X + (q.X - p.X) * w, p.Y + (q.Y - p.Y) * v * v, p.Z + (q.Z - p.Z) * w)
+		else
+			mine.p[i] = p:Lerp(q, v)
+		end
 	end
 	local f0 = if a then FLAT[a.to] or 0 else mine.was
 	mine.flat = f0 + ((FLAT[b.to] or 0) - f0) * ease(u)
@@ -265,6 +278,34 @@ local function frame(g: G, dt: number)
 	data.clock = clock
 	if g.live then -- быстрые сани уезжают раньше последнего шлепка, а лапе всё равно надо лечь на своё место
 		data.blows = g.live.blows
+	end
+	if data.blows and g.track == "main" then
+		local shift = data.shift or { 0, 0, 0 }
+		data.shift = shift
+		data.turned = data.turned or {}
+		for n, late in LATE do
+			local blow = data.blows[n]
+			if t < late - 0.6 or not blow then
+				continue
+			end
+			local sx = g.ride.x
+			local gap = blow.x - sx
+			local want = 0
+			local over = g.ride.d + 60 > blow.a and g.ride.d - 10 < blow.b
+			if over and math.abs(gap) < BESIDE and t < late + 0.8 then
+				local way = data.turned[n]
+				if not way then
+					way = if math.abs(blow.x) > 4 then math.sign(blow.x) elseif gap >= 0 then 1 else -1
+					data.turned[n] = way
+				end
+				want = sx + way * BESIDE - blow.x
+				data.kick = -way
+			else
+				data.turned[n] = nil
+				want = if t > late then shift[n] else 0
+			end
+			shift[n] += (want - shift[n]) * (1 - math.exp(-dt * 16))
+		end
 	end
 	local o, i = g.now, g.slot.Body
 	if (g.track == "hit" or g.track == "miss") and g.since > 0.36 and not data.moved then
@@ -334,7 +375,7 @@ local function slap(n: number): (G) -> ()
 end
 
 local look: Giants.Look = {
-	id = "giant_octopus", height = 40, x = 76, d = 20, ahead = { 0.36, 0, 1e4 }, yaw = 32, reach = 0, turn = 1.25,
+	id = "giant_octopus", height = 40, x = 76, d = 20, ahead = { 0.36, 0, 1e4 }, yaw = 32, reach = 0, turn = function(g: G): number return if g.hit then 1.6 else 1.25 end, -- над задетыми санями лапа сначала поднимается
 	poses = poses,
 	main = {
 		{ at = -4.95, pose = "sleep" }, { at = -4.75, pose = "stir" }, { at = -4.42, pose = "stir" }, { at = -4.2, pose = "coil" }, { at = -3.96, pose = "pop", ease = "rise" }, { at = -3.8, pose = "pop" },
@@ -363,6 +404,18 @@ local look: Giants.Look = {
 		local k = step(g.t, -1.3, -0.8) * (1 - step(g.t, -0.1, 0.25))
 		pos.d -= 8 * k
 		look.y += 4 * k
+		-- Лапа отлипает рядом с камерой: та держится от неё подальше.
+		local near, shift = step(g.t, 0.3, 0.6) * (1 - step(g.t, 1.15, 1.4)), g.data.shift
+		if near > 0 and shift then
+			local edge = -40
+			for n, blow in g.data.blows do
+				local x = blow.x + shift[n]
+				if x < g.ride.x then
+					edge = math.max(edge, x)
+				end
+			end
+			pos.x += (math.max(pos.x, edge + 31) - pos.x) * near
+		end
 	end,
 	cues = {
 		{ at = -4.72, act = function()
