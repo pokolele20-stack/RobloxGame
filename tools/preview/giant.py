@@ -1,13 +1,14 @@
 """Великан без облака и Studio: настоящий Giants.luau и файл великана исполняются в luau CLI, здесь только рисуются. Секунды вместо минут.
-python3 -I tools/preview/giant.py snow [dodge|hit|still] [вид: side|near|front|sled|top|back] [кадров в секунду] [от,до в секундах от удара]
-Лист: out/giant_<мир>_<режим>_<вид>.jpg. SPEED: скорость саней, SHIFT: сдвиг неподвижной камеры вдоль дороги. В отчёте: насколько тело уходит под землю или висит, едет ли стоящая лапа, рывки, самое близкое к саням место.
-Окончательный вид всё равно смотри сценой giant (shoot.sh): там свет, земля, частицы и камера игры."""
+python3 -I tools/preview/giant.py snow [dodge|hit|still] [вид: game|side|near|front|top|back|left] [кадров в секунду] [от,до в секундах от удара]
+Лист: out/giant_<мир>_<режим>_<вид>.jpg. В отчёте: насколько тело уходит под землю или висит, рывки, самое близкое к саням место, когда сетка пересекла сани или упряжку.
+game это камера заезда вместе с поправками великана, PHONE=1 даёт пропорции телефона. SPEED: скорость саней, WIDE: ширина кадра, FOV, SHIFT: сдвиг неподвижной камеры вдоль дороги.
+SIDE=right: удар с другой стороны (dice[1] > 0,5). Окончательный вид всё равно смотри сценой giant (shoot.sh): там свет, земля, частицы и камера игры."""
 import sys, json, re, pathlib, subprocess, os, math
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 root = pathlib.Path(__file__).resolve().parents[2]; a = sys.argv[1:] + [''] * 5
 zone, mode, view, fps = a[0] or 'snow', a[1] or 'dodge', a[2] or 'side', int(a[3] or 8); lo, hi = map(float, (a[4] or '-5,5.2').split(',')); speed = float(os.environ.get('SPEED', 95))
-src = {p.stem: p.read_text() for p in [*(root / 'src/shared').glob('*.luau'), root / 'src/client/Giants.luau', *(root / 'src/client/giants').glob('*.luau')] if p.stem not in ('Net', 'L10n')}
+src = {p.stem: p.read_text() for p in [*(root / 'src/shared').glob('*.luau'), root / 'src/client/Giants.luau', root / 'src/client/Thread.luau', *(root / 'src/client/giants').glob('*.luau')] if p.stem not in ('Net', 'L10n')}
 ids = [m for z in (root / 'src/client/giants').glob('*.luau') for m in re.findall(r'id = "(\w+)"', z.read_text())]; rigs = []
 for i in ids:
     j = json.loads((root / f'assets/models/{i}.json').read_text()); names = list(j['nodes']); order = []
@@ -15,8 +16,8 @@ for i in ids:
         if n not in order: (add(j['nodes'][n]['parent']) if 'parent' in j['nodes'][n] else 0); order.append(n)
     [add(n) for n in names]
     rigs.append('%s = { height = %s, nodes = { %s } }' % (i, j['core'][1], ', '.join('{ "%s", %d, %s }' % (n, order.index(j['nodes'][n]['parent']) + 1 if 'parent' in j['nodes'][n] else 0, ', '.join(map(str, j['nodes'][n]['pivot']))) for n in order)))
-clean = lambda s: re.sub(r'(?<![\w.])(Balance|Track|Sim|Zones|PetData|Eggs|Weather|Journey|Merchant|Strike|Giants|Rig|Make)\.([A-Z][A-Z_]*[a-z]\w*)(?=\??\s*[,)}=\n]| \|)', 'any', re.sub(r'^\s*export type', 'type', s, flags=re.M))
-head = (root / 'tools/preview/giant.luau').read_text().replace('--RIG', '{ ' + ', '.join(rigs) + ' }').replace('--ARGS', f'"{zone}", "{mode}", {speed}, {fps}')
+clean = lambda s: re.sub(r'(?<![\w.])(Balance|Track|Sim|Zones|PetData|Eggs|Weather|Journey|Merchant|Strike|Giants|Rig|Make|Thread)\.([A-Z][A-Z_]*[a-z]\w*)(?=\??\s*[,)}=\n]| \|)', 'any', re.sub(r'^\s*export type', 'type', s, flags=re.M))
+head = (root / 'tools/preview/giant.luau').read_text().replace('--RIG', '{ ' + ', '.join(rigs) + ' }').replace('--SIDE', repr(os.environ.get('SIDE', '')).replace("'", '"')).replace('--ARGS', f'"{zone}", "{mode}", {speed}, {fps}')
 top, tail = head.split('-- ---------- клиентские соседи ----------')
 code = 'local __m, __c = {}, {}\n' + top + '\n'.join(f'__m["{n}"] = function()\n{clean(s)}\nend' for n, s in src.items()) + '\n' + tail
 f = root / 'out/giant.luau'; f.parent.mkdir(exist_ok=True); f.write_text(code)
@@ -38,53 +39,74 @@ def skin(fr):
 info = [l for l in lines if l.startswith('ВСТРЕЧА')][0].split('\t'); D = float(info[1]) + float(os.environ.get('SHIFT', 0)); H = 27.5
 floor = lambda x: np.where(np.abs(x) < 28, .05, np.where(np.abs(x) < 31.5, 1.4, -2.4))
 def cam(fr):
+    g = fr[1].split(); far, sd = float(g[8]) - 17, int(g[9])      # великан стоит дальше или слева: камера вместе с ним
+    if view in ('game', 'sled'): q = [float(x) for x in g[10:17]]; return (q[1], q[2], -q[0]), (q[4], q[5], -q[3]), q[6]
+    eye, to, fov = _cam(fr); fov = float(os.environ.get('FOV', fov))
+    return (eye[0] * sd, eye[1], eye[2] - far), (to[0] * sd, to[1], to[2] - far), fov
+def _cam(fr):
     d, x, y = (float(q) for q in fr[1].split()[3:6])
     if view == 'side': return (-62, 34, -(D - 88)), (38, 18, -(D + 14)), 50
     if view == 'near': return (14, 26, -(D - 62)), (76, 19, -(D + 14)), 48
+    if view == 'left': return (14, 26, -(D - 78)), (-60, 22, -(D + 17)), 50      # там, где он показывается впереди слева
     if view == 'front': return (-40, 24, -(D + 20)), (60, 20, -(D + 17)), 60
     if view == 'back': return (150, 45, -(D + 90)), (40, 12, -(D + 17)), 50
     if view == 'top': return (30, 190, -(D + 12)), (30.1, 0, -(D + 17)), 50
-    return (x * .6 - 4, 23 + y * .3, -(d - 31)), (x * .5 + 8, 5, -(d + 45)), 72
-ground, verge, edge = re.search(r'id = "%s".*?ground = c\("(\w+)"\), side = c\("(\w+)"\), edge = c\("(\w+)"\)' % zone, (root / 'src/shared/Zones.luau').read_text()).groups(); tone = lambda h, k: '#%02x%02x%02x' % tuple(int(int(h[i:i + 2], 16) * k) for i in (0, 2, 4))
-wide, tall = 480, 270; light = np.array([-.35, .8, .5]); light /= np.linalg.norm(light)
+    raise SystemExit('нет вида ' + view)
+ZC = re.search(r'id = "%s".*?ground = c\("(\w+)"\), side = c\("(\w+)"\), edge = c\("(\w+)"\), sky = c\("(\w+)"' % zone, src['Zones']).groups(); mixc = lambda a, k: tuple(int(int(a[i:i + 2], 16) * k) for i in (0, 2, 4))
+wide = int(os.environ.get('WIDE', 480)); tall = wide * 390 // 844 if os.environ.get('PHONE') else wide * 9 // 16; light = np.array([-.35, .8, .5]); light /= np.linalg.norm(light)
+# Глубина по точкам: сортировка треугольников целиком пускала брюшко сквозь щёки.
+def solid(im, s, z, c, quads):
+    for e, p, k in quads:
+        for i in ((0, 1, 2), (0, 2, 3)): s, z, c = np.concatenate([s, p[list(i)][None]]), np.concatenate([z, e[list(i)][None]]), np.concatenate([c, np.array(k)[None]])
+    a = np.array(im); lo = np.maximum(np.floor(s.min(1)).astype(int), 0); hi = np.minimum(np.ceil(s.max(1)).astype(int), [wide - 1, tall - 1]); n = np.maximum(hi - lo + 1, 0); m = n[:, 0] * n[:, 1]
+    if not m.sum(): return im
+    i = np.repeat(np.arange(len(m)), m); k = np.arange(len(i)) - np.repeat(np.cumsum(m) - m, m); x, y = lo[i, 0] + k % n[i, 0], lo[i, 1] + k // n[i, 0]
+    A, B_, C = s[:, 0], s[:, 1], s[:, 2]; det = (B_[:, 0] - A[:, 0]) * (C[:, 1] - A[:, 1]) - (C[:, 0] - A[:, 0]) * (B_[:, 1] - A[:, 1]); det = np.where(abs(det) < 1e-9, 1e-9, det)
+    u = ((x - A[i, 0]) * (C[i, 1] - A[i, 1]) - (C[i, 0] - A[i, 0]) * (y - A[i, 1])) / det[i]; v = ((B_[i, 0] - A[i, 0]) * (y - A[i, 1]) - (x - A[i, 0]) * (B_[i, 1] - A[i, 1])) / det[i]
+    ok = (u >= -.02) & (v >= -.02) & (u + v <= 1.02); i, x, y, u, v = i[ok], x[ok], y[ok], u[ok], v[ok]; d = z[i, 0] + u * (z[i, 1] - z[i, 0]) + v * (z[i, 2] - z[i, 0])
+    o = np.argsort(-d, kind='stable'); a[y[o], x[o]] = c[i[o]]; return Image.fromarray(a)
 def draw(fr):
     v = skin(fr); eye, to, fov = cam(fr); eye, to = np.array(eye, float), np.array(to, float); z = eye - to; z /= np.linalg.norm(z); x = np.cross((0, 1, 0), z); x /= np.linalg.norm(x); y = np.cross(z, x); foc = tall / 2 / math.tan(math.radians(fov) / 2)
-    im = Image.new('RGB', (wide, tall), '#bfe2fb'); dr = ImageDraw.Draw(im, 'RGBA')
+    im = Image.new('RGB', (wide, tall), '#' + ZC[3]); dr = ImageDraw.Draw(im, 'RGBA')
     def pr(q):
         q = np.asarray(q, float) - eye; dz = -(q @ z); return np.stack([wide / 2 + (q @ x) * foc / np.maximum(dz, 1), tall / 2 - (q @ y) * foc / np.maximum(dz, 1)], -1), dz
     def quad(q, c):
         q = np.asarray(q, float); n = 12; u = np.linspace(0, 1, n + 1); poly = [q[i] + (q[(i + 1) % 4] - q[i]) * t for i in range(4) for t in u[:-1]]; s, dz = pr(poly); s = s[dz > 2]
         if len(s) > 2: dr.polygon([tuple(p) for p in s], fill=c)
-    far, near = -(D + 420), -(D - 420); quad([(31, -2.4, far), (400, -2.4, far), (400, -2.4, near), (31, -2.4, near)], '#' + verge); quad([(-400, -2.4, far), (-31, -2.4, far), (-31, -2.4, near), (-400, -2.4, near)], '#' + verge)
-    for k in range(-420, 420, 24): quad([(-H, 0, -(D + k)), (H, 0, -(D + k)), (H, 0, -(D + k + 24)), (-H, 0, -(D + k + 24))], tone(ground, 1) if k // 24 % 2 else tone(ground, .94))
-    quad([(-31, 1.4, far), (-28, 1.4, far), (-28, 1.4, near), (-31, 1.4, near)], '#' + edge); quad([(28, 1.4, far), (31, 1.4, far), (31, 1.4, near), (28, 1.4, near)], '#' + edge)
+    far, near = -(D + 900), -(D - 900); quad([(31, -2.4, far), (400, -2.4, far), (400, -2.4, near), (31, -2.4, near)], '#' + ZC[1]); quad([(-400, -2.4, far), (-31, -2.4, far), (-31, -2.4, near), (-400, -2.4, near)], '#' + ZC[1])
+    for k in range(-888, 888, 24): quad([(-H, 0, -(D + k)), (H, 0, -(D + k)), (H, 0, -(D + k + 24)), (-H, 0, -(D + k + 24))], mixc(ZC[0], 1) if k // 24 % 2 else mixc(ZC[0], .94))
+    quad([(-31, 1.4, far), (-28, 1.4, far), (-28, 1.4, near), (-31, 1.4, near)], '#' + ZC[2]); quad([(28, 1.4, far), (31, 1.4, far), (31, 1.4, near), (28, 1.4, near)], '#' + ZC[2])
     for b in filter(None, fr[3].split(';')):
         q = b.split(','); n = [float(g) for g in q[:15]]; M = np.array(n[6:15]).reshape(3, 3); c = np.array(n[3:6]); X, Z = M[:, 0] * n[0] / 2, M[:, 2] * n[2] / 2; h = q[15]; quad([c + X + Z, c + X - Z, c - X - Z, c - X + Z], (int(h[:2], 16), int(h[2:4], 16), int(h[4:], 16), int(255 * (1 - float(q[16])))))
     t = v.reshape(-1, 3, 3); m = t.mean(1); ok = m[:, 1] > floor(m[:, 0]) - .2; sh = t.copy(); sh[..., 1] = floor(m[:, 0])[:, None]; s, dz = pr(sh)
     lay = Image.new('L', (wide, tall)); dl = ImageDraw.Draw(lay)
     for i in np.nonzero(ok & (dz.min(1) > 2))[0]: dl.polygon([tuple(p) for p in s[i]], fill=70)
-    im.paste(Image.new('RGB', im.size, '#33507a'), mask=lay); dr = ImageDraw.Draw(im, 'RGBA')
+    im.paste(Image.new('RGB', im.size, mixc(ZC[1], .45)), mask=lay); dr = ImageDraw.Draw(im, 'RGBA')
     no = np.cross(t[:, 2] - t[:, 0], t[:, 1] - t[:, 0]); no /= np.maximum(np.linalg.norm(no, axis=1, keepdims=True), 1e-9); face = ((eye - m) * no).sum(1) > 0; li = .66 + .42 * np.maximum(0, no @ light); col = np.clip(rgb * li[:, None], 0, 255).astype(int); s, dz = pr(t); see = ok & face & (dz.min(1) > 2)
-    items = [(dz[i].mean(), s[i], tuple(col[i])) for i in np.nonzero(see)[0]]; d, sx, sy = (float(q) for q in fr[1].split()[3:6])
+    items = []; d, sx, sy = (float(q) for q in fr[1].split()[3:6])
     for x0, x1, y0, y1, d0, d1, c in ((-3, 3, 0, 5, -6, 6, (200, 60, 50)), (-5, 5, 0, 7, 12, 34, (90, 90, 190))):     # сани и упряжка коробками
         for nx, q in ((0, [(x0, y1, d0), (x1, y1, d0), (x1, y1, d1), (x0, y1, d1)]), (1, [(x1, y0, d0), (x1, y1, d0), (x1, y1, d1), (x1, y0, d1)]), (2, [(x0, y0, d0), (x1, y0, d0), (x1, y1, d0), (x0, y1, d0)]), (1, [(x0, y0, d0), (x0, y1, d0), (x0, y1, d1), (x0, y0, d1)])):
             p, e = pr([(sx + u[0], sy + u[1], -(d + u[2])) for u in q])
-            if e.min() > 2: items.append((e.mean() - (2 if nx == 0 else 0), p, tuple(int(g * (1, .8, .7)[nx]) for g in c)))
-    for _, p, c in sorted(items, key=lambda q: -q[0]): dr.polygon([tuple(q) for q in p], fill=c)
+            if e.min() > 2: items.append((e, p, tuple(int(g * (1, .8, .7)[nx]) for g in c)))
+    im.paste(solid(im, s[see], dz[see], col[see], items)); dr = ImageDraw.Draw(im, 'RGBA')
     for b in filter(None, fr[4].split(';')):
         q = b.split(','); p, e = pr([[float(g) for g in q[1:4]]]); w = float(q[4]) * 1.6 * foc / max(e[0], 1); dr.ellipse((p[0][0] - w, p[0][1] - w, p[0][0] + w, p[0][1] + w), fill=(*(int(q[5][i:i + 2], 16) for i in (0, 2, 4)), 110))
-    g = fr[1].split(); dr.text((6, 4), f't {float(g[0]):+.2f} {g[1]} {float(g[2]):.2f}' if g[1] != 'main' else f't {float(g[0]):+.2f}', fill='#123', font=ImageFont.load_default(14)); return im
+    g = fr[1].split(); dr.text((6, 4), f't {float(g[0]):+.2f} {g[1]} {float(g[2]):.2f}' if g[1] != 'main' else f't {float(g[0]):+.2f}', fill='#123' if zone not in ('shroom', 'space', 'lava') else '#fff', font=ImageFont.load_default(14)); return im
 # ---------- отчёт ----------
-was = None; rep = []; low = []; close = 1e9; when = 0
+was = None; rep = []; low = []; close = 1e9; when = 0; into = {}
 for i, fr in enumerate(frames):
     v = skin(fr); g = fr[1].split(); t, d, x = float(g[0]), float(g[3]), float(g[4]); b = v[~apart]; gap = (b[:, 1] - floor(b[:, 0])); low.append((t, g[1], bn[B[~apart][gap.argmin(), 0]], gap.min(), np.sort(gap)[len(gap) // 50])); near = b[(np.abs(-b[:, 2] - d - 12) < 24) & (b[:, 1] < 12) & (gap > .5)]
     if len(near) and np.abs(near[:, 0] - x).min() < close: close, when = np.abs(near[:, 0] - x).min(), t
+    y = float(g[5]); m = v.reshape(-1, 3, 3); m = np.concatenate([m.mean(1), (m[:, 0] + m[:, 1]) / 2, (m[:, 1] + m[:, 2]) / 2, (m[:, 0] + m[:, 2]) / 2, v]); own = np.repeat(B[::3, 0], 4).reshape(-1, 4).T.reshape(-1); own = np.concatenate([own, B[:, 0]])
+    for name, r, h, d0, d1 in (('сани', 3.4, 9, -7, 7), ('упряжка', 5, 8, 12, 36)):
+        q = (np.abs(m[:, 0] - x) < r) & (m[:, 1] > .4) & (m[:, 1] > y) & (m[:, 1] < y + h) & (-m[:, 2] - d > d0) & (-m[:, 2] - d < d1)
+        if q.any(): into.setdefault((name, bn[np.bincount(own[q]).argmax()]), []).append(t)
     c = b.mean(0)
     if was is not None and len(was) > 1:
         j = np.linalg.norm(c - 2 * was[-1] + was[-2]) * 60
         if j > 130 and abs(t) > .1: rep.append(f'рывок тела {j:.0f} studs/с на t {t:.2f} {g[1]} {g[2]}')
     was = [*(was or []), c][-2:]
-print('низ тела против земли (мин и нижние 2 % точек):'); print(' | '.join(f'{q[0]:+.1f}{"" if q[1] == "main" else q[1][0]}:{q[3]:.1f} {q[2]}/{q[4]:.1f}' for q in low[::15])); print('ближе всего к упряжке по ширине', round(close, 1), 'на t', round(when, 2)); print('\n'.join(rep[:12]))
+print('низ тела против земли (мин и нижние 2 % точек):'); print(' | '.join(f'{q[0]:+.1f}{"" if q[1] == "main" else q[1][0]}:{q[3]:.1f} {q[2]}/{q[4]:.1f}' for q in low[::15])); print('ближе всего к упряжке по ширине', round(close, 1), 'на t', round(when, 2)); print('сетка в санях или упряжке:', ', '.join(f'{k[0]} {k[1]} {min(q):.2f}..{max(q):.2f}' for k, q in into.items()) or 'нет'); print('\n'.join(rep[:12]))
 print('события', ' | '.join(f'{fr[1].split()[0]} {fr[5]}' for fr in frames if len(fr) > 5 and fr[5]))
 pick = []; last = -99
 for fr in frames:

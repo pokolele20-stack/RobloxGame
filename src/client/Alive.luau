@@ -617,6 +617,17 @@ function Alive.smash(view: any, forward: Vector3): boolean
 	return true
 end
 
+-- Предмет убирают со своего места без падения: качать его больше не надо.
+function Alive.forget(model: Model)
+	for i, p in props do
+		if p.model == model then
+			props[i] = props[#props]
+			props[#props] = nil
+			break
+		end
+	end
+end
+
 -- Дерево, которое снёс хранитель: валится от него, подпрыгивает на кроне и тает. Вал и камни разлетаются.
 type Fall = { model: Model, parts: { BasePart }, rel: { CFrame }, at: CFrame, axis: Vector3, away: Vector3, turn: number, spin: number, age: number }
 local falls: { Fall } = {}

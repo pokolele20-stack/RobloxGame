@@ -66,9 +66,9 @@ function CFrame.fromAxisAngle(v, a) return axis(v, a) end
 function CFrame.fromEulerAnglesYXZ(x, y, z) return axis(V.new(0, 1, 0), y) * axis(V.new(1, 0, 0), x) * axis(V.new(0, 0, 1), z) end
 CFrame.fromOrientation = CFrame.fromEulerAnglesYXZ
 function CFrame.Angles(x, y, z) return axis(V.new(1, 0, 0), x) * axis(V.new(0, 1, 0), y) * axis(V.new(0, 0, 1), z) end
-function CFrame.lookAt(a, b)
+function CFrame.lookAt(a, b, up)
 	local z = (a - b).Unit
-	local x = V.new(0, 1, 0):Cross(z).Unit
+	local x = (up or V.new(0, 1, 0)):Cross(z).Unit
 	local y = z:Cross(x)
 	return cf(a, { x.X, y.X, z.X, x.Y, y.Y, z.Y, x.Z, y.Z, z.Z })
 end
@@ -111,6 +111,7 @@ local function require(m) local n = if type(m) == "table" then m.Name else m if 
 
 -- ---------- клиентские соседи ----------
 local JSON_RIG = --RIG
+local BARS = {}
 local Rig = { root = Instance.new("Folder") }
 Rig.__index = Rig
 function Rig.exists(id) return JSON_RIG[id] ~= nil end
@@ -132,8 +133,15 @@ end
 function Rig.place(self, root) self.root = root for _, n in self.nodes do n.world = (if n.parent then self.nodes[n.parent].world else root) * n.offset * n.rot end end
 function Rig.node(self, name) return self.nodes[self.index[name]].world end
 function Rig.destroy() end
+-- Предмет набора: на листе это столбик.
+function Rig.static(id, height, at)
+	local p = Instance.new("Part") p.Size, p.CFrame, p.Color, p.Transparency = V.new(16, 1, 16), at, Color3.fromHex("FF5CAE"), 0
+	table.insert(BARS, p)
+	function p.PivotTo(self, to) self.CFrame = to * CFrame.new(0, height or 6, 0) end
+	return p
+end
 __c.Rig = Rig
-local BARS, NEWS = {}, {}
+local NEWS = {}
 local function news(k) return function(a, b, c) table.insert(NEWS, k .. (if type(a) == "string" then ":" .. a .. ":" .. tostring(b) else "")) return {} end end
 __c.Make = {
 	part = function(size, at, color) local p = Instance.new("Part") p.Size, p.CFrame, p.Color, p.Transparency = size, at, color, 0 table.insert(BARS, p) return p end,
@@ -143,7 +151,7 @@ __c.Make = {
 __c.Fx = setmetatable({}, { __index = function(_, k) return news(k) end })
 __c.Sound = { play = news("sound") }
 __c.Alive = { push = news("push") }
-__c.TrackView = { sweep = function(...) news("sweep")() return {} end }
+__c.TrackView = { sweep = function(...) return {} end, clearing = function() end }
 __c.Path = { START_Z = -190, frame = function(d, x, y) return CFrame.new(x or 0, y or 0, -d) end }
 
 -- ---------- встреча ----------
@@ -152,9 +160,10 @@ local ZONE, MODE, SPEED, FPS = --ARGS
 for i, z in Zones.list do if z.id == ZONE then ZONE = i end end
 Strike.AWAKE[ZONE] = true
 local seed, spot
+local SIDE = --SIDE
 for n = 1, 300 do
 	for _, s in Track.giantsOf(n * 70 + 13) do
-		if s.zone == ZONE and s.dice[1] < 0.5 then seed, spot = n * 70 + 13, s break end
+		if s.zone == ZONE and (s.dice[1] < 0.5) == (SIDE ~= "right") then seed, spot = n * 70 + 13, s break end
 	end
 	if spot then break end
 end
@@ -162,15 +171,19 @@ local s = Sim.new(seed, { speed = 0, cruise = SPEED, shields = 0, magnet = 0, ni
 s.d, s.v, s.lead, s.ghost, s.wildNext, s.x, s.giantNext = spot.d - SPEED * 5.4, SPEED, 200, 0, 999, if MODE == "hit" then 6 else -2, spot.id
 Sim.clear(s, { 50, SPEED * 9 })
 local function row(c, scale) return { c.p.X, c.p.Y, c.p.Z, unpack(c.r) } end
-local function out(v) local t = {} for i, x in v do t[i] = string.format("%.4g", x) end return table.concat(t, ",") end
+local function out(v) local t = {} for i, x in v do t[i] = string.format(if math.abs(x) > 100 then "%.3f" else "%.5g", x) end return table.concat(t, ",") end
 print("ВСТРЕЧА", spot.d, seed)
 local G
+local struck, camPos, camLook = {}, nil, nil
 for k = 1, 60 * 14 do
 	s.v, s.lead, s.shield = if MODE == "hit" and s.giant and s.giant.hit then s.v else SPEED, 200, 0
 	local g = s.giant
 	local steer, jump = 0, false
+	if g and MODE == "hit" and g.t > 0.3 and not g.hit then
+		steer = if g.shape == "wind" then -1 else math.clamp((g.blows[1].x - s.x) / 4, -1, 1) -- прямо в метку
+	end
 	if g and MODE == "dodge" then
-		local to = Strike.free(g, s.x, 2) or Strike.free(g, s.x, 0.6) -- у змейки проезд уже
+		local to = if g.shape == "wind" then 4 else Strike.free(g, s.x, 2) or Strike.free(g, s.x, 0.6) -- у змейки проезд уже
 		steer = if to and g.t > 0.4 then math.clamp((to - s.x) / 4, -1, 1) else 0
 		jump = g.shape == "wave" and (Strike.span(g.blows[1], g.t) - s.d) / (s.v + g.blows[1].run) < 0.3
 	end
@@ -179,6 +192,24 @@ for k = 1, 60 * 14 do
 	Giants.update(1 / 60, s)
 	G = Giants.now()
 	if not G or (G.track ~= "main" and G.since > (if G.look.gone then 3.2 else 4.6)) then if G then break end continue end
+	-- Камера заезда: те же числа, что в RunView.camera для упряжки средних зверей, и поправка великана.
+	local pos, look = { d = -34, x = s.x * 0.62, y = 30 + s.y * 0.35 }, { d = 43, x = s.x * 0.5, y = 1 + s.y * 0.6 }
+	local fov = 60 + math.clamp((s.v - 60) / 140, 0, 1) * 8 + Giants.camera(s.d, pos, look)
+	local function follow(a, b) if not a then return b end local w = 1 - math.exp(-14 / 60) return { d = a.d + (b.d - a.d) * w, x = a.x + (b.x - a.x) * w, y = a.y + (b.y - a.y) * w } end
+	camPos, camLook = follow(camPos, pos), follow(camLook, look)
+	-- В миг каждого удара: какая кость ближе всего к середине метки.
+	for n, blow in if s.giant then s.giant.blows else {} do
+		if not struck[n] and s.giant.t >= blow.at and blow.kind == "hit" then
+			struck[n] = true
+			local best, far = "", math.huge
+			for _, node in G.rig.nodes do
+				local p = node.world.Position
+				local gap = Vector3.new(math.max(0, math.abs(p.X - blow.x) - (if blow.round then 0 else blow.r * 0.5)), p.Y, math.max(0, math.abs(-p.Z - (blow.a + blow.b) / 2) - (if blow.round then 0 else (blow.b - blow.a) * 0.4))).Magnitude
+				if gap < far then best, far = node.name, gap end
+			end
+			print(string.format("удар %d в %.2f с: %s в %.1f studs от середины метки, метка %.0f на %.0f", n, G.t, best, far, blow.r * 2, blow.b - blow.a))
+		end
+	end
 	if G.t < -5 then continue end
 	local rows = {}
 	for i, n in G.rig.nodes do rows[i] = out(row(n.world)) end
@@ -186,6 +217,6 @@ for k = 1, 60 * 14 do
 	for _, b in BARS do if b.Transparency < 0.97 then table.insert(bars, out({ b.Size.X, b.Size.Y, b.Size.Z }) .. "," .. out(row(b.CFrame)) .. "," .. b.Color:ToHex() .. "," .. string.format("%.2f", b.Transparency)) end end
 	local puffs = {}
 	for n, d in G.dust do if d[2].Enabled then local a = d[1].CFrame table.insert(puffs, n .. "," .. out({ a.X, a.Y, a.Z, d[2].soft.size }) .. "," .. d[2].soft.colors[1]) end end
-	print("К", string.format("%.3f %s %.3f %.2f %.2f %.2f %.3f %.2f", G.t, G.track, G.since, s.d, s.x, s.y, G.rig.scale, s.v), table.concat(rows, ";"), table.concat(bars, ";"), table.concat(puffs, ";"), table.concat(NEWS, " "))
+	print("К", string.format("%.3f %s %.3f %.2f %.2f %.2f %.3f %.2f", G.t, G.track, G.since, s.d, s.x, s.y, G.rig.scale, s.v) .. string.format(" %.1f %d", G.at - spot.d, G.side) .. string.format(" %.2f %.2f %.2f %.2f %.2f %.2f %.2f", s.d + camPos.d, camPos.x, camPos.y, s.d + camLook.d, camLook.x, camLook.y, fov), table.concat(rows, ";"), table.concat(bars, ";"), table.concat(puffs, ";"), table.concat(NEWS, " "))
 	table.clear(NEWS)
 end

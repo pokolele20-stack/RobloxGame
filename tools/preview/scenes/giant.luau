@@ -1,14 +1,17 @@
--- Встреча с великаном: giant:<мир>[,режим[,номер зерна[,часть 1, 2 или 3]]]. Мир: snow, pine... режим: dodge (по умолчанию, сани уходят), hit (едут прямо), phone (как dodge, но экран 844×390 со всем интерфейсом), side (камера сбоку, видно тело целиком), lesson.
+-- Встреча с великаном: giant:<мир>[,режим[,номер зерна[,часть 1, 2 или 3[,кадров в части, если мир тяжёлый]]]]. Мир: snow, pine... режим: dodge (по умолчанию, сани уходят), hit (едут прямо в метку), side (камера сбоку, видно тело целиком), close (лицо вблизи: веки, взгляд, рот), lesson, phone и phonehit (844×390 со всем интерфейсом).
 -- Кадры идут 8 раз в секунду: движение оценивают по листу, а не по одному кадру.
 local ARGS = string.split("--ARG", ",")
 local Strike, Sim, Track = require(Shared.Strike), require(Shared.Sim), require(Shared.Track)
 local Controls, Path, Giants, TrackView = mod("Controls"), mod("Path"), mod("Giants"), mod("TrackView")
 env.far = 430
-if ARGS[2] == "phone" then env.view = Vector2.new(844, 390) elseif ARGS[2] ~= "lesson" then env.view = Vector2.new(640, 360) end -- лист из мелких кадров
+local PHONE = ARGS[2] == "phone" or ARGS[2] == "phonehit"
+local UI = PHONE or ARGS[2] == "lesson"
+if PHONE then env.view = Vector2.new(844, 390) elseif not UI then env.view = Vector2.new(640, 360) end -- лист из мелких кадров
 local zone, mode = 1, ARGS[2] or "dodge"
+local HIT = mode == "hit" or mode == "phonehit"
 for i, z in Zones.list do if z.id == ARGS[1] then zone = i end end
 Strike.AWAKE[zone] = true
-local part = tonumber(ARGS[4]) -- ответ облака не больше 4 МБ: длинная встреча снимается частями по 24 кадра (в кристаллах по 16, урок с интерфейсом по 14)
+local part = tonumber(ARGS[4]) -- ответ облака не больше 4 МБ: длинная встреча снимается частями по 24 кадра (в кристаллах и грибах по 15, с интерфейсом по 14)
 local s
 local old = Sim.new
 Sim.new = function(...) s = old(...) return s end
@@ -33,37 +36,46 @@ RunView.begin(false, seed, Balance.runStats(State.data.speed, {}, Balance.sledLi
 for _ = 1, 80 do frame(1 / 30, false) end
 local v = s.stats.cruise
 s.wildNext = 99
-s.d, s.lead, s.v, s.ghost, s.x = pick.d - v * 5.4, 110, v, 0, if mode == "hit" then (if zone == 2 then 12 else 0) else -2
+s.d, s.lead, s.v, s.ghost, s.x = pick.d - v * 5.4, 110, v, 0, if HIT then 0 else -2
 s.giantNext = pick.id
 Sim.clear(s, { 50, v * 6 })
 TrackView.open(s.d - 50, s.d + v * 6)
 print("великан", pick.d, "зерно", seed, "скорость", v)
 local n = 0
 local function side()
-	local at = pick.d + Giants.now().look.d
+	local at = Giants.now().at
 	local cam = WS.CurrentCamera
 	cam.FieldOfView = 50
 	cam.CFrame = CFrame.lookAt(Path.frame(at - 105, -58, 34).Position, Path.frame(at + 6, 40, 20).Position)
+end
+-- Камера перед мордой: так видно, закрыты ли глаза и куда он смотрит.
+local function close(G)
+	local at = G.rig:node(if G.rig.index.Head then "Head" else "Mid")
+	local way = at.LookVector * Vector3.new(1, 0, 1)
+	way = if way.Magnitude > 0.2 then way.Unit else G.home.LookVector
+	local cam = WS.CurrentCamera
+	cam.FieldOfView = 50
+	cam.CFrame = CFrame.lookAt(at.Position + way * 72 + Vector3.new(0, 10, 0) + way:Cross(Vector3.yAxis) * 18, at.Position + way * 10)
 end
 local slow = if mode == "lesson" then 2.6 else 0
 for k = 1, math.floor((9.5 + slow) * 32) do
 	s.lead = math.max(s.lead, 60)
 	local g = s.giant
-	if g and mode ~= "hit" then
-		local to = Strike.free(g, s.x, 2) or Strike.free(g, s.x, 0.6) -- у змейки проезд уже
+	if g and not HIT then
+		local to = if g.shape == "wind" then 4 else Strike.free(g, s.x, 2) or Strike.free(g, s.x, 0.6) -- против ветра рулят к середине, у змейки проезд уже
 		local wait = if mode == "lesson" then 0.5 else 0.45
 		go.steer = if to and g.t > wait then math.clamp((to - s.x) / 4, -1, 1) else 0
 		go.jump = g.shape == "wave" and (Strike.span(g.blows[1], g.t) - s.d) / (s.v + g.blows[1].run) < 0.3
-	else go.steer, go.jump = 0, false end
+	else go.steer, go.jump = if g and g.t > 0.3 and not g.hit and g.shape == "wind" then -1 elseif g and g.t > 0.3 and not g.hit then math.clamp((g.blows[1].x - s.x) / 4, -1, 1) else 0, false end -- едут прямо в метку
 	frame(1 / 32, false)
 	if k == 40 then TrackView.open(s.d - 50, s.d + v * 5) end
 	local G = Giants.now()
 	if k % 4 == 0 and G and G.t > -4.8 and G.t < 4.2 then
-		if mode == "side" then side() end
+		if mode == "side" then side() elseif mode == "close" then close(G) end
 		n += 1
-		if part and math.ceil(n / (if mode == "lesson" or mode == "phone" then 14 elseif zone == 3 then 16 else 24)) ~= part then continue end
-		if mode == "lesson" or mode == "phone" then drawSigns() end
-		shot(string.format("giant_%s_%s_%02d", ARGS[1], mode, n), mode ~= "lesson" and mode ~= "phone" and "3d" or nil)
+		if part and math.ceil(n / (tonumber(ARGS[5]) or if UI then 14 elseif zone == 3 or zone == 7 then 15 else 24)) ~= part then continue end
+		if UI then drawSigns() end
+		shot(string.format("giant_%s_%s_%02d", ARGS[1], mode, n), not UI and "3d" or nil)
 		print(n, string.format("t %.2f %s x %.1f d %.0f v %.0f", G.t, G.track, s.x, s.d - pick.d, s.v))
 	end
 end

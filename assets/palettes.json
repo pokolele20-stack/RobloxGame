@@ -415,6 +415,90 @@
 ],
 "id": 139732857991558
 },
+"giant_whale:normal": {
+"colors": [
+"35BFD0",
+"93F2E4",
+"1F7FB4",
+"2B4AA0",
+"FFF3D6",
+"FFBE5C",
+"FFFFFF",
+"1A1244",
+"E85FB8",
+"8C2A78",
+"FF7FAE",
+"17639A",
+"E9B8FF",
+"A97BF0",
+"FFFFFF",
+"FFE066"
+],
+"id": 100681257102535
+},
+"giant_whale:ice": {
+"colors": [
+"90D2E2",
+"C1ECF4",
+"6CBAD1",
+"56A9C4",
+"DBF8FC",
+"B6E7F0",
+"E5FCFF",
+"3588A8",
+"8BCFE0",
+"5AACC7",
+"9FDBE8",
+"5CAEC8",
+"BCEAF2",
+"8ED1E1",
+"E5FCFF",
+"C7EFF6"
+],
+"id": 79304786677798
+},
+"giant_whale:gold": {
+"colors": [
+"E4AA2A",
+"F5CD59",
+"D58E16",
+"C97D0F",
+"FCDF7D",
+"F1C54D",
+"FFE68C",
+"AD5D09",
+"E3A627",
+"CB8010",
+"EAB536",
+"CC8110",
+"F3CA54",
+"E4A829",
+"FFE68C",
+"F7D162"
+],
+"id": 102705862225520
+},
+"giant_whale:rainbow": {
+"colors": [
+"E972BA",
+"F790A7",
+"DC6E5B",
+"D2934D",
+"FDF4A0",
+"D7F489",
+"C5FFA6",
+"36BA39",
+"6FE89F",
+"50D4B7",
+"7BDDEE",
+"5190D5",
+"8D97F6",
+"9271E9",
+"E0A6FF",
+"F894F6"
+],
+"id": 94316798413629
+},
 "night_panther:normal": {
 "colors": [
 "33285E",
@@ -1814,6 +1898,90 @@
 "F38DF6"
 ],
 "id": 76404736400444
+},
+"giant_caterpillar:normal": {
+"colors": [
+"FFE552",
+"FFFAB8",
+"FFB347",
+"FFFAE6",
+"33205C",
+"FF62AB",
+"C22D86",
+"FFFFFF",
+"1D1038",
+"FF7D3C",
+"E92F57",
+"A3184F",
+"FFF4DF",
+"A81F52",
+"FFFFFF",
+"5CFFD0"
+],
+"id": 107593061988978
+},
+"giant_caterpillar:ice": {
+"colors": [
+"C8EFF6",
+"DCF8FC",
+"AEE3EE",
+"E1FAFE",
+"4296B5",
+"91D3E2",
+"68B8CF",
+"E5FCFF",
+"3486A7",
+"94D4E3",
+"6EBCD2",
+"54A8C3",
+"DDF8FC",
+"59ABC6",
+"E5FCFF",
+"B7E8F1"
+],
+"id": 126137458821003
+},
+"giant_caterpillar:gold": {
+"colors": [
+"F7D262",
+"FDE07E",
+"EFC045",
+"FEE285",
+"BA6A0A",
+"E5AA2B",
+"D38C15",
+"FFE68C",
+"AC5C09",
+"E6AD2E",
+"D69017",
+"C87B0E",
+"FDE07F",
+"CA7F0F",
+"FFE68C",
+"F2C64F"
+],
+"id": 87199860524044
+},
+"giant_caterpillar:rainbow": {
+"colors": [
+"F994D0",
+"FDA0B5",
+"F29585",
+"FED3A3",
+"C5B83F",
+"C9EA73",
+"86DB59",
+"A6FFA8",
+"35B96A",
+"74EBD0",
+"5DCADD",
+"4C8BD1",
+"A1AAFD",
+"734FD4",
+"E0A6FF",
+"F58AF2"
+],
+"id": 107537109286508
 },
 "celestial_qilin:normal": {
 "colors": [
