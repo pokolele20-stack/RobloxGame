@@ -13,6 +13,9 @@ const orb = (c, r, az, el) => c.clone().add({ x: Math.sin(az) * Math.cos(el) * r
 const EGGHOME = [0, 2005, 4000];
 // Вторая копия ролика (CUT=bo): из первой берутся готовые кадры, дальше свои планы с добрым великаном. Своё лежит в bo.mjs.
 export const CUT = globalThis.CUT ?? globalThis.process?.env?.CUT ?? '';
+// Ролики с сюжетом (docs/tiktok10.md) лежат каждый в своём файле <CUT>.mjs: SHOTS планы, SAY надписи, PLAY сцены с куклами.
+const OWN = CUT && !['bo', ...Object.keys(TT), ...Object.keys(PETS)].includes(CUT) ? await import('./' + CUT + '.mjs') : null;
+export const PLAY = OWN?.PLAY || {}, TEXT = OWN?.SAY || [], COVER = OWN?.COVER;
 const ONE = [
   // --- крючок
   { id: 'eye', clip: 'lair', beats: 2, t: [.36, 1.15], k: [[0, 1.5], [1, .7]], cam: (q, u) => { const e = q.bone('yeti_king', 'Head', -1.84, -.43, -5.6), b = mix(1.15, .5, out(u)); return { eye: e.clone().add(L(q, -3.2 * b, -1.0 * b, -6.6 * b).sub(L(q, 0, 0, 0))), at: e, fov: 40 }; }, look: { vig: .7 } },
@@ -58,8 +61,8 @@ const ONE = [
 ];
 function build(raw) { let b = 0; return raw.map(s => { const o = { ...s, a: Math.round(b * BEAT) }; b += s.beats; o.b = Math.round(b * BEAT); o.sec = (o.b - o.a) / FPS; o.t0 = s.t[0]; const K = s.k || [[0, 1], [1, 1]]; let sum = 0; for (let i = 1; i < K.length; i++) sum += (K[i][0] - K[i - 1][0]) * (K[i][1] + K[i - 1][1]) / 2; o.K = K.map(([u, v]) => [u, v * (s.t[1] - s.t[0]) / sum / o.sec]); return o; }); }
 // Вертикальные ролики для TikTok: погоня и Бо в tt.mjs, питомцы (tt1, tt2) в pets.mjs.
-const FIRST = build(ONE), RAW = CUT == 'bo' ? bo(FIRST) : TT[CUT] || PETS[CUT]?.shots || ONE;
-export const TALL = CUT in TT || CUT in PETS, SHOTS = RAW == ONE ? FIRST : build(RAW), FRAMES = SHOTS[SHOTS.length - 1].b;
+const FIRST = build(ONE), RAW = CUT == 'bo' ? bo(FIRST) : OWN ? OWN.SHOTS : TT[CUT] || PETS[CUT]?.shots || ONE;
+export const TALL = !!OWN || CUT in TT || CUT in PETS, SHOTS = RAW == ONE ? FIRST : build(RAW), FRAMES = SHOTS[SHOTS.length - 1].b;
 export const speed = (s, u) => { const K = s.K; if (u <= 0) return K[0][1]; for (let i = 1; i < K.length; i++) if (u <= K[i][0]) return mix(K[i - 1][1], K[i][1], (u - K[i - 1][0]) / (K[i][0] - K[i - 1][0] || 1)); return K[K.length - 1][1]; };
 export const gone = (s, u) => { let r = 0; for (let i = 1; i < s.K.length; i++) { const [a, p] = s.K[i - 1], [b, q] = s.K[i]; if (u <= a) break; const e = Math.min(u, b), v = mix(p, q, (e - a) / (b - a || 1)); r += (e - a) * (p + v) / 2; } return r * s.sec; };
 // Момент ролика в секундах, когда в плане наступает миг дубля T0.

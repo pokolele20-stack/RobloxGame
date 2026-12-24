@@ -1,5 +1,5 @@
 """Звук вертикальных роликов: те же записи и приёмы, что в sound.py. make собирает два файла: с музыкой и только с ударами."""
-import os, subprocess
+import importlib, os, subprocess
 import numpy as np
 import sound
 from sound import BEAT, Mix, cut, finish
@@ -65,4 +65,7 @@ def peaks(f):
 
 def make(which, P, out):
     S = {s['id']: s for s in P['shots']}; at = lambda id, u=0: (S[id]['a'] + (S[id]['b'] - S[id]['a']) * u) / P['fps']; sec = P['frames'] / P['fps']
-    for tail, loud in (('', 1), ('_fx', 0)): sound.rng = np.random.default_rng(7); m = Mix(sec); globals()[which](m, at); m.mu *= loud; finish(m, out + '.v.mp4', out + tail + '.mp4'); peaks(out + tail + '.mp4')
+    def now(T, id): # секунда ролика, когда в плане id наступает миг сцены T
+        a, b = S[id]['a'], S[id]['b']; i = min(range(a, b), key=lambda n: abs(P['T'][n] - T)); return i / P['fps']
+    own = globals().get(which) or (lambda m, at: importlib.import_module(which + '_sound').make(m, at, now)) # у роликов с сюжетом звук в своём файле
+    for tail, loud in (('', 1), ('_fx', 0)): sound.rng = np.random.default_rng(7); m = Mix(sec); own(m, at); m.mu *= loud; finish(m, out + '.v.mp4', out + tail + '.mp4'); peaks(out + tail + '.mp4')
