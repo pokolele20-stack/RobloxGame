@@ -530,7 +530,14 @@ end
 function Giants.shown(): boolean
 	local g = now
 	local seen = g and g.data.seen
-	return g ~= nil and g.track ~= "pass" and seen ~= nil and seen[4] > 0.25
+	if not g or g.track == "pass" or not seen then
+		return false
+	end
+	-- К удару морда закрывала полосу: метры возвращаются только через секунду, иначе лягут на пролетающее тело.
+	if g.t > -0.3 and g.t < 0 and seen[4] > 0.25 then
+		g.data.quiet = true
+	end
+	return seen[4] > 0.25 or g.data.quiet == true and g.t < 1
 end
 -- Хранитель схватил сани рядом с великаном: сцене поимки тот не нужен. Зовётся на склейке, поэтому пропажи не видно.
 function Giants.aside(d: number)
@@ -545,6 +552,17 @@ end
 function Giants.side(): number?
 	local g = now
 	return if g and Giants.busy(math.max(3, g.look.wake or 0)) then g.side else nil
+end
+-- Насколько вал земли отжал упряжку вбок и как быстро отжимает: только рисунок, место саней решает Sim. Великан пишет это в g.data.shove.
+function Giants.shove(dt: number): (number, number)
+	local g = now
+	if not g or not g.data.shove then
+		return 0, 0
+	end
+	local was = (g.data.shoved or 0) :: number
+	local to = g.data.shove :: number
+	g.data.shoved = to
+	return to, math.clamp((to - was) / math.max(dt, 0.001), -60, 60)
 end
 function Giants.now(): Giant?
 	return now

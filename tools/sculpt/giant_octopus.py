@@ -12,8 +12,14 @@ bones = {'Body': (None, (0, 0, 1.0), (0, 0, 2)), 'Mid': ('Body', (0, 0, 4.0), (0
  'EyeL': ('Mid', tuple(EYE), tuple(EYE + A(0, -.5, 0))), 'LidL': ('Mid', tuple(EYE), tuple(EYE + A(0, -.5, 0))), 'BrowL': ('Mid', (1.8, -4.0, 6.0), (2.6, -3.8, 6)), 'Jaw': ('Mid', (0, -4.0, 2.75), (0, -4.8, 2.2)), 'CheekL': ('Mid', (3.0, -3.1, 3.0), (3.6, -3.3, 3)),
  **arm('L', 3.65, -2.3), 'ArmM1': ('Body', (0, -3.6, 1.35), (0, -4.6, 1.35)), **{k: v for k, v in arm('M', 0, -3.6).items() if k != 'ArmM1'},
  'LegAL1': ('Body', PA[0], PA[1]), 'LegAL2': ('LegAL1', (6.3, -2.3, .9), PA[3]), 'LegBL1': ('Body', PB[0], PB[1]), 'LegBL2': ('LegBL1', (5.5, 4.2, .9), PB[3]), 'LegC1': ('Body', PC[0], PC[1]), 'LegC2': ('LegC1', (.4, 6.6, .9), PC[3]), 'Pool': (None, (0, .6, 0), (0, .6, 1))}
-m = Model('giant_octopus', dict(Main='#8edb2f', Deep='#55ab22', Light='#d6f76e', Yellow='#ffdf3d', Orange='#ff9a2e', OrangeD='#f0702a', Sugar='#ffffff', Pink='#ff8aa8', Jam='#c81e62', JamL='#f5528f', Pith='#fff3d8', Belly='#ffc6b4', White='#fffdf6', Iris='#f2477f', Dark='#34123a', Mouth='#8c1c52', Glow='#ffffff'), bones, gait='fly')
+m = Model('giant_octopus', dict(Main='#8edb2f', Deep='#55ab22', Light='#d6f76e', Yellow='#ffdf3d', Orange='#ff9a2e', OrangeD='#f0702a', Sugar='#ffffff', Pink='#ff8aa8', Jam='#c81e62', JamL='#f5528f', Pith='#fff3d8', Belly='#ffd8c0', White='#fffdf6', Iris='#f2477f', Dark='#34123a', Mouth='#8c1c52', Glow='#ffffff'), bones, gait='fly')
 m.flat = .004
+CRUMB = []
+def lit(v):      # тон не темнее: изнанка лап светлая даже в тени, сахар белый
+    q = A(v.x, v.y, v.z)
+    if CRUMB and min(np.linalg.norm(np.array(CRUMB) - q, axis=1)) < .34: return .96
+    return float(np.interp(q[2], [1.1, 1.6], [1, .68])) if (q[1] < -4.9 or q[1] < -3.6 and abs(q[0]) > 2.6) and .15 < q[2] < 2.7 else 0
+m.lit = lit
 
 # ---------- купол: горка с мягкими рёбрами, как из формочки ----------
 b = Body(); K = 9
@@ -30,13 +36,14 @@ for i in range(24):      # сахарная глазурь: светлый ве�
     m.paint('Light', [(A(0, 0, 0), np.cross(p(a0), A(0, 0, 1))), (A(0, 0, 0), -np.cross(p(a1), A(0, 0, 1))), (q0, n), (A(0, 0, 0), -mid)], only=('Main',))
 m.paint('Deep', [(A(0, 0, 1.25), (0, 0, 1))], only=('Main',))
 rnd = np.random.default_rng(5)
-def grain(o, n, k, bn):      # крупинка сахара
-    n = unit(n); x = unit(np.cross(n, rnd.normal(size=3))); y = np.cross(n, x); q = [o - n * .04 + (x * math.cos(t) + y * math.sin(t)) * k for t in np.arange(3) * 2 * math.pi / 3]; m.loft([q, [o + n * k * .62]], ['Sugar'], [bn] * 2, 'sugar', mirror=False)
-for i in range(74):
-    a, z = i * 2.399, 5.4 + 3.4 * (i / 74) ** .8; d = A(math.sin(a), -math.cos(a), 0)
+def grain(o, n, k, bn):      # сахарная крошка: круглая бусина, наполовину утопленная
+    n = unit(n); x = unit(np.cross(n, rnd.normal(size=3))); y = np.cross(n, x); ring = lambda r, h: [o + n * h * k + (x * math.cos(t) + y * math.sin(t)) * k * r for t in np.arange(5) * 2 * math.pi / 5]; CRUMB.append(o + n * k * .3)
+    m.loft([ring(.95, -.15), ring(.86, .42), [o + n * k * .8]], ['Sugar'], [bn] * 3, 'round_sugar', mirror=False)
+for i in range(44):
+    a, z = i * 2.399, 5.4 + 3.4 * (i / 44) ** .8; d = A(math.sin(a), -math.cos(a), 0)
     if d[1] < -.55 and z < 6.6: continue
     p, n = hit(b, A(0, 0, z - .8) + d * 8, -d + A(0, 0, .12 if z > 8 else 0)); 
-    if p is not None: grain(p, n, .17 + .07 * (i % 3), b.weights(p[None], .9)[0])
+    if p is not None: grain(p, n, .2 + .07 * (i % 3), b.weights(p[None], .9)[0])
 # ---------- лицо ----------
 eye(m, EYE, ER, (.24, -1, .04), head='Mid', skin=('Main', 'Deep'), lid=10, pupil=1.08)
 m.lock([(.75, -4.2, 6.0), (1.7, -4.35, 6.42), (2.95, -3.75, 5.95)], .3, .26, (0, -.6, .8), ['Deep'], 'BrowL', 'brow', n=5, sides=6, w0=.6, peak=.4)
@@ -65,16 +72,16 @@ def limb(n, x, y, mirror):
     # цвет: лайм, жёлтый, апельсин; низ светлый
     first = len(m.t); m.loft(G, ['Main'], [wa(n, s) for s in T] + [wa(n, 1)], 'web_arm' + n, mirror=mirror)      # web: кольца нужны для сгиба, экспорт их не склеивает
     for q in m.t[first:]:
-        c = q[1].mean(0); s = -(c[1] - y) / LEN; no = np.cross(q[1][1] - q[1][0], q[1][2] - q[1][0]); q[0] = 'Belly' if no[2] < -.35 * np.linalg.norm(no) else ('Main' if s < .27 else 'Light' if s < .42 else 'Yellow' if s < .72 else 'Orange')
-    for s in (.3, .42, .54):      # присоски по одной, на лопатке в два ряда
-        k = t(s) * .62; p = o + A(0, -LEN * s, -k * .86); q = lambda r, z: [p + A(math.cos(a) * r, math.sin(a) * r, -z) for a in np.arange(7) * 2 * math.pi / 7]; m.loft([q(.6, -.1), q(.66, .2), q(.34, .22)], ['Pink', 'JamL'], [wa(n, s)] * 3, 'suck' + n, mirror=mirror)
+        c = q[1].mean(0); s = -(c[1] - y) / LEN; no = np.cross(q[1][1] - q[1][0], q[1][2] - q[1][0]); q[0] = 'Belly' if no[2] < -.05 * np.linalg.norm(no) else ('Main' if s < .27 else 'Light' if s < .42 else 'Yellow' if s < .72 else 'Orange')
+    for s in (.25, .345, .44, .535):      # присоски по одной, на лопатке в два ряда
+        k = t(s) * .62; r1 = w(s) * .86; p = o + A(0, -LEN * s, -k * .84); q = lambda r, z: [p + A(math.cos(a) * r * r1, math.sin(a) * r * r1, -z) for a in np.arange(7) * 2 * math.pi / 7]; m.loft([q(.9, -.14), q(1, .2), q(.52, .22)], ['Pink', 'JamL'], [wa(n, s)] * 3, 'suck' + n, mirror=mirror)
     for s, x_ in ((.7, .5), (.78, .8), (.86, .8), (.93, .55)):
-        for sx in (-1, 1): p = o + A(x_ * sx, -LEN * s, -t(s) * .62 * .8); r0 = .72 if .75 < s < .9 else .54; q = lambda r, z: [p + A(math.cos(a) * r, math.sin(a) * r, -z) for a in np.arange(7) * 2 * math.pi / 7]; m.loft([q(r0 * .92, -.1), q(r0, .15), q(r0 * .5, .17)], ['Pink', 'JamL'], [wa(n, s)] * 3, 'suck' + n, mirror=mirror)
+        for sx in (-1, 1): p = o + A(x_ * sx, -LEN * s, -t(s) * .62 * .8); r0 = .8 if .75 < s < .9 else .62; q = lambda r, z: [p + A(math.cos(a) * r, math.sin(a) * r, -z) for a in np.arange(7) * 2 * math.pi / 7]; m.loft([q(r0 * .92, -.1), q(r0, .15), q(r0 * .5, .17)], ['Pink', 'JamL'], [wa(n, s)] * 3, 'suck' + n, mirror=mirror)
     old = rnd.uniform(-1, 1, (60, 2))
-    for i in range(26 if n == 'M' else 22): s, v = .28 + .68 * ((i * .618) % 1), old[i][0]; ww = w(s) * .8 * v; p = o + A(ww, -LEN * s, t(s) * math.sqrt(max(0, 1 - (.8 * v) ** 2)) * .93); f0 = len(m.t); grain(p, A(v * .5, 0, 1), .17 + .06 * (i % 3), wa(n, s))
+    for i in range(13 if n == 'M' else 11): s, v = .28 + .68 * ((i * .618) % 1), old[i][0]; ww = w(s) * .8 * v; p = o + A(ww, -LEN * s, t(s) * math.sqrt(max(0, 1 - (.8 * v) ** 2)) * .93); f0 = len(m.t); grain(p, A(v * .5, 0, 1), .2 + .06 * (i % 3), wa(n, s))
 limb('M', 0, -3.6, False); limb('L', 3.65, -2.3, True); 
 # сахар на правой лапе: крупинки лепятся без зеркала
-for t in [t for t in m.t if t[3] == 'sugar' and any('ArmL' in k for w in t[2] for k in w)]: m.t.append([t[0], (t[1] * A(-1, 1, 1))[[0, 2, 1]], [{side(k, True): v for k, v in t[2][q].items()} for q in (0, 2, 1)], 'sugar'])
+for t in [t for t in m.t if t[3] == 'round_sugar' and any('ArmL' in k for w in t[2] for k in w)]: m.t.append([t[0], (t[1] * A(-1, 1, 1))[[0, 2, 1]], [{side(k, True): v for k, v in t[2][q].items()} for q in (0, 2, 1)], 'round_sugar'])
 # ---------- пять опорных лап ----------
 def leg(n, pts, mirror):
     m.pipe(pts, lambda s: 1.2 - .78 * s, ['Main', 'Light', 'Yellow', 'Orange'], [(n + '1', 0), (n + '2', .5)], 'leg', n=11, sides=8, border=(.38, .6, .8), mirror=mirror, squash=.9)

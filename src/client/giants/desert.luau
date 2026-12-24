@@ -276,15 +276,17 @@ look = {
 		-- Дуга проходит над камерой: она держится со стороны саней и ниже тела.
 		local ed = g.data.ed
 		if ed then
-			local near = 1 - math.clamp((math.abs(g.ride.d + pos.d - ed) - 22) / 26, 0, 1)
+			local near = 1 - math.clamp((math.abs(g.ride.d + pos.d - ed) - 40) / 38, 0, 1) -- заранее, пока тело ещё далеко
 			near *= step(g.t, -0.3, 0) * (1 - step(g.t, 0.9, 1.1))
 			local x = g.data.x
-			local free = if g.data.kick > 0 then math.max(pos.x, x + 30) else math.min(pos.x, x - 25)
-			pos.x += (free - pos.x) * near
+			local free = if g.data.kick > 0 then math.max(pos.x, x + 36) else math.min(pos.x, x - 31)
+			local aside = (free - pos.x) * near
+			pos.x += aside
+			look.x += aside * 0.45 -- взгляд идёт следом, иначе тело вернётся в кадр
 			pos.y -= 6 * near
 		end
 		-- Взгляд выше, пока он летит, чтобы дуга была в кадре.
-		local fly = step(g.t, GO - 0.1, GO + 0.25) * (1 - step(g.t, 0.15, 0.6))
+		local fly = step(g.t, GO - 0.1, GO + 0.25) * (1 - step(g.t, 0.02, 0.24))
 		look.y += 5 * fly
 		look.x -= 10 * fly
 	end,

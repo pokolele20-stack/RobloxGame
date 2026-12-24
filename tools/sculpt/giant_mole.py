@@ -2,7 +2,7 @@
 Силуэт: перевёрнутый треугольник. Огромные плечи и лапы-лопаты до земли, крохотный зад, голова вросла в плечи, сверху пень набекрень.
 Варианты были: сурок столбиком (лапы мелкие, нечем рыть), клин на четырёх (похож на чужого медведя, морда в землю), плечистый с лапами-лопатами и пнём (взят: понятно, чем он бьёт).
 Главное: 1) лапы-лопаты с пятью когтями; 2) розовый нос-звезда и два резца; 3) пень с корнями и мухоморами на макушке, он болтается отдельно.
-Кости сверх обычных: Hat пень, Nose нос-звезда, ClawL пять когтей разом, CheekL щёки, BellyC брюхо, Mound бугор у норы, MoundA..MoundC три бугра на дороге, RimA..RimC то, что от них остаётся: вал земли вокруг ямы, Hump бегущий кротовый ход."""
+Кости сверх обычных: Hat пень, Nose нос-звезда, ClawL пять когтей разом, CheekL щёки, BellyC брюхо, Mound бугор у норы, MoundA..MoundC три бугра на дороге, RimA..RimC то, что от них остаётся: вал земли вокруг ямы, HumpA..HumpD бегущий кротовый ход: четыре кости цепочкой, вал гнётся по дуге, по которой идёт медведь."""
 import sys; sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from lib import *
 EYE = A(1.1, -3.32, 8.98); ER = .43
@@ -13,7 +13,7 @@ m = Model('giant_mole', dict(Main='#6a4a78', Deep='#43305c', Mane='#9a6fa0', Fac
  'EarL': ('Head', (1.62, -1.1, 9.3), (2.3, -1.0, 9.9)), 'EyeL': ('Head', tuple(EYE), tuple(EYE + A(0, -.4, 0))), 'LidL': ('Head', tuple(EYE), tuple(EYE + A(0, -.4, 0))), 'BrowL': ('Head', (.7, -3.5, 9.55), (1.6, -3.2, 9.6)),
  'ArmL1': ('Chest', (3.2, -.2, 6.6), (4.9, -.9, 4.2)), 'ArmL2': ('ArmL1', (4.9, -.9, 4.2), (5.2, -2.2, 1.5)), 'ArmL3': ('ArmL2', (5.2, -2.2, 1.5), (5.3, -4.4, .8)), 'ClawL': ('ArmL3', (5.3, -4.0, .95), (5.3, -5.4, .5)),
  'LegL1': ('Body', (1.6, 2.2, 2.6), (2.1, 1.3, 1.4)), 'LegL2': ('LegL1', (2.1, 1.3, 1.4), (2.2, 1.9, .5)), 'LegL3': ('LegL2', (2.2, 1.9, .5), (2.4, -.2, .3)),
- 'Mound': (None, (0, 0, 0), (0, 0, 1)), **{n + 'ABC'[i]: (None, (0, -14 - 6 * i, 0), (0, -14 - 6 * i, 1)) for n in ('Mound', 'Rim') for i in range(3)}, 'Hump': (None, (0, -9, 0), (0, -9, 1))}, gait='walk')
+ 'Mound': (None, (0, 0, 0), (0, 0, 1)), **{n + 'ABC'[i]: (None, (0, -14 - 6 * i, 0), (0, -14 - 6 * i, 1)) for n in ('Mound', 'Rim') for i in range(3)}, **{'Hump' + 'ABCD'[i]: (None, (0, -9 + 3.4 * i, 0), (0, -9 + 3.4 * i, 1)) for i in range(4)}}, gait='walk')
 m.flat = .004
 one = lambda n: {n: 1.0}
 
@@ -28,7 +28,7 @@ b.ball('Head', (0, -1.9, 8.55), (2.0, 1.85, 1.6), k=.4).limb('Head', (0, -2.8, 8
 b.ball('LegL1', (1.75, 1.9, 2.1), (1.15, 1.35, 1.3), k=.5).limb('LegL2', (2.1, 1.4, 1.3), (2.2, 1.7, .6), .85, .7, .3).limb('LegL3', (2.2, 1.6, .5), (2.4, -.1, .42), .68, .72, .25)
 b.ball('Tail', (0, 4.2, 3.0), (.7, .9, .65), k=.4)
 b.carve((1.22, -3.72, 8.98), (.44, .34, .42), k=.2).slab((0, 0, .03), (0, 0, -1), .06)
-V, F = b.mesh((0, -6.0, -.2), (7.6, 5.6, 11), .13, 1735); V, F = b.tidy(V, F); W0 = b.weights(V, .5); m.body(V, F, W0, 'Main')
+V, F = b.mesh((0, -6.0, -.2), (7.6, 5.6, 11), .13, 1550); V, F = b.tidy(V, F); W0 = b.weights(V, .5); m.body(V, F, W0, 'Main')
 def hit(o, d, far=16):
     o, d = A(*o), unit(A(*d)); T = np.linspace(0, far, 320); h = b.field(o + d * T[:, None]); j = np.argmax(h < 0)
     if not (h < 0).any(): return None, None
@@ -48,7 +48,6 @@ for row, (y, z, L, W_, n_, bn) in enumerate(((1.0, 14, 2.1, 1.0, 5, 'Chest'), (2
         p, n = hit((x, y, z), (0, 0, -1), 14); d = unit(A(x * .12, 1, -.55 - .35 * row)); m.lock([p - d * .55 - n * .1, p + n * .55 + d * L * .45, p + n * .3 + d * L], W_, .3, tuple(n), ['Main', 'Mane'], bn, 'fur', n=4, border=.5, zig=.12, w0=.8, mirror=x > .01)
 for (y, z), L, bn in (((.9, 6.9), 2.3, 'ArmL1'), ((-.7, 6.2), 2.1, 'ArmL1'), ((1.0, 5.3), 1.9, 'ArmL1')):        # плечо: клинья вниз вдоль руки
     p, n = hit((9, y, z), (-1, 0, -.1)); d = unit(A(.3, -.1, -1)); m.lock([p - d * .6 - n * .25, p + n * .4 + d * L * .45, p + n * .16 + d * L], .95, .32, tuple(n), ['Main', 'Mane'], bn, 'fur', n=4, border=.55, zig=.12, w0=.8)
-p, n = hit((9, .2, 4.0), (-1, 0, 0)); m.lock([p - n * .2 + A(0, .2, .6), p + n * .45 + A(.1, .5, -.3), p + n * .5 + A(.2, .9, -1.2)], .8, .3, tuple(n), ['Main', 'Mane'], 'ArmL2', 'fur', n=4, border=.55, zig=.1, w0=.8)
 for x, z, L in ((.45, 6.15, 1.25), (1.35, 6.0, 1.35), (2.2, 5.7, 1.2)):       # воротник-манишка под подбородком
     p, n = hit((x, -9, z), (0, 1, 0)); m.lock([p + n * .0 + A(0, 0, .4), p + n * .5 - A(0, 0, L * .4), p + n * .25 - A(-.12, 0, L)], .58, .22, tuple(n), ['Mane', 'Face'], 'Chest', 'fur', n=4, border=.6, zig=.08, w0=.75)
 for a, L in ((-28, 1.15), (2, 1.35), (30, 1.15)):       # бакенбарды
@@ -130,21 +129,28 @@ def dome(cy, bn, turn):       # бугор до удара: земля вспу�
     m.loft([ring(2.42, -.35), ring(2.3, .12, .05), ring(1.85, .78, .1), ring(1.15, 1.28, .12), [A(.1, cy, 1.55)]], ['BarkD', 'Soil', 'Soil', 'BarkD'], [one(bn)] * 5, 'round_soil', mirror=False)
     for a in (.4, 3.2):
         o = A(1.7 * math.sin(a), cy - 1.7 * math.cos(a), .75); m.lock([o, o + A(.1, .05, .4), o + A(.35 * math.sin(a), -.35 * math.cos(a), .75)], .2, .09, (math.sin(a), -math.cos(a), .2), ['MossD', 'Moss'], bn, 'grass', n=3, border=.5, w0=.9, mirror=False)
-def crater(cy, bn, turn):     # после удара: вал рваной земли вокруг ямы, на гребне куски дёрна
+def crater(cy, bn, turn):     # после удара: вал рваной земли вокруг ямы, на гребне куски дёрна. Яма шире лапы: предплечье стоит в ней свободно
     n = 10
-    def ring(r, z, lump=0., q=0): return [A(r * k * math.sin(a), cy - r * k * math.cos(a), z * (1 + lump * math.sin(5 * a + turn + q))) for a in np.linspace(0, 2 * math.pi, n, endpoint=False) for k in [1 + .09 * math.sin(3 * a + turn) + .05 * math.sin(7 * a + q)]]
-    m.loft([ring(2.75, -.3), ring(2.45, .6, .3), ring(2.0, 1.5, .28, 2), ring(1.55, 1.3, .2, 4), ring(1.1, .5, .1), [A(0, cy, .42)]], ['BarkD', 'Soil', 'Soil', 'BarkD', 'BarkD'], [one(bn)] * 6, 'round_soil', mirror=False)
+    def ring(r, z, lump=0., q=0): return [A(r * k * math.sin(a), cy - r * k * math.cos(a), z * (1 + lump * math.sin(5 * a + turn + q))) for a in np.linspace(0, 2 * math.pi, n, endpoint=False) for k in [1 + .07 * math.sin(3 * a + turn) + .04 * math.sin(7 * a + q)]]
+    m.loft([ring(2.6, -.6), ring(2.38, .5, .3), ring(2.05, 1.32, .26, 2), ring(1.72, 1.16, .2, 4), ring(1.4, .46, .1), [A(0, cy, .4)]], ['BarkD', 'Soil', 'Soil', 'BarkD', 'BarkD'], [one(bn)] * 6, 'round_soil', mirror=False)
     for i in range(3):
-        a = i * 2.1 + turn; m.rock([(.5 * math.cos(k * 1.26 + i), .42 * math.sin(k * 1.26 + i)) for k in range(5)], .24, (2.2 * math.sin(a), cy - 2.2 * math.cos(a), 1.2), (25 * math.sin(i * 2), 22 * math.cos(i * 3), i * 40), bn, 'rocks', ('Soil', 'MossD', 'Moss'), 1 + .2 * (i % 3), mirror=False)
+        a = i * 2.1 + turn; m.rock([(.5 * math.cos(k * 1.26 + i), .42 * math.sin(k * 1.26 + i)) for k in range(5)], .24, (2.12 * math.sin(a), cy - 2.12 * math.cos(a), 1.1), (25 * math.sin(i * 2), 22 * math.cos(i * 3), i * 40), bn, 'rocks', ('Soil', 'MossD', 'Moss'), 1 + .2 * (i % 3), mirror=False)
 for i in range(3): dome(-14 - 6 * i, 'Mound' + 'ABC'[i], .3 + 1.5 * i); crater(-14 - 6 * i, 'Rim' + 'ABC'[i], .8 + 1.7 * i)
-def ridge():      # кротовый ход: круглый лоб впереди, хвост сходит на нет, по гребню трещина
+RUN = lambda y: (lambda k, f: {'Hump' + 'ABCD'[k]: 1 - f, 'Hump' + 'ABCD'[k + 1]: f} if f > .02 else one('Hump' + 'ABCD'[k]))(*(lambda q: (int(q), q - int(q)) if q < 3 else (3, 0))(max(0, (y + 9) / 3.4)))
+RIDGE = ((-12.0, .7, .5), (-11.5, 1.9, 2.3), (-10.4, 2.55, 3.5), (-8.8, 2.5, 3.2), (-6.6, 2.3, 2.75), (-4.2, 2.1, 2.45), (-1.8, 1.95, 2.05), (.6, 1.75, 1.6), (2.8, 1.4, 1.0), (4.6, .6, .2))
+def ridge():      # кротовый ход: крутой лоб впереди, хвост сходит на нет. Дёрн взрезан и лежит по бокам, по гребню сырая земля комьями
     G = []
-    for i, (y, w, z) in enumerate(((-2.6, .6, .4), (-2.0, 1.7, 1.7), (-.8, 2.3, 2.6), (1.0, 2.1, 2.15), (3.4, 1.75, 1.5), (6.4, 1.35, .9), (9.6, .5, .2))):
-        k = .12 * (-1) ** i; G.append([A(0, -9 + y, 0) + A(x * w, k * abs(x), zz * z - .2) for x, zz in ((-1.15, 0), (-.8, .62 + k), (-.25, 1.04), (.12, .96), (.4, 1.08 - k), (.85, .6), (1.15, 0))])
+    for i, (y, w, z) in enumerate(RIDGE):
+        k = .13 * (-1) ** i; G.append([A(x * w + .22 * math.sin(i * 2.3), y + k * abs(x), zz * z - (.9 if zz == 0 else 0)) for x, zz in ((-1.2, 0), (-1.0, .34), (-.68, .8 + k), (-.2, 1.04 - k), (.26, .98 + k), (.7, .74 - k), (1.02, .32), (1.2, 0))])
     return G
-m.loft(ridge(), ['BarkD', 'Soil', 'Soil', 'Soil', 'Soil', 'BarkD'], [one('Hump')] * 7, 'round_soil', mirror=False)
-for t in m.t:
-    if t[2][0] == one('Hump') and np.abs(t[1][:, 0]).mean() < .62 and t[1][:, 2].mean() > .5: t[0] = 'BarkD'
+f0 = len(m.t); m.loft(ridge(), ['Soil'] * (len(RIDGE) - 1), [RUN(y) for y, w, z in RIDGE], 'round_soil', mirror=False)
+for t in m.t[f0:]:
+    c = t[1].mean(0); w, z = (float(np.interp(c[1], [r[0] for r in RIDGE], [r[j] for r in RIDGE])) for j in (1, 2)); q = c[2] / max(z, .1)
+    t[0] = 'MossD' if q < .24 else 'Moss' if q < .56 else 'BarkD' if q > .93 else 'Soil'
+for i, (x, y, k) in enumerate(((.5, -10.9, 1.25), (-1.0, -10.2, 1.1), (1.3, -8.6, 1.0), (-.9, -7.4, 1.2), (.9, -5.2, 1.05), (-1.1, -3.4, .9), (.5, -.9, .85))):      # комья на гребне
+    z = float(np.interp(y, [r[0] for r in RIDGE], [r[2] for r in RIDGE])) * (1.02 - .22 * abs(x)); m.rock([(.62 * math.cos(q * 1.26 + i), .5 * math.sin(q * 1.26 + i)) for q in range(5)], .36, (x, y, z), (28 * math.sin(i * 2), 26 * math.cos(i * 3), i * 50), next(iter(RUN(y))), 'rocks', ('Soil', 'BarkD', 'Soil') if i % 2 else ('Soil', 'MossD', 'Moss'), k, mirror=False)
+for i, (x, y) in enumerate(((1.75, -10.6), (-1.95, -9.6), (1.9, -7.4), (-1.8, -5.6), (1.7, -3.2), (-1.5, -1.0))):      # трава дыбом по краям разреза
+    z = float(np.interp(y, [r[0] for r in RIDGE], [r[2] for r in RIDGE])); o = A(x, y, z * .52); d = A(math.copysign(.55, x), -.25, 0); m.lock([o - d * .3 - A(0, 0, .2), o + d * .5 + A(0, 0, .75), o + d * 1.5 + A(0, 0, 1.25)], .4, .12, (d[0], -.4, .4), ['MossD', 'Moss'], next(iter(RUN(y))), 'grass', n=3, border=.45, w0=.9, mirror=False)
 from collections import Counter; print(Counter(t[3] for t in m.t).most_common())
 print('ТРЕУГОЛЬНИКОВ', len(m.t), 'КОСТЕЙ', len(m.bones))
 import os
