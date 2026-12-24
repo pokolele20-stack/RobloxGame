@@ -47,7 +47,7 @@ end
 function Offer.show(pack: any)
 	Offer.close()
 	Hud.quiet(true)
-	local f = Ui.sheet(layer, UDim2.new(0.5, 74, 0.52, 0), UDim2.fromOffset(860, 500), nil, pack.color)
+	local f = Ui.sheet(layer, if Ui.phone() then UDim2.fromScale(0.5, 0.5) else UDim2.new(0.5, 74, 0.52, 0), UDim2.fromOffset(860, 500), nil, pack.color, Ui.fill(872, 540))
 	f.Name = "Offer"
 	sheet, wares = f, pack.key
 	clock = 0

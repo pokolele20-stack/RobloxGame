@@ -1186,7 +1186,7 @@ local function guide()
 	news()
 	tap("объяснение: показать", find(L.t("g_look"), C.gui.Guide), function() return title() == L.t("rebirth") end)
 	press(cross())
-	for _, id in { "g_fuse", "g_rebirth", "g_world", "g_trade" } do
+	for _, id in { "g_fuse", "g_rebirth", "g_trade" } do
 		data.Settings[id] = true
 	end
 	sync()
@@ -2329,9 +2329,18 @@ local function runs()
 
 	-- Миры за скорость: карточка об открытии, полоса сверху, окно, старт из выбранного, закрытые ворота.
 	data.Settings.g_done, data.Speed = true, Zones.list[3].need
+	data.Best = 100
 	sync()
-	local card = till(function() return find(L.t("world_go"), C.gui.Guide) end, 6)
-	check("открылся мир: карточка с его именем", card and shows(L.t("g_world_d"), "Guide"), screenNow())
+	-- Скорости хватает, а сам не доезжал: зовут доехать, начать отсюда нельзя.
+	check("мир открылся за скорость: карточка зовёт доехать", till(function() return shows(L.t("g_world_d"), "Guide") and find(L.t("go"), C.gui.Guide) end, 6), screenNow())
+	tap("карточка мира: крестик", C.gui.Guide:FindFirstChild("Close", true), function() return not C.gui.Guide:FindFirstChild("News", true) end)
+	data.Best = Zones.list[3].start + 10
+	sync()
+	local card = till(function()
+		press(C.gui.Offer:FindFirstChild("Close", true)) -- предложение зверя могло выйти раньше
+		return find(L.t("world_go"), C.gui.Guide)
+	end, 9)
+	check("доехал сам: карточка предлагает начать отсюда", card and shows(L.t("g_start_d"), "Guide"), screenNow())
 	ride("из карточки в новый мир", card)
 	check("старт из третьего мира", C.sim.home == 3 and C.sim.from > Zones.list[3].start and C.sim.stop == Zones.list[4].start - 300, `{C.sim.home} {C.sim.stop}`)
 	catch()
@@ -2342,7 +2351,7 @@ local function runs()
 	for _, row in buttons() do
 		starts += if row.o:IsDescendantOf(C.gui.Windows) and words(row.o) == L.t("world_go") then 1 else 0
 	end
-	check("начать можно из трёх миров, остальные ждут скорости", starts == 3, starts)
+	check("начать можно из трёх миров, остальные ждут", starts == 3, starts)
 	ride("старт из второго мира", win(L.t("world_go"), 2))
 	check("выбран второй мир", C.sim.home == 2, C.sim.home)
 	purse = money()
@@ -2461,6 +2470,7 @@ local function admin()
 	his.Intro = true
 	check("не админ: ни кнопки, ни метки", not C.gui:FindFirstChild("AdminButton", true) and not WS:FindFirstChild("AdminTag", true))
 	local Admin, Watch = server.require(G.Admin), server.require(G.Watch)
+	Admin.filter = function(_, text) return text end
 	Admin.owner = function(p)
 		return p == player
 	end
@@ -2508,6 +2518,15 @@ local function admin()
 	tap("админ: полка чисел", win(L.t("admin_stats")), function() return win(L.t("admin_tread")) end)
 	local coins2 = Currency.Get(friend, "Coins")
 	gives("монеты", L.t("coins"), function() return Currency.Get(friend, "Coins") == coins2 + 1e4 end)
+	-- Плашка над головой: слова, цвет, снять.
+	tap("админ: полка плашки", win(L.t("admin_tags")), function() return C.gui.Windows:FindFirstChild("Shade", true) end)
+	C.gui.Windows:FindFirstChildWhichIsA("TextBox", true).Text = "Captain"
+	tap("админ: цвет плашки", C.gui.Windows:FindFirstChild("Shade", true), function() return shows("Captain", "Windows") end)
+	tap("админ: повесить плашку", C.gui.Windows:FindFirstChild("Give", true), function()
+		local g = friend.Character.Head:FindFirstChild("PlayerTag")
+		return his.Tag and his.Tag.Text == "Captain" and friend:GetAttribute("Tag") == his.Tag.Color .. "Captain" and g and g:FindFirstChildWhichIsA("TextLabel", true).Text == "Captain"
+	end, 3)
+	tap("админ: снять плашку", win(L.t("admin_off")), function() return his.Tag == nil and not friend.Character.Head:FindFirstChild("PlayerTag") end, 3)
 	local at = friend.Character.HumanoidRootPart
 	at.CFrame = CFrame.new(300, 4, 300)
 	tap("админ: позвать", win(L.t("admin_bring")), function() return (at.Position - player.Character.HumanoidRootPart.Position).Magnitude < 12 end)
@@ -2798,7 +2817,7 @@ local function duel()
 		task.wait(0.6)
 		tap("гонка: игрок из списка", till(line), function() return named("Ask") end)
 	end
-	data.Speed, data.Settings.g_done = 1e6, true -- открыты три мира
+	data.Speed, data.Best, data.Settings.g_done = 1e6, RSZ[3].start + 10, true -- доехал до третьего мира
 	sync()
 	tap("гонка: позвать друга в игру", till(function() return C.gui.Camp:FindFirstChild("InviteFriend", true) end), function() return C.invited end)
 	-- Сосед ещё в обучении: кнопка говорит, почему нельзя.

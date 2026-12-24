@@ -52,6 +52,19 @@ local ask = Hud.ask
 local refresh: () -> ()
 
 local MID, MIDDLE = Vector2.new(0.5, 0), Vector2.new(0.5, 0.5)
+-- Место внутри окна в его точках. big: телефон, окно во весь экран: карточки крупнее, на виду их меньше, остальное листается.
+local big, W, H = false, 874, 478
+-- Высокое содержимое на телефоне листается целиком.
+function Windows.fold(b: Frame, tall: number): Frame
+	if not big then
+		return b
+	end
+	local list = Ui.scroll(b, UDim2.new(), UDim2.fromScale(1, 1))
+	list.Name = "List"
+	return Ui.box(list, UDim2.new(), UDim2.new(1, -16, 0, tall))
+end
+local zoom = 1 -- во сколько раз окно крупнее общего масштаба
+local home: Vector2? = nil -- откуда начать листать, пока игрок не листал сам
 -- Карточка с лучами от предмета. at: где предмет.
 local function card(parent: Instance, pos: UDim2, size: UDim2, color: Color3, at: UDim2?): ImageLabel
 	local f = Ui.panel(parent, pos, size, color, nil, "card")
@@ -100,14 +113,17 @@ function builders.pets(b: Frame, data: any)
 	if not selected or not data.pets[selected] then
 		selected = uids[1]
 	end
-	local list = Ui.scroll(b, UDim2.fromOffset(0, 58), UDim2.new(1, -328, 1, -58))
+	local wide = if big then 420 else 316 -- карточка выбранного
+	local list = Ui.scroll(b, UDim2.fromOffset(0, 58), UDim2.new(1, -wide - 12, 1, -58))
 	list.Name = "List"
-	Ui.grid(list, UDim2.fromOffset(124, 152), 10)
-	Ui.text(b, L.t("in_harness", #data.team, data.slots), UDim2.fromOffset(4, 0), UDim2.fromOffset(220, 48), 27, { align = LEFT })
-	Ui.button(b, L.t("best_team"), UDim2.new(1, -500, 0, 0), UDim2.fromOffset(152, 52), C.green, function()
+	-- На телефоне по три в ряд.
+	local cell = if big then (W - wide - 12 - 12 - 20) / 3 else 124
+	Ui.grid(list, UDim2.fromOffset(cell, 152), 10)
+	Ui.text(b, L.t("in_harness", #data.team, data.slots), UDim2.fromOffset(4, 0), UDim2.new(1, -wide - 344, 0, 48), Ui.fitpx(L.t("in_harness", #data.team, data.slots), W - wide - 344, 27, true), { align = LEFT })
+	Ui.button(b, L.t("best_team"), UDim2.new(1, -wide - 184, 0, 0), UDim2.fromOffset(152, 52), C.green, function()
 		ask("Team.Best")
 	end, { anchor = V2(1, 0), px = 23 })
-	Ui.button(b, L.t("fuse_all"), UDim2.new(1, -340, 0, 0), UDim2.fromOffset(152, 52), C.violet, function()
+	Ui.button(b, L.t("fuse_all"), UDim2.new(1, -wide - 24, 0, 0), UDim2.fromOffset(152, 52), C.violet, function()
 		local got = ask("Pets.FuseAll")
 		if got then
 			Hatch.show(got.best) -- сцена прячет все экраны: сообщение ждёт её конца
@@ -132,7 +148,7 @@ function builders.pets(b: Frame, data: any)
 	local window = (Workspace:GetAttribute("Window") :: number?) or 0
 	for i, uid in uids do
 		local pet = data.pets[uid]
-		local f = Ui.button(list, "", UDim2.new(), UDim2.fromOffset(124, 152), if uid == selected then C.yellow elseif pet.g then Ui.TIER[pet.g] else Ui.RANK[PetData.pets[pet.s].rarity], function()
+		local f = Ui.button(list, "", UDim2.new(), UDim2.fromOffset(cell, 152), if uid == selected then C.yellow elseif pet.g then Ui.TIER[pet.g] else Ui.RANK[PetData.pets[pet.s].rarity], function()
 			selected, doomed = uid, nil
 			Windows.rebuild()
 		end, { pic = "card", quiet = true }).frame
@@ -167,16 +183,20 @@ function builders.pets(b: Frame, data: any)
 	local uid = selected :: string
 	local pet = data.pets[uid]
 	local rarity = PetData.pets[pet.s].rarity
-	local side = Ui.panel(b, UDim2.new(1, 0, 0, 0), UDim2.new(0, 316, 1, 0), if pet.g and pet.g ~= "eternal" then Ui.TIER[pet.g] else Ui.RANK[rarity], V2(1, 0), "card")
-	Ui.rays(side, UDim2.fromScale(0.5, 0.21), 0.3)
+	local side = Ui.panel(b, UDim2.new(1, 0, 0, 0), UDim2.new(0, wide, 1, 0), if pet.g and pet.g ~= "eternal" then Ui.TIER[pet.g] else Ui.RANK[rarity], V2(1, 0), "card")
+	-- На телефоне карточка ниже и шире: зверь слева, имя и бирки справа от него.
+	Ui.rays(side, if big then UDim2.fromOffset(92, 80) else UDim2.fromScale(0.5, 0.21), 0.3)
 	local level = PetData.level(pet.x)
-	PetIcon.pet(side, pet.s, pet.m, UDim2.new(0.5, 0, 0, if pet.g then 66 else 90), UDim2.fromOffset(if pet.g then 162 else 238, if pet.g then 162 else 238))
+	local size = if big then (if pet.g then 164 else 206) elseif pet.g then 162 else 238
+	PetIcon.pet(side, pet.s, pet.m, if big then UDim2.fromOffset(if pet.g then 84 else 100, if pet.g then 72 else 96) else UDim2.new(0.5, 0, 0, if pet.g then 66 else 90), UDim2.fromOffset(size, size))
+	local skillY, ageY, goY = if big then 158 else 150, if big then 206 else 234, if big then 246 else 286
+	local tagX, tagY = if big then 190 else -8, if big then 56 else 12
 	if pet.g then
 		local tier = L.name(PetData.TIER[pet.g])
-		Ui.tag(side, tier, UDim2.fromOffset(-8, 52), 21, Ui.TIER[pet.g], nil, 3)
+		Ui.tag(side, tier, UDim2.fromOffset(tagX, tagY + 40), 21, Ui.TIER[pet.g], nil, 3)
 		-- Умения картинками. Нажал на картинку, под ней написано, что она даёт.
 		local skills = Skills.of(pet.g)
-		local line = Ui.text(side, "", UDim2.fromOffset(8, 174), UDim2.new(1, -16, 0, 24), 17)
+		local line = Ui.text(side, "", UDim2.fromOffset(8, skillY + 24), UDim2.new(1, -16, 0, 24), 17)
 		local shown: { any } = {}
 		for i, skill in skills do
 			local b: any
@@ -186,9 +206,9 @@ function builders.pets(b: Frame, data: any)
 				end
 				b.set(C.green)
 				line.Text = skill.text
-				line.TextSize = Ui.fitpx(skill.text, 296, 18, true)
+				line.TextSize = Ui.fitpx(skill.text, wide - 20, 18, true)
 			end
-			b = Ui.button(side, "", UDim2.new(0.5, (i - (#skills + 1) / 2) * math.min(56, 300 / #skills), 0, 150), UDim2.fromOffset(math.min(50, 300 / #skills - 4), 52), Ui.INK, show, { anchor = MIDDLE, pic = "octo" })
+			b = Ui.button(side, "", UDim2.new(0.5, (i - (#skills + 1) / 2) * math.min(56, 300 / #skills), 0, skillY), UDim2.fromOffset(math.min(50, 300 / #skills - 4), 52), Ui.INK, show, { anchor = MIDDLE, pic = "octo" })
 			Ui.sticker(b.frame, skill.pic, UDim2.new(0.5, 0, 0.5, -3), UDim2.fromOffset(48, 48))
 			b.frame.Name = "Skill"
 			table.insert(shown, b)
@@ -197,17 +217,17 @@ function builders.pets(b: Frame, data: any)
 			end
 		end
 	end
-	Ui.tag(side, L.name(PetData.RARITY[rarity]), UDim2.fromOffset(-8, 12), 21, Ui.INK, nil, -5)
+	Ui.tag(side, L.name(PetData.RARITY[rarity]), UDim2.fromOffset(tagX, tagY), 21, Ui.INK, nil, -5)
 	if pet.m ~= "normal" then
-		Ui.tag(side, L.name(PetData.MUTATION[pet.m]), UDim2.new(1, 8, 0, 12), 21, Color3.fromHex(PetData.MUTATION[pet.m].color), V2(1, 0), 5)
+		Ui.tag(side, L.name(PetData.MUTATION[pet.m]), UDim2.new(1, if big then -10 else 8, 0, if big then 58 else 12), 21, Color3.fromHex(PetData.MUTATION[pet.m].color), V2(1, 0), 5)
 	end
 	local name = L.name(PetData.pets[pet.s])
-	Ui.text(side, name, UDim2.fromOffset(12, 198), UDim2.new(1, -24, 0, 36), Ui.fitpx(name, 280, 31, true))
+	Ui.text(side, name, if big then UDim2.fromOffset(186, 12) else UDim2.fromOffset(12, 198), if big then UDim2.new(1, -198, 0, 38) else UDim2.new(1, -24, 0, 36), Ui.fitpx(name, if big then 216 else 280, 31, true), { align = if big then LEFT else nil })
 	-- Взросление: уровень и сколько осталось до следующего.
 	local from, to = PetData.levelXp(level), PetData.levelXp(level + 1)
-	Ui.text(side, L.t("age", level), UDim2.fromOffset(20, 234), UDim2.fromOffset(140, 26), 21, { align = LEFT })
-	Ui.text(side, L.t("pulls", L.num(PetData.power(pet.s, pet.m, pet.x, pet.g))), UDim2.new(1, -20, 0, 234), UDim2.fromOffset(140, 26), 21, { anchor = V2(1, 0), align = RIGHT })
-	local _, fill = Ui.bar(side, UDim2.new(0.5, 0, 0, 262), UDim2.new(1, -40, 0, 16), C.yellow, MID)
+	Ui.text(side, L.t("age", level), UDim2.fromOffset(20, ageY), UDim2.fromOffset(180, 26), 21, { align = LEFT })
+	Ui.text(side, L.t("pulls", L.num(PetData.power(pet.s, pet.m, pet.x, pet.g))), UDim2.new(1, -20, 0, ageY), UDim2.fromOffset(180, 26), 21, { anchor = V2(1, 0), align = RIGHT })
+	local _, fill = Ui.bar(side, UDim2.new(0.5, 0, 0, ageY + (if big then 25 else 28)), UDim2.new(1, -40, 0, if big then 13 else 16), C.yellow, MID)
 	fill.Size = UDim2.fromScale(if level >= PetData.MAX_LEVEL then 1 else math.clamp((pet.x - from) / (to - from), 0.03, 1), 1)
 	-- Что ещё с ним можно сделать, кнопками по две в ряд.
 	local on = inTeam[uid]
@@ -256,16 +276,19 @@ function builders.pets(b: Frame, data: any)
 	-- Тренировка: главная кнопка. Устал или вырос: под словом сказано.
 	local grown, rested = Drill.grown(pet), Drill.rested(pet, window)
 	local ready = rested and not grown
-	local go = Ui.button(side, L.t("train"), UDim2.new(0.5, 0, 0, 286), UDim2.new(1, -28, 0, if #acts > 2 then 64 else 86), if ready then C.green else C.off, function()
+	local go = Ui.button(side, L.t("train"), UDim2.new(0.5, 0, 0, goY), UDim2.new(1, -28, 0, if big then 54 elseif #acts > 2 then 64 else 86), if ready then C.green else C.off, function()
 		if not ready then
 			Hud.toast(L.t(if grown then "drill_max" else "drill_tired"))
 		elseif Hud.train_ then
 			Hud.train_(uid)
 		end
-	end, { anchor = MID, px = if #acts > 2 or not ready then 28 else 34 })
+	end, { anchor = MID, px = if #acts > 2 or not ready or big then 28 else 34 })
 	if not ready then
 		go.label.Size = UDim2.new(1, -28, 0.5, 4)
-		local rest = Ui.text(go.label.Parent, L.t("drill_adult"), UDim2.fromScale(0, 0.5), UDim2.new(1, 0, 0.5, -2), 21)
+		local rest = Ui.text(go.label.Parent, L.t("drill_adult"), UDim2.fromScale(0, 0.5), UDim2.new(1, 0, 0.5, -2), if big then 18 else 21)
+		if big then
+			go.label.TextSize = 22
+		end
 		if not grown then
 			table.insert(timers, function()
 				rest.Text = L.t("drill_resting", L.time(((Workspace:GetAttribute("WindowEnds") :: number?) or 0) - Workspace:GetServerTimeNow()))
@@ -274,14 +297,24 @@ function builders.pets(b: Frame, data: any)
 	end
 	for i, act in acts do
 		local alone = i == #acts and i % 2 == 1
-		local made = Ui.button(side, act[1], UDim2.new(if i % 2 == 1 then 0 else 0.5, if i % 2 == 1 then 14 else 4, 0, if #acts > 2 then 354 + (i - 1) // 2 * 56 else 380), UDim2.new(if alone then 1 else 0.5, if alone then -28 else -18, 0, if #acts > 2 then 54 else 72), act[2], act[3], { px = Ui.fitpx(act[1], 118, 23, true) })
+		local at = UDim2.new(if i % 2 == 1 then 0 else 0.5, if i % 2 == 1 then 14 else 4, 0, if #acts > 2 then 354 + (i - 1) // 2 * 56 else 380)
+		local room = UDim2.new(if alone then 1 else 0.5, if alone then -28 else -18, 0, if #acts > 2 then 54 else 72)
+		local step = (wide - 28 + 6) / #acts
+		if big then -- одним рядом
+			at = UDim2.fromOffset(14 + (i - 1) * step, 303)
+			room = UDim2.fromOffset(step - 6, 48)
+		end
+		local made = Ui.button(side, act[1], at, room, act[2], act[3], { px = Ui.fitpx(act[1], if big then step - 26 else 118, 23, true) })
+		if big then
+			made.label.Position, made.label.Size = UDim2.fromOffset(4, 0), UDim2.new(1, -8, 1, 0)
+		end
 		if act[2] == C.red then
 			del = made
 		elseif act[2] == C.pink then
 			-- Сколько вкусняшек есть.
 			made.label.TextXAlignment, made.label.Position, made.label.Size = LEFT, UDim2.fromOffset(12, 0), UDim2.new(1, -66, 1, 0)
-			made.label.TextSize = Ui.fitpx(act[1], 64, 23, true)
-			Ui.sticker(made.frame, "treat", UDim2.new(1, -30, 0.4, 0), UDim2.fromOffset(54, 54))
+			made.label.TextSize = Ui.fitpx(act[1], if big then step - 62 else 64, 23, true)
+			Ui.sticker(made.frame, "treat", UDim2.new(1, if big then -24 else -30, 0.4, 0), UDim2.fromOffset(if big then 44 else 54, if big then 44 else 54))
 			Ui.text(made.frame, "×" .. treats, UDim2.new(1, -8, 1, -30), UDim2.fromOffset(60, 24), 19, { anchor = V2(1, 0), align = RIGHT })
 		end
 	end
@@ -292,10 +325,10 @@ end
 ---------------------------------------------------------------------------
 -- Перед покупкой «Сразу»: чьё это яйцо и кто из него выйдет, с шансами.
 local function egg(b: Frame, data: any, nest: any)
-	local left = card(b, UDim2.fromOffset(5, 12), UDim2.fromOffset(280, 458), Ui.EGG[nest.egg], UDim2.fromScale(0.5, 0.36))
-	Ui.sticker(left, nest.egg, UDim2.new(0.5, 0, 0, 150), UDim2.fromOffset(320, 320)).Rotation = -4
+	local left = card(b, UDim2.fromOffset(5, 12), UDim2.new(0, 280, 1, -20), Ui.EGG[nest.egg], UDim2.fromScale(0.5, 0.36))
+	Ui.sticker(left, nest.egg, UDim2.new(0.5, 0, 0, if big then 104 else 150), UDim2.fromOffset(if big then 230 else 320, if big then 230 else 320)).Rotation = -4
 	local name = L.name(Eggs.eggs[nest.egg])
-	Ui.text(left, name, UDim2.fromOffset(14, 304), UDim2.new(1, -28, 0, 44), Ui.fitpx(name, 240, 34, true))
+	Ui.text(left, name, UDim2.new(0, 14, 1, -154), UDim2.new(1, -28, 0, 44), Ui.fitpx(name, 240, 34, true))
 	if data.luck > 1 then
 		Ui.tag(left, L.t("luck", L.num(data.luck)), UDim2.fromOffset(-6, 6), 22, C.leaf, nil, -4)
 	end
@@ -309,23 +342,31 @@ local function egg(b: Frame, data: any, nest: any)
 	end)
 	local odds = Eggs.odds(Eggs.eggs[nest.egg], data.luck)
 	local cols = math.ceil(#odds / 2)
+	-- На телефоне звери и ступени листаются, кнопки стоят на месте.
+	local hold, x0, span = b, 300, 570
+	if big then
+		local list = Ui.scroll(b, UDim2.fromOffset(300, 0), UDim2.new(1, -300, 1, -88))
+		list.Name = "List"
+		hold, x0, span = Ui.box(list, UDim2.new(), UDim2.new(1, -16, 0, 424)), 0, W - 316
+	end
 	for i, row in odds do
 		local x, y = (i - 1) % cols, (i - 1) // cols
 		local pet = PetData.pets[row.id]
-		local f = card(b, UDim2.fromOffset(300 + x * 570 / cols, 12 + y * 138), UDim2.fromOffset(570 / cols - 12, 130), Ui.RANK[pet.rarity], UDim2.fromScale(0.3, 0.42))
+		local f = card(hold, UDim2.fromOffset(x0 + x * span / cols, 12 + y * 138), UDim2.fromOffset(span / cols - 12, 130), Ui.RANK[pet.rarity], UDim2.fromScale(0.3, 0.42))
 		PetIcon.pet(f, row.id, "normal", UDim2.new(0.31, 0, 0, 48), UDim2.fromOffset(118, 118))
 		Ui.text(f, L.percent(row.chance), UDim2.fromScale(0.56, 0.2), UDim2.fromScale(0.42, 0.3), if cols > 2 then 25 else 34)
-		Ui.text(f, L.name(pet), UDim2.new(0, 8, 1, -38), UDim2.new(1, -16, 0, 30), Ui.fitpx(L.name(pet), 570 / cols - 36, 23, true))
+		Ui.text(f, L.name(pet), UDim2.new(0, 8, 1, -38), UDim2.new(1, -16, 0, 30), Ui.fitpx(L.name(pet), span / cols - 36, 23, true))
 	end
 	-- Ступени выпадают сверх этого, шансы у всех яиц одни.
-	Ui.text(b, L.t("tier_odds"), UDim2.fromOffset(302, 283), UDim2.fromOffset(556, 22), 17, { align = LEFT })
+	Ui.text(hold, L.t("tier_odds"), UDim2.fromOffset(x0 + 2, 283), UDim2.fromOffset(556, 22), 17, { align = LEFT })
+	local tall = if big then 58 else 38
 	for i, id in PetData.TIER_ORDER do
-		local chip = Ui.panel(b, UDim2.fromOffset(300 + (i - 1) % 4 * 142.5, 306 + (i - 1) // 4 * 38), UDim2.fromOffset(131, 36), Ui.TIER[id], nil, "plank")
+		local chip = Ui.panel(hold, UDim2.fromOffset(x0 + (i - 1) % 4 * span / 4, 306 + (i - 1) // 4 * tall), UDim2.fromOffset(span / 4 - 11, tall - 2), Ui.TIER[id], nil, "plank")
 		local tier = L.name(PetData.TIER[id])
 		local dark = if id == "eternal" then Ui.INK else nil
-		Ui.text(chip, tier, UDim2.fromOffset(4, -1), UDim2.new(1, -8, 0, 19), Ui.fitpx(tier, 115, 16), { color = dark, plain = dark ~= nil })
+		Ui.text(chip, tier, UDim2.fromOffset(4, if big then 3 else -1), UDim2.new(1, -8, 0, if big then 25 else 19), Ui.fitpx(tier, 115, 16), { color = dark, plain = dark ~= nil })
 		local odd = L.t("tier_odd", L.far(1 / (PetData.TIER[id].chance * data.luck) + 0.5))
-		Ui.text(chip, odd, UDim2.fromOffset(4, 15), UDim2.new(1, -8, 0, 18), Ui.fitpx(odd, 115, 15), { color = dark, plain = dark ~= nil })
+		Ui.text(chip, odd, UDim2.fromOffset(4, if big then 26 else 15), UDim2.new(1, -8, 0, if big then 24 else 18), Ui.fitpx(odd, 115, 15), { color = dark, plain = dark ~= nil })
 	end
 	Ui.button(b, L.t("back"), UDim2.new(0, 300, 1, -4), UDim2.fromOffset(170, 78), C.slate, function()
 		Windows.deal(nil)
@@ -352,23 +393,29 @@ function builders.nests(b: Frame, data: any)
 	end
 	deal = nil
 	local cols = 3
-	local tall = data.nestSlots <= 3
-	local h = if tall then 376 else 200
+	local tall = big or data.nestSlots <= 3
+	local h = if big then H - 62 elseif tall then 376 else 200
+	local hold = b
+	if big and data.nestSlots > 3 then
+		local list = Ui.scroll(b, UDim2.new(), UDim2.new(1, 0, 1, -40))
+		list.Name = "List"
+		hold = Ui.box(list, UDim2.new(), UDim2.new(1, -14, 0, 20 + math.ceil(data.nestSlots / cols) * (h + 16)))
+	end
 	for i = 1, data.nestSlots do
 		local x, y = (i - 1) % cols, math.floor((i - 1) / cols)
 		local nest = data.nests[i]
-		local card = Ui.panel(b, UDim2.new((x + 0.5) / cols, 0, 0, 20 + y * (h + 16)), UDim2.new(1 / cols, -14, 0, h), if nest then Ui.EGG[nest.egg] else C.slate, MID, "card")
+		local card = Ui.panel(hold, UDim2.new((x + 0.5) / cols, 0, 0, 20 + y * (h + 16)), UDim2.new(1 / cols, -14, 0, h), if nest then Ui.EGG[nest.egg] else C.slate, MID, "card")
 		if not nest then
 			Ui.sticker(card, "nest", UDim2.new(0.5, 0, 0, h * 0.33), UDim2.fromOffset(h * 0.62, h * 0.62)).ImageTransparency = 0.45
 			Ui.text(card, L.t("empty_nest"), UDim2.new(0, 22, 0.62, 0), UDim2.new(1, -44, 0.3, 0), 20, { wrap = true })
 			continue
 		end
 		Ui.rays(card, if tall then UDim2.fromScale(0.5, 0.36) else UDim2.fromScale(0.27, 0.36), 0.2)
-		local size = if tall then 276 else 160
-		local view = Ui.sticker(card, nest.egg, if tall then UDim2.new(0.5, 0, 0, 112) else UDim2.fromOffset(78, 48), UDim2.fromOffset(size, size))
+		local size = if big then 210 elseif tall then 276 else 160
+		local view = Ui.sticker(card, nest.egg, if tall then UDim2.new(0.5, 0, 0, if big then 86 else 112) else UDim2.fromOffset(78, 48), UDim2.fromOffset(size, size))
 		local name = L.name(Eggs.eggs[nest.egg])
 		if tall then
-			Ui.text(card, name, UDim2.fromOffset(14, 250), UDim2.new(1, -28, 0, 40), Ui.fitpx(name, 240, 31, true))
+			Ui.text(card, name, UDim2.fromOffset(14, h - 126), UDim2.new(1, -28, 0, 40), Ui.fitpx(name, 240, 31, true))
 		else
 			Ui.text(card, name, UDim2.fromOffset(150, 20), UDim2.new(1, -164, 0, 52), Ui.fitpx(name, 116, 22), { wrap = true, align = LEFT, top = true })
 		end
@@ -395,7 +442,7 @@ function builders.nests(b: Frame, data: any)
 			view.Rotation = if done then math.sin(os.clock() * 14) * 7 else -4
 		end)
 	end
-	if tall and Hud.sold("Nests") then
+	if data.nestSlots <= 3 and Hud.sold("Nests") then
 		local more = Ui.button(b, L.name(Products.passes.Nests), UDim2.new(1, -7, 1, -2), UDim2.fromOffset(300, 54), C.yellow, function()
 			Hud.buy("Nests")
 		end, { anchor = V2(1, 1), px = 22, align = LEFT })
@@ -456,7 +503,7 @@ function builders.upgrades(b: Frame, data: any)
 	list.Name = "List"
 	-- На телефоне карточка выше: кнопка под палец (40 точек) и строка «что это даёт» в 12–13 точек.
 	local phone = Ui.phone()
-	Ui.grid(list, UDim2.fromOffset(424, if phone then 188 else 136), 10)
+	Ui.grid(list, UDim2.fromOffset(if big then (W - 24) / 2 else 424, if phone then 188 else 136), 10)
 	local first = Advice.pick(data)
 	for i, stat in Advice.all(data) do
 		local f = card(list, UDim2.new(), UDim2.new(), STAT[stat.id], UDim2.fromScale(0.13, 0.42))
@@ -476,7 +523,7 @@ function builders.upgrades(b: Frame, data: any)
 		else
 			Ui.change(f, stat.now, stat.next, 118, 72, 152, 27)
 		end
-		local pos, wide = UDim2.new(1, if phone then -98 else -83, 1, -16), UDim2.fromOffset(if phone then 168 else 138, if phone then 76 else 54)
+		local pos, wide = UDim2.new(1, if phone then -100 else -83, 1, -16), UDim2.fromOffset(if phone then 168 else 138, if phone then 76 else 54)
 		if stat.max then
 			tile(f, L.t("max"), pos, wide, 22)
 			continue
@@ -594,18 +641,20 @@ end
 -- Дела, посылки, календарь
 ---------------------------------------------------------------------------
 function builders.quests(b: Frame, data: any)
+	local tall = if big then H - 56 else 408
+	local size, y = if big then 160 else 236, if big then 74 else 108
 	for i, q in data.quests do
 		local def = QuestPool.byId[q.id]
 		local id = def.reward.item
-		local f = card(b, UDim2.new((i - 1) / 3, (i - 1) * 6, 0, 16), UDim2.new(1 / 3, -12, 0, 408), if q.claimed then C.slate else tint(id))
-		local view = Ui.sticker(f, id, UDim2.new(0.5, 0, 0, 108), UDim2.fromOffset(236, 236))
+		local f = card(b, UDim2.new((i - 1) / 3, (i - 1) * 6, 0, 16), UDim2.new(1 / 3, -12, 0, tall), if q.claimed then C.slate else tint(id))
+		local view = Ui.sticker(f, id, UDim2.new(0.5, 0, 0, y), UDim2.fromOffset(size, size))
 		if def.reward.count > 1 then
-			Ui.tag(f, "×" .. def.reward.count, UDim2.fromOffset(186, 168), 30, Ui.INK, nil, -5)
+			Ui.tag(f, "×" .. def.reward.count, UDim2.new(0.5, size * 0.21, 0, y + size * 0.25), 30, Ui.INK, nil, -5)
 		end
-		Ui.text(f, L.name(def), UDim2.fromOffset(18, 222), UDim2.new(1, -36, 0, 90), 29, { wrap = true })
+		Ui.text(f, L.name(def), UDim2.fromOffset(18, if big then 140 else 222), UDim2.new(1, -36, 0, if big then 72 else 90), 29, { wrap = true })
 		if q.claimed then
 			view.ImageTransparency = 0.45
-			tick(f, UDim2.new(0.5, 0, 0, 108), 92)
+			tick(f, UDim2.new(0.5, 0, 0, y), 92)
 			tile(f, L.t("claimed"), UDim2.new(0.5, 0, 1, -20), UDim2.new(1, -32, 0, 64), 27)
 		elseif q.have >= q.goal then
 			Ui.button(f, L.t("claim"), UDim2.new(0.5, 0, 1, -20), UDim2.new(1, -32, 0, 66), C.green, function()
@@ -619,13 +668,14 @@ function builders.quests(b: Frame, data: any)
 			Ui.text(bed, L.t("of", L.num(q.have), L.num(q.goal)), UDim2.new(), UDim2.fromScale(1, 1), 27)
 		end
 	end
-	local left = Ui.text(b, "", UDim2.new(0, 0, 1, -40), UDim2.new(1, 0, 0, 34), 24)
+	local left = Ui.text(b, "", UDim2.new(0, 0, 1, if big then -34 else -40), UDim2.new(1, 0, 0, 34), 24)
 	table.insert(timers, function()
 		left.Text = L.t("quests_new", L.time(86400 - Workspace:GetServerTimeNow() % 86400))
 	end)
 end
 
 function builders.gifts(b: Frame, data: any)
+	b = Windows.fold(b, 478)
 	for i, gift in Balance.gifts do
 		local x, y = (i - 1) % 4, (i - 1) // 4
 		local id = if gift.kind == "egg" then Eggs.forZone(Zones.indexAt((Env.player:GetAttribute("Best") :: number?) or 0)) else gift.kind
@@ -693,26 +743,40 @@ function builders.daily(b: Frame, _data: any)
 	local today = dailyStatus.rewardIndex
 	local tomorrow = if can then 0 else today % #track + 1
 	-- Шесть дней сеткой, седьмой во всю высоту. Сегодняшний жёлтый и с кнопкой.
+	-- На телефоне лента вбок, начинается с сегодняшнего.
+	local DAY, hold = 236, b
+	if big then
+		local list = Ui.scroll(b, UDim2.new(), UDim2.fromScale(1, 1))
+		list.Name, list.ScrollingDirection, list.AutomaticCanvasSize, list.CanvasSize = "List", Enum.ScrollingDirection.X, Enum.AutomaticSize.None, UDim2.fromOffset(#track * DAY + 210, 0)
+		hold = Ui.box(list, UDim2.new(), UDim2.new(0, #track * DAY + 210, 1, -16))
+		home = V2(math.max(0, (today - 1.4) * DAY), 0)
+	end
 	for i, reward in track do
 		local wide = i == 7
 		local got = (i < today or (i == today and not can)) and i ~= tomorrow
 		local now = i == today and can
 		local rows = if reward.rewards then reward.rewards else { reward }
-		local f = card(b, if wide then UDim2.new(0.75, 5, 0, 10) else UDim2.new((i - 1) % 3 / 4, 5, 0, 10 + (i - 1) // 3 * 236), UDim2.new(1 / 4, -10, 0, if wide then 460 else 224), if now then C.yellow elseif got then C.slate elseif wide then C.red else tint(rows[1].item), if wide then UDim2.fromScale(0.5, 0.3) else nil)
+		local f = card(hold, if big then UDim2.fromOffset((i - 1) * DAY + 6, 12) elseif wide then UDim2.new(0.75, 5, 0, 10) else UDim2.new((i - 1) % 3 / 4, 5, 0, 10 + (i - 1) // 3 * 236), if big then UDim2.new(0, if wide then DAY + 196 else DAY - 10, 1, -18) else UDim2.new(1 / 4, -10, 0, if wide then 460 else 224), if now then C.yellow elseif got then C.slate elseif wide then C.red else tint(rows[1].item), if wide then UDim2.fromScale(0.5, 0.3) else nil)
 		for k, r in rows do
 			local y = if wide then 138 + (k - 1) * 206 elseif now then 88 else 104
 			local size = if wide and k == 1 then 210 else 156
-			local view = Ui.sticker(f, r.item, UDim2.new(0.5, 0, 0, y), UDim2.fromOffset(size, size))
+			local x = 0.5
+			if big then -- оба приза последнего дня рядом
+				x, y, size = if wide then k * 0.5 - 0.25 else 0.5, if now then 112 else 134, if now then 190 else 210
+			end
+			local view = Ui.sticker(f, r.item, UDim2.new(x, 0, 0, y), UDim2.fromOffset(size, size))
 			view.ImageTransparency = if got then 0.45 else 0
 			if r.count > 1 then
-				Ui.tag(f, "×" .. r.count, UDim2.new(1, -8, 0, y + 14), 25, Ui.INK, V2(1, 0), 5)
+				Ui.tag(f, "×" .. r.count, UDim2.new(if wide then x + 0.25 else 1, -8, 0, y + (if big then 40 else 14)), 25, Ui.INK, V2(1, 0), 5)
 			end
-			if wide and k < #rows then -- имя последнего приза стоит внизу карточки
+			if big and wide then
+				Ui.text(f, L.item(r.item), UDim2.new(x - 0.25, 10, 1, -92), UDim2.new(0.5, -20, 0, 32), Ui.fitpx(L.item(r.item), 180, 23, true))
+			elseif wide and k < #rows then -- имя последнего приза стоит внизу карточки
 				Ui.text(f, L.item(r.item), UDim2.fromOffset(10, 236), UDim2.new(1, -20, 0, 32), Ui.fitpx(L.item(r.item), 180, 22, true))
 			end
 		end
 		if got then
-			tick(f, UDim2.new(0.5, 0, 0, if wide then 200 else 104), 76)
+			tick(f, UDim2.new(0.5, 0, 0, if big then 134 elseif wide then 200 else 104), 76)
 		end
 		Ui.tag(f, L.t(if i == tomorrow then "tomorrow" else "day", i), UDim2.fromOffset(-6, 0), 23, if now then C.red else Ui.INK, nil, -4)
 		if now then
@@ -725,7 +789,9 @@ function builders.daily(b: Frame, _data: any)
 			end, { anchor = V2(0.5, 1), px = 27 })
 		else
 			local name = L.item(rows[#rows].item)
-			Ui.text(f, name, UDim2.new(0, 10, 1, -50), UDim2.new(1, -20, 0, 32), Ui.fitpx(name, 180, 22, true))
+			if not (big and wide) then
+				Ui.text(f, name, UDim2.new(0, 10, 1, if big then -62 else -50), UDim2.new(1, -20, 0, 32), Ui.fitpx(name, 180, if big then 25 else 22, true))
+			end
 		end
 	end
 end
@@ -779,7 +845,7 @@ function builders.garage(b: Frame, data: any)
 	local best = Balance.bestSled(data.sleds)
 	local list = Ui.scroll(b, UDim2.new(), UDim2.fromScale(1, 1))
 	list.Name = "List"
-	Ui.grid(list, UDim2.fromOffset(278, 306), 14)
+	Ui.grid(list, UDim2.fromOffset(if big then (W - 12 - 28) / 3 else 278, 306), 14)
 	local reached = Zones.indexAt(data.best)
 	for i, sled in Balance.sledList do
 		local has = data.sleds[sled.id] == true or (sled.pass ~= nil and Env.player:GetAttribute("Pass_" .. sled.pass) == true)
@@ -855,22 +921,24 @@ end
 
 -- Сколько осталось до новой трассы и нового товара: строка внизу окна.
 local function untilNext(b: Frame, key: string)
-	local label = Ui.text(b, "", UDim2.new(0, 8, 1, -46), UDim2.new(1, -400, 0, 40), 24, { align = LEFT })
+	local label = Ui.text(b, "", UDim2.new(0, 8, 1, if big then -36 else -46), UDim2.new(1, -400, 0, 40), 24, { align = LEFT })
 	table.insert(timers, function()
 		label.Text = L.t(key, L.time(((Workspace:GetAttribute("WindowEnds") :: number?) or 0) - Workspace:GetServerTimeNow()))
 	end)
 end
 
 function builders.trade(b: Frame, data: any)
+	local tall, y = if big then H - 62 else 414, if big then 76 else 118
+	local size = if big then 150 else 196
 	for i, good in Merchant.goods((Workspace:GetAttribute("Window") :: number?) or 0) do
 		local id, cost = Merchant.offer(good, data.best)
 		local left = good.stock - ((data.sold[i] :: number?) or 0)
-		local f = card(b, UDim2.new((i - 1) / 5, 5, 0, 18), UDim2.new(1 / 5, -10, 0, 414), if left > 0 then tint(id) else C.slate)
-		local view = Ui.sticker(f, id, UDim2.new(0.5, 0, 0, 118), UDim2.fromOffset(196, 196))
+		local f = card(b, UDim2.new((i - 1) / 5, 5, 0, 18), UDim2.new(1 / 5, -10, 0, tall), if left > 0 then tint(id) else C.slate)
+		local view = Ui.sticker(f, id, UDim2.new(0.5, 0, 0, y), UDim2.fromOffset(size, size))
 		local name = L.item(id)
-		Ui.text(f, name, UDim2.fromOffset(12, 246), UDim2.new(1, -24, 0, 70), Ui.fitpx(name, 134, 28), { wrap = true })
+		Ui.text(f, name, UDim2.fromOffset(12, if big then 148 else 246), UDim2.new(1, -24, 0, 66), Ui.fitpx(name, 134, 28), { wrap = true })
 		if left > 0 then
-			Ui.tag(f, "×" .. left, UDim2.new(1, -10, 0, 190), 29, Ui.INK, V2(1, 0), 5)
+			Ui.tag(f, "×" .. left, UDim2.new(1, -10, 0, if big then 104 else 190), 29, Ui.INK, V2(1, 0), 5)
 			pay(f, cost, data.coins, UDim2.new(0.5, 0, 1, -19), UDim2.new(1, -28, 0, 62), Ui.fitpx(L.num(cost), 80, 28, true), function()
 				local got = ask("Trade.Buy", i)
 				if got then
@@ -880,7 +948,7 @@ function builders.trade(b: Frame, data: any)
 			end)
 		else
 			view.ImageTransparency = 0.45
-			tick(f, UDim2.new(0.5, 0, 0, 118), 84)
+			tick(f, UDim2.new(0.5, 0, 0, y), 84)
 			tile(f, L.t("sold_out"), UDim2.new(0.5, 0, 1, -19), UDim2.new(1, -28, 0, 60), 21)
 		end
 	end
@@ -890,10 +958,18 @@ end
 -- Миры: где можно начать заезд, сколько «Скорости» нужно до закрытого и какой дикий зверь там сейчас.
 function builders.tracks(b: Frame, data: any)
 	local wild = Track.wildOf((Workspace:GetAttribute("TrackSeed") :: number?) or 1)
+	local from = Zones.from(data.speed, data.best)
+	local hold = b
+	if big then
+		local list = Ui.scroll(b, UDim2.new(), UDim2.new(1, 0, 1, -58))
+		list.Name = "List"
+		hold = Ui.box(list, UDim2.new(), UDim2.new(1, -14, 0, 428))
+		home = if data.world > 4 then V2(0, 200) else nil
+	end
 	for i, z in Zones.list do
 		local x, y = (i - 1) % 4, (i - 1) // 4
-		local ready, open = data.speed >= z.need, i <= data.world
-		local f = card(b, UDim2.new(x / 4, 5, 0, 4 + y * 212), UDim2.new(1 / 4, -10, 0, 204), if open then worldColor(i) else worldColor(i):Lerp(Ui.INK, 0.55))
+		local open = i <= data.world
+		local f = card(hold, UDim2.new(x / 4, 5, 0, 4 + y * 212), UDim2.new(1 / 4, -10, 0, 204), if open then worldColor(i) else worldColor(i):Lerp(Ui.INK, 0.55))
 		local view = Ui.sticker(f, "w_" .. z.id, UDim2.new(0, 68, 0, 54), UDim2.fromOffset(128, 128))
 		view.Rotation = -4
 		view.ImageColor3 = if open then Color3.new(1, 1, 1) else Color3.new(0.3, 0.27, 0.42)
@@ -909,7 +985,7 @@ function builders.tracks(b: Frame, data: any)
 		if i > 1 then
 			Ui.tag(f, L.t("world_coins", L.num(z.coin)), UDim2.new(1, 6, 0, -4), 18, C.yellow, V2(1, 0), 4)
 		end
-		if ready then
+		if i <= from then
 			Ui.button(f, L.t("world_go"), UDim2.new(0.5, 0, 1, -13), UDim2.new(1, -22, 0, 52), C.green, function()
 				Windows.close()
 				if Hud.run_ then
@@ -917,9 +993,13 @@ function builders.tracks(b: Frame, data: any)
 				end
 			end, { anchor = V2(0.5, 1), px = 23 })
 		else
-			local text = L.t("world_have", L.num(data.speed), L.num(z.need))
+			-- Скорости хватает, а сам ещё не доезжал: сначала проехать мир перед этим.
+			local text, share = L.t("world_have", L.num(data.speed), L.num(z.need)), data.speed / z.need
+			if share >= 1 then
+				text, share = L.t("world_ride", L.far(data.best), L.far(z.start)), data.best / z.start
+			end
 			local _, fill = Ui.bar(f, UDim2.new(0.5, 0, 1, -48), UDim2.new(1, -26, 0, 28), C.yellow, V2(0.5, 0))
-			fill.Size = UDim2.fromScale(math.clamp(data.speed / z.need, 0.02, 1), 1)
+			fill.Size = UDim2.fromScale(math.clamp(share, 0.02, 1), 1)
 			Ui.text(f, text, UDim2.new(0, 8, 1, -49), UDim2.new(1, -16, 0, 28), Ui.fitpx(text, 180, 18, true), { over = true })
 		end
 	end
@@ -957,7 +1037,7 @@ function builders.index(b: Frame, data: any)
 	end
 	local list = Ui.scroll(b, UDim2.fromOffset(0, 80), UDim2.new(1, 0, 1, -80))
 	list.Name = "List"
-	Ui.grid(list, UDim2.fromOffset(205, 238), 14)
+	Ui.grid(list, UDim2.fromOffset(if big then (W - 12 - 42) / 4 else 205, 238), 14)
 	for i, id in PetData.order do
 		local pet = PetData.pets[id]
 		local known = Hud.knows(data, id)
@@ -1026,40 +1106,41 @@ end
 function builders.rebirth(b: Frame, data: any)
 	local need = Balance.rebirthNeed(data.rebirths)
 	-- Что даёт: множитель был и станет.
-	local top = card(b, UDim2.fromOffset(5, 12), UDim2.new(1, -10, 0, 176), C.violet, UDim2.fromScale(0.5, 0.5))
-	Ui.sticker(top, "mill_3", UDim2.fromOffset(100, 76), UDim2.fromOffset(206, 206))
-	Ui.sticker(top, "coin", UDim2.new(1, -96, 0, 76), UDim2.fromOffset(160, 160))
-	Ui.text(top, L.t("rebirth_gain"), UDim2.fromOffset(200, 14), UDim2.new(1, -400, 0, 34), 27)
+	local top = card(b, UDim2.fromOffset(5, if big then 6 else 12), UDim2.new(1, -10, 0, if big then 146 else 176), C.violet, UDim2.fromScale(0.5, 0.5))
+	Ui.sticker(top, "mill_3", UDim2.fromOffset(110, if big then 64 else 76), UDim2.fromOffset(if big then 170 else 206, if big then 170 else 206))
+	Ui.sticker(top, "coin", UDim2.new(1, -96, 0, if big then 66 else 76), UDim2.fromOffset(if big then 136 else 160, if big then 136 else 160))
+	Ui.text(top, L.t("rebirth_gain"), UDim2.fromOffset(200, if big then 6 else 14), UDim2.new(1, -400, 0, 34), 27)
 	local was, will = "×" .. L.num(Balance.rebirthMult(data.rebirths)), "×" .. L.num(Balance.rebirthMult(data.rebirths + 1))
 	local a, z = Ui.wide(was, 52), Ui.wide(will, 88)
-	local x = -(a + z + 84) / 2
-	Ui.text(top, was, UDim2.new(0.5, x, 0, 52), UDim2.fromOffset(a, 84), 52)
-	Ui.pic(top, "arrow", UDim2.new(0.5, x + a + 18, 0, 70), UDim2.fromOffset(48, 48))
-	Ui.text(top, will, UDim2.new(0.5, x + a + 84, 0, 48), UDim2.fromOffset(z, 90), 88, { color = C.yellow })
+	local x, y = -(a + z + 84) / 2, if big then 30 else 48
+	Ui.text(top, was, UDim2.new(0.5, x, 0, y + 4), UDim2.fromOffset(a, 84), 52)
+	Ui.pic(top, "arrow", UDim2.new(0.5, x + a + 18, 0, y + 22), UDim2.fromOffset(48, 48))
+	Ui.text(top, will, UDim2.new(0.5, x + a + 84, 0, y), UDim2.fromOffset(z, 90), 88, { color = C.yellow })
 	if Balance.teamSlots(data.rebirths + 1, false) > Balance.teamSlots(data.rebirths, false) then
 		Ui.tag(top, L.t("rebirth_slot"), UDim2.new(0.5, 0, 1, 10), 23, C.pink, V2(0.5, 1), -1)
 	end
 	-- Что останется и что обнулится: картинками.
 	local lead = data.pets[data.team[1]]
 	for i, row in { { "rebirth_keep", C.leaf, { if lead then `{lead.s}.{lead.m}` else "frost_jerboa.normal", data.sled, `mill_{math.ceil(data.tread / 2)}`, "Magnet" } }, { "rebirth_lose", C.red, { "bolt", "coin" } } } :: { { any } } do
-		local f = card(b, if i == 1 then UDim2.fromOffset(5, 208) else UDim2.new(0.62, 7, 0, 208), if i == 1 then UDim2.new(0.62, -12, 0, 164) else UDim2.new(0.38, -12, 0, 164), row[2], UDim2.fromScale(0.5, 0.6))
-		Ui.text(f, L.t(row[1]), UDim2.fromOffset(20, 10), UDim2.new(1, -40, 0, 34), 28, { align = LEFT })
+		local f = card(b, if i == 1 then UDim2.fromOffset(5, if big then 162 else 208) else UDim2.new(0.62, 7, 0, if big then 162 else 208), if i == 1 then UDim2.new(0.62, -12, 0, if big then 114 else 164) else UDim2.new(0.38, -12, 0, if big then 114 else 164), row[2], UDim2.fromScale(0.5, 0.6))
+		Ui.text(f, L.t(row[1]), UDim2.fromOffset(if big then 14 else 20, if big then 34 else 10), UDim2.new(1, -40, 0, 34), if big then Ui.fitpx(L.t(row[1]), 118, 25, true) else 28, { align = LEFT })
 		for k, id in row[3] do
-			local at = UDim2.new((k - 0.5) / #row[3], 0, 0, 100)
+			local at = if big then UDim2.new((k - 0.5) / #row[3], 124 * (1 - (k - 0.5) / #row[3]), 0, 52) else UDim2.new((k - 0.5) / #row[3], 0, 0, 100)
+			local size = (if id == "coin" then 96 else 114) * (if big then 0.8 else 1)
 			if id == "bolt" then
-				Ui.pic(f, id, at, UDim2.fromOffset(100, 100), nil, MIDDLE)
+				Ui.pic(f, id, at, UDim2.fromOffset(if big then 74 else 100, if big then 74 else 100), nil, MIDDLE)
 			else
-				Ui.sticker(f, id, at, UDim2.fromOffset(if id == "coin" then 96 else 114, if id == "coin" then 96 else 114))
+				Ui.sticker(f, id, at, UDim2.fromOffset(size, size))
 			end
 		end
 	end
-	local have = Ui.text(b, "", UDim2.new(0, 8, 1, -84), UDim2.new(1, -350, 0, 34), 25, { align = LEFT })
-	local _, fill = Ui.bar(b, UDim2.new(0, 8, 1, -46), UDim2.new(1, -350, 0, 32), C.yellow)
+	local have = Ui.text(b, "", UDim2.new(0, 8, 1, if big then -76 else -84), UDim2.new(1, -350, 0, 34), 25, { align = LEFT })
+	local _, fill = Ui.bar(b, UDim2.new(0, 8, 1, if big then -40 else -46), UDim2.new(1, -350, 0, 32), C.yellow)
 	-- Скорость растёт, пока окно открыто.
 	local function speed(): number
 		return (Env.player:GetAttribute("Speed") :: number?) or data.speed
 	end
-	local again = Ui.button(b, L.t("rebirth_do"), UDim2.new(1, -5, 1, 0), UDim2.fromOffset(310, 84), C.off, function()
+	local again = Ui.button(b, L.t("rebirth_do"), UDim2.new(1, -5, 1, 0), UDim2.fromOffset(310, if big then 74 else 84), C.off, function()
 		if speed() < need then
 			Hud.toast(L.t("rebirth_need", L.num(need)))
 			return
@@ -1080,6 +1161,7 @@ function builders.rebirth(b: Frame, data: any)
 end
 
 function builders.settings(b: Frame, data: any)
+	b = Windows.fold(b, 478)
 	-- Музыка и звуки делят первую строку, гонкам вторая.
 	local COLOR, PICTURE = { C.violet, C.pink, C.orange, C.cyan, C.leaf, C.blue }, { "note", "speaker", "globe", "chest", "frost_jerboa.normal", "cup" }
 	local PLACE = { 1, 1, 3, 4, 5, 2 }
@@ -1160,17 +1242,21 @@ function Windows.rebuild()
 	if not current or not body or not State.data then
 		return
 	end
-	local at = Vector2.zero
+	local at: Vector2? = nil
 	local list = body:FindFirstChild("List")
 	if list and list:IsA("ScrollingFrame") then
 		at = list.CanvasPosition
 	end
 	table.clear(timers)
 	body:ClearAllChildren()
+	home = nil
+	Ui.least(if big then zoom else nil)
 	builders[current](body, State.data)
+	Ui.least()
 	local fresh = body:FindFirstChild("List")
-	if fresh and fresh:IsA("ScrollingFrame") then
-		fresh.CanvasPosition = at
+	local to = at or home
+	if to and fresh and fresh:IsA("ScrollingFrame") then
+		fresh.CanvasPosition = to
 	end
 	for _, run in timers do
 		run()
@@ -1188,21 +1274,38 @@ function Windows.add(name: string, pic: string, color: Color3, back: Color3, run
 	TAB[name], own[name], builders[name] = pic, { color = color, body = back, tabs = { name } }, run
 end
 
+local PRICED = { upgrades = true, garage = true, trade = true }
+local purse: TextLabel? = nil
+local function showPurse()
+	if purse and State.data then
+		purse.Text = L.num((Env.player:GetAttribute("Coins") :: number?) or State.data.coins)
+	end
+end
 local function build(name: string)
+	purse = nil
 	local sign: any = own[name]
 	for _, row in Hud.SIGNS do
 		if table.find(row.tabs, name) then
 			sign = row
 		end
 	end
-	local f = Ui.sheet(layer, UDim2.new(0.5, 88, 0.5, 26), UDim2.fromOffset(930, 600), sign.color, sign.body)
+	-- На телефоне окно во весь экран. Слева в шапке стоят кнопки Roblox, картинка и название начинаются за ними.
+	big = Ui.phone() and name ~= "admin"
+	local w, h, bar = 930, 600, 0
+	zoom = 1
+	if big then
+		w, h, zoom, bar = Ui.room()
+	end
+	W, H = w - (if big then 44 else 56), h - (if big then 110 else 122)
+	local f = Ui.sheet(layer, if big then UDim2.fromScale(0.5, 0.5) else UDim2.new(0.5, 88, 0.5, 26), UDim2.fromOffset(w, h), sign.color, sign.body, zoom)
+	local px = if big then 108 else 144
 	if TAB[name] then
-		Ui.sticker(f, TAB[name], UDim2.fromOffset(70, 24), UDim2.fromOffset(144, 144)).Rotation = -6
+		Ui.sticker(f, TAB[name], UDim2.fromOffset(bar + (if big then 58 else 70), if big then 38 else 24), UDim2.fromOffset(px, px)).Rotation = -6
 	else
-		Ui.pic(f, "gear", UDim2.fromOffset(68, 38), UDim2.fromOffset(100, 100), nil, V2(0.5, 0.5))
+		Ui.pic(f, "gear", UDim2.fromOffset(bar + (if big then 58 else 68), 38), UDim2.fromOffset(px * 0.7, px * 0.7), nil, V2(0.5, 0.5))
 	end
 	-- Вкладки прижаты к крестику, название берёт остальное место.
-	local x = 930 - 74
+	local x, left = w - (if big then 84 else 74), if big then bar + 112 else 146
 	for i = #sign.tabs, 1, -1 do
 		local tab = sign.tabs[i]
 		if tab ~= name then
@@ -1222,11 +1325,19 @@ local function build(name: string)
 		end
 	end
 	local title = L.t(name)
-	Ui.title(f, title, UDim2.fromOffset(146, 13), Ui.fitpx(title, x - 160, 54, true))
-	local close = Ui.button(f, "", UDim2.new(1, -14, 0, 14), UDim2.fromOffset(70, 75), C.yellow, Windows.close, { anchor = V2(0.5, 0.5), pic = "octo" })
+	if big and PRICED[name] then
+		-- Деньги на экране лагеря окно закрыло: они тут.
+		x -= 158
+		Ui.sticker(f, "coin", UDim2.fromOffset(x + 26, 38), UDim2.fromOffset(52, 52))
+		purse = Ui.text(f, "", UDim2.fromOffset(x + 52, 14), UDim2.fromOffset(100, 48), 30, { align = LEFT })
+		showPurse()
+	end
+	local size = Ui.fitpx(title, x - left - 14, if big then 48 else 54, true)
+	Ui.title(f, title, UDim2.fromOffset(left, 38 - size / 2 + (if big then 0 else 2)), size)
+	local close = Ui.button(f, "", if big then UDim2.new(1, -44, 0, 40) else UDim2.new(1, -14, 0, 14), UDim2.fromOffset(70, 75), C.yellow, Windows.close, { anchor = V2(0.5, 0.5), pic = "octo" })
 	Ui.pic(close.frame, "cross", UDim2.new(0.5, 0, 0.5, -3), UDim2.fromOffset(34, 34), Ui.INK, V2(0.5, 0.5))
 	close.frame.Name, close.frame.Rotation = "Close", 6
-	body = Ui.box(f, UDim2.fromOffset(28, 92), UDim2.new(1, -56, 1, -122))
+	body = Ui.box(f, if big then UDim2.fromOffset(22, 86) else UDim2.fromOffset(28, 92), UDim2.fromOffset(W, H))
 	return f
 end
 
@@ -1274,6 +1385,7 @@ function Windows.update()
 	if stale then
 		refresh()
 	end
+	showPurse()
 	for _, run in timers do
 		run()
 	end
@@ -1282,7 +1394,7 @@ end
 -- «Пока тебя не было».
 function Windows.offline(info: any)
 	Windows.close()
-	local f = Ui.sheet(layer, UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(580, 360), C.orange, C.blue)
+	local f = Ui.sheet(layer, UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(580, 360), C.orange, C.blue, math.min(1.5, Ui.fill(580, 360)))
 	frame = f
 	Hud.quiet(true)
 	Ui.sticker(f, "mill_2", UDim2.fromOffset(70, 40), UDim2.fromOffset(150, 150)).Rotation = -6

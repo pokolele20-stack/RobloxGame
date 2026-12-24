@@ -161,7 +161,7 @@ local function move(player: Player, to: Player): Net.Result
 	return Net.ok()
 end
 
-type Act = (player: Player, target: Player, id: string, n: number) -> Net.Result
+type Act = (player: Player, target: Player, id: string, n: number, extra: string) -> Net.Result
 local ACT: { [string]: Act } = {
 	bring = function(player, target)
 		return move(target, player)
@@ -189,6 +189,26 @@ local ACT: { [string]: Act } = {
 			return Net.fail("Unknown")
 		end
 		Watch.kick(target, text)
+		return Net.ok()
+	end,
+	-- Плашка над головой: слова и цвет «RRGGBB». Без слов снимается. Живёт в сохранении игрока.
+	tag = function(player, target, text, _, color)
+		local clean: string? = nil
+		if text ~= "" then
+			if not string.find(text, "%S") or (utf8.len(text) or 99) > 20 or not string.match(color, "^%x%x%x%x%x%x$") then
+				return Net.fail("Bad")
+			end
+			clean = Admin.filter(player, text)
+			if not clean or clean == "" then
+				return Net.fail("Bad")
+			end
+		end
+		local data = P.get(target)
+		if not data then
+			return Net.fail("NotReady")
+		end
+		data.Tag = if clean then { Text = clean, Color = color } else nil
+		P.changed(target)
 		return Net.ok()
 	end,
 	yeti = function(player)
@@ -241,7 +261,7 @@ function Admin.Init()
 				return Net.fail("Gone")
 			end
 			if ACT[kind] then
-				return ACT[kind](player, target, what, n)
+				return ACT[kind](player, target, what, n, extra)
 			end
 			local data = P.get(target)
 			if not data then

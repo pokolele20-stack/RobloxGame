@@ -37,6 +37,7 @@ export type Data = {
 	Wins: number, Duels: { [string]: { number } }, -- кубки гонки вдвоём и когда за какого соперника платили
 	Help: string?, -- кого тренировали последним: ему достанется помощь, оплата которой дошла после перезахода
 	Mill: number, -- лучшая серия лапок в игре на дорожке
+	Tag: { Text: string, Color: string }?, -- плашка над головой, даёт админ
 	Unknown: any, -- звери и предметы, которых этот сервер не знает (Save)
 }
 
@@ -275,6 +276,7 @@ function P.publish(player: Player, data: Data)
 	player:SetAttribute("Rate", P.rate(player, data))
 	player:SetAttribute("Best", data.Best)
 	player:SetAttribute("Wins", data.Wins)
+	player:SetAttribute("Tag", if data.Tag then data.Tag.Color .. data.Tag.Text else nil)
 end
 
 function P.view(player: Player, data: Data): any

@@ -81,6 +81,11 @@ function Save.check(all: { [string]: any }): { string }
 	for name in data.Boosts do
 		number(data.Boosts, name, 0, 1e11)
 	end
+	local tag = data.Tag
+	if tag ~= nil and (type(tag) ~= "table" or type(tag.Text) ~= "string" or #tag.Text > 200 or type(tag.Color) ~= "string" or not string.match(tag.Color, "^%x%x%x%x%x%x$")) then
+		data.Tag = nil
+		table.insert(fixed, "Tag")
+	end
 	for i = #data.Quests.List, 1, -1 do
 		local row = data.Quests.List[i]
 		if type(row) == "table" and QuestPool.byId[row.id] then

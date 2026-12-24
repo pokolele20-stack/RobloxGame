@@ -52,7 +52,8 @@ local function newbie(name, id, speed)
 	P.starter(p, d)
 	return p, d
 end
-local a, da = newbie("А", 1, 1e6) -- открыты три мира
+local a, da = newbie("А", 1, 1e6) -- доехал до третьего мира
+da.Best = require(RS.Shared.Zones).list[3].start + 10
 local b, db = newbie("Б", 2, 100)
 local c, dc = newbie("В", 3, 100)
 Duels.id = function(p) return ids[p] end

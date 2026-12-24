@@ -96,6 +96,26 @@ function AdminPanel.wear(char: Instance)
 	Ui.tag(g, L.t("admin_tag"), UDim2.fromScale(0.5, 0.5), 22, C.red, V2(0.5, 0.5))
 end
 
+-- Плашка, которую игроку повесил админ: слова и цвет в атрибуте Tag. У самого админа она стоит над его меткой.
+function AdminPanel.badge(player: Player)
+	local head = player.Character and player.Character:FindFirstChild("Head")
+	if not head then
+		return
+	end
+	local old = head:FindFirstChild("PlayerTag")
+	if old then
+		old:Destroy()
+	end
+	local tag = player:GetAttribute("Tag") :: string?
+	if not tag then
+		return
+	end
+	local text = string.sub(tag, 7)
+	local g = Ui.new("BillboardGui", { Name = "PlayerTag", Size = UDim2.fromOffset(Ui.wide(text, 22) + 60, 44), StudsOffsetWorldSpace = Vector3.new(0, 3.4, 0), SizeOffset = V2(0, if player:GetAttribute("Admin") then 0.95 else 0), MaxDistance = 160, LightInfluence = 0, AutoLocalize = false }, head)
+	local plate = Ui.tag(g, text, UDim2.fromScale(0.5, 0.5), 22, Color3.fromHex(string.sub(tag, 1, 6)), V2(0.5, 0.5));
+	(plate:FindFirstChildOfClass("TextLabel") :: TextLabel).AutoLocalize = false
+end
+
 -- fresh: игрок вошёл при нас. Кто уже был на сервере, у того только метка.
 local function meet(player: Player, fresh: boolean)
 	local done = false
@@ -114,6 +134,16 @@ local function meet(player: Player, fresh: boolean)
 	end
 	player:GetAttributeChangedSignal("Admin"):Connect(look)
 	look()
+	local function badge()
+		AdminPanel.badge(player)
+	end
+	player:GetAttributeChangedSignal("Tag"):Connect(badge)
+	player:GetAttributeChangedSignal("Admin"):Connect(badge)
+	player.CharacterAdded:Connect(function(char: Model)
+		char:WaitForChild("Head", 20)
+		badge()
+	end)
+	badge()
 end
 
 ---------------------------------------------------------------------------
@@ -123,6 +153,8 @@ local target: Player? = nil
 local kind = "pets"
 local picked, coat, tier, amount = "", "normal", "", ""
 local message = ""
+local words, ink = "", "FF4D5E" -- плашка: слова и цвет
+local worded: Player? = nil -- чьи они
 local doubt: string? = nil -- переспрашиваем: «kick» выгнать, «ban» закрыть вход
 
 local function face(parent: Instance, player: Player, pos: UDim2, px: number)
@@ -192,6 +224,67 @@ local function chip(parent: Instance, text: string, x: number, y: number, w: num
 	end, { px = 21 })
 end
 
+-- Любой цвет: двенадцать тонов по пять оттенков, серые, а точный кодом.
+local SHADES = { { 0.4, 1 }, { 0.7, 1 }, { 1, 1 }, { 1, 0.7 }, { 1, 0.42 } }
+local GREYS = { 1, 0.8, 0.55, 0.3, 0.1 }
+local function tagShelf(b: Frame, player: Player)
+	if worded ~= player then
+		local tag = player:GetAttribute("Tag") :: string?
+		worded, words, ink = player, if tag then string.sub(tag, 7) else "", if tag then string.sub(tag, 1, 6) else "FF4D5E"
+	end
+	local stand = Ui.box(b, UDim2.fromOffset(556, 58), UDim2.fromOffset(316, 54))
+	local function show()
+		stand:ClearAllChildren()
+		local text = if words == "" then L.t("admin_tags") else words
+		Ui.tag(stand, text, UDim2.fromScale(0.5, 0.5), Ui.fitpx(text, 250, 28, true), Color3.fromHex(ink), V2(0.5, 0.5))
+	end
+	local box: TextBox
+	box = field(b, UDim2.fromOffset(226, 60), UDim2.fromOffset(320, 50), words, L.t("admin_words"), function(text: string)
+		local cut = utf8.offset(text, 21)
+		if cut then
+			box.Text = string.sub(text, 1, cut - 1)
+			return
+		end
+		words = text
+		show()
+	end)
+	show()
+	for x = 1, 13 do
+		for y = 1, 5 do
+			local color = if x == 13 then Color3.new(GREYS[y], GREYS[y], GREYS[y]) else Color3.fromHSV((x - 1) / 12, SHADES[y][1], SHADES[y][2])
+			local code = string.upper(color:ToHex())
+			local cell = Ui.button(b, "", UDim2.fromOffset(226 + (x - 1) * 50, 126 + (y - 1) * 50), UDim2.fromOffset(47, 47), color, function()
+				ink = code
+				Windows.rebuild()
+			end, { quiet = true, pic = "chip" })
+			cell.frame.Name = "Shade"
+			if code == ink then
+				Ui.pic(cell.frame, "check", UDim2.new(0.5, 0, 0.5, -2), UDim2.fromOffset(28, 28), if Ui.light(color) then Ui.INK else nil, V2(0.5, 0.5))
+			end
+		end
+	end
+	Ui.text(b, L.t("admin_color"), UDim2.new(0, 226, 1, -56), UDim2.fromOffset(82, 48), 22, { align = LEFT })
+	field(b, UDim2.new(0, 310, 1, -56), UDim2.fromOffset(150, 48), ink, "FF4D5E", function(text: string)
+		local code = string.match(text, "^#?(%x%x%x%x%x%x)$")
+		if code then
+			ink = string.upper(code)
+			show()
+		end
+	end)
+	Ui.button(b, L.t("admin_off"), UDim2.new(1, -200, 1, 2), UDim2.fromOffset(170, 66), C.slate, function()
+		if send("tag") then
+			words = ""
+			Windows.rebuild()
+		end
+	end, { anchor = V2(1, 1), px = 26 })
+	local give = Ui.button(b, L.t("admin_give"), UDim2.new(1, 0, 1, 2), UDim2.fromOffset(188, 66), C.green, function()
+		if string.find(words, "%S") and send("tag", words, 0, ink) then
+			Hud.toast(L.t("admin_done"))
+		end
+	end, { anchor = V2(1, 1), px = 32 })
+	give.frame.Name = "Give"
+end
+
 -- Кому и что дать.
 local function person(b: Frame, player: Player)
 	local side = Ui.panel(b, UDim2.new(), UDim2.new(0, 214, 1, 0), C.red)
@@ -247,6 +340,15 @@ local function person(b: Frame, player: Player)
 			end)
 		end
 	end
+	for i, name in { "pets", "items", "sleds", "stats", "tags" } do
+		chip(b, L.t("admin_" .. name), 226 + (i - 1) * 131, 0, 125, kind == name, function()
+			kind, picked, amount = name, "", ""
+		end)
+	end
+	if kind == "tags" then
+		tagShelf(b, player)
+		return
+	end
 	local rows = shelf()
 	local now = rows[1]
 	for _, row in rows do
@@ -255,11 +357,6 @@ local function person(b: Frame, player: Player)
 	picked = now.id
 	if amount == "" and #now.sums > 0 then
 		amount = tostring(now.sums[1])
-	end
-	for i, name in { "pets", "items", "sleds", "stats" } do
-		chip(b, L.t("admin_" .. name), 226 + (i - 1) * 164, 0, 156, kind == name, function()
-			kind, picked, amount = name, "", ""
-		end)
 	end
 	local low = if kind == "pets" then 214 else 64
 	local list = Ui.scroll(b, UDim2.fromOffset(224, 48), UDim2.new(1, -224, 1, -56 - low))
@@ -437,9 +534,11 @@ function AdminPanel.init()
 	if not Env.test then
 		TextChatService.OnIncomingMessage = function(message: TextChatMessage): any
 			local from = message.TextSource and Players:GetPlayerByUserId(message.TextSource.UserId)
-			if from and from:GetAttribute("Admin") == true then
+			local tag = from and from:GetAttribute("Tag") :: string?
+			local admin = from and from:GetAttribute("Admin") == true
+			if admin or tag then
 				local look = Instance.new("TextChatMessageProperties")
-				look.PrefixText = mark() .. message.PrefixText
+				look.PrefixText = (if admin then mark() else "") .. (if tag then `<font color="#{string.sub(tag, 1, 6)}"><b>[{plain(string.sub(tag, 7))}]</b></font> ` else "") .. message.PrefixText
 				return look
 			end
 			return nil

@@ -111,7 +111,7 @@ local function simulate(skill, hours, label, mill, quiet)
 		local stats = Balance.runStats(speed, up, Balance.bestSled(owned))
 		Balance.perks(stats, crew)
 		local seed = (window * 10 + 777770) * 7 + 13
-		local s, hits = playRun(stats, skill, seed, wildDone, Zones.ready(speed), open, runs < 1)
+		local s, hits = playRun(stats, skill, seed, wildDone, Zones.from(speed, best), open, runs < 1)
 		for _, zone in s.got do
 			table.insert(wildDone, zone)
 			wilds += 1

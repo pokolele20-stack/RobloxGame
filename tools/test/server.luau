@@ -253,6 +253,9 @@ do
 	start = call("Run.Start", 3).data check("закрытый мир не выбрать", start.home == 1 and start.open == 1, start.home)
 	Runs.leave(player) now += 60
 	data.Speed = Zones.list[3].need
+	start = call("Run.Start", 2).data check("скорости хватает, но сам не доезжал: старт с начала", start.home == 1 and start.open == 3, `{start.home} {start.open}`)
+	Runs.leave(player) now += 60
+	data.Best = Zones.list[3].start + 10
 	start = call("Run.Start", 2).data check("мир выбран", start.home == 2 and start.open == 3 and data.World == 3, `{start.home} {start.open}`)
 	Runs.leave(player) now += 60
 	start = call("Run.Start").data check("без выбора самый дальний", start.home == 3, start.home)
@@ -261,7 +264,7 @@ do
 	start = call("Run.Start", 3).data check("после перерождения старт сначала, а миры открыты", start.home == 1 and start.open == 3, `{start.home} {start.open}`)
 	Runs.leave(player)
 	check("номер мира не выдумать", not calls["Run.Start"].args[1](9) and not calls["Run.Start"].args[1](1.5) and calls["Run.Start"].args[1](nil))
-	data.Speed, data.Best, data.World = 5e5, 0, 1
+	data.Speed, data.Best, data.World = 5e5, Zones.list[2].start + 10, 1
 	local own = { data.Up.runners, data.Sled, data.Sleds.sled_comet }
 	data.Up.runners, data.Sleds.sled_comet = 25, true
 	local gated = false
@@ -978,6 +981,11 @@ do -- посылки, упряжка, погода, трасса, пропуск
 	r = call("Gift.Claim", 1) check("пять входов: та же посылка второй раз не выдана", r.code == "AlreadyClaimed" and P.view(player, data).gifts[1] == 1, r.code)
 	data.Gifts.Day -= 1 PlayerData.Loaded:Fire(player, profile) task.wait(0.1)
 	r = call("Gift.Claim", 1) check("на другой день счёт с начала", r.code == "TooEarly" and #data.Gifts.Got == 0, r.code)
+	-- зелья: вне игры время стоит, выпитое до конца не оживает
+	data.LastSeen, data.Boosts = os.time() - 5000, { Speed = os.time() - 5000 + 700, Coins = os.time() - 5001 }
+	PlayerData.Loaded:Fire(player, profile) task.wait(0.1)
+	check("зелье: вне игры время стоит", math.abs(data.Boosts.Speed - os.time() - 700) <= 2 and data.Boosts.Coins <= os.time() - 5000, `{data.Boosts.Speed - os.time()} {data.Boosts.Coins - os.time()}`)
+	data.Boosts = {}
 	-- упряжка: место от пропуска пропало
 	local slots = P.teamSlots(player, data)
 	data.Pets, data.Team = {}, {}
@@ -1150,7 +1158,7 @@ do -- админ: чужому отказ на всё, админу каждая
 	Admin.filter = function(_, text) return "чисто: " .. text end
 	local all = {
 		{ "pet", "storm_phoenix", 10, "gold" }, { "item", "egg_space", 5, "" }, { "sled", "sled_comet", 0, "" }, { "coins", "", 5000, "" }, { "speed", "", 5000, "" }, { "rebirths", "", 3, "" },
-		{ "tread", "", 4, "" }, { "up", "magnet", 5, "" }, { "bring", "", 0, "" }, { "visit", "", 0, "" }, { "kick", "", 0, "" }, { "ban", "", 0, "" }, { "yeti", "", 0, "" }, { "track", "", 0, "" }, { "say", "всем привет", 0, "" },
+		{ "tread", "", 4, "" }, { "up", "magnet", 5, "" }, { "bring", "", 0, "" }, { "visit", "", 0, "" }, { "kick", "", 0, "" }, { "ban", "", 0, "" }, { "yeti", "", 0, "" }, { "track", "", 0, "" }, { "say", "всем привет", 0, "" }, { "tag", "Капитан", 0, "FF62B0" },
 	}
 	for id in PetData.pets do if PetData.pets[id].rarity == 5 then all[1][2] = id break end end
 	local function go(row, id) return call("Admin", row[1], id or 7, row[2], row[3], row[4]) end
@@ -1229,7 +1237,13 @@ do -- админ: чужому отказ на всё, админу каждая
 	local seed = workspace:GetAttribute("TrackSeed")
 	r = go({ "track", "", 0, "" }, 1) check("админ: новая трасса", r.ok and workspace:GetAttribute("TrackSeed") ~= seed, r.code)
 	r = go({ "say", "всем привет", 0, "" }, 1) check("админ: объявление через фильтр", r.ok and pushes.Announce.text == "чисто: всем привет", r.code)
+	r = go({ "tag", "Капитан", 0, "FF62B0" }) check("админ: плашка игроку", r.ok and target:GetAttribute("Tag") == "FF62B0чисто: Капитан" and his.Tag.Color == "FF62B0", target:GetAttribute("Tag"))
+	check("плашка проходит проверку сохранения", #require(G.Save).check(targetProfile.Data) == 0 and his.Tag ~= nil)
+	local wrong = {} for _, row in { { "tag", "Капитан", 0, "красный" }, { "tag", "   ", 0, "FF62B0" }, { "tag", string.rep("я", 21), 0, "FF62B0" } } do if go(row).ok then table.insert(wrong, row[2]) end end
+	check("админ: плашка только с цветом и до 20 букв", #wrong == 0 and his.Tag.Text == "чисто: Капитан", table.concat(wrong, " "))
+	r = go({ "tag", "", 0, "" }) check("админ: плашку снять", r.ok and his.Tag == nil and target:GetAttribute("Tag") == nil, r.code)
 	Admin.filter = function() return nil end
+	r = go({ "tag", "Капитан", 0, "FF62B0" }) check("фильтр не ответил: плашки нет", r.code == "Bad" and his.Tag == nil, r.code)
 	r = go({ "say", "привет", 0, "" }, 1) check("фильтр не ответил: объявления нет", r.code == "Bad", r.code)
 	weeks = 0 Leaderboard.Add(player, "Week", 5) Leaderboard.Add(target, "Week", 7)
 	check("рекорды админа в таблицу не идут", weeks == 7, weeks)
