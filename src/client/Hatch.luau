@@ -112,8 +112,8 @@ function Show.toss(e: any, p: BasePart, v: Vector3)
 	table.insert(e.fly, { p = p, v = v, spin = V3(rnd() * 14 - 7, rnd() * 14 - 7, 0), die = e.clock + 1.3 + rnd() * 0.5 })
 end
 
--- Осколки во все стороны из точки.
-function Show.burst(e: any, at: Vector3, n: number, color: Color3, speed: number, size: number?)
+-- Осколки во все стороны из точки. few: залп частиц один, для частых мелких взрывов (на телефон не больше 14 источников разом).
+function Show.burst(e: any, at: Vector3, n: number, color: Color3, speed: number, size: number?, few: boolean?)
 	local s = size or 1
 	for _ = 1, n do
 		local k = s * (0.6 + rnd() * 0.9)
@@ -123,6 +123,9 @@ function Show.burst(e: any, at: Vector3, n: number, color: Color3, speed: number
 	end
 	local here = STAGE * CFrame.new(at)
 	Fx.burst(here, n, { color = color, color2 = WHITE, size = s * 2.6, life = 0.8, speed = speed, tex = Art.star, glow = 1 })
+	if few then
+		return
+	end
 	Fx.burst(here, math.ceil(n * 0.7), { color = color:Lerp(WHITE, 0.4), color2 = WHITE, size = s * 1.1, life = 1.1, speed = speed * 1.3, gravity = 14, tex = Art.glow, glow = 1 })
 	Fx.burst(here, math.ceil(n * 0.3), { color = color:Lerp(WHITE, 0.65), size = s * 3, life = 0.9, speed = speed * 0.45, smoke = true, tex = Art.smoke })
 end

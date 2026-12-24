@@ -79,7 +79,7 @@ local function ignite(s: Run, tier: PetData.Tier, power: number)
 	e:flash(c(tier.color):Lerp(WHITE, 0.35))
 	e:boom(power, "smash", 0.8)
 	e:burst(V3(0, e.tall * 0.5, 0), 26 + tier.order * 4, c(tier.color), 34 + tier.order * 2.5, 1.2)
-	e:burst(V3(0, e.tall * 0.5, 0), 12, c(tier.color2), 22, 1)
+	e:burst(V3(0, e.tall * 0.5, 0), 12, c(tier.color2), 22, 1, true)
 	Fx.tier(e.rig, tier.id)
 	e.lit = true
 end
@@ -195,7 +195,7 @@ function Scene.apocalyptic(s, tier)
 		rocks[i] = o
 		cue(s, at, function()
 			e:boom(1.6, "crash", 0.6 + rnd() * 0.2)
-			e:burst(land + V3(0, 0.5, 0), 9, one, 24, 1)
+			e:burst(land + V3(0, 0.5, 0), 9, one, 24, 1, true)
 		end)
 	end
 	local fire = {}
@@ -330,7 +330,7 @@ function Scene.eternal(s, tier)
 		rays[i] = o
 		cue(s, at, function()
 			e:boom(0.5 + i * 0.18, "coin", 0.55 + i * 0.1)
-			e:burst(heart, 7, hue, 20, 0.8)
+			e:burst(heart, 7, hue, 20, 0.8, true)
 			e.world.want = 0.1 + i * 0.045
 		end)
 		dust(s, at, hue, R * 0.9)

@@ -1041,6 +1041,19 @@ E.inferno_dragon = { time = 5.05, hero = { turn = 0.34, high = 0.09, look = 0.36
 		local over = side:Cross(way)
 		-- Конец: струя втягивается к пасти и тает там, отдельного огня в небе нет.
 		local left = 1 - soft(t, OVER - 0.36, OVER)
+		if t > OVER + 0.1 and #tongues > 0 then
+			-- Погасло: сотня деталей пламени не ждёт конца сцены, за ней может идти ещё сцена ступени.
+			for _, s in sparks do
+				s[1]:Destroy()
+			end
+			for _, list in { blobs, tongues } do
+				for _, p in list do
+					p:Destroy()
+				end
+				table.clear(list)
+			end
+			table.clear(sparks)
+		end
 		for i, p in blobs do
 			local u = (t * 1.9 + i / 20) % 1
 			local on = soft(t - u * 0.5, BLOW - 0.02, BLOW + 0.06) * left ^ 0.6
