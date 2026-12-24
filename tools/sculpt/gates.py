@@ -140,15 +140,19 @@ def pine(g):
 # ================= кристаллы: хамелеон =================
 def crystal(g):
     e = g.env; g.drop(lambda c, q, k: c[0] < -31 and c[2] > 30.5 and q == 'hard' and k in ('PinkL', 'PinkM', 'Pink', 'GlowGold', 'Ink', 'White'))
-    # шкура: голова уходит в шею плавно, лапы стоят; спина дышит костью Belly, хвост тремя
+    # шкура: голова уходит в шею плавно, лапы стоят; спина дышит костью Belly, хвост шестью
     def front(p): x, y, z = p; leg = smooth(3.4, 5.0, abs(y)) * (1 - smooth(28.5, 31.5, z)); return mix('Body', 'Head', min(1, max(0, (-26.5 - x) / 5.5)) ** 1.3 * (1 - leg))
     g.bind(lambda c, q, k: q in ('cham', 'mouth') and c[0] < -10, front); g.bind(lambda c, q, k: q == 'mouth', 'Head'); g.bind(lambda c, q, k: q == 'gem' and c[0] < -30 and c[2] > 34, 'Head')
     bell = lambda p: mix('Body', 'Belly', math.cos(math.pi / 2 * min(1, abs(p[0] - 1) / 25)) ** 2)
     g.bind(lambda c, q, k: q == 'torso', bell); g.bind(lambda c, q, k: q == 'gem' and -27 < c[0] < 27 and c[2] > 34, lambda p: bell(p))
-    T = [A(*v) for v in ((27, 0, 30.8), (34.0, 0, 29.4), (39.8, 0, 30.4), (42.2, 0, 35.4), (39.6, 0, 40.8), (34.4, 0, 40.8), (32.3, 0, 36.8), (35.2, 0, 33.8), (38.3, 0, 35.6), (37.0, 0, 37.8))]; T = e['spline'](T); S = np.linspace(0, 1, 90); C = np.array([T(t) for t in S])
-    def tail(p): t = S[np.argmin(((C - p) ** 2).sum(1))]; k = min(3, max(0, (t - .1) / .2)); i = int(k); u = k - i; N = ('Body', 'Tail1', 'Tail2', 'Tail3'); return {N[3]: 1.0} if i > 2 else mix(N[i], N[i + 1], u)
-    g.bind(lambda c, q, k: q == 'tail', tail)
-    for n, p, at in (('Belly', 'Body', (0, 0, 32)), ('Tail1', 'Body', tuple(T(.12))), ('Tail2', 'Tail1', tuple(T(.31))), ('Tail3', 'Tail2', tuple(T(.5)))): g.bone(n, p, at)
+    T = [A(*v) for v in ((27, 0, 30.8), (34.0, 0, 29.4), (39.8, 0, 30.4), (42.2, 0, 35.4), (39.6, 0, 40.8), (34.4, 0, 40.8), (32.3, 0, 36.8), (35.2, 0, 33.8), (38.3, 0, 35.6), (37.0, 0, 37.8))]; T = e['spline'](T)
+    # Вершина знает своё кольцо: ближайшая точка кривой у тугого завитка бывает на соседнем витке, и сетку рвало. Шесть суставов делят поворот поровну.
+    CUTS = (0, .06, .11, .16, .205, .255, .30, .345, .385, .43, .47, .52, .57, .63, .69, .76, .83, .91, 1); RAD = e['steps']([5.0, 4.1, 3.1, 2.6, 2.2, 1.9, 1.6, 1.35, 1.1, .8]); N = 6; nm = lambda i: f'Tail{i}' if i else 'Body'
+    def tail(t): k = min(N, max(0, (t - .07) / .09)); i = min(int(k), N - 1); return mix(nm(i), nm(i + 1), k - i)
+    def off(p, t): d = unit(T(min(1, t + .01)) - T(max(0, t - .01))); q = p - T(t); return abs(q @ d) + abs(np.linalg.norm(q) - RAD(t))
+    for n, t in enumerate([t for t in g.t if t[3] == 'tail']): i = min(n // 14, len(CUTS) - 2); t[2] = [tail(min(CUTS[i:i + 2], key=lambda c: off(p, c))) for p in t[1]]
+    g.bone('Belly', 'Body', (0, 0, 32))
+    for i in range(N): g.bone(nm(i + 1), nm(i), tuple(T(.1 + .09 * i)))
     n0 = len(g.t)
     n1 = len(g.t); g.lathe([(4.9, -2.4), (4.6, -.6), (4.2, .9), (3.5, 1.9)], ['TealM', 'PinkL', 'Pink'], (0, 0, 0), (90, 0, 0), 9, bone='EyeL', group='turret'); g.turn(n1, (0, 0, 74), (4.6, -36.6, 35.4)); g.flip(n1)
     g.eye((5.6, -36.9, 35.4), 3.5, 74, 0, 'White', 'Amb', 'Ink', 'PinkM', None, wide=.66, sides=10)

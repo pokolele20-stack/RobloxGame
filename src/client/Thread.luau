@@ -59,6 +59,40 @@ function Thread.at(c: Curve, s: number): (Vector3, Vector3)
 	return a + dir * (s - list[lo]), way.Unit
 end
 
+-- Делит начало кривой длиной upto на count звеньев: на изгибе они чаще, на прямом реже. bend: насколько поворот важнее длины.
+function Thread.links(c: Curve, upto: number, count: number, bend: number, keep: { number }?): { number }
+	local out: { number } = keep or {}
+	local list, n = c.s, #c.s
+	local sum: { number } = { 0 }
+	local way: Vector3? = nil
+	local carry = 0
+	for i = 2, n do
+		local gap = c.p[i] - c.p[i - 1]
+		local long = math.max(gap.Magnitude, 1e-4)
+		local turn = if way then math.acos(math.clamp(way:Dot(gap / long), -1, 1)) else 0
+		way = gap / long
+		-- Угол в узле поровну принадлежит обоим соседям.
+		sum[i - 1] += (carry + turn / 2) * bend
+		sum[i] = sum[i - 1] + (if list[i] <= upto then long else math.max(upto - list[i - 1], 0)) / upto
+		carry = turn / 2
+		if list[i] > upto then
+			for j = i + 1, n do
+				sum[j] = sum[i]
+			end
+			break
+		end
+	end
+	local total, at = sum[n], 1
+	for i = 1, count do
+		local want = total * (i - 1) / count
+		while at < n - 1 and sum[at + 1] < want do
+			at += 1
+		end
+		out[i] = math.min(list[at] + (list[at + 1] - list[at]) * math.clamp((want - sum[at]) / math.max(sum[at + 1] - sum[at], 1e-6), 0, 1), upto)
+	end
+	return out
+end
+
 -- Кость на кривой: смотрит вдоль неё, спина обращена к up.
 function Thread.frame(at: Vector3, way: Vector3, up: Vector3): CFrame
 	return CFrame.lookAt(at, at + way, up)

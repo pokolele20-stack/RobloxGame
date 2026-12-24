@@ -215,6 +215,30 @@ local look: Giants.Look = {
 			g.foot[i] = at
 		end
 
+		-- Присел и ждёт волну: пружинит на ногах, переваливается, перебирает ногами по очереди.
+		local wait = if g.track == "main" then math.clamp((t + 0.72) / 0.14, 0, 1) else math.clamp(1 - g.since / 0.25, 0, 1)
+		if wait > 0 and g.track ~= "pass" then
+			local beat = clock * 11
+			add(g, "Root", 2.2 * math.sin(beat - 0.8) * wait, 0, 3 * math.sin(beat / 2) * wait, 0, 1.7 * math.sin(beat) * wait)
+			add(g, "PinchL", 0, 0, 9 * math.sin(beat * 1.5) * wait)
+			add(g, "PinchR", 0, 0, -9 * math.sin(beat * 1.5 + 1) * wait)
+			for i = 1, 6 do
+				local lift = math.max(0, math.sin(beat / 2 + i * 2.1)) ^ 3
+				g.foot[i] += Vector3.new(0, 3.2 * lift * wait, 0)
+			end
+		end
+		-- Сани проезжают мимо: ближняя к дороге нога подбирается, край кадра чистый.
+		if after then
+			local tuck = math.clamp((g.since - 0.3) / 0.35, 0, 1) * math.clamp((2.1 - g.since) / 0.2, 0, 1)
+			local out = Path.frame(g.spot.d + g.look.d).RightVector
+			for i = 1, 6 do
+				if LEGS[i]:sub(2) == "R" then
+					g.foot[i] += out * (8 * tuck * math.sign(g.look.x))
+				end
+			end
+			add(g, "Root", 0, 0, 0, -math.sign(GO) * 7 * tuck)
+		end
+
 		-- Дышит, усы и глаза живут отдельно.
 		local breath = math.sin(clock * 2.6)
 		add(g, "Root", 0, 0, 0, 0, 0.35 * breath)

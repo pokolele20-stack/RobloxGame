@@ -112,9 +112,9 @@ local WORLD: { [string]: any } = {
 		draw = function(h: any, c: Pose, t: number)
 			h.rig:shift("Belly", CFrame.new(0, 0.5 * sin(t * 1.5) + 2.2 * c.rise, 0))
 			-- Хвост лежит в плоскости ворот и грозит в ней же.
-			h.rig:set("Tail1", 0, 0, -0.14 * c.a + 0.08 * c.b + 0.03 * sin(t * 0.9))
-			h.rig:set("Tail2", 0, 0, -0.5 * c.a + 0.24 * c.b + 0.05 * sin(t * 0.9 - 0.7))
-			h.rig:set("Tail3", 0, 0, -0.8 * c.a + 0.6 * c.b + 0.07 * sin(t * 0.9 - 1.4))
+			for i = 1, 6 do -- поворот поделён на все суставы, волна бежит к кончику: завиток раскрывается и не мнётся
+				h.rig:set("Tail" .. i, 0, 0, -0.19 * c.a + (0.02 + 0.016 * i) * c.b + 0.016 * sin(t * 0.9 - 0.45 * i))
+			end
 		end,
 		no = function(t: number)
 			-- Большое «нет»: голова ходит влево и вправо, гребень запаздывает, хвост разворачивается над аркой и грозит кончиком.
@@ -145,7 +145,7 @@ local WORLD: { [string]: any } = {
 					turn(h, "Lid" .. e .. k, -1.32 * c.lid, 0, 0, nil, f * yaw)
 					turn(h, "Brow" .. e .. k, 0, 0, way * 0.28 * c.brow, Vector3.new(0, 0.3 * c.brow, 0), f * yaw)
 				end
-				turn(h, "Paw" .. k, 1.35 * c.b, 0, 0, nil, f)
+				turn(h, "Paw" .. k, 1.35 * c.b + 0.07 * c.b * sin(own * 9), 0, side * 0.16 * c.b * sin(own * 9 - 0.7), nil, f) -- помахивает, а не держит палкой
 				h.rig:set("Tail" .. k .. "1", 0, 0, side * 0.025 * sin(t * 1.1))
 				h.rig:set("Tail" .. k .. "2", 0, 0.03 * sin(t * 0.9), side * 0.03 * sin(t * 1.1 - 0.6))
 			end
@@ -232,7 +232,7 @@ local WORLD: { [string]: any } = {
 		draw = function(h: any, c: Pose, t: number)
 			turn(h, "Throat", -0.1 * c.a, 0, 0, Vector3.new(0, -0.7 * c.a, -3.4 * c.a - 0.35 * sin(t * 2.6)))
 			turn(h, "Jaw", -0.42 * c.jaw)
-			turn(h, "Hat", 0.03 * sin(t * 1.4) - 0.02 * h.c.rise.v, 0, -0.5 * c.tilt, Vector3.new(0, max(0, 1.3 * c.b), 0))
+			turn(h, "Hat", 0.03 * sin(t * 1.4) - 0.02 * h.c.rise.v + 0.05 * max(0, c.b), 0, -0.5 * c.tilt, Vector3.new(0, clamp(0.34 * c.b, -0.3, 0.9), 0)) -- край шляпки не выше макушки: просвет читался поломкой
 			turn(h, "ArmL", 0.5 * max(0, c.ear), 0, -0.45 * max(0, c.ear))
 			turn(h, "ArmR", 0.5 * max(0, c.ear), 0, 0.45 * max(0, c.ear))
 			h.rig:set("StemL", 0, 0, 0.012 * sin(t * 0.7) + 0.02 * c.rise)
@@ -242,7 +242,7 @@ local WORLD: { [string]: any } = {
 			-- Два кваканья: раздулся, выдохнул, шапка подскочила.
 			local one, two = hump(t, 0.05, 0.62), hump(t, 0.95, 1.5)
 			local s = shake(t, 1.45, 1.6, 2.2, 0.34)
-			return { look = 1, a = 1.15 * one + 1.15 * two, jaw = 1.4 * hump(t, 0.5, 0.9) + 1.4 * hump(t, 1.38, 1.8), b = 2.6 * hump(t, 0.5, 0.85) + 2.6 * hump(t, 1.38, 1.75), rise = 0.7 * one + 0.7 * two, up = 0.14 * (one + two), lid = 0.3, turn = s, tilt = -0.5 * s, lean = 0.4 * hump(t, 0.5, 0.9) }
+			return { look = 1, a = 1.15 * one + 1.15 * two, jaw = 1.4 * hump(t, 0.5, 0.9) + 1.4 * hump(t, 1.38, 1.8), b = 2.6 * hump(t, 0.5, 0.76) + 2.6 * hump(t, 1.38, 1.64), rise = 0.7 * one + 0.7 * two, up = 0.14 * (one + two), lid = 0.3, turn = s, tilt = -0.5 * s, lean = 0.4 * hump(t, 0.5, 0.9) }
 		end,
 		glad = function(t: number)
 			local bow = ease((t - 0.35) / 0.35) * (1 - ease((t - 1.6) / 0.5))
@@ -517,6 +517,7 @@ function Gate.lock(h: any, hang: boolean): any
 	}, Lock)
 	local plate, g = sheet(Vector3.new(10.4, 4.9, 0.1), rig.model)
 	local bar, b = sheet(Vector3.new(15.6, 3.2, 0.1), rig.model)
+	self.signs = { g, b }
 	self.plate, self.bar = plate, bar
 	self.need = Ui.text(g, L.num(z.need), UDim2.fromScale(0.03, 0.34), UDim2.fromScale(0.94, 0.66), 124, { over = true, color = Ui.C.yellow })
 	self.need.TextScaled = true
@@ -607,6 +608,9 @@ function Lock.pose(self: any)
 	-- Падает из-под арки, из-за головы хозяина: верх цепи висит на месте, нижняя часть с замком летит вниз и вперёд. Перед лицом у него -Z.
 	-- Кто держит морду низко, роняет его из-под подбородка: замок вылетает перед мордой и качелью уходит под неё.
 	local x = self.fall.x
+	for _, g in self.signs do
+		g.Enabled = not self.loose -- пока замок летит из-за хозяина, надписи светили бы сквозь него
+	end
 	local from = WORLD[self.host.id].drop
 	local ahead = if from then -from[2] * sin(clamp(x / from[1], 0, 1) * pi / 2) else 6.5 * clamp(x / 9, 0, 1)
 	rig:shift("Chain2", CFrame.new(0, x, ahead) * CFrame.Angles(self.lag.x * 0.35, self.twist.x * 0.5, self.roll.x * 0.3))

@@ -13,6 +13,7 @@ bones = {'Body': (None, (0, 0, C), (0, 2, C)), 'Head': ('Body', (0, -.6, C), (0,
  **{f'Spine{i + 1}': ('Body' if i == 1 else f'Spine{i}', (0, i * STEP, C), (0, i * STEP + 2, C)) for i in range(1, N)}, 'Tuft': (f'Spine{N}', (0, N * STEP - .3, C), (0, N * STEP + 2, C)),
  'HoleA': (None, (0, 6, 0), (0, 6, 1)), 'HoleB': (None, (0, 24, 0), (0, 24, 1))}
 m = Model('giant_worm', dict(Main='#8a4fb0', Deep='#5b2f86', Belly='#ffc58a', BellyD='#f08e5e', Gold='#ffb52e', Teal='#2fd3c4', TealD='#138c9a', Pink='#ff7f8f', White='#ffffff', Iris='#ffcf3a', Dark='#26123a', Mouth='#7a1f4c', Tooth='#fff6da', Sand='#ffdf9c', SandD='#e8ab58', Glow='#ffffff'), bones, gait='slither')
+m.lit = lambda v: .74 if v.z < C - .55 and v.y > -2 else 0      # брюхо проходит у самой камеры: тени в складках на нём нет
 m.flat = .004
 
 # ---------- тело: кольца, каждое со своим горбом и золотой кромкой ----------

@@ -172,8 +172,18 @@ local look: Giants.Look = {
 		local rock = if g.track == "main" then Giants.step(t, -0.85, -0.65) * (1 - Giants.step(t, -0.22, -0.1)) else 0
 		if rock > 0 then
 			local a = math.sin((t + 0.8) * 10.5)
-			add(g, "Root", 0, 0, 4.5 * a * rock)
-			add(g, "Chest2", 0, 0, -3.5 * a * rock)
+			add(g, "Root", 0, 0, 6.5 * a * rock)
+			add(g, "Chest2", 0, 0, -5 * a * rock)
+			-- Ласты растопырены и подрагивают, голова всё тянется вверх.
+			local reach = Giants.step(t, -0.72, -0.16) * rock
+			for n, name in { "FlipL1", "FlipR1" } do
+				local side = if n == 1 then -1 else 1
+				add(g, name, 7 * math.sin(clock * 13 + n) * rock, 0, side * 9 * math.sin((t + 0.8) * 10.5 - 0.7) * rock)
+				add(g, (string.gsub(name, "1", "2")), 0, 0, side * 7 * math.sin((t + 0.8) * 10.5 - 1.5) * rock)
+			end
+			add(g, "Neck", 9 * reach - 4)
+			add(g, "Head", 6 * reach, 0, -4 * a * rock)
+			add(g, "Tail", 8 * math.sin((t + 0.8) * 10.5 - 1.2) * rock)
 			add(g, "BellyC", 0, 0, 0, -0.22 * math.sin((t + 0.8) * 10.5 - 0.9) * rock)
 		end
 		if g.track == "hit" and g.since > 0.25 and g.since < 1.3 then

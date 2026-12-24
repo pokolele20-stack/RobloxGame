@@ -1,6 +1,6 @@
 --!strict
 -- Живая густая жижа: комок в полёте тянется, дрожит и волочит хвост, перед дорогой собирается, шлёпается, выбрасывает языки и расползается кляксой.
--- Модель одна, giant_goo (tools/sculpt/giant_goo.py), форму держат кости: Nose низ, Rim1..8 бока, Tail1 и Tail2 хвост, Bit1..3 мелкие капли.
+-- Модель одна, giant_goo (tools/sculpt/giant_goo.py), форму держат кости: Nose низ, Rim1..8 бока, Tail1 и Tail2 хвост, Tail3 конец тонкой нити, Bit1..3 мелкие капли.
 -- Все размеры внутри в радиусах комка. Ничего не копится между кадрами: форма зависит только от времени, поэтому на редких кадрах она та же.
 local Rig = require(script.Parent.Rig)
 
@@ -70,6 +70,11 @@ function Goo.fly(g: Glob, path: (number) -> Vector3, t: number, from: number, to
 	local mid = tail * 0.52
 	shift(g, "Tail2", Vector3.new(tail.X, math.max(tail.Y, 1.15) - 1.0, tail.Z) * loose)
 	shift(g, "Tail1", Vector3.new(mid.X, math.max(mid.Y, 0.8) - 0.72, mid.Z) * loose)
+	-- Нитка ещё держится за озеро, рвётся и втягивается в хвост.
+	local hang = 1 - ramp(age, 0.16, 0.4)
+	local far = frame:PointToObjectSpace(path(math.max(from - 0.04, t - 0.17)):Lerp(root, hang)) / g.r
+	far = if far.Magnitude > 13 then far.Unit * 13 else far
+	shift(g, "Tail3", Vector3.new(far.X, math.max(far.Y, 1.3) - 1.05, far.Z) * loose)
 	-- Бока ходят волной: где вздулось, там через миг впадина. Нижний отвисает.
 	local flat = math.sqrt(math.max(0, 1 - way.Y * way.Y))
 	for i, dir in g.dir do
@@ -118,6 +123,7 @@ function Goo.land(g: Glob, spot: CFrame, x: number, reach: number)
 	local top = 0.16 * math.exp(-3 * x) * math.sin(20 * x) + 0.22 * ramp(x, 0.45, 0.6) * math.sin(x * 11 + g.seed) ^ 2
 	shift(g, "Tail1", UP * (-0.7 * (1 - fall) + 0.35 * fall + 0.6 * jet + top))
 	shift(g, "Tail2", UP * (-0.9 * (1 - fall) + 0.9 * fall + 1.8 * jet + top * 1.4))
+	shift(g, "Tail3", UP * (-1.04 * (1 - fall) + 1.1 * fall + 1.95 * jet + top * 1.45))
 	-- Мелочь разлетается и ложится вокруг точками.
 	for n = 1, 3 do
 		local u = math.clamp(x / (0.26 + 0.07 * n), 0, 1)

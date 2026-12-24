@@ -363,7 +363,7 @@ class Model:
                     k = (tuple(np.round(p, 4)), g)
                     if k not in key: key[k] = len(V); V.append(p); W.append(x)
                     f.append(key[k])
-                if len(set(f)) == 3: F.append(f); C.append(c); G.append(g.startswith('web')); S.append(g.startswith('round'))
+                if len(set(f)) == 3: F.append(f); C.append(c); G.append(g.startswith('web')); S.append(g.startswith(('round', 'web_round')))
             me = bpy.data.meshes.new(name); me.from_pydata([v.tolist() for v in V], [], F); me.update()
             ob = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(ob)
             for i, w in enumerate(W):

@@ -86,9 +86,10 @@ local function along(g: G, t: number, v: number): number
 end
 
 local AWAY: { Giants.Key } = { { at = 1.75, pose = "flip" }, { at = 2.4, pose = "swim" }, { at = 6, pose = "swim" } }
-local function after(list: { Giants.Key }): { Giants.Key }
+-- sooner: насколько раньше разворачивается.
+local function after(list: { Giants.Key }, sooner: number?): { Giants.Key }
 	for _, key in AWAY do
-		table.insert(list, key)
+		table.insert(list, { at = key.at - (sooner or 0), pose = key.pose })
 	end
 	return list
 end
@@ -116,7 +117,7 @@ local look: Giants.Look = {
 		{ at = -0.46, pose = "wind" }, { at = -0.3, pose = "peak", ease = "rise" }, { at = -0.13, pose = "peak" }, { at = -0.055, pose = "lash", ease = "fall" }, { at = 0, pose = "slap" }, { at = 0.16, pose = "press" }, { at = 0.34, pose = "press" }, { at = 0.55, pose = "press" }, { at = 0.8, pose = "sit" },
 	},
 	miss = after({ { at = 0.3, pose = "puzzled", ease = "back" }, { at = 1.2, pose = "puzzled" } }),
-	hit = after({ { at = 0.2, pose = "toss", ease = "rise" }, { at = 0.5, pose = "laugh", ease = "back" }, { at = 1.3, pose = "laugh" } }),
+	hit = after({ { at = 0.2, pose = "toss", ease = "rise" }, { at = 0.5, pose = "laugh", ease = "back" }, { at = 0.7, pose = "laugh" } }, 0.8),
 	pass = { { at = 0.4, pose = "notice", ease = "back" }, { at = 1.6, pose = "notice" }, { at = 2.3, pose = "flip" }, { at = 3, pose = "swim" }, { at = 8, pose = "swim" } },
 	soft = {
 		FinL2 = { 11, 0.3, 0.02 }, FinR2 = { 11, 0.3, 0.02 }, FinL3 = { 9, 0.26, 0.03 }, FinR3 = { 9, 0.26, 0.03 }, Pouch = { 17, 0.22, 0.01 }, BellyC = { 13, 0.2, 0.01 }, BrowL = { 22, 0.35 }, BrowR = { 22, 0.35 }, FlukeL2 = { 20, 0.3, 0.02 }, FlukeR2 = { 20, 0.3, 0.02 },
@@ -161,7 +162,7 @@ local look: Giants.Look = {
 			x += 28 * w
 			y += 13 * w + 9 * math.sin(math.pi * math.clamp(g.since / 0.6, 0, 1))
 		end
-		local gone = if g.track == "main" then 0 else math.max(0, g.since - (if g.track == "pass" then 1.7 else 1.35))
+		local gone = if g.track == "main" then 0 else math.max(0, g.since - (if g.track == "pass" then 1.7 elseif g.track == "hit" then 0.5 else 1.35))
 		if gone > 0 then
 			-- Уходит: через спину и вверх, в сторону от дороги.
 			local u = gone * gone
@@ -218,6 +219,20 @@ local look: Giants.Look = {
 			add(g, "FinL" .. n, 0, 0, a)
 			add(g, "FinR" .. n, 0, 0, -a)
 		end
+		-- Замах: хвост раскачивается, волна идёт от корня к лопасти, тело ведёт в другую сторону.
+		local swing = if g.track == "main" then smooth(t, -0.85, -0.6) * (1 - smooth(t, -0.16, -0.06)) else 0
+		if swing > 0 then
+			local w = t * 13
+			add(g, "Body", 3.5 * math.sin(w) * swing, 0, 4 * math.sin(w * 0.5) * swing)
+			add(g, "BellyC", 0, 0, 0, 0, -0.25 * math.sin(w - 0.6) * swing)
+			for n, name in { "Tail1", "Tail2", "Tail3", "Tail4" } do
+				add(g, name, (3 + 2.2 * n) * math.sin(w - 0.5 - n * 0.6) * swing, (2 + 2 * n) * math.sin(w * 0.5 - n * 0.5) * swing)
+			end
+			for n = 1, 3 do
+				add(g, "FinL" .. n, 0, 0, 8 * math.sin(w - n * 0.6) * swing)
+				add(g, "FinR" .. n, 0, 0, -8 * math.sin(w - n * 0.6) * swing)
+			end
+		end
 		-- Держит замах: дрожь от горла до лопасти.
 		if g.track == "main" and t > -0.34 and t < -0.08 then
 			local a = math.clamp((t + 0.34) / 0.12, 0, 1) * math.clamp((-0.08 - t) / 0.06, 0, 1)
@@ -252,7 +267,7 @@ local look: Giants.Look = {
 			local blow = live.blows[1]
 			d.mid, d.wide = blow.x, blow.r
 		end
-		local u = t / 0.7
+		local u = t / 0.34 -- вал коротко вспухает и уходит в пыль: плоским серпом на дороге не лежит
 		for n, name in { "WaveL", "WaveR" } do
 			if d.mid and u > 0 and u < 1 then
 				local rise = math.sin(math.pi * math.min(1, u * 1.12) ^ 0.6)

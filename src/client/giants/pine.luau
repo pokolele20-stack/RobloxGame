@@ -423,7 +423,7 @@ local look: Giants.Look = {
 					if late > -0.13 then
 						local power = (if late < 0 then 1 else math.min(1, spot.up)) * math.clamp((ahead + 20) / 8, 0, 1) * math.clamp((60 - ahead) / 8, 0, 1)
 						-- Голова шире лапы. Слабеет вместе с валом: граница отъезжает.
-						local edge = spot.home + spot.way * ((if i == 3 then 19 else 15.5) - 40 * (1 - power))
+						local edge = spot.home + spot.way * ((if i == 3 then 19 else 17.5) - 40 * (1 - power))
 						if spot.way > 0 then
 							left = math.max(left, edge)
 						else
@@ -438,10 +438,7 @@ local look: Giants.Look = {
 			end
 			g.fixed["Mound" .. letter], g.fixed["Rim" .. letter] = mound, rim
 		end
-		-- Между двумя ямами упряжка проходит посередине. Дальше бордюра её не выталкивает.
-		local push = math.clamp(if left > right then (left + right) / 2 else math.clamp(g.ride.x, left, right), -24, 24) - math.clamp(g.ride.x, -24, 24)
-		local shove = data.shove or 0
-		data.shove = shove + (push - shove) * (1 - math.exp(-dt * (if math.abs(push) > math.abs(shove) then 26 else 5)))
+		Giants.squeeze(g, dt, left, right) -- между двумя ямами упряжка проходит посередине
 
 		-- Лапы: взлетает из раскрытой ямы, замирает растопыренной, хватает край и утягивается.
 		for i, side in { "R", "L" } do

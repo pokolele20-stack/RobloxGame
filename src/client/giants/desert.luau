@@ -80,19 +80,21 @@ local function neck(g: G, base: Vector3, f: Vector3, way: { number }): (any, num
 	return c, c.long - math.max(0, TIE - way[1])
 end
 
--- Дуга над дорогой. Ныряет он рядом с санями, а не в них: сани накрывает песок. Пока голова в воздухе, место нырка уступает рулю.
+-- Дуга над дорогой. Ныряет он всегда внутри круга, у дальнего от саней края, и дорогу не покидает. Кто остался в круге, того отодвигает вал песка.
 local BESIDE = 17 -- ось тела не ближе этого к середине саней
+local THICK = 9.6 -- половина толщины тела
 local spots: { Vector3 } = {}
 local function arc(g: G, hole: Vector3): any
 	local data = g.data
 	local blow = g.live and g.live.blows[1]
 	local mid = data.mark or if blow then blow.x else -8
-	local ed = data.ed or (if blow then (blow.a + blow.b) / 2 else g.spot.d + 13) + 5
+	local ed = data.ed or (if blow then (blow.a + blow.b) / 2 else g.spot.d + 13) + 2
 	local x = g.ride.x
 	if not data.kick then
 		data.mark, data.kick, data.x = mid, if x < mid - 5 and mid > -9 then -1 else 1, mid -- kick: в какую сторону от него отбросит сани
 	end
-	local want = if data.kick > 0 then math.min(mid, x - BESIDE) else math.max(mid, x + BESIDE)
+	local rim = 1.5 + 11 - THICK
+	local want = math.clamp(if data.kick > 0 then x - BESIDE else x + BESIDE, math.max(mid - rim, THICK - 27), math.min(mid + rim, 27 - THICK))
 	data.x += (want - data.x) * (1 - math.exp(-g.dt * (if g.t < 0 then 14 else 5)))
 	local ex = data.x
 	local down = Path.frame(ed, ex, math.max(Giants.floor(ex), -2.4)).Position
@@ -183,7 +185,7 @@ local function frame(g: G, dt: number)
 			run = DEEP + data.from + first * late + more * late * late
 		else
 			local fast = first + 2 * more * -GO
-			run = DEEP + data.from + need + fast * t - math.min(t, 1) ^ 2 * fast * 0.1
+			run = DEEP + data.from + need + fast * t + math.min(t, 1) ^ 2 * 430 -- тянет себя под землю всё быстрее: брюхо не висит перед камерой
 		end
 		w = if away then 0 else step(t, GO, GO + 0.2)
 	end
@@ -204,6 +206,18 @@ local function frame(g: G, dt: number)
 		g.fixed[if n == 1 then "Body" else "Spine" .. n] = at
 	end
 	data.body = g.fixed.Body
+	-- Тело вошло в дорогу: вал песка держит упряжку сбоку, пока хвост не ушёл.
+	local low, high = -99, 99
+	if data.down and g.track == "main" then
+		local ahead = data.ed - g.ride.d
+		local power = step(t, -0.13, 0) * (1 - step(t, 0.42, 0.66)) * math.clamp((ahead + 26) / 8, 0, 1) * math.clamp((60 - ahead) / 8, 0, 1)
+		if data.kick > 0 then
+			low = data.x + BESIDE - 45 * (1 - power)
+		else
+			high = data.x - BESIDE + 45 * (1 - power)
+		end
+	end
+	Giants.squeeze(g, dt, low, high)
 	-- Воротник: в покое полураскрыт на 45 градусов, 0 прижат к шее, 1 торчит кольцом.
 	for n, petal in PETALS do
 		local r = Vector3.new(petal[2], petal[3], 0)
@@ -222,7 +236,7 @@ local function frame(g: G, dt: number)
 		heap(g, "HoleA", base, (if t < -3.75 then 0.55 else 0.55 + 0.45 * step(t, -3.75, -3.1)) + boil * (0.2 + hum * 3) - step(t, 0.55, 0.95) * 1.5, 0)
 	end
 	local pour = if data.down then math.clamp(t / 0.07, 0, 1) else 0
-	heap(g, "HoleB", (if data.down then data.down - right * (data.kick * 5) else base - UP * 60) + UP * 0.2, pour * (0.94 + (if t < 0.9 then hum * 1.4 else 0)) - step(t, 0.95, 1.6) * 1.5, 2)
+	heap(g, "HoleB", (if data.down then data.down - right * (data.kick * 3) else base - UP * 60) + UP * 0.2, pour * (0.94 + (if t < 0.9 then hum * 1.4 else 0)) - step(t, 0.95, 1.6) * 1.5, 2)
 	if t >= 0 and t < 0.8 and data.down then
 		puff(g, "spray", CFrame.new(data.down + right * data.kick * math.min(t * 70, 20)), 0.1) -- песок стеной идёт от норы через сани
 	end
@@ -279,7 +293,7 @@ look = {
 			local near = 1 - math.clamp((math.abs(g.ride.d + pos.d - ed) - 40) / 38, 0, 1) -- заранее, пока тело ещё далеко
 			near *= step(g.t, -0.3, 0) * (1 - step(g.t, 0.9, 1.1))
 			local x = g.data.x
-			local free = if g.data.kick > 0 then math.max(pos.x, x + 36) else math.min(pos.x, x - 31)
+			local free = if g.data.kick > 0 then math.max(pos.x, x + 41) else math.min(pos.x, x - 36)
 			local aside = (free - pos.x) * near
 			pos.x += aside
 			look.x += aside * 0.45 -- взгляд идёт следом, иначе тело вернётся в кадр
@@ -332,6 +346,9 @@ look = {
 		end },
 		{ at = 0, act = function(g: G)
 			boom(g, g.data.down or g.home.Position, 5)
+			if (g.data.x or 0) < -10 then -- край воронки достал до бортика: этот кусок ограды ломается в миг касания
+				Giants.crush(g, -31, 4, 24, g.data.ed)
+			end
 			Sound.play("crash", 0.55, 1.4)
 			Sound.play("smash", 0.5, 1.2)
 		end },

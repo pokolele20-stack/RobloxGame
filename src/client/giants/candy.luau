@@ -14,11 +14,15 @@ type Move = { at: number, to: string, ease: string?, lag: number? }
 local add, puff, over, step = Giants.add, Giants.puff, Giants.over, Giants.step
 local SUGAR = { "FFFFFF", "FFE3F1" }
 local UP = Vector3.yAxis
-local CUT = { 0, 0.17, 0.34, 0.51, 0.68, 0.84 }
+local WRIST = 15 -- кость, с которой начинается лопатка: до неё 14 звеньев плеча
+local CUT: { number } = {} -- как в tools/sculpt/giant_octopus.py
+for i = 1, 18 do
+	CUT[i] = if i < 15 then 0.68 * (i - 1) / 14 else 0.68 + 0.08 * (i - 15)
+end
 local LONG, BLADE = 20, 0.68 -- длина лапы в модели и доля, с которой начинается лопатка
-local WRIST = 5 -- кость, с которой начинается лопатка
 local ARMS = { "ArmL", "ArmM", "ArmR" } -- по порядку ударов: левая ближе к игроку
-local BESIDE = 18 -- середина лопатки не ближе этого к середине саней
+local BESIDE = 13.5 -- середина лопатки не ближе этого к середине саней
+local RIM = 2 -- насколько лопатка отходит от середины метки: она почти во всю её ширину и дорогу не покидает
 local LATE = { 0, 0.36, 0.72 } -- шлепки: так их расставляет Strike
 
 -- Body: { наклон, поворот, завал, вбок, вверх, вперёд } в studs. Mid и Top поднимают купол, FlankL раздаёт его вбок.
@@ -106,7 +110,7 @@ local function target(g: G, n: number, s: Vector3): (Vector3, Vector3, Vector3, 
 	else
 		d0, d1, x = g.at - (2 - n) * 34, g.at - (2 - n) * 34 + (if n == 1 then -36 else 36), -18 + n * 9
 	end
-	-- Лопатка хлопает рядом с санями, а не по ним: сбивает волна. Крайние ряды уступают к обочине, средний туда, где саней нет.
+	-- Лопатка ложится в свою метку, у дальнего от саней края. Кто остался в метке, того отодвигает волна.
 	local shift = g.data.shift
 	if blow and shift then
 		x += shift[n]
@@ -139,7 +143,7 @@ local function laid(g: G, n: number, s: Vector3, low: number): { Vector3 }
 	local wide = step(far, 46, 70)
 	local top = math.clamp(far * 0.6, 28, 52) + 18 * wide
 	local _, r = side(g)
-	local past = r * (if n == 2 then 9 else (n - 2) * 12) -- арка встаёт сбоку от морды, глаза видны
+	local past = r * (if n == 2 then 9 elseif n == 1 then -22 else 14) -- арка встаёт сбоку от морды, глаза видны
 	return { s, s + to * far * 0.16 + UP * top * 0.62 + past, s + to * far * (0.42 + 0.08 * wide) + UP * top + (if n == 2 then Vector3.zero else past * 0.6), s + to * far * (0.76 + 0.25 * wide) + UP * top * (0.8 - 0.1 * wide) - along * 6, a - along * 2 + UP * (3.5 - low), a + along * 17 - UP * low, b - along * 0.5 - UP * low }
 end
 function SHAPES.down(g, n, s)
@@ -262,6 +266,9 @@ local function limb(g: G, n: number, body: CFrame, clock: number)
 			mine.p[i] += UP * (math.sin(hit * 34 - i * 1.4) * 2.6 * math.exp(-hit * 8) * (if i >= 5 then 0.5 else 1) + (if i >= 5 then 0.6 * math.exp(-hit * 8) else 0))
 		end
 	end
+	if hit > 0 and hit < 0.4 then -- кончик захлёстывает: шлёпнулся последним и отскочил
+		mine.p[7] += UP * (math.abs(math.sin(hit * 17)) * 7 * math.exp(-hit * 9))
+	end
 	local c = Thread.curve(mine.p, mine.c)
 	mine.c = c
 	local chord = (mine.p[4] - mine.p[1]) * Vector3.new(1, 0, 1)
@@ -269,9 +276,11 @@ local function limb(g: G, n: number, body: CFrame, clock: number)
 	local tail = math.min(LONG * k, c.long) * (1 - BLADE)
 	-- Скрутка делится на всю длину: спина переносится вдоль кривой без поворота, а разница с лопаткой набирается понемногу. Вся на запястье, она стянула бы его в нитку.
 	local at: { Vector3 }, along: { Vector3 }, ups: { Vector3 } = {}, {}, {}
+	local links = Thread.links(c, c.long - tail, WRIST - 1, 1.1, mine.links)
+	mine.links = links
 	for i, cut in CUT do
-		-- Тянется плечо, а лопатка своей длины не меняет и ложится во всю метку.
-		local p, way = Thread.at(c, if cut < BLADE then (c.long - tail) * cut / BLADE else c.long - tail * (1 - cut) / (1 - BLADE))
+		-- Тянется плечо, а лопатка своей длины не меняет и ложится во всю метку. Звенья плеча гуще там, где оно гнётся: излома нет.
+		local p, way = Thread.at(c, if i < WRIST then links[i] else c.long - tail * (1 - cut) / (1 - BLADE))
 		local out = way:Cross(plane)
 		local q = mine.flat * step(cut, 0.3, 0.6)
 		local up = out:Lerp(UP, q)
@@ -280,6 +289,7 @@ local function limb(g: G, n: number, body: CFrame, clock: number)
 		end
 		at[i], along[i], ups[i] = p, way, up
 	end
+	if _G.ARM then local z="" for i=2,#CUT do z ..= string.format(" %d", math.deg(math.acos(math.clamp(along[i-1]:Dot(along[i]),-1,1)))) end print("УГОЛ", n, string.format("%.2f", g.t), z) end
 	local carry: { Vector3 } = { ups[1] }
 	for i = 2, WRIST do
 		local axis = along[i - 1]:Cross(along[i])
@@ -316,6 +326,7 @@ local function frame(g: G, dt: number)
 	if g.live then -- быстрые сани уезжают раньше последнего шлепка, а лапе всё равно надо лечь на своё место
 		data.blows = g.live.blows
 	end
+	local low, high = -99, 99
 	if data.blows and g.track == "main" then
 		local shift = data.shift or { 0, 0, 0 }
 		data.shift = shift
@@ -325,26 +336,29 @@ local function frame(g: G, dt: number)
 			if t < late - 0.6 or not blow then
 				continue
 			end
-			local sx = g.ride.x
-			local gap = blow.x - sx
-			local want = 0
-			local room = BESIDE + (if n == 3 then 5 else 0) -- мимо последней бежит вся упряжка
-			local over = g.ride.d + 60 > blow.a and g.ride.d - 10 < blow.b
-			if over and math.abs(gap) < room and t < late + 0.8 then
-				local way = data.turned[n]
-				if not way then
-					way = if math.abs(blow.x) > 4 then math.sign(blow.x) elseif gap >= 0 then 1 else -1
-					data.turned[n] = way
+			local sx = g.ride.x + (data.shove or 0)
+			local ahead, behind = blow.a - g.ride.d, g.ride.d - blow.b
+			local way = data.turned[n] -- в какую сторону от лопатки уходят сани
+			if not way then
+				local gap = sx - blow.x
+				way = if math.abs(gap) > 5 then math.sign(gap) elseif math.abs(blow.x) > 4 then -math.sign(blow.x) else (if gap >= 0 then 1 else -1)
+				if t > late - 0.13 then
+					data.turned[n], data.kick = way, way
 				end
-				want = sx + way * room - blow.x
-				data.kick = -way
-			else
-				data.turned[n] = nil
-				want = if t > late then shift[n] else 0
 			end
-			shift[n] += (want - shift[n]) * (1 - math.exp(-dt * 16))
+			if t < late then
+				shift[n] += ((if ahead < 60 and behind < 10 then -way * RIM else 0) - shift[n]) * (1 - math.exp(-dt * 16))
+			end
+			local power = step(t, late - 0.13, late) * (1 - step(t, late + 0.26, late + 0.42)) * math.clamp((44 - ahead) / 8, 0, 1) * math.clamp((14 - behind) / 6, 0, 1)
+			local edge = blow.x + shift[n] + way * (BESIDE - 45 * (1 - power))
+			if way > 0 then
+				low = math.max(low, edge)
+			else
+				high = math.min(high, edge)
+			end
 		end
 	end
+	Giants.squeeze(g, dt, low, high)
 	local o, i = g.now, g.slot.Body
 	if (g.track == "hit" or g.track == "miss") and g.since > 0.36 and not data.moved then
 		data.moved = true

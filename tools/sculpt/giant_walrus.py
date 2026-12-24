@@ -90,7 +90,7 @@ for i, (y, w_, bn) in enumerate(SN):
         ww = w_ * (1 + (.16 if (round((q + 1) * 4) + i) % 2 else -.1) * (abs(q) > .7)); p, n = hit((q * ww, y, 14), (0, 0, -1), 14)
         h = .62 * math.cos(q * 1.35) * (1 if 0 < i < len(SN) - 1 else .1) + .05; top.append(p + n * h); bot.append(p - n * .3)
     R.append(top + bot[::-1]); W.append(wt(hit((0, y, 14), (0, 0, -1), 14)[0]))
-m.loft(R, ['Snow', 'Snow', 'Snow', 'Snow', 'SnowD'], W, 'round_snow', mirror=False)
+m.loft(R, ['Snow', 'Snow', 'Snow', 'Snow', 'Snow'], W, 'round_snow', mirror=False)
 for x, y, l in ((2.35, .8, 1.0), (2.6, 2.4, 1.3), (2.2, 3.9, 1.0), (1.6, 5.0, .7)):        # сосульки по краю шапки
     p, n = hit((x, y, 14), (0, 0, -1), 14); m.lock([p + n * .3, p + n * .38 + A(.42, 0, -l * .5), p + A(.55, 0, -l)], .3, .16, tuple(n), ['Snow', 'Ice'], wt(p), 'snow', n=4, sides=5, border=.6, zig=.05)
 def fir(bn, x, y, H, lean=0.0):
@@ -102,8 +102,10 @@ fir('TreeA', .3, .8, 3.0, .05); fir('TreeB', -1.5, 3.3, 2.3, -.1); fir('TreeC', 
 def heap(o, n):       # рыхлый сугроб: пологий снаружи, комья по гребню, внутри засыпан, дна лунки не видно
     def ring(r, z, lump, turn=0): return [A(*o) + A(5.6 * r * q * math.sin(a), -7.6 * r * q * math.cos(a), z * (1 + lump * math.sin(5 * a + turn))) for a in np.linspace(0, 2 * math.pi, n, endpoint=False) for q in [1 + .09 * math.sin(3 * a + 1) + .05 * math.sin(7 * a + turn)]]
     return [ring(1.5, -.3, 0), ring(1.34, .3, .3), ring(1.16, .95, .22, 2), ring(.98, 1.3, .2, 4), ring(.8, 1.15, .1), ring(.45, .85, .05), [A(*o) + A(0, 0, .8)]]
-m.loft(heap((0, 1.5, 0), 13), ['SnowD', 'Snow', 'Snow', 'Snow', 'Snow', 'Snow'], [one('Mound')] * 7, 'round_snow', mirror=False)
 SNOW = {}; key = lambda v: tuple(round(float(q), 2) for q in v)
+MOUND = heap((0, 1.5, 0), 13)
+for g_, tone in zip(MOUND, (.8, .9, .97, 1, .97, .93, .9)): SNOW.update({key(v): tone for v in g_})      # лунка светлая: складки в тени читались чёрными полосами
+m.loft(MOUND, ['Snow'], [one('Mound')] * 7, 'round_snow', mirror=False)
 def clod(c, r, n, bn, turn, flat=1.0):      # круглый ком снега: низ в голубой тени, верх белый
     ring = lambda k, z: [c + A(math.cos(q) * r * k, math.sin(q) * r * k, z * r * flat) for q in np.arange(n) * 2 * math.pi / n + turn]
     G = [ring(.96, -.3), ring(1.04, .2), ring(.84, .66), ring(.46, .95), [c + A(0, 0, 1.05 * r * flat)]]

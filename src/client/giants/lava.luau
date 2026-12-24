@@ -10,7 +10,7 @@ local Sound = require(script.Parent.Parent.Sound)
 
 type G = Giants.Giant
 local add, puff, over, step = Giants.add, Giants.puff, Giants.over, Giants.step
-local FIRE, STEAM = { "FFE45C", "FF7A1E" }, { "FFE9D6", "8A6470" }
+local FIRE, STEAM = { "FF9A3A", "FF8A24" }, { "FFE9D6", "8A6470" }
 local UP = Vector3.yAxis
 local SPLASH = -0.62 -- миг, когда он падает в озеро
 
@@ -53,24 +53,44 @@ local poses: { [string]: Giants.Pose } = {
 	laugh = over(STAND, { Root = { 7, 0, 0, 0, -6 }, Chest = { 5 }, Head = { 18 }, Gaze = { 0.4 }, LidL = { -86 }, BrowL = { 0, 0, -14, 0, 0.22 }, Jaw = { -44 }, CheekL = { 0, 0, 0, -0.1, 0.35 }, EarL = { 0, 0, -14 } }),
 }
 
+local BESIDE, REACH, INSIDE = 13.5, 6.4, 19.5 -- упряжка не ближе этого к середине кляксы; докуда достают языки; дальше от середины дороги клякса не ложится: языки легли бы на бортик
 -- Комок летит от озера к своему кругу. Чем дальше его миг, тем выше дуга.
 local function drops(g: G)
 	local t = g.t
 	local lake: Vector3 = g.data.lake
+	local low, high = -99, 99
 	for n, goo: Goo.Glob in g.data.goo do
 		local blow = g.live and g.live.blows[n]
 		local late = (n - 1) * 0.19
 		local spots = g.data.spots
 		if blow then
-			-- Клякса шлёпается рядом с санями, а не на них: сани цепляет край и волна.
+			-- Клякса шлёпается внутри своего круга, у дальнего от саней края. Кто остался в круге, того отодвигает волна жижи.
 			local d, x = (blow.a + blow.b) / 2, blow.x
-			local off = g.data.off
-			if t < late + 0.02 then
-				local gap = x - g.ride.x
-				local close = g.ride.d + 45 > d - 8 and g.ride.d - 10 < d + 8 and math.abs(gap) < 13
-				off[n] += ((if close then g.ride.x + (if gap >= 0 then 13 else -13) - x else 0) - off[n]) * (1 - math.exp(-g.dt * 14))
+			local sx, ahead = g.ride.x + (g.data.shove or 0), d - g.ride.d
+			local way = g.data.way[n]
+			local lead = if n == 1 then 0.13 else 0.34 -- от следующих упряжка уходит заранее: звери бегут впереди саней
+			if not way then
+				local gap = sx - x
+				way = if math.abs(gap) > 2 or math.abs(x) < 4 then (if gap >= 0 then 1 else -1) else -math.sign(x)
+				if t > late - lead then
+					g.data.way[n] = way
+					if n == 1 or ahead < 50 then
+						g.data.kick = way
+					end
+				end
 			end
-			spots[n] = Path.frame(d, x + off[n], 0)
+			if t < late + 0.02 then
+				g.data.off[n] = math.clamp(x - way * (if ahead < 60 then 2.3 else 0), -INSIDE, INSIDE) - x
+			end
+			local put = x + g.data.off[n]
+			local power = step(t, late - lead, late - (if n == 1 then 0 else 0.12)) * (1 - step(t, late + 0.3, late + 0.5)) * math.clamp((ahead + 18) / 8, 0, 1) * math.clamp((62 - ahead) / 8, 0, 1)
+			local edge = put + way * (BESIDE - 45 * (1 - power))
+			if way > 0 then
+				low = math.max(low, edge)
+			else
+				high = math.min(high, edge)
+			end
+			spots[n] = Path.frame(d, put, 0)
 		end
 		local spot: CFrame? = spots[n]
 		if not spot or t <= SPLASH then
@@ -87,9 +107,20 @@ local function drops(g: G)
 			end
 			Goo.fly(goo, path, t, SPLASH, late, a)
 		else
-			Goo.land(goo, spot * CFrame.Angles(0, n * 2.3, 0), t - late, 7.4)
+			Goo.land(goo, spot * CFrame.Angles(0, n * 2.3, 0), t - late, REACH)
+			-- Упряжка едет по луже: из-под лап и полозьев летят брызги.
+			local sx = g.ride.x + (g.data.shove or 0)
+			local at = Path.frame(g.ride.d, sx, 0):PointToObjectSpace(spot.Position)
+			if t - late > 0.08 and t - late < 1.3 and math.abs(at.X) < 9 and at.Z < 10 and at.Z > -36 then
+				puff(g, "wade", CFrame.new(spot.Position.X - at.X * 0.6, spot.Position.Y + 1.5, spot.Position.Z), 0.1)
+				if not g.data.wet[n] then
+					g.data.wet[n] = true
+					Sound.play("land", 1.3, 0.6)
+				end
+			end
 		end
 	end
+	Giants.squeeze(g, g.dt, low, high)
 end
 
 -- ---------- прыжок ----------
@@ -246,7 +277,7 @@ local look: Giants.Look = {
 	feet = {},
 	gaze = { neck = "Chest", head = "Head", eyes = { "EyeL", "EyeR" }, lids = { "LidL", "LidR" }, up = 7, shut = -114 },
 	build = function(g: G)
-		g.data.spots, g.data.off, g.data.goo = {}, { 0, 0, 0, 0, 0 }, {}
+		g.data.spots, g.data.off, g.data.goo, g.data.way, g.data.wet = {}, { 0, 0, 0, 0, 0 }, {}, {}, {}
 		for n, r in { 4.9, 4.2, 5.2, 4.5, 4.9 } do
 			g.data.goo[n] = Goo.new(r, n, g.folder)
 		end
@@ -258,14 +289,15 @@ local look: Giants.Look = {
 		g.data.rim = rim
 		g.data.lake = g.home.Position
 		for _, name in { "splatA", "splatB" } do
-			Giants.cloud(g, name, Vector3.new(9, 2, 9), { tex = "ember", colors = FIRE, size = 3.4, rate = 70, life = 0.6, speed = 30, up = -60, spin = 90, glow = 1 })
+			Giants.cloud(g, name, Vector3.new(9, 2, 9), { tex = "smoke", colors = FIRE, size = 3.4, rate = 70, life = 0.55, speed = 26, up = -70, alpha = 0.05, grow = 0.4 }) -- мягкие капли, не искры
 		end
-		Giants.cloud(g, "burst", Vector3.new(44, 6, 44), { tex = "ember", colors = FIRE, size = 5, rate = 90, life = 1, speed = 60, up = -90, spin = 90, glow = 1 })
+		Giants.cloud(g, "wade", Vector3.new(12, 1, 6), { tex = "smoke", colors = FIRE, size = 2.6, rate = 45, life = 0.45, speed = 20, up = -50, alpha = 0.05, grow = 0.4 })
+		Giants.cloud(g, "burst", Vector3.new(44, 6, 44), { tex = "smoke", colors = FIRE, size = 5, rate = 90, life = 0.9, speed = 60, up = -90, alpha = 0.05, grow = 0.4 })
 		Giants.cloud(g, "steam", Vector3.new(50, 5, 50), { tex = "smoke", colors = STEAM, size = 17, rate = 45, life = 1.2, speed = 20, up = 12, spin = 40, alpha = 0.35, grow = 1.6 })
-		Giants.cloud(g, "shed", Vector3.new(34, 24, 34), { tex = "ember", colors = FIRE, size = 2.4, rate = 60, life = 0.7, speed = 36, up = -60, spin = 90, glow = 1 })
+		Giants.cloud(g, "shed", Vector3.new(34, 24, 34), { tex = "smoke", colors = FIRE, size = 2.6, rate = 60, life = 0.7, speed = 36, up = -60, alpha = 0.05, grow = 0.4 })
 		Giants.cloud(g, "cone", Vector3.new(4, 2, 4), { tex = "smoke", colors = STEAM, size = 7, rate = 14, life = 1.5, speed = 12, up = 14, spin = 30, alpha = 0.3, grow = 1.9 })
 		Giants.cloud(g, "bubble", Vector3.new(12, 1, 6), { tex = "bubble", colors = FIRE, size = 4, rate = 18, life = 0.8, speed = 5, up = 8, alpha = 0.1, grow = 1.3 })
-		Giants.cloud(g, "hit", Vector3.new(14, 3, 22), { tex = "ember", colors = FIRE, size = 4, rate = 70, life = 0.7, speed = 24, up = -40, spin = 90, glow = 1 })
+		Giants.cloud(g, "hit", Vector3.new(14, 3, 22), { tex = "smoke", colors = FIRE, size = 3.6, rate = 60, life = 0.6, speed = 24, up = -50, alpha = 0.05, grow = 0.4 })
 	end,
 	frame = frame,
 	camera = function(g: G, pos: any, look: any)

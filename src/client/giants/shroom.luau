@@ -200,7 +200,8 @@ local function winds(g: G, s: any, clock: number)
 			continue
 		end
 		local goal = Path.frame(s.d + 6 + i * 17, 12 - 14 * (i % 2), 3 + (i * 0.618 % 1) * 6).Position
-		local from = lips.Position
+		-- Струя собирается чуть впереди и ниже губ и густеет не сразу: морду она не закрывает.
+		local from = (lips * CFrame.new(0, -0.9 * k, -1.4 * k)).Position
 		local len = (goal - from).Magnitude
 		local m0, m1 = lips.LookVector * len * 0.75, left * len * 0.9
 		local curl = i % 2 -- завиток у каждой второй, остальные идут широкой волной
@@ -219,8 +220,8 @@ local function winds(g: G, s: any, clock: number)
 		local head, tail = math.clamp(age / 0.27, 0, 1), math.clamp((age - 0.24) / 0.36, 0, 1)
 		head = 1 - (1 - head) ^ 1.5
 		Breeze.set(jet, path, tail, head, function(q: number): number
-			return 4 + 9 * math.sqrt(q)
-		end, 0.8)
+			return 3 + 10 * math.sqrt(q)
+		end, 0.25 + 0.55 * math.clamp((age - 0.05) / 0.2, 0, 1))
 		if i % 2 == 0 and head < 1 then
 			puff(g, "ride", CFrame.new(path(head * 0.9)), 0.05)
 		elseif head > 0.3 then
@@ -321,6 +322,8 @@ local look: Giants.Look = {
 		local wind, long = blowing(g)
 		local own = breath(g)
 		Alive.gale = -1.5 * wind
+		-- Ветер прижимает к левому краю, но упряжка шире саней: рисуем её так, чтобы волк не вошёл в бортик.
+		Giants.squeeze(g, dt, if g.track == "pass" then -99 else -16.5, 99)
 		if g.track == "main" and t < FLOOR + 0.02 then
 			local y = -2.4 + ROUND * k
 			if t < TOP then
@@ -410,7 +413,7 @@ local look: Giants.Look = {
 			local jab = math.sin((g.since - 0.09) * 66) * 8
 			add(g, "S3", -0.4 * jab)
 			add(g, "Head", jab)
-			puff(g, "ahem", g.rig:node("Lips") * CFrame.new(0, 0, -1.2 * k), 0.06)
+			puff(g, "ahem", g.rig:node("Lips") * CFrame.new(0, -1.5 * k, -2.8 * k), 0.06)
 		elseif g.track == "miss" and g.since > 0.34 and g.since < 1.2 then
 			local hm = math.sin(g.since * 23) -- сопит надутыми щеками
 			add(g, "CheekL", 0, 0, 0, -0.12 * hm)

@@ -564,6 +564,13 @@ function Giants.shove(dt: number): (number, number)
 	g.data.shoved = to
 	return to, math.clamp((to - was) / math.max(dt, 0.001), -60, 60)
 end
+-- Отодвинуть упряжку от тела: сани держатся правее left и левее right. Между двумя телами проходят посередине, за бордюр их не выталкивает, обратно возвращаются плавно.
+function Giants.squeeze(g: Giant, dt: number, left: number, right: number)
+	local x = math.clamp(g.ride.x, -24, 24)
+	local push = math.clamp(if left > right then (left + right) / 2 else math.clamp(g.ride.x, left, right), -24, 24) - x
+	local was = (g.data.shove or 0) :: number
+	g.data.shove = was + (push - was) * (1 - math.exp(-dt * (if math.abs(push) > math.abs(was) then 26 else 5)))
+end
 function Giants.now(): Giant?
 	return now
 end
@@ -788,7 +795,11 @@ function Giants.camera(d: number, pos: any, look: any, fov: number): number
 	if g.look.camera then
 		g.look.camera(g, pos, look)
 	end
-	return 4 * k + face(g, d, pos, look, fov + 4 * k)
+	local wide = 4 * k + face(g, d, pos, look, fov + 4 * k)
+	if g.t > 1 then
+		pos.x = math.clamp(pos.x, -21, 21) -- провожает взглядом с дороги: за бортиком в объектив лезли бы деревья
+	end
+	return wide
 end
 
 -- Место впереди саней, где он покажется ещё раз: удар они уже проехали, а ответ на него хотят увидеть. seconds: через сколько после удара сани будут там.
