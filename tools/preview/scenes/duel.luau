@@ -1,4 +1,4 @@
--- Гонка вдвоём кадрами. duel:<мой мир>:<его мир>[:ru][:phone]:<часть>, часть: line выезд и отсчёт, ride езда рядом, catch поимка, end награждение, near каюры крупно. Все сразу в один ответ облака не влезают.
+-- Гонка вдвоём кадрами. duel:<мой мир>:<его мир>[:ru][:phone]:<часть>, часть: line выезд и отсчёт, ride езда рядом, catch поимка, early поимка до решённого исхода, back соперник отстаёт, mine поймали меня, end награждение, near каюры крупно. Все сразу в один ответ облака не влезают.
 local arg = string.split("--ARG", ":")
 local mineW, hisW = tonumber(arg[1]) or 1, tonumber(arg[2]) or 3
 local has = function(w) return table.find(arg, w) ~= nil end
@@ -63,6 +63,13 @@ if has("catch") then
 	for _ = 1, 40 * FPS do if settled() then break end tick() end
 	finish() at = 0
 	for i, x in { 0.6, 2.4, 3.1 } do run(x - at) at = x shot(`d{tail}_w{i}`) end
+end
+-- Соперника поймали рано: исход ещё не решён, на полосе метры до победы.
+if has("early") then
+	begin(SEED) hisDead = true
+	for _ = 1, 40 * FPS do if his.caught then break end if mySim then mySim.lead = math.max(mySim.lead, 60) end tick() end
+	run(1) shot(`d{tail}_e1`)
+	hisDead = false
 end
 if has("mine") then
 	begin(SEED) hisDead = false
