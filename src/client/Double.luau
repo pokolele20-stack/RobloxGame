@@ -137,7 +137,7 @@ end
 
 -- hip и knee: левая и правая нога; arm и fold: плечи и локти; lean: наклон спины, fall: всего тела. Опорная стопа всегда на земле,
 -- кроме бега (run): там ноги врозь это полёт, а не присед.
-export type Pose = { hip: { number }, knee: { number }, arm: { number }, fold: number, lean: number, neck: number, turn: number?, tip: number?, hop: number?, splay: number?, fall: number?, twist: number?, run: boolean? } -- twist: плечи повёрнуты против таза
+export type Pose = { hip: { number }, knee: { number }, arm: { number }, fold: number, lean: number, neck: number, turn: number?, tip: number?, hop: number?, splay: number?, fall: number?, twist: number?, run: boolean?, wide: { number }?, folds: { number }? } -- twist: плечи повёрнуты против таза; wide и folds: у каждой руки свои splay и fold
 local SIDES = { "Left", "Right" }
 function Double.act(d: Double, at: CFrame, p: Pose)
 	local reach = 0
@@ -147,8 +147,8 @@ function Double.act(d: Double, at: CFrame, p: Pose)
 		bend(d, side .. "Hip", hip)
 		bend(d, side .. "Knee", -knee)
 		bend(d, side .. "Ankle", clamp(knee - hip, -0.8, 0.8) - (p.tip or 0))
-		bend(d, side .. "Shoulder", p.arm[i], 0, dir * (p.splay or 0))
-		bend(d, side .. "Elbow", p.fold)
+		bend(d, side .. "Shoulder", p.arm[i], 0, dir * (if p.wide then p.wide[i] else p.splay or 0))
+		bend(d, side .. "Elbow", if p.folds then p.folds[i] else p.fold)
 		reach = max(reach, if d.knees then (cos(hip) + cos(hip - knee)) / 2 else cos(hip))
 	end
 	bend(d, "Waist", -p.lean, p.twist)

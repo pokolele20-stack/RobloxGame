@@ -48,6 +48,7 @@ end
 ---------------------------------------------------------------------------
 local Show = {}
 Show.__index = Show
+Hatch.Show, Hatch.STAGE = Show, STAGE -- приёмами сцены пользуется и Reborn
 
 function Show.box(e: any, size: Vector3, at: CFrame, color: Color3, neon: boolean?): Part
 	local p = Make.part(size, STAGE * at, color, e.props, if neon then Enum.Material.Neon else nil)
@@ -548,14 +549,8 @@ function Show.veer(e: any, at: Vector3, dt: number): Vector3
 	return (STAGE:PointToObjectSpace(cam:PointToWorldSpace(V3(off.X, off.Y, p.Z))))
 end
 
-function Show.step(e: any, dt: number)
-	-- Остановка кадра на самом сильном ударе.
-	if e.freeze > 0 then
-		e.freeze -= dt
-		dt *= 0.08
-	end
-	e.clock += dt
-	e.kick *= math.exp(-dt * 5)
+-- Осколки летят, кусты качаются.
+function Show.drift(e: any, dt: number)
 	for i = #e.fly, 1, -1 do
 		local s = e.fly[i]
 		local far = if e.gap and e.phase == "act" then -Env.camera().CFrame:PointToObjectSpace(s.p.Position).Z else nil
@@ -569,6 +564,30 @@ function Show.step(e: any, dt: number)
 		end
 	end
 	sway(e, dt)
+end
+-- Реплики и всё, что живёт по часам сцены.
+function Show.tick(e: any, t: number, dt: number)
+	for i = #e.cues, 1, -1 do
+		local c = e.cues[i]
+		if c.at <= t then
+			table.remove(e.cues, i)
+			c.fn()
+		end
+	end
+	for _, fn in e.lives do
+		fn(t, dt)
+	end
+end
+
+function Show.step(e: any, dt: number)
+	-- Остановка кадра на самом сильном ударе.
+	if e.freeze > 0 then
+		e.freeze -= dt
+		dt *= 0.08
+	end
+	e.clock += dt
+	e.kick *= math.exp(-dt * 5)
+	e:drift(dt)
 	if e.n then
 		HatchEgg.step(e, dt)
 	end
@@ -596,16 +615,7 @@ function Show.step(e: any, dt: number)
 			e.t += dt
 		end
 		local t = e.t
-		for i = #e.cues, 1, -1 do
-			local c = e.cues[i]
-			if c.at <= t then
-				table.remove(e.cues, i)
-				c.fn()
-			end
-		end
-		for _, fn in e.lives do
-			fn(t, dt)
-		end
+		e:tick(t, dt)
 		local at, mood, speed, still = e.play(t, dt)
 		if at then
 			-- Зверь встаёт серединой против камеры: у рогатых и хвостатых она не там, где лапы.
@@ -680,10 +690,10 @@ function Show.destroy(e: any)
 end
 
 local layer: Frame? = nil
-function Hatch.begin(r: any): any
+-- Экран сцены: нажатие в любом месте, «Пропустить» и подпись «нажми, чтобы вернуться». Её же берёт Reborn.
+function Hatch.panel(e: any)
 	local parent = layer or Ui.screen("Hatch", 8)
 	layer = parent
-	local e = build(r)
 	e.back = Ui.new("TextButton", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Text = "", AutoButtonColor = false }, parent)
 	e.back.Activated:Connect(function()
 		e:tap()
@@ -693,6 +703,10 @@ function Hatch.begin(r: any): any
 	end, { anchor = V2(1, 0), px = 24 })
 	e.more = Ui.text(e.back, L.t("tap_close"), UDim2.new(0.5, 0, 1, -3), UDim2.fromOffset(600, 30), 22, { anchor = V2(0.5, 1), over = true })
 	e.skip.frame.Visible, e.more.Visible = false, false
+end
+function Hatch.begin(r: any): any
+	local e = build(r)
+	Hatch.panel(e)
 	if e.egg then
 		e.need = math.clamp(e.pet.rarity + 2, 3, 6) + (if e.rise then 1 else 0) -- чем реже зверь, тем крепче скорлупа
 		HatchEgg.new(e)
@@ -710,7 +724,7 @@ end
 -- Очередь
 ---------------------------------------------------------------------------
 local busy = false
-local queue: { any } = {}
+local queue: { () -> any } = {}
 local KEYS = { [Enum.KeyCode.Space] = true, [Enum.KeyCode.Return] = true, [Enum.KeyCode.ButtonA] = true }
 
 -- Нажатие по текущей сцене, как пальцем.
@@ -722,7 +736,14 @@ function Hatch.tap()
 end
 
 function Hatch.show(result: any)
-	table.insert(queue, result)
+	Hatch.play(function(): any
+		return Hatch.begin(result)
+	end)
+end
+
+-- make строит сцену. Сцены идут по одной, после последней камера, интерфейс и свет возвращаются.
+function Hatch.play(make: () -> any)
+	table.insert(queue, make)
 	if busy then
 		return
 	end
@@ -745,6 +766,7 @@ function Hatch.show(result: any)
 	-- Игрок стоит: клавиши движения и пробел сейчас стучат по яйцу, а не ведут его к воротам.
 	local char = Env.player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local held = root ~= nil and root.Anchored
 	if root then
 		root.Anchored = true
 	end
@@ -757,10 +779,11 @@ function Hatch.show(result: any)
 		end
 	end)
 	while #queue > 0 do
-		e = Hatch.begin(table.remove(queue, 1))
-		scene = e
+		e = nil
 		-- Ошибка в одной сцене не должна оставить игрока без камеры и кнопок.
 		local ok, err = pcall(function()
+			e = (table.remove(queue, 1) :: () -> any)()
+			scene = e
 			while not e.done do
 				e:step(math.min(task.wait(), 0.1))
 			end
@@ -768,13 +791,15 @@ function Hatch.show(result: any)
 		if not ok then
 			warn(err)
 		end
-		e:destroy()
+		if e then
+			e:destroy()
+		end
 	end
 	keys:Disconnect()
 	scene = nil
 	World.indoors = false
 	if root then
-		root.Anchored = false
+		root.Anchored = held
 	end
 	-- Сцена бывает только в лагере, там камера всегда у игрока. Прежний режим не возвращаем: его мог держать показ места из обучения.
 	cam.CameraType, cam.FieldOfView, cam.CFrame = Enum.CameraType.Custom, fov, at
