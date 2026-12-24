@@ -160,7 +160,7 @@ local relayed = 0 for _, m in inbox[a] do if m[1] == "Duel.His" then relayed += 
 check("лента соперника доходит до экрана", relayed == lanes[b].sent, `{relayed} из {lanes[b].sent}`)
 
 -- Реванш
-wipe() r = call(a, "Duel.Again", true) check("хочу реванш: соперник видит", r.ok and last(b, "Duel.Rematch") == nil and inbox[b][1][1] == "Duel.Again", r.code)
+wipe() r = call(a, "Duel.Again", true) check("хочу реванш: соперник видит", r.ok and #inbox[b] == 1 and inbox[b][1][1] == "Duel.Rematch", r.code)
 r = call(b, "Duel.Again", true) check("оба хотят: поехали", r.ok and last(a, "Duel.Start") ~= nil and last(a, "Duel.Start").world == 3)
 -- Пойманный ждёт, победа за тем, кто дальше
 ea, eb, lanes = race(a, b, { still = true }, {})

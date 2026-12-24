@@ -2322,6 +2322,10 @@ local function admin()
 	tap("админ: позвать", win(L.t("admin_bring")), function() return (at.Position - player.Character.HumanoidRootPart.Position).Magnitude < 12 end)
 	at.CFrame = CFrame.new(60, 4, 160)
 	tap("админ: к нему", win(L.t("admin_visit")), function() return (at.Position - player.Character.HumanoidRootPart.Position).Magnitude < 12 end)
+	-- Нажатие на игрока открывает админу панель, гонка живёт в ней отдельной кнопкой.
+	tap("админ: позвать на гонку", win(L.t("duel_ask")), function() return C.gui.Duel:FindFirstChild("Ask", true) and not title() end)
+	tap("админ: закрыть карточку гонки", C.gui.Duel:FindFirstChild("Close", true), function() return not C.gui.Duel:FindFirstChild("Ask", true) end)
+	tap("админ: снова игрок из списка", till(function() return find(friend.DisplayName, C.gui.Camp) end), function() return title() == L.t("admin") and win(L.t("admin_ban")) end)
 	local bans = {}
 	Watch.ban = function(o)
 		table.insert(bans, o.Duration)
@@ -2650,6 +2654,7 @@ local function duel()
 			end
 		end)
 	end
+	tap("гонка: мир на карточке вызова", named("World1"), function() return named("Yes") end)
 	-- Первая: стою на месте, меня ловят, досматриваю соседа и ухожу.
 	tap("гонка: согласиться", named("Yes"), function() return RunView.active and heard("Duel.Start") end, 3)
 	rides(true)
@@ -2699,6 +2704,8 @@ local function duel()
 	C.speed = 1
 	task.wait(1)
 	tap("гонка: в лагерь", till(function() return named("Home") end), function() return not RunView.active and go() and not named("Home") end, 3)
+	-- Гонка кончилась: новость, которая ждала, выходит теперь.
+	tap("новость: закрыть", till(function() local f = C.gui.Guide:FindFirstChild("News", true) return f and f:FindFirstChild("Close", true) end, 12), function() return not C.gui.Guide:FindFirstChild("News", true) end)
 	friend.Character:Destroy()
 end
 
