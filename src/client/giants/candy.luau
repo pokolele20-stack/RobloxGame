@@ -16,6 +16,7 @@ local SUGAR = { "FFFFFF", "FFE3F1" }
 local UP = Vector3.yAxis
 local CUT = { 0, 0.17, 0.34, 0.51, 0.68, 0.84 }
 local LONG, BLADE = 20, 0.68 -- длина лапы в модели и доля, с которой начинается лопатка
+local WRIST = 5 -- кость, с которой начинается лопатка
 local ARMS = { "ArmL", "ArmM", "ArmR" } -- по порядку ударов: левая ближе к игроку
 local BESIDE = 18 -- середина лопатки не ближе этого к середине саней
 local LATE = { 0, 0.36, 0.72 } -- шлепки: так их расставляет Strike
@@ -266,6 +267,8 @@ local function limb(g: G, n: number, body: CFrame, clock: number)
 	local chord = (mine.p[4] - mine.p[1]) * Vector3.new(1, 0, 1)
 	local plane = UP:Cross(if chord.Magnitude > 2 then chord.Unit else g.home.LookVector)
 	local tail = math.min(LONG * k, c.long) * (1 - BLADE)
+	-- Скрутка делится на всю длину: спина переносится вдоль кривой без поворота, а разница с лопаткой набирается понемногу. Вся на запястье, она стянула бы его в нитку.
+	local at: { Vector3 }, along: { Vector3 }, ups: { Vector3 } = {}, {}, {}
 	for i, cut in CUT do
 		-- Тянется плечо, а лопатка своей длины не меняет и ложится во всю метку.
 		local p, way = Thread.at(c, if cut < BLADE then (c.long - tail) * cut / BLADE else c.long - tail * (1 - cut) / (1 - BLADE))
@@ -275,7 +278,27 @@ local function limb(g: G, n: number, body: CFrame, clock: number)
 		if up.Magnitude < 0.1 or math.abs(up.Unit:Dot(way)) > 0.98 then
 			up = out + UP * 0.2 + g.home.LookVector * -0.2
 		end
-		g.fixed[name .. i] = Thread.frame(p, way, up)
+		at[i], along[i], ups[i] = p, way, up
+	end
+	local carry: { Vector3 } = { ups[1] }
+	for i = 2, WRIST do
+		local axis = along[i - 1]:Cross(along[i])
+		carry[i] = if axis.Magnitude < 1e-3 then carry[i - 1] else CFrame.fromAxisAngle(axis.Unit, math.atan2(axis.Magnitude, along[i - 1]:Dot(along[i]))):VectorToWorldSpace(carry[i - 1])
+	end
+	local way = along[WRIST]
+	local have, want = carry[WRIST] - way * carry[WRIST]:Dot(way), ups[WRIST] - way * ups[WRIST]:Dot(way)
+	local turn = math.atan2(have:Cross(want):Dot(way), have:Dot(want))
+	-- Возле полуоборота угол перескакивает с плюса на минус: держимся стороны прошлого кадра.
+	local was = mine.turn or 0
+	if turn - was > math.pi and was > -4 then
+		turn -= 2 * math.pi
+	elseif was - turn > math.pi and was < 4 then
+		turn += 2 * math.pi
+	end
+	mine.turn = turn
+	for i = 1, #CUT do
+		local up = if i < WRIST then CFrame.fromAxisAngle(along[i], turn * (i - 1) / (WRIST - 1)):VectorToWorldSpace(carry[i]) else ups[i]
+		g.fixed[name .. i] = Thread.frame(at[i], along[i], up)
 	end
 end
 
