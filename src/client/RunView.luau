@@ -248,6 +248,7 @@ local function stop()
 		film:finish()
 		film = nil
 	end
+	Alive.dusk = 0
 	if opening then
 		opening:finish()
 		opening = nil
@@ -547,7 +548,8 @@ local function swing(u: number, x: number, behind: Spot, ahead: Spot): (Spot, Sp
 	-- Сбоку от упряжки: спереди зверей не обойти, они закрывают выход хранителя.
 	local a = 0.92 + (math.pi - 0.92) * e
 	local r = 37 + (-behind.d - 37) * e
-	local pos = { d = math.cos(a) * r, x = (behind.x + swingSide * math.sin(a) * r) * e + (x * 0.4 + swingSide * math.sin(a) * r) * (1 - e), y = 5 + (behind.y - 5) * e }
+	local low = if Guard.tall ~= 0 and phase == "ride" then 11 else 5 -- воронку и тень на дороге видно сверху
+	local pos = { d = math.cos(a) * r, x = (behind.x + swingSide * math.sin(a) * r) * e + (x * 0.4 + swingSide * math.sin(a) * r) * (1 - e), y = low + (behind.y - low) * e }
 	local look = { d = -34 + (ahead.d + 34) * e, x = ahead.x * e + x * 0.6 * (1 - e), y = math.min(13 + Guard.up * 0.45, 27) * (1 - e) + ahead.y * e } -- выше не смотрит: без земли в кадре одно небо
 	if phase == "start" then
 		look.y = math.min(look.y, 21) -- йети взлетает высоко: выше взгляд не поднимаем, сани остаются в нижней трети кадра
@@ -584,7 +586,7 @@ local function camera(dt: number, s: Sim.State)
 		pos.y += (math.min(pos.y, 17) - pos.y) * near * near * (3 - 2 * near)
 	end
 	local near = 0
-	if opening then -- ворота распахиваются: камера наезжает на замок, потом ныряет под арку
+	if opening and phase == "ride" then -- ворота распахиваются: камера наезжает на замок, потом ныряет под арку
 		local low
 		near, low = opening:camera(s)
 		pos.y += (math.min(pos.y, 11 + tall * 0.3) - pos.y) * low
@@ -613,9 +615,12 @@ local function camera(dt: number, s: Sim.State)
 		end
 		wantFov = math.clamp(math.deg(2 * math.atan(span * (if hit then 0.64 else 0.74) / away)), 50, 88)
 		rate = 9
-	elseif phase == "start" or (enterAt >= 0 and since < TURN + BACK) then
-		pos, look = swing(math.clamp((since - TURN) / BACK, 0, 1), s.x, pos, look)
-		wantFov = if since < TURN then 62 else wantFov
+	elseif phase == "start" or (enterAt >= 0 and since < TURN + Guard.pre + BACK) then
+		local turn = TURN + Guard.pre
+		pos, look = swing(math.clamp((since - turn) / BACK, 0, 1), s.x, pos, look)
+		-- Хранитель далеко: объектив длиннее, и отпускает, когда он приземлился.
+		local near = math.clamp((since - Guard.pre) / Guard.fly, 0, 1)
+		wantFov = if since < turn then (if phase == "start" or Guard.tall > 0 then 62 else 54 + 8 * near * near) else wantFov
 		rate = 60
 	end
 	local function follow(now: Spot?, want: Spot): Spot
@@ -683,7 +688,7 @@ function RunView.update(dt: number)
 	clock += dt
 	local real = dt
 	-- Замедление: поимка и выход нового хранителя идут как в кино.
-	if (phase == "caught" and clock < Guard.STRIKE + 0.2) or (phase == "ride" and enterAt >= 0 and clock - enterAt < TURN) then
+	if (phase == "caught" and clock < Guard.STRIKE + 0.2) or (phase == "ride" and enterAt >= 0 and clock - enterAt < TURN + Guard.pre) then
 		dt *= 0.45
 	end
 	if gate and phase == "ride" and not glide and s.d > Zones.list[gate].start + Guard.wait(s.v, gate) then
@@ -699,8 +704,15 @@ function RunView.update(dt: number)
 		-- Камера потом облетает сани над обочиной: гриб или дерево там заслонили бы весь кадр. Склейка смотрит назад, пропажи не видно.
 		TrackView.clearing(s.d + s.v * 0.5, s.d + s.v * 1.7 + 30, swingSide * 50, 26)
 	end
+	-- Кто падает с неба, сначала накрывает упряжку тенью: звери прижимаются, потом камера смотрит назад.
+	if gate and phase == "ride" and not glide then
+		local u = 1 - (Zones.list[gate].start + Guard.wait(s.v, gate) - s.d) / (math.max(s.v, 60) * Guard.OMEN * 0.9)
+		if u > 0 and Guard.omen(gate, s, math.min(u, 1)) then
+			party.cower = math.max(party.cower, 0.4 * math.min(u, 1))
+		end
+	end
 	-- Вывеска нового мира ждёт, пока хранитель покажется: морда и рёв ничем не закрыты.
-	if plaque and clock - enterAt > TURN + BACK * 0.7 then
+	if plaque and not glide and clock - enterAt > TURN + Guard.pre + BACK * 0.7 then
 		if phase == "ride" then
 			Hud.zone(plaque)
 		end
@@ -710,9 +722,10 @@ function RunView.update(dt: number)
 	if phase == "start" then
 		-- Упряжка стоит: йети приземлился, звери прижались к снегу и рвут с места, когда сани трогаются.
 		mood = "idle"
-		local fright = if clock > Guard.ENTER * 0.6 and clock < TURN + BACK - 0.25 then 0.35 else 0
+		local turn = TURN + Guard.pre
+		local fright = if clock > Guard.fly + Guard.pre and clock < turn + BACK - 0.25 then 0.35 else 0
 		party.cower += (fright - party.cower) * (1 - math.exp(-dt * 9))
-		if clock > TURN + BACK then
+		if clock > turn + BACK then
 			phase = "ride"
 			Controls.read() -- и нажатое до старта тоже
 			Hud.pop(L.t("run"))
@@ -757,6 +770,9 @@ function RunView.update(dt: number)
 		mood = "idle"
 	end
 
+	if phase == "off" then
+		return -- итог пришёл в этом же кадре: заезда уже нет
+	end
 	TrackView.update(s.d, s.t, dt)
 	if TrackView.fresh and not opening then
 		opening = GateFilm.await(TrackView.fresh)
@@ -765,6 +781,8 @@ function RunView.update(dt: number)
 		opening:finish()
 		opening = nil
 	end
+	local shine = opening ~= nil and opening.t >= 0 and s.d < opening.g + 20
+	Alive.dusk += math.clamp((if shine then 1 else 0) - Alive.dusk, -real * 3, real * 6)
 	Gate.update(real, s.d, party.frame.Position + Vector3.new(0, 6, 0))
 	updateWild(dt, s)
 	Giants.update(dt, s)
@@ -810,7 +828,7 @@ function RunView.update(dt: number)
 		end
 		Guard.calm = Lessons.busy() or Giants.busy(1.8) or phase == "won"
 		-- Выход хранителя идёт с обычной скоростью, даже когда сани замедлены.
-		Guard.chase(if enterAt >= 0 and clock - enterAt < TURN then real else dt, s, phase == "start", if film then film.hold elseif gate then Zones.list[gate].start - 34 else nil)
+		Guard.chase(if enterAt >= 0 and clock - enterAt < TURN + Guard.pre then real else dt, s, phase == "start", if film then film.hold elseif gate then Zones.list[gate].start - 34 else nil)
 	end
 	camera(dt, s)
 	if phase == "caught" and asked >= 0 then
@@ -821,8 +839,10 @@ function RunView.update(dt: number)
 			film.counted = true
 		end
 		Hud.run(s, dt, phase == "start")
-		Hud.away(dt, phase == "ride" and (gate ~= nil or enterAt >= 0 and clock - enterAt < TURN + BACK * 0.5 or Giants.shown()))
-		Hud.clear(opening ~= nil and opening.t >= 0 and opening.t < 1.1)
+		-- Ворота распахнулись: приборы не ложатся на морду хозяина, пока сани не проедут под ним и не выйдет новый хранитель.
+		local glad = opening ~= nil and opening.t >= 0
+		Hud.away(dt, phase == "ride" and (gate ~= nil or glad or enterAt >= 0 and clock - enterAt < TURN + Guard.pre + BACK * 0.5 or Giants.shown()))
+		Hud.clear(phase == "ride" and glad and opening.t < 1.1)
 	end
 end
 

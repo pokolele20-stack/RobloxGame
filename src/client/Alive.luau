@@ -393,6 +393,7 @@ function Alive.add(model: Model, d: number?, x: number?)
 end
 
 -- Кто-то большой проносится по дороге: reach докуда достаёт, power насколько гнёт.
+Alive.dusk = 0 -- на сколько погашены столбы света над яйцами: 1 совсем. В сцене открытия ворот они перекрывали бы хозяина
 Alive.gale = 0 -- ветер поперёк дороги: минус дует влево. Кто дует, ставит его каждый кадр.
 function Alive.push(d: number, x: number, reach: number, power: number)
 	table.insert(pushes, { d = d + Path.fore, x = x + Path.lane, reach = reach, power = power })
@@ -847,7 +848,7 @@ function ITEM.egg(view, item, at, gap, t)
 	local up = if u < 0.5 then 4 * (u / 0.5) * (1 - u / 0.5) else 0
 	local rest = math.max(0, u - 0.5)
 	view.rig:shift("Cap", CFrame.new(0, 0.5 * exp(-rest * 7) * math.abs(sin(rest * 22)), 0)) -- на ударе о снег макушка подскакивает
-	view.node.Transparency = 0.72 + 0.28 * clamp((45 - gap) / 30, 0, 1) -- рядом яйцо и так видно, а луч прошёл бы у камеры полосой через весь кадр
+	view.node.Transparency = 0.72 + 0.28 * math.max(Alive.dusk, clamp((45 - gap) / 30, 0, 1)) -- рядом яйцо и так видно, а луч прошёл бы у камеры полосой через весь кадр
 	view.rig:place(at * CFrame.new(0, 0.4 + 2.6 * up, 0) * CFrame.fromEulerAnglesYXZ(0.1 * up, t * 1.1, 0.22 * exp(-rest * 8) * sin(rest * 34)))
 end
 -- Подарки: крылатое зелье порхает, магнит рвётся к монетам, щит пружинит на колу.

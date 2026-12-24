@@ -34,12 +34,12 @@ local AGAIN = 5 -- через сколько заездов те же ворот
 
 -- Камера у ворот: с какой стороны снимать удар, куда вбок смотреть и насколько широко. Голова хамелеона на правом конце арки, феники по краям.
 -- top: сколько от шеи хозяина до макушки, back: на сколько отойти, чтобы он вошёл целиком.
-local SET: { [string]: { side: number?, aim: number, fov: number, out: number?, up: number?, top: number, back: number?, eye: number? } } = {
+local SET: { [string]: { side: number?, aim: number, fov: number, out: number?, up: number?, top: number, back: number?, eye: number?, over: number? } } = {
 	any = { aim = 0, fov = 54, top = 13 },
-	pine = { aim = 0, fov = 59, up = 3.5, top = 17 },
-	crystal = { side = -1, aim = 2, fov = 72, up = 4, top = 13 },
+	pine = { aim = 0, fov = 62, up = 5, top = 26, out = 21 },
+	crystal = { side = -1, aim = 2, fov = 72, up = 4, top = 17, over = 16 },
 	desert = { aim = 0, fov = 63, up = -1, top = 21, back = -8 },
-	lava = { aim = 0, fov = 65, up = -1.5, out = 10, eye = 13, top = 18, back = 8 },
+	lava = { aim = 0, fov = 65, up = -1.5, out = 10, eye = 13, top = 21, back = 8 },
 	candy = { aim = 0, fov = 60, up = 3, top = 11 },
 	shroom = { aim = 0, fov = 55, up = -1.5, top = 13 },
 	space = { aim = 0, fov = 74, up = 7, top = 16 },
@@ -379,7 +379,8 @@ function Film.view(self: any): (CFrame?, number)
 		local u = ease((age - 0.05) / 0.8)
 		side = set.side or side
 		local two = self.id == "desert" -- лисиц две: снимаем дальнюю, поверх волка
-		at = Path.frame(g - 50 - (set.back or 0) + 4 * u, side * (if two then 23 else 29), (if two then 21 else 8) + 0.25 * math.max(0, self.tall - 16))
+		local over = if two then 21 else set.over -- и морда хамелеона низко: хвосты волка закрывали бы пасть
+		at = Path.frame(g - 50 - (set.back or 0) + 4 * u, side * (if over then 23 else 29), (over or 8) + 0.25 * math.max(0, self.tall - 16))
 		local face = self.host.rig:node(if two then (if side > 0 then "HeadL" else "HeadR") else "Head").Position + Vector3.new(0, set.top, 0)
 		local eye = at.Position
 		local function aim(p: Vector3): (number, number)
@@ -460,6 +461,7 @@ Open.__index = Open
 function GateFilm.await(index: number): Film
 	local host = Gate.get(index)
 	local lock = Gate.lock(host, true)
+	lock.rig.model.Parent = host.rig.model -- сцена спасения прячет ворота вместе с замком
 	local need = Zones.list[index].need
 	lock:show(need, need, 1)
 	lock:left(L.t("speed"))

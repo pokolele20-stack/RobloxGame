@@ -15,6 +15,8 @@ local Make = require(script.Parent.Make)
 local Leap = require(Shared:WaitForChild("Leap"))
 local Fx = require(script.Parent.Fx)
 local Sound = require(script.Parent.Sound)
+local Pit = require(script.Parent.Pit)
+local Art = require(script.Parent.Art)
 
 local Guard = {
 	rig = nil :: Rig.Rig?,
@@ -25,6 +27,9 @@ local Guard = {
 	ASIDE = 30, -- на сколько сбоку от саней бежит, когда догоняет: по своей ширине с крыльями
 	half = 20, -- половина этой ширины
 	ENTER = 1.5, -- сколько длится выход
+	fly = 0.9, -- сколько он в воздухе
+	tall = 0, -- откуда выходит по высоте: с неба больше нуля, из-под земли меньше
+	pre = 0, -- сколько перед выходом вспухает дорога: только у тех, кто живёт под землёй
 	calm = false, -- идёт урок: хранитель держится дальше и не закрывает дорогу
 	rest = false, -- сцена у закрытых ворот: порычал и ждёт
 	STRIKE = 0.95, -- через сколько после броска лапа падает на сани
@@ -47,20 +52,21 @@ local sway, swayV = 0, 0 -- на какой он стороне сейчас: о
 local wish = 0 -- сколько секунд подряд сани держатся на его стороне
 
 -- Выход: откуда прыгает относительно места приземления. back назад, y вверх (минус: из-под земли), arc высота дуги.
-local ENTER: { [string]: { back: number, y: number, arc: number, lead: number? } } = {
+local ENTER: { [string]: { back: number, y: number, arc: number, lead: number?, fly: number?, from: number? } } = {
 	yeti_king = { back = 125, y = 0, arc = 66 }, -- перемахивает через ворота с рогами и садится перед ними
-	storm_wolf = { back = 130, y = 0, arc = 40 },
-	crystal_dimetrodon = { back = 6, y = -34, arc = 26 }, -- пробивает дорогу снизу
-	dune_ammit = { back = 14, y = -36, arc = 34 },
-	candy_kraken = { back = 0, y = -46, arc = 16 },
+	storm_wolf = { back = 130, y = 0, arc = 40, fly = 0.62, from = 0.45 }, -- у ворот мира спрыгивает с арки: виден с первого кадра и падает тяжело
+	crystal_dimetrodon = { back = 6, y = -34, arc = 17, fly = 0.8 }, -- пробивает дорогу снизу
+	dune_ammit = { back = 14, y = -36, arc = 20, fly = 0.8 },
+	candy_kraken = { back = 0, y = -46, arc = 14, fly = 0.8 },
 	inferno_dragon = { back = 130, y = 120, arc = -20, lead = 28 }, -- пикирует
-	toxic_hydra = { back = 0, y = -48, arc = 14 },
-	void_tarasque = { back = 4, y = 105, arc = 0 }, -- падает с неба, впереди него по дороге растёт тень
+	toxic_hydra = { back = 0, y = -48, arc = 12, fly = 0.8 },
+	void_tarasque = { back = 4, y = 50, arc = 0, fly = 0.6 }, -- падает с неба, впереди него по дороге растёт тень
 }
 
 local GATE = { top = 58, half = 16 } -- ворота миров с запасом: высота и половина глубины
 local START = { d = -62, top = 60, half = 15 } -- ворота лагеря
 local ARCH = { top = 59, half = 12.5 } -- арка маятника
+local FLY = 0.9
 local LEAD = 50 -- на каком расстоянии от саней приземляется
 local gate: { d: number, top: number, half: number }? = nil -- ворота, через которые он сейчас прыгает
 local over = { back = 0, arc = 0, land = 0, even = false }
@@ -72,7 +78,18 @@ local function noShade()
 		shade = nil
 	end
 end
+local INK = Color3.fromHex("0B0620")
 local pace = 0 -- с какой скоростью бежит на самом деле
+
+local SWELL = 0.4 -- сколько вспухает дорога, прежде чем лопнуть
+local pit: Pit.Pit? = nil -- воронка, из которой он вышел: остаётся лежать на дороге
+local begun = false
+local hole = 0 -- где она на трассе
+-- Дальше не едет, но и в дорогу не уходит. Рост из-под земли: быстрый вылет, верх чуть раньше середины, вниз с разгоном.
+local TOP = 0.46
+local function rise(u: number, from: number, top: number): number
+	return if u < TOP then top - (top - from) * ((TOP - u) / TOP) ^ 2 else top * (1 - ((u - TOP) / (1 - TOP)) ^ 2)
+end
 
 -- На сколько сани отъедут от ворот мира, прежде чем хранитель прыгнет: приземляется он уже за воротами. Сани в это время едут в замедлении 0,45.
 -- На сколько от своего места он вытянут вперёд: ближе к саням встать нельзя.
@@ -82,7 +99,12 @@ end
 
 function Guard.wait(v: number, index: number): number
 	-- Кто выходит из-под земли, пробивает дорогу позади саней: им нужно отъехать на две его длины.
-	return math.max(if ENTER[Zones.list[index].guard].y < 0 then 98 else 0, LEAD + 4 + 88 - v * 0.45 * Guard.ENTER * 0.6)
+	local e = ENTER[Zones.list[index].guard]
+	local y = e.y
+	if e.from then
+		return LEAD + 4 + 66 - v * 0.45 * (e.fly or FLY)
+	end
+	return math.max(if y < 0 then 98 elseif y > 0 then v * Guard.OMEN else 0, LEAD + 4 + 88 - v * 0.45 * FLY)
 end
 
 -- Высота дуги, при которой тело проходит над воротами. r: сколько ещё до места приземления.
@@ -103,8 +125,49 @@ local function clear(e: any, d: number, half: number, power: number)
 	end
 end
 
+local function wide(rig: Rig.Rig): number
+	return math.max(rig.size.X, rig.size.Z)
+end
+-- Мягкая тень на дороге: размытый круг и плотная середина. dark: от 0 до 1.
+local function shadow(at: CFrame, size: number, dark: number)
+	if not shade then
+		local p = Make.part(Vector3.new(1, 1, 0.1), CFrame.new(0, -400, 0), INK, Rig.root)
+		p.CastShadow, p.Transparency = false, 1
+		local g = Instance.new("SurfaceGui")
+		g.Name, g.Face, g.LightInfluence, g.SizingMode, g.CanvasSize = "Art", Enum.NormalId.Front, 0, Enum.SurfaceGuiSizingMode.FixedSize, Vector2.new(256, 256)
+		for i, k in { 1, 0.66 } do
+			local image = Instance.new("ImageLabel")
+			image.Name, image.Image, image.ImageColor3, image.BackgroundTransparency = tostring(i), Art.glow, INK, 1
+			image.Position, image.Size = UDim2.fromScale((1 - k) / 2, (1 - k) / 2), UDim2.fromScale(k, k)
+			image.Parent = g
+		end
+		g.Parent = p
+		shade = p
+	end
+	local p = shade :: BasePart
+	p.Size, p.CFrame = Vector3.new(size * 1.7, size * 1.7, 0.1), at * CFrame.Angles(math.pi / 2, 0, 0)
+	for _, image in (p :: any).Art:GetChildren() do
+		image.ImageTransparency = 1 - dark
+	end
+end
+
+-- Кто падает с неба, проносится над упряжкой ещё до своего выхода: тень бежит по дороге навстречу и накрывает сани. u: от 0 до 1.
+Guard.OMEN = 0.6
+function Guard.omen(index: number, s: Sim.State, u: number): boolean
+	if ENTER[Zones.list[index].guard].y <= 0 then
+		return false
+	end
+	shadow(Path.frame(s.d + 120 - 125 * u, s.x * 0.5, 0.35), 20 + 30 * u, 0.35 + 0.45 * u)
+	Fx.shake(0.8 * u)
+	return true
+end
+
 function Guard.clear()
 	noShade()
+	if pit then
+		pit:destroy()
+		pit = nil
+	end
 	if Guard.rig then
 		Guard.rig:destroy()
 		Guard.rig = nil
@@ -131,7 +194,11 @@ function Guard.spawn(index: number, big: number, lead: number?, open: boolean?)
 	Guard.span = math.max(rig.height, rig.size.Z * 0.7, 20)
 	Guard.half = (rig.full or rig.size).X * 0.57 -- на бегу хвост и крылья ходят шире, чем в покое
 	Guard.ASIDE = math.max(30, Guard.half + 9)
-	enter, landed, roar = 0, false, 0
+	begun, landed, roar = false, false, 0
+	Guard.pre = if (ENTER[z.guard] or ENTER.storm_wolf).y < 0 then SWELL else 0
+	enter = -Guard.pre
+	Guard.tall = if open then 0 else (ENTER[z.guard] or ENTER.storm_wolf).y
+	Guard.fly = if open or index == 1 then FLY else (ENTER[z.guard] or ENTER.storm_wolf).fly or FLY
 	Guard.x, cleared = 0, 0
 	vx, sway, swayV, wish = 0, 0, 0, 0
 	fix = Vector3.zero
@@ -181,6 +248,13 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	end
 	enter += dt
 	roar -= dt
+	if pit then
+		pit:step(dt)
+		if s.d > hole + 600 then -- дороги под ней уже нет
+			pit:destroy()
+			pit = nil
+		end
+	end
 	local lead = if start then 24 else math.max(s.lead, 10)
 	if Guard.calm then
 		lead = math.max(lead, 85)
@@ -235,7 +309,7 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	Alive.push(d + 14, Guard.x, 58, 1.7) -- деревья отшатываются от него
 
 	-- Арки над дорогой он перепрыгивает.
-	if enter > Guard.ENTER * 0.6 and not hop.to then
+	if enter > Guard.fly and not hop.to then
 		local arches = {}
 		for index = math.max(0, math.floor(d / Track.CHUNK)), math.floor((d + s.v * 1.6 + 120) / Track.CHUNK) do
 			for _, item in Sim.chunk(s, index) do
@@ -263,47 +337,79 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	up -= sunk
 	-- Лапы идут с той скоростью, с какой он движется: пока стоит, на месте не бежит.
 	local speed = if start then 0 else math.clamp(pace, 0, s.v * 1.5) * 1.1
-	local u = enter / (Guard.ENTER * 0.6)
+	local u = enter / Guard.fly
+	local breach = 0
 	if u < 1 then
 		-- Выход: дуга от своего места до дороги, над воротами.
 		local e = ENTER[rig.id] or ENTER.storm_wolf
 		local power = if start then 2 else 1.6
-		if enter - dt <= 0 then
-			over.land = d + (if start then 0 else s.v * 0.45 * Guard.ENTER * 0.6)
+		if not begun then
+			begun = true
+			over.land = d + (if start then 0 else s.v * 0.45 * (Guard.pre + Guard.fly))
 			over.even = e.y <= 0 and not start -- на ходу летит ровно, как сани под ним
 			clear(e, over.land, (gate :: any).half + rig.size.Z * 0.42, if over.even then 1 else power)
 			-- Из-под земли встаёт за санями и гонится прыжком: под упряжкой и перед ней дорогу не пробивает.
-			if over.even and e.y < 0 then
-				over.back = math.max(e.back, over.land - (s.d - 18 - (rig.full or rig.size).Z * 0.5))
+			if e.y < 0 then
+				-- Воронка по размаху тела, но не шире дороги. Приземляется уже за её краем.
+				local r = math.clamp((rig.full or rig.size).X * 0.45, 15, 24)
+				over.back = math.max(r * 1.3 + rig.size.Z * 0.5, over.land - (s.d - 18 - (rig.full or rig.size).Z * 0.5))
+				hole = over.land - over.back
+				if pit then
+					pit:destroy()
+				end
+				pit = Pit.new(Path.frame(hole, 0, 0), r, TrackView.ground(hole))
+				Sound.play("near", 0.4, 1)
+			end
+			if e.from and not start and (gate :: any).d < math.huge then
+				-- Оттолкнулся от арки: дальше только падает, всё быстрее.
+				over.back = over.land - (gate :: any).d - 6
+				over.arc = GATE.top - 8
+				local top = Path.frame((gate :: any).d, 0, GATE.top - 8)
+				Fx.burst(top, 26, { color = TrackView.ground(over.land), size = 4, life = 1, speed = 30, smoke = true })
+				Alive.chips(top, Vector3.zero, 10)
+				Sound.play("step", 0.5, 1.4)
 			end
 			if e.y > 0 then
-				local wide = math.max(rig.size.X, rig.size.Z)
-				shade = Make.part(Vector3.new(0.12, wide, wide), CFrame.new(0, -400, 0), Color3.fromHex("0B0620"), Rig.root, nil, Enum.PartType.Cylinder);
-				(shade :: BasePart).CastShadow = false
 				Fx.shake(1.6)
 			end
 		end
-		local way = if e.y > 0 then u * u else 1 - (1 - u) ^ power
-		local along = if over.even then u else way
+		local out = math.max(u, 0)
+		local way = if e.y > 0 then u * (0.45 + 0.55 * u) else 1 - (1 - out) ^ power
+		local along = if e.y < 0 then math.clamp((u - 0.2) / 0.8, 0, 1) ^ 1.25 elseif over.even then u else way
 		-- Место приземления выбрано сразу и за санями не едет.
 		d = over.land - over.back * (1 - along)
 		Guard.lead = math.max(10, s.d - 4 - over.land)
-		up = e.y * (1 - way) + over.arc * 4 * u * (1 - u)
+		up = if e.y < 0 then rise(out, e.y, e.arc) else e.y * (1 - way) + over.arc * 4 * u * (1 - u)
+		if e.from and not start and (gate :: any).d < math.huge then
+			out = e.from + (1 - e.from) * u
+			up = over.arc * (1 - (0.3 + 0.7 * u) ^ 2) / 0.91
+		end
 		Guard.up = math.max(0, up)
-		if shade then
+		if e.y > 0 then
 			-- Тень густеет и собирается под ним: место удара видно раньше самого хранителя.
-			local wide = math.max(rig.size.X, rig.size.Z) * (0.35 + 0.65 * u)
-			shade.Size, shade.CFrame = Vector3.new(0.12, wide, wide), Path.frame(over.land, Guard.x, 0.3) * CFrame.Angles(0, 0, math.pi / 2)
-			shade.Transparency = 0.9 - 0.5 * u
+			shadow(Path.frame(over.land, Guard.x, 0.35), wide(rig) * (0.7 + 0.45 * u), 0.7 + 0.25 * u)
 		end
 		mood = "air"
-		rig.anim.tau, rig.anim.up = if e.y > 0 then nil else u, up -- прыгает так же, как звери; сверху падает иначе
-		if e.y < 0 and not landed and up > -14 then
-			landed = true
-			impact(Path.frame(d, Guard.x, 1), 2.4)
+		rig.anim.tau, rig.anim.up = if e.y > 0 then nil else out, up -- прыгает так же, как звери; сверху падает иначе
+		if pit then
+			if u < 0 then
+				-- Толчками снизу: каждый сильнее прошлого.
+				local k = 1 + u * Guard.fly / SWELL
+				pit:swell((0.25 + 0.75 * k) * (0.88 + 0.12 * math.sin(k * 26)))
+				Fx.shake(1.5 * k)
+				up = e.y - 30 -- под ровной дорогой его ещё нет
+			elseif not landed then
+				landed = true
+				pit:burst()
+				Fx.shake(4)
+				Sound.play("smash", 0.5)
+				Sound.play("crash", 0.6, 0.8)
+			end
+			-- Длинное тело выходит столбом, мордой вверх, и только над дорогой ложится вперёд.
+			breach = (if rig.size.Z > rig.size.X * 1.15 then 1.15 else 0.12) * (1 - math.clamp((u - 0.12) / 0.5, 0, 1)) ^ 1.5
 		end
 	else
-		if enter - dt < Guard.ENTER * 0.6 then
+		if enter - dt < Guard.fly then
 			Guard.up = 0
 			noShade()
 			impact(Path.frame(d, Guard.x, 1), 4)
@@ -324,7 +430,11 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	rig.anim.side = Guard.side
 	Guard.d = d
 	-- Вбок идёт, повернувшись туда, а не скользит боком.
-	Animator.step(rig, dt, Path.frame(d, Guard.x, up - 0.2) * CFrame.Angles(0, -math.atan(math.clamp(vx / math.max(speed, 60), -0.4, 0.4)), 0), mood, speed)
+	local at = Path.frame(d, Guard.x, up - 0.2) * CFrame.Angles(0, -math.atan(math.clamp(vx / math.max(speed, 60), -0.4, 0.4)), 0)
+	if breach > 0 then
+		at *= CFrame.new(0, rig.height * 0.5, 0) * CFrame.Angles(breach, 0, 0) * CFrame.new(0, -rig.height * 0.5, 0)
+	end
+	Animator.step(rig, dt, at, mood, speed)
 end
 
 -- Камера не подходит к телу хранителя: рядом с ним уходит вбок. d и x камеры относительно саней и трассы.
@@ -346,6 +456,7 @@ function Guard.pounce(side: number)
 	fix = Vector3.zero
 	landed = false
 	roar = 0
+	noShade()
 end
 
 -- Бросок и поимка. t: время с начала, sled: где сани, deck: высота, на которую ляжет лапа, free: где кончается спина игрока.
@@ -353,6 +464,9 @@ function Guard.catch(dt: number, t: number, s: Sim.State, d: number, sled: CFram
 	local rig = Guard.rig
 	if not rig then
 		return
+	end
+	if pit then
+		pit:step(dt)
 	end
 	local anim = rig.anim
 	local reach = rig.size.Z * 0.5 + 4

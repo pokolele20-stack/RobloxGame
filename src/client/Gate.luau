@@ -513,7 +513,7 @@ function Gate.lock(h: any, hang: boolean): any
 	local rig = Rig.new("gate_lock", nil, nil, nil, "lock_" .. h.id)
 	local self: any = setmetatable({
 		rig = rig, host = h, t = 0, gap = 0, half = {}, loose = not hang,
-		fall = { x = if hang then 0 elseif WORLD[h.id].drop then WORLD[h.id].drop[1] else 15, v = 0 }, sway = spring(4.6, 0.09), roll = spring(4.1, 0.1), lag = spring(11, 0.12), board = spring(9, 0.1), twist = spring(3, 0.12),
+		fall = { x = if hang then 0 elseif WORLD[h.id].drop then WORLD[h.id].drop[1] * 0.42 else 15, v = if WORLD[h.id].drop then -5 else 0 }, sway = spring(4.6, 0.09), roll = spring(4.1, 0.1), lag = spring(11, 0.12), board = spring(9, 0.1), twist = spring(3, 0.12),
 	}, Lock)
 	local plate, g = sheet(Vector3.new(10.4, 4.9, 0.1), rig.model)
 	local bar, b = sheet(Vector3.new(15.6, 3.2, 0.1), rig.model)

@@ -116,6 +116,7 @@ local function dumpParts(rootInst, list, center)
 			if body and body.LocalTransparencyModifier >= 1 then continue end -- погас: закрывал собой камеру
 			local bones, glow, back = {}, {}, rest(p)
 			for _, b in p:GetDescendants() do
+				if b:FindFirstAncestorWhichIsA("Model") ~= p then continue end -- замок висит внутри модели ворот, он пишется сам
 				if b:IsA("Bone") then
 					local w = { (b.TransformedWorldCFrame * back[b.Name]):GetComponents() }
 					for i = 1, 12 do w[i] = math.floor(w[i] * 1000 + 0.5) / 1000 end
@@ -219,7 +220,7 @@ local function drawSigns()
 			local cx, cy, f, ahead = to(g.Parent.Position + g.StudsOffsetWorldSpace)
 			if not ahead or f < 3 then continue end
 			w, h = g.Size.X.Scale * f, g.Size.Y.Scale * f x, y = cx - w / 2, cy - h / 2
-		elseif g:IsA("SurfaceGui") and (cam.CFrame.Position - g.Parent.Position):Dot(g.Parent.CFrame.LookVector) > 0 then
+		elseif g:IsA("SurfaceGui") and g.Name ~= "Art" and (cam.CFrame.Position - g.Parent.Position):Dot(g.Parent.CFrame.LookVector) > 0 then
 			local s = g.Parent.Size
 			-- Ширина, высота и наклон по серединам краёв: щит может качаться.
 			local ax, ay, f, ahead = to((g.Parent.CFrame * CFrame.new(s.X / 2, 0, 0)).Position) local bx, by, _, ahead2 = to((g.Parent.CFrame * CFrame.new(-s.X / 2, 0, 0)).Position)

@@ -1,8 +1,11 @@
 -- Сцены у ворот мира кадрами. gatefilm:<мир>:<shut|short|open>[:phone][:big]: номер мира за воротами, какая сцена, телефон 844×390, упряжка из великанов.
+-- Чаще и только нужное место: 5:open:r15:w28-45 это 15 кадров в секунду с 2,8 до 4,5 с.
 -- Собирает и рисует tools/preview/gatefilm.sh.
 local Enc = game:GetService("EncodingService")
 local Controls, Sim, Guard, GateFilm = mod("Controls"), require(Shared.Sim), mod("Guard"), mod("GateFilm")
-local STEP = 1 / 8
+local STEP = 1 / (tonumber(string.match("--ARG", ":r(%d+)")) or 8)
+local FROM, TO = string.match("--ARG", ":w(%d+)%-(%d+)")
+FROM, TO = (tonumber(FROM) or 0) / 10, (tonumber(TO) or 1e9) / 10
 local words = string.split("--ARG", ":")
 local world, kind = tonumber(words[1]), words[2]
 if string.find("--ARG", "phone") then env.view = Vector2.new(844, 390) end
@@ -17,7 +20,9 @@ local shut = kind ~= "open"
 State.set(state({ speed = if shut then math.floor(need * 0.62) else need * 1.3, world = world - 1, pets = pets, team = t, best = Zones.list[world - 1].start + 900, runs = 9, sled = "sled_husky" }))
 local stats = Balance.runStats(State.data.speed, {}, Balance.sledList[2])
 local tape, n, soon, clock = {}, 0, 0, 0
+local start = 0
 local function keep()
+	if clock - start < FROM - 1e-3 or clock - start > TO then return end
 	drawSigns()
 	shot(string.format("f_%03d", n))
 	n += 1
@@ -49,7 +54,7 @@ if kind == "short" then
 end
 begin(if shut then gate - 330 else gate - 360)
 env.gui.Cover.Frame.BackgroundTransparency = 1
-soon = clock
+soon, start = clock, clock
 if shut then
 	go(14, STEP, function() return ended end)
 	print("конец сцены", ended, "кадров", n, "сани", s.d, "ворота", gate)

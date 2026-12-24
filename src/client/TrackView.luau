@@ -159,6 +159,10 @@ end
 local function zoneOf(from: number): Zones.Zone
 	return Zones.list[Zones.indexAt(math.max(0, from + 60))]
 end
+-- Цвет дороги в этом месте: у границы миров кусок красится целиком.
+function TV.ground(d: number): Color3
+	return zoneOf(math.floor(d / Track.CHUNK) * Track.CHUNK).ground
+end
 -- Плита дороги с бордюрами, i: которая в куске. Плитки лежат внахлёст: каждая вторая чуть ниже, а бортик ещё и чуть дальше от дороги, иначе стык мерцает.
 local function plate(chunk: Chunk, i: number)
 	local from = chunk.index * Track.CHUNK

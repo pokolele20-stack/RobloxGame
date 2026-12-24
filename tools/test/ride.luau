@@ -90,6 +90,9 @@ end
 local SCENES = Runs.SCENES or { out = 2.35, catch = 2.1, border = 0.8 }
 local L, board = mod("L10n"), nil
 for _, label in gui:GetDescendants() do if label:IsA("TextLabel") and label.Size == UDim2.fromOffset(240, 48) and label.Position == UDim2.new(1, -84, 0, -4) then board = label end end
+-- Числа под надписями: на табло тысячи округлены, и разница в несколько монет то видна, то нет.
+local exact, num = {}, L.num
+L.num = function(n) local text = num(n) exact[text] = n return text end
 local clock = os.clock()
 -- Окно поимки открыто, пока заезд не закончен. Передышка нужна облаку: без неё длинная проверка обрывается.
 local over, breath = true, os.clock()
@@ -146,7 +149,7 @@ for i, o in { { 30, 60, 0 }, { 60, 60, 3e3 }, { 144, 40, 3e4 }, { 24, 90, 1e6 },
 		now += 0.017 RunView.update(0.017) border()
 		if sent.parts > parts and not mine.caught then parts = sent.parts for _, s in sims do s.lead, s.ghost, s.slow, s.v = 0.1, 0, 3, 20 end end
 	end
-	local shown, lag = board.Text, now - from - mine.t
+	local shown, lag = exact[board.Text], now - from - mine.t
 	-- Закрытые ворота: сани докатываются, итог приходит сам.
 	local count = 0
 	while mine.done and not sent.last and count < 900 do
@@ -163,7 +166,7 @@ for i, o in { { 30, 60, 0 }, { 60, 60, 3e3 }, { 144, 40, 3e4 }, { 24, 90, 1e6 },
 	local bad = differ(mine, sims[1], "заезд")
 	local r = sent.last
 	check(`{fps} к/с, скорость {o[3]}: на экране и на сервере одно и то же`, not bad and r and r.ok and r.data.distance == math.floor(mine.d) and #signals == 0, bad or (if r and r.ok then `{r.data.distance} studs, из мира {mine.home} в {mine.zone}{if mine.done then ', ворота' else ''}, яиц {#mine.eggs}, звери {#mine.got}, спасений {mine.revives}, кадров {frames}, {sent.bytes // rode} байт/с, монет {r.data.coins}` else tostring(r and r.code)) .. " " .. table.concat(signals, "; "))
-	check("на табло столько же монет, сколько начислено", r and r.ok and shown == L.num(r.data.coins), `{shown} и {r and r.ok and L.num(r.data.coins)}`)
+	check("на табло столько же монет, сколько начислено", r and r.ok and shown == r.data.coins, `{shown} и {r and r.ok and r.data.coins}, разница {r and r.ok and shown and shown - r.data.coins}`)
 	local least = SCENES.out + (mine.zone - mine.home - cuts) * SCENES.border + mine.revives * SCENES.catch
 	check("сцены не короче, чем ждёт сервер", lag > least - 0.01, string.format("лента отстала на %.2f с, сервер ждёт не меньше %.2f", lag, least))
 	RunView.stop()
