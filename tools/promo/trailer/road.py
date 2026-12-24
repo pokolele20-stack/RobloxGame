@@ -92,13 +92,36 @@ def gate_bar(im, n):
         d.text((CX * K, y * K), f'Speed {have:,.0f}'.replace(',', ' '), font=ImageFont.truetype(FONT, round(70 * K)), fill='#FFFFFF', anchor='mm', stroke_width=round(8 * K), stroke_fill=INK)
 DRAW['gate'] = gate_bar
 
+# ---------- 08 five: счёт бед. Цифра врывается крупно, садится в свой кружок, решённая зеленеет. Шестого кружка никто не ждал
+def run5(T):
+    """Секунда заезда в секунду ролика: заезд записан двумя кусками, второй начинается с 10.5."""
+    return next((when(i, T - (10.5 if i in ('p5', 'p6', 'p7') else 0)) for i in SHOT if SHOT[i]['t'][0] + (10.5 if i in ('p5', 'p6', 'p7') else 0) <= T < SHOT[i]['t'][1] + (10.5 if i in ('p5', 'p6', 'p7') else 0)), N / 30)
+FIVE = [(1.3, 2.62, '#2FA8FF'), (3.95, 5.95, '#FF8A2A'), (7.6, 9.75, '#22C7D6'), (11.2, 14.5, '#B06BFF'), (15.45, 17.35, '#FF5A8A'), (22.45, 99, '#FF2E3E')]; BALL = {}
+def five_bar(im, n):
+    t = n / 30
+    if not BALL:
+        for i, (a, z, c) in enumerate(FIVE):
+            BALL[i] = (run5(a), run5(z) if z < 90 else 1e9, bare(str(i + 1), 470, c)[0][0]); s = round(100 * K) * 3
+            for q in 'wait on done'.split():
+                g = Image.new('RGBA', (s, s)); d = ImageDraw.Draw(g); p = lambda *v: [x * s for x in v]; d.ellipse(p(.03, .03, .97, .97), fill=INK); d.ellipse(p(.1, .1, .9, .9), fill='#FFFFFF'); d.ellipse(p(.16, .16, .84, .84), fill={'wait': '#8E88B5', 'on': c, 'done': '#3ECF3A'}[q])
+                if q == 'done': d.line(p(.31, .53, .45, .67, .7, .37), fill='#FFFFFF', width=round(s * .11), joint='curve')
+                else: d.text((s / 2, s * .51), str(i + 1), font=ImageFont.truetype(FONT, round(s * .5)), fill='#FFFFFF', anchor='mm')
+                BALL[i, q] = g.resize((s // 3, s // 3), Image.LANCZOS)
+    a6 = BALL[5][0]; lift = 230 * ease((t - at(P['end']['shot'], P['end']['at'])) / .25); six = ease((t - a6 - .5) / .3); y = 250 - lift; gap = 136 - 14 * six
+    for i in range(6):
+        a, z, big = BALL[i]; x = CX + (i - 2 - .5 * six) * gap; FLY = .62; u = t - a
+        if i < 5 or u > FLY: g = 'done' if t >= z else 'on' if u >= FLY else 'wait'; k = 1 + .5 * max(0, 1 - (t - z) / .25) if g == 'done' else 1 + .4 * max(0, 1 - (u - FLY) / .2) if g == 'on' else 1; paste(im, BALL[i, g], x, y, k)
+        if 0 <= u < FLY:
+            v = ease((u - .4) / (FLY - .4)); b = max(.05, 2.1 - 1.1 * over(min(1, u / .16))) * (1 - .84 * v); paste(im, big, 505 + (x - 505) * v, 560 + (y - 560) * v, b, (8 if i % 2 else -8) * (1 - min(1, u / .3)), min(1, u / .05))
+DRAW['five'] = five_bar
+
 def picture(out):
     say = []
     for q in P['say']:
         lines = q['t'] if isinstance(q['t'], list) else [q['t']]; size = q.get('size', 104)
         while ImageFont.truetype(FONT, size).getlength(max(lines, key=len)) + size * .9 > 850: size -= 2
         a, z = [round(at(*q[k]) * 30) for k in ('from', 'to')]; say.append((plate(lines, q.get('back', 'FFFFFF'), q.get('ink', INK[1:]), size, q.get('tail', False)), a, z, q.get('y', 300 if len(lines) == 1 else 345), q.get('x', CX)))
-    E = P['end']; gone = round(at(*E['off']) * 30) if 'off' in E else 10 ** 6; hang = round(at(E['shot'], E['at']) * 30); title = bare('Race a Yeti', E.get('size', 154), gold=6); roblox = plate(['Roblox'], size=84); extra = DRAW.get(CUT)
+    E = P['end']; gone = round(at(*E['off']) * 30) if 'off' in E else 10 ** 6; hang = round(at(E['shot'], E['at']) * 30); shut = round(at(*E['cut']) * 30) if 'cut' in E else 10 ** 6; title = bare('Race a Yeti', E.get('size', 154), gold=6); roblox = plate(['Roblox'], size=84); extra = DRAW.get(CUT)
     ff = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', '30', '-i', '-', '-vf', 'scale=out_color_matrix=bt709:out_range=tv', '-c:v', 'libx264', '-preset', 'slow' if W == 1080 else 'fast', '-crf', '19', '-maxrate', '9M', '-bufsize', '14M', '-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-threads', '2', out], stdin=subprocess.PIPE); last = None
     for n in range(N):
         f = O / NAME / f'{n:05}.jpg'
@@ -110,9 +133,10 @@ def picture(out):
         for k, (g, x, y) in enumerate(title):
             q = (n - hang - k * .7) / 7
             o = max(0, n - gone - k * .5) / 30 # буквы осыпаются
-            if q > 0 and o < .6: u = min(1, q); paste(im, g, CX + x / K, E['y'] + y / K - 260 * o + 3400 * o * o, max(.05, 1.8 - .8 * over(u)), (260 if k % 2 else -220) * o, min(1, q * 4))
+            v = max(0, 1 - max(0, n - shut) / 5) # или гаснут разом
+            if q > 0 and o < .6 and v > 0: u = min(1, q); paste(im, g, CX + x / K, E['y'] + y / K - 260 * o + 3400 * o * o, max(.05, (1.8 - .8 * over(u)) * v), (260 if k % 2 else -220) * o, min(1, q * 4))
         o = max(0, n - gone - 2) / 30
-        if n >= hang + 12 and o < .6: paste(im, roblox, CX, E['y'] + 105 - 200 * o + 3400 * o * o, max(.05, over(min(1, (n - hang - 11) / 6))), -2 + 120 * o)
+        if n >= hang + 12 and o < .6 and n < shut + 3: paste(im, roblox, CX, E['y'] + 105 - 200 * o + 3400 * o * o, max(.05, over(min(1, (n - hang - 11) / 6))), -2 + 120 * o)
         ff.stdin.write(im.tobytes())
     ff.stdin.close(); assert ff.wait() == 0
 
@@ -225,6 +249,61 @@ def gate(m):
     m.paws(at('calm'), at('calm', .12), .8); m.put(cut('tired2', dur=1.1, pitch=1.15, hi=2600, out=.6), when('calm', 2.1), .5); t = when('eyes', 4.6); m.put(cut('bubdeep', dur=.5, pitch=.5, out=.3), t, .9); m.put(cut('deep2', dur=2.2, pitch=.7, out=.8), t, .8)
     for k in range(6): m.put(cut('snowst1', dur=.08, pitch=1.8 - .1 * k), at('eyes', .1) + .1 + k * .05, .25)
     m.put(cut('snarl1', dur=1.4, pitch=.6, out=.4), when('eyes', 5.5), .7); [m.heart(when('eyes', T), .7) for T in (5.95, 6.4, 6.8)]; m.put(cut('revsuck', dur=.7, pitch=1, hi=2600, out=.03), at('leap') - .7, .5); m.put(cut('wolf1', dur=.9, pitch=.9, out=.1), at('leap'), 1.1); m.king(at('leap', .05), .6, .9, 1.2); m.whoosh(at('leap', .5), 1.2, .8)
+
+def five(m):
+    # Драм-н-бейс с самого взрыва, без вступления. После пятой беды обрывается: дыхание, птицы. На шестой возвращается разгон, он и подводит к первому кадру.
+    wind(m, .12); L = N / 30; off = run5(17.5); six, drop = run5(22.45), run5(23.75); tune(m, 'mdnb', 0, 22.07, off, gain=1.45, fall=.25); m.dull(run5(16.2), run5(16.85)); tune(m, 'mdnb', drop, 22.07 - (L - drop), L - drop, gain=1.3, rise=.01, fall=.01)
+    for i, (a, z, _) in enumerate(FIVE):
+        t = run5(a); m.whoosh(t, 1, 1.2); m.put(cut('donk7', frm=.81, dur=.35, pitch=.7 + .08 * i), t + .1, .7); m.put(cut('bubdeep', dur=.25, pitch=1.1 + .1 * i), t + .6, .5)
+        if z < 90: t = run5(z); m.put(cut('egg3', frm=.84, dur=.3, pitch=1 + .08 * i), t, .55); m.put(cut('bells', frm=.2, dur=.7, pitch=1.4 + .1 * i, out=.4), t, .18)
+    m.paws(0, run5(9), 1.1); m.paws(run5(9.75), run5(19), 1.1); [m.stomp(run5(q * .42), .6) for q in range(0, 18)]; m.king(run5(.05), .8, .9, .9)
+    # 1 стена, 2 морж
+    m.whoosh(run5(1.95), 1.1, 1); t = run5(2.57); m.slam(t, 1); m.put(cut('icebr', dur=.8, pitch=1, out=.4), t, .9); m.king(run5(2.8), .5, .7, 1)
+    m.put(cut('elroar', dur=.9, pitch=.8, out=.4), run5(4.6), .55, .4); m.whoosh(run5(5.2), 1.2, .7, .4); t = run5(5.48); m.slam(t, 1.5); m.put(cut('snowbd2', frm=.2, dur=1, pitch=.8, out=.6), t, .8); m.put(cut('bubdeep', dur=.6, pitch=.6, out=.4), t, .9); m.king(run5(6.5), .6, .8, .85)
+    # 3 обрыв
+    m.whoosh(run5(8.15), 1.4, .8); m.put(cut('wind3', dur=1.4, pitch=1.1, out=.4), run5(8.2), .6); t = run5(9.71); m.slam(t, .9, False); m.put(cut('snowbd', frm=.15, dur=.5, pitch=.9), t, .7); moan(m, run5(9.2), .6, .9, 1.1)
+    # 4 крот
+    m.put(cut('dino2', dur=.7, pitch=.8, out=.3), run5(11.6), .5, .4); m.put(cut('quake2', dur=1.6, pitch=.9, out=.5), run5(12), .7)
+    for T, p in ((13.3, .6), (13.72, -.6), (14.14, .6)): t = run5(T); m.slam(t, .9); m.put(cut('burstdirt', dur=.8, pitch=1, out=.4), t, .9, p)
+    # 5 волк
+    m.put(cut('snarl1', dur=.8, pitch=.7, out=.3), run5(15.4), .7, .3); m.slam(run5(15.95), .8, False); m.put(cut('wolf1', dur=.9, pitch=.95, out=.2), run5(16.15), 1); m.whoosh(run5(16.7), 1.5, .6); t = run5(17.38); m.slam(t, 1.1, False); m.put(cut('snowbd2', frm=.2, dur=.9, pitch=.9, out=.5), t, .6)
+    m.put(cut('sandsl', dur=1.2, pitch=.9, out=.5), run5(18.1), .45); m.put(cut('tired2', dur=1.2, pitch=1.15, hi=2600, out=.6), run5(19.9), .75); m.put(cut('snowst1', dur=.2, pitch=1.4), run5(21.2), .25)
+    # 6 тень
+    m.put(cut('deep2', dur=1.6, pitch=.6, out=.5), six - .1, 1); m.put(cut('wind3', dur=1.3, pitch=.7, out=.2), six, .7); [m.heart(run5(T), .9) for T in (22.75, 23.15)]; m.put(cut('tired2', dur=.35, pitch=1.6, hi=3000, out=.15), run5(23.0), .4); m.put(cut('revsuck', dur=.6, pitch=1, out=.02), drop - .6, .6)
+    m.slam(drop, 1.7); m.put(cut('burstdirt', dur=1, pitch=.7, out=.5), drop, 1); m.king(run5(24.5), .9, 1.1, .8)
+
+def wind_down(m, name, t, src, dur, a, b, gain, fall=.05):
+    """Шкатулка, у которой кончается завод: скорость плывёт от a к b."""
+    x = raw(name); n = int(dur * SR); q = src * SR + np.cumsum(a + (b - a) * np.linspace(0, 1, n) ** 1.6); i = np.arange(x.shape[1]); m.put(faded(np.stack([np.interp(q, i, c, right=0) for c in x]), .01, fall), t, gain, bus=m.mu)
+def last(m):
+    # Музыкальная шкатулка. Гаснут звёзды, и у неё кончается завод. Дальше только гул, шаги и дыхание. Дома она играет снова, пока небо не моргнёт.
+    L = N / 30; wind(m, .1, 0, None, .28, 900); row = at('row', .12); tune(m, 'mbox', 0, 3, row, gain=1.5, fall=.01); wind_down(m, 'mbox', row, 3 + row, at('row', .95) - row, 1, .38, 1.5, .15)
+    a, z = at('row', .8), at('jump', .7); t = a
+    while t < z: m.put(faded(cut('mdrone', dur=5, pitch=.8, out=.1), .8, .8) if t + 4 < z else faded(cut('mdrone', dur=max(1, z - t), pitch=.8, out=.1), .4, .1), t, .75); t += 4.2
+    m.paws(0, at('lamp', 0), .45); m.put(cut('sandsl', dur=1.4, pitch=.7, hi=1500, out=.8), .1, .18)
+    for u in (.1, .45, .8): m.put(cut('woodcr', dur=.3, pitch=1.4, hi=2500), at('hum', u), .16)
+    t = when('star', 6); m.put(cut('glass4', dur=.3, pitch=1.7, out=.25), t, .35); m.put(cut('bells', frm=.2, dur=1.2, pitch=2.1, out=1), t + .3, .4); m.put(cut('tired2', dur=.7, pitch=1.3, hi=2000, out=.3), at('ears', .1), .45)
+    for i in range(9): t = at('row', .12 + .8 * (i + .1) / 10.5); m.put(cut('bells', frm=.2, dur=.7, pitch=2.2 - .13 * i, out=.6), t, .34, -.6 + .15 * i); m.put(cut('swh38', dur=.2, pitch=2 - .1 * i, out=.15), t, .3)
+    # толчки, громада встаёт
+    for i, T, g in (('lamp', 10.6, .8), ('lamp', 11.9, 1.1), ('half', .35, 1.1), ('half', .95, 1.2), ('half', 1.55, 1.3)): t = when(i, T); m.stomp(t, 1.5 * g); m.put(cut('deep3', dur=1.2, pitch=.7, out=.6), t, .8 * g); m.put(cut('woodcr', dur=.5, pitch=.8, out=.3), t + .1, .35); m.put(cut('bells', frm=.2, dur=.5, pitch=.8, hi=2000, out=.4), t + .15, .16)
+    m.put(cut('quake2', dur=2.6, pitch=.6, out=.8), at('half', .02), .8); m.put(cut('roarlow', dur=2, pitch=.5, hi=700, out=.8), at('eyes', .02), .6)
+    for u in (.36, .76): t = at('eyes', u) - .06; pop(m, t, .9, .7); pop(m, t + .12, .7, .9)
+    [m.heart(at('eyes', u), .95) for u in (.16, .3, .5, .64, .88)]; m.put(cut('tired2', dur=.4, pitch=1.6, hi=3000, out=.15), at('eyes', .84), .35)
+    m.put(cut('revsuck', dur=.9, pitch=.7, out=.03), at('rise', .02), .7); m.put(cut('roarlow2', dur=1.6, pitch=.6, out=.6), at('rise', .25), 1); t = when('rise', 6.7); m.king(t, 1.1, 1.5, .55); m.put(cut('elroar', dur=1.4, pitch=.6, out=.5), t, 1.2); m.slam(t, 1)
+    # рывок, шаги, свет
+    m.whoosh(at('dash', .05), 1.5, .8); m.paws(at('dash', .1), at('jump', .8), 1.4)
+    for k in range(9): t = when('dash', .5 + .42 * k) if k < 2 else when('legs', .5 + .42 * k) if k < 6 else when('gap', .5 + .42 * k); m.stomp(t, 1.5, .4 if k % 2 else -.4); m.put(cut('rockd', dur=.7, pitch=.7, out=.4), t, .55, .4 if k % 2 else -.4)
+    for u in (.2, .55, .9): m.whoosh(at('legs', u), 1.1, .6, .6 if u == .55 else -.6)
+    m.put(cut('swing2', dur=.8, pitch=.5, out=.4), at('gap', .5), .8); m.king(at('gap', .7), .6, 1, .6)
+    for i in ('light', 'jaws', 'jump'):
+        a, z = at(i), at(i, .9)
+        while a < z: m.stomp(a, 1.2); a += .4
+    m.put(cut('magicb', dur=1.4, pitch=.8, out=.6), at('light', .1), .4); m.king(at('jaws', .1), 1, 1.4, .6); m.put(cut('revsuck', dur=1.1, pitch=1, out=.02), at('jump', 1) - 1.1, .8); m.put(cut('magicb', dur=1.8, out=1), at('jump', .75), .8)
+    # дома
+    t = at('home', .3); m.put(cut('bubdeep', dur=.4, pitch=1.2, out=.3), when('home', 1.35), .8); m.put(cut('sandsl', dur=1.2, pitch=.9, out=.8), at('home', .1), .4); m.put(cut('tired2', dur=1.2, pitch=1.15, hi=2600, out=.6), at('up', .02), .8)
+    b = when('blink', 9.0); t0 = at('home', .55); tune(m, 'mbox', t0, 3, when('blink', 8.05) - t0, gain=1.35, rise=.3, fall=.02); t = when('blink', 8.05); pop(m, t, .7, 1.5); pop(m, t + .13, .5, 1.8); tune(m, 'mbox', t + .45, 3 + t + .45 - t0, b - t - .45, gain=1.35, fall=.01)
+    for k in range(7): pop(m, b + .02 * k, .8, .6 + .13 * k); pop(m, b + .2 + .02 * k, .6, .9 + .13 * k)
+    m.put(cut('deep2', dur=1.8, pitch=.5, out=.3), b, 1.2); m.put(cut('tired2', dur=.4, pitch=1.6, hi=3000, out=.15), b + .35, .5); m.heart(b + .6, 1); m.put(cut('revsuck', dur=.7, pitch=.8, out=.01), L - .72, .8)
 
 if __name__ == '__main__':
     if os.environ.get('NOFX'): picture(str(O / f'{NAME}.mp4')); sys.exit()

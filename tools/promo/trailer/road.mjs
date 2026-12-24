@@ -2,4 +2,6 @@
 import { villain } from './villain.mjs';
 import { duel } from './duel.mjs';
 import { gate } from './gate.mjs';
-export const TT = { villain, duel, gate };
+import { five } from './five.mjs';
+import { last } from './last.mjs';
+export const TT = { villain, duel, gate, five, last };
