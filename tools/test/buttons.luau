@@ -2462,6 +2462,9 @@ local function shop()
 			if key == "Potions" then
 				open("potions")
 				tap("выпить купленное", find(L.t("use"), C.gui.Windows:FindFirstChild("potion_speed", true)), function() return gain.Potions() == before + 2 end)
+				task.wait(1) -- окно перерисовалось после выпитого
+				buys("зелья из окна зелий", function() return find(L.t("w_Potions"), C.gui.Windows) end, "Potions", true)
+				check("зелья из окна зелий: выдано", till(function() return gain.Potions() >= before + 2 + (want - before) end), gain.Potions())
 				open("shop")
 			end
 			if def.limit then
