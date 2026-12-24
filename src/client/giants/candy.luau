@@ -211,7 +211,9 @@ local function limb(g: G, n: number, body: CFrame, clock: number)
 		mine.track, mine.from, mine.was = g.track, table.clone(mine.p), mine.flat
 	end
 	local list: { Move } = if g.track == "main" then PLAN[n] elseif g.track == "hit" then HIT[n] elseif g.track == "miss" then MISS[n] else PASS
-	local t = if g.track == "main" then g.t else g.since
+	local real = if g.track == "main" then g.t else g.since
+	-- Задетые сани едут медленно, и последняя лапа, отлипая, прошла бы прямо перед камерой. Она лежит, пока все проедут под аркой.
+	local t = if g.track == "main" and g.hit and n == 3 then math.min(real, LATE[3] + 0.36) else real
 	local a, b = nil :: Move?, list[1]
 	for i, move in list do
 		if move.at > t then
@@ -243,7 +245,7 @@ local function limb(g: G, n: number, body: CFrame, clock: number)
 	local f0 = if a then FLAT[a.to] or 0 else mine.was
 	mine.flat = f0 + ((FLAT[b.to] or 0) - f0) * ease(u)
 	-- После шлепка по лапе бежит волна.
-	local hit = if g.track == "main" then t - LATE[n] else -1
+	local hit = if g.track == "main" then real - LATE[n] else -1
 	if hit > 0 and hit < 0.4 then
 		for i = 3, 6 do
 			mine.p[i] += UP * (math.sin(hit * 34 - i * 1.4) * 2.6 * math.exp(-hit * 8) * (if i >= 5 then 0.5 else 1) + (if i >= 5 then 0.6 * math.exp(-hit * 8) else 0))
