@@ -42,6 +42,10 @@ def stickers():
             n, t = words(s['text'], 200, lambda i: WHITE), plate(s['tag'], s['back'], s['ink'], 70); full = n.width - 100 * U + t.width - 40 * U; x = min(W * .49 - full / 2, 905 * U - full) # правее 940 стоят кнопки TikTok
             L = [(n, x + n.width / 2 - 50 * U, y, 0, 0), (t, x + full - t.width / 2 + 20 * U, y + 34 * U, -5, 3)]
             if 'px' in s: n = words(s['text'], s['px'], lambda i: WHITE); L = [(n, W * .49, y, 0, 0), (t, W * .49, y + s['px'] * 1.02 * U, -3, 5)] # длинное число: плита под ним
+        if k == 'count': # число бежит от from к to между долями ramp своего плана
+            ra, rb = (a + (b - a) * v for v in s['ramp'])
+            def num(n, s=s, ra=ra, rb=rb): u = min(1, max(0, (n - ra) / (rb - ra))); return words(f"{round(s['from'] + (s['to'] - s['from']) * u ** 2.2):,}", s['px'], lambda i: YELLOW if s.get('gold') and n >= rb else WHITE)
+            L = [(num, W * .49, y, 0, -30), (plate(s['tag'], s['back'], s['ink'], 70), W * .49, y + s['px'] * 1.02 * U, -3, -30)]
         out.append((a, b, L, a == 0))
     return out
 def draw(im, n, plan):
@@ -50,6 +54,7 @@ def draw(im, n, plan):
         for g, x, y, turn, late in L:
             q = n - a - late
             if q < 0: continue
+            if callable(g): g = g(n)
             u = 1 if first else min(1, (q + 1) / 7); o = max(0, (n - b + 4) / 4) if b < N else 0 # первая надпись стоит уже на первом кадре
             paste(im, g, x, y, max(.05, back(u)) * (1 - .9 * o ** 2) * (1 + .012 * (1 if (n // 8) % 2 else -1) * (u == 1)), turn + (1 - u) * 9)
 def picture():
