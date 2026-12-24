@@ -1,10 +1,10 @@
--- Встреча с великаном: giant:<мир>[,режим[,номер зерна[,часть 1, 2 или 3]]]. Мир: snow, pine... режим: dodge (по умолчанию, сани уходят), hit (едут прямо), side (камера сбоку, видно тело целиком), lesson.
+-- Встреча с великаном: giant:<мир>[,режим[,номер зерна[,часть 1, 2 или 3]]]. Мир: snow, pine... режим: dodge (по умолчанию, сани уходят), hit (едут прямо), side (камера сбоку, видно тело целиком), lesson, phone (844×390 с интерфейсом, 4 кадра в секунду, по 10 в части).
 -- Кадры идут 8 раз в секунду: движение оценивают по листу, а не по одному кадру.
 local ARGS = string.split("--ARG", ",")
 local Strike, Sim, Track = require(Shared.Strike), require(Shared.Sim), require(Shared.Track)
 local Controls, Path, Giants, TrackView = mod("Controls"), mod("Path"), mod("Giants"), mod("TrackView")
 env.far = 430
-if ARGS[2] ~= "lesson" then env.view = Vector2.new(640, 360) end -- лист из мелких кадров
+if ARGS[2] == "phone" then env.view = Vector2.new(844, 390) elseif ARGS[2] ~= "lesson" then env.view = Vector2.new(640, 360) end -- лист из мелких кадров
 local zone, mode = 1, ARGS[2] or "dodge"
 for i, z in Zones.list do if z.id == ARGS[1] then zone = i end end
 Strike.AWAKE[zone] = true
@@ -58,12 +58,12 @@ for k = 1, math.floor((9.5 + slow) * 32) do
 	frame(1 / 32, false)
 	if k == 40 then TrackView.open(s.d - 50, s.d + v * 5) end
 	local G = Giants.now()
-	if k % 4 == 0 and G and G.t > -4.8 and G.t < 4.2 then
+	if k % (if mode == "phone" then 8 else 4) == 0 and G and G.t > -4.8 and G.t < 4.2 then
 		if mode == "side" then side() end
 		n += 1
-		if part and math.ceil(n / (if mode == "lesson" then 14 elseif zone == 7 then 15 else 24)) ~= part then continue end
+		if part and math.ceil(n / (if mode == "phone" then 10 elseif mode == "lesson" then 14 elseif zone == 7 then 15 else 24)) ~= part then continue end
 		if mode == "lesson" then drawSigns() end
-		shot(string.format("giant_%s_%s_%02d", ARGS[1], mode, n), mode ~= "lesson" and "3d" or nil)
+		shot(string.format("giant_%s_%s_%02d", ARGS[1], mode, n), mode ~= "lesson" and mode ~= "phone" and "3d" or nil)
 		print(n, string.format("t %.2f %s x %.1f d %.0f v %.0f", G.t, G.track, s.x, s.d - pick.d, s.v))
 	end
 end
