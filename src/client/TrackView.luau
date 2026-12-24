@@ -546,11 +546,11 @@ function TV.quake(d: number, side: number, forward: Vector3): CFrame?
 end
 
 -- Убирает препятствия вокруг саней: на время сцены они закрывают хранителя. Сами сани их уже не видят: тот же отрезок расчистил Sim.
--- Монеты и яйца только не рисуются: проедет их и всё равно получит.
-function TV.open(from: number, to: number)
+-- Монеты и яйца только не рисуются: проедет их и всё равно получит. only: убрать лишь то, чего и в заезде больше нет.
+function TV.open(from: number, to: number, only: { [number]: boolean }?)
 	for _, chunk in chunks do
 		for _, view in chunk.items do
-			if view.item.d > from and view.item.d < to and view.kind ~= "ramp" and view.kind ~= "gap" then
+			if view.item.d > from and view.item.d < to and view.kind ~= "ramp" and view.kind ~= "gap" and (not only or only[view.item.id]) then
 				if view.kind == "pulse" or view.kind == "bounce" or view.kind == "mud" or view.kind == "boost" then
 					drop(view)
 				end

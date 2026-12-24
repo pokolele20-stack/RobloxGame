@@ -715,6 +715,7 @@ local function boarded(): boolean
 end
 local wasReady, hintUntil, chaser = false, 0, 0
 local glow = 0 -- сила красных краёв сейчас
+local gone = 0 -- насколько приборы убраны за верхний край
 local steady = false -- камера встала за санями
 function Hud.runStart(s: any, intro: boolean)
 	camp.Visible = false
@@ -727,7 +728,7 @@ function Hud.runStart(s: any, intro: boolean)
 		local view = PetIcon.thing(refs.chase, State.data.sled, UDim2.fromOffset(-8, 34), UDim2.fromOffset(98, 98))
 		view.Name = "Sled"
 	end
-	chaser, glow = 0, 0
+	chaser, glow, gone = 0, 0, 0
 	wasReady = false
 	steady, waiting = false, nil
 	Hud.combo(0)
@@ -759,6 +760,14 @@ function Hud.combo(n: number)
 	refs.combo.Size = UDim2.fromOffset(math.max(Ui.wide(text, 30), Ui.wide(coins, 20)) + 48, if n > 1 then 78 else 56)
 	Ui.paint(refs.combo, if n > 9 then C.red elseif n > 4 then C.pink else C.orange)
 	refs.comboScale.Scale = 1.25
+end
+
+-- Великан или хранитель показывает себя: тропа погони и метры уезжают за верхний край, чтобы не закрывать морду. Об опасности тем временем говорят красные края.
+function Hud.away(dt: number, on: boolean)
+	gone += ((if on then 1 else 0) - gone) * (1 - math.exp(-dt * 9))
+	local e = gone * gone * (3 - 2 * gone)
+	refs.chase.Position = UDim2.new(0.5, 0, 0, -8 - (LOW + 40) * e)
+	refs.dist.Position, refs.ahead.Position = UDim2.fromOffset(22, -12 - 130 * e), UDim2.fromOffset(25, 60 - 130 * e)
 end
 
 local bare = false -- короткий наезд камеры посреди заезда: приборы не закрывают ворота, кнопки остаются

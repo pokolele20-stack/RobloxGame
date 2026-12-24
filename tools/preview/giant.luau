@@ -194,7 +194,8 @@ for k = 1, 60 * 14 do
 	if not G or (G.track ~= "main" and G.since > (if G.look.gone then 3.2 else 4.6)) then if G then break end continue end
 	-- Камера заезда: те же числа, что в RunView.camera для упряжки средних зверей, и поправка великана.
 	local pos, look = { d = -34, x = s.x * 0.62, y = 30 + s.y * 0.35 }, { d = 43, x = s.x * 0.5, y = 1 + s.y * 0.6 }
-	local fov = 60 + math.clamp((s.v - 60) / 140, 0, 1) * 8 + Giants.camera(s.d, pos, look)
+	local fov = 60 + math.clamp((s.v - 60) / 140, 0, 1) * 8
+	fov += Giants.camera(s.d, pos, look, fov)
 	local function follow(a, b) if not a then return b end local w = 1 - math.exp(-14 / 60) return { d = a.d + (b.d - a.d) * w, x = a.x + (b.x - a.x) * w, y = a.y + (b.y - a.y) * w } end
 	camPos, camLook = follow(camPos, pos), follow(camLook, look)
 	-- В миг каждого удара: какая кость ближе всего к середине метки.

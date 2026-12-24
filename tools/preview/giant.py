@@ -92,6 +92,18 @@ def draw(fr):
     for b in filter(None, fr[4].split(';')):
         q = b.split(','); p, e = pr([[float(g) for g in q[1:4]]]); w = float(q[4]) * 1.6 * foc / max(e[0], 1); dr.ellipse((p[0][0] - w, p[0][1] - w, p[0][0] + w, p[0][1] + w), fill=(*(int(q[5][i:i + 2], 16) for i in (0, 2, 4)), 110))
     g = fr[1].split(); dr.text((6, 4), f't {float(g[0]):+.2f} {g[1]} {float(g[2]):.2f}' if g[1] != 'main' else f't {float(g[0]):+.2f}', fill='#123' if zone not in ('shroom', 'space', 'lava') else '#fff', font=ImageFont.load_default(14)); return im
+# ---------- где морда на экране ----------
+def where(fr):
+    global view
+    old, view = view, 'game'; (eye, to, fov), v = cam(fr), skin(fr); view = old; eye, to = np.array(eye), np.array(to); z = eye - to; z /= np.linalg.norm(z); x = np.cross((0, 1, 0), z); x /= np.linalg.norm(x); y = np.cross(z, x); f = .5 / math.tan(math.radians(fov) / 2)
+    pr = lambda q: (lambda e, dz: (.5 + e @ x * f / dz / (844 / 390), .5 - e @ y * f / dz))(q - eye, np.maximum(-((q - eye) @ z), 1))
+    own = v[np.isin(B[:, 0], [i for i, n in enumerate(bn) if n in ('EyeL', 'EyeR')])]; q = pr(own) if len(own) else (np.zeros(1), np.zeros(1)); d, sx, sy = (float(g) for g in fr[1].split()[3:6]); s = pr(np.array([[sx, sy, -d]]))
+    return own[:, 1].mean() if len(own) else 0, q[0].mean() * 100, q[1].mean() * 100, s[0][0] * 100, s[1][0] * 100, fov
+print('глаза на экране телефона, % слева и сверху (высота в studs) / сани / угол'); last = -9
+for fr in frames:
+    t = float(fr[1].split()[0])
+    if t - last > .24 and -5 <= t <= 3: last = t; q = where(fr); print(f'{t:+.1f}: {q[1]:.0f},{q[2]:.0f} ({q[0]:.0f}) / {q[3]:.0f},{q[4]:.0f} / {q[5]:.0f}', end=' | ')
+print()
 # ---------- отчёт ----------
 was = None; rep = []; low = []; close = 1e9; when = 0; into = {}
 for i, fr in enumerate(frames):

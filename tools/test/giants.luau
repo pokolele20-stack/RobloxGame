@@ -105,6 +105,43 @@ for n = 1, 300 do
 	for zone = 1, 8 do least = math.min(least, count[zone] or 0) end
 end
 table.sort(apart)
+-- В миг предупреждения с дороги не пропадает ничего, что игрок хотел бы подобрать. Поймали посреди удара: встреча закрыта, после спасения её нет, повтор по ленте такой же.
+local gone, held = 0, 0
+for n = 1, 60 do
+	local seed = n * 70 + 13
+	for vi, v in { 90, 240, 600 } do
+		local all = Track.giantsOf(seed)
+		for _, spot in { all[1 + n % #all], all[1 + (n * 3 + vi) % #all] } do
+			local s = Sim.new(seed, { speed = 0, cruise = v, shields = 0, magnet = 0, nitro = 1, basket = 1, coins = 0 }, false, { 1, 2, 3, 4, 5, 6, 7, 8 }, spot.zone)
+			s.giantNext, s.d, s.v, s.zone, s.ghost = spot.id, spot.d - v * 2, v, Zones.indexAt(spot.d - v * 2), 0
+			while s.t < 6 do
+				s.lead = if s.giant and s.giant.t > 0.3 + n % 5 * 0.4 then -1 else 80
+				local was, live = table.clone(s.taken), false
+				for _, e in Sim.step(s, 1 / 60, { steer = 0, jump = false, nitro = false }) do
+					if e.kind == "giant" then
+						live = true
+					elseif e.kind == "caught" then
+						held += 1
+						check(s.giant == nil, "поймали, а великан остался")
+					end
+				end
+				if live then
+					for id in s.taken do if not was[id] then for _, list in s.chunks do for _, it in list do
+						if it.id == id and (it.kind == "power" or it.kind == "egg" or it.kind == "boost" or it.kind == "coin") and it.d > s.d + 8 then gone += 1 check(false, `пропал {it.kind} на {it.d - spot.d} от удара, скорость {v}`) end
+					end end end end
+				end
+				if s.caught then
+					local _, back = nil, Sim.step(s, 1 / 60, { steer = 0, jump = false, nitro = false, revive = true })
+					for _, e in back do check(string.sub(e.kind, 1, 5) ~= "giant", "после спасения удар продолжился") end
+					check(not s.caught and s.giant == nil, "после спасения великан вернулся")
+					break
+				end
+			end
+		end
+	end
+end
+print(`пропало подарков {gone}, поймано посреди удара {held}`)
+check(held > 200, "поймано мало")
 print(`встреч на мир не меньше {least}, между ними обычно {apart[#apart // 2]} studs, от {apart[1]} до {apart[#apart]}`)
 check(least >= 2, "мало встреч")
 -- Новичок и первая погоня.

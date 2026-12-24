@@ -152,7 +152,7 @@ local function room(g: G)
 end
 local look: Giants.Look = {
 	id = "giant_caterpillar", height = 76, x = 85, d = 14, yaw = 46, reach = 0,
-	far = 2600, ahead = { 0.55, 62, 300 }, lift = { -1.7, 0.5, 9 }, wake = 4.6,
+	far = 2600, ahead = { 0.55, 62, 300 }, wake = 4.6,
 	turn = function(g: G): number
 		return (g.data.long or 1.3) + 0.12
 	end,

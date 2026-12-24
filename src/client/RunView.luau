@@ -58,6 +58,7 @@ local film: any = nil -- сцена у закрытых ворот
 local opening: any = nil -- ворота, которые распахнутся перед игроком впервые
 local bigger = 1 -- рост хранителя: во время события йети больше
 local recordAt = 0
+local plaque: number? = nil -- чей мир назвать, когда хранитель вышел
 local HERO_TEAM = "inferno_dragon:normal:16,astral_leviathan:normal:13,spirit_stag:normal:16,storm_wolf:normal:17"
 -- Дикий зверь впереди. out: секунды с тех пор, как пойман или ушёл.
 type Beastie = { rig: Rig.Rig, x: number, gap: number, far: number, ring: Frame, label: TextLabel, board: BillboardGui, pic: string, out: number?, won: boolean, from: number?, hop: Leap.Hop, side: number }
@@ -203,7 +204,7 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	Giants.clear()
 	recordAt = if intro then 0 else (Env.player:GetAttribute("Best") :: number?) or 0
 	tape, saved = Tape.new(), false
-	held, clock, enterAt, gate = 0, 0, -1, nil
+	held, clock, enterAt, gate, plaque = 0, 0, -1, nil, nil
 	flight = false
 	swingSide = 1
 	Guard.side = -1
@@ -316,6 +317,7 @@ local function caught()
 	local x = (sim :: Sim.State).x
 	swingSide = if math.abs(x) > 4 then -math.sign(x) else -Guard.side
 	Guard.pounce(swingSide)
+	Giants.aside((sim :: Sim.State).d)
 	local s = sim :: Sim.State
 	TrackView.open(s.d - Sim.ROOM.caught[1], s.d + Sim.ROOM.caught[2])
 	send() -- сцена долгая: сервер узнаёт о поимке сразу
@@ -348,13 +350,21 @@ end
 
 -- Удар великана: чем кончилось для саней. Сам великан рисуется в Giants.
 local function giant(s: Sim.State, e: Sim.Event)
-	if e.kind == "giant_hit" then
+	if e.kind == "giant" and s.giant then
+		-- Быстрым саням удар занимает больше дороги: что Sim с неё убрал, то пропадает и на экране.
+		local room = Sim.giantRoom(s, s.giant)
+		TrackView.open(s.d - room[1], s.d + room[2], s.taken)
+	elseif e.kind == "giant_hit" then
+		local g = Giants.now()
+		party:bump(if g then -g.side else -1, 1)
+		Fx.burst(party.frame, 22, { color = Color3.new(1, 1, 1), size = 3.4, life = 0.7, speed = 30, smoke = true })
 		Sound.play("crash", 0.9)
 		Hud.combo(0)
 		Hud.flash("FF3D4F")
 		Guard.roar(0.9)
 		Fx.shake(5)
 	elseif e.kind == "giant_shield" then
+		party:bump(1, 0.4)
 		Sound.play("crash")
 		Hud.pop(L.t("shield"), true)
 		Fx.shake(3)
@@ -463,7 +473,6 @@ local function react(s: Sim.State, events: { Sim.Event })
 			gate = e.value :: number
 			local room = Sim.room(s)
 			TrackView.open(s.d - room[1], s.d + room[2])
-			Hud.zone(e.value :: number)
 			Sound.play("zone")
 		elseif e.kind == "caught" then
 			caught()
@@ -528,7 +537,8 @@ local function camera(dt: number, s: Sim.State)
 	local pos: Spot = { d = -29 - away - danger * 26, x = s.x * (0.62 + danger * 0.38) - Guard.side * clear * danger, y = 24 + tall + danger * 6 + s.y * 0.35 }
 	local look: Spot = { d = 45 - tall * 0.35, x = s.x * 0.5, y = 1 - danger * 1 + s.y * 0.6 }
 	pos.x = Guard.keepOff(pos.d, pos.x)
-	local lift = Giants.camera(s.d, pos, look)
+	local wantFov = 60 + math.clamp((s.v - 60) / 140, 0, 1) * 8 + danger * 14 + (if s.nitro > 0 then 14 elseif s.boost > 0 then 7 else 0)
+	wantFov += Giants.camera(s.d, pos, look, wantFov)
 	-- Под воротами мира камера ныряет: у них низкая перекладина.
 	for i = 2, #Zones.list do
 		local near = 1 - math.clamp((math.abs(s.d + pos.d - Zones.list[i].start) - 22) / 40, 0, 1)
@@ -541,7 +551,6 @@ local function camera(dt: number, s: Sim.State)
 		pos.y += (math.min(pos.y, 11 + tall * 0.3) - pos.y) * low
 		look.y += 12 * low
 	end
-	local wantFov = 60 + math.clamp((s.v - 60) / 140, 0, 1) * 8 + danger * 14 + (if s.nitro > 0 then 14 elseif s.boost > 0 then 7 else 0) + lift
 	local rate = 14
 	local since = if phase == "start" then clock else clock - enterAt
 	if phase == "caught" or phase == "waiting" then
@@ -606,10 +615,17 @@ function RunView.update(dt: number)
 	end
 	if gate and phase == "ride" and s.d > Zones.list[gate].start + Guard.wait(s.v) then
 		Guard.spawn(gate, bigger, s.lead)
-		gate, enterAt = nil, clock
+		gate, enterAt, plaque = nil, clock, gate
 		swingSide = if s.x > 0 then -1 else 1
 		Guard.side = -swingSide
 		camPos, camLook = nil, nil
+	end
+	-- Вывеска нового мира ждёт, пока хранитель покажется: морда и рёв ничем не закрыты.
+	if plaque and clock - enterAt > TURN + BACK * 0.7 then
+		if phase == "ride" then
+			Hud.zone(plaque)
+		end
+		plaque = nil
 	end
 	local mood: Animator.Mood = "run"
 	if phase == "start" then
@@ -704,7 +720,7 @@ function RunView.update(dt: number)
 	end
 	-- Пойман: игрок пригибается к носу саней, подальше от лапы.
 	local duck = if phase == "caught" or phase == "waiting" then party.cower else 0
-	hold(party:seatFrame() * CFrame.new(0, 1.6, -0.9 * duck) * CFrame.Angles(-0.35 * duck, 0, 0), if phase == "ride" or phase == "won" or phase == "gate" then party.frame.LookVector * s.v else Vector3.zero)
+	hold(party:seatFrame() * CFrame.new(0, 1.6, -0.9 * duck) * CFrame.Angles(-0.35 * duck, 0, 0) * party:reel(), if phase == "ride" or phase == "won" or phase == "gate" then party.frame.LookVector * s.v else Vector3.zero)
 
 	if phase == "start" or phase == "ride" or phase == "won" or phase == "gate" then
 		local taken = Giants.side()
@@ -721,6 +737,7 @@ function RunView.update(dt: number)
 			film.counted = true
 		end
 		Hud.run(s, dt, phase == "start")
+		Hud.away(dt, phase == "ride" and (gate ~= nil or enterAt >= 0 and clock - enterAt < TURN + BACK * 0.5 or Giants.shown()))
 		Hud.clear(opening ~= nil and opening.t >= 0 and opening.t < 1.1)
 	end
 end

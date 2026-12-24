@@ -252,7 +252,8 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 	local function gift(kind: string, at: number, x: number, model: string?)
 		for try = 0, 9 do
 			local d2 = from + 16 + (at - from - 16 + try * 37) % (T.CHUNK - 32)
-			for _, x2 in { x, -x } do
+			-- Под ударом великана подарок не лежит: Sim расчищает это место, и подобрать его было бы нельзя.
+			for _, x2 in if T.giantAt(giants, d2 - 14, d2 + 14) then {} else { x, -x } do
 				if free(d2, x2, 3.4) then
 					add(kind, d2, x2, 3.4, 99, 3, model)
 					return

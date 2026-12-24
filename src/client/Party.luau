@@ -88,7 +88,7 @@ local function chest(rig: Rig.Rig): CFrame
 end
 
 function Party.new(team: { Member }, sled: string): Party
-	local self: any = setmetatable({ pets = {}, lines = {}, pitch = 0, yaw = 0, bank = 0, cower = 0, tilt = 0, frame = CFrame.identity, sway = 0, swayV = 0, clock = 0, past = {} }, Party)
+	local self: any = setmetatable({ pets = {}, lines = {}, pitch = 0, yaw = 0, bank = 0, cower = 0, tilt = 0, frame = CFrame.identity, sway = 0, swayV = 0, clock = 0, past = {}, jolt = nil }, Party)
 	self.sled = Rig.new(sled, Rig.tall(sled) * SLED)
 	self.seat = ((self.sled.model:GetAttribute("seat") :: Vector3?) or Vector3.new(0, 2.4, 0.6)) * SLED
 
@@ -198,6 +198,34 @@ function Party.swing(self: any, dt: number, vx: number, v: number)
 	end
 end
 
+-- Удар великана: сани подбрасывает, кренит и заносит, звери приседают и сбиваются с шага, каюра мотает. side: куда толкнуло, power: 1 в полную силу.
+-- Только рисунок: место саней на дороге решает Sim.
+function Party.bump(self: any, side: number, power: number)
+	self.jolt = { t = 0, side = side, power = power }
+end
+-- Один толчок пружиной: вылетает к 1 и, покачавшись, встаёт на место.
+local function spring(t: number, rate: number, calm: number): number
+	return if t <= 0 then 0 else math.exp(-calm * t) * math.sin(rate * t)
+end
+-- Добавка к саням от удара: высота, вбок, наклон.
+local function jolted(j: any): (number, number, CFrame)
+	local t, k = j.t, j.power
+	local fly = math.clamp(t / 0.42, 0, 1)
+	local again = math.clamp((t - 0.42) / 0.2, 0, 1)
+	local up = (4 * fly * (1 - fly) * 4.2 + 4 * again * (1 - again) * 0.7) * k
+	return up, spring(t, 6.5, 4) * 4.5 * j.side * k,
+		CFrame.Angles(0, -spring(t, 7.5, 3.6) * 0.62 * j.side * k, 0) * CFrame.Angles(spring(t, 11, 5) * 0.3 * k, 0, -spring(t, 9.5, 3.8) * 0.75 * j.side * k)
+end
+-- Каюра от удара мотает сильнее и позже саней.
+function Party.reel(self: any): CFrame
+	local j = self.jolt
+	if not j then
+		return CFrame.identity
+	end
+	local t = j.t - 0.05
+	return CFrame.Angles(spring(t, 10, 4) * 0.5 * j.power, 0, spring(t, 8.5, 3.2) * 0.8 * j.side * j.power)
+end
+
 -- Насколько каждому зверю отойти, чтобы ряд обтёк высокое препятствие и пара не столкнулась.
 function Party.lanes(self: any, s: Sim.State, d: number, drift: number): { number }
 	local out: { number } = {}
@@ -231,8 +259,17 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	self.wasX = x
 	self.tilt += (vx / 60 - self.tilt) * k
 	local air = y > 0.4 or y < 0 -- под снегом чужие сани прячет CampView
-	local at = Path.frame(d, x, y + 0.1)
-	self.frame = at * CFrame.Angles(0, self.yaw, 0) * CFrame.Angles(self.pitch + if air then 0.1 else 0, -self.tilt * 0.35, -self.tilt * 0.3 + self.bank)
+	local jolt = self.jolt
+	local hop, slip, spin = 0, 0, CFrame.identity
+	if jolt then
+		jolt.t += dt
+		hop, slip, spin = jolted(jolt)
+		if jolt.t > 1.4 then
+			self.jolt = nil
+		end
+	end
+	local at = Path.frame(d, math.clamp(x + slip, -27, 27), y + 0.1 + hop)
+	self.frame = at * spin * CFrame.Angles(0, self.yaw, 0) * CFrame.Angles(self.pitch + if air then 0.1 else 0, -self.tilt * 0.35, -self.tilt * 0.3 + self.bank)
 	if self.loot then
 		self.loot:place(self:seatFrame() * CFrame.new(0, 1, -2.1))
 	end
@@ -318,6 +355,15 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		local turn = self.cower * (if p.lane > 0 then 2.5 else -2.5) + p.lean
 		anim.face = turn
 		anim.road = if math.abs(px) + p.body.half + p.rig.size.Z * 0.5 * math.abs(math.sin(turn)) > Balance.TRACK_HALF - 1 then px else nil
+		if jolt then
+			-- Удар бежит по упряжке от саней к вожаку: припал к дороге, подскочил, шатнулся и выровнял бег.
+			local t = jolt.t - 0.04 - p.row * 0.05
+			anim.crouch = math.max(anim.crouch, math.exp(-math.max(t, 0) * 5) * math.clamp(t / 0.06, 0, 1) * jolt.power)
+			px = math.clamp(px + spring(t, 8, 4.5) * 2.4 * jolt.side * jolt.power, -30, 30)
+			local u = math.clamp((t - 0.1) / 0.3, 0, 1)
+			up += 4 * u * (1 - u) * 1.5 * jolt.power
+			turn -= spring(t, 9, 4) * 0.3 * jolt.side * jolt.power
+		end
 		local petAt = Path.frame(ahead, px, up) * CFrame.Angles(0, turn, 0)
 		if bones == 0 and p.pose then
 			p.rig:place(petAt * p.pose)

@@ -107,12 +107,14 @@ function S.reach(s: State): number
 end
 
 -- На время сцены препятствия закрывали бы хранителя: сани и звери их больше не видят. Монеты, яйца, трамплин и пропасть остаются.
+-- gifts: подарки и ускорители тоже остаются (под ударом великана их и так нет, а дальше их ещё подберут).
 local STAYS = { coin = true, egg = true, ramp = true, gap = true }
-function S.clear(s: State, room: { number })
+local GIFTS = { power = true, boost = true }
+function S.clear(s: State, room: { number }, gifts: boolean?)
 	local from, to = s.d - room[1], s.d + room[2]
 	for index = math.max(0, math.floor(from / Track.CHUNK)), math.floor(to / Track.CHUNK) do
 		for _, item in S.chunk(s, index) do
-			if item.d > from and item.d < to and not STAYS[item.kind] then
+			if item.d > from and item.d < to and not STAYS[item.kind] and not (gifts and GIFTS[item.kind]) then
 				s.taken[item.id] = true
 			end
 		end
@@ -237,6 +239,11 @@ function S.step(s: State, dt: number, input: Input): { Event }
 			s.caught = true
 			S.clear(s, S.ROOM.caught)
 			table.insert(events, { kind = "caught" })
+			if s.giant then
+				-- Поймали посреди удара: встреча окончена здесь же, после спасения её не доигрывают.
+				table.insert(events, { kind = "giant_skip", value = s.giant.id })
+				s.giant = nil
+			end
 		end
 	end
 
@@ -314,6 +321,15 @@ function S.wind(s: State): number
 	return 0
 end
 
+-- Сколько дороги позади и впереди саней занимает удар: то, что на ней стояло, с дороги уходит.
+function S.giantRoom(s: State, g: Strike.Live): { number }
+	local far = 0
+	for _, blow in g.blows do
+		far = math.max(far, if blow.b < g.d + 1e5 then blow.b else 0)
+	end
+	return { s.d - g.d + 40, far + 20 - s.d }
+end
+
 -- Награда за проезд рядом с ударом: серия, рывок и столько монеток.
 S.DODGE = { near = 6, combo = 3, energy = 0.15, coins = 12 }
 
@@ -334,11 +350,7 @@ function S.strike(s: State, dt: number, before: number, events: { Event })
 		local live = Strike.new(spot, math.max(s.v, s.stats.cruise * 0.9))
 		s.giant = live
 		-- Очень быстрым саням место удара длиннее расчищенного.
-		local far = 0
-		for _, blow in live.blows do
-			far = math.max(far, if blow.b < spot.d + 1e5 then blow.b else 0)
-		end
-		S.clear(s, { s.d - spot.d + 40, far + 20 - s.d })
+		S.clear(s, S.giantRoom(s, live), true)
 		table.insert(events, { kind = "giant", value = spot.id })
 		return
 	end

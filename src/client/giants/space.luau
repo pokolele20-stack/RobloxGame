@@ -99,7 +99,7 @@ end
 local HIDE = Vector3.new(0, -300, 0)
 local look: Giants.Look = {
 	id = "giant_whale", height = 49, x = 62, d = 53, yaw = 40, reach = 0,
-	far = 2600, wake = 4.9, lift = { -3.4, 0.4, 13 },
+	far = 2600, wake = 4.9,
 	side = function(spot: Strike.Spot): number
 		return if spot.dice[1] < 0.5 then -1 else 1
 	end,

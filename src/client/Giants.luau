@@ -56,7 +56,7 @@ export type Giant = {
 	root: CFrame, home: CFrame, was: Vector3, speed: Vector3, jerk: Vector3, yaw: number, pitch: number, blink: number,
 	pace: number, at: number, -- с какой скоростью едут сани при встрече; где он стоит на дороге
 	ride: { d: number, x: number, v: number }, -- сани сейчас: место, вбок, скорость
-	side: number, s: Sim.State,
+	side: number, s: Sim.State, dt: number,
 	edge: number, foot: { [number]: Vector3 }, dust: { [string]: { any } }, sled: Vector3, data: { [string]: any },
 }
 
@@ -161,7 +161,7 @@ local function spawn(spot: Strike.Spot, s: Sim.State, after: number): Giant?
 		names = names, slot = slot, dense = dense, now = table.clone(first), from = table.clone(first), out = table.clone(first), vel = table.create(#first, 0),
 		fixed = {}, root = CFrame.identity, home = Path.frame(spot.d + look.d, side * look.x, -2.4) * CFrame.Angles(0, side * (90 + look.yaw) * RAD, 0),
 		was = Vector3.zero, speed = Vector3.zero, jerk = Vector3.zero, yaw = 0, pitch = 0, blink = 1,
-		pace = pace, at = spot.d + look.d, ride = { d = s.d, x = s.x, v = pace }, side = side, s = s,
+		pace = pace, at = spot.d + look.d, ride = { d = s.d, x = s.x, v = pace }, side = side, s = s, dt = 0,
 		edge = 0, foot = {}, dust = {}, sled = Vector3.zero, data = { after = after },
 	}
 	if look.build then
@@ -393,13 +393,10 @@ local function wipe()
 	used = 0
 end
 
-local function colors(zone: Zones.Zone): (Color3, Color3)
-	local h, s = zone.edge:ToHSV()
-	local _, _, light = zone.ground:ToHSV()
-	if light > 0.7 then
-		return Color3.fromHSV(h, math.min(1, s * 1.7), 0.82), Color3.fromHSV(h, 0.85, 0.3) -- светлая дорога: густой цвет мира и тёмная кайма
-	end
-	return Color3.fromHSV(h, math.max(0.55, s), 1), Color3.new(1, 1, 1)
+-- Опасность одного цвета во всех мирах: коралл с белой каймой. Стрелки «сюда» другого цвета, их с опасностью не спутать.
+local DANGER, SAFE, WHITE = Color3.fromHex("FF4438"), Color3.fromHex("16D9C4"), Color3.new(1, 1, 1)
+local function colors(_zone: Zones.Zone): (Color3, Color3)
+	return DANGER, WHITE
 end
 
 -- Удар на земле: кайма сразу во весь размер, внутри полосы растут к мигу удара и мигают всё чаще. Пятно отличается от полосы самой каймой.
@@ -412,7 +409,8 @@ local function blowMark(zone: Zones.Zone, live: Strike.Live, blow: Strike.Blow)
 	local u = math.clamp(1 - wait / Strike.WARN, 0, 1)
 	local come = math.clamp(u * 8, 0, 1)
 	local beat = math.sin(live.t * (9 + 22 * u * u))
-	local clear = if wait < 0.22 then 0.05 else 0.34 + 0.22 * beat
+	local clear = if wait < 0.22 then 0 else 0.2 + 0.2 * beat
+	local thick = (2.6 + 0.5 * beat) * (0.4 + 0.6 * come) -- кайма дышит вместе с заливкой
 	local a, b = Strike.span(blow, math.min(live.t, blow.at))
 	local mid, long = (a + b) / 2, b - a
 	local left, right = math.max(-HALF, blow.x - blow.r), math.min(HALF, blow.x + blow.r)
@@ -424,16 +422,16 @@ local function blowMark(zone: Zones.Zone, live: Strike.Live, blow: Strike.Blow)
 			local x1, d1, x2, d2 = blow.x + math.cos(q) * blow.r, mid + math.sin(q) * long / 2, blow.x + math.cos(r) * blow.r, mid + math.sin(r) * long / 2
 			local p, e = Path.frame(d1, math.clamp(x1, -HALF, HALF), 0.3).Position, Path.frame(d2, math.clamp(x2, -HALF, HALF), 0.3).Position
 			if (p - e).Magnitude > 0.5 then
-				bar(Vector3.new(1.5, 0.3, (p - e).Magnitude + 1.2), CFrame.lookAt((p + e) / 2, e), rim, 1 - come)
+				bar(Vector3.new(thick, 0.3, (p - e).Magnitude + thick * 0.8), CFrame.lookAt((p + e) / 2, e), rim, 1 - come)
 			end
 		end
 	else
-		for _, x in { left + 0.8, right - 0.8 } do
+		for _, x in { left + thick / 2, right - thick / 2 } do
 			local p, e = Path.frame(a, x, 0.3).Position, Path.frame(b, x, 0.3).Position
-			bar(Vector3.new(1.6, 0.3, (p - e).Magnitude), CFrame.lookAt((p + e) / 2, e), rim, 1 - come)
+			bar(Vector3.new(thick, 0.3, (p - e).Magnitude), CFrame.lookAt((p + e) / 2, e), rim, 1 - come)
 		end
 		for _, d in { a, b } do
-			bar(Vector3.new(right - left, 0.3, 1.6), Path.frame(d, (left + right) / 2, 0.3), rim, 1 - come)
+			bar(Vector3.new(right - left, 0.3, thick), Path.frame(d, (left + right) / 2, 0.3), rim, 1 - come)
 		end
 	end
 	for i = 1, n do
@@ -451,12 +449,12 @@ Giants.bar, Giants.blow, Giants.colors = bar, blowMark, colors -- из них в
 
 -- Стрелки рядом с упряжкой: куда уходить. Волну показывают стрелки вперёд по всей дороге, ветер стрелки против него. Кто уже в стороне, их не видит.
 local GAP = 24
-local function arrows(zone: Zones.Zone, live: Strike.Live, s: Sim.State)
+local function arrows(live: Strike.Live, s: Sim.State)
 	local first = live.blows[1]
 	if live.shape == "chain" or live.t > first.at + first.hold then
 		return
 	end
-	local main, rim = colors(zone)
+	local main, rim = SAFE, WHITE
 	local ahead = live.shape == "wave"
 	local to = if live.shape == "wind" then 22 elseif ahead then nil else Strike.free(live, s.x, 1)
 	local way = if ahead then 0 elseif to and math.abs(to - s.x) > 1.5 then math.sign(to - s.x) else nil
@@ -506,6 +504,21 @@ end
 function Giants.busy(before: number): boolean
 	local g = now
 	return g ~= nil and g.track ~= "pass" and g.t > -before and g.t < 1.1
+end
+-- Морда впереди и чем-то занята: приборы у верхнего края уступают ей место.
+function Giants.shown(): boolean
+	local g = now
+	local seen = g and g.data.seen
+	return g ~= nil and g.track ~= "pass" and seen ~= nil and seen[4] > 0.25
+end
+-- Хранитель схватил сани рядом с великаном: сцене поимки тот не нужен. Зовётся на склейке, поэтому пропажи не видно.
+function Giants.aside(d: number)
+	local g = now
+	if g and (math.abs(g.at - d) < 130 or math.abs(g.spot.d - d) < 130) then
+		finish()
+		used = 0
+		wipe()
+	end
 end
 -- С какой стороны дороги великан, пока он занят делом. nil: хранителю можно где угодно.
 function Giants.side(): number?
@@ -566,7 +579,7 @@ function Giants.update(dt: number, s: Sim.State)
 	if live and live.id ~= g.spot.id then
 		live = nil
 	end
-	g.live, g.s = live, s
+	g.live, g.s, g.dt = live, s, dt
 	local v = math.max(s.v, s.stats.cruise * 0.9)
 	-- Часы великана идут от удара: до предупреждения по расстоянию, дальше ровно как в Sim. Назад они не идут.
 	if live then
@@ -638,7 +651,7 @@ function Giants.update(dt: number, s: Sim.State)
 				end
 			end
 		end
-		arrows(g.zone, live, s)
+		arrows(live, s)
 	end
 	wipe()
 	if if look.gone and g.track ~= "pass" then look.gone(g) else s.d > g.spot.d + (g.data.past or math.max(17, look.d) - 17 + PAST) then
@@ -646,8 +659,59 @@ function Giants.update(dt: number, s: Sim.State)
 	end
 end
 
+-- Морда в кадре: ниже верхней пятой экрана и не у самого края, а сани не уходят за нижний. Чего не хватило взгляду, добирают отъезд и угол.
+local function face(g: Giant, d: number, pos: any, look: any, fov: number): number
+	local rig = g.rig
+	local a, b = rig.index.EyeL, rig.index.EyeR
+	if not a or not b then
+		return 0
+	end
+	local at = (rig.nodes[a].world.Position + rig.nodes[b].world.Position) / 2
+	local q = Path.frame(d):PointToObjectSpace(at)
+	local up = q.Y + g.look.height * 0.17
+	local wake = g.look.wake or 4.2
+	local k = Giants.step(g.t, -wake, -wake + 0.7) * (1 - Giants.step(g.t, 3.2, 3.9)) * math.clamp((q.Y + 4) / 14, 0, 1) * Giants.step(-q.Z - pos.d, 45, 80)
+	local seen = g.data.seen
+	if not seen then
+		seen = { q.X, up, -q.Z, 0 }
+		g.data.seen = seen
+	end
+	-- Прыжки и кивки камеру не трясут: место морды сглажено.
+	local w = 1 - math.exp(-g.dt * 7)
+	for i, v in { q.X, up, -q.Z, k } do
+		seen[i] += (v - seen[i]) * w
+	end
+	k = seen[4]
+	local fd, fx = seen[3] - pos.d, seen[1] - pos.x
+	if k < 0.01 or fd < 12 then
+		return 0
+	end
+	local half = math.tan(math.rad(fov) / 2)
+	local ld, lx = look.d - pos.d, look.x - pos.x
+	local long = math.sqrt(ld * ld + lx * lx)
+	-- Вбок: не дальше двух третей от середины, иначе взгляд доворачивается.
+	local side = math.atan2(fx, fd) - math.atan2(lx, ld)
+	local edge = math.atan(half * 1.78 * 0.66)
+	local turn = (side - math.clamp(side, -edge, edge)) * k
+	local yaw = math.atan2(lx, ld) + turn
+	look.x, look.d = pos.x + math.sin(yaw) * long, pos.d + math.cos(yaw) * long
+	-- Вверх: макушка на четверть экрана ниже верхнего края. Сани держатся у нижнего.
+	local ahead = fd * math.cos(yaw) + fx * math.sin(yaw)
+	local pitch = math.atan2(look.y - pos.y, long)
+	local need = math.atan2(seen[2] - pos.y, math.max(ahead, 10)) - math.atan(half * 0.5)
+	local most = math.atan2(-pos.y, -pos.d) + math.atan(half * 0.86)
+	local more = 0
+	if need > most then
+		more = math.min(math.deg(need - most) * 0.9, 16)
+		pos.d -= 10 * k * math.min(1, more / 12)
+		need = most + math.rad(more) * 0.5
+	end
+	look.y += (math.max(pitch, need) - pitch) * k * long * (1 + math.tan(pitch) ^ 2)
+	return more * k
+end
+
 -- Камера: перед ударом чуть выше и левее, взгляд правее, чтобы великан был в кадре целиком. Сквозь него она не проходит.
-function Giants.camera(d: number, pos: any, look: any): number
+function Giants.camera(d: number, pos: any, look: any, fov: number): number
 	local g = now
 	if not g or g.track == "pass" then
 		return 0
@@ -681,7 +745,7 @@ function Giants.camera(d: number, pos: any, look: any): number
 	if g.look.camera then
 		g.look.camera(g, pos, look)
 	end
-	return 4 * k
+	return 4 * k + face(g, d, pos, look, fov + 4 * k)
 end
 
 -- Место впереди саней, где он покажется ещё раз: удар они уже проехали, а ответ на него хотят увидеть. seconds: через сколько после удара сани будут там.
