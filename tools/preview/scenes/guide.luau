@@ -3,6 +3,7 @@ local arg = string.split("--ARG", ":")
 local ru, small = table.find(arg, "ru") ~= nil, table.find(arg, "phone") ~= nil
 mod("L10n").ru = ru
 if small then env.view = Vector2.new(844, 390) end
+State.set(state({ best = 0 }))
 Hud.init() Windows.init() Camp.build()
 local Guide = mod("Guide")
 Guide.init()
@@ -35,7 +36,7 @@ Windows.open("guide")
 for _ = 1, 3 do frame(1 / 30, true) end
 shot("guide_how" .. tail, "gui")
 Windows.close()
-for _, id in { "g_fuse", "g_rebirth", "g_world", "g_trade" } do
+for _, id in { "g_fuse", "g_rebirth", "g_world", "g_start", "g_trade" } do
 	Guide.news(id)
 	shot("guide_" .. id .. tail, "gui")
 end

@@ -210,9 +210,17 @@ end
 ---------------------------------------------------------------------------
 type News = { id: string, pic: string, color: Color3, window: string, ready: (any) -> boolean }
 local known = 0 -- сколько миров было открыто, когда об этом сказали в последний раз.
+local start = 1 -- из какого мира можно было начинать, когда об этом сказали в последний раз
 local NEWS: { News } = {
+	-- Доехал до мира сам: теперь можно начинать оттуда. После перерождения снова, когда «Скорости» хватит.
+	{ id = "g_start", pic = "leaf_pangolin.normal", color = C.leaf, window = "tracks", ready = function(data)
+		local from = Zones.from(data.speed, data.best)
+		start = math.min(start, from)
+		return from > start
+	end },
+	-- Хватило «Скорости»: ворота открыты, но доехать до них надо самому.
 	{ id = "g_world", pic = "leaf_pangolin.normal", color = C.leaf, window = "tracks", ready = function(data)
-		return data.world > known
+		return data.world > math.max(known, Zones.indexAt(data.best))
 	end },
 	{ id = "g_fuse", pic = "moss_shoebill.gold", color = C.violet, window = "pets", ready = function(data)
 		local have: { [string]: number } = {}
@@ -248,19 +256,21 @@ function Guide.news(id: string)
 	for _, news in NEWS do
 		if news.id == id then
 			Guide.closeNews()
-			local f = Ui.sheet(layer, UDim2.new(0.5, 74, 0.5, 0), UDim2.fromOffset(720, 360), nil, news.color)
+			local f = Ui.sheet(layer, if Ui.phone() then UDim2.fromScale(0.5, 0.54) else UDim2.new(0.5, 74, 0.5, 0), UDim2.fromOffset(720, 360), nil, news.color, math.min(1.5, Ui.fill(780, 460)))
 			f.Name = "News"
 			box = f
 			Hud.quiet(true)
-			Ui.sticker(f, if id == "g_world" then "w_" .. Zones.list[State.data.world].id else news.pic, UDim2.fromOffset(170, 160), UDim2.fromOffset(360, 360)).Rotation = -5
+			local data = State.data
+			local world = if id == "g_world" then Zones.list[data.world] elseif id == "g_start" then Zones.list[Zones.from(data.speed, data.best)] else nil
+			Ui.sticker(f, if world then "w_" .. world.id else news.pic, UDim2.fromOffset(170, 160), UDim2.fromOffset(360, 360)).Rotation = -5
 			-- У нового мира в заголовке его имя.
-			local title = if id == "g_world" then L.t("z_" .. Zones.list[State.data.world].id) else L.t(id)
+			local title = if world then L.t("z_" .. world.id) else L.t(id)
 			local info = if id == "g_rebirth" then L.t("g_rebirth_d", L.num(Balance.rebirthMult(State.data.rebirths + 1))) else L.t(id .. "_d")
 			Ui.title(f, title, UDim2.fromOffset(326, 44), Ui.fitpx(title, 350, 52, true))
 			Ui.text(f, info, UDim2.fromOffset(326, 108), UDim2.fromOffset(364, 132), if Ui.wide(info, 31) > 364 * 3.4 then 24 elseif Ui.wide(info, 38) > 364 * 2.5 then 31 else 38, { align = LEFT, wrap = true, top = true })
-			Ui.button(f, L.t(if id == "g_world" then "world_go" else "g_look"), UDim2.new(1, -36, 1, -36), UDim2.fromOffset(354, 78), C.green, function()
+			Ui.button(f, L.t(if id == "g_start" then "world_go" elseif world then "go" else "g_look"), UDim2.new(1, -36, 1, -36), UDim2.fromOffset(354, 78), C.green, function()
 				Guide.closeNews()
-				if id == "g_world" and Hud.run_ then
+				if world and Hud.run_ then
 					Hud.run_()
 				else
 					Windows.open(news.window)
@@ -288,15 +298,20 @@ function Guide.tick(): boolean
 	end
 	for _, news in NEWS do
 		-- Перерождение предлагаем каждый раз, когда оно готово: без напоминания о нём забывают.
-		local again = news.id == "g_rebirth" and offered ~= data.rebirths or news.id == "g_world"
+		local again = news.id == "g_rebirth" and offered ~= data.rebirths or news.id == "g_world" or news.id == "g_start"
 		if (again or not has(data, news.id)) and news.ready(data) then
 			rest = os.clock() + 90
-			mark(news.id)
-			if news.id == "g_world" then
+			if news.id == "g_start" then
+				start = Zones.from(data.speed, data.best)
+				Sound.play("win")
+			elseif news.id == "g_world" then
 				known = data.world
 				Sound.play("win")
 			elseif again then
 				offered = data.rebirths
+			end
+			if news.id ~= "g_start" and news.id ~= "g_world" then
+				mark(news.id)
 			end
 			Guide.news(news.id)
 			return true
@@ -313,6 +328,7 @@ local CARDS: { { any } } = {
 	{ "how_sled", "sled_husky", C.leaf }, { "how_far", "yeti_king.normal", C.slate }, { "how_fuse", "crystal_dragon.gold", C.pink }, { "how_over", "tuft", C.gold },
 }
 local function manual(b: Frame)
+	b = Windows.fold(b, 478)
 	for i, row in CARDS do
 		local x, y = (i - 1) % 4, (i - 1) // 4
 		local f = Ui.panel(b, UDim2.fromOffset(x * 220, y * 200), UDim2.fromOffset(212, 192), row[3])
@@ -325,7 +341,7 @@ end
 
 function Guide.init()
 	layer = Ui.screen("Guide", 3)
-	known = State.data.world
+	known, start = State.data.world, Zones.from(State.data.speed, State.data.best)
 	-- Ведущий держит карточку снизу, вплотную к кнопке заезда.
 	card = Ui.panel(layer, UDim2.new(0.5, 0, 1, -122), UDim2.fromOffset(640, 108), C.yellow, V2(0.5, 1))
 	card.Name, card.Visible = "GuideCard", false

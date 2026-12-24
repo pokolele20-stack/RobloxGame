@@ -52,7 +52,7 @@ function M.indexAt(d: number): number
 	return best
 end
 
--- До какого мира хватает «Скорости»: из него уже можно начинать заезд.
+-- До какого мира хватает «Скорости»: его ворота откроются.
 function M.ready(speed: number): number
 	local best = 1
 	for i, z in Zones do
@@ -61,6 +61,11 @@ function M.ready(speed: number): number
 		end
 	end
 	return best
+end
+
+-- Из какого мира можно начинать заезд: до него игрок уже доезжал сам, и «Скорости» на него хватает.
+function M.from(speed: number, best: number): number
+	return math.min(M.ready(speed), M.indexAt(best))
 end
 
 function M.byId(id: string): (Zone?, number)

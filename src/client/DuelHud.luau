@@ -33,7 +33,7 @@ end
 -- Ряд открытых миров: мир своей дорожки. Закрытых тут нет: выбирать не из чего, а место они занимают.
 local chosen: number? = nil
 function DH.worlds(parent: Instance, pos: UDim2, wide: number): Frame
-	local open = if State.data then State.data.world or 1 else 1
+	local open = if State.data then Zones.indexAt(State.data.best) else 1 -- куда уже доезжал сам
 	chosen = math.clamp(chosen or open, 1, open)
 	local step = math.min(64, wide / open)
 	local row = Ui.box(parent, pos, UDim2.fromOffset(wide, 88), V2(0.5, 0))
@@ -60,7 +60,7 @@ function DH.worlds(parent: Instance, pos: UDim2, wide: number): Frame
 	return row
 end
 function DH.world(): number
-	return chosen or (if State.data then State.data.world else 1) or 1
+	return chosen or if State.data then Zones.indexAt(State.data.best) else 1
 end
 
 local top: Frame, layer: Frame -- поверх лагеря и гонки

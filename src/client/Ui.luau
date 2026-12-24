@@ -359,7 +359,8 @@ end
 
 -- Окно: цветная шапка, белая полоса, тело с лучами. Возвращает плиту; шапка высотой HEAD.
 Ui.HEAD = 76
-function Ui.sheet(parent: Instance?, pos: UDim2, size: UDim2, head: Color3?, color: Color3?): ImageLabel
+-- k: во сколько раз крупнее общего масштаба (Ui.fill, Ui.room).
+function Ui.sheet(parent: Instance?, pos: UDim2, size: UDim2, head: Color3?, color: Color3?, k: number?): ImageLabel
 	local f = slab("ImageLabel", parent, "win", pos, size, color or Ui.C.cyan, Vector2.new(0.5, 0.5))
 	f.Active = true -- нажатие по листу не уходит в гнездо, которое стоит за ним
 	Ui.rays(f, UDim2.fromScale(0.5, 0.5), 0.12)
@@ -370,9 +371,11 @@ function Ui.sheet(parent: Instance?, pos: UDim2, size: UDim2, head: Color3?, col
 		top.ZIndex = 0
 		new("Frame", { BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Position = UDim2.fromOffset(6, Ui.HEAD), Size = UDim2.new(1, -12, 0, 6) }, f)
 	end
+	local full = k or 1
 	if not Env.test then
-		local s = Ui.scale(f, 0.7)
-		Ui.tween(s, 0.28, { Scale = 1 })
+		Ui.tween(Ui.scale(f, 0.7 * full), 0.28, { Scale = full })
+	elseif full ~= 1 then
+		Ui.scale(f, full)
 	end
 	return f
 end
@@ -412,9 +415,31 @@ end
 function Ui.phone(): boolean
 	return factor() < 0.7
 end
+-- Экран без выреза камеры.
+local function screen(): Vector2
+	return if Env.test or #screens == 0 then Env.view() else (screens[1].frame.Parent :: ScreenGui).AbsoluteSize
+end
+-- На телефоне лист занимает весь экран. Во сколько раз его увеличить, чтобы он влез целиком. На большом экране 1.
+function Ui.fill(w: number, h: number): number
+	local view = screen()
+	return if Ui.phone() then math.min((view.X - 24) / w, (view.Y - 12) / h) / factor() else 1
+end
+-- Окно на телефоне: ширина и высота листа в его точках, увеличение и сколько слева в шапке заняли кнопки Roblox.
+-- Высота не меньше 470, ширина не меньше 1000: на это рассчитаны карточки.
+function Ui.room(): (number, number, number, number)
+	local view = screen()
+	local w, h = view.X - 12, view.Y - 8
+	local z = math.min(w / 1000, h / 470)
+	local bar = if Env.test then view.X * 0.27 else GuiService.TopbarInset.Min.X
+	return w / z, h / z, z / factor(), math.clamp(bar / z, 0, w / z * 0.3)
+end
+-- Самая мелкая строка внутри увеличенного листа. Без k: как на всём экране.
+function Ui.least(k: number?)
+	least = math.ceil(if k then 13 / (factor() * k) else 11 / factor())
+end
 function Ui.fit()
 	local s = factor()
-	least = math.ceil(11 / s)
+	Ui.least()
 	local top = (if Env.test then 58 else GuiService:GetGuiInset().Y) / s
 	for _, row in screens do
 		row.scale.Scale = s

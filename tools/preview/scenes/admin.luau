@@ -15,7 +15,8 @@ Panel.init()
 for _ = 1, 30 do frame(1 / 30, true) end
 WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(-8, 14, 150), Vector3.new(-66, 5, 122))
 local tail = (if ru then "_ru" else "") .. (if small then "_phone" else "")
-Panel.wear(me.Character)
+me.attrs.Tag = "FF62B0Best sledder"
+Panel.wear(me.Character) Panel.badge(me)
 shot("admin_join" .. tail)
 Hud.top():FindFirstChild("AdminPlate"):Destroy()
 local guest = {}
@@ -31,5 +32,6 @@ Panel.open() look("list")
 Panel.open(guest[2], "pets") look("pets")
 Panel.open(guest[2], "items") look("items")
 Panel.open(guest[2], "stats") look("stats")
+Panel.open(guest[2], "tags") look("tags")
 Panel.open(guest[2], "pets", true) look("ban")
 return done()

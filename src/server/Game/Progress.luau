@@ -74,6 +74,7 @@ function Progress.train(player: Player, dt: number)
 	end
 	if joined[player] then
 		data.Gifts.Sec = os.time() - joined[player]
+		data.LastSeen = os.time() -- если сервер упадёт, прощальной записи не будет
 	end
 	if Progress.grow(player, P.team(player, data), dt * work) or learned or Zones.ready(data.Speed) > data.World then
 		P.changed(player)
@@ -94,7 +95,14 @@ local function onLoaded(player: Player, profile: any)
 	joined[player] = os.time() - data.Gifts.Sec
 	player:SetAttribute("Joined", joined[player])
 	Quests.refresh(data)
-	local away = if data.LastSeen > 0 then math.min(Balance.OFFLINE_CAP, os.time() - data.LastSeen) else 0
+	local gone = if data.LastSeen > 0 then math.max(0, os.time() - data.LastSeen) else 0
+	-- Зелье горит только в игре: пока игрока не было, оно ждало.
+	for name, ends in data.Boosts do
+		if ends > data.LastSeen then
+			data.Boosts[name] = ends + gone
+		end
+	end
+	local away = math.min(Balance.OFFLINE_CAP, gone)
 	if away > 120 then
 		-- Погода минуты, в которую вошёл, на восемь прошедших часов не действует.
 		local gain = P.rate(player, data) / P.weather().train * away * Balance.OFFLINE_RATE

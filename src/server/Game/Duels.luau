@@ -136,7 +136,7 @@ end
 
 local function open(player: Player, world: number): number
 	local data = P.get(player)
-	return if data then math.clamp(world, 1, P.world(data)) else 1
+	return if data then math.clamp(world, 1, Zones.indexAt(data.Best)) else 1 -- только миры, до которых доезжал сам
 end
 
 local function forget(player: Player)

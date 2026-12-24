@@ -663,7 +663,6 @@ end
 function Hud.refresh(data: any)
 	local need = Balance.rebirthNeed(data.rebirths)
 	local ready = data.speed >= need
-	refs.rebirthFill.Size = UDim2.fromScale(math.clamp(math.log10(1 + data.speed) / math.log10(1 + need), 0.04, 1), 1)
 	Hud.dot("rebirth", ready)
 	refs.best.Text = if data.best > 0 then L.t("best_far", L.far(data.best)) else ""
 	refs.mult.Text = if data.coinMult > 1.01 then "×" .. L.num(data.coinMult) else ""
@@ -712,8 +711,8 @@ end
 
 local shownWorlds = ""
 function Hud.showWorlds(data: any)
-	local ready, nextZone = Zones.ready(data.speed), Zones.list[data.world + 1]
-	local key = `{ready}/{data.world}`
+	local from, nextZone = Zones.from(data.speed, data.best), Zones.list[data.world + 1]
+	local key = `{from}/{data.world}`
 	if key ~= shownWorlds then
 		shownWorlds = key
 		for i in Zones.list do
@@ -722,7 +721,7 @@ function Hud.showWorlds(data: any)
 			pic.ImageTransparency = if i <= data.world + 1 then 0 else 0.45
 		end
 		refs.goWorld:ClearAllChildren()
-		Ui.sticker(refs.goWorld, "w_" .. Zones.list[ready].id, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1)).Rotation = -6
+		Ui.sticker(refs.goWorld, "w_" .. Zones.list[from].id, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1)).Rotation = -6
 	end
 	refs.worldBar.Visible, refs.worldText.Visible = nextZone ~= nil, nextZone ~= nil
 end
@@ -812,6 +811,7 @@ function Hud.campUpdate(dt: number)
 		shownCoins = coins
 	end
 	refs.speed.Text = L.num(shownSpeed)
+	refs.rebirthFill.Size = UDim2.fromScale(math.clamp(speed / Balance.rebirthNeed(data.rebirths), 0.01, 1), 1) -- та же доля, что в окне
 	local nextZone = Zones.list[data.world + 1]
 	if nextZone then
 		refs.worldFill.Size = UDim2.fromScale(math.clamp(shownSpeed / nextZone.need, 0.02, 1), 1)
@@ -1515,7 +1515,7 @@ function Hud.result(result: any, s: any)
 	Hud.quiet(true)
 	local intro, data = result.intro, State.data
 	local far = if intro then s.d else result.distance
-	local f = Ui.sheet(over, UDim2.fromScale(0.5, 0.54), UDim2.fromOffset(696, if intro then 500 else 530), C.orange, C.violet)
+	local f = Ui.sheet(over, UDim2.fromScale(0.5, if Ui.phone() then 0.51 else 0.54), UDim2.fromOffset(696, if intro then 500 else 530), C.orange, C.violet, Ui.fill(if result.lost_pet then 1160 else 740, 560))
 	sheet = f
 	if data then
 		Ui.sticker(f, data.sled, UDim2.fromOffset(74, 34), UDim2.fromOffset(170, 170)).Rotation = -6

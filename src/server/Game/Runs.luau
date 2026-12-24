@@ -335,7 +335,7 @@ function Runs.leave(player: Player)
 	active[player], P.trail[player] = nil, nil
 end
 
--- home: из какого мира. На что не хватает «Скорости», то заменяется самым дальним по силам.
+-- home: из какого мира. Куда игрок ещё не доезжал или не хватает «Скорости», то заменяется самым дальним из доступных.
 local function start(player: Player, home: number?): Net.Result
 	if Runs.held[player] then
 		return Net.fail("Busy")
@@ -348,7 +348,7 @@ local function start(player: Player, home: number?): Net.Result
 	local intro = not data.Intro
 	local stats = P.runStats(player, data)
 	local event = (Workspace:GetAttribute("YetiEvent") :: number?) or 0
-	home = if intro then 1 else math.min(home or #Zones.list, Zones.ready(data.Speed))
+	home = if intro then 1 else math.min(home or #Zones.list, Zones.from(data.Speed, data.Best))
 	local open = P.world(data)
 	local seed = if intro then 1 else Workspace:GetAttribute("TrackSeed") :: number
 	local done = if data.Wild.Window >= P.window() then data.Wild.Got else {}
