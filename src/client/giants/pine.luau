@@ -129,12 +129,13 @@ local function stage(g: G): number
 end
 
 -- Выскакивает рядом с санями, а не в них: край бугра всё равно накрывает землёй.
-local function beside(g: G, x: number, wide: number): number
-	if math.abs(x - g.ride.x) >= wide then
+local function beside(g: G, x: number, i: number): number
+	-- Правая лапа клонится вправо, левая влево: с той стороны саням нужно больше места.
+	local left, right = g.ride.x - (if i == 1 then 27 elseif i == 2 then 17.5 else 21), g.ride.x + (if i == 2 then 27 elseif i == 1 then 17.5 else 21)
+	if x <= left or x >= right then
 		return x
 	end
-	local left, right = g.ride.x - wide, g.ride.x + wide
-	return if right > 28 or left > -28 and x - left < right - x then left else right
+	return if right > 30 or left > -30 and x - left < right - x then left else right
 end
 
 local RUNS = { { -0.54, -0.06 }, { 0.2, 0.37 }, { 0.62, 0.79 } } -- когда ход бежит к каждому бугру
@@ -184,12 +185,28 @@ local look: Giants.Look = {
 		local clock = (data.clock or 0) + dt
 		data.clock = clock
 		local base = g.spot.d + g.look.d
+		local now0 = data.stage or 0
 		if g.live and not data.spots then
 			local spots = {}
 			for i, blow in g.live.blows do
-				spots[i] = { x = math.clamp(blow.x, -17, 17), d = (blow.a + blow.b) / 2 }
+				spots[i] = { x = math.clamp(blow.x, -17, 17), home = math.clamp(blow.x, -17, 17), d = (blow.a + blow.b) / 2 }
 			end
 			data.spots = spots
+		end
+		-- Бугор уползает из-под саней вместе с медведем: лапа и голова всегда выходят из середины ямы, а сани цепляет край и земля.
+		if data.spots and g.track == "main" then
+			for i, spot in data.spots do
+				local late = t - (i - 1) * 0.42
+				if late > -0.5 and late < 0.9 then
+					local close = g.ride.d + 45 > spot.d - 14 and g.ride.d - 8 < spot.d + 14
+					local want = if close or late < 0 then beside(g, spot.home, i) else spot.x
+					spot.x += (want - spot.x) * (1 - math.exp(-dt * (if late < 0 then 12 else 7)))
+				end
+			end
+			if now0 > 0 and now0 < 4 then
+				data.x = data.spots[now0].x
+				data.kick = if data.x > g.ride.x then -1 else 1
+			end
 		end
 		-- Место: переходит под землёй, снаружи этого не видно.
 		local now = stage(g)
@@ -201,13 +218,24 @@ local look: Giants.Look = {
 				data.far = g.ride.d + g.ride.v * math.clamp(1.75 - (g.ride.v - 100) * 0.002, 1.05, 1.75) + 14
 				TrackView.sweep(data.far - 34, data.far + 34, 62, 34, Vector3.new(-20, 0, 0))
 			elseif now > 0 then
-				data.x = beside(g, data.spots[now].x, if now == 3 then 21 else 15)
+				data.x = data.spots[now].x
 			end
 		end
 		if now == 4 then
 			add(g, "Root", 0, 24, 0, 60 - HOME, 0, data.far - base)
 		elseif now > 0 then
-			add(g, "Root", 0, FACE, 0, data.x - HOME, 0, data.spots[now].d - base)
+			-- Лапа торчит ровно из середины ямы: тело под землёй сдвинуто так, чтобы над ней было плечо с локтем.
+			local cx, cd = 0, 0
+			local side = if now == 1 then "ArmR" elseif now == 2 then "ArmL" else nil
+			if side then
+				local index, nodes = g.rig.index, g.rig.nodes
+				local at = Path.frame(data.spots[now].d):PointToObjectSpace(nodes[index[side .. "1"]].world.Position:Lerp(nodes[index[side .. "2"]].world.Position, 0.7))
+				if data.lean == now then
+					cx, cd = data.cx + data.x - at.X, data.cd + at.Z
+				end
+				data.lean, data.cx, data.cd = now, cx, cd
+			end
+			add(g, "Root", 0, FACE, 0, data.x - HOME + cx, 0, data.spots[now].d - base + cd)
 		end
 
 		-- Дышит всегда.
@@ -287,12 +315,18 @@ local look: Giants.Look = {
 					local a = if i == 1 then { x = HOME - 14, d = base } else data.spots[i - 1]
 					local b = data.spots[i]
 					local x, d = a.x + (b.x - a.x) * u, a.d + (b.d - a.d) * u
-					local up = -5 + 5 * math.clamp((t - run[1]) / 0.08, 0, 1) - 5 * math.clamp((t - run[2]) / 0.05, 0, 1)
+					-- К дороге ход несётся высоким валом, под дорогой между буграми он вдвое ниже: там едут сани.
+					local deep = (if i == 1 then 0 else -3) - 5 * Giants.step(math.abs(x), 40, 26) - 12 * math.clamp((t - run[2]) / 0.05, 0, 1)
+					local up = -12 * (1 - math.clamp((t - run[1]) / 0.07, 0, 1)) + deep
+					if i == 1 then
+						Giants.shake(d, x, 34, 0.7) -- кусты и бортик вздрагивают, когда он проходит мимо
+					end
 					local at = Path.frame(d, x, math.min(0.4, Giants.floor(x)) + up).Position
 					local ahead = Path.frame(d + (b.d - a.d) * 0.05 + 0.01, x + (b.x - a.x) * 0.05, 0).Position
 					local wave = math.sin(clock * 38)
-					hump = CFrame.lookAt(at, Vector3.new(ahead.X, at.Y, ahead.Z)) * CFrame.new(0, wave * 0.5, 0) * CFrame.Angles(wave * 0.05, 0, math.sin(clock * 29) * 0.08)
+					hump = CFrame.lookAt(at, Vector3.new(ahead.X, at.Y, ahead.Z)) * CFrame.new(0, wave * 0.7, 0) * CFrame.Angles(wave * 0.05, 0, math.sin(clock * 29) * 0.08)
 					puff(g, "trail", CFrame.new(at), 0.1)
+					puff(g, "clods", CFrame.new(at + Vector3.new(0, 7, 0)), 0.06)
 				end
 			end
 		end
@@ -314,7 +348,7 @@ local look: Giants.Look = {
 				if late > -0.02 and late < 3 then
 					local u = math.clamp((late + 0.02) / 0.12, 0, 1)
 					local pop = 1 + 2.7 * (u - 1) ^ 3 + 1.7 * (u - 1) ^ 2
-					rim = Path.frame(spot.d, spot.x, -6 + 6 * pop - 0.8 * math.clamp((late - 0.3) / 0.6, 0, 1))
+					rim = Path.frame(spot.d, spot.x, -8 + 8 * pop - 0.7 * math.clamp((late - 0.3) / 0.6, 0, 1))
 				end
 			end
 			g.fixed["Mound" .. letter], g.fixed["Rim" .. letter] = mound, rim

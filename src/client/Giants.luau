@@ -770,6 +770,11 @@ function Giants.crush(g: Giant, x: number, half: number, wide: number, where: nu
 	Alive.push(at, x, 90, 1)
 end
 
+-- Качнуть то, что рядом, ничего не ломая.
+function Giants.shake(d: number, x: number, near: number, power: number)
+	Alive.push(d, x, near, power)
+end
+
 -- Поза поверх другой: общее остаётся, названное меняется.
 function Giants.over(base: Pose, more: Pose): Pose
 	local out = table.clone(base)

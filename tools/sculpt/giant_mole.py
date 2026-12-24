@@ -133,13 +133,13 @@ def dome(cy, bn, turn):       # бугор до удара: земля вспу�
 def crater(cy, bn, turn):     # после удара: вал рваной земли вокруг ямы, на гребне куски дёрна
     n = 10
     def ring(r, z, lump=0., q=0): return [A(r * k * math.sin(a), cy - r * k * math.cos(a), z * (1 + lump * math.sin(5 * a + turn + q))) for a in np.linspace(0, 2 * math.pi, n, endpoint=False) for k in [1 + .09 * math.sin(3 * a + turn) + .05 * math.sin(7 * a + q)]]
-    m.loft([ring(2.75, -.3), ring(2.4, .42, .35), ring(2.0, .95, .3, 2), ring(1.6, .8, .2, 4), ring(1.15, .22, .1), [A(0, cy, .05)]], ['BarkD', 'Soil', 'Soil', 'BarkD', 'BarkD'], [one(bn)] * 6, 'round_soil', mirror=False)
+    m.loft([ring(2.75, -.3), ring(2.45, .6, .3), ring(2.0, 1.5, .28, 2), ring(1.55, 1.3, .2, 4), ring(1.1, .5, .1), [A(0, cy, .42)]], ['BarkD', 'Soil', 'Soil', 'BarkD', 'BarkD'], [one(bn)] * 6, 'round_soil', mirror=False)
     for i in range(3):
-        a = i * 2.1 + turn; m.rock([(.5 * math.cos(k * 1.26 + i), .42 * math.sin(k * 1.26 + i)) for k in range(5)], .24, (2.25 * math.sin(a), cy - 2.25 * math.cos(a), .75), (25 * math.sin(i * 2), 22 * math.cos(i * 3), i * 40), bn, 'rocks', ('Soil', 'MossD', 'Moss'), 1 + .2 * (i % 3), mirror=False)
+        a = i * 2.1 + turn; m.rock([(.5 * math.cos(k * 1.26 + i), .42 * math.sin(k * 1.26 + i)) for k in range(5)], .24, (2.2 * math.sin(a), cy - 2.2 * math.cos(a), 1.2), (25 * math.sin(i * 2), 22 * math.cos(i * 3), i * 40), bn, 'rocks', ('Soil', 'MossD', 'Moss'), 1 + .2 * (i % 3), mirror=False)
 for i in range(3): dome(-14 - 6 * i, 'Mound' + 'ABC'[i], .3 + 1.5 * i); crater(-14 - 6 * i, 'Rim' + 'ABC'[i], .8 + 1.7 * i)
 def ridge():      # кротовый ход: круглый лоб впереди, хвост сходит на нет, по гребню трещина
     G = []
-    for i, (y, w, z) in enumerate(((-2.0, .5, .25), (-1.5, 1.35, .95), (-.6, 1.8, 1.4), (.6, 1.6, 1.15), (2.0, 1.2, .8), (3.6, .85, .5), (5.2, .35, .15))):
+    for i, (y, w, z) in enumerate(((-2.6, .6, .4), (-2.0, 1.7, 1.7), (-.8, 2.3, 2.6), (1.0, 2.1, 2.15), (3.4, 1.75, 1.5), (6.4, 1.35, .9), (9.6, .5, .2))):
         k = .12 * (-1) ** i; G.append([A(0, -9 + y, 0) + A(x * w, k * abs(x), zz * z - .2) for x, zz in ((-1.15, 0), (-.8, .62 + k), (-.25, 1.04), (.12, .96), (.4, 1.08 - k), (.85, .6), (1.15, 0))])
     return G
 m.loft(ridge(), ['BarkD', 'Soil', 'Soil', 'Soil', 'Soil', 'BarkD'], [one('Hump')] * 7, 'round_soil', mirror=False)
