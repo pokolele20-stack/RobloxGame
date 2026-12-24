@@ -734,7 +734,7 @@ function DV.update(dt: number)
 	me.look = if (clock % 7) < 0.9 and near > 0.3 then -0.8 else 0
 	him.look = if ((clock + 3) % 6) < 1 and near > 0.3 then 0.85 else 0
 
-	DuelTrack.update(dt, { d = d, t = s.t }, { d = g.d, t = g.play }, if watching then g.d + Ghost.FORE else d)
+	DuelTrack.update(dt, { d = d, t = s.t }, { d = g.d, t = g.play }, if watching then g.d + Ghost.FORE else nil)
 	-- При поимке время тянется, как в обычном заезде. Гонку соперника это не задерживает.
 	local slow = if me.gone >= 0 and s.caught and me.gone < Guard.STRIKE + 0.2 then 0.45 else 1
 	if slow < 1 then

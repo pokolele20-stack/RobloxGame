@@ -351,7 +351,7 @@ function DT.guards(on: boolean)
 end
 
 -- eye: где камера в координатах этой дорожки. Строится то, что видно ей: отстал соперник или пойман, его мир рядом со мной не кончается.
-local function moving(lane: Lane, d: number, t: number, dt: number, eye: number)
+local function moving(lane: Lane, d: number, t: number, dt: number, eye: number, all: boolean)
 	local here = math.floor(eye / CHUNK)
 	for index, chunk in lane.chunks do
 		if index < here - 1 and eye > 60 or index > here + AHEAD[lane.side] then
@@ -364,7 +364,7 @@ local function moving(lane: Lane, d: number, t: number, dt: number, eye: number)
 			begin(lane, i)
 		end
 		local chunk = lane.chunks[i]
-		if chunk.hold and (i <= here + NEAR or math.abs(eye - d) < 1) then -- смотрю его гонку: препятствия нужны все
+		if chunk.hold and (i <= here + NEAR or all) then -- смотрю его гонку: препятствия нужны все
 			chunk.hold = nil
 		end
 		if chunk.job and not chunk.hold then
@@ -402,9 +402,9 @@ end
 function DT.update(dt: number, a: { d: number, t: number }, b: { d: number, t: number }?, eye: number?)
 	local at = eye or a.d
 	Alive.road(DT.BASE + at, dt)
-	moving(lanes[1], a.d, a.t, dt, at)
+	moving(lanes[1], a.d, a.t, dt, at, true)
 	if b and lanes[2] then
-		moving(lanes[2], b.d, b.t, dt, at - lanes[2].fore)
+		moving(lanes[2], b.d, b.t, dt, at - lanes[2].fore, eye ~= nil)
 	end
 end
 
