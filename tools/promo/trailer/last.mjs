@@ -45,7 +45,7 @@ export const last = { shots: [
   run('light', 'lastchase', 2.5, [.5, 1.5], (q, u) => ({ eye: q.S(-24, 6, 10), at: q.S(40, 0, 14), fov: 62 }), { look: NIGHT }),
   run('jaws', 'lastchase', 3.5, [1.3, 2.7], (q, u) => ({ eye: q.S(13.5, q.sx - 6, 4.4), at: q.S(-40, 0, 36), fov: 88 }), { jolt: [[.2, .6], [.5, .6], [.8, .6]] }),
   run('jump', 'lastchase', 2.5, [2.35, 3.28], (q, u) => ({ eye: q.S(-28, 5, 8), at: q.S(30, 0, 17), fov: 64 }), { look: { ...NIGHT, exp: 1.2 } }),
-  { id: 'home', clip: 'lastcalm', hide: e => e.d?.[1] == 'c' && e.d[4] == '6fc3ff', /* столб света над чужим бонусом */ beats: 5, t: [.35, 2.5], cam: (q, u) => ({ eye: q.S(mix(22, 17, u), 10, 8), at: q.S(-10, 0, 9), fov: 58 }), mug: (h, T) => T < 1.9 ? 'scared' : 'relief', look: SNOW, lamp: WARM(70), stars: pairs, sun: AHEAD },
+  { id: 'home', clip: 'lastcalm', hide: e => e.skin == 'spirit_stag' || e.d?.[1] == 'c' && e.d[4] == '6fc3ff', /* столб света над чужим бонусом */ beats: 5, t: [.35, 2.5], cam: (q, u) => ({ eye: q.S(mix(22, 17, u), 10, 8), at: q.S(-10, 0, 9), fov: 58 }), mug: (h, T) => T < 1.9 ? 'scared' : 'relief', look: SNOW, lamp: WARM(70), stars: pairs, sun: AHEAD },
   { id: 'up', clip: 'lastcalm', hide: e => e.d?.[1] == 'c' && e.d[4] == '6fc3ff', beats: 4, t: [3.7, 5.6], cam: (q, u) => ({ eye: q.S(mix(13, 12, u), 6, 6), at: q.S(-1, 0, 7), fov: 54 }), mug: (h, T) => T < 4.7 ? 'relief' : 'smile', look: SNOW, lamp: WARM(70), stars: pairs, sun: AHEAD },
   { id: 'blink', clip: 'lastcalm', puff: .4, beats: 9.5, t: [6.4, 10.4], cam: (q, u) => ({ eye: q.S(-19, 3, 4.6), at: q.S(24, 0, mix(19, 23, ease(u * 2))), fov: 72 }), mug: () => 'scared', look: SNOW, lamp: WARM(70), stars: pairs, sun: AHEAD },
 ], say: [
