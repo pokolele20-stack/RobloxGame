@@ -39,8 +39,8 @@ def stickers():
         if k == 'plate': L = [(plate(s['text'], s['back'], s['ink'], s.get('px', 92)), W * .5, y, -2.5, 0)]
         if k == 'title': L = [(words(s['text'], 146, lambda i: YELLOW if i > 6 else WHITE), W * .5, y, 0, 0), (plate(s['tag'], '3FDC5A', '22194A', 66), W * .5, y + 142 * U, 2, 7)]
         if k == 'odds':
-            n, t = words(s['text'], 230, lambda i: WHITE), plate(s['tag'], s['back'], s['ink'], 74); full = n.width - 115 * U + t.width - 40 * U; x = min(W * .49 - full / 2, 905 * U - full) # правее 940 стоят кнопки TikTok
-            L = [(n, x + n.width / 2 - 57 * U, y, 0, 0), (t, x + full - t.width / 2 + 20 * U, y + 34 * U, -5, 3)]
+            n, t = words(s['text'], 200, lambda i: WHITE), plate(s['tag'], s['back'], s['ink'], 70); full = n.width - 100 * U + t.width - 40 * U; x = min(W * .49 - full / 2, 905 * U - full) # правее 940 стоят кнопки TikTok
+            L = [(n, x + n.width / 2 - 50 * U, y, 0, 0), (t, x + full - t.width / 2 + 20 * U, y + 34 * U, -5, 3)]
         out.append((a, b, L, a == 0))
     return out
 def draw(im, n, plan):
