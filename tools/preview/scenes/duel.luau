@@ -49,7 +49,7 @@ if has("back") then
 			hisDead = mySim.d - his.d < want + 20
 			tick()
 		end
-		print("BACK", i, math.floor(DuelView.lead()), his.caught, mySim.caught) shot(`d{tail}_b{i}`)
+		shot(`d{tail}_b{i}`)
 	end
 	hisDead = false
 end
