@@ -170,6 +170,11 @@ def crystal(g):
 YAW = 200
 def desert(g):
     e = g.env; at = A(38.6, 1.6, 14); R = rotm(0, 0, YAW); loc = lambda p: R.T @ (p * A(1 if p[0] > 0 else -1, 1, 1) - at); sd = lambda c, n: n if c[0] > 0 else side(n, True); hold = lambda c: abs(c[0]) > 31 and c[2] > 14.1
+    near = lambda p: tuple(round(float(x), 1) for x in p); paw = set()
+    def lit(v):      # поднятая лапа показывает подошву: у пола она запеклась тёмной
+        if not paw: paw.update(near(p) for t in g.t if any(b.startswith('Paw') for w in t[2] for b in w) for p in t[1])
+        return .9 if near(v) in paw else 0
+    g.lit = lit
     g.drop(lambda c, q, k: q == 'sign' and hold(c)); fox = lambda c, q: hold(c) and q != 'tube'
     for t in g.t:
         c = t[1].mean(0); s = 1 if c[0] > 0 else -1

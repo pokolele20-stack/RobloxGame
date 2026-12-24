@@ -36,12 +36,12 @@ local AGAIN = 5 -- через сколько заездов те же ворот
 -- top: сколько от шеи хозяина до макушки, back: на сколько отойти, чтобы он вошёл целиком.
 local SET: { [string]: { side: number?, aim: number, fov: number, out: number?, up: number?, top: number, back: number?, eye: number?, over: number? } } = {
 	any = { aim = 0, fov = 54, top = 13 },
-	pine = { aim = 0, fov = 62, up = 5, top = 26, out = 38 },
+	pine = { aim = 0, fov = 62, up = 5, top = 26, out = 27 },
 	crystal = { side = -1, aim = 2, fov = 72, up = 4, top = 17, over = 16 },
 	desert = { aim = 0, fov = 63, up = -1, top = 21, back = -8 },
-	lava = { aim = 0, fov = 65, up = -1.5, out = 30, eye = 13, top = 21, back = 8 },
+	lava = { aim = 0, fov = 65, up = -1.5, out = 23, eye = 13, top = 21, back = 8 },
 	candy = { aim = 0, fov = 60, up = 3, top = 11 },
-	shroom = { aim = 0, fov = 55, up = -1.5, top = 13, out = 25 },
+	shroom = { aim = 0, fov = 55, up = -1.5, top = 13, out = 20 },
 	space = { aim = 0, fov = 74, up = 7, top = 16 },
 }
 
@@ -398,7 +398,8 @@ function Film.view(self: any): (CFrame?, number)
 	elseif self.shot == 4 then
 		-- От ворот назад, глазами хозяина: звери сидят и оглядываются на игрока, хранитель сел ждать.
 		at = Path.frame(g - (set.out or 8) - 1.2 * math.min(age, 1.5), -side * (if set.out then 24 else 21), set.eye or math.clamp(self.high - 5, 13, 21)) -- eye: у титана морда низко, снимаем из-под неё
-		to = Path.frame(self.stop + 14, side * 5, 5)
+		-- Чем дальше от арки, тем дальше и точка взгляда: иначе камера отворачивается вбок и край арки снова в кадре.
+		to = Path.frame(if set.out then math.min(self.stop + 14, g - set.out - 36) else self.stop + 14, side * 5, 5)
 		fov = 56
 		local foe = Guard.rig
 		if foe then
