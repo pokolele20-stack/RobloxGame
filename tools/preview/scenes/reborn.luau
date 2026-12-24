@@ -1,5 +1,5 @@
 -- Перерождение целиком. Слова через запятую: phone — телефон 844×390, ru — по-русски, slot — место в команде, skip — нажали «Пропустить», old — тело R6, solo — без зверей, world4 — мир, team2 — другая команда, 1.2 — только эти секунды.
--- reborn:flow — сцена через Reborn.show: после неё камера, свет и интерфейс как были, в том числе при ошибке внутри и если персонаж умер.
+-- reborn:flow — нажатие «Начать заново» в окне (flow,phone: на телефоне), сцена через Reborn.show: после неё камера, свет и интерфейс как были, в том числе при ошибке внутри и если персонаж умер.
 -- Раскадровка с частицами и вспышками, 30 кадров в секунду: shoot.sh reborn:strip,... → out/preview/reborn_strip_....jpg
 local Fx = mod("Fx")
 local arg = "--ARG"
@@ -28,14 +28,29 @@ local Reborn, Hatch = mod("Reborn"), mod("Hatch")
 local lot = { was = 1, will = 1.3, slot = string.find(arg, "slot") ~= nil }
 if string.find(arg, "flow") then
 	local cam, light = WS.CurrentCamera, game:GetService("Lighting")
-	local function check(name, act)
+	-- «Начать заново» в настоящем окне: сцену начинает её же обработчик.
+	local button, go = Ui.button, nil
+	Ui.button = function(...) if select(2, ...) == mod("L10n").t("rebirth_do") then go = select(6, ...) end return button(...) end
+	answers.Rebirth = {}
+	local shown
+	local play = Reborn.show
+	Reborn.show = function(o) shown = o play(o) end
+	local function click()
+		me.attrs.Speed = 40000
+		Windows.open("rebirth") task.wait(0.3)
+		shot(if string.find(arg, "phone") then "reborn_window_phone" else "reborn_window") -- само окно, откуда нажимают
+		go()
+		assert(shown.was == 1 and shown.will > 1, "множители не те")
+		assert(shown.slot == (Balance.teamSlots(1, false) > Balance.teamSlots(0, false)), "место в команде не то")
+	end
+	local function check(name, act, start)
 		for _, g in gui:GetChildren() do if g:IsA("ScreenGui") then g.Enabled = g.Name ~= "Pops" end end
 		cam.CameraType, cam.FieldOfView, cam.CFrame = Enum.CameraType.Custom, 70, CFrame.new(1, 2, 3)
 		World.indoors = false World.update(1 / 30)
 		local before = { light.ClockTime, light.Brightness, light.Ambient, light.Air.Density }
 		local over, t = false, os.clock()
-		task.spawn(function() Reborn.show(lot) over = true end)
-		task.wait(1) World.update(1 / 30)
+		task.spawn(function() (start or function() Reborn.show(lot) end)() over = true end)
+		task.wait(if start then 2 else 1) World.update(1 / 30)
 		act()
 		while not over and os.clock() - t < 30 do task.wait(0.1) Rig.flush() Hatch.tap() end
 		World.update(1 / 30)
@@ -49,7 +64,7 @@ if string.find(arg, "flow") then
 	end
 	check("целиком", function()
 		assert(World.indoors and light.Air.Density == 0 and not gui.Camp.Enabled and cam.CameraType == Enum.CameraType.Scriptable, "сцена не началась")
-	end)
+	end, click)
 	local real = me.Character
 	check("персонаж умер", function() real.Parent = nil me.Character = nil end)
 	check("персонажа нет с начала", function() end)

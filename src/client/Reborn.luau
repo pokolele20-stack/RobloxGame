@@ -314,7 +314,7 @@ end
 -- Камни вокруг пригорка: поднимаются вместе с ним, взрыв их разносит.
 local function stones(e: any)
 	for i = 1, 11 do
-		local a, r, s = i * 2.4, 5.2 + i % 4 * 1.3, 0.5 + rnd() * 0.7
+		local a, r, s = (i * 4 % 11 - 5) * 0.42, 5.2 + i % 4 * 1.3, 0.5 + rnd() * 0.7
 		local p = e:shard(V3(s, s * 1.2, s * 0.9), AWAY, e.zone.ground:Lerp(e.zone.side, 0.3 + rnd() * 0.5))
 		local on, high, gone = LIFT + 0.1 + i * 0.06, 1.8 + (i * 1.7) % 3, false
 		local low = max(0, 1.1 - (r - 3) * 0.2)
@@ -362,14 +362,13 @@ local function blast(e: any)
 		HatchWorld.size(halo, 34 * big ^ 0.6)
 		local wave = (t - HIT) / 0.85
 		for i, p in ring do
-			if wave < 0 or wave >= 1 then
-				if p.Position.Y > -100 or wave >= 1 then
-					p.CFrame = STAGE * AWAY
-				end
+			local r = 3 + 34 * (1 - (1 - clamp(wave, 0, 1)) ^ 1.7)
+			local a = i / RING * pi * 2
+			-- Передние звенья у самой камеры не нужны: они закрыли бы низ кадра.
+			if wave < 0 or wave >= 1 or r > 8 and cos(a) < 0 then
+				e:put(p, AWAY)
 				continue
 			end
-			local r = 3 + 34 * (1 - (1 - wave) ^ 1.7)
-			local a = i / RING * pi * 2
 			local high = (2.5 + 0.7 * sin(i * 2.7)) * (1 - wave) ^ 1.3 * clamp(wave * 9, 0.2, 1)
 			p.Size = V3(2 * pi * r / RING * 1.06, high, 1.4 + 2.6 * wave)
 			e:put(p, CF(sin(a) * r, high / 2 - 0.35 * wave + 0.9 * clamp(1 - r / 11, 0, 1), cos(a) * r) * A(0, a, 0))
