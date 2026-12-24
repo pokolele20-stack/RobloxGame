@@ -55,6 +55,8 @@ local function angleOf(v: Vector3): number
 end
 
 -- Раскладывает кости по видам, собирает ноги с размерами для сгибания и заводит пружины.
+-- Глаз слеплен из одного свечения, тёмного века под ним нет: погасший выглядел бы пустой оправой. Эти не моргают.
+local STARE = { candy_glaucus = true, ember_tarsier = true }
 local function sort(rig: any): any
 	local feet = if rig.ground then rig.ground.feet else {}
 	local kind: { [string]: { Part } } = { Other = {} }
@@ -160,7 +162,7 @@ local function sort(rig: any): any
 	end
 	local eyes = {}
 	for _, part in rig.model:GetDescendants() do
-		if part:IsA("MeshPart") and part.Name == "GlowEye" then
+		if part:IsA("MeshPart") and part.Name == "GlowEye" and not STARE[rig.id] then
 			table.insert(eyes, part)
 		end
 	end
