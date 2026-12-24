@@ -19,7 +19,7 @@ Hud.toast(L.t("not_enough")) shot("an_both" .. tail) clear()
 Windows.close()
 Hud.toast(L.t("track_new", if L.ru then "Метель" else "Blizzard", if L.ru then "тренировка вдвое быстрее" else "training pays double")) shot("an_camp" .. tail) clear()
 Hud.result({ coins = 1240, eggs = { "egg_snow" }, distance = 1500, best = true, wild = {}, lost = 0 }, { d = 1500 })
-Hud.prize(L.t("late_revive"), "potion_luck", L.item("potion_luck")) shot("an_result" .. tail) clear()
+Hud.prize(L.t("call_kept"), "potion_luck", L.item("potion_luck")) shot("an_result" .. tail) clear()
 Hud.closeResult()
 RunView.begin(false, 977, State.data.stats)
 for _ = 1, 120 do frame(1 / 30) end

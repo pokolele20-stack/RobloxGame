@@ -6,7 +6,7 @@ jump (прыжок через глыбу и прыжок с опорой на е
 Сцена check ничего не рисует, а считает по сценам show и jump, на сколько процентов роста сетка уходит в землю в каждом состоянии; без id проверяет всех зверей.
 Сцена stretch меряет по вершинам сетки, докуда зверь дотягивается вперёд и назад на бегу, в панике и в обоих прыжках и какая полоса ему нужна, чтобы не задевать такого же соседа, и пишет src/client/Stretch.luau: по нему расставляется упряжка. Повторять после правки сеток и движений."""
 import sys, json, pathlib, subprocess, os
-root = pathlib.Path(__file__).resolve().parents[2]; scene, ids = sys.argv[1], sys.argv[2:] or sorted(f.name.split('.')[0] for f in (root / 'out/models').glob('*.skin.json') if not f.name.startswith('kit_')); out = root / 'out/anim'; out.mkdir(parents=True, exist_ok=True)
+root = pathlib.Path(__file__).resolve().parents[2]; scene, ids = sys.argv[1], sys.argv[2:] or sorted(f.name.split('.')[0] for f in (root / 'out/models').glob('*.skin.json') if not f.name.startswith('kit_') and '"gait": null' not in (root / f'assets/models/{f.name.split(".")[0]}.json').read_text()); out = root / 'out/anim'; out.mkdir(parents=True, exist_ok=True)
 def lua(v): return '{' + ','.join((f'["{k}"]=' + lua(x)) for k, x in v.items()) + '}' if isinstance(v, dict) else '{' + ','.join(map(lua, v)) + '}' if isinstance(v, list) else json.dumps(v)
 TIMELINE = {  # настроение, секунд, жест
  'show': [('idle', 2.4, 'roar'), ('run', 3.2, ''), ('air', .7, ''), ('run', 1.0, ''), ('idle', 2.6, 'stretch'), ('joy', 2.0, '')],

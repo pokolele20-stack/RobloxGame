@@ -7,6 +7,7 @@ local Track = require(Shared:WaitForChild("Track"))
 local Zones = require(Shared:WaitForChild("Zones"))
 local Balance = require(Shared:WaitForChild("Balance"))
 local Eggs = require(Shared:WaitForChild("Eggs"))
+local Sim = require(Shared:WaitForChild("Sim"))
 local Leap = require(Shared:WaitForChild("Leap"))
 local Assets = require(Shared:WaitForChild("Assets"))
 local Rig = require(script.Parent.Rig)
@@ -27,7 +28,9 @@ local ROLL = Leap.HURDLE.roller.top / 2 -- радиус катящегося
 -- node: луч над яйцом. Остальные детали вещи (верёвка, струя, тень) ставит и двигает Alive, они лежат в extra.
 type View = { item: Track.Item, node: any, rig: Rig.Rig?, model: Model?, kind: string, faded: boolean?, extra: Folder?, at: CFrame?, kicked: number?, rope: { BasePart }? }
 type Prop = { model: Model, d: number, x: number, wall: boolean }
-type Chunk = { folder: Folder, items: { View }, props: { Prop }, lent: { Lent }, index: number, job: thread? } -- props: деревья, камни и вал у дороги
+type Span = { model: Instance, d: number, ramp: View? }
+-- props: деревья, камни и вал у дороги, spans: ворота, арки и трамплины на ней, holes: каких плит нет
+type Chunk = { folder: Folder, items: { View }, props: { Prop }, lent: { Lent }, spans: { Span }, holes: { { from: number, to: number, i: number } }, index: number, job: thread? }
 local chunks: { [number]: Chunk } = {}
 local ground = Instance.new("Folder")
 ground.Name, ground.Parent = "Ground", Rig.root
@@ -142,6 +145,27 @@ local function breathe()
 	end
 end
 
+local function zoneOf(from: number): Zones.Zone
+	return Zones.list[Zones.indexAt(math.max(0, from + 60))]
+end
+-- Плита дороги с бордюрами, i: которая в куске. Плитки лежат внахлёст: каждая вторая чуть ниже, а бортик ещё и чуть дальше от дороги, иначе стык мерцает.
+local function plate(chunk: Chunk, i: number)
+	local from = chunk.index * Track.CHUNK
+	local z, even = zoneOf(from), i % 2 == 0
+	local dip = if even then 0 else -0.05
+	local color = if even then z.ground else z.ground:Lerp(Color3.new(0, 0, 0), 0.055)
+	local at = Path.frame(from + (i + 0.5) * SEG)
+	local road, new = slab(chunk, "road", Vector3.new(HALF * 2 + 2, 5, SEG + 1.4), at * CFrame.new(0, -2.5 + dip, 0), color)
+	tint(road, new, color)
+	-- Штрихи полос: по ним видно скорость.
+	for lane = -1, 1, 2 do
+		slab(chunk, "dash", Vector3.new(0.9, 0.2, 9), at * CFrame.new(lane * HALF / 3, 0, 0), z.ground:Lerp(z.edge, 0.35)).CastShadow = false
+	end
+	for side = -1, 1, 2 do
+		slab(chunk, "curb", Vector3.new(3.4, 4.4, SEG + 1.2), at * CFrame.new(side * (HALF + 2.2 - dip), -0.8 + dip, 0), if even then z.edge else Color3.new(1, 1, 1))
+	end
+end
+
 -- Створки закрытых ворот: частокол цвета мира, посередине замок и «Скорость», с которой он откроется.
 local function doors(zone: any, folder: Folder)
 	local wood, pale = zone.edge:Lerp(Color3.new(0, 0, 0), 0.35), zone.edge:Lerp(Color3.new(1, 1, 1), 0.35)
@@ -175,7 +199,7 @@ end
 local function build(index: number, chunk: Chunk)
 	local folder = chunk.folder
 	local from = index * Track.CHUNK
-	local z = Zones.list[Zones.indexAt(math.max(0, from + 60))]
+	local z = zoneOf(from)
 	local rand = Track.rng(index * 131 + 7)
 	local items = if index >= 0 then Track.chunk(seedNow, index, introNow, stopNow) else {}
 	local gaps = {}
@@ -184,28 +208,20 @@ local function build(index: number, chunk: Chunk)
 			table.insert(gaps, { item.d, item.d + (item.move :: number) })
 		end
 	end
-	local dark = z.ground:Lerp(Color3.new(0, 0, 0), 0.055)
 	for i = 0, Track.CHUNK / SEG - 1 do
 		breathe()
 		local mid = from + (i + 0.5) * SEG
 		local at = Path.frame(mid)
-		local hole = false
+		local hole = nil
 		for _, g in gaps do
-			hole = hole or (mid > g[1] and mid < g[2])
+			hole = if mid > g[1] and mid < g[2] then g else hole
 		end
 		local even = i % 2 == 0
-		-- Плитки лежат внахлёст: каждая вторая чуть ниже, а бортик ещё и чуть дальше от дороги, иначе стык мерцает.
 		local dip = if even then 0 else -0.05
-		if not hole then
-			local road, new = slab(chunk, "road", Vector3.new(HALF * 2 + 2, 5, SEG + 1.4), at * CFrame.new(0, -2.5 + dip, 0), if even then z.ground else dark)
-			tint(road, new, if even then z.ground else dark)
-			-- Штрихи полос: по ним видно скорость.
-			for lane = -1, 1, 2 do
-				slab(chunk, "dash", Vector3.new(0.9, 0.2, 9), at * CFrame.new(lane * HALF / 3, 0, 0), z.ground:Lerp(z.edge, 0.35)).CastShadow = false
-			end
-			for side = -1, 1, 2 do
-				slab(chunk, "curb", Vector3.new(3.4, 4.4, SEG + 1.2), at * CFrame.new(side * (HALF + 2.2 - dip), -0.8 + dip, 0), if even then z.edge else Color3.new(1, 1, 1))
-			end
+		if hole then
+			table.insert(chunk.holes, { from = hole[1], to = hole[2], i = i })
+		else
+			plate(chunk, i)
 		end
 		for side = -1, 1, 2 do
 			slab(chunk, "land", Vector3.new(150, 6, SEG + 3), at * CFrame.new(side * (HALF + 78), -5.4 + dip, 0), if even then z.side else z.side:Lerp(z.ground, 0.12)).CastShadow = false
@@ -269,9 +285,14 @@ local function build(index: number, chunk: Chunk)
 	-- Ворота на границе мира.
 	for zi, zone in Zones.list do
 		if zi > 1 and zone.start >= from and zone.start < from + Track.CHUNK then
-			Alive.add(Rig.static(zone.id .. "_gate", nil, Path.frame(zone.start, 0, -1), nil, folder), zone.start, 0)
+			local arch = Rig.static(zone.id .. "_gate", nil, Path.frame(zone.start, 0, -1), nil, folder)
+			Alive.add(arch, zone.start, 0)
+			table.insert(chunk.spans, { model = arch, d = zone.start })
 			if zi == shutNow then
-				doors(zone, folder)
+				local shut = Instance.new("Folder")
+				doors(zone, shut)
+				shut.Parent = folder
+				table.insert(chunk.spans, { model = shut, d = zone.start })
 			end
 		end
 	end
@@ -314,7 +335,9 @@ local function build(index: number, chunk: Chunk)
 			view.rig = Rig.new(z.id .. "_r", ROLL * 2)
 		elseif item.kind == "swing" then
 			view.rig = Rig.new(z.id .. "_s")
-			Alive.add(Rig.static(z.id .. "_arch", nil, Path.frame(item.d, 0, -2.6), nil, folder), item.d, 0)
+			local arch = Rig.static(z.id .. "_arch", nil, Path.frame(item.d, 0, -2.6), nil, folder)
+			Alive.add(arch, item.d, 0)
+			table.insert(chunk.spans, { model = arch, d = item.d })
 		elseif item.kind == "drop" then
 			view.rig = Rig.new(z.id .. "_s")
 		elseif item.kind == "pulse" then
@@ -325,6 +348,7 @@ local function build(index: number, chunk: Chunk)
 			view.model = Rig.static("boost", nil, at, nil, folder)
 		elseif item.kind == "ramp" then
 			view.model = Rig.static("ramp", nil, at * CFrame.new(0, -0.2, -9), nil, folder)
+			table.insert(chunk.spans, { model = view.model :: Model, d = item.d, ramp = view })
 		elseif item.kind == "gap" then
 			local len = item.move :: number
 			local pool = Make.part(Vector3.new(HALF * 2 + 8, 1, len + 14), Path.frame(item.d + len / 2, 0, -16), z.edge:Lerp(Color3.new(1, 1, 1), 0.25), folder, Enum.Material.Neon)
@@ -340,7 +364,7 @@ local function build(index: number, chunk: Chunk)
 end
 
 local function begin(index: number)
-	local chunk: Chunk = { folder = Instance.new("Folder"), items = {}, props = {}, lent = {}, index = index }
+	local chunk: Chunk = { folder = Instance.new("Folder"), items = {}, props = {}, lent = {}, spans = {}, holes = {}, index = index }
 	chunk.folder.Name = "Chunk" .. index
 	chunk.folder.Parent = Rig.root
 	chunk.job = coroutine.create(function()
@@ -464,7 +488,8 @@ function TV.smash(id: number, forward: Vector3): boolean
 end
 
 -- Хранитель бежит обочиной: ломает деревья и вал под собой. Отдаёт места сломанного, не чаще трёх за раз.
-function TV.sweep(from: number, to: number, x: number, half: number, forward: Vector3): { CFrame }
+-- Без forward просто убирает: на сцене спасения они закрыли бы камеру.
+function TV.sweep(from: number, to: number, x: number, half: number, forward: Vector3?): { CFrame }
 	local out: { CFrame } = {}
 	for _, chunk in chunks do
 		for i = #chunk.props, 1, -1 do
@@ -473,12 +498,47 @@ function TV.sweep(from: number, to: number, x: number, half: number, forward: Ve
 				if #out < 3 then
 					table.insert(out, p.model.WorldPivot)
 				end
-				Alive.fell(p.model, if p.x > x then 1 else -1, forward)
+				if forward then
+					Alive.fell(p.model, if p.x > x then 1 else -1, forward)
+				else
+					p.model:Destroy()
+				end
 				table.remove(chunk.props, i)
 			end
 		end
 	end
 	return out
+end
+
+-- Ворота, арки и трамплины: на сцену спасения их нет. Бо выше перекладины, а столб или клин закрыл бы его от камеры.
+function TV.span(from: number, to: number, shown: boolean)
+	for _, chunk in chunks do
+		for _, p in chunk.spans do
+			if p.d > from and p.d < to then
+				p.model.Parent = if shown then chunk.folder else nil
+			end
+		end
+	end
+end
+
+-- Закрывает пропасти плитами, а трамплины перед ними убирает насовсем: на том же отрезке их больше нет и в Sim (S.ROOM.road).
+function TV.fill(from: number, to: number)
+	for _, chunk in chunks do
+		for i = #chunk.holes, 1, -1 do
+			local h = chunk.holes[i]
+			if h.to > from and h.from - Sim.RAMP < to then
+				plate(chunk, h.i)
+				table.remove(chunk.holes, i)
+			end
+		end
+		for i = #chunk.spans, 1, -1 do
+			local p = chunk.spans[i]
+			if p.ramp and p.d > from and p.d < to then
+				drop(p.ramp)
+				table.remove(chunk.spans, i)
+			end
+		end
+	end
 end
 
 -- От топота хранителя впереди падает высокое дерево: те, что он ломает сам, уже за спиной камеры. Отдаёт место, если нашлось какое.
@@ -505,11 +565,11 @@ function TV.quake(d: number, side: number, forward: Vector3): CFrame?
 end
 
 -- Убирает препятствия вокруг саней: на время сцены они закрывают хранителя. Сами сани их уже не видят: тот же отрезок расчистил Sim.
--- Монеты и яйца только не рисуются: проедет их и всё равно получит.
-function TV.open(from: number, to: number)
+-- Монеты и яйца только не рисуются: проедет их и всё равно получит. coins: оставить их на виду.
+function TV.open(from: number, to: number, coins: boolean?)
 	for _, chunk in chunks do
 		for _, view in chunk.items do
-			if view.item.d > from and view.item.d < to and view.kind ~= "ramp" and view.kind ~= "gap" then
+			if view.item.d > from and view.item.d < to and view.kind ~= "ramp" and view.kind ~= "gap" and not (coins and (view.kind == "coin" or view.kind == "egg")) then
 				if view.kind == "pulse" or view.kind == "bounce" or view.kind == "mud" or view.kind == "boost" then
 					drop(view)
 				end

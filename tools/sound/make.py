@@ -6,8 +6,8 @@ from dsp import *
 import effects, music
 root = pathlib.Path(__file__).resolve().parents[2]; out = root / 'out/sound'; out.mkdir(parents=True, exist_ok=True)
 skip = {'bell', 'thump', 'crunch', 'whoosh', 'pings', 'horn', 'beast'}
-ALL = {n: f for n, f in vars(effects).items() if inspect.isfunction(f) and f.__module__ == 'effects' and n not in skip} | {'music_camp': music.camp, 'music_run': music.run}
-LOUD = {'music_camp': -17, 'music_run': -14, 'ride': -20, 'click': -20, 'step': -18, 'near': -18, 'coin': -18}     # средняя громкость, дБ
+ALL = {n: f for n, f in vars(effects).items() if inspect.isfunction(f) and f.__module__ == 'effects' and n not in skip} | {'rescue': music.rescue, 'music_camp': music.camp, 'music_run': music.run}
+LOUD = {'music_camp': -17, 'music_run': -14, 'ride': -20, 'click': -20, 'step': -18, 'near': -18, 'coin': -18, 'rescue': -11, 'bo_far': -17, 'bo_hum': -16, 'bo_breath': -19}     # средняя громкость, дБ
 def make(name):
     x = ALL[name](); x = np.stack([x, x]) if x.ndim == 1 else x; loop = name.startswith('music') or name == 'ride'
     if not loop: e = np.abs(x).max(0); last = np.nonzero(e > e.max() * .004)[0][-1]; x = x[:, :last + 1]; k = min(2000, x.shape[1]); x[:, -k:] *= np.linspace(1, 0, k)

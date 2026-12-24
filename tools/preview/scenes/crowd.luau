@@ -40,6 +40,8 @@ camera(math.pi)
 meter("то же, взгляд через дорогу", 300, camp)
 WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(0, 34, 170), Vector3.new(0, 4, 20))
 meter("то же, сверху на все площадки", 300, camp)
+WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(0, 14, -50), Vector3.new(-20, 12, -170))
+meter("то же, взгляд на ворота, пещеру и Бо", 300, camp)
 RunView.begin(false, 977, State.data.stats)
 for _ = 1, 160 do s.lead = 60 frame(DT, false) end
 meter("заезд, соседи в лагере: весь кадр", 300, function() s.lead = 60 frame(DT, false) end)

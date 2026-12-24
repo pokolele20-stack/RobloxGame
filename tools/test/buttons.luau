@@ -479,6 +479,7 @@ do
 	local Runs = server.require(G.Runs)
 	local now = Runs.now
 	Runs.now = function() return now() + ahead end
+	server.require(G.Mill).now = function() return os.clock() + ahead end
 end
 local function join(name, id, o)
 	local input = { InputBegan = signal(), InputChanged = signal(), InputEnded = signal(), TouchTap = signal(), JumpRequest = signal(), WindowFocusReleased = signal(), TouchEnabled = o.touch == true, KeyboardEnabled = o.touch ~= true, MouseEnabled = o.touch ~= true, GamepadEnabled = false }
@@ -852,6 +853,15 @@ local function shows(text, screen)
 	end
 	return nil
 end
+-- То же для куска строки.
+local function holds(text, screen)
+	for _, t in C.gui[screen]:GetDescendants() do
+		if t:IsA("TextLabel") and t.Visible and string.find(t.Text, text, 1, true) then
+			return t
+		end
+	end
+	return nil
+end
 -- Сообщение, появившееся после нажатия и видное игроку. Возвращает проверку для tap.
 local function said(text)
 	return function()
@@ -959,21 +969,27 @@ local function win(text, n)
 	if not n then
 		return find(text, C.gui.Windows)
 	end
+	-- n-я по месту на экране: по рядам сверху вниз, в ряду слева направо. Порядок в дереве у равных по ZIndex случаен.
+	local out = {}
 	for _, row in buttons() do
 		if row.o:IsDescendantOf(C.gui.Windows) and string.find(words(row.o), text, 1, true) then
-			n -= 1
-			if n == 0 then
-				return row.o
-			end
+			table.insert(out, row)
 		end
 	end
-	return nil
+	table.sort(out, function(a, b)
+		return if math.abs(a.lo.Y - b.lo.Y) > 4 then a.lo.Y < b.lo.Y else a.lo.X < b.lo.X
+	end)
+	return out[n] and out[n].o
 end
 -- Окно открывается так, как его открывает игрок: стрелка указателя, потом вкладка.
 local function open(tab)
 	local want = L.t(tab)
 	if title() == want then
 		return
+	end
+	local news = C.gui.Guide:FindFirstChild("Close", true)
+	if news then
+		press(news) -- карточка о новом выходит по часам и могла попасть на это место
 	end
 	for _, sign in Hud.SIGNS do
 		if table.find(sign.tabs, tab) then
@@ -1145,7 +1161,7 @@ local function guide()
 	data.Runs = 2
 	sync()
 	step("g_sled")
-	open("garage")
+	open("upgrades")
 	press(cross())
 	step("g_trail")
 	open("tracks")
@@ -1282,6 +1298,13 @@ local function camp()
 	end
 	tap("цель свернуть", named("CloseStep"), function() return drawn("StepSmall") and data.Settings.f_step end)
 	tap("цель развернуть", named("StepSmall"), function() return not drawn("StepSmall") and data.Settings.f_step == false end)
+	-- Числа на совете растут на месте: карточка под пальцем не пересоздаётся.
+	coins(0)
+	if till(function() return named("Tip") end) then
+		local card = named("Tip")
+		coins(7)
+		check("совет: монеты прибавились, карточка та же", till(function() return shows(L.num(7), "Camp") end) and card == named("Tip") and card:IsDescendantOf(C.gui), screenNow())
+	end
 	tap("совет свернуть", named("CloseTip"), function() return drawn("TipSmall") and data.Settings.f_tip end)
 	tap("совет развернуть", named("TipSmall"), function() return drawn("CloseTip") and data.Settings.f_tip == false end)
 	task.wait(0.5)
@@ -1305,14 +1328,122 @@ local function camp()
 		task.wait(0.1)
 	end
 	press(cross())
-	-- Своя дорожка: встал, тренировка вдвое быстрее, прыжок снимает.
+	-- Своя дорожка: встал, тренировка вдвое быстрее, сходят кнопкой.
 	local rate = player:GetAttribute("Rate")
 	root.CFrame = server.require(RS.Shared.Plots).mill(player:GetAttribute("Plot")) + Vector3.new(0, 4, 0)
 	check("дорожка: тренировка ×2", till(function() return player:GetAttribute("Training") and player:GetAttribute("Rate") > rate * 1.9 end, 3), player:GetAttribute("Rate"))
-	check("дорожка: подсказка, как сойти", till(function() return shows(L.t("hint_off"), "Camp") end, 1))
-	task.wait(0.6)
+	local Plots, Server = server.require(RS.Shared.Plots), server.require(G.Mill)
+	local Mill = C.mod("Mill")
+	local slot = player:GetAttribute("Plot")
+	local spot = Plots.mill(slot) + Vector3.new(0, 4, 0)
+	local playing = Mill.playing
+	local function on() return Plots.onMill(slot, root.Position) end
+	local function belt(text) return find(L.t(text), C.gui.Camp) end
+	check("дорожка: предложена игра и сказано, как ею управлять", till(function() return belt("play") and shows(L.t("mill_keys"), "Camp") and shows(L.t("hint_mill"), "Camp") end, 1), screenNow())
+	check("дорожка: заезд там же", belt("go"))
+	task.wait(0.7)
 	C.input.JumpRequest:Fire()
-	check("прыжок снимает с дорожки", till(function() return not server.require(RS.Shared.Plots).onMill(player:GetAttribute("Plot"), root.Position) end, 1))
+	task.wait(0.2)
+	check("прыжок с дорожки не сбивает", on())
+	tap("дорожка: сойти кнопкой", belt("stop"), function() return not on() and not belt("play") and belt("go") end)
+	local function begin(name, how)
+		root.CFrame = spot
+		till(function() return belt("play") and player:GetAttribute("Training") end, 3)
+		task.wait(0.7)
+		how()
+		return check(name, till(function() return playing() and Server.busy(player) end, 4), screenNow())
+	end
+	-- После игры он снова бежит на дорожке с теми же кнопками.
+	local function over(name, how)
+		how()
+		check(name, till(function() return not playing() and not Hud.training and belt("play") and belt("stop") and belt("go") and not Server.busy(player) end, 5), screenNow())
+		task.wait(1.2)
+		check(name .. ": остался на дорожке и бежит", on() and belt("play") and player:GetAttribute("Training"))
+	end
+	-- Бег: конец круга переходит в начало без скачка, и нигде в круге нет шага больше втрое против среднего.
+	local run, most, sum = C.mod("Double").run, 0, 0
+	local function apart(a, b)
+		local far = 0
+		for k, v in a do
+			if type(v) == "table" then
+				for i in v do far = math.max(far, math.abs(v[i] - b[k][i])) end
+			else
+				far = math.max(far, math.abs(v - b[k]))
+			end
+		end
+		return far
+	end
+	for i = 1, 60 do
+		local step = apart(run((i - 1) / 60), run(i / 60))
+		most, sum = math.max(most, step), sum + step
+	end
+	check("бег: на повторе нет скачка", apart(run(0), run(1)) < 1e-6 and apart(run(59 / 60), run(61 / 60)) < 2 * most and most < 3 * sum / 60, `{most} {sum / 60}`)
+	-- Клавиши, подсказки, счёт сервера.
+	data.Settings.l_mill = nil
+	sync()
+	begin("игра на дорожке: клавиша E", function() key(Enum.KeyCode.E) end)
+	local d = playing()
+	if d then
+		check("игра: лишнего на экране нет", not C.gui.Camp.Enabled and C.gui:FindFirstChild("Mill"))
+		check("игра: полоса говорит, что откроется", till(function()
+			local zone = server.require(RS.Shared.Zones).list[State.data.world + 1]
+			return not zone or holds(string.split(L.t("world_next", L.t("z_" .. zone.id), "/", ""), " /")[1], "Mill") ~= nil
+		end, 1), screenNow())
+		check("игра: плашки серии ещё нет", not d.hud.side.Visible)
+		check("игра: сначала сказано ловить лапки", till(function() return shows(L.t("mill_catch"), "Mill") end, 3) and d.t < 3, screenNow())
+		-- Первый поворот: стрелка в сторону чужого ряда и не раньше.
+		local side = till(function() return if shows(L.t("mill_left"), "Mill") then -1 elseif shows(L.t("mill_right"), "Mill") then 1 else nil end, 8)
+		local turn
+		for i = d.play.next, #d.play.items do
+			local item = d.play.items[i]
+			if item.lane ~= 2 then turn = item break end
+		end
+		check("игра: перед первым поворотом стрелка в его сторону", side and turn and side == turn.lane - 2 and turn.at - d.t < 1.5 and d.play.streak >= 7, `{side} {turn and turn.lane} {turn and turn.at - d.t} серия {d.play.streak}`)
+		key(if side == -1 then Enum.KeyCode.A else Enum.KeyCode.Right)
+		check("игра: ряд сменился", till(function() return d.play.lane == 2 + side end, 1), d.play.lane)
+		check("игра: стрелка ушла", till(function() return not shows(L.t(if side == -1 then "mill_left" else "mill_right"), "Mill") end, 1))
+		check("игра: плашка серии видна", d.hud.side.Visible and shows(L.t("mill_streak", d.play.streak), "Mill"), screenNow())
+		check("игра: перед комом сказано прыгать", till(function() return shows(L.t("mill_jump"), "Mill") end, 6), screenNow())
+		key(Enum.KeyCode.Space)
+		check("игра: прыжок", till(function() return d.play.jumped > 0 end, 1))
+		-- Дальше играет проверка: бежит в ряд с лапками и прыгает через комья.
+		local before, stop = data.Speed, os.clock() + 7
+		C.speed = 3
+		while playing() == d and os.clock() < stop do
+			local play = d.play
+			for i = play.next, #play.items do
+				local item = play.items[i]
+				if #d.wants > 0 or item.at < d.t + 0.03 then
+					continue
+				elseif item.kind ~= "snow" then
+					if item.lane ~= play.lane then
+						Mill.press(math.sign(item.lane - play.lane))
+					end
+					break
+				elseif item.lane == play.lane and item.at - d.t < 0.3 then
+					Mill.press(0)
+					break
+				end
+			end
+			task.wait()
+		end
+		C.speed = 1
+		check("игра: лапки собраны, серия растёт", playing() == d and d.play.best > 8, `{d.play.gain} {d.play.best} {d.lost}`)
+		check("игра: подсказка про прыжок пройдена и больше не покажется", data.Settings.l_mill == true)
+		check("игра: сервер насчитал то же", till(function() return #d.queue == 0 and d.sure > 0 end, 3) and data.Speed - before > 0.5 * d.sure * P.rate(player, data), `{data.Speed - before} {d.sure} {d.lost}`)
+		over("игра: кнопка «Стоп»", function() press(find(L.t("stop"), C.gui.Mill)) end)
+		local got = L.num(if d.got < 1000 then math.floor(d.got + 0.5) else d.got)
+		check("игра: сказано, сколько дал сервер, серия и рекорд", till(function() return holds(L.t("mill_got", got), "Pops") and holds(L.t("mill_streak", d.play.best), "Pops") end, 2), `{got} {screenNow()}`)
+		check("игра: сервер дал столько же, сколько собрано", math.abs(d.got / P.rate(player, data) - d.play.gain) < 0.5, `{d.got / P.rate(player, data)} {d.play.gain}`)
+		check("игра: рекорд в сохранении", data.Mill == d.play.best, data.Mill)
+	end
+	begin("игра на дорожке: кнопка", function() press(belt("play")) end)
+	over("игра: клавиша назад", function() key(Enum.KeyCode.Backspace) end)
+	begin("игра на дорожке: ещё раз", function() press(belt("play")) end)
+	over("игра: уйти назад", function() key(Enum.KeyCode.S, 0.6) end)
+	begin("игра на дорожке: перед обрывом", function() press(belt("play")) end)
+	over("игра: сервер забыл игру, игрок в лагере", function() C.require(RS.LihFolk.Net).Request("Mill.Stop", playing().id) end)
+	tap("дорожка: второй «Стоп» сводит", belt("stop"), function() return not on() and belt("go") and not belt("play") end)
 	root.CFrame = home
 end
 
@@ -1698,6 +1829,24 @@ local function workshop()
 	end
 	sync()
 	check("на пределе кнопок покупки нет", not win(L.num(Balance.treadmills[2].cost)) and shows(L.t("max"), "Windows"))
+	-- Все характеристики в одном окне; что делается в другом, туда ведёт кнопка.
+	data.Tread, data.Up, data.Speed = 1, {}, 100
+	coins(1e6)
+	local rows = C.mod("Advice").all(State.data)
+	check("улучшения: видна каждая характеристика", #rows == 10, #rows)
+	for _, row in rows do
+		local f = C.gui.Windows:FindFirstChild("Stat_" .. row.id, true)
+		check("улучшения: " .. row.id .. ", имя и число", f and f:FindFirstChildWhichIsA("TextLabel", true) and find(L.num(row.cost or 0), f) or f and not row.cost, row.name)
+	end
+	for id, where in { team = "pets", fuse = "pets", rebirth = "rebirth" } do
+		local row
+		for _, one in C.mod("Advice").all(State.data) do row = if one.id == id then one else row end
+		if not row.ask then
+			tap("улучшения: " .. id .. " ведёт в своё окно", find(row.verb, C.gui.Windows:FindFirstChild("Stat_" .. id, true)), function() return title() == L.t(where) end)
+			open("upgrades")
+		end
+	end
+	open("shop")
 	data.Boosts = {}
 	local force = { -- на что действует зелье и насколько
 		speed = { function() return P.rate(player, data) end, 2 }, coins = { function() return P.coinMult(player) end, 2 }, luck = { function() return P.luck(player, data) end, 1.5 },
@@ -1919,9 +2068,9 @@ end
 ---------------------------------------------------------------------------
 local K = Enum.KeyCode
 -- Ждёт, пока хранитель выйдет и сани поедут под управлением. Препятствия дальше не страшны.
-local function driving(name)
+local function driving(name, wait)
 	C.speed = 3 -- выход хранителя каждый раз смотреть незачем, а задача в облаке живёт не дольше пяти минут
-	check(name .. ": сани едут", till(function() return RunView.active and C.sim and C.sim.t > 0.05 and not C.sim.caught end, 6))
+	check(name .. ": сани едут", till(function() return RunView.active and C.sim and C.sim.t > 0.05 and not C.sim.caught end, wait or 6))
 	C.speed = 1
 	bend(function(s) s.ghost = 1e9 end)
 end
@@ -1935,8 +2084,8 @@ local function go()
 end
 -- Хранитель догоняет. Возвращает кнопку «Вырваться». Короче ста метров сервер заездом не считает.
 local function catch()
-	bend(function(s) s.ghost, s.lead, s.d = 0, -5, math.max(s.d, s.from + 400) end)
-	return till(function() return find(L.t("escape"), C.gui.Over) end, 6)
+	bend(function(s) s.ghost, s.held, s.lead, s.d = 0, 0, -5, math.max(s.d, s.from + 400) end)
+	return till(function() return find(L.t("call"), C.gui.Over) end, 6)
 end
 local function sheet()
 	return C.gui.Over:FindFirstChildWhichIsA("TextLabel", true)
@@ -2036,17 +2185,17 @@ local function runs()
 	-- Поимка: бесплатно раз в сутки, потом за Robux.
 	b = catch()
 	check("первое спасение даром", b and find(L.t("free"), b.Parent) == b)
-	tap("вырваться даром", b, function() return not C.sim.caught and not sheet() end)
+	tap("вырваться даром", b, function() return not C.sim.caught and not sheet() end, 9) -- Бо бежит и отбивает 6,6 с
 	check("бесплатное спасение потрачено", data.FreeRevive == math.floor(os.time() / 86400))
 	driving("после спасения")
 	b = catch()
 	check("второе за Robux, цена на кнопке", till(function() return find(utf8.char(0xE002) .. "19", C.gui.Over) == b end), b and words(b))
 	buys("вырваться за Robux", b, "Revive", true)
-	check("сани снова едут", till(function() return not C.sim.caught and not sheet() end))
+	check("сани снова едут", till(function() return not C.sim.caught and not sheet() end, 9))
 	driving("после покупки")
 	-- Покупка дошла позже, чем закрылось окно.
 	buys("вырваться, деньги идут долго", catch(), "Revive", true, true)
-	check("сани едут, когда деньги дошли", till(function() return not C.sim.caught and not sheet() end))
+	check("сани едут, когда деньги дошли", till(function() return not C.sim.caught and not sheet() end, 9))
 	driving("после долгой покупки")
 	-- Зверь ушёл: на итоге его можно вернуть.
 	local wild
@@ -2060,7 +2209,7 @@ local function runs()
 	data.Best = 0
 	local purse = money()
 	buys("отказ платить", catch(), "Revive", false)
-	check("заезд закончен, итог на экране", till(function() return not RunView.active and find(L.t("again"), C.gui.Over) end, 4))
+	check("заезд закончен, итог на экране", till(function() return not RunView.active and find(L.t("again"), C.gui.Over) end, 9)) -- после отказа Бо можно позвать ещё 4 секунды
 	check("рекорд записан", data.Best > wild.d - 1, data.Best)
 	paid("итог заезда", money() - purse)
 	check("за заезд заплачено", money() >= purse + Balance.distanceCoins(data.Best), money() - purse)
@@ -2089,25 +2238,51 @@ local function runs()
 		ride("в путь", go())
 	end
 	check("итог убран с дороги", not sheet())
+	local Zones = server.require(RS.Shared.Zones)
+	-- Одна подсказка на итоге: что помешало и чем лечится. Кнопка покупает сразу.
+	local function cure()
+		local f = C.gui.Over:FindFirstChild("Cure", true)
+		return f and f.Visible and (if f:IsA("GuiButton") then f else f:FindFirstChildWhichIsA("GuiButton", true))
+	end
+	data.Tread, data.Up = 1, {}
+	coins(1e6)
 	catch()
 	tap("сдаться", find(L.t("give_up"), C.gui.Over), function() return not RunView.active and find(L.t("again"), C.gui.Over) end, 4)
+	check("итог: сказано, что помешало", till(function() return shows(L.t("why_slow", L.name(PetData.pets[Zones.list[C.sim.zone].guard])), "Over") end, 1), screenNow())
+	tap("итог: лечение куплено сразу", cure(), function() return data.Tread == 2 end)
+	check("итог: второй раз не купить", till(function() return not cure() and shows(L.t("why_done"), "Over") end), screenNow())
 	tap("итог: в лагерь", find(L.t("camp"), C.gui.Over), function() return not sheet() and go() end)
-	-- Окно покупки не открылось (у Roblox уже висело другое): из сцены поимки есть выход.
-	ride("в путь", go())
+	-- Окно покупки не открылось (у Roblox уже висело другое): из сцены поимки есть выход. Заезд начат прямо с дорожки.
+	Hud.goMill()
+	till(function() return find(L.t("play"), C.gui.Camp) end)
+	task.wait(0.5)
+	ride("заезд с дорожки", go())
 	tap("вырваться, покупка молчит", catch(), function() return dialog end)
 	dialog = nil
-	tap("вырваться ещё раз", find(L.t("escape"), C.gui.Over), function() return dialog end)
+	tap("вырваться ещё раз", till(function() return find(L.t("call"), C.gui.Over) end), function() return dialog end)
 	tap("сдаться, не дождавшись покупки", till(function() return find(L.t("give_up"), C.gui.Over) end), function() return not RunView.active and find(L.t("again"), C.gui.Over) end, 4)
 	-- Деньги дошли, когда заезд уже кончился.
-	b = have("potion_speed")
+	b = data.Calls
 	pay(true)
-	check("опоздавшее спасение: дано зелье и сказано почему", have("potion_speed") == b + 1 and till(function() return shows(L.t("late_revive"), "Pops") end))
+	check("опоздавший зов остался за игроком, и об этом сказано", data.Calls == b + 1 and till(function() return shows(L.t("call_kept"), "Pops") end), data.Calls)
 	check("заезд не ожил", not RunView.active)
 	ride("ещё раз", find(L.t("again"), C.gui.Over))
 	-- Игрок ничего не нажал: через шесть секунд итог.
 	catch()
+	local tread, up, spare = data.Tread, data.Up, data.Sleds
+	data.Tread, data.Up, data.Sleds = #Balance.treadmills, {}, {}
+	for _, id in Balance.UPGRADE_ORDER do
+		data.Up[id] = Balance.upgrades[id].max
+	end
+	for id in Balance.sleds do
+		data.Sleds[id] = true
+	end
+	sync()
 	check("без нажатий заезд кончается сам", till(function() return not RunView.active and find(L.t("again"), C.gui.Over) end, 9))
-	press(find(L.t("camp"), C.gui.Over))
+	tap("итог: покупать нечего, кнопка ставит на дорожку", cure(), function() return not sheet() and server.require(RS.Shared.Plots).onMill(player:GetAttribute("Plot"), player.Character.HumanoidRootPart.Position) end)
+	tap("с дорожки в лагерь", till(function() return find(L.t("stop"), C.gui.Camp) end), function() return not find(L.t("stop"), C.gui.Camp) and find(L.t("go"), C.gui.Camp) end)
+	data.Tread, data.Up, data.Sleds = tread, up, spare
+	sync()
 	-- Сервер не ответил.
 	offline = true
 	tap("в путь без связи", go(), said(L.t("failed")))
@@ -2128,7 +2303,6 @@ local function runs()
 	press(find(L.t("camp"), C.gui.Over))
 
 	-- Миры за скорость: карточка об открытии, полоса сверху, окно, старт из выбранного, закрытые ворота.
-	local Zones = server.require(RS.Shared.Zones)
 	data.Settings.g_done, data.Speed = true, Zones.list[3].need
 	sync()
 	local card = till(function() return find(L.t("world_go"), C.gui.Guide) end, 6)
@@ -2452,6 +2626,46 @@ local function slow()
 	data.Quests.List[1].claimed, data.Quests.List[1].have = false, data.Quests.List[1].goal
 	give("treat", 9)
 	coins(1e9)
+	-- Игра на дорожке: вышел и сразу начал снова. Конец прошлой засчитан, новую он не рвёт, сторож молчит.
+	do
+		local Mill, Watch = C.mod("Mill"), server.require(G.Watch)
+		local slot = player:GetAttribute("Plot")
+		player.Character.HumanoidRootPart.CFrame = server.require(RS.Shared.Plots).mill(slot) + Vector3.new(0, 4, 0)
+		data.Settings.l_mill = true
+		sync()
+		for _, lag in { 0.35, 0.8 } do
+			LAG = lag
+			local level = Watch.level(player)
+			local function begin()
+				local b = till(function() return find(L.t("play"), C.gui.Camp) end, 6)
+				task.wait(0.4)
+				local card = C.gui.Guide:FindFirstChild("Close", true) -- вышла карточка новости: закрыть, как игрок
+				if card then
+					press(card)
+					task.wait(0.2)
+				end
+				press(b)
+				return till(Mill.playing, 10)
+			end
+			local d = begin()
+			till(function() return d.t > 5.5 end, 12)
+			local mine = d.play.gain
+			press(find(L.t("stop"), C.gui.Mill))
+			till(function() return not Mill.playing() and not Hud.training end, 6)
+			local d2 = begin()
+			check(`медленная сеть {lag}: конец прошлой игры засчитан`, math.abs(d.got / P.rate(player, data) - d.play.gain) < 0.5 and mine > 1, `{d.got / P.rate(player, data)} {d.play.gain}`)
+			check(`медленная сеть {lag}: вторая игра началась`, d2 and d2 ~= d, screenNow())
+			till(function() return d2.t > 5 or d2.lost end, 10)
+			check(`медленная сеть {lag}: вторая игра живёт`, d2.t > 5 and not d2.lost and Mill.playing() == d2, d2.lost)
+			check(`медленная сеть {lag}: сторож молчит`, Watch.level(player) <= level, `{level} {Watch.level(player)}`)
+			press(find(L.t("stop"), C.gui.Mill))
+			till(function() return not Mill.playing() and not Hud.training end, 6)
+		end
+		task.wait(1)
+		press(find(L.t("stop"), C.gui.Camp))
+		till(function() return find(L.t("go"), C.gui.Camp) and not find(L.t("play"), C.gui.Camp) end)
+		LAG = 0.35
+	end
 	open("upgrades")
 	twice("дорожка", win(L.num(Balance.treadmills[2].cost)), "Tread.Buy")
 	twice("улучшение", win(L.num(Balance.upgradeCost("magnet", 0))), "Up.Buy")
@@ -2499,7 +2713,7 @@ local function slow()
 	sync()
 	local b = catch()
 	twice("вырваться даром", b, "Run.FreeRevive")
-	driving("после спасения на медленной сети")
+	driving("после спасения на медленной сети", 10) -- Бо отбивает 6,6 с, да ещё ответ в пути
 	b = catch()
 	twice("сдаться", find(L.t("give_up"), C.gui.Over), "Run.Finish")
 	till(function() return find(L.t("again"), C.gui.Over) end, 4)

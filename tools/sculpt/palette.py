@@ -14,9 +14,10 @@ def mutate(h, kind, i, n):
     return ''.join(f'{round(x * 255):02X}' for x in colorsys.hsv_to_rgb(hh % 1, min(1, max(0, s)), min(1, v)))
 src = (root / 'tools/sculpt/lib.py').read_text(); a = src.index('def ramp('); env = {'np': np, 'A': lambda *v: np.array(v, float)}; exec(src[a:src.index('def _bez(')], env); ramp = env['ramp']      # lib.py тянет Blender, берём одну функцию
 new, jobs = {}, []
+HERO = ('big_bo', 'bo_rowan', 'bo_finch')      # не питомцы: окрасов из яиц у них нет
 for look, d in models.items():
     base = [c.lstrip('#').upper() for c in d['slots'].values()]
-    for k in ('normal',) if d.get('fx') else ('normal', 'ice', 'gold', 'rainbow'):     # fx: сияния ступеней, у них один окрас
+    for k in ('normal',) if d.get('fx') or look in HERO else ('normal', 'ice', 'gold', 'rainbow'):     # fx: сияния ступеней, у них один окрас
         key = f'{look}:{k}'; col = base if k == 'normal' else [mutate(c, k, i, len(base)) for i, c in enumerate(base)]; o = old.get(key)
         new[key] = {'colors': col, 'id': o['id'] if o and o['colors'] == col else None}
         if not new[key]['id']: jobs.append(key)

@@ -12,7 +12,7 @@ GOODS = [g for g in 'SpeedX2 CoinsX2 PackLeader Vip Nests Magnet Drakkar Lucky S
 # Миры: островок из дороги, большого предмета, предмета поменьше и камня. (роль, рост, x, z, поворот)
 WORLDS = {w: [('a', 15, -3.4, 3, 20), ('b', 10, 5, 2.5, -20), ('o1', 5.2, 3.4, -4.6, 10), ('bit1', 3.2, -4.6, -5, 0)] for w in 'snow pine crystal desert candy lava shroom space'.split()}
 LOOKS = ('normal', 'ice', 'gold', 'rainbow')
-names = [f'{p}.normal' for p in pets] + eggs + list(THINGS) + sleds + GOODS + ['yeti_king.normal'] * ('yeti_king' not in pets) + [f'{p}.{k}' for k in LOOKS[1:] for p in pets] + [f'w_{w}' for w in WORLDS] + ['s_shield', 's_nitro', 's_power']
+names = [f'{p}.normal' for p in pets] + eggs + list(THINGS) + sleds + GOODS + ['yeti_king.normal'] * ('yeti_king' not in pets) + [f'{p}.{k}' for k in LOOKS[1:] for p in pets] + [f'w_{w}' for w in WORLDS] + ['s_shield', 's_nitro', 's_power', 'big_bo']
 
 
 def render(part, of):
@@ -26,12 +26,22 @@ def render(part, of):
             g[n] = lambda: (island(g, n[2:]), '#fff')[1]
         elif n[:2] == 's_':
             g[n] = lambda: (skill(g, n[2:]), '#fff')[1]
+        elif n == 'big_bo':
+            g[n] = lambda: (g['bo'](-8, 16, 0, False), ('#fff', (.02, .74, .58)))[1]
         elif '.' in n:
             i, look = n.split('.'); g[n] = lambda: (g['beast'](i, (0, 0, 0), 24, 8, g['IDLE'], 1.3, look=look), '#fff')[1]
         elif n not in GOODS:
             g[n] = lambda: (g['prop'](n, (0, 0, 0), -38 if n in sleds else THINGS.get(n, 14), 1, glow=1.4), '#fff')[1]
         try: g['make'](n, False)
         except Exception as e: print('НЕТ', n, repr(e)[:160], flush=True)
+        if n == 'big_bo': round_(ST / f'{n}.png')
+
+
+def round_(f):
+    """Портрет по грудь: ниже глаз всё срезано кругом, макушка выходит за него."""
+    from PIL import Image, ImageDraw, ImageChops
+    im = Image.open(f); w, h = im.size; m = Image.new('L', im.size); d = ImageDraw.Draw(m); d.rectangle((w * .14, 0, w * .86, h * .5), fill=255); d.ellipse((w * .14, h * .14, w * .86, h * .86), fill=255)
+    im.putalpha(ImageChops.multiply(im.split()[3], m)); im.save(f)
 
 
 def skill(g, n):

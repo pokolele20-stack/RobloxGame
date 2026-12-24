@@ -28,6 +28,7 @@ local Camp = require(script.Parent.CampView)
 local RunView = require(script.Parent.RunView)
 local Film = require(script.Parent.Film)
 local Drill = require(script.Parent.Drill)
+local Mill = require(script.Parent.Mill)
 local Controls = require(script.Parent.Controls)
 local Rig = require(script.Parent.Rig)
 local Sound = require(script.Parent.Sound)
@@ -93,6 +94,7 @@ local function startRun(world: number?)
 		return
 	end
 	starting = true
+	Camp.leave()
 	local r = Net.Request("Run.Start", world)
 	while World.indoors do
 		task.wait() -- яйцо открыли перед самым стартом: сначала досмотреть
@@ -110,6 +112,7 @@ AdminPanel.film = function()
 		return
 	end
 	Windows.close()
+	Camp.leave()
 	Hud.show(false)
 	Film.play(function(): any
 		return {}
@@ -118,13 +121,19 @@ AdminPanel.film = function()
 		Hud.show(true)
 	end)
 end
-Hud.giveUp = RunView.giveUp
 Hud.train_ = function(uid: string)
 	if starting or Hud.training or RunView.active or Film.active or World.indoors then
 		return
 	end
 	Windows.close()
+	Camp.leave()
 	Drill.start(uid)
+end
+Hud.mill_ = function()
+	if starting or Hud.training or RunView.active or Film.active or World.indoors then
+		return
+	end
+	Mill.start()
 end
 
 -- Новости не ложатся поверх фильма, тренировки, приборов заезда и доски урока.
@@ -157,9 +166,9 @@ Net.On("Announce", function(info: any)
 		Hud.toast(L.t("pass_wait"))
 	end
 end)
--- «Путь каюра» и альбом: награда приходит сразу. late: деньги за спасение дошли после заезда, вместо него зелье.
+-- «Путь каюра» и альбом: награда приходит сразу.
 Net.On("Journey", function(info: any)
-	local title = if info.album then L.t("album_done", info.album) else L.t(if info.help then "late_help" elseif info.late then "late_revive" else "step_done")
+	local title = if info.album then L.t("album_done", info.album) else L.t(if info.help then "late_help" else "step_done")
 	Hud.prize(title, info.item or "coins", if info.item then L.item(info.item) .. (if info.count > 1 then ` ×{info.count}` else "") else "+" .. L.num(info.coins))
 end)
 Net.On("Level", function(info: any)
@@ -178,9 +187,8 @@ Workspace:GetAttributeChangedSignal("Window"):Connect(function()
 	end
 end)
 MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId: number, productId: number, bought: boolean)
-	if userId == player.UserId and productId == Products.products.Revive.id and not bought then
-		Hud.closeRevive()
-		RunView.giveUp()
+	if userId == player.UserId and productId == Products.products.Revive.id then
+		Hud.promptDone(bought)
 	end
 end)
 

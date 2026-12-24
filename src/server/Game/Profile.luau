@@ -19,6 +19,7 @@ local Currency = require(LF.Currency)
 local Shop = require(LF.Shop)
 local Policy = require(LF.Policy)
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
+local Signal = require(ReplicatedStorage.LihFolk.Signal)
 local Push = require(script.Parent.Push)
 
 export type PetRow = { s: string, m: string, x: number, t: number?, b: number?, g: string? } -- вид, окрас, опыт, окно последней тренировки, рекорд тяги, ступень
@@ -31,14 +32,16 @@ export type Data = {
 	Sleds: { [string]: boolean }, Sled: string, Pity: { number }, -- сколько яиц подряд без зверя такой редкости (по B.PITY)
 	Journey: { Step: number, Have: number }, Album: number, -- шаг «Пути каюра», сколько призов альбома выдано
 	Wild: { Window: number, Got: { number } }, Trade: { Window: number, Sold: { number } },
-	Intro: boolean, Runs: number, Hatched: number, FreeRevive: number, YetiEvent: number, Settings: { [string]: boolean },
+	Intro: boolean, Runs: number, Hatched: number, FreeRevive: number, Calls: number, YetiEvent: number, Settings: { [string]: boolean },
 	Gifts: { Day: number, Sec: number, Got: { number } }, -- посылки за сегодня: сколько секунд сыграно, какие взяты
 	Help: string?, -- кого тренировали последним: ему достанется помощь, оплата которой дошла после перезахода
+	Mill: number, -- лучшая серия лапок в игре на дорожке
 	Unknown: any, -- звери и предметы, которых этот сервер не знает (Save)
 }
 
 local P = {
 	check = nil :: ((Player, Data) -> ())?, -- «Путь каюра» смотрит цели после каждого изменения
+	Away = Signal.new(), -- игрок занялся другим делом (заезд, тренировка зверя, перерождение): игра на дорожке на этом кончается (Mill)
 	trail = {} :: { [Player]: number }, -- кто сейчас в заезде и в каком окне выехал: монеты считаются по той погоде (Runs)
 }
 local statePush: any = nil
@@ -47,7 +50,7 @@ local FRIENDS = 3 -- больше друзей монет не прибавля�
 local pals: { [Player]: { [Player]: boolean } } = {} -- кто из присутствующих с кем дружит
 
 -- Настройки и отметки «это обучение уже было».
-local SETTINGS = { "music", "sound", "ru", "l_steer", "l_jump", "l_mush", "l_roller", "l_swing", "l_pulse", "l_drop", "l_mud", "l_bounce", "l_ramp", "l_egg", "l_power", "l_wild", "l_drill",
+local SETTINGS = { "music", "sound", "ru", "l_steer", "l_jump", "l_mush", "l_roller", "l_swing", "l_pulse", "l_drop", "l_mud", "l_bounce", "l_ramp", "l_egg", "l_power", "l_wild", "l_drill", "l_mill",
 	"g_done", "g_team", "g_sled", "g_trail", "g_fuse", "g_rebirth", "g_world", "g_trade",
 	"f_menu", "f_step", "f_who", "f_tip" } -- f_: панель лагеря свёрнута
 
@@ -59,8 +62,8 @@ function P.default(): Data
 		Sleds = { sled_start = true }, Sled = "sled_start", Pity = { 0, 0, 0 }, Journey = { Step = 1, Have = 0 }, Album = 0,
 		Wild = { Window = 0, Got = {} }, Trade = { Window = 0, Sold = {} },
 		Nests = {}, Boosts = {}, LastSeen = 0, Quests = { Day = -1, List = {} },
-		Intro = false, Runs = 0, Hatched = 0, FreeRevive = -1, YetiEvent = 0, Settings = {},
-		Gifts = { Day = -1, Sec = 0, Got = {} },
+		Intro = false, Runs = 0, Hatched = 0, FreeRevive = -1, Calls = 0, YetiEvent = 0, Settings = {},
+		Gifts = { Day = -1, Sec = 0, Got = {} }, Mill = 0,
 	} :: any
 end
 
@@ -282,9 +285,10 @@ function P.view(player: Player, data: Data): any
 		items = if profile then profile.Data.Inventory.Stacks else {}, coins = Currency.Get(player, "Coins") or 0,
 		coinMult = P.coinMult(player) * Weather.of(P.trail[player] or P.window()).coins / P.weather().coins, luck = P.luck(player, data), stats = P.runStats(player, data),
 		freeRevive = data.FreeRevive ~= math.floor(os.time() / 86400) or Shop.OwnsPass(player, "Vip") or Products.products.Revive.id == 0, -- пока спасение не продаётся, оно бесплатное раз за заезд
+		calls = data.Calls, -- оплаченные зовы Большого Бо, которые ещё не пригодились
 		sleds = data.Sleds, sled = P.sled(player, data), pity = data.Pity, journey = data.Journey, species = P.species(data),
 		wild = if data.Wild.Window >= P.window() then data.Wild.Got else {}, sold = if data.Trade.Window >= P.window() then data.Trade.Sold else {},
-		friends = around(player), settings = data.Settings, gifts = data.Gifts.Got,
+		friends = around(player), settings = data.Settings, gifts = data.Gifts.Got, mill = data.Mill,
 		purchases = if profile then profile.Data.Purchases else {},
 	}
 end

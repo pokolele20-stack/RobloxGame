@@ -7,7 +7,7 @@ Products.passes = {
 	SpeedX2 = { id = 2129217666, price = 299, order = 1, en = "2x Speed", ru = "2x скорость", den = "Your speed grows 2x faster. Forever.", dru = "Скорость растёт в 2 раза быстрее. Навсегда." },
 	CoinsX2 = { id = 2132671351, price = 249, order = 2, en = "2x Coins", ru = "2x монеты", den = "Get 2x coins from every race. Forever.", dru = "В 2 раза больше монет за каждый заезд. Навсегда." },
 	PackLeader = { id = 2130421613, price = 349, order = 3, en = "+2 Pets", ru = "+2 питомца", den = "Put 2 more pets in your team. Forever.", dru = "Ещё 2 питомца в команде. Навсегда." },
-	Vip = { id = 2130655245, price = 399, order = 4, en = "VIP", ru = "VIP", den = "+20% speed and coins, and 1 free escape every race. Forever.", dru = "+20% скорости и монет и 1 бесплатный побег за заезд. Навсегда." },
+	Vip = { id = 2130655245, price = 399, order = 4, en = "VIP", ru = "VIP", den = "+20% speed and coins, and 1 free call to Big Bo every race. Forever.", dru = "+20% скорости и монет и 1 бесплатный зов Бо за заезд. Навсегда." },
 	Nests = { id = 2128817509, price = 199, order = 5, en = "+3 Nests", ru = "+3 гнезда", den = "Open 6 eggs at once. Forever.", dru = "Открывай 6 яиц сразу. Навсегда." },
 	Magnet = { id = 2128669383, price = 99, order = 6, en = "Big Magnet", ru = "Большой магнит", den = "Grabs coins from half the track. Forever.", dru = "Тянет монеты с половины трассы. Навсегда." },
 	Drakkar = { id = 2130001559, price = 299, order = 8, en = "Dragon Sled", ru = "Сани-дракон", den = "A dragon skin for your sled. It does not make you faster.", dru = "Скин дракона для твоих саней. Скорость не меняет." },
@@ -27,7 +27,7 @@ Products.products = {
 	YetiEvent = { id = 3750423435, price = 249, order = 7, en = "Wake the Yeti", ru = "Разбудить йети", den = "Everyone on the server can get a Yeti egg.", dru = "Весь сервер может получить яйцо йети." },
 	Pull50 = { id = 3750593633, price = 19, order = 93, hidden = true, en = "x50 XP", ru = "Опыт ×50", den = "XP for 50 pulls at once. If the pet is max level, you get 2 treats.", dru = "Опыт сразу за 50 нажатий. Если у питомца максимум, получишь 2 вкусняшки." },
 	Pull100 = { id = 3750593649, price = 35, order = 94, hidden = true, en = "x100 XP", ru = "Опыт ×100", den = "XP for 100 pulls at once, at least 1 level. If the pet is max level, you get 2 treats.", dru = "Опыт сразу за 100 нажатий, минимум 1 уровень. Если у питомца максимум, получишь 2 вкусняшки." },
-	Revive = { id = 3750423449, price = 19, order = 90, hidden = true, en = "Escape", ru = "Сбежать", den = "", dru = "" },
+	Revive = { id = 3750423449, price = 19, order = 90, hidden = true, en = "Call Big Bo", ru = "Позвать Бо", den = "", dru = "" },
 	SkipHatch = { id = 3750423458, price = 15, order = 91, hidden = true, paidRandom = true, en = "Open Now", ru = "Открыть сразу", den = "Opens your egg right away. If there is no egg, you get a speed potion.", dru = "Открывает яйцо сразу. Если яйца нет, получишь зелье скорости." },
 } :: { [string]: any }
 
