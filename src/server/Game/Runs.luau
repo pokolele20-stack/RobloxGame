@@ -212,10 +212,10 @@ local function play(player: Player, run: Run, b: buffer)
 	end
 end
 
--- Кусок ленты. Повторы и далёкие номера отброшены, пришедший раньше времени ждёт своей очереди.
-local function take(player: Player, run: Run, part: number, b: buffer)
+-- Кусок ленты. Повторы и далёкие номера отброшены, пришедший раньше времени ждёт своей очереди. Возвращает, принят ли кусок.
+local function take(player: Player, run: Run, part: number, b: buffer): boolean
 	if run.halted or part < run.next or part > run.next + HOLD or run.later[part] then
-		return
+		return false
 	end
 	run.later[part] = b
 	while run.later[run.next] and not run.halted do
@@ -224,6 +224,7 @@ local function take(player: Player, run: Run, part: number, b: buffer)
 		run.next += 1
 		play(player, run, now)
 	end
+	return true
 end
 
 -- Гонка вдвоём ведёт свои ленты этой же проверкой. Спасений и подарка урока там нет.

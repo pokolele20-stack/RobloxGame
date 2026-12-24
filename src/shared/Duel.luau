@@ -17,8 +17,13 @@ local D = {
 	PRIZE = 200, -- монет победителю, помноженных на монету его мира
 	SHARE = 0.25, -- доля проигравшего
 	PAID = 3, -- столько раз в час за одного и того же соперника платят
+	PAID_ALL = 12, -- и столько за всех вместе
+	REAL = 1700, -- столько должен проехать победитель, чтобы гонку оплатили: новичок проезжает, а выйти сразу после старта не выйдет
+	LONG = 20, -- или столько секунд она шла
+	PASS = 60, -- на столько надо проехать дальше пойманного, чтобы гонка кончилась сразу: на экране это ровно мимо его саней
 	HOUR = 3600,
 	COOL = { 60, 180, 600 }, -- отказал или не ответил: через сколько его можно звать снова, с каждым разом дольше
+	BACK = { 15, 60, 180 }, -- отозвал вызов сам: первый раз сразу, дальше через столько
 	SLED = "sled_husky",
 }
 
@@ -123,25 +128,49 @@ function D.outcome(a: number, b: number): number
 	return if x > y then 1 elseif y > x then 2 else 0
 end
 
+-- Кадр длился real секунд, а сани отстали от часов гонки на late: какими кусками проехать. Замерший телефон времени гонки не отнимает:
+-- до секунды проезжается сразу, остальное нагоняется, но не быстрее чем в 1,3 раза.
+function D.pieces(real: number, late: number): { number }
+	local step = math.min(real, 1)
+	local behind = late - step - 0.05
+	if behind > 0 then
+		step += math.min(behind, step * math.min(0.3, behind))
+	end
+	local out = {}
+	while step > 1e-6 do
+		local long = math.min(step, 0.0999)
+		table.insert(out, long)
+		step -= long
+	end
+	return out
+end
+
+-- Соперник пойман на месте d: докуда доехать второму, чтобы гонка кончилась победой. Меньше REAL не бывает: за неё ещё и платят.
+function D.goal(d: number): number
+	return math.max(d + D.PASS, D.REAL)
+end
+
 -- Монеты за гонку: свой мир решает и за победу, и за поражение. При ничьей оба получают половину награды победителя.
 function D.prize(world: number, result: "won" | "lost" | "draw"): number
 	local full = D.PRIZE * Zones.list[world].coin
 	return math.floor(if result == "won" then full elseif result == "draw" then full / 2 else full * D.SHARE)
 end
 
--- Сколько платных гонок с этим соперником было за последний час. Старые записи убирает.
-function D.recent(log: { [string]: { number } }, rival: string, now: number): number
+-- Сколько платных гонок было за последний час: с этим соперником и со всеми. Старые записи убирает.
+function D.recent(log: { [string]: { number } }, rival: string, now: number): (number, number)
+	local all = 0
 	for id, list in log do
 		for i = #list, 1, -1 do
 			if now - list[i] >= D.HOUR or list[i] > now + 60 then
 				table.remove(list, i)
 			end
 		end
+		all += #list
 		if #list == 0 then
 			log[id] = nil
 		end
 	end
-	return if log[rival] then #log[rival] else 0
+	return if log[rival] then #log[rival] else 0, all
 end
 
 return D

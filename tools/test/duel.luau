@@ -77,16 +77,21 @@ local function group(name, o)
 		sum += s.d hits += h low, high = math.min(low, s.d), math.max(high, s.d)
 	end
 	print(`     {name}: пойман {caught}/60, в среднем {math.floor(sum / 60)} м, от {math.floor(low)} до {math.floor(high)}, аварий {math.floor(hits / 6) / 10}`)
-	return caught, sum / 60
+	return caught, sum / 60, low, high
 end
 local ace, far = group("мастер", { see = 1.3, lag = 0.1, miss = 1 })
 local mid, middle = group("обычный", { see = 1, lag = 0.3, miss = 9 })
-local new, short = group("новичок", { see = 0.75, lag = 0.45, miss = 16 })
-local afk = group("не рулит", { see = 0, lag = 1, miss = 0, still = true })
+local new, short, worst = group("новичок", { see = 0.75, lag = 0.45, miss = 16 })
+local afk, _, _, idle = group("не рулит", { see = 0, lag = 1, miss = 0, still = true })
 check("мастера не ловят", ace == 0, ace)
 check("обычного ловят редко", mid <= 12, mid)
 check("новичка ловят, но не всегда", new >= 6 and new <= 48, new)
 check("кто не рулит, того ловят", afk >= 55, afk)
+check("порог награды: новичок его проезжает, а кто не рулит, нет", worst >= Duel.REAL and idle < Duel.REAL, `{math.floor(worst)} и {math.floor(idle)}`)
+do local s, late = 0, 0 for _ = 1, 600 do for _, p in Duel.pieces(1 / 60, late + 1 / 60) do s += p end late = 0 end check("без замираний куски равны кадрам", math.abs(s - 10) < 1e-6, s) end
+do local t, clock, top = 0, 0, 0 for i = 1, 60 * 20 do local real = if i % 600 == 100 then 3 elseif i % 120 == 0 then 0.7 else 1 / 60 clock += real local was = t for _, p in Duel.pieces(real, clock - t) do t += p assert(p < 0.1) end top = math.max(top, (t - was) / real) end
+	check("после замираний время нагоняется не быстрее 1,3", clock - t < 0.25 and t <= clock + 1e-6 and top < 1.31, string.format("отстаёт %.2f, быстрее в %.2f", clock - t, top)) end
+check("докуда ехать до победы", Duel.goal(3000) == 3000 + Duel.PASS and Duel.goal(500) == Duel.REAL)
 check("езда решает", far > middle + 150 and middle > short + 150)
 
 -- Мир не влияет на езду, лента играется одинаково на любой частоте экрана.
@@ -102,7 +107,8 @@ check("зверей, яиц и миров в гонке нет", #a.eggs == 0 an
 check("исход", Duel.outcome(100.9, 100.1) == 0 and Duel.outcome(101, 100.9) == 1 and Duel.outcome(5, 9) == 2)
 check("награда", Duel.prize(1, "won") == 200 and Duel.prize(1, "lost") == 50 and Duel.prize(3, "won") == 5000 and Duel.prize(2, "draw") == 500)
 local log = { ["7"] = { 100, 200, 3650 }, ["8"] = { 10 } }
-check("час прошёл, запись ушла", Duel.recent(log, "7", 3750) == 2 and log["8"] == nil, #log["7"])
-check("часы из будущего не держат", Duel.recent({ ["7"] = { 1e9 } }, "7", 3750) == 0)
+check("час прошёл, запись ушла", (Duel.recent(log, "7", 3750)) == 2 and log["8"] == nil, #log["7"])
+check("часы из будущего не держат", (Duel.recent({ ["7"] = { 1e9 } }, "7", 3750)) == 0)
+do local same, all = Duel.recent({ ["1"] = { 5, 6 }, ["2"] = { 7 } }, "1", 10) check("за час со всеми вместе", same == 2 and all == 3) end
 if fails > 0 then error(`провалов: {fails}`) end
 print("всё хорошо")

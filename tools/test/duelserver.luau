@@ -32,11 +32,12 @@ Config.Leaderboard.boards.Best.source, Config.Leaderboard.boards.Rebirths.source
 Leaderboard.Init(Config.Leaderboard)
 require(LF.Codes).Init(Secrets.Codes)
 require(LF.DailyRewards).Init(Config.Daily)
-for _, n in { "Profile", "DailyQuests", "Pets", "Runs", "Progress", "Drill", "Duels", "Events", "Store", "Journey", "Merchant", "Admin" } do require(G[n]).Init() end
+for _, n in { "Profile", "DailyQuests", "Pets", "Runs", "Progress", "Drill", "Mill", "Duels", "Events", "Store", "Journey", "Merchant", "Admin" } do require(G[n]).Init() end
 
 local P, Runs, Duels, Drill, Pets = require(G.Profile), require(G.Runs), require(G.Duels), require(G.Drill), require(G.Pets)
 local Rules, Sim, Tape, Save, Cur = require(RS.Shared.Duel), require(RS.Shared.Sim), require(RS.Shared.Tape), require(G.Save), require(LF.Currency)
 local people, ids = {}, {}
+local Mill = require(G.Mill)
 PlayerData.Get = function(p) return people[p] end
 PlayerData.MarkDirty = function() end
 local function newbie(name, id, speed)
@@ -59,6 +60,16 @@ Duels.find = function(id) for p, i in ids do if i == id and people[p] then retur
 local now, signals = 0, {}
 Runs.now = function() return now end
 Runs.Suspect:Connect(function(_, kind) signals[kind] = (signals[kind] or 0) + 1 end)
+-- Настоящий лимит частоты для кусков ленты: им меряется обрыв связи.
+local limit = { burst = calls["Duel.Tape"].rate.burst, per = calls["Duel.Tape"].rate.perSecond, left = {}, at = {} }
+local function tape(p, part, b)
+	local left = math.min(limit.burst, (limit.left[p] or limit.burst) + (now - (limit.at[p] or now)) * limit.per)
+	limit.at[p], limit.left[p] = now, left
+	if left < 1 then limit.lost = (limit.lost or 0) + 1 return end
+	limit.left[p] = left - 1
+	calls["Duel.Tape"].handler(p, part, b)
+end
+local function count(p, name, kind) local n = 0 for _, m in inbox[p] or {} do if m[1] == name and (not kind or m[2] and m[2].kind == kind) then n += 1 end end return n end
 local function call(p, name, ...)
 	local spec = calls[name] clock += 1
 	for i, v in spec.args do if not v((select(i, ...))) then return { ok = false, code = "BadArg" .. i } end end
@@ -69,13 +80,14 @@ local function last(p, name) for i = #(inbox[p] or {}), 1, -1 do if inbox[p][i][
 local function wipe() table.clear(inbox) table.clear(signals) end
 local function pass(secs) now += secs Duels.tick() end
 
--- Гонка целиком. steps: что делает каждый: { stop = с какой секунды молчит, still = не рулит, cheat = свой кадр }
+-- Гонка целиком. Что делает каждый: { stop = с какой секунды молчит, still = не рулит, cheat = свой кадр, cut = { с, по }: связь пропала и всё пришло разом,
+-- freeze = { раз в сколько секунд, на сколько }: телефон замирает и потом нагоняет, как DuelView }
 local function race(pa, pb, oa, ob)
 	call(pa, "Duel.Ready") call(pb, "Duel.Ready") Duels.tick()
 	local start = { [pa] = last(pa, "Duel.Start"), [pb] = last(pb, "Duel.Start") }
 	now += Rules.LEAD_IN
 	local lanes = {}
-	for p, o in { [pa] = oa or {}, [pb] = ob or {} } do lanes[p] = { s = Rules.new(start[p].seed, start[p].world), reel = Tape.new(), o = o, sent = 0 } end
+	for p, o in { [pa] = oa or {}, [pb] = ob or {} } do lanes[p] = { s = Rules.new(start[p].seed, start[p].world), reel = Tape.new(), o = o, sent = 0, held = {}, nap = 0 } end
 	local t = 0
 	while t < Rules.TIME + Rules.GRACE + 1 do
 		t += 1 / 60 now += 1 / 60
@@ -95,9 +107,29 @@ local function race(pa, pb, oa, ob)
 				end
 				local input = { steer = math.clamp((want - s.x) / 4, -1, 1), jump = false, nitro = (l.o.nitro ~= false) and s.energy > 0.8 }
 				if l.o.cheat then l.o.cheat(input, s) end
-				local dt, eaten = Tape.write(l.reel, 1 / 60, l.o.dt or 1 / 60, input)
-				Tape.ride(s, dt, eaten)
-				if l.reel.age >= Rules.PIECE or s.caught or s.done then local part, piece = Tape.cut(l.reel, s) l.sent += 1 calls["Duel.Tape"].handler(p, part, piece) end
+				if l.o.freeze then
+					-- Кадра нет, пока телефон висит. Потом один длинный, и остаток нагоняется.
+					l.nap += 1 / 60
+					local every, long = l.o.freeze[1], l.o.freeze[2]
+					if t % every < long and t > every then continue end
+					local real = l.nap l.nap = 0
+					for _, piece in Rules.pieces(real, t - s.t) do
+						if s.caught or s.done then break end
+						local dt, eaten = Tape.write(l.reel, piece, piece, { steer = input.steer, jump = false, nitro = input.nitro })
+						Tape.ride(s, dt, eaten) input.steer, input.nitro = 0, false
+					end
+				else
+					local dt, eaten = Tape.write(l.reel, 1 / 60, l.o.dt or 1 / 60, input)
+					Tape.ride(s, dt, eaten)
+				end
+				if l.reel.age >= Rules.PIECE or s.caught or s.done then
+					local part, piece = Tape.cut(l.reel, s) l.sent += 1
+					local gap = l.o.cut
+					if gap and t > gap[1] and t < gap[2] then table.insert(l.held, { part, piece }) else
+						for _, old in l.held do tape(p, old[1], old[2]) end table.clear(l.held)
+						tape(p, part, piece)
+					end
+				end
 			end
 		end
 		if math.floor(t * 4) ~= math.floor((t - 1 / 60) * 4) then Duels.tick() end
@@ -135,6 +167,31 @@ now += 200 call(a, "Run.Finish", 1, buffer.create(8))
 r = call(a, "Duel.Can", 2) check("и ждать после этого не надо", r.ok, r.code)
 call(a, "Duel.Ask", 2, 1) wipe() call(a, "Duel.Cancel") check("вызов отозван", last(b, "Duel.Off").kind == "gone" and call(b, "Duel.Answer", true, 1).code == "Late")
 
+-- Забросать карточками нельзя
+wipe() pass(2000) for _ = 1, 60 do call(a, "Duel.Ask", 2, 1) pass(2) call(a, "Duel.Cancel") pass(2) end
+check("звать и отзывать: карточек единицы", count(b, "Duel.Invite") <= 5, count(b, "Duel.Invite"))
+wipe() pass(2000) for _ = 1, 3 do r = call(a, "Duel.Ask", 2, 1) pass(4) end
+check("повтор вызова: карточка одна, срок прежний", count(b, "Duel.Invite") == 1 and r.ok and r.data.wait < 8, r.ok and r.data.wait)
+pass(4) check("повторы срок не продлили", last(a, "Duel.Off") and last(a, "Duel.Off").kind == "late")
+pass(2000) wipe() for _ = 1, 3 do call(a, "Duel.Ask", 2, 1) pass(1) call(a, "Duel.Ask", 3, 1) pass(1) end
+check("менять того, кого зовёшь, без конца нельзя", count(b, "Duel.Invite") <= 2 and count(c, "Duel.Invite") <= 3, `{count(b, "Duel.Invite")} {count(c, "Duel.Invite")}`)
+call(a, "Duel.Cancel") pass(2000)
+-- Встречный вызов
+wipe() call(a, "Duel.Ask", 2, 2) r = call(b, "Duel.Can", 1) check("он зовёт меня: и я его могу", r.ok, r.code)
+r = call(b, "Duel.Ask", 1, 1) check("позвали друг друга: едем", r.ok and last(a, "Duel.Start") ~= nil and last(b, "Duel.Start") ~= nil and last(a, "Duel.Start").world == 2, r.code)
+call(a, "Duel.Leave") wipe()
+-- Позвал того, кто сам зовёт третьего
+pass(2000) call(a, "Duel.Ask", 2, 1) local d = newbie("Г", 4, 100) call(d, "Duel.Ask", 3, 1)
+r = call(a, "Duel.Can", 4) check("зовёт третьего: занят", r.code == "Asked", r.code)
+wipe() call(c, "Duel.Ask", 4, 1) check("встречный вызов снимает карточку у остальных", last(d, "Duel.Start") ~= nil and last(c, "Duel.Start") ~= nil) call(d, "Duel.Leave") wipe()
+call(d, "Duel.Ask", 1, 1) r = call(d, "Duel.Cancel") wipe()
+-- a всё ещё зовёт б, а б едет с в
+pass(70) call(a, "Duel.Cancel") pass(2000) call(a, "Duel.Ask", 2, 1) wipe()
+r = call(b, "Duel.Ask", 3, 1) check("меня зовут, а я зову другого: можно", r.ok, r.code)
+r = call(c, "Duel.Answer", true, 1) check("тот, кто ждал ответа, узнал сразу", r.ok and last(a, "Duel.Off") and last(a, "Duel.Off").kind == "busy", r.code)
+call(b, "Duel.Leave") wipe() pass(2000)
+do local real = Mill.busy Mill.busy = function(p) return p == b end r = call(a, "Duel.Can", 2) check("играет на дорожке: занят", r.code == "Training", r.code) Mill.busy = real end
+
 -- Гонка
 wipe() call(a, "Duel.Ask", 2, 8) r = call(b, "Duel.Answer", true, 8)
 local sa, sb = last(a, "Duel.Start"), last(b, "Duel.Start")
@@ -163,8 +220,9 @@ check("лента соперника доходит до экрана", relayed 
 wipe() r = call(a, "Duel.Again", true) check("хочу реванш: соперник видит", r.ok and #inbox[b] == 1 and inbox[b][1][1] == "Duel.Rematch", r.code)
 r = call(b, "Duel.Again", true) check("оба хотят: поехали", r.ok and last(a, "Duel.Start") ~= nil and last(a, "Duel.Start").world == 3)
 -- Пойманный ждёт, победа за тем, кто дальше
-ea, eb, lanes = race(a, b, { still = true }, {})
+local took2 ea, eb, lanes, took2 = race(a, b, { still = true }, {})
 check("не рулил: пойман, второй доехал", ea.caught and not eb.caught and ea.result == "lost" and eb.result == "won", `{ea.mine} и {ea.his}`)
+check("исход решён: минуту не дотягиваем", took2 < 40 and math.abs(ea.his - math.max(Rules.REAL, ea.mine + Rules.PASS)) < 40, `за {math.floor(took2)} с, {ea.mine} и {ea.his}`)
 -- Третья за час ещё платная, четвёртая нет
 wipe() call(a, "Duel.Again", true) call(b, "Duel.Again", true) ea, eb = race(a, b, { stop = 20 }, { stop = 30 })
 check("оба замолчали: считается, сколько проехали", ea and ea.result == "lost" and eb.result == "won" and eb.paid, ea and `{ea.mine} {ea.his}`)
@@ -172,7 +230,7 @@ local wins = db.Wins
 wipe() call(a, "Duel.Again", true) call(b, "Duel.Again", true) ea, eb = race(a, b, { stop = 20 }, { stop = 30 })
 check("четвёртая за час без награды", eb.result == "won" and not eb.paid and eb.coins == 0 and not eb.cup and db.Wins == wins)
 wipe() r = call(c, "Duel.Ask", 2, 1) call(b, "Duel.Answer", true, 1) ea, eb = race(c, b, { stop = 5 }, { stop = 9 })
-check("с другим соперником награда есть", eb.paid and eb.cup, eb.result)
+check("с другим соперником награда есть", eb.paid and eb.cup, eb and `{eb.result} {eb.mine} {eb.paid}`)
 -- Ничья
 wipe() call(c, "Duel.Again", true) call(b, "Duel.Again", true) ea, eb = race(c, b, { stop = 12 }, { stop = 12 })
 check("ничья: половина каждому, кубка нет", ea.result == "draw" and eb.result == "draw" and ea.coins == 100 and not ea.cup and not eb.cup, `{ea.mine} {ea.his} {ea.coins}`)
@@ -188,6 +246,35 @@ check("новая гонка", fresh()) pass(Rules.READY + 1) check("второ�
 check("новая гонка", fresh()) race(c, b, { cheat = function(_, s) if s.t > 5 and s.t < 5.02 then call(c, "Duel.Leave") end end }, {})
 eb = last(b, "Duel.End") check("вышел на ходу: победа второму", eb and eb.result == "won" and eb.left and last(c, "Duel.End") == nil, eb and eb.mine)
 r = call(b, "Duel.Again", true) check("вышедшему реванш не предложить", r.code == "Gone", r.code)
+-- Пойманный ушёл раньше порога: второй доезжает до награды
+check("новая гонка", fresh()) race(c, b, { still = true }, { cheat = function(_, s) if s.t > 10 and s.t < 10.02 then call(c, "Duel.Leave") end end })
+eb = last(b, "Duel.End") check("второй доехал и получил награду", eb and eb.result == "won" and eb.paid and eb.left and eb.mine >= Rules.REAL, eb and eb.mine)
+-- Друг выходит через три секунды
+check("новая гонка", fresh()) local had = db.Wins race(c, b, { cheat = function(_, s) if s.t > 5 and s.t < 5.02 then call(c, "Duel.Leave") end end }, {})
+eb = last(b, "Duel.End") check("друг вышел сразу: победа без награды", eb.result == "won" and not eb.real and eb.coins == 0 and db.Wins == had, eb.mine)
+-- Оба не рулят
+check("новая гонка", fresh()) ea, eb = race(c, b, { still = true }, { still = true }) check("оба не рулят: без награды", ea.coins == 0 and eb.coins == 0 and not ea.real, `{ea.mine} {ea.his}`)
+-- Прошлый соперник ждёт реванша, а я уехал с другим
+check("новая гонка", fresh()) race(c, b, { stop = 5 }, { stop = 9 }) call(b, "Duel.Again", true) wipe() call(c, "Duel.Ask", 1, 1) call(a, "Duel.Answer", true, 1)
+check("уехал с другим: ждавший реванша узнал сразу", last(b, "Duel.Off") and last(b, "Duel.Off").kind == "bye") call(c, "Duel.Leave")
+-- Обрыв связи и замирания телефона
+for _, gap in { { 20, 32 }, { 20, 41 } } do
+	check("новая гонка", fresh()) limit.lost = 0 ea, eb, lanes = race(c, b, { cut = gap }, {})
+	check(`обрыв {gap[2] - gap[1]} с: всё засчитано`, limit.lost == 0 and ea.mine == math.floor(lanes[c].s.d), `{ea.mine} из {math.floor(lanes[c].s.d)}, отброшено {limit.lost}`)
+end
+for _, nap in { { 2, 0.5 }, { 7, 1.4 } } do
+	check("новая гонка", fresh()) signals = {} ea, eb, lanes = race(c, b, { freeze = nap }, { stop = 30 })
+	local s = lanes[c].s
+	check(`замирания {nap[2]} с раз в {nap[1]} с: время гонки не теряется`, (s.caught or s.t > 59) and next(signals) == nil and ea.mine == math.floor(s.d), string.format("%.1f с, %d м, пойман %s %s", s.t, ea.mine, tostring(s.caught), tostring(next(signals))))
+end
+-- Чужие номера кусков
+check("новая гонка", fresh()) call(c, "Duel.Ready") call(b, "Duel.Ready") Duels.tick() now += Rules.LEAD_IN + 1 wipe()
+do local s, reel = Rules.new(1, 1), Tape.new() local dt, input = Tape.write(reel, 1 / 60, 1 / 60, { steer = 0, jump = false, nitro = false }) Tape.ride(s, dt, input) local _, piece = Tape.cut(reel, s)
+	for i = 1, 200 do calls["Duel.Tape"].handler(c, 90000 + i, piece) end calls["Duel.Tape"].handler(c, 1, piece) calls["Duel.Tape"].handler(c, 1, piece)
+	check("далёкие номера и повторы сопернику не идут", count(b, "Duel.His") == 1, count(b, "Duel.His")) end
+call(c, "Duel.Leave")
+-- Перезаход остывания не снимает
+check("новая гонка", fresh()) call(c, "Duel.Leave") pass(2000) call(c, "Duel.Ask", 2, 1) call(b, "Duel.Answer", false, 1) r = call(c, "Duel.Can", 2) check("отказ помнится по номеру игрока", r.code == "Cooldown", r.code)
 -- Подделки
 for name, o in { fast = { dt = 1 / 20 }, revive = { cheat = function(i) i.revive = true end } } do
 	check("новая гонка", fresh()) ea, eb = race(c, b, o, { stop = 25 })
