@@ -159,12 +159,13 @@ local function breath(g: G): number -- дует сама: потом ветер 
 	return blowing(g) * (1 - Giants.step(g.t, 0.46, 0.58))
 end
 
--- Петля: лента идёт дальше, а по дороге делает оборот. from и long: где он начинается и сколько тянется.
+-- Вихрь: лента идёт дальше, а по дороге делает оборот над самой землёй, как позёмка. Стоячее кольцо висело бы над дорогой обручем. from и long: где он начинается и сколько тянется.
 local function loop(q: number, from: number, long: number, r: number, along: Vector3): Vector3
 	local u = math.clamp((q - from) / long, 0, 1)
 	local a = 2 * math.pi * u * u * (3 - 2 * u)
-	r *= 1.15 - 0.4 * u -- завиток, а не ровное кольцо
-	return along * (r * math.sin(a)) + Vector3.new(0, r * (1 - math.cos(a)), 0)
+	r *= 1.35 - 0.8 * u -- завиток сужается внутрь себя
+	local over = along:Cross(Vector3.yAxis) * 0.95 + Vector3.yAxis * 0.35
+	return along * (r * math.sin(a)) + over * (r * (1 - math.cos(a)))
 end
 -- На обороте лента вперёд почти не идёт, иначе петля сплющится и края ленты лягут друг на друга.
 local function pause(q: number, from: number, long: number): number

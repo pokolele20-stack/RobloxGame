@@ -2707,7 +2707,7 @@ local function slow()
 	press(win(L.t("hatch")))
 	press(cross())
 	hatched("окно закрыли раньше ответа", Enum.KeyCode.Space)
-	check("после сцены лагерь целый", not title() and go())
+	check("после сцены лагерь целый", not title() and go(), `окно {title()}, старт {go()}`)
 	-- Открыл яйцо и сразу «Старт»: сцена не пропадает, заезд начинается после неё.
 	C.sim = nil
 	open("nests")
