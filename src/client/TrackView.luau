@@ -145,6 +145,30 @@ local function breathe()
 	end
 end
 
+-- Стоит ли предмет на месте великана: сколько места ему нужно, видно по его файлу в giants.
+local function near(spot: Strike.Spot, d: number, x: number): boolean
+	local zone, pace = spot.zone, Balance.yetiPace(spot.d)
+	local side = if zone == 8 and spot.dice[1] < 0.5 then -1 else 1
+	x *= side
+	if x < HALF - 1 or x > HALF + 135 then
+		return false
+	end
+	local back, front = 45, 79
+	if zone == 3 then
+		front += 150 -- краб стоит там, откуда бежит волна
+	elseif zone == 5 or zone == 6 then
+		front += pace * 0.55 -- осьминог и бегемот стоят тем дальше, чем быстрее сани
+	elseif zone == 7 then
+		front += math.clamp(pace * 0.8, 62, 300)
+	elseif zone == 8 then
+		front += 40
+	end
+	if zone >= 4 and zone <= 6 and x < HALF + 60 then
+		back = 110
+	end
+	return d > spot.d - back and d < spot.d + front
+end
+
 local function build(index: number, chunk: Chunk)
 	local folder = chunk.folder
 	local from = index * Track.CHUNK
@@ -157,12 +181,11 @@ local function build(index: number, chunk: Chunk)
 			table.insert(gaps, { item.d, item.d + (item.move :: number) })
 		end
 	end
-	-- Великан стоит справа: на его месте нет ни деревьев, ни камней, ни флагов.
+	-- На месте великана нет ни деревьев, ни камней, ни флагов.
 	local giants = if introNow then {} else Track.giantsOf(seedNow)
 	local function room(d: number, x: number): boolean
 		for _, spot in giants do
-			local far = if Strike.SHAPE[spot.zone] == "wave" then 150 else 0 -- краб стоит там, откуда бежит волна
-			if d > spot.d - 45 and d < spot.d + 79 + far and x > HALF - 1 and x < HALF + 135 then
+			if near(spot, d, x) then
 				return false
 			end
 		end

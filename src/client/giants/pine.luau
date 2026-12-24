@@ -130,10 +130,10 @@ end
 
 -- Выскакивает рядом с санями, а не в них: край бугра всё равно накрывает землёй.
 local function beside(g: G, x: number, wide: number): number
-	if math.abs(x - g.at.x) >= wide then
+	if math.abs(x - g.ride.x) >= wide then
 		return x
 	end
-	local left, right = g.at.x - wide, g.at.x + wide
+	local left, right = g.ride.x - wide, g.ride.x + wide
 	return if right > 28 or left > -28 and x - left < right - x then left else right
 end
 
@@ -176,7 +176,7 @@ local look: Giants.Look = {
 	end,
 	gone = function(g: G)
 		local far = g.data.far
-		return if far then g.at.d > far + 40 or g.since > 5 else g.at.d > g.spot.d + 900
+		return if far then g.ride.d > far + 40 or g.since > 5 else g.ride.d > g.spot.d + 900
 	end,
 	frame = function(g: G, dt: number)
 		local t, data = g.t, g.data
@@ -198,7 +198,7 @@ local look: Giants.Look = {
 			g.was, g.speed = Vector3.zero, Vector3.zero
 			if now == 4 then
 				-- Впереди саней: чем быстрее едут, тем раньше проедут мимо.
-				data.far = g.at.d + g.at.v * math.clamp(1.75 - (g.at.v - 100) * 0.002, 1.05, 1.75) + 14
+				data.far = g.ride.d + g.ride.v * math.clamp(1.75 - (g.ride.v - 100) * 0.002, 1.05, 1.75) + 14
 				TrackView.sweep(data.far - 34, data.far + 34, 62, 34, Vector3.new(-20, 0, 0))
 			elseif now > 0 then
 				data.x = beside(g, data.spots[now].x, if now == 3 then 21 else 15)
@@ -337,7 +337,7 @@ local look: Giants.Look = {
 		local x = g.data.x
 		if x and g.track == "main" then
 			local k = math.clamp((g.t + 0.1) / 0.3, 0, 1) * math.clamp((1.24 - g.t) / 0.2, 0, 1)
-			local away = if x > g.at.x then -1 else 1
+			local away = if x > g.ride.x then -1 else 1
 			g.data.cam = (g.data.cam or 0) + (away * k * 7 - (g.data.cam or 0)) * 0.12
 			pos.x += g.data.cam
 		end

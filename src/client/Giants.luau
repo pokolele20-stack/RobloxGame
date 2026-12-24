@@ -30,17 +30,18 @@ export type Look = {
 	main: { Key }, hit: { Key }, miss: { Key }, pass: { Key }, -- до удара и сам удар; задел; увернулись; встреча не состоялась
 	soft: { [string]: { number } }, -- мягкое: частота, затухание, насколько отстаёт от рывков тела
 	feet: { { string } }, -- лапы: плечо, локоть, кисть и, если лап больше двух, имя своего PlantL
-	gaze: { neck: string, head: string, eyes: { string }, lids: { string }, up: number }?,
+	gaze: { neck: string, head: string, eyes: { string }, lids: { string }, up: number, shut: number? }?, -- shut: при каком наклоне веко закрыто, обычно -78
 	reach: number, -- сколько studs от Root до края тела в миг удара, 0: место удара от саней не зависит
 	cues: { { at: number, act: (Giant) -> () } },
 	build: ((Giant) -> ())?,
 	frame: ((Giant, number) -> ())?,
 	mark: ((Giant, Strike.Live) -> ())?, -- своя метка вместо общей
-	place: ((number) -> number)?, -- вместо d, если место зависит от скорости саней
-	turn: number?, -- когда начинается hit или miss, секунды от удара (обычно 0,45)
+	-- Ниже необязательное. Чего нет, то как у моржа.
+	ahead: { number }?, -- стоит дальше d на столько секунд езды: { секунды, не меньше, не больше }. Растянутый удар виден целиком
+	turn: number | ((Giant) -> number) | nil, -- когда начинается hit или miss, секунды от удара (обычно 0,45)
 	sole: number?, -- какая доля высоты кисти остаётся под стоящей лапой (обычно 0,62: ласт сплющен)
 	gone: ((Giant) -> boolean)?, -- когда его пора убрать, если не сразу за местом удара
-	camera: ((Giant, any, any) -> ())?, -- поправка камеры сверх общей: место и взгляд
+	camera: ((Giant, any, any) -> ())?, -- поправка камеры сверх общей: место и взгляд. Сани в g.ride
 }
 export type Giant = {
 	look: Look, spot: Strike.Spot, rig: Rig.Rig, zone: Zones.Zone, folder: Folder,
@@ -49,8 +50,9 @@ export type Giant = {
 	names: { string }, slot: { [string]: number }, dense: { [string]: { number } }, now: { number }, from: { number }, out: { number }, vel: { number },
 	fixed: { [string]: CFrame }, -- кости, которые стоят в мире сами по себе (сугроб, волна)
 	root: CFrame, home: CFrame, was: Vector3, speed: Vector3, jerk: Vector3, yaw: number, pitch: number, blink: number,
+	pace: number, at: number, -- с какой скоростью едут сани при встрече; где он стоит на дороге
+	ride: { d: number, x: number, v: number }, -- сани сейчас: место, вбок, скорость
 	edge: number, foot: { [number]: Vector3 }, dust: { [string]: { any } }, sled: Vector3, data: { [string]: any },
-	at: { d: number, x: number, v: number }, -- сани: место, вбок, скорость
 }
 
 local Giants = {}
@@ -92,21 +94,24 @@ local function put(list: { number }, i: number, v: { number }, flip: boolean)
 	end
 end
 
-local function spawn(spot: Strike.Spot, v: number): Giant?
+-- after: где стоит следующий великан.
+local function spawn(spot: Strike.Spot, s: Sim.State, after: number): Giant?
 	local zone = Zones.list[spot.zone]
 	local look = lookOf(zone.id)
 	if not look or not Rig.exists(look.id) then
 		return nil
 	end
-	if look.place then
+	local pace = math.max(s.v, s.stats.cruise * 0.9)
+	local more = look.ahead
+	if more then
 		look = table.clone(look)
-		look.d = (look.place :: (number) -> number)(v)
+		look.d += math.clamp(pace * more[1], more[2], more[3])
 	end
 	local rig = Rig.new(look.id, nil, nil, "normal", look.id)
 	Rig.resize(rig, look.height / rig.height)
 	local folder = Instance.new("Folder")
 	folder.Name, folder.Parent = "Giant", Rig.root
-	local names, slot = { "Root", "Gaze", "PlantL", "PlantR" }, {} :: { [string]: number }
+	local names, slot = { "Root", "Gaze", "PlantL", "PlantR", "Way" }, {} :: { [string]: number }
 	for _, node in rig.nodes do
 		table.insert(names, node.name)
 	end
@@ -141,8 +146,8 @@ local function spawn(spot: Strike.Spot, v: number): Giant?
 		names = names, slot = slot, dense = dense, now = table.clone(first), from = table.clone(first), out = table.clone(first), vel = table.create(#first, 0),
 		fixed = {}, root = CFrame.identity, home = Path.frame(spot.d + look.d, look.x, -2.4) * CFrame.Angles(0, (90 + look.yaw) * RAD, 0),
 		was = Vector3.zero, speed = Vector3.zero, jerk = Vector3.zero, yaw = 0, pitch = 0, blink = 1,
-		edge = 0, foot = {}, dust = {}, sled = Vector3.zero, data = {},
-		at = { d = 0, x = 0, v = v },
+		pace = pace, at = spot.d + look.d, ride = { d = s.d, x = s.x, v = pace },
+		edge = 0, foot = {}, dust = {}, sled = Vector3.zero, data = { after = after },
 	}
 	if look.build then
 		look.build(g)
@@ -219,7 +224,7 @@ local function gaze(g: Giant, dt: number)
 		return
 	end
 	local w = math.clamp(g.now[g.slot.Gaze + 1], 0, 1)
-	local p = g.root:PointToObjectSpace(g.sled)
+	local p = ((g.data.body or g.root) :: CFrame):PointToObjectSpace(g.sled)
 	local yaw = math.clamp(math.atan2(-p.X, -p.Z) / RAD, -75, 75)
 	local pitch = math.clamp(math.atan2(p.Y - z.up * g.rig.scale, Vector2.new(p.X, p.Z).Magnitude) / RAD, -40, 25)
 	local k = 1 - math.exp(-dt * 7)
@@ -240,7 +245,7 @@ local function gaze(g: Giant, dt: number)
 		local shut = 1 - math.abs(g.blink / 0.08 + 1)
 		for _, lid in z.lids do
 			local i = g.slot[lid] + 1
-			g.now[i] += (-78 - g.now[i]) * math.max(0, shut)
+			g.now[i] += ((z.shut or -78) - g.now[i]) * math.max(0, shut)
 		end
 	end
 end
@@ -265,8 +270,8 @@ local function plant(g: Giant, k: number, names: { string }, w: number)
 	local spot = g.foot[k]
 	if not spot then
 		local at = c.world.Position
-		local x = Path.frame(g.spot.d + g.look.d):PointToObjectSpace(at).X
-		spot = Vector3.new(at.X, Path.frame(g.spot.d + g.look.d).Y + Giants.floor(x) + (c.home :: Vector3).Y * (g.look.sole or 0.62), at.Z)
+		local x = Path.frame(g.at):PointToObjectSpace(at).X
+		spot = Vector3.new(at.X, Path.frame(g.at).Y + Giants.floor(x) + (c.home :: Vector3).Y * (g.look.sole or 0.62), at.Z)
 		g.foot[k] = spot
 	end
 	local want = c.world.Position:Lerp(spot, w)
@@ -519,12 +524,13 @@ function Giants.update(dt: number, s: Sim.State)
 	local g = now
 	if not g then
 		-- Новичок видит только холм: великаны проснутся в следующем заезде.
-		for _, spot in Track.giantsOf(s.seed) do
+		local all = Track.giantsOf(s.seed)
+		for i, spot in all do
 			if spot.d > s.d + math.clamp(s.v * 4.8, SEE, 1040) then
 				break
 			elseif spot.id > last and spot.d > s.d + 60 and (not s.stop or spot.d < s.stop) then
 				last = spot.id
-				g = spawn(spot, math.max(s.v, s.stats.cruise * 0.9))
+				g = spawn(spot, s, if all[i + 1] then all[i + 1].d else math.huge)
 				now = g
 				break
 			end
@@ -553,13 +559,13 @@ function Giants.update(dt: number, s: Sim.State)
 	g.struck = g.struck or live ~= nil
 	local look = g.look
 	g.sled = Path.frame(s.d + 6, s.x, 4 + s.y).Position
-	g.at.d, g.at.x, g.at.v = s.d, s.x, v
+	g.ride.d, g.ride.x, g.ride.v = s.d, s.x, v
 	-- Край удара: рядом с санями, а не на них. Задетых сносит снегом, зверь в упряжку не падает.
 	local first = live and live.blows[1]
 	if first and look.reach > 0 and g.t < 0 then
 		g.edge = math.max(first.x - first.r, s.x + 8)
 	end
-	if g.track == "main" and g.t > (look.turn or 0.45) then
+	if g.track == "main" and g.t > (if type(look.turn) == "function" then look.turn(g) else (look.turn :: number?) or 0.45) then
 		switch(g, if g.hit then "hit" else "miss")
 	end
 	sample(g)
@@ -571,12 +577,14 @@ function Giants.update(dt: number, s: Sim.State)
 		look.frame(g, dt)
 	end
 	local short = if look.reach > 0 then (g.edge + look.reach - look.x) * math.min(o[i + 4], 1) else o[i + 4]
-	g.root = Path.frame(g.spot.d + look.d + o[i + 6], look.x + short, o[i + 5]) * CFrame.Angles(0, (90 + look.yaw + o[i + 2]) * RAD, 0) * CFrame.Angles(o[i + 1] * RAD, 0, o[i + 3] * RAD)
+	g.root = Path.frame(g.at + o[i + 6], (g.data.placeX or look.x) + short, o[i + 5]) * CFrame.Angles(0, ((g.data.placeYaw or 90 + look.yaw) + o[i + 2]) * RAD, 0) * CFrame.Angles(o[i + 1] * RAD, 0, o[i + 3] * RAD)
 	-- Рывок тела в его же осях: от него мотает мягкое.
-	local at = (g.root * CFrame.new(0, 20, 0)).Position
+	-- У длинного тела, которое идёт по кривой, рывок берётся от головы: g.data.body.
+	local body: CFrame = g.data.body or g.root
+	local at = if g.data.body then body.Position else (body * CFrame.new(0, 20, 0)).Position
 	if dt > 0 then
 		local speed = if g.was == Vector3.zero then Vector3.zero else (at - g.was) / dt
-		local jerk = g.root:VectorToObjectSpace((speed - g.speed) / math.max(dt, 1 / 120))
+		local jerk = body:VectorToObjectSpace((speed - g.speed) / math.max(dt, 1 / 120))
 		g.jerk = g.jerk:Lerp(if jerk.Magnitude > 900 then jerk.Unit * 900 else jerk, 0.6)
 		g.speed, g.was = speed, at
 	end
@@ -612,7 +620,7 @@ function Giants.update(dt: number, s: Sim.State)
 		arrows(g.zone, live, s)
 	end
 	wipe()
-	if if look.gone and g.track ~= "pass" then look.gone(g) else s.d > g.spot.d + PAST then
+	if if look.gone and g.track ~= "pass" then look.gone(g) else s.d > g.spot.d + (g.data.past or PAST) then
 		finish()
 	end
 end
@@ -639,7 +647,7 @@ function Giants.camera(d: number, pos: any, look: any): number
 	local late = math.clamp((g.t + 0.25) / 0.35, 0, 1) * math.clamp((1.3 - g.t) / 0.7, 0, 1)
 	pos.d -= 11 * late * late * (3 - 2 * late)
 	-- Тело лежит на дороге: камера проходит мимо него.
-	local far = math.abs(d + pos.d - (g.spot.d + g.look.d))
+	local far = math.abs(d + pos.d - g.at)
 	if g.struck and g.look.reach > 0 and far < 60 then
 		local near = 1 - math.clamp((far - 35) / 25, 0, 1)
 		pos.x += (math.min(pos.x, g.edge - 11) - pos.x) * near * math.clamp((g.t + 0.4) / 0.4, 0, 1)
@@ -650,13 +658,46 @@ function Giants.camera(d: number, pos: any, look: any): number
 	return 4 * k
 end
 
+-- Место впереди саней, где он покажется ещё раз: удар они уже проехали, а ответ на него хотят увидеть. seconds: через сколько после удара сани будут там.
+function Giants.far(g: Giant, seconds: number): number
+	local next = Zones.list[g.spot.zone + 1]
+	local at = math.min(g.spot.d + math.clamp(g.pace * seconds, 235, 1300), if next then next.start - 90 else math.huge)
+	-- На огромной скорости впереди уже просыпается следующий: этот остаётся позади и место ему не занимает.
+	return if g.data.after - g.pace * 3.2 < at + 60 then g.spot.d else at
+end
+-- Переехать туда: d по дороге, x вбок, yaw поворот к дороге. Зовётся, пока он спрятан и сани его уже миновали.
+function Giants.move(g: Giant, d: number, x: number, yaw: number)
+	g.at, g.data.placeX, g.data.placeYaw, g.data.past = d, x, yaw, math.max(PAST, d - g.spot.d + 60)
+	g.home = Path.frame(d, x, -2.4) * CFrame.Angles(0, yaw * RAD, 0)
+end
+
 -- Сломать вал и деревья под собой и качнуть остальное.
-function Giants.crush(g: Giant, x: number, half: number, wide: number)
-	local at = g.spot.d + g.look.d
+function Giants.crush(g: Giant, x: number, half: number, wide: number, where: number?)
+	local at = where or g.at
 	for _, place in TrackView.sweep(at - wide, at + wide, x, half, Vector3.new(-30, 0, 0)) do
 		Fx.puff(place)
 	end
 	Alive.push(at, x, 90, 1)
+end
+
+-- Поза поверх другой: общее остаётся, названное меняется.
+function Giants.over(base: Pose, more: Pose): Pose
+	local out = table.clone(base)
+	for name, v in more do
+		out[name] = v
+	end
+	return out
+end
+-- 0 до a, 1 после b, между ними плавно.
+function Giants.step(t: number, a: number, b: number): number
+	local u = math.clamp((t - a) / (b - a), 0, 1)
+	return u * u * (3 - 2 * u)
+end
+
+-- Поворот вокруг любой оси как добавка к позе: лепестки, крылья, всё, что раскрывается не вокруг своих осей.
+function Giants.swing(g: Giant, name: string, axis: Vector3, angle: number)
+	local x, y, z = CFrame.fromAxisAngle(axis.Unit, angle * RAD):ToEulerAnglesYXZ()
+	add(g, name, x / RAD, y / RAD, z / RAD)
 end
 
 return Giants

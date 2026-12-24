@@ -129,11 +129,9 @@ end
 local PARTS = { "WaveA", "WaveB", "WaveC", "WaveD", "WaveE" }
 
 local look: Giants.Look = {
-	id = "giant_crab", height = TALL, x = HOME, d = 80, yaw = 68, reach = 0, turn = 0.16, sole = 1,
+	id = "giant_crab", height = TALL, x = HOME, d = 5 - STOMP * 70, yaw = 68, reach = 0, turn = 0.16, sole = 1,
 	-- Волна встаёт там, откуда ей ровно секунда до встречи с санями: чем быстрее сани, тем дальше.
-	place = function(v: number): number
-		return 5 - STOMP * (70 + v * 0.25)
-	end,
+	ahead = { -STOMP * 0.25, 0, 1e4 },
 	poses = poses,
 	-- Дорожки после удара начинаются с позы на нуле: сдвиг тела добавляет frame, из прошлого кадра его брать нельзя.
 	main = {
