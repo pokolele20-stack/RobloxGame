@@ -69,7 +69,7 @@ def chase(small):
 
 def dusk():
     """Закат над снегом: небо, солнце и земля."""
-    start(('#2f7bea', '#ffa24a'), sun=(26, -48), power=4.4, warm='#ffdcae', fill=.95); sky = next(n for n in bpy.context.scene.world.node_tree.nodes if n.type == 'VALTORGB').color_ramp; sky.elements[1].position = .72; sky.elements.new(.36).color = (*lin(rgb('#ff8f86')), 1); ground('#fbfaff', bump=.28, hill=4, flat=34)
+    start(('#2f7bea', '#ffa24a'), sun=(26, -48), power=4.4, warm='#ffdcae', fill=.95); sky = next(n for n in bpy.context.scene.world.node_tree.nodes if n.type == 'VALTORGB').color_ramp; sky.elements[1].position = .72; sky.elements.new(.36).color = (*lin(rgb('#ff8f86')), 1); ground('#fbfaff', bump=0, hill=4, flat=34)
 
 def wall(small, empty=0):
     """Вертикальный фон 1080×1920 на закате. wall 1: та же долина без героев, под текст или под человека в кадре."""
@@ -89,16 +89,15 @@ def wall(small, empty=0):
     return shoot('wall_empty' if empty else 'wall', (0, 21, -69), (0, 20.6, 0), 60, (1080, 1920), 64, small=small, roll=0 if empty else -3)
 
 def banner(small):
-    """Широкая шапка профиля: герои по краям, середина спокойная, всё важное в средней полосе 3:1."""
-    dusk(); trees(['snow_a'], 12, 34, 40, (30, 200), (.9, 1.6), 130); prop('mount_a', (-150, -40, 360), 30, 1.6); prop('mount_b', (170, -40, 400), 190, 1.7); prop('mount_a', (10, -50, 420), 120, 1.7)
-    prop('snow_big', (-14, -2, 118), 10, .8); prop('snow_big', (62, -2, 130), 20, .8); prop('snow_big', (-92, -2, 140), 200, .9)
-    def yeti(W): turn(W, 'Jaw', x=-24); turn(W, 'Head', x=6, y=0); turn(W, 'ArmL1', x=88, z=6); turn(W, 'ArmL2', x=44)
-    beast('yeti_king', (-18, -5, 12), -10, 27, line=(('run', .8, ''), ('roar', 2, '')), t=1.3, edit=yeti)
-    ride('sled_husky', (18.5, 3.4, -10), 4, 1.1, pitch=8, roll=5, man=2.9, big=1.25, arms=((-150, 0, -40), (-160, 0, 32)), head=(-4, 4, -6))
-    beast('storm_wolf', (29.5, 1, -6), 6, h=10, t=1.52, edit=lambda W: turn(turn(W, 'Head', y=6), 'Jaw', x=-16)); beast('sun_lion', (7.6, 1, -5), 2, h=10, t=1.63, edit=lambda W: turn(turn(W, 'Head', y=-4, x=-6), 'Jaw', x=-14))
-    puffs([((18.5, 1.4, -4), (4, .9, 3), 60, .8), ((29.5, 1, -4), (3, .7, 3), 34, .6), ((7.6, 1, -3), (3, .7, 3), 34, .6)])
-    light('AREA', (-44, 44, -36), 14000, '#fff0dc', (-24, 20, 6), 16); light('AREA', (14, 34, -56), 7000, '#fff0dc', (20, 8, -8), 18)
-    return shoot('banner', (0, 13, -64), (0, 11, 0), 40, (1800, 1000), 64, small=small)
+    """Фон профиля TikTok, 3:2. Видна только верхняя полоса (примерно 2,5:1), низ уходит в белый, справа кнопки: герои слева и по центру у верхнего края."""
+    dusk(); trees(['snow_a'], 12, 26, 50, (90, 260), (.8, 1.3), 170)
+    prop('snow_big', (128, -14, 330), 20, .8); prop('snow_big', (-118, -14, 330), 200, .8)
+    def yeti(W): turn(W, 'Jaw', x=-24); turn(W, 'Head', x=2, y=6); turn(W, 'ArmL1', x=88, z=6); turn(W, 'ArmL2', x=44)
+    beast('yeti_king', (-.5, 0, 14), 8, 22.5, line=(('run', .8, ''), ('roar', 2, '')), t=1.3, edit=yeti)
+    ride('sled_husky', (16.5, 2.8, -10), 6, 1.0, pitch=8, roll=5, man=3.0, big=1.3, arms=((-150, 0, -40), (-160, 0, 32)), head=(-4, 4, -6))
+    puffs([((16.5, 1, -4), (4, .8, 3), 60, .8), ((0, 1, 2), (9, 1, 3), 50, 1.2)])
+    light('AREA', (-34, 44, -36), 14000, '#fff0dc', (0, 18, 6), 16); light('AREA', (14, 34, -56), 7000, '#fff0dc', (16, 8, -8), 18)
+    return shoot('banner', (0, 13, -64), (0, .6, 0), 40, (1500, 1000), 48, small=small)
 
 def giants(small):
     """Маленький зверь на руках, над игроком нависли редкие великаны."""
