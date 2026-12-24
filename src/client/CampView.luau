@@ -759,8 +759,8 @@ end
 ---------------------------------------------------------------------------
 -- Игрок на своей дорожке
 ---------------------------------------------------------------------------
--- fresh: с прошлого раза успел выйти. free: когда экран последний раз был занят окном: та же клавиша, что его закрыла, с дорожки не сводит. back: сколько секунд уже идёт назад. body: его тело, бег по ленте считает код: круг замкнут, на повторе ничего не дёргается.
-local gym = { on = false, fresh = true, from = 0, free = 0, since = 0, clock = 0, still = 0, back = 0, stride = 0, root = nil :: BasePart?, body = nil :: Double.Double?, track = nil :: AnimationTrack?, hum = nil :: Humanoid? }
+-- play: встал и ещё не играет: игра начинается сама. lesson: встал по шагу обучения. fresh: с прошлого раза успел выйти. free: когда экран последний раз был занят окном: та же клавиша, что его закрыла, с дорожки не сводит. back: сколько секунд уже идёт назад. body: его тело, бег по ленте считает код: круг замкнут, на повторе ничего не дёргается.
+local gym = { on = false, play = false, lesson = false, fresh = true, from = 0, free = 0, since = 0, clock = 0, still = 0, back = 0, stride = 0, root = nil :: BasePart?, body = nil :: Double.Double?, track = nil :: AnimationTrack?, hum = nil :: Humanoid? }
 
 local BELT_SPEED = 24
 -- Поза ставится после анимаций персонажа, поверх них.
@@ -837,7 +837,10 @@ end
 Hud.leaveMill = Camp.leave
 -- Игра кончилась, он остаётся на ленте с теми же кнопками. «Назад», которое её закончило, ещё нажато: с дорожки оно сводит, только если держать и дальше.
 function Hud.onMill()
-	gym.back, gym.free = -1, os.clock()
+	gym.back, gym.free, gym.play = -1, os.clock(), false
+	if gym.on then
+		Hud.belt(true)
+	end
 end
 -- Встать на свою дорожку, где бы игрок ни был.
 function Hud.goMill()
@@ -874,9 +877,9 @@ local function train(dt: number, plot: Plot, root: BasePart)
 		gym.still = if inside and hum.MoveDirection.Magnitude < 0.1 then gym.still + dt else 0
 		if inside and (gym.fresh or gym.still > 0.25) then
 			gym.on, gym.fresh, gym.from, gym.since, gym.clock, gym.back = true, false, os.clock(), os.clock(), 0, 0
+			gym.play, gym.lesson = true, Guide.on("g_mill")
 			gym.root, gym.body = root, Double.wear()
 			pace(hum, true)
-			Hud.belt(true)
 			Sound.play("level")
 		elseif not inside then
 			gym.fresh = true
@@ -891,6 +894,15 @@ local function train(dt: number, plot: Plot, root: BasePart)
 	end
 	if not Hud.free() or os.clock() - gym.from < 0.3 then
 		gym.free = os.clock()
+	elseif gym.play then
+		-- Встал и пробежал пару шагов: игра начинается сама. Не началась: внизу те же кнопки, что после неё.
+		gym.play = false
+		if Hud.mill_ then
+			task.spawn(Hud.mill_, gym.lesson)
+		end
+		if not Hud.training then
+			Hud.belt(true)
+		end
 	end
 	-- Шаг назад сводит с дорожки: назад от ленты или к камере, но не случайное касание. Остальные движения и прыжок не сводят.
 	local go, look = hum.MoveDirection, Env.camera().CFrame.LookVector

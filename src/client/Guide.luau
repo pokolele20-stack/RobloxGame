@@ -93,6 +93,9 @@ end
 function Guide.active(): boolean
 	return shown ~= nil
 end
+function Guide.on(id: string): boolean
+	return shown == id
+end
 
 local function stopLook()
 	if look then

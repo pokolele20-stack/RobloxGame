@@ -169,6 +169,7 @@ end
 -- прыжок перед первым комом в своём. Каждая подсказка пройдена, когда игрок сделал то, что она показывала. Не сделал за TEACH секунд: до следующей игры.
 local SOON = 1.25 -- за столько секунд до вещи
 local TEACH = 40
+local LESSON = 10 -- по шагу обучения игра кончается сама через столько секунд после подсказок: дальше следующий шаг
 local function teach(d: any)
 	local play, know = d.play, d.teach
 	if know.side and play.lane == know.side then
@@ -245,6 +246,11 @@ local function step(d: any, dt: number)
 	d.scene:step(dt, t, play)
 	if d.teach then
 		teach(d)
+	elseif d.lesson then
+		d.lesson -= dt
+		if d.lesson <= 0 then
+			d.hud.choice = "stop"
+		end
 	end
 	local rate = d.rate()
 	d.hud:set(d.base + rate * (Balance.MILL_TRAIN * (d.t - d.based) + play.gain - d.sure - d.flight), State.data.world)
@@ -319,8 +325,8 @@ local function finish(d: any)
 	end)
 end
 
--- Возвращается, когда игрок снова на дорожке в лагере.
-function Mill.start()
+-- Возвращается, когда игрок снова на дорожке в лагере. lesson: сюда привёл шаг обучения.
+function Mill.start(lesson: boolean?)
 	local char = Env.player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	if Hud.training or not hum then
@@ -335,6 +341,9 @@ function Mill.start()
 	local info = Hud.ask("Mill.Start")
 	if not info then
 		Hud.training, Hud.milling = false, false
+		if Hud.onMill then
+			Hud.onMill()
+		end
 		return
 	end
 	local was = false
@@ -350,6 +359,7 @@ function Mill.start()
 		end
 		local ok, err = pcall(function()
 			now = begin(info)
+			now.lesson = if lesson then LESSON else nil
 			links = listen(now)
 		end)
 		if not ok then
