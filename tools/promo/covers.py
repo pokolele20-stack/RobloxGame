@@ -14,6 +14,29 @@ def icon(small):
     light('AREA', (16, 24, -16), 1800, '#fff0dc', (6, 12, 12), 12)
     return shoot('icon', (-.3, 5.4, -28), (.4, 9.0, 0), 44, (1024, 1024), small=small, roll=-5)
 
+def avatar(small, back='#ff9a2e', hill='#f27a14'):
+    """Аватарка канала: голова короля йети наклейкой с белым кантом на ровном фоне, под круглую обрезку."""
+    from PIL import Image, ImageDraw; from scipy import ndimage
+    start(('#7fb4ff', '#e8f4ff'), sun=(34, -30), power=2.7, warm='#fff3e0', fill=.8); sc = bpy.context.scene; sc.render.film_transparent = True; sc.render.image_settings.color_mode = 'RGBA'
+    def head(W):        # всё, кроме головы, стягивается в точку внутри черепа
+        turn(turn(W, 'Head', x=2), 'Jaw', x=-26); keep = {'Head'}
+        for _ in range(6): keep |= {k for k, q in W['_tree'].items() if q in keep}
+        for n in W['_tree']:
+            if n not in keep: W[n][:3] = W['Head'][:3]; W[n][3:] = np.eye(3).ravel() * 1e-4
+    made = beast('yeti_king', (0, 0, 0), 12, 16.5, line=(('idle', 3, ''),), t=1.0, edit=head, glow=1.25)
+    vs = [v for m in made for v in m.data.vertices if (v.co - made[0].data.vertices[0].co).length < 30]; z = [v.co.z for v in vs]; lo, hi = min(z), max(z); brow, chin = lo + .63 * (hi - lo), lo + .19 * (hi - lo)
+    for v in vs:        # корона и борода короче, чтобы лицо заняло круг
+        if v.co.z > brow: v.co.z = brow + (v.co.z - brow) * .5
+        elif v.co.z < chin: v.co.z = chin + (v.co.z - chin) * .6
+    light('AREA', (-20, 12, -20), 900, '#fff0dc', (0, 12, 0), 12); light('AREA', (20, 18, 10), 1800, '#ff7ad0', (0, 13, 0), 10)
+    f = shoot('avatar', (-1, 9.5, -34), (0, 14, 0), 46, (1400, 1400), small=small, roll=-4, bloom=0); im = Image.open(f).convert('RGBA')
+    im = im.crop(im.getchannel('A').point(lambda v: 255 * (v > 40)).getbbox()); y, x = np.nonzero(np.array(im)[..., 3] > 40); far = lambda c: np.hypot(x - im.width / 2, y - c).max()
+    cy = min(range(0, im.height, 2), key=far); k = 452 / far(cy); im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)     # голова вписана в круг с запасом на кант
+    pad = Image.new('RGBA', (1024, 1024)); pad.paste(im, ((1024 - im.width) // 2, 512 - round(cy * k))); a = pad.getchannel('A')
+    away = ndimage.distance_transform_edt(~ndimage.binary_fill_holes(np.array(a) > 128)); fat = lambda r: Image.fromarray((np.clip(r + .5 - away, 0, 1) * 255).astype('uint8'))
+    res = Image.new('RGBA', (1024, 1024), back); ImageDraw.Draw(res).polygon([(0, 1024), (0, 640), (150, 520), (270, 650), (400, 560), (560, 760), (700, 600), (800, 660), (900, 500), (1024, 620), (1024, 1024)], fill=hill)
+    res.paste('#b8500a', (0, 14), fat(24)); res.paste('#ffffff', (0, 0), fat(24)); res.paste('#241536', (0, 0), fat(7)); res.alpha_composite(pad); res.convert('RGB').save(f); return f
+
 def rope(a, b, color='#b5783f', r=.12, sag=.6):
     a, b = np.array(a, float), np.array(b, float); T = np.linspace(0, 1, 9); P = [a + (b - a) * t - np.array((0, 4 * sag * t * (1 - t), 0)) for t in T]
     for p, q in zip(P, P[1:]):
