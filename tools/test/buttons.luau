@@ -1922,6 +1922,7 @@ local function rebirth()
 	task.wait(1.1) -- скорость на экран приходит раз в секунду
 	tap("начать заново", win(L.t("rebirth_do")), function() return data.Rebirths == 1 and data.Speed < 1000 and money() < 1e8 end) -- не ноль: «Путь каюра» мог тут же дать награду
 	check("окно закрылось", till(function() return title() == nil end))
+	hatched("перерождение", Enum.KeyCode.Space)
 end
 
 ---------------------------------------------------------------------------
@@ -2721,6 +2722,7 @@ local function slow()
 	sync()
 	task.wait(1.5)
 	twice("начать заново", win(L.t("rebirth_do")), "Rebirth")
+	hatched("перерождение на медленной сети")
 	-- Яйцо открыто, окно тут же закрыто: после сцены лагерь целый.
 	data.Nests = {}
 	nest("egg_snow", -1)

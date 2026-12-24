@@ -8,7 +8,6 @@ local TEXT: { [string]: { string } } = {
 	big_bo = { "Big Bo", "Большой Бо" },
 	big_bo_call = { "Call me when you get caught", "Поймают, зови меня" },
 	offline_gain = { "+%s speed", "+%s скорости" },
-	rebirth_done = { "Rebirth done", "Перерождение" },
 	rebirth_have = { "Speed %s of %s", "Скорость %s из %s" },
 	top_empty = { "No races yet", "Пока никого" },
 	top_best = { "All time", "За всё время" },

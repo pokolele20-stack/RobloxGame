@@ -23,6 +23,7 @@ local L = require(script.Parent.L10n)
 local State = require(script.Parent.State)
 local Hud = require(script.Parent.Hud)
 local Hatch = require(script.Parent.Hatch)
+local Reborn = require(script.Parent.Reborn)
 local Sound = require(script.Parent.Sound)
 local PetIcon = require(script.Parent.PetIcon)
 local Skills = require(script.Parent.Skills)
@@ -1066,9 +1067,7 @@ function builders.rebirth(b: Frame, data: any)
 		end
 		if ask("Rebirth") then
 			Windows.close()
-			Hud.flash("FFFFFF")
-			Hud.pop(L.t("rebirth_done"))
-			Sound.play("win")
+			Reborn.show({ was = Balance.rebirthMult(data.rebirths), will = Balance.rebirthMult(data.rebirths + 1), slot = Balance.teamSlots(data.rebirths + 1, false) > Balance.teamSlots(data.rebirths, false) })
 		end
 	end, { anchor = V2(1, 1), px = Ui.fitpx(L.t("rebirth_do"), 260, 34, true) })
 	table.insert(timers, function()

@@ -10,7 +10,7 @@ bash tools/roblox/publish.sh draft | tail -2
 export RBX_VERSION=$(cat out/draft)
 for a in "$@"; do (
   # hatch:strip_<зверь>: раскадровка движения, 6 кадров в секунду (tools/preview/strip.sh).
-  case $a in hatch:strip_*) exec bash tools/preview/strip.sh "${a#hatch:}";; esac
+  case $a in hatch:strip_*) exec bash tools/preview/strip.sh "${a#hatch:}";; reborn:strip*) SCENE=reborn exec bash tools/preview/strip.sh "reborn_${a#reborn:}";; esac
   s=${a%%:*} s=$s$(tr -dc a-z0-9 <<< "${a#"$s"}")
   python3 -I - "$s" "$a" <<'PY'
 import sys, pathlib
