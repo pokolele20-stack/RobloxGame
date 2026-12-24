@@ -39,9 +39,9 @@ local SET: { [string]: { side: number?, aim: number, fov: number, out: number?, 
 	pine = { aim = 0, fov = 62, up = 5, top = 26, out = 38 },
 	crystal = { side = -1, aim = 2, fov = 72, up = 4, top = 17, over = 16 },
 	desert = { aim = 0, fov = 63, up = -1, top = 21, back = -8 },
-	lava = { aim = 0, fov = 65, up = -1.5, out = 23, eye = 13, top = 21, back = 8 },
+	lava = { aim = 0, fov = 65, up = -1.5, out = 30, eye = 13, top = 21, back = 8 },
 	candy = { aim = 0, fov = 60, up = 3, top = 11 },
-	shroom = { aim = 0, fov = 55, up = -1.5, top = 13, out = 18 },
+	shroom = { aim = 0, fov = 55, up = -1.5, top = 13, out = 25 },
 	space = { aim = 0, fov = 74, up = 7, top = 16 },
 }
 

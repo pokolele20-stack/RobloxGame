@@ -178,7 +178,8 @@ def desert(g):
             t[2] = [{sd(c, k): v for k, v in (mix('Body', 'TailL1', smooth(19, 26, p[2])) if abs(p[0]) > 30.5 else mix('TailL2', 'TailL1', smooth(18, 28, abs(p[0])))).items()} for p in t[1]]
         elif fox(c, t[3]):
             q = loc(c)
-            if .4 < q[0] < 3.4 and q[1] < -1.6 and q[2] < 10.3: t[2] = [{sd(c, 'PawL'): 1.0}] * 3; t[0] = {'TrunkD': 'Cream', 'TerraD': 'Terra', 'TerraM': 'Terra', 'Terra': 'TerraL'}.get(t[0], t[0])      # поднятая лапа светлая: тёмная читалась палкой
+            if .4 < abs(q[0]) < 3.4 and q[1] < -1.6 and q[2] < 10.3 and t[0] in ('TrunkD', 'TerraD', 'TerraM', 'Terra'): t[0] = 'Cream' if t[0] == 'TrunkD' else 'TerraL'      # светлые носочки: поднятая лапа обращена к игроку теневой стороной, тёмная читалась палкой
+            if .4 < q[0] < 3.4 and q[1] < -1.6 and q[2] < 10.3: t[2] = [{sd(c, 'PawL'): 1.0}] * 3
             elif t[3] == 'ear': t[2] = [{sd(c, 'EarAL' if q[0] > 0 else 'EarBL'): 1.0}] * 3
             else: t[2] = [{sd(c, k): v for k, v in (mix('FoxL', 'HeadL', smooth(12.2, 14.2, loc(p)[2])) if loc(p)[2] > 6 else mix('Body', 'FoxL', smooth(1, 6, loc(p)[2]))).items()} for p in t[1]]
     g.bind(lambda c, q, k: abs(c[0]) < 12 and c[2] > 25 and q != 'tube' and k in ('Gold', 'GoldD', 'GoldL', 'GlowGold'), 'Sun'); g.bone('Sun', 'Body', (0, 0, 35.8)); g.bone('TailL1', 'Body', (34.6, -4, 20)); g.bone('TailL2', 'TailL1', (24, 0, 33.6))
