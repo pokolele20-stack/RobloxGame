@@ -73,9 +73,18 @@ def Potions():
 def YetiEvent():
     def e(W): turn(W, 'Jaw', x=-22); turn(W, 'Head', x=-2, y=8)
     beast('yeti_king', (0, 0, 0), 0, 16, ROAR, 1.3, edit=e); return '#ff5a3c', (0, .6, .72)
-def Revive():
-    prop('sled_start', (0, 0, 0), 34, 1, pitch=8); rider(rot(8, 34) @ seat('sled_start'), 34, 2, pitch=8, big=1.3, face='smile', arms=((-168, 0, -34), (-168, 0, 34)), head=(-6, -14, 0))
-    puffs([((-4, .6, 6), (1.6, .6, 1.6), 18, .9)]); return '#28b0f0'
+def bo(yaw=0, h=16, wave=1.0, tree=True):
+    """Большой Бо с рябиной на плече: улыбка (углы из FACE в src/client/Bo.luau), wave: насколько поднята правая рука."""
+    def e(W):
+        for n, x, y, z in (('LipL', 0, 0, -6), ('BrowL', 4, 0, 6), ('LidL', 6, 0, 0), ('LowL', 22, 0, 0)): turn(W, n, x, y, z); turn(W, n[:-1] + 'R', x, -y, -z)
+        turn(W, 'Chest', 2 * wave, -5 * wave, 3 * wave); turn(W, 'Neck', z=-3 * wave); turn(W, 'ArmR1', 14 * wave, 8 * wave, 44 * wave); turn(W, 'ArmR2', 26 * wave, 0, 96 * wave); turn(W, 'ArmR3', -14 * wave, 0, -6 * wave); keep.update(W)
+    keep = {}; res = beast('big_bo', (0, 0, 0), yaw, h, IDLE, 1.3, edit=e); k = h / json.loads((root / 'assets/models/big_bo.json').read_text())['core'][1]; home = json.loads((root / 'out/models/big_bo.skin.json').read_text())['bones']['Chest']
+    if not tree: return res
+    # Рябина вылеплена в координатах Бо и держится за грудь.
+    c = keep['Chest']; R, A = np.array(c[3:]).reshape(3, 3), rot(0, yaw); g = json.loads((root / 'out/models/bo_rowan.skin.json').read_text()); colors = pal['bo_rowan:normal']['colors']
+    for m in g['meshes'].values(): P, N = [np.array(m[q]).reshape(-1, 3) for q in 'pn']; res.append(mesh('rowan', ((P - home) @ R.T + c[:3]) * k @ A.T, N @ R.T @ A.T, np.array([ramp(colors[a], b) for a, b in zip(m['c'], m['s'])]), material('skin')))
+    return res
+def Revive(): bo(-8); return '#28b0f0', (0, .5, .92)
 def SkipHatch():
     prop('nest', (0, 0, 0), 20, 1.1); crack(prop('egg_snow', (0, .8, 0), 0, 1.25, glow=1.4), 4.4); beast('frost_jerboa', (0, 2.4, 0), 10, 5.4, JOY, 1.1); return '#ffb52e'
 

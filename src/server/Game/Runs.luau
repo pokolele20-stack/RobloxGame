@@ -43,6 +43,7 @@ type Run = {
 	sim: Sim.State, gift: boolean, -- заезд на сервере; положена ли ещё полная шкала из урока рывка
 	next: number, later: { [number]: buffer }, -- какой кусок ленты ждём и те, что пришли раньше него
 	time: number, steps: number, heard: number, halted: boolean, ending: boolean, told: { [string]: boolean }, -- время ленты, запас шагов, когда пришёл кусок, лента остановлена, ждём последние куски, о чём уже сообщено
+	asked: boolean, called: { [number]: number }, -- открывал ли игрок покупку зова; какой по счёту зов был бесплатным и каким до него был день бесплатного
 }
 local active: { [Player]: Run } = {}
 local MAX_RUN = 900
@@ -63,14 +64,14 @@ local rest: { [Player]: number } = {} -- раньше этого времени 
 local shift = 0
 
 -- Занят ли игрок заездом. Заезд, который хранитель давно бы закончил, ничего больше не держит.
--- 20 секунд запаса: выход хранителя, поимка и окно спасения.
+-- 20 секунд запаса: выход хранителя, поимка и окно спасения. Ещё столько же на каждую сцену с Большим Бо.
 function Runs.isRunning(player: Player): boolean
 	local run = active[player]
 	if not run then
 		return false
 	end
-	local _, last = Balance.maxDistance(run.stats, MAX_RUN, run.revives)
-	return Runs.now() - run.started < last + 20
+	local _, last = Balance.maxDistance(run.stats, MAX_RUN, run.revives, run.sim.from)
+	return Runs.now() - run.started < last + 20 * (1 + run.revives)
 end
 -- Едет ли на самом деле: лента идёт, и тренировка вчетверо быстрее. Минута тишины это поимка, окно покупки спасения или свёрнутая игра.
 function Runs.isRiding(player: Player): boolean
@@ -84,25 +85,41 @@ local function close(player: Player)
 	player:SetAttribute("Running", false)
 end
 
-local function allowRevive(player: Player): boolean
+local function allowRevive(player: Player, run: Run, was: number?)
+	run.revives += 1
+	if was then
+		run.called[run.revives] = was
+	end
+	Push("Run.Revive"):Fire(player)
+end
+-- Зов оплачен, а спасать уже некого: он остаётся за игроком до следующей поимки.
+local function keepCall(player: Player, data: P.Data)
+	data.Calls += 1
+	P.changed(player)
+	Push("Run.Revive"):Fire(player, true)
+end
+-- Платный зов. Покупка доходит не сразу: игрок мог сдаться и даже уехать в новый заезд, где его ещё не поймали.
+function Runs.grantRevive(player: Player): boolean
+	local data = P.get(player)
 	local run = active[player]
-	if not run or run.intro or run.ending then
+	if not data then
 		return false
 	end
-	run.revives += 1
-	Push("Run.Revive"):Fire(player)
-	return true
-end
--- Платное спасение. Если заезд уже закончился, покупка всё равно засчитана: игрок получает зелье.
-function Runs.grantRevive(player: Player): boolean
-	if not allowRevive(player) then
-		Push("Journey"):Fire(player, { late = true, item = "potion_speed", count = 1 })
-		return (Inventory.Add(player, "potion_speed", 1, { force = true }))
+	if run and run.asked then
+		run.asked = false
+		allowRevive(player, run)
+	else
+		keepCall(player, data)
 	end
 	return true
 end
 function Runs.canRevive(player: Player): (boolean, string?)
-	return active[player] ~= nil, "Late"
+	local run = active[player]
+	if not run or run.intro or run.ending then
+		return false, "Late"
+	end
+	run.asked = true
+	return true, nil
 end
 
 function Runs.grantLasso(player: Player): boolean
@@ -181,11 +198,12 @@ local function play(player: Player, run: Run, b: buffer)
 		end
 	end
 	-- Готовую ленту можно подобрать перебором и сдать потом. Свёрнутая игра выглядит так же, поэтому это только строка в журнал.
-	if s.revives == 0 and not s.caught and now - run.started - run.time > LATE then
+	if s.revives == 0 and not s.caught and not s.done and now - run.started - run.time > LATE then
 		suspect(player, run, "late", `{math.floor(run.time)} с ленты за {math.floor(now - run.started)} с`)
 	end
 	local d, x = Tape.place(b)
-	if next(run.told) == nil and not (math.abs(d - s.d) < 1 and math.abs(x - s.x) < 1) then
+	-- После закрытых ворот сани у клиента ещё докатываются, это уже не заезд.
+	if next(run.told) == nil and not s.done and not (math.abs(d - s.d) < 1 and math.abs(x - s.x) < 1) then
 		suspect(player, run, "drift", `у клиента {d} и {x}, у сервера {s.d} и {s.x}`)
 	end
 end
@@ -209,11 +227,25 @@ local function settle(player: Player, run: Run): Net.Result
 	close(player)
 	local data = P.get(player)
 	local s = run.sim
-	local distance = math.floor(math.min(s.d, (Balance.maxDistance(run.stats, math.min(MAX_RUN, Runs.now() - run.started), run.revives))))
-	if not data or distance < SHORT then
+	local distance = math.floor(math.min(s.d, (Balance.maxDistance(run.stats, math.min(MAX_RUN, Runs.now() - run.started), run.revives, s.from))))
+	local trip = distance - math.floor(s.from) -- сколько проехано: рекорд считается от начала трассы, остальное от старта
+	if not data then
 		return Net.fail("NoRun")
 	end
-	rest[player] = run.started + run.time + OUT + (s.zone - 1) * BORDER + (s.revives + 1) * CATCH
+	-- Зов возвращается, если в ленте его нет (игрок сдался или вышел, пока Бо был в пути) или закрытые ворота съели больше половины его времени.
+	local wasted = s.done and s.revives > 0 and s.held > Balance.HELD / 2
+	for i = s.revives + (if wasted then 0 else 1), run.revives do
+		if run.called[i] then
+			data.FreeRevive = run.called[i]
+			P.changed(player)
+		else
+			keepCall(player, data)
+		end
+	end
+	if trip < SHORT then
+		return Net.fail("NoRun")
+	end
+	rest[player] = run.started + run.time + OUT + (s.zone - s.home) * BORDER + (s.revives + 1) * CATCH
 	-- Погода та, при которой выехали: иначе финиш выгодно придержать до золотого дождя, а честный, выехав под дождём, теряет половину.
 	local sky = Weather.of(run.window)
 
@@ -248,14 +280,14 @@ local function settle(player: Player, run: Run): Net.Result
 			local _, isNew = Pets.give(player, data, species, mutation, nil, tier)
 			table.insert(caught, { s = species, m = mutation, g = tier, new = isNew })
 			Quests.report(player, "wild", 1)
-			if PetData.pets[species].rarity >= 4 or tier then
+			if PetData.pets[species].rarity >= 4 or PetData.loud(tier) then
 				Push("Announce"):FireAll({ kind = "tame", name = player.DisplayName, s = species, m = mutation, g = tier })
 			end
 		end
 	end
 	escaped[player] = if s.lost then wild[s.lost].pet else nil :: any
 	-- Событие йети: проехал 800 во время события — яйцо йети, один раз за событие.
-	if run.event > 0 and distance >= 800 and data.YetiEvent ~= run.event then
+	if run.event > 0 and trip >= 800 and data.YetiEvent ~= run.event then
 		data.YetiEvent = run.event
 		Inventory.Add(player, "egg_yeti", 1)
 		Inventory.Add(player, "tuft", 1, { force = true })
@@ -263,21 +295,21 @@ local function settle(player: Player, run: Run): Net.Result
 		Quests.report(player, "event", 1)
 	end
 
-	local _, earned = Currency.Earn(player, "Coins", (Balance.distanceCoins(distance) + s.coins * (1 + run.stats.coins)) * sky.coins / P.weather().coins, "run")
+	local _, earned = Currency.Earn(player, "Coins", (Balance.distanceCoins(distance, s.from) + s.coins * (1 + run.stats.coins)) * sky.coins / P.weather().coins, "run")
 	local best = distance > data.Best
 	data.Best = math.max(data.Best, distance)
 	data.Runs += 1
-	Leaderboard.Add(player, "Week", distance)
-	if s.caught then -- настоящий заезд кончается только поимкой: сто метров и «финиш» дела не закрывают
+	Leaderboard.Add(player, "Week", trip)
+	if s.caught or s.done then -- настоящий заезд кончается только поимкой или закрытыми воротами: сто метров и «финиш» дела не закрывают
 		Quests.report(player, "run", 1)
 	end
-	Quests.report(player, "distance", distance)
+	Quests.report(player, "distance", trip)
 	Quests.report(player, "pickup", s.coinCount)
 	Quests.report(player, "near", s.nearCount)
 	Quests.report(player, "smash", s.smashCount)
 	Quests.report(player, "combo", s.topCombo)
 	Pets.fillNests(player)
-	return Net.ok({ coins = earned, eggs = kept, lost = lost, distance = distance, best = best, wild = caught, lost_pet = escaped[player] })
+	return Net.ok({ coins = earned, eggs = kept, lost = lost, distance = distance, trip = trip, best = best, gate = if s.done then s.zone + 1 else nil, wild = caught, lost_pet = escaped[player] })
 end
 
 -- Заезд оборвался: игрок вышел или начал новый. Засчитано всё, что сервер успел проиграть; первая погоня просто начнётся заново.
@@ -289,7 +321,8 @@ function Runs.leave(player: Player)
 	active[player], P.trail[player] = nil, nil
 end
 
-local function start(player: Player): Net.Result
+-- home: из какого мира. На что не хватает «Скорости», то заменяется самым дальним по силам.
+local function start(player: Player, home: number?): Net.Result
 	Runs.leave(player)
 	local data = P.get(player)
 	if not data then
@@ -298,17 +331,20 @@ local function start(player: Player): Net.Result
 	local intro = not data.Intro
 	local stats = P.runStats(player, data)
 	local event = (Workspace:GetAttribute("YetiEvent") :: number?) or 0
+	home = if intro then 1 else math.min(home or #Zones.list, Zones.ready(data.Speed))
+	local open = P.world(data)
 	local seed = if intro then 1 else Workspace:GetAttribute("TrackSeed") :: number
 	local done = if data.Wild.Window >= P.window() then data.Wild.Got else {}
 	active[player] = {
 		seed = seed, started = math.max(Runs.now(), rest[player] or 0), stats = stats, intro = intro,
-		event = if event > os.time() then event else 0, freeUsed = false, revives = 0, window = P.window(),
-		sim = Sim.new(seed, stats, intro, done), gift = not (data.Settings.l_mush or data.Settings.gift),
+		event = if event > os.time() then event else 0, freeUsed = false, revives = 0, window = P.window(), asked = false, called = {},
+		sim = Sim.new(seed, stats, intro, done, home, open), gift = not (data.Settings.l_mush or data.Settings.gift),
 		next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {},
 	}
 	P.trail[player] = P.window()
+	P.Away:Fire(player)
 	player:SetAttribute("Running", true)
-	return Net.ok({ seed = seed, stats = stats, intro = intro, done = done })
+	return Net.ok({ seed = seed, stats = stats, intro = intro, done = done, home = home, open = open })
 end
 
 -- Конец заезда: последний кусок ленты и его номер.
@@ -355,7 +391,7 @@ function Runs.Init()
 			end
 		end
 	end)
-	Net.Handle("Run.Start", { rate = { burst = 3, perSecond = 0.5 }, args = {}, handler = start })
+	Net.Handle("Run.Start", { rate = { burst = 3, perSecond = 0.5 }, args = { T.optional(T.integer(1, #Zones.list)) }, handler = start })
 	-- Лента идёт кусками раз в секунду.
 	Net.Listen("Run.Tape", {
 		rate = { burst = HOLD, perSecond = 3 },
@@ -372,25 +408,31 @@ function Runs.Init()
 		args = { T.integer(1, 1e5), Tape.valid },
 		handler = finish,
 	})
-	-- Бесплатное спасение: раз в сутки, у VIP и пока оно не продаётся раз за заезд.
+	-- Бесплатный зов: раз в сутки, у VIP и пока он не продаётся раз за заезд. Затем оплаченные раньше и не пригодившиеся.
 	Net.Handle("Run.FreeRevive", {
 		rate = { burst = 2, perSecond = 0.5 },
 		args = {},
 		handler = function(player: Player)
 			local data = P.get(player)
 			local run = active[player]
-			if not data or not run or run.freeUsed then
-				return Net.fail("Unavailable")
+			if not data or not run or run.intro or run.ending then
+				return Net.fail("Late")
 			end
 			local day = math.floor(os.time() / 86400)
-			if not Shop.OwnsPass(player, "Vip") and Products.products.Revive.id ~= 0 then
-				if data.FreeRevive == day then
-					return Net.fail("Unavailable")
+			local was = data.FreeRevive
+			local always = Shop.OwnsPass(player, "Vip") or Products.products.Revive.id == 0
+			if not run.freeUsed and (always or was ~= day) then
+				run.freeUsed = true
+				if not always then
+					data.FreeRevive = day
 				end
-				data.FreeRevive = day
+				allowRevive(player, run, was)
+			elseif data.Calls > 0 then
+				data.Calls -= 1
+				allowRevive(player, run)
+			else
+				return Net.fail("Unavailable")
 			end
-			run.freeUsed = true
-			allowRevive(player)
 			P.changed(player)
 			return Net.ok()
 		end,

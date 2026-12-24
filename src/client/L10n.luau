@@ -1,10 +1,12 @@
 --!strict
 -- Тексты: английский, русский включается в настройках. Короткая запись чисел.
--- Слова самые простые, как в популярных играх (Race, Quests, Rebirth, Equip). Не усложнять и не украшать. Одна вещь называется одним словом: заезд race, рывок boost, сбежать escape.
+-- Слова самые простые, как в популярных играх (Race, Quests, Rebirth, Equip). Не усложнять и не украшать. Одна вещь называется одним словом: заезд race, рывок boost, позвать Бо call.
 -- Тон: коротко и по-человечески, без восклицаний. Событие видно по картинке, текст только добавляет то, чего не видно.
 local Eggs = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Eggs"))
 
 local TEXT: { [string]: { string } } = {
+	big_bo = { "Big Bo", "Большой Бо" },
+	big_bo_call = { "Call me when you get caught", "Поймают, зови меня" },
 	offline_gain = { "+%s speed", "+%s скорости" },
 	rebirth_done = { "Rebirth done", "Перерождение" },
 	rebirth_have = { "Speed %s of %s", "Скорость %s из %s" },
@@ -21,8 +23,6 @@ local TEXT: { [string]: { string } } = {
 	intro_go = { "Show me", "Показать" },
 	haul_none = { "Nothing this time", "Ничего" },
 	caught_at = { "%s m", "%s м" },
-	rebirth_at = { "at speed %s", "на скорости %s" },
-	rebirth_ready = { "Ready now", "Уже можно" },
 	some_5_low = { "a secret pet", "секретного зверя" },
 	some_4_low = { "a legendary pet", "легендарного зверя" },
 	some_3_low = { "an epic pet", "эпического зверя" },
@@ -42,8 +42,8 @@ local TEXT: { [string]: { string } } = {
 	jump = { "Jump", "Прыжок" },
 	mush = { "Boost", "Рывок" },
 	m_today = { "Today", "Сегодня" },
-	m_trail = { "Track", "Трасса" },
-	m_sled = { "Sleds", "Сани" },
+	m_up = { "Upgrade", "Прокачка" },
+	m_rebirth = { "Rebirth", "Ребёрт" },
 	m_pets = { "Pets", "Питомцы" },
 	run = { "Go", "Вперёд" },
 	go = { "Race", "Старт" },
@@ -51,7 +51,13 @@ local TEXT: { [string]: { string } } = {
 	shield = { "Shield saved you", "Щит спас" },
 	egg_found = { "Got an egg", "Яйцо твоё" },
 	saved = { "You escaped", "Побег удался" },
-	escape = { "Escape", "Сбежать" },
+	call = { "Call Big Bo", "Позвать Бо" },
+	call_on = { "Bo is coming", "Бо бежит" },
+	call_paid = { "Paid", "Оплачено" },
+	call_kept = { "Bo will come next time", "Бо придёт в следующий раз" },
+	call_late = { "Purchase is loading. Bo will come next time", "Покупка загружается. Бо придёт в следующий раз" },
+	free_gone = { "Free call already used today", "Бесплатный зов сегодня уже был" },
+	held = { "Bo holds it, %d s", "Бо держит, %d с" },
 	free = { "Free", "Бесплатно" },
 	give_up = { "Give up", "Сдаться" },
 	record = { "New record", "Новый рекорд" },
@@ -61,13 +67,13 @@ local TEXT: { [string]: { string } } = {
 	speed = { "Speed", "Скорость" },
 	pets = { "Pets", "Питомцы" },
 	nests = { "Eggs", "Яйца" },
-	upgrades = { "Upgrades", "Улучшения" },
+	upgrades = { "Upgrades", "Прокачка" },
 	shop = { "Shop", "Магазин" },
 	quests = { "Quests", "Задания" },
 	gifts = { "Gifts", "Подарки" },
 	daily = { "Daily", "Награды" },
 	index = { "Pet index", "Коллекция" },
-	rebirth = { "Rebirth", "Перерождение" },
+	rebirth = { "Rebirth", "Ребёрт" },
 	top = { "Leaderboard", "Топ" },
 	settings = { "Settings", "Настройки" },
 	codes = { "Codes", "Коды" },
@@ -88,11 +94,8 @@ local TEXT: { [string]: { string } } = {
 	treadmill = { "Treadmill %d", "Дорожка %d" },
 	max = { "Max", "Максимум" },
 	up_runners = { "Sled speed", "Скорость саней" },
-	up_runners_d = { "+0.6% per level", "+0,6% за уровень" },
 	up_magnet = { "Magnet", "Магнит" },
-	up_magnet_d = { "Grabs coins from farther away", "Дальше тянет монеты" },
 	up_nitro = { "Boost", "Рывок" },
-	up_nitro_d = { "Boost lasts longer", "Рывок длится дольше" },
 	rebirth_gain = { "Speed and coins", "Скорость и монеты" },
 	rebirth_slot = { "+1 pet in your team", "+1 питомец в команду" },
 	rebirth_need = { "Need speed %s", "Нужна скорость %s" },
@@ -153,28 +156,24 @@ local TEXT: { [string]: { string } } = {
 	admin_tread = { "Treadmill", "Дорожка" },
 	admin_yeti = { "Wake the Yeti", "Разбудить йети" },
 	admin_track = { "New track", "Новая трасса" },
-	tip_team = { "Free team slot", "Есть место в команде" },
-	tip_team_d = { "Add your strongest pet", "Возьми самого сильного" },
-	tip_sled = { "+%.0f%% speed", "+%.0f%% скорости" },
-	tip_mill = { "Speed ×%s, now ×%s", "Скорость ×%s, было ×%s" },
 	who = { "Players", "Игроки" },
 	admin_film = { "Watch intro", "Показать фильм" },
 	admin_say = { "Send", "Отправить" },
 	admin_say_hint = { "Message to everyone", "Сообщение всем" },
 	g_nest = { "Open your egg to get a pet", "Открой яйцо, там питомец" },
-	g_mill = { "Run on the treadmill to get speed", "Беги на дорожке, скорость растёт" },
+	g_mill = { "Run on the treadmill. More speed makes your sled faster", "Беги на дорожке. Чем больше скорости, тем быстрее сани" },
 	g_drill = { "Walk up to your pet and train it", "Подойди к питомцу и начни тренировку" },
 	g_team = { "Pick your team. Strong pets run faster", "Собери команду. Сильные питомцы бегут быстрее" },
 	g_ride = { "Press Race or walk through the gate", "Нажми «Старт» или иди к воротам" },
-	g_sled = { "Spend coins on sleds and upgrades", "Трать монеты на сани и улучшения" },
-	g_trail = { "Press Track to see what is ahead", "Нажми «Трасса», там видно, кто впереди" },
+	g_sled = { "Spend coins here to ride farther", "Трать монеты здесь, чтобы ехать дальше" },
+	g_trail = { "Get faster to open new worlds", "Качай скорость, она открывает миры" },
 	g_again = { "Train and race again", "Потренируйся и проедь ещё раз" },
 	g_look = { "Show me", "Показать" },
 	g_fuse = { "4 of the same pet", "4 одинаковых питомца" },
 	g_fuse_d = { "Merge them into 1 stronger pet", "Соедини их в одного, он будет сильнее" },
 	g_rebirth = { "Rebirth", "Перерождение" },
-	g_rebirth_d = { "Speed and coins reset, then grow faster forever", "Скорость и монеты обнулятся, зато навсегда растут быстрее" },
-	g_world_d = { "New world. Pets and eggs there are stronger", "Новый мир. Питомцы и яйца там сильнее" },
+	g_rebirth_d = { "You are fast enough. Speed and coins start over, then grow ×%s faster for good. Pets and sleds stay.", "Скорости хватает. Скорость и монеты начнутся заново и дальше растут в ×%s быстрее. Питомцы и сани останутся." },
+	g_world_d = { "This world is open. Start races here. Pets and eggs are stronger", "Этот мир открыт. Начинай заезды отсюда. Питомцы и яйца тут сильнее" },
 	g_trade = { "Trader", "Торговец" },
 	g_trade_d = { "Buy eggs and potions for coins", "Продаёт яйца и зелья за монеты" },
 	how = { "How to play", "Как играть" },
@@ -182,7 +181,7 @@ local TEXT: { [string]: { string } } = {
 	guide = { "How to play", "Как играть" },
 	how_egg = { "Open eggs to get pets", "Открывай яйца, в них питомцы" },
 	how_pull = { "Pets pull your sled", "Питомцы тянут сани" },
-	how_mill = { "Run on the treadmill to get speed", "Беги на дорожке, скорость растёт" },
+	how_mill = { "Run on the treadmill. More speed makes your sled faster", "Беги на дорожке. Чем больше скорости, тем быстрее сани" },
 	how_drill = { "Train pets to make them stronger", "Тренируй питомцев, они станут сильнее" },
 	how_sled = { "Buy sleds and upgrades with coins", "Покупай сани и улучшения за монеты" },
 	how_far = { "Don't let the Yeti catch you", "Не дай йети себя поймать" },
@@ -190,9 +189,7 @@ local TEXT: { [string]: { string } } = {
 	how_over = { "Rebirth to grow faster", "Перерождайся, чтобы расти быстрее" },
 	how_again = { "Play the tutorial", "Пройти обучение" },
 	offer_once = { "One per player", "Можно купить один раз" },
-	translate = { "Translate", "Перевод" },
-	translate_next = { "Rejoin to change language", "Перезайди, чтобы сменить язык" },
-	translate_where = { "Pick your language in Roblox settings first", "Сначала выбери язык в настройках Roblox" },
+	translate = { "Language", "Язык" },
 	failed = { "Something went wrong. Try again", "Не получилось. Попробуй ещё раз" },
 	event_on = { "The Yeti is awake. Go 800 m to get its egg", "Йети проснулся. Проедь 800 м и получи его яйцо" },
 	event_by = { "%s woke the Yeti", "%s будит йети" },
@@ -200,10 +197,20 @@ local TEXT: { [string]: { string } } = {
 	hatched_by = { "%s got %s", "%s получает: %s" },
 	hatched_tier = { "%s got %s, %s. That's 1 in %s", "%s получает: %s, %s. Такой один из %s" },
 	-- Ступени: что умеют и как часто выпадают
-	perk_mythic = { "Pulls coins from farther away", "Монеты летят в сани издалека" },
-	perk_apocalyptic = { "First crash doesn't count", "Первый удар не считается" },
-	perk_celestial = { "Boost lasts 1 second longer", "Рывок дольше на 1 секунду" },
-	perk_eternal = { "All three abilities, +25% coins", "Все три умения и +25% монет" },
+	sk_power = { "Power ×%s", "Сила ×%s" },
+	sk_power_d = { "This pet is %s times stronger", "Этот питомец сильнее в %s раз" },
+	sk_magnet = { "Magnet", "Магнит" },
+	sk_magnet_d = { "Coins fly in from farther away", "Монеты летят издалека" },
+	sk_shields = { "Shield", "Щит" },
+	sk_shields_d = { "First crash doesn't count", "Первый удар не считается" },
+	sk_shields2 = { "Double shield", "Двойной щит" },
+	sk_shields2_d = { "First %s crashes don't count", "Первые %s удара не считаются" },
+	sk_basket = { "Egg slot", "Место для яйца" },
+	sk_basket_d = { "Bring home %s more egg", "Увозишь на %s яйцо больше" },
+	sk_nitro = { "Long boost", "Долгий рывок" },
+	sk_nitro_d = { "Boost lasts %s second longer", "Рывок дольше на %s секунду" },
+	sk_coins = { "More coins", "Больше монет" },
+	sk_coins_d = { "+%s%% coins every race", "+%s%% монет за заезд" },
 	tier_odds = { "Any pet can also be", "Любой зверь может быть ещё и" },
 	tier_odd = { "1 in %s", "1 из %s" },
 	no_tier = { "No tier", "Без ступени" },
@@ -247,7 +254,12 @@ local TEXT: { [string]: { string } } = {
 	goal_record = { "%s m to your record", "До рекорда %s м" },
 	goal_zone = { "%s m to %s", "%s м до мира «%s»" },
 	goal_wild = { "%s m to %s", "%s м до %s" },
-	tracks = { "Wild pets", "Дикие звери" },
+	tracks = { "Worlds", "Миры" },
+	world_go = { "Start here", "Старт отсюда" },
+	world_gate = { "%s opens at speed %s", "%s: нужна скорость %s" },
+	world_have = { "%s / %s", "%s / %s" },
+	world_next = { "Next world: %s %s / %s", "Откроется %s: %s / %s" },
+	world_coins = { "×%s coins", "×%s монет" },
 	tracks_none = { "Empty", "Никого" },
 	tracks_new = { "New track in %s", "Новая трасса через %s" },
 	trade_new = { "New items in %s", "Новый товар через %s" },
@@ -269,7 +281,7 @@ local TEXT: { [string]: { string } } = {
 	treat = { "Treat", "Вкусняшка" },
 	tuft = { "Yeti fur", "Шерсть йети" },
 	feed = { "Feed", "Кормить" },
-	fuse_all = { "Merge all", "Соединить всех" },
+	fuse_all = { "Merge all", "Соединить все" },
 	fused = { "New pets: %d", "Новых питомцев: %d" },
 	age = { "Level %d", "Уровень %d" },
 	level_up = { "%s is level %d", "%s: уровень %d" },
@@ -296,11 +308,52 @@ local TEXT: { [string]: { string } } = {
 	j_event = { "Go 800 m while the Yeti is awake", "Проедь 800 м, пока йети не спит" },
 	j_trade = { "Buy from the trader", "Купи у торговца" },
 	run_here = { "Train here", "Тренируйся здесь" },
-	run_x2 = { "Speed ×2", "Скорость ×2" },
-	hint_off = { "Speed ×2. Jump to get off", "Скорость ×2. Прыгни, чтобы сойти" },
+	run_sled = { "Sled speed %s", "Сани: скорость %s" },
+	hint_mill = { "Catch paws to gain Speed faster", "Лови лапки, скорость растёт быстрее" },
+	play = { "Play", "Играть" },
+	stop = { "Stop", "Стоп" },
+	mill_keys = { "A, D and Space", "A, D и пробел" },
+	mill_touch = { "Swipe or tap", "Проведи вбок или нажми" },
+	mill_pad = { "Stick and A", "Стик и A" },
+	mill_catch = { "Catch the paws", "Лови лапки" },
+	mill_left = { "Go left", "Беги влево" },
+	mill_right = { "Go right", "Беги вправо" },
+	mill_left_touch = { "Swipe left", "Проведи влево" },
+	mill_right_touch = { "Swipe right", "Проведи вправо" },
+	mill_jump = { "Jump", "Прыгай" },
+	mill_jump_touch = { "Swipe up to jump", "Проведи вверх, чтобы прыгнуть" },
+	mill_faster = { "Faster now", "Теперь быстрее" },
+	mill_open = { "New world is open", "Открыт новый мир" },
+	sec = { "%s s", "%s с" },
+	first = { "Do this first", "Сначала это" },
+	st_tread = { "Speed grows faster", "Скорость растёт быстрее" },
+	st_runners = { "Your sled goes faster", "Сани едут быстрее" },
+	st_sled = { "Faster and stronger", "Быстрее и прочнее" },
+	st_magnet = { "Grabs coins from farther away", "Дальше тянет монеты" },
+	st_nitro = { "Boost lasts longer", "Рывок длится дольше" },
+	st_team_n = { "Team", "Команда" },
+	st_team = { "More pets, more Speed", "Больше зверей, больше скорости" },
+	st_drill_n = { "Pet training", "Тренировка" },
+	st_drill = { "Makes a pet stronger", "Зверь станет сильнее" },
+	st_drill_no = { "Resting", "Отдыхают" },
+	st_fuse = { "4 same pets make 1 stronger", "4 одинаковых станут 1 сильным" },
+	st_rebirth = { "Speed always grows faster", "Скорость всегда растёт быстрее" },
+	st_rebirth_at = { "Opens at Speed %s", "Нужна скорость %s" },
+	st_have = { "You have %d", "Есть: %d" },
+	st_potion = { "Speed grows ×2 for 15 min", "Рост скорости ×2 на 15 мин" },
+	why_gate = { "You need Speed %s to go on", "Дальше нужна скорость %s" },
+	why_slow = { "%s is faster than you", "%s быстрее тебя" },
+	why_crash = { "You hit %d obstacles", "Ударов о препятствия: %d" },
+	why_boost = { "Boost breaks obstacles", "На рывке удары не страшны" },
+	why_basket = { "Not all eggs fit in", "Не все яйца влезли" },
+	why_run = { "Run on your treadmill", "Беги на своей дорожке" },
+	why_go = { "Run", "Бежать" },
+	why_done = { "Bought. Try again", "Куплено. Попробуй ещё" },
+	mill_got = { "+%s speed from paws", "+%s скорости за лапки" },
+	mill_streak = { "Streak %d", "Серия %d" },
+	mill_record = { "best %d", "рекорд %d" },
 	too_early = { "Not yet", "Ещё рано" },
 	late_help = { "All pets are max level. Take this instead", "Все питомцы на максимуме. Держи взамен" },
-	late_revive = { "The race was over. Take this instead", "Заезд уже кончился. Держи взамен" },
 	too_late = { "Too late", "Уже поздно" },
 	taken = { "Already claimed", "Уже забрано" },
 	nest_empty = { "No egg here", "Здесь нет яйца" },
@@ -326,7 +379,7 @@ local TEXT: { [string]: { string } } = {
 	w_SpeedX2 = { "Speed grows 2x faster", "Скорость растёт в 2 раза быстрее" },
 	w_CoinsX2 = { "2x coins from every race", "В 2 раза больше монет" },
 	w_PackLeader = { "2 more pets in your team", "Ещё 2 питомца в команду" },
-	w_Vip = { "+20% speed and coins, 1 free escape per race", "+20% скорости и монет, 1 побег за заезд" },
+	w_Vip = { "+20% speed and coins, 1 free call per race", "+20% скорости и монет, 1 зов Бо за заезд" },
 	w_Nests = { "Open 6 eggs at once", "6 яиц сразу" },
 	w_Magnet = { "Grabs coins from half the track", "Тянет монеты с половины трассы" },
 	w_Drakkar = { "Dragon skin for your sled", "Скин дракона для саней" },
@@ -363,11 +416,53 @@ local TEXT: { [string]: { string } } = {
 local L = {}
 L.ru = false -- русские строки, выбирает L.choose до постройки экрана
 
--- Перевод включают в настройках. Русскому наши строки, остальные языки переводит Roblox (тогда ответ true), без перевода всё по-английски.
+-- Перевод включают в настройках. Русский из наших строк, остальные языки переводит Roblox (тогда ответ true), без перевода всё по-английски.
+-- У кого сам Roblox на английском, тому второй язык русский.
+local NAMES = { es = "Español", pt = "Português", fr = "Français", de = "Deutsch", it = "Italiano", pl = "Polski", tr = "Türkçe", id = "Indonesia", vi = "Tiếng Việt", th = "ไทย", ja = "日本語", ko = "한국어", zh = "中文", ar = "العربية" } :: { [string]: string }
+function L.other(locale: string): string
+	return NAMES[string.lower(string.sub(locale, 1, 2))] or "Русский"
+end
 function L.choose(on: boolean, locale: string): boolean
-	local lang = string.lower(string.sub(locale, 1, 2))
-	L.ru = on and lang == "ru"
-	return on and lang ~= "ru" and lang ~= "en"
+	L.ru = on and L.other(locale) == "Русский"
+	return on and not L.ru
+end
+
+-- Строка другого языка: по ней экран переписывают без перезахода. Имена зверей и вещей приходят из L.name, их запоминаем.
+local named: { [any]: boolean } = {}
+local function lua(text: string): string
+	return (string.gsub(string.gsub(string.gsub(text, "%%[sd]", "\1"), "[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0"), "\1", "(.+)"))
+end
+function L.turner(): (string) -> string?
+	local from, to = if L.ru then 1 else 2, if L.ru then 2 else 1 -- язык уже переключён, на экране ещё прежний
+	local exact: { [string]: string }, forms = {}, {} :: { { string } }
+	for _, row in TEXT do
+		if string.find(row[from], "%%[sd]") then
+			table.insert(forms, { "^" .. lua(row[from]) .. "$", (string.gsub(row[to], "%%d", "%%s")) })
+		else
+			exact[row[from]] = row[to]
+		end
+	end
+	for row in named do
+		exact[if L.ru then row.en else row.ru] = if L.ru then row.ru else row.en
+	end
+	table.sort(forms, function(a: { string }, b: { string })
+		return #a[1] > #b[1] -- «%s из %s» не должна съесть длинную строку
+	end)
+	return function(text: string): string?
+		if exact[text] then
+			return exact[text]
+		end
+		for _, form in forms do
+			local got = { string.match(text, form[1]) }
+			if got[1] then
+				for i, part in got do
+					got[i] = exact[part :: string] or part
+				end
+				return string.format(form[2], table.unpack(got))
+			end
+		end
+		return nil
+	end
 end
 
 function L.t(key: string, ...: any): string
@@ -378,6 +473,7 @@ end
 
 -- Имя из таблиц данных: у записи есть поля en и ru.
 function L.name(row: any): string
+	named[row] = true
 	return if L.ru then row.ru else row.en
 end
 
@@ -392,6 +488,12 @@ local function dot(text: string): string
 end
 function L.percent(n: number): string
 	return dot(string.format("%.1f", n)) .. "%"
+end
+
+-- Дробное число: не больше digits знаков, лишние нули отброшены.
+function L.dec(n: number, digits: number): string
+	local text = string.format(`%.{digits}f`, n)
+	return dot(if string.find(text, ".", 1, true) then (string.gsub(string.gsub(text, "0+$", ""), "%.$", "")) else text)
 end
 
 -- Расстояние целиком.

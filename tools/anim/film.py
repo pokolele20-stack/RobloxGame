@@ -2,10 +2,11 @@
 Запуск: WEB=<папка с node_modules/three> python3 tools/anim/film.py <сцена> id [id ...]   -> out/anim/<id>_<сцена>.mp4 и .jpg (раскадровка)
 Сцены: show (покой с жестами, бег, поворот, прыжок, приземление, радость), run (бег крупно), wake (сон, пробуждение, рёв, погоня), idle (12 секунд покоя),
 jump (прыжок через глыбу и прыжок с опорой на её верх: все фазы от приседа до посадки, дуга из Leap.luau).
+Сцена act: игра телом из Acting.luau, все готовые движения, шаг, разворот, бросок. Сцена plant считает по ней, на сколько процентов роста сдвинулась стоящая лапа.
 Сцена check ничего не рисует, а считает по сценам show и jump, на сколько процентов роста сетка уходит в землю в каждом состоянии; без id проверяет всех зверей.
 Сцена stretch меряет по вершинам сетки, докуда зверь дотягивается вперёд и назад на бегу, в панике и в обоих прыжках и какая полоса ему нужна, чтобы не задевать такого же соседа, и пишет src/client/Stretch.luau: по нему расставляется упряжка. Повторять после правки сеток и движений."""
 import sys, json, pathlib, subprocess, os
-root = pathlib.Path(__file__).resolve().parents[2]; scene, ids = sys.argv[1], sys.argv[2:] or sorted(f.name.split('.')[0] for f in (root / 'out/models').glob('*.skin.json') if not f.name.startswith('kit_')); out = root / 'out/anim'; out.mkdir(parents=True, exist_ok=True)
+root = pathlib.Path(__file__).resolve().parents[2]; scene, ids = sys.argv[1], sys.argv[2:] or sorted(f.name.split('.')[0] for f in (root / 'out/models').glob('*.skin.json') if not f.name.startswith('kit_') and '"gait": null' not in (root / f'assets/models/{f.name.split(".")[0]}.json').read_text()); out = root / 'out/anim'; out.mkdir(parents=True, exist_ok=True)
 def lua(v): return '{' + ','.join((f'["{k}"]=' + lua(x)) for k, x in v.items()) + '}' if isinstance(v, dict) else '{' + ','.join(map(lua, v)) + '}' if isinstance(v, list) else json.dumps(v)
 TIMELINE = {  # настроение, секунд, жест
  'show': [('idle', 2.4, 'roar'), ('run', 3.2, ''), ('air', .7, ''), ('run', 1.0, ''), ('idle', 2.6, 'stretch'), ('joy', 2.0, '')],
@@ -13,7 +14,7 @@ TIMELINE = {  # настроение, секунд, жест
  'run': [('idle', .3, ''), ('run', 2.7, '')], 'idle': [('idle', 12, '')],
  'jump': [('idle', .3, ''), ('run', 1.2, ''), ('leap', 1.1, ''), ('run', 1.0, ''), ('leap', 1.1, 'top'), ('run', .8, '')],
  'stretch': [('idle', .3, ''), ('run', 1.6, ''), ('panic', 1.2, ''), ('run', .8, ''), ('leap', 1.1, ''), ('run', 1.0, ''), ('leap', 1.1, 'top'), ('run', 1.0, '')]}
-TIMELINE = TIMELINE['show'] + TIMELINE['jump'] if scene == 'check' else TIMELINE[scene]
+ACT = scene in ('act', 'plant'); TIMELINE = [] if ACT else TIMELINE['show'] + TIMELINE['jump'] if scene == 'check' else TIMELINE[scene]
 def skin(i, order):
     import numpy as np
     g = json.loads((root / f'out/models/{i}.skin.json').read_text()); names = list(g['bones']); at = [order.index(n) for n in names]; P, B, W = [np.concatenate([np.array(m[k]).reshape(-1, c) for m in g['meshes'].values()]) for k, c in (('p', 3), ('b', 4), ('w', 4))]
@@ -38,13 +39,13 @@ def sink(i, d, order, rows):
 beast = (root / 'src/client/Beast.luau').read_text().replace('local Rig = require(script.Parent.Rig)', 'local Rig = {}').replace('--!strict', '')
 beast = beast[:beast.rindex('return Beast')]
 jump = '' # поза прыжка и поза тяги лежат отдельными файлами
-for name in ('Jump', 'Haul'): code = (root / f'src/client/{name}.luau').read_text().replace('--!strict', ''); jump += 'do\n' + code[:code.rindex('return ' + name)].replace(f'local {name} = {{}}', name + ' = {}') + '\nend\n'
+for name in ('Jump', 'Haul', 'Acting'): code = (root / f'src/client/{name}.luau').read_text().replace('--!strict', ''); jump += 'do\n' + code[:code.rindex('return ' + name)].replace(f'local {name} = {{}}', name + ' = {}') + '\nend\n'
 leap = (root / 'src/shared/Leap.luau').read_text(); leap = 'local RISE = 0.45\n' + leap[leap.index('local function curve'):leap.index('-- Что на пути')] # дуга прыжка та же, что в игре
 procs, table = [], []
 for i in ids:
     d = json.loads((root / f'assets/models/{i}.json').read_text()); d['order'] = list(d['nodes'])
     keep = {k: d.get(k) for k in ('id', 'size', 'core', 'gait', 'feet', 'low', 'wing', 'nodes', 'order') if d.get(k)}
-    code = (root / 'tools/anim/math.luau').read_text() + 'math.randomseed(7)\nlocal Beast, Jump, Haul\n' + jump + 'do\n' + beast.replace('local Beast = {}', 'Beast = {}').replace('local Jump = require(script.Parent.Jump)', '').replace('local Haul = require(script.Parent.Haul)', '') + '\nend\n' + leap + f'local D, LINE = {lua(keep)}, {lua([list(x) for x in TIMELINE])}\n' + '''
+    code = (root / 'tools/anim/math.luau').read_text() + 'math.randomseed(7)\nlocal Beast, Jump, Haul, Acting\n' + jump + 'do\n' + beast.replace('local Beast = {}', 'Beast = {}').replace('local Jump = require(script.Parent.Jump)', '').replace('local Haul = require(script.Parent.Haul)', '').replace('local Acting = require(script.Parent.Acting)', '') + '\nend\n' + leap + f'local D, LINE = {lua(keep)}, {lua([list(x) for x in TIMELINE])}\n' + '''
 local rig = makeRig(D, (D.core or D.size)[2])
 rig.full, rig.size = Vector3.new(table.unpack(D.size)), Vector3.new(table.unpack(D.core or D.size))
 local x, yaw, y, vy, T, worst = 0, 0, 0, 0, 0, 0
@@ -85,10 +86,12 @@ for _, part in LINE do
 	end
 end
 '''
+    if ACT: code = code[:code.index('local x, yaw, y, vy')] + (root / 'tools/anim/act.luau').read_text()
     f = out / f'{i}.luau'; f.write_text(code)
     r = subprocess.run([os.path.expanduser('~/lt/luau'), str(f)], capture_output=True, text=True)
     if r.returncode: sys.exit(i + ': ' + (r.stderr or r.stdout)[-600:])
-    rows = [x.split('|') for x in r.stdout.strip().split('\n')]; bad = sum('nan' in x[2] or 'inf' in x[2] for x in rows)
+    if scene == 'plant': print(r.stdout.strip().split('\n')[-1], flush=True); continue
+    rows = [x.split('|') for x in r.stdout.strip().split('\n')[:-1 if ACT else None]]; bad = sum('nan' in x[2] or 'inf' in x[2] for x in rows)
     if bad: print(i, 'плохих кадров', bad)
     order = []
     def add(n):

@@ -1,0 +1,155 @@
+{
+ "id": "aura_clover",
+ "skin": true,
+ "assetId": 73897545020384,
+ "mark": "888da2eb9885",
+ "tris": 4430,
+ "size": [
+  14.72,
+  8.89,
+  6.54
+ ],
+ "core": [
+  14.72,
+  8.89,
+  6.54
+ ],
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "L1": {
+   "parent": "Body",
+   "pivot": [
+    -4.0,
+    5.0,
+    0.0
+   ]
+  },
+  "L2": {
+   "parent": "Body",
+   "pivot": [
+    -1.3,
+    5.0,
+    0.0
+   ]
+  },
+  "L3": {
+   "parent": "Body",
+   "pivot": [
+    1.4,
+    5.0,
+    0.0
+   ]
+  },
+  "L4": {
+   "parent": "Body",
+   "pivot": [
+    4.1,
+    5.0,
+    0.0
+   ]
+  },
+  "L5": {
+   "parent": "Body",
+   "pivot": [
+    -4.0,
+    8.4,
+    0.0
+   ]
+  },
+  "L6": {
+   "parent": "Body",
+   "pivot": [
+    -1.3,
+    8.4,
+    0.0
+   ]
+  },
+  "L7": {
+   "parent": "Body",
+   "pivot": [
+    1.4,
+    8.4,
+    0.0
+   ]
+  },
+  "S1": {
+   "parent": "Body",
+   "pivot": [
+    -6.6,
+    0.0,
+    5.0
+   ]
+  },
+  "S2": {
+   "parent": "Body",
+   "pivot": [
+    -4.7,
+    0.0,
+    5.0
+   ]
+  },
+  "S3": {
+   "parent": "Body",
+   "pivot": [
+    -2.8,
+    0.0,
+    5.0
+   ]
+  },
+  "S4": {
+   "parent": "Body",
+   "pivot": [
+    -0.9,
+    0.0,
+    5.0
+   ]
+  },
+  "S5": {
+   "parent": "Body",
+   "pivot": [
+    1.0,
+    0.0,
+    5.0
+   ]
+  },
+  "S6": {
+   "parent": "Body",
+   "pivot": [
+    2.9,
+    0.0,
+    5.0
+   ]
+  },
+  "S7": {
+   "parent": "Body",
+   "pivot": [
+    4.8,
+    0.0,
+    5.0
+   ]
+  },
+  "S8": {
+   "parent": "Body",
+   "pivot": [
+    6.7,
+    0.0,
+    5.0
+   ]
+  }
+ },
+ "slots": {
+  "Green": "4FD04A",
+  "Lime": "9BEB4E",
+  "Deep": "1FA044",
+  "Pale": "E2FFB0",
+  "Gold": "FFD43B",
+  "Glow": "FFF08A"
+ },
+ "fx": true
+}

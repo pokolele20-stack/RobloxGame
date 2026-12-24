@@ -27,18 +27,22 @@ local Advice = require(script.Parent.Advice)
 
 local Hud = {
 	open = nil :: ((string, boolean?) -> ())?, -- открыть окно по имени, ставит Windows
-	run_ = nil :: (() -> ())?, -- начать заезд, ставит Main
+	run_ = nil :: ((world: number?) -> ())?, -- начать заезд, ставит Main
 	offer = nil :: ((string) -> ())?, -- показать, что в наборе, ставит Offer
 	person = nil :: ((Player) -> ())?, -- админ нажал на игрока в списке, ставит Main
 	train_ = nil :: ((string) -> ())?, -- тренировать зверя, ставит Main
-	training = false, -- идёт тренировка: заезд, окна и круги лагеря ждут
-	giveUp = nil :: (() -> ())?, -- закончить заезд в сцене поимки, ставит Main
+	training = false, -- идёт тренировка или игра на дорожке: заезд, окна и круги лагеря ждут
+	milling = false, -- из них именно игра на дорожке, ставит Mill
+	mill_ = nil :: (() -> ())?, -- играть на дорожке, ставит Main
+	leaveMill = nil :: (() -> ())?, -- сойти с дорожки, ставит CampView
+	onMill = nil :: (() -> ())?, -- игра кончилась, игрок снова бежит в лагере, ставит CampView
+	goMill = nil :: (() -> ())?, -- встать на неё, ставит CampView
 	-- Стрелки указателя. Внутри окна это вкладки.
 	SIGNS = {
-		{ id = "m_pets", tabs = { "pets", "nests", "index" }, pic = "storm_wolf.normal", color = Ui.C.red, body = Ui.C.cyan },
-		{ id = "m_sled", tabs = { "garage", "upgrades", "rebirth" }, pic = "sled_husky", color = Ui.C.orange, body = Ui.C.blue },
-		{ id = "m_trail", tabs = { "tracks", "trade", "top" }, pic = "sign", color = Ui.C.leaf, body = Color3.fromHex("2BC7C0") },
-		{ id = "m_today", tabs = { "quests", "gifts", "daily" }, pic = "treat", color = Ui.C.pink, body = Ui.C.violet },
+		{ id = "m_pets", tabs = { "pets", "nests", "index", "tracks" }, pic = "storm_wolf.normal", color = Ui.C.red, body = Ui.C.cyan },
+		{ id = "m_up", tabs = { "upgrades", "garage", "trade" }, pic = "sled_husky", color = Ui.C.orange, body = Ui.C.blue },
+		{ id = "m_rebirth", tabs = { "rebirth" }, pic = "tuft", color = Ui.C.leaf, body = Color3.fromHex("2BC7C0") },
+		{ id = "m_today", tabs = { "quests", "gifts", "daily", "top" }, pic = "treat", color = Ui.C.pink, body = Ui.C.violet },
 		{ id = "shop", tabs = { "shop" }, pic = "potion_luck", color = Ui.C.violet, body = Ui.C.pink },
 		{ id = "settings", tabs = { "settings" }, pic = "gear", color = Ui.C.slate, body = Ui.C.blue },
 	},
@@ -53,6 +57,7 @@ local refs: { [string]: any } = {}
 local shownSpeed, shownCoins = 0, 0
 local danger: { Frame } = {}
 local lines: { { f: Frame, a: number, r: number, v: number } } = {}
+local onMill = false -- игрок бежит на дорожке: внизу «Играть», «Стоп» и «Старт»
 local mobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 
 ---------------------------------------------------------------------------
@@ -88,15 +93,7 @@ local function buildSignpost(parent: Instance)
 		local text = L.t(sign.id)
 		local b = Ui.button(post, "", UDim2.fromOffset(0, (i - 1) * 80), UDim2.fromOffset(200, 70), sign.color, function()
 			if Hud.open then
-				-- Открываем ту вкладку, где что-то ждёт.
-				local tab = sign.tabs[1]
-				for _, name in sign.tabs do
-					if Hud.marks[name] then
-						tab = name
-						break
-					end
-				end
-				Hud.open(tab)
+				Hud.open(sign.tabs[1]) -- всегда то, что написано на кнопке; где что-то ждёт, показывает значок на вкладке
 			end
 		end)
 		local shine = Ui.pic(b.frame, "slant", UDim2.new(1, -9, 0, 5), UDim2.fromOffset(52, 54), Ui.WHITE, V2(1, 0))
@@ -107,6 +104,11 @@ local function buildSignpost(parent: Instance)
 			Ui.pic(b.frame, "gear", UDim2.fromOffset(42, 32), UDim2.fromOffset(62, 62), nil, V2(0.5, 0.5))
 		else
 			Ui.sticker(b.frame, sign.pic, UDim2.fromOffset(42, 26), UDim2.fromOffset(92, 92)).Rotation = -5
+		end
+		if sign.id == "m_rebirth" then
+			-- Сколько осталось до перерождения, видно всегда.
+			b.label.Size = UDim2.new(1, -98, 1, -20)
+			refs.rebirthBar, refs.rebirthFill = Ui.bar(b.frame, UDim2.new(0, 92, 1, -27), UDim2.new(1, -108, 0, 11), C.yellow)
 		end
 		b.frame.Rotation = TILT[i]
 		refs["button_" .. sign.id] = b.frame
@@ -197,21 +199,28 @@ end
 
 -- Совет над кнопкой заезда: что купить или сделать сейчас. По карману: цена на зелёной плите, нажал и купил.
 -- Не хватает: полоса, сколько накоплено, нажатие открывает нужное окно.
-local tipKey = ""
+-- Числа на карточке меняются на месте: пересозданная под пальцем карточка теряла нажатие.
+local tipKey, tipNumbers = "", ""
+local tipLive: ((tip: any, coins: number) -> ())? = nil
 local function showTip(data: any)
 	-- Во время обучения советует ведущий.
-	local tip = if data.settings.g_done or data.rebirths > 0 then Advice.pick(data) else nil
+	local tip = if not onMill and (data.settings.g_done or data.rebirths > 0) then Advice.pick(data) else nil
 	local small = folded("f_tip")
-	local key = if tip then `{tip.title}{tip.pic}{tip.cost}{tip.can}{if tip.can then "" else L.num(data.coins)}{small}` else ""
+	local key = if tip then `{tip.id}{tip.name}{tip.pic}{tip.cost}{tip.can}{small}` else ""
+	local numbers = if tip then `{tip.now}{tip.next}{L.num(data.coins)}` else ""
 	if key == tipKey then
+		if tip and tipLive and numbers ~= tipNumbers then
+			tipLive(tip, data.coins)
+		end
+		tipNumbers = numbers
 		return
 	end
-	tipKey = key
+	tipKey, tipNumbers, tipLive = key, numbers, nil
 	if refs.tip then
 		refs.tip:Destroy()
 		refs.tip = nil
 	end
-	refs.best.Visible = tip == nil
+	refs.best.Visible = tip == nil and not onMill
 	refs.hintBoard.Position = UDim2.new(0.5, 0, 1, if not tip then -134 elseif small then -176 else -196)
 	if not tip then
 		return
@@ -238,8 +247,10 @@ local function showTip(data: any)
 	f.Name = "Tip"
 	refs.tip = f
 	Ui.sticker(f, tip.pic, UDim2.fromOffset(46, 30), UDim2.fromOffset(98, 98)).Rotation = -5
-	Ui.text(f, tip.title, UDim2.fromOffset(100, 6), UDim2.fromOffset(182, 32), Ui.fitpx(tip.title, 182, 23, true), { align = LEFT })
-	Ui.text(f, tip.why, UDim2.fromOffset(100, 36), UDim2.fromOffset(182, 24), Ui.fitpx(tip.why, 182, 18, true), { align = LEFT, color = Ui.DIM })
+	Ui.text(f, tip.name, UDim2.fromOffset(100, 6), UDim2.fromOffset(182, 32), Ui.fitpx(tip.name, 182, 23, true), { align = LEFT })
+	local values = Ui.box(f, UDim2.new(), UDim2.fromScale(1, 1))
+	Ui.change(values, tip.now, tip.next, 100, 34, 182, 21)
+	local have: TextLabel?, fill: Frame? = nil, nil
 	if tip.can then
 		local plate = Ui.panel(f, UDim2.new(1, -14, 0.5, -3), UDim2.fromOffset(126, 50), C.green, V2(1, 0.5))
 		local text = if tip.cost then L.num(tip.cost) else tip.verb or ""
@@ -249,9 +260,18 @@ local function showTip(data: any)
 		end
 	else
 		local cost = tip.cost :: number
-		Ui.text(f, L.t("of", L.num(data.coins), L.num(cost)), UDim2.new(1, -144, 0, 8), UDim2.fromOffset(126, 28), 18)
-		local _, fill = Ui.bar(f, UDim2.new(1, -144, 0, 40), UDim2.fromOffset(126, 14), C.yellow)
-		fill.Size = UDim2.fromScale(math.clamp(data.coins / cost, 0.03, 1), 1)
+		have = Ui.text(f, L.t("of", L.num(data.coins), L.num(cost)), UDim2.new(1, -144, 0, 8), UDim2.fromOffset(126, 28), 18)
+		local _, bar = Ui.bar(f, UDim2.new(1, -144, 0, 40), UDim2.fromOffset(126, 14), C.yellow)
+		bar.Size = UDim2.fromScale(math.clamp(data.coins / cost, 0.03, 1), 1)
+		fill = bar
+	end
+	tipLive = function(new: any, coins: number)
+		values:ClearAllChildren()
+		Ui.change(values, new.now, new.next, 100, 34, 182, 21)
+		if have and fill then
+			have.Text = L.t("of", L.num(coins), L.num(new.cost))
+			fill.Size = UDim2.fromScale(math.clamp(coins / new.cost, 0.03, 1), 1)
+		end
 	end
 	closer(f, "CloseTip", UDim2.new(1, -4, 0, 2), function()
 		Hud.fold("f_tip")
@@ -277,25 +297,56 @@ local function buildCamp()
 		end
 	end, { anchor = V2(0.5, 1), pic = "card" })
 	refs.button_go = refs.go.frame
-	Ui.title(refs.go.frame, L.t("go"), UDim2.new(0.5, 0, 0.5, -4), Ui.fitpx(L.t("go"), 250, 56, true), V2(0.5, 0.5))
+	Ui.title(refs.go.frame, L.t("go"), UDim2.new(0.5, 24, 0.5, -4), Ui.fitpx(L.t("go"), 200, 56, true), V2(0.5, 0.5))
+	refs.goWorld = Ui.box(refs.go.frame, UDim2.new(0, 40, 0.5, -6), UDim2.fromOffset(116, 116), V2(0.5, 0.5)) -- мир, из которого поедет
 	refs.best = Ui.text(bottom, "", UDim2.new(0.5, 0, 1, -102), UDim2.fromOffset(420, 28), 22, { anchor = V2(0.5, 1), over = true })
 	-- Что делать новичку.
 	refs.hintBoard = Ui.panel(bottom, UDim2.new(0.5, 0, 1, -134), UDim2.fromOffset(0, 54), C.yellow, V2(0.5, 1))
 	refs.hint = Ui.text(refs.hintBoard, "", UDim2.new(), UDim2.new(1, 0, 1, -5), 26, { color = Ui.INK })
-	-- Начать заново: сколько осталось, а когда готово, плита жёлтая.
-	local reb = note(bottom, UDim2.new(0.5, 164, 1, -2), UDim2.fromOffset(244, 84), V2(0, 1), C.violet, function()
+
+	-- На дорожке вместо них: играть, сойти, сразу в заезд.
+	local belt = Ui.box(bottom, UDim2.new(), UDim2.fromScale(1, 1))
+	belt.Name, belt.Visible = "Belt", false
+	refs.belt = belt
+	refs.play = Ui.button(belt, "", UDim2.new(0.5, 0, 1, 0), UDim2.fromOffset(300, 98), C.orange, function()
+		if Hud.mill_ then
+			Hud.mill_()
+		end
+	end, { anchor = V2(0.5, 1), pic = "card" })
+	refs.play.frame.Name = "Play"
+	Ui.pic(refs.play.frame, "bolt", UDim2.new(0, 48, 0.5, -6), UDim2.fromOffset(92, 92), nil, V2(0.5, 0.5)).Rotation = -8
+	Ui.title(refs.play.frame, L.t("play"), UDim2.new(0.5, 40, 0, 34), Ui.fitpx(L.t("play"), 186, 46, true), V2(0.5, 0.5))
+	refs.playHow = Ui.text(refs.play.frame, "", UDim2.fromOffset(94, 58), UDim2.new(1, -108, 0, 26), 20)
+	refs.stop = Ui.button(belt, L.t("stop"), UDim2.new(0.5, -164, 1, -8), UDim2.fromOffset(150, 74), C.slate, function()
+		if Hud.leaveMill then
+			Hud.leaveMill()
+		end
+	end, { anchor = V2(1, 1), px = 28 })
+	refs.stop.frame.Name = "StopMill"
+	refs.race = Ui.button(belt, L.t("go"), UDim2.new(0.5, 164, 1, -8), UDim2.fromOffset(150, 74), C.green, function()
+		if Hud.run_ then
+			Hud.run_()
+		end
+	end, { anchor = V2(0, 1), px = Ui.fitpx(L.t("go"), 122, 28, true) })
+	refs.race.frame.Name = "RaceMill"
+	refs.playKey = Ui.tag(refs.play.frame, "E", UDim2.fromOffset(18, 4), 19, Ui.WHITE, V2(0.5, 0.5))
+
+	-- Восемь миров: открытые цветные, у ближайшего закрытого полоса, сколько «Скорости» набрано.
+	local strip = Ui.new("ImageButton", { Name = "Worlds", BackgroundTransparency = 1, AutoButtonColor = false, Position = UDim2.new(0.5, 0, 0, -8), AnchorPoint = V2(0.5, 0), Size = UDim2.fromOffset(#Zones.list * 50, 84) }, safe)
+	refs.worlds = strip
+	for i, z in Zones.list do
+		refs["world" .. i] = Ui.sticker(strip, "w_" .. z.id, UDim2.fromOffset(i * 50 - 25, 25), UDim2.fromOffset(58, 58))
+	end
+	refs.worldBar, refs.worldFill = Ui.bar(strip, UDim2.new(0.5, 0, 0, 54), UDim2.fromOffset(330, 26), C.green, V2(0.5, 0))
+	refs.worldText = Ui.text(strip, "", UDim2.new(0.5, 0, 0, 53), UDim2.fromOffset(326, 26), 18, { anchor = V2(0.5, 0), over = true })
+	strip.Activated:Connect(function()
+		Sound.play("click")
 		if Hud.open then
-			Hud.open("rebirth")
+			Hud.open("tracks")
 		end
 	end)
-	refs.rebirth = reb
-	Ui.sticker(reb.frame, "tuft", UDim2.new(0, 50, 0.4, 0), UDim2.fromOffset(112, 112)).Rotation = -5
-	Ui.text(reb.frame, L.t("rebirth"), UDim2.fromOffset(104, 8), UDim2.new(1, -116, 0, 30), Ui.fitpx(L.t("rebirth"), 126, 23, true), { align = LEFT })
-	refs.rebirthNeed = Ui.text(reb.frame, "", UDim2.fromOffset(104, 35), UDim2.new(1, -116, 0, 22), 17, { align = LEFT, color = C.yellow })
-	refs.rebirthBar, refs.rebirthFill = Ui.bar(reb.frame, UDim2.new(0, 104, 1, -25), UDim2.new(1, -124, 0, 11), C.yellow)
-
-	refs.sky = Ui.text(safe, "", UDim2.new(0.5, 0, 0, -2), UDim2.fromOffset(600, 30), 24, { anchor = V2(0.5, 0), over = true })
-	refs.event = Ui.text(safe, "", UDim2.new(0.5, 0, 0, 29), UDim2.fromOffset(700, 30), 23, { anchor = V2(0.5, 0), over = true })
+	refs.sky = Ui.text(safe, "", UDim2.new(0.5, 0, 0, 80), UDim2.fromOffset(600, 26), 19, { anchor = V2(0.5, 0), over = true })
+	refs.event = Ui.text(safe, "", UDim2.new(0.5, 0, 0, 104), UDim2.fromOffset(700, 30), 23, { anchor = V2(0.5, 0), over = true })
 	-- Путь каюра: одна цель, всегда на экране.
 	local step = note(safe, UDim2.new(1, -20, 0, -2), UDim2.fromOffset(330, 98), V2(1, 0), C.blue, function()
 		Hud.follow()
@@ -366,7 +417,7 @@ local function buildRide()
 	Ui.panel(chase, UDim2.fromOffset(0, 28), UDim2.fromOffset(CHASE, 36), Ui.INK)
 	refs.chaseLine = Ui.new("Frame", { Position = UDim2.fromOffset(10, 37), Size = UDim2.fromOffset(CHASE - 20, 13), BorderSizePixel = 0 }, chase)
 	Ui.new("UICorner", { CornerRadius = UDim.new(0, 3) }, refs.chaseLine)
-	refs.chaseText = Ui.text(chase, "", UDim2.new(), UDim2.fromOffset(120, 30), 28, { over = true, anchor = V2(0.5, 0) })
+	refs.chaseText = Ui.text(chase, "", UDim2.new(), UDim2.fromOffset(200, 30), 28, { over = true, anchor = V2(0.5, 0) })
 	refs.chaseText.ZIndex = 2
 	-- Добыча.
 	Ui.sticker(safe, "coin", UDim2.new(1, -46, 0, 20), UDim2.fromOffset(62, 62))
@@ -453,10 +504,10 @@ end
 function Hud.quiet(on: boolean): boolean
 	local was = quiet
 	quiet = on
-	for _, key in { "bottom", "sky", "event", "boosts", "rate" } do
+	for _, key in { "bottom", "sky", "event", "boosts", "rate", "worlds" } do
 		refs[key].Visible = not on
 	end
-	refs.best.Visible = not guided
+	refs.best.Visible = not guided and refs.tip == nil and not onMill
 	local goal = not on and not guided and refs.stepFill:GetAttribute("On") == true
 	refs.step.frame.Visible, refs.stepSmall.frame.Visible = goal and not folded("f_step"), goal and folded("f_step")
 	refs.who.frame.Visible, refs.whoList.Visible = not on, not on and not folded("f_who")
@@ -468,6 +519,30 @@ function Hud.quiet(on: boolean): boolean
 	refs.menu.frame.Position = UDim2.fromOffset(if menu then 16 else 222, 132)
 	refs.menuArrow.Rotation = if menu then 0 else 180
 	return was
+end
+
+-- Встал на дорожку или сошёл с неё.
+function Hud.belt(on: boolean)
+	if onMill == on then
+		return
+	end
+	onMill = on
+	refs.belt.Visible, refs.go.frame.Visible = on, not on
+	if on then
+		local device = Controls.device()
+		refs.playHow.Text = L.t("mill_" .. device)
+		refs.playHow.TextSize = Ui.fitpx(refs.playHow.Text, 190, 20, true)
+		refs.playKey.Visible = device ~= "touch";
+		(refs.playKey:FindFirstChildOfClass("TextLabel") :: TextLabel).Text = if device == "pad" then "X" else "E"
+		if not Env.test then
+			refs.play.scale.Scale = 0.7
+			Ui.tween(refs.play.scale, 0.3, { Scale = 1 })
+		end
+	end
+	if State.data then
+		showTip(State.data)
+	end
+	Hud.quiet(quiet)
 end
 
 -- Свернуть или развернуть панель лагеря.
@@ -510,10 +585,6 @@ function Hud.refresh(data: any)
 	local need = Balance.rebirthNeed(data.rebirths)
 	local ready = data.speed >= need
 	refs.rebirthFill.Size = UDim2.fromScale(math.clamp(math.log10(1 + data.speed) / math.log10(1 + need), 0.04, 1), 1)
-	refs.rebirthBar.Visible = not ready
-	refs.rebirthNeed.Text = if ready then L.t("rebirth_ready") else L.t("rebirth_at", L.num(need))
-	refs.rebirth.set(if ready then C.red else C.violet)
-	refs.rebirth.frame.Visible = ready -- пока рано, хватит окна «Трасса»: лишняя карточка загромождает экран
 	Hud.dot("rebirth", ready)
 	refs.best.Text = if data.best > 0 then L.t("best_far", L.far(data.best)) else ""
 	refs.mult.Text = if data.coinMult > 1.01 then "×" .. L.num(data.coinMult) else ""
@@ -527,6 +598,7 @@ function Hud.refresh(data: any)
 	end)())
 	Hud.showStep(data)
 	showTip(data)
+	Hud.showWorlds(data)
 	refs.starterPrice:SetAttribute("On", Hud.sold("StarterPack") and (data.purchases.StarterPack or 0) == 0 and data.runs >= 3)
 	Hud.price("StarterPack", refs.starterPrice)
 	local up = Balance.treadmills[data.tread + 1] ~= nil and data.coins >= Balance.treadmills[data.tread + 1].cost
@@ -557,6 +629,23 @@ local function stepText(step: Journey.Step): string
 		end
 	end
 	return L.t("j_" .. step.kind, what)
+end
+
+local shownWorlds = ""
+function Hud.showWorlds(data: any)
+	local ready, nextZone = Zones.ready(data.speed), Zones.list[data.world + 1]
+	local key = `{ready}/{data.world}`
+	if key ~= shownWorlds then
+		shownWorlds = key
+		for i in Zones.list do
+			local pic = refs["world" .. i] :: ImageLabel
+			pic.ImageColor3 = if i <= data.world then Color3.new(1, 1, 1) else Color3.new(0.16, 0.13, 0.3)
+			pic.ImageTransparency = if i <= data.world + 1 then 0 else 0.45
+		end
+		refs.goWorld:ClearAllChildren()
+		Ui.sticker(refs.goWorld, "w_" .. Zones.list[ready].id, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1)).Rotation = -6
+	end
+	refs.worldBar.Visible, refs.worldText.Visible = nextZone ~= nil, nextZone ~= nil
 end
 
 local shownStep = 0
@@ -644,6 +733,15 @@ function Hud.campUpdate(dt: number)
 		shownCoins = coins
 	end
 	refs.speed.Text = L.num(shownSpeed)
+	local nextZone = Zones.list[data.world + 1]
+	if nextZone then
+		refs.worldFill.Size = UDim2.fromScale(math.clamp(shownSpeed / nextZone.need, 0.02, 1), 1)
+		-- На дорожке полоса крупнее: ради неё и бегут.
+		local wide = if onMill then 460 else 330
+		refs.worldText.Text = L.t("world_next", L.t("z_" .. nextZone.id), L.num(shownSpeed), L.num(nextZone.need))
+		refs.worldText.TextSize = Ui.fitpx(refs.worldText.Text, wide - 14, if onMill then 23 else 18, true)
+		refs.worldBar.Size, refs.worldText.Size = UDim2.fromOffset(wide, if onMill then 32 else 26), UDim2.fromOffset(wide - 4, if onMill then 31 else 26)
+	end
 	refs.coins.Text = L.num(shownCoins)
 	tickAt -= dt
 	if tickAt > 0 then
@@ -696,7 +794,10 @@ end
 local wasReady, hintUntil, chaser = false, 0, 0
 local glow = 0 -- сила красных краёв сейчас
 local steady = false -- камера встала за санями
+local hushed = false -- камера ещё на Бо: тропы погони пока нет
+local skipLine: TextLabel? = nil
 function Hud.runStart(s: any, intro: boolean)
+	hushed = false
 	camp.Visible = false
 	ride.Visible = true
 	local old = refs.chase:FindFirstChild("Sled")
@@ -725,6 +826,22 @@ end
 function Hud.runEnd()
 	ride.Visible = false
 	camp.Visible = true
+end
+
+-- Приборы заезда: на время сцены спасения их нет.
+-- calm: только кнопки. Тропа погони легла бы на морду Бо, пока камера ещё на нём.
+function Hud.riding(on: boolean, calm: boolean?)
+	ride.Visible = on
+	hushed = calm == true
+end
+-- Сцену можно пропустить касанием: мелкая строка внизу, иначе об этом не узнать.
+function Hud.skip(on: boolean)
+	if on and not skipLine then
+		skipLine = Ui.text(pops, L.t("skip"), UDim2.new(0.5, 0, 1, -22), UDim2.fromOffset(400, 34), 24, { anchor = V2(0.5, 1), over = true })
+	elseif not on and skipLine then
+		skipLine:Destroy()
+		skipLine = nil
+	end
 end
 
 function Hud.coin()
@@ -760,15 +877,16 @@ function Hud.run(s: any, dt: number, start: boolean)
 	refs.shieldsText.Text, refs.magnetText.Text = tostring(s.shields), tostring(math.ceil(s.magnet))
 	refs.shields.Position = UDim2.fromOffset(24, 98)
 	refs.magnet.Position = UDim2.fromOffset(if s.shields > 0 then 126 else 24, 98)
-	refs.dist.Text = L.t("far", L.far(s.d))
+	local far = math.floor(s.ended or s.d) -- целые метры, как в Runs: доля метра стоит в дальних мирах десятки монет. У ворот сани докатываются уже без счёта
+	refs.dist.Text = L.t("far", L.far(far))
 	local nextZone = Zones.list[s.zone + 1]
-	refs.ahead.Text = if nextZone then L.t("ahead", L.t("z_" .. nextZone.id), L.far(nextZone.start - s.d)) else L.t("z_" .. Zones.list[s.zone].id)
+	refs.ahead.Text = if nextZone and s.stop and nextZone.start > s.stop then L.t("world_gate", L.t("z_" .. nextZone.id), L.num(nextZone.need)) elseif nextZone then L.t("ahead", L.t("z_" .. nextZone.id), L.far(nextZone.start - s.d)) else L.t("z_" .. Zones.list[s.zone].id)
 	local mult = if State.data then State.data.coinMult else 1
-	refs.runCoins.Text = L.num(math.floor((s.coins * (1 + s.stats.coins) + Balance.distanceCoins(s.d)) * mult)) -- как в Runs: иначе итог не сойдётся с табло
+	refs.runCoins.Text = L.num(math.floor((s.coins * (1 + s.stats.coins) + Balance.distanceCoins(far, s.from)) * mult)) -- как в Runs: иначе итог не сойдётся с табло
 	refs.runCoins.TextSize += (42 - refs.runCoins.TextSize) * math.min(1, dt * 10)
 	refs.runEggs.Text = `{math.min(#s.eggs, s.stats.basket)}/{s.stats.basket}` .. (if #s.eggs > s.stats.basket then ` +{#s.eggs - s.stats.basket}` else "")
 	refs.runEggs.TextColor3 = if #s.eggs >= s.stats.basket then C.yellow else Ui.WHITE
-	refs.chase.Visible = not s.intro
+	refs.chase.Visible = not s.intro and not hushed
 	refs.nitro.frame.Visible, refs.jump.frame.Visible = steady and not s.caught, steady and not s.caught
 	-- Погоня.
 	if chaser ~= s.zone then
@@ -787,7 +905,7 @@ function Hud.run(s: any, dt: number, start: boolean)
 	refs.chaseLine.BackgroundColor3 = if near > 0.5 then C.yellow:Lerp(C.red, near * 2 - 1) else C.green:Lerp(C.yellow, near * 2)
 	refs.chaseText.TextColor3 = if near > 0.5 then C.red:Lerp(Ui.WHITE, 0.25) else Ui.WHITE
 	refs.chaseText.Position = UDim2.fromOffset(x, 74)
-	refs.chaseText.Text = L.t("far", math.max(0, math.floor(s.lead)))
+	refs.chaseText.Text = if s.held > 0 then L.t("held", math.ceil(s.held)) else L.t("far", math.max(0, math.floor(s.lead)))
 	local pulse = if s.caught then 0 else near * (0.8 + 0.2 * math.sin(s.t * (6 + near * 10)))
 	glow += (pulse - glow) * (1 - math.exp(-dt * 8))
 	for i, f in danger do
@@ -1078,6 +1196,8 @@ end
 -- Спасение и итог
 ---------------------------------------------------------------------------
 local reviveFrame: Frame? = nil
+-- Что сейчас с зовом: open ждём игрока, ask думает сервер, prompt открыта покупка Roblox, paid Бо уже в пути.
+local call = "open"
 function Hud.closeRevive()
 	if reviveFrame then
 		reviveFrame:Destroy()
@@ -1085,8 +1205,16 @@ function Hud.closeRevive()
 	end
 end
 
--- Внизу экрана, чтобы была видна морда того, кто поймал. Возвращает true, если покупка открыта и заезд ждёт ответа.
-function Hud.askRevive(s: any): boolean
+-- Окно покупки Roblox закрылось.
+function Hud.promptDone(bought: boolean)
+	call = if bought then "paid" else "open"
+end
+
+local WAIT = 6 -- сколько секунд думает игрок
+local owed = false -- оплата не дошла, пока окно ждало: об этом скажет лист итога
+local AGAIN = 4 -- и сколько у него остаётся после отказа, чтобы нажать ещё раз
+-- Окно поимки: внизу экрана, чтобы была видна морда того, кто поймал, и свет впереди. Возвращается, когда игрок сдался, время вышло или Бо пришёл.
+function Hud.askRevive(s: any)
 	Hud.closeRevive()
 	clearPop()
 	if sign then
@@ -1097,66 +1225,107 @@ function Hud.askRevive(s: any): boolean
 	local who = L.t("caught", L.name(PetData.pets[Zones.list[s.zone].guard]))
 	Ui.title(f, who, UDim2.fromScale(0.5, 0), Ui.fitpx(who, 620, 56, true), V2(0.5, 0))
 	Ui.text(f, L.t("caught_at", L.far(s.d)), UDim2.fromOffset(0, 60), UDim2.new(1, 0, 0, 32), 26, { over = true, color = C.yellow })
-	local free = State.data and State.data.freeRevive and s.revives == 0
+	local free = State.data and ((State.data.freeRevive and s.revives == 0) or State.data.calls > 0)
 	if not free and Products.products.Revive.id == 0 then
-		-- Платного спасения ещё нет в продаже, бесплатное потрачено: мёртвую кнопку не показываем.
+		-- Платного зова ещё нет в продаже, бесплатный потрачен: мёртвую кнопку не показываем.
 		if not Env.test then
 			task.wait(1.6)
 		end
 		Hud.closeRevive()
-		return false
+		return
 	end
-	local choice: string? = nil
-	local paying = false -- открыто окно покупки Roblox. Оно могло и не появиться, поэтому обе кнопки работают и дальше.
-	local go = Ui.button(f, L.t("escape"), UDim2.new(0.5, 103, 1, -24), UDim2.fromOffset(384, 88), if free then C.green else C.yellow, function()
-		choice = "go"
-		if paying then
-			Hud.buy("Revive")
-		end
-	end, { anchor = V2(0.5, 1), px = 34, align = LEFT })
-	Ui.sticker(go.frame, "Revive", UDim2.fromOffset(44, 32), UDim2.fromOffset(128, 128)).Rotation = -6
-	go.label.Position, go.label.Size = UDim2.fromOffset(114, 0), UDim2.new(1, -138, 1, 0)
-	go.label.TextSize = Ui.fitpx(go.label.Text, 160, 34, true)
-	go.right.Position, go.right.Size, go.right.TextSize = go.label.Position, go.label.Size, 30
-	go.right.Text = L.t("free")
-	if not free then
-		Hud.price("Revive", go.right)
+	call = "open"
+	local left, since = WAIT, 0
+	local quit, slow = false, false
+	local go: Ui.Button
+	local function face()
+		local busy = call == "ask" or call == "paid" -- при открытой покупке кнопка живая: окно Roblox могло и не появиться
+		go.set(if busy then C.slate elseif free then C.green else C.yellow)
+		go.label.Text = L.t(if not busy then "call" elseif call == "paid" then "call_on" else "busy")
+		go.right.Visible = not busy
 	end
-	Ui.button(f, L.t("give_up"), UDim2.new(0.5, -105, 1, -28), UDim2.fromOffset(196, 70), C.slate, function()
-		if paying and Hud.giveUp then
-			Hud.closeRevive()
-			Hud.giveUp()
-		elseif not choice then
-			choice = "quit"
+	local function price()
+		if free then
+			go.right.Text = L.t(if State.data.freeRevive and s.revives == 0 then "free" else "call_paid")
+		else
+			Hud.price("Revive", go.right)
 		end
+	end
+	-- Ответ сервера. Опоздавший не страшен: Бо придёт, если сани ещё держат, иначе зов останется за игроком.
+	local function ask()
+		if free then
+			local r = Net.Request("Run.FreeRevive")
+			if reviveFrame ~= f then
+				return
+			end
+			call = if r.ok then "paid" else "open"
+			if r.ok then
+				return
+			elseif r.code == "Unavailable" then
+				free = false
+				price()
+				Hud.toast(L.t("free_gone"))
+			else
+				Hud.fail("", r.code)
+			end
+			return
+		end
+		local opened = Hud.buy("Revive")
+		if reviveFrame == f and (call == "ask" or slow) then
+			call = if opened then "prompt" else "open"
+		end
+	end
+	go = Ui.button(f, L.t("call"), UDim2.new(0.5, 103, 1, -24), UDim2.fromOffset(440, 88), C.yellow, function()
+		if call == "open" or call == "prompt" then
+			call, since, slow = "ask", 0, false
+			task.spawn(ask)
+		end
+	end, { anchor = V2(0.5, 1), px = 32, align = LEFT })
+	Ui.sticker(go.frame, "big_bo", UDim2.fromOffset(46, 28), UDim2.fromOffset(136, 136)).Rotation = -6
+	go.label.Position, go.label.Size = UDim2.fromOffset(120, 0), UDim2.new(1, -144, 1, 0)
+	go.right.Position, go.right.Size, go.right.TextSize = go.label.Position, go.label.Size, 26
+	face()
+	price()
+	Ui.button(f, L.t("give_up"), UDim2.new(0.5, -133, 1, -28), UDim2.fromOffset(196, 70), C.slate, function()
+		quit = true
 	end, { anchor = V2(1, 1), px = 24 })
-	local _, fill = Ui.bar(f, UDim2.new(0.5, 103, 1, 0), UDim2.fromOffset(372, 15), C.orange, V2(0.5, 1))
+	local back, fill = Ui.bar(f, UDim2.new(0.5, 103, 1, 0), UDim2.fromOffset(428, 15), C.orange, V2(0.5, 1))
 	fill.Size = UDim2.fromScale(1, 1)
 	if Env.test then
-		return false
+		return
 	end
-	local t = 6
-	while t > 0 and not choice and reviveFrame == f do
-		t -= task.wait()
-		fill.Size = UDim2.fromScale(math.max(0, t / 6), 1)
-	end
-	if reviveFrame ~= f then
-		return true
-	end
-	if choice == "go" then
-		if free then
-			-- Нажал «даром»: окно с ценой вместо этого не открывается.
-			if Hud.ask("Run.FreeRevive") then
-				return true
-			end
-		elseif Hud.buy("Revive") then
-			paying = true
-			return true
+	local was = call
+	while not quit and reviveFrame == f do
+		local dt = task.wait()
+		if reviveFrame ~= f then
+			break -- пока ждали кадра, окно закрыли: Бо уже пришёл или начался новый заезд
 		end
-		task.wait(1)
+		if call ~= was then
+			if call == "open" then
+				left = math.max(left, AGAIN) -- покупку закрыли или она не прошла: можно нажать ещё раз
+			end
+			was, since = call, 0
+			face()
+			back.Visible = call == "open"
+		end
+		since += dt
+		if call == "open" then
+			left -= dt
+			fill.Size = UDim2.fromScale(math.clamp(left / WAIT, 0, 1), 1)
+			if left <= 0 then
+				break
+			end
+		elseif call == "ask" and since > 8 then
+			call, slow = "open", true
+			Hud.toast(L.t("no_link"))
+		elseif call == "paid" and since > 20 then
+			owed = not free
+			break -- ответ потерялся: сервер оставит зов за игроком
+		end
 	end
-	Hud.closeRevive()
-	return false
+	if reviveFrame == f then
+		Hud.closeRevive()
+	end
 end
 
 -- Лист итога убирают его кнопки, а ещё открытое окно и новый заезд: игрок может дойти до них пешком.
@@ -1169,11 +1338,50 @@ function Hud.closeResult()
 	end
 end
 
+-- Одна подсказка после заезда: что помешало уехать дальше и что это лечит. Кнопка сразу покупает, а если монет мало, ставит на дорожку.
+local function why(f: ImageLabel, data: any, s: any, result: any)
+	local reason, stat = Advice.after(data, s, result)
+	local buy = stat ~= nil and stat.can
+	Ui.sticker(f, if buy and stat then stat.pic else `mill_{math.ceil(data.tread / 2)}`, UDim2.fromOffset(56, 32), UDim2.fromOffset(112, 112)).Rotation = -6
+	Ui.text(f, reason, UDim2.fromOffset(114, 6), UDim2.fromOffset(350, 34), Ui.fitpx(reason, 350, 26, true), { align = LEFT })
+	local line = Ui.box(f, UDim2.fromOffset(114, 40), UDim2.fromOffset(350, 30))
+	local cure = if buy and stat then stat.name else L.t("why_run")
+	local px = Ui.fitpx(cure, if buy then 190 else 350, 22, true)
+	Ui.text(line, cure, UDim2.new(), UDim2.new(1, 0, 0, 30), px, { align = LEFT, color = Ui.DIM })
+	if buy and stat then
+		local x = Ui.wide(cure, px) + 12
+		Ui.change(line, stat.now, stat.next, x, 0, 346 - x, 22)
+	end
+	local b: Ui.Button
+	b = Ui.button(f, if buy and stat then L.num(stat.cost :: number) else L.t("why_go"), UDim2.new(1, -14, 0.5, -3), UDim2.fromOffset(150, 58), C.green, function()
+		if not buy or not stat then
+			Hud.closeResult()
+			if Hud.goMill then
+				Hud.goMill()
+			end
+		elseif Hud.ask(table.unpack(stat.ask :: { any })) then
+			Sound.play("buy")
+			b.frame.Visible = false
+			local done = Ui.panel(f, UDim2.new(1, -60, 0.5, -3), UDim2.fromOffset(58, 60), C.green, V2(0.5, 0.5), "chip")
+			Ui.pic(done, "check", UDim2.new(0.5, 0, 0.5, -2), UDim2.fromOffset(36, 36), nil, V2(0.5, 0.5))
+			line:ClearAllChildren()
+			Ui.text(line, L.t("why_done"), UDim2.new(), UDim2.new(1, 0, 0, 30), 22, { align = LEFT, color = C.yellow })
+		end
+	end, { anchor = V2(1, 0.5), px = 26, coin = buy })
+	b.frame.Name = "Cure"
+end
+
 -- Итог заезда: в шапке расстояние, ниже карточки монет и добычи, внизу чего не хватило и кнопки.
 function Hud.result(result: any, s: any)
 	Hud.closeRevive()
 	Hud.closeResult()
 	clearPop()
+	if owed then
+		owed = false
+		task.delay(0.4, function()
+			Hud.toast(L.t("call_late")) -- поверх листа, а не под ним
+		end)
+	end
 	if not result then
 		Hud.toast(L.t("failed"), nil, C.red)
 		return
@@ -1231,21 +1439,30 @@ function Hud.result(result: any, s: any)
 	if (result.lost or 0) > 0 then
 		Ui.tag(f, L.t("eggs_lost", result.lost), UDim2.fromOffset(660, TOP + TALL + 6), 19, C.red, V2(1, 0.5), -2)
 	end
-	-- Чего не хватило: самая близкая причина поехать ещё раз.
+	-- Ближайшая цель, до которой немного не хватило: повод поехать ещё раз.
 	local text = L.t("intro_end")
 	if not intro and data then
 		local best = math.max(data.best, result.distance)
 		local nextZone = Zones.list[Zones.indexAt(best) + 1]
 		local wild = Hud.nextWild(data)
-		text = if wild and wild.d > result.distance and wild.d - result.distance < 1500
+		local shut = data.world and Zones.list[data.world + 1]
+		text = if result.gate then ""
+			elseif wild and wild.d > result.distance and wild.d - result.distance < 1500
 			then L.t("goal_wild", L.far(wild.d - result.distance), L.t("some_" .. PetData.pets[wild.pet].rarity .. "_low"))
 			elseif not result.best and best - result.distance < 1500 then L.t("goal_record", L.far(best - result.distance + 1))
+			elseif shut and nextZone == shut then L.t("world_gate", L.t("z_" .. shut.id), L.num(shut.need))
 			elseif nextZone then L.t("goal_zone", L.far(nextZone.start - result.distance), L.t("z_" .. nextZone.id))
 			else ""
 	end
-	local goal = Ui.panel(f, UDim2.fromOffset(28, 298), UDim2.new(1, -56, 0, 80), C.blue)
-	Ui.sticker(goal, if intro then "campfire" else "sign", UDim2.fromOffset(56, 32), UDim2.fromOffset(112, 112)).Rotation = -6
-	Ui.text(goal, text, UDim2.fromOffset(114, 0), UDim2.new(1, -130, 1, -6), if intro then 22 else Ui.fitpx(text, 505, 30, true), { wrap = true, align = LEFT })
+	local goal = Ui.panel(f, UDim2.fromOffset(28, 294), UDim2.new(1, -56, 0, 84), C.blue)
+	goal.Name = "Why"
+	if intro or not data then
+		Ui.sticker(goal, "campfire", UDim2.fromOffset(56, 32), UDim2.fromOffset(112, 112)).Rotation = -6
+		Ui.text(goal, text, UDim2.fromOffset(114, 0), UDim2.new(1, -130, 1, -6), 22, { wrap = true, align = LEFT })
+	else
+		why(goal, data, s, result)
+		Ui.text(f, text, UDim2.new(0, 28, 0, 378), UDim2.new(1, -56, 0, 28), Ui.fitpx(text, 600, 21, true))
+	end
 	-- Ушедшего зверя можно вернуть «Лассо».
 	if result.lost_pet and Products.products.Lasso.id ~= 0 then
 		local side = Ui.panel(f, UDim2.new(1, 6, 0.5, 0), UDim2.fromOffset(226, 320), Ui.RANK[PetData.pets[result.lost_pet].rarity], V2(0, 0.5))

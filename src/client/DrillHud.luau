@@ -2,7 +2,6 @@
 -- Экран тренировки: таблички на верёвках, метры и уровень, первая подсказка, лист с итогом.
 -- Время и счёт ведёт Drill.luau, здесь только то, что видно и по чему попал палец.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local UserInputService = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -16,6 +15,7 @@ local Hud = require(script.Parent.Hud)
 local Sound = require(script.Parent.Sound)
 local PetIcon = require(script.Parent.PetIcon)
 local State = require(script.Parent.State)
+local Controls = require(script.Parent.Controls)
 
 local C, V2 = Ui.C, Vector2.new
 local LEFT, RIGHT = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
@@ -40,14 +40,6 @@ H.__index = H
 local function soft(u: number): number
 	u = math.clamp(u, 0, 1)
 	return u * u * (3 - 2 * u)
-end
-
--- Чем игрок нажимает: от этого зависит подсказка.
-local function device(): string
-	if string.find(UserInputService:GetLastInputType().Name, "Gamepad") then
-		return "pad"
-	end
-	return if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then "touch" else "keys"
 end
 
 local screen: { Frame }? = nil
@@ -151,7 +143,6 @@ end
 
 local function hang(e: any, side: number, row: number, stay: number, mult: number, look: { any }, wide: number, tall: number): Board
 	local f = Ui.panel(e.root, UDim2.fromOffset(-900, -900), UDim2.fromOffset(wide, tall), look[1], V2(0.5, 0.5), "card")
-	Ui.rays(f, UDim2.fromScale(0.5, 0.5), 0.2)
 	f.ZIndex = 2
 	local big = large()
 	local b: Board = {
@@ -190,7 +181,7 @@ function H.offer(e: any, help: any)
 	if price.Text == "" then -- Roblox молчит с начала тренировки: пока обычная цена
 		price.Text = utf8.char(0xE002) .. Products.products[help.key].price
 	end
-	local cap = CAPS[device()]
+	local cap = CAPS[Controls.device()]
 	if cap then
 		Ui.text(Ui.panel(b.f, UDim2.new(1, -36, 0, -18), UDim2.fromOffset(54, 54), Ui.WHITE), cap.pay, UDim2.new(), UDim2.new(1, 0, 1, -5), 28, { color = Ui.INK })
 	end
@@ -209,6 +200,13 @@ function H.under(e: any, at: Vector2): Board?
 		end
 	end
 	return nil
+end
+
+-- Палец попал в жёлтую середину с ценой: на телефоне между рывками пауз не бывает, это и есть покупка.
+function H.aimed(_e: any, b: Board, at: Vector2): boolean
+	local _, _, s = view()
+	local p = at / s - b.at
+	return math.abs(p.X) < b.w * 0.42 and math.abs(p.Y) < b.h * 0.42
 end
 
 -- Доска с этой стороны: для клавиш. Платной тут нет, у неё своя.
@@ -531,7 +529,7 @@ function H.hint(e: any, what: string?)
 		return
 	end
 	local text = L.t(if what == "tap" then "drill_tap" else "drill_sign")
-	local how = device()
+	local how = Controls.device()
 	local px = 30
 	-- Справа внизу, у большого пальца: сверху доска закрывала уши зверя, посередине внизу его лапы.
 	local f = Ui.panel(e.root, UDim2.new(1, -70, 1, -120 * large()), UDim2.fromOffset(0, 84), C.yellow, V2(1, 1))
@@ -564,7 +562,7 @@ function H.teach(e: any)
 			e.card.AnchorPoint = V2(if left then 0 else 1, 1)
 			e.card.Position = UDim2.new(if left then 0 else 1, if left then 70 else -70, 1, -120 * large())
 			if e.cap then
-				e.cap.Text = CAPS[device()] and CAPS[device()][b.side] or ""
+				e.cap.Text = CAPS[Controls.device()] and CAPS[Controls.device()][b.side] or ""
 			end
 		end
 	end
@@ -609,7 +607,6 @@ function H.result(e: any, r: any)
 	local best = math.max(r.best, r.meters)
 	local text = if r.flag then L.t("drill_first", Rules.FLAG) elseif best < Rules.FLAG then L.t("drill_short", L.far(Rules.FLAG - r.meters)) elseif r.meters < best then L.t("goal_record", L.far(best - r.meters + 1)) else L.t("best_far", L.far(best))
 	local card = Ui.panel(f, UDim2.fromOffset(28, 222), UDim2.fromOffset(604, 104), if r.flag then C.pink else C.blue)
-	Ui.rays(card, UDim2.fromOffset(66, 48), 0.2)
 	Ui.sticker(card, if r.flag then "treat" else "flag_gold", UDim2.fromOffset(66, 44), UDim2.fromOffset(136, 136)).Rotation = -6
 	Ui.text(card, text, UDim2.fromOffset(134, if r.flag then 10 else 0), UDim2.new(1, -150, if r.flag then 0 else 1, if r.flag then 38 else -7), Ui.fitpx(text, 440, 31, true), { align = LEFT })
 	if r.flag then

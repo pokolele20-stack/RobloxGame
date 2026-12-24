@@ -16,7 +16,7 @@ Instance.new("Humanoid", char)
 char.Parent = WS
 local function person(name, attrs, character)
 	return { Name = name, DisplayName = name, UserId = 1, LocaleId = "en-us", Character = character, attrs = attrs,
-		GetAttribute = function(self, k) return self.attrs[k] end }
+		GetAttribute = function(self, k) return self.attrs[k] end, GetAttributeChangedSignal = function() return Instance.new("BindableEvent").Event end }
 end
 local me = person("Игрок", {}, char)
 local born = Instance.new("BindableEvent") me.CharacterAdded = born.Event
@@ -27,9 +27,10 @@ local Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
 local function mod(n) return require(Client[n]) end
 local Shared = RS.Shared
 local PetData, Balance = require(Shared.PetData), require(Shared.Balance)
+local Zones = require(Shared.Zones)
 local function state(o)
 	local s = { speed = 0, rate = 1, best = 0, tread = 1, up = {}, rebirths = 0, pets = {}, team = {}, slots = 3, index = {}, nests = {}, nestSlots = 3, boosts = {},
-		quests = {}, intro = true, runs = 5, hatched = 5, items = {}, coins = 0, coinMult = 1, luck = 1, freeRevive = false, friends = 0, settings = {}, purchases = {},
+		quests = {}, intro = true, runs = 5, hatched = 5, items = {}, coins = 0, coinMult = 1, luck = 1, freeRevive = false, calls = 0, friends = 0, settings = {}, purchases = {},
 		sleds = { sled_start = true }, sled = "sled_start", pity = { 0, 0, 0 }, journey = { Step = 1, Have = 0 }, wild = {}, sold = {}, gifts = {} }
 	for k, v in o do s[k] = v end
 	local list, seen = {}, {}
@@ -40,7 +41,7 @@ local function state(o)
 	for _, n in s.nests do table.insert(nests, n.egg .. "@" .. n.at) end
 	me.attrs = { Plot = 1, Team = table.concat(list, ","), Nests = table.concat(nests, ","), NestSlots = s.nestSlots, Tread = s.tread, Sled = s.sled, Rebirths = s.rebirths, Speed = s.speed, Coins = s.coins, Rate = s.rate, Best = s.best, Joined = os.time() - 400, PaidRandomAllowed = true }
 	s.stats = Balance.runStats(s.speed, s.up, Balance.bestSled(s.sleds))
-	return s
+	s.world = s.world or math.max(Zones.ready(s.speed), Zones.indexAt(s.best)) return s
 end
 local r3 = function(n) return math.floor(n * 100 + 0.5) / 100 end
 local shots = {}
@@ -65,7 +66,7 @@ local function dumpArt(p, list)
 			for _, v in { at - side, at + side } do table.insert(ends, v.X) table.insert(ends, v.Y) table.insert(ends, v.Z) end
 		end
 		local keys = {} for _, k in p.Transparency.Keypoints do table.insert(keys, { k.Time, k.Value }) end
-		table.insert(list, { "ray", ends, keys, p.Color.Keypoints[1].Value:ToHex(), 0, if p.Texture ~= "" then 1 else 0, p.Color.Keypoints[#p.Color.Keypoints].Value:ToHex() })
+		table.insert(list, { "ray", ends, keys, p.Color.Keypoints[1].Value:ToHex(), 0, if p.Texture ~= "" then 1 else 0, p.Color.Keypoints[#p.Color.Keypoints].Value:ToHex(), if p.LightEmission < 0.5 then 1 else 0 })
 		return true
 	end
 	-- Картинки на плоскостях, пятна лицом к камере, частицы и лампы.
@@ -115,7 +116,8 @@ local function dumpParts(rootInst, list, center)
 					bones[b.Name] = w
 				elseif b:IsA("MeshPart") and b.Name ~= "Skin" and b.Transparency < 1 then glow[b.Name] = b.Color:ToHex() end
 			end
-			table.insert(list, { "s:" .. p.Name, bones, p:GetScale(), p:GetAttribute("Look"), 0, 0, glow })
+			local coat = p:FindFirstChild("Skin")
+			table.insert(list, { "s:" .. p.Name, bones, p:GetScale(), p:GetAttribute("Look"), if coat then r3(coat.Transparency) else 0, 0, glow }) -- пятое: полупрозрачное полотно сияния
 			continue
 		end
 		if not p:IsA("ParticleEmitter") and p:FindFirstAncestorWhichIsA("Model") and p:FindFirstAncestorWhichIsA("Model"):GetAttribute("Skin") then continue end
@@ -183,7 +185,7 @@ local function done() return H:JSONEncode(shots) end
 local Rig, World, Hud, State, RunView, Camp, Windows, Ui = mod("Rig"), mod("World"), mod("Hud"), mod("State"), mod("RunView"), mod("CampView"), mod("Windows"), mod("Ui")
 World.init()
 local function frame(dt, camp)
-	World.update(dt) RunView.update(dt) Camp.update(dt, camp) if camp then Hud.campUpdate(dt) end Rig.flush()
+	World.update(dt) RunView.update(dt) Camp.update(dt, camp) if camp then Hud.campUpdate(dt) end mod("Aura").update(dt) Rig.flush()
 end
 local function team(list)
 	local pets, t = {}, {}

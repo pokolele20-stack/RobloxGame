@@ -2,7 +2,6 @@
 -- Мир вокруг сцены вылупления: нарисованное небо с дальним планом по кругу, погода, лучи и то, что загорается вместе с именем зверя.
 -- Чем реже зверь, тем больше: свет с неба, искры по кругу, сияние во всё небо, кометы, у секретных радуга.
 local ContentProvider = game:GetService("ContentProvider")
-local PetData = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("PetData"))
 local Make = require(script.Parent.Make)
 local Rig = require(script.Parent.Rig)
 local Art = require(script.Parent.Art)
@@ -13,46 +12,49 @@ local V2, V3, CF, A, rnd = Vector2.new, Vector3.new, CFrame.new, CFrame.Angles, 
 local WHITE = Color3.new(1, 1, 1)
 local TAU = math.pi * 2
 local SKY, PANELS = 165, 24 -- радиус неба и сколько плит в круге: картинка на 120 градусов, соседняя зеркальная
+local TOP = 299 -- выше картинки небо одного цвета, на этой высоте свод: камера может смотреть хоть в зенит
 local FLOOR = -0.75 -- земля вокруг помоста чуть ниже его верха
 local HIGH, LOW = SKY * 1.047, -SKY * 0.12
 
 type Drift = Make.Soft
 type Look = { fog: string, top: string, ray: string, near: { Drift } }
--- fog: дымка у земли, та же, что внизу картинки. near: что летает вокруг, up вверх, side вбок.
+-- fog: дымка у земли, та же, что внизу картинки. top: цвет верхнего края картинки, им же залито небо выше неё. near: что летает вокруг, up вверх, side вбок.
 local LOOK: { [string]: Look } = {
-	snow = { fog = "a9d8fb", top = "141f6e", ray = "dff4ff", near = {
+	snow = { fog = "a9d8fb", top = "3141a0", ray = "dff4ff", near = {
 		{ tex = "flake", colors = { "ffffff", "cfeaff" }, size = 0.9, rate = 26, life = 7, speed = 3, up = -1.2, side = 1, spin = 60 },
 		{ tex = "glow", colors = { "ffffff", "9fe8ff" }, size = 0.5, rate = 22, life = 6, speed = 2, up = -0.8, side = 1.4, glow = 0.6 },
 	} },
-	pine = { fog = "cdf2c0", top = "1c6fb0", ray = "fff3b0", near = {
+	pine = { fog = "cdf2c0", top = "2679b8", ray = "fff3b0", near = {
 		{ tex = "leaf", colors = { "7fd04a", "e9d24c" }, size = 1.1, rate = 12, life = 7, speed = 3, up = -1, side = 2, spin = 140 },
 		{ tex = "glow", colors = { "fff7b0", "d8ff8a" }, size = 0.7, rate = 20, life = 6, speed = 1.5, up = 0.5, glow = 1 },
 	} },
-	crystal = { fog = "d9a4ff", top = "22115f", ray = "ffd2ff", near = {
+	crystal = { fog = "d9a4ff", top = "3a2c82", ray = "ffd2ff", near = {
 		{ tex = "star", colors = { "ffffff", "ff9df2" }, size = 2.6, rate = 14, life = 2.4, speed = 0.6, up = 0.2, glow = 1 },
 		{ tex = "shard", colors = { "ff9df2", "8ff0ff" }, size = 0.9, rate = 10, life = 7, speed = 1.5, up = 0.7, glow = 0.4, spin = 50 },
 	} },
-	desert = { fog = "ffb865", top = "51256f", ray = "ffe9a0", near = {
+	desert = { fog = "ffb865", top = "5f2e75", ray = "ffe9a0", near = {
 		{ tex = "glow", colors = { "ffe9a8", "ff9d4d" }, size = 0.5, rate = 34, life = 5, speed = 5, up = 0.3, side = 5, glow = 0.8 },
 		{ tex = "star", colors = { "fff2b0", "ffcf5c" }, size = 1.8, rate = 8, life = 2.2, speed = 1, side = 2, glow = 1 },
 	} },
-	candy = { fog = "ffd3e6", top = "8f74ec", ray = "ffffff", near = {
+	candy = { fog = "ffd3e6", top = "9d7cf5", ray = "ffffff", near = {
 		{ tex = "sprinkle", colors = { "ff6fb5", "6fe0ff", "ffe05c" }, size = 0.8, rate = 14, life = 7, speed = 3, up = -1.3, side = 0.6, spin = 200 },
 		{ tex = "bubble", colors = { "ffffff", "ffc6ec" }, size = 1.5, rate = 7, life = 7, speed = 1.5, up = 0.8, glow = 0.3 },
 	} },
-	lava = { fog = "d84a22", top = "1d0a1e", ray = "ffb45c", near = {
+	lava = { fog = "d84a22", top = "271022", ray = "ffb45c", near = {
 		{ tex = "ember", colors = { "fff0a0", "ff5a1f" }, size = 0.6, rate = 38, life = 5, speed = 6, up = 3.2, side = 1, glow = 1, spin = 200 },
 		{ tex = "smoke", colors = { "3a1a22", "1d0a1e" }, size = 7, rate = 2, life = 8, speed = 2, up = 0.8 },
 	} },
-	shroom = { fog = "3fb6b4", top = "10164a", ray = "b8fff0", near = {
+	shroom = { fog = "3fb6b4", top = "232c67", ray = "b8fff0", near = {
 		{ tex = "glow", colors = { "9dffe6", "36f2c0" }, size = 0.9, rate = 26, life = 7, speed = 2, up = 0.7, glow = 1 },
 		{ tex = "bubble", colors = { "c8fff4", "9d8bff" }, size = 1.1, rate = 6, life = 6, speed = 1.5, up = 0.9, glow = 0.6 },
 	} },
-	space = { fog = "7d4fe0", top = "0a0628", ray = "f0c8ff", near = {
+	space = { fog = "7d4fe0", top = "44298c", ray = "f0c8ff", near = {
 		{ tex = "star", colors = { "ffffff", "ff9df2" }, size = 2.2, rate = 18, life = 2.6, speed = 0.5, glow = 1 },
 		{ tex = "glow", colors = { "8ad8ff", "ff8af4" }, size = 0.8, rate = 22, life = 7, speed = 1.5, up = 0.5, glow = 1 },
 	} },
 }
+
+HatchWorld.LOOK = LOOK
 
 local function hex(c: string): Color3
 	return Color3.fromHex(c)
@@ -110,9 +112,9 @@ HatchWorld.drift, HatchWorld.shaft = drift, shaft
 -- e: сцена (Hatch), e.stage: её система координат, e.R радиус помоста, e.back: куда смотрит последний кадр.
 function HatchWorld.new(e: any, id: string, parent: Instance): any
 	local look = LOOK[id]
-	local w: any = { e = e, look = look, sky = {}, veil = {}, rays = {}, orbit = {}, comets = {}, clock = 0, light = 0.42, want = 0.42, open = 0, folder = parent, wash = WHITE, washed = 0, washTo = 0 }
+	local w: any = { e = e, look = look, sky = {}, dome = {}, veil = {}, rays = {}, orbit = {}, comets = {}, clock = 0, light = 0.42, want = 0.42, open = 0, folder = parent, wash = WHITE, washed = 0, washTo = 0 }
 	local R = e.R
-	local yaw = e.act.hero or 0.42
+	local yaw = e.yawTo
 	-- Середина картинки там, куда смотрит последний кадр.
 	local face = A(0, -yaw, 0)
 	for i = 0, PANELS - 1 do
@@ -127,10 +129,18 @@ function HatchWorld.new(e: any, id: string, parent: Instance): any
 		local q = pic(g, Art[`{id}_{if m < 4 then 1 else 2}`])
 		q.ImageRectOffset, q.ImageRectSize = V2((m % 4 + (if flip then 1 else 0)) * 256, 0), V2(if flip then -256 else 256, 1024)
 		w.sky[i + 1] = q
-		-- За плитой цвет дымки: выше и ниже картинки дырок нет.
-		local back = Make.part(V3(48, 420, 1), e.stage * face * A(0, -a, 0) * CF(0, 210 - 120, SKY + 2), hex(look.top), parent, Enum.Material.Neon)
+		-- Верх картинки растворяется в небе за ней: края не видно.
+		local fade = Instance.new("UIGradient")
+		fade.Rotation, fade.Transparency = 90, NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.16, 0), NumberSequenceKeypoint.new(1, 0) })
+		fade.Parent = q
+		-- За плитой цвет неба: выше и ниже картинки дырок нет. Он темнеет вместе с картинкой (paint).
+		local back = Make.part(V3(48, TOP + 121, 1), e.stage * face * A(0, -a, 0) * CF(0, (TOP - 121) / 2, SKY + 2), hex(look.top), parent, Enum.Material.Neon)
 		back.CastShadow = false
+		w.dome[i + 1] = back
 	end
+	local lid = Make.part(V3(SKY * 2.2, 1, SKY * 2.2), e.stage * CF(0, TOP, 0), hex(look.top), parent, Enum.Material.Neon)
+	lid.CastShadow = false
+	table.insert(w.dome, lid)
 	-- Пол: дымка, как внизу картинки, и свет земли вокруг помоста.
 	local p, g = plane(V2(SKY * 2.1, SKY * 2.1), parent)
 	p.CFrame = e.stage * CF(0, FLOOR, 0) * A(math.pi / 2, 0, 0)
@@ -144,7 +154,8 @@ function HatchWorld.new(e: any, id: string, parent: Instance): any
 	local high = math.max(26, e.tall * 1.5)
 	for _, d in look.near do
 		local up = d.up or 0
-		drift(e, d, CF(0, if up < 0 then high * 0.75 else high * 0.4, 6), V3(R * 2 + 40, high * (if up < 0 then 0.6 else 0.9), R * 2 + 30), parent)
+		-- Перед зрителем погоды нет: снежинка или искра у самого объектива закрыла бы морду.
+		drift(e, d, face * CF(0, if up < 0 then high * 0.75 else high * 0.4, R * 0.25 + 10), V3(R * 2 + 40, high * (if up < 0 then 0.6 else 0.9), R * 1.5 + 22), parent)
 	end
 	-- Туман стелется за помостом и зверя не закрывает.
 	local back = face
@@ -158,7 +169,8 @@ function HatchWorld.new(e: any, id: string, parent: Instance): any
 		if front < -0.62 then
 			continue -- перед камерой пусто: там имя и лапы
 		end
-		e:prop(kind, Rig.tall(kind) * (if front < 0 then 0.6 else 0.75 + rnd() * 0.45), CF(math.sin(a) * (R + 0.8 + rnd() * 1.6), FLOOR, math.cos(a) * (R + 0.8 + rnd() * 1.6)) * A(0, rnd() * 6, 0))
+		local bush = e:prop(kind, Rig.tall(kind) * (if front < 0 then 0.6 else 0.75 + rnd() * 0.45), CF(math.sin(a) * (R + 0.8 + rnd() * 1.6), FLOOR, math.cos(a) * (R + 0.8 + rnd() * 1.6)) * A(0, rnd() * 6, 0))
+		table.insert(e.plants, { p = bush })
 	end
 
 	local beams = e.pet.rarity + 2
@@ -232,7 +244,14 @@ function HatchWorld.paint(w: any)
 	for _, q in w.sky do
 		q.ImageColor3 = dim
 	end
+	local top = hex(w.look.top)
+	for _, p in w.dome do
+		p.Color = Color3.new(top.R * dim.R, top.G * dim.G, top.B * dim.B)
+	end
 	local fog = hex(w.look.fog)
+	-- Помост остаётся своего цвета, поэтому и земля берёт от перекраски почти одну яркость: иначе зелёный луг под фиолетовым небом сереет и помост висит блином.
+	local v = math.max(dim.R, dim.G, dim.B)
+	dim = Color3.new(v, v, v):Lerp(dim, 0.25)
 	w.floor.BackgroundColor3 = Color3.new(fog.R * dim.R, fog.G * dim.G, fog.B * dim.B)
 	-- Ближние предметы темнеют вместе с небом; в сцене ступени зверь остаётся виден.
 	World.gloom = math.clamp((0.36 - w.light) / 0.3, 0, 1) * (if w.e.up_ then 0.4 else 1)
@@ -240,17 +259,12 @@ function HatchWorld.paint(w: any)
 	w.ground.ImageColor3 = Color3.new(g.R * dim.R, g.G * dim.G, g.B * dim.B)
 end
 
--- Имя вышло: кольцо по полу, вспышка искр, всё небо загорается.
+-- Имя вышло: вспышка искр, всё небо загорается.
 function HatchWorld.reveal(w: any)
 	local e = w.e
 	local rarity = e.show
 	local tint = e.tint:ToHex()
 	w.want, w.shown = 1, 0
-	for i = 1, math.min(3, 1 + math.floor(rarity / 2)) do
-		w.rings = w.rings or {}
-		local p, g = plane(V2(1, 1), w.folder)
-		table.insert(w.rings, { p = p, pic = pic(g, Art.ring, e.tint:Lerp(WHITE, 0.4)), at = (i - 1) * 0.16 })
-	end
 	local box = CF(0, e.tall * 0.45, 0)
 	local size = V3(e.wide * 0.8, e.tall * 0.7, e.long * 0.6)
 	local sparks = drift(e, { tex = "star", colors = { "ffffff", tint }, size = 2.2 + rarity * 0.5, rate = 4 + rarity * 5, life = 1.8, speed = 3, up = 1.5, glow = 1 }, box, size * 1.5, w.folder)
@@ -278,7 +292,7 @@ function HatchWorld.step(w: any, dt: number)
 		w.open = soft(w.shown / 0.9)
 	end
 	-- Лучи сверху стоят за зверем веером и чуть качаются.
-	local yaw = e.act.hero or 0.42
+	local yaw = e.yawTo
 	local back = A(0, -yaw, 0)
 	local dim = 0.14 + 0.86 * w.open
 	for i, r in w.rays do
@@ -325,13 +339,6 @@ function HatchWorld.step(w: any, dt: number)
 			c.trail.Enabled = c.age > 0.05 and c.age < 1.1
 			c.part.CFrame = e.stage * back * CF(if c.age < 1.1 then c.from + c.go * c.age else V3(0, -400, 0))
 		end
-	end
-	for _, r in w.rings or {} do
-		local u = math.clamp((w.shown - r.at) / 0.8, 0, 1)
-		local d = 4 + e.R * 3.4 * (1 - (1 - u) ^ 2)
-		r.p.Size = V3(d, d, 0.05)
-		r.p.CFrame = e.stage * CF(0, 0.25, 0) * A(math.pi / 2, 0, 0)
-		r.pic.ImageTransparency = if u <= 0 or u >= 1 then 1 else u ^ 1.5
 	end
 end
 

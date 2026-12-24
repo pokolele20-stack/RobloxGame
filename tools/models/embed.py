@@ -9,6 +9,7 @@ dst.mkdir(exist_ok=True)
 state_file = dst/'embedded.json.txt'
 state = json.loads(state_file.read_text()) if state_file.exists() else {}
 want = sys.argv[1:]
+# look в описании набора: чужая палитра, у кусков яиц она та же, что у самих яиц.
 pal = {k: v['id'] for k, v in json.loads((root/'assets/palettes.json').read_text()).items()}
 # Модели с крыльями, плавниками и полотнами в один лист: Roblox рисует грань с одной стороны, и сзади вместо неё видна дыра. Им рисуются обе.
 THIN = set(json.loads((root/'assets/thin.json').read_text()))
@@ -16,7 +17,7 @@ thin = lambda i, d: sorted(THIN & {i, *d.get('props', {})})
 jobs = []
 for p in sorted(src.glob('*.json')):
     d = json.loads(p.read_text())
-    key = [d.get('assetId'), d.get('nodes') or d.get('mark'), d['slots'], d.get('seat'), *([d['mark']] if d.get('mark') else []), *([pal.get(p.stem)] if d.get('kit') else []), *thin(p.stem, d)]
+    key = [d.get('assetId'), d.get('nodes') or d.get('mark'), d['slots'], d.get('seat'), *([d['mark']] if d.get('mark') else []), *([pal.get(d.get('look', p.stem))] if d.get('kit') else []), *thin(p.stem, d)]
     if not d.get('assetId'): continue
     if (want and p.stem in want) or (not want and state.get(p.stem) != key): jobs.append((p.stem, d, key))
 HEAD = '''local IS, SER, ENC = game:GetService("InsertService"), game:GetService("SerializationService"), game:GetService("EncodingService")
@@ -28,13 +29,13 @@ local function skin(j)
 	local model = IS:LoadAsset(j.assetId):FindFirstChildWhichIsA("Model")
 	model.Name = j.id
 	for _, d in model:GetDescendants() do if d:IsA("Folder") or d:IsA("CFrameValue") or d:IsA("AnimationController") then d:Destroy() end end
-	local root, parts, notes = model:FindFirstChild("RootPart", true), 0, {}
+	local root, parts, notes = model:FindFirstChild("RootPart", true) or model:FindFirstChildWhichIsA("MeshPart", true), 0, {} -- зверя из одной сетки импорт отдаёт без корня, кости лежат прямо в ней
 	model.PrimaryPart = root
 	model.WorldPivot = CFrame.identity
 	for _, p in model:GetDescendants() do
 		if p:IsA("BasePart") then
 			p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.Massless = p == root, false, false, false, true
-			if p == root then p.Transparency = 1 p.Size = Vector3.one continue end
+			if p.Name == "RootPart" then p.Transparency = 1 p.Size = Vector3.one continue end
 			local slot = string.sub(p.Name, #j.id + 2)
 			p.Name = slot == "" and "Skin" or slot
 			p.TextureID = ""
@@ -138,7 +139,7 @@ end
 return table.unpack(out)
 '''
 def run(batch):
-    body = json.dumps([{**{k: d[k] for k in ('assetId','size','nodes','slots','seat','basket','skin','core','gait','kit','props') if d.get(k)}, 'id': i, 'thin': thin(i, d), **({'palette': str(pal[i])} if d.get('kit') else {})} for i, d, _ in batch])
+    body = json.dumps([{**{k: d[k] for k in ('assetId','size','nodes','slots','seat','basket','skin','core','gait','kit','props') if d.get(k)}, 'id': i, 'thin': thin(i, d), **({'palette': str(pal[d.get('look', i)])} if d.get('kit') else {})} for i, d, _ in batch])
     with tempfile.NamedTemporaryFile('w', suffix='.luau', delete=False) as f: f.write(HEAD % body)
     o = subprocess.run(['bash', str(root/'tools/roblox/run_luau.sh'), f.name], capture_output=True, text=True, cwd=root)
     os.unlink(f.name)

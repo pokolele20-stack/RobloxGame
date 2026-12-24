@@ -21,7 +21,10 @@ Ui.C = {
 }
 -- Редкость: обычный, редкий, эпический, легендарный, тайный.
 Ui.RANK = { hex("6F8FB8"), hex("2C8DFF"), hex("9A4DFF"), hex("FF9A1F"), hex("FF3F7F") }
-Ui.TIER = { mythic = hex("B02CFF"), apocalyptic = hex("E3301C"), celestial = hex("1FA8FF"), eternal = hex("FFF3C4") } :: { [string]: Color3 }
+Ui.TIER = {
+	lucky = hex("2FAE3F"), mythic = hex("B02CFF"), haunted = hex("14A596"), apocalyptic = hex("E3301C"),
+	cosmic = hex("3F3FD9"), celestial = hex("1FA8FF"), shadow = hex("331C63"), eternal = hex("FFF3C4"),
+} :: { [string]: Color3 }
 -- Цвет карточки яйца: как его мир.
 Ui.EGG = { egg_snow = hex("35B6FF"), egg_pine = hex("2FBF5B"), egg_crystal = hex("9358FF"), egg_desert = hex("FFB02E"), egg_candy = hex("FF62B0"), egg_lava = hex("FF5A3C"), egg_shroom = hex("16B8A6"), egg_space = hex("4B46D8"), egg_yeti = hex("2C6BE0") } :: { [string]: Color3 }
 
@@ -66,10 +69,15 @@ function Ui.fitpx(text: string, width: number, px: number, line: boolean?): numb
 end
 
 type Props = { [string]: any }
+local guis: { [Instance]: boolean } = {} -- все экраны и вывески: Ui.speak меняет на них язык
 local function new(class: string, props: Props, parent: Instance?): any
 	local o = Instance.new(class) :: any
 	if class == "ScreenGui" or class == "BillboardGui" or class == "SurfaceGui" or class == "ProximityPrompt" then
 		o.AutoLocalize = Ui.auto -- иначе Roblox переводит сам, без спроса
+		guis[o] = true
+		o.Destroying:Once(function()
+			guis[o] = nil
+		end)
 	end
 	for key, value in props do
 		o[key] = value
@@ -189,12 +197,26 @@ function Ui.text(parent: Instance?, text: string, pos: UDim2, size: UDim2, px: n
 	return label
 end
 
+-- «Сейчас → станет»: старое число белым, новое жёлтым, между ними стрелка. width: сколько места на всё.
+function Ui.change(parent: Instance?, now: string, next: string?, x: number, y: number, width: number, px: number)
+	local gap = px * 1.15
+	px = Ui.fitpx(now .. (next or ""), width - (if next then gap else 0), math.max(px, least), true)
+	Ui.text(parent, now, UDim2.fromOffset(x, y), UDim2.fromOffset(width, px * 1.4), px, { align = Enum.TextXAlignment.Left })
+	if next then
+		x += Ui.wide(now, px)
+		Ui.pic(parent, "arrow", UDim2.fromOffset(x + gap / 2, y + px * 0.7), UDim2.fromOffset(px * 0.8, px * 0.8), nil, Vector2.new(0.5, 0.5))
+		Ui.text(parent, next, UDim2.fromOffset(x + gap, y), UDim2.fromOffset(width, px * 1.4), px, { align = Enum.TextXAlignment.Left, color = Ui.C.yellow })
+	end
+end
+
 -- Заголовок из отдельных букв, каждая чуть повёрнута: как набранный вручную. Возвращает и ширину.
 local TILT, HOP = { -4, 3, -2, 4, -3, 2 }, { 0, -2, 1, -1, 2 }
 function Ui.title(parent: Instance?, text: string, pos: UDim2, px: number, anchor: Vector2?): (Frame, number)
 	local wide = Ui.wide(text, px)
 	local box = Ui.box(parent, pos, UDim2.fromOffset(wide, px), anchor)
 	box.Name = "Title"
+	box:SetAttribute("Text", text)
+	box:SetAttribute("Px", px)
 	if Ui.auto then
 		Ui.text(box, text, UDim2.new(), UDim2.fromScale(1, 1), px, { align = Enum.TextXAlignment.Left }) -- переводчику нужна строка целиком
 		return box, wide
@@ -209,6 +231,34 @@ function Ui.title(parent: Instance?, text: string, pos: UDim2, px: number, ancho
 		x += w
 	end
 	return box, wide
+end
+
+-- Язык сменили посреди игры. turn: строка старого языка на новом или nil, если она не наша. auto: экран переводит Roblox.
+function Ui.speak(auto: boolean, turn: (string) -> string?)
+	local fresh = auto and not Ui.auto
+	Ui.auto = auto
+	for g in guis do
+		(g :: any).AutoLocalize = auto
+		for _, o in g:GetDescendants() do
+			if o.Name == "Title" and o:GetAttribute("Text") then
+				local text, px, at, anchor, parent = turn(o:GetAttribute("Text") :: string) or o:GetAttribute("Text") :: string, o:GetAttribute("Px") :: number, (o :: Frame).Position, (o :: Frame).AnchorPoint, o.Parent
+				local was = (o :: Frame).Size.X.Offset
+				o:Destroy()
+				Ui.title(parent, text, at, math.min(px, Ui.fitpx(text, math.max(was, 200), px, true)), anchor)
+			elseif o:IsA("TextLabel") and o.AutoLocalize and o.Text ~= "" and not (o.Parent and o.Parent.Name == "Title") then
+				local text = turn(o.Text)
+				if text and text ~= o.Text then
+					local px = (o:GetAttribute("Px") :: number?) or o.TextSize
+					o:SetAttribute("Px", px)
+					local wide = if o.Size.X.Offset > 20 then o.Size.X.Offset else o.AbsoluteSize.X / math.max(0.01, if o.TextBounds.Y > 0 then o.TextBounds.Y / o.TextSize else 1)
+					o.Text, o.TextSize = text, if wide > 20 then Ui.fitpx(text, wide, px, not o.TextWrapped) else px
+				end
+				if fresh then
+					squeeze(o)
+				end
+			end
+		end
+	end
 end
 
 function Ui.tween(o: Instance, t: number, props: Props, style: Enum.EasingStyle?, dir: Enum.EasingDirection?): Tween?
@@ -354,9 +404,16 @@ function Ui.screen(name: string, order: number): (Frame, Frame)
 	Ui.fit()
 	return frame, safe
 end
-function Ui.fit()
+local function factor(): number
 	local view = Env.view()
-	local s = math.clamp(math.min(view.Y / 720, view.X / 1180), 0.5, 1.6)
+	return math.clamp(math.min(view.Y / 720, view.X / 1180), 0.5, 1.6)
+end
+-- Телефон: всё мельче вполовину, поэтому кнопки и мелкие строки берут крупнее.
+function Ui.phone(): boolean
+	return factor() < 0.7
+end
+function Ui.fit()
+	local s = factor()
 	least = math.ceil(11 / s)
 	local top = (if Env.test then 58 else GuiService:GetGuiInset().Y) / s
 	for _, row in screens do

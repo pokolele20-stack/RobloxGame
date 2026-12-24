@@ -1,18 +1,19 @@
 -- Ступени: tiers:<ступень>[,зверь] — семь моментов её сцены. tiers:egg — яйцо по нажатиям, заряд, взрыв. tiers:team — упряжка со ступенями в лагере и в заезде.
 Hud.init()
-local Hatch, Fx = mod("Hatch"), mod("Fx")
+local Hatch, Fx, Aura = mod("Hatch"), mod("Fx"), mod("Aura")
 World.indoors = true
 for _, g in gui:GetChildren() do if g:IsA("ScreenGui") then g.Enabled = g.Name == "Hatch" end end
 local arg = "--ARG"
 local e
 local function run(sec)
-	for _ = 1, math.max(1, math.floor(sec * 30 + 0.5)) do e:step(1 / 30) Fx.update(1 / 30) World.update(1 / 30) Rig.flush() end
+	for _ = 1, math.max(1, math.floor(sec * 30 + 0.5)) do e:step(1 / 30) Fx.update(1 / 30) World.update(1 / 30) Aura.update(1 / 30) Rig.flush() end
 end
 local tier = string.match(arg, "^%a+")
 if PetData.TIER[tier] then
-	local id = string.match(arg, ",([%a_]+)") or ({ mythic = "snow_markhor", apocalyptic = "lava_babirusa", celestial = "spirit_stag", eternal = "crystal_dragon" })[tier]
+	local id = string.match(arg, ",([%a_]+)") or ({ lucky = "frost_jerboa", mythic = "snow_markhor", haunted = "spirit_stag", cosmic = "leaf_pangolin", shadow = "storm_wolf", apocalyptic = "lava_babirusa", celestial = "spirit_stag", eternal = "crystal_dragon" })[tier]
 	e = Hatch.begin({ s = id, m = "normal", x = 0, new = true, wild = true, g = tier })
 	run(e.time + 0.05)
+	if not e.up_ then run(0.65) end -- новые появления начинаются с кометы
 	assert(e.up_ and not e.named, "сцена ступени не началась")
 	local T, at = e.up_.time, 0
 	for i, want in { 0.7, T * 0.3, T * 0.45, T * 0.6, T - 1.22, T - 0.8, T + 1.4 } do
