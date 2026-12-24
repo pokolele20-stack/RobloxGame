@@ -107,7 +107,7 @@ def five_bar(im, n):
                 if q == 'done': d.line(p(.31, .53, .45, .67, .7, .37), fill='#FFFFFF', width=round(s * .11), joint='curve')
                 else: d.text((s / 2, s * .51), str(i + 1), font=ImageFont.truetype(FONT, round(s * .5)), fill='#FFFFFF', anchor='mm')
                 BALL[i, q] = g.resize((s // 3, s // 3), Image.LANCZOS)
-    a6 = BALL[5][0]; lift = 230 * ease((t - at(P['end']['shot'], P['end']['at'])) / .25); six = ease((t - a6 - .5) / .3); y = 250 - lift; gap = 136 - 14 * six
+    a6 = BALL[5][0]; lift = 340 * ease((t - at(P['end']['shot'], P['end']['at'])) / .25); six = ease((t - a6 - .5) / .3); y = 250 - lift; gap = 136 - 14 * six
     for i in range(6):
         a, z, big = BALL[i]; x = CX + (i - 2 - .5 * six) * gap; FLY = .62; u = t - a
         if i < 5 or u > FLY: g = 'done' if t >= z else 'on' if u >= FLY else 'wait'; k = 1 + .5 * max(0, 1 - (t - z) / .25) if g == 'done' else 1 + .4 * max(0, 1 - (u - FLY) / .2) if g == 'on' else 1; paste(im, BALL[i, g], x, y, k)
