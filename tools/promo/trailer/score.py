@@ -13,8 +13,8 @@ def score(beats, at):
     # яйцо: тихо, звонкие ноты, удар на каждый стук, дробь к взрыву
     line = [64, 67, 71, 76, 74, 71, 67, 71, 72, 76, 79, 83, 84, 86]
     for k in range(int((burst - hatch) * 2)): s.put(hatch + k / 2, bell(midi(line[k % 14] + 12), .9), .16 + .008 * k, .4 * (-1) ** k, .5); s.put(hatch + k / 2, marimba(line[k % 14], .4), .3, -.2, .3)
-    for b, g in ((hatch, .7), (hatch + 1, .7), (hatch + 2, .8), (hatch + 2.5, .8), (hatch + 3, .9), (hatch + 4, 1)): s.kick(b, 'taiko', g)
-    for k in range(8): s.put(burst - 2 + k / 4, drum('snare'), .08 + .035 * k, 0, .3)
+    for b, g in ((hatch, .6), (hatch + 1, .8), (hatch + 3.5, .7), (at['egg4'] + .5, 1), (at['egg5'], .9), (at['egg5'] + .5, 1.1)): s.kick(b, 'taiko', g) # сами удары по яйцу: два, лапа, два последних
+    for k in range(4): s.put(burst - 1 + k / 4, drum('snare'), .1 + .06 * k, 0, .3)
     s.put(burst - 2, drum('rise')[-int(2 * s.q * SR):], .3, 0, .2)
     # зверь вышел: широкий ход вдвое медленнее
     def chord(b, c, d, g=1):
@@ -22,8 +22,10 @@ def score(beats, at):
         for k, n in enumerate(N): s.put(b, strings(n + 12, d * s.q), .2 * g, (-.5, .5, -.2, .2)[k], .4); s.put(b, brass(n, d * s.q), .17 * g, (.4, -.4, .2, -.2)[k], .35)
         s.put(b, bass(ROOT[c] + (12 if ROOT[c] < 34 else 0) - 12 + 12, d * s.q), .6 * g, 0, .05)
     s.put(burst, drum('crash'), .35, .2, .4)
-    for b, c, d in ((0, 'Em', 2), (2, 'C', 1), (3, 'D', 2), (5, 'Em', 2)): chord(burst + b, c, d - .1); s.kick(burst + b, g=.9); s.kick(burst + b, 'taiko', .8); s.put(burst + b + 1 if d > 1 else burst + b + .5, drum('snare'), .4, 0, .4)
-    s.line(burst, 'E5:1 B5:1 G5:.5 A5:.5 F#5:1 D5:1 E5:2', brass, .24, 0, .4, -12)
+    for b, c, d in ((0, 'Em', 2), (2, 'C', 1), (3, 'D', 1.5), (4.5, 'B', 1), (5.5, 'Em', 1.5)): # взрыв, глаза, рёв, вдох дракона, огонь
+        chord(burst + b, c, d - .1); s.kick(burst + b, g=.9); s.kick(burst + b, 'taiko', .8); s.put(burst + b + 1 if d > 1 else burst + b + .5, drum('snare'), .4, 0, .4)
+    s.line(burst, 'E5:1 B5:1 G5:.5 A5:.5 F#5:1 D5:.5 D#5:1 E5:1.5', brass, .24, 0, .4, -12)
+    s.kick(burst + 1.56, 'taiko', 1); s.put(burst + 5.5, drum('crash'), .28, -.2, .4)
     # тренировка: ровный шаг, без баса мелодия коротко, дробь к погоне
     for k in range(int((match - train) * 4)):
         b = train + k / 4; n = [52, 52, 59, 52, 55, 52, 59, 62][k % 8]; s.put(b, strings(n, .3 * s.q, 1500 + 90 * k), .26 if k % 4 == 0 else .17, -.4 if k % 2 else .4, .15); s.put(b, drum('hat'), .06 + .003 * k, .3, .05)
