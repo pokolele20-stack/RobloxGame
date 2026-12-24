@@ -546,6 +546,17 @@ function Giants.side(): number?
 	local g = now
 	return if g and Giants.busy(math.max(3, g.look.wake or 0)) then g.side else nil
 end
+-- Насколько вал земли отжал упряжку вбок и как быстро отжимает: только рисунок, место саней решает Sim. Великан пишет это в g.data.shove.
+function Giants.shove(dt: number): (number, number)
+	local g = now
+	if not g or not g.data.shove then
+		return 0, 0
+	end
+	local was = (g.data.shoved or 0) :: number
+	local to = g.data.shove :: number
+	g.data.shoved = to
+	return to, math.clamp((to - was) / math.max(dt, 0.001), -60, 60)
+end
 function Giants.now(): Giant?
 	return now
 end

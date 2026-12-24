@@ -790,7 +790,8 @@ function RunView.update(dt: number)
 		if phase == "ride" then
 			party.cower *= math.exp(-dt * 9)
 		end
-		party:update(dt, s.d, s.x, s.y, if phase == "start" then 0 else s.v, s.vx, mood, s, flight)
+		local shove, rush = Giants.shove(dt)
+		party:update(dt, s.d, s.x + shove, s.y, if phase == "start" then 0 else s.v, s.vx + rush, mood, s, flight)
 		Sound.ride(if phase == "start" then 30 else s.v, s.y > 0.4)
 	end
 	Alive.home = party.frame -- сюда летит собранное

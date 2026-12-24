@@ -218,6 +218,6 @@ for k = 1, 60 * 14 do
 	for _, b in BARS do if b.Transparency < 0.97 then table.insert(bars, out({ b.Size.X, b.Size.Y, b.Size.Z }) .. "," .. out(row(b.CFrame)) .. "," .. b.Color:ToHex() .. "," .. string.format("%.2f", b.Transparency)) end end
 	local puffs = {}
 	for n, d in G.dust do if d[2].Enabled then local a = d[1].CFrame table.insert(puffs, n .. "," .. out({ a.X, a.Y, a.Z, d[2].soft.size }) .. "," .. d[2].soft.colors[1]) end end
-	print("К", string.format("%.3f %s %.3f %.2f %.2f %.2f %.3f %.2f", G.t, G.track, G.since, s.d, s.x, s.y, G.rig.scale, s.v) .. string.format(" %.1f %d", G.at - spot.d, G.side) .. string.format(" %.2f %.2f %.2f %.2f %.2f %.2f %.2f", s.d + camPos.d, camPos.x, camPos.y, s.d + camLook.d, camLook.x, camLook.y, fov), table.concat(rows, ";"), table.concat(bars, ";"), table.concat(puffs, ";"), table.concat(NEWS, " "))
+	print("К", string.format("%.3f %s %.3f %.2f %.2f %.2f %.3f %.2f", G.t, G.track, G.since, s.d, s.x + (Giants.shove(1 / 60)), s.y, G.rig.scale, s.v) .. string.format(" %.1f %d", G.at - spot.d, G.side) .. string.format(" %.2f %.2f %.2f %.2f %.2f %.2f %.2f", s.d + camPos.d, camPos.x, camPos.y, s.d + camLook.d, camLook.x, camLook.y, fov), table.concat(rows, ";"), table.concat(bars, ";"), table.concat(puffs, ";"), table.concat(NEWS, " "))
 	table.clear(NEWS)
 end
