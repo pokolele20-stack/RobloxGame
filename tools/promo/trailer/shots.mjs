@@ -1,12 +1,17 @@
 // Раскадровка ролика. Каждый план: дубль (takes/*.luau), отрезок его времени t, длина в долях музыки, ход времени k и камера.
 // k: [[доля плана, скорость]…], скорости приводятся к отрезку t, поэтому замедление не сдвигает склейку. Описание планов словами: docs/trailer.md.
-export const FPS = 30, BPM = 152, BEAT = 60 / BPM * FPS;
+import { bo, BO } from './bo.mjs';
+import { FPS, BPM } from './grid.mjs';
+export { FPS, BPM };
+export const BEAT = 60 / BPM * FPS;
 const mix = (a, b, u) => a + (b - a) * u, ease = u => (u = Math.max(0, Math.min(1, u)), u * u * (3 - 2 * u)), out = u => 1 - (1 - u) ** 3, into = u => u ** 3;
 // Логово йети: оси тела в мире. Сцена яйца: x вправо, y вверх от помоста, z к зрителю.
 const L = (q, x, y, z) => q.V(96 - .801 * x - .598 * -z, y, -150 - .598 * x + .801 * -z), E = (q, x, y, z) => q.V(x, 2001 + y, 4000 + z);
 const orb = (c, r, az, el) => c.clone().add({ x: Math.sin(az) * Math.cos(el) * r, y: Math.sin(el) * r, z: Math.cos(az) * Math.cos(el) * r });
 const EGGHOME = [0, 2005, 4000];
-const RAW = [
+// Вторая копия ролика (CUT=bo): из первой берутся готовые кадры, дальше свои планы с добрым великаном. Своё лежит в bo.mjs.
+export const CUT = globalThis.CUT ?? globalThis.process?.env?.CUT ?? '';
+const ONE = [
   // --- крючок
   { id: 'eye', clip: 'lair', beats: 2, t: [.36, 1.15], k: [[0, 1.5], [1, .7]], cam: (q, u) => { const e = q.bone('yeti_king', 'Head', -1.84, -.43, -5.6), b = mix(1.15, .5, out(u)); return { eye: e.clone().add(L(q, -3.2 * b, -1.0 * b, -6.6 * b).sub(L(q, 0, 0, 0))), at: e, fov: 40 }; }, look: { vig: .7 } },
   { id: 'over', clip: 'start', beats: 2, t: [.6, 1.02], k: [[0, 1.3], [.45, .6], [1, 1.2]], cam: (q, u) => { const h = q.bone('yeti_king', 'Chest'); return { eye: q.V(15, 1.8, -206), at: q.V(h.x * .6, Math.max(11, h.y + 2), h.z), fov: mix(36, 76, u), roll: .12 * (1 - u) }; }, jolt: [[.69, 2]], sun: [.6, .5] },
@@ -50,7 +55,8 @@ const RAW = [
   { id: 'title', clip: 'pounce', beats: 7, t: [.8, 1.16], k: [[0, 3.4], [.25, 1], [.32, .32], [1, .32]], cam: (q, u) => ({ eye: q.S(mix(104, 84, u), mix(-22, -26.5, u), mix(3.4, 4.6, u)), at: q.S(-2, 2, mix(11, 15, ease(u * 2))), fov: mix(41, 41, u) }) },
 ];
 function build(raw) { let b = 0; return raw.map(s => { const o = { ...s, a: Math.round(b * BEAT) }; b += s.beats; o.b = Math.round(b * BEAT); o.sec = (o.b - o.a) / FPS; o.t0 = s.t[0]; const K = s.k || [[0, 1], [1, 1]]; let sum = 0; for (let i = 1; i < K.length; i++) sum += (K[i][0] - K[i - 1][0]) * (K[i][1] + K[i - 1][1]) / 2; o.K = K.map(([u, v]) => [u, v * (s.t[1] - s.t[0]) / sum / o.sec]); return o; }); }
-export const SHOTS = build(RAW), FRAMES = SHOTS[SHOTS.length - 1].b;
+const FIRST = build(ONE), RAW = CUT == 'bo' ? bo(FIRST) : ONE;
+export const SHOTS = CUT == 'bo' ? build(RAW) : FIRST, FRAMES = SHOTS[SHOTS.length - 1].b;
 export const speed = (s, u) => { const K = s.K; if (u <= 0) return K[0][1]; for (let i = 1; i < K.length; i++) if (u <= K[i][0]) return mix(K[i - 1][1], K[i][1], (u - K[i - 1][0]) / (K[i][0] - K[i - 1][0] || 1)); return K[K.length - 1][1]; };
 export const gone = (s, u) => { let r = 0; for (let i = 1; i < s.K.length; i++) { const [a, p] = s.K[i - 1], [b, q] = s.K[i]; if (u <= a) break; const e = Math.min(u, b), v = mix(p, q, (e - a) / (b - a || 1)); r += (e - a) * (p + v) / 2; } return r * s.sec; };
 // Момент ролика в секундах, когда в плане наступает миг дубля T0.
@@ -59,6 +65,6 @@ export function frameOf(n) { const s = SHOTS.find(s => n >= s.a && n < s.b), u =
 // Надписи: слова, цвет плиты, цвет букв, с какого плана и по какой (включительно).
 export const SAY = [['Hatch it', 'FFE23D', '22194A', 'egg1', 'egg4'], ['Train it', '3FDC5A', '22194A', 'paws', 'gallop'], ['Hitch it up', '35A2FF', 'FFFFFF', 'match', 'match'], ['Now run', 'FF4D5E', 'FFFFFF', 'back', 'over2']];
 // Звуки сверх записанных: план, доля плана, звук игры, высота, громкость.
-export const CUES = [['eye', 0, 'near', .5, .9], ['eye', .25, 'crack', .6, .5], ['over', .72, 'smash', .5, 1.4], ['maw', 0, 'roar', .95, 1.5], ['egg1', 0, 'crack', 1.2, .7], ['egg1', .5, 'crack', 1, 1], ['egg2', .1, 'near', 1, .5], ['egg4', 0, 'crack', .95, .8], ['egg4', .33, 'crack', .7, 1.1], ['egg4', .36, 'roar', 1.8, .4], ['egg5', 0, 'crack', .85, 1.1], ['egg5', .5, 'crack', .62, 1.3], ['egg6', .05, 'near', .7, .8], ['lion1', 0, 'roar', 1.05, 1.1], ['lion1', .78, 'smash', .6, 1.1], ['lion2', .3, 'near', .6, .6], ['lion3', .2, 'roar', .68, 1.4], ['drake1', 0, 'boost', .6, .6], ['drake2', 0, 'nitro', .8, .8], ['drake2', 0, 'roar', .62, 1.3], ['drake2', 0, 'smash', .5, .9],
+const CUES1 = [['eye', 0, 'near', .5, .9], ['eye', .25, 'crack', .6, .5], ['over', .72, 'smash', .5, 1.4], ['maw', 0, 'roar', .95, 1.5], ['egg1', 0, 'crack', 1.2, .7], ['egg1', .5, 'crack', 1, 1], ['egg2', .1, 'near', 1, .5], ['egg4', 0, 'crack', .95, .8], ['egg4', .33, 'crack', .7, 1.1], ['egg4', .36, 'roar', 1.8, .4], ['egg5', 0, 'crack', .85, 1.1], ['egg5', .5, 'crack', .62, 1.3], ['egg6', .05, 'near', .7, .8], ['lion1', 0, 'roar', 1.05, 1.1], ['lion1', .78, 'smash', .6, 1.1], ['lion2', .3, 'near', .6, .6], ['lion3', .2, 'roar', .68, 1.4], ['drake1', 0, 'boost', .6, .6], ['drake2', 0, 'nitro', .8, .8], ['drake2', 0, 'roar', .62, 1.3], ['drake2', 0, 'smash', .5, .9],
   ['back', 0, 'roar', 1, 1.2], ['over2', .55, 'step', .5, 1.6], ['foot', .3, 'smash', .5, 1.2], ['should', .3, 'smash', .6, .7], ['crush', .1, 'smash', .6, 1.4], ['top', .4, 'smash', .5, 1], ['w3', 0, 'zone', 1, .7], ['w4', 0, 'step', .5, 1.5], ['w5', 0, 'step', .55, 1.5], ['w6', 0, 'roar', .85, .9], ['w7', 0, 'step', .5, 1.5], ['w8', 0, 'zone', .8, .7], ['jump3', .5, 'land', .6, 1.2], ['title', 0, 'jump', .5, .9], ['title', .1, 'roar', .85, 1.4], ['title', .29, 'smash', .5, 1.5]];
-export const TITLE = ['title', .29]; // план и его доля, когда буквы названия встали
+export const CUES = CUT == 'bo' ? BO.cues(CUES1, SHOTS) : CUES1, TITLE = CUT == 'bo' ? BO.title : ['title', .29]; // план и его доля, когда буквы названия встали

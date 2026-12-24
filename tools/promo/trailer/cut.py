@@ -11,7 +11,7 @@ DIR = ROOT / 'out/trailer' / sys.argv[1]; FILE = ROOT / 'out/trailer' / (sys.arg
 P = json.loads(subprocess.run(['node', '--input-type=module', '-e', '''import { readFileSync } from 'fs'; const m = await import(process.argv[1]); const out = m.SHOTS.map(s => { const L = readFileSync('out/trailer/' + s.clip + '.jsonl', 'utf8').split('\\n').map(x => JSON.parse(x)).filter(f => !f.cut), t0 = L[0].t || 0, a = []; L.forEach((f, i) => { const t = f.t === undefined ? i / 30 : f.t - t0; if (t >= s.t[0] && t <= s.t[1]) for (const q of f.a || []) a.push([m.when(s, t), ...q]); }); return { id: s.id, a: s.a, b: s.b, beats: s.beats, heard: a }; }); console.log(JSON.stringify({ shots: out, say: m.SAY, cues: m.CUES, title: m.TITLE, beat: 60 / m.BPM, frames: m.FRAMES }));''', str(ROOT / 'tools/promo/trailer/shots.mjs')], cwd=ROOT, capture_output=True, text=True, check=True).stdout)
 SHOT = {s['id']: s for s in P['shots']}; N = P['frames']; b = 0; AT = {}
 for s in P['shots']: AT[s['id']] = b; b += s['beats']
-BEATS = b
+BEATS = b; AT.setdefault('jump1', AT.get('caught')) # во второй копии прыжков нет, перелом музыки на поимке
 FONT = os.environ['WEB'] + '/node_modules/@fontsource/fira-sans/files/fira-sans-latin-900-normal.woff'; INK = '#22194A'
 TILT, HOP = (-4, 3, -2, 4, -3, 2), (0, -2, 1, -1, 2)
 
@@ -45,8 +45,9 @@ def picture():
         im = last.copy(); raw.stdin.write(im.tobytes())
         for g, a, z in plates:
             if a <= n < z: u, o = min(1, (n - a + 1) / 8), max(0, (n - z + 5) / 5); paste(im, g, W * .5, H * (.855 + .3 * o * o), max(.05, back(u)), 2.5 * (1 if a % 2 else -1), min(1, (n - a + 1) / 2))
+        step, drop = P['title'][2:] or (.8, 9)
         for k, (g, x, y) in enumerate(title):
-            q = (n - hang - k * .8) / 9
+            q = (n - hang - k * step) / drop
             if q > 0: u = min(1, q); paste(im, g, W * .5 + x, H * .84 + y, max(.05, 1.9 - .9 * back(u)), 0, min(1, q * 4))
         ff.stdin.write(im.tobytes())
     for p in (ff, raw): p.stdin.close(); assert p.wait() == 0
