@@ -14,7 +14,7 @@ def mutate(h, kind, i, n):
     return ''.join(f'{round(x * 255):02X}' for x in colorsys.hsv_to_rgb(hh % 1, min(1, max(0, s)), min(1, v)))
 src = (root / 'tools/sculpt/lib.py').read_text(); a = src.index('def ramp('); env = {'np': np, 'A': lambda *v: np.array(v, float)}; exec(src[a:src.index('def _bez(')], env); ramp = env['ramp']      # lib.py тянет Blender, берём одну функцию
 new, jobs = {}, []
-HERO = ('big_bo', 'bo_rowan', 'bo_finch')      # не питомцы: окрасов из яиц у них нет
+HERO = ('big_bo', 'bo_rowan', 'bo_finch', 'giant_goo')      # не питомцы: окрасов из яиц у них нет
 for look, d in models.items():
     if d.get('palette') or d.get('looks'): continue
     base = [c.lstrip('#').upper() for c in d['slots'].values()]
