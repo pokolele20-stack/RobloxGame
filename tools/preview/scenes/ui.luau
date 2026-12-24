@@ -3,6 +3,7 @@ local arg = string.split("--ARG", ":")
 local what, ru, small = arg[1], table.find(arg, "ru") ~= nil, table.find(arg, "phone") ~= nil
 mod("L10n").ru = ru
 if small then env.view = Vector2.new(844, 390) end
+if table.find(arg, "pad") then env.view = Vector2.new(1024, 768) end
 if table.find(arg, "se") then small, env.view = true, Vector2.new(667, 375) end -- самый узкий телефон
 Hud.init() Windows.init() Camp.build()
 local now = os.time()
@@ -30,9 +31,10 @@ root.CFrame = State.campSpawn()
 for _ = 1, 30 do frame(1 / 30, true) end
 WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(-8, 14, 150), Vector3.new(-66, 5, 122))
 local EXTRA = { egg = { "nests", function() Windows.deal(4) end }, sled = { "garage", function() Windows.tell("sled_husky") end } }
-local tail = (if ru then "_ru" else "") .. (if small then (if table.find(arg, "se") then "_se" else "_phone") else "") .. (if table.find(arg, "low") then "_low" else "")
+local tail = (if ru then "_ru" else "") .. (if small then (if table.find(arg, "se") then "_se" else "_phone") else "") .. (if table.find(arg, "low") then "_low" elseif table.find(arg, "pad") then "_pad" else "")
+State.data.boosts.speed = os.time() + 740 Hud.campUpdate(1 / 30)
 if what == "" or what == "camp" or what == "0" then shot("ui_camp" .. tail) return done() end
-for _, w in if what == "all" then { "pets", "nests", "index", "garage", "upgrades", "rebirth", "tracks", "trade", "top", "quests", "gifts", "daily", "shop", "settings", "egg", "sled" } else { if what == "nests3" then "nests" else what } do
+for _, w in if what == "all" then { "pets", "nests", "index", "garage", "upgrades", "rebirth", "tracks", "trade", "top", "quests", "gifts", "daily", "shop", "potions", "settings", "egg", "sled" } else { if what == "nests3" then "nests" else what } do
 	Windows.open(if EXTRA[w] then EXTRA[w][1] else w)
 	if EXTRA[w] then EXTRA[w][2]() end
 	for _ = 1, 3 do frame(1 / 30, true) end

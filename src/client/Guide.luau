@@ -222,6 +222,9 @@ local NEWS: { News } = {
 	{ id = "g_world", pic = "leaf_pangolin.normal", color = C.leaf, window = "tracks", ready = function(data)
 		return data.world > math.max(known, Zones.indexAt(data.best))
 	end },
+	{ id = "g_potion", pic = "potion_speed", color = C.violet, window = "potions", ready = function(data)
+		return (data.items.potion_speed or 0) + (data.items.potion_coins or 0) + (data.items.potion_luck or 0) > 0
+	end },
 	{ id = "g_fuse", pic = "moss_shoebill.gold", color = C.violet, window = "pets", ready = function(data)
 		local have: { [string]: number } = {}
 		for _, pet in data.pets do
@@ -293,13 +296,14 @@ end
 -- Раз в секунду, когда игрок свободен в лагере. true: карточка вышла.
 function Guide.tick(): boolean
 	local data = State.data
-	if shown or not data or os.clock() < rest or not has(data, "g_done") and data.rebirths == 0 then
+	if shown or not data or not has(data, "g_done") and data.rebirths == 0 then
 		return false
 	end
 	for _, news in NEWS do
 		-- Перерождение предлагаем каждый раз, когда оно готово: без напоминания о нём забывают.
 		local again = news.id == "g_rebirth" and offered ~= data.rebirths or news.id == "g_world" or news.id == "g_start"
-		if (again or not has(data, news.id)) and news.ready(data) then
+		-- О мире, до которого только что доехал, говорим сразу.
+		if (os.clock() >= rest or news.id == "g_start") and (again or not has(data, news.id)) and news.ready(data) then
 			rest = os.clock() + 90
 			if news.id == "g_start" then
 				start = Zones.from(data.speed, data.best)

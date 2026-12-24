@@ -471,27 +471,51 @@ local function pay(parent: Instance, cost: number, have: number, pos: UDim2, siz
 	return Ui.button(parent, L.num(cost), pos, size, if have >= cost then C.green else C.off, act, { anchor = V2(0.5, 1), px = px, coin = true })
 end
 
--- Зелья из сумки: в магазине.
-local function potionBag(list: Instance, data: any, order: number)
-	local bag = Ui.box(list, UDim2.new(), UDim2.new(1, 0, 0, 188))
-	bag.LayoutOrder = order
-	bag.Visible = false
-	Ui.title(bag, L.t("your_bag"), UDim2.fromOffset(8, 4), 32)
-	for i, id in { "potion_speed", "potion_coins", "potion_luck" } do
+-- Зелья: сколько есть, что делает, сколько ещё действует. Пустую бутылку берут у торговца.
+function builders.potions(b: Frame, data: any)
+	local tall = H - (if big then 62 else 78)
+	local size = math.min(250, (tall - 150) * 1.16)
+	for i, key in { "speed", "coins", "luck" } do
+		local id = "potion_" .. key
 		local count = data.items[id] or 0
-		bag.Visible = bag.Visible or count > 0
-		local f = card(bag, UDim2.new((i - 1) / 3, (i - 1) * 5, 0, 44), UDim2.new(1 / 3, -10, 0, 140), if count > 0 then tint(id) else C.slate, UDim2.fromScale(0.25, 0.4))
-		local view = Ui.sticker(f, id, UDim2.fromOffset(66, 56), UDim2.fromOffset(136, 136))
-		view.ImageTransparency = if count > 0 then 0 else 0.5
-		Ui.text(f, L.t(id), UDim2.fromOffset(132, 8), UDim2.new(1, -140, 0, 58), 21, { align = LEFT, wrap = true })
+		local on = (data.boosts[key] or 0) > Workspace:GetServerTimeNow()
+		local f = card(b, UDim2.new((i - 1) / 3, 5, 0, 12), UDim2.new(1 / 3, -12, 0, tall), if on or count > 0 then tint(id) else C.slate, UDim2.new(0.5, 0, 0, size * 0.46))
+		f.Name = id
+		local view = Ui.sticker(f, id, UDim2.new(0.5, 0, 0, size * 0.46), UDim2.fromOffset(size, size))
+		view.ImageTransparency = if on or count > 0 then 0 else 0.5
+		Ui.tag(f, "×" .. count, UDim2.new(1, -8, 0, 12), 28, Ui.INK, V2(1, 0), 5)
+		local clock = Ui.tag(f, "00:00", UDim2.fromOffset(6, 12), 25, C.yellow, nil, -4)
+		local time = clock:FindFirstChildOfClass("TextLabel") :: TextLabel
+		Ui.text(f, L.t(id), UDim2.new(0, 10, 1, -146), UDim2.new(1, -20, 0, 34), Ui.fitpx(L.t(id), W / 3 - 40, 30, true))
+		Ui.text(f, L.t("st_" .. id), UDim2.new(0, 10, 1, -112), UDim2.new(1, -20, 0, 28), Ui.fitpx(L.t("st_" .. id), W / 3 - 40, 21, true), { color = C.yellow })
 		if count > 0 then
-			Ui.tag(f, "×" .. count, UDim2.fromOffset(10, 88), 23, Ui.INK, nil, -4)
-			Ui.button(f, L.t("use"), UDim2.new(1, -14, 1, -18), UDim2.new(1, -146, 0, 52), C.green, function()
+			Ui.button(f, L.t("use"), UDim2.new(0.5, 0, 1, -18), UDim2.new(1, -30, 0, 60), C.green, function()
 				if ask("Potion.Use", id) then
 					Sound.play("buy")
 				end
-			end, { anchor = V2(1, 1), px = 23 })
+			end, { anchor = V2(0.5, 1), px = 30 })
+		else
+			Ui.button(f, L.t("trade"), UDim2.new(0.5, 0, 1, -18), UDim2.new(1, -30, 0, 60), C.blue, function()
+				Windows.open("trade")
+			end, { anchor = V2(0.5, 1), px = 26 })
 		end
+		table.insert(timers, function()
+			local left = (data.boosts[key] or 0) - Workspace:GetServerTimeNow()
+			clock.Visible = left > 0
+			time.Text = if left > 0 then L.time(left) else ""
+			if on and left <= 0 then
+				task.defer(Windows.rebuild) -- кончилось при открытом окне
+				on = false
+			end
+			view.Rotation = if left > 0 then math.sin(os.clock() * 3) * 5 else 0
+		end)
+	end
+	Ui.text(b, L.t("potion_stop"), UDim2.new(0, 8, 1, if big then -42 else -48), UDim2.new(1, -400, 0, 36), Ui.fitpx(L.t("potion_stop"), W - 410, 23, true), { align = LEFT })
+	if Hud.sold("Potions") then
+		local more = Ui.button(b, L.t("w_Potions"), UDim2.new(1, -7, 1, -2), UDim2.fromOffset(380, 54), C.yellow, function()
+			Hud.buy("Potions")
+		end, { anchor = V2(1, 1), px = 21, align = LEFT })
+		Hud.price("Potions", more.right)
 	end
 end
 
@@ -634,7 +658,6 @@ function builders.shop(b: Frame, data: any)
 	end
 	section(L.t("passes"), collect(Products.passes), 1, true)
 	section(L.t("boosts"), collect(Products.products), 2, false)
-	potionBag(list, data, 3)
 end
 
 ---------------------------------------------------------------------------
@@ -1266,10 +1289,10 @@ end
 -- Рамка окна: шапка цвета своей кнопки меню, наклейка, крупное название. Соседние окна справа вкладками.
 local TAB: { [string]: string } = {
 	pets = "storm_wolf.normal", nests = "nest", index = "leaf_pangolin.normal", garage = "sled_husky", upgrades = "mill_2", rebirth = "tuft", tracks = "w_pine", trade = "stall", top = "podium",
-	quests = "treat", gifts = "chest", daily = "campfire", shop = "potion_luck",
+	quests = "treat", gifts = "chest", daily = "campfire", shop = "potion_luck", potions = "potion_speed",
 }
 -- Окно, которое строит другой модуль: шапка, крестик и правила те же.
-local own: { [string]: any } = {}
+local own: { [string]: any } = { potions = { color = C.violet, body = C.cyan, tabs = { "potions" } } }
 function Windows.add(name: string, pic: string, color: Color3, back: Color3, run: (Frame, any) -> ())
 	TAB[name], own[name], builders[name] = pic, { color = color, body = back, tabs = { name } }, run
 end

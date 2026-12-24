@@ -447,6 +447,18 @@ local function buildCamp()
 	refs.who.right.TextSize = 21
 	refs.whoList = Ui.scroll(safe, UDim2.new(1, -320, 0, 150), UDim2.fromOffset(304, 0))
 	refs.whoList.Name = "Who"
+	-- Зелья: сколько есть. Сюда же прилетает каждое новое.
+	local potions = note(camp, UDim2.new(1, -24, 1, -24), UDim2.fromOffset(152, 112), V2(1, 1), C.violet, function()
+		if Hud.open then
+			Hud.open("potions")
+		end
+	end)
+	potions.frame.Name = "Potions"
+	Ui.sticker(potions.frame, "potion_coins", UDim2.fromOffset(50, 42), UDim2.fromOffset(88, 88)).Rotation = -14
+	Ui.sticker(potions.frame, "potion_speed", UDim2.fromOffset(92, 40), UDim2.fromOffset(100, 100)).Rotation = 8
+	Ui.text(potions.frame, L.t("potions"), UDim2.new(0, 6, 1, -40), UDim2.new(1, -12, 0, 28), Ui.fitpx(L.t("potions"), 136, 25, true))
+	refs.potions = potions
+	refs.potionCount = Ui.tag(potions.frame, "00", UDim2.new(1, 8, 0, -12), 22, C.red, V2(1, 0), 5)
 	-- Стартовый набор: волк крупно, под ним ценник.
 	local starter = Ui.button(camp, "", UDim2.new(1, -24, 1, -24), UDim2.fromOffset(172, 142), C.orange, function()
 		-- Сначала показываем, что внутри. Покупка кнопкой в самом окне.
@@ -590,6 +602,7 @@ function Hud.quiet(on: boolean): boolean
 	if refs.whoInvite then
 		refs.whoInvite.Visible = refs.whoList.Visible
 	end
+	refs.potions.frame.Visible = refs.who.frame.Visible and not guided
 	refs.starter.frame.Visible = not on and not shut and refs.starterPrice:GetAttribute("On") == true
 	local data = State.data
 	local menu = data ~= nil and data.settings.g_done == true and folded("f_menu")
@@ -659,8 +672,49 @@ function Hud.dot(name: string, on: boolean)
 	end
 end
 
+-- Новое зелье показывается посреди экрана и улетает в кнопку: видно, куда оно легло. Ждёт, пока закроют окно.
+local bottles: { [string]: number }? = nil
+local coming: { string } = {}
+local flying = false
+local function showPotions(data: any)
+	local was: { [string]: number }?, now: { [string]: number }, all = bottles, {}, 0
+	for _, id in { "potion_speed", "potion_coins", "potion_luck" } do
+		now[id] = data.items[id] or 0
+		all += now[id]
+		if was and now[id] > was[id] and not table.find(coming, id) then
+			table.insert(coming, id)
+		end
+	end
+	bottles = now
+	refs.potionCount.Visible = all > 0;
+	(refs.potionCount:FindFirstChildOfClass("TextLabel") :: TextLabel).Text = tostring(all)
+end
+local function flyPotion()
+	if flying or #coming == 0 or not refs.potions.frame.Visible then
+		return
+	end
+	flying = true
+	task.spawn(function()
+		local id = table.remove(coming, 1) :: string
+		local to = refs.potions.frame.Position
+		local pic = Ui.sticker(refs.potions.frame.Parent, id, UDim2.fromScale(0.5, 0.42), UDim2.fromOffset(70, 70))
+		pic.Name, pic.ZIndex = "NewPotion", 6
+		Sound.play("level")
+		Ui.tween(pic, 0.3, { Size = UDim2.fromOffset(230, 230), Rotation = -8 }, Enum.EasingStyle.Back)
+		task.wait(0.75)
+		Ui.tween(pic, 0.45, { Position = UDim2.new(1, to.X.Offset - 76, to.Y.Scale, to.Y.Offset - 66), Size = UDim2.fromOffset(84, 84), Rotation = 14 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		task.wait(0.45)
+		pic:Destroy()
+		local s = Ui.scale(refs.potions.frame)
+		s.Scale = 1.18
+		Ui.tween(s, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
+		flying = false
+	end)
+end
+
 -- Отметки «здесь что-то ждёт» и цифры лагеря.
 function Hud.refresh(data: any)
+	showPotions(data)
 	local need = Balance.rebirthNeed(data.rebirths)
 	local ready = data.speed >= need
 	Hud.dot("rebirth", ready)
@@ -854,13 +908,17 @@ function Hud.campUpdate(dt: number)
 		table.insert(boosts, L.t("friend_boost", data.friends * 10))
 	end
 	refs.boosts.Text = table.concat(boosts, "\n")
+	flyPotion()
 	local event = (Workspace:GetAttribute("YetiEvent") :: number?) or 0
 	local on = event > now
 	local period = (Workspace:GetAttribute("YetiPeriod") :: number?) or 1200
 	refs.event.Text = if on then `{L.t("event_on")}. {L.time(event - now)}` elseif novice or period - now % period > 180 then "" else L.t("event_in", L.time(period - now % period))
 	refs.event.TextSize = if on then 26 else 19
 	showWho()
-	refs.starter.frame.Position = UDim2.new(1, -24, 1, if camp.Size.X.Scale * Env.view().X < 1270 then -134 else -24) -- на узком экране сбоку от нижних карточек места нет
+	-- На узком экране сбоку от нижних карточек места нет: набор выше, зелья слева от списка игроков.
+	local narrow = camp.Size.X.Scale * Env.view().X < 1270
+	refs.starter.frame.Position = UDim2.new(1, -24, 1, if narrow then -134 else -24)
+	refs.potions.frame.Position = if narrow then UDim2.new(1, -372, 0, 290) else UDim2.new(1, if refs.starter.frame.Visible then -216 else -24, 1, -24)
 end
 
 ---------------------------------------------------------------------------

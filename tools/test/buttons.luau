@@ -984,6 +984,14 @@ local function win(text, n)
 	return out[n] and out[n].o
 end
 -- Окно открывается так, как его открывает игрок: стрелка указателя, потом вкладка.
+local function cross()
+	for _, row in buttons() do
+		if row.o:IsDescendantOf(C.gui.Windows) and row.o.Name == "Close" then
+			return row.o
+		end
+	end
+	return nil
+end
 local function open(tab)
 	local want = L.t(tab)
 	if title() == want then
@@ -992,6 +1000,11 @@ local function open(tab)
 	local news = C.gui.Guide:FindFirstChild("Close", true)
 	if news then
 		press(news) -- карточка о новом выходит по часам и могла попасть на это место
+	end
+	if tab == "potions" then
+		press(cross())
+		press(till(function() return C.gui.Camp:FindFirstChild("Potions", true) end))
+		till(function() return title() == want end, 2)
 	end
 	for _, sign in Hud.SIGNS do
 		if table.find(sign.tabs, tab) then
@@ -1004,14 +1017,6 @@ local function open(tab)
 		end
 	end
 	check("окно " .. want, title() == want, title())
-end
-local function cross()
-	for _, row in buttons() do
-		if row.o:IsDescendantOf(C.gui.Windows) and row.o.Name == "Close" then
-			return row.o
-		end
-	end
-	return nil
 end
 -- Кнопка на той карточке окна, где написано name.
 local function onCard(name, text)
@@ -1865,7 +1870,12 @@ local function workshop()
 			open("upgrades")
 		end
 	end
-	open("shop")
+	press(cross())
+	give("potion_speed", 1)
+	check("новое зелье летит в кнопку", till(function() return C.gui.Camp:FindFirstChild("NewPotion", true) end, 4) and till(function() return not C.gui.Camp:FindFirstChild("NewPotion", true) end, 4))
+	tap("кнопка зелий открывает окно", C.gui.Camp:FindFirstChild("Potions", true), function() return title() == L.t("potions") end)
+	tap("пустое зелье ведёт к торговцу", till(function() return find(L.t("trade"), C.gui.Windows:FindFirstChild("potion_coins", true)) end, 1) or find(L.t("trade"), C.gui.Windows), function() return title() == L.t("trade") end)
+	open("potions")
 	data.Boosts = {}
 	local force = { -- на что действует зелье и насколько
 		speed = { function() return P.rate(player, data) end, 2 }, coins = { function() return P.coinMult(player) end, 2 }, luck = { function() return P.luck(player, data) end, 1.5 },
@@ -1874,7 +1884,7 @@ local function workshop()
 		give("potion_" .. key, 1)
 		local n = have("potion_" .. key)
 		local was = force[key][1]()
-		tap("выпить зелье " .. key, onCard(L.t("potion_" .. key), L.t("use")), function() return (data.Boosts[key] or 0) > os.time() and have("potion_" .. key) == n - 1 end)
+		tap("выпить зелье " .. key, find(L.t("use"), C.gui.Windows:FindFirstChild("potion_" .. key, true)), function() return (data.Boosts[key] or 0) > os.time() and have("potion_" .. key) == n - 1 end)
 		check("зелье " .. key .. " действует", force[key][1]() >= was * force[key][2] * 0.99, `{was} -> {force[key][1]()}`)
 	end
 end
@@ -2440,7 +2450,9 @@ local function shop()
 				end
 			end
 			if key == "Potions" then
-				tap("выпить купленное", onCard(L.t("potion_speed"), L.t("use")), function() return gain.Potions() == before + 2 end)
+				open("potions")
+				tap("выпить купленное", find(L.t("use"), C.gui.Windows:FindFirstChild("potion_speed", true)), function() return gain.Potions() == before + 2 end)
+				open("shop")
 			end
 			if def.limit then
 				check(name .. ": второй раз не продаётся", till(function() return onCard(name, L.t("owned")) end))
