@@ -55,7 +55,7 @@ if shut then
 	print("конец сцены", ended, "кадров", n, "сани", s.d, "ворота", gate)
 else
 	local t0 = clock
-	go(4.6, STEP)
+	go(6.2, STEP)
 	print("открыто, кадров", n, "сани", s.d, "ворота", gate, "мир", s.zone, clock - t0)
 end
 RunView.stop()

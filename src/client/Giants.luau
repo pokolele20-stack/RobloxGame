@@ -2,6 +2,7 @@
 -- Великаны у дороги на экране: просыпаются заранее, бьют точно в миг из Sim, отвечают на промах и попадание, уходят.
 -- Исход решает Sim (правила в shared/Strike.luau), здесь только рисунок. Каждый великан это файл giants/<мир>.luau: позы, ключи, свои эффекты.
 -- Как добавить нового: docs/giants.md.
+local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared:WaitForChild("Balance"))
@@ -72,6 +73,26 @@ local folder = script.Parent:WaitForChild("giants") :: Instance
 local function lookOf(id: string): Look?
 	local module = folder:FindFirstChild(id)
 	return if module then (require :: any)(module) else nil
+end
+
+-- Файл и модель великана берутся заранее: в начале заезда для своего мира, у ворот для следующего. При первой встрече кадр не проседает.
+local warmed: { [number]: boolean } = {}
+local function warm(zone: number)
+	local z = Zones.list[zone]
+	if not z or warmed[zone] then
+		return
+	end
+	warmed[zone] = true
+	local ok, look = pcall(lookOf, z.id)
+	local models = ReplicatedStorage:FindFirstChild("Models")
+	local model = ok and look and models and models:FindFirstChild(look.id)
+	if model then
+		task.spawn(function()
+			pcall(function()
+				ContentProvider:PreloadAsync({ model })
+			end)
+		end)
+	end
 end
 
 local EASE: { [string]: (number) -> number } = {
@@ -553,6 +574,10 @@ end
 function Giants.update(dt: number, s: Sim.State)
 	if s.intro then
 		return
+	end
+	warm(s.zone)
+	if s.d > Zones.list[s.zone].start + 900 then
+		warm(s.zone + 1)
 	end
 	local g = now
 	if not g then

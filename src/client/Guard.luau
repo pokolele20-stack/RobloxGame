@@ -62,7 +62,7 @@ local START = { d = -62, top = 60, half = 15 } -- ворота лагеря
 local ARCH = { top = 59, half = 12.5 } -- арка маятника
 local LEAD = 50 -- на каком расстоянии от саней приземляется
 local gate: { d: number, top: number, half: number }? = nil -- ворота, через которые он сейчас прыгает
-local over = { back = 0, arc = 0, land = 0 }
+local over = { back = 0, arc = 0, land = 0, even = false }
 local lastD: number? = nil
 local shade: BasePart? = nil -- тень того, кто падает сверху
 local function noShade()
@@ -79,8 +79,9 @@ function Guard.reach(): number
 	return if Guard.rig then Guard.rig.size.Z * 0.5 else 0
 end
 
-function Guard.wait(v: number): number
-	return math.max(0, LEAD + 4 + 88 - v * 0.45 * Guard.ENTER * 0.6)
+function Guard.wait(v: number, index: number): number
+	-- Кто выходит из-под земли, пробивает дорогу позади саней: им нужно отъехать на две его длины.
+	return math.max(if ENTER[Zones.list[index].guard].y < 0 then 98 else 0, LEAD + 4 + 88 - v * 0.45 * Guard.ENTER * 0.6)
 end
 
 -- Высота дуги, при которой тело проходит над воротами. r: сколько ещё до места приземления.
@@ -269,6 +270,11 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 		if enter - dt <= 0 then
 			over.land = d + (if start then 0 else s.v * 0.45 * Guard.ENTER * 0.6)
 			clear(e, over.land, (gate :: any).half + rig.size.Z * 0.42, power)
+			-- Из-под земли встаёт за санями и гонится прыжком: под упряжкой и перед ней дорогу не пробивает.
+			over.even = e.y < 0 and not start
+			if over.even then
+				over.back = math.max(e.back, over.land - (s.d - 18 - (rig.full or rig.size).Z * 0.5))
+			end
 			if e.y > 0 then
 				local wide = math.max(rig.size.X, rig.size.Z)
 				shade = Make.part(Vector3.new(0.12, wide, wide), CFrame.new(0, -400, 0), Color3.fromHex("0B0620"), Rig.root, nil, Enum.PartType.Cylinder);
@@ -277,8 +283,9 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 			end
 		end
 		local way = if e.y > 0 then u * u else 1 - (1 - u) ^ power
+		local along = if over.even then u else way
 		-- Место приземления выбрано сразу и за санями не едет.
-		d = over.land - over.back * (1 - way)
+		d = over.land - over.back * (1 - along)
 		Guard.lead = math.max(10, s.d - 4 - over.land)
 		up = e.y * (1 - way) + over.arc * 4 * u * (1 - u)
 		Guard.up = math.max(0, up)

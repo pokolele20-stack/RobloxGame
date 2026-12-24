@@ -613,7 +613,7 @@ function RunView.update(dt: number)
 	if (phase == "caught" and clock < Guard.STRIKE + 0.2) or (phase == "ride" and enterAt >= 0 and clock - enterAt < TURN) then
 		dt *= 0.45
 	end
-	if gate and phase == "ride" and s.d > Zones.list[gate].start + Guard.wait(s.v) then
+	if gate and phase == "ride" and s.d > Zones.list[gate].start + Guard.wait(s.v, gate) then
 		Guard.spawn(gate, bigger, s.lead)
 		gate, enterAt, plaque = nil, clock, gate
 		swingSide = if s.x > 0 then -1 else 1
