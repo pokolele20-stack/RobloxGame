@@ -766,8 +766,10 @@ end
 function Hud.away(dt: number, on: boolean)
 	gone += ((if on then 1 else 0) - gone) * (1 - math.exp(-dt * 9))
 	local e = gone * gone * (3 - 2 * gone)
-	refs.chase.Position = UDim2.new(0.5, 0, 0, -8 - (LOW + 80) * e)
-	refs.dist.Position, refs.ahead.Position = UDim2.fromOffset(22, -12 - 210 * e), UDim2.fromOffset(25, 60 - 210 * e)
+	-- Над приборами ещё полоса Roblox: на маленьком экране она в единицах интерфейса вдвое выше.
+	local up = (LOW + 30 + refs.rideSafe.Position.Y.Offset) * e
+	refs.chase.Position = UDim2.new(0.5, 0, 0, -8 - up)
+	refs.dist.Position, refs.ahead.Position = UDim2.fromOffset(22, -12 - up), UDim2.fromOffset(25, 60 - up)
 end
 
 local bare = false -- короткий наезд камеры посреди заезда: приборы не закрывают ворота, кнопки остаются
