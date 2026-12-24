@@ -532,6 +532,45 @@ function TV.clearing(from: number, to: number, x: number, half: number)
 	end
 end
 
+-- Камера вышла за обочину: гриб или дерево между ней и санями тает заранее и не закрывает упряжку. d и x: где камера, sx: где сани поперёк трассы.
+local veiled: { [Model]: number }, seen: { [Model]: boolean } = {}, {}
+local function veil(model: Model, dim: number)
+	for _, part in model:GetChildren() do
+		if part:IsA("BasePart") then
+			part.LocalTransparencyModifier = dim
+		end
+	end
+	veiled[model] = if dim > 0 then dim else nil
+end
+function TV.veil(d: number, x: number, sx: number)
+	table.clear(seen)
+	if math.abs(x) > HALF - 4 then
+		for _, chunk in chunks do
+			if chunk.index * Track.CHUNK > d + 110 or (chunk.index + 1) * Track.CHUNK < d then
+				continue
+			end
+			for _, p in chunk.props do
+				local far = p.d - d
+				if p.wall or p.x * x < 0 or far < -12 or far > 105 or math.abs(p.x - x - (sx - x) * math.clamp(far / 60, 0, 1)) > 22 then
+					continue
+				end
+				local dim = math.floor(math.clamp((105 - far) / 35, 0, 1) * 9) / 10
+				if dim > 0 then
+					seen[p.model] = true
+					if veiled[p.model] ~= dim then
+						veil(p.model, dim)
+					end
+				end
+			end
+		end
+	end
+	for model in veiled do
+		if not seen[model] then
+			veil(model, 0)
+		end
+	end
+end
+
 -- От топота хранителя впереди падает высокое дерево: те, что он ломает сам, уже за спиной камеры. Отдаёт место, если нашлось какое.
 function TV.quake(d: number, side: number, forward: Vector3): CFrame?
 	local best, home, index = 30, nil :: Chunk?, 0

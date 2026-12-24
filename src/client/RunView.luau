@@ -595,6 +595,7 @@ local function camera(dt: number, s: Sim.State)
 		l = { d = l.d + (gap - l.d) * near, x = l.x * (1 - near), y = l.y + (27 - l.y) * near }
 		cam.FieldOfView = fov + (math.clamp(math.deg(2 * math.atan(33 / (gap - p.d))), 12, 70) - fov) * near
 	end
+	TrackView.veil(s.d + p.d, p.x, s.x)
 	fov += (wantFov - fov) * (if cutTo then 1 else 1 - math.exp(-dt * 5))
 	if near == 0 then
 		cam.FieldOfView = fov
