@@ -20,7 +20,7 @@ bone.update({'Head': ('S4', (0, -.55, 8.95), tuple(HC + A(0, -1, .3))), 'Jaw': (
  'HornL1': ('Head', tuple(HC + A(.95, -1.0, 1.75)), tuple(HC + A(1.5, -1.9, 3.0))), 'HornL2': ('HornL1', tuple(HC + A(1.5, -1.9, 3.0)), tuple(HC + A(2.6, -2.5, 3.7))), 'Hat': ('Head', tuple(HC + A(0, .55, 1.5)), tuple(HC + A(0, .8, 3.5))),
  'LegAL': ('S1', (.95, -1.25, 3.7), (1.3, -2.3, 3.6)), 'LegBL': ('S2', (.95, -2.1, 5.0), (1.35, -3.1, 5.1)), 'LegCL': ('S3', (.85, -2.2, 6.7), (1.3, -3.2, 6.9)), 'Plume': ('T5', (0, 9.3, 1.9), (0, 11.4, 3.6)),
  'BrushA': ('S3', (0, .7, 6.6), (0, 2.4, 7.2)), 'BrushB': ('S2', (0, .95, 5.0), (0, 2.7, 5.5)), 'BrushC': ('S1', (0, 1.35, 3.9), (0, 2.8, 5.0)), 'BrushD': ('Body', (0, 2.1, 3.5), (0, 2.7, 5.2)), 'ShroomA': ('T3', (.35, 5.6, 3.0), (.5, 5.7, 5.4)), 'ShroomB': ('T4', (-.4, 7.2, 2.6), (-.7, 7.4, 4.0))})
-m = Model('giant_caterpillar', dict(Main='#ffe552', Light='#fffab8', Warm='#ffb347', Belly='#fffae6', Velvet='#33205c', Pink='#ff62ab', PinkD='#c22d86', White='#ffffff', Dark='#1d1038', Leg='#ff7d3c', Hat='#e92f57', HatD='#a3184f', Spot='#fff4df', Mouth='#a81f52', Glow='#ffffff', GlowM='#5cffd0'), bone, gait='walk')
+m = Model('giant_caterpillar', dict(Main='#ffd62e', Light='#fffbd2', Warm='#ff9f3a', Belly='#ffe3dc', Velvet='#33205c', Pink='#ff62ab', PinkD='#c22d86', White='#ffffff', Dark='#1d1038', Leg='#ff7d3c', Hat='#e92f57', HatD='#a3184f', Spot='#fff4df', Mouth='#a81f52', Glow='#ffffff', GlowM='#5cffd0'), bone, gait='walk')
 one = lambda n: {n: 1.0}
 def axes(a): t = math.radians(a); return A(0, -math.cos(t), math.sin(t)), A(0, math.sin(t), math.cos(t))      # вдоль тела к голове, к спине
 # ---------- сегменты: плюшевые кольца с бархатным швом ----------

@@ -88,7 +88,7 @@ local function chest(rig: Rig.Rig): CFrame
 end
 
 function Party.new(team: { Member }, sled: string): Party
-	local self: any = setmetatable({ pets = {}, lines = {}, pitch = 0, yaw = 0, bank = 0, cower = 0, tilt = 0, frame = CFrame.identity, sway = 0, swayV = 0, clock = 0, past = {}, jolt = nil }, Party)
+	local self: any = setmetatable({ pets = {}, lines = {}, pitch = 0, yaw = 0, bank = 0, cower = 0, tilt = 0, gust = 0, frame = CFrame.identity, sway = 0, swayV = 0, clock = 0, past = {}, jolt = nil }, Party)
 	self.sled = Rig.new(sled, Rig.tall(sled) * SLED)
 	self.seat = ((self.sled.model:GetAttribute("seat") :: Vector3?) or Vector3.new(0, 2.4, 0.6)) * SLED
 
@@ -258,6 +258,10 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	end
 	self.wasX = x
 	self.tilt += (vx / 60 - self.tilt) * k
+	-- Боковой ветер: сани и звери кренятся по нему и мелко дрожат.
+	local wind = if s then Sim.wind(s) else 0
+	self.gust += (wind - self.gust) * (1 - math.exp(-dt * 9))
+	local gust = -self.gust * (1 + 0.22 * math.sin(self.clock * 23))
 	local air = y > 0.4 or y < 0 -- под снегом чужие сани прячет CampView
 	local jolt = self.jolt
 	local hop, slip, spin = 0, 0, CFrame.identity
@@ -269,7 +273,7 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		end
 	end
 	local at = Path.frame(d, math.clamp(x + slip, -27, 27), y + 0.1 + hop)
-	self.frame = at * spin * CFrame.Angles(0, self.yaw, 0) * CFrame.Angles(self.pitch + if air then 0.1 else 0, -self.tilt * 0.35, -self.tilt * 0.3 + self.bank)
+	self.frame = at * spin * CFrame.Angles(0, self.yaw, 0) * CFrame.Angles(self.pitch + if air then 0.1 else 0, -self.tilt * 0.35, -self.tilt * 0.3 + self.bank + gust * 0.42)
 	if self.loot then
 		self.loot:place(self:seatFrame() * CFrame.new(0, 1, -2.1))
 	end
@@ -365,6 +369,9 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 			turn -= spring(t, 9, 4) * 0.3 * jolt.side * jolt.power
 		end
 		local petAt = Path.frame(ahead, px, up) * CFrame.Angles(0, turn, 0)
+		if math.abs(gust) > 0.01 then
+			petAt *= CFrame.Angles(0, gust * 0.2, gust * (0.24 + 0.05 * math.sin(self.clock * 19 + i * 2)))
+		end
 		if bones == 0 and p.pose then
 			p.rig:place(petAt * p.pose)
 		else

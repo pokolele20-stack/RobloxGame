@@ -9,7 +9,7 @@ import sys; sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from lib import *
 Z = 6.2; EYE = A(2.3, -8.95, 6.75); ER = 1.06
 FIN = [A(2.9, -3.7, 5.2), A(6.2, -2.7, 4.3), A(9.3, -.6, 4.2), A(12.2, 2.3, 5.0)]; FLU = [A(.35, 12.4, 6.95), A(2.6, 13.4, 7.05), A(5.3, 15.6, 7.3)]
-m = Model('giant_whale', dict(Main='#35bfd0', Light='#93f2e4', Deep='#1f7fb4', Night='#2b4aa0', Belly='#fff3d6', GlowFold='#ffbe5c', White='#ffffff', Dark='#1a1244', Iris='#e85fb8', Mouth='#8c2a78', Tongue='#ff7fae', Lip='#17639a', Dust='#e9b8ff', DustD='#a97bf0', Glow='#ffffff', GlowStar='#ffe066'), {
+m = Model('giant_whale', dict(Main='#35bfd0', Light='#93f2e4', Deep='#1f7fb4', Night='#2b4aa0', Belly='#e6d6ff', FinD='#7fdcec', GlowFold='#ffbe5c', White='#ffffff', Dark='#1a1244', Iris='#e85fb8', Mouth='#8c2a78', Tongue='#ff7fae', Lip='#17639a', Dust='#e9b8ff', DustD='#a97bf0', Glow='#ffffff', GlowStar='#ffe066'), {
  'Body': (None, (0, .6, Z), (0, -1.6, Z)), 'Chest': ('Body', (0, -2.2, Z), (0, -4.6, Z)), 'Head': ('Chest', (0, -5.2, Z), (0, -10, Z)), 'Jaw': ('Head', (0, -4.9, 4.9), (0, -10, 4.7)), 'Pouch': ('Chest', (0, -5.4, 3.6), (0, -6.4, 2.4)), 'BellyC': ('Body', (0, -.6, 3.8), (0, -1.0, 2.6)),
  'Tail1': ('Body', (0, 2.6, Z), (0, 4.8, Z)), 'Tail2': ('Tail1', (0, 5.2, 6.4), (0, 7.4, 6.6)), 'Tail3': ('Tail2', (0, 7.8, 6.6), (0, 9.8, 6.8)), 'Tail4': ('Tail3', (0, 10.2, 6.8), (0, 12.2, 6.95)),
  'FlukeL1': ('Tail4', tuple(FLU[0]), tuple(FLU[1])), 'FlukeL2': ('FlukeL1', tuple(FLU[1]), tuple(FLU[2])), 'FinL1': ('Chest', tuple(FIN[0]), tuple(FIN[1])), 'FinL2': ('FinL1', tuple(FIN[1]), tuple(FIN[2])), 'FinL3': ('FinL2', tuple(FIN[2]), tuple(FIN[3])),
@@ -80,7 +80,7 @@ SKY = [(1.5, -5.6), (2.6, -3.4), (1.7, -1.4), (2.7, .8), (1.5, 2.6), (1.9, 4.6),
 for i, (p, n) in enumerate(pts): star(p, n, (.46, .34, .38, .5, .32, .4, .34, .28)[i], wt(p), i * .7)
 for (p, n), (q, k) in zip(pts, pts[1:]):       # нити между звёздами повторяют спину
     c, u = hit(tuple((p + q) / 2 + (n + k) * 1.0), tuple(-(n + k))); m.loft([[a + u_ * .05 + s for s in (A(0, 0, .05), A(.05, .03, -.03), A(-.05, -.03, -.03))] for a, u_ in ((p, n), (c, u), (q, k))], ['Light'], [wt(p), wt(c), wt(q)], 'thread')
-for x, y in ((1.0, -10.55), (2.2, -9.7)): p, n = hit((x, y - 3, 4.2), (0, 1, 0), 9, j); star(p, n, .26, 'Jaw', x)
+for x, y, q in ((1.25, -3.4, .34), (2.05, -.6, .42), (1.15, 1.3, .3)): p, n = hit((x, y, -3), (0, 0, 1)); star(p + n * .05, n, q, wt(p), x)      # звёзды на светлом брюхе светятся вместе со складками
 # ---------- ласты горбача: бугры по переднему краю, снизу светлые ----------
 def blade(P, chord, th, bones, group, front, knob, sweep=(0, 1, 0), k=10):
     G, W = [], []; n_ = len(P)
@@ -92,7 +92,7 @@ def blade(P, chord, th, bones, group, front, knob, sweep=(0, 1, 0), k=10):
     tr = []
     for i in range(n_ - 1):
         for q in range(k):
-            z = (q + 1) % k; up = q < k // 2; edge = q in (0, k // 2 - 1); c = 'Light' if i >= n_ - 3 and up else ('Deep' if edge and up else 'Main') if up else 'Belly' if group == 'fin' else 'Light' if i >= n_ - 3 else 'Main'
+            z = (q + 1) % k; up = q < k // 2; edge = q in (0, k // 2 - 1); c = 'Light' if i >= n_ - 3 and up else ('Deep' if edge and up else 'Main') if up else 'FinD' if group == 'fin' else 'Light' if i >= n_ - 3 else 'Main'
             tr += [(c, (G[i][q], G[i + 1][z], G[i + 1][q]), (i, i + 1, i + 1)), (c, (G[i][q], G[i][z], G[i + 1][z]), (i, i, i + 1))]
     for i, fl in ((0, 0), (n_ - 1, 1)):
         c = sum(G[i]) / k

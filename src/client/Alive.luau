@@ -336,6 +336,9 @@ local function step(a: Live, dt: number, near: boolean)
 			push += (a.out + a.fore * 0.6) * (q.power * side * (1 - far * far) ^ 2)
 		end
 	end
+	if Alive.gale ~= 0 then
+		push += a.out * (math.sign(a.x) * Alive.gale * (1 + 0.3 * sin(clock * 9 + a.d * 0.08))) -- порыв поперёк дороги гнёт обе обочины в одну сторону
+	end
 	push /= 1 + push.Magnitude / 2 -- сани и хранитель вместе не должны положить всё на землю
 	a.flow += dt * (4 + 5 * g + 6 * push.Magnitude)
 	local base = a.at
@@ -383,11 +386,13 @@ function Alive.add(model: Model, d: number?, x: number?)
 end
 
 -- Кто-то большой проносится по дороге: reach докуда достаёт, power насколько гнёт.
+Alive.gale = 0 -- ветер поперёк дороги: минус дует влево. Кто дует, ставит его каждый кадр.
 function Alive.push(d: number, x: number, reach: number, power: number)
 	table.insert(pushes, { d = d, x = x, reach = reach, power = power })
 end
 
 function Alive.clear()
+	Alive.gale = 0
 	table.clear(props)
 	Alive.home = nil
 end
@@ -1112,6 +1117,7 @@ function Alive.update(real: number)
 	soar(dt)
 	drift(dt)
 	table.clear(pushes)
+	Alive.gale = 0
 	road.on = false
 end
 

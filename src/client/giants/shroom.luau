@@ -15,6 +15,7 @@ type G = Giants.Giant
 type Pose = Giants.Pose
 local add, puff = Giants.add, Giants.puff
 local WHITE = Color3.new(1, 1, 1)
+local PUFF = Color3.fromHex("B8FFE6")
 
 local function clone(base: Pose, more: Pose): Pose
 	local out = table.clone(base)
@@ -80,9 +81,9 @@ local poses: { [string]: Pose } = {
 		S1 = { -15 }, S2 = { -17 }, S3 = { -12 }, S4 = { -5 }, Head = { 40 }, Jaw = { 4 }, Lips = { 0, 0, 0, 0, 0, -1.7 }, CheekL = { 0, 0, 0, -1.45, 0, -0.6 }, LidL = { -50 }, BrowL = { 0, 0, 20, 0, -0.2, -0.05 }, Gaze = { 1 },
 		LegAL = { 20, 30, 0 }, LegBL = { 26, 34, 0 }, LegCL = { 30, 38, 0 }, HornL1 = { -26 }, HornL2 = { -30 }, Plume = { 16 },
 	}),
-	-- Воздух кончился: щёки впали, тело тянется за последним выдохом.
+	-- Воздух кончился: щёки впали, тело откинулось назад.
 	empty = clone(STAND, {
-		S1 = { -12 }, S2 = { -12 }, S3 = { -7 }, S4 = { -2 }, Head = { 26 }, Jaw = { 2 }, Lips = { 0, 0, 0, 0, 0, -1.35 }, CheekL = { 0, 0, 0, 0.3, 0, 0.1 }, LidL = { -30 }, BrowL = { 0, 0, 6, 0, 0 }, Gaze = { 1 },
+		S1 = { 9 }, S2 = { 11 }, S3 = { 8 }, S4 = { 4 }, Head = { -14 }, Jaw = { -8 }, Lips = { 0, 0, 0, 0, 0, -0.7 }, CheekL = { 0, 0, 0, 0.45, 0, 0.2 }, LidL = { -44 }, BrowL = { 0, 0, -8, 0, 0.1 }, Gaze = { 1 },
 		LegAL = { 10, 10, 0 }, LegBL = { 10, 10, 0 }, LegCL = { 10, 10, 0 }, HornL1 = { 16 }, HornL2 = { 10 }, Plume = { 6 },
 	}),
 	-- Увернулись: выпрямилась, моргает, язык набок.
@@ -145,25 +146,29 @@ local function blowing(g: G): (number, number) -- сила ветра 0..1 и с
 	return math.clamp(g.t / 0.08, 0, 1) * math.clamp((long - g.t) / 0.16, 0, 1), long
 end
 
+local function breath(g: G): number -- дует сама: потом ветер ещё идёт, а губы уже закрыты
+	return blowing(g) * (1 - Giants.step(g.t, 0.66, 0.82))
+end
+
 -- Где она встанет, там пусто. Дорога впереди строится по кускам, поэтому место готовится дважды.
 local function room(g: G)
 	local at = g.spot.d + g.look.d
 	TrackView.clearing(at - 50, at + 62, 88, 50)
 end
 local look: Giants.Look = {
-	id = "giant_caterpillar", height = 76, x = 85, d = 14, yaw = 46, reach = 0,
+	id = "giant_caterpillar", height = 76, x = 85, d = 66, yaw = 46, reach = 0,
 	far = 2600, ahead = { 0.55, 62, 300 }, wake = 4.6,
 	turn = function(g: G): number
-		return (g.data.long or 1.3) + 0.12
+		return 0.72 -- выдохнула и отвечает, пока сани не проехали. Последний порыв ещё летит через дорогу.
 	end,
 	poses = poses,
 	main = {
 		{ at = START, pose = "coil" }, { at = TOP, pose = "coil" }, { at = TOP + 0.24, pose = "open", ease = "rise" }, { at = FLOOR + 0.06, pose = "land", ease = "fall" }, { at = -0.99, pose = "up", ease = "rise" }, { at = -0.9, pose = "stand" },
 		{ at = -0.81, pose = "plop", ease = "rise" }, { at = -0.68, pose = "notice", ease = "back" }, { at = -0.62, pose = "notice" },
-		{ at = -0.32, pose = "inhale" }, { at = -0.22, pose = "hold", ease = "rise" }, { at = -0.12, pose = "hold" }, { at = 0, pose = "whip", ease = "fall" }, { at = 0.16, pose = "blow", ease = "soft" }, { at = 0.7, pose = "blow" }, { at = 1.3, pose = "empty" }, { at = 1.6, pose = "empty" },
+		{ at = -0.32, pose = "inhale" }, { at = -0.22, pose = "hold", ease = "rise" }, { at = -0.12, pose = "hold" }, { at = 0, pose = "whip", ease = "fall" }, { at = 0.16, pose = "blow", ease = "soft" }, { at = 0.72, pose = "blow" }, { at = 1.3, pose = "empty" }, { at = 1.6, pose = "empty" },
 	},
-	miss = after({ { at = 0.28, pose = "empty" }, { at = 0.6, pose = "puzzled", ease = "back" }, { at = 1.0, pose = "puzzled" }, { at = 1.3, pose = "pant" }, { at = 1.6, pose = "pant" } }),
-	hit = after({ { at = 0.4, pose = "giggle", ease = "back" }, { at = 1.6, pose = "giggle" } }),
+	miss = after({ { at = 0.16, pose = "empty", ease = "rise" }, { at = 0.24, pose = "empty" }, { at = 0.44, pose = "puzzled", ease = "back" }, { at = 1.0, pose = "puzzled" }, { at = 1.3, pose = "pant" }, { at = 1.6, pose = "pant" } }),
+	hit = after({ { at = 0.16, pose = "empty", ease = "rise" }, { at = 0.24, pose = "empty" }, { at = 0.42, pose = "giggle", ease = "back" }, { at = 1.6, pose = "giggle" } }),
 	pass = { { at = 0.5, pose = "notice", ease = "back" }, { at = 1.6, pose = "notice" }, { at = 2.2, pose = "stand" }, { at = 6, pose = "stand" } },
 	soft = {
 		HornL1 = { 15, 0.2, 0.05 }, HornR1 = { 15, 0.2, 0.05 }, HornL2 = { 19, 0.16, 0.08 }, HornR2 = { 19, 0.16, 0.08 }, CheekL = { 26, 0.3, 0.01 }, CheekR = { 26, 0.3, 0.01 }, BrushA = { 17, 0.2, 0.05 }, BrushB = { 16, 0.2, 0.05 }, BrushC = { 15, 0.2, 0.05 }, BrushD = { 14, 0.2, 0.05 },
@@ -175,6 +180,7 @@ local look: Giants.Look = {
 		Giants.cloud(g, "dust", Vector3.new(16, 4, 26), { tex = "smoke", colors = { "BFF5E6", "5FA89E" }, size = 13, rate = 46, life = 0.8, speed = 16, up = 14, spin = 60, alpha = 0.35, grow = 1.5 })
 		Giants.cloud(g, "spores", Vector3.new(44, 30, 44), { tex = "glow", colors = { "B8FFE6", "5CFFD0" }, size = 2.2, rate = 36, life = 1.4, speed = 16, up = 10, glow = 1 })
 		Giants.cloud(g, "gust", Vector3.new(6, 16, 130), { tex = "leaf", colors = { "FFD23F", "FF62AB", "5CFFD0" }, size = 2.4, rate = 34, life = 0.8, speed = 12, side = -340, spin = 260 })
+		Giants.cloud(g, "breath", Vector3.new(5, 5, 4), { tex = "leaf", colors = { "FFD23F", "B8FFE6", "FF62AB" }, size = 2.6, rate = 46, life = 0.75, speed = 190, jet = 14, spin = 300 })
 		Giants.cloud(g, "hit", Vector3.new(16, 4, 20), { tex = "glow", colors = { "FFFFFF", "FF7FE6", "5CFFD0" }, size = 4, rate = 90, life = 0.7, speed = 26, up = 10, glow = 1 })
 		-- Отбойники: здешние грибы-батуты, вылезают у левого края, когда она вдыхает.
 		local bumps = {}
@@ -203,6 +209,8 @@ local look: Giants.Look = {
 			d.turns = list
 		end
 		local wind, long = blowing(g)
+		local own = breath(g)
+		Alive.gale = -1.5 * wind
 		if g.track == "main" and t < FLOOR + 0.02 then
 			local y = -2.4 + ROUND * k
 			if t < TOP then
@@ -216,8 +224,8 @@ local look: Giants.Look = {
 				end
 				ball(g, Vector3.new(g.look.x + 6 + 26 * shy * shy, y + hop(t), -away), -turn, 90 - g.look.yaw, 1)
 				if t > START then
-					for n, place in TrackView.sweep(g.spot.d + g.look.d + away - 10, g.spot.d + g.look.d + away + 16, g.look.x + 6, 12, Vector3.new(40, 0, -90)) do
-						if n == 1 then
+					for n, place in TrackView.sweep(g.spot.d + g.look.d + away - 14, g.spot.d + g.look.d + away + 7, g.look.x + 6, 12, Vector3.new(40, 0, -90)) do
+						if n <= 3 then
 							Fx.puff(place)
 						end
 					end
@@ -261,7 +269,7 @@ local look: Giants.Look = {
 			add(g, "Hat", d.hatP * 26, 0, 0, 0, math.abs(d.hatP) * 0.5)
 		end
 		-- Дышит всегда, волна идёт по телу от хвоста к голове.
-		local calm = 1 - wind
+		local calm = 1 - own
 		for n, name in { "T3", "T2", "S1", "S2", "S3", "S4" } do
 			add(g, name, 1.3 * math.sin(clock * 2.6 - n * 0.7) * calm)
 		end
@@ -275,7 +283,8 @@ local look: Giants.Look = {
 			add(g, "S3", math.sin(clock * 57) * 0.8 * a)
 			add(g, "Lips", 0, 0, 0, 0, 0, math.sin(clock * 47) * 0.08 * a)
 		end
-		if wind > 0 then
+		if own > 0 then
+			local wind = own
 			-- Дует: щёки и губы дребезжат, щётки и усики треплет назад.
 			local a = math.sin(clock * 41)
 			add(g, "Lips", 0, 0, 0, 0, a * 0.05 * wind, a * 0.12 * wind)
@@ -294,7 +303,7 @@ local look: Giants.Look = {
 			add(g, "Jaw", 9 * ha)
 			add(g, "LegCL", 14 * ha)
 			add(g, "LegCR", 14 * ha)
-		elseif g.track == "miss" and g.since > 1.1 and g.since < 1.8 then
+		elseif g.track == "miss" and g.since > 1.0 and g.since < 1.8 then
 			local ha = math.sin(g.since * 15)
 			add(g, "S2", 4 * ha)
 			add(g, "Head", -5 * ha)
@@ -334,10 +343,13 @@ local look: Giants.Look = {
 		end
 		if wind > 0 then
 			puff(g, "gust", Path.frame(s.d + 60, 34, 9), 0.1)
+			if own > 0.3 then
+				-- Споры и листья летят из губ вместе со струёй.
+				local lips = (g.rig:node("Lips") * CFrame.new(0, 0, -1.6 * k)).Position
+				puff(g, "breath", CFrame.lookAt(lips, Path.frame(s.d + 34, s.x, 5).Position), 0.1)
+			end
 			if (d.push or 0) < clock then
 				d.push = clock + 0.12
-				Alive.push(s.d + 40, -62, 130, 1.2)
-				Alive.push(s.d + 60, 62, 110, 0.7)
 				Fx.shake(0.7)
 			end
 		end
@@ -365,9 +377,32 @@ local look: Giants.Look = {
 		end
 		-- Ветер: белые ленты летят поперёк дороги там, где сани. Каждая из двух звеньев, поэтому гнётся.
 		local wind = blowing(g)
+		local own = breath(g)
+		if own > 0.02 then
+			-- Струя из губ: четыре широкие полупрозрачные ленты вылетают, расходятся веером и накрывают сани.
+			local k = g.rig.scale
+			local lips = (g.rig:node("Lips") * CFrame.new(0, 0, -1.5 * k)).Position
+			local front = math.clamp((g.t + 0.02) / 0.17, 0, 1) * 1.02
+			for i = 1, 4 do
+				local to = Path.frame(s.d + 8 + i * 15, -34, 1.5 + (i * 0.618 % 1) * 8).Position
+				local arm = to - lips
+				local aside = arm:Cross(Vector3.yAxis).Unit
+				local last: Vector3? = nil
+				for n = 0, 7 do
+					local q = n / 7
+					local wave = math.sin(q * 6.5 - clock * 17 + i * 1.9) * 5.5 * q * (1.2 - q)
+					local p = lips + arm * q + Vector3.new(0, 7 * q * (1 - q) + wave, 0) + aside * math.cos(q * 5 - clock * 12 + i) * 3 * q
+					if last and q <= front then
+						local on = own * (0.5 + 0.2 * math.sin(q * 9 - clock * 24 + i * 2)) * (1 - 0.75 * math.max(0, q - 0.45) / 0.55)
+						bar(Vector3.new((1.6 + 6.5 * math.sqrt(q)) * (0.8 + 0.1 * i), 0.3, (p - last).Magnitude + 0.8), CFrame.lookAt((p + last) / 2, p) * CFrame.Angles(0, 0, 0.7), if i == 3 then PUFF else WHITE, 1 - on)
+					end
+					last = p
+				end
+			end
+		end
 		if wind > 0 then
-			local main = Giants.colors(g.zone)
-			for i = 1, 15 do
+			local main = PUFF
+			for i = 1, 9 do
 				local u = (clock * (2.3 + 0.5 * (i % 3)) + i * 0.618) % 1
 				local at = s.d + 4 + (i * 0.618 % 1) * 105
 				local high = 2.2 + (i * 0.382 % 1) * 13

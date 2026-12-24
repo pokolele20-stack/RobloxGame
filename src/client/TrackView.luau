@@ -279,7 +279,17 @@ local function build(index: number, chunk: Chunk)
 	if index % 3 == 1 then
 		local side = if index % 2 == 0 then 1 else -1
 		local x = side * (HALF + 190 + rand() * 60)
-		Alive.add(Rig.static(z.id .. "_big", nil, Path.frame(from + 100, x, -8) * CFrame.Angles(0, side * -0.5, 0), nil, folder), from + 100, x)
+		-- Рядом с великаном и сразу за воротами пусто: ориентир спорил бы с мордой и сливался с ней.
+		local alone = true
+		for _, spot in giants do
+			alone = alone and (math.abs(spot.d + 60 - from - 100) > 260 or side ~= (if spot.zone == 8 and spot.dice[1] < 0.5 then -1 else 1))
+		end
+		for _, zone in Zones.list do
+			alone = alone and (from + 100 < zone.start - 60 or from + 100 > zone.start + 420)
+		end
+		if alone then
+			Alive.add(Rig.static(z.id .. "_big", nil, Path.frame(from + 100, x, -8) * CFrame.Angles(0, side * -0.5, 0), nil, folder), from + 100, x)
+		end
 	end
 	-- Ворота на границе мира.
 	for zi, zone in Zones.list do

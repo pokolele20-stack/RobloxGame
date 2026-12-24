@@ -60,10 +60,14 @@ local poses: { [string]: Pose } = {
 	press = clone(SIT, {
 		Body = { 72 }, Chest = { -16 }, Head = { -50 }, Tail1 = { 64 }, Tail2 = { 28 }, Tail3 = { 8 }, Tail4 = { 2 }, FlukeL1 = { 4 }, FlukeL2 = { 6 }, LidL = { -40 }, FinL1 = { 0, 66, -34 }, FinL2 = { 0, 26, -20 }, FinL3 = { 0, 16, -12 },
 	}),
+	-- Подкинул: хвост взлетает вслед за санями, глаза круглые.
+	toss = clone(SIT, {
+		Body = { 90 }, Chest = { 2 }, Head = { -70 }, Tail1 = { 34 }, Tail2 = { 40 }, Tail3 = { 44 }, Tail4 = { 40 }, FlukeL1 = { 30 }, Jaw = { -10 }, LidL = { 12 }, BrowL = { 0, 0, -14, 0, 0, 0.4 }, FinL1 = { 0, -10, 24 }, FinL2 = { 0, -4, 16 }, FinL3 = { 0, -6, 10 },
+	}),
 	-- Никого: разводит ластами, смотрит то на хвост, то вслед.
 	puzzled = clone(SIT, { Head = { -74, 0, -14 }, Jaw = { -14 }, LidL = { 12 }, BrowL = { 0, 0, -14, 0, 0, 0.4 }, FinL1 = { 0, 6, 46 }, FinL2 = { 0, 6, 30 }, FinL3 = { 0, 4, 20 }, Tail4 = { 26 }, FlukeL1 = { -14 } }),
 	-- Попал: смеётся всем животом, ласты к груди.
-	laugh = clone(SIT, { Body = { 94 }, Head = { -64 }, Jaw = { -24 }, LidL = { -66 }, BrowL = { 0, 0, -12, 0, 0, 0.3 }, FinL1 = { 0, 64, -34 }, FinL2 = { 0, 34, -20 }, FinL3 = { 0, 20, -10 }, Tail1 = { 42 }, Tail2 = { 36 }, Tail3 = { 26 } }),
+	laugh = clone(SIT, { Body = { 94 }, Head = { -64 }, Jaw = { -24 }, LidL = { -66 }, BrowL = { 0, 0, -12, 0, 0, 0.3 }, FinL1 = { 0, 64, -34 }, FinL2 = { 0, 34, -20 }, FinL3 = { 0, 20, -10 }, Tail1 = { 40 }, Tail2 = { 40 }, Tail3 = { 40 }, Tail4 = { 30 } }),
 	flip = { Body = { 40 }, Head = { 10 }, Tail1 = { -10 }, Tail2 = { -12 }, Tail3 = { -12 }, FinL1 = { 0, 40, -20 }, LidL = { -20 }, Gaze = { 0 } },
 }
 
@@ -103,14 +107,16 @@ local look: Giants.Look = {
 	side = function(spot: Strike.Spot): number
 		return if spot.dice[1] < 0.5 then -1 else 1
 	end,
-	turn = 0.6,
+	turn = function(g: G): number
+		return if g.hit then 0.1 else 0.42 -- подкинул и сразу убирает хвост с дороги
+	end,
 	poses = poses,
 	main = {
 		{ at = START, pose = "swim" }, { at = -3.2, pose = "swim" }, { at = -2.6, pose = "climb" }, { at = -2.1, pose = "spin" }, { at = -1.9, pose = "spin" }, { at = -1.5, pose = "sit", ease = "rise" }, { at = -1.25, pose = "notice", ease = "back" }, { at = -1.08, pose = "notice" },
 		{ at = -0.46, pose = "wind" }, { at = -0.3, pose = "peak", ease = "rise" }, { at = -0.13, pose = "peak" }, { at = -0.055, pose = "lash", ease = "fall" }, { at = 0, pose = "slap" }, { at = 0.16, pose = "press" }, { at = 0.34, pose = "press" }, { at = 0.55, pose = "press" }, { at = 0.8, pose = "sit" },
 	},
 	miss = after({ { at = 0.3, pose = "puzzled", ease = "back" }, { at = 1.2, pose = "puzzled" } }),
-	hit = after({ { at = 0.25, pose = "laugh", ease = "back" }, { at = 1.3, pose = "laugh" } }),
+	hit = after({ { at = 0.2, pose = "toss", ease = "rise" }, { at = 0.5, pose = "laugh", ease = "back" }, { at = 1.3, pose = "laugh" } }),
 	pass = { { at = 0.4, pose = "notice", ease = "back" }, { at = 1.6, pose = "notice" }, { at = 2.3, pose = "flip" }, { at = 3, pose = "swim" }, { at = 8, pose = "swim" } },
 	soft = {
 		FinL2 = { 11, 0.3, 0.02 }, FinR2 = { 11, 0.3, 0.02 }, FinL3 = { 9, 0.26, 0.03 }, FinR3 = { 9, 0.26, 0.03 }, Pouch = { 17, 0.22, 0.01 }, BellyC = { 13, 0.2, 0.01 }, BrowL = { 22, 0.35 }, BrowR = { 22, 0.35 }, FlukeL2 = { 20, 0.3, 0.02 }, FlukeR2 = { 20, 0.3, 0.02 },

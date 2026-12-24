@@ -66,7 +66,7 @@ end
 
 -- Мягкие частицы: картинки свои (Art), появляются и гаснут плавно. up и side: снос, spin: вращение.
 -- lock: летит вместе с деталью, flat: лежит на земле, z: ближе или дальше от камеры, alpha: прозрачность в середине жизни.
-export type Soft = { tex: string, colors: { string }, size: number, rate: number, life: number, speed: number, up: number?, side: number?, glow: number?, spin: number?, lock: boolean?, flat: boolean?, z: number?, alpha: number?, grow: number? }
+export type Soft = { tex: string, colors: { string }, size: number, rate: number, life: number, speed: number, up: number?, side: number?, glow: number?, spin: number?, lock: boolean?, flat: boolean?, z: number?, alpha: number?, grow: number?, jet: number? } -- jet: струёй вперёд, разброс в градусах
 function Make.soft(parent: Instance, d: Soft): ParticleEmitter
 	local keys = {}
 	for i, c in d.colors do
@@ -86,6 +86,9 @@ function Make.soft(parent: Instance, d: Soft): ParticleEmitter
 	local spin = d.spin or 0
 	p.Rotation, p.RotSpeed = NumberRange.new(if spin > 0 then -180 else 0, if spin > 0 then 180 else 0), NumberRange.new(-spin, spin)
 	p.LockedToPart, p.ZOffset = d.lock == true, d.z or 0
+	if d.jet then
+		p.EmissionDirection, p.Speed, p.SpreadAngle = Enum.NormalId.Front, NumberRange.new(d.speed * 0.75, d.speed), Vector2.new(d.jet, d.jet)
+	end
 	if d.flat then
 		p.Orientation = Enum.ParticleOrientation.VelocityPerpendicular
 	end
