@@ -33,7 +33,7 @@ export const last = { shots: [
   mood('none', 6, [.3, 2.85], (q, u) => ({ eye: q.S(mix(18, 15, u), mix(8.6, 7, u), mix(8, 7, u)), at: q.S(-14, -1, 9), fov: 62 }), { mug: (h, T) => T < 1.7 ? 'firm' : 'relief', hide: e => e.skin == 'spirit_stag' }),
   mood('hum', 3.5, [3.3, 4.7], (q, u) => ({ eye: q.S(mix(9, 8, u), 7.4, 8), at: q.S(-2, 0, 6.6), fov: 54 }), { mug: () => 'smile' }),
   mood('star', 4.5, [5.6, 7.5], (q, u) => ({ eye: q.S(-20, 2, 7), at: q.S(30, 0, 18), fov: 60 }), { puff: .3, sun: MOON, stars: (q, u, T) => sky({ first: (T - 6) / 1, planets: .9 })(q, u, T) }),
-  mood('ears', 2.5, [7.1, 8.3], (q, u) => ({ eye: q.S(mix(47, 44, u), 11, 9), at: q.S(20, 0, 12), fov: 52 }), { stars: sky({ first: 1 }) }),
+  mood('ears', 2.5, [7.1, 8.3], (q, u) => ({ eye: q.S(mix(47.7, 44.6, u), 11.2, 9.1), at: q.S(20, 0, 12), fov: 52 }), { stars: sky({ first: 1 }) }),
   mood('row', 5, [8.5, 10.55], (q, u) => ({ eye: q.S(-20, 2, 6), at: q.S(30, 0, 19), fov: 66 }), { puff: .3, sun: MOON, stars: (q, u, T) => sky({ first: 1, row: seg(u, .12, .92), planets: .9 })(q, u, T) }),
   mood('lamp', 4, [10.55, 12.15], (q, u) => ({ eye: q.S(10, 9, 7.6), at: q.S(-2, -1.4, 7.8), fov: 60 }), { mug: () => 'scared', jolt: [[.05, .5], [.84, .8]], stars: sky({ first: 1, row: 2 }) }),
   run('half', 'lastrise', 5.5, [.1, 2.3], (q, u) => ({ eye: q.S(-26, 3, 5), at: q.S(40, 0, 36), fov: 74 }), { jolt: [[.12, .6], [.4, .6], [.68, .6]], look: { ...DEEP, fog: [30, 130] }, sun: MOON, stars: (q, u, T) => [...sky({ first: 1, row: 2 })(q, u, T), ...eyes(q, {})] }),
