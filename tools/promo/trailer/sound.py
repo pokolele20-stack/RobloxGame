@@ -164,10 +164,10 @@ def promo3(m, heard):
     for t in T('bo_pat'): m.put(cut('snowst1', dur=.25, pitch=.8, hi=1500), t, .5); m.put(cut('woodcr', dur=.2, pitch=1.1), t, .2)
     t = at('sled_dash'); m.whoosh(t + .05, .9, 1.1); m.put(cut('bells', frm=.2, dur=1, out=.6), t, .4); m.paws(t, t + .85, 1.6); m.whoosh(at('sled_pass'), .9, 1, -.5)
 
-def finish(m, video, out):
+def finish(m, video, out, fall=.45):
     # ударам освобождается место: музыка приседает под громкими звуками и сразу встаёт
     e = np.abs(m.fx).max(0); b = 512; e = np.repeat([e[i:i + b].max() for i in range(0, m.n, b)], b)[:m.n]; k = int(.07 * SR); e = np.convolve(np.pad(e, k, 'edge'), np.ones(k) / k, 'same')[k:-k]
-    y = 1.25 * m.mu / (1 + .5 * e) + .5 * np.tanh(m.fx * .8) / .8; t = int(.45 * SR); y[:, -t:] *= np.linspace(1, 0, t) ** 1.2
+    y = 1.25 * m.mu / (1 + .5 * e) + .5 * np.tanh(m.fx * .8) / .8; t = int(fall * SR); y[:, -t:] *= np.linspace(1, 0, t) ** 1.2
     f = pathlib.Path(out).with_suffix('.f32'); y.T.astype('f4').tofile(f); src = ['-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', str(f)]; gain = 0
     for _ in range(8):
         chain = f'volume={gain:.2f}dB,alimiter=limit=0.8:attack=3:release=70:level=0'; log = subprocess.run(['ffmpeg', '-hide_banner', '-nostats', *src, '-af', chain + ',ebur128=peak=true', '-f', 'null', '-'], capture_output=True, text=True).stderr; I = float(re.findall(r'I:\s+(-?[\d.]+) LUFS', log)[-1])

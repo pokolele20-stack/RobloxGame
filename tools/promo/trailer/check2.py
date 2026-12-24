@@ -25,7 +25,7 @@ def feet(clip, skin, names, t):
             q = np.array([a for a, _ in C]); X = np.array([x for _, x in C]); v = np.linalg.norm(np.diff(X, axis=0)[:, [0, 2]], axis=1) / np.diff(q); run = np.hypot(*(X[-1] - X[0])[[0, 2]]) / (q[-1] - q[0]); y = X[1:, 1]; m = 12
             if run > 20: out += [v[i:i + m][y[i:i + m] <= np.percentile(y, 40)].min(initial=9e9) / run for i in range(0, len(v) - m, m)]
     out = [o for o in out if o < 1e3]; return np.median(out) if out else None
-for clip in ('chase', 'worlds6'):
+for clip in ('chase', 'worlds6') if 'chase' in T else sorted(T):
     for skin, names in (('sun_lion', ['LegFL3', 'LegFR3', 'LegBL3', 'LegBR3']), ('storm_wolf', ['LegFL3', 'LegFR3', 'LegBL3', 'LegBR3']), ('yeti_king', ['LegL3', 'LegR3', 'ArmL3', 'ArmR3'])):
         r = feet(clip, skin, names, (0, T[clip][-1]['t']))
         if r is not None: print(f'опорная лапа {clip:8} {skin:11} движется {r:.0%} от хода')
