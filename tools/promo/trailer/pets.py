@@ -1,9 +1,9 @@
-"""Монтаж вертикального ролика: python3 tools/promo/trailer/pets.py <tt1|tt2> <папка кадров в out/trailer> <ширина> [итог]
+"""Монтаж вертикального ролика: python3 tools/promo/trailer/pets.py <tt1|tt2|bunny и другие ролики со своим файлом> <папка кадров в out/trailer> <ширина> [итог]
 Кадры рисует shoot.mjs (CUT=tt1), планы и надписи в pets.mjs, звук в pets_sound.py. Выходят два файла: <итог>.mp4 с музыкой и <итог>_fx.mp4 только с ударами и голосами."""
 import json, os, pathlib, subprocess, sys
 from PIL import Image, ImageDraw, ImageFont
 ROOT = pathlib.Path(__file__).resolve().parents[3]; CUT, DIR, W = sys.argv[1], ROOT / 'out/trailer' / sys.argv[2], int(sys.argv[3]); H = W * 16 // 9; OUT = ROOT / 'out/trailer' / (sys.argv[4] if len(sys.argv) > 4 else sys.argv[2])
-P = json.loads(subprocess.run(['node', '--input-type=module', '-e', 'const m = await import(process.argv[1]), t = await import(process.argv[1].replace("shots.mjs", "pets.mjs")); console.log(JSON.stringify({ shots: m.SHOTS.map(s => ({ id: s.id, clip: s.clip, a: s.a, b: s.b })), say: t.TT[process.env.CUT].say, frames: m.FRAMES, fps: m.FPS }))', str(ROOT / 'tools/promo/trailer/shots.mjs')], env={**os.environ, 'CUT': CUT}, capture_output=True, text=True, check=True).stdout)
+P = json.loads(subprocess.run(['node', '--input-type=module', '-e', 'const m = await import(process.argv[1]), t = await import(process.argv[1].replace("shots.mjs", "pets.mjs")); console.log(JSON.stringify({ shots: m.SHOTS.map(s => ({ id: s.id, clip: s.clip, a: s.a, b: s.b })), say: t.TT[process.env.CUT]?.say ?? m.TEXT, cover: m.COVER, T: [...Array(m.FRAMES).keys()].map(n => +m.frameOf(n).T0.toFixed(4)), frames: m.FRAMES, fps: m.FPS }))', str(ROOT / 'tools/promo/trailer/shots.mjs')], env={**os.environ, 'CUT': CUT}, capture_output=True, text=True, check=True).stdout)
 FPS, N, SHOT = P['fps'], P['frames'], {s['id']: s for s in P['shots']}
 FONT = os.environ['WEB'] + '/node_modules/@fontsource/fira-sans/files/fira-sans-latin-900-normal.woff'; INK, SS = '#22194A', 2
 U = W / 1080 # все размеры ниже в точках готового кадра 1080×1920
@@ -41,6 +41,11 @@ def stickers():
         if k == 'odds':
             n, t = words(s['text'], 200, lambda i: WHITE), plate(s['tag'], s['back'], s['ink'], 70); full = n.width - 100 * U + t.width - 40 * U; x = min(W * .49 - full / 2, 905 * U - full) # правее 940 стоят кнопки TikTok
             L = [(n, x + n.width / 2 - 50 * U, y, 0, 0), (t, x + full - t.width / 2 + 20 * U, y + 34 * U, -5, 3)]
+            if 'px' in s: n = words(s['text'], s['px'], lambda i: WHITE); L = [(n, W * .49, y, 0, 0), (t, W * .49, y + s['px'] * 1.02 * U, -3, 5)] # длинное число: плита под ним
+        if k == 'count': # число бежит от from к to между долями ramp своего плана
+            ra, rb = (a + (b - a) * v for v in s['ramp'])
+            def num(n, s=s, ra=ra, rb=rb): u = min(1, max(0, (n - ra) / (rb - ra))); return words(f"{round(s['from'] + (s['to'] - s['from']) * u ** 2.2):,}", s['px'], lambda i: YELLOW if s.get('gold') and n >= rb else WHITE)
+            L = [(num, W * .49, y, 0, -30), (plate(s['tag'], s['back'], s['ink'], 70), W * .49, y + s['px'] * 1.02 * U, -3, -30)]
         out.append((a, b, L, a == 0))
     return out
 def draw(im, n, plan):
@@ -49,17 +54,18 @@ def draw(im, n, plan):
         for g, x, y, turn, late in L:
             q = n - a - late
             if q < 0: continue
+            if callable(g): g = g(n)
             u = 1 if first else min(1, (q + 1) / 7); o = max(0, (n - b + 4) / 4) if b < N else 0 # первая надпись стоит уже на первом кадре
             paste(im, g, x, y, max(.05, back(u)) * (1 - .9 * o ** 2) * (1 + .012 * (1 if (n // 8) % 2 else -1) * (u == 1)), turn + (1 - u) * 9)
 def picture():
     plan = stickers(); enc = lambda f, crf: subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-', '-vf', 'scale=out_color_matrix=bt709:out_range=tv', '-c:v', 'libx264', '-preset', 'slow' if W == 1080 else 'veryfast', '-crf', str(crf), '-maxrate', '24M', '-bufsize', '36M', '-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-threads', '2', f], stdin=subprocess.PIPE)
-    ff, last = enc(str(OUT) + '.v.mp4', 16), None
+    ff, last = enc(str(OUT) + '.v.mp4', float(os.environ.get('CRF', 16))), None
     for n in range(N):
         f = DIR / f'{n:05}.jpg'
         if f.exists(): last = Image.open(f).convert('RGB'); last = last if last.size == (W, H) else last.resize((W, H), Image.LANCZOS)
         im = last.copy(); draw(im, n, plan); ff.stdin.write(im.tobytes())
         if W == 1080 and n == SHOT[COVER[CUT][0]]['a'] + COVER[CUT][1]: im.save(str(OUT) + '_cover.jpg', quality=95)
     ff.stdin.close(); assert ff.wait() == 0
-COVER = {'tt1': ('eye', 4), 'tt2': ('all', 20)} # кадр обложки: план и номер в нём
+COVER = {CUT: P.get('cover'), 'tt1': ('eye', 4), 'tt2': ('all', 20)} # кадр обложки: план и номер в нём
 if __name__ == '__main__':
     picture(); import pets_sound; pets_sound.make(CUT, P, str(OUT)); os.remove(str(OUT) + '.v.mp4')
