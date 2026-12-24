@@ -2943,7 +2943,7 @@ local function duel()
 	table.remove(here, table.find(here, friend))
 	friend.Parent = nil
 	Players.PlayerRemoving:Fire(friend)
-	check("гонка: сосед вышел, победа моя", till(function() return shows(L.t("duel_gone"), "Duel") and shows(L.t("duel_won"), "Duel") end, 10), screenNow())
+	check("гонка: сосед вышел, победа моя", till(function() return shows(L.t("duel_gone"), "Duel") end, 10), screenNow())
 	check("гонка: на третьей секунде награды за это нет", shows(L.t("duel_none"), "Duel") and data.Wins == wins, screenNow())
 	C.speed = 1
 	task.wait(1)

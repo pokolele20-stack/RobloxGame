@@ -733,6 +733,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 						break
 					end
 				end
+				a.want = a.want or "look" -- все двенадцать раз выпало неподходящее: осмотреться умеет каждый
 				a.dir = if math.random() < 0.5 then -1 else 1
 				g = GESTURE[a.want]
 			end
