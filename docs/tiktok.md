@@ -17,9 +17,9 @@ for b in void_tarasque ember_tarsier moss_shoebill dune_ammit candy_kraken; do b
 for t in ride size crew; do bash tools/promo/trailer/clip.sh $t; done
 
 CUT=tt1 node tools/promo/trailer/shoot.mjs d1 360 /2 1          # черновик: каждый второй кадр, 1–2 минуты
-CUT=tt1 python3 tools/promo/trailer/tt.py tt1 d1 360
+CUT=tt1 python3 tools/promo/trailer/pets.py tt1 d1 360
 CUT=tt1 KEEP=1 PAGES=2 node tools/promo/trailer/shoot.mjs tt1 1080 all 6   # чистовик: 4 с на кадр, KEEP продолжает прерванное
-CUT=tt1 python3 tools/promo/trailer/tt.py tt1 tt1 1080
+CUT=tt1 python3 tools/promo/trailer/pets.py tt1 tt1 1080
 ```
 
 Для второго ролика то же с `tt2`. На выходе в `out/trailer`: `tt1.mp4` с музыкой, `tt1_fx.mp4` без неё (под звук из TikTok), `tt1_cover.jpg` для обложки.
@@ -28,9 +28,9 @@ CUT=tt1 python3 tools/promo/trailer/tt.py tt1 tt1 1080
 
 | Файл | Что в нём |
 |---|---|
-| `tools/promo/trailer/tt.mjs` | планы, камеры и надписи обоих роликов |
-| `tools/promo/trailer/tt.py` | наклейки и сборка видео |
-| `tools/promo/trailer/tt_sound.py` | звук: какой удар на какой доле плана |
+| `tools/promo/trailer/pets.mjs` | планы, камеры и надписи обоих роликов |
+| `tools/promo/trailer/pets.py` | наклейки и сборка видео |
+| `tools/promo/trailer/pets_sound.py` | звук: какой удар на какой доле плана |
 | `takes/pick.luau` | любой зверь вылупляется из своего яйца |
 | `takes/size.luau` | пять зверей приходят к игроку |
 | `takes/crew.luau` | они же в одной упряжке |
@@ -40,6 +40,6 @@ CUT=tt1 python3 tools/promo/trailer/tt.py tt1 tt1 1080
 
 - Длина плана задаётся в долях музыки, 0,395 с каждая. Склейки сами попадают в ритм.
 - Верхние 200 точек, нижние 420 и правые 140 закрывает сам TikTok: надписи туда не ставить.
-- Шансы на экране взяты из `src/shared/PetData.luau` (вес редкости) и `Eggs.luau` (кто в каком яйце). Поменялись веса, правь надписи в `tt.mjs`.
+- Шансы на экране взяты из `src/shared/PetData.luau` (вес редкости) и `Eggs.luau` (кто в каком яйце). Поменялись веса, правь надписи в `pets.mjs`.
 - Рост зверей в «Размере» считает `Party.reach`, как в лагере. Зайчик первого уровня, король йети упирается в предел 24.
 - Музыка взята с мест, которых нет в промо: `tt1` с долей 72 и 224, `tt2` с долей 104 и 264.

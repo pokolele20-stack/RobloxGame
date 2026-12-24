@@ -1,9 +1,9 @@
-"""Монтаж вертикального ролика: python3 tools/promo/trailer/tt.py <tt1|tt2> <папка кадров в out/trailer> <ширина> [итог]
-Кадры рисует shoot.mjs (CUT=tt1), планы и надписи в tt.mjs, звук в tt_sound.py. Выходят два файла: <итог>.mp4 с музыкой и <итог>_fx.mp4 только с ударами и голосами."""
+"""Монтаж вертикального ролика: python3 tools/promo/trailer/pets.py <tt1|tt2> <папка кадров в out/trailer> <ширина> [итог]
+Кадры рисует shoot.mjs (CUT=tt1), планы и надписи в pets.mjs, звук в pets_sound.py. Выходят два файла: <итог>.mp4 с музыкой и <итог>_fx.mp4 только с ударами и голосами."""
 import json, os, pathlib, subprocess, sys
 from PIL import Image, ImageDraw, ImageFont
 ROOT = pathlib.Path(__file__).resolve().parents[3]; CUT, DIR, W = sys.argv[1], ROOT / 'out/trailer' / sys.argv[2], int(sys.argv[3]); H = W * 16 // 9; OUT = ROOT / 'out/trailer' / (sys.argv[4] if len(sys.argv) > 4 else sys.argv[2])
-P = json.loads(subprocess.run(['node', '--input-type=module', '-e', 'const m = await import(process.argv[1]), t = await import(process.argv[1].replace("shots.mjs", "tt.mjs")); console.log(JSON.stringify({ shots: m.SHOTS.map(s => ({ id: s.id, clip: s.clip, a: s.a, b: s.b })), say: t.TT[process.env.CUT].say, frames: m.FRAMES, fps: m.FPS }))', str(ROOT / 'tools/promo/trailer/shots.mjs')], env={**os.environ, 'CUT': CUT}, capture_output=True, text=True, check=True).stdout)
+P = json.loads(subprocess.run(['node', '--input-type=module', '-e', 'const m = await import(process.argv[1]), t = await import(process.argv[1].replace("shots.mjs", "pets.mjs")); console.log(JSON.stringify({ shots: m.SHOTS.map(s => ({ id: s.id, clip: s.clip, a: s.a, b: s.b })), say: t.TT[process.env.CUT].say, frames: m.FRAMES, fps: m.FPS }))', str(ROOT / 'tools/promo/trailer/shots.mjs')], env={**os.environ, 'CUT': CUT}, capture_output=True, text=True, check=True).stdout)
 FPS, N, SHOT = P['fps'], P['frames'], {s['id']: s for s in P['shots']}
 FONT = os.environ['WEB'] + '/node_modules/@fontsource/fira-sans/files/fira-sans-latin-900-normal.woff'; INK, SS = '#22194A', 2
 U = W / 1080 # все размеры ниже в точках готового кадра 1080×1920
@@ -62,4 +62,4 @@ def picture():
     ff.stdin.close(); assert ff.wait() == 0
 COVER = {'tt1': ('eye', 4), 'tt2': ('all', 20)} # кадр обложки: план и номер в нём
 if __name__ == '__main__':
-    picture(); import tt_sound; tt_sound.make(CUT, P, str(OUT)); os.remove(str(OUT) + '.v.mp4')
+    picture(); import pets_sound; pets_sound.make(CUT, P, str(OUT)); os.remove(str(OUT) + '.v.mp4')

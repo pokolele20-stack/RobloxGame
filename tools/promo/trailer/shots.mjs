@@ -1,7 +1,7 @@
 // Раскадровка ролика. Каждый план: дубль (takes/*.luau), отрезок его времени t, длина в долях музыки, ход времени k и камера.
 // k: [[доля плана, скорость]…], скорости приводятся к отрезку t, поэтому замедление не сдвигает склейку. Описание планов словами: docs/trailer.md.
 import { bo, BO } from './bo.mjs';
-import { TT } from './tt.mjs';
+import { TT } from './pets.mjs';
 import { FPS, BPM } from './grid.mjs';
 export { FPS, BPM };
 export const BEAT = 60 / BPM * FPS;
@@ -56,7 +56,7 @@ const ONE = [
   { id: 'title', clip: 'pounce', beats: 7, t: [.8, 1.16], k: [[0, 3.4], [.25, 1], [.32, .32], [1, .32]], cam: (q, u) => ({ eye: q.S(mix(104, 84, u), mix(-22, -26.5, u), mix(3.4, 4.6, u)), at: q.S(-2, 2, mix(11, 15, ease(u * 2))), fov: mix(41, 41, u) }) },
 ];
 function build(raw) { let b = 0; return raw.map(s => { const o = { ...s, a: Math.round(b * BEAT) }; b += s.beats; o.b = Math.round(b * BEAT); o.sec = (o.b - o.a) / FPS; o.t0 = s.t[0]; const K = s.k || [[0, 1], [1, 1]]; let sum = 0; for (let i = 1; i < K.length; i++) sum += (K[i][0] - K[i - 1][0]) * (K[i][1] + K[i - 1][1]) / 2; o.K = K.map(([u, v]) => [u, v * (s.t[1] - s.t[0]) / sum / o.sec]); return o; }); }
-// Вертикальные ролики для TikTok (CUT=tt1, CUT=tt2) лежат в tt.mjs и из первого ролика ничего не берут.
+// Вертикальные ролики для TikTok (CUT=tt1, CUT=tt2) лежат в pets.mjs и из первого ролика ничего не берут.
 const FIRST = build(ONE), RAW = CUT == 'bo' ? bo(FIRST) : TT[CUT]?.shots ?? ONE;
 export const TALL = CUT in TT;
 export const SHOTS = RAW == ONE ? FIRST : build(RAW), FRAMES = SHOTS[SHOTS.length - 1].b;
