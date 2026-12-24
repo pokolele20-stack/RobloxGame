@@ -3,7 +3,9 @@
 local Rules, Sim, Tape = require(Shared.Duel), require(Shared.Sim), require(Shared.Tape)
 local Controls, DuelView, DuelHud = mod("Controls"), mod("DuelView"), mod("DuelHud")
 Hud.init() Windows.init() Camp.build() DuelHud.init()
-Hud.fade = function(act) act() end
+-- Затемнение: обычно мгновенное, а с slowFade идёт по часам сцены, как в игре. dark: насколько экран сейчас чёрный.
+local slowFade, fades, dark = false, {}, 0
+Hud.fade = function(act) if slowFade then table.insert(fades, { t = 0, act = act }) else act() end end
 DuelView.show = function(r, his) DuelHud.result(r, his, function() end, function() end) end
 local pets, t = team({ "storm_wolf:normal:200", "snow_markhor:normal:120", "sun_lion:gold:60" })
 State.set(state({ speed = 1e13, pets = pets, team = t, best = 3000, runs = 9, sled = "sled_husky", world = 8, wins = 4, settings = { g_done = true } }))
@@ -51,11 +53,22 @@ local function tick()
 	end
 	while line[1] and line[1][1] <= now do DuelView.push(line[1][2], line[1][3]) table.remove(line, 1) end
 	Controls.read = function() return { steer = if mySim and not myDead then wheel(mySim, slipMine) else 0, jump = false, nitro = mySim ~= nil and mySim.energy > 0.9 and not myDead } end
+	dark = 0
+	for i = #fades, 1, -1 do local f = fades[i] f.t += 1 / FPS
+		if f.t >= 0.25 and f.act then local act = f.act f.act = nil task.spawn(act) end
+		dark = math.max(dark, if f.act then math.min(1, f.t / 0.22) else math.max(0, 1 - (f.t - 0.25) / 0.35) ^ 2)
+		if f.t > 0.6 then table.remove(fades, i) end
+	end
 	World.update(1 / FPS) DuelView.update(1 / FPS) mod("Aura").update(1 / FPS) mod("Fx").update(1 / FPS) Rig.flush()
 	beats += 1 if beats % 30 == 0 then task.wait() end -- без передышки облако обрывает длинную сцену
 	if each then each() end
 end
 local function run(sec) for _ = 1, math.floor(sec * FPS + 0.5) do tick() end end
+-- Итог, как его посчитал бы сервер: гонка кончается, как только едущий прошёл мимо пойманного.
+local function settled() return mySim.caught and his.d >= Rules.goal(mySim.d) or his.caught and mySim.d >= Rules.goal(his.d) end
+local function finish(how) local a, b = math.floor(mySim.d), math.floor(his.d) local won = if how then how == "won" else a > b
+	DuelView.finish({ result = how or (if won then "won" else "lost"), mine = a, his = b, coins = if won then 5000 else 1250, cup = won, wins = 5, paid = true, real = true, left = false, caught = mySim.caught, hisCaught = his.caught })
+end
 local function begin(seed)
 	mySim = nil his = nil line = {}
 	DuelView.begin({ seed = seed, world = mineW, his = hisW, id = 77, name = "NordicFox", team = "night_panther:normal:12,frost_narwhal:normal:12:celestial,leaf_pangolin:gold:9" })

@@ -22,6 +22,7 @@ WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(-8, 14, 150), Vector3.new(-6
 local tail = (if ru then "_ru" else "") .. (if small then "_phone" else "")
 local fox = env.players[2]
 shot("du_list" .. tail)
+DuelHud.hint(Hud.other()) shot("du_hint" .. tail) DuelHud.closeHint()
 DuelHud.card(fox, 21, function() end, function() end)
 DuelHud.cardState("ask") shot("du_card" .. tail)
 DuelHud.cardState("wait") shot("du_wait" .. tail, "gui")
@@ -29,6 +30,8 @@ DuelHud.cardState("New") shot("du_why" .. tail, "gui")
 DuelHud.closeCard()
 DuelHud.invite({ id = 21, name = "NordicFox", world = 3, wins = 7 }, function() end) shot("du_invite" .. tail)
 DuelHud.closeInvite()
+State.data.world = 8 DuelHud.invite({ id = 21, name = "NordicFox", world = 3, wins = 7 }, function() end) shot("du_invite8" .. tail, "gui") DuelHud.closeInvite()
+DuelHud.card(fox, 21, function() end, function() end) DuelHud.cardState("ask") shot("du_card8" .. tail, "gui") DuelHud.closeCard() State.data.world = 5
 Windows.open("settings") for _ = 1, 3 do frame(1 / 30, true) end shot("du_settings" .. tail, "gui") Windows.close()
 answers["Leaderboard.Get"] = {}
 for i, n in { "NordicFox", "Pavel_2014", "sledqueen", "Игрок", "Mika", "Tundra88", "Olaf" } do table.insert(answers["Leaderboard.Get"], { rank = i, userId = if i == 4 then 1 else i + 9, displayName = n, value = 41 - i * 4 }) end

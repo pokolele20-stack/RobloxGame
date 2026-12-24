@@ -35,13 +35,23 @@ function Ghost.new(seed: number, world: number): Ghost
 end
 
 function Ghost.push(g: Ghost, part: number, b: buffer)
-	if g.parts[part] or part < g.part then
-		return
+	if g.parts[part] or part < g.part or part > g.part + 100 then
+		return -- повтор или номер, до которого ещё ехать и ехать: в запас не идёт
 	end
 	g.parts[part] = b
 	for i = 0, Tape.frames(b) - 1 do
 		g.buf += Tape.read(b, i) or 0
 	end
+end
+
+-- На сколько метров я впереди: число на полосе. mine: где я сейчас, past: где был в ту же секунду, что и он на экране, his: где он нарисован.
+-- Пока он рядом, верим глазам: полоса говорит ровно то, что видно. Дальше NEAR плавно переходит к честному сравнению по времени:
+-- дорожка сдвинута на постоянный путь, а на рывке он за ту же задержку проезжает больше.
+local NEAR = 60
+function Ghost.lead(mine: number, past: number, his: number): number
+	local seen, fair = mine - his - Ghost.FORE, past - his
+	local k = math.clamp(math.abs(seen) / NEAR - 1, 0, 1)
+	return seen + (fair - seen) * k * k * (3 - 2 * k)
 end
 
 -- Следующий кадр ленты или nil, если она ещё не пришла.

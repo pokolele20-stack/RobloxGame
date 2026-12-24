@@ -397,6 +397,27 @@ local function moving(lane: Lane, d: number, t: number, dt: number, eye: number,
 	DT.on()
 end
 
+-- Камера сейчас прыгнет на eye: пока экран тёмный, обе дорожки вокруг этого места строятся целиком.
+function DT.fill(eye: number)
+	for _, lane in lanes do
+		local here = math.floor((eye - lane.fore) / CHUNK)
+		for index, chunk in table.clone(lane.chunks) do
+			if index < here - 1 or index > here + AHEAD[lane.side] then
+				remove(lane, chunk)
+			end
+		end
+		for i = here - 1, here + AHEAD[lane.side] do
+			if not lane.chunks[i] then
+				begin(lane, i)
+			end
+			while lane.chunks[i].job do
+				lane.chunks[i].hold = nil
+				work(lane, lane.chunks[i], true)
+			end
+		end
+	end
+end
+
 -- a и b: где по дорожке едут сани и сколько идёт гонка у каждого. Своя дорожка достраивается первой.
 -- eye: за какими санями камера, в координатах моей дорожки.
 function DT.update(dt: number, a: { d: number, t: number }, b: { d: number, t: number }?, eye: number?)

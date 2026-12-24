@@ -73,7 +73,9 @@ local function stay(crew: any)
 end
 -- crew: упряжка из фильма, она же едет дальше.
 local function begin(r: any, crew: any)
-	if r.ok then
+	if DuelView.active then
+		return -- пока сервер отвечал, друг согласился на гонку: её не трогаем
+	elseif r.ok then
 		if not r.data.intro then
 			Hud.show(false) -- уже не в лагере: сцена вылупления не начнётся посреди затемнения
 			Hud.fade(function()
@@ -204,12 +206,12 @@ end)
 local wasActive = false
 local slowTick = 0
 local calm = 0
-RunService.RenderStepped:Connect(function(dt: number)
-	dt = math.min(dt, 0.1)
+RunService.RenderStepped:Connect(function(real: number)
+	local dt = math.min(real, 0.1)
 	World.update(dt)
 	Film.update(dt)
 	RunView.update(dt)
-	DuelView.update(dt)
+	DuelView.update(real)
 	if wasActive ~= RunView.active then
 		wasActive = RunView.active
 		if not wasActive then
@@ -233,7 +235,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 		Ui.fit()
 		-- Свободен в лагере третью секунду подряд: новое объяснение или предложение, но не то и другое разом.
 		calm = if Hud.free() and not DuelHud.open() and not Guide.active() and not Hud.training and not Film.active and not RunView.active and not World.indoors and not player:GetAttribute("Training") then calm + 1 else 0
-		if calm >= 3 and (Guide.tick() or Offer.tick()) then
+		if calm >= 3 and (Guide.tick() or Duel.tick() or Offer.tick()) then
 			calm = 0
 		end
 	end

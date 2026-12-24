@@ -37,19 +37,38 @@ if has("near") then
 		end
 	end
 end
+-- Соперник отстаёт: камера, потом метка у края.
+if has("back") then
+	begin(SEED)
+	run(Rules.LEAD_IN + 6) slipHis = 2
+	local got = {}
+	for _ = 1, 45 * FPS do tick()
+		local gap = mySim.d - his.d
+		for i, want in { 30, 60, 85, 130, 260 } do if gap > want and not got[i] and not got.busy then got[i] = true shot(`d{tail}_b{i}`) break end end
+		if got[5] or his.caught or mySim.caught then break end
+	end
+	slipHis = nil
+end
 if has("catch") then
 	begin(SEED)
 	run(Rules.LEAD_IN + 5)
 	hisDead = true
 	for _ = 1, 40 * FPS do if his.caught then break end tick() end
 	local at = 0
-	for i, x in { 0.6, 1.4, 2.4 } do run(x - at) at = x shot(`d{tail}_h{i}`) end
+	for i, x in { 0.55, 0.8, 1.2, 2 } do run(x - at) at = x shot(`d{tail}_h{i}`) end
+	for _ = 1, 40 * FPS do if settled() then break end tick() end
+	finish() at = 0
+	for i, x in { 0.6, 2.4, 3.1 } do run(x - at) at = x shot(`d{tail}_w{i}`) end
+end
+if has("mine") then
 	begin(SEED) hisDead = false
 	run(Rules.LEAD_IN + 4)
 	myDead = true
 	for _ = 1, 40 * FPS do if mySim.caught then break end tick() end
-	at = 0
-	for i, x in { 0.6, 1.5, 2.9, 4.5 } do run(x - at) at = x shot(`d{tail}_k{i}`) end
+	local at = 0
+	for i, x in { 0.3, 1.5, 2.9, 4.5 } do run(x - at) at = x shot(`d{tail}_k{i}`) end
+	for _ = 1, 40 * FPS do if settled() then break end tick() end
+	finish() run(1.4) shot(`d{tail}_k5`)
 	myDead = false
 end
 if has("end") then

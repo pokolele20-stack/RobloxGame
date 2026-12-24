@@ -464,14 +464,20 @@ function Ui.model(parent: Instance, rig: any, pos: UDim2, size: UDim2, anchor: V
 	return view
 end
 
--- Кубок наклейкой: белый кант, под ним золото. size: высота.
-function Ui.cup(parent: Instance, pos: UDim2, size: number): Frame
+-- Кубок наклейкой: белый кант, под ним золото. size: высота. ink: ещё и чернильная обводка, для золотой карточки.
+function Ui.cup(parent: Instance, pos: UDim2, size: number, ink: boolean?): Frame
 	local box = Ui.box(parent, pos, UDim2.fromOffset(size, size), Vector2.new(0.5, 0.5))
 	local function piece(x: number, y: number, w: number, h: number, round: number, color: Color3, grow: number, z: number)
 		local f = Ui.new("Frame", { BackgroundColor3 = color, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, y), Size = UDim2.new(w, grow, h, grow), ZIndex = z }, box)
 		Ui.new("UICorner", { CornerRadius = UDim.new(round, 0) }, f)
 	end
-	for z, row in { { Ui.WHITE, math.max(6, size * 0.12) }, { Ui.C.gold, 0 } } :: { { any } } do
+	local rim = math.max(6, size * 0.12)
+	if ink then
+		for _, r in { { 0.23, 0.27, 0.36, 0.32, 0.5 }, { 0.77, 0.27, 0.36, 0.32, 0.5 }, { 0.5, 0.29, 0.54, 0.42, 0.3 }, { 0.5, 0.17, 0.54, 0.2, 0.12 }, { 0.5, 0.6, 0.13, 0.32, 0.2 }, { 0.5, 0.83, 0.46, 0.15, 0.25 } } do
+			piece(r[1], r[2], r[3], r[4], r[5], Ui.INK, rim + 7, 0)
+		end
+	end
+	for z, row in { { Ui.WHITE, rim }, { Ui.C.gold, 0 } } :: { { any } } do
 		for side = -1, 1, 2 do -- ручки: кольца, середину закрывает чаша
 			piece(0.5 + side * 0.27, 0.27, 0.36, 0.32, 0.5, row[1], row[2], z)
 		end

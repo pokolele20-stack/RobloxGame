@@ -140,11 +140,45 @@ local function closer(parent: Instance, name: string, pos: UDim2, act: () -> ())
 end
 
 -- Игроки сервера справа: место, лицо, имя, яйцо мира, до которого дошёл, скорость. Своя строка жёлтая.
--- У кого есть кубки гонок, вместо яйца они. Нажатие на чужую строку зовёт на гонку, админу открывает его панель.
-local WHO_ROW, WHO_MAX = 40, 5
+-- У кого есть кубки гонок, вместо яйца они. Нажатие на чужую строку зовёт на гонку, админу открывает его панель: справа на ней зелёный значок гонки.
+-- На телефоне строки выше, чтобы попасть пальцем, а видимых меньше: остальные листаются.
+local function whoSize(): (number, number)
+	return if Ui.phone() then 66 else 42, if Ui.phone() then 3 else 5
+end
+local quiet = false -- открыто окно
 local whoKey = ""
 local whoSpeed: { TextLabel } = {}
-local INVITE = 42 -- кнопка «Позвать друга» под списком
+local whoOther: number? = nil -- первая чужая строка: на неё показывает подсказка про гонку
+-- Имя, которое влезает в ширину: длинное кончается точками.
+local function clip(name: string, px: number, wide: number): string
+	if Ui.wide(name, px) <= wide then
+		return name
+	end
+	local n = utf8.len(name) or #name
+	while n > 1 do
+		n -= 1
+		local cut = string.sub(name, 1, (utf8.offset(name, n + 1) or #name + 1) - 1) .. "…"
+		if Ui.wide(cut, px) <= wide then
+			return cut
+		end
+	end
+	return name
+end
+-- Клетчатый флажок на зелёной плитке: сюда нажать, чтобы позвать на гонку.
+local function raceMark(parent: Instance, size: number)
+	local b = Ui.panel(parent, UDim2.new(1, -5, 0.5, -2), UDim2.fromOffset(size + 4, size), C.green, V2(1, 0.5), "chip")
+	local cell = math.floor(size * 0.15 + 0.5)
+	local flag = Ui.box(b, UDim2.new(0.5, 1, 0.5, -3), UDim2.fromOffset(cell * 3, cell * 3.4), V2(0.5, 0.5))
+	local function piece(x: number, y: number, w: number, h: number, color: Color3)
+		Ui.new("Frame", { BackgroundColor3 = color, BorderSizePixel = 0, Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h) }, flag)
+	end
+	piece(-3, 0, 3, cell * 3.4, Ui.INK) -- древко
+	for x = 0, 2 do
+		for y = 0, 1 do
+			piece(x * cell, y * cell, cell, cell, if (x + y) % 2 == 0 then Ui.WHITE else Ui.INK)
+		end
+	end
+end
 local function showWho(force: boolean?)
 	local rows: { { player: Player, speed: number, zone: number } } = {}
 	for _, player in Env.players() do
@@ -173,47 +207,63 @@ local function showWho(force: boolean?)
 	list.Visible = not small and refs.who.frame.Visible
 	refs.who.frame.Position, refs.who.frame.Size = UDim2.new(1, -20, 0, top), UDim2.fromOffset(if small then 160 else 300, 40)
 	list.Position = UDim2.new(1, -320, 0, top + 42)
-	local low = top + 42 + math.min(#rows, WHO_MAX) * WHO_ROW
+	local ROW, MAX = whoSize()
+	local low = top + 42 + math.min(#rows, MAX) * ROW
 	if refs.whoInvite then
 		refs.whoInvite.Visible, refs.whoInvite.Position = list.Visible, UDim2.new(1, -20, 0, low)
 	end
-	refs.boosts.Position = UDim2.new(1, -24, 0, if small then top + 48 else low + 8 + (if refs.whoInvite then INVITE else 0))
-	list.Size = UDim2.fromOffset(304, math.min(#rows, WHO_MAX) * WHO_ROW)
+	refs.boosts.Position = UDim2.new(1, -24, 0, if small then top + 48 else low + 8 + (if refs.whoInvite then refs.whoInvite.Size.Y.Offset else 0))
+	list.Size = UDim2.fromOffset(304, math.min(#rows, MAX) * ROW)
+	whoOther = nil
 	list:ClearAllChildren()
 	Ui.new("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }, list)
 	for i, row in rows do
 		local mine = row.player == Env.player
-		local size = UDim2.fromOffset(300, WHO_ROW - 2)
+		local size = UDim2.fromOffset(300, ROW - 2)
 		local color = if mine then C.yellow else C.slate
 		local f: GuiObject = if not mine or Env.player:GetAttribute("Admin")
 			then Ui.button(list, "", UDim2.new(), size, color, function()
 				if Hud.person then
 					Hud.person(row.player)
 				end
-			end, { quiet = true }).frame
+			end, { quiet = true, pic = "chip" }).frame
 			else Ui.panel(list, UDim2.new(), size, color, nil, "chip")
 		f.LayoutOrder = i
 		local ink = if mine then Ui.INK else nil
-		Ui.text(f, tostring(i), UDim2.fromOffset(8, 0), UDim2.new(0, 22, 1, -5), 19, { color = ink })
-		Ui.new("ImageLabel", { BackgroundTransparency = 1, Image = `rbxthumb://type=AvatarHeadShot&id={row.player.UserId}&w=48&h=48`, Position = UDim2.fromOffset(33, 2), Size = UDim2.fromOffset(30, 30) }, f)
-		local name = row.player.DisplayName
+		local big = ROW > 50
+		local px = if big then 23 else 19
+		local face = if big then 44 else 30
+		Ui.new("ImageLabel", { BackgroundTransparency = 1, Image = `rbxthumb://type=AvatarHeadShot&id={row.player.UserId}&w=48&h=48`, AnchorPoint = V2(0, 0.5), Position = UDim2.new(0, 8, 0.5, -3), Size = UDim2.fromOffset(face, face) }, f)
+		local left = face + 14
 		local wins = (row.player:GetAttribute("Wins") :: number?) or 0
-		local wide = if wins > 0 then 106 else 116
-		Ui.text(f, name, UDim2.fromOffset(70, 0), UDim2.new(0, wide, 1, -5), Ui.fitpx(name, wide, 19, true), { align = LEFT, raw = true, color = if row.player:GetAttribute("Admin") and not mine then C.yellow else ink }).TextTruncate = Enum.TextTruncate.AtEnd
+		local mark = if big then 40 else 28
+		local wide = (if big then 142 else 154) - left -- дальше кубок с числом, скорость и значок гонки
+		local name = clip(row.player.DisplayName, px, wide)
+		Ui.text(f, name, UDim2.fromOffset(left, 0), UDim2.new(0, wide + 6, 1, -5), px, { align = LEFT, raw = true, color = if row.player:GetAttribute("Admin") and not mine then C.yellow else ink })
 		if wins > 0 then
-			Ui.cup(f, UDim2.new(0, 194, 0.5, -3), 22)
-			Ui.text(f, L.num(wins), UDim2.fromOffset(208, 0), UDim2.new(0, 26, 1, -5), Ui.fitpx(L.num(wins), 25, 17), { align = LEFT, color = ink })
+			Ui.cup(f, UDim2.new(0, left + wide + 18, 0.5, -3), 22)
+			Ui.text(f, L.num(wins), UDim2.fromOffset(left + wide + 31, 0), UDim2.new(0, 28, 1, -5), Ui.fitpx(L.num(wins), 27, 17), { align = LEFT, color = ink })
 		else
-			Ui.sticker(f, Eggs.forZone(row.zone), UDim2.new(0, 206, 0.5, -3), UDim2.fromOffset(38, 38))
+			Ui.sticker(f, Eggs.forZone(row.zone), UDim2.new(0, left + wide + 24, 0.5, -3), UDim2.fromOffset(38, 38))
 		end
-		whoSpeed[i] = Ui.text(f, L.num(row.speed), UDim2.new(1, -78, 0, 0), UDim2.new(0, 66, 1, -5), 19, { align = RIGHT, color = ink })
+		whoSpeed[i] = Ui.text(f, L.num(row.speed), UDim2.new(1, if mine then -78 else -mark - 74, 0, 0), UDim2.new(0, if mine then 66 else 62, 1, -5), 19, { align = RIGHT, color = ink })
+		if not mine then
+			raceMark(f, mark)
+			whoOther = whoOther or i
+		end
 	end
+end
+-- На какой высоте чужая строка списка, если она сейчас видна. Список прижат к правому краю.
+function Hud.other(): number?
+	local row, max = whoSize()
+	local list: any = refs.whoList
+	return if list.Visible and not quiet and whoOther and whoOther <= max then list.Position.Y.Offset + (whoOther - 0.5) * row else nil
 end
 
 -- Друга на сервере нет: кнопка под списком. Появляется, когда Roblox разрешает приглашать (Duel).
 function Hud.who()
 	if Hud.invite and not refs.whoInvite then
-		local f = Ui.button(refs.who.frame.Parent, L.t("duel_invite"), UDim2.new(1, -20, 0, 0), UDim2.fromOffset(300, INVITE - 4), C.green, function()
+		local f = Ui.button(refs.who.frame.Parent, L.t("duel_invite"), UDim2.new(1, -20, 0, 0), UDim2.fromOffset(300, if Ui.phone() then 62 else 38), C.blue, function()
 			if Hud.invite then
 				Hud.invite()
 			end
@@ -522,7 +572,6 @@ function Hud.sign(id: string): GuiObject?
 end
 
 -- Пока открыто окно, на экране остаются только указатель и деньги.
-local quiet = false
 local guided = false -- идёт шаг обучения: синяя цель и рекорд спорили бы с ним
 function Hud.guide(on: boolean)
 	guided = on

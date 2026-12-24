@@ -73,6 +73,7 @@ local ghost: Ghost.Ghost = nil :: any
 local tape = Tape.new()
 local clock = 0 -- сколько идёт гонка, до старта отрицательное
 local goAt: number? = nil
+local try, dropped = 0, 0 -- номер гонки и последняя, от которой отказались: пока экран темнел, соперник мог выйти
 local ran = false -- старт дан
 local counted = 4
 local mine: { { t: number, d: number } } = {} -- мой путь за последние секунды: с соперником сравнивается место в одну и ту же секунду
@@ -82,6 +83,8 @@ type Spot = { d: number, x: number, y: number }
 local eye: Spot?, aim: Spot? = nil, nil
 local fov = 70
 local watching = false -- пойман первым и смотрю гонку соперника
+local turning = false -- экран темнеет: камера вот-вот перейдёт к нему
+local replay = 0 -- поимка соперника крупно перед пьедесталом: 0 не было, 1 экран темнеет, 2 идёт
 local outcome: any = nil -- итог с сервера
 local quiet = 0 -- сколько секунд сервер должен был ответить и молчит
 local settled = 0 -- сколько прошло с итога
@@ -91,6 +94,8 @@ local LEAD, STOP = Rules.LEAD_IN, 2.05 -- выезд к линии длится 
 local BEHIND = 95 -- откуда выезжают
 local TURN = 3.55 -- когда камера уходит за сани
 local GUARD = 2.35 -- когда в кадр прыгают хранители
+
+local small = Ui.phone()
 
 local function root(): BasePart?
 	local char = Env.player.Character
@@ -196,8 +201,10 @@ local function build(new: Info)
 	local g = Ui.new("BillboardGui", { Name = "Rival", Size = UDim2.fromScale(17, 3.6), LightInfluence = 0, MaxDistance = 420 }, anchor)
 	Ui.text(g, new.name, UDim2.new(), UDim2.fromScale(1, 1), 40, { over = true, raw = true, color = Ui.C.yellow }).TextScaled = true
 	plate = anchor
+	g.Enabled = false -- на выезде его имя держит DuelHud
 	tape, clock, goAt, ran, counted, gap, outcome, settled = Tape.new(), -LEAD, nil, false, 4, 0, nil, 0
 	eye, aim, watching, quiet = nil, nil, false, 0
+	turning, replay = false, 0
 	table.clear(mine)
 	fov = 62
 	phase = "build"
@@ -216,13 +223,19 @@ end
 -- Сервер свёл двоих. Запасает кадр в темноте, потом говорит серверу, что готов.
 function DV.begin(new: Info)
 	local rematch = phase == "podium"
+	try += 1
+	local my = try
 	DV.active, RunView.active = true, true
 	if not rematch then
 		Hud.show(false)
 	end
 	Hud.fade(function()
-		build(new)
-		Net.Send("Duel.Ready")
+		if dropped >= my then
+			DV.stop()
+		elseif my == try then
+			build(new)
+			Net.Send("Duel.Ready")
+		end
 	end)
 end
 function DV.go(at: number)
@@ -258,13 +271,27 @@ function DV.stop()
 end
 -- Гонка сорвалась или игрок уходит.
 function DV.leave()
+	if not DV.active then
+		return
+	end
+	dropped = try
 	if phase ~= "off" then
-		Hud.fade(DV.stop)
+		Hud.fade(function()
+			if dropped == try then
+				DV.stop()
+			end
+		end)
 	end
 end
 
 local function dust(s: Side, count: number)
 	Fx.burst(s.party.frame, count, { color = Color3.new(1, 1, 1), size = 3, life = 0.5, speed = 24, smoke = true })
+end
+
+local function confetti(d: number)
+	for k = -1, 1, 2 do
+		Fx.burst(Path.frame(DuelTrack.BASE + d + 45, k * 20, 8), 40, { color = Color3.fromHex("FFE04A"), color2 = Color3.fromHex("FF6BF2"), size = 2.6, life = 1.2, speed = 60, gravity = 40 })
+	end
 end
 
 -- Что случилось с санями: у меня со звуком и тряской, у соперника только видно.
@@ -338,9 +365,7 @@ local function react(s: Side, state: Sim.State, events: { Sim.Event })
 				Sound.ride(nil)
 				Sound.bend(0.55)
 			elseif me.gone < 0 then
-				-- Он уже далеко сзади, в кадре поимки не видно: говорю словами и дальним рёвом.
-				Hud.pop(L.t("duel_out", info.name), true)
-				Sound.play("roar", 0.9, 0.3)
+				Sound.play("roar", 0.9, 0.3) -- он далеко сзади: саму поимку показывает его лицо на полосе
 			end
 		elseif e.kind == "finish" then
 			s.gone = 0
@@ -348,9 +373,7 @@ local function react(s: Side, state: Sim.State, events: { Sim.Event })
 			play("win")
 			if own then
 				Hud.pop(L.t("duel_time"))
-				for k = -1, 1, 2 do
-					Fx.burst(Path.frame(DuelTrack.BASE + state.d + 45, k * 20, 8), 40, { color = Color3.fromHex("FFE04A"), color2 = Color3.fromHex("FF6BF2"), size = 2.6, life = 1.2, speed = 60, gravity = 40 })
-				end
+				confetti(state.d)
 			end
 		end
 	end
@@ -385,6 +408,7 @@ local function seat(s: Side, dt: number, state: Sim.State?, vx: number, y: numbe
 	DuelRider.sit(r, dt, s.party:seatFrame() * CFrame.Angles(0, 0, math.clamp(-vx / 260, -0.22, 0.22)), p, if s.wave > 0 then 0.35 else 0)
 end
 
+local LATE = 0.22 -- соперник выезжает чуть позже меня: не строем
 -- Выезд, переглядки и отсчёт: c секунд от начала выезда. Возвращает, где сани, и их скорость.
 local function lineUp(c: number, late: number): (number, number)
 	local u = math.clamp((c - late) / (STOP - 0.1), 0, 1)
@@ -503,6 +527,20 @@ local function camera(dt: number, s: Side, state: Sim.State, d: number, x: numbe
 	local pos: Spot = { d = -31 - away - danger * 22 - pair * 13 / wide, x = x * (0.62 + danger * 0.3) + other * pair * 15, y = 25 + tall + danger * 5 + pair * 6 + y * 0.35 }
 	pos.x = s.guard.keepOff(pos.d, pos.x)
 	local look: Spot = { d = 46 - tall * 0.3, x = x * 0.5 + other * pair * 23, y = 1 + y * 0.6 }
+	if s.i == 1 and him.gone < 0 then
+		-- Он отстаёт: камера отходит назад и поворачивается к нему, чтобы его вожак оставался в кадре. Отстал совсем: смотрим на свою дорогу, его место показывает метка.
+		local back = -delta
+		local trail = smooth((back - 6) / 60) * (1 - smooth((back - 95) / 50))
+		pos.d -= trail * 32 / wide
+		pos.x += trail * 6
+		pos.y += trail * 7
+		look.d -= trail * 30
+		look.x += trail * 32
+	end
+	if small then
+		look.x += pair * 5 -- на телефоне внизу справа кнопки: его сани должны быть выше и левее их
+		look.d -= pair * 9
+	end
 	local want = 61 + math.clamp((v - 60) / 140, 0, 1) * 7 + danger * 10 + (if state.nitro > 0 then 9 elseif state.boost > 0 then 5 else 0)
 	local rate = 14
 	if s.gone >= 0 and state.caught then
@@ -524,20 +562,39 @@ local function camera(dt: number, s: Side, state: Sim.State, d: number, x: numbe
 		end
 		rate = 9
 	elseif clock < 0 then
-		-- Выезд снят спереди: обе упряжки в кадре, за ними пустая дорога, откуда прыгнут хранители. Потом дугой за свои сани.
+		-- Выезд снят вплотную спереди: сначала моя упряжка, быстрый перевод на его, потом обе у линии, куда прыгают хранители. Оттуда дугой за свои сани.
 		local c = clock + LEAD
-		local e = smooth((c - TURN) / 1.25)
-		local long = math.max(me.party.length, him.party.length)
+		local mine, his = me.party, him.party
+		local hd = lineUp(c, LATE)
+		-- a: откуда и куда смотрит камера перед упряжкой. Самый высокий зверь занимает около трети кадра.
+		local function close(at: number, party: any, x: number, sign: number): (Spot, Spot)
+			local high = 6
+			for _, p in party.pets do
+				high = math.max(high, p.rig.height)
+			end
+			local far = math.clamp(high * 2.7, 22, 46) / math.sqrt(wide)
+			return { d = at + party.length + far, x = x + sign * (far * 0.42), y = 3.4 + high * 0.22 }, { d = at + party.length * 0.55, x = x + sign * 2, y = high * 0.46 }
+		end
+		local p1, l1 = close(d, mine, 0, 1)
+		local p2, l2 = close(hd, his, DuelTrack.GAP, -1)
+		local long = math.max(mine.length, his.length)
 		local mid = DuelTrack.GAP / 2
-		-- Камера почти стоит у линии: упряжки подъезжают к ней, а не висят перед ней.
-		local reach = long + 42 / wide - d * 0.7
-		local front: Spot = { d = reach - 6 * smooth(c / 3), x = mid - 22 + 12 * smooth(c / 3.4), y = 9 }
-		local a = { d = long * 0.1, x = mid, y = 7 + 7 * smooth((c - GUARD) / 0.8) }
-		-- По дуге слева от своей упряжки, над обочиной: зверей не задевает.
+		local p3: Spot = { d = long + 40 / wide, x = mid - 8, y = 11 }
+		local l3: Spot = { d = long * 0.2, x = mid - 1, y = 9 }
+		-- Звери сбоку от середины: свои справа в кадре, чужие слева, поэтому перевод идёт одним движением.
+		local pan, wideShot, e = smooth((c - 1.05) / 0.38), smooth((c - GUARD + 0.1) / 0.55), smooth((c - TURN) / 1.25)
+		local hill = math.sin(pan * math.pi) * 9 -- над валом между дорожками
 		local bend = math.sin(e * math.pi)
-		pos = { d = front.d + (pos.d - front.d) * e, x = front.x + (pos.x - front.x) * e - 52 * bend, y = front.y + (pos.y - front.y) * e + 22 * bend }
-		look = { d = a.d + (look.d - a.d) * e, x = a.x + (look.x - a.x) * e, y = a.y + (look.y - a.y) * e }
-		want = 58 + (want - 58) * e
+		local function mix(one: Spot, two: Spot, k: number): Spot
+			return { d = one.d + (two.d - one.d) * k, x = one.x + (two.x - one.x) * k, y = one.y + (two.y - one.y) * k }
+		end
+		local from: Spot, to: Spot = mix(mix(p1, p2, pan), p3, wideShot), mix(mix(l1, l2, pan), l3, wideShot)
+		-- pos и look считаются от саней, а кадры выезда от линии.
+		local eyeAt, aimAt = mix(from, { d = pos.d + d, x = pos.x, y = pos.y }, e), mix(to, { d = look.d + d, x = look.x, y = look.y }, e)
+		-- По дуге слева от своей упряжки, над обочиной: зверей не задевает.
+		pos = { d = eyeAt.d - d, x = eyeAt.x - 52 * bend, y = eyeAt.y + hill * (1 - wideShot) + 22 * bend }
+		look = { d = aimAt.d - d, x = aimAt.x, y = aimAt.y }
+		want = 50 + (want - 50) * e + 8 * wideShot * (1 - e)
 		rate = 60
 	end
 	pos.x += lane
@@ -557,13 +614,51 @@ local function past(t: number): number
 	return if mine[1] then mine[1].d else 0
 end
 
--- Пойман или ушло время: сани докатываются, смотрю на второго.
-local function spectate()
-	watching = true
+-- Экран уже тёмный: камера переходит к сопернику, дорога вокруг него построена. Экран открывается на следующем кадре.
+local function turnTo()
+	watching, turning = true, false
+	eye, aim = nil, nil
 	Hud.riding(false)
-	DuelHud.waiting(info.name, function()
-		Net.Request("Duel.Leave")
-		DV.leave()
+	DuelTrack.fill(ghost.d + Ghost.FORE)
+end
+-- Пойман первым: смотрю на второго.
+local function spectate()
+	turning = true
+	Hud.fade(function()
+		if phase ~= "ride" or outcome then
+			turning = false
+			return
+		end
+		turnTo()
+		DuelHud.waiting(info.name, function()
+			Net.Request("Duel.Leave")
+			DV.leave()
+		end)
+		task.wait()
+	end)
+end
+-- Соперника поймали далеко за спиной: перед пьедесталом та же поимка крупно, с середины прыжка.
+local function again()
+	replay = 1
+	DuelHud.stop()
+	Hud.fade(function()
+		if phase ~= "ride" then
+			return
+		end
+		Hud.hush()
+		turnTo()
+		local g = him.guard
+		if not g.rig then
+			DuelTrack.on(2)
+			g.spawn(info.his, 1, nil, true)
+			DuelTrack.on()
+		end
+		g.lead, g.x = 46, ghost.x + him.swing * 14
+		g.pounce(him.swing)
+		him.gone, him.held, him.party.cower = 0.3, 0, 0
+		DuelTrack.open(2, ghost.d - Sim.ROOM.caught[1], ghost.d + Sim.ROOM.caught[2])
+		replay = 2
+		task.wait()
 	end)
 end
 
@@ -593,13 +688,15 @@ local function podium()
 	end
 end
 
-function DV.update(dt: number)
+-- real: сколько прошло на самом деле. Телефон замирает на полсекунды, а часы гонки идут: сани проезжают всё это время.
+function DV.update(real: number)
 	if phase == "off" then
 		return
 	end
+	local dt = math.min(real, 0.1) -- шаг для поз и камеры
 	park(true)
 	-- Связь пропала, и сервер молчит: в лагерь, а не ждать вечно.
-	quiet = if goAt and clock < Rules.TIME + Rules.GRACE + 6 or phase == "podium" then 0 else quiet + dt
+	quiet = if goAt and clock < Rules.TIME + Rules.GRACE + 6 or phase == "podium" then 0 else quiet + real
 	if quiet > 25 or goAt and quiet > 2 then
 		quiet = -1e9
 		task.spawn(DV.leave)
@@ -612,15 +709,15 @@ function DV.update(dt: number)
 	end
 	-- Общие часы. Свой ход плавный, к серверу подтягивается понемногу.
 	if goAt then
-		clock += dt
-		local real = DV.now() - goAt
-		clock += if math.abs(real - clock) > 1 then real - clock else (real - clock) * math.min(1, dt * 2)
+		clock += real
+		local off = DV.now() - goAt - clock
+		clock += if math.abs(off) > 1 then off else off * math.min(1, dt * 2)
 	end
 	local c = clock + LEAD
 	if clock < 0 then
 		-- До старта.
 		local d, v = lineUp(c, 0)
-		local hd, hv = lineUp(c, 0.22) -- чуть позже меня: не строем
+		local hd, hv = lineUp(c, LATE)
 		ready(me, c)
 		ready(him, c)
 		for _, s in { me, him } do
@@ -656,9 +753,7 @@ function DV.update(dt: number)
 			Sound.play("near", 0.8 + 0.12 * (3 - left))
 			Fx.shake(0.5)
 		end
-		if plate then
-			plate.CFrame = him.party.frame * CFrame.new(0, 9, 0)
-		end
+		DuelHud.name(if c > 1.15 and c < TURN - 0.1 then info.name else nil)
 		Controls.read()
 		return
 	end
@@ -667,9 +762,13 @@ function DV.update(dt: number)
 		phase = "ride"
 		ready(me, 99)
 		ready(him, 99)
+		DuelHud.name(nil)
+		if plate then
+			(plate:FindFirstChildOfClass("BillboardGui") :: BillboardGui).Enabled = true
+		end
 		Controls.read()
 		Hud.riding(true)
-		DuelHud.start(info.id, (Env.player :: any).UserId)
+		DuelHud.start(info.id, (Env.player :: any).UserId, info.world, info.his)
 		DuelHud.count(L.t("duel_go"), true)
 		Sound.play("nitro")
 		Fx.shake(1.8)
@@ -680,18 +779,28 @@ function DV.update(dt: number)
 	local s = sim
 	if me.gone < 0 then
 		if outcome and not s.done then
-			-- Сервер подвёл итог раньше: телефон был свёрнут или соперник ушёл.
+			-- Сервер подвёл итог раньше: соперник пойман и остался позади, вышел, или телефон был свёрнут.
 			me.gone = 0
 			s.done = true
+			if outcome.result == "won" then
+				Hud.pop(L.t("duel_won"))
+				Sound.play("win")
+				confetti(s.d)
+			end
 		else
 			local input = Controls.read() :: Sim.Input
-			local step
-			step, input = Tape.write(tape, dt, dt, input)
-			Tape.ride(s, step, input, function(state, events)
-				react(me, state, events)
-			end)
-			if tape.age >= Rules.PIECE or tape.n >= Tape.MOST or s.caught or s.done then
-				Net.Send("Duel.Tape", Tape.cut(tape, s))
+			for _, piece in Rules.pieces(real, clock - s.t) do
+				local step, eaten = Tape.write(tape, piece, piece, input)
+				Tape.ride(s, step, eaten, function(state, events)
+					react(me, state, events)
+				end)
+				if tape.age >= Rules.PIECE or tape.n >= Tape.MOST or s.caught or s.done then
+					Net.Send("Duel.Tape", Tape.cut(tape, s))
+				end
+				if s.caught or s.done then
+					break
+				end
+				input = { steer = 0, jump = false, nitro = false } :: Sim.Input -- нажатое до замирания на всё время не растягивается
 			end
 		end
 		table.insert(mine, { t = s.t, d = s.d })
@@ -710,10 +819,24 @@ function DV.update(dt: number)
 	end
 	-- Соперник.
 	local g = ghost
+	if outcome and not g.ended and settled > (if watching or turning then 0.6 else 1.5) then
+		-- Гонка решена раньше минуты, и лента его больше не придёт: он тоже докатывается.
+		g.ended, g.s.done = true, true
+		if watching and outcome.result == "lost" then
+			Hud.pop(L.t("duel_his", info.name))
+			Sound.play("win", nil, 0.6)
+		end
+	end
 	if not g.ended then
-		Ghost.step(g, dt, clock, function(state, events)
-			react(him, state, events)
-		end)
+		-- Долгий кадр режется: пружина соперника короткого шага ждёт.
+		local n = math.clamp(math.ceil(real * 30), 1, 30)
+		for i = 1, n do
+			if not g.ended then
+				Ghost.step(g, real / n, clock - real * (1 - i / n), function(state, events)
+					react(him, state, events)
+				end)
+			end
+		end
 	else
 		if him.gone < 0 then
 			him.gone = 0
@@ -723,18 +846,24 @@ function DV.update(dt: number)
 			g.v *= math.exp(-dt * 0.9)
 			g.d += g.v * dt
 			g.vx, g.y = g.vx * math.exp(-dt * 6), g.y * math.exp(-dt * 7)
-			him.wave = 1
+			him.wave = if outcome and outcome.left then 0 else 1
 		end
 	end
 	local d = s.d + me.coast
 	local delta = g.d + Ghost.FORE - d
-	gap = if g.ended then s.d - g.s.d elseif me.gone >= 0 then s.d - (g.d + (if clock < 2.6 then Ghost.FORE else 0)) else past(g.play) - g.d - (if clock < 2.6 then (past(g.play) - g.d) * (1 - smooth(clock / 2.6)) else 0)
+	-- Итог подведён: на полосе те же метры, что будут на листе.
+	gap = if outcome then outcome.mine - outcome.his elseif g.ended then s.d - g.s.d else Ghost.lead(s.d, if me.gone >= 0 then s.d else past(g.play), g.d)
+	-- Он пойман, а я ещё еду: сколько осталось до победы.
+	local left = if g.s.caught and me.gone < 0 and not outcome then math.max(1, Rules.goal(g.s.d) - s.d) else nil
 	-- Когда рядом, каюры поглядывают друг на друга.
 	local near = math.clamp(1 - math.abs(delta) / 50, 0, 1)
 	me.look = if (clock % 7) < 0.9 and near > 0.3 then -0.8 else 0
 	him.look = if ((clock + 3) % 6) < 1 and near > 0.3 then 0.85 else 0
 
 	DuelTrack.update(dt, { d = d, t = s.t }, { d = g.d, t = g.play }, if watching then g.d + Ghost.FORE else nil)
+	if replay == 2 then
+		him.gone -= dt * 0.25 -- повтор чуть медленнее: прыжок и удар лапы видно
+	end
 	-- При поимке время тянется, как в обычном заезде. Гонку соперника это не задерживает.
 	local slow = if me.gone >= 0 and s.caught and me.gone < Guard.STRIKE + 0.2 then 0.45 else 1
 	if slow < 1 then
@@ -765,27 +894,33 @@ function DV.update(dt: number)
 	if not watching and phase == "ride" then
 		Hud.run(s, dt, false)
 	end
-	DuelHud.run(dt, gap, Rules.TIME - clock, s.shields > 0, s.caught, g.s.caught)
+	DuelHud.run(dt, gap, left, Rules.TIME - clock, s.shields > 0, s.caught, g.s.caught)
+	-- Отстал так, что в кадре его нет: метка у правого края. Чем ближе, тем выше.
+	local lost = -delta
+	if phase == "ride" and not watching and me.gone < 0 and him.gone < 0 and lost > 30 then
+		local at = Env.camera().CFrame:PointToObjectSpace((him.party.frame * CFrame.new(0, 4, -him.party.length * 0.8)).Position)
+		local view = Env.view()
+		local half = math.tan(math.rad(Env.camera().FieldOfView / 2)) * view.X / view.Y
+		DuelHud.mark(dt, at.Z > -1 or at.X / -at.Z > half * 0.97, 1 - math.clamp((lost - 60) / 260, 0, 1))
+	else
+		DuelHud.mark(dt, false, 0)
+	end
 
 	-- Пойман раньше второго: досматриваю его гонку.
-	if s.caught and me.gone > 2.3 and not watching and not g.ended and not outcome then
-		watching = true
-		task.spawn(Hud.fade, function()
-			if phase == "ride" then
-				eye, aim = nil, nil
-				spectate()
-			else
-				watching = false
-			end
-		end)
+	if s.caught and me.gone > 2.3 and not watching and not turning and not g.ended and not outcome then
+		task.spawn(spectate)
 	end
 	if outcome and phase == "ride" then
 		settled += dt
 		-- Дать доиграть его ленте и моей сцене.
-		local mineDone = me.gone > (if s.caught then 2.2 else 1.2)
-		local hisDone = outcome.left or g.ended and him.gone > (if g.s.caught then 1.6 else 0.8)
-		if mineDone and (hisDone or settled > 3) then
-			task.spawn(podium)
+		local mineDone = me.gone > (if s.caught then 2.2 elseif outcome.result == "won" then 1.9 else 1.2)
+		local hisDone = outcome.left or g.ended and him.gone > (if g.s.caught then 1.6 elseif watching then 1.7 else 0.8)
+		if replay == 2 then
+			if him.gone > Guard.STRIKE + 0.85 then
+				task.spawn(podium)
+			end
+		elseif replay == 0 and not turning and mineDone and (hisDone or settled > 4) then
+			task.spawn(if outcome.result == "won" and g.s.caught and not outcome.left then again else podium)
 		end
 	end
 end

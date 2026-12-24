@@ -23,37 +23,38 @@ function DH.face(parent: Instance, id: number, pos: UDim2, size: number, color: 
 	return ring
 end
 
--- Ряд открытых миров: мир своей дорожки. Возвращает, какой выбран сейчас.
+-- Телефон: карточки крупнее, чтобы попасть пальцем.
+local function grow(f: GuiObject): number
+	local k = if Ui.phone() then 1.4 else 1
+	Ui.scale(f, k)
+	return k
+end
+
+-- Ряд открытых миров: мир своей дорожки. Закрытых тут нет: выбирать не из чего, а место они занимают.
 local chosen: number? = nil
 function DH.worlds(parent: Instance, pos: UDim2, wide: number): Frame
 	local open = if State.data then State.data.world or 1 else 1
 	chosen = math.clamp(chosen or open, 1, open)
-	local n = #Zones.list
-	local step = math.min(58, wide / n)
-	local row = Ui.box(parent, pos, UDim2.fromOffset(step * n, 60), V2(0.5, 0))
+	local step = math.min(64, wide / open)
+	local row = Ui.box(parent, pos, UDim2.fromOffset(wide, 88), V2(0.5, 0))
 	row.Name = "Worlds"
 	local cells: { Ui.Button } = {}
-	local name = Ui.text(parent, "", pos + UDim2.fromOffset(0, 58), UDim2.fromOffset(wide, 26), 20, { anchor = V2(0.5, 0) })
+	local name = Ui.text(row, "", UDim2.new(0.5, 0, 0, 60), UDim2.new(1, 0, 0, 26), 20, { anchor = V2(0.5, 0) })
 	local function paint()
 		for i, b in cells do
 			b.set(if i == chosen then C.yellow else C.slate)
 		end
 		name.Text = L.t("duel_lane", L.t("z_" .. Zones.list[chosen :: number].id))
+		name.TextSize = Ui.fitpx(name.Text, wide, 20, true)
 	end
-	for i, zone in Zones.list do
-		local shut = i > open
-		cells[i] = Ui.button(row, "", UDim2.fromOffset((i - 0.5) * step, 0), UDim2.fromOffset(step - 4, 56), C.slate, function()
-			if not shut then
-				chosen = i
-				paint()
-			end
+	for i = 1, open do
+		local size = math.min(step, 60)
+		cells[i] = Ui.button(row, "", UDim2.new(0.5, (i - (open + 1) / 2) * step, 0, 0), UDim2.fromOffset(step - 2, 58), C.slate, function()
+			chosen = i
+			paint()
 		end, { anchor = V2(0.5, 0), pic = "chip", quiet = true })
 		cells[i].frame.Name = "World" .. i
-		local pic = Ui.sticker(cells[i].frame, "w_" .. zone.id, UDim2.new(0.5, 0, 0.5, -3), UDim2.fromOffset(step - 6, step - 6))
-		if shut then
-			pic.ImageColor3, pic.ImageTransparency = Ui.INK, 0.55
-			Ui.pic(cells[i].frame, "lock", UDim2.new(0.5, 0, 0.5, -3), UDim2.fromOffset(20, 20), nil, V2(0.5, 0.5))
-		end
+		Ui.sticker(cells[i].frame, "w_" .. Zones.list[i].id, UDim2.new(0.5, 0, 0.5, -3), UDim2.fromOffset(size - 6, size - 6))
 	end
 	paint()
 	return row
@@ -77,33 +78,36 @@ function DH.closeInvite()
 end
 function DH.invite(info: { id: number, name: string, world: number, wins: number? }, answer: (yes: boolean) -> ())
 	DH.closeInvite()
-	local f = Ui.panel(top, UDim2.new(0.5, 0, 0, 2), UDim2.fromOffset(620, 238), C.blue, V2(0.5, 0), "card")
+	local f = Ui.panel(top, UDim2.new(0.5, 0, 0, 2), UDim2.fromOffset(640, 262), C.blue, V2(0.5, 0), "card")
 	f.Name, f.Active = "Invite", true
 	invite = f
+	local k = grow(f)
 	Ui.rays(f, UDim2.fromOffset(78, 74), 0.2)
-	DH.face(f, info.id, UDim2.fromOffset(78, 70), 104, C.yellow)
-	Ui.text(f, info.name, UDim2.fromOffset(146, 14), UDim2.fromOffset(350, 40), Ui.fitpx(info.name, 350, 34, true), { align = LEFT, raw = true })
-	Ui.text(f, L.t("duel_wants"), UDim2.fromOffset(146, 52), UDim2.fromOffset(350, 30), 24, { align = LEFT })
-	Ui.sticker(f, "w_" .. Zones.list[info.world].id, UDim2.new(1, -66, 0, 58), UDim2.fromOffset(104, 104)).Rotation = 5
-	local _, fill = Ui.bar(f, UDim2.fromOffset(146, 90), UDim2.fromOffset(350, 14), C.yellow)
-	DH.worlds(f, UDim2.new(0.5, -96, 0, 130), 392)
+	DH.face(f, info.id, UDim2.fromOffset(78, 74), 108, C.yellow)
+	Ui.text(f, info.name, UDim2.fromOffset(148, 14), UDim2.fromOffset(330, 42), Ui.fitpx(info.name, 330, 36, true), { align = LEFT, raw = true })
+	Ui.text(f, L.t("duel_wants"), UDim2.fromOffset(148, 56), UDim2.fromOffset(330, 30), 25, { align = LEFT })
+	-- Его мир подписан: рядом ряд моих.
+	Ui.sticker(f, "w_" .. Zones.list[info.world].id, UDim2.new(1, -88, 0, 50), UDim2.fromOffset(104, 104)).Rotation = 5
+	Ui.text(f, L.t("duel_their"), UDim2.new(1, -88, 0, 98), UDim2.fromOffset(170, 26), Ui.fitpx(L.t("duel_their"), 160, 20, true), { anchor = V2(0.5, 0) })
+	local _, fill = Ui.bar(f, UDim2.fromOffset(148, 98), UDim2.fromOffset(330, 16), C.yellow)
+	DH.worlds(f, UDim2.new(0, 230, 0, 144), 428)
 	local function done(yes: boolean)
 		DH.closeInvite()
 		answer(yes)
 	end
-	Ui.button(f, L.t("duel_yes"), UDim2.new(1, -18, 1, -62), UDim2.fromOffset(180, 60), C.green, function()
+	Ui.button(f, L.t("duel_yes"), UDim2.new(1, -18, 1, -74), UDim2.fromOffset(172, 62), C.green, function()
 		done(true)
-	end, { anchor = V2(1, 1), px = 26 }).frame.Name = "Yes"
-	Ui.button(f, L.t("duel_no"), UDim2.new(1, -18, 1, -16), UDim2.fromOffset(180, 42), C.slate, function()
+	end, { anchor = V2(1, 1), px = 28 }).frame.Name = "Yes"
+	Ui.button(f, L.t("duel_no"), UDim2.new(1, -18, 1, -16), UDim2.fromOffset(172, 52), C.slate, function()
 		done(false)
-	end, { anchor = V2(1, 1), px = 20 }).frame.Name = "No"
+	end, { anchor = V2(1, 1), px = 22 }).frame.Name = "No"
 	Sound.play("zone", 1.2)
 	if Env.test then
 		fill.Size = UDim2.fromScale(0.7, 1)
 		return
 	end
 	local rest = f.Position
-	f.Position = UDim2.new(0.5, 0, 0, -330)
+	f.Position = UDim2.new(0.5, 0, 0, -330 * k)
 	Ui.tween(f, 0.4, { Position = rest })
 	Ui.tween(fill, Rules.ANSWER, { Size = UDim2.new() }, Enum.EasingStyle.Linear)
 	fill.Size = UDim2.fromScale(1, 1)
@@ -117,19 +121,40 @@ end
 -- Карточка игрока: выбрать мир и позвать. why: почему сейчас нельзя.
 local card: ImageLabel? = nil
 local ask: Ui.Button? = nil
+local lanes: Frame?, hold: Frame? = nil, nil -- ряд миров, а пока ждём ответа, вместо него строка и полоса
+local called = "" -- кого зовём
 function DH.closeCard()
 	if card then
 		card:Destroy()
-		card, ask = nil, nil
+		card, ask, lanes, hold = nil, nil, nil, nil
 	end
 end
 -- Открыта карточка игрока или вызов: новости и предложения подождут.
 function DH.open(): boolean
 	return card ~= nil or invite ~= nil
 end
--- state: ask можно звать, wait ждём ответа, load спрашиваем сервер, иначе код отказа.
-function DH.cardState(state: string)
+-- state: ask можно звать, wait ждём ответа, load спрашиваем сервер, иначе код отказа. left: сколько секунд ещё ждать.
+function DH.cardState(state: string, left: number?)
 	local b = ask
+	if lanes then
+		lanes.Visible = state ~= "wait"
+	end
+	if hold and (state ~= "wait" or left) then
+		hold:Destroy()
+		hold = nil
+	end
+	if card and state == "wait" and not hold then
+		local box = Ui.box(card, UDim2.new(0.5, 0, 0, 156), UDim2.fromOffset(400, 80), V2(0.5, 0))
+		hold = box
+		local text = L.t("duel_watch", called)
+		Ui.text(box, text, UDim2.new(), UDim2.new(1, 0, 0, 40), Ui.fitpx(text, 390, 30, true), { raw = true })
+		local _, fill = Ui.bar(box, UDim2.fromOffset(0, 48), UDim2.fromOffset(400, 18), C.yellow)
+		local rest = left or Rules.ANSWER
+		fill.Size = UDim2.fromScale(if Env.test then 0.7 else rest / Rules.ANSWER, 1)
+		if not Env.test then
+			Ui.tween(fill, rest, { Size = UDim2.fromScale(0, 1) }, Enum.EasingStyle.Linear)
+		end
+	end
 	if b then
 		local free = state == "ask" or state == "wait"
 		b.label.Text = if state == "ask" then L.t("duel_ask") elseif state == "wait" then L.t("duel_stop") elseif state == "load" then "" else L.t("duel_" .. state)
@@ -143,13 +168,15 @@ function DH.card(player: Player, id: number, act: () -> (), close: () -> ())
 	local f = Ui.panel(layer, UDim2.fromScale(0.5, 0.52), UDim2.fromOffset(460, 346), C.violet, V2(0.5, 0.5), "card")
 	card = f
 	f.Name, f.Active = "Player", true
+	grow(f)
 	Ui.rays(f, UDim2.fromOffset(90, 84), 0.2)
 	DH.face(f, id, UDim2.fromOffset(84, 78), 116, C.yellow)
 	local name = player.DisplayName
+	called = name
 	Ui.text(f, name, UDim2.fromOffset(158, 22), UDim2.fromOffset(250, 42), Ui.fitpx(name, 250, 36, true), { align = LEFT, raw = true })
 	Ui.cup(f, UDim2.fromOffset(178, 94), 40)
 	Ui.text(f, tostring((player:GetAttribute("Wins") :: number?) or 0), UDim2.fromOffset(206, 76), UDim2.fromOffset(200, 36), 28, { align = LEFT })
-	DH.worlds(f, UDim2.new(0.5, 0, 0, 152), 420)
+	lanes = DH.worlds(f, UDim2.new(0.5, 0, 0, 150), 436)
 	ask = Ui.button(f, "", UDim2.new(0.5, 0, 1, -22), UDim2.fromOffset(400, 74), C.off, act, { anchor = V2(0.5, 1), px = 34 })
 	ask.frame.Name = "Ask"
 	local x = Ui.button(f, "", UDim2.new(1, -8, 0, 8), UDim2.fromOffset(52, 54), C.red, close, { anchor = V2(0.5, 0.5), pic = "octo", quiet = true })
@@ -157,10 +184,92 @@ function DH.card(player: Player, id: number, act: () -> (), close: () -> ())
 	Ui.pic(x.frame, "cross", UDim2.new(0.5, 0, 0.5, -2), UDim2.fromOffset(22, 22), nil, V2(0.5, 0.5))
 end
 
+-- Подсказка у списка игроков: их можно позвать на гонку. Показывается один раз. y: высота строки, на которую указать.
+local tip: Frame? = nil
+function DH.closeHint()
+	if tip then
+		tip:Destroy()
+		tip = nil
+	end
+end
+function DH.hint(y: number)
+	DH.closeHint()
+	local box = Ui.box(top, UDim2.new(1, -324, 0, y), UDim2.fromOffset(330, 104), V2(1, 0.5))
+	tip = box
+	local k = grow(box)
+	local f = Ui.panel(box, UDim2.new(), UDim2.fromOffset(276, 104), C.green, nil, "card")
+	Ui.text(f, L.t("duel_hint"), UDim2.fromOffset(16, 6), UDim2.new(1, -32, 1, -20), 23, { wrap = true })
+	local arrow = Ui.pic(box, "arrow", UDim2.new(1, -28, 0.5, -3), UDim2.fromOffset(52, 52), C.yellow, V2(0.5, 0.5))
+	if not Env.test then
+		local scale = box:FindFirstChildOfClass("UIScale") :: UIScale
+		scale.Scale = 0.6 * k
+		Ui.tween(scale, 0.3, { Scale = k })
+		task.spawn(function()
+			local t = 0
+			while tip == box and t < 9 do
+				t += task.wait()
+				arrow.Position = UDim2.new(1, -28 + 7 * math.sin(t * 6), 0.5, -3)
+			end
+			if tip == box then
+				DH.closeHint()
+			end
+		end)
+	end
+end
+
+-- Имя соперника крупно, пока на выезде показывают его упряжку.
+local title: Frame? = nil
+local titled: string? = nil
+function DH.name(name: string?)
+	if name == titled then
+		return
+	end
+	titled = name
+	local old = title
+	if old then
+		title = nil
+		Ui.tween(old, 0.2, { Position = UDim2.new(0.5, 0, 1, 120) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		task.delay(if Env.test then 0 else 0.25, function()
+			old:Destroy()
+		end)
+	end
+	if name then
+		local rest = UDim2.new(0.5, 0, 1, -96)
+		local box = Ui.box(layer, UDim2.new(0.5, 0, 1, 120), UDim2.fromOffset(900, 100), V2(0.5, 0.5))
+		title = box
+		box.Rotation = -2
+		Ui.text(box, name, UDim2.new(), UDim2.fromScale(1, 1), Ui.fitpx(name, 860, 78, true), { over = true, raw = true, color = C.yellow })
+		Ui.tween(box, 0.35, { Position = rest })
+	end
+end
+
+-- Лапа хранителя из чернил и цвета его мира: пальцами вниз, как шлёпает сверху.
+local function paw(parent: Instance, color: Color3): Frame
+	local box = Ui.box(parent, UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(92, 92), V2(0.5, 0.5))
+	local function round(x: number, y: number, w: number, h: number, c: Color3, z: number, turn: number?)
+		local f = Ui.new("Frame", { BackgroundColor3 = c, BorderSizePixel = 0, AnchorPoint = V2(0.5, 0.5), Position = UDim2.fromScale(x, y), Size = UDim2.fromOffset(w, h), ZIndex = z, Rotation = turn or 0 }, box)
+		Ui.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, f)
+	end
+	local dark = color:Lerp(Ui.INK, 0.35)
+	round(0.5, 0.06, 50, 76, Ui.INK, 6) -- рука уходит вверх
+	round(0.5, 0.06, 40, 68, color, 8)
+	round(0.5, 0.42, 82, 66, Ui.INK, 6)
+	round(0.5, 0.42, 72, 56, color, 8)
+	for i, toe in { { 0.17, 0.7, 18 }, { 0.39, 0.84, 6 }, { 0.61, 0.84, -6 }, { 0.83, 0.7, -18 } } do
+		round(toe[1], toe[2] + 0.17, 13, 24, Ui.INK, 6, toe[3]) -- коготь
+		round(toe[1], toe[2] + 0.16, 7, 18, Ui.WHITE, 7, toe[3])
+		round(toe[1], toe[2], 30, 34, Ui.INK, 6, toe[3])
+		round(toe[1], toe[2], 21, 25, color, 9, toe[3])
+		round(toe[1], toe[2] + 0.02, 11, 13, dark, 10, toe[3])
+	end
+	round(0.5, 0.46, 36, 26, dark, 9)
+	return box
+end
+
 -- Полоса гонки: лица по краям, посередине время, заливка тянется к тому, кто впереди.
 local WIDE, SPAN = 420, 160 -- длина полосы и отрыв, при котором она полна
 local bar: any = nil
-function DH.start(his: number, mine: number)
+function DH.start(his: number, mine: number, world: number, hisWorld: number)
 	DH.stop()
 	local box = Ui.box(top, UDim2.new(0.5, 0, 0, -8), UDim2.fromOffset(WIDE + 120, 100), V2(0.5, 0))
 	Ui.panel(box, UDim2.fromOffset(60, 14), UDim2.fromOffset(WIDE, 40), Ui.INK)
@@ -171,17 +280,84 @@ function DH.start(his: number, mine: number)
 		box = box, fill = fill, me = DH.face(box, mine, UDim2.fromOffset(44, 38), 76, C.yellow), him = DH.face(box, his, UDim2.fromOffset(WIDE + 76, 38), 76, Ui.WHITE),
 		time = Ui.text(box, "", UDim2.new(0.5, 0, 0, 14), UDim2.fromOffset(120, 34), 27, { anchor = V2(0.5, 0), over = true }),
 		gap = Ui.text(box, "", UDim2.new(0.5, 0, 0, 54), UDim2.fromOffset(300, 44), 40, { anchor = V2(0.5, 0), over = true }),
-		shield = Ui.pic(box, "shield", UDim2.fromOffset(20, 72), UDim2.fromOffset(38, 38), nil, V2(0.5, 0.5)), show = 0, side = 0,
+		shield = Ui.pic(box, "shield", UDim2.fromOffset(20, 72), UDim2.fromOffset(38, 38), nil, V2(0.5, 0.5)), show = 0, side = 0, last = 0,
+		marks = {},
 	}
+	for key, w in { me = world, him = hisWorld } :: { [string]: number } do
+		bar.marks[key] = { t = -1, size = 76, home = bar[key].Position, color = Ui.EGG["egg_" .. Zones.list[w].id] }
+	end
+	-- Метка отставшего: его лицо у правого края и стрелка назад.
+	local far = Ui.box(layer, UDim2.new(1, -62, 0.5, 0), UDim2.fromOffset(84, 118), V2(0.5, 0.5))
+	far.Name, far.Visible = "Behind", false
+	DH.face(far, his, UDim2.fromOffset(42, 42), 80, Ui.WHITE)
+	local arrow = Ui.pic(far, "arrow", UDim2.fromOffset(42, 100), UDim2.fromOffset(38, 38), C.yellow, V2(0.5, 0.5))
+	arrow.Rotation = 90
+	bar.far, bar.farArrow, bar.farScale, bar.farY = far, arrow, Ui.scale(far, 0.01), 0.56
 	bar.shield.Visible = false
 end
--- gap: на сколько я впереди, left: сколько секунд осталось. mine и his: кто уже пойман.
-function DH.run(dt: number, gap: number, left: number, shield: boolean, mine: boolean, his: boolean)
+-- Поимка на полосе: лапа падает на лицо, лицо сплющивается, дрожит и сереет. Рядом слово, если поймали его.
+local SLAP = 0.2
+local function slap(b: any, key: string, dt: number, word: boolean)
+	local m = b.marks[key]
+	local face = b[key]
+	if m.t < 0 then
+		m.t = 0
+		m.paw = paw(b.box, m.color)
+		m.paw.ZIndex = 4
+		m.scale = Ui.scale(m.paw, 1)
+		if word then
+			m.word = Ui.text(b.box, L.t("duel_caught"), m.home + UDim2.fromOffset(0, 64), UDim2.fromOffset(200, 40), 34, { anchor = V2(0.5, 0.5), over = true, color = C.red:Lerp(Ui.WHITE, 0.25) })
+			m.word.Rotation, m.word.Visible = -4, false
+			m.wordScale = Ui.scale(m.word, 1)
+		end
+	end
+	local was = m.t
+	m.t += dt
+	local t = m.t
+	if m.paw then
+		local down = math.clamp(t / SLAP, 0, 1)
+		local up = math.clamp((t - 1) / 0.25, 0, 1)
+		m.paw.Position = m.home + UDim2.fromOffset(4, -26 - 150 * (1 - down * down) - 170 * up * up)
+		m.scale.Scale = 1.15 + 0.5 * (1 - down)
+		m.paw.Rotation = -8 + (if t > SLAP then 5 * math.sin(t * 17) * math.max(0, 1 - (t - SLAP) * 1.6) else 0)
+		if up >= 1 then
+			m.paw:Destroy()
+			m.paw = nil
+		end
+	end
+	if was < SLAP and t >= SLAP then
+		Sound.play("crash", 1.1, if word then 0.7 else 0.4)
+		local pic = face:FindFirstChildOfClass("ImageLabel") :: ImageLabel
+		pic.ImageColor3, pic.BackgroundColor3 = Color3.fromHex("7A7F96"), Color3.fromHex("5A6078")
+		face.BackgroundColor3 = Color3.fromHex("A9AFC2")
+	end
+	-- Сплющилось и выпрямилось с дрожью.
+	local since = t - SLAP
+	local squash = if since < 0 then 0 else math.exp(-since * 5) * math.cos(since * 24)
+	face.Size = UDim2.fromOffset(m.size * (1 + 0.3 * squash), m.size * (1 - 0.35 * squash))
+	face.Position = m.home + UDim2.fromOffset(if since > 0 then math.sin(since * 60) * 6 * math.exp(-since * 4) else 0, if since > 0 then 7 * math.exp(-since * 6) else 0)
+	if m.word then
+		local a = math.clamp(since / 0.16, 0, 1)
+		m.word.Visible = since > 0 and since < 1.75
+		m.wordScale.Scale = if since < 1.55 then a * (1 + 0.45 * math.sin(a * math.pi)) else math.max(0.01, 1 - (since - 1.55) / 0.2)
+	end
+	if t > 1.1 and not face:FindFirstChild("Out") then
+		local x = Ui.pic(face, "cross", UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.5, 0.5), C.red, V2(0.5, 0.5))
+		x.Name = "Out"
+		Ui.tween(Ui.scale(x, if Env.test then 1 else 0.1), 0.25, { Scale = 1 })
+	end
+end
+
+-- gap: на сколько я впереди, goal: сколько мне ехать до победы над пойманным, left: сколько секунд осталось. mine и his: кто уже пойман.
+function DH.run(dt: number, gap: number, goal: number?, left: number, shield: boolean, mine: boolean, his: boolean)
 	local b = bar
 	if not b then
 		return
 	end
-	b.show += (gap - b.show) * (1 - math.exp(-dt * 7))
+	-- В езде число идёт за санями без запаздывания, а скачок (итог подвёл сервер) показывается плавно.
+	b.slow = if math.abs(gap - b.last) > 6 then 0.5 else math.max(0, (b.slow or 0) - dt)
+	b.last = gap
+	b.show += (gap - b.show) * (1 - math.exp(-dt * (if b.slow > 0 then 8 else 40)))
 	local far = b.show
 	local k = math.clamp(far / SPAN, -1, 1)
 	b.fill.Size = UDim2.fromScale(math.abs(k) / 2, 1)
@@ -190,22 +366,38 @@ function DH.run(dt: number, gap: number, left: number, shield: boolean, mine: bo
 	b.side = if math.abs(far) > 1.5 then math.sign(far) else b.side
 	b.fill.BackgroundColor3 = if b.side >= 0 then C.green else C.red
 	local whole = math.floor(math.abs(far) + 0.5)
-	b.gap.Text = if whole == 0 or b.side == 0 then L.t("duel_even") else (if far > 0 then "+" else MINUS) .. L.t("far", whole)
-	b.gap.TextColor3 = if whole == 0 or b.side == 0 then Ui.WHITE elseif b.side > 0 then C.green:Lerp(Ui.WHITE, 0.25) else C.red:Lerp(Ui.WHITE, 0.3)
+	local even = whole == 0 or b.side == 0
+	b.gap.Text = if goal then L.t("duel_left", math.floor(goal + 0.5)) elseif even then L.t("duel_even") else (if far > 0 then "+" else MINUS) .. L.t("far", whole)
+	b.gap.TextColor3 = if goal then C.yellow elseif even then Ui.WHITE elseif b.side > 0 then C.green:Lerp(Ui.WHITE, 0.25) else C.red:Lerp(Ui.WHITE, 0.3)
 	b.time.Text = string.format("%d:%02d", math.max(0, math.ceil(left)) // 60, math.max(0, math.ceil(left)) % 60)
 	b.shield.Visible = shield
-	for face, out in { [b.me] = mine, [b.him] = his } do
-		local pic = face:FindFirstChildOfClass("ImageLabel") :: ImageLabel
-		pic.ImageColor3 = if out then Color3.fromHex("7A7F96") else Ui.WHITE
-		if out and not face:FindFirstChild("Out") then
-			Ui.pic(face, "cross", UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.5, 0.5), C.red, V2(0.5, 0.5)).Name = "Out"
+	for key, side in { me = 1, him = -1 } :: { [string]: number } do
+		-- Лидер чуть крупнее.
+		local m = b.marks[key]
+		m.size += ((if b.side == side then 82 else 70) - m.size) * (1 - math.exp(-dt * 8))
+		if (key == "me" and mine) or (key == "him" and his) then
+			slap(b, key, dt, key == "him")
+		else
+			b[key].Size = UDim2.fromOffset(m.size, m.size)
 		end
 	end
-	-- Лидер чуть крупнее.
-	for face, side in { [b.me] = 1, [b.him] = -1 } do
-		local size = face.Size.X.Offset + ((if b.side == side then 82 else 70) - face.Size.X.Offset) * (1 - math.exp(-dt * 8))
-		face.Size = UDim2.fromOffset(size, size)
+end
+
+-- Соперник отстал и в кадр не попадает. near: 1 вот-вот догонит, 0 далеко.
+function DH.mark(dt: number, on: boolean, near: number)
+	local b = bar
+	if not b then
+		return
 	end
+	local want = if on then 1 else 0
+	local now = b.farScale.Scale
+	now += (want - now) * (1 - math.exp(-dt * 12))
+	b.farScale.Scale = math.max(0.01, now)
+	b.far.Visible = now > 0.05
+	b.farY += ((0.6 - 0.27 * near) - b.farY) * (1 - math.exp(-dt * 6))
+	b.far.Position = UDim2.new(1, -62, b.farY, 0)
+	b.beat = (b.beat or 0) + dt * (4 + 6 * near) -- чем он ближе, тем чаще кивает стрелка
+	b.farArrow.Position = UDim2.fromOffset(42, 100 + 4 * math.sin(b.beat))
 end
 
 local count: TextLabel? = nil
@@ -246,9 +438,11 @@ end
 
 function DH.stop()
 	DH.count()
+	DH.name(nil)
 	DH.waiting(nil, function() end)
 	if bar then
 		bar.box:Destroy()
+		bar.far:Destroy()
 		bar = nil
 	end
 end
@@ -275,7 +469,7 @@ function DH.result(r: any, his: { id: number, name: string }, rematch: () -> (),
 		local p = Ui.panel(f, UDim2.fromOffset(if i == 1 then 26 else 278, 96), UDim2.fromOffset(236, 166), if best then C.gold else C.slate, nil, "card")
 		DH.face(p, row.id, UDim2.new(0.5, 0, 0, 54), 86, if i == 1 then C.yellow else Ui.WHITE)
 		if best then
-			Ui.cup(p, UDim2.new(0.5, 62, 0, 34), 56).Rotation = 10
+			Ui.cup(p, UDim2.new(0.5, 66, 0, 36), 56, true).Rotation = 10
 		end
 		Ui.text(p, row.name, UDim2.fromOffset(10, 93), UDim2.new(1, -20, 0, 26), Ui.fitpx(row.name, 210, 24, true), { raw = true })
 		Ui.text(p, if r.left and i == 2 then L.t("duel_gone") else L.t("far", L.far(row.far)), UDim2.fromOffset(6, 116), UDim2.new(1, -12, 0, 38), if r.left and i == 2 then 24 else 34)
