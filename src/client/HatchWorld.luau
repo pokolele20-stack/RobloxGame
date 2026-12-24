@@ -247,6 +247,9 @@ function HatchWorld.paint(w: any)
 		p.Color = Color3.new(top.R * dim.R, top.G * dim.G, top.B * dim.B)
 	end
 	local fog = hex(w.look.fog)
+	-- Помост остаётся своего цвета, поэтому и земля берёт от перекраски почти одну яркость: иначе зелёный луг под фиолетовым небом сереет и помост висит блином.
+	local v = math.max(dim.R, dim.G, dim.B)
+	dim = Color3.new(v, v, v):Lerp(dim, 0.25)
 	w.floor.BackgroundColor3 = Color3.new(fog.R * dim.R, fog.G * dim.G, fog.B * dim.B)
 	-- Ближние предметы темнеют вместе с небом; в сцене ступени зверь остаётся виден.
 	World.gloom = math.clamp((0.36 - w.light) / 0.3, 0, 1) * (if w.e.up_ then 0.4 else 1)

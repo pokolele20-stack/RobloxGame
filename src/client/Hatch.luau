@@ -109,6 +109,11 @@ end
 
 function Show.toss(e: any, p: BasePart, v: Vector3)
 	p.CastShadow = false
+	if e.phase == "act" then
+		-- На зрителя осколок почти не летит: у объектива он закрыл бы полэкрана.
+		local to = (STAGE:PointToObjectSpace(Env.camera().CFrame.Position) - STAGE:PointToObjectSpace(p.Position)).Unit
+		v -= to * math.max(0, v:Dot(to)) * 0.8
+	end
 	table.insert(e.fly, { p = p, v = v, spin = V3(rnd() * 14 - 7, rnd() * 14 - 7, 0), die = e.clock + 1.3 + rnd() * 0.5 })
 end
 
@@ -553,7 +558,8 @@ function Show.step(e: any, dt: number)
 	e.kick *= math.exp(-dt * 5)
 	for i = #e.fly, 1, -1 do
 		local s = e.fly[i]
-		if e.clock > s.die then
+		local far = if e.gap and e.phase == "act" then -Env.camera().CFrame:PointToObjectSpace(s.p.Position).Z else nil
+		if e.clock > s.die or far and far < e.gap * 0.35 then
 			s.p:Destroy()
 			table.remove(e.fly, i)
 		else
