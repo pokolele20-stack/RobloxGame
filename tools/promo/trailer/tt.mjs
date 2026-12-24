@@ -45,7 +45,7 @@ TT.tt1 = { shots: [
 ],
   // Надписи: вид, с какого плана (и какой его доли) по какой, слова. odds: шанс и редкость, числа из src/shared/Eggs.luau (0,1 % при полном весе 100,1).
   say: [
-    { kind: 'words', a: ['eye', 0], b: ['paw', 1], text: "What's inside?", y: .17, px: 134 },
+    { kind: 'words', a: ['eye', 0], b: ['paw', 1], text: "What's inside?", y: .17, px: 118 },
     { kind: 'odds', a: ['em1', .3], b: ['em2', 1], text: '60%', tag: 'Common', back: 'C9D3E6', ink: '22194A' },
     { kind: 'plate', a: ['v1', 0], b: ['v1', 1], text: 'Still in there', back: 'FF3D8B', ink: 'FFFFFF', y: .72 },
     { kind: 'odds', a: ['st1', .3], b: ['st2', 1], text: '28%', tag: 'Rare', back: '3FA9FF', ink: 'FFFFFF' },

@@ -34,12 +34,12 @@ def stickers():
     """Каждая надпись: с какого по какой кадр и список наклеек: картинка, место, наклон, на сколько кадров позже."""
     out = []
     for s in P['say']:
-        fr = lambda q: SHOT[q[0]]['a'] + (SHOT[q[0]]['b'] - SHOT[q[0]]['a']) * q[1]; a, b, y = round(fr(s['a'])), round(fr(s['b'])), s.get('y', .735) * H; k = s['kind']
+        fr = lambda q: SHOT[q[0]]['a'] + (SHOT[q[0]]['b'] - SHOT[q[0]]['a']) * q[1]; a, b, y = round(fr(s['a'])), round(fr(s['b'])), s.get('y', .718) * H; k = s['kind']
         if k == 'words': px = s.get('px', 118); L = [(words(l, px, lambda i: WHITE), W * .5, y + i * px * 1.08 * U, 0, 0) for i, l in enumerate(s['text'].split('\n'))]
         if k == 'plate': L = [(plate(s['text'], s['back'], s['ink'], s.get('px', 92)), W * .5, y, -2.5, 0)]
         if k == 'title': L = [(words(s['text'], 146, lambda i: YELLOW if i > 6 else WHITE), W * .5, y, 0, 0), (plate(s['tag'], '3FDC5A', '22194A', 66), W * .5, y + 142 * U, 2, 7)]
         if k == 'odds':
-            n, t = words(s['text'], 230, lambda i: WHITE), plate(s['tag'], s['back'], s['ink'], 74); full = n.width - 115 * U + t.width - 40 * U; x = W * .49 - full / 2
+            n, t = words(s['text'], 230, lambda i: WHITE), plate(s['tag'], s['back'], s['ink'], 74); full = n.width - 115 * U + t.width - 40 * U; x = min(W * .49 - full / 2, 905 * U - full) # правее 940 стоят кнопки TikTok
             L = [(n, x + n.width / 2 - 57 * U, y, 0, 0), (t, x + full - t.width / 2 + 20 * U, y + 34 * U, -5, 3)]
         out.append((a, b, L, a == 0))
     return out
@@ -60,6 +60,6 @@ def picture():
         im = last.copy(); draw(im, n, plan); ff.stdin.write(im.tobytes())
         if W == 1080 and n == SHOT[COVER[CUT][0]]['a'] + COVER[CUT][1]: im.save(str(OUT) + '_cover.jpg', quality=95)
     ff.stdin.close(); assert ff.wait() == 0
-COVER = {'tt1': ('rear', 28), 'tt2': ('all', 20)} # кадр обложки: план и номер в нём
+COVER = {'tt1': ('eye', 4), 'tt2': ('all', 20)} # кадр обложки: план и номер в нём
 if __name__ == '__main__':
     picture(); import tt_sound; tt_sound.make(CUT, P, str(OUT)); os.remove(str(OUT) + '.v.mp4')

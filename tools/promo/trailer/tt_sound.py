@@ -1,4 +1,5 @@
 """Звук вертикальных роликов: те же записи и приёмы, что в sound.py. make собирает два файла: с музыкой и только с ударами."""
+import os, subprocess
 import numpy as np
 import sound
 from sound import BEAT, Mix, cut, finish
@@ -36,8 +37,8 @@ def tt2(m, at):
     m.music(0, 104, B('sky')); m.tail(B('sky'), .6); m.music(B('land', .14), 264, B('last', .55) - B('land', .14), .35)
     step = lambda t, g, pitch, pan=0: m.put(cut('snowst1', dur=.18, pitch=pitch, lo=200, out=.1), t, g, pan)
     # зайчик
-    for t in (.05, at('hop', .32), at('hop', .85)): step(t, .7, 1.6, -.2); m.whoosh(t + .08, .4, 1.8)
-    m.put(cut('eltrum', dur=.22, pitch=2.6, out=.12), at('hop', .9), .4); m.put(cut('lunge2', dur=.2, pitch=2), at('pair', .5), .25)
+    for t in (.05, at('hop', .32), at('hop', .85)): step(t, 1.5, 1.5, -.2); m.whoosh(t + .08, .9, 1.8); m.put(cut('dino2', dur=.25, pitch=2.2, out=.18), t, .35)
+    m.put(cut('eltrum', dur=.22, pitch=2.6, out=.12), at('hop', .9), .8); m.put(cut('lunge2', dur=.2, pitch=2), at('pair', .5), .5)
     # кабан юзом
     for k in range(5): step(at('boar1') + k * .07, .7, 1.1, .3)
     t = at('boar1', .5); m.whoosh(at('boar1', .3), .9, 1); m.put(cut('sandimp', dur=.7, pitch=.9), t, .7); m.slam(t, .6, False); m.put(cut('snarl8', dur=.5, pitch=1), at('boar2', .05), .8)
@@ -51,10 +52,17 @@ def tt2(m, at):
     m.slam(b, 1.8); m.put(cut('boom2', dur=1.6, pitch=.8, out=1), b, .8); m.put(cut('boom1', dur=1.4, pitch=.8, out=1), b, .5); m.king(at('tilt', .3), .7, .6, .7); m.king(at('roar'), 1.3, 1.35, .66); m.put(cut('thlion', dur=1.1, pitch=.72, out=.5), at('roar', .05), .5)
     # все вместе и рывок
     m.whoosh(at('all'), .8, .9); m.put(cut('eltrum', dur=.5, pitch=1.1, out=.2), at('all', .45), .5); m.put(cut('roar4', dur=.6, pitch=1, out=.25), at('all', .7), .5)
-    m.slam(at('go1', .1), 1, False); m.king(at('go1', .25), .8, .8, .8); m.paws(at('go1', .2), at('last', 1), 1.7)
-    for u in (.1, .6): m.stomp(at('go2', u), .8)
-    m.whoosh(at('go2'), 1.1, .9); m.whoosh(at('go3'), 1, 1); m.put(cut('eltrum', dur=.2, pitch=2.6, out=.12), at('last', .75), .4); m.put(cut('revsuck', pitch=1.9), at('last', 1), .6, end=True)
+    m.slam(at('go1', .1), 1, False); m.king(at('go1', .25), .8, .8, .8); m.paws(at('go1', .2), at('last', 1), 4)
+    n = 0
+    for id in ('go2', 'go3', 'last'): # король бежит в упряжке: шаг на каждую долю, под конец дальше
+        for t in np.arange(at(id), at(id, 1) - .1, BEAT): m.stomp(t, {'go2': .9, 'go3': .75, 'last': .45}[id], .25 * (-1) ** n); n += 1
+    m.put(cut('snarl8', dur=.5, pitch=1, out=.2), at('go3', .3), .5, .3); m.put(cut('roar4', dur=.6, pitch=1.05, out=.25), at('go3', .65), .45, -.3)
+    m.whoosh(at('go2'), 1.1, .9); m.whoosh(at('go3'), 1, 1); m.put(cut('eltrum', dur=.2, pitch=2.6, out=.12), at('last', .7), .8); m.put(cut('revsuck', pitch=1.9), at('last', 1), .6, end=True)
+
+def peaks(f):
+    """AAC поднимает пики между отсчётами выше нуля. Ограничитель на 192 кГц держит настоящий пик ниже -1 дБ."""
+    t = f + '.tmp.mp4'; subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f, '-c:v', 'copy', '-af', 'aresample=192000,alimiter=limit=0.74:attack=2:release=40:level=0,aresample=48000', '-c:a', 'aac', '-b:a', '320k', '-movflags', '+faststart', t], check=True); os.replace(t, f)
 
 def make(which, P, out):
     S = {s['id']: s for s in P['shots']}; at = lambda id, u=0: (S[id]['a'] + (S[id]['b'] - S[id]['a']) * u) / P['fps']; sec = P['frames'] / P['fps']
-    for tail, loud in (('', 1), ('_fx', 0)): sound.rng = np.random.default_rng(7); m = Mix(sec); globals()[which](m, at); m.mu *= loud; finish(m, out + '.v.mp4', out + tail + '.mp4')
+    for tail, loud in (('', 1), ('_fx', 0)): sound.rng = np.random.default_rng(7); m = Mix(sec); globals()[which](m, at); m.mu *= loud; finish(m, out + '.v.mp4', out + tail + '.mp4'); peaks(out + tail + '.mp4')
