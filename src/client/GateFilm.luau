@@ -33,14 +33,15 @@ local CLODS = 60
 local AGAIN = 5 -- через сколько заездов те же ворота снова показывают сцену целиком
 
 -- Камера у ворот: с какой стороны снимать удар, куда вбок смотреть и насколько широко. Голова хамелеона на правом конце арки, феники по краям.
-local SET: { [string]: { side: number?, aim: number, fov: number, out: number?, up: number? } } = {
-	any = { aim = 0, fov = 54 },
-	crystal = { side = -1, aim = 2, fov = 69 },
-	desert = { aim = 0, fov = 61, up = -1 },
-	lava = { aim = 0, fov = 65, up = -1.5, out = 16 },
-	candy = { aim = 0, fov = 60, up = 3 },
-	shroom = { aim = 0, fov = 55, up = -1.5 },
-	space = { aim = 0, fov = 72, up = 6 },
+-- top: сколько от шеи хозяина до макушки, back: на сколько отойти, чтобы он вошёл целиком.
+local SET: { [string]: { side: number?, aim: number, fov: number, out: number?, up: number?, top: number, back: number? } } = {
+	any = { aim = 0, fov = 54, top = 13 },
+	crystal = { side = -1, aim = 2, fov = 72, up = 4, top = 13 },
+	desert = { aim = 0, fov = 61, up = -1, top = 21, back = -8 },
+	lava = { aim = 0, fov = 65, up = -1.5, out = 5, top = 18, back = 8 },
+	candy = { aim = 0, fov = 60, up = 3, top = 11 },
+	shroom = { aim = 0, fov = 55, up = -1.5, top = 13 },
+	space = { aim = 0, fov = 72, up = 6, top = 15 },
 }
 
 -- Голос хозяина: какой звук и какой высоты. Отказ и радость.
@@ -117,6 +118,7 @@ function GateFilm.shut(index: number, s: Sim.State, party: any): Film
 	for _, p in party.pets do
 		top = math.max(top, p.rig.height, (p.rig.full or p.rig.size).Y * 0.9) -- хвосты и рога тоже
 	end
+	self.tall = top
 	self.high = math.clamp(top + 6, 19, 36) -- камера замка смотрит поверх голов
 	local front = -math.huge
 	for _, b in self.beasts do
@@ -127,17 +129,17 @@ function GateFilm.shut(index: number, s: Sim.State, party: any): Film
 	end
 	-- Веер снега или песка из-под полозьев: облако и комья. Комья сделаны заранее и летают по кругу.
 	local z = Zones.list[index - 1]
-	local pale = z.ground:Lerp(Color3.new(1, 1, 1), 0.8)
+	local pale = z.ground:Lerp(Color3.new(1, 1, 1), 0.3)
 	local a = Make.anchor(party.frame, Rig.root)
 	self.fanAt = a
-	self.fan = Make.emitter(a, { color = pale, color2 = z.ground:Lerp(pale, 0.5), size = 5, life = 0.8, speed = 40, smoke = true, tex = Art.smoke })
+	self.fan = Make.emitter(a, { color = z.ground:Lerp(Color3.new(1, 1, 1), 0.7), color2 = pale, size = 6, life = 0.9, speed = 40, smoke = true, tex = Art.smoke })
 	self.fan.EmissionDirection = Enum.NormalId.Front
 	self.fan.SpreadAngle = Vector2.new(40, 24)
 	self.clods = {}
 	self.due, self.turn = 0, 0
 	for i = 1, CLODS do
-		local size = 0.6 + 1.3 * math.random() ^ 2
-		local p = Make.shard(Vector3.new(size * 1.3, size, size * 1.1), CFrame.new(0, -300, 0), if i % 4 == 0 then z.ground else pale, Rig.root)
+		local size = 0.35 + 0.7 * math.random() ^ 2
+		local p = Make.part(Vector3.one * size, CFrame.new(0, -300, 0), if i % 3 == 0 then pale else z.ground, Rig.root, nil, Enum.PartType.Ball)
 		p.CastShadow = false
 		table.insert(self.clods, { part = p, at = Vector3.new(0, -300, 0), v = Vector3.zero, spin = CFrame.identity, turn = CFrame.Angles(math.random() * 0.3, math.random() * 0.3, math.random() * 0.2), low = size * 0.2 })
 	end
@@ -216,15 +218,23 @@ function Film.step(self: any, dt: number, s: Sim.State): string
 		Sound.play("near", 0.45, 1)
 		Fx.shake(1.2)
 		self:cut()
+		if self.short then
+			-- Игрок здесь уже был: замок висит с прошлого раза, падать ему незачем.
+			self.lock = Gate.lock(host, true)
+			self.lock:show(self.have, self.need, 0)
+		end
 	end
 
 	-- Хозяин ворот просыпается, когда упряжка уже рядом.
-	if self:once("wake", if self.short then -0.1 else brake - 0.15) then
+	if self:once("wake", if self.short then -0.1 else brake + 0.05) then
 		host:play("watch")
 	end
 	if self:once("bump", brake) then
 		host:bump(2.3)
 		Fx.shake(2.4)
+		if self.lock then
+			self.lock:push(2.2, 0.8) -- створки толкнули и его
+		end
 		Sound.play("crash", 0.75, 0.9)
 		Fx.burst(Path.frame(self.g - 2, 0, 5), 16, { color = Zones.list[self.index].edge:Lerp(Color3.new(1, 1, 1), 0.6), size = 4.5, life = 0.6, speed = 20, smoke = true })
 		for _, b in self.beasts do
@@ -237,12 +247,11 @@ function Film.step(self: any, dt: number, s: Sim.State): string
 		self:cut()
 	end
 	local drop = brake + if self.short then -0.1 else 0.8
-	if self:once("lock", drop) then
+	if not self.short and self:once("lock", drop) then
 		self.lock = Gate.lock(host, false)
 		self.lock:show(self.have, self.need, 0)
-		if not self.short then
-			self:cut()
-		end
+		host.peek = true -- провожает его глазами
+		self:cut()
 	end
 	if not self.short and self:once("wait", drop + 2.4) then
 		self:cut()
@@ -269,6 +278,7 @@ function Film.step(self: any, dt: number, s: Sim.State): string
 		end
 	end
 	if self:once("no", drop + if self.short then 0.1 else 0.5) then
+		host.peek = false
 		host:play("no")
 		voice(self.id, false)
 	end
@@ -352,10 +362,10 @@ function Film.view(self: any): (CFrame?, number)
 	local at, to, fov
 	local set = self.set
 	if self.short then
-		-- Одним кадром: из-за упряжки на ворота.
-		local u = ease(age / (self.brake + 0.5))
-		at = Path.frame(g - 74 + 14 * u, side * 13, 15 + 4 * u + (self.high - 19) * 0.7)
-		to = Path.frame(g, set.aim, 19 + 6 * u)
+		-- Одним кадром: из-за упряжки на ворота. К остановке камера поднимается, и крылья передних зверей остаются под замком.
+		local u = ease(age / (self.brake + 0.4))
+		at = Path.frame(g - 76 + 10 * u, side * (13 - 7 * u), 17 + (self.high - 5) * 0.75 * u)
+		to = Path.frame(g, set.aim, 19 + 1.5 * u)
 		fov = 58
 	elseif self.shot == 1 then
 		-- Низко сбоку: веер летит к камере, сани разворачивает, вдали тормозит хранитель. Издали крупно, вблизи широко.
@@ -364,17 +374,42 @@ function Film.view(self: any): (CFrame?, number)
 		to = Path.frame(self.d + 14 - 16 * ease(u), 0, 7 + 2 * u)
 		fov = 30 + 30 * u ^ 1.6
 	elseif self.shot == 2 then
-		-- Удар: сбоку от передних зверей, взгляд поднимается от морды к хозяину.
-		local u = ease((age - 0.1) / 0.75)
+		-- Удар: сбоку от передних зверей. Хозяин сразу в кадре целиком, упряжка в нижней трети.
+		local u = ease((age - 0.05) / 0.8)
 		side = set.side or side
-		at = Path.frame(g - 34, side * 25, 6 - 1.5 * u)
-		to = Path.frame(g - 4 + 4 * u, side * (3 - 3 * u) + set.aim * u, 11 + 11 * u)
-		fov = 60 + 4 * u
+		local two = self.id == "desert" -- лисиц две: снимаем дальнюю, поверх волка
+		at = Path.frame(g - 50 - (set.back or 0) + 4 * u, side * (if two then 23 else 29), (if two then 21 else 8) + 0.25 * math.max(0, self.tall - 16))
+		local face = self.host.rig:node(if two then (if side > 0 then "HeadL" else "HeadR") else "Head").Position + Vector3.new(0, set.top, 0)
+		local eye = at.Position
+		local function aim(p: Vector3): (number, number)
+			local q = p - eye
+			return math.atan2(q.Y, math.sqrt(q.X * q.X + q.Z * q.Z)), math.atan2(q.X, -q.Z)
+		end
+		local top, a = aim(face)
+		local low, b = aim(Path.frame(g - 9, 0, 1).Position)
+		local view = Env.view()
+		local half = math.max((top - low) / 2 + 0.09, math.atan(math.tan(math.abs(a - b) / 2 + 0.14) / math.clamp(view.X / math.max(1, view.Y), 1, 2.4)))
+		half = math.clamp(half, 0.42, 0.76)
+		local pitch, yaw = top + 0.07 - half - 0.05 * (1 - u), (a + b) / 2
+		to = CFrame.new(eye + Vector3.new(math.sin(yaw) * math.cos(pitch), math.sin(pitch), -math.cos(yaw) * math.cos(pitch)) * 50)
+		fov = math.deg(half * 2)
 	elseif self.shot == 4 then
 		-- От ворот назад, глазами хозяина: звери сидят и оглядываются на игрока, хранитель сел ждать.
-		at = Path.frame(g - (set.out or 8) - 1.2 * math.min(age, 1.5), -side * (if set.out then 23 else 21), math.clamp(self.high - 5, 13, 21))
+		at = Path.frame(g - (set.out or 8) - 1.2 * math.min(age, 1.5), -side * (if set.out then 14 else 21), math.clamp(self.high - 5, 13, 21))
 		to = Path.frame(self.stop + 14, side * 5, 5)
 		fov = 56
+		local foe = Guard.rig
+		if foe then
+			-- Над головой хранителя остаётся десятая часть кадра: рост у них разный.
+			local q = Path.frame(Guard.d, Guard.x, math.max(foe.height, (foe.full or foe.size).Y) * 1.08).Position - at.Position
+			local p = to.Position - at.Position
+			local far = math.sqrt(p.X * p.X + p.Z * p.Z)
+			local top, now = math.atan2(q.Y, math.sqrt(q.X * q.X + q.Z * q.Z)), math.atan2(p.Y, far)
+			local miss = math.max(0, top - now - math.rad(fov) * 0.4)
+			local more = math.min(miss * 0.9, 0.3)
+			fov += math.deg(more)
+			to += Vector3.new(0, (math.tan(now + math.max(0, miss - more * 0.4)) - math.tan(now)) * far, 0)
+		end
 	else
 		-- Замок и отказ: медленный наезд.
 		local u = ease(age / 2.6)
@@ -408,7 +443,7 @@ function Film.finish(self: any)
 	if self.foe then
 		self.foe.clear()
 	end
-	self.host.hear = nil
+	self.host.hear, self.host.peek = nil, nil
 	self.party.yaw, self.party.bank, self.party.pitch = 0, 0, 0
 	Guard.rest = false
 end

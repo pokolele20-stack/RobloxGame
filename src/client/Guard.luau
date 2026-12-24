@@ -11,6 +11,7 @@ local Animator = require(script.Parent.Animator)
 local TrackView = require(script.Parent.TrackView)
 local Alive = require(script.Parent.Alive)
 local Path = require(script.Parent.Path)
+local Make = require(script.Parent.Make)
 local Leap = require(Shared:WaitForChild("Leap"))
 local Fx = require(script.Parent.Fx)
 local Sound = require(script.Parent.Sound)
@@ -53,7 +54,7 @@ local ENTER: { [string]: { back: number, y: number, arc: number, lead: number? }
 	candy_kraken = { back = 0, y = -46, arc = 16 },
 	inferno_dragon = { back = 130, y = 120, arc = -20, lead = 28 }, -- пикирует
 	toxic_hydra = { back = 0, y = -48, arc = 14 },
-	void_tarasque = { back = 4, y = 150, arc = 0 }, -- падает с неба
+	void_tarasque = { back = 4, y = 105, arc = 0 }, -- падает с неба, впереди него по дороге растёт тень
 }
 
 local GATE = { top = 58, half = 16 } -- ворота миров с запасом: высота и половина глубины
@@ -63,6 +64,13 @@ local LEAD = 50 -- на каком расстоянии от саней приз
 local gate: { d: number, top: number, half: number }? = nil -- ворота, через которые он сейчас прыгает
 local over = { back = 0, arc = 0, land = 0 }
 local lastD: number? = nil
+local shade: BasePart? = nil -- тень того, кто падает сверху
+local function noShade()
+	if shade then
+		shade:Destroy()
+		shade = nil
+	end
+end
 local pace = 0 -- с какой скоростью бежит на самом деле
 
 -- На сколько сани отъедут от ворот мира, прежде чем хранитель прыгнет: приземляется он уже за воротами. Сани в это время едут в замедлении 0,45.
@@ -72,7 +80,7 @@ function Guard.reach(): number
 end
 
 function Guard.wait(v: number): number
-	return math.max(0, LEAD + 4 + 52 - v * 0.45 * Guard.ENTER * 0.6)
+	return math.max(0, LEAD + 4 + 88 - v * 0.45 * Guard.ENTER * 0.6)
 end
 
 -- Высота дуги, при которой тело проходит над воротами. r: сколько ещё до места приземления.
@@ -94,6 +102,7 @@ local function clear(e: any, d: number, half: number, power: number)
 end
 
 function Guard.clear()
+	noShade()
 	if Guard.rig then
 		Guard.rig:destroy()
 		Guard.rig = nil
@@ -260,6 +269,12 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 		if enter - dt <= 0 then
 			over.land = d + (if start then 0 else s.v * 0.45 * Guard.ENTER * 0.6)
 			clear(e, over.land, (gate :: any).half + rig.size.Z * 0.42, power)
+			if e.y > 0 then
+				local wide = math.max(rig.size.X, rig.size.Z)
+				shade = Make.part(Vector3.new(0.12, wide, wide), CFrame.new(0, -400, 0), Color3.fromHex("0B0620"), Rig.root, nil, Enum.PartType.Cylinder);
+				(shade :: BasePart).CastShadow = false
+				Fx.shake(1.6)
+			end
 		end
 		local way = if e.y > 0 then u * u else 1 - (1 - u) ^ power
 		-- Место приземления выбрано сразу и за санями не едет.
@@ -267,6 +282,12 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 		Guard.lead = math.max(10, s.d - 4 - over.land)
 		up = e.y * (1 - way) + over.arc * 4 * u * (1 - u)
 		Guard.up = math.max(0, up)
+		if shade then
+			-- Тень густеет и собирается под ним: место удара видно раньше самого хранителя.
+			local wide = math.max(rig.size.X, rig.size.Z) * (0.35 + 0.65 * u)
+			shade.Size, shade.CFrame = Vector3.new(0.12, wide, wide), Path.frame(over.land, Guard.x, 0.3) * CFrame.Angles(0, 0, math.pi / 2)
+			shade.Transparency = 0.9 - 0.5 * u
+		end
 		mood = "air"
 		rig.anim.tau, rig.anim.up = if e.y > 0 then nil else u, up -- прыгает так же, как звери; сверху падает иначе
 		if e.y < 0 and not landed and up > -14 then
@@ -276,6 +297,7 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	else
 		if enter - dt < Guard.ENTER * 0.6 then
 			Guard.up = 0
+			noShade()
 			impact(Path.frame(d, Guard.x, 1), 4)
 			Sound.play("smash", 0.6)
 			Sound.play("roar")

@@ -177,9 +177,18 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 	-- Перед великаном пропасти нет подольше: иначе сани прилетят к удару с трамплина.
 	local gapHere = index % 4 == 3 and not calm and not border and not T.giantAt(giants, from + 50, from + 210 + Balance.yetiPace(from) * 1.6)
 	local eggAt = if index % 2 == 1 then from + T.CHUNK * (0.3 + rand() * 0.4) else nil
+	-- У ворот мира пусто: камера наезжает на замок, а потом возвращается к саням, и врезаться в это время было бы нечестно.
+	local function quiet(at: number): boolean
+		for _, zone in Zones.list do
+			if zone.start > 0 and at > zone.start - pace * 1.35 - 40 and at < zone.start + pace * 0.8 then
+				return true
+			end
+		end
+		return false
+	end
 	while d < from + T.CHUNK - step * 0.33 do
-		if T.giantAt(giants, d, d + 6) then
-			-- Здесь бьёт великан: ничего, кроме монет, на дороге нет.
+		if T.giantAt(giants, d, d + 6) or quiet(d) then
+			-- Здесь бьёт великан или стоят ворота: ничего, кроме монет, на дороге нет.
 			coins(d, (rand() - 0.5) * 30, 4)
 			d += step * (0.85 + rand() * 0.4)
 			continue

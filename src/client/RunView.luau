@@ -509,7 +509,7 @@ local function swing(u: number, x: number, behind: Spot, ahead: Spot): (Spot, Sp
 	local a = 0.92 + (math.pi - 0.92) * e
 	local r = 37 + (-behind.d - 37) * e
 	local pos = { d = math.cos(a) * r, x = (behind.x + swingSide * math.sin(a) * r) * e + (x * 0.4 + swingSide * math.sin(a) * r) * (1 - e), y = 5 + (behind.y - 5) * e }
-	local look = { d = -34 + (ahead.d + 34) * e, x = ahead.x * e + x * 0.6 * (1 - e), y = (13 + Guard.up * 0.45) * (1 - e) + ahead.y * e }
+	local look = { d = -34 + (ahead.d + 34) * e, x = ahead.x * e + x * 0.6 * (1 - e), y = math.min(13 + Guard.up * 0.45, 27) * (1 - e) + ahead.y * e } -- выше не смотрит: без земли в кадре одно небо
 	if phase == "start" then
 		look.y = math.min(look.y, 21) -- йети взлетает высоко: выше взгляд не поднимаем, сани остаются в нижней трети кадра
 	end

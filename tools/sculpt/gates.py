@@ -214,6 +214,7 @@ def candy(g):
     g.stone((0, -6.5, 14.9), (1.0, .7, .75), 'ChocD', 5, 10, flat=-9, bone='Head')
     for s in (1, -1): g.stone((s * 5.0, -10.2, 3.0), (1.35, .5, 1.5), 'LimeD', 4, 10, flat=-9, bone='LegL' if s > 0 else 'LegR')
     g.eye((2.35, -4.2, 16.7), 1.35, 20, 0, 'Cream', 'Choc', 'ChocD', 'LimeD', 'LimeD', (0, -.55, 1.35), 1.15, wide=.74)
+    g.stone((4.5, -5.7, 6.9), (.5, 1.45, 1.45), 'Cream', 4, 10, flat=-9, bone='ArmL2')      # светлая ладонь: видна, когда лапа поднята
     n1 = len(g.t); w = e['circ']; e['rings'](g, [w(3.0, -2.8, 7), w(4.6, -1.0, 7, .3), w(4.4, 1.0, 7), w(2.8, 2.4, 7)], lambda i, j: 'Pink' if i > 1 else 'Waffle', 'chunk')
     for a, r, k in ((.3, 2.6, 'Mint'), (1.6, 3.0, 'Yel'), (2.9, 2.4, 'Blue'), (4.2, 3.1, 'Cream'), (5.4, 2.7, 'Vio')): q = A(r * math.cos(a), r * math.sin(a), 2.1); e['sprinkle'](g, q, A(q[0] * .3, q[1] * .3, 1), a * 2, 1.9, .42, k, 4)
     g.turn(n1, (62, 0, -14), (-6.2, -7.0, 7.6), .82)

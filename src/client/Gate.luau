@@ -46,7 +46,7 @@ local CHANNEL: { [string]: { number } } = {
 type Pose = { [string]: number }
 type Act = (t: number, h: any) -> Pose
 type World = {
-	face: number, eyes: { { any } }, neck: string?, head: string?, chin: number?, limit: number, lock: Vector3,
+	face: number, eyes: { { any } }, neck: string?, head: string?, chin: number?, limit: number, lock: Vector3, drop: { number }?, -- drop: замок выпадает из-под подбородка: с какой высоты и насколько перед мордой
 	draw: (h: any, c: Pose, t: number) -> (), no: Act, glad: Act, sleep: Pose?,
 }
 export type Host = {
@@ -88,7 +88,7 @@ end
 local WORLD: { [string]: any } = {
 	-- Олень: старый и строгий. Опускает морду к игроку, медленно мотает рогами и фыркает паром.
 	pine = {
-		face = pi, neck = "Neck", head = "Head", limit = 0.7, lock = Vector3.new(0, 32, 5.2), eyes = { { "EyeL", "LidL", 0.45, "BrowL" }, { "EyeR", "LidR", -0.45, "BrowR" } },
+		face = pi, neck = "Neck", head = "Head", limit = 0.7, lock = Vector3.new(0, 32, 5.2), drop = { 4.5, 14 }, eyes = { { "EyeL", "LidL", 0.45, "BrowL" }, { "EyeR", "LidR", -0.45, "BrowR" } },
 		draw = function(h: any, c: Pose, t: number)
 			turn(h, "Jaw", -0.5 * c.jaw)
 			for side, name in { [-1] = "EarL", [1] = "EarR" } do
@@ -112,13 +112,14 @@ local WORLD: { [string]: any } = {
 		draw = function(h: any, c: Pose, t: number)
 			h.rig:shift("Belly", CFrame.new(0, 0.5 * sin(t * 1.5) + 2.2 * c.rise, 0))
 			-- Хвост лежит в плоскости ворот и грозит в ней же.
-			h.rig:set("Tail1", 0, 0, -0.12 * c.a + 0.03 * sin(t * 0.9))
-			h.rig:set("Tail2", 0, 0, -0.35 * c.a + 0.22 * c.b + 0.05 * sin(t * 0.9 - 0.7))
-			h.rig:set("Tail3", 0, 0, 0.75 * c.b + 0.07 * sin(t * 0.9 - 1.4))
+			h.rig:set("Tail1", 0, 0, -0.14 * c.a + 0.08 * c.b + 0.03 * sin(t * 0.9))
+			h.rig:set("Tail2", 0, 0, -0.5 * c.a + 0.24 * c.b + 0.05 * sin(t * 0.9 - 0.7))
+			h.rig:set("Tail3", 0, 0, -0.8 * c.a + 0.6 * c.b + 0.07 * sin(t * 0.9 - 1.4))
 		end,
 		no = function(t: number)
-			local wag = shake(t, 0.5, 3, 2.1, 1)
-			return { look = ease(t / 0.3), turn = 0.26 * wag, tilt = 0.24 * wag, a = 1.1 * ease((t - 0.1) / 0.35) * (1 - ease((t - 2.1) / 0.4)), b = wag, lid = 0.32, up = 0.06, gx = 0, rise = 0.25 }
+			-- Большое «нет»: голова ходит влево и вправо, гребень запаздывает, хвост разворачивается над аркой и грозит кончиком.
+			local wag, late = shake(t, 0.25, 3, 1.8, 1), shake(t, 0.35, 3, 1.8, 1)
+			return { look = ease(t / 0.25), turn = 0.62 * wag, tilt = 0.34 * late, a = -1.05 * ease(t / 0.3) * (1 - ease((t - 2.1) / 0.4)), b = shake(t, 0.3, 3.5, 1.8, 1.1), lid = 0.32, up = 0.06, gx = 0, rise = 0.25 }
 		end,
 		glad = function(t: number)
 			local bow = ease((t - 0.3) / 0.4) * (1 - ease((t - 1.6) / 0.5))
@@ -169,16 +170,19 @@ local WORLD: { [string]: any } = {
 			turn(h, "Hips", -0.1 * c.lean, 0, 0.05 * sin(t * 1.2) + 0.25 * c.gx, Vector3.new(0, max(-0.3, 1.6 * c.rise), 0))
 			turn(h, "Belly", 0, 0, 0, Vector3.new(0, -0.18 * h.c.rise.v * 0.12, -0.12 * sin(t * 1.9) - 0.25 * c.rise))
 			turn(h, "Jaw", -0.55 * c.jaw)
-			turn(h, "ArmL1", 0.25 * c.a, 0, -1.25 * c.a)
-			turn(h, "ArmL2", 1.1 * c.a, 0, 0.75 * c.b)
+			-- a: лапа поднята ладонью к игроку, b: машет ею из стороны в сторону.
+			turn(h, "ArmL1", 0.2 * c.a, 0, -1.1 * c.a - 0.12 * c.b)
+			turn(h, "ArmL2", 0.55 * c.a + 0.42 * c.b, 1.5 * min(1, c.a), 0)
 			turn(h, "ArmR1", 0.12 * sin(t * 1.9) * 0.3 + 0.2 * c.ear, -0.55 * max(0, -c.ear), 0.35 * max(0, c.ear))
 			turn(h, "ArmR2", 0.25 * max(0, -c.ear), -0.35 * max(0, -c.ear), 0)
 			turn(h, "LegL", 0.16 * sin(t * 1.6) + 0.3 * c.rise, 0, 0)
 			turn(h, "LegR", 0.16 * sin(t * 1.6 + 2) + 0.3 * c.rise, 0, 0)
 		end,
 		no = function(t: number)
-			local s = shake(t, 0.3, 4, 2.7, 0.55)
-			return { look = 0.8, turn = s, tilt = 0.14 * s, brow = -1, ear = -1, lid = 0.25 + 0.75 * hump(t, 0.35, 1.7), a = ease((t - 0.12) / 0.25) * (1 - ease((t - 1.95) / 0.3)), b = sin(t * 15) * hump(t, 0.2, 2), jaw = 0.4 + 0.3 * sin(t * 17), rise = 0.12 * abs(sin(t * 8.5)), gx = -0.5 }
+			-- Поднял ладонь, трижды повёл ею «нет» вместе с телом, потом надулся и обнял пончик.
+			local wag = shake(t, 0.26, 3, 2.3, 1)
+			local hug = ease((t - 1.5) / 0.22)
+			return { look = 0.8, turn = -0.34 * wag, tilt = -0.12 * wag, brow = -1, ear = -0.3 - 0.9 * hug, lid = 0.25 + 0.6 * hug, a = ease(t / 0.2) * (1 - hug), b = wag, gx = -0.7 * wag, jaw = 0.35 * (1 - hug) * hump(t, 0.2, 1.5), rise = 0.75 * hug, up = 0.1 + 0.12 * hug, lean = 0.3 }
 		end,
 		glad = function(t: number)
 			local bow = ease((t - 0.9) / 0.3) * (1 - ease((t - 1.8) / 0.4))
@@ -187,7 +191,7 @@ local WORLD: { [string]: any } = {
 	},
 	-- Каменный титан: глаза разгораются, он рычит, заносит кулак и бьёт им о землю.
 	lava = {
-		face = pi, neck = "Chest", head = "Head", limit = 0.42, lock = Vector3.new(0, 29, 9), eyes = {},
+		face = pi, neck = "Chest", head = "Head", limit = 0.42, lock = Vector3.new(0, 29, 9), drop = { 4, 15 }, eyes = {},
 		draw = function(h: any, c: Pose, t: number)
 			turn(h, "Jaw", -0.3 * c.jaw - 0.02 * sin(t * 1.1))
 			for side, k in { [-1] = "L", [1] = "R" } do
@@ -325,6 +329,9 @@ function Host.live(self: any, dt: number)
 			want.up = 0.3 * hump(t, 0, 0.55)
 			want.brow = hump(t, 0, 0.9)
 			want.rise = (want.rise or 0) + 0.6 * hump(t, 0, 0.5)
+			if self.peek then
+				want.gy, want.up = -0.5, -0.14 -- смотрит, как падает замок
+			end
 		end
 	end
 	local breath = sin(self.t * 1.7 + self.seed)
@@ -506,7 +513,7 @@ function Gate.lock(h: any, hang: boolean): any
 	local rig = Rig.new("gate_lock", nil, nil, nil, "lock_" .. h.id)
 	local self: any = setmetatable({
 		rig = rig, host = h, t = 0, gap = 0, half = {}, loose = not hang,
-		fall = { x = if hang then 0 else 15, v = 0 }, sway = spring(4.6, 0.09), roll = spring(4.1, 0.1), lag = spring(11, 0.12), board = spring(9, 0.1), twist = spring(3, 0.12),
+		fall = { x = if hang then 0 elseif WORLD[h.id].drop then WORLD[h.id].drop[1] else 15, v = 0 }, sway = spring(4.6, 0.09), roll = spring(4.1, 0.1), lag = spring(11, 0.12), board = spring(9, 0.1), twist = spring(3, 0.12),
 	}, Lock)
 	local plate, g = sheet(Vector3.new(10.4, 4.9, 0.1), rig.model)
 	local bar, b = sheet(Vector3.new(15.6, 3.2, 0.1), rig.model)
@@ -598,8 +605,11 @@ function Lock.pose(self: any)
 	local b = self.broke
 	rig:set("Chain1", self.sway.x, 0, self.roll.x)
 	-- Падает из-под арки, из-за головы хозяина: верх цепи висит на месте, нижняя часть с замком летит вниз и вперёд. Перед лицом у него -Z.
+	-- Кто держит морду низко, роняет его из-под подбородка: замок вылетает перед мордой и качелью уходит под неё.
 	local x = self.fall.x
-	rig:shift("Chain2", CFrame.new(0, x, 6.5 * clamp(x / 9, 0, 1)) * CFrame.Angles(self.lag.x * 0.35, self.twist.x * 0.5, self.roll.x * 0.3))
+	local from = WORLD[self.host.id].drop
+	local ahead = if from then -from[2] * sin(clamp(x / from[1], 0, 1) * pi / 2) else 6.5 * clamp(x / 9, 0, 1)
+	rig:shift("Chain2", CFrame.new(0, x, ahead) * CFrame.Angles(self.lag.x * 0.35, self.twist.x * 0.5, self.roll.x * 0.3))
 	if not b then
 		rig:set("Lock", self.lag.x * 0.4, self.twist.x * 0.5, 0)
 		rig:set("Board", self.board.x * 0.6, self.twist.x * 0.25, -self.roll.x * 0.5)
