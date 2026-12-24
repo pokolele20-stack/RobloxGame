@@ -5,7 +5,7 @@ from amb import wind, song, hush
 D = 60 / 130
 SH = 6.1
 def make(m, at, now):
-    end = m.n / SR; shove = now(1.72, 'hook'); run = lambda t, s: now(t - SH, s); J = run(12.58, 'pull'); tired = at('tired')
+    end = m.n / SR; shove = now(1.72, 'hook'); run = lambda t, s: now(t - SH, s); J = run(12.58, 'free'); tired = at('tired')
     song(m, 'pizz2', 0, .04, .04 + shove, 3.0); hush(m, shove, .35)
     song(m, 'underdog', tired - 10.63, 1.13, 11.95, 1.9, fall=.25); song(m, 'underdog', J - .58, 17.86, 17.86 + end - J + .58, 1.25, fall=.3)
     wind(m, 0, end, .05, 150, 700); wind(m, now(4.2, 'gone'), at('see') + .3, .10, 200, 900, 8)
@@ -34,18 +34,20 @@ def make(m, at, now):
     for i in range(5): pad(now(1.96 + .2 * i, 'd7'), 1, 1.1) if now(1.96 + .2 * i, 'd7') < at('d30') else None
     for i in range(14): t = now(.2 * i + .19, 'd30'); (pad(t, 1.5, .85), m.put(cut('dino2', dur=.16, pitch=1.8, out=.1), t, .3), m.put(cut('icech1', dur=.12, pitch=1.6), t, .09)) if t < tired - .05 else None
     # беда: йети рядом, звери задыхаются, сердце
-    ears = at('ears'); m.king(tired + .05, 1.5, .8); m.put(cut('thlion', dur=1.2, pitch=.75, out=.4), run(8.25, 'fear'), .55); m.put(cut('beast2', dur=1.1, pitch=.8, out=.5), run(8.7, 'fear'), .5)
+    ears = at('paw'); m.king(tired + .05, 1.5, .8); m.put(cut('thlion', dur=1.2, pitch=.75, out=.4), run(8.25, 'fear'), .55); m.put(cut('beast2', dur=1.1, pitch=.8, out=.5), run(8.7, 'fear'), .5)
     for i, t in enumerate(np.arange(tired, J, .23)): m.stomp(t, .95 if t < ears else .6, .3 * (-1) ** i)
     for i, t in enumerate(np.arange(tired + .3, ears + .4, .42)): m.put(cut('tired2', dur=.36, pitch=1.0 + .15 * (i % 3), out=.12), t, .5, -.4 + .4 * (i % 3))
-    [m.put(cut('deep1', dur=.5, pitch=1.1, out=.35), t, .55) for t in np.arange(tired, ears, 2 * D)]; [m.heart(t, .7) for t in np.arange(ears, J - .8, 2 * D)]; m.paws(tired, end if False else at('pull'), .8)
-    # уши
-    for t, g in ((9.62, .5), (9.86, .6), (10.0, .9), (10.38, 1.1), (10.77, 1.1), (11.15, 1.1)): hop(run(t, 'ears'), g, .5, .8)
-    squeak(run(10.42, 'ears'), 1.1, .85, .4); m.put(cut('magicb', dur=.8, pitch=1.4, out=.6), run(10.2, 'ears'), .4)
-    for t in (11.42, 11.68, 11.95, 12.22): hop(run(t, 'pass'), 1.3, .1, .75)
-    m.whoosh(run(11.6, 'pass'), .8, 1.2); m.put(cut('elgrowl', dur=.5, pitch=1.4, out=.2), run(11.75, 'pass'), .45, -.2)
+    [m.put(cut('deep1', dur=.5, pitch=1.1, out=.35), t, .55) for t in np.arange(tired, ears, 2 * D)]; [m.heart(t, .7) for t in np.arange(ears, J - .8, 2 * D)]; m.paws(tired, end if False else at('strain'), .8)
+    # лапа над санями, прыжок со лба мамонта в петлю, упёрся
+    m.put(cut('elgrowl', dur=1.1, pitch=.7, out=.4), at('paw') + .05, .7)
+    for t in (9.45, 9.7, 9.95, 10.2): hop(run(t, 'paw'), .9, .4, .8)
+    m.whoosh(run(10.3, 'paw'), .8, 1.5); squeak(run(10.25, 'paw'), 1, 1.0, .3); t = run(10.95, 'first'); m.put(cut('bubdeep', dur=.2, pitch=1.5, out=.1), t, 1.0, .3); m.put(cut('eltrum', dur=.4, pitch=1.5, out=.2), t + .04, .35, .4); m.whoosh(t + .1, .9, 1.7)
+    t = run(11.42, 'first'); step(t, 1.4, 1.1); m.put(cut('flag', frm=1.05, dur=.18, pitch=1.3, out=.1), t + .05, 1.4); m.put(cut('woodcr', dur=.22, pitch=1.9), t + .07, .7); m.put(cut('dino2', dur=.16, pitch=1.9, out=.1), t + .05, .5); squeak(t + .22, .8, .95)
+    for i in range(6): step(run(11.9, 'strain') + .11 * i, 1.1, 1.5 + .06 * i); m.put(cut('woodcr', dur=.12, pitch=1.5 + .12 * i), run(11.92, 'strain') + .11 * i, .22)
+    m.put(cut('sandsl', dur=.8, pitch=1.5, out=.2), at('strain'), .5); squeak(run(12.2, 'strain'), .9, .8)
     # рывок
-    m.put(cut('woodcr', dur=.35, pitch=1.3), J - .26, .5); m.put(cut('revsuck', pitch=1.5), J, .7, end=True); m.slam(J, 1.25, False); m.put(cut('boom2', dur=1.2, pitch=1.1, out=.8), J, .5); m.whoosh(J + .1, 1.1, 1.0); squeak(J + .05, 1, .8)
-    for i, (n, k, t) in enumerate((('eltrum', 1.0, .22), ('beast1', 1.35, .42), ('wolf1', 1.3, .7), ('eltrum', 1.25, 1.45), ('beast1', 1.5, 1.8), ('wolf1', 1.5, 2.1))): m.put(cut(n, dur=.55, pitch=k, out=.25), J + t, .38, -.4 + .4 * (i % 3))
+    m.put(cut('revsuck', pitch=1.5), J, .7, end=True); m.slam(J, 1.0, False); hit = run(13.02, 'free'); m.slam(hit, 1.4, False); m.put(cut('snowbig', dur=1.2, pitch=.8, out=.8), hit, 1.1); m.put(cut('boom2', dur=1.2, pitch=1.1, out=.8), J, .5); m.whoosh(J + .1, 1.1, 1.0); squeak(J + .05, 1, .8)
+    for i, (n, k, t) in enumerate((('eltrum', 1.0, .22), ('beast1', 1.35, .42), ('eltrum', 1.25, 1.45), ('beast1', 1.5, 1.8))): m.put(cut(n, dur=.55, pitch=k, out=.25), J + t, .38, -.4 + .4 * (i % 3))
     for i in range(9): hop(J + .27 + .31 * i, .9 if i < 4 else .5, 0, .8)
     wind(m, J, at('end'), .25, 400, 2600, 6, .2, .2); m.king(J + .5, .9, .6)
     # расступились
