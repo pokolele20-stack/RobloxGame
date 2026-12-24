@@ -179,7 +179,7 @@ local function line(party: any, close: number, away: number)
 	for i, p in party.pets do
 		local r = rows[i]
 		if r then
-			p.rig.anim.act = if close > 0 and t < 2.9 then tuck else nil
+			p.rig.anim.tweak = if close > 0 and t < 2.9 then tuck else nil
 			p.ahead, p.lane = r.ahead + (r.near - r.ahead) * close + away - shift, r.lane + (r.by - r.lane) * close
 		end
 	end
@@ -274,7 +274,7 @@ function Rescue.clear()
 		tap:Disconnect()
 	end
 	if guard then
-		guard.rig.anim.act, guard.rig.anim.ease = nil, nil
+		guard.rig.anim.tweak, guard.rig.anim.ease = nil, nil
 	end
 	if now then
 		TrackView.span(-math.huge, math.huge, true)

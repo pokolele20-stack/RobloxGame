@@ -81,7 +81,7 @@ def export_kit(K):
         print(name, 'TRIS', props[name]['tris'], 'SIZE', props[name]['size'], inside(bvh, lo, hi))
     f = out / f'{K.id}.fbx'; bpy.ops.export_scene.fbx(filepath=str(f), object_types={'MESH'}, apply_scale_options='FBX_SCALE_ALL', bake_anim=False, axis_forward='-Z', axis_up='Y', mesh_smooth_type='FACE', colors_type='NONE')
     jf = root / f'assets/models/{K.id}.json'; old = json.loads(jf.read_text()) if jf.exists() else {}
-    jf.write_text(json.dumps({'id': K.id, 'kit': True, 'assetId': old.get('assetId'), 'mark': old.get('mark'), 'slots': K.colors, 'props': props}, ensure_ascii=False, indent=1)); (out / f'{K.id}.skin.json').write_text(json.dumps(view, separators=(',', ':')))
+    jf.write_text(json.dumps({'id': K.id, 'kit': True, **({'look': K.look} if hasattr(K, 'look') else {}), 'assetId': old.get('assetId'), 'mark': old.get('mark'), 'slots': K.colors, 'props': props}, ensure_ascii=False, indent=1)); (out / f'{K.id}.skin.json').write_text(json.dumps(view, separators=(',', ':')))
     print('FBX', f, f.stat().st_size // 1024, 'КБ, предметов', len(props), 'треугольников', sum(p['tris'] for p in props.values()))
 
 lib.shots, lib.kit_export = export, export_kit

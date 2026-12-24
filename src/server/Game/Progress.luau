@@ -49,7 +49,7 @@ function Progress.grow(player: Player, team: { P.PetRow }, xp: number): boolean
 end
 
 -- Стоит ли игрок на своей дорожке. Место персонажа сервер видит сам, клиента не спрашивает.
-local function onMill(player: Player): boolean
+function Progress.onMill(player: Player): boolean
 	local plot = player:GetAttribute("Plot") :: number?
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -62,7 +62,7 @@ function Progress.train(player: Player, dt: number)
 		return
 	end
 	local running = Runs.isRiding(player)
-	local mill = not running and onMill(player)
+	local mill = not running and Progress.onMill(player)
 	local work = if running or Drill.isPulling(player) then Balance.RUN_TRAIN elseif mill then Balance.MILL_TRAIN else Balance.PASSIVE
 	local rate = P.rate(player, data) * work
 	Progress.addSpeed(data, rate * dt)
@@ -224,6 +224,7 @@ function Progress.Init()
 				return Net.fail("NotEnough")
 			end
 			Runs.leave(player) -- брошенный заезд не должен закончиться уже после перерождения со старыми санями
+			P.Away:Fire(player)
 			data.Rebirths += 1
 			data.Speed = 0
 			Currency.Set(player, "Coins", 0, "rebirth")

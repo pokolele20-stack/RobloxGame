@@ -13,6 +13,7 @@ if PetData.TIER[tier] then
 	local id = string.match(arg, ",([%a_]+)") or ({ lucky = "frost_jerboa", mythic = "snow_markhor", haunted = "spirit_stag", cosmic = "leaf_pangolin", shadow = "storm_wolf", apocalyptic = "lava_babirusa", celestial = "spirit_stag", eternal = "crystal_dragon" })[tier]
 	e = Hatch.begin({ s = id, m = "normal", x = 0, new = true, wild = true, g = tier })
 	run(e.time + 0.05)
+	if not e.up_ then run(0.65) end -- новые появления начинаются с кометы
 	assert(e.up_ and not e.named, "сцена ступени не началась")
 	local T, at = e.up_.time, 0
 	for i, want in { 0.7, T * 0.3, T * 0.45, T * 0.6, T - 1.22, T - 0.8, T + 1.4 } do

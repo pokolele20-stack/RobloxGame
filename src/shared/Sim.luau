@@ -22,7 +22,7 @@ export type State = {
 	shields: number, coins: number, coinCount: number, eggs: { number }, combo: number, topCombo: number,
 	mud: number, magnet: number, wild: Chase?, wildNext: number, got: { number }, lost: number?,
 	revives: number, ghost: number, held: number, air: boolean, caught: boolean, done: boolean, zone: number,
-	nearCount: number, smashCount: number,
+	nearCount: number, smashCount: number, crashes: number, -- crashes: сколько раз врезался и потерял скорость
 	tamed: { [number]: boolean }, taken: { [number]: boolean }, near: { [number]: boolean }, chunks: { [number]: { Track.Item } },
 }
 
@@ -64,7 +64,7 @@ function S.new(seed: number, stats: Balance.RunStats, intro: boolean?, done: { n
 		t = 0, d = from, x = 0, vx = 0, y = 0, vy = 0, v = 20,
 		lead = if intro then 60 else Balance.LEAD_START, slow = 0, boost = 0, nitro = 0, energy = 0.5,
 		shields = stats.shields, coins = 0, coinCount = 0, eggs = {}, combo = 0,
-		nearCount = 0, smashCount = 0, revives = 0, ghost = 0, held = 0, air = false, caught = false, done = false, zone = home or 1,
+		nearCount = 0, smashCount = 0, crashes = 0, revives = 0, ghost = 0, held = 0, air = false, caught = false, done = false, zone = home or 1,
 		taken = {}, near = {}, chunks = {},
 	}
 	if from > 0 then
@@ -365,6 +365,7 @@ function S.touch(s: State, item: Track.Item, before: number, events: { Event })
 					s.shields -= 1
 					table.insert(events, { kind = "shield", item = item })
 				else
+					s.crashes += 1
 					s.slow = 0.85
 					s.boost = 0
 					s.combo = 0

@@ -22,6 +22,7 @@ for look, d in models.items():
         new[key] = {'colors': col, 'id': o['id'] if o and o['colors'] == col else None}
         if not new[key]['id']: jobs.append(key)
 for p in (root / 'assets/models').glob('kit_*.json'):       # наборы предметов: одна палитра на 32 цвета
+    if 'look' in json.loads(p.read_text()): continue        # берёт палитру другого набора
     col = [c.lstrip('#').upper() for c in json.loads(p.read_text())['slots'].values()]; o = old.get(p.stem); new[p.stem] = {'colors': col, 'id': o['id'] if o and o['colors'] == col else None}
     if not new[p.stem]['id']: jobs.append(p.stem)
 def up(key):

@@ -66,7 +66,11 @@ local function playRun(stats, skill, seed, done, home, open)
 	return s, hits, near
 end
 
-local function simulate(skill, hours, label)
+-- mill: сколько секунд обычного прироста даёт дорожка за секунду. После каждого заезда бот проводит на ней MILL_TIME секунд.
+local MILL_TIME = 30
+local function simulate(skill, hours, label, mill, quiet)
+	local print = if quiet then function() end else print
+	local opened = {}
 	local speed, coins, rebirths, tread = 0, 0, 0, 1
 	local up = {}
 	local pets = { { s = "frost_jerboa", m = "normal", x = 0 } }
@@ -117,6 +121,11 @@ local function simulate(skill, hours, label)
 				drills += 1
 			end
 		end
+		if mill then
+			for _, pet in crew do pet.x += MILL_TIME * Balance.MILL_TRAIN end
+			t += MILL_TIME
+			speed += rate * MILL_TIME * mill
+		end
 		runs += 1
 		runTime += s.t
 		shut[s.home] = (shut[s.home] or 0) + (if s.done then 1 else 0)
@@ -128,6 +137,7 @@ local function simulate(skill, hours, label)
 		coins += (Balance.distanceCoins(s.d, s.from) + s.coins * (1 + stats.coins)) * Balance.rebirthMult(rebirths) * w.coins
 		while Zones.ready(speed) > open do
 			open += 1
+			opened[open] = t / 60
 			print(string.format("  %-8s   мир %s открыт на %.1f мин, заезд %d", label, Zones.list[open].id, t / 60, runs))
 		end
 		local z = Zones.indexAt(s.d)
@@ -194,6 +204,7 @@ local function simulate(skill, hours, label)
 	for i, n in from do print(string.format("  из мира %s: заездов %d, средний %.0f с, самый короткий %.0f с, до закрытых ворот %d%%", Zones.list[i].id, n, long[i] / n, short[i], shut[i] / n * 100)) end
 	print(string.format("  диких поймано %d, видов %d, яиц %d, лучший уровень %d", wilds, kinds, hatched, top))
 	print(string.format("%s: заездов %d, средний %.0f с, лучший %.0f studs, перерождений %d, петов %d, runners %d", label, runs, runTime / runs, best, rebirths, #pets, up.runners or 0))
+	return opened
 end
 
 for _, k in { 0.6, 0.85, 0.97 } do
@@ -201,3 +212,21 @@ for _, k in { 0.6, 0.85, 0.97 } do
 	print(string.format("первый заезд, точность %.2f: %.0f с, %.0f studs, ударов %d, яиц %d, монет %d+%d", k, s.t, s.d, h, #s.eggs, s.coins, Balance.distanceCoins(s.d)))
 end
 simulate(0.8, HOURS or 3, "средний")
+
+-- Игра на дорожке: не открывает ли она миры слишком быстро. Обычный игрок получает на ней ×1,75 стояния, идеальный ×2,9 (tools/test/mill.luau).
+if COMPARE ~= false then
+	local ways = { { "без дорожки", nil }, { "стоит на дорожке", 2 }, { "играет обычно", 2 * 1.75 }, { "играет идеально", 2 * 2.9 } }
+	local sum, seeds = {}, { 7, 11, 23, 42, 77 }
+	for i, way in ways do
+		sum[i] = {}
+		for _, seed in seeds do
+			math.randomseed(seed)
+			for world, at in simulate(0.8, 6, "", way[2], true) do sum[i][world] = (sum[i][world] or 0) + at / #seeds end
+		end
+	end
+	for world = 2, 5 do
+		local row = {}
+		for i, way in ways do table.insert(row, string.format("%s %.0f мин (%+.0f%%)", way[1], sum[i][world], (sum[2][world] / sum[i][world] - 1) * 100)) end
+		print("мир " .. Zones.list[world].id .. ": " .. table.concat(row, ", "))
+	end
+end

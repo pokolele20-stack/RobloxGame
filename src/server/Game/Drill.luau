@@ -162,6 +162,7 @@ function Drill.Init()
 			active[player] = { uid = uid, boards = Rules.boards(seed), started = now, runs = data.Runs, rest = pet.t, last = now, pulls = 0, seen = 0, streak = 0, meters = 0 }
 			pet.t = P.window()
 			data.Help = uid
+			P.Away:Fire(player)
 			P.changed(player)
 			return Net.ok({ uid = uid, seed = seed, s = pet.s, m = pet.m, g = pet.g, x = pet.x, best = pet.b or 0 })
 		end,

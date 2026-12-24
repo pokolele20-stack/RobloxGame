@@ -79,7 +79,7 @@ local function ignite(s: Run, tier: PetData.Tier, power: number)
 	e:flash(c(tier.color):Lerp(WHITE, 0.35))
 	e:boom(power, "smash", 0.8)
 	e:burst(V3(0, e.tall * 0.5, 0), 26 + tier.order * 4, c(tier.color), 34 + tier.order * 2.5, 1.2)
-	e:burst(V3(0, e.tall * 0.5, 0), 12, c(tier.color2), 22, 1)
+	e:burst(V3(0, e.tall * 0.5, 0), 12, c(tier.color2), 22, 1, true)
 	Fx.tier(e.rig, tier.id)
 	e.lit = true
 end
@@ -183,7 +183,7 @@ function Scene.apocalyptic(s, tier)
 			from = to
 		end
 	end
-	local yaw = A(0, -(e.act.hero or 0.42), 0)
+	local yaw = A(0, -e.yawTo, 0)
 	local rocks = {}
 	for i = 1, 8 do
 		local side = if i % 2 == 0 then 1 else -1
@@ -195,7 +195,7 @@ function Scene.apocalyptic(s, tier)
 		rocks[i] = o
 		cue(s, at, function()
 			e:boom(1.6, "crash", 0.6 + rnd() * 0.2)
-			e:burst(land + V3(0, 0.5, 0), 9, one, 24, 1)
+			e:burst(land + V3(0, 0.5, 0), 9, one, 24, 1, true)
 		end)
 	end
 	local fire = {}
@@ -245,7 +245,7 @@ function Scene.celestial(s, tier)
 	wash(s, "3f6dff", 0.7, 0.4)
 	local w0 = math.max(e.size * 0.95, e.wide * 0.55) -- размах крыла: по телу, рога не в счёт
 	local back = e.long * 0.22
-	local yaw = A(0, -(e.act.hero or 0.42), 0)
+	local yaw = A(0, -e.yawTo, 0)
 	local stars, lines = {}, {}
 	for side = -1, 1, 2 do
 		for i = 1, #WING do
@@ -317,7 +317,7 @@ function Scene.eternal(s, tier)
 	local e = s.e
 	local h, R = e.tall, e.R
 	wash(s, "20203a", 0.85, 0.1)
-	local yaw = A(0, -(e.act.hero or 0.42), 0)
+	local yaw = A(0, -e.yawTo, 0)
 	local heart = V3(0, h * 0.5, 0)
 	local rays = {}
 	for i = 1, 7 do
@@ -330,7 +330,7 @@ function Scene.eternal(s, tier)
 		rays[i] = o
 		cue(s, at, function()
 			e:boom(0.5 + i * 0.18, "coin", 0.55 + i * 0.1)
-			e:burst(heart, 7, hue, 20, 0.8)
+			e:burst(heart, 7, hue, 20, 0.8, true)
 			e.world.want = 0.1 + i * 0.045
 		end)
 		dust(s, at, hue, R * 0.9)
@@ -482,7 +482,7 @@ function Scene.cosmic(s, tier)
 	local one, two = c(tier.color), c(tier.color2)
 	wash(s, "2a2f9e", 0.92, 0.24)
 	e:boom(0.6, "zone", 0.6)
-	local yaw = A(0, -(e.act.hero or 0.42), 0)
+	local yaw = A(0, -e.yawTo, 0)
 	local cast = actor(s, "aura_whale", 1.5)
 	local stars = {}
 	for i = 1, 16 do
@@ -567,7 +567,7 @@ function Scene.shadow(s, tier)
 	local one, two = c(tier.color), c(tier.color2)
 	wash(s, "1a0f33", 0.95, 0.3)
 	e:boom(1, "wild", 0.38)
-	local face = -(e.act.hero or 0.42)
+	local face = -e.yawTo
 	local yaw = A(0, face, 0)
 	local cast = actor(s, "aura_shade", 1.15)
 	for i = 1, 8 do

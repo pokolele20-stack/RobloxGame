@@ -18,8 +18,8 @@ for half in '123':
     for ok, line, full in re.findall(r'^кнопка (\d) (\S+) (.+)$', text, re.M): seen.setdefault(line, {}).setdefault(full, []).append(ok == '1')
 for line, all in seen.items():
     for full, was in all.items():
-        # Та же кнопка, созданная заново после сворачивания панели, уже нажата другим путём.
-        if not any(was) and not ('<Hud:' in full and any(any(w) for f, w in all.items())): bad += 1; print('FAIL не нажата кнопка из', full)
+        # Та же кнопка, созданная заново после сворачивания панели, уже нажата другим путём. То же с крестом новости, которая вышла сама посреди сценария.
+        if not any(was) and not (('<Hud:' in full or '<Guide:' in full) and any(any(w) for f, w in all.items())): bad += 1; print('FAIL не нажата кнопка из', full)
 if len(seen) != count: bad += 1; print('FAIL на экране побывало кнопок', len(seen), 'из', count)
 print('ошибок всего', bad)
 PY

@@ -197,6 +197,18 @@ function Ui.text(parent: Instance?, text: string, pos: UDim2, size: UDim2, px: n
 	return label
 end
 
+-- «Сейчас → станет»: старое число белым, новое жёлтым, между ними стрелка. width: сколько места на всё.
+function Ui.change(parent: Instance?, now: string, next: string?, x: number, y: number, width: number, px: number)
+	local gap = px * 1.15
+	px = Ui.fitpx(now .. (next or ""), width - (if next then gap else 0), math.max(px, least), true)
+	Ui.text(parent, now, UDim2.fromOffset(x, y), UDim2.fromOffset(width, px * 1.4), px, { align = Enum.TextXAlignment.Left })
+	if next then
+		x += Ui.wide(now, px)
+		Ui.pic(parent, "arrow", UDim2.fromOffset(x + gap / 2, y + px * 0.7), UDim2.fromOffset(px * 0.8, px * 0.8), nil, Vector2.new(0.5, 0.5))
+		Ui.text(parent, next, UDim2.fromOffset(x + gap, y), UDim2.fromOffset(width, px * 1.4), px, { align = Enum.TextXAlignment.Left, color = Ui.C.yellow })
+	end
+end
+
 -- Заголовок из отдельных букв, каждая чуть повёрнута: как набранный вручную. Возвращает и ширину.
 local TILT, HOP = { -4, 3, -2, 4, -3, 2 }, { 0, -2, 1, -1, 2 }
 function Ui.title(parent: Instance?, text: string, pos: UDim2, px: number, anchor: Vector2?): (Frame, number)
@@ -392,9 +404,16 @@ function Ui.screen(name: string, order: number): (Frame, Frame)
 	Ui.fit()
 	return frame, safe
 end
-function Ui.fit()
+local function factor(): number
 	local view = Env.view()
-	local s = math.clamp(math.min(view.Y / 720, view.X / 1180), 0.5, 1.6)
+	return math.clamp(math.min(view.Y / 720, view.X / 1180), 0.5, 1.6)
+end
+-- Телефон: всё мельче вполовину, поэтому кнопки и мелкие строки берут крупнее.
+function Ui.phone(): boolean
+	return factor() < 0.7
+end
+function Ui.fit()
+	local s = factor()
 	least = math.ceil(11 / s)
 	local top = (if Env.test then 58 else GuiService:GetGuiInset().Y) / s
 	for _, row in screens do

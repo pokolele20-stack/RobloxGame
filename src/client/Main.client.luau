@@ -31,6 +31,7 @@ local DuelHud = require(script.Parent.DuelHud)
 local DuelView = require(script.Parent.DuelView)
 local Film = require(script.Parent.Film)
 local Drill = require(script.Parent.Drill)
+local Mill = require(script.Parent.Mill)
 local Controls = require(script.Parent.Controls)
 local Rig = require(script.Parent.Rig)
 local Sound = require(script.Parent.Sound)
@@ -97,6 +98,7 @@ local function startRun(world: number?)
 		return
 	end
 	starting = true
+	Camp.leave()
 	local r = Net.Request("Run.Start", world)
 	while World.indoors do
 		task.wait() -- яйцо открыли перед самым стартом: сначала досмотреть
@@ -119,6 +121,7 @@ AdminPanel.film = function()
 		return
 	end
 	Windows.close()
+	Camp.leave()
 	Hud.show(false)
 	Film.play(function(): any
 		return {}
@@ -132,7 +135,14 @@ Hud.train_ = function(uid: string)
 		return
 	end
 	Windows.close()
+	Camp.leave()
 	Drill.start(uid)
+end
+Hud.mill_ = function()
+	if starting or Hud.training or RunView.active or Film.active or World.indoors then
+		return
+	end
+	Mill.start()
 end
 
 -- Новости не ложатся поверх фильма, тренировки, приборов заезда и доски урока.

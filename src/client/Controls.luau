@@ -63,6 +63,14 @@ function Controls.init()
 	end)
 end
 
+-- Чем игрок нажимает прямо сейчас: от этого зависят подсказки. pad, touch или keys.
+function Controls.device(): string
+	if string.find(UserInputService:GetLastInputType().Name, "Gamepad") then
+		return "pad"
+	end
+	return if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then "touch" else "keys"
+end
+
 -- Считывает ввод за кадр. Нажатия прыжка и нитро действуют один кадр.
 function Controls.read(): { steer: number, jump: boolean, nitro: boolean }
 	local steer = (if keys.right then 1 else 0) - (if keys.left then 1 else 0) + stick + drag

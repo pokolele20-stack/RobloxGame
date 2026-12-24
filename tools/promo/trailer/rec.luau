@@ -102,7 +102,7 @@ local function snap(what)
 			seen[p] = true
 			local flat = {}
 			for name, w in row[2] do flat[name] = w end
-			f.mv[#f.mv + 1] = { id, flat, row[7] } -- row[7]: какие части светятся, глаза закрываются и открываются
+			f.mv[#f.mv + 1] = { id, flat, row[7], r3(row[3]) } -- row[7]: какие части светятся, глаза закрываются и открываются
 		elseif p:IsA("BasePart") and p.ClassName ~= "Terrain" and p.Transparency < 1 and (p.Position - cam.CFrame.Position).Magnitude < (_G.Near or 1300) then
 			local up = p:FindFirstAncestorWhichIsA("Model")
 			if up and up:GetAttribute("Skin") then continue end

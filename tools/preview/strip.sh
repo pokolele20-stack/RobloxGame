@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Раскадровка вылупления: запись движения в облаке, каждый пятый кадр из тридцати, лист out/preview/<имя>.jpg. Зовёт shoot.sh hatch:strip_<зверь>.
+# STEP=2 рисует чаще, WIDE=960 крупнее, FROM=60 TO=90 только эти кадры (номер стоит на листе), COLS=8 в ряд.
+# DRAW=1 не ходит в облако, рисует прошлую запись. Запись по черновику из out/draft.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+a=$1; n=${a//,/_}; mkdir -p out/trailer out/preview
+export RBX_VERSION=${RBX_VERSION:-$(cat out/draft)}
+if [ -z "${DRAW:-}" ]; then
+  { cat tools/preview/head.luau tools/promo/trailer/rec.luau; sed "s/--ARG/$a/g" tools/preview/scenes/strip.luau; } > "out/trailer/$n.luau"
+  bash tools/roblox/run_luau.sh "out/trailer/$n.luau" > "out/trailer/$n.log" 2>&1 || { head -c 1500 "out/trailer/$n.log"; exit 1; }
+  python3 -I tools/promo/trailer/tape.py "out/trailer/$n"
+fi
+python3 -I tools/preview/bursts.py "out/trailer/$n.jsonl"
+last=$(($(wc -l < "out/trailer/$n.jsonl") - 1))
+list=$(python3 -c "print(','.join(map(str, range(${FROM:-1}, min(${TO:-$last}, $last) + 1, ${STEP:-5}))))")
+node tools/promo/trailer/render.mjs "$n" 1 "${WIDE:-480}" "$list"
+python3 -I tools/preview/strip.py "out/preview/$n.jpg" "${COLS:-6}" out/trailer/"$n"/*.jpg

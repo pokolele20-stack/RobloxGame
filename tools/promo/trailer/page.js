@@ -71,7 +71,7 @@ window.filmStep = async (lines, w, h, still) => { // проигрывает ст
   for (const line of lines) { f = JSON.parse(line); if (f.cut) { for (const p of parts.splice(0)) S.remove(p.o); window.filmCut = f.cut; key = null; continue; }
     key ||= light(f.c);
     for (const d of f.ad) if (d[1][0] == 's') await window.need({ k: d[1] });
-    f.ad.forEach(make); f.rm.forEach(i => { if (objs[i]) S.remove(objs[i]); delete objs[i]; delete defs[i]; }); f.last = f.mv; for (const [i, c, g] of f.mv) if (!defs[i]) move(i, c); else { window.pend[i] = c; if (g) defs[i].glow = g; }
+    f.ad.forEach(make); f.rm.forEach(i => { if (objs[i]) S.remove(objs[i]); delete objs[i]; delete defs[i]; }); f.last = f.mv; for (const [i, c, g, k] of f.mv) if (!defs[i]) move(i, c); else { window.pend[i] = c; if (g) defs[i].glow = g; if (k) defs[i].scale = k; }
     const dt = (f.r ?? 1) / (f.d || FPS); // d: кадров в секунду у записи, r: замедление сцены
     particles(f, dt); clock += dt; places(f); }
   if (!f || f.cut) return null;
@@ -83,7 +83,7 @@ window.filmStep = async (lines, w, h, still) => { // проигрывает ст
   hemi.groundColor.set('#' + f.f); hemi.intensity = dark ? 1.9 : 1.55; sun.intensity = dark ? 1.9 : 2.9; rim.intensity = dark ? 1.4 : .8;
   // Свет ставится на каждый план заново: ключевой из-за левого плеча камеры, контровой навстречу.
   const at = new T.Vector3(0, 0, -55).applyQuaternion(cam.quaternion).add(cam.position); sun.position.copy(at).add(key.sun); sun.target.position.copy(at); rim.position.copy(at).add(key.rim); rim.target.position.copy(at);
-  for (const i in objs) if (objs[i].geometry == ball || kinds[i] == 'w') { const o = objs[i]; o.visible = cam.position.distanceTo(new T.Vector3().setFromMatrixPosition(o.matrix)) > 17; } // ком снега или осколок у самого объектива закрывает пол-экрана
+  for (const i in objs) if (objs[i].geometry == ball || kinds[i] == 'w') { const o = objs[i]; o.visible = cam.position.distanceTo(new T.Vector3().setFromMatrixPosition(o.matrix)) > (kinds[i] == 'w' ? 4 : 17); } // ком снега или осколок у самого объектива закрывает пол-экрана
   const dim = 1 - (f.dim || 0); hemi.intensity *= .2 + .8 * dim; sun.intensity *= .08 + .92 * dim; rim.intensity *= .08 + .92 * dim;
   await scenery(f); art.traverse(o => { if (o.isPointLight) o.intensity *= .35; }); // здесь свет не срезается на единице, лампа сцены выжгла бы пол
   window.paint(S, cam, w, h, grade); return true;
