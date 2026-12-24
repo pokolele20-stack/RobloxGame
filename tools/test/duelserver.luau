@@ -251,6 +251,7 @@ r = call(b, "Duel.Again", true) check("вышедшему реванш не пр
 local gone = false
 for try = 1, 12 do
 	local alive = 0
+	db.Duels = {} -- неудачная попытка тоже оплачена: без этого она съедает третью награду за час
 	check("новая гонка", fresh()) race(c, b, { still = true, cheat = function(_, s) alive = s.t end }, { cheat = function(_, s) if not gone and s.t > alive + 0.5 and s.t < 12 then gone = true call(c, "Duel.Leave") end end })
 	if gone then break end
 end
@@ -259,8 +260,9 @@ eb = last(b, "Duel.End") check("второй доехал и получил на
 -- Друг выходит через три секунды
 check("новая гонка", fresh()) local had = db.Wins race(c, b, { cheat = function(_, s) if s.t > 5 and s.t < 5.02 then call(c, "Duel.Leave") end end }, {})
 eb = last(b, "Duel.End") check("друг вышел сразу: победа без награды", eb.result == "won" and not eb.real and eb.coins == 0 and db.Wins == had, eb.mine)
--- Оба не рулят
-check("новая гонка", fresh()) ea, eb = race(c, b, { still = true }, { still = true }) check("оба не рулят: без награды", ea.coins == 0 and eb.coins == 0 and not ea.real, `{ea.mine} {ea.his}`)
+-- Оба не рулят. На двух трассах из ста сани и сами проезжают 1700 м, и тогда гонка по правилам настоящая: берём другую.
+for _ = 1, 5 do check("новая гонка", fresh()) ea, eb = race(c, b, { still = true }, { still = true }) if ea.mine < Rules.REAL then break end end
+check("оба не рулят: без награды", ea.coins == 0 and eb.coins == 0 and not ea.real, `{ea.mine} {ea.his}`)
 -- Прошлый соперник ждёт реванша, а я уехал с другим
 check("новая гонка", fresh()) race(c, b, { stop = 5 }, { stop = 9 }) call(b, "Duel.Again", true) wipe() call(c, "Duel.Ask", 1, 1) call(a, "Duel.Answer", true, 1)
 check("уехал с другим: ждавший реванша узнал сразу", last(b, "Duel.Off") and last(b, "Duel.Off").kind == "bye") call(c, "Duel.Leave")
