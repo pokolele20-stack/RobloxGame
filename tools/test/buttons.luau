@@ -381,6 +381,7 @@ local function newSide(services, client)
 					check("нажатие в " .. source.Name .. " проверка не видит", false)
 				end
 				text = string.gsub(text, "%(Workspace%.CurrentCamera :: Camera%)%.ViewportSize", "__t.side.view")
+				text = string.gsub(text, "%(screens%[1%]%.frame%.Parent :: ScreenGui%)%.AbsoluteSize", "__t.side.view")
 			end
 			desk[#desk + 1] = { on = on, side = side, script = source, require = side.require, game = if source.Name == "Net" then netGame else fake, Instance = if source.Name == "Net" then netInstance else Instance }
 			box = Instance.new("ModuleScript")
@@ -711,11 +712,13 @@ end
 -- Доводит список до кнопки и смотрит, достанет ли до неё палец.
 local function reach(b)
 	local row = rowOf(b)
-	for _ = 1, 30 do -- лист окна ещё падает: игрок ждёт, пока он встанет
+	local still = 0
+	for _ = 1, 40 do -- лист окна ещё падает: игрок ждёт, пока он встанет. Движение может начаться не с первого кадра
 		local before = row
 		task.wait()
 		row = rowOf(b)
-		if not row or not before or (row.lo - before.lo).Magnitude < 1 then
+		still = if row and before and (row.lo - before.lo).Magnitude < 1 then still + 1 else 0
+		if not row or still >= 3 then
 			break
 		end
 	end
@@ -1003,12 +1006,18 @@ local function open(tab)
 	end
 	if tab == "potions" then
 		press(cross())
-		press(till(function() return C.gui.Camp:FindFirstChild("Potions", true) end))
-		till(function() return title() == want end, 2)
+		till(function()
+			press(C.gui.Camp:FindFirstChild("Potions", true)) -- лагерь ещё выезжает после закрытого окна
+			return title() == want
+		end, 4)
 	end
 	for _, sign in Hud.SIGNS do
 		if table.find(sign.tabs, tab) then
 			if not tabButton(want) then
+				if C.view.Y < 500 and cross() then
+					press(cross()) -- на телефоне окно во весь экран: сначала его закрывают
+					till(function() return find(L.t("go"), C.gui.Camp) end, 2)
+				end
 				tap("указатель " .. L.t(sign.id), find(L.t(sign.id), C.gui.Camp), title)
 			end
 			if title() ~= want then
