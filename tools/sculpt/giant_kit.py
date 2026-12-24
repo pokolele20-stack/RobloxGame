@@ -12,14 +12,15 @@ def ball(m, c, r, col, bn, group, n=(7, 10), rot=(0, 0, 0), cut=1.0, mirror=True
     m.loft(G, [col] if isinstance(col, str) else col, [bn if isinstance(bn, dict) else one(bn)] * len(G), group, mirror=mirror)
 
 def eye(m, o, r, d, iris='Iris', skin=('Main', 'Deep'), head='Head', n='', pupil=1.0, lid=24, low=True, flat=1.0):
-    """Живой глаз: белок, радужка, зрачок, два блика, верхнее веко отдельной костью (LidL), нижнее стоит. d: куда смотрит. Имена костей EyeL и LidL + n."""
+    """Живой глаз: белок, радужка, зрачок, два блика, верхнее веко отдельной костью (LidL; закрывается поворотом на -114..-124, верх глаза при этом остаётся под ним), нижнее стоит. d: куда смотрит. Имена костей EyeL и LidL + n."""
     o, D = A(*o), unit(A(*d)); X = unit(np.cross(A(0, 0, 1), D)); U = np.cross(D, X); e, l = 'EyeL' + n, 'LidL' + n
     az = math.degrees(math.atan2(D[0], -D[1])); ball(m, o, r, 'White', head, 'eye', (7, 12), (0, 0, az))
     disc = lambda k, a0, x=0, z=0, q=10: [[o + (D * math.cos(g) + (X * math.cos(a) + U * math.sin(a)) * math.sin(g) + X * x + U * z) * r * k for a in np.arange(q) * 2 * math.pi / q] for g in np.radians([a0, a0 * .5])] + [[o + (D + X * x + U * z) * r * k]]
+    shine = lambda k, *q: [[o + unit(p - o) * r * k for p in ring] for ring in disc(1, *q)]  # каждая точка блика на сфере k: выше он проткнул бы закрытое веко
     m.loft(disc(1.03, 50 * pupil, q=12), [iris], [one(e)] * 3, 'eye'); m.loft(disc(1.065, 33 * pupil), ['Dark'], [one(e)] * 3, 'eye')
-    m.loft(disc(1.1, 13, -.22, .27, 7), ['Glow'], [one(e)] * 3, 'eye'); m.loft(disc(1.11, 7, .24, -.2, 5), ['Glow'], [one(e)] * 3, 'eye')
+    m.loft(shine(1.115, 13, -.22, .27, 7), ['Glow'], [one(e)] * 3, 'eye'); m.loft(shine(1.115, 7, .24, -.2, 5), ['Glow'], [one(e)] * 3, 'eye')
     shell = lambda g0, g1, k, bn, c: m.loft([[o + (X * math.cos(a) + D * math.sin(a) * math.sin(g) + U * (math.sin(a) * math.cos(g))) * r * k for a in np.linspace(0, math.pi, 10)] for g in np.radians(np.linspace(g0, g1, 5))], c, [one(bn)] * 5, 'eye')
-    shell(-88, lid, 1.17, l, [skin[1], skin[0], skin[0], skin[1]])
+    shell(-122, lid, 1.21, l, [skin[1], skin[0], skin[0], skin[1]])
     if low: shell(128, 172, 1.12, head, [skin[1], skin[0], skin[0], skin[0]])
     return D, X, U
 

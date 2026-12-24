@@ -21,14 +21,14 @@ local LATE = { 0, 0.36, 0.72 } -- шлепки: так их расставляе
 -- Body: { наклон, поворот, завал, вбок, вверх, вперёд } в studs. Mid и Top поднимают купол, FlankL раздаёт его вбок.
 local MELT: Giants.Pose = {
 	Body = { 0, 0, 0, 0, -1.5 }, Mid = { 6, 0, 0, 0, -1.75, 0.1 }, Top = { 4, 0, 0, 0, -1.65 }, FlankL = { 0, 0, 0, -1.0, -0.35 }, Gaze = { 0 },
-	LidL = { -114 }, BrowL = { 0, 0, -8, 0, -0.35 }, Jaw = { -2 }, Slice = { 0, 0, -26 }, LegAL1 = { 4 }, CheekL = { 0, 0, 0, -0.2, -0.1 },
+	LidL = { -124 }, BrowL = { 0, 0, -8, 0, -0.35 }, Jaw = { -2 }, Slice = { 0, 0, -26 }, LegAL1 = { 4 }, CheekL = { 0, 0, 0, -0.2, -0.1 },
 }
 local STAND: Giants.Pose = { Gaze = { 1 }, LidL = { -14 } }
 local poses: { [string]: Giants.Pose } = {
 	sleep = MELT,
 	-- Приоткрыл один глаз.
-	stir = over(MELT, { LidL = { -114 }, LidR = { -46 }, BrowR = { 0, 0, 8, 0, 0.1 }, Mid = { 6, 0, 0, 0, -1.55, 0.1 } }),
-	coil = over(MELT, { Mid = { 8, 0, 0, 0, -2.25, 0.1 }, Top = { 6, 0, 0, 0, -1.95 }, FlankL = { 0, 0, 0, -1.4, -0.5 }, LidL = { -114 }, LidR = { -114 } }),
+	stir = over(MELT, { LidL = { -124 }, LidR = { -46 }, BrowR = { 0, 0, 8, 0, 0.1 }, Mid = { 6, 0, 0, 0, -1.55, 0.1 } }),
+	coil = over(MELT, { Mid = { 8, 0, 0, 0, -2.25, 0.1 }, Top = { 6, 0, 0, 0, -1.95 }, FlankL = { 0, 0, 0, -1.4, -0.5 }, LidL = { -124 }, LidR = { -124 } }),
 	-- Выскочил из формы: вытянулся, глаза во всю ширину, долька подлетела.
 	pop = { Body = { 0, 0, 0, 0, 5 }, Mid = { -4, 0, 0, 0, 1.15 }, Top = { -3, 0, 0, 0, 1.35 }, FlankL = { 0, 0, 0, 0.75, 0.3 }, Gaze = { 0.3 }, LidL = { 16 }, BrowL = { 0, 0, -10, 0, 0.5 }, Jaw = { -20, 0, 0, 0, -0.2 }, Slice = { 0, 0, 20, 0, 3.4 } },
 	land = { Mid = { 3, 0, 0, 0, -0.95 }, Top = { 2, 0, 0, 0, -0.8 }, FlankL = { 0, 0, 0, -0.8, -0.2 }, Gaze = { 0.4 }, LidL = { -54 }, Jaw = { -4 }, Slice = { 0, 0, -10, 0, 0.2 } },
@@ -348,7 +348,7 @@ local look: Giants.Look = {
 		Mid = { 15, 0.16, 0.012 }, Top = { 13, 0.14, 0.02 }, Slice = { 11, 0.12, 0.05 }, FlankL = { 14, 0.16, 0.01 }, FlankR = { 14, 0.16, 0.01 }, CheekL = { 16, 0.2, 0.02 }, CheekR = { 16, 0.2, 0.02 }, Jaw = { 24, 0.3, 0.01 }, BrowL = { 22, 0.3, 0.01 }, BrowR = { 22, 0.3, 0.01 },
 	},
 	feet = {},
-	gaze = { neck = "Mid", head = "Mid", eyes = { "EyeL", "EyeR" }, lids = { "LidL", "LidR" }, up = 3.4, shut = -114 },
+	gaze = { neck = "Mid", head = "Mid", eyes = { "EyeL", "EyeR" }, lids = { "LidL", "LidR" }, up = 3.4, shut = -124 },
 	build = function(g: G)
 		for _, name in { "slapA", "slapB" } do
 			Giants.cloud(g, name, Vector3.new(16, 2, 34), { tex = "smoke", colors = SUGAR, size = 9, rate = 70, life = 0.7, speed = 24, up = -14, spin = 60, alpha = 0.15, grow = 1.4 })
