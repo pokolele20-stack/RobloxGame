@@ -517,7 +517,6 @@ function Gate.lock(h: any, hang: boolean): any
 	}, Lock)
 	local plate, g = sheet(Vector3.new(10.4, 4.9, 0.1), rig.model)
 	local bar, b = sheet(Vector3.new(15.6, 3.2, 0.1), rig.model)
-	self.signs = { g, b }
 	self.plate, self.bar = plate, bar
 	self.need = Ui.text(g, L.num(z.need), UDim2.fromScale(0.03, 0.34), UDim2.fromScale(0.94, 0.66), 124, { over = true, color = Ui.C.yellow })
 	self.need.TextScaled = true
@@ -608,8 +607,11 @@ function Lock.pose(self: any)
 	-- Падает из-под арки, из-за головы хозяина: верх цепи висит на месте, нижняя часть с замком летит вниз и вперёд. Перед лицом у него -Z.
 	-- Кто держит морду низко, роняет его из-под подбородка: замок вылетает перед мордой и качелью уходит под неё.
 	local x = self.fall.x
-	for _, g in self.signs do
-		g.Enabled = not self.loose -- пока замок летит из-за хозяина, надписи светили бы сквозь него
+	if not b then -- пока замок летит из-за хозяина, надписи светили бы сквозь него
+		local home = if self.loose then nil else rig.model
+		if self.plate.Parent ~= home then
+			self.plate.Parent, self.bar.Parent = home, home
+		end
 	end
 	local from = WORLD[self.host.id].drop
 	local ahead = if from then -from[2] * sin(clamp(x / from[1], 0, 1) * pi / 2) else 6.5 * clamp(x / 9, 0, 1)

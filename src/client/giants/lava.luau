@@ -74,7 +74,7 @@ local function drops(g: G)
 				way = if math.abs(gap) > 2 or math.abs(x) < 4 then (if gap >= 0 then 1 else -1) else -math.sign(x)
 				if t > late - lead then
 					g.data.way[n] = way
-					if n == 1 or ahead < 50 then
+					if n == 1 or ahead < 70 then
 						g.data.kick = way
 					end
 				end
@@ -83,7 +83,7 @@ local function drops(g: G)
 				g.data.off[n] = math.clamp(x - way * (if ahead < 60 then 2.3 else 0), -INSIDE, INSIDE) - x
 			end
 			local put = x + g.data.off[n]
-			local power = step(t, late - lead, late - (if n == 1 then 0 else 0.12)) * (1 - step(t, late + 0.3, late + 0.5)) * math.clamp((ahead + 18) / 8, 0, 1) * math.clamp((62 - ahead) / 8, 0, 1)
+			local power = step(t, late - lead, late - (if n == 1 then 0 else 0.12)) * (1 - step(t, late + 0.3, late + 0.5)) * math.clamp((ahead + 18) / 8, 0, 1) * math.clamp((88 - ahead) / 10, 0, 1)
 			local edge = put + way * (BESIDE - 45 * (1 - power))
 			if way > 0 then
 				low = math.max(low, edge)

@@ -5,8 +5,8 @@ from giant_kit import *
 N = 8; rim = lambda i: 2 * math.pi * i / N
 bones = {'Core': (None, (0, 0, 0), (0, 0, .5)), 'Nose': ('Core', (0, 0, -.7), (0, 0, -1)), 'Tail1': ('Core', (0, 0, .5), (0, 0, .8)), 'Tail2': ('Core', (0, 0, .85), (0, 0, 1.1)), 'Tail3': ('Core', (0, 0, 1.05), (0, 0, 1.2)),
  **{f'Rim{i + 1}': ('Core', (.8 * math.cos(rim(i)), .8 * math.sin(rim(i)), 0), (math.cos(rim(i)), math.sin(rim(i)), 0)) for i in range(N)}, **{f'Bit{i}': ('Core', (0, 0, 0), (0, 0, .2)) for i in (1, 2, 3)}}
-m = Model('giant_goo', dict(Main='#ff7000', Glow='#ff7000'), bones, gait='walk')
-m.flat = 0; m.lit = lambda v: .97      # раскалённая: глубокой тени на ней не бывает
+m = Model('giant_goo', dict(Main='#ff7a0a', Glow='#ff7a0a'), bones, gait='walk')
+m.flat = 0; m.lit = lambda v: .66      # раскалённая: глубокой тени на ней не бывает
 S = 24      # граней по кругу, по три на кость
 def side_w(a):      # угол делят два соседних бока, вес переходит плавно: языки круглые
     x = (a / (2 * math.pi) * N) % N; i = int(x); f = x - i; f = f * f * (3 - 2 * f); return {f'Rim{i % N + 1}': 1 - f, f'Rim{(i + 1) % N + 1}': f}

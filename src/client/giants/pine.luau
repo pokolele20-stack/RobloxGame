@@ -423,7 +423,7 @@ local look: Giants.Look = {
 					if late > -0.13 then
 						local power = (if late < 0 then 1 else math.min(1, spot.up)) * math.clamp((ahead + 20) / 8, 0, 1) * math.clamp((60 - ahead) / 8, 0, 1)
 						-- Голова шире лапы. Слабеет вместе с валом: граница отъезжает.
-						local edge = spot.home + spot.way * ((if i == 3 then 19 else 17.5) - 40 * (1 - power))
+						local edge = spot.home + spot.way * ((if i == 1 then 16.5 else 19.5) - 40 * (1 - power))
 						if spot.way > 0 then
 							left = math.max(left, edge)
 						else

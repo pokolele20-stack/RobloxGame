@@ -554,6 +554,9 @@ local function swing(u: number, x: number, behind: Spot, ahead: Spot): (Spot, Sp
 	if phase == "start" then
 		look.y = math.min(look.y, 21) -- йети взлетает высоко: выше взгляд не поднимаем, сани остаются в нижней трети кадра
 	end
+	if phase == "ride" and Guard.tall > 0 then
+		look.y = math.min(17 + Guard.up * 0.3, 30) * (1 - e) + ahead.y * e -- падает с неба: объектив шире, поэтому и смотреть можно выше
+	end
 	return pos, look
 end
 
@@ -620,7 +623,7 @@ local function camera(dt: number, s: Sim.State)
 		pos, look = swing(math.clamp((since - turn) / BACK, 0, 1), s.x, pos, look)
 		-- Хранитель далеко: объектив длиннее, и отпускает, когда он приземлился.
 		local near = math.clamp((since - Guard.pre) / Guard.fly, 0, 1)
-		wantFov = if since < turn then (if phase == "start" or Guard.tall > 0 then 62 else 54 + 8 * near * near) else wantFov
+		wantFov = if since < turn then (if phase == "start" then 62 elseif Guard.tall > 0 then 78 - 6 * near else 54 + 8 * near * near) else wantFov
 		rate = 60
 	end
 	local function follow(now: Spot?, want: Spot): Spot

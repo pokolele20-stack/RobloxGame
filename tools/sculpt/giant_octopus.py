@@ -72,7 +72,7 @@ def limb(n, x, y, mirror):
     # цвет: лайм, жёлтый, апельсин; низ светлый, у плеча лаймовый: телесный в тени дуги становился серой палкой перед мордой
     first = len(m.t); m.loft(G, ['Main'], [wa(n, s) for s in T] + [wa(n, 1)], 'web_round_arm' + n, mirror=mirror)      # web: кольца нужны для сгиба, экспорт их не склеивает
     for q in m.t[first:]:
-        c = q[1].mean(0); s = -(c[1] - y) / LEN; no = np.cross(q[1][1] - q[1][0], q[1][2] - q[1][0]); q[0] = ('Belly' if s > .5 else 'Light') if no[2] < -.5 * np.linalg.norm(no) else ('Main' if s < .27 else 'Light' if s < .42 else 'Yellow' if s < .72 else 'Orange')
+        c = q[1].mean(0); s = -(c[1] - y) / LEN; no = np.cross(q[1][1] - q[1][0], q[1][2] - q[1][0]); q[0] = ('Belly' if s > .5 else 'Light' if s > .4 else 'Main') if no[2] < -.5 * np.linalg.norm(no) else ('Main' if s < .27 else 'Light' if s < .42 else 'Yellow' if s < .72 else 'Orange')
     for s in (.25, .345, .44, .535):      # присоски по одной, на лопатке в два ряда
         k = t(s) * .62; r1 = w(s) * .86; p = o + A(0, -LEN * s, -k * .84); q = lambda r, z: [p + A(math.cos(a) * r * r1, math.sin(a) * r * r1, -z) for a in np.arange(7) * 2 * math.pi / 7]; m.loft([q(.9, -.14), q(1, .2), q(.52, .22)], ['Pink', 'JamL'], [wa(n, s)] * 3, 'suck' + n, mirror=mirror)
     for s, x_ in ((.7, .5), (.78, .8), (.86, .8), (.93, .55)):

@@ -289,7 +289,6 @@ local function limb(g: G, n: number, body: CFrame, clock: number)
 		end
 		at[i], along[i], ups[i] = p, way, up
 	end
-	if _G.ARM then local z="" for i=2,#CUT do z ..= string.format(" %d", math.deg(math.acos(math.clamp(along[i-1]:Dot(along[i]),-1,1)))) end print("УГОЛ", n, string.format("%.2f", g.t), z) end
 	local carry: { Vector3 } = { ups[1] }
 	for i = 2, WRIST do
 		local axis = along[i - 1]:Cross(along[i])

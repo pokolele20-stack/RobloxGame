@@ -2,7 +2,7 @@
  "id": "giant_goo",
  "skin": true,
  "assetId": 116899395205133,
- "mark": "bc8819b61140",
+ "mark": "7ba6cd577ded",
  "tris": 988,
  "size": [
   1.97,
@@ -781,7 +781,7 @@
  },
  "wing": {},
  "slots": {
-  "Main": "#ff7000",
-  "Glow": "#ff7000"
+  "Main": "#ff7a0a",
+  "Glow": "#ff7a0a"
  }
 }

@@ -80,7 +80,7 @@ return {
 	["giant_crab:ice"] = "rbxassetid://109413154462324",
 	["giant_crab:normal"] = "rbxassetid://93173692395973",
 	["giant_crab:rainbow"] = "rbxassetid://132329539261295",
-	["giant_goo:normal"] = "rbxassetid://101139986066469",
+	["giant_goo:normal"] = "rbxassetid://71282269800027",
 	["giant_hippo:gold"] = "rbxassetid://93672970445747",
 	["giant_hippo:ice"] = "rbxassetid://95622876731727",
 	["giant_hippo:normal"] = "rbxassetid://133043370583485",
