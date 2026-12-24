@@ -29,6 +29,9 @@ def draw():
     f = noise(5, 24)[:1].repeat(N, 0) * .55 + noise(6, 7)[:1].repeat(N, 0) * .6; t = (1 - v) / 2
     save('aurora', S(0, .1, t) * np.exp(-np.clip(t - .1, 0, 1) * 3.1) * f * S(1, .85, t) * 1.25)
     save('streak', np.exp(-(v / .3) ** 2 * 3) * S(-1, .7, u) ** 1.6 * S(1, .93, u))
+    # Ветер: пряди воздуха вдоль ленты, по длине склеивается сама с собой, края тают.
+    q = u + .07 * np.sin(v * math.pi * 2) ; g = np.interp(q, np.linspace(-1.2, 1.2, 25), np.random.default_rng(8).random(25)); g2 = np.interp(q, np.linspace(-1.2, 1.2, 49), np.random.default_rng(9).random(49))
+    save('breeze', (.34 + .5 * g ** 1.6 + .35 * g2 ** 3) * S(1, .35, np.abs(u)))
     fl = []  # снежинка
     for i in range(6):
         c, s = math.cos(i * math.pi / 3), math.sin(i * math.pi / 3); q = lambda X, Y: (X * c - Y * s, X * s + Y * c)

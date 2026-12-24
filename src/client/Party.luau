@@ -88,7 +88,7 @@ local function chest(rig: Rig.Rig): CFrame
 end
 
 function Party.new(team: { Member }, sled: string): Party
-	local self: any = setmetatable({ pets = {}, lines = {}, pitch = 0, yaw = 0, bank = 0, cower = 0, tilt = 0, gust = 0, frame = CFrame.identity, sway = 0, swayV = 0, clock = 0, past = {}, jolt = nil }, Party)
+	local self: any = setmetatable({ pets = {}, lines = {}, pitch = 0, yaw = 0, bank = 0, cower = 0, tilt = 0, gust = 0, gustV = 0, frame = CFrame.identity, sway = 0, swayV = 0, clock = 0, past = {}, jolt = nil }, Party)
 	self.sled = Rig.new(sled, Rig.tall(sled) * SLED)
 	self.seat = ((self.sled.model:GetAttribute("seat") :: Vector3?) or Vector3.new(0, 2.4, 0.6)) * SLED
 
@@ -260,7 +260,11 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	self.tilt += (vx / 60 - self.tilt) * k
 	-- Боковой ветер: сани и звери кренятся по нему и мелко дрожат.
 	local wind = if s then Sim.wind(s) else 0
-	self.gust += (wind - self.gust) * (1 - math.exp(-dt * 9))
+	-- Порыв валит с размаху, а когда стих, упряжка качается обратно за середину и успокаивается.
+	for _ = 1, 2 do
+		self.gustV += ((wind - self.gust) * 130 - self.gustV * 6.5) * dt / 2
+		self.gust += self.gustV * dt / 2
+	end
 	local gust = -self.gust * (1 + 0.22 * math.sin(self.clock * 23))
 	local air = y > 0.4 or y < 0 -- под снегом чужие сани прячет CampView
 	local jolt = self.jolt
@@ -274,6 +278,7 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	end
 	local at = Path.frame(d, math.clamp(x + slip, -27, 27), y + 0.1 + hop)
 	self.frame = at * spin * CFrame.Angles(0, self.yaw, 0) * CFrame.Angles(self.pitch + if air then 0.1 else 0, -self.tilt * 0.35, -self.tilt * 0.3 + self.bank + gust * 0.42)
+	self.frame += Vector3.yAxis * (self.sled.size.X * 0.4 * math.abs(math.sin(gust * 0.42))) -- кренится через полоз, а не сквозь дорогу
 	if self.loot then
 		self.loot:place(self:seatFrame() * CFrame.new(0, 1, -2.1))
 	end
@@ -372,6 +377,7 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		if math.abs(gust) > 0.01 then
 			petAt *= CFrame.Angles(0, gust * 0.2, gust * (0.24 + 0.05 * math.sin(self.clock * 19 + i * 2)))
 		end
+		p.rig.gust = -gust * (1 + 0.45 * math.sin(self.clock * 31 + i * 2.3)) -- хвосты, уши и шерсть стелются по ветру
 		if bones == 0 and p.pose then
 			p.rig.at = petAt
 			p.rig:place(petAt * p.pose)

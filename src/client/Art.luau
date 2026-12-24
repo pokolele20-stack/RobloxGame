@@ -2,6 +2,7 @@
 -- Пишет tools/ui/fx.py upload: мягкие картинки частиц и дальние планы миров.
 return {
 	aurora = "rbxassetid://140553882007026",
+	breeze = "rbxassetid://83923327602159",
 	bubble = "rbxassetid://108719203589386",
 	candy_1 = "rbxassetid://107808120544779",
 	candy_2 = "rbxassetid://71089380139325",
