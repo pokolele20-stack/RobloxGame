@@ -88,7 +88,7 @@ end
 local function clear(e: any, d: number, half: number, power: number)
 	local g = gate :: any
 	local gap = d - g.d
-	over.back = if e.y == 0 then math.max(e.back, gap + half + 20) else e.back
+	over.back = if e.y == 0 then math.max(e.back, gap + half + (if over.even then 46 else 20)) else e.back -- с разбега дуга ниже, и он не вылетает за верх кадра
 	over.arc = e.arc
 	if e.y < 0 then
 		return -- выходит из-под земли уже за воротами
@@ -269,10 +269,10 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 		local power = if start then 2 else 1.6
 		if enter - dt <= 0 then
 			over.land = d + (if start then 0 else s.v * 0.45 * Guard.ENTER * 0.6)
-			clear(e, over.land, (gate :: any).half + rig.size.Z * 0.42, power)
+			over.even = e.y <= 0 and not start -- на ходу летит ровно, как сани под ним
+			clear(e, over.land, (gate :: any).half + rig.size.Z * 0.42, if over.even then 1 else power)
 			-- Из-под земли встаёт за санями и гонится прыжком: под упряжкой и перед ней дорогу не пробивает.
-			over.even = e.y < 0 and not start
-			if over.even then
+			if over.even and e.y < 0 then
 				over.back = math.max(e.back, over.land - (s.d - 18 - (rig.full or rig.size).Z * 0.5))
 			end
 			if e.y > 0 then

@@ -619,6 +619,8 @@ function RunView.update(dt: number)
 		swingSide = if s.x > 0 then -1 else 1
 		Guard.side = -swingSide
 		camPos, camLook = nil, nil
+		-- Камера потом облетает сани над обочиной: гриб или дерево там заслонили бы весь кадр. Склейка смотрит назад, пропажи не видно.
+		TrackView.clearing(s.d + s.v * 0.5, s.d + s.v * 1.7 + 30, swingSide * 50, 26)
 	end
 	-- Вывеска нового мира ждёт, пока хранитель покажется: морда и рёв ничем не закрыты.
 	if plaque and clock - enterAt > TURN + BACK * 0.7 then
