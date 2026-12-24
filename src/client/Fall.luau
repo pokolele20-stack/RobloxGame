@@ -232,7 +232,7 @@ end
 function Fall.pose(f: Fall, t: number)
 	local anim, m = f.rig.anim, f.m
 	local h = f.rig.height
-	anim.act = function(o: any, foot: { [string]: { number } }): number?
+	anim.tweak = function(o: any, foot: { [string]: { number } }): number?
 		if t < f.free then
 			local one, two = jolt(t, 0.284, 7), jolt(t, 0.679, 5)
 			local see = ease((t - 0.34) / 0.12)
