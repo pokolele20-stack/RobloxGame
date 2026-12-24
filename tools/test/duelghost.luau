@@ -29,6 +29,7 @@ local NETS = {
 for name, net in NETS do
 	local worst, back, jerk, drift, seconds = 0, 0, 0, 0, 0
 	local lost = 0
+	local skew, frames = 0, 0 -- на сколько в среднем он нарисован впереди своей ленты: полоса покажет это как отрыв
 	for seed = 1, 12 do
 		local real, parts = ride(seed * 91, net[4])
 		local g = Ghost.new(seed * 91, 3)
@@ -50,12 +51,16 @@ for name, net in NETS do
 			back = math.min(back, v) worst = math.max(worst, v)
 			if speed and crash < 0 and clock > 0.5 and not g.ended then jerk = math.max(jerk, math.abs(v - speed)) end
 			speed, was = v, g.d
-			if g.dry == 0 and clock > 4 then drift = math.max(drift, math.abs(g.d - g.now.d)) end
+			if g.dry == 0 and clock > 4 then drift = math.max(drift, math.abs(g.d - g.now.d))
+				local a, b = g.was, g.now
+				if b.t > a.t then skew += g.d - (a.d + (b.d - a.d) * math.clamp((g.play - a.t) / (b.t - a.t), 0, 1)) frames += 1 end
+			end
 		end
 		if not g.ended or math.abs(g.s.d - real.d) > 1e-6 then lost += 1 end
 		seconds = math.max(seconds, g.delay)
 	end
 	check(name .. ": приезжает туда же", lost == 0, lost)
+	check(name .. ": полоса не врёт", math.abs(skew / frames) < 1, string.format("%.2f studs", skew / frames))
 	check(name .. ": назад не едет", back >= 0, back)
 	check(name .. ": быстрее настоящего не летает", worst < 330, math.floor(worst))
 	check(name .. ": скорость меняется плавно", jerk <= 15.01, string.format("%.1f studs/с за кадр, расхождение с лентой %.1f studs, запас %.2f с", jerk, drift, seconds))

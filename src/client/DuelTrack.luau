@@ -51,6 +51,7 @@ local function reach(a: number, b: number, x: number): number
 end
 
 local function build(lane: Lane, chunk: Chunk)
+	local HALF = if lane.plain then HALF + 18 else HALF -- у пьедестала площадь: звери обоих не лезут на бортик
 	local z, from = lane.zone, chunk.index * CHUNK
 	local rand = Track.rng(chunk.index * 131 + 7 + lane.side * 977)
 	local items = if lane.plain then {} else Rules.chunk(seed, chunk.index)

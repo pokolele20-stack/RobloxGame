@@ -576,6 +576,7 @@ local function podium()
 		if phase ~= "podium" then
 			return
 		end
+		Hud.hush()
 		local who = charOf(info.id) or Env.player.Character
 		local hisTeam, myTeam = Party.parse(info.team), Party.parse(Env.player:GetAttribute("Team") :: string?)
 		sweep()
@@ -693,7 +694,7 @@ function DV.update(dt: number)
 				Net.Send("Duel.Tape", Tape.cut(tape, s))
 			end
 		end
-		table.insert(mine, { t = clock, d = s.d })
+		table.insert(mine, { t = s.t, d = s.d })
 		if #mine > 400 then
 			table.remove(mine, 1)
 		end
@@ -727,7 +728,7 @@ function DV.update(dt: number)
 	end
 	local d = s.d + me.coast
 	local delta = g.d + Ghost.FORE - d
-	gap = if g.ended then s.d - g.s.d elseif me.gone >= 0 then s.d - (g.d + (if clock < 2.6 then Ghost.FORE else 0)) else past(clock - g.delay) - g.d - (if clock < 2.6 then (past(clock - g.delay) - g.d) * (1 - smooth(clock / 2.6)) else 0)
+	gap = if g.ended then s.d - g.s.d elseif me.gone >= 0 then s.d - (g.d + (if clock < 2.6 then Ghost.FORE else 0)) else past(g.play) - g.d - (if clock < 2.6 then (past(g.play) - g.d) * (1 - smooth(clock / 2.6)) else 0)
 	-- Когда рядом, каюры поглядывают друг на друга.
 	local near = math.clamp(1 - math.abs(delta) / 50, 0, 1)
 	me.look = if (clock % 7) < 0.9 and near > 0.3 then -0.8 else 0

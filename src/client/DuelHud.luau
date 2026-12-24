@@ -277,17 +277,17 @@ function DH.result(r: any, his: { id: number, name: string }, rematch: () -> (),
 		if best then
 			Ui.cup(p, UDim2.new(0.5, 62, 0, 34), 56).Rotation = 10
 		end
-		Ui.text(p, row.name, UDim2.fromOffset(10, 98), UDim2.new(1, -20, 0, 22), Ui.fitpx(row.name, 210, 18, true), { raw = true })
+		Ui.text(p, row.name, UDim2.fromOffset(10, 93), UDim2.new(1, -20, 0, 26), Ui.fitpx(row.name, 210, 24, true), { raw = true })
 		Ui.text(p, if r.left and i == 2 then L.t("duel_gone") else L.t("far", L.far(row.far)), UDim2.fromOffset(6, 116), UDim2.new(1, -12, 0, 38), if r.left and i == 2 then 24 else 34)
 	end
 	local prize = Ui.panel(f, UDim2.fromOffset(26, 276), UDim2.new(1, -52, 0, 92), if r.coins > 0 then C.leaf else C.blue, nil, "plank")
 	if r.coins > 0 then
 		Ui.sticker(prize, "coin", UDim2.fromOffset(56, 40), UDim2.fromOffset(92, 92)).Rotation = -6
-		Ui.text(prize, "+" .. L.num(r.coins), UDim2.fromOffset(108, 0), UDim2.new(0, if r.cup then 170 else 360, 1, -6), 42, { align = LEFT })
+		Ui.text(prize, "+" .. L.num(r.coins), UDim2.fromOffset(108, 0), UDim2.new(0, if r.cup then 146 else 360, 1, -6), 42, { align = LEFT })
 		if r.cup then
-			Ui.cup(prize, UDim2.new(1, -166, 0.5, -3), 68)
-			Ui.text(prize, "+1", UDim2.new(1, -126, 0, 0), UDim2.new(0, 60, 1, -6), 42, { align = LEFT })
-			Ui.text(prize, L.t("duel_total", r.wins), UDim2.new(1, -70, 0, 0), UDim2.new(0, 62, 1, -6), 20)
+			Ui.cup(prize, UDim2.new(1, -190, 0.5, -3), 68)
+			Ui.text(prize, "+1", UDim2.new(1, -154, 0, 0), UDim2.new(0, 60, 1, -6), 42, { align = LEFT })
+			Ui.text(prize, L.t("duel_total", r.wins), UDim2.new(1, -96, 0, 0), UDim2.new(0, 92, 1, -6), Ui.fitpx(L.t("duel_total", r.wins), 84, 24, true))
 		end
 	else
 		local text = L.t(if r.real == false then "duel_none" else "duel_unpaid")

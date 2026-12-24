@@ -904,6 +904,10 @@ local function clearPop()
 		shown = nil
 	end
 end
+function Hud.hush() -- сцена началась: слова заезда уходят
+	waiting = nil
+	clearPop()
+end
 -- В заезде говорит что-то одно: пока висит урок или вывеска мира, крупное слово ждёт, мелкое пропускается.
 function Hud.pop(text: string, small: boolean?, pic: string?)
 	if ride.Visible and boarded() then

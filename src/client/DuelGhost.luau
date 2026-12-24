@@ -69,7 +69,7 @@ function Ghost.step(g: Ghost, dt: number, clock: number, react: (Sim.State, { Si
 	elseif g.delay > Ghost.DELAY then
 		g.delay -= dt * 0.06
 	end
-	local rate = math.clamp(1 + (want - g.play) * 2.5, 0.4, 1.6)
+	local rate = math.clamp(1 + (want - g.play - dt) * 2.5, 0.4, 1.6)
 	local before = g.play
 	g.play = if want <= 0 then 0 else math.clamp(g.play + dt * rate, g.play, math.max(g.play, math.min(g.buf, want + 0.05)))
 	g.dry = if g.play - before < dt * 0.3 and clock > g.delay then g.dry + dt else 0
@@ -100,7 +100,8 @@ function Ghost.step(g: Ghost, dt: number, clock: number, react: (Sim.State, { Si
 	end
 	-- Едет со скоростью ленты и плавно сходится с ней. Без ленты катится дальше и постепенно встаёт.
 	local gain = if g.dry > 0.05 then 1.4 else 6
-	local fast = speed * math.exp(-g.dry * 0.9) + (goal - g.d) * gain
+	local roll = speed * math.exp(-g.dry * 0.9)
+	local fast = roll + (goal - g.d - roll * dt) * gain -- сходится к месту, где он будет в конце этого шага
 	local grip = 900 * dt
 	g.v = math.max(0, g.v + math.clamp(fast - g.v, -grip, grip))
 	g.d += g.v * dt

@@ -4,6 +4,7 @@ local Rules, Sim, Tape = require(Shared.Duel), require(Shared.Sim), require(Shar
 local Controls, DuelView, DuelHud = mod("Controls"), mod("DuelView"), mod("DuelHud")
 Hud.init() Windows.init() Camp.build() DuelHud.init()
 Hud.fade = function(act) act() end
+DuelView.show = function(r, his) DuelHud.result(r, his, function() end, function() end) end
 local pets, t = team({ "storm_wolf:normal:200", "snow_markhor:normal:120", "sun_lion:gold:60" })
 State.set(state({ speed = 1e13, pets = pets, team = t, best = 3000, runs = 9, sled = "sled_husky", world = 8, wins = 4, settings = { g_done = true } }))
 -- Соперник: свой персонаж и своя упряжка.
@@ -38,6 +39,7 @@ local FPS = 30
 local each = nil -- что делать после каждого шага
 local slipMine, slipHis, reel, hisPart = nil, nil, nil, 0
 local hisDead, myDead = false, false
+local beats = 0
 local function tick()
 	now += 1 / FPS
 	-- Лента соперника со своей задержкой сети.
@@ -50,6 +52,7 @@ local function tick()
 	while line[1] and line[1][1] <= now do DuelView.push(line[1][2], line[1][3]) table.remove(line, 1) end
 	Controls.read = function() return { steer = if mySim and not myDead then wheel(mySim, slipMine) else 0, jump = false, nitro = mySim ~= nil and mySim.energy > 0.9 and not myDead } end
 	World.update(1 / FPS) DuelView.update(1 / FPS) mod("Aura").update(1 / FPS) mod("Fx").update(1 / FPS) Rig.flush()
+	beats += 1 if beats % 30 == 0 then task.wait() end -- без передышки облако обрывает длинную сцену
 	if each then each() end
 end
 local function run(sec) for _ = 1, math.floor(sec * FPS + 0.5) do tick() end end

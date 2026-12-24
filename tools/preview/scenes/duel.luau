@@ -1,19 +1,18 @@
--- Гонка вдвоём кадрами. duel:<мой мир>:<его мир>[:ru][:phone][:<часть>], часть: line выезд и отсчёт, ride езда рядом, catch поимка, end награждение, cost цена кадра числами. Без части все.
+-- Гонка вдвоём кадрами. duel:<мой мир>:<его мир>[:ru][:phone]:<часть>, часть: line выезд и отсчёт, ride езда рядом, catch поимка, end награждение, near каюры крупно. Все сразу в один ответ облака не влезают.
 local arg = string.split("--ARG", ":")
 local mineW, hisW = tonumber(arg[1]) or 1, tonumber(arg[2]) or 3
 local has = function(w) return table.find(arg, w) ~= nil end
-local all = not (has("line") or has("ride") or has("catch") or has("end") or has("cost"))
 mod("L10n").ru = has("ru")
 if has("phone") then env.view = Vector2.new(844, 390) end
 local tail = `{mineW}{hisW}` .. (if has("ru") then "_ru" else "") .. (if has("phone") then "_phone" else "")
 --DUO
 local SEED = 777
-if all or has("line") then
+if has("line") then
 	begin(SEED)
 	local at = 0
 	for i, x in { 0.5, 1.5, 2.6, 3.2, 3.7, 4.3, 5.0, 6.7 } do run(x - at) at = x shot(`d{tail}_a{i}`) end
 end
-if all or has("ride") then
+if has("ride") then
 	begin(SEED)
 	run(Rules.LEAD_IN)
 	local at = 0
@@ -23,7 +22,22 @@ if all or has("ride") then
 	cam.CFrame = CFrame.lookAt(Path.frame(1600 + mySim.d - 90, 40, 95).Position, Path.frame(1600 + mySim.d + 60, 40, 0).Position) cam.FieldOfView = 70
 	shot(`d{tail}_top`, "3d")
 end
-if all or has("catch") then
+if has("near") then
+	begin(SEED)
+	local cam, Path = WS.CurrentCamera, mod("Path")
+	run(Rules.LEAD_IN - 3.6)
+	local at = Rules.LEAD_IN - 3.6
+	for i, x in { Rules.LEAD_IN - 3.6, Rules.LEAD_IN + 3, Rules.LEAD_IN + 6 } do
+		run(x - at) at = x
+		for k = 1, 2 do
+			local d, side = 1600 + (if k == 1 then mySim.d else his.d + 10), if k == 1 then mySim.x else 80 + his.x
+			if x < Rules.LEAD_IN then d, side = 1600 - 6, if k == 1 then 0 else 80 end
+			cam.CFrame = CFrame.lookAt(Path.frame(d + 16, side - 22, 13).Position, Path.frame(d + 2, side, 5).Position) cam.FieldOfView = 60
+			shot(`d{tail}_n{i}{k}`, "3d")
+		end
+	end
+end
+if has("catch") then
 	begin(SEED)
 	run(Rules.LEAD_IN + 5)
 	hisDead = true
@@ -38,7 +52,7 @@ if all or has("catch") then
 	for i, x in { 0.6, 1.5, 2.9, 4.5 } do run(x - at) at = x shot(`d{tail}_k{i}`) end
 	myDead = false
 end
-if all or has("end") then
+if has("end") then
 	local wait = task.wait
 	for i, how in { "won", "lost", "draw" } do
 		begin(SEED) run(Rules.LEAD_IN + 3)
