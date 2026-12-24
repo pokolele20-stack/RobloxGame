@@ -140,4 +140,4 @@ export const SHOTS = [
 const word = (text, a, b, more = {}) => ({ kind: 'words', text, a, b, px: 122, y: .8, ...more }), far = (text, id, a, back) => ({ kind: 'plate', text, a: [id, a], b: [id, 1], back, ink: 'FFFFFF', px: 104, y: .14 });
 export const SAY = [far('4,997 m', 'wall1', .4, 'E8433F'), far('4,998 m', 'wall2', .28, 'E8433F'), far('4,999 m', 'wall3', .3, 'E8433F'), word('He gave\nit all away', ['give1', .1], ['give3', .3], { y: .8 }), { kind: 'odds', text: '0', tag: 'Speed', back: '35A2FF', ink: 'FFFFFF', a: ['zero', .3], b: ['laugh', 1], y: .13 },
   { kind: 'count', from: 0, to: 90000, a: ['mill', 0], b: ['mill', 1], ramp: [.12, .92], tag: 'Speed', back: '35A2FF', ink: 'FFFFFF', y: .13, px: 170 }, far('5,000 m', 'pass', .72, '3FDC5A'), far('11,499 m', 'next', .42, 'E8433F'), { kind: 'title', text: 'Race a Yeti', tag: 'on Roblox', a: ['again', .42], b: ['again', 1], y: .115 }];
-export const COVER = ['wall2', 24];
+export const COVER = ['give2', 9];
