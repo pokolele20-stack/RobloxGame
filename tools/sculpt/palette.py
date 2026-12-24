@@ -15,6 +15,7 @@ def mutate(h, kind, i, n):
 src = (root / 'tools/sculpt/lib.py').read_text(); a = src.index('def ramp('); env = {'np': np, 'A': lambda *v: np.array(v, float)}; exec(src[a:src.index('def _bez(')], env); ramp = env['ramp']      # lib.py тянет Blender, берём одну функцию
 new, jobs = {}, []
 for look, d in models.items():
+    if d.get('palette') or d.get('looks'): continue
     base = [c.lstrip('#').upper() for c in d['slots'].values()]
     for k in ('normal', 'ice', 'gold', 'rainbow'):
         key = f'{look}:{k}'; col = base if k == 'normal' else [mutate(c, k, i, len(base)) for i, c in enumerate(base)]; o = old.get(key)
@@ -23,6 +24,8 @@ for look, d in models.items():
 for p in (root / 'assets/models').glob('kit_*.json'):       # наборы предметов: одна палитра на 32 цвета
     col = [c.lstrip('#').upper() for c in json.loads(p.read_text())['slots'].values()]; o = old.get(p.stem); new[p.stem] = {'colors': col, 'id': o['id'] if o and o['colors'] == col else None}
     if not new[p.stem]['id']: jobs.append(p.stem)
+for look, d in models.items():      # замок ворот: свой вид на каждый мир, без мутаций
+    for k, col in d.get('looks', {}).items(): key = f'lock_{k}:normal'; col = [c.lstrip('#').upper() for c in col]; o = old.get(key); new[key] = {'colors': col, 'id': o['id'] if o and o['colors'] == col else None}; jobs += [] if new[key]['id'] else [key]
 def up(key):
     c = new[key]['colors']; g = np.zeros((64, 256, 3)); n = 32 if key.startswith('kit_') else 16; w = 256 // n
     for i in range(n):
@@ -32,5 +35,7 @@ def up(key):
 print('палитр', len(new), 'к загрузке', len(jobs))
 if '--dry' not in sys.argv:
     with cf.ThreadPoolExecutor(4) as ex: [print(*x) for x in ex.map(up, jobs)]
+for look, d in models.items():      # хозяин ворот берёт палитру набора своего мира
+    if d.get('palette'): new[f'{look}:normal'] = new[d['palette']]
 store.write_text(json.dumps(new, indent=0))
 (root / 'src/shared/Palettes.luau').write_text('--!strict\n-- Пишет tools/sculpt/palette.py. Ключ: питомец:мутация.\nreturn {\n' + ''.join(f'\t["{k}"] = "rbxassetid://{v["id"]}",\n' for k, v in sorted(new.items()) if v['id'] and ':' in k) + '} :: { [string]: string }\n')

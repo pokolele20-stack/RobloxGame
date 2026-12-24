@@ -21,6 +21,8 @@ local Hatch = require(script.Parent.Hatch)
 local Path = require(script.Parent.Path)
 local Leap = require(Shared:WaitForChild("Leap"))
 local Guard = require(script.Parent.Guard)
+local Gate = require(script.Parent.Gate)
+local GateFilm = require(script.Parent.GateFilm)
 local Giants = require(script.Parent.Giants)
 local World = require(script.Parent.World)
 local Fx = require(script.Parent.Fx)
@@ -52,7 +54,8 @@ local skid = 0 -- сколько studs они ещё проедут
 local enterAt = -1 -- когда начался выход нового хранителя
 local gate: number? = nil -- мир, чей хранитель ещё не вышел: он прыгает через ворота, когда сани от них отъедут
 local swingSide = 1 -- с какой стороны от упряжки камера в сцене
-local brake = { from = 0, long = 0, time = 1, power = 2 } -- закрытые ворота: откуда тормозим, сколько ехать, за сколько секунд и насколько резко
+local film: any = nil -- сцена у закрытых ворот
+local opening: any = nil -- ворота, которые распахнутся перед игроком впервые
 local bigger = 1 -- рост хранителя: во время события йети больше
 local recordAt = 0
 local HERO_TEAM = "inferno_dragon:normal:16,astral_leviathan:normal:13,spirit_stag:normal:16,storm_wolf:normal:17"
@@ -184,7 +187,7 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	local start = home or 1
 	local s = Sim.new(seed, stats, intro, done, start, open, calm)
 	sim = s
-	TrackView.start(seed, intro, s.from, s.stop, if s.stop then (open :: number) + 1 else nil)
+	TrackView.start(seed, intro, s.from, s.stop, if s.stop then (open :: number) + 1 else nil, if intro then nil else GateFilm.fresh(s.from, s.stop))
 	-- Первый заезд везёт взятая взаймы легендарная упряжка: видно, к чему идти.
 	party = crew or Party.new(Party.parse(if intro then HERO_TEAM else Env.player:GetAttribute("Team") :: string?), if intro then "sled_husky" else (Env.player:GetAttribute("Sled") :: string?) or "sled_start");
 	(party :: any).loud = true
@@ -221,6 +224,15 @@ local function stop()
 	phase = "off"
 	Lessons.reset()
 	RunView.active = false
+	if film then
+		film:finish()
+		film = nil
+	end
+	if opening then
+		opening:finish()
+		opening = nil
+	end
+	Hud.film(false)
 	TrackView.clear()
 	if party then
 		party:destroy()
@@ -253,7 +265,7 @@ local function finish()
 	if phase ~= "won" and phase ~= "gate" then
 		phase = "waiting"
 	end
-	local result = Net.Request("Run.Finish", Tape.cut(tape, s))
+	local result = Net.Request("Run.Finish", Tape.cut(tape, if film then film.ended else s))
 	Hud.fade(function()
 		stop()
 		local root = character()
@@ -456,18 +468,15 @@ local function react(s: Sim.State, events: { Sim.Event })
 		elseif e.kind == "caught" then
 			caught()
 		elseif e.kind == "gate" then
-			-- Ворота закрыты: сани тормозят перед ними, хранитель остаётся рычать позади.
-			local shut = Zones.list[e.value :: number]
+			-- Ворота закрыты: дальше сцену ведёт GateFilm.
 			phase, clock = "gate", 0
 			flight, s.nitro, s.boost, s.ghost = false, 0, 0, 1e3
 			Lessons.reset()
-			local long = math.max(30, shut.start - (party :: any).length - 14 - s.d)
-			local time = math.clamp(2 * long / s.v, 1.6, 4.2)
-			brake = { from = s.d, long = long, time = time, power = math.max(1.3, s.v * time / long) }
-			Hud.gate(e.value :: number)
-			Sound.play("zone")
 			send()
-			task.delay(time + 1.5, finish)
+			local ended: any = { d = s.d, x = s.x } -- дальше сани ведёт сцена, а сервер сверяет место, где кончилась лента
+			film = GateFilm.shut(e.value :: number, s, party)
+			film.ended = ended
+			Hud.film(true)
 		elseif e.kind == "finish" then
 			-- Ушёл от йети: упряжка докатывается, он отстаёт. Лист итога приходит, когда это уже видно.
 			phase = "won"
@@ -504,6 +513,15 @@ local BACK = 0.8
 local function camera(dt: number, s: Sim.State)
 	local cam = Env.camera()
 	cam.CameraType = Enum.CameraType.Scriptable
+	if film then
+		local at, angle = film:view()
+		if at then
+			cam.FieldOfView = angle
+			cam.CFrame = at * Fx.shakeOffset(dt)
+			camPos, camLook = nil, nil
+			return
+		end
+	end
 	-- Чем ближе хранитель, тем дальше камера: он входит в кадр сбоку, дорога и сани остаются открыты.
 	local danger = math.clamp((58 - Guard.lead) / 50, 0, 1)
 	local clear = math.max(0, Guard.ASIDE - (Guard.x - s.x) * Guard.side) -- хранителю не хватило места сбоку: камера отходит в другую сторону
@@ -515,6 +533,13 @@ local function camera(dt: number, s: Sim.State)
 	for i = 2, #Zones.list do
 		local near = 1 - math.clamp((math.abs(s.d + pos.d - Zones.list[i].start) - 22) / 40, 0, 1)
 		pos.y += (math.min(pos.y, 17) - pos.y) * near * near * (3 - 2 * near)
+	end
+	local near = 0
+	if opening then -- ворота распахиваются: камера наезжает на замок, потом ныряет под арку
+		local low
+		near, low = opening:camera(s)
+		pos.y += (math.min(pos.y, 11 + tall * 0.3) - pos.y) * low
+		look.y += 12 * low
 	end
 	local wantFov = 60 + math.clamp((s.v - 60) / 140, 0, 1) * 8 + danger * 14 + (if s.nitro > 0 then 14 elseif s.boost > 0 then 7 else 0) + lift
 	local rate = 14
@@ -555,8 +580,16 @@ local function camera(dt: number, s: Sim.State)
 	local cutTo = camPos == nil
 	local p, l = follow(camPos, pos), follow(camLook, look)
 	camPos, camLook = p, l
+	if near > 0 then
+		-- Наезд поверх сглаженной камеры: когда он кончится, она уже на своём месте.
+		local gap = opening.g - s.d
+		l = { d = l.d + (gap - l.d) * near, x = l.x * (1 - near), y = l.y + (27 - l.y) * near }
+		cam.FieldOfView = fov + (math.clamp(math.deg(2 * math.atan(33 / (gap - p.d))), 12, 70) - fov) * near
+	end
 	fov += (wantFov - fov) * (if cutTo then 1 else 1 - math.exp(-dt * 5))
-	cam.FieldOfView = fov
+	if near == 0 then
+		cam.FieldOfView = fov
+	end
 	cam.CFrame = CFrame.lookAt(Path.frame(s.d + p.d, p.x, p.y).Position, Path.frame(s.d + l.d, l.x, l.y).Position) * CFrame.Angles(0, 0, if phase == "ride" then -s.vx / 1500 else 0) * Fx.shakeOffset(dt)
 end
 
@@ -594,6 +627,9 @@ function RunView.update(dt: number)
 		-- Кадр сначала записывается, потом играется по записи: сервер по той же ленте получит тот же заезд.
 		local input = Controls.read() :: Sim.Input
 		dt *= Lessons.update(dt, s, input)
+		if opening then
+			dt *= opening:step(real, s, party)
+		end
 		input.revive, saved = saved, false
 		dt, input = Tape.write(tape, real, dt, input)
 		Tape.ride(s, dt, input, react)
@@ -612,22 +648,27 @@ function RunView.update(dt: number)
 		s.vx, s.y = s.vx * math.exp(-dt * 6), s.y * math.exp(-dt * 7)
 		s.lead += 45 * dt
 	elseif phase == "gate" then
-		local u = math.min(1, clock / brake.time)
-		local d = brake.from + brake.long * (1 - (1 - u) ^ brake.power)
-		s.v = (d - s.d) / math.max(dt, 1e-3)
-		s.d = d
-		s.vx, s.y = s.vx * math.exp(-dt * 4), s.y * math.exp(-dt * 7)
-		s.x *= math.exp(-dt * 1.2)
-		s.lead += 60 * dt
-		s.t += dt
-		if s.v < 6 then
-			mood = "idle"
+		mood = film:step(dt, s)
+		if film.t > GateFilm.SKIP and not film.over then
+			Hud.skippable()
+		end
+		if film.over and not film.done then
+			film.done = true
+			task.spawn(finish)
 		end
 	else
 		mood = "idle"
 	end
 
 	TrackView.update(s.d, s.t, dt)
+	if TrackView.fresh and not opening then
+		opening = GateFilm.await(TrackView.fresh)
+		TrackView.fresh = nil
+	elseif opening and opening.over then
+		opening:finish()
+		opening = nil
+	end
+	Gate.update(real, s.d, party.frame.Position + Vector3.new(0, 6, 0))
 	updateWild(dt, s)
 	Giants.update(dt, s)
 	if recordAt > 200 and s.d > recordAt then
@@ -669,12 +710,18 @@ function RunView.update(dt: number)
 		if Giants.busy(3) then
 			Guard.side = -1 -- великан справа, хранитель обходит слева и держится дальше
 		end
-		Guard.calm = Lessons.busy() or Giants.busy(1.8) or phase == "won" or phase == "gate"
+		Guard.calm = Lessons.busy() or Giants.busy(1.8) or phase == "won"
 		-- Выход хранителя идёт с обычной скоростью, даже когда сани замедлены.
-		Guard.chase(if enterAt >= 0 and clock - enterAt < TURN then real else dt, s, phase == "start", if gate then Zones.list[gate].start - 34 else nil)
+		Guard.chase(if enterAt >= 0 and clock - enterAt < TURN then real else dt, s, phase == "start", if film then film.hold elseif gate then Zones.list[gate].start - 34 else nil)
 	end
 	camera(dt, s)
-	Hud.run(s, dt, phase == "start")
+	if not film or not film.counted then -- кадр, в котором упёрлись в ворота, тоже на табло
+		if film then
+			film.counted = true
+		end
+		Hud.run(s, dt, phase == "start")
+		Hud.clear(opening ~= nil and opening.t >= 0 and opening.t < 1.1)
+	end
 end
 
 return RunView

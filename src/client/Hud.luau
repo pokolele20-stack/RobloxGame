@@ -283,6 +283,7 @@ local function buildCamp()
 
 	-- Восемь миров: открытые цветные, у ближайшего закрытого полоса, сколько «Скорости» набрано.
 	local strip = Ui.new("ImageButton", { Name = "Worlds", BackgroundTransparency = 1, AutoButtonColor = false, Position = UDim2.new(0.5, 0, 0, -8), AnchorPoint = V2(0.5, 0), Size = UDim2.fromOffset(#Zones.list * 50, 84) }, safe)
+	refs.worlds = strip
 	for i, z in Zones.list do
 		refs["world" .. i] = Ui.sticker(strip, "w_" .. z.id, UDim2.fromOffset(i * 50 - 25, 25), UDim2.fromOffset(58, 58))
 	end
@@ -453,7 +454,7 @@ end
 function Hud.quiet(on: boolean): boolean
 	local was = quiet
 	quiet = on
-	for _, key in { "bottom", "sky", "event", "boosts", "rate" } do
+	for _, key in { "bottom", "sky", "event", "boosts", "rate", "worlds" } do
 		refs[key].Visible = not on
 	end
 	refs.best.Visible = not guided and refs.tip == nil
@@ -760,9 +761,10 @@ function Hud.combo(n: number)
 	refs.comboScale.Scale = 1.25
 end
 
+local bare = false -- короткий наезд камеры посреди заезда: приборы не закрывают ворота, кнопки остаются
 -- start: йети только выпрыгивает, камера ещё не за санями. Приборы и кнопки выезжают после, при поимке пропадают: остаются хранитель и метры.
 function Hud.run(s: any, dt: number, start: boolean)
-	refs.rideSafe.Visible = not start and not s.caught
+	refs.rideSafe.Visible = not start and not s.caught and not bare
 	if not start and not steady then
 		steady = true
 		for button, x in { [refs.nitro.frame] = -26, [refs.jump.frame] = -200 } do
@@ -787,7 +789,7 @@ function Hud.run(s: any, dt: number, start: boolean)
 	refs.runCoins.TextSize += (42 - refs.runCoins.TextSize) * math.min(1, dt * 10)
 	refs.runEggs.Text = `{math.min(#s.eggs, s.stats.basket)}/{s.stats.basket}` .. (if #s.eggs > s.stats.basket then ` +{#s.eggs - s.stats.basket}` else "")
 	refs.runEggs.TextColor3 = if #s.eggs >= s.stats.basket then C.yellow else Ui.WHITE
-	refs.chase.Visible = not s.intro
+	refs.chase.Visible = not s.intro and not bare
 	refs.nitro.frame.Visible, refs.jump.frame.Visible = steady and not s.caught, steady and not s.caught
 	-- Погоня.
 	if chaser ~= s.zone then
@@ -935,16 +937,33 @@ function Hud.zone(index: number)
 	task.spawn(hang, f, UDim2.new(0.5, 0, 0, y), UDim2.new(0.5, 0, 0, -200), 1.7)
 end
 
--- Ворота закрыты: какой мир и какая нужна «Скорость».
-function Hud.gate(index: number)
-	local y = Hud.under(LOW + 4)
-	local z = Zones.list[index]
-	local text = L.t("world_gate", L.t("z_" .. z.id), L.num(z.need))
-	local f = Ui.panel(popsTop, UDim2.new(), UDim2.fromOffset(Ui.wide(text, 34) + 176, 88), Ui.EGG["egg_" .. z.id], V2(0.5, 0))
-	sign = f
-	Ui.sticker(f, "w_" .. z.id, UDim2.fromOffset(62, 38), UDim2.fromOffset(124, 124)).Rotation = -6
-	Ui.text(f, text, UDim2.fromOffset(126, 0), UDim2.new(1, -146, 1, -6), 34, { align = LEFT })
-	task.spawn(hang, f, UDim2.new(0.5, 0, 0, y), UDim2.new(0.5, 0, 0, -200), 4)
+-- Сцена у ворот: приборы убраны, число на замке. Подпись снизу говорит, что сцену можно пропустить.
+local hint: TextLabel? = nil
+function Hud.film(on: boolean)
+	ride.Visible = not on
+	if on then
+		Hud.under(0)
+	end
+	if hint then
+		hint:Destroy()
+		hint = nil
+	end
+end
+function Hud.clear(on: boolean)
+	if on == bare then
+		return
+	end
+	bare = on
+	popsTop.Visible, pops.Visible = not on, not on
+	if on then
+		clearPop()
+	end
+end
+function Hud.skippable()
+	if not hint then
+		local text = L.t("tap_skip")
+		hint = Ui.text(popsTop.Parent, text, UDim2.new(1, -26, 1, -20), UDim2.fromOffset(Ui.wide(text, 24) + 40, 34), 24, { over = true, anchor = V2(1, 1), align = Enum.TextXAlignment.Right })
+	end
 end
 
 function Hud.flash(hex: string)

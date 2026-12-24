@@ -1935,7 +1935,7 @@ local function go()
 end
 -- Хранитель догоняет. Возвращает кнопку «Вырваться». Короче ста метров сервер заездом не считает.
 local function catch()
-	bend(function(s) s.ghost, s.lead, s.d = 0, -5, math.max(s.d, 400) end)
+	bend(function(s) s.ghost, s.lead, s.d = 0, -5, math.max(s.d, s.from + 400) end)
 	return till(function() return find(L.t("escape"), C.gui.Over) end, 6)
 end
 local function sheet()
@@ -1962,7 +1962,7 @@ local function runs()
 	for _, id in { "l_roller", "l_swing", "l_pulse", "l_drop", "l_mud", "l_bounce", "l_ramp", "l_egg", "l_power", "l_wild" } do
 		data.Settings[id] = true
 	end
-	data.FreeRevive, data.Speed, data.Runs = -1, 1e6, 3
+	data.FreeRevive, data.Speed, data.Runs = -1, 5e3, 3
 	data.Journey = { Step = 1000, Have = 0 } -- награды «Пути каюра» не должны сойти за плату за заезд
 	sync()
 	local from = #asked
@@ -2126,6 +2126,31 @@ local function runs()
 	press(find(L.t("give_up"), C.gui.Over))
 	till(function() return find(L.t("camp"), C.gui.Over) end, 5)
 	press(find(L.t("camp"), C.gui.Over))
+
+	-- Миры за скорость: карточка об открытии, полоса сверху, окно, старт из выбранного, закрытые ворота.
+	local Zones = server.require(RS.Shared.Zones)
+	data.Settings.g_done, data.Speed = true, Zones.list[3].need
+	sync()
+	local card = till(function() return find(L.t("world_go"), C.gui.Guide) end, 6)
+	check("открылся мир: карточка с его именем", card and shows(L.t("g_world_d"), "Guide"), screenNow())
+	ride("из карточки в новый мир", card)
+	check("старт из третьего мира", C.sim.home == 3 and C.sim.from > Zones.list[3].start and C.sim.stop == Zones.list[4].start - 300, `{C.sim.home} {C.sim.stop}`)
+	catch()
+	press(find(L.t("give_up"), C.gui.Over))
+	tap("после заезда из мира: в лагерь", till(function() return find(L.t("camp"), C.gui.Over) end, 5), function() return not sheet() and go() end)
+	tap("полоса миров открывает окно", C.gui.Camp:FindFirstChild("Worlds", true), function() return title() == L.t("tracks") end)
+	local starts = 0
+	for _, row in buttons() do
+		starts += if row.o:IsDescendantOf(C.gui.Windows) and words(row.o) == L.t("world_go") then 1 else 0
+	end
+	check("начать можно из трёх миров, остальные ждут скорости", starts == 3, starts)
+	ride("старт из второго мира", win(L.t("world_go"), 2))
+	check("выбран второй мир", C.sim.home == 2, C.sim.home)
+	purse = money()
+	bend(function(s) s.d, s.lead = s.stop - 60, 60 end)
+	check("закрытые ворота кончают заезд итогом", till(function() return not RunView.active and find(L.t("again"), C.gui.Over) end, 15), screenNow())
+	check("за дорогу до ворот заплачено", money() > purse, money() - purse)
+	press(find(L.t("camp"), C.gui.Over))
 end
 
 ---------------------------------------------------------------------------
@@ -2244,6 +2269,11 @@ local function admin()
 	check("админ: всем видно, кто вошёл", till(function() return shows(L.t("admin_in", player.DisplayName), "Pops") end, 3), screenNow())
 	check("админ: метка над головой", till(function() return player.Character.Head:FindFirstChild("AdminTag") end, 3) and not friend.Character.Head:FindFirstChild("AdminTag"))
 	till(function() return not shows(L.t("admin_in", player.DisplayName), "Pops") end, 8)
+	-- Скорость за проверку выросла, и карточка нового мира могла выйти поверх лагеря.
+	local news = C.gui.Guide:FindFirstChild("Close", true)
+	if news then
+		press(news)
+	end
 	-- Нажатие на строку списка открывает этого игрока.
 	tap("админ: игрок из списка справа", till(function() return find(friend.DisplayName, C.gui.Camp) end), function() return title() == L.t("admin") and win(L.t("admin_give")) end)
 	press(cross())

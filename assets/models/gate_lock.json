@@ -1,0 +1,173 @@
+{
+ "id": "gate_lock",
+ "skin": true,
+ "assetId": 90342242330794,
+ "mark": "446b56cfcf71",
+ "tris": 1356,
+ "size": [
+  18.7,
+  32.08,
+  5.4
+ ],
+ "core": [
+  18.7,
+  32.08,
+  5.4
+ ],
+ "gait": "gate",
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "Chain1": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "Chain2": {
+   "parent": "Chain1",
+   "pivot": [
+    -0.0,
+    -2.6,
+    0.0
+   ]
+  },
+  "Lock": {
+   "parent": "Chain2",
+   "pivot": [
+    -0.0,
+    -5.0,
+    0.0
+   ]
+  },
+  "HalfL": {
+   "parent": "Lock",
+   "pivot": [
+    -3.6,
+    -13.4,
+    0.0
+   ]
+  },
+  "HalfR": {
+   "parent": "Lock",
+   "pivot": [
+    3.6,
+    -13.4,
+    0.0
+   ]
+  },
+  "Board": {
+   "parent": "Lock",
+   "pivot": [
+    -0.0,
+    -18.6,
+    0.0
+   ]
+  }
+ },
+ "looks": {
+  "pine": [
+   "#FFB422",
+   "#FFE08A",
+   "#C76A14",
+   "#86C93A",
+   "#3A2433",
+   "#C9C3D4",
+   "#7D7890",
+   "#EE9A52",
+   "#8A4430",
+   "#7DFFB8"
+  ],
+  "crystal": [
+   "#FF62CF",
+   "#FFC9F3",
+   "#A92AA8",
+   "#5CEBC9",
+   "#24124E",
+   "#BFFFF6",
+   "#2B8FB8",
+   "#6F58C9",
+   "#3A2780",
+   "#8CFFF4"
+  ],
+  "desert": [
+   "#FFC72C",
+   "#FFF1A0",
+   "#D07A1C",
+   "#24CFBD",
+   "#2A1630",
+   "#E8C598",
+   "#A06A48",
+   "#E2653B",
+   "#8A3433",
+   "#7DFFE9"
+  ],
+  "candy": [
+   "#F52C4C",
+   "#FF8FA0",
+   "#AE113F",
+   "#FFF6E4",
+   "#4B2430",
+   "#5CE5C6",
+   "#1BA69E",
+   "#FF8F2B",
+   "#B4511C",
+   "#FFF08A"
+  ],
+  "lava": [
+   "#7A78B4",
+   "#B3B0E6",
+   "#43406E",
+   "#FF7420",
+   "#1E1732",
+   "#B3A3AE",
+   "#5C5470",
+   "#5F5F92",
+   "#2F2C52",
+   "#FFAE1C"
+  ],
+  "shroom": [
+   "#FF5CAE",
+   "#FFAAD6",
+   "#B92C80",
+   "#FFE9C4",
+   "#2A1B4A",
+   "#B4F060",
+   "#2F9A6C",
+   "#A25C7C",
+   "#613069",
+   "#5CFFD0"
+  ],
+  "space": [
+   "#F4F1FF",
+   "#FFFFFF",
+   "#9A9EDC",
+   "#FFC23A",
+   "#23245C",
+   "#B7BBEA",
+   "#5E66B0",
+   "#5E66B0",
+   "#2F3478",
+   "#7DF6FF"
+  ]
+ },
+ "slots": {
+  "Metal": "#FFB422",
+  "MetalL": "#FFE08A",
+  "MetalD": "#C76A14",
+  "Rim": "#86C93A",
+  "Plate": "#3A2433",
+  "Chain": "#C9C3D4",
+  "ChainD": "#7D7890",
+  "Board": "#EE9A52",
+  "BoardD": "#8A4430",
+  "Glow": "#7DFFB8"
+ }
+}

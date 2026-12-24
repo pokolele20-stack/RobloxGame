@@ -364,6 +364,8 @@ local TEXT: { [string]: { string } } = {
 	drill_late = { "%s is level %d", "%s: уровень %d" },
 	film_egg = { "Just one egg. He won't notice.", "Всего одно яйцо. Он не заметит." },
 	film_noticed = { "He noticed.", "Заметил." },
+	gate_left = { "%s to go", "ещё %s" },
+	tap_skip = { "Tap to skip", "Нажми, чтобы пропустить" },
 	skip = { "Skip", "Пропустить" },
 	tap_close = { "Tap to go back", "Нажми, чтобы вернуться" },
 }

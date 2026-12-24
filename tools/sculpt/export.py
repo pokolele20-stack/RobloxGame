@@ -10,7 +10,7 @@ from mathutils import Vector
 out = root / 'out/models'; out.mkdir(parents=True, exist_ok=True)
 
 def export(m, *a, **k):
-    rig, obs = m.objects(); names = list(m.colors)
+    rig, obs = m.objects(); names = list(m.colors); cols = 32 if getattr(m, 'kit', None) else 16     # хозяева ворот красятся палитрой набора своего мира
     bpy.context.view_layer.objects.active = rig; bpy.ops.object.mode_set(mode='EDIT')
     for b in rig.data.edit_bones: b.use_connect = False
     for b in rig.data.edit_bones: b.tail = b.head + type(b.head)((0, .5, 0)); b.roll = 0     # все кости смотрят одинаково
@@ -19,7 +19,7 @@ def export(m, *a, **k):
     for o in obs:
         me = o.data; uv = me.uv_layers.new(name='UV'); slot = [x.value for x in me.attributes['Slot'].data]; shade = [x.value for x in me.attributes['Shade'].data]
         for f in me.polygons:
-            for l in f.loop_indices: uv.data[l].uv = ((slot[f.index] + .5) / 16, .02 + .96 * shade[l])
+            for l in f.loop_indices: uv.data[l].uv = ((slot[f.index] + .5) / cols, .02 + .96 * shade[l])
         for v in me.vertices:     # сумма весов вершины всегда 1, иначе её тянет к началу координат
             total = sum(x.weight for x in v.groups)
             for x in v.groups: x.weight /= total
@@ -37,7 +37,7 @@ def export(m, *a, **k):
     bpy.ops.export_scene.fbx(filepath=str(f), object_types={'ARMATURE', 'MESH'}, apply_scale_options='FBX_SCALE_ALL', bake_anim=False, axis_forward='-Z', axis_up='Y', mesh_smooth_type='FACE', add_leaf_bones=False, colors_type='NONE', use_armature_deform_only=False)
     jf = root / f'assets/models/{m.id}.json'; old = json.loads(jf.read_text()) if jf.exists() else {}; nodes = {n: {**({'parent': p} if p else {}), 'pivot': rb(a)} for n, (p, a, b) in m.bones.items()}
     mark = {'size': [round(float(v), 2) for v in (hi - lo)[[0, 2, 1]]], 'nodes': nodes}; jf.write_text(json.dumps({'id': m.id, 'skin': True, 'assetId': old.get('assetId'), 'mark': old.get('mark'), 'tris': sum(m.tris), 'size': [round(float(v), 2) for v in (hi - lo)[[0, 2, 1]]], 'core': [round(float(v), 2) for v in core[[0, 2, 1]]], 'gait': m.gait,
-        'nodes': nodes, **feet.ground(view, mark), 'slots': m.colors}, ensure_ascii=False, indent=1))
+        'nodes': nodes, **({} if m.gait == 'gate' else feet.ground(view, mark)), **{q: v for q in ('palette', 'looks') if (v := getattr(m, q, None))}, 'slots': m.colors}, ensure_ascii=False, indent=1))
     (out / f'{m.id}.skin.json').write_text(json.dumps(view, separators=(',', ':')))
     print('FBX', f, f.stat().st_size // 1024, 'КБ')
 

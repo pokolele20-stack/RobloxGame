@@ -6,6 +6,7 @@
 local Rig = require(script.Parent.Rig)
 local Jump = require(script.Parent.Jump)
 local Haul = require(script.Parent.Haul)
+local Act = require(script.Parent.Act)
 
 type Part = { name: string, i: number, depth: number, side: number, seg: number, row: number, dir: Vector3 }
 type Leg = { name: string, parent: number?, bones: { string }, h: Vector3, a: Vector3, toe: number, heel: number, up: number, half: number, room: number, steep: number, tight: boolean, l1: number, l2: number, f1: number, f2: number, bend: number, len: number, high: number, stilt: number, side: number, off: number, front: boolean, down: boolean }
@@ -821,6 +822,9 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		if haul.shove then -- замах кулака идёт от плеча: выше плеча нога-рука сама не поднимется
 			swipe.L, swipe.R = 0.8 * Haul.fist(haul.shove, -1), 0.8 * Haul.fist(haul.shove, 1)
 		end
+	end
+	if a.act then -- поза сцены: упёрся, сел, качает головой
+		hinge = Act.pose(a.act, dt, o, foot, legs, rig, hinge)
 	end
 	if a.towed ~= (haul ~= nil) then
 		a.towed, a.fade, a.fresh = haul ~= nil, 1, true -- впрягся или выпрягся: поза перетекает
