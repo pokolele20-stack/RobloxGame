@@ -67,6 +67,39 @@ def chase(small):
     light('AREA', (-34, 30, 50), 5600, '#7ae0ff', (4, 18, 24), 16); light('AREA', (10, 26, -34), 3600, '#fff0dc', (-2, 10, 4), 16)
     return shoot('chase', (-.5, 6.2, -41), (-1.4, 12.6, 0), 43, small=small, roll=-4)
 
+def dusk():
+    """Закат над снегом: небо, солнце и земля."""
+    start(('#2f7bea', '#ffa24a'), sun=(26, -48), power=4.4, warm='#ffdcae', fill=.95); sky = next(n for n in bpy.context.scene.world.node_tree.nodes if n.type == 'VALTORGB').color_ramp; sky.elements[1].position = .72; sky.elements.new(.36).color = (*lin(rgb('#ff8f86')), 1); ground('#fbfaff', bump=.28, hill=4, flat=34)
+
+def wall(small, empty=0):
+    """Вертикальный фон 1080×1920 на закате. wall 1: та же долина без героев, под текст или под человека в кадре."""
+    dusk()
+    trees(['snow_a'], 9, 26, 30, (20, 200), (.9, 1.6), 90)
+    prop('mount_a', (-120, -40, 360), 30, 1.6); prop('mount_b', (120, -40, 400), 190, 1.7); prop('mount_a', (10, -50, 480), 120, 2.0)
+    prop('snow_big', (-46, -2, 104), 20, .9); prop('snow_big', (52, -2, 140), 200, .95)
+    prop('snow_a', (-17, -1, -26), 40, .8); prop('snow_a', (17.5, -1, -22), 200, .95)
+    if not empty:
+        def yeti(W): turn(W, 'Jaw', x=-24); turn(W, 'Head', x=8, y=0); turn(W, 'ArmR1', x=88, z=-6); turn(W, 'ArmR2', x=44)
+        beast('yeti_king', (.8, 1, 32), 0, 37, line=(('run', .8, ''), ('roar', 2, '')), t=1.3, edit=yeti)
+        ride('sled_husky', (.6, 1.6, -20), -6, .9, pitch=6, roll=5, man=2.3, big=1.25, arms=((-150, 0, -40), (-160, 0, 32)), head=(-4, 4, -6))
+        beast('storm_wolf', (9.2, 0, -15), -4, h=7.4, t=1.52, edit=lambda W: turn(turn(W, 'Head', y=6), 'Jaw', x=-16))
+        beast('sun_lion', (-9.0, 0, -14), 6, h=7.6, t=1.63, edit=lambda W: turn(turn(W, 'Head', y=-4, x=-6), 'Jaw', x=-14))
+        puffs([((.6, .8, -11), (4, .7, 3), 60, .7), ((9, .5, -13), (2.6, .5, 3), 34, .55), ((-9, .5, -12), (2.6, .5, 3), 34, .55), ((3, 1.2, 20), (12, 1.2, 3), 60, 1.6)])
+        light('AREA', (34, 36, 60), 9000, '#ff9a5a', (3, 26, 30), 18); light('AREA', (-16, 44, -20), 16000, '#fff0dc', (4, 26, 26), 16); light('AREA', (-12, 30, -56), 5000, '#fff0dc', (0, 6, -10), 18)
+    return shoot('wall_empty' if empty else 'wall', (0, 21, -69), (0, 20.6, 0), 60, (1080, 1920), 64, small=small, roll=0 if empty else -3)
+
+def banner(small):
+    """Широкая шапка профиля: герои по краям, середина спокойная, всё важное в средней полосе 3:1."""
+    dusk(); trees(['snow_a'], 12, 34, 40, (30, 200), (.9, 1.6), 130); prop('mount_a', (-150, -40, 360), 30, 1.6); prop('mount_b', (170, -40, 400), 190, 1.7); prop('mount_a', (10, -50, 420), 120, 1.7)
+    prop('snow_big', (-14, -2, 118), 10, .8); prop('snow_big', (62, -2, 130), 20, .8); prop('snow_big', (-92, -2, 140), 200, .9)
+    def yeti(W): turn(W, 'Jaw', x=-24); turn(W, 'Head', x=6, y=0); turn(W, 'ArmL1', x=88, z=6); turn(W, 'ArmL2', x=44)
+    beast('yeti_king', (-18, -5, 12), -10, 27, line=(('run', .8, ''), ('roar', 2, '')), t=1.3, edit=yeti)
+    ride('sled_husky', (18.5, 3.4, -10), 4, 1.1, pitch=8, roll=5, man=2.9, big=1.25, arms=((-150, 0, -40), (-160, 0, 32)), head=(-4, 4, -6))
+    beast('storm_wolf', (29.5, 1, -6), 6, h=10, t=1.52, edit=lambda W: turn(turn(W, 'Head', y=6), 'Jaw', x=-16)); beast('sun_lion', (7.6, 1, -5), 2, h=10, t=1.63, edit=lambda W: turn(turn(W, 'Head', y=-4, x=-6), 'Jaw', x=-14))
+    puffs([((18.5, 1.4, -4), (4, .9, 3), 60, .8), ((29.5, 1, -4), (3, .7, 3), 34, .6), ((7.6, 1, -3), (3, .7, 3), 34, .6)])
+    light('AREA', (-44, 44, -36), 14000, '#fff0dc', (-24, 20, 6), 16); light('AREA', (14, 34, -56), 7000, '#fff0dc', (20, 8, -8), 18)
+    return shoot('banner', (0, 13, -64), (0, 11, 0), 40, (1800, 1000), 64, small=small)
+
 def giants(small):
     """Маленький зверь на руках, над игроком нависли редкие великаны."""
     start(('#4a2be0', '#ff9ec4'), sun=(34, -30), power=3.8, warm='#fff0dc', fill=1.0); ground('#efe9ff', bump=.4, hill=2); trees(['space_a', 'space_b', 'space_c'], 5, 18, 50, (60, 190))
