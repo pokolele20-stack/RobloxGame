@@ -55,14 +55,14 @@ local poses: { [string]: Giants.Pose } = {
 	}),
 	-- Встал на дыбы: ласты раскрыты, щёки надуты до предела, глаза вниз на сани.
 	rear = {
-		Root = { 0, 0, 0, -0.2, -3 }, Gaze = { 0.8 }, Body = { 40, 0, 0, 0, 0.3 }, Hip = { -36 }, Tail = { 8 }, Tail2 = { 14 }, Chest = { 14, 0, 0, 0, 0.15, -0.1 }, Chest2 = { 6 }, Neck = { -18 }, Head = { -34 },
-		FlipL1 = { 24, 0, -62 }, FlipL2 = { 0, 0, -16 }, FlipL3 = { 0, 0, -16 }, BellyC = { 0, 0, 0, 0, 0.35, -0.8 }, FlankL = { 0, 0, 0, -0.55, 0.1 },
+		Root = { 0, 0, 0, -0.2, -5 }, Gaze = { 0.8 }, Body = { 40, 0, 0, 0, 0.3 }, Hip = { -36 }, Tail = { 8 }, Tail2 = { 14 }, Chest = { 14, 0, 0, 0, 0.15, -0.1 }, Chest2 = { 6 }, Neck = { -18 }, Head = { -34 },
+		FlipL1 = { 24, 0, -62 }, FlipL2 = { 0, 0, -16 }, FlipL3 = { 0, 0, -16 }, BellyC = { 0, 0, 0, 0, -0.35, -1.0 }, FlankL = { 0, 0, 0, -1.25, -0.9, -0.5 }, FlukeL = { 0, 66, 0, -1.6, -0.6, -1.4 },
 		CheekL = { 0, 0, 0, -0.55, 0, -0.12 }, BrowL = { 0, 0, 18, 0, -0.12, -0.05 }, LidL = { -12 }, PadL = { 4 },
 	},
 	-- Замер на самом верху.
 	hold = {
-		Root = { 0, 0, 0, -0.24, -2 }, Gaze = { 0.8 }, Body = { 46, 0, 0, 0, 0.35 }, Hip = { -40 }, Tail = { 14 }, Tail2 = { 20 }, Chest = { 16, 0, 0, 0, 0.15, -0.1 }, Chest2 = { 7 }, Neck = { -20 }, Head = { -40 },
-		FlipL1 = { 34, 0, -74 }, FlipL2 = { 0, 0, -12 }, FlipL3 = { 0, 0, -8 }, BellyC = { 0, 0, 0, 0, 0.35, -0.85 }, FlankL = { 0, 0, 0, -0.6, 0.1 },
+		Root = { 0, 0, 0, -0.24, -4.4 }, Gaze = { 0.8 }, Body = { 46, 0, 0, 0, 0.35 }, Hip = { -40 }, Tail = { 14 }, Tail2 = { 20 }, Chest = { 16, 0, 0, 0, 0.15, -0.1 }, Chest2 = { 7 }, Neck = { -20 }, Head = { -40 },
+		FlipL1 = { 34, 0, -74 }, FlipL2 = { 0, 0, -12 }, FlipL3 = { 0, 0, -8 }, BellyC = { 0, 0, 0, 0, -0.4, -1.05 }, FlankL = { 0, 0, 0, -1.35, -0.95, -0.5 }, FlukeL = { 0, 74, 0, -1.8, -0.6, -1.6 },
 		CheekL = { 0, 0, 0, -0.6, 0, -0.12 }, BrowL = { 0, 0, 22, 0, -0.12, -0.05 }, LidL = { -4 }, PadL = { 4 },
 	},
 	-- Летит вниз: тело уже плашмя, ласты назад, глаза зажмурены.
@@ -167,6 +167,14 @@ local look: Giants.Look = {
 		if g.track == "main" and t > -0.6 and t < -0.3 then
 			add(g, "Head", math.sin(clock * 60) * 1.1)
 			add(g, "Chest", math.sin(clock * 53) * 0.7)
+		end
+		-- На дыбах переваливается: пузо и бока отстают от спины.
+		local rock = if g.track == "main" then Giants.step(t, -0.85, -0.65) * (1 - Giants.step(t, -0.22, -0.1)) else 0
+		if rock > 0 then
+			local a = math.sin((t + 0.8) * 10.5)
+			add(g, "Root", 0, 0, 4.5 * a * rock)
+			add(g, "Chest2", 0, 0, -3.5 * a * rock)
+			add(g, "BellyC", 0, 0, 0, -0.22 * math.sin((t + 0.8) * 10.5 - 0.9) * rock)
 		end
 		if g.track == "hit" and g.since > 0.25 and g.since < 1.3 then
 			local ha = math.sin(g.since * 22)

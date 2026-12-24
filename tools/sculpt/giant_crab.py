@@ -99,11 +99,9 @@ for p, w in (([(.12, -4.1, 5.85), (1.0, -4.75, 5.95), (2.25, -4.35, 5.0)], .5), 
 # ---------- волна на дороге: вздыбленная плита, по гребню кристаллы ----------
 for i in range(5):
     bn = 'Wave' + 'ABCDE'[i]; cx = (i - 2) * 2.8; xs = np.linspace(-1.42, 1.42, 6); G = []
-    for q, x in enumerate(xs): z = .74 + .12 * math.sin(q * 2.3 + i * 1.9); k = .1 * math.sin(q * 3.1 + i); G.append([A(cx + x, -11 + y + k, zz) for y, zz in ((1.5, -.35), (.95, .18), (.2, z * .8), (-.42, z), (-.62, z * .72), (-.42, .1), (-.5, -.35))])
-    n0 = len(m.t); m.loft(G, ['Floor'], [one(bn)] * 6, 'round_wave', mirror=False)
-    for t in m.t[n0:]:
-        if t[1][:, 1].mean() < -11.35: t[0] = 'Rock'      # крутой передний скат тёмный: волну видно издалека
-    for q, (x, l, lean) in enumerate(((-1.05, .62, -.2), (-.3, .78, .1), (.42, .66, -.05), (1.1, .74, .22))): m.crystal((cx + x, -11.3 + .1 * (q % 2), .5), (lean, -.42, 1), l, .24, ('Glow', 'Glow') if q % 2 else ('Teal', 'TealL'), bn, 'crystal', 5, .5, mirror=False, spin=q)
+    for q, x in enumerate(xs): z = 1.42 + .2 * math.sin(q * 2.3 + i * 1.9); k = .1 * math.sin(q * 3.1 + i); G.append([A(cx + x, -11 + y + k, zz) for y, zz in ((1.9, -.35), (1.25, .3), (.35, z * .74), (-.4, z), (-.78, z * .8), (-.52, .3), (-.6, -.35))])
+    n0 = len(m.t); m.loft(G, ['Floor', 'Floor', 'TealL', 'TealL', 'Teal', 'TealD'], [one(bn)] * 6, 'round_wave', mirror=False)
+    for q, (x, l, lean) in enumerate(((-1.05, .62, -.2), (-.3, .78, .1), (.42, .66, -.05), (1.1, .74, .22))): m.crystal((cx + x, -11.3 + .1 * (q % 2), 1.05), (lean, -.5, 1), l * 1.15, .3, ('Glow', 'Glow') if q % 2 else ('Teal', 'TealL'), bn, 'crystal', 5, .5, mirror=False, spin=q)
 from collections import Counter; print(Counter(t[3] for t in m.t).most_common())
 print('ТРЕУГОЛЬНИКОВ', len(m.t), 'КОСТЕЙ', len(m.bones))
 import os
