@@ -8,15 +8,15 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 root = pathlib.Path(__file__).resolve().parents[2]; a = sys.argv[1:] + [''] * 5
 zone, mode, view, fps = a[0] or 'snow', a[1] or 'dodge', a[2] or 'side', int(a[3] or 8); lo, hi = map(float, (a[4] or '-5,5.2').split(',')); speed = float(os.environ.get('SPEED', 95))
-src = {p.stem: p.read_text() for p in [*(root / 'src/shared').glob('*.luau'), root / 'src/client/Giants.luau', root / 'src/client/Thread.luau', *(root / 'src/client/giants').glob('*.luau')] if p.stem not in ('Net', 'L10n')}
-ids = [m for z in (root / 'src/client/giants').glob('*.luau') for m in re.findall(r'id = "(\w+)"', z.read_text())]; rigs = []
+src = {p.stem: p.read_text() for p in [*(root / 'src/shared').glob('*.luau'), root / 'src/client/Giants.luau', *(root / f'src/client/{n}.luau' for n in ('Thread', 'Goo', 'Breeze', 'Art')), *(root / 'src/client/giants').glob('*.luau')] if p.stem not in ('Net', 'L10n')}
+ids = [m for z in (root / 'src/client/giants').glob('*.luau') for m in re.findall(r'id = "(\w+)"', z.read_text())] + ['giant_goo']; rigs = []
 for i in ids:
     j = json.loads((root / f'assets/models/{i}.json').read_text()); names = list(j['nodes']); order = []
     def add(n):
         if n not in order: (add(j['nodes'][n]['parent']) if 'parent' in j['nodes'][n] else 0); order.append(n)
     [add(n) for n in names]
     rigs.append('%s = { height = %s, nodes = { %s } }' % (i, j['core'][1], ', '.join('{ "%s", %d, %s }' % (n, order.index(j['nodes'][n]['parent']) + 1 if 'parent' in j['nodes'][n] else 0, ', '.join(map(str, j['nodes'][n]['pivot']))) for n in order)))
-clean = lambda s: re.sub(r'(?<![\w.])(Balance|Track|Sim|Zones|PetData|Eggs|Weather|Journey|Merchant|Strike|Giants|Rig|Make|Thread)\.([A-Z][A-Z_]*[a-z]\w*)(?=\??\s*[,)}=\n]| \|)', 'any', re.sub(r'^\s*export type', 'type', s, flags=re.M))
+clean = lambda s: re.sub(r'(?<![\w.])(Balance|Track|Sim|Zones|PetData|Eggs|Weather|Journey|Merchant|Strike|Giants|Rig|Make|Thread|Goo|Breeze)\.([A-Z][A-Z_]*[a-z]\w*)(?=\??\s*[,)}=\n]| \|)', 'any', re.sub(r'^\s*export type', 'type', s, flags=re.M))
 head = (root / 'tools/preview/giant.luau').read_text().replace('--RIG', '{ ' + ', '.join(rigs) + ' }').replace('--SIDE', repr(os.environ.get('SIDE', '')).replace("'", '"')).replace('--ARGS', f'"{zone}", "{mode}", {speed}, {fps}')
 top, tail = head.split('-- ---------- клиентские соседи ----------')
 code = 'local __m, __c = {}, {}\n' + top + '\n'.join(f'__m["{n}"] = function()\n{clean(s)}\nend' for n, s in src.items()) + '\n' + tail

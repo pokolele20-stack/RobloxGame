@@ -120,7 +120,7 @@ end
 type Node = { lit: number?, move: (any, any, Vector3, Vector3, number) -> ...any, n: number, up: Node?, off: CFrame, parts: { BasePart }, rel: { CFrame }, size: { Vector3 }, mid: Vector3, seed: number, w: number, z: number, p: Vector3, v: Vector3, world: CFrame }
 type Live = {
 	id: string, at: CFrame, k: number, look: Look, big: boolean, nodes: { Node }, parts: { BasePart }, rel: { CFrame }, w: number, z: number, p: Vector3, v: Vector3,
-	d: number, x: number, wind: Vector3, out: Vector3, fore: Vector3, flow: number, on: number, fire: { { part: BasePart, color: Color3, hot: boolean } }, light: PointLight?,
+	d: number, x: number, wind: Vector3, out: Vector3, fore: Vector3, flow: number, on: number, fire: { { part: BasePart, color: Color3, hot: boolean } }, light: PointLight?, bent: number?,
 	hub: Vector3?, -- вокруг чего ходят мелкие осколки кристаллов
 }
 -- span: за сколько до предмета он оживает (крупное видно раньше), wait: время с его прошлого шага.
@@ -346,11 +346,19 @@ local function step(a: Live, dt: number, near: boolean)
 	if Alive.gale ~= 0 then
 		push += a.out * (math.sign(a.x) * Alive.gale * (1 + 0.3 * sin(clock * 9 + a.d * 0.08))) -- порыв поперёк дороги гнёт обе обочины в одну сторону
 	end
+	local gale = if a.big then Alive.gale * 0.4 else Alive.gale
 	push /= 1 + push.Magnitude / 2 -- сани и хранитель вместе не должны положить всё на землю
 	a.flow += dt * (4 + 5 * g + 6 * push.Magnitude)
 	local base = a.at
-	if a.look.lean > 0 then
-		base *= lean(spring(a, wind * a.look.lean + push * (a.look.lean * 3), dt))
+	-- Сильный боковой ветер кладёт предмет целиком, потом он качается обратно, пока не затихнет.
+	local bent = if gale ~= 0 then 5 else math.max(0, (a.bent or 0) - dt)
+	a.bent = bent
+	if gale ~= 0 then
+		a.w = math.max(a.w, if a.big then 3.5 else 7)
+	end
+	if a.look.lean > 0 or bent > 0 then
+		local bend = a.out * (math.sign(a.x) * gale * 0.15 * (1 + 0.25 * sin(clock * 8 + a.d * 0.1)))
+		base *= lean(spring(a, wind * a.look.lean + push * (a.look.lean * 3) + bend, dt))
 		for i, part in a.parts do
 			put(part, base * a.rel[i])
 		end

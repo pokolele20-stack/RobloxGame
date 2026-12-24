@@ -1048,6 +1048,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 
 	-- Пружины. На кость действует инерция корпуса и рывок кости, к которой она крепится.
 	local push = Vector3.new(clamp(accel.X, -90, 90), clamp(accel.Y, -90, 90) + clamp((-bw * bw * a.bob) * h * 0.5, -60, 60), clamp(accel.Z, -90, 90))
+	push -= Vector3.new(((rig :: any).gust or 0) * 210, 0, 0) -- боковой ветер
 	local spin = clamp((a.turn - (a.turnWas or a.turn)) / max(dt, 1 / 240), -60, 60)
 	a.turnWas = a.turn
 	local steps = if dt > 0.022 then 2 else 1

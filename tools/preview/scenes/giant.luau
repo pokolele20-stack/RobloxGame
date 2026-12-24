@@ -1,4 +1,4 @@
--- Встреча с великаном: giant:<мир>[,режим[,номер зерна[,часть 1, 2 или 3[,кадров в части, если мир тяжёлый]]]]. Мир: snow, pine... режим: dodge (по умолчанию, сани уходят), hit (едут прямо в метку), side (камера сбоку, видно тело целиком), close (лицо вблизи: веки, взгляд, рот), lesson, phone и phonehit (844×390 со всем интерфейсом).
+-- Встреча с великаном: giant:<мир>[,режим[,номер зерна[,часть 1, 2 или 3[,кадров в части, если мир тяжёлый[,от:до:шаг]]]]]. От и до: секунды от удара, шаг в тридцать вторых секунды (-0.6:0.9:3, это 11 кадров в секунду). Мир: snow, pine... режим: dodge (по умолчанию, сани уходят), hit (едут прямо в метку), side (камера сбоку, видно тело целиком), close (лицо вблизи: веки, взгляд, рот), drop (вблизи место третьего удара: клякса, лапа), lesson, phone и phonehit (844×390 со всем интерфейсом).
 -- Кадры идут 8 раз в секунду: движение оценивают по листу, а не по одному кадру.
 local ARGS = string.split("--ARG", ",")
 local Strike, Sim, Track = require(Shared.Strike), require(Shared.Sim), require(Shared.Track)
@@ -42,6 +42,8 @@ Sim.clear(s, { 50, v * 6 })
 TrackView.open(s.d - 50, s.d + v * 6)
 print("великан", pick.d, "зерно", seed, "скорость", v)
 local n = 0
+local win = string.split(ARGS[6] or "", ":")
+local from, upto, every = tonumber(win[1]) or -4.8, tonumber(win[2]) or 4.2, tonumber(win[3]) or 4
 local function side()
 	local at = Giants.now().at
 	local cam = WS.CurrentCamera
@@ -55,7 +57,23 @@ local function close(G)
 	way = if way.Magnitude > 0.2 then way.Unit else G.home.LookVector
 	local cam = WS.CurrentCamera
 	cam.FieldOfView = 50
+	-- У краба головы нет: глаза на стебельках высоко над ртом, нужно видеть и то и другое.
+	if not G.rig.index.Head then
+		cam.FieldOfView = 62
+		at += Vector3.new(0, 7, 0)
+	end
 	cam.CFrame = CFrame.lookAt(at.Position + way * 72 + Vector3.new(0, 10, 0) + way:Cross(Vector3.yAxis) * 18, at.Position + way * 10)
+end
+-- Вблизи место третьего (или единственного) удара.
+local spot
+local function drop()
+	local g = s.giant
+	local blow = g and (g.blows[3] or g.blows[1])
+	spot = if blow then { (blow.a + blow.b) / 2, blow.x } else spot
+	if not spot then return end
+	local cam = WS.CurrentCamera
+	cam.FieldOfView = 50
+	cam.CFrame = CFrame.lookAt(Path.frame(spot[1] - 34, spot[2] + 10, 20).Position, Path.frame(spot[1], spot[2], 5).Position)
 end
 local slow = if mode == "lesson" then 2.6 else 0
 for k = 1, math.floor((9.5 + slow) * 32) do
@@ -70,8 +88,8 @@ for k = 1, math.floor((9.5 + slow) * 32) do
 	frame(1 / 32, false)
 	if k == 40 then TrackView.open(s.d - 50, s.d + v * 5) end
 	local G = Giants.now()
-	if k % 4 == 0 and G and G.t > -4.8 and G.t < 4.2 then
-		if mode == "side" then side() elseif mode == "close" then close(G) end
+	if k % every == 0 and G and G.t > from and G.t < upto then
+		if mode == "side" then side() elseif mode == "close" then close(G) elseif mode == "drop" then drop() end
 		n += 1
 		if part and math.ceil(n / (tonumber(ARGS[5]) or if UI then 14 elseif zone == 3 or zone == 6 or zone == 7 then 15 else 24)) ~= part then continue end
 		if UI then drawSigns() end

@@ -59,6 +59,22 @@ local function rest(p)
 end
 -- Лучи, картинки, пятна, частицы и лампы: одной строкой в список. Возвращает правду, если вещь из таких.
 local function dumpArt(p, list)
+	if p:IsA("Beam") and p.Enabled and (p.CurveSize0 ~= 0 or p.CurveSize1 ~= 0) then -- гнутая лента с картинкой: точки обоих краёв и прозрачность в каждой
+		local m, n, eye = p.Attachment0.WorldCFrame, p.Attachment1.WorldCFrame, WS.CurrentCamera.CFrame.Position
+		local a, d = m.Position, n.Position
+		local b, c = a + m.RightVector * p.CurveSize0, d - n.RightVector * p.CurveSize1
+		local pts, seen, keys = {}, {}, p.Transparency.Keypoints
+		for i = 0, 8 do
+			local u = i / 8 local v = 1 - u
+			local at = a * v ^ 3 + b * (3 * v * v * u) + c * (3 * v * u * u) + d * u ^ 3
+			local way = (b - a) * (v * v) + (c - b) * (2 * v * u) + (d - c) * (u * u)
+			local side = way:Cross(eye - at).Unit * (p.Width0 + (p.Width1 - p.Width0) * u) / 2
+			for _, w in { at - side, at + side } do table.insert(pts, r3(w.X)) table.insert(pts, r3(w.Y)) table.insert(pts, r3(w.Z)) end
+			table.insert(seen, r3(keys[1].Value + (keys[#keys].Value - keys[1].Value) * u))
+		end
+		table.insert(list, { "belt", pts, seen, p.Color.Keypoints[1].Value:ToHex(), 0, p.Texture, p.Color.Keypoints[#p.Color.Keypoints].Value:ToHex() })
+		return true
+	end
 	if p:IsA("Beam") and p.Enabled then -- луч смотрит на камеру: четыре угла, цвет и прозрачность по длине
 		local a, b, eye, ends = p.Attachment0.WorldPosition, p.Attachment1.WorldPosition, WS.CurrentCamera.CFrame.Position, {}
 		for i, at in { a, b } do

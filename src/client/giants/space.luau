@@ -67,7 +67,7 @@ local poses: { [string]: Pose } = {
 	-- Никого: разводит ластами, смотрит то на хвост, то вслед.
 	puzzled = clone(SIT, { Head = { -74, 0, -14 }, Jaw = { -14 }, LidL = { 12 }, BrowL = { 0, 0, -14, 0, 0, 0.4 }, FinL1 = { 0, 6, 46 }, FinL2 = { 0, 6, 30 }, FinL3 = { 0, 4, 20 }, Tail4 = { 26 }, FlukeL1 = { -14 } }),
 	-- Попал: смеётся всем животом, ласты к груди.
-	laugh = clone(SIT, { Body = { 94 }, Head = { -64 }, Jaw = { -24 }, LidL = { -66 }, BrowL = { 0, 0, -12, 0, 0, 0.3 }, FinL1 = { 0, 64, -34 }, FinL2 = { 0, 34, -20 }, FinL3 = { 0, 20, -10 }, Tail1 = { 40 }, Tail2 = { 40 }, Tail3 = { 40 }, Tail4 = { 30 } }),
+	laugh = clone(SIT, { Body = { 94 }, Head = { -64 }, Jaw = { -24 }, LidL = { -66 }, BrowL = { 0, 0, -12, 0, 0, 0.3 }, FinL1 = { 0, 64, -34 }, FinL2 = { 0, 34, -20 }, FinL3 = { 0, 20, -10 }, Tail1 = { 30 }, Tail2 = { 30 }, Tail3 = { 26 }, Tail4 = { 20 } }),
 	flip = { Body = { 40 }, Head = { 10 }, Tail1 = { -10 }, Tail2 = { -12 }, Tail3 = { -12 }, FinL1 = { 0, 40, -20 }, LidL = { -20 }, Gaze = { 0 } },
 }
 
@@ -154,6 +154,13 @@ local look: Giants.Look = {
 		y += 5 * smooth(t, -1.05, -0.3) * (1 - smooth(t, -0.12, 0)) - 3 * smooth(t, -0.12, 0) * (1 - smooth(t, 0.3, 0.7))
 		local idle = 1 - smooth(t, -0.9, -0.4) * (1 - smooth(t, 0.4, 0.9))
 		y += 2.2 * math.sin(clock * 1.9) * idle
+		if g.track == "hit" then
+			-- Подкинул и взмыл вместе с хвостом: снова летит спиной вперёд перед санями и смеётся сбоку, дорогу не заслоняет.
+			local w = smooth(g.since, 0, 0.42)
+			at += math.max(0, g.ride.d + 118 - g.spot.d - g.look.d - at) * w
+			x += 28 * w
+			y += 13 * w + 9 * math.sin(math.pi * math.clamp(g.since / 0.6, 0, 1))
+		end
 		local gone = if g.track == "main" then 0 else math.max(0, g.since - (if g.track == "pass" then 1.7 else 1.35))
 		if gone > 0 then
 			-- Уходит: через спину и вверх, в сторону от дороги.

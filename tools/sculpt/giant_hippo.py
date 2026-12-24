@@ -2,16 +2,15 @@
 Наброски силуэта: А) стоящий зверь боком, как в зоопарке (обычный бегемот, ничего своего), Б) вылезшая из озера пасть во весь кадр (не видно тела и прыжка), В) шар на коротких ножках: морда-чемодан шире лба,
 глаза и уши торчком на макушке, на спине остывшая корка с трещинами и маленькая сопка с дымком. Взят В: в воздухе это круглая бомбочка, в озере узнаётся по двум глазам и сопке.
 Главное: 1) морда-чемодан, четыре толстых зуба, розовая пасть; 2) базальтовая корка с горящими щелями и сопка, она пыхает, когда он выдыхает; 3) круглое пузо, которое трясётся.
-Lake озеро, Wave1..4 языки всплеска, Swell круговая волна, DropA..E капли в воздухе, PudA..E лужи на дороге: стоят в мире отдельно от тела, их двигает src/client/giants/lava.luau."""
+Lake озеро, Wave1..4 языки всплеска, Swell круговая волна: стоят в мире отдельно от тела, их двигает src/client/giants/lava.luau. Комки жижи отдельно: giant_goo.py."""
 import sys; sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from giant_kit import *
 EYE = A(1.62, -5.3, 8.05); ER = .86
-far = lambda i: 7.2 + i * 2.9      # капли и лужи в покое лежат в ряд перед мордой, чтобы коробка сетки накрывала дорогу
 bones = {'Body': (None, (0, 1.0, 4.4), (0, 2, 4.4)), 'Hip': ('Body', (0, 2.8, 4.3), (0, 4.5, 4.2)), 'Chest': ('Body', (0, -1.4, 4.7), (0, -2.8, 4.9)), 'Head': ('Chest', (0, -3.5, 5.6), (0, -6, 5.8)), 'Jaw': ('Head', (0, -5.2, 4.1), (0, -7.6, 3.4)),
  'EyeL': ('Head', tuple(EYE), tuple(EYE + A(0, -.5, 0))), 'LidL': ('Head', tuple(EYE), tuple(EYE + A(0, -.5, 0))), 'BrowL': ('Head', (1.6, -5.4, 9.0), (2.4, -5.2, 9)), 'EarL': ('Head', (1.75, -3.7, 8.1), (2.4, -3.5, 9.2)), 'CheekL': ('Head', (2.5, -6.8, 5.2), (3.2, -7, 5.2)), 'NoseL': ('Head', (1.3, -8.6, 6.6), (1.3, -9, 7.2)),
  'BellyC': ('Body', (0, -.3, 2.4), (0, -.3, 1.4)), 'FlankL': ('Body', (3.2, 1.0, 3.8), (4.4, 1, 3.8)), 'Tail': ('Hip', (0, 5.7, 4.6), (0, 6.9, 4.0)),
  'LegFL1': ('Chest', (2.3, -2.0, 3.2), (2.5, -2.2, 1.5)), 'LegFL2': ('LegFL1', (2.5, -2.2, 1.6), (2.5, -2.5, .3)), 'LegBL1': ('Hip', (2.4, 3.6, 3.2), (2.6, 3.7, 1.5)), 'LegBL2': ('LegBL1', (2.6, 3.7, 1.6), (2.6, 3.4, .3)),
- 'Lake': (None, (0, 1, 0), (0, 1, 1)), **{f'Wave{i + 1}': (None, (3.9 * math.sin(q), 1 - 3.9 * math.cos(q), 0), (3.9 * math.sin(q), 1 - 3.9 * math.cos(q), 1)) for i in range(4) for q in [i * math.pi / 2 + .3 + math.pi / 8]}, 'Swell': (None, (0, 1, 0), (0, 1, 1)), **{f'{k}{c}': (None, (x, -far(i) - 6, 1.6 if k == 'Drop' else 0), (x, -far(i) - 6, 2.6)) for k, x in (('Drop', -2.2), ('Pud', 2.2)) for i, c in enumerate('ABCDE')}}
+ 'Lake': (None, (0, 1, 0), (0, 1, 1)), **{f'Wave{i + 1}': (None, (3.9 * math.sin(q), 1 - 3.9 * math.cos(q), 0), (3.9 * math.sin(q), 1 - 3.9 * math.cos(q), 1)) for i in range(4) for q in [i * math.pi / 2 + .3 + math.pi / 8]}, 'Swell': (None, (0, 1, 0), (0, 1, 1))}
 m = Model('giant_hippo', dict(Main='#dc6f9d', Deep='#b14a83', Belly='#ffc9a8', Muz='#ffa9b8', Rock='#654261', RockD='#432b46', RockL='#9a6f86', White='#fffaf0', Iris='#ffb52a', Dark='#260f22', Mouth='#8e1740', Pink='#ff7d86', Tooth='#fff3cf', Glow='#ffffff', GlowLava='#ff8a1e', GlowHot='#ffd23e'), bones, gait='walk')
 m.flat = .004
 
@@ -76,14 +75,5 @@ for i in range(8):      # восемь языков всплеска, по дв�
         n = unit(A(0, 0, 1) - d * .8 * z); G.append([c + d * (r_ + math.sin(t) * k * .62) + e * math.cos(t) * k * 1.15 + A(0, 0, z * h + math.sin(t) * k * .5 * z) for t in np.arange(6) * math.pi / 3])
     G.append([c + d * 3.25 + A(0, 0, .68 * h)]); m.loft(G, ['GlowLava', 'GlowLava', 'GlowLava', 'GlowHot', 'GlowHot', 'GlowHot'], [w] * 7, 'round_wave', mirror=False)
 m.loft([ring(O, 5.6, -.5, 16, .03), ring(O, 6.0, .5, 16, .03), ring(O, 6.5, 1.0, 16, .03), ring(O, 7.0, .7, 16, .03), ring(O, 7.6, -.5, 16, .03)], ['GlowLava', 'GlowHot', 'GlowHot', 'GlowLava'], [one('Swell')] * 5, 'round_swell', mirror=False)      # круговая волна по озеру
-# ---------- капли и лужи ----------
-for i, c in enumerate('ABCDE'):
-    o = A(-2.2, -far(i) - 6, 1.6); q = lambda r, z, t=0: [o + A(r * math.cos(a + t), r * math.sin(a + t), z) for a in np.arange(7) * 2 * math.pi / 7]
-    # Клякса: мягкий круглый ком, чуть грушей, без хвоста. Рядом шарик помельче на перемычке.
-    m.loft([[o - A(0, 0, 1.12)], q(.72, -.86), q(1.1, -.34, .2), q(1.16, .2, .4), q(.92, .76, .6), q(.5, 1.12, .8), [o + A(.05, 0, 1.26)]], ['GlowLava'], [one('Drop' + c)] * 7, 'round_drop', mirror=False)
-    e = o + A(math.cos(i * 1.3) * 1.18, math.sin(i * 1.3) * 1.18, .55); m.loft([[e - A(0, 0, .52)]] + [[e + A(k * math.cos(t), k * math.sin(t), z) for t in np.arange(6) * math.pi / 3] for k, z in ((.44, -.26), (.44, .26))] + [[e + A(0, 0, .52)]], ['GlowLava', 'GlowHot', 'GlowHot'], [one('Drop' + c)] * 4, 'round_drop', mirror=False)
-    o = A(2.2, -far(i) - 6, 0); rag = lambda a: 1 + .16 * math.sin(3 * a + i * 1.7) + .13 * math.sin(5 * a + i * 2.9) + .06 * math.sin(8 * a + i)      # рваный край, у каждой лужи свой
-    blot = lambda r, z, l=1.0, n=15: [o + A(r * (1 + (rag(t) - 1) * l) * math.cos(t), r * (1 + (rag(t) - 1) * l) * math.sin(t), z) for t in np.arange(n) * 2 * math.pi / n]
-    m.loft([blot(1.5, -.15), blot(1.46, .12), blot(1.24, .2)], ['RockD', 'Rock'], [one('Pud' + c)] * 3, 'round_pud', mirror=False); m.loft([blot(1.27, .16), blot(.8, .27, .7), [o + A(0, 0, .3)]], ['GlowLava', 'GlowHot'], [one('Pud' + c)] * 3, 'round_pud', mirror=False)
 print('ТРЕУГОЛЬНИКОВ', len(m.t), 'КОСТЕЙ', len(m.bones))
 if __name__ == '__main__': shots(m, face=(A(0, -6.4, 6.0), 4.6))
