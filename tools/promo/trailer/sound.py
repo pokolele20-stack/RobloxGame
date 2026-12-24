@@ -76,13 +76,12 @@ class Mix:
         while t < b: n, at = hits[int(rng.integers(6))]; self.put(cut(n, frm=at, dur=.13, pitch=rng.uniform(.8, 1.1), out=.08), t + rng.uniform(-.008, .008), (.13 if k % 4 == 0 else .07) * g, rng.uniform(-.4, .4)); t += step; k += 1
         x = cut('bells', frm=.2, dur=min(4.8, b - a), out=.3); self.put(x, a, .13 * g, .15)
 
-def promo2(m, heard):
+def opening(m, heard):
+    """До 20,13 с обе копии одинаковы."""
     B = BEAT; smash = lambda a, b, g: [m.stomp(t, g, .12 * (-1) ** i) for i, t in enumerate(heard('smash')) if a <= t < b]
-    # Музыка. 13: вступление с ударными на взрыве яйца. 20: место без баса под тренировку, оно само входит в погоню на 25. 40: последняя громкая часть. 67: обрыв, «та-та» и финальный удар на 69.
-    m.music(13, 20, 7); m.music(20, 67, 17); m.music(40, 152, 27); m.music(67.35, 298.3 - 69 + 67.35, 6, .5)
-    for b in (37, 67): m.tail(b)
-    m.level(15.2 * B, 17.6 * B, .62); m.level(17.7 * B, 19.6 * B, .7) # рёв льва и огонь дракона
-    m.dull(13.51, 13.51 + .42); m.dull(17.62, 18.25, 500, .2)
+    # Музыка. 13: вступление с ударными на взрыве яйца. 20: место без баса под тренировку, оно само входит в погоню на 25.
+    m.music(13, 20, 7); m.music(20, 67, 17); m.tail(37); m.level(15.2 * B, 17.6 * B, .62); m.level(17.7 * B, 19.6 * B, .7) # рёв льва и огонь дракона
+    m.dull(13.51, 13.51 + .42)
     # крючок без музыки: лёд, дыхание, удар лап, рёв
     m.put(cut('ice1', frm=.29, dur=1.1, pitch=.7), .04, .5); m.put(cut('ice2', frm=1.38, dur=.7, pitch=.85), .5, .35, .3); m.put(cut('tired2', dur=.95, pitch=.62, hi=900, out=.3), 0, .6)
     m.put(cut('whomp6', pitch=.8), 1.35, .5, end=True); m.slam(1.35, 1.1); m.king(1.4, 1.15, 1.25, .74); m.put(cut('thlion', dur=1, pitch=.8, out=.5), 1.42, .25)
@@ -106,19 +105,64 @@ def promo2(m, heard):
     m.put(cut('snowbd', frm=.15, dur=.8), 40 * B, .55); m.slam(16.03, .75); m.put(cut('icebr', dur=1.2, pitch=.75, out=.6), 16.03, .6); m.put(cut('icech1', dur=.9, pitch=.7), 16.05, .45, -.3); m.paws(16.1, 17.4); smash(16.3, 17.5, .28)
     # рывок и преграда
     m.put(cut('flamel', dur=1.1, pitch=.9, out=.6), 16.57, .8); m.whoosh(16.79, 1, 1.1); m.put(cut('woodcr', dur=1.3, pitch=.75, out=.7), 17.8, .6); m.put(cut('icebr', frm=.5, dur=1, pitch=.6), 17.82, .4, .3); m.slam(17.82, .7, False); m.whoosh(18.45, 1, .8, -.4)
-    m.paws(18.4, 53 * B); smash(18.5, 20.2, .3); m.slam(18.99, .7, False); m.king(19.4, .85, .8, .78); m.whoosh(20.55, 1, .8); smash(20.2, 20.9, .25)
-    # миры: у каждого свой удар
-    W = [i * B for i in (53, 55, 56, 57, 59, 60, 62)]; m.paws(W[0], 67 * B, .9); smash(W[0], 67 * B, .2)
-    m.put(cut('glassd', dur=1.2, pitch=.8), W[0], .55); m.put(cut('icefr', frm=.2, dur=.8), W[0], .3, .3); m.stomp(W[0], .8)
-    m.put(cut('sandimp', dur=.7, pitch=.7), W[1], .7); m.put(cut('burstdirt', dur=.7), W[1], .35, -.3); m.stomp(W[1], .7)
-    m.put(cut('bubdeep', pitch=.8), W[2], .9); m.put(cut('elgrowl', frm=1, dur=.5, pitch=1.1), W[2], .6); m.stomp(W[2], .6)
-    m.put(cut('fire5', frm=.25, dur=.9, pitch=1.1, out=.4), W[3], .7); m.put(cut('rockd', dur=1, pitch=.9), W[3], .7); m.put(cut('snarl8', dur=.6, pitch=.8), W[3] + .1, .5)
-    for k, p in enumerate((1, 1.2, .85)): m.put(cut('wolf1', frm=.1, dur=.35, pitch=p), W[4] + .07 * k, .4, .5 * (k - 1))
-    m.stomp(W[4], .7); m.put(cut('magicb', dur=1.2, pitch=.8, out=.6), W[5], .55); m.put(cut('deep3', dur=1.2, pitch=1.2, out=.7), W[5], .7)
+    m.paws(18.4, 51 * B); smash(18.5, 20.1, .3); m.slam(18.99, .7, False); m.king(19.4, .7, .8, .78)
+
+def world(m, name, t):
+    """Въезд в мир: у каждого свой удар."""
+    if name == 'crystal': m.put(cut('glassd', dur=1.2, pitch=.8), t, .55); m.put(cut('icefr', frm=.2, dur=.8), t, .3, .3); m.stomp(t, .8)
+    if name == 'desert': m.put(cut('sandimp', dur=.7, pitch=.7), t, .7); m.put(cut('burstdirt', dur=.7), t, .35, -.3); m.stomp(t, .7)
+    if name == 'candy': m.put(cut('bubdeep', pitch=.8), t, .9); m.put(cut('elgrowl', frm=1, dur=.5, pitch=1.1), t, .6); m.stomp(t, .6)
+    if name == 'lava': m.put(cut('fire5', frm=.25, dur=.9, pitch=1.1, out=.4), t, .7); m.put(cut('rockd', dur=1, pitch=.9), t, .7); m.put(cut('snarl8', dur=.6, pitch=.8), t + .1, .5)
+    if name == 'shroom':
+        for k, p in enumerate((1, 1.2, .85)): m.put(cut('wolf1', frm=.1, dur=.35, pitch=p), t + .07 * k, .4, .5 * (k - 1))
+        m.stomp(t, .7)
+    if name == 'space': m.put(cut('magicb', dur=1.2, pitch=.8, out=.6), t, .55); m.put(cut('deep3', dur=1.2, pitch=1.2, out=.7), t, .7)
+WORLDS = 'crystal', 'desert', 'candy', 'lava', 'shroom', 'space'
+
+def promo2(m, heard):
+    # 40: последняя громкая часть. 67: обрыв, «та-та» и финальный удар на 69.
+    B = BEAT; opening(m, heard); m.music(40, 152, 27); m.music(67.35, 298.3 - 69 + 67.35, 6, .5); m.tail(67); m.dull(17.62, 18.25, 500, .2)
+    smash = lambda a, b, g: [m.stomp(t, g, .12 * (-1) ** i) for i, t in enumerate(heard('smash')) if a <= t < b]
+    m.paws(51 * B, 67 * B, .9); m.whoosh(20.55, 1, .8); smash(20.1, 20.9, .25); smash(20.9, 67 * B, .2)
+    for n, b in zip(WORLDS, (53, 55, 56, 57, 59, 60)): world(m, n, b * B)
     # трамплин
     m.whoosh(24.55, 1.1, .85); m.put(cut('snowbd', frm=.15, dur=.6), 24.5, .4); m.whoosh(25.5, 1.2, .6, .3); m.king(25.4, .75, .7, .8); m.slam(26.21, .8, False)
     # финал: музыка встала, йети в воздухе, удар под название
     m.put(cut('whomp6', pitch=.7), 26.6, .5); m.king(26.5, .85, 1.3, .72); m.slam(69 * B, 1.35); m.put(cut('boom1', dur=2.2, pitch=.8, out=1.4), 69 * B, .6); m.put(cut('ice3', frm=1.96, dur=1.2, pitch=.7), 69 * B + .12, .3, .3)
+
+def promo3(m, heard):
+    # 40: громкая часть, её протяжный аккорд попадает на поимку (57) и глохнет под тенью Бо. Тишина на лице короля. 63,5: оркестр врывается вслед за Бо, последний удар трека на 70,5, когда встало название.
+    B = BEAT; opening(m, lambda what: heard(what, 'promo2')); at = lambda what, k=0: heard(what)[k]; T = heard
+    m.music(40, 167, 20.6, .25); m.dull(17.62, 18.25, 500, .2); m.dull(at('shadow_start'), 60.7 * B, 420, 0); m.music(63.5, 291.3, 9.5, .5)
+    m.paws(51 * B, 57 * B, .9)
+    for i, t in enumerate(T('king_step')): m.stomp(t, .22, .12 * (-1) ** i)
+    for k, n in enumerate(WORLDS): world(m, n, at(f'world_{k + 3}'))
+    # поймал
+    t = at('king_land'); m.whoosh(at('king_leap') + .1, .8, .8); m.slam(t, 1.1); m.put(cut('woodcr', dur=.7, pitch=.9), t, .55, -.2); m.put(cut('bells', frm=.2, dur=.4), t, .25, -.2); m.king(at('king_growl'), .55, .75, .85)
+    # тень: два далёких удара, свет ушёл, ветер стих
+    for t, g in zip(T('far_thud'), (.8, 1.15)): m.put(cut('deep2', dur=1.1, pitch=1.2, out=.9), t, g); m.put(cut('dino9', dur=.6, pitch=.8, hi=300, out=.4), t, .8 * g); m.put(cut('snowbd', frm=.15, dur=.35), t + .05, .16 * g)
+    m.put(cut('wind3', dur=1.25, pitch=.7, hi=700, out=.5), at('shadow_start'), .22)
+    # лицо: взгляд, ещё взгляд, глаза, щелчок пастью, глоток
+    m.put(cut('snarl1', dur=.22, pitch=1.15), at('king_look_up'), .32); m.whoosh(at('king_double_take'), .45, 1.5); m.put(cut('icefr', frm=.2, dur=.35, pitch=1.3), at('king_bristle'), .22, .2)
+    t = at('king_jaw_snap'); m.put(cut('rock1', dur=.18, pitch=1.3), t, .8); m.put(cut('donk7', frm=.81, dur=.14, pitch=.9), t, .6); m.put(cut('bubdeep', dur=.2, pitch=1.7), at('king_gulp'), .75)
+    # Бо
+    t = at('bo_land'); m.put(cut('flamel', dur=.42, pitch=.7, lo=120, back=True), t, .7, end=True); m.slam(t, 1.5); m.put(cut('boom1', dur=1.6, pitch=.75, out=1.1), t, .7); m.put(cut('thcr', dur=.9, pitch=.8, out=.6), t, .45); m.put(cut('snowbd2', frm=.2, dur=1, pitch=.8, out=.7), t + .02, .5); m.stomp(at('king_body_hit'), .6, .3)
+    t = at('bo_roar_start'); d = at('bo_roar_end') - t + .2
+    m.put(cut('elroar', dur=d, pitch=.52, out=.3), t, 1); m.put(cut('beast1', dur=d, pitch=.5, out=.3), t, .9); m.put(cut('eltrum', dur=d, pitch=.6, hi=3000, out=.3), t + .02, .4); m.put(cut('wind3', dur=d, pitch=1.1, out=.25), t, .4); m.put(cut('snowbd', frm=.1, dur=.55), at('king_slide_start'), .35, .3)
+    m.stomp(at('bo_step'), .9); m.whoosh(at('bo_swing') + .04, 1.2, .8, -.3); t = at('bo_palm_hit'); m.slam(t, 1.25, False); m.put(cut('whhit', dur=.5, pitch=.8), t, .8); m.put(cut('icebr', frm=.5, dur=.6, pitch=1), t, .3, .3); m.put(cut('eltrum', dur=.3, pitch=1.5), at('king_fly'), .5, .3); m.whoosh(at('king_fly') + .1, .7, 1.2, .5)
+    # испуг и бегство
+    m.slam(at('king_body_hit', 1), .95, False); m.put(cut('snowbd2', frm=1.05, dur=.4, pitch=.8), at('king_furrow_start'), .5); m.put(cut('lunge2', dur=.22, pitch=1.6), at('king_gasp'), .4)
+    a, b = at('king_tremble_start'), at('king_tremble_end') - .02; k = 0
+    while a < b: m.put(cut('donk7', frm=.81, dur=.035, pitch=1.9, out=.02), a, .42, .2 * (-1) ** k); a += .045; k += 1 # зубы
+    for t in T('bo_stomp'): m.slam(t, .85, False)
+    m.put(cut('eltrum', dur=.42, pitch=1.75, out=.2), at('king_yelp'), .75); a, b = at('king_spin_start'), at('king_spin_end')
+    while a < b: m.put(cut('snowsm', dur=.09, pitch=rng.uniform(1, 1.3)), a, .35, rng.uniform(-.3, .3)); a += .055 # лапы буксуют
+    m.stomp(at('king_gallop'), .5)
+    for i, t in enumerate(T('king_gallop_far')): m.stomp(t, .12 - .02 * i, .5)
+    # название и прощание
+    t = at('title_set'); m.slam(t, 1); m.put(cut('ice3', frm=1.96, dur=.9, pitch=.8), t + .05, .25, .3)
+    for t in T('bo_pat'): m.put(cut('snowst1', dur=.25, pitch=.8, hi=1500), t, .5); m.put(cut('woodcr', dur=.2, pitch=1.1), t, .2)
+    t = at('sled_dash'); m.whoosh(t + .05, .9, 1.1); m.put(cut('bells', frm=.2, dur=1, out=.6), t, .4); m.paws(t, t + .85, 1.6); m.whoosh(at('sled_pass'), .9, 1, -.5)
 
 def finish(m, video, out):
     # ударам освобождается место: музыка приседает под громкими звуками и сразу встаёт
@@ -133,6 +177,7 @@ def finish(m, video, out):
     print(out, 'усиление %.1f дБ' % gain, 'LUFS', I, 'пик', re.findall(r'Peak:\s+(-?[\d.]+)', log)[-1])
 
 if __name__ == '__main__':
-    video, out = sys.argv[1:3]; which = sys.argv[3] if len(sys.argv) > 3 else 'promo2'; events = json.loads((SND.parent / 'trailer' / f'{which}.events.json').read_text())
+    video, out = sys.argv[1:3]; which = sys.argv[3] if len(sys.argv) > 3 else 'promo2'
+    def heard(what, cut=which): return [e['t'] for e in json.loads((SND.parent / 'trailer' / f'{cut}.events.json').read_text()) if e['what'] == what]
     sec = float(subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=duration', '-of', 'csv=p=0', video], capture_output=True, text=True, check=True).stdout.strip().rstrip(','))
-    m = Mix(sec); globals()[which](m, lambda what: [e['t'] for e in events if e['what'] == what]); finish(m, video, out)
+    m = Mix(sec); globals()[which](m, heard); finish(m, video, out)

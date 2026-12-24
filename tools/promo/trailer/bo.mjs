@@ -1,0 +1,24 @@
+// Вторая копия ролика: поймали, тень, удивление, прыжок доброго великана, рёв, удар ладонью, страх, название. Дубли: takes/bo.luau.
+// bo(first) отдаёт раскадровку: до погони включительно планы первой копии, потом миры по доле, потом свои.
+// keep: с какого кадра первой копии брать готовые кадры, их пересчитывать не надо (bo.sh).
+import { BPM, FPS } from './grid.mjs';
+const mix = (a, b, u) => a + (b - a) * u, ease = u => (u = Math.max(0, Math.min(1, u)), u * u * (3 - 2 * u)), out = u => 1 - (1 - u) ** 3, into = u => u ** 3, BEAT = 60 / BPM * FPS;
+// Кусок готового плана: off долей от начала, beats долей длиной.
+const part = (s, off, beats) => { const n = s.beats, k = (s.t[1] - s.t[0]) / n; return { ...s, beats, t: [s.t[0] + off * k, s.t[0] + (off + beats) * k], cam: (q, u) => s.cam(q, (off + u * beats) / n), keep: s.a + Math.round(off * BEAT) }; };
+// Ход значения по ключам [время, число]: с мягким входом и выходом, k от 0 до 1 между соседними.
+const run = (T, ...K) => { if (T <= K[0][0]) return K[0][1]; for (let i = 1; i < K.length; i++) if (T < K[i][0]) return mix(K[i - 1][1], K[i][1], ease((T - K[i - 1][0]) / (K[i][0] - K[i - 1][0]))); return K[K.length - 1][1]; };
+const SUN = [Math.PI - .25, .55], dim = (a, b) => (u, T) => { const k = run(T, a, b); return { exp: mix(1, .74, k), fill: mix(1.25, 1.05, k), vig: mix(.36, .6, k) }; }, solo = e => /^(sun_lion|storm_wolf|snow_markhor)/.test(e.name || e.id || '');
+const NEW = [
+  { id: 'caught', clip: 'bocatch', beats: 1.5, t: [0, .66], cam: (q, u) => ({ eye: q.S(mix(27, 25, u), mix(-22, -20, u), mix(4, 5, u)), at: q.S(-4, 0, mix(24, 14, ease(u * 2.4))), fov: 62, roll: mix(.1, -.03, u) }), jolt: [[.38, 2]] },
+  { id: 'shade', clip: 'bocatch', beats: 1.5, t: [1.18, 1.95], cam: (q, u) => ({ eye: q.S(mix(46, 40, u), -36, 26), at: q.S(3, 1, 11), fov: 54 }), sun: SUN, shadow: 170, look: dim([1.45, 0], [1.85, 1]) },
+  { id: 'gawk', clip: 'bocatch', beats: 2, t: [2.36, 3.4], cam: (q, u) => ({ eye: q.S(mix(34, 29, u), -13, 24), at: q.S(-5, 0, 20.5), fov: 43 }), sun: SUN, hide: solo, shadow: 170, look: () => ({ exp: .88, fill: 1.2, vig: .5 }),
+    face: (u, T) => ({ open: run(T, [2.36, .1], [2.5, .5], [2.56, .5], [2.63, .2], [2.86, .2], [2.96, 1.4], [3.08, 1.18], [3.4, 1.24]), pupil: run(T, [2.4, .36], [2.86, .36], [2.97, .13], [3.1, .22], [3.4, .19]), look: [0, run(T, [2.5, .22], [2.63, -.25], [2.84, -.25], [2.95, .16])], brow: run(T, [2.4, 0], [2.52, .7], [2.63, 0], [2.86, 0], [2.97, 1.6], [3.1, 1.25]), worry: run(T, [2.86, 0], [3, .7]), hair: run(T, [2.88, 0], [2.99, 1.7], [3.12, 1.25]) }) },
+  { id: 'land', clip: 'boland', beats: 2, t: [.1, .9], cam: (q, u) => ({ eye: q.S(mix(-20, -26, u), mix(-46, -50, u), 10), at: q.S(mix(-4, -14, u), mix(6, 0, u), mix(36, 21, ease(u * 1.7))), fov: 70 }), shadow: 120, face: () => ({ open: 1.25, pupil: .2, brow: 1.2, worry: .8, hair: .9 }), jolt: [[.5, 1.6]], samples: 12 },
+  { id: 'roar', clip: 'boland', beats: 1.5, t: [1.0, 1.76], jolt: [[.1, 1.2], [.35, .8], [.6, .8]], cam: (q, u) => ({ eye: q.S(mix(-82, -72, u), mix(-35, -33, u), 9), at: q.S(-10, 0, 29), fov: 48 }), shadow: 120, face: () => ({ open: 1, pupil: .2, brow: 1.2, worry: .8, hair: .5, wind: [0, .5, 2] }) },
+  { id: 'swat', clip: 'bohit', beats: 2, t: [.16, .95], cam: (q, u) => ({ eye: q.S(mix(-50, -58, u), mix(-62, -58, u), 13), at: q.S(mix(-26, -46, ease(u * 1.3 - .3)), 0, 22), fov: 62 }), shadow: 130, jolt: [[.26, .5], [.56, 2.6]], face: () => ({ open: 1.2, pupil: .2, brow: 1.2, worry: .8, hair: .4 }) },
+  { id: 'fear', clip: 'bohit', beats: 1.5, t: [1.22, 1.92], cam: (q, u) => ({ eye: q.S(mix(-76, -78, u), -28, 18), at: q.S(-105, 4, 25), fov: 57 }), shadow: 130, face: (u, T) => ({ open: run(T, [1.42, .5], [1.6, .5], [1.68, 1.4], [1.8, 1.2]), pupil: run(T, [1.6, .3], [1.7, .16]), brow: run(T, [1.6, .4], [1.7, 1.4]), worry: run(T, [1.6, .2], [1.7, 1.2]), hair: run(T, [1.6, 0], [1.72, 1.2]) }) },
+  { id: 'flee', clip: 'bohit', beats: 1.5, t: [1.92, 2.76], cam: (q, u) => ({ eye: q.S(-176, mix(-40, -36, u), 9), at: q.S(-100, 2, 23), fov: 48 }), shadow: 130, face: () => ({ open: 1.25, pupil: .2, brow: 1.3, worry: 1, hair: .9 }) },
+  { id: 'title', clip: 'bopat', beats: 4.5, t: [0, 1.776], cam: (q, u) => ({ eye: q.S(mix(56, 60, ease(u * 2)), mix(-33, -26, ease(u * 1.6)), mix(19, 12, ease(u * 1.6))), at: q.S(0, mix(7, 8, u), mix(13, 13.5, u)), fov: 58 }), shadow: 130, face: () => ({ open: 1.2, pupil: .15, brow: 1.2, worry: 1 }) },
+];
+export const bo = first => { const I = id => first.find(s => s.id == id), upto = first.findIndex(s => s.id == 'zoom'); return [...first.slice(0, upto + 1).map(s => ({ ...s, keep: s.a })), part(I('w3'), 1, 1), part(I('w4'), 0, 1), part(I('w5'), 0, 1), part(I('w6'), 0, 1), part(I('w7'), 0, 1), part(I('w8'), 0, 1), ...NEW]; };
+export const BO = { title: ['title', 0, .35, 6], cues: (old, shots) => old.filter(c => shots.some(s => s.id == c[0])) };
