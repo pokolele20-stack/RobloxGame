@@ -1,10 +1,9 @@
 -- Клиент и сервер вместе: настоящий RunView пишет ленту, настоящие обработчики Runs её проигрывают. Заезды на сервере и на экране должны совпасть до последнего бита,
 -- монеты на табло с начисленными, а сцены клиента не короче тех, что ждёт сервер.
--- RBX_VERSION=$(cat out/draft) bash tools/roblox/run_luau.sh tools/test/ride.luau
 local RS, SSS, WS = game:GetService("ReplicatedStorage"), game:GetService("ServerScriptService"), game:GetService("Workspace")
 local Net, Sim, Track = require(RS.LihFolk.Net), require(RS.Shared.Sim), require(RS.Shared.Track)
 local log, fails = {}, 0
-local ONLY = _G.ONLY -- половина случаев: целиком облако не успевает
+local ONLY = _G.ONLY -- какие заезды проверять: все сразу облако не успевает, частями их гоняет tools/test/ride.sh
 local function check(name, cond, extra)
 	if not cond then fails += 1 end
 	table.insert(log, (if cond then "ok   " else "FAIL ") .. name .. (if extra then " — " .. tostring(extra) else ""))
@@ -92,10 +91,16 @@ local SCENES = Runs.SCENES or { out = 2.35, catch = 2.1, border = 0.8 }
 local L, board = mod("L10n"), nil
 for _, label in gui:GetDescendants() do if label:IsA("TextLabel") and label.Size == UDim2.fromOffset(240, 48) and label.Position == UDim2.new(1, -84, 0, -4) then board = label end end
 local clock = os.clock()
+-- Окно поимки открыто, пока заезд не закончен. Передышка нужна облаку: без неё длинная проверка обрывается.
+local over, breath = true, os.clock()
+Hud.askRevive = function() while not over do task.wait() end end
+Hud.fade = function(f) f() end -- затемнение идёт по настоящим часам и закрыло бы уже следующий заезд
+local function rest() if os.clock() - breath > 2 then task.wait() breath = os.clock() end end
 for i, o in { { 30, 60, 0 }, { 60, 60, 3e3 }, { 144, 40, 3e4 }, { 24, 90, 1e6 }, { 75, 90, 1e9 }, { 240, 40, 1e8 }, { 60, 120, 8e11 }, { 30, 120, 1e14 } } do
-	local fps, secs = o[1], o[2]
 	if ONLY and not table.find(ONLY, i) then continue end
-	data.Speed = o[3]
+	local began = os.clock()
+	local fps, secs = o[1], o[2]
+	data.Speed, data.FreeRevive, data.Calls = o[3], 0, 0
 	if i > 2 then data.Sleds.sled_comet = true end -- с санями, от которых монет больше
 	if i > 1 then for _, id in { "steer", "jump", "roller", "swing", "pulse", "drop", "mud", "bounce", "ramp", "egg", "power", "wild" } do data.Settings["l_" .. id] = true end end -- в первом заезде идут уроки
 	State.set(P.view(me, data))
@@ -112,7 +117,9 @@ for i, o in { { 30, 60, 0 }, { 60, 60, 3e3 }, { 144, 40, 3e4 }, { 24, 90, 1e6 },
 		if mine.zone ~= zone then zone, entered = mine.zone, now end
 		if mine.caught and now - entered < 1.6 then entered, cuts = -math.huge, cuts + 1 end
 	end
+	over = false
 	while rode < secs and not mine.done do
+		rest()
 		local real = (0.7 + rand() * 0.6) / fps
 		now += real
 		RunView.update(real)
@@ -120,20 +127,22 @@ for i, o in { { 30, 60, 0 }, { 60, 60, 3e3 }, { 144, 40, 3e4 }, { 24, 90, 1e6 },
 		Rig.flush()
 		rode += real
 		frames += 1
-		if frames % 200 == 0 then task.wait() end -- иначе облако обрывает долгий прогон
-		if mine.caught then
+		if mine.caught and mine.revives == saves then -- позванный Бо ещё 6,6 с бежит, отбивает и толкает
 			caught += real
 			if caught > 2.2 then
 				caught = 0
 				if saves == 2 then break end
 				saves += 1
-				if saves == 1 then call("Run.FreeRevive") else Runs.grantRevive(me) end
+				if saves == 1 then call("Run.FreeRevive") else Runs.canRevive(me) Runs.grantRevive(me) end
 			end
 		end
 	end
 	-- Время вышло: сразу после очередного куска, пока обе стороны в одном месте, хранитель ставится вплотную.
 	local parts = sent.parts
-	while not mine.caught and not mine.done do
+	local late = now + 60
+	while not mine.done and (not mine.caught or mine.revives < saves) do
+		rest()
+		if now > late then check("хранитель догоняет", false, `d {mine.d // 1} v {mine.v // 1} lead {mine.lead} пойман {mine.caught} спасён {mine.revives} из {saves}, кусков {sent.parts}, время {mine.t}`) break end
 		now += 0.017 RunView.update(0.017) border()
 		if sent.parts > parts and not mine.caught then parts = sent.parts for _, s in sims do s.lead, s.ghost, s.slow, s.v = 0.1, 0, 3, 20 end end
 	end
@@ -148,7 +157,9 @@ for i, o in { { 30, 60, 0 }, { 60, 60, 3e3 }, { 144, 40, 3e4 }, { 24, 90, 1e6 },
 		check("докатились до ворот", mine.v < 6 and Zones.list[mine.zone + 1].start - mine.d < 200, `{mine.v} и {mine.d}`)
 		for _, k in { "d", "x", "v", "vx", "y", "t", "lead", "nitro", "boost", "ghost" } do mine[k] = sims[1][k] end
 	end
-	RunView.giveUp()
+	over = true
+	local waited = os.clock()
+	while not sent.last and os.clock() - waited < 5 do task.wait() end
 	local bad = differ(mine, sims[1], "заезд")
 	local r = sent.last
 	check(`{fps} к/с, скорость {o[3]}: на экране и на сервере одно и то же`, not bad and r and r.ok and r.data.distance == math.floor(mine.d) and #signals == 0, bad or (if r and r.ok then `{r.data.distance} studs, из мира {mine.home} в {mine.zone}{if mine.done then ', ворота' else ''}, яиц {#mine.eggs}, звери {#mine.got}, спасений {mine.revives}, кадров {frames}, {sent.bytes // rode} байт/с, монет {r.data.coins}` else tostring(r and r.code)) .. " " .. table.concat(signals, "; "))
@@ -156,6 +167,7 @@ for i, o in { { 30, 60, 0 }, { 60, 60, 3e3 }, { 144, 40, 3e4 }, { 24, 90, 1e6 },
 	local least = SCENES.out + (mine.zone - mine.home - cuts) * SCENES.border + mine.revives * SCENES.catch
 	check("сцены не короче, чем ждёт сервер", lag > least - 0.01, string.format("лента отстала на %.2f с, сервер ждёт не меньше %.2f", lag, least))
 	RunView.stop()
+	table.insert(log, string.format("заезд %d занял %.0f с", i, os.clock() - began))
 	task.wait(1.5) -- занавес итога закрывает заезд с опозданием: без паузы он гасил следующий, и проверка крутилась вечно
 end
 -- Сцена поимки идёт по настоящим часам: от поимки до окна спасения.

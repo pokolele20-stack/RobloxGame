@@ -20,7 +20,7 @@ local Film = require(script.Parent.Film)
 local Sound = require(script.Parent.Sound)
 local World = require(script.Parent.World)
 
-local AdminPanel = { film = nil :: (() -> ())? } -- film задаёт Main
+local AdminPanel = { film = nil :: (() -> ())?, race = nil :: ((Player) -> ())? } -- задаёт Main
 local C, V2 = Ui.C, Vector2.new
 local LEFT = Enum.TextXAlignment.Left
 
@@ -199,9 +199,11 @@ local function person(b: Frame, player: Player)
 	face(side, player, UDim2.fromOffset(107, 74), 116)
 	Ui.text(side, player.DisplayName, UDim2.fromOffset(12, 138), UDim2.new(1, -24, 0, 34), Ui.fitpx(player.DisplayName, 188, 27, true), { raw = true })
 	local y = 178
-	local function act(text: string, color: Color3, run: () -> ())
-		Ui.button(side, text, UDim2.fromOffset(16, y), UDim2.fromOffset(182, 50), color, run, { px = 23 })
-		y += 55
+	-- half: левая или правая половина строки.
+	local function act(text: string, color: Color3, run: () -> (), half: number?)
+		local w = if half then 88 else 182
+		Ui.button(side, text, UDim2.fromOffset(if half == 2 then 110 else 16, y), UDim2.fromOffset(w, 50), color, run, { px = Ui.fitpx(text, w - 12, 23, true) })
+		y += if half == 1 then 0 else 55
 	end
 	if doubt then
 		Ui.text(side, L.t(if doubt == "ban" then "admin_sure" else "admin_kick_sure"), UDim2.fromOffset(14, y), UDim2.new(1, -28, 0, 50), 21, { wrap = true })
@@ -224,12 +226,17 @@ local function person(b: Frame, player: Player)
 			Windows.rebuild()
 		end)
 		if player ~= Env.player then
+			act(L.t("duel_ask"), C.violet, function()
+				if AdminPanel.race then
+					AdminPanel.race(player)
+				end
+			end)
 			act(L.t("admin_bring"), C.green, function()
 				send("bring")
-			end)
+			end, 1)
 			act(L.t("admin_visit"), C.green, function()
 				send("visit")
-			end)
+			end, 2)
 			act(L.t("admin_kick"), C.ink, function()
 				doubt = "kick"
 				Windows.rebuild()
@@ -254,7 +261,7 @@ local function person(b: Frame, player: Player)
 			kind, picked, amount = name, "", ""
 		end)
 	end
-	local low = if kind == "pets" then 166 else 64
+	local low = if kind == "pets" then 214 else 64
 	local list = Ui.scroll(b, UDim2.fromOffset(224, 48), UDim2.new(1, -224, 1, -56 - low))
 	list.Name = "List"
 	Ui.grid(list, UDim2.fromOffset(150, 142), 8)
@@ -285,7 +292,7 @@ local function person(b: Frame, player: Player)
 		end
 		for i, id in { "", table.unpack(PetData.TIER_ORDER) } do
 			local text = if id == "" then L.t("no_tier") else L.name(PetData.TIER[id])
-			Ui.button(b, text, UDim2.new(0, 226 + (i - 1) * 131, 1, -162), UDim2.fromOffset(125, 46), if tier == id then C.yellow else C.slate, function()
+			Ui.button(b, text, UDim2.new(0, 226 + (i - 1) % 5 * 131, 1, -208 + (i - 1) // 5 * 48), UDim2.fromOffset(125, 44), if tier == id then C.yellow else C.slate, function()
 				tier = id
 				Windows.rebuild()
 			end, { px = Ui.fitpx(text, 100, 20, true) }).frame.Name = "Tier"

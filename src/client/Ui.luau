@@ -21,7 +21,10 @@ Ui.C = {
 }
 -- Редкость: обычный, редкий, эпический, легендарный, тайный.
 Ui.RANK = { hex("6F8FB8"), hex("2C8DFF"), hex("9A4DFF"), hex("FF9A1F"), hex("FF3F7F") }
-Ui.TIER = { mythic = hex("B02CFF"), apocalyptic = hex("E3301C"), celestial = hex("1FA8FF"), eternal = hex("FFF3C4") } :: { [string]: Color3 }
+Ui.TIER = {
+	lucky = hex("2FAE3F"), mythic = hex("B02CFF"), haunted = hex("14A596"), apocalyptic = hex("E3301C"),
+	cosmic = hex("3F3FD9"), celestial = hex("1FA8FF"), shadow = hex("331C63"), eternal = hex("FFF3C4"),
+} :: { [string]: Color3 }
 -- Цвет карточки яйца: как его мир.
 Ui.EGG = { egg_snow = hex("35B6FF"), egg_pine = hex("2FBF5B"), egg_crystal = hex("9358FF"), egg_desert = hex("FFB02E"), egg_candy = hex("FF62B0"), egg_lava = hex("FF5A3C"), egg_shroom = hex("16B8A6"), egg_space = hex("4B46D8"), egg_yeti = hex("2C6BE0") } :: { [string]: Color3 }
 
@@ -192,6 +195,18 @@ function Ui.text(parent: Instance?, text: string, pos: UDim2, size: UDim2, px: n
 		squeeze(label)
 	end
 	return label
+end
+
+-- «Сейчас → станет»: старое число белым, новое жёлтым, между ними стрелка. width: сколько места на всё.
+function Ui.change(parent: Instance?, now: string, next: string?, x: number, y: number, width: number, px: number)
+	local gap = px * 1.15
+	px = Ui.fitpx(now .. (next or ""), width - (if next then gap else 0), math.max(px, least), true)
+	Ui.text(parent, now, UDim2.fromOffset(x, y), UDim2.fromOffset(width, px * 1.4), px, { align = Enum.TextXAlignment.Left })
+	if next then
+		x += Ui.wide(now, px)
+		Ui.pic(parent, "arrow", UDim2.fromOffset(x + gap / 2, y + px * 0.7), UDim2.fromOffset(px * 0.8, px * 0.8), nil, Vector2.new(0.5, 0.5))
+		Ui.text(parent, next, UDim2.fromOffset(x + gap, y), UDim2.fromOffset(width, px * 1.4), px, { align = Enum.TextXAlignment.Left, color = Ui.C.yellow })
+	end
 end
 
 -- Заголовок из отдельных букв, каждая чуть повёрнута: как набранный вручную. Возвращает и ширину.
@@ -389,9 +404,16 @@ function Ui.screen(name: string, order: number): (Frame, Frame)
 	Ui.fit()
 	return frame, safe
 end
-function Ui.fit()
+local function factor(): number
 	local view = Env.view()
-	local s = math.clamp(math.min(view.Y / 720, view.X / 1180), 0.5, 1.6)
+	return math.clamp(math.min(view.Y / 720, view.X / 1180), 0.5, 1.6)
+end
+-- Телефон: всё мельче вполовину, поэтому кнопки и мелкие строки берут крупнее.
+function Ui.phone(): boolean
+	return factor() < 0.7
+end
+function Ui.fit()
+	local s = factor()
 	least = math.ceil(11 / s)
 	local top = (if Env.test then 58 else GuiService:GetGuiInset().Y) / s
 	for _, row in screens do
@@ -440,6 +462,35 @@ function Ui.model(parent: Instance, rig: any, pos: UDim2, size: UDim2, anchor: V
 	cam.Parent = view
 	view.CurrentCamera = cam
 	return view
+end
+
+-- Кубок наклейкой: белый кант, под ним золото. size: высота. ink: ещё и чернильная обводка, для золотой карточки.
+function Ui.cup(parent: Instance, pos: UDim2, size: number, ink: boolean?): Frame
+	local box = Ui.box(parent, pos, UDim2.fromOffset(size, size), Vector2.new(0.5, 0.5))
+	local function piece(x: number, y: number, w: number, h: number, round: number, color: Color3, grow: number, z: number)
+		local f = Ui.new("Frame", { BackgroundColor3 = color, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, y), Size = UDim2.new(w, grow, h, grow), ZIndex = z }, box)
+		Ui.new("UICorner", { CornerRadius = UDim.new(round, 0) }, f)
+	end
+	local rim = math.max(6, size * 0.12)
+	if ink then
+		for _, r in { { 0.23, 0.27, 0.36, 0.32, 0.5 }, { 0.77, 0.27, 0.36, 0.32, 0.5 }, { 0.5, 0.29, 0.54, 0.42, 0.3 }, { 0.5, 0.17, 0.54, 0.2, 0.12 }, { 0.5, 0.6, 0.13, 0.32, 0.2 }, { 0.5, 0.83, 0.46, 0.15, 0.25 } } do
+			piece(r[1], r[2], r[3], r[4], r[5], Ui.INK, rim + 7, 0)
+		end
+	end
+	for z, row in { { Ui.WHITE, rim }, { Ui.C.gold, 0 } } :: { { any } } do
+		for side = -1, 1, 2 do -- ручки: кольца, середину закрывает чаша
+			piece(0.5 + side * 0.27, 0.27, 0.36, 0.32, 0.5, row[1], row[2], z)
+		end
+		piece(0.5, 0.29, 0.54, 0.42, 0.3, row[1], row[2], z + 2)
+		piece(0.5, 0.17, 0.54, 0.2, 0.12, row[1], row[2], z + 2)
+		piece(0.5, 0.6, 0.13, 0.32, 0.2, row[1], row[2], z + 2)
+		piece(0.5, 0.83, 0.46, 0.15, 0.25, row[1], row[2], z + 2)
+	end
+	for side = -1, 1, 2 do
+		piece(0.5 + side * 0.32, 0.27, 0.14, 0.15, 0.5, Ui.WHITE, 0, 2)
+	end
+	piece(0.36, 0.25, 0.08, 0.2, 0.5, Ui.C.yellow, 0, 5)
+	return box
 end
 
 return Ui

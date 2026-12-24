@@ -1,8 +1,8 @@
 {
  "id": "celestial_qilin",
  "skin": true,
- "assetId": 82969317073162,
- "mark": "cfd02c8ad8af",
+ "assetId": 76845093577627,
+ "mark": "8bf96357534a",
  "tris": 17320,
  "size": [
   17.34,
@@ -245,6 +245,38 @@
     1.852,
     5.016,
     4.752
+   ]
+  },
+  "HornCloudFL": {
+   "parent": "LegFL3",
+   "pivot": [
+    -1.943,
+    0.66,
+    -2.046
+   ]
+  },
+  "HornCloudFR": {
+   "parent": "LegFR3",
+   "pivot": [
+    1.943,
+    0.66,
+    -2.046
+   ]
+  },
+  "HornCloudBL": {
+   "parent": "LegBL3",
+   "pivot": [
+    -1.852,
+    0.66,
+    3.828
+   ]
+  },
+  "HornCloudBR": {
+   "parent": "LegBR3",
+   "pivot": [
+    1.852,
+    0.66,
+    3.828
    ]
   },
   "Tail": {

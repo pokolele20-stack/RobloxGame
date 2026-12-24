@@ -90,7 +90,7 @@ local function grant(player: Player, mult: number): boolean
 		end
 	end
 	if not pet then
-		Push("Journey"):Fire(player, { late = true, help = true, item = "treat", count = 2 })
+		Push("Journey"):Fire(player, { help = true, item = "treat", count = 2 })
 		return (Inventory.Add(player, "treat", 2, { force = true }))
 	end
 	feed(player, pet, mult, true)
@@ -162,6 +162,7 @@ function Drill.Init()
 			active[player] = { uid = uid, boards = Rules.boards(seed), started = now, runs = data.Runs, rest = pet.t, last = now, pulls = 0, seen = 0, streak = 0, meters = 0 }
 			pet.t = P.window()
 			data.Help = uid
+			P.Away:Fire(player)
 			P.changed(player)
 			return Net.ok({ uid = uid, seed = seed, s = pet.s, m = pet.m, g = pet.g, x = pet.x, best = pet.b or 0 })
 		end,

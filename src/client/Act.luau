@@ -1,5 +1,5 @@
 --!strict
--- Поза зверя в сцене: упёрся, ткнулся, сел, качает головой, смотрит в сторону. Beast накладывает её поверх покоя, когда у зверя есть anim.act.
+-- Поза зверя в сцене: упёрся, ткнулся, сел, качает головой, смотрит в сторону. Beast накладывает её поверх покоя, когда у зверя есть anim.pose.
 -- Каждый слой это доля от 0 до 1, доли плавно идут к желаемым, поэтому позы перетекают без рывка.
 local Act = {}
 
@@ -19,10 +19,10 @@ function Act.new(anim: any): Act
 		brace = 0, sit = 0, no = 0, look = 0, bump = 0, bow = 0, t = 0, seed = math.random() * 6,
 		want = { brace = 0, sit = 0, no = 0, look = 0, bow = 0 },
 		clear = function()
-			anim.act = nil
+			anim.pose = nil
 		end,
 	}
-	anim.act = a
+	anim.pose = a
 	return a
 end
 

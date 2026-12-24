@@ -37,9 +37,11 @@ local function axis(i, a) local s, c = math.sin(a), math.cos(a)
 function CFrame.Angles(x, y, z) return axis(1, x) * axis(2, y) * axis(3, z) end
 function CFrame.fromEulerAnglesYXZ(x, y, z) return axis(2, y) * axis(1, x) * axis(3, z) end
 function CFrame.ToOrientation(c) return math.asin(math.clamp(-c[9], -1, 1)), math.atan2(c[6], c[12]), math.atan2(c[7], c[8]) end
+function CFrame.ToObjectSpace(c, o) return c:Inverse() * o end
 function CFrame.PointToObjectSpace(c, v) return c:Inverse() * v end
 function CFrame.VectorToObjectSpace(c, v) return V(c[4] * v.X + c[7] * v.Y + c[10] * v.Z, c[5] * v.X + c[8] * v.Y + c[11] * v.Z, c[6] * v.X + c[9] * v.Y + c[12] * v.Z) end
 
+function CFrame.Lerp(a, b, k) local o = {} for i = 1, 12 do o[i] = a[i] + (b[i] - a[i]) * k end return setmetatable(o, CFrame) end
 local function makeRig(d, height)
 	local core = d.core or d.size
 	local k = height / core[2]

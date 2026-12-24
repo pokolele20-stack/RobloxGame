@@ -61,6 +61,9 @@ local function ahead(s: Sim.State, d: number, x: number, v: number, body: Body?)
 			if item.d <= d + v * LATE * 1.6 then
 				continue -- поздно свернули, препятствие под носом: бежит мимо, мгновенных прыжков нет
 			elseif item.kind == "gap" then
+				if s.taken[item.id] then
+					continue -- закрыта после спасения
+				end
 				local pad = 4 + long * 0.35
 				table.insert(list, { a = item.d - pad, b = item.d + (item.move :: number) + pad, mid = item.d + (item.move :: number) / 2, need = 0 })
 			elseif wall and body and not s.taken[item.id] then

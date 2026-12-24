@@ -13,6 +13,7 @@ local Products = require(Shared:WaitForChild("Products"))
 local Weather = require(Shared:WaitForChild("Weather"))
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"))
 local Loading = require(ReplicatedFirst:WaitForChild("First"):WaitForChild("Loading"))
+local Aura = require(script.Parent.Aura)
 local HatchWorld = require(script.Parent.HatchWorld)
 local Env = require(script.Parent.Env)
 local State = require(script.Parent.State)
@@ -25,8 +26,12 @@ local Offer = require(script.Parent.Offer)
 local World = require(script.Parent.World)
 local Camp = require(script.Parent.CampView)
 local RunView = require(script.Parent.RunView)
+local Duel = require(script.Parent.Duel)
+local DuelHud = require(script.Parent.DuelHud)
+local DuelView = require(script.Parent.DuelView)
 local Film = require(script.Parent.Film)
 local Drill = require(script.Parent.Drill)
+local Mill = require(script.Parent.Mill)
 local Controls = require(script.Parent.Controls)
 local Rig = require(script.Parent.Rig)
 local Sound = require(script.Parent.Sound)
@@ -47,6 +52,7 @@ Hud.init()
 Windows.init()
 Guide.init()
 Offer.init()
+Duel.init()
 Hud.show(false)
 pcall(function()
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
@@ -67,7 +73,9 @@ local function stay(crew: any)
 end
 -- crew: упряжка из фильма, она же едет дальше.
 local function begin(r: any, crew: any)
-	if r.ok then
+	if DuelView.active then
+		return -- пока сервер отвечал, друг согласился на гонку: её не трогаем
+	elseif r.ok then
 		if not r.data.intro then
 			Hud.show(false) -- уже не в лагере: сцена вылупления не начнётся посреди затемнения
 			Hud.fade(function()
@@ -92,6 +100,7 @@ local function startRun(world: number?)
 		return
 	end
 	starting = true
+	Camp.leave()
 	local r = Net.Request("Run.Start", world)
 	while World.indoors do
 		task.wait() -- яйцо открыли перед самым стартом: сначала досмотреть
@@ -100,15 +109,21 @@ local function startRun(world: number?)
 	starting = false
 end
 Hud.run_ = startRun
-Hud.person = function(player: Player)
-	AdminPanel.open(player)
+Hud.person = function(who: Player)
+	if player:GetAttribute("Admin") then
+		AdminPanel.open(who)
+	else
+		Duel.open(who)
+	end
 end
+AdminPanel.race = Duel.open
 -- Админ пересматривает фильм первого входа: заезда после него нет.
 AdminPanel.film = function()
 	if starting or Hud.training or RunView.active or Film.active or World.indoors then
 		return
 	end
 	Windows.close()
+	Camp.leave()
 	Hud.show(false)
 	Film.play(function(): any
 		return {}
@@ -117,13 +132,19 @@ AdminPanel.film = function()
 		Hud.show(true)
 	end)
 end
-Hud.giveUp = RunView.giveUp
 Hud.train_ = function(uid: string)
 	if starting or Hud.training or RunView.active or Film.active or World.indoors then
 		return
 	end
 	Windows.close()
+	Camp.leave()
 	Drill.start(uid)
+end
+Hud.mill_ = function()
+	if starting or Hud.training or RunView.active or Film.active or World.indoors then
+		return
+	end
+	Mill.start()
 end
 
 -- Новости не ложатся поверх фильма, тренировки, приборов заезда и доски урока.
@@ -156,9 +177,9 @@ Net.On("Announce", function(info: any)
 		Hud.toast(L.t("pass_wait"))
 	end
 end)
--- «Путь каюра» и альбом: награда приходит сразу. late: деньги за спасение дошли после заезда, вместо него зелье.
+-- «Путь каюра» и альбом: награда приходит сразу.
 Net.On("Journey", function(info: any)
-	local title = if info.album then L.t("album_done", info.album) else L.t(if info.help then "late_help" elseif info.late then "late_revive" else "step_done")
+	local title = if info.album then L.t("album_done", info.album) else L.t(if info.help then "late_help" else "step_done")
 	Hud.prize(title, info.item or "coins", if info.item then L.item(info.item) .. (if info.count > 1 then ` ×{info.count}` else "") else "+" .. L.num(info.coins))
 end)
 Net.On("Level", function(info: any)
@@ -177,20 +198,20 @@ Workspace:GetAttributeChangedSignal("Window"):Connect(function()
 	end
 end)
 MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId: number, productId: number, bought: boolean)
-	if userId == player.UserId and productId == Products.products.Revive.id and not bought then
-		Hud.closeRevive()
-		RunView.giveUp()
+	if userId == player.UserId and productId == Products.products.Revive.id then
+		Hud.promptDone(bought)
 	end
 end)
 
 local wasActive = false
 local slowTick = 0
 local calm = 0
-RunService.RenderStepped:Connect(function(dt: number)
-	dt = math.min(dt, 0.1)
+RunService.RenderStepped:Connect(function(real: number)
+	local dt = math.min(real, 0.1)
 	World.update(dt)
 	Film.update(dt)
 	RunView.update(dt)
+	DuelView.update(real)
 	if wasActive ~= RunView.active then
 		wasActive = RunView.active
 		if not wasActive then
@@ -205,6 +226,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 		Hud.campUpdate(dt)
 		Windows.update()
 	end
+	Aura.update(dt)
 	Rig.flush()
 	slowTick -= dt
 	if slowTick <= 0 then
@@ -212,8 +234,8 @@ RunService.RenderStepped:Connect(function(dt: number)
 		Hud.dot("gifts", Windows.giftReady())
 		Ui.fit()
 		-- Свободен в лагере третью секунду подряд: новое объяснение или предложение, но не то и другое разом.
-		calm = if Hud.free() and not Guide.active() and not Hud.training and not Film.active and not RunView.active and not World.indoors and not player:GetAttribute("Training") then calm + 1 else 0
-		if calm >= 3 and (Guide.tick() or Offer.tick()) then
+		calm = if Hud.free() and not DuelHud.open() and not Guide.active() and not Hud.training and not Film.active and not RunView.active and not World.indoors and not player:GetAttribute("Training") then calm + 1 else 0
+		if calm >= 3 and (Guide.tick() or Duel.tick() or Offer.tick()) then
 			calm = 0
 		end
 	end

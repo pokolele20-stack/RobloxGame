@@ -23,9 +23,16 @@ local ZERO, WHITE = Vector3.zero, Color3.new(1, 1, 1)
 local HALF = Balance.TRACK_HALF
 
 -- fx: сюда себя вписывает Fx, иначе модули требовали бы друг друга. home: сани в мире, к ним летит собранное.
-local Alive = { fx = nil :: any, home = nil :: CFrame? }
+-- duel: гонка вдвоём, мир дорожки не зависит от расстояния. Правее gap лежит дорожка соперника.
+local Alive = { fx = nil :: any, home = nil :: CFrame?, duel = nil :: { mine: number, his: number, gap: number }? }
 local clock = 0
 local road: { d: number, dt: number, v: number, on: boolean } = { d = 0, dt = 0, v = 0, on = false }
+
+local function zoneAt(p: Vector3): Zones.Zone
+	local d = Path.START_Z - p.Z
+	local r = Alive.duel
+	return Zones.list[if not r then Zones.indexAt(math.max(0, d)) elseif p.X - Track.curve(d) > r.gap / 2 then r.his else r.mine]
+end
 
 local function hex(value: string): Color3
 	return Color3.fromHex(value)
@@ -388,7 +395,7 @@ end
 -- Кто-то большой проносится по дороге: reach докуда достаёт, power насколько гнёт.
 Alive.gale = 0 -- ветер поперёк дороги: минус дует влево. Кто дует, ставит его каждый кадр.
 function Alive.push(d: number, x: number, reach: number, power: number)
-	table.insert(pushes, { d = d, x = x, reach = reach, power = power })
+	table.insert(pushes, { d = d + Path.fore, x = x + Path.lane, reach = reach, power = power })
 end
 
 function Alive.clear()
@@ -454,7 +461,8 @@ local function floorAt(p: Vector3): number
 		return 0.3
 	end
 	local cx, cy = Track.curve(Path.START_Z - p.Z)
-	return if math.abs(p.X - cx) < HALF + 4 then cy else cy - 2.4
+	local off = math.abs(p.X - cx)
+	return if off < HALF + 4 or Alive.duel and math.abs(p.X - cx - Alive.duel.gap) < HALF + 4 then cy else cy - 2.4
 end
 
 -- Осколки мира не создаются на каждый удар: отлетевший уходит под землю и ждёт следующего.
@@ -547,7 +555,7 @@ function Alive.chips(at: CFrame, forward: Vector3, count: number, long: number?)
 	if behind(at.Position) then
 		return
 	end
-	local list = CHIP[Zones.list[Zones.indexAt(math.max(0, Path.START_Z - at.Position.Z))].id] or CHIP.snow
+	local list = CHIP[zoneAt(at.Position).id] or CHIP.snow
 	for i = 1, count do
 		local chip = list[i % #list + 1]
 		local corner = chip.shape == "CornerWedge" or chip.shape == "Wedge"
@@ -656,7 +664,7 @@ function Alive.fell(model: Model, side: number, forward: Vector3, slow: boolean?
 	model.Parent = Rig.root
 	local parts: { BasePart }, rel: { CFrame } = {}, {}
 	local at = CFrame.new(model.WorldPivot.Position)
-	local zone = Zones.list[Zones.indexAt(math.max(0, Path.START_Z - at.Z))]
+	local zone = zoneAt(at.Position)
 	local body = model:FindFirstChild("Body__Skin") :: BasePart?
 	if body and size.Y >= 9 and not SHUT[zone.id] then
 		-- Дна у модели нет, стоя его не видно. Вывороченная уносит на корнях ком земли.
@@ -1025,7 +1033,7 @@ local air: Part? = nil
 local airs: { [string]: ParticleEmitter } = {}
 local streak: { part: Part, age: number, at: Vector3, v: Vector3 }? = nil
 local function drift(dt: number)
-	local id = if World.indoors then "" elseif road.on then Zones.list[Zones.indexAt(math.max(0, road.d + 60))].id else "snow"
+	local id = if World.indoors then "" elseif road.on then (if Alive.duel then Zones.list[Alive.duel.mine] else Zones.list[Zones.indexAt(math.max(0, road.d + 60))]).id else "snow"
 	local box = air
 	if not box or not box.Parent then
 		box = Make.anchor(CFrame.identity, Rig.root)

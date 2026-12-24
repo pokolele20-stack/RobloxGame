@@ -7,6 +7,7 @@ const hemi = new T.HemisphereLight(0xd6e4ff, 0xffffff, 1.5), sun = new T.Directi
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .6;
 { const q = sun.shadow.camera; q.left = q.bottom = -130; q.right = q.top = 130; q.far = 500; }
 S.add(hemi, sun, sun.target, rim, rim.target);
+const lamp = new T.PointLight(0xffb45a, 0, 60, 0); S.add(lamp); // спад Roblox здесь приблизительный: сила как на трети дальности
 const M4 = c => new T.Matrix4().set(c[3], c[4], c[5], c[0], c[6], c[7], c[8], c[1], c[9], c[10], c[11], c[2], 0, 0, 0, 1);
 const ball = new T.IcosahedronGeometry(.5, 3);
 // Голова игрока: цилиндр со скруглёнными краями и лицо на нём. Развёртка по высоте: своя у three делит профиль по точкам, и лицо уезжает на макушку.
@@ -20,7 +21,7 @@ function make(d) {
   const [id, k, c, z, h, tr, neon, gl] = d, old = objs[id];
   if (old) S.remove(old);
   kinds[id] = k;
-  if (k[0] == 's') { defs[id] = { model: k.slice(2), scale: z, look: h, glow: gl }; objs[id] = new T.Group(); S.add(objs[id]); return; }
+  if (k[0] == 's') { defs[id] = { model: k.slice(2), scale: z, look: h, glow: gl, tr }; objs[id] = new T.Group(); S.add(objs[id]); return; }
   const o = window.piece(k == 'o' ? 'b' : k, c, z, h, tr, neon);
   if (k == 'o') { o.geometry = ball; o.material.flatShading = false; }
   if (k == 'h') { o.geometry = head; o.material = new T.MeshStandardMaterial({ color: '#' + h, roughness: .7 }); const f = new T.Mesh(head, new T.MeshStandardMaterial({ map: face, transparent: true, roughness: .5, polygonOffset: true, polygonOffsetFactor: -2 })); f.receiveShadow = true; o.add(f); }
@@ -29,7 +30,7 @@ function make(d) {
 }
 function move(id, c) {
   const o = objs[id]; if (!o) return;
-  if (defs[id]) { S.remove(o); const g = new T.Group(), d = defs[id]; window.skinned(g, d.model, c, d.scale, d.look, d.glow, true); for (const m of g.children) lit(m.material); for (const m of o.children) m.geometry.dispose(); objs[id] = g; S.add(g); return; }
+  if (defs[id]) { S.remove(o); const g = new T.Group(), d = defs[id]; window.skinned(g, d.model, c, d.scale, d.look, d.glow, true, d.tr); for (const m of g.children) lit(m.material); for (const m of o.children) m.geometry.dispose(); objs[id] = g; S.add(g); return; }
   o.matrix.copy(M4(c)).scale(new T.Vector3(...o.userData.u));
 }
 // Частицы: мягкое пятно для дыма и снега, звёздочка для искр.
@@ -66,21 +67,23 @@ async function scenery(f) { for (const o of art.children) { o.geometry?.dispose(
 let sky = '', key = null;
 const light = c => { const a = Math.atan2(-c[5], -c[11]), at = (b, h) => new T.Vector3(Math.sin(a + b), h, Math.cos(a + b)).normalize().multiplyScalar(210); return { sun: at(Math.PI + .75, 1.25), rim: at(-.5, .7) }; };
 window.filmStep = async (lines, w, h, still) => { // проигрывает строки, рисует последнюю
-  let f; const dt = 1 / FPS;
+  let f;
   for (const line of lines) { f = JSON.parse(line); if (f.cut) { for (const p of parts.splice(0)) S.remove(p.o); window.filmCut = f.cut; key = null; continue; }
     key ||= light(f.c);
     for (const d of f.ad) if (d[1][0] == 's') await window.need({ k: d[1] });
-    f.ad.forEach(make); f.rm.forEach(i => { if (objs[i]) S.remove(objs[i]); delete objs[i]; delete defs[i]; }); f.last = f.mv; for (const [i, c, g] of f.mv) if (!defs[i]) move(i, c); else { window.pend[i] = c; if (g) defs[i].glow = g; }
+    f.ad.forEach(make); f.rm.forEach(i => { if (objs[i]) S.remove(objs[i]); delete objs[i]; delete defs[i]; }); f.last = f.mv; for (const [i, c, g, k] of f.mv) if (!defs[i]) move(i, c); else { window.pend[i] = c; if (g) defs[i].glow = g; if (k) defs[i].scale = k; }
+    const dt = (f.r ?? 1) / (f.d || FPS); // d: кадров в секунду у записи, r: замедление сцены
     particles(f, dt); clock += dt; places(f); }
   if (!f || f.cut) return null;
   for (const i in window.pend) move(i, window.pend[i]); window.pend = {};
   if (still) return Object.assign(window.measure(f), { part: window.filmCut });
   const dark = f.k > 18.5 || f.k < 5, cam = window.lens([f.c, f.v], w / h);
   if (sky != f.s + f.f) { sky = f.s + f.f; const c = document.createElement('canvas'); c.width = 4; c.height = 256; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#' + f.s); g.addColorStop(.62, '#' + f.f); x.fillStyle = g; x.fillRect(0, 0, 4, 256); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; S.background = t; S.fog = new T.Fog('#' + f.f, 240, 1150); }
+  lamp.intensity = f.l ? f.l[3] * .44 : 0; if (f.l) { lamp.position.set(...f.l.slice(0, 3)); lamp.distance = f.l[4]; }
   hemi.groundColor.set('#' + f.f); hemi.intensity = dark ? 1.9 : 1.55; sun.intensity = dark ? 1.9 : 2.9; rim.intensity = dark ? 1.4 : .8;
   // Свет ставится на каждый план заново: ключевой из-за левого плеча камеры, контровой навстречу.
   const at = new T.Vector3(0, 0, -55).applyQuaternion(cam.quaternion).add(cam.position); sun.position.copy(at).add(key.sun); sun.target.position.copy(at); rim.position.copy(at).add(key.rim); rim.target.position.copy(at);
-  for (const i in objs) if (objs[i].geometry == ball || kinds[i] == 'w') { const o = objs[i]; o.visible = cam.position.distanceTo(new T.Vector3().setFromMatrixPosition(o.matrix)) > 17; } // ком снега или осколок у самого объектива закрывает пол-экрана
+  for (const i in objs) if (objs[i].geometry == ball || kinds[i] == 'w') { const o = objs[i]; o.visible = cam.position.distanceTo(new T.Vector3().setFromMatrixPosition(o.matrix)) > (kinds[i] == 'w' ? 4 : 17); } // ком снега или осколок у самого объектива закрывает пол-экрана
   const dim = 1 - (f.dim || 0); hemi.intensity *= .2 + .8 * dim; sun.intensity *= .08 + .92 * dim; rim.intensity *= .08 + .92 * dim;
   await scenery(f); art.traverse(o => { if (o.isPointLight) o.intensity *= .35; }); // здесь свет не срезается на единице, лампа сцены выжгла бы пол
   window.paint(S, cam, w, h, grade); return true;

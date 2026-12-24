@@ -20,7 +20,13 @@ local function playRun(stats, skill, seed, done, home, open, calm)
 	local s = Sim.new(seed, stats, false, done, home, open, calm)
 	local hits, near = 0, 0
 	local target, seen = 0, {}
-	while not s.caught and not s.done and s.t < 400 do
+	local calls = CALLS or 0 -- сколько раз за заезд игрок зовёт Большого Бо
+	while not s.done and s.t < 400 do
+		if s.caught then
+			if calls == 0 then break end
+			calls -= 1
+			Sim.revive(s)
+		end
 		-- ближайшее препятствие впереди
 		local best, eggX = nil, nil
 		for index = math.floor(s.d / Track.CHUNK), math.floor((s.d + s.v * 1.2) / Track.CHUNK) do
@@ -68,13 +74,20 @@ local function playRun(stats, skill, seed, done, home, open, calm)
 	return s, hits, near
 end
 
-local function simulate(skill, hours, label)
+-- mill: сколько секунд обычного прироста даёт дорожка за секунду. После каждого заезда бот проводит на ней MILL_TIME секунд.
+local MILL_TIME = 30
+local function simulate(skill, hours, label, mill, quiet)
+	local print = if quiet then function() end else print
+	local opened = {}
 	local speed, coins, rebirths, tread = 0, 0, 0, 1
 	local up = {}
 	local pets = { { s = "frost_jerboa", m = "normal", x = 0 } }
 	local pity, owned, hatched, species, wilds, wildDone, lastWindow = { 0, 0, 0 }, { sled_start = true }, 0, {}, 0, {}, -1
-	local function give(id, m)
-		table.insert(pets, { s = id, m = m, x = 0 })
+	-- Ступени на своём счётчике случайностей: тот же SEED даёт те же броски при любой таблице ступеней.
+	local dice = (SEED or 7) * 7919 + 13
+	local function give(id, m, luck)
+		dice = (dice * 48271) % 2147483647
+		table.insert(pets, { s = id, m = m, x = 0, g = Eggs.tier(dice / 2147483647, luck) })
 		species[id] = true
 	end
 	local t, runs, best = 0, 0, 0
@@ -84,7 +97,7 @@ local function simulate(skill, hours, label)
 	local longest, runTime, drills = 0, 0, 0
 	local open, shut, from, long, short = 1, {}, {}, {}, {} -- открытые миры, заезды до закрытых ворот, по мирам: заездов, секунд, самый короткий
 	local function team()
-		table.sort(pets, function(a, b) return PetData.power(a.s, a.m, a.x) > PetData.power(b.s, b.m, b.x) end)
+		table.sort(pets, function(a, b) return PetData.power(a.s, a.m, a.x, a.g) > PetData.power(b.s, b.m, b.x, b.g) end)
 		local out = {}
 		for i = 1, math.min(#pets, Balance.teamSlots(rebirths, false)) do out[i] = pets[i] end
 		return out
@@ -96,12 +109,13 @@ local function simulate(skill, hours, label)
 		local crew = team()
 		local rate = Balance.trainRate(Balance.teamPower(crew), tread, rebirths) * w.train
 		local stats = Balance.runStats(speed, up, Balance.bestSled(owned))
+		Balance.perks(stats, crew)
 		local seed = (window * 10 + 777770) * 7 + 13
 		local s, hits = playRun(stats, skill, seed, wildDone, Zones.ready(speed), open, runs < 1)
 		for _, zone in s.got do
 			table.insert(wildDone, zone)
 			wilds += 1
-			give(Track.wild(seed)[zone].pet, Eggs.mutation(math.random(), w.luck * w.mutation))
+			give(Track.wild(seed)[zone].pet, Eggs.mutation(math.random(), w.luck * w.mutation), w.luck)
 		end
 		for _, pet in crew do pet.x += s.t * Balance.RUN_TRAIN + 22 end
 		-- Тренировка вдвоём: каждый зверь упряжки раз на трассу, 35 с тяги и 8 с на переходы, остальные тем временем на дорожках.
@@ -115,6 +129,11 @@ local function simulate(skill, hours, label)
 				drills += 1
 			end
 		end
+		if mill then
+			for _, pet in crew do pet.x += MILL_TIME * Balance.MILL_TRAIN end
+			t += MILL_TIME
+			speed += rate * MILL_TIME * mill
+		end
 		runs += 1
 		runTime += s.t
 		shut[s.home] = (shut[s.home] or 0) + (if s.done then 1 else 0)
@@ -126,6 +145,7 @@ local function simulate(skill, hours, label)
 		coins += (Balance.distanceCoins(s.d, s.from) + s.coins * (1 + stats.coins)) * Balance.rebirthMult(rebirths) * w.coins
 		while Zones.ready(speed) > open do
 			open += 1
+			opened[open] = t / 60
 			print(string.format("  %-8s   мир %s открыт на %.1f мин, заезд %d", label, Zones.list[open].id, t / 60, runs))
 		end
 		local z = Zones.indexAt(s.d)
@@ -155,7 +175,7 @@ local function simulate(skill, hours, label)
 				for k, row in Balance.PITY do
 					if PetData.pets[id].rarity >= row.rarity then pity[k] = 0 end
 				end
-				give(id, Eggs.mutation(math.random(), w.luck * w.mutation))
+				give(id, Eggs.mutation(math.random(), w.luck * w.mutation), w.luck)
 				table.remove(nests, i)
 			end
 		end
@@ -192,6 +212,7 @@ local function simulate(skill, hours, label)
 	for i, n in from do print(string.format("  из мира %s: заездов %d, средний %.0f с, самый короткий %.0f с, до закрытых ворот %d%%", Zones.list[i].id, n, long[i] / n, short[i], shut[i] / n * 100)) end
 	print(string.format("  диких поймано %d, видов %d, яиц %d, лучший уровень %d", wilds, kinds, hatched, top))
 	print(string.format("%s: заездов %d, средний %.0f с, лучший %.0f studs, перерождений %d, петов %d, runners %d", label, runs, runTime / runs, best, rebirths, #pets, up.runners or 0))
+	return opened
 end
 
 for _, k in { 0.6, 0.85, 0.97 } do
@@ -199,3 +220,21 @@ for _, k in { 0.6, 0.85, 0.97 } do
 	print(string.format("первый заезд, точность %.2f: %.0f с, %.0f studs, ударов %d, яиц %d, монет %d+%d", k, s.t, s.d, h, #s.eggs, s.coins, Balance.distanceCoins(s.d)))
 end
 simulate(0.8, HOURS or 3, "средний")
+
+-- Игра на дорожке: не открывает ли она миры слишком быстро. Обычный игрок получает на ней ×1,75 стояния, идеальный ×2,9 (tools/test/mill.luau).
+if COMPARE ~= false then
+	local ways = { { "без дорожки", nil }, { "стоит на дорожке", 2 }, { "играет обычно", 2 * 1.75 }, { "играет идеально", 2 * 2.9 } }
+	local sum, seeds = {}, { 7, 11, 23, 42, 77 }
+	for i, way in ways do
+		sum[i] = {}
+		for _, seed in seeds do
+			math.randomseed(seed)
+			for world, at in simulate(0.8, 6, "", way[2], true) do sum[i][world] = (sum[i][world] or 0) + at / #seeds end
+		end
+	end
+	for world = 2, 5 do
+		local row = {}
+		for i, way in ways do table.insert(row, string.format("%s %.0f мин (%+.0f%%)", way[1], sum[i][world], (sum[2][world] / sum[i][world] - 1) * 100)) end
+		print("мир " .. Zones.list[world].id .. ": " .. table.concat(row, ", "))
+	end
+end

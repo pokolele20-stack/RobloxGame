@@ -12,7 +12,7 @@ local Workspace = game:GetService("Workspace")
 
 local Loading = {}
 
-local MODELS = 196 -- сколько файлов в assets/rbxm: доля, пока не пришли все
+local MODELS = 240 -- сколько файлов в assets/rbxm: доля, пока не пришли все
 local PATIENCE = 15 -- столько ждём остальное, когда нужное для начала уже есть
 local LIMIT = 45 -- дальше не держим, даже если файл так и не скачался
 local WORKERS = 16
@@ -29,7 +29,7 @@ local gui: ScreenGui? = nil
 local parts: any = {}
 local held = false
 local began = 0
-local share = { come = 0, first = 0, rest = 0 } -- доли от 0 до 1
+local share = { come = 0, first = 0, rest = 0, late = 0 } -- доли от 0 до 1
 local shown = 0
 
 local function box(parent: Instance, x: UDim2, size: UDim2, color: Color3, o: { [string]: any }?): Frame
@@ -254,6 +254,8 @@ local function load()
 	local palettes = require(shared:WaitForChild("Palettes")) :: { [string]: string }
 	local assets = require(shared:WaitForChild("Assets")) :: { [string]: string }
 	local first: { Instance }, rest: { Instance } = {}, {}
+	-- Скорлупа яиц кусками, под сотню сеток на яйцо: дорожка загрузки её не ждёт, сцена вылупления просит своё яйцо сама (HatchEgg.fetch).
+	local late: { Instance } = {}
 	local seen: { [string]: boolean } = {}
 	local function skin(to: { Instance }, key: string)
 		if palettes[key] and not seen[key] then
@@ -277,7 +279,9 @@ local function load()
 		table.insert(first, o)
 	end
 	for _, model in models:GetChildren() do
-		if not seen[model.Name] then
+		if string.find(model.Name, "^shell_") then
+			table.insert(late, model)
+		elseif not seen[model.Name] then
 			table.insert(rest, model)
 			skin(rest, model.Name .. ":normal")
 		end
@@ -287,6 +291,7 @@ local function load()
 	end
 	fetch(first, "first")
 	fetch(rest, "rest")
+	fetch(late, "late")
 end
 
 function Loading.open()

@@ -26,6 +26,7 @@ local Hatch = require(script.Parent.Hatch)
 local Sound = require(script.Parent.Sound)
 local PetIcon = require(script.Parent.PetIcon)
 local Skills = require(script.Parent.Skills)
+local Advice = require(script.Parent.Advice)
 
 local Windows = {}
 local C, V2 = Ui.C, Vector2.new
@@ -187,7 +188,7 @@ function builders.pets(b: Frame, data: any)
 				line.Text = skill.text
 				line.TextSize = Ui.fitpx(skill.text, 296, 18, true)
 			end
-			b = Ui.button(side, "", UDim2.new(0.5, (i - (#skills + 1) / 2) * 56, 0, 150), UDim2.fromOffset(50, 52), Ui.INK, show, { anchor = MIDDLE, pic = "octo" })
+			b = Ui.button(side, "", UDim2.new(0.5, (i - (#skills + 1) / 2) * math.min(56, 300 / #skills), 0, 150), UDim2.fromOffset(math.min(50, 300 / #skills - 4), 52), Ui.INK, show, { anchor = MIDDLE, pic = "octo" })
 			Ui.sticker(b.frame, skill.pic, UDim2.new(0.5, 0, 0.5, -3), UDim2.fromOffset(48, 48))
 			b.frame.Name = "Skill"
 			table.insert(shown, b)
@@ -311,20 +312,20 @@ local function egg(b: Frame, data: any, nest: any)
 	for i, row in odds do
 		local x, y = (i - 1) % cols, (i - 1) // cols
 		local pet = PetData.pets[row.id]
-		local f = card(b, UDim2.fromOffset(300 + x * 570 / cols, 12 + y * 154), UDim2.fromOffset(570 / cols - 12, 142), Ui.RANK[pet.rarity], UDim2.fromScale(0.3, 0.42))
-		PetIcon.pet(f, row.id, "normal", UDim2.new(0.31, 0, 0, 54), UDim2.fromOffset(126, 126))
+		local f = card(b, UDim2.fromOffset(300 + x * 570 / cols, 12 + y * 138), UDim2.fromOffset(570 / cols - 12, 130), Ui.RANK[pet.rarity], UDim2.fromScale(0.3, 0.42))
+		PetIcon.pet(f, row.id, "normal", UDim2.new(0.31, 0, 0, 48), UDim2.fromOffset(118, 118))
 		Ui.text(f, L.percent(row.chance), UDim2.fromScale(0.56, 0.2), UDim2.fromScale(0.42, 0.3), if cols > 2 then 25 else 34)
-		Ui.text(f, L.name(pet), UDim2.new(0, 8, 1, -42), UDim2.new(1, -16, 0, 30), Ui.fitpx(L.name(pet), 570 / cols - 36, 23, true))
+		Ui.text(f, L.name(pet), UDim2.new(0, 8, 1, -38), UDim2.new(1, -16, 0, 30), Ui.fitpx(L.name(pet), 570 / cols - 36, 23, true))
 	end
 	-- Ступени выпадают сверх этого, шансы у всех яиц одни.
-	Ui.text(b, L.t("tier_odds"), UDim2.fromOffset(302, 312), UDim2.fromOffset(556, 22), 17, { align = LEFT })
+	Ui.text(b, L.t("tier_odds"), UDim2.fromOffset(302, 283), UDim2.fromOffset(556, 22), 17, { align = LEFT })
 	for i, id in PetData.TIER_ORDER do
-		local chip = Ui.panel(b, UDim2.fromOffset(300 + (i - 1) * 142.5, 336), UDim2.fromOffset(131, 42), Ui.TIER[id], nil, "plank")
+		local chip = Ui.panel(b, UDim2.fromOffset(300 + (i - 1) % 4 * 142.5, 306 + (i - 1) // 4 * 38), UDim2.fromOffset(131, 36), Ui.TIER[id], nil, "plank")
 		local tier = L.name(PetData.TIER[id])
 		local dark = if id == "eternal" then Ui.INK else nil
-		Ui.text(chip, tier, UDim2.fromOffset(4, 1), UDim2.new(1, -8, 0, 20), Ui.fitpx(tier, 115, 17), { color = dark, plain = dark ~= nil })
+		Ui.text(chip, tier, UDim2.fromOffset(4, -1), UDim2.new(1, -8, 0, 19), Ui.fitpx(tier, 115, 16), { color = dark, plain = dark ~= nil })
 		local odd = L.t("tier_odd", L.far(1 / (PetData.TIER[id].chance * data.luck) + 0.5))
-		Ui.text(chip, odd, UDim2.fromOffset(4, 18), UDim2.new(1, -8, 0, 20), Ui.fitpx(odd, 115, 16), { color = dark, plain = dark ~= nil })
+		Ui.text(chip, odd, UDim2.fromOffset(4, 15), UDim2.new(1, -8, 0, 18), Ui.fitpx(odd, 115, 15), { color = dark, plain = dark ~= nil })
 	end
 	Ui.button(b, L.t("back"), UDim2.new(0, 300, 1, -4), UDim2.fromOffset(170, 78), C.slate, function()
 		Windows.deal(nil)
@@ -423,7 +424,7 @@ local function pay(parent: Instance, cost: number, have: number, pos: UDim2, siz
 	return Ui.button(parent, L.num(cost), pos, size, if have >= cost then C.green else C.off, act, { anchor = V2(0.5, 1), px = px, coin = true })
 end
 
--- Зелья из сумки: в мастерской и в магазине.
+-- Зелья из сумки: в магазине.
 local function potionBag(list: Instance, data: any, order: number)
 	local bag = Ui.box(list, UDim2.new(), UDim2.new(1, 0, 0, 188))
 	bag.LayoutOrder = order
@@ -447,58 +448,61 @@ local function potionBag(list: Instance, data: any, order: number)
 	end
 end
 
+-- Цвета карточек: каждая характеристика узнаётся по цвету.
+local STAT = { tread = C.violet, runners = C.orange, sled = C.gold, magnet = C.red, nitro = C.leaf, team = C.pink, drill = C.red, fuse = C.violet, rebirth = C.leaf, potion = C.cyan } :: { [string]: Color3 }
+-- Все характеристики в одном месте: что даёт, сейчас и потом, цена. Что делается в другом окне, туда ведёт кнопка.
 function builders.upgrades(b: Frame, data: any)
 	local list = Ui.scroll(b, UDim2.new(), UDim2.fromScale(1, 1))
 	list.Name = "List"
-	Ui.list(list, 12)
-	-- Дорожка: какая есть и насколько лучше следующая.
-	local tread = Balance.treadmills[data.tread]
-	local nextTread = Balance.treadmills[data.tread + 1]
-	local t = card(list, UDim2.new(), UDim2.new(1, 0, 0, 152), C.violet, UDim2.fromScale(0.13, 0.4))
-	Ui.sticker(t, `mill_{math.ceil(data.tread / 2)}`, UDim2.fromOffset(112, 66), UDim2.fromOffset(190, 190))
-	Ui.text(t, L.t("treadmill", data.tread), UDim2.fromOffset(238, 8), UDim2.fromOffset(330, 42), 34, { align = LEFT })
-	Ui.text(t, L.t("training"), UDim2.fromOffset(238, 48), UDim2.fromOffset(330, 26), 22, { align = LEFT, color = Ui.DIM })
-	local now = "×" .. L.num(tread.mult)
-	Ui.text(t, now, UDim2.fromOffset(238, 76), UDim2.fromOffset(200, 58), 48, { align = LEFT })
-	if nextTread then
-		local x = 238 + Ui.wide(now, 48) + 14
-		Ui.pic(t, "arrow", UDim2.fromOffset(x, 86), UDim2.fromOffset(40, 40))
-		Ui.text(t, "×" .. L.num(nextTread.mult), UDim2.fromOffset(x + 54, 72), UDim2.fromOffset(240, 64), 60, { align = LEFT, color = C.yellow })
-		pay(t, nextTread.cost, data.coins, UDim2.new(1, -134, 0.5, 36), UDim2.fromOffset(230, 78), 34, function()
-			if ask("Tread.Buy") then
-				Sound.play("buy")
-			end
-		end)
-	else
-		tick(t, UDim2.new(1, -90, 0.5, -20), 76)
-		Ui.text(t, L.t("max"), UDim2.new(1, -90, 1, -56), UDim2.fromOffset(170, 30), 24, { anchor = MID })
-	end
-	local row = Ui.box(list, UDim2.new(), UDim2.new(1, 0, 0, 224))
-	row.LayoutOrder = 1
-	local COLOR, PICTURE = { C.orange, C.red, C.leaf }, { data.sled, "Magnet", "potion_speed" }
-	for i, id in Balance.UPGRADE_ORDER do
-		local level, max = data.up[id] or 0, Balance.upgrades[id].max
-		local f = card(row, UDim2.new((i - 1) / 3, (i - 1) * 5, 0, 0), UDim2.new(1 / 3, -10, 0, 224), COLOR[i], UDim2.fromScale(0.27, 0.32))
-		Ui.sticker(f, PICTURE[i], UDim2.fromOffset(66, 66), UDim2.fromOffset(140, 140))
-		Ui.text(f, L.t("up_" .. id), UDim2.fromOffset(148, 8), UDim2.new(1, -156, 0, 56), Ui.fitpx(L.t("up_" .. id), 116, 24), { align = LEFT, wrap = true })
-		Ui.text(f, L.t("up_" .. id .. "_d"), UDim2.fromOffset(148, 64), UDim2.new(1, -156, 0, 66), 20, { align = LEFT, wrap = true, top = true, color = Ui.DIM })
-		-- Ступени засечками: видно, сколько пройдено и сколько впереди.
-		local bed = Ui.new("Frame", { BackgroundColor3 = Ui.INK, BorderSizePixel = 0, Position = UDim2.fromOffset(18, 132), Size = UDim2.new(1, -36, 0, 20) }, f)
-		Ui.new("UICorner", { CornerRadius = UDim.new(0, 5) }, bed)
-		for k = 1, level do
-			Ui.new("Frame", { BackgroundColor3 = C.yellow, BorderSizePixel = 0, Position = UDim2.new((k - 1) / max, 3, 0, 4), Size = UDim2.new(1 / max, if max > 10 then -4 else -6, 1, -8) }, bed)
-		end
-		if level < max then
-			pay(f, Balance.upgradeCost(id, level), data.coins, UDim2.new(0.5, 0, 1, -18), UDim2.new(1, -32, 0, 56), 28, function()
-				if ask("Up.Buy", id) then
-					Sound.play("buy")
-				end
-			end)
+	-- На телефоне карточка выше: кнопка под палец (40 точек) и строка «что это даёт» в 12–13 точек.
+	local phone = Ui.phone()
+	Ui.grid(list, UDim2.fromOffset(424, if phone then 188 else 136), 10)
+	local first = Advice.pick(data)
+	for i, stat in Advice.all(data) do
+		local f = card(list, UDim2.new(), UDim2.new(), STAT[stat.id], UDim2.fromScale(0.13, 0.42))
+		f.Name, f.LayoutOrder = "Stat_" .. stat.id, i
+		Ui.sticker(f, stat.pic, UDim2.fromOffset(56, if phone then 70 else 58), UDim2.fromOffset(120, 120)).Rotation = -4
+		Ui.text(f, stat.name, UDim2.fromOffset(118, 8), UDim2.new(1, -130, 0, 32), Ui.fitpx(stat.name, 280, 26, true), { align = LEFT })
+		if phone then
+			Ui.text(f, stat.what, UDim2.fromOffset(118, 38), UDim2.new(1, -126, 0, 54), 24, { align = LEFT, color = Ui.DIM, wrap = true })
 		else
-			tile(f, L.t("max"), UDim2.new(0.5, 0, 1, -18), UDim2.new(1, -32, 0, 56), 24)
+			Ui.text(f, stat.what, UDim2.fromOffset(118, 38), UDim2.new(1, -130, 0, 24), Ui.fitpx(stat.what, 286, 18, true), { align = LEFT, color = Ui.DIM })
+		end
+		if first and first.id == stat.id and stat.can then
+			Ui.tag(f, L.t("first"), UDim2.fromOffset(-6, if phone then 98 else 94), if phone then 21 else 16, C.yellow, nil, -4)
+		end
+		if phone then
+			Ui.change(f, stat.now, stat.next, 14, 132, 224, 30)
+		else
+			Ui.change(f, stat.now, stat.next, 118, 72, 152, 27)
+		end
+		local pos, wide = UDim2.new(1, if phone then -98 else -83, 1, -16), UDim2.fromOffset(if phone then 168 else 138, if phone then 76 else 54)
+		if stat.max then
+			tile(f, L.t("max"), pos, wide, 22)
+			continue
+		end
+		local px = if phone then 30 else 25
+		local function act()
+			if stat.cost or stat.ask then
+				if ask(table.unpack(stat.ask :: { any })) then
+					Sound.play("buy")
+					if stat.id == "sled" then
+						Hud.prize(L.t("sled_new"), stat.pic, stat.name)
+					end
+				end
+			elseif stat.train and Hud.train_ then
+				Hud.train_(stat.train)
+			else
+				Windows.open(stat.window)
+			end
+		end
+		if stat.cost then
+			pay(f, stat.cost, data.coins, pos, wide, px, act)
+		else
+			local verb = stat.verb or ""
+			Ui.button(f, verb, pos, wide, if stat.can then C.green else C.blue, act, { anchor = V2(0.5, 1), px = Ui.fitpx(verb, wide.X.Offset - 24, px - 1, true) })
 		end
 	end
-	potionBag(list, data, 2)
 end
 
 ---------------------------------------------------------------------------
@@ -987,12 +991,12 @@ local function loadBoard(key: string)
 	end
 end
 function builders.top(b: Frame, _data: any)
-	for i, key in { "Best", "Week", "Rebirths" } do
-		Ui.button(b, L.t(({ "top_best", "week", "rebirths" })[i]), UDim2.new((i - 1) / 3, 5, 0, 0), UDim2.new(1 / 3, -10, 0, 58), if board == key then C.red else C.leaf, function()
+	for i, key in { "Best", "Week", "Rebirths", "Wins" } do
+		Ui.button(b, L.t(({ "top_best", "week", "rebirths", "duel_wins" })[i]), UDim2.new((i - 1) / 4, 5, 0, 0), UDim2.new(1 / 4, -10, 0, 58), if board == key then C.red else C.leaf, function()
 			board = key
 			Windows.rebuild()
 			loadBoard(key)
-		end, { px = 25 })
+		end, { px = 22 })
 	end
 	local list = Ui.scroll(b, UDim2.fromOffset(4, 66), UDim2.new(1, -4, 1, -66))
 	list.Name = "List"
@@ -1012,7 +1016,10 @@ function builders.top(b: Frame, _data: any)
 		Ui.text(f, tostring(entry.rank), mid - UDim2.fromOffset(0, 3), UDim2.fromOffset(70, 50), if i <= 3 then 34 else 28, { anchor = MIDDLE, color = if i <= 3 then Ui.INK else nil })
 		Ui.new("ImageLabel", { BackgroundTransparency = 1, Image = `rbxthumb://type=AvatarHeadShot&id={entry.userId}&w=100&h=100`, Position = UDim2.new(0, 116, 0.5, -3), Size = UDim2.fromOffset(54, 54), AnchorPoint = MIDDLE }, f)
 		Ui.text(f, entry.displayName, UDim2.fromOffset(154, 0), UDim2.new(1, -400, 1, -6), 28, { align = LEFT, raw = true })
-		Ui.text(f, if board == "Rebirths" then L.num(entry.value) else L.t("far", L.far(entry.value)), UDim2.new(1, -240, 0, 0), UDim2.new(0, 216, 1, -6), 30, { align = RIGHT, color = C.yellow })
+		if board == "Wins" then
+			Ui.cup(f, UDim2.new(1, -44, 0.5, -3), 40)
+		end
+		Ui.text(f, if board == "Rebirths" or board == "Wins" then L.num(entry.value) else L.t("far", L.far(entry.value)), UDim2.new(1, if board == "Wins" then -290 else -240, 0, 0), UDim2.new(0, 216, 1, -6), 30, { align = RIGHT, color = C.yellow })
 	end
 end
 
@@ -1073,10 +1080,14 @@ function builders.rebirth(b: Frame, data: any)
 end
 
 function builders.settings(b: Frame, data: any)
-	local COLOR, PICTURE = { C.violet, C.pink, C.orange, C.cyan, C.leaf }, { "note", "speaker", "globe", "chest", "frost_jerboa.normal" }
+	-- Музыка и звуки делят первую строку, гонкам вторая.
+	local COLOR, PICTURE = { C.violet, C.pink, C.orange, C.cyan, C.leaf, C.blue }, { "note", "speaker", "globe", "chest", "frost_jerboa.normal", "cup" }
+	local PLACE = { 1, 1, 3, 4, 5, 2 }
 	local function row(i: number, text: string): ImageLabel
-		local f = Ui.panel(b, UDim2.new(0, 4, 0, 4 + (i - 1) * 95), UDim2.new(1, -8, 0, 86), COLOR[i], nil, "card")
-		if i <= 3 then
+		local f = Ui.panel(b, UDim2.new(if i == 2 then 0.5 else 0, 4, 0, 4 + (PLACE[i] - 1) * 95), UDim2.new(if i <= 2 then 0.5 else 1, -8, 0, 86), COLOR[i], nil, "card")
+		if PICTURE[i] == "cup" then
+			Ui.cup(f, UDim2.new(0, 62, 0.5, -4), 66)
+		elseif i <= 3 then
 			Ui.pic(f, PICTURE[i], UDim2.new(0, 62, 0.5, -4), UDim2.fromOffset(76, 76), nil, MIDDLE)
 		else
 			Ui.sticker(f, PICTURE[i], UDim2.new(0, 62, 0.5, -8), UDim2.fromOffset(112, 112)).Rotation = -5
@@ -1085,7 +1096,7 @@ function builders.settings(b: Frame, data: any)
 		return f
 	end
 	local function line(i: number, text: string, value: string, on: boolean, act: () -> ())
-		Ui.button(row(i, text), value, UDim2.new(1, -20, 0.5, -3), UDim2.fromOffset(200, 60), if on then C.green else C.off, act, { anchor = V2(1, 0.5), px = 28 })
+		Ui.button(row(i, text), value, UDim2.new(1, -20, 0.5, -3), UDim2.fromOffset(if i <= 2 then 130 else 200, 60), if on then C.green else C.off, act, { anchor = V2(1, 0.5), px = 28 })
 	end
 	for i, key in { "music", "sound" } do
 		local off = data.settings[key] == true
@@ -1093,6 +1104,10 @@ function builders.settings(b: Frame, data: any)
 			ask("Setting", key, not off)
 		end)
 	end
+	local shut = data.settings.duel_off == true
+	line(6, L.t("duel_set"), L.t(if shut then "off" else "on"), not shut, function()
+		ask("Setting", "duel_off", not shut)
+	end)
 	-- Язык меняется сразу. Второй зависит от языка самого Roblox: русский из наших строк, остальные переводит Roblox.
 	local locale = LocalizationService.RobloxLocaleId
 	local tongue = row(3, L.t("translate"))

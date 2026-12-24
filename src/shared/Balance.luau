@@ -9,6 +9,8 @@ local B = {}
 B.LEAD_START = 130 -- на сколько studs йети позади на старте
 B.LEAD_MAX = 160
 B.TRACK_HALF = 27 -- половина ширины трассы
+B.SKID = 46 -- сколько studs самое большее скользят пойманные сани
+B.HELD = 10 -- сколько секунд после спасения Большой Бо держит хранителя
 B.RUN_TRAIN = 4 -- в заезде тренировка идёт в 4 раза быстрее
 B.PASSIVE = 1
 B.MILL_TRAIN = 2 -- игрок сам бежит на своей дорожке в лагере
@@ -204,23 +206,24 @@ B.SAFE = 4
 function B.maxDistance(stats: RunStats, t: number, revives: number, from: number?): (number, number)
 	local step, v = 0.1, stats.cruise * 1.5
 	local start = from or 0
-	local d, lead, ghost, left = start, B.LEAD_START, 0, revives
+	local d, lead, ghost, left, held = start, B.LEAD_START, 0, revives, 0
 	local zone = Zones.indexAt(start)
 	for now = step, t, step do
 		d += v * step
 		ghost -= step
+		held -= step
 		if Zones.list[zone + 1] and d >= Zones.list[zone + 1].start then
 			zone += 1
 			ghost = math.max(ghost, B.SAFE)
 		end
-		lead = math.min(B.LEAD_MAX, lead + (v - B.chasePace(d, now, start)) * step)
+		lead = math.min(B.LEAD_MAX, lead + math.max(v - B.chasePace(d, now, start), if held > 0 then 0 else -math.huge) * step)
 		if lead <= 0 and ghost <= 0 then
 			if left == 0 then
 				return d + 60, now
 			end
 			left -= 1
-			d += 46 -- скольжение, пока хватали (Sim.skid)
-			lead, ghost = B.LEAD_MAX, 3
+			lead, ghost, held = B.LEAD_MAX, 3, B.HELD
+			d += B.SKID
 		end
 	end
 	return d + 60, t

@@ -148,6 +148,7 @@ end
 
 -- Один шаг анимации. at — точка на земле под питомцем, speed — studs/с для частоты шагов.
 function Animator.step(rig: Rig.Rig, dt: number, at: CFrame, mood: Mood, speed: number): ()
+	rig.at, rig.pace = at, if mood == "run" or mood == "panic" then speed else 0
 	if rig.skin then
 		return Beast.step(rig, dt, at, mood, speed)
 	end

@@ -14,14 +14,16 @@ def mutate(h, kind, i, n):
     return ''.join(f'{round(x * 255):02X}' for x in colorsys.hsv_to_rgb(hh % 1, min(1, max(0, s)), min(1, v)))
 src = (root / 'tools/sculpt/lib.py').read_text(); a = src.index('def ramp('); env = {'np': np, 'A': lambda *v: np.array(v, float)}; exec(src[a:src.index('def _bez(')], env); ramp = env['ramp']      # lib.py тянет Blender, берём одну функцию
 new, jobs = {}, []
+HERO = ('big_bo', 'bo_rowan', 'bo_finch')      # не питомцы: окрасов из яиц у них нет
 for look, d in models.items():
     if d.get('palette') or d.get('looks'): continue
     base = [c.lstrip('#').upper() for c in d['slots'].values()]
-    for k in ('normal', 'ice', 'gold', 'rainbow'):
+    for k in ('normal',) if d.get('fx') or look in HERO else ('normal', 'ice', 'gold', 'rainbow'):     # fx: сияния ступеней, у них один окрас
         key = f'{look}:{k}'; col = base if k == 'normal' else [mutate(c, k, i, len(base)) for i, c in enumerate(base)]; o = old.get(key)
         new[key] = {'colors': col, 'id': o['id'] if o and o['colors'] == col else None}
         if not new[key]['id']: jobs.append(key)
 for p in (root / 'assets/models').glob('kit_*.json'):       # наборы предметов: одна палитра на 32 цвета
+    if 'look' in json.loads(p.read_text()): continue        # берёт палитру другого набора
     col = [c.lstrip('#').upper() for c in json.loads(p.read_text())['slots'].values()]; o = old.get(p.stem); new[p.stem] = {'colors': col, 'id': o['id'] if o and o['colors'] == col else None}
     if not new[p.stem]['id']: jobs.append(p.stem)
 for look, d in models.items():      # замок ворот: свой вид на каждый мир, без мутаций
@@ -33,6 +35,8 @@ def up(key):
     f = tempfile.mktemp('.png'); Image.fromarray((np.clip(g, 0, 1) * 255).round().astype('uint8')).save(f); r = subprocess.run(['bash', str(root / 'tools/roblox/upload_asset.sh'), f, 'Image', 'image/png', 'pal ' + key.replace(':', ' ')], capture_output=True, text=True); os.unlink(f)
     w = r.stdout.split(); new[key]['id'] = int(w[0]) if w and w[0].isdigit() else None; return key, r.stdout.strip()[:200]
 print('палитр', len(new), 'к загрузке', len(jobs))
+only = [a for a in sys.argv[1:] if not a.startswith('-')]      # без имён грузит всё изменённое, с именами только их
+if only: [new.__setitem__(k, old[k]) for k in jobs if k.split(':')[0] not in only and k in old]; jobs = [k for k in jobs if k.split(':')[0] in only]
 if '--dry' not in sys.argv:
     with cf.ThreadPoolExecutor(4) as ex: [print(*x) for x in ex.map(up, jobs)]
 for look, d in models.items():      # хозяин ворот берёт палитру набора своего мира

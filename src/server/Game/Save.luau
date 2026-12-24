@@ -59,9 +59,12 @@ function Save.check(all: { [string]: any }): { string }
 	number(data, "Tread", 1, 100, true)
 	number(data, "World", 1, #Zones.list, true)
 	number(data, "Album", 0, 100, true)
+	number(data, "Mill", 0, 1e6, true)
 	number(data, "Runs", 0, 1e9, true)
 	number(data, "Hatched", 0, 1e9, true)
 	number(data, "FreeRevive", -1, 1e9)
+	number(data, "Calls", 0, 1e6, true)
+	number(data, "Wins", 0, 1e7, true)
 	number(data, "YetiEvent", 0, 1e11)
 	number(data, "LastSeen", 0, 1e11)
 	number(data.Journey, "Step", 1, 1000, true)
@@ -145,6 +148,18 @@ function Save.check(all: { [string]: any }): { string }
 	unknown.Tread = if unknown.Tread > last then unknown.Tread else nil
 	data.Unknown = if next(unknown) ~= nil then unknown else nil
 
+	for id, list in data.Duels do
+		if type(id) ~= "string" or type(list) ~= "table" then
+			data.Duels[id] = nil
+			table.insert(fixed, "Duels")
+		else
+			for i = #list, 1, -1 do
+				if type(list[i]) ~= "number" or not (math.abs(list[i]) < 1e11) then
+					table.remove(list, i)
+				end
+			end
+		end
+	end
 	if data.Help ~= nil and type(data.Help) ~= "string" then
 		data.Help = nil
 		table.insert(fixed, "Help")

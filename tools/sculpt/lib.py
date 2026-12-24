@@ -69,8 +69,8 @@ class Body:
             top = np.argsort(-W[i])[:4]; t = W[i][top].sum()
             out.append({side(names[j], s[i]): W[i][j] / t for j in top if W[i][j] > 0})
         return out
-    def mesh(self, lo, hi, h=0.09, tris=4000):
-        """Половина тела (x >= 0) считается, зеркалится и огранивается. Возвращает вершины и треугольники."""
+    def mesh(self, lo, hi, h=0.09, tris=4000, isles=1):
+        """Половина тела (x >= 0) считается, зеркалится и огранивается. Возвращает вершины и треугольники. isles: сколько самых крупных отдельных кусков оставить (парные рукава это 2)."""
         lo, hi = A(*lo), A(*hi); lo[0] = -2 * h
         ax = [np.arange(lo[i], hi[i] + h, h) for i in range(3)]
         g = np.stack(np.meshgrid(*ax, indexing='ij'), -1); d = np.concatenate([self.field(c) for c in np.array_split(g.reshape(-1, 3), 24)]).reshape(g.shape[:3])
@@ -78,7 +78,7 @@ class Body:
         v, f, _, _ = marching_cubes(full, 0, spacing=(h, h, h)); v += A(-(d.shape[0] - 3) * h, lo[1], lo[2])
         me = bpy.data.meshes.new('b'); me.from_pydata(v.tolist(), [], f[:, ::-1].tolist()); ob = bpy.data.objects.new('b', me); bpy.context.scene.collection.objects.link(ob)
         bm = bmesh.new(); bm.from_mesh(me); parts = _islands(bm)
-        for isl in parts[1:]: bmesh.ops.delete(bm, geom=isl, context='VERTS')
+        for isl in parts[isles:]: bmesh.ops.delete(bm, geom=isl, context='VERTS')
         bm.to_mesh(me); bm.free(); me.calc_loop_triangles()
         m = ob.modifiers.new('d', 'DECIMATE'); m.ratio = min(1, tris / len(me.loop_triangles)); m.use_symmetry = True; m.symmetry_axis = 'X'; m.use_collapse_triangulate = True
         e = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); e.calc_loop_triangles()
@@ -129,7 +129,7 @@ def side(name, right):
 class Model:
     def __init__(self, mid, colors, bones, gait='gallop'):
         """gait: как двигается (docs/sculpt.md). bones: имя -> (родитель, голова, хвост); у левых костей правая пара создаётся сама."""
-        self.id, self.colors, self.t, self.bones, self.gait = mid, colors, [], {}, gait
+        self.id, self.colors, self.t, self.bones, self.gait, self.lit, self.tall = mid, colors, [], {}, gait, None, None      # tall: рост, если он не по верху тела. lit: наименьший тон в точке. Бок под рукой в позе лепки запекается чёрным, а в игре рука поднята
         for n, (p, a, b) in bones.items():
             self.bones[n] = (p, A(*a), A(*b)); r = side(n, True)
             if r != n: self.bones[r] = (side(p, True) if p else p, A(-a[0], *a[1:]), A(-b[0], *b[1:]))
@@ -340,6 +340,7 @@ class Model:
                         memo[key] = 1 - occ / len(D)
                     ao = memo[key]; z = (v.z - self._lo) / (self._hi - self._lo)
                     sh[l] = .6 * ao ** 1.25 + .1 * fn.z + .12 * (z - .45) + .035 * jit[f.index] + .03
+                    if self.lit: sh[l] = max(sh[l], self.lit(v) + .1 * fn.z + .035 * jit[f.index])
         sh = np.clip(sh, 0, 1); a = me.attributes.new('Shade', 'FLOAT', 'CORNER'); a.data.foreach_set('value', sh)
         col = me.color_attributes.new('Col', 'BYTE_COLOR', 'CORNER')
         for f in me.polygons:

@@ -5,6 +5,8 @@ import pathlib, re, sys
 root = pathlib.Path(__file__).resolve().parents[2]
 mods = {p.stem: p.read_text() for p in (root/'src/shared').glob('*.luau')}
 main = pathlib.Path(sys.argv[1]).read_text()
+# Чистый модуль клиента: та же физика, что у сервера, экран ему не нужен.
+mods['DuelGhost'] = re.sub(r'Shared:WaitForChild\(("\w+")\)', r'\1', re.sub(r'^local (ReplicatedStorage|Shared) = .*\n', '', (root/'src/client/DuelGhost.luau').read_text(), flags=re.M))
 out = ['local __m, __c = {}, {}',
  'local Color3 = { fromHex = function(h) return h end, new = function() return 0 end }',
  'local script = { Parent = setmetatable({}, { __index = function(_, k) return k end }) }',
@@ -14,7 +16,9 @@ for name, src in mods.items():
     src = re.sub(r'^\s*export type', 'type', src, flags=re.M)
     src = re.sub(r'(\w+)\.(\w+)(?=[ ,)}=\n])', lambda m: m.group(0), src)
     # типы из других модулей в CLI не видны
-    src = re.sub(r':\s*\{?\s*(Balance|Track|Sim|Zones|PetData|Eggs|Weather|Journey|Merchant)\.\w+\s*\}?', ': any', src)
+    names = r'(?:Balance|Track|Sim|Zones|PetData|Eggs|Weather|Journey|Merchant)\.\w+'
+    src = re.sub(r':\s*\{\s*' + names + r'\s*\}', ': any', src)
+    src = re.sub(r'(::?)\s*' + names, r'\1 any', src)
     src = re.sub(r'\{ (Balance|Track)\.\w+ \}', '{ any }', src)
     src = re.sub(r'(Balance|Track)\.(RunStats|Item|Sled|Wild)\??', 'any', src)
     out.append(f'__m[{name!r}] = function()\n{src}\nend')
