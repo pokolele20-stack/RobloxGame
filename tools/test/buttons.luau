@@ -2817,6 +2817,7 @@ local function duel()
 	till(function() return named("Yes") end)
 	local wheel = nil -- лента соседа: good объезжает, иначе едет прямо до поимки
 	local shift = ahead
+	local held = false -- у соседа пропала сеть после четвёртой секунды: он позади, исход не решён
 	View.now = function() return WS:GetServerTimeNow() + ahead - shift end
 	local function rides(good)
 		local start = till(function() return heard("Duel.Start") end)
@@ -2832,7 +2833,7 @@ local function duel()
 			local t = 0
 			while wheel == me and not s.caught and not s.done do
 				task.wait()
-				while t < View.now() - go and not s.caught and not s.done do
+				while t < View.now() - go and not s.caught and not s.done and not (held and t > 4) do
 					t += 1 / 60
 					local want, first = s.x, nil
 					for index = s.d // 200, (s.d + 150) // 200 do
@@ -2866,6 +2867,7 @@ local function duel()
 	tap("гонка: мир на карточке вызова", named("World1"), function() return named("Yes") end)
 	-- Первая: стою на месте, меня ловят, досматриваю соседа и ухожу.
 	tap("гонка: согласиться", named("Yes"), function() return RunView.active and heard("Duel.Start") end, 3)
+	held = true
 	rides(true)
 	C.speed = FAST
 	check("гонка: отсчёт", till(function() return shows("2", "Duel") end, 6), screenNow())
@@ -2883,7 +2885,8 @@ local function duel()
 	check("гонка: пойман, жду второго", out and till(function() return shows(L.t("duel_watch", "Friend"), "Duel") end), screenNow())
 	C.speed = 1
 	tap("гонка: сдаться", out, function() return not RunView.active and go() end, 3)
-	check("гонка: сосед победил", till(function() return heard("Duel.End") and heard("Duel.End").result == "won" end) and his.Wins == 1)
+	held = false -- сеть вернулась, он доезжает до победы один
+	check("гонка: сосед победил", till(function() return heard("Duel.End") and heard("Duel.End").result == "won" end, 30) and his.Wins == 1)
 	check("гонка: персонаж снова свободен", till(function() return not fresh.HumanoidRootPart.Anchored end))
 	check("гонка: кубок в списке", till(function() return shows("1", "Camp") end))
 	-- Он вышел, пока у меня темнеет экран: возвращаюсь в лагерь, а не сижу на пустой линии.
@@ -2936,10 +2939,12 @@ local function duel()
 	rides(false)
 	C.speed = FAST
 	till(function() return shows("0:57", "Duel") end, 10)
+	local wins = data.Wins
 	table.remove(here, table.find(here, friend))
 	friend.Parent = nil
 	Players.PlayerRemoving:Fire(friend)
-	check("гонка: сосед вышел, победа моя", till(function() return shows(L.t("duel_gone"), "Duel") end, 10) and data.Wins >= 1, screenNow())
+	check("гонка: сосед вышел, победа моя", till(function() return shows(L.t("duel_gone"), "Duel") and shows(L.t("duel_won"), "Duel") end, 10), screenNow())
+	check("гонка: на третьей секунде награды за это нет", shows(L.t("duel_none"), "Duel") and data.Wins == wins, screenNow())
 	C.speed = 1
 	task.wait(1)
 	tap("гонка: в лагерь", till(function() return named("Home") end), function() return not RunView.active and go() and not named("Home") end, 3)

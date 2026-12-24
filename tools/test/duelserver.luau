@@ -247,7 +247,14 @@ check("новая гонка", fresh()) race(c, b, { cheat = function(_, s) if s
 eb = last(b, "Duel.End") check("вышел на ходу: победа второму", eb and eb.result == "won" and eb.left and last(c, "Duel.End") == nil, eb and eb.mine)
 r = call(b, "Duel.Again", true) check("вышедшему реванш не предложить", r.code == "Gone", r.code)
 -- Пойманный ушёл раньше порога: второй доезжает до награды
-check("новая гонка", fresh()) race(c, b, { still = true }, { cheat = function(_, s) if s.t > 10 and s.t < 10.02 then call(c, "Duel.Leave") end end })
+-- Трасса каждый раз новая, и ловят его в разное время: ждём поимки, а если она поздняя, берём другую трассу.
+local gone = false
+for try = 1, 12 do
+	local alive = 0
+	check("новая гонка", fresh()) race(c, b, { still = true, cheat = function(_, s) alive = s.t end }, { cheat = function(_, s) if not gone and s.t > alive + 0.5 and s.t < 12 then gone = true call(c, "Duel.Leave") end end })
+	if gone then break end
+end
+check("пойманный успел уйти до порога", gone)
 eb = last(b, "Duel.End") check("второй доехал и получил награду", eb and eb.result == "won" and eb.paid and eb.left and eb.mine >= Rules.REAL, eb and eb.mine)
 -- Друг выходит через три секунды
 check("новая гонка", fresh()) local had = db.Wins race(c, b, { cheat = function(_, s) if s.t > 5 and s.t < 5.02 then call(c, "Duel.Leave") end end }, {})
