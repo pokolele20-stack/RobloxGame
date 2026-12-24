@@ -57,6 +57,11 @@ local function close(G)
 	way = if way.Magnitude > 0.2 then way.Unit else G.home.LookVector
 	local cam = WS.CurrentCamera
 	cam.FieldOfView = 50
+	-- У краба головы нет: глаза на стебельках высоко над ртом, нужно видеть и то и другое.
+	if not G.rig.index.Head then
+		cam.FieldOfView = 62
+		at += Vector3.new(0, 7, 0)
+	end
 	cam.CFrame = CFrame.lookAt(at.Position + way * 72 + Vector3.new(0, 10, 0) + way:Cross(Vector3.yAxis) * 18, at.Position + way * 10)
 end
 -- Вблизи место третьего (или единственного) удара.

@@ -72,6 +72,10 @@ function CFrame.lookAt(a, b, up)
 	local y = z:Cross(x)
 	return cf(a, { x.X, y.X, z.X, x.Y, y.Y, z.Y, x.Z, y.Z, z.Z })
 end
+function CFrame.fromMatrix(p, x, y, z)
+	z = z or x:Cross(y).Unit
+	return cf(p, { x.X, y.X, z.X, x.Y, y.Y, z.Y, x.Z, y.Z, z.Z })
+end
 local K = {}
 K.__index = K
 K.__eq = function(a, b) return a.R == b.R and a.G == b.G and a.B == b.B end
@@ -105,6 +109,7 @@ proxy = function(name)
 		return proxy(k)
 	end })
 end
+local ColorSequence, NumberSequence = { new = function(...) return { ... } end }, { new = function(...) return { ... } end } -- ленты ветра и жижа здесь не рисуются, только считаются
 local game, script = proxy("game"), proxy("script")
 local plain = require
 local function require(m) local n = if type(m) == "table" then m.Name else m if __c[n] == nil then __c[n] = __m[n]() end return __c[n] end
@@ -117,7 +122,7 @@ Rig.__index = Rig
 function Rig.exists(id) return JSON_RIG[id] ~= nil end
 function Rig.new(id)
 	local d = JSON_RIG[id]
-	local self = setmetatable({ id = id, nodes = {}, index = {}, scale = 1, height = d.height }, Rig)
+	local self = setmetatable({ id = id, nodes = {}, index = {}, scale = 1, height = d.height, model = Instance.new("Model") }, Rig)
 	for i, n in d.nodes do
 		local home = V.new(n[3], n[4], n[5])
 		local up = if n[2] > 0 then self.nodes[n[2]].home else V.new()
@@ -131,6 +136,7 @@ function Rig.resize(self, k)
 	for _, n in self.nodes do n.offset = CFrame.new(n.offset.Position * k) n.home *= k end
 end
 function Rig.place(self, root) self.root = root for _, n in self.nodes do n.world = (if n.parent then self.nodes[n.parent].world else root) * n.offset * n.rot end end
+function Rig.shift(self, name, by) self.nodes[self.index[name]].rot = by end
 function Rig.node(self, name) return self.nodes[self.index[name]].world end
 function Rig.destroy() end
 -- Предмет набора: на листе это столбик.

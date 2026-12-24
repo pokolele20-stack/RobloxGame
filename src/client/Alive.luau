@@ -357,7 +357,7 @@ local function step(a: Live, dt: number, near: boolean)
 		a.w = math.max(a.w, if a.big then 3.5 else 7)
 	end
 	if a.look.lean > 0 or bent > 0 then
-		local bend = a.out * (math.sign(a.x) * gale * 0.2 * (1 + 0.25 * sin(clock * 8 + a.d * 0.1)))
+		local bend = a.out * (math.sign(a.x) * gale * 0.15 * (1 + 0.25 * sin(clock * 8 + a.d * 0.1)))
 		base *= lean(spring(a, wind * a.look.lean + push * (a.look.lean * 3) + bend, dt))
 		for i, part in a.parts do
 			put(part, base * a.rel[i])

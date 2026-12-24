@@ -90,7 +90,7 @@ D = unit(A(.2, -1, -.02)); X = unit(np.cross(A(0, 0, 1), D)); U = np.cross(D, X)
 ballm(EYE, ER, 'White', 'StalkL', 'eye', (7, 11), (0, 0, 11))
 disc = lambda k, a0, x=0, z=0, n=10: [[EYE + (D * math.cos(g) + (X * math.cos(a) + U * math.sin(a)) * math.sin(g) + X * x + U * z) * ER * k for a in np.arange(n) * 2 * math.pi / n] for g in np.radians([a0, a0 * .5])] + [[EYE + (D + X * x + U * z) * ER * k]]
 m.loft(disc(1.04, 40), ['Dark'], [one('EyeL')] * 3, 'eye'); m.loft(disc(1.09, 14, -.22, .26, 6), ['Glow'], [one('EyeL')] * 3, 'eye'); m.loft(disc(1.1, 7, .24, -.22, 5), ['Glow'], [one('EyeL')] * 3, 'eye')
-m.loft([[EYE + (X * math.cos(a) + D * math.sin(a) * math.sin(g) + U * (math.sin(a) * math.cos(g))) * (ER + .12) for a in np.linspace(0, math.pi, 9)] for g in np.radians([-92, -60, -28, 4, 24])], ['Main', 'Main', 'Main', 'Deep'], [one('LidL')] * 5, 'eye')
+m.loft([[EYE + (X * math.cos(a) + D * math.sin(a) * math.sin(g) + U * (math.sin(a) * math.cos(g))) * (ER + .2) for a in np.linspace(0, math.pi, 9)] for g in np.radians([-92, -60, -28, 4, 24])], ['Main', 'Main', 'Main', 'Deep'], [one('LidL')] * 5, 'eye')
 m.lock([(.72, -4.2, 10.15), (1.4, -4.35, 10.62), (2.35, -3.85, 10.4)], .3, .24, (.1, -.5, .85), ['Rock', 'Teal'], 'BrowL', 'brow', n=5, sides=6, border=.66, w0=.7, peak=.35)      # каменные брови с хрустальным кончиком
 ballm((0, -3.55, 5.2), (1.25, .55, .5), 'Dark', 'Body', 'mouth', (5, 10), mirror=False); m.lock([(0, -3.3, 5.0), (0, -3.9, 5.1), (0, -4.05, 4.95)], .6, .16, (0, 0, 1), ['Pink'], 'Jaw', 'mouth', n=3, sides=6, mirror=False)
 j = Body(); j.ball('Jaw', (0, -3.45, 4.62), (1.3, .8, .42), rot=(-8, 0, 0)); VJ, FJ = j.mesh((0, -4.7, 4.0), (1.7, -2.4, 5.3), .1, 120); m.body(VJ, FJ, [one('Jaw')] * len(VJ), 'Cream', 'jaw')

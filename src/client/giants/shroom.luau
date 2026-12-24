@@ -213,7 +213,7 @@ local function winds(g: G, s: any, clock: number)
 			if q > 0.6 then
 				p += left * ((q - 0.6) / 0.6 * len * 0.9)
 			end
-			return p + loop(at, bend, 0.42, 18 * curl, left)
+			return p + loop(at, bend, 0.42, 14 * curl, left)
 		end
 		local head, tail = math.clamp(age / 0.27, 0, 1), math.clamp((age - 0.24) / 0.36, 0, 1)
 		head = 1 - (1 - head) ^ 1.5

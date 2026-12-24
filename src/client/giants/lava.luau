@@ -95,14 +95,14 @@ end
 -- ---------- прыжок ----------
 -- Высота идёт по настоящей дуге: сорвался, перевалился, рухнул. Вниз он летит дольше и быстрее, поэтому виден вес.
 local JUMP, TOP, LAND = -1.4, -1.12, -0.56
-local FROM, PEAK, DEEP = -23, 60, -51
+local FROM, PEAK, DEEP = -23, 68, -51
 local function arc(t: number): number
 	if t < TOP then
 		local u = (t - TOP) / (JUMP - TOP)
 		return PEAK + (FROM - PEAK) * u * u
 	end
 	local u = (t - TOP) / (LAND - TOP)
-	return PEAK + (DEEP - PEAK) * u * u
+	return PEAK + (DEEP - PEAK) * u ^ 1.6 -- чуть раньше настоящего: наверху не висит
 end
 
 local function frame(g: G, dt: number)
