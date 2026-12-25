@@ -1,9 +1,9 @@
 #!/bin/bash
-# Раскадровка бега хранителей: один круг сбоку и спереди. tools/anim/strip.sh id [id ...] -> out/anim/strip/<id>.jpg. N кадров (8), YAWS углы камеры, OLD=1 прежний бег.
+# Раскадровка бега хранителей: один круг сбоку и спереди. tools/anim/strip.sh id [id ...] -> out/anim/strip/<id>.jpg. N кадров (8), YAWS углы камеры, OLD=1 прежний бег. SCENE=wake SPAN=с,по HUNTER=1: другие сцены.
 cd "$(dirname "$0")/../.."
 export STRIP=${N:-8} YAWS=${YAWS:--1.5708,3.14159} W=${W:-420} H=${H:-330}
 for i in "$@"; do
-	python3 tools/anim/film.py hunt "$i" || exit 1
+	python3 tools/anim/film.py ${SCENE:-hunt} "$i" || exit 1
 	python3 -I - "$i" "$STRIP" "$YAWS" <<'P'
 import sys
 from PIL import Image

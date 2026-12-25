@@ -707,6 +707,25 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				end
 			end
 			a.slam = u > 0.8
+		elseif hunt then
+			-- Хранитель в рёве переступает и вбивает лапу в дорогу, раз левую, раз правую.
+			local dir = if (a.since // (2.5 * heavy ^ 0.3)) % 2 < 1 then -1 else 1
+			local up = ease((u - 0.5) / 0.2) * (1 - ease((u - 0.76) / 0.05))
+			local down = ease((u - 0.78) / 0.04) * (1 - ease((u - 0.86) / 0.14))
+			o.shift -= dir * 0.03 * up
+			o.roll += dir * (0.09 * up - 0.05 * down)
+			o.chestY -= dir * 0.12 * up
+			o.pitch += 0.06 * up - 0.07 * down
+			o.lift -= 0.03 * down
+			for _, l in legs do
+				if l.side == dir and l.down and (l.front or #legs == 2) then
+					foot[l.name] = { 0.6 * up, -0.32 * up - 0.12 * down, 0.45 * up }
+				end
+			end
+			if u > 0.8 and not a.slam and type(a.onStep) == "function" then
+				(a.onStep :: any)((at * CFrame.new(dir * 0.25 * h, 0.2, -0.35 * h)).Position, heavy * 1.5)
+			end
+			a.slam = u > 0.8
 		end
 	elseif mood == "sleep" then
 		if not float and gaitName ~= "slither" and #legs > 0 then

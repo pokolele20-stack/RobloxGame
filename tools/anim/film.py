@@ -3,7 +3,7 @@
 Сцены: show (покой с жестами, бег, поворот, прыжок, приземление, радость), run (бег крупно), wake (сон, пробуждение, рёв, погоня), idle (12 секунд покоя),
 jump (прыжок через глыбу и прыжок с опорой на её верх: все фазы от приседа до посадки, дуга из Leap.luau).
 Сцена act: игра телом из Acting.luau, все готовые движения, шаг, разворот, бросок. Сцена plant считает по ней, на сколько процентов роста сдвинулась стоящая лапа.
-Сцена hunt: бег хранителей ростом и скоростью как в игре, тело едет по-настоящему; gait по ней считает скольжение лап, глубину, разгиб колена и рывки. OLD=1 прежний бег, SPEED= своя скорость.
+Сцена hunt: бег хранителей ростом и скоростью как в игре, тело едет по-настоящему; gait по ней считает скольжение лап, глубину, разгиб колена и рывки. OLD=1 прежний бег, SPEED= своя скорость. HUNTER=1 в остальных сценах: зверь на ногах хранителя.
 Сцена check ничего не рисует, а считает по сценам show и jump, на сколько процентов роста сетка уходит в землю в каждом состоянии; без id проверяет всех зверей.
 Сцена stretch меряет по вершинам сетки, докуда зверь дотягивается вперёд и назад на бегу, в панике и в обоих прыжках и какая полоса ему нужна, чтобы не задевать такого же соседа, и пишет src/client/Stretch.luau: по нему расставляется упряжка. Повторять после правки сеток и движений."""
 import sys, json, pathlib, subprocess, os, re
@@ -52,8 +52,9 @@ procs, table = [], []
 for i in ids:
     d = json.loads((root / f'assets/models/{i}.json').read_text()); d['order'] = list(d['nodes'])
     keep = {k: d.get(k) for k in ('id', 'size', 'core', 'gait', 'feet', 'low', 'wing', 'nodes', 'order') if d.get(k)}
-    code = (root / 'tools/anim/math.luau').read_text() + 'math.randomseed(7)\nlocal Beast, Jump, Haul, Act, Acting, Hunt\n' + jump + 'do\n' + beast.replace('local Beast = {}', 'Beast = {}') + '\nend\n' + leap + f'local D, LINE = {lua(keep)}, {lua([list(x) for x in TIMELINE])}\n' + '''
+    code = (root / 'tools/anim/math.luau').read_text() + 'math.randomseed(7)\nlocal Beast, Jump, Haul, Act, Acting, Hunt\n' + jump + 'do\n' + beast.replace('local Beast = {}', 'Beast = {}') + '\nend\n' + leap + f'local HUNTER, D, LINE = {'true' if os.environ.get('HUNTER') else 'nil'}, {lua(keep)}, {lua([list(x) for x in TIMELINE])}\n' + '''
 local rig = makeRig(D, (D.core or D.size)[2])
+rig.anim.hunter = HUNTER
 rig.full, rig.size = Vector3.new(table.unpack(D.size)), Vector3.new(table.unpack(D.core or D.size))
 local x, yaw, y, vy, T, worst = 0, 0, 0, 0, 0, 0
 for _, part in LINE do

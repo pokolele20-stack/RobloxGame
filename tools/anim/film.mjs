@@ -5,8 +5,9 @@ const srv = http.createServer((q, r) => { const f = map(q.url); if (!f || !fs.ex
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: W, height: H } });
 p.setDefaultTimeout(110000); p.on('pageerror', e => console.log(id, 'ошибка', e.message)); await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForFunction('window.load'); await p.evaluate(a => load(...a), [id, scene, W, H]);
 if (process.env.STRIP) { // раскадровка одного круга бега: по кадру на каждую STRIP-ю долю, с боков из YAWS
-  const ph = await p.evaluate('phases'), N = +process.env.STRIP, start = ph.findIndex((v, i) => i && v < ph[i - 1]), list = [];
-  for (let k = 0; k < N; k++) { let best = start, far = 9; for (let i = start; i < ph.length && !(i > start + 2 && ph[i] < ph[i - 1]); i++) { const e = Math.abs(ph[i] - k / N); if (e < far) [far, best] = [e, i]; } list.push(best); }
+  const ph = await p.evaluate('phases'), N = +process.env.STRIP, start = ph.findIndex((v, i) => i && v < ph[i - 1]), list = [], [from, to] = (process.env.SPAN || '0,0').split(',').map(v => v * 30); // SPAN=с,по секунды для сцен без круга
+  if (to) for (let k = 0; k < N; k++) list.push(Math.min(ph.length - 1, Math.round(from + (to - from) * k / (N - 1))));
+  else for (let k = 0; k < N; k++) { let best = start, far = 9; for (let i = start; i < ph.length && !(i > start + 2 && ph[i] < ph[i - 1]); i++) { const e = Math.abs(ph[i] - k / N); if (e < far) [far, best] = [e, i]; } list.push(best); }
   fs.mkdirSync(`${out}/strip`, { recursive: true });
   for (const [y, yaw] of process.env.YAWS.split(',').entries()) for (const [k, i] of list.entries()) { const u = await p.evaluate(a => { draw(...a); return document.querySelector('canvas').toDataURL('image/jpeg', .93); }, [i, +yaw]); fs.writeFileSync(`${out}/strip/${id}_${y}_${k}.jpg`, Buffer.from(u.split(',')[1], 'base64')); }
   await b.close(); srv.close(); process.exit(); }
