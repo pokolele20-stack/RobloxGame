@@ -1220,7 +1220,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			-- Кулаки, которые толкают груз, сходятся на его ширину.
 			local side = if haul and haul.wide and l.front then l.side * min(abs(l.a.X), haul.wide) elseif act then l.a.X + (act.aside[l.name] or 0) elseif hunt then l.a.X + (hunt.aside[l.name] or 0) else l.a.X
 			local reach = l.a.Z + f[2] * l.len
-			local x = l.a.X * across + reach * along
+			local x = (if hunt and not act then side else l.a.X) * across + reach * along
 			local spot = Vector3.new(side, max(min(f[1] * l.len, l.room) + (if hunt then rise else l.a.Y * cos(lean)) + earth(x, x), rise + earth(x - l.half, x + l.half)) + l.up, reach + l.a.Y * sin(lean) + roll)
 			local hold = if l.down then grip else 0
 			if rest[l.name] then
@@ -1244,7 +1244,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 					tilt = CFrame.Angles(lean * loose.give, 0, 0)
 					flat = turn * tilt
 				end
-				for try = 1, 2 do
+				for try = 1, if l.tip then 4 else 2 do
 					local up, move = Hunt.stand(l, turn, tilt)
 					local on = max(lift + up + earth(x, x), up + earth(x - l.half, x + l.half)) + l.up - above * (if rest[l.name] then hold else 0)
 					local place = Vector3.new(side, on, reach) + move

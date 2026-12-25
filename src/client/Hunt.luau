@@ -54,10 +54,10 @@ local MANNER: { [string]: Manner } = {
 		front = { fore = 0.56, back = 0.42, clear = 0.3, on = 0.15, off = -0.35, curl = -0.9, out = 0.14, wide = 0 },
 		back = { fore = 1.05, back = 0.6, clear = 0.42, on = -0.1, off = -0.9, curl = -1, out = 0.12, wide = 0.12 },
 		pose = function(o, at, k, f)
-			o.pitch += (0.21 + 0.05 * f) * k * at(1, 0.2)
-			o.lift += k * (-0.02 + (0.055 + 0.025 * f) * at(2, 0.36) + 0.02 * at(1, 0.4))
+			o.pitch += (0.15 + 0.04 * f) * k * at(1, 0.2)
+			o.lift += k * (-0.01 + (0.045 + 0.025 * f) * at(2, 0.36) + 0.012 * at(1, 0.4))
 			o.slide += -0.055 * k * at(1, 0.34)
-			o.chest += 0.17 * k * at(1, 0.33) - 0.05 * k
+			o.chest += 0.14 * k * at(1, 0.33) - 0.05 * k
 			o.roll += 0.05 * k * at(1, 0.52)
 			o.chestY += 0.09 * k * at(1, 0.42)
 			o.chestZ += -0.06 * k * at(1, 0.55)
@@ -143,9 +143,9 @@ local MANNER: { [string]: Manner } = {
 		slow = 1.5, fast = 2.6, low = 0.84, level = 0.8, hit = 1.1,
 		off = { LegBL = 0, LegBR = 0.1, LegFL = 0.46, LegFR = 0.58 },
 		front = { fore = 0.8, back = 0.5, clear = 0.42, on = 0.25, off = -0.65, curl = -1.1, out = 0.04, wide = 0.06 },
-		back = { fore = 0.95, back = 0.68, clear = 0.42, on = -0.05, off = -0.85, curl = -0.9, out = 0.06, wide = 0.14 },
+		back = { fore = 0.75, back = 0.75, clear = 0.42, on = -0.05, off = -0.85, curl = -0.9, out = 0.06, wide = 0.14 },
 		pose = function(o, at, k, f)
-			o.pitch += (0.12 + 0.04 * f) * k * at(1, 0.24)
+			o.pitch += (0.1 + 0.03 * f) * k * at(1, 0.24)
 			o.lift += k * (-0.015 + (0.05 + 0.025 * f) * at(2, 0.37) + 0.02 * at(1, 0.38))
 			o.slide += -0.06 * k * at(1, 0.34)
 			o.chest += 0.22 * k * at(1, 0.33)
@@ -166,7 +166,7 @@ local MANNER: { [string]: Manner } = {
 	},
 	-- Кракен: катится по дороге на щупальцах. Волна идёт сзади вперёд, пара за парой, тело переваливается через вставшую, поднятые щупальца хлещут вперёд.
 	candy_kraken = {
-		slow = 1.45, fast = 2.8, low = 0.9, level = 0.45, hit = 0.8,
+		slow = 1.45, fast = 2.8, low = 1, level = 0.45, hit = 0.8,
 		limbs = { "TentA", "TentC", "TentD" },
 		off = { TentDL = 0, TentDR = 0.12, TentCL = 0.33, TentCR = 0.45, TentAL = 0.64, TentAR = 0.76 },
 		front = { fore = 0.85, back = 0.7, clear = 0.75, on = 0, off = 0.35, curl = 1.25, out = 0.12, wide = 0 },
@@ -239,7 +239,7 @@ local MANNER: { [string]: Manner } = {
 		slow = 1.4, fast = 2.7, low = 0.8, level = 0.6, hit = 1.4,
 		off = { LegBL = 0, LegFL = 0.2, LegBR = 0.5, LegFR = 0.7 },
 		front = { fore = 0.8, back = 0.55, clear = 0.45, on = 0.25, off = -0.65, curl = -1, out = 0.12, wide = 0.12 },
-		back = { fore = 0.85, back = 0.7, clear = 0.36, on = -0.05, off = -0.8, curl = -0.85, out = 0.12, wide = 0.12 },
+		back = { fore = 0.7, back = 0.75, clear = 0.36, on = -0.05, off = -0.8, curl = -0.85, out = 0.12, wide = 0.12 },
 		pose = function(o, at, k, f)
 			o.pitch += k * (-0.04 + (0.055 + 0.02 * f) * at(2, 0.02))
 			o.lift += k * (-0.01 + (0.042 + 0.015 * f) * at(2, 0.12))
@@ -327,6 +327,9 @@ local function measure(l: any, k: Vector3)
 	local pole = v1 - way * v1:Dot(way)
 	-- Почти прямая нога сама не скажет, куда ей гнуться: колено идёт вперёд или назад, как у всех зверей.
 	pole = pole / v1.Magnitude + (V3(0, 0, -l.bend) - way * way.Z * -l.bend) * 0.12
+	if l.tip then -- щупальце держит тело аркой, середина не ложится на дорогу
+		pole = V3(0, 1, 0) - way * way.Y
+	end
 	pole = pole.Unit
 	l.way, l.pole, l.r1, l.r2 = way, pole, v1.Magnitude, v2.Magnitude
 	local n = way:Cross(pole)
@@ -360,17 +363,25 @@ function Hunt.new(rig: any, legs: { any }): Hunter?
 		l.down1 = (manner.high or 0.28) * (l.h.Y - l.a.Y)
 		measure(l, nodes[rig.index[l.bones[2]]].home)
 		if l.down then
+			for _, name in l.bones do
+				s.bones[name] = true
+			end
 			s.crouch = min(s.crouch, (1 - manner.low) * (l.h.Y - l.a.Y) / rig.height)
 		end
 		-- Докуда дотянется, не ложась животом на дорогу: коротконогий шагает короче, чем хотел бы.
 		local g, full, off = if l.front then manner.front else manner.back, l.r1 + l.r2, l.a.Z - l.h.Z
 		local wide = l.a.X - l.h.X + g.wide * l.len * l.side
-		local far = sqrt(max(0.1, (0.94 * full) ^ 2 - ((manner.low - 0.02) * (l.h.Y - l.a.Y)) ^ 2 - wide * wide))
-		l.fore, l.back = clamp(far + off, 0.2 * l.len, g.fore * l.len), clamp(far - off, 0.2 * l.len, g.back * l.len)
-		if l.down then
-			for _, name in l.bones do
-				s.bones[name] = true
-			end
+		local down = if l.tip then l.h.Y - 0.03 * rig.height else (manner.low - 0.02) * (l.h.Y - l.a.Y)
+		local flat = sqrt(max(0.1, (0.87 * full) ^ 2 - down * down))
+		-- Щупальце, вытянутое вбок, встаёт ближе к телу, иначе повиснет.
+		local span = if l.tip and abs(off) > 0.3 * full then 0.53 else 0.74
+		l.inset = if abs(wide) > span * flat then (span * flat - abs(wide)) * l.side else 0
+		wide += l.inset
+		local far = sqrt(max(0.1, flat * flat - wide * wide))
+		if l.tip and abs(off) > 0.3 * full then -- переднее щупальце работает перед телом, заднее за ним
+			l.fore, l.back = if off > 0 then off - 0.12 * full else far + off, if off > 0 then far - off else -off - 0.12 * full
+		else
+			l.fore, l.back = clamp(far + off, 0.2 * l.len, g.fore * l.len), clamp(far - off, 0.2 * l.len, g.back * l.len)
 		end
 	end
 	return s
@@ -460,7 +471,10 @@ function Hunt.run(s: Hunter, dt: number, at: CFrame, speed: number, before: numb
 			q.y = 0
 			q.z, q.x = spot.Z - l.a.Z, spot.X - l.a.X
 			-- Шлёпнула и легла за первую пятую, дальше тело перекатывается через неё, пятка отходит, толчок с носка.
-			q.tilt = g.on * go * (1 - ease(w / 0.2)) + g.off * go * ease((w - 0.5) / 0.5) ^ 1.2
+			-- Опора на скорости коротка: шлепок и толчок занимают не меньше трёх и пяти кадров, иначе стопа щёлкает.
+			local long = duty / rate
+			local slap, push = clamp(0.05 / long, 0.2, 0.55), clamp(1 - 0.085 / long, 0.1, 0.5)
+			q.tilt = g.on * go * (1 - ease(w / slap)) + g.off * go * ease((w - push) / (1 - push)) ^ 1.2
 		else
 			local w = if u < duty then 1 else clamp((u - duty) / (1 - duty), 0, 1)
 			q.w = w
@@ -475,7 +489,7 @@ function Hunt.run(s: Hunter, dt: number, at: CFrame, speed: number, before: numb
 			-- Голень и стопа волочатся позади колена, потом выхлёстываются вперёд.
 			local on = g.on * go
 			q.tilt = if w < 0.32 then q.from[3] + (g.curl * go - q.from[3]) * ease(w / 0.32) elseif w < 0.86 then g.curl * go + ((on + 0.1 * go) - g.curl * go) * ease((w - 0.32) / 0.54) else on + 0.1 * go * (1 - ease((w - 0.86) / 0.14))
-			q.x = q.from[4] + (g.wide * len * go * l.side - q.from[4]) * ease(w) + g.out * go * len * l.side * sin(pi * w)
+			q.x = q.from[4] + ((g.wide * len * l.side + l.inset) * go - q.from[4]) * ease(w) + g.out * go * len * l.side * sin(pi * w)
 			q.fresh = false
 		end
 		foot[l.name] = { q.y / len, q.z / len, if s.limbs[l.name] then 0 else q.tilt }
@@ -586,7 +600,7 @@ function Hunt.solve(s: Hunter?, l: any, base: CFrame, home: Vector3, aim: Vector
 		s.tight = if step.on then max(s.tight, near + d.Y) else s.tight -- тело опустилось ниже, чем складывается нога
 	end
 	-- У предела колено не щёлкает: последние проценты длины нога добирает плавно.
-	local soft = full * 0.94
+	local soft = full * 0.9
 	if dist > soft then
 		dist = soft + (full * 0.992 - soft) * (1 - exp((soft - dist) / (full * 0.992 - soft)))
 	end
