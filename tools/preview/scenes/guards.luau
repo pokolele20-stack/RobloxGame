@@ -1,4 +1,5 @@
 -- Хранитель вблизи: guards:<мир>,enter выход из-за ворот десятью кадрами, guards:<мир>,catch бросок и захват (grab: реже, в тяжёлых мирах иначе не помещается в ответ облака), guards:<мир>,run бег рядом с санями.
+-- look: куда смотрит, сани на трёх полосах, eye: глазами из саней.
 -- Добавка near: своя камера сбоку от хранителя, back: из-за его спины, far: с другой стороны. hand: задок саней крупно, hud: с приборами, few: выход шестью кадрами для тяжёлых миров. Без добавки камера игры.
 local Sim, Zones, Guard, Path = require(Shared.Sim), require(Shared.Zones), mod("Guard"), mod("Path")
 local Controls = mod("Controls")
@@ -26,6 +27,9 @@ local function keep()
 		local from = if view == "near" then CFrame.new(1.9 * k, 0.2 * k, -0.9 * k) elseif view == "far" then CFrame.new(-1.9 * k, 0.2 * k, -0.9 * k) else CFrame.new(0.5 * k, 0.9 * k, 2 * k)
 		cam.CFrame, cam.FieldOfView = CFrame.lookAt((f * from).Position, c - Vector3.yAxis * 0.1 * k), 40
 	end
+	if view == "eye" and Guard.rig then
+		cam.CFrame, cam.FieldOfView = CFrame.lookAt((Path.frame(s.d) * CFrame.new(s.x, 9, -4)).Position, Guard.rig.root.Position + Vector3.yAxis * Guard.rig.height * 0.5), 62
+	end
 	if view == "hand" then -- кисть и задок саней крупно
 		local q = Path.frame(s.d) * CFrame.new(s.x, 0, 0)
 		cam.CFrame, cam.FieldOfView = CFrame.lookAt((q * CFrame.new(17 * Guard.side, 17, -13)).Position, (q * CFrame.new(0, 4, 6)).Position), 60
@@ -43,10 +47,18 @@ if what == "enter" then
 		frame(1 / 60, false)
 	end
 	run(0.05)
-	if view == "few" then
+	if view == "few" or view == "eye" then
 		for _ = 1, 6 do keep() run(0.18) end
 	else
 		for _ = 1, 12 do keep() run(0.09) end
+	end
+elseif what == "look" then
+	-- Куда смотрит на бегу: сани на всех трёх полосах. near сбоку, eye из саней.
+	run(4.5)
+	for _, lane in { 0, -1, 1 } do
+		s.lane = lane
+		for _ = 1, 36 do s.lead = 34 frame(1 / 60, false) end
+		keep() run(0.1) s.lead = 34 keep()
 	end
 elseif what == "run" then
 	run(4.5)

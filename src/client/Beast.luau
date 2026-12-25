@@ -8,6 +8,7 @@ local Jump = require(script.Parent.Jump)
 local Haul = require(script.Parent.Haul)
 local Act = require(script.Parent.Act)
 local Acting = require(script.Parent.Acting)
+local Gaze = require(script.Parent.Gaze)
 local Hunt = require(script.Parent.Hunt)
 
 type Part = { name: string, i: number, depth: number, side: number, seg: number, row: number, dir: Vector3 }
@@ -1599,6 +1600,13 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			g.show = (g.show or g.fix) + (g.fix - (g.show or g.fix)) * (1 - exp(-dt * 22))
 			pose[g.name] += g.bend * (g.show - g.fix)
 		end
+	end
+	local floor = CFrame.new(0, if haul and gaitName ~= "fly" then 0 else max(hard, a.push or 0), 0) * shift
+	if a.gaze or a.gazeK then
+		cast.mark += 1
+		Gaze.aim(rig, kind, pose, at * floor, dt, world, function()
+			cast.mark += 1
+		end)
 	end
 	local joints: { [string]: boolean }? = if haul or act or hunt or not fast then nil else b.joints
 	local soften = 1 - exp(-dt * 38)

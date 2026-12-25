@@ -516,6 +516,8 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	if breach > 0 then
 		at *= CFrame.new(0, rig.height * 0.5, 0) * CFrame.Angles(breach, 0, 0) * CFrame.new(0, -rig.height * 0.5, 0)
 	end
+	-- Смотрит на того, кого ловит: на каюра, а когда камера у пассажира, на пассажира. Пока чихает и стирает снежок, не до него.
+	rig.anim.gaze = { at = Path.frame(s.d + (if Guard.center then -5 else 0), s.x, s.y + 6).Position, k = (if u < 0 then 0 else 0.95) * (1 - 0.7 * (rig.anim.busy or 0)) }
 	Animator.step(rig, dt, at, mood, speed)
 end
 
@@ -560,6 +562,7 @@ function Guard.catch(dt: number, t: number, s: Sim.State, d: number, sled: CFram
 	local up = 0.34 * rig.height * 4 * u * (1 - u)
 	Guard.lead = back
 	anim.side = Guard.side
+	anim.gaze = nil -- морду ведёт сама поимка
 	-- Рука тянется к саням ещё в прыжке, ложится на задок сразу за спиной игрока и сжимается.
 	local hand = HAND[rig.id]
 	local grasp = if hand then sled * CFrame.new(0, deck + hand.drop * rig.scale, free + hand.long * rig.scale) else CFrame.identity
