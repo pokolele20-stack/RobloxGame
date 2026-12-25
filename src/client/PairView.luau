@@ -355,7 +355,7 @@ local function splat(look: Ammo.Spec, rig: Rig.Rig, node: string, spot: Vector3,
 	local on = rig:node(node)
 	for i = 1, 3 do
 		local part = Man.lump(size * (0.7 + math.random() * 0.6), CFrame.identity)
-		part.Color = if i == 2 then look.second else look.main
+		Ammo.paint(part, if i == 2 then look.second else look.main)
 		local side = out:Cross(Vector3.yAxis)
 		local p = spot + (if side.Magnitude > 0.1 then side.Unit else Vector3.xAxis) * (math.random() - 0.5) * size * 1.4 + V3(0, (math.random() - 0.5) * size * 1.2, 0)
 		table.insert(splats, { part = part, rig = rig, node = node, rel = on:ToObjectSpace(CFrame.lookAt(p, p + out) * A(0, 0, math.random() * 6)), size = part.Size * V3(1, 1, 0.45), t = 0, life = life + i * 0.12 })
@@ -377,7 +377,7 @@ local function splash(look: Ammo.Spec, rig: Rig.Rig, p: Vector3, out: Vector3, k
 		local ring = side * math.cos(a) + up * sin(a)
 		local size = k * (if cloud then 2.6 + math.random() * 1.6 else 0.5 + math.random() * 0.6)
 		local part = Man.lump(size, CFrame.new(p))
-		part.Color = if i % 3 == 0 then look.second else look.main
+		Ammo.paint(part, if i % 3 == 0 then look.second else look.main)
 		part.Size = Vector3.one * 0.05
 		table.insert(bits, {
 			part = part, rig = rig, at = p - core + ring * k * (if cloud then 0.9 else 0.4), t = 0, size = size, cloud = cloud,

@@ -21,14 +21,14 @@ local Trap = require(script.Parent.Trap)
 local Ui = require(script.Parent.Ui)
 local Gate = require(script.Parent.Gate)
 
-local TV = { keep = false } -- keep: пройденные предметы не гаснут, на них смотрит пассажир
+local TV = { keep = false } -- keep: смотрит пассажир, пройденные предметы гаснут только у его камеры
 local SEG = 20
 local AHEAD, BEHIND = 5, 1
 local HALF = Balance.TRACK_HALF
 local ROLL = Leap.HURDLE.roller.top / 2 -- радиус катящегося
 
 -- node: луч над яйцом. Остальные детали вещи (верёвка, струя, тень) ставит и двигает Alive, они лежат в extra.
-type View = { item: Track.Item, node: any, rig: Rig.Rig?, model: Model?, kind: string, faded: boolean?, extra: Folder?, at: CFrame?, kicked: number?, rope: { BasePart }?, rigs: { any }? } -- rigs: большое препятствие, его ведёт Trap
+type View = { item: Track.Item, node: any, rig: Rig.Rig?, model: Model?, kind: string, faded: number?, extra: Folder?, at: CFrame?, kicked: number?, rope: { BasePart }?, rigs: { any }? } -- rigs: большое препятствие, его ведёт Trap
 type Prop = { model: Model, d: number, x: number, wall: boolean }
 type Span = { model: Instance, d: number, ramp: View?, home: Instance? }
 -- props: деревья, камни и вал у дороги, spans: ворота, арки и трамплины на ней, holes: каких плит нет
@@ -756,9 +756,9 @@ function TV.update(d: number, t: number, dt: number, s: Sim.State?, front: numbe
 				end
 				Alive.item(view, d, t, dt)
 				-- Проеханное за несколько кадров становится прозрачным и не закрывает сани от камеры.
-				local past = if TV.keep then 0 else math.clamp((d - 7 - view.item.d) / 12, 0, 1)
-				if past > 0 and not view.faded then
-					view.faded = past == 1
+				local past = Trap.past(view.item.d - d, TV.keep)
+				if past ~= (view.faded or 0) then
+					view.faded = past
 					for _, part in view.rope or {} do -- верёвка проходит у самой камеры, гаснет вся
 						part.LocalTransparencyModifier = past
 					end

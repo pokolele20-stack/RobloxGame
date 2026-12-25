@@ -1113,10 +1113,6 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	if act then
 		Acting.bones(act, kind, pose)
 	end
-	for name, r in a.extra or {} do -- поправка к отдельным костям поверх всего (Ammo)
-		local cur = pose[name] or ZERO
-		pose[name] = { cur[1] + r[1], (cur[2] or 0) + r[2], (cur[3] or 0) + r[3] }
-	end
 
 	-- Пружины. На кость действует инерция корпуса и рывок кости, к которой она крепится.
 	local push = Vector3.new(clamp(accel.X, -90, 90), clamp(accel.Y, -90, 90) + clamp((-bw * bw * a.bob) * h * 0.5, -60, 60), clamp(accel.Z, -90, 90))
@@ -1152,6 +1148,10 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	end
 	if hunt then
 		Hunt.after(hunt, pose, kind, a, body, chest, twist, rig.nodes)
+	end
+	for name, r in a.extra or {} do -- поправка к отдельным костям поверх пружин (Ammo)
+		local cur = pose[name] or ZERO
+		pose[name] = if r[4] then Hunt.blend(cur, r, r[4]) else { cur[1] + r[1], (cur[2] or 0) + r[2], (cur[3] or 0) + r[3] } -- четвёртое число: поза не поверх, а вместо, насколько
 	end
 	-- a.near: с какой стороны бежит сосед по паре (1 справа). В его сторону хвост почти не машет, наружу как хочет.
 	local near = a.near or 0
@@ -1224,8 +1224,9 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	end
 	a.ran = fast
 	for key, want in swipe do
+		want *= 1 - (a.busy or 0) -- занят мордой: бить нечем (Ammo)
 		a[key] = (a[key] or 0) + (want - (a[key] or 0)) * (1 - exp(-dt * 20))
-		a["slam" .. key] = (a["slam" .. key] or 0) + (slam[key] - (a["slam" .. key] or 0)) * (1 - exp(-dt * 14))
+		a["slam" .. key] = (a["slam" .. key] or 0) + (slam[key] * (1 - (a.busy or 0)) - (a["slam" .. key] or 0)) * (1 - exp(-dt * 14))
 		-- Кракен бьёт поднятым щупальцем, как рукой.
 		for k, name in { "TentB" .. key, "TentB" .. key .. "2" } do
 			local r = pose[name]

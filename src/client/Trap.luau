@@ -513,6 +513,14 @@ function Trap.beside(item: Track.Item, d: number, x: number): boolean
 	return (item.kind == "ball" or item.kind == "fall" or item.kind == "log" or item.kind == "bar") and abs(item.d - d) < 16 and abs(x) < 62
 end
 local LIVELY = 420
+-- Насколько погашен предмет: gap от саней до его дальнего края. У водителя проеханное гаснет совсем,
+-- у пассажира только пока идёт мимо его камеры, и загорается снова: дальше его топчет хранитель.
+function Trap.past(gap: number, keep: boolean): number
+	if keep then
+		return clamp((14 - gap) / 6, 0, 1) * clamp((gap + 30) / 12, 0, 1)
+	end
+	return clamp((-7 - gap) / 12, 0, 1)
+end
 function Trap.item(view: any, t: number, dt: number, sled: Sled)
 	local item = view.item
 	local gap = item.d - sled.d
@@ -525,8 +533,8 @@ function Trap.item(view: any, t: number, dt: number, sled: Sled)
 	end
 	-- Проеханное гаснет и не закрывает сани от камеры. У длинного препятствия по секциям.
 	for _, bone in view.rigs do
-		local past = if sled.keep then 0 else clamp((sled.d - 7 - bone.d - bone.long / 2) / 12, 0, 1)
-		if past > 0 and view.kind ~= "thin" and view.kind ~= "gap" and (bone :: any).past ~= past then
+		local past = Trap.past(bone.d + bone.long / 2 - sled.d, sled.keep)
+		if view.kind ~= "thin" and view.kind ~= "gap" and ((bone :: any).past or 0) ~= past then
 			(bone :: any).past = past
 			for _, part in bone.rig.model:GetChildren() do
 				if part:IsA("BasePart") then
