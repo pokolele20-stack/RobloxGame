@@ -16,6 +16,7 @@ local Zones = require(Shared.Zones)
 local Sim = require(Shared.Sim)
 local Tape = require(Shared.Tape)
 local Snow = require(Shared.Snow)
+local Pair = require(Shared.Pair)
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
 local Signal = require(ReplicatedStorage.LihFolk.Signal)
 local Push = require(script.Parent.Push)
@@ -36,9 +37,11 @@ local Runs = {
 	now = os.clock, -- проверки подставляют свои часы
 	-- Подозрительное в ленте: (игрок, вид, подробность), каждый вид не чаще раза за заезд. Очки за них считает сторож (Watch).
 	-- revive: спасение, которого сервер не выдавал, bad: кадр невозможной длины или с чужой меткой, fast: лента обогнала часы,
-	-- rate: кадров больше, чем бывает, gift: подарок урока не положен, drift: у клиента другой заезд, late: лента сильно отстала от часов.
+	-- rate: кадров больше, чем бывает, gift: подарок урока не положен, help: помощь пассажира, которой не было, drift: у клиента другой заезд, late: лента сильно отстала от часов.
 	Suspect = Signal.new(),
-	held = {} :: { [Player]: boolean }, -- кто едет гонку вдвоём (Duels): обычный заезд и тренировка ждут
+	held = {} :: { [Player]: boolean }, -- кто едет гонку вдвоём (Duels) или пассажиром (Pairs): обычный заезд и тренировка ждут
+	Closed = Signal.new(), -- заезд кончился, чем бы ни кончился: (игрок, заезд)
+	Called = Signal.new(), -- Большой Бо идёт на помощь: (игрок)
 }
 
 type Run = {
@@ -46,6 +49,7 @@ type Run = {
 	sim: Sim.State, gift: boolean, -- заезд на сервере; положена ли ещё полная шкала из урока рывка
 	next: number, later: { [number]: buffer }, -- какой кусок ленты ждём и те, что пришли раньше него
 	time: number, steps: number, heard: number, halted: boolean, ending: boolean, told: { [string]: boolean }, -- время ленты, запас шагов, когда пришёл кусок, лента остановлена, ждём последние куски, о чём уже сообщено
+	help: { number }, aid: number, -- сколько попаданий пассажира ещё не сыграно, по видам, и на сколько всего они отбросят хранителя
 	marks: { Snow.Mark }, mark: number, dug: { Snow.Mark }, -- ноги у дороги (Fallen): какие есть, какая следующая, какие откопаны
 	asked: boolean, called: { [number]: number }, -- открывал ли игрок покупку зова; какой по счёту зов был бесплатным и каким до него был день бесплатного
 }
@@ -78,7 +82,7 @@ function Runs.isRunning(player: Player): boolean
 	if not run then
 		return false
 	end
-	local _, last = Balance.maxDistance(run.stats, MAX_RUN, run.revives, run.sim.from)
+	local _, last = Balance.maxDistance(run.stats, MAX_RUN, run.revives, run.sim.from, run.aid)
 	return Runs.now() - run.started < last + 20 * (1 + run.revives)
 end
 -- Едет ли на самом деле: лента идёт, и тренировка вчетверо быстрее. Минута тишины это поимка, окно покупки спасения или свёрнутая игра.
@@ -95,8 +99,12 @@ end
 
 -- Заезд закрыт: игрок в лагере.
 local function close(player: Player)
+	local run = active[player]
 	active[player], P.trail[player] = nil, nil
 	player:SetAttribute("Running", false)
+	if run then
+		Runs.Closed:Fire(player, run)
+	end
 end
 
 local function allowRevive(player: Player, run: Run, was: number?)
@@ -105,6 +113,7 @@ local function allowRevive(player: Player, run: Run, was: number?)
 		run.called[run.revives] = was
 	end
 	Push("Run.Revive"):Fire(player)
+	Runs.Called:Fire(player)
 end
 -- Зов оплачен, а спасать уже некого: он остаётся за игроком до следующей поимки.
 local function keepCall(player: Player, data: P.Data)
@@ -195,6 +204,14 @@ local function play(player: Player, run: Run, b: buffer)
 			input.revive = false
 			suspect(player, run, "revive", `выдано {run.revives}`)
 		end
+		if input.help then
+			local left = run.help[input.help]
+			run.help[input.help] = math.max(0, left - 1)
+			if left < 1 then
+				input.help = nil
+				suspect(player, run, "help", "никто не кидал")
+			end
+		end
 		if input.gift then
 			local data = P.get(player)
 			input.gift = run.gift and data ~= nil
@@ -245,8 +262,32 @@ Runs.take = take
 function Runs.lane(sim: Sim.State): Run
 	return {
 		seed = sim.seed, started = 0, stats = sim.stats, intro = false, event = 0, freeUsed = true, revives = 0, window = 0, asked = false, called = {},
-		sim = sim, gift = false, next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {}, marks = {}, mark = 1, dug = {},
+		sim = sim, gift = false, next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {}, marks = {}, mark = 1, dug = {}, help = { 0, 0, 0 }, aid = 0,
 	}
+end
+
+-- Пассажир попал: 1 в хранителя, 2 ему в морду, 3 в дикого зверя. Каюр впишет это в свою ленту. Возвращает, засчитано ли.
+function Runs.help(player: Player, kind: number): boolean
+	local run = active[player]
+	if not run or run.halted or run.ending or run.sim.caught or run.sim.done then
+		return false
+	end
+	run.help[kind] += 1
+	-- Каждое пятое сбивает хранителя с ног: для предела расстояния эта прибавка разложена на все пять.
+	run.aid += if kind < 3 then Sim.AID[kind] + Sim.STAGGER / Sim.DAZE else 0
+	return true
+end
+-- Оба загрузились: часы заезда идут отсюда.
+function Runs.go(player: Player)
+	local run = active[player]
+	if run then
+		run.started, run.heard = Runs.now(), Runs.now()
+	end
+end
+-- Кусок ленты заезда вдвоём. Возвращает, пошёл ли он в счёт.
+function Runs.feed(player: Player, part: number, b: buffer): boolean
+	local run = active[player]
+	return run ~= nil and not run.intro and take(player, run, part, b) and not run.halted
 end
 
 -- Откопал чьи-то ноги: монеты себе, а если их хозяин на этом сервере, то и ему.
@@ -272,7 +313,7 @@ local function settle(player: Player, run: Run): Net.Result
 	close(player)
 	local data = P.get(player)
 	local s = run.sim
-	local distance = math.floor(math.min(s.d, (Balance.maxDistance(run.stats, math.min(MAX_RUN, Runs.now() - run.started), run.revives, s.from))))
+	local distance = math.floor(math.min(s.d, (Balance.maxDistance(run.stats, math.min(MAX_RUN, Runs.now() - run.started), run.revives, s.from, run.aid))))
 	local trip = distance - math.floor(s.from) -- сколько проехано: рекорд считается от начала трассы, остальное от старта
 	if not data then
 		return Net.fail("NoRun")
@@ -369,8 +410,8 @@ function Runs.leave(player: Player)
 	active[player], P.trail[player] = nil, nil
 end
 
--- home: из какого мира. Куда игрок ещё не доезжал или не хватает «Скорости», то заменяется самым дальним из доступных.
-local function start(player: Player, home: number?): Net.Result
+-- pal: друг на задке саней. home: из какого мира. Куда игрок ещё не доезжал или не хватает «Скорости», то заменяется самым дальним из доступных.
+local function start(player: Player, home: number?, pal: Player?): Net.Result
 	if Runs.held[player] then
 		return Net.fail("Busy")
 	end
@@ -381,6 +422,9 @@ local function start(player: Player, home: number?): Net.Result
 	end
 	local intro = not data.Intro
 	local stats = P.runStats(player, data)
+	if pal then
+		stats.coins += Pair.BONUS
+	end
 	local event = (Workspace:GetAttribute("YetiEvent") :: number?) or 0
 	home = if intro then 1 else math.min(home or #Zones.list, Zones.from(data.Speed, data.Best))
 	local open = P.world(data)
@@ -398,13 +442,15 @@ local function start(player: Player, home: number?): Net.Result
 		seed = seed, started = math.max(Runs.now(), rest[player] or 0), stats = stats, intro = intro,
 		event = if event > os.time() then event else 0, freeUsed = false, revives = 0, window = P.window(), asked = false, called = {},
 		sim = Sim.new(seed, stats, intro, done, home, open, calm), gift = not (data.Settings.l_mush or data.Settings.gift),
-		next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {}, marks = marks, mark = 1, dug = {},
+		next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {}, marks = marks, mark = 1, dug = {}, help = { 0, 0, 0 }, aid = 0,
 	}
 	P.trail[player] = P.window()
 	P.Away:Fire(player)
 	player:SetAttribute("Running", true)
 	return Net.ok({ seed = seed, stats = stats, intro = intro, done = done, home = home, open = open, calm = calm, marks = marks })
 end
+
+Runs.start = start
 
 -- Конец заезда: последний кусок ленты и его номер.
 local function finish(player: Player, part: number, b: buffer): Net.Result
@@ -450,7 +496,9 @@ function Runs.Init()
 			end
 		end
 	end)
-	Net.Handle("Run.Start", { rate = { burst = 3, perSecond = 0.5 }, args = { T.optional(T.integer(1, #Zones.list)) }, handler = start })
+	Net.Handle("Run.Start", { rate = { burst = 3, perSecond = 0.5 }, args = { T.optional(T.integer(1, #Zones.list)) }, handler = function(player: Player, home: number?)
+		return start(player, home)
+	end })
 	-- Лента идёт кусками раз в секунду.
 	Net.Listen("Run.Tape", {
 		rate = { burst = HOLD, perSecond = 3 },

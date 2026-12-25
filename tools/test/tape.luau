@@ -56,6 +56,7 @@ for n = 1, 420 do
 			if e.kind == "zone" then film = 1.55 end
 		end
 	end
+	local pal = n % 3 == 0 -- на задке сидит пассажир и кидается
 	local at = 0
 	local function deliver()
 		local part, b = Tape.cut(reel, mine)
@@ -93,13 +94,14 @@ for n = 1, 420 do
 		look -= real
 		if look < 0 then look = 0.12 target = if rand() < skill then aim(mine) else (rand() - 0.5) * 44 end
 		local input = { steer = math.clamp((target - mine.x) / 4 + (rand() - 0.5) * 0.1, -1, 1), jump = rand() < 0.6 * real, nitro = mine.energy > 0.7 and rand() < 0.05, revive = saved, gift = gift and mine.t > 5 }
+		if pal and rand() < 1.2 * real then input.help = if mine.wild and n % 2 == 0 then 3 elseif rand() < 0.4 then 2 else 1 seen.help = (seen.help or 0) + 1 end
 		if input.gift then gift = false seen.gift = (seen.gift or 0) + 1 end
 		if saved then seen.revive = (seen.revive or 0) + 1 end
 		saved = false
 		local short, eaten = Tape.write(reel, real, dt, input)
 		Tape.ride(mine, short, eaten, react)
 		secs[fps] = (secs[fps] or 0) + real
-		if Tape.full(reel) then deliver() end
+		if Tape.full(reel, pal) then deliver() end
 	end
 	deliver()
 end
@@ -109,11 +111,11 @@ table.sort(list)
 print("заездов 420, кусков", parts, "кадров", frames, "расхождений 0; самый короткий заезд", math.floor(shortest))
 print(table.concat(list, ", "))
 for _, fps in FPS do print(fps .. " к/с:", math.floor(bytes[fps] / secs[fps]), "байт в секунду") end
-for _, kind in { "zone", "gate", "caught", "revive", "gift", "wild", "tamed", "escaped", "egg", "near", "smash", "crash", "nitro", "jump", "bounce", "ramp", "mud", "boost", "shield", "giant", "giant_hit", "giant_smash", "giant_shield", "giant_end" } do assert(seen[kind], "в заездах не встретилось: " .. kind) end
+for _, kind in { "zone", "gate", "caught", "revive", "gift", "wild", "tamed", "escaped", "egg", "near", "smash", "crash", "nitro", "jump", "bounce", "ramp", "mud", "boost", "shield", "giant", "giant_hit", "giant_smash", "giant_shield", "giant_end", "help", "hit" } do assert(seen[kind], "в заездах не встретилось: " .. kind) end
 
 -- Кадр, которого настоящая игра не пишет.
 local function raw(long, marks) local b = buffer.create(12) buffer.writeu16(b, 0, long) buffer.writeu8(b, 3, marks) return (Tape.read(b, 0)) end
-assert(raw(0, 0) == nil and raw(65535, 0) == nil and raw(9000, 16) == nil and raw(9000, 15) ~= nil, "невозможный кадр принят")
+assert(raw(0, 0) == nil and raw(65535, 0) == nil and raw(9000, 64) == nil and raw(9000, 63) ~= nil, "невозможный кадр принят")
 assert(not Tape.valid("строка") and not Tape.valid(buffer.create(4)) and not Tape.valid(buffer.create(14)) and not Tape.valid(buffer.create(4096)) and Tape.valid(buffer.create(8)), "проверка куска")
 
 -- Цена на сервере: одна секунда заезда.

@@ -31,11 +31,13 @@ local Duels = {
 	id = function(player: Player): number
 		return player.UserId
 	end,
+	-- Сани на двоих: каюр, пассажир, мир. Ставит Pairs.
+	ride = nil :: ((Player, Player, number) -> boolean)?,
 }
 
 type Side = { player: Player, id: string, world: number, ready: boolean, gone: boolean, lane: any } -- lane: заезд в том виде, в каком его ведёт Runs
 type Race = { sides: { Side }, seed: number, built: number, goAt: number? }
-type Invite = { from: Player, to: Player, world: number, ends: number }
+type Invite = { from: Player, to: Player, world: number, ends: number, ride: boolean } -- ride: зовёт не на гонку, а к себе в сани
 -- Сколько раз этого игрока звали зря. no: отказал или промолчал, back: звавший сам отозвал, till: раньше не позвать.
 type Rest = { no: number, back: number, till: number }
 type Again = { rival: Player, world: number, want: boolean, ends: number }
@@ -152,31 +154,34 @@ local function forget(player: Player)
 	end
 end
 
+-- Двое договорились: кто ждал ответа от одного из них или звал их сам, узнаёт сразу. С прошлым соперником реванша уже не будет.
+local function agreed(player: Player, other: Player)
+	for _, call in { sent[player] or false, got[player] or false } :: { any } do
+		if call then
+			drop(call)
+			if call.from ~= other and call.to ~= other then
+				if call.from == player then
+					Push("Duel.Off"):Fire(call.to, { kind = "gone" })
+				else
+					Push("Duel.Off"):Fire(call.from, { kind = "busy", name = player.DisplayName })
+				end
+			end
+		end
+	end
+	local row = again[player]
+	if row and row.rival ~= other then
+		forget(player)
+	end
+	P.Away:Fire(player) -- бежал на дорожке: игра на ней кончается
+end
+
 local function begin(a: Player, aWorld: number, b: Player, bWorld: number)
 	local seed = random:NextInteger(1, 9999999)
 	local now = Runs.now()
 	local race: Race = { sides = {}, seed = seed, built = now, goAt = nil }
 	for i, player in { a, b } do
 		local other = if i == 1 then b else a
-		-- Кто ждал ответа от одного из них или звал их сам, узнаёт сразу.
-		for _, call in { sent[player] or false, got[player] or false } :: { any } do
-			if call then
-				drop(call)
-				if call.from ~= other and call.to ~= other then
-					if call.from == player then
-						Push("Duel.Off"):Fire(call.to, { kind = "gone" })
-					else
-						Push("Duel.Off"):Fire(call.from, { kind = "busy", name = player.DisplayName })
-					end
-				end
-			end
-		end
-		-- Прошлый соперник ждёт реванша, а я уехал с другим: он тоже узнаёт сразу.
-		local row = again[player]
-		if row and row.rival ~= other then
-			forget(player)
-		end
-		P.Away:Fire(player) -- бежал на дорожке: игра на ней кончается
+		agreed(player, other)
 		local world = open(player, if i == 1 then aWorld else bWorld)
 		table.insert(race.sides, { player = player, id = idOf(player), world = world, ready = false, gone = false, lane = Runs.lane(Rules.new(seed, world)) })
 		races[player], Runs.held[player], again[player] = race, true, nil
@@ -188,6 +193,23 @@ local function begin(a: Player, aWorld: number, b: Player, bWorld: number)
 			seed = seed, world = side.world, his = other.world,
 			id = Duels.id(other.player), name = other.player.DisplayName, team = other.player:GetAttribute("Team"),
 		})
+	end
+end
+
+-- Вызов принят: гонка или общие сани, за рулём тот, кто звал. answer: мир того, кто согласился.
+local function accept(call: Invite, answer: number)
+	if not call.ride then
+		begin(call.from, call.world, call.to, answer)
+		return
+	end
+	agreed(call.from, call.to)
+	agreed(call.to, call.from)
+	forget(call.from)
+	forget(call.to)
+	if not (Duels.ride :: any)(call.from, call.to, call.world) then
+		for _, player in { call.from, call.to } do
+			Push("Duel.Off"):Fire(player, { kind = "broken" })
+		end
 	end
 end
 
@@ -370,8 +392,8 @@ function Duels.Init()
 	})
 	Net.Handle("Duel.Ask", {
 		rate = { burst = 3, perSecond = 0.5 },
-		args = { someone, world },
-		handler = function(player: Player, id: number, mine: number)
+		args = { someone, world, T.optional(T.boolean) },
+		handler = function(player: Player, id: number, mine: number, ride: boolean?)
 			local other = Duels.find(id)
 			local reason = why(player, other)
 			if reason or not other then
@@ -384,18 +406,18 @@ function Duels.Init()
 			-- Он зовёт меня, а я его: это и есть согласие.
 			local call = got[player]
 			if call and call.from == other then
-				begin(other, call.world, player, mine)
+				accept(call, mine)
 				return Net.ok()
 			end
 			local old = sent[player]
-			if old and old.to == other then
+			if old and old.to == other and old.ride == (ride == true) then
 				return Net.ok({ wait = old.ends - Runs.now() }) -- уже зову: вторая карточка и новый срок не нужны
 			elseif old then
 				withdraw(old)
 			end
-			local new: Invite = { from = player, to = other, world = open(player, mine), ends = Runs.now() + Rules.ANSWER }
+			local new: Invite = { from = player, to = other, world = open(player, mine), ends = Runs.now() + Rules.ANSWER, ride = ride == true }
 			sent[player], got[other] = new, new
-			Push("Duel.Invite"):Fire(other, { id = Duels.id(player), name = player.DisplayName, world = new.world, wins = player:GetAttribute("Wins") })
+			Push("Duel.Invite"):Fire(other, { id = Duels.id(player), name = player.DisplayName, world = new.world, wins = player:GetAttribute("Wins"), ride = new.ride })
 			return Net.ok({ wait = Rules.ANSWER })
 		end,
 	})
@@ -433,7 +455,7 @@ function Duels.Init()
 			if his then
 				his[idOf(player)] = nil
 			end
-			begin(call.from, call.world, player, mine)
+			accept(call, mine)
 			return Net.ok()
 		end,
 	})
