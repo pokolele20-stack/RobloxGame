@@ -57,10 +57,10 @@ local ENTER: { [string]: { back: number, y: number, arc: number, lead: number?, 
 	storm_wolf = { back = 130, y = 0, arc = 40, fly = 0.62, from = 0.45 }, -- у ворот мира спрыгивает с арки: виден с первого кадра и падает тяжело
 	crystal_dimetrodon = { back = 6, y = -34, arc = 17, fly = 0.8 }, -- пробивает дорогу снизу
 	dune_ammit = { back = 14, y = -36, arc = 20, fly = 0.8 },
-	candy_kraken = { back = 0, y = -46, arc = 14, fly = 0.8 },
+	candy_kraken = { back = 0, y = -46, arc = 4, fly = 0.56 },
 	inferno_dragon = { back = 130, y = 120, arc = -20, lead = 28 }, -- пикирует
 	toxic_hydra = { back = 0, y = -48, arc = 12, fly = 0.8 },
-	void_tarasque = { back = 4, y = 50, arc = 0, fly = 0.6 }, -- падает с неба, впереди него по дороге растёт тень
+	void_tarasque = { back = 22, y = 30, arc = 0, fly = 0.45 }, -- падает с неба, впереди него по дороге растёт тень
 }
 
 local GATE = { top = 58, half = 16 } -- ворота миров с запасом: высота и половина глубины
@@ -104,7 +104,7 @@ function Guard.wait(v: number, index: number): number
 	if e.from then
 		return LEAD + 4 + 66 - v * 0.45 * (e.fly or FLY)
 	end
-	return math.max(if y < 0 then 98 elseif y > 0 then v * Guard.OMEN else 0, LEAD + 4 + 88 - v * 0.45 * FLY)
+	return math.max(if y < 0 then 98 elseif y > 0 then v * Guard.OMEN else 0, LEAD + 4 + 88 - v * 0.45 * (e.fly or FLY))
 end
 
 -- Высота дуги, при которой тело проходит над воротами. r: сколько ещё до места приземления.

@@ -1337,7 +1337,7 @@ local function camp()
 	-- Кольца на снегу.
 	local root = player.Character.HumanoidRootPart
 	local home = root.CFrame
-	for _, ring in { { "trade", -28, 236 }, { "garage", 26, 236 }, { "top", 0, 244 }, { "tracks", -32, -132 } } do
+	for _, ring in { { "trade", -28, 236 }, { "garage", 26, 236 }, { "top", 0, 244 }, { "tracks", -41, -152 } } do
 		root.CFrame = CFrame.new(ring[2], 4, ring[3])
 		check("круг " .. ring[1] .. " открывает окно", till(function() return title() == L.t(ring[1]) end))
 		root.CFrame = home

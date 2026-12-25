@@ -598,9 +598,9 @@ local function pets(e: any, dt: number)
 		if p.wait > 0 and e.clock >= p.wait then
 			p.wait, p.hopAt = 0, e.clock
 		end
-		local time = 0.5 + p.rig.height * 0.02
+		local time = 0.62 + p.rig.height * 0.015
 		local u = (e.clock - p.hopAt) / time
-		local up = if u < 1 then 4 * u * (1 - u) * (2.4 + 0.2 * p.rig.height) * p.power else 0
+		local up = if u < 1 then 4 * u * (1 - u) * (3.6 + 0.3 * p.rig.height) * p.power else 0
 		local mood = if u < 1 then "air" elseif e.clock < p.moodTo then p.mood else "run"
 		-- Бегут вровень, но каждый то чуть обгонит, то отстанет.
 		local z = p.z + 0.9 * sin(e.clock * 0.7 + i * 2.1)
