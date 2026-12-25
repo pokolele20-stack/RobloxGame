@@ -1012,6 +1012,7 @@ local function open(tab)
 	if tab == "potions" then
 		press(cross())
 		till(function()
+			press(C.gui.Guide:FindFirstChild("Close", true))
 			press(C.gui.Camp:FindFirstChild("Potions", true)) -- лагерь ещё выезжает после закрытого окна
 			return title() == want
 		end, 4)
@@ -3024,7 +3025,7 @@ local function duel()
 	task.wait(1)
 	tap("гонка: в лагерь", till(function() return named("Home") end), function() return not RunView.active and go() and not named("Home") end, 3)
 	-- Гонка кончилась: новость, которая ждала, выходит теперь.
-	tap("новость: закрыть", till(function() local f = C.gui.Guide:FindFirstChild("News", true) return f and f:FindFirstChild("Close", true) end, 12), function() return not C.gui.Guide:FindFirstChild("News", true) end)
+	tap("новость: закрыть", till(function() local f = C.gui.Guide:FindFirstChild("News", true) return f and f:FindFirstChild("Close", true) end, 60), function() return not C.gui.Guide:FindFirstChild("News", true) end) -- между карточками 90 секунд
 	friend.Character:Destroy()
 end
 
@@ -3288,6 +3289,8 @@ local ok, err = pcall(function()
 		duel()
 	elseif HALF == 4 then
 		pair()
+		drill()
+		admin()
 	elseif HALF == 5 then
 		data.Settings.g_done = true -- обучение в лагере пройдено: без этого кнопка зелий спрятана
 		sync()
@@ -3307,8 +3310,6 @@ local ok, err = pcall(function()
 		settings()
 		offer()
 		pets()
-		drill()
-		admin()
 	else
 		runs()
 	end

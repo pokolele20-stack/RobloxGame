@@ -25,7 +25,8 @@ export type State = {
 	lead: number, slow: number, boost: number, nitro: number, energy: number,
 	shields: number, coins: number, coinCount: number, eggs: { number }, combo: number, topCombo: number,
 	mud: number, magnet: number, wild: Chase?, wildNext: number, got: { number }, lost: number?,
-	revives: number, ghost: number, held: number, air: boolean, caught: boolean, done: boolean, zone: number,
+	revives: number, ghost: number, held: number, air: boolean, fly: boolean, -- fly: летим с трамплина над пропастью
+	 caught: boolean, done: boolean, zone: number,
 	nearCount: number, smashCount: number, crashes: number, -- crashes: сколько раз врезался и потерял скорость
 	giant: Strike.Live?, giantNext: number, grace: number, -- кто сейчас бьёт и кто следующий. 0: великанов в этом заезде нет. grace: сколько ещё после удара хранитель не ловит
 	aid: number, dazed: number, -- на сколько хранитель ещё отстанет от снежков пассажира и сколько из них уже попало
@@ -78,7 +79,7 @@ function S.new(seed: number, stats: Balance.RunStats, intro: boolean?, done: { n
 		t = 0, d = from, x = 0, vx = 0, y = 0, vy = 0, v = 20,
 		lead = if intro then 60 else Balance.LEAD_START, slow = 0, boost = 0, nitro = 0, energy = 0.5,
 		shields = stats.shields, coins = 0, coinCount = 0, eggs = {}, combo = 0,
-		nearCount = 0, smashCount = 0, crashes = 0, revives = 0, ghost = 0, held = 0, air = false, caught = false, done = false, zone = home or 1,
+		nearCount = 0, smashCount = 0, crashes = 0, revives = 0, ghost = 0, held = 0, air = false, fly = false, caught = false, done = false, zone = home or 1,
 		giant = nil, giantNext = if intro or calm then 0 else 1, grace = 0,
 		aid = 0, dazed = 0,
 		taken = {}, near = {}, chunks = {},
@@ -153,7 +154,7 @@ function S.revive(s: State)
 	s.slow, s.mud = 0, 0
 	s.nitro = math.max(s.nitro, 3)
 	s.v = s.stats.cruise * 1.5
-	s.y, s.vy, s.air = 0, 0, false -- поймать могли в прыжке, а сцена поимки ставит сани на дорогу
+	s.y, s.vy, s.air, s.fly = 0, 0, false, false -- поймать могли в прыжке, а сцена поимки ставит сани на дорогу
 	S.clear(s, S.ROOM.saved)
 	S.clear(s, S.ROOM.road, "road")
 end
@@ -209,7 +210,7 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	s.duck = math.max(0, s.duck - dt)
 	if input.duck then
 		s.duck = S.DUCK
-		if s.air then
+		if s.air and not s.fly then
 			s.vy = math.min(s.vy, -70)
 		end
 		table.insert(events, { kind = "duck" })
@@ -228,7 +229,7 @@ function S.step(s: State, dt: number, input: Input): { Event }
 		if s.y <= 0 then
 			s.y = 0
 			s.vy = 0
-			s.air = false
+			s.air, s.fly = false, false
 			table.insert(events, { kind = "land" })
 		end
 	end
@@ -602,7 +603,7 @@ function S.touch(s: State, item: Track.Item, before: number, events: { Event })
 		elseif item.kind == "ramp" then
 			if s.y < 3 then
 				s.taken[item.id] = true
-				s.air = true
+				s.air, s.fly = true, true
 				s.vy = math.clamp(3500 / s.v, 56, 84) -- медленные сани летят выше, иначе не долетят до края пропасти
 				table.insert(events, { kind = "ramp", item = item })
 			end

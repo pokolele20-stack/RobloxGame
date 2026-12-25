@@ -56,3 +56,22 @@ for seed = 1, SEEDS do
 end
 print(`рядов {rows}, самый короткий промежуток {math.floor(minGap * 100) / 100} с`)
 for k, v in bad do print(k, v, sample[k] or "") end
+-- С трамплина над пропастью «вниз» не роняет сани в яму.
+do
+	local Sim = require("Sim")
+	local low = 0
+	for seed = 1, 20 do
+		local s = Sim.new(seed * 91, Balance.runStats(5000, {}, Balance.sledList[1]), false, nil, 1, 1)
+		while s.d < 5000 do
+			s.lead = 100
+			Sim.step(s, 1 / 60, { steer = 0, jump = false, duck = true, nitro = false })
+			for index = math.max(0, math.floor((s.d - 60) / Track.CHUNK)), math.floor(s.d / Track.CHUNK) do
+				for _, it in Sim.chunk(s, index) do
+					if it.kind == "gap" and not s.taken[it.id] and s.d > it.d + 2 and s.d < it.d + it.move - 2 and s.y <= 0 then low += 1 end
+				end
+			end
+		end
+	end
+	print("кадров на дне пропасти", low)
+	assert(low == 0, "сани упали в пропасть")
+end
