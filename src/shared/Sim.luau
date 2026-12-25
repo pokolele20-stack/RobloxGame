@@ -244,13 +244,15 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	elseif s.mud > 0 then
 		target *= 0.72
 	end
-	target *= Hills.pace(s.d)
+	if not s.race then
+		target *= Hills.pace(s.d)
+	end
 	local rate = if s.v > target then 3.2 else 1.9
 	s.v += (target - s.v) * math.min(1, rate * dt)
 	local before = s.d
 	s.d += s.v * dt
 
-	local hill = Hills.at(s.d)
+	local hill = if s.race then nil else Hills.at(s.d)
 	if hill then
 		for i, at in { hill.a, hill.lip, hill.land } do
 			if before < at and s.d >= at then
@@ -277,7 +279,7 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	end
 
 	-- Прыжок.
-	if input.jump and not s.air and not Hills.flying(s.d) then
+	if input.jump and not s.air and (s.race or not Hills.flying(s.d)) then
 		s.air = true
 		s.duck = 0
 		s.vy = 44
@@ -345,7 +347,9 @@ function S.step(s: State, dt: number, input: Input): { Event }
 			s.grace -= dt
 			s.lead = math.max(s.lead, S.GRACE.lead)
 		end
-		if s.lead <= 0 and s.ghost <= 0 then
+		if s.lead <= 0 and hill and s.d > hill.a - 60 and s.d < hill.foot + 30 then
+			s.lead = 0 -- на стене и в воздухе не ловит: дождётся ровной дороги
+		elseif s.lead <= 0 and s.ghost <= 0 then
 			s.lead = 0
 			s.caught = true
 			S.clear(s, S.ROOM.caught)

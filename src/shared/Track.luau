@@ -45,11 +45,28 @@ local function rng(seed: number)
 end
 T.rng = rng
 
+local function wind(d: number): (number, number)
+	local k = math.clamp((d - 150) / 400, 0, 1)
+	return (math.sin(d / 310) * 46 + math.sin(d / 137 + 1.3) * 14) * k, (math.sin(d / 240 + 0.6) * 9 + math.sin(d / 97) * 2.5) * k
+end
+-- На горке дорога прямая, а земля вокруг ровная: модель горки одна на всю её длину.
+local straight: { { x: number, slope: number, y: number } } = {}
+for i, h in Hills.list do
+	local x0, y0 = wind(h.a)
+	local x1, y1 = wind(h.foot)
+	straight[i] = { x = x0, slope = (x1 - x0) / (h.foot - h.a), y = (y0 + y1) / 2 }
+end
 -- Повороты и холмы: смещение оси трассы на расстоянии d. plain: без горок, то есть высота земли вокруг.
 function T.curve(d: number, plain: boolean?): (number, number)
-	local k = math.clamp((d - 150) / 400, 0, 1)
-	local x = (math.sin(d / 310) * 46 + math.sin(d / 137 + 1.3) * 14) * k
-	local y = (math.sin(d / 240 + 0.6) * 9 + math.sin(d / 97) * 2.5) * k
+	local x, y = wind(d)
+	local h = Hills.at(d)
+	if h then
+		local u = if d < h.a then (d - h.from) / (h.a - h.from) elseif d > h.foot then (h.to - d) / (h.to - h.foot) else 1
+		local line = straight[h.id]
+		u *= u * (3 - 2 * u)
+		x += (line.x + line.slope * (d - h.a) - x) * u
+		y += (line.y - y) * u
+	end
 	return x, if plain then y else y + Hills.height(d)
 end
 

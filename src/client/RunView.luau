@@ -15,6 +15,7 @@ local Env = require(script.Parent.Env)
 local Rig = require(script.Parent.Rig)
 local Animator = require(script.Parent.Animator)
 local TrackView = require(script.Parent.TrackView)
+local HillView = require(script.Parent.HillView)
 local Trap = require(script.Parent.Trap)
 local Alive = require(script.Parent.Alive)
 local Party = require(script.Parent.Party)
@@ -296,6 +297,7 @@ local function stop()
 	end
 	Hud.film(false)
 	TrackView.clear()
+	HillView.clear()
 	if party then
 		party:destroy()
 		party = nil
@@ -919,6 +921,7 @@ function RunView.update(dt: number)
 		return -- итог пришёл в этом же кадре: заезда уже нет
 	end
 	TrackView.update(s.d, s.t, dt, s, party.front)
+	HillView.update(s.d, dt, Guard.d)
 	Trap.grip(party.frame, s.vine, s.t)
 	if TrackView.fresh and not opening then
 		opening = GateFilm.await(TrackView.fresh)

@@ -18,15 +18,18 @@ local near: { [number]: Hill } = {} -- по километрам
 for zone, z in Zones.list do
 	local stop = if Zones.list[zone + 1] then Zones.list[zone + 1].start else z.start + LAST
 	for _, part in M.AT do
-		local a = math.floor(z.start + (stop - z.start) * part)
+		local function even(d: number): number -- точки горки лежат на стыках плит дороги
+			return math.round(d / 20) * 20
+		end
+		local a = even(z.start + (stop - z.start) * part)
 		local v = Balance.paceAt(a)
-		local crest = a + v * 1.45
-		local lip = crest + v * 0.25
-		local land = lip + v * 1.2 * M.FLY
-		local foot = land + v * 0.4
+		local crest = even(a + v * 1.45)
+		local lip = crest + 20
+		local land = even(lip + v * 1.2 * M.FLY)
+		local foot = even(land + v * 0.4)
 		-- Падают с тем же ускорением, что и в прыжке; скат продолжает их путь и выпрямляется.
 		local high = math.min(90, v * 0.85)
-		local drop = high * (land - lip) / (land - lip + foot - land)
+		local drop = high * (land - lip) / (foot - lip)
 		local h: Hill = { id = #M.list + 1, zone = zone, a = a, crest = crest, lip = lip, land = land, foot = foot, high = high, drop = drop, from = a - v * 1.3, to = foot + v * 1.3 }
 		table.insert(M.list, h)
 		for k = math.floor(h.from / 1000), math.floor(h.to / 1000) do
@@ -53,6 +56,13 @@ end
 function M.flying(d: number): boolean
 	local h = near[d // 1000]
 	return h ~= nil and d > h.lip and d < h.land
+end
+
+-- Размеры, под которые вылеплены модели горок мира: первая горка мира. up: от подножия до обрыва, high: высота обрыва,
+-- fly: длина полёта, low и down: высота и длина ската после посадки.
+function M.size(zone: number): { up: number, high: number, fly: number, low: number, down: number }
+	local h = M.list[zone * 2 - 1]
+	return { up = h.lip - h.a, high = h.high, fly = h.land - h.lip, low = h.high - h.drop, down = h.foot - h.land }
 end
 
 -- Насколько дорога поднята горкой.

@@ -17,6 +17,16 @@ for _, h in Hills.list do
 	end
 	print(string.format("горка %d мир %d: %d..%d, высота %d, круче всего %.0f°", h.id, h.zone, h.a, h.foot, h.high, math.deg(math.atan(steep))))
 end
+for _, h in Hills.list do
+	local x0, x1, y0, y1
+	local sharp = 0
+	for d = h.from - 20, h.to + 20 do
+		local x, y = Track.curve(d, true)
+		if x1 then sharp = math.max(sharp, math.abs(x - 2 * x0 + x1), math.abs(y - 2 * y0 + y1)) end
+		x1, x0, y1, y0 = x0, x, y0, y
+	end
+	check("вираж у горки", sharp < 0.03, sharp)
+end
 for seed = 1, 60 do
 	for _, h in Hills.list do
 		for i = math.floor(h.from / 200) - 2, math.floor(h.to / 200) do
