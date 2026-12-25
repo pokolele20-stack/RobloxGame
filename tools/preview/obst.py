@@ -20,7 +20,7 @@ def aim(eye, to):
 class Shelf:
     """Предметы набора мира: сетки, места, оси."""
     def __init__(self, w):
-        self.id = 'kit_ob_' + WORLDS[w - 1]; d = json.loads((root / f'assets/models/{self.id}.json').read_text()); self.props, self.slots, self.clear = d['props'], d['slots'], d.get('clear', {}); self.box = json.loads((models / f'{self.id}.box.json').read_text())
+        self.id = os.environ.get('KIT', 'kit_ob_') + WORLDS[w - 1]; d = json.loads((root / f'assets/models/{self.id}.json').read_text()); self.props, self.slots, self.clear = d['props'], d['slots'], d.get('clear', {}); self.box = json.loads((models / f'{self.id}.box.json').read_text())
     def put(self, name, M, k=1.0, rots={}, shift={}):
         q = self.props[name]; up = q.get('up', {}); memo = {}
         def world(n):

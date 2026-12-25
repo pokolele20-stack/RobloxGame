@@ -362,7 +362,7 @@ function Rig.flush()
 end
 
 -- Неподвижная модель (декор, препятствие): без скелета, просто поставить.
-function Rig.has(id: string): boolean
+function Rig.known(id: string): boolean
 	return Models:FindFirstChild(id) ~= nil
 end
 

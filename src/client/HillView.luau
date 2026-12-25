@@ -72,7 +72,7 @@ end
 
 -- Модель мира, растянутая под размеры этой горки. Лепится под длину и высоту из docs/hills.md.
 local function body(show: Show, id: string, at: CFrame, k: Vector3, row: Row?)
-	if not Rig.has(id) then
+	if not Rig.known(id) then
 		return
 	end
 	local model = Rig.static(id, nil, CFrame.identity, nil, nil)

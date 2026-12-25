@@ -61,3 +61,4 @@ for _, h in Hills.list do
 	print(string.format("горка %d: подъём %.2f с, полёт %.2f с, отрыв 90 -> %.1f", h.id, t.hill_fly - t.hill_up, t.hill_land - t.hill_fly, s.lead))
 end
 print(if bad == 0 then "ВСЁ ПРОШЛО" else `ошибок {bad}`)
+if SIZES then for zone = 1, 8 do local s = Hills.size(zone) print(string.format("%d %d %.1f %d %.2f %d", zone, s.up, s.high, s.fly, s.low, s.down)) end end
