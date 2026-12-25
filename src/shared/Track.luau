@@ -7,7 +7,7 @@ local PetData = require(script.Parent.PetData)
 local Strike = require(script.Parent.Strike)
 
 export type Item = {
-	kind: string, -- block | roller | swing | pulse | drop | mud | bounce | coin | boost | power | rage | egg | ramp | gap
+	kind: string, -- block | bar | roller | swing | pulse | drop | mud | bounce | coin | boost | power | rage | egg | ramp | gap
 	d: number,
 	x: number,
 	r: number, -- полуширина
@@ -22,7 +22,8 @@ export type Item = {
 
 local T = {}
 T.CHUNK = 200
-local HALF = Balance.TRACK_HALF
+local HALF, LANE = Balance.TRACK_HALF, Balance.LANE
+T.WIDE = 6.4 -- полуширина препятствия на одну полосу
 
 local function rng(seed: number)
 	local s = (seed * 48271 + 11) % 2147483647
@@ -114,29 +115,37 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 		end
 	end
 	local function wall(d: number, free: number?)
-		for lane = 1, 4 do
+		for lane = -1, 1 do
 			if lane ~= free then
-				add("block", d, -HALF + (lane - 0.5) * HALF / 2, 5.6, 7, 0, if rand() < 0.5 then "o1" else "o2")
+				add("block", d, lane * LANE, T.WIDE, 7, 0, if rand() < 0.5 then "o1" else "o2")
 			end
 		end
+	end
+
+	-- Любая из трёх полос, и любая другая.
+	local function some(): number
+		return math.floor(rand() * 3) - 1
+	end
+	local function other(lane: number): number
+		return (lane + 2 + math.floor(rand() * 2)) % 3 - 1
 	end
 
 	if intro then
 		-- Погоня учит по одному действию: объехать, прыгнуть, пробить рывком. Дальше «ярость» сквозь две стены и трамплин через пропасть.
 		if index == 1 then
 			coins(from + 20, 0, 8)
-			add("block", from + 150, -8, 5.6, 7, 0, "o1")
-			add("block", from + 150, 4, 5.6, 7, 0, "o2")
-			coins(from + 128, 17, 7)
+			add("block", from + 150, -LANE, T.WIDE, 7, 0, "o1")
+			add("block", from + 150, 0, T.WIDE, 7, 0, "o2")
+			coins(from + 128, LANE, 7)
 		elseif index == 2 then
-			add("boost", from + 40, 10, 6, 2, 0)
-			coins(from + 60, 10, 8, -8)
-			add("block", from + 170, 10, 6, 7, 0, "o2")
+			add("boost", from + 40, LANE, 6, 2, 0)
+			coins(from + 60, LANE, 8, 0)
+			add("block", from + 170, LANE, T.WIDE, 7, 0, "o2")
 		elseif index == 3 then
 			wall(from + 130)
 			coins(from + 112, 0, 5, 0, 9)
 		elseif index == 4 then
-			coins(from + 20, -8, 6, 8)
+			coins(from + 20, -LANE, 6, 0)
 			wall(from + 150)
 		elseif index == 5 then
 			add("rage", from + 90, 0, HALF, 99, 3)
@@ -144,13 +153,13 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 			wall(from + 190)
 		elseif index == 6 then
 			wall(from + 100)
-			coins(from + 110, -10, 6, 10)
+			coins(from + 110, -LANE, 6, LANE)
 		elseif index == 7 then
 			add("ramp", from + 62, 0, HALF, 99, 0)
 			add("gap", from + 80, 0, HALF, 4, 0).move = 60
 			coins(from + 70, 0, 9, 0, 16)
 		elseif index >= 8 then
-			coins(from + 10, (rand() - 0.5) * 20, 12, (rand() - 0.5) * 20)
+			coins(from + 10, some() * LANE, 12, some() * LANE)
 		end
 		return items
 	end
@@ -163,19 +172,19 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 	-- Там, где бежит дикий зверь, стен нет: только одиночные препятствия.
 	local calm = false
 	for _, w in T.wildOf(seed) do
-		if w.pet ~= "" and from + T.CHUNK > w.d and from < w.d + 420 then
+		if w.pet ~= "" and from + T.CHUNK > w.d and from < w.d + Balance.paceAt(w.d) * 8 then
 			calm = true
 		end
 	end
 
-	-- Ряды препятствий на расстоянии примерно одной секунды езды. Отступы от краёв куска держат этот промежуток и на стыке.
-	local pace = Balance.yetiPace(from)
-	local step = math.clamp(pace * (1.15 - math.min(0.35, from / 80000)), 62, 190)
+	-- Ряды препятствий на расстоянии полутора секунд езды, к дальним мирам секунды. Отступы от краёв куска держат этот промежуток и на стыке.
+	local pace = Balance.paceAt(from)
+	local step = math.clamp(pace * (1.45 - math.min(0.4, from / 200000)), 72, 190)
 	local d = from + step * (0.3 + rand() * 0.2)
 	local border = z.start > from - T.CHUNK and z.start > 0 or Zones.indexAt(from + T.CHUNK) > zone -- у ворот мира пропасти нет: там стартуют
 	local giants = T.giantsOf(seed)
 	-- Перед великаном пропасти нет подольше: иначе сани прилетят к удару с трамплина.
-	local gapHere = index % 4 == 3 and not calm and not border and not T.giantAt(giants, from + 50, from + 210 + Balance.yetiPace(from) * 1.6)
+	local gapHere = index % 4 == 3 and not calm and not border and not T.giantAt(giants, from + 50, from + 210 + pace * 1.6)
 	local eggAt = if index % 2 == 1 then from + T.CHUNK * (0.3 + rand() * 0.4) else nil
 	-- У ворот мира пусто: камера наезжает на замок, а потом возвращается к саням, и врезаться в это время было бы нечестно.
 	local function quiet(at: number): boolean
@@ -189,7 +198,7 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 	while d < from + T.CHUNK - step * 0.33 do
 		if T.giantAt(giants, d, d + 6) or quiet(d) then
 			-- Здесь бьёт великан или стоят ворота: ничего, кроме монет, на дороге нет.
-			coins(d, (rand() - 0.5) * 30, 4)
+			coins(d, some() * LANE, 4)
 			d += step * (0.85 + rand() * 0.4)
 			continue
 		end
@@ -203,29 +212,29 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 			add("gap", d + 18, 0, HALF, 4, 0).move = 40
 			coins(d + 10, 0, 7, 0, 14)
 			gapHere = false
-			d += math.max(90, pace * 1.1 + 20) -- длина полёта с трамплина
+			d += pace * 1.6 + 20 -- длина полёта с трамплина
 		elseif roll < 0.3 then
-			local x = (rand() - 0.5) * (HALF * 2 - 14)
-			add("block", d, x, 5.5, 7, 0, if rand() < 0.5 then "o1" else "o2")
-			local side = if x > 0 then x - 14 else x + 14
-			coins(d - 18, side, 5)
+			local lane = some()
+			add("block", d, lane * LANE, T.WIDE, 7, 0, if rand() < 0.5 then "o1" else "o2")
+			coins(d - 18, other(lane) * LANE, 5)
 		elseif roll < 0.54 then
 			-- Стена с проходом.
-			local free = 1 + math.floor(rand() * 4)
+			local free = some()
 			wall(d, free)
-			coins(d - 9, -HALF + (free - 0.5) * HALF / 2, 4)
+			coins(d - 9, free * LANE, 4)
 		elseif roll < 0.66 then
 			local item = add("roller", d, 0, 5, 7, 0, "r")
 			item.move = HALF - 8
 			item.phase = rand() * 6.28
 		elseif roll < 0.84 then
-			local x = (rand() - 0.5) * (HALF * 2 - 18)
+			local lane = some()
+			local x = lane * LANE
 			if z.special == "bounce" then
 				add("bounce", d, x, 6, 2, 0, "s")
-				coins(d + 6, x, 7, x * 0.5, 15)
+				coins(d + 6, x, 7, x, 15)
 			elseif z.special == "mud" then
 				add("mud", d, x, 9, 0.5, 0, "s")
-				coins(d - 18, if x > 0 then x - 18 else x + 18, 5)
+				coins(d - 18, other(lane) * LANE, 5)
 			elseif z.special == "swing" then
 				if d < z.start + 140 then
 					coins(d, 0, 9) -- у ворот арку не ставим: хранителю негде приземлиться между ними
@@ -236,15 +245,15 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 				end
 			else
 				-- Два рядом: пышут или падают со сдвигом.
-				local other = if x > 0 then x - 20 else x + 20
-				add(z.special, d, x, 5, if z.special == "pulse" then 30 else 7, 0, "s").phase = rand() * 2.4
-				add(z.special, d + 4, other, 5, if z.special == "pulse" then 30 else 7, 0, "s").phase = rand() * 2.4
-				coins(d - 18, (x + other) / 2, 5)
+				local next = other(lane)
+				add(z.special, d, x, T.WIDE, if z.special == "pulse" then 30 else 7, 0, "s").phase = rand() * 2.4
+				add(z.special, d + 4, next * LANE, T.WIDE, if z.special == "pulse" then 30 else 7, 0, "s").phase = rand() * 2.4
+				coins(d - 18, -(lane + next) * LANE, 5)
 			end
 		elseif roll < 0.92 then
-			add("boost", d, (rand() - 0.5) * 34, 6, 2, 0)
+			add("boost", d, some() * LANE, 6, 2, 0)
 		else
-			coins(d, (rand() - 0.5) * 36, 9, (rand() - 0.5) * 36)
+			coins(d, some() * LANE, 9, some() * LANE)
 		end
 		d += step * (0.85 + rand() * 0.4)
 	end
@@ -262,7 +271,7 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 		for try = 0, 9 do
 			local d2 = from + 16 + (at - from - 16 + try * 37) % (T.CHUNK - 32)
 			-- Под ударом великана подарок не лежит: Sim расчищает это место, и подобрать его было бы нельзя.
-			for _, x2 in if T.giantAt(giants, d2 - 14, d2 + 14) then {} else { x, -x } do
+			for _, x2 in if T.giantAt(giants, d2 - 14, d2 + 14) then {} else { x, 0, -x } do
 				if free(d2, x2, 3.4) then
 					add(kind, d2, x2, 3.4, 99, 3, model)
 					return
@@ -272,11 +281,11 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 	end
 	if eggAt then
 		-- Яйцо лежит в воздухе с одного из краёв: за ним надо свернуть.
-		gift("egg", eggAt, (if rand() < 0.5 then -1 else 1) * (10 + rand() * 12))
+		gift("egg", eggAt, (if rand() < 0.5 then -1 else 1) * LANE)
 	elseif index % 4 == 2 then
 		-- Подарок на дороге: ярость, щит или магнит.
 		local which = 1 + math.floor(rand() * 3)
-		gift("power", from + T.CHUNK * (0.25 + rand() * 0.5), (rand() - 0.5) * 38, ({ "rage", "shield", "magnet" })[which])
+		gift("power", from + T.CHUNK * (0.25 + rand() * 0.5), some() * LANE, ({ "rage", "shield", "magnet" })[which])
 	end
 	for i = #items, 1, -1 do
 		local coin = items[i]
@@ -316,7 +325,7 @@ end
 function T.giants(seed: number, wild: { Wild }): { Strike.Spot }
 	return Strike.places(rng(seed * 29 + 71), function(a: number, b: number): number?
 		for _, w in wild do
-			local stop = w.d + math.max(420, Balance.yetiPace(w.d) * 7)
+			local stop = w.d + Balance.paceAt(w.d) * 8
 			if w.pet ~= "" and stop > a and w.d - 100 < b then
 				return stop
 			end

@@ -18,7 +18,7 @@ local function steer(s, seen)
 	if seen[key] == nil then seen[key] = math.random() < 0.8 end
 	if not seen[key] then return s.x end
 	local bx, bs = s.x, -1e9
-	for o = -22, 22, 4 do
+	for o = -18, 18, 18 do
 		local clear = 99
 		for _, it in Sim.chunk(s, math.floor(best.d / Track.CHUNK)) do
 			if HARD[it.kind] and math.abs(it.d - best.d) < 6 then clear = math.min(clear, math.abs(Sim.itemX(it, s.t + (it.d - s.d) / s.v) - o)) end
@@ -57,7 +57,7 @@ local function ride(speed, seed, revives)
 			check(s.v >= s.stats.cruise * 1.5 - 0.01, "скорость не рывковая", s.v, s.stats.cruise)
 		end
 		local lead = s.lead
-		local events = Sim.step(s, 1 / 60, { steer = math.clamp((steer(s, seen) - s.x) / 4, -1, 1), jump = false, nitro = s.energy >= 1 and s.lead < 90 })
+		local events = Sim.step(s, 1 / 60, { steer = Sim.toward(s, steer(s, seen)), jump = false, nitro = s.energy >= 1 and s.lead < 90 })
 		if saved then
 			local past = s.t - saved.t
 			for _, e in events do if e.kind == "crash" or e.kind == "shield" then check(past >= 3, "удар в первые 3 с", past) end end
@@ -86,7 +86,7 @@ for _, speed in { 0, 4e3, 1e5, 3e6, 1e9 } do
 	end
 	table.sort(gains)
 	print(string.format("скорость %7.0e: крейсер %3.0f, без Бо %6.0f, с одним зовом %6.0f, дальше на %5.0f (от %.0f до %.0f), это %2.0f%% заезда и %4.1f с, в следующий мир переехал %d из %d",
-		speed, Balance.cruise(speed, 0), was, now, now - was, gains[4], gains[N - 3], (now - was) / was * 100, time, border, N))
+		speed, Balance.force(speed, 0), was, now, now - was, gains[4], gains[N - 3], (now - was) / was * 100, time, border, N))
 end
 
 -- Граница мира: один зов у ворот не хуже, чем посреди мира. Скорость такая, что хранитель у границы чуть быстрее саней.
@@ -97,14 +97,14 @@ local function gain(speed, seed, at)
 	Sim.revive(s)
 	local seen = {}
 	while s.t < 900 and not s.caught do
-		Sim.step(s, 1 / 60, { steer = math.clamp((steer(s, seen) - s.x) / 4, -1, 1), jump = false, nitro = s.energy >= 1 and s.lead < 90 })
+		Sim.step(s, 1 / 60, { steer = Sim.toward(s, steer(s, seen)), jump = false, nitro = s.energy >= 1 and s.lead < 90 })
 	end
 	return s.d - at
 end
 local edge, middle = 0, 0
 for w = 2, 8 do
 	local line, speed = Zones.list[w].start, 0
-	for e = 0, 15, 0.1 do if Balance.cruise(10 ^ e, 0) * 1.06 < Balance.yetiPace(line) then speed = 10 ^ e end end
+	for e = 0, 15, 0.1 do if Balance.force(10 ^ e, 0) * 1.06 < Balance.yetiPace(line) then speed = 10 ^ e end end
 	local got = {}
 	for i, off in { -1200, -200, 5, 1200 } do
 		local sum = 0

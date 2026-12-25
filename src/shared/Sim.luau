@@ -9,7 +9,8 @@ local Strike = require(script.Parent.Strike)
 
 -- revive и gift тоже ввод: спасение после поимки и полная шкала рывка в уроке. Сервер проигрывает заезд по тем же нажатиям.
 -- help: куда попал снежок пассажира (Pair): 1 в хранителя, 2 ему в морду, 3 в дикого зверя.
-export type Input = { steer: number, jump: boolean, nitro: boolean, revive: boolean?, gift: boolean?, help: number? }
+-- steer: перескочить на полосу влево (-1) или вправо (1), duck: пригнуться, в прыжке это быстро вниз.
+export type Input = { steer: number, duck: boolean?, jump: boolean, nitro: boolean, revive: boolean?, gift: boolean?, help: number? }
 export type Event = { kind: string, item: Track.Item?, value: number? }
 -- Погоня за диким зверем: zone — чей, x — где бежит, gap — на сколько впереди, meter — насколько приручён.
 export type Chase = { zone: number, pet: string, x: number, gap: number, meter: number, t: number, phase: number, rarity: number }
@@ -19,6 +20,7 @@ export type State = {
 	race: Race?,
 	seed: number, intro: boolean, stats: Balance.RunStats,
 	home: number, from: number, stop: number?, ended: number?, -- мир, откуда выехали, где это на трассе, где закрытые ворота и где перед ними кончился заезд
+	lane: number, left: number, leftAt: number, duck: number, swerve: number, -- полоса (-1, 0, 1), с какого места и когда с неё ушли, сколько ещё едем пригнувшись, раньше какого времени друга с саней не срывает
 	t: number, d: number, x: number, vx: number, y: number, vy: number, v: number,
 	lead: number, slow: number, boost: number, nitro: number, energy: number,
 	shields: number, coins: number, coinCount: number, eggs: { number }, combo: number, topCombo: number,
@@ -31,9 +33,13 @@ export type State = {
 }
 
 local S = {}
-local HALF = Balance.TRACK_HALF
+local HALF, LANE = Balance.TRACK_HALF, Balance.LANE
 local SLED = 3.2
 S.INTRO_END = 1950
+S.DUCK = 0.7 -- сколько едем пригнувшись
+S.TURN = 12 -- как резко сани уходят на соседнюю полосу: за 0,3 с
+S.LATE = 0.6 -- ушёл с полосы не раньше, чем за столько до препятствия: это впритирку
+S.SWERVE = { 0.5, 9 } -- два рывка подряд быстрее первого числа выбрасывают друга за борт, но не чаще раза в столько секунд, сколько второе
 S.MIN_ENERGY = 0.3 -- с какой доли шкалы можно рвануть
 
 -- Сколько секунд надо держаться за зверем каждой редкости, и сколько он терпит.
@@ -68,6 +74,7 @@ function S.new(seed: number, stats: Balance.RunStats, intro: boolean?, done: { n
 		home = home or 1, from = from, stop = if shut and not intro then shut.start - S.BRAKE else nil,
 		mud = 0, magnet = 0, wild = nil, wildNext = home or 1, got = {}, lost = nil, topCombo = 0, tamed = taken,
 		seed = seed, intro = intro == true, stats = stats,
+		lane = 0, left = 99, leftAt = -9, duck = 0, swerve = 0,
 		t = 0, d = from, x = 0, vx = 0, y = 0, vy = 0, v = 20,
 		lead = if intro then 60 else Balance.LEAD_START, slow = 0, boost = 0, nitro = 0, energy = 0.5,
 		shields = stats.shields, coins = 0, coinCount = 0, eggs = {}, combo = 0,
@@ -175,7 +182,7 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	s.magnet = math.max(0, s.magnet - dt)
 
 	-- Скорость вперёд.
-	local cruise = if s.intro then 86 else s.stats.cruise
+	local cruise = if s.intro then 62 else s.stats.cruise
 	local target = cruise
 	if s.slow > 0 then
 		target *= 0.42
@@ -191,14 +198,27 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	local before = s.d
 	s.d += s.v * dt
 
-	-- Руль.
-	local side = (40 + s.v * 0.13) * (math.clamp(input.steer, -1, 1) + S.wind(s))
-	s.vx += (side - s.vx) * math.min(1, 9 * dt)
+	-- Полосы. Сани тянет к своей полосе пружиной без перелёта.
+	if input.steer ~= 0 then
+		S.turn(s, if input.steer > 0 then 1 else -1, events)
+	end
+	s.vx += (S.TURN * S.TURN * (s.lane * LANE - s.x) - 2 * S.TURN * s.vx) * dt
 	s.x = math.clamp(s.x + s.vx * dt, -HALF + SLED, HALF - SLED)
+
+	-- Пригнуться. В прыжке сани сначала падают на дорогу.
+	s.duck = math.max(0, s.duck - dt)
+	if input.duck then
+		s.duck = S.DUCK
+		if s.air then
+			s.vy = math.min(s.vy, -70)
+		end
+		table.insert(events, { kind = "duck" })
+	end
 
 	-- Прыжок.
 	if input.jump and not s.air then
 		s.air = true
+		s.duck = 0
 		s.vy = 44
 		table.insert(events, { kind = "jump" })
 	end
@@ -236,6 +256,7 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	S.strike(s, dt, before, events)
 
 	-- Йети.
+	-- Погоня меряется силой хода, а не studs: на экране и сани, и хранитель медленнее.
 	local pace = if s.race then s.race.pace(s.t) else Balance.chasePace(s.d, s.t, s.from)
 	if s.intro then
 		-- В первой погоне йети то догоняет, то отстаёт, но не ловит.
@@ -248,7 +269,7 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	else
 		local shove = math.min(s.aid, S.SHOVE * dt)
 		s.aid -= shove
-		local gain = (s.v - pace) * dt + shove
+		local gain = (s.v / s.stats.cruise * s.stats.force - pace) * (if s.race then 1 else Balance.PULL) * dt + shove
 		s.lead = math.min(Balance.LEAD_MAX, s.lead + if s.held > 0 then math.max(0, gain) else gain) -- пока Бо держит хранителя, тот не приближается. На границе мира остаток не сгорает: новый выходит, но догонять начинает после
 		if s.grace > 0 then
 			s.grace -= dt
@@ -289,9 +310,32 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	return events
 end
 
+-- Рывок на соседнюю полосу. blown: сдуло ветром, а не игрок.
+function S.turn(s: State, way: number, events: { Event }, blown: boolean?)
+	local lane = math.clamp(s.lane + way, -1, 1)
+	if lane == s.lane then
+		if not blown then
+			s.vx += way * 40 -- дальше края нет: сани толкнулись и вернулись
+		end
+		return
+	end
+	local quick = s.t - s.leftAt < S.SWERVE[1]
+	s.left, s.leftAt, s.lane = s.lane * LANE, s.t, lane
+	table.insert(events, { kind = "lane", value = way })
+	if quick and s.t >= s.swerve and not s.air then
+		s.swerve = s.t + S.SWERVE[2]
+		table.insert(events, { kind = "swerve", value = -way })
+	end
+end
+
+-- Куда нажать, чтобы оказаться на полосе, ближайшей к x (уроки и проверки).
+function S.toward(s: State, x: number): number
+	return math.sign(math.clamp(math.round(x / LANE), -1, 1) - s.lane)
+end
+
 -- Снежок пассажира. Каждое попадание отбрасывает хранителя, каждое пятое сбивает его с ног. Дикого зверя он путает: тот быстрее даётся в руки.
-S.AID = { 3, 5 } -- на сколько отстанет: в тело, в морду
-S.DAZE, S.STAGGER = 5, 14 -- какое попадание сбивает и на сколько это
+S.AID = { 1.8, 3 } -- на сколько отстанет: в тело, в морду
+S.DAZE, S.STAGGER = 5, 9 -- какое попадание сбивает и на сколько это
 S.SHOVE = 18 -- отстаёт с такой скоростью, а не прыжком
 S.TEASE = 0.22 -- на сколько полнее круг приручения
 function S.help(s: State, kind: number, events: { Event })
@@ -327,9 +371,7 @@ function S.chase(s: State, dt: number, events: { Event })
 		return
 	end
 	w.t += dt
-	-- Чем реже зверь, тем шире и чаще петляет.
-	local swing = HALF - 9
-	w.x = math.sin(w.t * (0.75 + 0.18 * w.rarity) + w.phase) * swing * (0.55 + 0.11 * w.rarity)
+	w.x = S.weave(w, w.t)
 	w.gap += (20 - w.gap) * math.min(1, 1.7 * dt)
 	local close = w.gap < 34 and math.abs(w.x - s.x) < 7.5 and s.slow <= 0
 	w.meter = math.clamp(w.meter + (if close then dt / S.TAME[w.rarity] else -dt * 0.18), 0, 1)
@@ -347,6 +389,17 @@ function S.chase(s: State, dt: number, events: { Event })
 	end
 end
 
+-- Зверь скачет с полосы на полосу. Чем он реже, тем чаще.
+function S.weave(w: Chase, t: number): number
+	local each = 2.3 - 0.25 * w.rarity
+	local n = math.floor(t / each)
+	local function lane(i: number): number
+		return math.clamp(math.round(1.35 * math.sin(i * 2.4 + w.phase)), -1, 1) * LANE
+	end
+	local u = math.min(1, (t - n * each) / 0.45)
+	return lane(n - 1) + (lane(n) - lane(n - 1)) * u * u * (3 - 2 * u)
+end
+
 -- Удар или столкновение: сани теряют ход, серия близких проездов обрывается.
 local function stumble(s: State)
 	s.crashes += 1
@@ -356,13 +409,13 @@ local function stumble(s: State)
 	s.v *= 0.5
 end
 
--- Насколько ветер великана тянет сани вбок, в долях полного руля.
+-- Куда дует ветер великана: он сдувает на соседнюю полосу.
 function S.wind(s: State): number
 	local g = s.giant
 	if g and g.shape == "wind" then
 		for _, blow in g.blows do
 			if blow.kind == "wind" and g.t > blow.at and g.t < blow.at + blow.hold then
-				return blow.x
+				return math.sign(blow.x)
 			end
 		end
 	end
@@ -417,6 +470,12 @@ function S.strike(s: State, dt: number, before: number, events: { Event })
 				s.vy = 58
 				table.insert(events, { kind = "giant_lift", value = g.id })
 			end
+		elseif blow.kind == "wind" and on then
+			local blown = g.blown or 0
+			if blown < math.abs(blow.x) and g.t > blow.at + blown * 0.55 then
+				g.blown = blown + 1
+				S.turn(s, math.sign(blow.x), events, true)
+			end
 		elseif blow.kind == "hit" and on and over then
 			local gap = if s.y < blow.h then Strike.miss(blow, s.d, s.x, g.t) else 0.01 -- перепрыгнул
 			g.gap = math.min(g.gap, gap)
@@ -459,6 +518,30 @@ function S.strike(s: State, dt: number, before: number, events: { Event })
 		s.coins += Zones.list[g.zone].coin * S.DODGE.coins
 	end
 	table.insert(events, { kind = "giant_end", value = if g.hit then 0 elseif near then 2 else 1 })
+end
+
+-- Сани влетели в препятствие.
+function S.hit(s: State, item: Track.Item, events: { Event })
+	s.taken[item.id] = true
+	if s.nitro > 0 or s.ghost > 0 then
+		s.smashCount += 1
+		table.insert(events, { kind = "smash", item = item })
+	elseif s.shields > 0 then
+		s.shields -= 1
+		table.insert(events, { kind = "shield", item = item })
+	else
+		stumble(s)
+		table.insert(events, { kind = "crash", item = item })
+	end
+end
+-- Прошли впритирку: увернулись в последний миг, перепрыгнули или проскочили под балкой.
+function S.close(s: State, item: Track.Item, events: { Event })
+	s.near[item.id] = true
+	s.nearCount += 1
+	s.combo += 1
+	s.topCombo = math.max(s.topCombo, s.combo)
+	s.energy = math.min(1, s.energy + 0.05)
+	table.insert(events, { kind = "near", item = item, value = s.combo })
 end
 
 function S.touch(s: State, item: Track.Item, before: number, events: { Event })
@@ -513,7 +596,7 @@ function S.touch(s: State, item: Track.Item, before: number, events: { Event })
 			if s.y < 3 then
 				s.taken[item.id] = true
 				s.air = true
-				s.vy = 56
+				s.vy = math.clamp(3500 / s.v, 56, 84) -- медленные сани летят выше, иначе не долетят до края пропасти
 				table.insert(events, { kind = "ramp", item = item })
 			end
 		elseif item.kind == "bounce" then
@@ -523,28 +606,22 @@ function S.touch(s: State, item: Track.Item, before: number, events: { Event })
 				s.vy = 60
 				table.insert(events, { kind = "bounce", item = item })
 			end
+		elseif item.kind == "bar" then
+			-- Низкая балка: под ней проезжают пригнувшись.
+			if dx < item.r + SLED - 1 then
+				if s.duck <= 0 then
+					S.hit(s, item, events)
+				elseif not s.near[item.id] and s.d > item.d then
+					S.close(s, item, events)
+				end
+			end
 		elseif item.kind == "pulse" and not S.pulseOn(item, s.t) then
 			return
 		elseif item.kind == "block" or item.kind == "roller" or item.kind == "swing" or item.kind == "pulse" or item.kind == "drop" then
 			if dx < item.r + SLED - 1 and s.y < item.h then
-				s.taken[item.id] = true
-				if s.nitro > 0 or s.ghost > 0 then
-					s.smashCount += 1
-					table.insert(events, { kind = "smash", item = item })
-				elseif s.shields > 0 then
-					s.shields -= 1
-					table.insert(events, { kind = "shield", item = item })
-				else
-					stumble(s)
-					table.insert(events, { kind = "crash", item = item })
-				end
-			elseif not s.near[item.id] and dx < item.r + SLED + 4 and s.d > item.d then
-				s.near[item.id] = true
-				s.nearCount += 1
-				s.combo += 1
-				s.topCombo = math.max(s.topCombo, s.combo)
-				s.energy = math.min(1, s.energy + 0.05)
-				table.insert(events, { kind = "near", item = item, value = s.combo })
+				S.hit(s, item, events)
+			elseif not s.near[item.id] and s.d > item.d and (dx < item.r + SLED + 4 or s.t - s.leftAt < S.LATE and math.abs(x - s.left) < item.r + SLED - 1) then
+				S.close(s, item, events)
 			end
 		end
 	end

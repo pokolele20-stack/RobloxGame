@@ -11,17 +11,17 @@ for n = 1, 60 do
 	local clock, na, nb, last, lastV, saves, saved = 0, 0, 0, nil, nil, n % 3, false
 
 	local function send(s) local part, buf = Tape.cut(reel, s) table.insert(mail, { clock + ping + rand() * 0.05, part, buf }) end
-	local wait, calm = 0, 0
-	while clock < 130 and not (a.caught and saves == 0 and #mail == 0 and b.caught and b.revives == a.revives) do
+	local wait, calm, cut = 0, 0, false
+	while clock < 134 and not (a.caught and saves == 0 and #mail == 0 and b.caught and b.revives == a.revives) do
 		clock += 1 / 480
-		if clock >= na and not a.done then
+		if clock >= na and not a.done and clock < 124 then
 			na += 1 / fps
 			if a.caught and saves > 0 then
 				wait += 1 / fps
 				if wait > 3 then wait, saves, saved = 0, saves - 1, true end
 			end
 			if not a.caught or saved then
-				local input = { steer = math.sin(clock * 1.9 + n), jump = rand() < 0.5 / fps, nitro = a.energy > 0.8, revive = saved, help = if rand() < 1 / fps then 1 + n % 3 else nil }
+				local input = { steer = Sim.toward(a, 18 * math.sin(clock * 1.9 + n)), jump = rand() < 0.5 / fps, nitro = a.energy > 0.8, revive = saved, help = if rand() < 1 / fps then 1 + n % 3 else nil }
 				saved = false
 				local short, eaten = Tape.write(reel, 1 / fps, 1 / fps, input)
 				local was = a.caught
@@ -29,6 +29,7 @@ for n = 1, 60 do
 				if Tape.full(reel, true) or a.caught or a.done then send(a) end
 			end
 		end
+		if clock >= 124 and not cut then cut = true if not a.caught and not a.done then send(a) end end
 		for i = #mail, 1, -1 do if mail[i][1] <= clock then local m = table.remove(mail, i) PT.push(r, m[2], m[3]) end end
 		if clock >= nb then
 			nb += 1 / his

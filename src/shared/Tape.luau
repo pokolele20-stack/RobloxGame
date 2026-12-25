@@ -6,7 +6,7 @@ local Sim = require(script.Parent.Sim)
 local Tape = {}
 local TICK = 1 / 524288 -- степень двойки: сумма длительностей считается без ошибки
 local LONGEST = 52429 -- 0,1 с: кадр длиннее клиент сам режет
-local JUMP, NITRO, REVIVE, GIFT, HELP = 1, 2, 4, 8, 16 -- HELP занимает два бита: куда попал пассажир, от 1 до 3
+local JUMP, NITRO, REVIVE, GIFT, HELP, DUCK = 1, 2, 4, 8, 16, 64 -- HELP занимает два бита: куда попал пассажир, от 1 до 3
 local EVERY = 1 -- раз в сколько секунд кусок уходит на сервер
 Tape.QUICK = 0.12 -- а когда по ленте едет пассажир
 Tape.MOST = 512 -- кадров в куске: с запасом на 360 к/с
@@ -24,9 +24,10 @@ function Tape.read(b: buffer, i: number): (number?, Sim.Input)
 		steer = buffer.readi8(b, i * 4 + 2) / 127,
 		jump = bit32.btest(marks, JUMP), nitro = bit32.btest(marks, NITRO),
 		revive = bit32.btest(marks, REVIVE), gift = bit32.btest(marks, GIFT),
-		help = if marks >= HELP then marks // HELP else nil,
+		duck = bit32.btest(marks, DUCK),
+		help = if marks // HELP % 4 > 0 then marks // HELP % 4 else nil,
 	}
-	return if long < 1 or long > LONGEST or marks > 63 then nil else long * TICK, input
+	return if long < 1 or long > LONGEST or marks > 127 then nil else long * TICK, input
 end
 
 -- Записывает кадр и отдаёт его уже округлённым. real: сколько он длился по часам, dt: сколько прошло в игре.
@@ -34,7 +35,7 @@ function Tape.write(reel: Reel, real: number, dt: number, input: Sim.Input): (nu
 	local at = reel.n * 4
 	buffer.writeu16(reel.b, at, math.clamp(math.round(dt / TICK), 1, LONGEST))
 	buffer.writei8(reel.b, at + 2, math.round(math.clamp(input.steer, -1, 1) * 127))
-	buffer.writeu8(reel.b, at + 3, (if input.jump then JUMP else 0) + (if input.nitro then NITRO else 0) + (if input.revive then REVIVE else 0) + (if input.gift then GIFT else 0) + (input.help or 0) * HELP)
+	buffer.writeu8(reel.b, at + 3, (if input.jump then JUMP else 0) + (if input.nitro then NITRO else 0) + (if input.revive then REVIVE else 0) + (if input.gift then GIFT else 0) + (input.help or 0) * HELP + (if input.duck then DUCK else 0))
 	reel.n += 1
 	reel.age += real
 	local short, eaten = Tape.read(reel.b, reel.n - 1)
@@ -63,7 +64,7 @@ function Tape.ride(s: Sim.State, dt: number, input: Sim.Input, react: ((Sim.Stat
 	local n = math.max(1, math.ceil(dt * 60 - 0.01))
 	for _ = 1, n do
 		local events = Sim.step(s, dt / n, input)
-		input.jump, input.nitro, input.revive, input.gift, input.help = false, false, false, false, nil
+		input.steer, input.duck, input.jump, input.nitro, input.revive, input.gift, input.help = 0, false, false, false, false, false, nil
 		if react then
 			react(s, events)
 		end

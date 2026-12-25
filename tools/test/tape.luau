@@ -27,7 +27,7 @@ local function aim(s)
 	if s.wild then return s.wild.x end
 	if not best then return if egg then egg.x else s.x end
 	local to, top = s.x, -1e9
-	for x = -22, 22, 4 do
+	for x = -18, 18, 18 do
 		local free = 11
 		for _, it in Sim.chunk(s, math.floor(best.d / Track.CHUNK)) do
 			if HARD[it.kind] and math.abs(it.d - best.d) < 6 then free = math.min(free, math.abs(Sim.itemX(it, s.t + (it.d - s.d) / s.v) - x)) end
@@ -93,7 +93,7 @@ for n = 1, 420 do
 		if lesson > 0 then dt *= if lesson > 0.7 then 0.02 else 0.38 end
 		look -= real
 		if look < 0 then look = 0.12 target = if rand() < skill then aim(mine) else (rand() - 0.5) * 44 end
-		local input = { steer = math.clamp((target - mine.x) / 4 + (rand() - 0.5) * 0.1, -1, 1), jump = rand() < 0.6 * real, nitro = mine.energy > 0.7 and rand() < 0.05, revive = saved, gift = gift and mine.t > 5 }
+		local input = { steer = Sim.toward(mine, target), duck = rand() < 0.4 * real, jump = rand() < 0.6 * real, nitro = mine.energy > 0.7 and rand() < 0.05, revive = saved, gift = gift and mine.t > 5 }
 		if pal and rand() < 1.2 * real then input.help = if mine.wild and n % 2 == 0 then 3 elseif rand() < 0.4 then 2 else 1 seen.help = (seen.help or 0) + 1 end
 		if input.gift then gift = false seen.gift = (seen.gift or 0) + 1 end
 		if saved then seen.revive = (seen.revive or 0) + 1 end
@@ -111,17 +111,17 @@ table.sort(list)
 print("заездов 420, кусков", parts, "кадров", frames, "расхождений 0; самый короткий заезд", math.floor(shortest))
 print(table.concat(list, ", "))
 for _, fps in FPS do print(fps .. " к/с:", math.floor(bytes[fps] / secs[fps]), "байт в секунду") end
-for _, kind in { "zone", "gate", "caught", "revive", "gift", "wild", "tamed", "escaped", "egg", "near", "smash", "crash", "nitro", "jump", "bounce", "ramp", "mud", "boost", "shield", "giant", "giant_hit", "giant_smash", "giant_shield", "giant_end", "help", "hit" } do assert(seen[kind], "в заездах не встретилось: " .. kind) end
+for _, kind in { "zone", "gate", "caught", "revive", "gift", "wild", "tamed", "escaped", "egg", "near", "smash", "crash", "nitro", "jump", "bounce", "ramp", "mud", "boost", "shield", "giant", "giant_hit", "giant_smash", "giant_shield", "giant_end", "help", "hit", "lane", "swerve", "duck" } do assert(seen[kind], "в заездах не встретилось: " .. kind) end
 
 -- Кадр, которого настоящая игра не пишет.
 local function raw(long, marks) local b = buffer.create(12) buffer.writeu16(b, 0, long) buffer.writeu8(b, 3, marks) return (Tape.read(b, 0)) end
-assert(raw(0, 0) == nil and raw(65535, 0) == nil and raw(9000, 64) == nil and raw(9000, 63) ~= nil, "невозможный кадр принят")
+assert(raw(0, 0) == nil and raw(65535, 0) == nil and raw(9000, 128) == nil and raw(9000, 127) ~= nil, "невозможный кадр принят")
 assert(not Tape.valid("строка") and not Tape.valid(buffer.create(4)) and not Tape.valid(buffer.create(14)) and not Tape.valid(buffer.create(4096)) and Tape.valid(buffer.create(8)), "проверка куска")
 
 -- Цена на сервере: одна секунда заезда.
 for _, fps in { 60, 240, 360 } do
 	local s, input = Sim.new(977, Balance.runStats(1e6, {}, Balance.sledList[5]), false), { steer = 0, jump = false, nitro = false }
 	local clock = os.clock()
-	for i = 1, 60 * fps do s.ghost = 1 input.steer = math.sin(i / fps) Tape.ride(s, 1 / fps, input) end
+	for i = 1, 60 * fps do s.ghost = 1 input.steer = if i % 40 == 0 then 1 - i // 40 % 2 * 2 else 0 Tape.ride(s, 1 / fps, input) end
 	print("цена секунды заезда при " .. fps .. " к/с, мс", math.floor((os.clock() - clock) / 60 * 1e6) / 1e3)
 end

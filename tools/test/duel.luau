@@ -8,17 +8,17 @@ local HARD = { block = true, roller = true }
 local HALF, stuck, near, crowd = Balance.TRACK_HALF - 3.2, 0, 1e9, 0
 for seed = 1, 80 do
 	local hard, soft = {}, {}
-	for index = 0, 50 do for _, it in Duel.chunk(seed * 77, index) do table.insert(if HARD[it.kind] then hard else soft, it) end end
+	for index = 0, 32 do for _, it in Duel.chunk(seed * 77, index) do table.insert(if HARD[it.kind] then hard else soft, it) end end
 	table.sort(hard, function(a, b) return a.d < b.d end)
 	local reach, last, i = {}, 0, 1
 	for x = -23, 23 do reach[x] = true end
 	while i <= #hard do
 		local d, row = hard[i].d, {}
 		while hard[i] and hard[i].d - d < 7 do table.insert(row, hard[i]) i += 1 end
-		local v = 122 + 12 -- на рывке и ускорении выручает прыжок
-		local can, nxt, any = math.floor((40 + v * 0.13) * math.max(0, (d - last) / v - 0.15)), {}, false
+		local v = 78 * 1.38 -- на рывке и ускорении выручает прыжок
+		local can, nxt, any = math.floor(18 * math.max(0, ((d - last) / v - 0.2) / 0.3)), {}, false
 		near = if last > 0 then math.min(near, d - last) else near
-		for x = -23, 23 do
+		for x = -18, 18, 18 do
 			local open = true
 			for _, it in row do if it.kind == "block" and math.abs(it.x - x) < it.r + 2.2 then open = false end end
 			for y = math.max(-23, x - can), math.min(23, x + can) do if open and reach[y] then nxt[x] = true any = true end end
@@ -51,17 +51,17 @@ local function drive(seed, world, o)
 			want = s.x
 			if first then
 				local top = -1e9
-				for x = -22, 22, 4 do
+				for x = -18, 18, 18 do
 					local free = 11
 					for _, it in Sim.chunk(s, math.floor(first.d / 200)) do
 						if HARD[it.kind] and math.abs(it.d - first.d) < 7 then free = math.min(free, math.abs(Sim.itemX(it, s.t + (it.d - s.d) / s.v) - x)) end
 					end
 					if free * 10 - math.abs(x - s.x) > top then want, top = x, free * 10 - math.abs(x - s.x) end
 				end
-				want += (rand() - 0.5) * o.miss
+				if rand() < o.miss then want = (math.floor(rand() * 3) - 1) * 18 end
 			end
 		end
-		local input = { steer = if o.still then 0 else math.clamp((want - s.x) / 4, -1, 1), jump = false, nitro = not o.still and s.energy > 0.7 }
+		local input = { steer = if o.still then 0 else Sim.toward(s, want), jump = false, nitro = not o.still and s.energy > 0.7 }
 		local dt, eaten = Tape.write(reel, 1 / fps, 1 / fps, input)
 		Tape.ride(s, dt, eaten, function(_, events) for _, e in events do if e.kind == "crash" then hits += 1 end end end)
 		if reel.age >= Duel.PIECE or s.caught or s.done then table.insert(parts, { Tape.cut(reel, s) }) end
@@ -79,9 +79,9 @@ local function group(name, o)
 	print(`     {name}: пойман {caught}/60, в среднем {math.floor(sum / 60)} м, от {math.floor(low)} до {math.floor(high)}, аварий {math.floor(hits / 6) / 10}`)
 	return caught, sum / 60, low, high
 end
-local ace, far = group("мастер", { see = 1.3, lag = 0.1, miss = 1 })
-local mid, middle = group("обычный", { see = 1, lag = 0.3, miss = 9 })
-local new, short, worst = group("новичок", { see = 0.75, lag = 0.45, miss = 16 })
+local ace, far = group("мастер", { see = 1.3, lag = 0.1, miss = 0 })
+local mid, middle = group("обычный", { see = 1, lag = 0.3, miss = 0.12 })
+local new, short, worst = group("новичок", { see = 0.75, lag = 0.45, miss = 0.3 })
 local afk, _, _, idle = group("не рулит", { see = 0, lag = 1, miss = 0, still = true })
 check("мастера не ловят", ace == 0, ace)
 check("обычного ловят редко", mid <= 12, mid)
@@ -92,11 +92,11 @@ do local s, late = 0, 0 for _ = 1, 600 do for _, p in Duel.pieces(1 / 60, late +
 do local t, clock, top = 0, 0, 0 for i = 1, 60 * 20 do local real = if i % 600 == 100 then 3 elseif i % 120 == 0 then 0.7 else 1 / 60 clock += real local was = t for _, p in Duel.pieces(real, clock - t) do t += p assert(p < 0.1) end top = math.max(top, (t - was) / real) end
 	check("после замираний время нагоняется не быстрее 1,3", clock - t < 0.25 and t <= clock + 1e-6 and top < 1.31, string.format("отстаёт %.2f, быстрее в %.2f", clock - t, top)) end
 check("докуда ехать до победы", Duel.goal(3000) == 3000 + Duel.PASS and Duel.goal(500) == Duel.REAL)
-check("езда решает", far > middle + 150 and middle > short + 150)
+check("езда решает", far > middle + 100 and middle > short + 100)
 
 -- Мир не влияет на езду, лента играется одинаково на любой частоте экрана.
-local a, _, parts = drive(777, 1, { see = 1.2, lag = 0.2, miss = 3, fps = 144 })
-local b = drive(777, 8, { see = 1.2, lag = 0.2, miss = 3, fps = 144 })
+local a, _, parts = drive(777, 1, { see = 1.2, lag = 0.2, miss = 0.05, fps = 144 })
+local b = drive(777, 8, { see = 1.2, lag = 0.2, miss = 0.05, fps = 144 })
 check("мир на езду не влияет", a.d == b.d and a.x == b.x and b.zone == 8)
 local copy = Duel.new(777, 8)
 for _, p in parts do for i = 0, Tape.frames(p[2]) - 1 do local dt, input = Tape.read(p[2], i) Tape.ride(copy, dt, input) end end

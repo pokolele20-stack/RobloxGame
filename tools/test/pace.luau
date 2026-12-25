@@ -49,7 +49,7 @@ local function playRun(stats, skill, seed, done, home, open, calm)
 			if seen[key] == nil then seen[key] = math.random() < skill end
 			if seen[key] then
 				-- выбираем свободное место среди препятствий ряда
-				local options, row = { -22, -14, -7, 0, 7, 14, 22 }, {}
+				local options, row = { -18, 0, 18 }, {}
 				for _, it in Sim.chunk(s, math.floor(best.d / Track.CHUNK)) do
 					if HARD[it.kind] and math.abs(it.d - best.d) < 6 then table.insert(row, it) end
 				end
@@ -66,7 +66,7 @@ local function playRun(stats, skill, seed, done, home, open, calm)
 			end
 		elseif s.wild and math.random() < 0.9 then target = s.wild.x
 		elseif eggX then target = eggX end
-		local steer = math.clamp((target - s.x) / 4, -1, 1)
+		local steer = Sim.toward(s, target)
 		for _, e in Sim.step(s, 1 / 30, { steer = steer, jump = jump, nitro = s.energy >= 1 and s.lead < 90 }) do
 			if e.kind == "crash" or e.kind == "giant_hit" then hits += 1 elseif e.kind == "near" then near += 1 end
 		end

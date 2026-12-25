@@ -18,7 +18,7 @@ local D = {
 	SHARE = 0.25, -- доля проигравшего
 	PAID = 3, -- столько раз в час за одного и того же соперника платят
 	PAID_ALL = 12, -- и столько за всех вместе
-	REAL = 1700, -- столько должен проехать победитель, чтобы гонку оплатили: новичок проезжает, а выйти сразу после старта не выйдет
+	REAL = 2500, -- столько должен проехать победитель, чтобы гонку оплатили: новичок проезжает, а выйти сразу после старта не выйдет
 	LONG = 20, -- или столько секунд она шла
 	PASS = 60, -- на столько надо проехать дальше пойманного, чтобы гонка кончилась сразу: на экране это ровно мимо его саней
 	HOUR = 3600,
@@ -28,14 +28,14 @@ local D = {
 }
 
 -- Упряжка средней силы: сани новичка на ней летят, а у сильного игрока преимущества нет.
-D.STATS = { speed = 0, cruise = 122, shields = 0, magnet = 6, nitro = 2.2, basket = 0, coins = 0 } :: Balance.RunStats
+D.STATS = { speed = 0, force = 122, cruise = 78, shields = 0, magnet = 6, nitro = 2.2, basket = 0, coins = 0 } :: Balance.RunStats
 
 -- Хранитель разгоняется вместе с гонкой. Чистая езда от него уходит, две аварии подряд он не прощает.
 function D.pace(t: number): number
 	return (96 + 14 * math.min(1, t / 45)) * math.min(1, t / 3)
 end
 
-local HALF = Balance.TRACK_HALF
+local HALF, LANE = Balance.TRACK_HALF, Balance.LANE
 -- Трасса гонки. Ряды идут ровнее, чем в заезде, и к концу чаще. zone у всех вещей первая: вид выбирает тот, кто рисует.
 function D.chunk(seed: number, index: number): { Track.Item }
 	local items: { Track.Item } = {}
@@ -71,8 +71,8 @@ function D.chunk(seed: number, index: number): { Track.Item }
 		coins(d + 12, 0, 5, 0, 14)
 		return items
 	end
-	-- Два ряда в куске. Гонка длится около сорока кусков.
-	local late = math.min(1, index / 38)
+	-- Два ряда в куске. Гонка длится около двадцати пяти кусков.
+	local late = math.min(1, index / 24)
 	local gift = if index % 4 == 2 then (if index % 8 == 2 then "rage" else "shield") else nil
 	local way: number? = nil
 	for row = 0, 1 do
@@ -81,31 +81,31 @@ function D.chunk(seed: number, index: number): { Track.Item }
 		if gift and row == 1 then
 			-- Подарок сбоку от одиночного препятствия: за ним надо свернуть.
 			local side = if rand() < 0.5 then -1 else 1
-			add("block", d, -side * 6, 5.6, 7, 0, look())
-			add("power", d + 6, side * 16, 3.4, 99, 3, gift)
+			add("block", d, 0, Track.WIDE, 7, 0, look())
+			add("power", d + 6, side * LANE, 3.4, 99, 3, gift)
 		elseif roll < 0.3 then
-			local x = (rand() - 0.5) * (HALF * 2 - 16)
-			add("block", d, x, 5.5, 7, 0, look())
-			coins(d - 22, if x > 0 then x - 14 else x + 14, 4)
+			local lane = math.floor(rand() * 3) - 1
+			add("block", d, lane * LANE, Track.WIDE, 7, 0, look())
+			coins(d - 22, (if lane == 0 then (if rand() < 0.5 then -1 else 1) else 0) * LANE, 4)
 		elseif roll < 0.62 then
-			-- Стена с проходом. В одном куске проходы не дальше двух полос друг от друга.
-			local free = 1 + math.floor(rand() * 4)
-			free = if way then math.clamp(free, way - 2, way + 2) else free
+			-- Стена с проходом. В одном куске проходы на соседних полосах.
+			local free = math.floor(rand() * 3) - 1
+			free = if way then math.clamp(free, way - 1, way + 1) else free
 			way = free
-			for lane = 1, 4 do
+			for lane = -1, 1 do
 				if lane ~= free then
-					add("block", d, -HALF + (lane - 0.5) * HALF / 2, 5.6, 7, 0, look())
+					add("block", d, lane * LANE, Track.WIDE, 7, 0, look())
 				end
 			end
-			coins(d - 11, -HALF + (free - 0.5) * HALF / 2, 3)
+			coins(d - 11, free * LANE, 3)
 		elseif roll < 0.78 then
 			local item = add("roller", d, 0, 5, 7, 0, "r")
 			item.move, item.phase = HALF - 8, rand() * 6.28
 		else
 			-- Коврик ускорения рядом с препятствием: быстрее, но впритирку.
 			local side = if rand() < 0.5 then -1 else 1
-			add("block", d + 10, side * (4 + rand() * 4), 5.5, 7, 0, look())
-			add("boost", d - 14, side * 9, 6, 2, 0)
+			add("block", d + 10, 0, Track.WIDE, 7, 0, look())
+			add("boost", d - 14, side * LANE, 6, 2, 0)
 		end
 	end
 	return items

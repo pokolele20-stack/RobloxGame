@@ -2,7 +2,7 @@
 -- Проверяет: от предупреждения до удара 1,5–1,9 с, увернуться можно с любого края, вокруг пусто, поймать сразу после удара нельзя.
 local Balance, Sim, Track, Zones, Strike = require("Balance"), require("Sim"), require("Track"), require("Zones"), require("Strike")
 for zone in Zones.list do Strike.AWAKE[zone] = true end -- проверяем все восемь форм, даже если великана ещё не слепили
-local SPEEDS = { 60, 130, 220, 380, 600 }
+local SPEEDS = { 45, 70, 110, 150, 230 }
 local TRIES = 60
 local HARD = { block = true, roller = true, swing = true, pulse = true, drop = true, mud = true, bounce = true, gap = true }
 local fails = 0
@@ -10,10 +10,11 @@ local function check(ok, text) if not ok then fails += 1 if fails < 12 then prin
 
 -- Одна встреча. late: на сколько бот видит позже, nil: руля нет. x: откуда едет.
 local function meet(seed, spot, v, late, x, dt, edge)
-	local s = Sim.new(seed, { speed = 0, cruise = v, shields = 0, magnet = 0, nitro = 1, basket = 1, coins = 0 }, false, { 1, 2, 3, 4, 5, 6, 7, 8 }, spot.zone)
+	local s = Sim.new(seed, { speed = 0, force = v, cruise = v, shields = 0, magnet = 0, nitro = 1, basket = 1, coins = 0 }, false, { 1, 2, 3, 4, 5, 6, 7, 8 }, spot.zone)
 	local reach = v * Strike.WARN
 	s.giantNext, s.d, s.v, s.x, s.lead, s.ghost, s.zone = spot.id, spot.d - reach - v * 0.5, v, x, 150, 0, Zones.indexAt(spot.d - reach - v * 0.5)
 	Sim.clear(s, { 50, v * 0.5 + reach + 40 }) -- сюда же попадают препятствия до места: здесь проверяется только великан
+	s.lane = x // 18
 	local out, warned, first, hitAt = nil, nil, nil, nil
 	while s.t < 8 do
 		local steer, jump = 0, false
@@ -24,10 +25,10 @@ local function meet(seed, spot, v, late, x, dt, edge)
 				local a = Strike.span(g.blows[1], g.t)
 				jump = (a - s.d) / (s.v + g.blows[1].run) < 0.3 and not s.air
 			elseif g.shape == "wind" then
-				steer = math.clamp((4 - s.x) / 4, -1, 1)
+				steer = Sim.toward(s, if g.blows[1].x < -1 then 18 else 18)
 			else
 				local to = Strike.free(g, s.x, 1)
-				if to then steer = math.clamp((to - s.x) / 3, -1, 1) end
+				if to then steer = Sim.toward(s, to) end
 			end
 		end
 		s.lead = math.max(s.lead, 60)
@@ -63,7 +64,7 @@ for zone = 1, 8 do
 				if #spots == 0 or tried == TRIES then continue end
 				tried += 1
 				local spot = spots[1 + n % math.min(#spots, 4)]
-				local x = if who == "none" then 0 else (n % 5 - 2) * 11.5
+				local x = (n % 3 - 1) * 18
 				local out = meet(seed, spot, v, late or nil, x, 1 / (30 + n % 3 * 30), x)
 				if out then all += 1 if out > 0 then good += 1 end if out == 2 then near += 1 end end
 			end
@@ -86,13 +87,13 @@ local apart, least = {}, 1e9
 for n = 1, 300 do
 	local seed, count, prev = n * 70 + 13, {}, nil
 	for _, spot in Track.giantsOf(seed) do
-		if spot.d > 100000 then break end
+		if spot.d > 110000 then break end
 		count[spot.zone] = (count[spot.zone] or 0) + 1
 		if prev and prev.zone == spot.zone then table.insert(apart, spot.d - prev.d) end
 		prev = spot
-		check(spot.d - Zones.list[spot.zone].start > 4 * Balance.yetiPace(spot.d), "рядом с границей " .. spot.d)
+		check(spot.d - Zones.list[spot.zone].start > 4 * Balance.paceAt(spot.d), "рядом с границей " .. spot.d)
 		local a, b = Strike.room(spot)
-		for _, w in Track.wildOf(seed) do check(w.pet == "" or b < w.d - 90 or a > w.d + 400, "рядом дикий зверь " .. spot.d) end
+		for _, w in Track.wildOf(seed) do check(w.pet == "" or b < w.d - 90 or a > w.d + 380, "рядом дикий зверь " .. spot.d) end
 		if n < 40 then
 			for index = math.floor(a / Track.CHUNK), math.floor(b / Track.CHUNK) do
 				for _, it in Track.chunk(seed, index) do
@@ -109,10 +110,10 @@ table.sort(apart)
 local gone, held = 0, 0
 for n = 1, 60 do
 	local seed = n * 70 + 13
-	for vi, v in { 90, 240, 600 } do
+	for vi, v in { 50, 110, 230 } do
 		local all = Track.giantsOf(seed)
 		for _, spot in { all[1 + n % #all], all[1 + (n * 3 + vi) % #all] } do
-			local s = Sim.new(seed, { speed = 0, cruise = v, shields = 0, magnet = 0, nitro = 1, basket = 1, coins = 0 }, false, { 1, 2, 3, 4, 5, 6, 7, 8 }, spot.zone)
+			local s = Sim.new(seed, { speed = 0, force = v, cruise = v, shields = 0, magnet = 0, nitro = 1, basket = 1, coins = 0 }, false, { 1, 2, 3, 4, 5, 6, 7, 8 }, spot.zone)
 			s.giantNext, s.d, s.v, s.zone, s.ghost = spot.id, spot.d - v * 2, v, Zones.indexAt(spot.d - v * 2), 0
 			while s.t < 6 do
 				s.lead = if s.giant and s.giant.t > 0.3 + n % 5 * 0.4 then -1 else 80

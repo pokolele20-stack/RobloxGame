@@ -1,6 +1,6 @@
 -- Проверка трасс: каждую стену можно объехать без прыжка, предметы не лежат друг в друге. SEEDS трасс до 34 000 studs.
 local Track, Balance = require("Track"), require("Balance")
-local SEEDS, FAR = 60, 34000
+local SEEDS, FAR = 60, 60000
 local HALF, SLED = Balance.TRACK_HALF, 3.2
 local HARD = { block = true, roller = true, swing = true, pulse = true, drop = true }
 local bad = { stuck = 0, tight = 0, coin = 0, gift = 0, pair = 0, pad = 0 }
@@ -22,14 +22,14 @@ for seed = 1, SEEDS do
 		local d, row = hard[i].d, {}
 		while hard[i] and hard[i].d - d < 6 do table.insert(row, hard[i]) i += 1 end
 		rows += 1
-		local v = Balance.yetiPace(d) + 12
+		local v = Balance.screen(Balance.yetiPace(d) + 12)
 		if last > 0 then
 			minGap = math.min(minGap, (d - last) / v)
 			if (d - last) / v < 0.45 then note("tight", `зерно {seed} d={d // 1} через {(d - last) // 1}`) end
 		end
-		local can = math.floor((40 + v * 0.13) * math.max(0, (d - last) / v - 0.15))
+		local can = math.floor(18 * math.max(0, ((d - last) / v - 0.2) / 0.3))
 		local nxt, any = {}, false
-		for x = -23, 23 do
+		for x = -18, 18, 18 do
 			local open = true
 			for _, it in row do if it.kind == "block" and math.abs(it.x - x) < it.r + SLED - 1 then open = false end end
 			if open then

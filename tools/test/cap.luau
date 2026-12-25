@@ -18,7 +18,7 @@ local function ride(speed, seed, revives, reckless, home, pal)
 		if reckless then s.nitro, s.energy, s.slow = 9, 1, 0 end -- вечный рывок: быстрее в игре не бывает
 		local help = nil
 		if pal and s.t > next then next += pal hits += 1 help = 1 + hits % 2 aid += Sim.AID[help] + (if hits % Sim.DAZE == 0 then Sim.STAGGER else 0) end
-		Sim.step(s, 1 / 30, { steer = math.sin(s.t * 1.7 + seed), jump = s.t % 1.5 < 0.1, nitro = s.energy >= 1, help = help })
+		Sim.step(s, 1 / 30, { steer = Sim.toward(s, 18 * math.sin(s.t * 1.7 + seed)), jump = s.t % 1.5 < 0.1, nitro = s.energy >= 1, help = help })
 	end
 	local far, last = Balance.maxDistance(stats, s.t, revives, s.from, aid)
 	local _, full = Balance.maxDistance(stats, 900, revives, s.from, aid)

@@ -8,24 +8,31 @@ local B = {}
 -- Скорость ------------------------------------------------------------------
 B.LEAD_START = 130 -- на сколько studs йети позади на старте
 B.LEAD_MAX = 160
+B.PULL = 0.47 -- миры вдвое длиннее во времени, поэтому и догоняет хранитель вдвое медленнее: до ворот доезжают с той же «Скоростью», что и раньше
 B.TRACK_HALF = 27 -- половина ширины трассы
+B.LANE = 18 -- между серединами полос, их три
 B.SKID = 46 -- сколько studs самое большее скользят пойманные сани
 B.HELD = 10 -- сколько секунд после спасения Большой Бо держит хранителя
-B.RUN_TRAIN = 4 -- в заезде тренировка идёт в 4 раза быстрее
+B.RUN_TRAIN = 5 -- в заезде тренировка идёт в 5 раз быстрее
 B.PASSIVE = 1
 B.MILL_TRAIN = 2 -- игрок сам бежит на своей дорожке в лагере
 B.OFFLINE_CAP = 8 * 3600
 B.OFFLINE_RATE = 0.5
 B.MAX_STAT = 1e15
 
--- Крейсерская скорость саней (studs/с) от накопленной «Скорости».
-function B.cruise(speed: number, runners: number): number
+-- Сила хода саней от накопленной «Скорости». Ею меряется погоня, на экране сани едут медленнее: B.screen.
+function B.force(speed: number, runners: number): number
 	return (64 + 12.2 * math.log10(1 + speed / 40)) * (1 + 0.006 * runners)
 end
 
--- Скорость хранителя на расстоянии d: { расстояние, скорость }, между точками прямая.
+-- Скорость на экране (studs/с). Сильные сани быстрее, но не настолько, чтобы дорогу было не разглядеть.
+function B.screen(force: number): number
+	return 4.2 * force ^ 0.6
+end
+
+-- Сила хода хранителя на расстоянии d: { расстояние, скорость }, между точками прямая.
 -- Подобрана так, чтобы каждый следующий мир требовал примерно в 20 раз больше накопленной «Скорости».
-local PACE = { { 0, 58 }, { 2000, 90 }, { 5000, 108 }, { 11500, 140 }, { 19500, 167 }, { 29000, 194 }, { 40000, 223 }, { 52000, 252 }, { 65500, 282 }, { 120000, 405 } }
+local PACE = { { 0, 58 }, { 3600, 90 }, { 9000, 108 }, { 19000, 140 }, { 30000, 167 }, { 42000, 194 }, { 55000, 223 }, { 69000, 252 }, { 84000, 282 }, { 145000, 405 } }
 function B.yetiPace(d: number): number
 	for i = 2, #PACE do
 		local a, b = PACE[i - 1], PACE[i]
@@ -36,13 +43,18 @@ function B.yetiPace(d: number): number
 	return 0
 end
 
+-- Она же в studs/с: по ней расставлено всё на дороге.
+function B.paceAt(d: number): number
+	return B.screen(B.yetiPace(d))
+end
+
 -- Откуда начинается заезд из мира home: сразу за его воротами.
 function B.startAt(home: number): number
 	return if home > 1 then Zones.list[home].start + 62 else 0
 end
 -- Скорость хранителя в заезде. В дальнем мире он бежит ещё спросонья и разгоняется до своей скорости за WARM секунд:
 -- иначе ловил бы сани, едва те тронулись.
-local WAKE, WARM = 0.74, 60
+local WAKE, WARM = 0.74, 110
 function B.chasePace(d: number, t: number, from: number): number
 	return B.yetiPace(d) * (if from > 0 then math.min(1, t / 3) * math.min(1, WAKE + (1 - WAKE) * t / WARM) else 1)
 end
@@ -159,23 +171,33 @@ function B.trainRate(teamPower: number, treadmill: number, rebirths: number): nu
 	return teamPower * B.treadmills[treadmill].mult * B.rebirthMult(rebirths)
 end
 
+-- Монеты за stud пути в каждом мире. Платится за время в пути, поэтому медленный на экране мир платит за stud больше.
+local PAY = {}
+for i, z in Zones.list do
+	local mid = B.yetiPace(if Zones.list[i + 1] then (z.start + Zones.list[i + 1].start) / 2 else z.start + 7000)
+	PAY[i] = mid / B.screen(mid) / 25
+end
+
 -- Монеты за путь от from до d (без множителей).
 -- most: дороже этого метр не считается (пассажир в мире, до которого сам не доезжал).
 function B.distanceCoins(d: number, from: number?, most: number?): number
 	local total, start = 0, from or 0
 	for i, z in Zones.list do
 		local stop = if Zones.list[i + 1] then Zones.list[i + 1].start else math.huge
-		total += math.max(0, math.min(d, stop) - math.max(start, z.start)) / 25 * math.min(z.coin, most or math.huge)
+		total += math.max(0, math.min(d, stop) - math.max(start, z.start)) * PAY[i] * math.min(z.coin, most or math.huge)
 	end
 	return math.floor(total)
 end
 
 -- Параметры саней в заезде.
-export type RunStats = { speed: number, cruise: number, shields: number, magnet: number, nitro: number, basket: number, coins: number }
+-- force: сила хода, cruise: та же сила на экране.
+export type RunStats = { speed: number, force: number, cruise: number, shields: number, magnet: number, nitro: number, basket: number, coins: number }
 function B.runStats(speed: number, up: { [string]: number }, ride: Sled): RunStats
+	local force = B.force(speed, up.runners or 0) * (1 + ride.speed)
 	return {
 		speed = speed,
-		cruise = B.cruise(speed, up.runners or 0) * (1 + ride.speed),
+		force = force,
+		cruise = B.screen(force),
 		shields = ride.shields,
 		magnet = 5 + 1.6 * (up.magnet or 0) + ride.magnet,
 		nitro = 1.6 + 0.12 * (up.nitro or 0) + ride.nitro,
@@ -219,7 +241,7 @@ function B.maxDistance(stats: RunStats, t: number, revives: number, from: number
 			zone += 1
 			ghost = math.max(ghost, B.SAFE)
 		end
-		lead = math.min(B.LEAD_MAX, lead + math.max(v - B.chasePace(d, now, start), if held > 0 then 0 else -math.huge) * step)
+		lead = math.min(B.LEAD_MAX, lead + math.max(stats.force * 1.5 - B.chasePace(d, now, start), if held > 0 then 0 else -math.huge) * B.PULL * step)
 		if lead <= 0 and help > 0 then -- в расчёте помощь копится до последнего: честный заезд дальше не уедет
 			lead, help = math.min(help, B.LEAD_MAX), help - math.min(help, B.LEAD_MAX)
 		end
