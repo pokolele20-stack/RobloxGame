@@ -756,6 +756,7 @@ local function camera(dt: number, s: Sim.State)
 	-- Горка: в гору камера смотрит на сани и на гребень над ними, над обрывом нависает и открывает обзор, на скате догоняет.
 	local climb, drop = party.climb, party.drop
 	if climb > 0 then
+		climb = math.min(1, 2 * climb)
 		look.d -= 27 * climb -- смотрит ближе: иначе сани уходят под нижний край кадра
 		look.y += 4 * climb
 	elseif drop and drop > 0 then

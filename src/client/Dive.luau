@@ -186,7 +186,7 @@ function Dive.play(o: Options)
 	off = if side < -9 then 1 else -1
 	local edge = Balance.TRACK_HALF - 8
 	land = place(clamp(side + 9 * off, -edge, edge) - side, 0, -FAR)
-	soil = Zones.list[o.zone].side:Lerp(Color3.new(1, 1, 1), if o.zone > 5 then 0.3 else 0) -- на тёмной дороге тёмная куча не видна
+	soil = Zones.list[o.zone].side:Lerp(Color3.new(1, 1, 1), if o.zone > 6 then 0.3 else 0) -- на тёмной дороге тёмная куча не видна
 	for _, p in { { 0, 0, 9, 4.4 }, { -4.6, 1.5, 6.5, 2.8 }, { 4.4, 2.4, 7, 2.6 }, { 1.4, -4.4, 7.5, 2.6 }, { -2.6, 5, 5.5, 2 } } do
 		local part = Man.lump(p[3], land)
 		part.Size = V3(p[3], p[4], p[3] * 0.9)
@@ -317,7 +317,7 @@ local function camera(o: Options, dt: number)
 	elseif t >= done + 0.02 or not shot then
 		-- Сбоку над хранителем: друг улетает вдаль мимо него. Наезд догоняет кучу, в которую он воткнулся.
 		local w = t - done
-		local eye = c.stand * (V3((24 + 2 * w) * off, 54 - 2 * ease(w / 0.7), -17) * c.K)
+		local eye = c.stand * (V3((24 + 2 * w) * off, 54 + 7 * ease(w / 0.8), -17) * c.K)
 		view = CFrame.lookAt(eye, c.at.Position:Lerp(c.face.Position, 0.22 * (1 - ease(w / 0.9))) - V3(0, 3 * ease(w / 0.8), 0))
 		cam.FieldOfView = 64 - 38 * ease((w - 0.25) / 1.3)
 	elseif shot.root == "leap" then
@@ -326,7 +326,7 @@ local function camera(o: Options, dt: number)
 		local u = clamp((t - LEAP) / (HIT - LEAP), 0, 1)
 		local to, high = leap()
 		local side = c.place(0, 0, 0)
-		local low, top = side.Position.Y - 1, math.max(to.Y + 6, from.Position.Y + 0.45 * (to.Y - from.Position.Y) + 0.9 * high + 5)
+		local low, top = side.Position.Y - 4, math.max(to.Y + 6, from.Position.Y + 0.45 * (to.Y - from.Position.Y) + 0.9 * high + 5)
 		local mid = from.Position:Lerp(to, 0.5)
 		local aim = V3(mid.X, (low + top) / 2, mid.Z)
 		local wide = math.max((top - low) / 2, ((to - from.Position).Magnitude / 2 + 9) * 9 / 16) / math.tan(math.rad(28))

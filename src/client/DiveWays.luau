@@ -241,7 +241,7 @@ do
 	Ways.forest_leshy = {
 		throw = THROW, back = 4,
 		land = function(c: Kit.Scene): CFrame
-			return Kit.snout(c, 0, 2.2, 2.4)
+			return Kit.snout(c, 0, 1.9, 2)
 		end,
 		body = function(c: Kit.Scene, o: any, foot: any)
 			local q = c.q
@@ -316,7 +316,7 @@ do
 				{ from = 0, go = function(_, s)
 					-- Стоит на носу и дёргает брови по очереди, всем телом.
 					local l, r = brow(s, -1), brow(s, 1)
-					return Kit.flat({ hip = { 0.4, 0.3 }, knee = { 0.6, 0.5 }, arm = { 2.0 + 0.8 * l, 2.0 + 0.8 * r }, folds = { 0.3, 0.3 }, wide = { 0.35, 0.35 }, lean = 0.1 - 0.15 * math.max(l, r), neck = 0.15, twist = 0.25 * (r - l) }), Kit.snout(c, 0, 2.2, 2.4) * A(0.1, 0, 0.12 * (r - l))
+					return Kit.flat({ hip = { 0.4, 0.3 }, knee = { 0.6, 0.5 }, arm = { 2.0 + 0.8 * l, 2.0 + 0.8 * r }, folds = { 0.3, 0.3 }, wide = { 0.35, 0.35 }, lean = 0.1 - 0.15 * math.max(l, r), neck = 0.15, twist = 0.25 * (r - l) }), Kit.snout(c, 0, 1.9, 2) * A(0.1, 0, 0.12 * (r - l))
 				end },
 				{ from = MISS - 0.16, soft = 0.12, go = function(_, s) -- пригнулся
 					local peek = ease((s - 0.42) / 0.14)
@@ -483,7 +483,7 @@ do
 	Ways.dune_ammit = {
 		throw = SPIT, back = 4, steep = 1.7,
 		land = function(c: Kit.Scene): CFrame
-			return Kit.snout(c, 0, 2.7, 0)
+			return Kit.snout(c, 0, 2.4, 0)
 		end,
 		clean = function(c: Kit.Scene)
 			Kit.hide(c, false)
@@ -541,10 +541,10 @@ do
 						pull += kick(s, b - 0.04, 6)
 					end
 					local pose = Kit.flat({ hip = { 0.5 + 0.4 * pull, 0.35 + 0.4 * pull }, knee = { 0.7, 0.55 }, arm = { 2.5 - 1.1 * pull, 2.5 - 1.1 * pull }, folds = { 0.25, 0.25 }, wide = { 0.25, 0.25 }, lean = 0.1 - 0.35 * pull, neck = 0.2 })
-					return pose, Kit.snout(c, 0, 2.7, 0.2) * CFrame.new(0, -0.5 * pull, 0.5 * pull)
+					return pose, Kit.snout(c, 0, 2.4, 0.2) * CFrame.new(0, -0.5 * pull, 0.5 * pull)
 				end },
 				{ from = 1.2, go = function(_, s) -- барабанит по короне
-					return Kit.punch(c.q, DRUM, Kit.STAND), Kit.snout(c, 0, 2.7, 0)
+					return Kit.punch(c.q, DRUM, Kit.STAND), Kit.snout(c, 0, 2.4, 0)
 				end },
 				{ from = FALL - 0.02, soft = 0.16, go = function(_, s) -- распоркой в пасти
 					local bend = 0.45 * ease((c.q - 2.75) / 0.35)
@@ -641,7 +641,7 @@ do
 	Ways.candy_kraken = {
 		throw = THROW, back = 3,
 		land = function(c: Kit.Scene): CFrame
-			return on(c, "Mantle", 0, 11.5, -3) * A(0, pi, 0)
+			return on(c, "Mantle", 0, 14, -3) * A(0, pi, 0)
 		end,
 		body = function(c: Kit.Scene, o: any, foot: any)
 			local q = c.q
@@ -701,7 +701,7 @@ do
 						end
 						local e = squash(s)
 						local pose = mix(mix(Kit.STAND, Kit.CROUCH, e), Kit.flat({ hip = { 1.3, 1.3 }, knee = { 0.15, 0.15 }, arm = { 1.5, 1.5 }, folds = { 0.1, 0.1 }, wide = { 0.5, 0.5 }, lean = 0.35, neck = 0.1 }), spread)
-						return pose, on(c, "Mantle", 0, 11.5 - 2.4 * e + up, -3) * A(0, pi, 0)
+						return pose, on(c, "Mantle", 0, 14 - 2.4 * e + up, -3) * A(0, pi, 0)
 					end },
 					{ from = HUG - 0.06, soft = 0.16, go = function(_, s) -- сжали так, что ноги торчат вперёд
 						local kickf = 0.4 * sin(s * 14) * (1 - 0.6 * ease((s - 0.6) / 0.4))
@@ -741,7 +741,7 @@ do
 			end
 		end,
 		shots = shots({
-			{ 1.75, { -14, 9, 22 }, { -13, 10, 20 }, { 0, 12, -5 }, 60, 60 },
+			{ 1.75, { -15, 10, 25 }, { -14, 11, 24 }, { 0, 15, -5 }, 62, 62 },
 			{ JUG - 0.05, { -8, 6, 25 }, { -5, 6, 21 }, { 0, 5, 2 }, 54, 46 },
 			{ 4.72, { 2, 6, 34 }, { 0, 6, 33 }, { 0, 9, 0 }, 62 },
 			{ THROW, { -20, 1, 26 }, { -21, 0, 27 }, { 2, 10, -4 }, 64, 70 },
@@ -755,7 +755,7 @@ end
 do
 	local TURNS = { { 0.65, 1 }, { 1.2, -1 }, { 1.75, 1 } }
 	local DOWN, SMOKE, THROW = 2.35, 3.3, 4.75
-	local SOOT = Color3.fromHex("A89FA3") -- пепел: чёрного на чёрных скалах не видно
+	local SOOT = Color3.fromHex("CDC6C9") -- пепел: чёрного на чёрных скалах не видно
 	local function wheel(q: number): number
 		local sum = 0
 		for _, w in TURNS do
@@ -782,7 +782,7 @@ do
 			o.chestY -= 0.25 * w
 			local panic = gate(q, 0.4, DOWN - 0.1, 0.2, 0.25)
 			o.beat += 0.5 * panic * sin(q * 12)
-			o.spread += 0.5 * panic
+			o.spread += 0.5 * panic - 4 * ease((q - THROW - 0.35) / 0.35) -- шлёпнул и сложил крылья: раскрытые лезут в кадр полёта
 			o.jaw -= 0.5 * panic
 			-- Смотрит на палец, набирает воздух, выдыхает дым.
 			local see = gate(q, DOWN + 0.1, SMOKE - 0.45, 0.15, 0.2)
@@ -818,13 +818,13 @@ do
 				end },
 				{ from = DOWN, soft = 0.28, go = function(_, s) -- перелез на нос и грозит пальцем
 					local wag = 0.45 * sin(s * 15) * gate(s, 0.25, SMOKE - DOWN - 0.05, 0.1)
-					return Kit.flat({ hip = { 0.1, -0.05 }, knee = { 0.15, 0.1 }, arm = { -0.25, 1.85 }, folds = { 1.5, 0.95 }, wide = { 0.55, 0.15 + wag }, lean = 0.18, neck = 0.05, turn = -0.3 * wag }), Kit.snout(c, 0, 3.1, 0.2)
+					return Kit.flat({ hip = { 0.1, -0.05 }, knee = { 0.15, 0.1 }, arm = { -0.25, 1.85 }, folds = { 1.5, 0.95 }, wide = { 0.55, 0.15 + wag }, lean = 0.18, neck = 0.05, turn = -0.3 * wag }), Kit.snout(c, 0, 3.2, -2.6)
 				end },
 				{ from = SMOKE, soft = 0.08, go = function(_, s) -- сдуло назад, стоит чёрный, кашляет, моргает
 					local blow = gate(s, 0, 0.18, 0.05, 0.25)
 					local cough = kick(s, 0.55, 9) + kick(s, 0.78, 9)
 					local pose = Kit.flat({ hip = { 0.05 + 0.3 * cough, 0.05 + 0.3 * cough }, knee = { 0.1 + 0.5 * cough, 0.1 + 0.5 * cough }, arm = { 0.35 + 1.2 * cough, 0.35 }, folds = { 0.3 + 1.6 * cough, 0.25 }, wide = { 0.55, 0.55 }, lean = 0.5 * cough, neck = -0.1, turn = 0.5 * gate(s, 1.0, 1.3, 0.12) })
-					return mix(pose, Kit.STAR, 0.8 * blow), Kit.snout(c, 0, 3.1, 0.2 + 1.2 * blow) * A(-0.35 * blow, 0, 0)
+					return mix(pose, Kit.STAR, 0.8 * blow), Kit.snout(c, 0, 3.2 + 1.4 * blow, -2.6 - 0.8 * blow) * A(-0.35 * blow, 0, 0)
 				end },
 			})
 		end,
@@ -849,7 +849,7 @@ do
 					elseif p:IsA("SurfaceAppearance") then
 						p.Color = SOOT
 					elseif p:IsA("SpecialMesh") then
-						p.VertexColor = V3(0.66, 0.62, 0.64)
+						p.VertexColor = V3(0.8, 0.78, 0.79)
 					end
 				end
 			end
@@ -1141,10 +1141,10 @@ do
 		end,
 		shots = shots({
 			{ 0.55, { -13, 4, 17 }, { -14, 5, 16 }, { 0, 2, -2 }, 56 },
-			{ 1.75, { -27, 38, 25 }, { -24, 38, 23 }, { -1, 33, 6 }, 56, 52, nil, "stand" },
+			{ 1.75, { -27, 38, 25 }, { -24, 38, 23 }, { -1, 36, 5 }, 66, 54, nil, "stand" },
 			{ BACK + 0.24, { -18, 44, 25 }, { -11, 42, 16 }, { 0, 35.5, 3 }, 56, 34, nil, "stand" },
-			{ SUCK - 0.05, { -12, 6, 13 }, { -9.5, 6, 11 }, { 0, 4, -1.5 }, 60, 54 },
-			{ 5.1, { 13, 3, 19 }, { 11, 3, 17 }, { 0, 0, 0 }, 56, 52 },
+			{ SUCK - 0.05, { -13, 7, 16 }, { -12, 7, 15 }, { 0, 5.5, -1 }, 62, 60 },
+			{ 5.1, { 14, 4, 22 }, { 12, 4, 19 }, { 0, 2.5, 1 }, 62, 54 },
 			{ THROW, { -22, -5, 22 }, { -23, -6, 23 }, { 0, 4, -6 }, 64, 70 },
 		}),
 	}
