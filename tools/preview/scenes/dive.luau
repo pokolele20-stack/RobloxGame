@@ -1,4 +1,4 @@
--- Друг прыгает на хранителя. dive:<мир>:<с какой секунды сцены>:<кадров>:<шаг в 1/30 с>:<имя>:<me|pal кто смотрит>:<own|front|side>:<ru>
+-- Друг прыгает на хранителя. dive:<мир>:<с какой секунды сцены>:<кадров>:<шаг в 1/30 с>:<имя>:<me|pal кто смотрит>:<own|front|side|gui с облаком|ask окно прыжка и итог|hud счётчик попаданий>:<ru>
 local arg = string.split("--ARG", ":") for i = 1, 10 do if arg[i] == "" then arg[i] = nil end end
 local zone, from, count, step, name, who, eye = tonumber(arg[1]) or 1, tonumber(arg[2]) or 0, tonumber(arg[3]) or 8, tonumber(arg[4]) or 6, arg[5] or "dv", arg[6] or "me", arg[7] or "own"
 local crew = { "storm_wolf", "snow_markhor" }
@@ -30,7 +30,7 @@ local s, party
 do local old = Sim.new Sim.new = function(...) s = old(...) return s end end
 do local old = Party.new Party.new = function(...) party = old(...) return party end end
 Controls.read = function() return { steer = 0, jump = false, duck = false, nitro = false } end
-for _, g in gui:GetChildren() do if g:IsA("ScreenGui") then g.Enabled = false end end
+if eye ~= "ask" and eye ~= "hud" then for _, g in gui:GetChildren() do if g:IsA("ScreenGui") then g.Enabled = false end end end
 RunView.begin(false, 5, State.data.stats, nil, nil, zone, nil, true, nil, { run = 1, drive = who ~= "pal", id = 77, name = "Mia", team = table.concat(spec, ","), sled = "sled_husky" })
 PairView.go(1)
 local FPS = 30
@@ -39,10 +39,18 @@ if who == "pal" then
 end
 local lead: number? = 40
 local function go(sec) for _ = 1, math.floor(sec * FPS + 0.5) do if lead then s.lead = lead s.ghost = 9 end frame(1 / FPS, false) end end
-mod("Hud").askRevive = function() end
+if eye == "hud" then s.dazed = 0 go(12) shot(name .. "_01") s.dazed = 7 go(0.2) shot(name .. "_02") s.dazed = 8 go(0.2) shot(name .. "_03") return done() end
 go(11) s.d = require(Shared.Zones).list[zone].start + 1500 go(1.5)
 lead = nil s.ghost = 0 s.lead = -1
 go(1.6)
+s.dazed = 9
+task.wait(2.3) go(0.1)
+if eye == "ask" then
+	shot(name .. "_01")
+	RunView.dive() go(0.3) shot(name .. "_02")
+	go(11) shot(name .. "_03") go(1) shot(name .. "_04")
+	return done()
+end
 RunView.dive()
 if eye == "dump" then
 	go(3.2)

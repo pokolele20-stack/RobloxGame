@@ -1052,6 +1052,7 @@ end
 
 -- Приборы заезда: на время сцены спасения их нет.
 -- calm: только кнопки. Тропа погони легла бы на морду Бо, пока камера ещё на нём.
+Hud.alone = false -- от хранителя спас друг: держать его некому, он просто далеко
 function Hud.riding(on: boolean, calm: boolean?)
 	ride.Visible = on
 	hushed = calm == true
@@ -1144,7 +1145,7 @@ function Hud.run(s: any, dt: number, start: boolean)
 	refs.chaseLine.BackgroundColor3 = if near > 0.5 then C.yellow:Lerp(C.red, near * 2 - 1) else C.green:Lerp(C.yellow, near * 2)
 	refs.chaseText.TextColor3 = if near > 0.5 then C.red:Lerp(Ui.WHITE, 0.25) else Ui.WHITE
 	refs.chaseText.Position = UDim2.fromOffset(x, 74)
-	refs.chaseText.Text = if s.held > 0 then L.t("held", math.ceil(s.held)) else L.t("far", math.max(0, math.floor(s.lead)))
+	refs.chaseText.Text = if s.held > 0 then L.t(if Hud.alone then "held_far" else "held", math.ceil(s.held)) else L.t("far", math.max(0, math.floor(s.lead)))
 	local pulse = if s.caught then 0 else near * (0.8 + 0.2 * math.sin(s.t * (6 + near * 10)))
 	glow += (pulse - glow) * (1 - math.exp(-dt * 8))
 	for i, f in danger do

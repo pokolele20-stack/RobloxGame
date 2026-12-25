@@ -392,6 +392,7 @@ function RunView.revive(later: boolean?)
 	if wild then
 		wild.rig.model.Parent = nil -- Бо бежит ровно там, где на месте топчется дикий зверь
 	end
+	Hud.alone = false
 	Sound.rescue(true)
 	Rescue.play({ s = s, party = party, zone = if gate then gate - 1 else s.zone, skid = skid, skip = scenes > 1 and (PairView.drive or not PairView.active) })
 end
@@ -413,6 +414,7 @@ function RunView.dive()
 	if wild then
 		wild.rig.model.Parent = nil
 	end
+	Hud.alone = true
 	Sound.rescue(true)
 	Dive.play({ s = sim :: Sim.State, party = party, zone = if gate then gate - 1 else (sim :: Sim.State).zone, skid = skid, pal = friend, drive = PairView.drive })
 end

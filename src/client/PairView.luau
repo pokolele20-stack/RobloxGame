@@ -1025,7 +1025,7 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 	local free = phase == "ride" and film == nil
 	hope(if free then math.max(0, Rules.NEED - s.dazed) else -1)
 	throwing.frame.Visible, ring.Visible = free, free
-	off.frame.Visible = film == nil
+	off.frame.Visible = film == nil and not Dive.on()
 	local device = Controls.device()
 	UserInputService.MouseIconEnabled = not (free and device == "keys")
 	if not free then
@@ -1059,7 +1059,7 @@ function PairView.init()
 		if not PairView.active or PairView.drive then
 			return
 		elseif input.UserInputType == Enum.UserInputType.MouseButton1 and not used or THROW[input.KeyCode] and not UserInputService:GetFocusedTextBox() then
-			if leap and input.KeyCode ~= Enum.KeyCode.Unknown then
+			if leap and input.UserInputType ~= Enum.UserInputType.MouseButton1 then
 				if os.clock() - offered > 0.5 then -- кто колотил по пробелу, кидая снежки, не прыгнет случайно
 					PairView.leap()
 				end

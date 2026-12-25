@@ -1003,6 +1003,13 @@ end
 ---------------------------------------------------------------------------
 do
 	local JUMP, SUN, BACK, WAKE, SUCK, SNAP, THROW = 0.4, 0.98, 2.75, 3.6, 3.95, 4.4, 5.35
+	-- Лежит на чёрном шаре животом, спиной к камере. Кость шара крутится, поэтому поворот берётся от хранителя.
+	local function top(c: Kit.Scene): CFrame
+		local up = c.rig.scale
+		local out: Vector3 = c.stand:VectorToWorldSpace(V3(-0.5, 0.62, -0.6)) -- к камере и вверх
+		local p = c.rig:node("Sun").Position + V3(0, 2.79 * up, 0) + out * (1.49 * up + 0.4)
+		return CFrame.lookAt(p, p - out, c.stand:VectorToWorldSpace(V3(0.35, 1, -0.3)) :: Vector3)
+	end
 	Ways.void_tarasque = {
 		throw = THROW, back = 4,
 		land = function(c: Kit.Scene): CFrame
@@ -1066,10 +1073,10 @@ do
 					local a = (c.mark.hop or c.at) :: CFrame
 					c.mark.hop = a
 					local u = clamp(s / (SUN - JUMP), 0, 1)
-					return mix(Kit.PUSH, Kit.STAR, ease((u - 0.4) / 0.4)), CFrame.new(Kit.arc(a.Position, (CFrame.new(c.rig:node("Sun").Position) * c.stand.Rotation * V3(0, 4.6, -3.8 * c.K)), u, 7 * c.K)) * c.stand.Rotation * A(0, pi, 0)
+					return mix(Kit.PUSH, Kit.STAR, ease((u - 0.4) / 0.4)), CFrame.new(Kit.arc(a.Position, top(c).Position, u, 7 * c.K)) * c.stand.Rotation * A(0, pi, 0)
 				end },
-				{ from = SUN, soft = 0.08, go = function(_, s) -- распластался на солнце, щекой к нему
-					return Kit.flat({ hip = { 0.35, 0.35 }, knee = { 0.9, 0.7 }, arm = { 1.75, 1.75 }, folds = { 0.25, 0.25 }, wide = { 0.95, 0.95 }, lean = 0.05 * sin(s * 3), neck = 0, turn = 1.1 }), CFrame.new(c.rig:node("Sun").Position) * c.stand.Rotation * CFrame.new(0, 4.6, -3.8 * c.K) * A(0, pi, 0)
+				{ from = SUN, soft = 0.08, go = function(_, s) -- распластался на солнце, обнял руками и ногами
+					return Kit.flat({ hip = { 0.75 + 0.08 * sin(s * 3), 0.6 }, knee = { 0.5, 0.35 }, arm = { 0.95, 0.8 + 0.08 * sin(s * 3) }, folds = { 0.45, 0.45 }, wide = { 1.15, 1.15 }, lean = 0.1, neck = 0, turn = 1.1 }), top(c)
 				end },
 				{ from = BACK, soft = 0.05, go = function(_, s) -- на цыпочках обратно, палец у губ
 					local walk = 1 - ease((s - 0.5) / 0.15)
@@ -1131,7 +1138,7 @@ do
 		shots = shots({
 			{ 0.55, { -13, 4, 17 }, { -14, 5, 16 }, { 0, 2, -2 }, 56 },
 			{ 1.75, { -27, 38, 25 }, { -24, 38, 23 }, { -1, 29.5, 7 }, 56, 52, nil, "stand" },
-			{ BACK, { -20, 42, 27 }, { -16, 41, 26 }, { 0, 28, 7 }, 56, 50, nil, "stand" },
+			{ BACK, { -18, 44, 25 }, { -11, 42, 16 }, { 0, 35.5, 3 }, 56, 34, nil, "stand" },
 			{ SUCK - 0.05, { -12, 6, 13 }, { -9.5, 6, 11 }, { 0, 4, -1.5 }, 60, 54 },
 			{ 5.1, { 13, 3, 19 }, { 11, 3, 17 }, { 0, 0, 0 }, 56, 52 },
 			{ THROW, { -22, -5, 22 }, { -23, -6, 23 }, { 0, 4, -6 }, 64, 70 },
