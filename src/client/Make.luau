@@ -37,9 +37,11 @@ end
 
 -- Невидимая деталь — носитель частиц и света.
 function Make.anchor(at: CFrame, parent: Instance): Part
-	local p = Make.part(Vector3.one, at, Color3.new(1, 1, 1), parent)
-	p.Transparency = 1
-	p.CastShadow = false
+	local p = Instance.new("Part")
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
+	p.Transparency, p.CastShadow = 1, false -- до входа в мир: иначе деталь на миг попадала в отрисовку
+	p.Size, p.CFrame = Vector3.one, at
+	p.Parent = parent
 	return p
 end
 

@@ -47,6 +47,130 @@ local function between(a: number, b: number): number
 	return a + math.random() * (b - a)
 end
 
+-- Запас предметов дороги: монеты, яйца, препятствия, осколки. Снятое не уничтожается, а ждёт под землёй и встаёт снова:
+-- создание и удаление деталей на ходу останавливало кадр на телефоне. Каким предмет был вначале, помнит rest.
+-- Под землю каждый уходит под своим местом: тысячи деталей в одной точке движок потом поднимает втрое дольше.
+local DEEP = Vector3.new(0, 4000, 0)
+local BURIED = CFrame.new(-DEEP)
+type Rest = { part: BasePart, node: any, i: number, rel: CFrame, size: Vector3, color: Color3, clear: number, cast: boolean }
+type Spare = { rig: Rig.Rig, key: string, rest: { Rest }, idle: boolean, since: number, swaying: boolean }
+local spare: { [string]: { Spare } } = {}
+local owner: { [Model]: Spare } = {}
+local kept: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any -- декор TrackView: его запас там, здесь его только прячут
+local busy: { [Model]: boolean } = {} -- декор, который сейчас падает
+Alive.busy = busy
+
+local function sink(model: Model)
+	for _, part in model:GetChildren() do
+		if part:IsA("BasePart") then
+			put(part, part.CFrame - DEEP)
+		end
+	end
+end
+local function shelve(got: Spare)
+	got.idle, got.since = true, os.clock()
+	sink(got.rig.model)
+	table.insert(spare[got.key], got)
+end
+local function build(id: string, height: number?, key: string): Spare
+	local rig = Rig.new(id, height)
+	local got: Spare = { rig = rig, key = key, rest = {}, idle = false, since = 0, swaying = false }
+	for _, node in rig.nodes do
+		for i, part in node.parts do
+			table.insert(got.rest, { part = part, node = node, i = i, rel = node.rel[i], size = part.Size, color = part.Color, clear = part.Transparency, cast = part.CastShadow })
+		end
+	end
+	owner[rig.model] = got
+	return got
+end
+local function keyOf(id: string, height: number?): string
+	local key = if height then `{id}:{height}` else id
+	spare[key] = spare[key] or {}
+	return key
+end
+function Alive.lend(id: string, height: number?): Rig.Rig
+	local key = keyOf(id, height)
+	local got = table.remove(spare[key])
+	if not got then
+		return build(id, height, key).rig
+	end
+	got.idle = false
+	local rig = got.rig
+	if rig.model.Parent ~= Rig.root then
+		rig.model.Parent = Rig.root
+	end
+	for _, node in rig.nodes do
+		node.rot = CFrame.identity
+	end
+	for _, r in got.rest do
+		local part = r.part
+		r.node.rel[r.i] = r.rel
+		if part.Size ~= r.size then
+			part.Size = r.size
+		end
+		if part.Color ~= r.color then
+			part.Color = r.color
+		end
+		if part.Transparency ~= r.clear then
+			part.Transparency = r.clear
+		end
+		if part.CastShadow ~= r.cast then
+			part.CastShadow = r.cast
+		end
+		part.LocalTransparencyModifier = 0
+	end
+	return rig
+end
+-- Держит наготове count штук: то, что понадобится в миг удара, строится заранее. Отдаёт false, пока чего-то не хватает: за раз строится одна.
+function Alive.ready(id: string, count: number): boolean
+	local key = keyOf(id)
+	if #spare[key] >= count then
+		return true
+	end
+	shelve(build(id, nil, key))
+	return #spare[key] >= count
+end
+function Alive.back(rig: Rig.Rig)
+	local got = owner[rig.model]
+	if not got then
+		rig:destroy()
+	elseif not got.idle then
+		if got.swaying then
+			got.swaying = false
+			Alive.forget(rig.model)
+		end
+		shelve(got)
+	end
+end
+function Alive.keep(model: Model)
+	kept[model] = true
+end
+-- Модель больше не нужна: своя уходит в запас, декор прячется, прочее уничтожается.
+function Alive.release(model: Model)
+	local got = owner[model]
+	if got then
+		Alive.back(got.rig)
+	elseif kept[model] then
+		busy[model] = nil
+		sink(model)
+	else
+		model:Destroy()
+	end
+end
+-- Чего не брали полторы минуты, то осталось в пройденном мире: уходит по одному за кадр.
+local function trim()
+	local now = os.clock()
+	for _, list in spare do
+		local old = list[1]
+		if old and now - old.since > 90 then
+			table.remove(list, 1)
+			owner[old.rig.model] = nil
+			old.rig:destroy()
+			return
+		end
+	end
+end
+
 -- Сила ветра около 0,1–1,5: ровный поток и порывы. Порыв это бугор шума, он бежит по дороге навстречу саням, поэтому деревья гнутся волной.
 local WIND = Vector3.new(0.85, 0, 0.5)
 local function gust(along: number, across: number): number
@@ -397,6 +521,9 @@ function Alive.add(model: Model, d: number?, x: number?)
 	end
 	local pos = model.WorldPivot.Position
 	local reach = (model:GetAttribute("Size") :: Vector3).Magnitude / 2
+	if owner[model] then
+		owner[model].swaying = true
+	end
 	table.insert(if d then props else camp, { model = model, d = d or Path.START_Z - pos.Z, x = x or pos.X, pos = pos, reach = reach, span = 45 + math.max(math.min(reach * 6, 100), reach * 2.5), wait = 0, live = nil })
 end
 
@@ -476,7 +603,6 @@ end
 
 -- Осколки мира не создаются на каждый удар: отлетевший уходит под землю и ждёт следующего.
 local idle: { [string]: { BasePart } } = {}
-local BURIED = CFrame.new(0, -4000, 0)
 
 local function fling(parts: { BasePart }, at: CFrame, v: Vector3, r: number, life: number, holder: Instance, pin: Vector3?)
 	local rel = {}
@@ -501,10 +627,10 @@ local function tumble(dt: number)
 		local left = s.life - s.age
 		if left <= 0 then
 			if s.chip then
-				s.parts[1].CFrame = BURIED
+				put(s.parts[1], s.at - DEEP)
 				table.insert(idle[s.chip], s.parts[1])
 			else
-				s.holder:Destroy()
+				Alive.release(s.holder :: Model)
 			end
 			loose[i] = loose[#loose]
 			loose[#loose] = nil
@@ -559,6 +685,34 @@ local CHIP: { [string]: { Chip } } = {
 	shroom = { { shape = "Ball", size = V(1.3, 0.9, 1.3), color = "FFF1E0" }, { shape = "Wedge", size = V(1.1, 0.6, 1.2), color = "D8455C" }, { shape = "Ball", size = V(0.5, 0.5, 0.5), color = "8CFFC8", neon = true } },
 	space = { { shape = "CornerWedge", size = V(1, 1.4, 1), color = "7D6BC8" }, { shape = "Wedge", size = V(0.9, 0.6, 1.2), color = "3D3570" }, { shape = "CornerWedge", size = V(0.5, 0.9, 0.5), color = "FFE98A", neon = true } },
 }
+local function pile(kind: string): { BasePart }
+	local list = idle[kind] or {}
+	idle[kind] = list
+	return list
+end
+local function crumb(kind: string): BasePart
+	local corner = kind == "CornerWedge" or kind == "Wedge"
+	local part: any = Instance.new(if corner then kind .. "Part" else "Part")
+	part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
+	part.TopSurface, part.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	if not corner then
+		part.Shape = (Enum.PartType :: any)[kind]
+	end
+	part.CFrame = BURIED
+	part.Parent = Rig.root
+	return part
+end
+-- Крошка мира на первый удар готова заранее. По одной за вызов, false: ещё не вся.
+function Alive.grit(zone: string): boolean
+	for _, chip in CHIP[zone] or CHIP.snow do
+		local list = pile(chip.shape)
+		if #list < 20 then
+			table.insert(list, crumb(chip.shape))
+			return false
+		end
+	end
+	return true
+end
 -- long: разлёт вдоль дороги, для вала крошка крупнее.
 function Alive.chips(at: CFrame, forward: Vector3, count: number, long: number?)
 	if behind(at.Position) then
@@ -567,18 +721,7 @@ function Alive.chips(at: CFrame, forward: Vector3, count: number, long: number?)
 	local list = CHIP[zoneAt(at.Position).id] or CHIP.snow
 	for i = 1, count do
 		local chip = list[i % #list + 1]
-		local corner = chip.shape == "CornerWedge" or chip.shape == "Wedge"
-		idle[chip.shape] = idle[chip.shape] or {}
-		local part: any = table.remove(idle[chip.shape])
-		if not part then
-			part = Instance.new(if corner then chip.shape .. "Part" else "Part")
-			part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
-			part.TopSurface, part.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
-			if not corner then
-				part.Shape = (Enum.PartType :: any)[chip.shape]
-			end
-			part.Parent = Rig.root
-		end
+		local part: any = table.remove(pile(chip.shape)) or crumb(chip.shape)
 		part.Transparency, part.LocalTransparencyModifier = 0, 0
 		local k = (0.6 + 0.9 * math.random() ^ 2) * (if long then 2 else 1)
 		part.Material = if chip.neon then Enum.Material.Neon else Enum.Material.SmoothPlastic
@@ -651,33 +794,29 @@ function Alive.forget(model: Model)
 end
 
 -- Дерево, которое снёс хранитель: валится от него, подпрыгивает на кроне и тает. Вал и камни разлетаются.
-type Fall = { model: Model, parts: { BasePart }, rel: { CFrame }, at: CFrame, axis: Vector3, away: Vector3, turn: number, spin: number, age: number }
+type Fall = { model: Model, parts: { BasePart }, rel: { CFrame }, at: CFrame, axis: Vector3, away: Vector3, turn: number, spin: number, age: number, gob: Model? } -- gob: ком земли на корнях
 local falls: { Fall } = {}
 local SHUT: { [string]: boolean } = { snow = true, pine = true, lava = true } -- у этих дно своё
 -- slow: никто не толкнул, дерево кренится само и падает с разгоном.
 function Alive.fell(model: Model, side: number, forward: Vector3, slow: boolean?)
-	for i, p in props do
-		if p.model == model then
-			props[i] = props[#props]
-			props[#props] = nil
-			break
-		end
-	end
+	Alive.forget(model)
 	local size = model:GetExtentsSize()
 	if string.find(model.Name, "_side2?$") or size.Y > 9 and size.Y < 0.9 * math.max(size.X, size.Z) then
 		-- Вал снизу пустой, а арка или валун шире своей высоты на боку похожи на ком: такое рассыпается глыбами.
 		Alive.chips(model.WorldPivot, forward * 0.8, 12, 9)
-		model:Destroy()
+		Alive.release(model)
 		return
 	end
-	model.Parent = Rig.root
+	busy[model] = true
+	local gob: Model? = nil
 	local parts: { BasePart }, rel: { CFrame } = {}, {}
 	local at = CFrame.new(model.WorldPivot.Position)
 	local zone = zoneAt(at.Position)
 	local body = model:FindFirstChild("Body__Skin") :: BasePart?
 	if body and size.Y >= 9 and not SHUT[zone.id] then
 		-- Дна у модели нет, стоя его не видно. Вывороченная уносит на корнях ком земли.
-		local clod = Rig.static("gob", nil, at, nil, model):FindFirstChildWhichIsA("BasePart") :: BasePart
+		gob = Rig.static("gob", nil, at, nil, model)
+		local clod = (gob :: Model):FindFirstChildWhichIsA("BasePart") :: BasePart
 		clod.Material, clod.Color = Enum.Material.SmoothPlastic, zone.side
 		clod.Size = V(body.Size.X * 0.86, 3.4, body.Size.Z * 0.86)
 		clod.CFrame = CFrame.new(body.Position.X, at.Y + 0.4, body.Position.Z) * model.WorldPivot.Rotation
@@ -695,7 +834,28 @@ function Alive.fell(model: Model, side: number, forward: Vector3, slow: boolean?
 		return
 	end
 	local away = (V(side, 0, 0) + forward.Unit * between(0.4, 1)).Unit
-	table.insert(falls, { model = model, parts = parts, rel = rel, at = at, axis = Vector3.yAxis:Cross(away), away = away, turn = 0, spin = if slow then 0.9 else between(1.6, 2.6), age = 0 })
+	table.insert(falls, { model = model, parts = parts, rel = rel, at = at, axis = Vector3.yAxis:Cross(away), away = away, turn = 0, spin = if slow then 0.9 else between(1.6, 2.6), age = 0, gob = gob })
+end
+
+local function done(f: Fall)
+	if f.gob then
+		f.gob:Destroy()
+	end
+	Alive.release(f.model)
+end
+-- Кусок дороги ушёл назад вместе с падающим деревом: досматривать его некому.
+function Alive.halt(model: Model)
+	for i = #loose, 1, -1 do
+		if loose[i].holder == model then
+			table.remove(loose, i)
+		end
+	end
+	for i = #falls, 1, -1 do
+		if falls[i].model == model then
+			done(table.remove(falls, i) :: Fall)
+		end
+	end
+	Alive.release(model)
 end
 
 local function topple(dt: number)
@@ -703,8 +863,8 @@ local function topple(dt: number)
 		local f = falls[i]
 		f.age += dt
 		if f.age > 2.2 then
-			f.model:Destroy()
 			table.remove(falls, i)
+			done(f)
 			continue
 		end
 		f.spin += 5 * sin(f.turn + 0.1) * dt
@@ -732,7 +892,7 @@ local coins, coinAt = 0, 0 -- которая по счёту монета и к�
 function Alive.collect(rig: Rig.Rig, kind: string)
 	local home = Alive.home
 	if not home then
-		rig:destroy()
+		Alive.back(rig)
 		return
 	end
 	local parts: { BasePart }, rel: { CFrame }, size: { Vector3 } = {}, {}, {}
@@ -762,7 +922,7 @@ local function soar(dt: number)
 		f.age += dt
 		local u = f.age / f.time
 		if u >= 1 or not home then
-			f.model:Destroy()
+			Alive.release(f.model)
 			table.remove(flies, i)
 			if home and f.egg then
 				Alive.fx.burst(home * CFrame.new(BASKET), 9, { color = hex("FFF27A"), color2 = WHITE, size = 1.4, life = 0.4, speed = 16 })
@@ -797,44 +957,56 @@ local function disc(size: number, at: CFrame, color: Color3, parent: Instance, n
 	return p
 end
 
+-- Папка для добавочных деталей: у монеты и стены их нет, и папки им не нужно.
+local function box(view: any): Folder
+	local own = view.extra
+	if not own then
+		own = Instance.new("Folder")
+		own.Parent = view.home
+		view.extra = own
+	end
+	return own
+end
+Alive.box = box
+
 function Alive.dress(view: any, zone: Zones.Zone, folder: Instance)
 	local item = view.item
 	local at = Path.frame(item.d, item.x, if item.model == "shield" then 0 else item.y) -- щит стоит на колу, остальное парит
-	local box = Instance.new("Folder")
-	view.at, view.extra = at, box
+	view.at, view.home = at, folder
 	if view.kind == "power" or view.kind == "rage" then
 		local gift = GIFT[if view.kind == "rage" then "rage" else item.model]
-		view.rig = Rig.new(gift[1], if item.model == "shield" then 8 else 6.4)
-		local spark = Make.emitter(Make.anchor(at * CFrame.new(0, 3.5, 0), box), { color = hex(gift[2]), color2 = WHITE, size = 1.3, life = 0.9, speed = 8, rate = 14 })
+		view.rig = Alive.lend(gift[1], if item.model == "shield" then 8 else 6.4)
+		local spark = Make.emitter(Make.anchor(at * CFrame.new(0, 3.5, 0), box(view)), { color = hex(gift[2]), color2 = WHITE, size = 1.3, life = 0.9, speed = 8, rate = 14 })
 		spark.Speed = NumberRange.new(3, 8)
 	elseif view.kind == "roller" then
-		view.dust = Make.emitter(Make.anchor(at, box), { color = zone.ground:Lerp(WHITE, 0.4), size = 2.4, life = 0.5, speed = 9, spread = 40, rate = 26, smoke = true })
+		view.dust = Make.emitter(Make.anchor(at, box(view)), { color = zone.ground:Lerp(WHITE, 0.4), size = 2.4, life = 0.5, speed = 9, spread = 40, rate = 26, smoke = true })
 	elseif view.kind == "swing" then
 		-- Верёвка из четырёх колен: на разгоне выгибается назад.
 		view.rope = {}
 		for i = 1, 4 do
-			view.rope[i] = Make.part(V(0.5, 0.5, 1), at, hex("7A4A2C"), box)
+			view.rope[i] = Make.part(V(0.5, 0.5, 1), at, hex("7A4A2C"), box(view))
 		end
 		view.tail = { p = ZERO, v = ZERO, w = 5.2, z = 0.09 }
 	elseif view.kind == "drop" then
-		view.mark = disc(13, at * CFrame.new(0, 0.28, 0), hex("FF3D4F"), box, true)
-		view.shade = disc(3, at * CFrame.new(0, 0.42, 0), Color3.new(0.05, 0.06, 0.12), box)
+		view.mark = disc(13, at * CFrame.new(0, 0.28, 0), hex("FF3D4F"), box(view), true)
+		view.shade = disc(3, at * CFrame.new(0, 0.42, 0), Color3.new(0.05, 0.06, 0.12), box(view))
 	elseif view.kind == "pulse" then
 		-- Струя из сгустков: первые STREAM поднимаются столбом, остальные срываются с верхушки брызгами.
 		local deep, tint = zone.edge, hex("FFE27A")
 		if zone.id == "crystal" then
 			deep, tint = hex("FF4FD0"), hex("FFDDFB") -- кромка дороги там лиловая, на её фоне струя терялась
 		end
-		view.gobs = {}
+		view.gobs, view.loan = {}, {}
 		for i = 1, STREAM + SPRAY do
-			local part = Rig.static("gob", nil, at, nil, box):FindFirstChildWhichIsA("BasePart") :: BasePart
+			local rig = Alive.lend("gob")
+			local part = rig.nodes[1].parts[1]
+			view.loan[i] = rig
 			part.CastShadow, part.Transparency, part.Color = false, 1, deep:Lerp(tint, ({ 0.15, 0.45, 0.75 })[i % 3 + 1])
 			view.gobs[i] = part
 		end
-		view.jet = Make.emitter(Make.anchor(at * CFrame.new(0, 3, 0), box), { color = tint, color2 = deep, size = 5, life = 0.6, speed = 46, spread = 9, rate = 90, glow = 0.7 })
+		view.jet = Make.emitter(Make.anchor(at * CFrame.new(0, 3, 0), box(view)), { color = tint, color2 = deep, size = 5, life = 0.6, speed = 46, spread = 9, rate = 90, glow = 0.7 })
 		view.jet.Enabled = false
 	end
-	box.Parent = folder
 	if view.model then
 		Alive.add(view.model, item.d, item.x)
 	end
@@ -986,7 +1158,7 @@ function ITEM.pulse(view, item, at, gap, t)
 		part.Transparency = if seen then 0.1 + 0.9 * gone else 1
 		if seen then
 			part.Size = V(w, h, w)
-			part.CFrame = at * CFrame.new(x, y + h / 2, z) * CFrame.Angles(0, a + t * 2.5, 0)
+			put(part, at * CFrame.new(x, y + h / 2, z) * CFrame.Angles(0, a + t * 2.5, 0))
 		end
 	end
 	view.jet.Enabled = gap >= 0 and (c < 1.15 or c > 2.05)
@@ -996,26 +1168,15 @@ function ITEM.pulse(view, item, at, gap, t)
 	end
 	view.shot = c < 1.2
 end
-local function turn(view: any, at: CFrame)
-	if not view.rel then
-		view.rel = {}
-		for _, part in view.model:GetChildren() do
-			view.rel[part] = view.model.WorldPivot:ToObjectSpace(part.CFrame)
-		end
-	end
-	for part, rel in view.rel do
-		put(part, at * rel)
-	end
-end
 -- Зыбучий песок закручивается.
 function ITEM.mud(view, item, at, gap, t)
-	turn(view, at * CFrame.new(0, 0.05, 0) * CFrame.Angles(0, -t * 0.7 + item.id % 6, 0))
+	view.base:place(at * CFrame.new(0, 0.05, 0) * CFrame.Angles(0, -t * 0.7 + item.id % 6, 0))
 end
 -- Батут дышит, а от прыжка проседает и ходит волной.
 function ITEM.bounce(view, item, at, gap, t, dt)
 	view.kicked = (view.kicked or 9) + dt
 	local u = view.kicked
-	turn(view, at * CFrame.new(0, 0.05 + 0.12 * sin(t * 2 + item.d) - 1.8 * exp(-u * 4.5) * math.cos(u * 21), 0) * CFrame.fromEulerAnglesYXZ(0.1 * exp(-u * 4) * sin(u * 17), item.id % 6, 0))
+	view.base:place(at * CFrame.new(0, 0.05 + 0.12 * sin(t * 2 + item.d) - 1.8 * exp(-u * 4.5) * math.cos(u * 21), 0) * CFrame.fromEulerAnglesYXZ(0.1 * exp(-u * 4) * sin(u * 17), item.id % 6, 0))
 end
 
 -- gap: сколько осталось до вещи. Одинаковые шаги каждого кадра для всего, что лежит на дороге впереди.
@@ -1120,6 +1281,7 @@ end
 function Alive.road(d: number, dt: number)
 	road.v = if dt > 0 then clamp((d - road.d) / dt, 0, 400) else road.v
 	road.d, road.dt, road.on = d, dt, true
+	trim()
 	-- Воздух расходится перед упряжкой: иначе деревья гнулись бы уже за кадром.
 	Alive.push(d + 38, 0, 44, math.min(1.3, road.v / 110))
 end

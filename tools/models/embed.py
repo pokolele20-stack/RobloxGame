@@ -2,7 +2,7 @@
 Внутри модели части названы <Узел>__<Слот>, точки вращения лежат в атрибутах узлов.
 Запуск: RBX_KEY_FILE=... python3 tools/models/embed.py [id ...]   (без списка берёт изменённые)
 """
-import time, ast, base64, json, pathlib, subprocess, sys, tempfile, os
+import time, ast, base64, json, pathlib, struct, subprocess, sys, tempfile, os
 root = pathlib.Path(__file__).resolve().parents[2]
 src, dst = root/'assets/models', root/'assets/rbxm'
 dst.mkdir(exist_ok=True)
@@ -139,6 +139,38 @@ for _, j in jobs do
 end
 return table.unpack(out)
 '''
+# Форма столкновений у моделей не нужна, их никто не толкает, а весит она половину файла и дорожает сдвиг. Вместо неё коробка.
+def unpack(d, size): # LZ4
+    out, i = bytearray(), 0
+    while i < len(d):
+        def more(n):
+            nonlocal i
+            go = n == 15
+            while go: n += d[i]; go = d[i] == 255; i += 1
+            return n
+        token = d[i]; i += 1
+        n = more(token >> 4); out += d[i:i + n]; i += n
+        if i >= len(d): break
+        back = d[i] + d[i + 1] * 256; i += 2
+        for _ in range(more(token & 15) + 4): out.append(out[-back])
+    assert len(out) == size
+    return bytes(out)
+def box(b):
+    out, p = b[:32], 32
+    while p < len(b):
+        name, packed, size = struct.unpack('<4sII', b[p:p + 12])
+        end = p + 16 + (packed or size)
+        if name == b'SSTR':
+            d = unpack(b[p + 16:end], size) if packed else b[p + 16:end]
+            new, q = d[:8], 8
+            for _ in range(struct.unpack('<I', d[4:8])[0]):
+                n = struct.unpack('<I', d[q + 16:q + 20])[0]; s = d[q + 20:q + 20 + n]
+                if s.startswith(b'CSGPHS'): s = b'CSGPHS\0\0\0\0BLOCK'
+                new += d[q:q + 16] + struct.pack('<I', len(s)) + s; q += 20 + n
+            out += name + struct.pack('<III', 0, len(new), 0) + new
+        else: out += b[p:end]
+        p = end
+    return out
 def run(batch):
     body = json.dumps([{**{k: d[k] for k in ('assetId','size','nodes','slots','seat','basket','skin','core','gait','kit','props','clear') if d.get(k)}, 'id': i, 'thin': thin(i, d), **({'palette': str(pal[d.get('look', i)])} if d.get('kit') else {})} for i, d, _ in batch])
     with tempfile.NamedTemporaryFile('w', suffix='.luau', delete=False) as f: f.write(HEAD % body)
@@ -150,7 +182,7 @@ def run(batch):
     sizes = {**{i: d.get('size') for i, d, _ in batch}, **{n: q['size'] for _, d, _ in batch for n, q in d.get('props', {}).items()}}
     for row in res:
         name, parts, size, missing, b64 = row.split('|', 4)
-        (dst/f'{name}.rbxm').write_bytes(base64.b64decode(b64))
+        (dst/f'{name}.rbxm').write_bytes(box(base64.b64decode(b64)))
         print(f'{name}: частей {parts}, размер {size}, в описании {sizes[name]}' + (f', замечания: {missing}' if missing else ''))
     for i, _, key in batch: state[i] = key
 for k in range(0, len(jobs), 6):
