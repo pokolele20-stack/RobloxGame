@@ -116,4 +116,14 @@ def ob_snow_beam(m):
                 P = [[A(x + e * w * k, y + dy * np.sign(y), z) for e in (1, -1)] for y, z, k in R]; [m.net([r[::f] for r in q], cc, 'flag') for q in ((P,) if f > 0 else (P[:2], P[-2:]))]
     for s in (1, -1): limbo(m, s)
     floor(m)
+@K.prop
+def ob_ammo_ice(m):
+    # кусок льда: скруглённый кубик, на боках снежинка, сверху снег с потёками
+    m.lit = lambda v: .55 + .1 * v[2]; n0 = len(m.t); m.box((0, 0, .72), (1.36, 1.3, 1.36), 'Ice', bevel=.24, taper=(.94, .94))
+    for t in m.t[n0:]: n = unit(np.cross(t[1][1] - t[1][0], t[1][2] - t[1][0])); t[0] = 'Pale' if n[2] > .5 else 'Ice2' if n[2] < -.3 or n[0] > .8 else 'Ice' if max(abs(n[0]), abs(n[1])) > .9 else 'Snow'
+    for f in (1, -1):
+        for u in range(3): a = math.pi * u / 3 + .2; d = A(math.cos(a), 0, math.sin(a)); m.beam(tuple(A(0, f * .66, .72) - d * .36), tuple(A(0, f * .66, .72) + d * .36), .1, .1, 'Snow', bevel=0)
+    m.puff((0, 0, 1.3), (.56, .52, .24), ['Snow'], 8, low=.1, n=2, wob=.1)
+    for x, y, l in ((.5, .34, .7), (-.42, -.4, .5), (.3, -.45, .62), (-.45, .3, .55)): m.lock([(x, y, 1.34), (x * 1.3, y * 1.4, 1.34 - l * .5), (x * 1.26, y * 1.36, 1.34 - l)], .17, .12, (x, y, 0), ['Snow'], 'Body', 'drip', n=3, sides=5, w0=.9, peak=.7, mirror=False)
+    m.turn(0, (0, 0, 24)); floor(m)
 K.done()

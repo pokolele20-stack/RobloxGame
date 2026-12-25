@@ -3,7 +3,7 @@
  "kit": true,
  "look": "kit_crystal",
  "assetId": 95300180450932,
- "mark": "a546365ae5d9",
+ "mark": "af20498ee2fb",
  "slots": {
   "Rock": "#46338C",
   "RockD": "#2B1B60",
@@ -205,6 +205,11 @@
     "Body": [
      -0.0,
      0.0,
+     0.0
+    ],
+    "Turn": [
+     -0.0,
+     9.3,
      0.0
     ]
    },
