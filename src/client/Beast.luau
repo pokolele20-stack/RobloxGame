@@ -1609,7 +1609,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		end)
 	end
 	local joints: { [string]: boolean }? = if haul or act or hunt or not fast then nil else b.joints
-	local soften = 1 - exp(-dt * 38)
+	local soften = 1 - exp(-dt * (if tau then 95 else 38)) -- в приседе корпус падает быстро: отставшая нога уходила бы под дорогу
 	-- Хранитель сменил движение (сел с прыжка, встал, побежал): поза целиком доходит за четверть секунды, иначе руки и лапы щёлкают.
 	local melt = 1
 	if hunt and not act then
