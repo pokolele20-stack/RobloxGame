@@ -16,7 +16,7 @@ P.ROLL = 22 -- колонна катится навстречу, studs/с
 P.DOWN = { 0.75, 1.35 } -- дерево начало падать и легло
 P.OF = { { "ball", "thin" }, { "fall", "roots" }, { "beam", "glass" }, { "pit", "column" }, { "jelly", "wheel" }, { "sink", "flame" }, { "caps", "vine" }, { "portal", "float" } }
 -- Эти виды просыпаются заранее и живут, пока сани их не проедут. Остальные считаются только рядом с санями.
-P.LIVE = { ball = true, thin = true, fall = true, pit = true, column = true, wheel = true, flame = true, cap = true }
+P.LIVE = { ball = true, thin = true, fall = true, pit = true, column = true, wheel = true, flame = true, cap = true } :: { [string]: boolean }
 
 type Add = (string, number, number, number, number, number, string?) -> any
 type Coins = (number, number, number, number?, number?) -> ()

@@ -206,8 +206,8 @@ local function updateWild(dt: number, s: Sim.State)
 	local body = Leap.body(v.rig)
 	v.side += (Leap.aside(v.hop, s, ahead, v.x, body) - v.x - v.side) * (1 - math.exp(-dt * 16))
 	local x = v.x + v.side
-	local up = Leap.at(v.hop, s, ahead, x, body)
-	Leap.pose(v.rig.anim, v.hop, up)
+	local up, floor = Leap.at(v.hop, s, ahead, x, body)
+	Leap.pose(v.rig.anim, v.hop, up, floor)
 	if tau and lift >= up then
 		local anim: any = v.rig.anim
 		anim.tau, anim.up, anim.vault, anim.floor = tau, lift, false, 0

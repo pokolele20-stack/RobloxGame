@@ -328,8 +328,9 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	self.lastY = y
 	self.fell = if y > 0.05 then vy else 0
 	local tau: number? = nil
-	if y > 0.4 and not flight then
-		tau = math.clamp(0.5 - vy / (2 * math.sqrt(vy * vy + 210 * y)), 0, 1)
+	local rise = y - (if s then Sim.floor(s, d, x, y) else 0) -- на верхней дороге сани едут, а не летят
+	if rise > 0.4 and not flight then
+		tau = math.clamp(0.5 - vy / (2 * math.sqrt(vy * vy + 210 * rise)), 0, 1)
 		self.down = 0
 	elseif self.down then
 		self.down += dt
@@ -341,14 +342,14 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	if y < 0 then
 		table.clear(self.past) -- прячутся все разом, а не волной
 	end
-	table.insert(self.past, 1, { dt = dt, y = if flight then 0 else y, tau = tau })
+	table.insert(self.past, 1, { dt = dt, y = if flight then 0 else rise, tau = tau })
 	self.past[40] = nil
 	local spots = if s then self:lanes(s, d) else nil
 	for i, p in self.pets do
 		-- Передние поворачивают первыми, задние тянутся следом.
 		local lead = math.clamp(p.ahead / 30, 0.3, 1.2)
 		p.x += (x + vx * 0.09 * lead - p.x) * (1 - math.exp(-dt * (15 - 2 * lead)))
-		local wait, own, ownTau = p.row * 0.035, y, tau
+		local wait, own, ownTau = p.row * 0.035, rise, tau
 		for _, was in self.past do
 			own, ownTau = was.y, was.tau
 			wait -= was.dt
@@ -370,7 +371,7 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		local up = own
 		local anim: any = p.rig.anim
 		if s then
-			local high = Leap.at(p.hop, s, ahead, px, p.body)
+			local high, floor = Leap.at(p.hop, s, ahead, px, p.body)
 			-- Сани прыгают через то, что зверь уже перемахнул: второй раз он не прыгает. Решается один раз, в начале прыжка саней.
 			if own <= 0.4 then
 				p.skip = nil
@@ -380,13 +381,13 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 			if p.skip then
 				own, ownTau = 0, nil
 			end
-			up = math.max(own, high)
-			Leap.pose(anim, p.hop, up)
-			if own > 0.4 and own >= high then
-				anim.vault, anim.floor = false, 0
+			up = math.max(own + floor, high)
+			Leap.pose(anim, p.hop, up, floor)
+			if own > 0.4 and own + floor >= high then
+				anim.vault, anim.floor = false, floor
 			end
 		end
-		local was, phase = p.tau, if own > 0.4 and own >= up then ownTau else p.hop.tau or ownTau
+		local was, phase = p.tau, if own > 0.4 and anim.floor and own + anim.floor >= up then ownTau else p.hop.tau or ownTau
 		anim.tau, anim.up, p.tau = phase, up, phase
 		-- Толчок и посадка: снег из-под лап, тяжёлые бьют сильнее.
 		if phase and was and ((was < 0 and phase >= 0) or (was < 1 and phase >= 1)) then

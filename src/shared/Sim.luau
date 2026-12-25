@@ -116,12 +116,15 @@ function S.itemX(item: Track.Item, t: number): number
 	return Pieces.x(item, t)
 end
 
--- Высота дороги под точкой: на шляпках верхней дороги сани едут выше.
-function S.floor(s: State, d: number, x: number): number
+-- Высота дороги под точкой: на шляпках верхней дороги сани едут выше. y: на какой высоте едут сейчас, снизу и сбоку на шляпку не заскочить.
+function S.floor(s: State, d: number, x: number, y: number): number
 	local top = 0
 	for _, item in s.live do
 		if item.kind == "cap" and not s.taken[item.id] then
-			top = math.max(top, Pieces.deck(item, d, x))
+			local deck = Pieces.deck(item, d, x)
+			if deck < y + 3 then
+				top = math.max(top, deck)
+			end
 		end
 	end
 	return top
@@ -269,7 +272,7 @@ function S.step(s: State, dt: number, input: Input): { Event }
 		table.insert(events, { kind = "jump" })
 	end
 	S.wake(s)
-	local floor = S.floor(s, s.d, s.x)
+	local floor = S.floor(s, s.d, s.x, s.y)
 	if not s.air and s.y > floor + 0.5 then
 		s.air, s.vy = true, 0 -- съехал с верхней дороги
 	elseif not s.air then
