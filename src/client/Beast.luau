@@ -810,9 +810,8 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		local held = if a.clasp then a.clasp[a.side or 1] else nil
 		if held then -- держит рукой: наклоняется над санями
 			local side = a.side or 1
-			o.pitch -= 0.3 * held.k
-			o.lift -= 0.1 * held.k
-			o.roll -= 0.06 * side * held.k
+			o.pitch -= 0.1 * held.k -- ниже нельзя: борода и корни упираются в дорогу, тело поднимается, и лапы повисают
+			o.lift -= 0.03 * held.k
 			o.neck += 0.28 * held.k
 			o.look -= 0.15 * side * held.k
 			for _, l in legs do
