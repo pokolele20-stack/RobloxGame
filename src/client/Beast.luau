@@ -17,6 +17,7 @@ type Bones = { [string]: Vector3 } -- поворот каждой кости: у
 local Beast = {}
 local sin, cos, abs, max, min, pi, clamp, exp = math.sin, math.cos, math.abs, math.max, math.min, math.pi, math.clamp, math.exp
 local asin, atan2 = math.asin, math.atan2
+local dot: (any, any) -> number = vector.dot -- вдвое быстрее, чем через метод
 local TAU = pi * 2
 local V3, ZERO = Vector3.new, Vector3.zero
 
@@ -53,7 +54,7 @@ end
 -- Скаты лежат снаружи бордюра: внутри него лапа уходила бы в край.
 local function verge(x: number): number
 	local e = abs(x)
-	return 1.4 * ease(e - 26.3) - 3.8 * ease((e - 31.2) / 1.2)
+	return if e <= 26.3 then 0 elseif e <= 31.2 then 1.4 * ease(e - 26.3) elseif e < 32.4 then 1.4 - 3.8 * ease((e - 31.2) / 1.2) else -2.4
 end
 
 local function angleOf(v: Vector3): number
@@ -231,7 +232,7 @@ local function sort(rig: any): any
 				end
 				local flat = Vector2.new(x.dir.X, x.dir.Z)
 				local bends = not leg and flat.Magnitude > 0.05 and (BEND[head] or (head == "Leg" and many) or (head == "Arm" and rig.gait ~= "ape"))
-				table.insert(low, { i = x.i, name = x.name, q = q, leg = leg, far = far, reach = reach, fix = 0, bend = if bends then Vector3.new(-flat.Y, 0, flat.X) / flat.Magnitude else nil, limb = nil })
+				table.insert(low, { i = x.i, name = x.name, q = q, leg = leg, far = far, reach = reach, fix = 0, beard = string.sub(x.name, 1, 5) == "Beard", shin = string.sub(x.name, 1, 3) == "Leg", bend = if bends then Vector3.new(-flat.Y, 0, flat.X) / flat.Magnitude else nil, limb = nil })
 				if bends and hunt and hunt.bones[x.name] then -- щупальце, на котором хранитель бежит: в погоне это нога, а не хвост
 					low[#low].limb = low[#low].bend
 				end
@@ -1470,36 +1471,66 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 
 		local room, deep = 1e9, 0
 		local high = shift:VectorToObjectSpace(Vector3.yAxis)
+		local wide = shift:VectorToObjectSpace(V3(across, 0, along)) -- то же поперёк дороги
+		local middle = if road then road + shift.X * across + shift.Z * along else 0
+		local planted = hunt ~= nil and grip > 0.99 and not tau
 		for _, g in b.low do
+			local leg = g.leg
+			local own = planted and not g.bend and (leg ~= nil or (hunt :: any).bones[g.name] == true)
+			if own then
+				if leg then
+					leg.up *= 1 - relax -- стопа уже стоит точно
+				end
+				continue
+			end
 			local bone = world(g.i)
 			local row = bone:VectorToObjectSpace(high) -- высота точки: row · точка + начало кости
-			local y0 = high:Dot(bone.Position) + shift.Y + above
+			local y0 = dot(high, bone.Position) + shift.Y + above
 			local low, tip = y0 - g.reach, ZERO
-			if road or low < 0 then -- высоко поднятую кость по точкам не считаю
-				low = 1e9
-				local c = if road then shift * bone else bone
-				local sole = 0
-				if road and g.leg then
-					local left, right = 1e9, -1e9
-					for _, q in g.q do
-						local at = c * q
-						local x = at.X * across + at.Z * along
-						left = min(left, x)
-						right = max(right, x)
-					end
-					sole = earth(left, right)
+			local need, mixed = 0, false -- need: с какой высоты точная уже ни на что не влияет
+			if road then
+				local x = abs(middle + dot(wide, bone.Position))
+				if x + g.reach <= 26.3 then -- вся кость над ровной дорогой
+					y0 -= SUNK
+					low -= SUNK
+				elseif x - g.reach >= 32.4 then -- вся за бордюром
+					y0 -= SUNK - 2.4
+					low -= SUNK - 2.4
+				else
+					mixed = true
+					low -= 1.4 + SUNK
 				end
-				for _, q in g.q do
-					local ground = sole
-					if road and not g.leg then
-						local at = c * q
-						local x = at.X * across + at.Z * along
-						ground = earth(x, x)
+				need = if pass > 1 then 0 elseif g.bend then g.fix * relax * g.far elseif leg then leg.up * relax else (a.raise or 0) * relax
+			end
+			if low < need then -- высоко поднятую кость по точкам не считаю
+				low = 1e9
+				if mixed then
+					local side = bone:VectorToObjectSpace(wide)
+					local x0 = middle + dot(wide, bone.Position)
+					local sole = 0
+					if leg then
+						local left, right = 1e9, -1e9
+						for _, q in g.q do
+							local x = x0 + dot(side, q)
+							left = min(left, x)
+							right = max(right, x)
+						end
+						sole = earth(left - (road :: number), right - (road :: number))
 					end
-					local y = y0 + row:Dot(q) - ground
-					if y < low then
-						low, tip = y, q
+					for _, q in g.q do
+						local y = y0 + dot(row, q) - (if leg then sole else verge(x0 + dot(side, q)) + SUNK)
+						if y < low then
+							low, tip = y, q
+						end
 					end
+				else
+					for _, q in g.q do
+						local y = dot(row, q)
+						if y < low then
+							low, tip = y, q
+						end
+					end
+					low += y0
 				end
 			end
 			if g.bend then
@@ -1527,22 +1558,19 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 					g.fix = max(0, g.fix - min(g.fix * relax, low / g.far))
 				end
 			else
-				local own = hunt ~= nil and grip > 0.99 and not tau and (g.leg ~= nil or hunt.bones[g.name] == true)
-				if not own and not (hunt and fast) then
+				if not (hunt and fast) then
 					hard = max(hard, -low)
 				end
-				if hunt and g.leg and grip > 0.99 and not tau then
-					g.leg.up *= 1 - relax -- стопа уже стоит точно
-				elseif g.leg and not (g.leg.tight and low < 0) then
+				if leg and not (leg.tight and low < 0) then
 					if low < 0 or pass == 1 then
-						g.leg.up = clamp(g.leg.up - (if low < 0 then low else min(g.leg.up * relax, low)), 0, (if haul and g.leg.bones[3] ~= "" then 0.03 else 0.3) * h) -- в тяге стопа уже рассчитана, поправка складывала бы ногу
+						leg.up = clamp(leg.up - (if low < 0 then low else min(leg.up * relax, low)), 0, (if haul and leg.bones[3] ~= "" then 0.03 else 0.3) * h) -- в тяге стопа уже рассчитана, поправка складывала бы ногу
 					end
 				elseif hunt and fast then
-					if not own and string.sub(g.name, 1, 5) ~= "Beard" then -- шерсть на брюхе и борода чиркают по снегу, тело из-за них не подскакивает
+					if not g.beard then -- шерсть на брюхе и борода чиркают по снегу, тело из-за них не подскакивает
 						room = min(room, low + 0.045 * h)
 					end
-				elseif not own then
-					room = min(room, if low < 0 and not g.leg and string.sub(g.name, 1, 3) == "Leg" then low * 2 else low) -- подъём корпуса двигает колено вполовину
+				else
+					room = min(room, if low < 0 and not leg and g.shin then low * 2 else low) -- подъём корпуса двигает колено вполовину
 				end
 			end
 		end

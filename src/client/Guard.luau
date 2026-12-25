@@ -69,6 +69,7 @@ local ENTER: { [string]: { back: number, y: number, arc: number, lead: number?, 
 local GATE = { top = 58, half = 16 } -- ворота миров с запасом: высота и половина глубины
 local START = { d = -62, top = 60, half = 15 } -- ворота лагеря
 local ARCH = { top = 59, half = 12.5 } -- арка маятника
+local ARCHES: { any } = {} -- арки впереди, одна таблица на все кадры
 local FLY = 0.9
 local LEAD = 50 -- на каком расстоянии от саней приземляется
 local gate: { d: number, top: number, half: number }? = nil -- ворота, через которые он сейчас прыгает
@@ -322,7 +323,8 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 
 	-- Арки над дорогой он перепрыгивает.
 	if enter > Guard.fly and not hop.to then
-		local arches = {}
+		local arches = ARCHES
+		table.clear(arches)
 		for index = math.max(0, math.floor(d / Track.CHUNK)), math.floor((d + s.v * 1.6 + 120) / Track.CHUNK) do
 			for _, item in Sim.chunk(s, index) do
 				if item.kind == "swing" and item.d > d + 6 then
