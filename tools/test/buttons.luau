@@ -367,6 +367,9 @@ local function newSide(services, client)
 		local box = boxes[source]
 		if not box then
 			local text = source.Source
+			if #text > 190000 then -- таблица форм тел: кнопок в ней нет, а длиннее 200 000 знаков исходник не записать
+				return require(source)
+			end
 			if client then
 				local n
 				for _, name in { "Activated", "MouseEnter", "MouseLeave", "MouseButton1Down" } do
@@ -3203,7 +3206,7 @@ local function pair()
 					-- blind: каюр правит прямо в препятствия, и ловят его быстро.
 					local steer = 0
 					if me.blind then for k = 0, 1 do for _, it in SimS.chunk(s, math.floor(s.d / 200) + k) do
-						if steer == 0 and it.kind == "block" and it.d > s.d + 4 and it.d < s.d + 60 then steer = SimS.toward(s, it.x) end
+						if steer == 0 and ({ block = 1, roller = 1, swing = 1, pulse = 1, ball = 1, column = 1, vine = 1, pit = 1, flame = 1 })[it.kind] and it.d > s.d + 4 and it.d < s.d + 60 then steer = SimS.toward(s, it.x) end
 					end end end
 					local help = nil
 					for i = (me.seen or 0) + 1, #friend.heard do
