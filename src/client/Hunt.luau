@@ -581,11 +581,12 @@ local function euler(c: CFrame): Vector3
 	return V3(c:ToOrientation())
 end
 -- Возвращает повороты бедра и голени, то, как теперь стоит голень, и на сколько щиколотка осталась ниже, чем просили.
-function Hunt.solve(s: Hunter?, l: any, base: CFrame, home: Vector3, aim: Vector3): (Vector3, Vector3, CFrame, number)
+-- free: это рука, её можно поднять над плечом.
+function Hunt.solve(s: Hunter?, l: any, base: CFrame, home: Vector3, aim: Vector3, free: boolean?): (Vector3, Vector3, CFrame, number)
 	local d = base:PointToObjectSpace(aim) + home - l.h
 	-- Щиколотка не проходит вплотную к бедру: рядом с ним нога крутилась бы волчком.
 	local low, asked = -d.Y - l.down1, d.Y
-	if low < 0.5 * l.down1 then
+	if low < 0.5 * l.down1 and not free then
 		d = V3(d.X, -l.down1 - 0.5 * l.down1 * exp((low - 0.5 * l.down1) / (0.5 * l.down1)), d.Z)
 	end
 	local one, two = l.r1, l.r2

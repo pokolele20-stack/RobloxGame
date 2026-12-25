@@ -38,7 +38,7 @@ if who == "pal" then
 	mod("PairTape").step = function(_, st, dt, react) react(st, Sim.step(st, dt, { steer = 0, jump = false, duck = false, nitro = false })) end
 end
 local lead: number? = 40
-local function go(sec) for _ = 1, math.floor(sec * FPS + 0.5) do if lead then s.lead = lead s.ghost = 9 end frame(1 / FPS, false) end end
+local function go(sec) for _ = 1, math.floor(sec * FPS + 0.5) do if lead then s.lead = lead s.ghost = 9 end frame(1 / FPS, false) mod("SnowMan").update(1 / FPS) end end
 if eye == "hud" then s.dazed = 0 go(12) shot(name .. "_01") s.dazed = 7 go(0.2) shot(name .. "_02") s.dazed = 8 go(0.2) shot(name .. "_03") return done() end
 go(11) s.d = require(Shared.Zones).list[zone].start + 1500 go(1.5)
 lead = nil s.ghost = 0 s.lead = -1
