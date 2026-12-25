@@ -3,6 +3,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Hills = require(Shared:WaitForChild("Hills"))
 local Sim = require(Shared:WaitForChild("Sim"))
 local Zones = require(Shared:WaitForChild("Zones"))
 local Tape = require(Shared:WaitForChild("Tape"))
@@ -718,6 +719,11 @@ local function camera(dt: number, s: Sim.State)
 		pos.y -= 5 * k
 		look.d -= 14 * k
 		wantFov += 16 * k
+	end
+	local hill = if s.race then nil else Hills.at(s.d)
+	if hill then -- на скате высота камеры уводит её вперёд, прямо над сани: настолько же отходит назад
+		local near = (hill.land - hill.lip) * 0.4
+		pos.d -= 15 * math.clamp((s.d - hill.land + near) / near, 0, 1) * math.clamp((hill.foot + 20 - s.d) / (hill.foot + 20 - hill.land), 0, 1)
 	end
 	-- Под воротами мира камера ныряет: у них низкая перекладина.
 	for i = 2, #Zones.list do

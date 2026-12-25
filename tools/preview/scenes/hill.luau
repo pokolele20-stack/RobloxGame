@@ -42,7 +42,7 @@ local h = Hills.list[zone * 2 - 1]
 local v = require(Shared.Balance).paceAt(h.a)
 s.stats.cruise = v
 go(11) s.d = h.a - v * 1.6 go(1)
-local start = if from == "up" then h.a - 20 elseif from == "mid" then h.a + (h.crest - h.a) * 0.55 elseif from == "lip" then h.crest - 14 elseif from == "fly" then h.lip + 20 else h.land - 46
+local start = if from == "up" then h.a - 20 elseif from == "mid" then h.a + (h.crest - h.a) * 0.55 elseif from == "lip" then h.crest - 14 elseif from == "fly" then h.lip + 20 else h.land - 26
 while s.d < start do go(1 / FPS) end
 local n = 0
 local function look()
@@ -58,6 +58,9 @@ local function look()
 	elseif eye == "slope" then
 		local b = Path.frame(s.d + 16, 0, 0)
 		cam.CFrame = CFrame.lookAt(b * V3(-24, 9, -16), b * V3(0, 3, 2)) cam.FieldOfView = 54
+	elseif eye == "pets" then -- едет рядом с парой в её же наклоне
+		local b = Path.frame(s.d + party.pets[1].ahead, 0, 0)
+		cam.CFrame = CFrame.lookAt(b * V3(-26, 12, -20), b * V3(0, 4, 1)) cam.FieldOfView = 58
 	elseif eye == "far" then
 		local m = Path.frame((h.a + h.land) / 2, -(h.foot - h.a) * 0.72, h.high * 0.75, true)
 		cam.CFrame = CFrame.lookAt(m.Position, Path.frame((h.a + h.land) / 2 + 10, 0, h.high * 0.35, true).Position) cam.FieldOfView = 62

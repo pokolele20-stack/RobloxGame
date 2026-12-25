@@ -313,6 +313,11 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	if Guard.calm then
 		lead = math.max(lead, 85)
 	end
+	-- Над обрывом камера каюра висит за санями: хранитель летит дальше за ней, а не через неё.
+	local hill = if start or s.race or Guard.center then nil else Hills.at(s.d)
+	if hill and s.d > hill.crest and s.d < hill.foot then
+		lead = math.max(lead, 66)
+	end
 	-- Пассажир смотрит ему в морду: длинный держится дальше на столько, на сколько вытянут, иначе морда не влезает в кадр. У самой поимки разницы нет.
 	if Guard.center and not start then
 		lead += 1.3 * math.max(0, Guard.reach() - 14) * math.clamp((lead - 10) / 16, 0, 1)
