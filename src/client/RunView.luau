@@ -610,6 +610,16 @@ local function react(s: Sim.State, events: { Sim.Event })
 			Sound.play("land")
 			Fx.burst(party.frame, 16, { color = Color3.new(1, 1, 1), size = 3, life = 0.5, speed = 24, smoke = true })
 			Fx.shake(1)
+		elseif e.kind == "hill_up" then
+			Sound.play("creak", 0.8, 0.7)
+		elseif e.kind == "hill_fly" then
+			Sound.play("bo_fly", 0.75)
+			Sound.play("jump", 0.6)
+		elseif e.kind == "hill_land" then
+			Sound.play("smash", 0.75, 0.8)
+			Sound.play("land", 0.6, 1.4)
+			Fx.shake(4)
+			Fx.burst(party.frame, 40, { color = TrackView.ground(s.d), size = 5, life = 0.8, speed = 46, smoke = true })
 		elseif e.kind == "nitro" then
 			Sound.play("nitro")
 			Fx.shake(2.5)
@@ -696,6 +706,19 @@ local function camera(dt: number, s: Sim.State)
 	pos.x = Guard.keepOff(pos.d, pos.x)
 	local wantFov = 60 + math.clamp((s.v - 60) / 140, 0, 1) * 8 + danger * 14 + (if s.nitro > 0 then 14 elseif s.boost > 0 then 7 else 0)
 	wantFov += Giants.camera(s.d, pos, look, wantFov)
+	-- Горка: в гору камера прижимается к саням и смотрит выше гребня, над обрывом нависает и открывает обзор, на скате догоняет.
+	local climb, drop = party.climb, party.drop
+	if climb > 0 then
+		pos.d += 13 * climb
+		pos.y -= 5 * climb
+		look.y += 7 * climb
+	elseif drop and drop > 0 then
+		local k = if drop < 1 then math.sin(math.pi * drop ^ 0.7) else 0
+		pos.d += 7 * k
+		pos.y -= 5 * k
+		look.d -= 14 * k
+		wantFov += 16 * k
+	end
 	-- Под воротами мира камера ныряет: у них низкая перекладина.
 	for i = 2, #Zones.list do
 		local near = 1 - math.clamp((math.abs(s.d + pos.d - Zones.list[i].start) - 22) / 40, 0, 1)

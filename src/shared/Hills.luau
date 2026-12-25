@@ -58,6 +58,32 @@ function M.flying(d: number): boolean
 	return h ~= nil and d > h.lip and d < h.land
 end
 
+-- Фаза полёта для позы: -1..0 разбег у края, 0..1 в воздухе, 1..2 посадка. Вне горки nil.
+function M.tau(d: number): number?
+	local h = near[d // 1000]
+	if not h then
+		return nil
+	end
+	local fly = h.land - h.lip
+	if d < h.lip then
+		local tau = (d - h.lip) / (fly * 0.22)
+		return if tau > -1 then tau else nil
+	elseif d <= h.land then
+		return (d - h.lip) / fly
+	end
+	local tau = 1 + (d - h.land) / (fly * 0.3)
+	return if tau < 2 then tau else nil
+end
+-- Насколько зверь или сани сейчас лезут вверх: 0..1, плавно с обоих концов.
+function M.climb(d: number): number
+	local h = near[d // 1000]
+	if not h or d <= h.a or d >= h.crest then
+		return 0
+	end
+	local u = (d - h.a) / (h.crest - h.a)
+	return math.min(1, u / 0.25, (1 - u) / 0.2)
+end
+
 -- Размеры, под которые вылеплены модели горок мира: первая горка мира. up: от подножия до обрыва, high: высота обрыва,
 -- fly: длина полёта, low и down: высота и длина ската после посадки.
 function M.size(zone: number): { up: number, high: number, fly: number, low: number, down: number }

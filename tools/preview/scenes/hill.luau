@@ -31,9 +31,12 @@ do local old = Sim.new Sim.new = function(...) s = old(...) return s end end
 do local old = Party.new Party.new = function(...) party = old(...) return party end end
 Controls.read = function() return { steer = 0, jump = false, duck = false, nitro = false } end
 for _, g in gui:GetChildren() do if g:IsA("ScreenGui") then g.Enabled = false end end
-RunView.begin(false, 5, State.data.stats, nil, nil, zone, nil, true, nil, if who == "solo" then nil else { run = 1, drive = true, id = 77, name = "Mia", team = table.concat(spec, ","), sled = "sled_husky" })
+RunView.begin(false, 5, State.data.stats, nil, nil, zone, nil, true, nil, if who == "solo" then nil else { run = 1, drive = who ~= "guest", id = 77, name = "Mia", team = table.concat(spec, ","), sled = "sled_husky" })
 if who ~= "solo" then PairView.go(1) end
 local FPS = 30
+if who == "guest" then -- лента соседа: заезд считает сама сцена
+	mod("PairTape").step = function(_, st, dt, react) react(st, Sim.step(st, dt, { steer = 0, jump = false, duck = false, nitro = false })) end
+end
 local function go(sec) for _ = 1, math.floor(sec * FPS + 0.5) do s.lead = LEAD s.ghost = 9 frame(1 / FPS, false) end end
 local h = Hills.list[zone * 2 - 1]
 local v = require(Shared.Balance).paceAt(h.a)
@@ -43,13 +46,18 @@ local start = if from == "up" then h.a - 20 elseif from == "mid" then h.a + (h.c
 while s.d < start do go(1 / FPS) end
 local n = 0
 local function look()
+	if eye == "own" then return end
 	local base = Path.frame(s.d, s.x * 0.6, 0)
 	local p = base.Position
 	local f, r = V3(base.LookVector.X, 0, base.LookVector.Z).Unit, base.RightVector
 	local function at(x, y, z, tx, ty, tz, fov) cam.CFrame = CFrame.lookAt(p + r * x + V3(0, y, 0) - f * z, p + r * tx + V3(0, ty, 0) - f * tz) cam.FieldOfView = fov end
 	if eye == "side" then at(-34, 6, 6, 0, 3, -4, 50)
+	elseif eye == "crew" then at(-11, 12, -9, 0, 4.6, 2, 52)
 	elseif eye == "front" then at(-15, 4, -22, 0, 4, 2, 56)
 	elseif eye == "team" then at(-26, 9, -40, 0, 3, -16, 54)
+	elseif eye == "slope" then
+		local b = Path.frame(s.d + 16, 0, 0)
+		cam.CFrame = CFrame.lookAt(b * V3(-24, 9, -16), b * V3(0, 3, 2)) cam.FieldOfView = 54
 	elseif eye == "far" then
 		local m = Path.frame((h.a + h.land) / 2, -(h.foot - h.a) * 0.72, h.high * 0.75, true)
 		cam.CFrame = CFrame.lookAt(m.Position, Path.frame((h.a + h.land) / 2 + 10, 0, h.high * 0.35, true).Position) cam.FieldOfView = 62
@@ -57,8 +65,8 @@ local function look()
 		cam.CFrame = CFrame.lookAt(Path.frame(h.land + 60, -44, 12, true).Position, Path.frame(h.lip, 0, h.high * 0.6, true).Position) cam.FieldOfView = 66
 	elseif eye == "back2" then at(26, 16, 40, 0, -6, -30, 66)
 	elseif eye == "guard" then
-		local g = Guard.at.Position
-		cam.CFrame = CFrame.lookAt(g - r * 74 + V3(0, 22, 0) + f * 26, g + V3(0, 14, 0)) cam.FieldOfView = 56
+		local g = Guard.rig.root.Position
+		cam.CFrame = CFrame.lookAt(g - r * 70 + V3(0, 26, 0) + f * 40, g + V3(0, 4, 0)) cam.FieldOfView = 56
 	end
 end
 -- kit: девять видов одной горки за один проход. К каждому приложены места моделей, по ним tools/preview/hill.py ставит ещё не загруженные.

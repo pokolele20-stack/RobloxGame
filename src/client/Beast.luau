@@ -934,6 +934,30 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		o.ears, o.tail = o.ears - 0.4 * low, o.tail + 0.2 * low
 	end
 
+	-- Лезет в гору: лёг грудью на склон, морда вниз, толкается рывками и загребает передними дальше обычного.
+	local climb = a.climb or 0
+	if climb > 0 and fast then
+		local tug = sin(TAU * p + 0.6)
+		o.lift -= (if float then 0 else 0.13 * (if legs[1] then legs[1].len / h else 0.25)) * climb
+		o.pitch -= 0.09 * climb
+		o.slide -= 0.045 * tug * climb
+		o.chest -= 0.05 * tug * climb
+		o.neck -= (0.2 + 0.1 * tug) * climb
+		o.head += (0.14 - 0.08 * tug) * climb
+		o.jaw -= (0.16 + 0.12 * tug) * climb
+		o.ears -= 0.35 * climb
+		o.tail += (0.22 + 0.12 * tug) * climb
+		for _, l in legs do
+			if l.down then
+				local f = foot[l.name]
+				f[1] *= 1 + 0.3 * climb
+				if l.front and f[2] < 0 then
+					f[2] *= 1 + 0.35 * climb
+				end
+			end
+		end
+	end
+
 	-- Прыжок ложится поверх бега: a.tau фаза, a.up высота над дорогой, a.floor высота опоры под лапами.
 	-- Фаза сменилась рывком (второй прыжок сразу после первого, толчок без приседа): поза доходит за 0,12 с.
 	local tau: number? = a.tau
@@ -1001,6 +1025,28 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				local was = if l.down then grip else 0 -- летящий и до прыжка на землю не опирался
 				rest[l.name] = was + (j[l.keys[4]] - was) * jump
 			end
+		end
+		if a.fall and tau and tau > 0 and tau < 1 then
+			-- Летит с обрыва: перебирает лапами в пустоте, к земле собирается и целится передними.
+			local e = ease(tau / 0.2) * (1 - ease((tau - 0.68) / 0.24))
+			local w = t * 15 / heavy ^ 0.3
+			for _, l in legs do
+				if l.down then
+					local f = foot[l.name]
+					local turn = w + (if l.front then 0 else 2.2) + (if l.side > 0 then 1.7 else 0)
+					f[1] += 0.14 * (1 + cos(turn)) * e
+					f[2] += 0.42 * sin(turn) * e
+					f[3] += 0.3 * cos(turn) * e
+				end
+			end
+			o.pitch += 0.22 * ease((tau - 0.35) / 0.4) -- дорога под ним наклонена вниз, а он держит морду выше
+			o.neck -= 0.18 * e
+			o.look += 0.16 * sin(t * 6 + seed) * e
+			o.jaw -= 0.3 * e
+			o.tail += 0.35 * sin(t * 9 + seed) * e
+			o.roll += 0.07 * sin(t * 7 + seed) * e
+			-- крылатый раскрывается и планирует, взмахи тем медленнее, чем он тяжелее
+			o.spread, o.beat = max(o.spread, e), o.beat + (0.12 + 0.42 * sin(t * 15 / heavy ^ 0.5) - o.beat) * e
 		end
 		if soar or b.many then
 			hinge = Vector3.new(0, h * 0.35, -rig.size.Z * 0.35 * j.hinge) * jump
@@ -1245,6 +1291,14 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	end
 	if hunt then
 		Hunt.after(hunt, pose, kind, a, body, chest, twist, rig.nodes)
+		if a.fall and tau and tau > 0 and tau < 1 then
+			-- Летит грудью вперёд: крылья разворачиваются к добыче парашютом, а не уходят за спину.
+			local k = ease(tau / 0.22) * (1 - ease((tau - 0.75) / 0.25))
+			for _, x in kind.Wing do
+				local flap = 0.16 * sin(t * 9 - x.depth)
+				pose[x.name] = pose[x.name]:Lerp(if x.depth == 0 then V3(-0.85, -0.25 * x.side, x.side * (flap - 0.3)) else V3(0, 0.12 * x.side, x.side * flap), k)
+			end
+		end
 	end
 	for name, r in a.extra or NONE :: any do -- поправка к отдельным костям поверх пружин (Ammo)
 		local was = pose[name] or ZERO
