@@ -3258,7 +3258,8 @@ local function pair()
 	check("сани: снова еду", me and till(function() return on("Pair", "Throw") and C.sim.t > 6 end, 15), screenNow())
 	if me then
 		me.blind = true
-		till(function() return me.s.caught end, 40)
+		C.speed = 1 -- вдвое быстрее нельзя: за минуту лента обгонит часы сервера, и сторож её остановит
+		till(function() return me.s.caught end, 100)
 		check("сани: поймали обоих", till(function() return C.sim.caught end, 6), screenNow())
 		check("сани: пассажир ждёт каюра", till(function() return shows(L.t("duel_watch", "Friend"), "Pair") end, 6), screenNow())
 		C.speed = 1
