@@ -73,7 +73,7 @@ def export_kit(K):
         for node in m.bones:
             q = [t for t in m.t if next(iter(t[2][0])) == node]
             if not q: continue
-            s = type(m)(name, K.colors, nodes); s.bones = m.bones; s.t, s._bvh, s._lo, s._hi, s._sz = q, bvh if node not in getattr(m, 'free', ()) else BVHTree.FromPolygons([v for t in q for v in t[1].tolist()], [(i, i + 1, i + 2) for i in range(0, 3 * len(q), 3)]), lo[2], hi[2], np.linalg.norm(hi - lo); old = set(bpy.data.objects); rig, obs = s.objects(); props[name]['tris'] += sum(s.tris)
+            s = type(m)(name, K.colors, nodes); s.bones, s.lit = m.bones, m.lit; s.t, s._bvh, s._lo, s._hi, s._sz = q, bvh if node not in getattr(m, 'free', ()) else BVHTree.FromPolygons([v for t in q for v in t[1].tolist()], [(i, i + 1, i + 2) for i in range(0, 3 * len(q), 3)]), lo[2], hi[2], np.linalg.norm(hi - lo); old = set(bpy.data.objects); rig, obs = s.objects(); props[name]['tris'] += sum(s.tris)
             for o in obs:
                 slot = o.name.split('.')[0][len(name) + 1:] or 'Skin'; V = corners(o.data, 32); o.modifiers.clear(); o.parent = None; o.vertex_groups.clear(); o.data.materials.clear(); o.data.materials.append(bpy.data.materials.new('m')); o.name = o.data.name = f'{name}__{node}__{slot}'; keep.append(o)
                 a = np.array(V['p']); l, h = a.min(0), a.max(0); V['p'] = ((a - (l + h) / 2) / np.maximum(h - l, 1e-6)).round(4).ravel().tolist(); view[name][f'{node}__{slot}'] = V; boxes.setdefault(name, {})[f'{node}__{slot}'] = [((l + h) / 2).round(3).tolist(), (h - l).round(3).tolist()]

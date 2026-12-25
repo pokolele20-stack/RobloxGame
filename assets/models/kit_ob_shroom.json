@@ -1,0 +1,150 @@
+{
+ "id": "kit_ob_shroom",
+ "kit": true,
+ "look": "kit_shroom",
+ "assetId": 78142876641366,
+ "mark": "0d86f0e36ede",
+ "slots": {
+  "Vio": "#8F55FF",
+  "VioL": "#C9A0FF",
+  "VioD": "#5A2BC4",
+  "Pink": "#FF5CAE",
+  "PinkL": "#FFAAD6",
+  "PinkD": "#B92C80",
+  "Blue": "#4C9BFF",
+  "BlueL": "#A4D8FF",
+  "BlueD": "#2A5CD6",
+  "Red": "#FF4632",
+  "RedL": "#FF8A4A",
+  "RedD": "#AE1B38",
+  "Stem": "#FFE9C4",
+  "Stem2": "#FFC2A3",
+  "Stem3": "#D988B4",
+  "Gill": "#3B2A7E",
+  "Root": "#A25C7C",
+  "RootL": "#E89A8E",
+  "RootD": "#613069",
+  "Moss": "#4FD089",
+  "MossL": "#B4F060",
+  "MossD": "#1E8A7C",
+  "Spot": "#FFF6E2",
+  "Dark": "#2A1B4A",
+  "Wood": "#A9683F",
+  "Gold": "#FFC23A",
+  "Glow": "#5CFFD0",
+  "GlowWarm": "#FFDF5E",
+  "GlowPink": "#FF7FE6"
+ },
+ "props": {
+  "ob_cap": {
+   "size": [
+    20.56,
+    8.12,
+    24.0
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ],
+    "Cap": [
+     -0.0,
+     5.2,
+     0.0
+    ]
+   },
+   "tris": 1523
+  },
+  "ob_cap_ramp": {
+   "size": [
+    24.75,
+    8.0,
+    14.0
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 895
+  },
+  "ob_vine": {
+   "size": [
+    22.6,
+    4.1,
+    18.66
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ],
+    "V1": [
+     6.4,
+     0.0,
+     2.6
+    ],
+    "V2": [
+     2.6,
+     0.0,
+     3.6
+    ],
+    "V3": [
+     -3.2,
+     0.0,
+     3.4
+    ],
+    "V4": [
+     -6.6,
+     0.0,
+     0.8
+    ],
+    "V5": [
+     -2.0,
+     0.0,
+     -3.4
+    ],
+    "V6": [
+     4.6,
+     0.0,
+     -2.8
+    ]
+   },
+   "tris": 2594
+  },
+  "ob_shroom_beam": {
+   "size": [
+    85.25,
+    18.29,
+    14.97
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 3732
+  },
+  "ob_ammo_shroom": {
+   "size": [
+    1.82,
+    1.64,
+    1.56
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 393
+  }
+ }
+}
