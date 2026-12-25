@@ -1,5 +1,5 @@
 -- Хранитель вблизи: guards:<мир>,enter выход из-за ворот десятью кадрами, guards:<мир>,catch бросок и захват (grab: реже, в тяжёлых мирах иначе не помещается в ответ облака), guards:<мир>,run бег рядом с санями.
--- Добавка near: своя камера сбоку от хранителя, back: из-за его спины, far: с другой стороны. hand: задок саней крупно. Без добавки камера игры.
+-- Добавка near: своя камера сбоку от хранителя, back: из-за его спины, far: с другой стороны. hand: задок саней крупно, hud: с приборами. Без добавки камера игры.
 local Sim, Zones, Guard, Path = require(Shared.Sim), require(Shared.Zones), mod("Guard"), mod("Path")
 local Controls = mod("Controls")
 local s
@@ -18,7 +18,7 @@ local tag = "g" .. z .. what .. view .. "_"
 local count = 0
 local function keep()
 	count += 1
-	if view ~= "" and Guard.rig then
+	if view ~= "" and view ~= "hud" and Guard.rig then
 		local r = Guard.rig
 		local c = r.root.Position + Vector3.yAxis * r.height * 0.45
 		local f = CFrame.new(c) * Path.frame(s.d).Rotation
@@ -30,7 +30,7 @@ local function keep()
 		local q = Path.frame(s.d) * CFrame.new(s.x, 0, 0)
 		cam.CFrame, cam.FieldOfView = CFrame.lookAt((q * CFrame.new(17 * Guard.side, 17, -13)).Position, (q * CFrame.new(0, 4, 6)).Position), 60
 	end
-	shot(tag .. string.format("%02d", count), "3d")
+	shot(tag .. string.format("%02d", count), if view == "hud" then nil else "3d")
 end
 RunView.begin(false, 5, State.data.stats)
 run(2.6)
@@ -46,7 +46,7 @@ if what == "enter" then
 	for _ = 1, 12 do keep() run(0.09) end
 elseif what == "run" then
 	run(4.5)
-	for _ = 1, 12 do s.lead = 14 keep() run(0.05) end
+	for _ = 1, if view == "hud" then 3 else 12 do s.lead = if view == "hud" then 26 else 14 keep() run(if view == "hud" then 0.6 else 0.05) end
 else
 	run(4.5)
 	s.lead = 14 run(0.7)
