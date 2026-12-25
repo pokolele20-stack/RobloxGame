@@ -580,7 +580,7 @@ function Trap.smash(view: any, forward: Vector3, sled: Sled, by: boolean?): CFra
 		local bone = view.rigs[1]
 		view.rigs = nil
 		if not Alive.smash({ rig = bone.rig, kind = view.kind, item = item, whole = true }, forward) then
-			bone.rig:destroy()
+			Alive.back(bone.rig)
 		end
 		return at
 	end
