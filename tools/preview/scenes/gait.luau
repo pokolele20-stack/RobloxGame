@@ -61,8 +61,8 @@ for n = 1, 60 * 12 do
 	if arg[1] == "throw" and t > from then Move.pose(d, "toss", t - from, 0) end
 	if t >= from - 1e-4 and (n - math.floor(from * 60 + 0.5)) % every == 0 then
 		root.CFrame = at
-		local c = V3(pos.X, 502.2 + math.max(0, up - 0.6), pos.Z)
-		cam.CFrame = CFrame.lookAt(c + EYES[eye], c) cam.FieldOfView = 44
+		local c = V3(pos.X, 502.7 + math.max(0, up - 0.6), pos.Z)
+		cam.CFrame = CFrame.lookAt(c + EYES[eye], c) cam.FieldOfView = 48
 		shots_ += 1
 		shot(string.format("%s_%02d", arg[8] or arg[1], shots_), "3d")
 		if shots_ >= count then break end

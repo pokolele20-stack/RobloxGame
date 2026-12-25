@@ -76,7 +76,7 @@ end
 function Gait.new(body: Body, clock: number): Gait
 	local feet: { Foot } = {}
 	for i = 1, 2 do
-		local pos = V3(body.hips[i].X, body.sole - body.stand, 0)
+		local pos = V3(body.hips[i].X * 1.35, body.sole - body.stand, (i * 2 - 3) * 0.07 * (body.thigh + body.shin))
 		feet[i] = { down = false, early = false, spot = Vector3.zero, yaw = 0, off = Vector3.zero, since = 9, pos = pos, vel = Vector3.zero, x = Vector3.zero, u = Vector3.zero, p = V3(0, 1, 0), pv = Vector3.zero, rel = CFrame.identity }
 	end
 	return {
@@ -146,7 +146,8 @@ function Gait.step(g: Gait, dt: number, at: CFrame, vel: Vector3, floor: number?
 		g.lead = if one.down ~= two.down then (if one.down then 2 else 1) elseif one.pos:Dot(dir) >= two.pos:Dot(dir) then 1 else 2
 		feet[g.lead].down = false
 	elseif start then
-		-- Толкается нога, которая сзади; другая сразу выносит колено.
+		-- Корпус валится вперёд, толкается нога, которая сзади; другая сразу выносит колено.
+		g.tiltV += dir * (7 * min(1, speed / (8 * root)))
 		local rear = if feet[1].pos:Dot(dir) < feet[2].pos:Dot(dir) then 1 else 2
 		g.phase = duty * 0.55 - (if rear == 1 then 0 else 0.5)
 	end
@@ -228,7 +229,7 @@ function Gait.step(g: Gait, dt: number, at: CFrame, vel: Vector3, floor: number?
 		g.lead = first
 		for i, f in feet do
 			if not f.down then
-				local to = V3(b.hips[i].X * 1.15, 0, 0) + dir * (if i == first then reach else -0.7 * reach)
+				local to = V3(b.hips[i].X * 1.35, 0, 0) + dir * (if i == first then reach else -0.7 * reach)
 				f.go = { t = 0, time = if i == first then 0.15 else 0.12, from = f.pos, v = f.vel, to = to, yaw = g.hip, lift = 0 }
 			end
 		end
@@ -241,7 +242,7 @@ function Gait.step(g: Gait, dt: number, at: CFrame, vel: Vector3, floor: number?
 	for i, f in feet do
 		-- Тело резко развернулось: стопа не остаётся вывернутой.
 		if not moving and not g.air and f.down and (abs(wrap(f.yaw - yaw)) > 1.1 or f.pos.Magnitude > 1.25 * b.stand) then
-			f.go = { t = 0, time = 0.14, from = f.pos, v = Vector3.zero, to = V3(b.hips[i].X * 1.15, 0, 0), yaw = 0, lift = 0.3 * k }
+			f.go = { t = 0, time = 0.14, from = f.pos, v = Vector3.zero, to = V3(b.hips[i].X * 1.35, 0, 0), yaw = 0, lift = 0.3 * k }
 			f.down, busy = false, true
 		end
 	end
@@ -249,7 +250,7 @@ function Gait.step(g: Gait, dt: number, at: CFrame, vel: Vector3, floor: number?
 		-- Стоит, а стопы не на месте (затормозил, повернулся): переступает по одной.
 		local worst, who = 0, 0
 		for i, f in feet do
-			local home = V3(b.hips[i].X * 1.15, 0, (i * 2 - 3) * 0.13 * k)
+			local home = V3(b.hips[i].X * 1.35, 0, (i * 2 - 3) * 0.13 * k)
 			local spot = at:PointToObjectSpace(f.spot)
 			local miss = max(V3(spot.X - home.X, 0, spot.Z + b.toe - home.Z).Magnitude / (0.3 * k), abs(wrap(f.yaw - yaw)) / 0.6)
 			if miss > worst then
@@ -258,7 +259,7 @@ function Gait.step(g: Gait, dt: number, at: CFrame, vel: Vector3, floor: number?
 		end
 		if worst > 1 then
 			local f = feet[who]
-			f.go = { t = 0, time = if worst > 5 then 0.17 else 0.23, from = f.pos, v = Vector3.zero, to = V3(b.hips[who].X * 1.15, 0, (who * 2 - 3) * 0.13 * k), yaw = -(who * 2 - 3) * 0.13, lift = 0.34 * k }
+			f.go = { t = 0, time = if worst > 5 then 0.17 else 0.23, from = f.pos, v = Vector3.zero, to = V3(b.hips[who].X * 1.35, 0, (who * 2 - 3) * 0.13 * k), yaw = -(who * 2 - 3) * 0.13, lift = 0.34 * k }
 			f.down = false
 		end
 	end
