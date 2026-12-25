@@ -1,7 +1,14 @@
 -- Вход в игру: сколько занимает каждый шаг постройки под экраном загрузки и первые кадры лагеря. Числа, без картинок. --ARG: сколько игроков уже в лагере.
 local COUNT = tonumber("--ARG") or 1
 local out = {}
-local function step(name, f) local a, n = os.clock(), #WS:GetDescendants() f() local ms = (os.clock() - a) * 1000 out[#out + 1] = string.format("%-14s %6.1f мс, деталей +%d", name, ms, #WS:GetDescendants() - n) task.wait() end
+-- Шаг бывает разложен по кадрам, поэтому отдельно самый длинный непрерывный кусок: task.wait внутри шага подменён.
+local function step(name, f)
+	local n, sum, top, last = #WS:GetDescendants(), 0, 0, 0
+	local function cut() local ms = (os.clock() - last) * 1000 sum += ms top = math.max(top, ms) end
+	setfenv(f, setmetatable({ task = setmetatable({ wait = function() cut() task.wait() last = os.clock() end }, { __index = task }) }, { __index = getfenv(f) }))
+	last = os.clock() f() cut()
+	out[#out + 1] = string.format("%-14s всего %5.1f мс, самый длинный кусок %5.1f, деталей +%d", name, sum, top, #WS:GetDescendants() - n) task.wait()
+end
 local pets, t = team({ "void_tarasque:normal:9000", "crystal_dragon:normal:9000", "yeti_king:normal:900", "storm_wolf:normal:100" })
 State.set(state({ speed = 9e6, rate = 900, coins = 5e5, pets = pets, team = t, best = 9000, runs = 9, hatched = 9, sled = "sled_husky", tread = 4, sleds = { sled_husky = true }, settings = { g_done = true, mill = true } }))
 step("Camp.build", Camp.build) step("Hud.init", Hud.init) step("Windows.init", Windows.init)

@@ -197,6 +197,14 @@ end
 
 function Camp.build()
 	folder.Parent = Rig.root
+	-- Лагерь строится по частям: на телефоне экран загрузки иначе замирал на треть секунды.
+	local since = os.clock()
+	local function breath()
+		if os.clock() - since > 0.008 then
+			task.wait()
+			since = os.clock()
+		end
+	end
 	-- Дорога от площади до самого начала трассы.
 	for i = 0, 18 do
 		local long = if i == 18 then 16 else 20
@@ -206,6 +214,7 @@ function Camp.build()
 		for side = -1, 1, 2 do
 			firm(Make.part(Vector3.new(3, 2.2, long), CFrame.new(side * 23.5, 0.15, z), if i % 2 == 0 then c("C8423C") else c("E9EEF3"), folder))
 		end
+		breath()
 	end
 	-- Круглая площадь у костра. Верх у дороги, площади и каймы на разной высоте, иначе они мерцают.
 	local plaza = firm(Make.part(Vector3.new(0.6, 124, 124), CFrame.new(0, 0.18, 232) * CFrame.Angles(0, 0, math.pi / 2), c("CBD9E7"), folder, nil, Enum.PartType.Cylinder))
@@ -225,6 +234,7 @@ function Camp.build()
 			Make.part(Vector3.new(3.4, 3.6, 21.2), at * CFrame.new(side * (Balance.TRACK_HALF + 2.2), -0.45, 0), if i % 2 == 0 then c("5FB8FF") else Color3.new(1, 1, 1), folder).Name = "Far"
 			Make.part(Vector3.new(150, 6, 23), at * CFrame.new(side * (Balance.TRACK_HALF + 78), -5.45, 0), c("A9D0EE"), folder).Name = "Far"
 		end
+		breath()
 	end
 	for side = -1, 1, 2 do
 		Make.part(Vector3.new(480, 6, 520), CFrame.new(side * 380, -6, Path.START_Z - 260), c("A9D0EE"), folder).Name = "Far"
@@ -232,6 +242,7 @@ function Camp.build()
 	-- Горы стоят кольцом в два ряда, проём только там, где уходит трасса.
 	local rand = Track.rng(77)
 	for i = 0, 33 do
+		breath()
 		local a = i / 34 * math.pi * 2
 		local far = i % 2 == 0
 		local r = (if far then 400 else 320) + rand() * 40
@@ -266,6 +277,7 @@ function Camp.build()
 	end
 	local TREES = { "snow_a", "snow_b", "snow_a", "snow_a", "snow_c", "snow_a" }
 	for i = 1, 64 do
+		breath()
 		local side = if i % 2 == 0 then 1 else -1
 		local x, z = 0, 0
 		for _ = 1, 30 do
@@ -281,6 +293,7 @@ function Camp.build()
 		end
 	end
 	for i = 1, 40 do
+		breath()
 		local side = if i % 2 == 0 then 1 else -1
 		local id = if rand() < 0.5 then "snow_bit1" else "snow_bit2"
 		local x, z = side * (104 + rand() * 60), 290 - rand() * 420
@@ -305,6 +318,7 @@ function Camp.build()
 			if (at.Position - CampBo.AT.Position).Magnitude > 75 then -- перед Бо пусто: ёлка закрывала бы его от того, кто подошёл
 				tree(id, size, CFrame.new(at.Position) * CFrame.Angles(0, turn, 0), site)
 			end
+			breath()
 		end
 	end
 	-- Изгородь у края лагеря, под горами и вдоль начала трассы.
@@ -314,6 +328,7 @@ function Camp.build()
 			if x < 55 then -- справа край держит пещера
 				fence(CFrame.new(x, 0, -174))
 			end
+			breath()
 		end
 	end
 	for side = -1, 1, 2 do
@@ -323,6 +338,7 @@ function Camp.build()
 		for i = 0, 4 do
 			lone("lantern", CFrame.new(side * 27, 0, 168 - i * 76) * CFrame.Angles(0, side * math.pi / 2, 0))
 			post(1, 11, CFrame.new(side * 27, 0, 168 - i * 76))
+			breath()
 		end
 		for i = 0, 6 do
 			fence(CFrame.new(side * 106, 0, 158 - i * 44) * CFrame.Angles(0, math.pi / 2, 0))
@@ -330,6 +346,7 @@ function Camp.build()
 	end
 	-- Площадь.
 	house("lodge", CFrame.new(0, 0, 296))
+	breath()
 	smoke(CFrame.new(-9, 45, 301), 4.6)
 	house("stall", CFrame.new(-44, 0, 236) * CFrame.Angles(0, -math.pi / 2, 0))
 	local shed = CFrame.new(44, 0, 236) * CFrame.Angles(0, math.pi / 2, 0)
@@ -338,6 +355,7 @@ function Camp.build()
 	lone("sign", CFrame.new(27, 0, 196) * CFrame.Angles(0, 0.35, 0), 12)
 	post(1, 12, CFrame.new(27, 0, 196))
 	house("podium", CFrame.new(0, 0, 262))
+	breath()
 	for i, spot in { { 0, 6 }, { -8.6, 4.2 }, { 8.6, 3 } } do
 		local at = CFrame.new(spot[1], spot[2], 262)
 		local _, label = billboard(Make.anchor(at * CFrame.new(0, 12, 0), folder), UDim2.fromScale(9, 3.6), Vector3.zero)
@@ -364,6 +382,7 @@ function Camp.build()
 	Workspace:GetAttributeChangedSignal("TrackSeed"):Connect(drawBoard)
 	-- Пещера, в которой спит король йети.
 	house("cave", YETI * CFrame.new(0, 0, 10))
+	breath()
 	for _, model in folder:GetDescendants() do
 		if model:IsA("Model") then
 			Alive.add(model)
@@ -371,6 +390,7 @@ function Camp.build()
 	end
 	solid(Vector3.new(36, 30, 16), YETI * CFrame.new(0, 15, -5.4)) -- до края бороды и лап: под спящего не зайти
 
+	breath()
 	CampBo.build(folder)
 
 	station("trade", Vector3.new(-28, 0, 236), "FF9A1F")

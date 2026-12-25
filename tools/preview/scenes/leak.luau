@@ -1,4 +1,4 @@
--- Утечки и рывки сцен: по десять раз вылупление, перерождение, заезд, окна. Сколько экземпляров и памяти осталось, самые дорогие кадры постройки, игры и уборки. --ARG: hatch, reborn, ride, wins, drill, mill.
+-- Утечки и рывки сцен: по десять раз вылупление, перерождение, заезд, окна. Сколько экземпляров и памяти осталось, самые дорогие кадры постройки, игры и уборки. --ARG: hatch, reborn, ride, wins, mill.
 local ARG = "--ARG"
 local pets, t = team({ "frost_mammoth:normal:3000:celestial", "crystal_dragon:gold:1200", "sun_lion:normal:600", "moss_shoebill:ice:300", "prism_mantis:normal:80" })
 State.set(state({ speed = 9e6, rate = 900, coins = 5e5, pets = pets, team = t, slots = 5, best = 9000, runs = 9, hatched = 9, sled = "sled_husky", tread = 4, sleds = { sled_husky = true }, settings = { g_done = true, mill = true, l_mill = true } }))

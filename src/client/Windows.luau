@@ -352,6 +352,9 @@ function builders.pets(b: Frame, data: any)
 		kept.list.Name = "List"
 	end
 	local list = kept.list
+	local function show()
+		details(b, State.data)
+	end
 	-- На телефоне по три в ряд.
 	local cell = if big then (W - wide - 12 - 12 - 20) / 3 else 124
 	Ui.text(b, L.t("in_harness", #data.team, data.slots), UDim2.fromOffset(4, 0), UDim2.new(1, -wide - 344, 0, 48), Ui.fitpx(L.t("in_harness", #data.team, data.slots), W - wide - 344, 27, true), { align = LEFT })
@@ -376,7 +379,7 @@ function builders.pets(b: Frame, data: any)
 				doomed = nil
 				paint(uid)
 				Ui.least(if big then zoom else nil)
-				details(b, State.data)
+				show()
 				Ui.least()
 			end, { pic = "card", quiet = true })
 			kept.cards[uid] = made
@@ -405,7 +408,7 @@ function builders.pets(b: Frame, data: any)
 		kept.run = timers[#timers]
 	end
 	table.insert(timers, resting)
-	details(b, data)
+	show()
 end
 
 ---------------------------------------------------------------------------

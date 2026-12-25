@@ -367,6 +367,9 @@ local function newSide(services, client)
 		local box = boxes[source]
 		if not box then
 			local text = source.Source
+			if #text > 199000 then
+				return require(source) -- длиннее Source не бывает; это таблица чисел, подменять в ней нечего
+			end
 			if client then
 				local n
 				for _, name in { "Activated", "MouseEnter", "MouseLeave", "MouseButton1Down" } do
@@ -2766,7 +2769,8 @@ local function slow()
 	C.gui.Windows:FindFirstChildWhichIsA("TextBox", true).Text = "run"
 	twice("код", win(L.t("redeem")), "Codes.Redeem")
 	open("shop")
-	twice("покупка", onCard(L.name(Products.products.CoinsS)), "Shop.PromptProduct")
+	-- Ряд ниже края окна строится через несколько кадров после открытия.
+	twice("покупка", till(function() return onCard(L.name(Products.products.CoinsS)) end), "Shop.PromptProduct")
 	pay(false)
 	open("rebirth")
 	data.Speed = 1e9
