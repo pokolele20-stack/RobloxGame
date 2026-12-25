@@ -765,7 +765,12 @@ function S.touch(s: State, item: Track.Item, before: number, events: { Event })
 			end
 		elseif item.kind == "portal" then
 			if dx < item.r and s.y < item.h then
-				s.taken[item.id] = true
+				-- Вышли на месте соседнего портала: он уже позади, второй раз не утащит.
+				for _, other in S.chunk(s, math.floor(item.d / Track.CHUNK)) do
+					if other.kind == "portal" and math.abs(other.d - item.d) < 8 then
+						s.taken[other.id] = true
+					end
+				end
 				local to = item.move :: number
 				s.x += to - item.x
 				s.lane, s.left, s.vx = math.round(to / LANE), to, 0

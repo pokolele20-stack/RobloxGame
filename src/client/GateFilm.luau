@@ -471,14 +471,14 @@ end
 Open.once = Film.once
 
 -- Нет ли препятствий на ближайших studs: наезд прячет сани, и врезаться в это время было бы нечестно.
-local HURT = { block = true, roller = true, swing = true, pulse = true, drop = true }
+local SAFE = { coin = true, egg = true, power = true, rage = true, boost = true, mud = true, ramp = true, crack = true, cap = true }
 local function free(s: Sim.State, reach: number): boolean
 	if s.ghost > 1 then
 		return true
 	end
 	for index = math.floor(s.d / Track.CHUNK), math.floor((s.d + reach) / Track.CHUNK) do
 		for _, item in Sim.chunk(s, index) do
-			if HURT[item.kind] and item.d > s.d - 6 and item.d < s.d + reach and not s.taken[item.id] then
+			if not SAFE[item.kind] and item.d + (if item.kind == "thin" then item.move or 0 else 0) > s.d - 6 and item.d < s.d + reach and not s.taken[item.id] then
 				return false
 			end
 		end

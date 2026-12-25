@@ -225,11 +225,12 @@ function Guard.roar(seconds: number)
 end
 
 -- Хранитель не обегает препятствия, а сносит их, и деревья у обочины тоже.
+local BREAKS = { block = true, drop = true, ball = true, fall = true, log = true, bar = true, crack = true, column = true, wheel = true, vine = true, portal = true }
 local function trample(s: Sim.State, a: number, b: number, forward: Vector3)
 	for index = math.max(0, math.floor(a / Track.CHUNK)), math.floor(math.max(0, b) / Track.CHUNK) do
 		for _, item in Sim.chunk(s, index) do
-			if item.d > a and item.d <= b and (item.kind == "block" or item.kind == "drop") and math.abs(item.x - Guard.x) < math.min(Guard.half, 20) then
-				if TrackView.smash(item.id, forward * s.v * 0.6) then
+			if item.d > a and item.d <= b and BREAKS[item.kind] and math.abs(item.x - Guard.x) < math.min(Guard.half, 20) + (if item.r > 12 then item.r else 0) then
+				if TrackView.smash(item.id, forward * s.v * 0.6, true) then
 					Sound.play("smash", 0.7, 0.6)
 				end
 			end

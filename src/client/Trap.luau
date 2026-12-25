@@ -25,7 +25,7 @@ local WHITE = Color3.new(1, 1, 1)
 local hex = Color3.fromHex
 
 export type Bone = { rig: Rig.Rig, d: number, long: number, at: CFrame, t0: number?, broken: boolean? }
-export type Sled = { d: number, x: number, y: number, v: number, front: number } -- front: насколько вожак впереди саней
+export type Sled = { d: number, x: number, y: number, v: number, front: number, keep: boolean } -- keep: смотрит пассажир, проеханное не гаснет; front: насколько вожак впереди саней
 
 local BEAM = { snow = "ob_snow_beam", pine = "ob_root_arch", crystal = "ob_crystal_beam", desert = "ob_desert_beam", candy = "ob_candy_beam", lava = "ob_lava_beam", shroom = "ob_shroom_beam", space = "ob_space_beam" }
 local RAY = { [3] = "FF9BF2", [8.5] = "8CFFF4" } -- высота луча и его цвет, как у излучателя
@@ -525,7 +525,7 @@ function Trap.item(view: any, t: number, dt: number, sled: Sled)
 	end
 	-- Проеханное гаснет и не закрывает сани от камеры. У длинного препятствия по секциям.
 	for _, bone in view.rigs do
-		local past = clamp((sled.d - 7 - bone.d - bone.long / 2) / 12, 0, 1)
+		local past = if sled.keep then 0 else clamp((sled.d - 7 - bone.d - bone.long / 2) / 12, 0, 1)
 		if past > 0 and view.kind ~= "thin" and view.kind ~= "gap" and (bone :: any).past ~= past then
 			(bone :: any).past = past
 			for _, part in bone.rig.model:GetChildren() do
@@ -547,14 +547,20 @@ local function burst(id: string, at: CFrame, view: any, forward: Vector3)
 		rig:destroy()
 	end
 end
-function Trap.smash(view: any, forward: Vector3, sled: Sled): CFrame?
+-- by: ломает хранитель, он сносит и карусель.
+function Trap.smash(view: any, forward: Vector3, sled: Sled, by: boolean?): CFrame?
 	local item = view.item
 	if view.kind == "thin" then
+		if by then
+			return nil
+		end
 		burst(view.sheet[3], Path.frame(sled.d + 6, item.x), view, forward)
 		return Path.frame(sled.d, item.x)
 	end
 	local at = Path.frame(item.d, sled.x, 2)
-	if KEEP[view.kind] then
+	if by and view.kind ~= "wheel" and KEEP[view.kind] then
+		return nil
+	elseif not by and KEEP[view.kind] then
 		Alive.chips(at, forward, 14)
 		return at
 	end

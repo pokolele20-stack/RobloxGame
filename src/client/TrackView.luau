@@ -37,7 +37,7 @@ local chunks: { [number]: Chunk } = {}
 local ground = Instance.new("Folder")
 ground.Name, ground.Parent = "Ground", Rig.root
 local views: { [number]: View } = {}
-local sled: Trap.Sled = { d = 0, x = 0, y = 0, v = 0, front = 0 }
+local sled: Trap.Sled = { d = 0, x = 0, y = 0, v = 0, front = 0, keep = false }
 local seedNow: number, introNow = 0, false
 local stopNow: number?, shutNow: number? = nil, nil -- где заезд кончается и какой мир за закрытыми воротами
 local freshNow: { [number]: boolean } = {}
@@ -539,14 +539,18 @@ function TV.take(id: number, home: boolean?): CFrame?
 end
 
 -- Предмет разбит: летит собственными кусками. false: его уже нет.
-function TV.smash(id: number, forward: Vector3): boolean
+function TV.smash(id: number, forward: Vector3, by: boolean?): boolean
 	local view = views[id]
 	local at = view and place(view)
 	if not at then
 		return false
 	end
 	if view.rigs then
-		at = Trap.smash(view, forward, sled) or at
+		local hit = Trap.smash(view, forward, sled, by)
+		if not hit then
+			return false
+		end
+		at = hit
 	elseif view.kind == "pulse" then
 		Alive.chips(at, forward, 14) -- жерло остаётся, бьётся только край
 	elseif Alive.smash(view, forward) then
@@ -713,7 +717,7 @@ end
 -- s: заезд, у него записано, когда проснулось каждое препятствие и где сани.
 function TV.update(d: number, t: number, dt: number, s: Sim.State?, front: number?)
 	sled.d, sled.x, sled.y, sled.v = d, if s then s.x else 0, if s then s.y else 0, if s then s.v else 0
-	sled.front = front or 0
+	sled.front, sled.keep = front or 0, TV.keep == true
 	Alive.road(d, dt)
 	local here = math.floor(d / Track.CHUNK)
 	for index, chunk in chunks do
