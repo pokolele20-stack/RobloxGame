@@ -533,8 +533,8 @@ local function want(s: Sim.State): Film.Flat
 		local shake = 0.05 * sin(clock * 34)
 		return Film.flat({ hip = { 1.9, 1.8 }, knee = { 2.1, 2.0 }, arm = { 2.35 + shake, 2.35 - shake }, folds = { 1.5, 1.5 }, wide = { -0.25, -0.25 }, lean = 0.75, neck = -0.4 })
 	elseif s.duck > 0 then
-		-- Пригнулся вместе с каюром: голова в колени, руки на затылке.
-		return Film.flat({ hip = { 2.0, 1.9 }, knee = { 2.1, 2.0 }, arm = { 2.7, 2.7 }, folds = { 1.9, 1.9 }, wide = { 0.35, 0.35 }, lean = 1.15, neck = -0.5 })
+		-- Пригнулся вместе с каюром: голова в колени, левая на затылке, правая прячет снаряд у бедра.
+		return Film.flat({ hip = { 2.0, 1.9 }, knee = { 2.1, 2.0 }, arm = { 2.7, 0.35 }, folds = { 1.9, 1.0 }, wide = { 0.35, 0.45 }, lean = 1.3, neck = -0.5 })
 	elseif s.slow > 0.45 then
 		-- Врезались: мотает, держится за воздух.
 		local w = clock * 14
