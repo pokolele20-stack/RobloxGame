@@ -111,7 +111,7 @@ for i, o in { { 30, 60, 0 }, { 60, 60, 3e3 }, { 144, 40, 3e4 }, { 24, 90, 1e6 },
 	sent.bytes, sent.parts, sent.last = 0, 0, nil
 	now += 60
 	local start, from = call("Run.Start").data, now
-	RunView.begin(false, start.seed, start.stats, start.done, nil, start.home, start.open, start.calm)
+	RunView.begin(false, start.seed, start.stats, start.done, nil, start.home, start.open, start.calm, start.marks)
 	mine = sims[2]
 	local rode, caught, saves, frames = 0, 0, 0, 0
 	-- Пойман посреди выхода нового хранителя: замедление оборвалось, и лента отстала меньше.
@@ -179,7 +179,7 @@ now += 60
 local asked: number? = nil
 Hud.askRevive = function() asked = os.clock() return true end
 local start = call("Run.Start").data
-RunView.begin(false, start.seed, start.stats, start.done, nil, start.home, start.open, start.calm)
+RunView.begin(false, start.seed, start.stats, start.done, nil, start.home, start.open, start.calm, start.marks)
 mine = sims[2]
 while not mine.caught do now += 0.017 RunView.update(0.017) if mine.t > 3 then for _, s in sims do s.lead, s.ghost, s.slow, s.v = 0.1, 0, 3, 20 end end end
 local at = os.clock()

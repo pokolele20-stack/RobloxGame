@@ -48,6 +48,7 @@ local Hud = {
 		{ id = "shop", tabs = { "shop" }, pic = "potion_luck", color = Ui.C.violet, body = Ui.C.pink },
 		{ id = "settings", tabs = { "settings" }, pic = "gear", color = Ui.C.slate, body = Ui.C.blue },
 	},
+	dug = 0, -- монеты за откопанные ноги в этом заезде: их считает SnowTrail
 	marks = {} :: { [string]: boolean }, -- где игрока что-то ждёт
 	window = nil :: string?, -- какое окно открыто, ставит Windows
 	hint = "", -- подсказка в лагере, её выбирает CampView
@@ -1092,7 +1093,7 @@ function Hud.run(s: any, dt: number, start: boolean)
 	local nextZone = Zones.list[s.zone + 1]
 	refs.ahead.Text = if nextZone and s.stop and nextZone.start > s.stop then L.t("world_gate", L.t("z_" .. nextZone.id), L.num(nextZone.need)) elseif nextZone then L.t("ahead", L.t("z_" .. nextZone.id), L.far(nextZone.start - s.d)) else L.t("z_" .. Zones.list[s.zone].id)
 	local mult = if State.data then State.data.coinMult else 1
-	refs.runCoins.Text = L.num(math.floor((s.coins * (1 + s.stats.coins) + Balance.distanceCoins(far, s.from)) * mult)) -- как в Runs: иначе итог не сойдётся с табло
+	refs.runCoins.Text = L.num(math.floor((s.coins * (1 + s.stats.coins) + Balance.distanceCoins(far, s.from) + Hud.dug) * mult)) -- как в Runs: иначе итог не сойдётся с табло
 	refs.runCoins.TextSize += (42 - refs.runCoins.TextSize) * math.min(1, dt * 10)
 	refs.runEggs.Text = `{math.min(#s.eggs, s.stats.basket)}/{s.stats.basket}` .. (if #s.eggs > s.stats.basket then ` +{#s.eggs - s.stats.basket}` else "")
 	refs.runEggs.TextColor3 = if #s.eggs >= s.stats.basket then C.yellow else Ui.WHITE

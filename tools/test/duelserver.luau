@@ -32,7 +32,7 @@ Config.Leaderboard.boards.Best.source, Config.Leaderboard.boards.Rebirths.source
 Leaderboard.Init(Config.Leaderboard)
 require(LF.Codes).Init(Secrets.Codes)
 require(LF.DailyRewards).Init(Config.Daily)
-for _, n in { "Profile", "DailyQuests", "Pets", "Runs", "Progress", "Drill", "Mill", "Duels", "Events", "Store", "Journey", "Merchant", "Admin" } do require(G[n]).Init() end
+for _, n in { "Profile", "DailyQuests", "Pets", "Runs", "Progress", "Drill", "Mill", "Duels", "Snow", "Events", "Store", "Journey", "Merchant", "Admin" } do require(G[n]).Init() end
 
 local P, Runs, Duels, Drill, Pets = require(G.Profile), require(G.Runs), require(G.Duels), require(G.Drill), require(G.Pets)
 local Rules, Sim, Tape, Save, Cur = require(RS.Shared.Duel), require(RS.Shared.Sim), require(RS.Shared.Tape), require(G.Save), require(LF.Currency)

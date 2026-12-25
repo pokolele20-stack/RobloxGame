@@ -3,6 +3,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Rules = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Snow"))
 local Balance = require(ReplicatedStorage.Shared:WaitForChild("Balance"))
+local Zones = require(ReplicatedStorage.Shared:WaitForChild("Zones"))
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"))
 local Env = require(script.Parent.Env)
 local Fx = require(script.Parent.Fx)
@@ -61,6 +62,7 @@ local function drop(i: number)
 end
 -- Сани откопали: снег в стороны, ноги летят кувырком и втыкаются в сугроб у обочины.
 local function dig(mark: Rules.Mark, i: number)
+	Hud.dug += Rules.DUG * Zones.list[Zones.indexAt(mark.d)].coin
 	local l = here[i]
 	if not l then
 		return
@@ -122,7 +124,7 @@ function Trail.finish()
 	for i in here do
 		drop(i)
 	end
-	marks = {}
+	marks, Hud.dug = {}, 0
 	Hud.snow(nil, true)
 end
 

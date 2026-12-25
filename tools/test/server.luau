@@ -48,7 +48,7 @@ Leaderboard.Init(Config.Leaderboard)
 require(LF.Codes).Init(Secrets.Codes)
 local Eggs, PetData, Sleds, Steps = require(RS.Shared.Eggs), require(RS.Shared.PetData), require(RS.Shared.Balance).sledList, require(RS.Shared.Journey)
 require(LF.DailyRewards).Init(Config.Daily)
-for _, n in { "Profile", "DailyQuests", "Pets", "Runs", "Progress", "Drill", "Mill", "Duels", "Events", "Store", "Journey", "Merchant", "Admin" } do require(G[n]).Init() end
+for _, n in { "Profile", "DailyQuests", "Pets", "Runs", "Progress", "Drill", "Mill", "Duels", "Snow", "Events", "Store", "Journey", "Merchant", "Admin" } do require(G[n]).Init() end
 
 local P, Balance, Track = require(G.Profile), require(RS.Shared.Balance), require(RS.Shared.Track)
 local player = Instance.new("Folder")
@@ -346,6 +346,7 @@ do
 	Weather.of = function(w) local one = table.clone(sky(0)) one.coins, one.luck, one.mutation = 1, 1, 1 if w == window + 1 then one.coins, one.luck, one.mutation = 3, 7, 11 end return one end
 	Eggs.mutation = function(_, x) luck = x return "normal" end
 	data.Speed = 20000
+	require(G.Fallen).marks = function() return {} end -- ноги у дороги дают свои монеты, здесь сравниваются дождь и сухо
 	local function under(from, to)
 		workspace:SetAttribute("Window", window + from) data.Wild.Got = {} luck = 0
 		local s, _, last = ride(begin(), { secs = 40 })
