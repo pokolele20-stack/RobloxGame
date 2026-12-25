@@ -1,10 +1,12 @@
 -- Цена дороги в каждом мире: road:1,2,5 по 20 с езды, сани сносят всё на пути. Время трассы, живого мира и сдвига деталей, создано и убрано за кадр, память за кадр, худшие кадры по именам.
 local Sim = require(Shared.Sim)
 local out, names, cost = {}, {}, {}
+local depth, whole = 0, 0 -- вложенный сдвиг (стройка сдвигает своё сама) дважды не считается
 local function wrap(name, key)
 	local m = mod(name) local old = m[key] local label = name .. "." .. key
 	table.insert(names, label) cost[label] = { 0 }
-	m[key] = function(...) local a = os.clock() local r = table.pack(old(...)) local t = cost[label] t[#t] += (os.clock() - a) * 1000 return table.unpack(r, 1, r.n) end
+	local sum = label == "TrackView.update" or label == "Fx.update" or label == "Rig.flush"
+	m[key] = function(...) if sum then depth += 1 end local a = os.clock() local r = table.pack(old(...)) local ms = (os.clock() - a) * 1000 local t = cost[label] t[#t] += ms if sum then depth -= 1 if depth == 0 then whole += ms end end return table.unpack(r, 1, r.n) end
 end
 for _, w in { "TrackView.update", "Fx.update", "Rig.flush", "TrackView.smash", "TrackView.take", "Fx.burst" } do wrap(string.match(w, "(%w+)%.(%w+)")) end
 Hud.init()
@@ -25,11 +27,11 @@ for w in string.gmatch("--ARG", "%d+") do
 		if i % 90 == 0 then s.lane = i // 90 % 3 - 1 s.left = s.lane * Balance.LANE s.x = s.left end
 		if i == 241 then whom = {} for _, n in names do table.clear(cost[n]) end end
 		for _, n in names do local c = cost[n] c[#c + 1] = 0 end
-		made, killed, who = 0, 0, {}
+		made, killed, who, whole = 0, 0, {}, 0
 		local g = gcinfo() local b = os.clock() frame(1 / 60, false) local ms = (os.clock() - b) * 1000
 		if i > 240 then
 			if made > crowd[1] then crowd = { made, top(who, 6) } end
-			local road = cost["TrackView.update"][#cost["TrackView.update"]] + cost["Fx.update"][#cost["Fx.update"]] + cost["Rig.flush"][#cost["Rig.flush"]]
+			local road = whole
 			rows[#rows + 1], adds[#adds + 1], dels[#dels + 1], heap[#heap + 1] = road, made, killed, math.max(0, gcinfo() - g)
 			worst[#worst + 1] = { road, string.format("    %.2f мс (весь %.2f, трасса %.2f) д %d: +%d -%d %s", road, ms, cost["TrackView.update"][#cost["TrackView.update"]], s.d, made, killed, top(who, 6)) }
 		end

@@ -453,7 +453,7 @@ local function build(index: number, chunk: Chunk)
 	for _, p in chunk.props do
 		Alive.add(p.model, p.d, p.x)
 	end
-	while not Alive.grit(z.id) do
+	while deadline < math.huge and not Alive.grit(z.id) do -- на старте не до неё: готова будет с первым же дальним куском
 		breathe()
 	end
 end
@@ -545,12 +545,7 @@ function TV.give(lent: { Lent })
 end
 TV.slab, TV.decor, TV.tint, TV.stand = slab, decor, tint, stand -- теми же деталями строится гонка вдвоём (DuelTrack)
 
-function TV.clear()
-	for _, chunk in table.clone(chunks) do
-		remove(chunk)
-	end
-	clean(math.huge)
-	Alive.clear()
+local function bury() -- запас уходит под землю
 	for _, list in spare do
 		for _, lent in list do
 			for _, part in lent.parts do
@@ -561,6 +556,17 @@ function TV.clear()
 		end
 	end
 end
+-- again: сразу строится новая дорога, прячется только то, что ей не пригодилось.
+function TV.clear(again: boolean?)
+	for _, chunk in table.clone(chunks) do
+		remove(chunk)
+	end
+	clean(math.huge)
+	Alive.clear()
+	if not again then
+		bury()
+	end
+end
 
 -- d: откуда едем, stop и shut: где кончается заезд и какой мир ещё закрыт, fresh: какие ворота распахнутся перед игроком впервые.
 function TV.start(seed: number, intro: boolean, d: number?, stop: number?, shut: number?, fresh: { [number]: boolean }?)
@@ -569,12 +575,13 @@ function TV.start(seed: number, intro: boolean, d: number?, stop: number?, shut:
 	if chunks[here] and seed == seedNow and intro == introNow and stop == stopNow then
 		return -- построено ещё во время фильма
 	end
-	TV.clear()
+	TV.clear(true)
 	seedNow, introNow, stopNow, shutNow = seed, intro, stop, shut
 	for i = math.max(0, here - 1), here + 1 do
 		begin(i)
 		work(chunks[i])
 	end
+	bury()
 end
 
 local function place(view: View): CFrame?
