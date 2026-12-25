@@ -601,12 +601,11 @@ function S.touch(s: State, item: Track.Item, before: number, events: { Event })
 				table.insert(events, { kind = "boost", item = item })
 			end
 		elseif item.kind == "ramp" then
-			if s.y < 3 then
-				s.taken[item.id] = true
-				s.air, s.fly = true, true
-				s.vy = math.clamp(3500 / s.v, 56, 84) -- медленные сани летят выше, иначе не долетят до края пропасти
-				table.insert(events, { kind = "ramp", item = item })
-			end
+			-- И того, кто прыгнул перед самым трамплином: иначе он сядет в пропасть.
+			s.taken[item.id] = true
+			s.air, s.fly = true, true
+			s.vy = math.clamp(3500 / s.v, 56, 84) -- медленные сани летят выше, иначе не долетят до края пропасти
+			table.insert(events, { kind = "ramp", item = item })
 		elseif item.kind == "bounce" then
 			if dx < item.r + SLED and s.y < 3 then
 				s.taken[item.id] = true
