@@ -3,7 +3,7 @@
  "kit": true,
  "look": "kit_snow",
  "assetId": 95095469212424,
- "mark": "9ba95b9ddedf",
+ "mark": "ef6c45b37d7f",
  "slots": {
   "Snow": "#F6FAFF",
   "SnowB": "#B3D4F6",
@@ -193,6 +193,21 @@
     ]
    },
    "tris": 4010
+  },
+  "ob_ammo_ice": {
+   "size": [
+    1.6,
+    1.5,
+    1.62
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 268
   }
  }
 }

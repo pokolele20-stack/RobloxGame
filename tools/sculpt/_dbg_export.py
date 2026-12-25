@@ -61,7 +61,7 @@ def inside(bvh, lo, hi, n=90):
                 for v in g:
                     hit = bvh.ray_cast(o - d * r * 2 + x * u + y * v, d)
                     if hit[0]: seen += 1; bad += hit[1] @ Vector(d) > 0; P += [tuple(round(c, 1) for c in hit[0])] * (hit[1] @ Vector(d) > 0)
-            if bad > 9: print(k * 45, el, bad, seen, P[::max(1, len(P) // 8)])
+            if bad > 9: print(name if "name" in dir() else "", k * 45, el, bad, seen, P[::max(1, len(P) // 8)])
             worst = max(worst, (100 * bad / max(1, seen), k * 45, el))
     return 'ИЗНАНКА %.1f%% (азимут %d, наклон %d)' % worst
 
