@@ -3289,6 +3289,8 @@ local ok, err = pcall(function()
 	elseif HALF == 4 then
 		pair()
 	elseif HALF == 5 then
+		data.Settings.g_done = true -- обучение в лагере пройдено: без этого кнопка зелий спрятана
+		sync()
 		shop()
 		slow()
 		tally()
