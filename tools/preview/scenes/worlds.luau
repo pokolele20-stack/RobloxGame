@@ -1,11 +1,11 @@
--- Миры глазами игрока: у ворот, в пути дважды и сверху сбоку. shoot.sh worlds:1,2,3,4
+-- Миры глазами игрока: у ворот, в пути дважды и сверху сбоку. shoot.sh worlds:1,2,3,4 Рекорд большой: ворота уже открыты, иначе фильм у ворот рвётся от перестановок саней.
 local Controls, Sim, Zones, Path = mod("Controls"), require(Shared.Sim), require(Shared.Zones), mod("Path")
 local s
 local old = Sim.new
 Sim.new = function(...) s = old(...) return s end
 Hud.init()
 local pets, t = team({ "storm_wolf:normal:900", "snow_markhor:normal:300", "night_panther:gold:200", "frost_jerboa:normal:100" })
-State.set(state({ speed = 9000, pets = pets, team = t, best = 2400, runs = 1, sleds = { sled_start = true, sled_husky = true }, sled = "sled_husky" }))
+State.set(state({ speed = 1e13, pets = pets, team = t, best = 90000, runs = 1, sleds = { sled_start = true, sled_husky = true }, sled = "sled_husky" }))
 RunView.begin(false, 977, State.data.stats)
 local function drive(sec)
 	for _ = 1, sec * 30 do
