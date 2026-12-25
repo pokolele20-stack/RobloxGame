@@ -1,0 +1,78 @@
+{
+ "id": "kit_hill_snow",
+ "kit": true,
+ "look": "kit_snow",
+ "assetId": 124290963792741,
+ "mark": "1e2c5c9cee49",
+ "slots": {
+  "Snow": "#F6FAFF",
+  "SnowB": "#B3D4F6",
+  "SnowD": "#7FA9E0",
+  "Fir": "#23877F",
+  "FirD": "#12525C",
+  "FirL": "#49B79A",
+  "Bark": "#7A4B36",
+  "BarkD": "#4E2F2E",
+  "Pale": "#BCEBFF",
+  "Ice": "#58BFF6",
+  "Ice2": "#2B83E0",
+  "IceD": "#2450B4",
+  "Rock": "#56688F",
+  "RockD": "#38456F",
+  "Red": "#EE3B4C",
+  "Red2": "#AE2145",
+  "Gold": "#FFC23A",
+  "Fish": "#FF7F2E",
+  "Fish2": "#D94A22",
+  "Coal": "#2B2E48",
+  "Glow": "#8FF6FF",
+  "GlowWarm": "#FFD767"
+ },
+ "props": {
+  "hill_snow_up": {
+   "size": [
+    130.99,
+    64.38,
+    138.71
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 8931
+  },
+  "hill_snow_pit": {
+   "size": [
+    86.5,
+    15.95,
+    85.43
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 1482
+  },
+  "hill_snow_land": {
+   "size": [
+    106.4,
+    25.97,
+    34.06
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 1006
+  }
+ }
+}
