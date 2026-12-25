@@ -607,7 +607,7 @@ function Alive.smash(view: any, forward: Vector3): boolean
 	local line = if tall and Alive.home then Alive.home.Position.X else mid.X
 	local bits: { [string]: { BasePart } } = {}
 	for _, part in model:GetChildren() do
-		local name = string.match(part.Name, "^(Bit%d+)__")
+		local name = string.match(part.Name, if view.whole then "^(%w+)__" else "^(Bit%d+)__") -- whole: летит целыми узлами
 		if name and part:IsA("BasePart") then
 			bits[name] = bits[name] or {}
 			table.insert(bits[name], part)

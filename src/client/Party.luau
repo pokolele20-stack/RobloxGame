@@ -140,7 +140,7 @@ function Party.new(team: { Member }, sled: string): Party
 		self.lines[index].CastShadow = false
 		for k = #self.pets - #row + 1, #self.pets do
 			self.pets[k].ahead = ahead + back
-			self.front = math.max(self.front or 0, ahead + back) -- вожак впереди саней
+			self.front = math.max(self.front or 0, ahead + back + front * 0.8) -- морда вожака впереди саней
 			self.pets[k].rig.anim.near = -math.sign(self.pets[k].lane)
 		end
 		ahead += back + front + 1
@@ -283,6 +283,30 @@ end
 -- d, x, y — положение саней на трассе; v — скорость; vx — боковая скорость.
 -- s: заезд, по нему звери прыгают и расступаются; flight — сани летят с трамплина, а звери уже внизу.
 -- bones: сколько времени позы зверей не считались. 0: звери едут в прежней позе. Не задано: позы считаются каждый кадр.
+-- Вал песчаной воронки: высота на каждом расстоянии от её середины, как у модели ob_pit.
+local DUNE = { { 0, 0.2 }, { 5, 0.3 }, { 9, 0.55 }, { 12.4, 1 }, { 14.5, 1.6 }, { 16.2, 2.9 }, { 17.4, 2.3 }, { 20, 0 } }
+local function dune(r: number): number
+	for i = 2, #DUNE do
+		local a, b = DUNE[i - 1], DUNE[i]
+		if r < b[1] then
+			return a[2] + (b[2] - a[2]) * (r - a[1]) / (b[1] - a[1])
+		end
+	end
+	return 0
+end
+-- Насколько вал поднимает сани и задирает им нос.
+local function bank(s: Sim.State, d: number, x: number): (number, number)
+	for index = math.max(0, math.floor((d - 30) / 200)), math.floor((d + 30) / 200) do
+		for _, item in Sim.chunk(s, index) do
+			if item.kind == "pit" and math.abs(item.d - d) < 30 then
+				local nose, tail = dune(math.sqrt((item.d - d - 5) ^ 2 + (item.x - x) ^ 2)), dune(math.sqrt((item.d - d + 5) ^ 2 + (item.x - x) ^ 2))
+				return math.max(nose, tail) * 0.35 + (nose + tail) * 0.325, math.atan((nose - tail) / 10)
+			end
+		end
+	end
+	return 0, 0
+end
+
 function Party.update(self: any, dt: number, d: number, x: number, y: number, v: number, vx: number, mood: Animator.Mood, s: Sim.State?, flight: boolean?, bones: number?)
 	local k = 1 - math.exp(-dt * 10)
 	-- Упёрлись в край дороги: руль ещё повёрнут, а вбок сани уже не едут, и бежать боком незачем.
@@ -327,9 +351,15 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	-- Мелкая дрожь дороги под полозьями.
 	local rough = if air then 0 else math.clamp(v / 80, 0, 1.4)
 	hop += math.max(self.dip, -0.45) + 0.09 * rough * math.noise(d / 7, 3)
-	local at = Path.frame(d, math.clamp(x + slip, -27, 27), y + 0.1 + hop)
+	local lift, tip = 0, 0
+	if s and s.zone == 4 then
+		lift, tip = bank(s, d, x)
+		tip *= math.clamp(1 - (y - lift) / 2, 0, 1) -- в прыжке вал под полозьями не чувствуется
+		lift = math.max(0, lift - y)
+	end
+	local at = Path.frame(d, math.clamp(x + slip, -27, 27), y + 0.1 + hop + lift)
 	local roll = -self.tilt * 0.3 + self.bank + 0.014 * rough * math.noise(d / 9, 11)
-	self.frame = at * spin * CFrame.Angles(0, self.yaw, 0) * CFrame.Angles(self.pitch + math.clamp(self.nose, -0.24, 0.16) + 0.011 * rough * math.noise(d / 11, 7) + if air then 0.1 else 0, -self.tilt * 0.33, roll + gust * 0.42)
+	self.frame = at * spin * CFrame.Angles(0, self.yaw, 0) * CFrame.Angles(self.pitch + tip + math.clamp(self.nose, -0.24, 0.16) + 0.011 * rough * math.noise(d / 11, 7) + if air then 0.1 else 0, -self.tilt * 0.33, roll + gust * 0.42)
 	self.frame += Vector3.yAxis * (self.sled.size.X * 0.4 * math.abs(math.sin(gust * 0.42 + roll))) -- кренится через полоз, а не сквозь дорогу
 	if self.loot then
 		self.loot:place(self:seatFrame() * CFrame.new(0, 1, -2.1))

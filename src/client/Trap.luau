@@ -566,7 +566,16 @@ function Trap.smash(view: any, forward: Vector3, sled: Sled, by: boolean?): CFra
 		return Path.frame(sled.d, item.x)
 	end
 	local at = Path.frame(item.d, sled.x, 2)
-	if by and view.kind ~= "wheel" and KEEP[view.kind] then
+	-- Сани идут прямо в столб карусели: шатёр с лапами срывает целиком. Задела только лапа: карусель стоит дальше.
+	if view.kind == "wheel" and (by or abs(sled.x - item.x) < 10 and sled.d < item.d + 6) then
+		local bone = view.rigs[1]
+		view.rigs = nil
+		if not Alive.smash({ rig = bone.rig, kind = view.kind, item = item, whole = true }, forward) then
+			bone.rig:destroy()
+		end
+		return at
+	end
+	if by and KEEP[view.kind] then
 		return nil
 	elseif not by and KEEP[view.kind] then
 		Alive.chips(at, forward, 14)
