@@ -1,0 +1,65 @@
+-- Друг прыгает на хранителя. dive:<мир>:<с какой секунды сцены>:<кадров>:<шаг в 1/30 с>:<имя>:<me|pal кто смотрит>:<own|front|side>:<ru>
+local arg = string.split("--ARG", ":") for i = 1, 10 do if arg[i] == "" then arg[i] = nil end end
+local zone, from, count, step, name, who, eye = tonumber(arg[1]) or 1, tonumber(arg[2]) or 0, tonumber(arg[3]) or 8, tonumber(arg[4]) or 6, arg[5] or "dv", arg[6] or "me", arg[7] or "own"
+local crew = { "storm_wolf", "snow_markhor" }
+local Sim, Double, Guard, Path, Party = require(Shared.Sim), mod("Double"), mod("Guard"), mod("Path"), mod("Party")
+local Controls, PairView, Dive = mod("Controls"), mod("PairView"), mod("Dive")
+if arg[8] == "ru" then mod("L10n").ru = true end
+local V3 = Vector3.new
+local cam = WS.CurrentCamera
+Hud.init() Windows.init() Camp.build() PairView.init()
+local function human(shirt, skin, legs)
+	local look = Instance.new("HumanoidDescription")
+	for part, hex in { Head = skin, LeftArm = shirt, RightArm = shirt, Torso = shirt, LeftLeg = legs, RightLeg = legs } do look[part .. "Color"] = Color3.fromHex(hex) end
+	local m = game:GetService("Players"):CreateHumanoidModelFromDescription(look, Enum.HumanoidRigType.R15)
+	m.Parent = WS m.HumanoidRootPart.Transparency = 1 m.HumanoidRootPart.Anchored = true
+	return m
+end
+char.Parent = nil
+local mine = human("1D74D8", "F5CD30", "2B2B4A") me.Character = mine root = mine.HumanoidRootPart
+for _, p in mine:GetDescendants() do if p:IsA("BasePart") then p.CFrame += V3(0, -300, 0) end end
+local pal = human("E0489D", "FFD8A8", "3A2B5A") pal.Parent = nil
+local mia = { UserId = 77, Character = pal, DisplayName = "Mia" }
+function mia:GetAttribute() return nil end
+env.players = { me, mia }
+local spec = {} for _, id in crew do table.insert(spec, id .. ":normal:200") end
+local pets, t = team(spec)
+local seen = {} for _, id in { "steer", "jump", "mush", "duck", "egg", "power", "wild", "giant", "hill" } do seen["g_" .. id] = true end
+State.set(state({ speed = 4000, pets = pets, team = t, runs = 9, sled = "sled_husky", best = 3000, settings = seen }))
+local s, party
+do local old = Sim.new Sim.new = function(...) s = old(...) return s end end
+do local old = Party.new Party.new = function(...) party = old(...) return party end end
+Controls.read = function() return { steer = 0, jump = false, duck = false, nitro = false } end
+for _, g in gui:GetChildren() do if g:IsA("ScreenGui") then g.Enabled = false end end
+RunView.begin(false, 5, State.data.stats, nil, nil, zone, nil, true, nil, { run = 1, drive = who ~= "pal", id = 77, name = "Mia", team = table.concat(spec, ","), sled = "sled_husky" })
+PairView.go(1)
+local FPS = 30
+if who == "pal" then
+	mod("PairTape").step = function(_, st, dt, react) react(st, Sim.step(st, dt, { steer = 0, jump = false, duck = false, nitro = false })) end
+end
+local lead: number? = 40
+local function go(sec) for _ = 1, math.floor(sec * FPS + 0.5) do if lead then s.lead = lead s.ghost = 9 end frame(1 / FPS, false) end end
+mod("Hud").askRevive = function() end
+go(11) s.d = require(Shared.Zones).list[zone].start + 1500 go(1.5)
+lead = nil s.ghost = 0 s.lead = -1
+go(1.6)
+RunView.dive()
+if eye == "dump" then
+	go(3.2)
+	local g, out = Guard.rig, {}
+	local at = (require(script and Shared.Zones or Shared.Zones).list[zone].guard) .. " h" .. g.height .. " scale " .. g.scale
+	for _, o in g.nodes do local p = g.root:PointToObjectSpace(o.world.Position) / (g.height / 30) table.insert(out, string.format("%s %.0f,%.0f,%.0f", o.name, p.X, p.Y, -p.Z)) end
+	error("DUMP " .. at .. " " .. table.concat(out, " "))
+end
+if from > 0 then go(from) end
+local n = 0
+local function snap()
+	local g = Guard.rig.root
+	local K = Guard.rig.height / 30
+	if eye == "front" then cam.CFrame = CFrame.lookAt(g * (V3(0, 20, -44) * K), g * (V3(0, 18, 0) * K)) cam.FieldOfView = 60
+	elseif eye == "side" then cam.CFrame = CFrame.lookAt(g * (V3(-46, 18, -8) * K), g * (V3(0, 18, -6) * K)) cam.FieldOfView = 60 end
+	n += 1 shot(string.format("%s_%02d", name, n), "3d")
+end
+snap()
+for _ = 2, count do for _ = 1, step do go(1 / FPS) end snap() end
+return done()

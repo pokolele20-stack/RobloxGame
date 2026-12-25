@@ -14,6 +14,7 @@ local Env = require(script.Parent.Env)
 local Rig = require(script.Parent.Rig)
 local Guard = require(script.Parent.Guard)
 local Double = require(script.Parent.Double)
+local Dive = require(script.Parent.Dive)
 local DuelRider = require(script.Parent.DuelRider)
 local Film = require(script.Parent.PairFilm)
 local PairTape = require(script.Parent.PairTape)
@@ -871,11 +872,16 @@ function PairView.finish()
 	Sway.hide(0)
 	park(false)
 end
+function PairView.friend(): Double.Double?
+	return pal
+end
 -- Пассажир вышел: на его месте облачко, каюр едет дальше один.
 function PairView.drop()
 	local d = pal
 	if d then
-		Man.puff(d.root.Position, 2)
+		if not Dive.on() then
+			Man.puff(d.root.Position, 2)
+		end
 		Double.destroy(d)
 		pal = nil
 		full = 0
@@ -954,7 +960,9 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 		park(true)
 	end
 	steer(dt, s, party, phase)
-	pose(dt, s, party, phase)
+	if not Dive.on() then -- в прыжке на хранителя друга ведёт сцена
+		pose(dt, s, party, phase)
+	end
 	hold(dt)
 	fly(dt)
 	Ammo.update(dt, phase ~= "ride")

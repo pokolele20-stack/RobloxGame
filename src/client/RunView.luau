@@ -39,6 +39,7 @@ local Ui = require(script.Parent.Ui)
 local Lessons = require(script.Parent.Lessons)
 local Make = require(script.Parent.Make)
 local Rescue = require(script.Parent.Rescue)
+local Dive = require(script.Parent.Dive)
 local PairView = require(script.Parent.PairView)
 local PairTape = require(script.Parent.PairTape)
 local Sway = require(script.Parent.Sway)
@@ -304,6 +305,7 @@ local function stop()
 		party = nil
 	end
 	Rescue.clear()
+	Dive.clear()
 	Hud.skip(false)
 	Guard.clear()
 	Giants.clear()
@@ -389,6 +391,23 @@ function RunView.revive(later: boolean?)
 	end
 	Sound.rescue(true)
 	Rescue.play({ s = s, party = party, zone = if gate then gate - 1 else s.zone, skid = skid, skip = scenes > 1 and (PairView.drive or not PairView.active) })
+end
+
+-- Друг прыгнул на хранителя: сцена вместо окна спасения.
+function RunView.dive()
+	local friend = PairView.friend()
+	if phase ~= "caught" or not friend then
+		return
+	end
+	phase = "saved"
+	PairView.wait(false)
+	Hud.closeRevive()
+	Hud.riding(false)
+	if wild then
+		wild.rig.model.Parent = nil
+	end
+	Sound.rescue(true)
+	Dive.play({ s = sim :: Sim.State, party = party, zone = if gate then gate - 1 else (sim :: Sim.State).zone, skid = skid, pal = friend, drive = PairView.drive })
 end
 
 -- Толчок: сани срываются с места, управление у игрока с этого же кадра.
@@ -827,8 +846,14 @@ function RunView.update(dt: number)
 	if phase == "saved" then
 		Controls.read() -- нажатое во время сцены в заезд не переходит
 		TrackView.update(s.d + skid, s.t, dt, s)
-		local go = Rescue.update(dt)
-		if PairView.active and not PairView.drive then
+		local diving = Dive.on()
+		local go = if diving then Dive.update(dt) else Rescue.update(dt)
+		if diving then
+			if go and not PairView.drive then
+				RunView.leave() -- друг остался в сугробе: дальше каюр едет один
+				return
+			end
+		elseif PairView.active and not PairView.drive then
 			-- Каюр мог пропустить сцену: он уже едет, и у пассажира она кончается тоже.
 			go = go or PairTape.left(PairView.reel) > PairTape.DELAY
 		else
@@ -839,6 +864,9 @@ function RunView.update(dt: number)
 		ridden(Vector3.zero)
 		if not go then
 			return
+		end
+		if diving then
+			PairView.drop()
 		end
 		push(s)
 	end
@@ -852,6 +880,7 @@ function RunView.update(dt: number)
 		if tail > 0 then
 			tail = 0
 			Rescue.clear()
+			Dive.clear()
 		end
 		Guard.spawn(gate, bigger, s.lead)
 		gate, enterAt, plaque = nil, clock, gate
@@ -996,10 +1025,15 @@ function RunView.update(dt: number)
 
 	if tail > 0 then
 		tail -= real
-		Rescue.update(real)
+		if Dive.on() then
+			Dive.update(real)
+		else
+			Rescue.update(real)
+		end
 		Guard.lead = Balance.LEAD_MAX -- хранителя держат: камера от него больше не отходит
 		if tail <= 0 then
 			Rescue.clear()
+			Dive.clear()
 		end
 	elseif phase == "start" or phase == "ride" or phase == "won" or phase == "gate" then
 		local taken = Giants.side()
