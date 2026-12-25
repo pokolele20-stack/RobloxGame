@@ -14,6 +14,7 @@ local Env = require(script.Parent.Env)
 local Rig = require(script.Parent.Rig)
 local Guard = require(script.Parent.Guard)
 local Double = require(script.Parent.Double)
+local Dive = require(script.Parent.Dive)
 local DuelRider = require(script.Parent.DuelRider)
 local Film = require(script.Parent.PairFilm)
 local PairTape = require(script.Parent.PairTape)
@@ -111,6 +112,10 @@ local sheet: Frame, safe: Frame = nil :: any, nil :: any
 local ring: Frame, inner: Frame, dot: Frame, mark: UIStroke
 local throwing: Ui.Button, off: Ui.Button
 local waiting: TextLabel? = nil
+local leap: Ui.Button? = nil -- кнопка «прыгнуть»
+local offered = 0 -- когда она появилась
+local chance: TextLabel? = nil -- сколько попаданий до неё осталось
+local chanceAt = -1
 local aim: Vector2? = nil -- куда целится, в точках экрана
 local held = false
 local over = 0 -- что под прицелом
@@ -149,6 +154,53 @@ local function say(text: string?)
 	end
 	if text then
 		waiting = Ui.text(sheet, text, UDim2.new(0.5, 0, 1, -40), UDim2.fromOffset(700, 40), Ui.fitpx(text, 680, 30, true), { anchor = V2(0.5, 1), over = true, raw = true })
+	end
+end
+-- Строка внизу: сколько ещё попасть, чтобы суметь спасти друга.
+local function hope(left: number)
+	if left == chanceAt then
+		return
+	end
+	chanceAt = left
+	if chance then
+		chance:Destroy()
+		chance = nil
+	end
+	if left >= 0 then
+		local text = if left > 0 then L.t("dive_need", left) else L.t("dive_ready")
+		chance = Ui.text(sheet, text, UDim2.new(0.5, 0, 1, -36), UDim2.fromOffset(640, 34), Ui.fitpx(text, 620, 25, true), { anchor = V2(0.5, 1), over = true, raw = true, color = if left > 0 then nil else C.yellow })
+	end
+end
+
+-- Поймали, а друг накидал достаточно: он может прыгнуть на хранителя. Каюр видит, что шанс есть, у друга кнопка.
+function PairView.can(s: Sim.State): boolean
+	return PairView.active and pal ~= nil and s.dazed >= Rules.NEED
+end
+function PairView.offer(on: boolean)
+	if leap then
+		leap.frame:Destroy()
+		leap = nil
+	end
+	say(nil)
+	local who = info
+	if PairView.drive then
+		sheet.Visible = on
+		if on and who then
+			say(L.t("dive_can", who.name))
+		end
+	elseif on then
+		offered = os.clock()
+		local b = Ui.button(sheet, L.t("dive_go"), UDim2.new(0.5, 0, 1, -34), UDim2.fromOffset(420, 108), C.green, PairView.leap, { anchor = V2(0.5, 1), px = 44 })
+		b.frame.Name = "Jump"
+		leap = b
+	end
+end
+function PairView.leap()
+	if leap then
+		leap.frame:Destroy()
+		leap = nil
+		Sound.play("near", 1.2)
+		Net.Send("Pair.Jump")
 	end
 end
 -- Пассажир смотрит на пойманные сани и ждёт, что решит каюр.
@@ -526,7 +578,8 @@ end
 local function rest(): Film.Flat
 	return Film.flat({ hip = { 1.45, 1.35 }, knee = { 1.2, 1.05 }, arm = { 0.8, 1.25 }, folds = { 0.7, 1.35 }, wide = { 0.2, 0.3 }, lean = 0.02 * sin(clock * 2.1), neck = 0.03 * sin(clock * 2.1 + 1), twist = -0.12 })
 end
-local function want(s: Sim.State): Film.Flat
+local function want(s: Sim.State, party: any): Film.Flat
+	local drop: number? = party.drop
 	local p = rest()
 	if dodge > 0.1 then
 		-- Поймали: сжался у спины каюра, руки над головой.
@@ -539,9 +592,24 @@ local function want(s: Sim.State): Film.Flat
 		-- Врезались: мотает, держится за воздух.
 		local w = clock * 14
 		return Film.flat({ hip = { 1.5 + 0.3 * sin(w), 1.4 - 0.3 * sin(w) }, knee = { 0.9, 0.9 }, arm = { 1.6 + 0.6 * sin(w), 1.6 - 0.6 * sin(w) }, folds = { 0.4, 0.4 }, wide = { 0.9, 0.9 }, lean = 0.35 * sin(w * 0.7), neck = -0.2 })
+	elseif drop and drop > -0.5 and drop < 1.9 then
+		-- Обрыв. Сидит спиной вперёд и края не видел: вцепился, потом его поднимает над санями, ноги выше головы, внизу складывает пополам.
+		local w = clock * 14
+		if drop < 0.04 then
+			return Film.flat({ hip = { 1.25, 1.15 }, knee = { 0.6, 0.5 }, arm = { -0.45, -0.35 }, folds = { 0.3, 0.3 }, wide = { 0.4, 0.4 }, lean = -0.3, neck = 0.3 })
+		elseif drop < 0.82 then
+			return Film.flat({ hip = { 1.9 + 0.35 * sin(w), 1.75 - 0.35 * sin(w) }, knee = { 0.45 + 0.35 * sin(w + 1), 0.45 - 0.35 * sin(w + 1) }, arm = { 2.5 + 0.4 * sin(w * 1.2), 2.5 - 0.4 * sin(w * 1.2) }, folds = { 0.3, 0.3 }, wide = { 0.75, 0.75 }, lean = 0.12, neck = 0.2, turn = 0.3 * sin(w * 0.4) })
+		elseif drop < 1 then
+			return Film.flat({ hip = { 1.7, 1.6 }, knee = { 0.9, 0.8 }, arm = { 1.2, 1.3 }, folds = { 0.6, 0.6 }, wide = { 0.7, 0.7 }, lean = 0.1, neck = 0.1 })
+		end
+		return Film.flat({ hip = { 1.95, 1.85 }, knee = { 1.5, 1.4 }, arm = { 0.9, 1.1 }, folds = { 1.1, 1.0 }, wide = { 0.5, 0.5 }, lean = 0.95, neck = -0.4 })
+	elseif party.climb > 0.05 then
+		-- В гору его тянет вниз с саней: упёрся ногами и держится за борт сзади.
+		local tug = 0.12 * sin(clock * 11) * party.climb
+		return Film.flat({ hip = { 1.2 + tug, 1.05 + tug }, knee = { 0.55, 0.45 }, arm = { -0.5, -0.4 }, folds = { 0.35, 0.35 }, wide = { 0.35, 0.35 }, lean = -0.42 + tug, neck = -0.15 })
 	elseif s.y > 0.8 then
 		return Film.flat({ hip = { 1.7, 1.55 }, knee = { 0.6, 0.5 }, arm = { 2.3, 2.45 }, folds = { 0.25, 0.25 }, wide = { 0.65, 0.65 }, lean = -0.15, neck = 0.2 })
-	elseif cheer > 0 then
+	elseif cheer > 0 or party.yay > 0.35 and party.yay < 1.6 then
 		local up = 0.3 * sin(clock * 15)
 		return Film.flat({ hip = { 1.45, 1.35 }, knee = { 1.2, 1.05 }, arm = { 2.7 + up, 2.7 - up }, folds = { 0.35, 0.35 }, wide = { 0.35, 0.35 }, lean = -0.12, neck = 0.2 })
 	elseif s.nitro > 0 then
@@ -556,7 +624,7 @@ local function pose(dt: number, s: Sim.State, party: any, phase: string)
 		return
 	end
 	local h = math.min(dt, 1 / 30)
-	local goal = want(s)
+	local goal = want(s, party)
 	for i, g in goal do
 		local a, v = at[i] or g, speed[i] or 0
 		v += ((g - a) * 13 * 13 - v * 13 * 1.35) * h
@@ -579,7 +647,7 @@ local function pose(dt: number, s: Sim.State, party: any, phase: string)
 	-- Рывок саней кидает его наружу, потом он качается обратно: чем сильнее, тем шире руки.
 	local roll = clamp(Sway.step(sway, dt, s.vx, 0.03, 8.5, 0.26), -0.6, 0.6)
 	local back = seat * A(0, pi, 0) * CFrame.new(0, -0.9 * dodge, 1.8 * dodge)
-	local root = CFrame.new(back.Position) * seat.Rotation * CFrame.new(0, loose + hop, 0) * A(0, pi + facing, 0) * A(0, 0, roll * math.cos(facing))
+	local root = CFrame.new(back.Position) * seat.Rotation * CFrame.new(0, loose + hop + Sway.float(party.drop) * 0.9, 0) * A(0, pi + facing, 0) * A(0, 0, roll * math.cos(facing))
 	local now = table.clone(at)
 	if dodge < 0.1 and phase == "ride" then
 		-- Рука с той стороны, куда падает, ищет опору в воздухе, другая вцепилась в сани. Голова остаётся ровно.
@@ -847,7 +915,8 @@ function PairView.finish()
 	table.clear(hurts)
 	Ammo.clear()
 	table.clear(cues)
-	say(nil)
+	PairView.offer(false)
+	hope(-1)
 	sheet.Visible = false
 	Hud.share = nil
 	Guard.stand, Guard.center, TrackView.keep = nil, false, false
@@ -855,11 +924,16 @@ function PairView.finish()
 	Sway.hide(0)
 	park(false)
 end
+function PairView.friend(): Double.Double?
+	return pal
+end
 -- Пассажир вышел: на его месте облачко, каюр едет дальше один.
 function PairView.drop()
 	local d = pal
 	if d then
-		Man.puff(d.root.Position, 2)
+		if not Dive.on() then
+			Man.puff(d.root.Position, 2)
+		end
 		Double.destroy(d)
 		pal = nil
 		full = 0
@@ -938,7 +1012,9 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 		park(true)
 	end
 	steer(dt, s, party, phase)
-	pose(dt, s, party, phase)
+	if not Dive.on() then -- в прыжке на хранителя друга ведёт сцена
+		pose(dt, s, party, phase)
+	end
 	hold(dt)
 	fly(dt)
 	Ammo.update(dt, phase ~= "ride")
@@ -947,8 +1023,9 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 	end
 	-- Прицел и кнопки.
 	local free = phase == "ride" and film == nil
+	hope(if free then math.max(0, Rules.NEED - s.dazed) else -1)
 	throwing.frame.Visible, ring.Visible = free, free
-	off.frame.Visible = film == nil
+	off.frame.Visible = film == nil and not Dive.on()
 	local device = Controls.device()
 	UserInputService.MouseIconEnabled = not (free and device == "keys")
 	if not free then
@@ -982,6 +1059,12 @@ function PairView.init()
 		if not PairView.active or PairView.drive then
 			return
 		elseif input.UserInputType == Enum.UserInputType.MouseButton1 and not used or THROW[input.KeyCode] and not UserInputService:GetFocusedTextBox() then
+			if leap and input.UserInputType ~= Enum.UserInputType.MouseButton1 then
+				if os.clock() - offered > 0.5 then -- кто колотил по пробелу, кидая снежки, не прыгнет случайно
+					PairView.leap()
+				end
+				return
+			end
 			held = true
 			PairView.throw()
 		elseif input.UserInputType == Enum.UserInputType.Touch and not used then

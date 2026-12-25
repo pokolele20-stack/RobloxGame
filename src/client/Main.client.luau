@@ -145,7 +145,24 @@ Net.On("Pair.Off", function()
 		Hud.toast(L.t("duel_broken"), nil, Ui.C.red)
 	end
 end)
+-- Друг прыгнул на хранителя: итог ждёт, пока он долетит.
+local fell: any = nil
+Net.On("Pair.Save", RunView.dive)
+RunView.landed = function()
+	local r, id = fell, PairView.id()
+	fell = nil
+	RunView.leave()
+	Net.Request("Pair.Leave")
+	if r and id then
+		r.id = id
+		DuelHud.rode(r)
+	end
+end
 Net.On("Pair.End", function(r: any)
+	if r.saved and RunView.active then
+		fell = r
+		return
+	end
 	local id = PairView.id()
 	RunView.leave()
 	if r.distance > 0 and id then

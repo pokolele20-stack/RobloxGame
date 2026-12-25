@@ -362,6 +362,10 @@ function Rig.flush()
 end
 
 -- Неподвижная модель (декор, препятствие): без скелета, просто поставить.
+function Rig.known(id: string): boolean
+	return Models:FindFirstChild(id) ~= nil
+end
+
 function Rig.static(id: string, height: number?, at: CFrame, colors: { [string]: string }?, parent: Instance?): Model
 	local source = Models:FindFirstChild(id)
 	local model = if source then source:Clone() :: Model else placeholder(id)

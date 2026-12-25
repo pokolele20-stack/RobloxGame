@@ -143,6 +143,34 @@ check("вышел до старта: заезд отменён, монет не�
 check("снова вместе", board2().ok) call(a, "Pair.Ready") call(b, "Pair.Ready") now += 5
 s = ride(400) check("без помощи поймали", s.caught, math.floor(s.d))
 call(b, "Pair.Hit", 1) call(a, "Run.Finish", sentAll, buffer.create(8)) e = last(b, "Pair.End") check("после поимки итог пришёл", e and e.distance == math.floor(s.d) and e.hits == 0, e and e.distance)
+-- Друг прыгает на хранителя
+local function catch(hits)
+	check("снова вместе", board2().ok) call(a, "Pair.Ready") call(b, "Pair.Ready") now += 5
+	local n = 0
+	return ride(400, function(t, s) if n < hits and math.floor(t / 0.7) ~= math.floor((t - 1 / 60) / 0.7) then n += 1 call(b, "Pair.Hit", 1) end end)
+end
+s = catch(PairRules.NEED - 1) call(b, "Pair.Jump") check("попаданий мало: не прыгнет", s.caught and count(a, "Pair.Save") == 0, s.dazed) call(a, "Run.Finish", sentAll, buffer.create(8))
+check("снова вместе", board2().ok) call(a, "Pair.Ready") call(b, "Pair.Ready") now += 5
+ride(8, function(t) if math.floor(t / 0.7) ~= math.floor((t - 1 / 60) / 0.7) then call(b, "Pair.Hit", 1) end end) call(b, "Pair.Jump") check("пока едут, прыгать не за что", count(a, "Pair.Save") == 0) Runs.leave(a)
+table.clear(signals) s = catch(PairRules.NEED + 2) had = Cur.Get(b, "Coins")
+call(c, "Pair.Jump") call(a, "Pair.Jump") check("прыгает только пассажир", count(a, "Pair.Save") == 0)
+call(b, "Pair.Jump") call(b, "Pair.Jump") e = last(b, "Pair.End")
+check("прыжок виден обоим, один раз", count(a, "Pair.Save") == 1 and count(b, "Pair.Save") == 1, count(a, "Pair.Save"))
+check("Бо при этом не зовут", count(a, "Run.Revive") == 0 and count(b, "Pair.Called") == 0)
+check("другу заплатили сразу", count(b, "Pair.End") == 1 and e.saved and e.distance == math.floor(s.d) and e.coins > 0 and Cur.Get(b, "Coins") - had == e.coins, e and e.coins)
+check("каюр ещё в заезде", Runs.isRunning(a))
+call(b, "Pair.Leave") check("досмотрел и свободен, каюру не мешает", b:GetAttribute("Rides") == nil and count(a, "Pair.Off") == 0 and Runs.isRunning(a))
+do -- каюр едет дальше: спасение в ленте одно и законное
+	now += 12
+	local reel, went = Tape.new(), s.d
+	for i = 1, 60 do now += 1 / 60 local dt, eaten = Tape.write(reel, 1 / 60, 1 / 60, { steer = 0, jump = false, nitro = false, revive = i == 1 }) Tape.ride(s, dt, eaten) end
+	local _, piece = Tape.cut(reel, s) sentAll += 1 calls["Pair.Drive"].handler(a, sentAll, piece)
+	check("каюр поехал дальше", not s.caught and s.d > went + 50 and Runs.sim(a).revives == 1 and math.abs(Runs.sim(a).d - s.d) < 1, math.floor(s.d - went))
+	check("сторож молчит", next(signals) == nil, next(signals))
+	local free, kept = da.FreeRevive, da.Calls
+	call(a, "Run.Finish", sentAll, buffer.create(8)) check("зовы каюра не тронуты", da.FreeRevive == free and da.Calls == kept) check("второго итога другу нет", count(b, "Pair.End") == 1)
+end
+s = catch(PairRules.NEED + 2) call(b, "Pair.Jump") local free, kept = da.FreeRevive, da.Calls call(a, "Run.Finish", sentAll, buffer.create(8)) check("каюр вышел во время прыжка: лишних зовов нет", da.FreeRevive == free and da.Calls == kept and b:GetAttribute("Rides") == nil)
 -- Подделка
 check("снова вместе", board2().ok) call(a, "Pair.Ready") call(b, "Pair.Ready") now += 5 table.clear(signals)
 ride(8, nil, true) check("ускоренная лента видна сторожу", next(signals) ~= nil, next(signals)) Runs.leave(a)

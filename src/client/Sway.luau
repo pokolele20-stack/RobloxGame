@@ -45,6 +45,15 @@ end
 ---------------------------------------------------------------------------
 -- pose: готовая поза из сцены. hug: 0..1 пойманы. cheer: радуется. calm: сани докатываются. back: насколько он тянет руку назад к другу, side: с какой стороны тот висит.
 export type Mood = { pose: { [string]: number }?, hug: number, cheer: boolean?, calm: boolean?, back: number?, side: number? }
+-- Насколько седока оторвало от сиденья на обрыве, а после удара вдавило. u: фаза полёта (Hills.tau).
+function Sway.float(u: number?): number
+	if not u or u <= 0 then
+		return 0
+	elseif u < 1 then
+		return 1.9 * sin(pi * clamp(u, 0, 1) ^ 0.8)
+	end
+	return -0.55 * sin(pi * clamp((u - 1) / 0.8, 0, 1))
+end
 type Sled = { v: number, vx: number, y: number, vy: number, slow: number, nitro: number, boost: number, duck: number }
 function Sway.driver(r: DuelRider.Rider, b: Body, dt: number, s: Sled, party: any, m: Mood)
 	local a = Sway.step(b, dt, s.vx, -0.016, 11, 0.5)
@@ -62,6 +71,26 @@ function Sway.driver(r: DuelRider.Rider, b: Body, dt: number, s: Sled, party: an
 		low = 0.5
 	elseif s.slow > 0.45 then
 		p = { lean = 0.5 * sin(r.t * 9), arm = 1.5 + 0.5 * sin(r.t * 14), splay = 0.35, neck = -0.2 }
+	elseif party.drop and party.drop > -0.5 and party.drop < 1.9 then
+		-- Обрыв: упёрся перед краем, в воздухе повис над сиденьем на вожжах и болтает ногами, внизу его вдавило в сани.
+		local u = party.drop
+		local w = r.t * 13
+		if u < 0 then
+			p = { lean = -0.28, arm = 1.25, fold = 0.75, neck = 0.25, hip = 1.3, knee = 0.7 }
+		elseif u < 0.8 then
+			p = { lean = -0.4, arm = 2.45 + 0.25 * sin(w * 1.3), fold = 0.15, splay = 0.45 + 0.12 * sin(w), hip = 0.75 + 0.35 * sin(w), knee = 1.2 - 0.3 * sin(w), neck = -0.1, turn = 0.15 * sin(w * 0.5) }
+		elseif u < 1 then
+			p = { lean = 0.1, arm = 1.6, fold = 0.5, splay = 0.2, hip = 1.45, knee = 1.0, neck = 0.1 }
+		else
+			p = { lean = 0.95, arm = 1.3, fold = 0.9, splay = 0.25, hip = 1.75, knee = 1.8, neck = -0.35 }
+		end
+		low = -Sway.float(u) * 1.25
+	elseif party.yay > 0.3 and party.yay < 1.5 then
+		p, wave = { arm = 2.7, splay = 0.3, neck = 0.2, lean = -0.12 }, 0.35 -- съехали: вожжи над головой
+	elseif party.climb > 0.05 then
+		-- В гору: лёг вперёд и погоняет вожжами в такт рывкам.
+		local k, tug = party.climb, sin(r.t * 11)
+		p = { lean = 0.1 + 0.5 * k + 0.08 * tug, arm = 1.1 + 0.5 * k + 0.25 * tug, fold = 0.35 + 0.25 * k - 0.2 * tug, neck = 0.4 * k, hip = 1.45 + 0.15 * k, twist = 0.08 * sin(r.t * 5.5) }
 	elseif s.y > 0.8 then
 		-- Взлетел: привстал и вскинул руки, на спуске подбирается к посадке.
 		local down = clamp(-s.vy / 40, 0, 1)

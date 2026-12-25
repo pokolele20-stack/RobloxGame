@@ -10,6 +10,7 @@ local Balance = require(Shared:WaitForChild("Balance"))
 local Eggs = require(Shared:WaitForChild("Eggs"))
 local Sim = require(Shared:WaitForChild("Sim"))
 local Leap = require(Shared:WaitForChild("Leap"))
+local Hills = require(Shared:WaitForChild("Hills"))
 local Assets = require(Shared:WaitForChild("Assets"))
 local Rig = require(script.Parent.Rig)
 local Make = require(script.Parent.Make)
@@ -252,9 +253,13 @@ local function build(index: number, chunk: Chunk)
 			end
 		end
 	end
+	local hill = Hills.over(from, from + Track.CHUNK) -- её дорогу и тело строит HillView
 	-- На месте великана нет ни деревьев, ни камней, ни флагов.
 	local giants = if introNow then {} else Track.giantsOf(seedNow)
 	local function room(d: number, x: number): boolean
+		if hill and d > hill.a - 10 and d < hill.foot + 14 and math.abs(x) < HALF + 32 then
+			return false
+		end
 		for _, spot in giants do
 			if near(spot, d, x) then
 				return false
@@ -270,7 +275,7 @@ local function build(index: number, chunk: Chunk)
 	for i = 0, Track.CHUNK / SEG - 1 do
 		breathe()
 		local mid = from + (i + 0.5) * SEG
-		local at = Path.frame(mid)
+		local at = Path.frame(mid, 0, 0, true)
 		local hole = nil
 		for _, g in gaps do
 			hole = if mid > g[1] and mid < g[2] then g else hole
@@ -279,7 +284,7 @@ local function build(index: number, chunk: Chunk)
 		local dip = if even then 0 else -0.05
 		if hole then
 			table.insert(chunk.holes, { from = hole[1], to = hole[2], i = i })
-		else
+		elseif not (hill and mid > hill.a and mid < hill.foot) then
 			plate(chunk, i)
 		end
 		for side = -1, 1, 2 do
@@ -288,13 +293,16 @@ local function build(index: number, chunk: Chunk)
 	end
 	-- Дальше обочины земля до самого горизонта: одна плита на кусок с каждой стороны. Нахлёст закрывает повороты, на границе миров плиты на разной высоте.
 	for side = -1, 1, 2 do
-		local far = slab(chunk, "far", Vector3.new(1100, 4, Track.CHUNK + 260), Path.frame(from + Track.CHUNK / 2, side * (HALF + 670), -4.55 - Zones.indexAt(math.max(0, from + 60)) % 2 * 0.1), z.side:Lerp(z.ground, 0.06))
+		local far = slab(chunk, "far", Vector3.new(1100, 4, Track.CHUNK + 260), Path.frame(from + Track.CHUNK / 2, side * (HALF + 670), -4.55 - Zones.indexAt(math.max(0, from + 60)) % 2 * 0.1, true), z.side:Lerp(z.ground, 0.06))
 		far.CastShadow = false
 	end
 	-- Вал вдоль дороги, у пропасти его нет.
 	for i = 0, Track.CHUNK / SEG - 1 do
 		local mid = from + (i + 0.5) * SEG
 		breathe()
+		if hill and mid > hill.a and mid < hill.foot then
+			continue
+		end
 		for side = -1, 1, 2 do
 			-- Секция лежит от стыка до стыка и тянется под их расстояние: поставленная по одной середине, на поворотах она расходилась с соседней на целый stud.
 			local x = side * (HALF + 9.5)
@@ -315,7 +323,7 @@ local function build(index: number, chunk: Chunk)
 			local d = from + (i - rand()) * Track.CHUNK / 9
 			local x = side * (HALF + (if far then 66 + rand() * 50 else 20 + rand() * 26))
 			local id = z.id .. "_" .. KINDS[1 + math.floor(rand() * #KINDS)]
-			local at = Path.frame(d, x, -2.6) * CFrame.Angles(0, rand() * 6.28, 0)
+			local at = Path.frame(d, x, -2.6, true) * CFrame.Angles(0, rand() * 6.28, 0)
 			local tall = Rig.tall(id) * (if far then 1.9 else 1) * (0.8 + rand() * 0.45)
 			if not room(d, x) then
 				continue
@@ -332,7 +340,7 @@ local function build(index: number, chunk: Chunk)
 		if not room(d, x) then
 			continue
 		end
-		table.insert(chunk.props, { model = decor(chunk, id, tall, Path.frame(d, x, -2.5) * CFrame.Angles(0, turn, 0), nil, not small), d = d, x = x, wall = false })
+		table.insert(chunk.props, { model = decor(chunk, id, tall, Path.frame(d, x, -2.5, true) * CFrame.Angles(0, turn, 0), nil, not small), d = d, x = x, wall = false })
 	end
 	-- Дальняя гряда: те же предметы мира, но огромные, за ними не видно края земли.
 	for i = 1, 3 do
@@ -340,7 +348,7 @@ local function build(index: number, chunk: Chunk)
 			breathe()
 			local peak = z.id == "snow" and i < 3
 			local id = if peak then (if rand() < 0.5 then "mount_a" else "mount_b") else z.id .. "_" .. KINDS[1 + math.floor(rand() * #KINDS)]
-			decor(chunk, id, Rig.tall(id) * (if peak then 1 + rand() * 0.6 else 3.4 + rand() * 2.2), Path.frame(from + (i - rand()) * Track.CHUNK / 3, side * (HALF + 270 + rand() * 170), -3.6) * CFrame.Angles(0, rand() * 6.28, 0), nil, false)
+			decor(chunk, id, Rig.tall(id) * (if peak then 1 + rand() * 0.6 else 3.4 + rand() * 2.2), Path.frame(from + (i - rand()) * Track.CHUNK / 3, side * (HALF + 270 + rand() * 170), -3.6, true) * CFrame.Angles(0, rand() * 6.28, 0), nil, false)
 		end
 	end
 	-- Ориентир на горизонте: по одному на 600 studs, то слева, то справа.
@@ -356,7 +364,7 @@ local function build(index: number, chunk: Chunk)
 			alone = alone and (from + 100 < zone.start - 60 or from + 100 > zone.start + 420)
 		end
 		if alone then
-			local big = stand(z.id .. "_big", nil, Path.frame(from + 100, x, -8) * CFrame.Angles(0, side * -0.5, 0))
+			local big = stand(z.id .. "_big", nil, Path.frame(from + 100, x, -8, true) * CFrame.Angles(0, side * -0.5, 0))
 			table.insert(chunk.rigs, big)
 			Alive.add(big.model, from + 100, x)
 		end

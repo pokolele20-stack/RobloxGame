@@ -13,6 +13,7 @@ local TrackView = require(script.Parent.TrackView)
 local Alive = require(script.Parent.Alive)
 local Path = require(script.Parent.Path)
 local Make = require(script.Parent.Make)
+local Hills = require(Shared:WaitForChild("Hills"))
 local Leap = require(Shared:WaitForChild("Leap"))
 local Fx = require(script.Parent.Fx)
 local Sound = require(script.Parent.Sound)
@@ -51,6 +52,7 @@ local hop = Leap.new()
 local fix = Vector3.zero -- сдвиг тела, при котором лапа лежит на санях
 local from, fromX = 0, 0
 local vx = 0 -- скорость поперёк дороги: зверь такого роста разгоняется вбок и тормозит, а не прыгает к цели
+local wasOff = 2 -- фаза прыжка с горки в прошлом кадре
 local sway, swayV = 0, 0 -- на какой он стороне сейчас: от -1 до 1, между ними переходит дугой
 local wish = 0 -- сколько секунд подряд сани держатся на его стороне
 
@@ -311,6 +313,11 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	if Guard.calm then
 		lead = math.max(lead, 85)
 	end
+	-- Над обрывом камера каюра висит за санями: хранитель летит дальше за ней, а не через неё.
+	local hill = if start or s.race or Guard.center then nil else Hills.at(s.d)
+	if hill and s.d > hill.crest and s.d < hill.foot then
+		lead = math.max(lead, 66)
+	end
 	-- Пассажир смотрит ему в морду: длинный держится дальше на столько, на сколько вытянут, иначе морда не влезает в кадр. У самой поимки разницы нет.
 	if Guard.center and not start then
 		lead += 1.3 * math.max(0, Guard.reach() - 14) * math.clamp((lead - 10) / 16, 0, 1)
@@ -392,6 +399,20 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 		Sound.play("smash", 0.5, math.clamp(1 - Guard.lead / 110, 0.2, 1))
 	end
 	Leap.pose(rig.anim, hop, up)
+	-- С горки прыгает следом за санями, выше и тяжелее их.
+	local off = if start or s.race then nil else Hills.tau(d)
+	rig.anim.fall, rig.anim.climb = off ~= nil, if start or s.race then 0 else Hills.climb(d)
+	if off then
+		local k = math.clamp(off, 0, 1)
+		rig.anim.tau, rig.anim.up, rig.anim.vault, rig.anim.floor = off, 60 * k * (1 - k), false, 0
+		up += 44 * k * (1 - k)
+		if off >= 1 and wasOff < 1 then
+			local loud = math.clamp(1 - Guard.lead / 130, 0.25, 1)
+			impact(Path.frame(d, Guard.x, 1), 4 * loud)
+			Sound.play("smash", 0.5, loud)
+		end
+	end
+	wasOff = off or 2
 	-- Обочина ниже дороги: тело опускается, когда на ней уже половина лап, а высоту каждой лапы считает Beast.
 	local sunk = 2.4 * math.clamp((math.abs(Guard.x) - Balance.TRACK_HALF - 2) / 6, 0, 1)
 	rig.anim.road, rig.anim.sunk = Guard.x, sunk + 0.2

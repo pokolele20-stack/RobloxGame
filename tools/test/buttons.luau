@@ -2961,7 +2961,25 @@ local function duel()
 	player.CharacterAdded:Fire(fresh)
 	check("гонка: сброс персонажа её не ломает", till(function() return fresh.HumanoidRootPart.Anchored end) and RunView.active)
 	C.speed = FAST
-	local out = till(function() return named("Leave") end, 25)
+	-- Правит прямо в ближайшее препятствие, чтобы поймали за отведённое время.
+	local out = till(function()
+		local s, near = C.sim, nil
+		for k = 0, 1 do
+			for _, it in SimS.chunk(s, math.floor(s.d / 200) + k) do
+				if it.d > s.d + 6 and it.d < s.d + 160 and (not near or it.d < near.d) and ({ block = 1, roller = 1, swing = 1, pulse = 1, ball = 1, column = 1, vine = 1, pit = 1, flame = 1 })[it.kind] then
+					near = it
+				end
+			end
+		end
+		local side = if near then SimS.toward(s, near.x) else 0
+		if side ~= 0 then
+			local key = { UserInputType = Enum.UserInputType.Keyboard, KeyCode = if side > 0 then Enum.KeyCode.D else Enum.KeyCode.A, Position = Vector3.zero }
+			C.input.InputBegan:Fire(key, false)
+			C.input.InputEnded:Fire(key, false)
+			task.wait(0.15)
+		end
+		return named("Leave")
+	end, 33)
 	check("гонка: пойман, жду второго", out and till(function() return shows(L.t("duel_watch", "Friend"), "Duel") end), screenNow())
 	C.speed = 1
 	tap("гонка: сдаться", out, function() return not RunView.active and go() end, 3)
@@ -3268,6 +3286,32 @@ local function pair()
 		tap("сани: лист закрыть", till(function() return on("Duel", "Ok") end, 6), function() return not on("Duel", "Ok") and not RunView.active and go() end, 4)
 	end
 	wheel = nil
+
+	-- И ещё раз: накидал, поймали, прыгнул на хранителя.
+	friend.heard = {}
+	ahead += 700
+	says("Duel.Ask", player.UserId, 1, true)
+	press(till(function() return find(L.t("pair_yes"), C.gui.Duel) end))
+	C.speed = 2
+	me = drives()
+	check("прыжок: еду", me and till(function() return on("Pair", "Throw") and C.sim.t > 6 end, 15), screenNow())
+	if me then
+		C.speed = 1
+		for i = 1, 9 do
+			C.require(RS.LihFolk.Net).Send("Pair.Hit", 1)
+			task.wait(0.75)
+		end
+		check("прыжок: попаданий хватает", till(function() return C.sim.dazed >= 8 end, 4) and shows(L.t("dive_ready"), "Pair"), `{C.sim.dazed} {screenNow()}`)
+		me.blind = true
+		till(function() return me.s.caught end, 100)
+		tap("прыжок: кнопка", till(function() return on("Pair", "Jump") end, 8), function() return heard("Pair.Save") ~= nil and not on("Pair", "Jump") end, 4)
+		check("прыжок: сцена идёт", till(function() return C.mod("Dive").on() end, 2), screenNow())
+		check("прыжок: сойти посреди сцены нельзя", not on("Pair", "HopOff") or not on("Pair", "HopOff").Visible)
+		tap("прыжок: итог после сцены", till(function() return on("Duel", "Ok") end, 20), function() return not on("Duel", "Ok") and not RunView.active and go() end, 4)
+		check("прыжок: сцена убрана", not C.mod("Dive").on())
+		says("Run.Finish", me.part, buffer.create(8))
+	end
+	wheel = nil
 	table.remove(here, table.find(here, friend))
 	friend.Parent = nil
 	Players.PlayerRemoving:Fire(friend)
@@ -3292,10 +3336,10 @@ local ok, err = pcall(function()
 	if HALF == 3 then
 		snow()
 		duel()
-	elseif HALF == 4 then
-		pair()
 		drill()
 		admin()
+	elseif HALF == 4 then
+		pair()
 	elseif HALF == 5 then
 		data.Settings.g_done = true -- обучение в лагере пройдено: без этого кнопка зелий спрятана
 		sync()

@@ -7,6 +7,7 @@ local Zones = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Zon
 local Rig = require(script.Parent.Rig)
 local Harness: { [string]: { any } } = require(script.Parent.Harness)
 local Make = require(script.Parent.Make)
+local Hills = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Hills"))
 local Leap = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Leap"))
 local Sim = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Sim"))
 local Track = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Track"))
@@ -105,7 +106,7 @@ local function chest(rig: Rig.Rig): CFrame
 end
 
 function Party.new(team: { Member }, sled: string): Party
-	local self: any = setmetatable({ pets = {}, lines = {}, pitch = 0, yaw = 0, bank = 0, cower = 0, tilt = 0, tiltV = 0, nose = 0, noseV = 0, wasV = 0, dip = 0, dipV = 0, fell = 0, gust = 0, gustV = 0, frame = CFrame.identity, sway = 0, swayV = 0, clock = 0, past = {}, spots = {}, jolt = nil }, Party)
+	local self: any = setmetatable({ pets = {}, lines = {}, pitch = 0, yaw = 0, bank = 0, cower = 0, tilt = 0, tiltV = 0, nose = 0, noseV = 0, wasV = 0, dip = 0, dipV = 0, climb = 0, drop = nil, yay = 99, fell = 0, gust = 0, gustV = 0, frame = CFrame.identity, sway = 0, swayV = 0, clock = 0, past = {}, spots = {}, jolt = nil }, Party)
 	self.sled = Rig.new(sled, Rig.tall(sled) * SLED)
 	self.seat = ((self.sled.model:GetAttribute("seat") :: Vector3?) or Vector3.new(0, 2.4, 0.6)) * SLED
 	self.hind = self.seat + (HIND[sled] or Vector3.new(0, 3, 3))
@@ -348,7 +349,22 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		self.gust += self.gustV * dt / 2
 	end
 	local gust = -self.gust * (1 + 0.22 * math.sin(self.clock * 23))
-	local air = y > 0.4 or y < 0 -- под снегом чужие сани прячет CampView
+	-- Горка: где сани сейчас. climb: лезут вверх, drop: фаза полёта (Hills.tau). Каюр и друг берут отсюда же.
+	local hilly = s ~= nil and not s.race and Path.fore == 0
+	local was = self.drop
+	local drop = if hilly then Hills.tau(d) else nil
+	self.climb, self.drop = if hilly then Hills.climb(d) else 0, drop
+	local fly = if drop then math.clamp(drop, 0, 1) else 0
+	if was and was < 1 and drop and drop >= 1 then
+		self.dipV = -15 -- грохнулись на скат
+		self.noseV -= 1.6
+		self.yay = 0
+	end
+	self.yay += dt
+	-- Над краем нос ещё смотрит вверх, потом клюёт, а у земли сани садятся на задний край полозьев.
+	local rear = 0.34 * math.sin(math.pi * math.clamp(fly / 0.42, 0, 1)) + 0.2 * math.sin(math.pi * math.clamp((fly - 0.6) / 0.4, 0, 1))
+	local wag = math.sin(math.pi * fly)
+	local air = y > 0.4 or y < 0 or fly > 0 and fly < 1 -- под снегом чужие сани прячет CampView
 	local jolt = self.jolt
 	local hop, slip, spin = 0, 0, CFrame.identity
 	if jolt then
@@ -368,6 +384,7 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		lift = math.max(0, lift - y)
 	end
 	local at = Path.frame(d, math.clamp(x + slip, -27, 27), y + 0.1 + hop + lift)
+	at *= CFrame.new(0, 0, 0.5 * self.climb * math.sin(self.clock * 11)) * CFrame.Angles(rear, 0.05 * wag * math.sin(self.clock * 7), 0.07 * wag * math.sin(self.clock * 9)) -- в гору упряжка тянет рывками
 	local roll = -self.tilt * 0.3 + self.bank + 0.014 * rough * math.noise(d / 9, 11)
 	self.frame = at * spin * CFrame.Angles(0, self.yaw, 0) * CFrame.Angles(self.pitch + tip + math.clamp(self.nose, -0.24, 0.16) + 0.011 * rough * math.noise(d / 11, 7) + if air then 0.1 else 0, -self.tilt * 0.33, roll + gust * 0.42)
 	self.frame += Vector3.yAxis * (self.sled.size.X * 0.4 * math.abs(math.sin(gust * 0.42 + roll))) -- кренится через полоз, а не сквозь дорогу
@@ -453,7 +470,14 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 			end
 		end
 		local was, phase = p.tau, if own > 0.4 and anim.floor and own + anim.floor >= up then ownTau else p.hop.tau or ownTau
-		anim.tau, anim.up, p.tau = phase, up, phase
+		-- На горке каждый зверь срывается с обрыва сам, когда добежит до края.
+		local off = if hilly then Hills.tau(ahead) else nil
+		anim.fall, anim.climb = off ~= nil, if hilly then Hills.climb(ahead) else 0
+		if off then
+			phase = off
+			anim.vault, anim.floor = false, 0
+		end
+		anim.tau, anim.up, p.tau = phase, if off then 60 * math.clamp(off, 0, 1) * (1 - math.clamp(off, 0, 1)) else up, phase
 		-- Толчок и посадка: снег из-под лап, тяжёлые бьют сильнее.
 		if phase and was and ((was < 0 and phase >= 0) or (was < 1 and phase >= 1)) then
 			self.dust.CFrame = Path.frame(ahead + (if phase >= 1 then p.rig.size.Z * 0.3 else -p.rig.size.Z * 0.3), px, 0.4)
