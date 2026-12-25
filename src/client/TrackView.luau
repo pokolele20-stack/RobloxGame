@@ -27,12 +27,12 @@ local AHEAD, BEHIND = 5, 1
 local HALF = Balance.TRACK_HALF
 local ROLL = Leap.HURDLE.roller.top / 2 -- радиус катящегося
 
--- node: луч над яйцом. Остальные детали вещи (верёвка, струя, тень) ставит и двигает Alive, они лежат в extra.
-type View = { item: Track.Item, node: any, rig: Rig.Rig?, model: Model?, kind: string, faded: boolean?, extra: Folder?, at: CFrame?, kicked: number?, rope: { BasePart }?, rigs: { any }? } -- rigs: большое препятствие, его ведёт Trap
+-- node: луч над яйцом, base: чья model, loan: сгустки гейзера. Остальные детали вещи (верёвка, струя, тень) ставит и двигает Alive, они лежат в extra.
+type View = { item: Track.Item, node: any, rig: Rig.Rig?, model: Model?, base: Rig.Rig?, loan: { Rig.Rig }?, kind: string, faded: boolean?, extra: Folder?, at: CFrame?, kicked: number?, rope: { BasePart }?, rigs: { any }? } -- rigs: большое препятствие, его ведёт Trap
 type Prop = { model: Model, d: number, x: number, wall: boolean }
 type Span = { model: Instance, d: number, ramp: View?, home: Instance? }
 -- props: деревья, камни и вал у дороги, spans: ворота, арки и трамплины на ней, holes: каких плит нет
-type Chunk = { folder: Folder, items: { View }, props: { Prop }, lent: { Lent }, gates: { number }, spans: { Span }, holes: { { from: number, to: number, i: number } }, index: number, job: thread? }
+type Chunk = { folder: Folder, items: { View }, props: { Prop }, lent: { Lent }, gates: { number }, spans: { Span }, rigs: { Rig.Rig }, holes: { { from: number, to: number, i: number } }, index: number, job: thread?, now: View? } -- rigs: арки и ориентиры, now: предмет, который сейчас собирают
 local chunks: { [number]: Chunk } = {}
 local ground = Instance.new("Folder")
 ground.Name, ground.Parent = "Ground", Rig.root
@@ -45,10 +45,15 @@ TV.fresh = nil :: number? -- построены ворота, которые с�
 
 -- Дорога, вал и декор не создаются заново: кусок, оставшийся за спиной, отдаёт свои детали следующему. Создание и удаление сотен деталей
 -- раз в секунду останавливало кадр на телефоне. Проеханное лежит на месте, пока не понадобится: сзади его не видно.
-type Lent = { key: string, model: Model?, parts: { BasePart }, rest: { CFrame }, size: { Vector3 }, color: { Color3 } }
+type Lent = { key: string, model: Model?, parts: { BasePart }, rest: { CFrame }, size: { Vector3 }, color: { Color3 }, clear: { number } }
 local spare: { [string]: { Lent } } = {}
 local small = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled -- телефон: мелочь и вал без теней
-local AWAY = CFrame.new(0, -4000, 0)
+local DEEP = Vector3.new(0, 4000, 0) -- туда уходит запас
+local moveParts, moveFrames = Rig.moveParts, Rig.moveFrames
+local function put(part: BasePart, at: CFrame) -- встанет вместе со всеми в конце кадра (Rig.flush): по одной детали двигать вдвое дороже
+	local i = #moveParts + 1
+	moveParts[i], moveFrames[i] = part, at
+end
 
 local function borrow(chunk: Chunk, key: string): Lent?
 	local list = spare[key]
@@ -67,20 +72,24 @@ local function slab(chunk: Chunk, key: string, size: Vector3, at: CFrame, color:
 		if part.Color ~= color then
 			part.Color = color
 		end
-		part.CFrame = at
+		put(part, at)
 		return part, false
 	end
 	local part = Make.part(size, at, color, ground)
-	table.insert(chunk.lent, { key = key, parts = { part :: BasePart }, rest = {}, size = {}, color = {} })
+	table.insert(chunk.lent, { key = key, parts = { part :: BasePart }, rest = {}, size = {}, color = {}, clear = {} })
 	return part, true
 end
+
+local loft = Instance.new("Folder") -- новое собирается вне мира и входит в него уже на своём месте
 
 -- Предмет декора. long: вал тянется вдоль дороги. shade: бросает ли тень. lite: качается одна часть из нескольких, остальных нет (вал на дорожке соперника).
 local function decor(chunk: Chunk, id: string, height: number?, at: CFrame, long: number?, shade: boolean, lite: boolean?): Model
 	local key = if lite then id .. "~" else id
 	local got = borrow(chunk, key)
+	local fresh = not got
 	if not got then
-		local model = Rig.static(id, nil, CFrame.identity, nil, ground)
+		local model = Rig.static(id, nil, CFrame.identity, nil, loft)
+		Alive.keep(model)
 		if lite then
 			for _, part in model:GetChildren() do
 				if string.match(part.Name, "^Sway[2-9]") then
@@ -88,13 +97,14 @@ local function decor(chunk: Chunk, id: string, height: number?, at: CFrame, long
 				end
 			end
 		end
-		local new: Lent = { key = key, model = model, parts = {}, rest = {}, size = {}, color = {} }
+		local new: Lent = { key = key, model = model, parts = {}, rest = {}, size = {}, color = {}, clear = {} }
 		for i, part in model:GetChildren() do
 			if part:IsA("BasePart") then
 				table.insert(new.parts, part)
 				table.insert(new.rest, part.CFrame)
 				table.insert(new.size, part.Size)
 				table.insert(new.color, part.Color)
+				table.insert(new.clear, part.Transparency)
 			end
 		end
 		table.insert(chunk.lent, new)
@@ -115,13 +125,21 @@ local function decor(chunk: Chunk, id: string, height: number?, at: CFrame, long
 		if part.CastShadow ~= shade then
 			part.CastShadow = shade
 		end
-		part.CFrame = at * CFrame.new(rest.Position * stretch) * rest.Rotation
-		local light = part:FindFirstChildOfClass("PointLight")
-		if light then
-			light:Destroy()
+		local place = at * CFrame.new(rest.Position * stretch) * rest.Rotation
+		if fresh then
+			part.CFrame = place
+			continue
 		end
+		if part.Transparency ~= lent.clear[i] then
+			part.Transparency = lent.clear[i] -- его валил хранитель, и он растаял
+		end
+		part.LocalTransparencyModifier = 0
+		put(part, place)
 	end
 	model.WorldPivot = at
+	if fresh then
+		model.Parent = ground
+	end
 	return model
 end
 
@@ -150,9 +168,14 @@ end
 TV.studs = studs
 
 -- Кусок строится понемногу: за кадр не больше BUDGET секунд. Целиком за один кадр он тормозил картинку, и сани дёргались.
-local BUDGET = 0.002
+-- Расставленное сразу и встаёт (Rig.flush), чтобы сдвиг тоже входил в отмеренное время.
+local BUDGET = 0.001
+local EARLY = 60 -- на столько studs раньше начинается самый дальний кусок: строится он дольше, а появиться должен там же
 local deadline = math.huge
 local function breathe()
+	if #moveParts > 24 then
+		Rig.flush()
+	end
 	if os.clock() > deadline then
 		coroutine.yield()
 	end
@@ -205,6 +228,14 @@ local function near(spot: Strike.Spot, d: number, x: number): boolean
 		back = 110
 	end
 	return d > spot.d - back and d < spot.d + front
+end
+
+-- Неподвижный предмет из запаса Alive.
+local function stand(id: string, height: number?, at: CFrame): Rig.Rig
+	local rig = Alive.lend(id, height)
+	rig:place(at)
+	rig.model.WorldPivot = at
+	return rig
 end
 
 local function build(index: number, chunk: Chunk)
@@ -325,7 +356,9 @@ local function build(index: number, chunk: Chunk)
 			alone = alone and (from + 100 < zone.start - 60 or from + 100 > zone.start + 420)
 		end
 		if alone then
-			Alive.add(Rig.static(z.id .. "_big", nil, Path.frame(from + 100, x, -8) * CFrame.Angles(0, side * -0.5, 0), nil, folder), from + 100, x)
+			local big = stand(z.id .. "_big", nil, Path.frame(from + 100, x, -8) * CFrame.Angles(0, side * -0.5, 0))
+			table.insert(chunk.rigs, big)
+			Alive.add(big.model, from + 100, x)
 		end
 	end
 	-- Ворота на границе мира.
@@ -365,14 +398,19 @@ local function build(index: number, chunk: Chunk)
 		breathe()
 		local at = Path.frame(item.d, item.x, item.y)
 		local view: View = { item = item, node = nil, kind = item.kind }
+		local function model(id: string, height: number?, place: CFrame)
+			local rig = stand(id, height, place)
+			view.base, view.model = rig, rig.model
+		end
+		chunk.now = view
 		if Trap.has(item) then
 			Alive.dress(view, z, folder)
-			Trap.build(view, z)
+			Trap.build(view, z, breathe)
 		elseif item.kind == "coin" then
-			view.rig = Rig.new("coin", 3.4)
+			view.rig = Alive.lend("coin", 3.4)
 		elseif item.kind == "egg" then
 			local egg = Eggs.eggs[Eggs.forZone(item.zone)]
-			view.rig = Rig.new(egg.id)
+			view.rig = Alive.lend(egg.id)
 			local beam = Make.part(Vector3.new(90, 3.4, 3.4), at * CFrame.new(0, 42, 0) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromHex(egg.spot), folder, Enum.Material.Neon, Enum.PartType.Cylinder)
 			beam.Transparency = 0.72
 			beam.CastShadow = false
@@ -380,25 +418,26 @@ local function build(index: number, chunk: Chunk)
 			Make.emitter(beam, { color = Color3.fromHex(egg.shell), size = 1.6, life = 1.4, speed = 3, rate = 14 })
 		elseif item.kind == "block" then
 			local id = z.id .. "_" .. (item.model :: string)
-			view.model = Rig.static(id, math.min(Leap.HURDLE.block.top, Rig.tall(id)), at * CFrame.new(0, -0.3, 0) * CFrame.Angles(0, (item.id % 5 - 2) * 0.22, 0), nil, folder)
+			model(id, math.min(Leap.HURDLE.block.top, Rig.tall(id)), at * CFrame.new(0, -0.3, 0) * CFrame.Angles(0, (item.id % 5 - 2) * 0.22, 0))
 		elseif item.kind == "roller" then
-			view.rig = Rig.new(z.id .. "_r", ROLL * 2)
+			view.rig = Alive.lend(z.id .. "_r", ROLL * 2)
 		elseif item.kind == "swing" then
-			view.rig = Rig.new(z.id .. "_s")
-			local arch = Rig.static(z.id .. "_arch", nil, Path.frame(item.d, 0, -2.6), nil, folder)
-			Alive.add(arch, item.d, 0)
-			table.insert(chunk.spans, { model = arch, d = item.d })
+			view.rig = Alive.lend(z.id .. "_s")
+			local arch = stand(z.id .. "_arch", nil, Path.frame(item.d, 0, -2.6))
+			table.insert(chunk.rigs, arch)
+			Alive.add(arch.model, item.d, 0)
+			table.insert(chunk.spans, { model = arch.model, d = item.d, home = Rig.root })
 		elseif item.kind == "drop" then
-			view.rig = Rig.new(z.id .. "_s")
+			view.rig = Alive.lend(z.id .. "_s")
 		elseif item.kind == "pulse" then
-			view.model = Rig.static(z.id .. "_s", nil, at * CFrame.new(0, -0.3, 0), nil, folder)
+			model(z.id .. "_s", nil, at * CFrame.new(0, -0.3, 0))
 		elseif item.kind == "mud" or item.kind == "bounce" then
-			view.model = Rig.static(z.id .. "_s", nil, at * CFrame.new(0, 0.05, 0) * CFrame.Angles(0, item.id % 6, 0), nil, folder)
+			model(z.id .. "_s", nil, at * CFrame.new(0, 0.05, 0) * CFrame.Angles(0, item.id % 6, 0))
 		elseif item.kind == "boost" then
-			view.model = Rig.static("boost", nil, at, nil, folder)
+			model("boost", nil, at)
 		elseif item.kind == "ramp" then
-			view.model = Rig.static("ramp", nil, at * CFrame.new(0, -0.2, -9), nil, folder)
-			table.insert(chunk.spans, { model = view.model :: Model, d = item.d, ramp = view })
+			model("ramp", nil, at * CFrame.new(0, -0.2, -9))
+			table.insert(chunk.spans, { model = view.model :: Model, d = item.d, ramp = view, home = Rig.root })
 		elseif item.kind == "gap" then
 			local len = item.move :: number
 			local pool = Make.part(Vector3.new(HALF * 2 + 8, 1, len + 14), Path.frame(item.d + len / 2, 0, -16), z.edge:Lerp(Color3.new(1, 1, 1), 0.25), folder, Enum.Material.Neon)
@@ -407,16 +446,20 @@ local function build(index: number, chunk: Chunk)
 		if not view.rigs then
 			Alive.dress(view, z, folder)
 		end
+		chunk.now = nil
 		table.insert(chunk.items, view)
 		views[item.id] = view
 	end
 	for _, p in chunk.props do
 		Alive.add(p.model, p.d, p.x)
 	end
+	while not Alive.grit(z.id) do
+		breathe()
+	end
 end
 
 local function begin(index: number)
-	local chunk: Chunk = { folder = Instance.new("Folder"), items = {}, props = {}, lent = {}, gates = {}, spans = {}, holes = {}, index = index }
+	local chunk: Chunk = { folder = Instance.new("Folder"), items = {}, props = {}, lent = {}, gates = {}, spans = {}, rigs = {}, holes = {}, index = index }
 	chunk.folder.Name = "Chunk" .. index
 	chunk.folder.Parent = Rig.root
 	chunk.job = coroutine.create(function()
@@ -425,9 +468,9 @@ local function begin(index: number)
 	chunks[index] = chunk
 end
 
--- Продолжает стройку. whole: достроить сразу, кусок уже близко.
-local function work(chunk: Chunk, whole: boolean)
-	deadline = if whole then math.huge else os.clock() + BUDGET
+-- Продолжает стройку до till. Без него достраивает сразу: кусок уже близко.
+local function work(chunk: Chunk, till: number?)
+	deadline = till or math.huge
 	local ok, err = coroutine.resume(chunk.job :: thread)
 	if not ok then
 		warn(err)
@@ -439,22 +482,41 @@ end
 
 local function drop(view: View)
 	if view.rig then
-		view.rig:destroy()
+		Alive.back(view.rig)
 		view.rig = nil
 	end
 	if view.model then
-		view.model:Destroy()
+		Alive.release(view.model)
 		view.model = nil
 	end
+	for _, rig in view.loan or {} do
+		Alive.back(rig)
+	end
+	view.loan = nil
 	if view.rigs then
 		Trap.drop(view)
 	end
 end
 
+-- Предметы ушедшего куска убираются в запас по нескольку за кадр.
+local gone: { View } = {}
+local function clean(till: number)
+	while #gone > 0 and os.clock() < till do
+		drop(table.remove(gone) :: View)
+		Rig.flush()
+	end
+end
+
 local function remove(chunk: Chunk)
 	for _, view in chunk.items do
-		drop(view)
+		table.insert(gone, view)
 		views[view.item.id] = nil
+	end
+	if chunk.now then
+		drop(chunk.now)
+	end
+	for _, rig in chunk.rigs do
+		Alive.back(rig)
 	end
 	chunk.folder:Destroy()
 	for _, zi in chunk.gates do
@@ -470,27 +532,31 @@ end
 -- Одолженное ждёт следующего куска.
 function TV.give(lent: { Lent })
 	for _, lent in lent do
-		if not lent.model or lent.model.Parent == ground then -- сломанное хранителем рассыпалось, его уже нет
-			local list = spare[lent.key]
-			if not list then
-				list = {}
-				spare[lent.key] = list
-			end
-			table.insert(list, lent)
+		if lent.model and Alive.busy[lent.model] then
+			Alive.halt(lent.model)
 		end
+		local list = spare[lent.key]
+		if not list then
+			list = {}
+			spare[lent.key] = list
+		end
+		table.insert(list, lent)
 	end
 end
-TV.slab, TV.decor, TV.tint = slab, decor, tint -- теми же деталями строится гонка вдвоём (DuelTrack)
+TV.slab, TV.decor, TV.tint, TV.stand = slab, decor, tint, stand -- теми же деталями строится гонка вдвоём (DuelTrack)
 
 function TV.clear()
 	for _, chunk in table.clone(chunks) do
 		remove(chunk)
 	end
+	clean(math.huge)
 	Alive.clear()
 	for _, list in spare do
 		for _, lent in list do
 			for _, part in lent.parts do
-				part.CFrame = AWAY
+				if part.Position.Y > -DEEP.Y / 2 then
+					put(part, part.CFrame - DEEP)
+				end
 			end
 		end
 	end
@@ -507,7 +573,7 @@ function TV.start(seed: number, intro: boolean, d: number?, stop: number?, shut:
 	seedNow, introNow, stopNow, shutNow = seed, intro, stop, shut
 	for i = math.max(0, here - 1), here + 1 do
 		begin(i)
-		work(chunks[i], true)
+		work(chunks[i])
 	end
 end
 
@@ -530,8 +596,10 @@ function TV.take(id: number, home: boolean?): CFrame?
 			view.rig = nil
 		end
 		drop(view)
-		for _, extra: any in { view.node, view.extra } do
-			extra:Destroy()
+		for _, extra: any in { view.node or false, view.extra or false } do
+			if extra then
+				extra:Destroy()
+			end
 		end
 		view.node, view.extra = nil, nil
 	end
@@ -575,7 +643,8 @@ function TV.sweep(from: number, to: number, x: number, half: number, forward: Ve
 				if forward then
 					Alive.fell(p.model, if p.x > x then 1 else -1, forward)
 				else
-					p.model:Destroy()
+					Alive.forget(p.model)
+					Alive.release(p.model)
 				end
 				table.remove(chunk.props, i)
 			end
@@ -591,7 +660,7 @@ function TV.clearing(from: number, to: number, x: number, half: number)
 			local p = chunk.props[i]
 			if not p.wall and p.d > from and p.d < to and math.abs(p.x - x) < half then
 				Alive.forget(p.model)
-				p.model:PivotTo(AWAY)
+				Alive.release(p.model)
 				table.remove(chunk.props, i)
 			end
 		end
@@ -720,23 +789,27 @@ function TV.update(d: number, t: number, dt: number, s: Sim.State?, front: numbe
 	sled.front, sled.keep = front or 0, TV.keep == true
 	Alive.road(d, dt)
 	local here = math.floor(d / Track.CHUNK)
+	local last = math.floor((d + EARLY) / Track.CHUNK) + AHEAD
+	Rig.flush()
+	local began = os.clock()
 	for index, chunk in chunks do
-		if index < here - BEHIND or index > here + AHEAD then
+		if index < here - BEHIND or index > last then
 			remove(chunk)
 			break
 		end
 	end
-	for i = math.max(0, here), here + AHEAD do
+	for i = math.max(0, here), last do
 		if not chunks[i] then
 			begin(i)
 		end
 		if chunks[i].job then
-			work(chunks[i], i <= here + 1)
+			work(chunks[i], if i <= here + 1 then nil else began + BUDGET * (last + 1 - i)) -- чем сильнее отстала стройка, тем больше ей времени
 			if i > here + 1 then
 				break
 			end
 		end
 	end
+	clean(began + BUDGET)
 	-- Декор пройденного мира больше не нужен: уходит по одному предмету за кадр.
 	local near, coming = Zones.list[Zones.indexAt(math.max(0, d - 300))].id, Zones.list[Zones.indexAt(d + 1200)].id
 	for key, list in spare do
