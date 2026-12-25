@@ -1,0 +1,86 @@
+{
+ "id": "kit_hill_desert",
+ "kit": true,
+ "look": "kit_desert",
+ "assetId": 124410393801657,
+ "mark": "8182ec8d4fa0",
+ "slots": {
+  "Sand": "#FFE7AE",
+  "SandM": "#EBA24A",
+  "SandD": "#C46A30",
+  "TerraL": "#FFA268",
+  "Terra": "#E2653B",
+  "TerraM": "#B94431",
+  "TerraD": "#7B2A35",
+  "Cream": "#FFF7E2",
+  "CreamD": "#E8C598",
+  "GreenL": "#A4EA58",
+  "Green": "#37B963",
+  "GreenM": "#168A62",
+  "GreenD": "#0D5956",
+  "Trunk": "#B56C3E",
+  "TrunkD": "#6A3331",
+  "LapisL": "#77A8FF",
+  "Lapis": "#2F63EA",
+  "LapisD": "#1D2E94",
+  "TurqL": "#A4FFEA",
+  "Turq": "#24CFBD",
+  "TurqD": "#107F90",
+  "GoldL": "#FFF1A0",
+  "Gold": "#FFC72C",
+  "GoldD": "#E07F1A",
+  "FlowerL": "#FFC4DB",
+  "Flower": "#FF4A8C",
+  "FlowerD": "#B2205E",
+  "Ink": "#2A1630",
+  "Glow": "#7DFFE9",
+  "GlowGold": "#FFEA70"
+ },
+ "props": {
+  "hill_desert_up": {
+   "size": [
+    124.0,
+    87.6,
+    181.18
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 8917
+  },
+  "hill_desert_pit": {
+   "size": [
+    81.84,
+    16.0,
+    104.26
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 2517
+  },
+  "hill_desert_land": {
+   "size": [
+    107.16,
+    22.67,
+    59.18
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 1966
+  }
+ }
+}
