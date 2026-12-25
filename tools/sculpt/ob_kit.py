@@ -90,3 +90,17 @@ def cord(m, at, r, color, n=16, sides=8, ridge=.14, turns=1.0, cap=True, group='
         for j in range(sides): k = (j + 1) % sides; q = unit((G[i][j] + G[i + 1][j] + G[i + 1][k] + G[i][k]) / 4 - o); put((G[i][j], G[i + 1][j], G[i + 1][k]), s, o, q); put((G[i][j], G[i + 1][k], G[i][k]), s, o, q)
     if cap:
         for q, s, d in ((G[0], 0, at(0) - at(.03)), (G[-1], 1, at(1) - at(.97))): c = sum(q) / sides; [put((c, q[j], q[(j + 1) % sides]), s, c - d) for j in range(sides)]
+
+def pane(m, ring, t, face, side, rim, bevel=.25, y=0.0, group='pane', bone='Body', swell=0.0, back=None, inner=None):
+    """Стоячая плитка: выпуклый контур ring [(x, z)...], толщина t вдоль Y, фаски с обеих сторон. swell выпуклость лица (0: плоское), inner цвет светлой середины."""
+    R = np.array(ring, float); R = R[::-1] if area(R) < 0 else R; c = R.mean(0); d = np.linalg.norm(R - c, axis=1).mean(); n = len(R); k = 1 - bevel / d; e = t / 2 - min(bevel * .6, t * .3); V = lambda p, yy: A(p[0], y + yy, p[1])
+    def tr(col, a, b, q, out):
+        P = np.array([a, b, q]); P = P[[0, 2, 1]] if np.cross(P[1] - P[0], P[2] - P[0]) @ out < 0 else P; m.t.append([col, P, [{bone: 1.0}] * 3, group])
+    for i in range(n):
+        a, b = R[i], R[(i + 1) % n]; ia, ib = c + (a - c) * k, c + (b - c) * k; w = V((a + b) / 2 - c, 0) - A(0, y, 0)
+        tr(side, V(a, -e), V(b, -e), V(b, e), w); tr(side, V(a, -e), V(b, e), V(a, e), w)
+        for s in (1, -1):
+            f = (back or face) if s < 0 else face; o = A(0, s, 0) + w * .1; tr(rim, V(a, s * e), V(b, s * e), V(ib, s * t / 2), o); tr(rim, V(a, s * e), V(ib, s * t / 2), V(ia, s * t / 2), o)
+            if inner:
+                ja, jb = c + (a - c) * k * .55, c + (b - c) * k * .55; sw = s * (t / 2 + swell); tr(f, V(ia, s * t / 2), V(ib, s * t / 2), V(jb, sw), o); tr(f, V(ia, s * t / 2), V(jb, sw), V(ja, sw), o); tr(inner, V(c, sw), V(ja, sw), V(jb, sw), o)
+            else: tr(f, V(c, s * (t / 2 + swell)), V(ia, s * t / 2), V(ib, s * t / 2), o)
