@@ -346,7 +346,7 @@ function Camp.build()
 		post(0.8, 12, at)
 	end
 	-- Доска следов у ворот.
-	local boardAt = CFrame.new(-42, 0, -146) * CFrame.Angles(0, -2.6, 0)
+	local boardAt = CFrame.new(-50, 0, -165) * CFrame.Angles(0, -2.6, 0)
 	house("board", boardAt)
 	local face = Make.part(Vector3.new(17, 11, 0.2), boardAt * CFrame.new(0, 9, -1.4), c("3A2618"), folder)
 	face.Transparency = 1
@@ -368,7 +368,7 @@ function Camp.build()
 	station("trade", Vector3.new(-28, 0, 236), "FF9A1F")
 	station("garage", Vector3.new(26, 0, 236), "FF4D5E")
 	station("top", Vector3.new(0, 0, 244), "8A4DFF")
-	station("tracks", Vector3.new(-32, 0, -132), "2EC4F0")
+	station("tracks", Vector3.new(-41, 0, -152), "2EC4F0") -- дальше площадки 7: от её места появления вывеска уходила под список игроков справа
 	station("go", Vector3.new(0, 0, GATE + 10), "3FDC5A")
 end
 

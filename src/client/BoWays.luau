@@ -340,15 +340,16 @@ Ways.slam = {
 			foot(side, 2.43, "b", 7, -13.5, 7, 66)
 			foot(side, 2.68, "b", 8.5, -6, 4, 45, 16)
 			foot(side, 2.9, "b", 9, -8, -2, 10, 14)
-			local x = if side == 1 then 13 else 29.5
+			local x = if side == 1 then 15.5 else 29.5 -- ближе к саням нельзя: локоть отставлен к ним и заходил в борт
 			hand(side, 3.05, "g", x, 0, -15, A.FLAT, true)
 			hand(side, 3.14, "g", x, 0, -15, A.FLAT)
 			hand(side, 3.21, "g", x, 2.6, -15, A.OFF)
-			hand(side, 3.29, "g", if side == 1 then 15 else 23, 7, -17.5, A.REACH)
+			hand(side, 3.28, "g", if side == 1 then 17 else 23, 7, if side == 1 then -21 else -17.5, A.REACH)
 			step(3.05, x, -15, 1.6, true)
+			hand(side, 3.325, "g", if side == 1 then 17 else 20.5, 10.5, if side == 1 then -20.5 else -19.5, { V(-0.25, 0.15, -1), V(-1, -0.1, 0.2) }) -- через ребро: ладонь переворачивается вверх за три кадра, а не за один
 			-- Ладонями вверх под край тела: подхватил, вытолкнул.
 			local dz = if side == 1 then -8 else 4
-			hand(side, 3.365, "g", if side == 1 then 15 else 18.5, 14.5, -18 + (if side == 1 then 3 else -3), A.LIFT)
+			hand(side, 3.365, "g", if side == 1 then 16.5 else 18.5, 14.5, if side == 1 then -19 else -21, A.LIFT)
 			hand(side, 3.44, "h", if side == 1 then -3 else 6, -2, dz, A.SCOOP)
 			hand(side, 3.56, "h", if side == 1 then -3 else 6, -2, dz, A.SCOOP)
 			hand(side, 3.67, "c", 19, 6, -18, A.SCOOP)

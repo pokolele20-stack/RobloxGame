@@ -412,16 +412,18 @@ local look: Giants.Look = {
 				end
 				-- Кого задело, того вал выталкивает к краю метки, и лапа выходит на пустом месте. Кто объехал, тому он только поджимает бок.
 				local ahead = spot.d - g.ride.d
-				if late > -0.2 and late < 2.4 and ahead > -20 and ahead < 60 then
-					local gap = g.ride.x - spot.home
+				local gap = g.ride.x - spot.home
+				-- Звери впереди саней: мимо второй и третьей ямы они проходят раньше удара, и отходить от неё начинают тоже раньше.
+				local early = i > 1 and math.abs(gap) > 12
+				if late > (if early then -0.45 else -0.2) and late < 2.4 and ahead > -20 and ahead < 60 then
 					if not spot.way then
 						spot.way = if math.abs(gap) > 11 then math.sign(gap) else escape(data.spots, i, gap)
 						if math.abs(gap) < 13 then
 							data.kick = spot.way
 						end
 					end
-					if late > -0.13 then
-						local power = (if late < 0 then 1 else math.min(1, spot.up)) * math.clamp((ahead + 20) / 8, 0, 1) * math.clamp((60 - ahead) / 8, 0, 1)
+					if early or late > -0.13 then
+						local power = (if late < 0 then (if early then step(late, -0.45, -0.25) else 1) else math.min(1, spot.up)) * math.clamp((ahead + 20) / 8, 0, 1) * math.clamp((60 - ahead) / 8, 0, 1)
 						-- Голова шире лапы. Слабеет вместе с валом: граница отъезжает.
 						local edge = spot.home + spot.way * ((if i == 1 then 16.5 else 19.5) - 40 * (1 - power))
 						if spot.way > 0 then
