@@ -306,7 +306,8 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 			pit = nil
 		end
 	end
-	local lead = if start then Guard.stand or 24 else math.max(s.lead, 10)
+	-- Ближе всего морда у середины саней, у длинного тоже: иначе он бежал бы наполовину впереди них и прыгал назад.
+	local lead = if start then Guard.stand or 24 else math.max(s.lead, 10 + math.max(0, Guard.reach() - 14))
 	if Guard.calm then
 		lead = math.max(lead, 85)
 	end
@@ -567,7 +568,10 @@ function Guard.catch(dt: number, t: number, s: Sim.State, d: number, sled: CFram
 	local u = math.clamp((t - ready) / (strike - ready), 0, 1)
 	Guard.x = fromX + (s.x - fromX) * u * u * (3 - 2 * u) -- к саням его несёт прыжок, по земле вбок не едет
 	vx, sway, swayV = 0, 0, 0
-	local back = from + (reach - from) * u
+	-- Присел, и сани на эти 0,3 с уходят вперёд: прыгает на них сзади.
+	local w = math.clamp(t / ready, 0, 1)
+	local far = from + math.max(0, reach + 14 - from) * w * w
+	local back = far + (reach - far) * u
 	local up = 0.34 * rig.height * 4 * u * (1 - u)
 	Guard.lead = back
 	anim.side = Guard.side
