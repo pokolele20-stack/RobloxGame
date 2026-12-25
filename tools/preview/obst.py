@@ -30,7 +30,7 @@ class Shelf:
         L = []
         for mesh, (c, s) in self.box[name].items():
             node, slot = mesh.split('__'); T = world(node) @ move(*((np.array(c) - q['nodes'][node]) * k)); neon = slot != 'Skin'
-            L.append([('t:' if neon else 'm:') + name + '/' + mesh, comps(T), [round(v * k, 3) for v in s], self.slots[slot].lstrip('#') if neon else 'FFFFFF', self.clear.get(name, {}).get(node, 0), int(neon)])
+            L.append([('t:' if neon else 'm:') + name + '/' + mesh, comps(T), [round(v * k, 3) for v in s], self.slots[slot].lstrip('#') if neon else 'FFFFFF', 0 if neon else self.clear.get(name, {}).get(node, 0), int(neon)])
         return L
 def kits(names):
     """kits.json только из нужных предметов: целиком он весит 55 МБ."""
