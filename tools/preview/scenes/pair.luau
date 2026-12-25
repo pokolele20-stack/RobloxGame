@@ -1,8 +1,9 @@
 -- Сани на двоих, идёт настоящий код PairView: SCENE=pair strip.sh <что>_<мир>_<сани>. Кадров 30 в секунду.
 -- drive: сцена и старт у каюра. film: сцена у пассажира. shots: броски. stun: пятый удар подряд. catch: поимка и Бо. wild: дикий зверь впереди. seat: сани сбоку.
 local arg = string.split("--ARG", "_")
+if not snap then local Sim = require(game.ReplicatedStorage.Shared.Sim) local old = Sim.new Sim.new = function(...) s = old(...) return s end end
 local FPS, cut, snap, tapeOut = FPS or 30, cut or function() end, snap or function() end, tapeOut or done -- gui рисует shoot.sh, без записи плёнки
-local what, zone, sled = arg[1], tonumber(arg[2] or "1"), "sled_" .. (arg[3] or "start")
+local what, zone, sled = arg[1], tonumber(arg[2] or "1"), "sled_" .. (if arg[1] == "seats" then "start" else arg[3] or "start")
 local PairView, Double, Guard, Path3 = mod("PairView"), mod("Double"), mod("Guard"), mod("Path")
 local V3 = Vector3.new
 local cam = WS.CurrentCamera
@@ -48,7 +49,24 @@ local function begin(drive)
 	go(0.2) PairView.go(1)
 end
 cut("go")
-if what == "drive" then
+if what == "seats" then
+	-- shoot.sh pair:seats_1_1 pair:seats_1_5 pair:seats_1_9: двое на четырёх санях с этого номера, сбоку и сзади.
+	for i, item in require(game.ReplicatedStorage.Shared.Balance).sledList do
+		local first = tonumber(arg[3]) :: number
+		if i < first or i > first + 3 then continue end
+		sled = item.id
+		State.data.sled, State.data.sleds[sled] = sled, true
+		me.attrs.Sled = sled
+		begin(true) hold = 60 go(8)
+		root.CFrame = CFrame.new(0, -500, 0) -- shot рисует у root ещё одного человечка
+		local f = mod("Path").frame(s.d, s.x, 0)
+		cam.FieldOfView = 46
+		cam.CFrame = CFrame.lookAt((f * CFrame.new(16, 6, 9)).Position, (f * CFrame.new(0, 4, 1)).Position) shot(`seat{i}a`, "3d")
+		cam.CFrame = CFrame.lookAt((f * CFrame.new(-6, 7, 14)).Position, (f * CFrame.new(0, 4, 1)).Position) shot(`seat{i}b`, "3d")
+		RunView.leave() task.wait()
+	end
+	return done()
+elseif what == "drive" then
 	begin(true) go(5.4, true)
 elseif what == "film" then
 	-- Сначала едет каюр, его лента пишется. Потом тот же заезд смотрит пассажир.

@@ -686,7 +686,7 @@ local function passenger(player: Player, plot: Plot)
 	if d then
 		local t = os.clock()
 		Double.act(d, CFrame.identity, { hip = { 1.45, 1.35 }, knee = { 1.2, 1.05 }, arm = { 0.8, 1.25 + 0.15 * math.sin(t * 3) }, fold = 0.7, folds = { 0.7, 1.35 }, lean = 0.04 * math.sin(t * 2.1), neck = 0.03, splay = 0.25 })
-		d.root.CFrame = PairFilm.back(plot.party:seatFrame())
+		d.root.CFrame = plot.party:hindFrame() * CFrame.Angles(0, math.pi, 0)
 	end
 end
 

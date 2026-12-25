@@ -67,7 +67,7 @@ function Film.new(s: Sim.State, party: any): Film
 	local rig = Guard.rig :: Rig.Rig
 	local crawls = not rig:has("LegR") and not rig:has("LegFR") -- кракен: щупальца длиннее его самого
 	Guard.stand = HIT + Guard.reach() * (if rig.gait == "biped" then 1.25 elseif crawls then 2.6 else 0.95) - 4
-	return { t = 0, land = land, kick = kick, down = down, over = down + 0.15, home = Path.frame(s.d, s.x, 0), seat = party.seat, stride = 0, spray = 0, said = {} }
+	return { t = 0, land = land, kick = kick, down = down, over = down + 0.15, home = Path.frame(s.d, s.x, 0), seat = party.hind, stride = 0, spray = 0, said = {} }
 end
 
 local function wait(t: number): Flat
@@ -110,16 +110,12 @@ local function air(f: Film, t: number, from: CFrame): (Flat, CFrame)
 	local w = t * 21
 	local flail = Film.flat({ hip = { 0.5 + 0.8 * sin(w), 0.4 - 0.8 * sin(w) }, knee = { 0.8 + 0.5 * sin(w + 1), 0.8 - 0.5 * sin(w + 1) }, arm = { 1.7 + 0.9 * sin(w * 0.9), 1.7 - 0.9 * sin(w * 0.9) }, folds = { 0.35, 0.35 }, wide = { 0.95, 0.95 }, lean = 0.15 + 0.2 * sin(w * 0.6), neck = 0.25 })
 	local pose = Film.mix(STRUCK, flail, ease((u - 0.1) / 0.18))
-	local a, b = from.Position, f.home * V3(0, f.seat.Y + 3.6, f.seat.Z + 2.6)
+	local a, b = from.Position, f.home * V3(0, f.seat.Y + 0.6, f.seat.Z - 0.4)
 	local at = a:Lerp(b, u) + V3(0, 4 * 13.5 * u * (1 - u), 0)
 	local spin = TURNS * (1 - (1 - u) ^ 1.22)
 	return pose, CFrame.new(at) * f.home.Rotation * A(0, 0.5 * sin(pi * u), 0.28 * sin(pi * u)) * A(-spin, 0, 0)
 end
 
--- Где пассажир сидит: на задке, лицом назад.
-function Film.back(seat: CFrame): CFrame
-	return seat * CFrame.new(0, 3, 3) * A(0, pi, 0)
-end
 -- Воткнулся: q секунд после падения, sit: поза, в которую он сядет.
 local function stuck(q: number, seat: CFrame, sit: Flat): (Flat, CFrame)
 	local w, calm = q * 19, 1 - 0.5 * ease(q / 0.8)
@@ -130,7 +126,7 @@ local function stuck(q: number, seat: CFrame, sit: Flat): (Flat, CFrame)
 	})
 	local e = ease((q - 0.82) / (Film.SIT - 0.82))
 	local settle = -0.75 * exp(-9 * q) * math.cos(17 * q) + 0.25 * exp(-9 * math.max(0, q - Film.SIT + 0.12)) * sin(14 * math.max(0, q - Film.SIT + 0.12))
-	local at = seat * CFrame.new(0.9 * sin(pi * e), 3.6 - 0.6 * e - 1.0 * sin(pi * e) + settle, 2.6 + 0.4 * e)
+	local at = seat * CFrame.new(0.9 * sin(pi * e), 0.6 - 0.6 * e - 1.0 * sin(pi * e) + settle, 0.4 * e - 0.4)
 	return Film.mix(kicks, sit, ease((q - 0.95) / (Film.SIT - 0.95))), at * A(0, pi, 0) * A(0, 0, pi * (1 - e) + 0.1 * sin(w * 0.5) * (1 - e) * calm) * A(-0.3 * (1 - e), 0, 0)
 end
 
@@ -146,7 +142,7 @@ function Film.pal(f: Film, d: Double.Double, party: any, sit: Flat): boolean
 		local now, root = air(f, t, d.root.CFrame)
 		Film.put(d, now, nil, root)
 	elseif t < f.down + Film.SIT then
-		local pose, root = stuck(t - f.down, party:seatFrame(), sit)
+		local pose, root = stuck(t - f.down, party:hindFrame(), sit)
 		Film.put(d, pose, nil, root)
 	else
 		return false
@@ -274,7 +270,7 @@ function Film.step(f: Film, dt: number, party: any): number
 		Sound.play("near", 0.8)
 	end
 	if once(f, "down", f.down) then
-		local at = party:seatFrame() * V3(0, 1, 2.6)
+		local at = party:hindFrame() * V3(0, -2, -0.4)
 		Man.puff(at, 1.9)
 		Man.chunks(at, 9, 24, 1, f.home.Position.Y)
 		Fx.shake(3)

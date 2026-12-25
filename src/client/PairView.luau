@@ -556,7 +556,7 @@ local function pose(dt: number, s: Sim.State, party: any, phase: string)
 		v += ((g - a) * 13 * 13 - v * 13 * 1.35) * h
 		speed[i], at[i] = v, a + v * h
 	end
-	local seat = party:seatFrame()
+	local seat = party:hindFrame()
 	local f = film
 	if f and Film.pal(f, d, party, at) then
 		yLag, facing, turnV = seat.Position.Y, 0, 0
@@ -571,7 +571,7 @@ local function pose(dt: number, s: Sim.State, party: any, phase: string)
 	yLag += (seat.Position.Y - yLag) * (1 - exp(-dt * 16))
 	local loose = clamp(yLag - seat.Position.Y, -0.45, 1.3)
 	roll += (clamp(-s.vx / 210, -0.26, 0.26) - roll) * (1 - exp(-dt * 7))
-	local back = Film.back(seat) * CFrame.new(0, -0.9 * dodge, 1.8 * dodge)
+	local back = seat * A(0, pi, 0) * CFrame.new(0, -0.9 * dodge, 1.8 * dodge)
 	local root = CFrame.new(back.Position) * seat.Rotation * CFrame.new(0, loose + hop, 0) * A(0, pi + facing, 0) * A(0, 0, roll * math.cos(facing))
 	local now = table.clone(at)
 	if not PairView.drive and aim and not prey then
@@ -671,12 +671,12 @@ function PairView.join(span: number, base: CFrame)
 	fresh = true
 end
 local function shoulder(dt: number, s: Sim.State, party: any): (CFrame, number)
-	local seat = party.seat
+	local seat = party.hind
 	local follow = if fresh then 1 else 1 - exp(-dt * 11)
 	eyeX += (s.x - eyeX) * follow
 	eyeY += (s.y * 0.7 - eyeY) * (if fresh then 1 else 1 - exp(-dt * 9))
 	local base = Path.frame(s.d, eyeX, eyeY)
-	local pivot = base * V3(0, seat.Y + 3, seat.Z + 3)
+	local pivot = base * V3(0, seat.Y, seat.Z)
 	local rig = target(prey ~= nil)
 	-- Смотрит на зверя. Вдали объектив длиннее, иначе в него не прицелиться.
 	local subject = if rig then heart(rig).Position else base * V3(0, 9, 60)

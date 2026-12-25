@@ -18,6 +18,12 @@ local Stretch = require(script.Parent.Stretch)
 local Party = {}
 Party.__index = Party
 local MAX_SHOWN = 6
+-- Куда на задке садится пассажир, относительно места каюра: у каждых саней там своё украшение. Подобрано замером (tools/preview/seatfit.py): ничего не протыкает и сидит, а не висит.
+local HIND: { [string]: Vector3 } = {
+	sled_start = Vector3.new(0, 3, 3.25), sled_husky = Vector3.new(0, 3.6, 3.25), sled_moss = Vector3.new(0, 3.5, 3.25), sled_crystal = Vector3.new(0, 3.35, 5.75),
+	sled_sun = Vector3.new(0, 3.4, 4.25), sled_candy = Vector3.new(0, 3.75, 4), sled_lava = Vector3.new(0, 3.25, 3.5), sled_shroom = Vector3.new(0, 4.7, 3.25),
+	sled_comet = Vector3.new(0, 4.75, 2.75), sled_yeti = Vector3.new(0, 3, 4.25), sled_aurora = Vector3.new(0, 4, 3), sled_drakkar = Vector3.new(0, 3.5, 2.25),
+}
 local SLED = 0.8 -- сани меньше зверей: главные в кадре звери
 local SOLO = 12 -- шире этого зверь занимает весь ряд
 local TALL = 11 -- выше этого рост в заезде прибавляется втрое медленнее: взрослый великан в полный рост один закрывал полдороги
@@ -91,6 +97,7 @@ function Party.new(team: { Member }, sled: string): Party
 	local self: any = setmetatable({ pets = {}, lines = {}, pitch = 0, yaw = 0, bank = 0, cower = 0, tilt = 0, gust = 0, gustV = 0, frame = CFrame.identity, sway = 0, swayV = 0, clock = 0, past = {}, jolt = nil }, Party)
 	self.sled = Rig.new(sled, Rig.tall(sled) * SLED)
 	self.seat = ((self.sled.model:GetAttribute("seat") :: Vector3?) or Vector3.new(0, 2.4, 0.6)) * SLED
+	self.hind = self.seat + (HIND[sled] or Vector3.new(0, 3, 3))
 
 	table.sort(team, function(a, b)
 		return Party.reach(a, 6, 1) > Party.reach(b, 6, 1)
@@ -413,6 +420,9 @@ end
 
 function Party.seatFrame(self: any): CFrame
 	return self.frame * CFrame.new(self.seat)
+end
+function Party.hindFrame(self: any): CFrame
+	return self.frame * CFrame.new(self.hind)
 end
 
 function Party.destroy(self: any)
