@@ -461,9 +461,8 @@ function Hunt.run(s: Hunter, dt: number, at: CFrame, speed: number, before: numb
 			q.p = here * V3(l.a.X + q.x, 0, l.a.Z + q.z)
 			spot = V3(l.a.X + q.x, 0, l.a.Z + q.z)
 			a.hit -= 0.2 * m.hit * s.k -- удары частые: сильнее, и пружина не успевала бы распрямиться
-			local onStep: any = a.onStep
-			if type(onStep) == "function" then
-				onStep((at * CFrame.new(spot.X, 0.2, spot.Z)).Position, heavy)
+			if type(a.onStep) == "function" then
+				(a.onStep :: any)((at * CFrame.new(spot.X, 0.2, spot.Z)).Position, heavy)
 			end
 		end
 		if q.on then
@@ -640,5 +639,11 @@ function Hunt.ankle(shank: CFrame, want: CFrame): ({ number }, boolean)
 	return euler(r), true
 end
 
+-- Кость на пути от одной позы к другой. k: от 0 до 1.
+function Hunt.blend(from: { number }, to: { number }, k: number): { number }
+	return euler(CFrame.fromEulerAnglesYXZ(from[1], from[2] or 0, from[3] or 0):Lerp(CFrame.fromEulerAnglesYXZ(to[1], to[2] or 0, to[3] or 0), k))
+end
+-- Как сжимаются пальцы, когда рука берёт: поворот на правой руке, на левой зеркально.
+Hunt.GRIP = { Fingers = { -0.55, 0, 0 }, Thumb = { -0.35, -0.35, 0 } } :: { [string]: { number } }
 Hunt.MANNER = MANNER
 return Hunt

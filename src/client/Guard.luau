@@ -54,9 +54,10 @@ local sway, swayV = 0, 0 -- на какой он стороне сейчас: о
 local wish = 0 -- сколько секунд подряд сани держатся на его стороне
 
 -- Выход: откуда прыгает относительно места приземления. back назад, y вверх (минус: из-под земли), arc высота дуги.
-local ENTER: { [string]: { back: number, y: number, arc: number, lead: number?, fly: number?, from: number? } } = {
+-- climb: какую часть выхода он лезет на арку с той стороны, from: с какой доли прыжка поза начинается, когда он с неё падает.
+local ENTER: { [string]: { back: number, y: number, arc: number, lead: number?, fly: number?, from: number?, climb: number? } } = {
 	yeti_king = { back = 125, y = 0, arc = 66 }, -- перемахивает через ворота с рогами и садится перед ними
-	storm_wolf = { back = 130, y = 0, arc = 40, fly = 0.62, from = 0.45 }, -- у ворот мира спрыгивает с арки: виден с первого кадра и падает тяжело
+	forest_leshy = { back = 130, y = 0, arc = 40, fly = 1.05, from = 0.45, climb = 0.52 }, -- перелезает через ворота мира, как паук: сначала над аркой рога и глаза, потом весь он, и валится на дорогу
 	crystal_dimetrodon = { back = 6, y = -34, arc = 17, fly = 0.8 }, -- пробивает дорогу снизу
 	dune_ammit = { back = 14, y = -36, arc = 20, fly = 0.8 },
 	candy_kraken = { back = 0, y = -46, arc = 4, fly = 0.56 },
@@ -83,9 +84,15 @@ end
 local INK = Color3.fromHex("0B0620")
 local pace = 0 -- с какой скоростью бежит на самом деле
 
+-- Кто хватает рукой, а не лапой. В мерках модели: где кисть относительно корпуса, когда рука вытянута, сколько от запястья до низа ладони и до кончиков согнутых пальцев.
+local HAND: { [string]: { x: number, z: number, drop: number, long: number } } = {
+	forest_leshy = { x = 5.4, z = 9.8, drop = 1.7, long = 4.6 },
+}
+
 local SWELL = 0.4 -- сколько вспухает дорога, прежде чем лопнуть
 local pit: Pit.Pit? = nil -- воронка, из которой он вышел: остаётся лежать на дороге
 local begun = false
+local off = true -- уже оттолкнулся от арки
 local hole = 0 -- где она на трассе
 -- Дальше не едет, но и в дорогу не уходит. Рост из-под земли: быстрый вылет, верх чуть раньше середины, вниз с разгоном.
 local TOP = 0.46
@@ -181,6 +188,7 @@ function Guard.spawn(index: number, big: number, lead: number?, open: boolean?)
 	Guard.clear()
 	local z = Zones.list[index]
 	local rig = Rig.new(z.guard, Rig.heightFor(z.guard, z.guardSize * big), nil, if big > 1 then "gold" else "normal", z.guard)
+	rig.anim.hunter = true -- бежит как хранитель: лапы стоят в мире (Hunt)
 	rig.anim.onStep = function(at: Vector3, heavy: number)
 		if Guard.lead < 75 then
 			local near = 1 - Guard.lead / 80
@@ -197,10 +205,10 @@ function Guard.spawn(index: number, big: number, lead: number?, open: boolean?)
 	Guard.half = (rig.full or rig.size).X * 0.57 -- на бегу хвост и крылья ходят шире, чем в покое
 	Guard.ASIDE = math.max(30, Guard.half + 9)
 	begun, landed, roar = false, false, 0
-	Guard.pre = if (ENTER[z.guard] or ENTER.storm_wolf).y < 0 then SWELL else 0
+	Guard.pre = if (ENTER[z.guard] or ENTER.forest_leshy).y < 0 then SWELL else 0
 	enter = -Guard.pre
-	Guard.tall = if open then 0 else (ENTER[z.guard] or ENTER.storm_wolf).y
-	Guard.fly = if open or index == 1 then FLY else (ENTER[z.guard] or ENTER.storm_wolf).fly or FLY
+	Guard.tall = if open then 0 else (ENTER[z.guard] or ENTER.forest_leshy).y
+	Guard.fly = if open or index == 1 then FLY else (ENTER[z.guard] or ENTER.forest_leshy).fly or FLY
 	Guard.x, cleared = 0, 0
 	vx, sway, swayV, wish = 0, 0, 0, 0
 	fix = Vector3.zero
@@ -208,7 +216,7 @@ function Guard.spawn(index: number, big: number, lead: number?, open: boolean?)
 	gate = if open then { d = math.huge, top = 0, half = 0 } elseif index == 1 then START else { d = z.start, top = GATE.top, half = GATE.half }
 	lastD, pace = nil, 0
 	if lead then
-		Guard.lead = math.clamp(lead, 10, (ENTER[z.guard] or ENTER.storm_wolf).lead or LEAD)
+		Guard.lead = math.clamp(lead, 10, (ENTER[z.guard] or ENTER.forest_leshy).lead or LEAD)
 	end
 end
 
@@ -267,7 +275,7 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	end
 	-- Пока идёт выход, хранитель держится на виду, потом занимает своё место.
 	if enter < Guard.ENTER + 0.5 then
-		lead = math.min(lead, if start and Guard.stand then lead else (ENTER[rig.id] or ENTER.storm_wolf).lead or LEAD)
+		lead = math.min(lead, if start and Guard.stand then lead else (ENTER[rig.id] or ENTER.forest_leshy).lead or LEAD)
 	end
 	-- Отстаёт не быстрее, чем уезжают сани: назад по дороге он не скользит.
 	Guard.lead = if start then lead else math.min(Guard.lead + (lead - Guard.lead) * (1 - math.exp(-dt * 4)), Guard.lead + s.v * dt)
@@ -341,9 +349,10 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	local speed = if start then 0 else math.clamp(pace, 0, s.v * 1.5) * 1.1
 	local u = enter / Guard.fly
 	local breach = 0
+	local scale = 0 -- ещё лезет на ворота: от 1 до 0
 	if u < 1 then
 		-- Выход: дуга от своего места до дороги, над воротами.
-		local e = ENTER[rig.id] or ENTER.storm_wolf
+		local e = ENTER[rig.id] or ENTER.forest_leshy
 		local power = if start then 2 else 1.6
 		if not begun then
 			begun = true
@@ -365,11 +374,8 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 			if e.from and not start and (gate :: any).d < math.huge then
 				-- Оттолкнулся от арки: дальше только падает, всё быстрее.
 				over.back = over.land - (gate :: any).d - 6
-				over.arc = GATE.top - 8
-				local top = Path.frame((gate :: any).d, 0, GATE.top - 8)
-				Fx.burst(top, 26, { color = TrackView.ground(over.land), size = 4, life = 1, speed = 30, smoke = true })
-				Alive.chips(top, Vector3.zero, 10)
-				Sound.play("step", 0.5, 1.4)
+				over.arc = GATE.top - 27
+				off = false
 			end
 			if e.y > 0 then
 				Fx.shake(1.6)
@@ -383,8 +389,33 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 		Guard.lead = math.max(10, s.d - 4 - over.land)
 		up = if e.y < 0 then rise(out, e.y, e.arc) else e.y * (1 - way) + over.arc * 4 * u * (1 - u)
 		if e.from and not start and (gate :: any).d < math.huge then
-			out = e.from + (1 - e.from) * u
-			up = over.arc * (1 - (0.3 + 0.7 * u) ^ 2) / 0.91
+			local climb = e.climb or 0
+			local v = math.clamp((u - climb) / (1 - climb), 0, 1)
+			out = e.from + (1 - e.from) * v
+			up = over.arc * (1 - (0.3 + 0.7 * v) ^ 2) / 0.91
+			d = over.land - over.back * (1 - v)
+			scale = if climb > 0 then math.clamp(1 - u / climb, 0, 1) else 0
+			-- Руки держатся за перекладину, пока он не перевалился через неё.
+			local hold = 1 - math.clamp(v / 0.16, 0, 1)
+			local hands: { [number]: any } = {}
+			for side = -1, 1, 2 do
+				hands[side] = { at = Path.frame((gate :: any).d - 2, 11 * side, over.arc + 4), k = hold * hold, fist = 0.8 }
+			end
+			rig.anim.clasp = if hold > 0 then hands else nil
+			if scale == 0 and not off then
+				off = true
+				local top = Path.frame((gate :: any).d, 0, GATE.top - 8)
+				Fx.burst(top, 26, { color = TrackView.ground(over.land), size = 4, life = 1, speed = 30, smoke = true })
+				Alive.chips(top, Vector3.zero, 10)
+				Sound.play("step", 0.5, 1.4)
+			end
+			if scale > 0 then
+				-- Лезет с той стороны рывками: перехват, подтянулся, ещё перехват.
+				local k = 1 - scale
+				k -= 0.07 * math.sin(k * 4 * math.pi)
+				d -= 17 * (1 - k)
+				up -= 30 * (1 - k)
+			end
 		end
 		Guard.up = math.max(0, up)
 		if e.y > 0 then
@@ -480,6 +511,14 @@ function Guard.catch(dt: number, t: number, s: Sim.State, d: number, sled: CFram
 	local up = 0.34 * rig.height * 4 * u * (1 - u)
 	Guard.lead = back
 	anim.side = Guard.side
+	-- Рука тянется к саням ещё в прыжке, ложится на задок сразу за спиной игрока и сжимается.
+	local hand = HAND[rig.id]
+	local grasp = if hand then sled * CFrame.new(0, deck + hand.drop * rig.scale, free + hand.long * rig.scale) else CFrame.identity
+	local function ease(w: number): number
+		w = math.clamp(w, 0, 1)
+		return w * w * (3 - 2 * w)
+	end
+	anim.clasp = if hand then { [Guard.side] = { at = grasp, k = ease((t - strike + 0.3) / 0.3), fist = ease((t - strike - 0.04) / 0.16) } } else nil
 	anim.vault, anim.floor, anim.up = false, 0, up
 	anim.tau = if u >= 1 then nil elseif t < ready then t / ready - 1 else u
 	if t < ready then
@@ -501,7 +540,12 @@ function Guard.catch(dt: number, t: number, s: Sim.State, d: number, sled: CFram
 				paw = leg
 			end
 		end
-		if paw then
+		if hand then
+			-- Корпус встаёт там, откуда рука дотягивается до задка саней вытянутой вперёд, а кисть своё место держит сама.
+			local off = grasp.Position - (Path.frame(d - back, Guard.x, 0) * CFrame.new(Guard.side * hand.x * rig.scale, 0, -hand.z * rig.scale)).Position
+			fix += (Vector3.new(off.X, 0, off.Z) - fix) * (1 - math.exp(-dt * 9))
+			fix = if fix.Magnitude > 24 then fix.Unit * 24 else fix
+		elseif paw then
 			anim.pin = deck / paw.len
 			-- Пальцы ложатся на задок сразу за спиной игрока, а не на него. У рук длина кисти в Ground не измерена.
 			local toe = if paw.toe > 0 then paw.toe else rig.height * 0.22

@@ -11,7 +11,7 @@ local Acting = require(script.Parent.Acting)
 local Hunt = require(script.Parent.Hunt)
 
 type Part = { name: string, i: number, depth: number, side: number, seg: number, row: number, dir: Vector3 }
-type Leg = { name: string, parent: number?, bones: { string }, h: Vector3, a: Vector3, toe: number, heel: number, up: number, half: number, room: number, steep: number, tight: boolean, l1: number, l2: number, f1: number, f2: number, bend: number, len: number, high: number, stilt: number, side: number, off: number, front: boolean, down: boolean }
+type Leg = { name: string, parent: number?, bones: { string }, h: Vector3, a: Vector3, toe: number, heel: number, up: number, half: number, room: number, steep: number, tight: boolean, l1: number, l2: number, f1: number, f2: number, bend: number, len: number, high: number, stilt: number, side: number, off: number, front: boolean, down: boolean, tip: Vector3? }
 type Bones = { [string]: { number } }
 
 local Beast = {}
@@ -686,8 +686,22 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		o.ears, o.tail = -0.75, 0.25 + 0.1 * sin(t * 1.4)
 		o.spread, o.beat = 0.9 * snarl + 0.25, 0.2 * sin(t * 3)
 		o.flash = snarl * 0.5
+		local held = if a.clasp then a.clasp[a.side or 1] else nil
+		if held then -- держит рукой: наклоняется над санями
+			local side = a.side or 1
+			o.pitch -= 0.3 * held.k
+			o.lift -= 0.1 * held.k
+			o.roll -= 0.06 * side * held.k
+			o.neck += 0.28 * held.k
+			o.look -= 0.15 * side * held.k
+			for _, l in legs do
+				if l.front and l.side == side and l.down then -- нога отступает, чтобы не закрывать руку
+					foot[l.name] = { 0, 0.42 * held.k, 0 }
+				end
+			end
+		end
 		for _, l in legs do
-			if (l.front or #legs == 2) and l.side == (a.side or 1) then
+			if not held and (l.front or #legs == 2) and l.side == (a.side or 1) then
 				foot[l.name] = { a.pin or 0.25, -0.35, 0 }
 			end
 		end
@@ -1228,6 +1242,21 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		local inverse = shift:Inverse()
 		for _, l in legs :: { Leg } do
 			if gaitName ~= "ape" and string.sub(l.name, 1, 3) == "Arm" then
+				-- Рука, которой хранитель берёт: кисть приходит в точку мира, пальцы сжимаются.
+				local clasp = if hunt and a.clasp then a.clasp[l.side] else nil
+				if clasp then
+					local base = world(l.parent)
+					local want = (at * shift):ToObjectSpace(clasp.at)
+					local r1, r2, shank = Hunt.solve(nil, l, base, if l.parent then nodes[l.parent].home else Vector3.zero, want.Position)
+					local r3 = Hunt.ankle(shank, want.Rotation)
+					for i, r in { r1, r2, r3 } do
+						pose[l.bones[i]] = Hunt.blend(pose[l.bones[i]] or ZERO, r, clasp.k)
+					end
+					local s = string.sub(l.name, 4, 4)
+					for name, r in Hunt.GRIP do
+						pose[name .. s] = Hunt.blend(pose[name .. s] or ZERO, { r[1], r[2] * l.side, r[3] * l.side }, clasp.k * clasp.fist)
+					end
+				end
 				continue
 			end
 			local f = steps[l.name]
@@ -1253,8 +1282,9 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				-- Высоту щиколотки даёт сама стопа: нижняя точка повёрнутой лапы лежит на дороге и не едет, пока лапа через неё перекатывается.
 				local turn = CFrame.Angles(0, if act then act.twist[l.name] or 0 else hunt.twist[l.name] or 0, 0)
 				local tilt = CFrame.Angles(lean, 0, 0)
-				if l.tip then -- щупальце: кончик лежит на дороге, в переносе закручен вверх
-					tilt = CFrame.fromAxisAngle(l.tip:Cross(Vector3.yAxis), hunt.fold[l.name] or 0)
+				local tip = l.tip
+				if tip then -- щупальце: кончик лежит на дороге, в переносе закручен вверх
+					tilt = CFrame.fromAxisAngle(tip:Cross(Vector3.yAxis), hunt.fold[l.name] or 0)
 				end
 				local flat = turn * tilt
 				local lift = if act then min(f[1] * l.len, l.room) else f[1] * l.len

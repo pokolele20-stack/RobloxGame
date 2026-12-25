@@ -154,7 +154,7 @@ function Advice.after(data: any, s: any, result: any): (string, Stat?)
 		return L.t("why_basket"), Advice.pick(data, { "sled" })
 	end
 	local guard = Zones.list[s.zone or Zones.indexAt(result.distance)].guard
-	return L.t("why_slow", L.name(PetData.pets[guard])), Advice.pick(data, { "tread", "runners", "sled" })
+	return L.t("why_slow", L.guard(guard)), Advice.pick(data, { "tread", "runners", "sled" })
 end
 
 return Advice

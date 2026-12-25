@@ -1476,7 +1476,7 @@ function Hud.askRevive(s: any)
 	end
 	local f = Ui.box(over, UDim2.new(0.5, 0, 1, -24), UDim2.fromOffset(640, 230), V2(0.5, 1))
 	reviveFrame = f
-	local who = L.t("caught", L.name(PetData.pets[Zones.list[s.zone].guard]))
+	local who = L.t("caught", L.guard(Zones.list[s.zone].guard))
 	Ui.title(f, who, UDim2.fromScale(0.5, 0), Ui.fitpx(who, 620, 56, true), V2(0.5, 0))
 	Ui.text(f, L.t("caught_at", L.far(s.d)), UDim2.fromOffset(0, 60), UDim2.new(1, 0, 0, 32), 26, { over = true, color = C.yellow })
 	local free = State.data and ((State.data.freeRevive and s.revives == 0) or State.data.calls > 0)
