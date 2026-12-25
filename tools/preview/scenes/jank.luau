@@ -6,7 +6,7 @@ local function wrap(name, key)
 	table.insert(names, label) cost[label] = { 0 }
 	m[key] = function(...) local a = os.clock() local r = table.pack(old(...)) local t = cost[label] t[#t] += (os.clock() - a) * 1000 return table.unpack(r, 1, r.n) end
 end
-for _, w in { "TrackView.update", "Alive.road", "Alive.item", "Guard.chase", "Party.run", "Party.step", "Animator.step", "Beast.step", "Fx.update", "World.update", "Hud.ride", "Rig.flush", "Rig.static", "Rig.new", "Lessons.update", "Aura.update" } do
+for _, w in { "TrackView.update", "HillView.update", "HillView.start", "Alive.road", "Alive.item", "Guard.chase", "Party.run", "Party.step", "Animator.step", "Beast.step", "Fx.update", "World.update", "Hud.ride", "Rig.flush", "Rig.static", "Rig.new", "Lessons.update", "Aura.update" } do
 	local a, b = string.match(w, "(%w+)%.(%w+)") local okay, m = pcall(mod, a) if okay and type(m) == "table" and m[b] then wrap(a, b) end
 end
 Hud.init()
@@ -14,7 +14,7 @@ local pets, t = team({ "void_tarasque:normal:9000", "crystal_dragon:normal:9000"
 local s local old = Sim.new Sim.new = function(...) s = old(...) return s end
 State.set(state({ speed = 9e6, pets = pets, team = t, best = 9000, runs = 9, sled = "sled_husky", sleds = { sled_husky = true } }))
 RunView.begin(false, 977, State.data.stats)
-s.d = 3300
+s.d = tonumber("--ARG") or 3300 -- jank:<с какого метра>: горки на 0,4 и 0,78 длины мира
 local made, killed, who, late = 0, 0, {}, false
 WS.DescendantAdded:Connect(function(o) made += 1 if late then local k = if o.Parent and o.Parent:IsA("Model") then o.Parent.Name else o.ClassName .. " " .. o.Name who[k] = (who[k] or 0) + 1 end end) WS.DescendantRemoving:Connect(function() killed += 1 end)
 local rows, adds, dels = {}, {}, {}
