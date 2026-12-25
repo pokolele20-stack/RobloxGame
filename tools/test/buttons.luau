@@ -1734,7 +1734,7 @@ local function pets()
 	list.CanvasPosition = Vector2.new(0, 1e5)
 	task.wait(0.6)
 	local all = cards()
-	check("у последней карточки есть картинка", #all > 70 and all[#all]:FindFirstChild("Pet"), #all)
+	check("у последней карточки есть картинка", #all > 0 and all[#all].LayoutOrder > 70 and all[#all]:FindFirstChild("Pet"), #all) -- построены только ряды на виду и рядом
 	-- Полно: самый слабый уходит и оставляет лакомство.
 	local cap = if player:GetAttribute("Pass_Nests") then Balance.PET_CAP_PASS else Balance.PET_CAP
 	for _ = P.petCount(data) + 1, cap do

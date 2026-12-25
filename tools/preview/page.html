@@ -90,7 +90,7 @@ function gui(o,par){const ch=o.c||[],one=t=>ch.find(c=>c.t==t),e=document.create
  if(o.t=='ScrollingFrame'||o.cl){e.style.overflow='hidden'}
  if(gl){host=document.createElement('div');host.style.cssText='display:flex;flex-wrap:wrap;justify-content:flex-start;align-content:flex-start';host.style.gap=gl.p[1]+'px';host._grid=gl;e.append(host)}
  if(ll){host=document.createElement('div');host.style.cssText='display:flex;flex-direction:column;align-items:flex-start';host.style.gap=ll.v1+'px';host._list=1;e.append(host)}
- if(pad&&host!=e)host.style.padding=pad.v1.map(x=>x+'px').join(' ');
+ if(pad&&host==e){const[t,r,b,l]=pad.v1;host=document.createElement('div');host.style.cssText=`position:absolute;top:${t}px;right:${r}px;bottom:${b}px;left:${l}px`;e.append(host)}else if(pad)host.style.padding=pad.v1.map(x=>x+'px').join(' ');
  (gl||ll?[...ch].sort((a,b)=>(a.lo||0)-(b.lo||0)):ch).filter(c=>c.a).forEach(c=>gui(c,host))}
 window.small=small;window.need=need;
 // Для ролика (tools/promo/trailer/page.js): те же детали, шкуры и камера, но сцена живёт между кадрами.
