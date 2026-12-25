@@ -35,6 +35,7 @@ local Hud = {
 	training = false, -- идёт тренировка или игра на дорожке: заезд, окна и круги лагеря ждут
 	milling = false, -- из них именно игра на дорожке, ставит Mill
 	mill_ = nil :: ((boolean?) -> ())?, -- играть на дорожке, ставит Main. true: по шагу обучения
+	snow_ = nil :: (() -> ())?, -- кнопка снежка, ставит Snow
 	leaveMill = nil :: (() -> ())?, -- сойти с дорожки, ставит CampView
 	onMill = nil :: (() -> ())?, -- игра кончилась или не началась, игрок бежит в лагере, ставит CampView
 	goMill = nil :: (() -> ())?, -- встать на неё, ставит CampView
@@ -355,6 +356,44 @@ local function showTip(data: any)
 	end)
 end
 
+-- Круглая кнопка действия: картинка, слово и клавиша над ней. Стикер рисуется крупнее значка.
+local function big(parent: Instance, text: string, key: string, pic: string, turn: number, pos: UDim2, size: number, color: Color3, act: () -> ()): Ui.Button
+	local b = Ui.button(parent, text, pos, UDim2.fromOffset(size, size), color, act, { anchor = V2(1, 1), px = Ui.fitpx(text, size * 0.76, size * 0.21, true), pic = "octo" })
+	b.label.Position, b.label.Size = UDim2.fromScale(0, 0.58), UDim2.fromScale(1, 0.3)
+	local face = b.label.Parent :: Frame
+	face.ZIndex = 3
+	Ui.pic(face, pic, UDim2.fromScale(0.5, 0.36), UDim2.fromScale(0.44, 0.44), nil, V2(0.5, 0.5)).Rotation = turn
+	if not mobile then
+		Ui.tag(b.frame, key, UDim2.fromScale(0.5, 0), 17, Ui.WHITE, V2(0.5, 0.6)).ZIndex = 4
+	end
+	return b
+end
+
+-- Кнопка снежка: в лагере справа от старта, в заезде слева от прыжка. Одна на бросок, пинок и «выбраться».
+local SNOW: { [string]: { string } } = { throw = { "snow_throw", "snow_mitt", "F" }, kick = { "snow_kick", "snow_hero", "F" }, out = { "snow_out", "snow_hero", "Space" } }
+type SnowButton = { b: Ui.Button, pics: { [string]: ImageLabel }, key: ImageLabel?, kind: string? }
+local function snowButton(parent: Instance, pos: UDim2, size: number, anchor: Vector2): SnowButton
+	local b = Ui.button(parent, "", pos, UDim2.fromOffset(size, size), C.cyan, function()
+		if Hud.snow_ then
+			Hud.snow_()
+		end
+	end, { anchor = anchor, px = 22, pic = "octo" })
+	b.label.Position, b.label.Size = UDim2.fromScale(0, 0.64), UDim2.fromScale(1, 0.26);
+	(b.label.Parent :: Frame).ZIndex = 3
+	local pics = {}
+	for _, name in { "snow_mitt", "snow_hero" } do
+		pics[name] = Ui.sticker(b.frame, name, UDim2.fromScale(0.5, 0.34), UDim2.fromOffset(size * 0.86, size * 0.86), V2(0.5, 0.5))
+		pics[name].ZIndex = 2
+	end
+	b.frame.Visible = false
+	local key = nil
+	if not mobile then
+		key = Ui.tag(b.frame, "Space", UDim2.fromScale(0.5, 0), 17, Ui.WHITE, V2(0.5, 0.6));
+		(key :: ImageLabel).ZIndex = 4
+	end
+	return { b = b, pics = pics, key = key, kind = nil }
+end
+
 local function buildCamp()
 	local safe
 	camp, safe = Ui.screen("Camp", 1)
@@ -458,6 +497,7 @@ local function buildCamp()
 	Ui.sticker(potions.frame, "potion_speed", UDim2.fromOffset(92, 40), UDim2.fromOffset(100, 100)).Rotation = 8
 	Ui.text(potions.frame, L.t("potions"), UDim2.new(0, 6, 1, -40), UDim2.new(1, -12, 0, 28), Ui.fitpx(L.t("potions"), 136, 25, true))
 	refs.potions = potions
+	refs.snowCamp = snowButton(camp, UDim2.new(0.5, 160, 1, -24), 100, V2(0, 1))
 	refs.potionCount = Ui.tag(potions.frame, "00", UDim2.new(1, 8, 0, -12), 22, C.red, V2(1, 0), 5)
 	-- Стартовый набор: волк крупно, под ним ценник.
 	local starter = Ui.button(camp, "", UDim2.new(1, -24, 1, -24), UDim2.fromOffset(172, 142), C.orange, function()
@@ -519,18 +559,7 @@ local function buildRide()
 	refs.comboCoins = Ui.text(refs.combo, "", UDim2.fromOffset(0, 42), UDim2.new(1, 0, 0, 24), 20, { color = C.yellow })
 	refs.comboScale = Ui.scale(refs.combo)
 	-- Рывок и прыжок. Рывок наливается цветом снизу, пока копятся силы.
-	local function big(text: string, key: string, pic: string, turn: number, pos: UDim2, size: number, color: Color3, act: () -> ()): Ui.Button
-		local b = Ui.button(ride, text, pos, UDim2.fromOffset(size, size), color, act, { anchor = V2(1, 1), px = Ui.fitpx(text, size * 0.76, size * 0.21, true), pic = "octo" })
-		b.label.Position, b.label.Size = UDim2.fromScale(0, 0.58), UDim2.fromScale(1, 0.3)
-		local face = b.label.Parent :: Frame
-		face.ZIndex = 3
-		Ui.pic(face, pic, UDim2.fromScale(0.5, 0.36), UDim2.fromScale(0.44, 0.44), nil, V2(0.5, 0.5)).Rotation = turn
-		if not mobile then
-			Ui.tag(b.frame, key, UDim2.fromScale(0.5, 0), 17, Ui.WHITE, V2(0.5, 0.6)).ZIndex = 4
-		end
-		return b
-	end
-	local nitro = big(L.t("mush"), "Shift", "rush", 0, UDim2.new(1, -26, 1, -24), 160, C.slate, function()
+	local nitro = big(ride, L.t("mush"), "Shift", "rush", 0, UDim2.new(1, -26, 1, -24), 160, C.slate, function()
 		Controls.nitro = true
 	end)
 	refs.nitro = nitro
@@ -539,7 +568,8 @@ local function buildRide()
 	local full = (nitro.frame :: any).Fill:Clone() :: ImageLabel
 	full.AnchorPoint, full.Position, full.Size, full.Parent = V2(0, 1), UDim2.fromScale(0, 1), UDim2.fromOffset(160, 160), tide
 	refs.energy, refs.energyFill = tide, full
-	refs.jump = big(L.t("jump"), "Space", "arrow", -90, UDim2.new(1, -200, 1, -24), 118, C.blue, function()
+	refs.snowRide = snowButton(ride, UDim2.new(1, -332, 1, -24), 118, V2(1, 1))
+	refs.jump = big(ride, L.t("jump"), "Space", "arrow", -90, UDim2.new(1, -200, 1, -24), 118, C.blue, function()
 		Controls.jump = true
 	end)
 	refs.rideHint = Ui.panel(ride, UDim2.new(0.5, 0, 1, -40), UDim2.fromOffset(0, 54), C.yellow, V2(0.5, 1))
@@ -635,6 +665,35 @@ function Hud.belt(on: boolean)
 		showTip(State.data)
 	end
 	Hud.quiet(quiet)
+end
+
+-- Что сейчас делает кнопка снежка: throw, kick, out или ничего.
+function Hud.snow(kind: string?, riding: boolean?)
+	for i, s in { refs.snowCamp, refs.snowRide } :: { SnowButton } do
+		local now = if (i == 2) == (riding == true) then kind else nil
+		if s.kind == now then
+			continue
+		end
+		s.kind = now
+		s.b.frame.Visible = now ~= nil
+		if now then
+			local row = SNOW[now]
+			s.b.label.Text = L.t(row[1])
+			s.b.label.TextSize = Ui.fitpx(s.b.label.Text, 86, 22, true)
+			for name, pic in s.pics do
+				pic.Visible = name == row[2]
+			end
+			local word = s.key and s.key:FindFirstChildWhichIsA("TextLabel", true)
+			if s.key and word then
+				word.Text = row[3]
+				s.key.Size = UDim2.fromOffset(Ui.wide(row[3], 17) + 22, s.key.Size.Y.Offset)
+			end
+			if not Env.test then
+				s.b.scale.Scale = 0.6
+				Ui.tween(s.b.scale, 0.25, { Scale = 1 })
+			end
+		end
+	end
 end
 
 -- Свернуть или развернуть панель лагеря.

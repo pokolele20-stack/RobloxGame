@@ -27,6 +27,7 @@ local Giants = require(script.Parent.Giants)
 local World = require(script.Parent.World)
 local Fx = require(script.Parent.Fx)
 local Sound = require(script.Parent.Sound)
+local SnowTrail = require(script.Parent.SnowTrail)
 local Controls = require(script.Parent.Controls)
 local State = require(script.Parent.State)
 local Hud = require(script.Parent.Hud)
@@ -202,7 +203,7 @@ local function updateWild(dt: number, s: Sim.State)
 end
 
 -- crew: готовая упряжка из фильма. Её звери бегут дальше с того же шага, и на стыке не надо строить новых.
-function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, done: { number }?, crew: any, home: number?, open: number?, calm: boolean?)
+function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, done: { number }?, crew: any, home: number?, open: number?, calm: boolean?, marks: { any }?)
 	-- home: из какого мира едем, open: последний открытый, calm: великаны новичка не трогают.
 	local start = home or 1
 	local s = Sim.new(seed, stats, intro, done, start, open, calm)
@@ -235,6 +236,7 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	World.zone(start)
 	World.setEvent(event)
 	Lessons.reset()
+	SnowTrail.begin(marks)
 	Hud.runStart(sim :: any, intro)
 	Sound.play("roar")
 	Sound.music("run")
@@ -242,6 +244,7 @@ end
 
 local function stop()
 	phase = "off"
+	SnowTrail.finish()
 	Lessons.reset()
 	RunView.active = false
 	if film then
@@ -746,6 +749,7 @@ function RunView.update(dt: number)
 		input.revive, saved = saved, false
 		dt, input = Tape.write(tape, real, dt, input)
 		Tape.ride(s, dt, input, react)
+		SnowTrail.pass(s)
 		if Tape.full(tape) then
 			send()
 		end

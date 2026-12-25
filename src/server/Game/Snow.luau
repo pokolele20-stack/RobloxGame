@@ -93,8 +93,9 @@ local function land(player: Player, aim: Vector3, by: string?, from: number, who
 	end
 end
 
-local function fly(from: number, to: number, aim: Vector3, t: number, big: boolean?)
+local function fly(from: number, to: number, aim: Vector3, t: number, big: boolean?): number
 	Push("Snow.Ball"):FireAll({ from = from, to = to, at = aim, t = t, big = big })
+	return t + (if from == Rules.BO then Rules.BO_WIND else Rules.WIND)
 end
 
 -- Кинули в Бо. Он терпит, отвечает, а на третий раз лепит большой ком.
@@ -105,8 +106,7 @@ local function bo(player: Player, at: Vector3)
 	end
 	local b = body(player)
 	local t = Rules.flight(far)
-	fly(player.UserId, Rules.BO, Snow.BO, t)
-	Snow.delay(t + 0.9, function()
+	Snow.delay(fly(player.UserId, Rules.BO, Snow.BO, t) + 0.5, function()
 		local now, way = Snow.place(player)
 		if not now or where(player) ~= "camp" or b.frozen > 0 then
 			return
@@ -114,9 +114,8 @@ local function bo(player: Player, at: Vector3)
 		b.bo += 1
 		local big = b.bo % Rules.COUNT == 0
 		local back = Rules.flight((Snow.BO - now).Magnitude) + (if big then 0.35 else 0)
-		local aim = now + way * Vector3.new(1, 0, 1) * back
-		fly(Rules.BO, player.UserId, aim, back, big)
-		Snow.delay(back, land, player, aim, nil, Rules.BO, big)
+		local aim = now + way * Vector3.new(1, 0, 1) * (back + Rules.BO_WIND)
+		Snow.delay(fly(Rules.BO, player.UserId, aim, back, big), land, player, aim, nil, Rules.BO, big)
 	end)
 end
 
@@ -160,9 +159,8 @@ local function throw(player: Player, id: number)
 	b.next = now + Rules.COOL
 	local t = Rules.flight((aim - at).Magnitude)
 	way *= Vector3.new(1, 0, 1)
-	aim += (if way.Magnitude > 30 then way.Unit * 30 else way) * t
-	fly(player.UserId, id, aim, t)
-	Snow.delay(t, land, other, aim, player.DisplayName, player.UserId, false)
+	aim += (if way.Magnitude > 30 then way.Unit * 30 else way) * (t + Rules.WIND)
+	Snow.delay(fly(player.UserId, id, aim, t), land, other, aim, player.DisplayName, player.UserId, false)
 end
 
 local function kick(player: Player, id: number)

@@ -1183,10 +1183,10 @@ function builders.rebirth(b: Frame, data: any)
 end
 
 function builders.settings(b: Frame, data: any)
-	b = Windows.fold(b, 478)
-	-- Музыка и звуки делят первую строку, гонкам вторая.
-	local COLOR, PICTURE = { C.violet, C.pink, C.orange, C.cyan, C.leaf, C.blue }, { "note", "speaker", "globe", "chest", "frost_jerboa.normal", "cup" }
-	local PLACE = { 1, 1, 3, 4, 5, 2 }
+	b = Windows.fold(b, 573)
+	-- Музыка и звуки делят первую строку, гонкам вторая, снежкам третья.
+	local COLOR, PICTURE = { C.violet, C.pink, C.orange, C.cyan, C.leaf, C.blue, C.slate }, { "note", "speaker", "globe", "chest", "frost_jerboa.normal", "cup", "snow_mitt" }
+	local PLACE = { 1, 1, 4, 5, 6, 2, 3 }
 	local function row(i: number, text: string): ImageLabel
 		local f = Ui.panel(b, UDim2.new(if i == 2 then 0.5 else 0, 4, 0, 4 + (PLACE[i] - 1) * 95), UDim2.new(if i <= 2 then 0.5 else 1, -8, 0, 86), COLOR[i], nil, "card")
 		if PICTURE[i] == "cup" then
@@ -1211,6 +1211,10 @@ function builders.settings(b: Frame, data: any)
 	local shut = data.settings.duel_off == true
 	line(6, L.t("duel_set"), L.t(if shut then "off" else "on"), not shut, function()
 		ask("Setting", "duel_off", not shut)
+	end)
+	local calm = data.settings.snow_off == true
+	line(7, L.t("snow_set"), L.t(if calm then "off" else "on"), not calm, function()
+		ask("Setting", "snow_off", not calm)
 	end)
 	-- Язык меняется сразу. Второй зависит от языка самого Roblox: русский из наших строк, остальные переводит Roblox.
 	local locale = LocalizationService.RobloxLocaleId

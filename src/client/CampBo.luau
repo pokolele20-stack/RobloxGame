@@ -24,6 +24,7 @@ local shownAt: Instance? = nil
 local waved, glance, owed, faint = -PAUSE, 0, 0, 0
 local greeted: { [Player]: boolean } = {}
 local idle: Vector3? = nil
+local flung, hit = -9, 0 -- когда бросал и сколько ещё улыбается попаданию
 
 function CampBo.build(folder: Instance)
 	bo = Bo.new(48)
@@ -37,6 +38,21 @@ function CampBo.build(folder: Instance)
 	Ui.text(plate, L.t("big_bo"), UDim2.fromScale(0.1, 0.16), UDim2.fromScale(0.8, 0.58), 24).TextScaled = true
 	note = Ui.new("BillboardGui", { Size = UDim2.fromScale(24, 2.4), StudsOffsetWorldSpace = V3(0, 3.4, 0), LightInfluence = 0, MaxDistance = 120, Enabled = false }, spot) :: BillboardGui
 	Ui.text(note, L.t("big_bo_call"), UDim2.new(), UDim2.fromScale(1, 1), 24, { over = true }).TextScaled = true
+end
+
+-- Бросает снежок в точку to.
+function CampBo.throw(to: Vector3)
+	local b = bo
+	if b then
+		flung, waved, b.act, b.look = b.t, b.t, "throw", to
+	end
+end
+-- Кисть, из которой он летит.
+function CampBo.hand(): Vector3
+	return if bo then bo.rig:node("ArmR3") * V3(0, -4, 0) + AT.LookVector * 3.5 else AT * V3(8, 20, -8)
+end
+function CampBo.laugh()
+	hit = 1.6
 end
 
 local function each(b: Bo.Bo, act: (Model) -> ())
@@ -100,10 +116,11 @@ function CampBo.update(dt: number, rare: number, frame: number, film: boolean)
 		end
 		b.look = idle
 	end
-	if b.act == "wave" and now - waved > 4.3 then
+	if b.act == "throw" and now - flung > 1.35 or b.act == "wave" and now - waved > 4.3 then
 		b.act = nil
 	end
-	b.happy += ((if who then 0.7 else 0.25) - b.happy) * (1 - math.exp(-dt * 3))
+	hit = math.max(0, hit - dt)
+	b.happy += ((if hit > 0 then 1 elseif who then 0.7 else 0.25) - b.happy) * (1 - math.exp(-dt * 3))
 	Animator.step(b.rig, dt, AT, "idle", 0)
 	b.rig.anim.next = 1e9 -- звериные жесты покоя ему не идут: чешется и роет снег
 	Bo.step(b, dt)

@@ -113,7 +113,7 @@ local function snap(what)
 			if _G.Soft and old and (old.same or 0) > 3 and (#tape + (partId[p] or 0)) % 15 ~= 0 then seen[p] = true continue end
 			local x = { p.CFrame:GetComponents() }
 			for i = 1, 3 do x[i] = r3(x[i]) end for i = 4, 12 do x[i] = math.floor(x[i] * 1000 + 0.5) / 1000 end
-			local kind = p.Name == "Head" and p.Parent:FindFirstChildOfClass("Humanoid") and "h" or p:IsA("MeshPart") and ("m:" .. p.Parent.Name .. "/" .. p.Name) or p:IsA("WedgePart") and "w" or p:IsA("CornerWedgePart") and "k" or (p:IsA("Part") and p.Shape == Enum.PartType.Cylinder) and "c" or (p:FindFirstChildOfClass("SpecialMesh") or p:IsA("Part") and p.Shape == Enum.PartType.Ball) and "o" or "b"
+			local kind = (p.Name == "SnowHead" or p.Name == "Head" and p.Parent:FindFirstChildOfClass("Humanoid")) and "h" or p:IsA("MeshPart") and ("m:" .. p.Parent.Name .. "/" .. p.Name) or p:IsA("WedgePart") and "w" or p:IsA("CornerWedgePart") and "k" or (p:IsA("Part") and p.Shape == Enum.PartType.Cylinder) and "c" or (p:FindFirstChildOfClass("SpecialMesh") or p:IsA("Part") and p.Shape == Enum.PartType.Ball) and "o" or "b"
 			local look = `{p.Size.X:: any}{p.Size.Y}{p.Size.Z}{p.Color:ToHex()}{r3(clear(p))}`
 			local id = partId[p]
 			local pos = table.concat(x, ",")

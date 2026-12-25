@@ -106,6 +106,37 @@ function Double.wear(): Double?
 	return if char and root and humanoid then measure(char, humanoid, root, true) else nil
 end
 
+-- Чужой живой персонаж: броски и пинки ложатся поверх его анимаций (SnowMove), корень не трогается.
+function Double.of(char: Model): Double?
+	local root, humanoid = char:FindFirstChild("HumanoidRootPart") :: BasePart?, char:FindFirstChildOfClass("Humanoid")
+	return if root and humanoid then measure(char, humanoid, root, true) else nil
+end
+-- Подмешивает поворот одного шарнира. w: 0 оставляет анимацию как есть, 1 ставит только этот поворот.
+function Double.mix(d: Double, name: string, x: number, y: number, z: number, w: number)
+	local j = d.joints[name]
+	if j then
+		local at = CFrame.new(j.base.Position)
+		local want = at * A(x, y, z) * at:Inverse() * j.base
+		if j.live then
+			j.motor.Transform = j.motor.Transform:Lerp(j.base:Inverse() * want, w)
+		else
+			j.motor.C0 = j.base:Lerp(want, w)
+		end
+	end
+end
+
+-- Таз опускается на y: согнутые ноги стоят на земле, а не висят.
+function Double.sink(d: Double, y: number)
+	local j = d.joints.Root
+	if not j or not d.knees then
+		return
+	elseif j.live then
+		j.motor.Transform *= CFrame.new(0, -y, 0)
+	else
+		j.motor.C0 = j.base * CFrame.new(0, -y, 0)
+	end
+end
+
 -- Чем занят дублёр. Со сменой занятия поза перетекает в новую за треть секунды.
 function Double.mode(d: Double, mode: string, dt: number)
 	if d.mode ~= mode then

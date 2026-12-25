@@ -217,6 +217,17 @@ local ACT: { [string]: (Bo, number) -> (Pose, { [string]: number }) } = {
 			ArmR3 = { -14 * fore, 0, -6 * fore + 12 * beat * sin(a - 0.95) }, FingersR = { -4 * fore - 5 * beat * sin(a - 1.5), 0, 0 },
 		}, { happy = up }
 	end,
+	-- Бросок: корпус скручивается и уходит назад, кисть у уха, потом всё летит вперёд: бок, плечо, предплечье, кисть. Снежок уходит на 0,62 с.
+	throw = function(self, u)
+		local wind = ease(u / 0.4) * (1 - ease((u - 0.42) / 0.16))
+		local whip = ease((u - 0.44) / 0.18) * (1 - ease((u - 0.85) / 0.5))
+		local late = ease((u - 0.48) / 0.18) * (1 - ease((u - 0.9) / 0.5))
+		return {
+			Body = { 5 * wind - 11 * whip, -10 * wind + 9 * whip, 0, 0, 0.1 * wind - 0.5 * whip, 0.5 * wind - 0.9 * whip }, Chest = { 4 * wind - 6 * whip, -17 * wind + 16 * whip, 0 }, Neck = { 0, 16 * wind - 12 * whip, 0 }, Head = { 5 * whip, 9 * wind - 8 * whip, 0 },
+			ArmR1 = { -10 * wind + 74 * whip, 0, 74 * wind + 16 * whip }, ArmR2 = { 20 * wind + 10 * late, 0, 96 * wind }, ArmR3 = { -16 * wind + 24 * late, 0, 0 },
+			ArmL1 = { 26 * wind - 20 * whip, 0, -24 * wind - 16 * whip }, ArmL2 = { 14 * wind + 18 * whip, 0, 0 },
+		}, { happy = math.max(wind, whip) }
+	end,
 	run = function(self, u)
 		local c = self.phase
 		return both({

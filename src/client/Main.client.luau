@@ -35,6 +35,7 @@ local Mill = require(script.Parent.Mill)
 local Controls = require(script.Parent.Controls)
 local Rig = require(script.Parent.Rig)
 local Sound = require(script.Parent.Sound)
+local Snow = require(script.Parent.Snow)
 local L = require(script.Parent.L10n)
 
 local player = Env.player
@@ -53,6 +54,7 @@ Windows.init()
 Guide.init()
 Offer.init()
 Duel.init()
+Snow.init()
 Hud.show(false)
 pcall(function()
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
@@ -83,7 +85,7 @@ local function begin(r: any, crew: any)
 				Windows.close()
 				Hud.closeResult()
 				Camp.far(false)
-				RunView.begin(false, r.data.seed, r.data.stats, r.data.done, nil, r.data.home, r.data.open, r.data.calm)
+				RunView.begin(false, r.data.seed, r.data.stats, r.data.done, nil, r.data.home, r.data.open, r.data.calm, r.data.marks)
 			end)
 		else
 			Camp.far(false)
@@ -101,6 +103,7 @@ local function startRun(world: number?)
 	end
 	starting = true
 	Camp.leave()
+	Snow.leave()
 	local r = Net.Request("Run.Start", world)
 	while World.indoors do
 		task.wait() -- яйцо открыли перед самым стартом: сначала досмотреть
@@ -133,7 +136,7 @@ AdminPanel.film = function()
 	end)
 end
 Hud.train_ = function(uid: string)
-	if starting or Hud.training or RunView.active or Film.active or World.indoors then
+	if Snow.frozen() or starting or Hud.training or RunView.active or Film.active or World.indoors then
 		return
 	end
 	Windows.close()
@@ -141,7 +144,7 @@ Hud.train_ = function(uid: string)
 	Drill.start(uid)
 end
 Hud.mill_ = function(lesson: boolean?)
-	if starting or Hud.training or RunView.active or Film.active or World.indoors then
+	if Snow.frozen() or starting or Hud.training or RunView.active or Film.active or World.indoors then
 		return
 	end
 	Mill.start(lesson)
@@ -226,6 +229,7 @@ RunService.RenderStepped:Connect(function(real: number)
 		Hud.campUpdate(dt)
 		Windows.update()
 	end
+	Snow.update(dt)
 	Aura.update(dt)
 	Rig.flush()
 	slowTick -= dt
