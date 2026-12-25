@@ -73,3 +73,20 @@ def ragged(w, l, n, jit, seed=1, sq=4.0):
     r = np.random.default_rng(seed); out = []
     for i in range(n): a = TAU * (i + .5) / n; c, s = math.cos(a), math.sin(a); k = (abs(c) ** sq + abs(s) ** sq) ** (-1 / sq) * (1 + jit * r.uniform(-1, .25)); out.append((w / 2 * c * k, l / 2 * s * k))
     return out
+
+def cord(m, at, r, color, n=16, sides=8, ridge=.14, turns=1.0, cap=True, group='cord', bone='Body', squash=1.0, seed=0, up=(0, 0, 1)):
+    """Витой ствол, корень, лиана: труба по кривой at(s) с рёбрами, которые закручены вдоль неё. r(s) радиус, color имя или функция(s, центр, нормаль), squash сплющивание по up."""
+    T = np.linspace(0, 1, n + 1); G = []; rnd = np.random.default_rng(seed); w = 1 + ridge * np.array([1 if j % 2 else -1 for j in range(sides)]) + ridge * .4 * rnd.uniform(-1, 1, sides); x = None
+    for s in T:
+        c = at(s); d = unit(at(min(1, s + .01)) - at(max(0, s - .01))); u = A(*up) if x is None else np.cross(x, d); x = unit(np.cross(d, u) if x is None else x - d * (x @ d)); u = np.cross(x, d); a0 = turns * TAU * s
+        G.append([c + (x * math.cos(a) + u * squash * math.sin(a)) * r(s) * w[j] for j in range(sides) for a in (a0 + TAU * j / sides,)])
+    def put(P, s, o, q=None):      # q: направление от оси к середине четырёхугольника, цвет один на обе его половины
+        P = np.array(P); v = np.cross(P[1] - P[0], P[2] - P[0])
+        if np.linalg.norm(v) < 1e-6: return
+        if v @ (P.mean(0) - o) < 0: P, v = P[[0, 2, 1]], -v
+        m.t.append([color(s, P.mean(0), unit(v) if q is None else q) if callable(color) else color, P, [{bone: 1.0}] * 3, group])
+    for i in range(n):
+        o = (at(T[i]) + at(T[i + 1])) / 2; s = (T[i] + T[i + 1]) / 2
+        for j in range(sides): k = (j + 1) % sides; q = unit((G[i][j] + G[i + 1][j] + G[i + 1][k] + G[i][k]) / 4 - o); put((G[i][j], G[i + 1][j], G[i + 1][k]), s, o, q); put((G[i][j], G[i + 1][k], G[i][k]), s, o, q)
+    if cap:
+        for q, s, d in ((G[0], 0, at(0) - at(.03)), (G[-1], 1, at(1) - at(.97))): c = sum(q) / sides; [put((c, q[j], q[(j + 1) % sides]), s, c - d) for j in range(sides)]
