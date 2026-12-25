@@ -1,0 +1,94 @@
+{
+ "id": "kit_hill_crystal",
+ "kit": true,
+ "look": "kit_crystal",
+ "assetId": 71203881227269,
+ "mark": "d6c0fd0fc8d0",
+ "slots": {
+  "Rock": "#46338C",
+  "RockD": "#2B1B60",
+  "RockL": "#6F58C9",
+  "Mint": "#5CEBC9",
+  "MintD": "#1E9E9C",
+  "PinkL": "#FFC9F3",
+  "Pink": "#FF62CF",
+  "PinkM": "#D934B2",
+  "PinkD": "#8B1F96",
+  "TealL": "#BFFFF6",
+  "Teal": "#38DDE6",
+  "TealM": "#169BCB",
+  "TealD": "#17569F",
+  "AmbL": "#FFF1A6",
+  "Amb": "#FFC22E",
+  "AmbM": "#FF8B1F",
+  "AmbD": "#C74A1E",
+  "White": "#FFF7FF",
+  "Ink": "#1C1040",
+  "Plum": "#4A1766",
+  "Glow": "#8CFFF4",
+  "GlowPink": "#FF9BF2",
+  "GlowGold": "#FFE874"
+ },
+ "props": {
+  "hill_crystal_up": {
+   "size": [
+    127.69,
+    78.34,
+    153.02
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 7544
+  },
+  "hill_crystal_seg": {
+   "size": [
+    75.32,
+    18.91,
+    20.8
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 550
+  },
+  "hill_crystal_pit": {
+   "size": [
+    81.47,
+    18.05,
+    103.45
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 2079
+  },
+  "hill_crystal_land": {
+   "size": [
+    109.98,
+    25.0,
+    57.1
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 1270
+  }
+ }
+}
