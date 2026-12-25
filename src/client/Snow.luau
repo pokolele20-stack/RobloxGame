@@ -18,6 +18,7 @@ local Sound = require(script.Parent.Sound)
 local State = require(script.Parent.State)
 local Trail = require(script.Parent.SnowTrail)
 local Ui = require(script.Parent.Ui)
+local Walk = require(script.Parent.Walk)
 
 local Snow = {}
 local V3 = Vector3.new
@@ -569,6 +570,7 @@ function Snow.init()
 	Net.On("Snow.Roll", rolled)
 	Trail.init()
 	RunService.Stepped:Connect(function(_, dt: number)
+		Walk.step(dt) -- сначала походка, броски поверх неё
 		Move.step(dt)
 	end)
 	UserInputService.InputBegan:Connect(function(input: InputObject, used: boolean)
