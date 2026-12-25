@@ -17,7 +17,7 @@ thin = lambda i, d: sorted(THIN & {i, *d.get('props', {})})
 jobs = []
 for p in sorted(src.glob('*.json')):
     d = json.loads(p.read_text())
-    key = [d.get('assetId'), d.get('nodes') or d.get('mark'), d['slots'], d.get('seat'), *([d['mark']] if d.get('mark') else []), *([pal.get(d.get('look', p.stem))] if d.get('kit') else []), *thin(p.stem, d)]
+    key = [d.get('assetId'), d.get('nodes') or d.get('mark'), d['slots'], d.get('seat'), *([d['mark']] if d.get('mark') else []), *([pal.get(d.get('look', p.stem))] if d.get('kit') else []), *thin(p.stem, d), *([d['clear']] if d.get('clear') else [])]
     if not d.get('assetId'): continue
     if (want and p.stem in want) or (not want and state.get(p.stem) != key): jobs.append((p.stem, d, key))
 HEAD = '''local IS, SER, ENC = game:GetService("InsertService"), game:GetService("SerializationService"), game:GetService("EncodingService")
@@ -67,6 +67,7 @@ local function kit(j)
 			part.Material = slot == "Skin" and Enum.Material.SmoothPlastic or Enum.Material.Neon
 			part.TextureID = slot == "Skin" and "rbxassetid://" .. j.palette or ""
 			part.Color = slot == "Skin" and Color3.new(1, 1, 1) or Color3.fromHex(j.slots[slot])
+			part.Transparency = slot == "Skin" and j.clear and j.clear[prop] and j.clear[prop][node] or 0 -- стекло, желе: K.clear в файле набора
 			part.Parent = model
 		end
 	end
@@ -139,7 +140,7 @@ end
 return table.unpack(out)
 '''
 def run(batch):
-    body = json.dumps([{**{k: d[k] for k in ('assetId','size','nodes','slots','seat','basket','skin','core','gait','kit','props') if d.get(k)}, 'id': i, 'thin': thin(i, d), **({'palette': str(pal[d.get('look', i)])} if d.get('kit') else {})} for i, d, _ in batch])
+    body = json.dumps([{**{k: d[k] for k in ('assetId','size','nodes','slots','seat','basket','skin','core','gait','kit','props','clear') if d.get(k)}, 'id': i, 'thin': thin(i, d), **({'palette': str(pal[d.get('look', i)])} if d.get('kit') else {})} for i, d, _ in batch])
     with tempfile.NamedTemporaryFile('w', suffix='.luau', delete=False) as f: f.write(HEAD % body)
     o = subprocess.run(['bash', str(root/'tools/roblox/run_luau.sh'), f.name], capture_output=True, text=True, cwd=root)
     os.unlink(f.name)
