@@ -33,7 +33,7 @@ local CROUCH, LEAP, HIT = 0.62, 1.0, 1.95 -- присел, оттолкнулс�
 local AWAY = 13 -- на столько хранитель отходит от саней перед ударом
 local STOP = 0.075 -- на ударе и на броске всё замирает
 local FAR, FLY = 175, 1.9 -- как далеко назад его швыряют и сколько он летит
-local PUSH = 1.25 -- через столько после броска сани срываются с места
+local PUSH = 2.2 -- через столько после броска сани рвут вперёд: он уже лежит в сугробе
 local LIE = 2.6 -- столько друг видит себя в сугробе
 
 local now: Options? = nil
@@ -207,7 +207,7 @@ end
 ---------------------------------------------------------------------------
 -- Камера
 ---------------------------------------------------------------------------
--- Кадр задаётся от точки: sled сани, face морда хранителя, стоит на месте и только сглажена, pal сам друг.
+-- Кадр задаётся от точки: sled сани, face морда хранителя, стоит на месте и только сглажена, stand лапы хранителя, pal тянет взгляд к другу.
 local OPEN: { any } = {
 	{ till = LEAP + 0.06, root = "sled", eye = { { 0, -13, 7, -9 }, { 0.4, -7.5, 5.8, -12.5 }, { LEAP, -6.2, 4.4, -12 } }, aim = { { 0, 0, 5.4, 0 }, { 0.4, 0, 6.6, -1 }, { LEAP, 0, 8, -2 } }, fov = { { 0, 62 }, { LEAP, 70 } } },
 	{ till = HIT, root = "leap" },
@@ -247,13 +247,11 @@ local function camera(o: Options, dt: number)
 			cam.FieldOfView = 58
 		end
 	elseif t >= done + 0.02 or not shot then
-		-- Из саней назад: он улетает за спину хранителя, всё мельче.
+		-- Над плечом хранителя: друг улетает вдаль, внизу кадра спина того, кто бросил. Наезд догоняет точку, где он упал.
 		local w = t - done
-		local eye = c.place(-15, 12, 13).Position
-		local head = c.face.Position
-		local aim = head:Lerp(c.at.Position, 0.35 + 0.3 * ease(w / 0.5)) + V3(0, 1, 0)
-		view = CFrame.lookAt(eye, aim)
-		cam.FieldOfView = 62 - 10 * ease(w / 1.1)
+		local eye = c.stand * (V3(-15 - 2 * w, 49 + 3 * ease(w / 0.7), -15) * c.K)
+		view = CFrame.lookAt(eye, c.at.Position:Lerp(c.face.Position, 0.22 * (1 - ease(w / 0.9))) - V3(0, 3 * ease(w / 0.8), 0))
+		cam.FieldOfView = 64 - 38 * ease((w - 0.25) / 1.3)
 	elseif shot.root == "leap" then
 		-- Сбоку, вдоль всего прыжка: сани слева, морда справа.
 		local u = clamp((t - LEAP) / (HIT - LEAP), 0, 1)
@@ -270,7 +268,7 @@ local function camera(o: Options, dt: number)
 		if shot.root == "sled" then
 			eye, aim = c.place(x, y, z).Position, c.place(ax, ay, az).Position
 		else
-			local at = CFrame.new(c.eye.Position) * c.stand.Rotation
+			local at = if shot.root == "stand" then c.stand else CFrame.new(c.eye.Position) * c.stand.Rotation
 			eye, aim = at * V3(x * c.K, y * c.K, -z * c.K), at * V3(ax * c.K, ay * c.K, -az * c.K)
 			eye = V3(eye.X, math.max(eye.Y, c.place(0, 2.5, 0).Position.Y), eye.Z)
 		end

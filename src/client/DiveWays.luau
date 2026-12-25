@@ -206,7 +206,7 @@ local function shots(list: { { any } }): { any }
 	local out = {}
 	for i, s in list do
 		local a, b = if i > 1 then list[i - 1][1] else 0, s[1]
-		table.insert(out, { till = if i == #list then 99 else b, eye = { { a, s[2][1], s[2][2], s[2][3] }, { b, s[3][1], s[3][2], s[3][3] } }, aim = { { a, s[4][1], s[4][2], s[4][3] } }, fov = { { a, s[5] }, { b, s[6] or s[5] } }, pal = s[7] })
+		table.insert(out, { till = if i == #list then 99 else b, eye = { { a, s[2][1], s[2][2], s[2][3] }, { b, s[3][1], s[3][2], s[3][3] } }, aim = { { a, s[4][1], s[4][2], s[4][3] } }, fov = { { a, s[5] }, { b, s[6] or s[5] } }, pal = s[7], root = s[8] })
 	end
 	return out
 end
@@ -372,7 +372,7 @@ do
 		return gate(q, SWING, BUCK - 0.1, 0.2, 0.15) * (0.18 + 0.14 * (q - SWING)) * sin((q - SWING) * 5.6)
 	end
 	local function tip(c: Kit.Scene): CFrame
-		return on(c, "SailB", 0, 13.5, 0)
+		return on(c, "SailB", 0, 20.2, 1.6)
 	end
 	local function ball(c: Kit.Scene): Vector3 -- где хвост встретит друга
 		return near(c, 0, 25, -25).Position
@@ -428,12 +428,13 @@ do
 					local a, b = (c.mark.hop or c.at) :: CFrame, tip(c)
 					c.mark.hop = a
 					local u = clamp(s / (SWING - JUMP), 0, 1)
-					return mix(Kit.TUCK, Kit.CHEER, ease((u - 0.5) / 0.4)), CFrame.new(Kit.arc(a.Position, b * V3(0, -2.6, -1), u, 5 * c.K)) * c.stand.Rotation * A(0, pi * (1 - u) , 0)
+					return mix(Kit.TUCK, Kit.CHEER, ease((u - 0.5) / 0.4)), CFrame.new(Kit.arc(a.Position, b * V3(0, 1.6, 0), u, 5 * c.K)) * c.stand.Rotation * A(0, pi * (1 - ease(u)), 0)
 				end },
-				{ from = SWING, soft = 0.08, go = function(_, s) -- висит на руках, ноги отстают от маха
-					local lag = lean(c.q - 0.13) * 2.2
-					local kickf = 0.35 * sin(s * 11)
-					return Kit.flat({ hip = { 0.2 + kickf, 0.2 - kickf }, knee = { 0.4, 0.4 }, arm = { 3.05, 3.05 }, folds = { 0.08, 0.08 }, wide = { 0.12, 0.12 }, lean = -0.1, neck = 0.3 }), CFrame.new((tip(c) * CFrame.new(-1.8, 0, 0)).Position) * c.stand.Rotation * A(0, 0, lag) * A(0, pi / 2 - 0.5, 0) * CFrame.new(0, -3, 0)
+				{ from = SWING, soft = 0.08, go = function(_, s) -- матрос на мачте: обнял шип, на каждом махе отклоняется и машет рукой
+					local w, lag = lean(c.q), lean(c.q - 0.1)
+					local out = ease(math.abs(w) / 0.35)
+					local wave = 0.35 * sin(s * 18)
+					return Kit.flat({ hip = { 1.0 - 0.5 * out, 0.8 }, knee = { 1.3 - 0.9 * out, 1.3 }, arm = { 1.5 + 1.2 * out, 1.45 }, folds = { 0.7 - 0.5 * out + wave * out, 0.6 }, wide = { -0.15 + 0.9 * out, -0.1 }, lean = 0.05, neck = 0.15 + 0.15 * out, twist = 0.3 * out }), tip(c) * CFrame.new(0, 1.6, 0) * A(0, 0, 0.7 * lag)
 				end },
 				{ from = BUCK, soft = 0.05, go = function(_, s) -- взлетел над спиной
 					local a = (c.mark.toss or c.at) :: CFrame
@@ -460,8 +461,8 @@ do
 		end,
 		shots = shots({
 			{ 0.5, { -12, 4, 17 }, { -13, 5, 16 }, { 0, 2, 0 }, 56 },
-			{ BUCK - 0.32, { -26, 12, 9 }, { -22, 12, 8 }, { 0, 3.5, -11 }, 52, 46 },
-			{ THROW, { -33, 8, 6 }, { -34, 7, 4 }, { 0, 7, -22 }, 62, 62 },
+			{ BUCK - 0.32, { -26, 33, 16 }, { -22, 35, 13 }, { 0, 33.5, 3 }, 54, 48, nil, "stand" },
+			{ THROW, { -40, 26, 12 }, { -41, 26, 8 }, { 0, 31, -8 }, 60, 60, nil, "stand" },
 		}),
 	}
 end
@@ -737,7 +738,7 @@ do
 			end
 		end,
 		shots = shots({
-			{ 1.75, { -13, 8, 20 }, { -11, 9, 18 }, { 0, 9, -5 }, 56, 54 },
+			{ 1.75, { -14, 9, 22 }, { -13, 10, 20 }, { 0, 12, -5 }, 60, 60 },
 			{ JUG - 0.05, { -8, 6, 25 }, { -5, 6, 21 }, { 0, 5, 2 }, 54, 46 },
 			{ 4.72, { 2, 6, 34 }, { 0, 6, 33 }, { 0, 9, 0 }, 62 },
 			{ THROW, { -20, 1, 26 }, { -21, 0, 27 }, { 2, 10, -4 }, 64, 70 },
@@ -751,7 +752,7 @@ end
 do
 	local TURNS = { { 0.65, 1 }, { 1.2, -1 }, { 1.75, 1 } }
 	local DOWN, SMOKE, THROW = 2.35, 3.3, 4.75
-	local SOOT = Color3.fromHex("2B2527")
+	local SOOT = Color3.fromHex("463C40")
 	local function wheel(q: number): number
 		local sum = 0
 		for _, w in TURNS do
@@ -810,7 +811,7 @@ do
 			return Kit.play(c, {
 				{ from = 0, go = function(_, s) -- верхом на голове, рога вместо руля
 					local w = wheel(s)
-					return Kit.flat({ hip = { 1.25, 1.25 }, knee = { 1.5, 1.5 }, arm = { 1.35 + 0.5 * w, 1.35 - 0.5 * w }, folds = { 0.35, 0.35 }, wide = { 0.55, 0.55 }, lean = 0.1, neck = 0.1, twist = 0.35 * w, turn = -0.3 * w }), on(c, "Head", 0, 4.2, 0.6) * A(0, pi * (1 - ease(s / 0.25)), -0.3 * w)
+					return Kit.flat({ hip = { 1.25, 1.25 }, knee = { 1.5, 1.5 }, arm = { 1.35 + 0.5 * w, 1.35 - 0.5 * w }, folds = { 0.35, 0.35 }, wide = { 0.55, 0.55 }, lean = 0.1, neck = 0.1, twist = 0.35 * w, turn = -0.3 * w }), on(c, "Head", 0, 5.4, 0) * A(0, pi * (1 - ease(s / 0.25)), -0.3 * w)
 				end },
 				{ from = DOWN, soft = 0.28, go = function(_, s) -- перелез на нос и грозит пальцем
 					local wag = 0.45 * sin(s * 15) * gate(s, 0.25, SMOKE - DOWN - 0.05, 0.1)
@@ -845,7 +846,7 @@ do
 					elseif p:IsA("SurfaceAppearance") then
 						p.Color = SOOT
 					elseif p:IsA("SpecialMesh") then
-						p.VertexColor = V3(0.17, 0.15, 0.15)
+						p.VertexColor = V3(0.27, 0.24, 0.25)
 					end
 				end
 			end
@@ -863,7 +864,7 @@ do
 			end
 		end,
 		shots = shots({
-			{ DOWN - 0.05, { -14, 4, 22 }, { -11, 5, 19 }, { 0, 2, 0 }, 56, 52 },
+			{ DOWN - 0.05, { -10, 6, 17 }, { -8, 7, 14 }, { 0, 3.4, -3 }, 58, 54 },
 			{ SMOKE - 0.1, { -10, 3, 10 }, { -8.5, 2.6, 8.5 }, { 0, 2.2, 1.6 }, 56, 50 },
 			{ THROW - 0.35, { 9, 4, 13 }, { 8, 3.6, 12 }, { 0, 2, 0.6 }, 54, 48 },
 			{ THROW, { -21, 0, 24 }, { -22, -1, 25 }, { 2, 3, -3 }, 62, 68 },
@@ -991,7 +992,7 @@ do
 		shots = shots({
 			{ 1.0, { -11, 3, 17 }, { -9.5, 4, 15.5 }, { 0, 1.5, 0 }, 54, 50 },
 			{ CATCH - 0.05, { -4, 5, 31 }, { -3, 5, 28 }, { 0, 2.5, 0 }, 58, 56 },
-			{ WIND, { 4, -1, 31 }, { 2, -1, 28 }, { 0, -4, 0 }, 58, 54 },
+			{ WIND, { 5, 0, 27 }, { 1, 0.5, 21 }, { 0, -2.5, 0 }, 56, 50 },
 			{ THROW, { -22, -7, 27 }, { -23, -8, 28 }, { 0, 2, -2 }, 64, 70 },
 		}),
 	}
@@ -1065,17 +1066,24 @@ do
 					local a = (c.mark.hop or c.at) :: CFrame
 					c.mark.hop = a
 					local u = clamp(s / (SUN - JUMP), 0, 1)
-					return mix(Kit.PUSH, Kit.STAR, ease((u - 0.4) / 0.4)), CFrame.new(Kit.arc(a.Position, on(c, "Sun", 0, 1, -5).Position, u, 7 * c.K)) * c.stand.Rotation * A(0, pi, 0)
+					return mix(Kit.PUSH, Kit.STAR, ease((u - 0.4) / 0.4)), CFrame.new(Kit.arc(a.Position, (CFrame.new(c.rig:node("Sun").Position) * c.stand.Rotation * V3(0, 4.6, -3.8 * c.K)), u, 7 * c.K)) * c.stand.Rotation * A(0, pi, 0)
 				end },
 				{ from = SUN, soft = 0.08, go = function(_, s) -- распластался на солнце, щекой к нему
-					return Kit.flat({ hip = { 0.35, 0.35 }, knee = { 0.9, 0.7 }, arm = { 1.75, 1.75 }, folds = { 0.25, 0.25 }, wide = { 0.95, 0.95 }, lean = 0.05 * sin(s * 3), neck = 0, turn = 1.1 }), on(c, "Sun", 0, 0.6, -4.3) * A(0, pi, 0)
+					return Kit.flat({ hip = { 0.35, 0.35 }, knee = { 0.9, 0.7 }, arm = { 1.75, 1.75 }, folds = { 0.25, 0.25 }, wide = { 0.95, 0.95 }, lean = 0.05 * sin(s * 3), neck = 0, turn = 1.1 }), CFrame.new(c.rig:node("Sun").Position) * c.stand.Rotation * CFrame.new(0, 4.6, -3.8 * c.K) * A(0, pi, 0)
 				end },
-				{ from = BACK, soft = 0.4, go = function(_, s) -- на цыпочках обратно, палец у губ
+				{ from = BACK, soft = 0.05, go = function(_, s) -- на цыпочках обратно, палец у губ
 					local walk = 1 - ease((s - 0.5) / 0.15)
 					local w = s * 14
 					local tip = Kit.flat({ hip = { 0.35 + 0.45 * walk * sin(w), 0.35 - 0.45 * walk * sin(w) }, knee = { 0.6, 0.6 }, arm = { 0.8, 1.6 }, folds = { 0.6, 2.2 }, wide = { 0.9, -0.15 }, lean = 0.12, neck = 0.05, turn = 0.35 * sin(s * 5) })
 					local scared = gate(c.q, WAKE + 0.02, 99, 0.08)
-					return mix(tip, Kit.STAR, 0.8 * scared), Kit.snout(c, 0, 3.7 + 0.25 * math.abs(sin(w)) * walk, -1.5 + 1.2 * ease(s / 0.6)) * A(0, pi * (1 - scared), 0)
+					local to = Kit.snout(c, 0, 3.7 + 0.25 * math.abs(sin(w)) * walk, -1.5 + 1.2 * ease(s / 0.6)) * A(0, pi * (1 - scared), 0)
+					local a = (c.mark.back or c.at) :: CFrame -- с солнца на нос прыжком через гриву
+					c.mark.back = a
+					local u = clamp(s / 0.5, 0, 1)
+					if u < 1 then
+						return mix(Kit.TUCK, tip, ease((u - 0.6) / 0.4)), CFrame.new(Kit.arc(a.Position, to.Position, u, 7 * c.K)) * a.Rotation:Lerp(to.Rotation, u)
+					end
+					return mix(tip, Kit.STAR, 0.8 * scared), to
 				end },
 				{ from = SUCK, soft = 0.16, go = function(_, s) -- засасывает ногами вперёд, гребёт прочь
 					local u = clamp((s - 0.12) / (SNAP - SUCK - 0.12), 0, 1) ^ 2
@@ -1122,9 +1130,9 @@ do
 		end,
 		shots = shots({
 			{ 0.55, { -13, 4, 17 }, { -14, 5, 16 }, { 0, 2, -2 }, 56 },
-			{ 1.75, { -17, 12, 14 }, { -13, 12, 10 }, { 0, 6, -14 }, 58, 54 },
-			{ BACK, { -14, 2, 18 }, { -12, 2, 16 }, { 0, 2, -5 }, 58, 54 },
-			{ SUCK - 0.05, { -10, 6, 11 }, { -8, 5, 9 }, { 0, 2.4, -1.5 }, 56, 48 },
+			{ 1.75, { -27, 38, 25 }, { -24, 38, 23 }, { -1, 29.5, 7 }, 56, 52, nil, "stand" },
+			{ BACK, { -20, 42, 27 }, { -16, 41, 26 }, { 0, 28, 7 }, 56, 50, nil, "stand" },
+			{ SUCK - 0.05, { -12, 6, 13 }, { -9.5, 6, 11 }, { 0, 4, -1.5 }, 60, 54 },
 			{ 5.1, { 13, 3, 19 }, { 11, 3, 17 }, { 0, 0, 0 }, 56, 52 },
 			{ THROW, { -22, -5, 22 }, { -23, -6, 23 }, { 0, 4, -6 }, 64, 70 },
 		}),

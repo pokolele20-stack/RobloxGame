@@ -58,7 +58,7 @@ local function snap()
 	local K = Guard.rig.height / 30
 	if eye == "front" then cam.CFrame = CFrame.lookAt(g * (V3(0, 20, -44) * K), g * (V3(0, 18, 0) * K)) cam.FieldOfView = 60
 	elseif eye == "side" then cam.CFrame = CFrame.lookAt(g * (V3(-46, 18, -8) * K), g * (V3(0, 18, -6) * K)) cam.FieldOfView = 60 end
-	n += 1 shot(string.format("%s_%02d", name, n), "3d")
+	n += 1 shot(string.format("%s_%02d", name, n), if eye == "gui" then nil else "3d")
 end
 snap()
 for _ = 2, count do for _ = 1, step do go(1 / FPS) end snap() end
