@@ -1,4 +1,4 @@
--- Хранитель вблизи: guards:<мир>,enter выход из-за ворот десятью кадрами, guards:<мир>,catch бросок и захват, guards:<мир>,run бег рядом с санями.
+-- Хранитель вблизи: guards:<мир>,enter выход из-за ворот десятью кадрами, guards:<мир>,catch бросок и захват (grab: реже, в тяжёлых мирах иначе не помещается в ответ облака), guards:<мир>,run бег рядом с санями.
 -- Добавка near: своя камера сбоку от хранителя, back: из-за его спины, far: с другой стороны. hand: задок саней крупно. Без добавки камера игры.
 local Sim, Zones, Guard, Path = require(Shared.Sim), require(Shared.Zones), mod("Guard"), mod("Path")
 local Controls = mod("Controls")
@@ -53,6 +53,6 @@ else
 	s.ghost, s.lead, s.v, s.slow = 0, 0.01, 60, 0.8
 	for _ = 1, 30 do if not s.caught then s.lead, s.slow = 0.001, 0.8 frame(1 / 60, false) end end
 	local at = 0
-	for _, x in { 0.2, 0.4, 0.6, 0.75, 0.85, 0.92, 1.0, 1.1, 1.3, 1.7, 2.3, 3 } do run(x - at) at = x keep() end
+	for _, x in if what == "grab" then { 0.2, 0.6, 0.85, 1.1, 2.3 } else { 0.2, 0.4, 0.6, 0.75, 0.85, 0.92, 1.0, 1.1, 1.3, 1.7, 2.3, 3 } do run(x - at) at = x keep() end
 end
 return done()

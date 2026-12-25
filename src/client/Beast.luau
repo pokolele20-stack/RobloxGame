@@ -61,6 +61,28 @@ end
 -- Раскладывает кости по видам, собирает ноги с размерами для сгибания и заводит пружины.
 -- Глаз слеплен из одного свечения, тёмного века под ним нет: погасший выглядел бы пустой оправой. Эти не моргают.
 local STARE = { candy_glaucus = true, ember_tarsier = true }
+-- Цепочка от корня хвоста или плавника до кости: от земли отгибается весь хвост, а не один кончик.
+-- plain: щупальца хранителя гнутся как хвосты, а не держат его.
+local function link(low: { any }, nodes: { any }, plain: boolean)
+	local flex: { [number]: any } = {}
+	for _, g in low do
+		if g.limb then
+			g.bend = if plain then g.limb else nil
+		end
+		if g.bend then
+			flex[g.i] = g
+		end
+	end
+	for _, g in low do
+		g.chain = {}
+		local i: number? = g.i
+		while i and flex[i] do
+			table.insert(g.chain, 1, flex[i])
+			i = nodes[i].parent
+		end
+	end
+end
+
 local function sort(rig: any): any
 	local feet = if rig.ground then rig.ground.feet else {}
 	local kind: { [string]: { Part } } = { Other = {} }
@@ -205,26 +227,15 @@ local function sort(rig: any): any
 					end
 				end
 				local flat = Vector2.new(x.dir.X, x.dir.Z)
-				local bends = not leg and flat.Magnitude > 0.05 and not (hunt and hunt.bones[x.name]) and (BEND[head] or (head == "Leg" and many) or (head == "Arm" and rig.gait ~= "ape"))
-				table.insert(low, { i = x.i, name = x.name, q = q, leg = leg, far = far, reach = reach, fix = 0, bend = if bends then Vector3.new(-flat.Y, 0, flat.X) / flat.Magnitude else nil })
+				local bends = not leg and flat.Magnitude > 0.05 and (BEND[head] or (head == "Leg" and many) or (head == "Arm" and rig.gait ~= "ape"))
+				table.insert(low, { i = x.i, name = x.name, q = q, leg = leg, far = far, reach = reach, fix = 0, bend = if bends then Vector3.new(-flat.Y, 0, flat.X) / flat.Magnitude else nil, limb = nil })
+				if bends and hunt and hunt.bones[x.name] then -- щупальце, на котором хранитель бежит: в погоне это нога, а не хвост
+					low[#low].limb = low[#low].bend
+				end
 			end
 		end
 	end
-	-- Цепочка от корня хвоста или плавника до кости: от земли отгибается весь хвост, а не один кончик.
-	local flex: { [number]: any } = {}
-	for _, g in low do
-		if g.bend then
-			flex[g.i] = g
-		end
-	end
-	for _, g in low do
-		g.chain = {}
-		local i: number? = g.i
-		while i and flex[i] do
-			table.insert(g.chain, 1, flex[i])
-			i = nodes[i].parent
-		end
-	end
+	link(low, nodes, hunt == nil)
 	-- Чем прыгает: четырьмя лапами, двумя задними или всем телом. Шести ногам хватает ключей передней и задней пары.
 	local jump = if rig.gait == "fly" and not hunt then "soar" else "hop"
 	for _, l in legs do
@@ -423,7 +434,13 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	local gait = b.gait :: Gait?
 	local h = rig.height
 	local heavy = clamp(h / 8, 0.7, 2)
-	local hunt: Hunt.Hunter? = b.hunt
+	-- a.plain: ноги ставит общая походка, а не погоня. Сцены, где он падает и пятится, поставлены по ней.
+	local hunt: Hunt.Hunter? = if a.plain then nil else b.hunt
+	if b.hunt and (b.plain == true) ~= (a.plain == true) then
+		b.plain = a.plain == true
+		link(b.low, rig.nodes, b.plain)
+	end
+	local spare: { [string]: boolean }? = if a.plain and b.hunt then b.hunt.limbs else nil -- ноги, которых без погони нет
 	local float = (gaitName == "fly" or gaitName == "bird") and not hunt
 	-- Рёв и хватка на бегу: ноги бегут дальше, верх тела рычит и бьёт лапой. a.side: с какой стороны добыча.
 	local cry = mood == "roar" or mood == "grab"
@@ -1241,6 +1258,9 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		shift = CFrame.new(side[2] * h, lift * h + (a.raise or 0) - (if hunt then hunt.sag else 0), side[1] * h) * CFrame.new(hinge) * CFrame.Angles(body[2], twist, body[3]) * CFrame.new(-hinge)
 		local inverse = shift:Inverse()
 		for _, l in legs :: { Leg } do
+			if spare and spare[l.name] then
+				continue
+			end
 			if gaitName ~= "ape" and string.sub(l.name, 1, 3) == "Arm" then
 				-- Рука, которой хранитель берёт: кисть приходит в точку мира, пальцы сжимаются.
 				local clasp = if hunt and a.clasp then a.clasp[l.side] else nil

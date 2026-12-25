@@ -258,6 +258,7 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	end
 	enter += dt
 	roar -= dt
+	rig.anim.plain = nil
 	if pit then
 		pit:step(dt)
 		if s.d > hole + 600 then -- дороги под ней уже нет
@@ -458,6 +459,9 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 			still = if speed < 10 and up <= 0.5 then still + dt else 0
 			mood = if still > 0 then (if Guard.rest and still > 1.1 then "idle" else "roar") elseif s.lead < 34 or (mood == "grab" and s.lead < 42) then "grab" else "run"
 		end
+	end
+	if u >= 1 then
+		rig.anim.clasp = nil
 	end
 	rig.anim.crouch = 0
 	rig.anim.side = Guard.side

@@ -36,7 +36,8 @@ def tops(m, H):
 if sys.argv[1] == 'top': tops(sys.argv[2], float(sys.argv[3])); sys.exit()
 F = [json.loads(l) for l in open(f'out/trailer/{sys.argv[1]}.jsonl')]; pick = [int(x) for x in sys.argv[2].split('-')] if len(sys.argv) > 2 else None
 ids, parts, worst, last, hist = {}, {}, {}, {}, []
-guard = max(((a[3], a[1][2:]) for a in F[0]['ad'] if a[1][:2] == 's:' and a[1] != 's:big_bo' and a[1][:5] != 's:bo_'))[1] if F else ''
+FOES = pathlib.Path('src/client/Foes.luau').read_text() # рядом бывают и великаны крупнее хранителя
+guard = max(((a[3], a[1][2:]) for a in F[0]['ad'] if a[1][:2] == 's:' and a[1] != 's:big_bo' and a[1][:5] != 's:bo_' and '\n\t' + a[1][2:] + ' = {' in FOES))[1] if F else ''
 scale = max(a[3] for a in F[0]['ad'] if a[1] == 's:' + guard); H = scale * (lambda d: (d.get('core') or d['size'])[1])(json.load(open(f'assets/models/{guard}.json')))
 # Чем и когда Бо касается хранителя (src/client/BoWays.luau): по умолчанию ладонь до конца стоп-кадра, таран плечом, хват до броска, подбивка двумя ладонями.
 WAY = {'crystal_dimetrodon': ('Shoulder', 3.05, 3.13), 'dune_ammit': ('Shoulder', 3.05, 3.13), 'yeti_king': ('Arm', 3.05, 3.83), 'candy_kraken': ('Arm', 3.05, 3.83), 'toxic_hydra': ('Arm', 3.43, 3.56), 'void_tarasque': ('Arm', 3.43, 3.56)}

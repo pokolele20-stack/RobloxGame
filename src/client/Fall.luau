@@ -34,7 +34,7 @@ local function ease(u: number): number
 end
 
 function Fall.kind(rig: Rig.Rig): Kind
-	return KIND[rig.id] or KIND.storm_wolf
+	return KIND[rig.id] or KIND.forest_leshy
 end
 -- Точка на теле, куда ударит ладонь. m: зеркало сцены, оно меняет бок и щупальце.
 local function bone(rig: Rig.Rig, m: number): CFrame
@@ -232,6 +232,7 @@ end
 function Fall.pose(f: Fall, t: number)
 	local anim, m = f.rig.anim, f.m
 	local h = f.rig.height
+	anim.plain = not f.kind.hunt
 	anim.tweak = function(o: any, foot: { [string]: { number } }): number?
 		if t < f.free then
 			local one, two = jolt(t, 0.284, 7), jolt(t, 0.679, 5)
@@ -336,7 +337,7 @@ function Fall.step(f: Fall, t: number, a: number, dt: number, from: CFrame)
 	local anim = rig.anim
 	local mid = CFrame.new(0, k.mid * rig.height, 0)
 	Fall.pose(f, t)
-	anim.tau, anim.up, anim.road, anim.sunk, anim.face = nil, 0, nil, 0, nil
+	anim.tau, anim.up, anim.road, anim.sunk, anim.face, anim.clasp = nil, 0, nil, 0, nil, nil
 	anim.next = anim.t + 9 -- жестам покоя здесь не место
 	local turn, yaw, roll = Puppet.at(f.roll, a)
 	local rot = CFrame.Angles(0, rad(yaw), 0) * CFrame.Angles(rad(turn), 0, 0) * CFrame.Angles(0, 0, rad(roll))
