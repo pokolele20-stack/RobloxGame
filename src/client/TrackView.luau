@@ -37,7 +37,7 @@ local chunks: { [number]: Chunk } = {}
 local ground = Instance.new("Folder")
 ground.Name, ground.Parent = "Ground", Rig.root
 local views: { [number]: View } = {}
-local sled: Trap.Sled = { d = 0, x = 0, y = 0, v = 0 }
+local sled: Trap.Sled = { d = 0, x = 0, y = 0, v = 0, front = 0 }
 local seedNow: number, introNow = 0, false
 local stopNow: number?, shutNow: number? = nil, nil -- где заезд кончается и какой мир за закрытыми воротами
 local freshNow: { [number]: boolean } = {}
@@ -214,9 +214,9 @@ local function build(index: number, chunk: Chunk)
 	local rand = Track.rng(index * 131 + 7)
 	local items = if index >= 0 then Track.chunk(seedNow, index, introNow, stopNow) else {}
 	local gaps = {}
-	for _, list in { items, if index > 0 then Track.chunk(seedNow, index - 1, introNow, stopNow) else {} } do -- длинный обрыв заходит из прошлого куска
+	for _, list in { items, if index > 0 then Track.chunk(seedNow, index - 1, introNow, stopNow) else {} } do -- длинный обрыв и плиты над лавой заходят из прошлого куска
 		for _, item in list do
-			if item.kind == "gap" then
+			if item.kind == "gap" or item.model == "slab" then
 				table.insert(gaps, { item.d, item.d + (item.move :: number) })
 			end
 		end
@@ -702,14 +702,18 @@ function TV.open(from: number, to: number, coins: boolean?, only: { [number]: bo
 					drop(view)
 				end
 				TV.take(view.item.id)
+				if view.item.model == "slab" then
+					TV.fill(view.item.d, view.item.d + (view.item.move :: number)) -- плит нет, под санями снова дорога
+				end
 			end
 		end
 	end
 end
 
 -- s: заезд, у него записано, когда проснулось каждое препятствие и где сани.
-function TV.update(d: number, t: number, dt: number, s: Sim.State?)
+function TV.update(d: number, t: number, dt: number, s: Sim.State?, front: number?)
 	sled.d, sled.x, sled.y, sled.v = d, if s then s.x else 0, if s then s.y else 0, if s then s.v else 0
+	sled.front = front or 0
 	Alive.road(d, dt)
 	local here = math.floor(d / Track.CHUNK)
 	for index, chunk in chunks do

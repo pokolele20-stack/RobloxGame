@@ -9,6 +9,7 @@ local Harness: { [string]: { any } } = require(script.Parent.Harness)
 local Make = require(script.Parent.Make)
 local Leap = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Leap"))
 local Sim = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Sim"))
+local Track = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Track"))
 local Path = require(script.Parent.Path)
 local Animator = require(script.Parent.Animator)
 local Fx = require(script.Parent.Fx)
@@ -139,6 +140,7 @@ function Party.new(team: { Member }, sled: string): Party
 		self.lines[index].CastShadow = false
 		for k = #self.pets - #row + 1, #self.pets do
 			self.pets[k].ahead = ahead + back
+			self.front = math.max(self.front or 0, ahead + back) -- вожак впереди саней
 			self.pets[k].rig.anim.near = -math.sign(self.pets[k].lane)
 		end
 		ahead += back + front + 1
@@ -241,7 +243,7 @@ end
 function Party.lanes(self: any, s: Sim.State, d: number): { number }
 	local out: { number } = {}
 	for i, p in self.pets do
-		local own = p.x + p.lane
+		local own = p.x + (p.gate or 0) + p.lane
 		out[i] = Leap.aside(p.hop, s, d + p.ahead + p.fore, own, p.body) - own
 		local pair = self.pets[i - 1]
 		if pair and pair.row == p.row then
@@ -256,6 +258,26 @@ function Party.lanes(self: any, s: Sim.State, d: number): { number }
 		end
 	end
 	return out
+end
+
+-- Сани вышли из другого портала: звери, которые уже там, остаются на месте, остальные прыгают вместе с ними.
+function Party.warp(self: any, dx: number)
+	self.wasX += dx
+	for _, p in self.pets do
+		p.x += dx
+		p.gate = 0
+	end
+end
+-- Насколько вбок ушёл зверь, если он впереди саней уже проскочил портал.
+local function through(s: Sim.State, ahead: number, x: number): number
+	for index = math.floor(s.d / Track.CHUNK), math.floor(ahead / Track.CHUNK) do
+		for _, item in Sim.chunk(s, index) do
+			if item.kind == "portal" and item.d > s.d - 4 and item.d < ahead and not s.taken[item.id] and math.abs(item.x - x) < item.r then
+				return (item.move :: number) - item.x
+			end
+		end
+	end
+	return 0
 end
 
 -- d, x, y — положение саней на трассе; v — скорость; vx — боковая скорость.
@@ -366,8 +388,9 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		p.lean += (lean - p.lean) * (1 - math.exp(-dt * 12))
 		p.side = side
 		p.fore = p.lane * math.sin(p.lean)
-		local px = math.clamp(p.x + p.lane * math.cos(p.lean) + side, -32, 32)
 		local ahead = d + p.ahead + p.fore + (p.push or 0) -- push: в сцене зверь подался вперёд или назад
+		p.gate = if s and s.zone == 8 then through(s, ahead, s.x) else 0
+		local px = math.clamp(p.x + p.gate + p.lane * math.cos(p.lean) + side, -32, 32)
 		local up = own
 		local anim: any = p.rig.anim
 		if s then

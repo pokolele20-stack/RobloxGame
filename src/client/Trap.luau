@@ -25,7 +25,7 @@ local WHITE = Color3.new(1, 1, 1)
 local hex = Color3.fromHex
 
 export type Bone = { rig: Rig.Rig, d: number, long: number, at: CFrame, t0: number?, broken: boolean? }
-export type Sled = { d: number, x: number, y: number, v: number }
+export type Sled = { d: number, x: number, y: number, v: number, front: number } -- front: насколько вожак впереди саней
 
 local BEAM = { snow = "ob_snow_beam", pine = "ob_root_arch", crystal = "ob_crystal_beam", desert = "ob_desert_beam", candy = "ob_candy_beam", lava = "ob_lava_beam", shroom = "ob_shroom_beam", space = "ob_space_beam" }
 local RAY = { [3] = "FF9BF2", [8.5] = "8CFFF4" } -- высота луча и его цвет, как у излучателя
@@ -132,7 +132,7 @@ function MOVE.ball(view, item, t, dt)
 end
 
 -- Тонкий лёд и плиты над лавой: под санями трескается, за ними куски проседают и качаются.
-local SHEET = { ice = { "ob_ice", "ob_ice_crack", "ob_ice_bits", 22 }, slab = { "ob_slab", "ob_slab_crack", "ob_slab_bits", 24 } } :: { [string]: any }
+local SHEET = { ice = { "ob_ice", "ob_ice_crack", "ob_ice_bits", 22 }, slab = { "ob_slab", "ob_slab_crack", "ob_slab_bits", 20 } } :: { [string]: any }
 function BUILD.thin(view, item)
 	local kind = SHEET[if item.model == "slab" then "slab" else "ice"]
 	local step = kind[4]
@@ -140,6 +140,11 @@ function BUILD.thin(view, item)
 		put(view, kind[1], item.d + (i + 0.5) * step, item.x, 0, if i % 2 == 1 then PI else 0, step)
 	end
 	view.sheet = kind
+	if step == 20 and item.x == 0 then -- дороги под плитами нет, там лава (TrackView)
+		local long = item.move :: number
+		local pool = Make.part(V(HALF * 2 + 8, 1, long), Path.frame(item.d + long / 2, 0, -3), hex("FF7A1F"), view.extra, Enum.Material.Neon)
+		pool.CastShadow = false
+	end
 end
 function MOVE.thin(view, item, t, dt, sled)
 	local kind, long: number = view.sheet, view.sheet[4]
@@ -151,7 +156,7 @@ function MOVE.thin(view, item, t, dt, sled)
 				bone.rig:place(bone.at)
 				bone.t0, bone.names = t, nil
 				Fx.burst(Path.frame(sled.d, sled.x, 0.5), 10, if long == 22 then { color = hex("DFF6FF"), color2 = hex("58BFF6"), size = 1.6, life = 0.6, speed = 26, gravity = 60 } else { color = hex("FFD767"), color2 = hex("FF5A1F"), size = 1.5, life = 0.6, speed = 26, gravity = 60 })
-				Sound.play("smash", 1.5 + 0.2 * (i % 3))
+				Sound.play(if long == 22 then "ice" else "smash", 0.9 + 0.1 * (i % 3))
 			end
 		else
 			-- Волна идёт от начала секции к концу, каждый кусок оседает по-своему.
@@ -192,7 +197,7 @@ function MOVE.fall(view, item, t)
 	rig:place(view.rigs[1].at)
 	if age > 0 and not view.creak then
 		view.creak = true
-		Sound.play("smash", 0.55)
+		Sound.play("creak")
 	end
 	if age > down and not view.hit then
 		view.hit = true
@@ -202,7 +207,7 @@ function MOVE.fall(view, item, t)
 		Alive.chips(Path.frame(item.d, -(item.phase :: number) * 16, 3), Vector3.zero, 12)
 		Alive.push(item.d, 0, 60, 1.2)
 		Fx.shake(2.4)
-		Sound.play("land", 0.5)
+		Sound.play("timber")
 	end
 end
 
@@ -245,7 +250,7 @@ local function shine(view: any, item: Track.Item, t: number, dt: number, sled: S
 	local gap = item.d - sled.d
 	if gap < 230 and not view.lit then
 		view.lit = t
-		Sound.play("boost", 1.7)
+		Sound.play("laser")
 	end
 	local u = if view.lit then clamp((t - view.lit) / 0.35, 0, 1) else 0
 	local e = u * u * (3 - 2 * u)
@@ -266,7 +271,7 @@ local function shine(view: any, item: Track.Item, t: number, dt: number, sled: S
 end
 MOVE.log, MOVE.bar = shine, shine
 
--- Стеклянная стена: треснувшая секция дрожит, чем ближе сани, тем сильнее.
+-- Стеклянная стена: треснувшая секция дрожит, чем ближе сани, тем сильнее, и разлетается от первого зверя упряжки.
 function BUILD.block(view, item)
 	put(view, "ob_glass", item.d, item.x)
 end
@@ -275,6 +280,11 @@ function BUILD.crack(view, item)
 end
 function MOVE.crack(view, item, t, dt, sled)
 	local bone = view.rigs[1]
+	if item.d - sled.d < sled.front and abs(sled.x - item.x) < item.r then
+		Sound.play("glass")
+		Trap.smash(view, bone.at.LookVector * sled.v, sled)
+		return
+	end
 	local near = clamp(1 - (item.d - sled.d) / 130, 0, 1)
 	for j, name in bitsOf(bone) do
 		local s = near * near * 0.07 * sin(t * 34 + j * 2.1) + 0.02 * sin(t * 2 + j)
@@ -321,6 +331,9 @@ function BUILD.bounce(view, item)
 end
 function MOVE.bounce(view, item, t, dt)
 	local bone = view.rigs[1]
+	if view.kicked == 0 then
+		Sound.play("boing")
+	end
 	view.kicked = (view.kicked or 9) + dt
 	local u = view.kicked
 	local k = 1 + 0.045 * sin(t * 3.1 + item.d) - 0.6 * ring(u, 4.2, 19)
@@ -363,7 +376,7 @@ function MOVE.flame(view, item, t)
 	end
 	if not view.hit then
 		view.hit = true
-		Sound.play("nitro", 1.2)
+		Sound.play("fire")
 		Fx.shake(1.4)
 		Fx.burst(at, 18, { color = hex("FFD060"), color2 = hex("FF5A1F"), size = 2.6, life = 0.6, speed = 40, glow = 1 })
 	end
@@ -374,6 +387,35 @@ function MOVE.flame(view, item, t)
 		fire:shift("F" .. i, CFrame.new(0, 0.5 * sin(s * 1.3), 0) * CFrame.fromEulerAnglesYXZ(0.05 * sin(s), t * (1.6 + 0.5 * i) * (if i % 2 == 0 then -1 else 1), 0.05 * cos(s * 0.9)))
 	end
 	fire:place(at * CFrame.new(0, TALL * (math.min(rise, 1.06) - 1), 0))
+end
+
+-- Лоза на санях, пока держит: рывки её расшатывают.
+local held: Rig.Rig? = nil
+function Trap.grip(at: CFrame, left: number, t: number)
+	if left <= 0 then
+		if held then
+			held:destroy()
+			held = nil
+		end
+		return
+	end
+	local rig = held or Rig.new("ob_vine")
+	held = rig
+	local tight = clamp(left / 0.5, 0, 1)
+	for i = 1, 6 do
+		local s = t * (5 + 0.4 * i) + i * 1.3
+		rig:set("V" .. i, (0.55 * tight + 0.08 * sin(s)) * cos(i * 1.05), 0.2 * sin(s * 0.6), (0.55 * tight + 0.08 * cos(s)) * sin(i * 1.05))
+	end
+	rig:place(at * CFrame.new(0, -0.6 - 2 * (1 - tight), 0))
+end
+function Trap.loose(at: CFrame)
+	Fx.burst(at * CFrame.new(0, 2, 0), 18, { color = hex("8CFF9E"), color2 = hex("37B963"), size = 1.6, life = 0.7, speed = 34, gravity = 60 })
+end
+function Trap.flash(item: Track.Item)
+	local color = hex(if item.model == "good" then "7DFFD0" else "FF6A7A")
+	for _, x in { item.x, item.move :: number } do
+		Fx.burst(Path.frame(item.d + 8, x, 5), 26, { color = color, color2 = WHITE, size = 2.6, life = 0.6, speed = 46, glow = 1 })
+	end
 end
 
 -- Верхняя дорога: шляпки пружинят под санями.
@@ -393,7 +435,7 @@ function MOVE.cap(view, item, t, dt, sled)
 		end
 		if not bone.t0 and sled.y > 5 and abs(sled.x - item.x) < item.r and sled.d > bone.d - bone.long / 2 then
 			bone.t0 = t
-			Sound.play("jump", 0.9 + 0.08 * i)
+			Sound.play("boing", 0.9 + 0.08 * i, 0.6)
 		end
 		local u = if bone.t0 then t - bone.t0 else 9
 		local dip = 0.5 * exp(-u * 4) * sin(u * 13)
@@ -477,6 +519,9 @@ function Trap.item(view: any, t: number, dt: number, sled: Sled)
 	local move = MOVE[view.kind]
 	if move and gap < LIVELY and gap + (item.move or 0) > -60 then
 		move(view, item, t, dt, sled)
+		if not view.rigs then
+			return -- разбилось в этом кадре
+		end
 	end
 	-- Проеханное гаснет и не закрывает сани от камеры. У длинного препятствия по секциям.
 	for _, bone in view.rigs do

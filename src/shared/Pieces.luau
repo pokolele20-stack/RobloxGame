@@ -95,7 +95,9 @@ function P.place(which: string, from: number, pace: number, rand: () -> number, 
 		return from + P.ARM * 2
 	elseif which == "sink" then
 		-- Три ряда плит. На одной плите весь ряд не проехать.
-		local long = math.round(pace * 0.8 / 24) * 24
+		-- Плиты вместо самой дороги, поэтому идут её шагом.
+		local long = math.max(2, math.ceil(pace * 0.75 / 20)) * 20
+		from = math.ceil(from / 20) * 20
 		for row = 0, 2 do
 			for lane = -1, 1 do
 				add("thin", from + row * long, lane * LANE, 9, 1, 0, "slab").move = long
