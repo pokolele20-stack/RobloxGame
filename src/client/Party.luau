@@ -77,25 +77,35 @@ end
 -- Верёвка между двумя точками.
 local function tie(rope: Part, a: Vector3, b: Vector3, thick: number)
 	local gap = b - a
-	rope.Size = Vector3.new(thick, thick, math.max(gap.Magnitude, 0.05))
-	rope.CFrame = CFrame.lookAt(a + gap / 2, b)
+	local long = math.max(gap.Magnitude, 0.05)
+	if math.abs(rope.Size.Z - long) > 0.02 then -- новый размер дорог: на сотую шва его не меняю
+		rope.Size = Vector3.new(thick, thick, long)
+	end
+	table.insert(Rig.moveParts, rope)
+	table.insert(Rig.moveFrames, CFrame.lookAt(a + gap / 2, b))
 end
 
+local MID: { [string]: Vector3 } = {}
 -- Середина груди внутри зверя. Без замера берётся середина тела.
 local function chest(rig: Rig.Rig): CFrame
 	local ring = Harness[rig.id]
 	if not ring then
 		return CFrame.new(rig:node("Body").Position)
 	end
-	local mid = Vector3.zero
-	for i = 2, #ring do
-		mid += Vector3.new(ring[i][1], ring[i][2], ring[i][3])
+	local mid: Vector3? = MID[rig.id]
+	if not mid then
+		local sum = Vector3.zero
+		for i = 2, #ring do
+			sum += Vector3.new(ring[i][1], ring[i][2], ring[i][3])
+		end
+		mid = sum / (#ring - 1)
+		MID[rig.id] = mid
 	end
-	return rig:node(ring[1]) * CFrame.new(mid / (#ring - 1) * rig.scale)
+	return rig:node(ring[1]) * CFrame.new(mid :: Vector3 * rig.scale)
 end
 
 function Party.new(team: { Member }, sled: string): Party
-	local self: any = setmetatable({ pets = {}, lines = {}, pitch = 0, yaw = 0, bank = 0, cower = 0, tilt = 0, tiltV = 0, nose = 0, noseV = 0, wasV = 0, dip = 0, dipV = 0, fell = 0, gust = 0, gustV = 0, frame = CFrame.identity, sway = 0, swayV = 0, clock = 0, past = {}, jolt = nil }, Party)
+	local self: any = setmetatable({ pets = {}, lines = {}, pitch = 0, yaw = 0, bank = 0, cower = 0, tilt = 0, tiltV = 0, nose = 0, noseV = 0, wasV = 0, dip = 0, dipV = 0, fell = 0, gust = 0, gustV = 0, frame = CFrame.identity, sway = 0, swayV = 0, clock = 0, past = {}, spots = {}, jolt = nil }, Party)
 	self.sled = Rig.new(sled, Rig.tall(sled) * SLED)
 	self.seat = ((self.sled.model:GetAttribute("seat") :: Vector3?) or Vector3.new(0, 2.4, 0.6)) * SLED
 	self.hind = self.seat + (HIND[sled] or Vector3.new(0, 3, 3))
@@ -241,7 +251,7 @@ end
 
 -- Насколько каждому зверю отойти, чтобы ряд обтёк высокое препятствие и пара не столкнулась.
 function Party.lanes(self: any, s: Sim.State, d: number): { number }
-	local out: { number } = {}
+	local out: { number } = self.spots
 	for i, p in self.pets do
 		local own = p.x + (p.gate or 0) + p.lane
 		out[i] = Leap.aside(p.hop, s, d + p.ahead + p.fore, own, p.body) - own
@@ -394,8 +404,10 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	if y < 0 then
 		table.clear(self.past) -- прячутся все разом, а не волной
 	end
-	table.insert(self.past, 1, { dt = dt, y = if flight then 0 else rise, tau = tau })
-	self.past[40] = nil
+	local new = self.past[39] or {} -- самая старая запись идёт в дело снова
+	self.past[39] = nil
+	new.dt, new.y, new.tau = dt, if flight then 0 else rise, tau
+	table.insert(self.past, 1, new)
 	local spots = if s then self:lanes(s, d) else nil
 	for i, p in self.pets do
 		-- Передние поворачивают первыми, задние тянутся следом.
