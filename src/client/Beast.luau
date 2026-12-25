@@ -1579,8 +1579,8 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				end
 				if leg and not (leg.tight and low < 0) then
 					if low < 0 or pass == 1 then
-leg.held = if low < 0 then 0 else min((leg.held or 1) + dt / 3, 1)
-												leg.up = clamp(leg.up - (if low < 0 then low else min(leg.up * relax, max(0, low - loose)) * (if still then (leg.held :: number) ^ 2 else 1)), 0, (if haul and leg.bones[3] ~= "" then 0.03 else 0.3) * h) -- в тяге стопа уже рассчитана, поправка складывала бы ногу
+						leg.held = if low < 0 then 0 else min((leg.held or 1) + dt / 3, 1)
+						leg.up = clamp(leg.up - (if low < 0 then low else min(leg.up * relax, max(0, low - loose)) * (if still then (leg.held :: number) ^ 2 else 1)), 0, (if haul and leg.bones[3] ~= "" then 0.03 else 0.3) * h) -- в тяге стопа уже рассчитана, поправка складывала бы ногу
 					end
 				elseif hunt and fast then
 					if not g.beard then -- шерсть на брюхе и борода чиркают по снегу, тело из-за них не подскакивает
@@ -1593,8 +1593,8 @@ leg.held = if low < 0 then 0 else min((leg.held or 1) + dt / 3, 1)
 		end
 		if room < 0 or pass == 1 then
 			local raise = a.raise or 0
-			a.held = if room < 0 then 0 else min((a.held or 1) + dt / 3, 1)
-			local want = clamp(raise - (if room < 0 then room else min(raise * relax, max(0, room - loose)) * (if still then a.held ^ 2 else 1)), 0, 0.25 * h)
+			a.rested = if room < 0 then 0 else min((a.rested or 1) + dt / 3, 1)
+			local want = clamp(raise - (if room < 0 then room else min(raise * relax, max(0, room - loose)) * (if still then a.rested ^ 2 else 1)), 0, 0.25 * h)
 			-- В тяге поднимаю за несколько кадров: колено на миг тонет в снегу, зато корпус не подскакивает.
 			a.raise = if haul and dt > 0 and want > raise then raise + (want - raise) * (1 - exp(-dt * 16)) else want
 		end
