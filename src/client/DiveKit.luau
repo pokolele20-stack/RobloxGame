@@ -89,6 +89,22 @@ function Kit.chain(rig: Rig.Rig, names: { string }, tip: Vector3, goal: Vector3,
 	rig:place(rig.root :: CFrame)
 end
 
+-- Голова на длинной шее берёт в зубы: сама смотрит по look, шея приводит зубы (точка teeth головы) к goal.
+function Kit.bite(c: Scene, neck: { string }, head: string, teeth: Vector3, goal: Vector3, look: Vector3, k: number)
+	if k <= 0.001 then
+		return
+	end
+	local rig = c.rig
+	local node = (rig.nodes :: any)[rig.index[head]]
+	local up = (rig.nodes :: any)[rig.index[neck[#neck]]]
+	local turn = node.world.Rotation:Lerp(CFrame.lookAt(Vector3.zero, look), k)
+	-- Где должна быть сама голова, чтобы зубы пришли в цель.
+	local mouth = (node.world * teeth):Lerp(goal, k)
+	Kit.chain(rig, neck, up.world:PointToObjectSpace(node.world.Position), mouth - turn * teeth, 1)
+	node.rot = (up.world.Rotation:Inverse() * turn):Orthonormalize()
+	rig:place(rig.root :: CFrame)
+end
+
 -- На морде: x вправо, y вверх, z от носа к саням. Лицом к хранителю.
 function Kit.snout(c: Scene, x: number, y: number, z: number): CFrame
 	return Kit.nose(c.rig) * CFrame.new(x * c.K, y * c.K, -z * c.K) * A(0, pi, 0)

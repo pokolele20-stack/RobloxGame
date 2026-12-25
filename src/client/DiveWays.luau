@@ -54,14 +54,17 @@ end
 do
 	local BEATS = { 0.5, 0.82, 1.14, 1.42 }
 	local GRAB, LOOK, WIND, THROW = 2.35, 2.62, 3.65, 4.05
-	-- Рука: где кисть, от места, где йети стоит.
+	-- Рука: где кисть, от места, где йети стоит. Кулак на FIST дальше запястья.
+	local FIST = 3
 	local function palm(c: Kit.Scene): (CFrame, number)
 		local q = c.q
 		local up, wind, out = ease((q - GRAB) / 0.42), ease((q - WIND) / 0.26), ease((q - WIND - 0.24) / 0.2)
-		local a, b = near(c, 6.5, 27 + 0.5 * sin(q * 3), 19), near(c, 7, 14, 19)
+		local a, b = near(c, 11, 28 + 0.5 * sin(q * 3), 18), near(c, 7, 14, 19)
 		local d = near(c, 12, 40, -7)
-		local at = c.at.Position:Lerp(a.Position, up):Lerp(b.Position, wind):Lerp(d.Position, out)
-		return CFrame.new(at) * c.stand.Rotation * A(1.0 + 0.5 * out, 0, 0), ease((q - GRAB + 0.42) / 0.36)
+		local turn = c.stand.Rotation * A(1.0 + 0.5 * out, 0, 0)
+		local prey = ((c.mark.horn or c.at) :: CFrame).Position + turn * V3(0, FIST * c.K, 0)
+		local at = prey:Lerp(a.Position, up):Lerp(b.Position, wind):Lerp(d.Position, out)
+		return CFrame.new(at) * turn, ease((q - GRAB + 0.42) / 0.36)
 	end
 	Ways.yeti_king = {
 		throw = THROW, back = 5,
@@ -115,8 +118,8 @@ do
 				local up = ease((c.q + 1.8) / 0.5) * (1 - ease((c.q - 0.02) / 0.2))
 				local shake = 0.7 * sin(c.q * 33)
 				c.rig.anim.clasp = if up > 0 then {
-					[1] = { at = near(c, 13, 40 + shake, 3) * A(2.4, 0, 0), k = up, fist = 1 },
-					[-1] = { at = near(c, -13, 40 - shake, 3) * A(2.4, 0, 0), k = up, fist = 1 },
+					[1] = { at = near(c, 13, 40 + shake, 3) * A(2.4, 0, 0), free = true, k = up, fist = 1 },
+					[-1] = { at = near(c, -13, 40 - shake, 3) * A(2.4, 0, 0), free = true, k = up, fist = 1 },
 				} else nil
 				return
 			end
@@ -125,7 +128,7 @@ do
 				k *= 1 - ease((c.q - THROW - 0.15) / 0.5)
 			end
 			if k > 0 then
-				c.rig.anim.clasp = { [1] = { at = at, k = k, fist = ease((c.q - GRAB) / 0.1) * (1 - ease((c.q - THROW) / 0.06)) } }
+				c.rig.anim.clasp = { [1] = { at = at, free = true, k = k, fist = ease((c.q - GRAB) / 0.1) * (1 - ease((c.q - THROW) / 0.06)) } }
 			end
 		end,
 		pal = function(c: Kit.Scene): (any, CFrame)
@@ -178,7 +181,7 @@ do
 			{ till = 1.5, eye = { { 0, -12, 3, 18 }, { 1.5, -9, 5, 14.5 } }, aim = { { 0, 0.5, 1.6, 3 }, { 1.5, 0, 1.4, 3 } }, fov = { { 0, 56 }, { 1.5, 48 } } },
 			{ till = GRAB + 0.12, eye = { { 1.5, 14, 7, 15 }, { GRAB, 12, 8, 14 } }, aim = { { 1.5, 3, 3, 2 } }, fov = { { 1.5, 54 } } },
 			{ till = WIND, eye = { { GRAB, -7, 1, 21 }, { WIND, -3, 0, 18 } }, aim = { { GRAB, 4.5, 0, 5 }, { WIND, 5, -1, 5 } }, fov = { { GRAB, 56 }, { WIND, 50 } } },
-			{ till = 99, eye = { { WIND, -19, -4, 27 }, { THROW, -20, -5, 28 } }, aim = { { WIND, 2, 1, 0 }, { THROW, 3, 5, -2 } }, fov = { { WIND, 62 }, { THROW, 68 } } },
+			{ till = 99, eye = { { WIND, 21, -3, 25 }, { THROW, 24, -4, 26 } }, aim = { { WIND, 4, -1, 0 }, { THROW, 5, 6, -2 } }, fov = { { WIND, 62 }, { THROW, 68 } } },
 		},
 	}
 end
@@ -238,7 +241,7 @@ do
 	Ways.forest_leshy = {
 		throw = THROW, back = 4,
 		land = function(c: Kit.Scene): CFrame
-			return Kit.snout(c, 0, 1.6, 2.2)
+			return Kit.snout(c, 0, 2.2, 2.4)
 		end,
 		body = function(c: Kit.Scene, o: any, foot: any)
 			local q = c.q
@@ -279,8 +282,8 @@ do
 			if q < 0.25 then
 				local up = ease((q + 1.8) / 0.5) * (1 - ease((q - 0.02) / 0.2))
 				c.rig.anim.clasp = if up > 0 then {
-					[1] = { at = near(c, 17, 42 + 0.6 * sin(q * 33), 5) * A(1.3, 0, 0), k = up, fist = 0.6 },
-					[-1] = { at = near(c, -17, 42 - 0.6 * sin(q * 33), 5) * A(1.3, 0, 0), k = up, fist = 0.6 },
+					[1] = { at = near(c, 17, 42 + 0.6 * sin(q * 33), 5) * A(1.3, 0, 0), free = true, k = up, fist = 0.6 },
+					[-1] = { at = near(c, -17, 42 - 0.6 * sin(q * 33), 5) * A(1.3, 0, 0), free = true, k = up, fist = 0.6 },
 				} else nil
 				return
 			end
@@ -293,7 +296,7 @@ do
 			local wide = 15 - 13.4 * (clamp((q - MISS + 0.11) / 0.11, 0, 1) ^ 2) + 12 * ease((q - MISS - 0.12) / 0.2) - 12 * (clamp((q - CLAP + 0.11) / 0.11, 0, 1) ^ 2)
 			local clasp = {}
 			for side = -1, 1, 2 do
-				clasp[side] = { at = palm(c, side, hit + c.stand:VectorToWorldSpace(V3(side * wide * c.K, -4.5 * c.K, 0))), k = on1, fist = 0 }
+				clasp[side] = { at = palm(c, side, hit + c.stand:VectorToWorldSpace(V3(side * wide * c.K, -4.5 * c.K, 0))), free = true, k = on1, fist = 0 }
 			end
 			if q > OPEN then
 				local go = ease((q - OPEN) / 0.3)
@@ -313,7 +316,7 @@ do
 				{ from = 0, go = function(_, s)
 					-- Стоит на носу и дёргает брови по очереди, всем телом.
 					local l, r = brow(s, -1), brow(s, 1)
-					return Kit.flat({ hip = { 0.4, 0.3 }, knee = { 0.6, 0.5 }, arm = { 2.0 + 0.8 * l, 2.0 + 0.8 * r }, folds = { 0.3, 0.3 }, wide = { 0.35, 0.35 }, lean = 0.1 - 0.15 * math.max(l, r), neck = 0.15, twist = 0.25 * (r - l) }), Kit.snout(c, 0, 2.6, 2.4) * A(0.1, 0, 0.12 * (r - l))
+					return Kit.flat({ hip = { 0.4, 0.3 }, knee = { 0.6, 0.5 }, arm = { 2.0 + 0.8 * l, 2.0 + 0.8 * r }, folds = { 0.3, 0.3 }, wide = { 0.35, 0.35 }, lean = 0.1 - 0.15 * math.max(l, r), neck = 0.15, twist = 0.25 * (r - l) }), Kit.snout(c, 0, 2.2, 2.4) * A(0.1, 0, 0.12 * (r - l))
 				end },
 				{ from = MISS - 0.16, soft = 0.12, go = function(_, s) -- пригнулся
 					local peek = ease((s - 0.42) / 0.14)
@@ -380,7 +383,7 @@ do
 	Ways.crystal_dimetrodon = {
 		throw = THROW, back = 4,
 		land = function(c: Kit.Scene): CFrame
-			return Kit.snout(c, 0, 2.8, 0.5)
+			return Kit.snout(c, 0, 2.5, 0.5)
 		end,
 		body = function(c: Kit.Scene, o: any, foot: any)
 			local q = c.q
@@ -422,7 +425,7 @@ do
 		pal = function(c: Kit.Scene): (any, CFrame)
 			return Kit.play(c, {
 				{ from = 0, go = function(_, s)
-					return Kit.STAND, Kit.snout(c, 0, 3.2, 0)
+					return Kit.STAND, Kit.snout(c, 0, 2.6, 0)
 				end },
 				{ from = JUMP, soft = 0.06, go = function(_, s) -- с носа на гребень
 					local a, b = (c.mark.hop or c.at) :: CFrame, tip(c)
@@ -478,9 +481,9 @@ do
 		return on(c, "Jaw", 0, y, -z)
 	end
 	Ways.dune_ammit = {
-		throw = SPIT, back = 4,
+		throw = SPIT, back = 4, steep = 1.7,
 		land = function(c: Kit.Scene): CFrame
-			return Kit.snout(c, 0, 3, 0)
+			return Kit.snout(c, 0, 2.7, 0)
 		end,
 		clean = function(c: Kit.Scene)
 			Kit.hide(c, false)
@@ -538,10 +541,10 @@ do
 						pull += kick(s, b - 0.04, 6)
 					end
 					local pose = Kit.flat({ hip = { 0.5 + 0.4 * pull, 0.35 + 0.4 * pull }, knee = { 0.7, 0.55 }, arm = { 2.5 - 1.1 * pull, 2.5 - 1.1 * pull }, folds = { 0.25, 0.25 }, wide = { 0.25, 0.25 }, lean = 0.1 - 0.35 * pull, neck = 0.2 })
-					return pose, Kit.snout(c, 0, 3.4, 0.2) * CFrame.new(0, -0.5 * pull, 0.5 * pull)
+					return pose, Kit.snout(c, 0, 2.7, 0.2) * CFrame.new(0, -0.5 * pull, 0.5 * pull)
 				end },
 				{ from = 1.2, go = function(_, s) -- барабанит по короне
-					return Kit.punch(c.q, DRUM, Kit.STAND), Kit.snout(c, 0, 3.4, 0)
+					return Kit.punch(c.q, DRUM, Kit.STAND), Kit.snout(c, 0, 2.7, 0)
 				end },
 				{ from = FALL - 0.02, soft = 0.16, go = function(_, s) -- распоркой в пасти
 					local bend = 0.45 * ease((c.q - 2.75) / 0.35)
@@ -638,7 +641,7 @@ do
 	Ways.candy_kraken = {
 		throw = THROW, back = 3,
 		land = function(c: Kit.Scene): CFrame
-			return near(c, 0, 25, 3) * A(0, pi, 0)
+			return on(c, "Mantle", 0, 11.5, -3) * A(0, pi, 0)
 		end,
 		body = function(c: Kit.Scene, o: any, foot: any)
 			local q = c.q
@@ -752,7 +755,7 @@ end
 do
 	local TURNS = { { 0.65, 1 }, { 1.2, -1 }, { 1.75, 1 } }
 	local DOWN, SMOKE, THROW = 2.35, 3.3, 4.75
-	local SOOT = Color3.fromHex("463C40")
+	local SOOT = Color3.fromHex("A89FA3") -- пепел: чёрного на чёрных скалах не видно
 	local function wheel(q: number): number
 		local sum = 0
 		for _, w in TURNS do
@@ -761,7 +764,7 @@ do
 		return sum
 	end
 	Ways.inferno_dragon = {
-		throw = THROW, back = 4,
+		throw = THROW, back = 4, steep = 1.5,
 		land = function(c: Kit.Scene): CFrame
 			return on(c, "Head", 0, 5.4, -1.5) * A(0, pi, 0)
 		end,
@@ -846,7 +849,7 @@ do
 					elseif p:IsA("SurfaceAppearance") then
 						p.Color = SOOT
 					elseif p:IsA("SpecialMesh") then
-						p.VertexColor = V3(0.27, 0.24, 0.25)
+						p.VertexColor = V3(0.66, 0.62, 0.64)
 					end
 				end
 			end
@@ -867,7 +870,7 @@ do
 			{ DOWN - 0.05, { -10, 6, 17 }, { -8, 7, 14 }, { 0, 3.4, -3 }, 58, 54 },
 			{ SMOKE - 0.1, { -10, 3, 10 }, { -8.5, 2.6, 8.5 }, { 0, 2.2, 1.6 }, 56, 50 },
 			{ THROW - 0.35, { 9, 4, 13 }, { 8, 3.6, 12 }, { 0, 2, 0.6 }, 54, 48 },
-			{ THROW, { -21, 0, 24 }, { -22, -1, 25 }, { 2, 3, -3 }, 62, 68 },
+			{ THROW, { -15, 3, 20 }, { -16, 3, 21 }, { 1, 3, -2 }, 58, 62 },
 		}),
 	}
 end
@@ -879,7 +882,7 @@ do
 	local PUNCH = { 0.45, 0.72 }
 	local BONK, TOSS, CATCH, WIND, THROW = 1.5, 2.3, 2.72, 3.95, 4.35
 	local function jaws(c: Kit.Scene, side: number): Vector3
-		return (c.rig:node(if side > 0 then "JawBR" else "JawBL") * CFrame.new(V3(0, 0.6, -5) * c.K)).Position
+		return (c.rig:node(if side > 0 then "JawBR" else "JawBL") * CFrame.new(V3(0, 0.6, -7.2) * c.K)).Position
 	end
 	local function middle(c: Kit.Scene): Vector3 -- где они его держат
 		local q = c.q
@@ -927,8 +930,9 @@ do
 			local q = c.q
 			for side = -1, 1, 2 do
 				local s = if side > 0 then "R" else "L"
-				local chain = { "NeckB" .. s, "NeckB" .. s .. "2", "HeadB" .. s }
-				local mouth = V3(0, 0.6, -5) * c.K
+				local neck = { "NeckB" .. s, "NeckB" .. s .. "2" }
+				local look = V3(-side, -0.1, -0.35) -- мордой к тому, кого держит, и чуть к саням
+				local mouth = V3(0, 0.6, if q < TOSS then -5 else -7.2) * c.K
 				local goal, k = Vector3.zero, 0
 				if q < TOSS then -- замах в сторону и бросок навстречу друг другу
 					local wide = near(c, side * 19, 27, 12).Position
@@ -936,10 +940,10 @@ do
 					goal = wide:Lerp(bump, clamp((q - BONK + 0.13) / 0.13, 0, 1) ^ 2):Lerp(near(c, side * 15, 24, 12).Position, ease((q - BONK - 0.02) / 0.25))
 					k = gate(q, BONK - 0.5, BONK + 0.35, 0.3, 0.4)
 				else
-					goal = middle(c) + c.stand:VectorToWorldSpace(V3(side * 3.7, 0, 0))
+					goal = middle(c) + c.stand:VectorToWorldSpace(V3(side * 3.4, 0, 0))
 					k = gate(q, CATCH - 0.32, THROW + 0.15, 0.3, 0.45)
 				end
-				Kit.chain(c.rig, chain, mouth, goal, k)
+				Kit.bite(c, neck, "HeadB" .. s, mouth, goal, c.stand:VectorToWorldSpace(look.Unit), k)
 			end
 		end,
 		pal = function(c: Kit.Scene): (any, CFrame)
@@ -1011,9 +1015,9 @@ do
 		return CFrame.lookAt(p, p - out, c.stand:VectorToWorldSpace(V3(0.35, 1, -0.3)) :: Vector3)
 	end
 	Ways.void_tarasque = {
-		throw = THROW, back = 4,
+		throw = THROW, back = 4, steep = 1.6,
 		land = function(c: Kit.Scene): CFrame
-			return Kit.snout(c, 0, 3.4, -2)
+			return Kit.snout(c, 0, 3.9, -0.5)
 		end,
 		clean = function(c: Kit.Scene)
 			Kit.hide(c, false)
@@ -1067,7 +1071,7 @@ do
 			Kit.hide(c, c.q > SNAP + 0.03 and c.q < THROW - 0.03)
 			return Kit.play(c, {
 				{ from = 0, go = function(_, s)
-					return Kit.STAND, Kit.snout(c, 0, 3.6, -2)
+					return Kit.STAND, Kit.snout(c, 0, 3.9, -0.5)
 				end },
 				{ from = JUMP, soft = 0.05, go = function(_, s)
 					local a = (c.mark.hop or c.at) :: CFrame
@@ -1083,7 +1087,7 @@ do
 					local w = s * 14
 					local tip = Kit.flat({ hip = { 0.35 + 0.45 * walk * sin(w), 0.35 - 0.45 * walk * sin(w) }, knee = { 0.6, 0.6 }, arm = { 0.8, 1.6 }, folds = { 0.6, 2.2 }, wide = { 0.9, -0.15 }, lean = 0.12, neck = 0.05, turn = 0.35 * sin(s * 5) })
 					local scared = gate(c.q, WAKE + 0.02, 99, 0.08)
-					local to = Kit.snout(c, 0, 3.7 + 0.25 * math.abs(sin(w)) * walk, -1.5 + 1.2 * ease(s / 0.6)) * A(0, pi * (1 - scared), 0)
+					local to = Kit.snout(c, 0, 5.4 - 0.2 * ease(s / 0.6) + 0.25 * math.abs(sin(w)) * walk, -1 + 0.8 * ease(s / 0.6)) * A(0, pi * (1 - scared), 0)
 					local a = (c.mark.back or c.at) :: CFrame -- с солнца на нос прыжком через гриву
 					c.mark.back = a
 					local u = clamp(s / 0.5, 0, 1)
@@ -1137,8 +1141,8 @@ do
 		end,
 		shots = shots({
 			{ 0.55, { -13, 4, 17 }, { -14, 5, 16 }, { 0, 2, -2 }, 56 },
-			{ 1.75, { -27, 38, 25 }, { -24, 38, 23 }, { -1, 29.5, 7 }, 56, 52, nil, "stand" },
-			{ BACK, { -18, 44, 25 }, { -11, 42, 16 }, { 0, 35.5, 3 }, 56, 34, nil, "stand" },
+			{ 1.75, { -27, 38, 25 }, { -24, 38, 23 }, { -1, 33, 6 }, 56, 52, nil, "stand" },
+			{ BACK + 0.24, { -18, 44, 25 }, { -11, 42, 16 }, { 0, 35.5, 3 }, 56, 34, nil, "stand" },
 			{ SUCK - 0.05, { -12, 6, 13 }, { -9.5, 6, 11 }, { 0, 4, -1.5 }, 60, 54 },
 			{ 5.1, { 13, 3, 19 }, { 11, 3, 17 }, { 0, 0, 0 }, 56, 52 },
 			{ THROW, { -22, -5, 22 }, { -23, -6, 23 }, { 0, 4, -6 }, 64, 70 },

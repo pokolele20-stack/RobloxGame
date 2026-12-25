@@ -43,10 +43,13 @@ local bits: { Bit } = {}
 local function toss(part: BasePart, at: Vector3, v: Vector3, floor: number, life: number)
 	table.insert(bits, { part = part, at = at, v = v, spin = V3(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 16, rot = part.CFrame.Rotation, floor = floor, t = 0, life = life, size = part.Size, rel = CFrame.identity })
 end
-function Man.chunks(at: Vector3, count: number, power: number, size: number, floor: number)
+function Man.chunks(at: Vector3, count: number, power: number, size: number, floor: number, tint: ((BasePart) -> ())?)
 	for i = 1, count do
 		local a = (i + math.random() * 0.7) / count * 2 * pi
 		local part = lump(size * (0.5 + math.random() * 0.7), CFrame.new(at) * A(math.random() * 6, math.random() * 6, 0))
+		if tint then
+			tint(part)
+		end
 		local out = V3(cos(a), 0, sin(a))
 		toss(part, at + out * 0.6, out * power * (0.5 + math.random() * 0.6) + V3(0, power * (0.7 + math.random() * 0.6), 0), floor, 0.8 + math.random() * 0.5)
 	end

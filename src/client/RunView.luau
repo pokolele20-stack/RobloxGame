@@ -433,7 +433,9 @@ local function push(s: Sim.State)
 	if guest then
 		PairView.join(1.1, Path.frame(s.d, s.x, 0))
 	else
-		glide = { t = 0, from = cam.CFrame, fov = cam.FieldOfView }
+		-- После прыжка друга склейка: пролёт прошёл бы сквозь хранителя. Камера уже за санями, у самой дороги.
+		local cut = Dive.on()
+		glide = { t = 0, from = if cut then CFrame.lookAt(Path.frame(d - 19, s.x + 3, 10).Position, Path.frame(d + 26, s.x, 5).Position) else cam.CFrame, fov = if cut then 74 else cam.FieldOfView }
 	end
 	TrackView.open(d - 10, d + Sim.ROOM.saved[2], true) -- сцена разбила не всё, если её пропустили
 	Guard.lead = Balance.LEAD_MAX
@@ -751,12 +753,11 @@ local function camera(dt: number, s: Sim.State)
 	pos.x = Guard.keepOff(pos.d, pos.x)
 	local wantFov = 60 + math.clamp((s.v - 60) / 140, 0, 1) * 8 + danger * 14 + (if s.nitro > 0 then 14 elseif s.boost > 0 then 7 else 0)
 	wantFov += Giants.camera(s.d, pos, look, wantFov)
-	-- Горка: в гору камера прижимается к саням и смотрит выше гребня, над обрывом нависает и открывает обзор, на скате догоняет.
+	-- Горка: в гору камера смотрит на сани и на гребень над ними, над обрывом нависает и открывает обзор, на скате догоняет.
 	local climb, drop = party.climb, party.drop
 	if climb > 0 then
-		pos.d += 13 * climb
-		pos.y -= 5 * climb
-		look.y += 7 * climb
+		look.d -= 27 * climb -- смотрит ближе: иначе сани уходят под нижний край кадра
+		look.y += 4 * climb
 	elseif drop and drop > 0 then
 		local k = if drop < 1 then math.sin(math.pi * drop ^ 0.7) else 0
 		pos.d += 7 * k
