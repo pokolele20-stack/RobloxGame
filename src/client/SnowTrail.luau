@@ -232,7 +232,7 @@ end
 local function choose(): number?
 	local best, who = Rules.TRAIL, nil
 	for _, player in Env.players() do
-		if player ~= Env.player and player:GetAttribute("Running") == true then
+		if player ~= Env.player and player:GetAttribute("Running") == true and not player:GetAttribute("Rides") then
 			local p, his = place(player.UserId)
 			if p and p.Magnitude < 1e5 and math.abs(his - d) < best then
 				best, who = math.abs(his - d), player.UserId

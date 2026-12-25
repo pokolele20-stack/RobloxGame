@@ -76,7 +76,7 @@ function DH.closeInvite()
 		invite = nil
 	end
 end
-function DH.invite(info: { id: number, name: string, world: number, wins: number? }, answer: (yes: boolean) -> ())
+function DH.invite(info: { id: number, name: string, world: number, wins: number?, ride: boolean? }, answer: (yes: boolean) -> ())
 	DH.closeInvite()
 	local f = Ui.panel(top, UDim2.new(0.5, 0, 0, 2), UDim2.fromOffset(640, 262), C.blue, V2(0.5, 0), "card")
 	f.Name, f.Active = "Invite", true
@@ -85,17 +85,19 @@ function DH.invite(info: { id: number, name: string, world: number, wins: number
 	Ui.rays(f, UDim2.fromOffset(78, 74), 0.2)
 	DH.face(f, info.id, UDim2.fromOffset(78, 74), 108, C.yellow)
 	Ui.text(f, info.name, UDim2.fromOffset(148, 14), UDim2.fromOffset(330, 42), Ui.fitpx(info.name, 330, 36, true), { align = LEFT, raw = true })
-	Ui.text(f, L.t("duel_wants"), UDim2.fromOffset(148, 56), UDim2.fromOffset(330, 30), 25, { align = LEFT })
+	Ui.text(f, L.t(if info.ride then "pair_wants" else "duel_wants"), UDim2.fromOffset(148, 56), UDim2.fromOffset(330, 30), 25, { align = LEFT })
 	-- Его мир подписан: рядом ряд моих.
 	Ui.sticker(f, "w_" .. Zones.list[info.world].id, UDim2.new(1, -88, 0, 50), UDim2.fromOffset(104, 104)).Rotation = 5
 	Ui.text(f, L.t("duel_their"), UDim2.new(1, -88, 0, 98), UDim2.fromOffset(170, 26), Ui.fitpx(L.t("duel_their"), 160, 20, true), { anchor = V2(0.5, 0) })
 	local _, fill = Ui.bar(f, UDim2.fromOffset(148, 98), UDim2.fromOffset(330, 16), C.yellow)
-	DH.worlds(f, UDim2.new(0, 230, 0, 144), 428)
+	if not info.ride then -- в чужих санях мир выбирает хозяин
+		DH.worlds(f, UDim2.new(0, 230, 0, 144), 428)
+	end
 	local function done(yes: boolean)
 		DH.closeInvite()
 		answer(yes)
 	end
-	Ui.button(f, L.t("duel_yes"), UDim2.new(1, -18, 1, -74), UDim2.fromOffset(172, 62), C.green, function()
+	Ui.button(f, L.t(if info.ride then "pair_yes" else "duel_yes"), UDim2.new(1, -18, 1, -74), UDim2.fromOffset(172, 62), C.green, function()
 		done(true)
 	end, { anchor = V2(1, 1), px = 28 }).frame.Name = "Yes"
 	Ui.button(f, L.t("duel_no"), UDim2.new(1, -18, 1, -16), UDim2.fromOffset(172, 52), C.slate, function()
@@ -121,12 +123,13 @@ end
 -- Карточка игрока: выбрать мир и позвать. why: почему сейчас нельзя.
 local card: ImageLabel? = nil
 local ask: Ui.Button? = nil
+local lift: Ui.Button? = nil -- вторая кнопка: позвать в свои сани
 local lanes: Frame?, hold: Frame? = nil, nil -- ряд миров, а пока ждём ответа, вместо него строка и полоса
 local called = "" -- кого зовём
 function DH.closeCard()
 	if card then
 		card:Destroy()
-		card, ask, lanes, hold = nil, nil, nil, nil
+		card, ask, lift, lanes, hold = nil, nil, nil, nil, nil
 	end
 end
 -- Открыта карточка игрока или вызов: новости и предложения подождут.
@@ -162,10 +165,13 @@ function DH.cardState(state: string, left: number?)
 		b.set(if state == "ask" then C.green elseif state == "wait" then C.orange else C.off)
 		b.frame.Active = free
 	end
+	if lift then
+		lift.frame.Visible = state == "ask"
+	end
 end
-function DH.card(player: Player, id: number, act: () -> (), close: () -> ())
+function DH.card(player: Player, id: number, act: (ride: boolean) -> (), close: () -> ())
 	DH.closeCard()
-	local f = Ui.panel(layer, UDim2.fromScale(0.5, 0.52), UDim2.fromOffset(460, 346), C.violet, V2(0.5, 0.5), "card")
+	local f = Ui.panel(layer, UDim2.fromScale(0.5, 0.52), UDim2.fromOffset(460, 426), C.violet, V2(0.5, 0.5), "card")
 	card = f
 	f.Name, f.Active = "Player", true
 	grow(f)
@@ -177,11 +183,38 @@ function DH.card(player: Player, id: number, act: () -> (), close: () -> ())
 	Ui.cup(f, UDim2.fromOffset(178, 94), 40)
 	Ui.text(f, tostring((player:GetAttribute("Wins") :: number?) or 0), UDim2.fromOffset(206, 76), UDim2.fromOffset(200, 36), 28, { align = LEFT })
 	lanes = DH.worlds(f, UDim2.new(0.5, 0, 0, 150), 436)
-	ask = Ui.button(f, "", UDim2.new(0.5, 0, 1, -22), UDim2.fromOffset(400, 74), C.off, act, { anchor = V2(0.5, 1), px = 34 })
+	ask = Ui.button(f, "", UDim2.new(0.5, 0, 1, -104), UDim2.fromOffset(400, 74), C.off, function()
+		act(false)
+	end, { anchor = V2(0.5, 1), px = 34 })
 	ask.frame.Name = "Ask"
+	lift = Ui.button(f, L.t("pair_ask"), UDim2.new(0.5, 0, 1, -22), UDim2.fromOffset(400, 74), C.cyan, function()
+		act(true)
+	end, { anchor = V2(0.5, 1), px = 32 })
+	lift.frame.Name = "Ride"
+	lift.frame.Visible = false
 	local x = Ui.button(f, "", UDim2.new(1, -8, 0, 8), UDim2.fromOffset(52, 54), C.red, close, { anchor = V2(0.5, 0.5), pic = "octo", quiet = true })
 	x.frame.Name = "Close"
 	Ui.pic(x.frame, "cross", UDim2.new(0.5, 0, 0.5, -2), UDim2.fromOffset(22, 22), nil, V2(0.5, 0.5))
+end
+
+-- Пассажир вернулся: сколько проехали, сколько попал и что получил.
+function DH.rode(r: { name: string, id: number, distance: number, hits: number, heads: number, coins: number })
+	DH.closeCard()
+	local f = Ui.panel(layer, UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(500, 376), C.violet, V2(0.5, 0.5), "card")
+	card = f
+	f.Name, f.Active = "Rode", true
+	grow(f)
+	Ui.rays(f, UDim2.fromOffset(88, 80), 0.2)
+	DH.face(f, r.id, UDim2.fromOffset(84, 76), 110, C.yellow)
+	local title = L.t("pair_done", r.name)
+	Ui.text(f, title, UDim2.fromOffset(152, 24), UDim2.fromOffset(320, 42), Ui.fitpx(title, 320, 32, true), { align = LEFT, raw = true })
+	Ui.text(f, L.t("far", L.far(r.distance)), UDim2.fromOffset(152, 68), UDim2.fromOffset(320, 44), 38, { align = LEFT, color = C.yellow })
+	local hits = L.t("pair_hits", r.hits, r.heads)
+	Ui.text(f, hits, UDim2.new(0.5, 0, 0, 146), UDim2.fromOffset(460, 36), Ui.fitpx(hits, 450, 26, true), { anchor = V2(0.5, 0) })
+	local coins = "+" .. L.num(r.coins)
+	Ui.sticker(f, "coin", UDim2.new(0.5, -Ui.wide(coins, 48) / 2 - 12, 0, 222), UDim2.fromOffset(62, 62))
+	Ui.text(f, coins, UDim2.new(0.5, 26, 0, 194), UDim2.fromOffset(400, 60), 48, { anchor = V2(0.5, 0) })
+	Ui.button(f, L.t("pair_ok"), UDim2.new(0.5, 0, 1, -22), UDim2.fromOffset(260, 74), C.green, DH.closeCard, { anchor = V2(0.5, 1), px = 34 }).frame.Name = "Ok"
 end
 
 -- Подсказка у списка игроков: их можно позвать на гонку. Показывается один раз. y: высота строки, на которую указать.

@@ -30,6 +30,7 @@ local Duel = require(script.Parent.Duel)
 local DuelHud = require(script.Parent.DuelHud)
 local DuelView = require(script.Parent.DuelView)
 local Film = require(script.Parent.Film)
+local PairView = require(script.Parent.PairView)
 local Drill = require(script.Parent.Drill)
 local Mill = require(script.Parent.Mill)
 local Controls = require(script.Parent.Controls)
@@ -55,6 +56,7 @@ Guide.init()
 Offer.init()
 Duel.init()
 Snow.init()
+PairView.init()
 Hud.show(false)
 pcall(function()
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
@@ -112,6 +114,52 @@ local function startRun(world: number?)
 	starting = false
 end
 Hud.run_ = startRun
+-- Сани на двоих. Сервер ждёт, пока оба построят дорогу, и называет время, с которого сцена идёт у обоих.
+Net.On("Pair.Start", function(info: any)
+	starting = true
+	Duel.clear()
+	Camp.leave()
+	Snow.leave()
+	Hud.show(false)
+	local r = info.run
+	Hud.fade(function()
+		Camp.far(false)
+		RunView.begin(false, r.seed, r.stats, r.done, nil, r.home, r.open, r.calm, r.marks, info)
+	end)
+	starting = false
+	Net.Send("Pair.Ready")
+end)
+Net.On("Pair.Go", PairView.go)
+Net.On("Pair.Called", function()
+	RunView.revive()
+end)
+-- Пассажир сошёл. До старта это отмена, в пути каюр едет дальше.
+Net.On("Pair.Off", function()
+	if not PairView.active then
+		return
+	elseif PairView.began() then
+		Hud.toast(L.t("pair_left", PairView.who()), nil, nil, true)
+		PairView.drop()
+	else
+		RunView.leave()
+		Hud.toast(L.t("duel_broken"), nil, Ui.C.red)
+	end
+end)
+Net.On("Pair.End", function(r: any)
+	local id = PairView.id()
+	RunView.leave()
+	if r.distance > 0 and id then
+		r.id = id
+		DuelHud.rode(r)
+	else
+		Hud.toast(L.t("duel_broken"), nil, Ui.C.red)
+	end
+end)
+PairView.quit = function()
+	if Net.Request("Pair.Leave").ok then
+		RunView.leave()
+	end
+end
 Hud.person = function(who: Player)
 	if player:GetAttribute("Admin") then
 		AdminPanel.open(who)

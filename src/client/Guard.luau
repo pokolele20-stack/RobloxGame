@@ -31,6 +31,8 @@ local Guard = {
 	tall = 0, -- откуда выходит по высоте: с неба больше нуля, из-под земли меньше
 	pre = 0, -- сколько перед выходом вспухает дорога: только у тех, кто живёт под землёй
 	calm = false, -- идёт урок: хранитель держится дальше и не закрывает дорогу
+	stand = nil :: number?, -- сцена с другом: на таком расстоянии за санями он стоит до старта
+	center = false, -- за ним смотрит пассажир: бежит прямо за санями
 	rest = false, -- сцена у закрытых ворот: порычал и ждёт
 	STRIKE = 0.95, -- через сколько после броска лапа падает на сани
 	d = 0, -- где на дороге стоит
@@ -255,7 +257,7 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 			pit = nil
 		end
 	end
-	local lead = if start then 24 else math.max(s.lead, 10)
+	local lead = if start then Guard.stand or 24 else math.max(s.lead, 10)
 	if Guard.calm then
 		lead = math.max(lead, 85)
 	end
@@ -265,7 +267,7 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	end
 	-- Пока идёт выход, хранитель держится на виду, потом занимает своё место.
 	if enter < Guard.ENTER + 0.5 then
-		lead = math.min(lead, (ENTER[rig.id] or ENTER.storm_wolf).lead or LEAD)
+		lead = math.min(lead, if start and Guard.stand then lead else (ENTER[rig.id] or ENTER.storm_wolf).lead or LEAD)
 	end
 	-- Отстаёт не быстрее, чем уезжают сани: назад по дороге он не скользит.
 	Guard.lead = if start then lead else math.min(Guard.lead + (lead - Guard.lead) * (1 - math.exp(-dt * 4)), Guard.lead + s.v * dt)
@@ -275,7 +277,7 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 		Guard.side, wish = -Guard.side, 0
 	end
 	local pull = 2.4 -- переход между сторонами занимает около двух секунд
-	swayV += ((if enter < Guard.ENTER then 0 else Guard.side) - sway) * pull * pull * dt - 2 * pull * swayV * dt
+	swayV += ((if enter < Guard.ENTER or start and Guard.stand or Guard.center then 0 else Guard.side) - sway) * pull * pull * dt - 2 * pull * swayV * dt
 	sway += swayV * dt
 	local aside = sway * (Guard.ASIDE + (if s.intro then 6 else 0)) * math.clamp((95 - Guard.lead) / 40, 0, 1)
 	pull = 2.8 + 1.8 * math.clamp((45 - Guard.lead) / 20, 0, 1) -- вплотную следит за санями внимательнее, издали не повторяет каждый поворот

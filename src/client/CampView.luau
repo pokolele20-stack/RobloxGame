@@ -21,6 +21,7 @@ local Guide = require(script.Parent.Guide)
 local Path = require(script.Parent.Path)
 local Animator = require(script.Parent.Animator)
 local Double = require(script.Parent.Double)
+local PairFilm = require(script.Parent.PairFilm)
 local CampBo = require(script.Parent.CampBo)
 local TrackView = require(script.Parent.TrackView)
 local Alive = require(script.Parent.Alive)
@@ -45,6 +46,7 @@ type Plot = {
 	key: string, team: string, built: number, members: { Party.Member }, folder: Folder, pets: { Runner },
 	eggs: string, nests: { Nest }, party: any, raced: number, base: CFrame, mill: Rig.Rig, sign: BillboardGui?,
 	owed: number, late: number, still: number, gone: boolean, -- сколько не считались позы зверей площадки и упряжки на трассе, сколько упряжка не двигалась; звери уехали
+	pal: Double.Double?, palId: number?, -- друг на задке саней
 	goes: TextLabel?, -- «скорость саней» на вывеске дорожки: видно, зачем бегать
 	buried: boolean, -- упряжка спрятана под снегом
 }
@@ -408,6 +410,9 @@ local function clearPlot(plot: Plot)
 	if plot.party then
 		plot.party:destroy()
 	end
+	if plot.pal then
+		Double.destroy(plot.pal)
+	end
 	plot.folder:Destroy()
 end
 
@@ -662,6 +667,29 @@ end
 local frames = 0
 local built = 0 -- в каком кадре построена последняя чужая упряжка: две за кадр это рывок
 local SEEN = 900 -- дальше чужих саней не видно
+-- Друг на задке чужих саней: дублёр сидит лицом назад и машет руками в такт дороге.
+local function passenger(player: Player, plot: Plot)
+	local id = if plot.party and not plot.buried then player:GetAttribute("Pal") :: number? else nil
+	if plot.palId ~= id then
+		if plot.pal then
+			Double.destroy(plot.pal)
+			plot.pal = nil
+		end
+		plot.palId = id
+		for _, other in if id then Env.players() else {} do
+			if other.UserId == id and other ~= Env.player then
+				plot.pal = Double.cast(other.Character)
+			end
+		end
+	end
+	local d = plot.pal
+	if d then
+		local t = os.clock()
+		Double.act(d, CFrame.identity, { hip = { 1.45, 1.35 }, knee = { 1.2, 1.05 }, arm = { 0.8, 1.25 + 0.15 * math.sin(t * 3) }, fold = 0.7, folds = { 0.7, 1.35 }, lean = 0.04 * math.sin(t * 2.1), neck = 0.03, splay = 0.25 })
+		d.root.CFrame = PairFilm.back(plot.party:seatFrame())
+	end
+end
+
 -- Чужие сани на трассе. Где он, сосед решает сам: место сужается до возможного, а невозможное и слишком близкое прячется,
 -- иначе чужие звери встали бы перед моей камерой. near: где на трассе еду я.
 local function other(player: Player, plot: Plot, dt: number, near: number?)
@@ -669,12 +697,16 @@ local function other(player: Player, plot: Plot, dt: number, near: number?)
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local at = root and root.Position
 	local far = if at then (at - Env.camera().CFrame.Position).Magnitude else 0
+	if player:GetAttribute("Rides") then
+		root = nil -- едет у друга на задке: рисуется вместе с его санями
+	end
 	if player:GetAttribute("Running") ~= true or far > SEEN + 100 and far < 1e5 then
 		lastX[player] = nil
 		if plot.party then
 			plot.party:destroy()
 			plot.party = nil
 		end
+		passenger(player, plot)
 		return
 	end
 	if not root or not at or not (at.Z <= Path.START_Z + 40 and at.Magnitude < 1e5) then -- с NaN любое сравнение ложно
@@ -683,6 +715,7 @@ local function other(player: Player, plot: Plot, dt: number, near: number?)
 			plot.party:update(dt, 0, 0, -500, 30, 0, "run")
 			plot.buried = true
 		end
+		passenger(player, plot)
 		return
 	end
 	local d = Path.START_Z - at.Z
@@ -719,6 +752,7 @@ local function other(player: Player, plot: Plot, dt: number, near: number?)
 	local speed = root.AssemblyLinearVelocity.Magnitude
 	local y = if plot.buried then -500 else math.clamp(at.Y - cy - 5.5, 0, 30)
 	plot.party:update(dt, d, x, y, if speed < 1000 then math.max(30, speed) else 30, math.clamp((x - before) / math.max(dt, 0.001), -60, 60), "run", nil, nil, bones)
+	passenger(player, plot)
 end
 
 -- Ничего не изменилось, кроме уровней: звери подрастают на месте.

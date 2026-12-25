@@ -1068,6 +1068,7 @@ function Hud.away(dt: number, on: boolean)
 	refs.dist.Position, refs.ahead.Position = UDim2.fromOffset(22, -12 - up), UDim2.fromOffset(25, 60 - up)
 end
 
+Hud.share = nil :: ((far: number) -> number)? -- пассажир чужих саней: на табло его доля, а рывок и прыжок не его
 local bare = false -- короткий наезд камеры посреди заезда: приборы не закрывают ворота, кнопки остаются
 -- start: йети только выпрыгивает, камера ещё не за санями. Приборы и кнопки выезжают после, при поимке пропадают: остаются хранитель и метры.
 function Hud.run(s: any, dt: number, start: boolean)
@@ -1094,11 +1095,16 @@ function Hud.run(s: any, dt: number, start: boolean)
 	refs.ahead.Text = if nextZone and s.stop and nextZone.start > s.stop then L.t("world_gate", L.t("z_" .. nextZone.id), L.num(nextZone.need)) elseif nextZone then L.t("ahead", L.t("z_" .. nextZone.id), L.far(nextZone.start - s.d)) else L.t("z_" .. Zones.list[s.zone].id)
 	local mult = if State.data then State.data.coinMult else 1
 	refs.runCoins.Text = L.num(math.floor((s.coins * (1 + s.stats.coins) + Balance.distanceCoins(far, s.from) + Hud.dug) * mult)) -- как в Runs: иначе итог не сойдётся с табло
+	local share = Hud.share
+	if share then
+		refs.runCoins.Text = L.num(math.floor(share(far)))
+	end
+	refs.runEggs.Visible = share == nil
 	refs.runCoins.TextSize += (42 - refs.runCoins.TextSize) * math.min(1, dt * 10)
 	refs.runEggs.Text = `{math.min(#s.eggs, s.stats.basket)}/{s.stats.basket}` .. (if #s.eggs > s.stats.basket then ` +{#s.eggs - s.stats.basket}` else "")
 	refs.runEggs.TextColor3 = if #s.eggs >= s.stats.basket then C.yellow else Ui.WHITE
 	refs.chase.Visible = not s.intro and not hushed and not bare
-	refs.nitro.frame.Visible, refs.jump.frame.Visible = steady and not s.caught, steady and not s.caught
+	refs.nitro.frame.Visible, refs.jump.frame.Visible = steady and not s.caught and not share, steady and not s.caught and not share
 	-- Погоня.
 	if chaser ~= s.zone then
 		chaser = s.zone
@@ -1107,7 +1113,7 @@ function Hud.run(s: any, dt: number, start: boolean)
 		end
 		refs.guard = PetIcon.pet(refs.chase, Zones.list[s.zone].guard, "normal", UDim2.new(), UDim2.fromOffset(100, 100))
 		refs.guard.Name = "Guard"
-		PetIcon.thing(refs.rideSafe, "egg_" .. Zones.list[s.zone].id, UDim2.new(1, -46, 0, 74), UDim2.fromOffset(62, 62)).Name = "Egg"
+		(PetIcon.thing(refs.rideSafe, "egg_" .. Zones.list[s.zone].id, UDim2.new(1, -46, 0, 74), UDim2.fromOffset(62, 62)) :: any).Name = "Egg"
 	end
 	local near = math.clamp(1 - s.lead / 75, 0, 1)
 	local x = 46 + math.clamp(s.lead / Balance.LEAD_MAX, 0, 1) * (CHASE - 46)
@@ -1134,6 +1140,10 @@ function Hud.run(s: any, dt: number, start: boolean)
 			refs.rideHint.Size, refs.rideHint.Visible = UDim2.fromOffset(Ui.wide(refs.rideHintText.Text, 26) + 52, 54), true
 			hintUntil = s.t + 4
 		end
+	end
+	local egg = refs.rideSafe:FindFirstChild("Egg")
+	if egg then
+		egg.Visible = share == nil
 	end
 	refs.nitro.scale.Scale = if s.energy >= 1 then 1 + 0.05 * math.sin(s.t * 9) elseif ready then 1 else 0.92
 	if s.t > hintUntil then

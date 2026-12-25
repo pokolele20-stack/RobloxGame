@@ -20,7 +20,7 @@ local Alive = require(script.Parent.Alive)
 local Ui = require(script.Parent.Ui)
 local Gate = require(script.Parent.Gate)
 
-local TV = {}
+local TV = { keep = false } -- keep: пройденные предметы не гаснут, на них смотрит пассажир
 local SEG = 20
 local AHEAD, BEHIND = 5, 1
 local HALF = Balance.TRACK_HALF
@@ -717,7 +717,7 @@ function TV.update(d: number, t: number, dt: number)
 			for _, view in chunk.items do
 				Alive.item(view, d, t, dt)
 				-- Проеханное за несколько кадров становится прозрачным и не закрывает сани от камеры.
-				local past = math.clamp((d - 7 - view.item.d) / 12, 0, 1)
+				local past = if TV.keep then 0 else math.clamp((d - 7 - view.item.d) / 12, 0, 1)
 				if past > 0 and not view.faded then
 					view.faded = past == 1
 					for _, part in view.rope or {} do -- верёвка проходит у самой камеры, гаснет вся

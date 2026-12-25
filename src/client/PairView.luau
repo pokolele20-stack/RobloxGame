@@ -1,0 +1,915 @@
+--!strict
+-- Сани на двоих на экране. Каюр едет как обычно, у него за спиной сидит друг. Пассажир видит тот же заезд из-за плеча, смотрит на хранителя и кидается снежками.
+-- Как друг попадает в сани, считает PairFilm, заезд каюра у пассажира проигрывает PairTape. Правила в Shared.Pair.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Balance = require(Shared:WaitForChild("Balance"))
+local Rules = require(Shared:WaitForChild("Pair"))
+local Sim = require(Shared:WaitForChild("Sim"))
+local Zones = require(Shared:WaitForChild("Zones"))
+local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"))
+local Env = require(script.Parent.Env)
+local Rig = require(script.Parent.Rig)
+local Guard = require(script.Parent.Guard)
+local Double = require(script.Parent.Double)
+local DuelRider = require(script.Parent.DuelRider)
+local Film = require(script.Parent.PairFilm)
+local PairTape = require(script.Parent.PairTape)
+local Man = require(script.Parent.SnowMan)
+local Move = require(script.Parent.SnowMove)
+local Path = require(script.Parent.Path)
+local Controls = require(script.Parent.Controls)
+local TrackView = require(script.Parent.TrackView)
+local State = require(script.Parent.State)
+local Fx = require(script.Parent.Fx)
+local Sound = require(script.Parent.Sound)
+local Hud = require(script.Parent.Hud)
+local Ui = require(script.Parent.Ui)
+local L = require(script.Parent.L10n)
+
+local C, V2, V3, A = Ui.C, Vector2.new, Vector3.new, CFrame.Angles
+local sin, exp, pi, clamp = math.sin, math.exp, math.pi, math.clamp
+
+-- drive: за рулём я. reel: лента каюра. hits, heads: сколько раз попал пассажир.
+local PairView = { active = false, drive = false, reel = PairTape.new(), quit = nil :: (() -> ())? }
+export type Info = { run: any, drive: boolean, id: number, name: string, team: string?, sled: string? }
+
+type Prey = { rig: Rig.Rig }
+type Shot = { part: BasePart, from: Vector3, off: Vector3, wild: boolean, kind: number, t: number, time: number, spin: Vector3, v: Vector3?, last: Vector3 }
+type Splat = { part: BasePart, rig: Rig.Rig, node: string, rel: CFrame, size: Vector3, t: number, life: number }
+type Hurt = { kind: number, t: number, dir: number }
+
+local info: Info? = nil
+local film: Film.Film? = nil
+local started = 0 -- время сервера, с которого идёт сцена. 0: ещё ждём
+local waited = 0
+local pal: Double.Double?, mate: DuelRider.Rider? = nil, nil -- пассажир и каюр
+local cues: { number } = {} -- попадания, которые ещё не вошли в ленту каюра
+local shots: { Shot }, splats: { Splat } = {}, {}
+local hurts: { [any]: { Hurt } } = {}
+local toss: { t: number, x: number, y: number, kind: number, off: Vector3, wild: boolean, gone: boolean }? = nil
+local ready = 0 -- через сколько можно кидать
+local landed = 0 -- сколько раз попали в хранителя: каждый пятый сбивает
+local ball: BasePart? = nil -- снежок в руке
+local full = 0 -- насколько он слеплен
+local shiver, cheer = -1, 0
+local facing, turnV = 0, 0 -- куда повёрнут пассажир: 0 назад, pi вперёд
+local at: { number }, speed: { number } = {}, {} -- поза на пружинах
+local yLag, roll = 0, 0
+local clock = 0
+local dodge = 0 -- 0..1: сани пойманы, пассажир сжался у спины каюра
+
+local function ease(u: number): number
+	u = clamp(u, 0, 1)
+	return u * u * (3 - 2 * u)
+end
+
+---------------------------------------------------------------------------
+-- Настоящие персонажи
+---------------------------------------------------------------------------
+-- Каюра и пассажира рисуют дублёры. Свой персонаж каюра сидит в санях для соседей, а у себя не виден; персонаж пассажира ждёт под площадкой.
+local parked: BasePart? = nil
+local function body(): BasePart?
+	local char = Env.player.Character
+	return char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+end
+local function park(on: boolean)
+	local r = body()
+	if on and r and r ~= parked then
+		parked = r
+		r.Anchored = true
+		r.CFrame = State.campSpawn() * CFrame.new(0, -60, 0)
+	elseif not on and parked then
+		parked = nil
+		if r then
+			r.Anchored = false
+		end
+	end
+end
+local function hide(k: number)
+	local char = Env.player.Character
+	for _, part in if char then char:GetDescendants() else {} do
+		if part:IsA("BasePart") then
+			part.LocalTransparencyModifier = k
+		end
+	end
+end
+local function charOf(id: number): Model?
+	for _, player in Env.players() do
+		if player.UserId == id then
+			return player.Character
+		end
+	end
+	return nil
+end
+
+---------------------------------------------------------------------------
+-- Экран пассажира
+---------------------------------------------------------------------------
+local sheet: Frame, safe: Frame = nil :: any, nil :: any
+local ring: Frame, inner: Frame, dot: Frame, mark: UIStroke
+local throwing: Ui.Button, off: Ui.Button
+local waiting: TextLabel? = nil
+local aim: Vector2? = nil -- куда целится, в точках экрана
+local held = false
+local over = 0 -- что под прицелом
+local pulse = 0
+
+local function round(parent: Instance, size: number, thick: number, color: Color3): (Frame, UIStroke)
+	local f = Ui.new("Frame", { AnchorPoint = V2(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1, BorderSizePixel = 0 }, parent) :: Frame
+	Ui.new("UICorner", { CornerRadius = UDim.new(1, 0) }, f)
+	local line = Ui.new("UIStroke", { Thickness = thick, Color = color, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, f) :: UIStroke
+	return f, line
+end
+local function build()
+	sheet, safe = Ui.screen("Pair", 2)
+	sheet.Visible = false
+	ring = Ui.box(sheet, UDim2.new(), UDim2.fromOffset(120, 120), V2(0.5, 0.5))
+	round(ring, 78, 10, Ui.INK)
+	inner, mark = round(ring, 78, 5, Ui.WHITE)
+	dot = round(ring, 12, 3, Ui.INK)
+	dot.BackgroundTransparency, dot.BackgroundColor3 = 0, Ui.WHITE
+	throwing = Ui.button(sheet, "", UDim2.new(1, -30, 1, -30), UDim2.fromOffset(168, 168), C.cyan, function()
+		PairView.throw(true)
+	end, { anchor = V2(1, 1) })
+	throwing.frame.Name = "Throw"
+	Ui.sticker(throwing.frame, "snow_mitt", UDim2.fromScale(0.5, 0.46), UDim2.fromOffset(150, 150))
+	off = Ui.button(safe, L.t("pair_off"), UDim2.new(0, 22, 1, -26), UDim2.fromOffset(150, 58), C.slate, function()
+		if PairView.quit then
+			PairView.quit()
+		end
+	end, { anchor = V2(0, 1), px = 24 })
+	off.frame.Name = "HopOff"
+end
+local function say(text: string?)
+	if waiting then
+		waiting:Destroy()
+		waiting = nil
+	end
+	if text then
+		waiting = Ui.text(sheet, text, UDim2.new(0.5, 0, 1, -40), UDim2.fromOffset(700, 40), Ui.fitpx(text, 680, 30, true), { anchor = V2(0.5, 1), over = true, raw = true })
+	end
+end
+-- Пассажир смотрит на пойманные сани и ждёт, что решит каюр.
+function PairView.wait(on: boolean)
+	local who = info
+	if who and not PairView.drive then
+		say(if on then L.t("duel_watch", who.name) else nil)
+	end
+end
+
+---------------------------------------------------------------------------
+-- Прицел
+---------------------------------------------------------------------------
+-- Луч и вытянутый шар: где вошёл. half: половины шара в его осях.
+local function pierce(eye: Vector3, dir: Vector3, box: CFrame, half: Vector3): Vector3?
+	local e, d = box:PointToObjectSpace(eye) / half, box:VectorToObjectSpace(dir) / half
+	local a, b, c = d:Dot(d), e:Dot(d), e:Dot(e) - 1
+	local root = b * b - a * c
+	if root < 0 then
+		return nil
+	end
+	local t = (-b - math.sqrt(root)) / a
+	return if t > 0 then eye + dir * t else nil
+end
+local function heart(rig: Rig.Rig): CFrame
+	return rig:node("Body")
+end
+-- Головы у хранителя бывает три.
+local HEADS = { "Head", "HeadL", "HeadR", "HeadM" }
+-- Во что попадёт бросок в эту точку экрана: 0 мимо, 1 тело, 2 морда, 3 дикий зверь. И место удара от середины зверя.
+local function pick(p: Vector2, prey: Prey?): (number, Vector3, boolean)
+	local cam, view = Env.camera(), Env.view()
+	local f = view.Y / 2 / math.tan(math.rad(cam.FieldOfView / 2))
+	local eye = cam.CFrame.Position
+	local dir = cam.CFrame:VectorToWorldSpace(V3(p.X - view.X / 2, view.Y / 2 - p.Y, -f)).Unit
+	local soft = if Controls.device() == "keys" then 1 else 1.35 -- пальцем и стиком целиться труднее
+	local rig = if prey then prey.rig else Guard.rig
+	if not rig then
+		return 0, dir * 60, prey ~= nil
+	end
+	local core = heart(rig)
+	if prey then
+		local hit = pierce(eye, dir, core, rig.size * 0.62 * soft)
+		if hit then
+			return 3, hit - core.Position, true
+		end
+	else
+		local far = (core.Position - eye).Magnitude
+		local grow = soft * (1 + math.max(0, far - 70) / 160) -- вдали круг щедрее: зверь там мельче прицела
+		for _, name in HEADS do
+			if name == "Head" or rig:has(name) then
+				local hit = pierce(eye, dir, CFrame.new(rig:node(name).Position), Vector3.one * rig.height * 0.16 * grow)
+				if hit then
+					return 2, hit - core.Position, false
+				end
+			end
+		end
+		local hit = pierce(eye, dir, CFrame.new(core.Position) * core.Rotation, V3(math.min(rig.size.X, rig.height * 1.1) * 0.46, rig.height * 0.5, rig.size.Z * 0.42) * grow)
+		if hit then
+			return 1, hit - core.Position, false
+		end
+	end
+	-- Мимо: снежок пролетит на той же глубине.
+	local t = (core.Position - eye):Dot(cam.CFrame.LookVector) / math.max(0.2, dir:Dot(cam.CFrame.LookVector))
+	return 0, eye + dir * math.max(20, t) - core.Position, prey ~= nil
+end
+
+---------------------------------------------------------------------------
+-- Бросок
+---------------------------------------------------------------------------
+local prey: Prey? = nil -- дикий зверь впереди
+local function target(wild: boolean): Rig.Rig?
+	local p = prey
+	return if not wild then Guard.rig elseif p then p.rig else nil
+end
+-- button: с кнопки, целиться нечем: летит в середину зверя.
+function PairView.throw(button: boolean?)
+	local f = film
+	if not PairView.active or PairView.drive or not pal or ready > 0 or toss or dodge > 0.1 or f and f.t < f.down + Film.SIT - 0.1 or started == 0 then
+		return
+	end
+	local view = Env.view()
+	local rig = target(prey ~= nil)
+	if button and rig and Controls.device() ~= "keys" or not aim then
+		local cam = Env.camera()
+		local p = cam.CFrame:PointToObjectSpace(if rig then heart(rig).Position else cam.CFrame * V3(0, 0, -60))
+		local k = view.Y / 2 / math.tan(math.rad(cam.FieldOfView / 2)) / math.max(1, -p.Z)
+		aim = V2(clamp(view.X / 2 + p.X * k, 0, view.X), clamp(view.Y / 2 - p.Y * k, 0, view.Y))
+	end
+	ready, shiver, pulse = Rules.COOL, -1, 1
+	toss = { t = 0, x = 0, y = 0, kind = -1, off = Vector3.zero, wild = prey ~= nil, gone = false }
+	Sound.play("snow_throw", 1, 0.8)
+end
+-- На экране каюра: пассажир замахнулся.
+function PairView.thrown(kind: number, x: number, y: number)
+	if PairView.active and PairView.drive and pal then
+		local wild = kind >= 3
+		local rig = target(wild)
+		if rig then
+			local side = Path.frame(if wild then 0 else Guard.d).RightVector
+			toss = { t = 0, x = x, y = y, kind = if kind == 4 then 0 else kind, off = side * x * rig.height + V3(0, y * rig.height, 0), wild = wild, gone = false }
+			Sound.play("snow_throw", 1, 0.5)
+		end
+	end
+end
+function PairView.help(kind: number)
+	table.insert(cues, kind)
+end
+-- Следующее попадание для ленты каюра: по одному на кадр.
+function PairView.cue(): number?
+	return if #cues > 0 then table.remove(cues, 1) else nil
+end
+
+local function release(t: any, hand: Vector3)
+	t.gone = true
+	local rig = target(t.wild)
+	local part = Man.ball(1.35)
+	part.CFrame = CFrame.new(hand)
+	full = 0
+	if not PairView.drive then
+		local kind, spot, wild = pick(aim or Env.view() / 2, prey)
+		t.kind, t.off, t.wild = kind, spot, wild
+		rig = target(wild)
+		if rig then
+			local side = Path.frame(Guard.d).RightVector
+			Net.Send("Pair.Throw", if wild then (if kind == 3 then 3 else 4) else kind, clamp(spot:Dot(side) / rig.height, -4, 4), clamp(spot.Y / rig.height, -4, 4))
+		end
+	end
+	local to = if rig then heart(rig).Position + t.off else hand + t.off
+	local trail = part:FindFirstChildOfClass("Trail")
+	if trail then
+		trail.Enabled = true
+	end
+	table.insert(shots, { part = part, from = hand, off = t.off, wild = t.wild, kind = t.kind, t = 0, time = Rules.flight((to - hand).Magnitude), spin = V3(math.random() * 14, math.random() * 14, 0), v = nil, last = hand })
+end
+
+---------------------------------------------------------------------------
+-- Как достаётся зверю
+---------------------------------------------------------------------------
+local STAGGER = 1.25
+local function sum(list: { Hurt }, o: any, foot: { [string]: { number } })
+	for _, h in list do
+		local t = h.t
+		if h.kind == 5 then
+			-- Сбит с шага: клюёт носом, заваливается, мотает головой и догоняет сам себя.
+			local e = ease(t / 0.09) * (1 - ease((t - 0.75) / 0.5))
+			o.pitch -= 0.3 * e * (0.75 + 0.25 * sin(t * 11))
+			o.lift -= 0.07 * e
+			o.slide += 0.16 * e
+			o.roll += 0.2 * e * sin(t * 8.5) * h.dir
+			o.neck += 0.25 * e * sin(t * 12)
+			o.look += 0.55 * sin(t * 17) * ease((t - 0.25) / 0.15) * (1 - ease((t - 0.95) / 0.3))
+			o.jaw += (-0.75 - o.jaw) * e
+			o.ears -= 0.8 * e
+		else
+			local jerk = exp(-7 * t) * sin(math.min(pi, 15 * t)) * (if h.kind == 1 then 0.6 else 1)
+			o.head += 0.5 * jerk
+			o.neck += 0.3 * jerk
+			o.look += 0.3 * jerk * h.dir
+			o.tilt += 0.3 * jerk * h.dir
+			o.chest += 0.16 * jerk
+			o.chestY += 0.22 * jerk * h.dir
+			o.jaw -= 0.45 * jerk
+			o.ears -= 0.7 * jerk
+			if h.kind == 2 then
+				-- В морду: трясёт головой, снег слетает.
+				local shake = ease((t - 0.26) / 0.1) * (1 - ease((t - 0.62) / 0.24))
+				o.look += 0.42 * shake * sin((t - 0.26) * 30)
+				o.tilt += 0.2 * shake * sin((t - 0.26) * 30 + 0.8)
+			end
+		end
+	end
+end
+-- Поправка к позе висит на звере всегда и сама ничего не меняет, пока он не получил.
+local function hook(rig: Rig.Rig?, kicks: boolean)
+	if rig and not rig.anim.tweak then
+		local list: { Hurt } = {}
+		hurts[rig] = list
+		rig.anim.tweak = function(o: any, foot: any): number?
+			if kicks and film then
+				Film.kick(film, o, foot)
+			end
+			sum(list, o, foot)
+			return nil
+		end
+	end
+end
+local function wound(rig: Rig.Rig, kind: number, dir: number)
+	local list = hurts[rig]
+	if list then
+		if #list > 2 then
+			table.remove(list, 1)
+		end
+		table.insert(list, { kind = kind, t = 0, dir = dir })
+	end
+end
+
+-- Лепёшка снега на шкуре: держится, пока её не стряхнут.
+local function splat(rig: Rig.Rig, node: string, spot: Vector3, out: Vector3, size: number, life: number)
+	local on = rig:node(node)
+	for i = 1, 3 do
+		local part = Man.lump(size * (0.7 + math.random() * 0.6), CFrame.identity)
+		local side = out:Cross(Vector3.yAxis)
+		local p = spot + (if side.Magnitude > 0.1 then side.Unit else Vector3.xAxis) * (math.random() - 0.5) * size * 1.4 + V3(0, (math.random() - 0.5) * size * 1.2, 0)
+		table.insert(splats, { part = part, rig = rig, node = node, rel = on:ToObjectSpace(CFrame.lookAt(p, p + out) * A(0, 0, math.random() * 6)), size = part.Size * V3(1, 1, 0.45), t = 0, life = life + i * 0.12 })
+	end
+	while #splats > 21 do
+		Man.gone(splats[1].part)
+		table.remove(splats, 1)
+	end
+end
+
+local function strike(s: Shot, rig: Rig.Rig, p: Vector3)
+	local out = (s.from - p).Unit
+	local floor = Path.frame(if s.wild then 0 else Guard.d).Position.Y
+	local head = s.kind == 2
+	Man.puff(p, if head then 2.4 else 1.9)
+	Man.chunks(p, if head then 10 else 7, 26, 1.1, p.Y - rig.height * 0.5)
+	local dir = if s.off:Dot(Path.frame(Guard.d).RightVector) > 0 then 1 else -1
+	local soft = if Guard.lead > 60 then 0.7 else 1
+	Sound.play("snow_hit", if head then 0.8 else 0.95, soft)
+	if head then
+		Sound.play("roar", 1.7, 0.45)
+	end
+	wound(rig, s.kind, dir)
+	splat(rig, if head then "Head" else "Body", p, out, math.max(1.3, rig.height * 0.07), if head then 0.42 else 2.6)
+	if s.wild then
+		if not PairView.drive then
+			Hud.pop(L.t("pair_hit"), true, "snow_mitt")
+		end
+	else
+		landed += 1
+		if landed % Sim.DAZE == 0 then
+			wound(rig, 5, dir)
+			cheer = 1
+			Sound.play("roar", 1.45, 0.9)
+			Fx.shake(2)
+			Fx.burst(CFrame.new(p.X, floor + 1, p.Z), 24, { color = Color3.new(1, 1, 1), size = 7, life = 0.8, speed = 34, smoke = true })
+			Hud.pop(L.t("pair_stun"), false, "snow_mitt")
+		elseif not PairView.drive then
+			Hud.pop(L.t(if head then "pair_face" else "pair_hit"), true)
+		end
+	end
+	pulse = 1
+end
+
+local function fly(dt: number)
+	for i = #shots, 1, -1 do
+		local s = shots[i]
+		s.t += dt
+		local rig = target(s.wild)
+		local p: Vector3
+		local u = s.t / s.time
+		local v0 = s.v
+		if v0 then
+			-- Промах: летит дальше и падает в снег.
+			v0 -= V3(0, 70 * dt, 0)
+			s.v = v0
+			p = s.last + v0 * dt
+			local floor = Path.frame(Path.START_Z - p.Z).Position.Y
+			if p.Y < floor + 0.4 or s.t > s.time + 1.5 then
+				Man.puff(V3(p.X, floor + 0.5, p.Z), 1.2)
+				Man.gone(s.part)
+				table.remove(shots, i)
+				continue
+			end
+		elseif not rig then
+			Man.gone(s.part) -- зверь уже пойман или ушёл
+			table.remove(shots, i)
+			continue
+		else
+			local to = heart(rig).Position + s.off
+			local v = math.min(1, u)
+			p = s.from:Lerp(to, v) + V3(0, 4 * (1 + s.time * 3) * v * (1 - v), 0)
+			if u >= 1 then
+				if s.kind == 0 then
+					local go = (p - s.last) / math.max(dt, 1 / 240)
+					s.v = if go.Magnitude > 220 then go.Unit * 220 else go
+				else
+					strike(s, rig, p)
+					if not PairView.drive then
+						Net.Send("Pair.Hit", s.kind)
+					end
+					Man.gone(s.part)
+					table.remove(shots, i)
+					continue
+				end
+			end
+		end
+		s.last = p
+		s.part.CFrame = CFrame.new(p) * A(s.spin.X * s.t, s.spin.Y * s.t, 0)
+	end
+	for i = #splats, 1, -1 do
+		local s = splats[i]
+		s.t += dt
+		if s.t > s.life or not s.rig.model.Parent then
+			if s.rig.model.Parent then
+				Man.chunks(s.part.Position, 1, 14, s.size.X * 0.6, s.part.Position.Y - s.rig.height * 0.4)
+			end
+			Man.gone(s.part)
+			table.remove(splats, i)
+		else
+			s.part.Size = s.size * math.max(0.05, ease(s.t / 0.07))
+			s.part.CFrame = s.rig:node(s.node) * s.rel
+		end
+	end
+	for rig, list in hurts do
+		if not rig.model.Parent then
+			hurts[rig] = nil
+			continue
+		end
+		for i = #list, 1, -1 do
+			list[i].t += dt
+			if list[i].t > STAGGER then
+				table.remove(list, i)
+			end
+		end
+	end
+end
+
+---------------------------------------------------------------------------
+-- Позы в санях
+---------------------------------------------------------------------------
+local function rest(): Film.Flat
+	return Film.flat({ hip = { 1.45, 1.35 }, knee = { 1.2, 1.05 }, arm = { 0.8, 1.25 }, folds = { 0.7, 1.35 }, wide = { 0.2, 0.3 }, lean = 0.02 * sin(clock * 2.1), neck = 0.03 * sin(clock * 2.1 + 1), twist = -0.12 })
+end
+local function want(s: Sim.State): Film.Flat
+	local p = rest()
+	if dodge > 0.1 then
+		-- Поймали: сжался у спины каюра, руки над головой.
+		local shake = 0.05 * sin(clock * 34)
+		return Film.flat({ hip = { 1.9, 1.8 }, knee = { 2.1, 2.0 }, arm = { 2.35 + shake, 2.35 - shake }, folds = { 1.5, 1.5 }, wide = { -0.25, -0.25 }, lean = 0.75, neck = -0.4 })
+	elseif s.slow > 0.45 then
+		-- Врезались: мотает, держится за воздух.
+		local w = clock * 14
+		return Film.flat({ hip = { 1.5 + 0.3 * sin(w), 1.4 - 0.3 * sin(w) }, knee = { 0.9, 0.9 }, arm = { 1.6 + 0.6 * sin(w), 1.6 - 0.6 * sin(w) }, folds = { 0.4, 0.4 }, wide = { 0.9, 0.9 }, lean = 0.35 * sin(w * 0.7), neck = -0.2 })
+	elseif s.y > 0.8 then
+		return Film.flat({ hip = { 1.7, 1.55 }, knee = { 0.6, 0.5 }, arm = { 2.3, 2.45 }, folds = { 0.25, 0.25 }, wide = { 0.65, 0.65 }, lean = -0.15, neck = 0.2 })
+	elseif cheer > 0 then
+		local up = 0.3 * sin(clock * 15)
+		return Film.flat({ hip = { 1.45, 1.35 }, knee = { 1.2, 1.05 }, arm = { 2.7 + up, 2.7 - up }, folds = { 0.35, 0.35 }, wide = { 0.35, 0.35 }, lean = -0.12, neck = 0.2 })
+	elseif s.nitro > 0 then
+		p[5], p[7], p[9], p[11], p[12] = 0.4, 0.2, 0.55, 0.3, -0.12
+	end
+	return p
+end
+
+local function pose(dt: number, s: Sim.State, party: any, phase: string)
+	local d = pal
+	if not d then
+		return
+	end
+	local h = math.min(dt, 1 / 30)
+	local goal = want(s)
+	for i, g in goal do
+		local a, v = at[i] or g, speed[i] or 0
+		v += ((g - a) * 13 * 13 - v * 13 * 1.35) * h
+		speed[i], at[i] = v, a + v * h
+	end
+	local seat = party:seatFrame()
+	local f = film
+	if f and Film.pal(f, d, party, at) then
+		yLag, facing, turnV = seat.Position.Y, 0, 0
+		return
+	end
+	-- Разворот к дикому зверю и обратно, с подскоком.
+	local to = if prey and phase == "ride" and dodge < 0.1 then pi else 0
+	turnV += ((to - facing) * 81 - turnV * 15) * h
+	facing += turnV * h
+	local hop = 0.7 * sin(facing) ^ 2
+	-- На кочках и в прыжке тело отстаёт от саней.
+	yLag += (seat.Position.Y - yLag) * (1 - exp(-dt * 16))
+	local loose = clamp(yLag - seat.Position.Y, -0.45, 1.3)
+	roll += (clamp(-s.vx / 210, -0.26, 0.26) - roll) * (1 - exp(-dt * 7))
+	local back = Film.back(seat) * CFrame.new(0, -0.9 * dodge, 1.8 * dodge)
+	local root = CFrame.new(back.Position) * seat.Rotation * CFrame.new(0, loose + hop, 0) * A(0, pi + facing, 0) * A(0, 0, roll * math.cos(facing))
+	local now = table.clone(at)
+	if not PairView.drive and aim and not prey then
+		-- Корпус и голова идут за прицелом.
+		local view = Env.view()
+		local x = clamp((aim.X / view.X - 0.5) * 2, -1, 1)
+		now[14] -= 0.3 * x
+		now[13] -= 0.75 * x
+		now[12] += 0.35 * clamp((0.55 - aim.Y / view.Y) * 2, -0.5, 1)
+	end
+	Film.put(d, now, nil, root)
+	local t = toss
+	if t then
+		t.t += dt
+		if not Move.pose(d, "toss", t.t, 0) then
+			toss = nil
+		end
+	elseif shiver >= 0 then
+		shiver += dt
+		if not Move.pose(d, "shiver", shiver, 0) then
+			shiver = -1
+		end
+	end
+end
+
+-- Каюр: рулит, оглядывается, пригибается на рывке.
+local function steer(dt: number, s: Sim.State, party: any, phase: string)
+	local r = mate
+	if not r then
+		return
+	end
+	local p: { [string]: number }
+	local wave = 0
+	if film and film.t < film.over then
+		p = Film.driver(film)
+	elseif dodge > 0.1 then
+		p = { lean = 0.75, arm = 2.3, fold = 1.1, splay = -0.1, neck = -0.4 }
+	elseif phase == "won" or phase == "gate" then
+		p = { lean = 0.02 }
+	elseif cheer > 0 then
+		p, wave = { arm = 2.6, splay = 0.25, neck = 0.15, lean = -0.05 }, 0.3
+	elseif s.slow > 0.45 then
+		p = { lean = 0.5 * sin(clock * 9), arm = 1.5 + 0.5 * sin(clock * 14), splay = 0.35, neck = -0.2 }
+	elseif s.y > 0.8 then
+		p = { arm = 1.9, splay = 0.3, lean = -0.18, hip = 1.2, knee = 1.0 }
+	elseif s.nitro > 0 or s.boost > 0 then
+		p = { lean = 0.5, arm = 1.5, fold = 0.1, neck = 0.35 }
+	else
+		p = { lean = 0.08, turn = clamp(-s.vx / 70, -0.5, 0.5) }
+	end
+	DuelRider.sit(r, dt, party:seatFrame() * CFrame.new(0, -0.4, -1.5 - 0.4 * dodge) * A(0, 0, clamp(-s.vx / 260, -0.22, 0.22)), p, wave)
+end
+
+-- Снежок в руке: лепится за остаток паузы.
+local function hold(dt: number)
+	local d = pal
+	local up = d ~= nil and not (film and film.t < film.down + Film.SIT) and dodge < 0.1
+	local t = toss
+	if t and not t.gone and d and t.t >= Rules.WIND then
+		local hand = Move.hand(d.model)
+		if hand then
+			release(t, hand)
+		else
+			t.gone = true
+		end
+	end
+	full = if not up then 0 elseif t and t.t < 0.42 then (if t.gone then 0 else full) else math.min(1, full + dt / 0.16)
+	if full > 0 and d then
+		local b = ball or Man.ball(1.35)
+		ball = b
+		local hand = Move.hand(d.model)
+		if hand then
+			b.Size = Vector3.one * 1.35 * math.max(0.05, ease(full))
+			b.CFrame = CFrame.new(hand) * d.root.CFrame.Rotation
+		end
+	elseif ball then
+		Man.gone(ball)
+		ball = nil
+	end
+end
+
+---------------------------------------------------------------------------
+-- Камера пассажира
+---------------------------------------------------------------------------
+local eyeX, eyeY = 0, 0 -- место саней, сглаженное
+local yaw, yawV, tilt, tiltV = 0, 0, 0, 0 -- куда смотрит: 0 назад, pi вперёд
+local lens = 72
+local join: { t: number, span: number, from: CFrame, fov: number }? = nil
+local fresh = true
+local function near(a: number): number
+	return (a + pi) % (2 * pi) - pi
+end
+-- Камера пришла из сцены: дальше плавно садится за плечо.
+function PairView.join(span: number)
+	local cam = Env.camera()
+	join = { t = 0, span = span, from = cam.CFrame, fov = cam.FieldOfView }
+	fresh = true
+end
+local function shoulder(dt: number, s: Sim.State, party: any): (CFrame, number)
+	local seat = party.seat
+	local follow = if fresh then 1 else 1 - exp(-dt * 11)
+	eyeX += (s.x - eyeX) * follow
+	eyeY += (s.y * 0.7 - eyeY) * (if fresh then 1 else 1 - exp(-dt * 9))
+	local base = Path.frame(s.d, eyeX, eyeY)
+	local pivot = base * V3(0, seat.Y + 3, seat.Z + 3)
+	local rig = target(prey ~= nil)
+	-- Смотрит на зверя. Вдали объектив длиннее, иначе в него не прицелиться.
+	local subject = if rig then heart(rig).Position else base * V3(0, 9, 60)
+	local e = (1 - math.cos(yaw)) / 2
+	local eye = pivot + base:VectorToWorldSpace(A(0, yaw, 0) * V3(-4.2 * 1, 5.4 + 4.6 * e, -9.5 - 1.5 * e))
+	local far = (subject - eye).Magnitude
+	local rel = base:VectorToObjectSpace(subject - eye)
+	local close = clamp((60 - far) / 40, 0, 1)
+	local wantYaw = math.atan2(rel.X, rel.Z) * (if prey then 1 else 0.8) + (if prey then 0 else 0.07 * (1 - close))
+	local wantTilt = math.atan2(rel.Y, V2(rel.X, rel.Z).Magnitude) * (if prey then 1 else 0.72) + (if prey then 0.02 else 0.03)
+	if prey then
+		wantYaw %= 2 * pi -- вперёд всегда через один и тот же бок
+	end
+	if fresh then
+		yaw, tilt, yawV, tiltV = if prey then wantYaw else near(wantYaw), wantTilt, 0, 0
+	end
+	local h = math.min(dt, 1 / 30)
+	yawV += ((wantYaw - yaw) * 49 - yawV * 14) * h
+	yaw += yawV * h
+	tiltV += ((wantTilt - tilt) * 49 - tiltV * 14) * h
+	tilt += tiltV * h
+	local zoom = if prey then 60 else clamp(math.deg(2 * math.atan((if rig then rig.height else 30) * 1.15 / math.max(far, 1))), 44, 72)
+	if s.nitro > 0 then
+		zoom += 8
+	end
+	lens += (zoom - lens) * (if fresh then 1 else 1 - exp(-dt * 4))
+	fresh = false
+	local dir = base:VectorToWorldSpace(A(0, yaw, 0) * A(-tilt, 0, 0) * V3(0, 0, 1))
+	return CFrame.lookAt(eye, eye + dir) * A(0, 0, s.vx / 1800), lens
+end
+
+-- Кадр заезда вдвоём. Ничего не возвращает там, где работает обычная камера: у каюра в пути и в сценах поимки и спасения.
+function PairView.view(dt: number, s: Sim.State, party: any, phase: string): (CFrame?, number)
+	if not PairView.active then
+		return nil, 0
+	end
+	local f = film
+	if f and phase == "start" then
+		local view, fov = Film.view(f)
+		return view * Fx.shakeOffset(dt), fov
+	elseif PairView.drive or phase ~= "ride" and phase ~= "won" then
+		return nil, 0
+	end
+	local view, fov = shoulder(dt, s, party)
+	local j = join
+	if j then
+		j.t += dt
+		local k = ease(j.t / j.span)
+		-- Сцена ещё идёт: друг барахтается, и начало пролёта едет вместе с ней.
+		local from = j.from
+		if f and f.t < f.down + 0.9 then
+			local now = Film.view(f)
+			from = Path.frame(s.d, s.x, 0) * f.home:ToObjectSpace(now)
+			j.from = from
+		end
+		local eye = from.Position:Lerp(view.Position, k)
+		local sled = party.frame * V3(0, 6, 3)
+		local look = from.LookVector:Lerp((sled - eye).Unit, math.min(1, k * 3) * (1 - k)):Lerp(view.LookVector, k)
+		view = CFrame.lookAt(eye, eye + look)
+		fov = j.fov + (fov - j.fov) * k
+		if j.t >= j.span then
+			join = nil
+		end
+	end
+	return view * Fx.shakeOffset(dt), fov
+end
+
+---------------------------------------------------------------------------
+-- Начало и конец
+---------------------------------------------------------------------------
+function PairView.begin(new: Info, s: Sim.State, party: any)
+	PairView.finish()
+	info, PairView.active, PairView.drive = new, true, new.drive
+	PairView.reel = PairTape.new()
+	started, waited, landed, ready, full, shiver, cheer, dodge, clock = 0, 0, 0, 0, 0, -1, 0, 0, 0
+	at, speed, yLag, roll, facing, turnV, prey, aim, held, over = {}, {}, 0, 0, 0, 0, nil, nil, false, 0
+	film = Film.new(s, party)
+	hook(Guard.rig, true)
+	pal = Double.cast(if new.drive then charOf(new.id) else nil)
+	mate = DuelRider.new(if new.drive then nil else charOf(new.id))
+	Guard.center = not new.drive
+	TrackView.keep = not new.drive
+	yaw, join, fresh = 0, nil, true
+	sheet.Visible = not new.drive
+	ring.Visible, throwing.frame.Visible, off.frame.Visible = false, false, false
+	if not new.drive then
+		park(true)
+		local most = Zones.list[Zones.indexAt(if State.data then State.data.best else 0)].coin
+		local mult = if State.data then State.data.coinMult else 1
+		-- Табло пассажира: его доля, как её посчитает сервер.
+		Hud.share = function(far: number): number
+			return Balance.distanceCoins(far, s.from, most) * Rules.share(landed) * mult
+		end
+	end
+end
+function PairView.finish()
+	if not PairView.active then
+		return
+	end
+	PairView.active = false
+	if pal then
+		Double.destroy(pal)
+	end
+	if mate then
+		DuelRider.destroy(mate)
+	end
+	pal, mate, film, toss, join, prey, info = nil, nil, nil, nil, nil, nil, nil
+	for _, s in shots do
+		Man.gone(s.part)
+	end
+	for _, s in splats do
+		Man.gone(s.part)
+	end
+	if ball then
+		Man.gone(ball)
+		ball = nil
+	end
+	table.clear(shots)
+	table.clear(splats)
+	table.clear(hurts)
+	table.clear(cues)
+	say(nil)
+	sheet.Visible = false
+	Hud.share = nil
+	Guard.stand, Guard.center, TrackView.keep = nil, false, false
+	UserInputService.MouseIconEnabled = true
+	hide(0)
+	park(false)
+end
+-- Пассажир вышел: на его месте облачко, каюр едет дальше один.
+function PairView.drop()
+	local d = pal
+	if d then
+		Man.puff(d.root.Position, 2)
+		Double.destroy(d)
+		pal = nil
+		full = 0
+		if film then
+			film.t = math.max(film.t, film.over)
+		end
+	end
+end
+-- Есть ли пассажир: от этого зависит, какими кусками уходит лента.
+function PairView.riding(): boolean
+	return PairView.active and pal ~= nil
+end
+function PairView.go(when: number)
+	started = when
+	say(nil)
+end
+function PairView.who(): string
+	return if info then info.name else ""
+end
+function PairView.id(): number?
+	return if info then info.id else nil
+end
+function PairView.began(): boolean
+	return started > 0
+end
+
+-- Сцена до старта. Возвращает, сколько в ней прошло и кончилась ли она.
+function PairView.film(dt: number, party: any): (number, boolean)
+	local f = film :: Film.Film
+	if started == 0 then
+		waited += dt
+		if waited > 1.5 and not waiting and info then
+			sheet.Visible = true
+			say(L.t("duel_watch", info.name))
+		end
+		return 0, false
+	end
+	sheet.Visible = not PairView.drive
+	if f.t == 0 and not Env.test then
+		local late = Workspace:GetServerTimeNow() - started
+		if late < 0 then
+			return 0, false
+		end
+		dt = math.min(late, 0.1)
+	end
+	local went = Film.step(f, dt, party)
+	return went, f.t >= f.over
+end
+
+-- Каждый кадр, когда сани и хранитель уже стоят на своих местах.
+function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild: Prey?)
+	if not PairView.active then
+		return
+	end
+	clock += dt
+	ready, cheer = math.max(0, ready - dt), math.max(0, cheer - dt)
+	prey = wild
+	hook(Guard.rig, false)
+	hook(if wild then wild.rig else nil, false)
+	local f = film
+	if f and phase ~= "start" then
+		Film.step(f, dt, party)
+		if f.t > f.down + Film.SIT then
+			film, shiver = nil, 0
+			Sound.play("snow_shake", 1, 0.7)
+		end
+	end
+	local grabbed = phase == "caught" or phase == "waiting" or phase == "saved"
+	dodge += ((if grabbed then 1 else 0) - dodge) * (1 - exp(-dt * 9))
+	if PairView.drive then
+		hide(1)
+	else
+		park(true)
+	end
+	steer(dt, s, party, phase)
+	pose(dt, s, party, phase)
+	hold(dt)
+	fly(dt)
+	if PairView.drive then
+		return
+	end
+	-- Прицел и кнопки.
+	local free = phase == "ride" and film == nil
+	throwing.frame.Visible, ring.Visible = free, free
+	off.frame.Visible = phase == "ride"
+	local device = Controls.device()
+	UserInputService.MouseIconEnabled = not (free and device == "keys")
+	if not free then
+		return
+	end
+	local view = Env.view()
+	if device == "keys" and not Env.test then
+		aim = UserInputService:GetMouseLocation()
+	end
+	local p = aim or view / 2
+	aim = p
+	if held then
+		PairView.throw()
+	end
+	local kind = pick(p, prey)
+	over = kind
+	pulse = math.max(0, pulse - dt * 4)
+	ring.Position = UDim2.fromScale(p.X / view.X, p.Y / view.Y)
+	local size = (if kind == 0 then 78 elseif kind == 2 then 58 else 66) + 26 * pulse + 20 * ready / Rules.COOL
+	inner.Size = inner.Size:Lerp(UDim2.fromOffset(size, size), 1 - exp(-dt * 22));
+	(ring:GetChildren()[1] :: Frame).Size = inner.Size
+	mark.Color = if kind == 0 then Ui.WHITE elseif kind == 2 then C.red else C.yellow
+	dot.BackgroundColor3 = mark.Color
+	throwing.scale.Scale = 1 - 0.12 * ready / Rules.COOL
+end
+
+local THROW = { [Enum.KeyCode.Space] = true, [Enum.KeyCode.E] = true, [Enum.KeyCode.ButtonA] = true, [Enum.KeyCode.ButtonR2] = true }
+function PairView.init()
+	build()
+	UserInputService.InputBegan:Connect(function(input: InputObject, used: boolean)
+		if not PairView.active or PairView.drive then
+			return
+		elseif input.UserInputType == Enum.UserInputType.MouseButton1 and not used or THROW[input.KeyCode] and not UserInputService:GetFocusedTextBox() then
+			held = true
+			PairView.throw()
+		elseif input.UserInputType == Enum.UserInputType.Touch and not used then
+			-- Координаты пальца считаются без верхней полосы Roblox, экран с ней.
+			local inset = game:GetService("GuiService"):GetGuiInset()
+			aim = V2(input.Position.X, input.Position.Y + inset.Y)
+			PairView.throw()
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input: InputObject)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or THROW[input.KeyCode] then
+			held = false
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input: InputObject)
+		if input.KeyCode == Enum.KeyCode.Thumbstick2 and PairView.active and not PairView.drive then
+			local view, p = Env.view(), aim or Env.view() / 2
+			local v = input.Position
+			if v.Magnitude > 0.15 then
+				aim = V2(clamp(p.X + v.X * view.Y * 0.03, 0, view.X), clamp(p.Y - v.Y * view.Y * 0.03, 0, view.Y))
+			end
+		end
+	end)
+	Net.On("Pair.Tape", function(part: number, b: buffer)
+		PairTape.push(PairView.reel, part, b)
+	end)
+	Net.On("Pair.Throw", PairView.thrown)
+	Net.On("Pair.Help", PairView.help)
+end
+
+return PairView

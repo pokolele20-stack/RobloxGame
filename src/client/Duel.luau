@@ -67,7 +67,7 @@ local function look(player: Player)
 		set(if r.ok then "ask" else r.code)
 	end
 end
-local function press()
+local function press(ride: boolean)
 	local player = target
 	if not player or busy then
 		return
@@ -79,7 +79,7 @@ local function press()
 		task.delay(0.6, look, player) -- отзывал уже не раз: звать снова можно не сразу
 	elseif state == "ask" then
 		set("wait")
-		local r = Net.Request("Duel.Ask", player.UserId, DuelHud.world())
+		local r = Net.Request("Duel.Ask", player.UserId, DuelHud.world(), ride)
 		if target == player and not r.ok then
 			set(if r.code == "TooFast" then "ask" else r.code)
 		elseif target == player and state == "wait" and r.data and r.data.wait < Rules.ANSWER - 1 then
@@ -166,6 +166,15 @@ local function sign()
 	board.Enabled, board.Adornee = who ~= nil, head
 end
 
+-- Договорились: карточек на экране больше нет.
+function Duel.clear()
+	target = nil
+	DuelHud.closeCard()
+	DuelHud.closeInvite()
+	Windows.close()
+	Hud.closeResult()
+end
+
 function Duel.init()
 	DuelHud.init()
 	DuelView.show = result
@@ -173,11 +182,7 @@ function Duel.init()
 		DuelHud.invite(info, answer)
 	end)
 	Net.On("Duel.Start", function(info: any)
-		target = nil
-		DuelHud.closeCard()
-		DuelHud.closeInvite()
-		Windows.close()
-		Hud.closeResult()
+		Duel.clear()
 		DuelView.begin(info)
 	end)
 	Net.On("Duel.Go", DuelView.go)

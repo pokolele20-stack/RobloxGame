@@ -35,7 +35,7 @@ local function gone(part: BasePart)
 		(part.Parent :: Instance):Destroy()
 	end
 end
-Man.gone = gone
+Man.gone, Man.lump = gone, lump
 
 -- Куски снега: летят, один раз отскакивают и тают.
 type Bit = { part: BasePart, at: Vector3, v: Vector3, spin: Vector3, rot: CFrame, floor: number, t: number, life: number, size: Vector3, rel: CFrame }

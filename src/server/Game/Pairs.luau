@@ -80,6 +80,9 @@ local function leave(guest: Player)
 	if pair and pair.guest == guest then
 		free(pair)
 		Push("Pair.Off"):Fire(pair.driver)
+		if not pair.on then
+			Runs.leave(pair.driver) -- заезд не начался: каюр тоже остаётся в лагере
+		end
 	end
 end
 
@@ -137,14 +140,14 @@ function Pairs.Init()
 			end
 		end,
 	})
-	-- Замах и бросок: каюр видит их сразу. at: 1 в хранителя, 2 в дикого зверя; x и y: куда целился мимо середины, в долях его роста.
+	-- Замах и бросок: каюр видит их сразу. kind: 0 мимо, 1 в хранителя, 2 ему в морду, 3 в дикого зверя, 4 мимо него; x и y: куда целился мимо середины, в долях его роста.
 	Net.Listen("Pair.Throw", {
 		rate = { burst = 5, perSecond = 2.5 },
-		args = { T.integer(1, 2), T.number(-4, 4), T.number(-4, 4) },
-		handler = function(player: Player, at: number, x: number, y: number)
+		args = { T.integer(0, 4), T.number(-4, 4), T.number(-4, 4) },
+		handler = function(player: Player, kind: number, x: number, y: number)
 			local pair = pairs[player]
 			if pair and pair.guest == player then
-				Push("Pair.Throw"):Fire(pair.driver, at, x, y)
+				Push("Pair.Throw"):Fire(pair.driver, kind, x, y)
 			end
 		end,
 	})
