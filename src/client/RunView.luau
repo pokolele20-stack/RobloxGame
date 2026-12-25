@@ -15,6 +15,7 @@ local Env = require(script.Parent.Env)
 local Rig = require(script.Parent.Rig)
 local Animator = require(script.Parent.Animator)
 local TrackView = require(script.Parent.TrackView)
+local Trap = require(script.Parent.Trap)
 local Alive = require(script.Parent.Alive)
 local Party = require(script.Parent.Party)
 local Hatch = require(script.Parent.Hatch)
@@ -206,8 +207,8 @@ local function updateWild(dt: number, s: Sim.State)
 	local body = Leap.body(v.rig)
 	v.side += (Leap.aside(v.hop, s, ahead, v.x, body) - v.x - v.side) * (1 - math.exp(-dt * 16))
 	local x = v.x + v.side
-	local up = Leap.at(v.hop, s, ahead, x, body)
-	Leap.pose(v.rig.anim, v.hop, up)
+	local up, floor = Leap.at(v.hop, s, ahead, x, body)
+	Leap.pose(v.rig.anim, v.hop, up, floor)
 	if tau and lift >= up then
 		local anim: any = v.rig.anim
 		anim.tau, anim.up, anim.vault, anim.floor = tau, lift, false, 0
@@ -548,6 +549,30 @@ local function react(s: Sim.State, events: { Sim.Event })
 			flight = true
 			TrackView.take(item.id)
 			Sound.play("jump", 0.7)
+		elseif e.kind == "shatter" and item then
+			TrackView.smash(item.id, party.frame.LookVector * s.v)
+			Sound.play("glass")
+			Fx.shake(2)
+		elseif e.kind == "pull" then
+			Sound.play("land", 0.6)
+			party:bump(-math.sign(s.x), 0.35)
+		elseif e.kind == "vine" and item then
+			TrackView.take(item.id)
+			Sound.play("vine")
+			party:bump(if s.x > item.x then 1 else -1, 0.5)
+			Hud.pop(L.t("vine"), true)
+		elseif e.kind == "free" then
+			Sound.play("vine", 1.5)
+			Trap.loose(party.frame)
+		elseif e.kind == "portal" and item then
+			TrackView.take(item.id)
+			party:warp(e.value :: number)
+			Sound.play("portal", if item.model == "good" then 1.1 else 0.8)
+			Trap.flash(item)
+			Fx.shake(1.2)
+		elseif e.kind == "float" then
+			flight = true
+			Sound.play("portal", 0.6)
 		elseif e.kind == "smash" and item then
 			TrackView.smash(item.id, party.frame.LookVector * s.v)
 			Sound.play("smash")
@@ -770,7 +795,7 @@ function RunView.update(dt: number)
 	local s = sim :: Sim.State
 	if phase == "saved" then
 		Controls.read() -- нажатое во время сцены в заезд не переходит
-		TrackView.update(s.d + skid, s.t, dt)
+		TrackView.update(s.d + skid, s.t, dt, s)
 		local go = Rescue.update(dt)
 		if PairView.active and not PairView.drive then
 			-- Каюр мог пропустить сцену: он уже едет, и у пассажира она кончается тоже.
@@ -893,7 +918,8 @@ function RunView.update(dt: number)
 	if phase == "off" then
 		return -- итог пришёл в этом же кадре: заезда уже нет
 	end
-	TrackView.update(s.d, s.t, dt)
+	TrackView.update(s.d, s.t, dt, s, party.front)
+	Trap.grip(party.frame, s.vine, s.t)
 	if TrackView.fresh and not opening then
 		opening = GateFilm.await(TrackView.fresh)
 		TrackView.fresh = nil

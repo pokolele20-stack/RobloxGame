@@ -10,10 +10,9 @@ local Eggs = require("Eggs")
 local Weather = require("Weather")
 local Drill = require("Drill")
 local Strike = require("Strike")
+local Pilot = require("Pilot")
 
 math.randomseed(SEED or 7)
-
-local HARD = { block = true, roller = true, swing = true, pulse = true, drop = true }
 
 -- skill 0..1: точность уклонения
 local function playRun(stats, skill, seed, done, home, open, calm)
@@ -27,47 +26,18 @@ local function playRun(stats, skill, seed, done, home, open, calm)
 			calls -= 1
 			Sim.revive(s)
 		end
-		-- ближайшее препятствие впереди
-		local best, eggX = nil, nil
-		for index = math.floor(s.d / Track.CHUNK), math.floor((s.d + s.v * 1.2) / Track.CHUNK) do
-			for _, it in Sim.chunk(s, index) do
-				if it.d > s.d + 2 and it.d < s.d + s.v * 1.1 and not s.taken[it.id] then
-					if HARD[it.kind] and (not best or it.d < best.d) then best = it end
-					if it.kind == "egg" then eggX = it.x end
-				end
-			end
-		end
-		local g, jump = s.giant, false
+		local to, jump, duck, idle = Pilot.read(s, seen, skill)
+		local g = s.giant
 		if g and not seen[g] then seen[g] = math.random() < skill and 1 or 2 end
 		if g and g.t > 0.35 then
 			if seen[g] == 1 then
 				local b = g.blows[1]
 				if g.shape == "wave" then jump = (Strike.span(b, g.t) - s.d) / (s.v + b.run) < 0.3 else target = Strike.free(g, s.x, 1) or target end
 			end
-		elseif best then
-			local key = math.floor(best.d / 8)
-			if seen[key] == nil then seen[key] = math.random() < skill end
-			if seen[key] then
-				-- выбираем свободное место среди препятствий ряда
-				local options, row = { -18, 0, 18 }, {}
-				for _, it in Sim.chunk(s, math.floor(best.d / Track.CHUNK)) do
-					if HARD[it.kind] and math.abs(it.d - best.d) < 6 then table.insert(row, it) end
-				end
-				local bx, bs = s.x, -1e9
-				for _, o in options do
-					local clear = 99
-					for _, it in row do
-						clear = math.min(clear, math.abs(Sim.itemX(it, s.t + (it.d - s.d) / s.v) - o))
-					end
-					local score = math.min(clear, 11) * 10 - math.abs(o - s.x)
-					if score > bs then bx, bs = o, score end
-				end
-				target = bx
-			end
-		elseif s.wild and math.random() < 0.9 then target = s.wild.x
-		elseif eggX then target = eggX end
+		elseif s.wild and idle and math.random() < 0.9 then target = s.wild.x
+		else target = to end
 		local steer = Sim.toward(s, target)
-		for _, e in Sim.step(s, 1 / 30, { steer = steer, jump = jump, nitro = s.energy >= 1 and s.lead < 90 }) do
+		for _, e in Sim.step(s, 1 / 30, { steer = steer, jump = jump, duck = duck, nitro = s.energy >= 1 and s.lead < 90 }) do
 			if e.kind == "crash" or e.kind == "giant_hit" then hits += 1 elseif e.kind == "near" then near += 1 end
 		end
 	end

@@ -22,11 +22,11 @@ DT.GAP = 80 -- между осями дорожек
 DT.BASE = 1600 -- гонка идёт поодаль от лагеря: его из-за спины не видно
 local SEG, HALF, CHUNK = 20, Balance.TRACK_HALF, Track.CHUNK
 local AHEAD = { 5, 5 } -- сколько кусков впереди построено
-local BUDGET = 0.002
+local BUDGET = 0.001
 local small = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 
 type Prop = { model: Model, d: number, x: number, wall: boolean }
-type Chunk = { folder: Folder, items: { any }, props: { Prop }, lent: { any }, index: number, job: thread?, hold: boolean? }
+type Chunk = { folder: Folder, items: { any }, props: { Prop }, lent: { any }, index: number, job: thread?, hold: boolean?, rigs: { Rig.Rig } }
 type Lane = { side: number, zone: Zones.Zone, x: number, fore: number, chunks: { [number]: Chunk }, views: { [number]: any }, outer: { number }, plain: boolean }
 local lanes: { Lane } = {}
 local seed = 0
@@ -40,6 +40,9 @@ function DT.on(side: number?)
 end
 
 local function breathe()
+	if #Rig.moveParts > 24 then
+		Rig.flush() -- сдвиг тоже входит в отмеренное время
+	end
 	if os.clock() > deadline then
 		coroutine.yield()
 	end
@@ -144,7 +147,9 @@ local function build(lane: Lane, chunk: Chunk)
 		end
 		if chunk.index % 3 == 1 then
 			local x = k * (HALF + 190 + rand() * 60)
-			Alive.add(Rig.static(z.id .. "_big", nil, Path.frame(from + 100, x, -8) * CFrame.Angles(0, k * -0.5, 0), nil, chunk.folder), from + 100 + Path.fore, x + Path.lane)
+			local big = TrackView.stand(z.id .. "_big", nil, Path.frame(from + 100, x, -8) * CFrame.Angles(0, k * -0.5, 0))
+			table.insert(chunk.rigs, big)
+			Alive.add(big.model, from + 100 + Path.fore, x + Path.lane)
 		end
 	end
 	if rare and chunk.index > NEAR then
@@ -159,16 +164,16 @@ local function build(lane: Lane, chunk: Chunk)
 		local at = Path.frame(item.d, item.x, item.y)
 		local view: any = { item = item, kind = item.kind }
 		if item.kind == "coin" then
-			view.rig = Rig.new("coin", 3.4)
+			view.rig = Alive.lend("coin", 3.4)
 		elseif item.kind == "block" then
 			local id = z.id .. "_" .. (item.model :: string)
-			view.model = Rig.static(id, math.min(Leap.HURDLE.block.top, Rig.tall(id)), at * CFrame.new(0, -0.3, 0) * CFrame.Angles(0, (item.id % 5 - 2) * 0.22, 0), nil, chunk.folder)
+			view.model = TrackView.stand(id, math.min(Leap.HURDLE.block.top, Rig.tall(id)), at * CFrame.new(0, -0.3, 0) * CFrame.Angles(0, (item.id % 5 - 2) * 0.22, 0)).model
 		elseif item.kind == "roller" then
-			view.rig = Rig.new(z.id .. "_r", Leap.HURDLE.roller.top)
+			view.rig = Alive.lend(z.id .. "_r", Leap.HURDLE.roller.top)
 		elseif item.kind == "boost" then
-			view.model = Rig.static("boost", nil, at, nil, chunk.folder)
+			view.model = TrackView.stand("boost", nil, at).model
 		elseif item.kind == "ramp" then
-			view.model = Rig.static("ramp", nil, at * CFrame.new(0, -0.2, -9), nil, chunk.folder)
+			view.model = TrackView.stand("ramp", nil, at * CFrame.new(0, -0.2, -9)).model
 		elseif item.kind == "gap" then
 			local len = item.move :: number
 			Make.part(Vector3.new(HALF * 2 + 8, 1, len + 14), Path.frame(item.d + len / 2, 0, -16), z.edge:Lerp(Color3.new(1, 1, 1), 0.25), chunk.folder, Enum.Material.Neon).CastShadow = false
@@ -183,7 +188,7 @@ local function build(lane: Lane, chunk: Chunk)
 end
 
 local function begin(lane: Lane, index: number)
-	local chunk: Chunk = { folder = Instance.new("Folder"), items = {}, props = {}, lent = {}, index = index }
+	local chunk: Chunk = { folder = Instance.new("Folder"), items = {}, props = {}, lent = {}, index = index, rigs = {} }
 	chunk.folder.Parent = Rig.root
 	chunk.job = coroutine.create(function()
 		build(lane, chunk)
@@ -191,8 +196,9 @@ local function begin(lane: Lane, index: number)
 	lane.chunks[index] = chunk
 end
 
-local function work(lane: Lane, chunk: Chunk, whole: boolean)
-	deadline = if whole then math.huge else os.clock() + BUDGET
+-- time: сколько секунд строить, без него до конца.
+local function work(lane: Lane, chunk: Chunk, time: number?)
+	deadline = if time then os.clock() + time else math.huge
 	DT.on(lane.side)
 	local ok, err = coroutine.resume(chunk.job :: thread)
 	DT.on()
@@ -206,10 +212,10 @@ end
 
 local function drop(view: any)
 	if view.rig then
-		view.rig:destroy()
+		Alive.back(view.rig)
 	end
 	if view.model then
-		view.model:Destroy()
+		Alive.release(view.model)
 	end
 	view.rig, view.model = nil, nil
 end
@@ -218,6 +224,9 @@ local function remove(lane: Lane, chunk: Chunk)
 	for _, view in chunk.items do
 		drop(view)
 		lane.views[view.item.id] = nil
+	end
+	for _, rig in chunk.rigs do
+		Alive.back(rig)
 	end
 	chunk.folder:Destroy()
 	TrackView.give(chunk.lent)
@@ -245,7 +254,7 @@ function DT.start(race: number, mine: number, his: number, fore: number)
 		-- Камера на старте смотрит назад: дорога там уходит вдаль.
 		for index = -3, 1 do
 			begin(lanes[side], index)
-			work(lanes[side], lanes[side].chunks[index], true)
+			work(lanes[side], lanes[side].chunks[index])
 		end
 	end
 end
@@ -257,7 +266,7 @@ function DT.stage(world: number)
 	lanes[1] = { side = 1, zone = Zones.list[world], x = 0, fore = 0, chunks = {}, views = {}, outer = { -1, 1 }, plain = true }
 	for index = -1, 2 do
 		begin(lanes[1], index)
-		work(lanes[1], lanes[1].chunks[index], true)
+		work(lanes[1], lanes[1].chunks[index])
 	end
 end
 
@@ -353,13 +362,14 @@ end
 -- eye: где камера в координатах этой дорожки. Строится то, что видно ей: отстал соперник или пойман, его мир рядом со мной не кончается.
 local function moving(lane: Lane, d: number, t: number, dt: number, eye: number, all: boolean)
 	local here = math.floor(eye / CHUNK)
+	local last = math.floor((eye + 60) / CHUNK) + AHEAD[lane.side] -- самый дальний начинается чуть раньше: строится он понемногу
 	for index, chunk in lane.chunks do
-		if index < here - 1 and eye > 60 or index > here + AHEAD[lane.side] then
+		if index < here - 1 and eye > 60 or index > last then
 			remove(lane, chunk)
 			break
 		end
 	end
-	for i = here, here + AHEAD[lane.side] do
+	for i = here, last do
 		if not lane.chunks[i] then
 			begin(lane, i)
 		end
@@ -368,7 +378,7 @@ local function moving(lane: Lane, d: number, t: number, dt: number, eye: number,
 			chunk.hold = nil
 		end
 		if chunk.job and not chunk.hold then
-			work(lane, chunk, i <= here + 1)
+			work(lane, chunk, if i <= here + 1 then nil else BUDGET * (last + 1 - i))
 			if i > here + 1 then
 				break
 			end
@@ -412,7 +422,7 @@ function DT.fill(eye: number)
 			end
 			while lane.chunks[i].job do
 				lane.chunks[i].hold = nil
-				work(lane, lane.chunks[i], true)
+				work(lane, lane.chunks[i])
 			end
 		end
 	end

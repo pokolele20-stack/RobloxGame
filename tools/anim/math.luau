@@ -14,7 +14,7 @@ Vector3.zero, Vector3.xAxis, Vector3.yAxis, Vector3.zAxis = V(), V(1), V(0, 1), 
 local Vector2 = { new = function(x, y) return { X = x, Y = y, Magnitude = math.sqrt(x * x + y * y) } end }
 Vector2.zero = Vector2.new(0, 0)
 local CFrame = {} CFrame.__index = function(c, k)
-	if k == "Position" then return V(c[1], c[2], c[3]) elseif k == "LookVector" then return V(-c[6], -c[9], -c[12]) end return CFrame[k] end
+	if k == "Position" then return V(c[1], c[2], c[3]) elseif k == "Rotation" then local o = table.clone(c) o[1], o[2], o[3] = 0, 0, 0 return setmetatable(o, CFrame) elseif k == "LookVector" then return V(-c[6], -c[9], -c[12]) end return CFrame[k] end
 local function C(...) return setmetatable({ ... }, CFrame) end
 function CFrame.new(x, y, z) if type(x) == "table" then x, y, z = x.X, x.Y, x.Z end return C(x or 0, y or 0, z or 0, 1, 0, 0, 0, 1, 0, 0, 0, 1) end
 CFrame.identity = CFrame.new()
@@ -41,7 +41,22 @@ function CFrame.ToObjectSpace(c, o) return c:Inverse() * o end
 function CFrame.PointToObjectSpace(c, v) return c:Inverse() * v end
 function CFrame.VectorToObjectSpace(c, v) return V(c[4] * v.X + c[7] * v.Y + c[10] * v.Z, c[5] * v.X + c[8] * v.Y + c[11] * v.Z, c[6] * v.X + c[9] * v.Y + c[12] * v.Z) end
 
-function CFrame.Lerp(a, b, k) local o = {} for i = 1, 12 do o[i] = a[i] + (b[i] - a[i]) * k end return setmetatable(o, CFrame) end
+function CFrame.fromMatrix(p, x, y, z) return C(p.X, p.Y, p.Z, x.X, y.X, z.X, x.Y, y.Y, z.Y, x.Z, y.Z, z.Z) end
+function CFrame.fromAxisAngle(v, a)
+	local u, s, c = v / v.Magnitude, math.sin(a), math.cos(a) local t, x, y, z = 1 - c, u.X, u.Y, u.Z
+	return C(0, 0, 0, t * x * x + c, t * x * y - s * z, t * x * z + s * y, t * x * y + s * z, t * y * y + c, t * y * z - s * x, t * x * z - s * y, t * y * z + s * x, t * z * z + c)
+end
+function CFrame.ToAxisAngle(c)
+	local v = V(c[11] - c[9], c[6] - c[10], c[7] - c[5]) local s, k = v.Magnitude / 2, (c[4] + c[8] + c[12] - 1) / 2
+	if s < 1e-7 then return Vector3.xAxis, 0 end
+	return v / v.Magnitude, math.atan2(s, k)
+end
+function CFrame.Lerp(a, b, k) -- как в Roblox: поворот по кратчайшей дуге
+	local axis, angle = (a:Inverse() * b):ToAxisAngle()
+	local o = a * CFrame.fromAxisAngle(axis, angle * k)
+	for i = 1, 3 do o[i] = a[i] + (b[i] - a[i]) * k end
+	return o
+end
 local function makeRig(d, height)
 	local core = d.core or d.size
 	local k = height / core[2]

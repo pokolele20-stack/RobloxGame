@@ -149,7 +149,7 @@ local function whoSize(): (number, number)
 end
 local quiet = false -- открыто окно
 local whoKey = ""
-local whoSpeed: { TextLabel } = {}
+local whoRows: { [Player]: { key: string, frame: GuiObject, speed: TextLabel } } = {} -- строка игрока живёт, пока на ней то же самое: обгоны только меняют места
 local whoOther: number? = nil -- первая чужая строка: на неё показывает подсказка про гонку
 -- Имя, которое влезает в ширину: длинное кончается точками.
 local function clip(name: string, px: number, wide: number): string
@@ -195,12 +195,11 @@ local function showWho(force: boolean?)
 	end
 	-- Порядок прежний: меняются только числа, строка не пропадает из-под пальца.
 	if key == whoKey and not force then
-		for i, row in rows do
-			whoSpeed[i].Text = L.num(row.speed)
+		for _, row in rows do
+			whoRows[row.player].speed.Text = L.num(row.speed)
 		end
 		return
 	end
-	table.clear(whoSpeed)
 	whoKey = key
 	local list = refs.whoList
 	refs.who.right.Text = tostring(#rows)
@@ -217,10 +216,25 @@ local function showWho(force: boolean?)
 	refs.boosts.Position = UDim2.new(1, -24, 0, if small then top + 48 else low + 8 + (if refs.whoInvite then refs.whoInvite.Size.Y.Offset else 0))
 	list.Size = UDim2.fromOffset(304, math.min(#rows, MAX) * ROW)
 	whoOther = nil
-	list:ClearAllChildren()
-	Ui.new("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }, list)
+	if not list:FindFirstChildOfClass("UIListLayout") then
+		Ui.new("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }, list)
+	end
+	local here: { [Player]: boolean } = {}
 	for i, row in rows do
+		here[row.player] = true
 		local mine = row.player == Env.player
+		if not mine then
+			whoOther = whoOther or i
+		end
+		local look = `{ROW}:{row.zone}:{row.player:GetAttribute("Admin")}:{row.player:GetAttribute("Wins")}:{Env.player:GetAttribute("Admin")}:{L.ru}:{Ui.auto}`
+		local old = whoRows[row.player]
+		if old then
+			if old.key == look then
+				old.frame.LayoutOrder, old.speed.Text = i, L.num(row.speed)
+				continue
+			end
+			old.frame:Destroy()
+		end
 		local size = UDim2.fromOffset(300, ROW - 2)
 		local color = if mine then C.yellow else C.slate
 		local f: GuiObject = if not mine or Env.player:GetAttribute("Admin")
@@ -248,10 +262,16 @@ local function showWho(force: boolean?)
 		else
 			Ui.sticker(f, Eggs.forZone(row.zone), UDim2.new(0, left + wide + 24, 0.5, -3), UDim2.fromOffset(38, 38))
 		end
-		whoSpeed[i] = Ui.text(f, L.num(row.speed), UDim2.new(1, if mine then -78 else -mark - 74, 0, 0), UDim2.new(0, if mine then 66 else 62, 1, -5), 19, { align = RIGHT, color = ink })
+		local speed = Ui.text(f, L.num(row.speed), UDim2.new(1, if mine then -78 else -mark - 74, 0, 0), UDim2.new(0, if mine then 66 else 62, 1, -5), 19, { align = RIGHT, color = ink })
 		if not mine then
 			raceMark(f, mark)
-			whoOther = whoOther or i
+		end
+		whoRows[row.player] = { key = look, frame = f, speed = speed }
+	end
+	for player, row in whoRows do
+		if not here[player] then
+			row.frame:Destroy()
+			whoRows[player] = nil
 		end
 	end
 end
@@ -593,7 +613,9 @@ local function buildRide()
 	-- Полосы скорости от центра к краям.
 	for i = 1, 14 do
 		local f = Ui.new("Frame", { BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 1, AnchorPoint = V2(0.5, 0.5), Size = UDim2.fromOffset(120, 3), BorderSizePixel = 0, ZIndex = 0 }, ride)
-		table.insert(lines, { f = f, a = i / 14 * math.pi * 2 + math.random() * 0.3, r = math.random(), v = 0.8 + math.random() * 0.8 })
+		local a = i / 14 * math.pi * 2 + math.random() * 0.3
+		f.Rotation = math.deg(a)
+		table.insert(lines, { f = f, a = a, r = math.random(), v = 0.8 + math.random() * 0.8 })
 	end
 end
 
@@ -1128,6 +1150,9 @@ function Hud.run(s: any, dt: number, start: boolean)
 	for i, f in danger do
 		local out = (1 - glow) * 84 -- при нуле зубья целиком за краем
 		f.Visible = glow > 0.03
+		if not f.Visible then
+			continue
+		end
 		f.Position = if i < 3 then UDim2.new(0.5, 0, i - 1, (i * 2 - 3) * out) else UDim2.new(i - 3, (i * 2 - 7) * out, 0.5, 0)
 	end
 	refs.energy.Size = UDim2.fromScale(1, math.clamp(s.energy, 0, 1))
@@ -1156,9 +1181,14 @@ function Hud.run(s: any, dt: number, start: boolean)
 		if line.r > 1 then
 			line.r -= 1
 		end
+		-- Невидимую полосу не двигаем: каждая перестановка на экране это работа для телефона.
+		if power == 0 then
+			line.f.Visible = false
+			continue
+		end
+		line.f.Visible = true
 		local r = 0.28 + line.r * 0.5
 		line.f.Position = UDim2.fromScale(0.5 + math.cos(line.a) * r, 0.5 + math.sin(line.a) * r)
-		line.f.Rotation = math.deg(line.a)
 		line.f.Size = UDim2.fromOffset(60 + 160 * line.r, 3)
 		line.f.BackgroundTransparency = 1 - power * 0.75 * line.r
 	end
@@ -1476,7 +1506,7 @@ function Hud.askRevive(s: any)
 	end
 	local f = Ui.box(over, UDim2.new(0.5, 0, 1, -24), UDim2.fromOffset(640, 230), V2(0.5, 1))
 	reviveFrame = f
-	local who = L.t("caught", L.name(PetData.pets[Zones.list[s.zone].guard]))
+	local who = L.t("caught", L.guard(Zones.list[s.zone].guard))
 	Ui.title(f, who, UDim2.fromScale(0.5, 0), Ui.fitpx(who, 620, 56, true), V2(0.5, 0))
 	Ui.text(f, L.t("caught_at", L.far(s.d)), UDim2.fromOffset(0, 60), UDim2.new(1, 0, 0, 32), 26, { over = true, color = C.yellow })
 	local free = State.data and ((State.data.freeRevive and s.revives == 0) or State.data.calls > 0)

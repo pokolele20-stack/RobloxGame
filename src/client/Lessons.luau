@@ -20,9 +20,10 @@ local Rig = require(script.Parent.Rig)
 
 local Lessons = {}
 -- Действия, которым учим руками: с какого расстояния замедлять и где время почти стоит, пока игрок не нажмёт.
-local DO = { steer = { from = 78, wait = 40 }, jump = { from = 47, wait = 27 }, mush = { from = 64, wait = 22 } }
+local DO: { [string]: { from: number, wait: number } } = { steer = { from = 78, wait = 40 }, jump = { from = 47, wait = 27 }, mush = { from = 64, wait = 22 }, duck = { from = 47, wait = 24 } }
 -- Остальное только показываем: чуть замедлить и сказать, что это.
-local SHOW = { roller = "roller", swing = "swing", pulse = "pulse", drop = "drop", mud = "mud", bounce = "bounce", ramp = "ramp", egg = "egg", power = "power" }
+local SHOW = { roller = "roller", swing = "swing", pulse = "pulse", drop = "drop", mud = "mud", bounce = "bounce", ramp = "ramp", egg = "egg", power = "power", ball = "ball", thin = "thin", fall = "fall", crack = "crack", pit = "pit", column = "column", wheel = "wheel", flame = "flame", cap = "cap", vine = "vine", portal = "portal" }
+local BY_MODEL = { slab = "slab", jelly = "jelly", float = "float" } :: { [string]: string }
 local SHOW_TIME, PATIENCE = 1.7, 9
 
 type Lesson = { id: string, item: Track.Item?, real: number, done: boolean }
@@ -43,8 +44,8 @@ local function device(): string
 end
 
 local CAPS: { [string]: { [string]: { string } } } = {
-	keys = { steer = { "A", "D" }, giant = { "A", "D" }, jump = { "Space" }, mush = { "Shift" } },
-	pad = { steer = { "L" }, giant = { "L" }, jump = { "A" }, mush = { "X" } },
+	keys = { steer = { "A", "D" }, giant = { "A", "D" }, jump = { "Space" }, duck = { "S" }, mush = { "Shift" } },
+	pad = { steer = { "L" }, giant = { "L" }, jump = { "A" }, duck = { "B" }, mush = { "X" } },
 }
 
 local function hide()
@@ -144,6 +145,11 @@ local function finish()
 	end
 end
 
+-- Прыжок длится 0,84 с: на малом ходу сани, прыгнув за 47, садились бы прямо на препятствие. Числа в DO верны для 78 studs/с.
+local function pace(id: string, s: Sim.State): number
+	return if id == "jump" then math.min(1, s.v / 78) else 1
+end
+
 local function fresh(id: string): boolean
 	return not known[id] and not (State.data and State.data.settings["l_" .. id])
 end
@@ -188,7 +194,7 @@ local function look(s: Sim.State, input: Sim.Input)
 					way = way or clear(s, item, lane * LANE)
 				end
 				local id = if way then "steer" elseif fresh("jump") then "jump" else "mush"
-				if fresh(id) and far < DO[id].from and far > DO[id].wait and math.abs(item.x - s.x) < item.r + 5 then
+				if fresh(id) and far < DO[id].from * pace(id, s) and far > DO[id].wait * pace(id, s) and math.abs(item.x - s.x) < item.r + 5 then
 					if id == "mush" then
 						input.gift = true -- полная шкала один раз: сервер запомнит, что урок был
 						known.mush = true
@@ -196,8 +202,13 @@ local function look(s: Sim.State, input: Sim.Input)
 					start(s, id, item)
 					return
 				end
+			elseif item.kind == "bar" then
+				if fresh("duck") and far < DO.duck.from and far > DO.duck.wait then
+					start(s, "duck", item)
+					return
+				end
 			else
-				local id = SHOW[item.kind]
+				local id = BY_MODEL[item.model or ""] or SHOW[item.kind]
 				if id and fresh(id) and far < 40 + s.v * 0.55 then
 					start(s, id, item)
 					return
@@ -221,11 +232,11 @@ function Lessons.update(real: number, s: Sim.State, input: Sim.Input): number
 		local need = DO[l.id]
 		if need then
 			local item = l.item :: Track.Item
-			local acted = if l.id == "steer" then clear(s, item, s.lane * LANE) and math.abs(s.x - s.lane * LANE) < 7 elseif l.id == "jump" then s.air else s.nitro > 0
-			want = if far > need.wait then 0.16 else 0.02
+			local acted = if l.id == "steer" then clear(s, item, s.lane * LANE) and math.abs(s.x - s.lane * LANE) < 7 elseif l.id == "jump" then s.air elseif l.id == "duck" then s.duck > 0 else s.nitro > 0
+			want = if far > need.wait * pace(l.id, s) then 0.16 else 0.02
 			if l.id == "steer" and math.abs(s.vx) > 6 then
 				want = 0.6
-			elseif (l.id == "jump" and input.jump) or (l.id == "mush" and input.nitro) then
+			elseif (l.id == "jump" and input.jump) or (l.id == "duck" and input.duck) or (l.id == "mush" and input.nitro) then
 				want, scale = 1, 1
 			elseif l.id == "steer" and input.steer ~= 0 then
 				want, scale = 0.6, 0.6 -- нажал: сани уходят сразу, а не ждут, пока время разгонится

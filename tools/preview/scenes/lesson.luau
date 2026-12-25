@@ -12,7 +12,7 @@ RunView.begin(true, 1, State.data.stats)
 local log = {}
 local Lessons = mod("Lessons")
 local function busy() local n = 0 while not Lessons.busy() and n < 1500 do frame(1 / 30, false) n += 1 end for _ = 1, 8 do frame(1 / 30, false) end table.insert(log, `{math.floor(s.d)}`) end
-local function go() for _ = 1, 24 do frame(1 / 30, false) end table.insert(log, `полоса {s.lane} x {math.floor(s.x)} y {math.floor(s.y)} сбавил {s.slow} рывок {s.nitro}`) end
+local function go() for _ = 1, 24 do frame(1 / 30, false) end table.insert(log, `ход {math.floor(s.v)} полоса {s.lane} x {math.floor(s.x)} y {math.floor(s.y)} сбавил {s.slow} рывок {s.nitro}`) end
 busy() shot("l_steer") press.steer = 1 go() shot("l_steer2")
 busy() shot("l_jump") press.jump = true for _ = 1, 8 do frame(1 / 30, false) end shot("l_jump2") go()
 busy() shot("l_mush") press.nitro = true go() shot("l_mush2")

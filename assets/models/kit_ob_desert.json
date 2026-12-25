@@ -1,0 +1,151 @@
+{
+ "id": "kit_ob_desert",
+ "kit": true,
+ "look": "kit_desert",
+ "assetId": 100688156740078,
+ "mark": "5185fd35703c",
+ "slots": {
+  "Sand": "#FFE7AE",
+  "SandM": "#EBA24A",
+  "SandD": "#C46A30",
+  "TerraL": "#FFA268",
+  "Terra": "#E2653B",
+  "TerraM": "#B94431",
+  "TerraD": "#7B2A35",
+  "Cream": "#FFF7E2",
+  "CreamD": "#E8C598",
+  "GreenL": "#A4EA58",
+  "Green": "#37B963",
+  "GreenM": "#168A62",
+  "GreenD": "#0D5956",
+  "Trunk": "#B56C3E",
+  "TrunkD": "#6A3331",
+  "LapisL": "#77A8FF",
+  "Lapis": "#2F63EA",
+  "LapisD": "#1D2E94",
+  "TurqL": "#A4FFEA",
+  "Turq": "#24CFBD",
+  "TurqD": "#107F90",
+  "GoldL": "#FFF1A0",
+  "Gold": "#FFC72C",
+  "GoldD": "#E07F1A",
+  "FlowerL": "#FFC4DB",
+  "Flower": "#FF4A8C",
+  "FlowerD": "#B2205E",
+  "Ink": "#2A1630",
+  "Glow": "#7DFFE9",
+  "GlowGold": "#FFEA70"
+ },
+ "props": {
+  "ob_pit": {
+   "size": [
+    40.78,
+    8.32,
+    40.51
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ],
+    "Turn": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 2104
+  },
+  "ob_column": {
+   "size": [
+    13.2,
+    6.94,
+    6.94
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ],
+    "Roll": [
+     -0.0,
+     3.5,
+     0.0
+    ]
+   },
+   "tris": 900
+  },
+  "ob_column_bits": {
+   "size": [
+    18.18,
+    6.92,
+    11.86
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ],
+    "Bit1": [
+     4.0,
+     3.2,
+     0.0
+    ],
+    "Bit2": [
+     -4.4,
+     3.1,
+     1.4
+    ],
+    "Bit3": [
+     -0.6,
+     1.2,
+     4.4
+    ],
+    "Bit4": [
+     1.2,
+     1.2,
+     -4.2
+    ],
+    "Bit5": [
+     -8.6,
+     1.0,
+     -2.6
+    ]
+   },
+   "tris": 764
+  },
+  "ob_desert_beam": {
+   "size": [
+    81.59,
+    20.0,
+    13.96
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 2322
+  },
+  "ob_ammo_cactus": {
+   "size": [
+    1.63,
+    1.77,
+    1.7
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 360
+  }
+ }
+}

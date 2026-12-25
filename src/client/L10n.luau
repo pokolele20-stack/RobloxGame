@@ -3,9 +3,11 @@
 -- Слова самые простые, как в популярных играх (Race, Quests, Rebirth, Equip). Не усложнять и не украшать. Одна вещь называется одним словом: заезд race, рывок boost, позвать Бо call.
 -- Тон: коротко и по-человечески, без восклицаний. Событие видно по картинке, текст только добавляет то, чего не видно.
 local Eggs = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Eggs"))
+local PetData = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("PetData"))
 
 local TEXT: { [string]: { string } } = {
 	big_bo = { "Big Bo", "Большой Бо" },
+	forest_leshy = { "Old Leshy", "Леший" }, -- хранитель леса: питомцем не бывает, поэтому в таблице зверей его нет
 	big_bo_call = { "Call me when you get caught", "Поймают, зови меня" },
 	offline_gain = { "+%s speed", "+%s скорости" },
 	rebirth_have = { "Speed %s of %s", "Скорость %s из %s" },
@@ -296,6 +298,21 @@ local TEXT: { [string]: { string } } = {
 	l_mud = { "It's slow here. Go around", "Здесь медленно. Объезжай" },
 	l_bounce = { "Drive onto the jump pad", "Заезжай на батут" },
 	l_ramp = { "Drive onto the ramp", "Заезжай на трамплин" },
+	l_duck = { "Duck", "Пригнись" },
+	l_ball = { "Get out of its way", "Уйди с его пути" },
+	l_thin = { "Thin ice. Get off fast", "Тонкий лёд. Быстро съезжай" },
+	l_slab = { "It sinks. Keep changing lanes", "Тонет. Меняй полосу" },
+	l_fall = { "Jump over the trunk", "Прыгай через ствол" },
+	l_crack = { "Hit the cracked glass", "Бей в треснувшее стекло" },
+	l_pit = { "It pulls you in. Get to the side", "Затягивает. Уходи вбок" },
+	l_column = { "It rolls at you. Change lane", "Катится на тебя. Смени полосу" },
+	l_jelly = { "Bounce over the wall", "Отсюда перелетишь стену" },
+	l_wheel = { "Jump over the arm", "Прыгай через лапу" },
+	l_flame = { "Go where it's not hot", "Езжай, где не горячо" },
+	l_cap = { "Coins up there", "Наверху монеты" },
+	l_vine = { "Vines grab you. Go around", "Лозы хватают. Объезжай" },
+	l_portal = { "Take the green one", "Тебе в зелёный" },
+	l_float = { "No road here. You float", "Дороги нет. Ты летишь" },
 	l_egg = { "Grab the egg", "Хватай яйцо" },
 	l_power = { "Grab the power-up", "Хватай бонус" },
 	l_giant = { "Stay off the stripes", "Объезжай полосы" },
@@ -325,6 +342,7 @@ local TEXT: { [string]: { string } } = {
 	shield_up = { "Shield", "Щит" },
 	magnet_up = { "Magnet", "Магнит" },
 	mud = { "Slowed", "Медленно" },
+	vine = { "Swipe to break free", "Дёргай вбок и вырвешься" },
 	wild_near = { "Wild pet ahead", "Впереди дикий зверь" },
 	tamed = { "You caught %s", "Пойман: %s" },
 	escaped = { "It got away", "Сбежал" },
@@ -557,6 +575,12 @@ end
 function L.name(row: any): string
 	named[row] = true
 	return if L.ru then row.ru else row.en
+end
+
+-- Имя хранителя мира.
+function L.guard(id: string): string
+	local row = PetData.pets[id]
+	return if row then L.name(row) else L.t(id)
 end
 
 -- Имя предмета из сумки: яйца из таблицы яиц, остальное из текстов.

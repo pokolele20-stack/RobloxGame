@@ -1,0 +1,181 @@
+{
+ "id": "kit_ob_space",
+ "kit": true,
+ "look": "kit_space",
+ "clear": {
+  "ob_portal_good": {
+   "Swirl": 0.45
+  },
+  "ob_portal_bad": {
+   "Swirl": 0.4
+  }
+ },
+ "assetId": 117064381054431,
+ "mark": "84fae2ce1e4e",
+ "slots": {
+  "Rock": "#8F84E0",
+  "RockL": "#CFC4FF",
+  "RockD": "#54469C",
+  "Dust": "#F3EEFF",
+  "Moon": "#FFE3A3",
+  "MoonL": "#FFF8E0",
+  "MoonD": "#E9A867",
+  "MoonS": "#8C5FB8",
+  "Hull": "#F4F1FF",
+  "Hull2": "#B7BBEA",
+  "Steel": "#5E66B0",
+  "Navy": "#23245C",
+  "Cry": "#3FC4FF",
+  "CryL": "#BDF3FF",
+  "CryD": "#2C68E0",
+  "Pink": "#FF63CF",
+  "PinkL": "#FFC2F0",
+  "PinkD": "#A534C4",
+  "Gold": "#FFC23A",
+  "GoldD": "#D97F24",
+  "Fire": "#FF7A28",
+  "FireD": "#C93A3F",
+  "Peach": "#FFB18C",
+  "Coral": "#FF7088",
+  "Plum": "#8E3FB0",
+  "Bone": "#FBF1E0",
+  "Bone2": "#CDB7E0",
+  "Glow": "#7DF6FF",
+  "GlowPink": "#FF7BF3",
+  "GlowWarm": "#FFDD55",
+  "GlowMint": "#4DFFB4",
+  "GlowRed": "#FF3D55"
+ },
+ "props": {
+  "ob_portal_good": {
+   "size": [
+    19.81,
+    18.96,
+    4.3
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ],
+    "Swirl": [
+     -0.0,
+     5.3,
+     0.0
+    ]
+   },
+   "tris": 2142
+  },
+  "ob_portal_bad": {
+   "size": [
+    20.76,
+    16.81,
+    6.43
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ],
+    "Swirl": [
+     -0.0,
+     5.3,
+     0.0
+    ]
+   },
+   "tris": 1104
+  },
+  "ob_cliff": {
+   "size": [
+    60.19,
+    17.7,
+    13.1
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 1858
+  },
+  "ob_float1": {
+   "size": [
+    9.11,
+    10.47,
+    7.28
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 186
+  },
+  "ob_float2": {
+   "size": [
+    9.3,
+    7.78,
+    7.1
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 324
+  },
+  "ob_float3": {
+   "size": [
+    10.35,
+    6.27,
+    9.78
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 753
+  },
+  "ob_space_beam": {
+   "size": [
+    83.82,
+    17.06,
+    11.94
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 4107
+  },
+  "ob_ammo_star": {
+   "size": [
+    1.78,
+    1.68,
+    0.98
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 368
+  }
+ }
+}

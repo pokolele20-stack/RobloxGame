@@ -3,12 +3,14 @@
 -- Все части всех моделей за кадр двигает один BulkMoveTo (Rig.flush).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
+local ContentProvider = game:GetService("ContentProvider")
 
 local Models = ReplicatedStorage:WaitForChild("Models")
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Palettes = require(ReplicatedStorage.Shared.Palettes) :: { [string]: string }
 
-type Node = { name: string, parent: number?, offset: CFrame, parts: { BasePart }, rel: { CFrame }, rot: CFrame, world: CFrame, bone: Bone?, base: CFrame?, last: CFrame?, home: Vector3? }
+-- put: что записано в кость, last: поворот, из которого это посчитано.
+type Node = { name: string, parent: number?, offset: CFrame, parts: { BasePart }, rel: { CFrame }, rot: CFrame, world: CFrame, bone: Bone?, base: CFrame?, back: CFrame?, put: CFrame?, last: CFrame?, home: Vector3?, own: any }
 export type Rig = {
 	id: string, model: Model, nodes: { Node }, index: { [string]: number }, scale: number, height: number, size: Vector3,
 	has: (Rig, string) -> boolean,
@@ -23,6 +25,7 @@ export type Rig = {
 	direct: boolean?, -- модель внутри ViewportFrame: BulkMoveTo её не двигает
 	at: CFrame?, pace: number?, -- точка на земле под зверем и скорость бега: за них держится сияние ступени (Aura)
 	deck: { high: number, half: number, tail: number }?, -- зверь бежит на дорожке: высота полотна, половина ширины дорожки, сколько полотна за точкой зверя
+	stood: CFrame?, -- куда кости поставлены последний раз
 	root: CFrame?, -- где стоит: чужих зверей между пересчётами костей двигают целиком
 }
 
@@ -40,6 +43,21 @@ Rig.root = ROOT
 
 function Rig.exists(id: string): boolean
 	return Models:FindFirstChild(id) ~= nil
+end
+
+-- Сетка и краски грузятся заранее: первая встреча посреди заезда не роняет кадр.
+local warmed: { [string]: boolean } = {}
+function Rig.warm(id: string, mutation: string?)
+	if warmed[id] then
+		return
+	end
+	warmed[id] = true
+	local source = Models:FindFirstChild(id)
+	if source then
+		task.spawn(pcall, function()
+			ContentProvider:PreloadAsync({ source :: any, Palettes[id .. ":" .. (mutation or "normal")] })
+		end)
+	end
 end
 
 -- Рост зверя, при котором его наибольший размер (с поправкой на длину и ширину) равен reach: длинные и низкие не выходят великанами.
@@ -101,6 +119,31 @@ end
 
 local GLOW = { gold = "FFE27A", ice = "9FF4FF" }
 
+-- Место кости в мире и её поворот нужны редко (голова, грудь, пара лап), поэтому считаются, только когда их спросят.
+-- Место всегда то, каким было при последней постановке зверя, даже если кость с тех пор повернули.
+local LAZY = { __index = function(node: any, key: string): any
+	if key == "rot" then
+		local rot = node.base * node.put * node.back
+		node.rot, node.last = rot, rot
+		return rot
+	elseif key == "world" then
+		local own = node.own
+		local last = rawget(node, "last") or node.rot
+		local world = (if node.parent then own.nodes[node.parent].world else own.stood) * node.offset * last
+		node.world = world
+		return world
+	end
+	return nil
+end }
+
+-- Поворот r (углы x, y, z) сразу в кость. Кости всех моделей лежат одинаково, поэтому оси переставляются без умножений.
+local ZXY = Enum.RotationOrder.ZXY
+function Rig.bend(node: any, r: Vector3, order: Enum.RotationOrder?)
+	local put = CFrame.fromEulerAngles(r.X, r.Z, -r.Y, order or ZXY)
+	node.put, node.rot, node.last = put, nil, nil
+	node.bone.Transform = put
+end
+
 -- Зверь со скелетом: узлы это кости, цвет сетки берётся из палитры look:mutation.
 local function skinned(source: Model, height: number?, colors: { [string]: string }?, mutation: string?, look: string?): Rig
 	local model = source:Clone()
@@ -115,7 +158,7 @@ local function skinned(source: Model, height: number?, colors: { [string]: strin
 			if bone:IsA("Bone") then
 				local world = bone.WorldCFrame
 				local base = if at then self.nodes[at].home else Vector3.zero
-				table.insert(self.nodes, { name = bone.Name, parent = at, offset = CFrame.new(world.Position - base), home = world.Position, parts = {}, rel = {}, rot = CFrame.identity, world = CFrame.identity, bone = bone, base = world.Rotation })
+				table.insert(self.nodes, setmetatable({ name = bone.Name, parent = at, offset = CFrame.new(world.Position - base), home = world.Position, parts = {}, rel = {}, rot = CFrame.identity, world = CFrame.identity, bone = bone, base = world.Rotation, back = world.Rotation:Inverse(), own = self } :: any, LAZY))
 				self.index[bone.Name] = #self.nodes
 				walk(bone, #self.nodes)
 			end
@@ -210,13 +253,16 @@ function Rig.resize(self: any, k: number)
 	stretch(self, k, { "scale", "height", "size", "full" })
 	self.rest = CFrame.new(self.rest.Position * k) * self.rest.Rotation
 	for _, node in self.nodes do
+		local _ = node.world -- прежний размер: место считается до того, как кость отодвинется
+	end
+	for _, node in self.nodes do
 		node.offset = CFrame.new(node.offset.Position * k)
 		node.home *= k
 	end
 	local b = self.anim.b
 	if b then
 		for _, l in b.legs do
-			stretch(l, k, { "h", "a", "toe", "heel", "room", "l1", "l2", "len", "up" })
+			stretch(l, k, { "h", "a", "toe", "heel", "room", "l1", "l2", "len", "up", "r1", "r2" })
 		end
 		for _, g in b.low do
 			g.far *= k
@@ -259,22 +305,29 @@ function Rig.place(self: Rig, root: CFrame)
 			table.insert(moveFrames, at)
 		end
 	end
-	for _, node in self.nodes do
-		local base = if node.parent then self.nodes[node.parent].world else root
-		local world = base * node.offset * node.rot
-		node.world = world
-		if node.bone and node.last ~= node.rot then
-			node.last = node.rot
-			local home = node.base :: CFrame
-			node.bone.Transform = home:Inverse() * node.rot * home
+	if self.rest then
+		-- У зверя со скелетом сетку двигают кости.
+		self.stood = root
+		for _, node in self.nodes :: { any } do
+			local rot = rawget(node, "rot")
+			if rot and node.last ~= rot then
+				node.last = rot
+				node.put = node.back * rot * node.base
+				node.bone.Transform = node.put
+			end
+			node.world = nil
 		end
-		-- У зверя со скелетом rel пуст: сетку двигают кости.
-		for i, rel in node.rel do
-			if self.direct then
-				node.parts[i].CFrame = world * rel
-			else
-				table.insert(moveParts, node.parts[i])
-				table.insert(moveFrames, world * rel)
+	else
+		for _, node in self.nodes do
+			local world = (if node.parent then self.nodes[node.parent].world else root) * node.offset * node.rot
+			node.world = world
+			for i, rel in node.rel do
+				if self.direct then
+					node.parts[i].CFrame = world * rel
+				else
+					table.insert(moveParts, node.parts[i])
+					table.insert(moveFrames, world * rel)
+				end
 			end
 		end
 	end

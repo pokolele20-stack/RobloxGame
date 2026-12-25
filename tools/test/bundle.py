@@ -8,6 +8,10 @@ main = pathlib.Path(sys.argv[1]).read_text()
 # Чистый модуль клиента: та же физика, что у сервера, экран ему не нужен.
 mods['DuelGhost'] = re.sub(r'Shared:WaitForChild\(("\w+")\)', r'\1', re.sub(r'^local (ReplicatedStorage|Shared) = .*\n', '', (root/'src/client/DuelGhost.luau').read_text(), flags=re.M))
 mods['PairTape'] = re.sub(r'Shared:WaitForChild\(("\w+")\)', r'\1', re.sub(r'^local (ReplicatedStorage|Shared) = .*\n', '', (root/'src/client/PairTape.luau').read_text(), flags=re.M))
+# Походка: чистый счёт позы, Vector3 и CFrame ей подставляет Cf.
+mods['Gait'] = (root/'src/client/Gait.luau').read_text()
+mods['Cf'] = (root/'tools/test/cf.luau').read_text()
+mods['Pilot'] = (root/'tools/test/pilot.luau').read_text()
 out = ['local __m, __c = {}, {}',
  'local Color3 = { fromHex = function(h) return h end, new = function() return 0 end }',
  'local script = { Parent = setmetatable({}, { __index = function(_, k) return k end }) }',

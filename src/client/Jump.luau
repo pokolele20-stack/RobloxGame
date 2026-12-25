@@ -6,7 +6,7 @@
 local Jump = {}
 
 type Key = { t: number, pitch: number, hinge: number, lift: number, chest: number, neck: number, head: number, tail: number, beat: number, F: { number }, H: { number }, arms: number }
-type Leg = { name: string, front: boolean, side: number, stilt: number? }
+type Leg = { name: string, front: boolean, side: number, stilt: number?, keys: { string }? } -- keys: имена четырёх величин лапы
 
 local function key(t: number, pitch: number, hinge: number, lift: number, chest: number, neck: number, head: number, tail: number, beat: number, F: { number }, H: { number }, arms: number?): Key
 	return { t = t, pitch = pitch, hinge = hinge, lift = lift, chest = chest, neck = neck, head = head, tail = tail, beat = beat, F = F, H = H, arms = arms or 0 }
@@ -92,54 +92,56 @@ local SOAR_VAULT: { Key } = {
 }
 local KEYS = { leap = { LEAP, VAULT }, hop = { HOP, HOP_VAULT }, soar = { SOAR, SOAR_VAULT } }
 
-local FIELDS = { "pitch", "hinge", "lift", "chest", "neck", "head", "tail", "beat", "arms" }
-
+-- Точка кривой t: между какими ключами и с какими долями. Одна на все величины этого мига.
+local A: Key, B: Key, BEFORE: Key, AFTER: Key, KA, KB, KM, KN = LEAP[1], LEAP[1], LEAP[1], LEAP[1], 0, 0, 0, 0
 -- Гладкая кривая через ключи: скорость в ключе берётся по соседям.
-local function curve(keys: { Key }, t: number, read: (Key) -> number): number
+local function seek(keys: { Key }, t: number)
 	local n = #keys
-	if t <= keys[1].t then
-		return read(keys[1])
-	elseif t >= keys[n].t then
-		return read(keys[n])
+	if t <= keys[1].t or t >= keys[n].t then
+		local k = if t <= keys[1].t then keys[1] else keys[n]
+		A, B, BEFORE, AFTER, KA, KB, KM, KN = k, k, k, k, 1, 0, 0, 0
+		return
 	end
 	local i = 1
 	while keys[i + 1].t < t do
 		i += 1
 	end
-	local a, b = keys[i], keys[i + 1]
-	local before, after = keys[math.max(1, i - 1)], keys[math.min(n, i + 2)]
-	local w = b.t - a.t
-	local va, vb = read(a), read(b)
-	local ma = (vb - read(before)) / (b.t - before.t) * w
-	local mb = (read(after) - va) / (after.t - a.t) * w
-	local u = (t - a.t) / w
+	A, B = keys[i], keys[i + 1]
+	BEFORE, AFTER = keys[math.max(1, i - 1)], keys[math.min(n, i + 2)]
+	local w = B.t - A.t
+	local u = (t - A.t) / w
 	local u2, u3 = u * u, u * u * u
-	return (2 * u3 - 3 * u2 + 1) * va + (u3 - 2 * u2 + u) * ma + (3 * u2 - 2 * u3) * vb + (u3 - u2) * mb
+	KA, KB = 2 * u3 - 3 * u2 + 1, 3 * u2 - 2 * u3
+	KM, KN = (u3 - 2 * u2 + u) * w / (B.t - BEFORE.t), (u3 - u2) * w / (AFTER.t - A.t)
+end
+local function mix(a: number, b: number, before: number, after: number): number
+	return KA * a + KM * (b - before) + KB * b + KN * (after - a)
 end
 
 -- Вся поза одной таблицей: общие величины по имени, лапы как «имя и номер», w — насколько прыжок заменяет бег.
--- body: leap четыре опоры, hop только задние, soar без опор.
-function Jump.pose(body: string, vault: boolean, tau: number, legs: { Leg }): { [string]: number }
+-- body: leap четыре опоры, hop только задние, soar без опор. into: куда писать, чтобы не заводить таблицу каждый кадр.
+function Jump.pose(body: string, vault: boolean, tau: number, legs: { Leg }, into: { [string]: number }?): { [string]: number }
 	local keys = KEYS[body][if vault then 2 else 1]
-	local out: { [string]: number } = {}
-	for _, name in FIELDS do
-		out[name] = curve(keys, tau, function(k: any): number
-			return k[name]
-		end)
-	end
+	local out: { [string]: number } = into or {}
+	seek(keys, tau)
+	local a, b, c, d = A, B, BEFORE, AFTER
+	out.pitch, out.hinge, out.lift = mix(a.pitch, b.pitch, c.pitch, d.pitch), mix(a.hinge, b.hinge, c.hinge, d.hinge), mix(a.lift, b.lift, c.lift, d.lift)
+	out.chest, out.neck, out.head = mix(a.chest, b.chest, c.chest, d.chest), mix(a.neck, b.neck, c.neck, d.neck), mix(a.head, b.head, c.head, d.head)
+	out.tail, out.beat, out.arms = mix(a.tail, b.tail, c.tail, d.tail), mix(a.beat, b.beat, c.beat, d.beat), mix(a.arms, b.arms, c.arms, d.arms)
 	local deep = 0
 	for _, l in legs do
 		-- Ведущая лапа чуть раньше своей пары.
-		local t = tau + l.side * (if l.front then 0.05 else 0.025)
-		for i = 1, 4 do
-			local v = curve(keys, t, function(k: any): number
-				return (if l.front then k.F else k.H)[i]
-			end)
-			out[l.name .. i] = if i == 1 then math.max(0, v) elseif i == 4 then math.clamp(v, 0, 1) else v
-		end
+		seek(keys, tau + l.side * (if l.front then 0.05 else 0.025))
+		local f, g, before, after = if l.front then A.F else A.H, if l.front then B.F else B.H, if l.front then BEFORE.F else BEFORE.H, if l.front then AFTER.F else AFTER.H
+		local names: { string } = l.keys or { l.name .. 1, l.name .. 2, l.name .. 3, l.name .. 4 }
+		l.keys = names
+		out[names[1]] = math.max(0, mix(f[1], g[1], before[1], after[1]))
+		out[names[2]] = mix(f[2], g[2], before[2], after[2])
+		out[names[3]] = mix(f[3], g[3], before[3], after[3])
+		out[names[4]] = math.clamp(mix(f[4], g[4], before[4], after[4]), 0, 1)
 		-- Голенастые (секретарь, китоглав): прямая цевка держит корпус высоко, перед толчком она ложится назад, и птица садится глубже.
 		if body == "hop" and tau < 0 and l.stilt and out.lift < 0 then
-			out[l.name .. 3] -= 1.6 * l.stilt * out.lift * out[l.name .. 4]
+			out[names[3]] -= 1.6 * l.stilt * out.lift * out[names[4]]
 			deep = math.max(deep, l.stilt)
 		end
 	end

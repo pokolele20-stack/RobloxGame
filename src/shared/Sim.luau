@@ -4,6 +4,7 @@
 local Zones = require(script.Parent.Zones)
 local Balance = require(script.Parent.Balance)
 local Track = require(script.Parent.Track)
+local Pieces = require(script.Parent.Pieces)
 local PetData = require(script.Parent.PetData)
 local Strike = require(script.Parent.Strike)
 
@@ -29,6 +30,7 @@ export type State = {
 	 caught: boolean, done: boolean, zone: number,
 	nearCount: number, smashCount: number, crashes: number, -- crashes: сколько раз врезался и потерял скорость
 	giant: Strike.Live?, giantNext: number, grace: number, -- кто сейчас бьёт и кто следующий. 0: великанов в этом заезде нет. grace: сколько ещё после удара хранитель не ловит
+	cue: { [number]: number }, live: { Track.Item }, vine: number, low: boolean, -- когда какое препятствие проснулось, какие сейчас живут, сколько ещё держит лоза, невесомость
 	aid: number, dazed: number, -- на сколько хранитель ещё отстанет от снежков пассажира и сколько из них уже попало
 	tamed: { [number]: boolean }, taken: { [number]: boolean }, near: { [number]: boolean }, chunks: { [number]: { Track.Item } },
 }
@@ -39,6 +41,7 @@ local SLED = 3.2
 S.INTRO_END = 1950
 S.DUCK = 0.7 -- сколько едем пригнувшись
 S.TURN = 12 -- как резко сани уходят на соседнюю полосу: за 0,3 с
+S.THIN = { 0.25, 0.62 } -- через столько секунд лёд или плита трескается и проваливается под санями
 S.LATE = 0.6 -- ушёл с полосы не раньше, чем за столько до препятствия: это впритирку
 S.SWERVE = { 0.5, 9 } -- два рывка подряд быстрее первого числа выбрасывают друга за борт, но не чаще раза в столько секунд, сколько второе
 S.MIN_ENERGY = 0.3 -- с какой доли шкалы можно рвануть
@@ -82,6 +85,7 @@ function S.new(seed: number, stats: Balance.RunStats, intro: boolean?, done: { n
 		nearCount = 0, smashCount = 0, crashes = 0, revives = 0, ghost = 0, held = 0, air = false, fly = false, caught = false, done = false, zone = home or 1,
 		giant = nil, giantNext = if intro or calm then 0 else 1, grace = 0,
 		aid = 0, dazed = 0,
+		cue = {}, live = {}, vine = 0, low = false,
 		taken = {}, near = {}, chunks = {},
 	}
 	-- Великаны позади старта не в счёт.
@@ -109,7 +113,43 @@ function S.itemX(item: Track.Item, t: number): number
 	if item.kind == "roller" or item.kind == "swing" then
 		return math.sin(t * 1.5 + (item.phase :: number)) * (item.move :: number)
 	end
-	return item.x
+	return Pieces.x(item, t)
+end
+
+-- Высота дороги под точкой: на шляпках верхней дороги сани едут выше. y: на какой высоте едут сейчас, снизу и сбоку на шляпку не заскочить.
+function S.floor(s: State, d: number, x: number, y: number): number
+	local top = 0
+	for _, item in s.live do
+		if item.kind == "cap" and not s.taken[item.id] then
+			local deck = Pieces.deck(item, d, x)
+			if deck < y + 3 then
+				top = math.max(top, deck)
+			end
+		end
+	end
+	return top
+end
+
+-- Будит препятствия, до которых осталось Pieces.CUE секунд езды.
+function S.wake(s: State)
+	local far = s.d + math.max(s.v, s.stats.cruise * 0.9) * Pieces.CUE
+	for _, item in S.chunk(s, math.floor(far / Track.CHUNK)) do
+		if item.d <= far and not item.cue then
+			S.rouse(s, item)
+		end
+	end
+	for _, item in S.chunk(s, math.max(0, math.floor((far - 40) / Track.CHUNK))) do
+		if item.d <= far and not item.cue then
+			S.rouse(s, item)
+		end
+	end
+end
+function S.rouse(s: State, item: Track.Item)
+	item.cue = s.cue[item.id] or s.t -- кусок трассы могли собрать заново, предмет в нём уже проснулся
+	if Pieces.LIVE[item.kind] and item.d > s.d - 20 and not s.cue[item.id] then
+		s.cue[item.id] = s.t
+		table.insert(s.live, item)
+	end
 end
 
 -- Гейзер и кристалл опасны половину времени.
@@ -131,7 +171,7 @@ function S.clear(s: State, room: { number }, how: string?)
 	for index = math.max(0, math.floor(from / Track.CHUNK)), math.floor(to / Track.CHUNK) do
 		for _, item in S.chunk(s, index) do
 			local which = if how == "road" then item.kind == "ramp" or item.kind == "gap" else not STAYS[item.kind] and not (how == "gifts" and GIFTS[item.kind])
-			if which and item.d > from and item.d - (if item.kind == "gap" then S.RAMP else 0) < to then
+			if which and item.d + (if item.kind == "thin" or item.kind == "cap" then item.move :: number else 0) > from and item.d - (if item.kind == "gap" then S.RAMP else 0) < to then
 				s.taken[item.id] = true
 			end
 		end
@@ -151,12 +191,17 @@ function S.revive(s: State)
 	s.held = Balance.HELD
 	s.ghost = 3
 	s.revives += 1
-	s.slow, s.mud = 0, 0
+	s.slow, s.mud, s.vine, s.low = 0, 0, 0, false
 	s.nitro = math.max(s.nitro, 3)
 	s.v = s.stats.cruise * 1.5
 	s.y, s.vy, s.air, s.fly = 0, 0, false, false -- поймать могли в прыжке, а сцена поимки ставит сани на дорогу
 	S.clear(s, S.ROOM.saved)
 	S.clear(s, S.ROOM.road, "road")
+end
+
+-- Обычный ход без ускорений и столкновений.
+local function cruiseOf(s: State): number
+	return if s.intro then 62 else s.stats.cruise
 end
 
 function S.step(s: State, dt: number, input: Input): { Event }
@@ -180,10 +225,11 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	s.boost = math.max(0, s.boost - dt)
 	s.nitro = math.max(0, s.nitro - dt)
 	s.mud = math.max(0, s.mud - dt)
+	s.vine = math.max(0, s.vine - dt)
 	s.magnet = math.max(0, s.magnet - dt)
 
 	-- Скорость вперёд.
-	local cruise = if s.intro then 62 else s.stats.cruise
+	local cruise = cruiseOf(s)
 	local target = cruise
 	if s.slow > 0 then
 		target *= 0.42
@@ -191,6 +237,8 @@ function S.step(s: State, dt: number, input: Input): { Event }
 		target *= 1.5
 	elseif s.boost > 0 then
 		target *= 1.38
+	elseif s.vine > 0 then
+		target *= 0.6
 	elseif s.mud > 0 then
 		target *= 0.72
 	end
@@ -223,11 +271,19 @@ function S.step(s: State, dt: number, input: Input): { Event }
 		s.vy = 44
 		table.insert(events, { kind = "jump" })
 	end
+	S.wake(s)
+	local floor = S.floor(s, s.d, s.x, s.y)
+	if not s.air and s.y > floor + 0.5 then
+		s.air, s.vy = true, 0 -- съехал с верхней дороги
+	elseif not s.air then
+		s.y = floor
+	end
 	if s.air then
-		s.vy -= 105 * dt
+		s.vy -= (if s.low then Pieces.LOW else 105) * dt
 		s.y += s.vy * dt
-		if s.y <= 0 then
-			s.y = 0
+		if s.y <= floor and s.vy <= 0 then
+			s.y = floor
+			s.low = false
 			s.vy = 0
 			s.air, s.fly = false, false
 			table.insert(events, { kind = "land" })
@@ -246,13 +302,14 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	for index = math.floor((before - 60) / Track.CHUNK), math.floor((s.d + 6) / Track.CHUNK) do
 		if index >= 0 then
 			for _, item in S.chunk(s, index) do
-				if not s.taken[item.id] then
+				if not s.taken[item.id] and not Pieces.LIVE[item.kind] then
 					S.touch(s, item, before, events)
 				end
 			end
 		end
 	end
 
+	S.pieces(s, dt, before, events)
 	S.chase(s, dt, events)
 	S.strike(s, dt, before, events)
 
@@ -319,6 +376,12 @@ function S.turn(s: State, way: number, events: { Event }, blown: boolean?)
 			s.vx += way * 40 -- дальше края нет: сани толкнулись и вернулись
 		end
 		return
+	end
+	if s.vine > 0 and not blown then
+		s.vine -= Pieces.VINE * 0.5 -- каждый рывок отрывает лозу
+		if s.vine <= 0 then
+			table.insert(events, { kind = "free" })
+		end
 	end
 	local quick = s.t - s.leftAt < S.SWERVE[1]
 	s.left, s.leftAt, s.lane = s.lane * LANE, s.t, lane
@@ -552,6 +615,65 @@ function S.close(s: State, item: Track.Item, events: { Event })
 	table.insert(events, { kind = "near", item = item, value = s.combo })
 end
 
+-- Проснувшиеся препятствия миров.
+function S.pieces(s: State, dt: number, before: number, events: { Event })
+	for i = #s.live, 1, -1 do
+		local item = s.live[i]
+		local d, long = Pieces.d(item, s.t), if item.kind == "thin" or item.kind == "cap" then item.move :: number else 0
+		if s.taken[item.id] or s.d > d + long + 30 then
+			table.remove(s.live, i)
+			continue
+		end
+		local over = d + 4 > before and d - 4 < s.d
+		local dx = math.abs(Pieces.x(item, s.t) - s.x)
+		if item.kind == "thin" then
+			if s.d > d and s.d < d + long and dx < item.r and s.y <= 0 and s.nitro <= 0 and s.ghost <= 0 then
+				local on = item.on or 0
+				item.on = on + dt
+				if on < S.THIN[1] and on + dt >= S.THIN[1] then
+					table.insert(events, { kind = "crack", item = item })
+				elseif on + dt >= S.THIN[2] then
+					S.hit(s, item, events)
+				end
+			end
+		elseif item.kind == "pit" then
+			-- Песок тянет к середине один раз, на подъезде. В самой воронке сани вязнут.
+			if s.d > d - (item.move :: number) and s.d < d and not item.on and s.nitro <= 0 and s.ghost <= 0 then
+				if not s.air then
+					item.on = 1
+					if s.lane ~= 0 then
+						S.turn(s, -math.sign(s.lane), events, true)
+						table.insert(events, { kind = "pull", item = item })
+					end
+				end
+			elseif d + 9 > before and d - 9 < s.d and dx < item.r and s.y < item.h then
+				S.hit(s, item, events)
+			end
+		elseif item.kind == "wheel" then
+			if over and dx < item.r + SLED - 1 then
+				S.hit(s, item, events)
+			elseif math.abs(s.d - d) < Pieces.ARM and s.y < item.h and Pieces.arm(item, s.t, s.x - item.x, s.d - d, 3) then
+				S.hit(s, item, events)
+			elseif not s.near[item.id] and s.d > d + 14 then
+				S.close(s, item, events)
+			end
+		elseif item.kind == "cap" then
+			if not item.on and s.y >= Pieces.DECK - 0.1 and Pieces.deck(item, s.d, s.x) > 0 then
+				item.on = 1
+				S.close(s, item, events)
+			end
+		elseif over then
+			local ready = if item.kind == "flame" then Pieces.age(item, s.t) > (item.phase :: number) elseif item.kind == "fall" then Pieces.age(item, s.t) > Pieces.DOWN[2] else true
+			local wide = Pieces.size(item, s.t) + SLED - 1
+			if ready and dx < wide and s.y < Pieces.high(item, s.x) then
+				S.hit(s, item, events)
+			elseif ready and not s.near[item.id] and s.d > d and (dx < wide + 5 or s.t - s.leftAt < S.LATE and math.abs(item.x - s.left) < wide) then
+				S.close(s, item, events)
+			end
+		end
+	end
+end
+
 function S.touch(s: State, item: Track.Item, before: number, events: { Event })
 	local x = S.itemX(item, s.t)
 	local dx = math.abs(x - s.x)
@@ -604,6 +726,13 @@ function S.touch(s: State, item: Track.Item, before: number, events: { Event })
 			-- И того, кто прыгнул перед самым трамплином: иначе он сядет в пропасть.
 			s.taken[item.id] = true
 			s.air, s.fly = true, true
+			if item.model == "float" then
+				-- Невесомость: летят столько, чтобы дотянуть до дальнего края.
+				s.low = true
+				s.vy = Pieces.LOW * math.clamp(((item.move :: number) + 34) / math.min(s.v, cruiseOf(s)), 1.2, 4) / 2
+				table.insert(events, { kind = "float", item = item })
+				return
+			end
 			s.vy = math.clamp(3500 / s.v, 56, 84) -- медленные сани летят выше, иначе не долетят до края пропасти
 			table.insert(events, { kind = "ramp", item = item })
 		elseif item.kind == "bounce" then
@@ -622,9 +751,34 @@ function S.touch(s: State, item: Track.Item, before: number, events: { Event })
 					S.close(s, item, events)
 				end
 			end
+		elseif item.kind == "crack" then
+			if dx < item.r + SLED then
+				s.taken[item.id] = true
+				s.energy = math.min(1, s.energy + 0.1)
+				table.insert(events, { kind = "shatter", item = item })
+			end
+		elseif item.kind == "vine" then
+			if dx < item.r and s.y < item.h and s.nitro <= 0 and s.ghost <= 0 then
+				s.taken[item.id] = true
+				s.vine = Pieces.VINE
+				table.insert(events, { kind = "vine", item = item })
+			end
+		elseif item.kind == "portal" then
+			if dx < item.r and s.y < item.h then
+				-- Вышли на месте соседнего портала: он уже позади, второй раз не утащит.
+				for _, other in S.chunk(s, math.floor(item.d / Track.CHUNK)) do
+					if other.kind == "portal" and math.abs(other.d - item.d) < 8 then
+						s.taken[other.id] = true
+					end
+				end
+				local to = item.move :: number
+				s.x += to - item.x
+				s.lane, s.left, s.vx = math.round(to / LANE), to, 0
+				table.insert(events, { kind = "portal", item = item, value = to - item.x })
+			end
 		elseif item.kind == "pulse" and not S.pulseOn(item, s.t) then
 			return
-		elseif item.kind == "block" or item.kind == "roller" or item.kind == "swing" or item.kind == "pulse" or item.kind == "drop" then
+		elseif item.kind == "block" or item.kind == "log" or item.kind == "roller" or item.kind == "swing" or item.kind == "pulse" or item.kind == "drop" then
 			if dx < item.r + SLED - 1 and s.y < item.h then
 				S.hit(s, item, events)
 			elseif not s.near[item.id] and s.d > item.d and (dx < item.r + SLED + 4 or s.t - s.leftAt < S.LATE and math.abs(x - s.left) < item.r + SLED - 1) then

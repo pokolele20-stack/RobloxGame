@@ -54,8 +54,9 @@ local function free(seed: number, chunks: { [number]: { Track.Item } }, out: { M
 	for index = math.floor((d - 70) / Track.CHUNK), math.floor((d + 20) / Track.CHUNK) do
 		chunks[index] = chunks[index] or Track.chunk(seed, index)
 		for _, item in chunks[index] do
-			local wide = if item.kind == "roller" or item.kind == "swing" then item.move or 0 else 0
-			if item.kind ~= "coin" and d > item.d - 14 and d < item.d + 14 + (if item.kind == "gap" then item.move or 0 else 0) and math.abs(item.x - side * Snow.SIDE) < item.r + wide + 5 then
+			local wide = if item.kind == "roller" or item.kind == "swing" then item.move or 0 elseif item.kind == "ball" or item.kind == "wheel" then 60 else 0
+			local long = if item.kind == "gap" or item.kind == "thin" or item.kind == "cap" then item.move or 0 elseif item.kind == "column" then 50 elseif item.kind == "wheel" then 26 else 0
+			if item.kind ~= "coin" and d > item.d - 14 - (if item.kind == "wheel" then long else 0) and d < item.d + 14 + long and math.abs(item.x - side * Snow.SIDE) < item.r + wide + 5 then
 				return false
 			end
 		end

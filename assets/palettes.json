@@ -2760,6 +2760,90 @@
 ],
 "id": 79725520520981
 },
+"forest_leshy:normal": {
+"colors": [
+"33223A",
+"5A3A3F",
+"7D5140",
+"B07B4C",
+"F3D08C",
+"CF9450",
+"190F1F",
+"1F6B45",
+"3F9C3A",
+"A6DC43",
+"E2672C",
+"E8452F",
+"FFE9BF",
+"F4AD34",
+"FFB01F",
+"FFD23C"
+],
+"id": 138068788071022
+},
+"forest_leshy:ice": {
+"colors": [
+"4094B3",
+"52A5C1",
+"63B4CC",
+"82C9DC",
+"C0ECF3",
+"95D5E4",
+"3182A3",
+"5AACC7",
+"75C1D6",
+"ACE2ED",
+"82C9DC",
+"74C0D5",
+"D4F5FA",
+"A7DFEB",
+"A9E0EC",
+"BCEAF2"
+],
+"id": 89253259784801
+},
+"forest_leshy:gold": {
+"colors": [
+"B8680A",
+"C6790E",
+"D08713",
+"DF9F21",
+"F5CC58",
+"E6AD2E",
+"A85809",
+"CB8010",
+"D9961A",
+"EEBE43",
+"DF9F21",
+"D9951A",
+"FADA73",
+"EDBB3E",
+"EEBC40",
+"F4CA54"
+],
+"id": 82462593851872
+},
+"forest_leshy:rainbow": {
+"colors": [
+"C43E8E",
+"D04A68",
+"D96956",
+"E5AA69",
+"F7EC8F",
+"CBEB75",
+"61B633",
+"50D453",
+"61E094",
+"83F2D9",
+"69D2E5",
+"619DE0",
+"9BA5FB",
+"9F80F0",
+"CA82F1",
+"F68DF3"
+],
+"id": 135098789282150
+},
 "crystal_dimetrodon:normal": {
 "colors": [
 "1F9C70",

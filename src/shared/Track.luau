@@ -5,9 +5,10 @@ local Zones = require(script.Parent.Zones)
 local Balance = require(script.Parent.Balance)
 local PetData = require(script.Parent.PetData)
 local Strike = require(script.Parent.Strike)
+local Pieces = require(script.Parent.Pieces)
 
 export type Item = {
-	kind: string, -- block | bar | roller | swing | pulse | drop | mud | bounce | coin | boost | power | rage | egg | ramp | gap
+	kind: string, -- препятствия миров описаны в Pieces, остальное: block | log | bar | roller | swing | pulse | drop | mud | bounce | coin | boost | power | rage | egg | ramp | gap
 	d: number,
 	x: number,
 	r: number, -- полуширина
@@ -18,6 +19,8 @@ export type Item = {
 	phase: number?,
 	zone: number,
 	id: number,
+	cue: number?, -- когда проснулся (Pieces)
+	on: number?, -- сколько секунд сани на нём едут
 }
 
 local T = {}
@@ -25,6 +28,10 @@ T.CHUNK = 200
 local HALF, LANE = Balance.TRACK_HALF, Balance.LANE
 T.WIDE = 6.4 -- полуширина препятствия на одну полосу
 
+-- Пробная укладка: нужна только длина.
+local function nothing(...: any): any
+	return {}
+end
 local function rng(seed: number)
 	local s = (seed * 48271 + 11) % 2147483647
 	if s <= 0 then
@@ -169,6 +176,20 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 		return items
 	end
 
+	-- Большое препятствие мира. Хвост прошлого заходит в этот кусок: до него дорога уже занята.
+	local piece = T.piece(seed, index)
+	local tail = T.piece(seed, index - 1)
+	if piece then
+		local rand2 = rng(seed * 3 + index * 6011)
+		rand2()
+		Pieces.place(piece.which, piece.from, Balance.paceAt(from), rand2, add, function(at: number, x: number, count: number, x2: number?, arc: number?)
+			for i = 0, count - 1 do
+				local u = if count > 1 then i / (count - 1) else 0
+				add("coin", at + i * 9, x + ((x2 or x) - x) * u, 1.4, 99, 2.2 + (if arc then math.sin(u * math.pi) * arc else 0))
+			end
+		end)
+	end
+
 	-- Там, где бежит дикий зверь, стен нет: только одиночные препятствия.
 	local calm = false
 	for _, w in T.wildOf(seed) do
@@ -181,10 +202,14 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 	local pace = Balance.paceAt(from)
 	local step = math.clamp(pace * (1.45 - math.min(0.4, from / 200000)), 72, 190)
 	local d = from + step * (0.3 + rand() * 0.2)
+	if tail then
+		d = math.max(d, tail.to + step * 0.75)
+	end
+	local last = if piece then piece.from - step * 0.75 else math.huge -- перед большим препятствием тоже нужен разгон
 	local border = z.start > from - T.CHUNK and z.start > 0 or Zones.indexAt(from + T.CHUNK) > zone -- у ворот мира пропасти нет: там стартуют
 	local giants = T.giantsOf(seed)
 	-- Перед великаном пропасти нет подольше: иначе сани прилетят к удару с трамплина.
-	local gapHere = index % 4 == 3 and not calm and not border and not T.giantAt(giants, from + 50, from + 210 + pace * 1.6)
+	local gapHere = index % 8 == 3 and not calm and not border and not T.giantAt(giants, from + 50, from + 210 + pace * 1.6)
 	local eggAt = if index % 2 == 1 then from + T.CHUNK * (0.3 + rand() * 0.4) else nil
 	-- У ворот мира пусто: камера наезжает на замок, а потом возвращается к саням, и врезаться в это время было бы нечестно.
 	local function quiet(at: number): boolean
@@ -195,7 +220,7 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 		end
 		return false
 	end
-	while d < from + T.CHUNK - step * 0.33 do
+	while d < math.min(last, from + T.CHUNK - step * 0.33) do
 		if T.giantAt(giants, d, d + 6) or quiet(d) then
 			-- Здесь бьёт великан или стоят ворота: ничего, кроме монет, на дороге нет.
 			coins(d, some() * LANE, 4)
@@ -204,7 +229,7 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 		end
 		local roll = rand()
 		if calm then
-			roll = roll * 0.3
+			roll = roll * 0.24
 		end
 		if gapHere and d > from + 70 and d < from + 130 then
 			d = math.round((d - 2) / 20) * 20 + 2 -- край пропасти совпадает со стыком плит дороги
@@ -213,15 +238,19 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 			coins(d + 10, 0, 7, 0, 14)
 			gapHere = false
 			d += pace * 1.6 + 20 -- длина полёта с трамплина
-		elseif roll < 0.3 then
+		elseif roll < 0.24 then
 			local lane = some()
 			add("block", d, lane * LANE, T.WIDE, 7, 0, if rand() < 0.5 then "o1" else "o2")
 			coins(d - 18, other(lane) * LANE, 5)
-		elseif roll < 0.54 then
+		elseif roll < 0.46 then
 			-- Стена с проходом.
 			local free = some()
 			wall(d, free)
 			coins(d - 9, free * LANE, 4)
+		elseif roll < 0.58 and (d > T.EASY or zone > 1) then
+			-- Низкая балка через всю дорогу: пригнуться.
+			add("bar", d, 0, HALF, 99, 0, "beam")
+			coins(d - 18, some() * LANE, 5)
 		elseif roll < 0.66 then
 			local item = add("roller", d, 0, 5, 7, 0, "r")
 			item.move = HALF - 8
@@ -260,7 +289,7 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 	-- Подарки и яйца встают только на свободное место, монеты внутри препятствий убираются.
 	local function free(at: number, x: number, r: number): boolean
 		for _, item in items do
-			local long = if item.kind == "gap" then (item.move :: number) else 0
+			local long = if item.kind == "gap" or item.kind == "thin" or item.kind == "cap" or item.kind == "ramp" then item.move or 0 else 0
 			if item.kind ~= "coin" and at > item.d - 14 and at < item.d + long + 14 and math.abs(item.x - x) < item.r + r + 1.5 then
 				return false
 			end
@@ -291,7 +320,7 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 		local coin = items[i]
 		if coin.kind == "coin" and coin.y < 9 then
 			for _, item in items do
-				if (item.kind == "block" or item.kind == "drop" or item.kind == "pulse") and math.abs(item.d - coin.d) < 7 and math.abs(item.x - coin.x) < item.r + 1.2 then
+				if (item.kind == "block" or item.kind == "ball" or item.kind == "column" or item.kind == "drop" or item.kind == "pulse") and math.abs(item.d - coin.d) < 7 and math.abs(item.x - coin.x) < item.r + 1.2 then
 					table.remove(items, i)
 					break
 				end
@@ -299,6 +328,36 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 		end
 	end
 	return items
+end
+
+-- Большое препятствие, которое начинается в этом куске: какое, откуда и докуда. Через кусок, рядом с воротами, великанами и дикими зверями нет.
+export type Piece = { which: string, from: number, to: number }
+T.EASY = 900 -- до этого места новичку только простые препятствия
+function T.piece(seed: number, index: number): Piece?
+	if index < 1 or index % 2 == 0 or index % 8 == 3 then
+		return nil
+	end
+	local from = index * T.CHUNK + 60
+	local zone = Zones.indexAt(from)
+	local pace = Balance.paceAt(index * T.CHUNK)
+	local rand = rng(seed * 3 + index * 6011)
+	local kinds = Pieces.OF[zone]
+	local which = kinds[if rand() < 0.5 then 1 else 2]
+	local to = Pieces.place(which, from, pace, rand, nothing, nothing)
+	if from < T.EASY or T.giantAt(T.giantsOf(seed), from - 30, to + pace * 1.2) then
+		return nil
+	end
+	for _, z in Zones.list do
+		if z.start > 0 and to > z.start - pace * 1.6 - 60 and from < z.start + pace * 2 then
+			return nil
+		end
+	end
+	for _, w in T.wildOf(seed) do
+		if w.pet ~= "" and to > w.d - 100 and from < w.d + Balance.paceAt(w.d) * 8 then
+			return nil
+		end
+	end
+	return { which = which, from = from, to = to }
 end
 
 -- Дикие звери и великаны последней трассы: chunk зовут сотни раз подряд с одним зерном.

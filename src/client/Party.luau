@@ -9,6 +9,7 @@ local Harness: { [string]: { any } } = require(script.Parent.Harness)
 local Make = require(script.Parent.Make)
 local Leap = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Leap"))
 local Sim = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Sim"))
+local Track = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Track"))
 local Path = require(script.Parent.Path)
 local Animator = require(script.Parent.Animator)
 local Fx = require(script.Parent.Fx)
@@ -76,25 +77,35 @@ end
 -- Верёвка между двумя точками.
 local function tie(rope: Part, a: Vector3, b: Vector3, thick: number)
 	local gap = b - a
-	rope.Size = Vector3.new(thick, thick, math.max(gap.Magnitude, 0.05))
-	rope.CFrame = CFrame.lookAt(a + gap / 2, b)
+	local long = math.max(gap.Magnitude, 0.05)
+	if math.abs(rope.Size.Z - long) > 0.02 then -- новый размер дорог: на сотую шва его не меняю
+		rope.Size = Vector3.new(thick, thick, long)
+	end
+	table.insert(Rig.moveParts, rope)
+	table.insert(Rig.moveFrames, CFrame.lookAt(a + gap / 2, b))
 end
 
+local MID: { [string]: Vector3 } = {}
 -- Середина груди внутри зверя. Без замера берётся середина тела.
 local function chest(rig: Rig.Rig): CFrame
 	local ring = Harness[rig.id]
 	if not ring then
 		return CFrame.new(rig:node("Body").Position)
 	end
-	local mid = Vector3.zero
-	for i = 2, #ring do
-		mid += Vector3.new(ring[i][1], ring[i][2], ring[i][3])
+	local mid: Vector3? = MID[rig.id]
+	if not mid then
+		local sum = Vector3.zero
+		for i = 2, #ring do
+			sum += Vector3.new(ring[i][1], ring[i][2], ring[i][3])
+		end
+		mid = sum / (#ring - 1)
+		MID[rig.id] = mid
 	end
-	return rig:node(ring[1]) * CFrame.new(mid / (#ring - 1) * rig.scale)
+	return rig:node(ring[1]) * CFrame.new(mid :: Vector3 * rig.scale)
 end
 
 function Party.new(team: { Member }, sled: string): Party
-	local self: any = setmetatable({ pets = {}, lines = {}, pitch = 0, yaw = 0, bank = 0, cower = 0, tilt = 0, tiltV = 0, nose = 0, noseV = 0, wasV = 0, dip = 0, dipV = 0, fell = 0, gust = 0, gustV = 0, frame = CFrame.identity, sway = 0, swayV = 0, clock = 0, past = {}, jolt = nil }, Party)
+	local self: any = setmetatable({ pets = {}, lines = {}, pitch = 0, yaw = 0, bank = 0, cower = 0, tilt = 0, tiltV = 0, nose = 0, noseV = 0, wasV = 0, dip = 0, dipV = 0, fell = 0, gust = 0, gustV = 0, frame = CFrame.identity, sway = 0, swayV = 0, clock = 0, past = {}, spots = {}, jolt = nil }, Party)
 	self.sled = Rig.new(sled, Rig.tall(sled) * SLED)
 	self.seat = ((self.sled.model:GetAttribute("seat") :: Vector3?) or Vector3.new(0, 2.4, 0.6)) * SLED
 	self.hind = self.seat + (HIND[sled] or Vector3.new(0, 3, 3))
@@ -139,6 +150,7 @@ function Party.new(team: { Member }, sled: string): Party
 		self.lines[index].CastShadow = false
 		for k = #self.pets - #row + 1, #self.pets do
 			self.pets[k].ahead = ahead + back
+			self.front = math.max(self.front or 0, ahead + back + front * 0.8) -- морда вожака впереди саней
 			self.pets[k].rig.anim.near = -math.sign(self.pets[k].lane)
 		end
 		ahead += back + front + 1
@@ -239,9 +251,9 @@ end
 
 -- Насколько каждому зверю отойти, чтобы ряд обтёк высокое препятствие и пара не столкнулась.
 function Party.lanes(self: any, s: Sim.State, d: number): { number }
-	local out: { number } = {}
+	local out: { number } = self.spots
 	for i, p in self.pets do
-		local own = p.x + p.lane
+		local own = p.x + (p.gate or 0) + p.lane
 		out[i] = Leap.aside(p.hop, s, d + p.ahead + p.fore, own, p.body) - own
 		local pair = self.pets[i - 1]
 		if pair and pair.row == p.row then
@@ -258,9 +270,53 @@ function Party.lanes(self: any, s: Sim.State, d: number): { number }
 	return out
 end
 
+-- Сани вышли из другого портала: звери, которые уже там, остаются на месте, остальные прыгают вместе с ними.
+function Party.warp(self: any, dx: number)
+	self.wasX += dx
+	for _, p in self.pets do
+		p.x += dx
+		p.gate = 0
+	end
+end
+-- Насколько вбок ушёл зверь, если он впереди саней уже проскочил портал.
+local function through(s: Sim.State, ahead: number, x: number): number
+	for index = math.floor(s.d / Track.CHUNK), math.floor(ahead / Track.CHUNK) do
+		for _, item in Sim.chunk(s, index) do
+			if item.kind == "portal" and item.d > s.d - 4 and item.d < ahead and not s.taken[item.id] and math.abs(item.x - x) < item.r then
+				return (item.move :: number) - item.x
+			end
+		end
+	end
+	return 0
+end
+
 -- d, x, y — положение саней на трассе; v — скорость; vx — боковая скорость.
 -- s: заезд, по нему звери прыгают и расступаются; flight — сани летят с трамплина, а звери уже внизу.
 -- bones: сколько времени позы зверей не считались. 0: звери едут в прежней позе. Не задано: позы считаются каждый кадр.
+-- Вал песчаной воронки: высота на каждом расстоянии от её середины, как у модели ob_pit.
+local DUNE = { { 0, 0.2 }, { 5, 0.3 }, { 9, 0.55 }, { 12.4, 1 }, { 14.5, 1.6 }, { 16.2, 2.9 }, { 17.4, 2.3 }, { 20, 0 } }
+local function dune(r: number): number
+	for i = 2, #DUNE do
+		local a, b = DUNE[i - 1], DUNE[i]
+		if r < b[1] then
+			return a[2] + (b[2] - a[2]) * (r - a[1]) / (b[1] - a[1])
+		end
+	end
+	return 0
+end
+-- Насколько вал поднимает сани и задирает им нос.
+local function bank(s: Sim.State, d: number, x: number): (number, number)
+	for index = math.max(0, math.floor((d - 30) / 200)), math.floor((d + 30) / 200) do
+		for _, item in Sim.chunk(s, index) do
+			if item.kind == "pit" and math.abs(item.d - d) < 30 then
+				local nose, tail = dune(math.sqrt((item.d - d - 5) ^ 2 + (item.x - x) ^ 2)), dune(math.sqrt((item.d - d + 5) ^ 2 + (item.x - x) ^ 2))
+				return math.max(nose, tail) * 0.35 + (nose + tail) * 0.325, math.atan((nose - tail) / 10)
+			end
+		end
+	end
+	return 0, 0
+end
+
 function Party.update(self: any, dt: number, d: number, x: number, y: number, v: number, vx: number, mood: Animator.Mood, s: Sim.State?, flight: boolean?, bones: number?)
 	local k = 1 - math.exp(-dt * 10)
 	-- Упёрлись в край дороги: руль ещё повёрнут, а вбок сани уже не едут, и бежать боком незачем.
@@ -305,9 +361,15 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	-- Мелкая дрожь дороги под полозьями.
 	local rough = if air then 0 else math.clamp(v / 80, 0, 1.4)
 	hop += math.max(self.dip, -0.45) + 0.09 * rough * math.noise(d / 7, 3)
-	local at = Path.frame(d, math.clamp(x + slip, -27, 27), y + 0.1 + hop)
+	local lift, tip = 0, 0
+	if s and s.zone == 4 then
+		lift, tip = bank(s, d, x)
+		tip *= math.clamp(1 - (y - lift) / 2, 0, 1) -- в прыжке вал под полозьями не чувствуется
+		lift = math.max(0, lift - y)
+	end
+	local at = Path.frame(d, math.clamp(x + slip, -27, 27), y + 0.1 + hop + lift)
 	local roll = -self.tilt * 0.3 + self.bank + 0.014 * rough * math.noise(d / 9, 11)
-	self.frame = at * spin * CFrame.Angles(0, self.yaw, 0) * CFrame.Angles(self.pitch + math.clamp(self.nose, -0.24, 0.16) + 0.011 * rough * math.noise(d / 11, 7) + if air then 0.1 else 0, -self.tilt * 0.33, roll + gust * 0.42)
+	self.frame = at * spin * CFrame.Angles(0, self.yaw, 0) * CFrame.Angles(self.pitch + tip + math.clamp(self.nose, -0.24, 0.16) + 0.011 * rough * math.noise(d / 11, 7) + if air then 0.1 else 0, -self.tilt * 0.33, roll + gust * 0.42)
 	self.frame += Vector3.yAxis * (self.sled.size.X * 0.4 * math.abs(math.sin(gust * 0.42 + roll))) -- кренится через полоз, а не сквозь дорогу
 	if self.loot then
 		self.loot:place(self:seatFrame() * CFrame.new(0, 1, -2.1))
@@ -328,8 +390,9 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	self.lastY = y
 	self.fell = if y > 0.05 then vy else 0
 	local tau: number? = nil
-	if y > 0.4 and not flight then
-		tau = math.clamp(0.5 - vy / (2 * math.sqrt(vy * vy + 210 * y)), 0, 1)
+	local rise = y - (if s then Sim.floor(s, d, x, y) else 0) -- на верхней дороге сани едут, а не летят
+	if rise > 0.4 and not flight then
+		tau = math.clamp(0.5 - vy / (2 * math.sqrt(vy * vy + 210 * rise)), 0, 1)
 		self.down = 0
 	elseif self.down then
 		self.down += dt
@@ -341,14 +404,16 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	if y < 0 then
 		table.clear(self.past) -- прячутся все разом, а не волной
 	end
-	table.insert(self.past, 1, { dt = dt, y = if flight then 0 else y, tau = tau })
-	self.past[40] = nil
+	local new = self.past[39] or {} -- самая старая запись идёт в дело снова
+	self.past[39] = nil
+	new.dt, new.y, new.tau = dt, if flight then 0 else rise, tau
+	table.insert(self.past, 1, new)
 	local spots = if s then self:lanes(s, d) else nil
 	for i, p in self.pets do
 		-- Передние поворачивают первыми, задние тянутся следом.
 		local lead = math.clamp(p.ahead / 30, 0.3, 1.2)
 		p.x += (x + vx * 0.09 * lead - p.x) * (1 - math.exp(-dt * (15 - 2 * lead)))
-		local wait, own, ownTau = p.row * 0.035, y, tau
+		local wait, own, ownTau = p.row * 0.035, rise, tau
 		for _, was in self.past do
 			own, ownTau = was.y, was.tau
 			wait -= was.dt
@@ -365,12 +430,13 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		p.lean += (lean - p.lean) * (1 - math.exp(-dt * 12))
 		p.side = side
 		p.fore = p.lane * math.sin(p.lean)
-		local px = math.clamp(p.x + p.lane * math.cos(p.lean) + side, -32, 32)
 		local ahead = d + p.ahead + p.fore + (p.push or 0) -- push: в сцене зверь подался вперёд или назад
+		p.gate = if s and s.zone == 8 then through(s, ahead, s.x) else 0
+		local px = math.clamp(p.x + p.gate + p.lane * math.cos(p.lean) + side, -32, 32)
 		local up = own
 		local anim: any = p.rig.anim
 		if s then
-			local high = Leap.at(p.hop, s, ahead, px, p.body)
+			local high, floor = Leap.at(p.hop, s, ahead, px, p.body)
 			-- Сани прыгают через то, что зверь уже перемахнул: второй раз он не прыгает. Решается один раз, в начале прыжка саней.
 			if own <= 0.4 then
 				p.skip = nil
@@ -380,13 +446,13 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 			if p.skip then
 				own, ownTau = 0, nil
 			end
-			up = math.max(own, high)
-			Leap.pose(anim, p.hop, up)
-			if own > 0.4 and own >= high then
-				anim.vault, anim.floor = false, 0
+			up = math.max(own + floor, high)
+			Leap.pose(anim, p.hop, up, floor)
+			if own > 0.4 and own + floor >= high then
+				anim.vault, anim.floor = false, floor
 			end
 		end
-		local was, phase = p.tau, if own > 0.4 and own >= up then ownTau else p.hop.tau or ownTau
+		local was, phase = p.tau, if own > 0.4 and anim.floor and own + anim.floor >= up then ownTau else p.hop.tau or ownTau
 		anim.tau, anim.up, p.tau = phase, up, phase
 		-- Толчок и посадка: снег из-под лап, тяжёлые бьют сильнее.
 		if phase and was and ((was < 0 and phase >= 0) or (was < 1 and phase >= 1)) then
