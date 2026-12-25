@@ -112,6 +112,10 @@ local sheet: Frame, safe: Frame = nil :: any, nil :: any
 local ring: Frame, inner: Frame, dot: Frame, mark: UIStroke
 local throwing: Ui.Button, off: Ui.Button
 local waiting: TextLabel? = nil
+local leap: Ui.Button? = nil -- кнопка «прыгнуть»
+local offered = 0 -- когда она появилась
+local chance: TextLabel? = nil -- сколько попаданий до неё осталось
+local chanceAt = -1
 local aim: Vector2? = nil -- куда целится, в точках экрана
 local held = false
 local over = 0 -- что под прицелом
@@ -150,6 +154,53 @@ local function say(text: string?)
 	end
 	if text then
 		waiting = Ui.text(sheet, text, UDim2.new(0.5, 0, 1, -40), UDim2.fromOffset(700, 40), Ui.fitpx(text, 680, 30, true), { anchor = V2(0.5, 1), over = true, raw = true })
+	end
+end
+-- Строка внизу: сколько ещё попасть, чтобы суметь спасти друга.
+local function hope(left: number)
+	if left == chanceAt then
+		return
+	end
+	chanceAt = left
+	if chance then
+		chance:Destroy()
+		chance = nil
+	end
+	if left >= 0 then
+		local text = if left > 0 then L.t("dive_need", left) else L.t("dive_ready")
+		chance = Ui.text(sheet, text, UDim2.new(0.5, 0, 1, -36), UDim2.fromOffset(640, 34), Ui.fitpx(text, 620, 25, true), { anchor = V2(0.5, 1), over = true, raw = true, color = if left > 0 then nil else C.yellow })
+	end
+end
+
+-- Поймали, а друг накидал достаточно: он может прыгнуть на хранителя. Каюр видит, что шанс есть, у друга кнопка.
+function PairView.can(s: Sim.State): boolean
+	return PairView.active and pal ~= nil and s.dazed >= Rules.NEED
+end
+function PairView.offer(on: boolean)
+	if leap then
+		leap.frame:Destroy()
+		leap = nil
+	end
+	say(nil)
+	local who = info
+	if PairView.drive then
+		sheet.Visible = on
+		if on and who then
+			say(L.t("dive_can", who.name))
+		end
+	elseif on then
+		offered = os.clock()
+		local b = Ui.button(sheet, L.t("dive_go"), UDim2.new(0.5, 0, 1, -34), UDim2.fromOffset(420, 108), C.green, PairView.leap, { anchor = V2(0.5, 1), px = 44 })
+		b.frame.Name = "Jump"
+		leap = b
+	end
+end
+function PairView.leap()
+	if leap then
+		leap.frame:Destroy()
+		leap = nil
+		Sound.play("near", 1.2)
+		Net.Send("Pair.Jump")
 	end
 end
 -- Пассажир смотрит на пойманные сани и ждёт, что решит каюр.
@@ -864,7 +915,8 @@ function PairView.finish()
 	table.clear(hurts)
 	Ammo.clear()
 	table.clear(cues)
-	say(nil)
+	PairView.offer(false)
+	hope(-1)
 	sheet.Visible = false
 	Hud.share = nil
 	Guard.stand, Guard.center, TrackView.keep = nil, false, false
@@ -971,6 +1023,7 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 	end
 	-- Прицел и кнопки.
 	local free = phase == "ride" and film == nil
+	hope(if free then math.max(0, Rules.NEED - s.dazed) else -1)
 	throwing.frame.Visible, ring.Visible = free, free
 	off.frame.Visible = film == nil
 	local device = Controls.device()
@@ -1006,6 +1059,12 @@ function PairView.init()
 		if not PairView.active or PairView.drive then
 			return
 		elseif input.UserInputType == Enum.UserInputType.MouseButton1 and not used or THROW[input.KeyCode] and not UserInputService:GetFocusedTextBox() then
+			if leap and input.KeyCode ~= Enum.KeyCode.Unknown then
+				if os.clock() - offered > 0.5 then -- кто колотил по пробелу, кидая снежки, не прыгнет случайно
+					PairView.leap()
+				end
+				return
+			end
 			held = true
 			PairView.throw()
 		elseif input.UserInputType == Enum.UserInputType.Touch and not used then

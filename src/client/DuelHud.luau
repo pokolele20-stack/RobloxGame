@@ -199,7 +199,7 @@ function DH.card(player: Player, id: number, act: (ride: boolean) -> (), close: 
 end
 
 -- Пассажир вернулся: сколько проехали, сколько попал и что получил.
-function DH.rode(r: { name: string, id: number, distance: number, hits: number, heads: number, coins: number })
+function DH.rode(r: { name: string, id: number, distance: number, hits: number, heads: number, coins: number, saved: boolean? })
 	DH.closeCard()
 	local f = Ui.panel(layer, UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(500, 376), C.violet, V2(0.5, 0.5), "card")
 	card = f
@@ -207,7 +207,7 @@ function DH.rode(r: { name: string, id: number, distance: number, hits: number, 
 	grow(f)
 	Ui.rays(f, UDim2.fromOffset(88, 80), 0.2)
 	DH.face(f, r.id, UDim2.fromOffset(84, 76), 110, C.yellow)
-	local title = L.t("pair_done", r.name)
+	local title = L.t(if r.saved then "dive_done" else "pair_done", r.name)
 	Ui.text(f, title, UDim2.fromOffset(152, 24), UDim2.fromOffset(320, 42), Ui.fitpx(title, 320, 32, true), { align = LEFT, raw = true })
 	Ui.text(f, L.t("far", L.far(r.distance)), UDim2.fromOffset(152, 68), UDim2.fromOffset(320, 44), 38, { align = LEFT, color = C.yellow })
 	local hits = L.t("pair_hits", r.hits, r.heads)

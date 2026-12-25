@@ -39,6 +39,7 @@ local Ui = require(script.Parent.Ui)
 local Lessons = require(script.Parent.Lessons)
 local Make = require(script.Parent.Make)
 local Rescue = require(script.Parent.Rescue)
+local PairRules = require(Shared:WaitForChild("Pair"))
 local Dive = require(script.Parent.Dive)
 local PairView = require(script.Parent.PairView)
 local PairTape = require(script.Parent.PairTape)
@@ -369,6 +370,8 @@ local function finish()
 	end
 end
 
+local leaped = false -- друг уже прыгнул, а на этом экране сани ещё не пойманы
+RunView.landed = nil :: (() -> ())? -- друг упал в сугроб: Main показывает его итог
 local called = false -- каюр позвал Бо, а у пассажира сани ещё не пойманы
 -- Бо позвали. later: оплата дошла, когда спасать уже некого, зов остался за игроком.
 function RunView.revive(later: boolean?)
@@ -396,9 +399,13 @@ end
 -- Друг прыгнул на хранителя: сцена вместо окна спасения.
 function RunView.dive()
 	local friend = PairView.friend()
-	if phase ~= "caught" or not friend then
+	if not friend then
+		return
+	elseif phase ~= "caught" or asked < 0 then
+		leaped = phase == "ride" or phase == "caught"
 		return
 	end
+	PairView.offer(false)
 	phase = "saved"
 	PairView.wait(false)
 	Hud.closeRevive()
@@ -466,6 +473,22 @@ local function caught()
 		end
 		-- Пока окно открыто, хранитель держит сани. Позванный Бо приходит от сервера: RunView.revive.
 		asked = clock
+		if PairView.can(sim :: Sim.State) and not called and not leaped then
+			PairView.offer(true)
+			local till = os.clock() + PairRules.ASK + (if guest then 0 else 0.8) -- у друга всё идёт чуть позже
+			while phase == "caught" and os.clock() < till and PairView.friend() do
+				task.wait()
+			end
+			if phase ~= "caught" then
+				return
+			end
+			PairView.offer(false)
+		end
+		if leaped then
+			leaped = false
+			RunView.dive()
+			return
+		end
 		if guest then
 			-- Решает каюр: дальше придёт либо Бо, либо конец заезда.
 			if called then
@@ -850,7 +873,12 @@ function RunView.update(dt: number)
 		local go = if diving then Dive.update(dt) else Rescue.update(dt)
 		if diving then
 			if go and not PairView.drive then
-				RunView.leave() -- друг остался в сугробе: дальше каюр едет один
+				-- Друг остался в сугробе: дальше каюр едет один.
+				if RunView.landed then
+					RunView.landed()
+				else
+					RunView.leave()
+				end
 				return
 			end
 		elseif PairView.active and not PairView.drive then
@@ -866,7 +894,9 @@ function RunView.update(dt: number)
 			return
 		end
 		if diving then
+			local name = PairView.who()
 			PairView.drop()
+			Hud.toast(L.t("dive_gone", name), nil, nil, true)
 		end
 		push(s)
 	end

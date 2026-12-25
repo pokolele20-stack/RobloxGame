@@ -55,6 +55,7 @@ type Run = {
 }
 local active: { [Player]: Run } = {}
 local MAX_RUN = 900
+local FRIEND = -2 -- метка в called: спас друг
 local AHEAD = 1 -- на столько секунд лента может обогнать часы сервера. Честная всегда позади: она начинается после выхода хранителя
 -- Сцены из RunView, в которых лента стоит, а часы идут: выход хранителя, поимка, замедление на границе мира. Кто их пропускает, делает больше заездов в час.
 -- Сделал сцену короче, уменьши и здесь, иначе честные ленты остановятся. Сверяет tools/test/ride.luau.
@@ -114,6 +115,20 @@ local function allowRevive(player: Player, run: Run, was: number?)
 	end
 	Push("Run.Revive"):Fire(player)
 	Runs.Called:Fire(player)
+end
+function Runs.sim(player: Player): Sim.State?
+	local run = active[player]
+	return if run then run.sim else nil
+end
+-- Пассажир прыгнул на хранителя: каюр едет дальше без Бо. Возвращает, было ли от кого спасать.
+function Runs.save(player: Player): boolean
+	local run = active[player]
+	if not run or run.halted or run.ending or not run.sim.caught then
+		return false
+	end
+	run.revives += 1
+	run.called[run.revives] = FRIEND
+	return true
 end
 -- Зов оплачен, а спасать уже некого: он остаётся за игроком до следующей поимки.
 local function keepCall(player: Player, data: P.Data)
@@ -318,10 +333,13 @@ local function settle(player: Player, run: Run): Net.Result
 	if not data then
 		return Net.fail("NoRun")
 	end
+	-- Друг прыгал сам, возвращать нечего.
 	-- Зов возвращается, если в ленте его нет (игрок сдался или вышел, пока Бо был в пути) или закрытые ворота съели больше половины его времени.
 	local wasted = s.done and s.revives > 0 and s.held > Balance.HELD / 2
 	for i = s.revives + (if wasted then 0 else 1), run.revives do
-		if run.called[i] then
+		if run.called[i] == FRIEND then
+			continue
+		elseif run.called[i] then
 			data.FreeRevive = run.called[i]
 			P.changed(player)
 		else

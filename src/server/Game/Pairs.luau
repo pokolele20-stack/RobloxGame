@@ -23,7 +23,8 @@ local Duels = require(script.Parent.Duels)
 local T = Net.T
 local Pairs = {}
 
-type Pair = { driver: Player, guest: Player, built: number, ready: { [Player]: boolean }, on: boolean, hits: number, heads: number, last: number }
+type Pair = { driver: Player, guest: Player, built: number, ready: { [Player]: boolean }, on: boolean, hits: number, heads: number, last: number, saved: boolean }
+local FILM = 14 -- через столько после прыжка пассажир свободен, даже если его экран об этом не сказал
 local pairs: { [Player]: Pair } = {} -- по каюру и по пассажиру
 
 local function free(pair: Pair)
@@ -39,7 +40,7 @@ function Pairs.begin(driver: Player, guest: Player, world: number): boolean
 	if not r.ok then
 		return false
 	end
-	local pair: Pair = { driver = driver, guest = guest, built = Runs.now(), ready = {}, on = false, hits = 0, heads = 0, last = 0 }
+	local pair: Pair = { driver = driver, guest = guest, built = Runs.now(), ready = {}, on = false, hits = 0, heads = 0, last = 0, saved = false }
 	pairs[driver], pairs[guest] = pair, pair
 	Runs.held[guest] = true
 	guest:SetAttribute("Running", true)
@@ -50,35 +51,57 @@ function Pairs.begin(driver: Player, guest: Player, world: number): boolean
 	return true
 end
 
--- Заезд каюра кончился. Пассажиру платят за те же метры, но не дороже, чем в мире, до которого он доезжал сам, и тем больше, чем чаще он попадал.
+-- Пассажиру платят за те же метры, но не дороже, чем в мире, до которого он доезжал сам, и тем больше, чем чаще он попадал.
+local function pay(pair: Pair, s: any)
+	local guest = pair.guest
+	local data = P.get(guest)
+	if not data then
+		return
+	end
+	local far = math.floor(s.d)
+	local most = Zones.list[Zones.indexAt(data.Best)].coin
+	local coins = 0
+	if pair.on and far - s.from >= 100 then
+		local _, got = Currency.Earn(guest, "Coins", math.floor(Balance.distanceCoins(far, s.from, most) * (if pair.saved then Rules.SAVED else Rules.share(pair.hits))), "pair")
+		coins = got
+		P.changed(guest)
+	end
+	Push("Pair.End"):Fire(guest, { coins = coins, distance = far, hits = pair.hits, heads = pair.heads, name = pair.driver.DisplayName, gate = s.done, saved = pair.saved })
+end
+
+-- Заезд каюра кончился.
 local function closed(driver: Player, run: any)
 	local pair = pairs[driver]
 	if not pair or pair.driver ~= driver then
 		return
 	end
 	free(pair)
-	local guest = pair.guest
-	local data = P.get(guest)
-	if not data then
-		return
+	if not pair.saved then
+		pay(pair, run.sim)
 	end
-	local s = run.sim
-	local far = math.floor(s.d)
-	local most = Zones.list[Zones.indexAt(data.Best)].coin
-	local coins = 0
-	if pair.on and far - s.from >= 100 then
-		local _, got = Currency.Earn(guest, "Coins", math.floor(Balance.distanceCoins(far, s.from, most) * Rules.share(pair.hits)), "pair")
-		coins = got
-		P.changed(guest)
-	end
-	Push("Pair.End"):Fire(guest, { coins = coins, distance = far, hits = pair.hits, heads = pair.heads, name = driver.DisplayName, gate = s.done })
 end
-
+-- Пассажир прыгнул на хранителя. Ему платят сразу, сани уезжают без него, а свободен он, когда досмотрит свой полёт.
+local function save(pair: Pair)
+	if pair.on and not pair.saved and pair.hits >= Rules.NEED and Runs.save(pair.driver) then
+		pair.saved = true
+		Push("Pair.Save"):Fire(pair.driver)
+		Push("Pair.Save"):Fire(pair.guest)
+		pay(pair, Runs.sim(pair.driver))
+		task.delay(FILM, function()
+			if pairs[pair.guest] == pair then
+				free(pair)
+			end
+		end)
+	end
+end
 -- Пассажир вышел: каюр едет дальше один.
 local function leave(guest: Player)
 	local pair = pairs[guest]
 	if pair and pair.guest == guest then
 		free(pair)
+		if pair.saved then
+			return -- он уже прыгнул, каюр едет один
+		end
 		Push("Pair.Off"):Fire(pair.driver)
 		if not pair.on then
 			Runs.leave(pair.driver) -- заезд не начался: каюр тоже остаётся в лагере
@@ -106,7 +129,7 @@ end
 
 function Pairs.Init()
 	Duels.ride = Pairs.begin
-	for _, name in { "Pair.Start", "Pair.Go", "Pair.Tape", "Pair.Thrown", "Pair.Help", "Pair.Called", "Pair.Off", "Pair.End" } do
+	for _, name in { "Pair.Start", "Pair.Go", "Pair.Tape", "Pair.Thrown", "Pair.Help", "Pair.Called", "Pair.Off", "Pair.End", "Pair.Save" } do
 		Push(name)
 	end
 	Runs.Closed:Connect(closed)
@@ -164,6 +187,16 @@ function Pairs.Init()
 			pair.hits += 1
 			pair.heads += if kind == 2 then 1 else 0
 			Push("Pair.Help"):Fire(pair.driver, kind)
+		end,
+	})
+	Net.Listen("Pair.Jump", {
+		rate = { burst = 3, perSecond = 1 },
+		args = {},
+		handler = function(player: Player)
+			local pair = pairs[player]
+			if pair and pair.guest == player then
+				save(pair)
+			end
 		end,
 	})
 	Net.Handle("Pair.Leave", {
