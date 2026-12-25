@@ -230,6 +230,7 @@ B.SAFE = 4
 function B.maxDistance(stats: RunStats, t: number, revives: number, from: number?, aid: number?): (number, number)
 	local step, v = 0.1, stats.cruise * 1.5
 	local start = from or 0
+	local spare = 60 + v * 0.7 -- и после гребня горки сани на секунду уходят вперёд расчёта: на подъёме они своё уже отдали
 	local d, lead, ghost, left, held = start, B.LEAD_START, 0, revives, 0
 	local zone = Zones.indexAt(start)
 	local help = aid or 0
@@ -247,14 +248,14 @@ function B.maxDistance(stats: RunStats, t: number, revives: number, from: number
 		end
 		if lead <= 0 and ghost <= 0 then
 			if left == 0 then
-				return d + 60, now
+				return d + spare, now
 			end
 			left -= 1
 			lead, ghost, held = B.LEAD_MAX, 3, B.HELD
 			d += B.SKID
 		end
 	end
-	return d + 60, t
+	return d + spare, t
 end
 
 -- Подарки за время в игре: секунды с начала сессии.

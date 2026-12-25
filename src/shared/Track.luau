@@ -5,6 +5,7 @@ local Zones = require(script.Parent.Zones)
 local Balance = require(script.Parent.Balance)
 local PetData = require(script.Parent.PetData)
 local Strike = require(script.Parent.Strike)
+local Hills = require(script.Parent.Hills)
 local Pieces = require(script.Parent.Pieces)
 
 export type Item = {
@@ -44,12 +45,12 @@ local function rng(seed: number)
 end
 T.rng = rng
 
--- Повороты и холмы: смещение оси трассы на расстоянии d.
-function T.curve(d: number): (number, number)
+-- Повороты и холмы: смещение оси трассы на расстоянии d. plain: без горок, то есть высота земли вокруг.
+function T.curve(d: number, plain: boolean?): (number, number)
 	local k = math.clamp((d - 150) / 400, 0, 1)
 	local x = (math.sin(d / 310) * 46 + math.sin(d / 137 + 1.3) * 14) * k
 	local y = (math.sin(d / 240 + 0.6) * 9 + math.sin(d / 97) * 2.5) * k
-	return x, y
+	return x, if plain then y else y + Hills.height(d)
 end
 
 -- Дикие звери: не больше одного на мир, в первом мире всегда, в остальных через раз (pet == "" значит пусто). Зверь ждёт на расстоянии d, дальше бежит перед санями.
@@ -80,7 +81,12 @@ function T.wild(seed: number): { Wild }
 		end
 		-- В первом мире зверь близко: его видно уже во втором заезде. В остальных в ближней половине, куда доезжают от ворот.
 		local from = if zone == 1 then 700 else z.start + 400
-		out[zone] = { zone = zone, d = math.floor(from + rand() * (stop - from - 500) * (if zone == 1 then 0.15 else 0.55)), pet = pet, phase = rand() * 6.28 }
+		local d = math.floor(from + rand() * (stop - from - 500) * (if zone == 1 then 0.15 else 0.55))
+		local hill = Hills.over(d - 100, d + Balance.paceAt(d) * 8)
+		if hill then -- по горке не бегает
+			d = math.floor(hill.to + 100)
+		end
+		out[zone] = { zone = zone, d = d, pet = pet, phase = rand() * 6.28 }
 	end
 	return out
 end
@@ -176,6 +182,23 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 		return items
 	end
 
+	-- На горке одни монеты: дорожка вверх посередине и по дуге над каждой полосой в полёте.
+	local hill = Hills.over(from, from + T.CHUNK)
+	if hill then
+		local function trail(a: number, b: number, count: number, x: number)
+			for i = 0, count - 1 do
+				local at = a + (b - a) * i / (count - 1)
+				if at >= from and at < from + T.CHUNK then
+					add("coin", at, x, 1.4, 99, 2.2)
+				end
+			end
+		end
+		trail(hill.a + 14, hill.crest - 14, 6, 0)
+		for lane = -1, 1 do
+			trail(hill.lip + 24, hill.land - 24, 6, lane * LANE)
+		end
+	end
+
 	-- Большое препятствие мира. Хвост прошлого заходит в этот кусок: до него дорога уже занята.
 	local piece = T.piece(seed, index)
 	local tail = T.piece(seed, index - 1)
@@ -209,7 +232,7 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 	local border = z.start > from - T.CHUNK and z.start > 0 or Zones.indexAt(from + T.CHUNK) > zone -- у ворот мира пропасти нет: там стартуют
 	local giants = T.giantsOf(seed)
 	-- Перед великаном пропасти нет подольше: иначе сани прилетят к удару с трамплина.
-	local gapHere = index % 8 == 3 and not calm and not border and not T.giantAt(giants, from + 50, from + 210 + pace * 1.6)
+	local gapHere = index % 8 == 3 and not calm and not border and not T.giantAt(giants, from + 50, from + 210 + pace * 1.6) and not Hills.over(from + 50, from + 210 + pace * 1.6)
 	local eggAt = if index % 2 == 1 then from + T.CHUNK * (0.3 + rand() * 0.4) else nil
 	-- У ворот мира пусто: камера наезжает на замок, а потом возвращается к саням, и врезаться в это время было бы нечестно.
 	local function quiet(at: number): boolean
@@ -221,6 +244,11 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 		return false
 	end
 	while d < math.min(last, from + T.CHUNK - step * 0.33) do
+		local ahead = Hills.over(d, d + 8)
+		if ahead then
+			d = ahead.to + 1
+			continue
+		end
 		if T.giantAt(giants, d, d + 6) or quiet(d) then
 			-- Здесь бьёт великан или стоят ворота: ничего, кроме монет, на дороге нет.
 			coins(d, some() * LANE, 4)
@@ -300,7 +328,7 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 		for try = 0, 9 do
 			local d2 = from + 16 + (at - from - 16 + try * 37) % (T.CHUNK - 32)
 			-- Под ударом великана подарок не лежит: Sim расчищает это место, и подобрать его было бы нельзя.
-			for _, x2 in if T.giantAt(giants, d2 - 14, d2 + 14) then {} else { x, 0, -x } do
+			for _, x2 in if T.giantAt(giants, d2 - 14, d2 + 14) or Hills.at(d2) then {} else { x, 0, -x } do
 				if free(d2, x2, 3.4) then
 					add(kind, d2, x2, 3.4, 99, 3, model)
 					return
@@ -344,7 +372,7 @@ function T.piece(seed: number, index: number): Piece?
 	local kinds = Pieces.OF[zone]
 	local which = kinds[if rand() < 0.5 then 1 else 2]
 	local to = Pieces.place(which, from, pace, rand, nothing, nothing)
-	if from < T.EASY or T.giantAt(T.giantsOf(seed), from - 30, to + pace * 1.2) then
+	if from < T.EASY or T.giantAt(T.giantsOf(seed), from - 30, to + pace * 1.2) or Hills.over(from - 30, to + pace * 0.3) then
 		return nil
 	end
 	for _, z in Zones.list do
@@ -389,7 +417,8 @@ function T.giants(seed: number, wild: { Wild }): { Strike.Spot }
 				return stop
 			end
 		end
-		return nil
+		local hill = Hills.over(a, b)
+		return if hill then hill.to else nil
 	end)
 end
 -- Великан, чьё место задевает отрезок от d до stop.

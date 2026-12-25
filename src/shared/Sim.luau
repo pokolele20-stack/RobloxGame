@@ -7,6 +7,7 @@ local Track = require(script.Parent.Track)
 local Pieces = require(script.Parent.Pieces)
 local PetData = require(script.Parent.PetData)
 local Strike = require(script.Parent.Strike)
+local Hills = require(script.Parent.Hills)
 
 -- revive и gift тоже ввод: спасение после поимки и полная шкала рывка в уроке. Сервер проигрывает заезд по тем же нажатиям.
 -- help: куда попал снежок пассажира (Pair): 1 в хранителя, 2 ему в морду, 3 в дикого зверя.
@@ -204,6 +205,7 @@ local function cruiseOf(s: State): number
 	return if s.intro then 62 else s.stats.cruise
 end
 
+local HILL = { "hill_up", "hill_fly", "hill_land" }
 function S.step(s: State, dt: number, input: Input): { Event }
 	local events: { Event } = {}
 	if input.revive and s.caught then
@@ -242,10 +244,20 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	elseif s.mud > 0 then
 		target *= 0.72
 	end
+	target *= Hills.pace(s.d)
 	local rate = if s.v > target then 3.2 else 1.9
 	s.v += (target - s.v) * math.min(1, rate * dt)
 	local before = s.d
 	s.d += s.v * dt
+
+	local hill = Hills.at(s.d)
+	if hill then
+		for i, at in { hill.a, hill.lip, hill.land } do
+			if before < at and s.d >= at then
+				table.insert(events, { kind = HILL[i], value = hill.id })
+			end
+		end
+	end
 
 	-- Полосы. Сани тянет к своей полосе пружиной без перелёта.
 	if input.steer ~= 0 then
@@ -265,7 +277,7 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	end
 
 	-- Прыжок.
-	if input.jump and not s.air then
+	if input.jump and not s.air and not Hills.flying(s.d) then
 		s.air = true
 		s.duck = 0
 		s.vy = 44
