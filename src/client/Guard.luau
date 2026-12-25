@@ -450,14 +450,15 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 			d = over.land - over.back * (1 - v)
 			scale = if climb > 0 then math.clamp(1 - u / climb, 0, 1) else 0
 			-- Руки держатся за перекладину, пока он не перевалился через неё.
-			local hold = 1 - math.clamp(v / 0.16, 0, 1)
+			local hold = 1 - math.clamp(v / 0.45, 0, 1)
 			local hands: { [number]: any } = {}
 			for side = -1, 1, 2 do
-				hands[side] = { at = Path.frame((gate :: any).d - 2, 11 * side, over.arc + 4), k = hold * hold, fist = 0.8 }
+				hands[side] = { at = Path.frame((gate :: any).d - 2, 11 * side, over.arc + 4), k = hold * hold * (3 - 2 * hold), fist = 0.8 }
 			end
 			rig.anim.clasp = if hold > 0 then hands else nil
 			if scale == 0 and not off then
 				off = true
+				rig.anim.extra = nil
 				local top = Path.frame((gate :: any).d, 0, GATE.top - 8)
 				Fx.burst(top, 26, { color = TrackView.ground(over.land), size = 4, life = 1, speed = 30, smoke = true })
 				Alive.chips(top, Vector3.zero, 10)
@@ -466,6 +467,16 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 			if scale > 0 then
 				-- Лезет с той стороны рывками: перехват, подтянулся, ещё перехват.
 				local k = 1 - scale
+				-- Лапы карабкаются накрест: одна пара упирается, другая тянется выше.
+				local legs: { [string]: any } = {}
+				for i, name in { "FL", "BR", "FR", "BL" } do
+					local side = if string.sub(name, 2) == "L" then -1 else 1
+					local a = (k * 2 + (if i > 2 then 0.5 else 0)) * 2 * math.pi
+					local soft = math.min(1, k * 6, scale * 5)
+					legs[`Leg{name}1`] = { 0, 0.3 * side * math.sin(a) * soft, 0.5 * side * math.max(0, math.cos(a)) * soft }
+					legs[`Leg{name}2`] = { 0, 0, -0.35 * side * math.max(0, math.cos(a)) * soft }
+				end
+				rig.anim.extra = legs
 				k -= 0.07 * math.sin(k * 4 * math.pi)
 				d -= 17 * (1 - k)
 				up -= 30 * (1 - k)
