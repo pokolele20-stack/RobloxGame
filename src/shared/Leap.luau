@@ -69,7 +69,7 @@ local function ahead(s: Sim.State, d: number, x: number, v: number, body: Body?)
 			elseif wall and body and not s.taken[item.id] then
 				-- Где окажется зверь, когда добежит: сани сейчас поворачивают.
 				local wait = (item.d - d) / v
-				if math.abs(Sim.itemX(item, s.t + wait) - x - s.vx * math.min(wait, 0.4)) < item.r + body.half + MARGIN then
+				if math.abs(Sim.itemX(item, s.t + wait) - x - Sim.drift(s, wait)) < item.r + body.half + MARGIN then
 					local pad = wall.deep + long * 0.3
 					table.insert(list, { a = item.d - pad, b = item.d + pad, mid = item.d, need = wall.top + 1.2, top = if item.kind == "block" and wall.top > body.tall * 1.15 then wall.top else nil })
 				end
@@ -214,7 +214,8 @@ function Leap.aside(hop: Hop, s: Sim.State, d: number, x: number, body: Body): n
 				half = item.r
 			end
 			if half and not s.taken[item.id] and item.d > d - back and item.d < d + v * 0.55 + 20 then
-				local at = Sim.itemX(item, s.t + math.max(0, (item.d - d) / v))
+				local wait = math.max(0, (item.d - d) / v)
+				local at = Sim.itemX(item, s.t + wait) - Sim.drift(s, wait)
 				table.insert(bad, { at - half - body.half, at + half + body.half })
 			end
 		end

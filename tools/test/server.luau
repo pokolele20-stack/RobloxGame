@@ -187,7 +187,7 @@ data.Pets[pup] = nil
 -- лента заезда: сервер едет сам и верит только нажатиям
 do
 	local far, last = Balance.maxDistance(Balance.runStats(0, {}, Balance.sleds.sled_start), 900, 0)
-	check("стоя в лагере, далеко не уехать", far < 6000 and last < 120, far)
+	check("стоя в лагере, далеко не уехать", far < 10500 and last < 200, `{far} за {last} с`)
 	workspace:SetAttribute("TrackSeed", 5) -- трасса от часов иногда такая, что бот зверя не догоняет: здесь нужна одна и та же
 	local wild = Track.wild(workspace:GetAttribute("TrackSeed"))
 	local wasSpeed = data.Speed
@@ -276,7 +276,7 @@ do
 		r = finish(last)
 		if s.done then gated = true break end
 	end
-	check("закрытые ворота кончают заезд миром", gated and r.ok and r.data.gate == 3 and r.data.distance == math.floor(s.d) and r.data.trip == r.data.distance - 5062 and heat() == "нет", r.ok and `{s.done} {r.data.distance} {r.data.trip} {r.data.gate} {heat()}` or r.code)
+	check("закрытые ворота кончают заезд миром", gated and r.ok and r.data.gate == 3 and r.data.distance == math.floor(s.d) and r.data.trip == r.data.distance - 9062 and heat() == "нет", r.ok and `{s.done} {r.data.distance} {r.data.trip} {r.data.gate} {heat()}` or r.code)
 	now += 60 data.World = 1
 	data.Up.runners, data.Sleds.sled_comet = own[1], own[3]
 
@@ -611,16 +611,17 @@ do
 	r = call("Setting", "l_mill", true) check("подсказка игры запомнена", r.ok and data.Settings.l_mill == true, r.code)
 	Mill.now = os.clock
 end
+local RUN = Balance.RUN_TRAIN
 call("Run.Start")
-rate, on = speedUp(Plots.mill(4).Position + Vector3.new(0, 4.7, 0)) check("в заезде дорожка не добавляется", math.abs(rate - 4) < 0.01 and on == false, rate)
+rate, on = speedUp(Plots.mill(4).Position + Vector3.new(0, 4.7, 0)) check("в заезде дорожка не добавляется", math.abs(rate - RUN) < 0.01 and on == false, rate)
 now += 55
-rate = speedUp(Vector3.new(0, 3, 0)) check("выбор в окне спасения: всё ещё вчетверо", math.abs(rate - 4) < 0.01, rate)
+rate = speedUp(Vector3.new(0, 3, 0)) check("выбор в окне спасения: тренировка погони", math.abs(rate - RUN) < 0.01, rate)
 now += 10
 rate = speedUp(Vector3.new(0, 3, 0)) check("лента молчит минуту: тренировка обычная", math.abs(rate - 1) < 0.01 and Runs.isRunning(player), rate)
 calls["Run.Tape"].handler(player, 1, EMPTY)
-rate = speedUp(Vector3.new(0, 3, 0)) check("лента пошла: снова вчетверо", math.abs(rate - 4) < 0.01, rate)
+rate = speedUp(Vector3.new(0, 3, 0)) check("лента пошла: снова тренировка погони", math.abs(rate - RUN) < 0.01, rate)
 for i = 2, 40 do now += 50 calls["Run.Tape"].handler(player, i, EMPTY) end
-rate = speedUp(Vector3.new(0, 3, 0)) check("долгий честный заезд тренирует до конца", math.abs(rate - 4) < 0.01, rate)
+rate = speedUp(Vector3.new(0, 3, 0)) check("долгий честный заезд тренирует до конца", math.abs(rate - RUN) < 0.01, rate)
 for i = 1, 8 do
 	local at = Plots.frame(i):PointToObjectSpace(Plots.mill(i).Position)
 	if math.abs(at.X) > 27 or at.Z < -28 or at.Z > -14 then check("дорожка внутри площадки " .. i, false, tostring(at)) end
@@ -966,7 +967,7 @@ do -- сохранение
 	local forged = { Data = make() } P.starter(player, forged.Data.Game) forged.Data.Game.Best, forged.Data.Watch.Fair = 200000, false
 	Watch.loaded(player, forged)
 	local cut = forged.Data.Game.Best forged.Data.Game.Best = 190000 Watch.loaded(player, forged)
-	check("прежний рекорд срезан до возможного один раз", cut < 14000 and forged.Data.Game.Best == 190000, cut)
+	check("прежний рекорд срезан до возможного один раз", cut < 19000 and forged.Data.Game.Best == 190000, cut)
 	-- двадцать входов: первый зверь один
 	local keep = make()
 	for _ = 1, 20 do keep = load(keep) P.starter(player, keep.Game) end

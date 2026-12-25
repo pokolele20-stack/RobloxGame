@@ -238,14 +238,14 @@ function Party.reel(self: any): CFrame
 end
 
 -- Насколько каждому зверю отойти, чтобы ряд обтёк высокое препятствие и пара не столкнулась.
-function Party.lanes(self: any, s: Sim.State, d: number, drift: number): { number }
+function Party.lanes(self: any, s: Sim.State, d: number): { number }
 	local out: { number } = {}
 	for i, p in self.pets do
-		local own = p.x + p.lane + drift
+		local own = p.x + p.lane
 		out[i] = Leap.aside(p.hop, s, d + p.ahead + p.fore, own, p.body) - own
 		local pair = self.pets[i - 1]
 		if pair and pair.row == p.row then
-			local close = p.lane - pair.lane - (own + out[i] - (pair.x + pair.lane + drift + out[i - 1]))
+			local close = p.lane - pair.lane - (own + out[i] - (pair.x + pair.lane + out[i - 1]))
 			if close > 0 then
 				if math.abs(out[i]) < math.abs(out[i - 1]) then
 					out[i] += close
@@ -343,7 +343,7 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	end
 	table.insert(self.past, 1, { dt = dt, y = if flight then 0 else y, tau = tau })
 	self.past[40] = nil
-	local spots = if s then self:lanes(s, d, vx * 0.05) else nil
+	local spots = if s then self:lanes(s, d) else nil
 	for i, p in self.pets do
 		-- Передние поворачивают первыми, задние тянутся следом.
 		local lead = math.clamp(p.ahead / 30, 0.3, 1.2)

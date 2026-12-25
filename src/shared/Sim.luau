@@ -328,6 +328,13 @@ function S.turn(s: State, way: number, events: { Event }, blown: boolean?)
 	end
 end
 
+-- На сколько сани ещё сместятся вбок за wait секунд, если больше не нажимать.
+function S.drift(s: State, wait: number): number
+	local goal = s.lane * LANE
+	local off = s.x - goal
+	return goal + (off + (s.vx + S.TURN * off) * wait) * math.exp(-S.TURN * wait) - s.x
+end
+
 -- Куда нажать, чтобы оказаться на полосе, ближайшей к x (уроки и проверки).
 function S.toward(s: State, x: number): number
 	return math.sign(math.clamp(math.round(x / LANE), -1, 1) - s.lane)

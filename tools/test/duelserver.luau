@@ -102,11 +102,11 @@ local function race(pa, pb, oa, ob)
 						if (it.kind == "block" or it.kind == "roller") and it.d > s.d + 3 and it.d < s.d + 140 and (not first or it.d < first.d) then first = it end
 					end end
 					want = s.x
-					if first then local top = -1e9 for x = -22, 22, 4 do local open = 11
+					if first then local top = -1e9 for x = -18, 18, 18 do local open = 11
 						for _, it in Sim.chunk(s, math.floor(first.d / 200)) do if (it.kind == "block" or it.kind == "roller") and math.abs(it.d - first.d) < 7 then open = math.min(open, math.abs(Sim.itemX(it, s.t + (it.d - s.d) / s.v) - x)) end end
 						if open * 10 - math.abs(x - s.x) > top then want, top = x, open * 10 - math.abs(x - s.x) end end end
 				end
-				local input = { steer = math.clamp((want - s.x) / 4, -1, 1), jump = false, nitro = (l.o.nitro ~= false) and s.energy > 0.8 }
+				local input = { steer = Sim.toward(s, want), jump = false, nitro = (l.o.nitro ~= false) and s.energy > 0.8 }
 				if l.o.cheat then l.o.cheat(input, s) end
 				if l.o.freeze then
 					-- Кадра нет, пока телефон висит. Потом один длинный, и остаток нагоняется.
@@ -254,7 +254,8 @@ for try = 1, 12 do
 	local alive = 0
 	db.Duels = {} -- неудачная попытка тоже оплачена: без этого она съедает третью награду за час
 	check("новая гонка", fresh()) race(c, b, { still = true, cheat = function(_, s) alive = s.t end }, { cheat = function(_, s) if not gone and s.t > alive + 0.5 and s.t < 12 then gone = true call(c, "Duel.Leave") end end })
-	if gone then break end
+	if gone and last(b, "Duel.End").mine >= Rules.REAL then break end -- второго на иной трассе тоже ловят раньше награды
+	if try < 12 then gone = false end
 end
 check("пойманный успел уйти до порога", gone)
 eb = last(b, "Duel.End") check("второй доехал и получил награду", eb and eb.result == "won" and eb.paid and eb.left and eb.mine >= Rules.REAL, eb and eb.mine)

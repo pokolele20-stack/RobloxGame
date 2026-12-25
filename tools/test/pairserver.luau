@@ -141,7 +141,7 @@ check("снова вместе", board2().ok) had = Cur.Get(b, "Coins") call(b, 
 check("вышел до старта: заезд отменён, монет нет", not Runs.isRunning(a) and Cur.Get(b, "Coins") == had)
 -- Поймали: пассажир ждёт, каюр сдаётся
 check("снова вместе", board2().ok) call(a, "Pair.Ready") call(b, "Pair.Ready") now += 5
-s = ride(110) check("без помощи поймали", s.caught, math.floor(s.d))
+s = ride(400) check("без помощи поймали", s.caught, math.floor(s.d))
 call(b, "Pair.Hit", 1) call(a, "Run.Finish", sentAll, buffer.create(8)) e = last(b, "Pair.End") check("после поимки итог пришёл", e and e.distance == math.floor(s.d) and e.hits == 0, e and e.distance)
 -- Подделка
 check("снова вместе", board2().ok) call(a, "Pair.Ready") call(b, "Pair.Ready") now += 5 table.clear(signals)

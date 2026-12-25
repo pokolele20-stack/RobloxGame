@@ -10,9 +10,11 @@ local press = {}
 Controls.read = function() local p = press press = {} return { steer = p.steer or 0, jump = p.jump or false, nitro = p.nitro or false } end
 RunView.begin(true, 1, State.data.stats)
 local log = {}
-local function ride(to, steer) local n = 0 while s.d < to and n < 900 do press.steer = steer frame(1 / 30, false) n += 1 end table.insert(log, `{math.floor(s.d)}:{n}`) return n end
-ride(306) shot("l_steer") ride(360, 1)
-ride(709) shot("l_jump") press.jump = true frame(1 / 30) table.insert(log, "y" .. s.y) ride(760) table.insert(log, "slow" .. s.slow)
-ride(936) shot("l_mush") press.nitro = true frame(1 / 30) table.insert(log, "nitro" .. s.nitro) ride(990) table.insert(log, "slow" .. s.slow)
-print(table.concat(log, " "))
+local Lessons = mod("Lessons")
+local function busy() local n = 0 while not Lessons.busy() and n < 1500 do frame(1 / 30, false) n += 1 end for _ = 1, 8 do frame(1 / 30, false) end table.insert(log, `{math.floor(s.d)}`) end
+local function go() for _ = 1, 24 do frame(1 / 30, false) end table.insert(log, `полоса {s.lane} x {math.floor(s.x)} y {math.floor(s.y)} сбавил {s.slow} рывок {s.nitro}`) end
+busy() shot("l_steer") press.steer = 1 go() shot("l_steer2")
+busy() shot("l_jump") press.jump = true for _ = 1, 8 do frame(1 / 30, false) end shot("l_jump2") go()
+busy() shot("l_mush") press.nitro = true go() shot("l_mush2")
+print(table.concat(log, " | "))
 return done()

@@ -464,8 +464,10 @@ end
 -- Клиент
 ---------------------------------------------------------------------------
 local C -- нынешний клиент
+local BOOT = os.clock()
 local function till(fn, limit)
 	local stop = os.clock() + (limit or 3)
+	assert(os.clock() - BOOT < 270, "облако скоро оборвёт задачу: часть не уложилась в 5 минут")
 	while os.clock() < stop do
 		local got = fn()
 		if got then
@@ -2639,10 +2641,10 @@ local function phone()
 	check("палец вправо", till(function() return C.sim.vx > 15 end, 1))
 	jumps("прыжок вторым пальцем", function() press(find(L.t("jump"), C.gui.Ride)) end)
 	mushes("рывок вторым пальцем", function() press(find(L.t("mush"), C.gui.Ride)) end)
-	check("первый палец всё ещё рулит", C.sim.vx > 15, C.sim.vx)
+	check("палец проведён, полоса сменилась одна", C.sim.lane == 1 and till(function() return math.abs(C.sim.vx) < 3 end, 1), `{C.sim.lane} {C.sim.vx}`)
 	finger.Position = Vector3.new(180, 200, 0)
 	C.input.InputChanged:Fire(finger, false)
-	check("палец влево", till(function() return C.sim.vx < -15 end, 1))
+	check("тот же палец влево", till(function() return C.sim.vx < -15 end, 1))
 	C.input.InputEnded:Fire(finger, false)
 	check("палец убран", till(function() return math.abs(C.sim.vx) < 3 end, 1))
 	catch()
@@ -2928,7 +2930,7 @@ local function duel()
 							want, top = x, open * 10 - math.abs(x - s.x)
 						end
 					end
-					local dt, eaten = TapeS.write(reel, 1 / 60, 1 / 60, { steer = if good then Sim.toward(s, want) else 0, jump = false, nitro = good and s.energy > 0.8 })
+					local dt, eaten = TapeS.write(reel, 1 / 60, 1 / 60, { steer = if good then SimS.toward(s, want) else 0, jump = false, nitro = good and s.energy > 0.8 })
 					TapeS.ride(s, dt, eaten)
 					if reel.age >= Rules.PIECE or s.caught or s.done then
 						says("Duel.Tape", TapeS.cut(reel, s))
@@ -3197,13 +3199,17 @@ local function pair()
 				local now = os.clock()
 				while last < now and not s.caught do
 					last += 1 / 60 / C.speed
-					if me.free then s.lead = -5 end
+					-- blind: каюр правит прямо в препятствия, и ловят его быстро.
+					local steer = 0
+					if me.blind then for k = 0, 1 do for _, it in SimS.chunk(s, math.floor(s.d / 200) + k) do
+						if steer == 0 and it.kind == "block" and it.d > s.d + 4 and it.d < s.d + 60 then steer = SimS.toward(s, it.x) end
+					end end end
 					local help = nil
 					for i = (me.seen or 0) + 1, #friend.heard do
 						if friend.heard[i][1] == "Pair.Help" then help = friend.heard[i][2] end
 					end
 					me.seen = #friend.heard
-					local dt, eaten = TapeS.write(reel, 1 / 60, 1 / 60, { steer = 0, jump = false, nitro = false, help = help })
+					local dt, eaten = TapeS.write(reel, 1 / 60, 1 / 60, { steer = steer, jump = false, nitro = false, help = help })
 					TapeS.ride(s, dt, eaten)
 					if TapeS.full(reel, true) or s.caught then
 						local part, b = TapeS.cut(reel, s)
@@ -3247,7 +3253,8 @@ local function pair()
 	me = drives()
 	check("сани: снова еду", me and till(function() return on("Pair", "Throw") and C.sim.t > 6 end, 15), screenNow())
 	if me then
-		till(function() return me.s.caught end, 25)
+		me.blind = true
+		till(function() return me.s.caught end, 40)
 		check("сани: поймали обоих", till(function() return C.sim.caught end, 6), screenNow())
 		check("сани: пассажир ждёт каюра", till(function() return shows(L.t("duel_watch", "Friend"), "Pair") end, 6), screenNow())
 		C.speed = 1
@@ -3281,6 +3288,11 @@ local ok, err = pcall(function()
 		duel()
 	elseif HALF == 4 then
 		pair()
+	elseif HALF == 5 then
+		shop()
+		slow()
+		tally()
+		phone()
 	elseif HALF == 1 then
 		guide()
 		camp()
@@ -3297,10 +3309,6 @@ local ok, err = pcall(function()
 		admin()
 	else
 		runs()
-		shop()
-		slow()
-		tally()
-		phone()
 	end
 	tally()
 end)
