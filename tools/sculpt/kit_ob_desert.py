@@ -9,7 +9,7 @@ def polar(r, a, z=0.0): return A(r * math.cos(a), r * math.sin(a), z)
 def bone(m, a, b, r, z=None):      # косточка с двумя парами головок
     a, b = A(*a), A(*b); d = unit(b - a); s = unit(np.cross(d, (0, 0, 1))); m.cyl(a, b, r, r, 'Cream', 6)
     for p, e in ((a, -1), (b, 1)): [m.ball(tuple(p + d * e * r * .5 + s * q * r * .85), (r * 1.15,) * 3, 'Cream' if q > 0 else 'CreamD') for q in (1, -1)]
-@K.prop(nodes={'Turn': (0, 0, .2)})
+@K.prop(nodes={'Turn': (0, 0, 0)})
 def ob_pit(m):
     n = 40; r_ = np.random.default_rng(4); w = [1 + .035 * math.sin(3 * TAU * j / n + 1) + .03 * r_.uniform(-1, 1) for j in range(n)]
     # вал: снаружи полого, гребень рваный, внутрь круче; в палитре песка мира

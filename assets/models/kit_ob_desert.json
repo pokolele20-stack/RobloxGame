@@ -3,7 +3,7 @@
  "kit": true,
  "look": "kit_desert",
  "assetId": 100688156740078,
- "mark": "42e47501ef4a",
+ "mark": "5185fd35703c",
  "slots": {
   "Sand": "#FFE7AE",
   "SandM": "#EBA24A",
@@ -45,6 +45,11 @@
    ],
    "nodes": {
     "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ],
+    "Turn": [
      -0.0,
      0.0,
      0.0
