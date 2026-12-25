@@ -518,8 +518,10 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	rig.anim.crouch = 0
 	rig.anim.side = Guard.side
 	Guard.d = d
+	-- Сбоку от саней корпус тоже немного повёрнут к ним: бежит на них, а не мимо.
+	local face = if u < 1 then 0 else math.clamp(0.35 * math.atan2(s.x - Guard.x, Guard.lead + 8), -0.22, 0.22) * math.clamp((enter - Guard.fly) / 0.6, 0, 1)
 	-- Вбок идёт, повернувшись туда, а не скользит боком.
-	local at = Path.frame(d, Guard.x, up - 0.2) * CFrame.Angles(0, -math.atan(math.clamp(vx / math.max(speed, 60), -0.4, 0.4)), 0)
+	local at = Path.frame(d, Guard.x, up - 0.2) * CFrame.Angles(0, -math.atan(math.clamp(vx / math.max(speed, 60), -0.4, 0.4)) - face, 0)
 	if breach > 0 then
 		at *= CFrame.new(0, rig.height * 0.5, 0) * CFrame.Angles(breach, 0, 0) * CFrame.new(0, -rig.height * 0.5, 0)
 	end
