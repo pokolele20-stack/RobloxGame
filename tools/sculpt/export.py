@@ -69,7 +69,7 @@ def export_kit(K):
     names, view, props, keep = list(K.colors), {}, {}, []; assert len(names) <= 32, 'цветов больше 32'; rb = lambda p: [round(float(-p[0]), 3), round(float(p[2]), 3), round(float(p[1]), 3)]
     for name, f, nodes in K.list:
         m = K.make(name, f, nodes); split(m); P = np.concatenate([t[1] for t in m.t]); lo, hi = P.min(0), P.max(0); view[name] = {}
-        props[name] = {'size': [round(float(v), 2) for v in (hi - lo)[[0, 2, 1]]], 'nodes': {n: rb(b[1]) for n, b in m.bones.items()}, 'tris': 0, **({'seat': rb(m.seat)} if m.seat else {})}; bvh = BVHTree.FromPolygons(P.tolist(), [(i, i + 1, i + 2) for i in range(0, len(P), 3)])
+        props[name] = {'size': [round(float(v), 2) for v in (hi - lo)[[0, 2, 1]]], 'nodes': {n: rb(b[1]) for n, b in m.bones.items()}, 'tris': 0, **({'up': u} if (u := {n: b[0] for n, b in m.bones.items() if b[0] not in (None, 'Body')}) else {}), **({'seat': rb(m.seat)} if m.seat else {})}; bvh = BVHTree.FromPolygons(P.tolist(), [(i, i + 1, i + 2) for i in range(0, len(P), 3)])
         for node in m.bones:
             q = [t for t in m.t if next(iter(t[2][0])) == node]
             if not q: continue

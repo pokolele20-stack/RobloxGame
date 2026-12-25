@@ -70,6 +70,8 @@ local function busy(player: Player): string?
 	return nil
 end
 
+Duels.busy = busy
+
 -- Почему нельзя позвать этого игрока.
 local function why(player: Player, other: Player?): string?
 	if not other or other == player then

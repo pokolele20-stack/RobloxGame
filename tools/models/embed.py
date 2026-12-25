@@ -77,7 +77,7 @@ local function kit(j)
 		if prop.seat then model:SetAttribute("seat", Vector3.new(prop.seat[1], prop.seat[2], prop.seat[3])) end
 		for node, at in prop.nodes do
 			model:SetAttribute("P_" .. node, Vector3.new(at[1], at[2], at[3]))
-			if node ~= "Body" then model:SetAttribute("U_" .. node, "Body") end
+			if node ~= "Body" then model:SetAttribute("U_" .. node, prop.up and prop.up[node] or "Body") end
 		end
 		local mn, mx = Vector3.one * 1e9, Vector3.one * -1e9
 		for _, p in model:GetChildren() do

@@ -15,6 +15,7 @@ local Weather = require(Shared.Weather)
 local Zones = require(Shared.Zones)
 local Sim = require(Shared.Sim)
 local Tape = require(Shared.Tape)
+local Snow = require(Shared.Snow)
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
 local Signal = require(ReplicatedStorage.LihFolk.Signal)
 local Push = require(script.Parent.Push)
@@ -27,6 +28,7 @@ local Shop = require(LF.Shop)
 local P = require(script.Parent.Profile)
 local Pets = require(script.Parent.Pets)
 local Quests = require(script.Parent.DailyQuests)
+local Fallen = require(script.Parent.Fallen)
 local Watch = require(script.Parent.Watch)
 
 local T = Net.T
@@ -44,6 +46,7 @@ type Run = {
 	sim: Sim.State, gift: boolean, -- заезд на сервере; положена ли ещё полная шкала из урока рывка
 	next: number, later: { [number]: buffer }, -- какой кусок ленты ждём и те, что пришли раньше него
 	time: number, steps: number, heard: number, halted: boolean, ending: boolean, told: { [string]: boolean }, -- время ленты, запас шагов, когда пришёл кусок, лента остановлена, ждём последние куски, о чём уже сообщено
+	marks: { Snow.Mark }, mark: number, dug: { Snow.Mark }, -- ноги у дороги (Fallen): какие есть, какая следующая, какие откопаны
 	asked: boolean, called: { [number]: number }, -- открывал ли игрок покупку зова; какой по счёту зов был бесплатным и каким до него был день бесплатного
 }
 local active: { [Player]: Run } = {}
@@ -62,6 +65,7 @@ local random = Random.new()
 -- Зверь, который ушёл в последнем заезде: на него действует «Лассо».
 local escaped: { [Player]: string } = {}
 local rest: { [Player]: number } = {} -- раньше этого времени следующий заезд не начинается: сцены прошлого ещё идут
+local paid: { [Player]: { [string]: boolean } } = {} -- чьи ноги уже откопал: трасса та же пять минут, а монеты за них один раз
 local shift = 0
 
 -- Занят ли игрок заездом. Заезд, который хранитель давно бы закончил, ничего больше не держит.
@@ -81,6 +85,12 @@ end
 function Runs.isRiding(player: Player): boolean
 	local run = active[player]
 	return run ~= nil and (if run.intro then Runs.isRunning(player) else Runs.now() - run.heard < 60)
+end
+
+-- Где на трассе едет игрок. nil: в лагере, пойман, у закрытых ворот или в первой погоне.
+function Runs.where(player: Player): number?
+	local run = active[player]
+	return if run and not run.intro and not run.ending and not run.halted and not run.sim.caught and not run.sim.done and Runs.isRunning(player) then run.sim.d else nil
 end
 
 -- Заезд закрыт: игрок в лагере.
@@ -197,6 +207,9 @@ local function play(player: Player, run: Run, b: buffer)
 			end
 		end
 		run.steps -= Tape.ride(s, dt, input)
+		run.mark = Snow.pass(run.marks, run.mark, s.d, s.x, function(mark)
+			table.insert(run.dug, mark)
+		end)
 		if run.steps < 0 then
 			return halt("rate", `кадров в куске {Tape.frames(b)}`)
 		end
@@ -232,8 +245,26 @@ Runs.take = take
 function Runs.lane(sim: Sim.State): Run
 	return {
 		seed = sim.seed, started = 0, stats = sim.stats, intro = false, event = 0, freeUsed = true, revives = 0, window = 0, asked = false, called = {},
-		sim = sim, gift = false, next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {},
+		sim = sim, gift = false, next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {}, marks = {}, mark = 1, dug = {},
 	}
+end
+
+-- Откопал чьи-то ноги: монеты себе, а если их хозяин на этом сервере, то и ему.
+local function digs(player: Player, run: Run): number
+	local sum = 0
+	local mine = paid[player] or {}
+	paid[player] = mine
+	for _, mark in run.dug do
+		local coins = Snow.DUG * Zones.list[Zones.indexAt(mark.d)].coin
+		mine[`{run.seed}:{mark.d}`] = true
+		sum += coins
+		local owner = if mark.u ~= player.UserId then Players:GetPlayerByUserId(mark.u) else nil
+		if owner and P.get(owner) then
+			local _, got = Currency.Earn(owner, "Coins", coins, "dug")
+			Push("Snow.Dug"):Fire(owner, { by = player.DisplayName, coins = got })
+		end
+	end
+	return sum
 end
 
 -- Итог заезда по серверной копии. Внутри нет ожиданий, поэтому один заезд нельзя закрыть дважды.
@@ -309,7 +340,10 @@ local function settle(player: Player, run: Run): Net.Result
 		Quests.report(player, "event", 1)
 	end
 
-	local _, earned = Currency.Earn(player, "Coins", (Balance.distanceCoins(distance, s.from) + s.coins * (1 + run.stats.coins)) * sky.coins / P.weather().coins, "run")
+	if s.caught then
+		Fallen.add(player.DisplayName, player.UserId, distance, s.x)
+	end
+	local _, earned = Currency.Earn(player, "Coins", (Balance.distanceCoins(distance, s.from) + s.coins * (1 + run.stats.coins) + digs(player, run)) * sky.coins / P.weather().coins, "run")
 	local best = distance > data.Best
 	data.Best = math.max(data.Best, distance)
 	data.Runs += 1
@@ -354,16 +388,22 @@ local function start(player: Player, home: number?): Net.Result
 	local done = if data.Wild.Window >= P.window() then data.Wild.Got else {}
 	-- Погоня из фильма засчитана первым заездом. В следующем великаны ещё спят, со второго настоящего просыпаются.
 	local calm = data.Runs < 2
+	local marks, mine = {}, paid[player] or {}
+	for _, mark in if intro then {} else Fallen.marks(seed) do
+		if mark.d > Balance.startAt(home :: number) + 60 and not mine[`{seed}:{mark.d}`] then
+			table.insert(marks, mark)
+		end
+	end
 	active[player] = {
 		seed = seed, started = math.max(Runs.now(), rest[player] or 0), stats = stats, intro = intro,
 		event = if event > os.time() then event else 0, freeUsed = false, revives = 0, window = P.window(), asked = false, called = {},
 		sim = Sim.new(seed, stats, intro, done, home, open, calm), gift = not (data.Settings.l_mush or data.Settings.gift),
-		next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {},
+		next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {}, marks = marks, mark = 1, dug = {},
 	}
 	P.trail[player] = P.window()
 	P.Away:Fire(player)
 	player:SetAttribute("Running", true)
-	return Net.ok({ seed = seed, stats = stats, intro = intro, done = done, home = home, open = open, calm = calm })
+	return Net.ok({ seed = seed, stats = stats, intro = intro, done = done, home = home, open = open, calm = calm, marks = marks })
 end
 
 -- Конец заезда: последний кусок ленты и его номер.
@@ -461,7 +501,7 @@ function Runs.Init()
 	local function listen()
 		Players.PlayerRemoving:Connect(function(player: Player)
 			Runs.leave(player)
-			escaped[player], rest[player] = nil, nil
+			escaped[player], rest[player], paid[player] = nil, nil, nil
 		end)
 		game:BindToClose(function()
 			for player in table.clone(active) do
