@@ -642,10 +642,9 @@ function Acting.pose(a: State, dt: number, at: CFrame, o: any, foot: { [string]:
 end
 
 -- То, чего нет в общей позе: хвост вбок, спина дугой, щупальца в стороны. До пружин, поэтому всё это само отстаёт и хлещет.
-function Acting.bones(a: State, kind: { [string]: { any } }, pose: { [string]: { number } })
+function Acting.bones(a: State, kind: { [string]: { any } }, pose: { [string]: Vector3 })
 	local function add(name: string, x: number, y: number, z: number)
-		local r = pose[name] or { 0, 0, 0 }
-		pose[name] = { r[1] + x, (r[2] or 0) + y, (r[3] or 0) + z }
+		pose[name] = (pose[name] or Vector3.zero) + V3(x, y, z)
 	end
 	if a.whip ~= 0 then
 		for _, x in kind.Tail do
