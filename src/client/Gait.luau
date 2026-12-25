@@ -132,7 +132,7 @@ function Gait.step(g: Gait, dt: number, at: CFrame, vel: Vector3, floor: number?
 	local feet = g.feet
 	local kick = vel.Y - g.rise
 	g.rise = vel.Y
-	if kick > 8 then
+	if kick > 8 and vel.Y < 8 then -- только удар о землю: при отрыве таз не проседает, иначе колено складывалось за кадр
 		g.lowV += min(kick, 60) * 0.5 * k
 	end
 	local wasAir = g.air
