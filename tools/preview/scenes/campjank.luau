@@ -64,7 +64,7 @@ for i = 1, 60 * 40 do
 	heap[i] = math.max(0, gcinfo() - mem) adds[i], dels[i] = made, killed at[i] = i
 	if i % 30 == 0 then task.wait() end
 end
-local function line(label, r) local q, sum = table.clone(r), 0 for _, x in q do sum += x end table.sort(q) out[#out + 1] = string.format("%-20s средн %7.3f  p95 %7.3f  p99 %7.3f  макс %7.2f", label, sum / #q, q[math.ceil(#q * .95)], q[math.ceil(#q * .99)], q[#q]) end
+local function line(label, r) local q, sum = table.clone(r), 0 if #q > 2400 then table.remove(q, 1) end for _, x in q do sum += x end table.sort(q) out[#out + 1] = string.format("%-20s средн %7.3f  p95 %7.3f  p99 %7.3f  макс %7.2f", label, sum / #q, q[math.ceil(#q * .95)], q[math.ceil(#q * .99)], q[#q]) end
 line("весь кадр", rows) for _, n in names do line(n, cost[n]) end line("создано", adds) line("убрано", dels) line("память, КБ", heap)
 table.sort(at, function(a, b) return rows[a] > rows[b] end)
 for k = 1, 10 do local i = at[k] local best = {} for _, n in names do if cost[n][i + 1] > 0.3 then best[#best + 1] = string.format("%s %.1f", n, cost[n][i + 1]) end end out[#out + 1] = string.format("рывок: кадр %d, %.1f мс, создано %d: %s", i, rows[i], adds[i], table.concat(best, ", ")) end
