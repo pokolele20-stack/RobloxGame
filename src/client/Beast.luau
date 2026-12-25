@@ -490,19 +490,24 @@ local MOST, LIMIT, BENT = Vector3.one * 120 :: any, Vector3.one * 900 :: any, Ve
 local JUMPS = { "pitch", "chest", "neck", "head", "tail" }
 local NONE: { [string]: number } = {}
 
+-- Разбор скелета. Обычно он идёт в первом шаге, но зверя, который выйдет посреди заезда, можно разобрать заранее.
+function Beast.ready(rig: Rig.Rig): any
+	local b = sort(rig)
+	b.joints, b.o, b.pose, b.foot, b.rest, b.swipe, b.slam, b.free = {}, {}, {}, {}, {}, {}, {}, {}
+	b.cast = { mark = 0, seen = {}, turn = {}, own = {}, base = {}, world = {}, off = {} }
+	for _, l in b.legs do
+		for _, name in l.bones do
+			b.joints[name] = true
+		end
+	end
+	rig.anim.b = b
+	return b
+end
+
 function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: number)
 	local a: any = rig.anim
-	local b = a.b
-	if not b then
-		b = sort(rig)
-		b.joints, b.o, b.pose, b.foot, b.rest, b.swipe, b.slam, b.free = {}, {}, {}, {}, {}, {}, {}, {}
-		b.cast = { mark = 0, seen = {}, turn = {}, own = {}, base = {}, world = {}, off = {} }
-		for _, l in b.legs do
-			for _, name in l.bones do
-				b.joints[name] = true
-			end
-		end
-		a.b = b
+	local b = a.b or Beast.ready(rig)
+	if not a.t then
 		a.phase, a.seed, a.t, a.mode = math.random(), math.random() * 6, math.random() * 20, math.random(0, 9)
 		a.next, a.blink, a.last, a.diff, a.fade, a.mood = a.t + 1 + math.random() * 3, a.t + math.random() * 4, {}, {}, 0, mood
 		a.bob, a.bobV, a.hit, a.lean, a.speed = 0, 0, 0, 0, speed

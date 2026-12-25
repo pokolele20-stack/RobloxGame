@@ -8,6 +8,7 @@ local Track = require(Shared:WaitForChild("Track"))
 local Zones = require(Shared:WaitForChild("Zones"))
 local Rig = require(script.Parent.Rig)
 local Animator = require(script.Parent.Animator)
+local Beast = require(script.Parent.Beast)
 local TrackView = require(script.Parent.TrackView)
 local Alive = require(script.Parent.Alive)
 local Path = require(script.Parent.Path)
@@ -135,6 +136,33 @@ local function clear(e: any, d: number, half: number, power: number)
 	end
 end
 
+-- Следующий хранитель собран заранее и ждёт вне сцены: в кадре его выхода остаётся только поставить его на дорогу.
+local ahead: { index: number, big: number, rig: Rig.Rig }? = nil
+local growth = 1 -- рост нынешнего
+local function build(index: number, big: number): Rig.Rig
+	local z = Zones.list[index]
+	local rig = Rig.new(z.guard, Rig.heightFor(z.guard, z.guardSize * big), nil, if big > 1 then "gold" else "normal", z.guard)
+	rig.anim.hunter = true -- бежит как хранитель: лапы стоят в мире (Hunt)
+	return rig
+end
+local function prepare(s: Sim.State)
+	local wild = Track.wildOf(s.seed)[s.wildNext]
+	if wild then
+		Rig.warm(wild.pet)
+	end
+	local z = Zones.list[s.zone + 1]
+	if ahead or not z or s.race or s.stop and z.start > s.stop or z.start - s.d > 1400 then
+		return
+	end
+	Rig.warm(z.guard, if growth > 1 then "gold" else nil)
+	if z.start - s.d < 700 then
+		local rig = build(s.zone + 1, growth)
+		Beast.ready(rig)
+		rig.model.Parent = nil
+		ahead = { index = s.zone + 1, big = growth, rig = rig }
+	end
+end
+
 local function wide(rig: Rig.Rig): number
 	return math.max(rig.size.X, rig.size.Z)
 end
@@ -182,14 +210,23 @@ function Guard.clear()
 		Guard.rig:destroy()
 		Guard.rig = nil
 	end
+	if ahead then
+		ahead.rig:destroy()
+		ahead = nil
+	end
 end
 
 -- Новый хранитель начинает выход. big: рост во время события йети. open: ворот на дороге нет (гонка вдвоём).
 function Guard.spawn(index: number, big: number, lead: number?, open: boolean?)
+	local waits = if ahead and ahead.index == index and ahead.big == big then ahead.rig else nil
+	if waits then
+		ahead = nil
+	end
 	Guard.clear()
 	local z = Zones.list[index]
-	local rig = Rig.new(z.guard, Rig.heightFor(z.guard, z.guardSize * big), nil, if big > 1 then "gold" else "normal", z.guard)
-	rig.anim.hunter = true -- бежит как хранитель: лапы стоят в мире (Hunt)
+	local rig = waits or build(index, big)
+	rig.model.Parent = Rig.root
+	growth = big
 	rig.anim.onStep = function(at: Vector3, heavy: number)
 		if Guard.lead < 75 then
 			local near = 1 - Guard.lead / 80
@@ -258,6 +295,7 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	if not rig then
 		return
 	end
+	prepare(s)
 	enter += dt
 	roar -= dt
 	rig.anim.plain = nil

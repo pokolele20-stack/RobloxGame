@@ -796,6 +796,9 @@ function PairView.begin(new: Info, s: Sim.State, party: any)
 	film = Film.new(s, party)
 	TrackView.open(s.d - 80, s.d + 2) -- монеты за санями лезли бы в объектив
 	hook(Guard.rig, true)
+	for _, z in Zones.list do
+		Rig.warm(Ammo.of(z.guard).id) -- снаряды всех миров грузятся, пока идёт сцена посадки
+	end
 	pal = Double.cast(if new.drive then charOf(new.id) else nil)
 	mate = DuelRider.new(if new.drive then nil else charOf(new.id))
 	Guard.center = not new.drive

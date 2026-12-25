@@ -3,6 +3,7 @@
 -- Все части всех моделей за кадр двигает один BulkMoveTo (Rig.flush).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
+local ContentProvider = game:GetService("ContentProvider")
 
 local Models = ReplicatedStorage:WaitForChild("Models")
 local Ground = require(ReplicatedStorage.Shared.Ground)
@@ -42,6 +43,21 @@ Rig.root = ROOT
 
 function Rig.exists(id: string): boolean
 	return Models:FindFirstChild(id) ~= nil
+end
+
+-- Сетка и краски грузятся заранее: первая встреча посреди заезда не роняет кадр.
+local warmed: { [string]: boolean } = {}
+function Rig.warm(id: string, mutation: string?)
+	if warmed[id] then
+		return
+	end
+	warmed[id] = true
+	local source = Models:FindFirstChild(id)
+	if source then
+		task.spawn(pcall, function()
+			ContentProvider:PreloadAsync({ source :: any, Palettes[id .. ":" .. (mutation or "normal")] })
+		end)
+	end
 end
 
 -- Рост зверя, при котором его наибольший размер (с поправкой на длину и ширину) равен reach: длинные и низкие не выходят великанами.
@@ -122,8 +138,8 @@ end }
 
 -- Поворот r (углы x, y, z) сразу в кость. Кости всех моделей лежат одинаково, поэтому оси переставляются без умножений.
 local ZXY = Enum.RotationOrder.ZXY
-function Rig.bend(node: any, r: Vector3)
-	local put = CFrame.fromEulerAngles(r.X, r.Z, -r.Y, ZXY)
+function Rig.bend(node: any, r: Vector3, order: Enum.RotationOrder?)
+	local put = CFrame.fromEulerAngles(r.X, r.Z, -r.Y, order or ZXY)
 	node.put, node.rot, node.last = put, nil, nil
 	node.bone.Transform = put
 end
