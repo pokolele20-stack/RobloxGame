@@ -23,6 +23,7 @@ export type Manner = {
 	low: number, -- насколько пригнулся: доля обычной высоты таза над щиколоткой. Чем ниже, тем шире шаг
 	level: number, -- насколько голова держит горизонт: 1 совсем не качается
 	high: number?, -- докуда поднимается щиколотка: какая доля её обычного расстояния до бедра остаётся (0,28)
+	free: number?, -- сколько высоты над дорогой прощается стопе, которая не дотянулась до своего поворота: меньше щёлкает щиколотка
 	hit: number, -- насколько корпус проседает на касании
 	pose: Wave, -- корпус
 	bones: ((pose: Bones, at: (number, number) -> number, k: number, f: number, a: any) -> ())?, -- хвост, шеи, крылья поверх пружин
@@ -73,7 +74,7 @@ local MANNER: { [string]: Manner } = {
 	},
 	-- Леший: пень на четырёх корнях. Перебирает ими, как паук: колени ходят выше боков, ствол заваливается с угла на угол, крона догоняет.
 	forest_leshy = {
-		slow = 1.6, fast = 2.5, low = 0.92, level = 0.35, high = 0.12, hit = 1,
+		slow = 1.6, fast = 2.5, low = 0.92, level = 0.35, high = 0.12, free = 0.7, hit = 1,
 		off = { LegFL = 0, LegBR = 0.11, LegFR = 0.5, LegBL = 0.61 },
 		front = { fore = 0.85, back = 0.6, clear = 0.8, on = 0.35, off = -0.55, curl = -0.85, out = 0.2, wide = 0.05 },
 		back = { fore = 0.6, back = 0.72, clear = 0.7, on = -0.2, off = -0.65, curl = -0.8, out = 0.2, wide = 0.05 },
@@ -140,7 +141,7 @@ local MANNER: { [string]: Manner } = {
 	},
 	-- Аммит: тяжёлый галоп. Приземляется на перед, приседает под своим весом, складывается пополам и выстреливает задом.
 	dune_ammit = {
-		slow = 1.5, fast = 2.6, low = 0.84, level = 0.8, hit = 1.1,
+		slow = 1.5, fast = 2.6, low = 0.84, level = 0.8, free = 0.85, hit = 1.1,
 		off = { LegBL = 0, LegBR = 0.1, LegFL = 0.46, LegFR = 0.58 },
 		front = { fore = 0.8, back = 0.5, clear = 0.42, on = 0.25, off = -0.65, curl = -1.1, out = 0.04, wide = 0.06 },
 		back = { fore = 0.75, back = 0.75, clear = 0.42, on = -0.05, off = -0.85, curl = -0.9, out = 0.06, wide = 0.14 },
@@ -629,12 +630,13 @@ function Hunt.stand(l: any, turn: CFrame, tilt: CFrame): (number, Vector3)
 	local d = turn * (spot - tilt * spot)
 	return -best, V3(d.X, 0, d.Z)
 end
--- Стопа: want её поворот, shank голень. Щиколотка не выворачивается больше чем на 1,7. Второе значение: встала ли, как просили.
+-- Стопа: want её поворот, shank голень. К пределу щиколотка подходит плавно и дальше 1,7 не выворачивается. Второе значение: встала ли, как просили.
 function Hunt.ankle(shank: CFrame, want: CFrame): ({ number }, boolean)
 	local r = shank:Inverse() * want
 	local axis, angle = r:ToAxisAngle()
-	if abs(angle) > 1.7 then
-		return euler(CFrame.fromAxisAngle(axis, 1.7 * math.sign(angle))), false
+	local over = abs(angle) - 1.25
+	if over > 0 then
+		return euler(CFrame.fromAxisAngle(axis, (1.25 + 0.45 * (1 - exp(-over / 0.45))) * math.sign(angle))), false
 	end
 	return euler(r), true
 end

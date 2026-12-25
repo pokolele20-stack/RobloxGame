@@ -1324,6 +1324,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 					end
 					-- Подобрать ногу выше некуда: носок опускается меньше, чем хотел, а не чиркает под дорогой.
 					if pass == 1 and try == 1 then
+						short = max(0, short - (hunt.manner.free or 0) * lift) -- высоко над дорогой носок ничего не заденет
 						local want = if hold > 0.5 and lean ~= 0 then clamp(loose.give * (1 - 1.2 * short / max(0.05 * l.len, up - l.a.Y)), 0, 1) else 1
 						loose.give += if short > 0.005 * l.len then (want - loose.give) * (1 - exp(-dt * 40)) else (1 - loose.give) * (1 - exp(-dt * 7))
 					end
