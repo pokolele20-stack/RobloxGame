@@ -11,6 +11,7 @@ mods['PairTape'] = re.sub(r'Shared:WaitForChild\(("\w+")\)', r'\1', re.sub(r'^lo
 # Походка: чистый счёт позы, Vector3 и CFrame ей подставляет Cf.
 mods['Gait'] = (root/'src/client/Gait.luau').read_text()
 mods['Cf'] = (root/'tools/test/cf.luau').read_text()
+mods['Pilot'] = (root/'tools/test/pilot.luau').read_text()
 out = ['local __m, __c = {}, {}',
  'local Color3 = { fromHex = function(h) return h end, new = function() return 0 end }',
  'local script = { Parent = setmetatable({}, { __index = function(_, k) return k end }) }',

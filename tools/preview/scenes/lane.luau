@@ -1,4 +1,4 @@
--- Препятствие мира: двенадцатым аргументом его имя из Pieces, тринадцатым нажатия «секунда:что» через ; (l r j d n), считая от пробуждения первого предмета.
+-- Препятствие мира: двенадцатым аргументом его имя из Pieces, тринадцатым нажатия «секунда:что» через ; (l r j d n; auto: сам прыгает и пригибается), считая от пробуждения первого предмета.
 -- Раскадровка новой езды. lane:<duo|solo|guest>:<камера: back|side|own>:<что: lane|swerve|jump|duck|rush>:<сани>:<звери через ;>
 local arg = string.split("--ARG", ":") for i = 1, 14 do if arg[i] == "" then arg[i] = nil end end
 local who, eye, what = arg[1], arg[2] or "back", arg[3] or "lane"
@@ -26,7 +26,7 @@ function mia:GetAttribute() return nil end
 env.players = { me, mia }
 local spec = {} for _, id in crew do table.insert(spec, id .. ":normal:200") end
 local pets, t = team(spec)
-local seen = {} for _, id in { "steer", "jump", "mush", "roller", "swing", "pulse", "drop", "mud", "bounce", "ramp", "egg", "power", "wild", "giant" } do seen["l_" .. id] = true end
+local seen = {} for _, id in { "steer", "jump", "mush", "roller", "swing", "pulse", "drop", "mud", "bounce", "ramp", "egg", "power", "wild", "giant", "duck", "ball", "thin", "slab", "fall", "crack", "pit", "column", "jelly", "wheel", "flame", "cap", "vine", "portal", "float" } do seen["l_" .. id] = true end
 State.set(state({ speed = 4000, pets = pets, team = t, runs = 9, sled = sled, best = 3000, settings = seen }))
 local s, party
 do local old = Sim.new Sim.new = function(...) s = old(...) return s end end
@@ -101,6 +101,10 @@ elseif what == "trap" then
 	local function tick() s.lead = 42 s.ghost = 0
 		if not at0 and s.d > trapAt - s.v * 2.1 then at0 = s.t end
 		if at0 and todo[1] and s.t - at0 >= todo[1][1] then local k = table.remove(todo, 1)[2] if k == "l" then press.steer = -1 elseif k == "r" then press.steer = 1 elseif k == "j" then press.jump = true elseif k == "d" then press.duck = true elseif k == "n" then s.energy = 1 press.nitro = true end end
+		if arg[13] == "auto" then for i = -1, 1 do for _, it in Sim.chunk(s, math.floor(s.d / 200) + i) do
+			local far = (it.d - s.d) / s.v
+			if not s.taken[it.id] and far > 0 and far < 0.36 and not s.air and s.duck <= 0 then if it.kind == "log" then press.jump = true elseif it.kind == "bar" and far < 0.26 then press.duck = true end end
+		end end end
 		frame(1 / FPS, false)
 	end
 	while not at0 do tick() end
