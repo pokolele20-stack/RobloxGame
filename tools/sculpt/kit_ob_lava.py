@@ -1,11 +1,11 @@
 """Препятствия мира 6 «лава».
-ob_slab плита базальта на полосу, 18 x 24, верх на уровне дороги (z = 0), низ на -2,4, центр в середине, стыкуется без щели во все стороны; ob_slab_crack она же треснула: осколки Bit1..Bit12 поверх светящейся лавы; ob_slab_bits глыбы на разлёт, узлы Bit1..Bit6;
+ob_slab плита базальта на полосу, 18 x 20, верх на уровне дороги (z = 0), низ на -2,4, центр в середине, стыкуется без щели во все стороны; ob_slab_crack она же треснула: осколки Bit1..Bit12 поверх светящейся лавы; ob_slab_bits глыбы на разлёт, узлы Bit1..Bit6;
 ob_vent жерло на полосу радиусом 7, спит; ob_vent_hot оно же раскалилось; ob_flame столб огня: языки F1..F4 один в другом, оси у земли, высота 26; ob_lava_beam застывшая лава между двумя столбами сот, проём 7,5."""
 import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from ob_kit import *
 W = world('lava'); K = W.K; circ, rings, hexcol, boulder, wisp, glass, basalt = W.circ, W.rings, W.hexcol, W.boulder, W.wisp, W.glass, W.basalt
-BOX = [(-9, -12), (9, -12), (9, 12), (-9, 12)]; COL = ('Slate', 'SlateL', 'Slate', 'SlateD', 'SlateL', 'Slate')
-SEED = [(-5.2, -8.6), (2.6, -9.4), (7.2, -5.0), (-1.4, -4.0), (-6.6, -1.8), (3.6, .2), (-2.6, 2.6), (7.4, 4.4), (-6.8, 6.4), (1.6, 6.4), (-3.0, 10.4), (5.6, 10.2)]
+BOX = [(-9, -10), (9, -10), (9, 10), (-9, 10)]; COL = ('Slate', 'SlateL', 'Slate', 'SlateD', 'SlateL', 'Slate')
+SEED = [(-5.2, -8.6), (2.6, -9.4), (7.2, -5.0), (-1.4, -4.0), (-6.6, -1.8), (3.6, .2), (-2.6, 2.6), (7.4, 4.4), (-6.8, 6.4), (1.6, 6.4), (-3.0, 10.4), (5.6, 10.2)]; SEED = [(x, y / 1.2) for x, y in SEED]
 def quad(m, c, *P, group='side'): P = [A(p[0] * .994, p[1] * .995, p[2]) for p in P]; m.t += [[c, np.array((P[0], P[1], P[2])), [{'Body': 1.0}] * 3, group], [c, np.array((P[0], P[2], P[3])), [{'Body': 1.0}] * 3, group]]
 def ash(m, q, z): c = np.mean(q, 0); flat(m, [(c[0] + (p[0] - c[0]) * .42, c[1] + (p[1] - c[1]) * .42) for p in q], 'Ash', z, 'ash')
 @K.prop
@@ -19,7 +19,7 @@ def ob_slab(m):
 CR = cells(BOX, SEED, 1.5); PIV = {f'Bit{i + 1}': (*np.mean(q, 0), -1.0) for i, q in enumerate(CR)}
 @K.prop(nodes=PIV)
 def ob_slab_crack(m):
-    m.lit = lambda v: .6; r = np.random.default_rng(3); S = [(r.uniform(-9, 9), r.uniform(-12, 12)) for _ in range(12)]
+    m.lit = lambda v: .6; r = np.random.default_rng(3); S = [(r.uniform(-9, 9), r.uniform(-10, 10)) for _ in range(12)]
     for i, q in enumerate(cells(BOX, S)): flat(m, q, ('Glow', 'GlowRed', 'GlowHot', 'GlowRed')[i % 4], -1.5, 'pool')
     for a, b in zip(BOX, BOX[1:] + BOX[:1]): quad(m, 'RedD', (*a, -2.4), (*b, -2.4), (*b, -1.5), (*a, -1.5))
     for i, q in enumerate(CR):      # осколки просели и наклонились, края раскалены

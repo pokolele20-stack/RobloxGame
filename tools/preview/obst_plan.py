@@ -40,9 +40,9 @@ def gap(d0, d1):
         if p[0] != 'b' or p[2][0] not in (56, .9): return False
         M = at((d0 + d1) / 2); v = M[:3, :3].T @ (__import__('numpy').array(p[1][:3]) - M[:3, 3]); return abs(v[2]) < (d1 - d0) / 2 and abs(v[0]) < 16
     return f
-LAVA = [('Block', (56, .6, 26), d, 0, -2.7, (0, 0, 0), 'FF7A1C', 0, True) for d in range(12, 130, 24)]
+LAVA = [('Block', (56, .6, 21), d, 0, -2.7, (0, 0, 0), 'FF7A1C', 0, True) for d in range(40, 101, 20)]
 PLAN[6] = {
-    'slab': {'title': '6А. Плиты над лавой: целая, трещит, тонет, осколки', 'base': 1, 'hide': [gap(24, 116)], 'extra': LAVA, 'put': [({(1, 1): 'ob_slab_crack', (0, 2): 'ob_slab_crack', (2, 0): 'ob_slab_crack', (2, 3): 'ob_slab_crack'}.get((i, j), 'ob_slab'), d, x, {(0, 1): -1.3}.get((i, j), 0), (0, 0 if (i + j) % 2 else PI, 0)) for i, x in enumerate((-18, 0, 18)) for j, d in enumerate((36, 60, 84, 108))] + [('ob_slab_bits', 60, -18, .4, (0, 0, 0))], 'eyes': {'a': 'chase', 'near': (-22, 16, 22, -4, 0, 64, 60)}},
+    'slab': {'title': '6А. Плиты над лавой: целая, трещит, тонет, осколки', 'base': 1, 'hide': [gap(27, 113)], 'extra': LAVA, 'put': [({(1, 1): 'ob_slab_crack', (0, 2): 'ob_slab_crack', (2, 0): 'ob_slab_crack', (2, 3): 'ob_slab_crack'}.get((i, j), 'ob_slab'), d, x, {(0, 1): -1.3}.get((i, j), 0), (0, 0 if (i + j) % 2 else PI, 0)) for i, x in enumerate((-18, 0, 18)) for j, d in enumerate((40, 60, 80, 100))] + [('ob_slab_bits', 60, -18, .4, (0, 0, 0))], 'eyes': {'a': 'chase', 'near': (-22, 16, 22, -4, 0, 64, 60)}},
     'vent': {'title': '6Б. Жерла: спит, раскалилось, горит', 'base': 2, 'put': [('ob_vent', 64, 18, 0, (0, 0, 0)), ('ob_vent_hot', 64, 0, 0, (0, 0, 0)), ('ob_vent_hot', 64, -18, 0, (0, 0, 0)), ('ob_flame', 64, -18, .8, (0, 0, 0)), ('ob_vent', 150, 0, 0, (0, 0, 0)), ('ob_vent_hot', 150, 18, 0, (0, 0, 0)), ('ob_flame', 150, 18, .8, (0, 1, 0))], 'eyes': {'a': 'chase', 'near': (6, 13, 32, 0, 5, 66, 64)}},
     'beam': {'title': '6. Балка: пригнись', 'base': 3, 'put': [('ob_lava_beam', 56, 0, 0, (0, 0, 0)), ('ob_lava_beam', 150, 0, 0, (0, PI, 0))], 'eyes': {'a': 'chase', 'near': (14, 8, 26, 9, 8, 56, 60)}},
 }
