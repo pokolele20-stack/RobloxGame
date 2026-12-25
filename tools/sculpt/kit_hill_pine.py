@@ -4,6 +4,7 @@
 hill_pine_up подъём и обрыв; hill_pine_pit поляна под обрывом: берёзовый бурелом, пень, мухоморы, папоротник; hill_pine_land поваленное бревно поперёк дороги, на нём моховой накат."""
 import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from hill_kit import *
+from mathutils.bvhtree import BVHTree
 W = world('pine'); K = W.K; h = hill('pine'); EDGE, LIP = 32.4, -120.0
 
 def R(s): return 36.2 + .9 * math.sin(s * .11) + 4.0 * max(0, (s - 84) / 36) ** 1.6
@@ -96,14 +97,19 @@ def hill_pine_up(m):
     # спиленные сучья
     for s, a, l, r_ in ((66, 1.13, 12, 4.4), (94, 1.35, 11, 5.2), (-58, 1.5, 12, 4.0), (-84, 1.18, 11, 4.8), (-100, 1.45, 9, 3.6)):
         sg = 1 if s > 0 else -1; s = abs(s); p = skin(s, sg * a, -3); d = unit(p + A(0, 0, 2) - frame(s)[0] + A(0, -10, -8 if a < 1.25 else 4)); q = p + d * (l + 3); cut(m, p, q, r_)
-    for s, sg in ((66, 1), (84, -1)): a = 1.13 if sg > 0 else 1.18; p = skin(s, sg * a, 9); W.lamp(m, tuple(p + A(sg * 1.5, -3, -9)), 1.7, 5.5)
     # моховой валик вдоль бортика и языки вниз
     for sg in (1, -1):
         for i, (s, l, w_, z) in enumerate(((9, 7, 4, 2.4), (22, 8, 3.6, 3.4), (33, 5, 3, 1.8), (46, 9, 4.6, 5), (58, 5, 3.2, 2.2), (71, 9.5, 4.4, 4.6), (86, 6, 3.4, 2.6), (99, 7, 4, 3), (112, 8, 4.2, 2.6))):
             s += 4 * (sg < 0) - 2; k = (1, .74, 1.12)[(i + (sg > 0)) % 3]; m.puff((sg * (34.2 + w_ * .3), -s, h.road(s) - 1.2), (w_, l * k, z * k + 1), ['PineL', 'Moss', 'Moss' if i % 3 else 'PineL'], 8, border=(1, 2), low=-.2, n=3, wob=.22, seed=i + (sg > 0) * 7, rot=(math.degrees(math.atan2(-(h.road(s + 1) - h.road(s - 1)), 2)), 0, 0))
-        for i, (s, H, r_) in enumerate(((27, 4.6, 2.6), (30, 2.6, 1.7), (64, 4.8, 3.0), (80, 3.2, 2.2), (77.5, 5.2, 3.2))): W.shroom(m, (sg * 36, -s - (3 if sg > 0 else -9), h.road(s) - 1.5), H * .8, r_, (0, sg * 10), 7, 3, True)
         for i, s in enumerate((14, 26, 39, 52, 60, 73, 90, 106)):
             a = edge(s); l = 6 + 7 * abs(math.sin(i * 1.3 + sg)); P = [skin(s, sg * (a + x / 37), .9) for x in (0, l * .5, l)]; m.lock(P, 3.4, 1.0, (sg, 0, .3), [('Moss', 'PineL')[i % 2]], 'Body', 'moss', n=3, sides=5, w0=.9, peak=.2, mirror=False)
+    P = [tuple(q) for t in m.t for q in t[1]]; soil = BVHTree.FromPolygons(P, [(i, i + 1, i + 2) for i in range(0, len(P), 3)])      # грибы стоят на том, что под ними: на мху или коре
+    for s, sg in ((66, 1), (84, -1)):      # фонари на сучьях: верёвка до самой коры
+        p = skin(s, sg * (1.13 if sg > 0 else 1.18), 9) + A(sg * 1.5, -3, -9); up = [(soil.ray_cast(tuple(p + A(dx, dy, 2.8)), (0, 0, 1))[0], dx, dy) for dx, dy in ((0, 0), (-2 * sg, 0), (0, 3), (-2 * sg, 3), (0, -3), (-4 * sg, 0), (-4 * sg, 3), (0, 6))]; hit, dx, dy = next((u for u in up if u[0] and u[0][2] - p[2] < 14), (None, 0, 0))
+        if hit: r = hit[2] - p[2]; W.lamp(m, tuple(p + A(dx, dy, r - 2.5 if r < 4 else 0)), 1.7, max(r, 2.5) + .3)
+    for sg in (1, -1):
+        for s, H, r_ in ((25.5, 4.0, 2.4), (29.5, 2.4, 1.6), (62, 4.2, 2.7), (76, 2.8, 2.0), (80, 4.4, 2.8)):
+            s += 5 * (sg < 0); x = 36.4; z = min(soil.ray_cast((sg * (x + e), -s + f, 120), (0, 0, -1))[0][2] for e in (-.7, .7) for f in (-.7, .7)); W.shroom(m, (sg * x, -s, z - .3), min(H, h.road(s) + 6.6 - z), r_, (0, sg * 6), 7, 3, True)
     for sg in (1, -1):      # подлесок у земли
         for i, (x, s, r_) in enumerate(((44, 30, 6), (47, 46, 7), (50, 62, 8), (46, 75, 5), (43, 108, 6))): m.puff((sg * x, -s - 3 * sg, -2.4), (r_, r_ * 1.2, r_ * .8), ['PineD', 'PineL'], 8, border=(1,), low=0, n=2, wob=.14, seed=i + 5)
         for i, (x, s, H, r_) in enumerate(((48, 38, 5, 3.6), (54, 54, 7.5, 5))): W.shroom(m, (sg * x, -s, -2.6), H, r_, (0, sg * 6), 7, 3 + 2 * (i == 1), i != 1)

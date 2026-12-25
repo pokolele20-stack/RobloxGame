@@ -3,7 +3,7 @@
  "kit": true,
  "look": "kit_crystal",
  "assetId": 71203881227269,
- "mark": "533cd6e8b011",
+ "mark": "d6c0fd0fc8d0",
  "slots": {
   "Rock": "#46338C",
   "RockD": "#2B1B60",
@@ -73,7 +73,7 @@
      0.0
     ]
    },
-   "tris": 1858
+   "tris": 2079
   },
   "hill_crystal_land": {
    "size": [

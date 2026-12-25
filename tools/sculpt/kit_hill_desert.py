@@ -114,17 +114,17 @@ def hill_desert_up(m):
         x = max(spot(1, s + d, z + H * f)[0] for d in (-w, 0, w) for f in (.2, .9)) + .3; y = -s; b = z + (0 if door else 1.4); D = lambda k, xx: [A(xx, y + w * k * a, b + (H - (0 if door else 1.4)) * q * (1 + (k - 1) * .25)) for a, q in ((-1, 0), (-1, .66), (-.6, .92), (0, 1.04), (.6, .92), (1, .66), (1, 0))]
         a, c, d = D(1.45, x + .7), D(1.0, x + 1.0), D(1.0, x + .3); back_ = D(1.6, x - 3)
         m.net([back_, a, c, d], lambda i_, j, cc, n, i=i: ('CreamD', 'Cream', 'TerraD')[i_], 'door'); [W.tri(m, 'GlowGold', (d[0], d[e], d[e + 1]), (1, 0, 0), 'glowwin') for e in range(1, 6)]
-        if door: W.quad(m, 'TerraM', *[A(x + 1.2, y + e * w * 1.7, b + H * 1.12) for e in (-1, 1)], *[A(x + 5.6, y + e * w * 1.9, b + H * .84) for e in (1, -1)], (.4, 0, 1), 'awn'); W.quad(m, 'TerraD', *[A(x + 1.2, y + e * w * 1.7, b + H * 1.10) for e in (-1, 1)], *[A(x + 5.6, y + e * w * 1.9, b + H * .82) for e in (1, -1)], (-.4, 0, -1), 'awn'); [m.beam((x + 5.3, y + e * w * 1.8, b - .6), (x + 5.3, y + e * w * 1.8, b + H * .84), .4, .4, 'TrunkD', bevel=0) for e in (1, -1)]
+        if door: W.quad(m, 'TerraM', *[A(x - 1.5, y + e * w * 1.7, b + H * 1.14) for e in (-1, 1)], *[A(x + 4.0, y + e * w * 1.9, b + H * .84) for e in (1, -1)], (.4, 0, 1), 'awn'); W.quad(m, 'TerraD', *[A(x - 1.5, y + e * w * 1.7, b + H * 1.12) for e in (-1, 1)], *[A(x + 4.0, y + e * w * 1.9, b + H * .82) for e in (1, -1)], (-.4, 0, -1), 'awn'); [m.beam((x + 3.6, y + e * w * 1.8, b - .8), (x + 3.6, y + e * w * 1.8, b + H * .84), .4, .4, 'TrunkD', bevel=0) for e in (1, -1)]
     for s, z0, z1 in ((90, -2, 17), (115, 17, 34), (124.5, 33, 49)):      # лестницы
         a, b = spot(1, s, z0, 4.6), spot(1, s, z1, .9)
         for e in (-1, 1): m.beam(a + A(0, e * 1.1, 0), b + A(0, e * 1.1, 1.6), .45, .45, 'Trunk', bevel=0)
         for u in np.linspace(.1, .93, 6): p = a + (b - a) * u; m.beam(p + A(.1, -1.2, 0), p + A(.1, 1.2, 0), .35, .35, 'TrunkD', bevel=0)
     # зелень и камни на уступах и у подножия
-    for sg, s, z, l, H, r in ((-1, 64, 0, 1.5, 12, 1.6), (1, 60, 0, 1.5, 10, 1.4), (-1, 112, 0, -1, 8, 1.2), (1, 106, 0, -1, 9, 1.2), (1, 142, 0, -1, 7, 1.1)): cactus(m, tuple(spot(sg, s, max(z, .1), l) * A(1, 1, 0) + A(0, 0, z)), H, r, yaw=70 + 20 * sg + s, arms=((1, .4, .75), (-1, .55, .9)) if int(s) % 3 else ((1, .45, .85),))
+    for sg, s, z, l, H, r in ((-1, 64, 0, 1.5, 12, 1.6), (1, 60, 0, 1.5, 10, 1.4), (-1, 112, 0, -1, 8, 1.2), (1, 106, 0, -1, 9, 1.2), (1, 142, 0, -1, 7, 1.1)): cactus(m, tuple(spot(sg, s, max(z, .1), l) * A(1, 1, 0) + A(0, 0, z or -1.6)), H + 1.6 * (not z), r, yaw=70 + 20 * sg + s, arms=((1, .4, .75), (-1, .55, .9)) if int(s) % 3 else ((1, .45, .85),))
     for sg, s, l, H, q in ((-1, 28, 1, 12, 1), (1, 40, 1, 13, 2), (1, 78, -2, 11, 4)): palm(m, tuple(spot(sg, s, .1, l) * A(1, 1, 0)), H, q, (sg * -1.5, 3 * (-1) ** q))
     for sg in (1, -1):
-        for i, (s, l, a, c) in enumerate(((4, 3, 7, 3), (22, 2, 8, 4), (50, 1, 9, 4.4), (80, -1, 11, 5), (99, -1, 9, 4), (128, -2, 12, 6))): W.heap(m, tuple(spot(sg, s, .1, l) * A(1, 1, 0) + A(0, 0, -1.6)), (a * .62, a, c), i + 3 + sg, 12)
-        for i, (s, l, a) in enumerate(((14, 5, 2.4), (34, 4, 3), (70, 3, 3.4), (112, 1, 3), (138, 0, 3.6))): m.stone(tuple(spot(sg, s + sg, .1, l) * A(1, 1, 0) + A(0, 0, .6)), (a, a * 1.2, a), W.shade(('terra', 'cream')[(i + (sg > 0)) % 2]), i + 5, 11, flat=-.6)
+        for i, (s, l, a, c) in enumerate(((4, 3, 7, 3), (22, 2, 8, 4), (50, 1, 9, 4.4), (80, -1, 11, 5), (99, -1, 9, 4), (128, -2, 12, 6))): W.heap(m, tuple(spot(sg, s, .1, l) * A(1, 1, 0) + A(0, 0, -2.4)), (a * .62, a, c + .6), i + 3 + sg, 12)
+        for i, (s, l, a) in enumerate(((14, 5, 2.4), (34, 4, 3), (70, 3, 3.4), (112, 1, 3), (138, 0, 3.6))): m.stone(tuple(spot(sg, s + sg, .1, l) * A(1, 1, 0) + A(0, 0, -.5)), (a, a * 1.2, a * 1.2), W.shade(('terra', 'cream')[(i + (sg > 0)) % 2]), i + 5, 11, flat=-.6)
     def cap(sg, s): j = float(np.interp(s, S_, range(len(S_)))); i = int(j); f = lambda e: NET[2][e if sg < 0 else N - 1 - e]; return f(i) + (f(i + 1) - f(i)) * (j - i)
     for sg, s, H, r in ((-1, 47, 5.4, .9), (1, 66, 5.8, 1.0)): p = cap(sg, s); cactus(m, tuple(p + A(sg * .8, 0, -.5)), min(H, 7 - (p[2] - h.road(s))), r, ((sg, .45, .9),), 70, False)
     back = lambda t: t[3] in ('round', 'cloth', 'fall', 'hard', 'collar', 'tube') and abs(t[1][:, 0]).max() < 26 and t[1][:, 1].max() < -146 and unit(np.cross(t[1][1] - t[1][0], t[1][2] - t[1][0]))[1] > .4; m.t[:] = [t for t in m.t if not back(t)]
@@ -165,7 +165,7 @@ def hill_desert_land(m):
         for i, (o, z) in enumerate(cap + rows): v = p + n * (o); G[i].append(A(v[0], v[1], max(z, -5)))
     m.net([g[::-1] for g in G], lambda i, j, c, n: ('Sand' if n[2] > 0 else 'SandM') if i < 4 else 'Sand' if n[2] > .55 else 'TerraD' if n[2] < -.6 else tone(Zl[4 - (i - 4) // 2][1], n, 1), 'hill')
     T = [[A(x, -s, h.ramp(s) - 3) for x in (31, 0, -31)] for s in np.linspace(0, 42, 9)]; m.net([g[::-1] for g in T], 'Sand', 'lid')
-    y = 6.0; C = (0, y, 7.0); m.cyl((0, y - 3, 7), (0, y + 1.6, 7), 7.8, 7.2, 'CreamD', 18); m.cyl((0, y + 1.6, 7), (0, y + 2.2, 7), 6.8, 6.4, 'Terra', 18); W.sign(m, W.PAW, (0, y + 2.3, 7), (0, 1, 0), 3.9, 'GlowGold', .2)
+    y = 6.0; C = (0, y, 7.0); m.cyl((0, y - 3, 7), (0, y + 1.6, 7), 7.8, 7.2, 'CreamD', 18); m.cyl((0, y + 1.6, 7), (0, y + 2.2, 7), 6.8, 6.4, 'Terra', 18); W.sign(m, W.PAW, (0, y + 2.2, 7), (0, 1, 0), 3.9, 'GlowGold', .12)
     for i in range(12): a = TAU * (i + .5) / 12; m.stone((7.2 * math.sin(a), y + 1.4, 7 + 7.2 * math.cos(a)), (1.2, 1.0, 1.2), ('Gold', 'Cream')[i % 2], i, 8, flat=-9)
     for s in (1, -1):
         drum(m, (s * 38, 4, -3), (0, 0, 10), 17.5 if s > 0 else 12, 3.4, 5 + s); m.box((s * 38, 4, .6), (9.6, 9.6, 2.4), 'CreamD', bevel=.5); W.heap(m, (s * 36, 11, -2), (10, 5, 4.4), 4 + s, 16); W.heap(m, (s * 45, -16, -2), (7, 13, 5), 7 + s, 16); W.heap(m, (s * 41, -34, -2), (6, 9, 3), 9 + s, 14); W.heap(m, (s * 15, 11.5, -2), (9, 4.4, 3.4), 3 + s, 14)
