@@ -72,6 +72,8 @@ export RBX_KEY_FILE=<файл с ключом вне репозитория> WEB
 | `python3 tools/preview/sheet.py лист.jpg кадр ...` | склейка по два кадра в ряд |
 | `bash tools/roblox/test.sh` | сервер в Roblox: 291 проверка, в начале «ВСЁ ПРОШЛО». Среди них мусор в каждый запрос, траты разом, сторож (`docs/anticheat.md`) и порча сохранений |
 | `bash tools/test/ride.sh` | клиент и сервер вместе: настоящий `RunView` пишет ленту восьми заездов, настоящие обработчики её проигрывают, состояния сравниваются до последнего бита, монеты на табло с начисленными, длина сцен с той, что ждёт сервер |
+| `RBX_VERSION=$(cat out/draft) bash tools/roblox/run_luau.sh tools/test/snow.luau` | правила снежков на сервере: попадания, снеговик, пинок, выключатель, частые броски. 33 проверки, в конце «ВСЁ ПРОШЛО» |
+| `SCENE=snow STEP=2 WIDE=420 COLS=7 bash tools/preview/strip.sh toss` | раскадровка снежков на черновике: `toss`, `run`, `kickme`, `hit`, `man`, `roll`, `legs`, `bo`. Экран с кнопкой: `shoot.sh snowui snowui:phone_ru` |
 | `bash tools/roblox/run_luau.sh tools/test/near.luau` | чужие сани на моём экране: не ближе 60 studs, не дальше края дороги, без пересборок каждый кадр |
 | `python3 tools/test/bundle.py tools/test/track.luau`, затем `luau out/test.luau` | 60 трасс до 34 000 м: каждую стену можно объехать, предметы не лежат друг в друге. Все счётчики 0 |
 | то же с `leap.luau` | прыжки зверей: сани мечутся на разной скорости, полёт не короче 0,45 с и всегда с приседом |

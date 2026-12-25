@@ -2054,6 +2054,8 @@ local function settings()
 	end
 	tap("вызовы на гонку выключить", onCard(L.t("duel_set"), L.t("on")), function() return data.Settings.duel_off == true and onCard(L.t("duel_set"), L.t("off")) end)
 	tap("вызовы на гонку включить", onCard(L.t("duel_set"), L.t("off")), function() return data.Settings.duel_off == false and onCard(L.t("duel_set"), L.t("on")) end)
+	tap("снежки выключить", onCard(L.t("snow_set"), L.t("on")), function() return data.Settings.snow_off == true and onCard(L.t("snow_set"), L.t("off")) end)
+	tap("снежки включить", onCard(L.t("snow_set"), L.t("off")), function() return data.Settings.snow_off == false and onCard(L.t("snow_set"), L.t("on")) end)
 	-- У сервера проверки язык Roblox английский: второй язык русский. Меняется сразу, без перезахода.
 	check("сначала всё на английском", not L.ru and not C.mod("Ui").auto and not data.Settings.ru)
 	tap("русский включить", win("Русский"), function() return L.ru and title() == "Настройки" and find("Питомцы", C.gui.Camp) and data.Settings.ru == true end)
@@ -3022,6 +3024,94 @@ local function duel()
 end
 
 ---------------------------------------------------------------------------
+-- 12б. Снежки: кнопка кидает, пинает и выбирается, в лагере и в заезде
+---------------------------------------------------------------------------
+local function snow()
+	local pal = newPlayer("Olaf", 103)
+	pal.mute, pal.Parent = true, Players
+	local root, his = player.Character.HumanoidRootPart, pal.Character.HumanoidRootPart
+	his.Anchored = true
+	table.insert(here, pal)
+	Players.PlayerAdded:Fire(pal)
+	local save = till(function() return P.get(pal) end, 10)
+	save.Intro, save.Settings.g_done, data.Settings.g_done, data.Intro = true, true, true, true
+	sync()
+	local function says(name, ...)
+		local r = remotes:FindFirstChild(name)
+		if r.ClassName == "RemoteFunction" then
+			return r.OnServerInvoke(pal, wire(...))
+		end
+		r.OnServerEvent:Fire(pal, wire(...))
+		return nil
+	end
+	local function heard(name, fits)
+		for _, row in pal.heard do
+			if row[1] == name and (not fits or fits(row[2])) then return true end
+		end
+		return false
+	end
+	local all = {} -- что сервер разослал всем: соседу без своего экрана это не приходит
+	for _, name in { "Snow.Hit", "Snow.Roll" } do
+		local r = remotes:FindFirstChild(name)
+		local old = r.FireAllClients
+		r.FireAllClients = function(self, m, ...)
+			table.insert(all, { name, m })
+			return old(self, m, ...)
+		end
+	end
+	local function told(name, fits)
+		for _, row in all do
+			if row[1] == name and (not fits or fits(row[2])) then return true end
+		end
+		return false
+	end
+	local function near()
+		pal.Character:PivotTo(root.CFrame * CFrame.new(0, 0, -7))
+	end
+	local function button(id) return find(L.t(id), C.gui.Camp) end
+	near()
+	for i = 1, 3 do
+		tap("снежок " .. i, till(function() return button("snow_throw") end, 4), function() return told("Snow.Hit", function(m) return m.to == 103 and (m.n == i or i == 3 and m.frozen) end) end, 3)
+		task.wait(0.9)
+	end
+	check("друг стал снеговиком", till(function() return pal:GetAttribute("Snowman") end, 2))
+	near()
+	tap("пнуть снеговика", till(function() return button("snow_kick") end, 3), function() return told("Snow.Roll") end)
+	check("друг оттаял", till(function() return not pal:GetAttribute("Snowman") end, 9))
+	near()
+	for _ = 1, 3 do
+		says("Snow.Throw", player.UserId)
+		task.wait(1.1)
+	end
+	local out = till(function() return button("snow_out") end, 3)
+	check("меня слепили: кнопка «выбраться»", out, screenNow())
+	local began = os.clock()
+	for _ = 1, 20 do
+		if player:GetAttribute("Snowman") then
+			press(out, true)
+			task.wait(0.1)
+		end
+	end
+	check("выбрался нажатиями раньше срока", till(function() return not player:GetAttribute("Snowman") end, 1) and os.clock() - began < 5, os.clock() - began)
+	task.wait(1)
+	ride("снежки: заезд", go())
+	check("друг тоже едет", says("Run.Start", C.sim.home).ok)
+	pal.Character:PivotTo(root.CFrame * CFrame.new(0, 0, -30))
+	pal.heard = {}
+	tap("снежок на трассе", till(function() return find(L.t("snow_throw"), C.gui.Ride) end, 4), function() return heard("Snow.Face", function(m) return m.to == 103 end) end)
+	task.wait(4) -- после снеговика и броска в меня пять секунд не попасть
+	says("Snow.Throw", player.UserId)
+	check("снег в лицо на трассе", till(function() return C.gui:FindFirstChild("SnowFace") and shows(L.t("snow_face", "Olaf"), "Pops") end, 3), screenNow())
+	catch()
+	tap("снежки: сдаться", find(L.t("give_up"), C.gui.Over), function() return not RunView.active and find(L.t("camp"), C.gui.Over) end, 4)
+	tap("снежки: в лагерь", find(L.t("camp"), C.gui.Over), function() return not sheet() and go() end)
+	table.remove(here, table.find(here, pal))
+	pal.Parent = nil
+	Players.PlayerRemoving:Fire(pal)
+	pal.Character:Destroy()
+end
+
+---------------------------------------------------------------------------
 -- 13. Есть ли в коде кнопка, которую проверка не видела или не нажала
 ---------------------------------------------------------------------------
 local places, pressed, count = {}, {}, 0
@@ -3037,6 +3127,7 @@ local ok, err = pcall(function()
 	client("Newbie", 101, {})
 	first()
 	if HALF == 3 then
+		snow()
 		duel()
 	elseif HALF == 1 then
 		guide()

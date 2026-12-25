@@ -111,7 +111,7 @@ function Double.of(char: Model): Double?
 	local root, humanoid = char:FindFirstChild("HumanoidRootPart") :: BasePart?, char:FindFirstChildOfClass("Humanoid")
 	return if root and humanoid then measure(char, humanoid, root, true) else nil
 end
--- Подмешивает поворот одного шарнира. w: 0 оставляет анимацию как есть, 1 ставит только этот поворот.
+-- Подмешивает поворот одного шарнира. w: 0 оставляет анимацию как есть, 1 ставит только этот поворот. У дублёра поза каждый кадр сначала ставится заново.
 function Double.mix(d: Double, name: string, x: number, y: number, z: number, w: number)
 	local j = d.joints[name]
 	if j then
@@ -120,7 +120,7 @@ function Double.mix(d: Double, name: string, x: number, y: number, z: number, w:
 		if j.live then
 			j.motor.Transform = j.motor.Transform:Lerp(j.base:Inverse() * want, w)
 		else
-			j.motor.C0 = j.base:Lerp(want, w)
+			j.motor.C0 = j.motor.C0:Lerp(want, w)
 		end
 	end
 end
@@ -133,7 +133,7 @@ function Double.sink(d: Double, y: number)
 	elseif j.live then
 		j.motor.Transform *= CFrame.new(0, -y, 0)
 	else
-		j.motor.C0 = j.base * CFrame.new(0, -y, 0)
+		j.motor.C0 *= CFrame.new(0, -y, 0)
 	end
 end
 
