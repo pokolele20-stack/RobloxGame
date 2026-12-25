@@ -915,7 +915,7 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 	-- Прицел и кнопки.
 	local free = phase == "ride" and film == nil
 	throwing.frame.Visible, ring.Visible = free, free
-	off.frame.Visible = phase == "ride"
+	off.frame.Visible = film == nil
 	local device = Controls.device()
 	UserInputService.MouseIconEnabled = not (free and device == "keys")
 	if not free then

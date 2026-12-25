@@ -66,6 +66,21 @@ if what == "seats" then
 		RunView.leave() task.wait()
 	end
 	return done()
+elseif what == "beside" then
+	-- shoot.sh pair:beside_1: чужие сани на двоих с обочины. Пассажир сам стоит у себя в лагере, рисуется только дублёр.
+	local third = person("Mika", { Running = true, Rides = 22 }, human("3FA34D", "C68642", "2B2B4A")) third.UserId = 33
+	table.insert(env.players, third)
+	for k, v in { Running = true, Pal = 33, Team = "storm_wolf:normal:25,snow_markhor:normal:25", Sled = "sled_husky", Plot = 2 } do pal.attrs[k] = v end
+	root.CFrame = CFrame.new(0, -600, 0)
+	local Way = mod("Path")
+	for i = 1, 60 do
+		local f = Way.frame(300 + i * 3, 4, 0)
+		other.HumanoidRootPart.CFrame = f * CFrame.new(0, 5.5, 0)
+		cam.CFrame = CFrame.lookAt((f * CFrame.new(20, 9, 12)).Position, (f * CFrame.new(0, 4, 0)).Position)
+		frame(1 / 30, true)
+		if i % 20 == 0 then shot(`beside{i // 20}`, "3d") end
+	end
+	return done()
 elseif what == "drive" then
 	begin(true) go(5.4, true)
 elseif what == "film" then
@@ -80,13 +95,19 @@ else
 	-- Тот же заезд дважды: каюр пишет ленту, пассажир смотрит. catch и wild случаются у обоих на одном месте.
 	local tape, i = {}, 1
 	local function feed() while tape[i] and tape[i].t + 0.1 <= clock do if tape[i].name == "Pair.Drive" then on["Pair.Tape"](tape[i][1], tape[i][2]) end i += 1 end end
-	local function trap() if what == "catch" and s.d > 450 and not s.caught then hold = nil s.ghost = 0 s.lead = -1 end end
+	local since, called = 0, false
+	local function trap()
+		if (what == "catch" or what == "bo") and s.d > 450 and not s.caught and s.revives == 0 then hold = nil s.ghost = 0 s.lead = -1 end
+		-- bo: через секунду после поимки каюр зовёт Бо.
+		if what == "bo" and s.caught then since += 1 / FPS if since > 2.6 and not called then called = true if tape[1] then task.wait(2.2) end RunView.revive() end end
+	end
 	local driver = arg[4] == "me" -- смотрит каюр
 	begin(true) hold = 60
 	if not driver then
-		go(if what == "wild" then 40 elseif what == "catch" then 12 else 14, false, trap)
+		go(if what == "wild" then 40 elseif what == "catch" then 12 elseif what == "bo" then 24 else 14, false, trap)
 		tape = wire wire = {}
-		RunView.leave() clock = 0
+		if what == "bo" or what == "catch" then task.wait(2.2) end -- окно поимки первого прохода открывается по настоящим часам
+		RunView.leave() clock = 0 since, called = 0, false
 		begin(false) hold = 60
 	end
 	go(6.5, false, feed)
@@ -100,9 +121,10 @@ else
 	elseif what == "stun" then
 		for _ = 1, 4 do go(0.75, false, feed) PairView.throw(true) end
 		go(2.4, true, function(q) feed() if q > 0.1 and q < 0.2 then PairView.throw(true) end end)
-	elseif what == "catch" then
+	elseif what == "catch" or what == "bo" then
 		for _ = 1, 600 do feed() trap() if s.caught or s.lead < 6 then break end step() end
-		go(3, true, function() feed() trap() end)
+		if what == "bo" then go(2.3, false, function() feed() trap() end) end
+		go(if what == "bo" then 9 else 3, true, function() feed() trap() end)
 	elseif what == "gui" then
 		-- shoot.sh pair:gui_1_start[_phone][_ru]: экран пассажира, карточка игрока, приглашение, итог.
 		local tail = (if table.find(arg, "phone") then "_phone" else "") .. (if table.find(arg, "ru") then "_ru" else "")

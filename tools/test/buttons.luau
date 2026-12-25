@@ -485,6 +485,9 @@ do
 end
 local function join(name, id, o)
 	local input = { InputBegan = signal(), InputChanged = signal(), InputEnded = signal(), TouchTap = signal(), JumpRequest = signal(), WindowFocusReleased = signal(), TouchEnabled = o.touch == true, KeyboardEnabled = o.touch ~= true, MouseEnabled = o.touch ~= true, GamepadEnabled = false }
+	function input.GetMouseLocation()
+		return C.mouse or C.view / 2
+	end
 	function input.GetFocusedTextBox()
 		return C.typing
 	end
@@ -3112,6 +3115,153 @@ local function snow()
 end
 
 ---------------------------------------------------------------------------
+-- 12в. Сани на двоих: сначала каюр я, а друг кидается, потом наоборот
+---------------------------------------------------------------------------
+local function pair()
+	local friend = newPlayer("Friend", 104)
+	friend.mute, friend.Parent = true, Players
+	friend.Character.HumanoidRootPart.Anchored = true
+	friend.Character:PivotTo(CFrame.new(600, 5, 600))
+	table.insert(here, friend)
+	Players.PlayerAdded:Fire(friend)
+	local his = till(function() return P.get(friend) end, 10)
+	his.Intro, his.Speed, his.Settings.g_done, data.Settings.g_done, data.Intro, data.Speed = true, 1e4, true, true, true, 1e4
+	sync()
+	local SimS, TapeS = server.require(RS.Shared.Sim), server.require(RS.Shared.Tape)
+	local function says(name, ...)
+		local r = remotes:FindFirstChild(name)
+		if r.ClassName == "RemoteFunction" then
+			return r.OnServerInvoke(friend, wire(...))
+		end
+		r.OnServerEvent:Fire(friend, wire(...))
+		return nil
+	end
+	local function heard(name)
+		for i = #friend.heard, 1, -1 do
+			if friend.heard[i][1] == name then
+				return friend.heard[i][2] or true
+			end
+		end
+		return nil
+	end
+	local function on(screen, name)
+		local o = C.gui[screen]:FindFirstChild(name, true)
+		return if o and C.made[o] then o else nil
+	end
+
+	-- Я каюр.
+	task.wait(0.6)
+	tap("сани: игрок из списка", till(function() return find(friend.DisplayName, C.gui.Camp) end), function() return on("Duel", "Ask") end)
+	tap("сани: позвать к себе", till(function() return find(L.t("pair_ask"), C.gui.Duel) end), function() return heard("Duel.Invite") and heard("Duel.Invite").ride == true end)
+	check("сани: жду ответа", till(function() return find(L.t("duel_stop"), C.gui.Duel) and not find(L.t("pair_ask"), C.gui.Duel) end), screenNow())
+	C.sim = nil
+	says("Duel.Answer", true, 1)
+	check("сани: еду", till(function() return RunView.active and heard("Pair.Start") end, 4), screenNow())
+	check("сани: у друга нет экрана, ждём", till(function() return shows(L.t("duel_watch", "Friend"), "Pair") end, 4), screenNow())
+	says("Pair.Ready")
+	C.speed = 2
+	check("сани: поехали", till(function() return heard("Pair.Go") and C.sim and C.sim.t > 0.5 end, 10), screenNow())
+	check("сани: у каюра нет кнопок пассажира", not find(L.t("pair_off"), C.gui.Pair))
+	check("сани: лента идёт другу", till(function() return heard("Pair.Tape") end))
+	for i = 1, 5 do
+		says("Pair.Throw", 1, 0.1, 0)
+		says("Pair.Hit", 1)
+		task.wait(0.7)
+	end
+	check("сани: попадания дошли до каюра", till(function() return C.sim.dazed == 5 end, 2), C.sim.dazed)
+	local out = catch()
+	check("сани: поймали", out, screenNow())
+	C.speed = 1
+	tap("сани: сдаться", find(L.t("give_up"), C.gui.Over), function() return heard("Pair.End") end, 4)
+	check("сани: другу итог с монетами", heard("Pair.End") and heard("Pair.End").distance > 100 and heard("Pair.End").hits == 5, heard("Pair.End") and heard("Pair.End").hits)
+	tap("сани: в лагерь", till(function() return find(L.t("camp"), C.gui.Over) end), function() return not sheet() and go() end)
+
+	-- Друг каюр, я пассажир. Ленту пишет проверка.
+	local wheel = nil
+	local function drives()
+		local start = till(function() return heard("Pair.Start") end)
+		says("Pair.Ready")
+		if not check("сани: меня везут", start and till(function() return heard("Pair.Go") end, 6)) then
+			return nil
+		end
+		local r = start.run
+		local s, reel, me = SimS.new(r.seed, r.stats, r.intro, r.done, r.home, r.open, r.calm), TapeS.new(), { part = 1 }
+		me.s, wheel = s, me
+		task.spawn(function()
+			-- Сцена с пинком идёт и у него.
+			local stop = os.clock() + 3.4
+			while os.clock() < stop do task.wait() end
+			local last = os.clock()
+			while wheel == me and not s.caught do
+				task.wait()
+				local now = os.clock()
+				while last < now and not s.caught do
+					last += 1 / 60 / C.speed
+					if me.free then s.lead = -5 end
+					local help = nil
+					for i = (me.seen or 0) + 1, #friend.heard do
+						if friend.heard[i][1] == "Pair.Help" then help = friend.heard[i][2] end
+					end
+					me.seen = #friend.heard
+					local dt, eaten = TapeS.write(reel, 1 / 60, 1 / 60, { steer = 0, jump = false, nitro = false, help = help })
+					TapeS.ride(s, dt, eaten)
+					if TapeS.full(reel, true) or s.caught then
+						local part, b = TapeS.cut(reel, s)
+						me.part = part
+						says("Pair.Drive", part, b)
+					end
+				end
+			end
+		end)
+		return me
+	end
+	friend.heard = {}
+	ahead += 700
+	says("Duel.Ask", player.UserId, 1, true)
+	check("сани: друг зовёт", till(function() return shows(L.t("pair_wants"), "Duel") end), screenNow())
+	tap("сани: сажусь", till(function() return find(L.t("pair_yes"), C.gui.Duel) end), function() return RunView.active and heard("Pair.Start") end, 4)
+	C.speed = 2
+	local me = drives()
+	check("сани: еду пассажиром", me and till(function() return on("Pair", "Throw") and find(L.t("pair_off"), C.gui.Pair) and C.sim.t > 1 end, 12), screenNow())
+	check("сани: кнопок каюра нет", not find(L.t("nitro"), C.gui.Ride) and not find(L.t("jump"), C.gui.Ride))
+	-- Мышь на середине зверя.
+	local beast = C.mod("Guard").rig:node("Body").Position:Lerp(C.mod("Guard").rig:node("Head").Position, 0.4)
+	local spot = WS.CurrentCamera:WorldToViewportPoint(beast)
+	local real = WS.CurrentCamera.ViewportSize
+	C.mouse = Vector2.new(spot.X / real.X * C.view.X, spot.Y / real.Y * C.view.Y)
+	task.wait(0.1)
+	local throw = on("Pair", "Throw")
+	tap("сани: бросок", throw, function() return heard("Pair.Thrown") end)
+	check("сани: попал", till(function() return heard("Pair.Help") end, 3), screenNow())
+	tap("сани: сойти", on("Pair", "HopOff"), function() return not RunView.active and go() and heard("Pair.Off") end, 4)
+	wheel = nil
+	says("Run.Finish", if me then me.part else 1, buffer.create(8))
+
+	-- Ещё раз, до поимки: лист пассажира.
+	friend.heard = {}
+	ahead += 700
+	C.speed = 1
+	says("Duel.Ask", player.UserId, 1, true)
+	press(till(function() return find(L.t("pair_yes"), C.gui.Duel) end))
+	C.speed = 2
+	me = drives()
+	check("сани: снова еду", me and till(function() return on("Pair", "Throw") and C.sim.t > 6 end, 15), screenNow())
+	if me then
+		till(function() return me.s.caught end, 25)
+		check("сани: поймали обоих", till(function() return C.sim.caught end, 6), screenNow())
+		check("сани: пассажир ждёт каюра", till(function() return shows(L.t("duel_watch", "Friend"), "Pair") end, 6), screenNow())
+		C.speed = 1
+		says("Run.Finish", me.part, buffer.create(8))
+		tap("сани: лист закрыть", till(function() return on("Duel", "Ok") end, 6), function() return not on("Duel", "Ok") and not RunView.active and go() end, 4)
+	end
+	wheel = nil
+	table.remove(here, table.find(here, friend))
+	friend.Parent = nil
+	Players.PlayerRemoving:Fire(friend)
+	friend.Character:Destroy()
+end
+
+---------------------------------------------------------------------------
 -- 13. Есть ли в коде кнопка, которую проверка не видела или не нажала
 ---------------------------------------------------------------------------
 local places, pressed, count = {}, {}, 0
@@ -3129,6 +3279,8 @@ local ok, err = pcall(function()
 	if HALF == 3 then
 		snow()
 		duel()
+	elseif HALF == 4 then
+		pair()
 	elseif HALF == 1 then
 		guide()
 		camp()
