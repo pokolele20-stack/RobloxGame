@@ -1,0 +1,85 @@
+{
+ "id": "kit_hill_shroom",
+ "kit": true,
+ "look": "kit_shroom",
+ "assetId": 122255004933451,
+ "mark": "0c8357634d0f",
+ "slots": {
+  "Vio": "#8F55FF",
+  "VioL": "#C9A0FF",
+  "VioD": "#5A2BC4",
+  "Pink": "#FF5CAE",
+  "PinkL": "#FFAAD6",
+  "PinkD": "#B92C80",
+  "Blue": "#4C9BFF",
+  "BlueL": "#A4D8FF",
+  "BlueD": "#2A5CD6",
+  "Red": "#FF4632",
+  "RedL": "#FF8A4A",
+  "RedD": "#AE1B38",
+  "Stem": "#FFE9C4",
+  "Stem2": "#FFC2A3",
+  "Stem3": "#D988B4",
+  "Gill": "#3B2A7E",
+  "Root": "#A25C7C",
+  "RootL": "#E89A8E",
+  "RootD": "#613069",
+  "Moss": "#4FD089",
+  "MossL": "#B4F060",
+  "MossD": "#1E8A7C",
+  "Spot": "#FFF6E2",
+  "Dark": "#2A1B4A",
+  "Wood": "#A9683F",
+  "Gold": "#FFC23A",
+  "Glow": "#5CFFD0",
+  "GlowWarm": "#FFDF5E",
+  "GlowPink": "#FF7FE6"
+ },
+ "props": {
+  "hill_shroom_up": {
+   "size": [
+    124.77,
+    98.36,
+    223.31
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 9166
+  },
+  "hill_shroom_pit": {
+   "size": [
+    121.6,
+    26.06,
+    146.7
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 2917
+  },
+  "hill_shroom_land": {
+   "size": [
+    117.56,
+    23.85,
+    64.22
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 2502
+  }
+ }
+}

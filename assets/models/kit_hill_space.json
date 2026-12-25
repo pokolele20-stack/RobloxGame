@@ -1,0 +1,86 @@
+{
+ "id": "kit_hill_space",
+ "kit": true,
+ "look": "kit_space",
+ "assetId": 87848586577799,
+ "mark": "5725bf9147f1",
+ "slots": {
+  "Rock": "#8F84E0",
+  "RockL": "#CFC4FF",
+  "RockD": "#54469C",
+  "Dust": "#F3EEFF",
+  "Moon": "#FFE3A3",
+  "MoonL": "#FFF8E0",
+  "MoonD": "#E9A867",
+  "MoonS": "#8C5FB8",
+  "Hull": "#F4F1FF",
+  "Hull2": "#B7BBEA",
+  "Steel": "#5E66B0",
+  "Navy": "#23245C",
+  "Cry": "#3FC4FF",
+  "CryL": "#BDF3FF",
+  "CryD": "#2C68E0",
+  "Pink": "#FF63CF",
+  "PinkL": "#FFC2F0",
+  "PinkD": "#A534C4",
+  "Gold": "#FFC23A",
+  "GoldD": "#D97F24",
+  "Fire": "#FF7A28",
+  "FireD": "#C93A3F",
+  "Peach": "#FFB18C",
+  "Coral": "#FF7088",
+  "Plum": "#8E3FB0",
+  "Bone": "#FBF1E0",
+  "Bone2": "#CDB7E0",
+  "Glow": "#7DF6FF",
+  "GlowPink": "#FF7BF3",
+  "GlowWarm": "#FFDD55"
+ },
+ "props": {
+  "hill_space_up": {
+   "size": [
+    124.0,
+    97.08,
+    224.11
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 8864
+  },
+  "hill_space_pit": {
+   "size": [
+    124.94,
+    33.77,
+    147.75
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 2409
+  },
+  "hill_space_land": {
+   "size": [
+    109.6,
+    28.29,
+    71.6
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 2406
+  }
+ }
+}

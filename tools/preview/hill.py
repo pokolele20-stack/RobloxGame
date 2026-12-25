@@ -14,6 +14,6 @@ else:
         for key in ('up', 'pit', 'land'):
             if f'{name}_{key}' in shelf.props: parts += shelf.put(f'{name}_{key}', mat(b['spots'][key]))
         if f'{name}_seg' in shelf.props:
-            for c in b['spots']['seg']: parts += shelf.put(f'{name}_seg', mat(c))
+            for c in b['spots']['seg']: parts += shelf.put(f'{name}_seg', mat(c) @ move(0, 0, -10))     # место в сцене записано у начала секции, в игре её середина на 10 дальше
         shots.append({**{k: b[k] for k in ('view', 'fog', 'sky', 'clock', 'gloom', 'gui', 'cam')}, 'parts': parts, 'name': f'hs{w}_{i}'})
     sheet(render(f'hs{w}', shots), ['сбоку', 'подъезд', 'снизу', 'подъём', 'подъём сбоку', 'гребень', 'полёт', 'полёт сбоку', 'посадка'], 3, 960, out / f'hill{w}.jpg')
