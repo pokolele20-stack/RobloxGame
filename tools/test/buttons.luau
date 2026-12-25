@@ -1114,7 +1114,7 @@ end
 ---------------------------------------------------------------------------
 -- 1. Новый игрок: фильм, первая погоня с обучением, первый итог
 ---------------------------------------------------------------------------
-stores.LB_Best_v2 = { ["555"] = Http:JSONEncode({ v = 4321 }) }
+stores.LB_Best_v3 = { ["555"] = Http:JSONEncode({ v = 4321 }) }
 stores.LB_Rebirths_v1 = { ["556"] = Http:JSONEncode({ v = 7 }) }
 local function first()
 	check("фильм начался", till(function() return Film and Film.active end, 40))
@@ -1923,7 +1923,7 @@ local function garage()
 	coins(300)
 	counted("гараж")
 	tap("купить сани", onCard(name("sled_husky")), function() return data.Sleds.sled_husky and data.Sled == "sled_husky" and money() < 300 end)
-	check("новые сани быстрее и вместительнее", till(function() return State.data.stats.cruise > plain(data.Up, "sled_start").cruise and State.data.stats.basket == Balance.sleds.sled_husky.basket end), Http:JSONEncode(State.data.stats))
+	check("новые сани быстрее и вместительнее", till(function() return State.data.stats.force > plain(data.Up, "sled_start").force and State.data.stats.basket == Balance.sleds.sled_husky.basket end), Http:JSONEncode(State.data.stats))
 	check("купленные сани показаны на доске", till(function() return shows(L.t("sled_new"), "Pops") end))
 	tap("надеть другие сани", till(function() return onCard(name("sled_start"), L.t("wear")) end), function() return data.Sled == "sled_start" end)
 	check("сани далёкого мира: сказано, куда доехать", shows(L.t("garage_zone", L.t("z_pine")), "Windows") and not onCard(name("sled_moss")))
@@ -2928,7 +2928,7 @@ local function duel()
 							want, top = x, open * 10 - math.abs(x - s.x)
 						end
 					end
-					local dt, eaten = TapeS.write(reel, 1 / 60, 1 / 60, { steer = if good then math.clamp((want - s.x) / 4, -1, 1) else 0, jump = false, nitro = good and s.energy > 0.8 })
+					local dt, eaten = TapeS.write(reel, 1 / 60, 1 / 60, { steer = if good then Sim.toward(s, want) else 0, jump = false, nitro = good and s.energy > 0.8 })
 					TapeS.ride(s, dt, eaten)
 					if reel.age >= Rules.PIECE or s.caught or s.done then
 						says("Duel.Tape", TapeS.cut(reel, s))

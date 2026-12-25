@@ -33,7 +33,7 @@ me.attrs.Snowman = nil go(1)
 Windows.open("settings") shot("su_set" .. tail) Windows.close()
 local s
 do local old = Sim.new Sim.new = function(...) s = old(...) return s end end
-mod("Controls").read = function() return { steer = math.clamp((14 - s.x) / 5, -1, 1), jump = false, nitro = false } end
+mod("Controls").read = function() return { steer = Sim.toward(s, 14), jump = false, nitro = false } end
 Hud.show(false)
 RunView.begin(false, 5, State.data.stats, nil, nil, nil, nil, nil, { { n = "NordicFox_2010", u = 22, d = 505, s = 1 } })
 pal.attrs.Running = true

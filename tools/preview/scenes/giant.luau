@@ -82,9 +82,9 @@ for k = 1, math.floor((9.5 + slow) * 32) do
 	if g and not HIT then
 		local to = if g.shape == "wind" then 4 else Strike.free(g, s.x, 2) or Strike.free(g, s.x, 0.6) -- против ветра рулят к середине, у змейки проезд уже
 		local wait = if mode == "lesson" then 0.5 else 0.45
-		go.steer = if to and g.t > wait then math.clamp((to - s.x) / 4, -1, 1) else 0
+		go.steer = if to and g.t > wait then Sim.toward(s, to) else 0
 		go.jump = g.shape == "wave" and (Strike.span(g.blows[1], g.t) - s.d) / (s.v + g.blows[1].run) < 0.3
-	else go.steer, go.jump = if g and g.t > 0.3 and not g.hit and g.shape == "wind" then -1 elseif g and g.t > 0.3 and not g.hit then math.clamp((g.blows[1].x - s.x) / 4, -1, 1) else 0, false end -- едут прямо в метку
+	else go.steer, go.jump = if g and g.t > 0.3 and not g.hit and g.shape == "wind" then -1 elseif g and g.t > 0.3 and not g.hit then Sim.toward(s, g.blows[1].x) else 0, false end -- едут прямо в метку
 	frame(1 / 32, false)
 	if k == 40 then TrackView.open(s.d - 50, s.d + v * 5) end
 	local G = Giants.now()

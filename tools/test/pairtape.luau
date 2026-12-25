@@ -39,7 +39,7 @@ for n = 1, 60 do
 			-- Рывок: насколько сдвиг за кадр не похож на скорость саней.
 			if last and not b.caught and before == b.revives and clock > calm then
 				local v = (b.d - last) * his
-				if v < b.v * 0.25 then stops += 1 end
+				if v < b.v * 0.25 and clock < 124 then stops += 1 end
 				if lastV and b.slow <= 0 and math.abs(b.v - (lastV[2])) < 6 then table.insert(jumps, math.abs(v - lastV[1]) / math.max(b.v, 1)) end
 				lastV = { v, b.v }
 			else lastV = nil end

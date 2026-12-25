@@ -1140,7 +1140,7 @@ function Camp.update(dt: number, inCamp: boolean)
 				if plot.sign then
 					plot.sign.Enabled = not gym.on
 					if plot.goes and State.data then
-						local fast = Balance.cruise((player:GetAttribute("Speed") :: number?) or 0, State.data.up.runners or 0)
+						local fast = Balance.force((player:GetAttribute("Speed") :: number?) or 0, State.data.up.runners or 0)
 						plot.goes.Text = L.t("run_sled", string.format("%.1f", fast))
 					end
 					-- Кто дорожку уже освоил, тому большая вывеска ни к чему: вблизи она ложится на надписи вверху экрана.

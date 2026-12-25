@@ -110,7 +110,7 @@ elseif arg == "legs" then
 	Hud.home = function() return false end
 	me.Character = real real.Parent = WS root = real.HumanoidRootPart
 	for c in dolls do c.Parent = nil end
-	Controls.read = function() return { steer = math.clamp((14 - s.x) / 5, -1, 1), jump = false, nitro = false } end
+	Controls.read = function() return { steer = Sim.toward(s, 14), jump = false, nitro = false } end
 	RunView.begin(false, 5, State.data.stats, nil, nil, nil, nil, nil, { { n = "Olaf", u = 22, d = 520, s = 1 } })
 	for _ = 1, 150 do s.ghost = 9 s.lead = 90 frame(1 / 30, false) end
 	s.d = 440 s.ghost = 9

@@ -4,12 +4,12 @@
 local Double = require(script.Parent.Double)
 
 local Rider = {}
-local KEYS = { "hip", "knee", "arm", "fold", "splay", "lean", "neck", "turn", "tip" }
+local KEYS = { "hip", "knee", "arm", "fold", "splay", "lean", "neck", "turn", "tip", "twist", "skew" }
 export type Rider = { d: Double.Double, at: { [string]: number }, v: { [string]: number }, t: number }
 
 -- Чем занят: числа позы. Сидя ноги вперёд, руки на поручне.
-local SIT = { hip = 1.5, knee = 1.4, arm = 1.1, fold = 0.35, splay = 0.05, lean = 0.05, neck = 0, turn = 0, tip = 0 }
-local STAND = { hip = 0, knee = 0, arm = 0.08, fold = 0.15, splay = 0.1, lean = 0, neck = 0, turn = 0, tip = 0 }
+local SIT = { hip = 1.5, knee = 1.4, arm = 1.1, fold = 0.35, splay = 0.05, lean = 0.05, neck = 0, turn = 0, tip = 0, twist = 0, skew = 0 } -- skew: левая рука вперёд, правая назад
+local STAND = { hip = 0, knee = 0, arm = 0.08, fold = 0.15, splay = 0.1, lean = 0, neck = 0, turn = 0, tip = 0, twist = 0, skew = 0 }
 
 function Rider.new(who: Model?): Rider?
 	local d = Double.cast(who)
@@ -32,7 +32,7 @@ local function move(r: Rider, dt: number, base: { [string]: number }, want: { [s
 end
 local function pose(r: Rider, wave: number, hop: number): Double.Pose
 	local a = r.at
-	return { hip = { a.hip, a.hip }, knee = { a.knee, a.knee }, arm = { a.arm + wave, a.arm - wave }, fold = a.fold, splay = a.splay, lean = a.lean, neck = a.neck, turn = a.turn, tip = a.tip, hop = hop }
+	return { hip = { a.hip, a.hip }, knee = { a.knee, a.knee }, arm = { a.arm + wave + a.skew, a.arm - wave - a.skew }, fold = a.fold, splay = a.splay, lean = a.lean, neck = a.neck, turn = a.turn, tip = a.tip, twist = a.twist, hop = hop }
 end
 
 -- В санях. seat: место сиденья. want: что отличается от обычной посадки, wave: размах рук.

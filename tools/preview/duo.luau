@@ -32,10 +32,10 @@ local function wheel(s, slip)
 	for i = math.floor(s.d / 200), math.floor((s.d + 110) / 200) do for _, it in Sim.chunk(s, i) do
 		if (it.kind == "block" or it.kind == "roller") and it.d > s.d + 3 and it.d < s.d + 100 and (not best or it.d < best.d) then best = it end
 	end end
-	if best and not (slip and best.id % slip == 0) then local top = -1e9 for x = -21, 21, 3 do local open = 11
+	if best and not (slip and best.id % slip == 0) then local top = -1e9 for x = -18, 18, 18 do local open = 11
 		for _, it in Sim.chunk(s, math.floor(best.d / 200)) do if (it.kind == "block" or it.kind == "roller") and math.abs(it.d - best.d) < 7 then open = math.min(open, math.abs(Sim.itemX(it, s.t + (it.d - s.d) / math.max(s.v, 60)) - x)) end end
 		if open * 10 - math.abs(x - s.x) * 0.6 > top then want, top = x, open * 10 - math.abs(x - s.x) * 0.6 end end end
-	return math.clamp((want - s.x) / 6, -1, 1)
+	return Sim.toward(s, want)
 end
 local FPS = 30
 local each = nil -- что делать после каждого шага

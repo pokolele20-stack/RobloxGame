@@ -20,6 +20,7 @@ local Controls = require(script.Parent.Controls)
 local DuelEnd = require(script.Parent.DuelEnd)
 local DuelHud = require(script.Parent.DuelHud)
 local DuelRider = require(script.Parent.DuelRider)
+local Sway = require(script.Parent.Sway)
 local DuelTrack = require(script.Parent.DuelTrack)
 local Env = require(script.Parent.Env)
 local Fx = require(script.Parent.Fx)
@@ -63,7 +64,7 @@ end
 type Phase = "off" | "build" | "ride" | "over" | "podium"
 -- Гонщик на экране. held: сколько секунд как пойман, skid: сколько сани ещё проедут, cam: с какой стороны от саней камера в поимке.
 type Side = {
-	i: number, party: any, rider: DuelRider.Rider?, guard: any, gone: number, held: number, skid: number, swing: number, flight: boolean, hit: number, coast: number, bones: number, mood: Animator.Mood, look: number, wave: number,
+	i: number, party: any, rider: DuelRider.Rider?, lurch: Sway.Body, guard: any, gone: number, held: number, skid: number, swing: number, flight: boolean, hit: number, coast: number, bones: number, mood: Animator.Mood, look: number, wave: number,
 }
 local phase: Phase = "off"
 local info: Info = nil :: any
@@ -133,7 +134,7 @@ local function side(i: number, team: { Party.Member }, who: Model?, world: numbe
 	local party: any = Party.new(team, Rules.SLED)
 	party.loud = i == 1
 	DuelTrack.on()
-	return { i = i, party = party, rider = DuelRider.new(who), guard = guard, gone = -1, held = 0, skid = 0, swing = 1, flight = false, hit = 0, coast = 0, bones = 0, mood = "idle", look = 0, wave = 0 }
+	return { i = i, party = party, rider = DuelRider.new(who), lurch = Sway.body(), guard = guard, gone = -1, held = 0, skid = 0, swing = 1, flight = false, hit = 0, coast = 0, bones = 0, mood = "idle", look = 0, wave = 0 }
 end
 
 -- Клетчатая линия через обе дорожки и стойки с флагами по краям.
@@ -349,6 +350,8 @@ local function react(s: Side, state: Sim.State, events: { Sim.Event })
 		elseif e.kind == "ramp" or e.kind == "jump" then
 			s.flight = e.kind == "ramp"
 			play("jump", if s.flight then 0.8 else nil)
+		elseif e.kind == "lane" then
+			play("lane")
 		elseif e.kind == "land" then
 			s.flight = false
 			play("land")
@@ -402,10 +405,11 @@ local function seat(s: Side, dt: number, state: Sim.State?, vx: number, y: numbe
 	elseif rushing then
 		p = { lean = 0.5, arm = 1.5, fold = 0.1, neck = 0.35 }
 	else
-		p = { lean = 0.08, turn = math.clamp(-vx / 70, -0.5, 0.5) }
+		local k = math.clamp(vx / 60, -1, 1)
+		p = { lean = 0.1 + 0.16 * math.abs(k), turn = -0.65 * k, twist = -0.25 * k, skew = 0.5 * k, fold = 0.35 + 0.35 * math.abs(k) }
 	end
 	p.turn = (p.turn or 0) + s.look
-	DuelRider.sit(r, dt, s.party:seatFrame() * CFrame.Angles(0, 0, math.clamp(-vx / 260, -0.22, 0.22)), p, if s.wave > 0 then 0.35 else 0)
+	DuelRider.sit(r, dt, s.party:seatFrame() * CFrame.Angles(0, 0, math.clamp(Sway.step(s.lurch, dt, vx, -0.016, 11, 0.5), -0.5, 0.5)), p, if s.wave > 0 then 0.35 else 0)
 end
 
 local LATE = 0.22 -- соперник выезжает чуть позже меня: не строем

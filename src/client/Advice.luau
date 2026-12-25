@@ -23,7 +23,7 @@ end
 -- Больше ли монет, чем стоит. По порядку: сначала то, что покупается за монеты.
 function Advice.all(data: any): { Stat }
 	local out: { Stat } = {}
-	local cruise = data.stats.cruise :: number
+	local cruise = data.stats.force :: number
 	local function paid(id: string, pic: string, name: string, now: string, next: string?, cost: number?, ask: { any })
 		table.insert(out, { id = id, pic = pic, name = name, what = L.t("st_" .. id), now = now, next = next, cost = cost, can = cost ~= nil and data.coins >= cost, ask = ask, window = "upgrades", max = cost == nil })
 	end

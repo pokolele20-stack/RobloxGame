@@ -1,0 +1,197 @@
+--!strict
+-- Как люди в санях отвечают на дорогу: каюр валится в поворот, друга за его спиной кидает наружу, а от двух рывков подряд он вылетает за борт и висит на одной руке.
+local Double = require(script.Parent.Double)
+local DuelRider = require(script.Parent.DuelRider)
+local Film = require(script.Parent.PairFilm)
+local Move = require(script.Parent.SnowMove)
+local Path = require(script.Parent.Path)
+local Man = require(script.Parent.SnowMan)
+local Fx = require(script.Parent.Fx)
+local Sound = require(script.Parent.Sound)
+local Env = require(script.Parent.Env)
+
+local Sway = {}
+local V3, A = Vector3.new, CFrame.Angles
+local sin, cos, exp, pi, clamp = math.sin, math.cos, math.exp, math.pi, math.clamp
+
+local function ease(u: number): number
+	u = clamp(u, 0, 1)
+	return u * u * (3 - 2 * u)
+end
+
+---------------------------------------------------------------------------
+-- Качка
+---------------------------------------------------------------------------
+-- a: крен тела, плюс влево по ходу саней. Рывок саней вбок толкает маятник, дальше он качается сам.
+export type Body = { a: number, v: number, was: number }
+function Sway.body(): Body
+	return { a = 0, v = 0, was = 0 }
+end
+-- push: насколько тело отстаёт от саней, минус значит само валится в поворот. rate и calm: частота и затухание.
+function Sway.step(b: Body, dt: number, vx: number, push: number, rate: number, calm: number): number
+	b.v += clamp(vx - b.was, -90, 90) * push
+	b.was = vx
+	local n = math.max(1, math.ceil(dt * 120))
+	local h = dt / n
+	for _ = 1, n do
+		b.v += (-rate * rate * b.a - 2 * calm * rate * b.v) * h
+		b.a += b.v * h
+	end
+	return b.a
+end
+
+---------------------------------------------------------------------------
+-- Каюр
+---------------------------------------------------------------------------
+-- pose: готовая поза из сцены. hug: 0..1 пойманы. cheer: радуется. calm: сани докатываются. back: насколько он тянет руку назад к другу, side: с какой стороны тот висит.
+export type Mood = { pose: { [string]: number }?, hug: number, cheer: boolean?, calm: boolean?, back: number?, side: number? }
+type Sled = { v: number, vx: number, y: number, vy: number, slow: number, nitro: number, boost: number, duck: number }
+function Sway.driver(r: DuelRider.Rider, b: Body, dt: number, s: Sled, party: any, m: Mood)
+	local a = Sway.step(b, dt, s.vx, -0.016, 11, 0.5)
+	local p: { [string]: number }
+	local wave, low = 0, 0
+	local back = m.back or 0
+	if m.pose then
+		p = m.pose
+	elseif m.hug > 0.1 then
+		p = { lean = 0.75, arm = 2.3, fold = 1.1, splay = -0.1, neck = -0.4 }
+	elseif m.calm then
+		p = { lean = 0.02 }
+	elseif s.duck > 0 then
+		p = { lean = 1.25, arm = 1.9, fold = 0.35, neck = 0.55, hip = 1.75, knee = 1.9 }
+		low = 0.5
+	elseif s.slow > 0.45 then
+		p = { lean = 0.5 * sin(r.t * 9), arm = 1.5 + 0.5 * sin(r.t * 14), splay = 0.35, neck = -0.2 }
+	elseif s.y > 0.8 then
+		-- Взлетел: привстал и вскинул руки, на спуске подбирается к посадке.
+		local down = clamp(-s.vy / 40, 0, 1)
+		p = { arm = 2.2 - 0.9 * down, splay = 0.45 - 0.25 * down, lean = -0.22 + 0.4 * down, hip = 1.15 + 0.35 * down, knee = 0.8 + 0.6 * down, neck = 0.1 }
+	elseif m.cheer then
+		p, wave = { arm = 2.6, splay = 0.25, neck = 0.15, lean = -0.05 }, 0.3
+	elseif s.nitro > 0 or s.boost > 0 then
+		p = { lean = 0.5, arm = 1.5, fold = 0.1, neck = 0.35 }
+	else
+		-- Вожжи: рука со стороны поворота тянет к себе, другая отпускает, взгляд уходит туда же раньше тела.
+		local k = clamp(s.vx / 60, -1, 1)
+		p = { lean = 0.1 + 0.16 * math.abs(k), turn = -0.65 * k, twist = -0.25 * k, skew = 0.5 * k, fold = 0.35 + 0.35 * math.abs(k), neck = 0.03 * sin(r.t * 2.3), arm = 1.1 + 0.04 * sin(r.t * 7) }
+	end
+	if back > 0 and not m.pose then
+		-- Оглянулся и тянет другу руку.
+		local way = -(m.side or 1)
+		p.turn = 1.35 * way * back
+		p.twist = 0.7 * way * back
+		p.skew = (p.skew or 0) + 0.9 * way * back
+		p.splay = 0.05 + 0.75 * back
+		p.lean = -0.1
+	end
+	local roll = clamp(a, -0.5, 0.5) - 0.16 * back * (m.side or 1)
+	DuelRider.sit(r, dt, party:seatFrame() * CFrame.new(0, -0.4 - low, -1.5 - 0.4 * m.hug) * A(0, 0, roll), p, wave)
+end
+
+-- Сам игрок в санях не виден: вместо него дублёр, которого можно согнуть как угодно. Соседи видят настоящего.
+function Sway.hide(k: number)
+	local char = Env.player.Character
+	for _, part in if char then char:GetDescendants() else {} do
+		if part:IsA("BasePart") then
+			part.LocalTransparencyModifier = k
+		end
+	end
+end
+
+---------------------------------------------------------------------------
+-- За бортом
+---------------------------------------------------------------------------
+-- side: -1 слева от саней, 1 справа. kicked: сколько раз уже чиркнул ногами по снегу.
+export type Slip = { t: number, side: number, kicked: number, said: number, from: CFrame? }
+local OUT, PULL, IN, DONE = 0.2, 1.05, 1.5, 1.85 -- вылетел, полез обратно, перевалился через борт, пришёл в себя
+local SKIPS = { 0.24, 0.5, 0.74, 0.96 } -- когда ноги бьют по снегу
+Sway.DONE = DONE
+
+function Sway.slip(side: number): Slip
+	Sound.play("oops")
+	return { t = 0, side = side, kicked = 0, said = 0, from = nil }
+end
+-- Насколько он сейчас за бортом: 0..1.
+function Sway.out(p: Slip?): number
+	return if p then ease(p.t / OUT) * (1 - ease((p.t - PULL) / (IN - PULL))) else 0
+end
+
+-- Летит за санями, как флаг: рука на борту, ноги сзади и сбоку, бьются по снегу.
+local function hang(p: Slip): (Film.Flat, CFrame)
+	local t, m = p.t, p.side
+	local w = t * 17
+	local jolt = 0 -- удар ног о снег подбрасывает всё тело
+	for _, at in SKIPS do
+		if t > at then
+			jolt += exp(-(t - at) * 7) * sin((t - at) * 15)
+		end
+	end
+	local pull = ease((t - PULL + 0.3) / 0.3) -- подтягивается
+	local loose = 1 - 0.55 * pull
+	-- Одна рука держится за борт, вторая машет. Он сидит спиной вперёд, но за борт его разворачивает лицом к саням.
+	local free = 1.5 + 1.0 * sin(w * 0.62)
+	local grip, other = 3.0 - 0.5 * pull, free * (1 - pull) + 2.7 * pull
+	local left = m > 0 -- держится той рукой, что ближе к борту
+	local pose = Film.flat({
+		hip = { 0.15 + 0.75 * loose * sin(w) + 0.5 * pull, 0.15 - 0.75 * loose * sin(w) + 0.5 * pull }, knee = { 0.75 + 0.55 * sin(w + 1.1), 0.75 - 0.55 * sin(w + 1.1) },
+		arm = if left then { grip, other } else { other, grip }, folds = if left then { 0.08 + 0.9 * pull, 0.5 } else { 0.5, 0.08 + 0.9 * pull }, wide = if left then { 0.1, 1.1 * loose } else { 1.1 * loose, 0.1 },
+		lean = -0.2 + 0.15 * sin(w * 0.5), neck = 0.55, turn = 0.35 * sin(w * 0.4),
+	})
+	-- Тело вытянуто от борта вбок и назад и слегка мотается. Вниз лицом: снег летит прямо в него.
+	local flap = 0.16 * sin(t * 8.5) * loose
+	local up = V3(-m * (0.62 - 0.2 * pull + flap), 0.24 + 0.3 * pull - 0.2 * jolt, -0.78).Unit
+	local look = V3(-m * 0.35, -0.95, -0.25)
+	local right = look:Cross(up).Unit
+	local rel = CFrame.fromMatrix(Vector3.zero, right, up, right:Cross(up).Unit) * A(0, 0.35 * sin(t * 6.3) * loose, 0)
+	return pose, CFrame.new(0, 0.55 * jolt, 0) * rel
+end
+
+-- Ставит друга, пока он за бортом. sit: его обычная поза, seat: где он сидит (корень тела). Возвращает false, когда всё кончилось.
+function Sway.pal(p: Slip, d: Double.Double, dt: number, party: any, sit: Film.Flat, seat: CFrame): boolean
+	p.t += dt
+	local t, m = p.t, p.side
+	if t >= DONE then
+		return false
+	end
+	local frame: CFrame = party.frame
+	local wide = party.sled.size.X / 2
+	local rail = frame * V3(m * wide * 0.92, party.hind.Y * 0.62, party.hind.Z + 0.2)
+	local flop, rel = hang(p)
+	local go, home = ease(t / OUT), ease((t - PULL) / (IN - PULL))
+	-- После возвращения мотает головой и держится обеими руками.
+	local dizzy = ease((t - IN + 0.1) / 0.15) * (1 - ease((t - DONE + 0.22) / 0.22))
+	local calm = table.clone(sit)
+	calm[5] += (0.45 - calm[5]) * dizzy
+	calm[6] += (0.45 - calm[6]) * dizzy
+	calm[9] += (0.5 - calm[9]) * dizzy
+	calm[10] += (0.5 - calm[10]) * dizzy
+	calm[13] += 0.7 * sin(t * 24) * dizzy
+	calm[12] += 0.25 * dizzy
+	local out = go * (1 - home)
+	Film.put(d, Film.mix(calm, flop, out), nil, frame.Rotation * rel)
+	-- Ладонь остаётся на борту, тело висит на ней.
+	local hand = Move.hand(d.model, if m > 0 then "Left" else "Right") or d.root.Position
+	local over = CFrame.new(rail - hand + d.root.Position) * d.root.CFrame.Rotation
+	local at = seat:Lerp(over, out)
+	-- Через борт перелетает дугой: и наружу, и обратно, а не сквозь него.
+	at += Vector3.yAxis * (1.6 * sin(pi * clamp(t / OUT, 0, 1)) + 2.3 * sin(pi * clamp((t - PULL) / (IN - PULL), 0, 1)))
+	-- Плюхнулся на место.
+	at += Vector3.yAxis * (-0.5 * exp(-9 * math.max(0, t - IN)) * sin(16 * math.max(0, t - IN)))
+	d.root.CFrame = at
+	local skip = SKIPS[p.kicked + 1]
+	if skip and t > skip then
+		p.kicked += 1
+		local feet = (at * CFrame.new(0, -2.8, 0)).Position
+		local floor = Path.frame(Path.START_Z - feet.Z).Position.Y
+		Man.puff(V3(feet.X, floor + 0.4, feet.Z), 1.3)
+		Fx.burst(CFrame.new(feet.X, floor + 0.4, feet.Z), 10, { color = Color3.new(1, 1, 1), size = 2, life = 0.45, speed = 22, smoke = true })
+		Sound.play("land", 1.35 + 0.1 * p.kicked, 0.5)
+	end
+	if p.said == 0 and t > IN - 0.04 then
+		p.said = 1
+		Sound.play("snow_shake", 1.1, 0.7)
+	end
+	return true
+end
+
+return Sway

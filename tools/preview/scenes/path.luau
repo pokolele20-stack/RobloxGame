@@ -63,7 +63,7 @@ Controls.read = function()
 		end end
 		if free and math.abs(x - s.x) < near then target, near = x, math.abs(x - s.x) end
 	end
-	return { steer = p.steer or math.clamp((target - s.x) / 4, -1, 1), jump = p.jump or false, nitro = p.nitro or false }
+	return { steer = p.steer or Sim.toward(s, target), jump = p.jump or false, nitro = p.nitro or false }
 end
 local function step(sec, live) for _ = 1, math.max(1, math.floor(sec * 30 + 0.5)) do _G.Step(1 / 30) if live then task.wait(1 / 30) end end end
 if part == 1 then

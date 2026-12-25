@@ -159,8 +159,8 @@ function Move.step(dt: number)
 end
 
 -- Где ладонь: из неё вылетает снежок.
-function Move.hand(char: Model): Vector3?
-	local hand = (char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm")) :: BasePart?
+function Move.hand(char: Model, side: string?): Vector3?
+	local hand = (char:FindFirstChild((side or "Right") .. "Hand") or char:FindFirstChild((side or "Right") .. " Arm")) :: BasePart?
 	return if hand then hand.CFrame * Vector3.new(0, -hand.Size.Y * 0.6, 0) else nil
 end
 

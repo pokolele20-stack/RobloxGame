@@ -18,7 +18,7 @@ local function to(d)
 		for i = math.floor(s.d / 200), math.floor((s.d + 130) / 200) do for _, it in Sim.chunk(s, i) do
 			if it.d > s.d + 4 and it.d < s.d + 100 and it.kind == "block" and math.abs(it.x) < 14 then target = if it.x > 0 then -10 else 10 end
 		end end
-		Controls.read = function() return { steer = math.clamp((target - s.x) / 4, -1, 1), jump = false, nitro = false } end
+		Controls.read = function() return { steer = Sim.toward(s, target), jump = false, nitro = false } end
 		_G.Step(1 / 30)
 	end
 end

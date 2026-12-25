@@ -55,12 +55,12 @@ Config.Daily = {
 Config.Leaderboard = {
 	writeSeconds = 120,
 	refreshSeconds = 120,
-	-- v2: в прежних таблицах могли остаться подделанные расстояния.
+	-- v2: в прежних таблицах могли остаться подделанные расстояния. v3: с 25.12.2026 миры длиннее, старые метры с новыми не сравнить.
 	boards = {
-		Best = { storeName = "LB_Best_v2", period = "all", topN = 50 },
+		Best = { storeName = "LB_Best_v3", period = "all", topN = 50 },
 		Rebirths = { storeName = "LB_Rebirths_v1", period = "all", topN = 50 },
 		Wins = { storeName = "LB_Wins_v1", period = "weekly", topN = 50 }, -- гонки вдвоём
-		Week = { storeName = "LB_Week_v2", period = "weekly", topN = 50 },
+		Week = { storeName = "LB_Week_v3", period = "weekly", topN = 50 },
 	} :: { [string]: any },
 }
 

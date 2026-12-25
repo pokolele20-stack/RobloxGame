@@ -12,6 +12,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared.Balance)
+local Zones = require(Shared.Zones)
 local Plots = require(Shared.Plots)
 local Config = require(ReplicatedStorage:WaitForChild("LihFolkConfig")) :: any
 local Secrets = require(ServerStorage:WaitForChild("LihFolkSecrets")) :: any
@@ -296,6 +297,12 @@ function Watch.loaded(player: Player, profile: any)
 	if not mark.Steps then
 		mark.Steps = true
 		data.Journey.Step += if data.Journey.Step > 1 then 1 else 0
+		PlayerData.MarkDirty(profile)
+	end
+	-- 25.12.2026 миры стали длиннее. Рекорд один раз переводится: та же доля того же мира.
+	if not mark.Long then
+		mark.Long = true
+		data.Best = Zones.moved(data.Best)
 		PlayerData.MarkDirty(profile)
 	end
 	-- До 23.12.2026 расстояние присылал клиент. Старый рекорд один раз срезается до того, что возможно с этими санями;

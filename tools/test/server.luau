@@ -100,7 +100,7 @@ local function ride(start, o)
 		end
 		local w = s.wild
 		local want = if w then (if o.away then (if w.x > 0 then -20 else 20) else w.x) else 20 * math.sin(s.t)
-		local input = { steer = math.clamp((want - s.x) / 4, -1, 1), jump = false, nitro = s.energy > 0.8, revive = saved }
+		local input = { steer = Sim.toward(s, want), jump = false, nitro = s.energy > 0.8, revive = saved }
 		saved = false
 		if o.before then o.before(input, s) end
 		local dt, eaten = Tape.write(reel, 1 / 60, (o.dt or 1 / 60), input)
@@ -378,7 +378,7 @@ do
 	workspace:SetAttribute("YetiEvent", os.time() + 1000)
 	s, out, last = ride(begin(), { secs = 90, away = true, before = function(input, s) -- за яйцами: на любой трассе их больше, чем мест
 		for i = math.floor(s.d / Track.CHUNK), math.floor(s.d / Track.CHUNK) + 1 do for _, it in Sim.chunk(s, i) do
-			if it.kind == "egg" and it.d > s.d and not s.taken[it.id] then input.steer = math.clamp((it.x - s.x) / 4, -1, 1) return end
+			if it.kind == "egg" and it.d > s.d and not s.taken[it.id] then input.steer = Sim.toward(s, it.x) return end
 		end end
 	end })
 	workspace:SetAttribute("YetiEvent", 0)

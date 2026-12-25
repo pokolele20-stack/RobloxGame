@@ -94,7 +94,7 @@ local function chest(rig: Rig.Rig): CFrame
 end
 
 function Party.new(team: { Member }, sled: string): Party
-	local self: any = setmetatable({ pets = {}, lines = {}, pitch = 0, yaw = 0, bank = 0, cower = 0, tilt = 0, gust = 0, gustV = 0, frame = CFrame.identity, sway = 0, swayV = 0, clock = 0, past = {}, jolt = nil }, Party)
+	local self: any = setmetatable({ pets = {}, lines = {}, pitch = 0, yaw = 0, bank = 0, cower = 0, tilt = 0, tiltV = 0, nose = 0, noseV = 0, wasV = 0, dip = 0, dipV = 0, fell = 0, gust = 0, gustV = 0, frame = CFrame.identity, sway = 0, swayV = 0, clock = 0, past = {}, jolt = nil }, Party)
 	self.sled = Rig.new(sled, Rig.tall(sled) * SLED)
 	self.seat = ((self.sled.model:GetAttribute("seat") :: Vector3?) or Vector3.new(0, 2.4, 0.6)) * SLED
 	self.hind = self.seat + (HIND[sled] or Vector3.new(0, 3, 3))
@@ -165,6 +165,10 @@ function Party.new(team: { Member }, sled: string): Party
 	self.snow = Make.emitter(self.holder, { color = Color3.new(1, 1, 1), size = 2.2, life = 0.7, speed = 14, spread = 40, rate = 40, smoke = true, gravity = -6 })
 	self.fire = Make.emitter(self.holder, { color = flame, color2 = Color3.fromHex("FF6BF2"), size = 4.5, life = 0.4, speed = 30, spread = 18, rate = 90, glow = 1 })
 	self.fire.Enabled = false
+	-- Снег из-под полоза, пока сани уходят на соседнюю полосу.
+	self.edge = Make.anchor(CFrame.identity, Rig.root)
+	self.carve = Make.emitter(self.edge, { color = Color3.new(1, 1, 1), size = 2.6, life = 0.55, speed = 34, spread = 16, rate = 130, smoke = true, gravity = -40 })
+	self.carve.Enabled = false
 	self.trails = {}
 	for side = -1, 1, 2 do
 		local a, b = Instance.new("Attachment"), Instance.new("Attachment")
@@ -264,7 +268,22 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		vx = 0
 	end
 	self.wasX = x
-	self.tilt += (vx / 60 - self.tilt) * k
+	-- Крен и нос на пружинах: сани ложатся в поворот, выравниваются с перелётом, задирают нос на разгоне и клюют им при ударе.
+	self.noseV += math.clamp(v - self.wasV, -40, 40) * 0.075
+	self.wasV = v
+	if self.fell < -20 and y <= 0.05 then
+		self.dipV = self.fell * 0.3 -- приземлились: просели и подскочили
+	end
+	local n = math.max(1, math.ceil(dt * 120))
+	for _ = 1, n do
+		local h = dt / n
+		self.tiltV += ((vx / 52 - self.tilt) * 340 - self.tiltV * 17) * h
+		self.tilt += self.tiltV * h
+		self.noseV += (-self.nose * 110 - self.noseV * 9) * h
+		self.nose += self.noseV * h
+		self.dipV += (-self.dip * 380 - self.dipV * 15) * h
+		self.dip += self.dipV * h
+	end
 	-- Боковой ветер: сани и звери кренятся по нему и мелко дрожат.
 	local wind = if s then Sim.wind(s) else 0
 	-- Порыв валит с размаху, а когда стих, упряжка качается обратно за середину и успокаивается.
@@ -283,9 +302,13 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 			self.jolt = nil
 		end
 	end
+	-- Мелкая дрожь дороги под полозьями.
+	local rough = if air then 0 else math.clamp(v / 80, 0, 1.4)
+	hop += math.max(self.dip, -0.45) + 0.09 * rough * math.noise(d / 7, 3)
 	local at = Path.frame(d, math.clamp(x + slip, -27, 27), y + 0.1 + hop)
-	self.frame = at * spin * CFrame.Angles(0, self.yaw, 0) * CFrame.Angles(self.pitch + if air then 0.1 else 0, -self.tilt * 0.35, -self.tilt * 0.3 + self.bank + gust * 0.42)
-	self.frame += Vector3.yAxis * (self.sled.size.X * 0.4 * math.abs(math.sin(gust * 0.42))) -- кренится через полоз, а не сквозь дорогу
+	local roll = -self.tilt * 0.3 + self.bank + 0.014 * rough * math.noise(d / 9, 11)
+	self.frame = at * spin * CFrame.Angles(0, self.yaw, 0) * CFrame.Angles(self.pitch + math.clamp(self.nose, -0.24, 0.16) + 0.011 * rough * math.noise(d / 11, 7) + if air then 0.1 else 0, -self.tilt * 0.33, roll + gust * 0.42)
+	self.frame += Vector3.yAxis * (self.sled.size.X * 0.4 * math.abs(math.sin(gust * 0.42 + roll))) -- кренится через полоз, а не сквозь дорогу
 	if self.loot then
 		self.loot:place(self:seatFrame() * CFrame.new(0, 1, -2.1))
 	end
@@ -296,10 +319,14 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	for _, trail in self.trails do
 		trail.Enabled = not air
 	end
+	local out = -math.sign(vx)
+	self.carve.Enabled = not air and v > 20 and math.abs(vx) > 22
+	self.edge.CFrame = self.frame * CFrame.new(out * self.sled.size.X * 0.42, 0.3, self.sled.size.Z * 0.12) * CFrame.Angles(-0.35, 0, -out * 0.85)
 	-- Прыжок бежит по упряжке волной: каждый ряд чуть позже.
 	-- tau: фаза прыжка по высоте и скорости саней. Полёт симметричный, поэтому середина там, где скорость ноль.
 	local vy = (y - (self.lastY or y)) / math.max(dt, 0.001)
 	self.lastY = y
+	self.fell = if y > 0.05 then vy else 0
 	local tau: number? = nil
 	if y > 0.4 and not flight then
 		tau = math.clamp(0.5 - vy / (2 * math.sqrt(vy * vy + 210 * y)), 0, 1)
@@ -438,6 +465,7 @@ function Party.destroy(self: any)
 		line:Destroy()
 	end
 	self.holder:Destroy()
+	self.edge:Destroy()
 	self.dust:Destroy()
 end
 

@@ -38,6 +38,8 @@ local Make = require(script.Parent.Make)
 local Rescue = require(script.Parent.Rescue)
 local PairView = require(script.Parent.PairView)
 local PairTape = require(script.Parent.PairTape)
+local Sway = require(script.Parent.Sway)
+local DuelRider = require(script.Parent.DuelRider)
 
 local RunView = { active = false }
 
@@ -75,6 +77,8 @@ local HERO_TEAM = "inferno_dragon:normal:16,astral_leviathan:normal:13,spirit_st
 type Beastie = { rig: Rig.Rig, x: number, gap: number, far: number, ring: Frame, label: TextLabel, board: BillboardGui, pic: string, out: number?, won: boolean, from: number?, hop: Leap.Hop, side: number }
 local wild: Beastie? = nil
 local rider: Humanoid? = nil -- кто посажен в сани
+local me: DuelRider.Rider? = nil -- его дублёр: его и видно в санях
+local lurch, hug = Sway.body(), 0
 
 local function character(): (BasePart?, Humanoid?)
 	local char = Env.player.Character
@@ -118,6 +122,15 @@ local function ridden(velocity: Vector3)
 	end
 	local duck = if phase == "caught" or phase == "waiting" then party.cower else 0
 	hold(party:seatFrame() * CFrame.new(0, 1.6, -0.9 * duck) * CFrame.Angles(-0.35 * duck, 0, 0) * party:reel(), velocity)
+end
+
+local function drive(dt: number, s: Sim.State)
+	local r = me
+	if r then
+		hug += ((if phase == "caught" or phase == "waiting" or phase == "saved" then 1 else 0) - hug) * (1 - math.exp(-dt * 9))
+		Sway.hide(1)
+		Sway.driver(r, lurch, dt, s, party, { hug = hug, calm = phase == "won" or phase == "gate" })
+	end
 end
 
 local flight = false -- сани летят с трамплина, а звери уже внизу
@@ -252,6 +265,9 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 		(party :: any):update(0, s.d, s.x, 0, 0, 0, "idle")
 		PairView.begin(pair, s, party)
 	end
+	if not pair then
+		me, lurch, hug = DuelRider.new(nil), Sway.body(), 0
+	end
 	Hud.runStart(sim :: any, intro)
 	Sound.play("roar")
 	Sound.music("run")
@@ -260,6 +276,11 @@ end
 local function stop()
 	phase = "off"
 	PairView.finish()
+	if me then
+		DuelRider.destroy(me)
+		me = nil
+		Sway.hide(0)
+	end
 	SnowTrail.finish()
 	Lessons.reset()
 	RunView.active = false
@@ -549,6 +570,12 @@ local function react(s: Sim.State, events: { Sim.Event })
 		elseif e.kind == "ramp" then
 			flight = true
 			Sound.play("jump", 0.8)
+		elseif e.kind == "lane" then
+			Sound.play("lane", 0.94 + math.random() * 0.12)
+		elseif e.kind == "swerve" then
+			PairView.swerve(e.value :: number)
+		elseif e.kind == "duck" then
+			Sound.play("lane", 0.7)
 		elseif e.kind == "jump" then
 			Sound.play("jump")
 		elseif e.kind == "land" then
@@ -752,6 +779,7 @@ function RunView.update(dt: number)
 			Hud.skip(Rescue.canSkip())
 		end
 		PairView.step(dt, s, party, phase, nil)
+		drive(dt, s)
 		ridden(Vector3.zero)
 		if not go then
 			return
@@ -905,6 +933,7 @@ function RunView.update(dt: number)
 		Sound.ride(if phase == "start" then 30 else s.v, s.y > 0.4)
 	end
 	Alive.home = party.frame -- сюда летит собранное
+	drive(dt, s)
 	ridden(if phase == "ride" or phase == "won" or phase == "gate" then party.frame.LookVector * s.v else Vector3.zero)
 
 	if tail > 0 then

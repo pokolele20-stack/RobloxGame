@@ -83,8 +83,8 @@ Controls.read = function()
 	for i = math.floor(s.d / 200), math.floor((s.d + 130) / 200) do for _, it in Sim.chunk(s, i) do
 		if it.d > s.d + 4 and it.d < s.d + 130 and (it.kind == "block" or it.kind == "roller") and not s.taken[it.id] and (not best or it.d < best.d) then best = it end
 	end end
-	local want = if s.wild then s.wild.x elseif best then (if best.x > s.x then best.x - 13 else best.x + 13) else 0
-	return { steer = math.clamp((want - s.x) / 4 + (rand() - 0.5) * 0.2, -1, 1), jump = rand() < 0.01, nitro = s.energy > 0.8 and rand() < 0.1 }
+	local want = if s.wild then s.wild.x elseif best then (if best.x > -4 then best.x - 18 else best.x + 18) else 0
+	return { steer = Sim.toward(s, want), jump = rand() < 0.01, nitro = s.energy > 0.8 and rand() < 0.1 }
 end
 
 local SCENES = Runs.SCENES or { out = 2.35, catch = 2.1, border = 0.8 }

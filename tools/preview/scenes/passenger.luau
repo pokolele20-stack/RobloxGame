@@ -24,7 +24,7 @@ State.set(state({ speed = 4000, pets = pets, team = t, runs = 9, sled = "sled_hu
 local s, party
 do local old = Sim.new Sim.new = function(...) s = old(...) return s end end
 do local old = Party.new Party.new = function(...) party = old(...) return party end end
-Controls.read = function() return { steer = math.clamp(-s.x / 6, -1, 1), jump = false, nitro = false } end
+Controls.read = function() return { steer = Sim.toward(s, 0), jump = false, nitro = false } end
 local lead = 60
 local function go(sec) for _ = 1, math.floor(sec * 30 + 0.5) do s.lead = lead s.ghost = 9 frame(1 / 30, false) end end
 local function pose(d, at, p) d.soft = 1 Double.act(d, CFrame.identity, p) d.root.CFrame = at end

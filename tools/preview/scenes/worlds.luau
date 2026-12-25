@@ -17,7 +17,7 @@ local function drive(sec)
 		if best then local bs = -1e9 for x = -21, 21, 7 do local clear = 99
 			for _, it in Sim.chunk(s, math.floor(best.d / 200)) do if (it.kind == "block" or it.kind == "roller") and math.abs(it.d - best.d) < 8 then clear = math.min(clear, math.abs(Sim.itemX(it, s.t) - x)) end end
 			local sc = math.min(clear, 12) * 10 - math.abs(x - s.x) if sc > bs then bs, target = sc, x end end end
-		Controls.read = function() return { steer = math.clamp((target - s.x) / 4, -1, 1), jump = false, nitro = false } end
+		Controls.read = function() return { steer = Sim.toward(s, target), jump = false, nitro = false } end
 		frame(1 / 30)
 	end
 end

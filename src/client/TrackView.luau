@@ -183,7 +183,7 @@ end
 
 -- Стоит ли предмет на месте великана: сколько места ему нужно, видно по его файлу в giants.
 local function near(spot: Strike.Spot, d: number, x: number): boolean
-	local zone, pace = spot.zone, Balance.yetiPace(spot.d)
+	local zone, pace = spot.zone, Balance.paceAt(spot.d)
 	local side = if zone == 8 and spot.dice[1] < 0.5 then -1 else 1
 	x *= side
 	if x < HALF - 1 or x > HALF + 135 then

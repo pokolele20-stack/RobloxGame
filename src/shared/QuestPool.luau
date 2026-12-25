@@ -11,7 +11,7 @@ local pool: { { Quest } } = {
 		{ id = "drill3", kind = "drill", goal = 3, en = "Train 3 pets", ru = "Потренируй 3 питомцев", reward = { item = "treat", count = 2 } },
 	},
 	{
-		{ id = "dist20k", kind = "distance", goal = 20000, en = "Drive 20,000 m", ru = "Проедь 20 000 м", reward = { item = "egg_crystal", count = 1 } },
+		{ id = "dist20k", kind = "distance", goal = 12000, en = "Drive 12,000 m", ru = "Проедь 12 000 м", reward = { item = "egg_crystal", count = 1 } },
 		{ id = "hatch6", kind = "hatch", goal = 6, en = "Open 6 eggs", ru = "Открой 6 яиц", reward = { item = "potion_luck", count = 1 } },
 		{ id = "wild6", kind = "wild", goal = 6, en = "Catch 6 wild pets", ru = "Поймай 6 диких зверей", reward = { item = "egg_crystal", count = 2 } },
 		{ id = "smash15", kind = "smash", goal = 15, en = "Break 15 obstacles", ru = "Сломай 15 препятствий", reward = { item = "egg_crystal", count = 1 } },

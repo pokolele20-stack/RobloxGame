@@ -6,6 +6,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Sim = require(Shared:WaitForChild("Sim"))
 local Track = require(Shared:WaitForChild("Track"))
 local Strike = require(Shared:WaitForChild("Strike"))
+local LANE = require(Shared:WaitForChild("Balance")).LANE
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"))
 local Env = require(script.Parent.Env)
 local State = require(script.Parent.State)
@@ -183,8 +184,8 @@ local function look(s: Sim.State, input: Sim.Input)
 					continue
 				end
 				local way = false -- есть ли в ряду проезд
-				for x = -20, 20 do
-					way = way or clear(s, item, x)
+				for lane = -1, 1 do
+					way = way or clear(s, item, lane * LANE)
 				end
 				local id = if way then "steer" elseif fresh("jump") then "jump" else "mush"
 				if fresh(id) and far < DO[id].from and far > DO[id].wait and math.abs(item.x - s.x) < item.r + 5 then
@@ -220,12 +221,14 @@ function Lessons.update(real: number, s: Sim.State, input: Sim.Input): number
 		local need = DO[l.id]
 		if need then
 			local item = l.item :: Track.Item
-			local acted = if l.id == "steer" then clear(s, item, s.x) elseif l.id == "jump" then s.air else s.nitro > 0
+			local acted = if l.id == "steer" then clear(s, item, s.lane * LANE) and math.abs(s.x - s.lane * LANE) < 7 elseif l.id == "jump" then s.air else s.nitro > 0
 			want = if far > need.wait then 0.16 else 0.02
-			if l.id == "steer" and math.abs(input.steer) > 0.2 then
+			if l.id == "steer" and math.abs(s.vx) > 6 then
 				want = 0.6
 			elseif (l.id == "jump" and input.jump) or (l.id == "mush" and input.nitro) then
 				want, scale = 1, 1
+			elseif l.id == "steer" and input.steer ~= 0 then
+				want, scale = 0.6, 0.6 -- нажал: сани уходят сразу, а не ждут, пока время разгонится
 			end
 			if acted or far < 4 or l.real > PATIENCE then
 				finish()
@@ -234,8 +237,8 @@ function Lessons.update(real: number, s: Sim.State, input: Sim.Input): number
 		elseif l.id == "giant" then
 			-- Время еле идёт, пока сани на метке. Ушёл: дальше почти как обычно, чтобы увидеть сам удар.
 			local g = s.giant
-			local safe = g ~= nil and Strike.clear(g, s.x, 0.5)
-			want = if safe then 0.7 elseif math.abs(input.steer) > 0.2 then 0.5 else 0.2
+			local safe = g ~= nil and Strike.clear(g, s.lane * LANE, 0.5)
+			want = if safe then 0.7 elseif math.abs(s.vx) > 6 then 0.5 else 0.2
 			if not g or safe and l.real > 1.4 or l.real > PATIENCE or g.t > Strike.WARN - 0.25 then
 				finish()
 				want = 1

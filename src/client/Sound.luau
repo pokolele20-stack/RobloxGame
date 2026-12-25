@@ -8,7 +8,7 @@ local Assets = require(Shared:WaitForChild("Assets"))
 local SoundMap = require(Shared:WaitForChild("SoundMap"))
 
 -- Громкость там, где она отличается от обычной 0.7.
-local VOLUME: { [string]: number } = { coin = 0.34, click = 0.5, near = 0.5, step = 0.5, crash = 0.95, roar = 1, caught = 1, wild = 0.8, zone = 0.8, win = 0.6, bo_hit = 1, bo_growl = 0.95, bo_gallop = 0.85, bo_fly = 0.6, bo_breath = 0.6 }
+local VOLUME: { [string]: number } = { coin = 0.34, click = 0.5, near = 0.5, lane = 0.45, step = 0.5, crash = 0.95, roar = 1, caught = 1, wild = 0.8, zone = 0.8, win = 0.6, bo_hit = 1, bo_growl = 0.95, bo_gallop = 0.85, bo_fly = 0.6, bo_breath = 0.6 }
 local VOICES = 3
 local MUSIC = 0.4
 

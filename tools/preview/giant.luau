@@ -186,11 +186,11 @@ for k = 1, 60 * 14 do
 	local g = s.giant
 	local steer, jump = 0, false
 	if g and MODE == "hit" and g.t > 0.3 and not g.hit then
-		steer = if g.shape == "wind" then -1 else math.clamp((g.blows[1].x - s.x) / 4, -1, 1) -- прямо в метку
+		steer = if g.shape == "wind" then -1 else Sim.toward(s, g.blows[1].x) -- прямо в метку
 	end
 	if g and MODE == "dodge" then
 		local to = if g.shape == "wind" then 4 else Strike.free(g, s.x, 2) or Strike.free(g, s.x, 0.6) -- у змейки проезд уже
-		steer = if to and g.t > 0.4 then math.clamp((to - s.x) / 4, -1, 1) else 0
+		steer = if to and g.t > 0.4 then Sim.toward(s, to) else 0
 		jump = g.shape == "wave" and (Strike.span(g.blows[1], g.t) - s.d) / (s.v + g.blows[1].run) < 0.3
 	end
 	local events = Sim.step(s, 1 / 60, { steer = steer, jump = jump, nitro = false })
