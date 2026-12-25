@@ -1,5 +1,5 @@
 """Препятствия мира 4 «пустыня».
-ob_pit песчаная воронка: вал радиусом 20 с костями и обломками, внутри закрученный песок (узел Spin крутится вокруг вертикали) и тёмное горло радиусом 9; ob_column резная колонна поперёк полосы, длина 13, радиус 3,5, узел Roll вокруг X;
+ob_pit песчаная воронка: вал радиусом 20 с костями и обломками, внутри закрученный песок (узел Turn крутится вокруг вертикали) и тёмное горло радиусом 9; ob_column резная колонна поперёк полосы, длина 13, радиус 3,5, узел Roll вокруг X;
 ob_column_bits она же разбитая: узлы Bit1..Bit5; ob_desert_beam притолока ворот на двух пилонах-кошках, проём 7,5; ob_ammo_cactus плод кактуса."""
 import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from ob_kit import *
@@ -9,7 +9,7 @@ def polar(r, a, z=0.0): return A(r * math.cos(a), r * math.sin(a), z)
 def bone(m, a, b, r, z=None):      # косточка с двумя парами головок
     a, b = A(*a), A(*b); d = unit(b - a); s = unit(np.cross(d, (0, 0, 1))); m.cyl(a, b, r, r, 'Cream', 6)
     for p, e in ((a, -1), (b, 1)): [m.ball(tuple(p + d * e * r * .5 + s * q * r * .85), (r * 1.15,) * 3, 'Cream' if q > 0 else 'CreamD') for q in (1, -1)]
-@K.prop(nodes={'Spin': (0, 0, .2)})
+@K.prop(nodes={'Turn': (0, 0, .2)})
 def ob_pit(m):
     n = 40; r_ = np.random.default_rng(4); w = [1 + .035 * math.sin(3 * TAU * j / n + 1) + .03 * r_.uniform(-1, 1) for j in range(n)]
     # вал: снаружи полого, гребень рваный, внутрь круче; в палитре песка мира
@@ -25,7 +25,7 @@ def ob_pit(m):
         for j in range(M): k = (j + 1) % M; quad(m, col[i][(j // 2) % 2], H[i][j], H[i][k], H[i + 1][k], H[i + 1][j], (0, 0, 1), 'dune')
     for j in range(M): tri(m, 'Ink', ((0, 0, .18), H[6][j], H[6][(j + 1) % M]), (0, 0, 1), 'dune')
     bone(m, polar(11.4, 1.0, 1.0), polar(9.2, 1.45, .7), .42); bone(m, polar(8.0, 4.1, .8), polar(6.0, 4.6, .55), .36); m.box(polar(10.6, 2.9, .9), (2.2, 1.3, 1.0), 'Turq', (14, 20, 40), .15); m.box(polar(7.2, .1, .7), (1.5, 1.2, .8), 'TerraL', (-14, 10, 70), 0); m.box(polar(12.0, 5.3, 1.0), (1.9, 1.5, 1.0), 'Lapis', (10, -16, 20), .12); m.box(polar(4.6, 2.1, .5), (1.1, .8, .6), 'Cream', (24, 8, 10), 0)
-    m.on(n0, 'Spin')
+    m.on(n0, 'Turn')
     # рёбра древнего зверя торчат из вала, рядом череп
     for i, a in enumerate((2.0, 2.24, 2.48, 2.72, 2.96)):
         h = (6.4, 8.2, 9.0, 7.6, 5.6)[i]; m.lock([polar(17.6, a, -.2), polar(18.2, a, h * .55), polar(15.8, a + .03, h * .95), polar(13.0, a + .06, h * .9)], .85, .85, (0, 0, 1), ['Cream', 'CreamD'], 'Body', 'bone', n=5, sides=6, w0=1, peak=.05, mirror=False)

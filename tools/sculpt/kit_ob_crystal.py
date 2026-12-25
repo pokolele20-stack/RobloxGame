@@ -72,7 +72,7 @@ def ob_glass_bits(m):
         rr = np.random.default_rng(s); q = [(r * .5 * rr.uniform(.75, 1.25) * math.cos(TAU * (j + .2 * s) / n), r * .5 * rr.uniform(.75, 1.25) * math.sin(TAU * (j + .2 * s) / n)) for j in range(n)]; n0 = len(m.t)
         pane(m, q, .5, 'Pink', 'GlowPink', 'White', .22, swell=.08, inner='PinkL'); m.turn(n0, (50 + 14 * i, 20 * (-1) ** i, 47 * i)); lo = min(t[1][:, 2].min() for t in m.t[n0:]); m.turn(n0, at=(x, y, -lo)); m.on(n0, f'Bit{i + 1}')
 
-@K.prop(nodes={'Spin': (0, 0, 9.3)})
+@K.prop(nodes={'Turn': (0, 0, 9.3)})
 def ob_crystal_beam(m):
     for s, pal, o2 in ((1, 'pink', 'teal'), (-1, 'teal', 'pink')):
         # балка нарастает к середине: каждый следующий кристалл выходит из-под предыдущего, острия видны
@@ -85,7 +85,7 @@ def ob_crystal_beam(m):
         gem(m, (s * 34.6, .3, 7.0), (s * .1, .04, 1), 9.6, 1.9, pal, cut=True, spin=1); gem(m, (s * 35.8, 1.8, 5.0), (s * .4, .3, 1), 7.6, 1.2, o2, spin=2, cut=True); gem(m, (s * 35.4, -1.8, 4.6), (s * .34, -.35, 1), 7.0, 1.1, o2, spin=.4)
     n0 = len(m.t); orb(m, (0, 0, 9.3), (1.2, 1.5, 1.2), 'GlowGold', 2)
     for i in range(8): a = TAU * i / 8; gem(m, (0, 0, 9.3), (math.cos(a), 0, math.sin(a)), 2.3 if i % 4 == 0 else 1.75, .62, 'amb', sides=4, neck=.5, spin=.78)
-    m.on(n0, 'Spin'); floor(m)
+    m.on(n0, 'Turn'); floor(m)
 
 @K.prop
 def ob_ammo_geode(m):
