@@ -10,7 +10,7 @@ local TAU = pi * 2
 local V3, ZERO = Vector3.new, Vector3.zero
 
 type Foot = { number }
-type Step = { on: boolean, p: Vector3, yaw: number, y: number, z: number, x: number, tilt: number, from: { number }, fresh: boolean, w: number }
+type Step = { on: boolean, p: Vector3, yaw: number, y: number, z: number, x: number, tilt: number, from: { number }, fresh: boolean, w: number, off: number }
 -- Как ходит пара: fore и back докуда ступает вперёд и назад от своего места (в длинах ноги), clear подъём, on наклон при посадке (больше нуля с пятки),
 -- off наклон на толчке (с носка), curl как сильно поджата в переносе, out вынос вбок в переносе, wide насколько шире своего места ставит.
 export type Pair = { fore: number, back: number, clear: number, on: number, off: number, curl: number, out: number, wide: number }
@@ -449,10 +449,10 @@ function Hunt.run(s: Hunter, dt: number, at: CFrame, speed: number, before: numb
 		local u = (p - (m.off[l.name] or 0)) % 1
 		local q = s.steps[l.name]
 		if not q then
-			q = { on = false, p = Vector3.zero, yaw = yaw, y = 0, z = 0, x = 0, tilt = 0, from = { 0, 0, 0, 0 }, fresh = true, w = 1 }
+			q = { on = false, p = Vector3.zero, yaw = yaw, y = 0, z = 0, x = 0, tilt = 0, from = { 0, 0, 0, 0 }, fresh = true, w = 1, off = duty }
 			s.steps[l.name] = q
 			if u < duty then
-				q.on, q.p = true, here * V3(l.a.X, 0, l.a.Z)
+				q.on, q.p = true, here * V3(l.a.X, 0, l.a.Z - fore + u * cycle) -- там, где была бы, если бы бежал давно
 			end
 		end
 		local spot = if q.on then here:PointToObjectSpace(q.p) else Vector3.zero
@@ -460,6 +460,7 @@ function Hunt.run(s: Hunter, dt: number, at: CFrame, speed: number, before: numb
 		if q.on and (u >= duty or spot.Z - l.a.Z > back + 0.35 * len) then
 			q.on = false
 			q.from = { q.y, q.z, q.tilt, q.x }
+			q.off = min(u, duty)
 		end
 		if u < duty and not q.on and not q.fresh and (before - (m.off[l.name] or 0)) % 1 > u then
 			q.on, q.yaw = true, yaw
@@ -480,9 +481,11 @@ function Hunt.run(s: Hunter, dt: number, at: CFrame, speed: number, before: numb
 			local slap, push = clamp(0.05 / long, 0.2, 0.55), clamp(1 - 0.085 / long, 0.1, 0.5)
 			q.tilt = g.on * go * (1 - ease(w / slap)) + g.off * go * ease((w - push) / (1 - push)) ^ 1.2
 		else
-			local w = if u < duty then 1 else clamp((u - duty) / (1 - duty), 0, 1)
+			-- Оторвалась раньше срока: перенос начинается с этого места, а не ждёт своей доли круга.
+			local off = min(q.off, duty)
+			local w = if u < off then 1 else clamp((u - off) / (1 - off), 0, 1)
 			q.w = w
-			local time = (1 - duty) / rate
+			local time = (1 - off) / rate
 			local z0, z1 = q.from[2], -fore
 			-- Уходит назад вместе с дорогой, выносится вперёд с запасом и перед посадкой уже едет навстречу ей.
 			local m0, m1 = v * time * 0.22, v * time * 0.3

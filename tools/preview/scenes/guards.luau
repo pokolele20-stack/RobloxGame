@@ -1,4 +1,5 @@
 -- Хранитель вблизи: guards:<мир>,enter выход из-за ворот десятью кадрами, guards:<мир>,catch бросок и захват (grab: реже, в тяжёлых мирах иначе не помещается в ответ облака), guards:<мир>,run бег рядом с санями.
+-- enter,near,1.4: посадка подряд по 1/30 с, с этой секунды выхода.
 -- look: куда смотрит, сани на трёх полосах, eye: глазами из саней.
 -- Добавка near: своя камера сбоку от хранителя, back: из-за его спины, far: с другой стороны. hand: задок саней крупно, hud: с приборами, few: выход шестью кадрами для тяжёлых миров. Без добавки камера игры.
 local Sim, Zones, Guard, Path = require(Shared.Sim), require(Shared.Zones), mod("Guard"), mod("Path")
@@ -12,7 +13,7 @@ State.set(state({ speed = 4000, pets = pets, team = t, runs = 9, sled = "sled_hu
 Controls.read = function() return { steer = 0, jump = false, nitro = false } end
 local function run(sec) for _ = 1, math.floor(sec * 60 + 0.5) do frame(1 / 60, false) end end
 local arg = "--ARG"
-local z, what, view = string.match(arg, "^(%d+),(%a+),?(%a*)$")
+local z, what, view, from = string.match(arg, "^(%d+),(%a+),?(%a*),?([%d%.]*)$")
 z = tonumber(z)
 local cam = WS.CurrentCamera
 local tag = "g" .. z .. what .. view .. "_"
@@ -47,7 +48,11 @@ if what == "enter" then
 		frame(1 / 60, false)
 	end
 	run(0.05)
-	if view == "few" or view == "eye" then
+	if tonumber(from) then -- вплотную по кадру: с какой секунды выхода
+		view = "near"
+		run(tonumber(from) :: number)
+		for _ = 1, 9 do keep() run(1 / 30) end
+	elseif view == "few" or view == "eye" then
 		for _ = 1, 6 do keep() run(0.18) end
 	else
 		for _ = 1, 12 do keep() run(0.09) end

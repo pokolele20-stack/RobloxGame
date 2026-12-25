@@ -321,9 +321,13 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	-- Пока идёт выход, хранитель держится на виду, потом занимает своё место.
 	if enter < Guard.ENTER + 0.5 then
 		lead = math.min(lead, if start and Guard.stand then lead else (ENTER[rig.id] or ENTER.forest_leshy).lead or LEAD)
+		if not start then
+			lead = math.max(lead, Guard.reach() + 16) -- выходит на середину дороги: сани не должны оказаться под ним
+		end
 	end
-	-- Отстаёт не быстрее, чем уезжают сани: назад по дороге он не скользит.
-	Guard.lead = if start then lead else math.min(Guard.lead + (lead - Guard.lead) * (1 - math.exp(-dt * 4)), Guard.lead + s.v * dt)
+	-- Отстаёт не быстрее, чем уезжают сани: назад по дороге он не скользит. После посадки с выхода тормозит треть секунды, а не встаёт в один кадр.
+	local brake = if start or enter < Guard.fly then 1 else math.clamp((enter - Guard.fly) / 0.35, 0, 1)
+	Guard.lead = if start then lead else math.min(Guard.lead + (lead - Guard.lead) * (1 - math.exp(-dt * 4)), Guard.lead + s.v * dt * brake)
 	-- Сторону меняет только далеко за камерой и когда сани прижали его надолго, а не от каждого поворота.
 	wish = if s.x * Guard.side > 8 and Guard.lead > 64 then wish + dt else 0
 	if wish > 1.2 then
@@ -402,6 +406,9 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 		local power = if start then 2 else 1.6
 		if not begun then
 			begun = true
+			if not start then
+				d = math.min(d, s.d - lead - 4) -- ещё не показался: встаёт сразу на своё место
+			end
 			over.land = d + (if start then 0 else s.v * 0.45 * (Guard.pre + Guard.fly))
 			over.even = e.y <= 0 and not start -- на ходу летит ровно, как сани под ним
 			clear(e, over.land, (gate :: any).half + rig.size.Z * 0.42, if over.even then 1 else power)

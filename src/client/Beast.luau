@@ -1310,7 +1310,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			l.step = if act then step else settle(l.name, step)
 		end
 	end
-	a.ran = fast
+	a.ran = fast and (a.ran or a.fade < 0.1) -- на бег с места, из прыжка и с посадки лапы переходят за четверть секунды
 	local free = 1 - (a.busy or 0) -- занят мордой: бить нечем (Ammo)
 	for _, s in HANDS do
 		local up, down = a[s.key] or 0, a[s.slam] or 0
@@ -1610,6 +1610,15 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	end
 	local joints: { [string]: boolean }? = if haul or act or hunt or not fast then nil else b.joints
 	local soften = 1 - exp(-dt * 38)
+	-- Хранитель сменил движение (сел с прыжка, встал, побежал): поза целиком доходит за четверть секунды, иначе руки и лапы щёлкают.
+	local melt = 1
+	if hunt and not act then
+		if a.meltMood ~= mood or a.meltFast ~= fast then
+			a.meltMood, a.meltFast, a.melt = mood, fast, 1
+		end
+		a.melt *= exp(-dt * 9)
+		melt = 1 - exp(-dt * 16) * a.melt
+	end
 	for _, node: any in rig.nodes do
 		local r = pose[node.name]
 		if r then
@@ -1619,6 +1628,8 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			elseif joints and joints[node.name] then
 				-- Суставы ног не щёлкают: резкий поворот за один кадр растягивается на два-три.
 				node.rot = node.rot:Lerp(CFrame.fromEulerAnglesYXZ(r.X, r.Y, r.Z), soften)
+			elseif melt < 0.98 then
+				node.rot = node.rot:Lerp(CFrame.fromEulerAnglesYXZ(r.X, r.Y, r.Z), melt)
 			else
 				Rig.bend(node, r)
 			end
