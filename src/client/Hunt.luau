@@ -7,15 +7,15 @@ local Hunt = {}
 
 local sin, cos, pi, abs, min, max, clamp, exp, sqrt = math.sin, math.cos, math.pi, math.abs, math.min, math.max, math.clamp, math.exp, math.sqrt
 local TAU = pi * 2
-local V3 = Vector3.new
+local V3, ZERO = Vector3.new, Vector3.zero
 
 type Foot = { number }
-type Step = { on: boolean, p: Vector3, yaw: number, y: number, z: number, x: number, tilt: number, from: { number }, fresh: boolean, w: number }
+type Step = { on: boolean, p: Vector3, yaw: number, y: number, z: number, x: number, tilt: number, from: { number }, fresh: boolean, w: number, off: number }
 -- Как ходит пара: fore и back докуда ступает вперёд и назад от своего места (в длинах ноги), clear подъём, on наклон при посадке (больше нуля с пятки),
 -- off наклон на толчке (с носка), curl как сильно поджата в переносе, out вынос вбок в переносе, wide насколько шире своего места ставит.
 export type Pair = { fore: number, back: number, clear: number, on: number, off: number, curl: number, out: number, wide: number }
 type Wave = (o: any, at: (number, number) -> number, k: number, f: number, a: any) -> ()
-type Bones = { [string]: { number } }
+type Bones = { [string]: Vector3 }
 export type Manner = {
 	slow: number, fast: number, -- шагов в секунду на малом ходу и на скорости 200
 	off: { [string]: number }, -- доля круга, на которой лапа касается дороги
@@ -35,14 +35,13 @@ local function ease(u: number): number
 	return u * u * (3 - 2 * u)
 end
 local function add(pose: Bones, name: string, x: number, y: number?, z: number?)
-	local r = pose[name] or { 0, 0, 0 }
-	pose[name] = { r[1] + x, (r[2] or 0) + (y or 0), (r[3] or 0) + (z or 0) }
+	pose[name] = (pose[name] or ZERO) + V3(x, y or 0, z or 0)
 end
 -- Меньше пружин, больше такта: на частом шаге пружина опаздывает на полкруга, и хвост с шеей живут отдельно от ног.
 local function calm(pose: Bones, name: string, k: number)
 	local r = pose[name]
 	if r then
-		pose[name] = { r[1] * k, (r[2] or 0) * k, (r[3] or 0) * k }
+		pose[name] = r * k
 	end
 end
 
@@ -225,9 +224,9 @@ local MANNER: { [string]: Manner } = {
 				local beat = sin(w + 0.45 * sin(w))
 				local fold = max(0, cos(w - 0.35))
 				local go = k * (0.75 + 0.25 * f)
-				pose["Wing" .. s .. "1"] = { go * (0.06 - 0.14 * cos(w)), -side * go * (0.3 + 0.28 * fold), side * (go * (0.16 + 0.44 * beat) + 0.1 * (1 - k)) }
-				pose["Wing" .. s .. "2"] = { 0, -side * go * (0.22 + 0.4 * fold), side * go * (0.05 + 0.24 * sin(w - 0.75)) }
-				pose["Wing" .. s .. "3"] = { 0, -side * go * 0.24 * fold, side * go * 0.28 * sin(w - 1.4) }
+				pose["Wing" .. s .. "1"] = V3(go * (0.06 - 0.14 * cos(w)), -side * go * (0.3 + 0.28 * fold), side * (go * (0.16 + 0.44 * beat) + 0.1 * (1 - k)))
+				pose["Wing" .. s .. "2"] = V3(0, -side * go * (0.22 + 0.4 * fold), side * go * (0.05 + 0.24 * sin(w - 0.75)))
+				pose["Wing" .. s .. "3"] = V3(0, -side * go * 0.24 * fold, side * go * 0.28 * sin(w - 1.4))
 			end
 			for i, name in { "Tail", "Tail2", "Tail3", "Tail4" } do
 				calm(pose, name, 0.4)
@@ -352,7 +351,7 @@ function Hunt.new(rig: any, legs: { any }): Hunter?
 			local h, k, a = nodes[one].home, nodes[two].home, nodes[three].home
 			table.insert(legs, {
 				name = name, parent = nodes[one].parent, bones = { name, name .. "2", name .. "3" }, h = h, a = a, toe = 0, heel = 0, up = 0, half = 0, room = h.Y, steep = 1.6, tight = false,
-				l1 = (k - h).Magnitude, l2 = (a - k).Magnitude, f1 = 0, f2 = 0, bend = 1, high = 0, len = ((k - h).Magnitude + (a - k).Magnitude) * 0.75, stilt = 0, side = side, off = 0, front = string.sub(root, 5, 5) == "A", down = true,
+				l1 = (k - h).Magnitude, l2 = (a - k).Magnitude, f1 = 0, f2 = 0, bend = 1, high = 0, len = ((k - h).Magnitude + (a - k).Magnitude) * 0.75, stilt = 0, side = side, off = 0, front = string.sub(root, 5, 5) == "A", down = true, arm = false, foot = { 0, 0, 0 }, step = ZERO,
 				tip = V3(a.X - k.X, 0, a.Z - k.Z).Unit,
 			})
 			s.limbs[name] = true
@@ -395,6 +394,11 @@ end
 -- Кругов в секунду. Пока он едва тронулся, шагает реже.
 function Hunt.rate(s: Hunter, speed: number): number
 	return pace(s, if s.v > 0 then s.v else speed) * (0.55 + 0.45 * clamp(speed / 30, 0, 1))
+end
+
+local WAVE = 0
+local function wave(n: number, peak: number): number
+	return cos(n * (WAVE - TAU * peak))
 end
 
 ---------------------------------------------------------------------------
@@ -445,10 +449,10 @@ function Hunt.run(s: Hunter, dt: number, at: CFrame, speed: number, before: numb
 		local u = (p - (m.off[l.name] or 0)) % 1
 		local q = s.steps[l.name]
 		if not q then
-			q = { on = false, p = Vector3.zero, yaw = yaw, y = 0, z = 0, x = 0, tilt = 0, from = { 0, 0, 0, 0 }, fresh = true, w = 1 }
+			q = { on = false, p = Vector3.zero, yaw = yaw, y = 0, z = 0, x = 0, tilt = 0, from = { 0, 0, 0, 0 }, fresh = true, w = 1, off = duty }
 			s.steps[l.name] = q
 			if u < duty then
-				q.on, q.p = true, here * V3(l.a.X, 0, l.a.Z)
+				q.on, q.p = true, here * V3(l.a.X, 0, l.a.Z - fore + u * cycle) -- там, где была бы, если бы бежал давно
 			end
 		end
 		local spot = if q.on then here:PointToObjectSpace(q.p) else Vector3.zero
@@ -456,6 +460,7 @@ function Hunt.run(s: Hunter, dt: number, at: CFrame, speed: number, before: numb
 		if q.on and (u >= duty or spot.Z - l.a.Z > back + 0.35 * len) then
 			q.on = false
 			q.from = { q.y, q.z, q.tilt, q.x }
+			q.off = min(u, duty)
 		end
 		if u < duty and not q.on and not q.fresh and (before - (m.off[l.name] or 0)) % 1 > u then
 			q.on, q.yaw = true, yaw
@@ -476,9 +481,11 @@ function Hunt.run(s: Hunter, dt: number, at: CFrame, speed: number, before: numb
 			local slap, push = clamp(0.05 / long, 0.2, 0.55), clamp(1 - 0.085 / long, 0.1, 0.5)
 			q.tilt = g.on * go * (1 - ease(w / slap)) + g.off * go * ease((w - push) / (1 - push)) ^ 1.2
 		else
-			local w = if u < duty then 1 else clamp((u - duty) / (1 - duty), 0, 1)
+			-- Оторвалась раньше срока: перенос начинается с этого места, а не ждёт своей доли круга.
+			local off = min(q.off, duty)
+			local w = if u < off then 1 else clamp((u - off) / (1 - off), 0, 1)
 			q.w = w
-			local time = (1 - duty) / rate
+			local time = (1 - off) / rate
 			local z0, z1 = q.from[2], -fore
 			-- Уходит назад вместе с дорогой, выносится вперёд с запасом и перед посадкой уже едет навстречу ей.
 			local m0, m1 = v * time * 0.22, v * time * 0.3
@@ -492,17 +499,16 @@ function Hunt.run(s: Hunter, dt: number, at: CFrame, speed: number, before: numb
 			q.x = q.from[4] + ((g.wide * len * l.side + l.inset) * go - q.from[4]) * ease(w) + g.out * go * len * l.side * sin(pi * w)
 			q.fresh = false
 		end
-		foot[l.name] = { q.y / len, q.z / len, if s.limbs[l.name] then 0 else q.tilt }
+		local f = foot[l.name]
+		f[1], f[2], f[3] = q.y / len, q.z / len, if s.limbs[l.name] then 0 else q.tilt
 		s.aside[l.name] = q.x
 		s.twist[l.name] = if q.on then clamp((q.yaw - yaw + pi) % TAU - pi, -0.6, 0.6) else (s.twist[l.name] or 0) * exp(-dt * 14)
 		s.fold[l.name] = q.tilt
 	end
 
 	o.lift -= s.crouch * s.k
-	local w = p * TAU
-	m.pose(o, function(n: number, peak: number): number
-		return cos(n * (w - TAU * peak))
-	end, s.k, clamp(v / 200, 0, 1), a)
+	WAVE = p * TAU
+	m.pose(o, wave, s.k, clamp(v / 200, 0, 1), a)
 end
 
 -- Бег кончился: лапы отпущены.
@@ -519,31 +525,27 @@ function Hunt.rest(s: Hunter, dt: number)
 end
 
 -- После пружин: хвост, шеи и крылья в такт шагу, голова гасит качку тела.
-function Hunt.after(s: Hunter, pose: Bones, kind: any, a: any, body: { number }, chest: { number }, yaw: number, nodes: any)
+function Hunt.after(s: Hunter, pose: Bones, kind: any, a: any, body: Vector3, chest: Vector3, yaw: number, nodes: any)
 	local k = s.k
 	if k < 0.01 then
 		return
 	end
-	local w = a.phase * TAU
+	WAVE = a.phase * TAU
 	local m = s.manner
 	if m.bones then
-		m.bones(pose, function(n: number, peak: number): number
-			return cos(n * (w - TAU * peak))
-		end, k, clamp(s.v / 200, 0, 1), a)
+		m.bones(pose, wave, k, clamp(s.v / 200, 0, 1), a)
 	end
 	-- Средний наклон бега голова не выправляет, только качку вокруг него.
-	local mean = a.mean or { 0, 0, 0 }
-	local now = { body[2] + chest[1], yaw + chest[2], body[3] + chest[3] }
-	for i = 1, 3 do
-		mean[i] += (now[i] - mean[i]) * 0.035
-	end
+	local mean: Vector3 = a.mean or ZERO
+	local now = V3(body.Y + chest.X, yaw + chest.Y, body.Z + chest.Z)
+	mean += (now - mean) * 0.035
 	a.mean = mean
-	local level = m.level * k
+	local off = (now - mean) * m.level * k
 	for _, x in kind.Head do
 		-- Верх шеи берёт меньшую часть, голова остальное. Beast уже гасит 0,55 наклона тела через пружину: она запаздывает, поэтому доля здесь меньше.
 		local up = nodes[x.i].parent
 		local neck = up and nodes[up].name
-		local dx, dy, dz = (now[1] - mean[1]) * level, (now[2] - mean[2]) * level, (now[3] - mean[3]) * level
+		local dx, dy, dz = off.X, off.Y, off.Z
 		if neck and pose[neck] and string.sub(neck, 1, 4) == "Neck" then
 			add(pose, neck, -0.35 * dx, -0.45 * dy, -0.3 * dz)
 			add(pose, x.name, -0.3 * dx, -0.5 * dy, -0.3 * dz)
@@ -575,12 +577,11 @@ end
 ---------------------------------------------------------------------------
 -- Нога сгибается к точке. base: кость, к которой она крепится, home: где эта кость стояла, aim: куда поставить щиколотку.
 ---------------------------------------------------------------------------
-local function euler(c: CFrame): { number }
-	local x, y, z = c:ToOrientation()
-	return { x, y, z }
+local function euler(c: CFrame): Vector3
+	return V3(c:ToOrientation())
 end
 -- Возвращает повороты бедра и голени, то, как теперь стоит голень, и на сколько щиколотка осталась ниже, чем просили.
-function Hunt.solve(s: Hunter?, l: any, base: CFrame, home: Vector3, aim: Vector3): ({ number }, { number }, CFrame, number)
+function Hunt.solve(s: Hunter?, l: any, base: CFrame, home: Vector3, aim: Vector3): (Vector3, Vector3, CFrame, number)
 	local d = base:PointToObjectSpace(aim) + home - l.h
 	-- Щиколотка не проходит вплотную к бедру: рядом с ним нога крутилась бы волчком.
 	local low, asked = -d.Y - l.down1, d.Y
@@ -621,17 +622,22 @@ end
 -- Насколько щиколотка выше дороги, когда стопа повёрнута на turn * tilt, и на сколько она отъехала, перекатываясь через нижнюю точку.
 function Hunt.stand(l: any, turn: CFrame, tilt: CFrame): (number, Vector3)
 	local best, spot = 1e9, V3(0, -l.a.Y, 0)
-	for _, q in l.sole or { spot } do
-		local y = (tilt * q).Y
-		if y < best then
-			best, spot = y, q
+	local up = tilt:VectorToObjectSpace(Vector3.yAxis)
+	if l.sole then
+		for _, q in l.sole do
+			local y = up:Dot(q)
+			if y < best then
+				best, spot = y, q
+			end
 		end
+	else
+		best = up:Dot(spot)
 	end
 	local d = turn * (spot - tilt * spot)
 	return -best, V3(d.X, 0, d.Z)
 end
 -- Стопа: want её поворот, shank голень. К пределу щиколотка подходит плавно и дальше 1,7 не выворачивается. Второе значение: встала ли, как просили.
-function Hunt.ankle(shank: CFrame, want: CFrame): ({ number }, boolean)
+function Hunt.ankle(shank: CFrame, want: CFrame): (Vector3, boolean)
 	local r = shank:Inverse() * want
 	local axis, angle = r:ToAxisAngle()
 	local over = abs(angle) - 1.25
@@ -642,10 +648,10 @@ function Hunt.ankle(shank: CFrame, want: CFrame): ({ number }, boolean)
 end
 
 -- Кость на пути от одной позы к другой. k: от 0 до 1.
-function Hunt.blend(from: { number }, to: { number }, k: number): { number }
-	return euler(CFrame.fromEulerAnglesYXZ(from[1], from[2] or 0, from[3] or 0):Lerp(CFrame.fromEulerAnglesYXZ(to[1], to[2] or 0, to[3] or 0), k))
+function Hunt.blend(from: Vector3, to: Vector3, k: number): Vector3
+	return euler(CFrame.fromEulerAnglesYXZ(from.X, from.Y, from.Z):Lerp(CFrame.fromEulerAnglesYXZ(to.X, to.Y, to.Z), k))
 end
 -- Как сжимаются пальцы, когда рука берёт: поворот на правой руке, на левой зеркально.
-Hunt.GRIP = { Fingers = { -0.55, 0, 0 }, Thumb = { -0.35, -0.35, 0 } } :: { [string]: { number } }
+Hunt.GRIP = { Fingers = V3(-0.55, 0, 0), Thumb = V3(-0.35, -0.35, 0) } :: { [string]: Vector3 }
 Hunt.MANNER = MANNER
 return Hunt

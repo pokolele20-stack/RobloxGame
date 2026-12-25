@@ -25,6 +25,13 @@ local function kick(t: number, at: number, fade: number): number
 	return if t < at then 0 else (1 - exp(-(t - at) * 40)) * exp(-(t - at) * fade)
 end
 
+-- Комок красится в цвет мира: своя картинка снега цвет перекрывает.
+local function paint(part: BasePart, color: Color3)
+	(part :: MeshPart).TextureID = ""
+	part.Color = color
+end
+Ammo.paint = paint
+
 ---------------------------------------------------------------------------
 -- Предмет в руке, в полёте и на звере
 ---------------------------------------------------------------------------
@@ -185,7 +192,7 @@ KIND.forest_leshy = {
 			Sound.play("bees")
 			for i = 1, 12 do
 				local bee = Man.lump(0.9, CFrame.identity)
-				bee.Color = if i % 3 == 0 then hex("4A2B14") else hex("FFD23D")
+				paint(bee, if i % 3 == 0 then hex("4A2B14") else hex("FFD23D"))
 				bee.Material = Enum.Material.Neon
 				table.insert(h.things, { model = bee, parts = { { part = bee, rest = CFrame.identity, size = bee.Size * V3(0.8, 0.7, 1.3) } } })
 			end
@@ -211,15 +218,15 @@ KIND.crystal_dimetrodon = {
 			wind += (0.24 + 0.06 * i) * ease((t - 0.35 - 0.27 * i) / 0.12)
 		end
 		wind *= 1 - ease((t - 1.18) / 0.07)
-		o.head += 0.75 * wind
-		o.neck += 0.65 * wind
+		o.head += 0.34 * wind
+		o.neck += 0.28 * wind
 		o.jaw -= 0.7 * wind
 		o.pitch += 0.13 * wind
 		o.slide += 0.08 * wind
 		o.tail += 0.4 * wind
 		local bang = kick(t, 1.2, 5)
-		o.head -= 0.85 * bang
-		o.neck -= 0.75 * bang
+		o.head -= 0.6 * bang
+		o.neck -= 0.5 * bang
 		o.pitch -= 0.16 * bang
 		o.jaw -= 0.9 * bang
 		o.slide += 0.14 * bang
@@ -251,8 +258,8 @@ KIND.dune_ammit = {
 		o.head -= 0.35 * stare
 		o.jaw += 0.2 * stare
 		local yelp = gate(t, 0.64, 1.5, 0.08, 0.25)
-		o.head += 0.55 * yelp * (1 - 0.6 * ease((t - 0.85) / 0.2))
-		o.neck += 0.3 * yelp
+		o.head += 0.36 * yelp * (1 - 0.7 * ease((t - 0.85) / 0.2))
+		o.neck += 0.12 * yelp
 		o.jaw -= 0.95 * yelp
 		o.tail += 0.7 * yelp
 		local shake = gate(t, 0.85, 1.45, 0.1, 0.2)
@@ -269,30 +276,42 @@ KIND.dune_ammit = {
 	end,
 }
 -- Кракен: торт в лицо. Собирает крем щупальцами и жуёт с удовольствием.
+local WIPE = { -- правое щупальце у щеки, на носу, на другой щеке: повороты трёх звеньев, посчитаны по скелету
+	{ { -0.75, 0.5, -0.64 }, { 0.75, -0.4, 1.48 }, { -0.36, -0.11, -1.32 } },
+	{ { -1.02, 0.76, -0.6 }, { 1.04, -0.73, 1.36 }, { -0.24, -0.11, -0.62 } },
+	{ { -1.02, 0.56, -0.1 }, { 0.89, -0.68, 1.09 }, { 0.15, -0.12, 0.04 } },
+}
 KIND.candy_kraken = {
-	id = "ob_ammo_cake", size = 1.9, main = hex("FFF3E4"), second = hex("FF9EC9"), sound = "splat", pitch = 0.9, nose = V3(0, 0.6, -3.1), head = "Head", time = 2.6,
+	id = "ob_ammo_cake", size = 1.9, main = hex("FFF3E4"), second = hex("FF9EC9"), sound = "splat", pitch = 0.9, nose = V3(0, 0.6, -3.1), head = "Head", time = 2.8,
 	pose = function(h: Hit, o: any, foot: any)
 		local t = h.t
-		local wipe = gate(t, 0.35, 1.3, 0.2, 0.3)
-		for side, name in { [-1] = "L", [1] = "R" } do
-			local u = 0.5 + 0.5 * sin((t - 0.35) * 9 + (if side > 0 then 0 else pi))
-			add(h, "TentA" .. name, 0.5 * wipe, -side * 0.55 * wipe, 0)
-			add(h, "TentA" .. name .. "2", (0.5 + 0.5 * u) * wipe, -side * 0.5 * u * wipe, 0)
-			add(h, "TentA" .. name .. "3", (0.5 + 0.4 * u) * wipe, 0, 0)
+		-- Два больших щупальца по очереди проводят по морде: от щеки через нос к другой щеке.
+		for i, side in { h.dir, -h.dir } do
+			local from = 0.3 + 0.5 * (i - 1)
+			local k = gate(t, from, from + 0.6, 0.22, 0.3)
+			local p = 2 * ease((t - from - 0.16) / 0.42)
+			local a, c = WIPE[1 + math.floor(min(p, 1.99))], WIPE[2 + math.floor(min(p, 1.99))]
+			for n = 1, 3 do
+				local q, r = a[n], c[n]
+				local u = if p >= 2 then 1 else p % 1
+				h.rig.anim.extra["TentB" .. (if side > 0 then "R" else "L") .. (if n > 1 then n else "")] = { q[1] + (r[1] - q[1]) * u, (q[2] + (r[2] - q[2]) * u) * side, (q[3] + (r[3] - q[3]) * u) * side, k }
+			end
+			o.look -= 0.2 * side * k
+			o.tilt += 0.12 * side * k
 		end
-		o.head -= 0.12 * wipe
 		-- Жуёт: четыре раза, потом довольно закрывает рот.
-		local chew = gate(t, 0.75, 2.1, 0.12, 0.2)
-		o.jaw -= (0.35 + 0.35 * sin((t - 0.75) * 15)) * chew
-		o.tilt += 0.16 * chew * sin((t - 0.75) * 7.5)
-		o.lift += 0.03 * chew * sin((t - 0.75) * 15)
-		o.look += 0.12 * chew * sin((t - 0.75) * 5)
-		o.head += 0.25 * gate(t, 2, 2.35, 0.15, 0.2)
+		local chew = gate(t, 0.95, 2.3, 0.12, 0.2)
+		o.jaw -= (0.35 + 0.35 * sin((t - 0.95) * 15)) * chew
+		o.tilt += 0.16 * chew * sin((t - 0.95) * 7.5)
+		o.lift += 0.03 * chew * sin((t - 0.95) * 15)
+		o.look += 0.12 * chew * sin((t - 0.95) * 5)
+		o.head += 0.25 * gate(t, 2.15, 2.5, 0.15, 0.2)
 	end,
 	step = function(h: Hit)
-		stuck(h, 1, CFrame.new(0, 0.3, 0.2 + 0.3 * ease(h.t / 0.7)) * A(-1.2, 0, 0.2), 0.75, V3(0, -0.2, 0.05), 2 - 0.9 * ease(h.t / 0.7))
+		-- Каждое щупальце снимает по половине торта.
+		stuck(h, 1, CFrame.new(0, 0.5 - 0.3 * ease(h.t / 1.2), -0.4) * A(-1.2, 0, 0.2), 1.18, V3(-0.3 * h.dir, 0.2, -0.1), 3.2 - 1.3 * ease((h.t - 0.5) / 0.3))
 		for i = 0, 3 do
-			if once(h, "chew" .. i, 0.8 + 0.4 * i) then
+			if once(h, "chew" .. i, 1 + 0.35 * i) then
 				puff(nose(h), h, 4, 0.9, 10, if i % 2 == 0 then h.spec.second else h.spec.main)
 				Sound.play("chomp", 0.8 + 0.06 * i, 0.7)
 			end
@@ -307,11 +326,11 @@ KIND.inferno_dragon = {
 		o.jaw += 0.4 * gate(t, 0.1, 0.42, 0.06)
 		o.neck -= 0.14 * gate(t, 0.12, 0.45, 0.1)
 		for i, at in { 0.5, 1.0, 1.5 } do
-			local hic = kick(t, at, 8)
-			o.head += 0.5 * hic
-			o.neck += 0.28 * hic
-			o.jaw -= 0.75 * hic
-			o.lift += 0.05 * hic
+			local hic = kick(t, at, 6)
+			o.head += 0.75 * hic
+			o.neck += 0.42 * hic
+			o.jaw -= 1.1 * hic
+			o.lift += 0.08 * hic
 			o.beat += 0.5 * hic
 			o.pitch += 0.06 * hic
 			o.look += 0.18 * hic * (if i % 2 == 0 then 1 else -1)
@@ -406,8 +425,8 @@ KIND.void_tarasque = {
 		local t, k = h.t, h.rig.scale
 		if thing then
 			local a = (t - 0.2) * 6.4 * h.dir
-			local r = 6.5 * ease(t / 0.35) * (1 - ease((t - 2) / 0.24))
-			local home = h.rig:node("Neck") * CFrame.new(0, 2 * k, -11.5 * k)
+			local r = 5.4 * ease(t / 0.35) * (1 - ease((t - 2) / 0.24))
+			local home = CFrame.new(h.rig:node("Body").Position) * (h.rig.root or CFrame.identity).Rotation * CFrame.new(0, 3.9 * k, -19.6 * k) -- перед мордой, но не на ней: иначе он гоняет её сам
 			local at = home * CFrame.new(sin(-a) * r * k, cos(a) * r * 0.75 * k, 0) * A(0, t * 9, 0.3 * sin(t * 8))
 			Ammo.put(thing, at, 2.3 * min(1, t / 0.06) * (1 - ease((t - 2.24) / 0.05)))
 			h.spots[1] = at
@@ -439,7 +458,7 @@ local function drop(rig: any)
 	local h = hits[rig]
 	if h then
 		hits[rig] = nil
-		rig.anim.extra = nil
+		rig.anim.extra, rig.anim.busy = nil, nil
 		for _, thing in h.things do
 			Ammo.gone(thing)
 		end
@@ -460,6 +479,13 @@ function Ammo.pose(rig: Rig.Rig, o: any, foot: any)
 	local h = hits[rig]
 	if h then
 		rig.anim.extra = {}
+		-- Реакция важнее атаки: рык и замах головой гаснут, пока он занят мордой.
+		local busy = gate(h.t, 0, h.spec.time - 0.3, 0.12, 0.3)
+		local own = 1 - 0.8 * busy
+		rig.anim.busy = busy
+		for _, name in { "head", "neck", "jaw", "look", "tilt" } do
+			o[name] *= own
+		end
 		h.spec.pose(h, o, foot)
 	end
 end

@@ -8,6 +8,7 @@ local Track = require(Shared:WaitForChild("Track"))
 local Zones = require(Shared:WaitForChild("Zones"))
 local Rig = require(script.Parent.Rig)
 local Animator = require(script.Parent.Animator)
+local Beast = require(script.Parent.Beast)
 local TrackView = require(script.Parent.TrackView)
 local Alive = require(script.Parent.Alive)
 local Path = require(script.Parent.Path)
@@ -69,6 +70,7 @@ local ENTER: { [string]: { back: number, y: number, arc: number, lead: number?, 
 local GATE = { top = 58, half = 16 } -- ворота миров с запасом: высота и половина глубины
 local START = { d = -62, top = 60, half = 15 } -- ворота лагеря
 local ARCH = { top = 59, half = 12.5 } -- арка маятника
+local ARCHES: { any } = {} -- арки впереди, одна таблица на все кадры
 local FLY = 0.9
 local LEAD = 50 -- на каком расстоянии от саней приземляется
 local gate: { d: number, top: number, half: number }? = nil -- ворота, через которые он сейчас прыгает
@@ -134,6 +136,33 @@ local function clear(e: any, d: number, half: number, power: number)
 	end
 end
 
+-- Следующий хранитель собран заранее и ждёт вне сцены: в кадре его выхода остаётся только поставить его на дорогу.
+local ahead: { index: number, big: number, rig: Rig.Rig }? = nil
+local growth = 1 -- рост нынешнего
+local function build(index: number, big: number): Rig.Rig
+	local z = Zones.list[index]
+	local rig = Rig.new(z.guard, Rig.heightFor(z.guard, z.guardSize * big), nil, if big > 1 then "gold" else "normal", z.guard)
+	rig.anim.hunter = true -- бежит как хранитель: лапы стоят в мире (Hunt)
+	return rig
+end
+local function prepare(s: Sim.State)
+	local wild = Track.wildOf(s.seed)[s.wildNext]
+	if wild then
+		Rig.warm(wild.pet)
+	end
+	local z = Zones.list[s.zone + 1]
+	if ahead or not z or s.race or s.stop and z.start > s.stop or z.start - s.d > 1400 then
+		return
+	end
+	Rig.warm(z.guard, if growth > 1 then "gold" else nil)
+	if z.start - s.d < 700 then
+		local rig = build(s.zone + 1, growth)
+		Beast.ready(rig)
+		rig.model.Parent = nil
+		ahead = { index = s.zone + 1, big = growth, rig = rig }
+	end
+end
+
 local function wide(rig: Rig.Rig): number
 	return math.max(rig.size.X, rig.size.Z)
 end
@@ -181,14 +210,23 @@ function Guard.clear()
 		Guard.rig:destroy()
 		Guard.rig = nil
 	end
+	if ahead then
+		ahead.rig:destroy()
+		ahead = nil
+	end
 end
 
 -- Новый хранитель начинает выход. big: рост во время события йети. open: ворот на дороге нет (гонка вдвоём).
 function Guard.spawn(index: number, big: number, lead: number?, open: boolean?)
+	local waits = if ahead and ahead.index == index and ahead.big == big then ahead.rig else nil
+	if waits then
+		ahead = nil
+	end
 	Guard.clear()
 	local z = Zones.list[index]
-	local rig = Rig.new(z.guard, Rig.heightFor(z.guard, z.guardSize * big), nil, if big > 1 then "gold" else "normal", z.guard)
-	rig.anim.hunter = true -- бежит как хранитель: лапы стоят в мире (Hunt)
+	local rig = waits or build(index, big)
+	rig.model.Parent = Rig.root
+	growth = big
 	rig.anim.onStep = function(at: Vector3, heavy: number)
 		if Guard.lead < 75 then
 			local near = 1 - Guard.lead / 80
@@ -257,6 +295,7 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	if not rig then
 		return
 	end
+	prepare(s)
 	enter += dt
 	roar -= dt
 	rig.anim.plain = nil
@@ -267,9 +306,14 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 			pit = nil
 		end
 	end
-	local lead = if start then Guard.stand or 24 else math.max(s.lead, 10)
+	-- Ближе всего морда у середины саней, у длинного тоже: иначе он бежал бы наполовину впереди них и прыгал назад.
+	local lead = if start then Guard.stand or 24 else math.max(s.lead, 10 + math.max(0, Guard.reach() - 14))
 	if Guard.calm then
 		lead = math.max(lead, 85)
+	end
+	-- Пассажир смотрит ему в морду: длинный держится дальше на столько, на сколько вытянут, иначе морда не влезает в кадр. У самой поимки разницы нет.
+	if Guard.center and not start then
+		lead += 1.3 * math.max(0, Guard.reach() - 14) * math.clamp((lead - 10) / 16, 0, 1)
 	end
 	-- В первой погоне йети не ловит: морда и лапа у края кадра. Ближе он закрывал бы новичку дорогу, дальше его не видно.
 	if s.intro then
@@ -278,9 +322,13 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	-- Пока идёт выход, хранитель держится на виду, потом занимает своё место.
 	if enter < Guard.ENTER + 0.5 then
 		lead = math.min(lead, if start and Guard.stand then lead else (ENTER[rig.id] or ENTER.forest_leshy).lead or LEAD)
+		if not start then
+			lead = math.max(lead, Guard.reach() + 16) -- выходит на середину дороги: сани не должны оказаться под ним
+		end
 	end
-	-- Отстаёт не быстрее, чем уезжают сани: назад по дороге он не скользит.
-	Guard.lead = if start then lead else math.min(Guard.lead + (lead - Guard.lead) * (1 - math.exp(-dt * 4)), Guard.lead + s.v * dt)
+	-- Отстаёт не быстрее, чем уезжают сани: назад по дороге он не скользит. После посадки с выхода тормозит треть секунды, а не встаёт в один кадр.
+	local brake = if start or enter < Guard.fly then 1 else math.clamp((enter - Guard.fly) / 0.35, 0, 1)
+	Guard.lead = if start then lead else math.min(Guard.lead + (lead - Guard.lead) * (1 - math.exp(-dt * 4)), Guard.lead + s.v * dt * brake)
 	-- Сторону меняет только далеко за камерой и когда сани прижали его надолго, а не от каждого поворота.
 	wish = if s.x * Guard.side > 8 and Guard.lead > 64 then wish + dt else 0
 	if wish > 1.2 then
@@ -322,7 +370,8 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 
 	-- Арки над дорогой он перепрыгивает.
 	if enter > Guard.fly and not hop.to then
-		local arches = {}
+		local arches = ARCHES
+		table.clear(arches)
 		for index = math.max(0, math.floor(d / Track.CHUNK)), math.floor((d + s.v * 1.6 + 120) / Track.CHUNK) do
 			for _, item in Sim.chunk(s, index) do
 				if item.kind == "swing" and item.d > d + 6 then
@@ -358,6 +407,9 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 		local power = if start then 2 else 1.6
 		if not begun then
 			begun = true
+			if not start then
+				d = math.min(d, s.d - lead - 4) -- ещё не показался: встаёт сразу на своё место
+			end
 			over.land = d + (if start then 0 else s.v * 0.45 * (Guard.pre + Guard.fly))
 			over.even = e.y <= 0 and not start -- на ходу летит ровно, как сани под ним
 			clear(e, over.land, (gate :: any).half + rig.size.Z * 0.42, if over.even then 1 else power)
@@ -398,14 +450,15 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 			d = over.land - over.back * (1 - v)
 			scale = if climb > 0 then math.clamp(1 - u / climb, 0, 1) else 0
 			-- Руки держатся за перекладину, пока он не перевалился через неё.
-			local hold = 1 - math.clamp(v / 0.16, 0, 1)
+			local hold = 1 - math.clamp(v / 0.45, 0, 1)
 			local hands: { [number]: any } = {}
 			for side = -1, 1, 2 do
-				hands[side] = { at = Path.frame((gate :: any).d - 2, 11 * side, over.arc + 4), k = hold * hold, fist = 0.8 }
+				hands[side] = { at = Path.frame((gate :: any).d - 2, 11 * side, over.arc + 4), k = hold * hold * (3 - 2 * hold), fist = 0.8 }
 			end
 			rig.anim.clasp = if hold > 0 then hands else nil
 			if scale == 0 and not off then
 				off = true
+				rig.anim.extra = nil
 				local top = Path.frame((gate :: any).d, 0, GATE.top - 8)
 				Fx.burst(top, 26, { color = TrackView.ground(over.land), size = 4, life = 1, speed = 30, smoke = true })
 				Alive.chips(top, Vector3.zero, 10)
@@ -414,6 +467,16 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 			if scale > 0 then
 				-- Лезет с той стороны рывками: перехват, подтянулся, ещё перехват.
 				local k = 1 - scale
+				-- Лапы карабкаются накрест: одна пара упирается, другая тянется выше.
+				local legs: { [string]: any } = {}
+				for i, name in { "FL", "BR", "FR", "BL" } do
+					local side = if string.sub(name, 2) == "L" then -1 else 1
+					local a = (k * 2 + (if i > 2 then 0.5 else 0)) * 2 * math.pi
+					local soft = math.min(1, k * 6, scale * 5)
+					legs[`Leg{name}1`] = { 0, 0.3 * side * math.sin(a) * soft, 0.5 * side * math.max(0, math.cos(a)) * soft }
+					legs[`Leg{name}2`] = { 0, 0, -0.35 * side * math.max(0, math.cos(a)) * soft }
+				end
+				rig.anim.extra = legs
 				k -= 0.07 * math.sin(k * 4 * math.pi)
 				d -= 17 * (1 - k)
 				up -= 30 * (1 - k)
@@ -467,11 +530,15 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	rig.anim.crouch = 0
 	rig.anim.side = Guard.side
 	Guard.d = d
+	-- Сбоку от саней корпус тоже немного повёрнут к ним: бежит на них, а не мимо.
+	local face = if u < 1 then 0 else math.clamp(0.35 * math.atan2(s.x - Guard.x, Guard.lead + 8), -0.22, 0.22) * math.clamp((enter - Guard.fly) / 0.6, 0, 1)
 	-- Вбок идёт, повернувшись туда, а не скользит боком.
-	local at = Path.frame(d, Guard.x, up - 0.2) * CFrame.Angles(0, -math.atan(math.clamp(vx / math.max(speed, 60), -0.4, 0.4)), 0)
+	local at = Path.frame(d, Guard.x, up - 0.2) * CFrame.Angles(0, -math.atan(math.clamp(vx / math.max(speed, 60), -0.4, 0.4)) - face, 0)
 	if breach > 0 then
 		at *= CFrame.new(0, rig.height * 0.5, 0) * CFrame.Angles(breach, 0, 0) * CFrame.new(0, -rig.height * 0.5, 0)
 	end
+	-- Смотрит на того, кого ловит: на каюра, а когда камера у пассажира, на пассажира. Пока чихает и стирает снежок, не до него.
+	rig.anim.gaze = { at = Path.frame(s.d + (if Guard.center then -5 else 0), s.x, s.y + 6).Position, k = (if u < 0 then 0 else 0.95) * (1 - 0.7 * (rig.anim.busy or 0)) }
 	Animator.step(rig, dt, at, mood, speed)
 end
 
@@ -512,10 +579,14 @@ function Guard.catch(dt: number, t: number, s: Sim.State, d: number, sled: CFram
 	local u = math.clamp((t - ready) / (strike - ready), 0, 1)
 	Guard.x = fromX + (s.x - fromX) * u * u * (3 - 2 * u) -- к саням его несёт прыжок, по земле вбок не едет
 	vx, sway, swayV = 0, 0, 0
-	local back = from + (reach - from) * u
+	-- Присел, и сани на эти 0,3 с уходят вперёд: прыгает на них сзади.
+	local w = math.clamp(t / ready, 0, 1)
+	local far = from + math.max(0, reach + 14 - from) * w * w
+	local back = far + (reach - far) * u
 	local up = 0.34 * rig.height * 4 * u * (1 - u)
 	Guard.lead = back
 	anim.side = Guard.side
+	anim.gaze = nil -- морду ведёт сама поимка
 	-- Рука тянется к саням ещё в прыжке, ложится на задок сразу за спиной игрока и сжимается.
 	local hand = HAND[rig.id]
 	local grasp = if hand then sled * CFrame.new(0, deck + hand.drop * rig.scale, free + hand.long * rig.scale) else CFrame.identity

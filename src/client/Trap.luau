@@ -31,16 +31,17 @@ local BEAM = { snow = "ob_snow_beam", pine = "ob_root_arch", crystal = "ob_cryst
 local RAY = { [3] = "FF9BF2", [8.5] = "8CFFF4" } -- высота луча и его цвет, как у излучателя
 
 -- Ставит модель. d и x: место на дороге, y: выше неё, yaw: поворот, long: сколько она занимает вперёд.
+local breathe: () -> () = function() end -- стройка раздаётся по кадрам (TrackView)
 local function put(view: any, id: string, d: number, x: number, y: number?, yaw: number?, long: number?): Bone
+	breathe()
 	local at = Path.frame(d, x, y or 0) * CFrame.Angles(0, yaw or 0, 0)
-	local bone: Bone = { rig = Rig.new(id), d = d, long = long or 0, at = at }
+	local bone: Bone = { rig = Alive.lend(id), d = d, long = long or 0, at = at }
 	bone.rig:place(at)
 	table.insert(view.rigs, bone)
 	return bone
 end
 local function dust(view: any, at: CFrame, o: any): ParticleEmitter
-	local box = Make.anchor(at, view.extra)
-	return Make.emitter(box, o)
+	return Make.emitter(Make.anchor(at, Alive.box(view)), o)
 end
 -- Мягкий толчок: быстро уходит и возвращается, качаясь. u: секунд после удара.
 local function ring(u: number, soft: number, quick: number): number
@@ -142,7 +143,7 @@ function BUILD.thin(view, item)
 	view.sheet = kind
 	if step == 20 and item.x == 0 then -- дороги под плитами нет, там лава (TrackView)
 		local long = item.move :: number
-		local pool = Make.part(V(HALF * 2 + 8, 1, long), Path.frame(item.d + long / 2, 0, -3), hex("FF7A1F"), view.extra, Enum.Material.Neon)
+		local pool = Make.part(V(HALF * 2 + 8, 1, long), Path.frame(item.d + long / 2, 0, -3), hex("FF7A1F"), Alive.box(view), Enum.Material.Neon)
 		pool.CastShadow = false
 	end
 end
@@ -151,8 +152,8 @@ function MOVE.thin(view, item, t, dt, sled)
 	for i, bone: any in view.rigs do
 		if not bone.t0 then
 			if sled.y <= 0.3 and abs(sled.x - item.x) < item.r and abs(sled.d - bone.d) < long / 2 then
-				bone.rig:destroy()
-				bone.rig = Rig.new(kind[2])
+				Alive.back(bone.rig)
+				bone.rig = Alive.lend(kind[2])
 				bone.rig:place(bone.at)
 				bone.t0, bone.names = t, nil
 				Fx.burst(Path.frame(sled.d, sled.x, 0.5), 10, if long == 22 then { color = hex("DFF6FF"), color2 = hex("58BFF6"), size = 1.6, life = 0.6, speed = 26, gravity = 60 } else { color = hex("FFD767"), color2 = hex("FF5A1F"), size = 1.5, life = 0.6, speed = 26, gravity = 60 })
@@ -217,7 +218,7 @@ local function rays(view: any, item: Track.Item, high: number)
 	put(view, "ob_ray", item.d, -SIDE, 0, PI)
 	view.high, view.beams = high, {}
 	for i, fat in { 0.7, 1.7 } do
-		local part = Make.part(V(1, fat, fat), AWAY, if i == 1 then WHITE else hex(RAY[high]), view.extra, Enum.Material.Neon, Enum.PartType.Cylinder)
+		local part = Make.part(V(1, fat, fat), AWAY, if i == 1 then WHITE else hex(RAY[high]), Alive.box(view), Enum.Material.Neon, Enum.PartType.Cylinder)
 		part.CastShadow = false
 		part.Transparency = if i == 1 then 0 else 0.45
 		view.beams[i] = part
@@ -394,12 +395,12 @@ local held: Rig.Rig? = nil
 function Trap.grip(at: CFrame, left: number, t: number)
 	if left <= 0 then
 		if held then
-			held:destroy()
+			Alive.back(held)
 			held = nil
 		end
 		return
 	end
-	local rig = held or Rig.new("ob_vine")
+	local rig = held or Alive.lend("ob_vine")
 	held = rig
 	local tight = clamp(left / 0.5, 0, 1)
 	for i = 1, 6 do
@@ -504,15 +505,31 @@ local ONLY = { block = "glass", bounce = "jelly", gap = "float", ramp = "float" 
 function Trap.has(item: Track.Item): boolean
 	return BUILD[item.kind] ~= nil and (ONLY[item.kind] == nil or ONLY[item.kind] == item.model)
 end
-function Trap.build(view: any, zone: Zones.Zone)
+-- Во что превращается от удара: стоит наготове, иначе создавалось бы в самый кадр удара.
+local LATER = { thin = { "ob_ice_crack", "ob_ice_bits" }, column = { "ob_column_bits" }, slab = { "ob_slab_crack", "ob_slab_bits" }, block = { "ob_glass_crack" }, crack = { "ob_glass_crack" } } :: { [string]: { string } }
+function Trap.build(view: any, zone: Zones.Zone, rest: () -> ())
+	breathe = rest
 	view.rigs = {}
 	BUILD[view.kind](view, view.item, zone)
+	for i, id in LATER[if view.item.model == "slab" then "slab" else view.kind] or {} do
+		while not Alive.ready(id, if i == 1 and view.sheet then #view.rigs else 1) do
+			breathe()
+		end
+	end
 end
 -- Занято ли место у обочины: там стоит дерево, излучатель или лежит ком.
 function Trap.beside(item: Track.Item, d: number, x: number): boolean
 	return (item.kind == "ball" or item.kind == "fall" or item.kind == "log" or item.kind == "bar") and abs(item.d - d) < 16 and abs(x) < 62
 end
 local LIVELY = 420
+-- Насколько погашен предмет: gap от саней до его дальнего края. У водителя проеханное гаснет совсем,
+-- у пассажира только пока идёт мимо его камеры, и загорается снова: дальше его топчет хранитель.
+function Trap.past(gap: number, keep: boolean): number
+	if keep then
+		return clamp((14 - gap) / 6, 0, 1) * clamp((gap + 30) / 12, 0, 1)
+	end
+	return clamp((-7 - gap) / 12, 0, 1)
+end
 function Trap.item(view: any, t: number, dt: number, sled: Sled)
 	local item = view.item
 	local gap = item.d - sled.d
@@ -525,8 +542,8 @@ function Trap.item(view: any, t: number, dt: number, sled: Sled)
 	end
 	-- Проеханное гаснет и не закрывает сани от камеры. У длинного препятствия по секциям.
 	for _, bone in view.rigs do
-		local past = if sled.keep then 0 else clamp((sled.d - 7 - bone.d - bone.long / 2) / 12, 0, 1)
-		if past > 0 and view.kind ~= "thin" and view.kind ~= "gap" and (bone :: any).past ~= past then
+		local past = Trap.past(bone.d + bone.long / 2 - sled.d, sled.keep)
+		if view.kind ~= "thin" and view.kind ~= "gap" and ((bone :: any).past or 0) ~= past then
 			(bone :: any).past = past
 			for _, part in bone.rig.model:GetChildren() do
 				if part:IsA("BasePart") then
@@ -540,11 +557,11 @@ end
 local BITS = { column = "ob_column_bits", block = "ob_glass_crack" } :: { [string]: string }
 local KEEP = { wheel = true, flame = true, pit = true, cap = true, gap = true } :: { [string]: boolean }
 local function burst(id: string, at: CFrame, view: any, forward: Vector3)
-	local rig = Rig.new(id)
+	local rig = Alive.lend(id)
 	rig:place(at)
 	Rig.flush()
 	if not Alive.smash({ rig = rig, kind = view.kind, item = view.item }, forward) then
-		rig:destroy()
+		Alive.back(rig)
 	end
 end
 -- by: ломает хранитель, он сносит и карусель.
@@ -558,7 +575,16 @@ function Trap.smash(view: any, forward: Vector3, sled: Sled, by: boolean?): CFra
 		return Path.frame(sled.d, item.x)
 	end
 	local at = Path.frame(item.d, sled.x, 2)
-	if by and view.kind ~= "wheel" and KEEP[view.kind] then
+	-- Сани идут прямо в столб карусели: шатёр с лапами срывает целиком. Задела только лапа: карусель стоит дальше.
+	if view.kind == "wheel" and (by or abs(sled.x - item.x) < 10 and sled.d < item.d + 6) then
+		local bone = view.rigs[1]
+		view.rigs = nil
+		if not Alive.smash({ rig = bone.rig, kind = view.kind, item = item, whole = true }, forward) then
+			bone.rig:destroy()
+		end
+		return at
+	end
+	if by and KEEP[view.kind] then
 		return nil
 	elseif not by and KEEP[view.kind] then
 		Alive.chips(at, forward, 14)
@@ -576,7 +602,7 @@ function Trap.smash(view: any, forward: Vector3, sled: Sled, by: boolean?): CFra
 end
 function Trap.drop(view: any)
 	for _, bone in view.rigs do
-		bone.rig:destroy()
+		Alive.back(bone.rig)
 	end
 	view.rigs = nil
 end

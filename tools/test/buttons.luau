@@ -367,8 +367,8 @@ local function newSide(services, client)
 		local box = boxes[source]
 		if not box then
 			local text = source.Source
-			if #text > 199000 then
-				return require(source) -- длиннее Source не бывает; это таблица чисел, подменять в ней нечего
+			if #text > 190000 then -- таблица форм тел: кнопок в ней нет, а длиннее 200 000 знаков исходник не записать
+				return require(source)
 			end
 			if client then
 				local n
@@ -3207,7 +3207,7 @@ local function pair()
 					-- blind: каюр правит прямо в препятствия, и ловят его быстро.
 					local steer = 0
 					if me.blind then for k = 0, 1 do for _, it in SimS.chunk(s, math.floor(s.d / 200) + k) do
-						if steer == 0 and it.kind == "block" and it.d > s.d + 4 and it.d < s.d + 60 then steer = SimS.toward(s, it.x) end
+						if steer == 0 and ({ block = 1, roller = 1, swing = 1, pulse = 1, ball = 1, column = 1, vine = 1, pit = 1, flame = 1 })[it.kind] and it.d > s.d + 4 and it.d < s.d + 60 then steer = SimS.toward(s, it.x) end
 					end end end
 					local help = nil
 					for i = (me.seen or 0) + 1, #friend.heard do
@@ -3259,7 +3259,8 @@ local function pair()
 	check("сани: снова еду", me and till(function() return on("Pair", "Throw") and C.sim.t > 6 end, 15), screenNow())
 	if me then
 		me.blind = true
-		till(function() return me.s.caught end, 40)
+		C.speed = 1 -- вдвое быстрее нельзя: за минуту лента обгонит часы сервера, и сторож её остановит
+		till(function() return me.s.caught end, 100)
 		check("сани: поймали обоих", till(function() return C.sim.caught end, 6), screenNow())
 		check("сани: пассажир ждёт каюра", till(function() return shows(L.t("duel_watch", "Friend"), "Pair") end, 6), screenNow())
 		C.speed = 1

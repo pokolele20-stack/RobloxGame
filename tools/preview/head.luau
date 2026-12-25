@@ -123,7 +123,7 @@ end
 local function gone(p, center)
 	local model = p:FindFirstAncestorWhichIsA("Model")
 	local at = if model and model ~= WS and #model:GetChildren() < 60 then model:GetPivot().Position else p.Position
-	return (at - center).Magnitude - (if p.Size.X > 500 then 700 else 0) > (env.far or 1500)
+	return math.min((at - center).Magnitude, (p.Position - center).Magnitude + (if p.Size.X < 8 and p.Size.Y < 8 and p.Parent.Parent and p.Parent.Parent.Name == "Live" then 0 else 1e9)) - (if p.Size.X > 500 then 700 else 0) > (env.far or 1500)
 end
 local function dumpParts(rootInst, list, center)
 	for _, p in rootInst:GetDescendants() do

@@ -18,7 +18,7 @@ local AIR, LOAD, LATE, SHORT = 0.33, 0.2, 0.09, 0.52 -- половина пол�
 local MARGIN = 2.5 -- прыгает и рядом с препятствием: сани ещё могут довернуть
 local RISE = 0.45 -- доля полёта до верхней точки: вниз дольше по дуге, но быстрее, зверь не висит
 local HURDLE: { [string]: { top: number, deep: number } } = { block = { top = 7.8, deep = 4.5 }, roller = { top = 8.2, deep = 4.2 }, bounce = { top = 3.4, deep = 6 },
-	log = { top = 5.5, deep = 4 }, bar = { top = 11, deep = 3 }, fall = { top = 6.5, deep = 4.5 }, column = { top = 7.4, deep = 4.5 }, vine = { top = 4.5, deep = 4 }, wheel = { top = 5, deep = 4 } }
+	log = { top = 5.5, deep = 4 }, bar = { top = 11, deep = 3 }, fall = { top = 6.5, deep = 4.5 }, column = { top = 7.4, deep = 4.5 }, vine = { top = 4.5, deep = 4 }, wheel = { top = 5, deep = 4 }, pit = { top = 3, deep = 10 } }
 local TOWER: { [string]: number } = { drop = 6.4, swing = 6, pulse = 6.4, ball = 6.6, wheel = 7, flame = 6.4 } -- половина ширины
 local EDGE = 31 -- дальше от середины дороги звери не отходят
 Leap.HURDLE, Leap.TOWER = HURDLE, TOWER

@@ -108,7 +108,7 @@ elseif what == "trap" then
 		frame(1 / FPS, false)
 	end
 	while not at0 do tick() end
-	for i = 1, 20 do for _ = 1, STEP do tick() end snap() end
+	for i = 1, math.max(20, math.min(A2, 90)) do for _ = 1, STEP do tick() end snap() end
 	print("СОБЫТИЯ", table.concat(log, ", "), "скорость", s.v)
 elseif what == "road" then STEP = 14
 	-- Обычная езда: бот объезжает, кадр каждые полсекунды.

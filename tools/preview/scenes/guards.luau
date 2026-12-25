@@ -1,4 +1,6 @@
 -- Хранитель вблизи: guards:<мир>,enter выход из-за ворот десятью кадрами, guards:<мир>,catch бросок и захват (grab: реже, в тяжёлых мирах иначе не помещается в ответ облака), guards:<мир>,run бег рядом с санями.
+-- enter,near,1.4: посадка подряд по 1/30 с, с этой секунды выхода.
+-- look: куда смотрит, сани на трёх полосах, eye: глазами из саней.
 -- Добавка near: своя камера сбоку от хранителя, back: из-за его спины, far: с другой стороны. hand: задок саней крупно, hud: с приборами, few: выход шестью кадрами для тяжёлых миров. Без добавки камера игры.
 local Sim, Zones, Guard, Path = require(Shared.Sim), require(Shared.Zones), mod("Guard"), mod("Path")
 local Controls = mod("Controls")
@@ -11,7 +13,7 @@ State.set(state({ speed = 4000, pets = pets, team = t, runs = 9, sled = "sled_hu
 Controls.read = function() return { steer = 0, jump = false, nitro = false } end
 local function run(sec) for _ = 1, math.floor(sec * 60 + 0.5) do frame(1 / 60, false) end end
 local arg = "--ARG"
-local z, what, view = string.match(arg, "^(%d+),(%a+),?(%a*)$")
+local z, what, view, from = string.match(arg, "^(%d+),(%a+),?(%a*),?([%d%.]*)$")
 z = tonumber(z)
 local cam = WS.CurrentCamera
 local tag = "g" .. z .. what .. view .. "_"
@@ -25,6 +27,9 @@ local function keep()
 		local k = r.height
 		local from = if view == "near" then CFrame.new(1.9 * k, 0.2 * k, -0.9 * k) elseif view == "far" then CFrame.new(-1.9 * k, 0.2 * k, -0.9 * k) else CFrame.new(0.5 * k, 0.9 * k, 2 * k)
 		cam.CFrame, cam.FieldOfView = CFrame.lookAt((f * from).Position, c - Vector3.yAxis * 0.1 * k), 40
+	end
+	if view == "eye" and Guard.rig then
+		cam.CFrame, cam.FieldOfView = CFrame.lookAt((Path.frame(s.d) * CFrame.new(s.x, 9, -4)).Position, Guard.rig.root.Position + Vector3.yAxis * Guard.rig.height * 0.5), 62
 	end
 	if view == "hand" then -- кисть и задок саней крупно
 		local q = Path.frame(s.d) * CFrame.new(s.x, 0, 0)
@@ -43,10 +48,22 @@ if what == "enter" then
 		frame(1 / 60, false)
 	end
 	run(0.05)
-	if view == "few" then
+	if tonumber(from) then -- вплотную по кадру: с какой секунды выхода
+		view = "near"
+		run(tonumber(from) :: number)
+		for _ = 1, 9 do keep() run(1 / 30) end
+	elseif view == "few" or view == "eye" then
 		for _ = 1, 6 do keep() run(0.18) end
 	else
 		for _ = 1, 12 do keep() run(0.09) end
+	end
+elseif what == "look" then
+	-- Куда смотрит на бегу: сани на всех трёх полосах. near сбоку, eye из саней.
+	run(4.5)
+	for _, lane in { 0, -1, 1 } do
+		s.lane = lane
+		for _ = 1, 36 do s.lead = 34 frame(1 / 60, false) end
+		keep() run(0.1) s.lead = 34 keep()
 	end
 elseif what == "run" then
 	run(4.5)

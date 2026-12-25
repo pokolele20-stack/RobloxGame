@@ -56,14 +56,16 @@ end
 
 -- Кость name модели k на место at (в единицах, от земли под зверем). Для костей, которые растут прямо из корня.
 local function put(a: Aura, k: number, name: string, at: CFrame)
-	a.nodes[k][name].rot = at - at.Position + at.Position * a.s - a.off[k][name]
+	a.nodes[k][name].rot = at + (at.Position * (a.s - 1) - a.off[k][name])
 end
 -- То же для места в мире: след остаётся на земле, когда зверь убежал.
 local function pin(a: Aura, k: number, name: string, world: CFrame)
 	a.nodes[k][name].rot = a.back * world - a.off[k][name]
 end
-local function turn(a: Aura, k: number, name: string, by: CFrame)
-	a.nodes[k][name].rot = by
+-- Только поворот вокруг своей точки: углы как в CFrame.Angles.
+local XZY = Enum.RotationOrder.XZY
+local function turn(a: Aura, k: number, name: string, by: Vector3)
+	Rig.bend(a.nodes[k][name], by, XZY)
 end
 -- Точка на теле зверя, в единицах.
 local function spot(a: Aura, p: { any }): Vector3
@@ -186,8 +188,8 @@ local function flies(a: Aura)
 			local want = if near then f.turn elseif go > 0.3 then -f.v.X * 0.07 elseif flat.Magnitude > 0.6 then math.atan2(-flat.X, -flat.Z) else f.yaw
 			f.yaw += ((want - f.yaw + pi) % (2 * pi) - pi) * (1 - exp(-dt * 6))
 			put(a, 1, f.name, CF(f.p + V3(0, (1 - f.open) * beat * -0.16, 0)) * ANG(0, f.yaw, 0) * ANG((1 - f.open) * (0.5 - 0.25 * go), 0, clamp(-f.v.X * 0.03, -0.4, 0.4)))
-			turn(a, 1, f.name .. "A", ANG(0, 0, wing))
-			turn(a, 1, f.name .. "B", ANG(0, 0, -wing))
+			turn(a, 1, f.name .. "A", V3(0, 0, wing))
+			turn(a, 1, f.name .. "B", V3(0, 0, -wing))
 		end
 		dot(a, 1, a.x[1].p)
 		dot(a, 2, a.x[3].p)
@@ -236,8 +238,8 @@ local function mane(a: Aura)
 			local deep = long * (0.44 - 0.26 * live - 0.3 * flare)
 			local beat = t * (8.3 + (i % 3) * 0.7)
 			put(a, 1, `M{i}A`, grow(p - up * deep, up) * ANG(0.1 * sin(beat * 0.6 + i), i * 1.7 + 0.3 * sin(t * 1.1 + i), 0.13 * sin(beat * 0.7 + i * 2)))
-			turn(a, 1, `M{i}B`, ANG(0.14 * sin(beat - 0.9 + i), 0, 0.2 * sin(beat - 1 + i * 2)))
-			turn(a, 1, `M{i}C`, ANG(0.2 * sin(beat - 1.9 + i), 0, 0.34 * sin(beat - 2 + i * 2)))
+			turn(a, 1, `M{i}B`, V3(0.14 * sin(beat - 0.9 + i), 0, 0.2 * sin(beat - 1 + i * 2)))
+			turn(a, 1, `M{i}C`, V3(0.2 * sin(beat - 1.9 + i), 0, 0.34 * sin(beat - 2 + i * 2)))
 			-- Малые языки по бокам вспыхивают сами по себе и прячутся в шерсть.
 			for q, name in { "N", "O" } do
 				local side = if q == 1 then 1 else -1
@@ -322,7 +324,7 @@ local function wings(a: Aura)
 				local f = (i - 1) / 5
 				local shake = 0.025 * sin(t * 5 + i * 1.4) * (1 + 2 * fold)
 				plume("P" .. i, wrist - d1 * (0.42 * (i - 1) * 0.6), (0.12 + 1.12 * f) * spread + shake + 0.3 * fold, 0.07 * i, 0)
-				turn(a, 1, `Q{i}{tag}`, ANG(-bend * side * side * (1.1 - 0.4 * f) - 0.12, 0, 0))
+				turn(a, 1, `Q{i}{tag}`, V3(-bend * side * side * (1.1 - 0.4 * f) - 0.12, 0, 0))
 			end
 			for i = 1, 5 do
 				local f = (i - 1) / 4
@@ -420,7 +422,7 @@ local function clover(a: Aura)
 				b.all = b.left
 			end
 			if b.mode == 0 then
-				turn(a, 1, b.name, AWAY)
+				a.nodes[1][b.name].rot = AWAY
 			else
 				local u = 1 - b.left / b.all
 				local down = if b.mode == 1 then 1 - pop(u) elseif b.mode == 3 then ease(u) else 0
@@ -488,7 +490,7 @@ local function ghosts(a: Aura)
 			put(a, 1, g.name, CF(g.p) * ANG(0, g.yaw, 0) * ANG(0.12 * sin(t * 2.1 + i), 0, 0.16 * sin(t * 1.5 + i * 2) + 0.25 * g.peek * sin(t * 5)))
 			for j, n in { "a", "b", "c" } do
 				local late = t * (3.2 + 2 * go) - j * 0.9 + i * 1.3
-				turn(a, 1, g.name .. n, ANG(0.16 * sin(late) - 0.12 * go, 0.3 * sin(late * 0.8 + 1), 0))
+				turn(a, 1, g.name .. n, V3(0.16 * sin(late) - 0.12 * go, 0.3 * sin(late * 0.8 + 1), 0))
 			end
 			for k = i, 6, 4 do -- огоньки: у лап, то ярче, то прячутся в землю
 				local turnBy = k * 1.05 + t * 0.12
@@ -536,11 +538,11 @@ local function whale(a: Aura)
 		x.bank = (x.bank or 0) + (clamp(bank * 0.35, -0.6, 0.6) - (x.bank or 0)) * (1 - exp(-dt * 4))
 		put(a, 1, "W", trail(x.p, -x.way, UP) * ANG(0, 0, x.bank + 2 * pi * ease(x.roll)))
 		local beat = t * (2.4 + 2.6 * go)
-		turn(a, 1, "Wb", ANG(0.1 * sin(beat), 0, 0))
-		turn(a, 1, "Wc", ANG(0.2 * sin(beat - 0.8), x.bank * 0.4, 0))
-		turn(a, 1, "Wd", ANG(0.34 * sin(beat - 1.6), 0, 0))
-		turn(a, 1, "FR", ANG(0, 0, 0.12 + 0.38 * sin(beat * 0.5)))
-		turn(a, 1, "FL", ANG(0, 0, -0.12 - 0.38 * sin(beat * 0.5)))
+		turn(a, 1, "Wb", V3(0.1 * sin(beat), 0, 0))
+		turn(a, 1, "Wc", V3(0.2 * sin(beat - 0.8), x.bank * 0.4, 0))
+		turn(a, 1, "Wd", V3(0.34 * sin(beat - 1.6), 0, 0))
+		turn(a, 1, "FR", V3(0, 0, 0.12 + 0.38 * sin(beat * 0.5)))
+		turn(a, 1, "FL", V3(0, 0, -0.12 - 0.38 * sin(beat * 0.5)))
 		-- Звёзды идут по пути кита, каждая сама по себе мерцает поворотом.
 		for i = 1, 6 do
 			local late = path(x.q - 0.42 - i * 0.17, t) + V3(0.6 * sin(i * 2.4 + t), -0.35 * i * 0.6 + 0.4 * sin(t * 1.6 + i), 0)
@@ -591,7 +593,7 @@ local function shade(a: Aura)
 			local rate, size = 1.7 + 5.5 * go, 1 - 0.35 * go
 			for j, n in { "b", "c", "d" } do
 				local late = t * rate - j * 0.95 + i * 1.7
-				turn(a, 1, name .. n, ANG((0.1 + 0.05 * j) * sin(late * 0.8 + 1) * size, 0, (0.1 + 0.08 * j) * sin(late) * size + (0.3 * bow - 0.22 * flare) * j * 0.6))
+				turn(a, 1, name .. n, V3((0.1 + 0.05 * j) * sin(late * 0.8 + 1) * size, 0, (0.1 + 0.08 * j) * sin(late) * size + (0.3 * bow - 0.22 * flare) * j * 0.6))
 			end
 		end
 		local want = V3(-a.turn * 0.8, max(a.tall + 2.6, a.head + 1.2) - 1.7 * go, a.mid.Z + 0.5 * a.l + 0.8 * go)

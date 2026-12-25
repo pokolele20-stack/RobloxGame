@@ -355,7 +355,7 @@ local function splat(look: Ammo.Spec, rig: Rig.Rig, node: string, spot: Vector3,
 	local on = rig:node(node)
 	for i = 1, 3 do
 		local part = Man.lump(size * (0.7 + math.random() * 0.6), CFrame.identity)
-		part.Color = if i == 2 then look.second else look.main
+		Ammo.paint(part, if i == 2 then look.second else look.main)
 		local side = out:Cross(Vector3.yAxis)
 		local p = spot + (if side.Magnitude > 0.1 then side.Unit else Vector3.xAxis) * (math.random() - 0.5) * size * 1.4 + V3(0, (math.random() - 0.5) * size * 1.2, 0)
 		table.insert(splats, { part = part, rig = rig, node = node, rel = on:ToObjectSpace(CFrame.lookAt(p, p + out) * A(0, 0, math.random() * 6)), size = part.Size * V3(1, 1, 0.45), t = 0, life = life + i * 0.12 })
@@ -377,7 +377,7 @@ local function splash(look: Ammo.Spec, rig: Rig.Rig, p: Vector3, out: Vector3, k
 		local ring = side * math.cos(a) + up * sin(a)
 		local size = k * (if cloud then 2.6 + math.random() * 1.6 else 0.5 + math.random() * 0.6)
 		local part = Man.lump(size, CFrame.new(p))
-		part.Color = if i % 3 == 0 then look.second else look.main
+		Ammo.paint(part, if i % 3 == 0 then look.second else look.main)
 		part.Size = Vector3.one * 0.05
 		table.insert(bits, {
 			part = part, rig = rig, at = p - core + ring * k * (if cloud then 0.9 else 0.4), t = 0, size = size, cloud = cloud,
@@ -533,8 +533,8 @@ local function want(s: Sim.State): Film.Flat
 		local shake = 0.05 * sin(clock * 34)
 		return Film.flat({ hip = { 1.9, 1.8 }, knee = { 2.1, 2.0 }, arm = { 2.35 + shake, 2.35 - shake }, folds = { 1.5, 1.5 }, wide = { -0.25, -0.25 }, lean = 0.75, neck = -0.4 })
 	elseif s.duck > 0 then
-		-- Пригнулся вместе с каюром: голова в колени, руки на затылке.
-		return Film.flat({ hip = { 2.0, 1.9 }, knee = { 2.1, 2.0 }, arm = { 2.7, 2.7 }, folds = { 1.9, 1.9 }, wide = { 0.35, 0.35 }, lean = 1.15, neck = -0.5 })
+		-- Пригнулся вместе с каюром: голова в колени, левая на затылке, правая прячет снаряд у бедра.
+		return Film.flat({ hip = { 2.0, 1.9 }, knee = { 2.1, 2.0 }, arm = { 2.25, 0.35 }, folds = { 2.2, 1.0 }, wide = { 0.35, 0.45 }, lean = 1.55, neck = -0.35 })
 	elseif s.slow > 0.45 then
 		-- Врезались: мотает, держится за воздух.
 		local w = clock * 14
@@ -710,7 +710,7 @@ local function shoulder(dt: number, s: Sim.State, party: any): (CFrame, number)
 	local rel = base:VectorToObjectSpace(subject - eye)
 	local close = clamp((60 - far) / 40, 0, 1)
 	local wantYaw = math.atan2(rel.X, rel.Z) * (if prey then 1 else 0.8) + (if prey then 0 else 0.07 * (1 - close))
-	local wantTilt = math.atan2(rel.Y, V2(rel.X, rel.Z).Magnitude) * (if prey then 1 else 0.72) + (if prey then -0.06 else 0.03)
+	local wantTilt = math.atan2(rel.Y, V2(rel.X, rel.Z).Magnitude) * (if prey then 1 else 0.72 + 0.26 * close) + (if prey then -0.06 else 0.03)
 	if prey then
 		wantYaw %= 2 * pi -- вперёд всегда через один и тот же бок
 	end
@@ -796,6 +796,9 @@ function PairView.begin(new: Info, s: Sim.State, party: any)
 	film = Film.new(s, party)
 	TrackView.open(s.d - 80, s.d + 2) -- монеты за санями лезли бы в объектив
 	hook(Guard.rig, true)
+	for _, z in Zones.list do
+		Rig.warm(Ammo.of(z.guard).id) -- снаряды всех миров грузятся, пока идёт сцена посадки
+	end
 	pal = Double.cast(if new.drive then charOf(new.id) else nil)
 	mate = DuelRider.new(if new.drive then nil else charOf(new.id))
 	Guard.center = not new.drive

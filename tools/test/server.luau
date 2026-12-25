@@ -1,5 +1,5 @@
 -- Прогон сервера в Roblox на поддельном игроке: заезд, яйца, покупки, перерождение, товары.
--- RBX_KEY_FILE=... bash tools/roblox/run_luau.sh tools/test/server.luau
+-- bash tools/roblox/test.sh: он ставит перед этим кодом водителя PILOT из tools/test/pilot.luau
 local RS, SSS, SS = game:GetService("ReplicatedStorage"), game:GetService("ServerScriptService"), game:GetService("ServerStorage")
 local log, fails = {}, 0
 local function check(name, cond, extra)
@@ -102,6 +102,10 @@ local function ride(start, o)
 		local want = if w then (if o.away then (if w.x > 0 then -20 else 20) else w.x) else 20 * math.sin(s.t)
 		local input = { steer = Sim.toward(s, want), jump = false, nitro = s.energy > 0.8, revive = saved }
 		saved = false
+		if o.pilot then
+			local to, jump, duck = PILOT.read(s, o.pilot, 1)
+			input.steer, input.jump, input.duck = Sim.toward(s, to), jump, duck
+		end
 		if o.before then o.before(input, s) end
 		local dt, eaten = Tape.write(reel, 1 / 60, (o.dt or 1 / 60), input)
 		Tape.ride(s, dt, eaten)
@@ -272,7 +276,7 @@ do
 		now += 60
 		signals = {}
 		start = call("Run.Start", 2).data
-		s, out, last = ride(start, { secs = 300 })
+		s, out, last = ride(start, { secs = 300, pilot = {} })
 		r = finish(last)
 		if s.done then gated = true break end
 	end
