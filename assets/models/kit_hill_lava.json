@@ -2,8 +2,8 @@
  "id": "kit_hill_lava",
  "kit": true,
  "look": "kit_lava",
- "assetId": null,
- "mark": null,
+ "assetId": 122646559254906,
+ "mark": "ad1b1838ebf7",
  "slots": {
   "Ash": "#EADFDB",
   "AshD": "#B3A3AE",
@@ -67,7 +67,7 @@
      0.0
     ]
    },
-   "tris": 1723
+   "tris": 1863
   },
   "hill_lava_seg": {
    "size": [

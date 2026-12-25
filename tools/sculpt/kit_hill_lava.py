@@ -121,8 +121,8 @@ def hill_lava_land(m):
     # лоб языка: вздутые пальцы, между ними светится
     n = 20; x = np.linspace(-49, 49, n); zt = [min(R(0) - 1.7 if abs(v) < 33 else 99, R(0) * (1 - (max(0, abs(v) - 31.2) / 19) ** 2.2) - 1.6) for v in x]; sheet(m, [[A(v, 3, max(z, -3)) for v, z in zip(x, zt)], [A(v, 4.2, max(z * .5, -3.4)) for v, z in zip(x, zt)], [A(v, 5, -8.8 if abs(v) < 32 else -4) for v in x]], ['GlowRed', 'Glow'], (0, 1, 0), 'brow')
     for i, (v, z, w, hh, d) in enumerate(((-40, 3.5, 11, 7, 5), (-24, 8.6, 9.6, 5.6, 6), (-6, 9.2, 10.4, 5.2, 5.4), (13, 8.4, 10, 5.8, 6.2), (30, 9, 8.6, 5.2, 5.2), (43, 3, 9.4, 6.4, 5.4), (-30, -2.4, 9, 7, 8.4), (-14, -2, 9.8, 7.4, 9.6), (4, -3, 10, 6.6, 8.6), (21, -2.2, 9.4, 7.2, 9.8), (34, -3, 7, 6, 7))):
-        a = np.linspace(-.35, math.pi + .35, 9); P = []      # подушка лавы: морщины дугами, как у остывшего канатного потока
-        for t in np.linspace(-1.35, 1.45, 8): k = len(P); f = math.cos(t) ** .7 * (1.0 if k % 2 else .93); P.append([A(v + w * f * math.cos(b) + .6 * math.sin(3 * b + i), 2 + d * f * max(math.sin(b), -.2), z + hh * math.sin(t) + (.5 if k % 2 else -.4) * math.sin(b)) for b in a])
+        side = abs(v) > 39; a = np.linspace(-math.pi / 2, math.pi * 1.5, 14) if side else np.linspace(-.35, math.pi + .35, 9); P = []      # подушка лавы: морщины дугами, как у остывшего канатного потока
+        for t in np.linspace(-1.35, 1.45, 8): k = len(P); f = math.cos(t) ** .7 * (1.0 if k % 2 else .93); P.append([A(v + w * f * math.cos(b) + .6 * math.sin(3 * b + i), 2 + d * f * max(math.sin(b), -9 if side else -.2), z + hh * math.sin(t) + (.5 if k % 2 else -.4) * math.sin(b)) for b in a])
         sheet(m, P, lambda i_, j, p, u, i=i: 'AshD' if u[2] > .8 and i < 6 else 'SlateL' if u[2] > .35 else 'Slate' if (i_ + i) % 3 else 'SlateD', (0, 1, .2), 'round')
     for sg in (1, -1):
         for a, s, q in ((52, 6, 5), (50, 19, 4.2), (47, 31, 3.4)): W.boulder(m, (sg * a, -s, -2.4), (q, q * 1.2, q * .8), int(a + 3 * sg), 14, flat=-.3)

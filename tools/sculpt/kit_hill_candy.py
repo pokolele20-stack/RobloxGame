@@ -137,7 +137,7 @@ def hill_candy_up(m):
 def wedge(m, at, l, w, hh, rot):
     """Упавший кусок торта: клин слоями, сверху глазурь, на спинке крем."""
     n0 = len(m.t); q = [(0, -l * .55), (w / 2, l * .4), (0, l * .5), (-w / 2, l * .4)]; Z = [(0, 'CakeL'), (.3, 'Cream'), (.4, 'Red'), (.47, 'CakeL'), (.77, 'Choc'), (1, 'Choc')]; R = lambda k, z: [A(x * k, y * k, z * hh) for x, y in q]
-    for (a, c), (b, _) in zip(Z, Z[1:]): k = 1.05 if c in ('Cream', 'Red', 'Choc') and a else 1; sheet(m, [R(k, a), R(k, b)], c, lambda p: A(p[0], p[1], 0), 'slice%d' % (a * 100), loop=True)
+    for (a, c), (b, _) in zip(Z, Z[1:]): k = 1.05 if c in ('Cream', 'Red', 'Choc') and a else 1; sheet(m, [R(.96, a), R(k, a), R(k, b), R(.96, b)], c, lambda p: A(p[0], p[1], 0), 'slice%d' % (a * 100), loop=True)
     sheet(m, [R(1.05, 1), [A(0, 0, hh * 1.03)] * 4], 'Choc', (0, 0, 1), 'slice', loop=True); sheet(m, [R(1.0, 0), [A(0, 0, 0)] * 4], 'CakeL', (0, 0, -1), 'slice', loop=True); W.whip(m, (0, l * .2, hh), w * .24, w * .34, 'Cream', 6, .4); m.ball((0, l * .2, hh + w * .34), w * .14, 'Red'); m.turn(n0, rot, at)
 
 def bar(m, at, nx, ny, a, t, rot):
@@ -148,7 +148,7 @@ def bar(m, at, nx, ny, a, t, rot):
     m.turn(n0, rot, at)
 
 def macaron(m, at, r, c, rot):
-    n0 = len(m.t); m.lathe([(r * .7, -r * .62), (r, -r * .4), (r * 1.02, -r * .16), (r * .92, -r * .14), (r * .92, r * .14), (r * 1.02, r * .16), (r, r * .4), (r * .66, r * .66), (0, r * .74)], [c, c, 'Cream', 'Cream', 'Cream', c], sides=10, group='round'); m.turn(n0, rot, at)
+    n0 = len(m.t); m.lathe([(r * .7, -r * .62), (r, -r * .4), (r * 1.02, -r * .16), (r * .92, -r * .14), (r * .92, r * .14), (r * 1.02, r * .16), (r, r * .4), (r * .66, r * .66), (0, r * .74)], [c, c, 'Cream', 'Cream', 'Cream', c], sides=9, group='round'); m.turn(n0, rot, at)
 
 @K.prop
 def hill_candy_pit(m):
@@ -157,8 +157,8 @@ def hill_candy_pit(m):
     n0 = len(m.t); wedge(m, (-24, 22, 5), 38, 26, 17, (74, 8, 118)); wedge(m, (25, -16, .6), 26, 18, 12, (-8, 5, -40)); bar(m, (33, 26, 2.6), 3, 4, 7, 2.6, (24, -16, 28)); bar(m, (-33, -26, 1.2), 2, 3, 6.4, 2.4, (-22, 12, -30)); bar(m, (3, 6, -.6), 2, 1, 6, 2.2, (10, 14, 65)); trim(m, n0, (0, 0, -7), (0, 0, -1))
     macaron(m, (-4, -30, 3.4), 7.2, 'Mint', (24, 10, 0)); macaron(m, (43, 2, 4.2), 6.2, 'Pink', (66, 0, 40)); macaron(m, (-46, -4, 3.2), 5.6, 'Mint', (12, -24, 0)); cherry(m, (10, 27, 4.4), 4.6); cherry(m, (-20, -52, 3.4), 3.6)
     for x, y, q in ((-44, 46, 8), (46, 52, 7), (38, -46, 6)): W.whip(m, (x, y, g + 1), q, q * 1.15, 'Cream', 7, .5)
-    for x, y, q, c in ((-10, 46, 3.6, 'Cream'), (22, 48, 3.2, 'Pink'), (18, -46, 3, 'Mint'), (-38, -48, 3.2, 'Pink'), (-8, -8, 2.7, 'Cream'), (30, 6, 2.8, 'Pink')): mallow(m, (x, y, g + 1), q, c, (r.uniform(-50, 50), r.uniform(-50, 50), 0))
-    for i in range(20): a = 2.4 * i; d = 12 + 1.9 * i; W.sprinkle(m, (d * math.cos(a), 1.35 * d * math.sin(a), g + 2.1), (0, 0, 1), r.uniform(0, 3.1), 4.4, .75, W.SPR[i % 6])
+    for x, y, q, c in ((-10, 46, 3.6, 'Cream'), (22, 48, 3.2, 'Pink'), (18, -46, 3, 'Mint'), (-38, -48, 3.2, 'Pink'), (30, 6, 2.8, 'Pink')): mallow(m, (x, y, g + 1), q, c, (r.uniform(-50, 50), r.uniform(-50, 50), 0))
+    for i in range(10): a = 2.4 * i; d = 13 + 3.6 * i; W.sprinkle(m, (d * math.cos(a), 1.35 * d * math.sin(a), g + 2.1), (0, 0, 1), r.uniform(0, 3.1), 4.4, .75, W.SPR[i % 6])
     check(m, lambda s: 99, (-99, 99), name='pit')
 
 @K.prop
@@ -173,6 +173,7 @@ def hill_candy_land(m):
     n = 15; x = np.linspace(-X, X, n); sheet(m, [[A(v, 3, R(0) - .9) for v in x], [A(v, 3, R(0) - 5.4) for v in x]], 'CakeL', (0, 1, 0), 'waf')
     for v in x[::1]: m.box((v, 3.3, R(0) - 3.1), (1.4, 1.6, 4.8), 'Waffle', bevel=0)
     for z in (-1, -5.3): m.box((0, 3.4, R(0) + z), (2 * X + 1.6, 1.9, 1.5), 'Waffle', bevel=.3)
+    sheet(m, [[A(v, .5, z) for v in (-X, X)] for z in (R(0) - 5, -4)], 'Cream', (0, 1, 0), 'waf')
     # подушки из зефира под вафлей: торцом к летящим, сплющены весом, между ними крем
     x0 = -38.0
     for w, c in ((17, 'Cream'), (14.5, 'Pink'), (18.5, 'Cream'), (13, 'Mint'), (16.5, 'Pink')):

@@ -48,6 +48,14 @@ def press(m, road, n0=0, gap=1.5, x0=EDGE, over=6.5, step=11.0, span=(-1e9, 1e9)
             for y in np.arange(math.ceil(min(ys) / step) * step, max(ys), step): lo, hi = cut(hot, (0, y, 0), (0, 1, 0)); hot = lo + hi
         for t in hot: t[1] = np.array([[p[0], p[1], min(p[2], lim(p[1]))] for p in t[1]])
         out += [t for t in hot if np.linalg.norm(nrm(t[1])) > 1e-4]
+        if not inner:      # борт канавы: от края, поднятого над дорогой, вниз под плиты
+            for t in [*out]:
+                E = [p for p in t[1] if abs(abs(p[0]) - x0) < 1e-4 and span[0] < -p[1] < span[1]]
+                if len(E) == 2 and max(p[2] - road(-p[1]) + gap for p in E) > .02:
+                    a, b = E; c, d = (A(p[0], p[1], min(p[2], road(-p[1]) - gap)) for p in E)
+                    for P in ((a, b, d), (a, d, c)):
+                        P = np.array(P); v = nrm(P)
+                        if np.linalg.norm(v) > 1e-4: out.append([t[0], P if v[0] * a[0] < 0 else P[[0, 2, 1]], t[2], t[3] + 'w'])
     m.t[n0:] = out
 
 def check(m, road, span, gap=1.4, name=''):

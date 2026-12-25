@@ -2,8 +2,8 @@
  "id": "kit_hill_candy",
  "kit": true,
  "look": "kit_candy",
- "assetId": null,
- "mark": null,
+ "assetId": 140316867275475,
+ "mark": "7a53f0c48642",
  "slots": {
   "Cream": "#FFF6E4",
   "Choc": "#7B4030",
@@ -47,7 +47,7 @@
   },
   "hill_candy_pit": {
    "size": [
-    104.83,
+    104.68,
     35.63,
     142.45
    ],
@@ -58,7 +58,7 @@
      0.0
     ]
    },
-   "tris": 3004
+   "tris": 2916
   },
   "hill_candy_land": {
    "size": [
@@ -73,7 +73,7 @@
      0.0
     ]
    },
-   "tris": 2214
+   "tris": 2216
   }
  }
 }
