@@ -975,7 +975,7 @@ function PairView.init()
 	Net.On("Pair.Tape", function(part: number, b: buffer)
 		PairTape.push(PairView.reel, part, b)
 	end)
-	Net.On("Pair.Throw", PairView.thrown)
+	Net.On("Pair.Thrown", PairView.thrown)
 	Net.On("Pair.Help", PairView.help)
 end
 

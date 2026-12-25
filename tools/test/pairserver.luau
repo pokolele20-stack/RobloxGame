@@ -1,0 +1,151 @@
+-- Сани на двоих на сервере: приглашение, заезд, броски, оплата, выходы. bash tools/roblox/run_luau.sh tools/test/pairserver.luau
+local RS, SSS, SS = game:GetService("ReplicatedStorage"), game:GetService("ServerScriptService"), game:GetService("ServerStorage")
+local log, fails = {}, 0
+local function check(name, cond, extra)
+	if not cond then fails += 1 end
+	table.insert(log, (cond and "ok   " or "FAIL ") .. name .. (extra ~= nil and (" | " .. tostring(extra)) or ""))
+end
+local Net = require(RS.LihFolk.Net)
+local calls, inbox = {}, {}
+local made = {} -- имя канала одно на всю игру, как и в настоящей Net
+Net.Handle = function(name, spec) assert(not made[name], "канал " .. name .. " создан дважды") made[name] = true calls[name] = spec end
+Net.Listen = Net.Handle
+Net.Push = function(name)
+	assert(not made[name], "канал " .. name .. " создан дважды") made[name] = true
+	return { Fire = function(_, p, ...) inbox[p] = inbox[p] or {} table.insert(inbox[p], { name, ... }) end, FireAll = function() end }
+end
+local LF, G = SSS.LihFolk, SSS.Server.Game
+local Config, Secrets = require(RS.LihFolkConfig), require(SS.LihFolkSecrets)
+local PlayerData, Leaderboard, Watch = require(LF.PlayerData), require(LF.Leaderboard), require(G.Watch)
+local slices, board, clock = {}, {}, 0
+PlayerData.RegisterSlice = function(n, f) slices[n] = f end
+PlayerData.Configure(Config.PlayerData)
+Leaderboard.Add = function(p, id, n) board[id] = board[id] or {} board[id][p] = (board[id][p] or 0) + n end
+Watch.now, Watch.log, Watch.kick, Watch.ban = function() return clock end, function() end, function() end, function() end
+Watch.Init()
+require(LF.Currency).Init(Config.Currency)
+require(LF.Inventory).Init(Config.Inventory)
+local Receipts = require(LF.Receipts) Receipts.SetCustomGrant = function() end Receipts.Init(Config.Receipts)
+require(LF.Shop).Init(Config.Shop)
+require(LF.Shop).OwnsPass = function() return false end
+Config.Leaderboard.boards.Best.source, Config.Leaderboard.boards.Rebirths.source = function() return 0 end, function() return 0 end
+Leaderboard.Init(Config.Leaderboard)
+require(LF.Codes).Init(Secrets.Codes)
+require(LF.DailyRewards).Init(Config.Daily)
+for _, n in { "Profile", "DailyQuests", "Pets", "Runs", "Progress", "Drill", "Mill", "Duels", "Pairs", "Snow", "Events", "Store", "Journey", "Merchant", "Admin" } do require(G[n]).Init() end
+
+local P, Runs, Duels, Drill, Pets = require(G.Profile), require(G.Runs), require(G.Duels), require(G.Drill), require(G.Pets)
+local Rules, Sim, Tape, Save, Cur = require(RS.Shared.Duel), require(RS.Shared.Sim), require(RS.Shared.Tape), require(G.Save), require(LF.Currency)
+local people, ids = {}, {}
+local Mill = require(G.Mill)
+PlayerData.Get = function(p) return people[p] end
+PlayerData.MarkDirty = function() end
+local function newbie(name, id, speed)
+	local p = Instance.new("Folder") p.Name = name
+	local shown = Instance.new("StringValue") shown.Name = "DisplayName" shown.Parent = p
+	for _, part in { "UserId", "GetNetworkPing" } do local v = Instance.new("StringValue") v.Name = part v.Parent = p end
+	local profile = { Data = {}, State = "active" }
+	for n, f in slices do profile.Data[n] = f() end
+	people[p], ids[p] = profile, id
+	local d = profile.Data.Game
+	d.Intro, d.Speed = true, speed
+	P.starter(p, d)
+	return p, d
+end
+local a, da = newbie("А", 1, 1e6) -- доехал до третьего мира
+da.Best = require(RS.Shared.Zones).list[3].start + 10
+local b, db = newbie("Б", 2, 100)
+local c, dc = newbie("В", 3, 100)
+Duels.id = function(p) return ids[p] end
+Duels.find = function(id) for p, i in ids do if i == id and people[p] then return p end end return nil end
+local now, signals = 0, {}
+Runs.now = function() return now end
+Runs.Suspect:Connect(function(_, kind) signals[kind] = (signals[kind] or 0) + 1 end)
+local Pairs, PairRules = require(G.Pairs), require(RS.Shared.Pair)
+local function count(p, name, kind) local n = 0 for _, m in inbox[p] or {} do if m[1] == name and (not kind or m[2] and m[2].kind == kind) then n += 1 end end return n end
+local function call(p, name, ...)
+	local spec = calls[name] clock += 1
+	for i, v in spec.args do if not v((select(i, ...))) then return { ok = false, code = "BadArg" .. i } end end
+	local ok, r = pcall(spec.handler, p, ...)
+	return if ok then r or { ok = true } else { ok = false, code = "ERROR " .. tostring(r) }
+end
+local function last(p, name) for i = #(inbox[p] or {}), 1, -1 do if inbox[p][i][1] == name then return inbox[p][i][2], i end end return nil end
+local function wipe() table.clear(inbox) table.clear(signals) end
+local function pass(secs) now += secs Duels.tick() Pairs.tick() end
+
+-- Каюр едет secs секунд. each: что делает пассажир каждый кадр. bad: испортить ленту.
+local sentAll = 1
+local function ride(secs, each, bad)
+	local start = last(a, "Pair.Start").run
+	local s = Sim.new(start.seed, start.stats, start.intro, start.done, start.home, start.open, start.calm)
+	local reel, sent = Tape.new(), 0
+	local input = { steer = 0, jump = false, nitro = false }
+	local seen = 0
+	for i = 1, secs * 60 do
+		now += 1 / 60
+		if each then each(i / 60, s) end
+		for k = seen + 1, #(inbox[a] or {}) do if inbox[a][k][1] == "Pair.Help" then input.help = inbox[a][k][2] end end
+		seen = #(inbox[a] or {})
+		if s.caught or s.done then break end
+		local dt, eaten = Tape.write(reel, 1 / 60, if bad then 1 / 15 else 1 / 60, input) input.help = nil
+		Tape.ride(s, dt, eaten)
+		if Tape.full(reel, true) or s.caught or s.done then local part, piece = Tape.cut(reel, s) sent += 1 calls["Pair.Drive"].handler(a, part, piece) end
+	end
+	sentAll = sent
+	return s, sent
+end
+local function board2() pass(700) wipe() call(a, "Duel.Ask", 2, 1, true) return call(b, "Duel.Answer", true, 1) end
+
+local r = call(a, "Duel.Ask", 2, 1, true) check("позвал в сани", r.ok, r.code)
+check("карточка про сани", last(b, "Duel.Invite") and last(b, "Duel.Invite").ride == true)
+r = call(b, "Duel.Answer", true, 1) check("согласился", r.ok, r.code)
+local sa, sb = last(a, "Pair.Start"), last(b, "Pair.Start")
+check("оба получили один заезд", sa and sb and sa.drive and not sb.drive and sa.run.seed == sb.run.seed and sa.id == 2 and sb.id == 1)
+check("гонка не началась", last(a, "Duel.Start") == nil)
+check("метки для соседей", b:GetAttribute("Rides") == 1 and a:GetAttribute("Pal") == 2 and b:GetAttribute("Running") == true)
+r = call(b, "Run.Start") check("пассажир свой заезд не начнёт", r.code == "Busy", r.code)
+r = call(c, "Duel.Can", 2) check("пассажира не позвать", not r.ok, r.code)
+r = call(c, "Duel.Can", 1) check("каюра не позвать", not r.ok, r.code)
+call(b, "Pair.Hit", 2) check("до старта попаданий нет", count(a, "Pair.Help") == 0 or Runs.isRunning(a), count(a, "Pair.Help"))
+call(a, "Pair.Ready") check("один готов: ждём", last(a, "Pair.Go") == nil)
+call(b, "Pair.Ready") check("оба готовы: поехали", last(a, "Pair.Go") ~= nil and last(a, "Pair.Go") == last(b, "Pair.Go"))
+now += 5 table.clear(signals)
+local cash, had, best, runs = Cur.Get(a, "Coins"), Cur.Get(b, "Coins"), db.Best, db.Runs
+local before = count(a, "Pair.Help")
+local s, sent = ride(20, function(t) if math.floor(t / 0.7) ~= math.floor((t - 1 / 60) / 0.7) then call(b, "Pair.Throw", 1, 0.1, 0) call(b, "Pair.Hit", 1) end end)
+check("броски дошли до каюра", count(a, "Pair.Thrown") > 10, count(a, "Pair.Thrown"))
+local helped = count(a, "Pair.Help") - before
+check("попадания засчитаны", helped > 10, helped)
+check("лента дошла до пассажира", count(b, "Pair.Tape") == sent, `{count(b, "Pair.Tape")} из {sent}`)
+r = call(a, "Run.Finish", sentAll, buffer.create(8))
+local e = last(b, "Pair.End")
+check("итог пассажиру: метры те же", e and e.distance == math.floor(s.d) and e.hits >= helped, e and `{e.distance} и {math.floor(s.d)}, попаданий {e.hits}`)
+check("пассажиру заплатили", e and e.coins > 0 and Cur.Get(b, "Coins") - had == e.coins, e and `{e.coins}, каюру {Cur.Get(a, "Coins") - cash}`)
+check("рекорд и заезды пассажира не тронуты", db.Best == best and db.Runs == runs)
+check("сторож молчит", next(signals) == nil, next(signals))
+check("оба свободны", b:GetAttribute("Rides") == nil and a:GetAttribute("Pal") == nil and b:GetAttribute("Running") == false and not Runs.isRunning(a) and not Runs.isRunning(b))
+r = call(b, "Run.Start") check("пассажир снова может ехать сам", r.ok, r.code) now += 200 call(b, "Run.Finish", 1, buffer.create(8))
+-- Частые попадания
+check("снова вместе", board2().ok) call(a, "Pair.Ready") call(b, "Pair.Ready") now += 5
+before = count(a, "Pair.Help") ride(5, function() call(b, "Pair.Hit", 2) end)
+check("чаще, чем бросает рука, не засчитать", count(a, "Pair.Help") - before <= math.ceil(5 / (PairRules.COOL * 0.6)), count(a, "Pair.Help") - before)
+before = count(a, "Pair.Help") call(c, "Pair.Hit", 2) call(a, "Pair.Hit", 2) check("попадает только пассажир", count(a, "Pair.Help") == before)
+-- Пассажир вышел на ходу
+call(b, "Pair.Leave") check("вышел: каюр едет дальше", last(a, "Pair.Off") ~= nil or count(a, "Pair.Off") == 1) check("заезд каюра жив", Runs.isRunning(a)) check("вышедший свободен", not b:GetAttribute("Rides") and b:GetAttribute("Running") == false)
+call(a, "Run.Finish", sentAll, buffer.create(8)) check("вышедшему итог не идёт", last(b, "Pair.End") == nil)
+-- Никто не загрузился
+check("снова вместе", board2().ok) call(a, "Pair.Ready") pass(PairRules.READY + 1)
+check("пассажир не загрузился: оба в лагере", count(a, "Pair.Off") == 1 and not Runs.isRunning(a) and b:GetAttribute("Rides") == nil)
+-- Вышел до старта
+check("снова вместе", board2().ok) had = Cur.Get(b, "Coins") call(b, "Pair.Leave")
+check("вышел до старта: заезд отменён, монет нет", not Runs.isRunning(a) and Cur.Get(b, "Coins") == had)
+-- Поймали: пассажир ждёт, каюр сдаётся
+check("снова вместе", board2().ok) call(a, "Pair.Ready") call(b, "Pair.Ready") now += 5
+s = ride(110) check("без помощи поймали", s.caught, math.floor(s.d))
+call(b, "Pair.Hit", 1) call(a, "Run.Finish", sentAll, buffer.create(8)) e = last(b, "Pair.End") check("после поимки итог пришёл", e and e.distance == math.floor(s.d) and e.hits == 0, e and e.distance)
+-- Подделка
+check("снова вместе", board2().ok) call(a, "Pair.Ready") call(b, "Pair.Ready") now += 5 table.clear(signals)
+ride(8, nil, true) check("ускоренная лента видна сторожу", next(signals) ~= nil, next(signals)) Runs.leave(a)
+r = call(b, "Pair.Throw", 9, 0, 0) check("пятый вид броска не принять", r.code == "BadArg1", r.code)
+table.insert(log, 1, fails == 0 and "ВСЁ ПРОШЛО" or ("ОШИБОК: " .. fails))
+return table.concat(log, "\n")

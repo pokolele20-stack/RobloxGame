@@ -78,7 +78,7 @@ function DH.closeInvite()
 end
 function DH.invite(info: { id: number, name: string, world: number, wins: number?, ride: boolean? }, answer: (yes: boolean) -> ())
 	DH.closeInvite()
-	local f = Ui.panel(top, UDim2.new(0.5, 0, 0, 2), UDim2.fromOffset(640, 262), C.blue, V2(0.5, 0), "card")
+	local f = Ui.panel(top, UDim2.new(0.5, 0, 0, 2), UDim2.fromOffset(640, if info.ride then 204 else 262), C.blue, V2(0.5, 0), "card")
 	f.Name, f.Active = "Invite", true
 	invite = f
 	local k = grow(f)
@@ -97,10 +97,10 @@ function DH.invite(info: { id: number, name: string, world: number, wins: number
 		DH.closeInvite()
 		answer(yes)
 	end
-	Ui.button(f, L.t(if info.ride then "pair_yes" else "duel_yes"), UDim2.new(1, -18, 1, -74), UDim2.fromOffset(172, 62), C.green, function()
+	Ui.button(f, L.t(if info.ride then "pair_yes" else "duel_yes"), if info.ride then UDim2.new(0, 330, 1, -16) else UDim2.new(1, -18, 1, -74), UDim2.fromOffset(if info.ride then 182 else 172, 62), C.green, function()
 		done(true)
 	end, { anchor = V2(1, 1), px = 28 }).frame.Name = "Yes"
-	Ui.button(f, L.t("duel_no"), UDim2.new(1, -18, 1, -16), UDim2.fromOffset(172, 52), C.slate, function()
+	Ui.button(f, L.t("duel_no"), if info.ride then UDim2.new(0, 478, 1, -16) else UDim2.new(1, -18, 1, -16), UDim2.fromOffset(if info.ride then 136 else 172, if info.ride then 62 else 52), C.slate, function()
 		done(false)
 	end, { anchor = V2(1, 1), px = 22 }).frame.Name = "No"
 	Sound.play("zone", 1.2)
@@ -164,6 +164,7 @@ function DH.cardState(state: string, left: number?)
 		b.label.TextSize = Ui.fitpx(b.label.Text, 330, if state == "ask" then 34 else 26, true)
 		b.set(if state == "ask" then C.green elseif state == "wait" then C.orange else C.off)
 		b.frame.Active = free
+		b.frame.Position = UDim2.new(0.5, 0, 1, if state == "ask" then -104 else -66) -- одна кнопка стоит посередине места двух
 	end
 	if lift then
 		lift.frame.Visible = state == "ask"

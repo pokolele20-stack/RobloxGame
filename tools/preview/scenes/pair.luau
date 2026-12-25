@@ -1,6 +1,7 @@
 -- Сани на двоих, идёт настоящий код PairView: SCENE=pair strip.sh <что>_<мир>_<сани>. Кадров 30 в секунду.
 -- drive: сцена и старт у каюра. film: сцена у пассажира. shots: броски. stun: пятый удар подряд. catch: поимка и Бо. wild: дикий зверь впереди. seat: сани сбоку.
 local arg = string.split("--ARG", "_")
+local FPS, cut, snap, tapeOut = FPS or 30, cut or function() end, snap or function() end, tapeOut or done -- gui рисует shoot.sh, без записи плёнки
 local what, zone, sled = arg[1], tonumber(arg[2] or "1"), "sled_" .. (arg[3] or "start")
 local PairView, Double, Guard, Path3 = mod("PairView"), mod("Double"), mod("Guard"), mod("Path")
 local V3 = Vector3.new
@@ -16,14 +17,16 @@ local function human(shirt, skin, legs)
 	m.Parent = WS m.HumanoidRootPart.Transparency = 1 m.HumanoidRootPart.Anchored = true
 	return m
 end
-real:Destroy()
+if real then real:Destroy() end
 local mine, other = human("1D74D8", "F5CD30", "2B2B4A"), human("E0489D", "FFD8A8", "3A2B5A")
 local pal = person("Olaf", {}, other) pal.UserId = 22
 me.Character, me.UserId, me.DisplayName = mine, 11, "Me"
 root = mine.HumanoidRootPart
 env.players = { me, pal }
 other.HumanoidRootPart.CFrame = CFrame.new(0, -400, 0)
-Hud.init() Windows.init() PairView.init() Camp.build()
+if table.find(arg, "ru") then mod("L10n").ru = true end
+if table.find(arg, "phone") then env.view = Vector2.new(844, 390) end
+Hud.init() Windows.init() PairView.init() Camp.build() mod("DuelHud").init()
 local pets, t = team({ "storm_wolf:normal:200", "snow_markhor:normal:120" })
 State.set(state({ speed = 9000, pets = pets, team = t, runs = 9, sled = sled, sleds = { sled_start = true, [sled] = true }, best = 90000, settings = SEEN }))
 local stats = State.data.stats
@@ -82,6 +85,22 @@ else
 	elseif what == "catch" then
 		for _ = 1, 600 do feed() trap() if s.caught or s.lead < 6 then break end step() end
 		go(3, true, function() feed() trap() end)
+	elseif what == "gui" then
+		-- shoot.sh pair:gui_1_start[_phone][_ru]: экран пассажира, карточка игрока, приглашение, итог.
+		local tail = (if table.find(arg, "phone") then "_phone" else "") .. (if table.find(arg, "ru") then "_ru" else "")
+		local Dh, Hits = mod("DuelHud"), mod("Controls")
+		Hits.device = function() return if table.find(arg, "phone") then "touch" else "keys" end
+		go(0.5, false, feed) shot("pr_ride" .. tail)
+		PairView.throw(true) go(0.5, false, feed) shot("pr_throw" .. tail, "gui")
+		RunView.leave() Hud.show(true)
+		root.CFrame = State.campSpawn()
+		for _ = 1, 20 do frame(1 / FPS, true) end
+		cam.CFrame = CFrame.lookAt(V3(-8, 14, 150), V3(-66, 5, 122))
+		pal.attrs.Wins = 3
+		Dh.card(pal, 22, function() end, function() end) Dh.cardState("ask") shot("pr_card" .. tail) Dh.cardState("wait") shot("pr_wait" .. tail, "gui") Dh.closeCard()
+		Dh.invite({ id = 22, name = "Olaf", world = 1, ride = true }, function() end) shot("pr_invite" .. tail, "gui") Dh.closeInvite()
+		Dh.rode({ name = "Olaf", id = 22, distance = 1840, hits = 14, heads = 5, coins = 2350 }) shot("pr_end" .. tail)
+		return done()
 	elseif what == "wild" then
 		for k = 1, 1200 do feed() if s.wild then break end step() if k % 12 == 0 then task.wait() end end
 		go(3, true, function(q) feed() if q > 0.7 then PairView.throw(true) end end)

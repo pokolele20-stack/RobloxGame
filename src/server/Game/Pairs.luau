@@ -106,7 +106,7 @@ end
 
 function Pairs.Init()
 	Duels.ride = Pairs.begin
-	for _, name in { "Pair.Start", "Pair.Go", "Pair.Tape", "Pair.Throw", "Pair.Help", "Pair.Called", "Pair.Off", "Pair.End" } do
+	for _, name in { "Pair.Start", "Pair.Go", "Pair.Tape", "Pair.Thrown", "Pair.Help", "Pair.Called", "Pair.Off", "Pair.End" } do
 		Push(name)
 	end
 	Runs.Closed:Connect(closed)
@@ -147,7 +147,7 @@ function Pairs.Init()
 		handler = function(player: Player, kind: number, x: number, y: number)
 			local pair = pairs[player]
 			if pair and pair.guest == player then
-				Push("Pair.Throw"):Fire(pair.driver, kind, x, y)
+				Push("Pair.Thrown"):Fire(pair.driver, kind, x, y)
 			end
 		end,
 	})
