@@ -27,6 +27,7 @@ local TrackView = require(script.Parent.TrackView)
 local Alive = require(script.Parent.Alive)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
+local Walk = require(script.Parent.Walk)
 local Hud = require(script.Parent.Hud)
 local Hatch = require(script.Parent.Hatch)
 local Zones = require(Shared:WaitForChild("Zones"))
@@ -800,6 +801,7 @@ local BELT_SPEED = 24
 -- Поза ставится после анимаций персонажа, поверх них.
 function Camp.pose(dt: number)
 	local body = gym.body
+	Walk.mill = gym.on
 	if gym.on and body and body.root.Parent then
 		gym.stride += dt * 2.5 -- шагов в секунду ровно столько, чтобы стопа шла вровень с лентой
 		local pose = Double.run(gym.stride)
