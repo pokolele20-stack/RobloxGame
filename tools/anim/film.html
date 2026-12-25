@@ -10,6 +10,7 @@ window.load=async(id,scene,W,H)=>{
  const l=new T.DirectionalLight(0xfff0dc,2.3);l.position.set(-14,30,-16);l.castShadow=true;l.shadow.mapSize.set(1024,1024);const q=l.shadow.camera,S=Math.max(...d.size)*1.1;q.left=q.bottom=-S;q.right=q.top=S;q.far=120;l.shadow.normalBias=.08;s.add(l);
  const floor=new T.Mesh(new T.PlaneGeometry(600,600).rotateX(-Math.PI/2),new T.MeshStandardMaterial({color:'#dbe9f8',roughness:1}));floor.receiveShadow=true;s.add(floor);
  const marks=[];for(let i=0;i<26;i++){const m=new T.Mesh(new T.IcosahedronGeometry(.35+.3*((i*7)%5)/5,0),new T.MeshStandardMaterial({color:'#b7cdea',flatShading:true}));m.castShadow=true;m.userData=[((i*37)%26-13)*2.6,((i*53)%80)-40];if(Math.abs(m.userData[0])<Math.max(4,d.size[0]*.45))m.userData[0]=Math.sign(m.userData[0]||1)*(Math.max(4,d.size[0]*.45)+i%4*3);s.add(m);marks.push(m)}
+ const lines=[];if(d.frames[0][4]!=null)for(let i=-8;i<=8;i++){const m=new T.Mesh(new T.PlaneGeometry(d.size[0]*3,.25).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:'#8fb0d8'}));m.position.y=.02;m.userData=i*4;s.add(m);lines.push(m)}
  const names=Object.keys(g.bones),bones=names.map(n=>{const b=new T.Bone();b.matrixAutoUpdate=false;b.matrixWorldAutoUpdate=false;return b}),inv=names.map(n=>new T.Matrix4().makeTranslation(...g.bones[n].map(v=>-v)));
  const sk=new T.Skeleton(bones,inv),C=Object.values(d.colors).map(c=>c.replace('#','')),keys=Object.keys(d.colors),eyes=[];
  for(const [n,m] of Object.entries(g.meshes)){const N=m.p.length/3,G=new T.BufferGeometry(),c=new Float32Array(N*3);const col=new T.Color();
@@ -20,8 +21,10 @@ window.load=async(id,scene,W,H)=>{
  const block=new T.Mesh(new T.BoxGeometry(12,7.8,9).translate(0,3.9,0),new T.MeshStandardMaterial({color:'#7d92b5',transparent:true,opacity:.6}));s.add(block);
  const cam=new T.PerspectiveCamera(32,W/H,.1,900),map=names.map(n=>d.names.indexOf(n));const reach=Math.max(d.size[1]*1.15,d.size[2]*.95,d.size[0]*.8);let run=0;const hop=scene=='jump'?6:0; // прыжок не помещался в кадр: камера дальше и выше
  window.count=d.frames.length;
- window.draw=(i,yaw)=>{const [mood,shut,B,wall]=d.frames[i];if(mood=='run'||mood=='air'||mood=='leap')run+=1.6;block.visible=wall!=null;block.position.z=wall||0;
+ window.phases=d.frames.map(f=>f[5]);
+ window.draw=(i,yaw)=>{const [mood,shut,B,wall,far]=d.frames[i];if(far!=null)run=far;else if(mood=='run'||mood=='air'||mood=='leap')run+=1.6;block.visible=wall!=null;block.position.z=wall||0;
   names.forEach((n,j)=>{const c=B[map[j]];bones[j].matrixWorld.set(c[3],c[4],c[5],c[0],c[6],c[7],c[8],c[1],c[9],c[10],c[11],c[2],0,0,0,1)});sk.update();eyes.forEach(e=>e.visible=!shut);
+  lines.forEach(m=>m.position.z=((m.userData+run+32)%68+68)%68-34);
   marks.forEach(m=>{const z=((m.userData[1]+run+40)%80+80)%80-40;m.position.set(m.userData[0],.15,z)});
   const a=yaw??-2.45;cam.position.set(Math.sin(a)*(reach+hop)*1.95,d.size[1]*.6+reach*.3+hop,Math.cos(a)*(reach+hop)*1.95);cam.lookAt(0,d.size[1]*.46+hop*.7,0);R.render(s,cam);return mood};
  window.ready=1};

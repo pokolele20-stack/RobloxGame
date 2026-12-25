@@ -216,7 +216,7 @@ function Rig.resize(self: any, k: number)
 	local b = self.anim.b
 	if b then
 		for _, l in b.legs do
-			stretch(l, k, { "h", "a", "toe", "heel", "room", "l1", "l2", "len", "up" })
+			stretch(l, k, { "h", "a", "toe", "heel", "room", "l1", "l2", "len", "up", "r1", "r2" })
 		end
 		for _, g in b.low do
 			g.far *= k

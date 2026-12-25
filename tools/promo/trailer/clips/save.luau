@@ -18,7 +18,7 @@ if edge > 0 then s.x = if edge == 1 then -20 else 20 end
 for _ = 1, 40 do if not s.caught then s.lead, s.slow = 0.001, 0.8 frame(1 / FPS) end end
 roll(2.3)
 RunView.revive()
-for i = 1, math.floor(FPS * (if ARG // 10 % 10 == 1 then 7.4 elseif w == 7 then 8.4 else 9.6)) do -- с крупными и в грибном мире дольше не помещается в ответ облака
+for i = 1, math.floor(FPS * (if ARG // 10 % 10 == 1 then 7.4 elseif w == 7 or w == 2 then 8.4 else 9.6)) do -- с крупными, в лесу и в грибном мире дольше не помещается в ответ облака
 	frame(1 / FPS)
 	snap()
 	if i % 20 == 0 then task.wait() end -- облако обрывает сценарий, который долго не отдаёт ход

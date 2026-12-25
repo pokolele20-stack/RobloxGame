@@ -3,9 +3,11 @@
 -- Слова самые простые, как в популярных играх (Race, Quests, Rebirth, Equip). Не усложнять и не украшать. Одна вещь называется одним словом: заезд race, рывок boost, позвать Бо call.
 -- Тон: коротко и по-человечески, без восклицаний. Событие видно по картинке, текст только добавляет то, чего не видно.
 local Eggs = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Eggs"))
+local PetData = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("PetData"))
 
 local TEXT: { [string]: { string } } = {
 	big_bo = { "Big Bo", "Большой Бо" },
+	forest_leshy = { "Old Leshy", "Леший" }, -- хранитель леса: питомцем не бывает, поэтому в таблице зверей его нет
 	big_bo_call = { "Call me when you get caught", "Поймают, зови меня" },
 	offline_gain = { "+%s speed", "+%s скорости" },
 	rebirth_have = { "Speed %s of %s", "Скорость %s из %s" },
@@ -573,6 +575,12 @@ end
 function L.name(row: any): string
 	named[row] = true
 	return if L.ru then row.ru else row.en
+end
+
+-- Имя хранителя мира.
+function L.guard(id: string): string
+	local row = PetData.pets[id]
+	return if row then L.name(row) else L.t(id)
 end
 
 -- Имя предмета из сумки: яйца из таблицы яиц, остальное из текстов.
