@@ -12,7 +12,7 @@ local Gaze = require(script.Parent.Gaze)
 local Hunt = require(script.Parent.Hunt)
 
 type Part = { name: string, i: number, depth: number, side: number, seg: number, row: number, dir: Vector3 }
-type Leg = { name: string, parent: number?, bones: { string }, h: Vector3, a: Vector3, toe: number, heel: number, up: number, half: number, room: number, steep: number, tight: boolean, l1: number, l2: number, f1: number, f2: number, bend: number, len: number, high: number, stilt: number, side: number, off: number, front: boolean, down: boolean, tip: Vector3?, foot: { number }, step: Vector3, arm: boolean, keys: { string }? } -- foot: куда тянется стопа, step: то же после перехода поз
+type Leg = { name: string, parent: number?, bones: { string }, h: Vector3, a: Vector3, toe: number, heel: number, up: number, held: number?, half: number, room: number, steep: number, tight: boolean, l1: number, l2: number, f1: number, f2: number, bend: number, len: number, high: number, stilt: number, side: number, off: number, front: boolean, down: boolean, tip: Vector3?, foot: { number }, step: Vector3, arm: boolean, keys: { string }? } -- foot: куда тянется стопа, step: то же после перехода поз
 type Bones = { [string]: Vector3 } -- поворот каждой кости: углы x, y, z
 
 local Beast = {}
@@ -1335,6 +1335,9 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	local solid = (mood ~= "air" or tau ~= nil) and fly >= 0 -- падая с неба или пробиваясь снизу, земли не касается
 	local above = max(0, fly - (a.floor or 0)) -- в прыжке опора ниже на высоту полёта
 	local relax = 1 - exp(-dt * (if hunt and fast then 24 else 5))
+	-- Кто стоит или спит: опущенное чуть выше земли не опускается дальше, и только что отогнутое не спешит назад. Иначе лапы и хвост дрожат через кадр.
+	local still = not fast and speed < 1 and not act and not haul
+	local loose = if still then 0.012 * h else 0
 	local shift = CFrame.identity
 	local hard, slack = 0, 0 -- что осталось под землёй: твёрдое поднимается сразу, мягкое за пару кадров
 	if hunt then
@@ -1559,19 +1562,25 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 						local lever = at:VectorToObjectSpace(high):Dot(e.bend:Cross(arm))
 						if e.fix < 0.9 and lever > 0.25 * arm.Magnitude then
 							e.fix = min(e.fix - low / lever, 0.9)
+							e.held = 0
 							break
 						end
 					end
 				elseif pass == 1 then
-					g.fix = max(0, g.fix - min(g.fix * relax, low / g.far))
+					g.held = min((g.held or 1) + dt, 1)
+					g.fix = max(0, g.fix - min(g.fix * relax, low / g.far) * (if still then g.held ^ 2 else 1))
 				end
 			else
 				if not (hunt and fast) then
 					hard = max(hard, -low)
 				end
+				if still and leg and leg.tight then
+					room = min(room, low)
+				end
 				if leg and not (leg.tight and low < 0) then
 					if low < 0 or pass == 1 then
-						leg.up = clamp(leg.up - (if low < 0 then low else min(leg.up * relax, low)), 0, (if haul and leg.bones[3] ~= "" then 0.03 else 0.3) * h) -- в тяге стопа уже рассчитана, поправка складывала бы ногу
+leg.held = if low < 0 then 0 else min((leg.held or 1) + dt / 3, 1)
+												leg.up = clamp(leg.up - (if low < 0 then low else min(leg.up * relax, max(0, low - loose)) * (if still then (leg.held :: number) ^ 2 else 1)), 0, (if haul and leg.bones[3] ~= "" then 0.03 else 0.3) * h) -- в тяге стопа уже рассчитана, поправка складывала бы ногу
 					end
 				elseif hunt and fast then
 					if not g.beard then -- шерсть на брюхе и борода чиркают по снегу, тело из-за них не подскакивает
@@ -1584,7 +1593,8 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		end
 		if room < 0 or pass == 1 then
 			local raise = a.raise or 0
-			local want = clamp(raise - (if room < 0 then room else min(raise * relax, room)), 0, 0.25 * h)
+			a.held = if room < 0 then 0 else min((a.held or 1) + dt / 3, 1)
+			local want = clamp(raise - (if room < 0 then room else min(raise * relax, max(0, room - loose)) * (if still then a.held ^ 2 else 1)), 0, 0.25 * h)
 			-- В тяге поднимаю за несколько кадров: колено на миг тонет в снегу, зато корпус не подскакивает.
 			a.raise = if haul and dt > 0 and want > raise then raise + (want - raise) * (1 - exp(-dt * 16)) else want
 		end
