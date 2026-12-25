@@ -3,7 +3,7 @@
  "kit": true,
  "look": "kit_crystal",
  "assetId": 71203881227269,
- "mark": "f907d8e42265",
+ "mark": "533cd6e8b011",
  "slots": {
   "Rock": "#46338C",
   "RockD": "#2B1B60",
@@ -58,7 +58,7 @@
      0.0
     ]
    },
-   "tris": 536
+   "tris": 550
   },
   "hill_crystal_pit": {
    "size": [
