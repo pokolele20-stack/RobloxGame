@@ -100,7 +100,7 @@ for _, body in BODIES do
 	local r = body[2]
 	local slipAll, deepAll, fastAll, jerkAll, kneeAll = 0, 0, 0, 0, 0
 	for name, scene in SCENES do
-		local slip, deep, fast, jerk, knees, where, quick = 0, 0, 0, 0, 0, "", ""
+		local slip, deep, fast, jerk, knees, where, quick, dug = 0, 0, 0, 0, 0, "", "", ""
 		local was, speed = {}, {}
 		play(r, scene[2], scene[1], 60, function(t, g, root, out, dt)
 			local at = parts(r, root, out)
@@ -112,7 +112,10 @@ for _, body in BODIES do
 					local miss = V3(ball.X, 0, ball.Z).Magnitude
 					if miss > slip then slip, where = miss, string.format("%.2f", t) end
 				end
-				for _, p in SOLES do deep = math.max(deep, -(foot * V3(p.X, -r.body.sole, p.Z)).Y) end
+				for _, p in SOLES do
+					local y = -(foot * V3(p.X, -r.body.sole, p.Z)).Y
+					if y > deep then deep, dug = y, string.format("%.2f", t) end
+				end
 				local m = out[side .. "Knee"].m
 				knees = math.max(knees, math.atan2(m[8], m[5])) -- вперёд колено не гнётся
 			end
@@ -126,8 +129,40 @@ for _, body in BODIES do
 				was[joint], speed[joint] = c, w
 			end
 		end)
-		print(string.format("%s %-9s скольжение %.3f (%s)  под землёй %.3f  быстрее всего %.2f (%s)  рывок %.2f %s  колено %.2f", body[1], name, slip, where, deep, fast, quick, jerk, bad[name] or "", knees))
+		print(string.format("%s %-9s скольжение %.3f (%s)  под землёй %.3f (%s)  быстрее всего %.2f (%s)  рывок %.2f %s  колено %.2f", body[1], name, slip, where, deep, dug, fast, quick, jerk, bad[name] or "", knees))
 		slipAll, deepAll, fastAll, jerkAll, kneeAll = math.max(slipAll, slip), math.max(deepAll, deep), math.max(fastAll, fast), math.max(jerkAll, jerk), math.max(kneeAll, knees)
 	end
-	print(string.format("%s, всего: скольжение %.3f, под землёй %.3f, быстрее всего %.2f, рывок %.2f, колено вперёд %.2f", body[1], slipAll, deepAll, fastAll, jerkAll, kneeAll))
+	local text = string.format("%s, всего: скольжение %.3f, под землёй %.3f, быстрее всего %.2f, рывок %.2f, колено вперёд %.2f", body[1], slipAll, deepAll, fastAll, jerkAll, kneeAll)
+	print(text)
+	-- Стопа лежит, где встала; в землю не уходит; колено не выворачивается; ни одно звено не прыгает между кадрами.
+	assert(slipAll < 0.1 and deepAll < 0.16 and kneeAll < 0.01 and fastAll < 1.4 and jerkAll < 1.2, text)
 end
+-- Симметрия: через полцикла левая сторона стоит ровно как правая; ход влево зеркален ходу вправо.
+local FLIP = { 1, -1, -1, -1, 1, 1, -1, 1, 1 }
+local function apart(a, b)
+	local sum = 0
+	for i, s in FLIP do sum += s * a.m[i] * b.m[i] end
+	return math.acos(math.clamp((sum - 1) / 2, -1, 1))
+end
+local PAIRS = { "Hip", "Knee", "Ankle", "Shoulder", "Elbow" }
+for _, name in { "walk", "jog", "run" } do
+	local past, odd = {}, 0
+	play(BODIES[1][2], SCENES[name][2], 4, 240, function(t, g, root, out)
+		if t < 2.5 then return end
+		for n, was in past do
+			local gap = (g.phase - was.phase) % 1
+			if math.abs(gap - 0.5) < 0.002 then
+				for _, joint in PAIRS do odd = math.max(odd, apart(was["Left" .. joint], out["Right" .. joint])) end
+				past[n] = nil
+			end
+		end
+		if #past < 60 and t < 3 then
+			local copy = { phase = g.phase }
+			for joint, c in out do copy[joint] = c end
+			table.insert(past, copy)
+		end
+	end)
+	print(string.format("симметрия %s: %.3f рад", name, odd))
+	assert(odd < 0.12, name .. ": левая и правая ноги идут по-разному")
+end
+print("походка в порядке")

@@ -160,7 +160,7 @@ function Gait.step(g: Gait, dt: number, at: CFrame, vel: Vector3, floor: number?
 	local phase = g.phase
 
 	-- Таз: опускается с разгоном, пружинит в опоре, взлетает между шагами. От удара о землю и от прыжка его пробивает вниз.
-	local want = (if g.air then 0 else mix(e, 0.002 + 0.1 * go, 0.11, 0.11) * k) + 0.4 * g.brace * k
+	local want = (if g.air then 0 else mix(e, 0.002 + 0.1 * go, 0.1, 0.07) * k) + 0.4 * g.brace * k
 	g.lowV += ((want - g.low) * 90 - g.lowV * 13.5) * dt
 	g.low = min(g.low + g.lowV * dt, 0.6 * long)
 	local still = (1 - go) * (1 - g.fly)
@@ -169,7 +169,7 @@ function Gait.step(g: Gait, dt: number, at: CFrame, vel: Vector3, floor: number?
 	local breath = sin(clock * 1.9)
 	local bob = -mix(e, -0.09, 0.11, 0.16) * cos(2 * pi * (phase * 2 - duty * mix(e, 1, 0.8, 0.6))) * go * ground * k
 	local lean = mix(e, 0.05 * go, 0.27, 0.72) * (if ahead > 0 then 0.35 + 0.65 * ahead else 0.35 + 0.45 * ahead)
-	local shove = push * (0.45 * min(1, 0.8 / max(0.01, push.Magnitude)))
+	local shove = push * ((0.45 + 1.2 * clamp(push:Dot(dir) - 0.15, 0, 1) * ground) * min(1, 0.8 / max(0.01, push.Magnitude)))
 	shove = shove:Lerp(at:VectorToObjectSpace(g.slow) * (-0.42 / max(1, g.slow.Magnitude)), g.brace)
 	local tiltTo = (dir * lean * (1 - 0.6 * g.fly) + shove * (1 - 0.7 * g.fly)) + V3(0, 0, -(0.12 * jump + 0.3 * fall) * g.fly - clamp(g.low / long - 0.2, 0, 0.4) * 1.3 * (1 - g.brace))
 	g.tiltV += ((tiltTo - g.tilt) * 300 - g.tiltV * 32) * dt
@@ -178,8 +178,8 @@ function Gait.step(g: Gait, dt: number, at: CFrame, vel: Vector3, floor: number?
 	local wave = cos(2 * pi * (phase + 0.03 * e)) -- 1: левая нога впереди
 	local sway = -cos(2 * pi * (phase - duty / 2)) * mix(e, 0.1, 0.07, 0.05) * go
 	local rest = sin(clock * 0.55)
-	local base = b.base + V3((sway + 0.06 * rest * still) * k, bob - g.low - 0.004 * (1 + breath) * still, 0.012) - V3(tilt.X, 0, tilt.Z) * 0.42 * k - push * 0.4 * k
-	local rot = toward(tilt * 0.55) * A(0, g.hip - mix(e, 0.16, 0.2, 0.26) * wave * go * ground, 0.05 * sway / max(0.05, 0.1) * go - 0.03 * rest * still)
+	local base = b.base + V3((sway + 0.09 * rest * still) * k, bob - g.low - 0.012 * (1 + breath) * still, 0.012) - V3(tilt.X, 0, tilt.Z) * 0.42 * k - push * 0.4 * k
+	local rot = toward(tilt * 0.55) * A(0, g.hip - mix(e, 0.16, 0.2, 0.26) * wave * go * ground, 0.5 * sway * go - 0.045 * rest * still)
 
 	local n = if slope then at:VectorToObjectSpace(slope) else UP
 	local floorY = (floor or 0) - at.Position.Y
@@ -355,7 +355,7 @@ function Gait.step(g: Gait, dt: number, at: CFrame, vel: Vector3, floor: number?
 				w.t += dt
 				local s = min(1, w.t / w.time)
 				local r = A(0, w.yaw, 0)
-				local to = V3(w.to.X, height(w.to) + b.sole, w.to.Z) + r * V3(0, 0, 0)
+				local to = V3(w.to.X, height(w.to) + b.sole, w.to.Z)
 				local s2, s3 = s * s, s * s * s
 				f.down = false
 				pos = w.from * (2 * s3 - 3 * s2 + 1) + w.v * (w.time * (s3 - 2 * s2 + s) * 0.6) + to * (3 * s2 - 2 * s3) + UP * (w.lift * sin(pi * s))
@@ -410,14 +410,14 @@ function Gait.step(g: Gait, dt: number, at: CFrame, vel: Vector3, floor: number?
 				rel = rel:Lerp(shin:Inverse() * A(0, g.hip, 0) * A(if moving then strike else 0, 0, 0), near)
 			end
 			rel = f.rel:Lerp(rel, chase(30))
-			if not g.air then
-				-- Носок и пятка не чертят по земле.
-				local dip = math.asin(clamp(-(shin * rel).LookVector.Y, -1, 1))
-				local size = sqrt(b.sole ^ 2 + b.toe ^ 2)
-				local most = math.atan2(b.toe, b.sole) - math.acos(clamp((pos.Y - height(pos)) / size, b.sole / size, 1))
-				if pos.Y - height(pos) < size and abs(dip) > most then
-					rel *= A(if dip > 0 then dip - most else dip + most, 0, 0)
-				end
+		end
+		if not g.air then
+			-- Носок и пятка не чертят по земле.
+			local dip = math.asin(clamp(-(shin * rel).LookVector.Y, -1, 1))
+			local size = sqrt(b.sole ^ 2 + b.toe ^ 2)
+			local most = math.atan2(b.toe, b.sole) - math.acos(clamp((pos.Y - height(pos)) / size, b.sole / size, 1))
+			if pos.Y - height(pos) < size and abs(dip) > most then
+				rel *= A(if dip > 0 then dip - most else dip + most, 0, 0)
 			end
 		end
 		f.rel = rel
@@ -428,28 +428,28 @@ function Gait.step(g: Gait, dt: number, at: CFrame, vel: Vector3, floor: number?
 	local beat = cos(2 * pi * (phase + 0.05 * e + 0.05))
 	beat *= 1.35 - 0.35 * beat * beat
 	local swingUp = go * ground
-	local chestTo = V3(-0.02 * breath * still - 0.03 * cos(4 * pi * phase) * e * swingUp, 0.2 * g.hip + mix(e, 0.13, 0.24, 0.32) * beat * swingUp, 0.07 * e * beat * swingUp - tilt.X * 0.1)
+	local chestTo = V3((0.035 * breath + 0.01) * still - 0.03 * cos(4 * pi * phase) * e * swingUp, 0.2 * g.hip + mix(e, 0.13, 0.24, 0.32) * beat * swingUp, 0.07 * e * beat * swingUp - tilt.X * 0.1 + 0.04 * rest * still)
 	local pose = if g.lead == 1 then 1 else -1
 	chestTo += V3(0.12 * jump - 0.05 * fall, 0.35 * pose * jump, 0.12 * pose * jump) * g.fly + V3(0, 0.3 * pose, 0) * g.brace
 	g.chest = g.chest:Lerp(chestTo, chase(24))
 	local chest = toward(tilt) * A(g.chest.X, g.chest.Y, g.chest.Z)
 	out.Root = CF(base - b.base) * pelvis.Rotation
 	out.Waist = pelvis.Rotation:Inverse() * chest
-	local gaze = V3(0.02 * breath * still + 0.1 * fall * -g.fly - 0.04 * cos(4 * pi * (phase - 0.08)) * swingUp * e, (0.13 * sin(clock * 0.37) + 0.08 * sin(clock * 0.83 + 1)) * still - clamp(push.X, -0.6, 0.6) * 0.7, 0)
+	local gaze = V3(-0.025 * breath * still + 0.1 * fall * -g.fly - 0.04 * cos(4 * pi * (phase - 0.08)) * swingUp * e, (0.13 * sin(clock * 0.37) + 0.08 * sin(clock * 0.83 + 1)) * still - clamp(push.X, -0.6, 0.6) * 0.7, 0)
 	g.look = g.look:Lerp(gaze, chase(14))
 	out.Neck = chest:Inverse() * toward(tilt * 0.3) * A(g.look.X, g.look.Y, 0)
 	for i, name in SIDES do
 		local turn = i * 2 - 3
-		local s = -beat * turn * -1 -- левая рука впереди, когда левая нога сзади
+		local s = beat * turn -- левая рука впереди, когда левая нога сзади
 		local f = (s + 1) / 2
 		local lift = mix(e, -0.62, -0.85, -1.2) + (mix(e, 0.68, 0.95, 1.7) + mix(e, 0.62, 0.85, 1.2)) * f
 		local fold = mix(e, 0.1, 1.0, 0.12) + (mix(e, 0.4, 1.4, 1.0) - mix(e, 0.1, 1.0, 0.12)) * f
 		local wide = mix(e, 0.12, 0.26, 0.42) + (mix(e, 0.08, 0.08, 0.0) - mix(e, 0.12, 0.26, 0.42)) * f
-		local aim = V3(lift, fold, wide) * go + V3(0.03 * breath - 0.02, 0.2, 0.12 + 0.025 * breath) * (1 - go)
+		local aim = V3(lift, fold, wide) * go + V3(0.04 * sin(clock * 1.9 - 0.6) - 0.02, 0.24 + 0.05 * sin(clock * 1.9 - 0.9), 0.13 + 0.04 * sin(clock * 1.9 - 0.4)) * (1 - go)
 		local high = i ~= g.lead -- рука, противоположная ведущей ноге
 		if g.fly > 0.01 then
 			local top = 1 - max(jump, fall)
-			local a = if high then V3(2.75 * jump + 1.9 * top + 1.35 * fall, 0.45 * jump + 0.6 * top + 0.5 * fall, 0.15 * jump + 0.4 * top + 0.75 * fall) else V3(-0.7 * jump - 0.2 * top + 0.55 * fall, 0.5 * jump + 0.7 * top + 0.6 * fall, 0.35 * jump + 0.7 * top + 0.95 * fall)
+			local a = if high then V3(3 * jump + 2.7 * top + 1.6 * fall, 0.45 * jump + 0.6 * top + 0.5 * fall, 0.15 * jump + 0.4 * top + 0.75 * fall) else V3(-0.7 * jump - 0.2 * top + 0.55 * fall, 0.5 * jump + 0.7 * top + 0.6 * fall, 0.35 * jump + 0.7 * top + 0.95 * fall)
 			aim = aim:Lerp(a, g.fly)
 		end
 		aim += V3(if high then 0.75 else -0.35, 0.5, 0.35) * g.brace

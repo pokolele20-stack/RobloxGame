@@ -8,7 +8,7 @@ char.Parent = nil
 for _, g in gui:GetChildren() do if g:IsA("ScreenGui") then g.Enabled = false end end
 env.view = Vector2.new(640, 560)
 local look = Instance.new("HumanoidDescription")
-for part, hex in { Head = "F5CD30", LeftArm = "F5CD30", RightArm = "F5CD30", Torso = "1D74D8", LeftLeg = "2B2B4A", RightLeg = "2B2B4A" } do look[part .. "Color"] = Color3.fromHex(hex) end
+for part, hex in { Head = "F5CD30", LeftArm = "F5CD30", RightArm = "F5CD30", Torso = "1D74D8", LeftLeg = "4C5590", RightLeg = "4C5590" } do look[part .. "Color"] = Color3.fromHex(hex) end
 look.HeightScale, look.WidthScale = tonumber(arg[6]) or 1, tonumber(arg[7]) or 1
 look.DepthScale = look.WidthScale
 local m = game:GetService("Players"):CreateHumanoidModelFromDescription(look, Enum.HumanoidRigType.R15)
@@ -34,6 +34,7 @@ for i = -40, 40 do for _, way in { 0, 1 } do
 	line.CFrame = CFrame.new(if way == 0 then V3(0, 500, i * 4) else V3(i * 4, 500, 0)) line.Parent = WS
 end end
 env.far = 320
+Lighting.Air.Color, Lighting.Air.Decay = Color3.fromHex("BFE3F7"), Color3.fromHex("8CC4EC")
 local g, dt = one.g, 1 / 60
 local pos, vel, yaw, vy, up = V3(0, 500, 60), V3(), 0, 0, 0
 local shots_, spent, steps, jumped = 0, 0, 0, {}
