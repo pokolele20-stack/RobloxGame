@@ -120,13 +120,13 @@ def planet(m, at, R, rot):
 
 @K.prop
 def hill_space_pit(m):
-    m.lit = lambda v: .5; r = np.random.default_rng(17); g = -2.4
+    m.lit = lambda v: .5; PK = (*W.PK[:3], 'Glow'); r = np.random.default_rng(17); g = -2.4
     planet(m, (-24, 44, 11), 15, (24, -16, 0))
     # кратеры с пухлым валом: крупные к обрыву, мелкие к посадке
     for x, y, q, w in ((20, 40, 18, 15), (-7, -6, 19, 16), (33, -36, 13, 13), (-30, -48, 14, 13), (5, -66, 8, 10), (47, 8, 9, 11), (-49, 2, 9, 11)):
         n0 = len(m.t); e = 1 + .13 * r.uniform(-1, 1, w); R = lambda k, z: [A(x + q * k * e[j] * math.cos(TAU * j / w), y + q * k * e[j] * math.sin(TAU * j / w), g + z * q * e[j]) for j in range(w)]; f = r.uniform(0, 6); sheet(m, [R(1.55, -.03), R(1.2, .13), R(1.0, .25), R(.84, .2), R(.6, .03), R(0, .0)], lambda i, j, p, v: ('RockD', 'Rock', 'Dust' if math.sin(3.2 * j / w * TAU / 2 + f) > -.1 else 'RockL', 'RockD', 'Rock')[i], (0, 0, 1), 'round', loop=True)
     for x, y, a, b, c, s in ((-46, 60, 11, 9, 6, 3), (48, 54, 12, 10, 7, 5), (52, -22, 8, 9, 5, 7), (-52, -26, 9, 10, 6, 9), (18, 8, 6, 5, 3.4, 11), (-18, -26, 5, 5, 2.6, 13)): W.boulder(m, (x, y, g), (a, b, c), s, 15, flat=-.3, dust='Dust')
-    for x, y, l, w, c, k in ((40, 56, 13, 2.6, W.CY, 0), (45, 50, 9, 2, W.PK, 1), (36, 62, 7, 1.7, W.PK, 2), (-51, -18, 10, 2.2, W.PK, 3), (-46, -24, 7, 1.8, W.CY, 4), (17, 11, 6, 1.5, W.CY, 5)): W.gem(m, (x, y, g + 1.4), (math.sin(k * 2.1) * .35, math.cos(k * 2.1) * .3, 1), l, w, c)
+    for x, y, l, w, c, k in ((40, 56, 13, 2.6, W.CY, 0), (45, 50, 9, 2, PK, 1), (36, 62, 7, 1.7, PK, 2), (-51, -18, 10, 2.2, PK, 3), (-46, -24, 7, 1.8, W.CY, 4), (17, 11, 6, 1.5, W.CY, 5)): W.gem(m, (x, y, g + 1.4), (math.sin(k * 2.1) * .35, math.cos(k * 2.1) * .3, 1), l, w, c)
     # обломки обшивки: изогнутый лист с окном, половина пояса, солнечная батарея, тарелка антенны
     n0 = len(m.t); a = np.linspace(-.75, .75, 8); F = lambda R_, y: [A(R_ * math.sin(t), y, R_ * math.cos(t) - 18) for t in a]; Y = [-9, -3, 3, 8]; sheet(m, [F(18, y + 1.2 * (i % 2)) for i, y in enumerate(Y)], ['Hull', 'Coral', 'Hull'], (0, 0, 1), 'sheet'); sheet(m, [F(17, y + 1.2 * (i % 2)) for i, y in enumerate(Y)], 'Steel', (0, 0, -1), 'sheet')
     for y, k in ((Y[0], -1), (Y[-1] + 1.2, 1)): sheet(m, [F(18, y), F(17, y)], 'Steel', (0, k, 0), 'sheet')
