@@ -1113,6 +1113,10 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	if act then
 		Acting.bones(act, kind, pose)
 	end
+	for name, r in a.extra or {} do -- поправка к отдельным костям поверх всего (Ammo)
+		local cur = pose[name] or ZERO
+		pose[name] = { cur[1] + r[1], (cur[2] or 0) + r[2], (cur[3] or 0) + r[3] }
+	end
 
 	-- Пружины. На кость действует инерция корпуса и рывок кости, к которой она крепится.
 	local push = Vector3.new(clamp(accel.X, -90, 90), clamp(accel.Y, -90, 90) + clamp((-bw * bw * a.bob) * h * 0.5, -60, 60), clamp(accel.Z, -90, 90))
@@ -1261,9 +1265,9 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			if spare and spare[l.name] then
 				continue
 			end
-			if gaitName ~= "ape" and string.sub(l.name, 1, 3) == "Arm" then
-				-- Рука, которой хранитель берёт: кисть приходит в точку мира, пальцы сжимаются.
-				local clasp = if hunt and a.clasp then a.clasp[l.side] else nil
+			-- Рука, которой хранитель берёт: кисть приходит в точку мира, пальцы сжимаются. Кто бежит на кулаках, отрывает её от дороги.
+			local clasp = if hunt and a.clasp and string.sub(l.name, 1, 3) == "Arm" then a.clasp[l.side] else nil
+			local function grab()
 				if clasp then
 					local base = world(l.parent)
 					local want = (at * shift):ToObjectSpace(clasp.at)
@@ -1277,6 +1281,9 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 						pose[name .. s] = Hunt.blend(pose[name .. s] or ZERO, { r[1], r[2] * l.side, r[3] * l.side }, clasp.k * clasp.fist)
 					end
 				end
+			end
+			if gaitName ~= "ape" and string.sub(l.name, 1, 3) == "Arm" then
+				grab()
 				continue
 			end
 			local f = steps[l.name]
@@ -1337,6 +1344,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 					local got = pose[l.bones[3]]
 					tilt = turn:Inverse() * shift.Rotation * shank * CFrame.fromEulerAnglesYXZ(got[1], got[2], got[3])
 				end
+				grab()
 				continue
 			end
 			local goal = base:PointToObjectSpace(aim) + home - l.h

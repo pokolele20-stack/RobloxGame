@@ -24,6 +24,7 @@ local Path = require(script.Parent.Path)
 local Controls = require(script.Parent.Controls)
 local TrackView = require(script.Parent.TrackView)
 local State = require(script.Parent.State)
+local Ammo = require(script.Parent.Ammo)
 local Fx = require(script.Parent.Fx)
 local Sound = require(script.Parent.Sound)
 local Hud = require(script.Parent.Hud)
@@ -38,7 +39,7 @@ local PairView = { active = false, drive = false, reel = PairTape.new(), quit = 
 export type Info = { run: any, drive: boolean, id: number, name: string, team: string?, sled: string? }
 
 type Prey = { rig: Rig.Rig }
-type Shot = { part: BasePart, from: Vector3, off: Vector3, wild: boolean, kind: number, t: number, time: number, spin: Vector3, v: Vector3?, last: Vector3 }
+type Shot = { thing: Ammo.Thing, spec: Ammo.Spec, from: Vector3, off: Vector3, wild: boolean, kind: number, t: number, time: number, spin: Vector3, v: Vector3?, last: Vector3 }
 type Splat = { part: BasePart, rig: Rig.Rig, node: string, rel: CFrame, size: Vector3, t: number, life: number }
 type Bit = { part: BasePart, rig: Rig.Rig, at: Vector3, v: Vector3, t: number, life: number, size: number, cloud: boolean }
 type Hurt = { kind: number, t: number, dir: number }
@@ -55,7 +56,8 @@ local hurts: { [any]: { Hurt } } = {}
 local toss: { t: number, x: number, y: number, kind: number, off: Vector3, wild: boolean, gone: boolean }? = nil
 local ready = 0 -- через сколько можно кидать
 local landed = 0 -- сколько раз попали в хранителя: каждый пятый сбивает
-local ball: BasePart? = nil -- снежок в руке
+local ball: Ammo.Thing?, held2: Ammo.Spec? = nil, nil -- что в руке
+local spec = Ammo.of(nil) -- чем кидаются в этом мире
 local full = 0 -- насколько он слеплен
 local shiver, cheer = -1, 0
 local facing, turnV = 0, 0 -- куда повёрнут пассажир: 0 назад, pi вперёд
@@ -174,10 +176,10 @@ end
 -- Середина груди: узел тела у многих сидит низко, между ног.
 local function heart(rig: Rig.Rig): CFrame
 	local b = rig:node("Body")
-	return CFrame.new(b.Position:Lerp(rig:node("Head").Position, 0.4)) * b.Rotation
+	return CFrame.new(b.Position:Lerp(rig:node(if rig:has("Head") then "Head" else "HeadA").Position, 0.4)) * b.Rotation
 end
 -- Головы у хранителя бывает три.
-local HEADS = { "Head", "HeadL", "HeadR", "HeadM" }
+local HEADS = { "Head", "HeadA", "HeadBL", "HeadBR" }
 -- Во что попадёт бросок в эту точку экрана: 0 мимо, 1 тело, 2 морда, 3 дикий зверь. И место удара от середины зверя.
 local function pick(p: Vector2, prey: Prey?): (number, Vector3, boolean)
 	local cam, view = Env.camera(), Env.view()
@@ -199,7 +201,7 @@ local function pick(p: Vector2, prey: Prey?): (number, Vector3, boolean)
 		local far = (core.Position - eye).Magnitude
 		local grow = soft * (1 + math.max(0, far - 70) / 160) -- вдали круг щедрее: зверь там мельче прицела
 		for _, name in HEADS do
-			if name == "Head" or rig:has(name) then
+			if rig:has(name) then
 				local hit = pierce(eye, dir, CFrame.new(rig:node(name).Position), Vector3.one * rig.height * 0.16 * grow)
 				if hit then
 					return 2, hit - core.Position, false
@@ -265,8 +267,8 @@ end
 local function release(t: any, hand: Vector3)
 	t.gone = true
 	local rig = target(t.wild)
-	local part = Man.ball(1.35)
-	part.CFrame = CFrame.new(hand)
+	local thing = Ammo.make(spec.id, spec.size, spec.second)
+	Ammo.put(thing, CFrame.new(hand), 1)
 	full = 0
 	if not PairView.drive then
 		local kind, spot, wild = pick(aim or Env.view() / 2, prey)
@@ -278,11 +280,11 @@ local function release(t: any, hand: Vector3)
 		end
 	end
 	local to = if rig then heart(rig).Position + t.off else hand + t.off
-	local trail = part:FindFirstChildOfClass("Trail")
+	local trail = thing.trail
 	if trail then
 		trail.Enabled = true
 	end
-	table.insert(shots, { part = part, from = hand, off = t.off, wild = t.wild, kind = t.kind, t = 0, time = Rules.flight((to - hand).Magnitude), spin = V3(math.random() * 14, math.random() * 14, 0), v = nil, last = hand })
+	table.insert(shots, { thing = thing, spec = spec, from = hand, off = t.off, wild = t.wild, kind = t.kind, t = 0, time = Rules.flight((to - hand).Magnitude), spin = V3(math.random() * 14, math.random() * 14, 0), v = nil, last = hand })
 end
 
 ---------------------------------------------------------------------------
@@ -333,6 +335,7 @@ local function hook(rig: Rig.Rig?, kicks: boolean)
 				Film.kick(film, o, foot)
 			end
 			sum(list, o, foot)
+			Ammo.pose(rig, o, foot)
 			return nil
 		end
 	end
@@ -348,10 +351,11 @@ local function wound(rig: Rig.Rig, kind: number, dir: number)
 end
 
 -- Лепёшка снега на шкуре: держится, пока её не стряхнут.
-local function splat(rig: Rig.Rig, node: string, spot: Vector3, out: Vector3, size: number, life: number)
+local function splat(look: Ammo.Spec, rig: Rig.Rig, node: string, spot: Vector3, out: Vector3, size: number, life: number)
 	local on = rig:node(node)
 	for i = 1, 3 do
 		local part = Man.lump(size * (0.7 + math.random() * 0.6), CFrame.identity)
+		part.Color = if i == 2 then look.second else look.main
 		local side = out:Cross(Vector3.yAxis)
 		local p = spot + (if side.Magnitude > 0.1 then side.Unit else Vector3.xAxis) * (math.random() - 0.5) * size * 1.4 + V3(0, (math.random() - 0.5) * size * 1.2, 0)
 		table.insert(splats, { part = part, rig = rig, node = node, rel = on:ToObjectSpace(CFrame.lookAt(p, p + out) * A(0, 0, math.random() * 6)), size = part.Size * V3(1, 1, 0.45), t = 0, life = life + i * 0.12 })
@@ -363,7 +367,7 @@ local function splat(rig: Rig.Rig, node: string, spot: Vector3, out: Vector3, si
 end
 
 -- Брызги летят вместе со зверем: он бежит быстрее снега, и всё, что осталось висеть над дорогой, он прошёл бы насквозь.
-local function splash(rig: Rig.Rig, p: Vector3, out: Vector3, k: number, count: number)
+local function splash(look: Ammo.Spec, rig: Rig.Rig, p: Vector3, out: Vector3, k: number, count: number)
 	local core = heart(rig).Position
 	local side = out:Cross(Vector3.yAxis).Unit
 	local up = side:Cross(out).Unit
@@ -373,6 +377,7 @@ local function splash(rig: Rig.Rig, p: Vector3, out: Vector3, k: number, count: 
 		local ring = side * math.cos(a) + up * sin(a)
 		local size = k * (if cloud then 2.6 + math.random() * 1.6 else 0.5 + math.random() * 0.6)
 		local part = Man.lump(size, CFrame.new(p))
+		part.Color = if i % 3 == 0 then look.second else look.main
 		part.Size = Vector3.one * 0.05
 		table.insert(bits, {
 			part = part, rig = rig, at = p - core + ring * k * (if cloud then 0.9 else 0.4), t = 0, size = size, cloud = cloud,
@@ -392,15 +397,18 @@ local function strike(s: Shot, rig: Rig.Rig, p: Vector3)
 	local head = s.kind == 2
 	-- Вдали удар крупнее: снег должен быть виден поверх шкуры в полроста сарая.
 	local near = 1 + clamp((s.from - p).Magnitude / 45, 0, 2)
-	splash(rig, p + out, out, (if head then 1.05 else 0.9) * near * clamp(rig.height / 24, 0.3, 1), if head then 11 else 8)
+	splash(s.spec, rig, p + out, out, (if head then 1.05 else 0.9) * near * clamp(rig.height / 24, 0.3, 1), if head then 11 else 8)
 	local dir = if s.off:Dot(Path.frame(Guard.d).RightVector) > 0 then 1 else -1
 	local soft = if Guard.lead > 60 then 0.7 else 1
-	Sound.play("snow_hit", if head then 0.8 else 0.95, soft)
+	Sound.play(s.spec.sound, s.spec.pitch * (if head then 1 else 1.15), soft)
 	if head then
 		Sound.play("roar", 1.7, 0.45)
 	end
 	wound(rig, s.kind, dir)
-	splat(rig, if head then "Head" else "Body", p, out, math.max(1.3, rig.height * 0.1), if head then 0.42 else 2.6)
+	if head then
+		Ammo.hit(rig, dir)
+	end
+	splat(s.spec, rig, if head then s.spec.head else "Body", p, out, math.max(1.3, rig.height * 0.1), if head then 1.1 else 2.6)
 	if s.wild then
 		if not PairView.drive then
 			Hud.pop(L.t("pair_hit"), true, "snow_mitt")
@@ -436,17 +444,17 @@ local function fly(dt: number)
 			p = s.last + v0 * dt
 			local floor = Path.frame(Path.START_Z - p.Z).Position.Y
 			if p.Y < floor + 0.4 or s.t > s.time + 1.5 then
-				Man.puff(V3(p.X, floor + 0.5, p.Z), 1.2)
-				Man.gone(s.part)
+				Fx.burst(CFrame.new(p.X, floor + 0.5, p.Z), 15, { color = s.spec.main, color2 = s.spec.second, size = 1.8, life = 0.55, speed = 18, smoke = true, gravity = 14 })
+				Ammo.gone(s.thing)
 				table.remove(shots, i)
 				continue
 			end
 		elseif not rig then
-			Man.gone(s.part) -- зверь уже пойман или ушёл
+			Ammo.gone(s.thing) -- зверь уже пойман или ушёл
 			table.remove(shots, i)
 			continue
 		else
-			local to = heart(rig).Position + s.off
+			local to = if s.kind == 2 then (rig:node(s.spec.head) * CFrame.new(s.spec.nose * rig.scale)).Position else heart(rig).Position + s.off
 			local v = math.min(1, u)
 			p = s.from:Lerp(to, v) + V3(0, 4 * (1 + s.time * 3) * v * (1 - v), 0)
 			if u >= 1 then
@@ -458,14 +466,14 @@ local function fly(dt: number)
 					if not PairView.drive then
 						Net.Send("Pair.Hit", s.kind)
 					end
-					Man.gone(s.part)
+					Ammo.gone(s.thing)
 					table.remove(shots, i)
 					continue
 				end
 			end
 		end
 		s.last = p
-		s.part.CFrame = CFrame.new(p) * A(s.spin.X * s.t, s.spin.Y * s.t, 0)
+		Ammo.put(s.thing, CFrame.new(p) * A(s.spin.X * s.t, s.spin.Y * s.t, 0), 1)
 	end
 	for i = #bits, 1, -1 do
 		local b = bits[i]
@@ -650,15 +658,18 @@ local function hold(dt: number)
 	end
 	full = if not up then 0 elseif t and t.t < 0.42 then (if t.gone then 0 else full) else math.min(1, full + dt / 0.16)
 	if full > 0 and d then
-		local b = ball or Man.ball(1.35)
-		ball = b
+		if ball and held2 ~= spec then
+			Ammo.gone(ball) -- въехали в другой мир
+			ball = nil
+		end
+		local b = ball or Ammo.make(spec.id, spec.size)
+		ball, held2 = b, spec
 		local hand = Move.hand(d.model)
 		if hand then
-			b.Size = Vector3.one * 1.35 * math.max(0.05, ease(full))
-			b.CFrame = CFrame.new(hand) * d.root.CFrame.Rotation
+			Ammo.put(b, CFrame.new(hand) * d.root.CFrame.Rotation, ease(full))
 		end
 	elseif ball then
-		Man.gone(ball)
+		Ammo.gone(ball)
 		ball = nil
 	end
 end
@@ -815,7 +826,7 @@ function PairView.finish()
 	end
 	pal, mate, film, toss, join, prey, info, slip = nil, nil, nil, nil, nil, nil, nil, nil
 	for _, s in shots do
-		Man.gone(s.part)
+		Ammo.gone(s.thing)
 	end
 	for _, s in splats do
 		Man.gone(s.part)
@@ -824,13 +835,14 @@ function PairView.finish()
 		Man.gone(b.part)
 	end
 	if ball then
-		Man.gone(ball)
+		Ammo.gone(ball)
 		ball = nil
 	end
 	table.clear(shots)
 	table.clear(splats)
 	table.clear(bits)
 	table.clear(hurts)
+	Ammo.clear()
 	table.clear(cues)
 	say(nil)
 	sheet.Visible = false
@@ -902,6 +914,9 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 	clock += dt
 	ready, cheer = math.max(0, ready - dt), math.max(0, cheer - dt)
 	prey = wild
+	if Guard.rig then
+		spec = Ammo.of(Guard.rig.id)
+	end
 	hook(Guard.rig, false)
 	hook(if wild then wild.rig else nil, false)
 	local f = film
@@ -923,6 +938,7 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 	pose(dt, s, party, phase)
 	hold(dt)
 	fly(dt)
+	Ammo.update(dt, phase ~= "ride")
 	if PairView.drive then
 		return
 	end
