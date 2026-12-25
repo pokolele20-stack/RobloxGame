@@ -271,6 +271,10 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	if Guard.calm then
 		lead = math.max(lead, 85)
 	end
+	-- Пассажир смотрит ему в морду: длинный держится дальше на столько, на сколько вытянут, иначе морда не влезает в кадр. У самой поимки разницы нет.
+	if Guard.center and not start then
+		lead += 1.3 * math.max(0, Guard.reach() - 14) * math.clamp((lead - 10) / 16, 0, 1)
+	end
 	-- В первой погоне йети не ловит: морда и лапа у края кадра. Ближе он закрывал бы новичку дорогу, дальше его не видно.
 	if s.intro then
 		lead = math.max(lead, 28)

@@ -710,7 +710,7 @@ local function shoulder(dt: number, s: Sim.State, party: any): (CFrame, number)
 	local rel = base:VectorToObjectSpace(subject - eye)
 	local close = clamp((60 - far) / 40, 0, 1)
 	local wantYaw = math.atan2(rel.X, rel.Z) * (if prey then 1 else 0.8) + (if prey then 0 else 0.07 * (1 - close))
-	local wantTilt = math.atan2(rel.Y, V2(rel.X, rel.Z).Magnitude) * (if prey then 1 else 0.72) + (if prey then -0.06 else 0.03)
+	local wantTilt = math.atan2(rel.Y, V2(rel.X, rel.Z).Magnitude) * (if prey then 1 else 0.72 + 0.26 * close) + (if prey then -0.06 else 0.03)
 	if prey then
 		wantYaw %= 2 * pi -- вперёд всегда через один и тот же бок
 	end
