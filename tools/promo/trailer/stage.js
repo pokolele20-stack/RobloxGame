@@ -2,7 +2,8 @@
 // Кадр складывается из нескольких проходов внутри выдержки: движение само смазывается, края гладкие, вне резкости мягко.
 import * as T from 'three';
 import { SHOTS, FPS, frameOf, PLAY } from '/shots.mjs';
-import * as PUP from '/puppet.js';
+import * as DOLLS from '/puppet.js';
+import * as GUESTS from '/absurd.js';
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, u) => a + (b - a) * u, ease = u => (u = clamp(u), u * u * (3 - 2 * u));
 const rng = s => () => (s = (s * 16807) % 2147483647) / 2147483647, hash = (a, b = 0) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
 const S = new T.Scene(), { R } = window.inner; let W = 0, H = 0;
@@ -153,6 +154,7 @@ const furry = (m, u) => { const was = m.onBeforeCompile; m.onBeforeCompile = q =
 // ---------- звери: кости считает видеокарта
 const beasts = new Map();
 const grids = {};
+const PUP = { ...DOLLS, ...GUESTS };
 function beast(o) { if (beasts.has(o)) return beasts.get(o); if (o.man) window.skins[o.skin] ??= PUP.manSkin(o.skin); const id = o.skin, d = window.skins[id], names = Object.keys(d.bones), G = new T.Group(), bone = names.map(() => new T.Bone()), sk = new T.Skeleton(bone, bone.map(() => new T.Matrix4())); sk.update = () => {}; sk.computeBoneTexture(); sk.boneMatrices = sk.boneTexture.image.data;
   const look = o.d[4], glow = o.d[7] || {}, side = window.inner.thin.includes(id) ? T.DoubleSide : T.FrontSide, kids = {}, rich = o.rich && id == 'yeti_king', mood = rich ? moodU() : null;
   for (const [n, g] of Object.entries(d.meshes)) { const N = g.p.length / 3, had = o.fn && !o.rich && grids[id + look + n], geo = had || new T.BufferGeometry(); if (!had) { if (o.fn && !o.rich) grids[id + look + n] = geo; geo.setIndex(window.inner.turn(N)); geo.setAttribute('position', new T.Float32BufferAttribute(g.p, 3)); geo.setAttribute('normal', new T.Float32BufferAttribute(g.n, 3)); geo.setAttribute('skinIndex', new T.Uint16BufferAttribute(g.b.map(x => Math.max(0, x)), 4)); const w = Float32Array.from(g.w); for (let i = 0; i < N; i++) { const s = w[i * 4] + w[i * 4 + 1] + w[i * 4 + 2] + w[i * 4 + 3] || 1; for (let j = 0; j < 4; j++) w[i * 4 + j] /= s; } geo.setAttribute('skinWeight', new T.BufferAttribute(w, 4)); }
