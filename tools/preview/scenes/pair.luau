@@ -1,0 +1,90 @@
+-- Сани на двоих, идёт настоящий код PairView: SCENE=pair strip.sh <что>_<мир>_<сани>. Кадров 30 в секунду.
+-- drive: сцена и старт у каюра. film: сцена у пассажира. shots: броски. stun: пятый удар подряд. catch: поимка и Бо. wild: дикий зверь впереди. seat: сани сбоку.
+local arg = string.split("--ARG", "_")
+local what, zone, sled = arg[1], tonumber(arg[2] or "1"), "sled_" .. (arg[3] or "start")
+local PairView, Double, Guard, Path3 = mod("PairView"), mod("Double"), mod("Guard"), mod("Path")
+local V3 = Vector3.new
+local cam = WS.CurrentCamera
+local on, wire = {}, {}
+Net.On = function(name, f) on[name] = f end
+local clock = 0
+Net.Send = function(name, ...) table.insert(wire, { t = clock, name = name, ... }) end
+local function human(shirt, skin, legs)
+	local look = Instance.new("HumanoidDescription")
+	for part, hex in { Head = skin, LeftArm = shirt, RightArm = shirt, Torso = shirt, LeftLeg = legs, RightLeg = legs } do look[part .. "Color"] = Color3.fromHex(hex) end
+	local m = game:GetService("Players"):CreateHumanoidModelFromDescription(look, Enum.HumanoidRigType.R15)
+	m.Parent = WS m.HumanoidRootPart.Transparency = 1 m.HumanoidRootPart.Anchored = true
+	return m
+end
+real:Destroy()
+local mine, other = human("1D74D8", "F5CD30", "2B2B4A"), human("E0489D", "FFD8A8", "3A2B5A")
+local pal = person("Olaf", {}, other) pal.UserId = 22
+me.Character, me.UserId, me.DisplayName = mine, 11, "Me"
+root = mine.HumanoidRootPart
+env.players = { me, pal }
+other.HumanoidRootPart.CFrame = CFrame.new(0, -400, 0)
+Hud.init() Windows.init() PairView.init() Camp.build()
+local pets, t = team({ "storm_wolf:normal:200", "snow_markhor:normal:120" })
+State.set(state({ speed = 9000, pets = pets, team = t, runs = 9, sled = sled, sleds = { sled_start = true, [sled] = true }, best = 90000, settings = SEEN }))
+local stats = State.data.stats
+mod("Controls").device = function() return "touch" end -- кнопка сама целится в середину зверя
+local hold -- держит отрыв
+local function step(rec)
+	local dt = 1 / FPS
+	clock += dt
+	if hold and s then s.lead = hold s.ghost = 9 end
+	frame(dt, false)
+	if rec then snap() end
+end
+local n = 0
+local function go(sec, rec, each) for i = 1, math.floor(sec * FPS + 0.5) do if each then each(i / FPS) end step(rec) n += 1 if n % 12 == 0 then task.wait() end end end
+local function begin(drive)
+	mine.Head.Transparency = 0
+	RunView.begin(false, 5, stats, nil, nil, zone, nil, nil, nil, { drive = drive, id = if drive then 22 else 22, name = "Olaf", team = me.attrs.Team, sled = sled })
+	mine.Head.Transparency = 1 -- рисовальщик не знает, что голова настоящего каюра спрятана
+	go(0.2) PairView.go(1)
+end
+cut("go")
+if what == "drive" then
+	begin(true) go(5.4, true)
+elseif what == "film" then
+	-- Сначала едет каюр, его лента пишется. Потом тот же заезд смотрит пассажир.
+	begin(true) go(9)
+	local tape = wire wire = {}
+	RunView.leave() clock = 0
+	begin(false)
+	local i = 1
+	go(tonumber(arg[4] or "7.5"), true, function() while tape[i] and tape[i].t + 0.1 <= clock do if tape[i].name == "Pair.Drive" then on["Pair.Tape"](tape[i][1], tape[i][2]) end i += 1 end end)
+else
+	-- Тот же заезд дважды: каюр пишет ленту, пассажир смотрит. catch и wild случаются у обоих на одном месте.
+	local tape, i = {}, 1
+	local function feed() while tape[i] and tape[i].t + 0.1 <= clock do if tape[i].name == "Pair.Drive" then on["Pair.Tape"](tape[i][1], tape[i][2]) end i += 1 end end
+	local function trap() if what == "catch" and s.d > 450 and not s.caught then hold = nil s.ghost = 0 s.lead = -1 end end
+	local driver = arg[4] == "me" -- смотрит каюр
+	begin(true) hold = 60
+	if not driver then
+		go(if what == "wild" then 40 elseif what == "catch" then 12 else 14, false, trap)
+		tape = wire wire = {}
+		RunView.leave() clock = 0
+		begin(false) hold = 60
+	end
+	go(6.5, false, feed)
+	for _, e in wire do if e.name == "Pair.Hit" then on["Pair.Help"](e[1]) end end
+	if what == "shots" then
+		if driver then
+			go(1.6, true, function(q) if q > 0.2 and q < 0.24 then PairView.thrown(1, 0.1, 0) end end)
+		else
+			go(3.2, true, function(q) feed() if q > 0.2 then PairView.throw(true) end end)
+		end
+	elseif what == "stun" then
+		for _ = 1, 4 do go(0.75, false, feed) PairView.throw(true) end
+		go(2.4, true, function(q) feed() if q > 0.1 and q < 0.2 then PairView.throw(true) end end)
+	elseif what == "catch" then
+		for _ = 1, 600 do feed() trap() if s.caught or s.lead < 6 then break end step() end
+		go(3, true, function() feed() trap() end)
+	elseif what == "wild" then
+		for k = 1, 1200 do feed() if s.wild then break end step() if k % 12 == 0 then task.wait() end end
+		go(3, true, function(q) feed() if q > 0.7 then PairView.throw(true) end end)
+	end
+end
+return tapeOut()

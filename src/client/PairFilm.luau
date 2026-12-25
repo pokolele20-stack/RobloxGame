@@ -64,7 +64,9 @@ function Film.new(s: Sim.State, party: any): Film
 	local kick = land + RUN
 	local down = kick + FLY
 	-- Хранитель встаёт так, чтобы ногой достать до места пинка.
-	Guard.stand = HIT + Guard.reach() * (if Guard.rig and Guard.rig.gait == "biped" then 1.25 else 0.95) - 4
+	local rig = Guard.rig :: Rig.Rig
+	local crawls = not rig:has("LegR") and not rig:has("LegFR") -- кракен: щупальца длиннее его самого
+	Guard.stand = HIT + Guard.reach() * (if rig.gait == "biped" then 1.25 elseif crawls then 2.6 else 0.95) - 4
 	return { t = 0, land = land, kick = kick, down = down, over = down + 0.15, home = Path.frame(s.d, s.x, 0), seat = party.seat, stride = 0, spray = 0, said = {} }
 end
 
@@ -164,6 +166,13 @@ function Film.kick(f: Film, o: any, foot: { [string]: { number } })
 	if see <= 0 then
 		return
 	end
+	-- Рёв и вздыбленные руки гаснут: он нагнул голову к добыче, потом провожает её взглядом.
+	for _, k in { "pitch", "neck", "head", "arms", "look", "lift" } do
+		o[k] *= 1 - 0.85 * see
+	end
+	local after = ease((q - 0.05) / 0.3) * (1 - ease((q - 0.95) / 0.4))
+	o.neck += -0.42 * see * (1 - after) + 0.12 * after
+	o.head += -0.12 * see * (1 - after) + 0.1 * after
 	o.jaw += (-0.12 - 0.5 * hit - o.jaw) * see
 	o.ears -= 0.4 * see
 	local rig = Guard.rig :: Rig.Rig
@@ -172,22 +181,23 @@ function Film.kick(f: Film, o: any, foot: { [string]: { number } })
 		best[1] += 0.2 * wind + 0.62 * hit
 		best[2] += 0.75 * wind - 1.15 * hit
 		best[3] += -0.7 * wind + 0.75 * hit
-		o.pitch += -0.14 * wind + 0.24 * hit
+		o.pitch += -0.16 * wind + 0.2 * hit
+		o.arms += 0.25 * wind + 0.45 * hit
 		o.roll += 0.07 * (wind + hit)
 		o.chestY += 0.3 * wind - 0.35 * hit
 		o.lift -= 0.03 * wind
-		o.neck -= 0.25 * see * (1 - hit)
 	else
 		if best then
 			best[1] += 0.45 * wind + 0.5 * hit
 			best[2] += 0.45 * wind - 0.95 * hit
 			best[3] += -0.5 * wind + 0.6 * hit
 		end
-		o.slide += 0.1 * wind - 0.16 * hit
+		local reach = if best then 1 else 2 -- ног нет: бьёт всем телом
+		o.slide += (0.1 * wind - 0.16 * hit) * reach
 		o.pitch += -0.13 * wind + 0.2 * hit
 		o.lift -= 0.05 * wind
-		o.neck += -0.55 * wind + 0.35 * hit
-		o.head += -0.25 * wind + 0.45 * hit
+		o.neck += -0.12 * wind + 0.35 * hit
+		o.head += -0.1 * wind + 0.45 * hit
 		o.arms += -0.6 * wind + 0.9 * hit
 	end
 end
@@ -198,8 +208,8 @@ end
 -- Один непрерывный пролёт: от саней к другу, вслед за ним по дуге и обратно к саням. Возвращает кадр и угол обзора.
 function Film.view(f: Film): (CFrame, number)
 	local land, kick, down = f.land, f.kick, f.down
-	local eye = { { 0, -15, 6.6, -8 }, { land - 0.1, -10.4, 3.9, 3 }, { kick - 0.25, -8.6, 3.1, 4.6 }, { kick + 0.12, -9.2, 3.6, 3.4 }, { kick + 0.55, -12.4, 7.6, -1.5 }, { down + 0.1, -11.6, 7.4, -4.2 }, { down + 0.6, -10.6, 7.2, -4.8 } }
-	local look = { { 0, -1, 5.5, 13 }, { land - 0.35, -1.4, 11, 24 }, { land + 0.25, -1.6, 8.4, 24 }, { kick - 0.1, -1.6, 8, 22 }, { kick + 0.2, -1, 11.5, 17 }, { kick + 0.5, -0.4, 13.5, 11.5 }, { down, 0, 6.4, 4 }, { down + 0.6, 0, 5.6, 3.5 } }
+	local eye = { { 0, -15, 6.6, -8 }, { land - 0.1, -12.6, 4.2, 1.5 }, { kick - 0.25, -14.6, 3.2, 7 }, { kick + 0.12, -15, 3.6, 6.4 }, { kick + 0.55, -14.4, 7.6, 0 }, { down + 0.1, -11.6, 7.4, -4.2 }, { down + 0.6, -10.6, 7.2, -4.8 } }
+	local look = { { 0, -1, 5.5, 13 }, { land - 0.35, -1.4, 11, 24 }, { land + 0.25, -1.6, 8.4, 24 }, { kick - 0.1, -0.6, 7.6, 20.5 }, { kick + 0.2, -0.8, 11, 16.5 }, { kick + 0.5, -0.4, 13.5, 11.5 }, { down, 0, 6.4, 4 }, { down + 0.6, 0, 5.6, 3.5 } }
 	local lens = { { 0, 60, 0, 0 }, { land, 72, 0, 0 }, { kick, 74, 0, 0 }, { kick + 0.5, 70, 0, 0 }, { down + 0.15, 58, 0, 0 } }
 	local function on(keys: { { number } }): Vector3
 		return f.home * V3(Move.at(keys, f.t, 2), Move.at(keys, f.t, 3), Move.at(keys, f.t, 4))

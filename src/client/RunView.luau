@@ -378,7 +378,7 @@ local function push(s: Sim.State)
 	camPos, camLook = nil, nil
 	local d = s.d + skid -- отсюда сани и сорвутся
 	if guest then
-		PairView.join(1.1)
+		PairView.join(1.1, Path.frame(s.d, s.x, 0))
 	else
 		glide = { t = 0, from = cam.CFrame, fov = cam.FieldOfView }
 	end
@@ -728,7 +728,12 @@ local function camera(dt: number, s: Sim.State)
 	if near == 0 or g then
 		cam.FieldOfView = wide
 	end
-	cam.CFrame = at * Fx.shakeOffset(dt)
+	local back, open = PairView.back(dt, s, party, at, cam.FieldOfView)
+	if back ~= at then
+		cam.CFrame, cam.FieldOfView = back, open
+	else
+		cam.CFrame = at * Fx.shakeOffset(dt)
+	end
 end
 
 function RunView.update(dt: number)
@@ -796,11 +801,7 @@ function RunView.update(dt: number)
 			phase = "ride"
 			Controls.read()
 			Hud.pop(L.t("run"))
-			if PairView.drive then
-				glide = { t = 0, from = Env.camera().CFrame, fov = Env.camera().FieldOfView }
-			else
-				PairView.join(1.7)
-			end
+			PairView.join(1.6, Path.frame(s.d, s.x, 0))
 		end
 	elseif phase == "start" then
 		-- Упряжка стоит: йети приземлился, звери прижались к снегу и рвут с места, когда сани трогаются.

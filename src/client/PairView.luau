@@ -39,6 +39,7 @@ export type Info = { run: any, drive: boolean, id: number, name: string, team: s
 type Prey = { rig: Rig.Rig }
 type Shot = { part: BasePart, from: Vector3, off: Vector3, wild: boolean, kind: number, t: number, time: number, spin: Vector3, v: Vector3?, last: Vector3 }
 type Splat = { part: BasePart, rig: Rig.Rig, node: string, rel: CFrame, size: Vector3, t: number, life: number }
+type Bit = { part: BasePart, rig: Rig.Rig, at: Vector3, v: Vector3, t: number, life: number, size: number, cloud: boolean }
 type Hurt = { kind: number, t: number, dir: number }
 
 local info: Info? = nil
@@ -48,6 +49,7 @@ local waited = 0
 local pal: Double.Double?, mate: DuelRider.Rider? = nil, nil -- пассажир и каюр
 local cues: { number } = {} -- попадания, которые ещё не вошли в ленту каюра
 local shots: { Shot }, splats: { Splat } = {}, {}
+local bits: { Bit } = {}
 local hurts: { [any]: { Hurt } } = {}
 local toss: { t: number, x: number, y: number, kind: number, off: Vector3, wild: boolean, gone: boolean }? = nil
 local ready = 0 -- через сколько можно кидать
@@ -174,8 +176,10 @@ local function pierce(eye: Vector3, dir: Vector3, box: CFrame, half: Vector3): V
 	local t = (-b - math.sqrt(root)) / a
 	return if t > 0 then eye + dir * t else nil
 end
+-- Середина груди: узел тела у многих сидит низко, между ног.
 local function heart(rig: Rig.Rig): CFrame
-	return rig:node("Body")
+	local b = rig:node("Body")
+	return CFrame.new(b.Position:Lerp(rig:node("Head").Position, 0.4)) * b.Rotation
 end
 -- Головы у хранителя бывает три.
 local HEADS = { "Head", "HeadL", "HeadR", "HeadM" }
@@ -207,7 +211,7 @@ local function pick(p: Vector2, prey: Prey?): (number, Vector3, boolean)
 				end
 			end
 		end
-		local hit = pierce(eye, dir, CFrame.new(core.Position) * core.Rotation, V3(math.min(rig.size.X, rig.height * 1.1) * 0.46, rig.height * 0.5, rig.size.Z * 0.42) * grow)
+		local hit = pierce(eye, dir, CFrame.new(core.Position) * core.Rotation, V3(math.min(rig.size.X, rig.height * 1.1) * 0.46, rig.height * 0.5, math.min(rig.size.Z * 0.42, rig.height * 0.32)) * grow)
 		if hit then
 			return 1, hit - core.Position, false
 		end
@@ -305,13 +309,14 @@ local function sum(list: { Hurt }, o: any, foot: { [string]: { number } })
 			o.jaw += (-0.75 - o.jaw) * e
 			o.ears -= 0.8 * e
 		else
-			local jerk = exp(-7 * t) * sin(math.min(pi, 15 * t)) * (if h.kind == 1 then 0.6 else 1)
-			o.head += 0.5 * jerk
-			o.neck += 0.3 * jerk
-			o.look += 0.3 * jerk * h.dir
-			o.tilt += 0.3 * jerk * h.dir
-			o.chest += 0.16 * jerk
-			o.chestY += 0.22 * jerk * h.dir
+			local jerk = exp(-4 * t) * sin(math.min(pi, 11 * t)) * (if h.kind == 1 then 0.8 else 1)
+			o.head += 0.75 * jerk
+			o.neck += 0.5 * jerk
+			o.look += 0.5 * jerk * h.dir
+			o.tilt += 0.45 * jerk * h.dir
+			o.chest += 0.22 * jerk
+			o.chestY += 0.4 * jerk * h.dir
+			o.pitch += 0.09 * jerk
 			o.jaw -= 0.45 * jerk
 			o.ears -= 0.7 * jerk
 			if h.kind == 2 then
@@ -362,12 +367,37 @@ local function splat(rig: Rig.Rig, node: string, spot: Vector3, out: Vector3, si
 	end
 end
 
+-- Брызги летят вместе со зверем: он бежит быстрее снега, и всё, что осталось висеть над дорогой, он прошёл бы насквозь.
+local function splash(rig: Rig.Rig, p: Vector3, out: Vector3, k: number, count: number)
+	local core = heart(rig).Position
+	local side = out:Cross(Vector3.yAxis).Unit
+	local up = side:Cross(out).Unit
+	for i = 1, count + 5 do
+		local cloud = i <= 5
+		local a = i * 2.4 + math.random()
+		local ring = side * math.cos(a) + up * sin(a)
+		local size = k * (if cloud then 2.6 + math.random() * 1.6 else 0.5 + math.random() * 0.6)
+		local part = Man.lump(size, CFrame.new(p))
+		part.Size = Vector3.one * 0.05
+		table.insert(bits, {
+			part = part, rig = rig, at = p - core + ring * k * (if cloud then 0.9 else 0.4), t = 0, size = size, cloud = cloud,
+			v = if cloud then (ring * 7 + out * 3 + V3(0, 3, 0)) * k else (ring * (9 + math.random() * 9) + out * (6 + math.random() * 8) + V3(0, 9, 0)) * k,
+			life = if cloud then 0.36 + math.random() * 0.14 else 0.6 + math.random() * 0.3,
+		})
+	end
+	while #bits > 90 do
+		Man.gone(bits[1].part)
+		table.remove(bits, 1)
+	end
+end
+
 local function strike(s: Shot, rig: Rig.Rig, p: Vector3)
 	local out = (s.from - p).Unit
 	local floor = Path.frame(if s.wild then 0 else Guard.d).Position.Y
 	local head = s.kind == 2
-	Man.puff(p, if head then 2.4 else 1.9)
-	Man.chunks(p, if head then 10 else 7, 26, 1.1, p.Y - rig.height * 0.5)
+	-- Вдали удар крупнее: снег должен быть виден поверх шкуры в полроста сарая.
+	local near = 1 + clamp((s.from - p).Magnitude / 45, 0, 2)
+	splash(rig, p + out, out, (if head then 1.05 else 0.9) * near * clamp(rig.height / 24, 0.3, 1), if head then 11 else 8)
 	local dir = if s.off:Dot(Path.frame(Guard.d).RightVector) > 0 then 1 else -1
 	local soft = if Guard.lead > 60 then 0.7 else 1
 	Sound.play("snow_hit", if head then 0.8 else 0.95, soft)
@@ -375,7 +405,7 @@ local function strike(s: Shot, rig: Rig.Rig, p: Vector3)
 		Sound.play("roar", 1.7, 0.45)
 	end
 	wound(rig, s.kind, dir)
-	splat(rig, if head then "Head" else "Body", p, out, math.max(1.3, rig.height * 0.07), if head then 0.42 else 2.6)
+	splat(rig, if head then "Head" else "Body", p, out, math.max(1.3, rig.height * 0.1), if head then 0.42 else 2.6)
 	if s.wild then
 		if not PairView.drive then
 			Hud.pop(L.t("pair_hit"), true, "snow_mitt")
@@ -442,13 +472,30 @@ local function fly(dt: number)
 		s.last = p
 		s.part.CFrame = CFrame.new(p) * A(s.spin.X * s.t, s.spin.Y * s.t, 0)
 	end
+	for i = #bits, 1, -1 do
+		local b = bits[i]
+		b.t += dt
+		local u = b.t / b.life
+		if u >= 1 or not b.rig.model.Parent then
+			Man.gone(b.part)
+			table.remove(bits, i)
+			continue
+		end
+		if b.cloud then
+			b.v *= math.exp(-dt * 5)
+			b.part.Size = Vector3.one * b.size * (0.45 + 0.55 * ease(u * 2.4))
+			b.part.Transparency = 0.1 + 0.9 * ease((u - 0.25) / 0.75)
+		else
+			b.v -= V3(0, 62 * dt, 0)
+			b.part.Size = Vector3.one * b.size * (1 - 0.8 * ease((u - 0.6) / 0.4))
+		end
+		b.at += b.v * dt
+		b.part.CFrame = CFrame.new(heart(b.rig).Position + b.at) * A(b.t * 9 + i, b.t * 7, 0)
+	end
 	for i = #splats, 1, -1 do
 		local s = splats[i]
 		s.t += dt
 		if s.t > s.life or not s.rig.model.Parent then
-			if s.rig.model.Parent then
-				Man.chunks(s.part.Position, 1, 14, s.size.X * 0.6, s.part.Position.Y - s.rig.height * 0.4)
-			end
 			Man.gone(s.part)
 			table.remove(splats, i)
 		else
@@ -617,10 +664,10 @@ local fresh = true
 local function near(a: number): number
 	return (a + pi) % (2 * pi) - pi
 end
--- Камера пришла из сцены: дальше плавно садится за плечо.
-function PairView.join(span: number)
+-- Камера пришла из сцены: дальше плавно садится на своё место. base: где сейчас сани.
+function PairView.join(span: number, base: CFrame)
 	local cam = Env.camera()
-	join = { t = 0, span = span, from = cam.CFrame, fov = cam.FieldOfView }
+	join = { t = 0, span = span, from = base:ToObjectSpace(cam.CFrame), fov = cam.FieldOfView }
 	fresh = true
 end
 local function shoulder(dt: number, s: Sim.State, party: any): (CFrame, number)
@@ -634,12 +681,12 @@ local function shoulder(dt: number, s: Sim.State, party: any): (CFrame, number)
 	-- Смотрит на зверя. Вдали объектив длиннее, иначе в него не прицелиться.
 	local subject = if rig then heart(rig).Position else base * V3(0, 9, 60)
 	local e = (1 - math.cos(yaw)) / 2
-	local eye = pivot + base:VectorToWorldSpace(A(0, yaw, 0) * V3(-4.2 * 1, 5.4 + 4.6 * e, -9.5 - 1.5 * e))
+	local eye = pivot + base:VectorToWorldSpace(A(0, yaw, 0) * V3(-4.2, 5.4 + 4.6 * e, -(9.5 + 5.5 * e) * 0.727 / math.tan(math.rad(math.min(lens, 72)) / 2)))
 	local far = (subject - eye).Magnitude
 	local rel = base:VectorToObjectSpace(subject - eye)
 	local close = clamp((60 - far) / 40, 0, 1)
 	local wantYaw = math.atan2(rel.X, rel.Z) * (if prey then 1 else 0.8) + (if prey then 0 else 0.07 * (1 - close))
-	local wantTilt = math.atan2(rel.Y, V2(rel.X, rel.Z).Magnitude) * (if prey then 1 else 0.72) + (if prey then 0.02 else 0.03)
+	local wantTilt = math.atan2(rel.Y, V2(rel.X, rel.Z).Magnitude) * (if prey then 1 else 0.72) + (if prey then -0.06 else 0.03)
 	if prey then
 		wantYaw %= 2 * pi -- вперёд всегда через один и тот же бок
 	end
@@ -651,7 +698,7 @@ local function shoulder(dt: number, s: Sim.State, party: any): (CFrame, number)
 	yaw += yawV * h
 	tiltV += ((wantTilt - tilt) * 49 - tiltV * 14) * h
 	tilt += tiltV * h
-	local zoom = if prey then 60 else clamp(math.deg(2 * math.atan((if rig then rig.height else 30) * 1.15 / math.max(far, 1))), 44, 72)
+	local zoom = if prey then 60 else clamp(math.deg(2 * math.atan((if rig then rig.height else 30) * 1.15 / math.max(far, 1))), 56, 72)
 	if s.nitro > 0 then
 		zoom += 8
 	end
@@ -659,6 +706,35 @@ local function shoulder(dt: number, s: Sim.State, party: any): (CFrame, number)
 	fresh = false
 	local dir = base:VectorToWorldSpace(A(0, yaw, 0) * A(-tilt, 0, 0) * V3(0, 0, 1))
 	return CFrame.lookAt(eye, eye + dir) * A(0, 0, s.vx / 1800), lens
+end
+
+-- Пролёт от сцены к месту: камера обходит сани по дуге и не выпускает их из кадра. Пока друг барахтается, начало едет вместе с ними.
+local function arc(dt: number, s: Sim.State, party: any, view: CFrame, fov: number): (CFrame, number)
+	local j = join
+	if not j then
+		return view * Fx.shakeOffset(dt), fov
+	end
+	j.t += dt
+	local k = ease(j.t / j.span)
+	local base = Path.frame(s.d, s.x, 0)
+	if film then
+		local now, lensNow = Film.view(film)
+		j.from, j.fov = film.home:ToObjectSpace(now), lensNow
+	end
+	local from, to = j.from, base:ToObjectSpace(view)
+	local mid = V3(0, 0, 3)
+	local a, b = from.Position - mid, to.Position - mid
+	local ra, rb = V2(a.X, a.Z).Magnitude, V2(b.X, b.Z).Magnitude
+	local wa = math.atan2(a.X, a.Z)
+	local turn = wa + near(math.atan2(b.X, b.Z) - wa) * k
+	local r = ra + (rb - ra) * k
+	local eye = mid + V3(sin(turn) * r, a.Y + (b.Y - a.Y) * k, math.cos(turn) * r)
+	local sled = (V3(0, 6, 3) - eye).Unit
+	local look = from.LookVector:Lerp(sled, ease(2 * k)):Lerp(to.LookVector, ease(2 * k - 1))
+	if j.t >= j.span then
+		join = nil
+	end
+	return base * CFrame.lookAt(eye, eye + look) * Fx.shakeOffset(dt), j.fov + (fov - j.fov) * k
 end
 
 -- Кадр заезда вдвоём. Ничего не возвращает там, где работает обычная камера: у каюра в пути и в сценах поимки и спасения.
@@ -673,28 +749,14 @@ function PairView.view(dt: number, s: Sim.State, party: any, phase: string): (CF
 	elseif PairView.drive or phase ~= "ride" and phase ~= "won" then
 		return nil, 0
 	end
-	local view, fov = shoulder(dt, s, party)
-	local j = join
-	if j then
-		j.t += dt
-		local k = ease(j.t / j.span)
-		-- Сцена ещё идёт: друг барахтается, и начало пролёта едет вместе с ней.
-		local from = j.from
-		if f and f.t < f.down + 0.9 then
-			local now = Film.view(f)
-			from = Path.frame(s.d, s.x, 0) * f.home:ToObjectSpace(now)
-			j.from = from
-		end
-		local eye = from.Position:Lerp(view.Position, k)
-		local sled = party.frame * V3(0, 6, 3)
-		local look = from.LookVector:Lerp((sled - eye).Unit, math.min(1, k * 3) * (1 - k)):Lerp(view.LookVector, k)
-		view = CFrame.lookAt(eye, eye + look)
-		fov = j.fov + (fov - j.fov) * k
-		if j.t >= j.span then
-			join = nil
-		end
+	return arc(dt, s, party, shoulder(dt, s, party))
+end
+-- Каюр: обычная камера заезда, к которой подводит тот же пролёт.
+function PairView.back(dt: number, s: Sim.State, party: any, view: CFrame, fov: number): (CFrame, number)
+	if join and PairView.drive then
+		return arc(dt, s, party, view, fov)
 	end
-	return view * Fx.shakeOffset(dt), fov
+	return view, fov
 end
 
 ---------------------------------------------------------------------------
@@ -707,6 +769,7 @@ function PairView.begin(new: Info, s: Sim.State, party: any)
 	started, waited, landed, ready, full, shiver, cheer, dodge, clock = 0, 0, 0, 0, 0, -1, 0, 0, 0
 	at, speed, yLag, roll, facing, turnV, prey, aim, held, over = {}, {}, 0, 0, 0, 0, nil, nil, false, 0
 	film = Film.new(s, party)
+	TrackView.open(s.d - 80, s.d + 2) -- монеты за санями лезли бы в объектив
 	hook(Guard.rig, true)
 	pal = Double.cast(if new.drive then charOf(new.id) else nil)
 	mate = DuelRider.new(if new.drive then nil else charOf(new.id))
@@ -743,12 +806,16 @@ function PairView.finish()
 	for _, s in splats do
 		Man.gone(s.part)
 	end
+	for _, b in bits do
+		Man.gone(b.part)
+	end
 	if ball then
 		Man.gone(ball)
 		ball = nil
 	end
 	table.clear(shots)
 	table.clear(splats)
+	table.clear(bits)
 	table.clear(hurts)
 	table.clear(cues)
 	say(nil)
