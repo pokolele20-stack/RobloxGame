@@ -770,7 +770,7 @@ function RunView.update(dt: number)
 	local s = sim :: Sim.State
 	if phase == "saved" then
 		Controls.read() -- нажатое во время сцены в заезд не переходит
-		TrackView.update(s.d + skid, s.t, dt)
+		TrackView.update(s.d + skid, s.t, dt, s)
 		local go = Rescue.update(dt)
 		if PairView.active and not PairView.drive then
 			-- Каюр мог пропустить сцену: он уже едет, и у пассажира она кончается тоже.
@@ -893,7 +893,7 @@ function RunView.update(dt: number)
 	if phase == "off" then
 		return -- итог пришёл в этом же кадре: заезда уже нет
 	end
-	TrackView.update(s.d, s.t, dt)
+	TrackView.update(s.d, s.t, dt, s)
 	if TrackView.fresh and not opening then
 		opening = GateFilm.await(TrackView.fresh)
 		TrackView.fresh = nil

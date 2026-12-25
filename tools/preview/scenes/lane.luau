@@ -1,5 +1,6 @@
+-- Препятствие мира: двенадцатым аргументом его имя из Pieces, тринадцатым нажатия «секунда:что» через ; (l r j d n), считая от пробуждения первого предмета.
 -- Раскадровка новой езды. lane:<duo|solo|guest>:<камера: back|side|own>:<что: lane|swerve|jump|duck|rush>:<сани>:<звери через ;>
-local arg = string.split("--ARG", ":") for i = 1, 11 do if arg[i] == "" then arg[i] = nil end end
+local arg = string.split("--ARG", ":") for i = 1, 14 do if arg[i] == "" then arg[i] = nil end end
 local who, eye, what = arg[1], arg[2] or "back", arg[3] or "lane"
 local sled = arg[4] or "sled_husky"
 local crew = string.split(arg[5] or "storm_wolf;snow_markhor", ";")
@@ -36,6 +37,21 @@ for _, g in gui:GetChildren() do if g:IsA("ScreenGui") then g.Enabled = false en
 local guest = who == "guest"
 local spec2 = {} for _, id in crew do table.insert(spec2, id .. ":normal:200") end
 local FPS = 30
+local trapAt = 0
+if arg[12] then
+	local Track, Pieces, Zones, Balance = require(Shared.Track), require(Shared.Pieces), require(Shared.Zones), require(Shared.Balance)
+	local home = math.ceil((Zones.list[tonumber(arg[10]) or 1].start + 900) / 200)
+	trapAt = home * 200 + 20
+	Track.giantsOf = function() return {} end Track.wildOf = function() return {} end
+	Track.chunk = function(_, index)
+		local all, n = {}, 0
+		local rand = Track.rng(tonumber(arg[14]) or 7)
+		local function add(kind, d, x, r, h, y, model) n += 1 local it = { id = 9000 + n, kind = kind, d = d, x = x, r = r, h = h, y = y, model = model, zone = tonumber(arg[10]) or 1, phase = 0 } table.insert(all, it) return it end
+		Pieces.place(arg[12], trapAt, 64, rand, add, function(from, x, count, x2, up) for i = 0, count - 1 do add("coin", from + i * 7, x + ((x2 or x) - x) * i / math.max(1, count - 1), 1.4, 99, 2.2 + (up or 0) * math.sin(math.pi * i / math.max(1, count - 1))) end end)
+		local mine = {} for _, it in all do if math.floor(it.d / 200) == index then table.insert(mine, it) end end
+		return mine
+	end
+end
 local reel, drv = nil, nil
 RunView.begin(false, 5, State.data.stats, nil, nil, tonumber(arg[10]), nil, true, nil, if who == "solo" then nil else { run = 1, drive = not guest, id = 77, name = "Mia", team = table.concat(spec2, ","), sled = sled })
 if who ~= "solo" then PairView.go(1) end
@@ -45,12 +61,14 @@ if guest then
 	Controls.read = function() return { steer = 0, jump = false, duck = false, nitro = false } end
 	PT.step = function(_, st, dt, react) local p = press press = {} react(st, Sim.step(st, dt, { steer = p.steer or 0, jump = p.jump or false, duck = p.duck, nitro = p.nitro or false })) end
 end
-go(12) s.d += tonumber(arg[11]) or 420 go(1.2)
-for i = math.floor(s.d / 200), math.floor(s.d / 200) + (if what == "road" then -1 else 40) do for _, it in Sim.chunk(s, i) do s.taken[it.id] = true TrackViewM.take(it.id) end end
+go(12) s.d = if arg[12] then trapAt - 330 else s.d + (tonumber(arg[11]) or 420) go(1.2)
+for i = math.floor(s.d / 200), math.floor(s.d / 200) + (if what == "road" or arg[12] then -1 else 40) do for _, it in Sim.chunk(s, i) do s.taken[it.id] = true TrackViewM.take(it.id) end end
 go(1)
 local out = {}
 local function look()
-	if eye == "side" then
+	if eye == "spot" then -- сбоку от препятствия, камера стоит
+		cam.CFrame = CFrame.lookAt(Path.frame(trapAt - 34, 25, 15).Position, Path.frame(trapAt + 6, -4, 3).Position) cam.FieldOfView = 62
+	elseif eye == "side" then
 		local f = party.frame
 		local base = Path.frame(s.d, s.x * 0.6, 0)
 		cam.CFrame = CFrame.lookAt((base * CFrame.new(-17, 7, 17)).Position, (base * CFrame.new(0, 4.5, -2)).Position) cam.FieldOfView = 54
@@ -75,6 +93,19 @@ if what == "lane" then press.steer = 1 film(5) press.steer = -1 film(4)
 elseif what == "swerve" then press.steer = 1 go(0.2) press.steer = -1 film(20)
 elseif what == "jump" then press.jump = true film(9)
 elseif what == "duck" then press.duck = true film(7)
+elseif what == "trap" then
+	local todo = {} for _, a in string.split(arg[13] or "", ";") do local p = string.split(a, "=") if p[2] then table.insert(todo, { tonumber(p[1]), p[2] }) end end
+	local at0, log = nil, {}
+	local step0 = Sim.step
+	Sim.step = function(st, dt, input) local ev = step0(st, dt, input) for _, e in ev do if e.kind ~= "coin" then table.insert(log, string.format("%s %.2f", e.kind, at0 and s.t - at0 or -1)) end end return ev end
+	local function tick() s.lead = 42 s.ghost = 0
+		if not at0 and s.d > trapAt - s.v * 2.1 then at0 = s.t end
+		if at0 and todo[1] and s.t - at0 >= todo[1][1] then local k = table.remove(todo, 1)[2] if k == "l" then press.steer = -1 elseif k == "r" then press.steer = 1 elseif k == "j" then press.jump = true elseif k == "d" then press.duck = true elseif k == "n" then s.energy = 1 press.nitro = true end end
+		frame(1 / FPS, false)
+	end
+	while not at0 do tick() end
+	for i = 1, 20 do for _ = 1, STEP do tick() end snap() end
+	print("СОБЫТИЯ", table.concat(log, ", "), "скорость", s.v)
 elseif what == "road" then STEP = 14
 	-- Обычная езда: бот объезжает, кадр каждые полсекунды.
 	Controls.read = function()
