@@ -160,11 +160,12 @@ function B.trainRate(teamPower: number, treadmill: number, rebirths: number): nu
 end
 
 -- Монеты за путь от from до d (без множителей).
-function B.distanceCoins(d: number, from: number?): number
+-- most: дороже этого метр не считается (пассажир в мире, до которого сам не доезжал).
+function B.distanceCoins(d: number, from: number?, most: number?): number
 	local total, start = 0, from or 0
 	for i, z in Zones.list do
 		local stop = if Zones.list[i + 1] then Zones.list[i + 1].start else math.huge
-		total += math.max(0, math.min(d, stop) - math.max(start, z.start)) / 25 * z.coin
+		total += math.max(0, math.min(d, stop) - math.max(start, z.start)) / 25 * math.min(z.coin, most or math.huge)
 	end
 	return math.floor(total)
 end
@@ -203,11 +204,13 @@ B.SAFE = 4
 
 -- Наибольшее честное расстояние за t секунд (для проверки на сервере): сани всё время на рывке,
 -- хранитель догоняет их по тем же правилам, что в Sim. Второе число: на какой секунде он их поймает.
-function B.maxDistance(stats: RunStats, t: number, revives: number, from: number?): (number, number)
+-- aid: на сколько хранитель отстал от снежков пассажира за весь заезд.
+function B.maxDistance(stats: RunStats, t: number, revives: number, from: number?, aid: number?): (number, number)
 	local step, v = 0.1, stats.cruise * 1.5
 	local start = from or 0
 	local d, lead, ghost, left, held = start, B.LEAD_START, 0, revives, 0
 	local zone = Zones.indexAt(start)
+	local help = aid or 0
 	for now = step, t, step do
 		d += v * step
 		ghost -= step
@@ -217,6 +220,9 @@ function B.maxDistance(stats: RunStats, t: number, revives: number, from: number
 			ghost = math.max(ghost, B.SAFE)
 		end
 		lead = math.min(B.LEAD_MAX, lead + math.max(v - B.chasePace(d, now, start), if held > 0 then 0 else -math.huge) * step)
+		if lead <= 0 and help > 0 then -- в расчёте помощь копится до последнего: честный заезд дальше не уедет
+			lead, help = math.min(help, B.LEAD_MAX), help - math.min(help, B.LEAD_MAX)
+		end
 		if lead <= 0 and ghost <= 0 then
 			if left == 0 then
 				return d + 60, now

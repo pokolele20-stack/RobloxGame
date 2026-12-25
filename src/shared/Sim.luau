@@ -8,7 +8,8 @@ local PetData = require(script.Parent.PetData)
 local Strike = require(script.Parent.Strike)
 
 -- revive и gift тоже ввод: спасение после поимки и полная шкала рывка в уроке. Сервер проигрывает заезд по тем же нажатиям.
-export type Input = { steer: number, jump: boolean, nitro: boolean, revive: boolean?, gift: boolean? }
+-- help: куда попал снежок пассажира (Pair): 1 в хранителя, 2 ему в морду, 3 в дикого зверя.
+export type Input = { steer: number, jump: boolean, nitro: boolean, revive: boolean?, gift: boolean?, help: number? }
 export type Event = { kind: string, item: Track.Item?, value: number? }
 -- Погоня за диким зверем: zone — чей, x — где бежит, gap — на сколько впереди, meter — насколько приручён.
 export type Chase = { zone: number, pet: string, x: number, gap: number, meter: number, t: number, phase: number, rarity: number }
@@ -25,6 +26,7 @@ export type State = {
 	revives: number, ghost: number, held: number, air: boolean, caught: boolean, done: boolean, zone: number,
 	nearCount: number, smashCount: number, crashes: number, -- crashes: сколько раз врезался и потерял скорость
 	giant: Strike.Live?, giantNext: number, grace: number, -- кто сейчас бьёт и кто следующий. 0: великанов в этом заезде нет. grace: сколько ещё после удара хранитель не ловит
+	aid: number, dazed: number, -- на сколько хранитель ещё отстанет от снежков пассажира и сколько из них уже попало
 	tamed: { [number]: boolean }, taken: { [number]: boolean }, near: { [number]: boolean }, chunks: { [number]: { Track.Item } },
 }
 
@@ -71,6 +73,7 @@ function S.new(seed: number, stats: Balance.RunStats, intro: boolean?, done: { n
 		shields = stats.shields, coins = 0, coinCount = 0, eggs = {}, combo = 0,
 		nearCount = 0, smashCount = 0, crashes = 0, revives = 0, ghost = 0, held = 0, air = false, caught = false, done = false, zone = home or 1,
 		giant = nil, giantNext = if intro or calm then 0 else 1, grace = 0,
+		aid = 0, dazed = 0,
 		taken = {}, near = {}, chunks = {},
 	}
 	-- Великаны позади старта не в счёт.
@@ -159,6 +162,9 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	if s.caught or s.done then
 		return events
 	end
+	if input.help then
+		S.help(s, input.help, events)
+	end
 	s.t += dt
 	s.ghost = math.max(0, s.ghost - dt)
 	s.held = math.max(0, s.held - dt)
@@ -240,7 +246,9 @@ function S.step(s: State, dt: number, input: Input): { Event }
 			table.insert(events, { kind = "finish" })
 		end
 	else
-		local gain = (s.v - pace) * dt
+		local shove = math.min(s.aid, S.SHOVE * dt)
+		s.aid -= shove
+		local gain = (s.v - pace) * dt + shove
 		s.lead = math.min(Balance.LEAD_MAX, s.lead + if s.held > 0 then math.max(0, gain) else gain) -- пока Бо держит хранителя, тот не приближается. На границе мира остаток не сгорает: новый выходит, но догонять начинает после
 		if s.grace > 0 then
 			s.grace -= dt
@@ -279,6 +287,26 @@ function S.step(s: State, dt: number, input: Input): { Event }
 		table.insert(events, { kind = "zone", value = zone })
 	end
 	return events
+end
+
+-- Снежок пассажира. Каждое попадание отбрасывает хранителя, каждое пятое сбивает его с ног. Дикого зверя он путает: тот быстрее даётся в руки.
+S.AID = { 3, 5 } -- на сколько отстанет: в тело, в морду
+S.DAZE, S.STAGGER = 5, 14 -- какое попадание сбивает и на сколько это
+S.SHOVE = 18 -- отстаёт с такой скоростью, а не прыжком
+S.TEASE = 0.22 -- на сколько полнее круг приручения
+function S.help(s: State, kind: number, events: { Event })
+	if kind == 3 then
+		if s.wild then
+			s.wild.meter = math.min(1, s.wild.meter + S.TEASE)
+		end
+	else
+		s.dazed += 1
+		s.aid += S.AID[kind]
+		if s.dazed % S.DAZE == 0 then
+			s.aid += S.STAGGER
+		end
+	end
+	table.insert(events, { kind = "hit", value = kind })
 end
 
 -- Дикий зверь: появляется впереди, петляет, приручается, если держаться за ним.
