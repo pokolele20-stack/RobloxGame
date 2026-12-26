@@ -221,8 +221,9 @@ local function draw(real: number, s: Sim.State, l: any, steps: { Lesson.Step })
 		local want = d < limit and d < to and not (#steps == 0 and l.id ~= "hill" or hill and d > hill.lip and d < hill.land)
 		if want then
 			local x, y, low = spot(s, steps, d)
-			local bx, by = spot(s, steps, d + 2)
-			local pitch, yaw = math.atan2(by - y, 2), -math.atan2(bx - x, 2)
+			local ax, ay = spot(s, steps, d - 3)
+			local bx, by = spot(s, steps, d + 3)
+			local pitch, yaw = clamp(math.atan2(by - ay, 6), -0.7, 0.7), -math.atan2(bx - ax, 6)
 			if m.born and not m.dead and s.air and d < s.d + v and m.top > y then -- уже летим: дуга прыжка стоит, пока сани её не пройдут
 				y, pitch = m.top, m.pitch
 			end
@@ -313,7 +314,7 @@ end
 -- act: steer, left, right, jump, duck, boost, throw
 -- Плита, картинка и слова едут порознь: плита ведёт, остальное догоняет.
 type Want = { act: string, line: string, pic: string?, device: string }
-type Card = { frame: any, grow: UIScale, now: Want, next: Want?, turn: number, age: number, icon: any, face: UIScale, text: any, key: any?, way: GuiObject?, finger: any?, left: number, wide: Spring, to: number, right: boolean, x: Spring, late: Spring, tail: Spring, dip: Spring, kick: Spring, out: boolean, went: boolean, first: boolean }
+type Card = { frame: any, grow: UIScale, now: Want, next: Want?, turn: number, age: number, icon: any, face: UIScale, text: any, key: any?, way: GuiObject?, finger: any?, left: number, wide: Spring, to: number, right: boolean, x: Spring, late: Spring, tail: Spring, dip: Spring, go: Spring, held: number, kick: Spring, out: boolean, went: boolean, first: boolean }
 local sheet: Frame = nil :: any
 local card: Card? = nil
 local over: { text: string, pic: string?, left: number }? = nil -- итог урока: стоит на наклейке ещё секунду
@@ -384,7 +385,7 @@ local function make(act: string, line: string, right: boolean, pic: string?)
 		local function still(x: number): Spring
 			return { x = x, v = 0 }
 		end
-		local new: Card = { frame = f, grow = Ui.scale(f, 1), now = w, turn = 0, age = 0, icon = nil, face = nil :: any, text = nil, left = 0, wide = still(0), to = 0, right = right, x = still(0), late = still(0), tail = still(0), dip = still(0), kick = still(0), out = false, went = false, first = true }
+		local new: Card = { frame = f, grow = Ui.scale(f, 1), now = w, turn = 0, age = 0, icon = nil, face = nil :: any, text = nil, left = 0, wide = still(0), to = 0, right = right, x = still(0), late = still(0), tail = still(0), dip = still(0), go = still(0), held = 0, kick = still(0), out = false, went = false, first = true }
 		fill(new, w)
 		new.wide.x = new.to
 		card = new
@@ -486,14 +487,22 @@ local function move(real: number, far: number)
 			c.finger.Rotation = dir * 9 * sin(math.pi * go)
 			c.way.Rotation = (if dir == 1 then 180 else 0) + 180 * soft(half / 0.26)
 		else
-			-- Замах назад, резкий взмах, плашка тает на лету и выскакивает снова.
+			-- Замах назад, резкий взмах, плашка тает на лету и выскакивает снова. Пора: взмах сразу, и плашка ждёт на краю.
+			c.held = if far < 0.36 then c.held + real else 0
 			local back, go = soft(u / 0.24), clamp((u - 0.24) / 0.3, 0, 1)
-			local reach = -9 * back + 30 * (1 - (1 - go) ^ 3)
-			local a = math.rad(WAY[act])
-			local fade = soft((u - 0.5) / 0.12)
-			if u > 0.64 then
+			local reach, fade = -9 * back + 30 * (1 - (1 - go) ^ 3), soft((u - 0.5) / 0.12)
+			if c.held > 0 then
+				reach, fade = 21, 0
+			elseif u > 0.64 then
 				reach, fade = 0, 1 - soft((u - 0.64) / 0.1)
 			end
+			if fade > 0.98 then
+				c.go = { x = 0, v = 0 }
+			end
+			reach = spring(c.go, reach, 55, 0.75, real)
+			local a = math.rad(WAY[act])
+			local was = c.finger.ImageTransparency
+			fade = was + (fade - was) * (1 - exp(-45 * real))
 			c.finger.Position = UDim2.fromOffset(31 + math.cos(a) * reach, 30 + sin(a) * reach)
 			c.finger.ImageTransparency, c.finger.Fill.ImageTransparency, (c.way :: any).ImageTransparency = fade, fade, fade
 		end
