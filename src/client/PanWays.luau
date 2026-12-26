@@ -16,11 +16,11 @@ local Ways = {}
 -- Кадр броска. stand: место хранителя, K: мерка роста 30, p: где глыбе быть от stand (x вправо, y вверх, z вперёд к саням), spot: то же в мире, k: насколько тело занято ею.
 export type Carry = { rig: Rig.Rig, stand: CFrame, K: number, a: number, q: number, p: Vector3, spot: Vector3, k: number, size: number }
 -- size: рост глыбы в мерках хранителя, r: насколько её край от середины (в долях роста). dig: появилась, out: вырвана целиком.
--- up: где глыба до броска по a (сколько прошло), throw: по q с секунды split. arc: крутизна полёта. back: огонь тянется следом, а не кувыркается.
+-- up: где глыба до броска по a (сколько прошло), throw: по q с секунды split. arc: крутизна полёта. back: огонь тянется следом, а не кувыркается. flat: плоская, обратно летит лицом к тому, кто смотрит сбоку.
 -- reach: руки и лапы до постановки хранителя, hold: шея, щупальце, хвост после неё; отдаёт, где глыба на самом деле.
 -- bridge: переносица от кости головы. whip: на сколько голова и шея откидываются в кадр удара. hurt: чем заканчивает, получив в морду (t с касания).
 export type Way = {
-	id: string, size: number, r: number?, dig: number, out: number, split: number?, arc: number?, axis: Vector3?, rate: number?, back: boolean?,
+	id: string, size: number, r: number?, dig: number, out: number, split: number?, arc: number?, axis: Vector3?, rate: number?, back: boolean?, flat: boolean?,
 	dust: { Color3 }, glow: boolean?, sky: boolean?,
 	up: { { any } }, throw: { { any } }, body: (any, any, number) -> (), reach: ((Carry) -> ())?, hold: (Carry) -> CFrame,
 	bridge: Vector3, whip: { [string]: number }, hurt: (Rig.Rig, any, number, any) -> (),
@@ -324,7 +324,7 @@ WAYS.dune_ammit = {
 -- Кракен: щупальцем выдернул леденец с обочины и хлещет из-за спины.
 local TENT = { "TentBR", "TentBR2", "TentBR3" }
 WAYS.candy_kraken = {
-	id = "candy_r", size = 7, r = 0.3, dig = 0.42, out = 0.6, axis = V3(0, 0, 1), rate = 13, dust = { hex("FFF3E4"), hex("FF9EC9") },
+	id = "candy_r", size = 7, r = 0.3, dig = 0.42, out = 0.6, axis = V3(0, 0, 1), rate = 13, flat = true, dust = { hex("FFF3E4"), hex("FF9EC9") },
 	up = {
 		{ 0, V3(19, 38, 8) }, { 0.2, V3(26, 34, 8) }, { 0.44, V3(24, 7, 14) }, { 0.54, V3(23, 9.5, 12) }, { 0.62, V3(24, 6.5, 14) }, { 0.72, V3(26, 12, 12) }, { 0.9, V3(24, 32, 8) }, { 1.05, V3(17, 41, 2) },
 	},

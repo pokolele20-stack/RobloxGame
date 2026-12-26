@@ -27,21 +27,21 @@ local DISK = 4.35 * SIZE -- от хвата до середины дна
 local GRIPS: { [string]: Vector3 } = { LH = V3(0, 0.32, 0), RH = V3(0, -0.56, 0) } -- где на ручке левая и правая
 local W = Foe.SWING -- столько сковорода летит до глыбы
 
--- На каких санях где стоят ноги и где висит сковорода: в осях саней (Party.frame), x вправо по ходу, z назад.
-type Deck = { feet: Vector3, right: number?, rest: Vector3, lean: number }
+-- На каких санях где стоят ноги (right: высота правой, если ступать неровно), от чего он отталкивается и где висит сковорода: в осях саней (Party.frame), x вправо по ходу, z назад.
+type Deck = { feet: Vector3, right: number?, push: Vector3, rest: Vector3, lean: number }
 local DECK: { [string]: Deck } = {
-	sled_start = { feet = V3(1.12, 4.87, 3.6), rest = V3(2.85, 5.6, 3.3), lean = 0.5 },
-	sled_husky = { feet = V3(1.1, 6.2, 3), rest = V3(2.99, 7, 3.45), lean = -0.2 },
-	sled_moss = { feet = V3(0.75, 5.15, 4.22), right = 5.65, rest = V3(2.81, 6.42, 3.54), lean = 0.7 },
-	sled_crystal = { feet = V3(1, 6.05, 5.62), right = 6.2, rest = V3(2.88, 6.35, 5.72), lean = -0.2 },
-	sled_sun = { feet = V3(0.95, 6.05, 3.65), rest = V3(3.09, 6.72, 3.98), lean = 0.5 },
-	sled_candy = { feet = V3(1, 6.7, 3.4), rest = V3(3.01, 6.99, 3.89), lean = 0.5 },
-	sled_lava = { feet = V3(0.75, 5.45, 2.85), rest = V3(2.94, 6.33, 2.99), lean = 0.9 },
-	sled_shroom = { feet = V3(1.05, 6.75, 3.25), right = 6.95, rest = V3(2.83, 7.62, 2.59), lean = 0.7 },
-	sled_comet = { feet = V3(0.85, 6.8, 3.2), rest = V3(2.81, 7.75, 2.4), lean = 1.1 },
-	sled_yeti = { feet = V3(0.7, 7, 4.05), rest = V3(2.9, 7.64, 3.9), lean = 1.1 },
-	sled_aurora = { feet = V3(1, 5.55, 2.85), rest = V3(3.6, 7.31, 2.81), lean = 0.5 },
-	sled_drakkar = { feet = V3(0.8, 6.05, 2.85), rest = V3(2.86, 6.9, 2.78), lean = -0.5 },
+	sled_start = { feet = V3(1.12, 4.87, 3.6), push = V3(0.6, 3.66, 4.55), rest = V3(2.85, 5.6, 3.3), lean = 0.5 },
+	sled_husky = { feet = V3(1.1, 6.2, 3), push = V3(0.6, 5.05, 3.85), rest = V3(2.99, 7, 3.45), lean = -0.2 },
+	sled_moss = { feet = V3(0.75, 5.1, 4.35), right = 5.65, push = V3(0.6, 4.5, 4.95), rest = V3(2.81, 6.42, 3.54), lean = 0.7 },
+	sled_crystal = { feet = V3(1, 6.05, 5.62), right = 6.2, push = V3(0.6, 4.75, 6.4), rest = V3(2.88, 6.35, 5.72), lean = -0.2 },
+	sled_sun = { feet = V3(0.95, 6.2, 3.65), push = V3(0.6, 4.85, 4.6), rest = V3(3.09, 6.72, 3.98), lean = 0.5 },
+	sled_candy = { feet = V3(1, 6.85, 3.4), push = V3(0.6, 5.2, 4.35), rest = V3(3.01, 6.99, 3.89), lean = 0.5 },
+	sled_lava = { feet = V3(0.75, 5.45, 2.85), push = V3(0.6, 4.6, 4.25), rest = V3(2.94, 6.33, 2.99), lean = 0.9 },
+	sled_shroom = { feet = V3(1.05, 6.75, 3.25), right = 6.95, push = V3(0.6, 6.75, 4.3), rest = V3(2.83, 7.62, 2.59), lean = 0.7 },
+	sled_comet = { feet = V3(0.85, 6.8, 3.2), push = V3(0.6, 5.9, 3.75), rest = V3(2.81, 7.75, 2.4), lean = 1.1 },
+	sled_yeti = { feet = V3(0.7, 7, 4.2), push = V3(0.6, 5.2, 4.5), rest = V3(2.9, 7.64, 3.9), lean = 1.1 },
+	sled_aurora = { feet = V3(1, 5.55, 2.85), push = V3(0.6, 5.2, 3.45), rest = V3(3.4, 7.5, 2.9), lean = 0.5 },
+	sled_drakkar = { feet = V3(0.8, 6.05, 2.85), push = V3(0.6, 5, 3.6), rest = V3(2.86, 6.9, 2.78), lean = -0.5 },
 }
 
 ---------------------------------------------------------------------------
@@ -581,7 +581,7 @@ function Pan.pose(d: Double.Double, dt: number, sit: Film.Flat, root: CFrame, pa
 	local frame: CFrame = party.frame
 	local function foot(limb: string, side: number, on: number)
 		if not how and t > LEAP.from - 0.26 and t < LEAP.from - 0.02 then
-			Kit.hold(solver, limb, "push", frame * V3(-side * 0.6, 3.66, deck.feet.Z + 0.95), { up = frame:VectorToWorldSpace(V3(0, 0.75, 0.66)), soft = 0.12 })
+			Kit.hold(solver, limb, "push", frame * (deck.push * V3(-side, 1, 1)), { up = frame:VectorToWorldSpace(V3(0, 0.75, 0.66)), soft = 0.12 })
 		elseif not down and t > on then
 			Kit.hold(solver, limb, "deck", frame * V3(-side * deck.feet.X, if side > 0 then deck.right or deck.feet.Y else deck.feet.Y, deck.feet.Z), { up = frame.UpVector, soft = 0.15, lift = 0.4 })
 		end
@@ -700,12 +700,13 @@ function Pan.view(dt: number, view: CFrame, fov: number, s: Sim.State, party: an
 		local friend = base * V3(1, 10.2, 5.5)
 		local prey = PanRock.look(c)
 		local aim = friend:Lerp(prey, 0.6 * fly)
-		local eye = base * V3(-11.5 - 1.5 * fly, 10.6 + 2.4 * fly, 2.2 - 9 * fly)
+		aim += V3(0, (prey.Y - aim.Y) * 0.6 * ease((ww - W) / 0.16), 0) -- глыба уходит вверх, взгляд за ней
+		local eye = base * V3(-12.5 - 1.5 * fly, 10.6 + 2.4 * fly, 1.2 - 8 * fly)
 		local shot = CFrame.lookAt(eye, aim)
 		-- Летит по дуге вокруг друга, а не по прямой.
 		local mid = view.Position:Lerp(eye, go) + base:VectorToWorldSpace(V3(-3 * sin(pi * go), 0, -2 * sin(pi * go)))
 		view = CFrame.new(mid) * view.Rotation:Lerp(shot.Rotation, go)
-		fov += (50 + 14 * fly - fov) * go
+		fov += (50 + 14 * ease((ww - W) / 0.2) - fov) * go
 	end
 	return view, fov
 end

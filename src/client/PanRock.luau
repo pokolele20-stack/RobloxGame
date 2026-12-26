@@ -202,6 +202,9 @@ function Rock.tick(c: any, dt: number, s: Sim.State, f: Foe.Foe?)
 		local go = at - (was or at)
 		if how.back and go.Magnitude > 0.1 then
 			blaze(go, dt)
+		elseif state == "home" and how.flat then
+			c.flat = c.flat or spin
+			spin = c.flat:Lerp(base.Rotation * A(0, pi / 2, 0) * A(0, 0, 9 * since), ease(since / 0.18))
 		elseif not c.did.home then
 			spin = CFrame.fromAxisAngle(axis, (if state == "home" then -9 else rate) * dt) * spin
 		end
