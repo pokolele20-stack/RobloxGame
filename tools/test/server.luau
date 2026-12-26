@@ -280,7 +280,7 @@ do
 		r = finish(last)
 		if s.done then gated = true break end
 	end
-	check("закрытые ворота кончают заезд миром", gated and r.ok and r.data.gate == 3 and r.data.distance == math.floor(s.d) and r.data.trip == r.data.distance - 9062 and heat() == "нет", r.ok and `{s.done} {r.data.distance} {r.data.trip} {r.data.gate} {heat()}` or r.code)
+	check("закрытые ворота кончают заезд миром", gated and r.ok and r.data.gate == 3 and r.data.distance == math.floor(s.d) and r.data.trip == r.data.distance - Balance.startAt(2) and heat() == "нет", r.ok and `{s.done} {r.data.distance} {r.data.trip} {r.data.gate} {heat()}` or r.code)
 	now += 60 data.World = 1
 	data.Up.runners, data.Sleds.sled_comet = own[1], own[3]
 

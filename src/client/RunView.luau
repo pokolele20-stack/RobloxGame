@@ -141,6 +141,7 @@ local function drive(dt: number, s: Sim.State)
 end
 
 local bail = 0 -- сколько ещё ждём, когда сани сядут на дорогу: спрыгнуть решили в прыжке
+local coast = 0 -- сколько сани проехали на экране друга, когда лента каюра оборвалась
 local flight = false -- сани летят с трамплина, а звери уже внизу
 local function dropWild()
 	if wild then
@@ -252,7 +253,7 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	recordAt = if intro or guest then 0 else (Env.player:GetAttribute("Best") :: number?) or 0
 	tape, saved = Tape.new(), false
 	held, clock, enterAt, tail, glide, gate = 0, 0, -1, 0, nil, nil
-	flight, bail = false, 0
+	flight, bail, coast = false, 0, 0
 	swingSide = 1
 	Guard.side = -1
 	camPos, camLook = nil, nil
@@ -282,6 +283,8 @@ end
 
 local function stop()
 	phase = "off"
+	Dive.clear() -- раньше, чем исчезнет дублёр друга: сцена возвращает его в мир
+	Hop.clear()
 	PairView.finish()
 	if me then
 		DuelRider.destroy(me)
@@ -308,8 +311,6 @@ local function stop()
 		party = nil
 	end
 	Rescue.clear()
-	Dive.clear()
-	Hop.clear()
 	Hud.bail(false)
 	Hud.skip(false)
 	Guard.clear()
@@ -334,9 +335,15 @@ local function send()
 	end
 end
 
--- Затемнение, и снова лагерь.
+-- Затемнение, и снова лагерь. Пока темнеет, заезд ещё рисуется и может попроситься домой снова.
+local leaving = false
 local function home()
+	if leaving then
+		return
+	end
+	leaving = true
 	Hud.fade(function()
+		leaving = false
 		stop()
 		local root = character()
 		if root then
@@ -926,7 +933,9 @@ function RunView.update(dt: number)
 		if diving then
 			if go and not PairView.drive then
 				-- Друг остался в сугробе: дальше каюр едет один.
-				if RunView.landed then
+				if leaving then
+					return
+				elseif RunView.landed then
 					RunView.landed()
 				else
 					RunView.leave()
@@ -1004,6 +1013,10 @@ function RunView.update(dt: number)
 	elseif phase == "ride" and PairView.active and not PairView.drive then
 		Controls.read()
 		PairTape.step(PairView.reel, s, dt, react)
+		if Hop.on() and PairView.reel.since > 0.5 and PairTape.left(PairView.reel) <= 0 then
+			coast += s.v * dt -- каюр вышел из игры, пока друг в воздухе: сани доезжают сами
+			s.d += coast
+		end
 		mood = if s.slow > 0.45 then "trip" elseif s.lead < 42 or Giants.busy(1.7) then "panic" else mood
 	elseif phase == "ride" then
 		-- Кадр сначала записывается, потом играется по записи: сервер по той же ленте получит тот же заезд.
