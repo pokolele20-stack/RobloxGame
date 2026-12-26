@@ -1158,7 +1158,7 @@ function RunView.update(dt: number)
 			return
 		end
 	end
-	Teach.update(real, s, phase == "ride" and not glide and not s.caught, PairView.active and not PairView.drive)
+	Teach.update(real, s, phase == "ride" and not glide and not s.caught, PairView.active and not PairView.drive, party.front)
 	Hud.bail(canBail(s))
 	camera(dt, s)
 	if phase == "caught" and asked >= 0 then

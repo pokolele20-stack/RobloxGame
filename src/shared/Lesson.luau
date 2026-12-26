@@ -120,6 +120,7 @@ end
 
 -- Верный проезд. items: предметы урока, lane: полоса сейчас, d и v: где сани и как быстро едут, giant: удар великана, если урок о нём.
 local BY = 0.5 -- на полосе надо быть через столько секунд после рывка
+local EARLY = 1.9 -- первый поворот урока заранее: дорога до него пустая, и дорожка гнётся сразу, как появилась
 local GAP = 0.54 -- два рывка подряд ближе этого выбросили бы друга за борт (Sim.SWERVE)
 L.JUMP, L.DUCK = 0.42, 0.35 -- за сколько секунд до препятствия прыгать и пригибаться
 function L.route(id: string, items: { Track.Item }, lane: number, d: number, v: number, giant: Strike.Live?): { Step }
@@ -131,8 +132,9 @@ function L.route(id: string, items: { Track.Item }, lane: number, d: number, v: 
 	end
 	local function go(to: number, by: number)
 		local n = math.abs(to - now)
+		local lead = if #steps == 0 then EARLY else BY
 		for i = 1, n do
-			step(math.max(by - v * (BY + GAP * (n - i)), after), now + math.sign(to - now))
+			step(math.max(by - v * (lead + GAP * (n - i)), after), now + math.sign(to - now))
 			after = steps[#steps].d + v * GAP
 		end
 	end

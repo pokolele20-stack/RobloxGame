@@ -29,10 +29,10 @@ local clamp, exp, sin, abs = math.clamp, math.exp, math.sin, math.abs
 -- Дорожка -------------------------------------------------------------------
 local LIME, SPOT = Color3.fromHex("B8FF3D"), C.yellow
 local hue = LIME -- в джунглях дорога сама зелёная, там стрелки белые
-local EVERY, MOST = 15, 22 -- шаг стрелок по дороге и сколько их всего
-local NEAR = 13 -- ближе к саням стрелок нет: там упряжка
+local EVERY, MOST = 22, 20 -- шаг стрелок по дороге и сколько их всего
+local snout = 24 -- ближе к саням стрелок нет: там упряжка, ряд начинается перед мордами
 local TURN = 0.32 -- столько секунд сани переходят на полосу
-local BAR, RIM = V3(6, 0.3, 2.8), V3(0.9, -0.12, 0.9) -- половина стрелки и на сколько подложка шире
+local BAR, RIM = V3(9, 0.3, 4.2), V3(1.4, -0.12, 1.4) -- половина стрелки и на сколько подложка шире
 local HOP, FALL = 44, 105 -- прыжок саней из Sim
 
 -- Движение считается от возраста или точной пружиной: при 24 и 60 кадрах в секунду оно одно и то же.
@@ -172,7 +172,7 @@ local function pose(m: Mark, near: number)
 		end
 		local lift = up + 0.35 * light - 0.35 * (1 - step) - (if n > 2 then 0.14 else 0)
 		p.Size = (if n > 2 then BAR + RIM else BAR) * V3(size, 1, size * (1 + 0.14 * light))
-		p.CFrame = Path.frame(m.d, m.x.x, m.y.x + 0.3) * A(m.pitch + 0.9 * (1 - open), m.yaw, -tilt) * CFrame.new(k * 1.6 * size, lift, 0) * A(0, -k * (1.5 - 0.48 * open), k * 0.5 * (1 - open))
+		p.CFrame = Path.frame(m.d, m.x.x, m.y.x + 0.3) * A(m.pitch + 0.9 * (1 - open), m.yaw, -tilt) * CFrame.new(k * 2.4 * size, lift, 0) * A(0, -k * (1.5 - 0.48 * open), k * 0.5 * (1 - open))
 		if n < 3 then
 			p.Color = hue:Lerp(SPOT, m.low):Lerp(Ui.WHITE, 0.75 * light)
 		end
@@ -204,12 +204,12 @@ local function draw(real: number, s: Sim.State, l: any, steps: { Lesson.Step })
 	hue = if s.zone == 2 then Ui.WHITE else LIME
 	local v = math.max(s.v, 30)
 	drawn = math.min(1, drawn + real / 0.55)
-	-- Конец: чуть за последним препятствием. Великан и рулёжка показывают только ближайшее.
+	-- Конец: за последним препятствием, чтобы ряд не кончился раньше урока. Великан и рулёжка показывают только ближайшее.
 	local last = steps[#steps]
-	local to = math.min(if l.to > 0 then l.to + 12 else (if last then last.d else s.d) + v * 1.1, s.d + v * 3)
+	local to = math.min(if l.to > 0 then l.to + 14 + snout + EVERY else (if last then last.d else s.d) + v * 1.1, s.d + v * 3)
 	local hill = if l.id == "hill" then Hills.at(l.from + 1) else nil
-	local first = math.ceil((s.d + NEAR) / EVERY)
-	local limit = s.d + NEAR + (to - s.d - NEAR) * (1 - (1 - drawn) ^ 2)
+	local first = math.ceil((s.d + snout) / EVERY)
+	local limit = s.d + snout + (to - s.d - snout) * (1 - (1 - drawn) ^ 2)
 	for i, m in marks do
 		local d = (first + (i - 1) - (first - 1) % MOST) * EVERY -- стрелка держится своего места на дороге
 		if d < first * EVERY then
@@ -218,7 +218,7 @@ local function draw(real: number, s: Sim.State, l: any, steps: { Lesson.Step })
 		if d ~= m.d then
 			m.d, m.born, m.dead = d, nil, nil
 		end
-		local want = d < limit and d < to and not (#steps == 0 and l.id ~= "hill" or hill and d > hill.lip and d < hill.land)
+		local want = d < limit and d < to and not (hill and d > hill.lip and d < hill.land)
 		if want then
 			local x, y, low = spot(s, steps, d)
 			local ax, ay = spot(s, steps, d - 3)
@@ -243,7 +243,7 @@ local function draw(real: number, s: Sim.State, l: any, steps: { Lesson.Step })
 			m.dead = clock
 		end
 		if m.born then
-			pose(m, d - s.d - NEAR)
+			pose(m, d - s.d - snout)
 		else
 			for _, p in m.parts do
 				hide(p)
@@ -298,7 +298,7 @@ local function leave(real: number, s: Sim.State)
 	end
 	for _, m in marks do
 		if m.born then
-			pose(m, m.d - s.d - NEAR)
+			pose(m, m.d - s.d - snout)
 		else
 			for _, p in m.parts do
 				hide(p)
@@ -319,13 +319,42 @@ local sheet: Frame = nil :: any
 local card: Card? = nil
 local over: { text: string, pic: string?, left: number }? = nil -- итог урока: стоит на наклейке ещё секунду
 local push: Spring = { x = 0, v = 0 } -- кнопка прыжка на экране качается вместе с наклейкой
-local H = 88
+local function tall(): number -- на телефоне плита выше: слова там крупнее
+	return if Ui.phone() then 100 else 88
+end
 local KEY: { [string]: { [string]: string } } = {
 	keys = { left = "A", right = "D", steer = "A D", jump = "Space", duck = "S", boost = "Shift", throw = "Click" },
 	pad = { left = "L", right = "L", steer = "L", jump = "A", duck = "B", boost = "X", throw = "R2" },
 	touch = {},
 }
 local WAY: { [string]: number } = { left = 180, right = 0, jump = -90, duck = 90 } -- куда смотрит стрелка
+
+-- Слова говорят то же, что клавиша. У препятствия из двух дел они меняются вместе с ней.
+local OWN = { fall = true, wheel = true } -- тут свои слова про прыжок
+local function words(id: string, act: string): string
+	if act == "duck" or act == "hold" then
+		return "l_" .. act
+	elseif act == "jump" then
+		return if OWN[id] then "l_" .. id else "l_jump"
+	end
+	return if OWN[id] or id == "duck" or id == "roots" or id == "beam" then "l_move" else "l_" .. id
+end
+-- Где следующее препятствие.
+local SAFE = { coin = true, egg = true, power = true, boost = true, rage = true, gap = true, bounce = true, crack = true, cap = true }
+local function danger(s: Sim.State): number
+	for index = s.d // Track.CHUNK, s.d // Track.CHUNK + 1 do
+		local best = math.huge
+		for _, item in Sim.chunk(s, index) do
+			if item.d > s.d and not SAFE[item.kind] and not s.taken[item.id] then
+				best = math.min(best, item.d)
+			end
+		end
+		if best < math.huge then
+			return best
+		end
+	end
+	return math.huge
+end
 
 local function drop()
 	if card then
@@ -346,7 +375,7 @@ local function fill(c: Card, w: Want)
 	local swipe = w.device == "touch" and (WAY[act] or act == "steer")
 	local arrow = WAY[act] ~= nil and not swipe
 	local key = if cap then math.max(58, Ui.wide(cap, 26) + 34) else 62
-	local px = 28
+	local px = if Ui.phone() then 32 else 28
 	c.left = key + (if arrow then 40 else 0)
 	c.to = 22 + c.left + 12 + Ui.wide(w.line, px) + 30
 	c.icon = Ui.new("Frame", { BackgroundTransparency = 1, AnchorPoint = V2(0.5, 0.5), Size = UDim2.fromOffset(c.left, 60) }, c.frame)
@@ -363,7 +392,8 @@ local function fill(c: Card, w: Want)
 	elseif act == "throw" then
 		c.key = Ui.sticker(c.icon, "snow_mitt", mid, UDim2.fromOffset(74, 74))
 	else -- нажимать нечего: галочка, а у прощённого удара щит
-		Ui.pic(c.icon, w.pic or "check", mid, UDim2.fromOffset(50, 50), if w.pic then nil else C.leaf, V2(0.5, 0.5))
+		local pic = w.pic or (if act == "hold" then "rush" else "check")
+		Ui.pic(c.icon, pic, mid, UDim2.fromOffset(50, 50), if pic == "check" then C.leaf elseif pic == "rush" then Ui.INK else nil, V2(0.5, 0.5))
 	end
 	if arrow then
 		c.way = Ui.pic(c.icon, "arrow", UDim2.fromOffset(key + 24, 30), UDim2.fromOffset(34, 34), Ui.INK, V2(0.5, 0.5));
@@ -380,7 +410,7 @@ local function make(act: string, line: string, right: boolean, pic: string?)
 		c = nil
 	end
 	if not c then
-		local f = Ui.panel(sheet, UDim2.new(), UDim2.fromOffset(200, H), Ui.C.yellow, V2(if right then 1 else 0, 1), "plank")
+		local f = Ui.panel(sheet, UDim2.new(), UDim2.fromOffset(200, tall()), Ui.C.yellow, V2(if right then 1 else 0, 1), "plank")
 		f.Name = "Teach"
 		local function still(x: number): Spring
 			return { x = x, v = 0 }
@@ -401,7 +431,8 @@ end
 local function move(real: number, far: number)
 	local c = card
 	local act = if c and not c.out then c.now.act else nil
-	local now = far < 0.16
+	local held = if c then c.held else 0
+	local now = far < 0.16 and held < 0.7 -- пора; не нажал, клавиша снова зовёт
 	local beat = tap(clock)
 	local size = spring(push, if act == "jump" then (if now then 1.6 else 0.8 * beat) else 0, 34, 0.55, real)
 	if abs(size) > 0.002 or act == "jump" then
@@ -426,6 +457,7 @@ local function move(real: number, far: number)
 		spring(c.x, 1, 13, 0.68, real)
 	end
 	c.age += real
+	c.held = if far < 0.36 then c.held + real else 0
 	local wide = spring(c.wide, c.to, 22, 0.72, real)
 	local side = if c.right then -1 else 1
 	local far2 = wide + 60
@@ -435,7 +467,7 @@ local function move(real: number, far: number)
 	local late = spring(c.late, pull, 26, 0.5, real)
 	local tail = spring(c.tail, late, 24, 0.5, real)
 	local kick = spring(c.kick, 0, 24, 0.38, real)
-	c.frame.Size = UDim2.fromOffset(wide, H)
+	c.frame.Size = UDim2.fromOffset(wide, tall())
 	c.frame.Position = if c.right then UDim2.new(1, -8 - off, 1, -212) else UDim2.new(0, off, 1, -24)
 	c.frame.Rotation = clamp(-c.x.v * 0.9, -5, 5) * side + 1.5 * kick
 	c.grow.Scale = 1 + 0.06 * kick
@@ -454,7 +486,7 @@ local function move(real: number, far: number)
 	local age = c.age - (if c.first then 0.1 else 0)
 	local grown = pop(age)
 	c.face.Scale = math.max(0.01, grown * shut)
-	c.icon.Position = UDim2.fromOffset(22 + c.left / 2 + late, 40)
+	c.icon.Position = UDim2.fromOffset(22 + c.left / 2 + late, tall() / 2 - 4)
 	c.icon.Rotation = -24 * (1 - grown) + late * 0.4 + (if c.key or c.finger then 0 else -7 * beat) -- галочка кивает
 	local said = soft((age - 0.03) / 0.1) * math.max(shut, 0)
 	c.text.Position = UDim2.fromOffset(22 + c.left + 12 + tail + 18 * (1 - pop(age - 0.03)), 0)
@@ -488,10 +520,9 @@ local function move(real: number, far: number)
 			c.way.Rotation = (if dir == 1 then 180 else 0) + 180 * soft(half / 0.26)
 		else
 			-- Замах назад, резкий взмах, плашка тает на лету и выскакивает снова. Пора: взмах сразу, и плашка ждёт на краю.
-			c.held = if far < 0.36 then c.held + real else 0
 			local back, go = soft(u / 0.24), clamp((u - 0.24) / 0.3, 0, 1)
 			local reach, fade = -9 * back + 30 * (1 - (1 - go) ^ 3), soft((u - 0.5) / 0.12)
-			if c.held > 0 then
+			if c.held > 0 and c.held < 0.7 then
 				reach, fade = 21, 0
 			elseif u > 0.64 then
 				reach, fade = 0, 1 - soft((u - 0.64) / 0.1)
@@ -535,7 +566,7 @@ function Teach.done(id: string)
 	end
 	known[id] = true
 	if (shown[id] or 0) > 0 then
-		over = { text = L.t("t_done"), left = 0.9 }
+		over = { text = L.t("t_done"), left = 0.7 }
 	end
 	if not Env.test then
 		task.spawn(Net.Request, "Setting", "t_" .. id, true)
@@ -581,9 +612,10 @@ local function point(at: BasePart?)
 end
 
 -- Кадр ------------------------------------------------------------------------
--- on: сани едут, камера за ними. guest: пассажир, про дорогу ему не показывают ничего.
-function Teach.update(real: number, s: Sim.State, on: boolean, guest: boolean)
+-- front: где морды вожаков. on: сани едут, камера за ними. guest: пассажир, про дорогу ему не показывают ничего.
+function Teach.update(real: number, s: Sim.State, on: boolean, guest: boolean, front: number?)
 	clock += real
+	snout = (front or 22) + 3
 	if not sheet then
 		sheet = Ui.screen("Teach", 2)
 	end
@@ -602,7 +634,7 @@ function Teach.update(real: number, s: Sim.State, on: boolean, guest: boolean)
 		guide = now
 		draw(real, s, l, now.steps)
 		local lane = s.lane
-		act = if l.id == "ramp" or l.id == "hill" or l.id == "float" then "steer" else "none"
+		act = if l.id == "ramp" or l.id == "hill" or l.id == "float" then "steer" else "hold"
 		for _, one in now.steps do
 			if one.act == "jump" or one.act == "duck" or one.lane and not one.act and one.lane ~= lane then
 				act = if one.act then one.act elseif one.lane :: number > lane then "right" else "left"
@@ -611,7 +643,7 @@ function Teach.update(real: number, s: Sim.State, on: boolean, guest: boolean)
 			end
 			lane = one.lane or lane
 		end
-		line = L.t("l_" .. (if s.giant and s.giant.shape == "wave" then "jump" else l.id))
+		line = L.t(words(l.id, act))
 		if s.vine > 0 then
 			act, line, far = "steer", L.t("l_loose"), 9
 		elseif s.air and act ~= "steer" then
@@ -639,6 +671,9 @@ function Teach.update(real: number, s: Sim.State, on: boolean, guest: boolean)
 	end
 	if over then
 		over.left -= real
+		if over.left > 0.05 and s.d + s.v * (over.left + 0.45) > danger(s) then
+			over.left = 0.05 -- впереди следующее препятствие: наклейка уезжает раньше
+		end
 		if over.left <= 0 or not on then
 			over = nil
 		end
@@ -658,9 +693,9 @@ end
 -- Событие заезда, которое касается урока.
 function Teach.event(e: Sim.Event)
 	if e.kind == "soft" or e.kind == "giant_soft" then
-		over = { text = L.t("l_free"), pic = "shield", left = 1.7 }
+		over = { text = L.t("l_free"), pic = "shield", left = 1.4 }
 	elseif e.kind == "learned" and e.value == 1 then
-		over = { text = L.t("t_done"), left = 0.9 }
+		over = { text = L.t("t_done"), left = 0.7 }
 		Sound.play("near", 1.3)
 	end
 end
