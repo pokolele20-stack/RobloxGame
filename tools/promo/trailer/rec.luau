@@ -96,6 +96,7 @@ local function snap(what)
 	end
 	for _, p in WS:GetDescendants() do
 		if p:IsA("Model") and p:GetAttribute("Skin") then
+			if p.PrimaryPart and p.PrimaryPart.LocalTransparencyModifier >= 1 then continue end -- зверя сцена спрятала
 			local one = {}
 			dumpParts({ GetDescendants = function() return { p } end }, one)
 			local row = one[1]

@@ -309,6 +309,18 @@ function Swap.due(s: Sim.State): boolean
 	local hill = Hills.at(s.d)
 	return hill ~= nil and s.d > hill.a and ahead(s, hill.lip, s.v / Hills.pace(s.d)) < -Moves.over.from / PACE
 end
+-- Камера летит впереди саней, среди упряжки: зверь, который весь за ней, не виден, но хвост хлестал бы по объективу. view: нет, значит все на месте.
+local veil = 0 -- сколько ещё следить: после посадки камера с полсекунды догоняет своё место
+local function clearing(party: any, view: CFrame?)
+	for _, p in party.pets do
+		local at: CFrame? = p.rig.root
+		local behind = if view and at then view:PointToObjectSpace(at.Position).Z else -60
+		local hide = if behind > 3 and behind < 60 then 1 else 0
+		if p.rig.skin.LocalTransparencyModifier ~= hide then
+			p.rig.skin.LocalTransparencyModifier = hide
+		end
+	end
+end
 -- Второй вышел: оставшийся перелезает на козлы сам.
 function Swap.climb(rider: DuelRider.Rider?, party: any, s: Sim.State)
 	flying, now = false, nil
@@ -701,6 +713,13 @@ function Swap.ask(dt: number, s: Sim.State, party: any, free: boolean, drive: bo
 	clock += dt
 	local hill = Hills.at(s.d)
 	rope(dt, front, party, hill ~= nil and front ~= nil and s.d < hill.foot and (free or now ~= nil))
+	if now and now.old then
+		veil = 1
+	end
+	if veil > 0 then
+		veil -= dt
+		clearing(party, if veil > 0 then Env.camera().CFrame else nil)
+	end
 	if not hill then
 		deal, called, asked = false, false, false
 	end

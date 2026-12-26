@@ -21,17 +21,18 @@ for line in open(sys.argv[1]):
     seg = []
     for k, c in pos.items():
         c = np.array(c, float)
-        z = -c[3:].reshape(3, 3)[:, 2] * max(0, size[k][2] - 0.06) / 2
+        z = -c[3:].reshape(3, 3)[:, 2] * max(0, size[k][2] - 0.08) / 2
         seg.append((c[:3] - z, c[:3] + z, size[k][0]))
     A, B = np.array([s[0] for s in seg]), np.array([s[1] for s in seg])
     d = np.linalg.norm(B[:, None] - A[None], axis=2)
     np.fill_diagonal(d, 9)
     worst, where, long = 0, None, np.linalg.norm(B - A, axis=1)
+    way = (B - A) / np.maximum(long, 1e-6)[:, None]
     for i in range(len(seg)):
-        j = int(d[i].argmin())
-        if d[i, j] < 0.03: # дальше уже другой ремень в той же ладони
-            u, v = (B[i] - A[i]) / max(long[i], 1e-6), (B[j] - A[j]) / max(long[j], 1e-6)
-            g = float(np.degrees(np.arccos(np.clip(u @ v, -1, 1))))
+        near = np.where(d[i] < 0.12)[0] # ремни в одной ладони рядом: продолжение то, что глаже, а у конца его нет
+        if len(near) and all(np.linalg.norm(B[i] - np.array(q[:3], float)) > 0.12 for q in p.get("tips") or []):
+            turn = np.degrees(np.arccos(np.clip(way[near] @ way[i], -1, 1)))
+            g, j = float(turn.min()), near[turn.argmin()]
             if g > worst and min(long[i], long[j]) > 0.08:
                 worst, where = g, A[j]
     P, th = np.concatenate([A * (1 - t) + B * t for t in (0, 0.5, 1)]), min(s[2] for s in seg) / 2
