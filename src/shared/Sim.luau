@@ -130,7 +130,7 @@ end
 -- Можно ли на этой горке поменяться местами: до обрыва и пока ничего другого не происходит.
 function S.canSwap(s: State): boolean
 	local h = if s.race or s.intro then nil else Hills.at(s.d)
-	return h ~= nil and s.d < h.lip and not (s.swap or s.foe or s.egg3 or s.lesson or s.wild or s.giant or s.air or s.caught or s.done or s.quit)
+	return h ~= nil and s.d < h.lip and not (s.swap or s.foe or (s :: any).egg3 or s.lesson or s.wild or s.giant or s.air or s.caught or s.done or s.quit)
 end
 
 function S.chunk(s: State, index: number): { Track.Item }
