@@ -1,7 +1,6 @@
 -- Смена мест на горке: два экрана и сервер за сетью с дрожью. Ленту пишет то один, то другой, и физика у всех троих обязана совпасть до бита.
 -- Друг по дороге пропадает в любой миг: сани и лента остаются у того, кто есть. python3 tools/test/bundle.py tools/test/swaptape.luau && luau out/test.luau
 local Balance, Sim, Track, Tape, PT, Hills, Zones = require("Balance"), require("Sim"), require("Track"), require("Tape"), require("PairTape"), require("Hills"), require("Zones")
-local FILM = { 2.6, 3.6 } -- сколько полёт идёт на экране: у нового каюра и у прежнего
 local swaps, runs, dry, late, lost, kept, waits = 0, 0, 0, 0, 0, 0, {}
 local none = function() end
 local function same(a, b, what)
@@ -89,18 +88,14 @@ for n = 1, 72 do
 					send(i)
 					local part, b = PT.flight(me.tape, s)
 					post(i, function() deliver(i, part, b) end)
-					me.reel, me.film, me.was = PT.new(), FILM[2], clock
+					me.reel, me.film = PT.new(), true
 					me.reel.part = part
 					PT.push(me.reel, part, b)
-					me.slow = me.reel.buf / FILM[2]
 				elseif Tape.full(me.tape, true) or s.hands ~= hands or s.caught or s.done then send(i) end
 			else
 				local hands = s.hands
-				if s.swap and Hills.flying(s.d) and not me.film then me.film, me.slow = FILM[1], nil end
-				if me.film and not me.slow and PT.left(me.reel) > 0.5 then me.slow = PT.left(me.reel) / me.film end
-				local before, was = s.d, s.v
-				-- Кадров нового каюра ещё нет: прежний досматривает касание медленнее.
-				local rate = if me.film then (me.slow or 0.4) * (if me.write then math.clamp(PT.left(me.reel) / 0.3, 0.25, 1) else 1) else 1
+				if s.swap and Hills.flying(s.d) then me.film = true end
+				local rate = if me.film then PT.tempo(Hills.tau(s.d) or 0, me.write, PT.left(me.reel)) else 1
 				PT.step(me.reel, s, dt * rate, none, me.film ~= nil)
 				if me.film and s.hands ~= hands then
 					me.film = nil

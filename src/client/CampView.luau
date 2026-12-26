@@ -788,12 +788,22 @@ local function other(player: Player, plot: Plot, dt: number, near: number?)
 		plot.late = 0
 	end
 	if not plot.party then
+		-- Поменялись местами: упряжка и сани те же, только хозяин теперь на задке.
+		for who, p in plots do
+			if p.party and who:GetAttribute("Rides") == player.UserId then
+				plot.party, p.party = p.party, nil
+				passenger(who, p)
+			end
+		end
+	end
+	if not plot.party then
 		-- Собрать зверей долго: частые «выехал, приехал» тормозили бы всех соседей.
 		if far > SEEN or built == frames or os.clock() - plot.raced < 2 then
 			return
 		end
 		built, plot.raced = frames, os.clock()
-		plot.party = Party.new(Party.parse(player:GetAttribute("Team") :: string?), (player:GetAttribute("Sled") :: string?) or "sled_start")
+		local lent = string.split((player:GetAttribute("Ride") :: string?) or "", "|") -- рулит чужими санями: чьи, упряжка, сани
+		plot.party = Party.new(Party.parse(lent[2] or player:GetAttribute("Team") :: string?), lent[3] or (player:GetAttribute("Sled") :: string?) or "sled_start")
 	end
 	plot.buried = close()
 	local cx, cy = Track.curve(d)

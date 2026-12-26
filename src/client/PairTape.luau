@@ -73,6 +73,14 @@ function PT.flight(tape: Tape.Reel, s: Sim.State): (number, buffer)
 	return Tape.cut(tape, far)
 end
 
+-- Как быстро идёт полёт на экране: tau от края до земли, замедление только посередине. У прежнего каюра сильнее, иначе к земле ещё не пришли бы кадры нового.
+-- left: сколько кадров осталось. У прежнего каюра без них касание тянется.
+function PT.tempo(tau: number, old: boolean, left: number): number
+	local u, v = math.clamp((tau - 0.12) / 0.3, 0, 1), math.clamp((tau - 0.6) / 0.32, 0, 1)
+	local slow = u * u * (3 - 2 * u) * (1 - v * v * (3 - 2 * v))
+	return if old then math.clamp(left / 0.3, 0.25, 1) / (1 + 3.3 * slow) else 1 / (1 + 1.9 * slow)
+end
+
 -- Сани стоят на последнем сыгранном кадре: с него ленту продолжает писать этот игрок.
 function PT.rest(r: Reel, s: Sim.State)
 	local real = r.real

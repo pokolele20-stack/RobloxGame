@@ -21,6 +21,7 @@ local Film = require(script.Parent.PairFilm)
 local Kit = require(script.Parent.DiveKit)
 local Hit = require(script.Parent.PairHit)
 local PairTape = require(script.Parent.PairTape)
+local Swap = require(script.Parent.Swap)
 local Man = require(script.Parent.SnowMan)
 local Move = require(script.Parent.SnowMove)
 local Sway = require(script.Parent.Sway)
@@ -38,8 +39,8 @@ local L = require(script.Parent.L10n)
 local C, V2, V3, A = Ui.C, Vector2.new, Vector3.new, CFrame.Angles
 local sin, exp, pi, clamp = math.sin, math.exp, math.pi, math.clamp
 
--- drive: за рулём я. reel: лента каюра. hits, heads: сколько раз попал пассажир.
-local PairView = { active = false, drive = false, reel = PairTape.new(), quit = nil :: (() -> ())? }
+-- drive: за рулём я. mine: заезд мой, на горке руль может быть и у друга. loan: хозяин вышел, доезжаю на его санях. reel: лента каюра.
+local PairView = { active = false, drive = false, mine = false, loan = false, reel = PairTape.new(), quit = nil :: (() -> ())? }
 export type Info = { run: any, drive: boolean, id: number, name: string, team: string?, sled: string? }
 
 type Prey = { rig: Rig.Rig }
@@ -59,6 +60,7 @@ local bits: { Bit } = {}
 local hurts: { [any]: { Hurt } } = {}
 local toss: { t: number, x: number, y: number, kind: number, off: Vector3, wild: boolean, gone: boolean }? = nil
 local ready = 0 -- через сколько можно кидать
+local score = 0 -- сколько из попаданий мои: за них платят другу
 local landed = 0 -- сколько раз попали в хранителя: каждый пятый сбивает
 local ball: Ammo.Thing?, held2: Ammo.Spec? = nil, nil -- что в руке
 local spec = Ammo.of(nil) -- чем кидаются в этом мире
@@ -209,7 +211,8 @@ end
 -- Пассажир смотрит на пойманные сани и ждёт, что решит каюр.
 function PairView.wait(on: boolean)
 	local who = info
-	if who and not PairView.drive then
+	if who and not PairView.mine then
+		sheet.Visible = on or not PairView.drive
 		say(if on then L.t("duel_watch", who.name) else nil)
 	end
 end
@@ -284,7 +287,7 @@ end
 -- button: с кнопки, целиться нечем: летит в середину зверя.
 function PairView.throw(button: boolean?)
 	local f = film
-	if not PairView.active or PairView.drive or not pal or ready > 0 or toss or slip or Hop.on() or dodge > 0.1 or f and f.t < f.down + Film.SIT - 0.1 or started == 0 then
+	if not PairView.active or PairView.drive or not pal or ready > 0 or toss or slip or Hop.on() or Swap.busy() or dodge > 0.1 or f and f.t < f.down + Film.SIT - 0.1 or started == 0 then
 		return
 	end
 	local view = Env.view()
@@ -391,6 +394,7 @@ local function hook(rig: Rig.Rig?, kicks: boolean)
 			end
 			sum(list, o, foot)
 			Hop.pose(rig, o)
+			Swap.pose(rig, o)
 			Ammo.pose(rig, o, foot)
 			return nil
 		end
@@ -467,6 +471,7 @@ local function strike(s: Shot, rig: Rig.Rig, p: Vector3)
 	splat(s.spec, rig, if head then s.spec.head else "Body", p, out, math.max(1.3, rig.height * 0.1), if head then 1.1 else 2.6)
 	if not s.wild then
 		landed += 1
+		score += if PairView.drive then 0 else 1
 		if landed % Sim.DAZE == 0 then
 			wound(rig, 5, dir)
 			cheer = 1
@@ -703,7 +708,7 @@ local function steer(dt: number, s: Sim.State, party: any, phase: string)
 end
 -- Сани рванули два раза подряд: друга выбросило за борт. side: с какой стороны.
 function PairView.swerve(side: number)
-	if PairView.active and pal and not film and not Hop.on() and dodge < 0.1 then
+	if PairView.active and pal and not film and not Hop.on() and not Swap.on() and dodge < 0.1 then
 		slip = Sway.slip(side)
 		toss = nil
 		Fx.shake(if PairView.drive then 1.2 else 2.6)
@@ -713,7 +718,7 @@ end
 -- Снежок в руке: лепится за остаток паузы.
 local function hold(dt: number)
 	local d = pal
-	local up = d ~= nil and not slip and not Hop.on() and not (film and film.t < film.down + Film.SIT) and dodge < 0.1
+	local up = d ~= nil and not slip and not Hop.on() and not Swap.busy() and not (film and film.t < film.down + Film.SIT) and dodge < 0.1
 	local t = toss
 	if t and not t.gone and d and t.t >= Rules.WIND then
 		local hand = Move.hand(d.model)
@@ -820,6 +825,10 @@ local function arc(dt: number, s: Sim.State, party: any, view: CFrame, fov: numb
 	local turn = wa + near(math.atan2(b.X, b.Z) - wa) * k
 	local r = ra + (rb - ra) * k
 	local eye = mid + V3(sin(turn) * r, a.Y + (b.Y - a.Y) * k, math.cos(turn) * r)
+	-- Сани несутся вниз по скату, а позади них дорога выше: под неё камера не проваливается.
+	local spot = base * eye
+	local floor = Path.frame(Path.START_Z - spot.Z).Position.Y + 3
+	eye += base:VectorToObjectSpace(V3(0, math.max(0, floor - spot.Y), 0))
 	local sled = (V3(0, 6, 3) - eye).Unit
 	local look = from.LookVector:Lerp(sled, ease(2 * k)):Lerp(to.LookVector, ease(2 * k - 1))
 	if j.t >= j.span then
@@ -855,7 +864,8 @@ end
 ---------------------------------------------------------------------------
 function PairView.begin(new: Info, s: Sim.State, party: any)
 	PairView.finish()
-	info, PairView.active, PairView.drive = new, true, new.drive
+	info, PairView.active, PairView.drive, PairView.mine, PairView.loan = new, true, new.drive, new.drive, false
+	Hud.aft, score = not new.drive, 0
 	PairView.reel = PairTape.new()
 	started, waited, landed, ready, full, shiver, cheer, dodge, clock = 0, 0, 0, 0, 0, -1, 0, 0, 0
 	slip, lurch, sway = nil, Sway.body(), Sway.body()
@@ -879,7 +889,7 @@ function PairView.begin(new: Info, s: Sim.State, party: any)
 		local mult = if State.data then State.data.coinMult else 1
 		-- Табло пассажира: его доля, как её посчитает сервер.
 		Hud.share = function(far: number): number
-			return Balance.distanceCoins(far, s.from, most) * Rules.share(landed) * mult
+			return Balance.distanceCoins(far, s.from, most) * Rules.share(score) * mult
 		end
 	end
 end
@@ -888,7 +898,9 @@ function PairView.finish()
 		return
 	end
 	PairView.active = false
-	if info and not PairView.drive then
+	Swap.clear()
+	Hud.aft = false
+	if info then
 		local char = charOf(info.id)
 		if char then
 			Sway.hide(0, char)
@@ -933,6 +945,35 @@ end
 function PairView.friend(): Double.Double?
 	return pal
 end
+-- Руль перешёл: кто сидел спереди, тот теперь сзади. Дублёры те же, позы их уже ведёт сцена (Swap).
+function PairView.turn()
+	local front, back = mate, pal
+	mate, pal = if back then DuelRider.of(back) else nil, if front then front.d else nil
+	PairView.drive = not PairView.drive
+	at, speed, yLag, facing, turnV, toss, slip, aim, held = {}, {}, 0, 0, 0, nil, nil, nil, false
+	lurch, sway, ready, full, fresh = Sway.body(), Sway.body(), 0.4, 0, true
+	table.clear(cues)
+	local aft = not PairView.drive
+	Hud.aft, Guard.center, TrackView.keep = aft, aft, aft
+	sheet.Visible = aft
+	ring.Visible, throwing.frame.Visible, off.frame.Visible = false, false, false
+	hope(-1)
+	if not aft then
+		park(false)
+		UserInputService.MouseIconEnabled = true
+	end
+end
+-- Сцена кончилась: пружины поз продолжают с того, на чём она остановилась.
+function PairView.settle(front: Film.Flat, back: Film.Flat?)
+	if back then
+		at, speed = table.clone(back), {}
+	end
+	local r = mate
+	if r then
+		local f = front
+		r.at = { hip = (f[1] + f[2]) / 2, knee = (f[3] + f[4]) / 2, arm = (f[5] + f[6]) / 2, fold = (f[7] + f[8]) / 2, splay = (f[9] + f[10]) / 2, lean = f[11], neck = f[12], turn = f[13], tip = 0, twist = f[14], skew = (f[5] - f[6]) / 2 }
+	end
+end
 -- Пассажир вышел: на его месте облачко, каюр едет дальше один.
 function PairView.drop()
 	local d = pal
@@ -950,6 +991,17 @@ function PairView.drop()
 			film.t = math.max(film.t, film.over)
 		end
 	end
+end
+-- Второй вышел. Рулил он: на козлах облачко, оставшийся сейчас возьмёт поводья сам.
+function PairView.gone()
+	local r = mate
+	if PairView.drive or not r then
+		PairView.drop()
+		return
+	end
+	Man.puff(r.d.root.Position, 2)
+	DuelRider.destroy(r)
+	mate = nil
 end
 -- Пассажир прыгает на хранителя сам. Каюр в это время едет: ему и строка, и хранитель, который отстанет в миг удара.
 function PairView.hop(s: Sim.State, party: any): boolean
@@ -1015,8 +1067,8 @@ function PairView.film(dt: number, party: any): (number, boolean)
 	return went, f.t >= f.over
 end
 
--- Каждый кадр, когда сани и хранитель уже стоят на своих местах.
-function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild: Prey?)
+-- Каждый кадр, когда сани и хранитель уже стоят на своих местах. calm: других сцен нет, местами меняться можно.
+function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild: Prey?, calm: boolean?)
 	if not PairView.active then
 		return
 	end
@@ -1025,6 +1077,13 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 	prey = wild
 	if Guard.rig then
 		spec = Ammo.of(Guard.rig.id)
+	end
+	if s.swap and not Swap.on() and phase == "ride" then
+		local a, b = mate, pal
+		if a and b and not Hop.on() then
+			toss, slip = nil, nil
+			Swap.play({ front = a, back = b, s = s, party = party, lead = PairView.drive, sit = if #at > 0 then table.clone(at) else rest() })
+		end
 	end
 	hook(Guard.rig, false)
 	hook(if wild then wild.rig else nil, false)
@@ -1049,21 +1108,28 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 	elseif Guard.prey and not Hop.on() then
 		Hit.over()
 	end
-	steer(dt, s, party, phase)
-	if not Dive.on() and (not Hop.on() or Hop.empty()) then -- в прыжке на хранителя друга ведёт сцена
+	local front, back = Swap.update(dt, s, party)
+	if front then
+		PairView.settle(front, back)
+	end
+	if not Swap.on() then
+		steer(dt, s, party, phase)
+	end
+	if not Swap.on() and not Dive.on() and (not Hop.on() or Hop.empty()) then -- в прыжке на хранителя друга ведёт сцена
 		pose(dt, s, party, phase)
 	end
 	hold(dt)
 	fly(dt)
 	Ammo.update(dt, phase ~= "ride")
+	Swap.ask(dt, s, party, phase == "ride" and calm == true and film == nil and pal ~= nil and mate ~= nil and not Hop.on() and not Dive.on(), PairView.drive, mate and mate.d, PairView.who())
 	if PairView.drive then
 		return
 	end
 	-- Прицел и кнопки.
-	local free = phase == "ride" and film == nil and not Hop.on()
+	local free = phase == "ride" and film == nil and not Hop.on() and not Swap.busy()
 	hope(if free then math.max(0, Rules.NEED - s.dazed) else -1)
 	throwing.frame.Visible, ring.Visible = free, free
-	off.frame.Visible = film == nil and not Dive.on() and not Hop.on()
+	off.frame.Visible = film == nil and not Dive.on() and not Hop.on() and not Swap.on()
 	local device = Controls.device()
 	UserInputService.MouseIconEnabled = not (free and device == "keys")
 	if not free then
@@ -1093,6 +1159,7 @@ end
 local THROW = { [Enum.KeyCode.Space] = true, [Enum.KeyCode.E] = true, [Enum.KeyCode.ButtonA] = true, [Enum.KeyCode.ButtonR2] = true }
 function PairView.init()
 	build()
+	Swap.init()
 	UserInputService.InputBegan:Connect(function(input: InputObject, used: boolean)
 		if not PairView.active or PairView.drive then
 			return

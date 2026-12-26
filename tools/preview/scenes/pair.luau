@@ -141,14 +141,18 @@ if what == "seats" then
 	return done()
 elseif what == "beside" then
 	-- shoot.sh pair:beside_1: чужие сани на двоих с обочины. Пассажир сам стоит у себя в лагере, рисуется только дублёр.
-	local third = person("Mika", { Running = true, Rides = 22 }, human("3FA34D", "C68642", "2B2B4A")) third.UserId = 33
+	local third = person("Mika", { Running = true, Rides = 22, Plot = 3, Team = "frost_narwhal:normal:12", Sled = "sled_start" }, human("3FA34D", "C68642", "2B2B4A")) third.UserId = 33
 	table.insert(env.players, third)
 	for k, v in { Running = true, Pal = 33, Team = "storm_wolf:normal:25,snow_markhor:normal:25", Sled = "sled_husky", Plot = 2 } do pal.attrs[k] = v end
 	root.CFrame = CFrame.new(0, -600, 0)
 	local Way = mod("Path")
 	for i = 1, 60 do
 		local f = Way.frame(300 + i * 3, 4, 0)
-		other.HumanoidRootPart.CFrame = f * CFrame.new(0, 5.5, 0)
+		if i == 30 then -- поменялись местами: сани и упряжка прежние, люди на других местах
+			third.attrs.Rides, third.attrs.Pal, third.attrs.Ride = nil, 22, `22|{pal.attrs.Team}|{pal.attrs.Sled}`
+			pal.attrs.Rides, pal.attrs.Pal = 33, nil
+		end
+		(if i < 30 then other else third.Character).HumanoidRootPart.CFrame = f * CFrame.new(0, 5.5, 0)
 		cam.CFrame = CFrame.lookAt((f * CFrame.new(20, 9, 12)).Position, (f * CFrame.new(0, 4, 0)).Position)
 		frame(1 / 30, true)
 		if i % 20 == 0 then shot(`beside{i // 20}`, "3d") end
@@ -189,6 +193,45 @@ elseif what == "bail" then
 		ride(false) go(6, false, feed) till()
 	end
 	go(3.4, true, feed)
+elseif what == "swap" then
+	-- swap_<мир>_<сани>_old|new[_hill2][_out][_wayN]: смена мест глазами того, кто рулил, и того, кто сел за руль. _out: со стороны. Проходов три: каюр пишет ленту, друг
+	-- доезжает по ней и пишет свою, каюр едет ещё раз и смотрит ленту друга. Сервер здесь простой: оба согласны, лента одного идёт другому через 0,1 с.
+	local Hills, Swap, Ways = require(game.ReplicatedStorage.Shared.Hills), mod("Swap"), mod("SwapWays")
+	local hill = Hills.list[zone * 2 - (if table.find(arg, "hill2") then 0 else 1)]
+	local new, out = table.find(arg, "new") ~= nil, table.find(arg, "out") ~= nil
+	for _, a in arg do local k = tonumber(string.match(a, "^way(%d)$")) if k then Ways.of = function() return Ways.LIST[k] end end end
+	do local Sim = require(game.ReplicatedStorage.Shared.Sim) local old = Sim.new Sim.new = function(...) local r = old(...) r.d = hill.from - 2.6 * r.v r.from = r.d - 200 s = r return r end end
+	local function pass(drive, feed, rec)
+		local own, i, said = {}, 1, false
+		clock = 0 wire = own
+		begin(drive) hold = 60
+		local t0, land = clock, nil
+		for k = 1, 60 * FPS do
+			while feed and feed[i] and feed[i].t + 0.1 <= clock do if feed[i].name == "Pair.Drive" then on["Pair.Tape"](feed[i][1], feed[i][2]) end i += 1 end
+			local h = Hills.at(s.d)
+			if h and s.d > h.a + 10 and not said then said = true on["Pair.Swap"](false) end
+			if h and said == true and s.d > h.a + (h.crest - h.a) * 0.45 then said = 2 on["Pair.Swap"](true) end
+			local see = rec and s.d > hill.crest - 1.1 * s.v
+			step(see)
+			if k % 10 == 0 then task.wait() end
+			if s.hands > 0 then land = (land or 0) + 1 / FPS end
+			if land and land > (if rec then 1.5 else 2.5) then break end
+		end
+		RunView.leave() clock = 0
+		return own
+	end
+	if out then
+		aside = function()
+			if not s then return end
+			local f = mod("Path").frame(s.d, s.x, s.y)
+			local look = V3(f.LookVector.X, 0, f.LookVector.Z)
+			local base = CFrame.lookAt(f.Position, f.Position + look)
+			cam.CFrame, cam.FieldOfView = CFrame.lookAt(base * V3(17, 6, 1), base * V3(0, 6.5, 1)), 52
+		end
+	end
+	local one = pass(true, nil, false)
+	local two = pass(false, one, new)
+	if not new then pass(true, two, true) end
 elseif what == "drive" then
 	begin(true) go(5.4, true)
 elseif what == "film" then

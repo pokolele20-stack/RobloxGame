@@ -131,6 +131,7 @@ Net.On("Pair.Start", function(info: any)
 	Net.Send("Pair.Ready")
 end)
 Net.On("Pair.Go", PairView.go)
+Net.On("Pair.Wheel", RunView.wheel)
 Net.On("Pair.Called", function()
 	RunView.revive()
 end)
@@ -142,7 +143,7 @@ Net.On("Pair.Off", function(leap: boolean?)
 		Hud.toast(L.t("pair_leap", PairView.who()), nil, nil, true)
 	elseif PairView.began() then
 		Hud.toast(L.t("pair_left", PairView.who()), nil, nil, true)
-		PairView.drop()
+		PairView.gone()
 	else
 		RunView.leave()
 		Hud.toast(L.t("duel_broken"), nil, Ui.C.red)
@@ -167,7 +168,7 @@ local function landed(wait: boolean?)
 end
 RunView.landed = landed
 Net.On("Pair.End", function(r: any)
-	if RunView.active and (r.gone or Hop.busy()) then
+	if RunView.active and (r.gone or Hop.busy() and not PairView.mine or PairView.loan) then
 		fell = r
 		return
 	end
@@ -183,7 +184,7 @@ end)
 PairView.quit = function()
 	local r = Net.Request("Pair.Leave")
 	if r.ok and not (r.data and RunView.hop()) then
-		landed()
+		RunView.out()
 	end
 end
 Hud.person = function(who: Player)

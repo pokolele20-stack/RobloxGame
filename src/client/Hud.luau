@@ -1099,7 +1099,8 @@ function Hud.away(dt: number, on: boolean)
 	refs.dist.Position, refs.ahead.Position = UDim2.fromOffset(22, -12 - up), UDim2.fromOffset(25, 60 - up)
 end
 
-Hud.share = nil :: ((far: number) -> number)? -- пассажир чужих саней: на табло его доля, а рывок и прыжок не его
+Hud.share = nil :: ((far: number) -> number)? -- пассажир чужих саней: на табло его доля
+Hud.aft = false -- сижу сзади: рывок и прыжок у того, кто рулит
 local bare = false -- короткий наезд камеры посреди заезда: приборы не закрывают ворота, кнопки остаются
 -- start: йети только выпрыгивает, камера ещё не за санями. Приборы и кнопки выезжают после, при поимке пропадают: остаются хранитель и метры.
 function Hud.run(s: any, dt: number, start: boolean)
@@ -1133,7 +1134,7 @@ function Hud.run(s: any, dt: number, start: boolean)
 	refs.runEggs.Text = `{math.min(#s.eggs, s.stats.basket)}/{s.stats.basket}` .. (if #s.eggs > s.stats.basket then ` +{#s.eggs - s.stats.basket}` else "")
 	refs.runEggs.TextColor3 = if #s.eggs >= s.stats.basket then C.yellow else Ui.WHITE
 	refs.chase.Visible = not s.intro and not hushed and not bare
-	refs.nitro.frame.Visible, refs.jump.frame.Visible = steady and not s.caught and not share, steady and not s.caught and not share
+	refs.nitro.frame.Visible, refs.jump.frame.Visible = steady and not s.caught and not Hud.aft, steady and not s.caught and not Hud.aft
 	-- Погоня.
 	if chaser ~= s.zone then
 		chaser = s.zone

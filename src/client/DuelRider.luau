@@ -15,6 +15,10 @@ function Rider.new(who: Model?): Rider?
 	local d = Double.cast(who)
 	return if d then { d = d, at = table.clone(SIT), v = {}, t = math.random() * 9 } else nil
 end
+-- Готовый дублёр садится за руль.
+function Rider.of(d: Double.Double): Rider
+	return { d = d, at = table.clone(SIT), v = {}, t = math.random() * 9 }
+end
 function Rider.destroy(r: Rider)
 	Double.destroy(r.d)
 end
