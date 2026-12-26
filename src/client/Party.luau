@@ -109,6 +109,7 @@ end
 function Party.new(team: { Member }, sled: string, kit: { paint: string, reach: number }?): Party
 	local self: any = setmetatable({ pets = {}, lines = {}, pitch = 0, yaw = 0, bank = 0, cower = 0, tilt = 0, tiltV = 0, nose = 0, noseV = 0, wasV = 0, dip = 0, dipV = 0, climb = 0, drop = nil, yay = 99, fell = 0, gust = 0, gustV = 0, frame = CFrame.identity, sway = 0, swayV = 0, clock = 0, past = {}, spots = {}, jolt = nil }, Party)
 	self.sled = Rig.new(sled, Rig.tall(sled) * SLED)
+	self.close = kit ~= nil
 	local flag = kit and self.sled.model:FindFirstChild("Flag__Skin")
 	if flag then
 		flag.TextureID, flag.Color = "", Color3.fromHex((kit :: any).paint)
@@ -521,7 +522,7 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		p.neck = (petAt * p.hook).Position
 	end
 	-- Общая верёвка идёт от саней посередине через все ряды. От неё к каждому из пары своя, впереди идущий один привязан прямо к ней.
-	local from = (self.frame * CFrame.new(0, 1.6, -self.sled.size.Z / 2)).Position
+	local from = (self.frame * CFrame.new(0, if self.close then 2.1 else 1.6, -self.sled.size.Z / 2 + if self.close then 4.3 else 0)).Position -- close: у корзины, а не перед полозьями
 	local i = 1
 	for row, line in self.lines do
 		local a, b = self.pets[i], self.pets[i + 1]
