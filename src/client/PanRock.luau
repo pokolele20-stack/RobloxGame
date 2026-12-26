@@ -45,6 +45,10 @@ end
 local function way(rig: Rig.Rig?): Ways.Way
 	return Ways.list[if rig then rig.id else ""] or Ways.list.yeti_king
 end
+-- Место камеры, если хранителю нужно своё.
+function Rock.shot(name: string, usual: Vector3): Vector3
+	return (way(Guard.rig) :: any)[name] or usual
+end
 local function drop()
 	if thing then
 		Ammo.gone(thing.ammo)
@@ -120,7 +124,10 @@ function Rock.tick(c: any, dt: number, s: Sim.State, f: Foe.Foe?)
 	if rig and state == "" and not c.did.rock and c.a >= how.dig then
 		c.did.rock = true
 		local size = how.size * rig.height / 30
-		thing = { ammo = Ammo.make(how.id, size, Color3.new(1, 1, 1):Lerp(how.dust[2], if how.glow then 0.8 else 0)), size = size, r = size * (how.r or 0.44) }
+		thing = { ammo = Ammo.make(how.id, size, how.trail or Color3.new(1, 1, 1):Lerp(how.dust[2], if how.glow then 0.8 else 0)), size = size, r = size * (how.r or 0.44) }
+		if how.trail and thing and thing.ammo.trail then
+			thing.ammo.trail.Lifetime = 0.3
+		end
 		turnTo("hand")
 	end
 	if state == "hand" and c.q >= THROW then
@@ -427,6 +434,10 @@ function Rock.inHand(c: any)
 	local how = way(rig)
 	if state == "home" and thing then
 		home(c, rig, how)
+	end
+	if how.brace and c.hurt then
+		local t = clock - c.hurt
+		how.brace(rig, Path.frame(Guard.d, Guard.x), rig.height / 30, ease((t + HOME) / 0.16) * (1 - ease((t - 0.1) / 0.3)))
 	end
 	local carry: Ways.Carry? = c.carry
 	if not carry then

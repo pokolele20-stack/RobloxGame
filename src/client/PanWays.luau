@@ -18,10 +18,12 @@ export type Carry = { rig: Rig.Rig, stand: CFrame, K: number, a: number, q: numb
 -- size: рост глыбы в мерках хранителя, r: насколько её край от середины (в долях роста). dig: появилась, out: вырвана целиком.
 -- up: где глыба до броска по a (сколько прошло), throw: по q с секунды split. arc: крутизна полёта. back: огонь тянется следом, а не кувыркается. flat: плоская, обратно летит лицом к тому, кто смотрит сбоку.
 -- reach: руки и лапы до постановки хранителя, hold: шея, щупальце, хвост после неё; отдаёт, где глыба на самом деле.
+-- trail: светлый след, если глыба теряется на хранителе. view: сдвиг камеры друга, eye: откуда смотрит каюр. brace: чем ждёт отбитую (k от 0 до 1).
 -- bridge: переносица от кости головы. whip: на сколько голова и шея откидываются в кадр удара. hurt: чем заканчивает, получив в морду (t с касания).
 export type Way = {
 	id: string, size: number, r: number?, dig: number, out: number, split: number?, arc: number?, axis: Vector3?, rate: number?, back: boolean?, flat: boolean?,
-	dust: { Color3 }, glow: boolean?, sky: boolean?,
+	dust: { Color3 }, glow: boolean?, sky: boolean?, trail: Color3?,
+	view: Vector3?, eye: Vector3?, brace: ((Rig.Rig, CFrame, number, number) -> ())?,
 	up: { { any } }, throw: { { any } }, body: (any, any, number) -> (), reach: ((Carry) -> ())?, hold: (Carry) -> CFrame,
 	bridge: Vector3, whip: { [string]: number }, hurt: (Rig.Rig, any, number, any) -> (),
 }
@@ -136,7 +138,7 @@ WAYS.yeti_king = {
 
 -- Леший: вцепился в пень двумя руками, дёрнул раз, второй, вырвал с корнем и швыряет из-за головы.
 WAYS.forest_leshy = {
-	id = "pine_o1", size = 8.6, r = 0.5, dig = 0.3, out = 0.86, axis = V3(1, 0, 0.1), rate = 6, dust = { hex("5A4028"), hex("6FA64A") },
+	id = "mate_stump", size = 8.6, r = 0.5, trail = hex("FFF1CC"), dig = 0.3, out = 0.86, axis = V3(1, 0, 0.1), rate = 6, dust = { hex("5A4028"), hex("6FA64A") },
 	up = {
 		{ 0, V3(0, 14, 13) }, { 0.2, V3(0, 15, 14) }, { 0.38, V3(0, 1.2, 16) }, { 0.52, V3(-0.6, 5.2, 14.5) }, { 0.63, V3(0.3, 2, 15.8) }, { 0.7, V3(0.4, 2.2, 15.8) }, { 0.9, V3(0, 21, 17) }, { 1.05, V3(0, 34, 12) }, { 1.3, V3(0, 37.5, 9) },
 	},
@@ -359,6 +361,13 @@ WAYS.candy_kraken = {
 		-- Держит за край, полосатым лицом к саням: так он и полетит, вертясь.
 		return CFrame.new(on(c, "TentBR3", tip.X, tip.Y, tip.Z).Position) * c.stand.Rotation * A(-0.15, 0.2, c.a * 5)
 	end,
+	-- Растопырил верхние щупальца: леденец и глаза открыты.
+	brace = function(rig: Rig.Rig, stand: CFrame, K: number, k: number)
+		for side = -1, 1, 2 do
+			local s = if side < 0 then "TentBL" else "TentBR"
+			Kit.chain(rig, { s, s .. "2", s .. "3" }, V3(2.6 * side, 9.6, -2.4) * K, stand * (V3(27 * side, 33, 6) * K), k)
+		end
+	end,
 	bridge = V3(0, 2.6, -6.4),
 	whip = { Head = 0.42, Mantle = 0.4 },
 	-- Мантия ходит желе, щупальца растопырило, верхние хлопают по глазам.
@@ -480,7 +489,7 @@ WAYS.toxic_hydra = {
 -- Тараск: топнул, с неба упал метеорит, и он отбивает его хвостом сбоку, как битой.
 local TAIL = { "Tail", "Tail2", "Tail3", "Tail4" }
 WAYS.void_tarasque = {
-	id = "space_s", size = 10, r = 0.3, dig = 0.62, out = 0.63, split = -1.75, back = true, sky = true, dust = { hex("FF8A2B"), hex("FFD84A") }, glow = true,
+	id = "space_s", size = 10, r = 0.3, dig = 0.62, out = 0.63, split = -1.75, back = true, sky = true, view = V3(-4.6, 2.4, 0), eye = V3(29, 22, 7), dust = { hex("FF8A2B"), hex("FFD84A") }, glow = true,
 	up = { { 0, V3(-36, 130, 26) }, { 0.6, V3(-36, 130, 26) } },
 	throw = { { -1.75, V3(-36, 130, 26) }, { -1.5, V3(-33.5, 104, 21) }, { -1.25, V3(-31, 74, 16) }, { -1, V3(-28, 41, 11) }, { THROW, V3(-26, 20, 8) }, { -0.7, V3(-24, -4, 5) } },
 	body = function(c: any, o: any, q: number)

@@ -76,6 +76,7 @@ def run(path, full):
         for n in arms:
             w = pal[n]
             for k in ('Head',) if old else ('Head', 'LowerTorso'): hit('рука в теле', depth(box(w[1]) @ R(w[0]).T + P(w[0]), *pal[k]), f)
+            if not old: hit('рука в груди', depth(box(w[1]) @ R(w[0]).T + P(w[0]), *pal['UpperTorso']), f); hit('рука в бедре', max(depth(box(w[1]) @ R(w[0]).T + P(w[0]), *pal[k]) for k in ('LeftUpperLeg', 'RightUpperLeg')), f)
         if SLED is not None and full:
             hit('сковорода в санях', sled(pts), f)
             for n in ('Left Leg', 'Right Leg', 'Left Arm', 'Right Arm') if old else ('LeftLowerLeg', 'RightLowerLeg', 'LeftFoot', 'RightFoot', 'LowerTorso', 'LeftLowerArm', 'RightLowerArm'):

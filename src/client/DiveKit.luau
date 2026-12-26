@@ -280,7 +280,7 @@ local function frame(y: Vector3, x: Vector3): CFrame
 end
 -- Держит точку at (в мире). key: имя точки. Конечность подключается к ней за soft секунд по дуге сустава, со сменой имени переходит на новую,
 -- поднявшись на lift (шаг). up: куда смотрит поверхность под стопой. k: насколько уже достала. Не звали в этом кадре, значит отпустила.
-function Kit.hold(c: Scene, limb: string, key: any, at: Vector3, o: { up: Vector3?, soft: number?, lift: number?, k: number? }?)
+function Kit.hold(c: Scene, limb: string, key: any, at: Vector3, o: { up: Vector3?, soft: number?, lift: number?, k: number?, pole: Vector3? }?)
 	c.mark.holds = c.mark.holds or {}
 	c.mark.holds[limb] = { key = key, at = at, o = o or {} }
 end
@@ -311,7 +311,7 @@ function Kit.limbs(c: Scene, root: CFrame): CFrame
 			end
 			st.w = math.min(1, st.w + c.dt / (hold.o.soft or 0.1))
 			st.step = math.min(1, st.step + c.dt / (hold.o.soft or 0.1))
-			st.k = hold.o.k or 1
+			st.k, st.pole = hold.o.k or 1, hold.o.pole
 		elseif st then
 			st.w -= c.dt / DROP
 		end
@@ -381,7 +381,7 @@ function Kit.limbs(c: Scene, root: CFrame): CFrame
 		local to = goal - from
 		local far = clamp(to.Magnitude, math.abs(b.l1 - b.l2) + 0.05, (b.l1 + b.l2) * 0.998)
 		local dir = if to.Magnitude > 1e-3 then to.Unit else V3(0, -1, 0)
-		local pole = base:VectorToWorldSpace(x.l.spare) -- куда гнутся локоть и колено
+		local pole = base:VectorToWorldSpace(st.pole or x.l.spare) -- куда гнутся локоть и колено
 		pole -= dir * pole:Dot(dir)
 		pole = if pole.Magnitude > 1e-3 then pole.Unit else dir:Cross(V3(1, 0, 0.01)).Unit
 		local cosine = clamp((b.l1 ^ 2 + far ^ 2 - b.l2 ^ 2) / (2 * b.l1 * far), -1, 1)

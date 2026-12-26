@@ -2,14 +2,20 @@
  "id": "kit_mate",
  "kit": true,
  "assetId": 109350723962580,
- "mark": "7dd9da0925df",
+ "mark": "020114874948",
  "slots": {
   "Iron": "#4A5170",
   "Iron2": "#343A58",
   "Iron3": "#6C7698",
   "Rim": "#8C97B8",
   "Wood": "#D08C4A",
-  "Red": "#EE3B4C"
+  "Red": "#EE3B4C",
+  "Bark": "#B9793F",
+  "Bark2": "#D89A57",
+  "Cut": "#FFE9B8",
+  "Ring": "#EDB968",
+  "Cap": "#59F03C",
+  "Dot": "#F4FFD8"
  },
  "props": {
   "mate_pan": {
@@ -41,6 +47,21 @@
     ]
    },
    "tris": 124
+  },
+  "mate_stump": {
+   "size": [
+    3.61,
+    2.92,
+    3.83
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 1548
   }
  }
 }

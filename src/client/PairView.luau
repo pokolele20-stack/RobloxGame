@@ -117,7 +117,7 @@ end
 local sheet: Frame, safe: Frame = nil :: any, nil :: any
 local ring: Frame, inner: Frame, dot: Frame, mark: UIStroke
 local throwing: Ui.Button, off: Ui.Button
-local mitt: ImageLabel, bat: Frame
+local mitt: ImageLabel, bat: ImageLabel
 local waiting: TextLabel? = nil
 local leap: Ui.Button? = nil -- кнопка «прыгнуть»
 local offered = 0 -- когда она появилась
@@ -148,15 +148,8 @@ local function build()
 	throwing.frame.Name = "Throw"
 	mitt = Ui.sticker(throwing.frame, "snow_mitt", UDim2.fromScale(0.5, 0.46), UDim2.fromOffset(150, 150))
 	-- Глыба летит: на той же кнопке сковорода. Бьёт по касанию, а не когда палец убран.
-	bat = Ui.box(throwing.frame, UDim2.fromScale(0.5, 0.46), UDim2.fromOffset(150, 150), V2(0.5, 0.5))
-	bat.Rotation, bat.Visible = 38, false
-	local stick = Ui.new("Frame", { AnchorPoint = V2(0.5, 0), Position = UDim2.fromScale(0.5, 0.6), Size = UDim2.fromOffset(20, 62), BackgroundColor3 = C.orange, BorderSizePixel = 0 }, bat)
-	Ui.new("UICorner", { CornerRadius = UDim.new(1, 0) }, stick)
-	Ui.new("UIStroke", { Thickness = 5, Color = Ui.INK, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, stick)
-	for _, size in { 88, 58 } do
-		local disk = round(bat, size, 5, Ui.INK)
-		disk.Position, disk.BackgroundTransparency, disk.BackgroundColor3 = UDim2.fromScale(0.5, 0.36), 0, C.slate
-	end
+	bat = Ui.sticker(throwing.frame, "s_pan", UDim2.fromScale(0.5, 0.46), UDim2.fromOffset(156, 156))
+	bat.Visible = false
 	throwing.frame.MouseButton1Down:Connect(function()
 		if Pan.on() then
 			PairView.throw()
@@ -705,6 +698,10 @@ local function pose(dt: number, s: Sim.State, party: any, phase: string)
 		now[13] -= 0.75 * x
 		now[12] += 0.35 * clamp((0.55 - aim.Y / view.Y) * 2, -0.5, 1)
 	end
+	if not d.knees then -- прямая рука R6 рядом с метлой, а не в ней
+		now[6] += 0.3
+		root *= CFrame.new(-0.15, 0, 0)
+	end
 	if Pan.pose(d, dt, now, root, party, s) then
 		toss = nil
 		return
@@ -1102,7 +1099,7 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 	local strike = phase == "ride" and film == nil and Pan.ready()
 	hope(if free then math.max(0, Rules.NEED - s.dazed) else -1)
 	if phase == "ride" and film == nil and Pan.waits() then
-		Teach.tip("pan", { act = "throw" })
+		Teach.tip("pan", { act = "throw", pic = "s_pan" })
 	end
 	throwing.frame.Visible, ring.Visible = free or strike, free
 	mitt.Visible, bat.Visible = not strike, strike
@@ -1147,8 +1144,8 @@ PanRock.struck = function(p: Vector3, how: any)
 	local look: any, k = table.clone(Ammo.of(rig.id) :: any), rig.height / 30
 	look.main, look.second = how.dust[1], how.dust[2]
 	local out = Path.frame(Guard.d, Guard.x).LookVector
-	splash(look, rig, p + out, out, 1.1 * k, 16)
-	splat(look, rig, look.head, p, out, 1.1 * k, 0.7)
+	splash(look, rig, p + out + V3(0, 2.6 * k, 0), out, 0.5 * k, 18) -- повыше глаз: видно, как его перекосило
+	splat(look, rig, look.head, p + V3(0, 1.4 * k, 0), out, 0.6 * k, 0.35)
 	Man.chunks(p, 16, 56, 2.4, Path.frame(Guard.d).Position.Y, PanRock.tint(how))
 	Fx.shake(if PairView.drive then 1.5 else 3)
 	Sound.play("snow_hit", 0.5, 1)

@@ -937,8 +937,10 @@ local function soar(dt: number)
 		local s = if f.egg then 1 - 0.72 * math.max(0, (e - 0.5) / 0.5) ^ 2 else 1 - 0.6 * math.min(1, e * 1.3)
 		local grow = V(s * (1 - squash * 0.6), s * (1 + squash), s * (1 - squash * 0.6))
 		local at = home * CFrame.new(p) * CFrame.Angles(-e * 2.2, e * (if f.egg then 5 else 8 + 3 * f.lane), 0) * f.turn
+		local hide = math.clamp((11 - (at.Position - workspace.CurrentCamera.CFrame.Position).Magnitude) / 4, 0, 1) -- у пассажира летит сквозь камеру
 		for k, part in f.parts do
 			local rel = f.rel[k]
+			part.LocalTransparencyModifier = hide
 			part.Size = f.size[k] * grow
 			put(part, at * CFrame.new(rel.Position * grow) * rel.Rotation)
 		end
