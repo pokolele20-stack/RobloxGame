@@ -1,6 +1,6 @@
 -- Горячее яйцо, идёт настоящий код PairView и EggRide: SCENE=egg strip.sh <что>_<мир>_<сани>[_me][_out][_right][_f24].
 -- grab: катится и подхват. carry: круг в руках. catch1..catch4: выбило и поймал одним из четырёх способов. miss: не поймал, ответ хранителя. by: проехали мимо. hatch: конец пути и вылупление.
--- Обычно глазами друга. _me: глазами каюра. _out: камера сбоку вплотную, _right: с другого бока. _s2: яйцо с другой стороны.
+-- _pre: ловля вместе с тем, что было до толчка. Обычно глазами друга. _me: глазами каюра. _out: камера сбоку вплотную, _right: с другого бока. _s2: яйцо с другой стороны.
 local arg = string.split("--ARG", "_")
 if not snap then local Sim = require(game.ReplicatedStorage.Shared.Sim) local old = Sim.new Sim.new = function(...) s = old(...) return s end end
 local FPS, cut, snap, tapeOut = FPS or 30, cut or function() end, snap or function() end, tapeOut or done
@@ -126,10 +126,12 @@ local function guest()
 	if seen.egg_hatch and not seen.pet and clock - seen.egg_hatch > 0.2 then seen.pet = clock on["Pair.Pet"]({ s = ({ "snow_markhor", "storm_wolf", "crystal_nautilus", "dune_secretary", "candy_hippocampus", "lava_babirusa", "shroom_armadillo", "toxic_angler" })[zone], m = "normal", new = true }) end
 end
 cut("go")
+local wait = 0
 local from = if what == "grab" then "egg_roll" elseif what == "by" then "egg_roll" elseif what == "carry" then "egg_got" elseif what == "hatch" then "egg_hatch" else "egg_out"
 local long = tonumber(string.match("--ARG", "t(%d+)")) or ({ grab = 6.2, by = 7.5, carry = 9, hatch = 5.6, miss = 6.5 })[what] or 4.2
+if has("pre") then from, wait, long = "egg_got", 1.4, 6.6 end -- вместе с тем, как выбило
 begin(true) go(0.2) PairView.go(1)
-local function till(each) for k = 1, 2400 do each() if seen[from] then break end step() n += 1 if n % 12 == 0 then task.wait() end end end
+local function till(each) for k = 1, 2400 do each() if seen[from] and clock - seen[from] >= wait then break end step() n += 1 if n % 12 == 0 then task.wait() end end end
 if has("me") then
 	till(drive)
 	go(long, true, drive)

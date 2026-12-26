@@ -112,7 +112,7 @@ end
 
 -- kit: упряжка гонки вдвоём, у обоих одна и та же. paint: цвет постромок и флажка, по нему видно, чьи сани, reach: рост зверей.
 function Party.new(team: { Member }, sled: string, kit: { paint: string, reach: number }?): Party
-	local self: any = setmetatable({ pets = {}, lines = {}, pitch = 0, yaw = 0, bank = 0, cower = 0, tilt = 0, tiltV = 0, nose = 0, noseV = 0, wasV = 0, dip = 0, dipV = 0, climb = 0, drop = nil, yay = 99, fell = 0, gust = 0, gustV = 0, frame = CFrame.identity, sway = 0, swayV = 0, clock = 0, past = {}, spots = {}, jolt = nil }, Party)
+	local self: any = setmetatable({ pets = {}, lines = {}, pitch = 0, yaw = 0, bank = 0, cower = 0, tilt = 0, tiltV = 0, nose = 0, noseV = 0, wasV = 0, dip = 0, dipV = 0, climb = 0, drop = nil, yay = 99, fell = 0, gust = 0, gustV = 0, frame = CFrame.identity, sway = 0, swayV = 0, tuck = 0, clock = 0, past = {}, spots = {}, jolt = nil }, Party)
 	self.sled = Rig.new(sled, Rig.tall(sled) * SLED)
 	self.tow = TOW[sled] or { 1.6, 3 }
 	local flag = kit and self.sled.model:FindFirstChild("Flag__Skin")
@@ -222,7 +222,9 @@ function Party.swing(self: any, dt: number, vx: number, v: number)
 	for i, node in self.sled.nodes do
 		local name = node.name
 		if string.find(name, "^Flag") then
-			self.sled:set(name, 0, self.sway * 0.9 + math.sin(t * 9 + i) * 0.13, math.sin(t * 6 + i) * 0.05)
+			-- tuck: друг на задке размахивает руками, метёлка сбоку отведена от него, хвост посередине качается слабее.
+			local x = node.offset.Position.X
+			self.sled:set(name, 0, (self.sway * 0.9 + math.sin(t * 9 + i) * 0.13) * (1 - 0.85 * self.tuck) + (if math.abs(x) > 0.5 then 0.75 * math.sign(x) * self.tuck else 0), math.sin(t * 6 + i) * 0.05)
 		elseif string.find(name, "^Lamp") or string.find(name, "^Sway") then
 			self.sled:set(name, math.sin(t * 5 + i) * 0.1 + math.clamp(v / 900, 0, 0.25), 0, self.sway * 1.2 + math.sin(t * 3.4 + i * 2) * 0.05)
 		elseif string.find(name, "^Spin") then
@@ -411,6 +413,7 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	end
 	local out = -math.sign(vx)
 	self.carve.Enabled = not air and v > 20 and math.abs(vx) > 22
+	self.carve.Rate = 130 * (1 - 0.7 * self.tuck) -- друг с ношей на задке: снег из-под полоза его не прячет
 	self.edge.CFrame = self.frame * CFrame.new(out * self.sled.size.X * 0.42, 0.3, self.sled.size.Z * 0.12) * CFrame.Angles(-0.35, 0, -out * 0.85)
 	-- Прыжок бежит по упряжке волной: каждый ряд чуть позже.
 	-- tau: фаза прыжка по высоте и скорости саней. Полёт симметричный, поэтому середина там, где скорость ноль.
