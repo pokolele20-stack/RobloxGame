@@ -18,6 +18,8 @@ local Lesson = require(Shared.Lesson)
 local Tape = require(Shared.Tape)
 local Snow = require(Shared.Snow)
 local Pair = require(Shared.Pair)
+local Egg3 = require(Shared.Egg3)
+local Foe = require(Shared.Foe)
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
 local Signal = require(ReplicatedStorage.LihFolk.Signal)
 local Push = require(script.Parent.Push)
@@ -279,14 +281,14 @@ Runs.take = take
 function Runs.lane(sim: Sim.State): Run
 	return {
 		seed = sim.seed, started = 0, stats = sim.stats, intro = false, event = 0, freeUsed = true, revives = 0, window = 0, asked = false, called = {},
-		sim = sim, gift = false, next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {}, marks = {}, mark = 1, dug = {}, help = { 0, 0, 0, 0, 0, 0 }, aid = 0,
+		sim = sim, gift = false, next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {}, marks = {}, mark = 1, dug = {}, help = table.create(9, 0), aid = 0,
 	}
 end
 
--- Пассажир попал: 1 в хранителя, 2 ему в морду, 3 в дикого зверя, 4: прыгнул на хранителя сам, 5 и 6: поймал или упустил горячее яйцо. Каюр впишет это в свою ленту. Возвращает, засчитано ли.
+-- Пассажир попал: 1 в хранителя, 2 ему в морду, 3 в дикого зверя, 4: прыгнул на хранителя сам, 5 и 6: поймал или упустил горячее яйцо, 7 и 8: отбил глыбу, 9: его в санях больше нет. Каюр впишет это в свою ленту. Возвращает, засчитано ли.
 function Runs.help(player: Player, kind: number): boolean
 	local run = active[player]
-	if not run or run.halted or run.ending or run.sim.caught and kind ~= 6 or run.sim.done or run.sim.quit then
+	if not run or run.halted or run.ending or run.sim.caught and kind ~= Foe.ALONE and kind ~= Egg3.DROP or run.sim.done or run.sim.quit then
 		return false
 	end
 	run.help[kind] += 1
@@ -469,8 +471,11 @@ local function start(player: Player, home: number?, pal: Player?): Net.Result
 		seed = seed, started = math.max(Runs.now(), rest[player] or 0), stats = stats, intro = intro,
 		event = if event > os.time() then event else 0, freeUsed = false, revives = 0, window = P.window(), asked = false, called = {},
 		sim = Sim.new(seed, stats, intro, done, home, open, calm, learn), gift = not (data.Settings.l_mush or data.Settings.gift),
-		next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {}, marks = marks, mark = 1, dug = {}, help = { 0, 0, 0, 0, 0, 0 }, aid = 0,
+		next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {}, marks = marks, mark = 1, dug = {}, help = table.create(9, 0), aid = 0,
 	}
+	if pal and not intro then
+		Foe.begin(active[player].sim)
+	end
 	P.trail[player] = P.window()
 	P.Away:Fire(player)
 	player:SetAttribute("Running", true)

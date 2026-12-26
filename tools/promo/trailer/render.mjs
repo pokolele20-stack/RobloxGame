@@ -1,5 +1,5 @@
 // Рисует записанные клипы кадрами: node tools/promo/trailer/render.mjs <клип> [шаг] [ширина]. Итог out/trailer/<клип>/00001.jpg…
-// Четвёртым словом список кадров: 10-57,80 рисует только их. HIGH=390 вместе с шириной 844: экран телефона. Слово check: вместо кадров замер вида (check.js), touch: касание прыгуна с хранителем (touch.js) в out/trailer/<клип>.check.json, сводка: python3 tools/promo/trailer/check.py
+// Четвёртым словом список кадров: 10-57,80 рисует только их. HIGH=390 вместе с шириной 844: экран телефона. PLAIN=1: обычное лицо вместо испуганного. Слово check: вместо кадров замер вида (check.js), touch: касание прыгуна с хранителем (touch.js) в out/trailer/<клип>.check.json, сводка: python3 tools/promo/trailer/check.py
 // Клип делится на куски между страницами, каждая сначала проигрывает начало без отрисовки.
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { createRequire } from 'module';
 const require = createRequire(import.meta.url); const { chromium } = require('playwright');
@@ -13,7 +13,7 @@ const rows = [];
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 await Promise.all([...Array(K).keys()].map(async j => {
   const p = await b.newPage({ viewport: { width: w, height: h } }); p.on('pageerror', e => console.log('ошибка страницы', e.message));
-  await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForFunction('window.ready'); await p.addScriptTag({ url: '/film.js', type: 'module' }).catch(() => {}); await p.waitForFunction('window.filmReady'); if (check) { await p.addScriptTag({ url: '/check.js', type: 'module' }); await p.waitForFunction('window.measure'); }
+  if (process.env.PLAIN) await p.addInitScript('window.plain = true'); await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForFunction('window.ready'); await p.addScriptTag({ url: '/film.js', type: 'module' }).catch(() => {}); await p.waitForFunction('window.filmReady'); if (check) { await p.addScriptTag({ url: '/check.js', type: 'module' }); await p.waitForFunction('window.measure'); }
   let done = 0; const from = Math.floor(N * j / K), to = Math.floor(N * (j + 1) / K);
   for (let i = from; i < to; i += 1) { if (only ? !only.has(i) : i % every) continue;
     const ok = await p.evaluate(([l, w, h, c]) => window.filmStep(l, w, h, c), [lines.slice(done, i + 1), w, h, check]); done = i + 1; if (!ok) continue; if (check) { rows[i] = ok; continue; }

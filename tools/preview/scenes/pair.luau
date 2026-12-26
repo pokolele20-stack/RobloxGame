@@ -1,6 +1,10 @@
 -- Сани на двоих, идёт настоящий код PairView: SCENE=pair strip.sh <что>_<мир>_<сани>. Кадров 30 в секунду.
 -- hop: друг сам прыгает на хранителя, его глазами, с _me глазами каюра. bail_<мир>_<сани>[_two|_near|_guest]: каюр спрыгивает: один, с другом, хранитель рядом, глазами друга.
 -- Ещё в имени: _side, _right, _near, _top это камера сбоку, с другого бока, вплотную к другу и сверху; _f24, _f60 столько шагов в секунду.
+-- foe_<мир>_<сани>_<face|wide|miss|late>[_me]: хранитель кидает глыбу, друг отбивает точно, вбок, рано и никак. Ещё _side, _right сбоку, _near вплотную.
+-- _tall, _low, _old (R6), _anim (AnimationConstraint), _gear (шляпа и рюкзак): тело обоих.
+-- _big: в упряжке самые крупные.
+-- _lag40: дорога 0,40 с в одну сторону.
 -- drive: сцена и старт у каюра. film: сцена у пассажира. shots: броски. stun: пятый удар подряд. catch: поимка и Бо. wild: дикий зверь впереди. seat: сани сбоку.
 local arg = string.split("--ARG", "_")
 if not snap then local Sim = require(game.ReplicatedStorage.Shared.Sim) local old = Sim.new Sim.new = function(...) s = old(...) return s end end
@@ -16,7 +20,27 @@ Net.Send = function(name, ...) table.insert(wire, { t = clock, name = name, ... 
 local function human(shirt, skin, legs)
 	local look = Instance.new("HumanoidDescription")
 	for part, hex in { Head = skin, LeftArm = shirt, RightArm = shirt, Torso = shirt, LeftLeg = legs, RightLeg = legs } do look[part .. "Color"] = Color3.fromHex(hex) end
-	local m = game:GetService("Players"):CreateHumanoidModelFromDescription(look, Enum.HumanoidRigType.R15)
+	local function has(x) return table.find(arg, x) ~= nil end
+	if has("tall") then look.BodyTypeScale, look.ProportionScale, look.HeightScale = 1, 1, 1.05 end
+	if has("low") then look.HeightScale, look.WidthScale = 0.9, 1 end
+	local m = game:GetService("Players"):CreateHumanoidModelFromDescription(look, if has("old") then Enum.HumanoidRigType.R6 else Enum.HumanoidRigType.R15)
+	if has("anim") then -- шарниры как у новых персонажей
+		for _, j in m:GetDescendants() do if j:IsA("Motor6D") then
+			local a, b, k = Instance.new("Attachment"), Instance.new("Attachment"), Instance.new("AnimationConstraint")
+			a.CFrame, b.CFrame, a.Parent, b.Parent = j.C0, j.C1, j.Part0, j.Part1
+			k.Name, k.Attachment0, k.Attachment1, k.Parent = j.Name, a, b, j.Parent
+			j:Destroy()
+		end end
+	end
+	if has("gear") then -- шляпа и рюкзак
+		for spot, size in { HatAttachment = V3(2, 1.1, 2), BodyBackAttachment = V3(1.8, 2, 0.8) } do
+			local one, h, at = Instance.new("Accessory"), Instance.new("Part"), Instance.new("Attachment")
+			h.Name, h.Size, h.Color, h.CanCollide, h.Parent = "Handle", size, Color3.fromHex(if spot == "HatAttachment" then "C0392B" else "7A4B2A"), false, one
+			at.Name, at.Parent = spot, h -- за неё Roblox вешает вещь на тело
+			at.Position = if spot == "HatAttachment" then V3(0, 0.15 - size.Y / 2, 0) else V3(0, 0, -size.Z / 2)
+			one.Name = spot m.Humanoid:AddAccessory(one)
+		end
+	end
 	m.Parent = WS m.HumanoidRootPart.Transparency = 1 m.HumanoidRootPart.Anchored = true
 	return m
 end
@@ -30,7 +54,7 @@ other.HumanoidRootPart.CFrame = CFrame.new(0, -400, 0)
 if table.find(arg, "ru") then mod("L10n").ru = true end
 if table.find(arg, "phone") then env.view = Vector2.new(844, 390) end
 Hud.init() Windows.init() PairView.init() Camp.build() mod("DuelHud").init()
-local pets, t = team({ "storm_wolf:normal:200", "snow_markhor:normal:120" })
+local pets, t = team(if table.find(arg, "big") then { "inferno_dragon:normal:9000", "void_tarasque:normal:9000", "yeti_king:normal:9000" } else { "storm_wolf:normal:200", "snow_markhor:normal:120" })
 State.set(state({ speed = math.max(9000, 2 * require(game.ReplicatedStorage.Shared.Zones).list[zone].need), pets = pets, team = t, runs = 9, sled = sled, sleds = { sled_start = true, [sled] = true }, best = 90000, settings = SEEN }))
 local stats = State.data.stats
 mod("Controls").device = function() return "touch" end -- кнопка сама целится в середину зверя
@@ -41,6 +65,7 @@ local side = table.find(arg, "side") ~= nil
 for _, a in arg do FPS = tonumber(string.match(a, "^f(%d+)$")) or FPS end
 -- Чужая камера: контакт лапы и друга не виден ни каюру, ни пассажиру.
 local reel, bared
+local party3 do local old, last = PairView.step, nil PairView.step = function(dt, s2, party, ...) last = party return old(dt, s2, party, ...) end party3 = function() return last end end
 do local old = mod("PairFilm").new mod("PairFilm").new = function(...) reel = old(...) return reel end end
 -- Пометки для чисел (pairnum.py): время сцены, где друг, где сани.
 do local old = _G.Mark if old then _G.Mark = function(f, ids)
@@ -74,10 +99,18 @@ end
 local function step(rec)
 	local dt = 1 / FPS
 	clock += dt
-	if hold and s then s.lead = hold s.ghost = 9 end
+	if hold and s then s.lead = hold if what == "foe" then s.held = 1e9 else s.ghost = 9 end end
 	frame(dt, false)
 	if what ~= "hop" and what ~= "bail" then aside() end
 	Chunks.update(dt)
+	if what == "foe" and rec then
+		local b = Path3.frame(s.d, s.x, 0)
+		local eye, to, fov
+		if table.find(arg, "near") then eye, to, fov = V3(-12, 10.5, 7), V3(0, 9.3, 4.6), 50
+		elseif table.find(arg, "front") then eye, to, fov = V3(4, 10, 16), V3(0, 9.3, 4), 50
+		elseif side or table.find(arg, "right") then local k = side and -1 or 1 eye, to, fov = V3(46 * k, 17, 24), V3(0, 16, 24), 62 end
+		if eye then cam.CFrame, cam.FieldOfView = CFrame.lookAt(b * eye, b * to), fov end
+	end
 	if rec then
 		if side and act then
 			-- Сбоку, на уровне того, кто прыгает: видно зазоры, ноги и дугу.
@@ -119,6 +152,39 @@ do
 		end
 		local at = act.who.root.Position
 		f.p = { list = list, root = { r3(at.X), r3(at.Y), r3(at.Z) }, road = Path3.frame(Path3.START_Z - at.Z, 0).Y, t = clock - act.at, hit = act.hit and clock - act.hit, kind = act.kind }
+	end
+end
+-- Глыба: тело друга, каюр, сковорода, сани и глыба для pannum.py.
+if what == "foe" then
+	local Pan, mark = mod("Pan"), _G.Mark
+	local function cf(c) local x = { c:GetComponents() } for i = 1, 12 do x[i] = math.floor(x[i] * 1e4 + 0.5) / 1e4 end return x end
+	_G.Mark = function(f, ids)
+		if mark then mark(f, ids) end
+		local pal, o = PairView.friend(), Pan.probe()
+		if not pal or not o then return end
+		local base = party3().frame
+		local function list(d) local out = {} for _, p in d.model:GetDescendants() do if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" and not p:FindFirstAncestorWhichIsA("Accessory") then out[p.Name] = { cf(base:ToObjectSpace(p.CFrame)), { r3(p.Size.X), r3(p.Size.Y), r3(p.Size.Z) } } end end return out end
+		-- Насколько суставы разошлись, и что надето.
+		local tear, gear = 0, {}
+		for _, j in pal.model:GetDescendants() do
+			if j:IsA("Motor6D") and j.Part0 and j.Part1 then tear = math.max(tear, ((j.Part0.CFrame * j.C0).Position - (j.Part1.CFrame * j.C1).Position).Magnitude)
+			elseif j:IsA("Accessory") then gear[j.Name] = { cf(base:ToObjectSpace(j.Handle.CFrame)), { r3(j.Handle.Size.X), r3(j.Handle.Size.Y), r3(j.Handle.Size.Z) } } end
+		end
+		local face = Pan.face()
+		local held = {}
+		for limb, h in o.held or {} do local st = o.limbs and o.limbs[limb] held[limb] = { cf(base:ToObjectSpace(CFrame.new(h.at))), st and st.w or 0, st and st.step or 0 } end
+		local mate, rig = PairView.mate(), Guard.rig
+		-- Насколько глыба близко к своим зверям.
+		local gap = 99
+		if o.rock[3] > 0 and o.c.q > 0 then
+			for _, one in party3().pets do for _, p in one.rig.model:GetDescendants() do
+				if p:IsA("BasePart") and p.Transparency < 1 then
+					local l, h = p.CFrame:PointToObjectSpace(o.rock[1]), p.Size / 2
+					gap = math.min(gap, V3(math.max(0, math.abs(l.X) - h.X), math.max(0, math.abs(l.Y) - h.Y), math.max(0, math.abs(l.Z) - h.Z)).Magnitude - o.rock[3] / 2)
+				end
+			end end
+		end
+		f.foe = { gap = r3(gap), arm = mod("DiveKit").arm(pal, "LH"), tear = r3(tear), gear = gear, stand = pal.stand, face = cf(base:ToObjectSpace(CFrame.new(face))), over = o.c.over and { r3(o.c.over.Y), r3(o.c.over.Z) }, q = o.c.q, w = o.c.w, a = o.c.a, kind = o.c.kind, pan = cf(base:ToObjectSpace(o.pan)), pal = list(pal), mate = mate and list(mate.d), held = held, rock = { cf(base:ToObjectSpace(CFrame.new(o.rock[1]))), o.rock[2], o.rock[3] }, guard = rig and cf(base:ToObjectSpace(Path3.frame(Guard.d, Guard.x))), hand = rig and rig:has("ArmL3") and cf(base:ToObjectSpace(rig:node("ArmL3"))), base = cf(base), clock = clock }
 	end
 end
 cut("go")
@@ -201,8 +267,8 @@ elseif what == "film" then
 	go(tonumber(arg[4] or "7.5"), true, function() while tape[i] and tape[i].t + 0.1 <= clock do if tape[i].name == "Pair.Drive" then on["Pair.Tape"](tape[i][1], tape[i][2]) end i += 1 end end)
 else
 	-- Тот же заезд дважды: каюр пишет ленту, пассажир смотрит. catch и wild случаются у обоих на одном месте.
-	local tape, i = {}, 1
-	local function feed() while tape[i] and tape[i].t + 0.1 <= clock do if tape[i].name == "Pair.Drive" then on["Pair.Tape"](tape[i][1], tape[i][2]) end i += 1 end end
+	local tape, i, lag = {}, 1, 0.1
+	local function feed() while tape[i] and tape[i].t + lag <= clock do if tape[i].name == "Pair.Drive" then on["Pair.Tape"](tape[i][1], tape[i][2]) end i += 1 end end
 	local since, called = 0, false
 	local function trap()
 		if (what == "catch" or what == "bo") and s.d > 450 and not s.caught and s.revives == 0 then hold = nil s.ghost = 0 s.lead = -1 end
@@ -210,6 +276,45 @@ else
 		if what == "bo" and s.caught then since += 1 / FPS if since > 2.6 and not called then called = true if tape[1] then task.wait(2.2) end RunView.revive() end end
 	end
 	local driver = arg[4] == "me" -- смотрит каюр
+	if what == "foe" then
+		-- Глыба: первый проход пишет ленту вместе с ответом друга, второй смотрит друг и бьёт сам.
+		local Foe, Pan = require(game.ReplicatedStorage.Shared.Foe), mod("Pan")
+		local how = arg[4]
+		_G.Tint = true -- крашеные комья своим цветом
+		local kind = if how == "face" then 8 elseif how == "wide" then 7 else nil
+		local at = tonumber(string.match("--ARG", "at(%d+)") or "1050")
+		driver = table.find(arg, "me") ~= nil
+		local function wait_() for k = 1, 3600 do if s.foe then return end feed() step() if k % 12 == 0 then task.wait() end end error(`глыбы нет: d {s.d} место {s.foeAt} {s.foeSet} ход {s.stats.cruise} дикий {s.wild ~= nil} великан {s.giant ~= nil} призрак {s.ghost}`) end
+		local answered = false
+		-- lag40: дорога в одну сторону 0,40 с. Ответ друга приходит каюру после запаса ленты и двух дорог.
+		lag = (tonumber(string.match("--ARG", "lag(%d+)") or "10") :: number) / 100
+		-- От упавшей глыбы каюр уходит сам, один раз.
+		local Con, dodged = mod("Controls"), false
+		local read = Con.read
+		Con.read = function()
+			local input = read()
+			local f = s and s.foe
+			if f and f.rock and f.t > Foe.END + 0.4 then input.steer = if dodged then 0 elseif s.lane > 0 then -1 else 1 dodged = true end
+			return input
+		end
+		local function answer() if kind and not answered and s.foe and s.foe.t > Foe.HIT - Foe.SWING + 0.42 + 2 * lag then answered = true on["Pair.Help"](kind) end end
+		begin(true) hold = 75 at = math.max(at, s.d + 500) s.foeAt, s.foeSet = at, false
+		wait_()
+		if driver then go(7, true, answer) return tapeOut() end
+		go(9, false, answer)
+		tape = wire wire = {} RunView.leave() clock = 0
+		begin(false) hold = 75 s.foeAt, s.foeSet = at, false
+		wait_()
+		if table.find(arg, "gui") then -- shoot.sh pair:foe_1_start_face_gui_phone[_ru]: кнопка и подсказка друга перед ударом
+			for k = 1, 600 do if Pan.q() and Pan.q() > -0.35 then break end feed() step() end
+			shot("foe_gui" .. (if table.find(arg, "phone") then "_phone" else "") .. (if table.find(arg, "ru") then "_ru" else ""))
+			return done()
+		end
+		local press = if how == "face" then -Foe.SWING elseif how == "wide" then -Foe.SWING + 0.13 elseif how == "miss" then -0.45 else 99
+		if table.find(arg, "dents") then for _ = 1, 3 do Pan.dent() end end -- сковорода после трёх отбитых
+		go(6.6, true, function() feed() if Pan.q() and Pan.q() >= press and Pan.ready() then PairView.throw(true) end end)
+		return tapeOut()
+	end
 	begin(true) hold = 60
 	if not driver then
 		go(if what == "wild" then 40 elseif what == "catch" then 12 elseif what == "bo" then 24 else 14, false, trap)

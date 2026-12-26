@@ -61,7 +61,7 @@ Duels.find = function(id) for p, i in ids do if i == id and people[p] then retur
 local now, signals = 0, {}
 Runs.now = function() return now end
 Runs.Suspect:Connect(function(_, kind) signals[kind] = (signals[kind] or 0) + 1 end)
-local Pairs, PairRules = require(G.Pairs), require(RS.Shared.Pair)
+local Pairs, PairRules, Foe = require(G.Pairs), require(RS.Shared.Pair), require(RS.Shared.Foe)
 local Hot, Egg3 = require(G.HotEgg), require(RS.Shared.Egg3)
 Hot.CHANCE = 0 -- до своей проверки внизу яйца не катятся
 local function count(p, name, kind) local n = 0 for _, m in inbox[p] or {} do if m[1] == name and (not kind or m[2] and m[2].kind == kind) then n += 1 end end return n end
@@ -80,6 +80,7 @@ local sentAll = 1
 local function ride(secs, each, bad)
 	local start = last(a, "Pair.Start").run
 	local s = Sim.new(start.seed, start.stats, start.intro, start.done, start.home, start.open, start.calm, start.learn)
+	Foe.begin(s)
 	local reel, sent = Tape.new(), 0
 	local input = { steer = 0, jump = false, nitro = false }
 	local seen = 0
@@ -202,6 +203,33 @@ do -- каюр едет дальше: спасение в ленте одно и
 	call(a, "Run.Finish", sentAll, buffer.create(8)) check("зовы каюра не тронуты", da.FreeRevive == free and da.Calls == kept) check("второго итога другу нет", count(b, "Pair.End") == 1)
 end
 s = catch(PairRules.NEED + 2) call(b, "Pair.Jump") local free, kept = da.FreeRevive, da.Calls call(a, "Run.Finish", sentAll, buffer.create(8)) check("каюр вышел во время прыжка: лишних зовов нет", da.FreeRevive == free and da.Calls == kept and b:GetAttribute("Rides") == nil)
+-- Глыба хранителя: один верный ответ на каждую, чужой, ранний и повторный не в счёт
+check("снова вместе", board2().ok) call(a, "Pair.Ready") call(b, "Pair.Ready") now += 5 table.clear(signals)
+do
+	local foes, early, got, backs, seen = 0, 0, 0, 0, nil
+	s = ride(90, function(t, mine)
+		if math.floor(t / 0.9) ~= math.floor((t - 1 / 60) / 0.9) then call(b, "Pair.Hit", 1) end
+		local sim = Runs.sim(a)
+		local f = sim and sim.foe
+		if mine.foe and mine.foe.over and mine.foe.back and mine.foe ~= seen then seen = mine.foe backs += 1 end
+		if not f then return nil end
+		local had = count(a, "Pair.Help", nil)
+		if f.t < 1.5 then call(b, "Pair.Bat", 8) early += count(a, "Pair.Help") - had
+		elseif f.t > Foe.HIT and f.id ~= got then
+			got = f.id
+			call(a, "Pair.Bat", 8) call(c, "Pair.Bat", 8) early += count(a, "Pair.Help") - had
+			call(b, "Pair.Bat", 8) call(b, "Pair.Bat", 8) call(b, "Pair.Bat", 7)
+			foes += count(a, "Pair.Help") - had
+		end
+		return nil
+	end)
+	if s.foe and s.foe.back and not s.foe.over then backs += 1 end -- заезд кончился, пока отбитая летела обратно
+	check("глыбу отбивают один раз и вовремя", foes > 0 and early == 0 and backs == foes, `{foes}, рано {early}, у каюра {backs}`)
+	check("отбитая глыба одна и та же у каюра и на сервере", math.abs(Runs.sim(a).d - s.d) < 1 and math.abs(Runs.sim(a).aid - s.aid) < 0.5, `{math.floor(s.d)}`)
+	check("чего нет в ответах, не принято", not call(b, "Pair.Bat", 4).ok and not call(b, "Pair.Bat", 9).ok)
+	check("сторож молчит", next(signals) == nil, next(signals))
+	Runs.leave(a)
+end
 -- Каюр новичок: уроки считает сервер, прощённый удар он принимает, вторая попытка уже не прощается
 do
 	local Lesson = require(RS.Shared.Lesson)

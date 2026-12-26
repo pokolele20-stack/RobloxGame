@@ -260,7 +260,7 @@ local function build(index: number, chunk: Chunk)
 	local gaps = {}
 	for _, list in { items, pieces(index - 1) } do -- длинный обрыв и плиты над лавой заходят из прошлого куска
 		for _, item in list do
-			if item.kind == "gap" or item.model == "slab" then
+			if (item.kind == "gap" or item.model == "slab") and not goneNow[item.id] then
 				table.insert(gaps, { item.d, item.d + (item.move :: number) })
 			end
 		end

@@ -259,8 +259,8 @@ function Kit.arm(d: any, limb: string): (number, Vector3)
 	local b = all and all[limb]
 	return if b then b.l1 + b.l2 else 2.02, if b then b.a.at else Vector3.zero
 end
--- Где сейчас низ кулака.
-function Kit.fist(d: any, limb: string): Vector3?
+-- Где сейчас низ кулака или подошва.
+function Kit.ends(d: any, limb: string): Vector3?
 	local all = d.arms
 	local b = all and all[limb]
 	if not b then
@@ -268,8 +268,11 @@ function Kit.fist(d: any, limb: string): Vector3?
 	elseif all.stiff then
 		return d.root.CFrame * b.a.motor.C0 * (b.a.base.Rotation:Inverse() * b.v1)
 	end
-	local high = d.root.CFrame * all.root.motor.C0 * all.root.own * all.waist.motor.C0 * all.waist.own
-	return high * b.a.motor.C0 * b.a.own * b.b.motor.C0 * b.b.own * b.c.motor.C0 * b.c.own * b.edge
+	local base = d.root.CFrame * all.root.motor.C0 * all.root.own
+	if LIMBS[limb].arm then
+		base *= all.waist.motor.C0 * all.waist.own
+	end
+	return base * b.a.motor.C0 * b.a.own * b.b.motor.C0 * b.b.own * b.c.motor.C0 * b.c.own * b.edge
 end
 local function frame(y: Vector3, x: Vector3): CFrame
 	x = (x - y * x:Dot(y)).Unit
@@ -313,7 +316,7 @@ function Kit.palm(d: any, root: CFrame, limb: string, fore: boolean?): (CFrame?,
 end
 -- Держит точку at (в мире). key: имя точки. Конечность подключается к ней за soft секунд по дуге сустава, со сменой имени переходит на новую,
 -- поднявшись на lift (шаг). free: тянется сама, тело за ней не идёт. up: куда смотрит поверхность под стопой. k: насколько уже достала. Не звали в этом кадре, значит отпустила.
-function Kit.hold(c: Scene, limb: string, key: any, at: Vector3, o: { up: Vector3?, soft: number?, lift: number?, k: number?, free: boolean? }?)
+function Kit.hold(c: Scene, limb: string, key: any, at: Vector3, o: { up: Vector3?, soft: number?, lift: number?, k: number?, pole: Vector3?, free: boolean? }?)
 	c.mark.holds = c.mark.holds or {}
 	c.mark.holds[limb] = { key = key, at = at, o = o or {} }
 end
@@ -344,7 +347,7 @@ function Kit.limbs(c: Scene, root: CFrame): CFrame
 			end
 			st.w = math.min(1, st.w + c.dt / (hold.o.soft or 0.1))
 			st.step = math.min(1, st.step + c.dt / (hold.o.soft or 0.1))
-			st.k = hold.o.k or 1
+			st.k, st.pole = hold.o.k or 1, hold.o.pole
 		elseif st then
 			st.w -= c.dt / DROP
 		end
@@ -414,7 +417,7 @@ function Kit.limbs(c: Scene, root: CFrame): CFrame
 		local to = goal - from
 		local far = clamp(to.Magnitude, math.abs(b.l1 - b.l2) + 0.05, (b.l1 + b.l2) * 0.998)
 		local dir = if to.Magnitude > 1e-3 then to.Unit else V3(0, -1, 0)
-		local pole = base:VectorToWorldSpace(x.l.spare) -- куда гнутся локоть и колено
+		local pole = base:VectorToWorldSpace(st.pole or x.l.spare) -- куда гнутся локоть и колено
 		pole -= dir * pole:Dot(dir)
 		pole = if pole.Magnitude > 1e-3 then pole.Unit else dir:Cross(V3(1, 0, 0.01)).Unit
 		local cosine = clamp((b.l1 ^ 2 + far ^ 2 - b.l2 ^ 2) / (2 * b.l1 * far), -1, 1)

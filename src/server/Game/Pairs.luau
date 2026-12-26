@@ -10,6 +10,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared.Balance)
 local Rules = require(Shared.Pair)
 local Tape = require(Shared.Tape)
+local Foe = require(Shared.Foe)
 local Zones = require(Shared.Zones)
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
 local LF = ServerScriptService:WaitForChild("LihFolk")
@@ -24,7 +25,7 @@ local HotEgg = require(script.Parent.HotEgg)
 local T = Net.T
 local Pairs = {}
 
-type Pair = { driver: Player, guest: Player, built: number, ready: { [Player]: boolean }, on: boolean, hits: number, heads: number, last: number, saved: boolean, gone: boolean, egg: any, caught: number, given: boolean } -- egg, caught, given: горячее яйцо (HotEgg). gone: уже не в санях, и ему заплачено
+type Pair = { driver: Player, guest: Player, built: number, ready: { [Player]: boolean }, on: boolean, hits: number, heads: number, last: number, saved: boolean, gone: boolean, egg: any, caught: number, given: boolean, foe: number } -- egg, caught, given: горячее яйцо (HotEgg). gone: уже не в санях, и ему заплачено. foe: на какую глыбу он уже ответил
 local FILM = 14 -- через столько после прыжка пассажир свободен, даже если его экран об этом не сказал
 local pairs: { [Player]: Pair } = {} -- по каюру и по пассажиру
 
@@ -41,7 +42,7 @@ function Pairs.begin(driver: Player, guest: Player, world: number): boolean
 	if not r.ok then
 		return false
 	end
-	local pair: Pair = { driver = driver, guest = guest, built = Runs.now(), ready = {}, on = false, hits = 0, heads = 0, last = 0, saved = false, gone = false, egg = nil, caught = 0, given = false }
+	local pair: Pair = { driver = driver, guest = guest, built = Runs.now(), ready = {}, on = false, hits = 0, heads = 0, last = 0, saved = false, gone = false, egg = nil, caught = 0, given = false, foe = 0 }
 	local egg = HotEgg.offer(pair, r.data)
 	pairs[driver], pairs[guest] = pair, pair
 	Runs.held[guest] = true
@@ -92,6 +93,12 @@ local function closed(driver: Player, run: any)
 		pay(pair, run.sim)
 	end
 end
+-- Друга в санях нет: глыб больше не кидают.
+local function alone(driver: Player)
+	if Runs.help(driver, Foe.ALONE) then
+		Push("Pair.Help"):Fire(driver, Foe.ALONE)
+	end
+end
 -- Пассажир прыгнул на хранителя, который поймал сани. Ему платят сразу.
 local function save(pair: Pair)
 	if pair.on and not pair.gone and pair.hits >= Rules.NEED and Runs.save(pair.driver) then
@@ -101,6 +108,7 @@ local function save(pair: Pair)
 		Push("Pair.Save"):Fire(pair.guest)
 		pay(pair, Runs.sim(pair.driver))
 		HotEgg.alone(pair)
+		alone(pair.driver)
 	end
 end
 -- Пассажир выходит сам: на ходу прыгает на хранителя, и тот чуть отстаёт. Второй такой запрос значит, что он досмотрел свой полёт.
@@ -122,6 +130,9 @@ local function leave(guest: Player, lost: boolean?): boolean
 		HotEgg.alone(pair)
 	end
 	Push("Pair.Off"):Fire(pair.driver, leap)
+	if pair.on and not leap then
+		alone(pair.driver)
+	end
 	if pair.on then
 		pay(pair, s)
 	else
@@ -226,6 +237,22 @@ function Pairs.Init()
 			if pair and pair.guest == player and not pair.gone then
 				HotEgg.hand(pair, ok)
 			end
+		end,
+	})
+	-- Отбил глыбу: 7 вбок, 8 в морду. Она должна лететь и у сервера, на каждую верим одному ответу. Вовремя ли он дошёл, решает лента каюра.
+	Net.Listen("Pair.Bat", {
+		rate = { burst = 2, perSecond = 0.5 },
+		args = { T.integer(Foe.SIDE, Foe.FACE) },
+		handler = function(player: Player, kind: number)
+			local pair = pairs[player]
+			local s = pair and Runs.sim(pair.driver)
+			local f = s and s.foe
+			if not pair or not f or pair.guest ~= player or pair.gone or pair.foe == f.id or not Foe.open(f) or not Runs.help(pair.driver, kind) then
+				return
+			end
+			pair.foe = f.id
+			pair.hits += 1
+			Push("Pair.Help"):Fire(pair.driver, kind)
 		end,
 	})
 	Net.Listen("Pair.Jump", {
