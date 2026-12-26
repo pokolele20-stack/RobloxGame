@@ -1448,9 +1448,6 @@ local AGAIN = 4 -- и сколько у него остаётся после о�
 function Hud.askRevive(s: any)
 	Hud.closeRevive()
 	clearPop()
-	if sign then
-		sign:Destroy()
-	end
 	local f = Ui.box(over, UDim2.new(0.5, 0, 1, -24), UDim2.fromOffset(640, 230), V2(0.5, 1))
 	reviveFrame = f
 	local who = L.t("caught", L.guard(Zones.list[s.zone].guard))
