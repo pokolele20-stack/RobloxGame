@@ -478,8 +478,8 @@ local TRY: { [string]: (Rig.Rig, any, any, number) -> () } = {
 			local at = 0.5 + 0.36 * (i - 1)
 			local wind, dart = gate(t, at - 0.3, at - 0.08, 0.18, 0.1), gate(t, at - 0.1, at + 0.12, 0.1, 0.22)
 			local side = if name == "BL" then -1 elseif name == "BR" then 1 else 0
-			rig.anim.extra["Neck" .. name] = { 0.22 * wind - 0.24 * dart, -0.16 * side * dart, 0 }
-			rig.anim.extra["Head" .. name] = { 0.2 * wind + 0.1 * dart, 0, 0.18 * side * dart }
+			rig.anim.extra["Neck" .. name] = { 0.42 * wind - 0.5 * dart, -0.3 * side * dart, 0 }
+			rig.anim.extra["Head" .. name] = { 0.3 * wind + 0.2 * dart, 0, 0.3 * side * dart }
 			rig.anim.extra["Jaw" .. name] = { -0.85 * gate(t, at - 0.28, at + 0.08, 0.18, 0.05), 0, 0 }
 		end
 	end,

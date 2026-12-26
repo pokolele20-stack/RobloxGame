@@ -75,7 +75,7 @@ def report(name, full):
     print(f"== {pathlib.Path(name).name}: кадров {len(F)}, {1 / dt:.0f} в секунду, части " + ' '.join(f"{mode[a]}:{n[a]}-{n[b]}" for m in dict.fromkeys(mode) for a, b in runs([x == m for x in mode])))
     def worst(title, rows, lim, unit=''):
         rows = sorted(rows, reverse=True)
-        if rows: print(f"{title}: хуже всего {rows[0][0]:.2f}{unit}, {rows[0][2]}, кадр {rows[0][1]}; не в норме {sum(r[0] > lim for r in rows)} из {len(rows)}" + (' | ' + ', '.join(f'{r[1]} {r[2]} {r[0]:.2f}' for r in rows[:14] if r[0] > lim) if full else ''))
+        if rows: print(f"{title}: хуже всего {rows[0][0]:.2f}{unit}, {rows[0][2]}, кадр {rows[0][1]}; не в норме {sum(r[0] > lim for r in rows)} из {len(rows)}" + (' | ' + ', '.join(f'{r[1]} {r[2]} {r[0]:.2f}' for r in rows[:9999] if r[0] > lim) if full else ''))
         else: print(title + ': нечего мерить')
     KEY = {'LH': ('LeftHand', 'LeftLowerArm'), 'RH': ('RightHand', 'RightLowerArm')}
     TOUCH = ('shell', 'toss', 'tips')
