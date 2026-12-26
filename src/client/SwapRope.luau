@@ -49,7 +49,7 @@ function Rope.step(self: Rope, dt: number, base: CFrame, o: Pull, thick: number)
 		self.long = (hand - from).Magnitude / LAST * 1.24
 		-- Отпустил: конец взлетает, остальной ремень за ним.
 		for k = 1, LAST do
-			q[k + 1] -= (o.toss :: Vector3) * STEP * (k / LAST) ^ 2
+			q[k + 1] = p[k + 1]:Lerp(q[k + 1], 0.45) - (o.toss :: Vector3) * STEP * (k / LAST) ^ 2 -- взмах руки уходит в ремень не весь, иначе он взлетит выше голов
 		end
 	end
 	local grab = 1 - (1 - o.hold) ^ (1 / PULLS) -- на весь шаг, а не на каждую подтяжку: рука берёт ремень, а не дёргает
@@ -73,7 +73,7 @@ function Rope.step(self: Rope, dt: number, base: CFrame, o: Pull, thick: number)
 			-- Ветер от хода стелет ремень назад и бежит по нему волной; в полёте он легче.
 			local wave = self.t * 11 - k * 0.55 + self.phase
 			local wind = V3((4 + 8 * o.air) * math.sin(wave * 0.7 + 1) * w, 2 * o.air + (4 + 16 * o.air) * math.sin(wave) * w, 13 - 9 * o.air)
-			local acc = (wind - v) * (1.1 + 1.4 * w) + V3(0, -42 + 14 * o.air, 0)
+			local acc = (wind - v) * (1.1 + 1.4 * w) + V3(0, -42 + 14 * o.air * (if o.hold > 0 then 1 else 0.3), 0)
 			if lure > 0 then
 				local pulled = lure * w ^ 5
 				acc += (goal - at) * pulled - v * 2 * math.sqrt(pulled) -- доходит до места и не проскакивает
@@ -82,7 +82,7 @@ function Rope.step(self: Rope, dt: number, base: CFrame, o: Pull, thick: number)
 			p[k + 1] = at + v * STEP + acc * STEP * STEP
 		end
 		for k = 2, LAST do
-			p[k] += ((p[k - 1] + p[k + 1]) / 2 - p[k]) * STIFF
+			p[k] += ((p[k - 1] + p[k + 1]) / 2 - p[k]) * STIFF * (if o.hold > 0 then 1 else 1 - 0.75 * k / LAST) -- свободный конец мягкий, иначе он торчит палкой
 		end
 		for _ = 1, PULLS do
 			p[1] = a
