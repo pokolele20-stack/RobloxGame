@@ -491,7 +491,7 @@ local function move(real: number, far: number)
 	c.face.Scale = math.max(0.01, grown * shut)
 	c.icon.Position = UDim2.fromOffset(22 + c.left / 2 + late, tall() / 2 - 4)
 	c.icon.Rotation = -24 * (1 - grown) + late * 0.4 + (if c.key or c.finger then 0 else -7 * beat) -- галочка кивает
-	local said = soft((age - 0.03) / 0.1) * math.max(shut, 0)
+	local said = soft((age - 0.03) / 0.1) * math.max(shut, 0) * soft((wide / c.to - 0.86) / 0.1) -- слова не раньше, чем плита под них выросла
 	c.text.Position = UDim2.fromOffset(22 + c.left + 12 + tail + 18 * (1 - pop(age - 0.03)), 0)
 	c.text.TextTransparency = 1 - said
 	-- Пора: клавиша уходит вниз и держится. До этого показывает нажатие.
@@ -533,7 +533,7 @@ local function move(real: number, far: number)
 			if fade > 0.98 then
 				c.go = { x = 0, v = 0 }
 			end
-			reach = spring(c.go, reach, 55, 0.75, real) * (if act == "jump" or act == "duck" then 1 else 0.6) -- вбок места на плите меньше
+			reach = spring(c.go, reach, 55, 0.75, real) * (if act == "jump" or act == "duck" then 1 else 0.4) -- вбок места на плите меньше
 			local a = math.rad(WAY[act])
 			local was = c.finger.ImageTransparency
 			fade = was + (fade - was) * (1 - exp(-45 * real))

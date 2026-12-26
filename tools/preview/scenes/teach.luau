@@ -144,6 +144,7 @@ local function gaps()
 		for i, p in party.pets do gap("зверь " .. i, p.x + p.lane * math.cos(p.lean) + p.side, s.d + p.ahead + p.fore, p.body.half, p.rig.size.Z / 2) end
 	end
 end
+local lured = false
 local first, acted, t0, n = true, false, s.t, 0
 local events = {}
 local function snap(k) drawSigns() shot(name .. k) end
@@ -151,12 +152,16 @@ for tick = 1, fps * 12 do
 	s.lead = 60
 	guide = Lesson.guide(l, items, s, guide)
 	local step = guide.steps[1]
-	if step and mode ~= "hit" and s.d + s.v / fps >= step.d then
+	if step and mode ~= "hit" and s.d + s.v / fps >= step.d and not (lured and tick < 50) then
 		if step.act == "jump" then press = { jump = true } elseif step.act == "duck" then press = { duck = true } elseif step.lane and not step.act then press = { steer = step.lane - s.lane } end
 		if not acted then acted = tick elseif not again and tick > acted + 20 then again = tick end
 	end
 	-- Великан: сани уже стояли на безопасной полосе, учить нечему. Уводим их на опасную, как сделал бы новичок.
-	if what == "giant" and not has("wave") and tick == 6 and not acted then press = { steer = if s.lane < 1 then 1 else -1 } end
+	if what == "giant" and not has("wave") and s.giant and tick > 4 and not acted and not lured then
+		for _, by in { -1, 1 } do
+			if not lured and math.abs(s.lane + by) <= 1 and not guide.steps[1] and #Lesson.route("giant", {}, s.lane + by, s.d, s.v, s.giant) > 0 then press = { steer = by } lured = true end
+		end
+	end
 	frame(1 / fps, false)
 	if mode == "num" then gaps() end
 	local T = s.t - t0
