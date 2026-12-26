@@ -348,6 +348,25 @@ function Kit.limbs(c: Scene, root: CFrame): CFrame
 		pole -= dir * pole:Dot(dir)
 		pole = if pole.Magnitude > 1e-3 then pole.Unit else dir:Cross(V3(1, 0, 0.01)).Unit
 		local cosine = clamp((b.l1 ^ 2 + far ^ 2 - b.l2 ^ 2) / (2 * b.l1 * far), -1, 1)
+		local clear = c.mark.clear :: ((Vector3) -> number)?
+		if x.l.arm and clear then
+			-- Рука не идёт сквозь ношу: локоть отводится вокруг линии от плеча к кисти, насколько нужно. clear: сколько от точки до ноши.
+			local out, aside = math.sqrt(1 - cosine * cosine) * b.l1, dir:Cross(pole)
+			local best, low = 0, math.huge
+			for i = 0, 14 do
+				local turn = (if i % 2 == 0 then 0.2 else -0.2) * math.ceil(i / 2)
+				local elbow = dir * (cosine * b.l1) + (pole * math.cos(turn) + aside * sin(turn)) * out
+				local cost = math.abs(turn) * 0.1
+				for _, at in { elbow * 0.6, elbow, elbow:Lerp(dir * far, 0.35), elbow:Lerp(dir * far, 0.65) } do
+					cost += math.max(0, -clear(root * (from + at)))
+				end
+				if cost < low then
+					best, low = turn, cost
+				end
+			end
+			st.swing = (st.swing or 0) + (best - (st.swing or 0)) * (1 - math.exp(-c.dt * 14))
+			pole = pole * math.cos(st.swing) + aside * sin(st.swing)
+		end
 		local one = dir * (cosine * b.l1) + pole * (math.sqrt(1 - cosine * cosine) * b.l1)
 		local two = dir * far - one
 		local axis = pole:Cross(dir) * x.l.hinge
