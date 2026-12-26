@@ -332,6 +332,33 @@ function Ui.button(parent: Instance?, text: string, pos: UDim2, size: UDim2, col
 	return { frame = b, label = label, right = right, scale = scale, set = set }
 end
 
+-- Кнопка, которую нечаянно не нажать: первое нажатие переспрашивает, действует второе. Молчат дольше, и вопрос снят.
+function Ui.sure(parent: Instance?, text: string, ask: string, pos: UDim2, size: UDim2, onClick: () -> (), o: ButtonOpt?): Button
+	local asked = -9
+	local b: Button
+	b = Ui.button(parent, text, pos, size, Ui.C.slate, function()
+		local since = os.clock() - asked
+		if since > Ui.SURE then
+			asked = os.clock()
+			b.label.Text = ask
+			b.set(Ui.C.red)
+			task.delay(Ui.SURE, function()
+				if os.clock() - asked >= Ui.SURE then
+					b.label.Text = text
+					b.set(Ui.C.slate)
+				end
+			end)
+		elseif since > 0.35 then -- двойной тычок вопросом не считается
+			asked = -9
+			b.label.Text = text
+			b.set(Ui.C.slate)
+			onClick()
+		end
+	end, o)
+	return b
+end
+Ui.SURE = 2.5
+
 -- Полоса: чернильное ложе, внутри заливка. Возвращает ложе и заливку, ширина заливки в долях.
 function Ui.bar(parent: Instance?, pos: UDim2, size: UDim2, color: Color3, anchor: Vector2?): (Frame, Frame)
 	local back = new("Frame", { BackgroundColor3 = Ui.INK, Position = pos, Size = size, AnchorPoint = anchor or Vector2.zero, BorderSizePixel = 0 }, parent)

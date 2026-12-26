@@ -40,6 +40,8 @@ local Make = require(script.Parent.Make)
 local Rescue = require(script.Parent.Rescue)
 local PairRules = require(Shared:WaitForChild("Pair"))
 local Dive = require(script.Parent.Dive)
+local Hop = require(script.Parent.Hop)
+local Film = require(script.Parent.PairFilm)
 local PairView = require(script.Parent.PairView)
 local PairTape = require(script.Parent.PairTape)
 local Sway = require(script.Parent.Sway)
@@ -47,7 +49,7 @@ local DuelRider = require(script.Parent.DuelRider)
 
 local RunView = { active = false }
 
-type Phase = "off" | "start" | "ride" | "caught" | "saved" | "waiting" | "won" | "gate"
+type Phase = "off" | "start" | "ride" | "caught" | "saved" | "waiting" | "won" | "gate" | "hop" -- hop: каюр спрыгнул, сани едут без него
 local phase: Phase = "off"
 local clock = 0
 local sim: Sim.State? = nil
@@ -129,13 +131,16 @@ end
 
 local function drive(dt: number, s: Sim.State)
 	local r = me
-	if r then
+	if r and Hop.empty() then
+		Sway.hide(1)
+	elseif r then
 		hug += ((if phase == "caught" or phase == "waiting" or phase == "saved" then 1 else 0) - hug) * (1 - math.exp(-dt * 9))
 		Sway.hide(1)
 		Sway.driver(r, lurch, dt, s, party, { hug = hug, calm = phase == "won" or phase == "gate" })
 	end
 end
 
+local bail = 0 -- сколько ещё ждём, когда сани сядут на дорогу: спрыгнуть решили в прыжке
 local flight = false -- сани летят с трамплина, а звери уже внизу
 local function dropWild()
 	if wild then
@@ -247,7 +252,7 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	recordAt = if intro or guest then 0 else (Env.player:GetAttribute("Best") :: number?) or 0
 	tape, saved = Tape.new(), false
 	held, clock, enterAt, tail, glide, gate = 0, 0, -1, 0, nil, nil
-	flight = false
+	flight, bail = false, 0
 	swingSide = 1
 	Guard.side = -1
 	camPos, camLook = nil, nil
@@ -304,6 +309,8 @@ local function stop()
 	end
 	Rescue.clear()
 	Dive.clear()
+	Hop.clear()
+	Hud.bail(false)
 	Hud.skip(false)
 	Guard.clear()
 	Giants.clear()
@@ -348,7 +355,7 @@ end
 -- Заезд окончен: сервер считает итог по ленте. Возвращает в лагерь.
 local function finish()
 	local s = sim :: Sim.State
-	if phase ~= "won" and phase ~= "gate" then
+	if phase ~= "won" and phase ~= "gate" and phase ~= "hop" then
 		phase = "waiting"
 	end
 	local result = Net.Request("Run.Finish", Tape.cut(tape, if film then film.ended else s))
@@ -383,6 +390,9 @@ function RunView.revive(later: boolean?)
 	local s = sim :: Sim.State
 	phase = "saved"
 	scenes += 1
+	if Hop.on() then
+		PairView.drop() -- друг ещё кувыркается, а Бо уже здесь
+	end
 	PairView.wait(false)
 	Hud.closeRevive()
 	Hud.riding(false)
@@ -392,6 +402,18 @@ function RunView.revive(later: boolean?)
 	Hud.alone = false
 	Sound.rescue(true)
 	Rescue.play({ s = s, party = party, zone = if gate then gate - 1 else s.zone, skid = skid, skip = scenes > 1 and (PairView.drive or not PairView.active) })
+end
+
+-- Друг выходит на ходу: прыгает на хранителя, а сани едут дальше.
+function RunView.hop(): boolean
+	if phase == "off" or phase == "start" or phase == "saved" or not PairView.hop(sim :: Sim.State, party) then
+		return false
+	end
+	if not PairView.drive then
+		Hud.riding(false)
+		Hud.hush()
+	end
+	return true
 end
 
 -- Друг прыгнул на хранителя: сцена вместо окна спасения.
@@ -472,6 +494,9 @@ local function caught()
 		if phase ~= "caught" then
 			return
 		end
+		if guest and Hop.on() then
+			return -- друг уже спрыгнул и досматривает свой полёт
+		end
 		-- Пока окно открыто, хранитель держит сани. Позванный Бо приходит от сервера: RunView.revive.
 		asked = clock
 		if PairView.can(sim :: Sim.State) and not called and not leaped then
@@ -505,6 +530,35 @@ local function caught()
 			finish()
 		end
 	end)
+end
+
+-- Каюр спрыгивает сам. Можно, пока дорога впереди ровная: сцена не ложится на горку, ворота, великана и чужие сцены.
+local function canBail(s: Sim.State): boolean
+	local far = s.d + 3 * s.v + 60
+	local next = Zones.list[s.zone + 1]
+	return phase == "ride" and not s.intro and not (PairView.active and not PairView.drive) and not Hop.on()
+		and s.d - s.from > 120 and tail <= 0 and not glide and not gate and not opening and (enterAt < 0 or clock - enterAt > 4)
+		and not (next and next.start < far) and not (s.stop and s.stop < far) and not Hills.over(s.d, far) and not Giants.busy(2) and not Giants.shown()
+end
+Hud.bail_ = function()
+	bail = 1.5
+end
+-- Лента кончилась, дальше сани докатываются на экране.
+local function hopOff(s: Sim.State)
+	phase = "hop"
+	flight, s.nitro, s.boost = false, 0, 0
+	Lessons.reset()
+	Hud.riding(false)
+	Hud.hush()
+	local r = me or PairView.mate()
+	if not PairView.active or PairView.drive then
+		send()
+	end
+	if r then
+		local a = r.at
+		Hop.play({ kind = "drop", who = r.d, s = s, party = party, watch = true, pose = Film.flat({ hip = { a.hip, a.hip }, knee = { a.knee, a.knee }, arm = { a.arm + a.skew, a.arm - a.skew }, fold = a.fold, splay = a.splay, lean = a.lean, neck = a.neck, turn = a.turn, twist = a.twist }) })
+	end
+	camPos, camLook = nil, nil
 end
 
 -- Удар великана: чем кончилось для саней. Сам великан рисуется в Giants.
@@ -665,6 +719,8 @@ local function react(s: Sim.State, events: { Sim.Event })
 			Sound.play("zone")
 		elseif e.kind == "caught" then
 			caught()
+		elseif e.kind == "quit" then
+			hopOff(s)
 		elseif e.kind == "gate" then
 			-- Ворота закрыты: дальше сцену ведёт GateFilm.
 			phase, clock = "gate", 0
@@ -717,7 +773,12 @@ local BACK = 0.8
 local function camera(dt: number, s: Sim.State)
 	local cam = Env.camera()
 	cam.CameraType = Enum.CameraType.Scriptable
-	local mine, lens = PairView.view(dt, s, party, phase)
+	local mine, lens = Hop.view()
+	if mine then
+		mine *= Fx.shakeOffset(dt)
+	else
+		mine, lens = PairView.view(dt, s, party, phase)
+	end
 	if mine then
 		cam.CFrame, cam.FieldOfView = mine, lens
 		camPos, camLook = nil, nil
@@ -955,6 +1016,8 @@ function RunView.update(dt: number)
 		end
 		input.revive, saved = saved, false
 		input.help = if s.caught then nil else PairView.cue()
+		bail -= real
+		input.quit = bail > 0 and s.y <= 0 and canBail(s)
 		dt, input = Tape.write(tape, real, dt, input)
 		Tape.ride(s, dt, input, react)
 		SnowTrail.pass(s)
@@ -972,6 +1035,10 @@ function RunView.update(dt: number)
 		s.v *= math.exp(-dt * 0.7)
 		s.vx, s.y = s.vx * math.exp(-dt * 6), s.y * math.exp(-dt * 7)
 		s.lead += 45 * dt
+	elseif phase == "hop" then
+		-- Лента кончилась: упряжка без каюра просто бежит дальше.
+		s.d += s.v * dt
+		s.vx, s.y = s.vx * math.exp(-dt * 6), s.y * math.exp(-dt * 7)
 	elseif phase == "gate" then
 		mood = film:step(dt, s)
 		if film.t > GateFilm.SKIP and not film.over then
@@ -1033,7 +1100,7 @@ function RunView.update(dt: number)
 	end
 	Alive.home = party.frame -- сюда летит собранное
 	drive(dt, s)
-	ridden(if phase == "ride" or phase == "won" or phase == "gate" then party.frame.LookVector * s.v else Vector3.zero)
+	ridden(if phase == "ride" or phase == "won" or phase == "gate" or phase == "hop" then party.frame.LookVector * s.v else Vector3.zero)
 
 	if tail > 0 then
 		tail -= real
@@ -1047,16 +1114,28 @@ function RunView.update(dt: number)
 			Rescue.clear()
 			Dive.clear()
 		end
-	elseif phase == "start" or phase == "ride" or phase == "won" or phase == "gate" then
+	elseif phase == "start" or phase == "ride" or phase == "won" or phase == "gate" or phase == "hop" then
 		local taken = Giants.side()
 		if taken then
 			Guard.side = -taken -- хранитель обходит великана с другой стороны дороги и держится дальше
 		end
 		Guard.calm = Lessons.busy() or Giants.busy(1.8) or phase == "won"
 		-- Выход хранителя идёт с обычной скоростью, даже когда сани замедлены.
-		Guard.chase(if enterAt >= 0 and clock - enterAt < TURN + Guard.pre then real else dt, s, phase == "start", if film then film.hold elseif gate then Zones.list[gate].start - 34 else nil)
+		Guard.chase(if enterAt >= 0 and clock - enterAt < TURN + Guard.pre then real else dt, s, phase == "start", if film then film.hold elseif phase == "hop" then Hop.hold() elseif gate then Zones.list[gate].start - 34 else nil)
 	end
 	PairView.step(if phase == "start" then dt else real, s, party, phase, if wild and not wild.out then wild else nil)
+	if Hop.update(real) then
+		if phase == "hop" then
+			if not PairView.active or PairView.drive then
+				task.spawn(finish) -- у друга итог придёт сам, когда сервер закроет заезд каюра
+			end
+		elseif PairView.drive then
+			PairView.drop()
+		elseif RunView.landed then
+			RunView.landed()
+		end
+	end
+	Hud.bail(canBail(s))
 	camera(dt, s)
 	if phase == "caught" and asked >= 0 then
 		Rescue.tease(real, clock - asked)

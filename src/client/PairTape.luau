@@ -53,7 +53,7 @@ end
 local function draw(r: Reel, s: Sim.State)
 	local over = r.play - r.at
 	r.real = { d = s.d, x = s.x, y = s.y }
-	if s.caught or s.done or over <= 0 then
+	if s.caught or s.done or s.quit or over <= 0 then
 		return
 	end
 	s.d += s.v * over
@@ -78,7 +78,7 @@ function PT.step(r: Reel, s: Sim.State, dt: number, react: (Sim.State, { Sim.Eve
 		rate *= math.min(1, left / 0.1) -- вот-вот кончится: сани плавно тормозят, а не встают столбом
 	end
 	r.play = math.min(r.buf, r.play + dt * rate)
-	while not (s.done or r.ended) do
+	while not (s.done or s.quit or r.ended) do
 		local long, input = peek(r)
 		if not long or not input or r.at + long > r.play + 1e-6 then
 			break

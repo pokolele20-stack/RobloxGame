@@ -96,7 +96,7 @@ end
 -- Где на трассе едет игрок. nil: в лагере, пойман, у закрытых ворот или в первой погоне.
 function Runs.where(player: Player): number?
 	local run = active[player]
-	return if run and not run.intro and not run.ending and not run.halted and not run.sim.caught and not run.sim.done and Runs.isRunning(player) then run.sim.d else nil
+	return if run and not run.intro and not run.ending and not run.halted and not run.sim.caught and not run.sim.done and not run.sim.quit and Runs.isRunning(player) then run.sim.d else nil
 end
 
 -- Заезд закрыт: игрок в лагере.
@@ -248,12 +248,12 @@ local function play(player: Player, run: Run, b: buffer)
 		end
 	end
 	-- Готовую ленту можно подобрать перебором и сдать потом. Свёрнутая игра выглядит так же, поэтому это только строка в журнал.
-	if s.revives == 0 and not s.caught and not s.done and now - run.started - run.time > LATE then
+	if s.revives == 0 and not s.caught and not s.done and not s.quit and now - run.started - run.time > LATE then
 		suspect(player, run, "late", `{math.floor(run.time)} с ленты за {math.floor(now - run.started)} с`)
 	end
 	local d, x = Tape.place(b)
-	-- После закрытых ворот сани у клиента ещё докатываются, это уже не заезд.
-	if next(run.told) == nil and not s.done and not (math.abs(d - s.d) < 1 and math.abs(x - s.x) < 1) then
+	-- После закрытых ворот и без каюра сани у клиента ещё докатываются, это уже не заезд.
+	if next(run.told) == nil and not s.done and not s.quit and not (math.abs(d - s.d) < 1 and math.abs(x - s.x) < 1) then
 		suspect(player, run, "drift", `у клиента {d} и {x}, у сервера {s.d} и {s.x}`)
 	end
 end
@@ -278,19 +278,19 @@ Runs.take = take
 function Runs.lane(sim: Sim.State): Run
 	return {
 		seed = sim.seed, started = 0, stats = sim.stats, intro = false, event = 0, freeUsed = true, revives = 0, window = 0, asked = false, called = {},
-		sim = sim, gift = false, next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {}, marks = {}, mark = 1, dug = {}, help = { 0, 0, 0 }, aid = 0,
+		sim = sim, gift = false, next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {}, marks = {}, mark = 1, dug = {}, help = { 0, 0, 0, 0 }, aid = 0,
 	}
 end
 
--- Пассажир попал: 1 в хранителя, 2 ему в морду, 3 в дикого зверя. Каюр впишет это в свою ленту. Возвращает, засчитано ли.
+-- Пассажир попал: 1 в хранителя, 2 ему в морду, 3 в дикого зверя, 4: прыгнул на хранителя сам. Каюр впишет это в свою ленту. Возвращает, засчитано ли.
 function Runs.help(player: Player, kind: number): boolean
 	local run = active[player]
-	if not run or run.halted or run.ending or run.sim.caught or run.sim.done then
+	if not run or run.halted or run.ending or run.sim.caught or run.sim.done or run.sim.quit then
 		return false
 	end
 	run.help[kind] += 1
 	-- Каждое пятое сбивает хранителя с ног: для предела расстояния эта прибавка разложена на все пять.
-	run.aid += if kind < 3 then Sim.AID[kind] + Sim.STAGGER / Sim.DAZE else 0
+	run.aid += Sim.AID[kind] + (if kind < 3 then Sim.STAGGER / Sim.DAZE else 0)
 	return true
 end
 -- Оба загрузились: часы заезда идут отсюда.
@@ -409,7 +409,7 @@ local function settle(player: Player, run: Run): Net.Result
 	data.Best = math.max(data.Best, distance)
 	data.Runs += 1
 	Leaderboard.Add(player, "Week", trip)
-	if s.caught or s.done then -- настоящий заезд кончается только поимкой или закрытыми воротами: сто метров и «финиш» дела не закрывают
+	if s.caught or s.done then -- настоящий заезд кончается только поимкой или закрытыми воротами: сто метров и прыжок с саней дела не закрывают
 		Quests.report(player, "run", 1)
 	end
 	Quests.report(player, "distance", trip)
@@ -462,7 +462,7 @@ local function start(player: Player, home: number?, pal: Player?): Net.Result
 		seed = seed, started = math.max(Runs.now(), rest[player] or 0), stats = stats, intro = intro,
 		event = if event > os.time() then event else 0, freeUsed = false, revives = 0, window = P.window(), asked = false, called = {},
 		sim = Sim.new(seed, stats, intro, done, home, open, calm), gift = not (data.Settings.l_mush or data.Settings.gift),
-		next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {}, marks = marks, mark = 1, dug = {}, help = { 0, 0, 0 }, aid = 0,
+		next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {}, marks = marks, mark = 1, dug = {}, help = { 0, 0, 0, 0 }, aid = 0,
 	}
 	P.trail[player] = P.window()
 	P.Away:Fire(player)

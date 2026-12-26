@@ -133,10 +133,12 @@ Net.On("Pair.Go", PairView.go)
 Net.On("Pair.Called", function()
 	RunView.revive()
 end)
--- Пассажир сошёл. До старта это отмена, в пути каюр едет дальше.
-Net.On("Pair.Off", function()
+-- Пассажир сошёл. До старта это отмена, в пути каюр едет дальше. leap: друг напоследок прыгает на хранителя.
+Net.On("Pair.Off", function(leap: boolean?)
 	if not PairView.active then
 		return
+	elseif leap and RunView.hop() then
+		Hud.toast(L.t("pair_leap", PairView.who()), nil, nil, true)
 	elseif PairView.began() then
 		Hud.toast(L.t("pair_left", PairView.who()), nil, nil, true)
 		PairView.drop()
@@ -159,7 +161,7 @@ RunView.landed = function()
 	end
 end
 Net.On("Pair.End", function(r: any)
-	if r.saved and RunView.active then
+	if r.gone and RunView.active then
 		fell = r
 		return
 	end
@@ -173,8 +175,9 @@ Net.On("Pair.End", function(r: any)
 	end
 end)
 PairView.quit = function()
-	if Net.Request("Pair.Leave").ok then
-		RunView.leave()
+	local r = Net.Request("Pair.Leave")
+	if r.ok and not (r.data and RunView.hop()) then
+		RunView.landed()
 	end
 end
 Hud.person = function(who: Player)

@@ -10,9 +10,10 @@ local Strike = require(script.Parent.Strike)
 local Hills = require(script.Parent.Hills)
 
 -- revive и gift тоже ввод: спасение после поимки и полная шкала рывка в уроке. Сервер проигрывает заезд по тем же нажатиям.
--- help: куда попал снежок пассажира (Pair): 1 в хранителя, 2 ему в морду, 3 в дикого зверя.
+-- help: куда попал снежок пассажира (Pair): 1 в хранителя, 2 ему в морду, 3 в дикого зверя. 4: пассажир сам прыгнул на хранителя.
+-- quit: каюр спрыгнул с саней, заезд окончен.
 -- steer: перескочить на полосу влево (-1) или вправо (1), duck: пригнуться, в прыжке это быстро вниз.
-export type Input = { steer: number, duck: boolean?, jump: boolean, nitro: boolean, revive: boolean?, gift: boolean?, help: number? }
+export type Input = { steer: number, duck: boolean?, jump: boolean, nitro: boolean, revive: boolean?, gift: boolean?, help: number?, quit: boolean? }
 export type Event = { kind: string, item: Track.Item?, value: number? }
 -- Погоня за диким зверем: zone — чей, x — где бежит, gap — на сколько впереди, meter — насколько приручён.
 export type Chase = { zone: number, pet: string, x: number, gap: number, meter: number, t: number, phase: number, rarity: number }
@@ -28,7 +29,7 @@ export type State = {
 	shields: number, coins: number, coinCount: number, eggs: { number }, combo: number, topCombo: number,
 	mud: number, magnet: number, wild: Chase?, wildNext: number, got: { number }, lost: number?,
 	revives: number, ghost: number, held: number, air: boolean, fly: boolean, -- fly: летим с трамплина над пропастью
-	 caught: boolean, done: boolean, zone: number,
+	 caught: boolean, done: boolean, quit: boolean, zone: number,
 	nearCount: number, smashCount: number, crashes: number, -- crashes: сколько раз врезался и потерял скорость
 	giant: Strike.Live?, giantNext: number, grace: number, -- кто сейчас бьёт и кто следующий. 0: великанов в этом заезде нет. grace: сколько ещё после удара хранитель не ловит
 	cue: { [number]: number }, live: { Track.Item }, vine: number, low: boolean, -- когда какое препятствие проснулось, какие сейчас живут, сколько ещё держит лоза, невесомость
@@ -83,7 +84,7 @@ function S.new(seed: number, stats: Balance.RunStats, intro: boolean?, done: { n
 		t = 0, d = from, x = 0, vx = 0, y = 0, vy = 0, v = 20,
 		lead = if intro then 60 else Balance.LEAD_START, slow = 0, boost = 0, nitro = 0, energy = 0.5,
 		shields = stats.shields, coins = 0, coinCount = 0, eggs = {}, combo = 0,
-		nearCount = 0, smashCount = 0, crashes = 0, revives = 0, ghost = 0, held = 0, air = false, fly = false, caught = false, done = false, zone = home or 1,
+		nearCount = 0, smashCount = 0, crashes = 0, revives = 0, ghost = 0, held = 0, air = false, fly = false, caught = false, done = false, quit = false, zone = home or 1,
 		giant = nil, giantNext = if intro or calm then 0 else 1, grace = 0,
 		aid = 0, dazed = 0,
 		cue = {}, live = {}, vine = 0, low = false,
@@ -214,7 +215,12 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	if input.gift then
 		s.energy = 1
 	end
-	if s.caught or s.done then
+	if s.caught or s.done or s.quit then
+		return events
+	end
+	if input.quit and not s.race and not s.intro then
+		s.quit = true
+		table.insert(events, { kind = "quit" })
 		return events
 	end
 	if input.help then
@@ -421,7 +427,7 @@ function S.toward(s: State, x: number): number
 end
 
 -- Снежок пассажира. Каждое попадание отбрасывает хранителя, каждое пятое сбивает его с ног. Дикого зверя он путает: тот быстрее даётся в руки.
-S.AID = { 1.8, 3 } -- на сколько отстанет: в тело, в морду
+S.AID = { 1.8, 3, 0, 8 } -- на сколько отстанет: в тело, в морду, от зверя ничего, от самого друга чуть меньше, чем от сбивающего снежка
 S.DAZE, S.STAGGER = 5, 9 -- какое попадание сбивает и на сколько это
 S.SHOVE = 18 -- отстаёт с такой скоростью, а не прыжком
 S.TEASE = 0.22 -- на сколько полнее круг приручения
@@ -430,6 +436,10 @@ function S.help(s: State, kind: number, events: { Event })
 		if s.wild then
 			s.wild.meter = math.min(1, s.wild.meter + S.TEASE)
 		end
+	elseif kind == 4 then
+		s.aid += S.AID[4]
+		table.insert(events, { kind = "leap" })
+		return
 	else
 		s.dazed += 1
 		s.aid += S.AID[kind]

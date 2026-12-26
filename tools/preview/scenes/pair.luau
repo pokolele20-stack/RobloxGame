@@ -1,4 +1,5 @@
 -- Сани на двоих, идёт настоящий код PairView: SCENE=pair strip.sh <что>_<мир>_<сани>. Кадров 30 в секунду.
+-- hop: друг сам прыгает на хранителя, его глазами, с _me глазами каюра. bail_<мир>_<сани>[_two|_near|_guest]: каюр спрыгивает: один, с другом, хранитель рядом, глазами друга.
 -- drive: сцена и старт у каюра. film: сцена у пассажира. shots: броски. stun: пятый удар подряд. catch: поимка и Бо. wild: дикий зверь впереди. seat: сани сбоку.
 local arg = string.split("--ARG", "_")
 if not snap then local Sim = require(game.ReplicatedStorage.Shared.Sim) local old = Sim.new Sim.new = function(...) s = old(...) return s end end
@@ -81,6 +82,28 @@ elseif what == "beside" then
 		if i % 20 == 0 then shot(`beside{i // 20}`, "3d") end
 	end
 	return done()
+elseif what == "bail" then
+	-- Каюр спрыгивает с саней.
+	local tape, i = {}, 1
+	local near, guest = table.find(arg, "near") ~= nil, table.find(arg, "guest") ~= nil
+	local function ride(drive)
+		if drive == nil then
+			mine.Head.Transparency = 0
+			RunView.begin(false, 5, stats, nil, nil, zone)
+			mine.Head.Transparency = 1
+		else
+			begin(drive)
+		end
+	end
+	local function feed() while tape[i] and tape[i].t + 0.1 <= clock do if tape[i].name == "Pair.Drive" then on["Pair.Tape"](tape[i][1], tape[i][2]) end i += 1 end end
+	hold = if near then 14 else 70
+	ride(if guest or table.find(arg, "two") then true else nil)
+	go(9) Hud.bail_()
+	if guest then
+		go(4) tape = wire wire = {} RunView.leave() clock = 0
+		ride(false) go(8.9, false, feed)
+	end
+	go(3.4, true, feed)
 elseif what == "drive" then
 	begin(true) go(5.4, true)
 elseif what == "film" then
@@ -112,7 +135,11 @@ else
 	end
 	go(6.5, false, feed)
 	for _, e in wire do if e.name == "Pair.Hit" then on["Pair.Help"](e[1]) end end
-	if what == "shots" then
+	if what == "hop" then
+		hold = tonumber(string.match("--ARG", "lead(%d+)") or "60")
+		go(1.5, false, feed) hold = nil RunView.hop()
+		go(if driver then 4 else 7, true, feed)
+	elseif what == "shots" then
 		if driver then
 			go(1.6, true, function(q) if q > 0.2 and q < 0.24 then PairView.thrown(1, 0.1, 0) end end)
 		else

@@ -15,8 +15,10 @@ local Rig = require(script.Parent.Rig)
 local Guard = require(script.Parent.Guard)
 local Double = require(script.Parent.Double)
 local Dive = require(script.Parent.Dive)
+local Hop = require(script.Parent.Hop)
 local DuelRider = require(script.Parent.DuelRider)
 local Film = require(script.Parent.PairFilm)
+local Kit = require(script.Parent.DiveKit)
 local PairTape = require(script.Parent.PairTape)
 local Man = require(script.Parent.SnowMan)
 local Move = require(script.Parent.SnowMove)
@@ -140,7 +142,7 @@ local function build()
 	end, { anchor = V2(1, 1) })
 	throwing.frame.Name = "Throw"
 	Ui.sticker(throwing.frame, "snow_mitt", UDim2.fromScale(0.5, 0.46), UDim2.fromOffset(150, 150))
-	off = Ui.button(safe, L.t("pair_off"), UDim2.new(0, 22, 1, -26), UDim2.fromOffset(150, 58), C.slate, function()
+	off = Ui.sure(safe, L.t("pair_off"), L.t("jump_sure"), UDim2.new(0, 22, 1, -26), UDim2.fromOffset(150, 58), function()
 		if PairView.quit then
 			PairView.quit()
 		end
@@ -174,7 +176,7 @@ end
 
 -- Поймали, а друг накидал достаточно: он может прыгнуть на хранителя. Каюр видит, что шанс есть, у друга кнопка.
 function PairView.can(s: Sim.State): boolean
-	return PairView.active and pal ~= nil and s.dazed >= Rules.NEED
+	return PairView.active and pal ~= nil and not Hop.on() and s.dazed >= Rules.NEED
 end
 function PairView.offer(on: boolean)
 	if leap then
@@ -281,7 +283,7 @@ end
 -- button: с кнопки, целиться нечем: летит в середину зверя.
 function PairView.throw(button: boolean?)
 	local f = film
-	if not PairView.active or PairView.drive or not pal or ready > 0 or toss or slip or dodge > 0.1 or f and f.t < f.down + Film.SIT - 0.1 or started == 0 then
+	if not PairView.active or PairView.drive or not pal or ready > 0 or toss or slip or Hop.on() or dodge > 0.1 or f and f.t < f.down + Film.SIT - 0.1 or started == 0 then
 		return
 	end
 	local view = Env.view()
@@ -387,6 +389,7 @@ local function hook(rig: Rig.Rig?, kicks: boolean)
 				Film.kick(film, o, foot)
 			end
 			sum(list, o, foot)
+			Hop.pose(rig, o)
 			Ammo.pose(rig, o, foot)
 			return nil
 		end
@@ -574,7 +577,10 @@ end
 local function want(s: Sim.State, party: any): Film.Flat
 	local drop: number? = party.drop
 	local p = rest()
-	if dodge > 0.1 then
+	if Hop.empty() then
+		-- Каюр спрыгнул, сани несут дальше: машет руками и ногами.
+		return Kit.flail(clock, 0.8)
+	elseif dodge > 0.1 then
 		-- Поймали: сжался у спины каюра, руки над головой.
 		local shake = 0.05 * sin(clock * 34)
 		return Film.flat({ hip = { 1.9, 1.8 }, knee = { 2.1, 2.0 }, arm = { 2.35 + shake, 2.35 - shake }, folds = { 1.5, 1.5 }, wide = { -0.25, -0.25 }, lean = 0.75, neck = -0.4 })
@@ -689,14 +695,14 @@ end
 -- Каюр: рулит, оглядывается, пригибается на рывке.
 local function steer(dt: number, s: Sim.State, party: any, phase: string)
 	local r = mate
-	if r then
-		local out = Sway.out(slip)
+	if r and not Hop.empty() then
+		local out = math.max(Sway.out(slip), Hop.glance())
 		Sway.driver(r, lurch, dt, s, party, { pose = if film and film.t < film.over then Film.driver(film) else nil, hug = dodge, cheer = cheer > 0, calm = phase == "won" or phase == "gate", back = out, side = if slip then slip.side else 1 })
 	end
 end
 -- Сани рванули два раза подряд: друга выбросило за борт. side: с какой стороны.
 function PairView.swerve(side: number)
-	if PairView.active and pal and not film and dodge < 0.1 then
+	if PairView.active and pal and not film and not Hop.on() and dodge < 0.1 then
 		slip = Sway.slip(side)
 		toss = nil
 		Fx.shake(if PairView.drive then 1.2 else 2.6)
@@ -706,7 +712,7 @@ end
 -- Снежок в руке: лепится за остаток паузы.
 local function hold(dt: number)
 	local d = pal
-	local up = d ~= nil and not slip and not (film and film.t < film.down + Film.SIT) and dodge < 0.1
+	local up = d ~= nil and not slip and not Hop.on() and not (film and film.t < film.down + Film.SIT) and dodge < 0.1
 	local t = toss
 	if t and not t.gone and d and t.t >= Rules.WIND then
 		local hand = Move.hand(d.model)
@@ -923,16 +929,40 @@ end
 function PairView.drop()
 	local d = pal
 	if d then
-		if not Dive.on() then
+		if not Dive.on() and not Hop.on() then
 			Man.puff(d.root.Position, 2)
 		end
 		Double.destroy(d)
 		pal = nil
 		full = 0
+		Hop.clear()
 		if film then
 			film.t = math.max(film.t, film.over)
 		end
 	end
+end
+-- Пассажир прыгает на хранителя сам. Каюр в это время едет: ему и строка, и хранитель, который отстанет в миг удара.
+function PairView.hop(s: Sim.State, party: any): boolean
+	local d = pal
+	if not d or Dive.on() or Hop.on() then
+		return false
+	end
+	toss, slip = nil, nil
+	Hop.play({
+		kind = "leap", who = d, pose = if #at > 0 then table.clone(at) else rest(), s = s, party = party, watch = not PairView.drive,
+		hit = function()
+			if Guard.rig then
+				wound(Guard.rig, 5, 1)
+			end
+			if PairView.drive then
+				PairView.help(4)
+			end
+		end,
+	})
+	return true
+end
+function PairView.mate(): DuelRider.Rider?
+	return mate
 end
 -- Есть ли пассажир: от этого зависит, какими кусками уходит лента.
 function PairView.riding(): boolean
@@ -1004,7 +1034,7 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 		park(true)
 	end
 	steer(dt, s, party, phase)
-	if not Dive.on() then -- в прыжке на хранителя друга ведёт сцена
+	if not Dive.on() and (not Hop.on() or Hop.empty()) then -- в прыжке на хранителя друга ведёт сцена
 		pose(dt, s, party, phase)
 	end
 	hold(dt)
@@ -1014,10 +1044,10 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 		return
 	end
 	-- Прицел и кнопки.
-	local free = phase == "ride" and film == nil
+	local free = phase == "ride" and film == nil and not Hop.on()
 	hope(if free then math.max(0, Rules.NEED - s.dazed) else -1)
 	throwing.frame.Visible, ring.Visible = free, free
-	off.frame.Visible = film == nil and not Dive.on()
+	off.frame.Visible = film == nil and not Dive.on() and not Hop.on()
 	local device = Controls.device()
 	UserInputService.MouseIconEnabled = not (free and device == "keys")
 	if not free then

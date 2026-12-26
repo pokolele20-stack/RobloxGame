@@ -23,7 +23,7 @@ local Duels = require(script.Parent.Duels)
 local T = Net.T
 local Pairs = {}
 
-type Pair = { driver: Player, guest: Player, built: number, ready: { [Player]: boolean }, on: boolean, hits: number, heads: number, last: number, saved: boolean }
+type Pair = { driver: Player, guest: Player, built: number, ready: { [Player]: boolean }, on: boolean, hits: number, heads: number, last: number, saved: boolean, gone: boolean } -- gone: уже не в санях, и ему заплачено
 local FILM = 14 -- через столько после прыжка пассажир свободен, даже если его экран об этом не сказал
 local pairs: { [Player]: Pair } = {} -- по каюру и по пассажиру
 
@@ -40,7 +40,7 @@ function Pairs.begin(driver: Player, guest: Player, world: number): boolean
 	if not r.ok then
 		return false
 	end
-	local pair: Pair = { driver = driver, guest = guest, built = Runs.now(), ready = {}, on = false, hits = 0, heads = 0, last = 0, saved = false }
+	local pair: Pair = { driver = driver, guest = guest, built = Runs.now(), ready = {}, on = false, hits = 0, heads = 0, last = 0, saved = false, gone = false }
 	pairs[driver], pairs[guest] = pair, pair
 	Runs.held[guest] = true
 	guest:SetAttribute("Running", true)
@@ -49,6 +49,16 @@ function Pairs.begin(driver: Player, guest: Player, world: number): boolean
 	Push("Pair.Start"):Fire(driver, { run = r.data, drive = true, id = Duels.id(guest), name = guest.DisplayName })
 	Push("Pair.Start"):Fire(guest, { run = r.data, drive = false, id = Duels.id(driver), name = driver.DisplayName, team = driver:GetAttribute("Team"), sled = driver:GetAttribute("Sled") })
 	return true
+end
+
+-- Пассажир летит на хранителя: каюр едет дальше один, а друг свободен, когда досмотрит свой полёт.
+local function away(pair: Pair)
+	pair.gone = true
+	task.delay(FILM, function()
+		if pairs[pair.guest] == pair then
+			free(pair)
+		end
+	end)
 end
 
 -- Пассажиру платят за те же метры, но не дороже, чем в мире, до которого он доезжал сам, и тем больше, чем чаще он попадал.
@@ -66,7 +76,7 @@ local function pay(pair: Pair, s: any)
 		coins = got
 		P.changed(guest)
 	end
-	Push("Pair.End"):Fire(guest, { coins = coins, distance = far, hits = pair.hits, heads = pair.heads, name = pair.driver.DisplayName, gate = s.done, saved = pair.saved })
+	Push("Pair.End"):Fire(guest, { coins = coins, distance = far, hits = pair.hits, heads = pair.heads, name = pair.driver.DisplayName, gate = s.done, saved = pair.saved, gone = pair.gone })
 end
 
 -- Заезд каюра кончился.
@@ -76,37 +86,44 @@ local function closed(driver: Player, run: any)
 		return
 	end
 	free(pair)
-	if not pair.saved then
+	if not pair.gone then
 		pay(pair, run.sim)
 	end
 end
--- Пассажир прыгнул на хранителя. Ему платят сразу, сани уезжают без него, а свободен он, когда досмотрит свой полёт.
+-- Пассажир прыгнул на хранителя, который поймал сани. Ему платят сразу.
 local function save(pair: Pair)
-	if pair.on and not pair.saved and pair.hits >= Rules.NEED and Runs.save(pair.driver) then
+	if pair.on and not pair.gone and pair.hits >= Rules.NEED and Runs.save(pair.driver) then
 		pair.saved = true
+		away(pair)
 		Push("Pair.Save"):Fire(pair.driver)
 		Push("Pair.Save"):Fire(pair.guest)
 		pay(pair, Runs.sim(pair.driver))
-		task.delay(FILM, function()
-			if pairs[pair.guest] == pair then
-				free(pair)
-			end
-		end)
 	end
 end
--- Пассажир вышел: каюр едет дальше один.
-local function leave(guest: Player)
+-- Пассажир выходит сам: на ходу прыгает на хранителя, и тот чуть отстаёт. Второй такой запрос значит, что он досмотрел свой полёт.
+-- lost: игрок ушёл из игры. Возвращает, будет ли прыжок.
+local function leave(guest: Player, lost: boolean?): boolean
 	local pair = pairs[guest]
-	if pair and pair.guest == guest then
+	if not pair or pair.guest ~= guest then
+		return false
+	elseif pair.gone then
 		free(pair)
-		if pair.saved then
-			return -- он уже прыгнул, каюр едет один
-		end
-		Push("Pair.Off"):Fire(pair.driver)
-		if not pair.on then
-			Runs.leave(pair.driver) -- заезд не начался: каюр тоже остаётся в лагере
-		end
+		return false
 	end
+	local s = Runs.sim(pair.driver)
+	local leap = pair.on and not lost and Runs.help(pair.driver, 4)
+	if leap then
+		away(pair)
+	else
+		free(pair)
+	end
+	Push("Pair.Off"):Fire(pair.driver, leap)
+	if pair.on then
+		pay(pair, s)
+	else
+		Runs.leave(pair.driver) -- заезд не начался: каюр тоже остаётся в лагере
+	end
+	return leap
 end
 
 local function go(pair: Pair)
@@ -169,7 +186,7 @@ function Pairs.Init()
 		args = { T.integer(0, 4), T.number(-4, 4), T.number(-4, 4) },
 		handler = function(player: Player, kind: number, x: number, y: number)
 			local pair = pairs[player]
-			if pair and pair.guest == player then
+			if pair and pair.guest == player and not pair.gone then
 				Push("Pair.Thrown"):Fire(pair.driver, kind, x, y)
 			end
 		end,
@@ -180,7 +197,7 @@ function Pairs.Init()
 		handler = function(player: Player, kind: number)
 			local pair = pairs[player]
 			local now = Runs.now()
-			if not pair or pair.guest ~= player or now - pair.last < Rules.COOL * 0.6 or not Runs.help(pair.driver, kind) then
+			if not pair or pair.guest ~= player or pair.gone or now - pair.last < Rules.COOL * 0.6 or not Runs.help(pair.driver, kind) then
 				return
 			end
 			pair.last = now
@@ -203,13 +220,14 @@ function Pairs.Init()
 		rate = { burst = 3, perSecond = 0.5 },
 		args = {},
 		handler = function(player: Player)
-			leave(player)
-			return Net.ok()
+			return Net.ok(leave(player))
 		end,
 	})
 	-- Почему слушаем дважды, написано в Runs. Уход каюра закрывает заезд, а тот сам отпускает пассажира.
 	local function listen()
-		Players.PlayerRemoving:Connect(leave)
+		Players.PlayerRemoving:Connect(function(player: Player)
+			leave(player, true)
+		end)
 	end
 	listen()
 	PlayerData.Loaded:Once(listen)

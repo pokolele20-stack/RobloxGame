@@ -35,6 +35,7 @@ local Guard = {
 	calm = false, -- идёт урок: хранитель держится дальше и не закрывает дорогу
 	stand = nil :: number?, -- сцена с другом: на таком расстоянии за санями он стоит до старта
 	center = false, -- за ним смотрит пассажир: бежит прямо за санями
+	prey = nil :: Vector3?, -- каюр спрыгнул: смотрит на него, а не на сани
 	rest = false, -- сцена у закрытых ворот: порычал и ждёт
 	STRIKE = 0.95, -- через сколько после броска лапа падает на сани
 	d = 0, -- где на дороге стоит
@@ -559,7 +560,7 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 		at *= CFrame.new(0, rig.height * 0.5, 0) * CFrame.Angles(breach, 0, 0) * CFrame.new(0, -rig.height * 0.5, 0)
 	end
 	-- Смотрит на того, кого ловит: на каюра, а когда камера у пассажира, на пассажира. Пока чихает и стирает снежок, не до него.
-	rig.anim.gaze = { at = Path.frame(s.d + (if Guard.center then -5 else 0), s.x, s.y + 6).Position, k = (if u < 0 then 0 else 0.95) * (1 - 0.7 * (rig.anim.busy or 0)) }
+	rig.anim.gaze = { at = Guard.prey or Path.frame(s.d + (if Guard.center then -5 else 0), s.x, s.y + 6).Position, k = (if u < 0 then 0 else 0.95) * (1 - 0.7 * (rig.anim.busy or 0)) }
 	Animator.step(rig, dt, at, mood, speed)
 end
 
