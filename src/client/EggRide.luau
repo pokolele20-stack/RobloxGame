@@ -251,7 +251,7 @@ local CHEST4: { Key } = tail(CHEST, 5, { { 0.645, V3(-0.87, 1.43, -1.4) }, { 0.7
 local CLASP4: { Key } = tail(CLASP, 5, { { 0.645, V3(-0.82, -0.25, 0.52) }, { 0.785, V3(-0.89, -0.23, 0.39) }, { 0.915, V3(-0.96, -0.17, 0.2) } })
 local HELP: { Key } = { { 0.915, V3(0.96, 0.15, 0.25) }, { 1.035, V3(0.98, -0.05, 0.2) }, { 1.145, V3(1, 0.02, 0.01) }, { 1.255, V3(1, 0.07, 0.05) }, { 1.365, V3(0.99, -0.06, 0.11) }, { 1.62, V3(0.9, -0.4, 0.05) } }
 -- Стартовые сани: где перила, куда упирается ближняя нога и как повёрнута подошва.
-local POST, BRACE, SOLE = V3(-2.12, -0.9, 1.12), V3(-2, -3.45, -0.45), V3(-0.75, 0.65, 0).Unit
+local POST, BRACE, SOLE = V3(-2.18, -0.9, 1.12), V3(-2, -3.45, -0.45), V3(-0.75, 0.65, 0).Unit
 local OOPS = flat({ hip = { 1.45, 1.35 }, knee = { 1.2, 1.05 }, arm = { 2.55, 2.55 }, folds = { 2.0, 2.0 }, wide = { 0.35, 0.35 }, lean = -0.05, neck = 0.2 })
 local SAD = flat({ hip = { 1.45, 1.35 }, knee = { 1.25, 1.1 }, arm = { 0.45, 0.45 }, folds = { 0.35, 0.35 }, wide = { 0.05, 0.05 }, lean = 0.5, neck = -0.35 })
 local CHEER = flat({ hip = { 1.35, 1.25 }, knee = { 1.05, 0.95 }, arm = { 2.85, 2.85 }, folds = { 0.15, 0.15 }, wide = { 0.18, 0.18 }, lean = -0.2, neck = 0.4 })
@@ -659,7 +659,7 @@ local function stand(m: Me, root: CFrame)
 		local near_, far = if side < 0 then "LF" else "RF", if side < 0 then "RF" else "LF"
 		local h, t = m.reach, if m.mode == "grab" then m.t else 0
 		local x = if h < 0.07 or t > 1.2 then 0.3 elseif t > 0.4 or h < 0.3 then -0.6 else -1.2 -- переступает к краю вслед за тазом: иначе нога тянула бы его назад
-		put(far, "far" .. x, over(side, V3(x, m.nest[3] - (if x < -1 then 0.13 elseif x < 0 then 0.1 else 0), m.nest[4])), 0.24, 0.2)
+		put(far, "far" .. x, over(side, V3(x, m.nest[3] - (if x < -1 then 0.13 elseif x < 0 then 0.08 else 0), m.nest[4])), 0.24, 0.2)
 		if t > 0.5 or h < 0.17 then
 			local out = t > 0 and t < 1.02
 			put(near_, if out then "edge" else "ledge", over(side, V3(if out then -1.42 else -0.75, m.nest[3] - (if out then 0.07 else 0), m.nest[4])), 0.28, 0.2)
@@ -695,7 +695,7 @@ end
 -- Голова и грудь отодвигают яйцо от себя: у каждого тела они свои.
 local function aside(m: Me, d: any, chest: CFrame, head: CFrame, extra: { any }?): Vector3
 	local at, trunk = m.at, d.model:FindFirstChild("UpperTorso") or d.model:FindFirstChild("Torso")
-	local all: { any } = { { chest, trunk.Size / 2, if d.knees then nil else -0.06 }, { head, d.model.Head.Size / 2 } }
+	local all: { any } = { { chest, trunk.Size / 2, if d.knees then nil else -0.06 }, { head, d.model.Head.Size / 2, 0.02 } }
 	for _, b in extra or {} do
 		table.insert(all, b)
 	end
@@ -760,8 +760,8 @@ local function cling(m: Me, d: any, body: CFrame)
 						-- Две ладони с разных сторон тянут яйцо каждая к себе и не дотягиваются обе: дальше сомкнутся сами.
 						m.slack[limb] = clamp(m.slack[limb] + (gap + 0.02) * min(1, m.c.dt * 14) * (if st.step >= 1 then 1 else 0), -0.12, 0.3)
 					end
-					-- От 0 до 0,08 вглубь ладонь просто лежит: иначе две руки тянут яйцо каждая к себе.
-					move += far.Unit * clamp(if gap > 0 then gap + 0.04 else min(gap + 0.08, 0), -0.6, 0.6) * ease(st.w) * max(ease(st.step), 1 - max(0, abs(gap) - 0.1) / 0.3) -- почти коснулась: уже держит
+					-- От 0 до 0,06 вглубь ладонь просто лежит: иначе две руки тянут яйцо каждая к себе.
+					move += far.Unit * clamp(if gap > 0 then gap + 0.04 else min(gap + 0.06, 0), -0.6, 0.6) * ease(st.w) * max(ease(st.step), 1 - max(0, abs(gap) - 0.1) / 0.3) -- почти коснулась: уже держит
 				end
 			end
 		end
@@ -1232,7 +1232,7 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 		if m.how == 4 and (m.mode == "air" or m.mode == "catch") then
 			put[1] -= 0.07 * m.way * (if m.mode == "air" then ease((m.arc - 0.45) / 0.2) else 1 - ease((m.t - 0.7) / 0.4))
 		end
-		put[2] += 0.05 * (if m.mode == "hold" then ease(m.t / 0.3) elseif m.mode == "air" then 1 - ease(m.arc / 0.1) else 0)
+		put[2] += 0.05 * (if m.mode == "hold" then ease(m.t / 0.3) elseif m.mode == "air" then 1 - ease(m.arc / 0.1) elseif m.mode == "catch" then ease((m.t - WAYS[m.how].long + 0.5) / 0.3) else 0)
 	end
 	put[2] += upright(m)
 	if not d.knees and m.mode ~= "roll" then
@@ -1246,7 +1246,7 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 		goal[11] += 0.3 * half_
 		put[3] -= 0.35 * half_
 	end
-	put[3] -= (if d.knees then 0.9 else 1.7) * max(0, -goal[11]) -- за спиной спинка саней: откидывается, подав таз от неё. R6 целиком, от самых бёдер
+	put[3] -= (if d.knees then 1 else 1.7) * max(0, -goal[11]) -- за спиной спинка саней: откидывается, подав таз от неё. R6 целиком, от самых бёдер
 	m.c.mark.fast, m.c.mark.turns = 10.3, 10
 	local shell = if m.mode == "roll" or m.mode == "lost" or m.pop then nil else m.shell
 	-- Локтям мешают скорлупа и, пока он висит за бортом, сами сани. outer: с какой стороны висит.
