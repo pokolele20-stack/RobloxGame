@@ -15,8 +15,8 @@ local STEP, PULLS, STIFF = 1 / 120, 8, 0.14 -- STIFF: ремень гнётся 
 local SLACK = 1.015 -- в руках ремень почти натянут
 local LEATHER = Color3.fromHex("5E2F17")
 export type Rope = any
--- air: 0 едут, 1 в полёте. hold: насколько конец в руке. goal, lure: куда и как сильно сносит свободный конец, чтобы рука его там застала. floor: ниже чего верёвке нельзя (оси base).
-export type Pull = { from: Vector3, hand: Vector3, hold: number, air: number, toss: Vector3?, goal: Vector3, lure: number, floor: (Vector3) -> number }
+-- air: 0 едут, 1 в полёте. hold: насколько конец в руке. goal, lure: куда и как сильно сносит свободный конец, чтобы рука его там застала. floor: ниже чего верёвке нельзя, wall: левее чего нельзя, там тела (оси base).
+export type Pull = { from: Vector3, hand: Vector3, hold: number, air: number, toss: Vector3?, goal: Vector3, lure: number, floor: (Vector3) -> number, wall: ((Vector3) -> number)? }
 
 function Rope.new(phase: number): Rope
 	local self: any = setmetatable({ parts = {}, p = {}, q = {}, a = V3(), b = V3(), seg = 0, rest = 0, t = 0, tip = V3(), phase = phase }, Rope)
@@ -109,6 +109,16 @@ function Rope.step(self: Rope, dt: number, base: CFrame, o: Pull, thick: number)
 					local fix = d * ((least - far) / far * 0.5)
 					p[k - 1] -= if k == 2 then V3() else fix
 					p[k + 1] += fix
+				end
+			end
+		end
+		local wall = o.wall
+		if wall then
+			for k = 2, if o.hold > 0.7 then LAST else LAST + 1 do -- у ладони ремень ведёт рука
+				local push = (wall(p[k]) - p[k].X) * 0.35
+				if push > 0 then
+					p[k] += V3(push, 0, 0)
+					q[k] += V3(push * 0.9, 0, 0) -- огибает тело, а не отскакивает
 				end
 			end
 		end

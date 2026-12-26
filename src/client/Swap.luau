@@ -73,6 +73,30 @@ local function top(at: Vector3): number
 	end
 	return if at.Z < -2.9 then 5.6 elseif at.Z > 2.5 then 5.9 else 3.2
 end
+-- Тела в полёте: ремень летит справа от них и огибает, а не идёт насквозь. Зазор вдоль ремня в пол-звена, иначе он срежет угол между узлами.
+local function bodies(base: CFrame, o: Scene): (Vector3) -> number
+	local list: { { at: Vector3, half: Vector3 } } = {}
+	for _, d in { (o.old :: Body).d, o.new.d } do
+		for _, part in if d.gone then {} else d.model:GetChildren() do
+			if part:IsA("BasePart") and part.Transparency < 1 and not part.Name:find("Hand") then
+				local at, h = base:ToObjectSpace(part.CFrame), part.Size / 2
+				local x, y, z = at.XVector * h.X, at.YVector * h.Y, at.ZVector * h.Z
+				table.insert(list, { at = at.Position, half = x:Abs() + y:Abs() + z:Abs() })
+			end
+		end
+	end
+	return function(at: Vector3): number
+		local least = -60
+		for _, b in list do
+			local off = (at - b.at):Abs() - b.half
+			local far = math.max(off.Y, off.Z) - 0.7
+			if far < 1 then
+				least = math.max(least, b.at.X + b.half.X + 0.3 - 3 * math.max(far, 0) ^ 2)
+			end
+		end
+		return least
+	end
+end
 -- driver: у кого они сейчас в руках
 local function rope(dt: number, driver: Double.Double?, party: any, on: boolean)
 	local pull = party.pets[1]
@@ -101,6 +125,7 @@ local function rope(dt: number, driver: Double.Double?, party: any, on: boolean)
 		local here = tilt * at
 		return at.Y + top(here) - here.Y
 	end
+	local wall = if o and o.move and o.old and o.q > LET then bodies(base, o) else nil
 	for i, r in reins do
 		local side = if i == 1 then -1 else 1
 		local near = if pair and pair.row == pull.row and (pair.lane > 0) == (side > 0) then pair else pull
@@ -115,17 +140,19 @@ local function rope(dt: number, driver: Double.Double?, party: any, on: boolean)
 			local palm, other = new.d and Move.hand(new.d.model, "Right"), new.d and Move.hand(new.d.model, "Left")
 			if o.q <= LET and left and right then
 				-- Правая ушла на спинку: оба ремня в левой.
-				tip = if i == 1 then left else right:Lerp(left, ease((o.q + 0.95) / 0.2))
+				local u = ease((o.q + 0.95) / 0.2)
+				tip = if i == 1 then left else right:Lerp(left, u) + party.frame.LookVector * 1.3 * sin(pi * u ^ 1.6) -- перекладывает перед собой, не сквозь руку
 			elseif palm and other then
 				-- Летят сами, у самой ладони их уже ведёт рука.
 				hold = ease((o.q - GRIP + 0.04) / 0.04)
 				tip = if i == 1 then palm:Lerp(other, ease((o.q - PASS) / 0.14)) else palm
+				tip += party.frame.LookVector * 0.6 * (1 - hold) -- в ладонь входит спереди
 			end
 		elseif hand then
 			tip = hand
 		end
 		r:step(span, base, {
-			from = from, hand = tip, hold = hold, air = air, floor = floor, goal = party.frame * V3(1.1 + 0.25 * side, 7 + 0.5 * ease(((if o then o.q else 0) - 0.8) / 0.1), -2.3), lure = if o then 14 * ease(o.q / 0.2) + 380 * ease((o.q - 0.5) / 0.35) else 0,
+			from = from, hand = tip, hold = hold, air = air, floor = floor, wall = wall, goal = party.frame * V3(1.1 + 0.25 * side, 7 + 0.5 * ease(((if o then o.q else 0) - 0.8) / 0.1), -2.3), lure = if o then 14 * ease(o.q / 0.2) + 380 * ease((o.q - 0.5) / 0.35) else 0,
 			toss = if o and o.did.go and not thrown then V3(0.4 + side, 1, 0) else nil,
 		}, 0.11 * math.max(0.05, shown))
 	end
