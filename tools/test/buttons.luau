@@ -2823,6 +2823,8 @@ end
 -- 12а. Гонка вдвоём. Сосед без экрана: его кнопки и ленту нажимает проверка, сервер между ними настоящий.
 ---------------------------------------------------------------------------
 local function duel()
+--RACER
+	Racer = Racer(server.require(RS.Shared.Sim))
 	local FAST = 1.8 -- быстрее нельзя: куски лент пойдут чаще, чем принимает сервер
 	local friend = newPlayer("Friend", 102)
 	friend.mute, friend.Parent = true, Players
@@ -2913,6 +2915,7 @@ local function duel()
 			return
 		end
 		local s, reel, me = Rules.new(start.seed, start.world), TapeS.new(), {}
+		local bot = Racer.new(0.2, 0.01, math.random)
 		wheel = me
 		task.spawn(function()
 			local t = 0
@@ -2920,27 +2923,7 @@ local function duel()
 				task.wait()
 				while t < View.now() - go and not s.caught and not s.done and not (held and t > 4) do
 					t += 1 / 60
-					local want, first = s.x, nil
-					for index = s.d // 200, (s.d + 150) // 200 do
-						for _, it in SimS.chunk(s, index) do
-							if (it.kind == "block" or it.kind == "roller") and it.d > s.d + 3 and it.d < s.d + 140 and (not first or it.d < first.d) then
-								first = it
-							end
-						end
-					end
-					local top = -1e9
-					for x = -22, if first and good then 22 else -23, 4 do
-						local open = 11
-						for _, it in SimS.chunk(s, first.d // 200) do
-							if (it.kind == "block" or it.kind == "roller") and math.abs(it.d - first.d) < 7 then
-								open = math.min(open, math.abs(SimS.itemX(it, s.t + (it.d - s.d) / s.v) - x))
-							end
-						end
-						if open * 10 - math.abs(x - s.x) > top then
-							want, top = x, open * 10 - math.abs(x - s.x)
-						end
-					end
-					local dt, eaten = TapeS.write(reel, 1 / 60, 1 / 60, { steer = if good then SimS.toward(s, want) else 0, jump = false, nitro = good and s.energy > 0.8 })
+					local dt, eaten = TapeS.write(reel, 1 / 60, 1 / 60, if good then Racer.input(bot, s) else { steer = 0, jump = false, duck = false, nitro = false })
 					TapeS.ride(s, dt, eaten)
 					if reel.age >= Rules.PIECE or s.caught or s.done then
 						says("Duel.Tape", TapeS.cut(reel, s))
@@ -2966,25 +2949,8 @@ local function duel()
 	player.CharacterAdded:Fire(fresh)
 	check("гонка: сброс персонажа её не ломает", till(function() return fresh.HumanoidRootPart.Anchored end) and RunView.active)
 	C.speed = FAST
-	-- Правит прямо в ближайшее препятствие, чтобы поймали за отведённое время.
-	local out = till(function()
-		local s, near = C.sim, nil
-		for k = 0, 1 do
-			for _, it in SimS.chunk(s, math.floor(s.d / 200) + k) do
-				if it.d > s.d + 6 and it.d < s.d + 160 and (not near or it.d < near.d) and ({ block = 1, roller = 1, swing = 1, pulse = 1, ball = 1, column = 1, vine = 1, pit = 1, flame = 1 })[it.kind] then
-					near = it
-				end
-			end
-		end
-		local side = if near then SimS.toward(s, near.x) else 0
-		if side ~= 0 then
-			local key = { UserInputType = Enum.UserInputType.Keyboard, KeyCode = if side > 0 then Enum.KeyCode.D else Enum.KeyCode.A, Position = Vector3.zero }
-			C.input.InputBegan:Fire(key, false)
-			C.input.InputEnded:Fire(key, false)
-			task.wait(0.15)
-		end
-		return named("Leave")
-	end, 33)
+	-- Стоит на своей полосе и ничего не жмёт: длинные стены и балки перегораживают всю дорогу, и хранитель догоняет самое позднее через 20 секунд гонки.
+	local out = till(function() return named("Leave") end, 33)
 	check("гонка: пойман, жду второго", out and till(function() return shows(L.t("duel_watch", "Friend"), "Duel") end), screenNow())
 	C.speed = 1
 	tap("гонка: сдаться", out, function() return not RunView.active and go() end, 3)

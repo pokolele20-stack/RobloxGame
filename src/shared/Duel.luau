@@ -24,7 +24,8 @@ local D = {
 	HOUR = 3600,
 	COOL = { 60, 180, 600 }, -- отказал или не ответил: через сколько его можно звать снова, с каждым разом дольше
 	BACK = { 15, 60, 180 }, -- отозвал вызов сам: первый раз сразу, дальше через столько
-	SLED = "sled_husky",
+	SLED = "sled_husky", -- сани обоих
+	TEAM = "storm_wolf:normal:1,storm_wolf:normal:1", -- и упряжка обоих, в записи Party.parse: два невысоких волка, под балкой проходят не пригибаясь
 }
 
 -- Сани и звери у обоих одни и те же. Прокачка, свои питомцы и мир на езду не действуют.
@@ -47,6 +48,7 @@ end
 
 -- Трасса гонки: шесть участков, каждый следующий труднее. Участок набран из связок в случайном порядке: наизусть трассу не выучить, а умение переносится.
 -- from: откуда участок, gap: шаг между рядами в начале и в конце, studs. ramp: участок открывает трамплин.
+type Leg = { id: string, from: number, gap: { number }, ramp: boolean? }
 export type Row = { d: number, kind: string, items: { Track.Item } } -- kind: turn, jump, duck, move, ramp
 export type Course = { rows: { Row }, chunks: { [number]: { Track.Item } } }
 D.LEGS = {
@@ -56,7 +58,7 @@ D.LEGS = {
 	{ id = "combo", from = 2700, gap = { 73, 62 } },
 	{ id = "moving", from = 3700, gap = { 71, 60 }, ramp = true },
 	{ id = "last", from = 4700, gap = { 60, 48 }, ramp = true },
-}
+} :: { Leg }
 D.END = 9600 -- дальше за минуту не уехать
 -- Связки. Буква это ряд: L C R открытая полоса (остальные две закрыты), l c r закрытая полоса, a полоса, по которой ехали, b соседняя от неё, z дальняя,
 -- J стена через всю дорогу (прыжок), D балка (пригнуться), M каток поперёк, W два катка навстречу, + коврик ускорения перед закрытой полосой.
@@ -212,6 +214,10 @@ local function after(s: Sim.State, events: { Sim.Event })
 			craft.duck = s.t
 		elseif e.kind == "crash" then
 			craft.bad = craft.at
+			local row = craft.rows[craft.at]
+			if row then
+				craft.hurt[row.kind] = (craft.hurt[row.kind] or 0) + 1
+			end
 		elseif e.kind == "nitro" and s.fly then
 			s.nitro *= 1.5 -- рывок в полёте с трамплина длится дольше
 		end
@@ -254,11 +260,22 @@ function D.race(): Sim.Race
 	return { time = D.TIME, chunk = D.chunk, pace = D.pace, speed = D.speed, after = after }
 end
 
+-- Для листа итога: сколько ударов, лучшая серия и на чём бился чаще всего.
+function D.score(s: Sim.State): { hits: number, top: number, worst: string? }
+	local worst: string?, most = nil, 1 -- один удар ещё не привычка
+	for kind, n in s.craft.hurt do
+		if n > most or n == most and worst and kind < worst then
+			worst, most = kind, n
+		end
+	end
+	return { hits = s.crashes, top = s.topCombo, worst = worst }
+end
+
 -- Состояние гонщика. world: мир его дорожки, на езду не влияет.
 function D.new(seed: number, world: number): Sim.State
 	local s = Sim.new(seed, D.STATS)
 	s.race, s.home, s.zone, s.energy = D.race(), world, world, 0
-	s.craft = { rows = D.course(seed).rows, at = 1, jump = -9, duck = -9, bad = 0 }
+	s.craft = { rows = D.course(seed).rows, at = 1, jump = -9, duck = -9, bad = 0, hurt = {} }
 	return s
 end
 

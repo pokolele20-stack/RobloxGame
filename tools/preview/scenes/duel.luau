@@ -1,4 +1,4 @@
--- Гонка вдвоём кадрами. duel:<мой мир>:<его мир>[:ru][:phone]:<часть>, часть: line выезд и отсчёт, ride езда рядом, catch поимка, early поимка до решённого исхода, back соперник отстаёт, mine поймали меня, end награждение, near каюры крупно. Все сразу в один ответ облака не влезают.
+-- Гонка вдвоём кадрами. duel:<мой мир>:<его мир>[:ru][:phone]:<часть>, часть: line выезд и отсчёт, ride езда рядом, catch поимка, early поимка до решённого исхода, back соперник отстаёт, late трудная вторая половина, mine поймали меня, end награждение, near каюры крупно, side:<jump|duck|move|ramp>[:eyes] ряд этого вида по мигам: сбоку или глазами игрока. Все сразу в один ответ облака не влезают.
 local arg = string.split("--ARG", ":")
 local mineW, hisW = tonumber(arg[1]) or 1, tonumber(arg[2]) or 3
 local has = function(w) return table.find(arg, w) ~= nil end
@@ -21,6 +21,30 @@ if has("ride") then
 	local Path = mod("Path")
 	cam.CFrame = CFrame.lookAt(Path.frame(1600 + mySim.d - 90, 40, 95).Position, Path.frame(1600 + mySim.d + 60, 40, 0).Position) cam.FieldOfView = 70
 	shot(`d{tail}_top`, "3d")
+end
+-- Трудные участки глазами игрока: связки, катки, конец.
+if has("late") then
+	begin(SEED)
+	local at = 0
+	for i, x in { 30, 41, 50, 54 } do run(Rules.LEAD_IN * (if i == 1 then 1 else 0) + x - at) at = x shot(`d{tail}_l{i}`) end
+end
+if has("side") then
+	local kind = if has("jump") then "jump" elseif has("duck") then "duck" elseif has("ramp") then "ramp" else "move"
+	begin(SEED)
+	run(Rules.LEAD_IN + 0.1)
+	local cam, Path = WS.CurrentCamera, mod("Path")
+	-- Первый ряд нужного вида. Мигов пять: от замаха до посадки. Больше в один ответ облака не влезает.
+	local row
+	for _, r in mySim.craft.rows do if r.kind == kind and r.d > mySim.d + 60 then row = r break end end
+	local far = if kind == "ramp" then { -8, 14, 50, 90, 125 } else { -30, -12, 0, 12, 30 }
+	for _ = 1, 60 * FPS do if mySim.d > row.d - 60 or mySim.caught then break end tick() end
+	if has("eyes") then shot(`d{tail}_{kind}_game`) end
+	for i, at in far do
+		for _ = 1, 8 * FPS do if mySim.d >= row.d + at or mySim.caught then break end tick() end
+		if has("eyes") then if i < 4 then shot(`d{tail}_{kind}_game{i + 1}`) end continue end
+		cam.CFrame = CFrame.lookAt(Path.frame(1600 + mySim.d + 8, if mySim.x < 0 then mySim.x + 34 else mySim.x - 34, 8).Position, Path.frame(1600 + mySim.d + 8, mySim.x, 5 + mySim.y * 0.5).Position) cam.FieldOfView = 60
+		shot(`d{tail}_{kind}_{i}`, "3d")
+	end
 end
 if has("near") then
 	begin(SEED)
@@ -88,7 +112,7 @@ if has("end") then
 		begin(SEED) run(Rules.LEAD_IN + 3)
 		mySim.t = 59.9 his.t = 59.9
 		run(1.2)
-		DuelView.finish({ result = how, mine = 7421, his = if how == "won" then 7388 elseif how == "draw" then 7421 else 7502, coins = if how == "won" then 5000 elseif how == "draw" then 100 else 50, cup = how == "won", wins = 5, paid = true, real = true, left = false })
+		DuelView.finish({ ran = { hits = 2, top = 61 }, hisRan = { hits = 3, top = 48 }, worst = if how == "won" then nil elseif how == "lost" then "duck" else "move", result = how, mine = 7421, his = if how == "won" then 7388 elseif how == "draw" then 7421 else 7502, coins = if how == "won" then 5000 elseif how == "draw" then 100 else 50, cup = how == "won", wins = 5, paid = true, real = true, left = false })
 		run(3.5) wait(0.1)
 		local at = 0
 		for k, x in { 0.5, 1.2, 2.4, 4 } do run(x - at) at = x if i == 1 or k > 2 then shot(`d{tail}_{how}{k}`) end end

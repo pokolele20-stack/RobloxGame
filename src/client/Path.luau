@@ -3,11 +3,11 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Track = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Track"))
 -- fore и lane сдвигают вперёд и вбок всё, что ставится через Path.frame: так гонка вдвоём рисует дорожку соперника. Обычно нули.
-local Path = { fore = 0, lane = 0 }
+local Path = { fore = 0, lane = 0, flat = false } -- flat: трасса без горок
 Path.START_Z = -190
 -- plain: земля вокруг горки, а не сама горка.
 function Path.frame(d: number, x: number?, y: number?, plain: boolean?): CFrame
-	plain = plain or Path.fore ~= 0 -- в гонке вдвоём горок нет
+	plain = plain or Path.flat -- в гонке вдвоём горок нет
 	d += Path.fore
 	local cx, cy = Track.curve(d, plain)
 	local ax, ay = Track.curve(d - 3, plain)

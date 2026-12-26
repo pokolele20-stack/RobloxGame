@@ -2,11 +2,12 @@
 # Запускает Luau-скрипт в месте без Studio и печатает состояние, результат и логи.
 # Запуск: bash tools/roblox/run_luau.sh script.luau
 # RBX_VERSION=<номер> исполняет эту версию места, без него последнюю опубликованную.
+# Строка --RACER в скрипте заменяется ездоком для гонки вдвоём (tools/test/racer.luau).
 # Место не сохраняется: всё, что скрипт создал в игре, исчезает после задачи. Ассеты, созданные через AssetService, остаются.
 set -euo pipefail
 . "$(dirname "$0")/common.sh"
 body=$(mktemp)
-python3 -c 'import json,sys; json.dump({"script": open(sys.argv[1], encoding="utf-8").read()}, open(sys.argv[2], "w"))' "$1" "$body"
+python3 -c 'import json,sys; r = open(sys.argv[3], encoding="utf-8").read(); json.dump({"script": open(sys.argv[1], encoding="utf-8").read().replace("--RACER", "local Racer = (function()\n" + r + "\nend)()")}, open(sys.argv[2], "w"))' "$1" "$body" "$(dirname "$0")/../test/racer.luau"
 # Слишком частые задачи Roblox отклоняет: ждём и пробуем снова.
 for _ in $(seq 1 40); do
 r=$(rbx -X POST -H 'Content-Type: application/json' --data-binary @"$body" "$API/cloud/v2/universes/$RBX_UNIVERSE/places/$RBX_PLACE${RBX_VERSION:+/versions/$RBX_VERSION}/luau-execution-session-tasks")
