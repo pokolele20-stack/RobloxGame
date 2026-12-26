@@ -501,8 +501,9 @@ do
 			n.chest += V3(0, 0.12 * sin((q - 0.5) * 17 - 0.3) * on, 0)
 			n.jaw -= 0.25 * on
 			local see = hill(q, 1.4, 1.65, 2.5, 2.9)
-			n.p += V3(0.2 * h.m, -0.2 * (1 - clamp((h.size.Y - 7) / 2, 0, 1)), 0.3) * see
-			n.chest += V3(0.04, 0, 0) * see
+			local high = clamp((h.size.Y - 7) / 2, 0, 1)
+			n.p += V3(0.2 * h.m, -0.2 * (1 - high), 0.3) * see
+			n.chest += V3(0.04 + 0.06 * high, 0, 0) * see
 			n.neck += 0.1 * see
 			n.tilt += 0.34 * h.m * see
 			n.look += 0.12 * h.m * see
