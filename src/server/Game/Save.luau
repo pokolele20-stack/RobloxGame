@@ -9,6 +9,7 @@ local PetData = require(Shared.PetData)
 local Eggs = require(Shared.Eggs)
 local QuestPool = require(Shared.QuestPool)
 local Zones = require(Shared.Zones)
+local Lesson = require(Shared.Lesson)
 local Config = require(ReplicatedStorage:WaitForChild("LihFolkConfig")) :: any
 local P = require(script.Parent.Profile)
 
@@ -80,6 +81,9 @@ function Save.check(all: { [string]: any }): { string }
 	end
 	for name in data.Boosts do
 		number(data.Boosts, name, 0, 1e11)
+	end
+	for id in data.Learned do
+		number(data.Learned, id, 0, Lesson.SHOWS, true)
 	end
 	local tag = data.Tag
 	if tag ~= nil and (type(tag) ~= "table" or type(tag.Text) ~= "string" or #tag.Text > 200 or type(tag.Color) ~= "string" or not string.match(tag.Color, "^%x%x%x%x%x%x$")) then

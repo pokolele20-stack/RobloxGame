@@ -32,8 +32,10 @@ function P.place(which: string, from: number, pace: number, rand: () -> number, 
 	end
 	if which == "ball" then
 		-- Комья с двух сторон. Каждый к приезду саней катится через свою полосу.
-		add("ball", from, a * LANE, WIDE, 12, 0).phase = side
-		add("ball", from + pace * 1.15, b * LANE, WIDE, 12, 0).phase = -side
+		-- По соседству с проходом ком приходит с другой от него стороны: иначе он катился бы сквозь упряжку, она впереди саней.
+		for i, lane in { a, b } do
+			add("ball", from + (i - 1) * pace * 1.15, lane * LANE, WIDE, 12, 0).phase = if (lane < c) == (math.abs(lane - c) == 1) then 1 else -1
+		end
 		coins(from - 14, c * LANE, 5)
 		return from + pace * 1.15
 	elseif which == "thin" then

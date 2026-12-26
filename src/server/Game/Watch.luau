@@ -13,6 +13,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared.Balance)
 local Zones = require(Shared.Zones)
+local Lesson = require(Shared.Lesson)
 local Plots = require(Shared.Plots)
 local Config = require(ReplicatedStorage:WaitForChild("LihFolkConfig")) :: any
 local Secrets = require(ServerStorage:WaitForChild("LihFolkSecrets")) :: any
@@ -316,6 +317,12 @@ function Watch.loaded(player: Player, profile: any)
 		mark.Fair = true
 		local stats = Balance.runStats(if data.Rebirths > 0 then Balance.MAX_STAT else data.Speed, data.Up, Balance.bestSled(data.Sleds))
 		data.Best = math.min(data.Best, math.floor((Balance.maxDistance(stats, 900, 5))))
+	end
+	-- Уроки препятствий появились 26.12.2026. Кто уже проехал мир, его препятствия знает.
+	if not mark.Taught then
+		mark.Taught = true
+		data.Learned = Lesson.passed(data.Best)
+		PlayerData.MarkDirty(profile)
 	end
 end
 

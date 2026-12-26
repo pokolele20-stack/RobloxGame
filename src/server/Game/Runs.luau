@@ -14,6 +14,7 @@ local PetData = require(Shared.PetData)
 local Weather = require(Shared.Weather)
 local Zones = require(Shared.Zones)
 local Sim = require(Shared.Sim)
+local Lesson = require(Shared.Lesson)
 local Tape = require(Shared.Tape)
 local Snow = require(Shared.Snow)
 local Pair = require(Shared.Pair)
@@ -334,6 +335,11 @@ local function settle(player: Player, run: Run): Net.Result
 	if not data then
 		return Net.fail("NoRun")
 	end
+	-- Показанный урок засчитан и в самом коротком заезде: иначе прощённый удар можно было бы получать снова и снова.
+	for id, n in s.learned do
+		data.Learned[id] = n
+		P.changed(player)
+	end
 	-- Друг прыгал сам, возвращать нечего.
 	-- Зов возвращается, если в ленте его нет (игрок сдался или вышел, пока Бо был в пути) или закрытые ворота съели больше половины его времени.
 	local wasted = s.done and s.revives > 0 and s.held > Balance.HELD / 2
@@ -452,6 +458,7 @@ local function start(player: Player, home: number?, pal: Player?): Net.Result
 	local done = if data.Wild.Window >= P.window() then data.Wild.Got else {}
 	-- Погоня из фильма засчитана первым заездом. В следующем великаны ещё спят, со второго настоящего просыпаются.
 	local calm = data.Runs < 2
+	local learn = Lesson.left(data.Learned, data.Settings)
 	local marks, mine = {}, paid[player] or {}
 	for _, mark in if intro then {} else Fallen.marks(seed) do
 		if mark.d > Balance.startAt(home :: number) + 60 and not mine[`{seed}:{mark.d}`] then
@@ -461,13 +468,13 @@ local function start(player: Player, home: number?, pal: Player?): Net.Result
 	active[player] = {
 		seed = seed, started = math.max(Runs.now(), rest[player] or 0), stats = stats, intro = intro,
 		event = if event > os.time() then event else 0, freeUsed = false, revives = 0, window = P.window(), asked = false, called = {},
-		sim = Sim.new(seed, stats, intro, done, home, open, calm), gift = not (data.Settings.l_mush or data.Settings.gift),
+		sim = Sim.new(seed, stats, intro, done, home, open, calm, learn), gift = not (data.Settings.l_mush or data.Settings.gift),
 		next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {}, marks = marks, mark = 1, dug = {}, help = { 0, 0, 0, 0 }, aid = 0,
 	}
 	P.trail[player] = P.window()
 	P.Away:Fire(player)
 	player:SetAttribute("Running", true)
-	return Net.ok({ seed = seed, stats = stats, intro = intro, done = done, home = home, open = open, calm = calm, marks = marks })
+	return Net.ok({ seed = seed, stats = stats, intro = intro, done = done, home = home, open = open, calm = calm, learn = learn, marks = marks })
 end
 
 Runs.start = start
