@@ -70,11 +70,11 @@ local function busy(s: any, a: number, b: number): number?
 	end
 	for index = math.max(0, math.floor((a - 200) / Track.CHUNK)), math.floor((b + 60) / Track.CHUNK) do
 		for _, item in Track.chunk(s.seed, index, false, s.stop) do
-			-- Внутри всё уберётся целиком, а на краю трамплин остался бы без обрыва, и портал вёл бы в пустоту.
+			-- Внутри всё уберётся целиком, а на краю трамплин остался бы без обрыва, и портал вёл бы в пустоту. После прыжка друг ещё секунду ловит равновесие.
 			if item.kind == "gap" or item.kind == "ramp" or item.kind == "cap" or item.kind == "portal" then
 				local from, to = item.d - 60, item.d + math.max(0, tonumber(item.move) or 0) + 60
-				if from < a and to > a or from < b and to > b then
-					return to + 1
+				if from < a and to + 80 > a or from < b and to > b then
+					return to + 81
 				end
 			end
 		end
@@ -151,9 +151,9 @@ function M.step(s: any, dt: number, before: number, events: { any }, sim: any)
 	end
 	if s.d < at then
 		return
-	elseif s.wild or s.giant or s.air or s.ghost > 0 or s.egg3 or s.swap or s.d > at + 120 then
+	elseif s.wild or s.giant or s.air or s.ghost > 0 or s.egg3 or s.swap or s.t < s.swerve - sim.SWERVE[2] + 1.9 or s.d > at + 120 then
 		if s.d > at + 60 then
-			M.next(s) -- момент ушёл: ждём другого
+			M.next(s, 0.3) -- момент ушёл (летят, или друга сорвало с саней): ждём другого
 		end
 		return
 	end

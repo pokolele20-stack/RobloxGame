@@ -240,13 +240,14 @@ else
 		-- Глыба: первый проход пишет ленту вместе с ответом друга, второй смотрит друг и бьёт сам.
 		local Foe, Pan = require(game.ReplicatedStorage.Shared.Foe), mod("Pan")
 		local how = arg[4]
+		_G.Tint = true -- крашеные комья своим цветом
 		local kind = if how == "face" then 8 elseif how == "wide" then 7 else nil
 		local at = tonumber(string.match("--ARG", "at(%d+)") or "1050")
 		driver = table.find(arg, "me") ~= nil
-		local function wait_() for k = 1, 2400 do if s.foe then return end feed() step() if k % 12 == 0 then task.wait() end end error(`глыбы нет: d {s.d} место {s.foeAt} {s.foeSet} ход {s.stats.cruise} дикий {s.wild ~= nil} великан {s.giant ~= nil} призрак {s.ghost}`) end
+		local function wait_() for k = 1, 3600 do if s.foe then return end feed() step() if k % 12 == 0 then task.wait() end end error(`глыбы нет: d {s.d} место {s.foeAt} {s.foeSet} ход {s.stats.cruise} дикий {s.wild ~= nil} великан {s.giant ~= nil} призрак {s.ghost}`) end
 		local answered = false
 		local function answer() if kind and not answered and s.foe and s.foe.t > Foe.HIT + 0.35 then answered = true on["Pair.Help"](kind) end end
-		begin(true) hold = 75 s.foeAt, s.foeSet = at, false
+		begin(true) hold = 75 at = math.max(at, s.d + 500) s.foeAt, s.foeSet = at, false
 		wait_()
 		if driver then go(7, true, answer) return tapeOut() end
 		go(9, false, answer)

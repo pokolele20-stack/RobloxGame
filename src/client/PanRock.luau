@@ -10,12 +10,13 @@ local Path = require(script.Parent.Path)
 local Film = require(script.Parent.PairFilm)
 local Kit = require(script.Parent.DiveKit)
 local Ammo = require(script.Parent.Ammo)
+local Ways = require(script.Parent.PanWays)
 local Man = require(script.Parent.SnowMan)
 local Make = require(script.Parent.Make)
 local Fx = require(script.Parent.Fx)
 local Sound = require(script.Parent.Sound)
 
-local Rock = { struck = nil :: ((Vector3) -> ())? } -- struck: попала в морду
+local Rock = { struck = nil :: ((Vector3, Ways.Way) -> ())? } -- struck: попала в морду
 local V3, A = Vector3.new, CFrame.Angles
 local sin, pi, clamp = math.sin, math.pi, math.clamp
 local ease, gate = Kit.ease, Kit.gate
@@ -25,74 +26,7 @@ local W = Foe.SWING
 local THROW = -Foe.FLY -- отпустил
 local HOME = 0.5 -- летит обратно в морду
 
--- hand: какой рукой (-1 левая), size: поперечник глыбы в мерках хранителя ростом 30.
--- path: где глыба, от места хранителя: x вправо, y вверх, z вперёд к саням. До THROW ключи по a (сколько прошло), после броска по q.
-type Way = { id: string, size: number, dig: number, out: number, up: { { any } }, throw: { { any } }, palm: { { any } }, swing: { { any } }, body: (any, any, number) -> (),
-	bridge: Vector3, whip: { [string]: number }, hurt: (any, any, number, any) -> () } -- bridge: переносица от кости головы. whip: на сколько кости головы и шеи откидываются в кадр удара. hurt: чем заканчивает, получив в морду (t с касания)
-local WAYS: { [string]: Way } = {}
--- Йети: на бегу пропахивает лапой снег, вырывает ком и поднимает над головой.
-WAYS.yeti_king = {
-	id = "ob_ammo_ice", size = 6.2, dig = 0.42, out = 0.68,
-	up = {
-		{ 0, V3(-13, 13, 8) }, { 0.24, V3(-17, 18, 3) }, { 0.45, V3(-16, 2.5, 13) }, { 0.62, V3(-16.5, 1.5, 6) }, { 0.78, V3(-19, 9, 1) }, { 0.98, V3(-16, 27, 3) }, { 1.16, V3(-10, 40, 0) }, { 1.4, V3(-9.5, 38.5, -1) },
-	},
-	palm = { { 0, V3(0, -0.6, 0.8) }, { 0.45, V3(0.2, -0.2, 1) }, { 0.62, V3(0.4, 0.5, 0.8) }, { 0.98, V3(0.3, 0.8, 0.5) }, { 1.2, V3(0.1, 1, 0.15) } },
-	throw = { { -1.3, V3(-9.5, 38.5, -1) }, { -1.02, V3(-11, 35.5, -9) }, { THROW, V3(-7, 33, 11) }, { -0.68, V3(1, 16, 17) }, { -0.4, V3(6, 9, 9) }, { -0.05, V3(-9, 14, 7) } },
-	swing = { { -1.3, V3(0.1, 1, 0.15) }, { -1.02, V3(0, 0.9, -0.1) }, { THROW, V3(0, 0.25, 1) }, { -0.68, V3(0.2, -0.9, 0.5) }, { -0.4, V3(0.4, -0.6, -0.5) } },
-	body = function(c: any, o: any, q: number)
-		local a = c.a
-		-- Косится на обочину, валится на левый бок и пашет, выдёргивает всем корпусом.
-		local see = gate(a, 0.02, 0.34, 0.14, 0.2)
-		local dig = gate(a, 0.22, 0.62, 0.22, 0.26)
-		local up = gate(a, 0.62, 1.2, 0.3, 0.4)
-		o.look -= 0.5 * see
-		o.tilt -= 0.2 * see
-		o.lift -= 0.11 * dig
-		o.roll -= 0.26 * dig
-		o.pitch -= 0.1 * dig
-		o.chestY += 0.34 * dig
-		o.jaw -= 0.35 * dig
-		o.pitch += 0.12 * up
-		o.chest += 0.12 * up
-		o.chestY -= 0.2 * up
-		o.head += 0.12 * up
-		-- Несёт над головой: ревёт и потряхивает.
-		local carry = ease((a - 1) / 0.3) * (1 - ease((q - THROW + 0.28) / 0.2))
-		o.jaw += (-0.95 - o.jaw) * carry
-		o.neck += 0.12 * carry
-		o.look += 0.1 * sin(a * 9) * carry
-		o.roll += 0.04 * sin(a * 7) * carry
-		o.ears -= 0.5 * carry
-		-- Бросок: прогнулся назад, скрутился и выстрелил корпусом.
-		local wind = ease((q - THROW + 0.42) / 0.28) * (1 - ease((q - THROW + 0.1) / 0.14))
-		local out = gate(q, THROW - 0.1, THROW + 0.34, 0.16, 0.45)
-		o.pitch += 0.24 * wind - 0.27 * out
-		o.chest += 0.16 * wind - 0.16 * out
-		o.chestY += 0.5 * wind - 0.55 * out
-		o.lift -= 0.05 * wind + 0.03 * out
-		o.neck -= 0.12 * out
-		o.jaw -= 0.3 * out
-		o.roll += 0.08 * out
-	end,
-	bridge = V3(0, 0.6, -7.4),
-	whip = { Head = 0.65, Neck = 0.35, Chest = 0.12 },
-	-- Сел на задние, утёрся лапой и заорал.
-	hurt = function(rig: Rig.Rig, o: any, t: number, foot: any)
-		local wipe = gate(t, 0.72, 1.32, 0.18, 0.22)
-		local sweep = sin((t - 0.8) * 12)
-		o.head -= 0.2 * wipe
-		o.tilt -= 0.22 * wipe
-		o.look += 0.16 * wipe * sweep
-		local K = rig.height / 30
-		local nose = rig:node("Head") * CFrame.new(V3(-1 - 2.8 * sweep, 0.4 + 1.2 * math.cos((t - 0.8) * 12), -9.4) * K)
-		if wipe > 0.001 then
-			rig.anim.clasp = rig.anim.clasp or {}
-			rig.anim.clasp[-1] = { at = nose * A(1.2, 0, 0), k = wipe, fist = 0.7 }
-		end
-	end,
-}
-
-type Thing = { ammo: any, size: number }
+type Thing = { ammo: any, size: number, r: number } -- r: от середины до края
 local thing: Thing? = nil
 local shade: BasePart? = nil
 local state = "" -- hand, fly, home, over, land, lie
@@ -102,13 +36,14 @@ local at = Vector3.zero -- где она в мире
 local spin = CFrame.identity
 local lie: any = nil -- лежащая: { item, parts }
 local clock = 0
-local axis = V3(1, 0, 0)
+local axis, rate = V3(1, 0, 0), 5
+local was: Vector3? = nil -- где глыба была в прошлом кадре: за метеоритом тянется огонь
 
 local function frame(s: Sim.State): CFrame
 	return Path.frame(s.d, s.x, 0)
 end
-local function way(rig: Rig.Rig?): Way
-	return WAYS[if rig then rig.id else ""] or WAYS.yeti_king
+local function way(rig: Rig.Rig?): Ways.Way
+	return Ways.list[if rig then rig.id else ""] or Ways.list.yeti_king
 end
 local function drop()
 	if thing then
@@ -127,6 +62,7 @@ function Rock.clear()
 		for _, p in lie.parts do
 			Man.gone(p)
 		end
+		Ammo.gone(lie.model)
 		lie = nil
 	end
 end
@@ -158,12 +94,20 @@ local function under(p: Vector3, size: number, dark: number)
 	(part :: BasePart).Transparency = 1 - dark
 end
 
+-- Метеорит: огонь назад, искры следом.
+local function blaze(go: Vector3, dt: number)
+	spin = CFrame.lookAt(Vector3.zero, go) * A(pi / 2, 0, 0) * A(0, clock * 5, 0)
+	if math.floor(clock / 0.05) ~= math.floor((clock - dt) / 0.05) then
+		Fx.burst(CFrame.new(at - go.Unit * 3), 3, { color = Color3.fromHex("FF8A2B"), color2 = Color3.fromHex("FFD84A"), size = 2.6, life = 0.4, speed = 8, glow = 1 })
+	end
+end
+
 -- Где глыба летела бы, если бы никто её не трогал: от саней.
-local function free(q: number): Vector3
+local function free(q: number, arc: number): Vector3
 	local u = (q - THROW) / Foe.FLY
 	local p = Kit.lob(from, TOUCH, q - THROW, Foe.FLY)
 	-- Тяжёлая, но кинута сильно: дуга вчетверо площе обычной.
-	return from:Lerp(TOUCH, u) + (p - from:Lerp(TOUCH, u)) * 0.25
+	return from:Lerp(TOUCH, u) + (p - from:Lerp(TOUCH, u)) * arc
 end
 
 function Rock.tick(c: any, dt: number, s: Sim.State, f: Foe.Foe?)
@@ -172,16 +116,18 @@ function Rock.tick(c: any, dt: number, s: Sim.State, f: Foe.Foe?)
 	local rig = Guard.rig
 	local how = way(rig)
 	local base = frame(s)
+	c.base = base
 	if rig and state == "" and not c.did.rock and c.a >= how.dig then
 		c.did.rock = true
-		thing = { ammo = Ammo.make(how.id, how.size * rig.height / 30, Color3.new(1, 1, 1)), size = how.size * rig.height / 30 }
-		spin = A(1, 2, 0)
+		local size = how.size * rig.height / 30
+		thing = { ammo = Ammo.make(how.id, size, Color3.new(1, 1, 1):Lerp(how.dust[2], if how.glow then 0.8 else 0)), size = size, r = size * (how.r or 0.44) }
 		turnTo("hand")
 	end
 	if state == "hand" and c.q >= THROW then
 		from = base:PointToObjectSpace(at)
 		turnTo("fly")
-		axis = V3(1, 0.2, -0.3).Unit
+		axis = how.axis or V3(1, 0.2, -0.3).Unit
+		rate = how.rate or 5
 		Sound.play("bo_fly", 0.8, 0.9)
 		Sound.play("roar", 1.2, 0.6)
 		if thing and thing.ammo.trail then
@@ -190,7 +136,7 @@ function Rock.tick(c: any, dt: number, s: Sim.State, f: Foe.Foe?)
 	end
 	if state == "fly" then
 		local w = c.w
-		local p = free(c.q)
+		local p = free(c.q, how.arc or 0.25)
 		if w and c.kind ~= "miss" then
 			Rock.meet(c, p, base)
 		elseif w and c.q > (if c.did.late then 0.02 else -0.05) then
@@ -199,7 +145,7 @@ function Rock.tick(c: any, dt: number, s: Sim.State, f: Foe.Foe?)
 			turnTo("over")
 			if c.did.late then
 				Sound.play("smash", 2.2, 0.6)
-				Fx.burst(base * CFrame.new(p - V3(0, 2, 1)), 14, { color = Color3.new(1, 1, 1), size = 2, life = 0.5, speed = 26, smoke = true, gravity = 14 })
+				Fx.burst(base * CFrame.new(p - V3(0, 2, 1)), 14, { color = how.dust[1], color2 = how.dust[2], size = 2, life = 0.5, speed = 26, smoke = true, gravity = 14 })
 			end
 		else
 			if w then -- поторопился: глыба идёт выше, он крутится под ней
@@ -208,26 +154,15 @@ function Rock.tick(c: any, dt: number, s: Sim.State, f: Foe.Foe?)
 			at = base * p
 		end
 	end
-	if state == "home" and rig then
-		local u = math.min(1, since / HOME)
-		-- Касается переносицы боком, а не серединой.
-		local head = rig:node(Ammo.of(rig.id).head)
-		local nose = head * (how.bridge * rig.height / 30) + base.LookVector * (if thing then thing.size * 0.1 else 0)
-		at = base * from
-		local p = Kit.lob(at, nose, u * HOME, HOME)
-		at = at:Lerp(nose, u) + (p - at:Lerp(nose, u)) * 0.8
-		if u >= 1 then
-			c.hurt = clock
-			if Rock.struck then
-				Rock.struck(at - base.LookVector * (if thing then thing.size * 0.1 else 0))
-			end
+	if state == "home" then
+		if since > HOME + 0.06 then
 			drop()
 		end
 	elseif state == "aside" then
 		at = base * ((from :: Vector3) + (speed :: Vector3) * since + V3(0, -60 * since * since, 0))
 		if since > 0.9 or at.Y < base.Position.Y + 1 then
-			Fx.burst(CFrame.new(at), 24, { color = Color3.new(1, 1, 1), size = 4, life = 0.7, speed = 34, smoke = true, gravity = 14 })
-			Man.chunks(at, 9, 30, 1.8, base.Position.Y)
+			Fx.burst(CFrame.new(at), 24, { color = how.dust[1], color2 = how.dust[2], size = 4, life = 0.7, speed = 34, smoke = true, gravity = 14 })
+			Man.chunks(at, 9, 30, 1.8, base.Position.Y, Rock.tint(how))
 			Sound.play("snow_hit", 0.55, 0.8)
 			drop()
 		end
@@ -257,8 +192,12 @@ function Rock.tick(c: any, dt: number, s: Sim.State, f: Foe.Foe?)
 		end
 	end
 	if thing and state ~= "" and state ~= "hand" then
-		local rate = if state == "home" then -9 elseif state == "over" or state == "land" then 7 else 5
-		spin = CFrame.fromAxisAngle(axis, rate * dt) * spin
+		local go = at - (was or at)
+		if how.back and go.Magnitude > 0.1 then
+			blaze(go, dt)
+		elseif not c.did.home then
+			spin = CFrame.fromAxisAngle(axis, (if state == "home" then -9 else rate) * dt) * spin
+		end
 		put(1)
 		local p = base:PointToObjectSpace(at)
 		if state == "fly" or state == "land" then
@@ -268,11 +207,12 @@ function Rock.tick(c: any, dt: number, s: Sim.State, f: Foe.Foe?)
 			under(at, thing.size * clamp(1.4 - p.Y / 40, 0.4, 1.2), 0.25)
 		end
 	end
+	was = if thing then at else nil
 	local l = lie
 	if l then
 		if s.taken[l.item.id] then
-			Fx.burst(CFrame.new(l.at), 40, { color = Color3.new(1, 1, 1), size = 6, life = 0.8, speed = 48, smoke = true })
-			Man.chunks(l.at, 14, 44, 2.6, l.at.Y - 2)
+			Fx.burst(CFrame.new(l.at), 40, { color = how.dust[1], color2 = how.dust[2], size = 6, life = 0.8, speed = 48, smoke = true })
+			Man.chunks(l.at, 14, 44, 2.6, l.at.Y - 2, Rock.tint(how))
 			Rock.clear()
 		elseif s.d > l.item.d + 60 then
 			Rock.clear()
@@ -292,7 +232,7 @@ function Rock.touch(c: any, face: Vector3, n: Vector3, s: Sim.State)
 		return
 	end
 	local base = frame(s)
-	local on = base:PointToObjectSpace(face + n * th.size * 0.44)
+	local on = base:PointToObjectSpace(face + n * th.r)
 	local u = ease(c.w / W)
 	at = base * (c.meet :: Vector3):Lerp(on, u * u)
 	put(1)
@@ -300,6 +240,7 @@ function Rock.touch(c: any, face: Vector3, n: Vector3, s: Sim.State)
 		from = on
 		if c.kind == "face" then
 			turnTo("home")
+			c.hurt = clock + HOME
 			axis = V3(-1, 0.3, 0.4).Unit
 		else
 			speed = V3(if c.did.right then 34 else -30, 46, 20)
@@ -308,23 +249,36 @@ function Rock.touch(c: any, face: Vector3, n: Vector3, s: Sim.State)
 		end
 	end
 end
-function Rock.lay(c: any, item: any, how: Way, base: CFrame)
+-- Легла на полосу: сама глыба и куча под ней.
+function Rock.lay(c: any, item: any, how: Ways.Way, base: CFrame)
 	c.did.lie = true
 	drop()
 	local spot = Path.frame(item.d, item.x, 0)
-	local parts = {}
-	for i, p in { { 0, 3.2, 0, 8.6, 7 }, { -4.2, 1, 1.2, 5.4, 3.4 }, { 4, 0.9, -1, 5.6, 3.2 }, { 0.6, 0.7, 3.6, 6, 2.6 } } do
+	local parts, tint = {}, Rock.tint(how)
+	for i, p in { { 0, 0.9, 0, 8.6, 3 }, { -4, 0.8, 1.2, 4.6, 2.6 }, { 3.8, 0.7, -1, 4.8, 2.4 } } do
 		local part = Man.lump(p[4], CFrame.identity)
 		part.Size = V3(p[4], p[5], p[4] * 0.92)
 		part.CFrame = spot * CFrame.new(p[1], p[2], p[3]) * A(0, i * 1.7, 0)
+		if tint then
+			tint(part)
+		end
 		table.insert(parts, part)
 	end
-	lie = { item = item, parts = parts, at = spot * V3(0, 3, 0) }
+	local size = how.size * (if Guard.rig then Guard.rig.height / 30 else 1)
+	local model = Ammo.make(how.id, size)
+	Ammo.put(model, spot * CFrame.new(0, 1.2 + size * 0.36, 0) * A(0.32, 0.7, 0.26), 1)
+	lie = { item = item, parts = parts, model = model, at = spot * V3(0, 3, 0) }
 	if not c.guest then
-		Fx.burst(spot * CFrame.new(0, 2, 0), 34, { color = Color3.new(1, 1, 1), size = 5, life = 0.8, speed = 40, smoke = true, gravity = 14 })
-		Man.chunks(spot * V3(0, 2, 0), 10, 34, 2, spot.Position.Y)
+		Fx.burst(spot * CFrame.new(0, 2, 0), 34, { color = how.dust[1], color2 = how.dust[2], size = 5, life = 0.8, speed = 40, smoke = true, gravity = 14 })
+		Man.chunks(spot * V3(0, 2, 0), 10, 34, 2, spot.Position.Y, tint)
 		Fx.shake(2)
 		Sound.play("bo_fall", 0.8, 0.9)
+	end
+end
+-- Чем красить комья: у йети они снежные как есть.
+function Rock.tint(how: Ways.Way): ((BasePart) -> ())?
+	return if how == Ways.list.yeti_king then nil else function(part: BasePart)
+		Ammo.paint(part, how.dust[math.random(#how.dust)])
 	end
 end
 
@@ -343,13 +297,14 @@ function Rock.look(c: any): Vector3
 	if state == "home" then
 		return at:Lerp(head, ease(since / HOME) * 0.7)
 	elseif c.a < 0.5 and not c.w then
-		return Path.frame(Guard.d, Guard.x) * V3(-14, 8, -6)
+		local p, K = way(rig).up[2][2] :: Vector3, rig.height / 30
+		return if way(rig).sky then head else Path.frame(Guard.d, Guard.x) * V3(p.X * K, p.Y * 0.4 * K, -p.Z * K)
 	end
 	return head
 end
 
 -- Получил в морду: голова назад в тот же кадр, за ней грудь и таз, передние разъехались, осел, трясёт головой, и только потом злится.
-local function reel(rig: Rig.Rig, o: any, foot: any, how: Way, t: number)
+local function reel(rig: Rig.Rig, o: any, foot: any, how: Ways.Way, t: number)
 	local anim: any = rig.anim
 	local busy = 1 - ease((t - 1.9) / 0.3)
 	anim.busy, anim.next = busy, anim.t + 0.6
@@ -357,7 +312,7 @@ local function reel(rig: Rig.Rig, o: any, foot: any, how: Way, t: number)
 		o[name] *= 1 - 0.9 * busy -- прежний оскал пропал
 	end
 	local function snap(at: number, hold: number, calm: number): number
-		return ease((t - at + 0.034) / 0.075) * (1 - ease((t - at - hold) / calm))
+		return ease((t - at + 0.06) / 0.075) * (1 - ease((t - at - hold) / calm))
 	end
 	local head, chest, back, legs, sink = snap(0, 0.2, 0.34), snap(0.05, 0.22, 0.36), snap(0.09, 0.2, 0.4), snap(0.08, 0.42, 0.36), snap(0.24, 0.3, 0.45)
 	o.head += 0.8 * head - 0.4 * sink
@@ -383,8 +338,7 @@ local function reel(rig: Rig.Rig, o: any, foot: any, how: Way, t: number)
 	o.look += 0.5 * shake * sin((t - 0.62) * 26)
 	o.tilt += 0.3 * shake * sin((t - 0.62) * 26 + 0.9)
 	-- Кости ведут пружины, и на них голова отстала бы от удара на шесть кадров: первый рывок идёт мимо пружин.
-	local now = ease((t + 0.034) / 0.07) * (1 - ease((t - 0.08) / 0.2))
-	anim.extra = {}
+	local now = ease((t + 0.075) / 0.06) * (1 - ease((t - 0.08) / 0.24))
 	for name, k in how.whip do
 		anim.extra[name] = { k * now, 0, 0 }
 	end
@@ -397,74 +351,104 @@ local function reel(rig: Rig.Rig, o: any, foot: any, how: Way, t: number)
 	o.jaw -= 1.05 * mad
 end
 
--- Рука и корпус хранителя. Лапа ведёт глыбу, глыба лежит в ладони.
+-- Тело хранителя до постановки: замах, руки, а после попадания реакция.
 function Rock.guard(c: any, rig: Rig.Rig, o: any, foot: any)
 	local how = way(rig)
-	if c.hurt then
-		local t = clock - c.hurt
+	local anim: any = rig.anim
+	anim.clasp, anim.extra = nil, {}
+	c.carry = nil
+	local t = if c.hurt then clock - c.hurt else -1
+	if t > -0.08 then
 		if t < 2.4 then
-			rig.anim.clasp = nil
 			reel(rig, o, foot, how, t)
 			if t > 1.42 and not c.did.mad then
 				c.did.mad = true
 				Sound.play("roar", 0.95, 1)
 			end
-		elseif rig.anim.busy then
-			rig.anim.busy, rig.anim.clasp, rig.anim.extra = nil, nil, nil
+		else
+			anim.busy, anim.extra = nil, nil
 		end
 		return
 	end
-	local K = rig.height / 30
-	local stand = Path.frame(Guard.d, Guard.x)
 	local a, q = c.a, c.q
+	c.rig = rig
 	how.body(c, o, q)
-	local hold = ease(a / 0.2) * (1 - ease((q + 0.42) / 0.4))
-	if hold <= 0 then
-		if rig.anim.clasp then
-			rig.anim.clasp[-1] = nil
-		end
-		return
-	end
-	local thrown = q > -1.3
+	local K = rig.height / 30
+	local thrown = q > (how.split or -1.3)
 	local p: Vector3 = if thrown then Film.track(how.throw, q) else Film.track(how.up, a)
-	local n: Vector3 = (if thrown then Film.track(how.swing, q) else Film.track(how.palm, a)).Unit
-	-- На бегу глыба качается вместе с ним.
-	p += V3(0.35 * sin(a * 8.7), 0.6 * sin(a * 11.3), 0) * ease((a - 1) / 0.3) * (1 - ease((q + 1.2) / 0.2))
-	local spot = stand * V3(p.X * K, p.Y * K, -p.Z * K)
-	-- Пальцы: продолжение руки от плеча, ладонь (n) под глыбой.
-	local arm = stand:VectorToObjectSpace(spot - rig:node("ArmL1").Position).Unit
-	local fingers = V3(arm.X, arm.Y, -arm.Z)
-	if math.abs(fingers:Dot(n)) > 0.9 then
-		fingers += V3(-0.5, 0, 0)
+	if not how.split then -- на бегу глыба качается вместе с ним
+		p += V3(0.35 * sin(a * 8.7), 0.6 * sin(a * 11.3), 0) * ease((a - 1) / 0.3) * (1 - ease((q + 1.2) / 0.2))
 	end
-	local turn = Kit.hand({ stand = stand } :: any, fingers, n)
-	local r = how.size * K * 0.5
-	local wrist = CFrame.new(spot) * turn * CFrame.new(0, r + 0.9 * K, 2.6 * K)
-	rig.anim.clasp = rig.anim.clasp or {}
-	rig.anim.clasp[-1] = { at = wrist, free = true, k = hold, fist = if q < THROW and a > how.out - 0.1 then 0.3 else 0.12 }
+	local carry: Ways.Carry = { rig = rig, stand = Path.frame(Guard.d, Guard.x), K = K, a = a, q = q, p = p, spot = Vector3.zero, k = ease(a / 0.2) * (1 - ease((q + 0.42) / 0.4)), size = how.size * K }
+	carry.spot = carry.stand * V3(p.X * K, p.Y * K, -p.Z * K)
+	if carry.k > 0 then
+		c.carry = carry
+		if how.reach then
+			how.reach(carry)
+		end
+	end
 	c.grow = ease((a - how.dig) / (how.out - how.dig + 0.12))
 end
--- После хранителя: глыба встаёт в лапу, снег летит из-под неё.
+-- Летит точно в переносицу и на миг в неё вдавливается: голова уже пошла назад, а глыба ещё на ней. После постановки хранителя, иначе отстала бы от морды на кадр.
+local function home(c: any, rig: Rig.Rig, how: Ways.Way)
+	local th = thing :: Thing
+	local base: CFrame = c.base
+	local nose = (rig:node(Ammo.of(rig.id).head) * CFrame.new(how.bridge * rig.height / 30)).Position + base.LookVector * th.r * 0.7
+	local u = math.min(1, since / HOME)
+	local a = base * from
+	local flat = a:Lerp(nose, u)
+	at = flat + (Kit.lob(a, nose, u * HOME, HOME) - flat) * 0.8
+	put(1)
+	if u >= 1 and not c.did.home then
+		c.did.home = true
+		if Rock.struck then
+			Rock.struck(nose - base.LookVector * th.r * 0.6, how)
+		end
+	end
+end
+-- После постановки: шея, щупальце и хвост тянутся к глыбе, она садится в пасть или в лапу, из-под неё летит земля.
 function Rock.inHand(c: any)
 	local rig = Guard.rig
-	if state ~= "hand" or not rig or not thing then
+	if not rig then
 		return
 	end
-	local K = rig.height / 30
-	local r = (thing :: Thing).size * 0.5
-	local hand = rig:node("ArmL3")
-	at = (hand * CFrame.new(0, -(r + 0.9 * K), -2.6 * K)).Position
-	spin = hand.Rotation * A(0.6, 0.4, 0)
-	put(c.grow or 0.03)
 	local how = way(rig)
-	if c.a < how.out + 0.05 then
+	if state == "home" and thing then
+		home(c, rig, how)
+	end
+	local carry: Ways.Carry? = c.carry
+	if not carry then
+		return
+	end
+	carry.stand = Path.frame(Guard.d, Guard.x)
+	local p = carry.p * carry.K
+	carry.spot = carry.stand * V3(p.X, p.Y, -p.Z)
+	local cf = how.hold(carry)
+	if state ~= "hand" then
+		return
+	end
+	local go = cf.Position - at
+	at = cf.Position
+	if how.back then
+		blaze(if go.Magnitude > 0.1 then go else V3(0, -1, 0), c.dt)
+	else
+		spin = cf.Rotation
+	end
+	put(c.grow or 0.03)
+	if how.sky then
+		under(at, (thing :: Thing).size * 0.8 * ease((c.a - how.dig) / 0.6), 0.4)
+	end
+	if c.a < how.out + 0.05 and not how.sky then
 		local n = math.floor(c.a / 0.05)
 		if c.spray ~= n then
 			c.spray = n
 			local road = Path.frame(Path.START_Z - at.Z).Position.Y
-			local spot = V3(at.X, road + 1, at.Z)
-			Fx.burst(CFrame.new(spot) * A(0.7, 0, 0), 9, { color = Color3.new(1, 1, 1), size = 4.5, life = 0.7, speed = 40, smoke = true, spread = 50, gravity = 20 })
-			Man.chunks(spot, 2, 30, 2, road)
+			local low = at.Y < road + 12
+			local spot = if low then V3(at.X, road + 1, at.Z) else at
+			Fx.burst(CFrame.new(spot) * A(0.7, 0, 0), 9, { color = how.dust[1], color2 = how.dust[2], size = 4.5, life = 0.7, speed = 40, smoke = not how.glow, glow = if how.glow then 0.6 else nil, spread = 50, gravity = 20 })
+			if low then
+				Man.chunks(spot, 2, 30, 2, road, Rock.tint(how))
+			end
 		end
 		if not c.did.dug then
 			c.did.dug = true

@@ -1129,16 +1129,17 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 end
 
 -- Глыба вернулась хранителю в морду: летит в брызги, а его шатает.
-PanRock.struck = function(p: Vector3)
+PanRock.struck = function(p: Vector3, how: any)
 	local rig = Guard.rig
 	if not rig or not PairView.active then
 		return
 	end
-	local look, k = Ammo.of(rig.id), rig.height / 30
+	local look: any, k = table.clone(Ammo.of(rig.id) :: any), rig.height / 30
+	look.main, look.second = how.dust[1], how.dust[2]
 	local out = Path.frame(Guard.d, Guard.x).LookVector
 	splash(look, rig, p + out, out, 1.1 * k, 16)
 	splat(look, rig, look.head, p, out, 1.5 * k, 0.75)
-	Man.chunks(p, 16, 56, 2.4, Path.frame(Guard.d).Position.Y)
+	Man.chunks(p, 16, 56, 2.4, Path.frame(Guard.d).Position.Y, PanRock.tint(how))
 	Fx.shake(if PairView.drive then 1.5 else 3)
 	Sound.play("snow_hit", 0.5, 1)
 	Sound.play("oops", 0.6, 1)
