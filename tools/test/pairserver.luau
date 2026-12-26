@@ -77,7 +77,7 @@ local function pass(secs) now += secs Duels.tick() Pairs.tick() end
 local sentAll = 1
 local function ride(secs, each, bad)
 	local start = last(a, "Pair.Start").run
-	local s = Sim.new(start.seed, start.stats, start.intro, start.done, start.home, start.open, start.calm)
+	local s = Sim.new(start.seed, start.stats, start.intro, start.done, start.home, start.open, start.calm, start.learn)
 	local reel, sent = Tape.new(), 0
 	local input = { steer = 0, jump = false, nitro = false }
 	local seen = 0
@@ -200,6 +200,44 @@ do -- каюр едет дальше: спасение в ленте одно и
 	call(a, "Run.Finish", sentAll, buffer.create(8)) check("зовы каюра не тронуты", da.FreeRevive == free and da.Calls == kept) check("второго итога другу нет", count(b, "Pair.End") == 1)
 end
 s = catch(PairRules.NEED + 2) call(b, "Pair.Jump") local free, kept = da.FreeRevive, da.Calls call(a, "Run.Finish", sentAll, buffer.create(8)) check("каюр вышел во время прыжка: лишних зовов нет", da.FreeRevive == free and da.Calls == kept and b:GetAttribute("Rides") == nil)
+-- Каюр новичок: уроки считает сервер, прощённый удар он принимает, вторая попытка уже не прощается
+do
+	local Lesson = require(RS.Shared.Lesson)
+	da.Learned, da.Settings = {}, {}
+	check("снова вместе", board2().ok) call(a, "Pair.Ready") call(b, "Pair.Ready") now += 5 table.clear(signals)
+	local start = last(b, "Pair.Start").run
+	check("уроки каюра знают оба", start.learn.ball == 0 and last(a, "Pair.Start").run.learn.ball == 0)
+	local hits, spared = {}, {} -- в каких уроках был удар и в каких он прощён
+	s = ride(60, function(_, now)
+		local l = now.lesson
+		if l and l.hit then hits[l.id] = true if l.first then spared[l.id] = true end end
+	end)
+	local mine = Runs.sim(a)
+	local n, other, free = 0, 0, 0
+	for id, k in s.learned do n += 1 if mine.learned[id] ~= k then other += 1 end if spared[id] then free += 1 end end
+	table.insert(log, `прощённых ударов {free}`) -- трасса меняется каждый час, на иной их нет; само прощение проверяет lesson.luau
+	check("показанные уроки у сервера те же", n > 0 and other == 0 and mine.shields == s.shields and math.abs(mine.d - s.d) < 1, `{n}, метров {math.floor(s.d - s.from)}`)
+	check("сторож молчит", next(signals) == nil, next(signals))
+	Runs.leave(a)
+	local kept = 0 for id, k in s.learned do if da.Learned[id] == k then kept += 1 end end
+	check("показы записаны каюру, не другу", kept == n and next(db.Learned) == nil)
+	local learn = Lesson.left(da.Learned, da.Settings)
+	-- Показ сорвался (проехал неуязвимым) и удара не было: он вернулся к нулю, прощение не тратили. Удар с прощением нулём не остаётся никогда.
+	local again, void = {}, {} for id, k in s.learned do if learn[id] == 0 then table.insert(if k == 0 and not hits[id] then void else again, id) end end
+	check("второй раз не прощается", #again == 0, `прощены снова: {table.concat(again, " ")}, сорвались: {table.concat(void, " ")}`)
+	call(a, "Setting", "l_ball", false) check("снять метку запросом: прощения не вернуть", Lesson.left(da.Learned, da.Settings).ball == learn.ball)
+	-- Вышел сразу после удара: заезд короче ста метров не платится, но показ засчитан.
+	r = call(a, "Teach.Again") local all = Lesson.left(da.Learned, da.Settings)
+	local free = 0 for _, k in all do if k == 0 then free += 1 end end
+	check("подсказки снова: все, но без прощения", r.ok and free == 0 and all.ball == 1 and all.float == 1)
+	da.Learned = {} call(a, "Teach.Again") check("второй раз подряд просьба ничего не меняет", next(da.Learned) == nil)
+	r = call(a, "Setting", "t_pan", true) check("метку подсказки можно записать", r.ok, r.code)
+	-- Сохранение: старый игрок и испорченные числа
+	local data = { Game = P.default() } data.Game.Learned = { ball = 1e9, [5] = "x" } data.Game.Best = 25000 Save.check(data)
+	check("испорченные показы приведены", data.Game.Learned.ball == 2 and data.Game.Learned[5] == 0)
+	local old = Lesson.passed(25000)
+	check("старый игрок знает проеханные миры", old.ball == 2 and old.roots == 2 and old.beam == 2 and not old.pit and not old.float)
+end
 -- Подделка
 check("снова вместе", board2().ok) call(a, "Pair.Ready") call(b, "Pair.Ready") now += 5 table.clear(signals)
 ride(8, nil, true) check("ускоренная лента видна сторожу", next(signals) ~= nil, next(signals)) Runs.leave(a)

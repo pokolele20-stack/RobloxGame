@@ -2186,6 +2186,7 @@ local function settings()
 	end
 	L.ru = false
 	-- Окно «Как играть» и обучение с начала.
+	tap("подсказки снова", onCard(L.t("how"), L.t("hints_again")), function() return data.Learned.ball == 1 and shows(L.t("hints_ok"), "Pops") end)
 	tap("как играть", onCard(L.t("how"), L.t("how_open")), function() return title() == L.t("guide") end)
 	data.Settings.g_done = true
 	sync()
@@ -3395,7 +3396,7 @@ local function pair()
 			return nil
 		end
 		local r = start.run
-		local s, reel, me = SimS.new(r.seed, r.stats, r.intro, r.done, r.home, r.open, r.calm), TapeS.new(), { part = 1 }
+		local s, reel, me = SimS.new(r.seed, r.stats, r.intro, r.done, r.home, r.open, r.calm, r.learn), TapeS.new(), { part = 1 }
 		me.s, wheel = s, me
 		task.spawn(function()
 			-- Сцена с пинком идёт и у него.
