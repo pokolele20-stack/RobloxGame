@@ -1,7 +1,7 @@
 --!strict
 -- Как каждый хранитель терпит друга на морде и как от него избавляется. Время q идёт от удара.
 -- land: куда он прыгает, back: на сколько хранителя отбросило, throw: миг броска, body: поза, hands: до позы, limbs: кости после неё,
--- pal: друг, step: снег, звук и прочее разовое, shots: кадры до броска. Мерки для роста 30.
+-- fresh: его отбили, и скорость лапы ему не досталась, pal: друг, step: снег, звук и прочее разовое, shots: кадры до броска. Мерки для роста 30.
 local Fx = require(script.Parent.Fx)
 local Sound = require(script.Parent.Sound)
 local Man = require(script.Parent.SnowMan)
@@ -190,11 +190,11 @@ do
 				end },
 				{ from = HOP, soft = 0, go = function(_, s) -- перепрыгнул на рог и повис в кольце
 					local to, u = Kit.hop(c, "hop", Kit.mount(c, "Head", 7.9, 3.1, -3.6, 0.3), s, RING - HOP, 3.5)
-					if u > 0.72 then
+					if u > 0.8 then
 						Kit.grip(c, "LH", TOP_L, { soft = 0.1 })
 						Kit.grip(c, "RH", TOP_R, { soft = 0.1 })
 					end
-					if u > 0.8 then
+					if u > 0.87 then
 						feet(c, FOOT_L, FOOT_R, 0.12, 0)
 					end
 					return mix(mix(Kit.PUSH, Kit.TUCK, ease(u / 0.4)), Kit.REACH, ease((u - 0.45) / 0.35)), to
@@ -481,81 +481,118 @@ do
 end
 
 ---------------------------------------------------------------------------
--- 3. Диметродон: качается на парусе. Подбросил спиной и отбил хвостом
+-- 3. Диметродон: сидит верхом на парусе, как матрос на мачте, и раскачивает его. Подбросил спиной и отбил хвостом
 ---------------------------------------------------------------------------
 do
-	local JUMP, SWING, BUCK, THROW = 0.42, 0.9, 3.05, 3.66
+	local JUMP, SWING, BUCK, THROW = 0.44, 0.92, 3.05, 3.66
+	local FOOT_L, FOOT_R = spot("Head", 1.2, 3.25, -9.8, V3(0.1, 1, -0.1)), spot("Head", -1.2, 3.25, -9.8, V3(-0.1, 1, -0.1))
+	local HORN_L, HORN_R = spot("Head", 0.35, 6.4, -9.05), spot("Head", -0.35, 6.1, -9)
+	-- Верхом: шип перед ним, парус между коленями.
+	local KNEE_L, KNEE_R = spot("SailB", -0.4, 20.3, 2.3, V3(-1, 0.25, 0)), spot("SailB", 0.4, 20.3, 2.3, V3(1, 0.25, 0))
+	local MAST_L, MAST_R = spot("SailB", -0.2, 23.6, 1.5), spot("SailB", 0.2, 24.4, 1.4)
+	local BLADE = V3(-3.5, 10, -2.2) -- середина лопасти на хвосте от его последней кости
 	local function lean(q: number): number
 		-- Качели раскачиваются сами: каждый мах шире.
 		return gate(q, SWING, BUCK - 0.1, 0.2, 0.15) * (0.18 + 0.14 * (q - SWING)) * sin((q - SWING) * 5.6)
 	end
-	local function tip(c: Kit.Scene): CFrame
-		return on(c, "SailB", 0, 20.2, 1.6)
-	end
 	local function ball(c: Kit.Scene): Vector3 -- где хвост встретит друга
-		return near(c, 0, 25, -25).Position
+		return near(c, 0, 26, -24).Position
 	end
 	Ways.crystal_dimetrodon = {
-		throw = THROW, back = 4,
+		throw = THROW, back = 4, fresh = true,
 		land = function(c: Kit.Scene): CFrame
-			return Kit.snout(c, 0, 2.5, 0.5)
+			return Kit.mount(c, "Head", 0, 6, -10.6)
+		end,
+		strike = function(c: Kit.Scene, k: number)
+			Kit.grip(c, "LH", HORN_L, { soft = 0.02, k = k })
+			Kit.grip(c, "RH", HORN_R, { soft = 0.02, k = k })
 		end,
 		body = function(c: Kit.Scene, o: any, foot: any)
 			local q = c.q
 			loom(o, q, 0.16)
-			reel(o, q, 0.8)
+			blow(o, q, 0, 0.9)
+			-- Друг оттолкнулся от морды: она клюнула.
+			o.head -= 0.22 * Kit.shock(q, JUMP, 6, 12)
 			local w = lean(q)
 			for i, name in { "SailA", "SailB", "SailC" } do
 				Kit.bone(c, name, 0, 0, w * (if i == 2 then 1 else 0.7))
 			end
-			o.roll += 0.12 * w
+			-- Парус тяжёлый: тело валится за ним и переступает.
+			o.roll += 0.14 * lean(q - 0.08)
+			o.slide += 0.02 * w
 			-- Крутит головой: ищет его то за одним плечом, то за другим, всегда не с той стороны.
 			local seek = gate(q, SWING + 0.1, BUCK - 0.25, 0.25, 0.2)
 			o.look += 0.85 * seek * sin((q - SWING) * 5.6 + 0.6)
+			o.tilt += 0.2 * seek * sin((q - SWING) * 5.6 + 0.2)
 			o.head += 0.15 * seek
-			o.jaw -= 0.35 * seek
+			o.jaw -= (0.35 + 0.12 * sin(q * 11)) * seek
 			-- Понял. Присел и поддал спиной.
-			local low = gate(q, BUCK - 0.28, BUCK - 0.02, 0.16, 0.06)
-			local up = gate(q, BUCK - 0.02, BUCK + 0.2, 0.07, 0.25)
-			o.lift += -0.16 * low + 0.14 * up
-			o.pitch += 0.1 * low - 0.34 * up
-			o.head += 0.3 * low - 0.3 * up
-			o.jaw += 0.3 * low
-			o.chestY += 0.5 * gate(q, THROW - 0.3, THROW - 0.08, 0.12, 0.08) - 0.45 * gate(q, THROW - 0.08, THROW + 0.35, 0.08, 0.4)
+			local low = gate(q, BUCK - 0.3, BUCK - 0.04, 0.18, 0.07)
+			local up = gate(q, BUCK - 0.04, BUCK + 0.18, 0.09, 0.35)
+			o.lift += -0.13 * low + 0.07 * up
+			o.pitch += 0.08 * low - 0.2 * up
+			o.head += 0.3 * low - 0.25 * up
+			o.jaw += 0.3 * low - 0.5 * up
+			-- Косится на падающего, замахивается всем телом и бьёт.
+			o.look -= 0.5 * gate(q, BUCK + 0.15, THROW - 0.14, 0.15, 0.1)
+			o.chestY += 0.4 * gate(q, THROW - 0.36, THROW - 0.12, 0.16, 0.1) - 0.45 * gate(q, THROW - 0.12, THROW + 0.35, 0.1, 0.4)
+			o.roll -= 0.08 * Kit.shock(q, THROW, 5, 10)
 			o.look += 0.8 * gate(q, THROW - 0.1, THROW + 1.2, 0.15, 0.3)
 			o.jaw -= 0.6 * gate(q, THROW, THROW + 0.6, 0.1, 0.3)
 		end,
 		limbs = function(c: Kit.Scene)
 			local q = c.q
-			local k = gate(q, THROW - 0.45, THROW + 0.18, 0.18, 0.4)
+			local k = gate(q, BUCK + 0.05, THROW + 0.18, 0.3, 0.5)
 			if k > 0 then
-				local wind, hit, past = near(c, 20, 12, -24).Position, ball(c), near(c, -20, 22, -26).Position
-				local u, v = clamp((q - THROW + 0.12) / 0.12, 0, 1) ^ 2, ease((q - THROW) / 0.16)
-				Kit.chain(c.rig, { "Tail", "Tail2", "Tail3" }, V3(0, 0, 7) * c.K, wind:Lerp(hit, u):Lerp(past, v), k)
+				-- Замах справа, лопасть встречает его на лету и проносит дальше.
+				local wind, hit, past = near(c, 22, 20, -26).Position, ball(c) + c.stand.RightVector * 2.6 * c.K, near(c, -19, 25, -27).Position
+				local u, v = clamp((q - THROW + 0.16) / 0.16, 0, 1) ^ 2, ease((q - THROW) / 0.2)
+				Kit.chain(c.rig, { "Tail", "Tail2", "Tail3" }, BLADE * c.K, wind:Lerp(hit, u):Lerp(past, v), k)
 			end
 		end,
 		pal = function(c: Kit.Scene): (any, CFrame)
+			local function mast(w: number, lag: number): CFrame
+				return Kit.mount(c, "SailB", 0.3 * w, 22.7, 2.3, 0) * A(0, pi, 0) * A(0.08 * math.abs(w), 0, 0.75 * lag)
+			end
 			return Kit.play(c, {
-				{ from = 0, go = function(_, s)
-					return Kit.STAND, Kit.snout(c, 0, 2.6, 0)
+				{ from = 0, go = function(_, s) -- вцепился в рог, осел, сжался и прыгнул
+					Kit.grip(c, "LF", FOOT_L, { soft = 0.12 })
+					Kit.grip(c, "RF", FOOT_R, { soft = 0.12 })
+					if s < JUMP - 0.12 then
+						Kit.grip(c, "LH", HORN_L)
+						Kit.grip(c, "RH", HORN_R)
+					end
+					local dip, go = ease((s - 0.16) / 0.14), clamp((s - JUMP + 0.1) / 0.1, 0, 1) ^ 2
+					return mix(mix(Kit.HOLD, Kit.CROUCH, dip), Kit.PUSH, go), Kit.mount(c, "Head", 0, 5.9 - 0.7 * dip + 1.1 * go, -10.6)
 				end },
-				{ from = JUMP, soft = 0.06, go = function(_, s) -- с носа на гребень
-					local a, b = (c.mark.hop or c.at) :: CFrame, tip(c)
-					c.mark.hop = a
-					local u = clamp(s / (SWING - JUMP), 0, 1)
-					return mix(Kit.TUCK, Kit.CHEER, ease((u - 0.5) / 0.4)), CFrame.new(Kit.arc(a.Position, b * V3(0, 1.6, 0), u, 5 * c.K)) * c.stand.Rotation * A(0, pi * (1 - ease(u)), 0)
+				{ from = JUMP, soft = 0, go = function(_, s)
+					local to, u = Kit.hop(c, "hop", mast(0, 0), s, SWING - JUMP)
+					if u > 0.9 then
+						Kit.grip(c, "LH", MAST_L, { soft = 0.08 })
+						Kit.grip(c, "RH", MAST_R, { soft = 0.08 })
+					end
+					return mix(mix(Kit.PUSH, Kit.TUCK, ease(u / 0.45)), Kit.REACH, ease((u - 0.5) / 0.35)), to
 				end },
-				{ from = SWING, soft = 0.08, go = function(_, s) -- матрос на мачте: обнял шип, на каждом махе отклоняется и машет рукой
-					local w, lag = lean(c.q), lean(c.q - 0.1)
-					local out = ease(math.abs(w) / 0.35)
-					local wave = 0.35 * sin(s * 18)
-					return Kit.flat({ hip = { 1.0 - 0.5 * out, 0.8 }, knee = { 1.3 - 0.9 * out, 1.3 }, arm = { 1.5 + 1.2 * out, 1.45 }, folds = { 0.7 - 0.5 * out + wave * out, 0.6 }, wide = { -0.15 + 0.9 * out, -0.1 }, lean = 0.05, neck = 0.15 + 0.15 * out, twist = 0.3 * out }), tip(c) * CFrame.new(0, 1.6, 0) * A(0, 0, 0.7 * lag)
+				{ from = SWING, soft = 0, go = function(_, s) -- на каждом махе отклоняется наружу и машет рукой и ногой
+					local w, lag = lean(c.q), lean(c.q - 0.09)
+					local out = ease((math.abs(w) - 0.1) / 0.22) * (1 - ease((c.q - BUCK + 0.35) / 0.12))
+					Kit.grip(c, "LH", MAST_L, { soft = 0.08 })
+					Kit.grip(c, "LF", KNEE_L, { soft = 0.12 })
+					if out < 0.3 then
+						Kit.grip(c, "RH", MAST_R, { soft = 0.12 })
+						Kit.grip(c, "RF", KNEE_R, { soft = 0.12 })
+					end
+					local low = gate(c.q, BUCK - 0.28, BUCK - 0.02, 0.16, 0.06) -- мачта ушла вниз: вжался в неё
+					local wave = 0.4 * sin(s * 18)
+					local settle = 0.35 * Kit.shock(s, 0, 7, 14)
+					return Kit.flat({ hip = { 1.0, 0.8 + 0.3 * out }, knee = { 1.3, 1.3 - 0.9 * out }, arm = { 1.4, 1.6 + 1.1 * out }, folds = { 0.7, 0.6 - 0.3 * out + wave * out }, wide = { 0.1, 0.1 + 0.9 * out }, lean = 0.15 + 0.5 * low + settle, neck = 0.1 + 0.2 * out, twist = -0.35 * out, turn = -0.5 * w }), mast(w, lag) * CFrame.new(0, -0.3 * low - settle, 0)
 				end },
-				{ from = BUCK, soft = 0.05, go = function(_, s) -- взлетел над спиной
+				{ from = BUCK, soft = 0, go = function(_, s) -- взлетел над спиной и падает прямо под хвост
 					local a = (c.mark.toss or c.at) :: CFrame
 					c.mark.toss = a
-					local u = clamp(s / (THROW - BUCK), 0, 1)
-					return Kit.flail(c.q, 1), CFrame.new(Kit.arc(a.Position, ball(c), u, 13 * c.K)) * c.stand.Rotation * A(-4.6 * u, 0.4 * u, 0)
+					local span = THROW - BUCK
+					local u = clamp(s / span, 0, 1)
+					return mix(Kit.STAR, Kit.flail(c.q, 1), ease(s / 0.15)), CFrame.new(Kit.lob(a.Position, ball(c), u * span, span)) * Kit.tumble(c, a, -5.2 * u, 0.6 * u)
 				end },
 			})
 		end,
@@ -564,6 +601,9 @@ do
 				if once(c, "creak" .. i, SWING + 0.1 + 0.52 * i) then
 					Sound.play("creak", 1.2 + 0.08 * i, 0.5)
 				end
+			end
+			if once(c, "hop", JUMP) then
+				Sound.play("jump", 1)
 			end
 			if once(c, "buck", BUCK) then
 				Sound.play("boing", 0.8)
@@ -576,8 +616,8 @@ do
 		end,
 		shots = shots({
 			{ 0.5, { -12, 4, 17 }, { -13, 5, 16 }, { 0, 2, 0 }, 56 },
-			{ BUCK - 0.32, { -26, 33, 16 }, { -22, 35, 13 }, { 0, 33.5, 3 }, 54, 48, nil, "stand" },
-			{ THROW, { -40, 26, 12 }, { -41, 26, 8 }, { 0, 31, -8 }, 60, 60, nil, "stand" },
+			{ BUCK - 0.3, { -19, 35, 16 }, { -13, 38, 13 }, { 0, 36, 1 }, 54, 48, 0.5, "stand" },
+			{ THROW, { -34, 34, 10 }, { -34, 32, -6 }, { 0, 28, -14 }, 60, 56, 0.35, "stand" },
 		}),
 	}
 end

@@ -251,6 +251,7 @@ function Kit.hold(c: Scene, limb: string, key: any, at: Vector3, o: { up: Vector
 	c.mark.holds[limb] = { key = key, at = at, o = o or {} }
 end
 local DROP = 0.17 -- за сколько отпускает
+local FAST = 30 -- радиан в секунду
 -- Ставит конечности после позы (Film.put). Возвращает, где теперь середина тела.
 function Kit.limbs(c: Scene, root: CFrame): CFrame
 	local d: any = c.pal
@@ -284,7 +285,7 @@ function Kit.limbs(c: Scene, root: CFrame): CFrame
 			list[name] = { l = l, b = all[name], base = if l.arm then high else low, st = st, hold = hold, w = ease(st.w) * st.k }
 		end
 	end
-	-- Не достаёт: тело подаётся к точке.
+	-- Не достаёт: тело подаётся к точке. Слишком близко: отжимается от неё, иначе локоть и колено крутились бы волчком.
 	for _ = 1, 4 do
 		local push, sum = Vector3.zero, 0
 		for _, x in list do
@@ -295,8 +296,12 @@ function Kit.limbs(c: Scene, root: CFrame): CFrame
 				end
 				local far = goal - (root * x.base * CFrame.new(x.b.a.at)).Position
 				local over = far.Magnitude - (x.b.l1 + x.b.l2) * 0.985
+				local under = (x.b.l1 + x.b.l2) * 0.5 - far.Magnitude
 				if over > 0 then
 					push += far.Unit * over * x.w
+					sum += x.w
+				elseif under > 0 and far.Magnitude > 1e-3 then
+					push -= far.Unit * under * x.w
 					sum += x.w
 				end
 			end
@@ -344,6 +349,27 @@ function Kit.limbs(c: Scene, root: CFrame): CFrame
 			b.c.motor.C0 = b.c.motor.C0:Lerp(CFrame.new(b.c.at) * CFrame.fromAxisAngle(around, clamp(angle, -1.1, 1.1)) * b.c.base.Rotation, w)
 		else
 			b.c.motor.C0 = b.c.motor.C0:Lerp(b.c.base, w)
+		end
+	end
+	-- Сустав не поворачивается быстрее, чем может рука.
+	local last: any = c.mark.joints
+	local fresh = last == nil
+	last = last or {}
+	c.mark.joints = last
+	for name in LIMBS do
+		local limb = all[name] :: any
+		for i, part in { limb.a, limb.b, limb.c } :: { any } do
+			local motor, key = part.motor :: Motor6D, name .. i
+			local now = motor.C0
+			if not fresh then
+				local _, angle = (last[key]:Inverse() * now):ToAxisAngle()
+				local most = FAST * c.dt
+				if math.abs(angle) > most then
+					now = CFrame.new(now.Position) * last[key]:Lerp(now.Rotation, most / math.abs(angle))
+					motor.C0 = now
+				end
+			end
+			last[key] = now.Rotation
 		end
 	end
 	d.root.CFrame = root
@@ -437,6 +463,11 @@ function Kit.hop(c: Scene, name: string, to: CFrame, s: number, span: number, wi
 	c.mark[name] = a
 	local u = clamp(s / span, 0, 1)
 	return CFrame.new(Kit.lob(a.Position, to.Position, u * span, span) + c.stand.LookVector * ((wide or 0) * c.K * sin(pi * u))) * a.Rotation:Lerp(to.Rotation, ease(u)), u
+end
+-- Кувырок в воздухе от того, как он был повёрнут: over вперёд-назад, turn вокруг себя.
+function Kit.tumble(c: Scene, a: CFrame, over: number, turn: number): CFrame
+	local r = c.stand.Rotation
+	return r * A(over, 0, 0) * r:Inverse() * a.Rotation * A(0, turn, 0)
 end
 -- Удары кулаком: замах из позы, на касании кисть приходит точно в точку, и всё на миг встаёт.
 function Kit.punches(c: Scene, q: number, beats: { number }, hold: Film.Flat, at: Spot, left: Spot?): Film.Flat

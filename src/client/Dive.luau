@@ -287,7 +287,9 @@ local function flight(q: number): CFrame
 	local far = u ^ steep
 	local p = V3(a.X + (b.X - a.X) * far, a.Y + (b.Y - a.Y) * u + 4 * 34 * u * (1 - u), a.Z + (b.Z - a.Z) * far)
 	local first = V3(if steep > 1 then 0 else (b.X - a.X) / FLY, (b.Y - a.Y + 4 * 34) / FLY, if steep > 1 then 0 else (b.Z - a.Z) / FLY)
-	p += (speed - first) * q * exp(-q / 0.16)
+	if not c.way.fresh then
+		p += (speed - first) * q * exp(-q / 0.16)
+	end
 	local way = CFrame.lookAt(V3(0, 0, 0), V3(b.X - a.X, 0, b.Z - a.Z))
 	-- Конец оборота совпадает с тем, как он торчит из кучи.
 	local rest = (way * A(-SPIN, 0, 0)):Inverse() * (land * A(0, 0.6, pi)).Rotation
