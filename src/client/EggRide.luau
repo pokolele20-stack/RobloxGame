@@ -1292,7 +1292,7 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 	put[2] += upright(m)
 	if d.knees and m.how < 4 and m.mode == "air" then
 		-- Встаёт на задок: колени проходят над краем, у длинноногого выше и дальше от спинки.
-		local over_ = gate(m.arc, 0.08, 0.66, 0.17, 0.12) * (0.07 + 0.6 * clamp(m.legs - 2.95, 0, 0.6))
+		local over_ = gate(m.arc, 0.08, 0.66, 0.17, 0.12) * (0.14 + 0.6 * clamp(m.legs - 2.95, 0, 0.6))
 		put[2] += over_
 		put[3] -= 0.7 * over_
 	end
@@ -1941,6 +1941,9 @@ end
 local function shot(m: Me, egg: Vector3, home: CFrame): (Vector3?, Vector3, number)
 	local cs = m.side
 	local crest = m.crest
+	-- На широких и высоких санях друг висит дальше и ниже: камера у снега отходит на столько же, иначе яйцо за краем кадра.
+	local hang = if m.berth then m.berth.grab[4] else Vector3.zero
+	local eye0, look0 = V3(cs * (12 - hang.X), -1.2, 1.2), V3(cs * (2.6 - hang.X), -2.1 + 0.6 * hang.Y, -0.4)
 	if m.mode == "roll" and m.t > 0.25 then
 		local r = Rules.ROLL - m.t
 		-- Сперва вдоль борта, по которому прикатится яйцо: друг у края тычет в него рукой, упряжка не заслоняет. К хвату уходит вбок и вниз, к самому снегу: видны и рука, и яйцо, и полозья.
@@ -1948,10 +1951,10 @@ local function shot(m: Me, egg: Vector3, home: CFrame): (Vector3?, Vector3, numb
 		local far = V3(cs * 9.2, 4.6, 11.5)
 		local ahead = (egg + V3(-cs * 0.17 * (egg - far).Magnitude, 0.6, 0)):Lerp(V3(cs * 1.5, 1.2, -4), 1 - ease((m.t - 0.45) / 0.9)) -- сперва друг, потом яйцо
 		k *= m.low -- каюр увёл сани: снизу смотреть не на что, друг стоит
-		return far:Lerp(V3(cs * 12, -1.2, 1.2), k), ahead:Lerp(V3(cs * 2.6, -2.1, -0.4), k), 50 + 2 * k
+		return far:Lerp(eye0, k), ahead:Lerp(look0, k), 50 + 2 * k
 	elseif m.mode == "grab" and m.t < 1.8 then
 		local k = ease((m.t - 0.36) / 0.8)
-		return V3(cs * 12, -1.2, 1.2):Lerp(V3(cs * 7.4, 3.1, 1.5), k), V3(cs * 2.6, -2.1, -0.4):Lerp(V3(-cs * 0.8, 1.1, -0.8), k), 52 + 7 * k
+		return eye0:Lerp(V3(cs * 7.4, 3.1, 1.5), k), look0:Lerp(V3(-cs * 0.8, 1.1, -0.8), k), 52 + 7 * k
 	elseif m.mode == "grab" or m.mode == "hold" and m.t < 1.9 or m.mode == "catch" and m.t > WAYS[m.how].long - 0.35 then
 		-- Обратный взгляд с носа саней: друг с яйцом спереди, за ним во весь рост хранитель, которому оно не досталось. В эти две секунды яйцо не выскальзывает.
 		local eye = V3(cs * (5.2 + 0.5 * crest), 2.9 + crest, -10)
