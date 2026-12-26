@@ -301,9 +301,9 @@ local function flight(q: number): CFrame
 	return CFrame.new(p) * body * A(0, 0.5 * sin(pi * u) * sin(9 * u), 0.45 * sin(pi * u) * sin(7 * u))
 end
 local function lying(q: number): (Film.Flat, CFrame)
-	-- Торчит ногами вверх, ноги бьются и устают.
-	local tired = 1 - ease((q - 0.9) / 0.9)
-	local w = q * 17
+	-- Торчит ногами вверх: ноги бьются, устают и машут всё ленивее, но не замирают.
+	local tired = 1 - 0.7 * ease((q - 0.9) / 0.9)
+	local w = 17 * math.min(q, 0.9) + 14 * (1 - exp(-1.2 * math.max(0, q - 0.9)))
 	local flop = exp(-7 * q)
 	local pose = Film.flat({
 		hip = { 0.2 + 0.8 * tired * sin(w) + 0.9 * flop + 0.5 * (1 - tired), 0.15 - 0.8 * tired * sin(w) + 0.9 * flop - 0.25 * (1 - tired) }, knee = { 0.8 + 0.55 * tired * sin(w + 0.9), 0.8 - 0.55 * tired * sin(w + 0.9) + 0.5 * (1 - tired) },
