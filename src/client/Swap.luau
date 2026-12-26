@@ -125,8 +125,8 @@ local function rope(dt: number, driver: Double.Double?, party: any, on: boolean)
 			tip = hand
 		end
 		r:step(span, base, {
-			from = from, hand = tip, hold = hold, air = air, floor = floor, goal = party.frame * V3(1.25 + 0.6 * side, 6.4, -2.4), lure = if o then 25 * ease(o.q / 0.2) + 65 * ease((o.q - 0.4) / 0.4) else 0,
-			toss = if o and o.did.go and not thrown then V3(0.4 + side, 9.5, 3) else nil,
+			from = from, hand = tip, hold = hold, air = air, floor = floor, goal = party.frame * V3(1.25 + 0.6 * side, 6 + 0.4 * ease(((if o then o.q else 0) - 0.6) / 0.3), -2.4), lure = if o then 14 * ease(o.q / 0.2) + 76 * ease((o.q - 0.65) / 0.25) else 0,
+			toss = if o and o.did.go and not thrown then V3(0.4 + side, 5, 2) else nil,
 		}, 0.11 * math.max(0.05, shown))
 	end
 	thrown = o ~= nil and o.did.go

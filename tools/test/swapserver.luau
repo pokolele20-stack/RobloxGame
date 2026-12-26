@@ -1,6 +1,7 @@
 -- Дописывается после начала pairserver.luau: там сервер, игроки а (хозяин саней) и б, call, last, count, wipe, board2.
 local Hills, Zones, Track = require(RS.Shared.Hills), require(RS.Shared.Zones), require(RS.Shared.Track)
 local STEP = 1 / 60
+for _, id in require(RS.Shared.Lesson).IDS do da.Learned[id] = 9 end -- уроки пройдены: пока идёт урок, местами не меняются
 -- Игрок за рулём: своя копия заезда и лента, которую он пишет сам. part: с какого куска.
 local function pilot(p, sim, part)
 	local reel = Tape.new() reel.part = part or 1
@@ -92,6 +93,10 @@ now += 500 r = call(a, "Run.Finish", me.reel.part, buffer.create(8))
 check("метры и монеты за весь путь", r.ok and r.data.distance > hill.land + 5000, r.code or r.data.distance)
 check("рекорд: докуда рулил сам", da.Best >= hill.land and da.Best < hill.land + 60 and not (r.data.distance == da.Best), da.Best)
 check("неделя: только свои метры", board.Week[a] - week < hill.land + 60, board.Week[a] - week)
+
+-- Идёт урок
+me = start() climb(me) Runs.sim(a).lesson = { id = "hill", from = hill.from, to = hill.to, first = true, hit = false, void = false } table.clear(signals)
+local asked = count(b, "Pair.Swap") call(a, "Pair.Ask") check("идёт урок: просьба не уходит", count(b, "Pair.Swap") == asked) close()
 
 -- Чужая метка без разрешения
 me = start() climb(me) table.clear(signals) step(me, { swap = 1 }) send(me)

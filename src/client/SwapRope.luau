@@ -1,15 +1,17 @@
 --!strict
 -- Поводья: верёвка из узлов. Провисает, волна бежит от упряжки к концу, свободный конец отстаёт. Считается ровными шагами, поэтому при любой частоте кадров одна и та же.
 -- Узлы хранятся в осях base (сани, но ровно стоймя): ход и скат саней её не дёргают, это делают руки и упряжка.
+local Env = require(script.Parent.Env)
 local Make = require(script.Parent.Make)
 local Rig = require(script.Parent.Rig)
 local V3 = Vector3.new
 
 local Rope = {}
 Rope.__index = Rope
-local GRIP, LAST = 22, 25 -- за какой узел держат и последний: дальше руки висит хвост
-local ARC = 2 -- кусков между узлами
-local STEP, PULLS, STIFF = 1 / 120, 8, 0.06 -- STIFF: ремень гнётся дугой, а не ломается
+local LAST = 24 -- узел, за который держат
+local ARC = 5 -- кусков между узлами
+local BEND = 1.93 -- ближе этого (в звеньях) соседи узла не сходятся
+local STEP, PULLS, STIFF = 1 / 120, 8, 0.14 -- STIFF: ремень гнётся дугой, а не ломается
 local SLACK = 1.015 -- в руках ремень почти натянут
 local LEATHER = Color3.fromHex("5E2F17")
 export type Rope = any
@@ -35,18 +37,19 @@ function Rope.step(self: Rope, dt: number, base: CFrame, o: Pull, thick: number)
 	local p: { Vector3 }, q: { Vector3 } = self.p, self.q
 	local from, hand = base:PointToObjectSpace(o.from), base:PointToObjectSpace(o.hand)
 	if #p == 0 then
-		self.seg = (hand - from).Magnitude / GRIP * SLACK
+		self.seg = (hand - from).Magnitude / LAST * SLACK
 		for k = 0, LAST do
-			p[k + 1] = from:Lerp(hand, math.min(1, k / GRIP)) - V3(0, math.max(0, k - GRIP) * self.seg, 0)
+			p[k + 1] = from:Lerp(hand, k / LAST)
 			q[k + 1] = p[k + 1]
 		end
 		self.a, self.b = from, hand
 	end
 	local lure, goal = o.lure, base:PointToObjectSpace(o.goal)
 	if o.toss then
+		self.long = (hand - from).Magnitude / LAST * 1.16
 		-- Отпустил: конец взлетает, остальной ремень за ним.
 		for k = 1, LAST do
-			q[k + 1] -= (o.toss :: Vector3) * STEP * math.min(1, k / GRIP) ^ 2
+			q[k + 1] -= (o.toss :: Vector3) * STEP * (k / LAST) ^ 2
 		end
 	end
 	self.rest += dt
@@ -58,33 +61,32 @@ function Rope.step(self: Rope, dt: number, base: CFrame, o: Pull, thick: number)
 		local a, b = self.a:Lerp(from, u), self.b:Lerp(hand, u)
 		-- Поймал: слабина выбирается за два-три кадра.
 		if o.hold > 0.5 then
-			self.seg += ((b - a).Magnitude / GRIP * SLACK - self.seg) * (1 - math.exp(-STEP / 0.022))
-		elseif o.air > 0 then -- свободному хватает длины провиснуть, куда бы ни ушла упряжка
-			self.seg += math.max(0, (goal - a).Magnitude / GRIP * 1.1 - self.seg) * (1 - math.exp(-STEP / 0.12))
+			self.seg += ((b - a).Magnitude / LAST * SLACK - self.seg) * (1 - math.exp(-STEP / 0.022))
+		elseif self.long then -- моток соскочил с ладони, дальше длина не меняется
+			self.seg += (self.long - self.seg) * (1 - math.exp(-STEP / 0.04))
 		end
 		for k = 1, LAST do
 			local at = p[k + 1]
 			local v = (at - q[k + 1]) / STEP
 			local w = k / LAST
-			-- Ветер от хода стелет ремень назад и бежит по нему волной; в полёте ремень почти невесом и висит дугой.
+			-- Ветер от хода стелет ремень назад и бежит по нему волной; в полёте он легче.
 			local wave = self.t * 11 - k * 0.55 + self.phase
-			local wind = V3((4 + 8 * o.air) * math.sin(wave * 0.7 + 1) * w, 2 * o.air + (4 + 26 * o.air) * math.sin(wave) * w, 13 - 9 * o.air)
-			local acc = (wind - v) * (1.1 + 1.4 * w) + V3(0, -42 + 26 * o.air, 0)
+			local wind = V3((4 + 8 * o.air) * math.sin(wave * 0.7 + 1) * w, 2 * o.air + (4 + 16 * o.air) * math.sin(wave) * w, 13 - 9 * o.air)
+			local acc = (wind - v) * (1.1 + 1.4 * w) + V3(0, -42 + 14 * o.air, 0)
 			if lure > 0 then
-				acc += (goal - at - v * 0.12) * (lure * w ^ 5)
+				local pulled = lure * w ^ 5
+				acc += (goal - at) * pulled - v * 2 * math.sqrt(pulled) -- доходит до места и не проскакивает
 			end
 			q[k + 1] = at
 			p[k + 1] = at + v * STEP + acc * STEP * STEP
 		end
 		for k = 2, LAST do
-			if k ~= GRIP + 1 or o.hold <= 0 then
-				p[k] += ((p[k - 1] + p[k + 1]) / 2 - p[k]) * STIFF
-			end
+			p[k] += ((p[k - 1] + p[k + 1]) / 2 - p[k]) * STIFF
 		end
 		for _ = 1, PULLS do
 			p[1] = a
 			if o.hold > 0 then
-				p[GRIP + 1] = p[GRIP + 1]:Lerp(b, o.hold)
+				p[LAST + 1] = p[LAST + 1]:Lerp(b, o.hold)
 			end
 			for k = 1, LAST do
 				local d = p[k + 1] - p[k]
@@ -99,43 +101,56 @@ function Rope.step(self: Rope, dt: number, base: CFrame, o: Pull, thick: number)
 					end
 				end
 			end
+			for k = 2, LAST do
+				local d = p[k + 1] - p[k - 1]
+				local far, least = d.Magnitude, self.seg * BEND
+				if far > 1e-3 and far < least then
+					local fix = d * ((least - far) / far * 0.5)
+					p[k - 1] -= if k == 2 then V3() else fix
+					p[k + 1] += fix
+				end
+			end
 		end
 		p[1] = a
 		if o.hold >= 1 then
-			p[GRIP + 1] = b
+			p[LAST + 1] = b
 		end
 		for k = 2, LAST do
 			local at = p[k]
 			local low = o.floor(at)
-			if at.Y < low and k ~= GRIP + 1 then
+			if at.Y < low then
 				p[k] = V3(at.X, low, at.Z)
+				q[k] = p[k]:Lerp(V3(q[k].X, low, q[k].Z), 0.8) -- лёг, а не отскочил
 			end
 		end
 	end
 	if n > 0 then
 		self.a, self.b = from, hand
 	end
-	-- Рисуется между шагами, рука и упряжка всегда на месте. Между узлами дуга: ремень не должен быть виден ломаной.
+	-- Рисуется между шагами, рука и упряжка всегда на месте. Узлы сглажены сплайном: ремень не должен быть виден ломаной.
 	local rest = self.rest / STEP
 	local at: { Vector3 } = {}
+	local eye = Env.camera().CFrame.Position
 	for k = 1, LAST + 1 do
 		at[k] = base * (p[k] + (p[k] - q[k]) * rest)
 	end
 	at[1] = o.from
 	if o.hold >= 1 then
-		at[GRIP + 1] = o.hand
+		at[LAST + 1] = o.hand
 	end
-	self.tip = at[GRIP + 1]
+	self.tip = at[LAST + 1]
 	local last = o.from
 	for i, part in self.parts do
 		local k = (i - 1) // ARC + 1
 		local u = ((i - 1) % ARC + 1) / ARC
 		local b, c = at[k], at[k + 1]
 		local a, e = at[k - 1] or b * 2 - c, at[k + 2] or c * 2 - b
-		local to = b + ((c - a) * u + (a * 2 - b * 5 + c * 4 - e) * u * u + (b * 3 - a - c * 3 + e) * u * u * u) * 0.5
+		local to = (a * (1 - u) ^ 3 + b * (4 - 6 * u * u + 3 * u ^ 3) + c * (1 + 3 * u + 3 * u * u - 3 * u ^ 3) + e * u ^ 3) / 6
 		local d = to - last
-		local size = V3(thick, thick, math.max(0.05, d.Magnitude + 0.06))
-		if (part.Size - size).Magnitude > 0.02 then
+		-- У самого объектива ремень тоньше: не закрывает людей.
+		local wide = thick * math.clamp(((last - eye).Magnitude - 2) / 12, 0.12, 1)
+		local size = V3(wide, wide, math.max(0.05, d.Magnitude + 0.06))
+		if (part.Size - size).Magnitude > 0.01 then
 			part.Size = size
 		end
 		part.CFrame = CFrame.lookAt(last + d / 2, to + Vector3.zAxis * 1e-4)
