@@ -78,31 +78,22 @@ local function aside()
 	cam.FieldOfView = 46
 	cam.CFrame = CFrame.lookAt((at * CFrame.new(13 * x, 2.5, 6)).Position, (at * CFrame.new(0, 1, 0.8)).Position)
 end
--- Замер: насколько глубже скорлупы ушли кисти, руки, голова и тело, и как далеко от неё ладони. С _num в конце кадров нет, ответ текстом.
-local eggAt, lines, worst = nil, {}, {}
-local Shell = mod("EggShell")
-do local old = Shell.put Shell.put = function(e, at, ...) eggAt = at old(e, at, ...) end end
-local function measure()
-	local d = PairView.friend()
-	if not d or not eggAt then return end
-	local row, palm = {}, 9
-	for _, p in d.model:GetDescendants() do
-		if not p:IsA("BasePart") or p.Name == "HumanoidRootPart" or p:FindFirstAncestorWhichIsA("Accessory") then continue end
-		local deep, far = 0, 9
-		for x = -1, 1, 0.5 do for y = -1, 1, 0.5 do for z = -1, 1, 0.5 do
-			if math.max(math.abs(x), math.abs(y), math.abs(z)) < 1 then continue end
-			local q = eggAt:PointToObjectSpace(p.CFrame * (p.Size / 2 * V3(x, y, z)))
-			local f = math.sqrt((q.X / Shell.R) ^ 2 + (q.Y / Shell.H) ^ 2 + (q.Z / Shell.R) ^ 2)
-			local gap = q.Magnitude * (1 - 1 / math.max(f, 1e-3))
-			deep, far = math.max(deep, -gap), math.min(far, gap)
-		end end end
-		if string.find(p.Name, "Hand") then palm = math.min(palm, far) end
-		if deep > 0.12 then table.insert(row, string.format("%s %.2f", p.Name, deep)) end
-		if deep > (worst[p.Name] or 0) then worst[p.Name] = deep end
-	end
-	local r = d.root.CFrame:PointToObjectSpace(eggAt.Position)
-	table.insert(lines, string.format("%.2f egg %.2f %.2f %.2f palm %.2f | %s", clock, r.X, r.Y, r.Z, palm, table.concat(row, ", ")))
+-- Пометки для замера (tools/preview/eggnum.py): где чьи части, чем друг держится, что по замыслу происходит.
+local Egg, Shell = mod("EggRide"), mod("EggShell")
+_G.Mark = function(f, ids)
+	local d, m = PairView.friend(), Egg.spy()
+	if not d or not m then return end
+	local body, hold = {}, {}
+	for _, p in d.model:GetDescendants() do if p:IsA("BasePart") and ids[p] then body[p.Name] = ids[p] end end
+	for limb, st in m.c.mark.limbs or {} do if st.w >= 1 and st.step >= 1 then hold[limb] = st.key end end
+	local function flat(cf) local x = { cf:GetComponents() } for i = 1, 12 do x[i] = math.floor(x[i] * 1e4 + 0.5) / 1e4 end return x end
+	f.q = { t = clock, mode = m.mode, u = m.t, k = m.k, arc = m.arc, body = body, hold = hold, seat = flat(m.seat or CFrame.identity), egg = flat(CFrame.new(m.at) * m.turn), road = flat(Path3.frame(s.d, 0)), v = s.v, zone = zone }
 end
+-- Слой жара (Highlight) рисовальщик не знает: показываю его цветом деталей.
+do local old = Shell.step Shell.step = function(e, ...)
+	old(e, ...)
+	for _, b in e.bits do if string.find(b.part.Name, "Skin") then b.part.Color = Color3.new(1, 1, 1):Lerp(e.glow.FillColor, 1 - e.glow.FillTransparency) end end
+end end
 local function step(rec)
 	local dt = 1 / FPS
 	clock += dt
@@ -113,7 +104,7 @@ local function step(rec)
 	frame(dt, false)
 	aside()
 	mod("SnowMan").update(dt)
-	if rec then if has("num") then measure() else snap() end end
+	if rec then snap() end
 end
 local n = 0
 local function go(sec, rec, each) for i = 1, math.floor(sec * FPS + 0.5) do if each then each(i / FPS) end step(rec) n += 1 if n % 12 == 0 then task.wait() end end end
@@ -152,10 +143,4 @@ else
 	go(long, true, guest)
 end
 if has("gui") then shot("egg_" .. what) return done() end
-if has("num") then
-	local top = {}
-	for name, v in worst do table.insert(top, string.format("%s %.2f", name, v)) end
-	table.sort(top)
-	return table.concat(top, ", ") .. "\n" .. table.concat(lines, "\n")
-end
 return tapeOut()

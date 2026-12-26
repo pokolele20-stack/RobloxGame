@@ -374,7 +374,7 @@ function Kit.limbs(c: Scene, root: CFrame): CFrame
 			local now = motor.C0
 			if not fresh then
 				local _, angle = (last[key]:Inverse() * now):ToAxisAngle()
-				local most = FAST * c.dt
+				local most = (c.mark.fast or FAST) * c.dt
 				if math.abs(angle) > most then
 					now = CFrame.new(now.Position) * last[key]:Lerp(now.Rotation, most / math.abs(angle))
 					motor.C0 = now

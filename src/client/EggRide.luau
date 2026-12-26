@@ -35,18 +35,24 @@ local ease, flat, mix, gate, kick = Kit.ease, Film.flat, Film.mix, Kit.gate, Kit
 local WHITE, WARM, HOT = Color3.new(1, 1, 1), Color3.fromHex("FFE08A"), Color3.fromHex("FF7A1F")
 local G = 40 -- тяжесть для яйца: оно с человека ростом, на глаз падает именно так
 local R, H = Shell.R, Shell.H
-local LAP = V3(0, 0.46, -1.4) -- яйцо на коленях
+local LAP = V3(0, 0.5, -1.62) -- яйцо на коленях
+local WATCH = 2.2 -- столько секунд ответа хранителя смотрят, потом друг снова за делом
+-- Яйцо лежит на предплечье: рука согнута у бока, лицо между перебросами открыто.
+local CUP, ARM = V3(1.32, 1.6, -1.45), 0.54 -- середина яйца над рукой и половина толщины руки
+local function cup(sign: number, up: number?): Vector3
+	return V3(CUP.X * sign, CUP.Y + (up or 0), CUP.Z)
+end
 local MAIN = 1.35 -- большая дуга, секунд
 
 type Key = { any } -- время, место
 type Me = {
 	-- mode: wait ждёт, roll катится, grab подхватил, hold везёт, air летит, catch поймал, lost упустил, tail друг уже сидит, а хранитель ещё занят, hatch вылупляется, over всё.
 	spec: Rules.Spec, drive: boolean, shell: Shell.Shell?, mode: string, t: number, k: number, clock: number, side: number, half: number, rise: number, -- k: ход времени, half: половина ширины саней, rise: высота сиденья
-	at: Vector3, turn: CFrame, from: Vector3, spun: CFrame, seat: CFrame?, c: any, body: { number }, vel: { number }, wide: number, did: { [string]: boolean },
+	at: Vector3, turn: CFrame, from: Vector3, spun: CFrame, seat: CFrame?, was: CFrame?, c: any, body: { number }, vel: { number }, wide: number, did: { [string]: boolean },
 	ct: number, tight: number, shaken: number, slid: number, hop: number, mouth: CFrame?, -- в руках: место в круге, насколько прижал, насколько выскользнуло и куда
 	way: number, how: number, x0: number, hops: { number }, arc: number, pressed: boolean, sure: boolean, deaf: number, free: any, -- в воздухе и на дороге
 	pet: { k: number }, rig: Rig.Rig?, pop: number?, petAt: CFrame, bang: number, dust: number, grab: number,
-	eye: Vector3, look: Vector3, fov: number, cam: number, calm: number, pose: { number }?, put: { number }?, said: string?, saidAt: number,
+	eye: Vector3, look: Vector3, fov: number, cam: number, calm: number, pose: { number }?, put: { number }?, past: { { any } }, leg: any, said: string?, saidAt: number,
 }
 local me: Me? = nil
 local gift: any = nil -- кого прислал сервер
@@ -78,22 +84,56 @@ local function track(keys: { Key }, t: number): Vector3
 	local u2, u3 = u * u, u * u * u
 	return a[2] * (2 * u3 - 3 * u2 + 1) + slope(i) * span * (u3 - 2 * u2 + u) + b[2] * (3 * u2 - 2 * u3) + slope(i + 1) * span * (u3 - u2)
 end
--- То же для позы и для места тела: наборы чисел, между ними плавно.
+-- То же для позы и для места тела: наборы чисел. Скорость на ключах не рвётся и не падает до нуля.
 local function steps(keys: { Key }, t: number): { number }
-	for i = #keys, 1, -1 do
-		if t >= keys[i][1] then
-			local a, b = keys[i], keys[i + 1]
-			if not b then
-				return a[2]
-			end
-			local u, out = ease((t - a[1]) / (b[1] - a[1])), {}
-			for j, x in a[2] do
-				out[j] = x + (b[2][j] - x) * u
-			end
-			return out
-		end
+	local n = #keys
+	if t <= keys[1][1] then
+		return keys[1][2]
+	elseif t >= keys[n][1] then
+		return keys[n][2]
 	end
-	return keys[1][2]
+	local i = 1
+	while t > keys[i + 1][1] do
+		i += 1
+	end
+	local a, b, before, after = keys[i], keys[i + 1], keys[math.max(1, i - 1)], keys[math.min(n, i + 2)]
+	local span = b[1] - a[1]
+	local u, out = (t - a[1]) / span, {}
+	local u2, u3 = u * u, u * u * u
+	for j, x in a[2] do
+		local y = b[2][j]
+		local va = if i == 1 then 0 else (y - before[2][j]) / (b[1] - before[1]) * span
+		local vb = if i + 1 == n then 0 else (after[2][j] - x) / (after[1] - a[1]) * span
+		out[j] = x * (2 * u3 - 3 * u2 + 1) + va * (u3 - 2 * u2 + u) + y * (3 * u2 - 2 * u3) + vb * (u3 - u2)
+	end
+	return out
+end
+-- Удар с отдачей: просел, вернулся с перелётом, успокоился. Наибольшее около 0,1 с.
+local function shock(t: number): number
+	return if t <= 0 then 0 else 1.75 * exp(-5.5 * t) * sin(10.5 * t)
+end
+-- Движение идёт цепью: таз и корпус первыми, плечо, локоть и кисть за ними, правая сторона позже левой.
+local LATE = { 0, 0.05, 0.03, 0.08, 0.05, 0.1, 0.08, 0.14, 0.05, 0.1, 0.02, 0.03, 0, 0.02, 0.02, 0 }
+local function chain(m: Me, goal: { number }): { number }
+	local now, past = m.c.t, m.past
+	table.insert(past, { now, goal })
+	while past[3] and past[2][1] < now - 0.2 do
+		table.remove(past, 1)
+	end
+	local out = {}
+	for i, late in LATE do
+		local at = now - late
+		local x = past[1][2][i]
+		for n = #past, 2, -1 do
+			local a, b = past[n - 1], past[n]
+			if at >= a[1] then
+				x = a[2][i] + (b[2][i] - a[2][i]) * clamp((at - a[1]) / max(1e-4, b[1] - a[1]), 0, 1)
+				break
+			end
+		end
+		out[i] = x
+	end
+	return out
 end
 -- Прыжок под тяжестью из a в b за span секунд.
 local function lob(a: Vector3, b: Vector3, t: number, span: number): Vector3
@@ -115,9 +155,11 @@ end
 
 -- Позы. Сидит лицом назад, колени впереди.
 local SIT = flat({ hip = { 1.45, 1.38 }, knee = { 1.25, 1.12 }, arm = { 1.05, 1.05 }, folds = { 1.1, 1.1 }, wide = { 0.25, 0.25 }, lean = 0.1, neck = 0.02 })
-local HUG = flat({ hip = { 1.62, 1.55 }, knee = { 1.55, 1.45 }, arm = { 1.0, 1.0 }, folds = { 1.5, 1.5 }, wide = { 0.12, 0.12 }, lean = 0.42, neck = 0.15 })
-local ELBOW = flat({ hip = { 1.7, 1.62 }, knee = { 1.6, 1.5 }, arm = { 0.95, 0.95 }, folds = { 2.35, 2.35 }, wide = { 0.32, 0.32 }, lean = 0.3, neck = 0.18 })
+local HUG = flat({ hip = { 1.62, 1.55 }, knee = { 1.55, 1.45 }, arm = { 1.0, 1.0 }, folds = { 1.5, 1.5 }, wide = { 0.12, 0.12 }, lean = 0.26, neck = 0.1 })
+local ELBOW = flat({ hip = { 1.7, 1.62 }, knee = { 1.6, 1.5 }, arm = { 0.95, 0.95 }, folds = { 2.35, 2.35 }, wide = { 0.32, 0.32 }, lean = 0.12, neck = 0.18 })
+local JUGGLE = flat({ hip = { 1.45, 1.38 }, knee = { 1.25, 1.12 }, arm = { 0.15, 0.15 }, folds = { 1.5, 1.5 }, wide = { 0.12, 0.12 }, lean = 0, neck = 0.05 })
 local GAPE = flat({ hip = { 1.35, 1.2 }, knee = { 1.0, 0.85 }, arm = { 2.1, 2.1 }, folds = { 0.6, 0.6 }, wide = { 0.7, 0.7 }, lean = -0.18, neck = 0.35 })
+local CROUCH = flat({ hip = { 1.85, 1.7 }, knee = { 1.75, 1.5 }, arm = { 0.55, 0.3 }, folds = { 1.2, 0.9 }, wide = { 0.45, 0.6 }, lean = 0.22, neck = 0.35 })
 local OVER = flat({ hip = { 1.0, 0.72 }, knee = { 1.75, 1.5 }, arm = { 1.5, 1.5 }, folds = { 0.2, 0.2 }, wide = { 0.1, 0.1 }, lean = 0.98, neck = 0.3 })
 local POINT = flat({ hip = { 1.3, 1.2 }, knee = { 1.3, 1.15 }, arm = { 1.6, 0.6 }, folds = { 0.1, 0.9 }, wide = { 0.1, 0.4 }, lean = 0.12, neck = 0.1 })
 local OOPS = flat({ hip = { 1.45, 1.35 }, knee = { 1.2, 1.05 }, arm = { 2.55, 2.55 }, folds = { 2.0, 2.0 }, wide = { 0.35, 0.35 }, lean = -0.05, neck = 0.2 })
@@ -134,12 +176,12 @@ local WAYS: { Way } = {
 		path = function(s: number, p: Vector3) return { { 0, p }, { 0.1, p - V3(0, 0.62, 0) }, { 0.3, p + V3(0, 0.08, 0) }, { 0.55, p - V3(0, 0.05, 0) }, { 0.8, V3(0, 2.2, -1.75) }, { 1.05, LAP } } end,
 		long = 1.15,
 	},
-	{ -- За спиной: сложился вперёд, яйцо падает на лопатки.
+	{ -- За спиной: сложился вперёд, яйцо падает на лопатки. Разогнулся и перебросил его через плечо в руки.
 		body = function(s: number) return { 0, 0.1, -0.25, 0, 0 } end,
 		pose = function(s: number) return flat({ hip = { 1.55, 1.45 }, knee = { 1.35, 1.2 }, arm = { -0.9, -0.9 }, folds = { 0.55, 0.55 }, wide = { 0.5, 0.5 }, lean = 0.95, neck = 0.55, turn = -0.9 * s }) end,
 		spot = function(s: number, half: number) return V3(0, 1.75, 0.25) end,
-		path = function(s: number, p: Vector3) return { { 0, p }, { 0.1, p - V3(0, 0.12, 0) }, { 0.32, p + V3(0.22 * s, 0.03, 0.05) }, { 0.52, p + V3(0.1 * s, 0, 0) }, { 0.8, V3(1.75 * s, 1.35, -0.35) }, { 1.0, V3(1.05 * s, 0.75, -1.6) }, { 1.2, LAP } } end,
-		long = 1.3,
+		path = function(s: number, p: Vector3) return { { 0, p }, { 0.1, p - V3(0, 0.12, 0) }, { 0.32, p + V3(0.22 * s, 0.03, 0.05) }, { 0.55, p + V3(0.1 * s, 0, 0) }, { 0.68, p + V3(0.2 * s, 1.0, 0) }, { 0.86, V3(0.45 * s, 4.1, -0.6) }, { 1.04, V3(0.2 * s, 2.7, -1.75) }, { 1.16, V3(0, 1.6, -1.8) }, { 1.35, LAP } } end,
+		long = 1.45,
 	},
 	{ -- На колено: яйцо отскакивает от него, как мяч, и только потом в руки.
 		body = function(s: number) return { 0, 0.12, 0.25, 0, 0 } end,
@@ -151,9 +193,9 @@ local WAYS: { Way } = {
 	{ -- За бортом: повис на животе, яйцо пляшет на кончиках пальцев.
 		body = function(s: number) return { 1.55 * s, 0.15, -0.1, -1.5 * s, 0 } end,
 		pose = function(s: number) return flat({ hip = { 0.35, 0.05 }, knee = { 1.25, 0.9 }, arm = { 1.9, 1.9 }, folds = { 0.05, 0.05 }, wide = { 0.05, 0.05 }, lean = 1.22, neck = 0.45 }) end,
-		spot = function(s: number, half: number) return V3((half + 1.55) * s, -0.75, -0.1) end,
-		path = function(s: number, p: Vector3) return { { 0, p }, { 0.08, p - V3(0, 0.2, 0) }, { 0.22, p + V3(0.18 * s, 0.42, 0) }, { 0.36, p + V3(0.24 * s, -0.12, -0.05) }, { 0.47, p + V3(0.3 * s, 0.14, -0.05) }, { 0.58, p + V3(0.24 * s, -0.15, 0) }, { 0.9, V3(2.1 * s, 1.75, -0.9) }, { 1.2, LAP } } end,
-		long = 1.3,
+		spot = function(s: number, half: number) return V3((half + 2.45) * s, -0.45, -0.1) end,
+		path = function(s: number, p: Vector3) return { { 0, p }, { 0.08, p - V3(0, 0.2, 0) }, { 0.22, p + V3(0.18 * s, 0.42, 0) }, { 0.36, p + V3(0.24 * s, -0.12, -0.05) }, { 0.47, p + V3(0.3 * s, 0.14, -0.05) }, { 0.58, p + V3(0.24 * s, -0.15, 0) }, { 0.82, V3(3.3 * s, 1.3, -1.6) }, { 1.02, V3(1.5 * s, 1.6, -2.3) }, { 1.25, LAP } } end,
+		long = 1.35,
 	},
 }
 
@@ -163,10 +205,23 @@ local WAYS: { Way } = {
 function M.on(): boolean
 	return me ~= nil and me.mode ~= "wait"
 end
+-- Для замера раскадровки: tools/preview/scenes/egg.luau.
+function M.spy(): any
+	return me
+end
 -- Руки заняты: кидать нечем.
 function M.busy(): boolean
 	local m = me
-	return m ~= nil and m.mode ~= "wait" and m.mode ~= "over" and not (m.mode == "roll" and m.t < 0.3)
+	return m ~= nil and m.mode ~= "wait" and m.mode ~= "over" and not (m.mode == "roll" and m.t < 0.3) and (m.mode ~= "tail" or M.watch())
+end
+-- Яйцо упущено, и видно, что с ним будет.
+function M.watch(): boolean
+	local m = me
+	if not m or m.mode ~= "lost" and m.mode ~= "tail" or m.t < 0.1 then
+		return false
+	end
+	local at, _, t = Fate.focus()
+	return if at then t < WATCH else m.shell ~= nil and m.t < 4
 end
 -- Каюр оборачивается: 0 смотрит на дорогу, 1 на друга. И в какую сторону.
 function M.glance(): (number, number)
@@ -175,6 +230,12 @@ function M.glance(): (number, number)
 		return 0, 1
 	elseif m.mode == "hatch" then
 		return gate(m.t, 0.3, Rules.FILM - 0.75, 0.45, 0.5), 1
+	elseif m.mode == "grab" then
+		return 0.8 * gate(m.t, 0.2, 0.95, 0.22, 0.3), m.side
+	elseif m.mode == "air" then
+		return 0.7 * gate(m.t, 0.15, 0.8, 0.18, 0.3), -m.way
+	elseif m.mode == "catch" then
+		return 0.6 * gate(m.t, 0.1, 0.55, 0.2, 0.3), m.side
 	end
 	return 0, 1
 end
@@ -198,7 +259,7 @@ end
 -- Дорога у сиденья друга: выровнена, без качки саней. Лицом назад, как друг.
 local function roadAt(s: any, party: any, m: Me): CFrame
 	local d = s.d - party.hind.Z
-	return Path.frame(d, s.x + party.hind.X, 0) * CFrame.new(0, m.rise + s.y, 0) * A(0, pi, 0)
+	return Path.frame(d, s.x + party.hind.X, 0) * CFrame.new(0, m.rise, 0) * A(0, pi, 0)
 end
 
 -- Ладони на скорлупе: кисть подходит с той стороны, где локоть, и ложится плашмя.
@@ -214,12 +275,13 @@ local function palm(m: Me, limb: string, shoulder: Vector3, body: CFrame, egg: V
 	if far.Magnitude > R + 2.6 then
 		return -- не достаёт: рука идёт в позе
 	end
-	-- Скорлупа вытянута вверх: до неё в эту сторону столько.
-	local up = dir:Dot(m.turn.UpVector)
-	local deep = 1 / math.sqrt((1 - up * up) / (R * R) + up * up / (H * H))
-	Kit.hold(m.c, limb, opt.key or "shell", egg + dir * (deep + (opt.gap or 0.04)), { soft = opt.soft or 0.12, lift = opt.lift })
+	local deep = Shell.reach(m.shell :: Shell.Shell, m.turn:VectorToObjectSpace(dir))
+	Kit.hold(m.c, limb, opt.key or "shell", egg + dir * (deep + (opt.gap or 0.02)), { soft = opt.soft or 0.12, lift = opt.lift })
 end
 -- Рука тянется к яйцу, но не касается.
+local function under(m: Me): number
+	return Shell.reach(m.shell :: Shell.Shell, m.turn:VectorToObjectSpace(V3(0, -1, 0))) + ARM
+end
 local function toward(m: Me, limb: string, shoulder: Vector3, body: CFrame, to: Vector3, far: number, spread: number, soft: number?)
 	local side = if limb == "LH" then -1 else 1
 	local way = to - shoulder
@@ -285,20 +347,23 @@ local function rolling(m: Me, s: any, party: any): (Vector3, CFrame)
 	return road.Position, roll:Lerp((road * A(0, pi, 0)).Rotation, ease(fly))
 end
 
--- Полёт. Возвращает место и поворот от сиденья, насколько оно качается вместе с санями, и долю большой дуги.
-local function flying(m: Me, t: number): (Vector3, CFrame, number, number)
+-- Полёт от дороги road, а не от саней: пока яйцо в воздухе, их качка его не касается, руки сами идут туда, где оно.
+-- Возвращает место и поворот, насколько поворот ещё от саней, и долю большой дуги.
+local function flying(m: Me, t: number, road: CFrame, root: CFrame): (Vector3, CFrame, number, number)
 	local s = -m.way
-	local from, at = m.from, 0
-	for i, span in m.hops do
-		local to = V3((if i % 2 == 1 then 0.75 else -0.45) * s, 0.75 + 0.12 * i, -1.55)
-		if t < at + span then
-			local u = (t - at) / span
-			return lob(from, to, t - at, span), A(0.5 * sin(pi * u), 0, 0.6 * s * sin(pi * u)), 1, 0
-		end
-		from, at = to, at + span
+	local leg = m.leg
+	while not leg or t >= leg.at + leg.span and leg.n <= #m.hops do
+		local n = if leg then leg.n + 1 else 1
+		local span = m.hops[n]
+		local to = if span then road:PointToObjectSpace(root * cup((if n % 2 == 1 then 1 else -1) * s, 0.12 * n)) else WAYS[m.how].spot(s, m.half)
+		leg = { n = n, at = if leg then leg.at + leg.span else 0, span = span or MAIN, from = if leg then leg.to else road:PointToObjectSpace(root * m.from), to = to }
+		m.leg = leg
 	end
-	local u = clamp((t - at) / MAIN, 0, 1)
-	local p = lob(from, WAYS[m.how].spot(s, m.half), t - at, MAIN)
+	local u = clamp((t - leg.at) / leg.span, 0, 1)
+	local p = lob(leg.from, leg.to, t - leg.at, leg.span)
+	if leg.n <= #m.hops then
+		return p, A(0.5 * sin(pi * u), 0, 0.6 * s * sin(pi * u)), 1, 0
+	end
 	return p, A(4 * pi * u, 0, 0) * A(0, 0, 2 * pi * u * s), max(1 - u * 5, u * 5 - 4, 0), u
 end
 local function flight(m: Me): number
@@ -352,7 +417,6 @@ end
 -- Круг в пути: перекинул из руки в руку, подул, остудил пальцы, прижал локтями.
 local LOOP, HOP, DWELL = 6.6, 0.44, 0.14
 local TOSS = 4 * (HOP + DWELL)
-local CUP = 0.78 -- на какой высоте середина яйца, когда оно в ладони
 type Hold = { at: Vector3, pose: { number }, left: string, right: string, tilt: number }
 local function carrying(m: Me): Hold
 	local t = m.ct % LOOP
@@ -360,19 +424,19 @@ local function carrying(m: Me): Hold
 		local n = math.floor(t / (HOP + DWELL))
 		local from = if n % 2 == 0 then 1 else -1
 		local q = t - n * (HOP + DWELL)
-		local a, b = V3(0.62 * from, CUP, -1.5), V3(-0.62 * from, CUP, -1.5)
+		local a, b = cup(from), cup(-from)
 		local at = if q < DWELL then a - V3(0, 0.2 * sin(pi * q / DWELL), 0) else lob(a, b, q - DWELL, HOP)
-		local pose = mix(SIT, SIT, 0)
-		pose[11] += 0.05
-		return { at = at, pose = pose, left = "toss", right = "toss", tilt = -0.35 * from * (if q < DWELL then 1 else 1 - 2 * (q - DWELL) / HOP) }
+		local pose = mix(JUGGLE, JUGGLE, 0)
+		pose[15] += 0.1 * from * (if q < DWELL then 1 else 1 - 2 * (q - DWELL) / HOP) -- клонится за яйцом
+		return { at = at, pose = pose, left = "toss", right = "toss", tilt = -0.3 * from * (if q < DWELL then 1 else 1 - 2 * (q - DWELL) / HOP) }
 	elseif t < 3.9 then
 		-- Набрал воздуха и дует. Два раза.
 		local q = t - TOSS
 		local blow = max(gate(q, 0.35, 0.68, 0.12), gate(q, 0.98, 1.3, 0.12))
 		local wind = max(gate(q, 0.05, 0.3, 0.18, 0.1), gate(q, 0.72, 0.95, 0.12, 0.08))
 		local pose = mix(SIT, HUG, 0.9)
-		pose[11] += 0.22 * blow - 0.38 * wind
-		pose[12] += -0.28 * blow + 0.3 * wind
+		pose[11] += 0.05 * blow - 0.42 * wind
+		pose[12] += -0.3 * blow + 0.3 * wind
 		return { at = LAP + V3(0, 0.1 * wind, 0), pose = pose, left = "side", right = "side", tilt = 0.06 * sin(t * 9) }
 	elseif t < 5.2 then
 		-- Левая держит, правую трясёт и дует на пальцы.
@@ -380,23 +444,37 @@ local function carrying(m: Me): Hold
 		local pose = mix(SIT, HUG, 0.6)
 		local cool = gate(q, 0.42, 1.05, 0.16)
 		pose[6], pose[8], pose[10] = 1.5 + 0.25 * cool, 1.1 + 0.95 * cool, 0.75 - 0.6 * cool
-		pose[13], pose[12] = -0.3 * cool, pose[12] - 0.15 * cool
-		return { at = LAP + V3(-0.16, 0.02, 0.05), pose = pose, left = "under", right = if q > 1.12 then "side" else "shake", tilt = 0.12 }
+		return { at = LAP + V3(-0.12, 0.02, 0), pose = pose, left = "side", right = if q > 1.12 then "side" else "shake", tilt = 0.12 }
 	end
 	-- Ладоням горячо: держит локтями, кисти в воздухе.
 	local q = t - 5.2
 	local pose = mix(HUG, ELBOW, gate(q, 0, 1.1, 0.2, 0.25))
-	return { at = LAP + V3(0, -0.02, 0.22 * gate(q, 0, 1.1, 0.2, 0.25)), pose = pose, left = if q > 1.12 then "side" else "elbow", right = if q > 1.12 then "side" else "elbow", tilt = 0.05 * sin(t * 14) }
+	return { at = LAP + V3(0, -0.02, 0.1 * gate(q, 0, 1.1, 0.2, 0.25)), pose = pose, left = if q > 1.12 then "side" else "elbow", right = if q > 1.12 then "side" else "elbow", tilt = 0.05 * sin(t * 14) }
+end
+
+-- Привстал или повис за бортом: ноги упёрлись в задок саней. Повис: держит дальняя нога, ближняя в воздухе. Сидит: свисают сами.
+local FOOT = V3(0.42, -1.85, -0.75)
+local function stand(m: Me, root: CFrame, body: CFrame, side: number)
+	local at = root:PointToObjectSpace(body.Position)
+	for i, limb in { "LF", "RF" } do
+		local sign = i * 2 - 3
+		if abs(at.X) > 0.7 and sign * at.X < 0 or abs(at.X) <= 0.7 and at.Y > 0.14 then
+			Kit.hold(m.c, limb, "step", root * (FOOT * V3(sign, 1, 1)), { up = root.UpVector, soft = if i == 1 then 0.14 else 0.2 })
+		end
+	end
 end
 
 local SPRING = { 15, 15, 15, 13, 13 }
 -- Тело съезжает по скамье и поворачивается на пружинах: у сцен нет стыков.
 local function shift(m: Me, dt: number, want: { number }): CFrame
-	local h = min(dt, 0.05)
+	local n = max(1, math.ceil(min(dt, 0.1) * 120 - 1e-6))
+	local h = min(dt, 0.1) / n
 	for i = 1, 5 do
 		local w = SPRING[i]
-		m.vel[i] += ((want[i] - m.body[i]) * w * w - m.vel[i] * 1.7 * w) * h
-		m.body[i] += m.vel[i] * h
+		for _ = 1, n do
+			m.vel[i] += ((want[i] - m.body[i]) * w * w - m.vel[i] * 1.35 * w) * h
+			m.body[i] += m.vel[i] * h
+		end
 	end
 	local b = m.body
 	return CFrame.new(b[1], b[2], b[3]) * A(0, b[4], 0) * A(0, 0, b[5])
@@ -427,20 +505,24 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 			-- Увидел: привстал и показывает.
 			local u = ease((m.t - 0.3) / 0.45)
 			local bob = 0.1 * abs(sin(m.t * 7)) * u
-			put = { 0.45 * side * u, 0.12 * u + bob, 0, -2.3 * side * u, 0 }
+			-- Тычет рукой раз за разом: отвёл, выбросил, и плечо идёт следом.
+			local jab = (m.t - 0.35) % 0.95
+			local pull = gate(jab, 0.05, 0.26, 0.2, 0.09) * u
+			put = { 0.45 * side * u, 0.12 * u + bob, 0.14 * pull, (-2.3 + 0.3 * pull) * side * u, 0 }
 			goal = mix(now, POINT, u)
+			goal[11] -= 0.16 * pull
 			local arm = if side > 0 then "RH" else "LH"
 			if side > 0 then
 				goal[5], goal[6], goal[7], goal[8], goal[9], goal[10] = goal[6], goal[5], goal[8], goal[7], goal[10], goal[9]
 			end
 			hands = function(body: CFrame, l: Vector3, rh: Vector3)
-				toward(m, arm, if arm == "LH" then l else rh, body, egg + V3(0, 0.06 * sin(m.t * 26), 0), 2.2, 0, 0.3)
+				toward(m, arm, if arm == "LH" then l else rh, body, egg + V3(0, 0.05 * sin(m.t * 21), 0), 2.2 - 0.75 * pull, 0, 0.3)
 			end
 		else
 			-- Перегнулся через борт и тянет обе руки.
 			local u = ease((1.15 - r) / 0.6)
 			local dip = gate(r, 0.2, 0.55, 0.15) -- последний замах назад
-			put = { (0.45 + 1.1 * u) * side, 0.12 + 0.12 * u, 0, (-2.3 + 0.75 * u) * side, 0 }
+			put = { (0.45 + 0.75 * u) * side, 0.12 + 0.12 * u, 0, (-2.3 + 0.75 * u) * side, 0 }
 			goal = mix(POINT, OVER, u)
 			goal[11] -= 0.12 * dip
 			local rimAt = root * rim(m)
@@ -452,7 +534,7 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 		end
 	elseif m.mode == "grab" then
 		local t = m.t
-		put = steps({ { 0, { 1.62 * side, 0.18, 0, -1.55 * side, 0 } }, { 0.2, { 1.7 * side, 0.05, -0.25, -1.3 * side, 0 } }, { 0.55, { 0.5 * side, 0.45, 0.1, -0.5 * side, 0.1 * side } }, { 0.9, { 0, 0, 0.1, 0, 0 } } }, t)
+		put = steps({ { 0, { 1.2 * side, 0.24, 0, -1.55 * side, 0 } }, { 0.2, { 1.3 * side, 0.08, -0.25, -1.3 * side, 0 } }, { 0.55, { 0.5 * side, 0.45, 0.1, -0.5 * side, 0.1 * side } }, { 0.9, { 0, 0, 0.1, 0, 0 } } }, t)
 		goal = steps({ { 0, OVER }, { 0.2, OVER }, { 0.55, GAPE }, { 0.85, HUG }, { 1.05, SIT } }, t) :: any
 		-- Ожёгся: ладони отдёрнулись, трясёт ими.
 		local burn = gate(t, 0.98, 1.42, 0.07, 0.16)
@@ -480,6 +562,9 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 			goal[5] += 0.05 * sin(m.clock * 41) * m.shaken
 		end
 		eyes = 0.85
+		if h.right == "shake" and tight < 0.45 then
+			look = root * V3(1.1, 1.75, -1.3)
+		end
 		hands = function(body: CFrame, l: Vector3, rh: Vector3)
 			for i, limb in { "LH", "RH" } do
 				local kind = if tight > 0.45 then "side" elseif i == 1 then h.left else h.right
@@ -487,22 +572,17 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 				local sign = i * 2 - 3
 				if kind == "side" then
 					palm(m, limb, shoulder, body, egg)
-				elseif kind == "under" then
-					palm(m, limb, shoulder, body, egg, { key = "under", dir = V3(0.35, -0.9, -0.1), bias = 0.55 })
 				elseif kind == "toss" then
 					-- Ладонь под яйцом, пока оно в ней, и раньше яйца там, куда оно упадёт. Пустая дрожит: горячо.
-					local cup = root * V3(0.62 * sign, CUP - H - 0.03, -1.5)
-					local rel = root:PointToObjectSpace(egg)
-					local own = clamp(1 - abs(rel.X - 0.62 * sign) / 0.35, 0, 1)
-					local low = rel.Y - CUP
-					local rest = V3(0.12 * sign, -0.22 + 0.1 * sin(m.clock * 44 + i), 0.05)
-					Kit.hold(c, limb, "toss", cup + root:VectorToWorldSpace((if low < 0.3 then V3(0, min(low, 0.12), 0) * own else Vector3.zero) + rest * (1 - own)), { soft = 0.14 })
+					local rel = root:PointToObjectSpace(egg) - cup(sign)
+					local own = clamp(1 - abs(rel.X) / 0.4, 0, 1)
+					local rest = V3(0.1 * sign, -0.2 + 0.09 * sin(m.clock * 44 + i), 0.05)
+					local at = cup(sign, -under(m)) + V3(0, clamp(rel.Y, -0.25, 0.1), 0) * own + rest * (1 - own)
+					Kit.hold(c, limb, "toss", root * at, { soft = 0.14 })
 				elseif kind == "shake" then
+					-- Пальцы у самого рта: трясёт ими и дует.
 					local q = m.ct % LOOP - 3.9
-					local fan = gate(q, 0.02, 0.38, 0.06)
-					if fan > 0.3 then
-						Kit.hold(c, limb, "shake", shoulder + body:VectorToWorldSpace(V3(0.75 + 0.35 * sin(q * 48), 0.15, -1.3)), { soft = 0.1 })
-					end
+					Kit.hold(c, limb, "shake", shoulder + body:VectorToWorldSpace(V3(-0.1 + 0.16 * sin(q * 44), 0.75 + 0.1 * sin(q * 37), -1.15)), { soft = 0.16 })
 				end
 			end
 		end
@@ -514,21 +594,24 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 			goal = mix(SIT, GAPE, 0.55)
 			hands = function(body: CFrame, l: Vector3, rh: Vector3)
 				-- Подбивает снизу то одной, то другой.
-				local low = egg - V3(0, H + 0.03, 0)
-				local wait = root * V3(0, 0, -1.6)
+				local low = egg - V3(0, under(m), 0)
 				local which = if root:PointToObjectSpace(egg).X > 0 then 2 else 1
 				for i, limb in { "LH", "RH" } do
-					local at = if i == which then low else wait + root:VectorToWorldSpace(V3((i * 2 - 3) * 0.8, 0.15, 0))
+					local at = if i == which then low else root * cup(i * 2 - 3, -H - ARM - 0.15)
 					Kit.hold(c, limb, "bat" .. (if i == which then 1 else 0), at, { soft = 0.12 })
 				end
 			end
 		else
-			local ready = ease((u - 0.3) / 0.45)
-			goal = mix(GAPE, way.pose(w) :: any, ready)
+			local ready = ease((u - 0.48) / 0.4)
+			-- Сперва присел под него, потом вытянулся навстречу.
+			local wind = gate(u, 0.12, 0.5, 0.2, 0.2)
+			goal = mix(mix(GAPE, way.pose(w) :: any, ready) :: any, CROUCH, 0.85 * wind)
 			local to = way.body(w)
 			for i = 1, 5 do
 				put[i] = to[i] * ready
 			end
+			put[1] -= 0.18 * w * wind
+			put[2] -= 0.28 * wind
 			local spot = root * way.spot(w, m.half)
 			local near = ease((u - 0.72) / 0.28)
 			local open = if m.pressed then 0.12 else 0.45
@@ -550,25 +633,35 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 		end
 	elseif m.mode == "catch" then
 		local t, way, w = m.t, WAYS[m.how], -m.way
-		local back = ease((t - way.long + 0.62) / 0.4)
+		local back = if m.how == 2 then ease((t - 0.5) / 0.42) else ease((t - way.long + 0.62) / 0.4)
 		goal = mix(way.pose(w) :: any, HUG, back)
 		local to = way.body(w)
-		local hit = kick(t, 0, 9)
+		local hit, lag = shock(t), shock(t - 0.05)
 		for i = 1, 5 do
 			put[i] = to[i] * (1 - back)
 		end
-		put[2] -= 0.55 * hit * (1 - back) -- яйцо тяжёлое: приседает под ним
-		goal[3] += 0.3 * hit
-		goal[4] += 0.3 * hit
+		-- Яйцо тяжёлое: приседает под ним, одна нога глубже, и его ведёт в сторону.
+		put[1] += 0.16 * w * lag
+		put[2] -= 0.5 * hit
+		put[5] -= 0.07 * w * lag
+		goal[1] += 0.3 * hit
+		goal[2] += 0.2 * lag
+		goal[3] += 0.45 * hit
+		goal[4] += 0.3 * lag
+		goal[11] += 0.16 * lag
+		goal[12] -= 0.12 * shock(t - 0.09)
 		local got = if m.how == 3 then 0.34 elseif m.how == 4 then 0.5 else 0
 		hands = function(body: CFrame, l: Vector3, rh: Vector3)
-			if t >= got then
+			if m.how == 2 and t > 0.6 and t < 0.92 then
+				toward(m, "LH", l, body, egg, 1.9, 0.5, 0.16)
+				toward(m, "RH", rh, body, egg, 1.9, 0.5, 0.16)
+			elseif t >= got then
 				palm(m, "LH", l, body, egg, { soft = 0.07 })
 				palm(m, "RH", rh, body, egg, { soft = 0.07 })
 			elseif m.how == 4 then
 				-- Кончики пальцев: ладони снизу, яйцо на них подпрыгивает.
 				for i, limb in { "LH", "RH" } do
-					Kit.hold(c, limb, "tips", egg + V3(0, -(H + 0.03), 0) + body.RightVector * (i * 2 - 3) * 0.3, { soft = 0.06 })
+					Kit.hold(c, limb, "tips", egg - V3(0, under(m), 0) + body.RightVector * (i * 2 - 3) * 0.5, { soft = 0.06 })
 				end
 			else
 				palm(m, "LH", l, body, egg, { key = "wait", gap = 0.5, soft = 0.15 })
@@ -634,8 +727,10 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 			end
 		end
 	end
+	put[3] -= 0.9 * max(0, -goal[11]) + 0.12 -- за спиной спинка саней: откидывается, подав таз от неё
+	m.c.mark.fast = 10
 	local body = root * shift(m, dt, put)
-	local pose = table.clone(goal)
+	local pose = chain(m, goal)
 	if look and eyes > 0 then
 		gaze(pose, body, look, eyes)
 	end
@@ -651,6 +746,7 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 		act(body, l, r)
 		m.mouth = head * CFrame.new(0, -0.25, -0.62)
 	end
+	stand(m, root, body, side)
 	Kit.limbs(c, body)
 	return true
 end
@@ -705,12 +801,12 @@ local function carry(m: Me, dt: number, s: any, party: any, root: CFrame)
 		return
 	end
 	if once(m, "start", true) then
-		m.from, m.spun = root:PointToObjectSpace(m.at), root.Rotation:Inverse() * m.turn
+		local was = m.was or root -- яйцо стоит там, где его оставил прошлый кадр, и сиденье берётся оттуда же
+		m.from, m.spun = was:PointToObjectSpace(m.at), was.Rotation:Inverse() * m.turn
 	end
 	local t, side = m.t, -m.side
 	local p, rot, press = LAP, CFrame.identity, 0
 	local soft = 0.22 -- за сколько догоняет новый путь
-	local world: Vector3? = nil
 	if m.mode == "grab" then
 		local a = m.from
 		p = track({ { 0, a }, { 0.2, a + V3(0.12 * side, -0.16, -0.95) }, { 0.5, V3(1.7 * side, 1.35, -1.4) }, { 0.7, V3(0.5 * side, 1.5, -1.6) }, { 0.9, LAP }, { 0.97, LAP - V3(0, 0.1, 0) }, { 1.1, LAP } }, t)
@@ -757,17 +853,14 @@ local function carry(m: Me, dt: number, s: any, party: any, root: CFrame)
 			end
 		end
 	elseif m.mode == "air" then
-		local q, r, w, u = flying(m, t)
-		m.arc = u
 		local road = roadAt(s, party, m)
-		-- Оттолкнулось от саней: пока летит, они уходят из-под него вбок, к концу дуги оно их догоняет.
-		local drift = clamp(m.x0 - s.x, -6, 6) * (1 - w) * (1 - ease(u))
-		local free = road * (q + V3(-drift, 0, -1.1 * 4 * u * (1 - u)))
+		local q, r, w, u = flying(m, t, road, root)
+		m.arc = u
 		if u >= 1 then
 			q += V3(0, 0.4 * abs(sin((t - flight(m)) * 8.5)), 0) -- у каюра ответ друга ещё в пути: яйцо пляшет на пальцах
 		end
-		world = free:Lerp(root * q, w)
-		m.at = world :: Vector3
+		-- Сани уходят из-под него вбок и вперёд, к концу дуги оно их догоняет.
+		m.at = road * (q + V3(-clamp(m.x0 - s.x, -6, 6) * (if u > 0 then 1 - ease(u) else 0), 0, -4.4 * u * (1 - u)))
 		m.turn = road.Rotation:Lerp(root.Rotation, w) * r
 		press = -0.12 * (1 - w)
 		Shell.put(sh, CFrame.new(m.at) * m.turn, press)
@@ -853,7 +946,7 @@ local function launch(m: Me, s: any, way: number)
 	local egg = s.egg3
 	set(m, "air")
 	m.did.start = true -- место уже пересчитано ниже, от сиденья
-	m.way, m.x0, m.arc = way, s.x, 0
+	m.way, m.x0, m.arc, m.leg = way, s.x, 0, nil
 	m.how = if egg then Rules.how(egg) else 1
 	m.hops = if m.drive then { 0.4, 0.55 } else { 0.4 } -- у каюра друг дольше жонглирует: пока летит дуга, его ответ успевает дойти
 	m.pressed, m.sure, m.deaf = false, false, 0
@@ -864,8 +957,10 @@ local function launch(m: Me, s: any, way: number)
 	Sound.play("oops", 1, 0.8)
 	Fx.shake(0.7)
 end
-local function got(m: Me)
+local function got(m: Me, party: any)
 	set(m, "catch")
+	party.dipV -= 5
+	party.tiltV -= 0.9 * m.way
 	Sound.play("snow_hit", 1.1, 0.8)
 	Sound.play("tame", 1.25, 0.7)
 	Fx.burst(CFrame.new(m.at), 12, { color = WARM, color2 = WHITE, size = 0.9, life = 0.45, speed = 20, glow = 1, tex = Art.star })
@@ -895,6 +990,8 @@ function M.event(kind: string, value: any, s: any, party: any)
 	elseif kind == "egg_got" then
 		set(m, "grab")
 		m.grab = s.d
+		party.dipV -= 4
+		party.tiltV += 1.2 * m.side -- вес повис на борту
 		m.said, m.saidAt = if m.drive then "egg_soft" else "egg_tap", 0
 		Sound.play("snow_hit", 0.85, 0.9)
 		Sound.play("steam", 1.2, 0.5)
@@ -949,7 +1046,7 @@ function M.press(): boolean
 			Sound.play("lane", 0.8, 0.6)
 		end
 	end
-	return m.mode ~= "lost" or m.t < 1.8
+	return m.mode ~= "lost" or M.watch()
 end
 
 ---------------------------------------------------------------------------
@@ -1042,6 +1139,7 @@ function M.step(dt: number, s: any, party: any, free: boolean)
 		m.t += clamp(egg.t - m.t, -0.4 * dt, 0.4 * dt) -- часы правил у пассажира идут порциями
 	end
 	words(m, dt, s)
+	Fate.see(m.mode, m.t, m.at, if m.mode == "roll" then Rules.ROLL - m.t else flight(m) - m.t)
 	local sh = m.shell
 	if not sh then
 		return
@@ -1053,7 +1151,7 @@ function M.step(dt: number, s: any, party: any, free: boolean)
 		end
 		m.at, m.turn = rolling(m, s, party)
 		-- Вдали крупнее: иначе за упряжкой его не разглядеть. У саней уже своего роста.
-		Shell.put(sh, CFrame.new(m.at) * m.turn, 0, 1 + 1.6 * ease((Rules.gap(m.t) - 12) / 90))
+		Shell.put(sh, CFrame.new(m.at) * m.turn, 0, 1 + 2.4 * ease((Rules.gap(m.t) - 12) / 120))
 		m.dust -= dt
 		if m.dust <= 0 then
 			m.dust = 0.09
@@ -1088,11 +1186,11 @@ function M.step(dt: number, s: any, party: any, free: boolean)
 		local land = m.t >= flight(m)
 		if m.drive then
 			if land and m.sure then
-				got(m)
+				got(m, party)
 			end
 		elseif land then
 			if m.pressed then
-				got(m)
+				got(m, party)
 			else
 				Net.Send("Pair.Egg", false)
 				miss(m, s)
@@ -1125,7 +1223,7 @@ end
 function M.sit(dt: number, s: any, party: any, root: CFrame)
 	local m = me
 	if m then
-		m.seat = root
+		m.was, m.seat = m.seat, root
 		carry(m, dt * m.k, s, party, root)
 	end
 end
@@ -1134,19 +1232,21 @@ end
 -- Камера
 ---------------------------------------------------------------------------
 -- Где стоит и куда смотрит, от сиденья друга по дороге: x вправо, y вверх, z назад. Второе число угол.
-local function shot(m: Me, egg: Vector3): (Vector3?, Vector3, number)
+local function shot(m: Me, egg: Vector3, home: CFrame): (Vector3?, Vector3, number)
 	local cs = m.side
 	if m.mode == "roll" and m.t > 0.25 then
 		local r = Rules.ROLL - m.t
-		-- Сперва из-за спины вперёд по дороге, к хвату уходит вбок: друг перегибается прямо на камеру.
-		local k = ease((1.7 - r) / 1.4)
-		return V3(cs * 7.5, 3.4, 9.5):Lerp(V3(cs * 10.5, 3.6, 2.2), k), V3(cs * 4.5, -1.5, -26):Lerp(V3(cs * 2.4, 0.2, 0), k), 62 - 12 * k
+		-- Сперва вдоль борта, по которому прикатится яйцо: друг у края тычет в него рукой, упряжка не заслоняет. К хвату уходит вбок: друг перегибается прямо на камеру.
+		local k = ease((2 - r) / 1.5)
+		local far = V3(cs * 8.4, 4.8, 11)
+		local ahead = egg + V3(-cs * 0.12 * (egg - far).Magnitude, 1, 0)
+		return far:Lerp(V3(cs * 10.5, 3.6, 2.2), k), ahead:Lerp(V3(cs * 2.4, 0.2, 0), k), 48 + 2 * k
 	elseif m.mode == "grab" then
 		local k = ease((m.t - 0.3) / 0.8)
-		return V3(cs * 10.5, 3.6, 2.2):Lerp(V3(cs * 7.4, 3.1, -0.6), k), V3(cs * 2.2, 0.2, 0.2):Lerp(V3(0, 0.7, 2.2), k), 50 + 8 * k
+		return V3(cs * 10.5, 3.6, 2.2):Lerp(V3(cs * 6.4, 3.1, 5.4), k), V3(cs * 2.2, 0.2, 0.2):Lerp(V3(-cs * 0.8, 1.1, -0.8), k), 50 + 9 * k
 	elseif m.mode == "hold" or m.mode == "catch" and m.t > WAYS[m.how].long - 0.5 then
-		-- Друг сбоку, в руках яйцо, за ними хранитель: видно и лицо, и погоню.
-		return V3(cs * 7.2, 2.9, -1), V3(0, 0.9, 5.4), 62
+		-- Лицо друга, яйцо, за ними каюр, упряжка и дорога: друг заранее видит, где сани дёрнет.
+		return V3(cs * 5.6, 3.1, 6.2), V3(-cs * 1.2, 1.3, -1.5), 60
 	elseif m.mode == "air" or m.mode == "catch" then
 		local u = if m.mode == "catch" then 1 else m.arc
 		local p = WAYS[m.how].spot(-m.way, m.half)
@@ -1156,8 +1256,15 @@ local function shot(m: Me, egg: Vector3): (Vector3?, Vector3, number)
 		local wide = eye * V3(1.25, 0.6, 1.25)
 		local mid = egg * 0.62 + V3(0, 1, 0) * 0.38
 		return wide:Lerp(eye, k), mid:Lerp(spot * 0.55 + V3(0, 0.7, 0), k), 74 - 20 * k
-	elseif m.mode == "lost" and m.t < 2.3 then
-		return V3(cs * 5.2, 4, -6.5), V3(0, 1, 6):Lerp(V3(0, 5, 30), ease((m.t - 0.1) / 0.5)), 66
+	elseif M.watch() then
+		-- Взгляд летит за яйцом, а у хранителя кадр сужается на нём: ответ виден крупно, друг у края.
+		local eye = V3(cs * 4.6, 5.2, -5)
+		local at, tall = Fate.focus()
+		if at then
+			local to = home:PointToObjectSpace(at)
+			return eye, to, clamp(2 * math.deg(math.atan(tall / 2 / (to - eye).Magnitude)), 20, 62)
+		end
+		return eye, V3(0, 1, 6):Lerp(egg, ease((m.t - 0.1) / 0.4)), 62
 	elseif m.mode == "hatch" and m.t > 0.1 and m.t < Rules.FILM - 0.5 then
 		local t = m.t
 		local x = cs
@@ -1176,7 +1283,7 @@ function M.view(dt: number, s: any, party: any, at: CFrame, fov: number): (CFram
 	end
 	m.calm += (s.x - m.calm) * (if m.cam <= 0 then 1 else 1 - exp(-dt * 11))
 	local home = Path.frame(s.d - party.hind.Z, m.calm + party.hind.X, m.rise + 0.7 * s.y)
-	local eye, look, angle = shot(m, home:PointToObjectSpace(m.at))
+	local eye, look, angle = shot(m, home:PointToObjectSpace(m.at), home)
 	if m.drive and m.mode ~= "hatch" then
 		eye = nil -- каюр в пути видит дорогу
 	end
@@ -1190,17 +1297,23 @@ function M.view(dt: number, s: any, party: any, at: CFrame, fov: number): (CFram
 		local want = V3(m.eye.X + (round_ - m.eye.X + pi) % (2 * pi) - pi, V2(eye.X, eye.Z).Magnitude, eye.Y)
 		m.eye, m.look, m.fov = m.eye:Lerp(want, k), m.look:Lerp(look, if m.cam <= 0 then 1 else min(1, k * 1.5)), m.fov + (angle - m.fov) * k
 	end
-	m.cam = clamp(m.cam + (if eye then dt / 0.75 else -dt / 0.7), 0, 1)
+	m.cam = clamp(m.cam + (if eye then dt / 0.9 else -dt / 0.8), 0, 1)
 	if m.cam <= 0 then
 		return at, fov
 	end
 	local w = ease(m.cam)
-	local own = CFrame.lookAt(V3(sin(m.eye.X) * m.eye.Y, m.eye.Z, cos(m.eye.X) * m.eye.Y), m.look)
+	local own = CFrame.lookAt(V3(sin(m.eye.X) * m.eye.Y, m.eye.Z, cos(m.eye.X) * m.eye.Y), m.look) * A(0.007 * math.noise(m.clock * 0.9, 1), 0.009 * math.noise(m.clock * 0.7, 5), 0.006 * math.noise(m.clock * 0.6, 9))
 	local base = home:ToObjectSpace(at)
 	local a, b = base.Position, own.Position
 	local ra, rb = V2(a.X, a.Z).Magnitude, V2(b.X, b.Z).Magnitude
 	local wa, wb = math.atan2(a.X, a.Z), math.atan2(b.X, b.Z)
-	local turn = wa + ((wb - wa + pi) % (2 * pi) - pi) * w
+	local arc = (wb - wa + pi) % (2 * pi) - pi
+	if abs(arc) > 2 then
+		-- Почти полкруга: всегда с той стороны, где яйцо.
+		local mid = m.side * pi / 2
+		arc = (mid - wa + pi) % (2 * pi) - pi + (wb - mid + pi) % (2 * pi) - pi
+	end
+	local turn = wa + arc * w
 	local r = ra + (rb - ra) * w
 	local pos = V3(sin(turn) * r, a.Y + (b.Y - a.Y) * w, cos(turn) * r)
 	local mid = (V3(0, 1, 0) - pos).Unit
@@ -1223,11 +1336,11 @@ function M.begin(spec: Rules.Spec, drive: boolean, s: any, party: any)
 	end
 	me = {
 		spec = spec, drive = drive, shell = nil, mode = "wait", t = 0, k = 1, clock = 0, side = spec.side, half = party.sled.size.X / 2, rise = party.hind.Y,
-		at = Vector3.zero, turn = CFrame.identity, from = Vector3.zero, spun = CFrame.identity, seat = nil, c = { t = 0, dt = 0, mark = {} }, body = { 0, 0, 0, 0, 0 }, vel = { 0, 0, 0, 0, 0 }, wide = min(wide + R + 0.4, 8.2), did = {},
+		at = Vector3.zero, turn = CFrame.identity, from = Vector3.zero, spun = CFrame.identity, seat = nil, was = nil, c = { t = 0, dt = 0, mark = {} }, body = { 0, 0, 0, 0, 0 }, vel = { 0, 0, 0, 0, 0 }, wide = min(wide + R + 0.4, 8.2), did = {},
 		ct = 0, tight = 0, shaken = 0, slid = 1, hop = -1, mouth = nil,
 		way = 1, how = 1, x0 = 0, hops = {}, arc = 0, pressed = false, sure = false, deaf = 0, free = nil,
 		pet = { k = 1 }, rig = nil, pop = nil, petAt = CFrame.identity, bang = 0, dust = 0, grab = s.d,
-		eye = Vector3.zero, look = Vector3.zero, fov = 60, cam = 0, calm = s.x, pose = nil, put = nil, said = nil, saidAt = 9,
+		eye = Vector3.zero, look = Vector3.zero, fov = 60, cam = 0, calm = s.x, pose = nil, put = nil, past = {}, leg = nil, said = nil, saidAt = 9,
 	}
 	Rules.begin(s, spec, Sim.clear)
 	TrackView.off = s.taken

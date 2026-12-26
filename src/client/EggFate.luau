@@ -392,6 +392,15 @@ KIND.void_tarasque = {
 function Fate.busy(): boolean
 	return now ~= nil
 end
+-- Куда смотреть, пока он отвечает, и сколько studs в высоту должно быть в кадре. Последнее: сколько секунд он уже занят.
+function Fate.focus(): (Vector3?, number, number)
+	local f = now
+	if not f then
+		return nil, 0, 0
+	end
+	local low = Kit.nose(f.rig).Position:Lerp(f.at, if f.shell.model.Parent and f.t < 1.6 then 0.3 else 0)
+	return low - V3(0, 1.5 * f.K, 0), 21 * f.K, f.t
+end
 -- За сколько до середины хранителя он начинает: за миг хвата яйцо как раз доезжает до него.
 function Fate.reach(rig: Rig.Rig): number
 	local kind = KIND[rig.id] or KIND.dune_ammit
@@ -402,8 +411,62 @@ function Fate.start(rig: Rig.Rig, shell: Shell.Shell, at: Vector3, turn: CFrame,
 	local home = rig.root or CFrame.identity
 	now = { rig = rig, shell = shell, t = 0, p = at, v = v, turn = turn, dir = if home:PointToObjectSpace(at).X >= 0 then 1 else -1, K = rig.height / 30, did = {}, way = KIND[rig.id] or KIND.dune_ammit, at = at, spin = turn, s = v.Magnitude * 1.6 }
 end
+-- Пока яйцо в санях, хранитель его видит: удивился, что увели, следит за полётом с открытой пастью, злится на ловлю.
+-- Нрав: насколько вскидывает голову, как быстро мотает ею, клонит вбок, работает хвостом и грудью.
+local MOOD: { [string]: { number } } = {
+	yeti_king = { 0.8, 11, 0.12, 0, 0.12 }, forest_leshy = { 0.6, 6, 0.3, 0, 0.05 }, crystal_dimetrodon = { 0.9, 14, 0.1, 0.6, 0 }, dune_ammit = { 1, 12, 0.18, 0.5, 0 },
+	candy_kraken = { 0.7, 8, 0.26, 0, 0 }, inferno_dragon = { 1.1, 10, 0.12, 0.4, 0 }, toxic_hydra = { 0.8, 13, 0.2, 0.4, 0 }, void_tarasque = { 0.6, 9, 0.14, 0.7, 0 },
+}
+local seen: { mode: string, t: number, at: Vector3, left: number }? = nil
+function Fate.see(mode: string, t: number, at: Vector3, left: number)
+	seen = { mode = mode, t = t, at = at, left = left }
+end
+local function mind(rig: Rig.Rig, o: any)
+	local e = seen
+	local home = rig.root
+	if not e or not home then
+		return
+	end
+	local m = MOOD[rig.id] or MOOD.dune_ammit
+	local p = home:PointToObjectSpace(e.at)
+	local side = clamp(math.atan2(-p.X, -p.Z), -0.6, 0.6)
+	local t = e.t
+	if e.mode == "grab" then
+		-- Отпрянул, потом рывком вперёд.
+		local back, lunge = gate(t, 0.18, 0.55, 0.16, 0.2), gate(t, 0.6, 1.3, 0.14, 0.35)
+		o.neck += (0.22 * back - 0.16 * lunge) * m[1]
+		o.head += (0.3 * back - 0.12 * lunge) * m[1]
+		o.jaw -= 0.35 * back + 0.75 * lunge
+		o.look += side * 0.6 * max(back, lunge)
+		o.tilt += m[3] * back
+		o.tail += m[4] * lunge
+		o.chest += m[5] * back
+		o.pitch -= 0.05 * lunge
+	elseif e.mode == "air" then
+		-- Глаза и нос за яйцом, пасть открывается по мере того, как оно падает.
+		local on = ease(t / 0.25)
+		local up = clamp(math.atan2(p.Y - rig.height * 0.6, math.abs(p.Z)), -0.3, 0.5)
+		o.look += side * on
+		o.head += up * 0.8 * on * m[1]
+		o.neck += (0.1 + 0.14 * gate(t, 0.3, 1.2, 0.3, 0.3)) * on
+		o.jaw -= (0.25 + 0.55 * clamp(1 - e.left / 0.9, 0, 1)) * on
+		o.tilt += m[3] * on * sin(t * 5)
+	elseif e.mode == "catch" then
+		-- Не вышло: клацнул впустую, замотал головой, рявкнул.
+		local snapAt, no, roar = gate(t, 0, 0.12, 0.05, 0.1), gate(t, 0.2, 0.85, 0.12, 0.2), gate(t, 0.85, 1.4, 0.15, 0.4)
+		o.jaw += 0.5 * snapAt - 0.7 * roar
+		o.head += (-0.24 * no + 0.2 * roar) * m[1]
+		o.look += 0.3 * no * sin((t - 0.2) * m[2])
+		o.tilt += m[3] * no * sin((t - 0.26) * m[2])
+		o.tail += m[4] * max(no, roar) * sin(t * m[2])
+		o.chest += m[5] * roar
+	end
+end
 function Fate.pose(rig: Rig.Rig, o: any, foot: any)
 	local f = now
+	if not f then
+		mind(rig, o)
+	end
 	if f and f.rig == rig then
 		-- Рык и замах гаснут: он занят яйцом.
 		local busy = gate(f.t, 0, f.way.time - 0.35, 0.15, 0.3)
@@ -432,6 +495,7 @@ function Fate.step(dt: number): boolean
 	return false
 end
 function Fate.clear()
+	seen = nil
 	local f = now
 	if f then
 		now = nil

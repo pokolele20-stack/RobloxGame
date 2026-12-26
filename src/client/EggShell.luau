@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Rig = require(script.Parent.Rig)
 local Make = require(script.Parent.Make)
 local Art = require(script.Parent.Art)
+local Grip: { [string]: string } = require(script.Parent.EggGrip) :: any
 local Path = require(script.Parent.Path)
 local Shells = require(script.Parent.Shells)
 
@@ -11,22 +12,22 @@ local Shell = {}
 local MODELS = ReplicatedStorage:WaitForChild("Models")
 local V3, A = Vector3.new, CFrame.Angles
 local sin, exp, clamp, rnd = math.sin, math.exp, math.clamp, math.random
-local HOT, WHITE, EMBER = Color3.fromHex("FF7A1F"), Color3.new(1, 1, 1), Color3.fromHex("A8330C")
+local HOT, WHITE, EMBER = Color3.fromHex("FF6A12"), Color3.new(1, 1, 1), Color3.fromHex("A8330C")
 Shell.TALL = 2.1 -- рост вместе с украшением: примерно туловище друга
 local MID = 3.2 -- середина скорлупы, в мерках лепки: она 5 в ширину и 6,5 в высоту
 Shell.R, Shell.H = 0.77, 1.02 -- половина ширины и половина высоты: за них держатся ладони, на них яйцо лежит
 
-type Bit = { part: BasePart, at: Vector3, size: Vector3, skin: boolean, color: Color3, node: string, gone: boolean? }
+type Bit = { part: BasePart, at: Vector3, size: Vector3, node: string, gone: boolean? }
 type Web = { part: BasePart, at: Vector3, size: Vector3, slot: string }
 type Chunk = { parts: { { part: BasePart, rel: CFrame } }, at: CFrame, v: Vector3, spin: Vector3, t: number }
-export type Shell = { model: Model, way: any, bits: { Bit }, webs: { [number]: { Web } }, core: BasePart, level: number, at: CFrame, chunks: { Chunk }, light: PointLight, steam: ParticleEmitter, ember: ParticleEmitter, heat: number, shown: number, t: number, open: boolean }
+export type Shell = { model: Model, grip: string, way: any, bits: { Bit }, webs: { [number]: { Web } }, core: BasePart, glow: Highlight, level: number, at: CFrame, chunks: { Chunk }, light: PointLight, steam: ParticleEmitter, ember: ParticleEmitter, heat: number, t: number, open: boolean }
 
 function Shell.new(egg: string): Shell
 	local name = "shell_" .. string.sub(egg, 5)
 	local source = MODELS:WaitForChild(name) :: Model
 	local k = Shell.TALL / (source:GetAttribute("Size") :: Vector3).Y
 	local model = Instance.new("Model")
-	model.Name = "HotEgg"
+	model.Name = "hot_" .. name
 	local bits: { Bit }, webs: { [number]: { Web } } = {}, {}
 	local core: BasePart = nil :: any
 	for _, p in source:GetChildren() do
@@ -57,9 +58,13 @@ function Shell.new(egg: string): Shell
 		else
 			q.CastShadow = slot == "Skin"
 		end
-		table.insert(bits, { part = q, at = at, size = q.Size, skin = slot == "Skin", color = q.Color, node = node })
+		table.insert(bits, { part = q, at = at, size = q.Size, node = node })
 		q.Parent = model
 	end
+	-- Лепка раскрашена картинкой, цвет детали поверх неё не виден: жар ложится на яйцо отдельным слоем.
+	local glow = Instance.new("Highlight")
+	glow.FillColor, glow.FillTransparency, glow.OutlineTransparency, glow.DepthMode = HOT, 0.5, 1, Enum.HighlightDepthMode.Occluded
+	glow.Parent = model
 	local light = Instance.new("PointLight")
 	light.Color, light.Range, light.Brightness, light.Shadows = HOT, 13, 1.4, false
 	light.Parent = core
@@ -67,9 +72,22 @@ function Shell.new(egg: string): Shell
 	local steam = Make.emitter(core, { color = WHITE, color2 = Color3.fromHex("FFE2C4"), size = 1.1, life = 0.8, speed = 4, smoke = true, rate = 18, gravity = -16, tex = Art.smoke })
 	local ember = Make.emitter(core, { color = Color3.fromHex("FFE08A"), color2 = HOT, size = 0.35, life = 0.6, speed = 7, rate = 9, gravity = -8, glow = 1, tex = Art.ember })
 	model.Parent = Rig.root
-	local out: Shell = { model = model, way = Shells[egg].ways[1], bits = bits, webs = webs, core = core, level = 0, at = CFrame.identity, chunks = {}, light = light, steam = steam, ember = ember, heat = 0.5, shown = -1, t = 0, open = false }
+	local out: Shell = { model = model, grip = Grip[egg], way = Shells[egg].ways[1], bits = bits, webs = webs, core = core, glow = glow, level = 0, at = CFrame.identity, chunks = {}, light = light, steam = steam, ember = ember, heat = 0.5, t = 0, open = false }
 	Shell.crack(out, 1) -- раскалённая жилка видна всегда: по ней понятно, что яйцо горячее
 	return out
+end
+
+-- Докуда скорлупа доходит в сторону out: туда ложится ладонь. out от самого яйца, до поворота трещиной к зрителю.
+local function cell(row: string, i: number, j: number): number
+	local n = (i * 24 + j % 24) * 2
+	return 0.4 + tonumber(string.sub(row, n + 1, n + 2)) :: number / 100
+end
+function Shell.reach(e: Shell, out: Vector3): number
+	local i = clamp((math.asin(clamp(out.Y, -1, 1)) / math.pi + 0.5) * 12, 0, 12)
+	local j = (math.atan2(out.X, out.Z) / math.pi * 12) % 24
+	local i0, j0 = math.min(math.floor(i), 11), math.floor(j)
+	local a, b = i - i0, j - j0
+	return (cell(e.grip, i0, j0) * (1 - b) + cell(e.grip, i0, j0 + 1) * b) * (1 - a) + (cell(e.grip, i0 + 1, j0) * (1 - b) + cell(e.grip, i0 + 1, j0 + 1) * b) * a
 end
 
 -- at: середина яйца. press: насколько его сплющило по высоте, 0 нет. big: во сколько раз крупнее, пока далеко.
@@ -143,15 +161,8 @@ end
 function Shell.step(e: Shell, dt: number, heat: number)
 	e.t += dt
 	e.heat += (heat - e.heat) * (1 - exp(-dt * 6))
-	local glow = clamp(0.3 + 0.3 * e.heat + (0.06 + 0.1 * e.heat) * sin(e.t * (5 + 7 * e.heat)), 0, 0.75)
-	if math.abs(glow - e.shown) > 0.02 and not e.open then
-		e.shown = glow
-		for _, b in e.bits do
-			if b.skin then
-				b.part.Color = b.color:Lerp(HOT, glow)
-			end
-		end
-	end
+	local glow = clamp(0.34 + 0.2 * e.heat + (0.06 + 0.12 * e.heat) * sin(e.t * (5 + 7 * e.heat)), 0, 0.75)
+	e.glow.FillTransparency = if e.open then math.min(1, e.glow.FillTransparency + dt * 5) else 1 - glow
 	e.light.Brightness = if e.open then math.max(0, e.light.Brightness - dt * 6) else 1 + 3 * glow
 	for i = #e.chunks, 1, -1 do
 		local c = e.chunks[i]
@@ -197,11 +208,6 @@ function Shell.burst(e: Shell, ride: Vector3, kick: number)
 	end
 	table.clear(e.webs)
 	e.level = 0
-	for _, b in e.bits do
-		if b.skin then
-			b.part.Color = b.color
-		end
-	end
 	for _, list in group(e) do
 		chunk(e, list, ride, kick)
 	end

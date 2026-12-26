@@ -1,0 +1,86 @@
+"""Горячее яйцо числами: python3 tools/preview/eggnum.py out/trailer/<клип> [full]. Запись делает strip.sh со SCENE=egg.
+По настоящим сеткам: зазор кистей и скорлупы, проникновение в скорлупу и сани, рывки суставов, застывшая поза, баллистика яйца."""
+import json, sys, pathlib
+import numpy as np
+sys.path.insert(0, 'tools/preview')
+from divenum import JOINT, SHORT, angle, runs
+KITS = json.load(open('out/preview/kits.json'))
+def dense(T, step):
+    out = [T.reshape(-1, 3)]
+    for a, b, c in T:
+        n = int(max(np.linalg.norm(b - a), np.linalg.norm(c - a), np.linalg.norm(c - b)) / step)
+        if n > 1:
+            u, v = np.meshgrid(np.arange(n + 1) / n, np.arange(n + 1) / n); u, v = u.ravel(), v.ravel(); k = u + v <= 1
+            out.append(a + u[k, None] * (b - a) + v[k, None] * (c - a))
+    X = np.round(np.concatenate(out), 2); return X[np.unique(X @ [1, 1e3, 1e6], return_index=True)[1]]
+def cf(x):
+    return np.array(x[:3], float), np.array(x[3:12], float).reshape(3, 3)
+def load(name):
+    kind, size, at, rows, memo = {}, {}, {}, [], {}
+    def cloud(i, seat):
+        key = (kind[i], tuple(size[i]))
+        if key not in memo:
+            m, part = kind[i][2:].split('/'); v = KITS[m.replace('hot_', '')]['m'][part]
+            memo[key] = dense((np.array(v['p'], float).reshape(-1, 3) * size[i]).reshape(-1, 3, 3), 0.2)
+        p, R = at[i]; X = memo[key] @ R.T + p
+        return X if seat is None else X[np.abs(X - seat).max(1) < 6]
+    for n, line in enumerate(open(name + '.jsonl')):
+        f = json.loads(line)
+        if 'cut' in f: continue
+        for a in f['ad']:
+            if isinstance(a[2], list): kind[a[0]], at[a[0]], size[a[0]] = a[1], cf(a[2]), a[3]
+        for a in f['mv']:
+            if isinstance(a[1], list): at[a[0]] = cf(a[1])
+        for i in f['rm']: at.pop(i, None)
+        q = f.get('q')
+        if q: q['hold'] = q['hold'] or {}
+        if not q or len(q['body']) < 15: continue
+        body = {b: (*at[i], np.array(size[i], float) / 2) for b, i in q['body'].items() if i in at and b in SHORT}
+        if len(body) < 15: continue
+        seat = np.array(q['seat'][:3]); near = lambda i: np.linalg.norm(at[i][0] - seat) < 14
+        shell = [i for i in at if kind[i].startswith('m:hot_shell') and '/V' not in kind[i] and '/Core' not in kind[i]]
+        sled = [i for i in at if kind[i].startswith('m:sled_') and near(i)]
+        def deep(P):  # на сколько точки поверхности ушли в части тела, и ближайший зазор
+            out = {}
+            for b, (p, R, h) in body.items():
+                L = np.abs((P - p) @ R) - h; inside = L.max(1)
+                out[b] = (-inside.min(), np.linalg.norm(np.maximum(L, 0), axis=1).min())
+            return out
+        whole = q['mode'] in ('grab', 'hold', 'air', 'catch', 'lost') or q['mode'] == 'hatch' and len(shell) > 25
+        rows.append(dict(n=n, q=q, body=body, egg=deep(np.concatenate([cloud(i, None) for i in shell])) if shell and whole else None, sled=deep(np.concatenate([cloud(i, seat) for i in sled])) if sled else None))
+    return rows
+def report(name, full):
+    F = load(name); n = np.array([f['n'] for f in F]); q = [f['q'] for f in F]; t = np.array([x['t'] for x in q]); dt = np.median(np.diff(t))
+    mode = [x['mode'] for x in q]; bad = []
+    print(f"== {pathlib.Path(name).name}: кадров {len(F)}, {1 / dt:.0f} в секунду, части " + ' '.join(f"{mode[a]}:{n[a]}-{n[b]}" for m in dict.fromkeys(mode) for a, b in runs([x == m for x in mode])))
+    def worst(title, rows, lim, unit=''):
+        rows = sorted(rows, reverse=True)
+        if rows: print(f"{title}: хуже всего {rows[0][0]:.2f}{unit}, {rows[0][2]}, кадр {rows[0][1]}; не в норме {sum(r[0] > lim for r in rows)} из {len(rows)}" + (' | ' + ', '.join(f'{r[1]} {r[2]} {r[0]:.2f}' for r in rows[:14] if r[0] > lim) if full else ''))
+        else: print(title + ': нечего мерить')
+    KEY = {'LH': ('LeftHand', 'LeftLowerArm'), 'RH': ('RightHand', 'RightLowerArm')}
+    TOUCH = ('shell', 'toss', 'tips')
+    on = [(i, l) for i, f in enumerate(F) if f['egg'] for l in KEY if q[i]['hold'].get(l) in TOUCH]
+    def holds(i, l): return q[i]['hold'][l] != 'toss' or q[i].get('own') == l
+    worst('зазор кисти и скорлупы', [(min(F[i]['egg'][b][1] for b in KEY[l]), n[i], l) for i, l in on if holds(i, l)], 0.08)
+    worst('тело в скорлупе', [(d[0], f['n'], SHORT[b]) for f in F if f['egg'] for b, d in f['egg'].items()], 0.15)
+    base = {b: np.median([f['sled'][b][0] for f in F[-4:]]) for b in SHORT} if F[-1]['sled'] else {}
+    worst('тело в санях сверх обычной посадки', [(f['sled'][b][0] - max(0, base.get(b, 0)), f['n'], SHORT[b]) for f in F if f['sled'] for b in SHORT], 0.15)
+    print('  обычная посадка: ' + ', '.join(f'{SHORT[b]} {v:.2f}' for b, v in base.items() if v > 0.05))
+    R = {b: np.array([f['body'][b][1] for f in F]) for b in SHORT}
+    rel = {b: np.swapaxes(R[p], 1, 2) @ R[b] for b, p in JOINT.items()}
+    turn = {b: angle(np.swapaxes(r[:-1], 1, 2) @ r[1:]) for b, r in rel.items()}
+    worst('сустав за кадр', [(turn[b][i], n[i + 1], SHORT[b]) for b in turn for i in range(len(F) - 1)], 0.35 * dt * 30, ' рад')
+    move = np.max([turn[b] for b in turn], 0); still = [(b - a + 1) * dt for a, b in runs(move < 0.004)]
+    print(f"застывшая поза: дольше всего {max(still, default=0):.2f} с")
+    # Полёт: высота яйца над сиденьем в мире, ускорение по часам сцены.
+    P = np.array([x['egg'][:3] for x in q]); k = np.array([x['k'] for x in q]); arc = np.array([x['arc'] for x in q])
+    for a, b in runs([m == 'air' and 0.03 < u < 0.97 for m, u in zip(mode, arc)]):
+        if b - a > 6:
+            y = P[a:b + 1, 1]; s = np.cumsum(dt * k[a:b + 1]); c = np.polyfit(s, y, 2); g = -2 * c[0]
+            acc = -np.diff(y, 2) / (dt * k[a + 1:b]) ** 2
+            print(f"полёт яйца кадры {n[a]}-{n[b]}: ускорение {g:.1f}, по кадрам {acc.min():.1f}..{acc.max():.1f}, от параболы отходит на {np.abs(np.polyval(c, s) - y).max():.2f}")
+    v = np.diff(P, axis=0) / dt; J = np.linalg.norm(np.diff(v, axis=0), axis=1)
+    if full:
+        for i, f in enumerate(F):
+            e = f['egg']; print(n[i], mode[i], f"{q[i]['u']:.2f}", q[i]['hold'], ' '.join(f"{SHORT[b]} {e[b][0]:.2f}" for b in SHORT if e[b][0] > 0.1) if e else '', '| сани', ' '.join(f"{SHORT[b]} {f['sled'][b][0]:.2f}" for b in SHORT if f['sled'][b][0] > 0.1) if f['sled'] else '', '| зазор', ' '.join(f"{e[b][1]:.2f}" for b in ('LeftHand', 'RightHand')) if e else '')
+if __name__ == '__main__': report(sys.argv[1], len(sys.argv) > 2)
