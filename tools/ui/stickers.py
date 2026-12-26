@@ -12,7 +12,7 @@ GOODS = [g for g in 'SpeedX2 CoinsX2 PackLeader Vip Nests Magnet Drakkar Lucky S
 # Миры: островок из дороги, большого предмета, предмета поменьше и камня. (роль, рост, x, z, поворот)
 WORLDS = {w: [('a', 15, -3.4, 3, 20), ('b', 10, 5, 2.5, -20), ('o1', 5.2, 3.4, -4.6, 10), ('bit1', 3.2, -4.6, -5, 0)] for w in 'snow pine crystal desert candy lava shroom space'.split()}
 LOOKS = ('normal', 'ice', 'gold', 'rainbow')
-names = [f'{p}.normal' for p in pets] + eggs + list(THINGS) + sleds + GOODS + ['yeti_king.normal'] * ('yeti_king' not in pets) + [f'{p}.{k}' for k in LOOKS[1:] for p in pets] + [f'w_{w}' for w in WORLDS] + ['s_shield', 's_nitro', 's_power', 'big_bo', 'snow_mitt', 'snow_hero', 'snow_legs', 'forest_leshy.normal']
+names = [f'{p}.normal' for p in pets] + eggs + list(THINGS) + sleds + GOODS + ['yeti_king.normal'] * ('yeti_king' not in pets) + [f'{p}.{k}' for k in LOOKS[1:] for p in pets] + [f'w_{w}' for w in WORLDS] + ['s_shield', 's_nitro', 's_power', 'big_bo', 'snow_mitt', 'snow_hero', 'snow_legs', 'forest_leshy.normal', 's_pan']
 
 
 def render(part, of):
@@ -46,7 +46,7 @@ def round_(f):
 
 def skill(g, n):
     """Умения ступеней: щит, ускорение, сила. Объёмные плашки с фаской, повёрнуты как магнит."""
-    import numpy as np
+    import math, numpy as np
     A = g['rot'](0, 24, -8)
     def plate(P, color, z=0., d=1., cut=.35, at=(0, 0)):
         P = np.array(P, float); P = P + np.array(at); c = P.mean(0); n = len(P); E = np.roll(P, -1, 0) - P; N = np.stack([E[:, 1], -E[:, 0]], 1); N /= np.linalg.norm(N, axis=1, keepdims=True); M = N + np.roll(N, 1, 0); M /= (M * N).sum(1, keepdims=True)
@@ -61,6 +61,13 @@ def skill(g, n):
     elif n == 'nitro':
         for i, c in enumerate(('#ff4b2b', '#ff9a1f', '#ffe04a')):
             y = -4.4 + i * 3.1; k = 1 - .1 * i; plate([(x * k, v + y) for x, v in ((0, 1.2), (4.3, -2), (4.3, 1.2), (0, 4.6), (-4.3, 1.2), (-4.3, -2))], c, -.5 * i, 1.5, .35)
+    elif n == 'pan':
+        # Сковорода под углом: видны дно, борт изнутри и снаружи, дырка в ручке; рядом три черты удара.
+        T = g['rot'](0, 0, 24) @ g['rot'](-26) @ g['rot'](0, 62); go = lambda x, y, z: tuple(T @ np.array((x, y, z)))
+        for prof, c in (([(0, -.6), (4.1, -.6), (4.6, -.1), (5.5, 2.2)], '#4a5588'), ([(5.5, 2.2), (5.95, 2.3), (5.9, 2.8), (5.3, 2.75)], '#dfe6ff'), ([(5.3, 2.75), (4.5, .4), (4.1, .1)], '#7d8bc4'), ([(4.1, .1), (0, .1)], '#39426b')): g['lathe'](prof, c, R=T, n=36)
+        g['tube']([go(0, 1.6, -4.8), go(0, 1.9, -6.4)], 1.05, '#aeb9e8'); g['tube']([go(0, 1.9, -6.2), go(0, 2.2, -9), go(0, 2.4, -10.6)], [1.2, 1.5, 1.45], '#ee3b4c', n=14)
+        g['tube']([go(1.3 * np.sin(t), 2.45, -11.6 + 1.3 * np.cos(t)) for t in np.linspace(0, 2 * np.pi, 19)], .55, '#ffc23a')
+        for a in (100, 128, 156): c, s = math.cos(math.radians(a)), math.sin(math.radians(a)); plate([(c * r - s * w, s * r + c * w) for r, w in ((6.4, -.4), (9.6, -.95), (9.6, .95), (6.4, .4))], '#ffd84a', 0, .8, .15)
     else:
         plate([(1.6, 5.6), (-3.6, -.7), (-.4, -.7), (-1.9, -5.6), (3.7, 1.1), (.5, 1.1), (3.0, 5.6)], '#ffc81f', 0, 1.8, .4)
 

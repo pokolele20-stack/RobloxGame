@@ -11,6 +11,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared.Balance)
 local Rules = require(Shared.Pair)
 local Tape = require(Shared.Tape)
+local Foe = require(Shared.Foe)
 local Hills = require(Shared.Hills)
 local Sim = require(Shared.Sim)
 local Zones = require(Shared.Zones)
@@ -26,7 +27,7 @@ local Duels = require(script.Parent.Duels)
 local T = Net.T
 local Pairs = {}
 
-type Pair = { driver: Player, guest: Player, built: number, ready: { [Player]: boolean }, on: boolean, hits: number, heads: number, last: number, saved: boolean, gone: boolean, -- gone: уже не в санях, и ему заплачено
+type Pair = { driver: Player, guest: Player, built: number, ready: { [Player]: boolean }, on: boolean, hits: number, heads: number, last: number, saved: boolean, gone: boolean, foe: number, -- gone: уже не в санях, и ему заплачено. foe: на какую глыбу друг уже ответил
 	wheel: Player, own: number, heard: number, want: { [Player]: number }, deal: number? } -- кто рулит, сколько раз попал хозяин, когда пришла лента, кто на какой горке просит поменяться и на какой уже решено
 local QUIET, STUCK = 5, 60 -- столько секунд друг за рулём может молчать на ходу и столько, пока сани пойманы
 local SCENE = 5 -- смена мест длится не дольше
@@ -62,7 +63,7 @@ function Pairs.begin(driver: Player, guest: Player, world: number): boolean
 	if not r.ok then
 		return false
 	end
-	local pair: Pair = { driver = driver, guest = guest, built = Runs.now(), ready = {}, on = false, hits = 0, heads = 0, last = 0, saved = false, gone = false, wheel = driver, own = 0, heard = 0, want = {}, deal = nil }
+	local pair: Pair = { driver = driver, guest = guest, built = Runs.now(), ready = {}, on = false, hits = 0, heads = 0, last = 0, saved = false, gone = false, foe = 0, wheel = driver, own = 0, heard = 0, want = {}, deal = nil }
 	pairs[driver], pairs[guest] = pair, pair
 	Runs.held[guest] = true
 	guest:SetAttribute("Running", true)
@@ -100,6 +101,12 @@ local function pay(pair: Pair, s: any)
 	Push("Pair.End"):Fire(guest, { coins = coins, distance = far, hits = pair.hits, heads = pair.heads, name = pair.driver.DisplayName, gate = s.done, saved = pair.saved, gone = pair.gone })
 end
 
+-- За каюром никого нет: глыб больше не кидают.
+local function alone(driver: Player)
+	if Runs.help(driver, Foe.ALONE) then
+		Push("Pair.Help"):Fire(driver, Foe.ALONE)
+	end
+end
 -- Хозяин вышел, пока рулил друг: тот едет дальше на его санях, а платят ему как пассажиру. leap: хозяин напоследок прыгнул на хранителя.
 local function lend(pair: Pair, run: any, leap: boolean): boolean
 	local guest = pair.guest
@@ -115,6 +122,7 @@ local function lend(pair: Pair, run: any, leap: boolean): boolean
 	guest:SetAttribute("Ride", ride)
 	Push("Pair.Off"):Fire(guest, leap)
 	Push("Pair.Wheel"):Fire(guest, part)
+	alone(guest)
 	return true
 end
 
@@ -148,6 +156,7 @@ local function save(pair: Pair)
 		Push("Pair.Save"):Fire(pair.driver)
 		Push("Pair.Save"):Fire(pair.guest)
 		pay(pair, Runs.sim(pair.driver))
+		alone(pair.driver)
 	end
 end
 -- Пассажир выходит сам: на ходу прыгает на хранителя, и тот чуть отстаёт. Второй такой запрос значит, что он досмотрел свой полёт.
@@ -176,6 +185,7 @@ local function leave(guest: Player, lost: boolean?): boolean
 		Runs.turn(pair.driver, nil)
 		Push("Pair.Off"):Fire(pair.driver, false)
 		Push("Pair.Wheel"):Fire(pair.driver, Runs.swap(pair.driver, true))
+		alone(pair.driver)
 		pay(pair, s)
 		return false
 	end
@@ -186,6 +196,9 @@ local function leave(guest: Player, lost: boolean?): boolean
 		free(pair)
 	end
 	Push("Pair.Off"):Fire(pair.driver, leap)
+	if pair.on and not leap then
+		alone(pair.driver)
+	end
 	if pair.on then
 		pay(pair, s)
 	else
@@ -200,7 +213,7 @@ local function swap(player: Player)
 	local s = if pair and pair.on and not pair.gone then Runs.sim(pair.driver) else nil
 	-- Каюр на своём экране чуть впереди серверной копии: он мог уже въехать на горку.
 	local hill = if s then Hills.over(s.d, s.d + s.v * 0.7) else nil
-	if not pair or not s or not hill or s.d > hill.crest or s.lesson or s.wild or s.giant or s.caught or s.swap or pair.deal == hill.id then
+	if not pair or not s or not hill or s.d > hill.crest or s.lesson or s.wild or s.giant or s.foe or s.egg3 or s.caught or s.swap or pair.deal == hill.id then
 		return
 	end
 	pair.want[player] = hill.id
@@ -330,6 +343,26 @@ function Pairs.Init()
 				pair.heads += if kind == 2 then 1 else 0
 			else
 				pair.own += 1 -- хозяину за снежки не платят, но прыгнуть на хранителя они дают
+			end
+			Push("Pair.Help"):Fire(pair.wheel, kind)
+		end,
+	})
+	-- Отбил глыбу: 7 вбок, 8 в морду. Она должна лететь и у сервера, на каждую верим одному ответу. Вовремя ли он дошёл, решает лента каюра.
+	Net.Listen("Pair.Bat", {
+		rate = { burst = 2, perSecond = 0.5 },
+		args = { T.integer(Foe.SIDE, Foe.FACE) },
+		handler = function(player: Player, kind: number)
+			local pair = pairs[player]
+			local s = pair and Runs.sim(pair.driver)
+			local f = s and s.foe
+			if not pair or not f or rear(pair) ~= player or pair.gone or pair.foe == f.id or not Foe.open(f) or not Runs.help(pair.driver, kind) then
+				return
+			end
+			pair.foe = f.id
+			if player == pair.guest then
+				pair.hits += 1
+			else
+				pair.own += 1
 			end
 			Push("Pair.Help"):Fire(pair.wheel, kind)
 		end,

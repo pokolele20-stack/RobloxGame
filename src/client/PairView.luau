@@ -19,6 +19,8 @@ local Hop = require(script.Parent.Hop)
 local DuelRider = require(script.Parent.DuelRider)
 local Film = require(script.Parent.PairFilm)
 local Kit = require(script.Parent.DiveKit)
+local Pan = require(script.Parent.Pan)
+local PanRock = require(script.Parent.PanRock)
 local Hit = require(script.Parent.PairHit)
 local PairTape = require(script.Parent.PairTape)
 local Swap = require(script.Parent.Swap)
@@ -47,7 +49,7 @@ export type Info = { run: any, drive: boolean, id: number, name: string, team: s
 type Prey = { rig: Rig.Rig }
 type Shot = { thing: Ammo.Thing, spec: Ammo.Spec, from: Vector3, off: Vector3, wild: boolean, kind: number, t: number, time: number, spin: Vector3, v: Vector3?, last: Vector3 }
 type Splat = { part: BasePart, rig: Rig.Rig, node: string, rel: CFrame, size: Vector3, t: number, life: number }
-type Bit = { part: BasePart, rig: Rig.Rig, at: Vector3, v: Vector3, t: number, life: number, size: number, cloud: boolean }
+type Bit = { part: BasePart, rig: Rig.Rig, at: Vector3, v: Vector3, t: number, life: number, size: number, cloud: boolean, form: Vector3? } -- form: плоская щепка, а не комок
 type Hurt = { kind: number, t: number, dir: number }
 
 local info: Info? = nil
@@ -117,6 +119,7 @@ end
 local sheet: Frame, safe: Frame = nil :: any, nil :: any
 local ring: Frame, inner: Frame, dot: Frame, mark: UIStroke
 local throwing: Ui.Button, off: Ui.Button
+local mitt: ImageLabel, bat: ImageLabel
 local waiting: TextLabel? = nil
 local leap: Ui.Button? = nil -- кнопка «прыгнуть»
 local offered = 0 -- когда она появилась
@@ -145,7 +148,15 @@ local function build()
 		PairView.throw(true)
 	end, { anchor = V2(1, 1) })
 	throwing.frame.Name = "Throw"
-	Ui.sticker(throwing.frame, "snow_mitt", UDim2.fromScale(0.5, 0.46), UDim2.fromOffset(150, 150))
+	mitt = Ui.sticker(throwing.frame, "snow_mitt", UDim2.fromScale(0.5, 0.46), UDim2.fromOffset(150, 150))
+	-- Глыба летит: на той же кнопке сковорода. Бьёт по касанию, а не когда палец убран.
+	bat = Ui.sticker(throwing.frame, "s_pan", UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(146, 146))
+	bat.Visible = false
+	throwing.frame.MouseButton1Down:Connect(function()
+		if Pan.on() then
+			PairView.throw()
+		end
+	end)
 	off = Ui.sure(safe, L.t("pair_off"), L.t("jump_sure"), UDim2.new(0, 22, 1, -26), UDim2.fromOffset(150, 58), function()
 		if PairView.quit then
 			PairView.quit()
@@ -288,7 +299,14 @@ end
 -- button: с кнопки, целиться нечем: летит в середину зверя.
 function PairView.throw(button: boolean?)
 	local f = film
-	if not PairView.active or PairView.drive or not pal or ready > 0 or toss or slip or Hop.on() or Swap.busy() or dodge > 0.1 or f and f.t < f.down + Film.SIT - 0.1 or started == 0 then
+	if Pan.on() then -- в сцене с глыбой та же кнопка бьёт сковородой
+		local kind = if PairView.drive then nil else Pan.press()
+		if kind then
+			Teach.done("pan")
+			Net.Send("Pair.Bat", kind)
+		end
+		return
+	elseif not PairView.active or PairView.drive or not pal or ready > 0 or toss or slip or Hop.on() or Swap.busy() or dodge > 0.1 or f and f.t < f.down + Film.SIT - 0.1 or started == 0 then
 		return
 	end
 	local view = Env.view()
@@ -396,6 +414,7 @@ local function hook(rig: Rig.Rig?, kicks: boolean)
 			sum(list, o, foot)
 			Hop.pose(rig, o)
 			Swap.pose(rig, o)
+			Pan.guard(rig, o, foot)
 			Ammo.pose(rig, o, foot)
 			return nil
 		end
@@ -449,6 +468,29 @@ local function splash(look: Ammo.Spec, rig: Rig.Rig, p: Vector3, out: Vector3, k
 	while #bits > 90 do
 		Man.gone(bits[1].part)
 		table.remove(bits, 1)
+	end
+end
+
+-- Щепки и осколки от глыбы: мелкие, много, гаснут за 0,4 с.
+local function shards(list: { any }, rig: Rig.Rig, p: Vector3, out: Vector3, k: number)
+	local core = heart(rig).Position
+	local side = out:Cross(Vector3.yAxis).Unit
+	local up = side:Cross(out).Unit
+	for i = 1, 72 do
+		local chip = list[i % #list + 1]
+		local a = i * 2.4 + math.random()
+		local ring = side * math.cos(a) + up * sin(a)
+		local part = Instance.new(if chip.glow then "WedgePart" else "Part") :: BasePart
+		part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
+		part.Material, part.Color = if chip.glow then Enum.Material.Neon else Enum.Material.SmoothPlastic, chip.color
+		part.Size = Vector3.one * 0.05
+		local own = Instance.new("Model") -- Man.gone убирает кусок вместе с его моделью
+		own.Parent, part.Parent = Rig.root, own
+		table.insert(bits, {
+			part = part, rig = rig, at = p - core + ring * k * (0.5 + 1.5 * math.random()), t = 0, size = k * (0.6 + 0.8 * math.random()), cloud = false, form = chip.size,
+			v = (ring * (18 + 36 * math.random()) + out * (5 + 14 * math.random()) + V3(0, 8, 0)) * k,
+			life = 0.22 + 0.17 * math.random(),
+		})
 	end
 end
 
@@ -545,7 +587,7 @@ local function fly(dt: number)
 			b.part.Transparency = 0.1 + 0.9 * ease((u - 0.25) / 0.75)
 		else
 			b.v -= V3(0, 62 * dt, 0)
-			b.part.Size = Vector3.one * b.size * (1 - 0.8 * ease((u - 0.6) / 0.4))
+			b.part.Size = (b.form or Vector3.one) * b.size * (1 - 0.8 * ease((u - 0.6) / 0.4))
 		end
 		b.at += b.v * dt
 		b.part.CFrame = CFrame.new(heart(b.rig).Position + b.at) * A(b.t * 9 + i, b.t * 7, 0)
@@ -684,6 +726,14 @@ local function pose(dt: number, s: Sim.State, party: any, phase: string)
 		now[13] -= 0.75 * x
 		now[12] += 0.35 * clamp((0.55 - aim.Y / view.Y) * 2, -0.5, 1)
 	end
+	if not d.knees then -- прямая рука R6 рядом с метлой, а не в ней
+		now[6] += 0.3
+		root *= CFrame.new(-0.15, 0, 0)
+	end
+	if Pan.pose(d, dt, now, root, party, s) then
+		toss = nil
+		return
+	end
 	Film.put(d, now, nil, root)
 	local t = toss
 	if t then
@@ -704,12 +754,12 @@ local function steer(dt: number, s: Sim.State, party: any, phase: string)
 	local r = mate
 	if r and not Hop.empty() then
 		local out = math.max(Sway.out(slip), Hop.glance())
-		Sway.driver(r, lurch, dt, s, party, { pose = if film and film.t < film.over then Film.driver(film) else nil, hug = dodge, cheer = cheer > 0, calm = phase == "won" or phase == "gate", back = out, side = if slip then slip.side else 1 })
+		Sway.driver(r, lurch, dt, s, party, { pose = if film and film.t < film.over then Film.driver(film) else Pan.driver(), hug = dodge, cheer = cheer > 0, calm = phase == "won" or phase == "gate", back = out, side = if slip then slip.side else 1 })
 	end
 end
 -- Сани рванули два раза подряд: друга выбросило за борт. side: с какой стороны.
 function PairView.swerve(side: number)
-	if PairView.active and pal and not film and not Hop.on() and not Swap.on() and dodge < 0.1 then
+	if PairView.active and pal and not film and not Hop.on() and not Pan.on() and not Swap.on() and dodge < 0.1 then
 		slip = Sway.slip(side)
 		toss = nil
 		Fx.shake(if PairView.drive then 1.2 else 2.6)
@@ -719,7 +769,7 @@ end
 -- Снежок в руке: лепится за остаток паузы.
 local function hold(dt: number)
 	local d = pal
-	local up = d ~= nil and not slip and not Hop.on() and not Swap.busy() and not (film and film.t < film.down + Film.SIT) and dodge < 0.1
+	local up = d ~= nil and not slip and not Hop.on() and not Pan.on() and not Swap.busy() and not (film and film.t < film.down + Film.SIT) and dodge < 0.1
 	local t = toss
 	if t and not t.gone and d and t.t >= Rules.WIND then
 		local hand = Move.hand(d.model)
@@ -869,12 +919,15 @@ function PairView.view(dt: number, s: Sim.State, party: any, phase: string): (CF
 	elseif PairView.drive or phase ~= "ride" and phase ~= "won" then
 		return nil, 0
 	end
-	return arc(dt, s, party, shoulder(dt, s, party))
+	local at, lensNow = shoulder(dt, s, party)
+	return arc(dt, s, party, Pan.view(dt, at, lensNow, s, party))
 end
 -- Каюр: обычная камера заезда, к которой подводит тот же пролёт.
 function PairView.back(dt: number, s: Sim.State, party: any, view: CFrame, fov: number): (CFrame, number)
 	if join and PairView.drive then
 		return arc(dt, s, party, view, fov)
+	elseif PairView.drive then
+		return Pan.back(dt, view, fov, s)
 	end
 	return view, fov
 end
@@ -898,6 +951,7 @@ function PairView.begin(new: Info, s: Sim.State, party: any)
 	end
 	pal = Double.cast(if new.drive then charOf(new.id) else nil)
 	mate = DuelRider.new(if new.drive then nil else charOf(new.id))
+	Pan.begin((party.sled :: Rig.Rig).id)
 	Guard.center = not new.drive
 	TrackView.keep = not new.drive
 	yaw, join, fresh = 0, nil, true
@@ -951,6 +1005,7 @@ function PairView.finish()
 	table.clear(bits)
 	table.clear(hurts)
 	Ammo.clear()
+	Pan.finish()
 	table.clear(cues)
 	PairView.offer(false)
 	hope(-1)
@@ -1004,6 +1059,7 @@ function PairView.drop()
 		Double.destroy(d)
 		pal = nil
 		full = 0
+		Pan.finish()
 		if not Hop.empty() then -- каюр сам спрыгивает: его сцену уход друга не обрывает
 			Hop.clear()
 		end
@@ -1138,6 +1194,7 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 	if not Swap.on() then
 		steer(dt, s, party, phase)
 	end
+	Pan.after()
 	if not Swap.on() and not Dive.on() and (not Hop.on() or Hop.empty()) then -- в прыжке на хранителя друга ведёт сцена
 		pose(dt, s, party, phase)
 	end
@@ -1150,10 +1207,15 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 		return
 	end
 	-- Прицел и кнопки.
-	local free = phase == "ride" and film == nil and not Hop.on() and not Swap.busy()
+	local free = phase == "ride" and film == nil and not Hop.on() and not Pan.on() and not Swap.busy()
+	local strike = phase == "ride" and film == nil and Pan.ready()
 	hope(if free then math.max(0, Rules.NEED - s.dazed) else -1)
-	throwing.frame.Visible, ring.Visible = free, free
-	off.frame.Visible = film == nil and not Dive.on() and not Hop.on() and not Swap.on()
+	if phase == "ride" and film == nil and Pan.waits() then
+		Teach.tip("pan", { act = "throw", pic = "s_pan" })
+	end
+	throwing.frame.Visible, ring.Visible = free or strike, free
+	mitt.Visible, bat.Visible = not strike, strike
+	off.frame.Visible = film == nil and not Dive.on() and not Hop.on() and not Pan.on() and not Swap.on()
 	local device = Controls.device()
 	UserInputService.MouseIconEnabled = not (free and device == "keys")
 	if not free then
@@ -1183,6 +1245,28 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 	mark.Color = if kind == 0 then Ui.WHITE elseif kind == 2 then C.red else C.yellow
 	dot.BackgroundColor3 = mark.Color
 	throwing.scale.Scale = 1 - 0.12 * ready / Rules.COOL
+end
+
+-- Глыба вернулась хранителю в морду: летит в брызги, а его шатает.
+PanRock.struck = function(p: Vector3, how: any)
+	local rig = Guard.rig
+	if not rig or not PairView.active then
+		return
+	end
+	local k = rig.height / 30
+	local out = Path.frame(Guard.d, Guard.x).LookVector
+	if how.bits then
+		shards(how.bits, rig, p + out * 3 * k + V3(0, 1.5 * k, 0), out, k)
+	else
+		local look: any = table.clone(Ammo.of(rig.id) :: any)
+		look.main, look.second = how.dust[1], how.dust[2]
+		splash(look, rig, p + out + V3(0, 3.6 * k, 0), out, 0.42 * k, 18) -- повыше глаз: видно, как его перекосило
+		splat(look, rig, look.head, p + V3(0, 1.8 * k, 0), out, 0.45 * k, 0.3)
+		Man.chunks(p, 16, 56, 2.4, Path.frame(Guard.d).Position.Y, PanRock.tint(how))
+	end
+	Fx.shake(if PairView.drive then 1.5 else 3)
+	Sound.play("snow_hit", 0.5, 1)
+	Sound.play("oops", 0.6, 1)
 end
 
 local THROW = { [Enum.KeyCode.Space] = true, [Enum.KeyCode.E] = true, [Enum.KeyCode.ButtonA] = true, [Enum.KeyCode.ButtonR2] = true }

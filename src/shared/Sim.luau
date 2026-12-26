@@ -8,10 +8,11 @@ local Pieces = require(script.Parent.Pieces)
 local PetData = require(script.Parent.PetData)
 local Strike = require(script.Parent.Strike)
 local Hills = require(script.Parent.Hills)
+local Foe = require(script.Parent.Foe)
 local Lesson = require(script.Parent.Lesson)
 
 -- revive и gift тоже ввод: спасение после поимки и полная шкала рывка в уроке. Сервер проигрывает заезд по тем же нажатиям.
--- help: куда попал снежок пассажира (Pair): 1 в хранителя, 2 ему в морду, 3 в дикого зверя. 4: пассажир сам прыгнул на хранителя.
+-- help: куда попал снежок пассажира (Pair): 1 в хранителя, 2 ему в морду, 3 в дикого зверя. 4: пассажир сам прыгнул на хранителя. 7, 8: отбил глыбу вбок или точно в морду, 9: пассажира больше нет (Foe).
 -- quit: каюр спрыгнул с саней, заезд окончен.
 -- steer: перескочить на полосу влево (-1) или вправо (1), duck: пригнуться, в прыжке это быстро вниз.
 -- swap: 1 на этой горке каюр и друг меняются местами, 2 поводья подхватил тот, кто остался: обмена не будет, а сани полторы секунды ни за что не цепляются.
@@ -37,6 +38,7 @@ export type State = {
 	cue: { [number]: number }, live: { Track.Item }, vine: number, low: boolean, -- когда какое препятствие проснулось, какие сейчас живут, сколько ещё держит лоза, невесомость
 	swap: number?, hands: number, -- на какой горке меняются местами и сколько раз руль уже перешёл
 	aid: number, dazed: number, -- на сколько хранитель ещё отстанет от снежков пассажира и сколько из них уже попало
+	foe: Foe.Foe?, foeAt: number?, foeSet: boolean, foeId: number, -- глыба хранителя: какая летит, где следующая (nil: едут не вдвоём), выбрано ли место
 	learn: { [string]: number }, learned: { [string]: number }, lesson: Lesson.Lesson?, plans: { Lesson.Plan }, scout: number, mild: boolean, -- уроки (Lesson): чего игрок не знает и сколько раз показано, что изменилось за заезд, какой идёт, какие впереди, докуда просмотрена трасса; лоза урока не тормозит
 	tamed: { [number]: boolean }, taken: { [number]: boolean }, near: { [number]: boolean }, chunks: { [number]: { Track.Item } },
 }
@@ -90,7 +92,7 @@ function S.new(seed: number, stats: Balance.RunStats, intro: boolean?, done: { n
 		shields = stats.shields, coins = 0, coinCount = 0, eggs = {}, combo = 0,
 		nearCount = 0, smashCount = 0, crashes = 0, revives = 0, ghost = 0, held = 0, air = false, fly = false, caught = false, done = false, quit = false, zone = home or 1,
 		giant = nil, giantNext = if intro or calm then 0 else 1, grace = 0,
-		aid = 0, dazed = 0, swap = nil, hands = 0,
+		aid = 0, dazed = 0, swap = nil, hands = 0, foe = nil, foeAt = nil, foeSet = false, foeId = 0,
 		cue = {}, live = {}, vine = 0, low = false,
 		learn = if learn and not intro then table.clone(learn) else {}, learned = {}, lesson = nil, plans = {}, scout = math.floor(from / Track.CHUNK), mild = false,
 		taken = {}, near = {}, chunks = {},
@@ -128,7 +130,7 @@ end
 -- Можно ли на этой горке поменяться местами: до обрыва и пока ничего другого не происходит.
 function S.canSwap(s: State): boolean
 	local h = if s.race or s.intro then nil else Hills.at(s.d)
-	return h ~= nil and s.d < h.lip and not (s.swap or s.lesson or s.wild or s.giant or s.air or s.caught or s.done or s.quit)
+	return h ~= nil and s.d < h.lip and not (s.swap or s.foe or s.egg3 or s.lesson or s.wild or s.giant or s.air or s.caught or s.done or s.quit)
 end
 
 function S.chunk(s: State, index: number): { Track.Item }
@@ -226,7 +228,7 @@ function S.school(s: State, events: { Event })
 			return s.learn[id] ~= nil and not (s.lesson and s.lesson.id == id)
 		end, math.max(s.d + 60, if last then last.to elseif s.lesson then s.lesson.to else 0))
 		s.scout += 1
-		if plan then
+		if plan and not Foe.holds(s, plan) then
 			table.insert(s.plans, plan)
 			if plan.id ~= "hill" then
 				local a, b = Lesson.room(plan)
@@ -244,7 +246,7 @@ function S.school(s: State, events: { Event })
 	local plan = s.plans[1]
 	if not l and plan and s.d > plan.from - math.max(s.v, s.stats.cruise * 0.9) * Lesson.LEAD then
 		table.remove(s.plans, 1)
-		if not s.giant and not s.wild and not s.swap then
+		if not s.giant and not s.wild and not s.foe and not s.swap then
 			S.teach(s, plan, events)
 		end
 	elseif l then
@@ -457,6 +459,7 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	S.pieces(s, dt, before, events)
 	S.chase(s, dt, events)
 	S.strike(s, dt, before, events)
+	Foe.step(s, dt, before, events, S)
 
 	-- Йети.
 	-- Погоня меряется силой хода, а не studs: на экране и сани, и хранитель медленнее.
@@ -483,6 +486,7 @@ function S.step(s: State, dt: number, input: Input): { Event }
 		elseif s.lead <= 0 and s.ghost <= 0 then
 			s.lead = 0
 			s.caught, s.swap = true, nil
+			s.foe = nil
 			S.clear(s, S.ROOM.caught)
 			table.insert(events, { kind = "caught" })
 			if s.giant then
@@ -557,6 +561,7 @@ end
 
 -- Снежок пассажира. Каждое попадание отбрасывает хранителя, каждое пятое сбивает его с ног. Дикого зверя он путает: тот быстрее даётся в руки.
 S.AID = { 1.8, 3, 0, 8 } -- на сколько отстанет: в тело, в морду, от зверя ничего, от самого друга чуть меньше, чем от сбивающего снежка
+S.AID[Foe.SIDE], S.AID[Foe.FACE] = 4, 10 -- от глыбы. За те же секунды меткий снежками отбросил бы его дальше, но дорога сейчас пустая, и вместе выходит поровну (cap.luau)
 S.DAZE, S.STAGGER = 5, 9 -- какое попадание сбивает и на сколько это
 S.SHOVE = 18 -- отстаёт с такой скоростью, а не прыжком
 S.TEASE = 0.22 -- на сколько полнее круг приручения
@@ -565,7 +570,11 @@ function S.help(s: State, kind: number, events: { Event })
 		if s.wild then
 			s.wild.meter = math.min(1, s.wild.meter + S.TEASE)
 		end
+	elseif kind > 4 then
+		Foe.answer(s, kind)
+		return
 	elseif kind == 4 then
+		Foe.answer(s, Foe.ALONE)
 		s.aid += S.AID[4]
 		table.insert(events, { kind = "leap" })
 		return
@@ -673,7 +682,7 @@ function S.strike(s: State, dt: number, before: number, events: { Event })
 		end
 		s.giantNext += 1
 		-- Проехали раньше, чем он успел, или сейчас не до него: сани неуязвимы после ворот или идут за диким зверем.
-		if s.d > spot.d - 0.8 * S.reach(s) or s.ghost > 0 or s.wild or s.stop and spot.d > s.stop - 60 then
+		if s.d > spot.d - 0.8 * S.reach(s) or s.ghost > 0 or s.wild or s.foe or s.stop and spot.d > s.stop - 60 then
 			table.insert(events, { kind = "giant_skip", value = spot.id })
 			return
 		end
