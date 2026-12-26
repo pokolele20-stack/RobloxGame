@@ -42,6 +42,7 @@ local sled: Trap.Sled = { d = 0, x = 0, y = 0, v = 0, front = 0, keep = false }
 local seedNow: number, introNow = 0, false
 local stopNow: number?, shutNow: number? = nil, nil -- где заезд кончается и какой мир за закрытыми воротами
 local freshNow: { [number]: boolean } = {}
+local goneNow: { [number]: boolean } = {}
 TV.fresh = nil :: number? -- построены ворота, которые скоро распахнутся: их ведёт GateFilm
 
 -- Дорога, вал и декор не создаются заново: кусок, оставшийся за спиной, отдаёт свои детали следующему. Создание и удаление сотен деталей
@@ -239,16 +240,12 @@ local function stand(id: string, height: number?, at: CFrame): Rig.Rig
 	return rig
 end
 
--- off: чего в заезде уже нет, того и не строим (TV.off). Место под горячее яйцо расчищено задолго до того, как его видно.
+-- Соседей урока и место под горячее яйцо Sim убрал заранее, того и не строим.
 local function pieces(index: number): { Track.Item }
 	local all = if index >= 0 then Track.chunk(seedNow, index, introNow, stopNow) else {}
-	local off = TV.off
-	if not off then
-		return all
-	end
 	local out = {}
 	for _, item in all do
-		if not off[item.id] then
+		if not goneNow[item.id] then
 			table.insert(out, item)
 		end
 	end
@@ -591,9 +588,9 @@ function TV.clear(again: boolean?)
 	end
 end
 
--- d: откуда едем, stop и shut: где кончается заезд и какой мир ещё закрыт, fresh: какие ворота распахнутся перед игроком впервые.
-function TV.start(seed: number, intro: boolean, d: number?, stop: number?, shut: number?, fresh: { [number]: boolean }?)
-	freshNow = fresh or {}
+-- d: откуда едем, stop и shut: где кончается заезд и какой мир ещё закрыт, fresh: какие ворота распахнутся перед игроком впервые, gone: чего на трассе уже нет (s.taken).
+function TV.start(seed: number, intro: boolean, d: number?, stop: number?, shut: number?, fresh: { [number]: boolean }?, gone: { [number]: boolean }?)
+	freshNow, goneNow = fresh or {}, gone or {}
 	local here = math.floor((d or 0) / Track.CHUNK)
 	if chunks[here] and seed == seedNow and intro == introNow and stop == stopNow then
 		return -- построено ещё во время фильма

@@ -12,6 +12,7 @@ local Products = require(Shared.Products)
 local PetData = require(Shared.PetData)
 local Weather = require(Shared.Weather)
 local Zones = require(Shared.Zones)
+local Lesson = require(Shared.Lesson)
 local LF = ServerScriptService:WaitForChild("LihFolk")
 local PlayerData = require(LF.PlayerData)
 local Inventory = require(LF.Inventory)
@@ -36,6 +37,7 @@ export type Data = {
 	Gifts: { Day: number, Sec: number, Got: { number } }, -- посылки за сегодня: сколько секунд сыграно, какие взяты
 	HotEgg: { Day: number, Got: number }, -- сколько горячих яиц довёз за сегодня
 	Wins: number, Duels: { [string]: { number } }, -- кубки гонки вдвоём и когда за какого соперника платили
+	Learned: { [string]: number }, -- уроки препятствий: сколько раз показаны (Lesson)
 	Help: string?, -- кого тренировали последним: ему достанется помощь, оплата которой дошла после перезахода
 	Mill: number, -- лучшая серия лапок в игре на дорожке
 	Tag: { Text: string, Color: string }?, -- плашка над головой, даёт админ
@@ -53,7 +55,8 @@ local FRIENDS = 3 -- больше друзей монет не прибавля�
 local pals: { [Player]: { [Player]: boolean } } = {} -- кто из присутствующих с кем дружит
 
 -- Настройки и отметки «это обучение уже было».
-local SETTINGS = { "music", "sound", "ru", "l_steer", "l_jump", "l_mush", "l_roller", "l_swing", "l_pulse", "l_drop", "l_mud", "l_bounce", "l_ramp", "l_egg", "l_power", "l_wild", "l_giant", "l_duck", "l_ball", "l_thin", "l_slab", "l_fall", "l_crack", "l_pit", "l_column", "l_jelly", "l_wheel", "l_flame", "l_cap", "l_vine", "l_portal", "l_float", "l_drill", "l_mill",
+local again: { [Player]: number } = {} -- когда игрок в последний раз просил показать подсказки снова
+local SETTINGS = { "music", "sound", "ru", "t_aim", "t_egg", "t_swap", "t_pan", "l_steer", "l_jump", "l_mush", "l_roller", "l_swing", "l_pulse", "l_drop", "l_mud", "l_bounce", "l_ramp", "l_egg", "l_power", "l_wild", "l_giant", "l_duck", "l_ball", "l_thin", "l_slab", "l_fall", "l_crack", "l_pit", "l_column", "l_jelly", "l_wheel", "l_flame", "l_cap", "l_vine", "l_portal", "l_float", "l_drill", "l_mill",
 	"g_done", "g_team", "g_sled", "g_trail", "g_fuse", "g_rebirth", "g_world", "g_trade", "g_potion",
 	"f_menu", "f_step", "f_who", "f_tip", "duel_off", "duel_hint", "snow_off" } -- f_: панель лагеря свёрнута, duel_hint: подсказка про гонку показана, snow_off: снежки в него не летят
 
@@ -66,7 +69,7 @@ function P.default(): Data
 		Wild = { Window = 0, Got = {} }, Trade = { Window = 0, Sold = {} },
 		Nests = {}, Boosts = {}, LastSeen = 0, Quests = { Day = -1, List = {} },
 		Intro = false, Runs = 0, Hatched = 0, FreeRevive = -1, Calls = 0, YetiEvent = 0, Settings = {},
-		Gifts = { Day = -1, Sec = 0, Got = {} }, HotEgg = { Day = -1, Got = 0 }, Wins = 0, Duels = {}, Mill = 0,
+		Gifts = { Day = -1, Sec = 0, Got = {} }, HotEgg = { Day = -1, Got = 0 }, Wins = 0, Duels = {}, Mill = 0, Learned = {},
 	} :: any
 end
 
@@ -372,6 +375,28 @@ function P.Init()
 			return Net.ok()
 		end,
 	})
+	-- «Подсказки снова»: всё ещё раз покажут, но без прощённого удара. Не чаще раза в десять минут: у урока дорога пустая.
+	Net.Handle("Teach.Again", {
+		rate = { burst = 3, perSecond = 1 },
+		args = {},
+		handler = function(player: Player)
+			local data = P.get(player)
+			if not data then
+				return Net.fail("NotReady")
+			end
+			if os.clock() - (again[player] or -1e9) > 600 then
+				again[player] = os.clock()
+				for _, id in Lesson.IDS do
+					data.Learned[id] = Lesson.SHOWS - 1
+				end
+				for _, id in Lesson.TIPS do
+					data.Settings["t_" .. id] = nil
+				end
+				P.changed(player)
+			end
+			return Net.ok()
+		end,
+	})
 	Currency.AddMultiplier("Coins", P.coinMult)
 	Inventory.Changed:Connect(P.changed)
 	Shop.PassChanged:Connect(P.changed)
@@ -385,6 +410,7 @@ function P.Init()
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
+		again[player] = nil
 		pending[player] = nil
 		P.part(player)
 	end)

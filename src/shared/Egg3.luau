@@ -87,6 +87,11 @@ local function sweep(s: any, a: number, b: number, clear: Clear)
 	clear(s, room)
 	clear(s, room, "road")
 end
+-- Занят ли отрезок яйцом: урок там не ставится.
+function M.over(s: any, a: number, b: number): boolean
+	local spec: Spec? = s.egg3at or s.egg3 and s.egg3.spec
+	return spec ~= nil and b > spec.at and a < spec.goal + s.stats.cruise * (M.FILM + 1.6)
+end
 function M.begin(s: any, spec: Spec, clear: Clear)
 	s.egg3at = spec
 	sweep(s, spec.at + 30, spec.at + s.stats.cruise * (M.ROLL * 1.4 + 1), clear)
@@ -141,8 +146,10 @@ function M.step(s: any, dt: number, events: { any }, clear: Clear)
 	local spec: Spec? = s.egg3at
 	if spec and s.d >= spec.at then
 		s.egg3at = nil
-		-- Не до яйца: великан, дикий зверь, глыба, смена мест. Тогда его просто нет.
-		if not s.giant and not s.wild and not s.foe and not s.swap and s.ghost <= 0 then
+		-- Не до яйца: урок, великан, дикий зверь, глыба, смена мест. Тогда его просто нет.
+		local plan = s.plans[1]
+		local lesson = s.lesson or plan and plan.from < s.d + s.stats.cruise * (M.ROLL + 4)
+		if not lesson and not s.giant and not s.wild and not s.foe and not s.swap and s.ghost <= 0 then
 			s.egg3 = { spec = spec, mode = "roll", t = 0, gap = M.FAR, shake = 0, safe = 0, outs = 0, way = 0 }
 			table.insert(events, { kind = "egg_roll" })
 		end

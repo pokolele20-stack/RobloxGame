@@ -25,7 +25,7 @@ local Path = require(script.Parent.Path)
 local Rig = require(script.Parent.Rig)
 local Shell = require(script.Parent.EggShell)
 local Sound = require(script.Parent.Sound)
-local TrackView = require(script.Parent.TrackView)
+local Teach = require(script.Parent.Teach)
 local Ui = require(script.Parent.Ui)
 
 local M = {}
@@ -59,7 +59,7 @@ type Me = {
 	ct: number, tight: number, shaken: number, slid: number, hop: number, mouth: CFrame?, -- в руках: место в круге, насколько прижал, насколько выскользнуло и куда
 	way: number, how: number, x0: number, hops: { number }, arc: number, pressed: boolean, sure: boolean, deaf: number, free: any, -- в воздухе и на дороге
 	pet: { k: number }, rig: Rig.Rig?, pop: number?, petAt: CFrame, bang: number, dust: number, grab: number,
-	eye: Vector3, look: Vector3, fov: number, eyeV: Vector3, lookV: Vector3, fovV: number, cam: number, nest: { number }, sunk: number, relief: boolean, reach: number, floor: Vector3?, push: number, pushV: number, calm: number, pose: { number }?, put: { number }?, past: { { any } }, leg: any, said: string?, saidAt: number,
+	eye: Vector3, look: Vector3, fov: number, eyeV: Vector3, lookV: Vector3, fovV: number, cam: number, nest: { number }, sunk: number, relief: boolean, reach: number, floor: Vector3?, push: number, pushV: number, calm: number, pose: { number }?, put: { number }?, past: { { any } }, leg: any,
 }
 local me: Me? = nil
 local gift: any = nil -- кого прислал сервер
@@ -571,7 +571,9 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 		local down, out = ease(h / 0.5), ease((h - 0.5) / 0.5)
 		goal = mix(mix(mix(now, a :: any, u) :: any, a2 :: any, down) :: any, a3 :: any, out)
 		for i = 1, 5 do
-			put[i] = ((b[i] * u) * (1 - down) + b2[i] * down) * (1 - out) + b3[i] * out
+			-- Сперва перевешивается вбок, потом опускается: иначе спина шла бы сквозь спинку.
+			local k = if i == 1 then ease(h / 0.36) elseif i == 2 then ease((h - 0.14) / 0.36) else down
+			put[i] = ((b[i] * u) * (1 - k) + b2[i] * k) * (1 - out) + b3[i] * out
 		end
 		-- Показывает: выбросил руку к яйцу, оглянулся на каюра, показал ещё раз, уже торопит.
 		local poke = gate(m.t, 0.42, 0.66, 0.14, 0.12) + 0.8 * gate(m.t, 1.02, 1.16, 0.1, 0.1) + 0.8 * gate(m.t, 1.3, 1.42, 0.1, 0.12) + gate(m.t, 1.62, 1.8, 0.12, 0.1)
@@ -1129,7 +1131,6 @@ function M.event(kind: string, value: any, s: any, party: any)
 		m.at, m.turn = Path.frame(s.d + Rules.FAR, m.side * 34, R).Position, CFrame.identity
 		m.rise = party:hindFrame().Position.Y - Path.frame(s.d - party.hind.Z, 0).Position.Y - s.y
 		set(m, "roll")
-		m.said, m.saidAt = if m.drive then "egg_near" else "egg_grab", 0
 		Sound.play("wild", 1.2, 0.6)
 	elseif not m.shell then
 		return
@@ -1137,7 +1138,6 @@ function M.event(kind: string, value: any, s: any, party: any)
 		set(m, "grab")
 		m.grab = s.d
 		party.dipV -= 4
-		m.said, m.saidAt = if m.drive then "egg_soft" else "egg_tap", 0
 		Sound.play("snow_hit", 0.85, 0.9)
 		Sound.play("steam", 1.2, 0.5)
 		smoke(m.at, 12, 1.2)
@@ -1162,6 +1162,7 @@ function M.event(kind: string, value: any, s: any, party: any)
 		end
 	elseif kind == "egg_hatch" then
 		set(m, "hatch")
+		Teach.done("egg")
 		m.pop, m.bang = nil, 0
 	elseif kind == "egg_done" then
 		Shell.destroy(m.shell :: Shell.Shell)
@@ -1198,8 +1199,8 @@ end
 -- Строки: сколько осталось и одна подсказка
 ---------------------------------------------------------------------------
 local sheet: Frame? = nil
-local pill: ImageLabel?, far: TextLabel?, tip: TextLabel?, ring: Frame?, line: UIStroke? = nil, nil, nil, nil, nil
-local tipped, farText = "", ""
+local pill: ImageLabel?, far: TextLabel?, ring: Frame?, line: UIStroke? = nil, nil, nil, nil
+local farText = ""
 local function build(m: Me)
 	local screen, safe = Ui.screen("HotEgg", 2)
 	sheet = screen
@@ -1212,7 +1213,7 @@ local function build(m: Me)
 	line = Ui.new("UIStroke", { Thickness = 7, Color = Ui.WHITE, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, r)
 	ring = r
 end
-local function words(m: Me, dt: number, s: any)
+local function words(m: Me, s: any)
 	if not sheet then
 		build(m)
 	end
@@ -1226,18 +1227,9 @@ local function words(m: Me, dt: number, s: any)
 			(far :: TextLabel).Text = text
 		end
 	end
-	m.saidAt += dt
-	local key = if m.said and m.saidAt < 3 and m.mode ~= "air" then m.said else ""
-	if key ~= tipped then
-		tipped = key
-		if tip then
-			tip:Destroy()
-			tip = nil
-		end
-		if key ~= "" then
-			local text = L.t(key)
-			tip = Ui.text(sheet, text, UDim2.new(0.5, 0, 1, -76), UDim2.fromOffset(700, 40), Ui.fitpx(text, 680, 30, true), { anchor = V2(0.5, 1), over = true })
-		end
+	local key = if m.mode == "roll" then (if m.drive then "egg_near" else "egg_grab") elseif m.mode == "hold" and m.t < 3 then (if m.drive then "egg_soft" else "egg_tap") elseif m.mode == "air" and not m.drive then "egg_tap" else nil
+	if key then
+		Teach.tip("egg", { act = if key == "egg_near" then "steer" elseif key == "egg_tap" then "throw" else "none", text = L.t(key) })
 	end
 	-- Кольцо сходится к яйцу: сошлось, значит сейчас упадёт. Пожелтело: пора.
 	local r = ring :: Frame
@@ -1283,7 +1275,7 @@ function M.step(dt: number, s: any, party: any, free: boolean)
 	if egg and (m.mode == "roll" or m.mode == "hatch") then
 		m.t += clamp(egg.t - m.t, -0.4 * dt, 0.4 * dt) -- часы правил у пассажира идут порциями
 	end
-	words(m, dt, s)
+	words(m, s)
 	Fate.see(m.mode, m.t, m.at, if m.mode == "roll" then Rules.ROLL - m.t else flight(m) - m.t)
 	local sh = m.shell
 	if not sh then
@@ -1382,7 +1374,7 @@ function M.step(dt: number, s: any, party: any, free: boolean)
 		end
 	end
 	-- Друг висит за бортом: сани кренятся под ним, а когда он вынырнул, качаются обратно.
-	party.heel = m.side * (if m.mode == "roll" then 0.2 * ease(m.reach) elseif m.mode == "grab" then 0.2 + 0.08 * gate(m.t, 0, 0.5, 0.12, 0.1) - 0.2 * ease((m.t - 0.5) / 0.12) else 0)
+	party.heel = m.side * (if m.mode == "roll" then 0.13 * ease(m.reach) elseif m.mode == "grab" then 0.13 + 0.05 * gate(m.t, 0, 0.5, 0.12, 0.1) - 0.13 * ease((m.t - 0.5) / 0.12) else 0)
 	Shell.step(sh, dt, heat)
 end
 -- Место сиденья известно только в позе друга: яйцо в руках встаёт здесь, раньше ладоней.
@@ -1538,10 +1530,9 @@ function M.begin(spec: Rules.Spec, drive: boolean, s: any, party: any)
 		ct = 0, tight = 0, shaken = 0, slid = 1, hop = -1, mouth = nil,
 		way = 1, how = 1, x0 = 0, hops = {}, arc = 0, pressed = false, sure = false, deaf = 0, free = nil,
 		pet = { k = 1 }, rig = nil, pop = nil, petAt = CFrame.identity, bang = 0, dust = 0, grab = s.d,
-		eye = Vector3.zero, look = Vector3.zero, fov = 60, eyeV = Vector3.zero, lookV = Vector3.zero, fovV = 0, cam = 0, nest = nest, sunk = 0, relief = false, reach = 0, floor = nil, push = 0, pushV = 0, calm = s.x, pose = nil, put = nil, past = {}, leg = nil, said = nil, saidAt = 9,
+		eye = Vector3.zero, look = Vector3.zero, fov = 60, eyeV = Vector3.zero, lookV = Vector3.zero, fovV = 0, cam = 0, nest = nest, sunk = 0, relief = false, reach = 0, floor = nil, push = 0, pushV = 0, calm = s.x, pose = nil, put = nil, past = {}, leg = nil,
 	}
 	Rules.begin(s, spec, Sim.clear)
-	TrackView.off = s.taken
 end
 function M.finish()
 	local m = me
@@ -1556,10 +1547,9 @@ function M.finish()
 	if m.rig then
 		m.rig:destroy()
 	end
-	TrackView.off = nil
 	if sheet then
 		(sheet.Parent :: ScreenGui):Destroy()
-		sheet, pill, far, tip, ring, line, tipped, farText = nil, nil, nil, nil, nil, nil, "", ""
+		sheet, pill, far, ring, line, farText = nil, nil, nil, nil, nil, ""
 	end
 end
 function M.init()

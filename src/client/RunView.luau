@@ -36,6 +36,7 @@ local Hud = require(script.Parent.Hud)
 local L = require(script.Parent.L10n)
 local Ui = require(script.Parent.Ui)
 local Lessons = require(script.Parent.Lessons)
+local Teach = require(script.Parent.Teach)
 local Make = require(script.Parent.Make)
 local Rescue = require(script.Parent.Rescue)
 local PairRules = require(Shared:WaitForChild("Pair"))
@@ -229,14 +230,14 @@ local function updateWild(dt: number, s: Sim.State)
 end
 
 -- crew: готовая упряжка из фильма. Её звери бегут дальше с того же шага, и на стыке не надо строить новых.
-function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, done: { number }?, crew: any, home: number?, open: number?, calm: boolean?, marks: { any }?, pair: PairView.Info?)
-	-- home: из какого мира едем, open: последний открытый, calm: великаны новичка не трогают.
+function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, done: { number }?, crew: any, home: number?, open: number?, calm: boolean?, marks: { any }?, pair: PairView.Info?, learn: { [string]: number }?)
+	-- home: из какого мира едем, open: последний открытый, calm: великаны новичка не трогают. learn: чего игрок (или каюр, если это пассажир) ещё не знает.
 	-- pair: сани на двоих. У пассажира упряжка и дорога чужие.
 	local guest = pair ~= nil and not pair.drive
 	local start = home or 1
-	local s = Sim.new(seed, stats, intro, done, start, open, calm)
+	local s = Sim.new(seed, stats, intro, done, start, open, calm, learn)
 	sim = s
-	TrackView.start(seed, intro, s.from, s.stop, if s.stop then (open :: number) + 1 else nil, if intro or guest then nil else GateFilm.fresh(s.from, s.stop))
+	TrackView.start(seed, intro, s.from, s.stop, if s.stop then (open :: number) + 1 else nil, if intro or guest then nil else GateFilm.fresh(s.from, s.stop), s.taken)
 	-- Первый заезд везёт взятая взаймы легендарная упряжка: видно, к чему идти.
 	party = crew or Party.new(Party.parse(if intro then HERO_TEAM elseif guest then (pair :: any).team else Env.player:GetAttribute("Team") :: string?), if intro then "sled_husky" elseif guest then (pair :: any).sled or "sled_start" else (Env.player:GetAttribute("Sled") :: string?) or "sled_start");
 	(party :: any).loud = true
@@ -293,6 +294,7 @@ local function stop()
 	end
 	SnowTrail.finish()
 	Lessons.reset()
+	Teach.reset()
 	RunView.active = false
 	if film then
 		film:finish()
@@ -583,7 +585,7 @@ local function giant(s: Sim.State, e: Sim.Event)
 		Hud.flash("FF3D4F")
 		Guard.roar(0.9)
 		Fx.shake(5)
-	elseif e.kind == "giant_shield" then
+	elseif e.kind == "giant_shield" or e.kind == "giant_soft" then
 		party:bump(1, 0.4)
 		Sound.play("crash")
 		Fx.shake(3)
@@ -605,6 +607,9 @@ end
 local function react(s: Sim.State, events: { Sim.Event })
 	for _, e in events do
 		local item = e.item
+		if not PairView.active or PairView.drive then
+			Teach.event(e)
+		end
 		if Giants.event(e) then
 			giant(s, e)
 		elseif string.sub(e.kind, 1, 4) == "egg_" then
@@ -674,7 +679,7 @@ local function react(s: Sim.State, events: { Sim.Event })
 		elseif e.kind == "float" then
 			flight = true
 			Sound.play("portal", 0.6)
-		elseif e.kind == "smash" and item then
+		elseif (e.kind == "smash" or e.kind == "soft") and item then
 			TrackView.smash(item.id, party.frame.LookVector * s.v)
 			Sound.play("smash")
 			Fx.shake(2)
@@ -1024,7 +1029,7 @@ function RunView.update(dt: number)
 	elseif phase == "ride" then
 		-- Кадр сначала записывается, потом играется по записи: сервер по той же ленте получит тот же заезд.
 		local input = Controls.read() :: Sim.Input
-		if not glide then -- пока камера не за санями, учить не по чему, а доска легла бы на морду Бо
+		if s.intro and not glide then -- пока камера не за санями, учить не по чему, а доска легла бы на морду Бо
 			dt *= Lessons.update(dt, s, input)
 		end
 		if opening then
@@ -1157,6 +1162,7 @@ function RunView.update(dt: number)
 			return
 		end
 	end
+	Teach.update(real, s, phase == "ride" and not glide and not s.caught, PairView.active and not PairView.drive, party.front)
 	Hud.bail(canBail(s))
 	camera(dt, s)
 	if phase == "caught" and asked >= 0 then

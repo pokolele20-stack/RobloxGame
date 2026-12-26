@@ -584,7 +584,7 @@ function Giants.event(e: Sim.Event): boolean
 			switch(g, "pass")
 		end
 		return true
-	elseif e.kind == "giant_hit" or e.kind == "giant_smash" or e.kind == "giant_shield" then
+	elseif e.kind == "giant_hit" or e.kind == "giant_smash" or e.kind == "giant_shield" or e.kind == "giant_soft" then
 		if g then
 			g.hit = true
 			if g.dust.hit then
