@@ -12,7 +12,7 @@ local Zones = require(script.Parent.Zones)
 export type Foe = { id: number, zone: number, t: number, d: number, back: number?, over: boolean, rock: Track.Item? }
 
 local M = {}
-M.EVERY = { 25, 40 } -- секунд езды от конца одной до начала другой
+M.EVERY = { 20, 32 } -- секунд езды от начала одной до начала другой. Помехи отодвигают место дальше, и выходит 25–40
 M.WIND, M.FLY = 1.5, 0.85 -- замах и полёт на экране друга
 M.HIT = M.WIND + M.FLY
 M.LATE = 1.3 -- на столько дольше летит у каюра: запас ленты 0,3 с, кусок 0,12 с и дорога в обе стороны до 0,4 с
