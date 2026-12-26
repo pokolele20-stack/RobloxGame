@@ -1,5 +1,6 @@
 -- Горячее яйцо, идёт настоящий код PairView и EggRide: SCENE=egg strip.sh <что>_<мир>_<сани>[_me][_out][_right][_f24].
 -- grab: катится и подхват. carry: круг в руках. catch1..catch4: выбило и поймал одним из четырёх способов. miss: не поймал, ответ хранителя. by: проехали мимо. hatch: конец пути и вылупление.
+-- Тела обоих: _tall высокое худое, _wide низкое широкое, _r6, _motor шарниры Motor6D (обычное тело на AnimationConstraint), _hat шапка и рюкзак.
 -- _pre: ловля вместе с тем, что было до толчка. Обычно глазами друга. _me: глазами каюра. _out: камера сбоку вплотную, _right: с другого бока. _s2: яйцо с другой стороны.
 local arg = string.split("--ARG", "_")
 if not snap then local Sim = require(game.ReplicatedStorage.Shared.Sim) local old = Sim.new Sim.new = function(...) s = old(...) return s end end
@@ -14,10 +15,40 @@ local cam = WS.CurrentCamera
 local on, wire, clock = {}, {}, 0
 Net.On = function(name, f) on[name] = f end
 Net.Send = function(name, ...) table.insert(wire, { t = clock, name = name, ... }) end
+-- Шапка с помпоном и рюкзак на своих креплениях: висят на теле так же, как вещи из магазина.
+local function dress(m)
+	for _, a in { { "HatAttachment", V3(1.5, 0.9, 1.5), V3(0, 0.35, 0), "2FA84F", "Head" }, { "BodyBackAttachment", V3(1.3, 1.5, 0.7), V3(0, 0, 0.35), "8A4B2A", "UpperTorso" } } do
+		local torso = m:FindFirstChild(a[5]) or m.Torso
+		local spot = torso:FindFirstChild(a[1])
+		local h = Instance.new("Part")
+		h.Name, h.Size, h.Color, h.CanCollide, h.Massless = "Handle", a[2], Color3.fromHex(a[4]), false, true
+		h.CFrame = torso.CFrame * (if spot then spot.CFrame else CFrame.new(0, 0, 0.5)) * CFrame.new(a[3])
+		local w = Instance.new("Weld")
+		w.Name, w.Part0, w.Part1, w.C0 = "AccessoryWeld", torso, h, torso.CFrame:ToObjectSpace(h.CFrame)
+		w.Parent = h
+		local acc = Instance.new("Accessory") h.Parent = acc acc.Parent = m
+	end
+end
+-- Старые персонажи: вместо AnimationConstraint шарниры Motor6D.
+local function rigid(m)
+	for _, o in m:GetDescendants() do
+		if o:IsA("AnimationConstraint") then
+			local a, b, w = o.Attachment0, o.Attachment1, Instance.new("Motor6D")
+			w.Name, w.C0, w.C1, w.Part0, w.Part1, w.Parent = o.Name, a.CFrame, b.CFrame, a.Parent, b.Parent, o.Parent
+			o:Destroy()
+		end
+	end
+end
 local function human(shirt, skin, legs)
 	local look = Instance.new("HumanoidDescription")
 	for part, hex in { Head = skin, LeftArm = skin, RightArm = skin, Torso = shirt, LeftLeg = legs, RightLeg = legs } do look[part .. "Color"] = Color3.fromHex(hex) end
-	local m = game:GetService("Players"):CreateHumanoidModelFromDescription(look, Enum.HumanoidRigType.R15)
+	if has("tall") then look.BodyTypeScale, look.ProportionScale, look.HeightScale = 1, 1, 1.05 end
+	if has("wide") then look.BodyTypeScale, look.ProportionScale, look.HeightScale, look.WidthScale, look.DepthScale = 0, 0, 0.9, 1, 1 end
+	local m = game:GetService("Players"):CreateHumanoidModelFromDescription(look, if has("r6") then Enum.HumanoidRigType.R6 else Enum.HumanoidRigType.R15)
+	if has("hat") then dress(m) end
+	if has("motor") then rigid(m) end
+	local n = {} for _, o in m:GetDescendants() do n[o.ClassName] = (n[o.ClassName] or 0) + 1 end
+	print("тело", m.Humanoid.RigType, m.Humanoid.HipHeight, m.HumanoidRootPart.Size, "Motor6D", n.Motor6D or 0, "AnimationConstraint", n.AnimationConstraint or 0)
 	m.Parent = WS m.HumanoidRootPart.Transparency = 1 m.HumanoidRootPart.Anchored = true
 	return m
 end
