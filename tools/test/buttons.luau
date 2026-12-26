@@ -3292,13 +3292,17 @@ local function pair()
 	end
 	wheel = nil
 
-	-- И ещё раз: накидал, поймали, прыгнул на хранителя.
+	-- И ещё раз: накидал, поймали, прыгнул на хранителя. В пустыне: там он друга глотает, и дублёра на время нет в мире.
 	friend.heard = {}
 	ahead += 700
-	says("Duel.Ask", player.UserId, 1, true)
+	local desert = server.require(RS.Shared.Zones).list[4]
+	his.Speed, his.Best, data.Speed, data.Best = desert.need, desert.start + 10, desert.need, desert.start + 10
+	sync()
+	says("Duel.Ask", player.UserId, 4, true)
 	press(till(function() return find(L.t("pair_yes"), C.gui.Duel) end))
 	C.speed = 2
 	me = drives()
+	check("прыжок: мы в пустыне", me and me.s.home == 4 or me and me.s.zone == 4, me and me.s.zone)
 	check("прыжок: еду", me and till(function() return on("Pair", "Throw") and C.sim.t > 6 end, 15), screenNow())
 	if me then
 		C.speed = 1
@@ -3314,9 +3318,35 @@ local function pair()
 		check("прыжок: сойти посреди сцены нельзя", not on("Pair", "HopOff") or not on("Pair", "HopOff").Visible)
 		tap("прыжок: итог после сцены", till(function() return on("Duel", "Ok") end, 20), function() return not on("Duel", "Ok") and not RunView.active and go() end, 4)
 		check("прыжок: сцена убрана", not C.mod("Dive").on())
+		check("прыжок: снова виден и приборы лагеря на месте", player.Character.Head.LocalTransparencyModifier == 0 and go() and C.gui.Cover:FindFirstChildOfClass("Frame").BackgroundTransparency > 0.9, `{player.Character.Head.LocalTransparencyModifier} {C.gui.Cover:FindFirstChildOfClass("Frame").BackgroundTransparency}`)
 		says("Run.Finish", me.part, buffer.create(8))
 	end
 	wheel = nil
+	-- А теперь каюр я, а друг прыгает: еду дальше один, потом обычный конец.
+	friend.heard = {}
+	ahead += 700
+	task.wait(1)
+	press(till(function() return find(friend.DisplayName, C.gui.Camp) end))
+	press(till(function() return find(L.t("pair_ask"), C.gui.Duel) end))
+	till(function() return heard("Duel.Invite") end)
+	C.sim = nil
+	C.speed = 2
+	says("Duel.Answer", true, 4)
+	till(function() return heard("Pair.Start") end)
+	says("Pair.Ready")
+	check("прыжок друга: еду", till(function() return heard("Pair.Go") and C.sim and C.sim.t > 0.5 end, 12), screenNow())
+	C.speed = 1
+	for i = 1, 9 do
+		says("Pair.Hit", 1)
+		task.wait(0.75)
+	end
+	catch()
+	says("Pair.Jump")
+	check("прыжок друга: сцена идёт", till(function() return C.mod("Dive").on() end, 5), screenNow())
+	check("прыжок друга: еду дальше один", till(function() return not C.mod("Dive").on() end, 16) and RunView.active and not C.mod("PairView").friend(), screenNow())
+	catch()
+	tap("прыжок друга: сдаться", till(function() return find(L.t("give_up"), C.gui.Over) end, 8), function() return not RunView.active and find(L.t("camp"), C.gui.Over) end, 6)
+	tap("прыжок друга: в лагерь", till(function() return find(L.t("camp"), C.gui.Over) end), function() return not sheet() and go() end)
 	table.remove(here, table.find(here, friend))
 	friend.Parent = nil
 	Players.PlayerRemoving:Fire(friend)

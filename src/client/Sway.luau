@@ -118,11 +118,16 @@ function Sway.driver(r: DuelRider.Rider, b: Body, dt: number, s: Sled, party: an
 end
 
 -- Сам игрок в санях не виден: вместо него дублёр, которого можно согнуть как угодно. Соседи видят настоящего.
-function Sway.hide(k: number)
-	local char = Env.player.Character
-	for _, part in if char then char:GetDescendants() else {} do
-		if part:IsA("BasePart") then
-			part.LocalTransparencyModifier = k
+-- Вместе с ним и метки над головой: их несёт дублёр, иначе на экране было бы по две.
+function Sway.hide(k: number, who: Model?)
+	local char = who or Env.player.Character
+	for _, o in if char then char:GetDescendants() else {} do
+		if o:IsA("BasePart") or o:IsA("Decal") then
+			o.LocalTransparencyModifier = k
+		elseif o:IsA("BillboardGui") then
+			o.Enabled = k == 0
+		elseif who and o:IsA("Humanoid") then
+			o.DisplayDistanceType = if k == 0 then Enum.HumanoidDisplayDistanceType.Viewer else Enum.HumanoidDisplayDistanceType.None
 		end
 	end
 end

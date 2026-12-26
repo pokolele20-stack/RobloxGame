@@ -277,6 +277,7 @@ end
 
 local function stop()
 	phase = "off"
+	Dive.clear() -- раньше, чем исчезнет дублёр друга: сцена возвращает его в мир
 	PairView.finish()
 	if me then
 		DuelRider.destroy(me)
@@ -303,7 +304,6 @@ local function stop()
 		party = nil
 	end
 	Rescue.clear()
-	Dive.clear()
 	Hud.skip(false)
 	Guard.clear()
 	Giants.clear()
@@ -327,9 +327,15 @@ local function send()
 	end
 end
 
--- Затемнение, и снова лагерь.
+-- Затемнение, и снова лагерь. Пока темнеет, заезд ещё рисуется и может попроситься домой снова.
+local leaving = false
 local function home()
+	if leaving then
+		return
+	end
+	leaving = true
 	Hud.fade(function()
+		leaving = false
 		stop()
 		local root = character()
 		if root then
@@ -865,7 +871,9 @@ function RunView.update(dt: number)
 		if diving then
 			if go and not PairView.drive then
 				-- Друг остался в сугробе: дальше каюр едет один.
-				if RunView.landed then
+				if leaving then
+					return
+				elseif RunView.landed then
 					RunView.landed()
 				else
 					RunView.leave()

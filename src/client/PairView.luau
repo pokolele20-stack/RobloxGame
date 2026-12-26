@@ -881,6 +881,12 @@ function PairView.finish()
 		return
 	end
 	PairView.active = false
+	if info and not PairView.drive then
+		local char = charOf(info.id)
+		if char then
+			Sway.hide(0, char)
+		end
+	end
 	if pal then
 		Double.destroy(pal)
 	end
@@ -1002,6 +1008,7 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 		Sway.hide(1)
 	else
 		park(true)
+		Sway.hide(1, charOf((info :: Info).id)) -- настоящий каюр едет рядом с опозданием, а на санях его дублёр
 	end
 	steer(dt, s, party, phase)
 	if not Dive.on() then -- в прыжке на хранителя друга ведёт сцена

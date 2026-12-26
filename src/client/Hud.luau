@@ -1279,8 +1279,11 @@ end
 function Hud.fade(act: () -> ())
 	Ui.tween(cover, 0.22, { BackgroundTransparency = 0 }, Enum.EasingStyle.Quad)
 	task.wait(0.25)
-	act()
+	local ok, err = pcall(act)
 	Ui.tween(cover, 0.35, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
+	if not ok then
+		task.spawn(error, err, 0) -- в журнал, а экран всё равно проявляется: иначе игрок остался бы в темноте навсегда
+	end
 end
 
 -- Награда висит вверху экрана, из заезда ждёт его конца. Сообщение под ней, а если открыто окно или лист итога, у его нижнего края: там кнопок нет.

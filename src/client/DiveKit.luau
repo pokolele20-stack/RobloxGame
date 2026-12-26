@@ -115,7 +115,9 @@ function Kit.bone(c: Scene, name: string, x: number, y: number?, z: number?, k: 
 end
 -- Друга нет в кадре: он в пасти.
 function Kit.hide(c: Scene, on: boolean)
-	c.pal.model.Parent = if on then nil else Rig.root
+	if not c.pal.gone then -- удалённого дублёра в мир не вернуть: Roblox отвечает ошибкой, и возврат в лагерь обрывался
+		c.pal.model.Parent = if on then nil else Rig.root
+	end
 end
 -- Друг по частям: каждая с какой секунды и что делает. Начало новой дотягивается от того, где он был.
 export type Part = { from: number, soft: number?, go: (Scene, number) -> (Film.Flat, CFrame) }

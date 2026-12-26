@@ -9,7 +9,7 @@ local sin, cos, pi, max, clamp = math.sin, math.cos, math.pi, math.max, math.cla
 
 type Leg = { side: number, hip: Vector3, thigh: number, shin: number, sole: number } -- hip от середины корня, sole: высота щиколотки над подошвой
 type Joint = { motor: Motor6D, base: CFrame, live: boolean? } -- live: шарнир настоящего персонажа, поверх его анимаций
-export type Double = { model: Model, root: BasePart, joints: { [string]: Joint }, stand: number, leg: number, knees: boolean, legs: { Leg }, chest: CFrame, waist: CFrame, mode: string, since: number, soft: number, rel: CFrame }
+export type Double = { gone: boolean?, model: Model, root: BasePart, joints: { [string]: Joint }, stand: number, leg: number, knees: boolean, legs: { Leg }, chest: CFrame, waist: CFrame, mode: string, since: number, soft: number, rel: CFrame }
 
 local function ease(u: number): number
 	u = clamp(u, 0, 1)
@@ -90,6 +90,8 @@ function Double.cast(who: Model?): Double?
 			o:Destroy()
 		elseif o:IsA("LuaSourceContainer") or o:IsA("Animator") or o:IsA("Sound") or o:IsA("BallSocketConstraint") or o:IsA("ForceField") then
 			o:Destroy()
+		elseif o:IsA("BillboardGui") then
+			o.Enabled = true -- метку над настоящим персонажем могли уже спрятать: её несёт дублёр
 		elseif o:IsA("BasePart") then
 			o.CanCollide, o.CanTouch, o.CanQuery, o.Anchored = false, false, false, o == root
 		end
@@ -263,6 +265,7 @@ function Double.grip(d: Double): (Vector3, Vector3)
 end
 
 function Double.destroy(d: Double)
+	d.gone = true
 	d.model:Destroy()
 end
 
