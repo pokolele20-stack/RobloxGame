@@ -24,7 +24,7 @@ local ease, gate = Kit.ease, Kit.gate
 local TOUCH = V3(2.6, 11.9, 6.5) -- куда целится: где сковорода встретит глыбу, от саней по дороге
 local W = Foe.SWING
 local THROW = -Foe.FLY -- отпустил
-local HOME = 0.5 -- летит обратно в морду
+local HOME = 0.54 -- летит обратно в морду
 
 type Thing = { ammo: any, size: number, r: number } -- r: от середины до края
 local thing: Thing? = nil
@@ -155,7 +155,7 @@ function Rock.tick(c: any, dt: number, s: Sim.State, f: Foe.Foe?)
 		end
 	end
 	if state == "home" then
-		if since > HOME + 0.06 then
+		if c.did.home then
 			drop()
 		end
 	elseif state == "aside" then
@@ -183,7 +183,14 @@ function Rock.tick(c: any, dt: number, s: Sim.State, f: Foe.Foe?)
 		if state == "land" then
 			local u = math.min(1, since / Foe.DROP)
 			local home = Path.frame(f.rock.d)
-			at = home * Kit.lob(from, V3(f.rock.x, 3, 0), u * Foe.DROP, Foe.DROP)
+			-- Высоко через всю упряжку, падает уже перед ней. over: рост и длина зверей.
+			local over, size = c.over or V3(0, 10, 30), if thing then thing.size else 0
+			local m = clamp((over.Z + 5) / math.max(s.v * Foe.AHEAD, Foe.TEAM), 0.5, 0.85) -- здесь она пролетает мимо морд вожаков
+			local function need(k: number): number
+				return (over.Y * 1.5 + size / 2 + 4 - from.Y + (from.Y - 3) * k) / (4 * k * (1 - k))
+			end
+			local high = clamp(math.max(need(0.18), need(m)), 20, 60) -- 0.18: здесь под ней первый зверь
+			at = home * (from:Lerp(V3(f.rock.x, 3, 0), u) + V3(0, 4 * high * u * (1 - u), 0))
 			if u >= 1 then
 				Rock.lay(c, f.rock, how, base)
 			end
@@ -339,7 +346,7 @@ local function reel(rig: Rig.Rig, o: any, foot: any, how: Ways.Way, t: number)
 	o.look += 0.5 * shake * sin((t - 0.62) * 26)
 	o.tilt += 0.3 * shake * sin((t - 0.62) * 26 + 0.9)
 	-- Кости ведут пружины, и на них голова отстала бы от удара на шесть кадров: первый рывок идёт мимо пружин.
-	local now = ease((t + 0.075) / 0.06) * (1 - ease((t - 0.08) / 0.24))
+	local now = (1.5 - 0.5 * ease(t / 0.12)) * (1 - ease((t - 0.08) / 0.24)) -- сначала с запасом: пружины добавят своё чуть позже
 	for name, k in how.whip do
 		anim.extra[name] = { k * now, 0, 0 }
 	end
@@ -359,7 +366,7 @@ function Rock.guard(c: any, rig: Rig.Rig, o: any, foot: any)
 	anim.clasp, anim.extra = nil, {}
 	c.carry = nil
 	local t = if c.hurt then clock - c.hurt else -1
-	if t > -0.08 then
+	if t > -1e-6 then
 		if t < 2.4 then
 			reel(rig, o, foot, how, t)
 			if t > 1.42 and not c.did.mad then
@@ -390,7 +397,7 @@ function Rock.guard(c: any, rig: Rig.Rig, o: any, foot: any)
 	end
 	c.grow = ease((a - how.dig) / (how.out - how.dig + 0.12))
 end
--- Летит точно в переносицу и на миг в неё вдавливается: голова уже пошла назад, а глыба ещё на ней. После постановки хранителя, иначе отстала бы от морды на кадр.
+-- Летит крутой дугой и падает на переносицу сверху: до последнего мига между ней и мордой просвет. Касание, брызги и рывок головы в одном кадре. После постановки хранителя, иначе отстала бы от морды на кадр.
 local function home(c: any, rig: Rig.Rig, how: Ways.Way)
 	local th = thing :: Thing
 	local base: CFrame = c.base
@@ -398,10 +405,11 @@ local function home(c: any, rig: Rig.Rig, how: Ways.Way)
 	local u = math.min(1, since / HOME)
 	local a = base * from
 	local flat = a:Lerp(nose, u)
-	at = flat + (Kit.lob(a, nose, u * HOME, HOME) - flat) * 0.8
+	at = flat + (Kit.lob(a, nose, u * HOME, HOME) - flat) * 2
 	put(1)
-	if u >= 1 and not c.did.home then
+	if c.hurt and clock - c.hurt > -1e-6 and not c.did.home then
 		c.did.home = true
+		put(0)
 		if Rock.struck then
 			Rock.struck(nose - base.LookVector * th.r * 0.6, how)
 		end

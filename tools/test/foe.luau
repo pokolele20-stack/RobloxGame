@@ -30,7 +30,7 @@ local function ride(seed, home, fps, lag, how, lose, speed, fast, learn)
 		Tape.ride(mine, short, eaten, function(s, events)
 			-- Каюр смотрит назад с END - 0,55 до END + 1,6 и ещё секунду привыкает к дороге: всё это время под полозьями пусто.
 			local g = s.foe
-			if g and how ~= "none" and how ~= "blind" and g.t > Foe.END - 0.6 and g.t < Foe.END + 2.65 then
+			if g and how ~= "none" and how ~= "blind" and g.t > Foe.END - 0.6 and g.t < Foe.END + 2.65 and s.nitro <= 0 then -- на рывке препятствия проходят насквозь, а одного рывка пустой дороги хватает с запасом
 				for _, it in Track.chunk(seed, math.floor(s.d / Track.CHUNK), false, s.stop) do
 					if HARD[it.kind] and not s.taken[it.id] and it.d > s.d - 3 and it.d < s.d + s.v / 30 + 3 then out.dirty += 1 end
 				end
@@ -101,7 +101,7 @@ for home = 1, 8 do
 		for _, fast in { false, true } do
 			local r = ride(20 + home, home, 30, 0.15, "face", false, speed, fast)
 			assert(r.dirty == 0, `мир {home} скорость {speed} рывок {fast}: под слепым каюром препятствие, {r.dirty}, до {r.seen}`)
-			assert(r.foes == 0 or r.seen > 2.5, "дорогу держали пустой слишком мало")
+			assert(r.foes == 0 or fast or r.seen > 2.5, "дорогу держали пустой слишком мало")
 		end
 	end
 end

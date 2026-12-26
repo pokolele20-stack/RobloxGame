@@ -20,7 +20,7 @@ M.END = M.HIT + M.LATE
 M.REST = 2.7 -- столько после этого дорога ещё пуста, если отбил: каюр оглядывается 1,6 с и ещё секунду смотрит вперёд
 M.SWING = 0.16 -- сковорода долетает до глыбы через столько после нажатия
 M.OPEN, M.TRUE = 0.2, 0.08 -- на сколько можно ошибиться: отбить вообще и точно в морду
-M.DROP, M.AHEAD = 0.6, 1.5 -- пропущенная падает через столько и на столько секунд езды впереди
+M.DROP, M.AHEAD, M.TEAM = 1, 1, 140 -- пропущенная падает через столько, и до неё тогда ещё столько секунд езды, но не ближе TEAM: там самая длинная упряжка
 M.SIDE, M.FACE, M.ALONE = 7, 8, 9 -- Sim.Input.help: отбил вбок, точно в морду, друга в санях больше нет
 M.PLAN = 1500 -- место выбирается за столько до него, пока дорогу там ещё не построили
 M.R, M.H = 6.4, 7 -- лежащая глыба: полуширина и высота
@@ -36,7 +36,7 @@ function M.open(f: Foe?): boolean
 end
 
 local function room(s: any): number
-	return s.stats.cruise * 1.5 * (M.END + M.REST) + 40 -- на рывке сани идут в полтора раза быстрее
+	return s.stats.cruise * 1.3 * (M.END + M.REST) + 90 -- на рывке сани быстрее, но один рывок в запас влезает, и препятствия на нём проходят насквозь
 end
 -- Урок препятствия и глыба на одной дороге не встречаются: кто выбрал место первым, тот и занял.
 local function meets(plan: Lesson.Plan, a: number, b: number): number?
@@ -137,7 +137,8 @@ function M.step(s: any, dt: number, before: number, events: { any }, sim: any)
 				s.aid += sim.AID[f.back]
 				table.insert(events, { kind = "foe_back", value = f.back })
 			else
-				local d = s.d + math.max(s.v, s.stats.cruise * 0.8) * M.AHEAD
+				local v = math.max(s.v, s.stats.cruise * 0.8)
+				local d = s.d + v * M.DROP + math.max(v * M.AHEAD, M.TEAM)
 				f.rock = { kind = "block", model = "foe", d = d, x = s.lane * Balance.LANE, y = 0, r = M.R, h = M.H, zone = f.zone, id = 9e8 + f.id } :: any
 				table.insert(events, { kind = "foe_miss", item = f.rock })
 			end

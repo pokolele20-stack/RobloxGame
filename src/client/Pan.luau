@@ -28,9 +28,20 @@ local GRIPS: { [string]: Vector3 } = { LH = V3(0, 0.32, 0), RH = V3(0, -0.56, 0)
 local W = Foe.SWING -- столько сковорода летит до глыбы
 
 -- На каких санях где стоят ноги и где висит сковорода: в осях саней (Party.frame), x вправо по ходу, z назад.
-type Deck = { feet: Vector3, rest: Vector3, lean: number }
+type Deck = { feet: Vector3, right: number?, rest: Vector3, lean: number }
 local DECK: { [string]: Deck } = {
 	sled_start = { feet = V3(1.12, 4.87, 3.6), rest = V3(2.85, 5.6, 3.3), lean = 0.5 },
+	sled_husky = { feet = V3(1.1, 6.2, 3), rest = V3(2.99, 7, 3.45), lean = -0.2 },
+	sled_moss = { feet = V3(0.75, 5.15, 4.22), right = 5.65, rest = V3(2.81, 6.42, 3.54), lean = 0.7 },
+	sled_crystal = { feet = V3(1, 6.05, 5.62), right = 6.2, rest = V3(2.88, 6.35, 5.72), lean = -0.2 },
+	sled_sun = { feet = V3(0.95, 6.05, 3.65), rest = V3(3.09, 6.72, 3.98), lean = 0.5 },
+	sled_candy = { feet = V3(1, 6.7, 3.4), rest = V3(3.01, 6.99, 3.89), lean = 0.5 },
+	sled_lava = { feet = V3(0.75, 5.45, 2.85), rest = V3(2.94, 6.33, 2.99), lean = 0.9 },
+	sled_shroom = { feet = V3(1.05, 6.75, 3.25), right = 6.95, rest = V3(2.83, 7.62, 2.59), lean = 0.7 },
+	sled_comet = { feet = V3(0.85, 6.8, 3.2), rest = V3(2.81, 7.75, 2.4), lean = 1.1 },
+	sled_yeti = { feet = V3(0.7, 7, 4.05), rest = V3(2.9, 7.64, 3.9), lean = 1.1 },
+	sled_aurora = { feet = V3(1, 5.55, 2.85), rest = V3(3.6, 7.31, 2.81), lean = 0.5 },
+	sled_drakkar = { feet = V3(0.8, 6.05, 2.85), rest = V3(2.86, 6.9, 2.78), lean = -0.5 },
 }
 
 ---------------------------------------------------------------------------
@@ -195,8 +206,8 @@ local ACTS: { [string]: Act } = {
 		{ 1.8, { y = -0.32, lean = -0.08, x = 0.2, roll = -0.08, yaw = -0.44, twist = -0.34, gy = 1.08, hy = 1.5, he = 1.32, fr = 0.35, armR = 1.75, foldR = 1.1, wideR = 0.95 } },
 		{ 1.98, { y = -0.54, lean = 0.02, x = -0.16, roll = 0.08, yaw = -0.5, twist = -0.18, gy = 0.85, hy = 1, he = 1.12, fr = -0.3, armR = 1.1, foldR = 1.9, wideR = 0.8 } },
 		{ 2.16, { y = -0.36, lean = -0.04, x = 0.12, roll = -0.05, yaw = -0.3, twist = -0.2, gy = 1, hy = 1.42, he = 1.28, fr = 0.15, armR = 1.6, foldR = 1.2, wideR = 0.85 } },
-		{ 2.36, { y = -0.55, lean = 0.12, x = 0, roll = 0, yaw = 0, twist = 0.05, gx = -0.75, gy = 0.55, gz = -1.1, hy = 1.4, he = 0.95, fr = 0, armR = 1.3, foldR = 1, wideR = 0.6 } },
-	}, 2.56),
+		{ 2.44, { y = -0.55, lean = 0.12, x = 0, roll = 0, yaw = 0, twist = 0.05, gx = -0.75, gy = 0.55, gz = -1.1, hy = 1.4, he = 0.95, fr = 0, armR = 1.3, foldR = 1, wideR = 0.6 } },
+	}, 2.66),
 	-- Вбок: сковороду развернуло, руки отсушило.
 	side = act({
 		{ 0.07, { x = -0.08, y = -0.62, twist = 0.42, yaw = 0.2, lean = 0.18, gx = -0.52, gy = 0.4, gz = -1.35, hy = 2.25, he = 0.86 } },
@@ -233,13 +244,13 @@ local ACTS: { [string]: Act } = {
 ---------------------------------------------------------------------------
 type Scene = {
 	id: number, guest: boolean, a: number, q: number, w: number?, p: number, qc: number, kind: string, done: boolean, -- a: с начала замаха хранителя, p: в какой миг нажал, qc: когда касание
-	did: { [string]: boolean }, from: Start?, last: { number }, before: { number }, dt: number, freeze: number, rock: any, dropped: boolean, struck: boolean, look: number?,
+	did: { [string]: boolean }, from: Start?, last: { number }, before: { number }, dt: number, freeze: number, rock: any, dropped: boolean, struck: boolean, look: number?, over: Vector3?,
 }
 local now: Scene? = nil
 local kit: { pan: Model, parts: { { part: BasePart, rest: CFrame } }, deck: Deck, dents: { { model: Model, at: CFrame, t: number } } }? = nil
 local body: any = nil -- то, что нужно решателю рук: { pal, mark, dt }
 local pan = CFrame.identity -- где сковорода
-local eyes = { yaw = 0, pitch = 0, yv = 0, pv = 0, neck = 0 }
+local eyes = { yaw = 0, pitch = 0, yv = 0, pv = 0, neck = 0, nod = 0 }
 local clock = 0
 
 local function once(c: Scene, name: string): boolean
@@ -260,7 +271,7 @@ function Pan.begin(sled: string)
 			p.Size *= SIZE
 		end
 	end
-	kit = { pan = model, parts = parts, deck = DECK[sled] or DECK.sled_start, dents = {} }
+	kit = { pan = model, parts = parts, deck = DECK[sled], dents = {} }
 end
 function Pan.finish()
 	local k = kit
@@ -460,6 +471,13 @@ function Pan.pose(d: Double.Double, dt: number, sit: Film.Flat, root: CFrame, pa
 		place(hung(party))
 		return false
 	end
+	if not c.over then -- через кого глыбе перелетать, если промахнётся
+		local tall = 0
+		for _, one in party.pets do
+			tall = max(tall, one.rig.height)
+		end
+		c.over = V3(0, tall, party.front or 0)
+	end
 	local w = c.w
 	local how = if w then ACTS[c.kind] else nil
 	local p = if how and w then read(how.keys, w, c.from) else read(BEFORE, c.q)
@@ -514,7 +532,8 @@ function Pan.pose(d: Double.Double, dt: number, sit: Film.Flat, root: CFrame, pa
 	local neck = clamp(eyes.yaw - pose[14], -1.2, 1.2)
 	eyes.neck = clamp(neck, eyes.neck - 8 * dt, eyes.neck + 8 * dt)
 	pose[13] = pose[14] + eyes.neck
-	pose[12] = clamp(eyes.pitch + pose[11], -0.7, 0.85)
+	eyes.nod = clamp(clamp(eyes.pitch + pose[11], -0.7, 0.85), eyes.nod - 5 * dt, eyes.nod + 5 * dt)
+	pose[12] = eyes.nod
 
 	pose = Kit.mix(sit, pose, own)
 	at = root:Lerp(at, own)
@@ -564,7 +583,7 @@ function Pan.pose(d: Double.Double, dt: number, sit: Film.Flat, root: CFrame, pa
 		if not how and t > LEAP.from - 0.26 and t < LEAP.from - 0.02 then
 			Kit.hold(solver, limb, "push", frame * V3(-side * 0.6, 3.66, deck.feet.Z + 0.95), { up = frame:VectorToWorldSpace(V3(0, 0.75, 0.66)), soft = 0.12 })
 		elseif not down and t > on then
-			Kit.hold(solver, limb, "deck", frame * V3(-side * deck.feet.X, deck.feet.Y, deck.feet.Z), { up = frame.UpVector, soft = 0.15, lift = 0.4 })
+			Kit.hold(solver, limb, "deck", frame * V3(-side * deck.feet.X, if side > 0 then deck.right or deck.feet.Y else deck.feet.Y, deck.feet.Z), { up = frame.UpVector, soft = 0.15, lift = 0.4 })
 		end
 	end
 	if not spin then
@@ -691,7 +710,7 @@ function Pan.view(dt: number, view: CFrame, fov: number, s: Sim.State, party: an
 	return view, fov
 end
 -- Каюр: короткий взгляд назад, пока дорога пуста. Обходит сани сбоку и всё время держит их в кадре.
-local LOOK = { from = -0.55, turn = 0.48, back = 1.03, home = 0.62 } -- когда начинает, сколько разворачивается, когда и сколько идёт обратно
+local LOOK = { from = -0.55, turn = 0.48, back = 1.07, home = 0.62 } -- когда начинает, сколько разворачивается, когда и сколько идёт обратно
 function Pan.back(dt: number, view: CFrame, fov: number, s: Sim.State): (CFrame, number)
 	local c = now
 	local f: Foe.Foe? = s.foe
@@ -706,8 +725,8 @@ function Pan.back(dt: number, view: CFrame, fov: number, s: Sim.State): (CFrame,
 	end
 	local base = Path.frame(s.d, s.x, 0)
 	local side = -Guard.side
-	-- Сбоку и выше: между другом и мордой чистый воздух.
-	local eye = V3(19 * side, 17.5, -4)
+	-- Сбоку от полёта: видно, как глыба уходит от сковороды и подлетает к морде.
+	local eye = V3(22 * side, 17.5, 11)
 	local prey = base:PointToObjectSpace(PanRock.look(c))
 	local fly = ease((c.q - 0.02) / 0.45)
 	local aim = V3(0, 9.5, 8):Lerp(prey, 0.3 + 0.12 * fly)

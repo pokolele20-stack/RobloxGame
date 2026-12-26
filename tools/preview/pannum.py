@@ -1,5 +1,5 @@
 """Глыба и сковорода числами: pannum.py запись.jsonl... (сцена pair:foe_*, strip.sh). Всё в осях саней.
-Кисть и ручка, стопа и опора, поворот сустава за кадр, вещь и тело друг в друге, застывшая поза, ускорение глыбы. Сани берёт из out/deck_T.npy, если есть."""
+Кисть и ручка, стопа и опора, поворот сустава за кадр, вещь и тело друг в друге, застывшая поза, ускорение глыбы. Сани берёт из out/deck_<сани>.npy, если есть."""
 import json, os, sys
 import numpy as np
 PAIRS = [('LowerTorso', 'UpperTorso'), ('UpperTorso', 'Head')] + [(a, b) for s in ('Left', 'Right') for a, b in (('UpperTorso', s + 'UpperArm'), (s + 'UpperArm', s + 'LowerArm'), (s + 'LowerArm', s + 'Hand'), ('LowerTorso', s + 'UpperLeg'), (s + 'UpperLeg', s + 'LowerLeg'), (s + 'LowerLeg', s + 'Foot'))]
@@ -14,11 +14,13 @@ def box(z, n=3):
     g = np.linspace(-.5, .5, n); q = np.array([(x, y, w) for x in g for y in g for w in g if max(abs(x), abs(y), abs(w)) == .5]); return q * np.array(z)
 def depth(pts, c, z):  # насколько точки внутри коробки
     q = (pts - P(c)) @ R(c); d = np.min(np.array(z) / 2 - abs(q), axis=1); return max(0, float(d.max()))
-SLED = np.load('out/deck_T.npy') if os.path.exists('out/deck_T.npy') else None
-if SLED is not None: SLED = SLED - np.array([-.33, SLED.reshape(-1, 3)[:, 1].min(), .64])
+SLED = None
+def take(path):  # сетка саней из имени записи
+    global SLED, GRID
+    one = 'out/deck_%s.npy' % os.path.basename(path).split('_')[2]; SLED = np.load(one) if os.path.exists(one) else None; GRID = None
 def grid(step=.07):  # глубина внутри саней по сетке: винтовое число по столбцам, затем расстояние до выхода
     from scipy.ndimage import distance_transform_edt
-    lo, hi = np.array([-4, 0, -6.]), np.array([4, 8, 7.]); n = ((hi - lo) / step).astype(int); inside = np.zeros(n, np.int16); X, Z = lo[0] + (np.arange(n[0]) + .5) * step, lo[2] + (np.arange(n[2]) + .5) * step
+    lo, hi = np.array([-4, 0, -6.]), np.array([4, 11, 9.]); n = ((hi - lo) / step).astype(int); inside = np.zeros(n, np.int16); X, Z = lo[0] + (np.arange(n[0]) + .5) * step, lo[2] + (np.arange(n[2]) + .5) * step
     for a, b, c in SLED:
         d = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2])
         if abs(d) < 1e-9: continue
@@ -35,6 +37,7 @@ def sled(pts):
     lo, step, g = GRID; q = ((pts - lo) / step).astype(int); q = q[((q >= 0) & (q < g.shape)).all(1)]
     return float(max(0, g[q[:, 0], q[:, 1], q[:, 2]].max() - step / 2)) if len(q) else 0
 def run(path, full):
+    take(path)
     F = [json.loads(l) for l in open(path)]; F = [f['foe'] for f in F if 'foe' in f]; D = disk()
     fps = 1 / np.median(np.diff([f['clock'] for f in F])); worst = {}
     def hit(name, v, f):

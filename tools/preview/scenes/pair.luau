@@ -2,6 +2,7 @@
 -- hop: друг сам прыгает на хранителя, его глазами, с _me глазами каюра. bail_<мир>_<сани>[_two|_near|_guest]: каюр спрыгивает: один, с другом, хранитель рядом, глазами друга.
 -- Ещё в имени: _side, _right, _near, _top это камера сбоку, с другого бока, вплотную к другу и сверху; _f24, _f60 столько шагов в секунду.
 -- foe_<мир>_<сани>_<face|wide|miss|late>[_me]: хранитель кидает глыбу, друг отбивает точно, вбок, рано и никак. Ещё _side, _right сбоку, _near вплотную.
+-- _big: в упряжке самые крупные.
 -- _lag40: дорога 0,40 с в одну сторону.
 -- drive: сцена и старт у каюра. film: сцена у пассажира. shots: броски. stun: пятый удар подряд. catch: поимка и Бо. wild: дикий зверь впереди. seat: сани сбоку.
 local arg = string.split("--ARG", "_")
@@ -32,7 +33,7 @@ other.HumanoidRootPart.CFrame = CFrame.new(0, -400, 0)
 if table.find(arg, "ru") then mod("L10n").ru = true end
 if table.find(arg, "phone") then env.view = Vector2.new(844, 390) end
 Hud.init() Windows.init() PairView.init() Camp.build() mod("DuelHud").init()
-local pets, t = team({ "storm_wolf:normal:200", "snow_markhor:normal:120" })
+local pets, t = team(if table.find(arg, "big") then { "inferno_dragon:normal:9000", "void_tarasque:normal:9000", "yeti_king:normal:9000" } else { "storm_wolf:normal:200", "snow_markhor:normal:120" })
 State.set(state({ speed = math.max(9000, 2 * require(game.ReplicatedStorage.Shared.Zones).list[zone].need), pets = pets, team = t, runs = 9, sled = sled, sleds = { sled_start = true, [sled] = true }, best = 90000, settings = SEEN }))
 local stats = State.data.stats
 mod("Controls").device = function() return "touch" end -- кнопка сама целится в середину зверя
@@ -145,7 +146,17 @@ if what == "foe" then
 		local held = {}
 		for limb, h in o.held or {} do local st = o.limbs and o.limbs[limb] held[limb] = { cf(base:ToObjectSpace(CFrame.new(h.at))), st and st.w or 0, st and st.step or 0 } end
 		local mate, rig = PairView.mate(), Guard.rig
-		f.foe = { q = o.c.q, w = o.c.w, a = o.c.a, kind = o.c.kind, pan = cf(base:ToObjectSpace(o.pan)), pal = list(pal), mate = mate and list(mate.d), held = held, rock = { cf(base:ToObjectSpace(CFrame.new(o.rock[1]))), o.rock[2], o.rock[3] }, guard = rig and cf(base:ToObjectSpace(Path3.frame(Guard.d, Guard.x))), hand = rig and rig:has("ArmL3") and cf(base:ToObjectSpace(rig:node("ArmL3"))), base = cf(base), clock = clock }
+		-- Насколько глыба близко к своим зверям.
+		local gap = 99
+		if o.rock[3] > 0 and o.c.q > 0 then
+			for _, one in party3().pets do for _, p in one.rig.model:GetDescendants() do
+				if p:IsA("BasePart") and p.Transparency < 1 then
+					local l, h = p.CFrame:PointToObjectSpace(o.rock[1]), p.Size / 2
+					gap = math.min(gap, V3(math.max(0, math.abs(l.X) - h.X), math.max(0, math.abs(l.Y) - h.Y), math.max(0, math.abs(l.Z) - h.Z)).Magnitude - o.rock[3] / 2)
+				end
+			end end
+		end
+		f.foe = { gap = r3(gap), over = o.c.over and { r3(o.c.over.Y), r3(o.c.over.Z) }, q = o.c.q, w = o.c.w, a = o.c.a, kind = o.c.kind, pan = cf(base:ToObjectSpace(o.pan)), pal = list(pal), mate = mate and list(mate.d), held = held, rock = { cf(base:ToObjectSpace(CFrame.new(o.rock[1]))), o.rock[2], o.rock[3] }, guard = rig and cf(base:ToObjectSpace(Path3.frame(Guard.d, Guard.x))), hand = rig and rig:has("ArmL3") and cf(base:ToObjectSpace(rig:node("ArmL3"))), base = cf(base), clock = clock }
 	end
 end
 cut("go")
