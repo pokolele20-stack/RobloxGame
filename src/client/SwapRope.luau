@@ -46,7 +46,7 @@ function Rope.step(self: Rope, dt: number, base: CFrame, o: Pull, thick: number)
 	end
 	local lure, goal = o.lure, base:PointToObjectSpace(o.goal)
 	if o.toss then
-		self.long = (hand - from).Magnitude / LAST * 1.16
+		self.long = (hand - from).Magnitude / LAST * 1.24
 		-- Отпустил: конец взлетает, остальной ремень за ним.
 		for k = 1, LAST do
 			q[k + 1] -= (o.toss :: Vector3) * STEP * (k / LAST) ^ 2
