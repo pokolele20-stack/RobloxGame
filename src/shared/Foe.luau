@@ -3,6 +3,7 @@
 -- Друг видит заезд с опозданием, и его ответ идёт к каюру ещё столько же. Поэтому у друга глыба долетает в миг HIT, а у каюра летит на LATE дольше: ответ успевает.
 local Balance = require(script.Parent.Balance)
 local Hills = require(script.Parent.Hills)
+local Lesson = require(script.Parent.Lesson)
 local Strike = require(script.Parent.Strike)
 local Track = require(script.Parent.Track)
 local Zones = require(script.Parent.Zones)
@@ -37,10 +38,32 @@ end
 local function room(s: any): number
 	return s.stats.cruise * 1.5 * (M.END + M.REST) + 40 -- на рывке сани идут в полтора раза быстрее
 end
+-- Урок препятствия и глыба на одной дороге не встречаются: кто выбрал место первым, тот и занял.
+local function meets(plan: Lesson.Plan, a: number, b: number): number?
+	local from, to = Lesson.room(plan)
+	return if b > from - 60 and a < to then to + 1 else nil
+end
+function M.holds(s: any, plan: Lesson.Plan): boolean
+	local f: Foe? = s.foe
+	if f and meets(plan, f.d, f.d + room(s)) then
+		return true
+	end
+	return s.foeSet == true and s.foeAt ~= nil and meets(plan, s.foeAt - 30, s.foeAt + room(s)) ~= nil
+end
 -- Свободна ли дорога от a до b. Отдаёт, где кончается помеха.
 local function busy(s: any, a: number, b: number): number?
 	if s.stop and b > s.stop - 80 then
 		return math.huge
+	end
+	local lesson = s.lesson and meets(s.lesson, a, b)
+	if lesson then
+		return lesson
+	end
+	for _, plan in s.plans do
+		local to = meets(plan, a, b)
+		if to then
+			return to
+		end
 	end
 	local pace = Balance.paceAt(a)
 	for _, z in Zones.list do
@@ -151,7 +174,7 @@ function M.step(s: any, dt: number, before: number, events: { any }, sim: any)
 	end
 	if s.d < at then
 		return
-	elseif s.wild or s.giant or s.air or s.ghost > 0 or s.egg3 or s.swap or s.t < s.swerve - sim.SWERVE[2] + 1.9 or s.d > at + 120 then
+	elseif s.wild or s.giant or s.lesson or s.air or s.ghost > 0 or s.egg3 or s.swap or s.t < s.swerve - sim.SWERVE[2] + 1.9 or s.d > at + 120 then
 		if s.d > at + 60 then
 			M.next(s, 0.3) -- момент ушёл (летят, или друга сорвало с саней): ждём другого
 		end

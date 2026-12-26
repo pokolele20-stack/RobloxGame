@@ -22,7 +22,7 @@ local Trap = require(script.Parent.Trap)
 local Ui = require(script.Parent.Ui)
 local Gate = require(script.Parent.Gate)
 
-local TV = { keep = false, taken = {} :: { [number]: boolean } } -- keep: смотрит пассажир, пройденные предметы гаснут только у его камеры; taken: что правила убрали заранее
+local TV = { keep = false } -- keep: смотрит пассажир, пройденные предметы гаснут только у его камеры
 local SEG = 20
 local AHEAD, BEHIND = 5, 1
 local HALF = Balance.TRACK_HALF
@@ -42,6 +42,7 @@ local sled: Trap.Sled = { d = 0, x = 0, y = 0, v = 0, front = 0, keep = false }
 local seedNow: number, introNow = 0, false
 local stopNow: number?, shutNow: number? = nil, nil -- где заезд кончается и какой мир за закрытыми воротами
 local freshNow: { [number]: boolean } = {}
+local goneNow: { [number]: boolean } = {}
 TV.fresh = nil :: number? -- построены ворота, которые скоро распахнутся: их ведёт GateFilm
 
 -- Дорога, вал и декор не создаются заново: кусок, оставшийся за спиной, отдаёт свои детали следующему. Создание и удаление сотен деталей
@@ -244,11 +245,16 @@ local function build(index: number, chunk: Chunk)
 	local from = index * Track.CHUNK
 	local z = zoneOf(from)
 	local rand = Track.rng(index * 131 + 7)
-	local items = if index >= 0 then Track.chunk(seedNow, index, introNow, stopNow) else {}
+	local items = {}
+	for _, item in if index >= 0 then Track.chunk(seedNow, index, introNow, stopNow) else {} do
+		if not goneNow[item.id] then -- соседей урока и дорогу под глыбу Sim убрал заранее
+			table.insert(items, item)
+		end
+	end
 	local gaps = {}
 	for _, list in { items, if index > 0 then Track.chunk(seedNow, index - 1, introNow, stopNow) else {} } do -- длинный обрыв и плиты над лавой заходят из прошлого куска
 		for _, item in list do
-			if (item.kind == "gap" or item.model == "slab") and not TV.taken[item.id] then
+			if (item.kind == "gap" or item.model == "slab") and not goneNow[item.id] then
 				table.insert(gaps, { item.d, item.d + (item.move :: number) })
 			end
 		end
@@ -404,9 +410,6 @@ local function build(index: number, chunk: Chunk)
 
 	for _, item in items do
 		breathe()
-		if TV.taken[item.id] then
-			continue
-		end
 		local at = Path.frame(item.d, item.x, item.y)
 		local view: View = { item = item, node = nil, kind = item.kind }
 		local function model(id: string, height: number?, place: CFrame)
@@ -579,9 +582,9 @@ function TV.clear(again: boolean?)
 	end
 end
 
--- d: откуда едем, stop и shut: где кончается заезд и какой мир ещё закрыт, fresh: какие ворота распахнутся перед игроком впервые.
-function TV.start(seed: number, intro: boolean, d: number?, stop: number?, shut: number?, fresh: { [number]: boolean }?)
-	freshNow = fresh or {}
+-- d: откуда едем, stop и shut: где кончается заезд и какой мир ещё закрыт, fresh: какие ворота распахнутся перед игроком впервые, gone: чего на трассе уже нет (s.taken).
+function TV.start(seed: number, intro: boolean, d: number?, stop: number?, shut: number?, fresh: { [number]: boolean }?, gone: { [number]: boolean }?)
+	freshNow, goneNow = fresh or {}, gone or {}
 	local here = math.floor((d or 0) / Track.CHUNK)
 	if chunks[here] and seed == seedNow and intro == introNow and stop == stopNow then
 		return -- построено ещё во время фильма

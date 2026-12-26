@@ -1,17 +1,19 @@
 -- Глыба хранителя: места и сроки от зерна, пустая дорога, ответ друга с задержкой и без него, предел помощи.
 local Balance, Sim, Track, Zones, Tape, Foe, Hills, Strike = require("Balance"), require("Sim"), require("Track"), require("Zones"), require("Tape"), require("Foe"), require("Hills"), require("Strike")
-local PT = require("PairTape")
+local PT, Lesson = require("PairTape"), require("Lesson")
 local HARD = { block = true, roller = true, swing = true, pulse = true, drop = true, bar = true, wheel = true, flame = true, fall = true, pit = true, thin = true, vine = true, gap = true, ramp = true, cap = true, portal = true, mud = true }
 
 -- Каюр, сервер и друг со своими часами. lag: дорога в одну сторону. how: чем отвечает друг, lose: ответ пропал.
 -- fast: каюр всё время жмёт рывок.
-local function ride(seed, home, fps, lag, how, lose, speed, fast)
+-- learn: каюр новичок, на той же дороге идут уроки.
+local function ride(seed, home, fps, lag, how, lose, speed, fast, learn)
 	local stats = Balance.runStats(speed or 20000, {}, Balance.sledList[1])
-	local mine, serv, his = Sim.new(seed, stats, false, nil, home), Sim.new(seed, stats, false, nil, home), Sim.new(seed, stats, false, nil, home)
+	local function new() return Sim.new(seed, stats, false, nil, home, nil, false, learn) end
+	local mine, serv, his = new(), new(), new()
 	for _, s in { mine, serv, his } do Foe.begin(s) s.held = 1e9 end -- хранителя держат: поимка здесь ни при чём
 	local reel, view = Tape.new(), PT.new()
 	local mail, cues, clock, told = {}, {}, 0, 0
-	local out = { foes = 0, back = 0, miss = 0, late = 0, wrong = 0, at = {}, crash = 0, dirty = 0, felt = {} }
+	local out = { foes = 0, back = 0, miss = 0, late = 0, wrong = 0, at = {}, lessons = 0, crash = 0, dirty = 0, felt = {} }
 	local rand = Track.rng(seed * 7 + 5)
 	local mineEnd, hisEnd = {}, {}
 	local function send(what, wait) table.insert(mail, { at = clock + wait, go = what }) end
@@ -34,7 +36,9 @@ local function ride(seed, home, fps, lag, how, lose, speed, fast)
 				end
 				out.seen = math.max(out.seen or 0, g.t - Foe.END)
 			end
+			if s.foe and s.lesson then out.dirty += 1 end
 			for _, e in events do
+				if e.kind == "lesson" then out.lessons += 1 end
 				if e.kind == "foe" then
 					out.foes += 1
 					table.insert(out.at, s.d)
@@ -102,6 +106,16 @@ for home = 1, 8 do
 	end
 end
 print("оглядка каюра: дорога пуста во всех мирах на четырёх скоростях, с рывком и без")
+for home = 1, 8 do
+	local n, m = 0, 0
+	for seed = 1, 4 do
+		local r = ride(seed, home, 30, 0.15, "face", false, nil, false, Lesson.left({}, {}))
+		n += r.foes m += r.lessons
+		assert(r.dirty == 0 and r.wrong == 0 and r.miss == 0, `мир {home} зерно {seed}: урок и глыба встретились, на дороге {r.dirty}, разошлись {r.wrong}, мимо {r.miss}`)
+	end
+	print("новичок, мир", home, "глыб за 200 с:", n / 4, "уроков:", m / 4)
+	assert(n >= 4 and m > 8, "уроки вытеснили глыбы или наоборот")
+end
 for _, lag in { 0.05, 0.15, 0.4 } do
 	for _, fps in { 24, 30, 60 } do
 		for _, how in { "face", "side", "none", "blind" } do

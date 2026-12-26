@@ -289,6 +289,11 @@ function Pan.ready(): boolean
 	local c = now
 	return c ~= nil and c.guest and c.w == nil and c.q > -1.2
 end
+-- Глыба на подходе, друг ещё не бил: пора подсказать.
+function Pan.waits(): boolean
+	local c = now
+	return c ~= nil and c.guest and c.w == nil and c.q < 0
+end
 -- С какой скоростью идёт картинка у друга: в точный удар замедляется и на касании встаёт.
 function Pan.rate(): number
 	local c = now

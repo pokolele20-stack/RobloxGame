@@ -26,6 +26,7 @@ local PairTape = require(script.Parent.PairTape)
 local Man = require(script.Parent.SnowMan)
 local Move = require(script.Parent.SnowMove)
 local Sway = require(script.Parent.Sway)
+local Teach = require(script.Parent.Teach)
 local Path = require(script.Parent.Path)
 local Controls = require(script.Parent.Controls)
 local TrackView = require(script.Parent.TrackView)
@@ -177,7 +178,7 @@ local function say(text: string?)
 		waiting = Ui.text(sheet, text, UDim2.new(0.5, 0, 1, -40), UDim2.fromOffset(700, 40), Ui.fitpx(text, 680, 30, true), { anchor = V2(0.5, 1), over = true, raw = true })
 	end
 end
--- Строка внизу: сколько ещё попасть, чтобы суметь спасти друга. -2: пора отбивать глыбу.
+-- Строка внизу: сколько ещё попасть, чтобы суметь спасти друга.
 local function hope(left: number)
 	if left == chanceAt then
 		return
@@ -187,8 +188,8 @@ local function hope(left: number)
 		chance:Destroy()
 		chance = nil
 	end
-	if left >= 0 or left == -2 then
-		local text = if left == -2 then L.t("foe_bat") elseif left > 0 then L.t("dive_need", left) else L.t("dive_ready")
+	if left >= 0 then
+		local text = if left > 0 then L.t("dive_need", left) else L.t("dive_ready")
 		chance = Ui.text(sheet, text, UDim2.new(0.5, 0, 1, -36), UDim2.fromOffset(640, 34), Ui.fitpx(text, 620, 25, true), { anchor = V2(0.5, 1), over = true, raw = true, color = if left > 0 then nil else C.yellow })
 	end
 end
@@ -305,6 +306,7 @@ function PairView.throw(button: boolean?)
 	if Pan.on() then -- в сцене с глыбой та же кнопка бьёт сковородой
 		local kind = if PairView.drive then nil else Pan.press()
 		if kind then
+			Teach.done("pan")
 			Net.Send("Pair.Bat", kind)
 		end
 		return
@@ -1098,7 +1100,10 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 	-- Прицел и кнопки.
 	local free = phase == "ride" and film == nil and not Hop.on() and not Pan.on()
 	local strike = phase == "ride" and film == nil and Pan.ready()
-	hope(if free then math.max(0, Rules.NEED - s.dazed) elseif strike then -2 else -1)
+	hope(if free then math.max(0, Rules.NEED - s.dazed) else -1)
+	if phase == "ride" and film == nil and Pan.waits() then
+		Teach.tip("pan", { act = "throw" })
+	end
 	throwing.frame.Visible, ring.Visible = free or strike, free
 	mitt.Visible, bat.Visible = not strike, strike
 	off.frame.Visible = film == nil and not Dive.on() and not Hop.on() and not Pan.on()
@@ -1106,6 +1111,11 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 	UserInputService.MouseIconEnabled = not (free and device == "keys")
 	if not free then
 		return
+	end
+	if landed < 2 then -- новый пассажир: зачем он здесь
+		Teach.tip("aim", { act = "throw" })
+	else
+		Teach.done("aim")
 	end
 	local view = Env.view()
 	if device == "keys" and not Env.test then
