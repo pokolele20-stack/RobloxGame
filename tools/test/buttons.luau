@@ -1308,6 +1308,20 @@ local function camp()
 		end
 	end
 	check("все виды целей встретились", next(way) == nil, next(way))
+	-- Цель, которую выполняют в заезде: сначала вопрос.
+	data.Journey = { Step = 3, Have = 0 }
+	sync()
+	tap("цель в заезде: спросили", C.step(), function() return find(L.t("go_yes"), C.gui.Over) and shows(L.t("j_far", L.far(2500)), "Over") end)
+	task.wait(0.6)
+	check("цель в заезде: сам заезд не начался", not RunView.active and Hud.home())
+	tap("цель в заезде: не сейчас", find(L.t("duel_no"), C.gui.Over), function() return not find(L.t("go_yes"), C.gui.Over) and Hud.free() end)
+	check("цель в заезде: остался в лагере", not RunView.active)
+	press(C.step())
+	till(function() return find(L.t("go_yes"), C.gui.Over) end)
+	open("pets")
+	check("цель в заезде: открыли окно, вопрос ушёл", not find(L.t("go_yes"), C.gui.Over))
+	press(cross())
+	task.wait(0.2)
 	data.Journey = { Step = 1, Have = 0 }
 	data.Runs = 3 -- «Начать заново» показывают не сразу
 	sync()
@@ -1635,6 +1649,99 @@ end
 local function harnessed(_, _, on)
 	return on
 end
+-- Отпустить оптом: режим, отметки, быстрый набор, подтверждение. В упряжке один зверь.
+local function bulk()
+	local function named(name) return C.gui.Windows:FindFirstChild(name, true) end
+	local function drop(n) return function() return named("Drop") and words(named("Drop")) == L.t("drop_n", n) end end
+	local before = table.clone(data.Pets)
+	local rare, lucky, bond, epic = pet("frost_mammoth"), pet("frost_jerboa"), pet("phoenix"), nil
+	data.Pets[lucky].g = "lucky"
+	for id, row in PetData.pets do
+		epic = if row.rarity == 3 and not row.bond then id else epic
+	end
+	epic = pet(epic)
+	local junk = {}
+	for _ = 1, 30 do
+		table.insert(junk, (pet("frost_jerboa")))
+	end
+	sync()
+	tap("оптом: войти", named("Bulk"), function() return shows(L.t("drop_who"), "Windows") and not named("Bulk") end)
+	-- Карточка по зверю: порядок тот же, что в окне.
+	local function card(uid)
+		local ids = {}
+		for id in State.data.pets do
+			table.insert(ids, id)
+		end
+		table.sort(ids, function(x, y)
+			local a, b = State.data.pets[x], State.data.pets[y]
+			local on, off = table.find(State.data.team, x) ~= nil, table.find(State.data.team, y) ~= nil
+			local pa, pb = PetData.power(a.s, a.m, a.x, a.g), PetData.power(b.s, b.m, b.x, b.g)
+			return if on ~= off then on elseif pa ~= pb then pa > pb else x < y
+		end)
+		for _, b in cards() do
+			if b.LayoutOrder == table.find(ids, uid) then
+				return b
+			end
+		end
+		return nil
+	end
+	check("оптом: никто не отмечен", drop(0)())
+	tap("оптом: отпускать некого", named("Drop"), said(L.t("drop_who")))
+	tap("оптом: зверь из команды не отмечается", card(data.Team[1]), said(L.t("drop_team")))
+	tap("оптом: купленный не отмечается", card(bond), said(L.t("drop_bond")))
+	check("оптом: по-прежнему никто", drop(0)())
+	tap("оптом: ступенчатый отмечен руками", card(lucky), drop(1))
+	check("оптом: на карточке галка", till(function() return card(lucky):FindFirstChild("Picked") end, 1))
+	tap("оптом: отметка снята", card(lucky), drop(0))
+	check("оптом: галки нет", till(function() return not card(lucky):FindFirstChild("Picked") end, 1))
+	-- Быстрый набор: ни ступенчатых, ни легендарных, ни купленных.
+	local function upto(rarity)
+		local n = 0
+		for uid, row in data.Pets do
+			n += if PetData.pets[row.s].rarity <= rarity and not row.g and not PetData.pets[row.s].bond and not table.find(data.Team, uid) then 1 else 0
+		end
+		return n
+	end
+	for _, rarity in { 3, 1, 2 } do
+		local row = PetData.RARITY[rarity]
+		tap("оптом: все до редкости " .. row.id, win(L.name(row)), drop(upto(rarity)))
+	end
+	tap("оптом: снять всё", win(L.t("drop_none")), drop(0))
+	press(win(L.name(PetData.RARITY[1])))
+	till(drop(upto(1)))
+	press(named("Drop"))
+	check("оптом: спросили и показали, кто уйдёт", till(function() return shows(L.t("drop_sure"), "Windows") and holds("×", "Windows") end), screenNow())
+	check("оптом: пока никто не ушёл", data.Pets[junk[1]] ~= nil)
+	tap("оптом: отмена", win(L.t("admin_no")), function() return shows(L.t("drop_upto"), "Windows") and drop(upto(1))() end)
+	tap("оптом: назад", win(L.t("back")), function() return named("Bulk") and not named("Drop") end)
+	check("оптом: галок в списке не осталось", till(function() return not named("Picked") end, 1))
+	tap("оптом: войти снова, отметок нет", named("Bulk"), drop(0))
+	-- Отмеченный попал в команду, пока выбирали: из набора он выпал.
+	press(win(L.name(PetData.RARITY[1])))
+	till(drop(upto(1)))
+	local n, team = upto(1), data.Team
+	data.Team = { junk[1] }
+	sync()
+	check("оптом: взятый в команду выпал из набора", till(drop(n - 1)), words(named("Drop")))
+	data.Team = team
+	sync()
+	press(win(L.t("drop_none")))
+	till(drop(0))
+	for i = 2, 3 do
+		press(card(junk[i]))
+	end
+	till(drop(2))
+	local had = P.petCount(data)
+	press(named("Drop"))
+	press(till(function() return shows(L.t("drop_sure"), "Windows") and named("Drop") end), true)
+	task.wait(0.7)
+	check("оптом: двойное нажатие никого не отпустило", P.petCount(data) == had and shows(L.t("drop_sure"), "Windows"))
+	tap("оптом: отпустить", named("Drop"), said(L.t("drop_done", 2)))
+	check("оптом: ушли двое отмеченных", P.petCount(data) == had - 2 and not data.Pets[junk[2]] and not data.Pets[junk[3]] and data.Pets[junk[1]], had - P.petCount(data))
+	check("оптом: окно снова обычное", till(function() return named("Bulk") and not named("Drop") end, 1))
+	data.Pets = before
+	sync()
+end
 local function pets()
 	data.Pets, data.Team, data.Rebirths = {}, {}, 0
 	for _ = 1, 3 do
@@ -1715,16 +1822,18 @@ local function pets()
 	check("из восьми вышли ещё два нового окраса", golden() == 3, golden())
 	task.wait(1)
 	-- Отпустить: с переспросом, и переспрос относится только к этому зверю.
+	local function free() return find(L.t("delete"), C.gui.Windows:FindFirstChild("Side", true)) end -- такое же слово на кнопке «оптом» над списком
 	uid = pick(spare)
-	press(win(L.t("delete")))
+	press(free())
 	check("переспрос", till(function() return win(L.t("sure")) end) and data.Pets[uid])
 	pick(function(id, _, on) return not on and id ~= uid end)
-	check("у другого зверя переспроса нет", win(L.t("delete")))
+	check("у другого зверя переспроса нет", free())
 	pick(function(id) return id == uid end)
-	if check("переспрос сброшен", win(L.t("delete"))) then
-		press(win(L.t("delete")))
+	if check("переспрос сброшен", free()) then
+		press(free())
 	end
 	tap("отпустить", till(function() return win(L.t("sure")) end), function() return not data.Pets[uid] end)
+	bulk()
 	-- Много зверей: у карточек внизу списка тоже есть картинки.
 	for _ = 1, 70 do
 		pet("frost_jerboa")
@@ -2382,6 +2491,17 @@ local function runs()
 	catch()
 	press(find(L.t("give_up"), C.gui.Over))
 	tap("после заезда из мира: в лагерь", till(function() return find(L.t("camp"), C.gui.Over) end, 5), function() return not sheet() and go() end)
+	-- Карточка цели, которую выполняют в заезде: едет только после «Поехали».
+	data.Journey = { Step = 19, Have = 0 }
+	sync()
+	tap("цель: спросили", till(function() return find(L.t("j_smash"), C.gui.Camp) end), function() return find(L.t("go_yes"), C.gui.Over) end)
+	ride("цель: поехали", find(L.t("go_yes"), C.gui.Over))
+	check("цель: вопроса поверх заезда нет", not sheet())
+	catch()
+	press(find(L.t("give_up"), C.gui.Over))
+	tap("цель: в лагерь", till(function() return find(L.t("camp"), C.gui.Over) end, 5), function() return not sheet() and go() end)
+	data.Journey = { Step = 1000, Have = 0 }
+	sync()
 	tap("полоса миров открывает окно", C.gui.Camp:FindFirstChild("Worlds", true), function() return title() == L.t("tracks") end)
 	local starts = 0
 	for _, row in buttons() do

@@ -345,19 +345,24 @@ function Pets.Init()
 	})
 	Net.Handle("Pets.Delete", {
 		rate = { burst = 4, perSecond = 2 },
-		args = { T.array(T.guid, 100) },
+		args = { T.array(T.guid, Balance.PET_CAP_PASS) },
 		handler = function(player: Player, uids: { string })
 			local data = P.get(player)
 			if not data then
 				return Net.fail("NotReady")
 			end
+			local count = 0
 			for _, uid in uids do
 				if data.Pets[uid] and not table.find(data.Team, uid) then
 					data.Pets[uid] = nil
+					count += 1
 				end
 			end
+			if count == 0 then
+				return Net.fail("NotOwned")
+			end
 			P.changed(player)
-			return Net.ok()
+			return Net.ok({ count = count })
 		end,
 	})
 end

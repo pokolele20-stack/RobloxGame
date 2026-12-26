@@ -839,6 +839,11 @@ local function stepText(step: Journey.Step): string
 	return L.t("j_" .. step.kind, what)
 end
 
+-- Что за неё дадут.
+local function stepGift(step: Journey.Step, data: any): string
+	return if step.item then Eggs.fit(step.item, Zones.indexAt(data.best)) else "coins"
+end
+
 local shownWorlds = ""
 function Hud.showWorlds(data: any)
 	local from, nextZone = Zones.from(data.speed, data.best), Zones.list[data.world + 1]
@@ -876,7 +881,7 @@ function Hud.showStep(data: any)
 		end
 		small = Ui.box(refs.stepSmall.frame, UDim2.fromOffset(0, -4), UDim2.fromOffset(74, 70))
 		small.Name = "Prize"
-		local gift = if step.item then Eggs.fit(step.item, Zones.indexAt(data.best)) else "coins"
+		local gift = stepGift(step, data)
 		PetIcon.item(small, gift, UDim2.fromScale(0.5, 0.5), if step.item then 78 else 58)
 		local prize = Ui.box(refs.step.frame, UDim2.fromOffset(4, -8), UDim2.fromOffset(104, 104))
 		prize.Name = "Prize"
@@ -889,7 +894,7 @@ function Hud.showStep(data: any)
 	refs.stepBar.Size = UDim2.new(1, -136 - Ui.wide(refs.stepHave.Text, refs.stepHave.TextSize), 0, 13)
 end
 
--- Нажатие на цель ведёт туда, где она выполняется.
+-- Нажатие на цель ведёт туда, где она выполняется. Если это заезд, сначала спрашивает.
 local WHERE = { hatch = "nests", sled = "garage", tread = "upgrades", up = "upgrades", level = "pets", fuse = "pets", rebirth = "rebirth", index = "index", trade = "trade", drill = "pets" }
 function Hud.follow()
 	local step = State.data and Journey.steps[State.data.journey.Step]
@@ -899,8 +904,8 @@ function Hud.follow()
 	local window = WHERE[step.kind]
 	if window and Hud.open then
 		Hud.open(window)
-	elseif not window and Hud.run_ then
-		Hud.run_()
+	elseif not window then
+		Hud.askRun(step, State.data)
 	end
 end
 
@@ -1568,6 +1573,27 @@ function Hud.closeResult()
 		sheet = nil
 		Hud.quiet(false)
 	end
+end
+
+-- Цель выполняется в заезде: что сделать, сколько уже есть, ехать ли сейчас.
+function Hud.askRun(step: Journey.Step, data: any)
+	Hud.closeResult()
+	Hud.quiet(true)
+	local f = Ui.sheet(over, UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(580, 300), C.blue, C.cyan, math.min(1.5, Ui.fill(580, 340)))
+	sheet = f
+	local text = stepText(step)
+	PetIcon.item(f, stepGift(step, data), UDim2.fromOffset(74, 44), 140)
+	Ui.text(f, text, UDim2.fromOffset(150, 8), UDim2.fromOffset(410, 62), Ui.fitpx(text, 400, 42, true), { align = LEFT })
+	local bed, fill = Ui.bar(f, UDim2.new(0.5, 0, 0, 122), UDim2.new(1, -60, 0, 46), C.yellow, V2(0.5, 0))
+	fill.Size = UDim2.fromScale(math.clamp(data.journey.Have / step.goal, 0.03, 1), 1)
+	Ui.text(bed, L.t("of", L.far(data.journey.Have), L.far(step.goal)), UDim2.new(), UDim2.fromScale(1, 1), 27)
+	Ui.button(f, L.t("duel_no"), UDim2.new(0, 30, 1, -32), UDim2.fromOffset(200, 76), C.slate, Hud.closeResult, { anchor = V2(0, 1), px = 28 })
+	Ui.button(f, L.t("go_yes"), UDim2.new(1, -30, 1, -32), UDim2.fromOffset(310, 76), C.green, function()
+		Hud.closeResult()
+		if Hud.run_ then
+			Hud.run_()
+		end
+	end, { anchor = V2(1, 1), px = 36 })
 end
 
 -- Одна подсказка после заезда: что помешало уехать дальше и что это лечит. Кнопка сразу покупает, а если монет мало, ставит на дорожку.

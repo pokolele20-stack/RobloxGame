@@ -498,9 +498,27 @@ r = call("Team.Toggle", data.Team[1]) check("последнего зверя н�
 local free
 for uid in data.Pets do if uid ~= data.Team[1] then free = uid end end
 r = call("Team.Toggle", free) check("запрячь второго", r.ok and #data.Team == 2, r.code)
-r = call("Pets.Delete", { free }) check("зверя в упряжке не отпустить", r.ok and data.Pets[free] ~= nil, r.code)
+r = call("Pets.Delete", { free }) check("зверя в упряжке не отпустить", r.code == "NotOwned" and data.Pets[free] ~= nil, r.code)
 call("Team.Toggle", free)
 r = call("Pets.Delete", { free }) check("отпустить зверя", r.ok and data.Pets[free] == nil, r.code)
+do -- отпустить оптом: уходят только свои и не из упряжки, повтор в списке не считается дважды
+	local list, was, nests = {}, P.petCount(data), #data.Nests
+	for i = 1, 5 do list[i] = P.addPet(data, "frost_jerboa", "normal") end
+	local index = table.clone(data.Index)
+	r = call("Pets.Delete", { list[1], list[1], list[2], data.Team[1], "00000000-0000-4000-8000-000000000000", list[3] })
+	check("оптом: трое ушли, упряжка и чужой номер не тронуты", r.ok and r.data.count == 3 and P.petCount(data) == was + 2 and data.Pets[data.Team[1]] ~= nil and data.Pets[list[4]] ~= nil, r.code or r.data.count)
+	r = call("Pets.Delete", { list[1], list[2], list[3] }) check("оптом: ушедших второй раз не отпустить", r.code == "NotOwned", r.code)
+	r = call("Pets.Delete", {}) check("оптом: пустой список", r.code == "NotOwned", r.code)
+	for name, junk in { ["не список"] = "all", ["не номера"] = { 1, 2 }, ["ключи словами"] = { a = list[4] }, ["с дырой"] = { [1] = list[4], [3] = list[5] } } do
+		r = call("Pets.Delete", junk) check("оптом: мусор, " .. name, r.code == "BadArg1" and data.Pets[list[4]] ~= nil, r.code)
+	end
+	local cap = Balance.PET_CAP_PASS
+	r = call("Pets.Delete", table.create(cap + 1, list[4])) check("оптом: список длиннее всех гнёзд", r.code == "BadArg1" and data.Pets[list[4]] ~= nil, r.code)
+	r = call("Pets.Delete", table.create(cap, list[4])) check("оптом: один и тот же во всю длину списка", r.ok and r.data.count == 1 and data.Pets[list[4]] == nil, r.code)
+	local same = #data.Nests == nests for key in index do same = same and data.Index[key] == true end
+	check("оптом: гнёзда и коллекция те же", same)
+	call("Pets.Delete", { list[5] })
+end
 Inventory.RemoveStack(player, "treat", Inventory.Count(player, "treat"))
 r = call("Pets.Feed", data.Team[1]) check("лакомств нет", r.code == "NotEnough", r.code)
 Inventory.RemoveStack(player, "potion_luck", Inventory.Count(player, "potion_luck"))
