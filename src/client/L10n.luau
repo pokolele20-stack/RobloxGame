@@ -69,6 +69,7 @@ local TEXT: { [string]: { string } } = {
 	pair_off = { "Hop off", "Сойти" },
 	pair_hit = { "Hit", "Попал" },
 	pair_face = { "In the face", "В морду" },
+	foe_bat = { "Hit it back", "Отбей обратно" },
 	pair_hold = { "Hold on", "Держись" },
 	pair_slip = { "Almost fell off", "Чуть не вылетел" },
 	pair_stun = { "Knocked back", "Сбили с ног" },

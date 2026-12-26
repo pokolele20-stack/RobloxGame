@@ -116,6 +116,7 @@ end
 local sheet: Frame, safe: Frame = nil :: any, nil :: any
 local ring: Frame, inner: Frame, dot: Frame, mark: UIStroke
 local throwing: Ui.Button, off: Ui.Button
+local mitt: ImageLabel, bat: Frame
 local waiting: TextLabel? = nil
 local leap: Ui.Button? = nil -- кнопка «прыгнуть»
 local offered = 0 -- когда она появилась
@@ -144,7 +145,22 @@ local function build()
 		PairView.throw(true)
 	end, { anchor = V2(1, 1) })
 	throwing.frame.Name = "Throw"
-	Ui.sticker(throwing.frame, "snow_mitt", UDim2.fromScale(0.5, 0.46), UDim2.fromOffset(150, 150))
+	mitt = Ui.sticker(throwing.frame, "snow_mitt", UDim2.fromScale(0.5, 0.46), UDim2.fromOffset(150, 150))
+	-- Глыба летит: на той же кнопке сковорода. Бьёт по касанию, а не когда палец убран.
+	bat = Ui.box(throwing.frame, UDim2.fromScale(0.5, 0.46), UDim2.fromOffset(150, 150), V2(0.5, 0.5))
+	bat.Rotation, bat.Visible = 38, false
+	local stick = Ui.new("Frame", { AnchorPoint = V2(0.5, 0), Position = UDim2.fromScale(0.5, 0.6), Size = UDim2.fromOffset(20, 62), BackgroundColor3 = C.orange, BorderSizePixel = 0 }, bat)
+	Ui.new("UICorner", { CornerRadius = UDim.new(1, 0) }, stick)
+	Ui.new("UIStroke", { Thickness = 5, Color = Ui.INK, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, stick)
+	for _, size in { 88, 58 } do
+		local disk = round(bat, size, 5, Ui.INK)
+		disk.Position, disk.BackgroundTransparency, disk.BackgroundColor3 = UDim2.fromScale(0.5, 0.36), 0, C.slate
+	end
+	throwing.frame.MouseButton1Down:Connect(function()
+		if Pan.on() then
+			PairView.throw()
+		end
+	end)
 	off = Ui.sure(safe, L.t("pair_off"), L.t("jump_sure"), UDim2.new(0, 22, 1, -26), UDim2.fromOffset(150, 58), function()
 		if PairView.quit then
 			PairView.quit()
@@ -161,7 +177,7 @@ local function say(text: string?)
 		waiting = Ui.text(sheet, text, UDim2.new(0.5, 0, 1, -40), UDim2.fromOffset(700, 40), Ui.fitpx(text, 680, 30, true), { anchor = V2(0.5, 1), over = true, raw = true })
 	end
 end
--- Строка внизу: сколько ещё попасть, чтобы суметь спасти друга.
+-- Строка внизу: сколько ещё попасть, чтобы суметь спасти друга. -2: пора отбивать глыбу.
 local function hope(left: number)
 	if left == chanceAt then
 		return
@@ -171,8 +187,8 @@ local function hope(left: number)
 		chance:Destroy()
 		chance = nil
 	end
-	if left >= 0 then
-		local text = if left > 0 then L.t("dive_need", left) else L.t("dive_ready")
+	if left >= 0 or left == -2 then
+		local text = if left == -2 then L.t("foe_bat") elseif left > 0 then L.t("dive_need", left) else L.t("dive_ready")
 		chance = Ui.text(sheet, text, UDim2.new(0.5, 0, 1, -36), UDim2.fromOffset(640, 34), Ui.fitpx(text, 620, 25, true), { anchor = V2(0.5, 1), over = true, raw = true, color = if left > 0 then nil else C.yellow })
 	end
 end
@@ -1081,8 +1097,10 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 	end
 	-- Прицел и кнопки.
 	local free = phase == "ride" and film == nil and not Hop.on() and not Pan.on()
-	hope(if free then math.max(0, Rules.NEED - s.dazed) else -1)
-	throwing.frame.Visible, ring.Visible = free, free
+	local strike = phase == "ride" and film == nil and Pan.ready()
+	hope(if free then math.max(0, Rules.NEED - s.dazed) elseif strike then -2 else -1)
+	throwing.frame.Visible, ring.Visible = free or strike, free
+	mitt.Visible, bat.Visible = not strike, strike
 	off.frame.Visible = film == nil and not Dive.on() and not Hop.on() and not Pan.on()
 	local device = Controls.device()
 	UserInputService.MouseIconEnabled = not (free and device == "keys")

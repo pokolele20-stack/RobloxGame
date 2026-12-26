@@ -593,7 +593,7 @@ function Pan.beats(c: Scene, party: any, d: Double.Double)
 			party.dipV -= if true_ then 13 else 8
 			Fx.shake(if c.guest then (if true_ then 4 else 2.5) else 1.4)
 			Fx.burst(CFrame.new(at + n * 0.6), if true_ then 26 else 14, { color = Color3.new(1, 1, 1), size = 2.2, life = 0.5, speed = 34, smoke = true, gravity = 14 })
-			Sound.play("smash", if true_ then 1.5 else 1.9, 1)
+			Sound.play("bong", if true_ then 0.8 else 1.15, 1)
 			Pan.dent()
 		end
 		if w > how.leap.to and once(c, "sat") then
