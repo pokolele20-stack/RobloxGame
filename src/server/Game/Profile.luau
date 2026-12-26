@@ -34,6 +34,7 @@ export type Data = {
 	Wild: { Window: number, Got: { number } }, Trade: { Window: number, Sold: { number } },
 	Intro: boolean, Runs: number, Hatched: number, FreeRevive: number, Calls: number, YetiEvent: number, Settings: { [string]: boolean },
 	Gifts: { Day: number, Sec: number, Got: { number } }, -- посылки за сегодня: сколько секунд сыграно, какие взяты
+	HotEgg: { Day: number, Got: number }, -- сколько горячих яиц довёз за сегодня
 	Wins: number, Duels: { [string]: { number } }, -- кубки гонки вдвоём и когда за какого соперника платили
 	Help: string?, -- кого тренировали последним: ему достанется помощь, оплата которой дошла после перезахода
 	Mill: number, -- лучшая серия лапок в игре на дорожке
@@ -65,7 +66,7 @@ function P.default(): Data
 		Wild = { Window = 0, Got = {} }, Trade = { Window = 0, Sold = {} },
 		Nests = {}, Boosts = {}, LastSeen = 0, Quests = { Day = -1, List = {} },
 		Intro = false, Runs = 0, Hatched = 0, FreeRevive = -1, Calls = 0, YetiEvent = 0, Settings = {},
-		Gifts = { Day = -1, Sec = 0, Got = {} }, Wins = 0, Duels = {}, Mill = 0,
+		Gifts = { Day = -1, Sec = 0, Got = {} }, HotEgg = { Day = -1, Got = 0 }, Wins = 0, Duels = {}, Mill = 0,
 	} :: any
 end
 

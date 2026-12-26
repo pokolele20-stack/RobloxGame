@@ -22,7 +22,7 @@ local Trap = require(script.Parent.Trap)
 local Ui = require(script.Parent.Ui)
 local Gate = require(script.Parent.Gate)
 
-local TV = { keep = false } -- keep: смотрит пассажир, пройденные предметы гаснут только у его камеры
+local TV = { keep = false, off = nil :: { [number]: boolean }? } -- keep: смотрит пассажир, пройденные предметы гаснут только у его камеры
 local SEG = 20
 local AHEAD, BEHIND = 5, 1
 local HALF = Balance.TRACK_HALF
@@ -239,14 +239,29 @@ local function stand(id: string, height: number?, at: CFrame): Rig.Rig
 	return rig
 end
 
+-- off: чего в заезде уже нет, того и не строим (TV.off). Место под горячее яйцо расчищено задолго до того, как его видно.
+local function pieces(index: number): { Track.Item }
+	local all = if index >= 0 then Track.chunk(seedNow, index, introNow, stopNow) else {}
+	local off = TV.off
+	if not off then
+		return all
+	end
+	local out = {}
+	for _, item in all do
+		if not off[item.id] then
+			table.insert(out, item)
+		end
+	end
+	return out
+end
 local function build(index: number, chunk: Chunk)
 	local folder = chunk.folder
 	local from = index * Track.CHUNK
 	local z = zoneOf(from)
 	local rand = Track.rng(index * 131 + 7)
-	local items = if index >= 0 then Track.chunk(seedNow, index, introNow, stopNow) else {}
+	local items = pieces(index)
 	local gaps = {}
-	for _, list in { items, if index > 0 then Track.chunk(seedNow, index - 1, introNow, stopNow) else {} } do -- длинный обрыв и плиты над лавой заходят из прошлого куска
+	for _, list in { items, pieces(index - 1) } do -- длинный обрыв и плиты над лавой заходят из прошлого куска
 		for _, item in list do
 			if item.kind == "gap" or item.model == "slab" then
 				table.insert(gaps, { item.d, item.d + (item.move :: number) })

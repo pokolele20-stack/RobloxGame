@@ -1,0 +1,208 @@
+--!strict
+-- Горячее яйцо как предмет: скорлупа из кусков (модели shell_*), жар, трещины, пар и разлёт. Кто его держит и куда оно летит, решает HotEgg.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Rig = require(script.Parent.Rig)
+local Make = require(script.Parent.Make)
+local Art = require(script.Parent.Art)
+local Shells = require(script.Parent.Shells)
+local Path = require(script.Parent.Path)
+
+local Shell = {}
+local MODELS = ReplicatedStorage:WaitForChild("Models")
+local V3, A = Vector3.new, CFrame.Angles
+local sin, exp, clamp, rnd = math.sin, math.exp, math.clamp, math.random
+local HOT, WHITE, SOOT = Color3.fromHex("FF7A1F"), Color3.new(1, 1, 1), Color3.fromHex("3A1408")
+Shell.TALL = 2.55 -- рост вместе с украшением: примерно туловище друга
+local MID = 2.3 -- середина самой скорлупы, в мерках лепки
+local ROUND = 2.25 -- и её радиус там же
+Shell.R = ROUND * Shell.TALL / 6.6 -- радиус шара, за который держатся ладони
+
+type Bit = { part: BasePart, at: Vector3, size: Vector3, skin: boolean, color: Color3, node: string, gone: boolean? }
+type Web = { part: BasePart, at: Vector3, size: Vector3, slot: string }
+type Chunk = { parts: { { part: BasePart, rel: CFrame } }, at: CFrame, v: Vector3, spin: Vector3, t: number }
+export type Shell = { model: Model, bits: { Bit }, webs: { [number]: { Web } }, core: BasePart, levels: { any }, level: number, at: CFrame, k: number, chunks: { Chunk }, light: PointLight, steam: ParticleEmitter, ember: ParticleEmitter, heat: number, shown: number, t: number, open: boolean }
+
+function Shell.new(egg: string): Shell
+	local name = "shell_" .. string.sub(egg, 5)
+	local source = MODELS:WaitForChild(name) :: Model
+	local k = Shell.TALL / (source:GetAttribute("Size") :: Vector3).Y
+	local way = Shells[egg].ways[1]
+	local model = Instance.new("Model")
+	model.Name = "HotEgg"
+	local bits: { Bit }, webs: { [number]: { Web } } = {}, {}
+	local core: BasePart = nil :: any
+	for _, p in source:GetChildren() do
+		local node: string?, slot: string? = string.match(p.Name, "^(%w-)__(%w+)")
+		if not p:IsA("BasePart") or not node then
+			continue
+		end
+		local web, level = string.match(node, "^V(%d)L(%d)$")
+		if web and web ~= "1" then
+			continue
+		end
+		local q = p:Clone()
+		q.Size *= k
+		q.Anchored, q.CanCollide, q.CanQuery, q.CanTouch = true, false, false, false
+		local at = (p.Position - V3(0, MID, 0)) * k
+		if web then
+			local n = tonumber(level) :: number
+			q.CastShadow = false
+			q.Material, q.Color = if slot == "Dark" then Enum.Material.SmoothPlastic else Enum.Material.Neon, if slot == "Dark" then SOOT else HOT:Lerp(WHITE, 0.35)
+			webs[n] = webs[n] or {}
+			table.insert(webs[n], { part = q, at = at, size = q.Size, slot = slot :: string })
+			continue
+		end
+		if node == "Core" then
+			-- Нутро светится сквозь щели между кусками.
+			q.Material, q.Color, q.CastShadow = Enum.Material.Neon, HOT, false
+			core = q
+		else
+			q.CastShadow = slot == "Skin"
+		end
+		table.insert(bits, { part = q, at = at, size = q.Size, skin = slot == "Skin", color = q.Color, node = node })
+		q.Parent = model
+	end
+	local light = Instance.new("PointLight")
+	light.Color, light.Range, light.Brightness, light.Shadows = HOT, 13, 1.4, false
+	light.Parent = core
+	-- Пар и искры остаются позади: на ходу их сносит к хранителю.
+	local steam = Make.emitter(core, { color = WHITE, color2 = Color3.fromHex("FFE2C4"), size = 0.9, life = 0.75, speed = 4, smoke = true, rate = 14, gravity = -16, tex = Art.smoke })
+	local ember = Make.emitter(core, { color = Color3.fromHex("FFE08A"), color2 = HOT, size = 0.35, life = 0.6, speed = 7, rate = 9, gravity = -8, glow = 1, tex = Art.ember })
+	model.Parent = Rig.root
+	return { model = model, bits = bits, webs = webs, core = core, levels = way.levels, level = 0, at = CFrame.identity, k = k, chunks = {}, light = light, steam = steam, ember = ember, heat = 0.5, shown = -1, t = 0, open = false }
+end
+
+-- at: середина яйца. press: насколько его сплющило по высоте, 0 нет.
+function Shell.put(e: Shell, at: CFrame, press: number?)
+	e.at = at
+	local p = clamp(press or 0, -0.3, 0.45)
+	local grow = V3(1 + p * 0.45, 1 - p, 1 + p * 0.45)
+	local still = math.abs(p) < 0.004
+	for _, b in e.bits do
+		if not b.gone then
+			table.insert(Rig.moveParts, b.part)
+			table.insert(Rig.moveFrames, at * CFrame.new(if still then b.at else b.at * grow))
+			b.part.Size = if still then b.size else b.size * grow
+		end
+	end
+	for n = 1, e.level do
+		for _, w in e.webs[n] or {} do
+			table.insert(Rig.moveParts, w.part)
+			table.insert(Rig.moveFrames, at * CFrame.new(if still then w.at else w.at * grow))
+		end
+	end
+end
+
+-- Трещины до степени level, от 0 до 6.
+function Shell.crack(e: Shell, level: number)
+	for n = e.level + 1, level do
+		for _, w in e.webs[n] or {} do
+			if w.slot ~= "Far" then
+				w.part.Parent = e.model
+			end
+		end
+	end
+	e.level = math.max(e.level, level)
+end
+
+-- heat: 0 тёплое, 1 вот-вот лопнет. Скорлупа рыжеет и дышит светом.
+function Shell.step(e: Shell, dt: number, heat: number)
+	e.t += dt
+	e.heat += (heat - e.heat) * (1 - exp(-dt * 6))
+	local glow = clamp(0.12 + 0.3 * e.heat + (0.05 + 0.09 * e.heat) * sin(e.t * (5 + 7 * e.heat)), 0, 0.75)
+	if math.abs(glow - e.shown) > 0.02 and not e.open then
+		e.shown = glow
+		for _, b in e.bits do
+			if b.skin then
+				b.part.Color = b.color:Lerp(HOT, glow)
+			end
+		end
+	end
+	e.light.Brightness = if e.open then math.max(0, e.light.Brightness - dt * 6) else 1 + 3 * glow
+	for i = #e.chunks, 1, -1 do
+		local c = e.chunks[i]
+		c.t += dt
+		if c.t > 1.9 then
+			for _, one in c.parts do
+				one.part:Destroy()
+			end
+			table.remove(e.chunks, i)
+			continue
+		end
+		c.v -= V3(0, 62 * dt, 0)
+		local p = c.at.Position + c.v * dt
+		local floor = Path.frame(Path.START_Z - p.Z).Position.Y + 0.25
+		if p.Y < floor and c.v.Y < 0 then
+			p = V3(p.X, floor, p.Z)
+			c.v = V3(c.v.X * 0.6, -c.v.Y * 0.35, c.v.Z * 0.6)
+			c.spin *= 0.6
+		end
+		c.at = CFrame.new(p) * A(c.spin.X * dt, c.spin.Y * dt, c.spin.Z * dt) * c.at.Rotation
+		for _, one in c.parts do
+			table.insert(Rig.moveParts, one.part)
+			table.insert(Rig.moveFrames, c.at * one.rel)
+			if c.t > 1.4 then
+				one.part.Transparency = math.max(one.part.Transparency, (c.t - 1.4) / 0.5)
+			end
+		end
+	end
+end
+
+-- Скорлупа разлетается. ride: скорость, с которой летит всё вместе (сани), kick: сила, keep: куски, что остаются чашей.
+function Shell.burst(e: Shell, ride: Vector3, kick: number, keep: boolean?)
+	if e.open then
+		return
+	end
+	e.open = true
+	e.steam.Enabled, e.ember.Enabled = false, false
+	e.core.Transparency = 1
+	for _, list in e.webs do
+		for _, w in list do
+			w.part:Destroy()
+		end
+	end
+	table.clear(e.webs)
+	e.level = 0
+	local groups: { [string]: { Bit } } = {}
+	for _, b in e.bits do
+		if b.part ~= e.core and not b.gone and not (keep and b.at.Y < -0.25) then
+			groups[b.node] = groups[b.node] or {}
+			table.insert(groups[b.node], b)
+		end
+		if b.skin then
+			b.part.Color = b.color
+		end
+	end
+	for _, list in groups do
+		local mid = e.at * list[1].at
+		local out = e.at:VectorToWorldSpace(list[1].at)
+		out = if out.Magnitude > 0.05 then out.Unit else Vector3.yAxis
+		local parts = {}
+		for i, b in list do
+			b.gone = true
+			b.part.CastShadow = false
+			parts[i] = { part = b.part, rel = CFrame.new(-mid) * (e.at * CFrame.new(b.at)) }
+		end
+		table.insert(e.chunks, { parts = parts, at = CFrame.new(mid), v = ride + (out * (9 + rnd() * 9) + V3(0, 7 + rnd() * 8, 0)) * kick, spin = V3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5) * 22, t = 0 })
+	end
+end
+-- Убрать то, что осталось от чаши.
+function Shell.empty(e: Shell)
+	for _, b in e.bits do
+		if not b.gone then
+			b.gone = true
+			b.part.Transparency = 1
+		end
+	end
+end
+function Shell.destroy(e: Shell)
+	e.model:Destroy()
+	for _, c in e.chunks do
+		for _, one in c.parts do
+			one.part:Destroy()
+		end
+	end
+	table.clear(e.chunks)
+end
+
+return Shell

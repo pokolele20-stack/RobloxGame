@@ -22,7 +22,7 @@ for name, src in mods.items():
     src = re.sub(r'^\s*export type', 'type', src, flags=re.M)
     src = re.sub(r'(\w+)\.(\w+)(?=[ ,)}=\n])', lambda m: m.group(0), src)
     # типы из других модулей в CLI не видны
-    names = r'(?:Balance|Hills|Track|Sim|Zones|PetData|Eggs|Weather|Journey|Merchant)\.\w+'
+    names = r'(?:Balance|Hills|Track|Sim|Zones|PetData|Eggs|Weather|Journey|Merchant|Egg3)\.\w+'
     src = re.sub(r':\s*\{\s*' + names + r'\s*\}', ': any', src)
     src = re.sub(r'(::?)\s*' + names, r'\1 any', src)
     src = re.sub(r'\{ (Balance|Track)\.\w+ \}', '{ any }', src)
