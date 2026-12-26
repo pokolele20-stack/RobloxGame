@@ -106,8 +106,8 @@ for f in F:
     if len(tips) == 2:
         L, Rr = np.array(tips[0]), np.array(tips[1])
         if -.75 < t < .02: note('поводья', max(np.linalg.norm(x-bottom(who[0], 'LeftHand')) for x in (L, Rr)), t, 'O')
-        if t > 1.1: note('поводья', np.linalg.norm(Rr-bottom(who[1], 'RightHand')), t, 'N правая')
-        if t > 1.5: note('поводья', np.linalg.norm(L-bottom(who[1], 'LeftHand')), t, 'N левая')
+        if t > .97: note('поводья', np.linalg.norm(Rr-bottom(who[1], 'RightHand')), t, 'N правая')
+        if t > 1.34: note('поводья', np.linalg.norm(L-bottom(who[1], 'LeftHand')), t, 'N левая')
     for k1, (c1, z1) in who[0].items():
         for k2, (c2, z2) in who[1].items():
             if np.linalg.norm(np.array(c1[:3])-c2[:3]) < 1.8:
@@ -126,8 +126,21 @@ for n, role in enumerate(('old', 'new')):
             q = [(f['p']['t'], mass(f['p']['who'][n])[1]) for f in G if k[0]+.01 <= f['p']['t'] <= K[i+1][0]-.01]
             if len(q) > 4:
                 x, y = np.array(q).T; c = np.polyfit(x, y, 2); fall.append((-2*c[0], float(np.abs(np.polyval(c, x)-y).max()), 'ON'[n], k[0], K[i+1][0]))
+# В полёте поза не остаётся прежней (все суставы в пределах 0,12 рад), корпус поворачивается каждый кадр.
+for n, role in enumerate(('old', 'new')):
+    K = mv[role]['mass']
+    for i, k in enumerate(K):
+        if len(k) > 2:
+            q = [f for f in G if k[0] <= f['p']['t'] <= K[i+1][0]]
+            for a, f in enumerate(q):
+                b = a
+                while b+1 < len(q) and max(turn(q[b+1]['J'][n][x], f['J'][n][x]) for x in UP) < .12: b += 1
+                note('та же поза в полёте, с', (b-a)/fps, f['p']['t'], 'ON'[n])
+            for a, b in zip(q, q[1:]):
+                v = turn(M(a['p']['who'][n]['UpperTorso'][0])[1], M(b['p']['who'][n]['UpperTorso'][0])[1]); note('корпус стоит в полёте', -v+1, b['p']['t'], 'ON'[n])
+if 'корпус стоит в полёте' in worst: v = worst.pop('корпус стоит в полёте'); print('  корпус в полёте, самый малый поворот за кадр, рад:', round(1-v[0], 3), 'на', v[1], v[2])
 print(pathlib.Path(sys.argv[1]).stem, 'кадров', len(G), 'по', fps, 'сани', sled)
-LIMIT = {'шаг сустава': .35, 'в сани': .15, 'друг в друга': .15, 'стопа': .08, 'кисть и сани': .08, 'ладони': .08, 'поводья': .08, 'застыл, с': .15}
+LIMIT = {'шаг сустава': .35, 'в сани': .15, 'друг в друга': .15, 'стопа': .08, 'кисть и сани': .08, 'ладони': .08, 'поводья': .08, 'застыл, с': .15, 'та же поза в полёте, с': .15}
 for k, v in worst.items(): print(f'  {"ПЛОХО" if v[0] > LIMIT.get(k, 9) else "ok":5} {k}: {v[0]:.3f} на {v[1]} {v[2]}')
 if fall:
     a = [x[0] for x in fall]; print(f'  {"ПЛОХО" if max(a)/min(a) > 1.1 else "ok":5} падение без опоры: ' + ', '.join(f'{x[2]} {x[3]}..{x[4]}: {x[0]:.1f} (от параболы {x[1]:.3f})' for x in fall))

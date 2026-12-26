@@ -12,7 +12,8 @@ Act.PULL = 14 -- тело падает быстрее саней: иначе о�
 export type Hold = { a: number, b: number, at: Vector3?, palm: number?, dir: Vector3?, yaw: number?, tip: number?, toe: number?, over: number?, out: number?, step: number? }
 -- at: точка на санях; palm: ладони второго. dir: куда смотрит ладонь. yaw, tip: разворот и наклон стопы. toe: пятка поднимается за столько до отрыва.
 -- over, out: за сколько рука или нога приходит и уходит. step: переступил с прошлой опоры, высота шага.
-export type Limb = { free: { { any } }, hold: { Hold }, turn: { { number } } }
+export type Limb = { free: { { any } }, hold: { Hold }, turn: { { number } }, mid: { { number } }? }
+-- mid: от какого угла рука наводится на цель (без него 2). Рука, ушедшая за спину, меняет его заранее, иначе проворачивается.
 export type Role = { mass: { { any } }, pitch: { { number } }, yaw: { { number } }, roll: { { number } }, lean: { { number } }, twist: { { number } }, side: { { number } }, look: { { any } }, seat: { { number } }, LH: Limb, RH: Limb, LF: Limb, RF: Limb }
 type Bone = { p: Vector3, k: CFrame }
 export type Skel = { [string]: any }
@@ -23,6 +24,10 @@ local function smooth(u: number): number
 	return u * u * u * (u * (6 * u - 15) + 10)
 end
 Act.smooth = smooth
+-- max(0, x) без излома.
+function Act.soft(x: number, k: number): number
+	return if x > 12 * k then x else k * math.log(1 + math.exp(x / k))
+end
 
 -- Кривая через ключи { t, значение }: без остановок на ключах, у концов скорость ноль.
 local function track(keys: { { any } }, t: number): any
@@ -102,6 +107,7 @@ local function reach(a: Vector3, b: Vector3, to: Vector3, bend: number, turn: nu
 		rho = soft + (most * 0.998 - soft) * (1 - math.exp(-(rho - soft) / (most * 0.998 - soft)))
 		miss = math.max(0, sqrt(math.max(0.01, far * far - off * off)) - rho)
 	end
+	miss += math.max(0, least - rho)
 	rho = math.max(rho, least)
 	local long = sqrt(rho * rho + off * off)
 	local d = to / math.max(far, 1e-4)
@@ -167,11 +173,16 @@ local function facing(role: Role, t: number): CFrame
 end
 
 -- Куда смотрит: ключи { с какого мига, что, за сколько перевёл взгляд }.
-local function gaze(role: Role, t: number, w: World): Vector3
-	local p = w.sight[role.look[1][2]]
+local function gaze(role: Role, t: number, w: World, eye: Vector3): Vector3
+	local p = (w.sight[role.look[1][2]] - eye).Unit
 	for i = 2, #role.look do
 		local k = role.look[i]
-		p = p:Lerp(w.sight[k[2]], smooth((t - k[1]) / (k[3] or 0.16)))
+		local e = smooth((t - k[1]) / (k[3] or 0.16))
+		if e > 0 then -- по дуге: с того, кто за спиной, на того, кто впереди, взгляд идёт ровно, а не рывком на середине
+			local q = (w.sight[k[2]] - eye).Unit
+			local ang = math.acos(clamp(p:Dot(q), -0.9999, 0.9999))
+			p = (p * sin((1 - e) * ang) + q * sin(e * ang)).Unit
+		end
 	end
 	return p
 end
@@ -259,8 +270,9 @@ function Act.pose(role: Role, s: Skel, t: number, w: World): (Frame, { [string]:
 		put("Waist", root)
 		-- Взгляд.
 		local eye = joint("Neck")
-		w.sight.knees = eye * V3(0, -0.9, -1.6) -- в сальто подбородок прижат
-		local to = eye:PointToObjectSpace(gaze(role, t, w)).Unit
+		-- В сальто подбородок прижат; ищет спинку у левого бока; оглянулся через левое плечо; прямо: с плеча на плечо голова идёт через лицо, а не через затылок.
+		w.sight.front, w.sight.knees, w.sight.back, w.sight.left = eye * V3(0, 0.1, -2), eye * V3(0, -0.9, -1.6), eye * V3(-1.3, -1.2, -0.4), eye * V3(-1.6, 0.1, -0.1)
+		local to = eye:VectorToObjectSpace(gaze(role, t, w, eye.Position)).Unit
 		-- Голова поворачивается к цели кратчайшим путём, до предела шеи; за спину не выворачивается.
 		local off = sqrt(to.X * to.X + to.Y * to.Y)
 		local ang = math.atan2(off, -to.Z)
@@ -280,7 +292,7 @@ function Act.pose(role: Role, s: Skel, t: number, w: World): (Frame, { [string]:
 				local d = real.Rotation * (h.dir or V3(0, -1, 0))
 				return CFrame.lookAt(p - d * me.palm, p) -- смотрит туда, куда ладонь
 			end, rest)
-			local r1, r2, gap = reach(me.elbow, me.wrist, sh:PointToObjectSpace(at), -1, track(limb.turn, t) * out, 2)
+			local r1, r2, gap = reach(me.elbow, me.wrist, sh:PointToObjectSpace(at), -1, track(limb.turn, t) * out, if limb.mid then track(limb.mid, t) else 2)
 			turn[side .. "Shoulder"], turn[side .. "Elbow"], miss[side .. "Hand"] = r1, r2, if k == 1 then gap else 0
 			put(side .. "Shoulder", root)
 			put(side .. "Elbow", root)

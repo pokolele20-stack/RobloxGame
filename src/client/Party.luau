@@ -392,6 +392,9 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 			self.jolt = nil
 		end
 	end
+	if self.tug then
+		self.tug = if self.tug < 1.2 then self.tug + dt else nil -- поводья рванули: дёрнуло и вожаков
+	end
 	-- Мелкая дрожь дороги под полозьями.
 	local rough = if air then 0 else sway * math.clamp(v / 80, 0, 1.4)
 	hop += math.max(self.dip, -0.45) * sway + 0.09 * rough * math.noise(d / 7, 3)
@@ -516,6 +519,10 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 			turn -= spring(t, 9, 4) * 0.3 * jolt.side * jolt.power
 		end
 		local petAt = Path.frame(ahead, px, up) * CFrame.Angles(0, turn, 0)
+		if self.tug then
+			local k = spring(self.tug - (#self.lines - p.row) * 0.04, 11, 4.5)
+			petAt *= CFrame.new(0, 0, 1.1 * k) * CFrame.Angles(0.2 * k, 0, 0)
+		end
 		if math.abs(gust) > 0.01 then
 			petAt *= CFrame.Angles(0, gust * 0.2, gust * (0.24 + 0.05 * math.sin(self.clock * 19 + i * 2)))
 		end

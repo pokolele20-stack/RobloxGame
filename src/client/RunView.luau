@@ -752,7 +752,14 @@ local function react(s: Sim.State, events: { Sim.Event })
 			Sound.play("smash", 0.75, 0.8)
 			Sound.play("land", 0.6, 1.4)
 			Fx.shake(4)
-			Fx.burst(party.frame, 40, { color = TrackView.ground(s.d), size = 5, life = 0.8, speed = 46, smoke = true })
+			if Swap.on() then
+				-- В кадре лица: пыль низом, от полозьев наружу.
+				for _, x in { -3, 3 } do
+					Fx.burst(party.frame * CFrame.new(x, 0.2, 3) * CFrame.Angles(0, 0, -0.35 * x), 12, { color = TrackView.ground(s.d), size = 2.6, life = 0.6, speed = 24, smoke = true, spread = 35 })
+				end
+			else
+				Fx.burst(party.frame, 40, { color = TrackView.ground(s.d), size = 5, life = 0.8, speed = 46, smoke = true })
+			end
 		elseif e.kind == "nitro" then
 			Sound.play("nitro")
 			Fx.shake(2.5)
