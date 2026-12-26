@@ -451,13 +451,14 @@ function Pan.dent()
 	end
 	local n = #k.dents
 	if n < 14 then
-		local r, a = if n == 0 then 0.1 else 0.55 + 0.85 * ((n * 0.37) % 1), n * 2.4
+		local r, a = 0.45 + 0.4 * ((n * 0.61) % 1), 0.9 + n * 2.4
+		local size = SIZE * (1 - 0.45 * ((n * 0.61) % 1)) -- первая самая большая, одинаковых нет
 		local model = Rig.static("mate_dent", nil, CFrame.identity, nil, Rig.root)
 		for _, p in model:GetChildren() do
 			if p:IsA("BasePart") then
 				local rest = p.CFrame
-				p.Size *= SIZE
-				p.CFrame = CFrame.new(rest.Position * SIZE) * rest.Rotation
+				p.Size *= size
+				p.CFrame = CFrame.new(rest.Position * size) * rest.Rotation
 			end
 		end
 		table.insert(k.dents, { model = model, at = CFrame.new(r * cos(a), DISK + r * sin(a), -0.36) * A(0, 0, a), t = 0 })

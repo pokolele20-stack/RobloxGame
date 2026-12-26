@@ -311,6 +311,7 @@ else
 			return done()
 		end
 		local press = if how == "face" then -Foe.SWING elseif how == "wide" then -Foe.SWING + 0.13 elseif how == "miss" then -0.45 else 99
+		if table.find(arg, "dents") then for _ = 1, 3 do Pan.dent() end end -- сковорода после трёх отбитых
 		go(6.6, true, function() feed() if Pan.q() and Pan.q() >= press and Pan.ready() then PairView.throw(true) end end)
 		return tapeOut()
 	end

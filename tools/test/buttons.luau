@@ -3269,6 +3269,8 @@ local function pair()
 	his.Intro, his.Speed, his.Settings.g_done, data.Settings.g_done, data.Intro, data.Speed = true, 1e4, true, true, true, 1e4
 	sync()
 	local SimS, TapeS = server.require(RS.Shared.Sim), server.require(RS.Shared.Tape)
+	-- Глыбы проверяет pairserver. Здесь дорога под них пустела бы, и ловили бы каюра вдвое дольше.
+	for _, load in { server.require, C.require } do load(RS.Shared.Foe).EVERY = { 1e6, 1e6 } end
 	local function says(name, ...)
 		local r = remotes:FindFirstChild(name)
 		if r.ClassName == "RemoteFunction" then
