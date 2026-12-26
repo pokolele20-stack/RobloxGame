@@ -13,6 +13,7 @@ local PetData = require(Shared.PetData)
 local Weather = require(Shared.Weather)
 local Zones = require(Shared.Zones)
 local Lesson = require(Shared.Lesson)
+local Yard = require(Shared.Yard)
 local LF = ServerScriptService:WaitForChild("LihFolk")
 local PlayerData = require(LF.PlayerData)
 local Inventory = require(LF.Inventory)
@@ -259,12 +260,34 @@ function P.starter(player: Player, data: Data)
 	end
 end
 
+-- Кто живёт во дворе: сильнейшие из тех, кто не в упряжке, по одному на каждую роль (Shared/Yard).
+function P.home(data: Data): string
+	local best: { [string]: any } = {}
+	for uid, pet in data.Pets do
+		local role = Yard.ROLE[pet.s]
+		if role and not table.find(data.Team, uid) then
+			local power = PetData.power(pet.s, pet.m, pet.x, pet.g)
+			if not best[role] or power > best[role].power or power == best[role].power and uid < best[role].uid then
+				best[role] = { power = power, uid = uid, pet = pet }
+			end
+		end
+	end
+	local out = {}
+	for _, one in best do
+		local pet = one.pet
+		table.insert(out, `{pet.s}:{pet.m}:{PetData.level(pet.x)}` .. (if pet.g then ":" .. pet.g else ""))
+	end
+	table.sort(out)
+	return table.concat(out, ",")
+end
+
 -- Показ: атрибуты видят все игроки, полное состояние только владелец -----------
 function P.publish(player: Player, data: Data)
 	local team = {}
 	for _, pet in P.team(player, data) do
 		table.insert(team, `{pet.s}:{pet.m}:{PetData.level(pet.x)}` .. (if pet.g then ":" .. pet.g else ""))
 	end
+	player:SetAttribute("Home", P.home(data))
 	local nests = {}
 	for _, nest in data.Nests do
 		table.insert(nests, `{nest.egg}@{nest.at}`)

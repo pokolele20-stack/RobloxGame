@@ -1,0 +1,581 @@
+--!strict
+-- Жизнь питомцев во дворе: у каждого свой день (Shared/Yard.LIFE), здесь то, что он при этом делает телом.
+-- Всё считается от часов двора, поэтому у всех игроков звери делают одно и то же. Пока одного гладят, остальные доигрывают начатое, поворачиваются и смотрят.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Rules = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Yard"))
+local Acting = require(script.Parent.Acting)
+local Animator = require(script.Parent.Animator)
+local Beast = require(script.Parent.Beast)
+local Party = require(script.Parent.Party)
+local Rig = require(script.Parent.Rig)
+
+local Life = {}
+local V3, CF = Vector3.new, CFrame.new
+local sin, pi, abs, clamp, exp, max, min = math.sin, math.pi, math.abs, math.clamp, math.exp, math.max, math.min
+local LONG = Rules.LONG
+
+local function ease(u: number): number
+	u = clamp(u, 0, 1)
+	return u * u * (3 - 2 * u)
+end
+local function hill(u: number, a: number, b: number, c: number, d: number): number
+	return ease((u - a) / (b - a)) * (1 - ease((u - c) / (d - c)))
+end
+
+---------------------------------------------------------------------------
+-- Движения двора вдобавок к общим (Acting.MOVE)
+---------------------------------------------------------------------------
+type Pose = { [string]: number }
+local MOVE = Acting.MOVE :: any
+-- Лежит, нос к хвосту. Сон отдельно: гость разбудит, а поза останется.
+MOVE.yard_lie = { run = function(p: Pose, u: number, k: number, dir: number, leg: number)
+	local down, chin = hill(u, 0, 0.1, 0.87, 0.97) * k, hill(u, 0.07, 0.16, 0.82, 0.93) * k
+	p.lift -= 0.66 * leg * down
+	p.pitch -= 0.04 * hill(u, 0, 0.05, 0.06, 0.12) * k
+	p.neck -= 0.5 * chin
+	p.head -= 0.06 * chin
+	p.look += 0.5 * chin * dir
+	p.whip += 0.55 * chin * dir
+	p.curl += 0.5 * chin * dir
+	p.tail -= 0.25 * down
+end }
+MOVE.yard_doze = { run = function(p: Pose, u: number, k: number, dir: number)
+	local on = hill(u, 0, 0.08, 0.93, 1) * k
+	local breath = sin(u * 26)
+	p.shut += on
+	p.lift += 0.012 * breath * on
+	p.chest += 0.03 * breath * on
+	p.neck += 0.02 * sin(u * 26 - 0.6) * on
+	p.ears += (0.5 * hill(u, 0.4, 0.41, 0.42, 0.44) - 0.4 * hill(u, 0.7, 0.71, 0.72, 0.74)) * k -- во сне дёрнул ухом
+	p.whip += 0.12 * hill(u, 0.55, 0.6, 0.63, 0.7) * k * dir
+end }
+-- Потянулся: грудь к земле, зад вверх, потом задними.
+MOVE.yard_stretch = { run = function(p: Pose, u: number, k: number, dir: number, leg: number)
+	local bow, back = hill(u, 0, 0.3, 0.52, 0.66) * k, hill(u, 0.58, 0.74, 0.84, 1) * k
+	p.hinge -= bow - back
+	p.lift -= 0.3 * leg * bow + 0.06 * leg * back
+	p.slide += 0.07 * bow - 0.07 * back
+	p.pitch += -0.24 * bow + 0.1 * back
+	p.neck += 0.34 * bow + 0.2 * back
+	p.head += 0.2 * bow
+	p.jaw -= 0.75 * hill(u, 0.24, 0.36, 0.46, 0.56) * k -- зевнул
+	p.ears -= 0.6 * hill(u, 0.24, 0.36, 0.46, 0.56) * k
+	p.tail += 0.5 * bow - 0.2 * back
+	p.shut += hill(u, 0.22, 0.32, 0.46, 0.55)
+	p.whip += 0.3 * sin(u * 30) * hill(u, 0.8, 0.9, 0.92, 1) * k * dir
+end }
+MOVE.yard_wag = { run = function(p: Pose, u: number, k: number, dir: number)
+	local on = hill(u, 0, 0.12, 0.8, 1) * k
+	p.whip += 0.6 * sin(u * 34) * on * dir
+	p.roll += 0.035 * sin(u * 34 - 0.9) * on * dir
+	p.chestY += 0.05 * sin(u * 34 - 1.6) * on * dir
+	p.ears -= 0.25 * on
+end }
+MOVE.yard_eat = { run = function(p: Pose, u: number, k: number, dir: number, leg: number)
+	local on = hill(u, 0, 0.12, 0.86, 1) * k
+	local up = hill(u, 0.5, 0.56, 0.66, 0.72) -- поднял голову, облизнулся
+	p.lift -= 0.16 * leg * on
+	p.pitch -= 0.1 * on
+	p.neck -= (0.82 - 0.6 * up) * on
+	p.head += (0.1 + 0.05 * sin(u * 40)) * on
+	p.jaw -= max(0, sin(u * 40 + 0.6)) * 0.34 * on
+	p.look += 0.5 * up * on * dir
+	p.ears += 0.2 * on
+	p.whip += 0.3 * sin(u * 21) * on
+end }
+-- Стыдно: прижался, уши назад, смотрит исподлобья.
+MOVE.yard_shame = { run = function(p: Pose, u: number, k: number, dir: number, leg: number)
+	local on = hill(u, 0, 0.1, 0.72, 1) * k
+	p.lift -= (0.4 + 0.02 * sin(u * 22)) * leg * on
+	p.slide += 0.05 * on
+	p.neck -= 0.42 * on
+	p.head += 0.2 * on
+	p.ears -= 0.95 * on
+	p.tail -= 0.55 * on
+	p.look += (0.35 * hill(u, 0.3, 0.38, 0.55, 0.62) - 0.2 * hill(u, 0.12, 0.18, 0.24, 0.3)) * k * dir
+	p.whip += 0.25 * sin(u * 36) * hill(u, 0.55, 0.62, 0.8, 0.95) * k
+end }
+MOVE.yard_sniff = { run = function(p: Pose, u: number, k: number, dir: number)
+	local on = hill(u, 0, 0.18, 0.84, 1) * k
+	p.pitch -= 0.12 * on
+	p.neck -= 0.3 * on
+	p.head += (0.16 + 0.07 * sin(u * 44)) * on
+	p.look += 0.22 * sin(u * 7) * on * dir
+	p.ears += 0.35 * on
+	p.tail += 0.25 * on
+end }
+MOVE.yard_dig = { run = function(p: Pose, u: number, k: number, dir: number, leg: number)
+	local on = hill(u, 0, 0.12, 0.88, 1) * k
+	p.hinge -= on
+	p.lift -= 0.2 * leg * on
+	p.pitch -= (0.42 + 0.03 * sin(u * 60)) * on
+	p.head += 0.12 * on
+	p.chestY += 0.1 * sin(u * 30) * on * dir
+	p.roll += 0.06 * sin(u * 30 + 0.7) * on * dir
+	p.tail += 0.35 * on
+	p.whip += 0.3 * sin(u * 30 - 0.8) * on * dir
+	p.ears -= 0.35 * on
+end }
+-- Столбиком: вытянулся, уши врозь, голова рывками.
+MOVE.yard_listen = { run = function(p: Pose, u: number, k: number, dir: number, leg: number)
+	local on = hill(u, 0, 0.07, 0.9, 1) * k
+	p.lift += 0.07 * leg * on
+	p.pitch += 0.3 * on
+	p.head -= 0.2 * on
+	p.ears += 0.5 * on
+	p.look += (0.55 * hill(u, 0.18, 0.27, 0.4, 0.5) - 0.6 * hill(u, 0.46, 0.57, 0.72, 0.82)) * k * dir
+	p.tilt += 0.3 * hill(u, 0.5, 0.61, 0.7, 0.82) * k * dir
+	p.tail -= 0.1 * on
+	p.arms -= 0.2 * on
+end }
+MOVE.yard_groom = { run = function(p: Pose, u: number, k: number, dir: number)
+	local on = hill(u, 0, 0.12, 0.86, 1) * k
+	local turn = sin(u * 9)
+	p.pitch += 0.16 * on
+	p.head -= 0.34 * on
+	p.tilt += 0.4 * turn * on * dir
+	p.look += 0.26 * turn * on * dir
+	p.ears -= 0.3 * on
+	p.shut += hill(u, 0.2, 0.26, 0.4, 0.46) + hill(u, 0.6, 0.66, 0.78, 0.84)
+end }
+-- «Стоять»: набрал, распахнул крылья во весь размах, держит, грозно хлопнул.
+MOVE.yard_stop = { hit = 0.2, run = function(p: Pose, u: number, k: number, dir: number, leg: number)
+	local pack, open = hill(u, 0, 0.09, 0.1, 0.17) * k, hill(u, 0.1, 0.2, 0.8, 1) * k
+	local clap = hill(u, 0.52, 0.57, 0.58, 0.68) * k
+	p.fold += 0.6 * pack
+	p.lift += -0.32 * leg * pack + 0.07 * leg * open
+	p.pitch += -0.14 * pack + 0.2 * open
+	p.beat -= 0.4 * pack
+	p.neck += -0.34 * pack + 0.26 * open - 0.4 * clap
+	p.head += 0.1 * pack - 0.22 * open
+	p.jaw -= (0.3 + 0.3 * max(0, sin(u * 105))) * hill(u, 0.2, 0.26, 0.42, 0.48) * k
+	p.look += 0.3 * hill(u, 0.6, 0.66, 0.76, 0.82) * k * dir
+	p.tail += 0.2 * open
+end }
+-- Трещит клювом, запрокинув голову.
+MOVE.yard_clap = { run = function(p: Pose, u: number, k: number, dir: number)
+	local on = hill(u, 0, 0.2, 0.75, 1) * k
+	p.neck += 0.24 * on
+	p.head += 0.42 * on
+	p.jaw -= 0.34 * max(0, sin(u * 88)) * on
+	p.chest += 0.06 * on
+	p.look += 0.25 * sin(u * 6) * on * dir
+	p.tail += 0.15 * on
+end }
+MOVE.yard_preen = { run = function(p: Pose, u: number, k: number, dir: number)
+	local on = hill(u, 0, 0.2, 0.82, 1) * k
+	p.look += 1.15 * on * dir
+	p.chestY += 0.2 * on * dir
+	p.neck -= (0.28 + 0.03 * sin(u * 50)) * on
+	p.head -= (0.3 + 0.08 * sin(u * 50 + 0.8)) * on
+	p.tilt += 0.3 * on * dir
+	p.beat += 0.2 * on
+	p.jaw -= 0.1 * max(0, sin(u * 50)) * on
+	p.shut += hill(u, 0.3, 0.35, 0.7, 0.75)
+end }
+-- Высмотрел в снегу, ударил клювом, проглотил.
+MOVE.yard_strike = { hit = 0.56, run = function(p: Pose, u: number, k: number, dir: number, leg: number)
+	local aim, hit, gulp = hill(u, 0, 0.16, 0.46, 0.54) * k, hill(u, 0.51, 0.56, 0.62, 0.7) * k, hill(u, 0.66, 0.76, 0.9, 1) * k
+	p.neck += 0.12 * aim - 1.05 * hit + 0.3 * gulp
+	p.head += -0.75 * aim - 0.35 * hit + 0.6 * gulp
+	p.pitch += 0.05 * aim - 0.38 * hit + 0.06 * gulp
+	p.lift -= 0.22 * leg * hit
+	p.tilt += 0.28 * hill(u, 0.1, 0.18, 0.3, 0.38) * k * dir
+	p.beat += 0.3 * hit
+	p.jaw -= 0.4 * hill(u, 0.5, 0.54, 0.56, 0.58) * k + 0.3 * max(0, sin(u * 75)) * gulp
+	p.tail += 0.35 * hit
+end }
+MOVE.yard_wings = { run = function(p: Pose, u: number, k: number, _: number, leg: number) -- лениво расправил и сложил
+	local on = hill(u, 0, 0.4, 0.62, 1) * k
+	p.chest += 0.08 * on
+	p.neck -= 0.12 * on
+	p.lift += 0.03 * leg * on
+	p.shut += hill(u, 0.35, 0.42, 0.6, 0.68)
+end }
+
+---------------------------------------------------------------------------
+-- Чем занят: { движение, секунда, длится, сила, сторона }. look: { с секунды, на кого, доля }.
+---------------------------------------------------------------------------
+type Do = { any }
+export type Part = { moves: { Do }, look: { { any } }, raw: ((t: number, w: number, out: { [string]: Vector3 }) -> ())?, hello: { Do }, watch: { Do }, cues: { { any } } }
+local WING = { V3(-1.32, -0.8), V3(-0.5, -0.34), V3(-0.3, -0.3) }
+local PART: { [string]: Part } = {
+	chief = {
+		moves = {
+			{ "yard_lie", 47.4, 9.4, 1, 1 }, { "yard_doze", 48.4, 7.4, 1, 1 }, { "tilt", 6.1, 0.9, 0.5, -1 }, { "yard_stretch", 6.9, 2, 1, 1 }, { "shake", 8.5, 1.2, 0.8 },
+			{ "crouch", 12.9, 1.1, 0.7 }, { "look", 14.9, 1.1, 0.6, 1 }, { "howl", 16.1, 3.4, 1.15, 1 }, { "crouch", 19.3, 1.4, 1 }, { "yard_wag", 19.3, 1.2, 0.6 },
+			{ "yard_shame", 29, 3.6, 1, -1 }, { "yard_wag", 32, 2, 0.7 }, { "yard_eat", 37.1, 4.1, 1, -1 }, { "shake", 41.3, 1.1, 0.5, -1 }, { "yard_sniff", 45.4, 1.5, 0.8 },
+		},
+		look = { { 0, "", 0 }, { 5.8, "imp", 0.9 }, { 7, "", 0 }, { 14.8, "imp", 0.6 }, { 16, "", 0 }, { 19, "imp", 1 }, { 28.6, "guard", 0.9 }, { 32.5, "imp", 0.7 }, { 34.5, "", 0 }, { 41.5, "guard", 0.6 }, { 44, "", 0 } },
+		hello = { { "yard_wag", 0.5, 4.6, 1.3, 1 }, { "bow", 0.9, 1.3, 1, 1 }, { "tilt", 2.4, 1, 0.8, -1 }, { "howl", 3, 1.8, 0.45, 1 } },
+		watch = { { "tilt", 2.4, 1.3, 0.8, 1 }, { "yard_wag", 4.2, 2.4, 0.7, 1 }, { "yard_sniff", 7, 1.4, 0.6, -1 }, { "yard_wag", 8.6, 2.6, 0.8, 1 } },
+		cues = { { 17.5, "howl" }, { 14.4, "thud", 1.3 }, { 21.15, "thud", 1.2 }, { 28.25, "skid" }, { 38, "chomp" }, { 40, "chomp" } },
+	},
+	guard = {
+		moves = {
+			{ "yard_preen", 1.6, 3, 1, 1 }, { "yard_strike", 5.4, 2.6, 1, -1 }, { "bow", 8.2, 1.2, 0.5 }, { "yard_stop", 17.2, 1.9, 0.55, -1 }, { "yard_clap", 18.5, 1.9, 1 },
+			{ "tilt", 21.4, 1.2, 0.8, 1 }, { "yard_stop", 27.3, 4, 1.25, 1 }, { "shake", 32.1, 1.3, 0.9 }, { "bow", 33.2, 1.1, 0.4 },
+			{ "yard_wings", 42.3, 3, 1 }, { "yard_strike", 45.5, 2.6, 1, 1 }, { "tilt", 48.4, 1.2, 0.7, -1 },
+		},
+		look = { { 0, "", 0 }, { 5.2, "", 0 }, { 13, "chief", 0.9 }, { 17.2, "", 0 }, { 20.6, "chief", 1 }, { 32.4, "imp", 1 }, { 34.4, "", 0 }, { 37, "chief", 0.7 }, { 40.5, "", 0 }, { 49, "imp", 0.6 } },
+		-- Крылья во весь размах: общий взмах у этой птицы короткий, поэтому гнётся каждое звено, кисть догоняет плечо.
+		raw = function(t: number, w: number, out: { [string]: Vector3 })
+			for side, s in { L = 1, R = -1 } :: { [string]: number } do
+				for seg = 1, 3 do
+					local late = 0.05 * (seg - 1) + (if s < 0 then 0.04 else 0)
+					local open, clap = 0, 0
+					for _, x in { { 27.3, 4, 1.15 }, { 17.2, 1.9, 0.75 } } do
+						local u = (t - late - x[1]) / x[2]
+						open += hill(u, 0.09, 0.2, 0.78, 1) * x[3]
+						clap += hill(u, 0.5, 0.56, 0.57, 0.68) * x[3]
+					end
+					open += 0.85 * hill((t - 3 * late - 42.3) / 3, 0, 0.4, 0.6, 1)
+					open *= w
+					if open > 0.001 then
+						local r = WING[seg]
+						local shiver = 0.03 * sin(t * 19 + seg) * open
+						out[`Wing{side}{seg}`] = V3(0, r.X * open * s * (1 - 0.75 * clap), (r.Y * open + shiver + 0.35 * clap * w) * s)
+					end
+				end
+			end
+		end,
+		hello = { { "bow", 0.9, 1.7, 1.2 }, { "yard_clap", 2.5, 2, 1 } },
+		watch = { { "tilt", 2, 1.4, 1, 1 }, { "yard_clap", 5, 1.6, 0.6 }, { "tilt", 7.6, 1.6, 0.9, -1 }, { "bow", 10, 1.2, 0.6 } },
+		cues = { { 17.2 + 1.9 * 0.56, "gust", 0.7 }, { 28.1, "gust", 1.6 }, { 28.1, "thud", 1 }, { 27.3 + 4 * 0.56, "gust", 1 }, { 5.4 + 2.6 * 0.56, "peck" }, { 45.5 + 2.6 * 0.56, "peck" } },
+	},
+	imp = {
+		moves = {
+			{ "yard_dig", 0.3, 1.7, 1 }, { "yard_listen", 1.9, 0.8, 0.8, -1 }, { "yard_dig", 2.5, 1.3, 1, -1 }, { "yard_sniff", 5.7, 1, 1 }, { "yard_listen", 7.4, 1.3, 1 },
+			{ "sneeze", 10.9, 1.3, 1 }, { "yard_listen", 14.2, 2.4, 1, -1 }, { "howl", 17, 1.9, 0.8, -1 }, { "yard_listen", 18.6, 1.5, 0.7 },
+			{ "crouch", 26.2, 3.4, 0.7 }, { "tilt", 30.4, 1.2, 0.8, 1 }, { "yard_listen", 31.4, 1.8, 0.8, -1 }, { "yard_sniff", 36.2, 1, 0.8 }, { "yard_eat", 37, 3.2, 0.8, 1 },
+			{ "yard_groom", 43.1, 2.6, 1 }, { "yard_listen", 45.5, 1.2, 0.8 }, { "yard_groom", 46.5, 1.5, 0.8, -1 }, { "yard_dig", 49, 1, 1, -1 },
+		},
+		look = { { 0, "", 0 }, { 5, "chief", 1 }, { 9, "ball", 0.9 }, { 13.4, "ball", 0.6 }, { 14.6, "chief", 0.8 }, { 17, "", 0 }, { 19, "chief", 1 }, { 20.4, "", 0 }, { 25.9, "chief", 1 }, { 33, "", 0 }, { 36, "bowl", 0.6 }, { 40.4, "", 0 } },
+		raw = function(t: number, w: number, out: { [string]: Vector3 })
+			-- Передние лапки: роют по очереди, умывают уши.
+			local dig = (hill(t, 0.4, 0.6, 1.8, 2) + hill(t, 2.6, 2.8, 3.6, 3.8) + hill(t, 49.1, 49.3, 49.8, 50)) * w
+			local wash = (hill(t, 43.3, 43.6, 45.3, 45.6) + hill(t, 46.7, 47, 47.6, 47.9)) * w
+			if dig + wash > 0.001 then
+				local a, b = sin(t * 31), sin(t * 31 + 2.7)
+				out.ArmL1, out.ArmR1 = V3(dig * (0.2 + 0.75 * a) + wash * (1.7 + 0.35 * sin(t * 15)), wash * 0.2, 0), V3(dig * (0.2 + 0.75 * b) + wash * (1.7 + 0.35 * sin(t * 15 + 0.9)), -wash * 0.2, 0)
+				out.ArmL2, out.ArmR2 = V3(dig * (0.3 + 0.5 * sin(t * 31 - 0.9)) + wash * 0.8, 0, 0), V3(dig * (0.3 + 0.5 * sin(t * 31 + 1.8)) + wash * 0.8, 0, 0)
+			end
+		end,
+		hello = { { "yard_listen", 0.3, 1, 1 }, { "yard_wag", 1.2, 3, 0.8 }, { "tilt", 3.6, 1, 1, 1 } },
+		watch = { { "yard_listen", 1.6, 2, 1 }, { "tilt", 4.4, 1.2, 1, -1 }, { "yard_groom", 6.4, 1.8, 0.8 }, { "yard_listen", 9.4, 2, 0.8, -1 } },
+		cues = { { 0.5, "dig", 1.4 }, { 2.7, "dig", 1 }, { 49.2, "dig", 0.8 }, { 7.2, "thud", 0.4 }, { 11.7, "sneeze" }, { 20.1, "thud", 0.3 } },
+	},
+}
+
+-- Мяч: катится и замедляется. Толкают его на ходу, поэтому секунды те же, что в пути непоседы.
+local KICK = { { 9.75, 1.5, -7, 53.2 }, { 13.2, 1.2, -20.5, 58.4 }, { 22.95, 1.5, -22.5, 47.5 }, { 40.9, 2, -7, 53.2 } } -- { удар, катится, куда }
+function Life.ball(t: number): (Vector3, number)
+	local last = KICK[#KICK]
+	local x, z, v = last[3], last[4], 0
+	for _, k in KICK do
+		if t >= k[1] then
+			local u = min(1, (t - k[1]) / k[2])
+			local w = 1 - (1 - u) ^ 2.4
+			x, z = x + (k[3] - x) * w, z + (k[4] - z) * w
+			v = (1 - u) ^ 1.4
+			if u < 1 then
+				break
+			end
+		end
+	end
+	return V3(x, Rules.high(x, z) + 1.45 + 0.5 * abs(sin((1 - v) * 9)) * v ^ 2, z), v
+end
+
+---------------------------------------------------------------------------
+-- Зверь двора
+---------------------------------------------------------------------------
+export type Pet = {
+	role: string, s: string, rig: Rig.Rig, act: Acting.State, path: (number) -> Acting.Place, moves: { any }, c: number, at: CFrame, busy: boolean,
+	hold: { t: number, path: (number) -> Acting.Place, moves: { any }, out: number?, keep: boolean, long: number, mood: string }?,
+	gaze: Vector3?, owed: number, from: { [string]: CFrame }?, melt: number, soft: number, way: string, limb: { any }, bent: { CFrame }, -- from: прежняя поза, из неё перетекает за soft секунд
+}
+export type Yard = { base: CFrame, plot: number, pets: { Pet }, by: { [string]: Pet }, cue: (string, Pet, number) -> () }
+
+local paths: { [string]: (number) -> Acting.Place } = {}
+local lists: { [string]: { any } } = {}
+local BOUND: { [string]: { [string]: number } } = {
+	chief = { step = 1.15 },
+	imp = { duty = 0.34 },
+}
+function Life.new(yard: Yard, one: { role: string, s: string, m: string, g: string? }): Pet
+	local role = one.role
+	if not paths[role] then
+		paths[role] = Acting.path(Rules.LIFE[role].stops)
+		local list = {}
+		for _, m in PART[role].moves do
+			for _, back in { 0, LONG } do -- начатое в конце дня продолжается в начале
+				if back == 0 or m[2] + m[3] > LONG then
+					table.insert(list, { name = m[1], at = m[2] - back, time = m[3], k = m[4] or 1, dir = m[5] or 1 })
+				end
+			end
+		end
+		lists[role] = list
+	end
+	local rig = Party.petRig(one.s, one.m, Party.reach({ s = one.s, m = one.m, level = 10 }, 6, 0.55), nil, one.g)
+	local act = Acting.new(yard.base * CF(0, Rules.FLOOR, 0))
+	local limb = {}
+	for _, node in rig.nodes :: any do
+		if string.sub(node.name, 1, 3) == "Leg" or string.sub(node.name, 1, 4) == "Wing" then
+			table.insert(limb, node)
+		end
+	end
+	local pet: Pet = { role = role, s = one.s, rig = rig, act = act, path = paths[role], moves = lists[role], c = -1, at = CFrame.identity, busy = false, hold = nil, gaze = nil, owed = 0, from = nil, melt = 0, soft = 0.45, way = "", limb = limb, bent = {} }
+	act.moves = pet.moves
+	-- Двор тесный, бегут не во всю силу: волк перебирает чаще, мелкий дольше висит в прыжке.
+	local body: any = rig.anim.b or Beast.ready(rig)
+	local bound = BOUND[role]
+	if body.gait and bound then
+		body.gait = table.clone(body.gait)
+		for key, v in bound do
+			body.gait[key] = v
+		end
+	end
+	return pet
+end
+
+local function turnTo(from: CFrame, x: number, z: number): number
+	return math.atan2(from.X - x, from.Z - z)
+end
+
+-- Встал и повернулся к тому, на кого смотрят. keep: лежит и дальше лежит, только открыл глаза.
+local function stay(pet: Pet, at: CFrame, to: Vector3, moves: { Do }, hop: boolean, mood: string)
+	local p = at.Position
+	local look = at.LookVector
+	local yaw = math.atan2(-look.X, -look.Z)
+	local want = turnTo(at, to.X, to.Z)
+	local far = (want - yaw + pi) % (2 * pi) - pi
+	local lying = mood == "watch" and pet.role == "chief" and (pet.c < 5.4 or pet.c > 48.2)
+	if lying then
+		want, far = yaw, 0
+	elseif mood == "watch" then
+		far *= max(0, 1 - 0.5 / max(0.5, abs(far))) -- сторонний доворачивает голову, а не всё тело
+		want = yaw + far
+	end
+	local spin = 0.35 + 0.34 * abs(far)
+	local stops: { Acting.Stop } = { { 0, p.X, p.Z, y = p.Y, yaw = yaw }, { spin, p.X, p.Z, y = p.Y, yaw = want } }
+	local t = spin
+	if hop then
+		for i = 1, 3 do
+			t += if i == 1 then 0.5 else 0.3
+			table.insert(stops, { t, p.X, p.Z, y = p.Y, yaw = want })
+			t += 0.42
+			table.insert(stops, { t, p.X, p.Z, "leap", how = "leap", high = 1.6 + 0.5 * i, y = p.Y, yaw = want + (if i == 2 then 0.35 else 0), sink = 0.2, set = 0.22 })
+		end
+	end
+	table.insert(stops, { 600, p.X, p.Z, y = p.Y, yaw = want })
+	pet.hold = { t = 0, path = Acting.path(stops), moves = moves, out = nil, keep = lying, long = spin, mood = mood }
+end
+
+-- Сколько ещё повернётся, прежде чем сцена начнётся.
+function Life.ready(pet: Pet): boolean
+	return pet.hold ~= nil and pet.hold.t > pet.hold.long + 0.05
+end
+
+local function targetOf(yard: Yard, name: string, clock: number): Vector3?
+	if name == "ball" then
+		return yard.base * (Life.ball(clock))
+	elseif name == "bowl" then
+		return yard.base * V3(-31, 1.5, 58)
+	end
+	local pet = yard.by[name]
+	return if pet then pet.rig:node("Head").Position else nil
+end
+
+-- Запомнить позу. legs: только ноги.
+local function keep(pet: Pet, soft: number, legs: boolean)
+	local from = {}
+	for _, node in pet.rig.nodes :: any do
+		if not legs or string.sub(node.name, 1, 3) == "Leg" then
+			from[node.name] = node.rot
+		end
+	end
+	pet.from, pet.melt, pet.soft = from, 0, soft
+end
+
+-- clock: часы двора, held: стоят. eye: на кого смотреть, когда зверь замер (мир). mood: "watch" гладят другого, "hello" хозяин вернулся, "me" гладят этого.
+function Life.step(yard: Yard, pet: Pet, dt: number, clock: number, held: boolean, eye: Vector3?, mood: string)
+	if pet.busy then
+		return
+	end
+	local act, part = pet.act, PART[pet.role]
+	local before = pet.c
+	if pet.c < 0 then
+		pet.c = if held then Rules.rest(pet.role, clock) % LONG else clock
+		before = pet.c
+	end
+	local hold = pet.hold
+	if held then
+		if not hold then
+			local rest = Rules.rest(pet.role, pet.c)
+			if pet.c >= rest - 0.02 and eye then
+				local list: { any } = {}
+				for _, m: any in if mood == "hello" then part.hello elseif mood == "me" then {} else part.watch do
+					table.insert(list, { name = m[1], at = m[2], time = m[3], k = m[4] or 1, dir = m[5] or 1 })
+				end
+				stay(pet, act.base:ToObjectSpace(pet.at), act.base:PointToObjectSpace(eye), list, mood == "hello" and pet.role == "imp", mood)
+				hold = pet.hold
+			else
+				pet.c = min(rest, pet.c + dt)
+			end
+		end
+	elseif hold then
+		if not hold.out then
+			-- Отпустили: поворачивается обратно и живёт дальше.
+			local here = act.base:ToObjectSpace(pet.at)
+			local home = pet.path(pet.c)
+			local look, to = here.LookVector, home.at.LookVector
+			local a, b = math.atan2(-look.X, -look.Z), math.atan2(-to.X, -to.Z)
+			local p = here.Position
+			local far = abs((b - a + pi) % (2 * pi) - pi)
+			hold.out = hold.t + 0.3 + 0.34 * far
+			hold.path = Acting.path({ { hold.t, p.X, p.Z, y = home.at.Y, yaw = a }, { hold.out, p.X, p.Z, y = home.at.Y, yaw = b }, { 900, p.X, p.Z, y = home.at.Y, yaw = b } })
+		elseif hold.t >= (hold.out :: number) then
+			pet.hold, hold = nil, nil
+			act.moves, act.free = pet.moves, false
+		end
+	else
+		local gap = (clock - pet.c + LONG / 2) % LONG - LONG / 2
+		if abs(gap) > 4 then
+			pet.c, before = clock, clock
+			table.clear(act.legs)
+		else
+			pet.c += dt * clamp(1 + gap * 0.6, 0.6, 1.22)
+			pet.c %= LONG
+		end
+	end
+
+	local place: Acting.Place
+	local raw: { [string]: Vector3 } = {}
+	if hold then
+		hold.t += dt
+		local t = hold.t
+		local w = if hold.out then ease(1 - (hold.out - t) / 0.5) else 1 - ease(t / 0.55)
+		local list = {}
+		for _, m in pet.moves do
+			local u = (pet.c - m.at) / m.time
+			if u > 0 and u < 1 then
+				local k = if hold.keep and m.name == "yard_lie" then m.k else m.k * w
+				if k > 0.001 then
+					table.insert(list, { name = m.name, at = m.at - pet.c + t, time = m.time, k = k, dir = m.dir })
+				end
+			end
+		end
+		if not hold.out then
+			for _, m in hold.moves do
+				table.insert(list, m)
+			end
+		end
+		act.moves, act.t = list, t
+		act.free = t > hold.long + 0.4 and not hold.keep and not hold.out
+		if part.raw then
+			part.raw(pet.c, w, raw)
+		end
+		place = hold.path(t)
+	else
+		act.t = pet.c
+		if part.raw then
+			part.raw(pet.c, 1, raw)
+		end
+		place = pet.path(pet.c)
+		for _, cue in part.cues do
+			local since = (pet.c - cue[1]) % LONG
+			if since < 0.25 and (before - cue[1]) % LONG > since + 1 then
+				yard.cue(cue[2], pet, cue[3] or 1)
+			end
+		end
+	end
+	act.raw = if next(raw) then raw else nil
+
+	-- Взгляд ведут плавно: с одного на другого голова переходит, а не прыгает.
+	local goal, k = nil :: Vector3?, 0
+	if hold and not hold.out then
+		goal, k = eye, 0.95
+	elseif not hold then
+		local now
+		for _, l in part.look do
+			if pet.c >= l[1] then
+				now = l
+			end
+		end
+		if now and now[2] ~= "" then
+			goal, k = targetOf(yard, now[2], pet.c), now[3]
+		end
+	end
+	local at, mood2, speed = Acting.follow(act, pet.rig.anim, place)
+	at = act.base * at
+	pet.at = at
+	if goal then
+		local was = pet.gaze or at * V3(0, pet.rig.height * 0.4, -12)
+		local seen = was:Lerp(goal, 1 - exp(-dt * 6))
+		pet.gaze = seen
+		-- За спину не смотрит: голова не перекидывается с плеча на плечо.
+		local front = at:PointToObjectSpace(seen) * V3(1, 0, 1)
+		pet.rig.anim.gaze = { at = seen, k = k * ease((0.75 - front.Unit.Z) / 0.7) }
+	else
+		pet.gaze = nil
+	end
+	-- Бег, прыжок и юз держат ноги по-разному: на стыке старая поза перетекает в новую за четверть секунды, а не щёлкает.
+	local way = (if place.drag then "s" else mood2) .. (if not place.tau or place.tau <= 0 then "" elseif place.tau < 0.93 then "l" else "d")
+	if way ~= pet.way and pet.way ~= "" and (not pet.from or pet.soft < 0.3) then
+		keep(pet, 0.26, true)
+	end
+	pet.way = way
+	Animator.step(pet.rig, dt, at, mood2 :: any, speed)
+	-- После сцены поза перетекает, а не прыгает.
+	local moved = false
+	if pet.from then
+		pet.melt += dt
+		local w = ease(pet.melt / pet.soft)
+		for _, node in pet.rig.nodes :: any do
+			local from = (pet.from :: any)[node.name]
+			if from and node.parent then
+				node.rot = from:Lerp(node.rot, w)
+			end
+		end
+		if w >= 1 then
+			pet.from = nil
+		end
+		moved = true
+	end
+	-- Сустав лапы и крыла не проворачивается быстрее семнадцати радиан в секунду: отпущенная лапа доходит за два-три кадра.
+	local cap = 17 * dt
+	for i, node in pet.limb do
+		local last = pet.bent[i]
+		if last then
+			local _, turn = (last:Inverse() * node.rot):ToAxisAngle()
+			if abs(turn) > cap then
+				node.rot, moved = last:Lerp(node.rot, cap / abs(turn)), true
+			end
+		end
+		pet.bent[i] = node.rot
+	end
+	if moved then
+		pet.rig:place(pet.rig.root :: CFrame)
+	end
+end
+
+-- Зверя забирает сцена поглаживания и возвращает.
+function Life.take(pet: Pet)
+	pet.busy = true
+end
+function Life.give(pet: Pet, at: CFrame)
+	pet.busy = false
+	keep(pet, 0.45, false)
+	table.clear(pet.bent)
+	pet.at = at
+	table.clear(pet.act.legs)
+	pet.act.pos = nil
+	local p = pet.act.base:ToObjectSpace(at)
+	local look = p.LookVector
+	local yaw = math.atan2(-look.X, -look.Z)
+	if pet.hold then
+		pet.hold.path = Acting.path({ { 0, p.X, p.Z, y = p.Y, yaw = yaw }, { 900, p.X, p.Z, y = p.Y, yaw = yaw } })
+	end
+end
+Life.ease, Life.hill = ease, hill
+return Life

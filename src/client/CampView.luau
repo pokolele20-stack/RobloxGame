@@ -12,6 +12,7 @@ local PetData = require(Shared:WaitForChild("PetData"))
 local Drill = require(Shared:WaitForChild("Drill"))
 local Eggs = require(Shared:WaitForChild("Eggs"))
 local Track = require(Shared:WaitForChild("Track"))
+local YardPlan = require(Shared:WaitForChild("Yard"))
 local Plots = require(Shared:WaitForChild("Plots"))
 local Env = require(script.Parent.Env)
 local Rig = require(script.Parent.Rig)
@@ -19,6 +20,7 @@ local Make = require(script.Parent.Make)
 local Party = require(script.Parent.Party)
 local Guide = require(script.Parent.Guide)
 local Path = require(script.Parent.Path)
+local Yard = require(script.Parent.Yard)
 local Animator = require(script.Parent.Animator)
 local Double = require(script.Parent.Double)
 local PairFilm = require(script.Parent.PairFilm)
@@ -275,6 +277,20 @@ function Camp.build()
 		end
 		return inside
 	end
+	-- Лес на месте двора стоит, пока у площадки нет хозяина.
+	for i = 1, 8 do
+		sites[i] = Instance.new("Folder")
+		sites[i].Name = "Site"
+	end
+	local function wood(x: number, z: number, room: number): Instance
+		for i, site in sites do
+			local p = Plots.frame(i):PointToObjectSpace(Vector3.new(x, 0, z))
+			if YardPlan.open(i) and math.abs(p.X) < YardPlan.HALF + room and p.Z > 36 and p.Z < YardPlan.TO + room then
+				return site
+			end
+		end
+		return folder
+	end
 	local TREES = { "snow_a", "snow_b", "snow_a", "snow_a", "snow_c", "snow_a" }
 	for i = 1, 64 do
 		breath()
@@ -289,7 +305,7 @@ function Camp.build()
 		-- x от 142, не ближе: камера за спиной игрока у края площадки попадала внутрь дерева
 		local id = TREES[1 + math.floor(rand() * #TREES)]
 		if clear(x, z, 13) and (Vector3.new(x, 0, z) - YETI.Position).Magnitude > 48 then
-			tree(id, 0.8 + rand() * 0.5, CFrame.new(x, -0.3, z) * CFrame.Angles(0, rand() * 6.28, 0), folder)
+			tree(id, 0.8 + rand() * 0.5, CFrame.new(x, -0.3, z) * CFrame.Angles(0, rand() * 6.28, 0), wood(x, z, 6))
 		end
 	end
 	for i = 1, 40 do
@@ -298,14 +314,12 @@ function Camp.build()
 		local id = if rand() < 0.5 then "snow_bit1" else "snow_bit2"
 		local x, z = side * (104 + rand() * 60), 290 - rand() * 420
 		if clear(x, z, 3) then
-			Rig.static(id, Rig.tall(id) * (0.8 + rand() * 0.8), CFrame.new(x, 0, z) * CFrame.Angles(0, rand() * 6.28, 0), nil, folder)
+			Rig.static(id, Rig.tall(id) * (0.8 + rand() * 0.8), CFrame.new(x, 0, z) * CFrame.Angles(0, rand() * 6.28, 0), nil, wood(x, z, 2))
 		end
 	end
 	-- Свободная площадка не пустует: рама и деревья, пока не придёт хозяин.
 	for i = 1, 8 do
-		local site = Instance.new("Folder")
-		site.Name = "Site"
-		sites[i] = site
+		local site = sites[i]
 		local base = Plots.frame(i)
 		for side = -1, 1, 2 do
 			firm(Make.part(Vector3.new(69, 0.7, 1.6), base * CFrame.new(0, 0.1, 4 + side * 34), WOOD, site))
@@ -340,7 +354,7 @@ function Camp.build()
 			post(1, 11, CFrame.new(side * 27, 0, 168 - i * 76))
 			breath()
 		end
-		for i = 0, 6 do
+		for i = if side > 0 then 5 else 7, 6 do -- за остальными площадками теперь дворы
 			fence(CFrame.new(side * 106, 0, 158 - i * 44) * CFrame.Angles(0, math.pi / 2, 0))
 		end
 	end
@@ -1171,6 +1185,7 @@ function Camp.update(dt: number, inCamp: boolean)
 				busy = true
 				(table.remove(plot.todo, 1) :: () -> ())()
 			end
+			busy = Yard.update(player, plot.base, dt, inCamp, frames, every, busy)
 			if rare > 0 and (frames + ((player:GetAttribute("Plot") :: number?) or 0)) % rare == 0 then
 				local away = player:GetAttribute("Running") == true
 				local dt = plot.owed
@@ -1247,6 +1262,7 @@ function Camp.update(dt: number, inCamp: boolean)
 		if not seen[player] then
 			clearPlot(plot)
 			plots[player] = nil
+			Yard.drop(player)
 		end
 	end
 	Fx.update(dt)

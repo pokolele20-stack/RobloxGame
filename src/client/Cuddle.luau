@@ -1,0 +1,564 @@
+--!strict
+-- Игрок гладит питомца: общий ход сцены. Что делает каждый зверь, написано в Cuddles (своя сцена на вид), здесь только счёт.
+-- Всё задано ключами во времени: таз зверя и игрока, спины, взгляды. Лапы, стопы и ладони живут по точкам: стоят на снегу или лежат на шерсти,
+-- поэтому не скользят и не висят. Сцена это чистая функция времени: у всех игроков она одна и та же.
+local Double = require(script.Parent.Double)
+local Man = require(script.Parent.Man)
+local Puppet = require(script.Parent.Puppet)
+local Rig = require(script.Parent.Rig)
+
+local Cuddle = {}
+local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
+local clamp, sin, cos, pi, max, min, abs, exp = math.clamp, math.sin, math.cos, math.pi, math.max, math.min, math.abs, math.exp
+
+-- Место: { секунда, система, x, y, z, hold = сколько стоит, lift = подъём дуги по пути сюда, n = нормаль, turn = ложится ли ладонь, yaw, pitch, snap }.
+-- Система: "w" сцена (0 под зверем, он смотрит в -z), имя кости зверя (точка в мерках модели), "l" и "r" плечи игрока, "s" стойка зверя (x, z, yaw).
+export type Key = { [any]: any }
+export type Species = {
+	soft: { [string]: { any } }, legs: { string }, toe: number, poles: { [string]: Vector3 }, rest: { [string]: Vector3 }?, -- rest: поза покоя костей, от неё идут ключи
+	hull: { [string]: { Vector3 } }, spine: { string }, head: { Vector3 }?, paw: number, -- paw: толщина лапы в мерках модели, ниже неё поднятая лапа в снег не уходит; hull: точки, на которых тело лежит
+	drag: { { any } }?, -- хвосты и уши { кость, конец }: сквозь снег не проходят, ложатся на него
+}
+export type Way = {
+	id: string, long: number, of: Species, spot: Vector3, -- spot: где стоит игрок, когда начинается (x, z, поворот)
+	body: { Key }, turn: { Key }, low: { Key }?, bones: { [string]: { Key } }, feet: { [string]: { Key } }, look: { Key }?, lookK: { Key }?, eyes: { Key }?,
+	man: { at: { Key }, turn: { Key }, chest: { Key }, nod: { Key }, gaze: { Key }, L: { Key }, R: { Key } },
+	cam: { { any } }?, warp: { Key }?, live: ((Scene, any, number) -> ())?, cues: { { any } },
+}
+export type Scene = {
+	way: Way, rig: Rig.Rig, doll: Puppet.Doll, man: Man.Man?, base: CFrame, t: number, real: number, dt: number, S: number, cue: number, done: boolean,
+	from: { [string]: CFrame }?, at: CFrame?, home: { [string]: Vector3 }, mark: { [string]: any }, touch: { [string]: any }, first: CFrame?, off: Vector3, feet: { [string]: { Key } }, -- feet: шаги игрока, считает steps
+	 over: ((Scene) -> ())?,
+}
+
+function Cuddle.ease(u: number): number
+	u = clamp(u, 0, 1)
+	return u * u * (3 - 2 * u)
+end
+local ease = Cuddle.ease
+function Cuddle.hill(t: number, a: number, b: number, c: number, d: number): number
+	return ease((t - a) / (b - a)) * (1 - ease((t - c) / (d - c)))
+end
+
+-- hold разворачивается во второй такой же ключ: между равными ключами точка стоит как вкопанная.
+local function spread(keys: { Key }): { Key }
+	local out = {}
+	for _, k in keys do
+		table.insert(out, k)
+		if k.hold then
+			local same = table.clone(k)
+			same[1], same.hold, same.lift, same.snap, same.stay = k[1] + k.hold, nil, nil, nil, true
+			table.insert(out, same)
+		end
+	end
+	return out
+end
+-- Шаги игрока: ступни сами идут за тазом. Стопа стоит, пока таз не ушёл от неё, и ставится туда, где он окажется.
+local HIP = 0.42 -- стопы стоят чуть шире бёдер
+-- off: откуда игрок пришёл на самом деле, мимо места по сценарию: x, z и поворот. Лишнее сходит за COME секунд.
+local COME = 1.5
+local function stray(off: Vector3, t: number): Vector3
+	return off * (1 - Cuddle.ease(t / COME))
+end
+local function steps(way: Way, off: Vector3): { [string]: { Key } }
+	local m = way.man
+	local function home(t: number, s: number): (Vector3, number)
+		local x, _, z = Puppet.at(m.at, t)
+		local _, yaw = Puppet.at(m.turn, t)
+		local more = stray(off, t)
+		x, z, yaw = x + more.X, z + more.Z, yaw + more.Y
+		return V3(x, 0, z) + A(0, yaw, 0) * V3(s * HIP, 0, 0), yaw
+	end
+	local foot: { [number]: any } = {}
+	for s = -1, 1, 2 do
+		local at, yaw = home(0, s)
+		foot[s] = { at = at, yaw = yaw, free = 0, keys = { { 0, "f", at.X, at.Z, yaw } } }
+	end
+	local dt = 1 / 60
+	for i = 1, math.ceil(way.long / dt) do
+		local t = i * dt
+		for s = -1, 1, 2 do
+			local f, other = foot[s], foot[-s]
+			if t < f.free or t < other.free - 0.06 then
+				continue
+			end
+			local at, yaw = home(t + 0.1, s)
+			local late = (at - f.at).Magnitude + abs(yaw - f.yaw) * 0.8
+			local rival = (home(t + 0.1, -s) - other.at).Magnitude + abs(yaw - other.yaw) * 0.8
+			if late > 0.34 and (late >= rival or t < other.free) then
+				local speed = (home(t + 0.25, s) - home(t, s)).Magnitude / 0.25
+				local _, soon = home(t + 0.25, s)
+				local time = clamp(0.36 - 0.028 * speed - 0.05 * abs(soon - yaw), 0.16, 0.34)
+				local goal, turn = home(min(way.long, t + time + 0.5 * time), s)
+				table.insert(f.keys, { t, "f", f.at.X, f.at.Z, f.yaw, stay = true })
+				table.insert(f.keys, { t + time, "f", goal.X, goal.Z, turn, step = true, lift = clamp(0.12 + 0.28 * (goal - f.at).Magnitude, 0.16, 0.5) })
+				f.at, f.yaw, f.free = goal, turn, t + time
+			end
+		end
+	end
+	for s = -1, 1, 2 do
+		table.insert(foot[s].keys, { way.long + 1, "f", foot[s].at.X, foot[s].at.Z, foot[s].yaw, stay = true })
+	end
+	return { L = foot[-1].keys, R = foot[1].keys }
+end
+local ready: { [Way]: boolean } = {}
+local function prepare(way: Way)
+	if ready[way] then
+		return
+	end
+	ready[way] = true
+	for name, keys in way.feet do
+		way.feet[name] = spread(keys)
+	end
+	for _, name in { "L", "R", "gaze" } do
+		(way.man :: any)[name] = spread((way.man :: any)[name])
+	end
+	if way.look then
+		way.look = spread(way.look)
+	end
+	table.sort(way.cues, function(a: any, b: any): boolean
+		return a[1] < b[1]
+	end)
+end
+
+-- Между ключами точка идёт одной кривой: у промежуточных не тормозит, у крайних встаёт. Все четыре точки берутся там, где они сейчас.
+local function along(t: number, keys: { Key }, place: (Key) -> Vector3): (Vector3, Key, Key, number)
+	local n = #keys
+	if t <= keys[1][1] then
+		return place(keys[1]), keys[1], keys[1], 0
+	elseif t >= keys[n][1] then
+		return place(keys[n]), keys[n], keys[n], 1
+	end
+	local i = Puppet.find(keys, t)
+	local b, c = keys[i], keys[i + 1]
+	local pb = place(b)
+	if c.stay then
+		return pb, b, c, 1
+	end
+	local a, d = keys[i - 1], keys[i + 2]
+	local pa, pc, pd = if a then place(a) else nil, place(c), if d then place(d) else nil
+	local function one(k: number, p: Vector3?, key: Key?): any
+		return key and p and { key[1], p.X, p.Y, p.Z, snap = key.snap }
+	end
+	local ka, kb, kc, kd = one(1, pa, a), one(2, pb, b), one(3, pc, c), one(4, pd, d)
+	local u = (t - b[1]) / (c[1] - b[1])
+	local at = V3(Puppet.curve(t, ka, kb, kc, kd, 2), Puppet.curve(t, ka, kb, kc, kd, 3), Puppet.curve(t, ka, kb, kc, kd, 4))
+	if c.lift then
+		at += V3(0, c.lift * sin(pi * (if c.snap then u ^ 1.4 else u)) ^ (if c.step then 2 else 1.4), 0)
+	end
+	return at, b, c, u
+end
+local function three(keys: { Key }?, t: number): Vector3
+	return if keys then V3(Puppet.at(keys, t)) else Vector3.zero
+end
+
+-- rig: живой питомец, base: где он стоит (смотрит в -z этой системы). double: дублёр игрока, nil: игрок далеко, видно только зверя.
+-- from: где игрок стоял, в системе сцены.
+function Cuddle.new(way: Way, rig: Rig.Rig, base: CFrame, double: Double.Double?, from: CFrame?): Scene
+	prepare(way)
+	local off = Vector3.zero
+	if from then
+		local look = from.LookVector
+		local at, turn = three(way.man.at, 0), three(way.man.turn, 0)
+		off = V3(from.X - at.X, (math.atan2(-look.X, -look.Z) - turn.Y + pi) % (2 * pi) - pi, from.Z - at.Z)
+	end
+	local doll = Puppet.new(rig, way.of.soft, way.of.legs)
+	local home: { [string]: Vector3 } = {}
+	for _, node in rig.nodes :: any do
+		home[node.name] = if node.parent then Vector3.zero else node.offset.Position
+	end
+	-- Место каждой кости в покое, в мерках модели: точки на шерсти заданы в них же.
+	for _, node in rig.nodes :: any do
+		if node.parent then
+			home[node.name] = home[(rig.nodes :: any)[node.parent].name] + node.offset.Position
+		end
+	end
+	local c: Scene = { way = way, rig = rig, doll = doll, man = if double then Man.new(double) else nil, base = base, t = 0, real = 0, dt = 0, S = rig.scale, cue = 1, done = false, off = off, feet = steps(way, off), home = home, mark = {}, touch = {} }
+	-- С какой позы начинает: первые мгновения перетекает из неё.
+	if rig.root then
+		local from: { [string]: CFrame } = {}
+		for _, node in rig.nodes :: any do
+			from[node.name] = node.rot
+		end
+		c.from, c.first = from, base:ToObjectSpace(rig:node(doll.root))
+	end
+	return c
+end
+
+-- Точка на звере: v в мерках модели.
+function Cuddle.on(c: Scene, bone: string, v: Vector3): Vector3
+	return c.doll.at[bone] * (v * c.S - c.home[bone])
+end
+local function stance(c: Scene, k: Key): CFrame
+	return CF(k[3], 0, k[4]) * A(0, k[5] or 0, 0)
+end
+
+local BLEND = 0.3
+function Cuddle.step(c: Scene, dt: number)
+	local way, rig, d = c.way, c.rig, c.doll
+	c.real += dt
+	c.t = if way.warp then (Puppet.at(way.warp, c.real)) else c.real
+	c.dt = dt
+	local t, S, base = c.t, c.S, c.base
+	local of = way.of
+
+	-- Каналы кадра. live правит их поверх ключей: дрожь, взмахи, отбивание лапой.
+	local v: any = { body = three(way.body, t), turn = three(way.turn, t), low = if way.low then (Puppet.at(way.low, t)) else 0, rot = {}, feet = {}, hands = {}, man = {} }
+	for name, keys in way.bones do
+		v.rot[name] = three(keys, t)
+	end
+	d.floor = base.Y + 0.25 + 1.3 * v.low
+	local rest = of.rest
+	if rest then
+		for name, r in rest do
+			v.rot[name] = (v.rot[name] or Vector3.zero) + r
+		end
+	end
+	local function add(name: string, x: number, y: number, z: number)
+		v.rot[name] = (v.rot[name] or Vector3.zero) + V3(x, y, z)
+	end
+	v.add = add
+	-- Живое тело: дыхание и мелкий сдвиг веса, у каждой кости свой ритм.
+	local calm = sin(t * 2.3)
+	add("Chest", 0.014 * calm, 0.012 * sin(t * 1.31 + 1), 0.01 * sin(t * 1.7))
+	add("Neck", -0.012 * sin(t * 2.3 - 0.5), 0.02 * sin(t * 0.93 + 2), 0)
+	add("Head", 0.02 * sin(t * 2.9 + 1.1), 0.024 * sin(t * 1.13), 0.02 * sin(t * 1.47 + 0.4))
+	local m: any = way.man
+	v.man = { at = three(m.at, t), turn = three(m.turn, t), chest = three(m.chest, t), nod = three(m.nod, t) }
+	if way.live then
+		way.live(c, v, t)
+	end
+	local come = stray(c.off, t)
+	v.man.at += V3(come.X, 0, come.Z)
+	v.man.turn += V3(0, come.Y, 0)
+
+	local function euler(r: Vector3): CFrame
+		return CFrame.fromEulerAnglesYXZ(r.X, r.Y, r.Z)
+	end
+	-- Тело: таз и цепь до головы. Лежащее тело само находит, какой точкой касается снега.
+	local seat = c.home[d.root]
+	local level = CFrame.identity
+	local function chain(y: number)
+		Puppet.start(d, base * CF(V3(v.body.X, y, v.body.Z) + seat) * level * euler(v.turn), dt)
+		for _, name in of.spine do
+			Puppet.put(d, name, euler(v.rot[name] or Vector3.zero))
+		end
+	end
+	chain(v.body.Y)
+	if v.low > 0 then
+		-- Нижняя точка зада и нижняя точка груди: тело ложится на обе, а не висит на одной.
+		local function lowest(): (Vector3, Vector3)
+			local back, front = V3(0, 1e9, 0), V3(0, 1e9, 0)
+			for name, list in of.hull do
+				local at = base:ToObjectSpace(d.at[name])
+				for _, p in list do
+					local q = at * (p * S - c.home[name])
+					if name == d.root then
+						back = if q.Y < back.Y then q else back
+					else
+						front = if q.Y < front.Y then q else front
+					end
+				end
+			end
+			return back, front
+		end
+		for _ = 1, 3 do
+			local back, front = lowest()
+			local way1 = V3(front.X - back.X, 0, front.Z - back.Z)
+			if way1.Magnitude > 0.5 * S then
+				level = CFrame.fromAxisAngle(way1.Unit:Cross(Vector3.yAxis), -math.atan2(front.Y - back.Y, way1.Magnitude) * v.low) * level
+				chain(v.body.Y)
+			end
+		end
+		local back, front = lowest()
+		chain(v.body.Y - (min(back.Y, front.Y) + 0.12) * v.low)
+	end
+	-- Взгляд: голова сама доворачивает к точке, шея берёт треть.
+	local k = if way.lookK then (Puppet.at(way.lookK, t)) else 0
+	if way.look and k > 0.001 then
+		local goal = along(t, way.look, function(key: Key): Vector3
+			return Cuddle.where(c, key)
+		end)
+		for pass, name in { "Neck", "Head" } do
+			local i = rig.index[name]
+			if i then
+				local node = (rig.nodes :: any)[i]
+				local up = d.at[(rig.nodes :: any)[node.parent].name]
+				local at = d.at[name]
+				local head = d.at.Head
+				local now, want = head.LookVector, (goal - head.Position).Unit
+				local axis = now:Cross(want)
+				local angle = math.atan2(axis.Magnitude, now:Dot(want))
+				if axis.Magnitude > 1e-4 then
+					local turn = CFrame.fromAxisAngle(axis.Unit, min(angle, if pass == 1 then 0.6 else 1.1) * k * (if pass == 1 then 0.4 else 1))
+					local rot = up.Rotation:Inverse() * (turn * at.Rotation)
+					Puppet.put(d, name, rot)
+					if name == "Neck" then
+						Puppet.put(d, "Head", euler(v.rot.Head or Vector3.zero))
+					end
+				end
+			end
+		end
+	end
+	-- Остальное, чему заданы ключи: челюсть, уши, хвосты, крылья. Родители раньше детей: так они лежат в модели.
+	for _, node in rig.nodes :: any do
+		local r = v.rot[node.name]
+		if r and not d.at[node.name] then
+			Puppet.put(d, node.name, euler(r))
+		end
+	end
+
+	local function raise(bone: string, tip: Vector3, gap: number)
+		local at = d.at[bone]
+		local high = base:PointToObjectSpace(at.Position + tip).Y - gap
+		if high < 0 then
+			local flat = V3(tip.X, 0, tip.Z)
+			local axis = if flat.Magnitude > 0.05 then flat.Unit:Cross(Vector3.yAxis) else at.RightVector
+			local level = tip.Y - high
+			local angle = math.asin(clamp(level / tip.Magnitude, -1, 1)) - math.asin(clamp(tip.Y / tip.Magnitude, -1, 1))
+			local up = d.at[(rig.nodes :: any)[(rig.nodes :: any)[rig.index[bone]].parent].name]
+			Puppet.put(d, bone, up.Rotation:Inverse() * CFrame.fromAxisAngle(axis, angle) * at.Rotation)
+			for _, node in rig.nodes :: any do -- кости дальше по хвосту стоят уже от новой
+				local mine = node.parent and (rig.nodes :: any)[node.parent].name == bone
+				if mine and d.rot[node.name] then
+					Puppet.put(d, node.name, d.rot[node.name])
+				end
+			end
+		end
+	end
+	-- Голова лежит на снегу, а не в нём: шею поднимает самая низкая точка головы.
+	if v.low > 0 and of.head then
+		for _ = 1, 4 do -- подняли одну точку, ниже может оказаться другая
+			local deep, tip = 1e9, Vector3.zero
+			for _, p in of.head do
+				local q = Cuddle.on(c, "Head", p)
+				if q.Y < deep then
+					deep, tip = q.Y, q
+				end
+			end
+			raise("Neck", tip - d.at.Neck.Position, -0.1)
+		end
+	end
+	for _, x in of.drag or {} do
+		raise(x[1], d.at[x[1]]:VectorToWorldSpace(x[2] * S), x[3] or 0.3)
+	end
+
+	-- Лапы.
+	for name, keys in way.feet do
+		local l = d.limbs[name]
+		if not l then
+			continue
+		end
+		local three3 = name .. "3"
+		local ankle = c.home[three3]
+		local function spot(key: Key): Vector3
+			if key[2] == "s" then
+				return base * (stance(c, key) * V3(ankle.X + (key.dx or 0), ankle.Y, ankle.Z + (key.dz or 0)))
+			end
+			return Cuddle.where(c, key)
+		end
+		local function facing(key: Key): CFrame
+			if key[2] == "s" then
+				return base.Rotation * A(0, key[5] or 0, 0) * A(key.pitch or 0, 0, 0)
+			end
+			return d.at[key[2]].Rotation * CFrame.fromEulerAnglesYXZ(key.pitch or 0, key.yaw or 0, key.roll or 0)
+		end
+		local at, b, e, u = along(t, keys, spot)
+		local face = if b == e or e.stay then facing(b) else facing(b):Lerp(facing(e), ease(u))
+		local more = v.feet[name]
+		if more then
+			at += (if more.frame then d.at[more.frame].Rotation else base.Rotation) * (more.move or Vector3.zero)
+			face *= more.turn or CFrame.identity
+		end
+		-- Лапа не уходит в снег ни пяткой, ни вытянутым носком.
+		local nose = 0
+		for _, x in { -0.5, 0.5 } do
+			nose = min(nose, (face * V3(x * S, -ankle.Y, -of.toe * S)).Y, (face * V3(x * S, -ankle.Y, 0.45 * S)).Y)
+		end
+		at = V3(at.X, max(at.Y, base.Y + of.paw * S * (1 + 0.7 * v.low), base.Y - nose), at.Z)
+		local onFoot = b[2] == "s" and (b == e or e.stay)
+		c.touch[name] = onFoot and not (more and more.move and more.move.Y > 0.02)
+		-- Стоящая лапа не тянется дальше своей длины: отрывает пятку и катится на пальцы.
+		if onFoot then
+			local from = (d.at[l.up] * l.joint).Position
+			local toe = V3(0, -ankle.Y, -of.toe * S)
+			local pivot = at + face * toe
+			if (at - from).Magnitude > (l.l1 + l.l2) * 0.985 then
+				local least, most = 0, 0.84
+				for _ = 1, 8 do
+					local mid = (least + most) / 2
+					if (pivot - (face * A(-mid, 0, 0)) * toe - from).Magnitude > (l.l1 + l.l2) * 0.985 then
+						least = mid
+					else
+						most = mid
+					end
+				end
+				face *= A(-most, 0, 0)
+				at = pivot - face * toe
+			end
+		end
+		Puppet.reach(d, name, face.Rotation + at, (if onFoot or b[2] == "s" and e[2] == "s" then base.Rotation * A(0, v.turn.Y, 0) else d.at[l.up].Rotation):VectorToWorldSpace(of.poles[name]), 0)
+	end
+	-- Начало: перетекает из той позы, в которой его застали.
+	if c.from and c.real < BLEND then
+		local w = 1 - ease(c.real / BLEND)
+		for _, node in rig.nodes :: any do
+			local from = c.from[node.name]
+			if from and node.parent then
+				d.rot[node.name] = (d.rot[node.name] or CFrame.identity):Lerp(from, w)
+			end
+		end
+		d.at[d.root] = d.at[d.root]:Lerp(base * (c.first :: CFrame), w)
+	end
+	Puppet.finish(d, dt)
+
+	-- Веки.
+	local shut = (if way.eyes then (Puppet.at(way.eyes, t)) else 0) > 0.5 or (t * 0.37 + 0.2) % 1 < 0.035
+	if shut ~= c.mark.shut then
+		c.mark.shut = shut
+		for _, p in rig.model:GetDescendants() do
+			if p:IsA("BasePart") and p.Name == "GlowEye" then
+				p.Transparency = if shut then 1 else 0
+			end
+		end
+	end
+
+	if c.man then
+		Cuddle.human(c, c.man, v, t)
+	end
+	while way.cues[c.cue] and t >= way.cues[c.cue][1] do
+		local cue = way.cues[c.cue]
+		c.cue += 1
+		if t - cue[1] < 0.5 then
+			cue[2](c)
+		end
+	end
+	c.done = t >= way.long
+end
+
+-- Где сейчас точка ключа.
+function Cuddle.where(c: Scene, k: Key): Vector3
+	local frame = k[2]
+	if frame == "w" then
+		return c.base * V3(k[3], k[4], k[5])
+	elseif frame == "l" or frame == "r" then
+		local man = c.man :: Man.Man
+		local side = if frame == "l" then "L" else "R"
+		return Man.shoulder(man, side) + man.chest:VectorToWorldSpace(V3(k[3] * (if frame == "l" then -1 else 1), k[4], k[5]))
+	elseif frame == "h" then -- голова игрока
+		return (c.man :: Man.Man).head * V3(k[3], k[4], k[5])
+	end
+	local at = Cuddle.on(c, frame, V3(k[3], k[4], k[5]))
+	local n: Vector3? = k.n
+	return if n and k.up then at + c.doll.at[frame]:VectorToWorldSpace(n.Unit) * (k.up :: number) else at
+end
+
+-- Где зверь остался стоять: отсюда он живёт дальше.
+function Cuddle.last(c: Scene): CFrame
+	local at, turn = three(c.way.body, c.t), three(c.way.turn, c.t)
+	return c.base * CF(at.X, 0, at.Z) * A(0, turn.Y, 0)
+end
+
+-- Камера игрока: { секунда, откуда x y z, куда x y z, угол }. Едет одной кривой, без стыков.
+function Cuddle.camera(c: Scene): (CFrame, number)
+	local keys = c.way.cam :: any
+	local a, b, f = {}, {}, {}
+	for i, k in keys do
+		a[i], b[i], f[i] = { k[1], k[2], k[3], k[4] }, { k[1], k[5], k[6], k[7] }, { k[1], k[8] }
+	end
+	local from, to = V3(Puppet.at(a, c.t)), V3(Puppet.at(b, c.t))
+	return c.base * CFrame.lookAt(from, to), (Puppet.at(f, c.t))
+end
+
+function Cuddle.human(c: Scene, man: Man.Man, v: any, t: number)
+	local base, way = c.base, c.way.man :: any
+	local a, r = v.man.at, v.man.turn
+	local pelvis = base * CF(a.X, man.stand - 0.09 + a.Y, a.Z) * CFrame.fromEulerAnglesYXZ(r.X, r.Y, r.Z)
+	-- Стопы. Шагающая нога идёт дугой, руки качаются против ног.
+	local feet: any, swing = {}, {}
+	for _, side in { "L", "R" } do
+		local keys = c.feet[side]
+		local function spot(k: Key): Vector3
+			return base * V3(k[3], 0, k[4])
+		end
+		local at, b, e, u = along(t, keys, spot)
+		local yaw = (b[5] or 0) + ((e[5] or 0) - (b[5] or 0)) * ease(u)
+		local _, turn = base:ToEulerAnglesYXZ()
+		local moving = b ~= e and not e.stay
+		c.touch[side .. "F"] = not moving
+		local more = v.feet[side .. "F"]
+		if more and more.Y > 0.02 then
+			c.touch[side .. "F"] = false
+		end
+		feet[side] = { at = if more then at + more else at, yaw = turn + yaw, roll = if moving then (0.5 * sin(pi * min(1, u / 0.7)) ^ 2 - 0.16 * sin(pi * clamp((u - 0.6) / 0.4, 0, 1)) ^ 2) * (e.soft or 1) else 0 }
+		swing[side] = -pelvis:PointToObjectSpace(at).Z
+	end
+	-- Грудь нужна раньше рук: их точки считаются от плеч.
+	local chest = CFrame.fromEulerAnglesYXZ(v.man.chest.X + 0.012 * sin(t * 2.1), v.man.chest.Y, v.man.chest.Z)
+	local waist = man.waist
+	local function torso()
+		local low = if man.root then pelvis * man.root.base * man.root.own else pelvis
+		man.chest = if waist then low * CF(waist.at) * chest * waist.base.Rotation * waist.own else pelvis
+	end
+	torso()
+	-- Рука не достаёт до шерсти: к ней подаётся всё тело. Отпускает плавно, иначе после касания тело отскакивало бы.
+	local high, was, lean = 0, 0, Vector3.zero
+	local left: Vector3 = (c.mark.lean or Vector3.zero) * exp(-c.dt * 7)
+	for _ = 1, 3 do
+		local push = Vector3.zero
+		for _, side in { "L", "R" } do
+			local l = man.limbs[side .. "H"]
+			local at, b, e, u = along(t, way[side], function(k: Key): Vector3
+				return Cuddle.where(c, k)
+			end)
+			local w = (if b.n then 1 - ease(u) else 0) + (if e.n then ease(u) else 0)
+			local to = at - Man.shoulder(man, side)
+			local over = to.Magnitude - (l.l1 + l.l2 + 0.12)
+			if over > 0 and w > 0 then
+				push += to.Unit * min(over, 1) * w
+			end
+		end
+		if push.Magnitude < 0.01 then
+			break
+		end
+		high = min(high + max(push.Y, 0) * 0.5, 0.14) -- вверх только на носках
+		local move = V3(push.X, high - was + min(push.Y, 0) * 0.5, push.Z)
+		lean += move
+		pelvis += move
+		was = high
+		torso()
+	end
+	if lean.Magnitude < left.Magnitude then
+		pelvis += left - lean
+		lean = left
+		torso()
+	end
+	c.mark.lean = lean
+	local hands: any = {}
+	for _, side in { "L", "R" } do
+		local at, b, e, u = along(t, way[side], function(k: Key): Vector3
+			return Cuddle.where(c, k)
+		end)
+		local w = if b == e then 1 else ease(u)
+		c.touch[side .. "H"] = b.n and e.n and b[2] == e[2] and b[2] ~= "l" and b[2] ~= "r" and b[2]
+		local function normal(k: Key): Vector3?
+			local n: Vector3?, own = k.n, c.doll.at[k[2]]
+			return n and (if own then own elseif k[2] == "w" then base else man.chest):VectorToWorldSpace(n)
+		end
+		local n0, n1 = normal(b), normal(e)
+		local n: Vector3? = if n0 and n1 then n0:Lerp(n1, w) else n1 or n0
+		local turn = (if b.n then 1 - w else 0) + (if e.n then w else 0)
+		-- Свободная рука качается против своей ноги.
+		local free: number = (if b[2] == "l" or b[2] == "r" then 1 - w else 0) + (if e[2] == "l" or e[2] == "r" then w else 0)
+		local gone: number = swing[if side == "L" then "R" else "L"] - swing[side]
+		at += pelvis:VectorToWorldSpace(V3(0, 0.12 * abs(gone), -clamp(gone, -1.6, 1.6) * 0.42) * free)
+		local more = v.hands[side]
+		hands[side] = { at = if more then at + more else at, n = n, turn = turn, pole = e.pole or b.pole }
+	end
+	local gaze = along(t, way.gaze, function(k: Key): Vector3
+		return Cuddle.where(c, k)
+	end)
+	Man.pose(man, { pelvis = pelvis, chest = chest, gaze = gaze, nod = v.man.nod.X, tilt = v.man.nod.Z, hands = hands, feet = feet }, c.dt)
+end
+
+return Cuddle

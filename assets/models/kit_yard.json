@@ -1,0 +1,125 @@
+{
+ "id": "kit_yard",
+ "kit": true,
+ "assetId": 92736492157270,
+ "mark": "d3b69c5a7008",
+ "slots": {
+  "Snow": "#F6FBFF",
+  "Snow2": "#C4DCFB",
+  "Snow3": "#A3C6F2",
+  "Log": "#B06A36",
+  "Log2": "#D08C4A",
+  "End": "#F2CB8C",
+  "Dark": "#4A2A20",
+  "Red": "#E8414F",
+  "Red2": "#A3264A",
+  "Gold": "#FFC53A",
+  "Rope": "#E6CB92",
+  "Rope2": "#C79E5E",
+  "Cream": "#FFF0D2",
+  "Blue": "#3F7DE6",
+  "Blue2": "#294894",
+  "Nose": "#2B3460",
+  "Stone": "#8C9ABA",
+  "Stone2": "#606D92",
+  "Fish": "#6FC4F2",
+  "Fish2": "#E9F7FF",
+  "Berry": "#F2356C",
+  "Leaf": "#36A468",
+  "Night": "#31204A",
+  "Glow": "#FFB347",
+  "GlowWarm": "#FFD98A"
+ },
+ "props": {
+  "yard_den": {
+   "size": [
+    26.04,
+    15.0,
+    26.06
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 2485
+  },
+  "yard_bed": {
+   "size": [
+    9.91,
+    2.21,
+    9.7
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 1932
+  },
+  "yard_bowl": {
+   "size": [
+    10.44,
+    5.87,
+    3.62
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 1192
+  },
+  "yard_rail": {
+   "size": [
+    10.02,
+    3.49,
+    2.33
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 916
+  },
+  "yard_mound": {
+   "size": [
+    23.05,
+    2.92,
+    23.0
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 588
+  },
+  "yard_ball": {
+   "size": [
+    3.0,
+    3.12,
+    3.0
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 248
+  }
+ }
+}

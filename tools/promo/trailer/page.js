@@ -24,7 +24,7 @@ function make(d) {
   if (k[0] == 's') { defs[id] = { model: k.slice(2), scale: z, look: h, glow: gl, tr }; objs[id] = new T.Group(); S.add(objs[id]); return; }
   const o = window.piece(k == 'o' ? 'b' : k, c, z, h, tr, neon);
   if (k == 'o') { o.geometry = ball; o.material.flatShading = false; }
-  if (k == 'h') { o.geometry = head; o.material = new T.MeshStandardMaterial({ color: '#' + h, roughness: .7 }); const f = new T.Mesh(head, new T.MeshStandardMaterial({ map: face, transparent: true, roughness: .5, polygonOffset: true, polygonOffsetFactor: -2 })); f.receiveShadow = true; o.add(f); }
+  if (k == 'h') { o.geometry = head; o.material = new T.MeshStandardMaterial({ color: '#' + h, roughness: .7 }); const f = new T.Mesh(head, new T.MeshStandardMaterial({ map: face, transparent: true, roughness: .5, polygonOffset: true, polygonOffsetFactor: -2 })); f.receiveShadow = true; o.add(f); o.visible = !(tr > .98); }
   if (neon) lit(o.material);
   o.userData.z = o.userData.u; objs[id] = o; S.add(o);
 }

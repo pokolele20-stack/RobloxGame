@@ -1,0 +1,82 @@
+-- Двор, настоящий код Yard внутри лагеря: SCENE=yard strip.sh wide_10_20 (вид, с какой секунды дня, по какую), pet_chief (поглаживание целиком, камера игры). _hz24, _hz60 другая частота.
+local arg = "--ARG"
+local view, one, two = string.match(arg, "^(%a+)_(%w+)_?(%d*)")
+local hz = tonumber(string.match(arg, "hz(%d+)") or "") or 30
+local Yard, Rules, Plots, Cuddle = mod("Yard"), require(Shared.Yard), require(Shared.Plots), mod("Cuddle")
+local V3 = Vector3.new
+_G.Near = 130
+env.view = Vector2.new(1500, 700)
+if string.find(arg, "phone") then env.view = Vector2.new(844, 390) end
+local now = 0
+Yard.now = function() return now end
+local function at(clock) now = clock - 17 end -- площадка 1
+if view == "pet" then at(tonumber(({ chief = 31, guard = 1, imp = 44 })[one]) or 0) else at((tonumber(one) or 0) - 1.2) end
+local pets, t = team({ "sun_lion:normal:600", "snow_markhor:normal:80" })
+State.set(state({ speed = 9e6, best = 40000, rebirths = 2, pets = pets, team = t, tread = 4, runs = 20, hatched = 20, settings = { mill = true } }))
+me.attrs.Best, me.attrs.Home = 40000, "storm_wolf:normal:10,moss_shoebill:normal:10,frost_jerboa:normal:10"
+me.UserId = 1
+World.init() Hud.init() Windows.init() Camp.build() Yard.init()
+World.zone(1)
+char:Destroy()
+real.Name = "Me" real.Parent = WS me.Character = real
+local base = Plots.frame(1)
+real:PivotTo(base * CFrame.new(3, 3.4, 44) * CFrame.Angles(0, math.pi, 0))
+real.HumanoidRootPart.Anchored = true
+local cam = WS.CurrentCamera
+local VIEW = { stop = { V3(1, 10, 31), V3(1, 3.5, 60), 60 }, wide = { V3(8, 17, 41), V3(-3, 2.5, 72), 72 }, fire = { V3(-6, 8, 44), V3(12, 5, 66), 55 }, hill = { V3(-2, 7, 66), V3(18, 9, 94), 58 }, side = { V3(33, 11, 46), V3(-6, 4, 66), 60 }, top = { V3(0, 95, 73), V3(0, 0, 74), 50 }, gate = { V3(3, 9.5, 28), V3(0, 6, 60), 70 } }
+local ready = false
+local function lens()
+	if view == "pet" and ready then return end
+	local v = VIEW[view] or VIEW.wide
+	cam.CameraType = Enum.CameraType.Scriptable
+	cam.CFrame, cam.FieldOfView = CFrame.lookAt((base * CFrame.new(v[1])).Position, (base * CFrame.new(v[2])).Position), v[3]
+end
+local function step(dt)
+	now += dt tapeClock += dt
+	World.update(dt) lens() Camp.update(dt, true) Yard.tick(dt) lens() FxRec.update(dt) Rig.flush()
+end
+lens()
+do -- дальнего в кадре не видно, а запись перебирает всё на каждом кадре
+	local mid = (base * CFrame.new(0, 0, 60)).Position
+	Camp.update(1 / 30, true)
+	for _, p in Rig.root:GetDescendants() do
+		if p:IsA("BasePart") and p.Anchored and ((p.Position - mid) * V3(1, 0, 1)).Magnitude - math.max(p.Size.X, p.Size.Z) / 2 > 75 and not p:FindFirstAncestor("Yards") and not (p:FindFirstAncestorWhichIsA("Model") and p:FindFirstAncestorWhichIsA("Model"):GetAttribute("Skin")) then p:Destroy() end
+	end
+end
+for _ = 1, 36 do step(1 / 30) end -- достроился
+ready = true
+_G.Mark = function(f)
+	local y = Yard.all[me]
+	f.p = { t = now + 17, pets = {} }
+	for _, pet in y.pets do
+		local k = {} for _, n in pet.rig.nodes do local w = { n.world:GetComponents() } for i = 1, 12 do w[i] = math.floor(w[i] * 1e4 + 0.5) / 1e4 end k[n.name] = w end
+		f.p.pets[pet.role] = { k, pet.c, if pet.hold then 1 else 0, pet.busy }
+	end
+	local b = { base:GetComponents() } f.p.base = b
+	local s = y.scene
+	local parts = {}
+	for _, o in (if s then s.double.model else real):GetChildren() do if o:IsA("BasePart") then local w = { o.CFrame:GetComponents() } for i = 1, 12 do w[i] = math.floor(w[i] * 1e4 + 0.5) / 1e4 end parts[o.Name] = w end end
+	f.p.man = parts
+end
+local STEP = 1 / hz
+if view == "pet" then
+	-- Игрок подошёл сам: с той стороны, откуда вход во двор.
+	local pet = Yard.all[me].by[one]
+	local p = base:PointToObjectSpace(pet.at.Position)
+	local to = (V3(2, 0, 46) - V3(p.X, 0, p.Z)).Unit * 10.5
+	local p1 = p + to
+	real:PivotTo(CFrame.lookAt((base * CFrame.new(p1.X, 3.4, p1.Z)).Position, (base * CFrame.new(p.X, 3.4, p.Z)).Position))
+	cam.CFrame = CFrame.lookAt((real:GetPivot() * CFrame.new(0, 5.5, 11.5)).Position, (real:GetPivot() * CFrame.new(0, 1.5, 0)).Position) cam.FieldOfView = 70
+	for _ = 1, 6 do step(STEP) snap() end
+	me.attrs.Yard = nil
+	Yard.pet(me, one)
+	me.attrs.Yard = `0:{now + 17}`
+	local n = 0
+	while (Yard.busy() or n < 10) and n < hz * 20 do n += 1 step(STEP) snap() end
+	me.attrs.Yard = Rules.go(1, pet.c, now)
+	for _ = 1, hz do step(STEP) snap() end
+else
+	local long = if two ~= "" then tonumber(two) - tonumber(one) else 5
+	for _ = 1, long * hz do step(STEP) snap() end
+end
+return tapeOut()

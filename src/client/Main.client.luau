@@ -38,6 +38,7 @@ local Controls = require(script.Parent.Controls)
 local Rig = require(script.Parent.Rig)
 local Sound = require(script.Parent.Sound)
 local Snow = require(script.Parent.Snow)
+local Yard = require(script.Parent.Yard)
 local L = require(script.Parent.L10n)
 
 local player = Env.player
@@ -57,6 +58,7 @@ Guide.init()
 Offer.init()
 Duel.init()
 Snow.init()
+Yard.init()
 PairView.init()
 Hud.show(false)
 pcall(function()
@@ -210,7 +212,7 @@ AdminPanel.film = function()
 	end)
 end
 Hud.train_ = function(uid: string)
-	if Snow.frozen() or starting or Hud.training or RunView.active or Film.active or World.indoors then
+	if Snow.frozen() or Yard.busy() or starting or Hud.training or RunView.active or Film.active or World.indoors then
 		return
 	end
 	Windows.close()
@@ -219,7 +221,7 @@ Hud.train_ = function(uid: string)
 	Drill.start(uid)
 end
 Hud.mill_ = function(lesson: boolean?)
-	if Snow.frozen() or starting or Hud.training or RunView.active or Film.active or World.indoors then
+	if Snow.frozen() or Yard.busy() or starting or Hud.training or RunView.active or Film.active or World.indoors then
 		return
 	end
 	Hud.closeResult()
@@ -301,6 +303,7 @@ RunService.RenderStepped:Connect(function(real: number)
 		end
 	end
 	Camp.update(dt, not RunView.active and not Hud.training)
+	Yard.tick(dt)
 	if not RunView.active and not Film.active and not Hud.training then
 		Hud.campUpdate(dt)
 		Windows.update()
