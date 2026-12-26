@@ -186,7 +186,7 @@ local ACTS: { [string]: Act } = {
 		{ 0.21, { x = 0.1, y = -0.32, lean = -0.14, twist = 0.1, gz = -1.28, hy = 1.72, roll = 0.02 } },
 		{ 0.35, { x = 0.42, y = -0.36, lean = 0.16, twist = -0.45, gx = 0.2, gy = 0.35, gz = -1.42, hy = 0.5, he = 0.66, yaw = -0.16 } },
 		{ 0.5, { x = 0.5, y = -0.55, lean = 0.2, twist = -0.68, gx = 0.42, gy = 0.12, gz = -1.25, hy = -0.3, he = 0.45, yaw = -0.36, roll = -0.08 } },
-		{ 0.75, { x = 0.32, y = -0.38, lean = 0.08, twist = -0.5, gx = 0.35, gy = 0, gz = -1.32, hy = -0.1, he = 0.62, yaw = -0.24, roll = -0.04 } },
+		{ 0.75, { x = 0.32, y = -0.38, lean = 0.08, twist = -0.5, gx = 0.35, gy = 0.15, gz = -1.42, hy = -0.1, he = 0.62, yaw = -0.24, roll = -0.04 } },
 		{ 1.02, { x = 0.1, y = -0.2, lean = 0, twist = -0.2, gx = 0.2, gy = -0.05, gz = -1.35, hy = 0.3, he = 0.95, yaw = 0, roll = 0 } },
 		-- Присел и вскинул сковороду над головой, дважды потряс.
 		{ 1.24, { y = -0.8, lean = 0.34, x = -0.05, gx = -0.45, gy = 0.1, gz = -1.3, hy = 0.8, he = 1, armR = 0.7, foldR = 1.5, wideR = 0.45 } },
@@ -223,7 +223,7 @@ local ACTS: { [string]: Act } = {
 		{ 2.2, { x = -0.42, roll = 0.28, twist = 0.42, lean = 0.14, turn = 0, neck = 0, armL = 0.5, foldL = 0.3, armR = 1.3, foldR = 1.8, wideR = 0 } },
 		{ 2.56, { x = -0.04, roll = 0, twist = 0, lean = 0.05, hipR = 1.35, kneeL = 1.2, kneeR = 1.05, armL = 0.9, foldL = 0.7, armR = 1.35, foldR = 1.6, wideR = 0.08 } },
 		{ 2.86, { own = 0 } },
-	}), leap = { from = 1, to = 1.2, push = 0.08, land = 0.07, up = false }, sit = 1.02, back = 2.36, over = 2.86 },
+	}), leap = { from = 1, to = 1.2, push = 0.08, land = 0.07, up = false }, sit = 1.02, back = 2.3, over = 2.86 },
 }
 
 ---------------------------------------------------------------------------
@@ -551,7 +551,7 @@ function Pan.pose(d: Double.Double, dt: number, sit: Film.Flat, root: CFrame, pa
 	local frame: CFrame = party.frame
 	local function foot(limb: string, side: number, on: number)
 		if not how and t > LEAP.from - 0.26 and t < LEAP.from then
-			Kit.hold(solver, limb, "push", frame * V3(-side * 0.6, 3.6, deck.feet.Z + 0.85), { up = frame:VectorToWorldSpace(V3(0, 0.75, 0.66)), soft = 0.12 })
+			Kit.hold(solver, limb, "push", frame * V3(-side * 0.6, 3.6, deck.feet.Z + 0.95), { up = frame:VectorToWorldSpace(V3(0, 0.75, 0.66)), soft = 0.12 })
 		elseif not down and t > on then
 			Kit.hold(solver, limb, "deck", frame * V3(-side * deck.feet.X, deck.feet.Y, deck.feet.Z), { up = frame.UpVector, soft = 0.15, lift = 0.4 })
 		end
