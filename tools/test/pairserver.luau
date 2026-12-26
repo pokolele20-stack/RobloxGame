@@ -134,10 +134,11 @@ before = count(a, "Pair.Help") call(c, "Pair.Hit", 2) call(a, "Pair.Hit", 2) che
 -- Пассажир вышел на ходу
 Runs.leave(a) check("снова вместе", board2().ok) call(a, "Pair.Ready") call(b, "Pair.Ready") now += 5 table.clear(signals) had = Cur.Get(b, "Coins")
 local function at(t, x) return math.abs(t - x) < 1 / 120 end
-s = ride(10, function(t) if at(t, 7) then r = call(b, "Pair.Leave") elseif at(t, 8) then return 4 end return nil end)
+s = ride(8.2, function(t) if at(t, 7) then r = call(b, "Pair.Leave") elseif at(t, 8) then return 4 end return nil end)
 check("вышел на ходу: прыгает на хранителя, каюр едет дальше", r.ok and r.data == true and count(a, "Pair.Off") == 1 and last(a, "Pair.Off") == true and Runs.isRunning(a), r.code or r.data)
 e = last(b, "Pair.End") check("прыгнувшему заплатили сразу", e and e.gone and e.coins > 0 and Cur.Get(b, "Coins") - had == e.coins, e and e.coins)
-check("хранитель отстал одинаково у каюра и на сервере", s.aid > 0 and Runs.sim(a).aid == s.aid and Runs.sim(a).lead == s.lead and Runs.sim(a).d == s.d, `{s.aid} и {Runs.sim(a).aid}`)
+-- Последние кадры каюр ещё не прислал: за них отставание чуть израсходовано.
+check("хранитель отстал одинаково у каюра и на сервере", s.aid > 0 and math.abs(Runs.sim(a).aid - s.aid - Sim.SHOVE * (s.t - Runs.sim(a).t)) < 0.01, `{s.aid} и {Runs.sim(a).aid}`)
 check("сторож молчит", next(signals) == nil, next(signals))
 check("пока летит, другой заезд не начнёт", call(b, "Run.Start").code == "Busy" and b:GetAttribute("Rides") == 1)
 before = count(a, "Pair.Help") local thrown = count(a, "Pair.Thrown") now += 2 call(b, "Pair.Hit", 1) call(b, "Pair.Throw", 1, 0, 0) call(b, "Pair.Jump") check("в полёте не кидается и не спасает", count(a, "Pair.Help") == before and count(a, "Pair.Thrown") == thrown and count(a, "Pair.Save") == 0)
@@ -145,7 +146,7 @@ r = call(b, "Pair.Leave") check("досмотрел: свободен, втор�
 r = call(b, "Pair.Leave") check("третий раз выходить неоткуда", not r.data and count(a, "Pair.Off") == 1 and count(b, "Pair.End") == 1)
 call(a, "Run.Finish", sentAll, buffer.create(8)) check("второго итога вышедшему нет", count(b, "Pair.End") == 1 and Cur.Get(b, "Coins") - had == e.coins)
 check("снова вместе", board2().ok) call(a, "Pair.Ready") call(b, "Pair.Ready") now += 5 table.clear(signals)
-s = ride(9, function(t) if at(t, 7) then return 4 end return nil end) check("прыжка не было, а в ленте есть: не засчитан и виден сторожу", signals.help == 1 and Runs.sim(a).aid == 0 and s.aid > 0, Runs.sim(a).aid) Runs.leave(a)
+s = ride(7.2, function(t) if at(t, 7) then return 4 end return nil end) check("прыжка не было, а в ленте есть: не засчитан и виден сторожу", signals.help == 1 and Runs.sim(a).aid == 0 and s.aid > 0, Runs.sim(a).aid) Runs.leave(a)
 -- Каюр спрыгнул сам
 check("снова вместе", board2().ok) call(a, "Pair.Ready") call(b, "Pair.Ready") now += 5 table.clear(signals) had = Cur.Get(b, "Coins") cash = Cur.Get(a, "Coins")
 s = ride(20, function(t) if at(t, 12) then return "quit" end return nil end)

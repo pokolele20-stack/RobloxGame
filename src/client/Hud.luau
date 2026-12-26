@@ -577,9 +577,9 @@ local function buildRide()
 	refs.combo = Ui.text(safe, "", UDim2.new(1, -84, 0, 98), UDim2.fromOffset(240, 30), 26, { anchor = V2(1, 0), align = RIGHT, over = true, color = C.yellow })
 	refs.comboScale = Ui.scale(refs.combo)
 	-- Закончить заезд самому. Далеко от больших пальцев и с вопросом.
-	refs.bail = Ui.sure(safe, L.t("jump_off"), L.t("jump_sure"), UDim2.new(1, -22, 0, 136), UDim2.fromOffset(136, 46), function()
+	refs.bail = Ui.sure(safe, L.t("jump_off"), L.t("jump_sure"), UDim2.new(1, -22, 0, 136), UDim2.fromOffset(164, 60), function()
 		Hud.bail_()
-	end, { anchor = V2(1, 0), px = 22 })
+	end, { anchor = V2(1, 0), px = 27 })
 	refs.bail.frame.Name, refs.bail.frame.Visible = "Bail", false
 	-- Рывок и прыжок. Рывок наливается цветом снизу, пока копятся силы.
 	local nitro = big(ride, L.t("mush"), "Shift", "rush", 0, UDim2.new(1, -26, 1, -24), 160, C.slate, function()

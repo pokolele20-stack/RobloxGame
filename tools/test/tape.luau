@@ -126,7 +126,7 @@ do
 	local stats, still = Balance.runStats(1e6, {}, Balance.sledList[1]), { steer = 0, jump = false, nitro = false }
 	for _, how in { "ride", "race", "intro" } do
 		local s = Sim.new(5, stats, how == "intro")
-		if how == "race" then s.race = { chunk = function() return {} end, pace = function() return 0 end } :: any end
+		if how == "race" then s.race = { time = 999, chunk = function() return {} end, pace = function() return 0 end } :: any end
 		for _ = 1, 300 do Tape.ride(s, 1 / 60, table.clone(still)) end
 		local d, coins = s.d, s.coins
 		local go = table.clone(still) go.quit = true
@@ -135,8 +135,8 @@ do
 		assert(if how == "ride" then s.quit and not s.done and s.d == d and s.coins == coins else not s.quit and s.d > d, "досрочный конец: " .. how)
 	end
 	local hit, leap = Sim.new(5, stats, false), Sim.new(5, stats, false)
-	for _ = 1, Sim.DAZE do Sim.help(hit, 1) end
-	Sim.help(leap, 4)
+	for _ = 1, Sim.DAZE do Sim.help(hit, 1, {}) end
+	Sim.help(leap, 4, {})
 	assert(leap.aid > 0 and leap.aid <= Sim.STAGGER and leap.aid < hit.aid and leap.dazed == 0, `прыжок друга {leap.aid}, пять снежков {hit.aid}`)
 end
 assert(not Tape.valid("строка") and not Tape.valid(buffer.create(4)) and not Tape.valid(buffer.create(14)) and not Tape.valid(buffer.create(4096)) and Tape.valid(buffer.create(8)), "проверка куска")

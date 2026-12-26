@@ -50,7 +50,7 @@ local function step(rec)
 			local d = Path3.START_Z - p.Z
 			local big = if act.kind == "leap" then 1 else 0.36
 			cam.FieldOfView = 55
-			cam.CFrame = CFrame.lookAt(Path3.frame(d + 6 * big, 46 * big, math.max(5, 0.6 * (p.Y - Path3.frame(d, 0).Y) + 3)).Position, p)
+			cam.CFrame = CFrame.lookAt(Path3.frame(d + (if act.kind == "leap" then 17 else 2.2), Path3.frame(d, 0):PointToObjectSpace(p).X + (if act.kind == "leap" then 30 else 16), math.max(5, 0.6 * (p.Y - Path3.frame(d, 0).Y) + 3)).Position, p)
 		end
 		snap()
 	end
@@ -136,10 +136,23 @@ elseif what == "bail" then
 	local function feed() while tape[i] and tape[i].t + 0.1 <= clock do if tape[i].name == "Pair.Drive" then on["Pair.Tape"](tape[i][1], tape[i][2]) end i += 1 end end
 	hold = if near then 14 else 70
 	ride(if guest or table.find(arg, "two") then true else nil)
-	go(9) Hud.bail_()
+	-- Рядом с воротами, обрывом и великаном спрыгнуть нельзя: ждёт, когда можно.
+	local function till() for k = 1, 900 do if Hop.on() then break end feed() if not tape[1] then Hud.bail_() end step() if k % 12 == 0 then task.wait() end end end
+	go(9)
+	if table.find(arg, "gui") then
+		-- shoot.sh pair:bail_1_start_gui[_phone][_ru]: кнопка на экране заезда и она же с вопросом.
+		local tail = (if table.find(arg, "phone") then "_phone" else "") .. (if table.find(arg, "ru") then "_ru" else "")
+		mod("Controls").device = function() return if table.find(arg, "phone") then "touch" else "keys" end
+		go(0.5) shot("bail_ride" .. tail)
+		local b = env.gui.Ride:FindFirstChild("Bail", true)
+		b:FindFirstChildWhichIsA("TextLabel", true).Text = mod("L10n").t("jump_sure")
+		shot("bail_sure" .. tail, "gui")
+		return done()
+	end
+	till()
 	if guest then
-		go(4) tape = wire wire = {} RunView.leave() clock = 0
-		ride(false) go(8.9, false, feed)
+		go(4) tape = wire wire = {} task.wait(2.5) clock = 0 act = nil -- итог и затемнение идут по настоящим часам
+		ride(false) go(6, false, feed) till()
 	end
 	go(3.4, true, feed)
 elseif what == "drive" then

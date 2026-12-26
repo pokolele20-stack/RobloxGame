@@ -104,7 +104,7 @@ local HUG = flat({ hip = { 1.05, 0.8 }, knee = { 0.95, 1.2 }, arm = { 1.75, 1.95
 -- Где на морде висит, от носа (Ammo.of): вправо, вверх, вперёд к саням, как широко разведены руки и насколько опущены. Мерки для роста 30, подобраны по замеру касания (touch.js).
 local GRIP: { [string]: { number } } = {
 	yeti_king = { -1.2, 1, -1.25, 0.85, 0 }, forest_leshy = { 0, 0.9, -3.1, 0.4, 0 }, crystal_dimetrodon = { 0, 2.6, -2.1, -0.4, 0.3 }, dune_ammit = { 0, 1.4, -4.1, 0.05, 0 },
-	candy_kraken = { 0, 1.1, 0.4, 0.8, 0 }, inferno_dragon = { 0, 2.4, -1.9, 0.35, 0.1 }, toxic_hydra = { 0, 2, -3, 0, 0.3 }, void_tarasque = { 0, 5.8, -3.6, 0.1, 0.1 },
+	candy_kraken = { 0, 1.1, 0.4, 0.8, 0 }, inferno_dragon = { 0, 2.4, -1.9, 0.35, 0.1 }, toxic_hydra = { 0, 2, -3, 0, 0.3 }, void_tarasque = { 0, 5.6, -3.6, 0.1, 0.1 },
 }
 local function grip(): CFrame
 	local g, K = GRIP[rig.id] or GRIP.yeti_king, rig.height / 30
