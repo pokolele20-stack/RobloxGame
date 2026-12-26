@@ -1,10 +1,13 @@
 -- Смена мест на горке: два экрана и сервер за сетью с дрожью. Ленту пишет то один, то другой, и физика у всех троих обязана совпасть до бита.
 -- Друг по дороге пропадает в любой миг: сани и лента остаются у того, кто есть. python3 tools/test/bundle.py tools/test/swaptape.luau && luau out/test.luau
 local Balance, Sim, Track, Tape, PT, Hills, Zones = require("Balance"), require("Sim"), require("Track"), require("Tape"), require("PairTape"), require("Hills"), require("Zones")
+local Foe = require("Foe")
+Foe.EVERY = { 2, 5 } -- чаще, чем в игре: на 24 секунды должно хватить
+local foes = 0
 local swaps, runs, dry, late, lost, kept, waits = 0, 0, 0, 0, 0, 0, {}
 local none = function() end
 local function same(a, b, what)
-	assert(a.d == b.d and a.x == b.x and a.coins == b.coins and a.lead == b.lead and a.hands == b.hands and a.t == b.t and a.caught == b.caught, `{what}: {a.d} и {b.d}, {a.t} и {b.t}, смен {a.hands} и {b.hands}`)
+	assert(a.d == b.d and a.x == b.x and a.coins == b.coins and a.lead == b.lead and a.hands == b.hands and a.foeId == b.foeId and a.aid == b.aid and a.t == b.t and a.caught == b.caught, `{what}: {a.d} и {b.d}, {a.t} и {b.t}, смен {a.hands} и {b.hands}`)
 end
 
 for n = 1, 72 do
@@ -12,7 +15,7 @@ for n = 1, 72 do
 	local fps = { ({ 30, 60, 144, 240 })[n % 4 + 1], ({ 60, 30, 75, 144 })[(n // 4) % 4 + 1] }
 	local home = 1 + n % 8
 	local stats = Balance.runStats(Zones.list[home].need * 4 + 500, { runners = 10 }, Balance.sledList[1 + n % 8])
-	local function new() local s = Sim.new(n * 91, stats, false, nil, home) s.d = Hills.list[home * 2 - 1].from - 500 return s end
+	local function new() local s = Sim.new(n * 91, stats, false, nil, home) s.d = Hills.list[home * 2 - 1].from - (if n % 3 == 0 then 1400 else 500) if n % 3 == 0 then Foe.begin(s) end return s end
 	-- Кто из троих что знает. sides[i].write: пишет ленту сам, иначе проигрывает reel.
 	local sides = { { s = new(), write = true, tape = Tape.new(), next = 0 }, { s = new(), write = false, reel = PT.new(), tape = Tape.new(), next = 0 } }
 	local server = { s = new(), wheel = 1, next = 1, log = {} }
@@ -63,7 +66,7 @@ for n = 1, 72 do
 			else post(2 + stay, function() sides[stay].alone = true end) end
 		end)
 	end
-	local over = 24
+	local over = if n % 3 == 0 then 38 else 24 -- смена не должна прийтись на самый конец
 	while clock < over do
 		clock += 1 / 480
 		if clock > quitAt and not gone then vanish(if n % 4 == 0 then 2 else 1) end
@@ -81,9 +84,13 @@ for n = 1, 72 do
 				if hill and not asked[hill.id] and not me.alone then asked[hill.id] = true post(2 + i, function() me.deal = hill.id end) end
 				if hill and me.deal == hill.id and Sim.canSwap(s) then input.swap, me.deal = 1, nil end
 				if me.regain then input.swap, me.regain = 2, nil end
+				if s.foe and s.foe.t > Foe.HIT and Foe.open(s.foe) and n % 2 == 1 then input.help = Foe.FACE end
+				local before = s.foe
 				local hands = s.hands
 				local long, eaten = Tape.write(me.tape, dt, dt, input)
 				Tape.ride(s, long, eaten)
+				assert(not (s.foe and s.swap), "глыба и смена мест вместе")
+				if s.foe and not before then foes += 1 end
 				if s.swap and Hills.flying(s.d) and not me.alone then
 					send(i)
 					local part, b = PT.flight(me.tape, s)
@@ -140,5 +147,5 @@ for n = 1, 72 do
 	if gone then lost += 1 assert(server.s.t > 12 or server.s.caught or server.s.done, `заезд {n} встал: {server.s.t}`) end
 	runs += 1
 end
-print(`заездов {runs}, смен руля {swaps}, с пропавшим другом {lost}, поводья подхвачены {kept}, после посадки не было запаса {dry} раз, отставание до {math.floor(late * 100) / 100} с`)
-assert(swaps > 30 and kept > 5, "мало случаев")
+print(`заездов {runs}, смен руля {swaps}, глыб {foes}, с пропавшим другом {lost}, поводья подхвачены {kept}, после посадки не было запаса {dry} раз, отставание до {math.floor(late * 100) / 100} с`)
+assert(swaps > 30 and kept > 5 and foes > 8, "мало случаев")

@@ -393,7 +393,7 @@ local function fill(c: Card, w: Want)
 		c.way = Ui.pic(c.finger, "arrow", UDim2.new(0.5, 0, 0.5, -2), UDim2.fromOffset(38, 38), Ui.INK, V2(0.5, 0.5));
 		(c.way :: GuiObject).Rotation = WAY[act] or 0
 	elseif act == "throw" then
-		c.key = Ui.sticker(c.icon, "snow_mitt", mid, UDim2.fromOffset(74, 74))
+		c.key = Ui.sticker(c.icon, w.pic or "snow_mitt", mid, UDim2.fromOffset(74, 74))
 	else -- нажимать нечего: галочка, а у прощённого удара щит
 		local pic = w.pic or (if act == "hold" then "rush" else "check")
 		Ui.pic(c.icon, pic, mid, UDim2.fromOffset(50, 50), if pic == "check" then C.leaf elseif pic == "rush" then Ui.INK else nil, V2(0.5, 0.5))
@@ -544,7 +544,7 @@ local function move(real: number, far: number)
 end
 
 -- Подсказки без правил --------------------------------------------------------
-type Tip = { act: string, text: string?, mark: BasePart? }
+type Tip = { act: string, text: string?, pic: string?, mark: BasePart? }
 local tip: { id: string, o: Tip, at: number }? = nil -- просили в этом кадре
 local shown: { [string]: number } = {} -- сколько секунд подсказка уже висела
 local known: { [string]: boolean } = {}
@@ -659,13 +659,13 @@ function Teach.update(real: number, s: Sim.State, on: boolean, guest: boolean, f
 			clear()
 		end
 	end
-	local wish = tip
+	local wish, pic = tip, nil :: string?
 	if wish and clock - wish.at > 0.1 or not on then
 		wish, tip = nil, nil
 	end
 	point(if wish and not l then wish.o.mark else nil)
 	if not act and wish then
-		act, line = wish.o.act, wish.o.text or L.t("t_" .. wish.id)
+		act, line, pic = wish.o.act, wish.o.text or L.t("t_" .. wish.id), wish.o.pic
 		local n = (shown[wish.id] or 0) + real
 		shown[wish.id] = n
 		if n > ENOUGH then
@@ -686,7 +686,7 @@ function Teach.update(real: number, s: Sim.State, on: boolean, guest: boolean, f
 	if done then
 		make("none", done.text, guest, done.pic)
 	elseif act then
-		make(act, line, guest)
+		make(act, line, guest, pic)
 	elseif card then
 		card.out = true
 	end
