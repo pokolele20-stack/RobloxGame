@@ -2180,7 +2180,11 @@ local function runs()
 	check("двойное нажатие начинает один заезд", n == 1, n)
 	check("окно не осталось поверх заезда", title() == nil, title())
 	check("сани едут с купленным", math.abs(C.sim.stats.cruise / State.data.stats.cruise - 1) < 0.01 and C.sim.stats.basket == State.data.stats.basket, Http:JSONEncode({ C.sim.stats, State.data.stats }))
-	answers("в заезде")
+	server.require(G.Push)("Announce"):Fire(player, { kind = "pass" })
+	server.require(G.Push)("Journey"):Fire(player, { step = 1, item = "treat", count = 1 })
+	check("в заезде: ответ на покупку виден", till(function() return shows(L.t("pass_wait"), "Pops") end, 1))
+	task.wait(1)
+	check("в заезде: доска награды ждёт конца", not holds(L.t("step_done"), "Pops"))
 	local under -- что закрыло хоть одну отметку тропы
 	for _, o in C.gui.Ride:FindFirstChild("Guard", true).Parent:GetChildren() do
 		under = under or covered(o)
