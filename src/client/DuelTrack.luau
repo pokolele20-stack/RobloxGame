@@ -16,6 +16,7 @@ local Make = require(script.Parent.Make)
 local Path = require(script.Parent.Path)
 local Rig = require(script.Parent.Rig)
 local TrackView = require(script.Parent.TrackView)
+local Trap = require(script.Parent.Trap)
 
 local DT = {}
 DT.GAP = 80 -- между осями дорожек
@@ -170,6 +171,8 @@ local function build(lane: Lane, chunk: Chunk)
 			view.model = TrackView.stand(id, math.min(Leap.HURDLE.block.top, Rig.tall(id)), at * CFrame.new(0, -0.3, 0) * CFrame.Angles(0, (item.id % 5 - 2) * 0.22, 0)).model
 		elseif item.kind == "roller" then
 			view.rig = Alive.lend(z.id .. "_r", Leap.HURDLE.roller.top)
+		elseif item.kind == "bar" then
+			view.model = TrackView.stand((Trap.BEAM :: any)[z.id], nil, at * CFrame.Angles(0, if item.id % 2 == 0 then math.pi else 0, 0)).model
 		elseif item.kind == "boost" then
 			view.model = TrackView.stand("boost", nil, at).model
 		elseif item.kind == "ramp" then
@@ -240,7 +243,7 @@ function DT.clear()
 		end
 	end
 	lanes = {}
-	Alive.duel = nil
+	Alive.duel, Path.flat = nil, false
 	TrackView.clear() -- прячет запас
 end
 
@@ -248,7 +251,7 @@ end
 function DT.start(race: number, mine: number, his: number, fore: number)
 	DT.clear()
 	seed = race
-	Alive.duel = { mine = mine, his = his, gap = DT.GAP }
+	Alive.duel, Path.flat = { mine = mine, his = his, gap = DT.GAP }, true
 	for side, world in { mine, his } do
 		lanes[side] = { side = side, zone = Zones.list[world], x = (side - 1) * DT.GAP, fore = if side == 2 then fore else 0, chunks = {}, views = {}, outer = { if side == 1 then -1 else 1 }, plain = false }
 		-- Камера на старте смотрит назад: дорога там уходит вдаль.
@@ -262,7 +265,7 @@ end
 -- Пустая поляна мира для награждения: одна дорожка, украшена с обеих сторон.
 function DT.stage(world: number)
 	DT.clear()
-	Alive.duel = { mine = world, his = world, gap = DT.GAP }
+	Alive.duel, Path.flat = { mine = world, his = world, gap = DT.GAP }, true
 	lanes[1] = { side = 1, zone = Zones.list[world], x = 0, fore = 0, chunks = {}, views = {}, outer = { -1, 1 }, plain = true }
 	for index = -1, 2 do
 		begin(lanes[1], index)

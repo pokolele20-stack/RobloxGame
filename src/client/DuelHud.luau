@@ -68,6 +68,12 @@ function DH.init()
 	layer, top = Ui.screen("Duel", 3)
 end
 
+-- Условия равны: одна строка под выбором мира, на вызове и на выезде.
+local function fair(parent: Instance, at: UDim2, wide: number, px: number, over: boolean?): TextLabel
+	local text = L.t("duel_fair")
+	return Ui.text(parent, text, at, UDim2.fromOffset(wide, px + 8), Ui.fitpx(text, wide - 4, px, true), { anchor = V2(0.5, 0), over = over })
+end
+
 -- Вызов пришёл. Карточка сверху, 15 секунд на ответ.
 local invite: ImageLabel? = nil
 function DH.closeInvite()
@@ -78,7 +84,7 @@ function DH.closeInvite()
 end
 function DH.invite(info: { id: number, name: string, world: number, wins: number?, ride: boolean? }, answer: (yes: boolean) -> ())
 	DH.closeInvite()
-	local f = Ui.panel(top, UDim2.new(0.5, 0, 0, 2), UDim2.fromOffset(640, if info.ride then 204 else 262), C.blue, V2(0.5, 0), "card")
+	local f = Ui.panel(top, UDim2.new(0.5, 0, 0, 2), UDim2.fromOffset(640, if info.ride then 204 else 290), C.blue, V2(0.5, 0), "card")
 	f.Name, f.Active = "Invite", true
 	invite = f
 	local k = grow(f)
@@ -92,6 +98,7 @@ function DH.invite(info: { id: number, name: string, world: number, wins: number
 	local _, fill = Ui.bar(f, UDim2.fromOffset(148, 98), UDim2.fromOffset(330, 16), C.yellow)
 	if not info.ride then -- в чужих санях мир выбирает хозяин
 		DH.worlds(f, UDim2.new(0, 230, 0, 144), 428)
+		fair(f, UDim2.fromOffset(230, 234), 420, 21)
 	end
 	local function done(yes: boolean)
 		DH.closeInvite()
@@ -172,7 +179,7 @@ function DH.cardState(state: string, left: number?)
 end
 function DH.card(player: Player, id: number, act: (ride: boolean) -> (), close: () -> ())
 	DH.closeCard()
-	local f = Ui.panel(layer, UDim2.fromScale(0.5, 0.52), UDim2.fromOffset(460, 426), C.violet, V2(0.5, 0.5), "card")
+	local f = Ui.panel(layer, UDim2.fromScale(0.5, 0.52), UDim2.fromOffset(460, 456), C.violet, V2(0.5, 0.5), "card")
 	card = f
 	f.Name, f.Active = "Player", true
 	grow(f)
@@ -184,6 +191,7 @@ function DH.card(player: Player, id: number, act: (ride: boolean) -> (), close: 
 	Ui.cup(f, UDim2.fromOffset(178, 94), 40)
 	Ui.text(f, tostring((player:GetAttribute("Wins") :: number?) or 0), UDim2.fromOffset(206, 76), UDim2.fromOffset(200, 36), 28, { align = LEFT })
 	lanes = DH.worlds(f, UDim2.new(0.5, 0, 0, 150), 436)
+	fair(f, UDim2.fromOffset(230, 238), 424, 21)
 	ask = Ui.button(f, "", UDim2.new(0.5, 0, 1, -104), UDim2.fromOffset(400, 74), C.off, function()
 		act(false)
 	end, { anchor = V2(0.5, 1), px = 34 })
@@ -273,6 +281,7 @@ function DH.name(name: string?)
 		title = box
 		box.Rotation = -2
 		Ui.text(box, name, UDim2.new(), UDim2.fromScale(1, 1), Ui.fitpx(name, 860, 78, true), { over = true, raw = true, color = C.yellow })
+		fair(box, UDim2.new(0.5, 0, 0, 94), 860, 28, true)
 		Ui.tween(box, 0.35, { Position = rest })
 	end
 end
@@ -305,7 +314,7 @@ local WIDE, SPAN = 420, 160 -- длина полосы и отрыв, при к�
 local bar: any = nil
 function DH.start(his: number, mine: number, world: number, hisWorld: number)
 	DH.stop()
-	local box = Ui.box(top, UDim2.new(0.5, 0, 0, -8), UDim2.fromOffset(WIDE + 120, 100), V2(0.5, 0))
+	local box = Ui.box(top, UDim2.new(0.5, 0, 0, -8), UDim2.fromOffset(WIDE + 120, 146), V2(0.5, 0))
 	Ui.panel(box, UDim2.fromOffset(60, 14), UDim2.fromOffset(WIDE, 40), Ui.INK)
 	local bed = Ui.box(box, UDim2.fromOffset(68, 22), UDim2.fromOffset(WIDE - 16, 19))
 	local fill = Ui.new("Frame", { BorderSizePixel = 0, BackgroundColor3 = C.green, Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromScale(0, 1) }, bed)
@@ -314,7 +323,7 @@ function DH.start(his: number, mine: number, world: number, hisWorld: number)
 		box = box, fill = fill, me = DH.face(box, mine, UDim2.fromOffset(44, 38), 76, C.yellow), him = DH.face(box, his, UDim2.fromOffset(WIDE + 76, 38), 76, Ui.WHITE),
 		time = Ui.text(box, "", UDim2.new(0.5, 0, 0, 14), UDim2.fromOffset(120, 34), 27, { anchor = V2(0.5, 0), over = true }),
 		gap = Ui.text(box, "", UDim2.new(0.5, 0, 0, 54), UDim2.fromOffset(300, 44), 40, { anchor = V2(0.5, 0), over = true }),
-		shield = Ui.pic(box, "shield", UDim2.fromOffset(20, 72), UDim2.fromOffset(38, 38), nil, V2(0.5, 0.5)), show = 0, side = 0, last = 0,
+		show = 0, side = 0, last = 0,
 		marks = {},
 	}
 	for key, w in { me = world, him = hisWorld } :: { [string]: number } do
@@ -327,7 +336,12 @@ function DH.start(his: number, mine: number, world: number, hisWorld: number)
 	local arrow = Ui.pic(far, "arrow", UDim2.fromOffset(42, 100), UDim2.fromOffset(38, 38), C.yellow, V2(0.5, 0.5))
 	arrow.Rotation = 90
 	bar.far, bar.farArrow, bar.farScale, bar.farY = far, arrow, Ui.scale(far, 0.01), 0.56
-	bar.shield.Visible = false
+	-- Под моим лицом моя езда: серия и скорость. Под отрывом она закрыла бы даль дороги.
+	local row = Ui.panel(box, UDim2.fromOffset(44, 84), UDim2.fromOffset(134, 62), Ui.INK, V2(0.5, 0))
+	bar.row = row
+	bar.streak = Ui.text(row, "", UDim2.fromScale(0.5, 0.27), UDim2.fromOffset(124, 28), 21, { anchor = V2(0.5, 0.5) })
+	bar.speed = Ui.text(row, "", UDim2.fromScale(0.5, 0.66), UDim2.fromOffset(124, 28), 21, { anchor = V2(0.5, 0.5) })
+	bar.pulse, bar.beatOf, bar.ouch, bar.sharp, bar.hits = Ui.scale(bar.streak, 1), 0, 0, 0, 0
 end
 -- Поимка на полосе: лапа падает на лицо, лицо сплющивается, дрожит и сереет. Рядом слово, если поймали его.
 local SLAP = 0.2
@@ -382,8 +396,8 @@ local function slap(b: any, key: string, dt: number, word: boolean)
 	end
 end
 
--- gap: на сколько я впереди, goal: сколько мне ехать до победы над пойманным, left: сколько секунд осталось. mine и his: кто уже пойман.
-function DH.run(dt: number, gap: number, goal: number?, left: number, shield: boolean, mine: boolean, his: boolean)
+-- gap: на сколько я впереди, goal: сколько мне ехать до победы над пойманным, left: сколько секунд осталось. ride: моя езда, пока еду. mine и his: кто уже пойман.
+function DH.run(dt: number, gap: number, goal: number?, left: number, ride: { streak: number, speed: number, sharp: number, hits: number }?, mine: boolean, his: boolean)
 	local b = bar
 	if not b then
 		return
@@ -404,7 +418,25 @@ function DH.run(dt: number, gap: number, goal: number?, left: number, shield: bo
 	b.gap.Text = if goal then L.t("duel_left", math.floor(goal + 0.5)) elseif even then L.t("duel_even") else (if far > 0 then "+" else MINUS) .. L.t("far", whole)
 	b.gap.TextColor3 = if goal then C.yellow elseif even then Ui.WHITE elseif b.side > 0 then C.green:Lerp(Ui.WHITE, 0.25) else C.red:Lerp(Ui.WHITE, 0.3)
 	b.time.Text = string.format("%d:%02d", math.max(0, math.ceil(left)) // 60, math.max(0, math.ceil(left)) % 60)
-	b.shield.Visible = shield
+	b.row.Visible = ride ~= nil
+	if ride then
+		-- Ряд в последний миг: серия подпрыгивает жёлтым. Удар: серия и скорость краснеют и вздрагивают.
+		if ride.sharp > b.sharp then
+			b.beatOf = 1
+		end
+		if ride.hits > b.hits then
+			b.ouch, b.beatOf = 1, 0
+		end
+		b.sharp, b.hits = ride.sharp, ride.hits
+		b.beatOf, b.ouch = math.max(0, b.beatOf - dt * 4), math.max(0, b.ouch - dt / 1.1)
+		local full = ride.streak >= Rules.FULL
+		local red, calm = C.red:Lerp(Ui.WHITE, 0.3), if full then C.yellow else Ui.WHITE
+		b.streak.Text, b.speed.Text = L.t("duel_streak", ride.streak), L.t("duel_speed", math.floor(ride.speed + 0.5))
+		b.streak.TextColor3 = calm:Lerp(C.yellow, b.beatOf):Lerp(red, math.min(1, b.ouch * 2))
+		b.speed.TextColor3 = calm:Lerp(red, math.min(1, b.ouch * 2))
+		b.pulse.Scale = 1 + 0.22 * b.beatOf
+		b.row.Position = UDim2.fromOffset(44 + 7 * math.sin(b.ouch * 40) * b.ouch, 84)
+	end
 	for key, side in { me = 1, him = -1 } :: { [string]: number } do
 		-- Лидер чуть крупнее.
 		local m = b.marks[key]
@@ -493,22 +525,30 @@ end
 function DH.result(r: any, his: { id: number, name: string }, rematch: () -> (), home: () -> ())
 	DH.closeResult()
 	local won, draw = r.result == "won", r.result == "draw"
-	local f = Ui.sheet(layer, UDim2.new(0, 292, 0.5, 10), UDim2.fromOffset(540, 520), if won then C.orange elseif draw then C.blue else C.slate, C.violet)
+	local f = Ui.sheet(layer, UDim2.new(0, 292, 0.5, 10), UDim2.fromOffset(540, if r.worst then 580 else 546), if won then C.orange elseif draw then C.blue else C.slate, C.violet)
 	sheet = f
 	f.Name = "Result"
 	Ui.title(f, L.t(if won then "duel_won" elseif draw then "duel_draw" else "duel_lost"), UDim2.new(0.5, 0, 0, 38), 46, V2(0.5, 0.5))
 	-- Двое рядом, как ехали: я слева.
-	for i, row in { { id = (Env.player :: any).UserId, far = r.mine, name = Env.player.DisplayName, best = r.mine > r.his }, { id = his.id, far = r.his, name = his.name, best = r.his > r.mine } } do
+	for i, row in { { id = (Env.player :: any).UserId, far = r.mine, run = r.ran, name = Env.player.DisplayName, best = r.mine > r.his }, { id = his.id, far = r.his, run = r.hisRan, name = his.name, best = r.his > r.mine } } do
 		local best = if r.left then i == 1 else row.best
-		local p = Ui.panel(f, UDim2.fromOffset(if i == 1 then 26 else 278, 96), UDim2.fromOffset(236, 166), if best then C.gold else C.slate, nil, "card")
+		local p = Ui.panel(f, UDim2.fromOffset(if i == 1 then 26 else 278, 96), UDim2.fromOffset(236, 192), if best then C.gold else C.slate, nil, "card")
 		DH.face(p, row.id, UDim2.new(0.5, 0, 0, 54), 86, if i == 1 then C.yellow else Ui.WHITE)
 		if best then
 			Ui.cup(p, UDim2.new(0.5, 66, 0, 36), 56, true).Rotation = 10
 		end
 		Ui.text(p, row.name, UDim2.fromOffset(10, 93), UDim2.new(1, -20, 0, 26), Ui.fitpx(row.name, 210, 24, true), { raw = true })
 		Ui.text(p, if r.left and i == 2 then L.t("duel_gone") else L.t("far", L.far(row.far)), UDim2.fromOffset(6, 116), UDim2.new(1, -12, 0, 38), if r.left and i == 2 then 24 else 34)
+		if row.run then
+			local text = L.t("duel_hits", row.run.hits, row.run.top)
+			Ui.text(p, text, UDim2.fromOffset(6, 152), UDim2.new(1, -12, 0, 24), Ui.fitpx(text, 214, 20, true))
+		end
 	end
-	local prize = Ui.panel(f, UDim2.fromOffset(26, 276), UDim2.new(1, -52, 0, 92), if r.coins > 0 then C.leaf else C.blue, nil, "plank")
+	if r.worst then -- на чём терял время и что с этим делать
+		local text = L.t("duel_worst_" .. r.worst)
+		Ui.text(f, text, UDim2.fromOffset(26, 296), UDim2.new(1, -52, 0, 28), Ui.fitpx(text, 480, 22, true))
+	end
+	local prize = Ui.panel(f, UDim2.fromOffset(26, if r.worst then 332 else 300), UDim2.new(1, -52, 0, 92), if r.coins > 0 then C.leaf else C.blue, nil, "plank")
 	if r.coins > 0 then
 		Ui.sticker(prize, "coin", UDim2.fromOffset(56, 40), UDim2.fromOffset(92, 92)).Rotation = -6
 		Ui.text(prize, "+" .. L.num(r.coins), UDim2.fromOffset(108, 0), UDim2.new(0, if r.cup then 146 else 360, 1, -6), 42, { align = LEFT })

@@ -10,7 +10,7 @@ local Tape = require(Shared:WaitForChild("Tape"))
 
 local Ghost = {}
 Ghost.DELAY = 0.36 -- запас: кусок пишется 0,12 с, ещё столько же и немного сверху уходит на дорогу
-Ghost.FORE = Ghost.DELAY * Rules.STATS.cruise -- столько он за это время проезжает: на столько его дорожка сдвинута вперёд
+Ghost.FORE = Ghost.DELAY * Rules.STATS.cruise * 1.15 -- столько в среднем, с небольшой серией, он за это время проезжает: на столько его дорожка сдвинута вперёд
 local BLEND = 2.6 -- столько от старта он едет по общему для всех разгону: до первых препятствий руль на скорость не влияет
 
 type Spot = { t: number, d: number, x: number, y: number, v: number, vx: number }

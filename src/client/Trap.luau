@@ -27,7 +27,7 @@ local hex = Color3.fromHex
 export type Bone = { rig: Rig.Rig, d: number, long: number, at: CFrame, t0: number?, broken: boolean? }
 export type Sled = { d: number, x: number, y: number, v: number, front: number, keep: boolean } -- keep: смотрит пассажир, проеханное не гаснет; front: насколько вожак впереди саней
 
-local BEAM = { snow = "ob_snow_beam", pine = "ob_root_arch", crystal = "ob_crystal_beam", desert = "ob_desert_beam", candy = "ob_candy_beam", lava = "ob_lava_beam", shroom = "ob_shroom_beam", space = "ob_space_beam" }
+Trap.BEAM = { snow = "ob_snow_beam", pine = "ob_root_arch", crystal = "ob_crystal_beam", desert = "ob_desert_beam", candy = "ob_candy_beam", lava = "ob_lava_beam", shroom = "ob_shroom_beam", space = "ob_space_beam" }
 local RAY = { [3] = "FF9BF2", [8.5] = "8CFFF4" } -- высота луча и его цвет, как у излучателя
 
 -- Ставит модель. d и x: место на дороге, y: выше неё, yaw: поворот, long: сколько она занимает вперёд.
@@ -240,7 +240,7 @@ function BUILD.bar(view, item, z)
 	if item.model == "beam_high" then
 		rays(view, item, 8.5)
 	else
-		put(view, if item.model == "root_high" then "ob_root_arch" else (BEAM :: any)[z.id], item.d, 0, 0, if item.id % 2 == 0 then PI else 0)
+		put(view, if item.model == "root_high" then "ob_root_arch" else (Trap.BEAM :: any)[z.id], item.d, 0, 0, if item.id % 2 == 0 then PI else 0)
 	end
 end
 local function shine(view: any, item: Track.Item, t: number, dt: number, sled: Sled)

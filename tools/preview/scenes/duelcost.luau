@@ -43,7 +43,7 @@ local Zones = require(Shared.Zones)
 local function normal()
 	local s
 	local old = Sim.new Sim.new = function(...) s = old(...) return s end
-	mod("Controls").read = function() return { steer = if s then wheel(s, nil) else 0, jump = false, nitro = s ~= nil and s.energy > 0.9 } end
+	mod("Controls").read = function() return if s then drive(s) else table.clone(STILL) end
 	local stats = table.clone(State.data.stats) stats.cruise = 122
 	RunView.begin(false, 977, stats, nil, nil, nil, 8)
 	Sim.new = old
