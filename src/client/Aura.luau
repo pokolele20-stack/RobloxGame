@@ -718,6 +718,14 @@ function Aura.update(dt: number)
 		a.t += dt
 		a.wait += dt
 		a.tick += 1
+		-- На бегу искры держатся зверя: оставшись позади, они летели в лицо тем, кто в санях.
+		local fast = a.speed > (if a.lock then 20 else 28)
+		if a.lock ~= fast then
+			a.lock = fast
+			for _, e in a.dust do
+				e.LockedToPart = fast
+			end
+		end
 		local close = far < (if #list > 8 then CROWD else FAR)
 		if a.close ~= (close and seen) then
 			a.close = close and seen
