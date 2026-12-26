@@ -20,7 +20,7 @@ Shell.R, Shell.H = 0.77, 1.02 -- половина ширины и половин
 type Bit = { part: BasePart, at: Vector3, size: Vector3, node: string, gone: boolean? }
 type Web = { part: BasePart, at: Vector3, size: Vector3, slot: string }
 type Chunk = { parts: { { part: BasePart, rel: CFrame } }, at: CFrame, v: Vector3, spin: Vector3, t: number }
-export type Shell = { model: Model, grip: string, skin: string, way: any, bits: { Bit }, webs: { [number]: { Web } }, core: BasePart, glow: Highlight, level: number, at: CFrame, chunks: { Chunk }, light: PointLight, steam: ParticleEmitter, ember: ParticleEmitter, heat: number, t: number, open: boolean }
+export type Shell = { model: Model, grip: string, skin: string, way: any, bits: { Bit }, webs: { [number]: { Web } }, core: BasePart, glow: Highlight, level: number, at: CFrame, chunks: { Chunk }, light: PointLight, steam: ParticleEmitter, ember: ParticleEmitter, heat: number, t: number, open: boolean, beam: BasePart? }
 
 function Shell.new(egg: string): Shell
 	local name = "shell_" .. string.sub(egg, 5)
@@ -172,6 +172,25 @@ function Shell.crack(e: Shell, level: number, ride: Vector3?)
 	end
 end
 
+-- Жаркий столб над яйцом на дороге, как над обычными яйцами: каюр издали видит, на какой оно полосе. k: 1 виден, 0 погас.
+function Shell.beam(e: Shell, k: number)
+	if k <= 0 then
+		if e.beam then
+			e.beam:Destroy()
+			e.beam = nil
+		end
+		return
+	end
+	local beam = e.beam
+	if not beam then
+		local made = Make.part(V3(90, 3, 3), CFrame.identity, HOT, e.model, Enum.Material.Neon, Enum.PartType.Cylinder)
+		made.CastShadow = false
+		beam, e.beam = made, made
+	end
+	assert(beam)
+	beam.CFrame = CFrame.new(e.at.Position + V3(0, 43, 0)) * A(0, 0, math.pi / 2)
+	beam.Transparency = 1 - 0.34 * k
+end
 -- heat: 0 тёплое, 1 вот-вот лопнет. Скорлупа рыжеет и дышит светом.
 function Shell.step(e: Shell, dt: number, heat: number)
 	e.t += dt

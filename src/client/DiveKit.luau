@@ -288,8 +288,8 @@ function Kit.joints(d: any, root: CFrame): (Vector3, Vector3, CFrame, CFrame)
 	local high = root * all.root.motor.C0 * all.root.own * all.waist.motor.C0 * all.waist.own
 	return high * all.LH.a.at, high * all.RH.a.at, high * neck.motor.C0 * neck.motor.C1:Inverse(), high
 end
--- Где кулак вместе с низом предплечья после Kit.limbs: коробка и половина её размера. У ноги это бедро.
-function Kit.palm(d: any, root: CFrame, limb: string): (CFrame?, Vector3)
+-- Где кулак вместе с низом предплечья после Kit.limbs: коробка и половина её размера. У ноги это бедро. fore: само предплечье.
+function Kit.palm(d: any, root: CFrame, limb: string, fore: boolean?): (CFrame?, Vector3)
 	local all = bones(d, true)
 	local b = all and all[limb]
 	if not b then
@@ -305,7 +305,11 @@ function Kit.palm(d: any, root: CFrame, limb: string): (CFrame?, Vector3)
 	if not l.arm then
 		return low * b.a.motor.C0 * b.a.own, (d.model:FindFirstChild((string.gsub(l.joints[1], "Hip", "UpperLeg"))) :: BasePart).Size / 2
 	end
-	return low * all.waist.motor.C0 * all.waist.own * b.a.motor.C0 * b.a.own * b.b.motor.C0 * b.b.own * b.c.motor.C0 * b.c.own * CFrame.new(0, 0.5 - size.Y, 0), half
+	local arm = low * all.waist.motor.C0 * all.waist.own * b.a.motor.C0 * b.a.own * b.b.motor.C0 * b.b.own
+	if fore then
+		return arm, (d.model:FindFirstChild((string.gsub(l.tip, "Hand", "LowerArm"))) :: BasePart).Size / 2
+	end
+	return arm * b.c.motor.C0 * b.c.own * CFrame.new(0, 0.5 - size.Y, 0), half
 end
 -- Держит точку at (в мире). key: имя точки. Конечность подключается к ней за soft секунд по дуге сустава, со сменой имени переходит на новую,
 -- поднявшись на lift (шаг). free: тянется сама, тело за ней не идёт. up: куда смотрит поверхность под стопой. k: насколько уже достала. Не звали в этом кадре, значит отпустила.
