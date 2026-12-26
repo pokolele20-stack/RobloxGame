@@ -1,6 +1,7 @@
--- Друг прыгает на хранителя. dive:<мир>:<с какой секунды сцены>:<кадров>:<шаг в 1/30 с>:<имя>:<me|pal кто смотрит>:<own|front|side|gui с облаком|ask окно прыжка и итог|hud счётчик попаданий>:<ru>
-local arg = string.split("--ARG", ":") for i = 1, 10 do if arg[i] == "" then arg[i] = nil end end
+-- Друг прыгает на хранителя. dive:<мир>:<с какой секунды сцены>:<кадров>:<шаг в 1/30 с>:<имя>:<me|pal кто смотрит>:<own|front|side|gui с облаком|ask окно прыжка и итог|hud счётчик попаданий|trace запись всей сцены числами для divenum.py>:<ru>:<сани>:<кадров в секунду>
+local arg = string.split("--ARG", ":") for i = 1, 11 do if arg[i] == "" then arg[i] = nil end end
 local zone, from, count, step, name, who, eye = tonumber(arg[1]) or 1, tonumber(arg[2]) or 0, tonumber(arg[3]) or 8, tonumber(arg[4]) or 6, arg[5] or "dv", arg[6] or "me", arg[7] or "own"
+local sled = arg[9] or "sled_husky"
 local crew = { "storm_wolf", "snow_markhor" }
 local Sim, Double, Guard, Path, Party = require(Shared.Sim), mod("Double"), mod("Guard"), mod("Path"), mod("Party")
 local Controls, PairView, Dive = mod("Controls"), mod("PairView"), mod("Dive")
@@ -25,15 +26,15 @@ env.players = { me, mia }
 local spec = {} for _, id in crew do table.insert(spec, id .. ":normal:200") end
 local pets, t = team(spec)
 local seen = {} for _, id in { "steer", "jump", "mush", "duck", "egg", "power", "wild", "giant", "hill" } do seen["g_" .. id] = true end
-State.set(state({ speed = 4000, pets = pets, team = t, runs = 9, sled = "sled_husky", best = 3000, settings = seen }))
+State.set(state({ speed = 4000, pets = pets, team = t, runs = 9, sled = sled, sleds = { sled_start = true, [sled] = true }, best = 3000, settings = seen }))
 local s, party
 do local old = Sim.new Sim.new = function(...) s = old(...) return s end end
 do local old = Party.new Party.new = function(...) party = old(...) return party end end
 Controls.read = function() return { steer = 0, jump = false, duck = false, nitro = false } end
 if eye ~= "ask" and eye ~= "hud" then for _, g in gui:GetChildren() do if g:IsA("ScreenGui") then g.Enabled = false end end end
-RunView.begin(false, 5, State.data.stats, nil, nil, zone, nil, true, nil, { run = 1, drive = who ~= "pal", id = 77, name = "Mia", team = table.concat(spec, ","), sled = "sled_husky" })
+RunView.begin(false, 5, State.data.stats, nil, nil, zone, nil, true, nil, { run = 1, drive = who ~= "pal", id = 77, name = "Mia", team = table.concat(spec, ","), sled = sled })
 PairView.go(1)
-local FPS = 30
+local FPS = tonumber(arg[10]) or 30
 if who == "pal" then
 	mod("PairTape").step = function(_, st, dt, react) react(st, Sim.step(st, dt, { steer = 0, jump = false, duck = false, nitro = false })) end
 end
@@ -58,6 +59,37 @@ if eye == "dump" then
 	local at = (require(script and Shared.Zones or Shared.Zones).list[zone].guard) .. " h" .. g.height .. " scale " .. g.scale
 	for _, o in g.nodes do local p = g.root:PointToObjectSpace(o.world.Position) / (g.height / 30) table.insert(out, string.format("%s %.0f,%.0f,%.0f", o.name, p.X, p.Y, -p.Z)) end
 	error("DUMP " .. at .. " " .. table.concat(out, " "))
+end
+if eye == "trace" then
+	-- Каждый кадр от прыжка до кучи: кости хранителя, тело друга, сани и куча, камера. Разбирает tools/preview/divenum.py.
+	local Ways, Enc = mod("DiveWays"), game:GetService("EncodingService")
+	local c, run = nil, Ways.run
+	Ways.run = function(o, name, k) c = o return run(o, name, k) end
+	local function flat(at) local o = { at:GetComponents() } for i = 1, 12 do o[i] = math.floor(o[i] * 1000 + 0.5) / 1000 end return o end
+	local g, tape, still = Guard.rig, {}, {}
+	local back = rest(g.model)
+	local bones = {} for _, b in g.model:GetDescendants() do if b:IsA("Bone") then table.insert(bones, b) end end
+	for n = 1, FPS * 16 do
+		go(1 / FPS)
+		if not Dive.on() or not c then if c then break end continue end
+		local f = { t = c.t, q = c.q, b = {}, p = {}, o = {}, cam = { flat(cam.CFrame), cam.FieldOfView }, hid = c.pal.model.Parent == nil }
+		for _, b in bones do f.b[b.Name] = flat(b.TransformedWorldCFrame * back[b.Name]) end
+		for _, p in c.pal.model:GetDescendants() do if p:IsA("BasePart") and p.Transparency < 1 then f.p[p.Name] = { flat(p.CFrame), flat(CFrame.new(p.Size)), p.Color:ToHex() } end end
+		if n % 2 == 1 then
+			for _, p in WS.Live:GetDescendants() do
+				if p:IsA("BasePart") and p.Transparency < 1 and not p:IsDescendantOf(g.model) and not p:IsDescendantOf(c.pal.model) and (p.Position - c.at.Position).Magnitude < 60 and p.Size.Magnitude < 40 then
+					local now = flat(p.CFrame) local key = table.concat(now, ",")
+					if n > 1 and still[p] == key and n % 30 ~= 1 then continue end
+					still[p] = key
+					table.insert(f.o, { now, flat(CFrame.new(p.Size)), p.Color:ToHex() })
+				end
+			end
+		end
+		table.insert(tape, H:JSONEncode(f))
+	end
+	local y = {} for i = 0, 40 do local at = c.base.Position.Z - 30 + i * 6 y[i + 1] = { at, Path.frame(Path.START_Z - at).Position.Y } end
+	table.insert(tape, 1, H:JSONEncode({ id = g.id, scale = g.scale, K = c.K, height = g.height, zone = zone, fps = FPS, throw = c.way.throw, base = flat(c.base), road = y, look = g.model:GetAttribute("Look") }))
+	return buffer.tostring(Enc:Base64Encode(Enc:CompressBuffer(buffer.fromstring(table.concat(tape, "\n")), Enum.CompressionAlgorithm.Zstd, 12)))
 end
 if from > 0 then go(from) end
 local n = 0
