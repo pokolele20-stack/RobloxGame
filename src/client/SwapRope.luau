@@ -52,6 +52,7 @@ function Rope.step(self: Rope, dt: number, base: CFrame, o: Pull, thick: number)
 			q[k + 1] -= (o.toss :: Vector3) * STEP * (k / LAST) ^ 2
 		end
 	end
+	local grab = 1 - (1 - o.hold) ^ (1 / PULLS) -- на весь шаг, а не на каждую подтяжку: рука берёт ремень, а не дёргает
 	self.rest += dt
 	local n = math.floor(self.rest / STEP)
 	self.rest -= n * STEP
@@ -86,7 +87,7 @@ function Rope.step(self: Rope, dt: number, base: CFrame, o: Pull, thick: number)
 		for _ = 1, PULLS do
 			p[1] = a
 			if o.hold > 0 then
-				p[LAST + 1] = p[LAST + 1]:Lerp(b, o.hold)
+				p[LAST + 1] = p[LAST + 1]:Lerp(b, grab)
 			end
 			for k = 1, LAST do
 				local d = p[k + 1] - p[k]

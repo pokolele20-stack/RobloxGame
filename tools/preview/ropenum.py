@@ -29,7 +29,7 @@ for line in open(sys.argv[1]):
     worst, where, long = 0, None, np.linalg.norm(B - A, axis=1)
     for i in range(len(seg)):
         j = int(d[i].argmin())
-        if d[i, j] < 0.12:
+        if d[i, j] < 0.03: # дальше уже другой ремень в той же ладони
             u, v = (B[i] - A[i]) / max(long[i], 1e-6), (B[j] - A[j]) / max(long[j], 1e-6)
             g = float(np.degrees(np.arccos(np.clip(u @ v, -1, 1))))
             if g > worst and min(long[i], long[j]) > 0.08:

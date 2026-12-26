@@ -118,14 +118,14 @@ local function rope(dt: number, driver: Double.Double?, party: any, on: boolean)
 				tip = if i == 1 then left else right:Lerp(left, ease((o.q + 0.95) / 0.2))
 			elseif palm and other then
 				-- Летят сами, у самой ладони их уже ведёт рука.
-				hold = ease((o.q - GRIP + 0.07) / 0.07)
+				hold = ease((o.q - GRIP + 0.04) / 0.04)
 				tip = if i == 1 then palm:Lerp(other, ease((o.q - PASS) / 0.14)) else palm
 			end
 		elseif hand then
 			tip = hand
 		end
 		r:step(span, base, {
-			from = from, hand = tip, hold = hold, air = air, floor = floor, goal = party.frame * V3(1.25 + 0.6 * side, 6 + 0.4 * ease(((if o then o.q else 0) - 0.6) / 0.3), -2.4), lure = if o then 14 * ease(o.q / 0.2) + 76 * ease((o.q - 0.65) / 0.25) else 0,
+			from = from, hand = tip, hold = hold, air = air, floor = floor, goal = party.frame * V3(1.1 + 0.25 * side, 7 + 0.5 * ease(((if o then o.q else 0) - 0.8) / 0.1), -2.3), lure = if o then 14 * ease(o.q / 0.2) + 380 * ease((o.q - 0.5) / 0.35) else 0,
 			toss = if o and o.did.go and not thrown then V3(0.4 + side, 2.5, 1) else nil,
 		}, 0.11 * math.max(0.05, shown))
 	end
