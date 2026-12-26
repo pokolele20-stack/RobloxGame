@@ -93,9 +93,9 @@ local function simulate(skill, hours, label, mill, quiet)
 			if PetData.level(pet.x) < PetData.MAX_LEVEL and pet.t ~= window then
 				pet.t = window
 				for _ = 1, 100 do pet.x += Drill.xp(PetData.level(pet.x)) end
-				for _, other in crew do other.x += 35 * Balance.RUN_TRAIN + 8 end
+				for _, other in crew do other.x += 35 * Balance.DRILL_TRAIN + 8 end
 				t += 43
-				speed += rate * (35 * Balance.RUN_TRAIN + 8)
+				speed += rate * (35 * Balance.DRILL_TRAIN + 8)
 				drills += 1
 			end
 		end

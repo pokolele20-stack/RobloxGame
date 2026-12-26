@@ -1,21 +1,16 @@
 -- Соперник на экране при хорошей и плохой сети: не прыгает, не пятится и приезжает туда же. python3 tools/test/bundle.py tools/test/duelghost.luau && ~/lt/luau out/test.luau
 local Rules, Sim, Tape, Ghost = require("Duel"), require("Sim"), require("Tape"), require("DuelGhost")
+local Racer = require("Racer")(Sim)
 local fails = 0
 local function check(name, ok, extra) if not ok then fails += 1 end print((if ok then "ok   " else "FAIL ") .. name .. (if extra then " | " .. tostring(extra) else "")) end
 
 -- Настоящий соперник: едет, уворачивается, иногда врезается. Куски с временем отправки.
 local function ride(seed, fps)
 	local s, reel, out, t, way = Rules.new(seed, 3), Tape.new(), {}, 0, {}
+	local bot = Racer.new(0.25, 0.04, require("Track").rng(seed + 9))
 	while not s.done and not s.caught do
 		t += 1 / fps
-		local want, best = s.x, nil
-		for i = math.floor(s.d / 200), math.floor((s.d + 120) / 200) do for _, it in Sim.chunk(s, i) do
-			if (it.kind == "block" or it.kind == "roller") and it.d > s.d + 3 and it.d < s.d + 110 and (not best or it.d < best.d) then best = it end
-		end end
-		if best and best.id % 7 ~= 0 then local top = -1e9 for x = -22, 22, 4 do local open = 11
-			for _, it in Sim.chunk(s, math.floor(best.d / 200)) do if (it.kind == "block" or it.kind == "roller") and math.abs(it.d - best.d) < 7 then open = math.min(open, math.abs(Sim.itemX(it, s.t) - x)) end end
-			if open * 10 - math.abs(x - s.x) > top then want, top = x, open * 10 - math.abs(x - s.x) end end end
-		local dt, input = Tape.write(reel, 1 / fps, 1 / fps, { steer = math.clamp((want - s.x) / 4, -1, 1), jump = false, nitro = s.energy > 0.9 })
+		local dt, input = Tape.write(reel, 1 / fps, 1 / fps, Racer.input(bot, s))
 		Tape.ride(s, dt, input)
 		table.insert(way, { s.t, s.d })
 		if reel.age >= Rules.PIECE or s.done or s.caught then local part, b = Tape.cut(reel, s) table.insert(out, { t, part, b }) end

@@ -21,6 +21,11 @@ local Party = {}
 Party.__index = Party
 local MAX_SHOWN = 6
 -- Куда на задке садится пассажир, относительно места каюра: у каждых саней там своё украшение. Подобрано замером (tools/preview/seatfit.py): ничего не протыкает и сидит, а не висит.
+-- За что держится общая постромка: высота и на сколько вглубь от носков полозьев. Полозья по бокам, посередине там пусто.
+local TOW: { [string]: { number } } = {
+	sled_start = { 1.6, 2.4 }, sled_husky = { 2.1, 4.3 }, sled_moss = { 2.2, 3.4 }, sled_crystal = { 2.2, 3.2 }, sled_sun = { 2.8, 3.6 }, sled_candy = { 2.6, 3.2 },
+	sled_lava = { 2.4, 1.8 }, sled_shroom = { 2.4, 2.8 }, sled_comet = { 2.3, 3 }, sled_yeti = { 2.4, 2.4 }, sled_aurora = { 2.8, 3.4 }, sled_drakkar = { 2.8, 3.2 },
+}
 local HIND: { [string]: Vector3 } = {
 	sled_start = Vector3.new(0, 3, 3.25), sled_husky = Vector3.new(0, 3.6, 3.25), sled_moss = Vector3.new(0, 3.5, 3.25), sled_crystal = Vector3.new(0, 3.35, 5.75),
 	sled_sun = Vector3.new(0, 3.4, 4.25), sled_candy = Vector3.new(0, 3.75, 4), sled_lava = Vector3.new(0, 3.25, 3.5), sled_shroom = Vector3.new(0, 4.7, 3.25),
@@ -105,9 +110,15 @@ local function chest(rig: Rig.Rig): CFrame
 	return rig:node(ring[1]) * CFrame.new(mid :: Vector3 * rig.scale)
 end
 
-function Party.new(team: { Member }, sled: string): Party
+-- kit: упряжка гонки вдвоём, у обоих одна и та же. paint: цвет постромок и флажка, по нему видно, чьи сани, reach: рост зверей.
+function Party.new(team: { Member }, sled: string, kit: { paint: string, reach: number }?): Party
 	local self: any = setmetatable({ pets = {}, lines = {}, pitch = 0, yaw = 0, bank = 0, cower = 0, tilt = 0, tiltV = 0, nose = 0, noseV = 0, wasV = 0, dip = 0, dipV = 0, climb = 0, drop = nil, yay = 99, fell = 0, gust = 0, gustV = 0, frame = CFrame.identity, sway = 0, swayV = 0, clock = 0, past = {}, spots = {}, jolt = nil }, Party)
 	self.sled = Rig.new(sled, Rig.tall(sled) * SLED)
+	self.tow = TOW[sled] or { 1.6, 3 }
+	local flag = kit and self.sled.model:FindFirstChild("Flag__Skin")
+	if flag then
+		flag.TextureID, flag.Color = "", Color3.fromHex((kit :: any).paint)
+	end
 	self.seat = ((self.sled.model:GetAttribute("seat") :: Vector3?) or Vector3.new(0, 2.4, 0.6)) * SLED
 	self.hind = self.seat + (HIND[sled] or Vector3.new(0, 3, 3))
 
@@ -121,7 +132,7 @@ function Party.new(team: { Member }, sled: string): Party
 	for i = 1, math.min(#team, MAX_SHOWN) do
 		local pet = team[i]
 		local reach = Party.reach(pet, 7.2, 0.7)
-		local rig = Party.petRig(pet.s, pet.m, math.min(reach, TALL + (reach - TALL) * 0.3), 32, pet.g)
+		local rig = Party.petRig(pet.s, pet.m, if kit then kit.reach else math.min(reach, TALL + (reach - TALL) * 0.3), 32, pet.g)
 		species[rig] = pet.s
 		if rig.full and rig.full.X > SOLO then
 			table.insert(rows, { rig })
@@ -143,11 +154,11 @@ function Party.new(team: { Member }, sled: string): Party
 			front = math.max(front, reach[1] * rig.size.Y)
 			back = math.max(back, reach[2] * rig.size.Y)
 			local lane = if #row == 1 then 0 else (if k == 1 then -1 else 1) * (reach[3] * rig.size.Y + 0.4)
-			local rope = Make.part(Vector3.new(0.28, 0.28, 1), CFrame.identity, Color3.fromHex("FF4D5E"), Rig.root)
+			local rope = Make.part(Vector3.new(0.28, 0.28, 1), CFrame.identity, Color3.fromHex(if kit then kit.paint else "FF4D5E"), Rig.root)
 			rope.CastShadow = false
 			table.insert(self.pets, { rig = rig, ahead = 0, lane = lane, x = 0, side = 0, lean = 0, fore = 0, rope = rope, row = index, hop = Leap.new(), body = Leap.body(rig) })
 		end
-		self.lines[index] = Make.part(Vector3.new(0.36, 0.36, 1), CFrame.identity, Color3.fromHex("D93A4C"), Rig.root)
+		self.lines[index] = Make.part(Vector3.new(0.36, 0.36, 1), CFrame.identity, Color3.fromHex(if kit then kit.paint else "D93A4C"), Rig.root)
 		self.lines[index].CastShadow = false
 		for k = #self.pets - #row + 1, #self.pets do
 			self.pets[k].ahead = ahead + back
@@ -516,7 +527,7 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		p.neck = (petAt * p.hook).Position
 	end
 	-- Общая верёвка идёт от саней посередине через все ряды. От неё к каждому из пары своя, впереди идущий один привязан прямо к ней.
-	local from = (self.frame * CFrame.new(0, 1.6, -self.sled.size.Z / 2)).Position
+	local from = (self.frame * CFrame.new(0, self.tow[1], -self.sled.size.Z / 2 + self.tow[2])).Position
 	local i = 1
 	for row, line in self.lines do
 		local a, b = self.pets[i], self.pets[i + 1]

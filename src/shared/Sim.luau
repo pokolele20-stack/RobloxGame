@@ -17,10 +17,10 @@ export type Input = { steer: number, duck: boolean?, jump: boolean, nitro: boole
 export type Event = { kind: string, item: Track.Item?, value: number? }
 -- Погоня за диким зверем: zone — чей, x — где бежит, gap — на сколько впереди, meter — насколько приручён.
 export type Chase = { zone: number, pet: string, x: number, gap: number, meter: number, t: number, phase: number, rarity: number }
--- Гонка вдвоём (Duel): своя трасса, скорость хранителя и длина по времени. Мир один, диких зверей и ворот нет.
-export type Race = { time: number, chunk: (number, number) -> { Track.Item }, pace: (number) -> number }
+-- Гонка вдвоём (Duel): своя трасса, скорость хранителя, скорость саней и длина по времени. Мир один, диких зверей и ворот нет. after: счёт серии после каждого шага.
+export type Race = { time: number, chunk: (number, number) -> { Track.Item }, pace: (number) -> number, speed: (any) -> number, after: (any, { Event }) -> () }
 export type State = {
-	race: Race?,
+	race: Race?, craft: any, -- craft: ряды трассы гонки и чем их проходят, ведёт Duel
 	seed: number, intro: boolean, stats: Balance.RunStats,
 	home: number, from: number, stop: number?, ended: number?, -- мир, откуда выехали, где это на трассе, где закрытые ворота и где перед ними кончился заезд
 	lane: number, left: number, leftAt: number, duck: number, swerve: number, -- полоса (-1, 0, 1), с какого места и когда с неё ушли, сколько ещё едем пригнувшись, раньше какого времени друга с саней не срывает
@@ -252,6 +252,8 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	end
 	if not s.race then
 		target *= Hills.pace(s.d)
+	else
+		target = s.race.speed(s)
 	end
 	local rate = if s.v > target then 3.2 else 1.9
 	s.v += (target - s.v) * math.min(1, rate * dt)
@@ -369,6 +371,7 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	end
 
 	if s.race then
+		s.race.after(s, events)
 		if s.t >= s.race.time and not s.caught then
 			s.done = true
 			table.insert(events, { kind = "finish" })
@@ -620,7 +623,7 @@ end
 -- Сани влетели в препятствие.
 function S.hit(s: State, item: Track.Item, events: { Event })
 	s.taken[item.id] = true
-	if s.nitro > 0 or s.ghost > 0 then
+	if s.nitro > 0 and not s.race or s.ghost > 0 then -- в гонке рывок это только скорость: насквозь он не проносит
 		s.smashCount += 1
 		table.insert(events, { kind = "smash", item = item })
 	elseif s.shields > 0 then
@@ -634,6 +637,9 @@ end
 -- Прошли впритирку: увернулись в последний миг, перепрыгнули или проскочили под балкой.
 function S.close(s: State, item: Track.Item, events: { Event })
 	s.near[item.id] = true
+	if s.race then
+		return -- серию гонки считает Duel по рядам
+	end
 	s.nearCount += 1
 	s.combo += 1
 	s.topCombo = math.max(s.topCombo, s.combo)
@@ -771,7 +777,7 @@ function S.touch(s: State, item: Track.Item, before: number, events: { Event })
 		elseif item.kind == "bar" then
 			-- Низкая балка: под ней проезжают пригнувшись.
 			if dx < item.r + SLED - 1 then
-				if s.duck <= 0 then
+				if s.duck <= 0 or s.race and s.y > 3 then -- в гонке в прыжке под балку не влетают
 					S.hit(s, item, events)
 				elseif not s.near[item.id] and s.d > item.d then
 					S.close(s, item, events)

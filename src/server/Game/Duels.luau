@@ -277,7 +277,9 @@ local function settle(race: Race)
 		if not other.gone then
 			again[side.player] = { rival = other.player, world = side.world, want = false, ends = Runs.now() + REST + Rules.GRACE }
 		end
+		local mine, his = Rules.score(side.lane.sim), Rules.score(other.lane.sim)
 		Push("Duel.End"):Fire(side.player, {
+			ran = { hits = mine.hits, top = mine.top }, hisRan = { hits = his.hits, top = his.top }, worst = if mine.worst == "ramp" then nil else mine.worst,
 			result = result, mine = far[i], his = far[3 - i], coins = coins, cup = cup, wins = data.Wins, paid = paid, real = real,
 			left = other.gone, caught = side.lane.sim.caught, hisCaught = other.lane.sim.caught,
 		})

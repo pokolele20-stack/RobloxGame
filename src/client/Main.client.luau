@@ -214,6 +214,7 @@ Hud.train_ = function(uid: string)
 		return
 	end
 	Windows.close()
+	Hud.closeResult()
 	Camp.leave()
 	Drill.start(uid)
 end
@@ -221,6 +222,7 @@ Hud.mill_ = function(lesson: boolean?)
 	if Snow.frozen() or starting or Hud.training or RunView.active or Film.active or World.indoors then
 		return
 	end
+	Hud.closeResult()
 	Mill.start(lesson)
 end
 

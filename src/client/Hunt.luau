@@ -303,7 +303,7 @@ local MANNER: { [string]: Manner } = {
 
 export type Hunter = {
 	manner: Manner, steps: { [string]: Step }, aside: { [string]: number }, twist: { [string]: number }, fold: { [string]: number },
-	tall: number, v: number, k: number, far: number, sag: number, lack: number, tight: number, crouch: number, -- sag: насколько корпус осел, чтобы стоящая лапа доставала до дороги (меньше нуля: приподнялся, чтобы она сложилась), lack и tight: сколько не хватает сейчас
+	tall: number, v: number, k: number, far: number, sag: number, firm: boolean?, lack: number, tight: number, crouch: number, -- sag: насколько корпус осел, чтобы стоящая лапа доставала до дороги (меньше нуля: приподнялся, чтобы она сложилась), lack и tight: сколько не хватает сейчас
 	 pos: Vector3?, was: boolean, limbs: { [string]: boolean }, bones: { [string]: boolean },
 }
 
@@ -562,9 +562,9 @@ function Hunt.sink(s: Hunter, dt: number, pass: number): boolean
 	end
 	if pass == 1 then
 		-- Дотянуться важнее, чем сложиться: слишком близкую лапу solve ещё подожмёт. Лапа перед посадкой уже в счёте, поэтому тело оседает плавно.
-		local room = 0.1 * s.tall
+		local room = (if s.firm then 0.3 else 0.1) * s.tall
 		local want = clamp(max(s.sag + s.lack, min(s.sag, s.sag - s.tight)), -room, room)
-		local more = (want - s.sag) * (1 - exp(-dt * 24))
+		local more = (want - s.sag) * (if s.firm then 1 else 1 - exp(-dt * 24)) -- стоя до дороги достаёт всегда: корпус подскочил, лапы тянут его вниз
 		s.sag += more
 		s.lack, s.tight = -1e9, -1e9
 		return abs(more) > 0.02
@@ -595,11 +595,11 @@ function Hunt.solve(s: Hunter?, l: any, base: CFrame, home: Vector3, aim: Vector
 	local way = d / dist
 	-- Стоящая лапа не достаёт до дороги: осядет корпус, а не лапа повиснет.
 	local step = s and s.steps[l.name]
-	if s and step and (step.on or step.w > 0.7) then
+	if s and (s.firm or step and (step.on or step.w > 0.7)) then
 		local flat, reach = d.X * d.X + d.Z * d.Z, 0.965 * full
-		local near = max(l.down1 * 1.5, sqrt(max(0, (0.62 * full) ^ 2 - flat)))
+		local near = max(l.down1 * (if s.firm then 1.1 else 1.5), sqrt(max(0, ((if s.firm then 0.42 else 0.62) * full) ^ 2 - flat)))
 		s.lack = max(s.lack, -d.Y - sqrt(max(0.05 * full * full, reach * reach - flat)))
-		s.tight = if step.on then max(s.tight, near + d.Y) else s.tight -- тело опустилось ниже, чем складывается нога
+		s.tight = if s.firm or step and step.on then max(s.tight, near + d.Y) else s.tight -- тело опустилось ниже, чем складывается нога
 	end
 	-- У предела колено не щёлкает: последние проценты длины нога добирает плавно.
 	local soft = full * 0.9

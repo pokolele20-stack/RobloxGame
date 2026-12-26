@@ -42,6 +42,8 @@ local function giftGot(i: number): boolean
 	return giftDone[i] or table.find(State.data.gifts, i) ~= nil
 end
 local doomed: string? = nil -- кого переспросили, точно ли отпустить
+local picking: { [string]: boolean }? = nil -- отпускают оптом: кого отметили
+local going = false -- отметили и нажали «Отпустить»: видно, кто уйдёт, и можно передумать
 local typed = "" -- недописанный код
 local deal: any = nil -- яйцо, которое хотят открыть за Robux: сначала видно, кто в нём
 local told: string? = nil -- сани, у которых знаки раскрыты словами
@@ -123,9 +125,10 @@ local function card(parent: Instance, pos: UDim2, size: UDim2, color: Color3, at
 	return f
 end
 -- Белая галка на зелёной плашке: есть, взято, надето.
-local function tick(parent: Instance, pos: UDim2, px: number)
-	local f = Ui.panel(parent, pos, UDim2.fromOffset(px, px + 4), C.green, MIDDLE, "chip")
+local function tick(parent: Instance, pos: UDim2, px: number, color: Color3?): ImageLabel
+	local f = Ui.panel(parent, pos, UDim2.fromOffset(px, px + 4), color or C.green, MIDDLE, "chip")
 	Ui.pic(f, "check", UDim2.new(0.5, 0, 0.5, -2), UDim2.fromOffset(px * 0.62, px * 0.62), nil, MIDDLE)
+	return f
 end
 -- Чернильная плитка: время, состояние. Нажать её нельзя.
 local function tile(parent: Instance, text: string, pos: UDim2, size: UDim2, px: number): TextLabel
@@ -144,7 +147,7 @@ end
 ---------------------------------------------------------------------------
 -- Питомцы
 ---------------------------------------------------------------------------
-local kept: any = nil -- список питомцев: key (что на карточках), cards (кнопка по зверю), run (достраивает ряды)
+local kept: any = nil -- список питомцев: key (что на карточках), uids (по порядку), cards (кнопка по зверю), look (кто как отмечен), run (достраивает ряды)
 local panel: ImageLabel?, tired: TextLabel? = nil, nil -- карточка выбранного и строка, сколько ему отдыхать
 local function resting()
 	if tired then
@@ -164,21 +167,137 @@ local function paint(uid: string?)
 	end
 	selected = uid
 end
--- Выбранный зверь: крупно, под ним всё, что с ним можно сделать.
-local function details(b: Frame, data: any)
+-- Карточка справа от списка вместо прежней.
+local function aside(b: Frame, color: Color3): (ImageLabel, number)
 	if panel then
 		panel:Destroy()
 	end
-	panel, tired = nil, nil
+	local wide = if big then 420 else 316
+	local side = Ui.panel(b, UDim2.new(1, 0, 0, 0), UDim2.new(0, wide, 1, 0), color, V2(1, 0), "card")
+	side.Name = "Side"
+	panel, tired = side, nil
+	return side, wide
+end
+-- Кого оптом не отпускают: строка с причиной.
+local function held(uid: string): string?
+	local pet = State.data.pets[uid]
+	return if not pet then "gone" elseif table.find(State.data.team, uid) then "drop_team" elseif PetData.pets[pet.s].bond then "drop_bond" else nil
+end
+-- Отмеченные карточки жёлтые с красной галкой, те, кого не отпустить, серые. За кадр не больше 16: разом сотня карточек роняет кадр.
+local function dress()
+	local marks, left = picking, 16
+	for _, uid in kept.uids do
+		local made, pet = kept.cards[uid], State.data.pets[uid]
+		if made and pet then
+			local look = if not marks then nil elseif marks[uid] then "on" elseif held(uid) then "held" else nil
+			if kept.look[uid] ~= look then
+				kept.look[uid] = look
+				made.set(if look == "on" or uid == selected then C.yellow elseif look then C.off else petColor(pet))
+				made.frame.Pet.ImageTransparency = if look == "held" then 0.5 else 0
+				local mark = made.frame:FindFirstChild("Picked")
+				if mark then
+					mark:Destroy()
+				end
+				if look == "on" then
+					tick(made.frame, UDim2.new(1, -18, 0, 20), 36, C.red).Name = "Picked"
+				end
+				left -= 1
+				if left == 0 then
+					return
+				end
+			end
+		end
+	end
+end
+-- Отпустить оптом: быстрый набор и «Отпустить N», затем кто уйдёт и последнее слово.
+local function bulk(b: Frame, data: any)
+	local marks = picking :: { [string]: boolean }
+	local side, wide = aside(b, C.slate)
+	local list: { string } = {}
+	local kinds: { { pet: any, count: number } }, seen: { [string]: { pet: any, count: number } } = {}, {}
+	for _, uid in kept.uids do
+		local pet = data.pets[uid]
+		if marks[uid] and pet then
+			table.insert(list, uid)
+			local key = `{pet.s}:{pet.m}:{pet.g}`
+			if not seen[key] then
+				seen[key] = { pet = pet, count = 0 }
+				table.insert(kinds, seen[key])
+			end
+			seen[key].count += 1
+		end
+	end
+	local low, tall = if big then -16 else -22, if big then 62 else 74 -- нижний ряд кнопок
+	local drop = L.t("drop_n", #list)
+	if going then
+		Ui.text(side, L.t("drop_sure"), UDim2.fromOffset(12, 10), UDim2.new(1, -24, 0, 40), 31)
+		Ui.text(side, L.t("drop_ever"), UDim2.fromOffset(12, 48), UDim2.new(1, -24, 0, 28), 21)
+		local size = Vector2.new(wide - 28, H - 84 - tall + low - 12)
+		local cell = if big then 88 else 86
+		local hold = Ui.scroll(side, UDim2.fromOffset(16, 82), UDim2.fromOffset(size.X, size.Y))
+		grid(hold, size.X, size.Y, V2(cell, 92), 8, #kinds, function(i: number, at: UDim2)
+			local kind = kinds[i]
+			local f = Ui.panel(hold, at, UDim2.fromOffset(cell, 92), petColor(kind.pet), nil, "card")
+			PetIcon.pet(f, kind.pet.s, kind.pet.m, UDim2.new(0.5, 0, 0, 38), UDim2.fromOffset(84, 84))
+			if kind.count > 1 then
+				Ui.text(f, "×" .. kind.count, UDim2.new(0, 4, 1, -34), UDim2.new(1, -10, 0, 26), 21, { align = RIGHT })
+			end
+		end)
+		Ui.button(side, L.t("admin_no"), UDim2.new(0, 14, 1, low), UDim2.fromOffset(wide * 0.38 - 14, tall), C.blue, function()
+			going = false
+			Windows.rebuild()
+		end, { anchor = V2(0, 1), px = 22 })
+		local room, since = wide * 0.62 - 20, os.clock()
+		Ui.button(side, drop, UDim2.new(1, -14, 1, low), UDim2.fromOffset(room, tall), C.red, function()
+			if os.clock() - since < 0.6 then
+				return -- двойное нажатие: первая кнопка стояла на этом же месте
+			end
+			local got = ask("Pets.Delete", list)
+			if got then
+				picking, going = nil, false
+				Hud.toast(L.t("drop_done", got.count))
+				refresh()
+			end
+		end, { anchor = V2(1, 1), px = Ui.fitpx(drop, room - 28, 26, true) }).frame.Name = "Drop"
+		return
+	end
+	Ui.text(side, L.t("drop_upto"), UDim2.fromOffset(12, 14), UDim2.new(1, -24, 0, 32), 25)
+	-- Легендарных, тайных, ступенчатых, золотых и радужных быстрый набор не трогает: их отмечают руками. На телефоне кнопки в ряд.
+	for i = 1, 3 do
+		local name, step = L.name(PetData.RARITY[i]), (wide - 28 + 6) / 3
+		Ui.button(side, name, if big then UDim2.fromOffset(14 + (i - 1) * step, 54) else UDim2.fromOffset(14, 54 + (i - 1) * 66), if big then UDim2.fromOffset(step - 6, 62) else UDim2.new(1, -28, 0, 60), Ui.RANK[i], function()
+			for _, uid in kept.uids do
+				local pet = State.data.pets[uid]
+				local rarity = if pet then PetData.pets[pet.s].rarity else 0
+				if rarity <= 3 and not pet.g and PetData.MUTATION[pet.m].order <= 2 and not held(uid) then
+					marks[uid] = if rarity <= i then true else nil
+				end
+			end
+			Windows.rebuild()
+		end, { px = Ui.fitpx(name, if big then step - 34 else 260, 25, true) })
+	end
+	Ui.button(side, L.t("drop_none"), UDim2.fromOffset(14, if big then 128 else 264), UDim2.new(1, -28, 0, if big then 62 else 60), C.ink, function()
+		table.clear(marks)
+		Windows.rebuild()
+	end, { px = 25 })
+	Ui.button(side, drop, UDim2.new(0.5, 0, 1, low), UDim2.new(1, -28, 0, tall), if #list > 0 then C.red else C.off, function()
+		if #list == 0 then
+			Hud.toast(L.t("drop_who"))
+			return
+		end
+		going = true
+		Windows.rebuild()
+	end, { anchor = V2(0.5, 1), px = 32 }).frame.Name = "Drop"
+end
+-- Выбранный зверь: крупно, под ним всё, что с ним можно сделать.
+local function details(b: Frame, data: any)
 	if not selected then
 		return
 	end
 	local uid = selected :: string
 	local pet = data.pets[uid]
-	local wide = if big then 420 else 316
 	local rarity = PetData.pets[pet.s].rarity
-	local side = Ui.panel(b, UDim2.new(1, 0, 0, 0), UDim2.new(0, wide, 1, 0), if pet.g and pet.g ~= "eternal" then Ui.TIER[pet.g] else Ui.RANK[rarity], V2(1, 0), "card")
-	panel = side
+	local side, wide = aside(b, if pet.g and pet.g ~= "eternal" then Ui.TIER[pet.g] else Ui.RANK[rarity])
 	-- На телефоне карточка ниже и шире: зверь слева, имя и бирки справа от него.
 	Ui.rays(side, if big then UDim2.fromOffset(92, 80) else UDim2.fromScale(0.5, 0.21), 0.3)
 	local level = PetData.level(pet.x)
@@ -331,7 +450,13 @@ function builders.pets(b: Frame, data: any)
 		local pa, pc = PetData.power(a.s, a.m, a.x, a.g), PetData.power(c.s, c.m, c.x, c.g)
 		return if pa == pc then x < y else pa > pc
 	end)
-	if not selected or not data.pets[selected] then
+	if picking then
+		for uid in picking do
+			if held(uid) then
+				picking[uid] = nil
+			end
+		end
+	elseif not selected or not data.pets[selected] then
 		selected = uids[1]
 	end
 	local wide = if big then 420 else 316 -- карточка выбранного
@@ -348,26 +473,54 @@ function builders.pets(b: Frame, data: any)
 		if kept then
 			kept.list:Destroy()
 		end
-		kept = { key = key, cards = {}, list = Ui.scroll(b, UDim2.fromOffset(0, 58), UDim2.new(1, -wide - 12, 1, -58)) }
+		kept = { key = key, uids = uids, cards = {}, look = {}, list = Ui.scroll(b, UDim2.fromOffset(0, 58), UDim2.new(1, -wide - 12, 1, -58)) }
 		kept.list.Name = "List"
 	end
 	local list = kept.list
 	local function show()
-		details(b, State.data)
+		Ui.least(if big then zoom else nil)
+		if picking then
+			bulk(b, State.data)
+		else
+			details(b, State.data)
+		end
+		Ui.least()
 	end
 	-- На телефоне по три в ряд.
 	local cell = if big then (W - wide - 12 - 12 - 20) / 3 else 124
-	Ui.text(b, L.t("in_harness", #data.team, data.slots), UDim2.fromOffset(4, 0), UDim2.new(1, -wide - 344, 0, 48), Ui.fitpx(L.t("in_harness", #data.team, data.slots), W - wide - 344, 27, true), { align = LEFT })
-	Ui.button(b, L.t("best_team"), UDim2.new(1, -wide - 184, 0, 0), UDim2.fromOffset(152, 52), C.green, function()
-		ask("Team.Best")
-	end, { anchor = V2(1, 0), px = 23 })
-	Ui.button(b, L.t("fuse_all"), UDim2.new(1, -wide - 24, 0, 0), UDim2.fromOffset(152, 52), C.violet, function()
-		local got = ask("Pets.FuseAll")
-		if got then
-			Hatch.show(got.best) -- сцена прячет все экраны: сообщение ждёт её конца
-			Hud.toast(L.t("fused", got.count))
-		end
-	end, { anchor = V2(1, 0), px = 23 })
+	-- Над списком: строка и кнопки, они прижаты к правому краю.
+	local x = W - wide - 24
+	local function top(text: string, width: number, color: Color3, act: () -> ()): Ui.Button
+		local made = Ui.button(b, text, UDim2.fromOffset(x, 0), UDim2.fromOffset(width, 52), color, act, { anchor = V2(1, 0), px = Ui.fitpx(text, width - 16, 23, true) })
+		made.label.Position, made.label.Size = UDim2.fromOffset(6, 0), UDim2.new(1, -12, 1, 0)
+		x -= width + 6
+		return made
+	end
+	local line = L.t("in_harness", #data.team, data.slots)
+	if picking then
+		line = L.t("drop_who")
+		top(L.t("back"), 142, C.slate, function()
+			picking, going = nil, false
+			Windows.rebuild()
+		end)
+	else
+		top(L.t("delete"), if big then 112 else 122, C.red, function()
+			picking, doomed = {}, nil
+			paint(nil)
+			Windows.rebuild()
+		end).frame.Name = "Bulk"
+		top(L.t("fuse_all"), if big then 132 else 142, C.violet, function()
+			local got = ask("Pets.FuseAll")
+			if got then
+				Hatch.show(got.best) -- сцена прячет все экраны: сообщение ждёт её конца
+				Hud.toast(L.t("fused", got.count))
+			end
+		end)
+		top(L.t("best_team"), if big then 132 else 142, C.green, function()
+			ask("Team.Best")
+		end)
+	end
+	Ui.text(b, line, UDim2.fromOffset(4, 0), UDim2.fromOffset(x - 8, 48), Ui.fitpx(line, x - 8, 27, true), { align = LEFT })
 	if same then
 		table.insert(timers, kept.run)
 		paint(selected)
@@ -377,10 +530,17 @@ function builders.pets(b: Frame, data: any)
 			local pet = data.pets[uid]
 			local made = Ui.button(list, "", at, UDim2.fromOffset(cell, 152), if uid == selected then C.yellow else petColor(pet), function()
 				doomed = nil
-				paint(uid)
-				Ui.least(if big then zoom else nil)
+				if picking then
+					local why = held(uid)
+					if why then
+						Hud.toast(L.t(why))
+						return
+					end
+					picking[uid], going = if picking[uid] then nil else true, false
+				else
+					paint(uid)
+				end
 				show()
-				Ui.least()
 			end, { pic = "card", quiet = true })
 			kept.cards[uid] = made
 			local f = made.frame
@@ -408,6 +568,7 @@ function builders.pets(b: Frame, data: any)
 		kept.run = timers[#timers]
 	end
 	table.insert(timers, resting)
+	table.insert(timers, dress)
 	show()
 end
 
@@ -1499,7 +1660,7 @@ function Windows.open(name: string, stay: boolean?)
 		end
 		return
 	end
-	doomed, deal, told = nil, nil, nil
+	doomed, deal, told, picking, going = nil, nil, nil, nil, false
 	Hud.closeResult()
 	Windows.close()
 	frame = build(name)

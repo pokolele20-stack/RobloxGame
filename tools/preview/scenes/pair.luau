@@ -1,5 +1,6 @@
 -- Сани на двоих, идёт настоящий код PairView: SCENE=pair strip.sh <что>_<мир>_<сани>. Кадров 30 в секунду.
 -- hop: друг сам прыгает на хранителя, его глазами, с _me глазами каюра. bail_<мир>_<сани>[_two|_near|_guest]: каюр спрыгивает: один, с другом, хранитель рядом, глазами друга.
+-- Ещё в имени: _side, _right, _near, _top это камера сбоку, с другого бока, вплотную к другу и сверху; _f24, _f60 столько шагов в секунду.
 -- drive: сцена и старт у каюра. film: сцена у пассажира. shots: броски. stun: пятый удар подряд. catch: поимка и Бо. wild: дикий зверь впереди. seat: сани сбоку.
 local arg = string.split("--ARG", "_")
 if not snap then local Sim = require(game.ReplicatedStorage.Shared.Sim) local old = Sim.new Sim.new = function(...) s = old(...) return s end end
@@ -37,18 +38,51 @@ local hold -- держит отрыв
 local Hop, Chunks = mod("Hop"), mod("SnowMan")
 local act: any -- кто прыгает
 local side = table.find(arg, "side") ~= nil
+for _, a in arg do FPS = tonumber(string.match(a, "^f(%d+)$")) or FPS end
+-- Чужая камера: контакт лапы и друга не виден ни каюру, ни пассажиру.
+local reel, bared
+do local old = mod("PairFilm").new mod("PairFilm").new = function(...) reel = old(...) return reel end end
+-- Пометки для чисел (pairnum.py): время сцены, где друг, где сани.
+do local old = _G.Mark if old then _G.Mark = function(f, ids)
+	old(f, ids)
+	local pal = PairView.friend()
+	if not reel or not pal then return end
+	f.p = { reel.t, reel.land, reel.kick, reel.down, reel.over }
+	f.o2 = { reel.home:GetComponents() }
+	f.j = {}
+	for _, o in pal.model:GetDescendants() do if o:IsA("BasePart") and o.Transparency < 1 then table.insert(f.j, { o.Name, { o.CFrame:GetComponents() }, { o.Size.X, o.Size.Y, o.Size.Z } }) end end
+	f.root = { pal.root.CFrame:GetComponents() }
+end end end
+local function aside()
+	local f = reel if not f then return end
+	local pal = PairView.friend()
+	local at = pal and f.home:PointToObjectSpace(pal.root.Position) or V3(0, 5, 15)
+	local eye, to, fov
+	if table.find(arg, "side") or table.find(arg, "right") then
+		local x = if table.find(arg, "side") then -1 else 1
+		eye, to, fov = V3(52 * x, 13, 22), V3(0, 13, 22), 52
+		if not bared then -- ворота и ограда со стороны камеры закрывали бы сцену
+			bared = true
+			for _, p in WS:GetDescendants() do
+				if p:IsA("BasePart") and f.home:PointToObjectSpace(p.Position).X * x > 19 and p.Position.Y > 0.6 and not (Guard.rig and p:IsDescendantOf(Guard.rig.model)) then p.Transparency = 1 end
+			end
+		end
+	elseif table.find(arg, "near") then eye, to, fov = at + V3(-17, 2, 0), at, 48
+	elseif table.find(arg, "top") then eye, to, fov = V3(-6, 44, 14), V3(0, 0, 13), 52 else return end
+	cam.CFrame, cam.FieldOfView = CFrame.lookAt(f.home * eye, f.home * to), fov
+end
 local function step(rec)
 	local dt = 1 / FPS
 	clock += dt
 	if hold and s then s.lead = hold s.ghost = 9 end
 	frame(dt, false)
+	if what ~= "hop" and what ~= "bail" then aside() end
 	Chunks.update(dt)
 	if rec then
 		if side and act then
 			-- Сбоку, на уровне того, кто прыгает: видно зазоры, ноги и дугу.
 			local p = act.who.root.Position
 			local d = Path3.START_Z - p.Z
-			local big = if act.kind == "leap" then 1 else 0.36
 			cam.FieldOfView = 55
 			cam.CFrame = CFrame.lookAt(Path3.frame(d + (if act.kind == "leap" then 17 else 2.2), Path3.frame(d, 0):PointToObjectSpace(p).X + (if act.kind == "leap" then 30 else 16), math.max(5, 0.6 * (p.Y - Path3.frame(d, 0).Y) + 3)).Position, p)
 		end

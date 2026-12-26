@@ -19,6 +19,7 @@ local Hop = require(script.Parent.Hop)
 local DuelRider = require(script.Parent.DuelRider)
 local Film = require(script.Parent.PairFilm)
 local Kit = require(script.Parent.DiveKit)
+local Hit = require(script.Parent.PairHit)
 local PairTape = require(script.Parent.PairTape)
 local Man = require(script.Parent.SnowMan)
 local Move = require(script.Parent.SnowMove)
@@ -386,7 +387,7 @@ local function hook(rig: Rig.Rig?, kicks: boolean)
 		hurts[rig] = list
 		rig.anim.tweak = function(o: any, foot: any): number?
 			if kicks and film then
-				Film.kick(film, o, foot)
+				Hit.body(film, o)
 			end
 			sum(list, o, foot)
 			Hop.pose(rig, o)
@@ -923,6 +924,7 @@ function PairView.finish()
 	hope(-1)
 	sheet.Visible = false
 	Hud.share = nil
+	Hit.over()
 	Guard.stand, Guard.center, TrackView.keep = nil, false, false
 	UserInputService.MouseIconEnabled = true
 	Sway.hide(0)
@@ -1041,6 +1043,11 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 	else
 		park(true)
 		Sway.hide(1, charOf((info :: Info).id)) -- настоящий каюр едет рядом с опозданием, а на санях его дублёр
+	end
+	if phase == "start" then
+		Hit.limbs(film)
+	elseif Guard.prey and not Hop.on() then
+		Hit.over()
 	end
 	steer(dt, s, party, phase)
 	if not Dive.on() and (not Hop.on() or Hop.empty()) then -- в прыжке на хранителя друга ведёт сцена

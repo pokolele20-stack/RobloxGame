@@ -36,6 +36,9 @@ for _, n in { "Profile", "DailyQuests", "Pets", "Runs", "Progress", "Drill", "Mi
 
 local P, Runs, Duels, Drill, Pets = require(G.Profile), require(G.Runs), require(G.Duels), require(G.Drill), require(G.Pets)
 local Rules, Sim, Tape, Save, Cur = require(RS.Shared.Duel), require(RS.Shared.Sim), require(RS.Shared.Tape), require(G.Save), require(LF.Currency)
+local Track = require(RS.Shared.Track)
+--RACER
+Racer = Racer(Sim)
 local people, ids = {}, {}
 local Mill = require(G.Mill)
 PlayerData.Get = function(p) return people[p] end
@@ -88,25 +91,15 @@ local function race(pa, pb, oa, ob)
 	local start = { [pa] = last(pa, "Duel.Start"), [pb] = last(pb, "Duel.Start") }
 	now += Rules.LEAD_IN
 	local lanes = {}
-	for p, o in { [pa] = oa or {}, [pb] = ob or {} } do lanes[p] = { s = Rules.new(start[p].seed, start[p].world), reel = Tape.new(), o = o, sent = 0, held = {}, nap = 0 } end
+	for p, o in { [pa] = oa or {}, [pb] = ob or {} } do lanes[p] = { s = Rules.new(start[p].seed, start[p].world), reel = Tape.new(), o = o, bot = Racer.new(0.2, 0.01, Track.rng((o.like or ids[p]) + 40)), sent = 0, held = {}, nap = 0 } end
 	local t = 0
 	while t < Rules.TIME + Rules.GRACE + 1 do
 		t += 1 / 60 now += 1 / 60
 		for p, l in lanes do
 			local s = l.s
 			if not s.caught and not s.done and t < (l.o.stop or 1e9) then
-				local want = 0
-				if not l.o.still then
-					local first
-					for index = math.floor(s.d / 200), math.floor((s.d + 150) / 200) do for _, it in Sim.chunk(s, index) do
-						if (it.kind == "block" or it.kind == "roller") and it.d > s.d + 3 and it.d < s.d + 140 and (not first or it.d < first.d) then first = it end
-					end end
-					want = s.x
-					if first then local top = -1e9 for x = -18, 18, 18 do local open = 11
-						for _, it in Sim.chunk(s, math.floor(first.d / 200)) do if (it.kind == "block" or it.kind == "roller") and math.abs(it.d - first.d) < 7 then open = math.min(open, math.abs(Sim.itemX(it, s.t + (it.d - s.d) / s.v) - x)) end end
-						if open * 10 - math.abs(x - s.x) > top then want, top = x, open * 10 - math.abs(x - s.x) end end end
-				end
-				local input = { steer = Sim.toward(s, want), jump = false, nitro = (l.o.nitro ~= false) and s.energy > 0.8 }
+				local input = if l.o.still then { steer = 0, jump = false, duck = false, nitro = false } else Racer.input(l.bot, s)
+				if l.o.nitro == false then input.nitro = false end
 				if l.o.cheat then l.o.cheat(input, s) end
 				if l.o.freeze then
 					-- Кадра нет, пока телефон висит. Потом один длинный, и остаток нагоняется.
@@ -116,8 +109,8 @@ local function race(pa, pb, oa, ob)
 					local real = l.nap l.nap = 0
 					for _, piece in Rules.pieces(real, t - s.t) do
 						if s.caught or s.done then break end
-						local dt, eaten = Tape.write(l.reel, piece, piece, { steer = input.steer, jump = false, nitro = input.nitro })
-						Tape.ride(s, dt, eaten) input.steer, input.nitro = 0, false
+						local dt, eaten = Tape.write(l.reel, piece, piece, { steer = input.steer, jump = input.jump, duck = input.duck, nitro = input.nitro })
+						Tape.ride(s, dt, eaten) input.steer, input.jump, input.duck, input.nitro = 0, false, false, false
 					end
 				else
 					local dt, eaten = Tape.write(l.reel, 1 / 60, l.o.dt or 1 / 60, input)
@@ -233,7 +226,7 @@ check("четвёртая за час без награды", eb.result == "won"
 wipe() r = call(c, "Duel.Ask", 2, 1) call(b, "Duel.Answer", true, 1) ea, eb = race(c, b, { stop = 5 }, { stop = 9 })
 check("с другим соперником награда есть", eb.paid and eb.cup, eb and `{eb.result} {eb.mine} {eb.paid}`)
 -- Ничья
-wipe() call(c, "Duel.Again", true) call(b, "Duel.Again", true) ea, eb = race(c, b, { stop = 12 }, { stop = 12 })
+wipe() call(c, "Duel.Again", true) call(b, "Duel.Again", true) ea, eb = race(c, b, { stop = 12, like = 1 }, { stop = 12, like = 1 }) -- like: оба едут одинаково
 check("ничья: половина каждому, кубка нет", ea.result == "draw" and eb.result == "draw" and ea.coins == 100 and not ea.cup and not eb.cup, `{ea.mine} {ea.his} {ea.coins}`)
 -- Стоят на линии
 wipe() pass(4000) call(c, "Duel.Ask", 2, 1) call(b, "Duel.Answer", true, 1) ea, eb = race(c, b, { stop = 0 }, { stop = 0 })
@@ -253,7 +246,7 @@ local gone = false
 for try = 1, 12 do
 	local alive = 0
 	db.Duels = {} -- неудачная попытка тоже оплачена: без этого она съедает третью награду за час
-	check("новая гонка", fresh()) race(c, b, { still = true, cheat = function(_, s) alive = s.t end }, { cheat = function(_, s) if not gone and s.t > alive + 0.5 and s.t < 12 then gone = true call(c, "Duel.Leave") end end })
+	check("новая гонка", fresh()) race(c, b, { still = true, cheat = function(_, s) alive = s.t end }, { cheat = function(_, s) if not gone and s.t > alive + 0.5 and s.t < 17 then gone = true call(c, "Duel.Leave") end end })
 	if gone and last(b, "Duel.End").mine >= Rules.REAL then break end -- второго на иной трассе тоже ловят раньше награды
 	if try < 12 then gone = false end
 end

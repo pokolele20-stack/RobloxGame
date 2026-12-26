@@ -107,7 +107,7 @@ function Drill.canHelp(player: Player): (boolean, string?)
 	return active[player] ~= nil, "Late"
 end
 
--- Идёт ли тяга прямо сейчас: в это время «Скорость» копится как в заезде.
+-- Идёт ли тяга прямо сейчас: в это время «Скорость» копится по Balance.DRILL_TRAIN.
 function Drill.isPulling(player: Player): boolean
 	local work, now = active[player], os.clock()
 	return work ~= nil and now - work.started < Rules.TIME and now - work.last < IDLE and not Runs.isRunning(player)

@@ -79,7 +79,6 @@ local ran = false -- старт дан
 local counted = 4
 local mine: { { t: number, d: number } } = {} -- мой путь за последние секунды: с соперником сравнивается место в одну и ту же секунду
 local gap = 0
-local tall, away = 0, 0
 type Spot = { d: number, x: number, y: number }
 local eye: Spot?, aim: Spot? = nil, nil
 local fov = 70
@@ -129,9 +128,11 @@ local function charOf(id: number): Model?
 	return nil
 end
 
-local function side(i: number, team: { Party.Member }, who: Model?, world: number, guard: any): Side
+-- Сани и звери у обоих одни и те же, разнится только цвет стороны.
+local KIT = { { paint = "35C8FF", reach = 6.8 }, { paint = "FF8A2B", reach = 6.8 } } -- рост такой, что под балкой они пробегают, а дорогу не закрывают
+local function side(i: number, who: Model?, guard: any): Side
 	DuelTrack.on(i)
-	local party: any = Party.new(team, Rules.SLED)
+	local party: any = Party.new(Party.parse(Rules.TEAM), Rules.SLED, KIT[i])
 	party.loud = i == 1
 	DuelTrack.on()
 	return { i = i, party = party, rider = DuelRider.new(who), lurch = Sway.body(), guard = guard, gone = -1, held = 0, skid = 0, swing = 1, flight = false, hit = 0, coast = 0, bones = 0, mood = "idle", look = 0, wave = 0 }
@@ -188,14 +189,8 @@ local function build(new: Info)
 	DuelTrack.guards(true)
 	sim = Rules.new(new.seed, new.world)
 	ghost = Ghost.new(new.seed, new.his)
-	me = side(1, Party.parse(Env.player:GetAttribute("Team") :: string?), nil, new.world, Guard)
-	him = side(2, Party.parse(new.team), charOf(new.id) or Env.player.Character, new.his, second())
-	local top = 0
-	for _, p in me.party.pets do
-		top = math.max(top, p.rig.height)
-	end
-	local big, long = math.clamp((top - 7) / 7, 0, 1), math.clamp((me.party.length - 40) / 110, 0, 1)
-	tall, away = 12 * big + 11 * long, 8 * big + 11 * long
+	me = side(1, nil, Guard)
+	him = side(2, charOf(new.id) or Env.player.Character, second())
 	line(math.max(me.party.length, him.party.length) + 6)
 	-- Имя над санями соперника.
 	local anchor = Make.anchor(CFrame.identity, Rig.root)
@@ -319,8 +314,14 @@ local function react(s: Side, state: Sim.State, events: { Sim.Event })
 				Fx.coin(at)
 			end
 			Sound.play("coin", 1.4 + math.min(0.6, (state.coinCount % 12) * 0.05))
-		elseif e.kind == "near" and own then
-			Sound.play("near", 1 + math.min(1, (e.value or 1) * 0.06))
+		elseif e.kind == "sharp" then
+			-- Увернулся в последний миг: искры с той стороны, где прошло препятствие.
+			if own then
+				Sound.play("near", 1 + math.min(1, (e.value or 1) * 0.025))
+			end
+			Fx.burst(s.party.frame * CFrame.new(0, 1.5, 0), 7, { color = Color3.fromHex("FFE04A"), color2 = Color3.new(1, 1, 1), size = 0.9, life = 0.35, speed = 34, spread = 80, gravity = 60 })
+		elseif e.kind == "duck" then
+			play("lane", 0.7)
 		elseif (e.kind == "rage" or e.kind == "shield_up") and item then
 			DuelTrack.take(s.i, item.id, own)
 			play(if e.kind == "rage" then "nitro" else "egg")
@@ -391,6 +392,7 @@ local function seat(s: Side, dt: number, state: Sim.State?, vx: number, y: numbe
 		return
 	end
 	local p: { [string]: number }
+	local low = 0
 	if s.gone >= 0 and state and state.caught then
 		p = if s.gone > Guard.STRIKE then { lean = 0.75, arm = 2.3, fold = 1.1, splay = -0.1, neck = -0.4 } else { lean = -0.15, arm = 1.5, turn = 1.2 * s.swing, neck = 0.1 }
 	elseif s.wave > 0 then
@@ -399,6 +401,8 @@ local function seat(s: Side, dt: number, state: Sim.State?, vx: number, y: numbe
 		p = { lean = 0.55 * math.sin(s.hit * 9), arm = 1.5 + 0.5 * math.sin(s.hit * 14), splay = 0.35, neck = -0.2 }
 	elseif y > 0.8 then
 		p = { arm = 1.9, splay = 0.3, lean = -0.18, hip = 1.2, knee = 1.0 }
+	elseif state and state.duck > 0 then
+		p, low = { lean = 1.25, arm = 1.9, fold = 0.35, neck = 0.55, hip = 1.75, knee = 1.9 }, 0.5 -- прижался к саням, как в обычном заезде
 	elseif rushing then
 		p = { lean = 0.5, arm = 1.5, fold = 0.1, neck = 0.35 }
 	else
@@ -406,7 +410,7 @@ local function seat(s: Side, dt: number, state: Sim.State?, vx: number, y: numbe
 		p = { lean = 0.1 + 0.16 * math.abs(k), turn = -0.65 * k, twist = -0.25 * k, skew = 0.5 * k, fold = 0.35 + 0.35 * math.abs(k) }
 	end
 	p.turn = (p.turn or 0) + s.look
-	DuelRider.sit(r, dt, s.party:seatFrame() * CFrame.Angles(0, 0, math.clamp(Sway.step(s.lurch, dt, vx, -0.016, 11, 0.5), -0.5, 0.5)), p, if s.wave > 0 then 0.35 else 0)
+	DuelRider.sit(r, dt, s.party:seatFrame() * CFrame.new(0, -low, 0) * CFrame.Angles(0, 0, math.clamp(Sway.step(s.lurch, dt, vx, -0.016, 11, 0.5), -0.5, 0.5)), p, if s.wave > 0 then 0.35 else 0)
 end
 
 local LATE = 0.22 -- соперник выезжает чуть позже меня: не строем
@@ -525,9 +529,9 @@ local function camera(dt: number, s: Side, state: Sim.State, d: number, x: numbe
 	local danger = if s.gone >= 0 then 0 else math.clamp((58 - s.guard.lead) / 50, 0, 1)
 	-- Рядом едут вровень: камера отходит и сдвигается к соседу, чтобы были видны обе упряжки.
 	local pair = math.clamp(1 - math.max(0, delta - 60, -delta - 5) / 90, 0, 1) * (if s.i == 1 and him.gone < 0 then 1 else 0.6)
-	local pos: Spot = { d = -31 - away - danger * 22 - pair * 13 / wide, x = x * (0.62 + danger * 0.3) + other * pair * 15, y = 25 + tall + danger * 5 + pair * 6 + y * 0.35 }
+	local pos: Spot = { d = -31 - danger * 22 - pair * 13 / wide, x = x * (0.62 + danger * 0.3) + other * pair * 15, y = 25 + danger * 5 + pair * 6 + y * 0.35 }
 	pos.x = s.guard.keepOff(pos.d, pos.x)
-	local look: Spot = { d = 46 - tall * 0.3, x = x * 0.5 + other * pair * 23, y = 1 + y * 0.6 }
+	local look: Spot = { d = 46, x = x * 0.5 + other * pair * 23, y = 1 + y * 0.6 }
 	if s.i == 1 and him.gone < 0 then
 		-- Он отстаёт: камера отходит назад и поворачивается к нему, чтобы его вожак оставался в кадре. Отстал совсем: смотрим на свою дорогу, его место показывает метка.
 		local back = -delta
@@ -900,7 +904,7 @@ function DV.update(real: number)
 	if not watching and phase == "ride" then
 		Hud.run(s, dt, false)
 	end
-	DuelHud.run(dt, gap, left, Rules.TIME - clock, s.shields > 0, s.caught, g.s.caught)
+	DuelHud.run(dt, gap, left, Rules.TIME - clock, if me.gone < 0 and clock > 0.9 then { streak = s.combo, speed = s.v, sharp = s.nearCount, hits = s.crashes } else nil, s.caught, g.s.caught)
 	-- Отстал так, что в кадре его нет: метка у правого края. Чем ближе, тем выше.
 	local lost = -delta
 	if phase == "ride" and not watching and me.gone < 0 and him.gone < 0 and lost > 30 then

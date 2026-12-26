@@ -76,7 +76,7 @@ function Progress.train(player: Player, dt: number)
 		Progress.wake(player)
 	end
 	local mill = not running and Progress.onMill(player)
-	local work = if running or Drill.isPulling(player) then Balance.RUN_TRAIN elseif mill and Progress.awake(player) then Balance.MILL_TRAIN else Balance.PASSIVE
+	local work = if running then Balance.RUN_TRAIN elseif Drill.isPulling(player) then Balance.DRILL_TRAIN elseif mill and Progress.awake(player) then Balance.MILL_TRAIN else Balance.PASSIVE
 	local rate = P.rate(player, data) * work
 	Progress.addSpeed(data, rate * dt)
 	PlayerData.MarkDirty(profile)

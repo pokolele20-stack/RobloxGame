@@ -119,6 +119,7 @@ M.MUTATION_ORDER = MUTATION_ORDER
 
 -- Взросление. x — секунды работы: на дорожке 1 за секунду, в заезде 4.
 M.MAX_LEVEL = 20
+M.GROWTH = 0.2 -- на столько от силы детёныша каждый уровень добавляет: взрослый сильнее впятеро
 local FULL = 18000
 function M.level(x: number?): number
 	return math.min(M.MAX_LEVEL, 1 + math.floor((M.MAX_LEVEL - 1) * math.sqrt((x or 0) / FULL) + 1e-6))
@@ -132,7 +133,7 @@ function M.grown(level: number): number
 end
 
 function M.power(petId: string, mutation: string, x: number?, tier: string?): number
-	return pets[petId].power * MUTATION[mutation].mult * (if tier then TIER[tier].mult else 1) * (1 + 0.1 * (M.level(x) - 1))
+	return pets[petId].power * MUTATION[mutation].mult * (if tier then TIER[tier].mult else 1) * (1 + M.GROWTH * (M.level(x) - 1))
 end
 
 -- О какой ступени слышит весь сервер: «Удачливый» выпадает слишком часто.

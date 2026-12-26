@@ -1,6 +1,6 @@
 --!strict
 -- Тренировка вдвоём: игрок и один зверь тянут груз в мире этого зверя. Правила и счёт общие для сервера и клиента.
--- Один рывок это 1 метр и PetData-уровень опыта, поэтому 100 рывков всегда примерно один уровень.
+-- Один рывок это 1 метр и опыт в половину уровня, поэтому 200 рывков это примерно один уровень.
 -- Таблички по бокам: пойманная умножает один рывок. Поймал подряд, следующая дороже; пропустил, лесенка с начала.
 local PetData = require(script.Parent.PetData)
 local Track = require(script.Parent.Track)
@@ -18,12 +18,12 @@ export type Board = { at: number, stay: number, side: number, row: number } -- s
 
 -- Опыт за один рывок.
 function D.xp(level: number): number
-	return math.max(3, level)
+	return math.max(3, math.ceil(level / 2))
 end
 
 -- Опыт помощи за Robux. Малышу рывок даёт мало: ×100 не должно быть слабее бесплатного лакомства (900).
 function D.helpXp(level: number, mult: number): number
-	return mult * math.max(9, D.xp(level))
+	return mult * math.max(9, level) -- ×100 всегда не меньше уровня
 end
 
 -- Когда и где появятся таблички. Сервер по тем же числам проверяет, что пойманная табличка уже была на экране.
