@@ -16,7 +16,7 @@ const EGGHOME = [0, 2005, 4000];
 export const CUT = globalThis.CUT ?? globalThis.process?.env?.CUT ?? '';
 // Ролики с сюжетом (docs/tiktok10.md) лежат каждый в своём файле <CUT>.mjs: SHOTS планы, SAY надписи, PLAY сцены с куклами.
 const OWN = CUT && !['bo', ...Object.keys(TT), ...Object.keys(PETS), ...Object.keys(ROAD)].includes(CUT) ? await import('./' + CUT + '.mjs') : null;
-export const PLAY = OWN?.PLAY || {}, TEXT = OWN?.SAY || [], COVER = OWN?.COVER;
+export const INKS = OWN?.INKS || {}, PLAY = OWN?.PLAY || {}, TEXT = OWN?.SAY || [], COVER = OWN?.COVER;
 const ONE = [
   // --- крючок
   { id: 'eye', clip: 'lair', beats: 2, t: [.36, 1.15], k: [[0, 1.5], [1, .7]], cam: (q, u) => { const e = q.bone('yeti_king', 'Head', -1.84, -.43, -5.6), b = mix(1.15, .5, out(u)); return { eye: e.clone().add(L(q, -3.2 * b, -1.0 * b, -6.6 * b).sub(L(q, 0, 0, 0))), at: e, fov: 40 }; }, look: { vig: .7 } },

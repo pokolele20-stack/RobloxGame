@@ -22,6 +22,7 @@ const turnV = (m, v) => v.clone().transformDirection(m); // только для 
 const rotV = (m, v) => { const e = m.elements; return V(e[0] * v.x + e[4] * v.y + e[8] * v.z, e[1] * v.x + e[5] * v.y + e[9] * v.z, e[2] * v.x + e[6] * v.y + e[10] * v.z); };
 const basis = (y, z0) => { y = y.clone().normalize(); const x = y.clone().cross(z0).normalize(), z = x.clone().cross(y); return new T.Matrix4().makeBasis(x, y, z); };
 export { yeti, MUGS, LIE } from './yeti.js';
+export { dancer } from './dance.js';
 export { V, clamp, mix, ease, wrap, Rx, Ry, Rz, mul, rotV, row, basis };
 
 // ---------- тело человечка: тот же формат, что у шкур зверей, поэтому рисует его тот же код
