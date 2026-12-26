@@ -126,7 +126,7 @@ do
 	local stats, still = Balance.runStats(1e6, {}, Balance.sledList[1]), { steer = 0, jump = false, nitro = false }
 	for _, how in { "ride", "race", "intro" } do
 		local s = Sim.new(5, stats, how == "intro")
-		if how == "race" then s.race = { time = 999, chunk = function() return {} end, pace = function() return 0 end } :: any end
+		if how == "race" then s.race = { time = 999, speed = function() return 60 end, after = function() end, chunk = function() return {} end, pace = function() return 0 end } :: any end
 		for _ = 1, 300 do Tape.ride(s, 1 / 60, table.clone(still)) end
 		local d, coins = s.d, s.coins
 		local go = table.clone(still) go.quit = true
