@@ -13,15 +13,36 @@ local on, wire = {}, {}
 Net.On = function(name, f) on[name] = f end
 local clock = 0
 Net.Send = function(name, ...) table.insert(wire, { t = clock, name = name, ... }) end
-local function human(shirt, skin, legs)
+-- Чужое сложение: слово <каюр>+<друг> в имени, например tall+r6. motor: шарниры Motor6D, как у старых персонажей (новые приходят на AnimationConstraint), gear: волосы, крылья и плащ.
+local BUILD = { block = {}, motor = {}, gear = {}, r6 = {}, tall = { BodyTypeScale = 1, ProportionScale = 1, HeightScale = 1.05 }, wide = { HeightScale = 0.9, WidthScale = 1, HeadScale = 1 } }
+local builds = { "block", "block" }
+for _, a in arg do local o, n = string.match(a, "^(%w+)%+(%w+)$") if o then builds = { o, n } end end
+local function human(shirt, skin, legs, build)
 	local look = Instance.new("HumanoidDescription")
+	for k, v in BUILD[build] do look[k] = v end
 	for part, hex in { Head = skin, LeftArm = shirt, RightArm = shirt, Torso = shirt, LeftLeg = legs, RightLeg = legs } do look[part .. "Color"] = Color3.fromHex(hex) end
-	local m = game:GetService("Players"):CreateHumanoidModelFromDescription(look, Enum.HumanoidRigType.R15)
+	local m = game:GetService("Players"):CreateHumanoidModelFromDescription(look, if build == "r6" then Enum.HumanoidRigType.R6 else Enum.HumanoidRigType.R15)
+	if build == "motor" then
+		for _, o in m:GetDescendants() do
+			if o:IsA("AnimationConstraint") then
+				local j = Instance.new("Motor6D") j.Name, j.C0, j.C1 = o.Name, o.Attachment0.CFrame, o.Attachment1.CFrame
+				j.Part0, j.Part1, j.Parent = o.Attachment0.Parent, o.Attachment1.Parent, o.Attachment1.Parent
+				o:Destroy()
+			end
+		end
+	elseif build == "gear" then
+		for _, g in { { "HairAttachment", V3(1.7, 1.5, 1.7), V3(0, -0.2, 0.15), legs }, { "BodyBackAttachment", V3(5, 2.6, 0.3), V3(0, 0.6, -0.3), "FFFFFF" }, { "BodyBackAttachment", V3(2.2, 3.4, 0.2), V3(0, 1.4, -0.1), "C22F3A" } } do
+			local a, h, at = Instance.new("Accessory"), Instance.new("Part"), Instance.new("Attachment")
+			h.Name, h.Size, h.Color, h.Parent = "Handle", g[2], Color3.fromHex(g[4]), a
+			at.Name, at.Position, at.Parent = g[1], g[3], h
+			m.Humanoid:AddAccessory(a)
+		end
+	end
 	m.Parent = WS m.HumanoidRootPart.Transparency = 1 m.HumanoidRootPart.Anchored = true
 	return m
 end
 if real then real:Destroy() end
-local mine, other = human("1D74D8", "F5CD30", "2B2B4A"), human("E0489D", "FFD8A8", "3A2B5A")
+local mine, other = human("1D74D8", "F5CD30", "2B2B4A", builds[1]), human("E0489D", "FFD8A8", "3A2B5A", builds[2])
 local pal = person("Olaf", {}, other) pal.UserId = 22
 me.Character, me.UserId, me.DisplayName = mine, 11, "Me"
 root = mine.HumanoidRootPart

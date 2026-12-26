@@ -27,6 +27,12 @@ print(enc(m))'''
     return json.loads(subprocess.run([LUAU, str(p)], capture_output=True, text=True, check=True).stdout)
 mv = moves()
 G = [f for f in F if isinstance(f.get('p'), dict)]
+# R6: рука и нога цельные.
+R6 = {'Torso': 'LowerTorso', 'Left Arm': 'LeftHand', 'Right Arm': 'RightHand', 'Left Leg': 'LeftFoot', 'Right Leg': 'RightFoot'}
+for f in G:
+    for n, b in enumerate(f['p']['who']):
+        if 'Torso' in b: f['p']['who'][n] = {R6.get(k, k): v for k, v in b.items()}
+def joints(b): return {k: M(b[UP[k] if UP[k] in b else 'LowerTorso'][0])[1].T@M(b[k][0])[1] for k in UP if k in b}
 fps = G[0]['d']
 # Сани облаком точек, каждая часть в своих осях: метла, ведро и колокольчик качаются.
 kits = json.load(open(R/'out/preview/kits.json'))
@@ -80,23 +86,27 @@ for f in F:
         for k, (c, z) in b.items():
             d = deep(W, c, z).max()
             note('в сани' if t > mv['from']+.35 else 'в сани, пока поза обычной езды отпускает', d, t, me+k)
-        J = {k: M(b[UP[k]][0])[1].T@M(b[k][0])[1] for k in UP}
+        J = joints(b); R15 = 'UpperTorso' in b; toe = -.42 if R15 else 0
         if prev:
-            st = {k: turn(J[k], prev['J'][n][k]) for k in UP}
+            st = {k: turn(J[k], prev['J'][n][k]) for k in J}
             k = max(st, key=st.get); note('шаг сустава', st[k], t, me+k)
             body = turn(M(b['LowerTorso'][0])[1], M(prev['who'][n]['LowerTorso'][0])[1])
             run[n] = run[n]+1/fps if max(list(st.values())+[body]) < .01 else 0
             note('застыл, с', run[n], t, me)
-            for k in UP:
+            for k in J:
                 if 'was' in prev and prev['was']: note('рывок сустава', abs(st[k]-prev['was'][n][k]), t, me+k)
             f.setdefault('st', []).append(st)
+        for k in J: # локоть и колено гнутся в одну сторону и вокруг одной оси
+            if k.endswith(('LowerArm', 'LowerLeg')):
+                q = J[k]; x = np.arctan2(q[2, 1], q[1, 1])*(1 if k.endswith('Arm') else -1)
+                note('сустав не в ту сторону, рад', max(0, -x, np.arccos(np.clip(q[0, 0], -1, 1))), t, me+k)
         f.setdefault('J', []).append(J)
         for l, foot in (('LF', 'LeftFoot'), ('RF', 'RightFoot')):
             for h in role[l]['hold']:
                 if h['a'] <= t <= h['b'] and t > mv['from']+.3:
                     y, q = h.get('yaw', 0), h.get('tip', 0)
                     Ry = np.array([[np.cos(y), 0, np.sin(y)], [0, 1, 0], [-np.sin(y), 0, np.cos(y)]]); Rx = np.array([[1, 0, 0], [0, np.cos(q), -np.sin(q)], [0, np.sin(q), np.cos(q)]])
-                    note('стопа', np.linalg.norm(p+r@(np.array(h['at'])+Ry@Rx@np.array([0, 0, -.42]))-bottom(b, foot, -.42)), t, me+foot)
+                    note('стопа', np.linalg.norm(p+r@(np.array(h['at'])+Ry@Rx@np.array([0, 0, -.42]))-bottom(b, foot, toe)), t, me+foot)
         for l, hand in (('LH', 'LeftHand'), ('RH', 'RightHand')):
             for h in role[l]['hold']:
                 if h['a'] <= t <= h['b'] and 'at' in h: note('кисть и сани', np.linalg.norm(p+r@np.array(h['at'])-bottom(b, hand)), t, me+hand)
@@ -134,13 +144,13 @@ for n, role in enumerate(('old', 'new')):
             q = [f for f in G if k[0] <= f['p']['t'] <= K[i+1][0]]
             for a, f in enumerate(q):
                 b = a
-                while b+1 < len(q) and max(turn(q[b+1]['J'][n][x], f['J'][n][x]) for x in UP) < .12: b += 1
+                while b+1 < len(q) and max(turn(q[b+1]['J'][n][x], f['J'][n][x]) for x in f['J'][n]) < .12: b += 1
                 note('та же поза в полёте, с', (b-a)/fps, f['p']['t'], 'ON'[n])
             for a, b in zip(q, q[1:]):
-                v = turn(M(a['p']['who'][n]['UpperTorso'][0])[1], M(b['p']['who'][n]['UpperTorso'][0])[1]); note('корпус стоит в полёте', -v+1, b['p']['t'], 'ON'[n])
+                chest = 'UpperTorso' if 'UpperTorso' in a['p']['who'][n] else 'LowerTorso'; v = turn(M(a['p']['who'][n][chest][0])[1], M(b['p']['who'][n][chest][0])[1]); note('корпус стоит в полёте', -v+1, b['p']['t'], 'ON'[n])
 if 'корпус стоит в полёте' in worst: v = worst.pop('корпус стоит в полёте'); print('  корпус в полёте, самый малый поворот за кадр, рад:', round(1-v[0], 3), 'на', v[1], v[2])
 print(pathlib.Path(sys.argv[1]).stem, 'кадров', len(G), 'по', fps, 'сани', sled)
-LIMIT = {'шаг сустава': .35, 'в сани': .15, 'друг в друга': .15, 'стопа': .08, 'кисть и сани': .08, 'ладони': .08, 'поводья': .08, 'застыл, с': .15, 'та же поза в полёте, с': .15}
+LIMIT = {'сустав не в ту сторону, рад': .02, 'шаг сустава': .35, 'в сани': .15, 'друг в друга': .15, 'стопа': .08, 'кисть и сани': .08, 'ладони': .08, 'поводья': .08, 'застыл, с': .15, 'та же поза в полёте, с': .15}
 for k, v in worst.items(): print(f'  {"ПЛОХО" if v[0] > LIMIT.get(k, 9) else "ok":5} {k}: {v[0]:.3f} на {v[1]} {v[2]}')
 if fall:
     a = [x[0] for x in fall]; print(f'  {"ПЛОХО" if max(a)/min(a) > 1.1 else "ok":5} падение без опоры: ' + ', '.join(f'{x[2]} {x[3]}..{x[4]}: {x[0]:.1f} (от параболы {x[1]:.3f})' for x in fall))

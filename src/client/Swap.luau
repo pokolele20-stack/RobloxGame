@@ -34,9 +34,9 @@ local sin, cos, exp, pi, clamp = math.sin, math.cos, math.exp, math.pi, math.cla
 local ease = Kit.ease
 
 -- old: кто рулил, new: кто сядет за руль. lead: я тот, кто рулил. skel: мерки тела, from и rel: с какой позы и с какого места в санях начал, off: насколько это не сошлось с началом сцены.
--- q: время сцены в секундах SwapAct, 0 край обрыва, 1.3 полозья на земле. far: за сколько до края она началась, late: с какого мига (договорились у самого края).
+-- q: время сцены в секундах SwapAct, 0 край обрыва, 1.3 полозья на земле. late: с какого мига (договорились у самого края), rate: ход её часов до края, slip: насколько они ошиблись к краю.
 type Body = { d: Double.Double?, pose: Film.Flat, rel: CFrame, c: any, keys: { any }, root: CFrame, role: Act.Role?, skel: Act.Skel?, from: { [string]: CFrame }, off: { [string]: CFrame } }
-type Scene = { old: Body?, new: Body, move: any, s: Sim.State, party: any, lead: boolean, t: number, q: number, far: number, pull: number, late: number, after: number, hill: Hills.Hill?, did: { [string]: boolean }, a: Vector3, b: Vector3, cam: CFrame, fov: number }
+type Scene = { old: Body?, new: Body, move: any, s: Sim.State, party: any, lead: boolean, t: number, q: number, late: number, rate: number, slip: number, pull: number, after: number, lift: { { any } }?, hill: Hills.Hill?, did: { [string]: boolean }, a: Vector3, b: Vector3, cam: CFrame, fov: number }
 local now: Scene? = nil
 local flying = false -- лента полёта уже целиком здесь
 local LAND = Act.FLY
@@ -161,20 +161,80 @@ end
 local function body(d: Double.Double, pose: Film.Flat, keys: { any }, party: any): Body
 	return { d = d, pose = pose, rel = party.frame:ToObjectSpace(d.root.CFrame), c = { pal = d, dt = 0, mark = {}, t = 0, at = d.root.CFrame }, keys = keys, root = d.root.CFrame, from = {}, off = {} }
 end
+-- Дорога под санями, но ровно стоймя.
+function Swap.level(f: CFrame): CFrame
+	local look = f.LookVector
+	return CFrame.lookAt(f.Position, f.Position + V3(look.X, 0, look.Z))
+end
+local level = Swap.level
 -- Тело сцены: мерки и с какой позы начал.
-local function actor(d: Double.Double, role: Act.Role, party: any): Body
+local function actor(d: Double.Double, role: Act.Role, skel: Act.Skel, party: any): Body
 	local b = body(d, Ways.FRONT, {}, party)
+	for name, j in d.joints do
+		local at = CFrame.new(j.base.Position)
+		b.from[if name == "RootJoint" then "Root" else name] = (at:Inverse() * j.motor.C0 * j.base:Inverse() * at).Rotation
+	end
+	b.role, b.skel = role, skel
+	return b
+end
+local function measure(d: Double.Double): Act.Skel
 	local parts: { [string]: any } = {}
 	for name, j in d.joints do
 		local part = j.motor.Part1
 		if part then
 			parts[name] = { base = j.base, low = j.motor.C1:Inverse(), size = part.Size }
-			local at = CFrame.new(j.base.Position)
-			b.from[name] = (at:Inverse() * j.motor.C0 * j.base:Inverse() * at).Rotation
 		end
 	end
-	b.role, b.skel = role, Act.skel(parts)
-	return b
+	return Act.skel(parts)
+end
+-- Сани в осях дороги в миг t сцены: в полёте точно, до края и после земли по пути d.
+local function tilted(hill: Hills.Hill, t: number, d: number?): CFrame
+	local long = hill.land - hill.lip
+	local at = d or hill.lip + t / LAND * long
+	local f = Path.frame(at, 0, 0)
+	local fly = clamp((at - hill.lip) / long, 0, 1)
+	return level(f):Inverse() * f * CFrame.new(0, 0.1, 0) * A(0.1 * clamp(fly / 0.04, 0, 1) * clamp((1 - fly) / 0.04, 0, 1) + 0.34 * sin(pi * clamp(fly / 0.42, 0, 1)) + 0.2 * sin(pi * clamp((fly - 0.6) / 0.4, 0, 1)), 0, 0)
+end
+-- Подгоняет сцену под рост и сложение обоих: сначала тот, кто держит, потом тот, кто стоит у него на ладонях. Счёта на десятую секунды, поэтому понемногу, пока едут к горке.
+type Fit = { front: Double.Double, back: Double.Double, hill: Hills.Hill, old: Act.Skel, new: Act.Skel, lift: { { any } }?, run: thread? }
+local fitted: Fit? = nil
+local function fit(front: Double.Double, back: Double.Double, hill: Hills.Hill, move: any): Fit
+	local f = fitted
+	if f and f.front == front and f.back == back and f.hill == hill then
+		return f
+	end
+	local function world(t: number): Act.World
+		local at = tilted(hill, t)
+		return { tilt = function(q: number): CFrame
+			return tilted(hill, q)
+		end, real = at, palms = move.palms, sight = { road = at * V3(0, 6, -40), guard = at * V3(0, 12, 60), hind = at * V3(0, 5, 5.5), rein = at * V3(0.4, 7, -4), mate = at * V3(0, 7, 0) } }
+	end
+	local new: Fit = { front = front, back = back, hill = hill, old = measure(front), new = measure(back) }
+	new.run = coroutine.create(function()
+		new.lift = Act.fit(move.new, new.new, move.from, move.over, world, nil, coroutine.yield)
+		Act.fit(move.old, new.old, move.from, move.over, world, new.lift, coroutine.yield)
+	end)
+	fitted = new
+	return new
+end
+-- spare: сколько секунд кадра можно занять, без него до конца.
+local function work(f: Fit, spare: number?)
+	local t0 = os.clock()
+	while f.run and not (spare and os.clock() - t0 > spare) do
+		local ok, why = coroutine.resume(f.run)
+		if not ok then
+			warn(why)
+		end
+		if coroutine.status(f.run) == "dead" then
+			f.run = nil
+		end
+	end
+end
+function Swap.ready(front: Double.Double, back: Double.Double, s: Sim.State)
+	local hill = Hills.at(s.d)
+	if hill and not now then
+		work(fit(front, back, hill, Moves.over), 0.001)
+	end
 end
 local function seats(party: any): (Vector3, Vector3)
 	return party.seat + V3(0, 1.2, -1.5), party.hind
@@ -200,8 +260,11 @@ function Swap.play(o: { front: DuelRider.Rider, back: Double.Double, s: Sim.Stat
 	local move = Moves.over
 	local pull = o.s.v / Hills.pace(o.s.d)
 	local far = math.max(0.05, ahead(o.s, hill.lip, pull))
+	local f = fit(o.front.d, o.back, hill, move)
+	work(f)
+	local late = -math.min(-move.from, 0.1 + PACE * far)
 	now = {
-		old = actor(o.front.d, move.old, o.party), new = actor(o.back, move.new, o.party), move = move, s = o.s, party = o.party, lead = o.lead, t = 0, q = -9, far = far, pull = pull, late = -math.min(-move.from, 0.1 + PACE * far), after = 0, hill = hill, did = {}, a = a, b = b,
+		old = actor(o.front.d, move.old, f.old, o.party), new = actor(o.back, move.new, f.new, o.party), lift = f.lift, move = move, s = o.s, party = o.party, lead = o.lead, t = 0, q = late, late = late, rate = PACE, slip = 0, pull = pull, after = 0, hill = hill, did = {}, a = a, b = b,
 		cam = CFrame.identity, fov = Env.camera().FieldOfView,
 	}
 	TrackView.open(o.s.d, hill.land + 4) -- монеты полёта лезли бы в объектив, проедет их и всё равно получит
@@ -217,7 +280,7 @@ function Swap.climb(rider: DuelRider.Rider?, party: any, s: Sim.State)
 	flying, now = false, nil
 	if rider then
 		local a, b = seats(party)
-		now = { old = nil, new = body(rider.d, Ways.BACK, Ways.CLIMB, party), move = nil, s = s, party = party, lead = false, t = 0, q = 0, far = 1, pull = 0, late = 0, after = 0, hill = nil, did = {}, a = a, b = b, cam = CFrame.identity, fov = 70 }
+		now = { old = nil, new = body(rider.d, Ways.BACK, Ways.CLIMB, party), move = nil, s = s, party = party, lead = false, t = 0, q = 0, late = 0, rate = 0, slip = 0, pull = 0, after = 0, hill = nil, did = {}, a = a, b = b, cam = CFrame.identity, fov = 70 }
 	end
 end
 -- Лента полёта целиком на руках: с этого кадра ход времени ведёт сцена.
@@ -233,12 +296,6 @@ function Swap.rate(s: Sim.State, left: number): number
 	return if flying and o and hill then PairTape.tempo((s.d - hill.lip) / (hill.land - hill.lip), o.lead, left, hill.land - hill.lip, s.v) else 1
 end
 
--- Дорога под санями, но ровно стоймя.
-function Swap.level(f: CFrame): CFrame
-	local look = f.LookVector
-	return CFrame.lookAt(f.Position, f.Position + V3(look.X, 0, look.Z))
-end
-local level = Swap.level
 -- Оба тела на своём миге сцены.
 local function stage(o: Scene, s: Sim.State)
 	local hill, old, new, party, q = o.hill :: Hills.Hill, o.old :: Body, o.new, o.party, o.q
@@ -248,21 +305,18 @@ local function stage(o: Scene, s: Sim.State)
 	local long = hill.land - hill.lip
 	-- Где были и будут сани в любой миг сцены: в полёте точно, до края и после земли по их нынешнему ходу.
 	local function tilt(t: number): CFrame
-		local d = hill.lip + t / LAND * long
 		if t < 0 and q < 0 then
-			d = s.d + (t - q) * (hill.lip - s.d) / -q
+			return tilted(hill, t, s.d + (t - q) * (hill.lip - s.d) / -q)
 		elseif t > LAND and q > LAND then
-			d = s.d + (t - q) * long / LAND
+			return tilted(hill, t, s.d + (t - q) * long / LAND)
 		end
-		local f = Path.frame(d, 0, 0)
-		local fly = clamp((d - hill.lip) / long, 0, 1)
-		return level(f):Inverse() * f * CFrame.new(0, 0.1, 0) * A(0.1 * clamp(fly / 0.04, 0, 1) * clamp((1 - fly) / 0.04, 0, 1) + 0.34 * sin(pi * clamp(fly / 0.42, 0, 1)) + 0.2 * sin(pi * clamp((fly - 0.6) / 0.4, 0, 1)), 0, 0)
+		return tilted(hill, t)
 	end
 	local base = level(Path.frame(s.d, s.x, s.y))
 	local real = base:ToObjectSpace(party.frame)
 	local rig = Guard.rig
 	local w: Act.World = {
-		tilt = tilt, real = real, palms = o.move.palms,
+		tilt = tilt, real = real, palms = o.move.palms, lift = o.lift,
 		sight = { road = real * V3(0, 6, -40), guard = if rig then base:PointToObjectSpace(Kit.nose(rig).Position) else real * V3(0, 12, 60), hind = real * V3(0, 5, 5.5), rein = real * V3(0.4, 7, -4), mate = V3() },
 	}
 	local function eyes(b: Body): Vector3
@@ -282,7 +336,10 @@ local function stage(o: Scene, s: Sim.State)
 			b.root *= off:Lerp(CFrame.identity, k)
 		end
 		for name, turn in f.turn do
-			local j = d.joints[name]
+			local j = d.joints[if name == "Root" and not d.joints.Root then "RootJoint" else name]
+			if not j then -- у R6 нет локтей и коленей
+				continue
+			end
 			local at = CFrame.new(j.base.Position)
 			-- Разница с позой обычной езды тает, а не тянет назад: рука идёт одним путём с первого кадра.
 			local was = b.from[name]
@@ -443,13 +500,18 @@ function Swap.update(dt: number, s: Sim.State, party: any): (Film.Flat?, Film.Fl
 	if o.did.land then
 		o.q += dt * 0.85
 	elseif s.d < hill.lip then
-		o.q = o.late * math.min(1, ahead(s, hill.lip, o.pull) / o.far)
+		-- Время до края лишь оценка, у смотрящего ленту она гуляет: часы сцены подстраивают ход плавно, остаток тает уже в полёте.
+		local want = clamp(-o.q / math.max(ahead(s, hill.lip, o.pull), 0.02), 0.75 * PACE, 1.25 * PACE)
+		o.rate += (want - o.rate) * (1 - exp(-6 * dt))
+		o.q = math.min(o.q + o.rate * dt, 0)
+		o.slip = o.q
 		if not s.swap then -- передумали: второй вышел ещё до края
 			Swap.clear()
 			return nil, nil
 		end
 	else
-		o.q = math.min(1, (s.d - hill.lip) / (hill.land - hill.lip)) * LAND
+		local q = math.min(1, (s.d - hill.lip) / (hill.land - hill.lip)) * LAND
+		o.q = q + o.slip * (1 - ease(q / 0.3))
 		if o.q >= LAND or not flying and s.d > hill.land - 1 then
 			o.did.land = true
 			o.q = LAND
@@ -611,6 +673,7 @@ function Swap.clear()
 		now.party.still = 0
 	end
 	table.clear(tails)
+	fitted = nil
 	now, flying, deal, called, asked = nil, false, false, false, false
 	cut()
 	if panel then
