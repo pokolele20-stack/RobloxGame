@@ -12,7 +12,7 @@ local Sound = require(script.Parent.Sound)
 
 local Fate = {}
 local V3, A = Vector3.new, CFrame.Angles
-local sin, cos, pi, clamp, max, min = math.sin, math.cos, math.pi, math.clamp, math.max, math.min
+local sin, cos, pi, clamp, max, min, abs = math.sin, math.cos, math.pi, math.clamp, math.max, math.min, math.abs
 local ease, gate, kick = Kit.ease, Kit.gate, Kit.kick
 local WHITE, WARM, HOT = Color3.new(1, 1, 1), Color3.fromHex("FFE08A"), Color3.fromHex("FF7A1F")
 
@@ -401,6 +401,14 @@ function Fate.focus(): (Vector3?, number, number)
 	local low = Kit.nose(f.rig).Position:Lerp(f.at, if f.shell.model.Parent and f.t < 1.6 then 0.3 else 0)
 	return low - V3(0, 1.5 * f.K, 0), 21 * f.K, f.t
 end
+-- Хранитель, который бежит следом: середина и рост. Для кадра, где он видит, что яйцо увели.
+function Fate.watch(): (Vector3?, number)
+	local rig = Guard.rig
+	if not rig or not rig.root then
+		return nil, 0
+	end
+	return rig.root.Position + V3(0, rig.height * 0.5, 0), rig.height
+end
 -- За сколько до середины хранителя он начинает: за миг хвата яйцо как раз доезжает до него.
 function Fate.reach(rig: Rig.Rig): number
 	local kind = KIND[rig.id] or KIND.dune_ammit
@@ -484,6 +492,288 @@ local TRY: { [string]: (Rig.Rig, any, any, number) -> () } = {
 		end
 	end,
 }
+-- Друг сел с яйцом, и хранитель снова во весь кадр: сцена на полторы секунды, у каждого своя.
+-- steal: яйцо увели с дороги. foiled: друг поймал его, когда оно уже почти досталось хранителю.
+type Act = (Rig.Rig, any, any, number) -> ()
+local function add(rig: Rig.Rig, name: string, x: number, y: number?, z: number?)
+	if rig:has(name) then
+		rig.anim.extra = rig.anim.extra or {}
+		rig.anim.extra[name] = { x, y or 0, z or 0 }
+	end
+end
+-- Лапы: место в осях тела, кулак, вес. Хранитель бежит, поэтому берём стойку корпуса, а не груди.
+local function paws(rig: Rig.Rig, l: Vector3, rr: Vector3, k: number, fist: number)
+	local K = rig.height / 30
+	local body = (rig.root :: CFrame).Rotation + rig:node("Chest").Position
+	rig.anim.clasp = if k > 0.01 then {
+		[-1] = { at = CFrame.new(body * (l * K)) * body.Rotation * A(0.6, 0, 0), free = true, k = k, fist = fist },
+		[1] = { at = CFrame.new(body * (rr * K)) * body.Rotation * A(0.6, 0, 0), free = true, k = k, fist = fist },
+	} else nil
+end
+local function step(foot: any, name: string, k: number, up: number, out: number)
+	local leg = foot[name]
+	if leg then
+		leg[1] += (up - leg[1]) * k
+		leg[2] += (out - leg[2]) * k
+	end
+end
+local ACT: { [string]: { steal: Act, foiled: Act } } = {
+	yeti_king = {
+		steal = function(rig, o, _, t) -- схватился за голову и раскачивается: ограбили
+			local on = gate(t, 0.12, 1.15, 0.26, 0.35)
+			local rock = sin(t * 9)
+			paws(rig, V3(-9.5 + rock, 14.5, -8), V3(9.5 + rock, 14.5, -8), 0.95 * on, 0.1)
+			o.jaw -= 0.8 * on
+			o.head += 0.24 * on
+			o.tilt += 0.2 * on * rock
+			o.roll += 0.06 * on * sin(t * 9 - 0.5)
+			o.ears -= 0.7 * on
+		end,
+		foiled = function(rig, o, _, t) -- бьёт себя в грудь то левым, то правым, и ревёт в небо
+			local on = gate(t, 0.1, 1.2, 0.22, 0.35)
+			local b = sin(t * 19)
+			paws(rig, V3(-5, 1.5, -10.5 - 5 * max(0, b)), V3(5, 1.5, -10.5 - 5 * max(0, -b)), 0.95 * on, 1)
+			o.chest += 0.22 * on
+			o.chestY += 0.16 * on * b
+			o.neck += 0.3 * on
+			o.head += 0.35 * on
+			o.jaw -= 0.95 * on
+			o.lift += 0.02 * on * abs(b)
+		end,
+	},
+	forest_leshy = {
+		steal = function(rig, o, _, t) -- ощупывает крону: гнездо пустое
+			local on = gate(t, 0.15, 1.2, 0.3, 0.35)
+			local pat = sin(t * 15)
+			paws(rig, V3(-6, 19 + 1.4 * pat, -5), V3(6, 19 - 1.4 * pat, -5), 0.95 * on, 0.15)
+			o.head -= 0.2 * on
+			o.look += 0.3 * on * sin(t * 5)
+			o.tilt += 0.14 * on * pat
+			o.jaw -= 0.4 * on
+		end,
+		foiled = function(rig, o, _, t) -- закрыл лицо ладонью и медленно качает головой, вторая рука повисла
+			local on = gate(t, 0.1, 1.3, 0.3, 0.4)
+			paws(rig, V3(-1.5, 9.5, -11.5), V3(13, -7, -4), 0.95 * on, 0.05)
+			o.neck -= 0.25 * on
+			o.head -= 0.35 * on
+			o.look += 0.24 * on * sin(t * 7)
+			o.chest -= 0.1 * on
+			o.lift -= 0.03 * on
+		end,
+	},
+	crystal_dimetrodon = {
+		steal = function(rig, o, foot, t) -- встал на задние, парус дыбом, по нему бежит дрожь
+			local on = gate(t, 0.06, 1.1, 0.22, 0.4)
+			for i, name in { "SailA", "SailB", "SailC" } do
+				add(rig, name, 0.4 * on, 0, 0.24 * on * sin(t * 24 - i))
+			end
+			for i, name in { "LegFL", "LegFR" } do
+				step(foot, name, on, 0.85 + 0.25 * sin(t * 13 + i * 2.4), -0.4)
+			end
+			o.pitch += 0.34 * on
+			o.lift += 0.06 * on
+			o.head -= 0.12 * on
+			o.jaw -= 0.85 * on
+			o.roll += 0.1 * on * sin(t * 8)
+			o.tail += 0.9 * on * sin(t * 13)
+		end,
+		foiled = function(rig, o, _, t) -- клацает вслед раз, другой, третий, и каждый раз мимо
+			for i = 0, 2 do
+				local at = 0.3 + 0.38 * i
+				local cut, dir = gate(t, at - 0.12, at + 0.02, 0.1, 0.16), if i % 2 == 0 then 1 else -1
+				o.look += 0.7 * dir * cut
+				o.chestY += 0.2 * dir * cut
+				o.tilt += 0.3 * dir * cut
+				o.neck -= 0.3 * cut
+				o.lift += 0.05 * cut
+				o.jaw -= 0.9 * gate(t, at - 0.2, at - 0.02, 0.12, 0.05)
+			end
+			for i, name in { "SailA", "SailB", "SailC" } do
+				add(rig, name, -0.25 * gate(t, 0.1, 1.2, 0.2, 0.3), 0, 0.07 * sin(t * 12 - i))
+			end
+		end,
+	},
+	dune_ammit = {
+		steal = function(rig, o, foot, t) -- вскинулся столбиком, как сурок, лапы поджал, вертит головой: где оно?
+			local on = gate(t, 0.1, 1.2, 0.26, 0.35)
+			for i, name in { "LegFL", "LegFR" } do
+				step(foot, name, on, 0.95 + 0.08 * sin(t * 9 + i * 2), 0.1)
+			end
+			o.pitch += 0.4 * on
+			o.lift += 0.05 * on
+			o.ears += 0.8 * on
+			o.head -= 0.24 * on
+			o.look += 0.85 * on * sin((t - 0.2) * 7)
+			o.tilt += 0.2 * on * cos((t - 0.2) * 7)
+			o.jaw -= 0.15 * on
+		end,
+		foiled = function(rig, o, foot, t) -- топчется, как капризный пёс, и воет, запрокинув морду
+			local on, howl = gate(t, 0.05, 0.75, 0.12, 0.2), gate(t, 0.7, 1.35, 0.22, 0.35)
+			for i, name in { "LegFL", "LegFR" } do
+				step(foot, name, on, 0.55 * max(0, sin(t * 21 + i * pi)), -0.2)
+			end
+			o.pitch -= 0.1 * on - 0.16 * howl
+			o.head += -0.3 * on + 0.55 * howl
+			o.neck += 0.5 * howl
+			o.jaw -= 0.3 * on + 0.75 * howl
+			o.ears -= 0.9 * max(on, howl)
+			o.tail += 0.8 * on * sin(t * 18)
+		end,
+	},
+	candy_kraken = {
+		steal = function(rig, o, _, t) -- щупальца встали дугой над головой
+			local on = gate(t, 0.1, 1.1, 0.28, 0.4)
+			for i, name in { "TentBL", "TentBR" } do
+				local s = i * 2 - 3
+				add(rig, name, 0.9 * on, 0, 0.5 * s * on)
+				add(rig, name .. "2", 0.6 * on, 0, 0.25 * sin(t * 13 + i) * on)
+				add(rig, name .. "3", 0.7 * on, 0, 0.3 * sin(t * 13 - 0.6 + i) * on)
+			end
+			o.lift += 0.06 * on
+			o.jaw -= 0.8 * on
+			o.head += 0.2 * on
+		end,
+		foiled = function(rig, o, _, t) -- лупит щупальцами по дороге: левым, правым, обоими
+			for i, name in { "TentBL", "TentBR" } do
+				local raise, slam = 0, 0
+				for _, at in { 0.24 + 0.3 * i, 1.2 } do
+					raise += gate(t, at - 0.24, at - 0.07, 0.17, 0.06)
+					slam += gate(t, at - 0.05, at + 0.05, 0.05, 0.2)
+				end
+				add(rig, name, 1.1 * raise - 0.5 * slam, 0, 0)
+				add(rig, name .. "2", 0.7 * raise - 0.3 * slam, 0, 0)
+				add(rig, name .. "3", 0.8 * raise - 0.5 * slam, 0, 0)
+				o.lift += 0.04 * slam
+				o.tilt += 0.12 * slam * (i * 2 - 3)
+			end
+			o.head -= 0.2 * gate(t, 0.1, 1.2, 0.2, 0.3)
+			o.jaw -= 0.5 * gate(t, 0.1, 1.3, 0.2, 0.3)
+		end,
+	},
+	inferno_dragon = {
+		steal = function(_, o, _, t) -- распахнул крылья на всю дорогу и повис на них
+			local on = gate(t, 0.08, 0.95, 0.2, 0.4)
+			o.beat += (0.75 + 0.12 * sin(t * 26) - o.beat) * on
+			o.lift += 0.12 * on
+			o.pitch += 0.2 * on
+			o.neck += 0.35 * on
+			o.head -= 0.12 * on
+			o.jaw -= 0.5 * on
+			o.tail += 0.4 * on * sin(t * 7)
+		end,
+		foiled = function(_, o, _, t) -- втянул воздух и выдохнул столб огня в небо
+			local draw, fire = gate(t, 0.05, 0.42, 0.3, 0.12), gate(t, 0.5, 1.2, 0.09, 0.35)
+			o.neck += -0.3 * draw + 0.7 * fire
+			o.head += -0.15 * draw + 0.6 * fire
+			o.chest += 0.24 * draw - 0.12 * fire
+			o.jaw -= 0.95 * fire
+			o.pitch += 0.1 * fire
+			o.beat -= 0.5 * fire
+		end,
+	},
+	toxic_hydra = {
+		steal = function(rig, o, _, t) -- боковые головы уставились на среднюю: это ты проспала
+			local on = gate(t, 0.12, 1.3, 0.2, 0.3)
+			for i, name in { "BL", "BR" } do
+				local s = i * 2 - 3
+				add(rig, "Neck" .. name, 0.3 * on, -0.3 * s * on, 0.24 * s * on)
+				add(rig, "Head" .. name, -0.1 * on + 0.1 * on * sin(t * 17 + i), 0.95 * s * on, 0.25 * s * on)
+				add(rig, "Jaw" .. name, -0.5 * on * max(0, sin(t * 17 + i * 2)), 0, 0)
+			end
+			local shy = gate(t, 0.45, 1.3, 0.25, 0.3)
+			add(rig, "NeckA", -0.75 * shy, 0, 0.08 * shy * sin(t * 9))
+			add(rig, "HeadA", -0.5 * shy, 0.3 * shy * sin(t * 9), 0)
+			o.lift -= 0.03 * shy
+		end,
+		foiled = function(rig, o, _, t) -- перессорились: средняя цапнула левую, правая орёт на обеих
+			local bite, yell = gate(t, 0.35, 0.62, 0.14, 0.25), gate(t, 0.5, 1.3, 0.2, 0.35)
+			add(rig, "NeckA", 0.1 * bite, 0.6 * bite, 0.35 * bite)
+			add(rig, "HeadA", -0.25 * bite, 0.8 * bite, 0.3 * bite)
+			add(rig, "JawA", -0.9 * gate(t, 0.15, 0.4, 0.15, 0.05), 0, 0)
+			add(rig, "NeckBL", 0.4 * bite, -0.6 * bite, 0.4 * bite)
+			add(rig, "HeadBL", 0.5 * bite, 0, 0.3 * sin(t * 26) * bite)
+			add(rig, "NeckBR", 0.6 * yell, 0.1 * yell, -0.2 * yell)
+			add(rig, "HeadBR", 0.1 * yell, 0.7 * yell, 0.14 * yell * sin(t * 24))
+			add(rig, "JawBR", -0.8 * yell, 0, 0)
+			o.roll += 0.06 * bite
+		end,
+	},
+	void_tarasque = {
+		steal = function(rig, o, foot, t) -- медленно, всей тушей, встал на дыбы, завис и рухнул на дорогу
+			local up, down = gate(t, 0.1, 0.78, 0.5, 0.12), kick(t, 0.9, 5)
+			for i, name in { "LegFL", "LegFR" } do
+				step(foot, name, up, 0.8 + 0.1 * sin(t * 7 + i * 2), -0.5)
+			end
+			o.pitch += 0.36 * up - 0.16 * down
+			o.lift += 0.05 * up - 0.05 * down
+			o.head -= 0.1 * up
+			o.neck -= 0.14 * down
+			o.ears -= 0.6 * up
+			o.jaw -= 0.4 * up + 0.8 * gate(t, 0.95, 1.3, 0.1, 0.3)
+			for i, name in { "Tail", "Tail2", "Tail3" } do
+				add(rig, name, 0.34 * gate(t, 0.2 + 0.07 * i, 1.1, 0.35, 0.4), 0, 0)
+			end
+		end,
+		foiled = function(rig, o, foot, t) -- топает по очереди, каждый раз сильнее, земля подпрыгивает
+			for i, name in { "LegFL", "LegFR", "LegFL" } do
+				local at = 0.32 + 0.4 * (i - 1)
+				local up, down = gate(t, at - 0.26, at - 0.07, 0.2, 0.07), kick(t, at, 7)
+				step(foot, name, up, 0.5 + 0.12 * i, -0.35)
+				o.pitch += (0.05 + 0.02 * i) * up - (0.08 + 0.03 * i) * down
+				o.roll += (if i % 2 == 1 then 0.08 else -0.08) * up
+				o.lift -= 0.02 * i * down
+			end
+			o.jaw -= 0.6 * gate(t, 0.9, 1.3, 0.2, 0.3)
+			o.head -= 0.2 * gate(t, 0.1, 1, 0.2, 0.3)
+		end,
+	},
+}
+-- Что при этом слышно и летит: время, звук, высота и громкость, куда дым или искры.
+local BEATS: { [string]: { steal: { any }, foiled: { any } } } = {
+	yeti_king = { steal = { { 0.15, "roar", 1.35, 0.35 } }, foiled = { { 0.25, "land", 0.8, 0.5 }, { 0.42, "land", 0.85, 0.5 }, { 0.58, "land", 0.8, 0.5 }, { 0.75, "land", 0.85, 0.5 } } },
+	forest_leshy = { steal = { { 0.35, "lane", 0.7, 0.5 }, { 0.75, "lane", 0.75, 0.5 } }, foiled = { { 0.3, "snow_hit", 0.6, 0.4 } } },
+	crystal_dimetrodon = { steal = { { 0.1, "steam", 1.5, 0.3 } }, foiled = { { 0.3, "chomp", 1.2, 0.6 }, { 0.68, "chomp", 1.25, 0.6 }, { 1.06, "chomp", 1.3, 0.6 } } },
+	dune_ammit = { steal = { { 0.2, "near", 0.7, 0.3 } }, foiled = { { 0.75, "roar", 1.5, 0.4 } } },
+	candy_kraken = { steal = { { 0.2, "land", 0.9, 0.4 } }, foiled = { { 0.54, "smash", 0.9, 0.5, "TentBL3" }, { 0.84, "smash", 0.95, 0.5, "TentBR3" }, { 1.2, "smash", 0.8, 0.7, "TentBL3" } } },
+	inferno_dragon = { steal = { { 0.1, "snow_throw", 0.5, 0.7 } }, foiled = { { 0.5, "steam", 0.6, 0.9, "fire" }, { 0.62, "", 1, 0, "fire" }, { 0.74, "", 1, 0, "fire" }, { 0.86, "", 1, 0, "fire" }, { 0.98, "", 1, 0, "fire" } } },
+	toxic_hydra = { steal = { { 0.25, "hic", 0.8, 0.4 } }, foiled = { { 0.4, "chomp", 1, 0.7 }, { 0.6, "hic", 1.3, 0.5 } } },
+	void_tarasque = { steal = { { 0.2, "steam", 0.7, 0.3 }, { 0.9, "smash", 0.7, 0.75, "LegFL3" }, { 0.9, "", 1, 0, "LegFR3" } }, foiled = { { 0.32, "smash", 0.8, 0.4, "LegFL3" }, { 0.72, "smash", 0.75, 0.55, "LegFR3" }, { 1.12, "smash", 0.7, 0.75, "LegFL3" } } },
+}
+local last, acting, heard = "", false, 0
+local WAIT = 0.3
+local function act(rig: Rig.Rig, o: any, foot: any, e: any)
+	if e.mode ~= "hold" then
+		last, heard = e.mode, 0
+	end
+	local kind = if last == "grab" then "steal" else "foiled"
+	if e.mode ~= "hold" or e.t > 1.95 or not ACT[rig.id] or last ~= "grab" and last ~= "catch" then
+		if acting then
+			acting, rig.anim.extra, rig.anim.clasp = false, nil, nil
+		end
+		return
+	end
+	acting, rig.anim.extra = true, nil;
+	(ACT[rig.id] :: any)[kind](rig, o, foot, e.t - WAIT) -- пока сюда поворачивается камера
+	local K = rig.height / 30
+	for i, b in (BEATS[rig.id] :: any)[kind] do
+		if i > heard and e.t - WAIT >= b[1] then
+			heard = i
+			if b[2] ~= "" then
+				Sound.play(b[2], b[3], b[4])
+			end
+			if b[5] == "fire" then
+				local nose = Kit.nose(rig)
+				Fx.burst(nose, 12, { color = WARM, color2 = HOT, size = 3.4 * K, life = 0.55, speed = 60 * K, spread = 12, glow = 1, tex = Art.ember })
+				Fx.burst(nose, 5, { color = WHITE, color2 = Color3.fromHex("8A7F78"), size = 3 * K, life = 0.8, speed = 34 * K, spread = 16, smoke = true, gravity = -10 })
+			elseif b[5] and rig:has(b[5]) then
+				local at = rig:node(b[5]).Position
+				local floor = Path.frame(Path.START_Z - at.Z, 0).Position.Y
+				Fx.burst(CFrame.new(at.X, floor + 0.5, at.Z), 14, { color = WHITE, color2 = Color3.fromHex("FFE9D2"), size = 2.4 * K, life = 0.6, speed = 30 * K, smoke = true, gravity = -6 })
+				Fx.shake(0.5)
+			end
+		end
+	end
+end
 local tried = false
 -- У кого есть руки, тот тянется за яйцом лапой, а когда его поймали, сжимает пустой кулак.
 local ARMED = { yeti_king = true, forest_leshy = true }
@@ -521,6 +811,7 @@ local function mind(rig: Rig.Rig, o: any, foot: any)
 	local side = clamp(math.atan2(-p.X, -p.Z), -0.6, 0.6)
 	local t = e.t
 	grope(rig, e)
+	act(rig, o, foot, e)
 	local try = TRY[rig.id]
 	if try and e.mode == "air" then
 		tried = true

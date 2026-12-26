@@ -47,7 +47,7 @@ end
 -- Задок у саней разный. На сколько сдвинуть друга вверх и вперёд, чтобы он сидел на нём, а не в нём; высота и место уступа, на который он встаёт; половина ширины у сиденья.
 -- Снято с сеток саней вместе с позами ниже: tools/preview/eggfit.py.
 local SEAT: { [string]: { number } } = {
-	sled_start = { 0, -0.2, -1.43, -0.3, 2 }, sled_husky = { 0.4, 0.6, -1.77, -0.7, 2 }, sled_moss = { 0.3, -0.2, -1.36, -0.1, 2.92 }, sled_crystal = { 0, 0, -1.09, -0.2, 2.18 },
+	sled_start = { 0, -0.2, -1.43, -0.3, 2 }, sled_husky = { 0.4, 1.1, -1.77, -1.2, 2 }, sled_moss = { 0.7, 0.1, -1.76, -0.4, 2.92 }, sled_crystal = { 0, 0, -1.09, -0.2, 2.18 },
 	sled_sun = { 0, 0, -1.68, -0.2, 2.22 }, sled_candy = { 0, -0.1, -0.77, 0.2, 2.62 }, sled_lava = { 0.5, 0.4, -1.45, 0, 1.79 }, sled_shroom = { -0.2, 0.2, -0.87, 0, 1.92 },
 	sled_comet = { 0.4, 0, -1.55, 0, 1.61 }, sled_yeti = { 0, 0, -0.98, 0, 2.99 }, sled_aurora = { 0.7, 0.3, -1.78, -0.2, 3.71 }, sled_drakkar = { 0.3, 0.2, -1.27, 0, 1.31 },
 }
@@ -374,7 +374,7 @@ function M.glance(): (number, number)
 	if not m then
 		return 0, 1
 	elseif m.mode == "hatch" then
-		return gate(m.t, 0.3, Rules.FILM - 0.75, 0.45, 0.5), 1
+		return gate(m.t, 0.3, Rules.FILM - 0.75, 0.45, 0.5), m.side
 	elseif m.mode == "roll" then
 		return 0.85 * ease((0.45 - (Rules.ROLL - m.t)) / 0.3) * (if m.reach > 0.8 then 1 else 0), m.side
 	elseif m.mode == "grab" then
@@ -385,6 +385,11 @@ function M.glance(): (number, number)
 		return 0.6 * gate(m.t, 0.1, 0.55, 0.2, 0.3), m.side
 	end
 	return 0, 1
+end
+-- Каюр радуется вместе с другом, когда питомца поднимают над головой.
+function M.joy(): boolean
+	local m = me
+	return m ~= nil and m.mode == "hatch" and m.pop ~= nil and m.t - m.pop > 1.1 and m.t - m.pop < 2.4
 end
 -- Как идёт время: рядом с хватом и в миг, когда скорлупа лопается, медленнее. У обоих одинаково, чтобы лента пассажира не отставала.
 function M.slow(): number
@@ -1390,15 +1395,32 @@ end
 -- Яйцо в руках, в полёте и на коленях
 ---------------------------------------------------------------------------
 local CRACK = { 0.32, 0.62, 0.88, 1.1, 1.28, 1.42 }
+-- Как зверёк мира вылетает из скорлупы: поворот и сдвиг с пути по доле полёта u, чем брызжет мир. У сдвига по краям ноль.
+local BORN: { { turn: (number) -> CFrame, off: (number) -> Vector3, tex: string, a: string, b: string, down: number } } = {
+	{ turn = function(u: number) return A(2 * pi * u, 0, 0) end, off = function(u: number) return V3(0, 0.5 * sin(pi * u), 0) end, tex = "flake", a = "DFF6FF", b = "6FD3FF", down = 20 }, -- козерог: сальто назад
+	{ turn = function(u: number) return A(0, 2 * pi * u, 0.5 * sin(u * 26) * sin(pi * u)) end, off = function(u: number) return V3(0.35 * sin(2 * pi * u), 0, 0) end, tex = "leaf", a = "9BE36B", b = "FFC83D", down = 9 }, -- волк: отряхивается на лету
+	{ turn = function(u: number) return A(0, 7 * pi * (1 - (1 - u) ^ 2) + pi * u, 0.35 * sin(pi * u)) end, off = function(u: number) return V3(0, 0.7 * sin(pi * u), 0) end, tex = "shard", a = "E7B6FF", b = "8C6BFF", down = 26 }, -- наутилус: волчок
+	{ turn = function(u: number) return A(-0.7 * sin(pi * u), 2 * pi * u, 0) end, off = function(u: number) return V3(0.7 * sin(2 * pi * u), 0.6 * sin(pi * u) + 0.12 * sin(u * 40) * sin(pi * u), 0) end, tex = "streak", a = "FFE6A3", b = "F0A93C", down = 14 }, -- секретарь: хлопает крыльями и кружит
+	{ turn = function(u: number) return A(1.1 * cos(pi * u) * sin(pi * u), 0, 0.5 * sin(3 * pi * u) * sin(pi * u)) end, off = function(u: number) return V3(-0.5 * sin(2 * pi * u), 0.4 * sin(pi * u), 0) end, tex = "sprinkle", a = "FF8AD8", b = "7CF0FF", down = 22 }, -- гиппокамп: ныряет, как в волну
+	{ turn = function(u: number) return A(-4 * pi * u, 0, 0) end, off = function(u: number) return V3(0, -0.2 * sin(pi * u), 0) end, tex = "ember", a = "FFD84A", b = "FF5A1F", down = -8 }, -- бабирусса: ядром, кувырком вперёд
+	{ turn = function(u: number) return A(0, 0, 4 * pi * u) end, off = function(u: number) return V3(0, 0.3 * abs(sin(3 * pi * u)) * (1 - u), 0) end, tex = "bubble", a = "C9FF6B", b = "6BFFD0", down = -6 }, -- броненосец: клубком
+	{ turn = function(u: number) return A(0.6 * sin(2 * pi * u), pi * sin(pi * u / 2) * 2, 0.8 * sin(pi * u)) end, off = function(u: number) return V3(0.3 * sin(pi * u), 0.9 * sin(pi * u) ^ 2, 0) end, tex = "star", a = "B79BFF", b = "FFFFFF", down = 0 }, -- удильщик: плывёт в невесомости
+}
 -- Зверёк: вылетел, упал в руки, его подняли, спрыгнул.
 local function born(m: Me, root: CFrame, dt: number, q: number)
 	local rig = m.rig :: Rig.Rig
 	local size = 1
 	local feet, yaw
+	local flip = CFrame.identity
 	local ARMS, HIGH = V3(0, -0.15, -1.6), V3(0, 2.75, -0.2)
 	if q < 0.82 then
 		feet = lob(V3(0, 0.45, -1.75), ARMS, q, 0.82) - V3(0, 5.5 * q * (0.82 - q), 0) -- чуть ниже честной дуги: иначе уходит за край кадра
-		yaw = 2 * pi * ease(q / 0.78)
+		local own, u = BORN[m.spec.zone] or BORN[1], ease(q / 0.78)
+		yaw = 0
+		feet += own.off(clamp(q / 0.82, 0, 1))
+		-- Крутится вокруг своей середины, а не вокруг ног.
+		local mid = V3(0, rig.height * 0.5, 0)
+		flip = CFrame.new(mid) * own.turn(u) * CFrame.new(-mid)
 		size = 0.35 + 0.65 * ease(q / 0.2)
 	elseif q < 2.5 then
 		local up = gate(q, 1.25, 2.3, 0.36, 0.2)
@@ -1421,7 +1443,7 @@ local function born(m: Me, root: CFrame, dt: number, q: number)
 		rig:resize(size / m.pet.k)
 		m.pet.k = size
 	end
-	m.petAt = root * CFrame.new(feet) * A(0, yaw, 0)
+	m.petAt = root * CFrame.new(feet) * A(0, yaw, 0) * flip
 	Animator.step(rig, dt, m.petAt, if q < 0.82 then "panic" else "idle", 0)
 end
 
@@ -1541,6 +1563,11 @@ local function carry(m: Me, dt: number, s: any, party: any, root: CFrame)
 				Fx.burst(CFrame.new(m.at), 1, { color = WARM, size = 9, life = 0.3, speed = 0.1, glow = 1, tex = Art.glow })
 				Fx.burst(CFrame.new(m.at), 34, { color = WARM, color2 = HOT, size = 0.9, life = 0.8, speed = 24, glow = 1, gravity = 22, tex = Art.star })
 				smoke(m.at, 14, 1.5)
+				-- Мир отвечает: свои брызги из скорлупы.
+				local own = BORN[m.spec.zone] or BORN[1]
+				local a, b = Color3.fromHex(own.a), Color3.fromHex(own.b)
+				Fx.burst(CFrame.new(m.at), 30, { color = a, color2 = b, size = 1, life = 1.3, speed = 17, spread = 80, glow = 0.6, gravity = own.down, tex = (Art :: any)[own.tex] })
+				party.yay = 0
 				Fx.shake(1.1)
 				Sound.play("hatch", 1.05)
 				if gift then
@@ -1555,6 +1582,15 @@ local function carry(m: Me, dt: number, s: any, party: any, root: CFrame)
 		else
 			if m.rig then
 				born(m, root, dt, t - pop)
+			end
+			-- И салют из-под обочин: столбы бьют впереди саней, сани пролетают между ними.
+			for i = 1, 6 do
+				if once(m, "salute" .. i, t - pop > 0.06 + 0.17 * i) then
+					local own = BORN[m.spec.zone] or BORN[1]
+					for side = -1, 1, 2 do
+						Fx.burst(Path.frame(s.d, 0) * CFrame.new(side * (m.half + 7), 0.4, -46), 12, { color = Color3.fromHex(own.a), color2 = Color3.fromHex(own.b), size = 1.9, life = 1.1, speed = 34, spread = 14, glow = 0.6, gravity = max(own.down, 18), tex = (Art :: any)[own.tex] })
+					end
+				end
 			end
 			if once(m, "yay", t - pop > 1.35) then
 				Sound.play("win", 1.1, 0.8)
@@ -1899,10 +1935,21 @@ local function shot(m: Me, egg: Vector3, home: CFrame): (Vector3?, Vector3, numb
 		local ahead = (egg + V3(-cs * 0.17 * (egg - far).Magnitude, 0.6, 0)):Lerp(V3(cs * 1.5, 1.2, -4), 1 - ease((m.t - 0.45) / 0.9)) -- сперва друг, потом яйцо
 		k *= m.low -- каюр увёл сани: снизу смотреть не на что, друг стоит
 		return far:Lerp(V3(cs * 12, -1.2, 1.2), k), ahead:Lerp(V3(cs * 2.6, -2.1, -0.4), k), 50 + 2 * k
-	elseif m.mode == "grab" then
+	elseif m.mode == "grab" and m.t < 1.8 then
 		local k = ease((m.t - 0.36) / 0.8)
-		return V3(cs * 12, -1.2, 1.2):Lerp(V3(cs * 6.4, 3.1, 5.4), k), V3(cs * 2.6, -2.1, -0.4):Lerp(V3(-cs * 0.8, 1.1, -0.8), k), 52 + 7 * k
-	elseif m.mode == "hold" or m.mode == "catch" and m.t > WAYS[m.how].long - 0.35 then
+		return V3(cs * 12, -1.2, 1.2):Lerp(V3(cs * 7.4, 3.1, 1.5), k), V3(cs * 2.6, -2.1, -0.4):Lerp(V3(-cs * 0.8, 1.1, -0.8), k), 52 + 7 * k
+	elseif m.mode == "grab" or m.mode == "hold" and m.t < 1.9 or m.mode == "catch" and m.t > WAYS[m.how].long - 0.35 then
+		-- Обратный взгляд с носа саней: друг с яйцом спереди, за ним во весь рост хранитель, которому оно не досталось. В эти две секунды яйцо не выскальзывает.
+		local eye = V3(cs * 5.2, 2.9, -10)
+		local at, tall = Fate.watch()
+		if not at then
+			return eye, V3(-cs * 1.4, 4.6, 14), 56
+		end
+		-- Хранитель занимает три четверти высоты, взгляд сдвинут к другу: он в углу спереди, через его плечо и смотрим.
+		local to = home:PointToObjectSpace(at)
+		local far = (to - eye).Magnitude
+		return eye, eye + (to - eye).Unit * 20 + V3(cs * 5, 0.5, 0), clamp(2 * math.deg(math.atan(tall / 0.68 / 2 / far)), 34, 60)
+	elseif m.mode == "hold" then
 		-- Лицо друга, яйцо, за ними каюр, упряжка и дорога: друг заранее видит, где сани дёрнет.
 		return V3(cs * 5.6, 3.1, 6.2), V3(-cs * 1.2, 1.3, -1.5), 60
 	elseif m.mode == "air" or m.mode == "catch" then
@@ -1938,7 +1985,10 @@ local function shot(m: Me, egg: Vector3, home: CFrame): (Vector3?, Vector3, numb
 		local pull = ease((t - (m.pop or 9)) / 0.5)
 		local eye = V3((5.4 - 1.2 * push) * x, 3.4 - 0.2 * push, 9 - 2.6 * push + 2.4 * pull)
 		local leap = gate(t - (m.pop or 9), 0.02, 0.5, 0.22, 0.35) -- зверь взлетел: взгляд за ним
-		return eye * V3(1 - 0.35 * ease((t - 2.4) / 2), 1, 1), V3(0, 0.95 + 1.1 * pull + 1.5 * leap, 1.2), 50 + 9 * pull + 5 * leap
+		-- К подъёму зверя обходит сани сбоку: в кадре двое, друг держит малыша над головой, каюр обернулся и радуется.
+		local pair = ease((t - (m.pop or 9) - 0.75) / 0.9)
+		eye = eye:Lerp(V3(9.4 * x, 2.6, 2.6), pair)
+		return eye, V3(0, 0.95 + 1.1 * pull + 2.1 * leap, 1.2):Lerp(V3(0, 2.3, -1.9), pair), 50 + 9 * pull + 7 * leap - 5 * pair
 	end
 	return nil, V3(0, 0, 0), 0
 end
@@ -1971,7 +2021,7 @@ function M.view(dt: number, s: any, party: any, at: CFrame, fov: number): (CFram
 		end
 		local want = V3(m.eye.X + (round_ - m.eye.X + pi) % (2 * pi) - pi, V2(eye.X, eye.Z).Magnitude, eye.Y)
 		-- Трогается и останавливается плавно, как оператор.
-		local w = if m.mode == "air" then 8.5 else 6.5
+		local w = if m.mode == "air" then 8.5 elseif m.mode == "grab" and m.t > 1.8 or m.mode == "hold" then 4.6 else 6.5
 		local n = max(1, math.ceil(dt * 120))
 		local h = dt / n
 		for _ = 1, n do
