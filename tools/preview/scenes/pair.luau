@@ -194,13 +194,30 @@ elseif what == "bail" then
 	end
 	go(3.4, true, feed)
 elseif what == "swap" then
-	-- swap_<мир>_<сани>_old|new[_hill2][_out][_wayN]: смена мест глазами того, кто рулил, и того, кто сел за руль. _out: со стороны. Проходов три: каюр пишет ленту, друг
+	-- swap_<мир>_<сани>_old|new[_hill2][_out]: смена мест глазами того, кто рулил, и того, кто сел за руль. _out: со стороны. Проходов три: каюр пишет ленту, друг
 	-- доезжает по ней и пишет свою, каюр едет ещё раз и смотрит ленту друга. Сервер здесь простой: оба согласны, лента одного идёт другому через 0,1 с.
-	local Hills, Swap, Ways = require(game.ReplicatedStorage.Shared.Hills), mod("Swap"), mod("SwapWays")
+	local Hills = require(game.ReplicatedStorage.Shared.Hills)
 	local hill = Hills.list[zone * 2 - (if table.find(arg, "hill2") then 0 else 1)]
 	local new, out = table.find(arg, "new") ~= nil, table.find(arg, "out") ~= nil
-	for _, a in arg do local k = tonumber(string.match(a, "^way(%d)$")) if k then Ways.of = function() return Ways.LIST[k] end end end
 	do local Sim = require(game.ReplicatedStorage.Shared.Sim) local old = Sim.new Sim.new = function(...) local r = old(...) r.d = hill.from - 2.6 * r.v r.from = r.d - 200 s = r return r end end
+	-- Замер (swapnum.py): тела обоих, сани, концы поводьев, время сцены.
+	do
+		local mark, Swap = _G.Mark, mod("Swap")
+		_G.Mark = function(f, ids)
+			if mark then mark(f, ids) end
+			local t = Swap.clock()
+			if not t then return end
+			local function five(c) local x = { c:GetComponents() } for i = 1, 12 do x[i] = math.floor(x[i] * 1e5 + 0.5) / 1e5 end return x end
+			local p = { t = t, sled = five(Swap.sled()), who = {}, tips = {}, lens = five(cam.CFrame) }
+			for n, m in Swap.cast() do
+				local list = {}
+				for _, part in m:GetChildren() do if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then list[part.Name] = { five(part.CFrame), { r3(part.Size.X), r3(part.Size.Y), r3(part.Size.Z) } } end end
+				p.who[n] = list
+			end
+			for n, at in Swap.tips() do p.tips[n] = { at.X, at.Y, at.Z } end
+			f.p = p
+		end
+	end
 	local function pass(drive, feed, rec)
 		local own, i, said = {}, 1, false
 		clock = 0 wire = own

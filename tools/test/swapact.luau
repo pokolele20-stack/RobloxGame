@@ -15,7 +15,7 @@ local function tilt(t)
 	local d = hill.lip + u * long
 	local pitch = math.atan((Hills.height(d + 3) - Hills.height(d - 3)) / 6)
 	local fly = math.clamp(u, 0, 1)
-	local rear = 0.34 * math.sin(math.pi * math.clamp(fly / 0.42, 0, 1)) + 0.2 * math.sin(math.pi * math.clamp((fly - 0.6) / 0.4, 0, 1))
+	local rear = 0.1 * math.clamp(fly / 0.04, 0, 1) * math.clamp((1 - fly) / 0.04, 0, 1) + 0.34 * math.sin(math.pi * math.clamp(fly / 0.42, 0, 1)) + 0.2 * math.sin(math.pi * math.clamp((fly - 0.6) / 0.4, 0, 1))
 	return A(pitch, 0, 0) * CFrame.new(0, 0.1, 0) * A(rear, 0, 0)
 end
 local move = Moves[__WAY]
@@ -23,7 +23,11 @@ local out = {}
 local function n(x) return string.format("%.5f", x) end
 local function cf(c) local m, p = c.m, c.Position local s = n(p.X) .. "," .. n(p.Y) .. "," .. n(p.Z) for i = 1, 9 do s ..= "," .. n(m[i]) end return "[" .. s .. "]" end
 -- Экранное время: замедление как у PairTape.tempo.
-local PT = require("PairTape")
+local function pace(tau, old)
+	if tau <= 0 then return 0.75 elseif tau >= 1 then return 0.85 end
+	local u, v = math.clamp(tau / 0.2, 0, 1), math.clamp((tau - 0.7) / 0.26, 0, 1)
+	return (0.75 + 0.1 * tau) / (1 + (if old then __KO else __KN) * u * u * (3 - 2 * u) * (1 - v * v * (3 - 2 * v)))
+end
 for _, who in { true, false } do
 	for _, fps in { __FPS } do
 		local t = move.from
@@ -48,7 +52,7 @@ for _, who in { true, false } do
 				table.insert(row, `\{"root":{cf(f.root)},"p":\{{table.concat(ps, ",")}},"t":\{{table.concat(ts, ",")}},"m":\{{table.concat(ms, ",")}},"c":[{n(c.X)},{n(c.Y)},{n(c.Z)}]}`)
 			end
 			table.insert(out, `\{"who":{if who then 1 else 2},"fps":{fps},"t":{n(t)},"f":{cf(base)},"o":{row[1]},"n":{row[2]}}`)
-			t += PT.tempo(math.clamp(t / 1.3, 0, 1), who, 9) / fps
+			t += pace(t / 1.3, who) / fps
 		end
 	end
 end

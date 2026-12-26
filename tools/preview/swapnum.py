@@ -1,0 +1,127 @@
+"""Смена мест числами: python3 -I tools/preview/swapnum.py <запись.jsonl> [способ]. Запись делает strip.sh сцены swap_*, правила приёмки в docs/swap.md."""
+import json, pathlib, subprocess, sys
+import numpy as np
+R = pathlib.Path(__file__).resolve().parents[2]
+F = [json.loads(l) for l in open(sys.argv[1])]
+way = sys.argv[2] if len(sys.argv) > 2 else 'over'
+LUAU = '/root/lt/luau'
+UP = dict(UpperTorso='LowerTorso', Head='UpperTorso')
+for s in ('Left', 'Right'):
+    UP.update({s+'UpperArm': 'UpperTorso', s+'LowerArm': s+'UpperArm', s+'Hand': s+'LowerArm', s+'UpperLeg': 'LowerTorso', s+'LowerLeg': s+'UpperLeg', s+'Foot': s+'LowerLeg'})
+
+def M(c): return np.array(c[:3], float), np.array(c[3:], float).reshape(3, 3)
+def moves():
+    """Опоры и отрывы из SwapMoves.luau."""
+    src = (R/'src/client/SwapMoves.luau').read_text().replace('--!strict', '')
+    lua = 'Vector3 = { new = function(x, y, z) return { X = x or 0, Y = y or 0, Z = z or 0 } end }\nlocal function get()\n' + src + '\nend\nlocal m = get()["' + way + '''"]
+local function enc(v)
+	if type(v) == "number" then return string.format("%.5g", v) elseif type(v) == "string" then return '"' .. v .. '"' elseif type(v) == "boolean" then return tostring(v)
+	elseif v.X then return "[" .. v.X .. "," .. v.Y .. "," .. v.Z .. "]" end
+	local o = {}
+	if #v > 0 then for i = 1, #v do o[i] = enc(v[i]) end return "[" .. table.concat(o, ",") .. "]" end
+	for k, x in v do table.insert(o, '"' .. k .. '":' .. enc(x)) end
+	return "{" .. table.concat(o, ",") .. "}"
+end
+print(enc(m))'''
+    p = R/'out/_moves.luau'; p.write_text(lua)
+    return json.loads(subprocess.run([LUAU, str(p)], capture_output=True, text=True, check=True).stdout)
+mv = moves()
+G = [f for f in F if isinstance(f.get('p'), dict)]
+fps = G[0]['d']
+# Сани облаком точек в их же осях.
+kits = json.load(open(R/'out/preview/kits.json'))
+rng = np.random.default_rng(1)
+def sled_cloud():
+    pos, info, cloud, name = {}, {}, [], None
+    for f in F:
+        for a in f.get('ad', []): info[a[0]], pos[a[0]] = (a[1], a[3]), a[2]
+        for m in f.get('mv', []): pos[m[0]] = m[1]
+        for r in f.get('rm', []): pos.pop(r, None)
+        if f is G[0]: break
+    p0, r0 = M(G[0]['p']['sled'])
+    for i, c in pos.items():
+        kind, size = info[i]
+        if not kind.startswith('m:sled_'): continue
+        kit, part = kind[2:].split('/')
+        mesh = kits.get(kit, {}).get('m', {}).get(part)
+        if not mesh: continue
+        p, r = M(c)
+        t = ((np.array(mesh['p']).reshape(-1, 3) * np.array(size)) @ r.T + p - p0) @ r0
+        t = t.reshape(-1, 3, 3)
+        k = np.maximum(1, (np.linalg.norm(np.cross(t[:, 1]-t[:, 0], t[:, 2]-t[:, 0]), axis=1) * 40).astype(int))
+        j = np.repeat(np.arange(len(t)), k); u = rng.random((len(j), 2)); w = u.sum(1) > 1; u[w] = 1-u[w]
+        cloud.append(t[j, 0] + u[:, :1]*(t[j, 1]-t[j, 0]) + u[:, 1:]*(t[j, 2]-t[j, 0])); name = kit
+    return np.concatenate(cloud), name
+C, sled = sled_cloud()
+def deep(P, c, z):
+    p, r = M(c); return np.maximum(0, -(np.abs((P-p)@r)-np.array(z)/2).max(1))
+g = np.linspace(-.5, .5, 7); SH = np.array([(a, b, c) for a in g for b in g for c in g if max(abs(a), abs(b), abs(c)) > .499])
+def mass(b):
+    w = sum(np.prod(z) for _, z in b.values()); return sum(np.array(c[:3])*np.prod(z) for c, z in b.values())/w
+worst = {}
+def note(kind, v, t, what):
+    if v > worst.get(kind, (-1,))[0]: worst[kind] = (float(v), round(t, 2), what)
+turn = lambda a, b: float(np.arccos(np.clip((np.trace(a@b.T)-1)/2, -1, 1)))
+still, run = [], {0: 0, 1: 0}
+prev = None
+def bottom(b, name, z=0.):
+    c, s = b[name]; p, r = M(c); return p + r@np.array([0, -s[1]/2, z])
+for f in G:
+    P = f['p']; t = P['t']; p, r = M(P['sled']); W = C@r.T+p
+    who = P['who']
+    for n, b in enumerate(who):
+        me = 'ON'[n]; role = mv[('old', 'new')[n]]
+        for k, (c, z) in b.items():
+            d = deep(W, c, z).max()
+            note('в сани', d, t, me+k)
+        J = {k: M(b[UP[k]][0])[1].T@M(b[k][0])[1] for k in UP}
+        if prev:
+            st = {k: turn(J[k], prev['J'][n][k]) for k in UP}
+            k = max(st, key=st.get); note('шаг сустава', st[k], t, me+k)
+            body = turn(M(b['LowerTorso'][0])[1], M(prev['who'][n]['LowerTorso'][0])[1])
+            run[n] = run[n]+1/fps if max(list(st.values())+[body]) < .01 else 0
+            note('застыл, с', run[n], t, me)
+            for k in UP:
+                if 'was' in prev and prev['was']: note('рывок сустава', abs(st[k]-prev['was'][n][k]), t, me+k)
+            f.setdefault('st', []).append(st)
+        f.setdefault('J', []).append(J)
+        for l, foot in (('LF', 'LeftFoot'), ('RF', 'RightFoot')):
+            for h in role[l]['hold']:
+                if h['a'] <= t <= h['b'] and t > mv['from']+.3:
+                    y, q = h.get('yaw', 0), h.get('tip', 0)
+                    Ry = np.array([[np.cos(y), 0, np.sin(y)], [0, 1, 0], [-np.sin(y), 0, np.cos(y)]]); Rx = np.array([[1, 0, 0], [0, np.cos(q), -np.sin(q)], [0, np.sin(q), np.cos(q)]])
+                    note('стопа', np.linalg.norm(p+r@(np.array(h['at'])+Ry@Rx@np.array([0, 0, -.42]))-bottom(b, foot, -.42)), t, me+foot)
+        for l, hand in (('LH', 'LeftHand'), ('RH', 'RightHand')):
+            for h in role[l]['hold']:
+                if h['a'] <= t <= h['b'] and 'at' in h: note('кисть и сани', np.linalg.norm(p+r@np.array(h['at'])-bottom(b, hand)), t, me+hand)
+        if n == 0 and mv['old']['LH']['hold'][0]['a'] <= t <= mv['old']['LH']['hold'][0]['b']:
+            for a, z in (('LeftHand', 'RightHand'), ('RightHand', 'LeftHand')): note('ладони', np.linalg.norm(bottom(who[0], a)-bottom(who[1], z)), t, a)
+    tips = P.get('tips') or []
+    if len(tips) == 2:
+        L, Rr = np.array(tips[0]), np.array(tips[1])
+        if -.75 < t < .02: note('поводья', max(np.linalg.norm(x-bottom(who[0], 'LeftHand')) for x in (L, Rr)), t, 'O')
+        if t > 1.1: note('поводья', np.linalg.norm(Rr-bottom(who[1], 'RightHand')), t, 'N правая')
+        if t > 1.5: note('поводья', np.linalg.norm(L-bottom(who[1], 'LeftHand')), t, 'N левая')
+    for k1, (c1, z1) in who[0].items():
+        for k2, (c2, z2) in who[1].items():
+            if np.linalg.norm(np.array(c1[:3])-c2[:3]) < 1.8:
+                p1, r1 = M(c1); p2, r2 = M(c2)
+                note('друг в друга', max(deep(SH*np.array(z1)@r1.T+p1, c2, z2).max(), deep(SH*np.array(z2)@r2.T+p2, c1, z1).max()), t, k1+'-'+k2)
+    if prev:
+        a, b2 = M(P['lens']), prev['lens']
+        f['lens'] = a; note('поворот камеры, рад', turn(a[1], b2[1]), t, '')
+    prev = dict(who=who, J=f['J'], lens=M(P['lens']), was=f.get('st'))
+# Полёт без опоры: ускорение в осях времени сцены.
+fall = []
+for n, role in enumerate(('old', 'new')):
+    K = mv[role]['mass']
+    for i, k in enumerate(K):
+        if len(k) > 2:
+            q = [(f['p']['t'], mass(f['p']['who'][n])[1]) for f in G if k[0]+.01 <= f['p']['t'] <= K[i+1][0]-.01]
+            if len(q) > 4:
+                x, y = np.array(q).T; c = np.polyfit(x, y, 2); fall.append((-2*c[0], float(np.abs(np.polyval(c, x)-y).max()), 'ON'[n], k[0], K[i+1][0]))
+print(pathlib.Path(sys.argv[1]).stem, 'кадров', len(G), 'по', fps, 'сани', sled)
+LIMIT = {'шаг сустава': .35, 'в сани': .15, 'друг в друга': .15, 'стопа': .08, 'кисть и сани': .08, 'ладони': .08, 'поводья': .08, 'застыл, с': .15}
+for k, v in worst.items(): print(f'  {"ПЛОХО" if v[0] > LIMIT.get(k, 9) else "ok":5} {k}: {v[0]:.3f} на {v[1]} {v[2]}')
+if fall:
+    a = [x[0] for x in fall]; print(f'  {"ПЛОХО" if max(a)/min(a) > 1.1 else "ok":5} падение без опоры: ' + ', '.join(f'{x[2]} {x[3]}..{x[4]}: {x[0]:.1f} (от параболы {x[1]:.3f})' for x in fall))

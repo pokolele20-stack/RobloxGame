@@ -374,7 +374,8 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	self.yay += dt
 	-- Над краем нос ещё смотрит вверх, потом клюёт, а у земли сани садятся на задний край полозьев.
 	local rear = 0.34 * math.sin(math.pi * math.clamp(fly / 0.42, 0, 1)) + 0.2 * math.sin(math.pi * math.clamp((fly - 0.6) / 0.4, 0, 1))
-	local wag = math.sin(math.pi * fly)
+	local free = 1 - (self.still or 0) -- still: на санях стоят (Swap), их не мотает
+	local wag = math.sin(math.pi * fly) * free
 	local air = y > 0.4 or y < 0 or fly > 0 and fly < 1 -- под снегом чужие сани прячет CampView
 	local jolt = self.jolt
 	local hop, slip, spin = 0, 0, CFrame.identity
@@ -395,7 +396,7 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		lift = math.max(0, lift - y)
 	end
 	local at = Path.frame(d, math.clamp(x + slip, -27, 27), y + 0.1 + hop + lift)
-	at *= CFrame.new(0, 0, 0.5 * self.climb * math.sin(self.clock * 11)) * CFrame.Angles(rear, 0.05 * wag * math.sin(self.clock * 7), 0.07 * wag * math.sin(self.clock * 9)) -- в гору упряжка тянет рывками
+	at *= CFrame.new(0, 0, 0.5 * self.climb * free * math.sin(self.clock * 11)) * CFrame.Angles(rear, 0.05 * wag * math.sin(self.clock * 7), 0.07 * wag * math.sin(self.clock * 9)) -- в гору упряжка тянет рывками
 	local roll = -self.tilt * 0.3 + self.bank + 0.014 * rough * math.noise(d / 9, 11)
 	self.frame = at * spin * CFrame.Angles(0, self.yaw, 0) * CFrame.Angles(self.pitch + tip + math.clamp(self.nose, -0.24, 0.16) + 0.011 * rough * math.noise(d / 11, 7) + if air then 0.1 else 0, -self.tilt * 0.33, roll + gust * 0.42)
 	self.frame += Vector3.yAxis * (self.sled.size.X * 0.4 * math.abs(math.sin(gust * 0.42 + roll))) -- кренится через полоз, а не сквозь дорогу

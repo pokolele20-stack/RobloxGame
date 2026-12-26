@@ -1078,7 +1078,7 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 	if Guard.rig then
 		spec = Ammo.of(Guard.rig.id)
 	end
-	if s.swap and not Swap.on() and phase == "ride" then
+	if s.swap and not Swap.on() and phase == "ride" and Swap.due(s) then
 		local a, b = mate, pal
 		if a and b and not Hop.on() then
 			toss, slip = nil, nil
@@ -1118,6 +1118,7 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 	if not Swap.on() and not Dive.on() and (not Hop.on() or Hop.empty()) then -- в прыжке на хранителя друга ведёт сцена
 		pose(dt, s, party, phase)
 	end
+	Swap.melt(dt, party)
 	hold(dt)
 	fly(dt)
 	Ammo.update(dt, phase ~= "ride")

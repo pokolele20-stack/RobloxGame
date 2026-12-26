@@ -95,7 +95,8 @@ for n = 1, 72 do
 			else
 				local hands = s.hands
 				if s.swap and Hills.flying(s.d) then me.film = true end
-				local rate = if me.film then PT.tempo(Hills.tau(s.d) or 0, me.write, PT.left(me.reel)) else 1
+				local hill = Hills.at(s.d) or Hills.list[1]
+				local rate = if me.film then PT.tempo((s.d - hill.lip) / (hill.land - hill.lip), me.write, PT.left(me.reel), hill.land - hill.lip, s.v) else 1
 				PT.step(me.reel, s, dt * rate, none, me.film ~= nil)
 				if me.film and s.hands ~= hands then
 					me.film = nil

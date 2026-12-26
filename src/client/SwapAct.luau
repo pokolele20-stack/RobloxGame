@@ -79,6 +79,16 @@ function Act.skel(joints: { [string]: any }): Skel
 	return s
 end
 
+-- Поворот, который наводит линию from (она смотрит вниз) на to. Сначала вперёд-назад, остаток кратчайшим путём: рядом с боковым положением рука и нога не проворачиваются.
+local function align(from: Vector3, to: Vector3, mid: number): CFrame
+	local pitch = math.atan2(-to.Z + 0.35 * sin(mid), -to.Y + 0.35 * cos(mid))
+	local first = A(pitch, 0, 0)
+	local u = first * from
+	local ax = u:Cross(to)
+	local far = ax.Magnitude
+	return if far < 1e-5 then first else CFrame.fromAxisAngle(ax / far, math.atan2(far, u:Dot(to))) * first
+end
+
 -- Поворот двух звеньев: от сустава в осях родителя до цели. bend: 1 колено, -1 локоть. turn: насколько колено или локоть вывернуты вокруг линии к цели.
 local function reach(a: Vector3, b: Vector3, to: Vector3, bend: number, turn: number, mid: number): (CFrame, CFrame, number)
 	local l1, l2 = sqrt(a.Y * a.Y + a.Z * a.Z), sqrt(b.Y * b.Y + b.Z * b.Z)
@@ -96,9 +106,6 @@ local function reach(a: Vector3, b: Vector3, to: Vector3, bend: number, turn: nu
 	rho = math.max(rho, least)
 	local long = sqrt(rho * rho + off * off)
 	local d = to / math.max(far, 1e-4)
-	local side = math.asin(clamp(d.X, -1, 1)) - math.asin(clamp(off / long, -1, 1))
-	local pitch = math.atan2(-d.Z, -d.Y)
-	pitch = mid + (pitch - mid + pi) % (2 * pi) - pi
 	local one = math.acos(clamp((l1 * l1 + rho * rho - l2 * l2) / (2 * l1 * rho), -1, 1))
 	local two = pi - math.acos(clamp((l1 * l1 + l2 * l2 - rho * rho) / (2 * l1 * l2), -1, 1))
 	-- Выворот вокруг линии к цели.
@@ -106,7 +113,7 @@ local function reach(a: Vector3, b: Vector3, to: Vector3, bend: number, turn: nu
 	local c, s = cos(turn), sin(turn)
 	local x, y, o = dir.X, dir.Y, 1 - c
 	local spin = CFrame.fromMatrix(Vector3.zero, V3(c + x * x * o, x * y * o, -y * s), V3(x * y * o, c + y * y * o, x * s), V3(y * s, -x * s, c))
-	return A(pitch, 0, 0) * A(0, 0, side) * spin * A(bend * one, 0, 0), A(-bend * two, 0, 0), miss
+	return align(dir, d, mid) * spin * A(bend * one, 0, 0), A(-bend * two, 0, 0), miss
 end
 
 local function between(a: CFrame, b: CFrame, u: number): CFrame
@@ -190,25 +197,29 @@ local function place(limb: Limb, t: number, spot: (Hold) -> CFrame, free: Vector
 			return (a or 0) * (1 - e) + (b or 0) * e
 		end
 		local c = spot({ a = 0, b = 9, at = (last.at :: Vector3):Lerp(next_.at :: Vector3, e), yaw = mix(last.yaw, next_.yaw), tip = mix(last.tip, next_.tip) - (if last.toe then 0.55 * (1 - smooth(u * 2)) else 0) })
-		return c.Position + V3(0, next_.step * 16 * (u * (1 - u)) ^ 2, 0), c, 1
+		return c.Position + V3(0, next_.step * 16 * (u * (1 - u)) ^ 2, 0), c, 0.999
 	end
-	local p, turn, k = free, nil :: CFrame?, 0
+	local p, k = free, 0 :: number
+	local turn: CFrame? = nil
 	if last then
 		local w = 1 - smooth((t - last.b) / (last.out or 0.16))
 		if w > 0 then
 			local c = spot(last)
-			p, turn, k = p:Lerp(c.Position, w), c, w
+			p = p:Lerp(c.Position, w)
+			turn = c
+			k = w
 		end
 	end
 	if next_ then
 		local w = smooth((t - next_.a + (next_.over or 0.16)) / (next_.over or 0.16))
 		if w > 0 then
 			local c = spot(next_)
-			p, k = p:Lerp(c.Position, w), math.max(k, w)
+			p = p:Lerp(c.Position, w)
+			k = math.max(k, w)
 			turn = if turn then between(turn, c, w) else c
 		end
 	end
-	return p, turn, k
+	return p, turn, k :: number
 end
 
 -- Поза целиком в осях дороги. off: сдвиг, который надо прибавить (первое тело догоняет сцену).
@@ -265,7 +276,7 @@ function Act.pose(role: Role, s: Skel, t: number, w: World): (Frame, { [string]:
 				return CFrame.lookAt(p - d * me.palm, p) -- смотрит туда, куда ладонь
 			end, rest)
 			local r1, r2, gap = reach(me.elbow, me.wrist, sh:PointToObjectSpace(at), -1, track(limb.turn, t) * out, 1.2)
-			turn[side .. "Shoulder"], turn[side .. "Elbow"], miss[side .. "Hand"] = r1, r2, gap * k
+			turn[side .. "Shoulder"], turn[side .. "Elbow"], miss[side .. "Hand"] = r1, r2, if k == 1 then gap else 0
 			put(side .. "Shoulder", root)
 			put(side .. "Elbow", root)
 			local loose = A(-0.18 + 0.12 * sin(t * 13 + i * 2), 0, 0.1 * out)
@@ -301,12 +312,13 @@ function Act.pose(role: Role, s: Skel, t: number, w: World): (Frame, { [string]:
 			if foot then
 				-- Колено смотрит туда же, куда носок.
 				local nose = (hip.Rotation:Inverse() * (foot :: CFrame)).LookVector
-				local plain = A(math.atan2(-to.Z, -to.Y), 0, 0) * A(0, 0, math.asin(clamp(to.Unit.X, -1, 1)))
+				local plain = align(V3(0, -1, 0), to.Unit, 0.6)
 				local v = plain:VectorToObjectSpace(nose)
-				knee -= 0.7 * on * clamp(math.atan2(-v.X, 0.3 - v.Z), -1.3, 1.3)
+				local yaw = math.atan2(-v.X, 0.3 - v.Z)
+				knee -= 0.7 * on * smooth(sqrt(v.X * v.X + v.Z * v.Z) / 0.7) * clamp(yaw, -1.3, 1.3) * (1 - smooth((math.abs(yaw) - 1.3) / 1.5))
 			end
 			r1, r2, gap = reach(me.knee, me.ankle, to, 1, knee, 0.6)
-			turn[side .. "Hip"], turn[side .. "Knee"], miss[side .. "Foot"] = r1, r2, gap * on
+			turn[side .. "Hip"], turn[side .. "Knee"], miss[side .. "Foot"] = r1, r2, if on == 1 then gap else 0
 			put(side .. "Hip", root)
 			put(side .. "Knee", root)
 			local shin = parts[side .. "Knee"].Rotation
