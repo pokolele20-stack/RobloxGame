@@ -49,7 +49,7 @@ end
 local SEAT: { [string]: { number } } = {
 	sled_start = { 0, -0.2, -1.43, -0.3, 2 }, sled_husky = { 0.4, 1.1, -1.77, -1.2, 2 }, sled_moss = { 0.7, 0.1, -1.76, -0.4, 2.92 }, sled_crystal = { 0, 0, -1.09, -0.2, 2.18 },
 	sled_sun = { 0, 0, -1.68, -0.2, 2.22 }, sled_candy = { 0, -0.1, -0.77, 0.2, 2.62 }, sled_lava = { 0.5, 0.4, -1.45, 0, 1.79 }, sled_shroom = { -0.2, 0.2, -0.87, 0, 1.92 },
-	sled_comet = { 0.4, 0, -1.55, 0, 1.61 }, sled_yeti = { 0, 0, -0.98, 0, 2.99 }, sled_aurora = { 0.7, 0.3, -1.78, -0.2, 3.71 }, sled_drakkar = { 0.3, 0.2, -1.27, 0, 1.31 },
+	sled_comet = { 0.4, 0, -1.55, 0, 1.61 }, sled_yeti = { 0, -0.4, -0.98, 0.4, 2.99 }, sled_aurora = { 0.7, 0.3, -1.78, -0.2, 3.71 }, sled_drakkar = { 0.3, 0.2, -1.27, 0, 1.31 },
 }
 -- У этих саней сзади веер, рога или кристаллы выше друга: камера, которая смотрит с носа назад, поднимается и отходит вбок, чтобы не идти сквозь них.
 local CREST: { [string]: number } = { sled_aurora = 2, sled_yeti = 3, sled_crystal = 3, sled_drakkar = 2.4 }
@@ -1092,7 +1092,7 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 					local lead, rear = if w > 0 then "RH" else "LH", if w > 0 then "LH" else "RH"
 					local mine = if w > 0 then rh else l
 					if u > 0.42 and bar then
-						Kit.hold(c, rear, "post", root * over(w, (bar :: Vector3) + rise + V3(-0.1, 0.55, 0) * (1 - ease((u - 0.8) / 0.12))), { soft = 0.3, lift = 1.45, free = u < 0.9 }) -- через верх спинки и ложится на неё сверху
+						Kit.hold(c, rear, "post", root * over(w, (bar :: Vector3) + rise + V3(-0.1, 0.68, 0) * (1 - ease((u - 0.82) / 0.12))), { soft = 0.3, lift = 1.45, free = u < 0.9 }) -- через верх спинки и ложится на неё сверху
 					end
 					if near > 0.3 then
 						Kit.hold(c, lead, "loft", spot + root:VectorToWorldSpace(over(w, V3(0.12, ARM - under(m) - 0.04 - 0.5 * open * (1 - near), 0))), { soft = 0.2 })
@@ -1285,6 +1285,12 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 		put[2] += 0.05 * (if m.mode == "hold" then ease(m.t / 0.3) elseif m.mode == "air" then 1 - ease(m.arc / 0.1) elseif m.mode == "catch" then ease((m.t - WAYS[m.how].long + 0.5) / 0.3) else 0)
 	end
 	put[2] += upright(m)
+	if d.knees and m.how < 4 and m.mode == "air" then
+		-- Встаёт на задок: колени проходят над краем, у длинноногого выше и дальше от спинки.
+		local over_ = gate(m.arc, 0.34, 0.66, 0.1, 0.12) * (0.07 + 0.45 * clamp(m.legs - 2.95, 0, 0.7))
+		put[2] += over_
+		put[3] -= 0.7 * over_
+	end
 	if not d.knees and m.mode ~= "roll" then
 		-- Прямые ноги R6 сидя лежат на задке. Встаёт рывком: пятки скользят по краю, корпус наклонён вперёд, от спинки.
 		local on = 1 - clamp(abs(put[1]) / 0.8, 0, 1)
@@ -1951,7 +1957,12 @@ local function shot(m: Me, egg: Vector3, home: CFrame): (Vector3?, Vector3, numb
 		-- Хранитель занимает три четверти высоты, взгляд сдвинут к другу: он в углу спереди, через его плечо и смотрим.
 		local to = home:PointToObjectSpace(at)
 		local far = (to - eye).Magnitude
-		return eye, eye + (to - eye).Unit * 20 + V3(-cs * 4.2, 0.3 - 0.35 * crest, 0), clamp(2 * math.deg(math.atan(tall / (0.68 - 0.03 * crest) / 2 / far)), 34, 60)
+		local look = (to - eye).Unit * 20 + V3(-cs * 4.2, 0.3 - 0.35 * crest, 0)
+		-- Сверху хранитель целиком, снизу друг хотя бы по пояс: из-за высокой спинки взгляд шёл бы над ним.
+		local mid, open = math.atan(look.Y / V2(look.X, look.Z).Magnitude), math.atan(tall / (0.68 - 0.03 * crest) / 2 / far)
+		local top = mid + open
+		local low = min(mid - open, math.atan((0.5 - 0.45 * crest - eye.Y) / V2(eye.X, eye.Z).Magnitude))
+		return eye, eye + V3(look.X, V2(look.X, look.Z).Magnitude * math.tan((top + low) / 2), look.Z), clamp(math.deg(top - low), 34, 64)
 	elseif m.mode == "hold" then
 		-- Лицо друга, яйцо, за ними каюр, упряжка и дорога: друг заранее видит, где сани дёрнет.
 		return V3(cs * 5.6, 3.1, 6.2), V3(-cs * 1.2, 1.3, -1.5), 60
