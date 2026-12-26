@@ -155,6 +155,8 @@ for tick = 1, fps * 12 do
 		if step.act == "jump" then press = { jump = true } elseif step.act == "duck" then press = { duck = true } elseif step.lane and not step.act then press = { steer = step.lane - s.lane } end
 		if not acted then acted = tick elseif not again and tick > acted + 20 then again = tick end
 	end
+	-- Великан: сани уже стояли на безопасной полосе, учить нечему. Уводим их на опасную, как сделал бы новичок.
+	if what == "giant" and not has("wave") and tick == 6 and not acted then press = { steer = if s.lane < 1 then 1 else -1 } end
 	frame(1 / fps, false)
 	if mode == "num" then gaps() end
 	local T = s.t - t0

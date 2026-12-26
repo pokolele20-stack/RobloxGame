@@ -223,7 +223,8 @@ local function draw(real: number, s: Sim.State, l: any, steps: { Lesson.Step })
 			local x, y, low = spot(s, steps, d)
 			local ax, ay = spot(s, steps, d - 3)
 			local bx, by = spot(s, steps, d + 3)
-			local pitch, yaw = clamp(math.atan2(by - ay, 6), -0.7, 0.7), -math.atan2(bx - ax, 6)
+			-- Вниз почти не клонится: иначе с дороги видна чернильная изнанка.
+			local pitch, yaw = clamp(math.atan2(by - ay, 6), -0.08, 0.7), -math.atan2(bx - ax, 6)
 			if m.born and not m.dead and s.air and d < s.d + v and m.top > y then -- уже летим: дуга прыжка стоит, пока сани её не пройдут
 				y, pitch = m.top, m.pitch
 			end
@@ -331,8 +332,10 @@ local WAY: { [string]: number } = { left = 180, right = 0, jump = -90, duck = 90
 
 -- Слова говорят то же, что клавиша. У препятствия из двух дел они меняются вместе с ней.
 local OWN = { fall = true, wheel = true } -- тут свои слова про прыжок
+local asked = false -- в этом уроке уже просили что-то нажать
 local function words(id: string, act: string): string
-	if act == "duck" or act == "hold" then
+	asked = asked or act ~= "hold"
+	if act == "duck" or act == "hold" and asked then
 		return "l_" .. act
 	elseif act == "jump" then
 		return if OWN[id] then "l_" .. id else "l_jump"
@@ -530,7 +533,7 @@ local function move(real: number, far: number)
 			if fade > 0.98 then
 				c.go = { x = 0, v = 0 }
 			end
-			reach = spring(c.go, reach, 55, 0.75, real)
+			reach = spring(c.go, reach, 55, 0.75, real) * (if act == "jump" or act == "duck" then 1 else 0.6) -- вбок места на плите меньше
 			local a = math.rad(WAY[act])
 			local was = c.finger.ImageTransparency
 			fade = was + (fade - was) * (1 - exp(-45 * real))
@@ -625,7 +628,7 @@ function Teach.update(real: number, s: Sim.State, on: boolean, guest: boolean, f
 		if lesson ~= l or rest > 0 then
 			clear()
 			build()
-			lesson = l
+			lesson, asked = l, false
 		end
 		items = if l.id == "giant" then {} else Lesson.items(l, function(index)
 			return Sim.chunk(s, index)
