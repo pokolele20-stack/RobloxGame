@@ -105,12 +105,17 @@ function Shell.skin(e: Shell, out: Vector3): number
 	return all[i * 48 + math.round(math.atan2(out.X, out.Z) / math.pi * 24) % 48 + 1]
 end
 
+-- Во сколько раз сплющено яйцо по каждой оси.
+function Shell.grow(press: number?): Vector3
+	local p = clamp(press or 0, -0.3, 0.45)
+	return V3(1 + p * 0.45, 1 - p, 1 + p * 0.45)
+end
 -- at: середина яйца. press: насколько его сплющило по высоте, 0 нет. big: во сколько раз крупнее, пока далеко.
 function Shell.put(e: Shell, at: CFrame, press: number?, big: number?)
 	at *= A(0, e.way.turn, 0) -- трещиной туда, куда друг лицом
 	e.at = at
 	local p = clamp(press or 0, -0.3, 0.45)
-	local grow = V3(1 + p * 0.45, 1 - p, 1 + p * 0.45) * (big or 1)
+	local grow = Shell.grow(p) * (big or 1)
 	local still = math.abs(p) < 0.004 and not big
 	for _, b in e.bits do
 		if not b.gone then
