@@ -1,0 +1,442 @@
+--!strict
+-- Друг не поймал горячее яйцо, и оно докатилось до хранителя. У каждого из восьми свой короткий ответ.
+-- Позу правит PairView через Fate.pose, яйцо и кости, которым нужна точная точка, ведёт Fate.step после шага хранителя.
+local Art = require(script.Parent.Art)
+local Fx = require(script.Parent.Fx)
+local Guard = require(script.Parent.Guard)
+local Kit = require(script.Parent.DiveKit)
+local Path = require(script.Parent.Path)
+local Rig = require(script.Parent.Rig)
+local Shell = require(script.Parent.EggShell)
+local Sound = require(script.Parent.Sound)
+
+local Fate = {}
+local V3, A = Vector3.new, CFrame.Angles
+local sin, cos, pi, clamp, max, min = math.sin, math.cos, math.pi, math.clamp, math.max, math.min
+local ease, gate, kick = Kit.ease, Kit.gate, Kit.kick
+local WHITE, WARM, HOT = Color3.new(1, 1, 1), Color3.fromHex("FFE08A"), Color3.fromHex("FF7A1F")
+
+-- p, v: где яйцо и как летело, dir: какой рукой или головой берёт, K: во сколько раз хранитель больше 30 studs.
+type Now = { rig: Rig.Rig, shell: Shell.Shell, t: number, p: Vector3, v: Vector3, turn: CFrame, dir: number, K: number, did: { [string]: boolean }, way: any, at: Vector3, spin: CFrame, s: number }
+local now: Now? = nil
+
+local function once(f: Now, name: string, at: number): boolean
+	if f.t >= at and not f.did[name] then
+		f.did[name] = true
+		return true
+	end
+	return false
+end
+local function puff(at: Vector3, f: Now, count: number, size: number, speed: number)
+	Fx.burst(CFrame.new(at), count, { color = WHITE, color2 = Color3.fromHex("FFE9D2"), size = size * f.K, life = 0.7, speed = speed, smoke = true, gravity = -8 })
+end
+local function sparks(at: Vector3, f: Now, count: number, speed: number)
+	Fx.burst(CFrame.new(at), count, { color = WARM, color2 = HOT, size = 1.1 * f.K, life = 0.7, speed = speed, glow = 1, gravity = 45, tex = Art.ember })
+end
+-- Пасть: чуть ниже носа и глубже.
+local function mouth(f: Now): Vector3
+	return (Kit.nose(f.rig) * CFrame.new(0, -1 * f.K, 0.9 * f.K)).Position
+end
+-- Яйцо ещё катится, а его уже берут: свой ход гаснет, цель забирает к себе.
+local function come(f: Now, goal: Vector3, span: number, high: number): Vector3
+	local u = clamp(f.t / span, 0, 1)
+	local free = f.p + f.v * f.t
+	local floor = Path.frame(Path.START_Z - free.Z, 0).Position.Y + Shell.R
+	free = V3(free.X, max(free.Y, floor), free.Z)
+	return free:Lerp(goal, ease(u)) + V3(0, high * sin(pi * u), 0)
+end
+local function put(f: Now, p: Vector3, turn: CFrame?)
+	f.at = p
+	f.spin = turn or f.spin
+	Shell.put(f.shell, CFrame.new(p) * f.spin)
+end
+local function gulp(f: Now, loud: number?)
+	Shell.hide(f.shell)
+	Sound.play("chomp", 0.65, loud or 1)
+end
+-- Хватает пастью в миг at: разинул, клюнул, захлопнул и запрокинул голову.
+local function snap(o: any, t: number, at: number, k: number)
+	local wind = gate(t, at - 0.42, at - 0.12, 0.2, 0.12)
+	local dip = gate(t, at - 0.2, at + 0.05, 0.18, 0.22)
+	o.neck += (0.16 * wind - 0.42 * dip) * k
+	o.head += (0.2 * wind - 0.22 * dip) * k
+	o.pitch -= 0.13 * dip * k
+	o.jaw += (-0.95 - o.jaw) * gate(t, at - 0.4, at - 0.03, 0.22, 0.06) * k
+	local back = gate(t, at + 0.14, at + 0.62, 0.2, 0.25)
+	o.neck += 0.35 * back * k
+	o.head += 0.5 * back * k
+	o.jaw += 0.3 * gate(t, at, at + 0.6, 0.05) * k
+	o.pitch += 0.06 * back * k
+end
+local function clasp(f: Now, side: number, at: CFrame, k: number, fist: number)
+	f.rig.anim.clasp = if k > 0.01 then { [side] = { at = at, k = k, fist = fist } } else nil
+end
+local function extra(f: Now, name: string, x: number, y: number?, z: number?)
+	f.rig.anim.extra = f.rig.anim.extra or {}
+	f.rig.anim.extra[name] = { x, y or 0, z or 0 }
+end
+-- Ладонь под яйцом: пальцы к саням, тыльная сторона вниз.
+local function under(f: Now): CFrame
+	return CFrame.new(f.at - V3(0, Shell.R * 0.7, 0)) * (f.rig.root :: CFrame).Rotation * A(1.1, 0, 0)
+end
+
+type Kind = { time: number, near: number, pose: (Now, any, any) -> (), step: (Now, number) -> () }
+local KIND: { [string]: Kind } = {}
+
+-- Йети: подхватил лапой, оглядел и сунул в шерсть на груди. Похлопал.
+KIND.yeti_king = {
+	time = 2.6, near = 17,
+	pose = function(f: Now, o: any, foot: any)
+		local t = f.t
+		local low = gate(t, 0, 0.4, 0.25, 0.3)
+		o.pitch -= 0.2 * low
+		o.chest -= 0.12 * low
+		o.look += 0.3 * f.dir * low
+		local peek = gate(t, 0.6, 1.2, 0.2)
+		o.head -= 0.42 * peek
+		o.look += 0.16 * f.dir * peek
+		o.tilt += 0.24 * f.dir * peek
+		o.jaw -= 0.3 * gate(t, 1.25, 2.3, 0.15)
+		local pat = gate(t, 1.6, 2.2, 0.1)
+		o.head += 0.2 * pat
+		o.chest += 0.05 * pat * sin((t - 1.6) * 20)
+	end,
+	step = function(f: Now, dt: number)
+		local t, rig = f.t, f.rig
+		local fur = rig:node("Chest") * V3(0.8 * f.dir * f.K, 1.2 * f.K, -4.6 * f.K)
+		local see = rig:node("Chest") * V3(2.4 * f.dir * f.K, 4.2 * f.K, -8.5 * f.K)
+		if t < 1.45 then
+			local p = come(f, see, 0.62, 0)
+			put(f, p:Lerp(fur, ease((t - 1.12) / 0.3)), f.spin * A(0, dt * 2, 0))
+			clasp(f, f.dir, under(f), gate(t, 0.02, 1.5, 0.26, 0.2), 0.45)
+			if once(f, "take", 0.4) then
+				Sound.play("bo_push", 1.1, 0.7)
+				puff(f.at, f, 6, 1.2, 14)
+			end
+		else
+			if once(f, "hide", 1.45) then
+				Shell.hide(f.shell)
+				puff(fur, f, 8, 1.3, 10)
+			end
+			clasp(f, f.dir, CFrame.new(fur + (rig.root :: CFrame).LookVector * (1.6 + 1.5 * math.abs(sin((t - 1.5) * 10))) * f.K) * (rig.root :: CFrame).Rotation * A(1.3, 0, 0), gate(t, 1.45, 2.25, 0.12, 0.3), 0.2)
+			for i = 0, 1 do
+				if once(f, "pat" .. i, 1.66 + 0.31 * i) then
+					Sound.play("snow_hit", 0.75, 0.6)
+				end
+			end
+		end
+	end,
+}
+-- Леший: кладёт в крону, как в гнездо. Едет дальше с яйцом на голове.
+KIND.forest_leshy = {
+	time = 4.6, near = 17,
+	pose = function(f: Now, o: any, foot: any)
+		local t = f.t
+		local low = gate(t, 0, 0.4, 0.25, 0.3)
+		o.pitch -= 0.18 * low
+		o.look += 0.3 * f.dir * low
+		local bow = gate(t, 0.75, 1.35, 0.25)
+		o.head -= 0.35 * bow
+		o.tilt -= 0.2 * f.dir * bow
+		local proud = gate(t, 1.6, 3.6, 0.3)
+		o.head += 0.16 * proud
+		o.tilt += 0.1 * proud * sin(t * 4)
+	end,
+	step = function(f: Now, dt: number)
+		local t, rig = f.t, f.rig
+		local nest = rig:node("Head") * V3(0, 9.4 * f.K, 0.6 * f.K)
+		local over = rig:node("Head") * V3(5 * f.dir * f.K, 9.5 * f.K, -5 * f.K)
+		local p = come(f, over, 0.7, 0):Lerp(nest + V3(0, 1.8 * f.K, 0), ease((t - 0.75) / 0.4)):Lerp(nest, ease((t - 1.2) / 0.18))
+		put(f, p, if t < 1.3 then f.spin * A(0, dt * 2, 0) else rig:node("Head").Rotation)
+		clasp(f, f.dir, under(f), gate(t, 0.02, 1.35, 0.26, 0.35), 0.4)
+		if once(f, "take", 0.4) then
+			Sound.play("timber", 1.5, 0.5)
+		end
+		if once(f, "nest", 1.38) then
+			Sound.play("vine", 1.1, 0.8)
+			Fx.burst(CFrame.new(nest), 12, { color = Color3.fromHex("7CC95A"), color2 = Color3.fromHex("C9E86A"), size = 1.6 * f.K, life = 1.1, speed = 16, gravity = 16, tex = Art.leaf })
+		end
+	end,
+}
+-- Диметродон: проглотил целиком и обжёгся. Часто дышит паром.
+KIND.crystal_dimetrodon = {
+	time = 2.6, near = 15,
+	pose = function(f: Now, o: any, foot: any)
+		local t = f.t
+		snap(o, t, 0.42, 1)
+		local hot = gate(t, 1.25, 2.3, 0.1, 0.25)
+		o.jaw -= (0.45 + 0.3 * sin((t - 1.25) * 24)) * hot
+		o.head += 0.12 * hot
+		o.look += 0.35 * hot * sin((t - 1.25) * 12)
+		o.tail += 0.5 * hot
+	end,
+	step = function(f: Now, dt: number)
+		if f.t < 0.44 then
+			put(f, come(f, mouth(f), 0.44, 1), f.spin * A(-0.2, 0, 0))
+		elseif once(f, "gulp", 0.44) then
+			gulp(f)
+		end
+		for i = 0, 4 do
+			if once(f, "pant" .. i, 1.3 + 0.22 * i) then
+				puff(Kit.nose(f.rig).Position, f, 6, 1.6, 22)
+				if i == 0 then
+					Sound.play("steam", 1.1, 0.8)
+				end
+			end
+		end
+	end,
+}
+-- Аммит: разгрыз, скорлупа во все стороны. Облизывается.
+KIND.dune_ammit = {
+	time = 2.3, near = 15,
+	pose = function(f: Now, o: any, foot: any)
+		local t = f.t
+		snap(o, t, 0.42, 1)
+		local chew = gate(t, 0.62, 1.5, 0.08, 0.15)
+		o.jaw -= (0.3 + 0.38 * sin((t - 0.62) * 21)) * chew
+		o.tilt += 0.22 * chew * sin((t - 0.62) * 10) * f.dir
+		o.look += 0.18 * chew * sin((t - 0.62) * 7)
+		o.head += 0.2 * gate(t, 1.55, 2, 0.15)
+		o.tail += 0.5 * gate(t, 0.6, 2, 0.2)
+	end,
+	step = function(f: Now, dt: number)
+		if f.t < 0.72 then
+			put(f, if f.t < 0.42 then come(f, mouth(f), 0.42, 1) else mouth(f))
+			if once(f, "bite", 0.42) then
+				Sound.play("chomp", 0.8, 0.8)
+			end
+		elseif once(f, "crunch", 0.72) then
+			local ahead = (f.rig.root :: CFrame).LookVector
+			Shell.burst(f.shell, ahead * f.s, 1.7)
+			sparks(f.at, f, 20, 30)
+			Sound.play("crack", 0.7, 1)
+			Sound.play("chomp", 0.6, 0.9)
+		end
+		for i = 0, 2 do
+			if once(f, "chew" .. i, 0.95 + 0.27 * i) then
+				Sound.play("chomp", 0.75 + 0.07 * i, 0.6)
+				sparks(mouth(f), f, 5, 14)
+			end
+		end
+	end,
+}
+-- Кракен: щупальце обвило яйцо и отправило в рот. Жуёт, рад.
+KIND.candy_kraken = {
+	time = 2.9, near = 18,
+	pose = function(f: Now, o: any, foot: any)
+		local t = f.t
+		o.look += 0.35 * f.dir * gate(t, 0.05, 0.5, 0.2)
+		o.jaw += (-0.9 - o.jaw) * gate(t, 0.65, 1.05, 0.2, 0.07)
+		o.head += 0.15 * gate(t, 0.6, 1.05, 0.2)
+		local chew = gate(t, 1.2, 2.4, 0.1, 0.2)
+		o.jaw -= (0.3 + 0.32 * sin((t - 1.2) * 16)) * chew
+		o.tilt += 0.16 * chew * sin((t - 1.2) * 8)
+		o.lift += 0.03 * chew * sin((t - 1.2) * 16)
+	end,
+	step = function(f: Now, dt: number)
+		local t, rig = f.t, f.rig
+		local s = if f.dir > 0 then "R" else "L"
+		if t < 1.1 then
+			local hold = rig:node("Head") * V3(7 * f.dir * f.K, -1 * f.K, -9 * f.K)
+			put(f, come(f, hold, 0.6, 0):Lerp(mouth(f), ease((t - 0.68) / 0.36)), f.spin * A(dt * 3, 0, 0))
+			if once(f, "take", 0.34) then
+				Sound.play("splat", 1.1, 0.7)
+			end
+		elseif once(f, "gulp", 1.1) then
+			gulp(f)
+			puff(mouth(f), f, 8, 1.3, 14)
+		end
+		local k = gate(t, 0.02, 1.12, 0.24, 0.35)
+		if k > 0.01 and rig:has("TentB" .. s .. "3") then
+			local names = { "TentB" .. s, "TentB" .. s .. "2", "TentB" .. s .. "3" }
+			Kit.chain(rig, names, V3(0, -4.4, 0) * rig.scale, f.at - V3(0, Shell.R, 0), k)
+		end
+		for i = 0, 2 do
+			if once(f, "chew" .. i, 1.35 + 0.38 * i) then
+				Sound.play("chomp", 0.8 + 0.06 * i, 0.6)
+			end
+		end
+	end,
+}
+-- Дракон: подбросил носом, поймал и довольно пыхнул огнём.
+KIND.inferno_dragon = {
+	time = 2.9, near = 17,
+	pose = function(f: Now, o: any, foot: any)
+		local t = f.t
+		local dip = gate(t, 0, 0.3, 0.2, 0.1)
+		o.neck -= 0.42 * dip
+		o.head -= 0.2 * dip
+		o.pitch -= 0.1 * dip
+		local toss = kick(t, 0.38, 4)
+		o.neck += 0.55 * toss
+		o.head += 0.5 * toss
+		snap(o, t, 1.02, 0.8)
+		local burp = kick(t, 1.95, 3.5)
+		o.jaw -= 1.1 * burp
+		o.head += 0.3 * burp
+		o.neck -= 0.2 * burp
+		o.beat += 0.5 * burp
+	end,
+	step = function(f: Now, dt: number)
+		local t = f.t
+		local nose = Kit.nose(f.rig)
+		if t < 0.4 then
+			put(f, come(f, nose.Position + V3(0, 1.4 * f.K, 0), 0.4, 0))
+		elseif t < 1.02 then
+			if once(f, "toss", 0.4) then
+				Sound.play("bo_push", 1.3, 0.7)
+			end
+			local u = (t - 0.4) / 0.62
+			put(f, mouth(f) + V3(0, 4 * 7 * f.K * u * (1 - u) + 2.4 * f.K * (1 - u), 0), f.spin * A(0.28, 0, 0))
+		elseif once(f, "gulp", 1.02) then
+			gulp(f)
+		end
+		for i = 0, 5 do
+			if once(f, "fire" .. i, 1.97 + 0.05 * i) then
+				if i == 0 then
+					Sound.play("fire", 1.1, 0.9)
+				end
+				Fx.burst(nose * A(-pi / 2 + 0.25, 0, 0), 9, { color = WARM, color2 = HOT, size = 2.6 * f.K, life = 0.5, speed = 60, spread = 16, glow = 1, tex = Art.glow })
+				puff(nose.Position, f, 2, 2, 20)
+			end
+		end
+	end,
+}
+-- Гидра: боковая голова поймала, другая вырвала, а проглотила средняя.
+KIND.toxic_hydra = {
+	time = 3.1, near = 17,
+	pose = function(f: Now, o: any, foot: any)
+		local t = f.t
+		for i, name in { if f.dir > 0 then "BR" else "BL", if f.dir > 0 then "BL" else "BR", "A" } do
+			local at = 0.42 + 0.5 * (i - 1)
+			local side = if name == "BL" then -1 elseif name == "BR" then 1 else 0
+			local wind, dip = gate(t, at - 0.4, at - 0.1, 0.2, 0.1), gate(t, at - 0.16, at + 0.04, 0.14, 0.2)
+			local back = gate(t, at + 0.1, at + 0.36, 0.14, 0.2)
+			local sulk = if i < 3 then gate(t, 1.75, 2.8, 0.25) else 0
+			extra(f, "Neck" .. name, 0.16 * wind - 0.3 * dip + 0.16 * back - 0.12 * sulk, 0, 0)
+			extra(f, "Head" .. name, 0.2 * wind - 0.2 * dip + 0.25 * back - 0.1 * sulk, (if side ~= 0 then 0.5 * side else 0) * -sulk, 0.2 * side * dip)
+			extra(f, "Jaw" .. name, -0.9 * gate(t, at - 0.38, at - 0.03, 0.2, 0.06) + 0.2 * gate(t, at, at + 0.4, 0.05), 0, 0)
+		end
+		o.head += 0.3 * gate(t, 1.6, 2.2, 0.15)
+	end,
+	step = function(f: Now, dt: number)
+		local t, rig = f.t, f.rig
+		local function teeth(name: string, k: number): Vector3
+			return (rig:node(name) * CFrame.new(V3(0, -0.8, -3.1) * rig.scale * k)).Position
+		end
+		local one, two = teeth(if f.dir > 0 then "HeadBR" else "HeadBL", 0.85), teeth(if f.dir > 0 then "HeadBL" else "HeadBR", 0.85)
+		if t < 0.42 then
+			put(f, come(f, one, 0.42, 1), f.spin * A(-0.2, 0, 0))
+		elseif t < 1.42 then
+			-- Из пасти в пасть перелетает рывком, между рывками его держат.
+			local p = one:Lerp(two, ease((t - 0.74) / 0.18)):Lerp(teeth("HeadA", 1), ease((t - 1.24) / 0.18))
+			put(f, p + V3(0, 2.2 * f.K * (sin(pi * clamp((t - 0.74) / 0.18, 0, 1)) + sin(pi * clamp((t - 1.24) / 0.18, 0, 1))), 0), f.spin * A(0, 0, 0.08))
+			for i = 0, 1 do
+				if once(f, "bite" .. i, 0.43 + 0.5 * i) then
+					Sound.play("chomp", 1 - 0.1 * i, 0.8)
+				end
+			end
+		elseif once(f, "gulp", 1.42) then
+			gulp(f)
+		end
+		if once(f, "burp", 2.05) then
+			Sound.play("hic", 0.8, 0.8)
+			puff(Kit.nose(rig).Position, f, 8, 1.6, 18)
+		end
+	end,
+}
+-- Тараск: наступил. Лапе горячо, трясёт ею.
+KIND.void_tarasque = {
+	time = 2.2, near = 13,
+	pose = function(f: Now, o: any, foot: any)
+		local t = f.t
+		local up, down = gate(t, 0, 0.3, 0.26, 0.1), kick(t, 0.4, 5)
+		local name = if f.dir > 0 then "LegFR" else "LegFL"
+		local leg = foot[name]
+		if leg then
+			local shake = gate(t, 0.85, 1.6, 0.15, 0.25)
+			local k = max(gate(t, 0, 0.62, 0.12, 0.15), shake)
+			leg[1] += (0.6 * up + 0.45 * shake - leg[1]) * k
+			leg[2] += (-0.4 * max(up, gate(t, 0.2, 0.62, 0.1, 0.15)) - 0.35 * shake + 0.12 * shake * sin(t * 38) - leg[2]) * k
+			leg[3] += (0.35 * up + 0.4 * shake * sin(t * 38 + 1) - leg[3]) * k
+		end
+		o.pitch += 0.07 * up - 0.16 * down
+		o.lift -= 0.05 * down
+		o.head -= 0.35 * gate(t, 0.05, 0.7, 0.2)
+		o.ears -= 0.6 * gate(t, 0.6, 1.7, 0.1, 0.3)
+		o.look += 0.28 * f.dir * gate(t, 0.8, 1.7, 0.2)
+		o.jaw -= 0.4 * gate(t, 0.75, 1.5, 0.1)
+	end,
+	step = function(f: Now, dt: number)
+		local rig = f.rig
+		local name = if f.dir > 0 then "LegFR3" else "LegFL3"
+		local paw = rig:node(if rig:has(name) then name else "Body").Position
+		if f.t < 0.4 then
+			local road = Path.frame(Path.START_Z - paw.Z, 0)
+			local floor = V3(paw.X, road.Position.Y + Shell.R, paw.Z) + road.LookVector * 1.5 * f.K
+			put(f, come(f, floor, 0.38, 0), f.spin * A(-0.2, 0, 0))
+		elseif once(f, "stamp", 0.4) then
+			Shell.burst(f.shell, (rig.root :: CFrame).LookVector * f.s * 0.8, 2)
+			sparks(f.at, f, 26, 44)
+			puff(f.at, f, 16, 2.2, 30)
+			Sound.play("smash", 0.8, 0.9)
+			Fx.shake(1.8)
+		end
+		if once(f, "ow", 0.85) then
+			Sound.play("steam", 1.2, 0.7)
+			puff(paw, f, 8, 1.4, 12)
+		end
+	end,
+}
+
+function Fate.busy(): boolean
+	return now ~= nil
+end
+-- За сколько до середины хранителя он начинает: за миг хвата яйцо как раз доезжает до него.
+function Fate.reach(rig: Rig.Rig): number
+	local kind = KIND[rig.id] or KIND.dune_ammit
+	return kind.near * rig.height / 30 + 24
+end
+function Fate.start(rig: Rig.Rig, shell: Shell.Shell, at: Vector3, turn: CFrame, v: Vector3)
+	Fate.clear()
+	local home = rig.root or CFrame.identity
+	now = { rig = rig, shell = shell, t = 0, p = at, v = v, turn = turn, dir = if home:PointToObjectSpace(at).X >= 0 then 1 else -1, K = rig.height / 30, did = {}, way = KIND[rig.id] or KIND.dune_ammit, at = at, spin = turn, s = v.Magnitude * 1.6 }
+end
+function Fate.pose(rig: Rig.Rig, o: any, foot: any)
+	local f = now
+	if f and f.rig == rig then
+		-- Рык и замах гаснут: он занят яйцом.
+		local busy = gate(f.t, 0, f.way.time - 0.35, 0.15, 0.3)
+		rig.anim.busy = busy
+		for _, name in { "head", "neck", "jaw", "look", "tilt" } do
+			o[name] *= 1 - 0.85 * busy
+		end
+		f.way.pose(f, o, foot)
+	end
+end
+-- Кончилось: вернёт true.
+function Fate.step(dt: number): boolean
+	local f = now
+	if not f then
+		return true
+	elseif not f.rig.model.Parent then
+		Fate.clear()
+		return true
+	end
+	f.t += dt
+	f.way.step(f, dt)
+	if f.t >= f.way.time then
+		Fate.clear()
+		return true
+	end
+	return false
+end
+function Fate.clear()
+	local f = now
+	if f then
+		now = nil
+		f.rig.anim.extra, f.rig.anim.busy, f.rig.anim.clasp = nil, nil, nil
+	end
+end
+
+return Fate

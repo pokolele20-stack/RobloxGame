@@ -607,6 +607,8 @@ local function react(s: Sim.State, events: { Sim.Event })
 		local item = e.item
 		if Giants.event(e) then
 			giant(s, e)
+		elseif string.sub(e.kind, 1, 4) == "egg_" then
+			PairView.egg(e.kind, e.value, s, party)
 		elseif e.kind == "coin" and item then
 			local at = TrackView.take(item.id, true)
 			if at then
@@ -1012,6 +1014,7 @@ function RunView.update(dt: number)
 		end
 	elseif phase == "ride" and PairView.active and not PairView.drive then
 		Controls.read()
+		dt *= PairView.slow()
 		PairTape.step(PairView.reel, s, dt, react)
 		if Hop.on() and PairView.reel.since > 0.5 and PairTape.left(PairView.reel) <= 0 then
 			coast += s.v * dt -- каюр вышел из игры, пока друг в воздухе: сани доезжают сами
@@ -1027,6 +1030,7 @@ function RunView.update(dt: number)
 		if opening then
 			dt *= opening:step(real, s, party)
 		end
+		dt *= PairView.slow()
 		input.revive, saved = saved, false
 		input.help = if s.caught then nil else PairView.cue()
 		bail -= real

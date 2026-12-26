@@ -246,6 +246,16 @@ local function frame(y: Vector3, x: Vector3): CFrame
 	x = (x - y * x:Dot(y)).Unit
 	return CFrame.fromMatrix(Vector3.zero, x, y, x:Cross(y))
 end
+-- Где сейчас плечи и голова, если корень стоит в root. Суставы читаются из позы кадра, а не с деталей: те отстают на кадр.
+function Kit.joints(d: any, root: CFrame): (Vector3, Vector3, CFrame)
+	local all = bones(d)
+	local neck = d.joints.Neck
+	if not all or not neck then
+		return root * V3(-1, 0.9, 0), root * V3(1, 0.9, 0), root * CFrame.new(0, 1.7, 0)
+	end
+	local high = root * all.root.motor.C0 * all.root.own * all.waist.motor.C0 * all.waist.own
+	return high * all.LH.a.at, high * all.RH.a.at, high * neck.motor.C0 * neck.motor.C1:Inverse()
+end
 -- Держит точку at (в мире). key: имя точки. Конечность подключается к ней за soft секунд по дуге сустава, со сменой имени переходит на новую,
 -- поднявшись на lift (шаг). up: куда смотрит поверхность под стопой. k: насколько уже достала. Не звали в этом кадре, значит отпустила.
 function Kit.hold(c: Scene, limb: string, key: any, at: Vector3, o: { up: Vector3?, soft: number?, lift: number?, k: number? }?)
