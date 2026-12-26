@@ -423,7 +423,7 @@ function Fate.see(mode: string, t: number, at: Vector3, left: number)
 end
 -- У кого есть руки, тот тянется за яйцом лапой, а когда его поймали, сжимает пустой кулак.
 local ARMED = { yeti_king = true, forest_leshy = true }
-local reaching = false
+local reaching, paw = false, 1
 local function grope(rig: Rig.Rig, e: any)
 	local k = if e.mode == "air" then ease((e.t - 0.12) / 0.45) elseif e.mode == "catch" then 1 - ease((e.t - 0.1) / 0.45) else 0
 	if not ARMED[rig.id] or k <= 0 then
@@ -436,12 +436,15 @@ local function grope(rig: Rig.Rig, e: any)
 	-- Оси корпуса, а не груди: на бегу грудь наклонена, и «вверх» у неё смотрит в дорогу.
 	local body = (rig.root :: CFrame).Rotation + rig:node("Chest").Position
 	local p = body:PointToObjectSpace(e.at)
-	local side = if p.X >= 0 then -1 else 1 -- дальней от яйца лапой: ближнюю в кадре закрывает друг
+	if not reaching then
+		paw = if workspace.CurrentCamera.CFrame:PointToObjectSpace(e.at).X >= 0 then -1 else 1 -- лапой, которую в кадре не закрывает друг
+	end
+	local side = paw
 	-- Не прямая рука: ладонь идёт за яйцом, сколько хватает, и хватает воздух.
-	local to = V3(4.5 * side * K, clamp(p.Y, 3.5 * K, 7 * K) + 0.35 * K * sin(e.t * 9), -7 * K - 0.5 * K * sin(e.t * 7))
+	local to = V3(14 * side * K, clamp(p.Y, 11 * K, 16 * K) + 0.9 * K * sin(e.t * 9), -17 * K - 1.6 * K * sin(e.t * 7)) -- плечо в (10, 7, -7), вся рука 24
 	local fist = if e.mode == "catch" then ease(e.t / 0.1) else 0.15 + 0.2 * sin(e.t * 8)
 	reaching = true
-	rig.anim.clasp = { [side] = { at = CFrame.new(body * to) * body.Rotation * A(0.6, 0, 0), k = 0.92 * k, fist = fist } }
+	rig.anim.clasp = { [side] = { at = CFrame.new(body * to) * body.Rotation * A(0.6, 0, 0), free = true, k = 0.92 * k, fist = fist } }
 end
 local function mind(rig: Rig.Rig, o: any)
 	local e = seen
