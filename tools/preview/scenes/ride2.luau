@@ -42,7 +42,7 @@ pal.Parent = nil
 for _, p in mine:GetDescendants() do if p:IsA("BasePart") then p.Transparency = 1 end end
 -- Веером: шляпа и шарф, чтобы было видно, где чья голова.
 local pets, t = team({ "storm_wolf:normal:200", "snow_markhor:normal:120" })
-State.set(state({ speed = 4000, pets = pets, team = t, runs = 9, sled = "sled_husky", best = 3000 }))
+State.set(state({ speed = 4000, pets = pets, team = t, runs = 9, sled = if what == "bat" then "sled_start" else "sled_husky", best = 3000 }))
 local s, party
 do local old = Sim.new Sim.new = function(...) s = old(...) return s end end
 do local old = Party.new Party.new = function(...) party = old(...) return party end end
@@ -266,6 +266,37 @@ elseif what == "leap" then
 		puffs(P(0, 5, 4), 6, 3.2)
 		look(P(-10, 9.5, -17).Position, P(1.5, 10.5, 12).Position, 58) shot("r_leap4", "3d")
 	end
+elseif what == "bat" then -- чем друг отбивает глыбу: 1 сковорода, 2 лопата, 3 матрас, 4 знак с обочины
+	Guard.ASIDE = 0
+	start(1.5) lead = 24 go(1.6)
+	local y = Guard.rig
+	local function add(n, a, b, c) for _, o in y.nodes do if o.name == n then o.rot *= CFrame.fromEulerAnglesYXZ(a, b or 0, c or 0) end end end
+	add("Head", 0.1) add("Jaw", -0.5) add("ArmR1", 1.0, 0, 0.35) add("ArmL1", -0.3, 0, -0.4)
+	y:place(plain(s.d - 64, -7, 0) * A(0.06, 0.12, 0)) Rig.flush()
+	local id, up, k = table.unpack(({ { "mate_pan", 2.37, 0.86 }, { "mate_shovel", 2.03, 0.86 }, { "mate_quilt", 1.2, 1 }, { "mate_sign", 1.53, 0.9 } })[kind])
+	local stand = party.frame * CFrame.new(party.seat) * CFrame.new(0, 2.6, 3.6) * A(0, math.pi, 0)
+	local poses = {
+		{ hip = { 0.75, -0.35 }, knee = { 0.8, 0.35 }, arm = { 1.75, 1.6 }, folds = { 0.35, 0.3 }, wide = { -0.35, -0.3 }, lean = 0.12, neck = 0.1, twist = 0.35 },
+		{ hip = { 0.9, -0.3 }, knee = { 1.0, 0.5 }, arm = { 1.5, 2.1 }, folds = { 0.3, 0.7 }, wide = { -0.2, -0.3 }, lean = -0.15, neck = 0.15, twist = -0.3 },
+		{ hip = { 0.95, 0.5 }, knee = { 1.2, 1.0 }, arm = { 1.5, 1.5 }, folds = { 0.5, 0.5 }, wide = { 0.35, 0.35 }, lean = 0.3, neck = 0.3 },
+		{ hip = { 0.8, -0.4 }, knee = { 0.7, 0.3 }, arm = { 1.7, 1.45 }, folds = { 0.25, 0.4 }, wide = { -0.4, -0.25 }, lean = 0.1, neck = 0.1, twist = 0.5 },
+	}
+	sit(driver, front(), { turn = 1.3, arm = { 1.0, 1.0 }, neck = -0.1 })
+	free(friend, stand, poses[kind])
+	local hands = (friend.model.LeftHand.Position + friend.model.RightHand.Position) / 2
+	local tilt = ({ A(0, 0.6, 0) * A(-0.3, 0, -0.35), A(0, 0.55, 0) * A(-0.7, 0, -0.1), A(0, 0.45, 0) * A(-0.12, 0, 0), A(0, 0.65, 0) * A(-0.25, 0, -0.4) })[kind]
+	local grip = CFrame.new(hands) * stand.Rotation * tilt * CFrame.new(0, 0, if kind == 3 then -0.8 else 0)
+	local item = Rig.static(id, nil, CFrame.new(), nil, own)
+	local part = item:FindFirstChildWhichIsA("BasePart", true)
+	part.Size *= k
+	part.CFrame = grip * CFrame.new(0, up * k, 0)
+	local mid = grip * CFrame.new(0, ({ 4.3, 4.6, 1.6, 4.3 })[kind] * k, ({ -3.2, -2.3, -2.5, -3.1 })[kind])
+	local ice = Rig.static("ob_snowball", 5.4, CFrame.new(), nil, own)
+	local q = ice:FindFirstChildWhichIsA("BasePart", true)
+	q.CFrame = mid * A(0.6, 0.4, 0.2)
+	for i = 1, 14 do local a = i * 2.4 ball((mid * CFrame.new(math.cos(a) * (3 + rndm(i) * 2.4), math.sin(a) * (3 + rndm(i) * 2.4), 2 - rndm(i + 9) * 3)).Position, 0.3 + rndm(i + 20) * 0.8) end
+	look(P(16.5, 7.2, 4).Position, P(-1.5, 9.6, 14.5).Position, 58)
+	shot("r_bat" .. kind, "3d")
 elseif what == "obst" then
 	local Zones = require(Shared.Zones)
 	local base = Zones.list[kind].start + 1500

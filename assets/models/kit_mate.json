@@ -1,0 +1,93 @@
+{
+ "id": "kit_mate",
+ "kit": true,
+ "assetId": 109350723962580,
+ "mark": "90378c708572",
+ "slots": {
+  "Iron": "#4A5170",
+  "Iron2": "#343A58",
+  "Iron3": "#6C7698",
+  "Rim": "#8C97B8",
+  "Wood": "#D08C4A",
+  "Wood2": "#9A5C32",
+  "Wood3": "#E9B06C",
+  "Red": "#EE3B4C",
+  "Red2": "#AE2145",
+  "Tin": "#B9C6E0",
+  "Tin2": "#7F8DB4",
+  "Tin3": "#E4ECFA",
+  "Blue": "#2F86FF",
+  "Blue2": "#1D5AC4",
+  "Cloth": "#FFF3DC",
+  "Cloth2": "#E5CFA8",
+  "Dot": "#5FB8FF",
+  "Dot2": "#3C92E0",
+  "Gold": "#FFC23A",
+  "Gold2": "#DE9522",
+  "Ink": "#2B2E48",
+  "Snow": "#F6FAFF",
+  "SnowB": "#C2DCF8"
+ },
+ "props": {
+  "mate_pan": {
+   "size": [
+    4.84,
+    8.38,
+    0.9
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 1218
+  },
+  "mate_shovel": {
+   "size": [
+    4.52,
+    8.75,
+    1.24
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 1292
+  },
+  "mate_quilt": {
+   "size": [
+    4.98,
+    6.57,
+    1.5
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 1196
+  },
+  "mate_sign": {
+   "size": [
+    3.98,
+    9.56,
+    1.35
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 404
+  }
+ }
+}
