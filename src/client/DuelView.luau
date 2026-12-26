@@ -26,6 +26,7 @@ local Env = require(script.Parent.Env)
 local Fx = require(script.Parent.Fx)
 local Ghost = require(script.Parent.DuelGhost)
 local Guard = require(script.Parent.Guard)
+local Halt = require(script.Parent.Halt)
 local Hud = require(script.Parent.Hud)
 local L = require(script.Parent.L10n)
 local Lessons = require(script.Parent.Lessons)
@@ -394,7 +395,7 @@ local function seat(s: Side, dt: number, state: Sim.State?, vx: number, y: numbe
 	local p: { [string]: number }
 	local low = 0
 	if s.gone >= 0 and state and state.caught then
-		p = if s.gone > Guard.STRIKE then { lean = 0.75, arm = 2.3, fold = 1.1, splay = -0.1, neck = -0.4 } else { lean = -0.15, arm = 1.5, turn = 1.2 * s.swing, neck = 0.1 }
+		p = Halt.driver(s.guard.halt) or if s.gone > Guard.STRIKE then { lean = 0.75, arm = 2.3, fold = 1.1, splay = -0.1, neck = -0.4 } else { lean = -0.15, arm = 1.5, turn = 1.2 * s.swing, neck = 0.1 }
 	elseif s.wave > 0 then
 		p = { arm = 2.7, splay = 0.25, neck = 0.15, lean = -0.1 }
 	elseif s.hit > 0 then
@@ -453,13 +454,17 @@ local function draw(s: Side, dt: number, state: Sim.State, d: number, x: number,
 	if s.gone >= 0 and state.caught then
 		-- Как в обычном заезде: хранитель летит, лапа ложится на задок, нос саней задирается.
 		local t = s.gone
-		local slide = 1 - (1 - math.min(1, t / (Guard.STRIKE + 0.15))) ^ 2
-		local hit = math.clamp((t - Guard.STRIKE) / 0.12, 0, 1)
-		party.pitch = 0.2 * hit + 0.02 * hit * math.sin(t * 31) * math.max(0.25, 1 - (t - Guard.STRIKE) / 3)
-		party.cower += (hit - party.cower) * (1 - math.exp(-dt * 6))
-		party:setFire(false)
-		party:update(dt, d + s.skid * slide, x, 0, v * (1 - slide), 0, if hit > 0 then "idle" else "panic", nil, nil, nil)
-		s.guard.catch(dt, t, state, d + s.skid * slide, party.frame, party.sled.size.Y * 0.34, party.seat.Z + 1.6)
+		if s.guard.halt then
+			s.guard.catch(dt, t, state, s.guard.halt:ride(dt * s.guard.halt:rate(t), t, nil, d, x, v, s.skid, party), party)
+		else
+			local slide = 1 - (1 - math.min(1, t / (Guard.STRIKE + 0.15))) ^ 2
+			local hit = math.clamp((t - Guard.STRIKE) / 0.12, 0, 1)
+			party.pitch = 0.2 * hit + 0.02 * hit * math.sin(t * 31) * math.max(0.25, 1 - (t - Guard.STRIKE) / 3)
+			party.cower += (hit - party.cower) * (1 - math.exp(-dt * 6))
+			party:setFire(false)
+			party:update(dt, d + s.skid * slide, x, 0, v * (1 - slide), 0, if hit > 0 then "idle" else "panic", nil, nil, nil)
+			s.guard.catch(dt, t, state, d + s.skid * slide, party)
+		end
 	else
 		party:setFire(rushing and s.gone < 0)
 		party.cower *= math.exp(-dt * 9)
@@ -548,7 +553,14 @@ local function camera(dt: number, s: Side, state: Sim.State, d: number, x: numbe
 	end
 	local want = 61 + math.clamp((v - 60) / 140, 0, 1) * 7 + danger * 10 + (if state.nitro > 0 then 9 elseif state.boost > 0 then 5 else 0)
 	local rate = 14
-	if s.gone >= 0 and state.caught then
+	if s.gone >= 0 and state.caught and s.guard.halt then
+		if s.held == 0 then
+			s.held = 1
+			eye, aim = nil, nil
+		end
+		pos, look, want = s.guard.halt:camera(s.gone, x)
+		rate = 60
+	elseif s.gone >= 0 and state.caught then
 		local span, t = s.guard.span, s.gone
 		local far = math.min(Balance.TRACK_HALF + 11 + math.abs(x), span * 1.3 + 8)
 		if t > Guard.STRIKE + 0.12 then
@@ -660,7 +672,7 @@ local function again()
 		end
 		g.lead, g.x = 46, ghost.x + him.swing * 14
 		g.pounce(him.swing)
-		him.gone, him.held, him.party.cower = 0.3, 0, 0
+		him.gone, him.held, him.party.cower = if g.halt then 0 else 0.3, 0, 0
 		DuelTrack.open(2, ghost.d - Sim.ROOM.caught[1], ghost.d + Sim.ROOM.caught[2])
 		replay = 2
 		task.wait()
@@ -875,7 +887,7 @@ function DV.update(real: number)
 		him.gone -= dt * 0.25 -- повтор чуть медленнее: прыжок и удар лапы видно
 	end
 	-- При поимке время тянется, как в обычном заезде. Гонку соперника это не задерживает.
-	local slow = if me.gone >= 0 and s.caught and me.gone < Guard.STRIKE + 0.2 then 0.45 else 1
+	local slow = if me.gone >= 0 and s.caught and not me.guard.halt and me.gone < Guard.STRIKE + 0.2 then 0.45 else 1
 	if slow < 1 then
 		me.gone = math.max(0, me.gone - dt * (1 - slow)) -- ниже нуля значит «ещё едет»
 	end

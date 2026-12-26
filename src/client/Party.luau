@@ -392,11 +392,11 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	-- Мелкая дрожь дороги под полозьями.
 	local rough = if air then 0 else math.clamp(v / 80, 0, 1.4)
 	hop += math.max(self.dip, -0.45) + 0.09 * rough * math.noise(d / 7, 3)
-	local lift, tip = 0, 0
+	local lift, tip = (self.heel or 0) * math.max(0, math.sin(self.pitch)), 0 -- heel: нос задрали, а задок не уходит под дорогу (Halt)
 	if s and s.zone == 4 then
-		lift, tip = bank(s, d, x)
-		tip *= math.clamp(1 - (y - lift) / 2, 0, 1) -- в прыжке вал под полозьями не чувствуется
-		lift = math.max(0, lift - y)
+		local high, lean = bank(s, d, x)
+		tip = lean * math.clamp(1 - (y - high) / 2, 0, 1) -- в прыжке вал под полозьями не чувствуется
+		lift += math.max(0, high - y)
 	end
 	local at = Path.frame(d, math.clamp(x + slip, -27, 27), y + 0.1 + hop + lift)
 	at *= CFrame.new(0, 0, 0.5 * self.climb * math.sin(self.clock * 11)) * CFrame.Angles(rear, 0.05 * wag * math.sin(self.clock * 7), 0.07 * wag * math.sin(self.clock * 9)) -- в гору упряжка тянет рывками

@@ -432,6 +432,7 @@ local function film(dt: number)
 		if guard then
 			local by = Fall.kind(guard.rig).eye or V(1.4 * math.max(0, guard.rig.height - 30), 0, 0) -- мимо хвостов и крыльев рослых
 			x, y, z = x + by.X, y + by.Y, z + by.Z
+			x += if Guard.halt then 11 else 0 -- держит обеими руками и стоит прямо за санями, а не с их дальнего края
 		end
 		ax += 0.75 * side * (Puppet.at((bo :: Act.Act).tracks.hips, clock(t))) -- к плечевому удару Бо заходит дугой
 	end
@@ -484,7 +485,7 @@ function Rescue.update(dt: number): boolean
 	if g then
 		if t < g.free then
 			Fall.pose(g, t)
-			Guard.catch(da, 9, s, base, party.frame, party.sled.size.Y * 0.34, party.seat.Z + 1.6)
+			Guard.catch(da, 9, s, base, party)
 			g.at = g.rig:node("Chest").Position
 			local bend = Fall.kind(g.rig).bend
 			if bend then
