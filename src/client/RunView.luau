@@ -382,7 +382,7 @@ local function finish()
 end
 
 local leaped = false -- друг уже прыгнул, а на этом экране сани ещё не пойманы
-RunView.landed = nil :: (() -> ())? -- друг упал в сугроб: Main показывает его итог
+RunView.landed = nil :: ((boolean) -> ())? -- друг упал в сугроб: Main показывает его итог
 local called = false -- каюр позвал Бо, а у пассажира сани ещё не пойманы
 -- Бо позвали. later: оплата дошла, когда спасать уже некого, зов остался за игроком.
 function RunView.revive(later: boolean?)
@@ -561,7 +561,7 @@ local function hopOff(s: Sim.State)
 	if not PairView.active or PairView.drive then
 		send()
 	end
-	if r then
+	if r and not Hop.on() then -- друг уже в прыжке: досматривает свой
 		local a = r.at
 		Hop.play({ kind = "drop", who = r.d, s = s, party = party, watch = true, pose = Film.flat({ hip = { a.hip, a.hip }, knee = { a.knee, a.knee }, arm = { a.arm + a.skew, a.arm - a.skew }, fold = a.fold, splay = a.splay, lean = a.lean, neck = a.neck, turn = a.turn, twist = a.twist }) })
 	end
@@ -936,7 +936,7 @@ function RunView.update(dt: number)
 				if leaving then
 					return
 				elseif RunView.landed then
-					RunView.landed()
+					RunView.landed(false)
 				else
 					RunView.leave()
 				end
@@ -1140,12 +1140,17 @@ function RunView.update(dt: number)
 	if Hop.update(real) then
 		if phase == "hop" then
 			if not PairView.active or PairView.drive then
-				task.spawn(finish) -- у друга итог придёт сам, когда сервер закроет заезд каюра
+				task.spawn(finish)
+			elseif RunView.landed then
+				RunView.landed(true) -- итог друга присылает сервер, когда закроет заезд каюра: мог и не успеть
 			end
 		elseif PairView.drive then
 			PairView.drop()
 		elseif RunView.landed then
-			RunView.landed()
+			RunView.landed(false)
+		end
+		if phase == "off" then
+			return
 		end
 	end
 	Hud.bail(canBail(s))

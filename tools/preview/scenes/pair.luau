@@ -30,16 +30,30 @@ if table.find(arg, "ru") then mod("L10n").ru = true end
 if table.find(arg, "phone") then env.view = Vector2.new(844, 390) end
 Hud.init() Windows.init() PairView.init() Camp.build() mod("DuelHud").init()
 local pets, t = team({ "storm_wolf:normal:200", "snow_markhor:normal:120" })
-State.set(state({ speed = 9000, pets = pets, team = t, runs = 9, sled = sled, sleds = { sled_start = true, [sled] = true }, best = 90000, settings = SEEN }))
+State.set(state({ speed = math.max(9000, 2 * require(game.ReplicatedStorage.Shared.Zones).list[zone].need), pets = pets, team = t, runs = 9, sled = sled, sleds = { sled_start = true, [sled] = true }, best = 90000, settings = SEEN }))
 local stats = State.data.stats
 mod("Controls").device = function() return "touch" end -- кнопка сама целится в середину зверя
 local hold -- держит отрыв
+local Hop, Chunks = mod("Hop"), mod("SnowMan")
+local act: any -- кто прыгает
+local side = table.find(arg, "side") ~= nil
 local function step(rec)
 	local dt = 1 / FPS
 	clock += dt
 	if hold and s then s.lead = hold s.ghost = 9 end
 	frame(dt, false)
-	if rec then snap() end
+	Chunks.update(dt)
+	if rec then
+		if side and act then
+			-- Сбоку, на уровне того, кто прыгает: видно зазоры, ноги и дугу.
+			local p = act.who.root.Position
+			local d = Path3.START_Z - p.Z
+			local big = if act.kind == "leap" then 1 else 0.36
+			cam.FieldOfView = 55
+			cam.CFrame = CFrame.lookAt(Path3.frame(d + 6 * big, 46 * big, math.max(5, 0.6 * (p.Y - Path3.frame(d, 0).Y) + 3)).Position, p)
+		end
+		snap()
+	end
 end
 local n = 0
 local function go(sec, rec, each) for i = 1, math.floor(sec * FPS + 0.5) do if each then each(i / FPS) end step(rec) n += 1 if n % 12 == 0 then task.wait() end end end
@@ -48,6 +62,30 @@ local function begin(drive)
 	RunView.begin(false, 5, stats, nil, nil, zone, nil, nil, nil, { drive = drive, id = if drive then 22 else 22, name = "Olaf", team = me.attrs.Team, sled = sled })
 	mine.Head.Transparency = 1 -- рисовальщик не знает, что голова настоящего каюра спрятана
 	go(0.2) PairView.go(1)
+end
+-- Замер касания (touch.js): тело того, кто прыгает, высота дороги под ним, секунды от начала сцены и от удара.
+do
+	local play, mark, seen = Hop.play, _G.Mark, 0
+	Hop.play = function(o)
+		act = { who = o.who, at = clock, kind = o.kind }
+		local a, struck = act, o.hit
+		if o.kind == "leap" then o.hit = function() a.hit = clock if struck then struck() end end end
+		play(o)
+	end
+	_G.Mark = function(f, ids)
+		if mark then mark(f, ids) end
+		if not act or act.who.gone then return end
+		local list = {}
+		for _, p in act.who.model:GetDescendants() do
+			if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" and not p:FindFirstAncestorWhichIsA("Accessory") then
+				local x = { p.CFrame:GetComponents() }
+				for i = 1, 12 do x[i] = math.floor(x[i] * 1000 + 0.5) / 1000 end
+				list[#list + 1] = { p.Name, x, { r3(p.Size.X), r3(p.Size.Y), r3(p.Size.Z) } }
+			end
+		end
+		local at = act.who.root.Position
+		f.p = { list = list, root = { r3(at.X), r3(at.Y), r3(at.Z) }, road = Path3.frame(Path3.START_Z - at.Z, 0).Y, t = clock - act.at, hit = act.hit and clock - act.hit, kind = act.kind }
+	end
 end
 cut("go")
 if what == "seats" then
@@ -138,7 +176,7 @@ else
 	if what == "hop" then
 		hold = tonumber(string.match("--ARG", "lead(%d+)") or "60")
 		go(1.5, false, feed) hold = nil RunView.hop()
-		go(if driver then 4 else 7, true, feed)
+		go(if driver then 4 else 6.4, true, feed)
 	elseif what == "shots" then
 		if driver then
 			go(1.6, true, function(q) if q > 0.2 and q < 0.24 then PairView.thrown(1, 0.1, 0) end end)

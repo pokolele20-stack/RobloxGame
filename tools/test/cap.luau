@@ -9,6 +9,7 @@ local function ride(speed, seed, revives, reckless, home, pal)
 	local stats = Balance.runStats(speed, { runners = 20, magnet = 5, nitro = 10 }, Balance.sleds.sled_drakkar)
 	local s = Sim.new(seed, stats, false, nil, home)
 	local left, next, hits, aid = revives, 0, 0, 0
+	local leap = pal and reckless and 30 + seed -- друг и докидал, и сам прыгнул
 	while s.t < 900 do
 		if s.caught then
 			if left == 0 then break end
@@ -18,6 +19,7 @@ local function ride(speed, seed, revives, reckless, home, pal)
 		if reckless then s.nitro, s.energy, s.slow = 9, 1, 0 end -- вечный рывок: быстрее в игре не бывает
 		local help = nil
 		if pal and s.t > next then next += pal hits += 1 help = 1 + hits % 2 aid += Sim.AID[help] + (if hits % Sim.DAZE == 0 then Sim.STAGGER else 0) end
+		if leap and s.t > leap then leap, help = nil, 4 aid += Sim.AID[4] end
 		Sim.step(s, 1 / 30, { steer = Sim.toward(s, 18 * math.sin(s.t * 1.7 + seed)), jump = s.t % 1.5 < 0.1, nitro = s.energy >= 1, help = help })
 	end
 	local far, last = Balance.maxDistance(stats, s.t, revives, s.from, aid)

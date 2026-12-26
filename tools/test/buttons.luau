@@ -2143,6 +2143,25 @@ end
 local function sheet()
 	return C.gui.Over:FindFirstChildWhichIsA("TextLabel", true)
 end
+-- Каюр спрыгивает сам: первое нажатие только спрашивает, второе сразу за ним не считается.
+local function hopOff(name)
+	local Hop = C.mod("Hop")
+	local function bail()
+		local o = C.gui.Ride:FindFirstChild("Bail", true)
+		return if o and o.Visible then o else nil
+	end
+	bend(function(s) s.ghost, s.d = 1e9, math.max(s.d, s.from + 200) end)
+	tap(name .. ": спрыгнуть, спросили", till(bail, 12), function() return find(L.t("jump_sure"), C.gui.Ride) end)
+	local asked = C.last[bail()]
+	press(bail(), true)
+	if os.clock() - asked < 0.3 then
+		check(name .. ": двойной тычок не прыжок", not C.sim.quit and not Hop.on())
+	end
+	task.wait(0.4)
+	tap(name .. ": спрыгнуть", bail(), function() return C.sim.quit and Hop.on() and not bail() end, 3)
+	local at = os.clock()
+	check(name .. ": сцена, потом конец", till(function() return not Hop.busy() end, 6) and os.clock() - at > 2, os.clock() - at)
+end
 local function turns(name, code, side)
 	local k = { UserInputType = Enum.UserInputType.Keyboard, KeyCode = code, Position = Vector3.zero }
 	C.input.InputBegan:Fire(k, false)
@@ -2295,6 +2314,9 @@ local function runs()
 		ride("в путь", go())
 	end
 	check("итог убран с дороги", not sheet())
+	hopOff("свой конец")
+	check("свой конец: заплачено за метры", till(function() return find(L.t("again"), C.gui.Over) end, 6) and data.Runs > 3, screenNow())
+	ride("и снова в путь", find(L.t("again"), C.gui.Over))
 	local Zones = server.require(RS.Shared.Zones)
 	-- Одна подсказка на итоге: что помешало и чем лечится. Кнопка покупает сразу.
 	local function cure()
@@ -3281,10 +3303,21 @@ local function pair()
 	local throw = on("Pair", "Throw")
 	tap("сани: бросок", throw, function() return heard("Pair.Thrown") end)
 	check("сани: попал", till(function() return heard("Pair.Help") end, 3), screenNow())
-	tap("сани: сойти", on("Pair", "HopOff"), function() return not RunView.active and go() and heard("Pair.Off") end, 4)
-	check("сани: после заезда метки на месте", player.Character.Head.TestTag.Enabled and friend.Character.Head.TestTag.Enabled)
+	tap("сани: сойти, спросили", on("Pair", "HopOff"), function() return find(L.t("jump_sure"), C.gui.Pair) end)
+	task.wait(0.5)
+	C.speed = 1
+	local Hop = C.mod("Hop")
+	tap("сани: сойти", on("Pair", "HopOff"), function() return RunView.active and Hop.on() and heard("Pair.Off") == true end, 4)
+	check("сани: лечу, кнопок нет", not on("Pair", "HopOff").Visible and not on("Pair", "Throw").Visible)
+	-- Каюр посреди моего прыжка вышел из игры.
+	task.wait(1)
 	wheel = nil
 	says("Run.Finish", if me then me.part else 1, buffer.create(8))
+	local before = C.sim.d
+	task.wait(1)
+	check("сани: каюр пропал, а я долетаю", RunView.active and Hop.busy() and C.sim.d > before + 10 and C.sim.d < before + 3 * C.sim.v, C.sim.d - before)
+	tap("сани: итог после полёта", till(function() return on("Duel", "Ok") end, 10), function() return not on("Duel", "Ok") and not RunView.active and go() end, 4)
+	check("сани: после заезда метки на месте", player.Character.Head.TestTag.Enabled and friend.Character.Head.TestTag.Enabled)
 
 	-- Ещё раз, до поимки: лист пассажира.
 	friend.heard = {}
@@ -3362,9 +3395,39 @@ local function pair()
 	catch()
 	tap("прыжок друга: сдаться", till(function() return find(L.t("give_up"), C.gui.Over) end, 8), function() return not RunView.active and find(L.t("camp"), C.gui.Over) end, 6)
 	tap("прыжок друга: в лагерь", till(function() return find(L.t("camp"), C.gui.Over) end), function() return not sheet() and go() end)
+	-- Друг сам прыгает с саней и посреди прыжка выходит из игры, а я еду дальше и потом спрыгиваю тоже.
+	local function together(name)
+		friend.heard = {}
+		ahead += 700
+		task.wait(1)
+		press(till(function() return find(friend.DisplayName, C.gui.Camp) end))
+		press(till(function() return find(L.t("pair_ask"), C.gui.Duel) end))
+		till(function() return heard("Duel.Invite") end)
+		C.sim = nil
+		C.speed = 2
+		says("Duel.Answer", true, 1)
+		till(function() return heard("Pair.Start") end)
+		says("Pair.Ready")
+		check(name .. ": едем", till(function() return heard("Pair.Go") and C.sim and C.sim.t > 3 end, 12), screenNow())
+		C.speed = 1
+	end
+	together("вдвоём")
+	hopOff("вдвоём")
+	check("вдвоём: итог обоим", till(function() return heard("Pair.End") end, 4) and heard("Pair.End").coins > 0, heard("Pair.End") and heard("Pair.End").distance)
+	tap("вдвоём: в лагерь", till(function() return find(L.t("camp"), C.gui.Over) end, 6), function() return not sheet() and go() end)
+	together("друг прыгает")
+	says("Pair.Leave")
+	check("друг прыгает: сцена у меня, а я еду", till(function() return Hop.on() end, 3) and RunView.active and not C.sim.quit and shows(L.t("pair_leap", "Friend"), "Pops"), screenNow())
+	bend(function(s) s.ghost = 1e9 end)
+	task.wait(1.1)
 	table.remove(here, table.find(here, friend))
 	friend.Parent = nil
 	Players.PlayerRemoving:Fire(friend)
+	local went = C.sim.d
+	check("друг пропал посреди прыжка: хранитель отстал", till(function() return C.sim.aid > 0 end, 2))
+	check("друг пропал посреди прыжка: долетел, я еду", till(function() return not Hop.on() end, 6) and RunView.active and C.sim.d > went + 50 and not C.mod("PairView").friend(), C.sim.d - went)
+	hopOff("один после друга")
+	tap("один после друга: в лагерь", till(function() return find(L.t("camp"), C.gui.Over) end, 6), function() return not sheet() and go() end)
 	friend.Character:Destroy()
 end
 

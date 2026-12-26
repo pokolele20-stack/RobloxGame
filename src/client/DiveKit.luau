@@ -4,9 +4,6 @@ local Rig = require(script.Parent.Rig)
 local Double = require(script.Parent.Double)
 local Film = require(script.Parent.PairFilm)
 local Ammo = require(script.Parent.Ammo)
-local Man = require(script.Parent.SnowMan)
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Zones = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Zones"))
 
 local Kit = {}
 local V3, A = Vector3.new, CFrame.Angles
@@ -147,25 +144,6 @@ function Kit.arc(a: Vector3, b: Vector3, u: number, high: number): Vector3
 	return a:Lerp(b, u) + V3(0, 4 * high * u * (1 - u), 0)
 end
 
--- Куча, в которую падают: снег, песок или пепел мира. Отдаёт её цвет и чем красить комья.
-function Kit.heap(land: CFrame, zone: number): ({ BasePart }, Color3, (BasePart) -> ())
-	local soil = Zones.list[zone].side:Lerp(Color3.new(1, 1, 1), if zone > 6 then 0.3 else 0) -- на тёмной дороге тёмная куча не видна
-	local function tint(part: BasePart)
-		if zone > 1 then -- у снега своя картинка
-			Ammo.paint(part, soil:Lerp(Color3.new(1, 1, 1), 0.12 * math.random()))
-		end
-	end
-	local pile = {}
-	for _, p in { { 0, 0, 9, 4.4 }, { -4.6, 1.5, 6.5, 2.8 }, { 4.4, 2.4, 7, 2.6 }, { 1.4, -4.4, 7.5, 2.6 }, { -2.6, 5, 5.5, 2 } } do
-		local part = Man.lump(p[3], land)
-		part.Size = V3(p[3], p[4], p[3] * 0.9)
-		part.CFrame = land * CFrame.new(p[1], p[4] * 0.2, p[2]) * A(0, p[1] * 2, 0)
-		tint(part)
-		table.insert(pile, part)
-	end
-	return pile, if zone > 1 then soil else Color3.new(1, 1, 1), tint
-end
-
 ---------------------------------------------------------------------------
 -- Позы друга
 ---------------------------------------------------------------------------
@@ -200,17 +178,6 @@ function Kit.flail(t: number, k: number?): Film.Flat
 		hip = { 0.6 + 0.85 * e * sin(w), 0.5 - 0.85 * e * sin(w) }, knee = { 0.9 + 0.5 * e * sin(w + 1), 0.9 - 0.5 * e * sin(w + 1) },
 		arm = { 1.8 + 0.9 * e * sin(w * 0.9), 1.8 - 0.9 * e * sin(w * 0.9) }, folds = { 0.35 + 0.25 * sin(w), 0.35 - 0.25 * sin(w) }, wide = { 0.85, 0.85 }, lean = -0.15 + 0.12 * sin(w * 0.5), neck = 0.2,
 	})
-end
--- Торчит из кучи ногами вверх, ноги бьются и устают. q: секунд после падения.
-function Kit.stuck(land: CFrame, q: number): (Film.Flat, CFrame)
-	local tired = 1 - ease((q - 0.9) / 0.9)
-	local w = q * 17
-	local flop = exp(-7 * q)
-	local pose = flat({
-		hip = { 0.2 + 0.8 * tired * sin(w) + 0.9 * flop + 0.5 * (1 - tired), 0.15 - 0.8 * tired * sin(w) + 0.9 * flop - 0.25 * (1 - tired) }, knee = { 0.8 + 0.55 * tired * sin(w + 0.9), 0.8 - 0.55 * tired * sin(w + 0.9) + 0.5 * (1 - tired) },
-		arm = { 2, 2 }, folds = { 0.9, 0.9 }, wide = { 0.95, 0.95 }, lean = 0.2 * flop, neck = -0.3,
-	})
-	return pose, land * CFrame.new(0, 2.8 - 0.7 * exp(-9 * q) * cos(17 * q), 0) * A(0.1 * sin(w * 0.5) * tired, 0.6, pi)
 end
 -- Удары по очереди: beats моменты касания. Возвращает позу поверх hold.
 function Kit.punch(q: number, beats: { number }, hold: Film.Flat): Film.Flat

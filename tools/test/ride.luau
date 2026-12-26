@@ -173,6 +173,31 @@ for i, o in { { 30, 60, 0 }, { 60, 60, 3e3 }, { 144, 40, 3e4 }, { 24, 90, 1e6 },
 	table.insert(log, string.format("заезд %d занял %.0f с", i, os.clock() - began))
 	task.wait(1.5) -- занавес итога закрывает заезд с опозданием: без паузы он гасил следующий, и проверка крутилась вечно
 end
+-- Каюр спрыгнул сам: лента кончается там же на обеих сторонах, сцена не короче той, что сервер ждёт после конца ленты.
+if not ONLY or table.find(ONLY, 1) then
+	data.Speed = 1e6
+	State.set(P.view(me, data))
+	table.clear(sims) table.clear(signals)
+	sent.last = nil
+	now += 60
+	local start = call("Run.Start").data
+	RunView.begin(false, start.seed, start.stats, start.done, nil, start.home, start.open, start.calm, start.marks)
+	mine = sims[2]
+	local count, at = 0, 0
+	while not mine.quit and not mine.caught and count < 3000 do
+		count += 1 now += 1 / 60
+		if mine.d - mine.from > 700 then Hud.bail_() end
+		RunView.update(1 / 60) Rig.flush() rest()
+	end
+	check("спрыгнул", mine.quit, `d {mine.d // 1}`)
+	local d, shown = mine.d, exact[board.Text]
+	while not sent.last and at < 5 do at += 1 / 60 now += 1 / 60 RunView.update(1 / 60) task.wait() end
+	local r = sent.last
+	check("спрыгнул: метры и монеты те же, сторож молчит", r and r.ok and r.data.distance == math.floor(d) and sims[1].quit and r.data.coins == shown and #signals == 0, `{r and r.ok and r.data.distance} и {d}, монет {r and r.ok and r.data.coins} и {shown} {table.concat(signals, "; ")}`)
+	check("спрыгнул: сцена не короче, чем ждёт сервер", at >= SCENES.catch, at)
+	RunView.stop()
+	task.wait(1.5)
+end
 -- Сцена поимки идёт по настоящим часам: от поимки до окна спасения.
 task.wait(2.5) table.clear(sims)
 now += 60

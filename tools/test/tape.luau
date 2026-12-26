@@ -57,6 +57,7 @@ for n = 1, 420 do
 		end
 	end
 	local pal = n % 3 == 0 -- на задке сидит пассажир и кидается
+	local leap, quit = n % 6 == 0, n % 7 == 0 -- друг сам прыгнет на хранителя, каюр сам спрыгнет с саней
 	local at = 0
 	local function deliver()
 		local part, b = Tape.cut(reel, mine)
@@ -75,7 +76,7 @@ for n = 1, 420 do
 		parts += 1
 		frames += Tape.frames(b)
 	end
-	while mine.t < 150 and not mine.done do
+	while mine.t < 150 and not mine.done and not mine.quit do
 		if mine.caught then
 			deliver() -- при поимке кусок уходит сразу
 			shortest = math.min(shortest, mine.d)
@@ -95,6 +96,8 @@ for n = 1, 420 do
 		if look < 0 then look = 0.12 target = if rand() < skill then aim(mine) else (rand() - 0.5) * 44 end
 		local input = { steer = Sim.toward(mine, target), duck = rand() < 0.4 * real, jump = rand() < 0.6 * real, nitro = mine.energy > 0.7 and rand() < 0.05, revive = saved, gift = gift and mine.t > 5 }
 		if pal and rand() < 1.2 * real then input.help = if mine.wild and n % 2 == 0 then 3 elseif rand() < 0.4 then 2 else 1 seen.help = (seen.help or 0) + 1 end
+		if leap and mine.t > 20 then leap, input.help = false, 4 end
+		if quit and mine.t > 60 then input.quit = true end
 		if input.gift then gift = false seen.gift = (seen.gift or 0) + 1 end
 		if saved then seen.revive = (seen.revive or 0) + 1 end
 		saved = false
@@ -111,11 +114,31 @@ table.sort(list)
 print("заездов 420, кусков", parts, "кадров", frames, "расхождений 0; самый короткий заезд", math.floor(shortest))
 print(table.concat(list, ", "))
 for _, fps in FPS do print(fps .. " к/с:", math.floor(bytes[fps] / secs[fps]), "байт в секунду") end
-for _, kind in { "zone", "gate", "caught", "revive", "gift", "wild", "tamed", "escaped", "egg", "near", "smash", "crash", "nitro", "jump", "bounce", "ramp", "mud", "boost", "shield", "giant", "giant_hit", "giant_smash", "giant_shield", "giant_end", "help", "hit", "lane", "swerve", "duck" } do assert(seen[kind], "в заездах не встретилось: " .. kind) end
+for _, kind in { "zone", "gate", "caught", "revive", "gift", "wild", "tamed", "escaped", "egg", "near", "smash", "crash", "nitro", "jump", "bounce", "ramp", "mud", "boost", "shield", "giant", "giant_hit", "giant_smash", "giant_shield", "giant_end", "help", "hit", "lane", "swerve", "duck", "leap", "quit" } do assert(seen[kind], "в заездах не встретилось: " .. kind) end
 
 -- Кадр, которого настоящая игра не пишет.
-local function raw(long, marks) local b = buffer.create(12) buffer.writeu16(b, 0, long) buffer.writeu8(b, 3, marks) return (Tape.read(b, 0)) end
-assert(raw(0, 0) == nil and raw(65535, 0) == nil and raw(9000, 128) == nil and raw(9000, 127) ~= nil, "невозможный кадр принят")
+local function raw(long, marks) local b = buffer.create(12) buffer.writeu16(b, 0, long) buffer.writeu8(b, 3, marks) return Tape.read(b, 0) end
+assert(raw(0, 0) == nil and raw(65535, 0) == nil and raw(9000, 160) == nil and raw(9000, 176) == nil and raw(9000, 127) ~= nil, "невозможный кадр принят")
+assert(select(2, raw(9000, 128)).help == 4 and select(2, raw(9000, 144)).quit and not select(2, raw(9000, 144)).help, "прыжок с саней")
+
+-- Спрыгнул: дальше лента ничего не прибавляет. В гонке и в первой погоне спрыгнуть нельзя. Прыжок друга слабее оглушения снежками.
+do
+	local stats, still = Balance.runStats(1e6, {}, Balance.sledList[1]), { steer = 0, jump = false, nitro = false }
+	for _, how in { "ride", "race", "intro" } do
+		local s = Sim.new(5, stats, how == "intro")
+		if how == "race" then s.race = { chunk = function() return {} end, pace = function() return 0 end } :: any end
+		for _ = 1, 300 do Tape.ride(s, 1 / 60, table.clone(still)) end
+		local d, coins = s.d, s.coins
+		local go = table.clone(still) go.quit = true
+		Tape.ride(s, 1 / 60, go)
+		for _ = 1, 60 do s.caught = false Tape.ride(s, 1 / 60, table.clone(still)) end
+		assert(if how == "ride" then s.quit and not s.done and s.d == d and s.coins == coins else not s.quit and s.d > d, "досрочный конец: " .. how)
+	end
+	local hit, leap = Sim.new(5, stats, false), Sim.new(5, stats, false)
+	for _ = 1, Sim.DAZE do Sim.help(hit, 1) end
+	Sim.help(leap, 4)
+	assert(leap.aid > 0 and leap.aid <= Sim.STAGGER and leap.aid < hit.aid and leap.dazed == 0, `прыжок друга {leap.aid}, пять снежков {hit.aid}`)
+end
 assert(not Tape.valid("строка") and not Tape.valid(buffer.create(4)) and not Tape.valid(buffer.create(14)) and not Tape.valid(buffer.create(4096)) and Tape.valid(buffer.create(8)), "проверка куска")
 
 -- Цена на сервере: одна секунда заезда.

@@ -31,6 +31,7 @@ local DuelHud = require(script.Parent.DuelHud)
 local DuelView = require(script.Parent.DuelView)
 local Film = require(script.Parent.Film)
 local PairView = require(script.Parent.PairView)
+local Hop = require(script.Parent.Hop)
 local Drill = require(script.Parent.Drill)
 local Mill = require(script.Parent.Mill)
 local Controls = require(script.Parent.Controls)
@@ -150,7 +151,11 @@ end)
 -- Друг прыгнул на хранителя: итог ждёт, пока он долетит.
 local fell: any = nil
 Net.On("Pair.Save", RunView.dive)
-RunView.landed = function()
+-- wait: итог ещё может прийти, экран до него не закрывать.
+local function landed(wait: boolean?)
+	if wait and not fell then
+		return
+	end
 	local r, id = fell, PairView.id()
 	fell = nil
 	RunView.leave()
@@ -160,8 +165,9 @@ RunView.landed = function()
 		DuelHud.rode(r)
 	end
 end
+RunView.landed = landed
 Net.On("Pair.End", function(r: any)
-	if r.gone and RunView.active then
+	if RunView.active and (r.gone or Hop.busy()) then
 		fell = r
 		return
 	end
@@ -177,7 +183,7 @@ end)
 PairView.quit = function()
 	local r = Net.Request("Pair.Leave")
 	if r.ok and not (r.data and RunView.hop()) then
-		RunView.landed()
+		landed()
 	end
 end
 Hud.person = function(who: Player)

@@ -941,7 +941,9 @@ function PairView.drop()
 		Double.destroy(d)
 		pal = nil
 		full = 0
-		Hop.clear()
+		if not Hop.empty() then -- каюр сам спрыгивает: его сцену уход друга не обрывает
+			Hop.clear()
+		end
 		if film then
 			film.t = math.max(film.t, film.over)
 		end

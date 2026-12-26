@@ -5,6 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Sim = require(Shared:WaitForChild("Sim"))
+local Zones = require(Shared:WaitForChild("Zones"))
 local Balance = require(Shared:WaitForChild("Balance"))
 local Env = require(script.Parent.Env)
 local Rig = require(script.Parent.Rig)
@@ -20,6 +21,7 @@ local Puppet = require(script.Parent.Puppet)
 local Man = require(script.Parent.SnowMan)
 local Ui = require(script.Parent.Ui)
 local L = require(script.Parent.L10n)
+local Ammo = require(script.Parent.Ammo)
 local Kit = require(script.Parent.DiveKit)
 local Ways = require(script.Parent.DiveWays)
 
@@ -49,8 +51,13 @@ local land = CFrame.identity
 local puffs = 0
 local off = -1 -- в какую сторону от середины его уносит: там же камера, поэтому хранитель его не закрывает
 local pile: { BasePart } = {} -- куча, в которую он втыкается
-local soil, tint = Color3.new(1, 1, 1), nil :: ((BasePart) -> ())? -- её цвет: снег, песок, пепел
+local soil = Color3.new(1, 1, 1) -- её цвет: снег, песок, пепел
 
+local function tint(part: BasePart)
+	if (now :: Options).zone > 1 then -- у снега своя картинка
+		Ammo.paint(part, soil:Lerp(Color3.new(1, 1, 1), 0.12 * math.random()))
+	end
+end
 -- На сколько он отошёл от саней к секунде t.
 local function retreat(t: number): number
 	local q = t - HIT
@@ -179,7 +186,14 @@ function Dive.play(o: Options)
 	off = if side < -9 then 1 else -1
 	local edge = Balance.TRACK_HALF - 8
 	land = place(clamp(side + 9 * off, -edge, edge) - side, 0, -FAR)
-	pile, soil, tint = Kit.heap(land, o.zone)
+	soil = Zones.list[o.zone].side:Lerp(Color3.new(1, 1, 1), if o.zone > 6 then 0.3 else 0) -- на тёмной дороге тёмная куча не видна
+	for _, p in { { 0, 0, 9, 4.4 }, { -4.6, 1.5, 6.5, 2.8 }, { 4.4, 2.4, 7, 2.6 }, { 1.4, -4.4, 7.5, 2.6 }, { -2.6, 5, 5.5, 2 } } do
+		local part = Man.lump(p[3], land)
+		part.Size = V3(p[3], p[4], p[3] * 0.9)
+		part.CFrame = land * CFrame.new(p[1], p[4] * 0.2, p[2]) * A(0, p[1] * 2, 0)
+		tint(part)
+		table.insert(pile, part)
+	end
 	speak(L.t("dive_" .. rig.id))
 	TrackView.sweep(base - 70, base + 45, side - 46, 34)
 	if off > 0 then
@@ -245,6 +259,17 @@ local function flight(q: number): CFrame
 	local way = CFrame.lookAt(V3(0, 0, 0), V3(b.X - a.X, 0, b.Z - a.Z))
 	local k = ease(q / 0.12)
 	return CFrame.new(p) * from.Rotation:Lerp(way, k) * A(-9.5 * u - 0.6 * k, 0.6 * sin(5 * u), 0.5 * sin(7 * u) * k)
+end
+local function lying(q: number): (Film.Flat, CFrame)
+	-- Торчит ногами вверх, ноги бьются и устают.
+	local tired = 1 - ease((q - 0.9) / 0.9)
+	local w = q * 17
+	local flop = exp(-7 * q)
+	local pose = Film.flat({
+		hip = { 0.2 + 0.8 * tired * sin(w) + 0.9 * flop + 0.5 * (1 - tired), 0.15 - 0.8 * tired * sin(w) + 0.9 * flop - 0.25 * (1 - tired) }, knee = { 0.8 + 0.55 * tired * sin(w + 0.9), 0.8 - 0.55 * tired * sin(w + 0.9) + 0.5 * (1 - tired) },
+		arm = { 2, 2 }, folds = { 0.9, 0.9 }, wide = { 0.95, 0.95 }, lean = 0.2 * flop, neck = -0.3,
+	})
+	return pose, land * CFrame.new(0, 2.8 - 0.7 * exp(-9 * q) * math.cos(17 * q), 0) * A(0.1 * sin(w * 0.5) * tired, 0.6, pi)
 end
 
 ---------------------------------------------------------------------------
@@ -394,7 +419,7 @@ function Dive.update(real: number): boolean
 	elseif t < done + FLY then
 		pose, root = mix(lift, Kit.flail(t, 1), ease((t - done) / 0.15)), flight(t - done)
 	else
-		pose, root = Kit.stuck(land, t - done - FLY)
+		pose, root = lying(t - done - FLY)
 	end
 	c.at = root
 	Film.put(c.pal, pose, nil, root)
@@ -432,7 +457,7 @@ function Dive.update(real: number): boolean
 		end
 	end
 	if once(c, "down", c.way.throw + FLY) then
-		Fx.burst(land * CFrame.new(0, 3, 0), 22, { color = soil, size = 3.6, life = 0.6, speed = 30, smoke = true, gravity = 14 })
+		Fx.burst(land * CFrame.new(0, 3, 0), 22, { color = if o.zone > 1 then soil else Color3.new(1, 1, 1), size = 3.6, life = 0.6, speed = 30, smoke = true, gravity = 14 })
 		Man.chunks(land.Position + V3(0, 3, 0), 12, 34, 1.5, land.Position.Y, tint)
 		Sound.play("bo_fall", 1.3, if o.drive then 0.35 else 1)
 		if not o.drive then
