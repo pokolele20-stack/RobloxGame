@@ -691,7 +691,7 @@ function Pan.view(dt: number, view: CFrame, fov: number, s: Sim.State, party: an
 	return view, fov
 end
 -- Каюр: короткий взгляд назад, пока дорога пуста. Обходит сани сбоку и всё время держит их в кадре.
-local LOOK = { from = -0.55, turn = 0.48, back = 1.12 } -- когда начинает, сколько идёт в одну сторону, когда уходит обратно
+local LOOK = { from = -0.55, turn = 0.48, back = 1.03, home = 0.62 } -- когда начинает, сколько разворачивается, когда и сколько идёт обратно
 function Pan.back(dt: number, view: CFrame, fov: number, s: Sim.State): (CFrame, number)
 	local c = now
 	local f: Foe.Foe? = s.foe
@@ -700,7 +700,7 @@ function Pan.back(dt: number, view: CFrame, fov: number, s: Sim.State): (CFrame,
 	end
 	local from = c.look or c.q -- ответ друга мог прийти позже обычного
 	c.look = from
-	local k = ease((c.q - from) / LOOK.turn) * (1 - ease((c.q - LOOK.back) / LOOK.turn))
+	local k = ease((c.q - from) / LOOK.turn) * (1 - ease((c.q - LOOK.back) / LOOK.home))
 	if k <= 0 then
 		return view, fov
 	end

@@ -2,6 +2,7 @@
 -- hop: друг сам прыгает на хранителя, его глазами, с _me глазами каюра. bail_<мир>_<сани>[_two|_near|_guest]: каюр спрыгивает: один, с другом, хранитель рядом, глазами друга.
 -- Ещё в имени: _side, _right, _near, _top это камера сбоку, с другого бока, вплотную к другу и сверху; _f24, _f60 столько шагов в секунду.
 -- foe_<мир>_<сани>_<face|wide|miss|late>[_me]: хранитель кидает глыбу, друг отбивает точно, вбок, рано и никак. Ещё _side, _right сбоку, _near вплотную.
+-- _lag40: дорога 0,40 с в одну сторону.
 -- drive: сцена и старт у каюра. film: сцена у пассажира. shots: броски. stun: пятый удар подряд. catch: поимка и Бо. wild: дикий зверь впереди. seat: сани сбоку.
 local arg = string.split("--ARG", "_")
 if not snap then local Sim = require(game.ReplicatedStorage.Shared.Sim) local old = Sim.new Sim.new = function(...) s = old(...) return s end end
@@ -227,8 +228,8 @@ elseif what == "film" then
 	go(tonumber(arg[4] or "7.5"), true, function() while tape[i] and tape[i].t + 0.1 <= clock do if tape[i].name == "Pair.Drive" then on["Pair.Tape"](tape[i][1], tape[i][2]) end i += 1 end end)
 else
 	-- Тот же заезд дважды: каюр пишет ленту, пассажир смотрит. catch и wild случаются у обоих на одном месте.
-	local tape, i = {}, 1
-	local function feed() while tape[i] and tape[i].t + 0.1 <= clock do if tape[i].name == "Pair.Drive" then on["Pair.Tape"](tape[i][1], tape[i][2]) end i += 1 end end
+	local tape, i, lag = {}, 1, 0.1
+	local function feed() while tape[i] and tape[i].t + lag <= clock do if tape[i].name == "Pair.Drive" then on["Pair.Tape"](tape[i][1], tape[i][2]) end i += 1 end end
 	local since, called = 0, false
 	local function trap()
 		if (what == "catch" or what == "bo") and s.d > 450 and not s.caught and s.revives == 0 then hold = nil s.ghost = 0 s.lead = -1 end
@@ -246,7 +247,18 @@ else
 		driver = table.find(arg, "me") ~= nil
 		local function wait_() for k = 1, 3600 do if s.foe then return end feed() step() if k % 12 == 0 then task.wait() end end error(`глыбы нет: d {s.d} место {s.foeAt} {s.foeSet} ход {s.stats.cruise} дикий {s.wild ~= nil} великан {s.giant ~= nil} призрак {s.ghost}`) end
 		local answered = false
-		local function answer() if kind and not answered and s.foe and s.foe.t > Foe.HIT + 0.35 then answered = true on["Pair.Help"](kind) end end
+		-- lag40: дорога в одну сторону 0,40 с. Ответ друга приходит каюру после запаса ленты и двух дорог.
+		lag = (tonumber(string.match("--ARG", "lag(%d+)") or "10") :: number) / 100
+		-- От упавшей глыбы каюр уходит сам, один раз.
+		local Con, dodged = mod("Controls"), false
+		local read = Con.read
+		Con.read = function()
+			local input = read()
+			local f = s and s.foe
+			if f and f.rock and f.t > Foe.END + 0.4 then input.steer = if dodged then 0 elseif s.lane > 0 then -1 else 1 dodged = true end
+			return input
+		end
+		local function answer() if kind and not answered and s.foe and s.foe.t > Foe.HIT - Foe.SWING + 0.42 + 2 * lag then answered = true on["Pair.Help"](kind) end end
 		begin(true) hold = 75 at = math.max(at, s.d + 500) s.foeAt, s.foeSet = at, false
 		wait_()
 		if driver then go(7, true, answer) return tapeOut() end
@@ -254,6 +266,11 @@ else
 		tape = wire wire = {} RunView.leave() clock = 0
 		begin(false) hold = 75 s.foeAt, s.foeSet = at, false
 		wait_()
+		if table.find(arg, "gui") then -- shoot.sh pair:foe_1_start_face_gui_phone[_ru]: кнопка и подсказка друга перед ударом
+			for k = 1, 600 do if Pan.q() and Pan.q() > -0.35 then break end feed() step() end
+			shot("foe_gui" .. (if table.find(arg, "phone") then "_phone" else "") .. (if table.find(arg, "ru") then "_ru" else ""))
+			return done()
+		end
 		local press = if how == "face" then -Foe.SWING elseif how == "wide" then -Foe.SWING + 0.13 elseif how == "miss" then -0.45 else 99
 		go(6.6, true, function() feed() if Pan.q() and Pan.q() >= press and Pan.ready() then PairView.throw(true) end end)
 		return tapeOut()

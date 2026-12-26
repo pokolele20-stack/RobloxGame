@@ -201,8 +201,9 @@ function Rock.tick(c: any, dt: number, s: Sim.State, f: Foe.Foe?)
 		put(1)
 		local p = base:PointToObjectSpace(at)
 		if state == "fly" or state == "land" then
+			-- Падающая на полосу бросает тень туда, куда упадёт: каюру видно, что объезжать.
 			local u = if state == "land" then since / Foe.DROP else (c.q - THROW) / Foe.FLY
-			under(at, thing.size * (0.5 + 0.7 * clamp(u, 0, 1)), 0.15 + 0.4 * clamp(u, 0, 1))
+			under(if state == "land" and f and f.rock then Path.frame(f.rock.d) * V3(f.rock.x, 3, 0) else at, thing.size * (0.5 + 0.7 * clamp(u, 0, 1)), 0.15 + 0.4 * clamp(u, 0, 1))
 		elseif shade then
 			under(at, thing.size * clamp(1.4 - p.Y / 40, 0.4, 1.2), 0.25)
 		end
