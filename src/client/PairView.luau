@@ -48,7 +48,7 @@ export type Info = { run: any, drive: boolean, id: number, name: string, team: s
 type Prey = { rig: Rig.Rig }
 type Shot = { thing: Ammo.Thing, spec: Ammo.Spec, from: Vector3, off: Vector3, wild: boolean, kind: number, t: number, time: number, spin: Vector3, v: Vector3?, last: Vector3 }
 type Splat = { part: BasePart, rig: Rig.Rig, node: string, rel: CFrame, size: Vector3, t: number, life: number }
-type Bit = { part: BasePart, rig: Rig.Rig, at: Vector3, v: Vector3, t: number, life: number, size: number, cloud: boolean }
+type Bit = { part: BasePart, rig: Rig.Rig, at: Vector3, v: Vector3, t: number, life: number, size: number, cloud: boolean, form: Vector3? } -- form: плоская щепка, а не комок
 type Hurt = { kind: number, t: number, dir: number }
 
 local info: Info? = nil
@@ -467,6 +467,29 @@ local function splash(look: Ammo.Spec, rig: Rig.Rig, p: Vector3, out: Vector3, k
 	end
 end
 
+-- Щепки и осколки от глыбы: мелкие, много, гаснут за 0,4 с.
+local function shards(list: { any }, rig: Rig.Rig, p: Vector3, out: Vector3, k: number)
+	local core = heart(rig).Position
+	local side = out:Cross(Vector3.yAxis).Unit
+	local up = side:Cross(out).Unit
+	for i = 1, 72 do
+		local chip = list[i % #list + 1]
+		local a = i * 2.4 + math.random()
+		local ring = side * math.cos(a) + up * sin(a)
+		local part = Instance.new(if chip.glow then "WedgePart" else "Part") :: BasePart
+		part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
+		part.Material, part.Color = if chip.glow then Enum.Material.Neon else Enum.Material.SmoothPlastic, chip.color
+		part.Size = Vector3.one * 0.05
+		local own = Instance.new("Model") -- Man.gone убирает кусок вместе с его моделью
+		own.Parent, part.Parent = Rig.root, own
+		table.insert(bits, {
+			part = part, rig = rig, at = p - core + ring * k * (0.5 + 1.5 * math.random()), t = 0, size = k * (0.6 + 0.8 * math.random()), cloud = false, form = chip.size,
+			v = (ring * (18 + 36 * math.random()) + out * (5 + 14 * math.random()) + V3(0, 8, 0)) * k,
+			life = 0.22 + 0.17 * math.random(),
+		})
+	end
+end
+
 local function strike(s: Shot, rig: Rig.Rig, p: Vector3)
 	local out = (s.from - p).Unit
 	local floor = Path.frame(if s.wild then 0 else Guard.d).Position.Y
@@ -559,7 +582,7 @@ local function fly(dt: number)
 			b.part.Transparency = 0.1 + 0.9 * ease((u - 0.25) / 0.75)
 		else
 			b.v -= V3(0, 62 * dt, 0)
-			b.part.Size = Vector3.one * b.size * (1 - 0.8 * ease((u - 0.6) / 0.4))
+			b.part.Size = (b.form or Vector3.one) * b.size * (1 - 0.8 * ease((u - 0.6) / 0.4))
 		end
 		b.at += b.v * dt
 		b.part.CFrame = CFrame.new(heart(b.rig).Position + b.at) * A(b.t * 9 + i, b.t * 7, 0)
@@ -1141,12 +1164,17 @@ PanRock.struck = function(p: Vector3, how: any)
 	if not rig or not PairView.active then
 		return
 	end
-	local look: any, k = table.clone(Ammo.of(rig.id) :: any), rig.height / 30
-	look.main, look.second = how.dust[1], how.dust[2]
+	local k = rig.height / 30
 	local out = Path.frame(Guard.d, Guard.x).LookVector
-	splash(look, rig, p + out + V3(0, 3.6 * k, 0), out, 0.42 * k, 18) -- повыше глаз: видно, как его перекосило
-	splat(look, rig, look.head, p + V3(0, 1.8 * k, 0), out, 0.45 * k, 0.3)
-	Man.chunks(p, 16, 56, 2.4, Path.frame(Guard.d).Position.Y, PanRock.tint(how))
+	if how.bits then
+		shards(how.bits, rig, p + out * 3 * k + V3(0, 1.5 * k, 0), out, k)
+	else
+		local look: any = table.clone(Ammo.of(rig.id) :: any)
+		look.main, look.second = how.dust[1], how.dust[2]
+		splash(look, rig, p + out + V3(0, 3.6 * k, 0), out, 0.42 * k, 18) -- повыше глаз: видно, как его перекосило
+		splat(look, rig, look.head, p + V3(0, 1.8 * k, 0), out, 0.45 * k, 0.3)
+		Man.chunks(p, 16, 56, 2.4, Path.frame(Guard.d).Position.Y, PanRock.tint(how))
+	end
 	Fx.shake(if PairView.drive then 1.5 else 3)
 	Sound.play("snow_hit", 0.5, 1)
 	Sound.play("oops", 0.6, 1)
