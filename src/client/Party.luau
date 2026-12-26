@@ -21,6 +21,11 @@ local Party = {}
 Party.__index = Party
 local MAX_SHOWN = 6
 -- Куда на задке садится пассажир, относительно места каюра: у каждых саней там своё украшение. Подобрано замером (tools/preview/seatfit.py): ничего не протыкает и сидит, а не висит.
+-- За что держится общая постромка: высота и на сколько вглубь от носков полозьев. Полозья по бокам, посередине там пусто.
+local TOW: { [string]: { number } } = {
+	sled_start = { 1.6, 2.4 }, sled_husky = { 2.1, 4.3 }, sled_moss = { 2.2, 3.4 }, sled_crystal = { 2.2, 3.2 }, sled_sun = { 2.8, 3.6 }, sled_candy = { 2.6, 3.2 },
+	sled_lava = { 2.4, 1.8 }, sled_shroom = { 2.4, 2.8 }, sled_comet = { 2.3, 3 }, sled_yeti = { 2.4, 2.4 }, sled_aurora = { 2.8, 3.4 }, sled_drakkar = { 2.8, 3.2 },
+}
 local HIND: { [string]: Vector3 } = {
 	sled_start = Vector3.new(0, 3, 3.25), sled_husky = Vector3.new(0, 3.6, 3.25), sled_moss = Vector3.new(0, 3.5, 3.25), sled_crystal = Vector3.new(0, 3.35, 5.75),
 	sled_sun = Vector3.new(0, 3.4, 4.25), sled_candy = Vector3.new(0, 3.75, 4), sled_lava = Vector3.new(0, 3.25, 3.5), sled_shroom = Vector3.new(0, 4.7, 3.25),
@@ -109,7 +114,7 @@ end
 function Party.new(team: { Member }, sled: string, kit: { paint: string, reach: number }?): Party
 	local self: any = setmetatable({ pets = {}, lines = {}, pitch = 0, yaw = 0, bank = 0, cower = 0, tilt = 0, tiltV = 0, nose = 0, noseV = 0, wasV = 0, dip = 0, dipV = 0, climb = 0, drop = nil, yay = 99, fell = 0, gust = 0, gustV = 0, frame = CFrame.identity, sway = 0, swayV = 0, clock = 0, past = {}, spots = {}, jolt = nil }, Party)
 	self.sled = Rig.new(sled, Rig.tall(sled) * SLED)
-	self.close = kit ~= nil
+	self.tow = TOW[sled] or { 1.6, 3 }
 	local flag = kit and self.sled.model:FindFirstChild("Flag__Skin")
 	if flag then
 		flag.TextureID, flag.Color = "", Color3.fromHex((kit :: any).paint)
@@ -522,7 +527,7 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		p.neck = (petAt * p.hook).Position
 	end
 	-- Общая верёвка идёт от саней посередине через все ряды. От неё к каждому из пары своя, впереди идущий один привязан прямо к ней.
-	local from = (self.frame * CFrame.new(0, if self.close then 2.1 else 1.6, -self.sled.size.Z / 2 + if self.close then 4.3 else 0)).Position -- close: у корзины, а не перед полозьями
+	local from = (self.frame * CFrame.new(0, self.tow[1], -self.sled.size.Z / 2 + self.tow[2])).Position
 	local i = 1
 	for row, line in self.lines do
 		local a, b = self.pets[i], self.pets[i + 1]
