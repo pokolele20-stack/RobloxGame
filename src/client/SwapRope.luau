@@ -139,6 +139,14 @@ function Rope.step(self: Rope, dt: number, base: CFrame, o: Pull, thick: number)
 		at[LAST + 1] = o.hand
 	end
 	self.tip = at[LAST + 1]
+	-- Где ремень лёг на край саней, сгиб расходится по соседним узлам.
+	for _ = 1, 6 do
+		for k = 2, LAST do
+			local a, c = at[k] - at[k - 1], at[k + 1] - at[k]
+			local bent = 1 - a:Dot(c) / math.max(a.Magnitude * c.Magnitude, 1e-4)
+			at[k] += ((at[k - 1] + at[k + 1]) / 2 - at[k]) * math.clamp(bent * 1.6, 0, 0.6)
+		end
+	end
 	local last = o.from
 	for i, part in self.parts do
 		local k = (i - 1) // ARC + 1

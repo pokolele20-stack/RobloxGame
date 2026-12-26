@@ -250,6 +250,9 @@ elseif what == "swap" then
 			if h and s.d > h.a + 10 and not said then said = true on["Pair.Swap"](false) end
 			if h and said == true and s.d > h.a + (h.crest - h.a) * 0.45 then said = 2 on["Pair.Swap"](true) end
 			local see = rec and s.d > hill.crest - 1.1 * s.v
+			-- _f60 не проходит по размеру целиком: _a до середины полёта, _b после.
+			local late = (mod("Swap").clock() or (if s.hands > 0 then 9 else -9)) > 0.35
+			see = see and not (table.find(arg, "a") and late or table.find(arg, "b") and not late)
 			step(see)
 			if k % 10 == 0 then task.wait() end
 			if s.hands > 0 then land = (land or 0) + 1 / FPS end
