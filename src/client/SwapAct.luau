@@ -244,7 +244,12 @@ function Act.pose(role: Role, s: Skel, t: number, w: World): (Frame, { [string]:
 	-- Насколько тело опережает руки и ноги: они отстают и догоняют.
 	local function drag(delay: number, k: number, p: Vector3): Vector3
 		local was = w.tilt(t - delay).Rotation * facing(role, t - delay)
-		return (was:Inverse() * (tilt.Rotation * facing(role, t))):Inverse() * p * k + p * (1 - k)
+		local lag = (was:Inverse() * (tilt.Rotation * facing(role, t))):Inverse()
+		local ang = math.acos(clamp((lag.RightVector.X + lag.UpVector.Y - lag.LookVector.Z - 1) / 2, -1, 1))
+		if ang > 0.01 then -- в быстром сальто не отстают на пол-оборота
+			lag = CFrame.identity:Lerp(lag, 0.45 * math.tanh(ang / 0.45) / ang)
+		end
+		return lag * p * k + p * (1 - k)
 	end
 	local center = V3(0, 0, 0)
 	local root = CFrame.new(heart) * face
@@ -254,6 +259,7 @@ function Act.pose(role: Role, s: Skel, t: number, w: World): (Frame, { [string]:
 		put("Waist", root)
 		-- Взгляд.
 		local eye = joint("Neck")
+		w.sight.knees = eye * V3(0, -0.9, -1.6) -- в сальто подбородок прижат
 		local to = eye:PointToObjectSpace(gaze(role, t, w)).Unit
 		-- Голова поворачивается к цели кратчайшим путём, до предела шеи; за спину не выворачивается.
 		local off = sqrt(to.X * to.X + to.Y * to.Y)

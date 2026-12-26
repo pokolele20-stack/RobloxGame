@@ -128,7 +128,7 @@ end
 -- Можно ли на этой горке поменяться местами: до обрыва и пока ничего другого не происходит.
 function S.canSwap(s: State): boolean
 	local h = if s.race or s.intro then nil else Hills.at(s.d)
-	return h ~= nil and s.d < h.lip and not (s.swap or s.wild or s.giant or s.air or s.caught or s.done or s.quit)
+	return h ~= nil and s.d < h.lip and not (s.swap or s.lesson or s.wild or s.giant or s.air or s.caught or s.done or s.quit)
 end
 
 function S.chunk(s: State, index: number): { Track.Item }
@@ -244,7 +244,7 @@ function S.school(s: State, events: { Event })
 	local plan = s.plans[1]
 	if not l and plan and s.d > plan.from - math.max(s.v, s.stats.cruise * 0.9) * Lesson.LEAD then
 		table.remove(s.plans, 1)
-		if not s.giant and not s.wild then
+		if not s.giant and not s.wild and not s.swap then
 			S.teach(s, plan, events)
 		end
 	elseif l then
@@ -261,6 +261,10 @@ function S.teach(s: State, plan: Lesson.Plan, events: { Event })
 		s.lesson = { id = plan.id, from = plan.from, to = plan.to, first = n == 0, hit = false, void = false }
 		table.insert(events, { kind = "lesson" })
 	end
+end
+-- Руль перешёл к другому: уроки были для хозяина, в этом заезде их больше нет.
+function S.dismiss(s: State)
+	s.learn, s.lesson, s.plans = {}, nil, {}
 end
 function S.taught(s: State, events: { Event })
 	local l = s.lesson :: Lesson.Lesson
@@ -336,6 +340,7 @@ function S.step(s: State, dt: number, input: Input): { Event }
 		s.swap = (Hills.at(s.d) :: Hills.Hill).id
 	elseif input.swap then
 		s.swap, s.ghost = nil, math.max(s.ghost, S.SAFE)
+		S.dismiss(s)
 	end
 	s.t += dt
 	s.ghost = math.max(0, s.ghost - dt)
@@ -379,6 +384,7 @@ function S.step(s: State, dt: number, input: Input): { Event }
 				if at == hill.land and s.swap then -- коснулись земли: с этого шага рулит другой
 					s.swap = nil
 					s.hands += 1
+					S.dismiss(s)
 					table.insert(events, { kind = "hand" })
 				end
 			end

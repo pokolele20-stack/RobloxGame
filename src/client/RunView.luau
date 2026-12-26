@@ -146,6 +146,7 @@ local bail = 0 -- сколько ещё ждём, когда сани сядут
 local coast = 0 -- сколько сани проехали на экране друга, когда лента каюра оборвалась
 local handed = false -- в этом кадре упряжка коснулась земли после смены мест
 local takeover: number? = nil -- тот, кто рулил, вышел: с этого куска ленту пишу я
+local given: number? = nil -- на какой полосе мне отдали руль: пока не свернул, висит подсказка
 local regain = false -- первый кадр после этого
 local ending = false -- итог уже запрошен
 local flight = false -- сани летят с трамплина, а звери уже внизу
@@ -260,7 +261,7 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	tape, saved = Tape.new(), false
 	held, clock, enterAt, tail, glide, gate = 0, 0, -1, 0, nil, nil
 	flight, bail, coast = false, 0, 0
-	handed, takeover, regain, ending = false, nil, false, false
+	handed, takeover, regain, ending, given = false, nil, false, false, nil
 	swingSide = 1
 	Guard.side = -1
 	camPos, camLook = nil, nil
@@ -1012,6 +1013,7 @@ local function hand(s: Sim.State)
 		PairView.glide(1.6, s)
 	end
 	Swap.landed()
+	given = s.lane
 end
 
 function RunView.update(dt: number)
@@ -1276,6 +1278,14 @@ function RunView.update(dt: number)
 		end
 		if phase == "off" then
 			return
+		end
+	end
+	if given and PairView.active and PairView.drive and not s.caught then
+		if s.lane == given then
+			Teach.tip("swap", { act = "steer" })
+		else
+			given = nil
+			Teach.done("swap")
 		end
 	end
 	Teach.update(real, s, phase == "ride" and not glide and not s.caught, PairView.active and not PairView.drive, party.front)

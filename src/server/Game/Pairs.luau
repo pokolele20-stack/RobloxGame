@@ -200,7 +200,7 @@ local function swap(player: Player)
 	local s = if pair and pair.on and not pair.gone then Runs.sim(pair.driver) else nil
 	-- Каюр на своём экране чуть впереди серверной копии: он мог уже въехать на горку.
 	local hill = if s then Hills.over(s.d, s.d + s.v * 0.7) else nil
-	if not pair or not s or not hill or s.d > hill.crest or s.wild or s.giant or s.caught or s.swap or pair.deal == hill.id then
+	if not pair or not s or not hill or s.d > hill.crest or s.lesson or s.wild or s.giant or s.caught or s.swap or pair.deal == hill.id then
 		return
 	end
 	pair.want[player] = hill.id

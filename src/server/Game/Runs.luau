@@ -418,7 +418,7 @@ local function settle(player: Player, run: Run): Net.Result
 		return Net.fail("NoRun")
 	end
 	-- Показанный урок засчитан и в самом коротком заезде: иначе прощённый удар можно было бы получать снова и снова.
-	for id, n in s.learned do
+	for id, n in if run.loan then {} else s.learned do -- взаймы ехал друг: уроки не его
 		data.Learned[id] = n
 		P.changed(player)
 	end
