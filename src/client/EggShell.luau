@@ -20,7 +20,7 @@ Shell.R, Shell.H = 0.77, 1.02 -- половина ширины и половин
 type Bit = { part: BasePart, at: Vector3, size: Vector3, node: string, gone: boolean? }
 type Web = { part: BasePart, at: Vector3, size: Vector3, slot: string }
 type Chunk = { parts: { { part: BasePart, rel: CFrame } }, at: CFrame, v: Vector3, spin: Vector3, t: number }
-export type Shell = { model: Model, grip: string, way: any, bits: { Bit }, webs: { [number]: { Web } }, core: BasePart, glow: Highlight, level: number, at: CFrame, chunks: { Chunk }, light: PointLight, steam: ParticleEmitter, ember: ParticleEmitter, heat: number, t: number, open: boolean }
+export type Shell = { model: Model, grip: string, skin: string, way: any, bits: { Bit }, webs: { [number]: { Web } }, core: BasePart, glow: Highlight, level: number, at: CFrame, chunks: { Chunk }, light: PointLight, steam: ParticleEmitter, ember: ParticleEmitter, heat: number, t: number, open: boolean }
 
 function Shell.new(egg: string): Shell
 	local name = "shell_" .. string.sub(egg, 5)
@@ -72,7 +72,7 @@ function Shell.new(egg: string): Shell
 	local steam = Make.emitter(core, { color = WHITE, color2 = Color3.fromHex("FFE2C4"), size = 1.1, life = 0.8, speed = 4, smoke = true, rate = 18, gravity = -16, tex = Art.smoke })
 	local ember = Make.emitter(core, { color = Color3.fromHex("FFE08A"), color2 = HOT, size = 0.35, life = 0.6, speed = 7, rate = 9, gravity = -8, glow = 1, tex = Art.ember })
 	model.Parent = Rig.root
-	local out: Shell = { model = model, grip = Grip[egg], way = Shells[egg].ways[1], bits = bits, webs = webs, core = core, glow = glow, level = 0, at = CFrame.identity, chunks = {}, light = light, steam = steam, ember = ember, heat = 0.5, t = 0, open = false }
+	local out: Shell = { model = model, grip = Grip[egg], skin = Grip["skin_" .. string.sub(egg, 5)], way = Shells[egg].ways[1], bits = bits, webs = webs, core = core, glow = glow, level = 0, at = CFrame.identity, chunks = {}, light = light, steam = steam, ember = ember, heat = 0.5, t = 0, open = false }
 	Shell.crack(out, 1) -- раскалённая жилка видна всегда: по ней понятно, что яйцо горячее
 	return out
 end
@@ -88,6 +88,21 @@ function Shell.reach(e: Shell, out: Vector3): number
 	local i0, j0 = math.min(math.floor(i), 11), math.floor(j)
 	local a, b = i - i0, j - j0
 	return (cell(e.grip, i0, j0) * (1 - b) + cell(e.grip, i0, j0 + 1) * b) * (1 - a) + (cell(e.grip, i0 + 1, j0) * (1 - b) + cell(e.grip, i0 + 1, j0 + 1) * b) * a
+end
+
+-- Где сама скорлупа, без ширины ладони: в 7,5 градуса на шаг. Первый вызов разворачивает строку в числа.
+local skins: { [string]: { number } } = {}
+function Shell.skin(e: Shell, out: Vector3): number
+	local all = skins[e.skin]
+	if not all then
+		all = table.create(1200, 0)
+		for n = 1, 1200 do
+			all[n] = 0.4 + tonumber(string.sub(e.skin, n * 2 - 1, n * 2)) :: number / 100
+		end
+		skins[e.skin] = all
+	end
+	local i = math.round((math.asin(clamp(out.Y, -1, 1)) / math.pi + 0.5) * 24)
+	return all[i * 48 + math.round(math.atan2(out.X, out.Z) / math.pi * 24) % 48 + 1]
 end
 
 -- at: середина яйца. press: насколько его сплющило по высоте, 0 нет. big: во сколько раз крупнее, пока далеко.
