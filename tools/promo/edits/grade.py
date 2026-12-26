@@ -5,7 +5,7 @@ import argparse, json, math, os, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from scipy.ndimage import gaussian_filter, uniform_filter1d
-DROP, BEAT, FPS = 3.0716, .38706, 30
+from song import DROP, BEAT, FPS, HIT, TITLE, LAST, STOP, beat
 WEB = os.environ.get('WEB', '')
 
 def curve(x, lo, hi, g=1.0):
@@ -50,8 +50,6 @@ def look(im, n, S, o):
     im = tone(im, o.get('lo', .10), o.get('hi', .70), o.get('g', 1.), o.get('col', .16), o.get('mix', (.32, .44, .24)), o.get('sat', 0)); im = floor(im, o.get('floor')); im = glow(im, S, o.get('glow', .5)); im = edges(im, S, vig=o.get('vig', .55)); return grain(im, n, S, o.get('grain', .035))
 
 # ---------- монтаж: толчок и смаз на доли, хлыст на склейках, вспышка, слова
-CUTS = [92, 124, 162, 185, 218, 256, 279, 312, 350, 373, 406, 444]
-def beat(n): return (n / FPS - DROP) / BEAT
 def warp(im, z=1., dx=0., dy=0., rot=0.):
     """увеличение z вокруг центра и сдвиг в долях кадра"""
     H, W = im.shape[:2]; c, s = math.cos(rot) / z, math.sin(rot) / z; cx, cy = W / 2, H * .5; a, b, d, e = c, s, -s, c
@@ -60,10 +58,10 @@ def warp(im, z=1., dx=0., dy=0., rot=0.):
 def push(n, shots):
     """толчок кадра на долю: (увеличение, сила радиального смаза, сдвиг, боковой хлыст)"""
     b = beat(n); z, sm, dy, dx, wh = 1., 0., 0., 0., 0.
-    if 0 <= b < 30.25:
+    if 0 <= b < STOP:
         q = (b % 1) * BEAT * FPS; k = 1. if int(b) % 2 == 0 else .7; z += .04 * k * math.exp(-q / 3.2); sm = .05 * k * math.exp(-q / 1.5); dy = .010 * k * math.exp(-q / 3) * math.cos(q * 1.9)
         h = ((b + .5) % 1) * BEAT * FPS; z += .018 * math.exp(-h / 2.5)
-    for i, c in enumerate(c for c in shots if c > 92):
+    for i, c in enumerate(c for c in shots if c > HIT):
         s = 1 if i % 2 else -1
         if c <= n < c + 4: u = (n - c) / 4; wh = .16 * (1 - u) ** 2; dx = s * .11 * (1 - u) ** 2.2
         elif c - 2 <= n < c: u = (n - c + 3) / 3; wh = .14 * u; dx = -s * .07 * u ** 2
@@ -92,15 +90,15 @@ def word(im, text, age, px=150, y=.715, left=9):
 def post(raw, n, S, o, E, shots):
     """готовый кадр: свет и цвет, толчок, смаз, вспышка, слова"""
     H, W = raw.shape[:2]; b = beat(n); z, sm, dx, dy, wh = push(n, shots); im = tone(raw, o.get('lo', .10), o.get('hi', .70), o.get('g', 1.), o.get('col', .16), o.get('mix', (.32, .44, .24)), o.get('sat', 0)); im = floor(im, o.get('floor'))
-    if n >= 475: im = im * max(0., .5 - (n - 475) * .05)
+    if n >= TITLE: im = im * max(0., .5 - (n - TITLE) * .05)
     if z > 1.0005 or dx or dy: im = warp(im, z + abs(dx) * 2.2, dx, dy)
-    im = smear(im, sm, 'z'); im = smear(im, wh, 'x'); im = glow(im, S, o.get('glow', .5) + (.35 * math.exp(-(b % 1) * 5) if 0 <= b < 30.25 else 0)); im = edges(im, S, vig=o.get('vig', .55))
-    if 0 <= n - 92 < 7: f = [1, .78, .5, .3, .17, .08, .03][n - 92]; im = im + (1 - im) * f
-    if n == 91: im = im * .1
+    im = smear(im, sm, 'z'); im = smear(im, wh, 'x'); im = glow(im, S, o.get('glow', .5) + (.35 * math.exp(-(b % 1) * 5) if 0 <= b < STOP else 0)); im = edges(im, S, vig=o.get('vig', .55))
+    if 0 <= n - HIT < 7: f = [1, .78, .5, .3, .17, .08, .03][n - HIT]; im = im + (1 - im) * f
+    if n == HIT - 1: im = im * .1
     for b0, t, b1 in E.get('words', []) + E.get('joke', []):
         if b0 <= b < b1: im = word(im, t, (b - b0) * BEAT * FPS)
-    if E.get('sign') and 1 <= n - 92 < 13: im = sign(im, E['sign'], n - 92, E.get('signy', .36))
-    if n >= 479: im = title(im, n - 479)
+    if E.get('sign') and 1 <= n - HIT < 13: im = sign(im, E['sign'], n - HIT, E.get('signy', .36))
+    if n >= TITLE + 4: im = title(im, n - TITLE - 4)
     return grain(im, n, S, o.get('grain', .035))
 def sign(im, text, age, y, hold=8):
     """табличка на лице: бумага с бордовыми буквами, сквозь неё чуть видны глаза и зубы; держится hold кадров и срывается вбок-вверх со смазом"""
