@@ -1138,7 +1138,7 @@ PanRock.struck = function(p: Vector3, how: any)
 	look.main, look.second = how.dust[1], how.dust[2]
 	local out = Path.frame(Guard.d, Guard.x).LookVector
 	splash(look, rig, p + out, out, 1.1 * k, 16)
-	splat(look, rig, look.head, p, out, 1.5 * k, 0.75)
+	splat(look, rig, look.head, p, out, 1.1 * k, 0.7)
 	Man.chunks(p, 16, 56, 2.4, Path.frame(Guard.d).Position.Y, PanRock.tint(how))
 	Fx.shake(if PairView.drive then 1.5 else 3)
 	Sound.play("snow_hit", 0.5, 1)
