@@ -8,6 +8,7 @@ local Pieces = require(script.Parent.Pieces)
 local PetData = require(script.Parent.PetData)
 local Strike = require(script.Parent.Strike)
 local Hills = require(script.Parent.Hills)
+local Lesson = require(script.Parent.Lesson)
 
 -- revive и gift тоже ввод: спасение после поимки и полная шкала рывка в уроке. Сервер проигрывает заезд по тем же нажатиям.
 -- help: куда попал снежок пассажира (Pair): 1 в хранителя, 2 ему в морду, 3 в дикого зверя. 4: пассажир сам прыгнул на хранителя.
@@ -34,6 +35,7 @@ export type State = {
 	giant: Strike.Live?, giantNext: number, grace: number, -- кто сейчас бьёт и кто следующий. 0: великанов в этом заезде нет. grace: сколько ещё после удара хранитель не ловит
 	cue: { [number]: number }, live: { Track.Item }, vine: number, low: boolean, -- когда какое препятствие проснулось, какие сейчас живут, сколько ещё держит лоза, невесомость
 	aid: number, dazed: number, -- на сколько хранитель ещё отстанет от снежков пассажира и сколько из них уже попало
+	learn: { [string]: number }, learned: { [string]: number }, lesson: Lesson.Lesson?, plans: { Lesson.Plan }, scout: number, mild: boolean, -- уроки (Lesson): чего игрок не знает и сколько раз показано, что изменилось за заезд, какой идёт, какие впереди, докуда просмотрена трасса; лоза урока не тормозит
 	tamed: { [number]: boolean }, taken: { [number]: boolean }, near: { [number]: boolean }, chunks: { [number]: { Track.Item } },
 }
 
@@ -68,8 +70,8 @@ S.BRAKE = 300
 S.GRACE = { time = 1.2, lead = 14 }
 
 -- done: миры, чьи звери на этой трассе уже пойманы. home: из какого мира едем, open: последний открытый, за ним ворота закрыты.
--- calm: новичок, великаны его ещё не трогают.
-function S.new(seed: number, stats: Balance.RunStats, intro: boolean?, done: { number }?, home: number?, open: number?, calm: boolean?): State
+-- calm: новичок, великаны его ещё не трогают. learn: каких препятствий он ещё не знает (Lesson.left).
+function S.new(seed: number, stats: Balance.RunStats, intro: boolean?, done: { number }?, home: number?, open: number?, calm: boolean?, learn: { [string]: number }?): State
 	local taken = {}
 	local from = Balance.startAt(home or 1)
 	local shut = Zones.list[(open or #Zones.list) + 1]
@@ -88,6 +90,7 @@ function S.new(seed: number, stats: Balance.RunStats, intro: boolean?, done: { n
 		giant = nil, giantNext = if intro or calm then 0 else 1, grace = 0,
 		aid = 0, dazed = 0,
 		cue = {}, live = {}, vine = 0, low = false,
+		learn = if learn and not intro then table.clone(learn) else {}, learned = {}, lesson = nil, plans = {}, scout = math.floor(from / Track.CHUNK), mild = false,
 		taken = {}, near = {}, chunks = {},
 	}
 	-- Великаны позади старта не в счёт.
@@ -98,6 +101,7 @@ function S.new(seed: number, stats: Balance.RunStats, intro: boolean?, done: { n
 	if from > 0 then
 		S.clear(s, S.ROOM.zone) -- у ворот мира хранителю и саням нужно место
 	end
+	S.school(s, {})
 	return s
 end
 
@@ -180,6 +184,79 @@ function S.clear(s: State, room: { number }, how: string?)
 	end
 end
 
+-- Уроки. Место следующего выбирается заранее, и соседние препятствия оттуда уходят. Первый показ прощает удар (S.hit), задел или проскочил неуязвимым: покажут ещё раз.
+function S.school(s: State, events: { Event })
+	if s.race or next(s.learn) == nil and not s.lesson then
+		return
+	end
+	while s.scout * Track.CHUNK < s.d + Lesson.AHEAD do
+		local last = s.plans[#s.plans]
+		local plan = Lesson.find(s.seed, s.scout, s.stop, function(id)
+			for _, one in s.plans do
+				if one.id == id then
+					return false
+				end
+			end
+			return s.learn[id] ~= nil and not (s.lesson and s.lesson.id == id)
+		end, math.max(s.d + 60, if last then last.to elseif s.lesson then s.lesson.to else 0))
+		s.scout += 1
+		if plan then
+			table.insert(s.plans, plan)
+			if plan.id ~= "hill" then
+				local a, b = Lesson.room(plan)
+				for index = math.max(0, a // Track.CHUNK), b // Track.CHUNK do
+					for _, item in Track.chunk(s.seed, index, false, s.stop) do
+						if item.d > a and item.d < b and (item.d < plan.from - 8 or item.d > plan.to + 8) and not STAYS[item.kind] and not GIFTS[item.kind] then
+							s.taken[item.id] = true
+						end
+					end
+				end
+			end
+		end
+	end
+	local l = s.lesson
+	local plan = s.plans[1]
+	if not l and plan and s.d > plan.from - math.max(s.v, s.stats.cruise * 0.9) * Lesson.LEAD then
+		table.remove(s.plans, 1)
+		if not s.giant and not s.wild then
+			S.teach(s, plan, events)
+		end
+	elseif l then
+		l.void = l.void or l.id ~= "giant" and s.d > l.from - 6 and (s.nitro > 0 or s.ghost > 0)
+		if s.d > l.to + 14 and l.id ~= "giant" then
+			S.taught(s, events)
+		end
+	end
+end
+function S.teach(s: State, plan: Lesson.Plan, events: { Event })
+	local n = s.learn[plan.id]
+	if n then
+		s.learn[plan.id], s.learned[plan.id] = n + 1, n + 1
+		s.lesson = { id = plan.id, from = plan.from, to = plan.to, first = n == 0, hit = false, void = false }
+		table.insert(events, { kind = "lesson" })
+	end
+end
+function S.taught(s: State, events: { Event })
+	local l = s.lesson :: Lesson.Lesson
+	s.lesson = nil
+	if l.void and not l.hit then
+		s.learn[l.id] -= 1
+		s.learned[l.id] = s.learn[l.id]
+	elseif not l.hit or s.learn[l.id] >= Lesson.SHOWS then
+		s.learn[l.id], s.learned[l.id] = nil, Lesson.SHOWS
+		table.insert(events, { kind = "learned", value = if l.hit then 0 else 1 })
+	end
+end
+-- Удар по препятствию урока. Возвращает, прощён ли он.
+local function spare(s: State, d: number): boolean
+	local l = s.lesson
+	if l and d > l.from - 8 and d < l.to + 8 then
+		l.hit = true
+		return l.first
+	end
+	return false
+end
+
 -- Сколько пойманные сани ещё скользят, пока их хватают.
 function S.skid(s: State): number
 	return math.min(Balance.SKID, s.v * 0.3)
@@ -199,6 +276,9 @@ function S.revive(s: State)
 	s.y, s.vy, s.air, s.fly = 0, 0, false, false -- поймать могли в прыжке, а сцена поимки ставит сани на дорогу
 	S.clear(s, S.ROOM.saved)
 	S.clear(s, S.ROOM.road, "road")
+	if s.lesson then
+		s.lesson.void = true -- препятствие урока убрали
+	end
 end
 
 -- Обычный ход без ускорений и столкновений.
@@ -245,7 +325,7 @@ function S.step(s: State, dt: number, input: Input): { Event }
 		target *= 1.5
 	elseif s.boost > 0 then
 		target *= 1.38
-	elseif s.vine > 0 then
+	elseif s.vine > 0 and not s.mild then
 		target *= 0.6
 	elseif s.mud > 0 then
 		target *= 0.72
@@ -331,6 +411,7 @@ function S.step(s: State, dt: number, input: Input): { Event }
 		end
 	end
 
+	S.school(s, events)
 	S.pieces(s, dt, before, events)
 	S.chase(s, dt, events)
 	S.strike(s, dt, before, events)
@@ -366,6 +447,9 @@ function S.step(s: State, dt: number, input: Input): { Event }
 				-- Поймали посреди удара: встреча окончена здесь же, после спасения её не доигрывают.
 				table.insert(events, { kind = "giant_skip", value = s.giant.id })
 				s.giant = nil
+				if s.lesson and s.lesson.id == "giant" then
+					s.lesson = nil
+				end
 			end
 		end
 	end
@@ -556,6 +640,9 @@ function S.strike(s: State, dt: number, before: number, events: { Event })
 		-- Очень быстрым саням место удара длиннее расчищенного.
 		S.clear(s, S.giantRoom(s, live), "gifts")
 		table.insert(events, { kind = "giant", value = spot.id })
+		if not s.lesson then
+			S.teach(s, { id = "giant", from = -1, to = -1 }, events)
+		end
 		return
 	end
 	g.t += dt
@@ -584,6 +671,11 @@ function S.strike(s: State, dt: number, before: number, events: { Event })
 				if s.nitro > 0 or s.ghost > 0 then
 					s.smashCount += 1
 					table.insert(events, { kind = "giant_smash", value = g.id })
+					if s.lesson and s.lesson.id == "giant" then
+						s.lesson.void = true
+					end
+				elseif spare(s, -1) then
+					table.insert(events, { kind = "giant_soft", value = g.id })
 				elseif s.shields > 0 then
 					s.shields -= 1
 					table.insert(events, { kind = "giant_shield", value = g.id })
@@ -609,6 +701,9 @@ function S.strike(s: State, dt: number, before: number, events: { Event })
 	end
 	-- Разошлись. value: 0 задел, 1 мимо, 2 мимо совсем рядом.
 	s.giant = nil
+	if s.lesson and s.lesson.id == "giant" then
+		S.taught(s, events)
+	end
 	local near = not g.hit and g.gap < S.DODGE.near
 	if near then
 		s.nearCount += 1
@@ -626,6 +721,8 @@ function S.hit(s: State, item: Track.Item, events: { Event })
 	if s.nitro > 0 and not s.race or s.ghost > 0 then -- в гонке рывок это только скорость: насквозь он не проносит
 		s.smashCount += 1
 		table.insert(events, { kind = "smash", item = item })
+	elseif spare(s, item.d) then
+		table.insert(events, { kind = "soft", item = item })
 	elseif s.shields > 0 then
 		s.shields -= 1
 		table.insert(events, { kind = "shield", item = item })
@@ -792,7 +889,7 @@ function S.touch(s: State, item: Track.Item, before: number, events: { Event })
 		elseif item.kind == "vine" then
 			if dx < item.r and s.y < item.h and s.nitro <= 0 and s.ghost <= 0 then
 				s.taken[item.id] = true
-				s.vine = Pieces.VINE
+				s.vine, s.mild = Pieces.VINE, spare(s, item.d)
 				table.insert(events, { kind = "vine", item = item })
 			end
 		elseif item.kind == "portal" then

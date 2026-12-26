@@ -88,7 +88,7 @@ local function begin(r: any, crew: any)
 				Windows.close()
 				Hud.closeResult()
 				Camp.far(false)
-				RunView.begin(false, r.data.seed, r.data.stats, r.data.done, nil, r.data.home, r.data.open, r.data.calm, r.data.marks)
+				RunView.begin(false, r.data.seed, r.data.stats, r.data.done, nil, r.data.home, r.data.open, r.data.calm, r.data.marks, nil, r.data.learn)
 			end)
 		else
 			Camp.far(false)
@@ -125,7 +125,7 @@ Net.On("Pair.Start", function(info: any)
 	local r = info.run
 	Hud.fade(function()
 		Camp.far(false)
-		RunView.begin(false, r.seed, r.stats, r.done, nil, r.home, r.open, r.calm, r.marks, info)
+		RunView.begin(false, r.seed, r.stats, r.done, nil, r.home, r.open, r.calm, r.marks, info, r.learn)
 	end)
 	starting = false
 	Net.Send("Pair.Ready")

@@ -24,6 +24,7 @@ local PairTape = require(script.Parent.PairTape)
 local Man = require(script.Parent.SnowMan)
 local Move = require(script.Parent.SnowMove)
 local Sway = require(script.Parent.Sway)
+local Teach = require(script.Parent.Teach)
 local Path = require(script.Parent.Path)
 local Controls = require(script.Parent.Controls)
 local TrackView = require(script.Parent.TrackView)
@@ -1068,6 +1069,11 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 	UserInputService.MouseIconEnabled = not (free and device == "keys")
 	if not free then
 		return
+	end
+	if landed < 2 then -- новый пассажир: зачем он здесь
+		Teach.tip("aim", { act = "throw" })
+	else
+		Teach.done("aim")
 	end
 	local view = Env.view()
 	if device == "keys" and not Env.test then

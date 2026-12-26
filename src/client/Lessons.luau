@@ -1,11 +1,11 @@
 --!strict
--- Обучение на ходу. Первая встреча с препятствием: время замедляется, на карточке одна строка и клавиша, нужное действие возвращает скорость.
+-- Обучение в первой погоне: время замедляется, на карточке одна строка и клавиша, нужное действие возвращает скорость.
+-- Дальше учит Teach: без замедления, стрелками на самой дороге.
 local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Sim = require(Shared:WaitForChild("Sim"))
 local Track = require(Shared:WaitForChild("Track"))
-local Strike = require(Shared:WaitForChild("Strike"))
 local LANE = require(Shared:WaitForChild("Balance")).LANE
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"))
 local Env = require(script.Parent.Env)
@@ -20,8 +20,7 @@ local Rig = require(script.Parent.Rig)
 
 local Lessons = {}
 -- Действия, которым учим руками: с какого расстояния замедлять и где время почти стоит, пока игрок не нажмёт.
-local DO: { [string]: { from: number, wait: number } } = { steer = { from = 78, wait = 40 }, jump = { from = 47, wait = 27 }, mush = { from = 64, wait = 22 }, duck = { from = 47, wait = 24 } }
--- Больше в заезде ничего не объясняем: карточки про каждую мелочь мешали ехать.
+local DO: { [string]: { from: number, wait: number } } = { steer = { from = 78, wait = 40 }, jump = { from = 47, wait = 27 }, mush = { from = 64, wait = 22 } }
 local PATIENCE = 9
 
 type Lesson = { id: string, item: Track.Item?, real: number, done: boolean }
@@ -31,7 +30,6 @@ local scale = 1
 local card: GuiObject? = nil
 local keys: { GuiObject } = {}
 local mark: Folder? = nil
-local top = 0 -- где висит карточка: в обычном заезде под полосой погони, в первом ей места уступать нечему
 
 local function device(): string
 	local last = UserInputService:GetLastInputType()
@@ -42,8 +40,8 @@ local function device(): string
 end
 
 local CAPS: { [string]: { [string]: { string } } } = {
-	keys = { steer = { "A", "D" }, giant = { "A", "D" }, jump = { "Space" }, duck = { "S" }, mush = { "Shift" } },
-	pad = { steer = { "L" }, giant = { "L" }, jump = { "A" }, duck = { "B" }, mush = { "X" } },
+	keys = { steer = { "A", "D" }, jump = { "Space" }, mush = { "Shift" } },
+	pad = { steer = { "L" }, jump = { "A" }, mush = { "X" } },
 }
 
 local function hide()
@@ -82,14 +80,12 @@ local function show(id: string)
 	for _, cap in caps do
 		wide += math.max(56, Ui.wide(cap, 26) + 34) + 8
 	end
-	local slide = how == "touch" and (id == "steer" or id == "giant")
+	local slide = how == "touch" and id == "steer"
 	if slide then
 		wide = 150
 	end
 	local w = Ui.wide(text, px) + 64 + wide + (if wide > 0 then 14 else 0)
-	-- Великан и метка стоят у середины и справа: его плашка уходит влево и ничего не закрывает.
-	local side = id == "giant"
-	local f = Ui.panel(Hud.top(), if side then UDim2.new(0, 14, 0, Hud.under(top)) else UDim2.new(0.5, 0, 0, Hud.under(top)), UDim2.fromOffset(w, 84), Ui.C.yellow, Vector2.new(if side then 0 else 0.5, 0))
+	local f = Ui.panel(Hud.top(), UDim2.new(0.5, 0, 0, Hud.under(0)), UDim2.fromOffset(w, 84), Ui.C.yellow, Vector2.new(0.5, 0))
 	local x = 28
 	for _, cap in caps do
 		local size = math.max(56, Ui.wide(cap, 26) + 34)
@@ -112,7 +108,7 @@ local function show(id: string)
 end
 
 function Lessons.busy(): boolean
-	return now ~= nil and (DO[(now :: Lesson).id] ~= nil or (now :: Lesson).id == "giant")
+	return now ~= nil
 end
 
 function Lessons.reset()
@@ -124,12 +120,10 @@ end
 local function start(s: Sim.State, id: string, item: Track.Item?)
 	now = { id = id, item = item, real = 0, done = false }
 	show(id)
-	if DO[id] or id == "giant" then
-		if id == "steer" then
-			point(s, item :: Track.Item)
-		end
-		Sound.bend(0.6)
+	if id == "steer" then
+		point(s, item :: Track.Item)
 	end
+	Sound.bend(0.6)
 end
 
 local function finish()
@@ -167,11 +161,6 @@ local function look(s: Sim.State, input: Sim.Input)
 	if s.air or s.nitro > 0 or s.ghost > 0 then
 		return
 	end
-	-- Первый великан: метку на дороге уже видно, а до удара ещё далеко. Волну не объехать, её урок это прыжок.
-	if s.giant and s.giant.t > 0.12 and s.giant.shape ~= "wave" and fresh("giant") then
-		start(s, "giant", nil)
-		return
-	end
 	for index = math.max(0, math.floor(s.d / Track.CHUNK)), math.floor((s.d + 170) / Track.CHUNK) do
 		local items = Sim.chunk(s, index)
 		for _, item in items do
@@ -196,19 +185,13 @@ local function look(s: Sim.State, input: Sim.Input)
 					start(s, id, item)
 					return
 				end
-			elseif item.kind == "bar" then
-				if fresh("duck") and far < DO.duck.from and far > DO.duck.wait then
-					start(s, "duck", item)
-					return
-				end
 			end
 		end
 	end
 end
 
--- Вызывается каждый кадр заезда. real: настоящее время кадра. Возвращает, во сколько раз замедлить игру.
+-- Вызывается каждый кадр первой погони. real: настоящее время кадра. Возвращает, во сколько раз замедлить игру.
 function Lessons.update(real: number, s: Sim.State, input: Sim.Input): number
-	top = if s.intro then 0 else 102
 	if not now then
 		look(s, input)
 	end
@@ -220,25 +203,16 @@ function Lessons.update(real: number, s: Sim.State, input: Sim.Input): number
 		local need = DO[l.id]
 		if need then
 			local item = l.item :: Track.Item
-			local acted = if l.id == "steer" then clear(s, item, s.lane * LANE) and math.abs(s.x - s.lane * LANE) < 7 elseif l.id == "jump" then s.air elseif l.id == "duck" then s.duck > 0 else s.nitro > 0
+			local acted = if l.id == "steer" then clear(s, item, s.lane * LANE) and math.abs(s.x - s.lane * LANE) < 7 elseif l.id == "jump" then s.air else s.nitro > 0
 			want = if far > need.wait * pace(l.id, s) then 0.16 else 0.02
 			if l.id == "steer" and math.abs(s.vx) > 6 then
 				want = 0.6
-			elseif (l.id == "jump" and input.jump) or (l.id == "duck" and input.duck) or (l.id == "mush" and input.nitro) then
+			elseif (l.id == "jump" and input.jump) or (l.id == "mush" and input.nitro) then
 				want, scale = 1, 1
 			elseif l.id == "steer" and input.steer ~= 0 then
 				want, scale = 0.6, 0.6 -- нажал: сани уходят сразу, а не ждут, пока время разгонится
 			end
 			if acted or far < 4 or l.real > PATIENCE then
-				finish()
-				want = 1
-			end
-		elseif l.id == "giant" then
-			-- Время еле идёт, пока сани на метке. Ушёл: дальше почти как обычно, чтобы увидеть сам удар.
-			local g = s.giant
-			local safe = g ~= nil and Strike.clear(g, s.lane * LANE, 0.5)
-			want = if safe then 0.7 elseif math.abs(s.vx) > 6 then 0.5 else 0.2
-			if not g or safe and l.real > 1.4 or l.real > PATIENCE or g.t > Strike.WARN - 0.25 then
 				finish()
 				want = 1
 			end
