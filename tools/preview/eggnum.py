@@ -17,11 +17,11 @@ def cf(x):
     return np.array(x[:3], float), np.array(x[3:12], float).reshape(3, 3)
 def load(name):
     kind, size, at, rows, memo = {}, {}, {}, [], {}
-    def cloud(i, seat):
-        key = (kind[i], tuple(size[i]))
+    def cloud(i, seat, step=0.2):
+        key = (kind[i], tuple(size[i]), step)
         if key not in memo:
             m, part = kind[i][2:].split('/'); v = KITS[m.replace('hot_', '')]['m'][part]
-            memo[key] = dense((np.array(v['p'], float).reshape(-1, 3) * size[i]).reshape(-1, 3, 3), 0.2)
+            memo[key] = dense((np.array(v['p'], float).reshape(-1, 3) * size[i]).reshape(-1, 3, 3), step)
         p, R = at[i]; X = memo[key] @ R.T + p
         return X if seat is None else X[np.abs(X - seat).max(1) < 6]
     for n, line in enumerate(open(name + '.jsonl')):
@@ -47,13 +47,18 @@ def load(name):
                 out[b] = (-inside.min(), np.linalg.norm(np.maximum(L, 0), axis=1).min())
             return out
         whole = q['mode'] in ('grab', 'hold', 'air', 'catch', 'lost') or q['mode'] == 'hatch' and len(shell) > 25
+        egg = deep(np.concatenate([cloud(i, None) for i in shell])) if shell and whole else None
+        for b in ('LeftHand', 'RightHand', 'LeftLowerArm', 'RightLowerArm') if egg else ():  # зазор меряется мелкой сеткой: крупная врёт на 0.1
+            if egg[b][1] > 0.02 and egg[b][1] < 0.5:
+                p, R, h = body[b]; L = np.concatenate([cloud(i, None, 0.05) for i in shell if np.linalg.norm(at[i][0] - p) < 2.5] or [np.zeros((1, 3)) + 99])
+                egg[b] = (egg[b][0], min(egg[b][1], np.linalg.norm(np.maximum(np.abs((L - p) @ R) - h, 0), axis=1).min()))
         S = np.concatenate([cloud(i, seat) for i in sled]) if sled else None; inside = None
         if S is not None and shell and whole:  # яйцо в санях: точка саней ближе к середине яйца, чем скорлупа в ту же сторону
             e = np.array(q['egg'][:3]); C = np.concatenate([cloud(i, None) for i in shell]) - e; r = np.linalg.norm(C, axis=1); C, r = C[r > 0.6] / r[r > 0.6, None], r[r > 0.6]
             X = S - e; d = np.linalg.norm(X, axis=1); X, d = X[(d < 2) & (d > 1e-3)], d[(d < 2) & (d > 1e-3)]
             inside = max((float(r[c > 0.985].mean() if (c > 0.985).any() else 0) - k for k, c in zip(d, (X / d[:, None]) @ C.T)), default=-1.0) if len(X) else -1.0
         hull = next((at[i] for i in sled if kind[i].endswith('/Body__Skin')), None)
-        rows.append(dict(n=n, inside=inside, hull=hull, q=q, body=body, egg=deep(np.concatenate([cloud(i, None) for i in shell])) if shell and whole else None, sled=deep(np.concatenate([cloud(i, seat) for i in sled])) if sled else None))
+        rows.append(dict(n=n, inside=inside, hull=hull, q=q, body=body, egg=egg, sled=deep(np.concatenate([cloud(i, seat) for i in sled])) if sled else None))
     return rows
 def report(name, full):
     F = load(name); n = np.array([f['n'] for f in F]); q = [f['q'] for f in F]; t = np.array([x['t'] for x in q]); dt = np.median(np.diff(t))

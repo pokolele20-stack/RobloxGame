@@ -75,8 +75,9 @@ local function aside()
 		cam.CFrame = CFrame.lookAt((at * CFrame.new(5 * x, 2.4, 6.5)).Position, (at * CFrame.new(0, 0.6, 0.9)).Position)
 		return
 	end
-	cam.FieldOfView = 46
-	cam.CFrame = CFrame.lookAt((at * CFrame.new(13 * x, 2.5, 6)).Position, (at * CFrame.new(0, 1, 0.8)).Position)
+	local high = string.find(what, "catch") ~= nil -- яйцо взлетает на восемь стадов
+	cam.FieldOfView = if high then 54 else 46
+	cam.CFrame = CFrame.lookAt((at * CFrame.new((if high then 15 else 13) * x, 2.5, 6)).Position, (at * CFrame.new(0, if high then 4.6 else 1, 0.8)).Position)
 end
 -- Пометки для замера (tools/preview/eggnum.py): где чьи части, чем друг держится, что по замыслу происходит.
 local Egg, Shell = mod("EggRide"), mod("EggShell")
