@@ -34,11 +34,11 @@ type Deck = { feet: Vector3, right: number?, push: Vector3, rest: Vector3, lean:
 local DECK: { [string]: Deck } = {
 	sled_start = { feet = V3(1.12, 4.87, 3.6), push = V3(0.6, 3.66, 4.55), rest = V3(2.85, 5.6, 3.3), lean = 0.5 },
 	sled_husky = { feet = V3(1.1, 6.2, 3), push = V3(0.6, 5.05, 3.85), rest = V3(2.99, 7, 3.45), lean = -0.2 },
-	sled_moss = { feet = V3(0.6, 5.2, 4.55), right = 5.75, push = V3(0.5, 4.55, 5.05), rest = V3(2.81, 6.42, 3.54), lean = 0.7 },
+	sled_moss = { feet = V3(0.55, 5.3, 4.65), right = 5.87, push = V3(0.5, 4.55, 5.05), rest = V3(2.81, 6.42, 3.54), lean = 0.7 },
 	sled_crystal = { feet = V3(1, 6.05, 5.62), right = 6.2, push = V3(0.6, 4.75, 6.4), rest = V3(2.88, 6.35, 5.72), lean = -0.2 },
 	sled_sun = { feet = V3(0.95, 6.2, 3.65), push = V3(0.6, 4.85, 4.6), rest = V3(3.09, 6.72, 3.98), lean = 0.5 },
 	sled_candy = { feet = V3(1, 6.85, 3.4), push = V3(0.6, 5.2, 4.35), rest = V3(3.01, 6.99, 3.89), lean = 0.5 },
-	sled_lava = { feet = V3(0.65, 5.5, 2.85), push = V3(0.4, 4.65, 4.45), rest = V3(2.94, 6.33, 2.99), lean = 0.9 },
+	sled_lava = { feet = V3(0.65, 5.6, 2.7), push = V3(0.25, 4.85, 4.5), rest = V3(2.94, 6.33, 2.99), lean = 0.9 },
 	sled_shroom = { feet = V3(1.05, 6.75, 3.25), right = 6.95, push = V3(0.6, 6.75, 4.3), rest = V3(2.83, 7.62, 2.59), lean = 0.7 },
 	sled_comet = { feet = V3(0.85, 6.8, 3.2), push = V3(0.6, 5.9, 3.75), rest = V3(2.81, 7.75, 2.4), lean = 1.1 },
 	sled_yeti = { feet = V3(0.7, 7, 4.2), push = V3(0.6, 5.2, 4.5), rest = V3(2.9, 7.64, 3.9), lean = 1.1 },

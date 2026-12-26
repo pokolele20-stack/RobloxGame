@@ -221,6 +221,7 @@ do
 		end
 		return nil
 	end)
+	if s.foe and s.foe.back and not s.foe.over then backs += 1 end -- заезд кончился, пока отбитая летела обратно
 	check("глыбу отбивают один раз и вовремя", foes > 0 and early == 0 and backs == foes, `{foes}, рано {early}, у каюра {backs}`)
 	check("отбитая глыба одна и та же у каюра и на сервере", math.abs(Runs.sim(a).d - s.d) < 1 and math.abs(Runs.sim(a).aid - s.aid) < 0.5, `{math.floor(s.d)}`)
 	check("чего нет в ответах, не принято", not call(b, "Pair.Bat", 4).ok and not call(b, "Pair.Bat", 9).ok)
