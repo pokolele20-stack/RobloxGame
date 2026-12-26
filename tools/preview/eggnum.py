@@ -85,9 +85,10 @@ def report(name, full):
     lone = [x['mode'] in ('grab', 'hold', 'catch') and not set(x['hold'].values()) & {'toss', 'loft', 'wait'} and not any(h in TOUCH for h in x['hold'].values()) for x in q]
     print('яйцо в руках, а не держит ни одна: ' + (', '.join(f'{n[a]}-{n[b]}' for a, b in runs(lone)) or 'таких кадров нет'))
     worst('тело в скорлупе', [(d[0], f['n'], SHORT[b]) for f in F if f['egg'] for b, d in f['egg'].items()], 0.15)
+    early = lambda f: f['q']['mode'] == 'roll' and f['q']['u'] < 0.3  # позу ещё ведёт обычный код игры
     base = {b: np.median([f['sled'][b][0] for f in F[-4:]]) for b in SHORT} if F[-1]['sled'] else {}
-    worst('тело в санях сверх обычной посадки', [(f['sled'][b][0] - max(0, base.get(b, 0)), f['n'], SHORT[b]) for f in F if f['sled'] for b in SHORT], 0.15)
-    print('  обычная посадка: ' + ', '.join(f'{SHORT[b]} {v:.2f}' for b, v in base.items() if v > 0.05))
+    worst('тело в санях сверх обычной посадки', [(f['sled'][b][0] - max(0, base.get(b, 0)), f['n'], SHORT[b]) for f in F if f['sled'] and not early(f) for b in SHORT], 0.15)
+    print('  обычная посадка: ' + ', '.join(f'{SHORT[b]} {v:.2f}' for b, v in base.items() if v > 0.05) + '; до начала сцены худшее ' + f"{max((f['sled'][b][0] for f in F if f['sled'] and early(f) for b in SHORT), default=0):.2f}")
     worst('яйцо в санях', [(f['inside'], f['n'], 'яйцо') for f in F if f['inside'] is not None], 0.15)
     feet = {'LF': 'LeftFoot', 'RF': 'RightFoot'}; slide, hang = [], []
     for l, b in feet.items():

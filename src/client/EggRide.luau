@@ -599,6 +599,9 @@ local function stand(m: Me, root: CFrame)
 		end
 		Kit.hold(c, limb, key, root * at, { up = root:VectorToWorldSpace(up or V3(0, 1, 0)), soft = soft, lift = lift })
 	end
+	if not c.pal.knees and m.how == 2 and (m.mode == "air" or m.mode == "catch") then
+		return -- R6 складывается пополам сидя
+	end
 	local last = if m.how == 1 then 0.86 elseif m.how == 2 then 1 else 0.92
 	if m.how < 4 and (m.mode == "air" and m.arc > 0.42 or m.mode == "catch" and m.t < last) then
 		for i, limb in { "LF", "RF" } do
@@ -633,7 +636,7 @@ local function stand(m: Me, root: CFrame)
 		local near_, far = if side < 0 then "LF" else "RF", if side < 0 then "RF" else "LF"
 		local h, t = m.reach, if m.mode == "grab" then m.t else 0
 		local x = if h < 0.07 or t > 1.28 then 0.3 elseif t > 0.4 or h < 0.3 then -0.6 else -1.2 -- переступает к краю вслед за тазом: иначе нога тянула бы его назад
-		put(far, "far" .. x, over(side, V3(x, m.nest[3] - (if x < -1 then 0.08 elseif x < 0 then 0.06 else 0), m.nest[4])), if t > 0 then 0.24 else 0.3, 0.2)
+		put(far, "far" .. x, over(side, V3(x, m.nest[3] - (if x < -1 then 0.08 elseif x < 0 then 0.06 else 0), m.nest[4])), 0.24, 0.2)
 		if t > 0.5 or h < 0.17 then
 			local out = t > 0 and t < 1.02
 			put(near_, if out then "edge" else "ledge", over(side, V3(if out then -1.42 else -0.75, m.nest[3] - (if out then 0.07 else 0), m.nest[4])), 0.28, 0.2)
@@ -963,7 +966,7 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 				if m.t < 0.13 then -- руки раскидало
 					for i, limb in { "LH", "RH" } do
 						local sign = i * 2 - 3
-						Kit.hold(c, limb, "open", (if i == 1 then l else rh) + body:VectorToWorldSpace(if i == 1 then V3(-1.1, 0.1, -0.9) else V3(0.1, 0.45, -1.2)), { soft = 0.05 })
+						Kit.hold(c, limb, "open", (if i == 1 then l else rh) + body:VectorToWorldSpace(if i == 1 then V3(-1.5, 0.15, -0.7) else V3(0.1, 0.45, -1.2)), { soft = 0.05 })
 					end
 					return
 				end
@@ -1009,7 +1012,7 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 					local lead, rear = if w > 0 then "RH" else "LH", if w > 0 then "LH" else "RH"
 					local mine = if w > 0 then rh else l
 					if u > 0.42 then
-						Kit.hold(c, rear, "post", root * over(w, POST + rise), { soft = 0.3, lift = 1.1, free = u < 0.9 }) -- через верх спинки
+						Kit.hold(c, rear, "post", root * over(w, POST + rise), { soft = 0.3, lift = 1.45, free = u < 0.9 }) -- через верх спинки
 					end
 					if near > 0.3 then
 						Kit.hold(c, lead, "loft", spot + root:VectorToWorldSpace(over(w, V3(0.12, ARM - under(m) - 0.04 - 0.5 * open * (1 - near), 0))), { soft = 0.2 })
@@ -1092,7 +1095,7 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 						end
 					elseif t > 0.22 and t < 0.44 then
 						-- Соскользнуло с пальцев, подпрыгнуло: рука ждёт под ним.
-						Kit.hold(c, limb, "loft", root * (way.spot(w, m.half, 0, 0) + over(w, V3(0.12, ARM - under(m) - 0.9, -0.1))), { soft = 0.05 })
+						Kit.hold(c, limb, "loft", root * (way.spot(w, m.half, 0, 0) + over(w, V3(0.12, ARM - under(m) - 1.02, -0.1))), { soft = 0.05 })
 					else
 						local from = track(onto({ { 0, V3(0, -1, 0) }, { 0.6, V3(0, -1, 0) } }, GRIP, AFTER), t)
 						palm(m, limb, shoulder, body, egg, { soft = 0.05, free = t > 0.6, to = lay(w, from, t - AFTER, CLASP4), bias = 1 - ease((t - 1.62) / 0.36) })
@@ -1191,15 +1194,22 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 			put[2] = max(put[2], if m.mode == "air" then (up - 0.1) * ease((m.arc - 0.3) / 0.22) else (up - 0.25) * (1 - ease((m.t - 0.6) / 0.3)))
 		end
 	end
+	if not d.knees and m.how == 2 and (m.mode == "air" or m.mode == "catch") then
+		put[2] *= 0.25 -- складывается пополам сидя: прямые ноги под согнутым телом некуда деть
+	end
 	put[2] += upright(m)
 	if not d.knees and m.mode ~= "roll" then
-		-- Прямые ноги R6 сидя лежат на задке, а не уходят в него.
-		local sits = (1 - clamp(put[2] / 0.4, 0, 1)) * (1 - clamp(abs(put[1]) / 0.8, 0, 1))
+		-- Прямые ноги R6 сидя лежат на задке. Встаёт рывком: пятки скользят по краю, корпус наклонён вперёд, от спинки.
+		local on = 1 - clamp(abs(put[1]) / 0.8, 0, 1)
+		local rise_ = clamp(put[2] / max(0.5, (stood(m))), 0, 1)
 		for i = 1, 2 do
-			goal[i] += max(0, 1.56 - goal[i]) * sits
+			goal[i] += max(0, math.acos(rise_) - goal[i]) * on
 		end
+		local half_ = sin(pi * rise_) * on
+		goal[11] += 0.3 * half_
+		put[3] -= 0.35 * half_
 	end
-	put[3] -= 0.9 * max(0, -goal[11]) -- за спиной спинка саней: откидывается, подав таз от неё
+	put[3] -= (if d.knees then 0.9 else 1.7) * max(0, -goal[11]) -- за спиной спинка саней: откидывается, подав таз от неё. R6 целиком, от самых бёдер
 	m.c.mark.fast, m.c.mark.turns = 10.4, 10
 	local shell = if m.mode == "roll" or m.mode == "lost" or m.pop then nil else m.shell
 	-- Локтям мешают скорлупа и, пока он висит за бортом, сами сани. outer: с какой стороны висит.
