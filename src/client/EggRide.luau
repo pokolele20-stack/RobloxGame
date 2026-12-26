@@ -68,6 +68,7 @@ local function onto(keys: { any }, more: { any }, late: number, side: number?): 
 	end
 	return out
 end
+local FLING = V3(1.15, 1, 0.45) -- держаться не за что: вторая рука отлетает к саням и вверх, уравновешивает
 local MAIN = 1.35 -- большая дуга, секунд
 
 type Key = { any } -- время, место
@@ -1093,6 +1094,8 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 					local mine = if w > 0 then rh else l
 					if u > 0.42 and bar then
 						Kit.hold(c, rear, "post", root * over(w, (bar :: Vector3) + rise + V3(-0.1, 0.68, 0) * (1 - ease((u - 0.82) / 0.12))), { soft = 0.3, lift = 1.45, free = u < 0.9 }) -- через верх спинки и ложится на неё сверху
+					elseif u > 0.42 then
+						Kit.hold(c, rear, "sway", (if w > 0 then l else rh) + root:VectorToWorldSpace(over(w, FLING + V3(0.2 * sin(u * 9), 0.15 * cos(u * 11), 0))), { soft = 0.16, free = true })
 					end
 					if near > 0.3 then
 						Kit.hold(c, lead, "loft", spot + root:VectorToWorldSpace(over(w, V3(0.12, ARM - under(m) - 0.04 - 0.5 * open * (1 - near), 0))), { soft = 0.2 })
@@ -1170,6 +1173,8 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 					if limb ~= lead then
 						if t < 0.6 and bar then
 							Kit.hold(c, limb, "post", root * over(w, (bar :: Vector3) + rise), { soft = 0.1 })
+						elseif t < 0.6 then
+							Kit.hold(c, limb, "sway", shoulder + root:VectorToWorldSpace(over(w, FLING + V3(0.25 * sin(t * 13), 0.3 * hit, 0))), { soft = 0.14, free = true })
 						elseif t > 0.8 then
 							palm(m, limb, shoulder, body, egg, { key = if t < 1.13 then "wait" else nil, gap = 0.6 * (1 - ease((t - 0.98) / 0.15)), soft = 0.16, free = held(t - AFTER) > 0.3, to = lay(w, track(HELP, t - AFTER), t - AFTER, ASSIST), bias = 1 - ease((t - 1.62) / 0.36) })
 						end
@@ -1287,7 +1292,7 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 	put[2] += upright(m)
 	if d.knees and m.how < 4 and m.mode == "air" then
 		-- Встаёт на задок: колени проходят над краем, у длинноногого выше и дальше от спинки.
-		local over_ = gate(m.arc, 0.34, 0.66, 0.1, 0.12) * (0.07 + 0.45 * clamp(m.legs - 2.95, 0, 0.7))
+		local over_ = gate(m.arc, 0.08, 0.66, 0.17, 0.12) * (0.07 + 0.6 * clamp(m.legs - 2.95, 0, 0.6))
 		put[2] += over_
 		put[3] -= 0.7 * over_
 	end
