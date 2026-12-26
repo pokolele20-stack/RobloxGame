@@ -21,6 +21,7 @@ local function start()
 	check("вместе", board2().ok) call(a, "Pair.Ready") call(b, "Pair.Ready") now += 5
 	local r = last(a, "Pair.Start").run
 	local me = pilot(a, Sim.new(r.seed, r.stats, r.intro, r.done, r.home, r.open, r.calm))
+	Foe.begin(me.s)
 	return me
 end
 -- Обе копии сразу у горки: ехать до неё незачем.
@@ -74,6 +75,14 @@ check("хозяин сзади кидает и попадает", count(b, "Pair
 now += 1 local own = count(a, "Pair.Help") call(b, "Pair.Hit", 2) check("из-за руля не попасть", count(a, "Pair.Help") == own)
 step(you, { help = 2 }) for _ = 1, 20 do step(you) end
 check("сторож молчит", calm())
+-- Глыба после смены: отбивает хозяин, он теперь сзади
+if you.reel.n > 0 then send(you) end
+for _, x in { you.s, Runs.sim(a) } do x.foe = { id = 77, zone = x.zone, t = Foe.HIT, d = x.d, over = false } end
+helped = count(b, "Pair.Help") call(b, "Pair.Bat", 8) check("из-за руля глыбу не отбить", count(b, "Pair.Help") == helped and count(a, "Pair.Help") == own)
+call(a, "Pair.Bat", 8) check("хозяин сзади отбил глыбу", count(b, "Pair.Help") == helped + 1 and last(b, "Pair.Help") == 8)
+step(you, { help = 8 }) while not you.s.foe.over do step(you) end if you.reel.n > 0 then send(you) end
+check("отбитая глыба одна у всех", Runs.sim(a).foe.over and Runs.sim(a).foe.back == 8 and Runs.sim(a).aid == you.s.aid and calm(), (select(2, calm())))
+for _, x in { you.s, Runs.sim(a) } do x.foe = nil end
 -- Обратно на второй горке
 hill = Hills.list[2] climb(you) you.s.nearCount += 7 Runs.sim(a).nearCount += 7
 local back = change(you)
@@ -131,6 +140,7 @@ for _, way in { "прыгнул", "пропал", "спас" } do
 	end
 	table.clear(signals) cash, had = Cur.Get(a, "Coins"), Cur.Get(b, "Coins") local d = Runs.sim(a).d
 	if way == "прыгнул" then r = call(a, "Pair.Leave") check("прыжок хозяина", r.ok and r.data == true, r.code) elseif way == "пропал" then Runs.leave(a) else call(a, "Pair.Jump") end
+	check(way .. ": глыб больше не кидают", last(b, "Pair.Help") == Foe.ALONE, last(b, "Pair.Help"))
 	check(way .. ": друг едет дальше", Runs.isRunning(b) and Runs.sim(b) ~= nil and b:GetAttribute("Running") == true and last(b, "Pair.Wheel") == you.reel.part and b:GetAttribute("Ride") ~= nil, last(b, "Pair.Wheel"))
 	if way ~= "пропал" then
 		now += 500 r = call(a, "Run.Finish", me.reel.part, buffer.create(8)) check(way .. ": итог хозяина на этом месте", r.ok and r.data.distance == math.floor(d) and Cur.Get(a, "Coins") - cash == r.data.coins, r.code or r.data.distance)
