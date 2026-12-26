@@ -518,7 +518,7 @@ function Pan.pose(d: Double.Double, dt: number, sit: Film.Flat, root: CFrame, pa
 		return (if how then read(how.keys, k, c.from) else read(BEFORE, k))[AT.y] * squat
 	end)
 	-- Тело: сидя на своём месте, стоя над ногами.
-	local at = seat * CFrame.new(v("x"), high, -(deck.feet.Z - hind.Z) * st + v("z")) * A(0, v("yaw"), 0) * A(v("pitch"), 0, v("roll"))
+	local at = seat * CFrame.new(v("x"), high, -(deck.feet.Z - hind.Z) * st + v("z")) * A(0, v("yaw"), 0) * A(v("pitch"), 0, v("roll") * (if stiff then 0.3 else 1))
 	local pose: any = table.move(p, 1, 14, 1, {} :: { number })
 	pose[15], pose[16] = 0, 0
 	-- Дышит и держит равновесие: ни одна поза не стоит на месте.
