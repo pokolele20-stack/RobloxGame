@@ -1,6 +1,7 @@
 --!strict
 -- Сани на двоих: каюр едет обычный заезд (Runs), пассажир видит его по той же ленте и кидается снежками.
 -- Попадание засчитывает сервер, каюр вписывает его в свою ленту, и оба экрана получают один и тот же заезд.
+-- На горке они могут поменяться местами. driver это всегда хозяин саней: заезд, рекорд и монеты его. Рулит и пишет ленту wheel. Подробно в docs/swap.md.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -10,6 +11,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared.Balance)
 local Rules = require(Shared.Pair)
 local Tape = require(Shared.Tape)
+local Hills = require(Shared.Hills)
+local Sim = require(Shared.Sim)
 local Zones = require(Shared.Zones)
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
 local LF = ServerScriptService:WaitForChild("LihFolk")
@@ -23,7 +26,10 @@ local Duels = require(script.Parent.Duels)
 local T = Net.T
 local Pairs = {}
 
-type Pair = { driver: Player, guest: Player, built: number, ready: { [Player]: boolean }, on: boolean, hits: number, heads: number, last: number, saved: boolean, gone: boolean } -- gone: уже не в санях, и ему заплачено
+type Pair = { driver: Player, guest: Player, built: number, ready: { [Player]: boolean }, on: boolean, hits: number, heads: number, last: number, saved: boolean, gone: boolean, -- gone: уже не в санях, и ему заплачено
+	wheel: Player, own: number, heard: number, want: { [Player]: number }, deal: number? } -- кто рулит, сколько раз попал хозяин, когда пришла лента, кто на какой горке просит поменяться и на какой уже решено
+local QUIET, STUCK = 5, 60 -- столько секунд друг за рулём может молчать на ходу и столько, пока сани пойманы
+local SCENE = 5 -- смена мест длится не дольше
 local FILM = 14 -- через столько после прыжка пассажир свободен, даже если его экран об этом не сказал
 local pairs: { [Player]: Pair } = {} -- по каюру и по пассажиру
 
@@ -31,8 +37,24 @@ local function free(pair: Pair)
 	pairs[pair.driver], pairs[pair.guest] = nil, nil
 	Runs.held[pair.guest] = nil
 	pair.guest:SetAttribute("Running", false)
-	pair.guest:SetAttribute("Rides", nil)
-	pair.driver:SetAttribute("Pal", nil)
+	for _, who in { pair.guest, pair.driver } do
+		who:SetAttribute("Rides", nil)
+		who:SetAttribute("Pal", nil)
+		who:SetAttribute("Ride", nil)
+	end
+end
+local function rear(pair: Pair): Player
+	return if pair.wheel == pair.driver then pair.guest else pair.driver
+end
+-- Кто где сидит, соседи узнают по атрибутам. Ride: за рулём чужих саней, чьих и каких.
+local function seats(pair: Pair)
+	local front, back, host = pair.wheel, rear(pair), pair.driver
+	front:SetAttribute("Rides", nil)
+	front:SetAttribute("Pal", Duels.id(back))
+	front:SetAttribute("Ride", if front == host then nil else `{Duels.id(host)}|{host:GetAttribute("Team") or ""}|{host:GetAttribute("Sled") or "sled_start"}`)
+	back:SetAttribute("Pal", nil)
+	back:SetAttribute("Ride", nil)
+	back:SetAttribute("Rides", Duels.id(front))
 end
 
 function Pairs.begin(driver: Player, guest: Player, world: number): boolean
@@ -40,12 +62,11 @@ function Pairs.begin(driver: Player, guest: Player, world: number): boolean
 	if not r.ok then
 		return false
 	end
-	local pair: Pair = { driver = driver, guest = guest, built = Runs.now(), ready = {}, on = false, hits = 0, heads = 0, last = 0, saved = false, gone = false }
+	local pair: Pair = { driver = driver, guest = guest, built = Runs.now(), ready = {}, on = false, hits = 0, heads = 0, last = 0, saved = false, gone = false, wheel = driver, own = 0, heard = 0, want = {}, deal = nil }
 	pairs[driver], pairs[guest] = pair, pair
 	Runs.held[guest] = true
 	guest:SetAttribute("Running", true)
-	guest:SetAttribute("Rides", Duels.id(driver))
-	driver:SetAttribute("Pal", Duels.id(guest))
+	seats(pair)
 	Push("Pair.Start"):Fire(driver, { run = r.data, drive = true, id = Duels.id(guest), name = guest.DisplayName })
 	Push("Pair.Start"):Fire(guest, { run = r.data, drive = false, id = Duels.id(driver), name = driver.DisplayName, team = driver:GetAttribute("Team"), sled = driver:GetAttribute("Sled") })
 	return true
@@ -79,10 +100,32 @@ local function pay(pair: Pair, s: any)
 	Push("Pair.End"):Fire(guest, { coins = coins, distance = far, hits = pair.hits, heads = pair.heads, name = pair.driver.DisplayName, gate = s.done, saved = pair.saved, gone = pair.gone })
 end
 
+-- Хозяин вышел, пока рулил друг: тот едет дальше на его санях, а платят ему как пассажиру. leap: хозяин напоследок прыгнул на хранителя.
+local function lend(pair: Pair, run: any, leap: boolean): boolean
+	local guest = pair.guest
+	local ride = guest:GetAttribute("Ride")
+	local part = Runs.lend(pair.driver, run, guest, function(s)
+		pay(pair, s)
+	end)
+	if not part then
+		return false
+	end
+	free(pair)
+	guest:SetAttribute("Running", true)
+	guest:SetAttribute("Ride", ride)
+	Push("Pair.Off"):Fire(guest, leap)
+	Push("Pair.Wheel"):Fire(guest, part)
+	return true
+end
+
 -- Заезд каюра кончился.
 local function closed(driver: Player, run: any)
+	driver:SetAttribute("Ride", nil)
 	local pair = pairs[driver]
 	if not pair or pair.driver ~= driver then
+		return
+	end
+	if pair.on and pair.wheel == pair.guest and not run.ending and lend(pair, run, false) then
 		return
 	end
 	free(pair)
@@ -92,7 +135,14 @@ local function closed(driver: Player, run: any)
 end
 -- Пассажир прыгнул на хранителя, который поймал сани. Ему платят сразу.
 local function save(pair: Pair)
-	if pair.on and not pair.gone and pair.hits >= Rules.NEED and Runs.save(pair.driver) then
+	if pair.on and pair.wheel == pair.guest then
+		-- Прыгает хозяин: его заезд кончается здесь, итог он заберёт сам (Run.Finish).
+		if pair.hits + pair.own >= Rules.NEED and Runs.save(pair.driver) then
+			Push("Pair.Save"):Fire(pair.driver)
+			Push("Pair.Save"):Fire(pair.guest)
+			lend(pair, nil, true)
+		end
+	elseif pair.on and not pair.gone and pair.hits + pair.own >= Rules.NEED and Runs.save(pair.driver) then
 		pair.saved = true
 		away(pair)
 		Push("Pair.Save"):Fire(pair.driver)
@@ -104,13 +154,31 @@ end
 -- lost: игрок ушёл из игры. Возвращает, будет ли прыжок.
 local function leave(guest: Player, lost: boolean?): boolean
 	local pair = pairs[guest]
-	if not pair or pair.guest ~= guest then
+	if pair and pair.on and guest == pair.driver and pair.wheel == pair.guest then
+		local leap = not lost and Runs.help(guest, 4)
+		if lend(pair, nil, leap) then
+			return leap
+		end
+		-- Заезд уже кончился сам, доигрывать нечего.
+		free(pair)
+		pay(pair, Runs.sim(guest))
+		return false
+	elseif not pair or pair.guest ~= guest then
 		return false
 	elseif pair.gone then
 		free(pair)
 		return false
 	end
 	local s = Runs.sim(pair.driver)
+	if pair.on and pair.wheel == guest then
+		-- Друг бросил поводья: их подхватывает хозяин.
+		free(pair)
+		Runs.turn(pair.driver, nil)
+		Push("Pair.Off"):Fire(pair.driver, false)
+		Push("Pair.Wheel"):Fire(pair.driver, Runs.swap(pair.driver, true))
+		pay(pair, s)
+		return false
+	end
 	local leap = pair.on and not lost and Runs.help(pair.driver, 4)
 	if leap then
 		away(pair)
@@ -124,6 +192,40 @@ local function leave(guest: Player, lost: boolean?): boolean
 		Runs.leave(pair.driver) -- заезд не начался: каюр тоже остаётся в лагере
 	end
 	return leap
+end
+
+-- Кто-то из двоих просит поменяться местами. Попросили оба, и до обрыва ещё есть время: каюр получает право вписать обмен в ленту.
+local function swap(player: Player)
+	local pair = pairs[player]
+	local s = if pair and pair.on and not pair.gone then Runs.sim(pair.driver) else nil
+	-- Каюр на своём экране чуть впереди серверной копии: он мог уже въехать на горку.
+	local hill = if s then Hills.over(s.d, s.d + s.v * 0.7) else nil
+	if not pair or not s or not hill or s.d > hill.crest or s.wild or s.giant or s.caught or s.swap or pair.deal == hill.id then
+		return
+	end
+	pair.want[player] = hill.id
+	if pair.want[pair.driver] == hill.id and pair.want[pair.guest] == hill.id then
+		pair.deal = hill.id
+		Runs.swap(pair.driver)
+		Push("Pair.Swap"):Fire(pair.driver, true)
+		Push("Pair.Swap"):Fire(pair.guest, true)
+	else
+		Push("Pair.Swap"):Fire(if player == pair.driver then pair.guest else pair.driver, false)
+	end
+end
+-- Решено ли меняться: с этой секунды и до земли снежки не в счёт, вписать их в ленту уже некому.
+local function busy(pair: Pair): boolean
+	local s = Runs.sim(pair.driver)
+	local hill = if s and pair.deal then Hills.list[pair.deal] else nil
+	return hill ~= nil and s ~= nil and (s.swap ~= nil or s.d < hill.lip)
+end
+-- Упряжка коснулась земли: ленту теперь пишет другой.
+local function hand(pair: Pair)
+	pair.wheel = rear(pair)
+	pair.heard = Runs.now() + SCENE
+	pair.deal = nil
+	Runs.turn(pair.driver, if pair.wheel == pair.guest then pair.guest else nil)
+	seats(pair)
 end
 
 local function go(pair: Pair)
@@ -140,19 +242,24 @@ function Pairs.tick()
 			-- Кто-то так и не загрузился: заезд не начался, оба остаются в лагере.
 			Runs.leave(pair.driver)
 			Push("Pair.Off"):Fire(pair.driver)
+		elseif player == pair.guest and pair.on and pair.wheel == player then
+			local s = Runs.sim(pair.driver)
+			if s and not (s.done or s.quit) and Runs.now() - pair.heard > (if s.caught then STUCK else QUIET) then
+				leave(player, true) -- у друга пропала связь: хозяин не ждёт
+			end
 		end
 	end
 end
 
 function Pairs.Init()
 	Duels.ride = Pairs.begin
-	for _, name in { "Pair.Start", "Pair.Go", "Pair.Tape", "Pair.Thrown", "Pair.Help", "Pair.Called", "Pair.Off", "Pair.End", "Pair.Save" } do
+	for _, name in { "Pair.Start", "Pair.Go", "Pair.Tape", "Pair.Thrown", "Pair.Help", "Pair.Called", "Pair.Off", "Pair.End", "Pair.Save", "Pair.Swap", "Pair.Wheel" } do
 		Push(name)
 	end
 	Runs.Closed:Connect(closed)
 	Runs.Called:Connect(function(driver: Player)
 		local pair = pairs[driver]
-		if pair and pair.driver == driver then
+		if pair and pair.driver == driver and not pair.gone then
 			Push("Pair.Called"):Fire(pair.guest)
 		end
 	end)
@@ -175,8 +282,25 @@ function Pairs.Init()
 		args = { T.integer(1, 1e5), Tape.valid },
 		handler = function(player: Player, part: number, b: buffer)
 			local pair = pairs[player]
-			if Runs.feed(player, part, b) and pair and pair.driver == player then
-				Push("Pair.Tape"):Fire(pair.guest, part, b)
+			if not pair then
+				Runs.feed(player, part, b)
+				return
+			elseif pair.wheel ~= player then
+				return -- поводья уже не у него
+			end
+			local s = Runs.sim(pair.driver)
+			local hands = if s then s.hands else 0
+			local good, foul = Runs.feed(pair.driver, part, b)
+			if good then
+				pair.heard = math.max(pair.heard, Runs.now())
+				Push("Pair.Tape"):Fire(rear(pair), part, good)
+			end
+			if foul then
+				leave(player, true)
+				return
+			end
+			if s and s.hands ~= hands and not pair.gone then
+				hand(pair)
 			end
 		end,
 	})
@@ -186,8 +310,8 @@ function Pairs.Init()
 		args = { T.integer(0, 4), T.number(-4, 4), T.number(-4, 4) },
 		handler = function(player: Player, kind: number, x: number, y: number)
 			local pair = pairs[player]
-			if pair and pair.guest == player and not pair.gone then
-				Push("Pair.Thrown"):Fire(pair.driver, kind, x, y)
+			if pair and rear(pair) == player and not pair.gone then
+				Push("Pair.Thrown"):Fire(pair.wheel, kind, x, y)
 			end
 		end,
 	})
@@ -197,13 +321,17 @@ function Pairs.Init()
 		handler = function(player: Player, kind: number)
 			local pair = pairs[player]
 			local now = Runs.now()
-			if not pair or pair.guest ~= player or pair.gone or now - pair.last < Rules.COOL * 0.6 or not Runs.help(pair.driver, kind) then
+			if not pair or rear(pair) ~= player or pair.gone or now - pair.last < Rules.COOL * 0.6 or busy(pair) or not Runs.help(pair.driver, kind) then
 				return
 			end
 			pair.last = now
-			pair.hits += 1
-			pair.heads += if kind == 2 then 1 else 0
-			Push("Pair.Help"):Fire(pair.driver, kind)
+			if player == pair.guest then
+				pair.hits += 1
+				pair.heads += if kind == 2 then 1 else 0
+			else
+				pair.own += 1 -- хозяину за снежки не платят, но прыгнуть на хранителя они дают
+			end
+			Push("Pair.Help"):Fire(pair.wheel, kind)
 		end,
 	})
 	Net.Listen("Pair.Jump", {
@@ -211,11 +339,12 @@ function Pairs.Init()
 		args = {},
 		handler = function(player: Player)
 			local pair = pairs[player]
-			if pair and pair.guest == player then
+			if pair and rear(pair) == player then
 				save(pair)
 			end
 		end,
 	})
+	Net.Listen("Pair.Ask", { rate = { burst = 3, perSecond = 1 }, args = {}, handler = swap })
 	Net.Handle("Pair.Leave", {
 		rate = { burst = 3, perSecond = 0.5 },
 		args = {},
@@ -223,7 +352,7 @@ function Pairs.Init()
 			return Net.ok(leave(player))
 		end,
 	})
-	-- Почему слушаем дважды, написано в Runs. Уход каюра закрывает заезд, а тот сам отпускает пассажира.
+	-- Почему слушаем дважды, написано в Runs. Уход каюра закрывает заезд, а тот сам отпускает пассажира или отдаёт ему сани.
 	local function listen()
 		Players.PlayerRemoving:Connect(function(player: Player)
 			leave(player, true)

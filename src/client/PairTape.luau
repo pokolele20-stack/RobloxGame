@@ -49,6 +49,39 @@ local function peek(r: Reel): (number?, Sim.Input?)
 	return Tape.read(b, r.frame)
 end
 
+-- С какого куска продолжать ленту, когда всё пришедшее сыграно.
+function PT.part(r: Reel): number
+	peek(r)
+	return r.part
+end
+-- Куски от part и дальше уже не в счёт: ленту с этого места пишет другой.
+function PT.drop(r: Reel, part: number)
+	for k in r.parts do
+		if k >= part then
+			r.parts[k] = nil
+		end
+	end
+end
+-- Смена мест. В полёте с горки никто не рулит, поэтому каюр на обрыве пишет в ленту весь полёт сразу, до касания земли: оба экрана показывают его как угодно медленно,
+-- а друг, который дальше рулит, получил все кадры заранее. Возвращает номер куска и сам кусок.
+function PT.flight(tape: Tape.Reel, s: Sim.State): (number, buffer)
+	local far = Sim.copy(s)
+	while far.swap and tape.n < Tape.MOST do
+		local dt, input = Tape.write(tape, 0, 1 / 60, { steer = 0, jump = false, nitro = false })
+		Tape.ride(far, dt, input)
+	end
+	return Tape.cut(tape, far)
+end
+
+-- Сани стоят на последнем сыгранном кадре: с него ленту продолжает писать этот игрок.
+function PT.rest(r: Reel, s: Sim.State)
+	local real = r.real
+	if real then
+		s.d, s.x, s.y = real.d, real.x, real.y
+		r.real = nil
+	end
+end
+
 -- Сани встают на своё место между кадрами. Физика продолжит с настоящего.
 local function draw(r: Reel, s: Sim.State)
 	local over = r.play - r.at
@@ -61,13 +94,11 @@ local function draw(r: Reel, s: Sim.State)
 	s.y = if s.air then math.max(0, s.y + s.vy * over) else s.y
 end
 
--- dt: сколько прошло в игре, с замедлениями сцен: их экран пассажира ставит сам, там же, где и каюр.
-function PT.step(r: Reel, s: Sim.State, dt: number, react: (Sim.State, { Sim.Event }) -> ())
-	local real = r.real
-	if real then
-		s.d, s.x, s.y = real.d, real.x, real.y
-		r.real = nil
-	end
+-- dt: сколько прошло в игре, с замедлениями сцен: их экран пассажира ставит сам, там же, где и каюр. exact: ход ленты ведёт сцена, запас не выравнивать.
+-- Руль перешёл к другому: на этом кадре показ останавливается, дальше решает RunView.
+function PT.step(r: Reel, s: Sim.State, dt: number, react: (Sim.State, { Sim.Event }) -> (), exact: boolean?)
+	PT.rest(r, s)
+	local hands = s.hands
 	-- Запас сглажен: куски приходят порциями, и ход саней не должен дышать вместе с ними. Мало: чуть медленнее, много: чуть быстрее.
 	-- Давно ничего не пришло: каюр пойман или у ворот, остаток доигрывается обычным ходом.
 	r.since += dt
@@ -77,7 +108,7 @@ function PT.step(r: Reel, s: Sim.State, dt: number, react: (Sim.State, { Sim.Eve
 	if r.since < 0.28 then
 		rate *= math.min(1, left / 0.1) -- вот-вот кончится: сани плавно тормозят, а не встают столбом
 	end
-	r.play = math.min(r.buf, r.play + dt * rate)
+	r.play = math.min(r.buf, r.play + dt * (if exact then 1 else rate))
 	while not (s.done or s.quit or r.ended) do
 		local long, input = peek(r)
 		if not long or not input or r.at + long > r.play + 1e-6 then
@@ -92,6 +123,9 @@ function PT.step(r: Reel, s: Sim.State, dt: number, react: (Sim.State, { Sim.Eve
 		Tape.ride(s, long, input, react)
 		if s.caught then
 			r.play = math.max(r.play, r.at)
+			break
+		elseif s.hands ~= hands then
+			r.play = r.at
 			break
 		end
 	end

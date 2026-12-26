@@ -51,8 +51,13 @@ type Run = {
 	time: number, steps: number, heard: number, halted: boolean, ending: boolean, told: { [string]: boolean }, -- время ленты, запас шагов, когда пришёл кусок, лента остановлена, ждём последние куски, о чём уже сообщено
 	help: { number }, aid: number, -- сколько попаданий пассажира ещё не сыграно, по видам, и на сколько всего они отбросят хранителя
 	marks: { Snow.Mark }, mark: number, dug: { Snow.Mark }, -- ноги у дороги (Fallen): какие есть, какая следующая, какие откопаны
+	swap: number, -- сколько меток смены мест (Sim.Input.swap) можно вписать в ленту
+	away: Player?, good: number, own: Count, base: Count, -- кто рулит вместо хозяина и сколько кадров его последнего куска годится; что хозяин набрал сам до последней смены и сколько было в этот миг
+	loan: ((Sim.State) -> ())?, -- сани чужие, их хозяин вышел раньше: за дорогу платит Pairs
 	asked: boolean, called: { [number]: number }, -- открывал ли игрок покупку зова; какой по счёту зов был бесплатным и каким до него был день бесплатного
 }
+-- Мастерство и дорога того, кто рулит. far: самое дальнее место, где рулил хозяин.
+type Count = { near: number, smash: number, coins: number, combo: number, trip: number, far: number }
 local active: { [Player]: Run } = {}
 local MAX_RUN = 900
 local FRIEND = -2 -- метка в called: спас друг
@@ -61,6 +66,7 @@ local AHEAD = 1 -- на столько секунд лента может обо
 -- Сделал сцену короче, уменьши и здесь, иначе честные ленты остановятся. Сверяет tools/test/ride.luau.
 Runs.SCENES = { out = 2.35, catch = 2.1, border = 0.8 }
 local OUT, CATCH, BORDER = Runs.SCENES.out, Runs.SCENES.catch, Runs.SCENES.border
+local FLIGHT = 3 -- смена мест: весь полёт с горки уходит в ленту сразу, на обрыве
 local LATE = 60 -- на столько секунд честная лента отстаёт, только если игру свернули
 local STEPS, SPARE = 1000, 10000 -- шагов физики в секунду (хватает и экрану без ограничения кадров) и сколько их копится, пока сеть молчит
 local HOLD = 40 -- сколько кусков ждут пропавший и сколько их может прийти разом после обрыва связи
@@ -191,30 +197,90 @@ function Runs.reroll(name: string): boolean
 	return true
 end
 
+-- Свежий счёт хозяина. Рулил друг: его впритирку, серии и метры хозяину не идут, иначе заданий и рекорда добивался бы кто-то другой.
+local function zero(from: number): Count
+	return { near = 0, smash = 0, coins = 0, combo = 0, trip = 0, far = from }
+end
+local function count(run: Run)
+	local s, own, was = run.sim, run.own, run.base
+	local now = { near = s.nearCount, smash = s.smashCount, coins = s.coinCount, combo = s.topCombo, trip = s.d - s.from, far = s.d }
+	if not run.away then
+		for _, key in { "near", "smash", "coins", "trip" } do
+			(own :: any)[key] += (now :: any)[key] - (was :: any)[key]
+		end
+		own.combo = if now.combo > was.combo then now.combo else own.combo
+		own.far = s.d
+	end
+	run.base = now
+end
+-- Руль перешёл к другу (other) или вернулся к хозяину.
+function Runs.turn(player: Player, other: Player?)
+	local run = active[player]
+	if run then
+		count(run)
+		run.away = other
+	end
+end
+-- Разрешает вписать в ленту одну метку смены мест. fresh: писать будет другой, с куска, который отдаёт функция.
+function Runs.swap(player: Player, fresh: boolean?): number
+	local run = active[player]
+	if not run then
+		return 1
+	end
+	run.swap = 1
+	if fresh then
+		table.clear(run.later)
+	end
+	return run.next
+end
+-- Хозяин вышел, а друг едет на его санях дальше: у друга своя копия заезда, итог хозяина на этом месте. Возвращает, с какого куска друг пишет ленту.
+function Runs.lend(host: Player, run: Run?, guest: Player, loan: (Sim.State) -> ()): number?
+	run = run or active[host]
+	if not run or run.halted or run.sim.done or run.sim.quit then
+		return nil
+	end
+	local new = table.clone(run)
+	new.sim, new.loan, new.away, new.gift, new.freeUsed, new.asked, new.marks, new.mark, new.dug, new.told = Sim.copy(run.sim), loan, nil, false, false, false, {}, 1, {}, {}
+	new.help, new.later, new.called, new.revives = table.clone(run.help), {}, {}, run.sim.revives
+	if run.called[run.revives] == FRIEND and run.revives > run.sim.revives then -- хозяин прыгнул сам: спасение ещё не вписано в ленту
+		new.revives += 1
+		new.called[new.revives] = FRIEND
+	end
+	new.swap = 1
+	run.halted = true
+	Runs.held[guest] = nil
+	active[guest], P.trail[guest] = new, run.window
+	guest:SetAttribute("Running", true)
+	return new.next
+end
+
 local function suspect(player: Player, run: Run, kind: string, detail: string)
 	if not run.told[kind] then
 		run.told[kind] = true
-		Runs.Suspect:Fire(player, kind, detail)
+		Runs.Suspect:Fire(run.away or player, kind, detail) -- в ответе тот, кто рулит
 	end
 end
 
 -- Проигрывает кусок. Чего настоящая игра не пишет, то останавливает ленту: засчитано всё, что было до этого места.
 local function play(player: Player, run: Run, b: buffer)
 	local s, now = run.sim, Runs.now()
+	local hands = s.hands
 	run.steps = math.min(SPARE, run.steps + (now - run.heard) * STEPS)
 	run.heard = now
-	local function halt(kind: string, detail: string)
-		run.halted = true
+	run.good = Tape.frames(b)
+	local function halt(i: number, kind: string, detail: string)
+		run.halted, run.good = true, i
 		suspect(player, run, kind, detail)
 	end
 	for i = 0, Tape.frames(b) - 1 do
 		local dt, input = Tape.read(b, i)
 		if not dt then
-			return halt("bad", `кадр {i}`)
+			return halt(i, "bad", `кадр {i}`)
 		end
 		run.time += dt
-		if run.time + OUT + s.revives * CATCH > now - run.started + AHEAD then
-			return halt("fast", `{math.floor(run.time)} с ленты за {math.floor(now - run.started)} с`)
+		if run.time + OUT + s.revives * CATCH > now - run.started + AHEAD + (if s.swap then FLIGHT else 0) then
+			run.time -= dt
+			return halt(i, "fast", `{math.floor(run.time)} с ленты за {math.floor(now - run.started)} с`)
 		end
 		if input.revive and s.revives >= run.revives then
 			input.revive = false
@@ -227,6 +293,13 @@ local function play(player: Player, run: Run, b: buffer)
 				input.help = nil
 				suspect(player, run, "help", "никто не кидал")
 			end
+		end
+		if input.swap then
+			if run.swap < 1 then
+				input.swap = nil
+				suspect(player, run, "help", "местами не менялись")
+			end
+			run.swap = 0
 		end
 		if input.gift then
 			local data = P.get(player)
@@ -244,7 +317,10 @@ local function play(player: Player, run: Run, b: buffer)
 			table.insert(run.dug, mark)
 		end)
 		if run.steps < 0 then
-			return halt("rate", `кадров в куске {Tape.frames(b)}`)
+			return halt(i + 1, "rate", `кадров в куске {Tape.frames(b)}`)
+		end
+		if s.hands ~= hands then -- дальше ленту пишет другой
+			break
 		end
 	end
 	-- Готовую ленту можно подобрать перебором и сдать потом. Свёрнутая игра выглядит так же, поэтому это только строка в журнал.
@@ -278,7 +354,7 @@ Runs.take = take
 function Runs.lane(sim: Sim.State): Run
 	return {
 		seed = sim.seed, started = 0, stats = sim.stats, intro = false, event = 0, freeUsed = true, revives = 0, window = 0, asked = false, called = {},
-		sim = sim, gift = false, next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {}, marks = {}, mark = 1, dug = {}, help = { 0, 0, 0, 0 }, aid = 0,
+		sim = sim, gift = false, next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {}, marks = {}, mark = 1, dug = {}, help = { 0, 0, 0, 0 }, aid = 0, swap = 0, away = nil, good = 0, own = zero(0), base = zero(0), loan = nil,
 	}
 end
 
@@ -300,10 +376,16 @@ function Runs.go(player: Player)
 		run.started, run.heard = Runs.now(), Runs.now()
 	end
 end
--- Кусок ленты заезда вдвоём. Возвращает, пошёл ли он в счёт.
-function Runs.feed(player: Player, part: number, b: buffer): boolean
+-- Кусок ленты заезда вдвоём. Возвращает, пошёл ли он в счёт. Чужой за рулём прислал негодное: в счёт идёт начало куска, лента не остановлена, а руль у него пора забрать (второе значение).
+function Runs.feed(player: Player, part: number, b: buffer): (buffer?, boolean)
 	local run = active[player]
-	return run ~= nil and not run.intro and take(player, run, part, b) and not run.halted
+	if not run or run.intro or not take(player, run, part, b) then
+		return nil, false
+	elseif run.halted and run.away then
+		run.halted, run.steps = false, STEPS
+		return Tape.clip(b, run.good), true
+	end
+	return if run.halted then nil else b, false
 end
 
 -- Откопал чьи-то ноги: монеты себе, а если их хозяин на этом сервере, то и ему.
@@ -346,6 +428,10 @@ local function settle(player: Player, run: Run): Net.Result
 		else
 			keepCall(player, data)
 		end
+	end
+	if run.loan then
+		run.loan(s) -- не свои сани: ни рекорда, ни яиц, ни заданий
+		return Net.fail("Loan")
 	end
 	if trip < SHORT then
 		return Net.fail("NoRun")
@@ -405,18 +491,21 @@ local function settle(player: Player, run: Run): Net.Result
 		Fallen.add(player.DisplayName, player.UserId, distance, s.x)
 	end
 	local _, earned = Currency.Earn(player, "Coins", (Balance.distanceCoins(distance, s.from) + s.coins * (1 + run.stats.coins) + digs(player, run)) * sky.coins / P.weather().coins, "run")
-	local best = distance > data.Best
-	data.Best = math.max(data.Best, distance)
+	count(run)
+	local own = run.own
+	local far = math.min(distance, math.floor(own.far)) -- рекорд: докуда рулил сам
+	local best = far > data.Best
+	data.Best = math.max(data.Best, far)
 	data.Runs += 1
-	Leaderboard.Add(player, "Week", trip)
+	Leaderboard.Add(player, "Week", math.min(trip, math.floor(own.trip)))
 	if s.caught or s.done then -- настоящий заезд кончается только поимкой или закрытыми воротами: сто метров и прыжок с саней дела не закрывают
 		Quests.report(player, "run", 1)
 	end
-	Quests.report(player, "distance", trip)
-	Quests.report(player, "pickup", s.coinCount)
-	Quests.report(player, "near", s.nearCount)
-	Quests.report(player, "smash", s.smashCount)
-	Quests.report(player, "combo", s.topCombo)
+	Quests.report(player, "distance", math.min(trip, math.floor(own.trip)))
+	Quests.report(player, "pickup", own.coins)
+	Quests.report(player, "near", own.near)
+	Quests.report(player, "smash", own.smash)
+	Quests.report(player, "combo", own.combo)
 	Pets.fillNests(player)
 	return Net.ok({ coins = earned, eggs = kept, lost = lost, distance = distance, trip = trip, best = best, gate = if s.done then s.zone + 1 else nil, wild = caught, lost_pet = escaped[player] })
 end
@@ -463,6 +552,7 @@ local function start(player: Player, home: number?, pal: Player?): Net.Result
 		event = if event > os.time() then event else 0, freeUsed = false, revives = 0, window = P.window(), asked = false, called = {},
 		sim = Sim.new(seed, stats, intro, done, home, open, calm), gift = not (data.Settings.l_mush or data.Settings.gift),
 		next = 1, later = {}, time = 0, steps = STEPS, heard = Runs.now(), halted = false, ending = false, told = {}, marks = marks, mark = 1, dug = {}, help = { 0, 0, 0, 0 }, aid = 0,
+		swap = 0, away = nil, good = 0, own = zero(Balance.startAt(home :: number)), base = zero(0), loan = nil,
 	}
 	P.trail[player] = P.window()
 	P.Away:Fire(player)
@@ -490,9 +580,11 @@ local function finish(player: Player, part: number, b: buffer): Net.Result
 		return Net.ok({ intro = true, coins = 100, eggs = { "egg_snow" }, distance = 0, best = false })
 	end
 	run.ending = true
-	take(player, run, part, b)
+	if not run.away then -- за рулём друг: всё, что он написал, уже здесь
+		take(player, run, part, b)
+	end
 	local wait = os.clock() + LOST
-	while run.next <= part and not run.halted and os.clock() < wait do
+	while run.next <= part and not run.halted and not run.away and os.clock() < wait do
 		task.wait()
 	end
 	-- Пока ждали, заезд мог закрыться выходом или новым стартом.
@@ -525,7 +617,7 @@ function Runs.Init()
 		args = { T.integer(1, 1e5), Tape.valid },
 		handler = function(player: Player, part: number, b: buffer)
 			local run = active[player]
-			if run and not run.intro then
+			if run and not run.intro and not run.away then
 				take(player, run, part, b)
 			end
 		end,
