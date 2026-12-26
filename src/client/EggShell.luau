@@ -161,7 +161,7 @@ end
 function Shell.step(e: Shell, dt: number, heat: number)
 	e.t += dt
 	e.heat += (heat - e.heat) * (1 - exp(-dt * 6))
-	local glow = clamp(0.34 + 0.2 * e.heat + (0.06 + 0.12 * e.heat) * sin(e.t * (5 + 7 * e.heat)), 0, 0.75)
+	local glow = clamp(0.2 + 0.18 * e.heat + (0.06 + 0.12 * e.heat) * sin(e.t * (5 + 7 * e.heat)), 0, 0.5)
 	e.glow.FillTransparency = if e.open then math.min(1, e.glow.FillTransparency + dt * 5) else 1 - glow
 	e.light.Brightness = if e.open then math.max(0, e.light.Brightness - dt * 6) else 1 + 3 * glow
 	for i = #e.chunks, 1, -1 do
