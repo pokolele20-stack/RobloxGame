@@ -253,14 +253,6 @@ local function loom(o: any, q: number, rear: number)
 	o.jaw -= 0.95 * up - 0.55 * see
 	o.spread += 0.8 * up
 end
-local function reel(o: any, q: number, k: number)
-	local e = gate(q, 0, 0.32, 0.07, 0.32) * k
-	o.pitch += 0.15 * e
-	o.head += 0.4 * e
-	o.neck += 0.14 * e
-	o.jaw -= 0.8 * e
-	o.chest += 0.15 * e
-end
 -- Кадры почти одинаковы: спереди слева, ближе, потом общий план броска.
 local function shots(list: { { any } }): { any }
 	local out = {}
@@ -1462,21 +1454,59 @@ do
 end
 
 ---------------------------------------------------------------------------
--- 8. Тараск: закрыл собой солнце на его спине, и тот заснул. Проснулся, втянул в пасть, икнул
+-- 8. Тараск: закрыл собой солнце на его спине, и тот заснул. Проснулся, втягивает: друг повис на носу, сорвался и улетел в пасть. Икота
 ---------------------------------------------------------------------------
 do
-	local JUMP, SUN, BACK, WAKE, SUCK, SNAP, THROW = 0.4, 0.98, 2.75, 3.6, 3.95, 4.4, 5.35
-	-- Лежит на чёрном шаре животом, спиной к камере. Кость шара крутится, поэтому поворот берётся от хранителя.
-	local function top(c: Kit.Scene): CFrame
-		local up = c.rig.scale
-		local out: Vector3 = c.stand:VectorToWorldSpace(V3(-0.5, 0.62, -0.6)) -- к камере и вверх
-		local p = c.rig:node("Sun").Position + V3(0, 2.79 * up, 0) + out * (1.49 * up + 0.4)
-		return CFrame.lookAt(p, p - out, c.stand:VectorToWorldSpace(V3(0.35, 1, -0.3)) :: Vector3)
+	local JUMP, SUN, SLIP, BACK, NOSE, WAKE = 0.42, 1.08, 1.34, 2.38, 3.2, 3.6
+	local SUCK, HANG, LOSE, SNAP, THROW = 3.92, 4.12, 4.42, 4.54, 5.35
+	local HITCH = { 1.72, 1.9, 2.08 }
+	local HIC = { 4.82, 5.06 }
+	local FOOT_L, FOOT_R = spot("Head", 0.6, 2.27, -9.1, V3(0.3, 0.88, -0.36)), spot("Head", -0.6, 2.27, -9.1, V3(-0.3, 0.88, -0.36))
+	local FIST_L, FIST_R = spot("Head", 0.55, 4.55, -6.75), spot("Head", -0.55, 4.55, -6.75)
+	local EDGE_L, EDGE_R = spot("Head", 0.6, 0.35, -12.45), spot("Head", -0.6, 0.35, -12.45)
+	-- Насколько сполз по шару, в радианах: сорвался, потом три рывка вверх.
+	local function slid(q: number): number
+		local up = 0
+		for _, b in HITCH do
+			up += ease((q - b) / 0.13) / 3
+		end
+		return 0.62 * clamp((q - SLIP) / 0.24, 0, 1) ^ 2 * (1 - up)
+	end
+	-- Рамка на солнце: центр шара, спиной к камере, лицом в шар. down: на сколько ниже верхней точки.
+	local function ball(c: Kit.Scene, down: number): (Vector3, CFrame)
+		local out = CFrame.lookAt(Vector3.zero, c.stand:VectorToWorldSpace(V3(0.3, -0.75, 0.75)), c.stand.UpVector)
+		return on(c, "Sun", 0, 6.5, 0).Position, out * A(down, 0, 0)
+	end
+	local function belly(c: Kit.Scene, down: number, high: number): CFrame
+		local at, turn = ball(c, down)
+		return CFrame.new(at + turn * V3(0, 0, 3.25 * c.K + 0.62 + high)) * turn
+	end
+	-- Обнимает шар: рука и нога крест-накрест перехватывают на каждом рывке.
+	local function cling(c: Kit.Scene, limb: string, side: number, high: number, wide: number, odd: boolean)
+		local q, step = c.q, 0
+		for i, b in HITCH do
+			if q > b - 0.1 and (i % 2 == 1) == odd then
+				step = i
+			end
+		end
+		local down = slid(q)
+		if step > 0 then
+			down = slid(HITCH[step] + 0.13) - 0.12
+		elseif q > HITCH[1] - 0.1 then
+			down = slid(HITCH[1] - 0.1)
+		end
+		local at, turn = ball(c, down)
+		local n = V3(wide * side, high, 1).Unit
+		Kit.hold(c, limb, step, at + turn * (n * (3.25 * c.K + 0.05)), { soft = 0.1, lift = 0.35, up = turn * n })
 	end
 	Ways.void_tarasque = {
 		throw = THROW, back = 4, steep = 1.6,
 		land = function(c: Kit.Scene): CFrame
-			return Kit.snout(c, 0, 3.9, -0.5)
+			return Kit.mount(c, "Head", 0, 5.0, -8.9)
+		end,
+		strike = function(c: Kit.Scene, k: number)
+			Kit.grip(c, "LH", FIST_L, { soft = 0.02, k = k })
+			Kit.grip(c, "RH", FIST_R, { soft = 0.02, k = k })
 		end,
 		clean = function(c: Kit.Scene)
 			Kit.hide(c, false)
@@ -1484,15 +1514,17 @@ do
 		body = function(c: Kit.Scene, o: any, foot: any)
 			local q = c.q
 			loom(o, q, 0.14)
-			reel(o, q, 0.8)
+			blow(o, q, 0, 0.8)
+			o.head -= 0.14 * Kit.shock(q, JUMP, 6, 12)
+			o.lift -= 0.04 * Kit.shock(q, SUN, 6, 11) -- шлёпнулся ему на солнце: присел
 			-- Стемнело: зевает во всю пасть, голова опускается, засыпает стоя.
-			local yawn = gate(q, SUN + 0.15, 1.75, 0.3, 0.25)
+			local yawn = gate(q, SUN + 0.12, 1.75, 0.3, 0.25)
 			o.jaw -= 1.15 * yawn
 			o.head += 0.35 * yawn
 			o.ears -= 0.5 * yawn
-			local nap = gate(q, 1.75, WAKE, 0.55, 0.08)
-			o.neck -= 0.32 * nap
-			o.head -= 0.22 * nap
+			local nap = gate(q, 1.7, WAKE, 0.55, 0.08)
+			o.neck -= 0.24 * nap
+			o.head += 0.06 * nap
 			o.lift -= (0.07 + 0.02 * sin(q * 3.4)) * nap
 			o.tilt += 0.16 * nap
 			o.ears -= 0.6 * nap
@@ -1500,71 +1532,151 @@ do
 			if q > 1.35 and q < WAKE then
 				o.blink = true
 			end
+			o.head -= 0.1 * Kit.shock(q, NOSE, 6, 12)
+			-- Очнулся: уши торчком, скосился на того, кто стоит на носу.
 			o.ears += 0.9 * gate(q, WAKE, SUCK, 0.05, 0.2)
+			o.head -= 0.1 * gate(q, WAKE + 0.06, SUCK, 0.12, 0.1)
 			-- Втягивает: пасть настежь, грудь раздувается.
-			local suck = gate(q, SUCK - 0.12, SNAP - 0.03, 0.12, 0.04)
+			local suck = gate(q, SUCK - 0.1, SNAP - 0.03, 0.14, 0.04)
 			o.jaw -= 1.2 * suck
-			o.head += 0.2 * suck + 0.03 * sin(q * 60) * suck
+			o.head += -0.22 * suck + 0.03 * sin(q * 60) * suck
 			o.chest += 0.2 * suck
 			o.slide += 0.05 * suck
-			o.head -= 0.28 * kick(q, SNAP, 6)
+			o.ears -= 0.4 * suck
+			o.head -= 0.3 * Kit.shock(q, SNAP, 6, 12)
 			-- Икает: два раза мелко, на третьем друг вылетает через голову назад.
-			for i, b in { 4.75, 5.02 } do
-				o.head += 0.35 * kick(q, b, 9)
-				o.lift += 0.05 * kick(q, b, 9)
-				o.ears += 0.5 * kick(q, b, 7)
+			for _, b in HIC do
+				o.head += 0.3 * Kit.shock(q, b, 8, 15)
+				o.neck += 0.12 * Kit.shock(q, b + 0.04, 7, 13)
+				o.lift += 0.05 * Kit.shock(q, b, 8, 15)
+				o.ears += 0.5 * Kit.shock(q, b + 0.05, 6, 15)
 			end
-			local wind = gate(q, 5.12, THROW - 0.07, 0.12, 0.05)
+			local wind = gate(q, 5.14, THROW - 0.07, 0.12, 0.05)
 			o.head -= 0.3 * wind
-			local out = gate(q, THROW - 0.07, THROW + 0.35, 0.06, 0.4)
+			o.lift -= 0.04 * wind
+			local out = gate(q, THROW - 0.09, THROW + 0.1, 0.09, 0.4)
 			o.head += 0.8 * out
 			o.neck += 0.5 * out
 			o.pitch += 0.16 * out
 			o.jaw -= 1.1 * out
-			o.lift += 0.08 * out
+			o.lift += 0.06 * out
 		end,
 		pal = function(c: Kit.Scene): (any, CFrame)
-			Kit.hide(c, c.q > SNAP + 0.03 and c.q < THROW - 0.03)
+			Kit.hide(c, c.q > SNAP and c.q < THROW - 0.03)
+			local function hugs()
+				cling(c, "LH", -1, 0.55, 0.5, true)
+				cling(c, "RH", 1, 0.55, 0.5, false)
+				cling(c, "LF", -1, -0.72, 0.5, false)
+				cling(c, "RF", 1, -0.72, 0.5, true)
+			end
+			local HUG = Kit.flat({ hip = { 0.6, 0.6 }, knee = { 0.6, 0.6 }, arm = { 2.0, 2.0 }, folds = { 0.4, 0.4 }, wide = { 0.8, 0.8 }, lean = 0.15, neck = 0.1 })
+			-- На носу. back: спиной к нему, лицом к саням, и левая нога у него тогда со стороны −x.
+			local function toes(z: number, back: boolean, step: number)
+				for side = -1, 1, 2 do
+					local walk = math.max(0, sin(step * pi * 2 + side * pi / 2))
+					local at = z + 0.35 * cos(step * pi * 2 + side * pi / 2) * (if step % 1 > 0 then 1 else 0)
+					Kit.grip(c, if (side < 0) == back then "LF" else "RF", spot("Head", 0.55 * side, 2.35 + 0.5 * (z + 9) + 0.5 * (at - z) + 0.45 * walk * (if step % 1 > 0 then 1 else 0), at, V3(0.3 * side, 0.88, -0.36)), { soft = 0.08 })
+				end
+			end
 			return Kit.play(c, {
 				{ from = 0, go = function(_, s)
-					return Kit.STAND, Kit.snout(c, 0, 3.9, -0.5)
+					Kit.grip(c, "LF", FOOT_L, { soft = 0.1 })
+					Kit.grip(c, "RF", FOOT_R, { soft = 0.1 })
+					local dip, go = ease((s - 0.14) / 0.14), clamp((s - JUMP + 0.1) / 0.1, 0, 1) ^ 2
+					return mix(mix(Kit.HOLD, Kit.CROUCH, dip), Kit.PUSH, go), Kit.mount(c, "Head", 0, 4.6 - 0.4 * dip + 1.1 * go, -9)
 				end },
-				{ from = JUMP, soft = 0.05, go = function(_, s)
-					local a = (c.mark.hop or c.at) :: CFrame
-					c.mark.hop = a
-					local u = clamp(s / (SUN - JUMP), 0, 1)
-					return mix(Kit.PUSH, Kit.STAR, ease((u - 0.4) / 0.4)), CFrame.new(Kit.arc(a.Position, top(c).Position, u, 7 * c.K)) * c.stand.Rotation * A(0, pi, 0)
-				end },
-				{ from = SUN, soft = 0.08, go = function(_, s) -- распластался на солнце, обнял руками и ногами
-					return Kit.flat({ hip = { 0.75 + 0.08 * sin(s * 3), 0.6 }, knee = { 0.5, 0.35 }, arm = { 0.95, 0.8 + 0.08 * sin(s * 3) }, folds = { 0.45, 0.45 }, wide = { 1.15, 1.15 }, lean = 0.1, neck = 0, turn = 1.1 }), top(c)
-				end },
-				{ from = BACK, soft = 0.05, go = function(_, s) -- на цыпочках обратно, палец у губ
-					local walk = 1 - ease((s - 0.5) / 0.15)
-					local w = s * 14
-					local tip = Kit.flat({ hip = { 0.35 + 0.45 * walk * sin(w), 0.35 - 0.45 * walk * sin(w) }, knee = { 0.6, 0.6 }, arm = { 0.8, 1.6 }, folds = { 0.6, 2.2 }, wide = { 0.9, -0.15 }, lean = 0.12, neck = 0.05, turn = 0.35 * sin(s * 5) })
-					local scared = gate(c.q, WAKE + 0.02, 99, 0.08)
-					local to = Kit.snout(c, 0, 5.4 - 0.2 * ease(s / 0.6) + 0.25 * math.abs(sin(w)) * walk, -1 + 0.8 * ease(s / 0.6)) * A(0, pi * (1 - scared), 0)
-					local a = (c.mark.back or c.at) :: CFrame -- с солнца на нос прыжком через гриву
-					c.mark.back = a
-					local u = clamp(s / 0.5, 0, 1)
-					if u < 1 then
-						return mix(Kit.TUCK, tip, ease((u - 0.6) / 0.4)), CFrame.new(Kit.arc(a.Position, to.Position, u, 7 * c.K)) * a.Rotation:Lerp(to.Rotation, u)
+				{ from = JUMP, soft = 0, go = function(_, s) -- длинный прыжок через гриву
+					local at, u = Kit.hop(c, "hop", belly(c, 0, 0), s, SUN - JUMP)
+					if u > 0.98 then
+						hugs()
 					end
-					return mix(tip, Kit.STAR, 0.8 * scared), to
+					return mix(mix(Kit.PUSH, Kit.SOAR, ease(u / 0.35)), mix(Kit.STAR, HUG, ease((u - 0.8) / 0.2)), ease((u - 0.45) / 0.35)), at
 				end },
-				{ from = SUCK, soft = 0.16, go = function(_, s) -- засасывает ногами вперёд, гребёт прочь
-					local u = clamp((s - 0.12) / (SNAP - SUCK - 0.12), 0, 1) ^ 2
-					local mouth = on(c, "Jaw", 0, 2.4, -7)
-					local out = mouth * CFrame.new(0, 2.5 * (1 - u), -8 * c.K * (1 - u) + 5 * c.K * u) * A(-pi / 2 + 0.35, 0, 0)
-					local w = c.q * 26
-					return Kit.flat({ hip = { -0.2 + 0.3 * sin(w), -0.2 - 0.3 * sin(w) }, knee = { 0.4, 0.4 }, arm = { 2.6 + 0.5 * sin(w), 2.6 - 0.5 * sin(w) }, folds = { 0.3, 0.3 }, wide = { 0.35, 0.35 }, lean = -0.3, neck = 0.4 }), out
+				{ from = SUN, soft = 0, go = function(_, s) -- распластался на солнце, сполз, вскарабкался, оглянулся: спит?
+					local q = c.q
+					hugs()
+					local splat = math.max(0, Kit.shock(s, 0, 9, 12))
+					local pull = 0
+					for _, b in HITCH do
+						pull += gate(q, b, b + 0.1, 0.05, 0.1)
+					end
+					local peek = gate(q, 2.12, 2.32, 0.08, 0.08)
+					local go = ease((q - BACK + 0.14) / 0.12)
+					local side = sin((q - HITCH[1]) * pi / 0.18) * gate(q, HITCH[1], HITCH[3], 0.1, 0.12)
+					local pose = Kit.flat({ hip = { 0.6 + 0.4 * side, 0.6 - 0.4 * side }, knee = { 0.6 + 0.4 * side, 0.6 - 0.4 * side }, arm = { 2.0, 2.0 }, folds = { 0.4, 0.4 }, wide = { 0.8, 0.8 }, lean = 0.15 - 0.3 * pull, neck = 0.1 + 0.3 * pull, turn = 1.0 * peek + 0.3 * side, twist = 0.2 * side })
+					return pose, belly(c, slid(q), 0.05 - 0.2 * splat + 0.35 * go) * A(0, 0, 0.12 * side)
+				end },
+				{ from = BACK, soft = 0, go = function(_, s) -- оттолкнулся ногами и прыгнул назад на нос, с разворотом
+					local pad = Kit.mount(c, "Head", 0, 4.75, -8.9)
+					local to = CFrame.new(pad.Position) * pad.Rotation * A(0, pi, 0)
+					local at, u = Kit.hop(c, "back", to, s, NOSE - BACK)
+					if u > 0.97 then
+						toes(-9, true, 0)
+					end
+					return mix(mix(Kit.STAR, Kit.TUCK, 0.7 * ease((u - 0.22) / 0.25)), Kit.STAND, ease((u - 0.6) / 0.35)), at
+				end },
+				{ from = NOSE, soft = 0, go = function(_, s) -- присел, замер, на цыпочках к краю, палец у губ
+					local q = c.q
+					local walk = clamp((s - 0.1) / 0.34, 0, 1)
+					local z = -9 - 0.8 * walk
+					toes(z, true, walk * 0.999)
+					local land = math.max(0, Kit.shock(s, 0, 8, 11))
+					local w = sin(walk * pi * 2)
+					local tip = Kit.flat({ hip = { 0.35 + 0.35 * w, 0.35 - 0.35 * w }, knee = { 0.55 + 0.2 * w, 0.55 - 0.2 * w }, arm = { 0.8, 1.75 }, folds = { 0.7, 2.1 }, wide = { 0.9, -0.1 }, lean = 0.2, neck = 0, turn = 0.8 * sin(s * 12) })
+					local chill = ease((q - WAKE - 0.04) / 0.08) -- спиной почуял: вытянулся
+					local stiff = Kit.flat({ hip = { 0.15, 0.1 }, knee = { 0.25, 0.2 }, arm = { 0.15, 0.15 }, folds = { 0.2, 0.2 }, wide = { 0.35, 0.35 }, lean = -0.05, neck = 0.15, turn = 1.0 * ease((q - WAKE - 0.1) / 0.1) })
+					local at = Kit.mount(c, "Head", 0, 4.85 + 0.5 * (z + 9) - 0.6 * land + 0.12 * math.abs(w) + 0.1 * chill, z)
+					return mix(mix(tip, Kit.CROUCH, 0.7 * land), stiff, chill), at * A(0, pi, 0)
+				end },
+				{ from = WAKE + 0.2, soft = 0, go = function(_, s) -- подскочил и обернулся
+					local at, u = Kit.hop(c, "jolt", Kit.mount(c, "Head", 0, 4.5, -9.9), s, SUCK - WAKE - 0.2)
+					if u > 0.7 then
+						toes(-9.8, false, 0)
+					end
+					return mix(mix(Kit.STAND, Kit.STAR, ease(u / 0.4)), Kit.CROUCH, 0.6 * ease((u - 0.6) / 0.4)), at
+				end },
+				{ from = SUCK, soft = 0.05, go = function(_, s) -- сдёрнуло с носа: вцепился в край, ноги уже в пасти, пальцы съезжают
+					local q = c.q
+					local u, lose = ease(s / (HANG - SUCK)), clamp((q - LOSE) / (SNAP - LOSE), 0, 1)
+					local edge = on(c, "Head", 0, 0.35, -12.45)
+					if q < LOSE and u > 0.4 then
+						local slip = 0.35 * ease((q - HANG - 0.1) / (LOSE - HANG - 0.1))
+						for limb, e in { LH = EDGE_L, RH = EDGE_R } :: { [string]: Kit.Spot } do
+							local jump = if limb == "LH" and q > 4.24 and q < 4.33 then 0.5 else 0 -- одна рука сорвалась и вцепилась снова
+							Kit.grip(c, limb, spot("Head", e.at.X, e.at.Y - slip - 0.3 * jump, e.at.Z - 0.5 * slip - jump), { soft = 0.07 })
+						end
+					end
+					local w = q * 27
+					-- Съезжает с носа вперёд, потом вниз, и повисает на руках.
+					local a = (c.mark.edge or edge:PointToObjectSpace(c.at.Position)) :: Vector3
+					c.mark.edge = a
+					local ahead, down = ease(u / 0.6), ease((u - 0.3) / 0.7)
+					local swing = edge * V3(a.X * (1 - ahead) + 0.12 * sin(w * 0.7), a.Y + (-2.25 - 0.25 * sin(w * 0.5) - a.Y) * down, a.Z + (-1.3 - 0.8 * sin(pi * u) - a.Z) * ahead)
+					local hang = CFrame.new(swing) * c.stand.Rotation * A(0, pi, 0) * A(0.3 * down + 0.08 * sin(w), 0, 0.12 * sin(w * 0.6))
+					local mouth = on(c, "Jaw", 0, 0.6, -5.5)
+					local gone = CFrame.new(mouth.Position) * c.stand.Rotation * A(0, pi, 0) * A(1.3, 0, 0)
+					local flap = Kit.flat({ hip = { 0.55 + 0.45 * sin(w), 0.55 - 0.45 * sin(w) }, knee = { 0.35, 0.35 }, arm = { 2.7, 2.7 }, folds = { 0.15, 0.15 }, wide = { 0.15, 0.15 }, lean = -0.1, neck = 0.25 })
+					local lost = Kit.flat({ hip = { 0.4 + 0.3 * sin(w), 0.4 - 0.3 * sin(w) }, knee = { 0.4, 0.4 }, arm = { 2.5 + 0.4 * sin(w), 2.5 - 0.4 * sin(w) }, folds = { 0.3, 0.3 }, wide = { 0.35, 0.35 }, lean = -0.2, neck = 0.3 })
+					return mix(flap, lost, ease(lose / 0.3)), hang:Lerp(gone, lose ^ 2)
+				end },
+				{ from = SNAP, soft = 0, go = function(_, s)
+					return Kit.TUCK, on(c, "Jaw", 0, 0.6, -5.5)
 				end },
 			})
 		end,
 		step = function(c: Kit.Scene)
+			if once(c, "hop", JUMP) then
+				Sound.play("jump", 0.9)
+			end
 			if once(c, "sun", SUN) then
 				Sound.play("splat", 1.2)
 				Fx.shake(1)
+				c.mark.stop = 0.05
+			end
+			for i, b in HITCH do
+				if once(c, "hitch" .. i, b) then
+					Sound.play("lane", 1.2 + 0.1 * i, 0.5)
+				end
 			end
 			if once(c, "yawn", SUN + 0.25) then
 				Sound.play("bo_hum", 0.8)
@@ -1589,7 +1701,7 @@ do
 				Sound.play("chomp", 0.6, 1.4)
 				Fx.shake(3)
 			end
-			for i, b in { 4.75, 5.02, THROW } do
+			for i, b in { HIC[1], HIC[2], THROW } do
 				if once(c, "hic" .. i, b) then
 					Sound.play("hic", if i == 3 then 0.6 else 0.8, 1.2)
 				end
@@ -1598,8 +1710,10 @@ do
 		shots = shots({
 			{ 0.55, { -13, 4, 17 }, { -14, 5, 16 }, { 0, 2, -2 }, 56 },
 			{ 1.75, { -27, 38, 25 }, { -24, 38, 23 }, { -1, 36, 5 }, 66, 54, nil, "stand" },
-			{ BACK + 0.24, { -18, 44, 25 }, { -11, 42, 16 }, { 0, 35.5, 3 }, 56, 34, nil, "stand" },
+			{ BACK + 0.06, { -18, 44, 25 }, { -11, 42, 16 }, { 0, 35.5, 3 }, 56, 38, nil, "stand" },
+			{ NOSE + 0.06, { -24, 13, 21 }, { -22, 12, 19 }, { 0, 9, -9 }, 60, 56 },
 			{ SUCK - 0.05, { -13, 7, 16 }, { -12, 7, 15 }, { 0, 5.5, -1 }, 62, 60 },
+			{ SNAP + 0.1, { -14, 1, 17 }, { -12, 0, 16 }, { 0, 0.5, 0 }, 58, 50 },
 			{ 5.1, { 14, 4, 22 }, { 12, 4, 19 }, { 0, 2.5, 1 }, 62, 54 },
 			{ THROW, { -22, -5, 22 }, { -23, -6, 23 }, { 0, 4, -6 }, 64, 70 },
 		}),
