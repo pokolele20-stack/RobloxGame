@@ -421,7 +421,7 @@ local function toward(m: Me, limb: string, shoulder: Vector3, body: CFrame, to: 
 	if rest and k then -- яйцо ещё высоко: руки наготове у груди
 		at = at:Lerp(body:VectorToWorldSpace(rest * V3(side, 1, 1)), k)
 	end
-	Kit.hold(m.c, limb, "toward", shoulder + at, { soft = soft or 0.2 })
+	Kit.hold(m.c, limb, "toward", shoulder + at, { soft = soft or 0.2, free = m.mode == "hatch" })
 end
 -- Рука от плеча в осях саней, пока показывает на яйцо: минус X к яйцу, Z вперёд. SWAY: чем отвечает тело (вбок, вверх, наклон).
 local POINT: { Key } = { { 0.3, V3(-0.5, -0.9, -0.2) }, { 0.52, V3(-0.7, 1.45, 1.15) }, { 0.62, V3(-0.72, 1.2, 1.3) }, { 0.8, V3(-0.75, 1.3, 1.2) }, { 0.98, V3(-1.7, 1.15, 0) }, { 1.14, V3(-0.75, -1.25, 0.55) }, { 1.3, V3(-1.7, 1.15, 0) }, { 1.46, V3(-0.7, -1.3, 0.45) }, { 1.64, V3(-0.95, 1.05, 1.35) }, { 1.76, V3(-1, 0.85, 1.4) }, { 2, V3(-1.05, 0.9, 1.35) } }
@@ -617,17 +617,22 @@ local function stand(m: Me, root: CFrame)
 					aside = true -- шаг под яйцо и обратно, пока оно падает
 					x -= 0.34 * m.way
 				end
+				if not c.pal.knees and m.mode == "catch" and m.t > 0.34 and not aside then
+					continue -- прямые ноги врозь не достанут до уступа обе: стоит на одной
+				end
 				put(limb, if up then "lift" elseif aside then "aside" else "step", V3(x, m.nest[3] + (if up then 0.55 else 0), m.nest[4] - (if up then 0.7 else 0)), if up then 0.14 elseif aside then 0.17 else 0.25, if aside then 0.28 else 0.15)
 			end
 		end
 	elseif m.how == 4 and (m.mode == "air" and m.arc > 0.4 or m.mode == "catch" and m.t < 1.7) then
 		local w = -m.way
 		local low = if m.mode == "catch" then 0.08 * ease((m.t - 0.6) / 0.2) else 0 -- таз ушёл назад, носок приподнялся
-		local on = if m.mode == "air" then m.arc < 0.52 else m.t > 1.26 -- нога уходит за край раньше, чем опустится таз
+		local on = if m.mode == "air" then m.arc < 0.52 else m.t > (if c.pal.knees then 1.12 else 1.26) -- нога уходит за край раньше, чем опустится таз
 		local over_ = m.mode == "air" and not on and m.arc < 0.74 -- переносит ногу сзади над углом саней
 		put(if w < 0 then "LF" else "RF", if on then "ledge" elseif over_ then "clear" else "edge", over(w, if over_ then V3(-1.75, m.nest[3] + 0.35, m.nest[4] - 0.85) else V3(if on then -0.75 else -1.36, m.nest[3] - (if on then 0 else 0.07 + low), m.nest[4])), if over_ then 0.16 else 0.22, 0.2)
 		if m.mode == "catch" or m.arc > 0.5 then
-			put(if w < 0 then "RF" else "LF", if m.mode == "catch" and on then "far0.3" else "far-0.6", over(w, V3(if m.mode == "catch" and on then 0.3 else -0.6, m.nest[3] - (if m.mode == "catch" and on then 0 else 0.08 + low), m.nest[4])), 0.22, 0.2)
+			local back = m.mode == "catch" and m.t > 1.26
+			local near_ = m.mode == "catch" and m.t > 0.96 and c.pal.knees -- таз вынесло далеко вбок: подшагнул под него
+			put(if w < 0 then "RF" else "LF", if back then "far0.3" elseif near_ then "far-0.8" else "far-0.6", over(w, V3(if back then 0.3 elseif near_ then -0.8 else -0.6, m.nest[3] - (if back then 0 else 0.08 + low), m.nest[4])), 0.22, 0.2)
 		end
 	elseif m.mode == "lost" and m.arc <= 0 and m.t < 0.3 + 0.4 * m.reach then
 		put(if side < 0 then "RF" else "LF", "far0.3", over(side, V3(0.3, m.nest[3], m.nest[4])), 0.24, 0.2)
@@ -738,7 +743,7 @@ local function cling(m: Me, d: any, body: CFrame)
 		if turn > 10 then
 			-- Плечо и предплечье отодвинули яйцо, а ладонь должна касаться: доводит до неё, сколько не хватает.
 			if move.Magnitude > 0.1 then
-				m.at += move.Unit * min(0.06, move.Magnitude - 0.1)
+				m.at += move.Unit * min(0.09, move.Magnitude - 0.1)
 			end
 			break
 		end
@@ -850,7 +855,7 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 			elseif h > 0.34 and h <= 0.55 then
 				-- Подгребает к себе: ну же, ближе. Кисть обходит круг, выпрямляясь к яйцу и сгибаясь у борта.
 				local q = m.t * 10.5
-				Kit.hold(c, lead, "toward", mine + root:VectorToWorldSpace(over(side, V3(-0.75 - 0.25 * sin(q), -0.75 + 0.5 * cos(q), 0.95 + 0.5 * sin(q)))), { soft = 0.2, free = true })
+				Kit.hold(c, lead, "toward", mine + root:VectorToWorldSpace(over(side, V3(-0.95 - 0.22 * sin(q), -0.7 + 0.5 * cos(q), 0.95 + 0.5 * sin(q)))), { soft = 0.2, free = true })
 			elseif h > 0.55 then
 				-- Ладонь у самого снега ждёт яйцо, раскрыта ему навстречу. Дальше оно само на неё накатится.
 				local road = roadAt(s, party, m)
@@ -1155,7 +1160,7 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 			local up = gate(q, 1.25, 2.35, 0.35, 0.3)
 			goal = steps({ { 0, GAPE }, { 0.12, flat({ hip = { 1.75, 1.6 }, knee = { 0.7, 0.55 }, arm = { 2.2, 2.3 }, folds = { 0.3, 0.3 }, wide = { 0.95, 0.95 }, lean = -0.55, neck = 0.3 }) }, { 0.5, GAPE }, { 0.8, HUG }, { 1.2, SIT }, { 1.6, CHEER }, { 2.35, CHEER }, { 2.7, SIT } }, q) :: any
 			put[2] = 0.35 * up
-			put[3] = 0.45 * kick(q, 0, 4)
+			put[3] = 0.2 * kick(q, 0, 4)
 			look = m.petAt.Position + V3(0, 1, 0)
 			eyes = 1 - 0.85 * up -- поднял над собой: лицом к дороге и сияет
 			if m.rig and got and q < 2.55 then
@@ -1277,6 +1282,12 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 		m.mouth = head * CFrame.new(0, -0.25, -0.62)
 	end
 	stand(m, root)
+	if not d.knees and abs(put[1]) < 0.8 then
+		-- Рука R6 не гнётся: иначе каждая точка ближе её длины отжимала бы тело в спинку саней.
+		for limb, x in c.mark.holds do
+			x.o.free = x.o.free or (limb == "LH" or limb == "RH") and x.key ~= "post"
+		end
+	end
 	local was = body.Position
 	body = Kit.limbs(c, body)
 	-- Короткой руке не хватило, и она сдвинула тело: таз запоминает это и дальше тянется туда сам. Иначе, сменив хват, тело прыгнуло бы обратно.
@@ -1301,7 +1312,7 @@ local function born(m: Me, root: CFrame, dt: number, q: number)
 	local rig = m.rig :: Rig.Rig
 	local size = 1
 	local feet, yaw
-	local ARMS, HIGH = V3(0, -0.15, -1.6), V3(0, 2.3, -0.3)
+	local ARMS, HIGH = V3(0, -0.15, -1.6), V3(0, 2.75, -0.2)
 	if q < 0.82 then
 		feet = lob(V3(0, 0.45, -1.75), ARMS, q, 0.82) - V3(0, 5.5 * q * (0.82 - q), 0) -- чуть ниже честной дуги: иначе уходит за край кадра
 		yaw = 2 * pi * ease(q / 0.78)
