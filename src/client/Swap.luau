@@ -76,18 +76,21 @@ end
 -- Тела в полёте: ремень летит справа от них и огибает, а не идёт насквозь. Зазор вдоль ремня в пол-звена, иначе он срежет угол между узлами.
 local function bodies(base: CFrame, o: Scene): (Vector3) -> number
 	local list: { { at: Vector3, half: Vector3 } } = {}
+	local front = 60 -- впереди людей ремню мешать некому: почти все узлы там
 	for _, d in { (o.old :: Body).d, o.new.d } do
 		for _, part in if d.gone then {} else d.model:GetChildren() do
 			if part:IsA("BasePart") and part.Transparency < 1 and not part.Name:find("Hand") then
 				local at, h = base:ToObjectSpace(part.CFrame), part.Size / 2
 				local x, y, z = at.XVector * h.X, at.YVector * h.Y, at.ZVector * h.Z
-				table.insert(list, { at = at.Position, half = x:Abs() + y:Abs() + z:Abs() })
+				local half = x:Abs() + y:Abs() + z:Abs()
+				table.insert(list, { at = at.Position, half = half })
+				front = math.min(front, at.Z - half.Z - 1.7)
 			end
 		end
 	end
 	return function(at: Vector3): number
 		local least = -60
-		for _, b in list do
+		for _, b in if at.Z < front then {} else list do
 			local off = (at - b.at):Abs() - b.half
 			local far = math.max(off.Y, off.Z) - 0.7
 			if far < 1 then
@@ -146,7 +149,11 @@ local function rope(dt: number, driver: Double.Double?, party: any, on: boolean)
 				-- Летят сами, у самой ладони их уже ведёт рука.
 				hold = ease((o.q - GRIP + 0.04) / 0.04)
 				tip = if i == 1 then palm:Lerp(other, ease((o.q - PASS) / 0.14)) else palm
-				tip += party.frame.LookVector * 0.6 * (1 - hold) -- в ладонь входит спереди
+				-- В ладонь входит с её конца, вдоль руки: сбоку он прошёл бы сквозь предплечье.
+				local arm = (new.d :: Double.Double).model:FindFirstChild("RightLowerArm") :: BasePart?
+				if arm then
+					tip -= arm.CFrame.UpVector * 0.9 * (1 - hold)
+				end
 			end
 		elseif hand then
 			tip = hand
@@ -416,6 +423,19 @@ local function calm()
 	end
 end
 
+-- Упряжка слышит возню за спиной: каюр встал на лавку, поводья ослабли, и звери по одному, от задних к вожакам, оглядываются через внутреннее плечо. Рвануло поводья: снова смотрят вперёд.
+local function glance(o: Scene)
+	local rows = #o.party.lines
+	for i, p in o.party.pets do
+		local late = 0.07 * (rows - p.row) + 0.05 * (i % 2)
+		local k = math.max(Kit.gate(o.q, -0.66 + late, -0.22 + late, 0.16, 0.12), Kit.gate(o.q, 0.1 + late, GRIP + 0.04 + late, 0.14, 0.08))
+		if k > 0 then
+			local at: CFrame = p.rig.root or o.party.frame
+			local turn = if p.lane > 0 then -1 else 1
+			p.rig.anim.gaze = { at = at * V3(turn * 12, p.rig.height + 1.5 * sin(o.q * 9 + i * 2), 3), k = k }
+		end
+	end
+end
 local function sounds(o: Scene)
 	local old, new = o.old, o.new
 	if not old then
@@ -441,7 +461,12 @@ local function sounds(o: Scene)
 		Sound.play("bo_growl", 1.3, 0.8)
 	end
 	if once(o, "meet", 0.28) then
-		Sound.play("snow_hit", 1.35, 0.7) -- ладони в ладони
+		Sound.play("snow_hit", 1.35, 0.7) -- ладони в ладони, с варежек летит снег
+		local hands = new.d and not new.d.gone and Move.hand(new.d.model, "Right")
+		if hands then
+			Man.puff(hands, 0.45)
+		end
+		Fx.shake(0.5)
 	end
 	if once(o, "off", 0.64) then
 		Sound.play("near", 1.35, 0.8)
@@ -449,6 +474,7 @@ local function sounds(o: Scene)
 	if once(o, "catch", GRIP + 0.04) then
 		o.party.tug = 0 -- ремни натянулись: вожаков дёрнуло
 		Sound.play("snow_throw", 1.35, 0.9) -- ремни хлестнули по ладони
+		Fx.shake(0.4)
 	end
 	if once(o, "seat", 1.18) then
 		o.party.dipV -= 5 -- шлёпнулся на задок
@@ -554,6 +580,7 @@ function Swap.update(dt: number, s: Sim.State, party: any): (Film.Flat?, Film.Fl
 		o.after += dt
 	end
 	sounds(o)
+	glance(o)
 	party.still = ease(o.t / 0.25) * (1 - ease((o.q - o.move.over + 0.3) / 0.3))
 	stage(o, s)
 	if o.q >= o.move.over then

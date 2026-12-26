@@ -9,9 +9,9 @@ local V3 = Vector3.new
 local Rope = {}
 Rope.__index = Rope
 local LAST = 24 -- узел, за который держат
-local ARC = 5 -- кусков между узлами
+local ARC = 3 -- кусков между узлами
 local BEND = 1.93 -- ближе этого (в звеньях) соседи узла не сходятся
-local STEP, PULLS, STIFF = 1 / 120, 8, 0.14 -- STIFF: ремень гнётся дугой, а не ломается
+local STEP, PULLS, STIFF = 1 / 120, 5, 0.14 -- STIFF: ремень гнётся дугой, а не ломается
 local SLACK = 1.015 -- в руках ремень почти натянут
 local LEATHER = Color3.fromHex("5E2F17")
 export type Rope = any
@@ -168,11 +168,12 @@ function Rope.step(self: Rope, dt: number, base: CFrame, o: Pull, thick: number)
 		local d = to - last
 		-- У самого объектива ремень тоньше: не закрывает людей.
 		local wide = thick * math.clamp(((last - eye).Magnitude - 2) / 12, 0.12, 1)
-		local size = V3(wide, wide, math.max(0.05, d.Magnitude + 0.06))
-		if (part.Size - size).Magnitude > 0.01 then
+		local size = V3(wide, wide, math.max(0.05, d.Magnitude + 0.08))
+		if math.abs(part.Size.Z - size.Z) > 0.05 or math.abs(part.Size.X - wide) > 0.008 then -- размер менять дорого: стыки и так внахлёст
 			part.Size = size
 		end
-		part.CFrame = CFrame.lookAt(last + d / 2, to + Vector3.zAxis * 1e-4)
+		table.insert(Rig.moveParts, part)
+		table.insert(Rig.moveFrames, CFrame.lookAt(last + d / 2, to + Vector3.zAxis * 1e-4))
 		last = to
 	end
 end
