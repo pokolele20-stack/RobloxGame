@@ -172,7 +172,7 @@ function simulate(who, seed, hours, pass, log)
 				for _ = 1, 100 do pet.x += Drill.xp(PetData.level(pet.x)) end
 				if not pet.flag then pet.flag = true treats += 1 end
 				since = 0
-				add("питомец", 35, Balance.RUN_TRAIN)
+				add("питомец", 35, Balance.DRILL_TRAIN)
 				t += 35
 				camp("лагерь", 8, Balance.PASSIVE)
 				since = 0

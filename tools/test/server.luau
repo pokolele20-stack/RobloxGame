@@ -1120,6 +1120,7 @@ do -- посылки, упряжка, погода, трасса, пропуск
 	data.Pets[uid0].t = nil
 	call("Drill.Start", uid0)
 	check("тренировка только началась: «Скорость» копится", Game.isPulling(player))
+	local pull = speedUp(Vector3.new(0, 3, 0)) check("тянет груз: вдвое против дорожки, в заезде больше", math.abs(pull - Balance.DRILL_TRAIN) < 0.01 and Balance.DRILL_TRAIN < Balance.RUN_TRAIN, pull)
 	task.wait(7) check("семь секунд не тянет: «Скорость» как у стоящего", not Game.isPulling(player))
 	call("Drill.Pull", 60, 0) check("потянул: снова копится", Game.isPulling(player))
 	r = call("Drill.Stop") check("настоящая тренировка идёт", r.ok and r.data.meters >= 20 and data.Quests.List[1].have == 1, `{r.data.meters} м`)
