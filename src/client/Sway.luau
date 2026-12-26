@@ -43,8 +43,8 @@ end
 ---------------------------------------------------------------------------
 -- Каюр
 ---------------------------------------------------------------------------
--- pose: готовая поза из сцены. hug: 0..1 пойманы. cheer: радуется. calm: сани докатываются. back: насколько он тянет руку назад к другу, side: с какой стороны тот висит.
-export type Mood = { pose: { [string]: number }?, hug: number, cheer: boolean?, calm: boolean?, back: number?, side: number? }
+-- pose: готовая поза из сцены. hug: 0..1 пойманы. cheer: радуется. calm: сани докатываются. back: насколько он тянет руку назад к другу, side: с какой стороны тот висит. peek: насколько оглянулся, не отпуская вожжей.
+export type Mood = { pose: { [string]: number }?, hug: number, cheer: boolean?, calm: boolean?, back: number?, side: number?, peek: number? }
 -- Насколько седока оторвало от сиденья на обрыве, а после удара вдавило. u: фаза полёта (Hills.tau).
 function Sway.float(u: number?): number
 	if not u or u <= 0 then
@@ -112,6 +112,18 @@ function Sway.driver(r: DuelRider.Rider, b: Body, dt: number, s: Sled, party: an
 		p.skew = (p.skew or 0) + 0.9 * way * back
 		p.splay = 0.05 + 0.75 * back
 		p.lean = -0.1
+	end
+	local peek = m.peek or 0
+	if peek > 0 and not m.pose then
+		-- Плечи развёрнуты к другу, вожжи у пояса: лицо открыто.
+		local way = -(m.side or 1)
+		p.turn = 1.2 * way * peek
+		p.twist = 0.8 * way * peek
+		p.skew = (p.skew or 0) * (1 - peek)
+		local arm, fold = (p.arm or 1.1) :: number, (p.fold or 0.35) :: number
+		p.arm, p.fold = arm + (0.3 - arm) * peek, fold + (0.95 - fold) * peek
+		p.splay = 0.05 + 0.2 * peek
+		p.neck = -0.12 * peek
 	end
 	local roll = clamp(a, -0.5, 0.5) - 0.16 * back * (m.side or 1)
 	DuelRider.sit(r, dt, party:seatFrame() * CFrame.new(0, -0.4 - low, -1.5 - 0.4 * m.hug) * A(0, 0, roll), p, wave)

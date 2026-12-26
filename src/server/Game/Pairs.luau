@@ -93,7 +93,7 @@ local function closed(driver: Player, run: any)
 		pay(pair, run.sim)
 	end
 end
--- Друга в санях нет: глыб больше не кидают.
+-- Друга в санях нет: глыб больше не кидают, яйцо держать некому.
 local function alone(driver: Player)
 	if Runs.help(driver, Foe.ALONE) then
 		Push("Pair.Help"):Fire(driver, Foe.ALONE)
@@ -107,7 +107,6 @@ local function save(pair: Pair)
 		Push("Pair.Save"):Fire(pair.driver)
 		Push("Pair.Save"):Fire(pair.guest)
 		pay(pair, Runs.sim(pair.driver))
-		HotEgg.alone(pair)
 		alone(pair.driver)
 	end
 end
@@ -127,7 +126,6 @@ local function leave(guest: Player, lost: boolean?): boolean
 		away(pair)
 	else
 		free(pair)
-		HotEgg.alone(pair)
 	end
 	Push("Pair.Off"):Fire(pair.driver, leap)
 	if pair.on and not leap then

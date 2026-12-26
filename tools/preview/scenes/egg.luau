@@ -132,6 +132,7 @@ local function step(rec)
 	local dt = 1 / FPS
 	clock += dt
 	if s then
+		s.wildNext = 99 -- зверь в кадре не нужен: место яйца в игре выбирают вдали от него
 		s.lead = if what == "miss" then 44 else 58
 		s.ghost = if s.egg3at and s.d > s.egg3at.at - 80 then 0 else 9
 	end

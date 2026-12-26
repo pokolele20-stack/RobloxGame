@@ -59,13 +59,6 @@ function Hot.hand(side: Side, ok: boolean)
 	end
 end
 
--- Друга в санях больше нет: яйцо держать некому, и новое не покатится.
-function Hot.alone(side: Side)
-	if side.egg and Runs.help(side.driver, Egg3.DROP) then
-		Push("Pair.Help"):Fire(side.driver, Egg3.DROP)
-	end
-end
-
 -- Сани на сервере доехали с яйцом до места: питомец сразу у обоих, даже если дальше связь пропадёт.
 -- Каждому своя запись, место в сумке освобождает Pets.give.
 function Hot.check(side: Side)

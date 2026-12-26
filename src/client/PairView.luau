@@ -673,7 +673,7 @@ local function pose(dt: number, s: Sim.State, party: any, phase: string)
 		return
 	end
 	-- Разворот к дикому зверю и обратно, с подскоком.
-	local to = if prey and phase == "ride" and dodge < 0.1 then pi else 0
+	local to = if prey and phase == "ride" and dodge < 0.1 and not Egg.busy() then pi else 0
 	turnV += ((to - facing) * 81 - turnV * 15) * h
 	facing += turnV * h
 	local hop = 0.7 * sin(facing) ^ 2
@@ -752,8 +752,8 @@ local function steer(dt: number, s: Sim.State, party: any, phase: string)
 	local r = mate
 	if r and not Hop.empty() then
 		local egg, way = Egg.glance()
-		local out = math.max(Sway.out(slip), Hop.glance(), egg)
-		Sway.driver(r, lurch, dt, s, party, { pose = if film and film.t < film.over then Film.driver(film) else Pan.driver(), hug = dodge, cheer = cheer > 0, calm = phase == "won" or phase == "gate", back = out, side = if slip then slip.side elseif egg > 0 then way else 1 })
+		local out = math.max(Sway.out(slip), Hop.glance())
+		Sway.driver(r, lurch, dt, s, party, { pose = if film and film.t < film.over then Film.driver(film) else Pan.driver(), hug = dodge, cheer = cheer > 0, calm = phase == "won" or phase == "gate", back = out, peek = if out > 0 then 0 else egg, side = if slip then slip.side elseif egg > 0 then way else 1 })
 	end
 end
 -- Сани рванули два раза подряд: друга выбросило за борт. side: с какой стороны.

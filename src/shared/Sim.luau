@@ -536,6 +536,9 @@ function S.help(s: State, kind: number, events: { Event })
 		if kind <= Egg3.DROP then
 			Egg3.hand(s, kind, events)
 		else
+			if kind == Foe.ALONE then
+				Egg3.hand(s, Egg3.DROP, events) -- держать яйцо тоже некому
+			end
 			Foe.answer(s, kind)
 		end
 		return
