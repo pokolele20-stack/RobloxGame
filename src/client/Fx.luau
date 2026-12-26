@@ -57,18 +57,18 @@ local AURA = {
 }
 
 -- Сияние вокруг редких питомцев. glow — цвет из палитры вида.
-function Fx.aura(rig: Rig.Rig, rarity: number, mutation: string, glow: string?)
+function Fx.aura(rig: Rig.Rig, rarity: number, mutation: string, glow: string?): Trail?
 	local body = rig:part("Body")
 	if not body then
-		return
+		return nil
 	end
 	local pair = AURA[mutation]
 	if pair then
-		Make.emitter(body, { color = Color3.fromHex(pair[1]), color2 = Color3.fromHex(pair[2]), size = 0.16 * rig.height, life = 1, speed = 2, rate = 12 })
+		Make.emitter(body, { color = Color3.fromHex(pair[1]), color2 = Color3.fromHex(pair[2]), size = 0.16 * rig.height, life = 1, speed = 2, rate = 12 }).LockedToPart = true
 	end
 	if rarity >= 4 then
 		local c = Color3.fromHex(glow or "FFD93D")
-		Make.emitter(body, { color = c, color2 = Color3.new(1, 1, 1), size = 0.12 * rig.height, life = 1.3, speed = 5, rate = 16 })
+		Make.emitter(body, { color = c, color2 = Color3.new(1, 1, 1), size = 0.12 * rig.height, life = 1.3, speed = 5, rate = 16 }).LockedToPart = true
 		local light = Instance.new("PointLight")
 		light.Color, light.Range, light.Brightness, light.Shadows = c, rig.height * 1.6, 0.3, false -- при 1,4 лампа заливала самого зверя и пол одним цветом
 		light.Parent = body
@@ -84,6 +84,16 @@ function Fx.aura(rig: Rig.Rig, rarity: number, mutation: string, glow: string?)
 		trail.LightEmission = 0.7
 		trail.WidthScale = NumberSequence.new(1, 0)
 		trail.Parent = body
+		return trail
+	end
+	return nil
+end
+
+-- Лента на бегу не длиннее зверя: сидящему в санях она закрывала полэкрана. Искры летят вместе со зверем по той же причине.
+function Fx.short(trail: Trail, long: number, v: number)
+	local life = math.clamp(long / math.max(v, 1), 0.02, 0.45)
+	if math.abs(trail.Lifetime / life - 1) > 0.1 then
+		trail.Lifetime = life
 	end
 end
 
