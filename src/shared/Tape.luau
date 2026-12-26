@@ -8,6 +8,7 @@ local TICK = 1 / 524288 -- степень двойки: сумма длител�
 local LONGEST = 52429 -- 0,1 с: кадр длиннее клиент сам режет
 local JUMP, NITRO, REVIVE, GIFT, HELP, DUCK, OFF = 1, 2, 4, 8, 16, 64, 128 -- HELP занимает два бита: куда попал пассажир, от 1 до 3
 local LEAP, QUIT = OFF, OFF + HELP -- с саней спрыгнул: друг на хранителя, каюр в сугроб
+local WIDE = OFF + HELP * 3 -- остальные вести от друга: help записан на месте руля вместе с ним, help * 3 + руль + 1
 local EVERY = 1 -- раз в сколько секунд кусок уходит на сервер
 Tape.QUICK = 0.12 -- а когда по ленте едет пассажир
 Tape.MOST = 512 -- кадров в куске: с запасом на 360 к/с
@@ -22,23 +23,27 @@ end
 function Tape.read(b: buffer, i: number): (number?, Sim.Input)
 	local long, marks = buffer.readu16(b, i * 4), buffer.readu8(b, i * 4 + 3)
 	local who = bit32.band(marks, OFF + HELP * 3)
+	local side = buffer.readi8(b, i * 4 + 2)
+	local wide = who == WIDE
 	local input: Sim.Input = {
-		steer = buffer.readi8(b, i * 4 + 2) / 127,
+		steer = if wide then side % 3 - 1 else side / 127,
 		jump = bit32.btest(marks, JUMP), nitro = bit32.btest(marks, NITRO),
 		revive = bit32.btest(marks, REVIVE), gift = bit32.btest(marks, GIFT),
 		duck = bit32.btest(marks, DUCK),
-		help = if who == LEAP then 4 elseif who > 0 and who < OFF then who // HELP else nil,
+		help = if wide then side // 3 elseif who == LEAP then 4 elseif who > 0 and who < OFF then who // HELP else nil,
 		quit = who == QUIT,
 	}
-	return if long < 1 or long > LONGEST or who > QUIT then nil else long * TICK, input
+	return if long < 1 or long > LONGEST or who > QUIT and not wide or wide and (side < 7 * 3 or side > 9 * 3 + 2) then nil else long * TICK, input
 end
 
 -- Записывает кадр и отдаёт его уже округлённым. real: сколько он длился по часам, dt: сколько прошло в игре.
 function Tape.write(reel: Reel, real: number, dt: number, input: Sim.Input): (number, Sim.Input)
 	local at = reel.n * 4
 	buffer.writeu16(reel.b, at, math.clamp(math.round(dt / TICK), 1, LONGEST))
-	buffer.writei8(reel.b, at + 2, math.round(math.clamp(input.steer, -1, 1) * 127))
-	buffer.writeu8(reel.b, at + 3, (if input.jump then JUMP else 0) + (if input.nitro then NITRO else 0) + (if input.revive then REVIVE else 0) + (if input.gift then GIFT else 0) + (if input.quit then QUIT elseif input.help == 4 then LEAP else (input.help or 0) * HELP) + (if input.duck then DUCK else 0))
+	local help = input.help or 0
+	local wide = help > 4 and not input.quit
+	buffer.writei8(reel.b, at + 2, if wide then help * 3 + math.round(math.clamp(input.steer, -1, 1)) + 1 else math.round(math.clamp(input.steer, -1, 1) * 127))
+	buffer.writeu8(reel.b, at + 3, (if input.jump then JUMP else 0) + (if input.nitro then NITRO else 0) + (if input.revive then REVIVE else 0) + (if input.gift then GIFT else 0) + (if input.quit then QUIT elseif wide then WIDE elseif help == 4 then LEAP else help * HELP) + (if input.duck then DUCK else 0))
 	reel.n += 1
 	reel.age += real
 	local short, eaten = Tape.read(reel.b, reel.n - 1)

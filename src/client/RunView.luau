@@ -8,6 +8,7 @@ local Sim = require(Shared:WaitForChild("Sim"))
 local Zones = require(Shared:WaitForChild("Zones"))
 local Tape = require(Shared:WaitForChild("Tape"))
 local Balance = require(Shared:WaitForChild("Balance"))
+local Foe = require(Shared:WaitForChild("Foe"))
 local Weather = require(Shared:WaitForChild("Weather"))
 local PetData = require(Shared:WaitForChild("PetData"))
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"))
@@ -236,6 +237,9 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	local start = home or 1
 	local s = Sim.new(seed, stats, intro, done, start, open, calm)
 	sim = s
+	if pair then
+		Foe.begin(s)
+	end
 	TrackView.start(seed, intro, s.from, s.stop, if s.stop then (open :: number) + 1 else nil, if intro or guest then nil else GateFilm.fresh(s.from, s.stop))
 	-- Первый заезд везёт взятая взаймы легендарная упряжка: видно, к чему идти.
 	party = crew or Party.new(Party.parse(if intro then HERO_TEAM elseif guest then (pair :: any).team else Env.player:GetAttribute("Team") :: string?), if intro then "sled_husky" elseif guest then (pair :: any).sled or "sled_start" else (Env.player:GetAttribute("Sled") :: string?) or "sled_start");

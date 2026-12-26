@@ -8,9 +8,10 @@ local Pieces = require(script.Parent.Pieces)
 local PetData = require(script.Parent.PetData)
 local Strike = require(script.Parent.Strike)
 local Hills = require(script.Parent.Hills)
+local Foe = require(script.Parent.Foe)
 
 -- revive и gift тоже ввод: спасение после поимки и полная шкала рывка в уроке. Сервер проигрывает заезд по тем же нажатиям.
--- help: куда попал снежок пассажира (Pair): 1 в хранителя, 2 ему в морду, 3 в дикого зверя. 4: пассажир сам прыгнул на хранителя.
+-- help: куда попал снежок пассажира (Pair): 1 в хранителя, 2 ему в морду, 3 в дикого зверя. 4: пассажир сам прыгнул на хранителя. 7, 8: отбил глыбу вбок или точно в морду, 9: пассажира больше нет (Foe).
 -- quit: каюр спрыгнул с саней, заезд окончен.
 -- steer: перескочить на полосу влево (-1) или вправо (1), duck: пригнуться, в прыжке это быстро вниз.
 export type Input = { steer: number, duck: boolean?, jump: boolean, nitro: boolean, revive: boolean?, gift: boolean?, help: number?, quit: boolean? }
@@ -34,6 +35,7 @@ export type State = {
 	giant: Strike.Live?, giantNext: number, grace: number, -- кто сейчас бьёт и кто следующий. 0: великанов в этом заезде нет. grace: сколько ещё после удара хранитель не ловит
 	cue: { [number]: number }, live: { Track.Item }, vine: number, low: boolean, -- когда какое препятствие проснулось, какие сейчас живут, сколько ещё держит лоза, невесомость
 	aid: number, dazed: number, -- на сколько хранитель ещё отстанет от снежков пассажира и сколько из них уже попало
+	foe: Foe.Foe?, foeAt: number?, foeSet: boolean, foeId: number, -- глыба хранителя: какая летит, где следующая (nil: едут не вдвоём), выбрано ли место
 	tamed: { [number]: boolean }, taken: { [number]: boolean }, near: { [number]: boolean }, chunks: { [number]: { Track.Item } },
 }
 
@@ -86,7 +88,7 @@ function S.new(seed: number, stats: Balance.RunStats, intro: boolean?, done: { n
 		shields = stats.shields, coins = 0, coinCount = 0, eggs = {}, combo = 0,
 		nearCount = 0, smashCount = 0, crashes = 0, revives = 0, ghost = 0, held = 0, air = false, fly = false, caught = false, done = false, quit = false, zone = home or 1,
 		giant = nil, giantNext = if intro or calm then 0 else 1, grace = 0,
-		aid = 0, dazed = 0,
+		aid = 0, dazed = 0, foe = nil, foeAt = nil, foeSet = false, foeId = 0,
 		cue = {}, live = {}, vine = 0, low = false,
 		taken = {}, near = {}, chunks = {},
 	}
@@ -334,6 +336,7 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	S.pieces(s, dt, before, events)
 	S.chase(s, dt, events)
 	S.strike(s, dt, before, events)
+	Foe.step(s, dt, before, events, S)
 
 	-- Йети.
 	-- Погоня меряется силой хода, а не studs: на экране и сани, и хранитель медленнее.
@@ -360,6 +363,7 @@ function S.step(s: State, dt: number, input: Input): { Event }
 		elseif s.lead <= 0 and s.ghost <= 0 then
 			s.lead = 0
 			s.caught = true
+			s.foe = nil
 			S.clear(s, S.ROOM.caught)
 			table.insert(events, { kind = "caught" })
 			if s.giant then
@@ -431,6 +435,7 @@ end
 
 -- Снежок пассажира. Каждое попадание отбрасывает хранителя, каждое пятое сбивает его с ног. Дикого зверя он путает: тот быстрее даётся в руки.
 S.AID = { 1.8, 3, 0, 8 } -- на сколько отстанет: в тело, в морду, от зверя ничего, от самого друга чуть меньше, чем от сбивающего снежка
+S.AID[Foe.SIDE], S.AID[Foe.FACE] = 5, 13 -- от глыбы. За время одной глыбы меткий снежками отбросил бы его на 20
 S.DAZE, S.STAGGER = 5, 9 -- какое попадание сбивает и на сколько это
 S.SHOVE = 18 -- отстаёт с такой скоростью, а не прыжком
 S.TEASE = 0.22 -- на сколько полнее круг приручения
@@ -439,7 +444,11 @@ function S.help(s: State, kind: number, events: { Event })
 		if s.wild then
 			s.wild.meter = math.min(1, s.wild.meter + S.TEASE)
 		end
+	elseif kind > 4 then
+		Foe.answer(s, kind)
+		return
 	elseif kind == 4 then
+		Foe.answer(s, Foe.ALONE)
 		s.aid += S.AID[4]
 		table.insert(events, { kind = "leap" })
 		return
@@ -547,7 +556,7 @@ function S.strike(s: State, dt: number, before: number, events: { Event })
 		end
 		s.giantNext += 1
 		-- Проехали раньше, чем он успел, или сейчас не до него: сани неуязвимы после ворот или идут за диким зверем.
-		if s.d > spot.d - 0.8 * S.reach(s) or s.ghost > 0 or s.wild or s.stop and spot.d > s.stop - 60 then
+		if s.d > spot.d - 0.8 * S.reach(s) or s.ghost > 0 or s.wild or s.foe or s.stop and spot.d > s.stop - 60 then
 			table.insert(events, { kind = "giant_skip", value = spot.id })
 			return
 		end

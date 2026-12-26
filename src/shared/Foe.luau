@@ -1,0 +1,159 @@
+--!strict
+-- Глыба: хранитель кидает её в сани, друг отбивает сковородой. Здесь места, сроки и чем кончилось. Чистый Luau, шаг зовёт Sim. Картинка в client/Pan.
+-- Друг видит заезд с опозданием, и его ответ идёт к каюру ещё столько же. Поэтому у друга глыба долетает в миг HIT, а у каюра летит на LATE дольше: ответ успевает.
+local Balance = require(script.Parent.Balance)
+local Hills = require(script.Parent.Hills)
+local Strike = require(script.Parent.Strike)
+local Track = require(script.Parent.Track)
+local Zones = require(script.Parent.Zones)
+
+-- t: секунд с начала замаха. back: чем ответил друг (SIDE, FACE), nil ещё не отбил. over: у каюра уже решено. rock: глыба, упавшая на дорогу.
+export type Foe = { id: number, zone: number, t: number, d: number, back: number?, over: boolean, rock: Track.Item? }
+
+local M = {}
+M.EVERY = { 25, 40 } -- секунд езды от конца одной до начала другой
+M.WIND, M.FLY = 1.5, 0.85 -- замах и полёт на экране друга
+M.HIT = M.WIND + M.FLY
+M.LATE = 1.3 -- на столько дольше летит у каюра: запас ленты 0,3 с, кусок 0,12 с и дорога в обе стороны до 0,4 с
+M.END = M.HIT + M.LATE
+M.REST = 1.4 -- столько после этого дорога ещё пуста, если отбил
+M.SWING = 0.16 -- сковорода долетает до глыбы через столько после нажатия
+M.OPEN, M.TRUE = 0.2, 0.08 -- на сколько можно ошибиться: отбить вообще и точно в морду
+M.DROP, M.AHEAD = 0.6, 1.5 -- пропущенная падает через столько и на столько секунд езды впереди
+M.SIDE, M.FACE, M.ALONE = 7, 8, 9 -- Sim.Input.help: отбил вбок, точно в морду, друга в санях больше нет
+M.PLAN = 1500 -- место выбирается за столько до него, пока дорогу там ещё не построили
+M.R, M.H = 6.4, 7 -- лежащая глыба: полуширина и высота
+
+-- Нажал в миг t: чем это кончится. nil: мимо.
+function M.judge(t: number): number?
+	local off = math.abs(t - (M.HIT - M.SWING))
+	return if off <= M.TRUE then M.FACE elseif off <= M.OPEN then M.SIDE else nil
+end
+-- Может ли такой ответ прийти сейчас. Раньше срока друг ответить не мог, позже решено без него.
+function M.open(f: Foe?): boolean
+	return f ~= nil and f.back == nil and not f.over and f.t > M.HIT - M.SWING - M.OPEN - 0.05
+end
+
+local function room(s: any): number
+	return s.stats.cruise * 1.35 * (M.END + M.REST) + 40
+end
+-- Свободна ли дорога от a до b. Отдаёт, где кончается помеха.
+local function busy(s: any, a: number, b: number): number?
+	if s.stop and b > s.stop - 80 then
+		return math.huge
+	end
+	local pace = Balance.paceAt(a)
+	for _, z in Zones.list do
+		if z.start > 0 and b > z.start - 80 and a < z.start + pace * 6 then
+			return z.start + pace * 6
+		end
+	end
+	local hill = Hills.over(a - 40, b)
+	if hill then
+		return hill.to + 41
+	end
+	for _, w in Track.wildOf(s.seed) do
+		local stop = w.d + Balance.paceAt(w.d) * 9
+		if w.pet ~= "" and b > w.d - 120 and a < stop then
+			return stop
+		end
+	end
+	if s.giantNext > 0 then
+		for _, spot in Track.giantsOf(s.seed) do
+			local from, to = Strike.room(spot)
+			if b > from and a < to then
+				return to
+			elseif from > b then
+				break
+			end
+		end
+	end
+	for index = math.max(0, math.floor((a - 200) / Track.CHUNK)), math.floor(b / Track.CHUNK) do
+		for _, item in Track.chunk(s.seed, index, false, s.stop) do
+			if (item.kind == "gap" or item.kind == "ramp" or item.kind == "cap" or item.kind == "portal") and item.d < b and item.d + (tonumber(item.move) or 0) + 60 > a then
+				return item.d + math.max(0, tonumber(item.move) or 0) + 61
+			end
+		end
+	end
+	return nil
+end
+
+-- Едут вдвоём: глыбы полетят. Без этого вызова заезд такой же, как в одиночку.
+function M.begin(s: any)
+	M.next(s, 0.6)
+end
+function M.next(s: any, k: number?)
+	s.foeId += 1
+	local roll = Track.rng(s.seed * 41 + s.foeId * 977)
+	roll()
+	s.foeAt = s.d + s.stats.cruise * (M.EVERY[1] + (M.EVERY[2] - M.EVERY[1]) * roll()) * (k or 1)
+	s.foeSet = false
+end
+
+function M.answer(s: any, kind: number)
+	if kind == M.ALONE then
+		s.foeAt = nil
+	elseif M.open(s.foe) then
+		s.foe.back = kind
+	end
+end
+
+-- clear, touch, aid: Sim.clear, Sim.touch и Sim.AID, своих ссылок на Sim здесь быть не может.
+function M.step(s: any, dt: number, before: number, events: { any }, sim: any)
+	local f: Foe? = s.foe
+	if f then
+		f.t += dt
+		local rock = f.rock
+		if not f.over and f.t >= M.END then
+			f.over = true
+			if f.back then
+				s.aid += sim.AID[f.back]
+				table.insert(events, { kind = "foe_back", value = f.back })
+			else
+				local d = s.d + math.max(s.v, s.stats.cruise * 0.8) * M.AHEAD
+				f.rock = { kind = "block", model = "foe", d = d, x = s.lane * Balance.LANE, y = 0, r = M.R, h = M.H, zone = f.zone, id = 9e8 + f.id } :: any
+				table.insert(events, { kind = "foe_miss", item = f.rock })
+			end
+		elseif rock then
+			if not s.taken[rock.id] and f.t > M.END + M.DROP then
+				sim.touch(s, rock, before, events)
+			end
+			if s.d > rock.d + 40 then
+				s.foe = nil
+			end
+		elseif f.t >= M.END + M.REST then
+			s.foe = nil
+		end
+		return
+	end
+	local at = s.foeAt
+	if not at or s.race or s.intro then
+		return
+	end
+	if not s.foeSet and s.d > at - M.PLAN then
+		for _ = 1, 80 do
+			local to = busy(s, at - 30, at + room(s))
+			if not to then
+				break
+			end
+			at = to + 32
+		end
+		s.foeAt, s.foeSet = at, true
+		if at < math.huge then
+			sim.clear(s, { s.d - at + 30, at + room(s) - s.d }, "gifts")
+		end
+	end
+	if s.d < at then
+		return
+	elseif s.wild or s.giant or s.air or s.ghost > 0 or s.egg3 or s.swap or s.d > at + 120 then
+		if s.d > at + 60 then
+			M.next(s) -- момент ушёл: ждём другого
+		end
+		return
+	end
+	s.foe = { id = s.foeId, zone = s.zone, t = 0, d = s.d, back = nil, over = false, rock = nil }
+	table.insert(events, { kind = "foe" })
+	M.next(s)
+end
+
+return M
