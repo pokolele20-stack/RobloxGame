@@ -74,6 +74,8 @@ def report(name, full):
     on = [(i, l) for i, f in enumerate(F) if f['egg'] for l in KEY if q[i]['hold'].get(l) in TOUCH]
     def holds(i, l): return q[i]['hold'][l] != 'toss' or q[i].get('own') == l
     worst('зазор кисти и скорлупы', [(min(F[i]['egg'][b][1] for b in KEY[l]), n[i], l) for i, l in on if holds(i, l)], 0.08)
+    lone = [x['mode'] in ('grab', 'hold', 'catch') and not set(x['hold'].values()) & {'toss', 'loft', 'wait'} and not any(h in TOUCH for h in x['hold'].values()) for x in q]
+    print('яйцо в руках, а не держит ни одна: ' + (', '.join(f'{n[a]}-{n[b]}' for a, b in runs(lone)) or 'таких кадров нет'))
     worst('тело в скорлупе', [(d[0], f['n'], SHORT[b]) for f in F if f['egg'] for b, d in f['egg'].items()], 0.15)
     base = {b: np.median([f['sled'][b][0] for f in F[-4:]]) for b in SHORT} if F[-1]['sled'] else {}
     worst('тело в санях сверх обычной посадки', [(f['sled'][b][0] - max(0, base.get(b, 0)), f['n'], SHORT[b]) for f in F if f['sled'] for b in SHORT], 0.15)
