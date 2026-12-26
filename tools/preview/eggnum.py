@@ -5,6 +5,8 @@ import numpy as np
 sys.path.insert(0, 'tools/preview')
 from divenum import JOINT, SHORT, angle, runs
 KITS = json.load(open('out/preview/kits.json'))
+R6 = {'Torso': [('UpperTorso', 0.2, 0.8), ('LowerTorso', -0.8, 0.2)], **{f'{s} Arm': [(s + 'UpperArm', 0.5, 0.5), (s + 'LowerArm', -0.35, 0.35), (s + 'Hand', -0.85, 0.15)] for s in ('Left', 'Right')},
+    **{f'{s} Leg': [(s + 'UpperLeg', 0.5, 0.5), (s + 'LowerLeg', -0.35, 0.35), (s + 'Foot', -0.85, 0.15)] for s in ('Left', 'Right')}}
 STAND = ('step', 'aside', 'far', 'ledge', 'edge', 'brace')  # опоры стоп
 def dense(T, step):
     out = [T.reshape(-1, 3)]
@@ -13,17 +15,19 @@ def dense(T, step):
         if n > 1:
             u, v = np.meshgrid(np.arange(n + 1) / n, np.arange(n + 1) / n); u, v = u.ravel(), v.ravel(); k = u + v <= 1
             out.append(a + u[k, None] * (b - a) + v[k, None] * (c - a))
-    X = np.round(np.concatenate(out), 2); return X[np.unique(X @ [1, 1e3, 1e6], return_index=True)[1]]
+    X = np.concatenate(out); return X[np.unique(np.round(X / (step / 4)) @ [1, 1e4, 1e8], return_index=True)[1]].astype(np.float32)  # одна точка на клетку
 def cf(x):
     return np.array(x[:3], float), np.array(x[3:12], float).reshape(3, 3)
 def load(name):
-    kind, size, at, rows, memo = {}, {}, {}, [], {}
+    kind, size, at, rows, memo, far = {}, {}, {}, [], {}, {}
     def cloud(i, seat, step=0.2):
         key = (kind[i], tuple(size[i]), step)
         if key not in memo:
             m, part = kind[i][2:].split('/'); v = KITS[m.replace('hot_', '')]['m'][part]
             memo[key] = dense((np.array(v['p'], float).reshape(-1, 3) * size[i]).reshape(-1, 3, 3), step)
-        p, R = at[i]; X = memo[key] @ R.T + p
+        p, R = at[i]; X = memo[key]
+        if seat is not None and np.linalg.norm(p - seat) > 6 + far.setdefault(key, np.linalg.norm(X, axis=1).max() if len(X) else 0): return X[:0]
+        X = X @ R.T.astype(np.float32) + p.astype(np.float32)
         return X if seat is None else X[np.abs(X - seat).max(1) < 6]
     for n, line in enumerate(open(name + '.jsonl')):
         f = json.loads(line)
@@ -35,8 +39,11 @@ def load(name):
         for i in f['rm']: at.pop(i, None)
         q = f.get('q')
         if q: q['hold'] = q['hold'] or {}
-        if not q or len(q['body']) < 15: continue
-        body = {b: (*at[i], np.array(size[i], float) / 2) for b, i in q['body'].items() if i in at and b in SHORT}
+        if not q or not q['body']: continue
+        body = {b: (*at[i], np.array(size[i], float) / 2) for b, i in q['body'].items() if i in at and (b in SHORT or b in R6)}
+        for old in [b for b in body if b in R6]:  # R6: одна кость делится на те же части, что у R15
+            p, R, h = body.pop(old)
+            for b, y, k in R6[old]: body[b] = (p + R @ [0, y * h[1], 0], R, h * [1, k, 1])
         if len(body) < 15: continue
         seat = np.array(q['seat'][:3]); near = lambda i: np.linalg.norm(at[i][0] - seat) < 14
         shell = [i for i in at if kind[i].startswith('m:hot_shell') and '/V' not in kind[i] and '/Core' not in kind[i]]
@@ -44,7 +51,8 @@ def load(name):
         def deep(P):  # на сколько точки поверхности ушли в части тела, и ближайший зазор
             out = {}
             for b, (p, R, h) in body.items():
-                L = np.abs((P - p) @ R) - h; inside = L.max(1)
+                c = np.abs(P - p.astype(np.float32)).max(1) < 2.6; Q = P[c] if c.any() else P[:1]
+                L = np.abs((Q - p) @ R) - h; inside = L.max(1)
                 out[b] = (-inside.min(), np.linalg.norm(np.maximum(L, 0), axis=1).min())
             return out
         whole = q['mode'] in ('grab', 'hold', 'air', 'catch', 'lost') or q['mode'] == 'hatch' and len(shell) > 25

@@ -226,7 +226,7 @@ local function bone(d: any, name: string): Bone
 end
 -- stiff: и телу R6, у него рука и нога из одной кости.
 local function bones(d: any, stiff: boolean?): any
-	if d.arms == nil then
+	if d.arms == nil or stiff and not d.arms and not d.knees then
 		d.arms = false
 		if stiff and not d.knees then
 			local out: any = { stiff = true }
@@ -277,7 +277,7 @@ local function frame(y: Vector3, x: Vector3): CFrame
 end
 -- Где сейчас плечи и голова, если корень стоит в root. Суставы читаются из позы кадра, а не с деталей: те отстают на кадр.
 function Kit.joints(d: any, root: CFrame): (Vector3, Vector3, CFrame, CFrame)
-	local all = bones(d)
+	local all = bones(d, true)
 	local neck = d.joints.Neck
 	if not all or not neck then
 		return root * V3(-1, 0.9, 0), root * V3(1, 0.9, 0), root * CFrame.new(0, 1.7, 0), root
@@ -290,7 +290,7 @@ function Kit.joints(d: any, root: CFrame): (Vector3, Vector3, CFrame, CFrame)
 end
 -- Где кулак вместе с низом предплечья после Kit.limbs: коробка и половина её размера.
 function Kit.palm(d: any, root: CFrame, limb: string): (CFrame?, Vector3)
-	local all = bones(d)
+	local all = bones(d, true)
 	local b = all and all[limb]
 	if not b then
 		return nil, Vector3.zero
@@ -299,14 +299,14 @@ function Kit.palm(d: any, root: CFrame, limb: string): (CFrame?, Vector3)
 	local size = (d.model:FindFirstChild(if all.stiff then l.old else l.tip) :: BasePart).Size / 2
 	local half = V3(size.X, 0.5, size.Z)
 	if all.stiff then
-		return root * b.a.motor.C0 * b.a.own * CFrame.new(0, 0.5 - size.Y, 0), half
+		return root * b.a.motor.C0 * b.a.own * CFrame.new(0, -0.15, 0), size - V3(0, 0.15, 0) -- рука не гнётся: держит всей длиной
 	end
 	local high = root * all.root.motor.C0 * all.root.own * all.waist.motor.C0 * all.waist.own
 	return high * b.a.motor.C0 * b.a.own * b.b.motor.C0 * b.b.own * b.c.motor.C0 * b.c.own * CFrame.new(0, 0.5 - size.Y, 0), half
 end
 -- Держит точку at (в мире). key: имя точки. Конечность подключается к ней за soft секунд по дуге сустава, со сменой имени переходит на новую,
--- поднявшись на lift (шаг). up: куда смотрит поверхность под стопой. k: насколько уже достала. Не звали в этом кадре, значит отпустила.
-function Kit.hold(c: Scene, limb: string, key: any, at: Vector3, o: { up: Vector3?, soft: number?, lift: number?, k: number? }?)
+-- поднявшись на lift (шаг). free: тянется сама, тело за ней не идёт. up: куда смотрит поверхность под стопой. k: насколько уже достала. Не звали в этом кадре, значит отпустила.
+function Kit.hold(c: Scene, limb: string, key: any, at: Vector3, o: { up: Vector3?, soft: number?, lift: number?, k: number?, free: boolean? }?)
 	c.mark.holds = c.mark.holds or {}
 	c.mark.holds[limb] = { key = key, at = at, o = o or {} }
 end
@@ -352,7 +352,7 @@ function Kit.limbs(c: Scene, root: CFrame): CFrame
 		end
 		local push, sum = Vector3.zero, 0
 		for _, x in list do
-			if x.hold and x.st.step >= 1 and not (x.l.arm and all.stiff and (list.LF or list.RF)) then
+			if x.hold and x.st.step >= 1 and not x.hold.o.free and not (x.l.arm and all.stiff and (list.LF or list.RF)) then
 				local goal = x.hold.at :: Vector3
 				if not x.l.arm then
 					goal += (x.hold.o.up or root.UpVector) * x.b.high

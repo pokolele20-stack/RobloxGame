@@ -216,6 +216,9 @@ local REACH = stance(-2.38, -1.17, -0.21, 0.85, 1.17, 0.1, -0.3, 0.2, { 1.0, 1.5
 local SAG = stance(-2.36, -1.42, -0.24, 0.82, 1.27, 0.16, -0.16, 0.25, { 0.8, 1.5, 0.3, 0.6, 1.0, 0.4 })
 local DRAG = stance(-1.68, -1.23, -0.73, 0.58, 1.04, 0.27, -0.24, 0.26, { 0.9, 1.4, 0.4, 0.6, 0.8, 0.3 })
 
+local DIP = stance(-1.64, -1.05, -0.97, 0.36, 0.97, 0.26, -0.36, 0.16, { 1.1, 1.1, 0.7, 0.7, 0.2, 0.2 })
+local TURN = stance(-1.71, -0.85, -1.17, 0.17, 0.8, 0.49, -0.08, 0.13, { 1.1, 1.1, 0.7, 0.7, 0.2, 0.2 })
+local DRAW = stance(-1.85, -0.61, -1.35, -0.05, 0.62, 0.8, 0.32, 0.15, { 1.1, 1.1, 0.7, 0.7, 0.2, 0.2 })
 -- Подъём общий у хвата и ловли за бортом: тело, яйцо и ладони по часам хвата. Протащил яйцо низом под грудь, взялся второй рукой и разогнулся с ним, как с гирей: голова над яйцом, а не сквозь него.
 local HOIST: { Key } = { { 0.54, LIFT }, { 0.7, TUCK }, { 0.83, UNDER }, { 0.95, PULL }, { 1.06, KNEE }, { 1.17, WAIST }, { 1.28, CLUTCH }, { 1.36, HEAVE }, { 1.45, OVER } }
 local RISING: { Key } = { { 0.625, V3(-3.47, -3.19, -1.05) }, { 0.785, V3(-3.48, -2.29, -0.7) }, { 0.915, V3(-3.47, -2.07, -1.58) }, { 1.035, V3(-2.58, -2.03, -2.63) }, { 1.145, V3(-2.05, -1.48, -3.21) }, { 1.255, V3(-1.87, -0.67, -3.38) }, { 1.365, V3(-1.42, 0.21, -2.74) }, { 1.44, V3(-1, 0.27, -2.5) }, { 1.52, V3(-0.45, 0.38, -2.22) }, { 1.6, V3(-0.04, 0.45, -1.88) }, { 1.69, LAP - V3(0, 0.1, 0) }, { 1.82, LAP } }
@@ -224,10 +227,18 @@ local GRIP: { Key } = { { 0.63, V3(-0.05, -0.8, -0.6) }, { 0.835, V3(-0.51, -0.2
 local CHEST: { Key } = { { 0.465, V3(-1.03, 0.66, 1.31) }, { 0.625, V3(-1.38, -0.55, 2.02) }, { 0.785, V3(-1.77, -1.93, -0.33) }, { 0.915, V3(-1.37, -1.35, -1.37) }, { 1.035, V3(-0.78, -0.29, -1.61) }, { 1.145, V3(-0.3, 0.19, -1.51) }, { 1.255, V3(-0.07, 0.47, -1.46) }, { 1.365, V3(0.1, 0.66, -1.42) } }
 local CLASP: { Key } = { { 0.465, V3(-0.97, 0.01, -0.26) }, { 0.625, V3(-0.69, 0.17, -0.71) }, { 0.785, V3(-0.38, 0.82, 0.42) }, { 0.915, V3(-0.39, 0.57, 0.72) }, { 1.035, V3(-0.55, 0.1, 0.83) }, { 1.145, V3(-0.68, -0.25, 0.69) }, { 1.255, V3(-0.72, -0.33, 0.61) }, { 1.365, V3(-0.76, -0.35, 0.55) } }
 local ASSIST: { Key } = { { 1.035, V3(0.97, -0.07, 0.25) }, { 1.145, V3(0.89, -0.21, 0.4) }, { 1.255, V3(0.8, -0.39, 0.46) }, { 1.365, V3(0.74, -0.52, 0.41) } }
-local function held(t: number, from: number): number
-	return ease((t - from) / 0.14) * (1 - ease((t - 1.3) / 0.13))
+local function held(t: number): number
+	return ease((t - 0.47) / 0.12) * (1 - ease((t - 1.3) / 0.13))
 end
 local AFTER = 0.22 -- в ловле за бортом подъём идёт по тем же часам, но позже
+-- Из-за борта яйцо приходит к груди спереди, а не от дороги: начало своё, конец общий.
+local function tail(keys: { Key }, from: number, first: { Key }): { Key }
+	return table.move(keys, from, #keys, #first + 1, first)
+end
+local SCOOPED: { Key } = tail(HOIST, 4, { { 0.56, DIP }, { 0.7, TURN }, { 0.83, DRAW } })
+local COMING: { Key } = tail(RISING, 4, { { 0.645, V3(-3.58, -0.55, -2.81) }, { 0.785, V3(-2.61, -1.19, -3.6) }, { 0.915, V3(-2.3, -2.07, -3.1) } })
+local CHEST4: { Key } = tail(CHEST, 5, { { 0.645, V3(-0.9, 1.55, -1.65) }, { 0.785, V3(-0.72, 0.97, -1.87) }, { 0.915, V3(-0.78, 0.19, -1.75) } })
+local CLASP4: { Key } = tail(CLASP, 5, { { 0.645, V3(-0.71, -0.61, 0.35) }, { 0.785, V3(-0.65, -0.56, 0.51) }, { 0.915, V3(-0.65, -0.29, 0.7) } })
 local HELP: { Key } = { { 1.2, V3(0.95, -0.26, 0.12) }, { 1.4, V3(0.88, -0.25, 0.35) }, { 1.56, V3(0.9, -0.4, 0.05) } }
 -- Стартовые сани: где перила, куда упирается ближняя нога и как повёрнута подошва.
 local POST, BRACE, SOLE = V3(-2.12, -0.9, 1.12), V3(-2, -3.45, -0.45), V3(-0.75, 0.65, 0).Unit
@@ -269,7 +280,7 @@ local WAYS: { Way } = {
 			return pose :: any
 		end,
 		spot = function(s: number, half: number) return V3((half + 1.95) * s, -0.4, -0.5) end,
-		path = function(s: number, p: Vector3) return onto({ { 0, p }, { 0.14, p - V3(0, 0.75, 0) }, { 0.23, p - V3(0, 0.85, 0.05) }, { 0.36, p + V3(0.05 * s, -0.25, -0.1) }, { 0.5, p - V3(0, 0.85, 0.15) }, { 0.6, p - V3(0, 1, 0.3) }, { 0.76, over(s, V3(-4.05, -1.9, -1.05)) } }, table.move(RISING, 2, #RISING, 1, {}), AFTER, s) end,
+		path = function(s: number, p: Vector3) return onto({ { 0, p }, { 0.14, p - V3(0, 0.75, 0) }, { 0.23, p - V3(0, 0.85, 0.05) }, { 0.36, p + V3(0.05 * s, -0.25, -0.1) }, { 0.5, p - V3(0, 0.85, 0.15) }, { 0.6, p - V3(0, 1, 0.3) } }, COMING, AFTER, s) end,
 		long = 2.08,
 	},
 }
@@ -566,6 +577,9 @@ end
 local function stand(m: Me, root: CFrame)
 	local c, side = m.c, -m.side
 	local function put(limb: string, key: string, at: Vector3, soft: number, lift: number?, up: Vector3?)
+		if not c.pal.knees and string.sub(key, 1, 3) == "far" then
+			return -- у R6 колени не гнутся: стоит на одной ноге, вторая свободна
+		end
 		Kit.hold(c, limb, key, root * at, { up = root:VectorToWorldSpace(up or V3(0, 1, 0)), soft = soft, lift = lift })
 	end
 	local last = if m.how == 1 then 0.86 elseif m.how == 2 then 1 else 0.92
@@ -585,7 +599,7 @@ local function stand(m: Me, root: CFrame)
 		end
 	elseif m.how == 4 and (m.mode == "air" and m.arc > 0.4 or m.mode == "catch" and m.t < 1.7) then
 		local w = -m.way
-		local on = if m.mode == "air" then m.arc < 0.62 else m.t > 1.44
+		local on = if m.mode == "air" then m.arc < 0.52 else m.t > 1.44 -- нога уходит за край раньше, чем опустится таз
 		put(if w < 0 then "LF" else "RF", if on then "ledge" else "edge", over(w, V3(if on then -0.75 else -1.42, m.nest[3] - (if on then 0 else 0.07), m.nest[4])), 0.22, 0.2)
 		if m.mode == "catch" or m.arc > 0.5 then
 			put(if w < 0 then "RF" else "LF", if m.mode == "catch" and on then "far0.3" else "far-0.6", over(w, V3(if m.mode == "catch" and on then 0.3 else -0.6, m.nest[3] - (if m.mode == "catch" and on then 0 else 0.08), m.nest[4])), 0.22, 0.2)
@@ -644,8 +658,8 @@ local function aside(m: Me, d: any, chest: CFrame, head: CFrame): Vector3
 end
 -- Сустав мог не успеть за яйцом: тогда яйцо остаётся в ладони, а не там, где его ждали.
 local function cling(m: Me, d: any, body: CFrame)
-	local shell, was = m.shell :: Shell.Shell, m.at
-	for _ = 1, 3 do
+	local shell = m.shell :: Shell.Shell
+	for _ = 1, 5 do
 		local move = Vector3.zero
 		for _, limb in { "LH", "RH" } do
 			local st = m.c.mark.limbs and m.c.mark.limbs[limb]
@@ -654,15 +668,13 @@ local function cling(m: Me, d: any, body: CFrame)
 				local p = fist:PointToObjectSpace(m.at)
 				local far = fist * V3(clamp(p.X, -half.X, half.X), clamp(p.Y, -half.Y, half.Y), clamp(p.Z, -half.Z, half.Z)) - m.at
 				if far.Magnitude > 0.05 then
-					move += far.Unit * clamp(far.Magnitude - Shell.reach(shell, m.turn:VectorToObjectSpace(far.Unit)) + 0.05, -0.45, 0.45) * ease(st.w) * ease(st.step)
+					move += far.Unit * clamp(far.Magnitude - Shell.reach(shell, m.turn:VectorToObjectSpace(far.Unit)) + 0.05, -0.6, 0.6) * ease(st.w) * ease(st.step)
 				end
 			end
 		end
-		m.at += move * 0.6
+		m.at += move * 0.8
 	end
-	if m.at ~= was then
-		Shell.put(shell, CFrame.new(m.at) * m.turn, m.press)
-	end
+	Shell.put(shell, CFrame.new(m.at) * m.turn, m.press)
 end
 
 -- Ставит и друга, и яйцо. now: поза, в которой он сидел бы сам, root: его место. Ничего не вернул: ведёт обычный код.
@@ -687,7 +699,7 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 	local chest = root
 	-- Куда лицом ладонь, что держит снизу: at по сиденью, пока разгибается, по груди.
 	local function lay(s: number, at: Vector3, t: number, keys: { Key }): Vector3
-		return root:VectorToWorldSpace(over(s, at)):Lerp(chest:VectorToWorldSpace(over(s, track(keys, t))), held(t, if m.mode == "grab" then 0.47 else 0.6)).Unit
+		return root:VectorToWorldSpace(over(s, at)):Lerp(chest:VectorToWorldSpace(over(s, track(keys, t))), held(t)).Unit
 	end
 	local look: Vector3?, eyes = egg, 1
 	local waist: number? = nil -- поясом правит поза, голова смотрит через это плечо
@@ -737,7 +749,7 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 				Kit.hold(c, lead, "scoop", (road * at):Lerp(mine + body:VectorToWorldSpace(V3(-0.5 * -side, -0.7, -1.1)), 1 - ease((h - 0.6) / 0.35)), { soft = 0.25 })
 			end
 			if h > 0.16 then
-				Kit.hold(c, rear, "post", root * over(side, POST), { soft = 0.24 })
+				Kit.hold(c, rear, "post", root * over(side, POST), { soft = 0.24, free = h < 0.45 })
 			end
 		end
 	elseif m.mode == "grab" then
@@ -888,7 +900,7 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 					local lead, rear = if w > 0 then "RH" else "LH", if w > 0 then "LH" else "RH"
 					local mine = if w > 0 then rh else l
 					if u > 0.42 then
-						Kit.hold(c, rear, "post", root * over(w, POST), { soft = 0.3, lift = 1.1 }) -- через верх спинки
+						Kit.hold(c, rear, "post", root * over(w, POST), { soft = 0.3, lift = 1.1, free = u < 0.9 }) -- через верх спинки
 					end
 					if near > 0.3 then
 						Kit.hold(c, lead, "loft", spot + root:VectorToWorldSpace(over(w, V3(0.12, ARM - under(m) - 0.04 - 0.5 * open * (1 - near), 0))), { soft = 0.2 })
@@ -938,7 +950,7 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 			goal[if w < 0 then 1 else 2] += 0.45 * gate(t, 0.12, 0.26, 0.08, 0.14)
 		elseif m.how == 4 then
 			local keys: { any }, puts: { any } = {}, {}
-			for _, k in onto({ { 0, REACH }, { 0.16, SAG }, { 0.32, REACH }, { 0.48, SAG }, { 0.62, DRAG } }, table.move(HOIST, 2, #HOIST, 1, {}), AFTER) do
+			for _, k in onto({ { 0, REACH }, { 0.16, SAG }, { 0.32, REACH }, { 0.48, SAG }, { 0.62, DRAG } }, SCOOPED, AFTER) do
 				local pose, b = mirror(w, k[2] :: any)
 				table.insert(keys, { k[1], pose })
 				table.insert(puts, { k[1], b })
@@ -972,7 +984,7 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 						Kit.hold(c, limb, "loft", root * (way.spot(w, m.half, 0) + over(w, V3(0.12, ARM - under(m) - 0.9, -0.1))), { soft = 0.05 })
 					else
 						local from = track(onto({ { 0, V3(0, -1, 0) }, { 0.6, V3(0, -1, 0) } }, GRIP, AFTER), t)
-						palm(m, limb, shoulder, body, egg, { soft = 0.05, to = lay(w, from, t - AFTER, CLASP), bias = 1 - ease((t - 1.76) / 0.2) })
+						palm(m, limb, shoulder, body, egg, { soft = 0.05, to = lay(w, from, t - AFTER, CLASP4), bias = 1 - ease((t - 1.76) / 0.2) })
 					end
 				end
 			elseif m.how == 2 and t > 0.56 and t < 0.92 then
@@ -1045,6 +1057,9 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 			end
 		end
 	end
+	if not d.knees and (m.mode == "roll" or m.mode == "grab" and m.t < 0.6) then
+		put[1] += 0.35 * side * ease(m.reach / 0.4) -- тело R6 не гнётся в поясе: висит дальше от борта
+	end
 	put[3] -= 0.9 * max(0, -goal[11]) -- за спиной спинка саней: откидывается, подав таз от неё
 	m.c.mark.fast = 10.4
 	local shell = if m.mode == "roll" or m.mode == "lost" or m.pop then nil else m.shell
@@ -1081,9 +1096,9 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 	if hands then
 		local l, r, head, high = Kit.joints(d, body)
 		chest = high
-		local k = held(up, if m.mode == "grab" then 0.47 else 0.6)
+		local k = held(up)
 		if k > 0 then
-			egg = egg:Lerp(chest * over(if m.mode == "grab" then side else -m.way, track(CHEST, up)), k)
+			egg = egg:Lerp(chest * over(if m.mode == "grab" then side else -m.way, track(if m.mode == "grab" then CHEST else CHEST4, up)), k)
 			m.at = egg
 			m.press = 0
 		end
@@ -1097,7 +1112,7 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 	end
 	stand(m, root)
 	body = Kit.limbs(c, body)
-	if shell then
+	if shell and m.mode ~= "hatch" then
 		cling(m, d, body)
 	end
 	return true

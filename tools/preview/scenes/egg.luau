@@ -71,6 +71,7 @@ mod("Controls").device = function() return "touch" end
 local turn = 0
 mod("Controls").read = function() local x = turn turn = 0 return { steer = x, jump = false, duck = false, nitro = false } end
 local lane = if has("l1") then -1 elseif has("l3") then 1 else 0
+local shove = Vector3.zero -- насколько конечности сдвинули тело в этом кадре
 local seen = {} -- какие события яйца уже были и когда
 do local old = PairView.egg PairView.egg = function(kind, ...) seen[kind] = clock old(kind, ...) end end
 local spec
@@ -119,8 +120,9 @@ _G.Mark = function(f, ids)
 	for _, p in d.model:GetDescendants() do if p:IsA("BasePart") and ids[p] then body[p.Name] = ids[p] end end
 	for limb, st in m.c.mark.limbs or {} do if st.w >= 1 and st.step >= 1 then hold[limb] = st.key end end
 	local function flat(cf) local x = { cf:GetComponents() } for i = 1, 12 do x[i] = math.floor(x[i] * 1e4 + 0.5) / 1e4 end return x end
-	f.q = { t = clock, mode = m.mode, u = m.t, k = m.k, arc = m.arc, body = body, hold = hold, seat = flat(m.seat or CFrame.identity), egg = flat(CFrame.new(m.at) * m.turn), road = flat(Path3.frame(s.d, 0)), v = s.v, zone = zone }
+	f.q = { t = clock, mode = m.mode, u = m.t, k = m.k, arc = m.arc, body = body, hold = hold, seat = flat(m.seat or CFrame.identity), egg = flat(CFrame.new(m.at) * m.turn), road = flat(Path3.frame(s.d, 0)), v = s.v, zone = zone, shove = { shove.X, shove.Y, shove.Z } }
 end
+do local Kit = mod("DiveKit") local old = Kit.limbs Kit.limbs = function(c, root) local to = old(c, root) shove = to.Position - root.Position return to end end
 -- Слой жара (Highlight) рисовальщик не знает: показываю его цветом деталей.
 do local old = Shell.step Shell.step = function(e, ...)
 	old(e, ...)
