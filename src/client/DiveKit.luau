@@ -352,9 +352,8 @@ function Kit.limbs(c: Scene, root: CFrame): CFrame
 		end
 	end
 	-- Сустав не поворачивается быстрее, чем может рука.
-	local last: any = c.mark.joints
-	local fresh = last == nil
-	last = last or {}
+	local fresh = c.mark.joints == nil
+	local last: { [string]: CFrame } = c.mark.joints or {}
 	c.mark.joints = last
 	for name in LIMBS do
 		local limb = all[name] :: any

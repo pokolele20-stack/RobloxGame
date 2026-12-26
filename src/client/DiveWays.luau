@@ -8,7 +8,7 @@ local Man = require(script.Parent.SnowMan)
 local Kit = require(script.Parent.DiveKit)
 
 local V3, A = Vector3.new, CFrame.Angles
-local sin, cos, exp, pi, clamp = math.sin, math.cos, math.exp, math.pi, math.clamp
+local sin, cos, pi, clamp = math.sin, math.cos, math.pi, math.clamp
 local ease, gate, kick, once, mix, on, near, spot = Kit.ease, Kit.gate, Kit.kick, Kit.once, Kit.mix, Kit.on, Kit.near, Kit.spot
 
 local Ways: { [string]: any } = {}
@@ -45,20 +45,6 @@ local function blow(o: any, q: number, at: number, k: number, down: boolean?)
 	o.chest += 0.12 * late * way
 	o.jaw -= 0.7 * math.max(0, late)
 	o.ears -= 0.6 * Kit.shock(q, at + 0.08, 4, 14) * k
-end
--- Удар по морде: голова отлетает, челюсть болтается.
-local function jolt(o: any, q: number, beats: { number }, k: number)
-	for i, b in beats do
-		local e = kick(q, b, 7) * k
-		local side = if i % 2 == 0 then 1 else -1
-		o.head += 0.42 * e
-		o.neck += 0.16 * e
-		o.look += 0.3 * e * side
-		o.tilt += 0.34 * e * side
-		o.pitch += 0.05 * e
-		o.jaw -= 0.7 * e
-		o.chest += 0.1 * e
-	end
 end
 
 ---------------------------------------------------------------------------
@@ -623,19 +609,37 @@ do
 end
 
 ---------------------------------------------------------------------------
--- 4. Аммит: натянул ей корону на глаза. Проглотила, прожевала, выплюнула за спину
+-- 4. Аммит: повис на солнце её короны, как на рычаге, и съехал с ним до самой морды. Постучался, она мотнула головой и поймала его пастью
 ---------------------------------------------------------------------------
 do
-	local TUGS, DRUM = { 0.5, 0.76, 1.02 }, { 1.4, 1.62, 1.84 }
-	local FALL, SNAP, SPIT = 2.1, 3.15, 4.75
-	local CHEW = { 3.45, 3.72, 3.99 }
-	local function mouth(c: Kit.Scene, y: number, z: number): CFrame
-		return on(c, "Jaw", 0, y, -z)
+	local JUMP, HANG = 0.36, 0.74
+	local TUGS, KNOCK = { 1.02, 1.3, 1.58 }, { 1.86, 2.0, 2.14 }
+	local FLIP, IN, SNAP, FREE, SPIT = 2.36, 2.9, 3.55, 4.25, 4.75
+	local CHEW = { 3.72, 3.94, 4.16 }
+	local FOOT_L, FOOT_R = spot("Head", 0.6, 1.0, -9.6, V3(-0.15, 1, 0)), spot("Head", -0.6, 1.0, -9.6, V3(0.15, 1, 0))
+	local FIST_L, FIST_R = spot("Head", 0.55, 3.6, -4.4), spot("Head", -0.55, 3.6, -4.4)
+	local RIM_L, RIM_R, FACE = spot("Crown", -0.7, 7.35, -3.35), spot("Crown", -1.8, 6.75, -3.35), spot("Crown", -1.1, 5.6, -3.85)
+	local STEP_L, STEP_R = spot("Head", -0.35, 1.1, -10.3, V3(0, 1, 0.2)), spot("Head", -1.2, 1.5, -10.1, V3(0, 1, 0.4))
+	local JAW_L, JAW_R = spot("Jaw", -0.75, -2.45, -6.1, V3(0, 0.93, -0.36)), spot("Jaw", 0.75, -2.45, -6.1, V3(0, 0.93, -0.36))
+	local ROOF_L, ROOF_R = spot("Head", -0.8, -2, -7.6), spot("Head", 0.8, -2, -7.6)
+	local function lever(q: number): number -- корона сначала дрожит, потом разом съезжает на глаза
+		local sum = 0
+		for _, b in TUGS do
+			sum += 0.34 * ease((q - b) / 0.09) + 0.05 * Kit.shock(q, b + 0.09, 9, 26)
+		end
+		return sum * (1 - ease((q - FREE) / 0.22))
+	end
+	local function press(q: number): number -- давит распорку: рывок, ещё рывок
+		return 0.45 * ease((q - 3.06) / 0.12) + 0.4 * ease((q - 3.3) / 0.12) + 0.05 * sin(q * 38) * gate(q, IN + 0.05, SNAP, 0.1, 0.03)
 	end
 	Ways.dune_ammit = {
 		throw = SPIT, back = 4, steep = 1.7,
 		land = function(c: Kit.Scene): CFrame
-			return Kit.snout(c, 0, 2.4, 0)
+			return Kit.mount(c, "Head", 0, 4.3, -7.9)
+		end,
+		strike = function(c: Kit.Scene, k: number)
+			Kit.grip(c, "LH", FIST_L, { soft = 0.02, k = k })
+			Kit.grip(c, "RH", FIST_R, { soft = 0.02, k = k })
 		end,
 		clean = function(c: Kit.Scene)
 			Kit.hide(c, false)
@@ -643,79 +647,178 @@ do
 		body = function(c: Kit.Scene, o: any, foot: any)
 			local q = c.q
 			loom(o, q, 0.2)
-			reel(o, q, 0.9)
-			-- Корона съезжает на глаза в три рывка и сидит там, пока он не проглочен.
-			local crown = 0
-			for _, b in TUGS do
-				crown += 0.3 * ease((q - b) / 0.07)
-				o.head -= 0.18 * kick(q, b, 7)
+			blow(o, q, 0, 0.9)
+			o.head -= 0.16 * Kit.shock(q, JUMP, 6, 12)
+			Kit.bone(c, "Crown", -lever(q), 0, 0)
+			for i, b in TUGS do
+				blow(o, q, b, 0.5, true)
+				o.tilt += 0.12 * Kit.shock(q, b, 6, 12)
 			end
-			crown *= 1 - ease((q - 4.15) / 0.25)
-			Kit.bone(c, "Crown", -crown, 0, 0)
-			local blind = gate(q, 1.05, FALL - 0.1, 0.15, 0.2)
-			o.look += 0.4 * blind * sin(q * 9)
-			o.tilt += 0.25 * blind * sin(q * 9 + 1)
-			o.jaw -= 0.35 * blind
-			for i, b in DRUM do
-				o.head -= 0.14 * kick(q, b, 9)
+			-- Ослепла: водит головой, принюхивается, на каждый стук вздрагивает.
+			local blind = gate(q, TUGS[2], FLIP - 0.16, 0.2, 0.1)
+			o.look += 0.22 * blind * sin(q * 6)
+			o.tilt += 0.12 * blind * sin(q * 6 + 1)
+			o.jaw -= 0.25 * blind
+			o.ears -= 0.5 * blind
+			for i, b in KNOCK do
+				blow(o, q, b, 0.28)
 			end
-			-- Пасть: раскрылась под ним, давит распорку, захлопнулась.
-			local gape = ease((q - FALL + 0.12) / 0.12) * (1 - ease((q - SNAP + 0.06) / 0.06))
-			local press = 0.12 * sin(q * 38) * gate(q, 2.35, SNAP, 0.1, 0.03) + 0.3 * ease((q - 2.75) / 0.3)
-			o.head += (0.35 - 0.1 * press) * gape
-			o.jaw -= (1.25 - press) * gape
-			o.head -= 0.3 * kick(q, SNAP, 6)
+			-- Нырнула и мотнула головой вверх: он взлетел, пасть раскрылась под ним.
+			local dip, up = gate(q, FLIP - 0.18, FLIP - 0.04, 0.12, 0.05), gate(q, FLIP - 0.05, FLIP + 0.12, 0.07, 0.3)
+			o.head += -0.3 * dip + 0.42 * up
+			o.neck += -0.2 * dip + 0.25 * up
+			o.jaw += 0.3 * dip
+			local gape = ease((q - FLIP - 0.07) / 0.17) * (1 - ease((q - SNAP + 0.05) / 0.05))
+			local open = 1.2 - 0.5 * ease((q - IN + 0.05) / 0.14) - 0.38 * press(q)
+			o.head += 0.36 * gape
+			o.slide += 0.11 * gate(q, FLIP + 0.12, SNAP + 0.2, 0.3, 0.6) -- подалась под него
+			o.jaw -= open * gape
+			o.tilt += 0.08 * sin(q * 38) * gate(q, IN + 0.05, SNAP, 0.1, 0.03)
+			blow(o, q, IN, 0.3, true)
+			o.head -= 0.3 * Kit.shock(q, SNAP, 6, 12)
 			o.jaw += 0.3 * gate(q, SNAP, 4.4, 0.04)
 			for i, b in CHEW do
 				local e = kick(q, b - 0.1, 9)
 				o.jaw -= 0.5 * e
 				o.tilt += 0.16 * e * (if i % 2 == 0 then 1 else -1)
+				o.neck -= 0.08 * e
 			end
 			-- Поморщилась, набрала воздуха и плюнула через спину.
-			local wind = gate(q, 4.3, SPIT - 0.08, 0.2, 0.07)
+			local wind = gate(q, 4.35, SPIT - 0.1, 0.22, 0.08)
 			o.head -= 0.35 * wind
 			o.neck -= 0.2 * wind
-			local out = gate(q, SPIT - 0.08, SPIT + 0.4, 0.07, 0.4)
+			o.lift -= 0.05 * wind
+			o.chest += 0.14 * wind
+			local out = gate(q, SPIT - 0.1, SPIT + 0.35, 0.1, 0.45)
 			o.neck += 0.55 * out
 			o.head += 0.75 * out
 			o.pitch += 0.2 * out
 			o.jaw -= 0.9 * out
+			o.ears -= 0.6 * Kit.shock(q, SPIT + 0.05, 4, 13)
 		end,
 		pal = function(c: Kit.Scene): (any, CFrame)
-			Kit.hide(c, c.q > SNAP + 0.1 and c.q < SPIT - 0.03)
+			Kit.hide(c, c.q > SNAP + 0.02 and c.q < SPIT - 0.03)
+			local fwd = c.stand.LookVector
+			local function hang(): CFrame -- солнце короны перед ним, руки на его верхнем крае
+				return CFrame.new((Kit.where(c, RIM_L):Lerp(Kit.where(c, RIM_R), 0.5)) + V3(0, -2.55, 0) + fwd * 0.95) * c.stand.Rotation * A(0, pi, 0)
+			end
+			local function rims()
+				Kit.grip(c, "LH", RIM_L, { soft = 0.08 })
+				Kit.grip(c, "RH", RIM_R, { soft = 0.08 })
+			end
 			return Kit.play(c, {
 				{ from = 0, go = function(_, s)
-					local pull = 0
-					for _, b in TUGS do
-						pull += kick(s, b - 0.04, 6)
+					Kit.grip(c, "LF", FOOT_L, { soft = 0.12 })
+					Kit.grip(c, "RF", FOOT_R, { soft = 0.12 })
+					local dip, go = ease((s - 0.1) / 0.14), clamp((s - JUMP + 0.1) / 0.1, 0, 1) ^ 2
+					return mix(mix(Kit.HOLD, Kit.CROUCH, dip), Kit.PUSH, go), Kit.mount(c, "Head", 0, 3.6 - 0.4 * dip + 1.2 * go, -9.4)
+				end },
+				{ from = JUMP, soft = 0, go = function(_, s)
+					local to, u = Kit.hop(c, "hop", hang(), s, HANG - JUMP, 2.2)
+					if u > 0.86 then
+						rims()
 					end
-					local pose = Kit.flat({ hip = { 0.5 + 0.4 * pull, 0.35 + 0.4 * pull }, knee = { 0.7, 0.55 }, arm = { 2.5 - 1.1 * pull, 2.5 - 1.1 * pull }, folds = { 0.25, 0.25 }, wide = { 0.25, 0.25 }, lean = 0.1 - 0.35 * pull, neck = 0.2 })
-					return pose, Kit.snout(c, 0, 2.4, 0.2) * CFrame.new(0, -0.5 * pull, 0.5 * pull)
+					return mix(mix(Kit.PUSH, Kit.TUCK, 0.7 * ease(u / 0.4)), Kit.REACH, ease((u - 0.4) / 0.35)), to
 				end },
-				{ from = 1.2, go = function(_, s) -- барабанит по короне
-					return Kit.punch(c.q, DRUM, Kit.STAND), Kit.snout(c, 0, 2.4, 0)
+				{ from = HANG, soft = 0, go = function(_, s) -- висит, раскачивается и дёргает всем весом
+					local q = c.q
+					rims()
+					local yank, slack = 0, 0
+					for _, b in TUGS do
+						yank += gate(q, b - 0.04, b + 0.05, 0.05, 0.12)
+						slack += gate(q, b - 0.2, b - 0.07, 0.12, 0.05)
+					end
+					local land = ease((q - TUGS[3] - 0.04) / 0.1)
+					if land > 0 then
+						Kit.grip(c, "LF", STEP_L, { soft = 0.09 })
+						Kit.grip(c, "RF", STEP_R, { soft = 0.09 })
+					end
+					local swing = sin(s * 9) * (1 - land)
+					local pose = Kit.flat({
+						hip = { 0.35 + 1.1 * slack + 0.45 * swing, 0.3 + 1.0 * slack - 0.45 * swing }, knee = { 0.6 + 1.3 * slack, 0.7 + 1.2 * slack },
+						arm = { 2.9 - 0.3 * slack, 2.8 - 0.3 * slack }, folds = { 0.2 + 0.9 * slack, 0.2 + 0.9 * slack }, wide = { 0.15, 0.15 }, lean = 0.1 + 0.25 * slack - 0.2 * yank, neck = 0.3,
+					})
+					local stand = Kit.flat({ hip = { 0.6, 0.4 }, knee = { 0.9, 0.8 }, arm = { 2.4, 2.4 }, folds = { 0.4, 0.4 }, wide = { 0.15, 0.15 }, lean = 0.1, neck = 0.3 })
+					return mix(pose, stand, land), hang() * CFrame.new(0, 0.5 * slack - 0.15 * yank, 0) * A(0.14 * swing - 0.25 * slack, 0, 0)
 				end },
-				{ from = FALL - 0.02, soft = 0.16, go = function(_, s) -- распоркой в пасти
-					local bend = 0.45 * ease((c.q - 2.75) / 0.35)
-					local shake = 0.06 * sin(c.q * 38)
-					return Kit.flat({ hip = { 0.5 + bend, -0.25 - bend * 0.3 }, knee = { 0.6 + 1.6 * bend, 0.45 + 1.4 * bend }, arm = { 2.95 + shake, 2.95 - shake }, folds = { 0.25 + 1.4 * bend, 0.25 + 1.4 * bend }, wide = { 0.35, 0.35 }, lean = 0, neck = 0.15 - 0.3 * bend, turn = 0.8 * gate(s, 0.35, 0.7, 0.1) }), mouth(c, 3.3 - 1.2 * bend, 4.5) * A(0.15, 0, 0)
+				{ from = KNOCK[1] - 0.2, soft = 0.12, go = function(_, s) -- одной рукой держится за край, другой стучит: есть кто дома?
+					Kit.grip(c, "LF", STEP_L, { soft = 0.1 })
+					Kit.grip(c, "RF", STEP_R, { soft = 0.1 })
+					local q = c.q
+					if q < FLIP - 0.1 then
+						Kit.grip(c, "LH", RIM_L, { soft = 0.1 })
+					end
+					local ear = gate(q, KNOCK[3] + 0.06, FLIP - 0.06, 0.07, 0.06) -- прислушался
+					local rap = 0
+					for _, b in KNOCK do
+						rap += gate(q, b - 0.035, b + 0.02, 0.035, 0.05)
+						if q > b - 0.035 and q < b + 0.05 then
+							Kit.grip(c, "RH", FACE, { soft = 0.035 })
+						end
+					end
+					local pose = Kit.flat({ hip = { 0.55, 0.3 }, knee = { 0.8, 0.6 }, arm = { 2.3, 1.7 }, folds = { 0.5, 1.7 - 0.9 * rap }, wide = { 0.15, 0.2 }, lean = 0.1 + 0.2 * rap + 0.25 * ear, neck = 0.15, turn = -0.9 * ear, twist = -0.2 + 0.3 * rap })
+					return pose, Kit.mount(c, "Head", -0.75, 4.0 - 0.2 * ear, -10.5)
 				end },
-				{ from = SNAP - 0.04, soft = 0.03, go = function(_, s)
-					return Kit.TUCK, mouth(c, 1.5, 4)
+				{ from = FLIP, soft = 0, go = function(_, s) -- подбросило: кувыркнулся через спину и влетел в пасть ногами вниз
+					local mouth = Kit.where(c, JAW_L):Lerp(Kit.where(c, JAW_R), 0.5) + V3(0, 2.7, 0)
+					local a = (c.mark.toss or c.at) :: CFrame
+					c.mark.toss = a
+					local span = IN - FLIP
+					local u = clamp(s / span, 0, 1)
+					-- Летит туда, где пасть окажется, а не туда, где она сейчас: её мотает, и дуга ломалась бы.
+					local there = a.Position + c.stand:VectorToWorldSpace(V3(1.6, -0.3, 6.8) * c.K)
+					local p = Kit.lob(a.Position, there:Lerp(mouth, ease((u - 0.65) / 0.35)), u * span, span)
+					if u > 0.93 then
+						Kit.grip(c, "LF", JAW_L, { soft = 0.07 })
+						Kit.grip(c, "RF", JAW_R, { soft = 0.07 })
+					end
+					return mix(mix(Kit.STAR, Kit.TUCK, ease(u / 0.35)), Kit.REACH, ease((u - 0.65) / 0.3)), CFrame.new(p) * a.Rotation:Lerp(c.stand.Rotation, ease((u - 0.6) / 0.4)) * A(2 * pi * ease(u / 0.92), 0, 0)
+				end },
+				{ from = IN, soft = 0, go = function(_, s) -- распорка: ноги в нижней челюсти, руки в нёбе, лицом к саням
+					local q = c.q
+					Kit.grip(c, "LF", JAW_L, { soft = 0.07 })
+					Kit.grip(c, "RF", JAW_R, { soft = 0.07 })
+					if q < SNAP - 0.03 then
+						Kit.grip(c, "LH", ROOF_L, { soft = 0.09 })
+						Kit.grip(c, "RH", ROOF_R, { soft = 0.09 })
+					end
+					local low, high = Kit.where(c, JAW_L):Lerp(Kit.where(c, JAW_R), 0.5), Kit.where(c, ROOF_L):Lerp(Kit.where(c, ROOF_R), 0.5)
+					local gap = (high - low).Magnitude
+					local bend = clamp((5.7 - gap) / 2.6, 0, 1)
+					local shake = 0.07 * sin(q * 38)
+					local pose = Kit.flat({
+						hip = { 0.25 + 1.3 * bend, 0.1 + 1.2 * bend }, knee = { 0.3 + 1.9 * bend, 0.3 + 1.8 * bend }, arm = { 2.95 - 0.5 * bend + shake, 2.95 - 0.5 * bend - shake },
+						folds = { 0.25 + 1.5 * bend, 0.25 + 1.5 * bend }, wide = { 0.35, 0.35 }, lean = 0.1 + 0.3 * bend, neck = 0.1 - 0.35 * bend, turn = 0.9 * sin(q * 5) * (1 - bend),
+					})
+					return mix(pose, Kit.TUCK, ease((q - SNAP + 0.05) / 0.05)), CFrame.new(low:Lerp(high, 0.5)) * c.stand.Rotation
+				end },
+				{ from = SNAP + 0.02, soft = 0.03, go = function(_, s)
+					return Kit.TUCK, on(c, "Jaw", 0, -0.6, -6)
 				end },
 			})
 		end,
 		step = function(c: Kit.Scene)
+			if once(c, "hop", JUMP) then
+				Sound.play("jump", 1.1, 0.8)
+			end
 			for i, b in TUGS do
 				if once(c, "tug" .. i, b) then
 					Sound.play("lane", 0.8 + 0.12 * i)
+					Fx.shake(1.2)
 				end
 			end
-			thump(c, "drum", DRUM, function()
-				return on(c, "Crown", 0, 1, -4).Position
-			end)
-			if once(c, "gape", FALL) then
-				Sound.play("roar", 1.3, 0.6)
+			for i, b in KNOCK do
+				if once(c, "knock" .. i, b) then
+					Sound.play("bo_hit", 1.7, 0.6)
+				end
+			end
+			if once(c, "gape", FLIP) then
+				Sound.play("roar", 1.3, 0.7)
+				Fx.shake(2)
+			end
+			if once(c, "in", IN) then
+				Sound.play("snow_kick", 1.1, 0.8)
+				c.mark.stop = 0.05
 			end
 			if once(c, "snap", SNAP) then
 				Sound.play("chomp", 0.6, 1.4)
@@ -726,7 +829,7 @@ do
 					Sound.play("chomp", 0.75 + 0.05 * i, 0.9)
 				end
 			end
-			if once(c, "crown", 4.2) then
+			if once(c, "crown", FREE) then
 				Sound.play("lane", 1.3, 0.6)
 			end
 			if once(c, "spit", SPIT) then
@@ -735,9 +838,11 @@ do
 			end
 		end,
 		shots = shots({
-			{ 1.95, { -11, 3, 17 }, { -9, 4, 14.5 }, { 0, 2, 0 }, 54, 48 },
-			{ SNAP, { -9, 1, 17 }, { -6.5, 0.5, 14 }, { 0, -0.5, 0 }, 52, 46 },
-			{ 4.3, { 7, 2, 17 }, { 6, 1.5, 15 }, { 0, 0, 0 }, 52, 48 },
+			{ JUMP + 0.02, { -12, 3, 16 }, { -12, 4, 15 }, { 0, 2, 0 }, 54, 50 },
+			{ FLIP - 0.1, { -13, 5, 20 }, { -10, 3, 14 }, { 0, 2, -2 }, 58, 50 },
+			{ FLIP + 0.3, { -13, 1, 19 }, { -12, 0, 18 }, { 0, 0, -2 }, 60, 58 },
+			{ SNAP, { -8, -6, 15 }, { -6, -7.5, 12 }, { 0, -5.5, -2 }, 58, 48 },
+			{ 4.35, { 7, 2, 17 }, { 6, 1.5, 15 }, { 0, 0, 0 }, 52, 48 },
 			{ SPIT, { -20, -5, 21 }, { -21, -6, 22 }, { 0, 3, -5 }, 62, 68 },
 		}),
 	}
