@@ -32,11 +32,11 @@ type Deck = { feet: Vector3, right: number?, push: Vector3, rest: Vector3, lean:
 local DECK: { [string]: Deck } = {
 	sled_start = { feet = V3(1.12, 4.87, 3.6), push = V3(0.6, 3.66, 4.55), rest = V3(2.85, 5.6, 3.3), lean = 0.5 },
 	sled_husky = { feet = V3(1.1, 6.2, 3), push = V3(0.6, 5.05, 3.85), rest = V3(2.99, 7, 3.45), lean = -0.2 },
-	sled_moss = { feet = V3(0.75, 5.1, 4.35), right = 5.65, push = V3(0.6, 4.5, 4.95), rest = V3(2.81, 6.42, 3.54), lean = 0.7 },
+	sled_moss = { feet = V3(0.75, 5.2, 4.35), right = 5.7, push = V3(0.6, 4.5, 4.95), rest = V3(2.81, 6.42, 3.54), lean = 0.7 },
 	sled_crystal = { feet = V3(1, 6.05, 5.62), right = 6.2, push = V3(0.6, 4.75, 6.4), rest = V3(2.88, 6.35, 5.72), lean = -0.2 },
 	sled_sun = { feet = V3(0.95, 6.2, 3.65), push = V3(0.6, 4.85, 4.6), rest = V3(3.09, 6.72, 3.98), lean = 0.5 },
 	sled_candy = { feet = V3(1, 6.85, 3.4), push = V3(0.6, 5.2, 4.35), rest = V3(3.01, 6.99, 3.89), lean = 0.5 },
-	sled_lava = { feet = V3(0.75, 5.45, 2.85), push = V3(0.6, 4.6, 4.25), rest = V3(2.94, 6.33, 2.99), lean = 0.9 },
+	sled_lava = { feet = V3(0.75, 5.45, 2.85), push = V3(0.6, 4.6, 4.45), rest = V3(2.94, 6.33, 2.99), lean = 0.9 },
 	sled_shroom = { feet = V3(1.05, 6.75, 3.25), right = 6.95, push = V3(0.6, 6.75, 4.3), rest = V3(2.83, 7.62, 2.59), lean = 0.7 },
 	sled_comet = { feet = V3(0.85, 6.8, 3.2), push = V3(0.6, 5.9, 3.75), rest = V3(2.81, 7.75, 2.4), lean = 1.1 },
 	sled_yeti = { feet = V3(0.7, 7, 4.2), push = V3(0.6, 5.2, 4.5), rest = V3(2.9, 7.64, 3.9), lean = 1.1 },
@@ -244,7 +244,7 @@ local ACTS: { [string]: Act } = {
 ---------------------------------------------------------------------------
 type Scene = {
 	id: number, guest: boolean, a: number, q: number, w: number?, p: number, qc: number, kind: string, done: boolean, -- a: с начала замаха хранителя, p: в какой миг нажал, qc: когда касание
-	did: { [string]: boolean }, from: Start?, last: { number }, before: { number }, dt: number, freeze: number, rock: any, dropped: boolean, struck: boolean, look: number?, over: Vector3?,
+	did: { [string]: boolean }, from: Start?, last: { number }, before: { number }, dt: number, freeze: number, rock: any, dropped: boolean, struck: boolean, look: number?, over: Vector3?, prey: Vector3?, x: number?,
 }
 local now: Scene? = nil
 local kit: { pan: Model, parts: { { part: BasePart, rest: CFrame } }, deck: Deck, dents: { { model: Model, at: CFrame, t: number } } }? = nil
@@ -673,13 +673,24 @@ end
 
 -- Камера друга поверх обычной: чуть выше на замахе, в точный удар облёт вбок.
 local cine = 0
+-- Дорога под камерой: вбок едет мягче саней, их виляние картинку не трясёт.
+local function ground(c: Scene, s: Sim.State, dt: number): CFrame
+	c.x = if c.x then c.x + (s.x - c.x) * (1 - math.exp(-7 * dt)) else s.x
+	return Path.frame(s.d, c.x, 0)
+end
+-- За чем следит камера, в осях саней: догоняет плавно, рывок головы и конец полёта её не дёргают.
+local function follow(c: Scene, base: CFrame, dt: number): Vector3
+	local p = base:PointToObjectSpace(PanRock.look(c))
+	c.prey = if c.prey then (c.prey :: Vector3):Lerp(p, 1 - math.exp((if c.did.home then -5 else -13) * dt)) else p
+	return c.prey :: Vector3
+end
 function Pan.view(dt: number, view: CFrame, fov: number, s: Sim.State, party: any): (CFrame, number)
 	local c = now
 	if not c or c.done and cine <= 0.001 then
 		cine = 0
 		return view, fov
 	end
-	local base = Path.frame(s.d, s.x, 0)
+	local base = ground(c, s, dt)
 	local w = c.w
 	-- Отъехала, чтобы друг во весь рост и хранитель с глыбой были в кадре.
 	local over = if w then ACTS[c.kind].sit else 0
@@ -698,15 +709,15 @@ function Pan.view(dt: number, view: CFrame, fov: number, s: Sim.State, party: an
 		-- Сбоку и чуть спереди: сковорода и глыба в профиль, потом взгляд уходит за глыбой к морде.
 		local fly = ease((ww - W - 0.05) / 0.42)
 		local friend = base * V3(1, 10.2, 5.5)
-		local prey = PanRock.look(c)
+		local prey = base * follow(c, base, dt)
 		local aim = friend:Lerp(prey, 0.6 * fly)
-		aim += V3(0, (prey.Y - aim.Y) * 0.6 * ease((ww - W) / 0.16), 0) -- глыба уходит вверх, взгляд за ней
-		local eye = base * V3(-12.5 - 1.5 * fly, 10.6 + 2.4 * fly, 1.2 - 8 * fly)
+		aim += V3(0, (prey.Y - aim.Y) * 0.36 * ease((ww - W) / 0.16), 0) -- глыба уходит вверх, взгляд за ней
+		local eye = base * V3(-13 - 2 * fly, 10.6 + 2.4 * fly, 0.8 - 8 * fly)
 		local shot = CFrame.lookAt(eye, aim)
 		-- Летит по дуге вокруг друга, а не по прямой.
 		local mid = view.Position:Lerp(eye, go) + base:VectorToWorldSpace(V3(-3 * sin(pi * go), 0, -2 * sin(pi * go)))
 		view = CFrame.new(mid) * view.Rotation:Lerp(shot.Rotation, go)
-		fov += (50 + 14 * ease((ww - W) / 0.2) - fov) * go
+		fov += (50 + 17 * ease((ww - W) / 0.16) - fov) * go
 	end
 	return view, fov
 end
@@ -724,11 +735,11 @@ function Pan.back(dt: number, view: CFrame, fov: number, s: Sim.State): (CFrame,
 	if k <= 0 then
 		return view, fov
 	end
-	local base = Path.frame(s.d, s.x, 0)
+	local base = ground(c, s, dt)
 	local side = -Guard.side
 	-- Сбоку от полёта: видно, как глыба уходит от сковороды и подлетает к морде.
 	local eye = V3(22 * side, 17.5, 11)
-	local prey = base:PointToObjectSpace(PanRock.look(c))
+	local prey = follow(c, base, dt)
 	local fly = ease((c.q - 0.02) / 0.45)
 	local aim = V3(0, 9.5, 8):Lerp(prey, 0.3 + 0.12 * fly)
 	local a = base:PointToObjectSpace(view.Position)
