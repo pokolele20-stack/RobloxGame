@@ -3179,6 +3179,18 @@ local function pair()
 		return if o and C.made[o] then o else nil
 	end
 
+	-- Метка над головой на экране одна: её несёт дублёр, у спрятанного настоящего она погашена.
+	for _, who in { player, friend } do
+		local g = Instance.new("BillboardGui")
+		g.Name, g.Parent = "TestTag", who.Character.Head
+	end
+	local function tags(who): string
+		local own, copies = who.Character.Head.TestTag.Enabled, 0
+		for _, o in WS:GetDescendants() do
+			if o.Name == "TestTag" and o.Enabled and o.Parent.Parent.Name == "Double" then copies += 1 end
+		end
+		return `{own} {copies}`
+	end
 	-- Я каюр.
 	task.wait(0.6)
 	tap("сани: игрок из списка", till(function() return find(friend.DisplayName, C.gui.Camp) end), function() return on("Duel", "Ask") end)
@@ -3191,6 +3203,7 @@ local function pair()
 	says("Pair.Ready")
 	C.speed = 2
 	check("сани: поехали", till(function() return heard("Pair.Go") and C.sim and C.sim.t > 0.5 end, 10), screenNow())
+	check("сани: моя метка одна", tags(player) == "false 2", tags(player))
 	check("сани: у каюра нет кнопок пассажира", not find(L.t("pair_off"), C.gui.Pair))
 	check("сани: лента идёт другу", till(function() return heard("Pair.Tape") end))
 	for i = 1, 5 do
@@ -3257,6 +3270,7 @@ local function pair()
 	C.speed = 2
 	local me = drives()
 	check("сани: еду пассажиром", me and till(function() return on("Pair", "Throw") and find(L.t("pair_off"), C.gui.Pair) and C.sim.t > 1 end, 12), screenNow())
+	check("сани: метка каюра одна", tags(friend) == "false 2", tags(friend))
 	check("сани: кнопок каюра нет", not find(L.t("nitro"), C.gui.Ride) and not find(L.t("jump"), C.gui.Ride))
 	-- Мышь на середине зверя.
 	local beast = C.mod("Guard").rig:node("Body").Position:Lerp(C.mod("Guard").rig:node("Head").Position, 0.4)
@@ -3268,6 +3282,7 @@ local function pair()
 	tap("сани: бросок", throw, function() return heard("Pair.Thrown") end)
 	check("сани: попал", till(function() return heard("Pair.Help") end, 3), screenNow())
 	tap("сани: сойти", on("Pair", "HopOff"), function() return not RunView.active and go() and heard("Pair.Off") end, 4)
+	check("сани: после заезда метки на месте", player.Character.Head.TestTag.Enabled and friend.Character.Head.TestTag.Enabled)
 	wheel = nil
 	says("Run.Finish", if me then me.part else 1, buffer.create(8))
 
