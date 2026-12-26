@@ -223,15 +223,12 @@ function Double.run(u: number): any
 		lean = 0.13 + 0.03 * cos(beat * 2), neck = 0.02, fall = 0.13, twist = 0.2 * wave, splay = 0.08, hop = 0.34 - 0.34 * cos(beat * 2 + 1.1), side = 0.045 * sin(beat), turn = 0,
 	}
 end
--- Тянет груз: верёвка через правое плечо, тело лежит вперёд. feet: где стопы (Haul.walk), work 0…1 насколько навалился, jerk толчок рывка.
-function Double.pull(d: Double, at: CFrame, feet: { { len: number, rel: number, up: number, roll: number } }, work: number, jerk: number, turn: number)
-	local lean = 0.1 + 0.4 * work + 0.16 * jerk
-	local back = 0.12 + 0.32 * work + 0.2 * jerk -- спина сверх наклона всего тела
-	local sink = d.leg * (0.04 + 0.1 * work - 0.05 * jerk)
-	local root = at * CFrame.new(0, d.stand - sink, -0.35 * work - 0.3 * jerk) * A(-lean, 0, 0)
+-- Ноги ставятся к земле: at точка под телом, root где тело. up и rel: щиколотка выше земли и позади тела, в studs; roll: меньше нуля пятка вверх. lean: наклон тела, стопа его не повторяет.
+export type Step = { rel: number, up: number, roll: number }
+function Double.tread(d: Double, at: CFrame, root: CFrame, feet: { Step }, lean: number, wide: number?)
 	for i, leg in d.legs do
 		local f, side = feet[i], SIDES[i]
-		local goal = root:PointToObjectSpace(at * V3(leg.hip.X * 1.15, leg.sole + f.up * f.len, f.rel * f.len)) - leg.hip
+		local goal = root:PointToObjectSpace(at * V3(leg.hip.X * (wide or 1), leg.sole + f.up, f.rel)) - leg.hip
 		local far = Vector2.new(goal.Y, goal.Z).Magnitude
 		local way = math.atan2(-goal.Z, -goal.Y)
 		if d.knees then
@@ -245,6 +242,18 @@ function Double.pull(d: Double, at: CFrame, feet: { { len: number, rel: number, 
 			bend(d, side .. "Hip", way)
 		end
 	end
+end
+-- Тянет груз: верёвка через правое плечо, тело лежит вперёд. feet: где стопы (Haul.walk), work 0…1 насколько навалился, jerk толчок рывка.
+function Double.pull(d: Double, at: CFrame, feet: { { len: number, rel: number, up: number, roll: number } }, work: number, jerk: number, turn: number)
+	local lean = 0.1 + 0.4 * work + 0.16 * jerk
+	local back = 0.12 + 0.32 * work + 0.2 * jerk -- спина сверх наклона всего тела
+	local sink = d.leg * (0.04 + 0.1 * work - 0.05 * jerk)
+	local root = at * CFrame.new(0, d.stand - sink, -0.35 * work - 0.3 * jerk) * A(-lean, 0, 0)
+	local steps: { Step } = {}
+	for i, f in feet do
+		steps[i] = { rel = f.rel * f.len, up = f.up * f.len, roll = f.roll }
+	end
+	Double.tread(d, at, root, steps, lean, 1.15)
 	-- Обе руки держат верёвку у правого плеча.
 	bend(d, "RightShoulder", 0.75 + 0.2 * jerk, 0, 0.12)
 	bend(d, "RightElbow", 1.75)
