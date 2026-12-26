@@ -648,7 +648,7 @@ function S.strike(s: State, dt: number, before: number, events: { Event })
 		-- Очень быстрым саням место удара длиннее расчищенного.
 		S.clear(s, S.giantRoom(s, live), "gifts")
 		table.insert(events, { kind = "giant", value = spot.id })
-		if not s.lesson then
+		if not s.lesson and not s.egg3 then
 			S.teach(s, { id = "giant", from = -1, to = -1 }, events)
 		end
 		return

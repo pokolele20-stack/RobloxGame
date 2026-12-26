@@ -5,6 +5,7 @@ import numpy as np
 sys.path.insert(0, 'tools/preview')
 from divenum import JOINT, SHORT, angle, runs
 KITS = json.load(open('out/preview/kits.json'))
+STAND = ('step', 'aside', 'far', 'ledge', 'edge', 'brace')  # опоры стоп
 def dense(T, step):
     out = [T.reshape(-1, 3)]
     for a, b, c in T:
@@ -80,8 +81,14 @@ def report(name, full):
     worst('яйцо в санях', [(f['inside'], f['n'], 'яйцо') for f in F if f['inside'] is not None], 0.15)
     feet = {'LF': 'LeftFoot', 'RF': 'RightFoot'}; slide, hang = [], []
     for l, b in feet.items():
+        air = 0  # переступает: пока стопа в воздухе к новой опоре, она не скользит и не висит, но не дольше 0.3 с
         for i in range(1, len(F)):
-            if all(q[j]['hold'].get(l) == 'step' and F[j]['hull'] for j in (i - 1, i)):
+            a, z = [F[j]['hull'][1].T @ (F[j]['body'][b][0] - F[j]['hull'][0]) if F[j]['hull'] else np.zeros(3) for j in (i - 1, i)]
+            if q[i]['hold'].get(l) != q[i - 1]['hold'].get(l): air = round(0.3 / dt)
+            elif air and F[i]['sled'] and F[i]['sled'][b][1] <= 0.08 and np.linalg.norm(z - a) <= 0.08: air = 0
+            air = max(0, air - 1)
+            if air: continue
+            if all(str(q[j]['hold'].get(l)).startswith(STAND) and F[j]['hull'] for j in (i - 1, i)):
                 a, z = [F[j]['hull'][1].T @ (F[j]['body'][b][0] - F[j]['hull'][0]) for j in (i - 1, i)]
                 slide.append((np.linalg.norm(z - a), n[i], l)); hang.append((F[i]['sled'][b][1], n[i], l))
     worst('стопа скользит за кадр', slide, 0.08); worst('стопа висит', hang, 0.08)

@@ -370,6 +370,7 @@ function Kit.limbs(c: Scene, root: CFrame): CFrame
 		local one = dir * (cosine * b.l1) + pole * (math.sqrt(1 - cosine * cosine) * b.l1)
 		local two = dir * far - one
 		local axis = pole:Cross(dir) * x.l.hinge
+		st.fore, st.wing = two.Unit, axis -- предплечье и ось сгиба: по ним ладонь ложится плашмя
 		local r1 = frame(one.Unit, axis) * frame(b.v1.Unit, V3(1, 0, 0)):Inverse()
 		local r2 = frame(two.Unit, axis) * frame(b.v2.Unit, V3(1, 0, 0)):Inverse()
 		b.a.motor.C0 = b.a.motor.C0:Lerp(CFrame.new(b.a.at) * (base.Rotation:Inverse() * r1) * b.a.base.Rotation, w)

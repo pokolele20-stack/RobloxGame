@@ -1,5 +1,6 @@
 -- Горячее яйцо: где появляется, сколько его везут, как часто оно выскальзывает и чем кончается. bash out/pure.sh egg3 или tools/test/bundle.py
 local Balance, Sim, Track, Zones, Hills, Egg3, Pilot, Tape, Strike = require("Balance"), require("Sim"), require("Track"), require("Zones"), require("Hills"), require("Egg3"), require("Pilot"), require("Tape"), require("Strike")
+local Lesson = require("Lesson")
 math.randomseed(5)
 local STATS = {}
 for w, z in Zones.list do
@@ -7,8 +8,8 @@ for w, z in Zones.list do
 end
 
 -- skill: ловкость каюра, grab: доля пойманных, careful: видит, что везёт яйцо, и зря не дёргается.
-local function ride(w, seed, skill, grab, careful, spec, tape)
-	local s = Sim.new(seed, STATS[w], false, {}, w, nil, false)
+local function ride(w, seed, skill, grab, careful, spec, learn)
+	local s = Sim.new(seed, STATS[w], false, {}, w, nil, false, learn)
 	Egg3.begin(s, spec, Sim.clear)
 	local seen, target, log, due = {}, 0, {}, nil
 	local blocked = false
@@ -34,8 +35,12 @@ local function ride(w, seed, skill, grab, careful, spec, tape)
 			if string.sub(e.kind, 1, 4) == "egg_" then
 				log[e.kind] = (log[e.kind] or 0) + 1
 				log[e.kind .. "_t"] = s.t
+				if e.kind == "egg_roll" then assert(not s.lesson and not (s.plans[1] and s.plans[1].from < spec.goal), "яйцо покатилось в урок") end
 				if e.kind == "egg_out" then due = { at = s.t + 1.6 + math.random() * 0.8, kind = if math.random() < grab then 5 else 6 }
 				elseif e.kind ~= "egg_roll" and e.kind ~= "egg_got" and e.kind ~= "egg_catch" and e.kind ~= "egg_hatch" then log.over = true end
+			elseif e.kind == "lesson" then
+				log.lessons = (log.lessons or 0) + 1
+				assert(not s.egg3, "урок начался при яйце")
 			elseif e.kind == "zone" and egg and egg.mode == "hatch" then log.gate = true
 			end
 		end
@@ -106,4 +111,18 @@ local a = Sim.new(77, STATS[2], false, {}, 2) for _ = 1, 3000 do Sim.step(a, 1 /
 local reel = Tape.new()
 for k = 1, 6 do local _, input = Tape.write(reel, 0.016, 0.016, { steer = 0, jump = true, nitro = false, duck = true, help = k }) assert(input.help == k and input.duck and input.jump and not input.quit, "лента: " .. k) end
 local _, q = Tape.write(reel, 0.016, 0.016, { steer = 0, jump = false, nitro = false, quit = true }) assert(q.quit and not q.help)
+-- Новичок: уроки и яйцо делят дорогу, но не встречаются
+local rolls, taught = 0, 0
+for w = 1, 8 do
+	for i = 1, 40 do
+		local seed = i * 131 + w
+		local spec = Egg3.place(seed, w, nil, STATS[w].cruise, math.random)
+		if spec then
+			local _, log = ride(w, seed, 0.9, 0.8, true, spec, Lesson.left({}, {}))
+			rolls += if log.egg_roll then 1 else 0 taught += log.lessons or 0
+		end
+	end
+end
+print("новички: яиц", rolls, "уроков до конца пути яйца", taught)
+assert(rolls > 200 and taught > 200)
 print("правила: всё сошлось")
