@@ -3457,7 +3457,7 @@ local function pair()
 	C.speed = 1
 	local Hop = C.mod("Hop")
 	tap("сани: сойти", on("Pair", "HopOff"), function() return RunView.active and Hop.on() and heard("Pair.Off") == true end, 4)
-	check("сани: лечу, кнопок нет", not on("Pair", "HopOff").Visible and not on("Pair", "Throw").Visible)
+	check("сани: лечу, кнопок нет", till(function() return not on("Pair", "HopOff").Visible and not on("Pair", "Throw").Visible end, 0.2)) -- гаснут со следующим кадром
 	-- Каюр посреди моего прыжка вышел из игры.
 	task.wait(1)
 	wheel = nil
