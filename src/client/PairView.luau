@@ -1197,6 +1197,8 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 	Pan.after()
 	if not Swap.on() and not Dive.on() and (not Hop.on() or Hop.empty()) then -- в прыжке на хранителя друга ведёт сцена
 		pose(dt, s, party, phase)
+	else
+		Pan.rest(party)
 	end
 	Swap.melt(dt, party)
 	hold(dt)
