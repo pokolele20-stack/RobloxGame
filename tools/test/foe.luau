@@ -4,7 +4,8 @@ local PT = require("PairTape")
 local HARD = { block = true, roller = true, swing = true, pulse = true, drop = true, bar = true, wheel = true, flame = true, fall = true, pit = true, thin = true, vine = true, gap = true, ramp = true, cap = true, portal = true, mud = true }
 
 -- Каюр, сервер и друг со своими часами. lag: дорога в одну сторону. how: чем отвечает друг, lose: ответ пропал.
-local function ride(seed, home, fps, lag, how, lose, speed)
+-- fast: каюр всё время жмёт рывок.
+local function ride(seed, home, fps, lag, how, lose, speed, fast)
 	local stats = Balance.runStats(speed or 20000, {}, Balance.sledList[1])
 	local mine, serv, his = Sim.new(seed, stats, false, nil, home), Sim.new(seed, stats, false, nil, home), Sim.new(seed, stats, false, nil, home)
 	for _, s in { mine, serv, his } do Foe.begin(s) s.held = 1e9 end -- хранителя держат: поимка здесь ни при чём
@@ -20,10 +21,19 @@ local function ride(seed, home, fps, lag, how, lose, speed)
 		clock += dt
 		table.sort(mail, function(a, b) return a.at < b.at end)
 		while mail[1] and mail[1].at <= clock do table.remove(mail, 1).go() end
-		local input = { steer = 0, jump = false, nitro = false, help = table.remove(cues, 1) }
+		local input = { steer = 0, jump = false, nitro = fast == true, help = table.remove(cues, 1) }
+		if fast then for _, s in { mine, serv, his } do s.energy = 1 end end
 		if mine.foe and mine.foe.rock and mine.lane * Balance.LANE == mine.foe.rock.x and how ~= "blind" and mine.foe.t > Foe.END + 0.5 and not mine.foe.gone then input.steer = if mine.lane > 0 then -1 else 1 end
 		local short, eaten = Tape.write(reel, dt, dt, input)
 		Tape.ride(mine, short, eaten, function(s, events)
+			-- Каюр смотрит назад с END - 0,55 до END + 1,6 и ещё секунду привыкает к дороге: всё это время под полозьями пусто.
+			local g = s.foe
+			if g and how ~= "none" and how ~= "blind" and g.t > Foe.END - 0.6 and g.t < Foe.END + 2.65 then
+				for _, it in Track.chunk(seed, math.floor(s.d / Track.CHUNK), false, s.stop) do
+					if HARD[it.kind] and not s.taken[it.id] and it.d > s.d - 3 and it.d < s.d + s.v / 30 + 3 then out.dirty += 1 end
+				end
+				out.seen = math.max(out.seen or 0, g.t - Foe.END)
+			end
 			for _, e in events do
 				if e.kind == "foe" then
 					out.foes += 1
@@ -82,6 +92,16 @@ for home = 1, 8 do
 	print("мир", home, "глыб за 200 с:", math.floor(n / 6 * 10) / 10)
 	assert(n >= 6 * 2, "глыб слишком мало")
 end
+for home = 1, 8 do
+	for _, speed in { 0, 400, 1e6, 1e12 } do
+		for _, fast in { false, true } do
+			local r = ride(20 + home, home, 30, 0.15, "face", false, speed, fast)
+			assert(r.dirty == 0, `мир {home} скорость {speed} рывок {fast}: под слепым каюром препятствие, {r.dirty}, до {r.seen}`)
+			assert(r.foes == 0 or r.seen > 2.5, "дорогу держали пустой слишком мало")
+		end
+	end
+end
+print("оглядка каюра: дорога пуста во всех мирах на четырёх скоростях, с рывком и без")
 for _, lag in { 0.05, 0.15, 0.4 } do
 	for _, fps in { 24, 30, 60 } do
 		for _, how in { "face", "side", "none", "blind" } do

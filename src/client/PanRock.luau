@@ -27,7 +27,8 @@ local HOME = 0.5 -- летит обратно в морду
 
 -- hand: какой рукой (-1 левая), size: поперечник глыбы в мерках хранителя ростом 30.
 -- path: где глыба, от места хранителя: x вправо, y вверх, z вперёд к саням. До THROW ключи по a (сколько прошло), после броска по q.
-type Way = { id: string, size: number, dig: number, out: number, up: { { any } }, throw: { { any } }, palm: { { any } }, swing: { { any } }, body: (any, any, number) -> () }
+type Way = { id: string, size: number, dig: number, out: number, up: { { any } }, throw: { { any } }, palm: { { any } }, swing: { { any } }, body: (any, any, number) -> (),
+	bridge: Vector3, whip: { [string]: number }, hurt: (any, any, number, any) -> () } -- bridge: переносица от кости головы. whip: на сколько кости головы и шеи откидываются в кадр удара. hurt: чем заканчивает, получив в морду (t с касания)
 local WAYS: { [string]: Way } = {}
 -- Йети: на бегу пропахивает лапой снег, вырывает ком и поднимает над головой.
 WAYS.yeti_king = {
@@ -72,6 +73,22 @@ WAYS.yeti_king = {
 		o.neck -= 0.12 * out
 		o.jaw -= 0.3 * out
 		o.roll += 0.08 * out
+	end,
+	bridge = V3(0, 0.6, -7.4),
+	whip = { Head = 0.65, Neck = 0.35, Chest = 0.12 },
+	-- Сел на задние, утёрся лапой и заорал.
+	hurt = function(rig: Rig.Rig, o: any, t: number, foot: any)
+		local wipe = gate(t, 0.72, 1.32, 0.18, 0.22)
+		local sweep = sin((t - 0.8) * 12)
+		o.head -= 0.2 * wipe
+		o.tilt -= 0.22 * wipe
+		o.look += 0.16 * wipe * sweep
+		local K = rig.height / 30
+		local nose = rig:node("Head") * CFrame.new(V3(-1 - 2.8 * sweep, 0.4 + 1.2 * math.cos((t - 0.8) * 12), -9.4) * K)
+		if wipe > 0.001 then
+			rig.anim.clasp = rig.anim.clasp or {}
+			rig.anim.clasp[-1] = { at = nose * A(1.2, 0, 0), k = wipe, fist = 0.7 }
+		end
 	end,
 }
 
@@ -193,13 +210,16 @@ function Rock.tick(c: any, dt: number, s: Sim.State, f: Foe.Foe?)
 	end
 	if state == "home" and rig then
 		local u = math.min(1, since / HOME)
-		local nose = Kit.nose(rig).Position
+		-- Касается переносицы боком, а не серединой.
+		local head = rig:node(Ammo.of(rig.id).head)
+		local nose = head * (how.bridge * rig.height / 30) + base.LookVector * (if thing then thing.size * 0.1 else 0)
 		at = base * from
 		local p = Kit.lob(at, nose, u * HOME, HOME)
 		at = at:Lerp(nose, u) + (p - at:Lerp(nose, u)) * 0.8
 		if u >= 1 then
+			c.hurt = clock
 			if Rock.struck then
-				Rock.struck(at)
+				Rock.struck(at - base.LookVector * (if thing then thing.size * 0.1 else 0))
 			end
 			drop()
 		end
@@ -328,15 +348,81 @@ function Rock.look(c: any): Vector3
 	return head
 end
 
+-- Получил в морду: голова назад в тот же кадр, за ней грудь и таз, передние разъехались, осел, трясёт головой, и только потом злится.
+local function reel(rig: Rig.Rig, o: any, foot: any, how: Way, t: number)
+	local anim: any = rig.anim
+	local busy = 1 - ease((t - 1.9) / 0.3)
+	anim.busy, anim.next = busy, anim.t + 0.6
+	for _, name in { "head", "neck", "jaw", "look", "tilt", "ears" } do
+		o[name] *= 1 - 0.9 * busy -- прежний оскал пропал
+	end
+	local function snap(at: number, hold: number, calm: number): number
+		return ease((t - at + 0.034) / 0.075) * (1 - ease((t - at - hold) / calm))
+	end
+	local head, chest, back, legs, sink = snap(0, 0.2, 0.34), snap(0.05, 0.22, 0.36), snap(0.09, 0.2, 0.4), snap(0.08, 0.42, 0.36), snap(0.24, 0.3, 0.45)
+	o.head += 0.8 * head - 0.4 * sink
+	o.neck += 0.6 * head - 0.3 * sink
+	o.tilt += 0.28 * head
+	o.jaw -= 0.7 * snap(0.05, 0.3, 0.3)
+	o.ears -= 0.9 * snap(0.04, 0.9, 0.4)
+	o.chest += 0.34 * chest - 0.12 * sink
+	o.chestY += 0.22 * chest
+	o.pitch += 0.17 * back - 0.13 * sink
+	o.slide += 0.13 * back + 0.06 * sink
+	o.lift -= 0.1 * sink
+	o.roll += 0.1 * sink * sin(t * 9)
+	o.tail += 0.5 * back
+	for _, l in anim.b.legs do
+		local f = foot[l.name]
+		if f and l.front then
+			f[2] += 0.32 * legs
+			f[3] += 0.42 * legs -- вбок от себя
+		end
+	end
+	local shake = gate(t, 0.62, 1.2, 0.12, 0.2)
+	o.look += 0.5 * shake * sin((t - 0.62) * 26)
+	o.tilt += 0.3 * shake * sin((t - 0.62) * 26 + 0.9)
+	-- Кости ведут пружины, и на них голова отстала бы от удара на шесть кадров: первый рывок идёт мимо пружин.
+	local now = ease((t + 0.034) / 0.07) * (1 - ease((t - 0.08) / 0.2))
+	anim.extra = {}
+	for name, k in how.whip do
+		anim.extra[name] = { k * now, 0, 0 }
+	end
+	how.hurt(rig, o, t, foot)
+	local mad = gate(t, 1.42, 2.1, 0.16, 0.4)
+	o.head += 0.2 * mad
+	o.neck -= 0.12 * mad
+	o.chest += 0.08 * mad
+	o.look += 0.06 * mad * sin(t * 34)
+	o.jaw -= 1.05 * mad
+end
+
 -- Рука и корпус хранителя. Лапа ведёт глыбу, глыба лежит в ладони.
-function Rock.guard(c: any, rig: Rig.Rig, o: any)
+function Rock.guard(c: any, rig: Rig.Rig, o: any, foot: any)
 	local how = way(rig)
+	if c.hurt then
+		local t = clock - c.hurt
+		if t < 2.4 then
+			rig.anim.clasp = nil
+			reel(rig, o, foot, how, t)
+			if t > 1.42 and not c.did.mad then
+				c.did.mad = true
+				Sound.play("roar", 0.95, 1)
+			end
+		elseif rig.anim.busy then
+			rig.anim.busy, rig.anim.clasp, rig.anim.extra = nil, nil, nil
+		end
+		return
+	end
 	local K = rig.height / 30
 	local stand = Path.frame(Guard.d, Guard.x)
 	local a, q = c.a, c.q
 	how.body(c, o, q)
 	local hold = ease(a / 0.2) * (1 - ease((q + 0.42) / 0.4))
 	if hold <= 0 then
+		if rig.anim.clasp then
+			rig.anim.clasp[-1] = nil
+		end
 		return
 	end
 	local thrown = q > -1.3

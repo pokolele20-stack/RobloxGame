@@ -248,7 +248,7 @@ local function build(index: number, chunk: Chunk)
 	local gaps = {}
 	for _, list in { items, if index > 0 then Track.chunk(seedNow, index - 1, introNow, stopNow) else {} } do -- длинный обрыв и плиты над лавой заходят из прошлого куска
 		for _, item in list do
-			if item.kind == "gap" or item.model == "slab" then
+			if (item.kind == "gap" or item.model == "slab") and not TV.taken[item.id] then
 				table.insert(gaps, { item.d, item.d + (item.move :: number) })
 			end
 		end

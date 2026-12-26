@@ -415,7 +415,7 @@ local function hook(rig: Rig.Rig?, kicks: boolean)
 			end
 			sum(list, o, foot)
 			Hop.pose(rig, o)
-			Pan.guard(rig, o)
+			Pan.guard(rig, o, foot)
 			Ammo.pose(rig, o, foot)
 			return nil
 		end
@@ -727,7 +727,7 @@ local function steer(dt: number, s: Sim.State, party: any, phase: string)
 	local r = mate
 	if r and not Hop.empty() then
 		local out = math.max(Sway.out(slip), Hop.glance())
-		Sway.driver(r, lurch, dt, s, party, { pose = if film and film.t < film.over then Film.driver(film) else nil, hug = dodge, cheer = cheer > 0, calm = phase == "won" or phase == "gate", back = out, side = if slip then slip.side else 1 })
+		Sway.driver(r, lurch, dt, s, party, { pose = if film and film.t < film.over then Film.driver(film) else Pan.driver(), hug = dodge, cheer = cheer > 0, calm = phase == "won" or phase == "gate", back = out, side = if slip then slip.side else 1 })
 	end
 end
 -- Сани рванули два раза подряд: друга выбросило за борт. side: с какой стороны.
@@ -1136,15 +1136,12 @@ PanRock.struck = function(p: Vector3)
 	end
 	local look, k = Ammo.of(rig.id), rig.height / 30
 	local out = Path.frame(Guard.d, Guard.x).LookVector
-	splash(look, rig, p + out, out, 2.4 * k, 14)
-	splat(look, rig, look.head, p, out, 3.4 * k, 1.6)
-	wound(rig, 5, 1)
-	wound(rig, 2, -1)
-	Ammo.hit(rig, 1)
-	Man.chunks(p, 12, 46, 2.4, Path.frame(Guard.d).Position.Y)
+	splash(look, rig, p + out, out, 1.1 * k, 16)
+	splat(look, rig, look.head, p, out, 1.5 * k, 0.75)
+	Man.chunks(p, 16, 56, 2.4, Path.frame(Guard.d).Position.Y)
 	Fx.shake(if PairView.drive then 1.5 else 3)
 	Sound.play("snow_hit", 0.5, 1)
-	Sound.play("roar", 1.5, 0.9)
+	Sound.play("oops", 0.6, 1)
 end
 
 local THROW = { [Enum.KeyCode.Space] = true, [Enum.KeyCode.E] = true, [Enum.KeyCode.ButtonA] = true, [Enum.KeyCode.ButtonR2] = true }

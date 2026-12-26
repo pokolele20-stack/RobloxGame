@@ -188,12 +188,14 @@ local ACTS: { [string]: Act } = {
 		{ 0.5, { x = 0.5, y = -0.55, lean = 0.2, twist = -0.68, gx = 0.42, gy = 0.12, gz = -1.25, hy = -0.3, he = 0.45, yaw = -0.36, roll = -0.08 } },
 		{ 0.75, { x = 0.32, y = -0.38, lean = 0.08, twist = -0.5, gx = 0.35, gy = 0.15, gz = -1.42, hy = -0.1, he = 0.62, yaw = -0.24, roll = -0.04 } },
 		{ 1.02, { x = 0.1, y = -0.2, lean = 0, twist = -0.2, gx = 0.2, gy = -0.05, gz = -1.35, hy = 0.3, he = 0.95, yaw = 0, roll = 0 } },
-		-- Присел и вскинул сковороду над головой, дважды потряс.
-		{ 1.24, { y = -0.8, lean = 0.34, x = -0.05, gx = -0.45, gy = 0.1, gz = -1.3, hy = 0.8, he = 1, armR = 0.7, foldR = 1.5, wideR = 0.45 } },
-		{ 1.56, { y = -0.3, lean = -0.14, x = -0.14, roll = 0.06, twist = 0.15, gx = -0.8, gy = 1.25, gz = -0.85, hy = 1.3, he = 1.3, armR = 2.6, foldR = 0.6, wideR = 0.55 } },
-		{ 1.78, { y = -0.56, lean = -0.02, x = 0.1, roll = -0.05, gy = 0.95, hy = 1.05, he = 1.15, armR = 2.25, foldR = 1.1 } },
-		{ 2.02, { y = -0.3, lean = -0.12, x = -0.08, roll = 0.05, gy = 1.22, hy = 1.4, he = 1.3, armR = 2.55, foldR = 0.7 } },
-		{ 2.22, { y = -0.5, lean = 0.05, x = 0, roll = 0, twist = 0.1, gx = -0.75, gy = 0.7, gz = -1.1, hy = 1.4, he = 1, armR = 1.7, foldR = 0.8 } },
+		-- Присел, развернулся к каюру и трясёт сковородой над головой, вес с ноги на ногу, правая бьёт кулаком воздух.
+		{ 1.22, { y = -0.82, lean = 0.3, x = -0.05, yaw = -0.05, twist = -0.1, gx = -0.45, gy = 0.1, gz = -1.3, hy = 0.8, he = 1, armR = 0.9, foldR = 1.6, wideR = 0.55 } },
+		{ 1.44, { y = -0.3, lean = -0.08, x = 0.2, roll = -0.09, yaw = -0.42, twist = -0.3, gx = -0.8, gy = 1.05, gz = -0.95, hy = 1.45, he = 1.3, fr = 0.35, armR = 1.75, foldR = 1.1, wideR = 0.95 } },
+		{ 1.62, { y = -0.55, lean = 0.02, x = -0.18, roll = 0.09, yaw = -0.52, twist = -0.18, gy = 0.82, hy = 0.95, he = 1.1, fr = -0.35, armR = 1.05, foldR = 1.95, wideR = 0.8 } },
+		{ 1.8, { y = -0.32, lean = -0.08, x = 0.2, roll = -0.08, yaw = -0.44, twist = -0.34, gy = 1.08, hy = 1.5, he = 1.32, fr = 0.35, armR = 1.75, foldR = 1.1, wideR = 0.95 } },
+		{ 1.98, { y = -0.54, lean = 0.02, x = -0.16, roll = 0.08, yaw = -0.5, twist = -0.18, gy = 0.85, hy = 1, he = 1.12, fr = -0.3, armR = 1.1, foldR = 1.9, wideR = 0.8 } },
+		{ 2.16, { y = -0.36, lean = -0.04, x = 0.12, roll = -0.05, yaw = -0.3, twist = -0.2, gy = 1, hy = 1.42, he = 1.28, fr = 0.15, armR = 1.6, foldR = 1.2, wideR = 0.85 } },
+		{ 2.36, { y = -0.55, lean = 0.12, x = 0, roll = 0, yaw = 0, twist = 0.05, gx = -0.75, gy = 0.55, gz = -1.1, hy = 1.4, he = 0.95, fr = 0, armR = 1.3, foldR = 1, wideR = 0.6 } },
 	}, 2.56),
 	-- Вбок: сковороду развернуло, руки отсушило.
 	side = act({
@@ -208,8 +210,8 @@ local ACTS: { [string]: Act } = {
 	miss = { keys = score(STAND, {
 		{ 0.07, { x = -0.08, y = -0.62, twist = 0.42, yaw = 0.2, lean = 0.18, gx = -0.52, gy = 0.36, gz = -1.35, hy = 2.2, he = 0.8 } },
 		{ W, { x = 0.3, y = -0.5, yaw = -0.05, twist = -0.02, lean = 0.05, roll = -0.08, gx = -0.25, gy = 0.3, gz = -1.45, hy = 1.35, he = 0.6 } },
-		{ 0.28, { x = 0.7, y = -0.75, twist = -0.2, yaw = -0.9, lean = 0.12, gx = 0.05, gy = 0.2, gz = -1.45, hy = 0.4, he = 0.5, wideL = 0.5 } },
-		{ 0.42, { x = 0.95, z = -0.35, y = -1, yaw = -2.3, hipL = 1.5, kneeL = 0.95, roll = 0.16, lean = -0.05, hy = 0.1, he = 0.62 } },
+		{ 0.28, { x = 0.7, z = 0.34, y = -0.75, twist = -0.2, yaw = -0.9, lean = 0.12, gx = 0.05, gy = 0.2, gz = -1.45, hy = 0.4, he = 0.5, wideL = 0.5 } },
+		{ 0.42, { x = 0.95, z = -0.35, y = -1, yaw = -2.3, hipL = 1.75, kneeL = 0.7, roll = 0.16, lean = -0.05, hy = 0.1, he = 0.62 } },
 		{ 0.56, { x = 0.95, y = -1.05, yaw = -3.9, roll = -0.1, lean = 0.02, he = 0.72 } },
 		{ 0.74, { x = 0.7, y = -0.85, yaw = -5.5, roll = 0.12, lean = 0.1, he = 0.5 } },
 		{ 0.94, { x = 0.3, z = 0, y = -0.7, yaw = -2 * pi - 0.12, roll = -0.1, twist = -0.3, lean = 0.3, gx = 0.1, gy = -0.1, gz = -1.4, hy = 0.3, he = 0.35 } },
@@ -220,8 +222,8 @@ local ACTS: { [string]: Act } = {
 		{ 1.82, { x = -0.2, lean = 0.02, roll = -0.17, turn = -0.5, neck = 0.15 } },
 		{ 2, { x = -0.05, lean = 0.12, roll = 0.08, turn = 0.3, neck = -0.15 } },
 		-- Вешает сковороду и встряхивает головой.
-		{ 2.2, { x = -0.42, roll = 0.28, twist = 0.42, lean = 0.14, turn = 0, neck = 0, armL = 0.5, foldL = 0.3, armR = 1.3, foldR = 1.8, wideR = 0 } },
-		{ 2.56, { x = -0.04, roll = 0, twist = 0, lean = 0.05, hipR = 1.35, kneeL = 1.2, kneeR = 1.05, armL = 0.9, foldL = 0.7, armR = 1.35, foldR = 1.6, wideR = 0.08 } },
+		{ 2.2, { x = -0.42, roll = 0.28, twist = 0.42, lean = 0.14, turn = 0, neck = 0, armL = 0.5, foldL = 0.3, armR = 1.45, foldR = 2, wideR = 0 } },
+		{ 2.56, { x = -0.14, roll = 0, twist = 0, lean = 0.05, hipR = 1.35, kneeL = 1.2, kneeR = 1.05, armL = 0.9, foldL = 0.7, armR = 1.35, foldR = 1.6, wideR = 0.08 } },
 		{ 2.86, { own = 0 } },
 	}), leap = { from = 1, to = 1.2, push = 0.08, land = 0.07, up = false }, sit = 1.02, back = 2.3, over = 2.86 },
 }
@@ -231,7 +233,7 @@ local ACTS: { [string]: Act } = {
 ---------------------------------------------------------------------------
 type Scene = {
 	id: number, guest: boolean, a: number, q: number, w: number?, p: number, qc: number, kind: string, done: boolean, -- a: с начала замаха хранителя, p: в какой миг нажал, qc: когда касание
-	did: { [string]: boolean }, from: Start?, last: { number }, before: { number }, dt: number, freeze: number, rock: any, dropped: boolean, struck: boolean,
+	did: { [string]: boolean }, from: Start?, last: { number }, before: { number }, dt: number, freeze: number, rock: any, dropped: boolean, struck: boolean, look: number?,
 }
 local now: Scene? = nil
 local kit: { pan: Model, parts: { { part: BasePart, rest: CFrame } }, deck: Deck, dents: { { model: Model, at: CFrame, t: number } } }? = nil
@@ -382,7 +384,8 @@ function Pan.tick(dt: number, s: Sim.State, guest: boolean)
 			Pan.swing(c)
 		end
 	end
-	Guard.near = if c.q < 0.75 and c.kind ~= "miss" or c.q < 0.3 then 46 else nil
+	-- Держится в кадре, пока получает в морду, и только потом отстаёт.
+	Guard.near = if c.q < (if c.kind == "face" then 1.2 elseif c.kind == "miss" then 0.3 else 0.75) then 46 else nil
 	if c.w and c.w > ACTS[c.kind].over then
 		c.done = true
 	end
@@ -484,11 +487,14 @@ function Pan.pose(d: Double.Double, dt: number, sit: Film.Flat, root: CFrame, pa
 	elseif w and how and (w > how.sit + 0.3 and w < how.back or c.kind == "face" and w > 1 and w < 1.25) then
 		see = (pan * CFrame.new(0, DISK * 0.6, 0)).Position
 	end
+	local proud = w ~= nil and c.kind == "face" and w > 1.2 and w < 2.28
 	local dizzy = w ~= nil and c.kind == "miss" and w > 0.2 and w < 2.1
 	local rel = at:VectorToObjectSpace(see - chest.Position)
 	local wantYaw = clamp(math.atan2(-rel.X, -rel.Z), -1.35, 1.35)
 	local wantPitch = clamp(math.atan2(rel.Y, Vector2.new(rel.X, rel.Z).Magnitude), -0.75, 0.75)
-	if dizzy then
+	if proud then
+		wantYaw, wantPitch = -1.4, 0.05 -- через плечо на каюра: видел?
+	elseif dizzy then
 		wantYaw, wantPitch = v("turn") - 0.5 * gate(w :: number, 0.2, 0.9, 0.15), v("neck")
 	end
 	local steps = max(1, math.ceil(dt * 120))
@@ -550,8 +556,8 @@ function Pan.pose(d: Double.Double, dt: number, sit: Film.Flat, root: CFrame, pa
 	local down = how ~= nil and t > how.leap.from
 	local frame: CFrame = party.frame
 	local function foot(limb: string, side: number, on: number)
-		if not how and t > LEAP.from - 0.26 and t < LEAP.from then
-			Kit.hold(solver, limb, "push", frame * V3(-side * 0.6, 3.6, deck.feet.Z + 0.95), { up = frame:VectorToWorldSpace(V3(0, 0.75, 0.66)), soft = 0.12 })
+		if not how and t > LEAP.from - 0.26 and t < LEAP.from - 0.02 then
+			Kit.hold(solver, limb, "push", frame * V3(-side * 0.6, 3.66, deck.feet.Z + 0.95), { up = frame:VectorToWorldSpace(V3(0, 0.75, 0.66)), soft = 0.12 })
 		elseif not down and t > on then
 			Kit.hold(solver, limb, "deck", frame * V3(-side * deck.feet.X, deck.feet.Y, deck.feet.Z), { up = frame.UpVector, soft = 0.15, lift = 0.4 })
 		end
@@ -591,6 +597,7 @@ function Pan.beats(c: Scene, party: any, d: Double.Double)
 			local at, n = Pan.face()
 			party:bump(1, if true_ then 0.4 else 0.25)
 			party.dipV -= if true_ then 13 else 8
+			party.noseV += if true_ then 1.7 else 1 -- отдача толкает сани вперёд
 			Fx.shake(if c.guest then (if true_ then 4 else 2.5) else 1.4)
 			Fx.burst(CFrame.new(at + n * 0.6), if true_ then 26 else 14, { color = Color3.new(1, 1, 1), size = 2.2, life = 0.5, speed = 34, smoke = true, gravity = 14 })
 			Sound.play("bong", if true_ then 0.8 else 1.15, 1)
@@ -614,11 +621,30 @@ function Pan.after()
 		PanRock.inHand(now)
 	end
 end
-function Pan.guard(rig: Rig.Rig, o: any)
+function Pan.guard(rig: Rig.Rig, o: any, foot: any)
 	local c = now
-	if c and not (c.q > 2.2) and rig == Guard.rig then
-		PanRock.guard(c, rig, o)
+	if c and rig == Guard.rig then
+		PanRock.guard(c, rig, o, foot)
 	end
+end
+-- Каюр: в удар вздрогнул и пригнулся, потом оглянулся через плечо. nil: правит как всегда.
+function Pan.driver(): { [string]: number }?
+	local c = now
+	local q = if c then c.q else 9
+	if not c or c.done or q > 1.5 then
+		return nil
+	elseif c.kind == "miss" then
+		-- Глыба прошла над головой.
+		return if q > -0.12 and q < 0.5 then { lean = 0.95, arm = 1.5, fold = 0.75, splay = 0.2, neck = -0.3, hip = 1.65, knee = 1.7 } else nil
+	elseif q > -1.15 and q < -0.55 and not c.w then
+		return { lean = 0.1, turn = 0.95, twist = 0.3, neck = 0.06, skew = 0.15 } -- что там сзади топает
+	elseif q > -0.02 and q < 0.24 then
+		return { lean = 0.72, arm = 1.3, fold = 0.9, splay = 0.3, neck = -0.38, hip = 1.6, knee = 1.6 }
+	elseif q >= 0.24 and q < (if c.kind == "face" then 1.5 else 0.95) then
+		-- Рука с вожжами остаётся впереди, другая упёрлась в борт.
+		return { lean = -0.08, turn = 1.3, twist = 0.62, neck = 0.1 + 0.05 * sin(clock * 9), skew = 0.45, fold = 0.5, splay = 0.22 }
+	end
+	return nil
 end
 
 -- Камера друга поверх обычной: чуть выше на замахе, в точный удар облёт вбок.
@@ -640,7 +666,7 @@ function Pan.view(dt: number, view: CFrame, fov: number, s: Sim.State, party: an
 	end
 	local go = 0
 	if w and c.kind == "face" then
-		go = ease(w / (W * 0.95)) * (1 - ease((w - 0.68) / 0.5))
+		go = ease(w / (W * 0.95)) * (1 - ease((w - 1.22) / 0.5)) -- обратно к началу радости
 	end
 	cine = go
 	if go > 0 then
@@ -659,31 +685,35 @@ function Pan.view(dt: number, view: CFrame, fov: number, s: Sim.State, party: an
 	end
 	return view, fov
 end
--- Каюр: короткий взгляд назад, пока дорога пуста.
+-- Каюр: короткий взгляд назад, пока дорога пуста. Обходит сани сбоку и всё время держит их в кадре.
+local LOOK = { from = -0.55, turn = 0.48, back = 1.12 } -- когда начинает, сколько идёт в одну сторону, когда уходит обратно
 function Pan.back(dt: number, view: CFrame, fov: number, s: Sim.State): (CFrame, number)
 	local c = now
-	if not c or c.guest or c.kind ~= "face" and c.w or not (s.foe and (s.foe :: Foe.Foe).back == Foe.FACE) and not c.w then
+	local f: Foe.Foe? = s.foe
+	if not c or c.guest or not (c.kind == "face" or c.kind == "" and f and f.id == c.id and f.back == Foe.FACE) or c.q < LOOK.from then
 		return view, fov
 	end
-	local k = ease((c.q + 0.74) / 0.62) * (1 - ease((c.q - 0.66) / 0.8))
+	local from = c.look or c.q -- ответ друга мог прийти позже обычного
+	c.look = from
+	local k = ease((c.q - from) / LOOK.turn) * (1 - ease((c.q - LOOK.back) / LOOK.turn))
 	if k <= 0 then
 		return view, fov
 	end
 	local base = Path.frame(s.d, s.x, 0)
 	local side = -Guard.side
-	local fly = ease((c.q - 0.03) / 0.4)
-	local eye = base * V3(15 * side, 13, -7)
-	local aim = (base * V3(0, 10, 7)):Lerp(PanRock.look(c), 0.7 * fly)
-	local shot = CFrame.lookAt(eye, aim)
-	-- Обходит сани сбоку и всё время смотрит на них.
-	local a, b = base:PointToObjectSpace(view.Position), base:PointToObjectSpace(eye)
-	local ra, rb = Vector2.new(a.X, a.Z).Magnitude, Vector2.new(b.X, b.Z).Magnitude
-	local wa, wb = math.atan2(a.X, a.Z), math.atan2(b.X, b.Z)
+	-- Сбоку и выше: между другом и мордой чистый воздух.
+	local eye = V3(19 * side, 17.5, -4)
+	local prey = base:PointToObjectSpace(PanRock.look(c))
+	local fly = ease((c.q - 0.02) / 0.45)
+	local aim = V3(0, 9.5, 8):Lerp(prey, 0.3 + 0.12 * fly)
+	local a = base:PointToObjectSpace(view.Position)
+	local ahead = base:PointToObjectSpace(view * V3(0, 0, -math.max(20, a.Z)))
+	local ra, rb = Vector2.new(a.X, a.Z).Magnitude, Vector2.new(eye.X, eye.Z).Magnitude
+	local wa, wb = math.atan2(a.X, a.Z), math.atan2(eye.X, eye.Z)
 	local turn, r = wa + (wb - wa) * k, ra + (rb - ra) * k
-	local at = base * V3(sin(turn) * r, a.Y + (b.Y - a.Y) * k, cos(turn) * r)
-	local near = CFrame.lookAt(at, base * V3(0, 8, 0))
-	local one, two = ease(k * 2), ease(k * 2 - 1)
-	return CFrame.new(at) * view.Rotation:Lerp(near.Rotation, one):Lerp(shot.Rotation, two), fov + (62 - fov) * k
+	local at = V3(sin(turn) * r, a.Y + (eye.Y - a.Y) * k, cos(turn) * r)
+	local shot = CFrame.lookAt(base * at, base * ahead:Lerp(aim, k))
+	return CFrame.new(shot.Position) * view.Rotation:Lerp(shot.Rotation, ease(k * 5)), fov + (64 - fov) * k
 end
 
 return Pan

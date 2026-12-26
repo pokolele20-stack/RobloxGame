@@ -16,7 +16,7 @@ M.WIND, M.FLY = 1.5, 0.85 -- замах и полёт на экране друг
 M.HIT = M.WIND + M.FLY
 M.LATE = 1.3 -- на столько дольше летит у каюра: запас ленты 0,3 с, кусок 0,12 с и дорога в обе стороны до 0,4 с
 M.END = M.HIT + M.LATE
-M.REST = 1.4 -- столько после этого дорога ещё пуста, если отбил
+M.REST = 2.7 -- столько после этого дорога ещё пуста, если отбил: каюр оглядывается 1,6 с и ещё секунду смотрит вперёд
 M.SWING = 0.16 -- сковорода долетает до глыбы через столько после нажатия
 M.OPEN, M.TRUE = 0.2, 0.08 -- на сколько можно ошибиться: отбить вообще и точно в морду
 M.DROP, M.AHEAD = 0.6, 1.5 -- пропущенная падает через столько и на столько секунд езды впереди
@@ -35,7 +35,7 @@ function M.open(f: Foe?): boolean
 end
 
 local function room(s: any): number
-	return s.stats.cruise * 1.35 * (M.END + M.REST) + 40
+	return s.stats.cruise * 1.5 * (M.END + M.REST) + 40 -- на рывке сани идут в полтора раза быстрее
 end
 -- Свободна ли дорога от a до b. Отдаёт, где кончается помеха.
 local function busy(s: any, a: number, b: number): number?
@@ -68,10 +68,14 @@ local function busy(s: any, a: number, b: number): number?
 			end
 		end
 	end
-	for index = math.max(0, math.floor((a - 200) / Track.CHUNK)), math.floor(b / Track.CHUNK) do
+	for index = math.max(0, math.floor((a - 200) / Track.CHUNK)), math.floor((b + 60) / Track.CHUNK) do
 		for _, item in Track.chunk(s.seed, index, false, s.stop) do
-			if (item.kind == "gap" or item.kind == "ramp" or item.kind == "cap" or item.kind == "portal") and item.d < b and item.d + (tonumber(item.move) or 0) + 60 > a then
-				return item.d + math.max(0, tonumber(item.move) or 0) + 61
+			-- Внутри всё уберётся целиком, а на краю трамплин остался бы без обрыва, и портал вёл бы в пустоту.
+			if item.kind == "gap" or item.kind == "ramp" or item.kind == "cap" or item.kind == "portal" then
+				local from, to = item.d - 60, item.d + math.max(0, tonumber(item.move) or 0) + 60
+				if from < a and to > a or from < b and to > b then
+					return to + 1
+				end
 			end
 		end
 	end
@@ -140,7 +144,9 @@ function M.step(s: any, dt: number, before: number, events: { any }, sim: any)
 		end
 		s.foeAt, s.foeSet = at, true
 		if at < math.huge then
-			sim.clear(s, { s.d - at + 30, at + room(s) - s.d }, "gifts")
+			local part = { s.d - at + 30, at + room(s) - s.d }
+			sim.clear(s, part, "gifts")
+			sim.clear(s, part, "road")
 		end
 	end
 	if s.d < at then
