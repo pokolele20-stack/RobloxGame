@@ -89,20 +89,22 @@ function Kit.chain(rig: Rig.Rig, names: { string }, tip: Vector3, goal: Vector3,
 	rig:place(rig.root :: CFrame)
 end
 
--- Голова на длинной шее берёт в зубы: сама смотрит по look, шея приводит зубы (точка teeth головы) к goal.
-function Kit.bite(c: Scene, neck: { string }, head: string, teeth: Vector3, goal: Vector3, look: Vector3, k: number)
+-- Последняя кость цепи встаёт как turn, остальные подводят её точку point к goal.
+function Kit.tip(c: Scene, names: { string }, last: string, point: Vector3, goal: Vector3, turn: CFrame, k: number)
 	if k <= 0.001 then
 		return
 	end
 	local rig = c.rig
-	local node = (rig.nodes :: any)[rig.index[head]]
-	local up = (rig.nodes :: any)[rig.index[neck[#neck]]]
-	local turn = node.world.Rotation:Lerp(CFrame.lookAt(Vector3.zero, look), k)
-	-- Где должна быть сама голова, чтобы зубы пришли в цель.
-	local mouth = (node.world * teeth):Lerp(goal, k)
-	Kit.chain(rig, neck, up.world:PointToObjectSpace(node.world.Position), mouth - turn * teeth, 1)
+	local node = (rig.nodes :: any)[rig.index[last]]
+	local up = (rig.nodes :: any)[rig.index[names[#names]]]
+	turn = node.world.Rotation:Lerp(turn.Rotation, k)
+	Kit.chain(rig, names, up.world:PointToObjectSpace(node.world.Position), (node.world * point):Lerp(goal, k) - turn * point, 1)
 	node.rot = (up.world.Rotation:Inverse() * turn):Orthonormalize()
 	rig:place(rig.root :: CFrame)
+end
+-- Голова на длинной шее берёт в зубы: сама смотрит по look, шея приводит зубы (точка teeth головы) к goal.
+function Kit.bite(c: Scene, neck: { string }, head: string, teeth: Vector3, goal: Vector3, look: Vector3, k: number)
+	Kit.tip(c, neck, head, teeth, goal, CFrame.lookAt(Vector3.zero, look), k)
 end
 
 -- На морде: x вправо, y вверх, z от носа к саням. Лицом к хранителю.
@@ -461,7 +463,14 @@ function Kit.hop(c: Scene, name: string, to: CFrame, s: number, span: number, wi
 	local a = (c.mark[name] or c.at) :: CFrame
 	c.mark[name] = a
 	local u = clamp(s / span, 0, 1)
-	return CFrame.new(Kit.lob(a.Position, to.Position, u * span, span) + c.stand.LookVector * ((wide or 0) * c.K * sin(pi * u))) * a.Rotation:Lerp(to.Rotation, ease(u)), u
+	local e, turn = ease(u), a.Rotation
+	if turn.LookVector:Dot(to.LookVector) < 0 then -- разворот: через своё плечо, иначе на полпути он перекинулся бы за один кадр
+		c.mark[name .. "turn"] = true
+	end
+	if c.mark[name .. "turn"] then
+		turn *= A(0, pi * e, 0)
+	end
+	return CFrame.new(Kit.lob(a.Position, to.Position, u * span, span) + c.stand.LookVector * ((wide or 0) * c.K * sin(pi * u))) * turn:Lerp(to.Rotation, e), u
 end
 -- Кувырок в воздухе от того, как он был повёрнут: over вперёд-назад, turn вокруг себя.
 function Kit.tumble(c: Scene, a: CFrame, over: number, turn: number): CFrame
