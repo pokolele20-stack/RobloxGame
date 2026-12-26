@@ -1,4 +1,4 @@
--- Гонка вдвоём для кадров (scenes/duel) и записи (clips/duel): два ездока, сеть с задержкой 0,12 с и общие часы. Встаёт на место строки --DUO.
+-- Гонка вдвоём для кадров (scenes/duel) и записи (clips/versus): два ездока, сеть с задержкой 0,12 с и общие часы. Встаёт на место строки --DUO.
 -- Перед вставкой заданы mineW и hisW: миры двоих.
 local Rules, Sim, Tape = require(Shared.Duel), require(Shared.Sim), require(Shared.Tape)
 local Controls, DuelView, DuelHud = mod("Controls"), mod("DuelView"), mod("DuelHud")
