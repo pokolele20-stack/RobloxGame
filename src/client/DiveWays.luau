@@ -758,13 +758,13 @@ do
 					local span = IN - FLIP
 					local u = clamp(s / span, 0, 1)
 					-- Летит туда, где пасть окажется, а не туда, где она сейчас: её мотает, и дуга ломалась бы.
-					local there = a.Position + c.stand:VectorToWorldSpace(V3(1.6, -0.3, 6.8) * c.K)
+					local there = a.Position + c.stand:VectorToWorldSpace(V3(2.24, 0.1, 6.03) * c.K)
 					local p = Kit.lob(a.Position, there:Lerp(mouth, ease((u - 0.65) / 0.35)), u * span, span)
 					if u > 0.93 then
 						Kit.grip(c, "LF", JAW_L, { soft = 0.07 })
 						Kit.grip(c, "RF", JAW_R, { soft = 0.07 })
 					end
-					return mix(mix(Kit.STAR, Kit.TUCK, ease(u / 0.35)), Kit.REACH, ease((u - 0.65) / 0.3)), CFrame.new(p) * a.Rotation:Lerp(c.stand.Rotation, ease((u - 0.6) / 0.4)) * A(2 * pi * ease(u / 0.92), 0, 0)
+					return mix(mix(Kit.STAR, Kit.TUCK, ease(u / 0.35)), Kit.REACH, ease((u - 0.65) / 0.3)), CFrame.new(p) * a.Rotation:Lerp(c.stand.Rotation, ease((u - 0.6) / 0.4)) * A(2 * pi * ease(u / 0.92), 0, 0) * CFrame.new(0, 0, 0.9 * ease(u / 0.35) * (1 - ease((u - 0.65) / 0.3))) -- вокруг середины сгруппированного тела
 				end },
 				{ from = IN, soft = 0, go = function(_, s) -- распорка: ноги в нижней челюсти, руки в нёбе, лицом к саням
 					local q = c.q
