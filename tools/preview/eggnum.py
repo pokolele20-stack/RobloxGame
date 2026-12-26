@@ -56,7 +56,7 @@ def load(name):
                 out[b] = (-inside.min(), np.linalg.norm(np.maximum(L, 0), axis=1).min())
             return out
         whole = q['mode'] in ('grab', 'hold', 'air', 'catch', 'lost') or q['mode'] == 'hatch' and len(shell) > 25
-        egg = deep(np.concatenate([cloud(i, None) for i in shell])) if shell and whole else None
+        egg = deep(np.concatenate([cloud(i, None) for i in shell])) if shell and whole and not q.get('pop') else None
         for b in ('LeftHand', 'RightHand', 'LeftLowerArm', 'RightLowerArm') if egg else ():  # зазор меряется мелкой сеткой: крупная врёт на 0.1
             if egg[b][1] > 0.02 and egg[b][1] < 0.5:
                 p, R, h = body[b]; L = np.concatenate([cloud(i, None, 0.05) for i in shell if np.linalg.norm(at[i][0] - p) < 2.5] or [np.zeros((1, 3)) + 99])
@@ -95,7 +95,7 @@ def report(name, full):
         for i in range(1, len(F)):
             a, z = [F[j]['hull'][1].T @ (F[j]['body'][b][0] - F[j]['hull'][0]) if F[j]['hull'] else np.zeros(3) for j in (i - 1, i)]
             if q[i]['hold'].get(l) != q[i - 1]['hold'].get(l): air = round(0.3 / dt)
-            elif air and F[i]['sled'] and F[i]['sled'][b][1] <= 0.08 and np.linalg.norm(z - a) <= 0.08: air = 0
+            elif air and air < round(0.2 / dt) and F[i]['sled'] and F[i]['sled'][b][1] <= 0.08 and np.linalg.norm(z - a) <= 0.08: air = 0
             air = max(0, air - 1)
             if air: continue
             if all(str(q[j]['hold'].get(l)).startswith(STAND) and F[j]['hull'] for j in (i - 1, i)):

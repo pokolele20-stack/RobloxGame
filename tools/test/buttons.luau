@@ -3344,6 +3344,9 @@ local function pair()
 		local s, reel, me = SimS.new(r.seed, r.stats, r.intro, r.done, r.home, r.open, r.calm, r.learn), TapeS.new(), { part = 1 }
 		me.s, wheel = s, me
 		server.require(RS.Shared.Foe).begin(s) -- как у сервера и у каюра: едут вдвоём, глыбы летят
+		if start.egg then -- и яйцо на той же дороге: без него лента каюра поехала бы по другой трассе
+			server.require(RS.Shared.Egg3).begin(s, start.egg, SimS.clear)
+		end
 		task.spawn(function()
 			-- Сцена с пинком идёт и у него.
 			local stop = os.clock() + 3.4
@@ -3400,7 +3403,10 @@ local function pair()
 	C.speed = 1
 	local Hop = C.mod("Hop")
 	tap("сани: сойти", on("Pair", "HopOff"), function() return RunView.active and Hop.on() and heard("Pair.Off") == true end, 4)
-	check("сани: лечу, кнопок нет", not on("Pair", "HopOff").Visible and not on("Pair", "Throw").Visible)
+	-- Прячутся в ближайшем кадре: сцена началась ответом сервера, между кадрами.
+	local began = os.clock()
+	local gone = till(function() return not on("Pair", "HopOff").Visible and not on("Pair", "Throw").Visible end, 0.3)
+	check("сани: лечу, кнопок нет", gone, `{os.clock() - began} с, сойти {on("Pair", "HopOff").Visible}, бросок {on("Pair", "Throw").Visible}, прыжок {Hop.on()}`)
 	-- Каюр посреди моего прыжка вышел из игры.
 	task.wait(1)
 	wheel = nil

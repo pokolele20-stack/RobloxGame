@@ -679,7 +679,7 @@ local function pose(dt: number, s: Sim.State, party: any, phase: string)
 	local hop = 0.7 * sin(facing) ^ 2
 	-- На кочках и в прыжке тело отстаёт от саней.
 	yLag += (seat.Position.Y - yLag) * (1 - exp(-dt * 16))
-	local loose = clamp(yLag - seat.Position.Y, -0.45, 1.3)
+	local loose = clamp(yLag - seat.Position.Y, if Egg.busy() then -0.1 else -0.45, 1.3) -- с яйцом в руках его поза сама держит вес
 	-- Рывок саней кидает его наружу, потом он качается обратно: чем сильнее, тем шире руки.
 	local roll = clamp(Sway.step(sway, dt, s.vx, 0.03, 8.5, 0.26), -0.6, 0.6)
 	local back = seat * A(0, pi, 0) * CFrame.new(0, -0.9 * dodge, 1.8 * dodge)

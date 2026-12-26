@@ -360,30 +360,53 @@ function Kit.limbs(c: Scene, root: CFrame): CFrame
 		end
 	end
 	-- Не достаёт: тело подаётся к точке. Слишком близко: отжимается от неё, иначе локоть и колено крутились бы волчком.
-	for turn = 1, if c.stiff then 12 else (c.mark.turns or 4) do
-		if c.fit and turn == 1 then
-			c.fit(root, list)
-		end
-		local push, sum = Vector3.zero, 0
-		for _, x in list do
-			if x.hold and x.st.step >= 1 and not x.hold.o.free and not (x.l.arm and all.stiff and (list.LF or list.RF)) then
-				local goal = x.hold.at :: Vector3
-				if not x.l.arm then
-					goal += (x.hold.o.up or root.UpVector) * x.b.high
-				end
-				local far = goal - (root * x.base * CFrame.new(x.b.a.at)).Position
-				local over = far.Magnitude - (x.b.l1 + x.b.l2) * (if all.stiff then 1 else 0.985)
-				local under = (x.b.l1 + x.b.l2) * (if all.stiff then 1 else 0.5) - far.Magnitude
-				if over > 0 then
-					push += far.Unit * over * x.w
-					sum += x.w
-				elseif under > 0 and far.Magnitude > 1e-3 then
-					push -= far.Unit * under * x.w
-					sum += x.w
+	-- late: эти ещё в шаге, тело к ним пока не идёт.
+	local function settle(root: CFrame, late: { [any]: boolean }): CFrame
+		for turn = 1, if c.stiff then 12 else (c.mark.turns or 4) do
+			if c.fit and turn == 1 then
+				c.fit(root, list)
+			end
+			local push, sum = Vector3.zero, 0
+			for _, x in list do
+				if x.hold and not late[x] and not x.hold.o.free and not (x.l.arm and all.stiff and (list.LF or list.RF)) then
+					local goal = x.hold.at :: Vector3
+					if not x.l.arm then
+						goal += (x.hold.o.up or root.UpVector) * x.b.high
+					end
+					local far = goal - (root * x.base * CFrame.new(x.b.a.at)).Position
+					local over = far.Magnitude - (x.b.l1 + x.b.l2) * (if all.stiff then 1 else 0.985)
+					local under = (x.b.l1 + x.b.l2) * (if all.stiff then 1 else 0.5) - far.Magnitude
+					if over > 0 then
+						push += far.Unit * over * x.w
+						sum += x.w
+					elseif under > 0 and far.Magnitude > 1e-3 then
+						push -= far.Unit * under * x.w
+						sum += x.w
+					end
 				end
 			end
+			root += push / math.max(1, sum)
 		end
-		root += push / math.max(1, sum)
+		return root
+	end
+	local late: { [any]: boolean }, steps: { any } = {}, {}
+	for _, x in list do
+		if x.hold and x.st.step < 1 then
+			late[x] = true
+			table.insert(steps, x)
+		end
+	end
+	local start = root
+	root = settle(start, late)
+	if c.mark.turns and #steps > 0 then
+		-- Конечность ещё переступает, а тело уже переносит на неё вес: иначе в миг касания оно прыгало бы.
+		table.sort(steps, function(a: any, b: any): boolean
+			return a.st.step > b.st.step
+		end)
+		for _, x in steps do
+			late[x] = nil
+			root = root:Lerp(settle(start, late), ease((x.st.step - 0.25) / 0.75))
+		end
 	end
 	if c.fit then
 		c.fit(root, list)

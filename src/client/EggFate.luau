@@ -420,7 +420,71 @@ local MOOD: { [string]: { number } } = {
 local seen: { mode: string, t: number, at: Vector3, left: number }? = nil
 function Fate.see(mode: string, t: number, at: Vector3, left: number)
 	seen = { mode = mode, t = t, at = at, left = left }
+	-- Кракен тянет к яйцу щупальце. Кости встают на точку после его собственного шага.
+	local rig = Guard.rig
+	if mode == "air" and not now and rig and rig.id == "candy_kraken" and rig:has("TentBR3") then
+		local K = rig.height / 30
+		local s = if workspace.CurrentCamera.CFrame:PointToObjectSpace(at).X >= 0 then "L" else "R"
+		local side = if s == "R" then 1 else -1
+		local to = rig:node("Head") * V3(9 * side * K, (5 + 2.5 * sin(t * 6)) * K, (-13 - 2 * sin(t * 6 + 1)) * K)
+		Kit.chain(rig, { "TentB" .. s, "TentB" .. s .. "2", "TentB" .. s .. "3" }, V3(0, -4.4, 0) * rig.scale, to, 0.85 * gate(t, 0.15, 1.5, 0.35, 0.25))
+	end
 end
+-- Безрукие тоже пытаются достать яйцо, каждый по-своему. t: сколько оно в воздухе.
+local TRY: { [string]: (Rig.Rig, any, any, number) -> () } = {
+	crystal_dimetrodon = function(_, o, _, t) -- клацает раз, второй раз подпрыгивает выше
+		snap(o, t, 0.62, 0.7)
+		snap(o, t, 1.32, 1)
+		o.lift += 0.06 * gate(t, 1.1, 1.3, 0.15, 0.15)
+		o.tail += 0.6 * sin(t * 11) * ease(t / 0.3)
+	end,
+	dune_ammit = function(_, o, foot, t) -- встал на дыбы и гребёт лапами
+		local rear = gate(t, 0.3, 1.35, 0.3, 0.22)
+		o.pitch += 0.26 * rear
+		o.lift += 0.05 * rear
+		o.head -= 0.12 * rear
+		for i, name in { "LegFL", "LegFR" } do
+			local leg = foot[name]
+			if leg then
+				local paw = sin(t * 12 + i * pi)
+				leg[1] += (0.95 + 0.4 * paw - leg[1]) * rear
+				leg[2] += (-0.55 + 0.35 * paw - leg[2]) * rear
+			end
+		end
+	end,
+	void_tarasque = function(_, o, foot, t) -- привстал и грохнул обеими лапами: вдруг выпадет
+		local up, down = gate(t, 0.25, 0.85, 0.35, 0.09), kick(t, 0.92, 4)
+		o.pitch += 0.2 * up - 0.14 * down
+		o.lift -= 0.04 * down
+		o.ears -= 0.5 * up
+		for _, name in { "LegFL", "LegFR" } do
+			local leg = foot[name]
+			if leg then
+				leg[1] += (0.7 - leg[1]) * up
+				leg[2] += (-0.45 - leg[2]) * up
+			end
+		end
+	end,
+	inferno_dragon = function(_, o, _, t) -- бьёт крыльями и вытягивает шею
+		local high = gate(t, 0.2, 1.2, 0.3, 0.2)
+		o.beat += 0.8 * high
+		o.lift += 0.07 * high
+		o.neck += 0.3 * high
+		snap(o, t, 1.3, 0.9)
+	end,
+	toxic_hydra = function(rig, o, _, t) -- головы бросаются по очереди и мешают друг другу
+		rig.anim.extra = rig.anim.extra or {}
+		for i, name in { "BL", "BR", "A" } do
+			local at = 0.5 + 0.36 * (i - 1)
+			local wind, dart = gate(t, at - 0.3, at - 0.08, 0.18, 0.1), gate(t, at - 0.1, at + 0.12, 0.1, 0.22)
+			local side = if name == "BL" then -1 elseif name == "BR" then 1 else 0
+			rig.anim.extra["Neck" .. name] = { 0.22 * wind - 0.24 * dart, -0.16 * side * dart, 0 }
+			rig.anim.extra["Head" .. name] = { 0.2 * wind + 0.1 * dart, 0, 0.18 * side * dart }
+			rig.anim.extra["Jaw" .. name] = { -0.85 * gate(t, at - 0.28, at + 0.08, 0.18, 0.05), 0, 0 }
+		end
+	end,
+}
+local tried = false
 -- У кого есть руки, тот тянется за яйцом лапой, а когда его поймали, сжимает пустой кулак.
 local ARMED = { yeti_king = true, forest_leshy = true }
 local reaching, paw = false, 1
@@ -446,7 +510,7 @@ local function grope(rig: Rig.Rig, e: any)
 	reaching = true
 	rig.anim.clasp = { [side] = { at = CFrame.new(body * to) * body.Rotation * A(0.6, 0, 0), free = true, k = 0.92 * k, fist = fist } }
 end
-local function mind(rig: Rig.Rig, o: any)
+local function mind(rig: Rig.Rig, o: any, foot: any)
 	local e = seen
 	local home = rig.root
 	if not e or not home then
@@ -457,6 +521,13 @@ local function mind(rig: Rig.Rig, o: any)
 	local side = clamp(math.atan2(-p.X, -p.Z), -0.6, 0.6)
 	local t = e.t
 	grope(rig, e)
+	local try = TRY[rig.id]
+	if try and e.mode == "air" then
+		tried = true
+		try(rig, o, foot, t)
+	elseif tried then
+		tried, rig.anim.extra = false, nil
+	end
 	if e.mode == "grab" then
 		-- Отпрянул, потом рывком вперёд.
 		local back, lunge = gate(t, 0.18, 0.55, 0.16, 0.2), gate(t, 0.6, 1.3, 0.14, 0.35)
@@ -492,7 +563,7 @@ end
 function Fate.pose(rig: Rig.Rig, o: any, foot: any)
 	local f = now
 	if not f then
-		mind(rig, o)
+		mind(rig, o, foot)
 	end
 	if f and f.rig == rig then
 		-- Рык и замах гаснут: он занят яйцом.
