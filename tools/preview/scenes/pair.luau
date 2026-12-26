@@ -2,6 +2,7 @@
 -- hop: друг сам прыгает на хранителя, его глазами, с _me глазами каюра. bail_<мир>_<сани>[_two|_near|_guest]: каюр спрыгивает: один, с другом, хранитель рядом, глазами друга.
 -- Ещё в имени: _side, _right, _near, _top это камера сбоку, с другого бока, вплотную к другу и сверху; _f24, _f60 столько шагов в секунду.
 -- foe_<мир>_<сани>_<face|wide|miss|late>[_me]: хранитель кидает глыбу, друг отбивает точно, вбок, рано и никак. Ещё _side, _right сбоку, _near вплотную.
+-- _tall, _low, _old (R6), _anim (AnimationConstraint), _gear (шляпа и рюкзак): тело обоих.
 -- _big: в упряжке самые крупные.
 -- _lag40: дорога 0,40 с в одну сторону.
 -- drive: сцена и старт у каюра. film: сцена у пассажира. shots: броски. stun: пятый удар подряд. catch: поимка и Бо. wild: дикий зверь впереди. seat: сани сбоку.
@@ -19,7 +20,27 @@ Net.Send = function(name, ...) table.insert(wire, { t = clock, name = name, ... 
 local function human(shirt, skin, legs)
 	local look = Instance.new("HumanoidDescription")
 	for part, hex in { Head = skin, LeftArm = shirt, RightArm = shirt, Torso = shirt, LeftLeg = legs, RightLeg = legs } do look[part .. "Color"] = Color3.fromHex(hex) end
-	local m = game:GetService("Players"):CreateHumanoidModelFromDescription(look, Enum.HumanoidRigType.R15)
+	local function has(x) return table.find(arg, x) ~= nil end
+	if has("tall") then look.BodyTypeScale, look.ProportionScale, look.HeightScale = 1, 1, 1.05 end
+	if has("low") then look.HeightScale, look.WidthScale = 0.9, 1 end
+	local m = game:GetService("Players"):CreateHumanoidModelFromDescription(look, if has("old") then Enum.HumanoidRigType.R6 else Enum.HumanoidRigType.R15)
+	if has("anim") then -- шарниры как у новых персонажей
+		for _, j in m:GetDescendants() do if j:IsA("Motor6D") then
+			local a, b, k = Instance.new("Attachment"), Instance.new("Attachment"), Instance.new("AnimationConstraint")
+			a.CFrame, b.CFrame, a.Parent, b.Parent = j.C0, j.C1, j.Part0, j.Part1
+			k.Name, k.Attachment0, k.Attachment1, k.Parent = j.Name, a, b, j.Parent
+			j:Destroy()
+		end end
+	end
+	if has("gear") then -- шляпа и рюкзак
+		for spot, size in { HatAttachment = V3(2, 1.1, 2), BodyBackAttachment = V3(1.8, 2, 0.8) } do
+			local at = m:FindFirstChild(spot, true)
+			local one, h, w = Instance.new("Accessory"), Instance.new("Part"), Instance.new("Weld")
+			h.Name, h.Size, h.Color, h.CanCollide, h.Parent = "Handle", size, Color3.fromHex(if spot == "HatAttachment" then "C0392B" else "7A4B2A"), false, one
+			w.Part0, w.Part1, w.C0, w.Parent = at.Parent, h, at.CFrame * CFrame.new(0, if spot == "HatAttachment" then size.Y / 2 - 0.15 else 0, if spot == "HatAttachment" then 0 else size.Z / 2), h
+			one.Name, one.Parent = spot, m
+		end
+	end
 	m.Parent = WS m.HumanoidRootPart.Transparency = 1 m.HumanoidRootPart.Anchored = true
 	return m
 end
@@ -143,6 +164,13 @@ if what == "foe" then
 		if not pal or not o then return end
 		local base = party3().frame
 		local function list(d) local out = {} for _, p in d.model:GetDescendants() do if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" and not p:FindFirstAncestorWhichIsA("Accessory") then out[p.Name] = { cf(base:ToObjectSpace(p.CFrame)), { r3(p.Size.X), r3(p.Size.Y), r3(p.Size.Z) } } end end return out end
+		-- Насколько суставы разошлись, и что надето.
+		local tear, gear = 0, {}
+		for _, j in pal.model:GetDescendants() do
+			if j:IsA("Motor6D") and j.Part0 and j.Part1 then tear = math.max(tear, ((j.Part0.CFrame * j.C0).Position - (j.Part1.CFrame * j.C1).Position).Magnitude)
+			elseif j:IsA("Accessory") then gear[j.Name] = { cf(base:ToObjectSpace(j.Handle.CFrame)), { r3(j.Handle.Size.X), r3(j.Handle.Size.Y), r3(j.Handle.Size.Z) } } end
+		end
+		local face = Pan.face()
 		local held = {}
 		for limb, h in o.held or {} do local st = o.limbs and o.limbs[limb] held[limb] = { cf(base:ToObjectSpace(CFrame.new(h.at))), st and st.w or 0, st and st.step or 0 } end
 		local mate, rig = PairView.mate(), Guard.rig
@@ -156,7 +184,7 @@ if what == "foe" then
 				end
 			end end
 		end
-		f.foe = { gap = r3(gap), over = o.c.over and { r3(o.c.over.Y), r3(o.c.over.Z) }, q = o.c.q, w = o.c.w, a = o.c.a, kind = o.c.kind, pan = cf(base:ToObjectSpace(o.pan)), pal = list(pal), mate = mate and list(mate.d), held = held, rock = { cf(base:ToObjectSpace(CFrame.new(o.rock[1]))), o.rock[2], o.rock[3] }, guard = rig and cf(base:ToObjectSpace(Path3.frame(Guard.d, Guard.x))), hand = rig and rig:has("ArmL3") and cf(base:ToObjectSpace(rig:node("ArmL3"))), base = cf(base), clock = clock }
+		f.foe = { gap = r3(gap), arm = mod("DiveKit").arm(pal, "LH"), tear = r3(tear), gear = gear, stand = pal.stand, face = cf(base:ToObjectSpace(CFrame.new(face))), over = o.c.over and { r3(o.c.over.Y), r3(o.c.over.Z) }, q = o.c.q, w = o.c.w, a = o.c.a, kind = o.c.kind, pan = cf(base:ToObjectSpace(o.pan)), pal = list(pal), mate = mate and list(mate.d), held = held, rock = { cf(base:ToObjectSpace(CFrame.new(o.rock[1]))), o.rock[2], o.rock[3] }, guard = rig and cf(base:ToObjectSpace(Path3.frame(Guard.d, Guard.x))), hand = rig and rig:has("ArmL3") and cf(base:ToObjectSpace(rig:node("ArmL3"))), base = cf(base), clock = clock }
 	end
 end
 cut("go")

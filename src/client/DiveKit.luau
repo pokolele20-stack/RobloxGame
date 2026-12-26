@@ -12,7 +12,7 @@ local sin, cos, exp, pi, clamp = math.sin, math.cos, math.exp, math.pi, math.cla
 -- Сцена одного прыжка. q: секунд после удара, до него отрицательно. K: во сколько раз хранитель больше 30 studs.
 export type Scene = {
 	t: number, q: number, dt: number, rig: Rig.Rig, K: number, base: CFrame, stand: CFrame, face: CFrame, eye: CFrame,
-	pal: Double.Double, at: CFrame, way: any, did: { [string]: boolean }, mark: { [string]: any }, place: (number, number, number) -> CFrame,
+	pal: Double.Double, at: CFrame, way: any, did: { [string]: boolean }, mark: { [string]: any }, place: (number, number, number) -> CFrame, stiff: boolean?, fit: ((CFrame, any) -> ())?,
 }
 
 function Kit.ease(u: number): number
@@ -210,12 +210,12 @@ end
 -- Раньше поза и хранитель жили порознь: голова ушла, а кулак бил по воздуху. Теперь конечность гнётся сама, чтобы достать до точки,
 -- а если не достаёт, к точке тянется всё тело.
 local on = Kit.on
-type Limb = { joints: { string }, tip: string, hinge: number, spare: Vector3, arm: boolean }
+type Limb = { joints: { string }, tip: string, old: string, hinge: number, spare: Vector3, arm: boolean }
 local LIMBS: { [string]: Limb } = {
-	LH = { joints = { "LeftShoulder", "LeftElbow", "LeftWrist" }, tip = "LeftHand", hinge = 1, spare = V3(-0.8, -0.7, 0.6), arm = true },
-	RH = { joints = { "RightShoulder", "RightElbow", "RightWrist" }, tip = "RightHand", hinge = 1, spare = V3(0.8, -0.7, 0.6), arm = true },
-	LF = { joints = { "LeftHip", "LeftKnee", "LeftAnkle" }, tip = "LeftFoot", hinge = -1, spare = V3(-0.35, 0.1, -1), arm = false },
-	RF = { joints = { "RightHip", "RightKnee", "RightAnkle" }, tip = "RightFoot", hinge = -1, spare = V3(0.35, 0.1, -1), arm = false },
+	LH = { joints = { "LeftShoulder", "LeftElbow", "LeftWrist" }, tip = "LeftHand", old = "Left Arm", hinge = 1, spare = V3(-0.8, -0.7, 0.6), arm = true },
+	RH = { joints = { "RightShoulder", "RightElbow", "RightWrist" }, tip = "RightHand", old = "Right Arm", hinge = 1, spare = V3(0.8, -0.7, 0.6), arm = true },
+	LF = { joints = { "LeftHip", "LeftKnee", "LeftAnkle" }, tip = "LeftFoot", old = "Left Leg", hinge = -1, spare = V3(-0.35, 0.1, -1), arm = false },
+	RF = { joints = { "RightHip", "RightKnee", "RightAnkle" }, tip = "RightFoot", old = "Right Leg", hinge = -1, spare = V3(0.35, 0.1, -1), arm = false },
 }
 type Bone = { motor: Motor6D, base: CFrame, at: Vector3, turn: CFrame, own: CFrame }
 type Arm = { a: Bone, b: Bone, c: Bone, v1: Vector3, v2: Vector3, edge: Vector3, high: number, l1: number, l2: number }
@@ -224,9 +224,20 @@ local function bone(d: any, name: string): Bone
 	local child = j.motor.C1:Inverse()
 	return { motor = j.motor, base = j.base, at = j.base.Position, turn = (j.base * child).Rotation, own = child }
 end
-local function bones(d: any): any
+-- stiff: и телу R6, у него рука и нога из одной кости.
+local function bones(d: any, stiff: boolean?): any
 	if d.arms == nil then
 		d.arms = false
+		if stiff and not d.knees then
+			local out: any = { stiff = true }
+			for name, l in LIMBS do
+				local a = bone(d, l.joints[1])
+				local tip = d.model:FindFirstChild(l.old) :: BasePart
+				local v1: Vector3 = (a.base.Rotation * a.own * CFrame.new(0, -tip.Size.Y / 2, 0)).Position
+				out[name] = { a = a, v1 = v1, high = 0, l1 = v1.Magnitude, l2 = 0 }
+			end
+			d.arms = out
+		end
 		if d.knees and d.joints.Waist and d.joints.Root and d.joints.LeftElbow and d.joints.LeftWrist then
 			local out: any = { root = bone(d, "Root"), waist = bone(d, "Waist") }
 			for name, l in LIMBS do
@@ -241,6 +252,27 @@ local function bones(d: any): any
 		end
 	end
 	return d.arms
+end
+-- Длина руки от плеча до низа кулака и где плечо: от груди, у R6 от середины тела.
+function Kit.arm(d: any, limb: string): (number, Vector3)
+	local all = bones(d, true)
+	local b = all and all[limb]
+	return if b then b.l1 + b.l2 else 2.02, if b then b.a.at else Vector3.zero
+end
+-- Где сейчас низ кулака или подошва.
+function Kit.ends(d: any, limb: string): Vector3?
+	local all = d.arms
+	local b = all and all[limb]
+	if not b then
+		return nil
+	elseif all.stiff then
+		return d.root.CFrame * b.a.motor.C0 * (b.a.base.Rotation:Inverse() * b.v1)
+	end
+	local base = d.root.CFrame * all.root.motor.C0 * all.root.own
+	if LIMBS[limb].arm then
+		base *= all.waist.motor.C0 * all.waist.own
+	end
+	return base * b.a.motor.C0 * b.a.own * b.b.motor.C0 * b.b.own * b.c.motor.C0 * b.c.own * b.edge
 end
 local function frame(y: Vector3, x: Vector3): CFrame
 	x = (x - y * x:Dot(y)).Unit
@@ -257,16 +289,16 @@ local FAST = 30 -- радиан в секунду
 -- Ставит конечности после позы (Film.put). Возвращает, где теперь середина тела.
 function Kit.limbs(c: Scene, root: CFrame): CFrame
 	local d: any = c.pal
-	local all = bones(d)
+	local all = bones(d, c.stiff)
 	local holds = c.mark.holds or {}
 	c.mark.holds = {}
-	if not all or d.gone then
+	if not all or d.gone or all.stiff and not c.stiff then
 		return root
 	end
 	local state: any = c.mark.limbs or {}
 	c.mark.limbs = state
-	local low = all.root.motor.C0 * all.root.own
-	local high = low * all.waist.motor.C0 * all.waist.own
+	local low = if all.stiff then CFrame.identity else all.root.motor.C0 * all.root.own
+	local high = if all.stiff then low else low * all.waist.motor.C0 * all.waist.own
 	local list: { [string]: any } = {}
 	for name, l in LIMBS do
 		local st, hold = state[name], holds[name]
@@ -288,17 +320,20 @@ function Kit.limbs(c: Scene, root: CFrame): CFrame
 		end
 	end
 	-- Не достаёт: тело подаётся к точке. Слишком близко: отжимается от неё, иначе локоть и колено крутились бы волчком.
-	for _ = 1, 4 do
+	for turn = 1, if c.stiff then 12 else 4 do
+		if c.fit and turn == 1 then
+			c.fit(root, list)
+		end
 		local push, sum = Vector3.zero, 0
 		for _, x in list do
-			if x.hold and x.st.step >= 1 then
+			if x.hold and x.st.step >= 1 and not (x.l.arm and all.stiff and (list.LF or list.RF)) then
 				local goal = x.hold.at :: Vector3
 				if not x.l.arm then
 					goal += (x.hold.o.up or root.UpVector) * x.b.high
 				end
 				local far = goal - (root * x.base * CFrame.new(x.b.a.at)).Position
-				local over = far.Magnitude - (x.b.l1 + x.b.l2) * 0.985
-				local under = (x.b.l1 + x.b.l2) * 0.5 - far.Magnitude
+				local over = far.Magnitude - (x.b.l1 + x.b.l2) * (if all.stiff then 1 else 0.985)
+				local under = (x.b.l1 + x.b.l2) * (if all.stiff then 1 else 0.5) - far.Magnitude
 				if over > 0 then
 					push += far.Unit * over * x.w
 					sum += x.w
@@ -310,6 +345,9 @@ function Kit.limbs(c: Scene, root: CFrame): CFrame
 		end
 		root += push / math.max(1, sum)
 	end
+	if c.fit then
+		c.fit(root, list)
+	end
 	for _, x in list do
 		local b: Arm, st, hold = x.b, x.st, x.hold
 		local base: CFrame, w: number = x.base, x.w
@@ -319,6 +357,15 @@ function Kit.limbs(c: Scene, root: CFrame): CFrame
 				local u = ease(st.step)
 				st.goal = (st.from :: Vector3):Lerp(st.goal, u) + V3(0, st.lift * sin(pi * u), 0)
 			end
+		end
+		if all.stiff then
+			local rest = base.Rotation * b.a.motor.C0.Rotation * b.a.base.Rotation:Inverse()
+			local to = (st.goal - (base * CFrame.new(b.a.at)).Position).Unit
+			local dir = rest * b.v1.Unit
+			local axis = dir:Cross(to)
+			local turned = if axis.Magnitude > 1e-4 then CFrame.fromAxisAngle(axis.Unit, math.acos(clamp(dir:Dot(to), -1, 1)) * w) * rest else rest
+			b.a.motor.C0 = CFrame.new(b.a.at) * (base.Rotation:Inverse() * turned) * b.a.base.Rotation
+			continue
 		end
 		-- Как она стояла бы в позе.
 		local upper = base * b.a.motor.C0 * b.a.own
@@ -359,7 +406,7 @@ function Kit.limbs(c: Scene, root: CFrame): CFrame
 	c.mark.joints = last
 	for name in LIMBS do
 		local limb = all[name] :: any
-		for i, part in { limb.a, limb.b, limb.c } :: { any } do
+		for i, part in { limb.a, limb.b :: any, limb.c } :: { any } do
 			local motor, key = part.motor :: Motor6D, name .. i
 			local now = motor.C0
 			if not fresh then

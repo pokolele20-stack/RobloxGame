@@ -25,6 +25,8 @@ local ease, gate = Kit.ease, Kit.gate
 local SIZE = 0.86 -- сковорода против модели
 local DISK = 4.35 * SIZE -- от хвата до середины дна
 local GRIPS: { [string]: Vector3 } = { LH = V3(0, 0.32, 0), RH = V3(0, -0.56, 0) } -- где на ручке левая и правая
+local ARM = 2.02 -- рука, под которую записан хват от груди
+local STEPS: { [string]: Vector3 } = { LF = Vector3.zero, RF = Vector3.zero }
 local W = Foe.SWING -- столько сковорода летит до глыбы
 
 -- На каких санях где стоят ноги (right: высота правой, если ступать неровно), от чего он отталкивается и где висит сковорода: в осях саней (Party.frame), x вправо по ходу, z назад.
@@ -354,7 +356,7 @@ function Pan.tick(dt: number, s: Sim.State, guest: boolean)
 			did = {}, from = nil, last = BEFORE[1][2], before = BEFORE[1][2], dt = 0, freeze = 0, rock = nil, dropped = false, struck = false,
 		} :: Scene
 		now = c
-		body = { mark = { fast = 10.4 } } -- сустав не крутится быстрее, чем рука живого человека
+		body = { stiff = true, mark = { fast = 10.4 } } -- сустав не крутится быстрее, чем рука живого человека
 	end
 	if not c then
 		return
@@ -462,6 +464,24 @@ function Pan.dent()
 	end
 end
 
+-- Точки ручки и кромки: ими сковорода не заходит в грудь и голову, какого бы роста друг ни был.
+local EDGE = { V3(0, -1.1, 0), V3(0, -0.6, 0), V3(0, 0, 0), V3(0, 0.7, 0), V3(0, 1.4, 0) }
+for i = 1, 10 do
+	table.insert(EDGE, V3(1.75 * cos(i * pi / 5), DISK + 1.75 * sin(i * pi / 5), 0))
+end
+local function apart(at: CFrame, boxes: { { at: CFrame, half: Vector3 } }): CFrame
+	for _, b in boxes do
+		local rel, push = b.at:Inverse() * at, 0
+		for _, p in EDGE do
+			local q = rel * p
+			-- Вперёд от груди; у края меньше, чтобы не прыгала.
+			push = max(push, math.min(b.half.Z + q.Z, 3 * (b.half.Z - q.Z), 3 * (b.half.X - math.abs(q.X)), 3 * (b.half.Y - math.abs(q.Y))))
+		end
+		at += b.at.LookVector * push
+	end
+	return at
+end
+
 -- Друг. sit: поза и место, если бы сцены не было. Отдаёт true, если тело поставил сам.
 function Pan.pose(d: Double.Double, dt: number, sit: Film.Flat, root: CFrame, party: any, s: Sim.State): boolean
 	local c, k = now, kit
@@ -490,8 +510,12 @@ function Pan.pose(d: Double.Double, dt: number, sit: Film.Flat, root: CFrame, pa
 	local hind: Vector3 = party.hind
 	local deck = k.deck
 	local t = w or c.q
-	local high, st = leap(if how then how.leap else LEAP, t, deck.feet.Y + Kit.STANDS - hind.Y, function(k: number): number
-		return (if how then read(how.keys, k, c.from) else read(BEFORE, k))[AT.y]
+	local stiff = not d.knees -- R6: ни коленей, ни локтей, ни поясницы. Не приседает, а гнётся и крутится всем телом
+	local slip = V3(0, -0.3 * clamp((1 - Kit.arm(d, "LH") / ARM) * 10, 0, 1), 0) -- короткие руки берут ручку ближе к концу
+	local size = max(1, Kit.arm(d, "LH") / ARM) -- короткие руки тянут тело за собой, ближе к груди сковорода задела бы колени
+	local squat = if stiff then 0.2 else min(1, (d.stand / Kit.STANDS) ^ 2) -- короткие ноги приседают меньше
+	local high, st = leap(if how then how.leap else LEAP, t, deck.feet.Y + d.stand - hind.Y, function(k: number): number
+		return (if how then read(how.keys, k, c.from) else read(BEFORE, k))[AT.y] * squat
 	end)
 	-- Тело: сидя на своём месте, стоя над ногами.
 	local at = seat * CFrame.new(v("x"), high, -(deck.feet.Z - hind.Z) * st + v("z")) * A(0, v("yaw"), 0) * A(v("pitch"), 0, v("roll"))
@@ -501,6 +525,9 @@ function Pan.pose(d: Double.Double, dt: number, sit: Film.Flat, root: CFrame, pa
 	local e = 0.35 + 0.65 * st
 	at *= CFrame.new(0.05 * e * sin(clock * 3.1), 0.045 * e * sin(clock * 5.3 + 1), 0) * A(0.014 * sin(clock * 4.1), 0.02 * sin(clock * 2.7 + 2), 0.018 * sin(clock * 3.7))
 	pose[11] += 0.03 * sin(clock * 5.3)
+	if stiff then
+		at *= A(-0.5 * pose[11], 0.35 * pose[14], 0)
+	end
 
 	-- Взгляд: на лапу, на сковороду, на глыбу. Голова ведёт, тело за ней.
 	local chest = at * CFrame.new(0, 1.2, 0)
@@ -548,15 +575,15 @@ function Pan.pose(d: Double.Double, dt: number, sit: Film.Flat, root: CFrame, pa
 		trunk = at * j.Root.motor.C0 * j.Root.motor.C1:Inverse() * j.Waist.motor.C0 * j.Waist.motor.C1:Inverse()
 	end
 	local level = seat * A(0, v("yaw"), 0)
-	local hand = CFrame.new(trunk * V3(v("gx"), v("gy"), v("gz"))) * level.Rotation * panTurn(v("hy"), v("he"), v("fr"))
+	local hand = CFrame.new(trunk * (V3(v("gx"), v("gy") - slip.Y * (if stiff then 2 * (1 - st) else 0.4), v("gz")) * size)) * level.Rotation * panTurn(v("hy"), v("he"), v("fr"))
 	local rest = hung(party)
 	local out = if w and how then 1 - ease((w - how.back + 0.42) / 0.42) else ease((c.q + 1.86) / 0.42)
 	local where = rest:Lerp(hand, out)
-	where += seat:VectorToWorldSpace(V3(-0.4, 0.5, -0.6)) * sin(pi * out) -- наружу, а не сквозь борт и колени
+	where += seat:VectorToWorldSpace(V3(-0.4, 0.5, -0.6) * (if stiff then 1.7 else 1)) * sin(pi * out) -- наружу, а не сквозь борт и колени
 	place(where)
 
 	local function grip(limb: string, soft: number)
-		Kit.hold(solver, limb, "pan", where * GRIPS[limb], { soft = soft })
+		Kit.hold(solver, limb, "pan", where * (GRIPS[limb] + slip), { soft = soft })
 	end
 	local q = c.q
 	if w and how then
@@ -580,18 +607,88 @@ function Pan.pose(d: Double.Double, dt: number, sit: Film.Flat, root: CFrame, pa
 	local down = how ~= nil and t > how.leap.from
 	local frame: CFrame = party.frame
 	local function foot(limb: string, side: number, on: number)
-		if not how and t > LEAP.from - 0.26 and t < LEAP.from - 0.02 then
-			Kit.hold(solver, limb, "push", frame * (deck.push * V3(-side, 1, 1)), { up = frame:VectorToWorldSpace(V3(0, 0.75, 0.66)), soft = 0.12 })
+		if not how and t > LEAP.from - 0.28 and t < LEAP.from - 0.02 then
+			if not stiff then
+				Kit.hold(solver, limb, "push", frame * ((deck.push + V3(0, 0.05, 0.05)) * V3(-side, 1, 1)), { up = frame:VectorToWorldSpace(V3(0, 0.75, 0.66)), soft = 0.18 })
+			end
 		elseif not down and t > on then
-			Kit.hold(solver, limb, "deck", frame * V3(-side * deck.feet.X, if side > 0 then deck.right or deck.feet.Y else deck.feet.Y, deck.feet.Z), { up = frame.UpVector, soft = 0.15, lift = 0.4 })
+			Kit.hold(solver, limb, "deck", frame * V3(-side * deck.feet.X, if side > 0 then deck.right or deck.feet.Y else deck.feet.Y, deck.feet.Z), { up = frame.UpVector, soft = 0.2, lift = 0.4 })
 		end
 	end
 	if not spin then
-		foot("LF", -1, LEAP.to - 0.16)
+		foot("LF", -1, LEAP.to - 0.2)
 	end
-	foot("RF", 1, LEAP.to - 0.11)
+	foot("RF", 1, LEAP.to - 0.15)
+	-- Кисти на ручке при любом теле: сковорода отходит от груди и головы, а к прямым рукам R6 садится сама.
+	local model = d.model :: any
+	local breast, head = model:FindFirstChild(if stiff then "Torso" else "UpperTorso"), model:FindFirstChild("Head") or model.PrimaryPart
+	local nape: any = j.Neck
+	local above = if nape then nape.motor.C0 * nape.motor.C1:Inverse() else CFrame.new(0, 1.5, 0)
+	local inner = at:Inverse() * trunk
+	solver.fit = function(body_: CFrame, list: any)
+		local chest_ = body_ * inner
+		local boxes: { any } = {
+			{ at = chest_, half = breast.Size / 2 + V3(0.15, 0.15, if stiff then 0.03 else 0.12) },
+			{ at = chest_ * above, half = V3(math.min(head.Size.X, 1.3), head.Size.Y, head.Size.Z) / 2 + V3(0.1, 0.1, 0.04) },
+			if stiff then nil else { at = body_ * j.Root.motor.C0 * j.Root.motor.C1:Inverse(), half = model.LowerTorso.Size / 2 + V3(0.15, 0.3, 0.25) },
+		}
+		local function meet(at_: CFrame, limbs: { string }): CFrame
+			for _ = 1, 20 do
+				at_ = apart(at_, boxes)
+				for _, limb in limbs do
+					local long, from = Kit.arm(d, limb)
+					local grab = at_ * (GRIPS[limb] + slip)
+					local far = grab - body_ * from
+					at_ += far.Unit * (long - far.Magnitude)
+				end
+			end
+			return at_
+		end
+		local spot = apart(where, boxes)
+		if stiff then
+			local left, right = if list.LH then list.LH.w else 0, if list.RH then list.RH.w else 0
+			spot = meet(where:Lerp(meet(where, { "LH", "RH" }), right), { "LH" })
+			if right >= 1 then
+				spot = meet(spot, { "LH", "RH" })
+			end
+			spot = where:Lerp(spot, left)
+		end
+		spot = where:Lerp(spot, out)
+		place(spot)
+		for limb in GRIPS do
+			local x = list[limb]
+			if x and x.hold then
+				x.hold.at = spot * (GRIPS[limb] + slip)
+			end
+		end
+	end
 	solver.held = table.clone(solver.mark.holds or {})
 	Kit.limbs(solver, at)
+	-- Сустав мог не успеть: тело садится не быстрее, чем гнутся ноги, а сковорода остаётся в кулаке, а не там, где её ждали.
+	local function late(limbs: { [string]: Vector3 }): Vector3?
+		local off, sum = Vector3.zero, 0
+		for limb in limbs do
+			local h, on, tip = solver.held[limb], solver.mark.limbs and solver.mark.limbs[limb], Kit.ends(d, limb)
+			if h and on and on.w >= 1 and on.step >= 1 and tip then
+				off += tip - h.at
+				sum += 1
+			end
+		end
+		return if sum > 0 then off / sum else nil
+	end
+	local sunk, off = late(STEPS), nil :: Vector3?
+	if sunk then
+		d.root.CFrame -= sunk
+	end
+	off = late(GRIPS)
+	if off then
+		place(pan + off * out)
+		for limb in GRIPS do
+			if solver.held[limb] then
+				solver.held[limb].at = pan * (GRIPS[limb] + slip)
+			end
+		end
+	end
 	local face, n = Pan.face()
 	PanRock.touch(c, face, n, s)
 	Pan.beats(c, party, d)
