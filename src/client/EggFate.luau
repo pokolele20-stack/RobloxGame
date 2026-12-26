@@ -542,13 +542,14 @@ local ACT: { [string]: { steal: Act, foiled: Act } } = {
 		end,
 	},
 	forest_leshy = {
-		steal = function(rig, o, _, t) -- ощупывает крону: гнездо пустое
-			local on = gate(t, 0.15, 1.2, 0.3, 0.35)
+		steal = function(rig, o, _, t) -- ладонь козырьком, другая чешет крону: где гнездо?
+			local on = gate(t, 0.12, 1.2, 0.26, 0.35)
 			local pat = sin(t * 15)
-			paws(rig, V3(-6, 19 + 1.4 * pat, -5), V3(6, 19 - 1.4 * pat, -5), 0.95 * on, 0.15)
-			o.head -= 0.2 * on
-			o.look += 0.3 * on * sin(t * 5)
-			o.tilt += 0.14 * on * pat
+			paws(rig, V3(-10, 14.5 + 1.6 * pat, -9), V3(4.5, 11.5, -14.5), 0.95 * on, 0.1)
+			o.pitch -= 0.08 * on
+			o.neck += 0.14 * on
+			o.look += 0.45 * on * sin((t - 0.2) * 5.5)
+			o.tilt += 0.12 * on * sin((t - 0.35) * 5.5)
 			o.jaw -= 0.4 * on
 		end,
 		foiled = function(rig, o, _, t) -- закрыл лицо ладонью и медленно качает головой, вторая рука повисла

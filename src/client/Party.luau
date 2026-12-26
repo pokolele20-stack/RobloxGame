@@ -217,6 +217,11 @@ function Party.setFire(self: any, on: boolean)
 	self.fire.Enabled = on
 end
 
+-- Украшения, которые висят там, где друг держит горячее яйцо: на это время они отплывают в сторону.
+local ASIDE: { [string]: { [string]: Vector3 } } = {
+	sled_aurora = { SpinStar = Vector3.new(0, 0.4, 2.6) }, sled_crystal = { LampHeart = Vector3.new(0, 0.5, -1.4), SpinHalo = Vector3.new(0, 0, -0.9) }, sled_comet = { SpinRing = Vector3.new(0, 0, -1.3) },
+	sled_moss = { LampB = Vector3.new(1.2, 0.2, 0.2) }, sled_candy = { LampCloud = Vector3.new(-1.2, 0, 0) }, sled_yeti = { SpinFlake = Vector3.new(0, 0, -0.4) },
+}
 -- Подвижное на санях: флаги и фонари качаются пружиной, колёса крутятся, пламя дрожит.
 function Party.swing(self: any, dt: number, vx: number, v: number)
 	self.clock += dt
@@ -235,6 +240,10 @@ function Party.swing(self: any, dt: number, vx: number, v: number)
 			self.sled:set(name, 0, 0, t * (1 + v / 60))
 		elseif string.find(name, "^Flame") then
 			self.sled:set(name, math.sin(t * 31 + i) * 0.12, math.sin(t * 23) * 0.1, 0)
+		end
+		local aside = self.tuck > 0 and ASIDE[self.sled.id] and ASIDE[self.sled.id][name]
+		if aside then
+			node.rot = CFrame.new(node.offset.Rotation:Inverse() * (aside * self.tuck)) * node.rot
 		end
 	end
 end

@@ -123,7 +123,7 @@ function Sway.driver(r: DuelRider.Rider, b: Body, dt: number, s: Sled, party: an
 		local arm, fold = (p.arm or 1.1) :: number, (p.fold or 0.35) :: number
 		local low = if wave > 0 then 0 else peek -- радуется: руки остаются над головой
 		p.arm, p.fold = arm + (0.3 - arm) * low, fold + (0.95 - fold) * low
-		p.splay = 0.05 + 0.2 * peek
+		p.splay = 0.05 + (if wave > 0 then 0.75 else 0.2) * peek
 		p.neck = -0.12 * peek
 	end
 	local roll = clamp(a, -0.5, 0.5) - 0.16 * back * (m.side or 1)

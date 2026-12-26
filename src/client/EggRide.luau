@@ -51,6 +51,8 @@ local SEAT: { [string]: { number } } = {
 	sled_sun = { 0, 0, -1.68, -0.2, 2.22 }, sled_candy = { 0, -0.1, -0.77, 0.2, 2.62 }, sled_lava = { 0.5, 0.4, -1.45, 0, 1.79 }, sled_shroom = { -0.2, 0.2, -0.87, 0, 1.92 },
 	sled_comet = { 0.4, 0, -1.55, 0, 1.61 }, sled_yeti = { 0, 0, -0.98, 0, 2.99 }, sled_aurora = { 0.7, 0.3, -1.78, -0.2, 3.71 }, sled_drakkar = { 0.3, 0.2, -1.27, 0, 1.31 },
 }
+-- У этих саней сзади веер, рога или кристаллы выше друга: камера, которая смотрит с носа назад, поднимается и отходит вбок, чтобы не идти сквозь них.
+local CREST: { [string]: number } = { sled_aurora = 2, sled_yeti = 3, sled_crystal = 3, sled_drakkar = 2.4 }
 -- Насколько дальше от саней и ниже идёт тело у этих саней: наружу, вверх, вдоль.
 -- roll и grab: подхват с дороги, reach: ловля за бортом. foot: куда на самом деле встаёт стопа, post: за что держится рука.
 local BERTH: { [string]: Swerve.Swerve } = Swerve.all
@@ -76,7 +78,7 @@ type Me = {
 	ct: number, tight: number, shaken: number, slid: number, hop: number, mouth: CFrame?, -- в руках: место в круге, насколько прижал, насколько выскользнуло и куда
 	way: number, how: number, x0: number, hops: { number }, arc: number, pressed: boolean, sure: boolean, deaf: number, free: any, -- в воздухе и на дороге
 	pet: { k: number }, rig: Rig.Rig?, pop: number?, petAt: CFrame, bang: number, dust: number, grab: number,
-	eye: Vector3, look: Vector3, fov: number, eyeV: Vector3, lookV: Vector3, fovV: number, cam: number, nest: { number }, sunk: number, berth: Swerve.Swerve?, off: Vector3, legs: number, tall: number, drawn: Vector3, relief: boolean, reach: number, floor: Vector3, push: number, pushV: number, calm: number, pose: { number }?, put: { number }?, face: { [number]: number }?, low: number, past: { { any } }, leg: any, slack: { [string]: number },
+	eye: Vector3, look: Vector3, fov: number, eyeV: Vector3, lookV: Vector3, fovV: number, cam: number, nest: { number }, sunk: number, berth: Swerve.Swerve?, crest: number, off: Vector3, legs: number, tall: number, drawn: Vector3, relief: boolean, reach: number, floor: Vector3, push: number, pushV: number, calm: number, pose: { number }?, put: { number }?, face: { [number]: number }?, low: number, past: { { any } }, leg: any, slack: { [string]: number },
 }
 local me: Me? = nil
 local gift: any = nil -- кого прислал сервер
@@ -1927,6 +1929,7 @@ end
 -- Где стоит и куда смотрит, от сиденья друга по дороге: x вправо, y вверх, z назад. Второе число угол.
 local function shot(m: Me, egg: Vector3, home: CFrame): (Vector3?, Vector3, number)
 	local cs = m.side
+	local crest = m.crest
 	if m.mode == "roll" and m.t > 0.25 then
 		local r = Rules.ROLL - m.t
 		-- Сперва вдоль борта, по которому прикатится яйцо: друг у края тычет в него рукой, упряжка не заслоняет. К хвату уходит вбок и вниз, к самому снегу: видны и рука, и яйцо, и полозья.
@@ -1940,7 +1943,7 @@ local function shot(m: Me, egg: Vector3, home: CFrame): (Vector3?, Vector3, numb
 		return V3(cs * 12, -1.2, 1.2):Lerp(V3(cs * 7.4, 3.1, 1.5), k), V3(cs * 2.6, -2.1, -0.4):Lerp(V3(-cs * 0.8, 1.1, -0.8), k), 52 + 7 * k
 	elseif m.mode == "grab" or m.mode == "hold" and m.t < 1.9 or m.mode == "catch" and m.t > WAYS[m.how].long - 0.35 then
 		-- Обратный взгляд с носа саней: друг с яйцом спереди, за ним во весь рост хранитель, которому оно не досталось. В эти две секунды яйцо не выскальзывает.
-		local eye = V3(cs * 5.2, 2.9, -10)
+		local eye = V3(cs * (5.2 + 0.5 * crest), 2.9 + crest, -10)
 		local at, tall = Fate.watch()
 		if not at then
 			return eye, V3(-cs * 1.4, 4.6, 14), 56
@@ -1948,7 +1951,7 @@ local function shot(m: Me, egg: Vector3, home: CFrame): (Vector3?, Vector3, numb
 		-- Хранитель занимает три четверти высоты, взгляд сдвинут к другу: он в углу спереди, через его плечо и смотрим.
 		local to = home:PointToObjectSpace(at)
 		local far = (to - eye).Magnitude
-		return eye, eye + (to - eye).Unit * 20 + V3(cs * 5, 0.5, 0), clamp(2 * math.deg(math.atan(tall / 0.68 / 2 / far)), 34, 60)
+		return eye, eye + (to - eye).Unit * 20 + V3(-cs * 4.2, 0.3 - 0.35 * crest, 0), clamp(2 * math.deg(math.atan(tall / (0.68 - 0.03 * crest) / 2 / far)), 34, 60)
 	elseif m.mode == "hold" then
 		-- Лицо друга, яйцо, за ними каюр, упряжка и дорога: друг заранее видит, где сани дёрнет.
 		return V3(cs * 5.6, 3.1, 6.2), V3(-cs * 1.2, 1.3, -1.5), 60
@@ -1959,7 +1962,8 @@ local function shot(m: Me, egg: Vector3, home: CFrame): (Vector3?, Vector3, numb
 		local k = if m.mode == "catch" then 1 else ease((u - 0.62) / 0.36)
 		-- Смотрит от носа саней назад: друг задрал голову, над ним яйцо, за ним тянется хранитель. К хвату подходит ближе.
 		local eye = if m.how == 4 then V3(m.way * 7.5, 2, -7) elseif m.how == 3 then V3(cs * 8, 1.6, -5) else V3(cs * 6, 1.6, -8)
-		local far = V3(cs * 7, 1.6, -12.5)
+		eye = V3(eye.X + math.sign(eye.X) * crest, eye.Y + 0.5 * crest, eye.Z)
+		local far = V3(cs * (7 + 2.2 * crest), 1.6 + 0.8 * crest, -12.5 + 2.2 * crest)
 		local wide = V2(far.X, far.Z).Magnitude
 		local high = math.atan(((if u < 0.5 then (3 + p.Y) / 2 + G * MAIN * MAIN / 8 else max(egg.Y, 3)) + 1.8 - far.Y) / min(wide, V2(egg.X - far.X, egg.Z - far.Z).Magnitude))
 		local low = math.atan((-2.2 - far.Y) / wide)
@@ -1987,8 +1991,8 @@ local function shot(m: Me, egg: Vector3, home: CFrame): (Vector3?, Vector3, numb
 		local leap = gate(t - (m.pop or 9), 0.02, 0.5, 0.22, 0.35) -- зверь взлетел: взгляд за ним
 		-- К подъёму зверя обходит сани сбоку: в кадре двое, друг держит малыша над головой, каюр обернулся и радуется.
 		local pair = ease((t - (m.pop or 9) - 0.75) / 0.9)
-		eye = eye:Lerp(V3(9.4 * x, 2.6, 2.6), pair)
-		return eye, V3(0, 0.95 + 1.1 * pull + 2.1 * leap, 1.2):Lerp(V3(0, 2.3, -1.9), pair), 50 + 9 * pull + 7 * leap - 5 * pair
+		eye = eye:Lerp(V3(8.4 * x, 2.6, 5.4), pair)
+		return eye, V3(0, 0.95 + 1.1 * pull + 2.5 * leap, 1.2):Lerp(V3(0, 2.3, -1.9), pair), 50 + 9 * pull + 13 * leap - 5 * pair
 	end
 	return nil, V3(0, 0, 0), 0
 end
@@ -2077,7 +2081,7 @@ function M.begin(spec: Rules.Spec, drive: boolean, s: any, party: any)
 		ct = 0, tight = 0, shaken = 0, slid = 1, hop = -1, mouth = nil,
 		way = 1, how = 1, x0 = 0, hops = {}, arc = 0, pressed = false, sure = false, deaf = 0, free = nil,
 		pet = { k = 1 }, rig = nil, pop = nil, petAt = CFrame.identity, bang = 0, dust = 0, grab = s.d,
-		eye = Vector3.zero, look = Vector3.zero, fov = 60, eyeV = Vector3.zero, lookV = Vector3.zero, fovV = 0, cam = 0, nest = nest, sunk = 0, berth = BERTH[party.sled.id], off = Vector3.zero, legs = 2.95, tall = 0, drawn = Vector3.zero, relief = false, reach = 0, floor = Vector3.zero, push = 0, pushV = 0, calm = s.x, pose = nil, put = nil, face = nil, low = 1, past = {}, leg = nil, slack = { LH = 0, RH = 0 },
+		eye = Vector3.zero, look = Vector3.zero, fov = 60, eyeV = Vector3.zero, lookV = Vector3.zero, fovV = 0, cam = 0, nest = nest, sunk = 0, berth = BERTH[party.sled.id], crest = CREST[party.sled.id] or 0, off = Vector3.zero, legs = 2.95, tall = 0, drawn = Vector3.zero, relief = false, reach = 0, floor = Vector3.zero, push = 0, pushV = 0, calm = s.x, pose = nil, put = nil, face = nil, low = 1, past = {}, leg = nil, slack = { LH = 0, RH = 0 },
 	}
 	Rules.begin(s, spec, Sim.clear)
 end

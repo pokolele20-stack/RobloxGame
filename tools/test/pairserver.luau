@@ -277,7 +277,7 @@ do
 	Hot.CHANCE = 1
 	local function go() assert(board2().ok, "не сели") call(a, "Pair.Ready") call(b, "Pair.Ready") now += 5 table.clear(signals) return last(a, "Pair.Start").egg end
 	-- На иных трассах яйцу негде лечь: берётся следующая.
-	local function seek() for _ = 1, 8 do local e = go() if e then return e end Runs.leave(a) end return nil end
+	local function seek() local told = "" for _ = 1, 60 do local e = go() if e then return e end local r = last(a, "Pair.Start").run told ..= ` {r.seed}/{r.home}/{r.open}/{math.floor(r.stats.cruise)}` Runs.leave(a) end error(`яйцу негде лечь: {told} | {da.HotEgg.Got} {db.HotEgg.Got} | {log[#log]}`) end
 	local function clean(d) d.HotEgg = { Day = 0, Got = 0 } end
 	-- Каюр ведёт к яйцу и дёргает сани, пока оно не выскользнет twice раз. Друг отвечает через lag секунд: ok поймал, false упустил, nil молчит. each: что ещё делает друг.
 	local function carry(egg, secs, twice, lag, ok, each)
@@ -295,7 +295,7 @@ do
 				if t - out >= lag and told < e.outs then told = e.outs if ok ~= nil then call(b, "Pair.Egg", ok) end end
 			else out = nil end
 			if each then each(t, s, e, log) end
-			return if log.stop then "quit" else nil
+			local cue = log.cue log.cue = nil return cue or (if log.stop then "quit" else nil)
 		end)
 		return s, log
 	end
@@ -307,7 +307,7 @@ do
 	db.HotEgg = { Day = math.floor(os.time() / 86400), Got = Hot.DAY } check("друг сегодня уже набрал: яйца нет", go() == nil) Runs.leave(a)
 	db.HotEgg = { Day = math.floor(os.time() / 86400) - 1, Got = Hot.DAY } check("вчерашнее не считается", seek() ~= nil) Runs.leave(a) clean(db)
 	egg = nil
-	local function why(s, log) local e, o = s.egg3, Runs.sim(a) and Runs.sim(a).egg3 return `вылетов {log.outs}, у каюра {e and e.mode}, на сервере {o and o.mode}, ответов {count(a, "Pair.Help")}, питомцев {count(a, "Pair.Pet")}, путь {math.floor(s.d)}, яйцо на {math.floor(egg.at)} до {math.floor(egg.goal)}, {math.floor(s.t)} с, {log.roll} {log.hold} {log.air} {log.hatch}, {s.caught and "пойман" or ""} {s.quit and "сошёл" or ""}, {log.left}` end
+	local function why(s, log) local e, o = s.egg3, Runs.sim(a) and Runs.sim(a).egg3 return `вылетов {log.outs}, у каюра {e and e.mode}, на сервере {o and o.mode}, ответов {count(a, "Pair.Help")}, питомцев {count(a, "Pair.Pet")}, путь {math.floor(s.d)}, яйцо на {math.floor(egg.at)} до {math.floor(egg.goal)}, {math.floor(s.t)} с, {log.roll} {log.hold} {log.air} {log.hatch}, {s.caught and "пойман" or ""} {s.quit and "сошёл" or ""}, {log.left}, прыгнул {log.jump}` end
 	-- Весь путь: два вылета, две ловли, вылупление.
 	local function zoo(d) local n = 0 for _ in d.Pets do n += 1 end return n end
 	egg = seek()
@@ -325,7 +325,7 @@ do
 	check("счёт за день пошёл у обоих", da.HotEgg.Got == 1 and db.HotEgg.Got == 1)
 	check("сторож молчит", next(signals) == nil, next(signals)) Runs.leave(a)
 	-- Полная сумка
-	for _, d in { da, db } do for _ = 1, 400 do P.addPet(d, pa.s, "normal") end end
+	for _, d in { da, db } do for _ = 1, 400 do P.addPet(d, pa.s or (next(require(game.ReplicatedStorage.Shared.PetData).pets)), "normal") end end
 	had, won = zoo(da), zoo(db)
 	egg = seek() s = carry(egg, 130, 0, 1.7, true)
 	local ha, hb = last(a, "Pair.Pet"), last(b, "Pair.Pet")
@@ -337,7 +337,7 @@ do
 	egg = seek() s, log = carry(egg, 130, 1, 1.7, false) check("друг не дотянулся: потеряно", log.outs == 1 and not Runs.sim(a).egg3 and not s.egg3 and count(a, "Pair.Pet") == 0) Runs.leave(a)
 	egg = seek() local early s, log = carry(egg, 130, 1, 9, nil, function(_, _, e) local own = Runs.sim(a).egg3 if own and own.mode == "air" and own.t < 0.5 and not early then early = true call(b, "Pair.Egg", true) end end)
 	check("поймал раньше, чем увидел: не верим", early and count(a, "Pair.Help") == 0 and not Runs.sim(a).egg3, why(s, log)) Runs.leave(a)
-	egg = seek() s, log = carry(egg, 130, 0, 1.7, true, function(_, _, e, log) if e and e.mode == "hold" and not log.left then log.left = true call(b, "Pair.Leave") end end)
+	egg = seek() s, log = carry(egg, 130, 0, 1.7, true, function(_, _, e, log) if e and e.mode == "hold" and not log.left then log.left = true local r = call(b, "Pair.Leave") log.cue = if r.data then 4 else nil log.jump = r.data end end)
 	check("друг вышел с яйцом: яйца нет, питомца никому", log.left and not s.egg3 and not Runs.sim(a).egg3 and not s.hatched and count(a, "Pair.Pet") == 0, why(s, log)) Runs.leave(a)
 	-- Подделка: каюр сам вписал себе ловлю
 	egg = seek() s, log = carry(egg, 130, 1, 9, nil, function(_, s, e) if e and e.mode == "air" and e.t > 1 then e.mode, e.t, e.safe = "hold", 0, 9 end end)
