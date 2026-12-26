@@ -112,7 +112,7 @@ end
 
 -- kit: упряжка гонки вдвоём, у обоих одна и та же. paint: цвет постромок и флажка, по нему видно, чьи сани, reach: рост зверей.
 function Party.new(team: { Member }, sled: string, kit: { paint: string, reach: number }?): Party
-	local self: any = setmetatable({ pets = {}, lines = {}, pitch = 0, yaw = 0, bank = 0, cower = 0, tilt = 0, tiltV = 0, nose = 0, noseV = 0, wasV = 0, dip = 0, dipV = 0, climb = 0, drop = nil, yay = 99, fell = 0, gust = 0, gustV = 0, frame = CFrame.identity, sway = 0, swayV = 0, tuck = 0, clock = 0, past = {}, spots = {}, jolt = nil }, Party)
+	local self: any = setmetatable({ pets = {}, lines = {}, pitch = 0, yaw = 0, bank = 0, cower = 0, tilt = 0, tiltV = 0, heel = 0, nose = 0, noseV = 0, wasV = 0, dip = 0, dipV = 0, climb = 0, drop = nil, yay = 99, fell = 0, gust = 0, gustV = 0, frame = CFrame.identity, sway = 0, swayV = 0, tuck = 0, clock = 0, past = {}, spots = {}, jolt = nil }, Party)
 	self.sled = Rig.new(sled, Rig.tall(sled) * SLED)
 	self.tow = TOW[sled] or { 1.6, 3 }
 	local flag = kit and self.sled.model:FindFirstChild("Flag__Skin")
@@ -347,7 +347,7 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	local n = math.max(1, math.ceil(dt * 120))
 	for _ = 1, n do
 		local h = dt / n
-		self.tiltV += ((vx / 52 - self.tilt) * 340 - self.tiltV * 17) * h
+		self.tiltV += ((vx / 52 + self.heel - self.tilt) * 340 - self.tiltV * 17) * h
 		self.tilt += self.tiltV * h
 		self.noseV += (-self.nose * 110 - self.noseV * 9) * h
 		self.nose += self.noseV * h
@@ -413,7 +413,7 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	end
 	local out = -math.sign(vx)
 	self.carve.Enabled = not air and v > 20 and math.abs(vx) > 22
-	self.carve.Rate = 130 * (1 - 0.7 * self.tuck) -- друг с ношей на задке: снег из-под полоза его не прячет
+	self.carve.Rate = 130 * (1 - 0.92 * self.tuck) -- друг с ношей на задке: снег из-под полоза его не прячет
 	self.edge.CFrame = self.frame * CFrame.new(out * self.sled.size.X * 0.42, 0.3, self.sled.size.Z * 0.12) * CFrame.Angles(-0.35, 0, -out * 0.85)
 	-- Прыжок бежит по упряжке волной: каждый ряд чуть позже.
 	-- tau: фаза прыжка по высоте и скорости саней. Полёт симметричный, поэтому середина там, где скорость ноль.
