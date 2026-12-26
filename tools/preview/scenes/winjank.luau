@@ -1,8 +1,10 @@
 -- Замер окон: первое открытие, второе, перерисовка по State.changed и цена кадра при открытом окне. ARG: phone или пусто.
 if string.find("--ARG", "phone") then env.view = Vector2.new(844, 390) end
-mod("L10n").ru = true
+local L = mod("L10n") L.ru = true
+local acts = {} do local Ui = mod("Ui") local real = Ui.button Ui.button = function(p, text, pos, size, color, act, o) local b = real(p, text, pos, size, color, act, o) table.insert(acts, { b, act }) return b end end
+local function click(name) for i = #acts, 1, -1 do local b = acts[i][1] if b.frame:IsDescendantOf(gui) and (b.label.Text == name or b.frame.Name == name or b.frame.LayoutOrder == name) then acts[i][2]() return end end error("нет кнопки " .. tostring(name)) end
 local pets, t = team({ "frost_mammoth:normal:3000:celestial", "crystal_dragon:gold:1200:eternal", "sun_lion:normal:600:apocalyptic", "moss_shoebill:ice:300:mythic", "prism_mantis:normal:80:shadow" })
-for i = 6, 120 do local id = PetData.order[i % #PetData.order + 1] pets["u" .. i] = { s = id, m = PetData.MUTATION_ORDER[i % 4 + 1], x = i * 7 } end
+for i = 6, if string.find("--ARG", "many") then 400 else 120 do local id = PetData.order[i % #PetData.order + 1] pets["u" .. i] = { s = id, m = PetData.MUTATION_ORDER[i % 4 + 1], x = i * 7 } end
 local index = {} for i, id in PetData.order do if i % 3 > 0 then index[id .. ":normal"] = true end end
 local now, nests = os.time(), {}
 for i, e in { "egg_snow", "egg_desert", "egg_candy", "egg_crystal", "egg_lava", "egg_space" } do nests[i] = { egg = e, at = now + ({ -5, 123, -5, 460, 852, -5 })[i] } end
@@ -36,5 +38,9 @@ for lap = 1, 3 do for _, n in names do
 end end
 local function mid(n, k) local q = { rows[n][2][k], rows[n][3][k] } table.sort(q) return (q[1] + q[2]) / 2 end
 for _, n in names do local f = rows[n][1] out[#out + 1] = string.format("%-9s первое %6.2f (хвост %5.2f, %4d шт) | снова %6.2f (%5.2f, %4d) | данные %6.2f (%5.2f, %4d) | кадр %.3f | закрыть %.2f", n, f[1], f[2], f[3], mid(n, 1), mid(n, 2), mid(n, 3), mid(n, 4), mid(n, 5), mid(n, 6), mid(n, 7), mid(n, 8)) end
+-- Отпустить оптом: войти, отметить одного, набрать всех, показать кто уйдёт, выйти. ARG many: 400 зверей.
+Windows.open("pets") for _ = 1, 90 do Windows.update() end
+for lap = 1, 2 do for _, step in { "Bulk", 40, L.name(PetData.RARITY[3]), "Drop", L.t("back") } do local a, aw, an = cost(function() click(step) end) out[#out + 1] = string.format("%-12s %6.2f (хвост %5.2f, %4d шт)", tostring(step), a, aw, an) end end
+Windows.close()
 out[#out + 1] = "остаток экземпляров " .. #env.gui:GetDescendants()
 print(table.concat(out, "\n")) return "[]"
