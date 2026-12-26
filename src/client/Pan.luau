@@ -36,8 +36,8 @@ local DECK: { [string]: Deck } = {
 ---------------------------------------------------------------------------
 -- Партитура движения: у каждого сустава своя дорожка, ключи соединены плавно и без перелётов, которых не просили
 ---------------------------------------------------------------------------
-local NAMES = { "hipL", "hipR", "kneeL", "kneeR", "armL", "armR", "foldL", "foldR", "wideL", "wideR", "lean", "neck", "turn", "twist", "x", "y", "z", "st", "yaw", "pitch", "roll", "gx", "gy", "gz", "hy", "he", "fr", "own" }
--- x, y, z: таз от своего места. st: встал (1) или сидит (0). gx, gy, gz: хват от груди. hy, he, fr: куда смотрит ручка (0 к хранителю, pi/2 влево), насколько вверх и поворот вокруг неё. own: насколько тело слушается этой сцены.
+local NAMES = { "hipL", "hipR", "kneeL", "kneeR", "armL", "armR", "foldL", "foldR", "wideL", "wideR", "lean", "neck", "turn", "twist", "x", "y", "z", "yaw", "pitch", "roll", "gx", "gy", "gz", "hy", "he", "fr", "own" }
+-- x, y, z: таз от своего места. gx, gy, gz: хват от груди. hy, he, fr: куда смотрит ручка (0 к хранителю, pi/2 влево), насколько вверх и поворот вокруг неё. own: насколько тело слушается этой сцены.
 local AT: { [string]: number } = {}
 for i, name in NAMES do
 	AT[name] = i
@@ -108,41 +108,75 @@ local BEFORE = score(SIT, {
 	{ -2.35, {} },
 	-- Увидел: вскинулся, руки врозь.
 	{ -2.13, { own = 1, lean = -0.16, y = 0.14, armL = 1.35, armR = 1.75, foldR = 0.7, wideL = 0.55, wideR = 0.6, hipL = 1.62, hipR = 1.5, twist = -0.12 } },
-	-- Тянется влево за сковородой, правая упирается позади.
-	{ -1.88, { lean = 0.2, y = 0, x = -0.22, roll = 0.3, twist = 0.42, armL = 0.6, armR = 0.1, foldL = 0.3, foldR = 0.5, hipL = 1.4, hipR = 1.55, kneeL = 1.4, kneeR = 1.6 } },
-	-- Подобрал ноги, клюнул вперёд и вскочил на спинку: сначала левая, за ней правая.
-	{ -1.68, { st = 0.06, lean = 0.7, x = -0.12, roll = 0.12, twist = 0.22, hipL = 1.95, hipR = 1.65, kneeL = 2, kneeR = 1.8, gx = -0.75, gy = 0, gz = -1, hy = 1.9, he = 0.5 } },
-	{ -1.5, { st = 0.62, lean = 0.38, x = 0.02, roll = -0.03, twist = 0.1, hipL = 1.25, hipR = 1.45, kneeL = 1.5, kneeR = 1.85, armR = 0.7, foldR = 0.6, wideR = 0.9, gx = -0.6, gy = 0.25, gz = -1.25, hy = 1.6, he = 0.85 } },
-	{ -1.36, { st = 0.98, y = 0.04, lean = 0.12, x = 0.08, roll = -0.05, twist = 0, hipL = 0.6, hipR = 0.7, kneeL = 0.9, kneeR = 1.1, armR = 1.1, wideR = 0.7, gx = -0.45, gy = 0.4, gz = -1.4, hy = 1.35, he = 1.15 } },
-	{ -1.16, { st = 1, y = -0.6, lean = 0.26, x = 0.05, roll = 0.02, twist = 0.04, hipL = 0.4, hipR = 0.35, kneeL = 0.7, kneeR = 0.65, gx = -0.35, gy = 0.3, gz = -1.45, hy = 1.35, he = 1.2 } },
+	-- Тянется влево за сковородой, правая уходит вверх для равновесия.
+	{ -1.88, { lean = 0.2, y = 0, x = -0.46, roll = 0.28, twist = 0.4, armL = 0.6, armR = 1.2, foldL = 0.3, foldR = 1.5, wideR = 0.1, hipL = 1.5, hipR = 1.45, kneeL = 1, kneeR = 1.2 } },
+	-- Подобрал ноги, клюнул вперёд, присел перед прыжком.
+	{ -1.66, { lean = 0.4, x = -0.34, y = -0.02, roll = 0.08, twist = 0.2, hipL = 1.85, hipR = 1.7, kneeL = 2, kneeR = 1.85, armR = -0.5, foldR = 0.6, wideR = -0.1, gx = -0.75, gy = 0, gz = -1, hy = 1.9, he = 0.5 } },
+	{ -1.47, { lean = 0.22, x = -0.2, y = 0.58, roll = -0.02, twist = 0.08, hipL = 0.8, hipR = 0.7, kneeL = 0.8, kneeR = 0.7, armR = 0.2, foldR = 1.2, wideR = -0.2, gx = -0.62, gy = 0.2, gz = -1.2, hy = 1.65, he = 0.8 } },
+	-- В воздухе поджал ноги: первой встаёт левая.
+	{ -1.34, { lean = 0.22, x = 0.05, twist = 0.02, roll = -0.03, hipL = 1.2, hipR = 1.05, kneeL = 1.5, kneeR = 1.55, armR = 1.45, foldR = 0.55, wideR = 0.2, gx = -0.5, gy = 0.35, gz = -1.35, hy = 1.45, he = 1.05 } },
+	{ -1.23, { y = -0.42, lean = 0.2, x = 0.06, hipL = 0.5, hipR = 0.6, kneeL = 0.8, kneeR = 1 } },
+	{ -1.07, { y = -0.76, lean = 0.34, x = 0.04, roll = 0.02, twist = 0.06, hipL = 0.4, hipR = 0.35, kneeL = 0.7, kneeR = 0.65, gx = -0.38, gy = 0.25, gz = -1.45, hy = 1.4, he = 1.15 } },
 	-- Стойка: сковорода за левым плечом и ходит, вес с ноги на ногу.
-	{ -0.95, { y = -0.36, lean = 0.12, x = -0.08, roll = 0.02, twist = 0.3, yaw = 0.08, gx = -0.5, gy = 0.2, gz = -1.35, hy = 2, he = 1.05 } },
-	{ -0.77, { y = -0.5, lean = 0.18, x = 0.12, roll = -0.04, twist = 0.24, yaw = 0.05, hy = 1.85, he = 1.12 } },
-	{ -0.58, { y = -0.6, x = -0.1, roll = 0.03, twist = 0.42, yaw = 0.16, gx = -0.55, hy = 2.2, he = 0.98 } },
+	{ -0.88, { y = -0.44, lean = 0.12, x = -0.1, roll = 0.02, twist = 0.3, yaw = 0.08, gx = -0.5, gy = 0.2, gz = -1.35, hy = 2, he = 1.05 } },
+	{ -0.72, { y = -0.56, lean = 0.18, x = 0.12, roll = -0.04, twist = 0.26, yaw = 0.05, hy = 1.88, he = 1.12 } },
+	{ -0.56, { y = -0.62, x = -0.08, roll = 0.03, twist = 0.42, yaw = 0.16, gx = -0.55, hy = 2.2, he = 0.98 } },
 	-- Замах: вес на левой ноге, корпус закручен.
 	{ -0.34, { y = -0.84, x = -0.4, roll = 0.08, twist = 0.64, yaw = 0.34, lean = 0.24, gx = -0.62, gy = 0.3, gz = -1.18, hy = 2.55, he = 0.84 } },
 	{ -0.12, { y = -0.78, x = -0.34, twist = 0.68, yaw = 0.37, hy = 2.63, he = 0.8 } },
 	{ 0.3, { y = -0.84, x = -0.38, twist = 0.66, hy = 2.6 } },
 })
-local STAND = { hipL = 0.35, hipR = 0.35, kneeL = 0.65, kneeR = 0.65, armL = 1.4, armR = 1.3, foldL = 0.5, foldR = 0.5, wideL = 0.2, wideR = 0.2, st = 1, own = 1 }
-local TOUCH = { yaw = 0, x = 0.25, y = -0.16, twist = 0, lean = 0.02, roll = -0.05, gx = -0.3, gy = 0.52, gz = -1.5, hy = pi / 2, he = 0.95, fr = 0 }
--- Обратно на место: сел и повесил сковороду. b: с какой секунды.
+-- Прыжок: с сиденья на спинку и обратно. from, to: отрыв и касание, push: сколько разгоняется, land: сколько гасит. В воздухе падает с одним ускорением.
+type Leap = { from: number, to: number, push: number, land: number, up: boolean }
+local FALL = 100
+local LEAP: Leap = { from = -1.47, to = -1.23, push = 0.13, land = 0.16, up = true }
+-- Высота таза над сиденьем и насколько он уже наверху. up: на сколько спинка выше сиденья.
+local function leap(l: Leap, t: number, rise: number, y: (number) -> number): (number, number)
+	local lo, hi = if l.up then 0 else 1, if l.up then 1 else 0
+	local function at(k: number): number
+		return y(k) + rise * (if k <= l.from then lo else hi)
+	end
+	local span = l.to - l.from
+	local a, b = at(l.from), at(l.to)
+	local va = (b - a) / span + FALL * span / 2
+	local vb = va - FALL * span
+	local function join(t0: number, h: number, p: number, q: number, vp: number, vq: number): number
+		local u = clamp((t - t0) / h, 0, 1)
+		return p + u * (h * vp + u * (3 * (q - p) - h * (2 * vp + vq) + u * (2 * (p - q) + h * (vp + vq))))
+	end
+	local st = lo + (hi - lo) * ease((t - l.from) / span)
+	if t <= l.from - l.push or t >= l.to + l.land then
+		return at(t), st
+	elseif t < l.from then
+		local s = l.from - l.push
+		return join(s, l.push, at(s), a, (at(s) - at(s - 0.02)) / 0.02, va), st
+	elseif t > l.to then
+		local s = l.to + l.land
+		return join(l.to, l.land, b, at(s), vb, (at(s + 0.02) - at(s)) / 0.02), st
+	end
+	local s = t - l.from
+	return a + va * s - FALL * s * s / 2, st
+end
+local STAND = { hipL = 0.35, hipR = 0.35, kneeL = 0.65, kneeR = 0.65, armL = 1.4, armR = 1.3, foldL = 0.5, foldR = 0.5, wideL = 0.2, wideR = 0.2, own = 1 }
+local TOUCH = { yaw = 0, x = 0.25, y = -0.48, twist = 0, lean = 0.02, roll = -0.05, gx = -0.3, gy = 0.52, gz = -1.5, hy = pi / 2, he = 0.95, fr = 0 }
+-- Обратно на место: соскочил на сиденье и повесил сковороду. b: когда оторвался.
 local function home(keys: { { any } }, b: number): { { any } }
 	for _, k in {
-		{ b, { y = -0.5, x = 0, lean = 0.45, twist = 0.1, roll = 0, hipL = 1, hipR = 1.1, kneeL = 1.4, kneeR = 1.5, gx = -0.6, gy = -0.2, gz = -1.2, hy = 1.5, he = 0.5 } },
-		{ b + 0.3, { st = 0.08, y = 0, lean = 0.5, hipL = 1.6, hipR = 1.5, kneeL = 1.5, kneeR = 1.3, gx = -0.8, gy = -0.3, gz = -0.9, hy = 1.9, he = 0.2 } },
-		{ b + 0.42, { st = 0, y = -0.12, lean = 0.3, roll = 0.16, twist = 0.35 } },
-		{ b + 0.6, { y = 0.03, lean = 0.12, x = -0.2, roll = 0.26, twist = 0.42, armL = 0.5, foldL = 0.3, armR = 0.7, foldR = 0.6 } },
-		{ b + 0.85, { y = 0, lean = 0.05, x = 0, roll = 0, twist = 0, hipL = 1.45, hipR = 1.35, kneeL = 1.2, kneeR = 1.05, armL = 0.9, foldL = 0.7, armR = 1.2, foldR = 1.2 } },
-		{ b + 1.1, { own = 0 } },
+		{ b - 0.16, { y = -0.9, x = 0, lean = 0.42, twist = 0.1, roll = 0, hipL = 0.9, hipR = 1, kneeL = 1.3, kneeR = 1.4, armL = 0.9, armR = 1.1, foldR = 0.6, wideR = 0.5, gx = -0.6, gy = -0.05, gz = -1.25, hy = 1.5, he = 0.6 } },
+		{ b, { y = -0.5, lean = 0.3, hipL = 0.8, hipR = 0.7, kneeL = 0.9, kneeR = 0.9 } },
+		{ b + 0.22, { y = 0.02, lean = 0.2, hipL = 1.65, hipR = 1.5, kneeL = 1.3, kneeR = 1.1, armR = 1.6, foldR = 0.9, wideR = -0.15, x = -0.25, gx = -0.75, gy = -0.1, gz = -1.05, hy = 1.8, he = 0.35 } },
+		{ b + 0.36, { y = -0.14, lean = 0.22, roll = 0.08, twist = 0.2, hipL = 1.5, hipR = 1.6, kneeL = 1.2, kneeR = 1.35, armR = 0.5, foldR = 1.1, wideR = -0.15, x = -0.3 } },
+		{ b + 0.62, { y = 0.03, lean = 0.14, x = -0.44, roll = 0.28, twist = 0.4, armL = 0.6, foldL = 0.3, armR = 0.7, foldR = 1.6, wideR = -0.1, kneeL = 1 } },
+		{ b + 0.92, { y = 0, lean = 0.05, x = 0, roll = 0, twist = 0, hipL = 1.45, hipR = 1.35, kneeL = 1.2, kneeR = 1.05, armL = 0.9, foldL = 0.7, armR = 1.2, foldR = 1.2, wideR = 0.12 } },
+		{ b + 1.2, { own = 0 } },
 	} do
 		table.insert(keys, k)
 	end
 	return keys
 end
-type Act = { keys: Score, sit: number, over: number, back: number } -- sit: садится, back: сковорода на месте
+type Act = { keys: Score, leap: Leap, sit: number, over: number, back: number } -- sit: соскакивает, back: сковорода на месте
 local function act(list: { { any } }, sit: number): Act
-	return { keys = score(STAND, home(list, sit)), sit = sit, back = sit + 0.62, over = sit + 1.1 }
+	return { keys = score(STAND, home(list, sit)), leap = { from = sit, to = sit + 0.22, push = 0.1, land = 0.07, up = false }, sit = sit, back = sit + 0.68, over = sit + 1.2 }
 end
 local ACTS: { [string]: Act } = {
 	-- Точно в морду: сковорода встала, отдача, добил всем телом.
@@ -154,12 +188,13 @@ local ACTS: { [string]: Act } = {
 		{ 0.5, { x = 0.5, y = -0.55, lean = 0.2, twist = -0.68, gx = 0.42, gy = 0.12, gz = -1.25, hy = -0.3, he = 0.45, yaw = -0.36, roll = -0.08 } },
 		{ 0.75, { x = 0.32, y = -0.38, lean = 0.08, twist = -0.5, gx = 0.35, gy = 0, gz = -1.32, hy = -0.1, he = 0.62, yaw = -0.24, roll = -0.04 } },
 		{ 1.02, { x = 0.1, y = -0.2, lean = 0, twist = -0.2, gx = 0.2, gy = -0.05, gz = -1.35, hy = 0.3, he = 0.95, yaw = 0, roll = 0 } },
-		-- Присел и выбросил сковороду вверх.
-		{ 1.24, { y = -0.72, lean = 0.34, x = -0.05, gx = -0.3, gy = -0.1, hy = 0.7, he = 0.9, armR = 0.6, foldR = 1.6, wideR = 0.4 } },
-		{ 1.46, { y = 0.02, lean = -0.18, x = -0.12, roll = 0.06, twist = 0.15, gx = -0.75, gy = 1.35, gz = -0.6, hy = 1.4, he = 1.3, armR = 2.9, foldR = 0.5, wideR = 0.5 } },
-		{ 1.66, { y = -0.34, lean = -0.02, x = 0.08, roll = -0.05, gy = 1.05, hy = 1, he = 1.15, armR = 2.4, foldR = 1.3 } },
-		{ 1.86, { y = 0, lean = -0.15, x = -0.06, roll = 0.05, gy = 1.35, hy = 1.5, he = 1.32, armR = 2.85, foldR = 0.6 } },
-	}, 2.2),
+		-- Присел и вскинул сковороду над головой, дважды потряс.
+		{ 1.24, { y = -0.8, lean = 0.34, x = -0.05, gx = -0.45, gy = 0.1, gz = -1.3, hy = 0.8, he = 1, armR = 0.7, foldR = 1.5, wideR = 0.45 } },
+		{ 1.56, { y = -0.3, lean = -0.14, x = -0.14, roll = 0.06, twist = 0.15, gx = -0.8, gy = 1.25, gz = -0.85, hy = 1.3, he = 1.3, armR = 2.6, foldR = 0.6, wideR = 0.55 } },
+		{ 1.78, { y = -0.56, lean = -0.02, x = 0.1, roll = -0.05, gy = 0.95, hy = 1.05, he = 1.15, armR = 2.25, foldR = 1.1 } },
+		{ 2.02, { y = -0.3, lean = -0.12, x = -0.08, roll = 0.05, gy = 1.22, hy = 1.4, he = 1.3, armR = 2.55, foldR = 0.7 } },
+		{ 2.22, { y = -0.5, lean = 0.05, x = 0, roll = 0, twist = 0.1, gx = -0.75, gy = 0.7, gz = -1.1, hy = 1.4, he = 1, armR = 1.7, foldR = 0.8 } },
+	}, 2.56),
 	-- Вбок: сковороду развернуло, руки отсушило.
 	side = act({
 		{ 0.07, { x = -0.08, y = -0.62, twist = 0.42, yaw = 0.2, lean = 0.18, gx = -0.52, gy = 0.4, gz = -1.35, hy = 2.25, he = 0.86 } },
@@ -173,22 +208,22 @@ local ACTS: { [string]: Act } = {
 	miss = { keys = score(STAND, {
 		{ 0.07, { x = -0.08, y = -0.62, twist = 0.42, yaw = 0.2, lean = 0.18, gx = -0.52, gy = 0.36, gz = -1.35, hy = 2.2, he = 0.8 } },
 		{ W, { x = 0.3, y = -0.5, yaw = -0.05, twist = -0.02, lean = 0.05, roll = -0.08, gx = -0.25, gy = 0.3, gz = -1.45, hy = 1.35, he = 0.6 } },
-		{ 0.28, { x = 0.7, y = -0.75, twist = -0.5, yaw = -0.62, lean = 0.12, gx = 0.4, gy = 0.2, gz = -1.45, hy = 0.05, he = 0.5, wideL = 0.5 } },
-		{ 0.42, { x = 0.95, y = -1, yaw = -2.3, roll = 0.16, lean = -0.05, hy = 0.1, he = 0.62 } },
+		{ 0.28, { x = 0.7, y = -0.75, twist = -0.2, yaw = -0.9, lean = 0.12, gx = 0.05, gy = 0.2, gz = -1.45, hy = 0.4, he = 0.5, wideL = 0.5 } },
+		{ 0.42, { x = 0.95, z = -0.35, y = -1, yaw = -2.3, hipL = 1.5, kneeL = 0.95, roll = 0.16, lean = -0.05, hy = 0.1, he = 0.62 } },
 		{ 0.56, { x = 0.95, y = -1.05, yaw = -3.9, roll = -0.1, lean = 0.02, he = 0.72 } },
 		{ 0.74, { x = 0.7, y = -0.85, yaw = -5.5, roll = 0.12, lean = 0.1, he = 0.5 } },
-		{ 0.94, { x = 0.3, y = -0.7, yaw = -2 * pi - 0.12, roll = -0.1, twist = -0.3, lean = 0.3, gx = 0.1, gy = -0.1, gz = -1.4, hy = 0.3, he = 0.35 } },
-		{ 1.12, { x = -0.1, st = 0.5, y = -0.4, yaw = -2 * pi + 0.05, roll = 0.12, twist = 0.2, lean = 0.1, hipL = 1.2, hipR = 0.9, kneeL = 1.2, kneeR = 0.9, hy = 1, he = 0.5 } },
-		{ 1.26, { st = 0, y = -0.2, yaw = -2 * pi, lean = -0.12, twist = 0.1, hipL = 1.75, hipR = 1.6, kneeL = 0.6, kneeR = 0.4, gx = -0.35, gy = -0.35, gz = -1.25, hy = 1.35, he = 0.1 } },
-		{ 1.42, { y = 0.1, lean = 0.22, roll = -0.08, hipL = 1.45, hipR = 1.5, kneeL = 1.1, kneeR = 1.3, he = 0.25 } },
-		{ 1.62, { y = 0, lean = 0.1, roll = 0.09, turn = 0.35, neck = -0.2 } },
+		{ 0.94, { x = 0.3, z = 0, y = -0.7, yaw = -2 * pi - 0.12, roll = -0.1, twist = -0.3, lean = 0.3, gx = 0.1, gy = -0.1, gz = -1.4, hy = 0.3, he = 0.35 } },
+		{ 1.12, { x = -0.1, y = -0.3, yaw = -2 * pi + 0.05, roll = 0.12, twist = 0.2, lean = 0.1, hipL = 1.2, hipR = 0.9, kneeL = 1.2, kneeR = 0.9, hy = 1, he = 0.5 } },
+		{ 1.26, { y = -0.2, yaw = -2 * pi, lean = -0.12, twist = 0.1, hipL = 1.75, hipR = 1.6, kneeL = 0.6, kneeR = 0.4, gx = -0.6, gy = -0.28, gz = -1.15, hy = 1.55, he = 0.18, armR = 2.4, foldR = 0.5, wideR = 0.35 } },
+		{ 1.42, { y = 0.1, x = -0.25, lean = 0.12, roll = -0.08, hipL = 1.45, hipR = 1.5, kneeL = 1.1, kneeR = 1.3, he = 0.25, armR = 1.9, foldR = 1.6, wideR = 0.1 } },
+		{ 1.62, { y = 0, armR = 1.75, foldR = 2.1, wideR = 0, lean = 0.1, roll = 0.09, turn = 0.35, neck = -0.2 } },
 		{ 1.82, { roll = -0.06, turn = -0.35, neck = 0.1 } },
 		{ 1.98, { roll = 0.02, turn = 0.2, neck = -0.1 } },
 		-- Вешает сковороду и встряхивает головой.
-		{ 2.2, { x = -0.2, roll = 0.26, twist = 0.42, lean = 0.14, turn = 0, neck = 0, armL = 0.5, foldL = 0.3, armR = 0.7, foldR = 0.6 } },
-		{ 2.5, { x = 0, roll = 0, twist = 0, lean = 0.05, hipR = 1.35, kneeL = 1.2, kneeR = 1.05, armL = 0.9, foldL = 0.7, armR = 1.2, foldR = 1.2 } },
-		{ 2.8, { own = 0 } },
-	}), sit = 1.02, back = 2.3, over = 2.8 },
+		{ 2.2, { x = -0.42, roll = 0.28, twist = 0.42, lean = 0.14, turn = 0, neck = 0, armL = 0.5, foldL = 0.3, armR = 0.8, foldR = 1.7, wideR = -0.1 } },
+		{ 2.56, { x = 0, roll = 0, twist = 0, lean = 0.05, hipR = 1.35, kneeL = 1.2, kneeR = 1.05, armL = 0.9, foldL = 0.7, armR = 1.2, foldR = 1.2, wideR = 0.12 } },
+		{ 2.86, { own = 0 } },
+	}), leap = { from = 1, to = 1.2, push = 0.08, land = 0.07, up = false }, sit = 1.02, back = 2.36, over = 2.86 },
 }
 
 ---------------------------------------------------------------------------
@@ -202,7 +237,7 @@ local now: Scene? = nil
 local kit: { pan: Model, parts: { { part: BasePart, rest: CFrame } }, deck: Deck, dents: { { model: Model, at: CFrame, t: number } } }? = nil
 local body: any = nil -- то, что нужно решателю рук: { pal, mark, dt }
 local pan = CFrame.identity -- где сковорода
-local eyes = { yaw = 0, pitch = 0, yv = 0, pv = 0 }
+local eyes = { yaw = 0, pitch = 0, yv = 0, pv = 0, neck = 0 }
 local clock = 0
 
 local function once(c: Scene, name: string): boolean
@@ -424,13 +459,16 @@ function Pan.pose(d: Double.Double, dt: number, sit: Film.Flat, root: CFrame, pa
 	local function v(name: string): number
 		return p[AT[name]]
 	end
-	local own, st = clamp(v("own"), 0, 1), clamp(v("st"), 0, 1)
+	local own = clamp(v("own"), 0, 1)
 	local seat: CFrame = party:hindFrame() * A(0, pi, 0)
 	local hind: Vector3 = party.hind
 	local deck = k.deck
-	local up = deck.feet.Y + Kit.STANDS - hind.Y
+	local t = w or c.q
+	local high, st = leap(if how then how.leap else LEAP, t, deck.feet.Y + Kit.STANDS - hind.Y, function(k: number): number
+		return (if how then read(how.keys, k, c.from) else read(BEFORE, k))[AT.y]
+	end)
 	-- Тело: сидя на своём месте, стоя над ногами.
-	local at = seat * CFrame.new(v("x"), st * up + v("y"), -(deck.feet.Z - hind.Z) * st + v("z")) * A(0, v("yaw"), 0) * A(v("pitch"), 0, v("roll"))
+	local at = seat * CFrame.new(v("x"), high, -(deck.feet.Z - hind.Z) * st + v("z")) * A(0, v("yaw"), 0) * A(v("pitch"), 0, v("roll"))
 	local pose: any = table.move(p, 1, 14, 1, {} :: { number })
 	pose[15], pose[16] = 0, 0
 	-- Дышит и держит равновесие: ни одна поза не стоит на месте.
@@ -456,12 +494,15 @@ function Pan.pose(d: Double.Double, dt: number, sit: Film.Flat, root: CFrame, pa
 	local steps = max(1, math.ceil(dt * 120))
 	for _ = 1, steps do
 		local h = dt / steps
-		eyes.yv += ((wantYaw - eyes.yaw) * 400 - eyes.yv * 34) * h
+		eyes.yv = clamp(eyes.yv + ((wantYaw - eyes.yaw) * 400 - eyes.yv * 34) * h, -6.5, 6.5)
 		eyes.yaw += eyes.yv * h
-		eyes.pv += ((wantPitch - eyes.pitch) * 400 - eyes.pv * 34) * h
+		eyes.pv = clamp(eyes.pv + ((wantPitch - eyes.pitch) * 400 - eyes.pv * 34) * h, -6, 6)
 		eyes.pitch += eyes.pv * h
 	end
-	pose[13] = clamp(eyes.yaw, pose[14] - 1.2, pose[14] + 1.2)
+	-- Шея не крутится быстрее живой: на взмахе голова чуть едет за плечами.
+	local neck = clamp(eyes.yaw - pose[14], -1.2, 1.2)
+	eyes.neck = clamp(neck, eyes.neck - 8 * dt, eyes.neck + 8 * dt)
+	pose[13] = pose[14] + eyes.neck
 	pose[12] = clamp(eyes.pitch + pose[11], -0.7, 0.85)
 
 	pose = Kit.mix(sit, pose, own)
@@ -479,9 +520,9 @@ function Pan.pose(d: Double.Double, dt: number, sit: Film.Flat, root: CFrame, pa
 	local level = seat * A(0, v("yaw"), 0)
 	local hand = CFrame.new(trunk * V3(v("gx"), v("gy"), v("gz"))) * level.Rotation * panTurn(v("hy"), v("he"), v("fr"))
 	local rest = hung(party)
-	local out = if w and how then 1 - ease((w - how.back + 0.34) / 0.34) else ease((c.q + 1.86) / 0.4)
+	local out = if w and how then 1 - ease((w - how.back + 0.42) / 0.42) else ease((c.q + 1.86) / 0.42)
 	local where = rest:Lerp(hand, out)
-	where += seat:VectorToWorldSpace(V3(-0.9, 0.5, -0.3)) * sin(pi * out) -- наружу, а не сквозь борт и колени
+	where += seat:VectorToWorldSpace(V3(-0.4, 0.5, -0.6)) * sin(pi * out) -- наружу, а не сквозь борт и колени
 	place(where)
 
 	local function grip(limb: string, soft: number)
@@ -492,7 +533,7 @@ function Pan.pose(d: Double.Double, dt: number, sit: Film.Flat, root: CFrame, pa
 		if w < how.back + 0.05 then
 			grip("LH", 0.12)
 		end
-		local free = c.kind == "face" and w > 1.2 and w < how.sit + 0.05 or c.kind == "miss" and w > 1.1
+		local free = c.kind == "face" and w > 1.2 or c.kind == "miss" and w > 1.1
 		if not free and w < how.sit + 0.35 then
 			grip("RH", 0.14)
 		end
@@ -500,26 +541,25 @@ function Pan.pose(d: Double.Double, dt: number, sit: Film.Flat, root: CFrame, pa
 		if q > -2.1 then
 			grip("LH", 0.22)
 		end
-		if q > -1.98 and q < -1.58 then
-			Kit.hold(solver, "RH", "seat", seat * V3(1.45, -1.02, 0.35), { soft = 0.16 })
-		elseif q > -1.28 then
-			grip("RH", 0.2)
+		if q > -1.3 then
+			grip("RH", 0.24)
 		end
 	end
-	-- Ноги: шагнул левой, потом правой. В обороте стоит на правой, левая летит следом.
-	local down = if w and how then w > how.sit + (if c.kind == "miss" then 0 else 0.1) else false
+	-- Ноги: толкнулись от спинки, встали на неё левой и правой. В обороте стоит на правой, левая летит следом.
 	local spin = w ~= nil and c.kind == "miss" and w > 0.2 and w < 0.86
-	local function foot(limb: string, side: number)
-		Kit.hold(solver, limb, "deck", party.frame * V3(-side * deck.feet.X, deck.feet.Y, deck.feet.Z), { up = party.frame.UpVector, soft = 0.17, lift = 0.5 })
-	end
-	if not down then
-		if (w or q > -1.5) and not spin then
-			foot("LF", -1)
-		end
-		if w or q > -1.42 then
-			foot("RF", 1)
+	local down = how ~= nil and t > how.leap.from
+	local frame: CFrame = party.frame
+	local function foot(limb: string, side: number, on: number)
+		if not how and t > LEAP.from - 0.26 and t < LEAP.from then
+			Kit.hold(solver, limb, "push", frame * V3(-side * 0.6, 3.6, deck.feet.Z + 0.85), { up = frame:VectorToWorldSpace(V3(0, 0.75, 0.66)), soft = 0.12 })
+		elseif not down and t > on then
+			Kit.hold(solver, limb, "deck", frame * V3(-side * deck.feet.X, deck.feet.Y, deck.feet.Z), { up = frame.UpVector, soft = 0.15, lift = 0.4 })
 		end
 	end
+	if not spin then
+		foot("LF", -1, LEAP.to - 0.16)
+	end
+	foot("RF", 1, LEAP.to - 0.11)
 	solver.held = table.clone(solver.mark.holds or {})
 	Kit.limbs(solver, at)
 	local face, n = Pan.face()
@@ -532,7 +572,7 @@ end
 function Pan.beats(c: Scene, party: any, d: Double.Double)
 	local w = c.w
 	if not w then
-		if c.q > -1.34 and once(c, "up") then
+		if c.q > LEAP.to and once(c, "up") then
 			party.dipV -= 5 -- встал: сани просели
 			Sound.play("creak", 1.5, 0.35)
 		end
@@ -556,7 +596,7 @@ function Pan.beats(c: Scene, party: any, d: Double.Double)
 			Sound.play("smash", if true_ then 1.5 else 1.9, 1)
 			Pan.dent()
 		end
-		if w > how.sit + 0.36 and once(c, "sat") then
+		if w > how.leap.to and once(c, "sat") then
 			party.dipV -= 5
 		end
 	end

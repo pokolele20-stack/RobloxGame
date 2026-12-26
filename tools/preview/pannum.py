@@ -16,18 +16,24 @@ def depth(pts, c, z):  # насколько точки внутри коробк
     q = (pts - P(c)) @ R(c); d = np.min(np.array(z) / 2 - abs(q), axis=1); return max(0, float(d.max()))
 SLED = np.load('out/deck_T.npy') if os.path.exists('out/deck_T.npy') else None
 if SLED is not None: SLED = SLED - np.array([-.33, SLED.reshape(-1, 3)[:, 1].min(), .64])
-def sled(pts):  # точка внутри саней: нечётное число пересечений лучом, глубина до ближней вершины грани
-    pts = pts[(abs(pts[:, 0]) < 4) & (pts[:, 1] > 0) & (pts[:, 1] < 7.5) & (abs(pts[:, 2]) < 7)]
-    if not len(pts): return 0
-    a, b, c = SLED[:, 0], SLED[:, 1], SLED[:, 2]; n = np.cross(b - a, c - a); n /= np.maximum(np.linalg.norm(n, axis=1), 1e-9)[:, None]; best = 0
-    for p in pts:
-        A, B, C = a - p, b - p, c - p; la, lb, lc = (np.linalg.norm(x, axis=1) for x in (A, B, C)); det = (A * np.cross(B, C)).sum(1)
-        w = 2 * np.arctan2(det, la * lb * lc + (A * B).sum(1) * lc + (B * C).sum(1) * la + (C * A).sum(1) * lb).sum() / (4 * np.pi)
-        if abs(w) > .5:
-            d = abs((A * n).sum(1)); q = p + n * (A * n).sum(1)[:, None]; ok = np.ones(len(a), bool)
-            for u, v in ((a, b), (b, c), (c, a)): ok &= (np.cross(v - u, q - u) * n).sum(1) >= -1e-6
-            best = max(best, float(np.where(ok, d, np.minimum(np.minimum(la, lb), lc)).min()))
-    return best
+def grid(step=.07):  # глубина внутри саней по сетке: винтовое число по столбцам, затем расстояние до выхода
+    from scipy.ndimage import distance_transform_edt
+    lo, hi = np.array([-4, 0, -6.]), np.array([4, 8, 7.]); n = ((hi - lo) / step).astype(int); inside = np.zeros(n, np.int16); X, Z = lo[0] + (np.arange(n[0]) + .5) * step, lo[2] + (np.arange(n[2]) + .5) * step
+    for a, b, c in SLED:
+        d = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2])
+        if abs(d) < 1e-9: continue
+        t = np.array([a, b, c]); i = np.where((X >= t[:, 0].min()) & (X <= t[:, 0].max()))[0]; k = np.where((Z >= t[:, 2].min()) & (Z <= t[:, 2].max()))[0]
+        if not len(i) or not len(k): continue
+        x, z = np.meshgrid(X[i], Z[k], indexing='ij'); u = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / d; v = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / d; ok = (u >= 0) & (v >= 0) & (u + v < 1)
+        y = u * a[1] + v * b[1] + (1 - u - v) * c[1]
+        for p, q in zip(*np.where(ok)): inside[i[p], :max(0, min(n[1], int((y[p, q] - lo[1]) / step + .5))), k[q]] += 1 if d > 0 else -1
+    return lo, step, distance_transform_edt(inside != 0) * step
+GRID = None
+def sled(pts):
+    global GRID
+    if GRID is None: GRID = grid()
+    lo, step, g = GRID; q = ((pts - lo) / step).astype(int); q = q[((q >= 0) & (q < g.shape)).all(1)]
+    return float(max(0, g[q[:, 0], q[:, 1], q[:, 2]].max() - step / 2)) if len(q) else 0
 def run(path, full):
     F = [json.loads(l) for l in open(path)]; F = [f['foe'] for f in F if 'foe' in f]; D = disk()
     fps = 1 / np.median(np.diff([f['clock'] for f in F])); worst = {}
@@ -67,5 +73,5 @@ def run(path, full):
         if st == 'fly' or st == 'home': hit('глыба в друге', max(0, size / 2 * .9 - min(np.linalg.norm(P(c) - P(pal[k][0])) - min(pal[k][1]) / 2 for k in ('Head', 'UpperTorso'))), f)
     print(f'{os.path.basename(path)}: кадров {len(F)}, {fps:.0f} к/с, застывал {most / fps:.2f} с к q {when:.2f}')
     for k, v in sorted(worst.items()): print(f'  {k:26} {v[0]:.3f}  q {v[1]} w {v[2]}')
-for p in sys.argv[1:]:
+for p in sys.argv[1:] if __name__ == "__main__" else []:
     if p != 'full': run(p, 'full' in sys.argv)
