@@ -219,12 +219,13 @@ function Party.swing(self: any, dt: number, vx: number, v: number)
 	self.swayV += ((-vx / 55 - self.sway) * 60 - self.swayV * 5) * dt
 	self.sway += self.swayV * dt
 	local t = self.clock
+	local free = 1 - 0.9 * (self.still or 0) -- в смене мест метла и ведро не бьют по ногам
 	for i, node in self.sled.nodes do
 		local name = node.name
 		if string.find(name, "^Flag") then
-			self.sled:set(name, 0, self.sway * 0.9 + math.sin(t * 9 + i) * 0.13, math.sin(t * 6 + i) * 0.05)
+			self.sled:set(name, 0, (self.sway * 0.9 + math.sin(t * 9 + i) * 0.13) * free, math.sin(t * 6 + i) * 0.05 * free)
 		elseif string.find(name, "^Lamp") or string.find(name, "^Sway") then
-			self.sled:set(name, math.sin(t * 5 + i) * 0.1 + math.clamp(v / 900, 0, 0.25), 0, self.sway * 1.2 + math.sin(t * 3.4 + i * 2) * 0.05)
+			self.sled:set(name, (math.sin(t * 5 + i) * 0.1 + math.clamp(v / 900, 0, 0.25)) * free, 0, (self.sway * 1.2 + math.sin(t * 3.4 + i * 2) * 0.05) * free)
 		elseif string.find(name, "^Spin") then
 			self.sled:set(name, 0, 0, t * (1 + v / 60))
 		elseif string.find(name, "^Flame") then
@@ -376,6 +377,7 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	local rear = 0.34 * math.sin(math.pi * math.clamp(fly / 0.42, 0, 1)) + 0.2 * math.sin(math.pi * math.clamp((fly - 0.6) / 0.4, 0, 1))
 	local free = 1 - (self.still or 0) -- still: на санях стоят (Swap), их не мотает
 	local wag = math.sin(math.pi * fly) * free
+	local sway = if drop and drop >= 1 then math.max(free, math.min(1, self.yay / 0.12)) else free -- удар о землю чувствуется всегда
 	local air = y > 0.4 or y < 0 or fly > 0 and fly < 1 -- под снегом чужие сани прячет CampView
 	local jolt = self.jolt
 	local hop, slip, spin = 0, 0, CFrame.identity
@@ -387,8 +389,8 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		end
 	end
 	-- Мелкая дрожь дороги под полозьями.
-	local rough = if air then 0 else math.clamp(v / 80, 0, 1.4)
-	hop += math.max(self.dip, -0.45) + 0.09 * rough * math.noise(d / 7, 3)
+	local rough = if air then 0 else sway * math.clamp(v / 80, 0, 1.4)
+	hop += math.max(self.dip, -0.45) * sway + 0.09 * rough * math.noise(d / 7, 3)
 	local lift, tip = 0, 0
 	if s and s.zone == 4 then
 		lift, tip = bank(s, d, x)
@@ -398,7 +400,7 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	local at = Path.frame(d, math.clamp(x + slip, -27, 27), y + 0.1 + hop + lift)
 	at *= CFrame.new(0, 0, 0.5 * self.climb * free * math.sin(self.clock * 11)) * CFrame.Angles(rear, 0.05 * wag * math.sin(self.clock * 7), 0.07 * wag * math.sin(self.clock * 9)) -- в гору упряжка тянет рывками
 	local roll = -self.tilt * 0.3 + self.bank + 0.014 * rough * math.noise(d / 9, 11)
-	self.frame = at * spin * CFrame.Angles(0, self.yaw, 0) * CFrame.Angles(self.pitch + tip + math.clamp(self.nose, -0.24, 0.16) + 0.011 * rough * math.noise(d / 11, 7) + if air then 0.1 else 0, -self.tilt * 0.33, roll + gust * 0.42)
+	self.frame = at * spin * CFrame.Angles(0, self.yaw, 0) * CFrame.Angles((self.pitch + math.clamp(self.nose, -0.24, 0.16)) * sway + tip + 0.011 * rough * math.noise(d / 11, 7) + if fly > 0 and fly < 1 then 0.1 * math.clamp(math.min(fly, 1 - fly) / 0.04, 0, 1) elseif air then 0.1 else 0, -self.tilt * 0.33, roll + gust * 0.42)
 	self.frame += Vector3.yAxis * (self.sled.size.X * 0.4 * math.abs(math.sin(gust * 0.42 + roll))) -- кренится через полоз, а не сквозь дорогу
 	if self.loot then
 		self.loot:place(self:seatFrame() * CFrame.new(0, 1, -2.1))

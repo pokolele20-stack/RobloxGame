@@ -752,7 +752,7 @@ end
 local eyeX, eyeY = 0, 0 -- место саней, сглаженное
 local yaw, yawV, tilt, tiltV = 0, 0, 0, 0 -- куда смотрит: 0 назад, pi вперёд
 local lens = 72
-local join: { t: number, span: number, from: CFrame, fov: number }? = nil
+local join: { t: number, span: number, from: CFrame, fov: number, v: Vector3? }? = nil
 local fresh = true
 local function near(a: number): number
 	return (a + pi) % (2 * pi) - pi
@@ -762,6 +762,16 @@ function PairView.join(span: number, base: CFrame)
 	local cam = Env.camera()
 	join = { t = 0, span = span, from = base:ToObjectSpace(cam.CFrame), fov = cam.FieldOfView }
 	fresh = true
+end
+-- То же после смены мест: камера не останавливается на стыке, а сани на скате клюют носом без неё.
+function PairView.glide(span: number, s: Sim.State)
+	local eye = Swap.eye
+	if eye then
+		join = { t = 0, span = span, from = eye.at, fov = Env.camera().FieldOfView, v = eye.v }
+		fresh = true
+	else
+		PairView.join(span, Path.frame(s.d, s.x, 0))
+	end
 end
 local function shoulder(dt: number, s: Sim.State, party: any): (CFrame, number)
 	local seat = party.hind
@@ -812,12 +822,16 @@ local function arc(dt: number, s: Sim.State, party: any, view: CFrame, fov: numb
 	end
 	j.t += dt
 	local k = ease(j.t / j.span)
-	local base = Path.frame(s.d, s.x, 0)
+	local v = j.v
+	local base = if v then Swap.level(Path.frame(s.d, s.x, s.y)) else Path.frame(s.d, s.x, 0)
 	if film then
 		local now, lensNow = Film.view(film)
 		j.from, j.fov = film.home:ToObjectSpace(now), lensNow
 	end
 	local from, to = j.from, base:ToObjectSpace(view)
+	if v then
+		from += v * ((1 - exp(-4 * j.t)) / 4)
+	end
 	local mid = V3(0, 0, 3)
 	local a, b = from.Position - mid, to.Position - mid
 	local ra, rb = V2(a.X, a.Z).Magnitude, V2(b.X, b.Z).Magnitude
@@ -830,7 +844,7 @@ local function arc(dt: number, s: Sim.State, party: any, view: CFrame, fov: numb
 	local floor = Path.frame(Path.START_Z - spot.Z).Position.Y + 3
 	eye += base:VectorToObjectSpace(V3(0, math.max(0, floor - spot.Y), 0))
 	local sled = (V3(0, 6, 3) - eye).Unit
-	local look = from.LookVector:Lerp(sled, ease(2 * k)):Lerp(to.LookVector, ease(2 * k - 1))
+	local look = if v then from.LookVector:Lerp(to.LookVector, k) else from.LookVector:Lerp(sled, ease(2 * k)):Lerp(to.LookVector, ease(2 * k - 1))
 	if j.t >= j.span then
 		join = nil
 	end

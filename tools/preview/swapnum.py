@@ -28,31 +28,35 @@ print(enc(m))'''
 mv = moves()
 G = [f for f in F if isinstance(f.get('p'), dict)]
 fps = G[0]['d']
-# Сани облаком точек в их же осях.
+# Сани облаком точек, каждая часть в своих осях: метла, ведро и колокольчик качаются.
 kits = json.load(open(R/'out/preview/kits.json'))
 rng = np.random.default_rng(1)
-def sled_cloud():
-    pos, info, cloud, name = {}, {}, [], None
-    for f in F:
-        for a in f.get('ad', []): info[a[0]], pos[a[0]] = (a[1], a[3]), a[2]
-        for m in f.get('mv', []): pos[m[0]] = m[1]
-        for r in f.get('rm', []): pos.pop(r, None)
-        if f is G[0]: break
-    p0, r0 = M(G[0]['p']['sled'])
-    for i, c in pos.items():
+info, pos, clouds, sled = {}, {}, {}, None
+def points(i):
+    global sled
+    if i not in clouds:
+        clouds[i] = None
         kind, size = info[i]
-        if not kind.startswith('m:sled_'): continue
-        kit, part = kind[2:].split('/')
-        mesh = kits.get(kit, {}).get('m', {}).get(part)
-        if not mesh: continue
-        p, r = M(c)
-        t = ((np.array(mesh['p']).reshape(-1, 3) * np.array(size)) @ r.T + p - p0) @ r0
-        t = t.reshape(-1, 3, 3)
-        k = np.maximum(1, (np.linalg.norm(np.cross(t[:, 1]-t[:, 0], t[:, 2]-t[:, 0]), axis=1) * 40).astype(int))
-        j = np.repeat(np.arange(len(t)), k); u = rng.random((len(j), 2)); w = u.sum(1) > 1; u[w] = 1-u[w]
-        cloud.append(t[j, 0] + u[:, :1]*(t[j, 1]-t[j, 0]) + u[:, 1:]*(t[j, 2]-t[j, 0])); name = kit
-    return np.concatenate(cloud), name
-C, sled = sled_cloud()
+        if kind.startswith('m:sled_'):
+            kit, part = kind[2:].split('/')
+            mesh = kits.get(kit, {}).get('m', {}).get(part)
+            if mesh:
+                sled = sled or kit
+                t = (np.array(mesh['p']).reshape(-1, 3) * np.array(size)).reshape(-1, 3, 3)
+                k = np.maximum(1, (np.linalg.norm(np.cross(t[:, 1]-t[:, 0], t[:, 2]-t[:, 0]), axis=1) * 40).astype(int))
+                j = np.repeat(np.arange(len(t)), k); u = rng.random((len(j), 2)); w = u.sum(1) > 1; u[w] = 1-u[w]
+                clouds[i] = t[j, 0] + u[:, :1]*(t[j, 1]-t[j, 0]) + u[:, 1:]*(t[j, 2]-t[j, 0])
+    return clouds[i]
+def advance(f):
+    for a in f.get('ad', []): info[a[0]], pos[a[0]] = (a[1], a[3]), a[2]; clouds.pop(a[0], None)
+    for m in f.get('mv', []): pos[m[0]] = m[1]
+    for r in f.get('rm', []): pos.pop(r, None)
+def world(near):
+    out = []
+    for i, c in pos.items():
+        if isinstance(c, list) and len(c) == 12 and info[i][0].startswith('m:sled_') and np.linalg.norm(np.array(c[:3])-near) < 14 and points(i) is not None:
+            p, r = M(c); out.append(points(i)@r.T+p)
+    return np.concatenate(out)
 def deep(P, c, z):
     p, r = M(c); return np.maximum(0, -(np.abs((P-p)@r)-np.array(z)/2).max(1))
 g = np.linspace(-.5, .5, 7); SH = np.array([(a, b, c) for a in g for b in g for c in g if max(abs(a), abs(b), abs(c)) > .499])
@@ -66,14 +70,16 @@ still, run = [], {0: 0, 1: 0}
 prev = None
 def bottom(b, name, z=0.):
     c, s = b[name]; p, r = M(c); return p + r@np.array([0, -s[1]/2, z])
-for f in G:
-    P = f['p']; t = P['t']; p, r = M(P['sled']); W = C@r.T+p
+for f in F:
+    advance(f)
+    if not isinstance(f.get('p'), dict): continue
+    P = f['p']; t = P['t']; p, r = M(P['sled']); W = world(p)
     who = P['who']
     for n, b in enumerate(who):
         me = 'ON'[n]; role = mv[('old', 'new')[n]]
         for k, (c, z) in b.items():
             d = deep(W, c, z).max()
-            note('в сани', d, t, me+k)
+            note('в сани' if t > mv['from']+.35 else 'в сани, пока поза обычной езды отпускает', d, t, me+k)
         J = {k: M(b[UP[k]][0])[1].T@M(b[k][0])[1] for k in UP}
         if prev:
             st = {k: turn(J[k], prev['J'][n][k]) for k in UP}

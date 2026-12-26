@@ -994,17 +994,17 @@ local function hand(s: Sim.State)
 	if not PairView.drive then
 		reins(s, PairTape.part(PairView.reel))
 		takeover = nil
-		PairView.join(0.9, Path.frame(s.d, s.x, 0))
+		PairView.glide(1.6, s)
 	elseif PairView.friend() then
 		PairView.turn()
 		PairView.reel.since = 0
-		PairView.join(1.1, Path.frame(s.d, s.x, 0))
+		PairView.glide(1.6, s)
 	else
 		-- Меняться уже не с кем: руль остаётся у меня.
 		PairTape.rest(PairView.reel, s)
 		regain, takeover = takeover ~= nil, nil
 		Swap.climb(PairView.mate(), party, s)
-		PairView.join(0.9, Path.frame(s.d, s.x, 0))
+		PairView.glide(1.6, s)
 	end
 	Swap.landed()
 end

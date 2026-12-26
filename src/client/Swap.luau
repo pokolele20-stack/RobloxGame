@@ -28,15 +28,15 @@ local Sound = require(script.Parent.Sound)
 local Ui = require(script.Parent.Ui)
 local L = require(script.Parent.L10n)
 
-local Swap = {}
+local Swap = { eye = nil :: { at: CFrame, v: Vector3, t: number }? }
 local V3, A = Vector3.new, CFrame.Angles
 local sin, cos, exp, pi, clamp = math.sin, math.cos, math.exp, math.pi, math.clamp
 local ease = Kit.ease
 
--- old: кто рулил, new: кто сядет за руль. lead: я тот, кто рулил. skel: мерки тела, from и rel: с какой позы и с какого места в санях начал.
+-- old: кто рулил, new: кто сядет за руль. lead: я тот, кто рулил. skel: мерки тела, from и rel: с какой позы и с какого места в санях начал, off: насколько это не сошлось с началом сцены.
 -- q: время сцены в секундах SwapAct, 0 край обрыва, 1.3 полозья на земле. far: за сколько до края она началась, late: с какого мига (договорились у самого края).
-type Body = { d: Double.Double?, pose: Film.Flat, rel: CFrame, c: any, keys: { any }, root: CFrame, role: Act.Role?, skel: Act.Skel?, from: { [string]: CFrame } }
-type Scene = { old: Body?, new: Body, move: any, s: Sim.State, party: any, lead: boolean, t: number, q: number, far: number, late: number, after: number, hill: Hills.Hill?, did: { [string]: boolean }, a: Vector3, b: Vector3, cam: CFrame, fov: number }
+type Body = { d: Double.Double?, pose: Film.Flat, rel: CFrame, c: any, keys: { any }, root: CFrame, role: Act.Role?, skel: Act.Skel?, from: { [string]: CFrame }, off: { [string]: CFrame } }
+type Scene = { old: Body?, new: Body, move: any, s: Sim.State, party: any, lead: boolean, t: number, q: number, far: number, pull: number, late: number, after: number, hill: Hills.Hill?, did: { [string]: boolean }, a: Vector3, b: Vector3, cam: CFrame, fov: number }
 local now: Scene? = nil
 local flying = false -- лента полёта уже целиком здесь
 local LAND = Act.FLY
@@ -203,7 +203,7 @@ function Swap.flying(): boolean
 	return flying
 end
 local function body(d: Double.Double, pose: Film.Flat, keys: { any }, party: any): Body
-	return { d = d, pose = pose, rel = party.frame:ToObjectSpace(d.root.CFrame), c = { pal = d, dt = 0, mark = {}, t = 0, at = d.root.CFrame }, keys = keys, root = d.root.CFrame, from = {} }
+	return { d = d, pose = pose, rel = party.frame:ToObjectSpace(d.root.CFrame), c = { pal = d, dt = 0, mark = {}, t = 0, at = d.root.CFrame }, keys = keys, root = d.root.CFrame, from = {}, off = {} }
 end
 -- Тело сцены: мерки и с какой позы начал.
 local function actor(d: Double.Double, role: Act.Role, party: any): Body
@@ -223,6 +223,18 @@ end
 local function seats(party: any): (Vector3, Vector3)
 	return party.seat + V3(0, 1.2, -1.5), party.hind
 end
+-- Сколько секунд осталось до края: на гребне сани разгоняются вдвое, и по пути этого не сосчитать. pull: ход саней без горки.
+local function ahead(s: Sim.State, lip: number, pull: number): number
+	local d, v, t = s.d, s.v, 0
+	while d < lip and t < 4 do
+		local want = pull * Hills.pace(d)
+		v += (want - v) * (if v > want then 3.2 else 1.9) / 60 -- как в Sim
+		d += math.max(v, 10) / 60
+		t += 1 / 60
+	end
+	return t - math.max(0, d - lip) / math.max(v, 10)
+end
+local PACE = PairTape.pace(0, true)
 function Swap.play(o: { front: DuelRider.Rider, back: Double.Double, s: Sim.State, party: any, lead: boolean, sit: Film.Flat })
 	local hill = Hills.at(o.s.d)
 	if not hill then
@@ -230,25 +242,27 @@ function Swap.play(o: { front: DuelRider.Rider, back: Double.Double, s: Sim.Stat
 	end
 	local a, b = seats(o.party)
 	local move = Moves.over
-	local far = math.max(1, hill.lip - o.s.d)
+	local pull = o.s.v / Hills.pace(o.s.d)
+	local far = math.max(0.05, ahead(o.s, hill.lip, pull))
 	now = {
-		old = actor(o.front.d, move.old, o.party), new = actor(o.back, move.new, o.party), move = move, s = o.s, party = o.party, lead = o.lead, t = 0, q = -9, far = far, late = -math.min(-move.from, 0.12 + 1.4 * far / math.max(20, o.s.v)), after = 0, hill = hill, did = {}, a = a, b = b,
+		old = actor(o.front.d, move.old, o.party), new = actor(o.back, move.new, o.party), move = move, s = o.s, party = o.party, lead = o.lead, t = 0, q = -9, far = far, pull = pull, late = -math.min(-move.from, 0.1 + PACE * far), after = 0, hill = hill, did = {}, a = a, b = b,
 		cam = CFrame.identity, fov = Env.camera().FieldOfView,
 	}
 	loose = nil
+	TrackView.open(o.s.d, hill.land + 4) -- монеты полёта лезли бы в объектив, проедет их и всё равно получит
 	TrackView.sweep(hill.crest - 30, hill.land + 70, -17, 13) -- камера идёт вдоль левого борта
 end
 -- Пора начинать: до края осталось столько, сколько длится подготовка.
 function Swap.due(s: Sim.State): boolean
 	local hill = Hills.at(s.d)
-	return hill ~= nil and hill.lip - s.d < clamp(1.65 * s.v, 60, 116)
+	return hill ~= nil and s.d > hill.a and ahead(s, hill.lip, s.v / Hills.pace(s.d)) < -Moves.over.from / PACE
 end
 -- Второй вышел: оставшийся перелезает на козлы сам.
 function Swap.climb(rider: DuelRider.Rider?, party: any, s: Sim.State)
 	flying, now = false, nil
 	if rider then
 		local a, b = seats(party)
-		now = { old = nil, new = body(rider.d, Ways.BACK, Ways.CLIMB, party), move = nil, s = s, party = party, lead = false, t = 0, q = 0, far = 1, late = 0, after = 0, hill = nil, did = {}, a = a, b = b, cam = CFrame.identity, fov = 70 }
+		now = { old = nil, new = body(rider.d, Ways.BACK, Ways.CLIMB, party), move = nil, s = s, party = party, lead = false, t = 0, q = 0, far = 1, pull = 0, late = 0, after = 0, hill = nil, did = {}, a = a, b = b, cam = CFrame.identity, fov = 70 }
 	end
 end
 -- Лента полёта целиком на руках: с этого кадра ход времени ведёт сцена.
@@ -265,10 +279,11 @@ function Swap.rate(s: Sim.State, left: number): number
 end
 
 -- Дорога под санями, но ровно стоймя.
-local function level(f: CFrame): CFrame
+function Swap.level(f: CFrame): CFrame
 	local look = f.LookVector
 	return CFrame.lookAt(f.Position, f.Position + V3(look.X, 0, look.Z))
 end
+local level = Swap.level
 -- Оба тела на своём миге сцены.
 local function stage(o: Scene, s: Sim.State)
 	local hill, old, new, party, q = o.hill :: Hills.Hill, o.old :: Body, o.new, o.party, o.q
@@ -293,27 +308,40 @@ local function stage(o: Scene, s: Sim.State)
 	local rig = Guard.rig
 	local w: Act.World = {
 		tilt = tilt, real = real, palms = o.move.palms,
-		sight = { road = real * V3(0, 6, -40), guard = if rig then base:PointToObjectSpace(Kit.nose(rig).Position) else real * V3(0, 12, 60), hind = real * V3(0, 5, 5.5), rein = if reins[2] then base:PointToObjectSpace(reins[2].tip) else real * V3(0.4, 7, -4), mate = V3() },
+		sight = { road = real * V3(0, 6, -40), guard = if rig then base:PointToObjectSpace(Kit.nose(rig).Position) else real * V3(0, 12, 60), hind = real * V3(0, 5, 5.5), rein = real * V3(0.4, 7, -4), mate = V3() },
 	}
 	local function eyes(b: Body): Vector3
 		local role = b.role :: Act.Role
 		return Act.mass(role, q, w) + V3(0, 1.4 * cos(Act.track(role.pitch, q)), 0)
 	end
 	local seen = { eyes(new), eyes(old) }
-	local k = ease(o.t / 0.3)
+	if reins[2] then
+		-- Следит за летящим поводом, но не крутит головой, когда тот у самого лица.
+		local tip = base:PointToObjectSpace(reins[2].tip)
+		w.sight.rein = w.sight.rein:Lerp(tip, ease(((tip - seen[1]).Magnitude - 1.8) / 2.5))
+	end
+	local k = ease(o.t / 0.5)
 	for i, b in { old, new } do
 		w.sight.mate = seen[i]
 		local f = Act.pose(b.role :: Act.Role, b.skel :: Act.Skel, q, w)
 		local d = b.d :: Double.Double
 		b.root = base * f.root
 		if k < 1 then
-			b.root = (party.frame * b.rel):Lerp(b.root, k)
+			local off = b.off.all or b.root:ToObjectSpace(party.frame * b.rel)
+			b.off.all = off
+			b.root *= off:Lerp(CFrame.identity, k)
 		end
 		for name, turn in f.turn do
 			local j = d.joints[name]
 			local at = CFrame.new(j.base.Position)
-			if k < 1 and b.from[name] then
-				turn = b.from[name]:Lerp(turn, k)
+			-- Разница с позой обычной езды тает, а не тянет назад: рука идёт одним путём с первого кадра.
+			local was = b.from[name]
+			if was then
+				b.off[name], b.from[name] = turn:Inverse() * was, nil
+			end
+			local off = b.off[name]
+			if k < 1 and off then
+				turn *= off:Lerp(CFrame.identity, k)
 			end
 			j.motor.C0 = at * turn * at:Inverse() * j.base
 		end
@@ -467,7 +495,7 @@ function Swap.update(dt: number, s: Sim.State, party: any): (Film.Flat?, Film.Fl
 	if o.did.land then
 		o.q += dt * 0.85
 	elseif s.d < hill.lip then
-		o.q = o.late * (hill.lip - s.d) / o.far
+		o.q = o.late * math.min(1, ahead(s, hill.lip, o.pull) / o.far)
 		if not s.swap then -- передумали: второй вышел ещё до края
 			Swap.clear()
 			return nil, nil
@@ -525,6 +553,7 @@ function Swap.view(s: Sim.State, party: any): (CFrame?, number)
 	if not o.did.cam then
 		o.did.cam = true
 		o.cam, o.fov = base:ToObjectSpace(cam.CFrame), cam.FieldOfView
+		Swap.eye = nil
 	end
 	local keys = if o.lead then OLD else NEW
 	local q = if o.q < 0 then o.q / -o.late else o.q / LAND
@@ -551,7 +580,12 @@ function Swap.view(s: Sim.State, party: any): (CFrame?, number)
 	end
 	local to = CFrame.lookAt(eye, aim)
 	local start = CFrame.new(eye) * (base * o.cam).Rotation
-	return start:Lerp(to, ease(k * 1.2)) * A(0.007 * k * math.noise(o.t * 1.7, 4), 0.009 * k * math.noise(o.t * 1.5, 9), 0.05 * sin(o.t * 2.1) * k), o.fov + (fov - o.fov) * k
+	local view = start:Lerp(to, ease(k * 1.2)) * A(0.007 * k * math.noise(o.t * 1.7, 4), 0.009 * k * math.noise(o.t * 1.5, 9), 0.05 * sin(o.t * 2.1) * k)
+	-- Где и с какой скоростью сцена оставляет камеру: дальше её с того же места ведёт PairView.join.
+	local rel = level(road):ToObjectSpace(view)
+	local was = Swap.eye
+	Swap.eye = { at = rel, v = if was and o.t > was.t then (rel.Position - was.at.Position) / (o.t - was.t) else V3(), t = o.t }
+	return view, o.fov + (fov - o.fov) * k
 end
 
 ---------------------------------------------------------------------------

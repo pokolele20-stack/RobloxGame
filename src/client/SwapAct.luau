@@ -79,10 +79,9 @@ function Act.skel(joints: { [string]: any }): Skel
 	return s
 end
 
--- Поворот, который наводит линию from (она смотрит вниз) на to. Сначала вперёд-назад, остаток кратчайшим путём: рядом с боковым положением рука и нога не проворачиваются.
+-- Поворот, который наводит линию from (она смотрит вниз) на to кратчайшим путём от середины mid. Единственное место, где рука или нога проворачивается, напротив середины, туда они не ходят.
 local function align(from: Vector3, to: Vector3, mid: number): CFrame
-	local pitch = math.atan2(-to.Z + 0.35 * sin(mid), -to.Y + 0.35 * cos(mid))
-	local first = A(pitch, 0, 0)
+	local first = A(mid, 0, 0)
 	local u = first * from
 	local ax = u:Cross(to)
 	local far = ax.Magnitude
@@ -275,7 +274,7 @@ function Act.pose(role: Role, s: Skel, t: number, w: World): (Frame, { [string]:
 				local d = real.Rotation * (h.dir or V3(0, -1, 0))
 				return CFrame.lookAt(p - d * me.palm, p) -- смотрит туда, куда ладонь
 			end, rest)
-			local r1, r2, gap = reach(me.elbow, me.wrist, sh:PointToObjectSpace(at), -1, track(limb.turn, t) * out, 1.2)
+			local r1, r2, gap = reach(me.elbow, me.wrist, sh:PointToObjectSpace(at), -1, track(limb.turn, t) * out, 2)
 			turn[side .. "Shoulder"], turn[side .. "Elbow"], miss[side .. "Hand"] = r1, r2, if k == 1 then gap else 0
 			put(side .. "Shoulder", root)
 			put(side .. "Elbow", root)
@@ -312,12 +311,12 @@ function Act.pose(role: Role, s: Skel, t: number, w: World): (Frame, { [string]:
 			if foot then
 				-- Колено смотрит туда же, куда носок.
 				local nose = (hip.Rotation:Inverse() * (foot :: CFrame)).LookVector
-				local plain = align(V3(0, -1, 0), to.Unit, 0.6)
+				local plain = align(V3(0, -1, 0), to.Unit, 0.35)
 				local v = plain:VectorToObjectSpace(nose)
 				local yaw = math.atan2(-v.X, 0.3 - v.Z)
 				knee -= 0.7 * on * smooth(sqrt(v.X * v.X + v.Z * v.Z) / 0.7) * clamp(yaw, -1.3, 1.3) * (1 - smooth((math.abs(yaw) - 1.3) / 1.5))
 			end
-			r1, r2, gap = reach(me.knee, me.ankle, to, 1, knee, 0.6)
+			r1, r2, gap = reach(me.knee, me.ankle, to, 1, knee, 0.35)
 			turn[side .. "Hip"], turn[side .. "Knee"], miss[side .. "Foot"] = r1, r2, if on == 1 then gap else 0
 			put(side .. "Hip", root)
 			put(side .. "Knee", root)
