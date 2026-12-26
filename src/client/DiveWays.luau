@@ -1272,113 +1272,179 @@ do
 end
 
 ---------------------------------------------------------------------------
--- 7. Гидра: крайние головы бьются лбами. Поймали за руки и за ноги, перетянули и перебросили через себя
+-- 7. Гидра: боксирует средней в лоб, крайние бросились и столкнулись под ним. Поймали за руки и за ноги, перетянули и перебросили через себя
 ---------------------------------------------------------------------------
 do
-	local PUNCH = { 0.45, 0.72 }
-	local BONK, TOSS, CATCH, WIND, THROW = 1.5, 2.3, 2.72, 3.95, 4.35
-	local function jaws(c: Kit.Scene, side: number): Vector3
-		return (c.rig:node(if side > 0 then "JawBR" else "JawBL") * CFrame.new(V3(0, 0.6, -7.2) * c.K)).Position
+	local PUNCH = { 0.42, 0.68, 0.94 }
+	local HOP, BONK, LAND, TOSS, CATCH, WIND, THROW = 1.32, 1.56, 1.92, 2.36, 2.9, 4.0, 4.42
+	local FOOT_L, FOOT_R = spot("HeadA", 0.65, 0.95, -6.6, V3(0.1, 1, 0)), spot("HeadA", -0.65, 0.95, -6.6, V3(-0.1, 1, 0))
+	local FIST_L, FIST_R, SPIKE = spot("HeadA", 0.7, 2.75, -3.95), spot("HeadA", -0.7, 2.75, -3.95), spot("HeadA", 0, 3.7, -4.45)
+	local function teeth(side: number): Vector3 -- между зубами крайней головы, у самого конца морды: она вылеплена повёрнутой
+		return V3(2.4 * side, -1.2, -6.2)
 	end
-	local function middle(c: Kit.Scene): Vector3 -- где они его держат
-		local q = c.q
-		local tug = 2.6 * sin((q - CATCH) * 9) * gate(q, CATCH + 0.1, WIND, 0.15)
-		local wind, out = ease((q - WIND) / 0.24), clamp((q - THROW + 0.17) / 0.17, 0, 1) ^ 2
-		return near(c, tug, 26, 17).Position:Lerp(near(c, 0, 15, 20).Position, wind):Lerp(near(c, 0, 39, 1).Position, out)
+	local function bow(q: number): number -- кто перетягивает: рывок в одну сторону, рывок в другую
+		local s = (q - CATCH - 0.12) * 8.2
+		return (sin(s) + 0.25 * sin(3 * s)) * gate(q, CATCH + 0.12, WIND, 0.12, 0.2)
+	end
+	local function middle(c: Kit.Scene, q: number): Vector3 -- где они его держат
+		local wind, out = ease((q - WIND) / 0.22), clamp((q - THROW + 0.2) / 0.23, 0, 1) ^ 1.7
+		return near(c, 1.8 * bow(q), 19 - 1.2 * Kit.shock(q, CATCH, 6, 11), 15).Position:Lerp(near(c, 0, 14.5, 14).Position, wind):Lerp(near(c, 0, 29, 9).Position, out) + c.stand.LookVector * (4 * c.K * sin(pi * out))
 	end
 	Ways.toxic_hydra = {
 		throw = THROW, back = 4,
 		land = function(c: Kit.Scene): CFrame
-			return Kit.snout(c, 0, 2.8, 0.4)
+			return Kit.mount(c, "HeadA", 0, 3.4, -6.3)
+		end,
+		strike = function(c: Kit.Scene, k: number)
+			Kit.grip(c, "LH", FIST_L, { soft = 0.02, k = k })
+			Kit.grip(c, "RH", FIST_R, { soft = 0.02, k = k })
 		end,
 		body = function(c: Kit.Scene, o: any, foot: any)
 			local q = c.q
 			loom(o, q, 0.14)
-			reel(o, q, 0.6)
-			for _, b in PUNCH do
-				local e = kick(q, b, 7)
-				Kit.bone(c, "HeadA", 0.4 * e, 0, 0.3 * e)
-				o.pitch += 0.04 * e
-			end
+			blow(o, q, 0, 0.7)
 			local extra = c.rig.anim.extra
-			local toss = gate(q, TOSS - 0.05, TOSS + 0.16, 0.08, 0.25) - 0.6 * gate(q, TOSS - 0.28, TOSS - 0.08, 0.14, 0.06)
-			local tug = sin((q - CATCH) * 9) * gate(q, CATCH + 0.1, WIND, 0.15)
-			local out = gate(q, THROW - 0.17, THROW + 0.4, 0.14, 0.4)
-			if q > 1 then
-				extra.HeadA = { 0.55 * toss - 0.35 * gate(q, CATCH, WIND, 0.2), 0.4 * tug, 0 } -- средняя следит, кто перетянет
-				extra.NeckA2 = { 0.3 * toss + 0.35 * out, 0, 0 }
-				extra.JawA = { -0.5 * gate(q, CATCH, THROW + 0.5, 0.2, 0.3), 0, 0 }
+			local nod, neck, turn, jaw = 0.4 * Kit.shock(q, 0, 6, 12), 0.2 * Kit.shock(q, 0.05, 5, 10), 0, 0
+			for i, b in PUNCH do
+				blow(o, q, b, 0.35)
+				nod += 0.32 * Kit.shock(q, b, 6.5, 13)
+				neck += 0.14 * Kit.shock(q, b + 0.05, 5, 10)
+				turn += 0.16 * Kit.shock(q, b, 6, 12)
+				jaw -= 0.4 * math.max(0, Kit.shock(q, b + 0.04, 6, 12))
 			end
+			local dip, toss = gate(q, TOSS - 0.28, TOSS - 0.1, 0.16, 0.12), gate(q, TOSS - 0.1, TOSS + 0.14, 0.15, 0.3)
+			local tug = bow(q)
+			local out = gate(q, THROW - 0.18, THROW + 0.4, 0.16, 0.45)
+			-- Увидела обеих и отпрянула: они столкнулись перед самым её носом. А когда его перебрасывают, отклонилась назад.
+			local duck, under = gate(q, BONK - 0.2, BONK + 0.06, 0.18, 0.24), gate(q, THROW - 0.36, THROW + 0.5, 0.26, 0.5)
+			nod += 0.55 * toss - 0.36 * dip - 0.2 * gate(q, CATCH, WIND, 0.2) - 0.12 * Kit.shock(q, LAND, 7, 13) - 0.2 * duck - 0.2 * under
+			neck += 0.3 * toss - 0.15 * dip + 0.25 * gate(q, CATCH - 0.4, WIND, 0.26) + 0.3 * duck + 0.45 * under
+			turn += 0.42 * bow(q - 0.06) -- средняя следит, кто перетянет
+			jaw -= 0.5 * gate(q, CATCH + 0.1, THROW + 0.5, 0.2, 0.3) + 0.14 * sin(q * 21) * gate(q, CATCH + 0.2, WIND, 0.2)
+			extra.HeadA = { nod, turn, 0.5 * turn }
+			extra.NeckA2 = { neck, 0, 0 }
+			extra.NeckA = { 0.12 * duck + 0.4 * under, 0, 0.3 * under }
+			extra.JawA = { jaw, 0, 0 }
 			-- После удара лбами обе плывут.
 			local dizzy = gate(q, BONK + 0.08, TOSS + 0.1, 0.1, 0.25)
 			for side = -1, 1, 2 do
 				local s = if side > 0 then "R" else "L"
-				extra["HeadB" .. s] = { 0.35 * kick(q, BONK, 4) + 0.2 * dizzy * cos(q * 11 + side), 0.3 * dizzy * sin(q * 11 + side), -0.3 * side * kick(q, BONK, 3) }
-				extra["JawB" .. s] = { -0.55 * gate(q, BONK - 0.35, BONK - 0.04, 0.12, 0.05) - 0.3 * dizzy - 0.6 * gate(q, CATCH - 0.3, CATCH - 0.02, 0.12, 0.04) - 0.5 * gate(q, THROW, THROW + 0.4, 0.05, 0.3), 0, 0 }
+				local bang = Kit.shock(q, BONK, 5, 13)
+				extra["HeadB" .. s] = { 0.35 * bang + 0.2 * dizzy * cos(q * 11 + side), 0.3 * dizzy * sin(q * 11 + side), -0.3 * side * bang }
+				extra["JawB" .. s] = { -0.55 * gate(q, BONK - 0.35, BONK - 0.04, 0.12, 0.05) - 0.3 * dizzy - 0.7 * gate(q, CATCH - 0.3, CATCH - 0.03, 0.12, 0.05) + 0.12 * gate(q, CATCH, THROW, 0.04, 0.04) - 0.5 * gate(q, THROW, THROW + 0.4, 0.05, 0.3), 0, 0 }
 			end
-			o.roll += 0.05 * tug
-			o.pitch += -0.12 * gate(q, WIND, THROW - 0.17, 0.2, 0.1) + 0.24 * out
+			o.roll += 0.06 * tug
+			o.lift -= 0.03 * Kit.shock(q, BONK, 6, 12)
+			o.pitch += -0.12 * gate(q, WIND, THROW - 0.2, 0.2, 0.1) + 0.24 * out
+			o.lift -= 0.05 * gate(q, WIND, THROW - 0.2, 0.2, 0.1)
 		end,
 		limbs = function(c: Kit.Scene)
 			local q = c.q
 			for side = -1, 1, 2 do
 				local s = if side > 0 then "R" else "L"
 				local neck = { "NeckB" .. s, "NeckB" .. s .. "2" }
-				local look = V3(-side, -0.1, -0.35) -- мордой к тому, кого держит, и чуть к саням
-				local mouth = V3(0, 0.6, if q < TOSS then -5 else -7.2) * c.K
-				local goal, k = Vector3.zero, 0
+				local shape = CFrame.lookAt(Vector3.zero, V3(0.36 * side, -0.08, -0.93)):Inverse()
 				if q < TOSS then -- замах в сторону и бросок навстречу друг другу
 					local wide = near(c, side * 19, 27, 12).Position
-					local bump = Kit.snout(c, -side * 3.6, 3.2, 1.5).Position
-					goal = wide:Lerp(bump, clamp((q - BONK + 0.13) / 0.13, 0, 1) ^ 2):Lerp(near(c, side * 15, 24, 12).Position, ease((q - BONK - 0.02) / 0.25))
-					k = gate(q, BONK - 0.5, BONK + 0.35, 0.3, 0.4)
-				else
-					goal = middle(c) + c.stand:VectorToWorldSpace(V3(side * 3.4, 0, 0))
-					k = gate(q, CATCH - 0.32, THROW + 0.15, 0.3, 0.45)
+					local bump = near(c, side * 0.25, 25.5, 13).Position
+					local goal = wide:Lerp(bump, clamp((q - BONK + 0.14) / 0.14, 0, 1) ^ 2):Lerp(near(c, side * 15, 24, 12).Position, ease((q - BONK - 0.03) / 0.3))
+					Kit.tip(c, neck, "HeadB" .. s, V3(2.6 * side, -0.2, -6.8) * c.K, goal, c.stand.Rotation * CFrame.lookAt(Vector3.zero, V3(-side, 0.05, -0.35)) * shape, gate(q, BONK - 0.55, BONK + 0.4, 0.32, 0.4))
+				else -- одна берёт за руки, другая за ноги
+					local wait = 1 - clamp((q - CATCH + 0.14) / 0.14, 0, 1) ^ 2
+					local goal = middle(c, math.max(q, CATCH)) + c.stand:VectorToWorldSpace(V3(side * (if side < 0 then 2.55 else 3.0) + side * 9 * wait, -5 * wait, 0))
+					local pull = 0.12 * bow(q - 0.03)
+					Kit.tip(c, neck, "HeadB" .. s, teeth(side) * c.K, goal, c.stand.Rotation * A(0, pull, 0.6 * pull) * CFrame.lookAt(Vector3.zero, V3(-side, -0.1, -0.1)) * shape, gate(q, CATCH - 0.4, THROW + 0.12, 0.34, 0.5))
 				end
-				Kit.bite(c, neck, "HeadB" .. s, mouth, goal, c.stand:VectorToWorldSpace(look.Unit), k)
 			end
 		end,
 		pal = function(c: Kit.Scene): (any, CFrame)
+			local function feet(soft: number)
+				Kit.grip(c, "LF", FOOT_L, { soft = soft })
+				Kit.grip(c, "RF", FOOT_R, { soft = soft })
+			end
+			local function snout(y: number, z: number): CFrame
+				return Kit.mount(c, "HeadA", 0, y, z)
+			end
+			local GUARD = Kit.flat({ hip = { 0.75, 0.4 }, knee = { 0.95, 0.75 }, arm = { 1.35, 1.15 }, folds = { 1.7, 1.8 }, wide = { 0.1, 0.15 }, lean = 0.2, neck = 0, twist = -0.15 })
 			return Kit.play(c, {
-				{ from = 0, go = function(_, s)
-					return Kit.punch(s, PUNCH, Kit.HOLD), Kit.snout(c, 0, 2.8, 0.6)
+				{ from = 0, go = function(_, s) -- боксирует: стойка, пританцовывает, бьёт правой в лоб
+					feet(0.12)
+					local bob = 0.12 * sin(s * 15)
+					local pose = Kit.punches(c, s, PUNCH, GUARD, SPIKE)
+					local reach = 0
+					for _, b in PUNCH do
+						reach += gate(s, b - 0.06, b + 0.03, 0.06, 0.1)
+					end
+					return pose, snout(3.3 + bob - 0.1 * reach, -6.7 + 0.85 * reach)
 				end },
-				{ from = 1.0, go = function(_, s) -- заметил обе, подпрыгнул, под ним бум
-					local look = Kit.flat({ hip = { 0.4, 0.3 }, knee = { 0.6, 0.5 }, arm = { 0.7, 0.7 }, folds = { 0.8, 0.8 }, wide = { 0.8, 0.8 }, lean = 0.05, neck = 0.1, turn = 1.2 * sin((s - 0.05) * 15) })
-					local u = clamp((c.q - BONK + 0.17) / 0.62, 0, 1)
-					local pose = mix(look, Kit.flat({ hip = { 1.9, 1.9 }, knee = { 1.7, 1.7 }, arm = { 2.3, 2.3 }, folds = { 0.3, 0.3 }, wide = { 0.9, 0.9 }, lean = 0.4, neck = -0.2 }), sin(pi * u))
-					pose = mix(pose, Kit.CHEER, ease((c.q - BONK - 0.45) / 0.15))
-					return pose, Kit.snout(c, 0, 3.4 + 7 * 4 * u * (1 - u) + 0.5 * math.abs(sin(c.q * 13)) * ease((c.q - BONK - 0.5) / 0.1), 0.3)
+				{ from = 1.06, go = function(_, s) -- заметил одну, вторую, присел
+					feet(0.12)
+					local dip, go = ease((c.q - HOP + 0.16) / 0.1), clamp((c.q - HOP + 0.06) / 0.06, 0, 1) ^ 2
+					local look = Kit.flat({ hip = { 0.5, 0.4 }, knee = { 0.75, 0.65 }, arm = { 0.7, 0.7 }, folds = { 0.8, 0.8 }, wide = { 0.8, 0.8 }, lean = 0.05, neck = 0.1, turn = 1.2 * sin(s * 24), twist = 0.3 * sin(s * 24 - 0.4) })
+					return mix(mix(look, Kit.CROUCH, dip), Kit.PUSH, go), snout(3.4 - 0.7 * dip + 1.0 * go, -6.8)
 				end },
-				{ from = TOSS, soft = 0.05, go = function(_, s) -- средняя подкинула
+				{ from = HOP, soft = 0, go = function(_, s) -- подпрыгнул, поджал ноги: под ним бум
+					local pad = snout(3.75, -6.8)
+					c.mark.pad = c.mark.pad or c.stand:ToObjectSpace(pad)
+					local at, u = Kit.hop(c, "up", (c.stand * (c.mark.pad :: CFrame)):Lerp(pad, ease((s / (LAND - HOP) - 0.6) / 0.4)), s, LAND - HOP)
+					if u > 0.9 then
+						feet(0.05)
+					end
+					local tuck = Kit.flat({ hip = { 1.9, 1.7 }, knee = { 1.8, 1.7 }, arm = { 2.3, 2.3 }, folds = { 0.3, 0.3 }, wide = { 0.9, 0.9 }, lean = 0.4, neck = -0.35 })
+					return mix(mix(Kit.PUSH, tuck, ease(u / 0.35)), Kit.STAND, ease((u - 0.6) / 0.35)), at
+				end },
+				{ from = LAND, soft = 0, go = function(_, s) -- ха, мимо! Кулаки вверх, пружинит на коленях
+					feet(0.08)
+					local land = math.max(0, Kit.shock(s, 0, 8, 12))
+					local bob = 0.5 + 0.5 * sin(s * 17 - 1)
+					local up = ease((s - 0.08) / 0.14) * (1 - ease((c.q - TOSS + 0.12) / 0.1))
+					local win = Kit.flat({ hip = { 0.25 + 0.4 * bob, 0.1 + 0.4 * bob }, knee = { 0.35 + 0.7 * bob, 0.3 + 0.7 * bob }, arm = { 2.6 + 0.3 * bob, 2.8 - 0.3 * bob }, folds = { 0.5 - 0.3 * bob, 0.2 + 0.3 * bob }, wide = { 0.45, 0.45 }, lean = -0.1, neck = 0.25, turn = 0.4 * sin(s * 8) })
+					return mix(mix(Kit.STAND, Kit.CROUCH, land), win, up), snout(3.7 - 0.75 * land - 0.35 * bob * up, -6.8)
+				end },
+				{ from = TOSS, soft = 0, go = function(_, s) -- средняя поддела снизу
 					local a = (c.mark.toss or c.at) :: CFrame
 					c.mark.toss = a
-					local u = clamp(s / (CATCH - TOSS), 0, 1)
-					return Kit.flail(c.q, 1), CFrame.new(Kit.arc(a.Position, middle(c), u, 6 * c.K)) * c.stand.Rotation * A(-1.2 * pi * u, pi, 0)
+					local span = CATCH - TOSS
+					local u = clamp(s / span, 0, 1)
+					local lie = c.stand.Rotation * A(0, 0, pi / 2) -- лёг поперёк: руки к левой голове, ноги к правой
+					local turn = Kit.tumble(c, a, 2 * pi * u, 0):Lerp(lie, ease((u - 0.45) / 0.55))
+					return mix(Kit.flail(c.q, 1), Kit.flat({ hip = { 0.1, 0.1 }, knee = { 0.1, 0.1 }, arm = { 3.0, 3.0 }, folds = { 0.1, 0.1 }, wide = { 0.1, 0.1 }, lean = 0, neck = 0.2 }), ease((u - 0.7) / 0.3)), CFrame.new(Kit.lob(a.Position, middle(c, CATCH), u * span, span)) * turn
 				end },
-				{ from = CATCH, soft = 0.07, go = function(_, s) -- растянут между пастями: руки в одной, ноги в другой
-					local l, r = jaws(c, -1), jaws(c, 1)
-					local at = CFrame.new(l:Lerp(r, 0.5)) * CFrame.lookAt(Vector3.zero, c.stand.LookVector, (l - r).Unit)
-					local shiver = 0.05 * sin(c.q * 40)
-					return Kit.flat({ hip = { 0.05 + shiver, 0.05 - shiver }, knee = { 0, 0 }, arm = { 3.1, 3.1 }, folds = { 0, 0 }, wide = { 0.05, 0.05 }, lean = 0, neck = 0.25, turn = 0.6 * sin((c.q - CATCH) * 9) }), at
+				{ from = CATCH, soft = 0, go = function(_, s) -- растянут между пастями: руки в одной, ноги в другой, живот провисает и подбрасывает
+					local q = c.q
+					local hands, legs = c.rig:node("HeadBL") * CFrame.new(teeth(-1) * c.K), c.rig:node("HeadBR") * CFrame.new(teeth(1) * c.K)
+					Kit.hold(c, "LH", "bite", hands * V3(0, 0, 0.35), { soft = 0.05 })
+					Kit.hold(c, "RH", "bite", hands * V3(0, 0, -0.35), { soft = 0.05 })
+					local along = (hands.Position - legs.Position).Unit
+					Kit.hold(c, "LF", "bite", legs.Position + c.stand.LookVector * 0.3, { soft = 0.05, up = along })
+					Kit.hold(c, "RF", "bite", legs.Position - c.stand.LookVector * 0.3, { soft = 0.05, up = along })
+					local w = sin(q * 16.4)
+					local pose = Kit.flat({ hip = { 0.1 + 0.25 * w, 0.1 + 0.25 * w }, knee = { 0.1 + 0.2 * w, 0.1 + 0.2 * w }, arm = { 3.0, 3.0 }, folds = { 0.1, 0.1 }, wide = { 0.05, 0.05 }, lean = -0.25 * w, neck = 0.3, turn = 0.8 * bow(q - 0.08) })
+					local at = legs.Position:Lerp(hands.Position, 0.54) - V3(0, 0.25 + 0.3 * w, 0)
+					return pose, CFrame.new(at) * CFrame.lookAt(Vector3.zero, c.stand.LookVector, along) * A(0, 0.35 * bow(q - 0.05), 0)
 				end },
 			})
 		end,
 		step = function(c: Kit.Scene)
 			thump(c, "punch", PUNCH, function()
-				return Kit.snout(c, 0, 1.4, 0).Position
+				return Kit.where(c, SPIKE)
 			end)
+			if once(c, "hop", HOP) then
+				Sound.play("jump", 1.1, 0.8)
+			end
 			if once(c, "bonk", BONK) then
 				Sound.play("bo_hit", 1.5)
 				Fx.shake(4)
-				Fx.burst(Kit.snout(c, 0, 3, 1.5), 16, { color = Color3.fromHex("FFE04A"), color2 = Color3.new(1, 1, 1), size = 1.5, life = 0.8, speed = 34, glow = 1, gravity = 30 })
+				c.mark.stop = 0.05
+				Fx.burst(near(c, 0, 26, 13), 16, { color = Color3.fromHex("FFE04A"), color2 = Color3.new(1, 1, 1), size = 1.5, life = 0.8, speed = 34, glow = 1, gravity = 30 })
 			end
 			if once(c, "toss", TOSS) then
 				Sound.play("jump", 0.9)
 			end
 			if once(c, "catch", CATCH) then
 				Sound.play("chomp", 0.8)
+				Fx.shake(1.5)
+				c.mark.stop = 0.05
 			end
 			for i = 0, 2 do
 				if once(c, "tug" .. i, CATCH + 0.2 + 0.35 * i) then
@@ -1387,9 +1453,9 @@ do
 			end
 		end,
 		shots = shots({
-			{ 1.0, { -11, 3, 17 }, { -9.5, 4, 15.5 }, { 0, 1.5, 0 }, 54, 50 },
+			{ 1.1, { -11, 3, 17 }, { -9.5, 4, 15.5 }, { 0, 1.5, 0 }, 54, 50 },
 			{ CATCH - 0.05, { -4, 5, 31 }, { -3, 5, 28 }, { 0, 2.5, 0 }, 58, 56 },
-			{ WIND, { 5, 0, 27 }, { 1, 0.5, 21 }, { 0, -2.5, 0 }, 56, 50 },
+			{ WIND, { 4, -4, 21 }, { 1, -5, 16.5 }, { 0, -6, 0 }, 52, 46 },
 			{ THROW, { -22, -7, 27 }, { -23, -8, 28 }, { 0, 2, -2 }, 64, 70 },
 		}),
 	}
