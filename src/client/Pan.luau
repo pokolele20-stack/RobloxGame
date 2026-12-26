@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Foe = require(Shared:WaitForChild("Foe"))
+local Hills = require(Shared:WaitForChild("Hills"))
 local Sim = require(Shared:WaitForChild("Sim"))
 local Rig = require(script.Parent.Rig)
 local Guard = require(script.Parent.Guard)
@@ -260,6 +261,7 @@ local body: any = nil -- то, что нужно решателю рук: { pal,
 local pan = CFrame.identity -- где сковорода
 local eyes = { yaw = 0, pitch = 0, yv = 0, pv = 0, neck = 0, nod = 0 }
 local clock = 0
+local plumb = 0 -- на горке сковорода отвисает назад: и по весу верно, и не мешает рукам, когда меняются местами
 
 local function once(c: Scene, name: string): boolean
 	if c.did[name] then
@@ -353,6 +355,7 @@ end
 -- Часы сцены. Зовётся после физики, до хранителя и друга. dt уже с замедлением.
 function Pan.tick(dt: number, s: Sim.State, guest: boolean)
 	clock += dt
+	plumb += ((if Hills.at(s.d) then 1 else 0) - plumb) * (1 - math.exp(-dt * 5))
 	local f: Foe.Foe? = s.foe
 	local c = now
 	if f and kit and (not c or c.id ~= f.id) and not f.over and f.t < 1 then
@@ -440,10 +443,11 @@ end
 -- Сковорода висит на борту слева от друга, ручкой к нему.
 local function hung(party: any): CFrame
 	local d = (kit :: any).deck :: Deck
-	local dir = V3(0, -cos(d.lean), -sin(d.lean))
+	local lean = d.lean - plumb
+	local dir = V3(0, -cos(lean), -sin(lean))
 	local n = V3(1, 0, 0)
 	local swing = 0.05 * sin(clock * 9) * clamp((party.dipV or 0) / 4, -1, 1) + 0.03 * sin(clock * 5.3)
-	return party.frame * CFrame.new(d.rest) * A(swing, 0, 0) * CFrame.fromMatrix(Vector3.zero, dir:Cross(-n), dir, -n)
+	return party.frame * CFrame.new(d.rest + V3(0, 0, 0.6 * plumb)) * A(swing, 0, 0) * CFrame.fromMatrix(Vector3.zero, dir:Cross(-n), dir, -n)
 end
 -- Середина дна и куда оно смотрит.
 function Pan.face(): (Vector3, Vector3)
