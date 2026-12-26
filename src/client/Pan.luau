@@ -111,8 +111,8 @@ local BEFORE = score(SIT, {
 	-- Тянется влево за сковородой, правая уходит вверх для равновесия.
 	{ -1.88, { lean = 0.2, y = 0, x = -0.46, roll = 0.28, twist = 0.4, armL = 0.6, armR = 1.2, foldL = 0.3, foldR = 1.5, wideR = 0.1, hipL = 1.5, hipR = 1.45, kneeL = 1, kneeR = 1.2 } },
 	-- Подобрал ноги, клюнул вперёд, присел перед прыжком.
-	{ -1.66, { lean = 0.4, x = -0.34, y = -0.02, roll = 0.08, twist = 0.2, hipL = 1.85, hipR = 1.7, kneeL = 2, kneeR = 1.85, armR = -0.5, foldR = 0.6, wideR = -0.1, gx = -0.75, gy = 0, gz = -1, hy = 1.9, he = 0.5 } },
-	{ -1.47, { lean = 0.22, x = -0.2, y = 0.58, roll = -0.02, twist = 0.08, hipL = 0.8, hipR = 0.7, kneeL = 0.8, kneeR = 0.7, armR = 0.2, foldR = 1.2, wideR = -0.2, gx = -0.62, gy = 0.2, gz = -1.2, hy = 1.65, he = 0.8 } },
+	{ -1.66, { lean = 0.4, x = -0.34, y = -0.02, roll = 0.08, twist = 0.2, hipL = 1.85, hipR = 1.7, kneeL = 2, kneeR = 1.85, armR = -0.5, foldR = 0.6, wideR = 0.02, gx = -0.75, gy = 0, gz = -1, hy = 1.9, he = 0.5 } },
+	{ -1.47, { lean = 0.2, x = -0.34, y = 0.58, roll = -0.02, twist = 0.08, hipL = 0.8, hipR = 0.7, kneeL = 0.8, kneeR = 0.7, armR = 0.25, foldR = 1.3, wideR = -0.04, gx = -0.62, gy = 0.2, gz = -1.2, hy = 1.65, he = 0.8 } },
 	-- В воздухе поджал ноги: первой встаёт левая.
 	{ -1.34, { lean = 0.22, x = 0.05, twist = 0.02, roll = -0.03, hipL = 1.2, hipR = 1.05, kneeL = 1.5, kneeR = 1.55, armR = 1.45, foldR = 0.55, wideR = 0.2, gx = -0.5, gy = 0.35, gz = -1.35, hy = 1.45, he = 1.05 } },
 	{ -1.23, { y = -0.42, lean = 0.2, x = 0.06, hipL = 0.5, hipR = 0.6, kneeL = 0.8, kneeR = 1 } },
@@ -166,8 +166,8 @@ local function home(keys: { { any } }, b: number): { { any } }
 		{ b, { y = -0.5, lean = 0.3, hipL = 0.8, hipR = 0.7, kneeL = 0.9, kneeR = 0.9 } },
 		{ b + 0.22, { y = 0.02, lean = 0.2, hipL = 1.65, hipR = 1.5, kneeL = 1.3, kneeR = 1.1, armR = 1.6, foldR = 0.9, wideR = -0.15, x = -0.25, gx = -0.75, gy = -0.1, gz = -1.05, hy = 1.8, he = 0.35 } },
 		{ b + 0.36, { y = -0.14, lean = 0.22, roll = 0.08, twist = 0.2, hipL = 1.5, hipR = 1.6, kneeL = 1.2, kneeR = 1.35, armR = 0.5, foldR = 1.1, wideR = -0.15, x = -0.3 } },
-		{ b + 0.62, { y = 0.03, lean = 0.14, x = -0.44, roll = 0.28, twist = 0.4, armL = 0.6, foldL = 0.3, armR = 0.7, foldR = 1.6, wideR = -0.1, kneeL = 1 } },
-		{ b + 0.92, { y = 0, lean = 0.05, x = 0, roll = 0, twist = 0, hipL = 1.45, hipR = 1.35, kneeL = 1.2, kneeR = 1.05, armL = 0.9, foldL = 0.7, armR = 1.2, foldR = 1.2, wideR = 0.12 } },
+		{ b + 0.62, { y = 0.03, lean = 0.14, x = -0.44, roll = 0.28, twist = 0.4, armL = 0.6, foldL = 0.3, armR = 1.25, foldR = 1.8, wideR = 0, kneeL = 1 } },
+		{ b + 0.92, { y = 0, lean = 0.05, x = -0.12, roll = 0, twist = 0, hipL = 1.45, hipR = 1.35, kneeL = 1.2, kneeR = 1.05, armL = 0.9, foldL = 0.7, armR = 1.35, foldR = 1.6, wideR = 0.08 } },
 		{ b + 1.2, { own = 0 } },
 	} do
 		table.insert(keys, k)
@@ -216,12 +216,12 @@ local ACTS: { [string]: Act } = {
 		{ 1.12, { x = -0.1, y = -0.3, yaw = -2 * pi + 0.05, roll = 0.12, twist = 0.2, lean = 0.1, hipL = 1.2, hipR = 0.9, kneeL = 1.2, kneeR = 0.9, hy = 1, he = 0.5 } },
 		{ 1.26, { y = -0.2, yaw = -2 * pi, lean = -0.12, twist = 0.1, hipL = 1.75, hipR = 1.6, kneeL = 0.6, kneeR = 0.4, gx = -0.6, gy = -0.28, gz = -1.15, hy = 1.55, he = 0.18, armR = 2.4, foldR = 0.5, wideR = 0.35 } },
 		{ 1.42, { y = 0.1, x = -0.25, lean = 0.12, roll = -0.08, hipL = 1.45, hipR = 1.5, kneeL = 1.1, kneeR = 1.3, he = 0.25, armR = 1.9, foldR = 1.6, wideR = 0.1 } },
-		{ 1.62, { y = 0, armR = 1.75, foldR = 2.1, wideR = 0, lean = 0.1, roll = 0.09, turn = 0.35, neck = -0.2 } },
-		{ 1.82, { roll = -0.06, turn = -0.35, neck = 0.1 } },
-		{ 1.98, { roll = 0.02, turn = 0.2, neck = -0.1 } },
+		{ 1.62, { y = 0, armR = 1.75, foldR = 2.1, wideR = 0, lean = 0.14, x = 0.1, roll = 0.2, turn = 0.5, neck = -0.25 } },
+		{ 1.82, { x = -0.2, lean = 0.02, roll = -0.17, turn = -0.5, neck = 0.15 } },
+		{ 2, { x = -0.05, lean = 0.12, roll = 0.08, turn = 0.3, neck = -0.15 } },
 		-- Вешает сковороду и встряхивает головой.
-		{ 2.2, { x = -0.42, roll = 0.28, twist = 0.42, lean = 0.14, turn = 0, neck = 0, armL = 0.5, foldL = 0.3, armR = 0.8, foldR = 1.7, wideR = -0.1 } },
-		{ 2.56, { x = 0, roll = 0, twist = 0, lean = 0.05, hipR = 1.35, kneeL = 1.2, kneeR = 1.05, armL = 0.9, foldL = 0.7, armR = 1.2, foldR = 1.2, wideR = 0.12 } },
+		{ 2.2, { x = -0.42, roll = 0.28, twist = 0.42, lean = 0.14, turn = 0, neck = 0, armL = 0.5, foldL = 0.3, armR = 1.3, foldR = 1.8, wideR = 0 } },
+		{ 2.56, { x = -0.04, roll = 0, twist = 0, lean = 0.05, hipR = 1.35, kneeL = 1.2, kneeR = 1.05, armL = 0.9, foldL = 0.7, armR = 1.35, foldR = 1.6, wideR = 0.08 } },
 		{ 2.86, { own = 0 } },
 	}), leap = { from = 1, to = 1.2, push = 0.08, land = 0.07, up = false }, sit = 1.02, back = 2.36, over = 2.86 },
 }
@@ -635,7 +635,7 @@ function Pan.view(dt: number, view: CFrame, fov: number, s: Sim.State, party: an
 	local over = if w then ACTS[c.kind].sit else 0
 	local wide = ease((c.q + 2.2) / 0.8) * (if w then 1 - ease((w - over) / 0.8) else 1)
 	if wide > 0 then
-		view = view:Lerp(CFrame.lookAt(base * V3(-5.6, 13.6, -9), base * V3(1.2, 13.4, 30)), wide)
+		view = view:Lerp(CFrame.lookAt(base * V3(-5.6, 13.8, -10), base * V3(1.2, 11.8, 30)), wide)
 		fov += (66 - fov) * wide
 	end
 	local go = 0
@@ -665,7 +665,7 @@ function Pan.back(dt: number, view: CFrame, fov: number, s: Sim.State): (CFrame,
 	if not c or c.guest or c.kind ~= "face" and c.w or not (s.foe and (s.foe :: Foe.Foe).back == Foe.FACE) and not c.w then
 		return view, fov
 	end
-	local k = ease((c.q + 0.5) / 0.42) * (1 - ease((c.q - 0.62) / 0.6))
+	local k = ease((c.q + 0.74) / 0.62) * (1 - ease((c.q - 0.66) / 0.8))
 	if k <= 0 then
 		return view, fov
 	end
