@@ -324,7 +324,7 @@ local function stage(o: Scene, s: Sim.State)
 		return Act.mass(role, q, w) + V3(0, 1.4 * cos(Act.track(role.pitch, q)), 0)
 	end
 	local seen = { eyes(new), eyes(old) }
-	local k, slow = ease(o.t / 0.48), ease(o.t / 0.555) -- руки догоняют позже ног и тела
+	local k, slow = ease(o.t / 0.48), ease(o.t / 0.54) -- руки догоняют позже ног и тела
 	for i, b in { old, new } do
 		w.sight.mate = seen[i]
 		local f = Act.pose(b.role :: Act.Role, b.skel :: Act.Skel, q, w)
@@ -542,7 +542,7 @@ end
 -- Камера
 ---------------------------------------------------------------------------
 -- { q, сторона (0 сзади, минус слева), даль, выше, обзор }. Прежний каюр уходит назад: облёт от спины вперёд, к месту пассажира. Новый навстречу.
-local OLD = { { -1, -0.45, 19, 5, 66 }, { 0, -1.15, 16, 1.2, 62 }, { 0.22, -2.2, 15, -0.6, 59 }, { 0.48, -2.78, 14, -0.4, 58 }, { 0.75, -2.84, 15.5, 0.8, 59 }, { 1, -2.8, 17.5, 2, 62 } }
+local OLD = { { -1, -0.45, 19, 5, 66 }, { 0, -1.15, 16, 1.2, 62 }, { 0.22, -2.2, 15, -0.6, 59 }, { 0.48, -2.78, 14, -0.4, 58 }, { 0.75, -2.84, 15.5, 0.8, 59 }, { 1, -2.8, 18, 5.9, 63 } }
 local NEW = { { -1, -2.65, 15, 4, 66 }, { 0, -2.35, 15.5, 1, 62 }, { 0.25, -2.66, 13.5, -0.8, 55 }, { 0.48, -2.6, 12.5, -0.3, 52 }, { 0.6, -2.4, 13, 0.4, 53 }, { 0.8, -1.55, 14.5, 3, 57 }, { 1, -0.75, 18, 6.6, 62 } }
 local function keyed(keys: { { number } }, q: number, i: number): number
 	local one = {} :: { { any } }
@@ -568,7 +568,7 @@ function Swap.frame(eye: Vector3, crew: Vector3, fov: number, w: number): (Vecto
 	local want = math.min(math.rad(86), ang + ours + his)
 	local lens = math.rad(fov)
 	lens += Act.soft(want - lens, 0.05) * w
-	local off = clamp(Act.soft(ang + his - lens / 2, 0.05), 0, math.max(0, lens / 2 - ours * 0.6)) * w
+	local off = clamp(Act.soft(ang + his - lens / 2, 0.05), 0, math.max(0, lens / 2 - ours * 0.8)) * w
 	return if ang > 1e-3 then one:Lerp(two, clamp(off / ang, 0, 1)).Unit else one, math.deg(lens)
 end
 -- Кадр сцены. nil: обычная камера своего места.
