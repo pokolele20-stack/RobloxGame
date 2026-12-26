@@ -748,6 +748,8 @@ local function other(player: Player, plot: Plot, dt: number, near: number?)
 	local far = if at then (at - Env.camera().CFrame.Position).Magnitude else 0
 	if player:GetAttribute("Rides") then
 		root = nil -- едет у друга на задке: рисуется вместе с его санями
+	elseif player.UserId == Env.player:GetAttribute("Rides") then
+		root = nil -- я сижу у него на задке: эти сани уже рисует заезд, вторые ехали бы рядом с опозданием
 	end
 	if player:GetAttribute("Running") ~= true or far > SEEN + 100 and far < 1e5 then
 		lastX[player] = nil

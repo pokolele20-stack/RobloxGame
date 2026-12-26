@@ -50,8 +50,9 @@ function B.paceAt(d: number): number
 end
 
 -- Откуда начинается заезд из мира home: сразу за его воротами.
+B.PAST = 132 -- от ворот до саней на старте: между ними целиком помещается хранитель, самый длинный тоже
 function B.startAt(home: number): number
-	return if home > 1 then Zones.list[home].start + 62 else 0
+	return if home > 1 then Zones.list[home].start + B.PAST else 0
 end
 -- Скорость хранителя в заезде. В дальнем мире он бежит ещё спросонья и разгоняется до своей скорости за WARM секунд:
 -- иначе ловил бы сани, едва те тронулись.
