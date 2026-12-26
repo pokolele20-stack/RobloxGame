@@ -412,6 +412,9 @@ local function toward(m: Me, limb: string, shoulder: Vector3, body: CFrame, to: 
 	local len = min(far, max(0.8, way.Magnitude - R - 0.35))
 	Kit.hold(m.c, limb, "toward", shoulder + way.Unit * len + body.RightVector * side * spread, { soft = soft or 0.2 })
 end
+-- Рука от плеча в осях саней, пока показывает на яйцо: минус X к яйцу, Z вперёд. SWAY: чем отвечает тело (вбок, вверх, наклон).
+local POINT: { Key } = { { 0.3, V3(-0.5, -0.9, -0.2) }, { 0.52, V3(-0.7, 1.45, 1.15) }, { 0.62, V3(-0.72, 1.2, 1.3) }, { 0.8, V3(-0.75, 1.3, 1.2) }, { 0.98, V3(-1.7, 1.15, 0) }, { 1.14, V3(-0.75, -1.25, 0.55) }, { 1.3, V3(-1.7, 1.15, 0) }, { 1.46, V3(-0.7, -1.3, 0.45) }, { 1.64, V3(-0.95, 1.05, 1.35) }, { 1.76, V3(-1, 0.85, 1.4) }, { 2, V3(-1.05, 0.9, 1.35) } }
+local SWAY: { Key } = { { 0.25, V3(0, -0.12, 0.2) }, { 0.45, V3(0.12, 0.16, -0.5) }, { 0.7, V3(0.05, 0.02, -0.2) }, { 0.9, V3(0.3, 0.12, -0.5) }, { 1.06, V3(-0.12, -0.2, 0.7) }, { 1.22, V3(0.34, 0.12, -0.5) }, { 1.38, V3(-0.12, -0.24, 0.8) }, { 1.56, V3(0.25, 0.16, -0.5) }, { 1.75, V3(0.12, 0, 0) }, { 1.95, V3(0.1, 0, 0) } }
 -- Голова и плечи поворачиваются к точке.
 local function gaze(pose: { number }, body: CFrame, to: Vector3, k: number, waist: number?)
 	local p = body:PointToObjectSpace(to) - V3(0, 1.5, 0)
@@ -772,13 +775,20 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 			local k = if i == 1 then ease(h / 0.3) elseif i == 2 then ease((h - 0.16) / 0.34) else down
 			put[i] = ((b[i] * u) * (1 - k) + b2[i] * k) * (1 - out) + b3[i] * out
 		end
-		-- Показывает: выбросил руку к яйцу, оглянулся на каюра, показал ещё раз, уже торопит.
-		local poke = gate(m.t, 0.42, 0.66, 0.14, 0.12) + 0.8 * gate(m.t, 1.02, 1.16, 0.1, 0.1) + 0.8 * gate(m.t, 1.3, 1.42, 0.1, 0.12) + gate(m.t, 1.62, 1.8, 0.12, 0.1)
+		-- Показывает каюру: ткнул в яйцо, дважды загрёб рукой «туда правь», ткнул ещё раз. Таз начинает раньше руки на полтора кадра.
 		local free_ = u * (1 - down)
-		put[1] -= 0.14 * side * poke * free_
-		put[4] += 0.2 * side * poke * free_
-		goal[11] -= 0.12 * poke * free_
-		local back = gate(m.t, 0.72, 1.2, 0.2, 0.2) * free_
+		local beat = track(SWAY, m.t + 0.05) * free_
+		put[1] -= side * beat.X
+		put[2] += beat.Y
+		put[5] += 0.22 * side * beat.X
+		goal[11] += 0.25 * beat.Z
+		goal[14] -= side * 0.3 * beat.Z
+		-- Вторая рука уравновешивает взмах.
+		local n = if side > 0 then 5 else 6
+		goal[n] -= 0.5 * beat.Z
+		goal[n + 2] += 0.6 * beat.Z
+		goal[n + 4] += 0.4 * beat.X
+		local back = gate(m.t, 0.8, 1.3, 0.16, 0.16) * free_
 		if back > 0 then
 			look = egg:Lerp(root * V3(0.4 * side, 1.4, 6), ease(back))
 		end
@@ -792,7 +802,7 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 		hands = function(body: CFrame, l: Vector3, rh: Vector3)
 			local mine, other = if lead == "LH" then l else rh, if rear == "LH" then l else rh
 			if h < 0.22 then
-				toward(m, lead, mine, body, egg + V3(0, 0.05 * sin(m.t * 21), 0), 1.35 + 0.5 * min(1, poke), 0, 0.2)
+				Kit.hold(c, lead, "toward", mine + root:VectorToWorldSpace(over(side, track(POINT, m.t))), { soft = 0.2, free = true })
 			elseif h > 0.55 then
 				-- Ладонь у самого снега ждёт яйцо, раскрыта ему навстречу. Дальше оно само на неё накатится.
 				local road = roadAt(s, party, m)
@@ -800,7 +810,9 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 				local at = V3(side * (m.half + 0.8) - side * 0.12, R - m.rise - 0.17, min(-0.55 + 0.25 * gate(r, 0.16, 0.7, 0.2), p.Z - 0.78))
 				Kit.hold(c, lead, "scoop", (road * at):Lerp(mine + body:VectorToWorldSpace(V3(-0.5 * -side, -0.7, -1.1)), 1 - ease((h - 0.6) / 0.35)), { soft = 0.25 })
 			end
-			if h > 0.16 then
+			if h > 0.04 and h < 0.4 then
+				Kit.hold(c, rear, "cross", body * over(side, V3(0, 0.35, -1.8):Lerp(V3(-0.9, 1.25, -1.35), ease((h - 0.1) / 0.25))), { soft = 0.16, free = true }) -- к перилам ведёт руку перед грудью, а не сквозь неё
+			elseif h > 0.16 then
 				Kit.hold(c, rear, "post", root * over(side, POST + rise), { soft = 0.24, lift = 0.5, free = h < 0.45 })
 			end
 		end
@@ -1517,7 +1529,7 @@ local function words(m: Me, s: any)
 	end
 	local key = if m.mode == "roll" then (if m.drive then "egg_near" else "egg_grab") elseif m.mode == "hold" and m.t < 3 then (if m.drive then "egg_soft" else "egg_tap") elseif m.mode == "air" and not m.drive then "egg_tap" else nil
 	if key then
-		Teach.tip("egg", { act = if key == "egg_near" then "steer" elseif key == "egg_tap" then "throw" else "none", text = L.t(key) })
+		Teach.tip("egg", { act = if key == "egg_near" then "steer" elseif key == "egg_tap" then "throw" else "none", text = L.t(key), pic = if key == "egg_tap" then M.zone() else nil })
 	end
 	-- Кольцо сходится к яйцу: сошлось, значит сейчас упадёт. Пожелтело: пора.
 	local r = ring :: Frame
