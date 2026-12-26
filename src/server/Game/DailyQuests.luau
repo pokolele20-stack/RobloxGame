@@ -5,6 +5,8 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local QuestPool = require(Shared.QuestPool)
+local Eggs = require(Shared.Eggs)
+local Zones = require(Shared.Zones)
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
 local Inventory = require(ServerScriptService:WaitForChild("LihFolk").Inventory)
 local P = require(script.Parent.Profile)
@@ -63,9 +65,10 @@ function Q.Init()
 			end
 			local reward = QuestPool.byId[row.id].reward
 			row.claimed = true
-			Inventory.Add(player, reward.item, reward.count, { force = true })
+			local item = Eggs.fit(reward.item, Zones.indexAt(data.Best))
+			Inventory.Add(player, item, reward.count, { force = true })
 			P.changed(player)
-			return Net.ok({ item = reward.item, count = reward.count })
+			return Net.ok({ item = item, count = reward.count })
 		end,
 	})
 end

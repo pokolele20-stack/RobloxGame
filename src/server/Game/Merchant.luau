@@ -32,7 +32,7 @@ function M.Init()
 			if data.Trade.Sold[slot] >= good.stock then
 				return Net.fail("SoldOut")
 			end
-			local id, cost = Goods.offer(good, data.Best)
+			local id, cost = Goods.offer(good, data.Best, data.Rebirths)
 			if not Currency.Spend(player, "Coins", cost, "merchant") then
 				return Net.fail("NotEnough")
 			end

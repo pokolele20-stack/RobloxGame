@@ -253,7 +253,7 @@ local function step(d: any, dt: number)
 		end
 	end
 	local rate = d.rate()
-	d.hud:set(d.base + rate * (Balance.MILL_TRAIN * (d.t - d.based) + play.gain - d.sure - d.flight), State.data.world)
+	d.hud:set(d.base + rate * (((Env.player:GetAttribute("Work") :: number?) or Balance.MILL_TRAIN) * (d.t - d.based) + play.gain - d.sure - d.flight), State.data.world)
 	d.hud:step(dt)
 	-- Набрал на следующий мир прямо на дорожке.
 	if State.data.world > d.world then
@@ -271,7 +271,7 @@ end
 -- Сколько «Скорости» в секунду даёт команда без множителя за бег.
 local function rate(): number
 	local p = Env.player
-	return ((p:GetAttribute("Rate") :: number?) or 0) / (if p:GetAttribute("Training") then Balance.MILL_TRAIN else Balance.PASSIVE)
+	return ((p:GetAttribute("Rate") :: number?) or 0) / ((p:GetAttribute("Work") :: number?) or Balance.PASSIVE)
 end
 
 local function begin(info: any): any

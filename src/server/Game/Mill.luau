@@ -94,11 +94,15 @@ function Mill.Init()
 				return Net.fail("Late")
 			end
 			local now, from = Mill.now(), game.play.t
+			local turned, jumped = game.play.turned, game.play.jumped
 			local seconds = Rules.replay(game.play, b, now - game.started + AHEAD)
 			if not seconds then
 				active[player] = nil
 				Watch.report(player, "bad", "игра на дорожке")
 				return Net.fail("Late")
+			end
+			if game.play.turned ~= turned or game.play.jumped ~= jumped then
+				Progress.wake(player)
 			end
 			-- Время сверх запаса проигрывается, но не оплачивается: честного с плохой сетью игра не бросает.
 			game.credit = math.min(Mill.HOLD, game.credit + now - game.heard)
@@ -106,7 +110,7 @@ function Mill.Init()
 			local spent = game.play.t - from
 			local paid = math.min(spent, game.credit)
 			game.credit -= paid
-			local gain = if spent > 0 then seconds * paid / spent * P.rate(player, data) else 0
+			local gain = if spent > 0 and Progress.awake(player) then seconds * paid / spent * P.rate(player, data) else 0
 			if gain > 0 then
 				Progress.addSpeed(data, gain)
 				PlayerData.MarkDirty(profile)

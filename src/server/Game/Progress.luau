@@ -27,6 +27,7 @@ local Watch = require(script.Parent.Watch)
 local T = Net.T
 local Progress = {}
 local joined: { [Player]: number } = {} -- начало сегодняшней игры: сейчас минус всё, что сыграно за день
+local awake: { [Player]: number } = {} -- когда игрок последний раз ехал или играл
 local POTION = { potion_speed = "speed", potion_coins = "coins", potion_luck = "luck" }
 
 function Progress.addSpeed(data: P.Data, amount: number)
@@ -56,14 +57,26 @@ function Progress.onMill(player: Player): boolean
 	return plot ~= nil and root ~= nil and Plots.onMill(plot, root.Position)
 end
 
+-- Игрок что-то делает: едет, тянет груз, жмёт на дорожке. Без этого дорожка через Balance.IDLE тренирует как стоянка.
+function Progress.wake(player: Player)
+	awake[player] = os.clock()
+end
+function Progress.awake(player: Player): boolean
+	awake[player] = awake[player] or os.clock()
+	return os.clock() - awake[player] < Balance.IDLE
+end
+
 function Progress.train(player: Player, dt: number)
 	local data, profile = P.get(player)
 	if not data then
 		return
 	end
 	local running = Runs.isRiding(player)
+	if running or Drill.isPulling(player) then
+		Progress.wake(player)
+	end
 	local mill = not running and Progress.onMill(player)
-	local work = if running or Drill.isPulling(player) then Balance.RUN_TRAIN elseif mill then Balance.MILL_TRAIN else Balance.PASSIVE
+	local work = if running or Drill.isPulling(player) then Balance.RUN_TRAIN elseif mill and Progress.awake(player) then Balance.MILL_TRAIN else Balance.PASSIVE
 	local rate = P.rate(player, data) * work
 	Progress.addSpeed(data, rate * dt)
 	PlayerData.MarkDirty(profile)
@@ -81,6 +94,7 @@ function Progress.train(player: Player, dt: number)
 	end
 	player:SetAttribute("Speed", data.Speed)
 	player:SetAttribute("Rate", rate)
+	player:SetAttribute("Work", work) -- клиенту: на что поделить Rate, чтобы получить прирост команды без бега
 	player:SetAttribute("Training", mill)
 end
 
@@ -120,7 +134,7 @@ function Progress.Init()
 	Push("Level")
 	PlayerData.Loaded:Connect(onLoaded)
 	Players.PlayerRemoving:Connect(function(player: Player)
-		joined[player] = nil
+		joined[player], awake[player] = nil, nil
 	end)
 	task.spawn(function()
 		local last = os.clock()

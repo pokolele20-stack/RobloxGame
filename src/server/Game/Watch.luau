@@ -299,6 +299,11 @@ function Watch.loaded(player: Player, profile: any)
 		data.Journey.Step += if data.Journey.Step > 1 then 1 else 0
 		PlayerData.MarkDirty(profile)
 	end
+	if not mark.Pace then
+		mark.Pace = true
+		data.Speed = Zones.lifted(data.Speed)
+		PlayerData.MarkDirty(profile)
+	end
 	-- 25.12.2026 миры стали длиннее. Рекорд один раз переводится: та же доля того же мира.
 	if not mark.Long then
 		mark.Long = true

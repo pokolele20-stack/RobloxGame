@@ -1983,7 +1983,7 @@ local function trail()
 	local goods = server.require(RS.Shared.Merchant).goods(WS:GetAttribute("Window"))
 	for i, good in goods do
 		local before = money()
-		local id = server.require(RS.Shared.Merchant).offer(good, data.Best)
+		local id = server.require(RS.Shared.Merchant).offer(good, data.Best, data.Rebirths)
 		local n = owned(id)
 		tap("купить у торговца " .. good.kind, cell((i - 1) / 5, 26), function() return data.Trade.Sold[i] == 1 and money() < before end)
 		check("сказано, что куплено", till(said("+1 " .. L.item(id))))
@@ -2015,9 +2015,10 @@ local function today()
 	open("quests")
 	for i, q in data.Quests.List do
 		local prize = server.require(RS.Shared.QuestPool).byId[q.id].reward
-		local n = owned(prize.item)
+		local id = server.require(RS.Shared.Eggs).fit(prize.item, server.require(RS.Shared.Zones).indexAt(data.Best)) -- яйцо не дальше следующего мира
+		local n = owned(id)
 		tap("забрать за дело " .. q.id, win(L.t("claim")), function() return q.claimed or data.Quests.List[i].claimed end)
-		check("за дело " .. q.id .. " выдано " .. prize.item, owned(prize.item) == n + prize.count, `{n} -> {owned(prize.item)}`)
+		check("за дело " .. q.id .. " выдано " .. id, owned(id) == n + prize.count, `{n} -> {owned(id)}`)
 		sync()
 	end
 	check("забирать больше нечего", not win(L.t("claim")))

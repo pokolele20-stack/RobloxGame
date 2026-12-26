@@ -279,7 +279,7 @@ local TEXT: { [string]: { string } } = {
 	offer_once = { "One per player", "Можно купить один раз" },
 	translate = { "Language", "Язык" },
 	failed = { "Something went wrong. Try again", "Не получилось. Попробуй ещё раз" },
-	event_on = { "The Yeti is awake. Go 800 m to get its egg", "Йети проснулся. Проедь 800 м и получи его яйцо" },
+	event_on = { "The Yeti is awake. Go 800 m to get an egg", "Йети проснулся. Проедь 800 м и получи яйцо" },
 	event_by = { "%s woke the Yeti", "%s будит йети" },
 	event_in = { "Yeti wakes up in %s", "Йети проснётся через %s" },
 	hatched_by = { "%s got %s", "%s получает: %s" },
@@ -503,7 +503,7 @@ local TEXT: { [string]: { string } } = {
 	w_CoinsM = { "Same as 60 best races", "Как за 60 лучших заездов" },
 	w_CoinsL = { "Same as 200 best races", "Как за 200 лучших заездов" },
 	w_Potions = { "3 speed and 3 coin potions", "3 скорости и 3 монет" },
-	w_YetiEvent = { "Yeti eggs for the whole server", "Яйца йети для всего сервера" },
+	w_YetiEvent = { "Bonus eggs for the whole server", "Яйца в подарок всему серверу" },
 	-- Тренировка вдвоём
 	train = { "Train", "Тренировать" },
 	drill_resting = { "Resting %s", "Отдых %s" },

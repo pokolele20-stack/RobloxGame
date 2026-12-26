@@ -14,10 +14,11 @@ B.LANE = 18 -- между серединами полос, их три
 B.SKID = 46 -- сколько studs самое большее скользят пойманные сани
 B.HELD = 10 -- сколько секунд после спасения Большой Бо держит хранителя
 B.RUN_TRAIN = 5 -- в заезде тренировка идёт в 5 раз быстрее
-B.PASSIVE = 1
-B.MILL_TRAIN = 2 -- игрок сам бежит на своей дорожке в лагере
+B.PASSIVE = 0.2 -- стоит без дела
+B.MILL_TRAIN = 1 -- игрок сам бежит на своей дорожке в лагере
+B.IDLE = 600 -- столько секунд дорожка тренирует без игр и заездов, потом как стоянка
 B.OFFLINE_CAP = 8 * 3600
-B.OFFLINE_RATE = 0.5
+B.OFFLINE_RATE = 0.1
 B.MAX_STAT = 1e15
 
 -- Сила хода саней от накопленной «Скорости». Ею меряется погоня, на экране сани едут медленнее: B.screen.
@@ -89,12 +90,12 @@ B.sledList = {
 	sled("sled_start", "Wooden Sled", "Деревянные сани", 1, 0, 1, 0, 0, 1),
 	sled("sled_husky", "Husky Sled", "Сани хаски", 2, 250, 1, 0.02, 0, 2),
 	sled("sled_moss", "Forest Sled", "Лесные сани", 3, 6000, 2, 0.04, 1, 2),
-	sled("sled_crystal", "Crystal Sled", "Кристальные сани", 4, 120000, 3, 0.06, 1, 3, 3),
-	sled("sled_sun", "Desert Sled", "Пустынные сани", 5, 2e6, 4, 0.08, 1, 3, 3, 0.4),
-	sled("sled_candy", "Candy Sled", "Сладкие сани", 6, 3e7, 5, 0.1, 2, 3, 3, 0.4, 0.15),
-	sled("sled_lava", "Lava Sled", "Лавовые сани", 7, 5e8, 6, 0.12, 2, 4, 4, 0.8, 0.15),
-	sled("sled_shroom", "Mushroom Sled", "Грибные сани", 8, 8e9, 7, 0.14, 2, 5, 5, 0.8, 0.25),
-	sled("sled_comet", "Comet Sled", "Сани-комета", 9, 1.5e11, 8, 0.17, 3, 6, 7, 1.2, 0.4),
+	sled("sled_crystal", "Crystal Sled", "Кристальные сани", 4, 120000, 3, 0.06, 1, 2, 3),
+	sled("sled_sun", "Desert Sled", "Пустынные сани", 5, 2e6, 4, 0.08, 1, 2, 3, 0.4),
+	sled("sled_candy", "Candy Sled", "Сладкие сани", 6, 3e7, 5, 0.1, 2, 2, 3, 0.4, 0.15),
+	sled("sled_lava", "Lava Sled", "Лавовые сани", 7, 5e8, 6, 0.12, 2, 3, 4, 0.8, 0.15),
+	sled("sled_shroom", "Mushroom Sled", "Грибные сани", 8, 8e9, 7, 0.14, 2, 3, 5, 0.8, 0.25),
+	sled("sled_comet", "Comet Sled", "Сани-комета", 9, 1.5e11, 8, 0.17, 3, 3, 7, 1.2, 0.4),
 	sled("sled_yeti", "Yeti Sled", "Сани йети", 0, nil, 1, 0, 0, 0),
 	sled("sled_aurora", "Swan Sled", "Сани-лебедь", 0, nil, 1, 0, 0, 0),
 	sled("sled_drakkar", "Dragon Sled", "Сани-дракон", 0, nil, 1, 0, 0, 0),
@@ -264,10 +265,10 @@ B.gifts = {
 	{ at = 300, kind = "egg", amount = 1 },
 	{ at = 600, kind = "potion_speed", amount = 1 },
 	{ at = 900, kind = "coins", amount = 3 },
-	{ at = 1500, kind = "egg", amount = 2 },
+	{ at = 1500, kind = "egg", amount = 1 },
 	{ at = 2100, kind = "potion_coins", amount = 1 },
 	{ at = 3000, kind = "potion_luck", amount = 1 },
-	{ at = 3900, kind = "egg", amount = 3 },
+	{ at = 3900, kind = "egg", amount = 1 },
 }
 
 B.POTION_SECONDS = 900

@@ -76,10 +76,10 @@ for _, time in { 60, 180, 600, 1800 } do
 		local mean, low, high, hits = ratio(row[2], time)
 		print(string.format("%4d с  %-9s ×%.2f стояния (%.2f–%.2f), ударов %.1f", time, row[1], mean, low, high, hits))
 		if row[1] == "идеально" then
-			check(high <= 3.05, "идеальная игра не больше трёх стояний", string.format("%.2f", high))
+			check(high <= 4.2, "идеальная игра слабее заезда", string.format("%.2f", high))
 			check(hits == 0, "идеальную дорогу можно пройти без ударов", tostring(hits))
 		elseif row[1] == "обычно" and time > 60 then
-			check(mean >= 1.5 and mean <= 2, "обычная игра в полтора-два раза больше стояния")
+			check(mean >= 1.8 and mean <= 2.5, "обычная игра вдвое больше стояния")
 		end
 	end
 end
@@ -92,7 +92,7 @@ do
 		sum += 1 + p.gain / 300 / Balance.MILL_TRAIN
 	end
 	print(string.format("ничего не жмёт: ×%.2f", sum / 40))
-	check(sum / 40 < 1.3, "без нажатий почти ничего")
+	check(sum / 40 < 1.5, "без нажатий почти ничего")
 end
 -- Перекладина: два кома рядом с третьей полуминуты, прыжок берёт её целиком, третий ряд свободен
 do

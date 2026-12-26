@@ -7,6 +7,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Steps = require(Shared.Journey)
 local Balance = require(Shared.Balance)
 local PetData = require(Shared.PetData)
+local Eggs = require(Shared.Eggs)
+local Zones = require(Shared.Zones)
 local Push = require(script.Parent.Push)
 local LF = ServerScriptService:WaitForChild("LihFolk")
 local Currency = require(LF.Currency)
@@ -49,8 +51,8 @@ local function check(player: Player, data: P.Data)
 			data.Journey = { Step = index + 1, Have = 0 }
 			local reward: any = { step = index }
 			if step.item then
-				reward.item, reward.count = step.item, step.count
-				Inventory.Add(player, step.item, step.count :: number, { force = true })
+				reward.item, reward.count = Eggs.fit(step.item, Zones.indexAt(data.Best)), step.count
+				Inventory.Add(player, reward.item, step.count :: number, { force = true })
 				if J.fill then
 					J.fill(player)
 				end
@@ -67,8 +69,9 @@ local function check(player: Player, data: P.Data)
 		if prize.at == 37 then
 			data.Sleds.sled_aurora = true
 		end
-		Inventory.Add(player, prize.item, prize.count, { force = true })
-		Push("Journey"):Fire(player, { album = prize.at, item = prize.item, count = prize.count })
+		local item = Eggs.fit(prize.item, Zones.indexAt(data.Best))
+		Inventory.Add(player, item, prize.count, { force = true })
+		Push("Journey"):Fire(player, { album = prize.at, item = item, count = prize.count })
 	end
 end
 

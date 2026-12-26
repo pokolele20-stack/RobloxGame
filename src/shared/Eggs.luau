@@ -58,6 +58,17 @@ function M.forZone(zone: number): string
 	return order[zone]
 end
 
+-- Награда не по росту разгоняла новичка сразу на несколько миров: яйцо дальше следующего мира меняется на яйцо следующего.
+-- Яйцо йети выдают с четвёртого мира, раньше вместо него тоже яйцо следующего. Прочие предметы не меняются.
+M.YETI = 4
+function M.fit(id: string, zone: number): string
+	local egg = eggs[id]
+	if not egg or (if egg.zone == 0 then zone >= M.YETI else egg.zone <= zone + 1) then
+		return id
+	end
+	return order[zone + 1]
+end
+
 -- Шансы питомцев яйца в процентах с учётом удачи.
 function M.odds(egg: Egg, luck: number): { { id: string, chance: number } }
 	local total = 0

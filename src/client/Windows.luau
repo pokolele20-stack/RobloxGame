@@ -770,7 +770,7 @@ function builders.quests(b: Frame, data: any)
 	local size, y = if big then 160 else 236, if big then 74 else 108
 	for i, q in data.quests do
 		local def = QuestPool.byId[q.id]
-		local id = def.reward.item
+		local id = Eggs.fit(def.reward.item, Zones.indexAt(data.best))
 		local f = card(b, UDim2.new((i - 1) / 3, (i - 1) * 6, 0, 16), UDim2.new(1 / 3, -12, 0, tall), if q.claimed then C.slate else tint(id))
 		local view = Ui.sticker(f, id, UDim2.new(0.5, 0, 0, y), UDim2.fromOffset(size, size))
 		if def.reward.count > 1 then
@@ -1063,7 +1063,7 @@ function builders.trade(b: Frame, data: any)
 	local tall, y = if big then H - 62 else 414, if big then 76 else 118
 	local size = if big then 150 else 196
 	for i, good in Merchant.goods((Workspace:GetAttribute("Window") :: number?) or 0) do
-		local id, cost = Merchant.offer(good, data.best)
+		local id, cost = Merchant.offer(good, data.best, data.rebirths)
 		local left = good.stock - ((data.sold[i] :: number?) or 0)
 		local f = card(b, UDim2.new((i - 1) / 5, 5, 0, 18), UDim2.new(1 / 5, -10, 0, tall), if left > 0 then tint(id) else C.slate)
 		local view = Ui.sticker(f, id, UDim2.new(0.5, 0, 0, y), UDim2.fromOffset(size, size))

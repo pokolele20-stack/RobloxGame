@@ -141,7 +141,7 @@ local function hatch(player: Player, data: P.Data, slot: number): any
 		end
 	end
 	local species = if data.Hatched == 0 then "snow_markhor" else Eggs.species(egg, P.luck(player, data), random:NextNumber(), least)
-	local mutation = if data.Hatched == 0 then "normal" else Eggs.mutation(random:NextNumber(), P.luck(player, data) * P.weather().mutation)
+	local mutation = if data.Hatched == 0 then "normal" else Eggs.mutation(random:NextNumber(), math.max(P.luck(player, data), P.weather().mutation))
 	local tier = if data.Hatched == 0 then nil else Eggs.tier(random:NextNumber(), P.luck(player, data))
 	if egg.zone > 0 then
 		for i, row in Balance.PITY do

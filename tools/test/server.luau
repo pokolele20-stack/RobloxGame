@@ -137,7 +137,7 @@ r = call("Run.Finish", 1, EMPTY) check("финиш без старта откл�
 -- честный: подменяем часы через большой Speed и ожидание невозможно, поэтому проверяем яйца напрямую
 local n = 0
 for i = 0, 20 do for _, it in Track.chunk(seed, i) do if it.kind == "egg" then n += 1 end end end
-check("на трассе есть яйца", n > 5, n)
+check("на трассе есть яйца, но не горстями", n >= 1 and n <= 4, n)
 local Cur = require(LF.Currency)
 Cur.Add(player, "Coins", 1000000, "t")
 r = call("Tread.Buy") check("дорожка 2", r.ok and data.Tread == 2, r.code)
@@ -365,7 +365,7 @@ do
 	local wet, wetLuck, wetShown, wetRate = under(1, 0) -- трасса каждый раз своя, поэтому сравниваем монеты на одну собранную
 	workspace:SetAttribute("Window", window) Weather.of, Eggs.mutation = sky, roll
 	check("финиш под золотым дождём не утраивает заезд, начатый без него", dry > 0 and math.abs(lateRate / dryRate - 1) < 0.05 and lateLuck == dryLuck and dryLuck > 0, `{dry} и {late}, удача {dryLuck} и {lateLuck}`)
-	check("выехал под дождём: он держится до финиша", math.abs(wetRate / dryRate - 3) < 0.1 and math.abs(wetLuck / dryLuck - 77) < 0.01, `{wetRate / dryRate}, удача {wetLuck / dryLuck}`)
+	check("выехал под дождём: он держится до финиша", math.abs(wetRate / dryRate - 3) < 0.1 and math.abs(wetLuck / dryLuck - 11) < 0.01, `{wetRate / dryRate}, удача {wetLuck / dryLuck}`)
 	check("на экране тот же множитель", math.abs(dryShown - dry) <= 1 and math.abs(lateShown - late) <= 1 and math.abs(wetShown - wet) <= 1, `{dryShown}/{dry} {lateShown}/{late} {wetShown}/{wet}`)
 
 	-- «Проедь 5 заездов» это заезды до поимки, а не сто метров и финиш.
@@ -374,11 +374,12 @@ do
 	r = finish(last) check("брошенный заезд в дела не идёт", r.ok and data.Quests.List[1].have == 0, data.Quests.List[1].have)
 	data.Speed = 0
 	s, out, last = ride(begin(), { secs = 300 })
+	now += 15 check("окно спасения: тренировка погони", Runs.isRiding(player)) now -= 15
 	finish(last) check("заезд до поимки идёт", s.caught and data.Quests.List[1].have == 1, data.Quests.List[1].have)
 	data.Quests.List = Quests
 
 	-- Потерянные яйца во время события: яйцо йети в корзину не входит и потерь не уменьшает.
-	data.Speed = 20000
+	data.Speed, Balance.sleds.sled_husky.basket = 20000, 0 -- яйца редкие, поэтому мест нет совсем
 	workspace:SetAttribute("YetiEvent", os.time() + 1000)
 	s, out, last = ride(begin(), { secs = 90, away = true, before = function(input, s) -- за яйцами: на любой трассе их больше, чем мест
 		for i = math.floor(s.d / Track.CHUNK), math.floor(s.d / Track.CHUNK) + 1 do for _, it in Sim.chunk(s, i) do
@@ -388,6 +389,8 @@ do
 	workspace:SetAttribute("YetiEvent", 0)
 	local basket = P.runStats(player, data).basket
 	r = finish(last) check("потеряно яиц при событии", r.ok and #s.eggs > basket and #r.data.eggs == basket + 1 and r.data.lost == #s.eggs - basket, r.ok and `собрано {#s.eggs}, место {basket}, потеряно {r.data.lost}` or r.code)
+
+	Balance.sleds.sled_husky.basket = 2
 
 	-- подарок урока
 	check("урок ещё не пройден", not data.Settings.l_mush)
@@ -518,17 +521,17 @@ r = call("Shop.PromptProduct", "StarterPack") check("товар без номе�
 -- посылки: время в игре идёт с события загрузки и копится за день
 PlayerData.Loaded:Fire(player, profile) task.wait(0.1)
 r = call("Gift.Claim", 1) check("посылка ещё не пришла", r.code == "TooEarly", r.code)
--- своя дорожка: вдвое быстрее только на ней, место персонажа сервер смотрит сам
+-- своя дорожка: быстрее только на ней, место персонажа сервер смотрит сам
 local Plots, Progress = require(RS.Shared.Plots), require(G.Progress)
 local body = Instance.new("Model") body.Name = "Character" body.Parent = player
 local root = Instance.new("Part") root.Name = "HumanoidRootPart" root.Anchored = true root.Parent = body
 data.Settings.mill = nil
 player:SetAttribute("Plot", 4)
 local function speedUp(at) root.Position = at local was = data.Speed Progress.train(player, 1) return (data.Speed - was) / P.rate(player, data), player:GetAttribute("Training") end
-local rate, on = speedUp(Vector3.new(0, 3, 0)) check("на дороге тренировка обычная", math.abs(rate - 1) < 0.01 and on == false and not data.Settings.mill, rate)
-rate, on = speedUp(Plots.mill(3).Position + Vector3.new(0, 4.7, 0)) check("чужая дорожка не считается", math.abs(rate - 1) < 0.01 and on == false, rate)
-rate, on = speedUp(Plots.mill(4).Position + Vector3.new(0, 4.7, 0)) check("своя дорожка: ×2 и подсказка пройдена", math.abs(rate - 2) < 0.01 and on == true and data.Settings.mill == true, rate)
-check("HUD видит удвоенную скорость", math.abs(player:GetAttribute("Rate") / P.rate(player, data) - 2) < 0.01, player:GetAttribute("Rate"))
+local rate, on = speedUp(Vector3.new(0, 3, 0)) check("на дороге тренировка обычная", math.abs(rate - Balance.PASSIVE) < 0.01 and on == false and not data.Settings.mill, rate)
+rate, on = speedUp(Plots.mill(3).Position + Vector3.new(0, 4.7, 0)) check("чужая дорожка не считается", math.abs(rate - Balance.PASSIVE) < 0.01 and on == false, rate)
+rate, on = speedUp(Plots.mill(4).Position + Vector3.new(0, 4.7, 0)) check("своя дорожка и подсказка пройдена", math.abs(rate - Balance.MILL_TRAIN) < 0.01 and on == true and data.Settings.mill == true, rate)
+check("HUD видит скорость дорожки", math.abs(player:GetAttribute("Rate") / P.rate(player, data) - Balance.MILL_TRAIN) < 0.01, player:GetAttribute("Rate"))
 -- игра на дорожке: зерно от сервера, счёт по присланным нажатиям, часы свои
 do
 	local Mill, Rules = require(G.Mill), require(RS.Shared.Mill)
@@ -618,10 +621,10 @@ end
 local RUN = Balance.RUN_TRAIN
 call("Run.Start")
 rate, on = speedUp(Plots.mill(4).Position + Vector3.new(0, 4.7, 0)) check("в заезде дорожка не добавляется", math.abs(rate - RUN) < 0.01 and on == false, rate)
-now += 55
-rate = speedUp(Vector3.new(0, 3, 0)) check("выбор в окне спасения: тренировка погони", math.abs(rate - RUN) < 0.01, rate)
 now += 10
-rate = speedUp(Vector3.new(0, 3, 0)) check("лента молчит минуту: тренировка обычная", math.abs(rate - 1) < 0.01 and Runs.isRunning(player), rate)
+rate = speedUp(Vector3.new(0, 3, 0)) check("заезд без езды не тренирует", math.abs(rate - Balance.PASSIVE) < 0.01, rate)
+now += 55
+rate = speedUp(Vector3.new(0, 3, 0)) check("лента молчит минуту: тренировка обычная", math.abs(rate - Balance.PASSIVE) < 0.01 and Runs.isRunning(player), rate)
 calls["Run.Tape"].handler(player, 1, EMPTY)
 rate = speedUp(Vector3.new(0, 3, 0)) check("лента пошла: снова тренировка погони", math.abs(rate - RUN) < 0.01, rate)
 for i = 2, 40 do now += 50 calls["Run.Tape"].handler(player, i, EMPTY) end

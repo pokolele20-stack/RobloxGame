@@ -24,7 +24,7 @@ Products.products = {
 	CoinsM = { id = 3750423383, price = 149, order = 4, mult = 60, en = "Big Coin Pack", ru = "Много монет", den = "Same as 60 of your best races.", dru = "Как за 60 твоих лучших заездов." },
 	CoinsL = { id = 3750423398, price = 399, order = 5, mult = 200, en = "Huge Coin Pack", ru = "Гора монет", den = "Same as 200 of your best races.", dru = "Как за 200 твоих лучших заездов." },
 	Potions = { id = 3750423418, price = 79, order = 6, en = "6 Potions", ru = "6 зелий", den = "3 speed potions and 3 coin potions.", dru = "3 зелья скорости и 3 зелья монет." },
-	YetiEvent = { id = 3750423435, price = 249, order = 7, en = "Wake the Yeti", ru = "Разбудить йети", den = "Everyone on the server can get a Yeti egg.", dru = "Весь сервер может получить яйцо йети." },
+	YetiEvent = { id = 3750423435, price = 249, order = 7, en = "Wake the Yeti", ru = "Разбудить йети", den = "Everyone on the server can earn a bonus egg. From Desert on it is a Yeti Egg.", dru = "Весь сервер может получить яйцо в подарок. С мира Пустыня это яйцо йети." },
 	Pull50 = { id = 3750593633, price = 19, order = 93, hidden = true, en = "x50 XP", ru = "Опыт ×50", den = "XP for 50 pulls at once. If the pet is max level, you get 2 treats.", dru = "Опыт сразу за 50 нажатий. Если у питомца максимум, получишь 2 вкусняшки." },
 	Pull100 = { id = 3750593649, price = 35, order = 94, hidden = true, en = "x100 XP", ru = "Опыт ×100", den = "XP for 100 pulls at once, at least 1 level. If the pet is max level, you get 2 treats.", dru = "Опыт сразу за 100 нажатий, минимум 1 уровень. Если у питомца максимум, получишь 2 вкусняшки." },
 	Revive = { id = 3750423449, price = 19, order = 90, hidden = true, en = "Call Big Bo", ru = "Позвать Бо", den = "", dru = "" },

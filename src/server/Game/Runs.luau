@@ -87,9 +87,10 @@ function Runs.isRunning(player: Player): boolean
 	return Runs.now() - run.started < last + 20 * (1 + run.revives)
 end
 -- Едет ли на самом деле: лента идёт, и тренировка вчетверо быстрее. Минута тишины это поимка, окно покупки спасения или свёрнутая игра.
+-- Молчать можно не дольше, чем уже проехал: старт раз в минуту без езды тренировал бы как погоня.
 function Runs.isRiding(player: Player): boolean
 	local run = active[player]
-	return run ~= nil and (if run.intro then Runs.isRunning(player) else Runs.now() - run.heard < 60)
+	return run ~= nil and (if run.intro then Runs.isRunning(player) else Runs.now() - run.heard < math.min(60, 5 + run.time))
 end
 
 -- Где на трассе едет игрок. nil: в лагере, пойман, у закрытых ворот или в первой погоне.
@@ -379,7 +380,7 @@ local function settle(player: Player, run: Run): Net.Result
 		if not table.find(data.Wild.Got, zone) then
 			table.insert(data.Wild.Got, zone)
 			local species = wild[zone].pet
-			local mutation = Eggs.mutation(random:NextNumber(), P.luck(player, data, sky) * sky.mutation)
+			local mutation = Eggs.mutation(random:NextNumber(), math.max(P.luck(player, data, sky), sky.mutation))
 			local tier = Eggs.tier(random:NextNumber(), P.luck(player, data, sky))
 			local _, isNew = Pets.give(player, data, species, mutation, nil, tier)
 			table.insert(caught, { s = species, m = mutation, g = tier, new = isNew })
@@ -393,9 +394,10 @@ local function settle(player: Player, run: Run): Net.Result
 	-- Событие йети: проехал 800 во время события — яйцо йети, один раз за событие.
 	if run.event > 0 and trip >= 800 and data.YetiEvent ~= run.event then
 		data.YetiEvent = run.event
-		Inventory.Add(player, "egg_yeti", 1)
+		local egg = Eggs.fit("egg_yeti", Zones.indexAt(data.Best))
+		Inventory.Add(player, egg, 1)
 		Inventory.Add(player, "tuft", 1, { force = true })
-		table.insert(kept, "egg_yeti")
+		table.insert(kept, egg)
 		Quests.report(player, "event", 1)
 	end
 

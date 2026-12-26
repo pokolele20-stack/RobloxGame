@@ -250,7 +250,8 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 	local giants = T.giantsOf(seed)
 	-- Перед великаном пропасти нет подольше: иначе сани прилетят к удару с трамплина.
 	local gapHere = index % 8 == 3 and not calm and not border and not T.giantAt(giants, from + 50, from + 210 + pace * 1.6) and not Hills.over(from + 50, from + 210 + pace * 1.6)
-	local eggAt = if index % 2 == 1 then from + T.CHUNK * (0.3 + rand() * 0.4) else nil
+	-- Одно яйцо на 20–48 кусков, чем дальше мир, тем реже: за заезд попадается одно-два.
+	local eggAt = if index == 1 or (index + seed) % (16 + 4 * zone) == 7 then from + T.CHUNK * (0.3 + rand() * 0.4) else nil
 	-- У ворот мира пусто: камера наезжает на замок, а потом возвращается к саням, и врезаться в это время было бы нечестно.
 	local function quiet(at: number): boolean
 		for _, zone in Zones.list do

@@ -876,10 +876,11 @@ function Hud.showStep(data: any)
 		end
 		small = Ui.box(refs.stepSmall.frame, UDim2.fromOffset(0, -4), UDim2.fromOffset(74, 70))
 		small.Name = "Prize"
-		PetIcon.item(small, step.item or "coins", UDim2.fromScale(0.5, 0.5), if step.item then 78 else 58)
+		local gift = if step.item then Eggs.fit(step.item, Zones.indexAt(data.best)) else "coins"
+		PetIcon.item(small, gift, UDim2.fromScale(0.5, 0.5), if step.item then 78 else 58)
 		local prize = Ui.box(refs.step.frame, UDim2.fromOffset(4, -8), UDim2.fromOffset(104, 104))
 		prize.Name = "Prize"
-		PetIcon.item(prize, step.item or "coins", UDim2.fromScale(0.5, 0.5), if step.item then 108 else 84)
+		PetIcon.item(prize, gift, UDim2.fromScale(0.5, 0.5), if step.item then 108 else 84)
 		refs.stepText.Text = stepText(step)
 	end
 	refs.stepFill.Size = UDim2.fromScale(math.clamp(data.journey.Have / step.goal, 0.03, 1), 1)
