@@ -77,7 +77,10 @@ end
 -- Шаг, который сейчас идёт. can: можно ли его сделать прямо сейчас (все звери устали, яиц нет: шаг пропускается).
 function Guide.now(data: any, can: (string) -> boolean): string?
 	-- Кто уже начинал заново, игру знает: ему обучение только по кнопке.
-	if has(data, "g_done") or was == ZERO and data.rebirths > 0 then
+	if has(data, "g_done") then
+		return nil
+	elseif was == ZERO and data.rebirths > 0 then
+		mark("g_done") -- без отметки у него навсегда пропадали снежки и кнопка меню
 		return nil
 	end
 	for i, step in STEPS do

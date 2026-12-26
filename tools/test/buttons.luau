@@ -1698,7 +1698,7 @@ local function bulk()
 	local function upto(rarity)
 		local n = 0
 		for uid, row in data.Pets do
-			n += if PetData.pets[row.s].rarity <= rarity and not row.g and not PetData.pets[row.s].bond and not table.find(data.Team, uid) then 1 else 0
+			n += if PetData.pets[row.s].rarity <= rarity and not row.g and PetData.MUTATION[row.m].order <= 2 and not PetData.pets[row.s].bond and not table.find(data.Team, uid) then 1 else 0
 		end
 		return n
 	end
@@ -3187,8 +3187,10 @@ local function snow()
 	table.insert(here, pal)
 	Players.PlayerAdded:Fire(pal)
 	local save = till(function() return P.get(pal) end, 10)
-	save.Intro, save.Settings.g_done, data.Settings.g_done, data.Intro = true, true, true, true
+	-- Начал заново, а обучение не закончил: снежки у него всё равно есть.
+	save.Intro, save.Settings.g_done, data.Settings.g_done, data.Intro, data.Rebirths = true, true, nil, true, math.max(1, data.Rebirths)
 	sync()
+	check("снежки: после ребёрта обучение считается пройденным", till(function() return data.Settings.g_done == true end, 5))
 	local function says(name, ...)
 		local r = remotes:FindFirstChild(name)
 		if r.ClassName == "RemoteFunction" then

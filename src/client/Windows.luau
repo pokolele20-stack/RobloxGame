@@ -262,14 +262,14 @@ local function bulk(b: Frame, data: any)
 		return
 	end
 	Ui.text(side, L.t("drop_upto"), UDim2.fromOffset(12, 14), UDim2.new(1, -24, 0, 32), 25)
-	-- Легендарных, тайных и ступенчатых быстрый набор не трогает: их отмечают руками. На телефоне кнопки в ряд.
+	-- Легендарных, тайных, ступенчатых, золотых и радужных быстрый набор не трогает: их отмечают руками. На телефоне кнопки в ряд.
 	for i = 1, 3 do
 		local name, step = L.name(PetData.RARITY[i]), (wide - 28 + 6) / 3
 		Ui.button(side, name, if big then UDim2.fromOffset(14 + (i - 1) * step, 54) else UDim2.fromOffset(14, 54 + (i - 1) * 66), if big then UDim2.fromOffset(step - 6, 62) else UDim2.new(1, -28, 0, 60), Ui.RANK[i], function()
 			for _, uid in kept.uids do
 				local pet = State.data.pets[uid]
 				local rarity = if pet then PetData.pets[pet.s].rarity else 0
-				if rarity <= 3 and not pet.g and not held(uid) then
+				if rarity <= 3 and not pet.g and PetData.MUTATION[pet.m].order <= 2 and not held(uid) then
 					marks[uid] = if rarity <= i then true else nil
 				end
 			end
