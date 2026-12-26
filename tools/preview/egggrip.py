@@ -38,7 +38,10 @@ def main():
         # Сама скорлупа, без ширины ладони: 25 поясов через 7,5 градуса, 48 сторон.
         P = (dense(cloud(egg).reshape(-1, 3, 3), 0.1) - [0, MID, 0]) * k @ np.array([[c, 0, -s], [0, 1, 0], [s, 0, c]])
         r = np.linalg.norm(P, axis=1); i = np.round(np.degrees(np.arcsin(P[:, 1] / r)) / 7.5 + 12).astype(int); j = np.round(np.degrees(np.arctan2(P[:, 0], P[:, 2])) / 7.5).astype(int) % 48
-        skin = np.zeros((25, 48)); np.maximum.at(skin, (i, j), r); skin[0], skin[24] = skin[0].max(), skin[24].max()
+        skin = np.zeros((25, 48)); np.maximum.at(skin, (i, j), r)
+        # Середина между самой острой точкой клетки и обычной: по одному острию ладонь висела бы над гранью.
+        near = r > 0.85 * skin[i, j]; total, count = np.zeros((25, 48)), np.zeros((25, 48)); np.add.at(total, (i[near], j[near]), r[near]); np.add.at(count, (i[near], j[near]), 1)
+        skin = (skin + total / np.maximum(count, 1)) / 2; skin[0], skin[24] = skin[0].max(), skin[24].max()
         for a in range(1, 24):
             for b in np.where(skin[a] == 0)[0]: skin[a, b] = max(skin[a - 1:a + 2, [b - 1, b, (b + 1) % 48]].max(), 0.4)
         out.append(f'\tskin_{egg} = "{"".join(f"{int(np.clip(round((x - 0.4) * 100), 0, 99)):02d}" for x in skin.ravel())}",')

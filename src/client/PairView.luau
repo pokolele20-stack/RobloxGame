@@ -72,6 +72,7 @@ local shiver, cheer = -1, 0
 local facing, turnV = 0, 0 -- куда повёрнут пассажир: 0 назад, pi вперёд
 local at: { number }, speed: { number } = {}, {} -- поза на пружинах
 local yLag = 0
+local tossed = 1.3 -- насколько кочка подбрасывает его над санями
 local lurch, sway = Sway.body(), Sway.body() -- качка каюра и пассажира
 local slip: Sway.Slip? = nil -- пассажир за бортом
 local clock = 0
@@ -702,7 +703,8 @@ local function pose(dt: number, s: Sim.State, party: any, phase: string)
 	local hop = 0.7 * sin(facing) ^ 2
 	-- На кочках и в прыжке тело отстаёт от саней.
 	yLag += (seat.Position.Y - yLag) * (1 - exp(-dt * 16))
-	local loose = clamp(yLag - seat.Position.Y, if Egg.busy() then -0.1 else -0.45, 1.3) -- с яйцом в руках его поза сама держит вес
+	tossed += clamp(Egg.loose() - tossed, -dt * 7, dt * 7)
+	local loose = clamp(yLag - seat.Position.Y, if Egg.busy() then -0.1 else -0.45, tossed) -- с яйцом в руках его поза сама держит вес
 	-- Рывок саней кидает его наружу, потом он качается обратно: чем сильнее, тем шире руки.
 	local roll = clamp(Sway.step(sway, dt, s.vx, 0.03, 8.5, 0.26), -0.6, 0.6)
 	local back = seat * A(0, pi, 0) * CFrame.new(0, -0.9 * dodge, 1.8 * dodge)
