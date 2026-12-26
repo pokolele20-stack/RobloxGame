@@ -45,6 +45,7 @@ local Hop = require(script.Parent.Hop)
 local Film = require(script.Parent.PairFilm)
 local PairView = require(script.Parent.PairView)
 local PairTape = require(script.Parent.PairTape)
+local Pan = require(script.Parent.Pan)
 local Sway = require(script.Parent.Sway)
 local DuelRider = require(script.Parent.DuelRider)
 
@@ -240,6 +241,7 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	if pair then
 		Foe.begin(s)
 	end
+	TrackView.taken = s.taken
 	TrackView.start(seed, intro, s.from, s.stop, if s.stop then (open :: number) + 1 else nil, if intro or guest then nil else GateFilm.fresh(s.from, s.stop))
 	-- Первый заезд везёт взятая взаймы легендарная упряжка: видно, к чему идти.
 	party = crew or Party.new(Party.parse(if intro then HERO_TEAM elseif guest then (pair :: any).team else Env.player:GetAttribute("Team") :: string?), if intro then "sled_husky" elseif guest then (pair :: any).sled or "sled_start" else (Env.player:GetAttribute("Sled") :: string?) or "sled_start");
@@ -965,6 +967,9 @@ function RunView.update(dt: number)
 		end
 		push(s)
 	end
+	if phase == "ride" and PairView.active and not PairView.drive then
+		dt *= Pan.rate() -- точный удар друга: замедляется только его картинка, лента потом нагоняет
+	end
 	clock += dt
 	local real = dt
 	-- Замедление: поимка и выход нового хранителя идут как в кино.
@@ -1073,6 +1078,9 @@ function RunView.update(dt: number)
 
 	if phase == "off" then
 		return -- итог пришёл в этом же кадре: заезда уже нет
+	end
+	if PairView.active then
+		Pan.tick(dt, s, not PairView.drive)
 	end
 	TrackView.update(s.d, s.t, dt, s, party.front)
 	HillView.update(s.d, dt, Guard.d)

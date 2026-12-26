@@ -1,6 +1,7 @@
 -- Сани на двоих, идёт настоящий код PairView: SCENE=pair strip.sh <что>_<мир>_<сани>. Кадров 30 в секунду.
 -- hop: друг сам прыгает на хранителя, его глазами, с _me глазами каюра. bail_<мир>_<сани>[_two|_near|_guest]: каюр спрыгивает: один, с другом, хранитель рядом, глазами друга.
 -- Ещё в имени: _side, _right, _near, _top это камера сбоку, с другого бока, вплотную к другу и сверху; _f24, _f60 столько шагов в секунду.
+-- foe_<мир>_<сани>_<face|wide|miss|late>[_me]: хранитель кидает глыбу, друг отбивает точно, вбок, рано и никак. Ещё _side, _right сбоку, _near вплотную.
 -- drive: сцена и старт у каюра. film: сцена у пассажира. shots: броски. stun: пятый удар подряд. catch: поимка и Бо. wild: дикий зверь впереди. seat: сани сбоку.
 local arg = string.split("--ARG", "_")
 if not snap then local Sim = require(game.ReplicatedStorage.Shared.Sim) local old = Sim.new Sim.new = function(...) s = old(...) return s end end
@@ -41,6 +42,7 @@ local side = table.find(arg, "side") ~= nil
 for _, a in arg do FPS = tonumber(string.match(a, "^f(%d+)$")) or FPS end
 -- Чужая камера: контакт лапы и друга не виден ни каюру, ни пассажиру.
 local reel, bared
+local party3 do local old, last = PairView.step, nil PairView.step = function(dt, s2, party, ...) last = party return old(dt, s2, party, ...) end party3 = function() return last end end
 do local old = mod("PairFilm").new mod("PairFilm").new = function(...) reel = old(...) return reel end end
 -- Пометки для чисел (pairnum.py): время сцены, где друг, где сани.
 do local old = _G.Mark if old then _G.Mark = function(f, ids)
@@ -74,10 +76,18 @@ end
 local function step(rec)
 	local dt = 1 / FPS
 	clock += dt
-	if hold and s then s.lead = hold s.ghost = 9 end
+	if hold and s then s.lead = hold if what == "foe" then s.held = 1e9 else s.ghost = 9 end end
 	frame(dt, false)
 	if what ~= "hop" and what ~= "bail" then aside() end
 	Chunks.update(dt)
+	if what == "foe" and rec then
+		local b = Path3.frame(s.d, s.x, 0)
+		local eye, to, fov
+		if table.find(arg, "near") then eye, to, fov = V3(-12, 10.5, 7), V3(0, 9.3, 4.6), 50
+		elseif table.find(arg, "front") then eye, to, fov = V3(4, 10, 16), V3(0, 9.3, 4), 50
+		elseif side or table.find(arg, "right") then local k = side and -1 or 1 eye, to, fov = V3(46 * k, 17, 24), V3(0, 16, 24), 62 end
+		if eye then cam.CFrame, cam.FieldOfView = CFrame.lookAt(b * eye, b * to), fov end
+	end
 	if rec then
 		if side and act then
 			-- Сбоку, на уровне того, кто прыгает: видно зазоры, ноги и дугу.
@@ -119,6 +129,22 @@ do
 		end
 		local at = act.who.root.Position
 		f.p = { list = list, root = { r3(at.X), r3(at.Y), r3(at.Z) }, road = Path3.frame(Path3.START_Z - at.Z, 0).Y, t = clock - act.at, hit = act.hit and clock - act.hit, kind = act.kind }
+	end
+end
+-- Глыба: тело друга, каюр, сковорода, сани и глыба для pannum.py.
+if what == "foe" then
+	local Pan, mark = mod("Pan"), _G.Mark
+	local function cf(c) local x = { c:GetComponents() } for i = 1, 12 do x[i] = math.floor(x[i] * 1e4 + 0.5) / 1e4 end return x end
+	_G.Mark = function(f, ids)
+		if mark then mark(f, ids) end
+		local pal, o = PairView.friend(), Pan.probe()
+		if not pal or not o then return end
+		local base = party3().frame
+		local function list(d) local out = {} for _, p in d.model:GetDescendants() do if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" and not p:FindFirstAncestorWhichIsA("Accessory") then out[p.Name] = { cf(base:ToObjectSpace(p.CFrame)), { r3(p.Size.X), r3(p.Size.Y), r3(p.Size.Z) } } end end return out end
+		local held = {}
+		for limb, h in o.held or {} do local st = o.limbs and o.limbs[limb] held[limb] = { cf(base:ToObjectSpace(CFrame.new(h.at))), st and st.w or 0, st and st.step or 0 } end
+		local mate, rig = PairView.mate(), Guard.rig
+		f.foe = { q = o.c.q, w = o.c.w, a = o.c.a, kind = o.c.kind, pan = cf(base:ToObjectSpace(o.pan)), pal = list(pal), mate = mate and list(mate.d), held = held, rock = { cf(base:ToObjectSpace(CFrame.new(o.rock[1]))), o.rock[2], o.rock[3] }, guard = rig and cf(base:ToObjectSpace(Path3.frame(Guard.d, Guard.x))), hand = rig and rig:has("ArmL3") and cf(base:ToObjectSpace(rig:node("ArmL3"))), base = cf(base), clock = clock }
 	end
 end
 cut("go")
@@ -210,6 +236,27 @@ else
 		if what == "bo" and s.caught then since += 1 / FPS if since > 2.6 and not called then called = true if tape[1] then task.wait(2.2) end RunView.revive() end end
 	end
 	local driver = arg[4] == "me" -- смотрит каюр
+	if what == "foe" then
+		-- Глыба: первый проход пишет ленту вместе с ответом друга, второй смотрит друг и бьёт сам.
+		local Foe, Pan = require(game.ReplicatedStorage.Shared.Foe), mod("Pan")
+		local how = arg[4]
+		local kind = if how == "face" then 8 elseif how == "wide" then 7 else nil
+		local at = tonumber(string.match("--ARG", "at(%d+)") or "1050")
+		driver = table.find(arg, "me") ~= nil
+		local function wait_() for k = 1, 2400 do if s.foe then return end feed() step() if k % 12 == 0 then task.wait() end end error(`глыбы нет: d {s.d} место {s.foeAt} {s.foeSet} ход {s.stats.cruise} дикий {s.wild ~= nil} великан {s.giant ~= nil} призрак {s.ghost}`) end
+		local answered = false
+		local function answer() if kind and not answered and s.foe and s.foe.t > Foe.HIT + 0.35 then answered = true on["Pair.Help"](kind) end end
+		begin(true) hold = 75 s.foeAt, s.foeSet = at, false
+		wait_()
+		if driver then go(7, true, answer) return tapeOut() end
+		go(9, false, answer)
+		tape = wire wire = {} RunView.leave() clock = 0
+		begin(false) hold = 75 s.foeAt, s.foeSet = at, false
+		wait_()
+		local press = if how == "face" then -Foe.SWING elseif how == "wide" then -Foe.SWING + 0.13 elseif how == "miss" then -0.45 else 99
+		go(6.6, true, function() feed() if Pan.q() and Pan.q() >= press and Pan.ready() then PairView.throw(true) end end)
+		return tapeOut()
+	end
 	begin(true) hold = 60
 	if not driver then
 		go(if what == "wild" then 40 elseif what == "catch" then 12 elseif what == "bo" then 24 else 14, false, trap)

@@ -19,6 +19,8 @@ local Hop = require(script.Parent.Hop)
 local DuelRider = require(script.Parent.DuelRider)
 local Film = require(script.Parent.PairFilm)
 local Kit = require(script.Parent.DiveKit)
+local Pan = require(script.Parent.Pan)
+local PanRock = require(script.Parent.PanRock)
 local Hit = require(script.Parent.PairHit)
 local PairTape = require(script.Parent.PairTape)
 local Man = require(script.Parent.SnowMan)
@@ -284,7 +286,13 @@ end
 -- button: с кнопки, целиться нечем: летит в середину зверя.
 function PairView.throw(button: boolean?)
 	local f = film
-	if not PairView.active or PairView.drive or not pal or ready > 0 or toss or slip or Hop.on() or dodge > 0.1 or f and f.t < f.down + Film.SIT - 0.1 or started == 0 then
+	if Pan.on() then -- в сцене с глыбой та же кнопка бьёт сковородой
+		local kind = if PairView.drive then nil else Pan.press()
+		if kind then
+			Net.Send("Pair.Bat", kind)
+		end
+		return
+	elseif not PairView.active or PairView.drive or not pal or ready > 0 or toss or slip or Hop.on() or dodge > 0.1 or f and f.t < f.down + Film.SIT - 0.1 or started == 0 then
 		return
 	end
 	local view = Env.view()
@@ -391,6 +399,7 @@ local function hook(rig: Rig.Rig?, kicks: boolean)
 			end
 			sum(list, o, foot)
 			Hop.pose(rig, o)
+			Pan.guard(rig, o)
 			Ammo.pose(rig, o, foot)
 			return nil
 		end
@@ -678,6 +687,10 @@ local function pose(dt: number, s: Sim.State, party: any, phase: string)
 		now[13] -= 0.75 * x
 		now[12] += 0.35 * clamp((0.55 - aim.Y / view.Y) * 2, -0.5, 1)
 	end
+	if Pan.pose(d, dt, now, root, party, s) then
+		toss = nil
+		return
+	end
 	Film.put(d, now, nil, root)
 	local t = toss
 	if t then
@@ -703,7 +716,7 @@ local function steer(dt: number, s: Sim.State, party: any, phase: string)
 end
 -- Сани рванули два раза подряд: друга выбросило за борт. side: с какой стороны.
 function PairView.swerve(side: number)
-	if PairView.active and pal and not film and not Hop.on() and dodge < 0.1 then
+	if PairView.active and pal and not film and not Hop.on() and not Pan.on() and dodge < 0.1 then
 		slip = Sway.slip(side)
 		toss = nil
 		Fx.shake(if PairView.drive then 1.2 else 2.6)
@@ -713,7 +726,7 @@ end
 -- Снежок в руке: лепится за остаток паузы.
 local function hold(dt: number)
 	local d = pal
-	local up = d ~= nil and not slip and not Hop.on() and not (film and film.t < film.down + Film.SIT) and dodge < 0.1
+	local up = d ~= nil and not slip and not Hop.on() and not Pan.on() and not (film and film.t < film.down + Film.SIT) and dodge < 0.1
 	local t = toss
 	if t and not t.gone and d and t.t >= Rules.WIND then
 		local hand = Move.hand(d.model)
@@ -840,12 +853,15 @@ function PairView.view(dt: number, s: Sim.State, party: any, phase: string): (CF
 	elseif PairView.drive or phase ~= "ride" and phase ~= "won" then
 		return nil, 0
 	end
-	return arc(dt, s, party, shoulder(dt, s, party))
+	local at, lensNow = shoulder(dt, s, party)
+	return arc(dt, s, party, Pan.view(dt, at, lensNow, s, party))
 end
 -- Каюр: обычная камера заезда, к которой подводит тот же пролёт.
 function PairView.back(dt: number, s: Sim.State, party: any, view: CFrame, fov: number): (CFrame, number)
 	if join and PairView.drive then
 		return arc(dt, s, party, view, fov)
+	elseif PairView.drive then
+		return Pan.back(dt, view, fov, s)
 	end
 	return view, fov
 end
@@ -868,6 +884,7 @@ function PairView.begin(new: Info, s: Sim.State, party: any)
 	end
 	pal = Double.cast(if new.drive then charOf(new.id) else nil)
 	mate = DuelRider.new(if new.drive then nil else charOf(new.id))
+	Pan.begin((party.sled :: Rig.Rig).id)
 	Guard.center = not new.drive
 	TrackView.keep = not new.drive
 	yaw, join, fresh = 0, nil, true
@@ -919,6 +936,7 @@ function PairView.finish()
 	table.clear(bits)
 	table.clear(hurts)
 	Ammo.clear()
+	Pan.finish()
 	table.clear(cues)
 	PairView.offer(false)
 	hope(-1)
@@ -943,6 +961,7 @@ function PairView.drop()
 		Double.destroy(d)
 		pal = nil
 		full = 0
+		Pan.finish()
 		if not Hop.empty() then -- каюр сам спрыгивает: его сцену уход друга не обрывает
 			Hop.clear()
 		end
@@ -1050,6 +1069,7 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 		Hit.over()
 	end
 	steer(dt, s, party, phase)
+	Pan.after()
 	if not Dive.on() and (not Hop.on() or Hop.empty()) then -- в прыжке на хранителя друга ведёт сцена
 		pose(dt, s, party, phase)
 	end
@@ -1060,10 +1080,10 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 		return
 	end
 	-- Прицел и кнопки.
-	local free = phase == "ride" and film == nil and not Hop.on()
+	local free = phase == "ride" and film == nil and not Hop.on() and not Pan.on()
 	hope(if free then math.max(0, Rules.NEED - s.dazed) else -1)
 	throwing.frame.Visible, ring.Visible = free, free
-	off.frame.Visible = film == nil and not Dive.on() and not Hop.on()
+	off.frame.Visible = film == nil and not Dive.on() and not Hop.on() and not Pan.on()
 	local device = Controls.device()
 	UserInputService.MouseIconEnabled = not (free and device == "keys")
 	if not free then
@@ -1088,6 +1108,25 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 	mark.Color = if kind == 0 then Ui.WHITE elseif kind == 2 then C.red else C.yellow
 	dot.BackgroundColor3 = mark.Color
 	throwing.scale.Scale = 1 - 0.12 * ready / Rules.COOL
+end
+
+-- Глыба вернулась хранителю в морду: летит в брызги, а его шатает.
+PanRock.struck = function(p: Vector3)
+	local rig = Guard.rig
+	if not rig or not PairView.active then
+		return
+	end
+	local look, k = Ammo.of(rig.id), rig.height / 30
+	local out = Path.frame(Guard.d, Guard.x).LookVector
+	splash(look, rig, p + out, out, 2.4 * k, 14)
+	splat(look, rig, look.head, p, out, 3.4 * k, 1.6)
+	wound(rig, 5, 1)
+	wound(rig, 2, -1)
+	Ammo.hit(rig, 1)
+	Man.chunks(p, 12, 46, 2.4, Path.frame(Guard.d).Position.Y)
+	Fx.shake(if PairView.drive then 1.5 else 3)
+	Sound.play("snow_hit", 0.5, 1)
+	Sound.play("roar", 1.5, 0.9)
 end
 
 local THROW = { [Enum.KeyCode.Space] = true, [Enum.KeyCode.E] = true, [Enum.KeyCode.ButtonA] = true, [Enum.KeyCode.ButtonR2] = true }

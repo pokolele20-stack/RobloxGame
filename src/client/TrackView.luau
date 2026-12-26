@@ -22,7 +22,7 @@ local Trap = require(script.Parent.Trap)
 local Ui = require(script.Parent.Ui)
 local Gate = require(script.Parent.Gate)
 
-local TV = { keep = false } -- keep: смотрит пассажир, пройденные предметы гаснут только у его камеры
+local TV = { keep = false, taken = {} :: { [number]: boolean } } -- keep: смотрит пассажир, пройденные предметы гаснут только у его камеры; taken: что правила убрали заранее
 local SEG = 20
 local AHEAD, BEHIND = 5, 1
 local HALF = Balance.TRACK_HALF
@@ -404,6 +404,9 @@ local function build(index: number, chunk: Chunk)
 
 	for _, item in items do
 		breathe()
+		if TV.taken[item.id] then
+			continue
+		end
 		local at = Path.frame(item.d, item.x, item.y)
 		local view: View = { item = item, node = nil, kind = item.kind }
 		local function model(id: string, height: number?, place: CFrame)

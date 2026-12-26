@@ -1,0 +1,649 @@
+--!strict
+-- Глыба и сковорода на экране: хранитель вырывает своё и кидает в сани, друг выхватывает сковороду и отбивает. Правила и сроки в Shared.Foe.
+-- q: секунд до касания у этого зрителя (до него минус): у друга касание в Foe.HIT, у каюра в Foe.END. w: секунд с начала замаха сковородой.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Foe = require(Shared:WaitForChild("Foe"))
+local Sim = require(Shared:WaitForChild("Sim"))
+local Rig = require(script.Parent.Rig)
+local Guard = require(script.Parent.Guard)
+local Path = require(script.Parent.Path)
+local Double = require(script.Parent.Double)
+local Film = require(script.Parent.PairFilm)
+local Kit = require(script.Parent.DiveKit)
+local Ammo = require(script.Parent.Ammo)
+local Man = require(script.Parent.SnowMan)
+local Fx = require(script.Parent.Fx)
+local Sound = require(script.Parent.Sound)
+local PanRock = require(script.Parent.PanRock)
+
+local Pan = {}
+local V3, A = Vector3.new, CFrame.Angles
+local sin, cos, pi, clamp, max, min = math.sin, math.cos, math.pi, math.clamp, math.max, math.min
+local ease, gate = Kit.ease, Kit.gate
+
+local SIZE = 0.86 -- сковорода против модели
+local DISK = 4.35 * SIZE -- от хвата до середины дна
+local GRIPS: { [string]: Vector3 } = { LH = V3(0, 0.32, 0), RH = V3(0, -0.56, 0) } -- где на ручке левая и правая
+local W = Foe.SWING -- столько сковорода летит до глыбы
+
+-- На каких санях где стоят ноги и где висит сковорода: в осях саней (Party.frame), x вправо по ходу, z назад.
+type Deck = { feet: Vector3, rest: Vector3, lean: number }
+local DECK: { [string]: Deck } = {
+	sled_start = { feet = V3(1.12, 4.87, 3.6), rest = V3(2.85, 5.6, 3.3), lean = 0.5 },
+}
+
+---------------------------------------------------------------------------
+-- Партитура движения: у каждого сустава своя дорожка, ключи соединены плавно и без перелётов, которых не просили
+---------------------------------------------------------------------------
+local NAMES = { "hipL", "hipR", "kneeL", "kneeR", "armL", "armR", "foldL", "foldR", "wideL", "wideR", "lean", "neck", "turn", "twist", "x", "y", "z", "st", "yaw", "pitch", "roll", "gx", "gy", "gz", "hy", "he", "fr", "own" }
+-- x, y, z: таз от своего места. st: встал (1) или сидит (0). gx, gy, gz: хват от груди. hy, he, fr: куда смотрит ручка (0 к хранителю, pi/2 влево), насколько вверх и поворот вокруг неё. own: насколько тело слушается этой сцены.
+local AT: { [string]: number } = {}
+for i, name in NAMES do
+	AT[name] = i
+end
+-- Удар идёт от таза: ноги и таз раньше груди, грудь раньше рук.
+local LEAD: { [string]: number } = { x = 0.05, y = 0.05, z = 0.05, yaw = 0.045, pitch = 0.045, roll = 0.045, hipL = 0.05, hipR = 0.05, kneeL = 0.05, kneeR = 0.05, twist = 0.03, lean = 0.03 }
+type Score = { { any } } -- { миг, { числа } }
+local function score(from: { [string]: number }, keys: { { any } }): Score
+	local row = table.create(#NAMES, 0)
+	for name, v in from do
+		row[AT[name]] = v
+	end
+	local out = {}
+	for _, key in keys do
+		row = table.clone(row)
+		for name, v in key[2] do
+			row[AT[name]] = v
+		end
+		table.insert(out, { key[1], row })
+	end
+	return out
+end
+-- Начало: с какого положения и с какой скоростью продолжает (from), иначе с первого ключа.
+type Start = { at: { number }, v: { number } }
+local function read(keys: Score, t: number, from: Start?): { number }
+	local out = table.create(#NAMES, 0)
+	local n = #keys
+	for i, name in NAMES do
+		local lead = (LEAD[name] or 0) * (if from then clamp(t / 0.08, 0, 1) else 1)
+		local s = t + lead
+		local j = 0
+		while j < n and s >= keys[j + 1][1] do
+			j += 1
+		end
+		local function value(k: number): number
+			return if k == 0 then (if from then from.at[i] else keys[1][2][i]) else keys[k][2][i]
+		end
+		local function when(k: number): number
+			return if k == 0 then 0 else keys[k][1]
+		end
+		if j == n then
+			out[i] = value(n)
+			continue
+		elseif j == 0 and not from then
+			out[i] = value(1)
+			continue
+		end
+		local function slope(k: number): number
+			if k == 0 then
+				return if from then from.v[i] else 0
+			elseif k == n or k == 1 and not from then
+				return 0
+			end
+			local h0, h1 = when(k) - when(k - 1), when(k + 1) - when(k)
+			local a, b = (value(k) - value(k - 1)) / h0, (value(k + 1) - value(k)) / h1
+			return if a * b <= 0 then 0 else clamp((h1 * a + h0 * b) / (h0 + h1), -3 * min(math.abs(a), math.abs(b)), 3 * min(math.abs(a), math.abs(b)))
+		end
+		local h = when(j + 1) - when(j)
+		local u = (s - when(j)) / h
+		local a, b, va, vb = value(j), value(j + 1), slope(j), slope(j + 1)
+		out[i] = a + u * (h * va + u * (3 * (b - a) - h * (2 * va + vb) + u * (2 * (a - b) + h * (va + vb))))
+	end
+	return out
+end
+
+local SIT = { hipL = 1.45, hipR = 1.35, kneeL = 1.2, kneeR = 1.05, armL = 0.8, armR = 1.25, foldL = 0.7, foldR = 1.35, wideL = 0.2, wideR = 0.3, gx = -0.6, gy = 0.2, gz = -1.2, hy = 1.8, he = 0.4 }
+local BEFORE = score(SIT, {
+	{ -2.35, {} },
+	-- Увидел: вскинулся, руки врозь.
+	{ -2.13, { own = 1, lean = -0.16, y = 0.14, armL = 1.35, armR = 1.75, foldR = 0.7, wideL = 0.55, wideR = 0.6, hipL = 1.62, hipR = 1.5, twist = -0.12 } },
+	-- Тянется влево за сковородой, правая упирается позади.
+	{ -1.88, { lean = 0.2, y = 0, x = -0.22, roll = 0.3, twist = 0.42, armL = 0.6, armR = 0.1, foldL = 0.3, foldR = 0.5, hipL = 1.4, hipR = 1.55, kneeL = 1.4, kneeR = 1.6 } },
+	-- Подобрал ноги, клюнул вперёд и вскочил на спинку: сначала левая, за ней правая.
+	{ -1.68, { st = 0.06, lean = 0.7, x = -0.12, roll = 0.12, twist = 0.22, hipL = 1.95, hipR = 1.65, kneeL = 2, kneeR = 1.8, gx = -0.75, gy = 0, gz = -1, hy = 1.9, he = 0.5 } },
+	{ -1.5, { st = 0.62, lean = 0.38, x = 0.02, roll = -0.03, twist = 0.1, hipL = 1.25, hipR = 1.45, kneeL = 1.5, kneeR = 1.85, armR = 0.7, foldR = 0.6, wideR = 0.9, gx = -0.6, gy = 0.25, gz = -1.25, hy = 1.6, he = 0.85 } },
+	{ -1.36, { st = 0.98, y = 0.04, lean = 0.12, x = 0.08, roll = -0.05, twist = 0, hipL = 0.6, hipR = 0.7, kneeL = 0.9, kneeR = 1.1, armR = 1.1, wideR = 0.7, gx = -0.45, gy = 0.4, gz = -1.4, hy = 1.35, he = 1.15 } },
+	{ -1.16, { st = 1, y = -0.6, lean = 0.26, x = 0.05, roll = 0.02, twist = 0.04, hipL = 0.4, hipR = 0.35, kneeL = 0.7, kneeR = 0.65, gx = -0.35, gy = 0.3, gz = -1.45, hy = 1.35, he = 1.2 } },
+	-- Стойка: сковорода за левым плечом и ходит, вес с ноги на ногу.
+	{ -0.95, { y = -0.36, lean = 0.12, x = -0.08, roll = 0.02, twist = 0.3, yaw = 0.08, gx = -0.5, gy = 0.2, gz = -1.35, hy = 2, he = 1.05 } },
+	{ -0.77, { y = -0.5, lean = 0.18, x = 0.12, roll = -0.04, twist = 0.24, yaw = 0.05, hy = 1.85, he = 1.12 } },
+	{ -0.58, { y = -0.6, x = -0.1, roll = 0.03, twist = 0.42, yaw = 0.16, gx = -0.55, hy = 2.2, he = 0.98 } },
+	-- Замах: вес на левой ноге, корпус закручен.
+	{ -0.34, { y = -0.84, x = -0.4, roll = 0.08, twist = 0.64, yaw = 0.34, lean = 0.24, gx = -0.62, gy = 0.3, gz = -1.18, hy = 2.55, he = 0.84 } },
+	{ -0.12, { y = -0.78, x = -0.34, twist = 0.68, yaw = 0.37, hy = 2.63, he = 0.8 } },
+	{ 0.3, { y = -0.84, x = -0.38, twist = 0.66, hy = 2.6 } },
+})
+local STAND = { hipL = 0.35, hipR = 0.35, kneeL = 0.65, kneeR = 0.65, armL = 1.4, armR = 1.3, foldL = 0.5, foldR = 0.5, wideL = 0.2, wideR = 0.2, st = 1, own = 1 }
+local TOUCH = { yaw = 0, x = 0.25, y = -0.16, twist = 0, lean = 0.02, roll = -0.05, gx = -0.3, gy = 0.52, gz = -1.5, hy = pi / 2, he = 0.95, fr = 0 }
+-- Обратно на место: сел и повесил сковороду. b: с какой секунды.
+local function home(keys: { { any } }, b: number): { { any } }
+	for _, k in {
+		{ b, { y = -0.5, x = 0, lean = 0.45, twist = 0.1, roll = 0, hipL = 1, hipR = 1.1, kneeL = 1.4, kneeR = 1.5, gx = -0.6, gy = -0.2, gz = -1.2, hy = 1.5, he = 0.5 } },
+		{ b + 0.3, { st = 0.08, y = 0, lean = 0.5, hipL = 1.6, hipR = 1.5, kneeL = 1.5, kneeR = 1.3, gx = -0.8, gy = -0.3, gz = -0.9, hy = 1.9, he = 0.2 } },
+		{ b + 0.42, { st = 0, y = -0.12, lean = 0.3, roll = 0.16, twist = 0.35 } },
+		{ b + 0.6, { y = 0.03, lean = 0.12, x = -0.2, roll = 0.26, twist = 0.42, armL = 0.5, foldL = 0.3, armR = 0.7, foldR = 0.6 } },
+		{ b + 0.85, { y = 0, lean = 0.05, x = 0, roll = 0, twist = 0, hipL = 1.45, hipR = 1.35, kneeL = 1.2, kneeR = 1.05, armL = 0.9, foldL = 0.7, armR = 1.2, foldR = 1.2 } },
+		{ b + 1.1, { own = 0 } },
+	} do
+		table.insert(keys, k)
+	end
+	return keys
+end
+type Act = { keys: Score, sit: number, over: number, back: number } -- sit: садится, back: сковорода на месте
+local function act(list: { { any } }, sit: number): Act
+	return { keys = score(STAND, home(list, sit)), sit = sit, back = sit + 0.62, over = sit + 1.1 }
+end
+local ACTS: { [string]: Act } = {
+	-- Точно в морду: сковорода встала, отдача, добил всем телом.
+	face = act({
+		{ 0.07, { x = -0.08, y = -0.62, twist = 0.42, yaw = 0.2, lean = 0.18, gx = -0.52, gy = 0.4, gz = -1.35, hy = 2.25, he = 0.86 } },
+		{ W, TOUCH },
+		{ 0.21, { x = 0.1, y = -0.32, lean = -0.14, twist = 0.1, gz = -1.28, hy = 1.72, roll = 0.02 } },
+		{ 0.35, { x = 0.42, y = -0.36, lean = 0.16, twist = -0.45, gx = 0.2, gy = 0.35, gz = -1.42, hy = 0.5, he = 0.66, yaw = -0.16 } },
+		{ 0.5, { x = 0.5, y = -0.55, lean = 0.2, twist = -0.68, gx = 0.42, gy = 0.12, gz = -1.25, hy = -0.3, he = 0.45, yaw = -0.36, roll = -0.08 } },
+		{ 0.75, { x = 0.32, y = -0.38, lean = 0.08, twist = -0.5, gx = 0.35, gy = 0, gz = -1.32, hy = -0.1, he = 0.62, yaw = -0.24, roll = -0.04 } },
+		{ 1.02, { x = 0.1, y = -0.2, lean = 0, twist = -0.2, gx = 0.2, gy = -0.05, gz = -1.35, hy = 0.3, he = 0.95, yaw = 0, roll = 0 } },
+		-- Присел и выбросил сковороду вверх.
+		{ 1.24, { y = -0.72, lean = 0.34, x = -0.05, gx = -0.3, gy = -0.1, hy = 0.7, he = 0.9, armR = 0.6, foldR = 1.6, wideR = 0.4 } },
+		{ 1.46, { y = 0.02, lean = -0.18, x = -0.12, roll = 0.06, twist = 0.15, gx = -0.75, gy = 1.35, gz = -0.6, hy = 1.4, he = 1.3, armR = 2.9, foldR = 0.5, wideR = 0.5 } },
+		{ 1.66, { y = -0.34, lean = -0.02, x = 0.08, roll = -0.05, gy = 1.05, hy = 1, he = 1.15, armR = 2.4, foldR = 1.3 } },
+		{ 1.86, { y = 0, lean = -0.15, x = -0.06, roll = 0.05, gy = 1.35, hy = 1.5, he = 1.32, armR = 2.85, foldR = 0.6 } },
+	}, 2.2),
+	-- Вбок: сковороду развернуло, руки отсушило.
+	side = act({
+		{ 0.07, { x = -0.08, y = -0.62, twist = 0.42, yaw = 0.2, lean = 0.18, gx = -0.52, gy = 0.4, gz = -1.35, hy = 2.25, he = 0.86 } },
+		{ W, TOUCH },
+		{ 0.24, { x = -0.12, y = -0.62, lean = -0.28, twist = 0.35, gx = -0.45, gz = -1.1, hy = 2.05, he = 1.15, fr = 0.9, roll = 0.14 } },
+		{ 0.4, { x = -0.3, y = -0.8, lean = -0.05, twist = 0.55, gx = -0.6, gy = 0.2, gz = -1.15, hy = 2.4, he = 0.9, fr = 0.5 } },
+		{ 0.66, { x = 0.12, y = -0.5, lean = 0.22, twist = 0.1, gx = -0.2, gy = -0.1, gz = -1.4, hy = 1, he = 0.7, fr = 0.1, roll = -0.06 } },
+		{ 0.95, { x = 0, y = -0.36, lean = 0.12, twist = 0, gx = -0.1, gy = -0.15, hy = 0.5, he = 0.9, fr = 0, roll = 0 } },
+	}, 1.25),
+	-- Мимо: сковорода утащила его на полный оборот, сел, голова кругом.
+	miss = { keys = score(STAND, {
+		{ 0.07, { x = -0.08, y = -0.62, twist = 0.42, yaw = 0.2, lean = 0.18, gx = -0.52, gy = 0.36, gz = -1.35, hy = 2.2, he = 0.8 } },
+		{ W, { x = 0.3, y = -0.5, yaw = -0.05, twist = -0.02, lean = 0.05, roll = -0.08, gx = -0.25, gy = 0.3, gz = -1.45, hy = 1.35, he = 0.6 } },
+		{ 0.28, { x = 0.7, y = -0.75, twist = -0.5, yaw = -0.62, lean = 0.12, gx = 0.4, gy = 0.2, gz = -1.45, hy = 0.05, he = 0.5, wideL = 0.5 } },
+		{ 0.42, { x = 0.95, y = -1, yaw = -2.3, roll = 0.16, lean = -0.05, hy = 0.1, he = 0.62 } },
+		{ 0.56, { x = 0.95, y = -1.05, yaw = -3.9, roll = -0.1, lean = 0.02, he = 0.72 } },
+		{ 0.74, { x = 0.7, y = -0.85, yaw = -5.5, roll = 0.12, lean = 0.1, he = 0.5 } },
+		{ 0.94, { x = 0.3, y = -0.7, yaw = -2 * pi - 0.12, roll = -0.1, twist = -0.3, lean = 0.3, gx = 0.1, gy = -0.1, gz = -1.4, hy = 0.3, he = 0.35 } },
+		{ 1.12, { x = -0.1, st = 0.5, y = -0.4, yaw = -2 * pi + 0.05, roll = 0.12, twist = 0.2, lean = 0.1, hipL = 1.2, hipR = 0.9, kneeL = 1.2, kneeR = 0.9, hy = 1, he = 0.5 } },
+		{ 1.26, { st = 0, y = -0.2, yaw = -2 * pi, lean = -0.12, twist = 0.1, hipL = 1.75, hipR = 1.6, kneeL = 0.6, kneeR = 0.4, gx = -0.35, gy = -0.35, gz = -1.25, hy = 1.35, he = 0.1 } },
+		{ 1.42, { y = 0.1, lean = 0.22, roll = -0.08, hipL = 1.45, hipR = 1.5, kneeL = 1.1, kneeR = 1.3, he = 0.25 } },
+		{ 1.62, { y = 0, lean = 0.1, roll = 0.09, turn = 0.35, neck = -0.2 } },
+		{ 1.82, { roll = -0.06, turn = -0.35, neck = 0.1 } },
+		{ 1.98, { roll = 0.02, turn = 0.2, neck = -0.1 } },
+		-- Вешает сковороду и встряхивает головой.
+		{ 2.2, { x = -0.2, roll = 0.26, twist = 0.42, lean = 0.14, turn = 0, neck = 0, armL = 0.5, foldL = 0.3, armR = 0.7, foldR = 0.6 } },
+		{ 2.5, { x = 0, roll = 0, twist = 0, lean = 0.05, hipR = 1.35, kneeL = 1.2, kneeR = 1.05, armL = 0.9, foldL = 0.7, armR = 1.2, foldR = 1.2 } },
+		{ 2.8, { own = 0 } },
+	}), sit = 1.02, back = 2.3, over = 2.8 },
+}
+
+---------------------------------------------------------------------------
+-- Сцена
+---------------------------------------------------------------------------
+type Scene = {
+	id: number, guest: boolean, a: number, q: number, w: number?, p: number, qc: number, kind: string, done: boolean, -- a: с начала замаха хранителя, p: в какой миг нажал, qc: когда касание
+	did: { [string]: boolean }, from: Start?, last: { number }, before: { number }, dt: number, freeze: number, rock: any, dropped: boolean, struck: boolean,
+}
+local now: Scene? = nil
+local kit: { pan: Model, parts: { { part: BasePart, rest: CFrame } }, deck: Deck, dents: { { model: Model, at: CFrame, t: number } } }? = nil
+local body: any = nil -- то, что нужно решателю рук: { pal, mark, dt }
+local pan = CFrame.identity -- где сковорода
+local eyes = { yaw = 0, pitch = 0, yv = 0, pv = 0 }
+local clock = 0
+
+local function once(c: Scene, name: string): boolean
+	if c.did[name] then
+		return false
+	end
+	c.did[name] = true
+	return true
+end
+
+function Pan.begin(sled: string)
+	Pan.finish()
+	local model = Rig.static("mate_pan", nil, CFrame.identity, nil, Rig.root)
+	local parts = {}
+	for _, p in model:GetChildren() do
+		if p:IsA("BasePart") then
+			table.insert(parts, { part = p, rest = CFrame.new(p.Position * SIZE) * p.CFrame.Rotation })
+			p.Size *= SIZE
+		end
+	end
+	kit = { pan = model, parts = parts, deck = DECK[sled] or DECK.sled_start, dents = {} }
+end
+function Pan.finish()
+	local k = kit
+	if k then
+		k.pan:Destroy()
+		for _, d in k.dents do
+			d.model:Destroy()
+		end
+	end
+	PanRock.clear()
+	kit, now, body, Guard.near = nil, nil, nil, nil
+end
+-- Идёт ли сцена: друг занят, снежков не кидает.
+function Pan.on(): boolean
+	return now ~= nil and not (now :: Scene).done
+end
+function Pan.q(): number?
+	return if now then (now :: Scene).q else nil
+end
+-- Для замеров (tools/preview/pannum.py): где что сейчас.
+function Pan.probe(): any
+	return if now then { c = now, pan = pan, limbs = body.mark.limbs, held = body.held, rock = { PanRock.where() } } else nil
+end
+-- Можно ли сейчас бить.
+function Pan.ready(): boolean
+	local c = now
+	return c ~= nil and c.guest and c.w == nil and c.q > -1.2
+end
+-- С какой скоростью идёт картинка у друга: в точный удар замедляется и на касании встаёт.
+function Pan.rate(): number
+	local c = now
+	local w = c and c.w
+	if not c or not w or not c.guest or c.kind == "miss" then
+		return 1
+	end
+	if w < W then
+		return if c.kind == "face" then 0.34 else 0.8
+	elseif c.freeze > 0 then
+		return 0.03
+	end
+	return if c.kind == "face" then 0.3 + 0.7 * ease((w - W - 0.06) / 0.35) else 1
+end
+-- Друг нажал. Отдаёт, чем ответил: это уходит на сервер.
+function Pan.press(): number?
+	local c = now
+	if not c or not Pan.ready() then
+		return nil
+	end
+	local t = c.q + Foe.HIT
+	local kind = Foe.judge(t)
+	c.kind = if kind == Foe.FACE then "face" elseif kind then "side" else "miss"
+	Pan.swing(c)
+	return kind
+end
+function Pan.swing(c: Scene)
+	c.w, c.p = 0, c.q
+	c.qc = if c.kind == "miss" then c.q + W elseif c.guest then clamp(c.q + W, -0.05, 0.08) else 0
+	local v = {}
+	for i, x in c.last do
+		v[i] = if c.dt > 0 then (x - c.before[i]) / c.dt else 0
+	end
+	c.from = { at = table.clone(c.last), v = v }
+	Sound.play("snow_throw", 0.7, 0.9)
+end
+
+-- Часы сцены. Зовётся после физики, до хранителя и друга. dt уже с замедлением.
+function Pan.tick(dt: number, s: Sim.State, guest: boolean)
+	clock += dt
+	local f: Foe.Foe? = s.foe
+	local c = now
+	if f and kit and (not c or c.id ~= f.id) and not f.over and f.t < 1 then
+		PanRock.clear()
+		c = {
+			id = f.id, guest = guest, a = f.t, q = f.t - (if guest then Foe.HIT else Foe.END), w = nil, p = 0, qc = 0, kind = "", done = false,
+			did = {}, from = nil, last = BEFORE[1][2], before = BEFORE[1][2], dt = 0, freeze = 0, rock = nil, dropped = false, struck = false,
+		} :: Scene
+		now = c
+		body = { mark = { fast = 10.4 } } -- сустав не крутится быстрее, чем рука живого человека
+	end
+	if not c then
+		return
+	end
+	if s.caught then -- поймали посреди броска: дальше своя сцена
+		c.done = true
+		Guard.near = nil
+		PanRock.clear()
+		return
+	end
+	local w = c.w
+	if c.freeze > 0 then
+		c.freeze -= dt / 0.03
+	end
+	if f and not w and c.id == f.id then
+		-- Пока не ударил, часы идут за правилами, без скачков.
+		local goal = f.t - (if c.guest then Foe.HIT else Foe.END)
+		c.q += dt
+		c.q += clamp((goal - c.q) * 0.2, -0.4 * dt, 0.6 * dt)
+	elseif w then
+		local to = w + dt
+		if w < W and to >= W then
+			to = W -- кадр касания есть всегда
+			c.freeze = if c.guest and c.kind == "face" then 0.1 elseif c.kind == "miss" then 0 else 0.05
+		end
+		c.w = to
+		c.q = if c.kind ~= "miss" and to <= W then c.p + (c.qc - c.p) * to / W elseif c.kind ~= "miss" then c.qc + to - W else c.q + (to - w)
+	else
+		c.q += dt
+	end
+	c.a += dt
+	if not c.w then
+		if not c.guest then
+			local back = if f and c.id == f.id then f.back else nil
+			if back and c.q >= -W then
+				c.kind = if back == Foe.FACE then "face" else "side"
+				Pan.swing(c)
+			end
+		end
+		if not c.w and c.q > (if c.guest then Foe.OPEN - W else 0.02) then
+			c.kind = "miss" -- не ударил: глыба чиркнула по сковороде, и его закрутило
+			c.did.late = true
+			Pan.swing(c)
+		end
+	end
+	Guard.near = if c.q < 0.75 and c.kind ~= "miss" or c.q < 0.3 then 46 else nil
+	if c.w and c.w > ACTS[c.kind].over then
+		c.done = true
+	end
+	PanRock.tick(c, dt, s, f)
+	if c.done and not PanRock.busy() and not s.foe then
+		now = nil
+	end
+end
+
+local function panTurn(hy: number, he: number, fr: number): CFrame
+	local dir = V3(-sin(hy) * cos(he), sin(he), -cos(hy) * cos(he))
+	local n = V3(cos(hy), 0, -sin(hy)) -- куда смотрит дно
+	return CFrame.fromMatrix(Vector3.zero, dir:Cross(-n), dir, -n) * A(0, fr, 0)
+end
+local function place(at: CFrame)
+	local k = kit
+	if not k then
+		return
+	end
+	pan = at
+	for _, p in k.parts do
+		p.part.CFrame = at * p.rest
+	end
+	for _, d in k.dents do
+		d.model:PivotTo(at * d.at)
+	end
+end
+-- Сковорода висит на борту слева от друга, ручкой к нему.
+local function hung(party: any): CFrame
+	local d = (kit :: any).deck :: Deck
+	local dir = V3(0, -cos(d.lean), -sin(d.lean))
+	local n = V3(1, 0, 0)
+	local swing = 0.05 * sin(clock * 9) * clamp((party.dipV or 0) / 4, -1, 1) + 0.03 * sin(clock * 5.3)
+	return party.frame * CFrame.new(d.rest) * A(swing, 0, 0) * CFrame.fromMatrix(Vector3.zero, dir:Cross(-n), dir, -n)
+end
+-- Середина дна и куда оно смотрит.
+function Pan.face(): (Vector3, Vector3)
+	local at = pan * CFrame.new(0, DISK, -0.35)
+	return at.Position, at.LookVector
+end
+function Pan.dent()
+	local k = kit
+	if not k then
+		return
+	end
+	local n = #k.dents
+	if n < 14 then
+		local r, a = if n == 0 then 0.1 else 0.55 + 0.85 * ((n * 0.37) % 1), n * 2.4
+		local model = Rig.static("mate_dent", nil, CFrame.identity, nil, Rig.root)
+		for _, p in model:GetChildren() do
+			if p:IsA("BasePart") then
+				local rest = p.CFrame
+				p.Size *= SIZE
+				p.CFrame = CFrame.new(rest.Position * SIZE) * rest.Rotation
+			end
+		end
+		table.insert(k.dents, { model = model, at = CFrame.new(r * cos(a), DISK + r * sin(a), -0.36) * A(0, 0, a), t = 0 })
+	end
+end
+
+-- Друг. sit: поза и место, если бы сцены не было. Отдаёт true, если тело поставил сам.
+function Pan.pose(d: Double.Double, dt: number, sit: Film.Flat, root: CFrame, party: any, s: Sim.State): boolean
+	local c, k = now, kit
+	if not k then
+		return false
+	elseif not c or c.done then
+		place(hung(party))
+		return false
+	end
+	local w = c.w
+	local how = if w then ACTS[c.kind] else nil
+	local p = if how and w then read(how.keys, w, c.from) else read(BEFORE, c.q)
+	c.before, c.last, c.dt = c.last, p, dt
+	local function v(name: string): number
+		return p[AT[name]]
+	end
+	local own, st = clamp(v("own"), 0, 1), clamp(v("st"), 0, 1)
+	local seat: CFrame = party:hindFrame() * A(0, pi, 0)
+	local hind: Vector3 = party.hind
+	local deck = k.deck
+	local up = deck.feet.Y + Kit.STANDS - hind.Y
+	-- Тело: сидя на своём месте, стоя над ногами.
+	local at = seat * CFrame.new(v("x"), st * up + v("y"), -(deck.feet.Z - hind.Z) * st + v("z")) * A(0, v("yaw"), 0) * A(v("pitch"), 0, v("roll"))
+	local pose: any = table.move(p, 1, 14, 1, {} :: { number })
+	pose[15], pose[16] = 0, 0
+	-- Дышит и держит равновесие: ни одна поза не стоит на месте.
+	local e = 0.35 + 0.65 * st
+	at *= CFrame.new(0.05 * e * sin(clock * 3.1), 0.045 * e * sin(clock * 5.3 + 1), 0) * A(0.014 * sin(clock * 4.1), 0.02 * sin(clock * 2.7 + 2), 0.018 * sin(clock * 3.7))
+	pose[11] += 0.03 * sin(clock * 5.3)
+
+	-- Взгляд: на лапу, на сковороду, на глыбу. Голова ведёт, тело за ней.
+	local chest = at * CFrame.new(0, 1.2, 0)
+	local see = PanRock.look(c)
+	if not w and c.q > -2.1 and c.q < -1.84 then
+		see = pan.Position
+	elseif w and how and (w > how.sit + 0.3 and w < how.back or c.kind == "face" and w > 1 and w < 1.25) then
+		see = (pan * CFrame.new(0, DISK * 0.6, 0)).Position
+	end
+	local dizzy = w ~= nil and c.kind == "miss" and w > 0.2 and w < 2.1
+	local rel = at:VectorToObjectSpace(see - chest.Position)
+	local wantYaw = clamp(math.atan2(-rel.X, -rel.Z), -1.35, 1.35)
+	local wantPitch = clamp(math.atan2(rel.Y, Vector2.new(rel.X, rel.Z).Magnitude), -0.75, 0.75)
+	if dizzy then
+		wantYaw, wantPitch = v("turn") - 0.5 * gate(w :: number, 0.2, 0.9, 0.15), v("neck")
+	end
+	local steps = max(1, math.ceil(dt * 120))
+	for _ = 1, steps do
+		local h = dt / steps
+		eyes.yv += ((wantYaw - eyes.yaw) * 400 - eyes.yv * 34) * h
+		eyes.yaw += eyes.yv * h
+		eyes.pv += ((wantPitch - eyes.pitch) * 400 - eyes.pv * 34) * h
+		eyes.pitch += eyes.pv * h
+	end
+	pose[13] = clamp(eyes.yaw, pose[14] - 1.2, pose[14] + 1.2)
+	pose[12] = clamp(eyes.pitch + pose[11], -0.7, 0.85)
+
+	pose = Kit.mix(sit, pose, own)
+	at = root:Lerp(at, own)
+	local solver = body
+	solver.pal, solver.dt = d, dt
+	Film.put(d, pose, nil, at)
+
+	-- Сковорода: висит, вынута по дуге, в руках, обратно.
+	local j: any = d.joints
+	local trunk = at
+	if j.Root and j.Waist then
+		trunk = at * j.Root.motor.C0 * j.Root.motor.C1:Inverse() * j.Waist.motor.C0 * j.Waist.motor.C1:Inverse()
+	end
+	local level = seat * A(0, v("yaw"), 0)
+	local hand = CFrame.new(trunk * V3(v("gx"), v("gy"), v("gz"))) * level.Rotation * panTurn(v("hy"), v("he"), v("fr"))
+	local rest = hung(party)
+	local out = if w and how then 1 - ease((w - how.back + 0.34) / 0.34) else ease((c.q + 1.86) / 0.4)
+	local where = rest:Lerp(hand, out)
+	where += seat:VectorToWorldSpace(V3(-0.9, 0.5, -0.3)) * sin(pi * out) -- наружу, а не сквозь борт и колени
+	place(where)
+
+	local function grip(limb: string, soft: number)
+		Kit.hold(solver, limb, "pan", where * GRIPS[limb], { soft = soft })
+	end
+	local q = c.q
+	if w and how then
+		if w < how.back + 0.05 then
+			grip("LH", 0.12)
+		end
+		local free = c.kind == "face" and w > 1.2 and w < how.sit + 0.05 or c.kind == "miss" and w > 1.1
+		if not free and w < how.sit + 0.35 then
+			grip("RH", 0.14)
+		end
+	else
+		if q > -2.1 then
+			grip("LH", 0.22)
+		end
+		if q > -1.98 and q < -1.58 then
+			Kit.hold(solver, "RH", "seat", seat * V3(1.45, -1.02, 0.35), { soft = 0.16 })
+		elseif q > -1.28 then
+			grip("RH", 0.2)
+		end
+	end
+	-- Ноги: шагнул левой, потом правой. В обороте стоит на правой, левая летит следом.
+	local down = if w and how then w > how.sit + (if c.kind == "miss" then 0 else 0.1) else false
+	local spin = w ~= nil and c.kind == "miss" and w > 0.2 and w < 0.86
+	local function foot(limb: string, side: number)
+		Kit.hold(solver, limb, "deck", party.frame * V3(-side * deck.feet.X, deck.feet.Y, deck.feet.Z), { up = party.frame.UpVector, soft = 0.17, lift = 0.5 })
+	end
+	if not down then
+		if (w or q > -1.5) and not spin then
+			foot("LF", -1)
+		end
+		if w or q > -1.42 then
+			foot("RF", 1)
+		end
+	end
+	solver.held = table.clone(solver.mark.holds or {})
+	Kit.limbs(solver, at)
+	local face, n = Pan.face()
+	PanRock.touch(c, face, n, s)
+	Pan.beats(c, party, d)
+	return true
+end
+
+-- Толчки саней, снег и звук по ходу сцены.
+function Pan.beats(c: Scene, party: any, d: Double.Double)
+	local w = c.w
+	if not w then
+		if c.q > -1.34 and once(c, "up") then
+			party.dipV -= 5 -- встал: сани просели
+			Sound.play("creak", 1.5, 0.35)
+		end
+		return
+	end
+	local how = ACTS[c.kind]
+	if c.kind == "miss" then
+		if w > 1.24 and once(c, "plop") then
+			party.dipV -= 9
+			Fx.shake(if c.guest then 2 else 0.8)
+			Sound.play("land", 0.8, 0.8)
+		end
+	else
+		if w >= W and once(c, "bong") then
+			local true_ = c.kind == "face"
+			local at, n = Pan.face()
+			party:bump(1, if true_ then 0.4 else 0.25)
+			party.dipV -= if true_ then 13 else 8
+			Fx.shake(if c.guest then (if true_ then 4 else 2.5) else 1.4)
+			Fx.burst(CFrame.new(at + n * 0.6), if true_ then 26 else 14, { color = Color3.new(1, 1, 1), size = 2.2, life = 0.5, speed = 34, smoke = true, gravity = 14 })
+			Sound.play("smash", if true_ then 1.5 else 1.9, 1)
+			Pan.dent()
+		end
+		if w > how.sit + 0.36 and once(c, "sat") then
+			party.dipV -= 5
+		end
+	end
+	if w > how.back - 0.02 and once(c, "hung") then
+		Sound.play("click", 0.6, 0.6)
+	end
+end
+
+---------------------------------------------------------------------------
+-- Хранитель и камера
+---------------------------------------------------------------------------
+-- Хранитель уже встал в кадре: глыба ложится ему в лапу.
+function Pan.after()
+	if now then
+		PanRock.inHand(now)
+	end
+end
+function Pan.guard(rig: Rig.Rig, o: any)
+	local c = now
+	if c and not (c.q > 2.2) and rig == Guard.rig then
+		PanRock.guard(c, rig, o)
+	end
+end
+
+-- Камера друга поверх обычной: чуть выше на замахе, в точный удар облёт вбок.
+local cine = 0
+function Pan.view(dt: number, view: CFrame, fov: number, s: Sim.State, party: any): (CFrame, number)
+	local c = now
+	if not c or c.done and cine <= 0.001 then
+		cine = 0
+		return view, fov
+	end
+	local base = Path.frame(s.d, s.x, 0)
+	local w = c.w
+	-- Отъехала, чтобы друг во весь рост и хранитель с глыбой были в кадре.
+	local over = if w then ACTS[c.kind].sit else 0
+	local wide = ease((c.q + 2.2) / 0.8) * (if w then 1 - ease((w - over) / 0.8) else 1)
+	if wide > 0 then
+		view = view:Lerp(CFrame.lookAt(base * V3(-5.6, 13.6, -9), base * V3(1.2, 13.4, 30)), wide)
+		fov += (66 - fov) * wide
+	end
+	local go = 0
+	if w and c.kind == "face" then
+		go = ease(w / (W * 0.95)) * (1 - ease((w - 0.68) / 0.5))
+	end
+	cine = go
+	if go > 0 then
+		local ww = w :: number
+		-- Сбоку и чуть спереди: сковорода и глыба в профиль, потом взгляд уходит за глыбой к морде.
+		local fly = ease((ww - W - 0.05) / 0.42)
+		local friend = base * V3(1, 10.2, 5.5)
+		local prey = PanRock.look(c)
+		local aim = friend:Lerp(prey, 0.6 * fly)
+		local eye = base * V3(-11.5 - 1.5 * fly, 10.6 + 2.4 * fly, 2.2 - 9 * fly)
+		local shot = CFrame.lookAt(eye, aim)
+		-- Летит по дуге вокруг друга, а не по прямой.
+		local mid = view.Position:Lerp(eye, go) + base:VectorToWorldSpace(V3(-3 * sin(pi * go), 0, -2 * sin(pi * go)))
+		view = CFrame.new(mid) * view.Rotation:Lerp(shot.Rotation, go)
+		fov += (50 + 14 * fly - fov) * go
+	end
+	return view, fov
+end
+-- Каюр: короткий взгляд назад, пока дорога пуста.
+function Pan.back(dt: number, view: CFrame, fov: number, s: Sim.State): (CFrame, number)
+	local c = now
+	if not c or c.guest or c.kind ~= "face" and c.w or not (s.foe and (s.foe :: Foe.Foe).back == Foe.FACE) and not c.w then
+		return view, fov
+	end
+	local k = ease((c.q + 0.5) / 0.42) * (1 - ease((c.q - 0.62) / 0.6))
+	if k <= 0 then
+		return view, fov
+	end
+	local base = Path.frame(s.d, s.x, 0)
+	local side = -Guard.side
+	local fly = ease((c.q - 0.03) / 0.4)
+	local eye = base * V3(15 * side, 13, -7)
+	local aim = (base * V3(0, 10, 7)):Lerp(PanRock.look(c), 0.7 * fly)
+	local shot = CFrame.lookAt(eye, aim)
+	-- Обходит сани сбоку и всё время смотрит на них.
+	local a, b = base:PointToObjectSpace(view.Position), base:PointToObjectSpace(eye)
+	local ra, rb = Vector2.new(a.X, a.Z).Magnitude, Vector2.new(b.X, b.Z).Magnitude
+	local wa, wb = math.atan2(a.X, a.Z), math.atan2(b.X, b.Z)
+	local turn, r = wa + (wb - wa) * k, ra + (rb - ra) * k
+	local at = base * V3(sin(turn) * r, a.Y + (b.Y - a.Y) * k, cos(turn) * r)
+	local near = CFrame.lookAt(at, base * V3(0, 8, 0))
+	local one, two = ease(k * 2), ease(k * 2 - 1)
+	return CFrame.new(at) * view.Rotation:Lerp(near.Rotation, one):Lerp(shot.Rotation, two), fov + (62 - fov) * k
+end
+
+return Pan
