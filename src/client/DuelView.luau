@@ -325,7 +325,6 @@ local function react(s: Side, state: Sim.State, events: { Sim.Event })
 			DuelTrack.take(s.i, item.id, own)
 			play(if e.kind == "rage" then "nitro" else "egg")
 			if own then
-				Hud.pop(L.t(e.kind), e.kind ~= "rage")
 				shake(if e.kind == "rage" then 3 else 0)
 			end
 		elseif (e.kind == "smash" or e.kind == "crash" or e.kind == "shield") and item then
@@ -341,8 +340,6 @@ local function react(s: Side, state: Sim.State, events: { Sim.Event })
 				if own then
 					Hud.flash("FF3D4F")
 				end
-			elseif e.kind == "shield" and own then
-				Hud.pop(L.t("shield"), true)
 			end
 		elseif e.kind == "boost" or e.kind == "nitro" then
 			play(e.kind)

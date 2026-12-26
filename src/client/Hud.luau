@@ -574,10 +574,7 @@ local function buildRide()
 	refs.runCoins = Ui.text(safe, "0", UDim2.new(1, -84, 0, -4), UDim2.fromOffset(240, 48), 42, { anchor = V2(1, 0), align = RIGHT, over = true })
 	refs.runEggs = Ui.text(safe, "", UDim2.new(1, -84, 0, 54), UDim2.fromOffset(240, 40), 34, { anchor = V2(1, 0), align = RIGHT, over = true })
 	-- Серия близких проездов.
-	refs.combo = Ui.panel(safe, UDim2.new(1, -20, 0, 116), UDim2.new(), C.orange, V2(1, 0), "plank")
-	refs.combo.Rotation = 3
-	refs.comboText = Ui.text(refs.combo, "", UDim2.new(), UDim2.new(1, 0, 0, 48), 30)
-	refs.comboCoins = Ui.text(refs.combo, "", UDim2.fromOffset(0, 42), UDim2.new(1, 0, 0, 24), 20, { color = C.yellow })
+	refs.combo = Ui.text(safe, "", UDim2.new(1, -84, 0, 98), UDim2.fromOffset(240, 30), 26, { anchor = V2(1, 0), align = RIGHT, over = true, color = C.yellow })
 	refs.comboScale = Ui.scale(refs.combo)
 	-- Рывок и прыжок. Рывок наливается цветом снизу, пока копятся силы.
 	local nitro = big(ride, L.t("mush"), "Shift", "rush", 0, UDim2.new(1, -26, 1, -24), 160, C.slate, function()
@@ -593,9 +590,6 @@ local function buildRide()
 	refs.jump = big(ride, L.t("jump"), "Space", "arrow", -90, UDim2.new(1, -200, 1, -24), 118, C.blue, function()
 		Controls.jump = true
 	end)
-	refs.rideHint = Ui.panel(ride, UDim2.new(0.5, 0, 1, -40), UDim2.fromOffset(0, 54), C.yellow, V2(0.5, 1))
-	refs.rideHintText = Ui.text(refs.rideHint, "", UDim2.new(), UDim2.new(1, 0, 1, -5), 26, { color = Ui.INK })
-	refs.rideHint.Visible = false
 	-- Опасность: красные зубья с краёв экрана, чем ближе хранитель, тем глубже.
 	for i, at in { V2(0, -1), V2(0, 1), V2(-1, 0), V2(1, 0) } do
 		local flat = at.X == 0
@@ -1006,11 +1000,10 @@ end
 ---------------------------------------------------------------------------
 -- Заезд
 ---------------------------------------------------------------------------
-local waiting: { any }? = nil -- крупная надпись ждёт, пока уйдёт урок или вывеска
 local function boarded(): boolean
 	return popsTop:FindFirstChildWhichIsA("ImageLabel") ~= nil
 end
-local wasReady, hintUntil, chaser = false, 0, 0
+local wasReady, chaser = false, 0
 local glow = 0 -- сила красных краёв сейчас
 local gone = 0 -- насколько приборы убраны за верхний край
 local steady = false -- камера встала за санями
@@ -1032,9 +1025,8 @@ function Hud.runStart(s: any, intro: boolean, duel: boolean?)
 	end
 	chaser, glow, gone = 0, 0, 0
 	wasReady = false
-	steady, waiting = false, nil
+	steady = false
 	Hud.combo(0)
-	refs.rideHint.Visible = false
 end
 
 -- Слой поверх заезда и кнопки, на которые показывает обучение.
@@ -1071,13 +1063,14 @@ function Hud.coin()
 	refs.runCoins.TextSize = 50
 end
 
--- Серия близких проездов: растёт число и множитель монет.
+function Hud.egg()
+	refs.runEggs.TextSize = 50
+end
+
+-- Серия близких проездов: множитель монет мелко под добычей.
 function Hud.combo(n: number)
-	local text, coins = if n > 1 then L.t("combo", n) else L.t("close"), if n > 1 then L.t("combo_coins", L.num(Balance.comboMult(n))) else ""
-	refs.combo.Visible = n > 0
-	refs.comboText.Text, refs.comboCoins.Text = text, coins
-	refs.combo.Size = UDim2.fromOffset(math.max(Ui.wide(text, 30), Ui.wide(coins, 20)) + 48, if n > 1 then 78 else 56)
-	Ui.paint(refs.combo, if n > 9 then C.red elseif n > 4 then C.pink else C.orange)
+	refs.combo.Visible = n > 1
+	refs.combo.Text = L.t("combo_coins", L.num(Balance.comboMult(n)))
 	refs.comboScale.Scale = 1.25
 end
 
@@ -1103,9 +1096,6 @@ function Hud.run(s: any, dt: number, start: boolean)
 			Ui.tween(button, 0.4, { Position = UDim2.new(1, x, 1, -24) }, Enum.EasingStyle.Quad)
 		end
 	end
-	if waiting and not boarded() then
-		Hud.pop(waiting[1], false, waiting[2])
-	end
 	refs.comboScale.Scale += (1 - refs.comboScale.Scale) * math.min(1, dt * 9)
 	-- Плашки встают в ряд, без дыр.
 	refs.shields.Visible, refs.magnet.Visible = s.shields > 0, s.magnet > 0
@@ -1124,6 +1114,7 @@ function Hud.run(s: any, dt: number, start: boolean)
 	end
 	refs.runEggs.Visible = share == nil
 	refs.runCoins.TextSize += (42 - refs.runCoins.TextSize) * math.min(1, dt * 10)
+	refs.runEggs.TextSize += (34 - refs.runEggs.TextSize) * math.min(1, dt * 6)
 	refs.runEggs.Text = `{math.min(#s.eggs, s.stats.basket)}/{s.stats.basket}` .. (if #s.eggs > s.stats.basket then ` +{#s.eggs - s.stats.basket}` else "")
 	refs.runEggs.TextColor3 = if #s.eggs >= s.stats.basket then C.yellow else Ui.WHITE
 	refs.chase.Visible = not s.intro and not hushed and not bare
@@ -1161,20 +1152,12 @@ function Hud.run(s: any, dt: number, start: boolean)
 	if ready ~= wasReady then
 		wasReady = ready
 		refs.energyFill.ImageColor3 = if ready then C.red else C.orange
-		if ready and State.data and State.data.runs > 1 and State.data.runs < 6 then
-			refs.rideHintText.Text = L.t("hint_nitro")
-			refs.rideHint.Size, refs.rideHint.Visible = UDim2.fromOffset(Ui.wide(refs.rideHintText.Text, 26) + 52, 54), true
-			hintUntil = s.t + 4
-		end
 	end
 	local egg = refs.rideSafe:FindFirstChild("Egg")
 	if egg then
 		egg.Visible = share == nil
 	end
 	refs.nitro.scale.Scale = if s.energy >= 1 then 1 + 0.05 * math.sin(s.t * 9) elseif ready then 1 else 0.92
-	if s.t > hintUntil then
-		refs.rideHint.Visible = false
-	end
 	-- Полосы скорости.
 	local power = if s.caught then 0 elseif s.nitro > 0 then 1 elseif s.boost > 0 then 0.6 else math.clamp((s.v - 110) / 160, 0, 0.35)
 	for _, line in lines do
@@ -1195,7 +1178,7 @@ function Hud.run(s: any, dt: number, start: boolean)
 	end
 end
 
--- Надпись над санями: одна за раз, новая сменяет старую. small: короткая и мельче. pic: наклейка рядом.
+-- Мелкая строка сбоку, одна за раз: в заезде слева под приборами, иначе вверху по центру. Дорогу не закрывает. pic: наклейка рядом.
 local shown: Frame? = nil
 local function clearPop()
 	if shown then
@@ -1204,34 +1187,21 @@ local function clearPop()
 	end
 end
 function Hud.hush() -- сцена началась: слова заезда уходят
-	waiting = nil
 	clearPop()
 end
--- В заезде говорит что-то одно: пока висит урок или вывеска мира, крупное слово ждёт, мелкое пропускается.
-function Hud.pop(text: string, small: boolean?, pic: string?)
-	if ride.Visible and boarded() then
-		waiting = if small then waiting else { text, pic }
-		return
-	end
-	waiting = nil
+function Hud.pop(text: string, pic: string?)
 	clearPop()
-	local px = if small then 34 else 60
-	local f = Ui.box(pops, UDim2.new(0.5, 0, 0, popsTop.Position.Y.Offset + LOW + 140), UDim2.fromOffset(Ui.wide(text, px) + 40, 90), V2(0.5, 0.5))
-	f.Rotation = -3
+	local side, top = ride.Visible, popsTop.Position
+	local wide = Ui.wide(text, 24) + (if pic then 60 else 16)
+	local f = Ui.box(pops, if side then UDim2.new(0, top.X.Offset + 24, 0, top.Y.Offset + 160) else UDim2.new(0.5, 0, 0, top.Y.Offset + LOW + 20), UDim2.fromOffset(wide, 44), if side then nil else V2(0.5, 0))
 	shown = f
-	Ui.text(f, text, UDim2.new(), UDim2.fromScale(1, 1), px, { over = true, color = if small then nil else C.yellow })
 	if pic then
-		Ui.sticker(f, pic, UDim2.new(0, -52, 0.5, 0), UDim2.fromOffset(136, 136))
+		Ui.sticker(f, pic, UDim2.new(0, 22, 0.5, 0), UDim2.fromOffset(44, 44))
 	end
-	local scale = Ui.scale(f, if Env.test then 1 else 0.6)
-	Ui.tween(scale, 0.2, { Scale = 1 })
-	task.delay(if small then 0.7 else 1.2, function()
+	Ui.text(f, text, UDim2.fromOffset(if pic then 52 else 0, 0), UDim2.new(1, if pic then -52 else 0, 1, 0), 24, { over = true, align = if side then LEFT else nil })
+	task.delay(1.4, function()
 		if shown == f then
-			Ui.tween(scale, 0.16, { Scale = 0.01 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-			task.wait(0.17)
-			if shown == f then
-				clearPop()
-			end
+			clearPop()
 		end
 	end)
 end
@@ -1260,34 +1230,13 @@ local function taken(): number
 	local board = boarded()
 	return (if chase or board then popsTop.Position.Y.Offset else 0) + (if chase then LOW else 0) + (if board then 100 else 0)
 end
--- Урок или вывеска, пока ответ ещё висит, встаёт под ним. y: её обычное место. Карточка сверху одна: урок снимает вывеску.
-local sign: ImageLabel? = nil
+-- Урок, пока ответ ещё висит, встаёт под ним. y: его обычное место.
 function Hud.under(y: number): number
 	clearPop()
-	if sign then
-		sign:Destroy()
-		sign = nil
-	end
 	for _, f in pops:GetChildren() do
 		y = math.max(y, ((f:GetAttribute("Low") :: number?) or 0) + 6 - popsTop.Position.Y.Offset)
 	end
 	return y
-end
-
--- Новый мир: его имя на карточке цвета его яйца.
-function Hud.zone(index: number)
-	local y = Hud.under(LOW + 4)
-	if boarded() then
-		return -- висит урок, он важнее: этот мир уже был назван слева сверху на подъезде
-	end
-	local id = Zones.list[index].id
-	local name = L.t("z_" .. id)
-	local f = Ui.panel(popsTop, UDim2.new(), UDim2.fromOffset(Ui.wide(name, 48) + 176, 88), Ui.EGG["egg_" .. id], V2(0.5, 0))
-	sign = f
-	Ui.rays(f, UDim2.fromOffset(60, 40), 0.2)
-	Ui.sticker(f, "egg_" .. id, UDim2.fromOffset(62, 38), UDim2.fromOffset(124, 124)).Rotation = -6
-	Ui.title(f, name, UDim2.new(0, 126, 0.5, -3), 48, V2(0, 0.5))
-	task.spawn(hang, f, UDim2.new(0.5, 0, 0, y), UDim2.new(0.5, 0, 0, -200), 1.7)
 end
 
 -- Сцена у ворот: приборы убраны, число на замке. Подпись снизу говорит, что сцену можно пропустить.
@@ -1333,7 +1282,7 @@ function Hud.fade(act: () -> ())
 	Ui.tween(cover, 0.35, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
 end
 
--- Награда висит вверху экрана, в заезде справа под монетами. Сообщение под ней, а если открыто окно или лист итога, у его нижнего края: там кнопок нет.
+-- Награда висит вверху экрана, из заезда ждёт его конца. Сообщение под ней, а если открыто окно или лист итога, у его нижнего края: там кнопок нет.
 local prize: ImageLabel? = nil -- карточка награды, пока висит
 -- Короткое сообщение, одно на экране. Новое сменяет старое и заметно подпрыгивает, даже если слова те же.
 -- news: новость не сбивает ответ на нажатие, а ждёт, пока он уйдёт. Из нескольких остаётся последняя.
@@ -1385,8 +1334,8 @@ function Hud.prize(title: string, item: string, text: string)
 	end
 	prizing = true
 	while #prizes > 0 do
-		-- В сцене вылупления и на тренировке остальные экраны выключены: доска подождёт конца.
-		while World.indoors or not (Env.gui :: any).Pops.Enabled do
+		-- В заезде награда закрывала бы дорогу, а в сцене вылупления и на тренировке экраны выключены: доска подождёт конца.
+		while World.indoors or ride.Visible or not (Env.gui :: any).Pops.Enabled do
 			task.wait(0.3)
 		end
 		local row = table.remove(prizes, 1) :: { string }
@@ -1400,9 +1349,6 @@ function Hud.prize(title: string, item: string, text: string)
 			Sound.play("win")
 		end
 		local rest, away = UDim2.new(0.5, 0, 0, 12), UDim2.new(0.5, 0, 0, -200)
-		if ride.Visible then
-			f.AnchorPoint, rest, away = V2(1, 0), UDim2.new(1, -20, 0, 270), UDim2.new(1, 500, 0, 270)
-		end
 		-- Сообщение пришло раньше доски: уступает ей место.
 		local note = toast
 		if note then

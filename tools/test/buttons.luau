@@ -3129,7 +3129,7 @@ local function snow()
 	tap("снежок на трассе", till(function() return find(L.t("snow_throw"), C.gui.Ride) end, 4), function() return heard("Snow.Face", function(m) return m.to == 103 end) end)
 	task.wait(4) -- после снеговика и броска в меня пять секунд не попасть
 	says("Snow.Throw", player.UserId)
-	check("снег в лицо на трассе", till(function() return C.gui:FindFirstChild("SnowFace") and shows(L.t("snow_face", "Olaf"), "Pops") end, 3), screenNow())
+	check("снег в лицо на трассе", till(function() return C.gui:FindFirstChild("SnowFace") end, 3), screenNow())
 	catch()
 	tap("снежки: сдаться", find(L.t("give_up"), C.gui.Over), function() return not RunView.active and find(L.t("camp"), C.gui.Over) end, 4)
 	tap("снежки: в лагерь", find(L.t("camp"), C.gui.Over), function() return not sheet() and go() end)

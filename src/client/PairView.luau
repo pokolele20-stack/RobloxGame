@@ -461,11 +461,7 @@ local function strike(s: Shot, rig: Rig.Rig, p: Vector3)
 		Ammo.hit(rig, dir)
 	end
 	splat(s.spec, rig, if head then s.spec.head else "Body", p, out, math.max(1.3, rig.height * 0.1), if head then 1.1 else 2.6)
-	if s.wild then
-		if not PairView.drive then
-			Hud.pop(L.t("pair_hit"), true, "snow_mitt")
-		end
-	else
+	if not s.wild then
 		landed += 1
 		if landed % Sim.DAZE == 0 then
 			wound(rig, 5, dir)
@@ -473,9 +469,6 @@ local function strike(s: Shot, rig: Rig.Rig, p: Vector3)
 			Sound.play("roar", 1.45, 0.9)
 			Fx.shake(2)
 			Fx.burst(CFrame.new(p.X, floor + 1, p.Z), 24, { color = Color3.new(1, 1, 1), size = 7, life = 0.8, speed = 34, smoke = true })
-			Hud.pop(L.t("pair_stun"), false, "snow_mitt")
-		elseif not PairView.drive then
-			Hud.pop(L.t(if head then "pair_face" else "pair_hit"), true)
 		end
 	end
 	pulse = 1
@@ -707,7 +700,6 @@ function PairView.swerve(side: number)
 		slip = Sway.slip(side)
 		toss = nil
 		Fx.shake(if PairView.drive then 1.2 else 2.6)
-		Hud.pop(L.t(if PairView.drive then "pair_slip" else "pair_hold"), true)
 	end
 end
 

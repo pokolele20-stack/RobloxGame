@@ -10,7 +10,6 @@ local Tape = require(Shared:WaitForChild("Tape"))
 local Balance = require(Shared:WaitForChild("Balance"))
 local Weather = require(Shared:WaitForChild("Weather"))
 local PetData = require(Shared:WaitForChild("PetData"))
-local Eggs = require(Shared:WaitForChild("Eggs"))
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"))
 local Env = require(script.Parent.Env)
 local Rig = require(script.Parent.Rig)
@@ -76,7 +75,6 @@ local film: any = nil -- сцена у закрытых ворот
 local opening: any = nil -- ворота, которые распахнутся перед игроком впервые
 local bigger = 1 -- рост хранителя: во время события йети больше
 local recordAt = 0
-local plaque: number? = nil -- чей мир назвать, когда хранитель вышел
 local HERO_TEAM = "inferno_dragon:normal:16,astral_leviathan:normal:13,spirit_stag:normal:16,storm_wolf:normal:17"
 -- Дикий зверь впереди. out: секунды с тех пор, как пойман или ушёл.
 type Beastie = { rig: Rig.Rig, x: number, gap: number, far: number, ring: Frame, label: TextLabel, board: BillboardGui, pic: string, out: number?, won: boolean, from: number?, hop: Leap.Hop, side: number }
@@ -162,7 +160,6 @@ local function meet(s: Sim.State)
 	local back, fill = Ui.bar(board, UDim2.fromScale(0.5, 0.64), UDim2.fromScale(0.7, 0.18), Ui.RANK[pet.rarity], Vector2.new(0.5, 0))
 	Ui.new("UIStroke", { Thickness = 3, Color = Ui.WHITE, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, back)
 	wild = { rig = rig, x = 0, gap = w.gap * far, far = far, ring = fill, label = label, board = board, pic = w.pet .. ".normal", out = nil, won = false, hop = Leap.new(), side = 0 }
-	Hud.pop(L.t("wild_near"), true)
 	Sound.play("wild")
 end
 
@@ -249,7 +246,7 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	Giants.clear()
 	recordAt = if intro or guest then 0 else (Env.player:GetAttribute("Best") :: number?) or 0
 	tape, saved = Tape.new(), false
-	held, clock, enterAt, tail, glide, gate, plaque = 0, 0, -1, 0, nil, nil, nil
+	held, clock, enterAt, tail, glide, gate = 0, 0, -1, 0, nil, nil
 	flight = false
 	swingSide = 1
 	Guard.side = -1
@@ -528,7 +525,6 @@ local function giant(s: Sim.State, e: Sim.Event)
 	elseif e.kind == "giant_shield" then
 		party:bump(1, 0.4)
 		Sound.play("crash")
-		Hud.pop(L.t("shield"), true)
 		Fx.shake(3)
 	elseif e.kind == "giant_smash" then
 		Sound.play("smash")
@@ -541,7 +537,6 @@ local function giant(s: Sim.State, e: Sim.Event)
 		Sound.play("near", 1.5)
 		Sound.play("level", 1.2, 0.7)
 		Hud.combo(s.combo)
-		Hud.pop(L.t("giant_near"), true, "coin")
 		Fx.burst(party.frame, 26, { color = Color3.fromHex("FFD93D"), color2 = Color3.fromHex("FFFFFF"), size = 2.2, life = 0.7, speed = 34 })
 	end
 end
@@ -564,7 +559,7 @@ local function react(s: Sim.State, events: { Sim.Event })
 				Fx.burst(at, 26, { color = Color3.fromHex("FFF27A"), color2 = Color3.fromHex("FF8AF0"), size = 2.6, life = 0.8, speed = 34 })
 			end
 			Sound.play("egg")
-			Hud.pop(L.t("egg_found"), false, Eggs.forZone(item.zone))
+			Hud.egg()
 			Fx.shake(0.8)
 		elseif e.kind == "near" then
 			Sound.play("near", 1 + math.min(1, (e.value or 1) * 0.06))
@@ -575,25 +570,20 @@ local function react(s: Sim.State, events: { Sim.Event })
 			local caught = wild :: Beastie
 			caught.won = true
 			Sound.play("tame")
-			Hud.pop(L.t("tamed", caught.label.Text), false, caught.pic)
+			Hud.pop(L.t("tamed", caught.label.Text), caught.pic)
 			Hud.flash("B8FF3D")
 			Fx.burst(caught.rig:node("Body"), 40, { color = Color3.fromHex("B8FF3D"), color2 = Color3.fromHex("FFE04A"), size = 3, life = 0.9, speed = 44 })
 			Fx.shake(1.5)
-		elseif e.kind == "escaped" then
-			Hud.pop(L.t("escaped"), true)
 		elseif e.kind == "rage" and item then
 			TrackView.take(item.id, true)
 			Sound.play("nitro")
-			Hud.pop(L.t("rage"))
 			Hud.flash("FF9A3D")
 			Fx.shake(3)
 		elseif (e.kind == "shield_up" or e.kind == "magnet_up") and item then
 			TrackView.take(item.id, true)
 			Sound.play("egg")
-			Hud.pop(L.t(e.kind), true)
 		elseif e.kind == "mud" then
 			Sound.play("land", 0.7)
-			Hud.pop(L.t("mud"), true)
 		elseif e.kind == "bounce" and item then
 			flight = true
 			TrackView.take(item.id)
@@ -609,7 +599,6 @@ local function react(s: Sim.State, events: { Sim.Event })
 			TrackView.take(item.id)
 			Sound.play("vine")
 			party:bump(if s.x > item.x then 1 else -1, 0.5)
-			Hud.pop(L.t("vine"), true)
 		elseif e.kind == "free" then
 			Sound.play("vine", 1.5)
 			Trap.loose(party.frame)
@@ -635,8 +624,6 @@ local function react(s: Sim.State, events: { Sim.Event })
 				Hud.flash("FF3D4F")
 				Guard.roar(0.9)
 				Sound.play("roar", 1.2)
-			else
-				Hud.pop(L.t("shield"), true)
 			end
 		elseif e.kind == "boost" then
 			Sound.play("boost")
@@ -917,7 +904,7 @@ function RunView.update(dt: number)
 			Dive.clear()
 		end
 		Guard.spawn(gate, bigger, s.lead)
-		gate, enterAt, plaque = nil, clock, gate
+		gate, enterAt = nil, clock
 		swingSide = if s.x > 0 then -1 else 1
 		Guard.side = -swingSide
 		camPos, camLook = nil, nil
@@ -931,13 +918,6 @@ function RunView.update(dt: number)
 			party.cower = math.max(party.cower, 0.4 * math.min(u, 1))
 		end
 	end
-	-- Вывеска нового мира ждёт, пока хранитель покажется: морда и рёв ничем не закрыты.
-	if plaque and not glide and clock - enterAt > TURN + Guard.pre + BACK * 0.7 then
-		if phase == "ride" then
-			Hud.zone(plaque)
-		end
-		plaque = nil
-	end
 	local mood: Animator.Mood = "run"
 	if phase == "start" and PairView.active then
 		-- Друга пинком отправляют в сани, и они срываются с места.
@@ -947,7 +927,6 @@ function RunView.update(dt: number)
 		if over then
 			phase = "ride"
 			Controls.read()
-			Hud.pop(L.t("run"))
 			PairView.join(1.6, Path.frame(s.d, s.x, 0))
 		end
 	elseif phase == "start" then
@@ -959,7 +938,6 @@ function RunView.update(dt: number)
 		if clock > turn + BACK then
 			phase = "ride"
 			Controls.read() -- и нажатое до старта тоже
-			Hud.pop(L.t("run"))
 			Fx.shake(1.5)
 		end
 	elseif phase == "ride" and PairView.active and not PairView.drive then

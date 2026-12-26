@@ -75,7 +75,6 @@ local function dig(mark: Rules.Mark, i: number)
 	Fx.shake(0.8)
 	Sound.play("snow_out")
 	Sound.play("coin", 1.2)
-	Hud.pop(L.t("snow_dug", mark.n), true, "snow_legs")
 end
 local function kick(l: Legs, dt: number, gap: number)
 	-- Дрыгают рывками: то замрут, то снова. Сани близко или уже летят, тогда изо всех сил.
@@ -256,7 +255,6 @@ local function face(e: any)
 			task.delay(math.max(0, e.t - COME), function()
 				if on then
 					cover()
-					Hud.pop(L.t("snow_face", e.by), true, "snow_mitt")
 				end
 			end)
 		end
@@ -265,11 +263,6 @@ local function face(e: any)
 		if from then
 			table.insert(shots, { part = Man.ball(1.5), from = from, who = e.to, t = 0 })
 			Sound.play("snow_throw")
-			task.delay(e.t, function()
-				if on then
-					Hud.pop(L.t("snow_got", e.name), true, "snow_mitt")
-				end
-			end)
 		end
 	end
 end

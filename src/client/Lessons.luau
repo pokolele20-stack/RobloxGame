@@ -21,10 +21,8 @@ local Rig = require(script.Parent.Rig)
 local Lessons = {}
 -- Действия, которым учим руками: с какого расстояния замедлять и где время почти стоит, пока игрок не нажмёт.
 local DO: { [string]: { from: number, wait: number } } = { steer = { from = 78, wait = 40 }, jump = { from = 47, wait = 27 }, mush = { from = 64, wait = 22 }, duck = { from = 47, wait = 24 } }
--- Остальное только показываем: чуть замедлить и сказать, что это.
-local SHOW = { roller = "roller", swing = "swing", pulse = "pulse", drop = "drop", mud = "mud", bounce = "bounce", ramp = "ramp", egg = "egg", power = "power", ball = "ball", thin = "thin", fall = "fall", crack = "crack", pit = "pit", column = "column", wheel = "wheel", flame = "flame", cap = "cap", vine = "vine", portal = "portal" }
-local BY_MODEL = { slab = "slab", jelly = "jelly", float = "float" } :: { [string]: string }
-local SHOW_TIME, PATIENCE = 1.7, 9
+-- Больше в заезде ничего не объясняем: карточки про каждую мелочь мешали ехать.
+local PATIENCE = 9
 
 type Lesson = { id: string, item: Track.Item?, real: number, done: boolean }
 local now: Lesson? = nil
@@ -174,10 +172,6 @@ local function look(s: Sim.State, input: Sim.Input)
 		start(s, "giant", nil)
 		return
 	end
-	if s.wild and s.wild.gap < 60 and fresh("wild") then
-		start(s, "wild", nil)
-		return
-	end
 	for index = math.max(0, math.floor(s.d / Track.CHUNK)), math.floor((s.d + 170) / Track.CHUNK) do
 		local items = Sim.chunk(s, index)
 		for _, item in items do
@@ -205,12 +199,6 @@ local function look(s: Sim.State, input: Sim.Input)
 			elseif item.kind == "bar" then
 				if fresh("duck") and far < DO.duck.from and far > DO.duck.wait then
 					start(s, "duck", item)
-					return
-				end
-			else
-				local id = BY_MODEL[item.model or ""] or SHOW[item.kind]
-				if id and fresh(id) and far < 40 + s.v * 0.55 then
-					start(s, id, item)
 					return
 				end
 			end
@@ -251,12 +239,6 @@ function Lessons.update(real: number, s: Sim.State, input: Sim.Input): number
 			local safe = g ~= nil and Strike.clear(g, s.lane * LANE, 0.5)
 			want = if safe then 0.7 elseif math.abs(s.vx) > 6 then 0.5 else 0.2
 			if not g or safe and l.real > 1.4 or l.real > PATIENCE or g.t > Strike.WARN - 0.25 then
-				finish()
-				want = 1
-			end
-		else
-			want = 0.38
-			if l.real > SHOW_TIME or (l.item and far < 0) then
 				finish()
 				want = 1
 			end

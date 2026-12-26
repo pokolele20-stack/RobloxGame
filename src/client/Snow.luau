@@ -171,9 +171,9 @@ local function hurt(hit: Hit)
 	end)() else nil
 	if hit.frozen then
 		if mine then
-			Hud.pop(L.t("snow_you", hit.by or L.t("big_bo")), true, "snow_hero")
+			Hud.pop(L.t("snow_you", hit.by or L.t("big_bo")), "snow_hero")
 		elseif hit.by == Env.player.DisplayName then
-			Hud.pop(L.t("snow_made", hit.name or ""), true, "snow_hero")
+			Hud.pop(L.t("snow_made", hit.name or ""), "snow_hero")
 		end
 		return
 	end

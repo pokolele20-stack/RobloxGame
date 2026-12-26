@@ -24,5 +24,5 @@ Hud.closeResult()
 RunView.begin(false, 977, State.data.stats)
 for _ = 1, 120 do frame(1 / 30) end
 Hud.prize(L.t("step_done"), "coins", "+500") shot("an_ride" .. tail) clear()
-Hud.zone(2) Hud.pop(L.t("wild_near"), true) shot("an_zone" .. tail)
+Hud.pop(L.t("record")) shot("an_zone" .. tail)
 return done()

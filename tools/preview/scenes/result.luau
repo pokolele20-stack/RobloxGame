@@ -27,5 +27,5 @@ for _ = 1, 120 do frame(1 / 30) end
 s.shields, s.magnet, s.lead, s.energy = 2, 7.4, 44, 0.4
 Hud.combo(12)
 frame(1 / 30) shot("r_ride" .. tail)
-Hud.zone(5) Hud.pop(mod("L10n").t("tamed", "Sky Narwhal"), false, "frost_narwhal.normal") shot("r_zone" .. tail)
+Hud.pop(mod("L10n").t("tamed", "Sky Narwhal"), "frost_narwhal.normal") shot("r_zone" .. tail)
 return done()
