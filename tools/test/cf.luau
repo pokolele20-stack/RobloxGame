@@ -12,6 +12,7 @@ V.__index = function(a, k)
 	return V[k]
 end
 function V.Dot(a, b) return a.X * b.X + a.Y * b.Y + a.Z * b.Z end
+function V.Cross(a, b) return vec(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X) end
 function V.Lerp(a, b, t) return a + (b - a) * t end
 Vector3 = { new = vec, zero = vec() }
 local C = {}
@@ -25,7 +26,7 @@ C.__mul = function(a, b)
 	return make(turn(b.Position) + a.Position, r)
 end
 C.__index = function(a, k)
-	if k == "LookVector" then return vec(-a.m[3], -a.m[6], -a.m[9]) elseif k == "Rotation" then return make(vec(), a.m) end
+	if k == "LookVector" then return vec(-a.m[3], -a.m[6], -a.m[9]) elseif k == "UpVector" then return vec(a.m[2], a.m[5], a.m[8]) elseif k == "RightVector" then return vec(a.m[1], a.m[4], a.m[7]) elseif k == "Rotation" then return make(vec(), a.m) end
 	return C[k]
 end
 function C.Inverse(a)
@@ -53,6 +54,18 @@ end
 local ONE = { 1, 0, 0, 0, 1, 0, 0, 0, 1 }
 CFrame = { identity = make(vec(), ONE) }
 function CFrame.new(x, y, z) return make(if type(x) == "table" then x else vec(x, y, z), ONE) end
+function CFrame.fromMatrix(p, x, y, z) return make(p, { x.X, y.X, z.X, x.Y, y.Y, z.Y, x.Z, y.Z, z.Z }) end
+function CFrame.lookAt(p, to)
+	local z = (p - to).Unit
+	local x = vec(0, 1, 0):Cross(z)
+	x = if x.Magnitude > 1e-4 then x.Unit else vec(1, 0, 0)
+	return CFrame.fromMatrix(p, x, z:Cross(x), z)
+end
+function CFrame.fromAxisAngle(a, ang)
+	local c, s, o = math.cos(ang), math.sin(ang), 1 - math.cos(ang)
+	local x, y, z = a.X, a.Y, a.Z
+	return make(vec(), { c + x * x * o, x * y * o - z * s, x * z * o + y * s, y * x * o + z * s, c + y * y * o, y * z * o - x * s, z * x * o - y * s, z * y * o + x * s, c + z * z * o })
+end
 function CFrame.Angles(x, y, z)
 	local a, b, c, d, e, f = math.cos(x), math.sin(x), math.cos(y), math.sin(y), math.cos(z), math.sin(z)
 	return make(vec(), { c * e, -c * f, d, a * f + b * d * e, a * e - b * d * f, -b * c, b * f - a * d * e, b * e + a * d * f, a * c })
