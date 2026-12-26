@@ -34,11 +34,11 @@ local function human(shirt, skin, legs)
 	end
 	if has("gear") then -- шляпа и рюкзак
 		for spot, size in { HatAttachment = V3(2, 1.1, 2), BodyBackAttachment = V3(1.8, 2, 0.8) } do
-			local at = m:FindFirstChild(spot, true)
-			local one, h, w = Instance.new("Accessory"), Instance.new("Part"), Instance.new("Weld")
+			local one, h, at = Instance.new("Accessory"), Instance.new("Part"), Instance.new("Attachment")
 			h.Name, h.Size, h.Color, h.CanCollide, h.Parent = "Handle", size, Color3.fromHex(if spot == "HatAttachment" then "C0392B" else "7A4B2A"), false, one
-			w.Part0, w.Part1, w.C0, w.Parent = at.Parent, h, at.CFrame * CFrame.new(0, if spot == "HatAttachment" then size.Y / 2 - 0.15 else 0, if spot == "HatAttachment" then 0 else size.Z / 2), h
-			one.Name, one.Parent = spot, m
+			at.Name, at.Parent = spot, h -- за неё Roblox вешает вещь на тело
+			at.Position = if spot == "HatAttachment" then V3(0, 0.15 - size.Y / 2, 0) else V3(0, 0, -size.Z / 2)
+			one.Name = spot m.Humanoid:AddAccessory(one)
 		end
 	end
 	m.Parent = WS m.HumanoidRootPart.Transparency = 1 m.HumanoidRootPart.Anchored = true

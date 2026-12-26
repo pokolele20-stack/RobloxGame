@@ -682,7 +682,7 @@ function Pan.pose(d: Double.Double, dt: number, sit: Film.Flat, root: CFrame, pa
 	end
 	off = late(GRIPS)
 	if off then
-		place(pan + off * out)
+		place(pan + off * min(1, out * 4))
 		for limb in GRIPS do
 			if solver.held[limb] then
 				solver.held[limb].at = pan * (GRIPS[limb] + slip)
