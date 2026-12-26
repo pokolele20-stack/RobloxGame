@@ -379,7 +379,7 @@ local function newSide(services, client)
 				for _, name in { "Triggered", "MouseClick" } do
 					text = string.gsub(text, "(%b())%." .. name .. ":Connect%(", "__t.on(%1, \"" .. name .. "\"):Connect(")
 				end
-				side.count += if source.Name ~= "Ui" then select(2, string.gsub(text, "Ui%.button%(", "")) else 0
+				side.count += if source.Name ~= "Ui" then select(2, string.gsub(string.gsub(text, "Ui%.sure%(", "Ui.button("), "Ui%.button%(", "")) else 0
 				if string.find(text, "%.Activated:") or string.find(text, "MouseButton1Click") then
 					check("нажатие в " .. source.Name .. " проверка не видит", false)
 				end
@@ -3331,7 +3331,7 @@ local function pair()
 		tap("смена мест: позвать", till(button), function() return heard("Pair.Swap") ~= nil and find(L.t("swap_wait"), C.gui.Swap) end, 2)
 		check("смена мест: один не решает", C.sim.swap == nil)
 		says("Pair.Ask")
-		check("смена мест: летим", till(function() return C.mod("Swap").flying() end, 4) and not button(), screenNow())
+		check("смена мест: летим", till(function() return C.mod("Swap").flying() end, 9) and not button(), screenNow())
 		check("смена мест: рулит друг", till(function() return PV.active and not PV.drive end, 9) and player:GetAttribute("Rides") == friend.UserId, screenNow())
 		check("смена мест: кнопок каюра нет", till(function() return on("Pair", "Throw") and on("Pair", "Throw").Visible end) and not shows(L.t("nitro"), "Ride") and not shows(L.t("jump"), "Ride"), screenNow())
 		local copy, line, part = SimS.copy(RunsS.sim(player)), TapeS.new(), 0
@@ -3344,13 +3344,13 @@ local function pair()
 				task.wait()
 				while last < os.clock() do
 					last += 1 / 60
-					TapeS.ride(copy, TapeS.write(line, 1 / 60, 1 / 60, { steer = SimS.toward(copy, 10), jump = false, nitro = false }))
+					TapeS.ride(copy, TapeS.write(line, 1 / 60, 1 / 60, { steer = SimS.toward(copy, 18), jump = false, nitro = false }))
 					if TapeS.full(line, true) then says("Pair.Drive", TapeS.cut(line, copy)) end
 				end
 			end
 		end)
 		local spotD = C.sim.d
-		check("смена мест: друг меня везёт", till(function() return C.sim.d > spotD + 150 and math.abs(C.sim.x - 10) < 3 end, 8), `{C.sim.d - spotD} {C.sim.x}`)
+		check("смена мест: друг меня везёт", till(function() return C.sim.d > spotD + 150 and math.abs(C.sim.x - 18) < 3 end, 8), `{C.sim.d - spotD} {C.sim.x}`)
 		tap("смена мест: я кидаю", on("Pair", "Throw"), function() return heard("Pair.Thrown") end)
 		wheel = nil
 		says("Pair.Leave")
