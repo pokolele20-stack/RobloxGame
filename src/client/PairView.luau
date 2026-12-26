@@ -148,7 +148,7 @@ local function build()
 	throwing.frame.Name = "Throw"
 	mitt = Ui.sticker(throwing.frame, "snow_mitt", UDim2.fromScale(0.5, 0.46), UDim2.fromOffset(150, 150))
 	-- Глыба летит: на той же кнопке сковорода. Бьёт по касанию, а не когда палец убран.
-	bat = Ui.sticker(throwing.frame, "s_pan", UDim2.fromScale(0.5, 0.46), UDim2.fromOffset(156, 156))
+	bat = Ui.sticker(throwing.frame, "s_pan", UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(146, 146))
 	bat.Visible = false
 	throwing.frame.MouseButton1Down:Connect(function()
 		if Pan.on() then
@@ -1144,8 +1144,8 @@ PanRock.struck = function(p: Vector3, how: any)
 	local look: any, k = table.clone(Ammo.of(rig.id) :: any), rig.height / 30
 	look.main, look.second = how.dust[1], how.dust[2]
 	local out = Path.frame(Guard.d, Guard.x).LookVector
-	splash(look, rig, p + out + V3(0, 2.6 * k, 0), out, 0.5 * k, 18) -- повыше глаз: видно, как его перекосило
-	splat(look, rig, look.head, p + V3(0, 1.4 * k, 0), out, 0.6 * k, 0.35)
+	splash(look, rig, p + out + V3(0, 3.6 * k, 0), out, 0.42 * k, 18) -- повыше глаз: видно, как его перекосило
+	splat(look, rig, look.head, p + V3(0, 1.8 * k, 0), out, 0.45 * k, 0.3)
 	Man.chunks(p, 16, 56, 2.4, Path.frame(Guard.d).Position.Y, PanRock.tint(how))
 	Fx.shake(if PairView.drive then 1.5 else 3)
 	Sound.play("snow_hit", 0.5, 1)
