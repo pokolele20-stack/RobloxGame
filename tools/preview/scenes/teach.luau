@@ -1,8 +1,9 @@
 -- Уроки препятствий в настоящем клиенте. teach:<урок>[_phone][_ru][_pad][_pair]: три кадра: подход, действие, проход. Руль держит бот по той же дорожке.
--- hit_<урок>: не слушаемся, первый удар прощён. aim: пассажир, его первая подсказка. strip_<урок>: 12 кадров по 0,25 с.
+-- hit_<урок>: не слушаемся, первый удар прощён. strip_<урок>_<a|b|c><0..>: движение, каждый второй кадр из тридцати в секунду, по 6 за запуск. a от начала урока, b вокруг первого нажатия, c вокруг конца.
+-- num_<урок>: числа движения при 24, 30 и 60 кадрах в секунду, без картинок: FPS берётся из хвоста (num_ball_24).
 local arg = string.split("--ARG", "_")
 local what = table.remove(arg, 1)
-local mode = if what == "hit" or what == "strip" then what else "three"
+local mode = if what == "hit" or what == "strip" or what == "num" then what else "three"
 if mode ~= "three" then what = table.remove(arg, 1) end
 local function has(k) return table.find(arg, k) ~= nil end
 local Sim, Lesson, Pieces, Track, Zones2 = require(Shared.Sim), require(Shared.Lesson), require(Shared.Pieces), require(Shared.Track), require(Shared.Zones)
@@ -54,21 +55,41 @@ local l = s.lesson
 local guide
 local items = if what == "giant" then {} else Lesson.items(l, function(n) return Sim.chunk(s, n) end)
 local name = table.concat(string.split("--ARG", "_"), "")
+local part, piece = "a", 0
+for _, w in arg do local a, b = string.match(w, "^([abc])(%d+)$") if a then part, piece = a, tonumber(b) end end
+local fps = 60 for _, w in arg do fps = tonumber(w) or fps end
+local log = {}
 local first, acted, t0, n = true, false, s.t, 0
 local events = {}
 local function snap(k) drawSigns() shot(name .. k) end
-for tick = 1, 60 * 12 do
+for tick = 1, fps * 12 do
 	s.lead = 60
 	guide = Lesson.guide(l, items, s, guide)
 	local step = guide.steps[1]
-	if step and mode ~= "hit" and s.d + s.v / 60 >= step.d then
+	if step and mode ~= "hit" and s.d + s.v / fps >= step.d then
 		if step.act == "jump" then press = { jump = true } elseif step.act == "duck" then press = { duck = true } elseif step.lane and not step.act then press = { steer = step.lane - s.lane } end
 		if not acted then acted = tick end
 	end
-	frame(1 / 60, false)
+	frame(1 / fps, false)
 	local T = s.t - t0
 	if mode == "strip" then
-		env.far = 500 if tick % 15 == 0 and n < 9 then n += 1 snap(string.format("_%02d", n)) end
+		if not s.lesson and not mine then mine = tick end
+		local from = if part == "a" then 2 elseif part == "b" then acted or nil else mine
+		if from then
+			local k = (tick - from) / 4 - piece * 6
+			if k >= 0 and k < 6 and k % 1 == 0 then snap(part .. string.format("%02d", piece * 6 + k)) elseif k >= 6 then break end
+		end
+	elseif mode == "num" then
+		local card = env.gui:FindFirstChild("Teach", true) card = card and card:FindFirstChildWhichIsA("ImageLabel", true)
+		local row = { t = T, press = acted ~= false }
+		if card then row.x, row.w, row.r, row.k = card.Position.X.Offset, card.Size.X.Offset, card.Rotation, card:FindFirstChildWhichIsA("UIScale").Scale end
+		row.marks = {}
+		local box = Rig.root:FindFirstChild("Teach")
+		if box then for i, p in box:GetChildren() do if p.Position.Y > -400 then row.marks[i] = { p.CFrame, p.Size, p.Color } end end end
+		row.d = s.d
+		table.insert(log, row)
+		if not s.lesson and not mine then mine = tick end
+		if mine and tick > mine + fps then break end
 	elseif mode == "hit" then
 		if l.hit and not acted then acted = tick end
 		if acted and (tick == acted + 4 or tick == acted + 40) then snap(tick - acted) if tick > acted + 9 then break end end
@@ -79,6 +100,26 @@ for tick = 1, 60 * 12 do
 		if not s.lesson and not mine then mine = tick end
 		if mine and tick == mine + 14 then snap("3") break end
 	end
-	if not s.lesson and mode == "strip" and tick > 200 then break end
+	end
+if mode == "num" then
+	-- Наибольшая скорость и излом скорости за кадр: наклейка и половины стрелок. Половина сравнивается сама с собой, пока она на своём месте дороги.
+	local top = { slide = 0, turn = 0, move = 0, spin = 0, grow = 0 }
+	local appear, vanish = 0, 0
+	local rows = {}
+	for i = 2, #log do
+		local a, b = log[i - 1], log[i]
+		if a.x and b.x then top.slide = math.max(top.slide, math.abs(b.x - a.x)) top.turn = math.max(top.turn, math.abs(b.r - a.r)) end
+		for k, m in b.marks do
+			local w = a.marks[k]
+			if w and (w[1].Position - m[1].Position).Magnitude < 12 then
+				top.move = math.max(top.move, (w[1].Position - m[1].Position).Magnitude)
+				top.spin = math.max(top.spin, math.acos(math.clamp(w[1].LookVector:Dot(m[1].LookVector), -1, 1)))
+				top.grow = math.max(top.grow, math.abs(w[2].X - m[2].X))
+			elseif not w then appear = math.max(appear, math.min(m[2].X, m[2].Z)) end
+		end
+		for k, w in a.marks do if not b.marks[k] then vanish = math.max(vanish, math.min(w[2].X, w[2].Z)) end end
+	end
+	for _, at in { 1 / 6, 1 / 3, 0.5, 1, 2 } do for _, r in log do if r.t >= at - 1e-4 then table.insert(rows, string.format("%.2f:%.1f/%.2f", at, r.x or -1, r.r or 0)) break end end end
+	return string.format("NUM %s fps %d наклейка за кадр %.1f точек %.2f град, стрелка %.2f studs %.2f рад рост %.2f, появилась размером %.2f, пропала %.2f, наклейка %s", what, fps, top.slide, top.turn, top.move, top.spin, top.grow, appear, vanish, table.concat(rows, " "))
 end
 return done()
