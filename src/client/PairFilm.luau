@@ -1,12 +1,14 @@
 --!strict
--- Как друг попадает в сани: ждал за ними, сзади спрыгнул хранитель, друг бежит на месте, получает пинка, летит кувырком и втыкается в задок ногами вверх.
--- Всё здесь зависит только от времени, поэтому каюр и пассажир видят одно и то же. Места в осях саней: x вправо, y вверх, z назад.
+-- Как друг попадает в сани: ждал за ними, сзади спрыгнул хранитель, друг удирает к саням и почти добежал, но хранитель его достал.
+-- Удар у каждого свой (PairHit), друг летит по дуге, вертится вокруг своей середины, перед санями собирается, плюхается на задок и подскакивает.
+-- Всё здесь зависит только от времени, поэтому каюр и пассажир видят одно и то же, и частота экрана ничего не меняет. Места в осях саней: x вправо, y вверх, z назад.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Rig = require(script.Parent.Rig)
 local Guard = require(script.Parent.Guard)
 local Double = require(script.Parent.Double)
 local Path = require(script.Parent.Path)
+local TrackView = require(script.Parent.TrackView)
 local Man = require(script.Parent.SnowMan)
 local Move = require(script.Parent.SnowMove)
 local Fx = require(script.Parent.Fx)
@@ -17,12 +19,29 @@ local Film = {}
 local V3, A = Vector3.new, CFrame.Angles
 local sin, exp, pi, clamp = math.sin, math.exp, math.pi, math.clamp
 
-local RUN = 1.2 -- от приземления хранителя до пинка
-local FLY = 0.95 -- полёт
+local RUN = 1.2 -- от приземления хранителя до удара
+local FLY = 0.95 -- от удара до саней
 local STOP = 0.07 -- на ударе всё замирает на два-четыре кадра: так он чувствуется
-local PLACE = V3(-2, 0, 17) -- где друг ждёт
-local HIT = 16.4 -- где его достаёт пинок
+local PLACE = V3(-2, 0, 21) -- где друг ждёт
+local HIT = 13.5 -- где его достаёт удар: до саней три шага. Ближе нельзя: морда хранителя задевала бы задок длинных саней
+local OFF = 0.36 -- через столько после посадки хранителя он побежал
 Film.SIT = 1.5 -- через столько после падения он уже сидит
+Film.OUT = 1.1 -- через столько после удара хранитель снова стоит как обычно
+
+-- back: где стоит хранитель. high: высота дуги над прямой до саней. flip: кувырков вперёд (меньше нуля назад), wheel: колесом. hold: столько друга держат, прежде чем бросить, up: откуда бросят.
+-- arch: куда выгнуло ударом: меньше нуля прогнулся назад (толкнули в спину), больше сложился пополам (подбросили снизу).
+export type Kind = { back: number, high: number, flip: number, wheel: number, arch: number, hold: number?, up: Vector3? }
+local KIND: { [string]: Kind } = {
+	yeti_king = { back = 32.5, high = 12.5, flip = -2, wheel = 0, arch = -1 },
+	forest_leshy = { back = 30.5, high = 11, flip = 2, wheel = 0, arch = -0.6 },
+	crystal_dimetrodon = { back = 34.5, high = 12, flip = 1, wheel = 0, arch = 1 },
+	dune_ammit = { back = 32.5, high = 5.5, flip = 1, wheel = 0, arch = 0.8, hold = 0.3, up = V3(-1.4, 15, 13) },
+	candy_kraken = { back = 35.5, high = 10.5, flip = 0, wheel = -2, arch = -0.4 },
+	inferno_dragon = { back = 29.5, high = 12, flip = -1, wheel = 0, arch = -1 },
+	toxic_hydra = { back = 35.5, high = 10, flip = 1, wheel = 0, arch = -0.8 },
+	void_tarasque = { back = 43, high = 10, flip = 0, wheel = 1, arch = -0.5 },
+}
+Film.KIND = KIND
 
 local function ease(u: number): number
 	u = clamp(u, 0, 1)
@@ -54,148 +73,290 @@ function Film.put(d: Double.Double, f: Flat, at: CFrame?, root: CFrame?)
 	end
 end
 
+-- Плавно через все ключи, без остановки в каждом: { когда, что }. Что: число, вектор или поза.
+local function hermite(a: any, b: any, va: any, vb: any, u: number, h: number): any
+	local u2, u3 = u * u, u * u * u
+	return a * (2 * u3 - 3 * u2 + 1) + va * ((u3 - 2 * u2 + u) * h) + b * (3 * u2 - 2 * u3) + vb * ((u3 - u2) * h)
+end
+function Film.track(keys: { { any } }, t: number): any
+	local n = #keys
+	if t <= keys[1][1] then
+		return keys[1][2]
+	elseif t >= keys[n][1] then
+		return keys[n][2]
+	end
+	local i = 1
+	while t >= keys[i + 1][1] do
+		i += 1
+	end
+	local function slope(j: number): any -- на краях стоит
+		if j == 1 or j == n then
+			return keys[1][2] * 0
+		end
+		return (keys[j + 1][2] - keys[j - 1][2]) / (keys[j + 1][1] - keys[j - 1][1])
+	end
+	local a, b = keys[i], keys[i + 1]
+	local h = b[1] - a[1]
+	return hermite(a[2], b[2], slope(i), slope(i + 1), (t - a[1]) / h, h)
+end
+-- То же для поз: каждая из шестнадцати чисел сама по себе.
+local function poses(keys: { { any } }, t: number): Flat
+	local out = {}
+	for i = 1, 16 do
+		local one = {}
+		for j, k in keys do
+			one[j] = { k[1], k[2][i] }
+		end
+		out[i] = Film.track(one, t)
+	end
+	return out
+end
+
 ---------------------------------------------------------------------------
 -- Друг
 ---------------------------------------------------------------------------
-export type Film = { t: number, land: number, kick: number, down: number, over: number, home: CFrame, seat: Vector3, stride: number, spray: number, said: { [string]: boolean } }
+-- body: где его середина в миг удара, в осях саней. squash: насколько его сплющило на стоп-кадре.
+export type Film = { t: number, land: number, kick: number, down: number, over: number, home: CFrame, d: number, x: number, seat: Vector3, spray: number, step: number, said: { [string]: boolean }, kind: Kind, body: CFrame, squash: number, pal: CFrame?, sag: number }
 
 function Film.new(s: Sim.State, party: any): Film
 	local land = Guard.fly + Guard.pre
 	local kick = land + RUN
 	local down = kick + FLY
-	-- Хранитель встаёт так, чтобы ногой достать до места пинка.
-	local rig = Guard.rig :: Rig.Rig
-	local crawls = not rig:has("LegR") and not rig:has("LegFR") -- кракен: щупальца длиннее его самого
-	Guard.stand = HIT + Guard.reach() * (if rig.gait == "biped" then 1.25 elseif crawls then 2.6 else 0.95) - 4
-	return { t = 0, land = land, kick = kick, down = down, over = down + 0.15, home = Path.frame(s.d, s.x, 0), seat = party.hind, stride = 0, spray = 0, said = {} }
+	local kind = KIND[(Guard.rig :: Rig.Rig).id] or KIND.forest_leshy
+	-- Хранитель встаёт так, чтобы достать до места удара, не сходя с места.
+	Guard.stand = kind.back - 4
+	return {
+		t = 0, land = land, kick = kick, down = down, over = down + 0.15, home = Path.frame(s.d, s.x, 0), d = s.d, x = s.x, seat = party.hind, spray = 0, step = 0, said = {}, kind = kind,
+		body = CFrame.new(PLACE.X, 2.8, HIT) * A(-0.3, 0, 0), squash = 0, pal = nil, sag = 0,
+	}
+end
+-- Место на дороге: далеко за санями она уже идёт иначе, чем под ними.
+function Film.at(f: Film, v: Vector3): CFrame
+	return Path.frame(f.d - v.Z, f.x + v.X, v.Y)
+end
+
+local STEP = 1.95 -- длина шага
+local DUTY = 0.36 -- такую долю круга из двух шагов стопа стоит
+local FAR = PLACE.Z - HIT
+local SPEED = FAR / (RUN - OFF - 0.13) -- разгон четверть секунды, дальше ровно
+local function ran(r: number): number
+	r = math.max(0, r)
+	return if r < 0.26 then SPEED * r * r / 0.52 else SPEED * (r - 0.13)
+end
+-- Стопа: пока стоит, её место в мире не меняется, потом переносится на два шага вперёд. s: сколько пробежал, side: 0 левая, 1 правая.
+local function tread(s: number, side: number): Double.Step
+	local c = (s / STEP + side + DUTY) / 2
+	local n = math.floor(c)
+	local u = c - n
+	local spot = (n * 2 - side) * STEP -- над ней тело посередине опоры
+	-- Пятка отрывается первой: стопа поворачивается вокруг носка, а он с места не едет.
+	local peel = if u < DUTY then 0.75 * ease((u / DUTY - 0.6) / 0.4) else 0.75
+	local up, fore = 0.5 * sin(peel), 0.5 * (1 - math.cos(peel))
+	if u < DUTY then
+		return { rel = s - spot - fore, up = up, roll = -peel }
+	end
+	local v = (u - DUTY) / (1 - DUTY)
+	local left = 1 - ease(v / 0.35)
+	return { rel = s - spot - 2 * STEP * ease(v) - fore * left, up = up * left + 1.05 * sin(pi * v ^ 0.85), roll = -0.75 - 0.35 * sin(pi * v) + 0.95 * ease(v) - 0.2 * ease((v - 0.85) / 0.15) }
 end
 
 local function wait(t: number): Flat
 	local wave = 0.42 * sin(t * 13)
-	return Film.flat({ hip = { 0.04, -0.04 }, knee = { 0.06, 0.06 }, arm = { 0.12, 2.75 }, folds = { 0.25, 0.3 + 0.25 * wave }, wide = { 0.14, 0.32 + wave }, lean = 0.02 + 0.02 * sin(t * 3), neck = 0.12, hop = 0.12 * math.abs(sin(t * 6.5)) })
+	return Film.flat({ hip = { 0, 0 }, knee = { 0, 0 }, arm = { 0.2 + 0.1 * sin(t * 6.5), 2.75 }, folds = { 0.35, 0.3 + 0.25 * wave }, wide = { 0.2, 0.32 + wave }, lean = 0.03 + 0.03 * sin(t * 6.5), neck = 0.12 + 0.05 * sin(t * 6.5 - 0.8), twist = 0.12 * sin(t * 3.25) })
 end
-local JOLT = Film.flat({ hip = { 0.75, 0.35 }, knee = { 1.2, 0.8 }, arm = { 1.5, 1.7 }, folds = { 0.35, 0.35 }, wide = { 1.25, 1.25 }, lean = -0.12, neck = 0.1, turn = 1.25, twist = 0.35 })
+local JOLT = Film.flat({ hip = { 0, 0 }, knee = { 0, 0 }, arm = { 1.9, 2.1 }, folds = { 0.45, 0.45 }, wide = { 1.15, 1.15 }, lean = -0.14, neck = 0.1, turn = 1.25, twist = 0.4 })
+local CROUCH = Film.flat({ hip = { 0, 0 }, knee = { 0, 0 }, arm = { -0.7, 0.9 }, folds = { 0.9, 1.3 }, wide = { 0.3, 0.3 }, lean = 0.5, neck = 0.3, turn = 0.2, twist = -0.1, fall = 0.25 })
 
--- На земле: ждёт, подскакивает, перебирает ногами на месте.
-local function ground(f: Film, t: number): (Flat, CFrame)
-	local q = t - f.land
+local HOP = 0.3 -- от толчка дороги подлетел и встал
+-- На земле: ждёт, заметил, подскочил, присел и рванул. Возвращает позу, место под ним, середину тела относительно места и стопы.
+local function ground(t: number, land: number, stand: number, leg: number): (Flat, CFrame, CFrame, { Double.Step })
+	local q = t - land
 	local pose = wait(t)
-	local z = PLACE.Z
+	local bob = 0.13 * (1 - math.abs(sin(t * 6.5)))
+	local lift, fold = 0, 0
+	-- Тень накрыла: оглянулся ещё до удара.
+	local seen = ease((q + 0.28) / 0.2)
+	pose = Film.mix(pose, JOLT, seen * 0.6 + 0.4 * ease(q / 0.09))
+	bob += (0.3 - bob) * seen
+	local feet: { Double.Step } = { { rel = 0.12, up = 0, roll = 0 }, { rel = -0.12, up = 0, roll = 0 } }
+	local r = math.max(0, q - OFF)
+	local s = ran(r)
 	if q > 0 then
-		local jolt = Film.mix(pose, JOLT, ease(q / 0.09))
-		jolt[16] = 1.5 * sin(pi * clamp(q / 0.34, 0, 1))
-		pose = jolt
+		local v = clamp(q / HOP, 0, 1)
+		lift = 4 * 1.35 * v * (1 - v)
+		fold = 0.55 * sin(pi * v)
+		-- Присел на обе ноги, из приседа толкнулся.
+		local low = ease((q - HOP + 0.06) / 0.1) * (1 - ease((q - OFF) / 0.16))
+		pose = Film.mix(pose, CROUCH, ease((q - HOP + 0.1) / 0.13))
+		bob = bob * (1 - ease(q / 0.05)) + 0.62 * low * leg / 2
 	end
-	local r = q - 0.32
+	local go = ease(s / 1.1)
+	if q > HOP - 0.12 then
+		local get = ease((q - HOP + 0.12) / 0.14)
+		for i = 1, 2 do
+			local w = tread(s, i - 1)
+			local f = feet[i]
+			feet[i] = { rel = f.rel + (w.rel - f.rel) * get, up = w.up * go, roll = w.roll * go }
+		end
+	end
 	if r > 0 then
-		-- Снег скользит: сначала едет назад, потом едва трогается.
-		local k = ease(r / 0.14)
-		local run = Film.flat(Double.run(f.stride))
-		local back = ease((r - 0.18) / 0.12) * (1 - ease((r - 0.52) / 0.14)) -- оглядывается
+		local run = Film.flat(Double.run((s / STEP + DUTY) / 2))
+		local back = ease((r - 0.16) / 0.12) * (1 - ease((r - 0.5) / 0.14)) -- оглядывается на бегу
 		run[13], run[14] = 1.2 * back, run[14] + 0.3 * back
-		run[5], run[6] = run[5] * 1.15, run[6] * 1.15
-		run[15] = 0.34 - 0.2 * back
-		run[16] *= 0.7
-		pose = Film.mix(pose, run, k)
-		z += 1.1 * sin(pi * clamp(r / 0.75, 0, 1)) - (PLACE.Z - HIT) * ease(r / 0.88)
+		run[5], run[6] = run[5] * 1.15 + 0.2, run[6] * 1.15 + 0.2
+		run[15] = 0.32 - 0.14 * back
+		run[16] = 0
+		pose = Film.mix(pose, run, go)
+		-- Ниже всего тело посреди опоры, между шагами летит.
+		local beat = (s / STEP) * 2 * pi
+		bob += (0.17 + 0.1 * math.cos(beat)) * go
 	end
-	return pose, f.home * CFrame.new(PLACE.X, 0, z)
+	for _, f in feet do
+		f.up += lift + fold
+	end
+	local at = CFrame.new(PLACE.X, 0, PLACE.Z - s)
+	return pose, at, CFrame.new(0, stand - bob + lift, -0.3 * pose[15]) * A(-pose[15], 0, 0), feet
 end
 
-local STRUCK = Film.flat({ hip = { -0.9, -0.55 }, knee = { 0.9, 1.3 }, arm = { -0.7, -0.5 }, folds = { 0.3, 0.3 }, wide = { 1.0, 1.1 }, lean = -0.55, neck = 0.7 })
-local TURNS = 3 * pi + 0.3 -- полтора кувырка вперёд: конец пути вниз головой
--- В полёте.
-local function air(f: Film, t: number, from: CFrame): (Flat, CFrame)
-	local u = clamp((t - f.kick) / FLY, 0, 1)
-	local w = t * 21
-	local flail = Film.flat({ hip = { 0.5 + 0.8 * sin(w), 0.4 - 0.8 * sin(w) }, knee = { 0.8 + 0.5 * sin(w + 1), 0.8 - 0.5 * sin(w + 1) }, arm = { 1.7 + 0.9 * sin(w * 0.9), 1.7 - 0.9 * sin(w * 0.9) }, folds = { 0.35, 0.35 }, wide = { 0.95, 0.95 }, lean = 0.15 + 0.2 * sin(w * 0.6), neck = 0.25 })
-	local pose = Film.mix(STRUCK, flail, ease((u - 0.1) / 0.18))
-	local a, b = from.Position, f.home * V3(0, f.seat.Y + 0.6, f.seat.Z - 0.4)
-	local at = a:Lerp(b, u) + V3(0, 4 * 13.5 * u * (1 - u), 0)
-	local spin = TURNS * (1 - (1 - u) ^ 1.22)
-	return pose, CFrame.new(at) * f.home.Rotation * A(0, 0.5 * sin(pi * u), 0.28 * sin(pi * u)) * A(-spin, 0, 0)
+-- Где сейчас середина друга, пока он на земле.
+function Film.spot(f: Film): Vector3
+	return V3(PLACE.X, f.body.Position.Y, PLACE.Z - ran(math.min(f.t, f.kick) - f.land - OFF))
 end
 
--- Воткнулся: q секунд после падения, sit: поза, в которую он сядет.
-local function stuck(q: number, seat: CFrame, sit: Flat): (Flat, CFrame)
-	local w, calm = q * 19, 1 - 0.5 * ease(q / 0.8)
-	local flop = exp(-7 * q)
-	local kicks = Film.flat({
-		hip = { 0.15 + 0.85 * calm * sin(w) + 1.1 * flop, 0.15 - 0.85 * calm * sin(w) + 1.1 * flop }, knee = { 0.8 + 0.6 * sin(w + 0.9), 0.8 - 0.6 * sin(w + 0.9) },
-		arm = { 2.0 + 0.4 * sin(w * 0.5), 2.0 - 0.4 * sin(w * 0.5) }, folds = { 0.9, 0.9 }, wide = { 0.95, 0.95 }, lean = 0.25 * flop + 0.08 * sin(w * 0.5), neck = -0.3,
-	})
-	local e = ease((q - 0.82) / (Film.SIT - 0.82))
-	local settle = -0.75 * exp(-9 * q) * math.cos(17 * q) + 0.25 * exp(-9 * math.max(0, q - Film.SIT + 0.12)) * sin(14 * math.max(0, q - Film.SIT + 0.12))
-	local at = seat * CFrame.new(0.9 * sin(pi * e), 0.6 - 0.6 * e - 1.0 * sin(pi * e) + settle, 0.4 * e - 0.4)
-	return Film.mix(kicks, sit, ease((q - 0.95) / (Film.SIT - 0.95))), at * A(0, pi, 0) * A(0, 0, pi * (1 - e) + 0.1 * sin(w * 0.5) * (1 - e) * calm) * A(-0.3 * (1 - e), 0, 0)
+-- Вертится в полёте: u от удара до саней.
+local function spin(k: Kind, u: number): CFrame
+	local w = u + 0.055 * sin(2 * pi * u) -- сначала быстрее, перед санями раскрылся и вертится медленнее
+	local lean = 0.3 * (1 - ease(u / 0.5))
+	return A(0, pi * ease((u - 0.3) / 0.62), 0) * A(0, 0, -2 * pi * k.wheel * w) * A(-(2 * pi * k.flip * w + lean) - 0.22 * ease((u - 0.8) / 0.2), 0, 0)
+end
+local OPEN = Film.flat({ hip = { 0.95, 0.15 }, knee = { 0.5, 1.0 }, arm = { 2.5, 1.6 }, folds = { 0.3, 0.3 }, wide = { 1.15, 1.25 }, lean = -0.1, neck = 0.25 })
+local TUCK = Film.flat({ hip = { 1.85, 1.7 }, knee = { 1.9, 1.75 }, arm = { 1.35, 1.5 }, folds = { 0.9, 0.8 }, wide = { 0.35, 0.35 }, lean = 0.65, neck = -0.15 })
+local REACH = Film.flat({ hip = { 1.5, 1.3 }, knee = { 0.7, 0.55 }, arm = { 2.0, 2.2 }, folds = { 0.25, 0.25 }, wide = { 0.85, 0.85 }, lean = 0.05, neck = -0.1 })
+local CRUSH = Film.flat({ hip = { 1.95, 1.8 }, knee = { 0.75, 0.55 }, arm = { 0.55, 0.65 }, folds = { 0.5, 0.5 }, wide = { 0.75, 0.75 }, lean = 0.85, neck = -0.5 })
+local UP = Film.flat({ hip = { 1.15, 1.35 }, knee = { 0.55, 0.8 }, arm = { 2.5, 2.3 }, folds = { 0.25, 0.3 }, wide = { 0.8, 0.95 }, lean = -0.12, neck = 0.25 })
+local DOWN = Film.flat({ hip = { 1.6, 1.5 }, knee = { 1.2, 1.0 }, arm = { 0.35, 0.45 }, folds = { 0.45, 0.45 }, wide = { 0.65, 0.6 }, lean = 0.4, neck = -0.25 })
+local DAZE = Film.flat({ hip = { 1.45, 1.35 }, knee = { 1.2, 1.05 }, arm = { 0.45, 2.45 }, folds = { 0.35, 1.9 }, wide = { 0.35, 0.25 }, lean = 0.12, neck = -0.15, twist = 0.1 })
+-- Куда бросило тело ударом: руки и ноги отстают.
+local function struck(k: Kind): (Flat, Flat)
+	if k.arch > 0 then -- подбросили снизу: сложился, руки и ноги повисли, потом их догнало
+		local a = k.arch
+		return Film.flat({ hip = { 1.0 * a, 0.75 * a }, knee = { 0.35, 0.5 }, arm = { 0.5, 0.3 }, folds = { 0.3, 0.3 }, wide = { 0.5, 0.6 }, lean = 0.95 * a, neck = -0.45 }),
+			Film.flat({ hip = { 0.35, 0.05 }, knee = { 0.3, 0.55 }, arm = { 0.7, 0.4 }, folds = { 0.2, 0.2 }, wide = { 0.9, 1.0 }, lean = 0.55 * a, neck = -0.35 })
+	end
+	local a = -k.arch -- толкнули в спину: прогнулся, голова запрокинута, руки и ноги остались позади
+	return Film.flat({ hip = { -0.55 * a, -0.85 * a }, knee = { 0.75, 1.1 }, arm = { -0.35, -0.55 }, folds = { 0.35, 0.35 }, wide = { 0.75, 0.85 }, lean = -0.55 * a, neck = 0.65 * a }),
+		Film.flat({ hip = { -0.75 * a, -0.35 * a }, knee = { 1.15, 0.7 }, arm = { -0.75, -0.3 }, folds = { 0.25, 0.25 }, wide = { 1.1, 1.2 }, lean = -0.4 * a, neck = 0.5 * a })
+end
+-- Болтает руками и ногами: голень и предплечье отстают от бедра и плеча. k: насколько.
+local function flail(p: Flat, t: number, k: number): Flat
+	local w = t * 17
+	p[1] += 0.65 * k * sin(w)
+	p[2] -= 0.65 * k * sin(w)
+	p[3] += 0.5 * k * sin(w - 1.1)
+	p[4] -= 0.5 * k * sin(w - 1.1)
+	p[5] += 0.75 * k * sin(w * 0.86 + 0.6)
+	p[6] -= 0.75 * k * sin(w * 0.86 + 0.6)
+	p[7] += 0.3 * k * sin(w * 0.86 - 0.6)
+	p[8] -= 0.3 * k * sin(w * 0.86 - 0.6)
+	p[12] += 0.15 * k * sin(w * 0.5)
+	return p
+end
+-- В полёте. from: где середина тела была в миг удара, to: где она сидя.
+local function air(f: Film, t: number, before: Flat, from: CFrame, to: CFrame): (Flat, CFrame)
+	local k = f.kind
+	local s = clamp(t - f.kick, 0, FLY)
+	local u = s / FLY
+	local hit, trail = struck(k)
+	local start = Film.mix(before, hit, f.squash) -- на стоп-кадре его плющит
+	local hold = k.hold or 0
+	local pose
+	if hold > 0 then
+		local hang = Film.flat({ hip = { 0.25, -0.1 }, knee = { 0.35, 0.6 }, arm = { 0.95, 0.7 }, folds = { 0.2, 0.2 }, wide = { 0.7, 0.8 }, lean = 0.75, neck = -0.4 }) -- висит задом в зубах
+		pose = poses({ { 0, start }, { 0.12, hang }, { hold, trail }, { hold + 0.16, OPEN }, { 0.72 * FLY, TUCK }, { FLY, REACH } }, s)
+	else
+		pose = poses({ { 0, start }, { 0.1, trail }, { 0.27, OPEN }, { 0.66 * FLY, TUCK }, { FLY, REACH } }, s)
+	end
+	pose = flail(pose, s, ease((s - 0.08) / 0.14) * (1 - ease((u - 0.58) / 0.2)))
+	pose = flail(pose, s, 0.35 * ease((u - 0.86) / 0.1))
+	local a, b = from.Position, to.Position
+	local at
+	if hold > 0 then
+		-- Сначала его несут зубы, в миг броска скорость та же, что дальше у дуги.
+		local r = (f.home * CFrame.new(k.up :: Vector3)).Position
+		local rest = FLY - hold
+		local v = (b - r) / rest + V3(0, 4 * k.high / rest, 0)
+		if s < hold then
+			at = hermite(a, r, Vector3.zero, v, s / hold, hold)
+		else
+			local w = (s - hold) / rest
+			at = r:Lerp(b, w) + V3(0, 4 * k.high * w * (1 - w), 0)
+		end
+	else
+		at = a:Lerp(b, u) + V3(0, 4 * k.high * u * (1 - u), 0)
+	end
+	return pose, CFrame.new(at) * f.home.Rotation * spin(k, u)
+end
+
+-- Сел: сплющило, подскочил дважды, помотал головой, потёр затылок. q секунд после падения, sit: поза, в которую он сядет.
+local TOSS = { { 0.09, 0.34, 1.25 }, { 0.49, 0.17, 0.28 } } -- когда подлетел, на сколько и как высоко
+local function plop(q: number, seat: CFrame, sit: Flat): (Flat, CFrame)
+	local end_ = Film.SIT
+	local pose = poses({ { 0, REACH }, { 0.08, CRUSH }, { 0.25, UP }, { 0.47, DOWN }, { 0.68, DAZE }, { 1.02, DAZE }, { end_, sit } }, q)
+	pose[13] += 0.55 * sin((q - 0.6) * 21) * ease((q - 0.6) / 0.08) * (1 - ease((q - 0.95) / 0.2)) -- трясёт головой
+	pose[8] += 0.25 * sin(q * 24) * ease((q - 0.62) / 0.1) * (1 - ease((q - 1.05) / 0.2))
+	pose = flail(pose, q + FLY, 0.45 * ease((q - 0.1) / 0.06) * (1 - ease((q - 0.3) / 0.15)))
+	local y = -0.3 * sin(pi * clamp(q / 0.09, 0, 1)) - 0.16 * sin(pi * clamp((q - 0.43) / 0.06, 0, 1))
+	for _, h in TOSS do
+		local v = clamp((q - h[1]) / h[2], 0, 1)
+		y += 4 * h[3] * v * (1 - v)
+	end
+	local tip = 0.22 * exp(-5.5 * q) * math.cos(13 * q) -- качнулся назад и вперёд, как неваляшка
+	local roll = 0.13 * exp(-4 * q) * sin(15 * q)
+	return pose, seat * CFrame.new(0, y, 0) * A(0, pi, 0) * A(0, 0, roll) * A(tip, 0, 0)
 end
 
 -- Ставит друга. sit: его поза в санях. Возвращает false, когда он уже сидит сам.
 function Film.pal(f: Film, d: Double.Double, party: any, sit: Flat): boolean
 	local t = f.t
-	if t < f.kick then
-		local pose, at = ground(f, t)
-		Film.put(d, pose, at)
-	elseif t < f.down then
-		local pose, at = ground(f, f.kick)
-		Film.put(d, pose, at)
-		local now, root = air(f, t, d.root.CFrame)
-		Film.put(d, now, nil, root)
+	if t < f.down then
+		local pose, at, root, feet = ground(math.min(t, f.kick), f.land, d.stand, d.leg)
+		local floor = Film.at(f, at.Position)
+		local now = floor * root
+		if t < f.kick then
+			Film.put(d, pose, nil, now)
+			Double.tread(d, floor, now, feet, pose[15])
+			if f.pal == nil then
+				local _, spot, body = ground(f.kick, f.land, d.stand, d.leg)
+				f.body = spot * body
+			end
+			f.pal = now
+			return true
+		end
+		-- Ноги бега переводятся в числа позы: от них начинается полёт.
+		Film.put(d, pose, nil, now)
+		Double.tread(d, floor, now, feet, pose[15])
+		for i, side in { "Left", "Right" } do
+			local hip, knee = d.joints[side .. "Hip"], d.joints[side .. "Knee"]
+			pose[i] = if hip then (hip.motor.C0.Rotation * hip.base.Rotation:Inverse()):ToOrientation() else 0
+			pose[2 + i] = if knee then -(knee.motor.C0.Rotation * knee.base.Rotation:Inverse()):ToOrientation() else 0
+		end
+		pose[15] = 0
+		local seat = party:hindFrame()
+		local lift, body = air(f, t, pose, now, seat)
+		if f.squash < 1 and t == f.kick then
+			local shake = 0.14 * sin(f.spray * 190) * f.squash
+			body *= CFrame.new(shake, 0.12 * f.squash, -0.3 * f.squash)
+		end
+		Film.put(d, lift, nil, body)
+		f.pal = body
 	elseif t < f.down + Film.SIT then
-		local pose, root = stuck(t - f.down, party:hindFrame(), sit)
+		local pose, root = plop(t - f.down, party:hindFrame(), sit)
 		Film.put(d, pose, nil, root)
+		f.pal = root
 	else
 		return false
 	end
 	return true
-end
-
----------------------------------------------------------------------------
--- Хранитель
----------------------------------------------------------------------------
--- Пинок поверх его позы: замах, удар, нога провожает. Двуногий бьёт ногой, остальные лапой и мордой снизу вверх.
-function Film.kick(f: Film, o: any, foot: { [string]: { number } })
-	local q = f.t - f.kick
-	local wind = ease((q + 0.62) / 0.36) * (1 - ease((q + 0.17) / 0.17))
-	local hit = ease((q + 0.17) / 0.17) * (1 - ease((q - 0.2) / 0.55))
-	local see = ease((q + 0.95) / 0.2) * (1 - ease((q - 0.9) / 0.4)) -- смотрит на добычу, потом вслед
-	if see <= 0 then
-		return
-	end
-	-- Рёв и вздыбленные руки гаснут: он нагнул голову к добыче, потом провожает её взглядом.
-	for _, k in { "pitch", "neck", "head", "arms", "look", "lift" } do
-		o[k] *= 1 - 0.85 * see
-	end
-	local after = ease((q - 0.05) / 0.3) * (1 - ease((q - 0.95) / 0.4))
-	o.neck += -0.42 * see * (1 - after) + 0.12 * after
-	o.head += -0.12 * see * (1 - after) + 0.1 * after
-	o.jaw += (-0.12 - 0.5 * hit - o.jaw) * see
-	o.ears -= 0.4 * see
-	local rig = Guard.rig :: Rig.Rig
-	local best = foot.LegR or foot.LegFR
-	if rig.gait == "biped" and best then
-		best[1] += 0.2 * wind + 0.62 * hit
-		best[2] += 0.75 * wind - 1.15 * hit
-		best[3] += -0.7 * wind + 0.75 * hit
-		o.pitch += -0.16 * wind + 0.2 * hit
-		o.arms += 0.25 * wind + 0.45 * hit
-		o.roll += 0.07 * (wind + hit)
-		o.chestY += 0.3 * wind - 0.35 * hit
-		o.lift -= 0.03 * wind
-	else
-		if best then
-			best[1] += 0.45 * wind + 0.5 * hit
-			best[2] += 0.45 * wind - 0.95 * hit
-			best[3] += -0.5 * wind + 0.6 * hit
-		end
-		local reach = if best then 1 else 2 -- ног нет: бьёт всем телом
-		o.slide += (0.1 * wind - 0.16 * hit) * reach
-		o.pitch += -0.13 * wind + 0.2 * hit
-		o.lift -= 0.05 * wind
-		o.neck += -0.12 * wind + 0.35 * hit
-		o.head += -0.1 * wind + 0.45 * hit
-		o.arms += -0.6 * wind + 0.9 * hit
-	end
 end
 
 ---------------------------------------------------------------------------
@@ -204,7 +365,7 @@ end
 -- Один непрерывный пролёт: от саней к другу, вслед за ним по дуге и обратно к саням. Возвращает кадр и угол обзора.
 function Film.view(f: Film): (CFrame, number)
 	local land, kick, down = f.land, f.kick, f.down
-	local eye = { { 0, -15, 6.6, -8 }, { land - 0.1, -12.6, 4.2, 1.5 }, { kick - 0.25, -14.6, 3.2, 7 }, { kick + 0.12, -15, 3.6, 6.4 }, { kick + 0.55, -14.4, 7.6, 0 }, { down + 0.1, -11.6, 7.4, -4.2 }, { down + 0.6, -10.6, 7.2, -4.8 } }
+	local eye = { { 0, -15, 6.6, -8 }, { land - 0.1, -12.6, 4.2, 2.6 }, { kick - 0.25, -14.6, 3.2, 8.4 }, { kick + 0.12, -15, 3.6, 7.6 }, { kick + 0.55, -14.4, 7.6, 0 }, { down + 0.1, -11.6, 7.4, -4.2 }, { down + 0.6, -10.6, 7.2, -4.8 } }
 	local look = { { 0, -1, 5.5, 13 }, { land - 0.35, -1.4, 11, 24 }, { land + 0.25, -1.6, 8.4, 24 }, { kick - 0.1, -0.6, 7.6, 20.5 }, { kick + 0.2, -0.8, 11, 16.5 }, { kick + 0.5, -0.4, 13.5, 11.5 }, { down, 0, 6.4, 4 }, { down + 0.6, 0, 5.6, 3.5 } }
 	local lens = { { 0, 60, 0, 0 }, { land, 72, 0, 0 }, { kick, 74, 0, 0 }, { kick + 0.5, 70, 0, 0 }, { down + 0.15, 58, 0, 0 } }
 	local function on(keys: { { number } }): Vector3
@@ -216,6 +377,13 @@ end
 ---------------------------------------------------------------------------
 -- Время
 ---------------------------------------------------------------------------
+-- Комья под цвет дороги этого мира.
+local function dirt(f: Film): (BasePart) -> ()
+	local color = TrackView.ground(f.d):Lerp(Color3.new(1, 1, 1), 0.25)
+	return function(part: BasePart)
+		part.Color = color
+	end
+end
 local function once(f: Film, name: string, at: number): boolean
 	if f.said[name] or f.t < at then
 		return false
@@ -231,51 +399,60 @@ function Film.step(f: Film, dt: number, party: any): number
 		raw = f.kick
 	elseif was == f.kick and f.said.kick and not f.said.free then
 		f.spray += dt
+		f.squash = ease(f.spray / STOP)
 		if f.spray < STOP then
 			raw = f.kick
 		else
 			f.said.free = true
+			f.squash = 1
 		end
 	end
 	f.t = raw
-	local q = raw - f.land - 0.32
-	if q > 0 and raw < f.kick then
-		f.stride += (raw - was) * (2.4 + 2.6 * ease(q / 0.3))
-		f.spray += raw - was
-		if f.spray > 0.11 then
-			f.spray = 0
-			local _, at = ground(f, raw)
-			Man.chunks(at * V3(0, 0.3, 0.8), 3, 12, 0.6, at.Position.Y)
-			Man.puff(at * V3(0, 0.4, 0.8), 0.7)
-			Sound.play("step", 1.8, 0.35)
-		end
+	-- Снег из-под ног: по разу на шаг.
+	local s = ran(raw - f.land - OFF)
+	local step = math.floor(s / STEP + DUTY)
+	if s > 0 and raw < f.kick and step ~= f.step then
+		f.step = step
+		local at = Film.at(f, V3(PLACE.X + (if step % 2 == 0 then -0.5 else 0.5), 0.2, PLACE.Z - s + 0.7))
+		Man.chunks(at.Position, 3, 10, 0.5, at.Position.Y, dirt(f))
+		Man.puff(at.Position, 0.55)
+		Sound.play("step", 1.8, 0.35)
 	end
 	if once(f, "land", f.land) then
-		local at = f.home * PLACE
-		Man.puff(at + V3(0, 0.5, 0), 1.2)
+		Man.puff(Film.at(f, PLACE + V3(0, 0.5, 0)).Position, 1)
+	end
+	if once(f, "back", f.land + HOP) then
+		Man.puff(Film.at(f, PLACE + V3(0, 0.2, 0)).Position, 0.6)
 	end
 	if once(f, "wind", f.kick - 0.5) then
 		Sound.play("roar", 1.35, 0.5)
 	end
 	if once(f, "kick", f.kick) then
 		f.spray = 0
-		local at = f.home * V3(PLACE.X, 2.4, HIT + 1)
-		Fx.burst(CFrame.new(at), 26, { color = Color3.new(1, 1, 1), size = 3.4, life = 0.6, speed = 44, smoke = true })
-		Man.chunks(at, 10, 34, 1.1, f.home.Position.Y)
-		Fx.shake(5)
+		f.pal = nil
+		-- Вспышка небольшая: видно, чем достали.
+		local at = f.home * f.body.Position
+		Fx.burst(CFrame.new(at + V3(0, -0.4, 0.6)), 14, { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("FFE27A"), size = 1.5, life = 0.35, speed = 40 })
+		Man.chunks(Film.at(f, V3(PLACE.X, 0.4, HIT + 0.5)).Position, 9, 26, 0.9, f.home.Position.Y, dirt(f))
+		Fx.shake(4)
 		Sound.play("snow_kick", 0.75, 1.4)
 		Sound.play("crash", 1.3, 0.6)
 	end
-	if once(f, "whoosh", f.kick + 0.16) then
+	if once(f, "whoosh", f.kick + (f.kind.hold or 0) + 0.1) then
 		Sound.play("near", 0.8)
 	end
 	if once(f, "down", f.down) then
-		local at = party:hindFrame() * V3(0, -2, -0.4)
-		Man.puff(at, 1.9)
-		Man.chunks(at, 9, 24, 1, f.home.Position.Y)
+		local at = party:hindFrame() * V3(0, -1.6, 0)
+		Man.puff(at, 1.5)
+		Man.chunks(at, 9, 22, 0.9, f.home.Position.Y)
+		party.dipV -= 17 -- сани просели под ним
 		Fx.shake(3)
 		Sound.play("snow_hit", 0.7, 1.4)
 		Sound.play("land", 0.8)
+	end
+	if once(f, "again", f.down + 0.43) then
+		party.dipV -= 5
+		Sound.play("land", 1.3, 0.35)
 	end
 	-- Звери прижались: сзади хранитель. Рвут с места вместе с санями.
 	party.cower += ((if raw > f.land and raw < f.over then 0.35 else 0) - party.cower) * (1 - exp(-dt * 9))
@@ -290,17 +467,33 @@ function Film.step(f: Film, dt: number, party: any): number
 	return raw - was
 end
 
--- Куда смотрит каюр: на друга, на удар, потом на дорогу.
+-- Каюр: машет другу «сюда», вздрагивает от посадки хранителя, торопит, пригибается от удара, ведёт взглядом по дуге, подскакивает вместе с санями, хватает вожжи.
+local LOOK = { "turn", "neck", "lean", "arm", "fold", "splay", "twist" }
 function Film.driver(f: Film): { [string]: number }
-	local t = f.t
-	if t < f.land then
-		return { turn = 0.7 }
-	elseif t < f.kick then
-		return { turn = 1.25, lean = -0.05, arm = 1.3 }
-	elseif t < f.down then
-		return { turn = 1.1, neck = 0.45, lean = -0.12, arm = 1.7, splay = 0.2 }
+	local land, kick, down = f.land, f.kick, f.down
+	local keys = {
+		{ 0, { 0.7, 0.05, -0.05, 1.3, 0.5, 0.15, 0.3 } },
+		{ land - 0.25, { 0.85, 0.1, -0.05, 1.3, 0.5, 0.15, 0.35 } },
+		{ land + 0.08, { 1.2, 0.4, -0.25, 2.3, 0.7, 0.5, 0.45 } },
+		{ land + 0.4, { 1.25, 0.1, 0.05, 1.5, 0.9, 0.35, 0.6 } },
+		{ kick - 0.12, { 1.25, 0.05, 0.12, 1.7, 0.5, 0.4, 0.6 } },
+		{ kick + 0.1, { 1.15, -0.25, 0.55, 2.2, 1.2, 0.1, 0.35 } },
+		{ kick + 0.42, { 1.0, 0.65, -0.18, 1.8, 0.6, 0.45, 0.35 } },
+		{ down - 0.12, { 1.15, 0.45, -0.05, 1.9, 0.7, 0.5, 0.4 } },
+		{ down + 0.1, { 0.6, -0.35, 0.7, 1.2, 0.8, 0.35, 0.15 } },
+		{ down + 0.3, { 0.2, 0.1, 0.15, 1.3, 0.4, 0.2, 0 } },
+	}
+	local out = {}
+	for i, name in LOOK do
+		local one = {}
+		for j, k in keys do
+			one[j] = { k[1], (k[2] :: any)[i] }
+		end
+		out[name] = Film.track(one, f.t)
 	end
-	return { lean = 0.55, turn = 0.4, arm = 1.4, neck = -0.2 }
+	-- Торопит рукой, пока друг бежит.
+	out.arm += 0.45 * sin((f.t - land) * 15) * ease((f.t - land - 0.35) / 0.15) * (1 - ease((f.t - kick + 0.15) / 0.12))
+	return out
 end
 
 return Film
