@@ -305,7 +305,7 @@ local function stage(o: Scene, s: Sim.State)
 	local long = hill.land - hill.lip
 	-- Где были и будут сани в любой миг сцены: в полёте точно, до края и после земли по их нынешнему ходу.
 	local function tilt(t: number): CFrame
-		if t < 0 and q < 0 then
+		if t < 0 and q < 0 and s.d < hill.lip then
 			return tilted(hill, t, s.d + (t - q) * (hill.lip - s.d) / -q)
 		elseif t > LAND and q > LAND then
 			return tilted(hill, t, s.d + (t - q) * long / LAND)
@@ -324,7 +324,7 @@ local function stage(o: Scene, s: Sim.State)
 		return Act.mass(role, q, w) + V3(0, 1.4 * cos(Act.track(role.pitch, q)), 0)
 	end
 	local seen = { eyes(new), eyes(old) }
-	local k = ease(o.t / 0.5)
+	local k, slow = ease(o.t / 0.48), ease(o.t / 0.62) -- руки догоняют позже ног и тела
 	for i, b in { old, new } do
 		w.sight.mate = seen[i]
 		local f = Act.pose(b.role :: Act.Role, b.skel :: Act.Skel, q, w)
@@ -347,8 +347,9 @@ local function stage(o: Scene, s: Sim.State)
 				b.off[name], b.from[name] = turn:Inverse() * was, nil
 			end
 			local off = b.off[name]
-			if k < 1 and off then
-				turn *= off:Lerp(CFrame.identity, k)
+			local u = if string.find(name, "Sho") or string.find(name, "Elb") or string.find(name, "Wri") then slow else k
+			if u < 1 and off then
+				turn *= off:Lerp(CFrame.identity, u)
 			end
 			j.motor.C0 = at * turn * at:Inverse() * j.base
 		end
@@ -500,18 +501,23 @@ function Swap.update(dt: number, s: Sim.State, party: any): (Film.Flat?, Film.Fl
 	if o.did.land then
 		o.q += dt * 0.85
 	elseif s.d < hill.lip then
-		-- Время до края лишь оценка, у смотрящего ленту она гуляет: часы сцены подстраивают ход плавно, остаток тает уже в полёте.
-		local want = clamp(-o.q / math.max(ahead(s, hill.lip, o.pull), 0.02), 0.75 * PACE, 1.25 * PACE)
+		-- Время до края лишь оценка, у смотрящего ленту она гуляет: часы сцены подстраивают ход плавно, остаток тает, пока каюр ещё стоит на лавке.
+		local want = clamp(-o.q / (math.max(ahead(s, hill.lip, o.pull), 0) + dt), 0.7 * PACE, 1.3 * PACE)
 		o.rate += (want - o.rate) * (1 - exp(-6 * dt))
-		o.q = math.min(o.q + o.rate * dt, 0)
-		o.slip = o.q
+		if o.t > dt then
+			o.q = math.min(o.q + o.rate * dt, 0.08)
+		end
 		if not s.swap then -- передумали: второй вышел ещё до края
 			Swap.clear()
 			return nil, nil
 		end
 	else
 		local q = math.min(1, (s.d - hill.lip) / (hill.land - hill.lip)) * LAND
-		o.q = q + o.slip * (1 - ease(q / 0.3))
+		if not o.did.fly then
+			o.did.fly = true
+			o.slip = clamp(o.q + o.rate * dt - q, -0.04, 0.04)
+		end
+		o.q = q + o.slip * (1 - ease(q / 0.06)) -- до отрыва: в полёте тело падает точно вместе с санями
 		if o.q >= LAND or not flying and s.d > hill.land - 1 then
 			o.did.land = true
 			o.q = LAND

@@ -124,6 +124,9 @@ function PT.step(r: Reel, s: Sim.State, dt: number, react: (Sim.State, { Sim.Eve
 	if r.since < 0.28 then
 		rate *= math.min(1, left / 0.1) -- вот-вот кончится: сани плавно тормозят, а не встают столбом
 	end
+	if s.swap then
+		rate = math.min(rate, 1) -- полёт пришёл целиком, это не запас: на гребне сани не должны из-за него разогнаться
+	end
 	r.play = math.min(r.buf, r.play + dt * (if exact then 1 else rate))
 	while not (s.done or s.quit or r.ended) do
 		local long, input = peek(r)
