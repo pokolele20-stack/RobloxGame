@@ -3341,6 +3341,7 @@ local function pair()
 		local r = start.run
 		local s, reel, me = SimS.new(r.seed, r.stats, r.intro, r.done, r.home, r.open, r.calm, r.learn), TapeS.new(), { part = 1 }
 		me.s, wheel = s, me
+		server.require(RS.Shared.Foe).begin(s) -- как у сервера и у каюра: едут вдвоём, глыбы летят
 		task.spawn(function()
 			-- Сцена с пинком идёт и у него.
 			local stop = os.clock() + 3.4
