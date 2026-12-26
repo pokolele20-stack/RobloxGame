@@ -8,7 +8,6 @@ local Sim = require(Shared:WaitForChild("Sim"))
 local Zones = require(Shared:WaitForChild("Zones"))
 local Balance = require(Shared:WaitForChild("Balance"))
 local Env = require(script.Parent.Env)
-local Rig = require(script.Parent.Rig)
 local TrackView = require(script.Parent.TrackView)
 local Guard = require(script.Parent.Guard)
 local Animator = require(script.Parent.Animator)
@@ -45,12 +44,13 @@ local home = CFrame.identity -- где он держал сани
 local halt = 0 -- сколько ещё стоит стоп-кадр
 local from = CFrame.identity -- откуда друг оттолкнулся, потом откуда его швырнули
 local lift: Film.Flat = Kit.UP
+local speed, last = Vector3.zero, Vector3.zero -- с какой скоростью его несли к мигу броска
 local cloud: { gui: ScreenGui, scale: UIScale, spin: Frame }? = nil
 local tweak: any = nil -- поправка к позе, которая висела на хранителе до сцены
 local land = CFrame.identity
 local puffs = 0
 local off = -1 -- в какую сторону от середины его уносит: там же камера, поэтому хранитель его не закрывает
-local pile: { BasePart } = {} -- куча, в которую он втыкается
+local pile: { { part: BasePart, size: Vector3, at: CFrame } } = {} -- куча, в которую он втыкается
 local soil = Color3.new(1, 1, 1) -- её цвет: снег, песок, пепел
 
 local function tint(part: BasePart)
@@ -67,6 +67,7 @@ end
 local STEP = 0.19
 local function pace(foot: { [string]: { number } })
 	local back = retreat(c.t)
+	c.mark.step = {}
 	for _, l in c.rig.anim.b.legs do
 		local f = foot[l.name]
 		if f and l.down then
@@ -80,14 +81,27 @@ local function pace(foot: { [string]: { number } })
 						local to = retreat(run[1] + (if i >= run[2] - 2 then run[2] * STEP + 0.2 else (i + 2) * STEP))
 						local u = ease(t / STEP)
 						stand += (to - stand) * u
-						rise = sin(pi * clamp(t / STEP, 0, 1))
+						rise = math.max(rise, sin(pi * clamp(t / STEP, 0, 1)))
 					end
 				end
 			end
 			f[1] += 0.2 * rise
+			c.mark.step[l.name] = rise > 0
 			f[2] += (stand - back) / l.len
 		end
 	end
+end
+
+-- Тело поднялось выше, чем достают ноги: оседает, пока стопа, которая должна стоять, не встанет.
+local function crouch(dt: number)
+	local worst = 0
+	for _, l in c.rig.anim.b.legs do
+		if l.down and not l.tip and l.bones[3] ~= "" and c.mark.step and not c.mark.step[l.name] then
+			worst = math.max(worst, c.stand:PointToObjectSpace(c.rig:node(l.bones[3]).Position).Y - l.a.Y - 0.1)
+		end
+	end
+	local sag = c.mark.sag or 0
+	c.mark.sag = clamp(sag + (if worst > 0.05 then worst * math.min(1, dt * 22) else -sag * math.min(1, dt * 1.5)), 0, 0.14 * c.rig.height)
 end
 
 ---------------------------------------------------------------------------
@@ -179,6 +193,7 @@ function Dive.play(o: Options)
 	tweak = rig.anim.tweak
 	rig.anim.tweak = function(p: any, foot: any): number?
 		c.way.body(c, p, foot)
+		p.lift -= (c.mark.sag or 0) / rig.height
 		pace(foot)
 		return nil
 	end
@@ -192,7 +207,7 @@ function Dive.play(o: Options)
 		part.Size = V3(p[3], p[4], p[3] * 0.9)
 		part.CFrame = land * CFrame.new(p[1], p[4] * 0.2, p[2]) * A(0, p[1] * 2, 0)
 		tint(part)
-		table.insert(pile, part)
+		table.insert(pile, { part = part, size = part.Size, at = part.CFrame })
 	end
 	speak(L.t("dive_" .. rig.id))
 	TrackView.sweep(base - 70, base + 45, side - 46, 34)
@@ -211,8 +226,8 @@ function Dive.clear()
 	a.tweak, a.extra, a.clasp, a.gaze = tweak, nil, nil, nil
 	Ways.run(c, "clean")
 	hush()
-	for _, part in pile do
-		Man.gone(part)
+	for _, lump in pile do
+		Man.gone(lump.part)
 	end
 	table.clear(pile)
 	now = nil
@@ -235,41 +250,66 @@ local function rise(o: Options, t: number): (Film.Flat, CFrame)
 		local up, down = ease((t - 0.08) / 0.3), ease((t - CROUCH + 0.12) / 0.2)
 		local go = clamp((t - LEAP + 0.1) / 0.1, 0, 1) ^ 2
 		local pose = mix(mix(mix(Kit.CROUCH, Kit.UP, up), Kit.CROUCH, down), Kit.PUSH, go)
-		local low = (1 - up) + down * (1 - go)
-		return pose, stand * CFrame.new(0, -1.35 * low + 0.5 * go, 0.35 * low - 0.4 * go) * A(-0.22 * go, 0, 0)
+		local low = (1 - up) + 1.12 * down * (1 - go)
+		-- Стопы стоят на задке, пока он не оттолкнулся: приседает и выпрямляется тело над ними.
+		for name, x in { LF = -0.55, RF = 0.55 } :: { [string]: number } do
+			Kit.hold(c, name, "deck", stand * V3(x, -Kit.STANDS, 0.1 - 0.3 * x), { up = stand.UpVector, soft = 0.12 })
+		end
+		return pose, stand * CFrame.new(0.05 * sin(5 * t), -1.35 * low + 0.3 * go, 0.35 * low - 0.5 * go) * A(-0.22 * go, 0, 0)
 	end
 	local u = clamp((t - LEAP) / (HIT - LEAP), 0, 1)
 	local p0 = from.Position
 	local p1, high = leap()
-	local far = p1 - p0
-	local at = p0 + V3(far.X, 0, far.Z) * u + V3(0, far.Y * u + 4 * high * u * (1 - u) * (1 - 0.25 * u), 0)
-	-- Дуга спины держится почти весь полёт, кулаки падают в последнюю пятую.
-	local pose = if u < 0.3 then mix(Kit.PUSH, Kit.ARCH, ease(u / 0.3)) else mix(Kit.ARCH, Kit.SLAM, ease((u - 0.8) / 0.2))
+	local at = Kit.arc(p0, p1, u, high)
+	-- Вытянулся за толчком, раскрылся, всё сильнее заводит кулаки за спину и падает ими вперёд. Ни в одном месте дуги не замирает.
+	local cock = clamp((u - 0.42) / 0.36, 0, 1)
+	local pose = mix(mix(mix(Kit.PUSH, Kit.SOAR, ease(u / 0.26)), mix(Kit.ARCH, Kit.LOAD, cock), ease((u - 0.2) / 0.3)), Kit.SLAM, clamp((u - 0.84) / 0.16, 0, 1) ^ 2)
+	-- Ноги в воздухе перебирают, как у прыгуна в длину.
+	pose = table.clone(pose)
+	local run = 0.75 * sin(2.6 * pi * u) * sin(pi * clamp(u / 0.85, 0, 1))
+	pose[1] -= run
+	pose[2] += run
+	pose[4] += math.max(0, run)
 	local aim = CFrame.lookAt(at, V3(p1.X, at.Y, p1.Z))
-	return pose, aim * A(-0.35 + 0.5 * ease(u / 0.6) - 0.75 * ease((u - 0.75) / 0.25), 0, 0.12 * sin(pi * u))
+	if u > 0.8 then
+		Ways.run(c, "strike", ((u - 0.8) / 0.2) ^ 2)
+	end
+	return pose, aim * A(-0.35 + 0.62 * ease(u / 0.72) - 0.85 * ease((u - 0.75) / 0.25), 0.3 * sin(pi * u), 0.16 * sin(pi * u))
 end
 
--- Его швырнули: тело крутится, машет руками, далеко позади втыкается в дорогу.
+-- Его швырнули: улетает с той скоростью, с какой его несла лапа, кувыркается вокруг своей середины и далеко позади втыкается в дорогу.
+local SPIN = 5 * pi -- докуда докручивается: прилетает вниз головой, ровно как лежит в куче
 local function flight(q: number): CFrame
 	local u = q / FLY
 	local a, b = from.Position, land.Position + V3(0, 2.2, 0)
 	-- Кого выплюнули или прихлопнули спереди, тот сперва взлетает и только потом летит назад: через голову, а не сквозь неё.
-	local far = u ^ (c.way.steep or 1)
+	local steep = c.way.steep or 1
+	local far = u ^ steep
 	local p = V3(a.X + (b.X - a.X) * far, a.Y + (b.Y - a.Y) * u + 4 * 34 * u * (1 - u), a.Z + (b.Z - a.Z) * far)
+	local first = V3(if steep > 1 then 0 else (b.X - a.X) / FLY, (b.Y - a.Y + 4 * 34) / FLY, if steep > 1 then 0 else (b.Z - a.Z) / FLY)
+	if not c.way.fresh then
+		p += (speed - first) * q * exp(-q / 0.16)
+	end
 	local way = CFrame.lookAt(V3(0, 0, 0), V3(b.X - a.X, 0, b.Z - a.Z))
-	local k = ease(q / 0.12)
-	return CFrame.new(p) * from.Rotation:Lerp(way, k) * A(-9.5 * u - 0.6 * k, 0.6 * sin(5 * u), 0.5 * sin(7 * u) * k)
+	-- Конец оборота совпадает с тем, как он торчит из кучи.
+	local rest = (way * A(-SPIN, 0, 0)):Inverse() * (land * A(0, 0.6, pi)).Rotation
+	-- Начало с того, как он был повёрнут в лапе: кувырок продолжает это движение, а не начинается заново.
+	local up = way:VectorToObjectSpace(from.UpVector)
+	local tilt = math.atan2(-up.Z, up.Y)
+	local start = (way * A(-tilt, 0, 0)):Inverse() * from.Rotation
+	local body = way * A(-tilt - (SPIN - tilt) * (1 - (1 - u) ^ 1.15), 0, 0) * start:Lerp(rest, ease(u / 0.85))
+	return CFrame.new(p) * body * A(0, 0.5 * sin(pi * u) * sin(9 * u), 0.45 * sin(pi * u) * sin(7 * u))
 end
 local function lying(q: number): (Film.Flat, CFrame)
-	-- Торчит ногами вверх, ноги бьются и устают.
-	local tired = 1 - ease((q - 0.9) / 0.9)
-	local w = q * 17
+	-- Торчит ногами вверх: ноги бьются, устают и машут всё ленивее, но не замирают.
+	local tired = 1 - 0.7 * ease((q - 0.9) / 0.9)
+	local w = 17 * math.min(q, 0.9) + 14 * (1 - exp(-1.2 * math.max(0, q - 0.9)))
 	local flop = exp(-7 * q)
 	local pose = Film.flat({
 		hip = { 0.2 + 0.8 * tired * sin(w) + 0.9 * flop + 0.5 * (1 - tired), 0.15 - 0.8 * tired * sin(w) + 0.9 * flop - 0.25 * (1 - tired) }, knee = { 0.8 + 0.55 * tired * sin(w + 0.9), 0.8 - 0.55 * tired * sin(w + 0.9) + 0.5 * (1 - tired) },
 		arm = { 2, 2 }, folds = { 0.9, 0.9 }, wide = { 0.95, 0.95 }, lean = 0.2 * flop, neck = -0.3,
 	})
-	return pose, land * CFrame.new(0, 2.8 - 0.7 * exp(-9 * q) * math.cos(17 * q), 0) * A(0.1 * sin(w * 0.5) * tired, 0.6, pi)
+	return pose, land * CFrame.new(0, 2.8 - 0.6 * ease(q / 0.05) - 0.75 * exp(-8 * q) * sin(17 * q) + 0.6 * ease((q - 0.1) / 0.4), 0) * A(0.1 * sin(w * 0.5) * tired, 0.6, pi)
 end
 
 ---------------------------------------------------------------------------
@@ -372,6 +412,9 @@ function Dive.update(real: number): boolean
 		halt -= real
 		dt = real * 0.04
 	end
+	if c.mark.stop then -- удар внутри сцены: на миг всё вязнет
+		halt, c.mark.stop = math.max(halt, c.mark.stop), nil
+	end
 	local was = c.t
 	local done = thrown()
 	c.t += dt
@@ -397,6 +440,8 @@ function Dive.update(real: number): boolean
 	c.stand = CFrame.new(home.Position) * road.Rotation * CFrame.new(0, 0, retreat(t))
 	Ways.run(c, "hands")
 	Animator.step(rig, dt, c.stand, "idle", 0)
+	crouch(dt)
+	Kit.wrists(c)
 	Ways.run(c, "limbs")
 	local face = Kit.nose(rig)
 	c.face = face
@@ -413,16 +458,27 @@ function Dive.update(real: number): boolean
 		pose, root = c.way.pal(c)
 		-- Первые кадры дотягиваются от того места на морде, куда он ударил: она в это время отлетает.
 		c.mark.hit = c.mark.hit or face:ToObjectSpace(c.at)
-		root = (face * (c.mark.hit :: CFrame)):Lerp(root, ease(q / 0.1))
-		pose = mix(Kit.SLAM, pose, ease((q - 0.03) / 0.16))
-		from, lift = root, pose
+		root = (face * (c.mark.hit :: CFrame)):Lerp(root, ease(q / 0.12))
+		pose = mix(Kit.SLAM, pose, ease((q - 0.05) / 0.16))
+		lift = pose
 	elseif t < done + FLY then
-		pose, root = mix(lift, Kit.flail(t, 1), ease((t - done) / 0.15)), flight(t - done)
+		pose, root = mix(lift, Kit.flail(t, 1), ease((t - done) / 0.2)), flight(t - done)
 	else
 		pose, root = lying(t - done - FLY)
 	end
-	c.at = root
-	Film.put(c.pal, pose, nil, root)
+	if t >= HIT and t < done then
+		root = CFrame.new(Kit.lag(c, "soft", root.Position, 24, 0.45)) * root.Rotation -- тело запаздывает, кисти и стопы стоят
+	end
+	Film.put(c.pal, Kit.live(c, pose), nil, root)
+	root = Kit.limbs(c, root)
+	if t < done and t > was then
+		speed = (root.Position - last) / (t - was)
+		speed = speed.Unit * math.min(speed.Magnitude, 200)
+	end
+	last, c.at = root.Position, root
+	if t >= HIT and t < done then
+		from = root
+	end
 
 	-- Разовое: толчок ногами, крик, удар, бросок, падение.
 	local once = Kit.once
@@ -442,7 +498,7 @@ function Dive.update(real: number): boolean
 		Fx.burst(CFrame.new(root.Position), 34, { color = Color3.new(1, 1, 1), size = 3.2 * c.K, life = 0.6, speed = 46, smoke = true })
 		Fx.shake(6)
 		Sound.play("bo_hit", 1.1)
-		anim.hit = (anim.hit or 0) + 7
+		anim.hit = (anim.hit or 0) - 2
 	end
 	if once(c, "throw", c.way.throw) then
 		Fx.shake(3)
@@ -462,6 +518,15 @@ function Dive.update(real: number): boolean
 		Sound.play("bo_fall", 1.3, if o.drive then 0.35 else 1)
 		if not o.drive then
 			Fx.shake(5)
+		end
+	end
+	-- Куча под ним проседает и раздаётся в стороны.
+	local dent = t - done - FLY
+	if dent > 0 and dent < 1 then
+		local k = 0.3 * exp(-7 * dent) * math.cos(16 * dent)
+		for _, lump in pile do
+			lump.part.Size = lump.size * V3(1 + 0.7 * k, 1 - k, 1 + 0.7 * k)
+			lump.part.CFrame = lump.at * CFrame.new(0, -0.5 * k * lump.size.Y, 0)
 		end
 	end
 	c.way.step(c)
