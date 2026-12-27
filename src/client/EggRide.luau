@@ -791,6 +791,14 @@ local function stand(m: Me, root: CFrame)
 		return -- R6 складывается пополам и поддаёт ногой сидя
 	end
 	if propped(m, if m.mode == "roll" or m.mode == "grab" then side else -m.way, put) then
+		local b = m.berth
+		if b and b.perch and b.share and m.how == 4 and m.mode == "catch" and m.t > b.share then
+			for i, limb in { "LF", "RF" } do
+				if not (c.mark.holds and c.mark.holds[limb]) then
+					put(limb, "perch", V3((i * 2 - 3) * b.perch.X, b.perch.Y, b.perch.Z), 0.25, 0.35)
+				end
+			end
+		end
 		return
 	end
 	local last = if m.how == 1 then 0.94 elseif m.how == 2 then 1 else 0.92
@@ -1640,6 +1648,9 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 	body = Kit.limbs(c, body)
 	-- Короткой руке не хватило, и она сдвинула тело: таз запоминает это и дальше тянется туда сам. Иначе, сменив хват, тело прыгнуло бы обратно.
 	m.drawn = (m.drawn + root:VectorToObjectSpace(body.Position - was) * (1 - math.exp(-12 * dt))) * math.exp(-3 * dt)
+	if m.mode == "hold" and m.drawn.Y > 0 then
+		m.drawn *= V3(1, exp(-dt * 8 * ease(m.t / 0.1)), 1) -- поймал, под ним сиденье: оседает на него сразу, а не парит
+	end
 	if shell then
 		cling(m, d, body)
 	end
