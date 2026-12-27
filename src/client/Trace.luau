@@ -67,6 +67,7 @@ local due: { Foot } = {} -- кто коснулся дороги: место с�
 local recent: { [any]: { Print } } = {}
 local high = 0 -- сколько сани в воздухе
 local world = 1
+local laid: { [number]: number } = {} -- когда в этом мире печатали последний раз
 local dust: BasePart? = nil
 local powder: ParticleEmitter? = nil
 
@@ -156,6 +157,7 @@ local function take(p: Pool, shape: string, zone: number): number
 	end
 	local k = (p.head - 1) % #p.parts + 1
 	dress(p, k, named(zone, shape))
+	laid[zone] = clock
 	p.at[k], p.t[k], p.zone[k] = AWAY, clock, zone
 	return k
 end
@@ -543,6 +545,27 @@ local AGE: { { long: number, now: (a: number, t: number) -> (number, number, num
 	{ long = 0.55, now = function(a, t) return 1 - 0.1 * math.exp(-5 * t) * math.cos(24 * t), 1 + 0.55 * math.exp(-5 * t) * math.sin(24 * t) - 0.3 * a, 0 end, off = function(u) return 1 + 0.2 * u, 0.7 * (1 - u) + 0.03, 0.05 * u, 0 end }, -- слизь пружинит и растекается
 	{ long = 0.6, now = function(a) return 1 + 0.3 * a, 1 - 0.3 * a, 0 end, off = function(u) return 1.3 + 0.7 * u, 0.7 * (1 - u) + 0.02, 0.05 * u, 0 end }, -- круги расходятся
 }
+local function older(p: Pool, k: number, age: number, flat: boolean, from: Vector3, look: Vector3)
+	local zone = p.zone[k]
+	local way = AGE[zone]
+	local u = (age - LIFE) / MELT
+	if p.glow and (zone == 6 or p.heat[k]) then
+		glow(p, k, zone, age, 0.075 * ease(math.clamp((age - 1.1) / 0.4, 0, 1)))
+	end
+	if u <= 0 and (age > way.long + 0.12 or way.long == 0) or p.at[k] == AWAY or (p.at[k].Position - from):Dot(look) <= 0 then
+		return
+	end
+	local x, y, down, roll = 1, 1, 0, 0
+	if u > 0 then
+		x, y, down, roll = way.off(math.min(1, u))
+	else
+		x, y, down = way.now(math.clamp((age - 0.08) / way.long, 0, 1), age)
+	end
+	local scale = p.k[k] * V3(x, y, if flat then 1 else x)
+	size(p, k, scale)
+	local s = source(p.id[k])
+	put(p.parts[k], p.at[k] * CFrame.new(0, -down * (if zone == 1 or u > 0 and roll ~= 0 then s.base.Y * scale.Y else 1) - (if u > 0 then way.sink or 0 else 0), 0) * CFrame.Angles(0, 0, roll) * CFrame.new(s.mid * scale))
+end
 -- Стареют двое концов очереди: самые старые уходят, самые свежие меняются. Середина лежит как есть и времени не тратит.
 local function melt(p: Pool, flat: boolean, fresh: number)
 	local eye = (Workspace.CurrentCamera :: Camera).CFrame
@@ -558,27 +581,6 @@ local function melt(p: Pool, flat: boolean, fresh: number)
 		glow(p, k, 0, 0, 0)
 		p.tail += 1
 	end
-	local function turnTo(i: number, k: number, age: number)
-		local zone = p.zone[k]
-		local way = AGE[zone]
-		local u = (age - LIFE) / MELT
-		if p.glow and (zone == 6 or p.heat[k]) then
-			glow(p, k, zone, age, 0.075 * ease(math.clamp((age - 1.1) / 0.4, 0, 1)))
-		end
-		if u <= 0 and (age > way.long + 0.12 or way.long == 0 or (i + turn) % 2 == 0) or p.at[k] == AWAY or (p.at[k].Position - from):Dot(look) <= 0 then
-			return
-		end
-		local x, y, down, roll = 1, 1, 0, 0
-		if u > 0 then
-			x, y, down, roll = way.off(math.min(1, u))
-		else
-			x, y, down = way.now(math.clamp((age - 0.08) / way.long, 0, 1), age)
-		end
-		local scale = p.k[k] * V3(x, y, if flat then 1 else x)
-		size(p, k, scale)
-		local s = source(p.id[k])
-		put(p.parts[k], p.at[k] * CFrame.new(0, -down * (if zone == 1 or u > 0 and roll ~= 0 then s.base.Y * scale.Y else 1) - (if u > 0 then way.sink or 0 else 0), 0) * CFrame.Angles(0, 0, roll) * CFrame.new(s.mid * scale))
-	end
 	local i = p.tail
 	while i <= p.head do
 		local k = (i - 1) % count + 1
@@ -586,7 +588,7 @@ local function melt(p: Pool, flat: boolean, fresh: number)
 		if age <= LIFE then
 			break
 		end
-		turnTo(i, k, age)
+		older(p, k, age, flat, from, look)
 		i += 1
 	end
 	for n = p.head, i, -1 do
@@ -595,16 +597,18 @@ local function melt(p: Pool, flat: boolean, fresh: number)
 		if age > fresh then
 			break
 		end
-		turnTo(n, k, age)
+		older(p, k, age, flat, from, look)
 	end
 end
 
 local FLAT = { rut = true, skid = true, grow = true, taper = true, tip = true }
 local function age()
-	-- Сколько свежий след ещё меняется: на границе миров рядом лежат следы обоих.
+	-- Сколько свежий след ещё меняется: у границы рядом лежат следы двух миров.
 	local fresh = 0
-	for z = math.max(1, world - 1), math.min(#Zones.list, world + 1) do
-		fresh = math.max(fresh, AGE[z].long)
+	for z, at in laid do
+		if clock - at < LIFE then
+			fresh = math.max(fresh, AGE[z].long)
+		end
 	end
 	for key, p in pools do
 		if LIVE[string.sub(key, 6)] ~= p then
@@ -735,16 +739,22 @@ function Trace.update(dt: number, party: any, zone: number, jump: boolean)
 		end
 		high = 0
 	end
-	for i = #due, 1, -1 do
-		local foot = due[i]
-		if print(foot) then
-			due[i] = due[#due]
-			due[#due] = nil
-		else
-			foot.wait -= dt
+	-- При шестидесяти кадрах отпечатки и старение по очереди, каждый через кадр.
+	local fast = dt < 1 / 45
+	if not fast or turn % 2 == 0 then
+		for i = #due, 1, -1 do
+			local foot = due[i]
+			if print(foot) then
+				due[i] = due[#due]
+				due[#due] = nil
+			else
+				foot.wait -= if fast then 2 * dt else dt
+			end
 		end
 	end
-	age()
+	if not fast or turn % 2 == 1 then
+		age()
+	end
 end
 -- Сани ведёт сцена: новых следов нет, старые пропадают как обычно.
 function Trace.fade(dt: number)
@@ -764,6 +774,7 @@ function Trace.clear()
 	Trace.on, Trace.edge = false, math.huge
 	table.clear(due)
 	table.clear(recent)
+	table.clear(laid)
 	for _, p in pools do
 		for _, part in p.parts do
 			part.CFrame = AWAY
