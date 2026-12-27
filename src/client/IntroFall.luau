@@ -215,7 +215,7 @@ function Fall.step(self: Fall, dt: number): boolean
 	local seat = party:seatFrame()
 
 	-- Йети: галоп, прыжок, повис, упал.
-	local rail = at * CF(-4.3, 8.4, 8.4) -- держит левее древка, мизинец лежит на поклаже, игрок справа от него
+	local rail = at * CF(-3.9, 8.4, 8.4) -- держит левее древка, мизинец лежит на поклаже, игрок справа от него
 	local pose: Kit.Pose
 	local stand: CFrame
 	local grip = ease((u - GRAB + 0.32) / 0.3)
@@ -307,7 +307,7 @@ function Fall.step(self: Fall, dt: number): boolean
 			local place = (spot * CF(0, 0.1 * work, 0.6 * work) * A(0.35 * work, 0, 0.1 * sin(self.hang * 2.6))):Lerp(at * CF(1.6, 6.4, 4.3) * A(0, 1.3, 0) * A(0.2, 0, 0), sat)
 			shape, root = table.clone(mix(shape, now, climb)), root:Lerp(place, climb)
 			shape[13] += 0.5 * ease((slip - 0.05) / 0.2) - 1.1 * ease((slip - OFF - 0.12) / 0.2) -- на палец, потом йети в глаза
-			local left, near = -spot.RightVector, spot.LookVector * -1.05 -- хватает палец с боков, со своей стороны
+			local left, near = -spot.RightVector, spot.LookVector * (-1.05 - 0.4 * ease((w - 0.34) / 0.27)) -- хватает палец с боков, со своей стороны
 			local rel, hands = ease((w - POP) / 0.36), climb * (1 - ease((slip - 0.1) / 0.35))
 			if hands > 0 then
 				holds.LH = { (grab + near + left * 0.95):Lerp(place * V3(-2.1, 1.1, -1.3), rel), nil, V3(-1, -0.35, 0.3), hands }
