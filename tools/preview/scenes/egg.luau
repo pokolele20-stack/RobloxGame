@@ -153,12 +153,12 @@ local function drive()
 	if swing > 0 and swing < 1e8 and clock - swing > 0.45 and s.egg3 and s.egg3.mode == "hold" and s.egg3.shake > 0.2 then turn = -wayTurn swing = 1e9 end
 	if seen.egg_out and not seen.told and clock - seen.egg_out > 2.2 then seen.told = clock on["Pair.Help"](if what == "miss" then 6 else 5) end
 	if what == "by" and s.egg3 and s.egg3.mode == "roll" and s.egg3.t > 2 and not seen.away then seen.away = clock turn = 1 end
-	if seen.egg_hatch and not seen.pet and clock - seen.egg_hatch > 0.3 then seen.pet = clock on["Pair.Pet"]({ s = ({ "snow_markhor", "storm_wolf", "crystal_nautilus", "dune_secretary", "candy_hippocampus", "lava_babirusa", "shroom_armadillo", "toxic_angler" })[zone], m = "normal", new = true }) end
+	if seen.egg_hatch and not seen.pet and clock - seen.egg_hatch > 0.3 then seen.pet = clock on["Pair.Pet"]({ s = ({ "snow_markhor", "moss_shoebill", "crystal_nautilus", "sand_moloch", "candy_hippocampus", "lava_babirusa", "shroom_armadillo", "moon_moth" })[zone], m = "normal", new = true }) end
 end
 local function guest()
 	feed()
 	if seen.egg_out and not seen.press and what ~= "miss" and clock - seen.egg_out > 1.2 then seen.press = clock PairView.throw(true) end
-	if seen.egg_hatch and not seen.pet and clock - seen.egg_hatch > 0.2 then seen.pet = clock on["Pair.Pet"]({ s = ({ "snow_markhor", "storm_wolf", "crystal_nautilus", "dune_secretary", "candy_hippocampus", "lava_babirusa", "shroom_armadillo", "toxic_angler" })[zone], m = "normal", new = true }) end
+	if seen.egg_hatch and not seen.pet and clock - seen.egg_hatch > 0.2 then seen.pet = clock on["Pair.Pet"]({ s = ({ "snow_markhor", "moss_shoebill", "crystal_nautilus", "sand_moloch", "candy_hippocampus", "lava_babirusa", "shroom_armadillo", "moon_moth" })[zone], m = "normal", new = true }) end
 end
 cut("go")
 local wait = 0

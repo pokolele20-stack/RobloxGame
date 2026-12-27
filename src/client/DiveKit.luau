@@ -408,6 +408,19 @@ function Kit.limbs(c: Scene, root: CFrame): CFrame
 			root = root:Lerp(settle(start, late), ease((x.st.step - 0.25) / 0.75))
 		end
 	end
+	if c.mark.glide then
+		-- Опора схватилась или отпустила, и тело к ней тянется не разом: разгоняется, доезжает и тормозит. Иначе за один кадр оно перескакивало бы на два studs.
+		local push = start:VectorToObjectSpace(root.Position - start.Position)
+		local was: Vector3 = c.mark.push or push
+		local gap = push - was
+		local want = gap.Magnitude / c.dt
+		local cap = math.min(c.mark.glide, (c.mark.pushV or 0) + 120 * c.dt, math.sqrt(240 * gap.Magnitude) + 1)
+		if want > cap then
+			push = was + gap.Unit * cap * c.dt
+			root += start:VectorToWorldSpace(push) - (root.Position - start.Position)
+		end
+		c.mark.push, c.mark.pushV = push, math.min(want, cap)
+	end
 	if c.fit then
 		c.fit(root, list)
 	end

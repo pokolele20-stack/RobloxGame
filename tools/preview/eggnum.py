@@ -16,6 +16,23 @@ def dense(T, step):
             u, v = np.meshgrid(np.arange(n + 1) / n, np.arange(n + 1) / n); u, v = u.ravel(), v.ravel(); k = u + v <= 1
             out.append(a + u[k, None] * (b - a) + v[k, None] * (c - a))
     X = np.concatenate(out); return X[np.unique(np.round(X / (step / 4)) @ [1, 1e4, 1e8], return_index=True)[1]].astype(np.float32)  # одна точка на клетку
+def firm(v):  # моховые сани: листья трона и ветки гнутся, тело их раздвигает. Лист: кусок только из зелёных граней тоньше 0,12 studs. Кора, грибы, мох и ветка остаются твёрдыми
+    P = np.array(v['p'], float).reshape(-1, 3); C = v['c']; key, up = {}, []
+    def root(a):
+        while up[a] != a: up[a] = up[up[a]]; a = up[a]
+        return a
+    idx = []
+    for q in np.round(P, 4).tolist():
+        k = tuple(q)
+        if k not in key: key[k] = len(up); up.append(len(up))
+        idx.append(key[k])
+    for i in range(0, len(idx), 3): up[root(idx[i])] = root(idx[i + 1]); up[root(idx[i + 1])] = root(idx[i + 2])
+    piece = np.array([root(a) for a in idx]).reshape(-1, 3)[:, 0]; keep = np.ones(len(piece), bool); size = np.array([5.84, 8.27, 13.42])
+    for g in np.unique(piece):
+        on = piece == g; Q = P.reshape(-1, 3, 3)[on].reshape(-1, 3) * size
+        thin = np.linalg.svd(Q - Q.mean(0), full_matrices=False)[1][2] / len(Q) ** 0.5
+        if thin < 0.12 and {C[3 * t + k] for t in np.flatnonzero(on) for k in range(3)} <= {11, 12, 13}: keep[on] = False
+    return P.reshape(-1, 3, 3)[keep].reshape(-1, 3)
 def cf(x):
     return np.array(x[:3], float), np.array(x[3:12], float).reshape(3, 3)
 def load(name):
@@ -24,7 +41,7 @@ def load(name):
         key = (kind[i], tuple(size[i]), step)
         if key not in memo:
             m, part = kind[i][2:].split('/'); v = KITS[m.replace('hot_', '')]['m'][part]
-            memo[key] = dense((np.array(v['p'], float).reshape(-1, 3) * size[i]).reshape(-1, 3, 3), step)
+            memo[key] = dense(((firm(v) if kind[i] == 'm:sled_moss/Body__Skin' else np.array(v['p'], float).reshape(-1, 3)) * size[i]).reshape(-1, 3, 3), step)
         p, R = at[i]; X = memo[key]
         if seat is not None and np.linalg.norm(p - seat) > 6 + far.setdefault(key, np.linalg.norm(X, axis=1).max() if len(X) else 0): return X[:0]
         X = X @ R.T.astype(np.float32) + p.astype(np.float32)

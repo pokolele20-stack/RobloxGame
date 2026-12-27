@@ -732,6 +732,7 @@ local function pose(dt: number, s: Sim.State, party: any, phase: string)
 		slip, sway.a, sway.v = nil, 0, 0
 	end
 	-- Горячее яйцо: руки и тело ведёт EggRide. Отпустил: дальше с той же позы.
+	Egg.crew(mate)
 	Egg.sit(dt, s, party, root)
 	if phase == "ride" and dodge < 0.1 and Egg.pal(d, dt, s, party, now, root) then
 		toss, shiver, hot = nil, -1, true

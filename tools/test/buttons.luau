@@ -2613,6 +2613,8 @@ local function shop()
 				check(name .. ": теперь твоё", till(function() return player:GetAttribute("Pass_" .. key) and onCard(name, L.t("owned")) end))
 				check(name .. ": действует", till(function() return power[key][1]() >= want end, 1), `{before} -> {power[key][1]()}, ждали {want}`)
 			else
+				-- Раз в пять минут меняется погода: метель ×2 могла кончиться между «было» и выдачей, тогда час стоит вдвое меньше.
+				want = if key == "TrainHour" then math.min(want, before + least[key]()) else want
 				check(name .. ": выдано", till(function() return gain[key]() >= want end), `{before} -> {gain[key]()}, ждали {want}`)
 				for id, n in items do
 					check(name .. ": внутри " .. id, have(id) == n + inside2[key][id], `{n} -> {have(id)}`)
