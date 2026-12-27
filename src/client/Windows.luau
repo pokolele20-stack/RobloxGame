@@ -45,6 +45,7 @@ end
 local doomed: string? = nil -- кого переспросили, точно ли отпустить
 local picking: { [string]: boolean }? = nil -- отпускают оптом: кого отметили
 local going = false -- отметили и нажали «Отпустить»: видно, кто уйдёт, и можно передумать
+local asked = 0 -- когда спросили «Отпустить их?»: окно может перерисоваться, пока игрок думает
 local typed = "" -- недописанный код
 local deal: any = nil -- яйцо, которое хотят открыть за Robux: сначала видно, кто в нём
 local told: string? = nil -- сани, у которых знаки раскрыты словами
@@ -248,9 +249,9 @@ local function bulk(b: Frame, data: any)
 			going = false
 			Windows.rebuild()
 		end, { anchor = V2(0, 1), px = 22 })
-		local room, since = wide * 0.62 - 20, os.clock()
+		local room = wide * 0.62 - 20
 		Ui.button(side, drop, UDim2.new(1, -14, 1, low), UDim2.fromOffset(room, tall), C.red, function()
-			if os.clock() - since < 0.6 then
+			if os.clock() - asked < 0.6 then
 				return -- двойное нажатие: первая кнопка стояла на этом же месте
 			end
 			local got = ask("Pets.Delete", list)
@@ -286,7 +287,7 @@ local function bulk(b: Frame, data: any)
 			Hud.toast(L.t("drop_who"))
 			return
 		end
-		going = true
+		going, asked = true, os.clock()
 		Windows.rebuild()
 	end, { anchor = V2(0.5, 1), px = 32 }).frame.Name = "Drop"
 end
