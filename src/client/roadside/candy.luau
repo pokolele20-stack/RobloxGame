@@ -11,7 +11,7 @@ local AWAY = CF(0, -900, 0)
 -- посреди обочины качается облако, из него торчит полосатый хвост. Хлоп: наружу выскакивает голова в колпаке, жуёт и жмурится.
 -- От хранителя голова уходит в вату по самые глаза, уши прижаты, облако дрожит, хвост трубой.
 local SWELL, BIG, HUGE, GULP, POP = 0.16, 0.4, 0.62, 0.94, 1.46
-local cotton = { id = "cotton", cast = { "arrive_lemur" }, tall = 3.6, aside = 42, broad = 26, pace = 1.45, room = { 36, 36 } }
+local cotton = { id = "cotton", cast = { "arrive_lemur" }, tall = 3.6, aside = 44, broad = 26, pace = 1.45, room = { 36, 36 } }
 function cotton.set(c: any)
 	local a = c.cast[1]
 	a.d, a.x, a.y, a.spin = c.d, c.x, 0, 0
@@ -46,10 +46,10 @@ function cotton.pose(c: any, dt: number)
 	local w = a.spin * 0.55
 	local swing = 0.5 + 0.35 * size
 	-- Вздутый ком перевешивает: туда, обратно, и рухнул.
-	local huge = ease((q - HUGE) / 0.1)
+	local huge = ease((q - HUGE + 0.06) / 0.1)
 	local hold = V3(swing * cos(w), 4.0 + 0.7 * size + 0.35 * size * sin(w * 2), -3.1 + 1.0 * huge + swing * sin(w) * (1 - huge))
 	local tipsy = huge * (1 - ease(gone / 0.05)) * sin((q - HUGE) * 19)
-	local lean = A(mix(-0.32 - 0.12 * size + 0.14 * sin(w), 0.2 + 0.14 * huge * ease((q - GULP + 0.14) / 0.14), huge), 0, -0.16 * cos(w) * (1 + size) * (1 - huge) + 0.28 * tipsy)
+	local lean = A(mix(-0.32 - 0.12 * size + 0.14 * sin(w), 0.2 + 0.14 * huge * ease((q - GULP + 0.14) / 0.14), huge), 0, -0.16 * cos(w) * (1 + 0.45 * size) * (1 - huge) + 0.28 * tipsy)
 	local stick = foot * CF(hold * K) * lean
 	local eaten = ease(gone / 0.16)
 	a:fly("Stick", if eaten >= 1 then AWAY else stick)
