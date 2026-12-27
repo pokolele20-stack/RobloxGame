@@ -7,6 +7,9 @@ local steps = 0
 do local old = Animator.step Animator.step = function(...) steps += 1 return old(...) end end
 mod("Fx").smash = function() end -- осколки гаснут по настоящим часам, а кадры здесь идут быстрее: они копились бы и портили счёт
 Hud.init() Windows.init() Camp.build()
+local HOME = if "--ARG" == "2" then "celestial_qilin:normal:10,candy_baku:normal:10,ember_tarsier:normal:10" else "storm_wolf:normal:10,moss_shoebill:normal:10,frost_jerboa:normal:10" -- кто живёт во дворах, 2: самые тяжёлые
+local yards = Client:FindFirstChild("Yard") and mod("Yard") if yards then yards.init() end
+me.attrs.Home = HOME
 local big = "void_tarasque:normal:25,crystal_dragon:normal:25,yeti_king:normal:25,celestial_qilin:normal:25,astral_leviathan:normal:25"
 local mid = "storm_wolf:normal:10,snow_markhor:normal:10,sun_lion:normal:10"
 local list = {} for w in string.gmatch(big, "([%w_]+):normal") do list[#list+1] = w .. ":normal:9000" end
@@ -16,6 +19,7 @@ local old = Sim.new
 Sim.new = function(...) s = old(...) return s end
 local SEEN = { mill = true, l_steer = true, l_jump = true, l_mush = true, l_roller = true, l_swing = true, l_pulse = true, l_drop = true, l_mud = true, l_bounce = true, l_ramp = true, l_egg = true, l_power = true, l_wild = true }
 State.set(state({ speed = 9000, pets = pets, team = t, sled = "sled_husky", best = 3000, settings = SEEN }))
+me.attrs.Home = HOME
 local DT = 1 / 60
 -- prep: перестановка соседей, в счёт не идёт.
 local function meter(label, n, act, prep)
@@ -26,15 +30,15 @@ local function meter(label, n, act, prep)
 	say(label, "| средн", sum / n, "p95", rows[math.ceil(n * 0.95)], "макс", rows[n], "зверей за кадр", steps / n)
 end
 local function camera(i) WS.CurrentCamera.CFrame = CFrame.lookAt((State.campSpawn() * CFrame.new(0, 7, 15)).Position, (State.campSpawn() * CFrame.Angles(0, i or 0, 0) * CFrame.new(0, 0, -20)).Position) end
-local function camp() Camp.update(DT, true) Rig.flush() end
+local function camp() Camp.update(DT, true) if yards then yards.tick(DT) end Rig.flush() end
 root.CFrame = State.campSpawn() for _ = 1, 60 do frame(DT, true) end camera()
 meter("лагерь, один", 300, camp)
 for i = 2, 8 do
 	local c = Instance.new("Model") local r = Instance.new("Part") r.Name = "HumanoidRootPart" r.Anchored = true r.Parent = c Instance.new("Humanoid", c) c.Parent = WS
 	r.CFrame = Plots.frame(i) * CFrame.new(0, 4, -48)
-	table.insert(env.players, person("P" .. i, { Plot = i, Team = big, Nests = "", NestSlots = 3, Tread = 3, Sled = "sled_husky", Rebirths = 0, Speed = 100, Coins = 0, Rate = 1, Best = 0, Running = false }, c))
+	table.insert(env.players, person("P" .. i, { Plot = i, Team = big, Home = HOME, Nests = "", NestSlots = 3, Tread = 3, Sled = "sled_husky", Rebirths = 0, Speed = 100, Coins = 0, Rate = 1, Best = 0, Running = false }, c))
 end
-for _ = 1, 60 do frame(DT, true) end camera()
+for _ = 1, 400 do frame(DT, true) end camera()
 meter("лагерь, восемь игроков по 5 крупных, взгляд на свою площадку", 600, camp)
 camera(math.pi)
 meter("то же, взгляд через дорогу", 300, camp)
@@ -42,6 +46,12 @@ WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(0, 34, 170), Vector3.new(0, 
 meter("то же, сверху на все площадки", 300, camp)
 WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(0, 14, -50), Vector3.new(-20, 12, -170))
 meter("то же, взгляд на ворота, пещеру и Бо", 300, camp)
+for _, v in { { "из своего двора", 1, Vector3.new(6, 11, 42), Vector3.new(0, 3, 72) }, { "сверху на три двора", 3, Vector3.new(0, 30, 30), Vector3.new(0, 0, 90) } } do
+	local b = Plots.frame(v[2]) WS.CurrentCamera.CFrame = CFrame.lookAt((b * CFrame.new(v[3])).Position, (b * CFrame.new(v[4])).Position)
+	root.CFrame = b * CFrame.new(0, 3, 46)
+	meter("то же, " .. v[1], 900, camp)
+end
+root.CFrame = State.campSpawn()
 RunView.begin(false, 977, State.data.stats)
 for _ = 1, 160 do s.lead = 60 frame(DT, false) end
 meter("заезд, соседи в лагере: весь кадр", 300, function() s.lead = 60 frame(DT, false) end)

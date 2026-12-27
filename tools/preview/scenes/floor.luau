@@ -2,11 +2,12 @@
 -- В журнал: сколько мест пройдено, сколько дыр, откуда не выбраться, как далеко дошёл, насколько видимый пол выше опоры под ногами.
 local count = tonumber("--ARG") or 1
 for i = 2, count do
-	env.players[i] = person("Сосед" .. i, { Plot = i, Team = "storm_wolf:normal:3,frost_jerboa:normal:2", Nests = "", NestSlots = 3, Tread = 1, Sled = "sled_start" }, nil)
+	env.players[i] = person("Сосед" .. i, { Plot = i, Team = "storm_wolf:normal:3,frost_jerboa:normal:2", Nests = "", NestSlots = 3, Tread = 1, Sled = "sled_start",
+		Best = if i % 3 == 0 then 0 else 40000, Rebirths = if i % 3 == 1 then 3 else 0 }, nil) -- дворы всех трёх ступеней
 end
 State.set(state({ settings = {} }))
 Hud.init() Windows.init() Camp.build() Hud.quiet(false)
-frame(1 / 30, true) task.wait()
+for _ = 1, if count > 1 then 400 else 120 do frame(1 / 30, true) end task.wait() -- дворы строятся по частям
 local STEP, KNEE, BODY = 2, 1.9, Vector3.new(1.8, 2.8, 1.8) -- шаг сетки, выше этой ступени без прыжка не подняться, тело над коленями
 local rule = RaycastParams.new() rule.RespectCanCollide = true rule.FilterDescendantsInstances = { char }
 local function under(x, y, z) local hit = WS:Raycast(Vector3.new(x, y, z), Vector3.new(0, -400, 0), rule) return hit and hit.Position.Y end

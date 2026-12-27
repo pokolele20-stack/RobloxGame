@@ -87,6 +87,12 @@ function Save.check(all: { [string]: any }): { string }
 	for id in data.Learned do
 		number(data.Learned, id, 0, Lesson.SHOWS, true)
 	end
+	for id, was in data.Met do
+		if was ~= true then
+			data.Met[id] = nil
+			table.insert(fixed, "Met")
+		end
+	end
 	local tag = data.Tag
 	if tag ~= nil and (type(tag) ~= "table" or type(tag.Text) ~= "string" or #tag.Text > 200 or type(tag.Color) ~= "string" or not string.match(tag.Color, "^%x%x%x%x%x%x$")) then
 		data.Tag = nil
