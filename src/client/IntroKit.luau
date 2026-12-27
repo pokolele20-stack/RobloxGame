@@ -23,25 +23,80 @@ end
 -- Поза это словарь: число, Vector3, CFrame или список чисел. Ключ: { секунда, поза }. Чего в позе нет, то дорожка пропускает.
 export type Pose = { [string]: any }
 export type Key = { any }
-local function curve(keys: { { any } }, t: number): any
-	return Film.track(keys, t)
-end
 local function turn(look: Vector3, up: Vector3): CFrame
 	local z = -look.Unit
 	local x = up:Cross(z).Unit
 	return CFrame.fromMatrix(Vector3.zero, x, z:Cross(x), z)
 end
-local function split(list: { Key }): { [string]: { { any } } }
-	local out: { [string]: { { any } } } = {}
+-- Дорожка готовится один раз: числа ключей и скорости в них. Наклон гаснет там, где число поворачивает: поза не перелетает через ключ.
+type Track = { kind: string, at: { number }, rows: { { number } }, tilt: { { number } } }
+local function numbers(v: any): { number }
+	local kind = typeof(v)
+	if kind == "CFrame" then
+		local p, l, u = v.Position, v.LookVector, v.UpVector
+		return { p.X, p.Y, p.Z, l.X, l.Y, l.Z, u.X, u.Y, u.Z }
+	elseif kind == "Vector3" then
+		return { v.X, v.Y, v.Z }
+	end
+	return if kind == "table" then v else { v }
+end
+local function split(list: { Key }): { [string]: Track }
+	local out: { [string]: Track } = {}
 	for _, key in list do
 		for name, value in key[2] :: Pose do
-			out[name] = out[name] or {}
-			table.insert(out[name], { key[1], value })
+			local track = out[name] or { kind = typeof(value), at = {}, rows = {}, tilt = {} }
+			out[name] = track
+			table.insert(track.at, key[1])
+			table.insert(track.rows, numbers(value))
+		end
+	end
+	for _, track in out do
+		local at, rows = track.at, track.rows
+		for i, row in rows do
+			local tilt = table.create(#row, 0)
+			if i > 1 and i < #rows then
+				for j, v in row do
+					local before, after = (v - rows[i - 1][j]) / (at[i] - at[i - 1]), (rows[i + 1][j] - v) / (at[i + 1] - at[i])
+					if before * after > 0 then
+						local mean = (rows[i + 1][j] - rows[i - 1][j]) / (at[i + 1] - at[i - 1])
+						tilt[j] = math.sign(mean) * math.min(math.abs(mean), 3 * math.abs(before), 3 * math.abs(after))
+					end
+				end
+			end
+			track.tilt[i] = tilt
 		end
 	end
 	return out
 end
 local cache: { [any]: any } = setmetatable({}, { __mode = "k" }) :: any
+local function value(track: Track, t: number): any
+	local at, n = track.at, #track.at
+	local i = 1
+	while i < n - 1 and t >= at[i + 1] do
+		i += 1
+	end
+	local j = math.min(i + 1, n)
+	local h = max(at[j] - at[i], 1e-6)
+	local u = clamp((t - at[i]) / h, 0, 1)
+	local u2, u3 = u * u, u * u * u
+	local a, b, c, d = 2 * u3 - 3 * u2 + 1, 3 * u2 - 2 * u3, (u3 - 2 * u2 + u) * h, (u3 - u2) * h
+	local x, y, vx, vy = track.rows[i], track.rows[j], track.tilt[i], track.tilt[j]
+	local function get(k: number): number
+		return x[k] * a + y[k] * b + vx[k] * c + vy[k] * d
+	end
+	if track.kind == "CFrame" then
+		return CF(get(1), get(2), get(3)) * turn(V3(get(4), get(5), get(6)), V3(get(7), get(8), get(9)))
+	elseif track.kind == "Vector3" then
+		return V3(get(1), get(2), get(3))
+	elseif track.kind == "table" then
+		local out = table.create(#x)
+		for k = 1, #x do
+			out[k] = get(k)
+		end
+		return out
+	end
+	return get(1)
+end
 -- lag: на сколько секунд часть отстаёт от остальных (корпус, грудь, плечо, кисть, пальцы).
 function Kit.pose(list: { Key }, t: number, lag: { [string]: number }?): Pose
 	local tracks = cache[list]
@@ -50,28 +105,8 @@ function Kit.pose(list: { Key }, t: number, lag: { [string]: number }?): Pose
 		cache[list] = tracks
 	end
 	local out: Pose = {}
-	for name, keys in tracks do
-		local at = t - (lag and lag[name] or 0)
-		local kind = typeof(keys[1][2])
-		if kind == "CFrame" then
-			local p, look, up = {}, {}, {}
-			for i, k in keys do
-				p[i], look[i], up[i] = { k[1], k[2].Position }, { k[1], k[2].LookVector }, { k[1], k[2].UpVector }
-			end
-			out[name] = CF(curve(p, at)) * turn(curve(look, at), curve(up, at))
-		elseif kind == "table" then
-			local all = {}
-			for j = 1, #keys[1][2] do
-				local one = {}
-				for i, k in keys do
-					one[i] = { k[1], k[2][j] }
-				end
-				all[j] = curve(one, at)
-			end
-			out[name] = all
-		else
-			out[name] = curve(keys, at)
-		end
+	for name, track in tracks do
+		out[name] = value(track, t - (lag and lag[name] or 0))
 	end
 	return out
 end

@@ -194,11 +194,11 @@ end
 local STIRS, PACE = { 3.4, 7.2, 11 }, 3.5
 local h: any = nil -- состояние кражи для IntroHeist
 local v, idle, seen, caught, wait, leave = 0, 0, 0, 0, 0, 0
-local HUSH = 3.1 -- уходит, оборачивается, палец к губам
+local HUSH, FALLS = 3.3, 1.4 -- уходит, оборачивается, палец к губам; FALLS: срывается сосулька
 local function sneak(at: number, dt: number): boolean
 	h.b += dt
-	h.stir, h.frost, h.still = nil, 0, 0
-	if h.w <= 0 and h.s < Heist.NEAR then
+	h.stir, h.frost, h.thaw, h.still = nil, 0, 0, math.max(0, (h.still or 0) - dt * 3)
+	if h.w <= 0 and h.s < Heist.NEAR - 0.02 then
 		idle = if Intro.hold then 0 else idle + dt
 		local auto = idle > 10 or idle > 0.6 and Intro.auto
 		local go = Intro.hold or auto
@@ -215,17 +215,18 @@ local function sneak(at: number, dt: number): boolean
 			if caught > 0 then
 				caught += dt
 				go = false
-				h.frost = ease(caught / 0.14)
+				h.frost = math.min(1, caught / 0.24)
 				if wait > Heist.CALM - 0.05 and caught < 1.5 then
 					wait = Heist.CALM - 0.05 -- присматривается
 				end
 			end
 		else
 			if caught > 0 then
-				caught = math.min(caught, 1.9) + dt
-				h.frost = 1 - ease((caught - 1.9) / 0.3)
-				go = go and caught > 2.3
-				if caught > 2.4 then
+				caught = math.max(caught, 1.9) + dt
+				h.thaw = caught - 1.9
+				h.frost = 1 - ease((caught - 1.9) / 0.25)
+				go = go and caught > 2.25
+				if caught > 2.6 then
 					caught = 0
 				end
 			end
@@ -234,11 +235,11 @@ local function sneak(at: number, dt: number): boolean
 				wait = 0
 			end
 		end
-		v += math.clamp((if go then PACE else 0) - v, -dt * 16, dt * 9)
+		v += math.clamp((if go then math.min(PACE, 0.5 + 4 * (Heist.NEAR - h.s)) else 0) - v, -dt * 16, dt * 9)
 		h.s = math.min(h.s + v * dt, Heist.NEAR)
 		h.still = 1 - math.clamp(v / 1.5, 0, 1)
 		pressed = false
-		if h.s >= Heist.NEAR then
+		if h.s >= Heist.NEAR - 0.02 then
 			h.s, v, wait = Heist.NEAR, 0, 0
 		end
 	elseif h.w < Heist.SWAP then
@@ -250,7 +251,7 @@ local function sneak(at: number, dt: number): boolean
 	else
 		leave += dt
 		h.s = Heist.POPPED + (Heist.STEAL - Heist.POPPED) * ease(leave / 2)
-		h.face = math.clamp((leave - 1.05) / 0.75, 0, 1) - math.clamp((leave - HUSH + 0.75) / 0.6, 0, 1)
+		h.face = math.clamp((leave - 0.9) / 0.95, 0, 1) - math.clamp((leave - HUSH + 0.9) / 0.88, 0, 1)
 		h.l = h.face
 		h.hush = math.clamp((leave - 1.75) / 0.3, 0, 1) - math.clamp((leave - HUSH + 0.7) / 0.25, 0, 1)
 		h.calm = 1 - ease((leave - HUSH + 1) / 1)
@@ -371,7 +372,10 @@ local function again(at: number, dt: number): boolean
 	local side = Story.side
 	local p1, l1 = chase(q)
 	local eye, aim = d.from.Position, d.from.Position + d.from.LookVector * 20
-	local keysP = { { 0, eye }, { 0.5, V3(-23, 13, -29) }, { 1.05, V3(-27, 27, -8) }, { DODGE - d.q, p1 } }
+	-- Сани ушли к камере: она отступает дальше вбок, чтобы упряжка не прошла сквозь неё.
+	local keysP = if side < 0
+		then { { 0, eye }, { 0.26, V3(-27, 8.5, -9) }, { 0.55, V3(-37, 13, 3) }, { 1.05, V3(-33, 24, 17) }, { DODGE - d.q, p1 } }
+		else { { 0, eye }, { 0.5, V3(-18, 11, -20) }, { 1.05, V3(-14, 23, 6) }, { DODGE - d.q, p1 } }
 	local keysL = { { 0, aim }, { 0.5, V3(side * 9, 4, 8) }, { 1.05, V3(side * 12, 2, 6) }, { DODGE - d.q, l1 } }
 	local u = q - d.q
 	local base = Story.base(q)
@@ -406,6 +410,7 @@ local SCENES: { Scene } = {
 		play = function(at, dt)
 			local done = sneak(at, dt)
 			local root = Story.show(cast, Story.FROM, h)
+			Story.icicle(cast, if leave > FALLS then leave - FALLS else nil)
 			if leave > 0 then
 				shown(root, LEAVE_CAM, leave, 0.8)
 			elseif h.w > 0 then
@@ -570,6 +575,9 @@ function Intro.update(dt: number)
 end
 function Intro.at(): (number, number, any)
 	return now, t, cast
+end
+function Intro.state(): any
+	return h
 end
 
 return Intro

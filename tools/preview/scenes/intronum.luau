@@ -35,14 +35,10 @@ local function joints(tag, q, list)
 end
 local K = c.yeti.scale
 local steps = 0
-for i = 0, math.floor(16 * N) do
-	local q = -16 + i / N
-	Story.show(c, q)
-	Rig.flush()
-	if c.touch then for k, h in hands do note("касание", if k == 1 then "левая" else "правая", reach(h, c.touch[k]), q) end end
+local function measure(q)
 	local stand, p = Story.yetiPose(q, K)
 	for limb, bone in { HL = "ArmL3", HR = "ArmR3", FL = "LegL3", FR = "LegR3" } do
-		if p[limb] then note("не достал", limb, (c.yeti:node(bone).Position - stand * (p[limb].Position * K)).Magnitude, q) end
+		if q > -12 and p[limb] then note("не достал", limb, (c.yeti:node(bone).Position - stand * (p[limb].Position * K)).Magnitude, q) end
 	end
 	if q > -3.1 and q < Story.LEAP then
 		for limb, at in Story.planted(q, K) do
@@ -65,6 +61,23 @@ for i = 0, math.floor(16 * N) do
 	steps += 1
 	if steps % 40 == 0 then task.wait() end
 end
+Intro.auto = true
+Intro.jump(3)
+local t = 0
+while select(1, Intro.at()) == 3 do
+	Intro.update(1 / N) Rig.flush()
+	local h = Intro.state()
+	measure(if h.w <= 0 then -100 + h.s elseif h.l > 0 then -200 else 100 + h.w) -- -100: путь, 100: секунды подмены
+	t += 1 / N
+end
+table.clear(was) table.clear(spin)
+for i = 0, math.floor(13.9 * N) do
+	local q = -12 + i / N
+	Story.show(c, q)
+	Rig.flush()
+	measure(q)
+end
+Intro.jump(1)
 -- Камера: рывок скорости между кадрами, в studs за кадр относительно саней, и поворот.
 local pc, pv, pr
 for i = 0, math.floor(8.4 * N) do
