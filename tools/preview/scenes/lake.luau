@@ -143,6 +143,9 @@ _G.Mark = function(f)
 	end
 	for _, one in Lake.all do if one.player == me then f.p.at = { one.shown:GetComponents() } f.p.kind = one.doll.name end end
 	f.p.extra = pack
+	for _, m in Rig.root:GetDescendants() do
+		if m:IsA("BasePart") and (string.find(m.Name, "Pout") or string.find(m.Name, "Jaw")) and m.Position.Y > -20 then f.p.lips = f.p.lips or {} f.p.lips[string.sub(m.Name, 1, 3)] = { { m.CFrame:GetComponents() }, { m.Size.X, m.Size.Y, m.Size.Z } } end
+	end
 end
 local STEP = 1 / hz
 local every, tick_ = tonumber(string.match(arg, "_x(%d)") or "") or 1, 0 -- _x3: пишется каждый третий кадр
@@ -194,7 +197,8 @@ elseif string.sub(what, 1, 4) == "ring" then
 	for _ = 1, math.floor(1.5 * hz) do for p, q in go do local rt = p.Character.HumanoidRootPart q[1] += q[2] / hz rt.CFrame = CFrame.new(AT.X + q[1].X, rt.Position.Y, AT.Z + q[1].Z) * rt.CFrame.Rotation end step(STEP) snap() end
 elseif string.sub(what, 1, 4) == "fish" then
 	local kind = tonumber(string.sub(what, 5)) or 1
-	local seat = Rules.seat(1)
+	local place = if string.find(arg, "_right") then 2 else 1
+	local seat = Rules.seat(place)
 	local p = seat * V3(5, 0, 2) - AT
 	stand(real, p.X, p.Z, 0.5) warm(0.8)
 	fixed = (seat * V3(0, 0, -2.4)) - AT
@@ -207,7 +211,7 @@ elseif string.sub(what, 1, 4) == "fish" then
 	end
 	run(0.3)
 	local wait = if string.find(arg, "_late") then 0.4 else 2
-	me.attrs.Lake = `fish:{now}:{10 + kind}:{wait}`
+	me.attrs.Lake = `fish:{now}:{place * 10 + kind}:{wait}`
 	if string.find(arg, "_late") then warm(Rules.CAST + wait - 0.4) end
 	if string.find(arg, "_quit") then local at = tonumber(string.match(arg, "_at(%d+)") or "") if at then warm(at / 10 - 0.4) run(0.4) else run(Rules.CAST + 0.6) end me.attrs.Lake = nil run(1.2) return tapeOut() end
 	run(Rules.fishing(kind, wait) - (if string.find(arg, "_late") then Rules.CAST + wait - 0.4 else 0))

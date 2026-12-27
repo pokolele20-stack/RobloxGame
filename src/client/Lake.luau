@@ -64,11 +64,13 @@ function Lake.move(one: any, vx: number, vz: number, yaw: number)
 	root.CFrame = CF(root.Position) * A(0, yaw, 0)
 end
 
+local PRINT = 30
 type Act = { kind: string, at: number, a: number, over: number }
 type Pen = { part: BasePart, at: Vector3?, mid: Vector3?, go: Vector3 }
 type One = {
 	player: Player, char: Model, root: BasePart, hum: Humanoid, doll: Stance.Doll, joints: { any }, on: boolean, w: number, text: string?, mark: Rules.Mark?, since: number, start: CFrame, shown: CFrame, err: Vector3,
 	m: Skate.Move, was: Vector3, yaw: number, air: number, long: number, landed: number, blade: number, blades: { BasePart }, trails: { Trail }, pens: { Pen }, feet: { BasePart }, spray: ParticleEmitter, jet: BasePart, hits: { [string]: boolean }, last: number, gap: { [string]: any }, side: number,
+	face: BasePart?, smack: { rig: Rig.Rig, at: number, side: number }?,
 }
 local all: { [Player]: One } = {}
 Lake.all = all
@@ -250,7 +252,7 @@ local function meet(player: Player, char: Model): One?
 	local one: One = {
 		player = player, char = char, root = root, hum = hum, doll = Stance.doll(d), joints = joints, on = true, w = 0, text = nil, mark = nil, since = 0, start = at, shown = at, err = Vector3.zero,
 		m = { speed = 0, turn = 0, slip = 0, brake = false, push = false, beat = 0, calm = 9, still = 0, side = 1, t = math.random() * 40 }, was = root.Position, yaw = yaw, air = 0, long = 0.55, landed = 9, blade = 0.25,
-		blades = {}, trails = {}, pens = {}, feet = {}, spray = spray, jet = jet, hits = {}, last = 0, gap = {}, side = 1,
+		blades = {}, trails = {}, pens = {}, feet = {}, spray = spray, jet = jet, hits = {}, last = 0, gap = {}, side = 1, face = char:FindFirstChild("Head") :: BasePart?, smack = nil,
 	}
 	dress(one)
 	all[player] = one
@@ -264,6 +266,9 @@ local function part(one: One)
 	one.jet:Destroy()
 	for _, p in one.blades do
 		p:Destroy()
+	end
+	if one.smack then
+		one.smack.rig.model:Destroy()
 	end
 	for _, pen in one.pens do
 		pen.part:Destroy()
@@ -850,6 +855,22 @@ local function pose(one: One, dt: number)
 		end
 	end
 	Stance.put(doll, at, Stance.turnTo(doll, name, spec, dt, soft), dt, o)
+	-- След поцелуя: носит его, пока не сойдёт со льда или не сотрётся.
+	if kind == "fish" and mark and not one.smack and one.face then
+		local side = Fish.printed(mark, t)
+		if side then
+			one.smack = { rig = Rig.new("lake_kiss"), at = mark.at + t, side = side }
+		end
+	end
+	local smack, face = one.smack, one.face
+	if smack and face then
+		if Lake.now() > smack.at + PRINT then
+			smack.rig.model:Destroy()
+			one.smack = nil
+		else
+			Rig.place(smack.rig, doll.man.head * Fish.cheek(face.Size / 2, smack.side) * CF(0, -0.32, 0))
+		end
+	end
 	if w < 1 then
 		for i, motor in one.joints do
 			motor.Transform = before[i]:Lerp(motor.Transform, w)
@@ -1138,7 +1159,7 @@ function Lake.update(dt: number)
 				used = true
 				Fish.step(line, m, now - m.at, one.doll.k, function(name: string, pitch: number, loud: number)
 					hear(line.seat.Position, name, pitch, loud)
-				end)
+				end, one.doll.man.head, if one.face then one.face.Size / 2 else nil)
 			end
 		end
 		if not used then

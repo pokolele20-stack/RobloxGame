@@ -160,16 +160,25 @@ local function queen(t: number): (CFrame?, any)
 	if t < Fish.RISE - 0.05 or t > Fish.DIVE + 1.1 then
 		return nil, nil
 	end
-	local y = at({ { 1.7, -8 }, { 1.95, 1.6 }, { 2.15, 3.2 }, { 2.45, 2 }, { 2.7, 1.75 }, { 3.1, 1.95 }, { 3.6, 1.8 }, { 3.95, 1.2 }, { 4.35, 1.2 }, { 4.6, 1.8 }, { 5.15, 2 }, { 5.35, 3.4 }, { 5.75, 0 }, { 6.2, -9 } } :: { any }, t)
-	local lean = at({ { 1.7, 0 }, { 2.15, 0.05 }, { 2.7, 0.82 }, { 3.3, 0.94 }, { 3.7, 0.86 }, { 3.92, 1.22 }, { 4.35, 1.22 }, { 4.6, 0.8 }, { 5.15, 0.6 }, { 5.4, 0 }, { 5.8, -0.7 } } :: { any }, t)
-	local z = at({ { 1.7, 0 }, { 2.7, -0.3 }, { 3.7, -0.1 }, { 3.95, 1.62 }, { 4.35, 1.62 }, { 4.6, 0 }, { 5.4, 0 } } :: { any }, t)
+	local y = at({ { 1.7, -8 }, { 1.95, 1.6 }, { 2.15, 3.2 }, { 2.45, 2 }, { 2.7, 1.75 }, { 3.1, 1.95 }, { 3.5, 2.8 }, { 3.76, 4 }, { 3.92, 3.75 }, { 4.38, 3.75 }, { 4.54, 4.1 }, { 4.8, 2.4 }, { 5.15, 2 }, { 5.35, 3.4 }, { 5.75, 0 }, { 6.2, -9 } } :: { any }, t)
+	local lean = at({ { 1.7, 0 }, { 2.15, 0.05 }, { 2.7, 0.7 }, { 3.3, 0.82 }, { 3.62, 0.55 }, { 3.92, 1.54 }, { 4.2, 1.44 }, { 4.44, 1.36 }, { 4.74, 0.6 }, { 5.15, 0.55 }, { 5.4, 0 }, { 5.8, -0.7 } } :: { any }, t)
+	local z = at({ { 1.7, 0 }, { 2.7, -0.4 }, { 3.62, -0.5 }, { 3.92, 1.9 }, { 4.38, 1.9 }, { 4.56, -0.1 }, { 5.4, 0 } } :: { any }, t)
 	local roll = at({ { 1.7, 2.6 }, { 2.3, 0 }, { 2.9, 0.14 }, { 3.4, -0.14 }, { 3.9, 0 }, { 4.6, 0 }, { 4.9, 0.22 }, { 5.15, 0 }, { 5.75, -pi } } :: { any }, t)
 	local blink = at({ { 2.6, 0 }, { 2.95, 0 }, { 3.08, 1 }, { 3.2, 0 }, { 3.7, 0 }, { 3.92, 1.05 }, { 4.35, 1.05 }, { 4.55, 0 } } :: { any }, t)
 	local wink = if t > 4.7 and t < 5.1 then sin((t - 4.7) / 0.4 * pi) else 0
 	local jaw = at({ { 1.7, 0.75 }, { 2.2, 0.7 }, { 2.6, 0.08 }, { 3.5, 0.05 }, { 3.75, 0.3 }, { 3.95, -0.05 }, { 4.35, -0.05 }, { 4.42, 0.5 }, { 4.7, 0.1 }, { 5.2, 0.5 } } :: { any }, t)
+	-- Губы вытягиваются уточкой, на чмоке замирают, потом шлёпают назад.
+	local pout = at({ { 3.3, 0 }, { 3.55, 0.3 }, { 3.8, 1 }, { 4.38, 1 }, { 4.46, 0.25 }, { 4.6, 0 } } :: { any }, t)
+	local near = ease((t - 3.62) / 0.3) * (1 - ease((t - 4.38) / 0.16))
+	local tuck = ease((t - 3.5) / 0.3) * (1 - ease((t - 4.5) / 0.16)) -- нижняя губа прячется, пока морда у самого лица
 	-- Модель носом в -Z. Нос вверх, живот к рыбаку, потом наклон к нему.
-	return CF(WATER + V3(0, y, z)) * A(lean, pi, 0) * A(pi / 2, 0, 0) * A(0, 0, roll), { jaw = jaw, lidL = max(blink, wink), lidR = blink, wave = sin(t * 7), t = t }
+	return CF(WATER + V3(0, y, z)) * A(lean, pi, 0) * A(pi / 2, 0, 0) * A(0, 0, roll), { jaw = jaw, lidL = max(blink, wink), lidR = blink, wave = sin(t * 7), t = t, pout = pout, near = near, tuck = tuck }
 end
+-- Щека, в которую целует: та, что ближе к лунке. side: 1 у левого чурбака, -1 у правого.
+function Fish.cheek(half: Vector3, side: number): CFrame
+	return CF(-side * half.X, 0.24 * half.Y, -0.2 * half.Z) * A(0, side * pi / 2, 0)
+end
+local PRESS = 0.23 -- губы круглые и под углом: кончик не доходит до щеки, а край её касается
 local boss: Rig.Rig? = nil
 local bossOwner: Line? = nil
 function Fish.prepare() -- модель рыбины рождается заранее, а не в кадре, где вылетает
@@ -180,18 +189,23 @@ function Fish.prepare() -- модель рыбины рождается зара
 	end
 end
 
-local function show(l: Line, t: number)
+local TIP = V3(0, (2.44 - 4.2) * BIG, -7.82 * BIG) -- кончик губ от оси тела
+local function show(l: Line, t: number, cheek: Vector3?)
 	local p, face = queen(t)
+	if p and cheek and face.near > 0 then -- губы ложатся ровно на щёку, какого бы роста ни был рыбак
+		p += (cheek + V3(0, 0.7, -0.7) * PRESS - p * TIP) * face.near
+	end
 	if p and (bossOwner == nil or bossOwner == l) then
 		Fish.prepare()
 		local r: Rig.Rig = boss :: any
 		bossOwner = l
-		Rig.set(r, "Jaw", -face.jaw)
+		Rig.shift(r, "Jaw", CF(0, 0.3 * face.tuck, 1.9 * face.tuck) * A(-face.jaw, 0, 0)) -- вся губа ушла в поцелуй
 		Rig.set(r, "LidL", -1.15 * face.lidL + 0.12)
 		Rig.set(r, "LidR", -1.15 * face.lidR + 0.12)
 		Rig.set(r, "FinL", 0, 0.35 * face.wave, 0.35 + 0.3 * face.wave)
 		Rig.set(r, "FinR", 0, -0.35 * face.wave, -0.35 - 0.3 * face.wave)
-		Rig.set(r, "Tail", 0, 0.4 * face.wave, 0)
+		Rig.set(r, "Tail", 0, 0.4 * face.wave + 0.3 * face.near * sin(face.t * 24), 0) -- на чмоке бьёт хвостом
+		Rig.shift(r, "Pout", CF(0, 0, 2.7 * (1 - face.pout)))
 		Rig.set(r, "Hat", 0.1 * sin(face.t * 9) * exp(-max(0, face.t - 2.1)), 0, 0.08 * face.wave)
 		l.now.boss = p * CF(0, -4.2 * BIG, 0)
 		Rig.place(r, l.seat * (l.now.boss :: CFrame))
@@ -256,7 +270,7 @@ local function once(l: Line, name: string, at0: number, t: number, f: () -> ())
 		f()
 	end
 end
-function Fish.step(l: Line, m: Rules.Mark, t: number, k: number, hear: (string, number, number) -> ())
+function Fish.step(l: Line, m: Rules.Mark, t: number, k: number, hear: (string, number, number) -> (), head: CFrame?, half: Vector3?)
 	l.busy, l.k, l.left = true, k, nil
 	local now: Left = { hold = l.hold, float = CFrame.identity }
 	l.now = now
@@ -264,6 +278,7 @@ function Fish.step(l: Line, m: Rules.Mark, t: number, k: number, hear: (string, 
 	local bite = Rules.CAST + wait
 	local out = bite + Rules.PULL
 	local u = t - out -- секунда развязки
+	local cheek = if head and half then l.seat:PointToObjectSpace((head * Fish.cheek(half, if m.a >= 20 then -1 else 1)).Position) else nil
 	local side = if m.a >= 20 then 1 else -1
 	local spot = WATER + V3(side * 0.9, 0.35, 1.1)
 	-- Удочка
@@ -342,7 +357,7 @@ function Fish.step(l: Line, m: Rules.Mark, t: number, k: number, hear: (string, 
 		now.boot = thing
 	end
 	if kind == 3 then
-		show(l, u)
+		show(l, u, cheek)
 	end
 	-- Плеск и голос
 	local W = l.seat * WATER + V3(0, 0.6, 0)
@@ -419,9 +434,14 @@ function Fish.step(l: Line, m: Rules.Mark, t: number, k: number, hear: (string, 
 		once(l, "kiss", out + Fish.KISS, t, function()
 			hear("chomp", 1.4, 0.4)
 		end)
+		for i = 0, 2 do -- с брюха льёт, пока висит над краем
+			once(l, "pour" .. i, out + 3.85 + i * 0.17, t, function()
+				splash(W, 0.35)
+			end)
+		end
 		once(l, "smack", out + 4.38, t, function()
 			hear("boing", 1.9, 0.6)
-			Fx.burst(CF(l.seat * (V3(0, 4.6, -2.6) * k)), 9, { color = hex("FF7FB0"), color2 = hex("FFD1E4"), size = 0.9, life = 1.1, speed = 6, spread = 80, gravity = -4 })
+			Fx.burst(CF(l.seat * ((cheek or V3(0, 3, -1)) + V3(0, 0.5, 0))), 9, { color = hex("FF7FB0"), color2 = hex("FFD1E4"), size = 0.9, life = 1.1, speed = 6, spread = 80, gravity = -4 })
 		end)
 		once(l, "dive", out + 5.75, t, function()
 			splash(W, 1.8)
@@ -451,12 +471,14 @@ local function sitting(k: number, stand: number): Spec
 	return of({ hip = V3(0, hip, 0.1), lean = V3(-0.04, 0, 0), back = V3(0.1, 0, 0), look = V3(0, -0.25, 0), lh = V3(0.35, -1.35, -0.9), rh = V3(0.35, -1.35, -0.9), lf = V3(0.55, 0, -1.35), rf = V3(0.6, 0, -1.6), lt = V3(0.12, 0, 0), rt = V3(0.12, 0, 0) })
 end
 local STEP = of({ hip = V3(0, -0.25, 0), lean = V3(0.15, 0, 0), lh = V3(1.2, -1.2, -0.3), rh = V3(1.2, -1.2, -0.3) })
+local TURN = 1.35 -- отпрыгнув от рыбины, садится лицом к зрителю, щекой к ней
 Fish.SIDE = CF(2.75, 0, -0.1) -- встал рядом с чурбаком
 function Fish.long(m: Rules.Mark): number
 	return Rules.fishing(m.a % 10, m.b)
 end
 function Fish.pose(l: Line, m: Rules.Mark, t: number, k: number, stand: number, start: CFrame): (CFrame, Spec, any)
 	local kind, wait = m.a % 10, m.b
+	local side = if m.a >= 20 then -1 else 1 -- где зритель: он видит рыбака сбоку
 	local bite = Rules.CAST + wait
 	local out, long = bite + Rules.PULL, Fish.long(m)
 	local u = t - out
@@ -651,32 +673,38 @@ function Fish.pose(l: Line, m: Rules.Mark, t: number, k: number, stand: number, 
 			s.lf, s.rf = V3(0.6, 0, -1.0), V3(0.65, 0, -1.0 + 0.5 * peek)
 			o.gaze = S * WATER
 		elseif u < 5.72 then
-			-- Отшатнулся, сел на лёд. Она рассматривает, он не дышит
-			local w = ease((u - Fish.RISE) / 0.3)
+			-- Отшатнулся боком и сел на лёд лицом к зрителю: ноги в стороне, рука упёрлась сзади. Она рассматривает, он не дышит.
+			local w = ease((u - Fish.RISE) / 0.42)
 			local jump = sin(pi * clamp((u - Fish.RISE) / 0.42, 0, 1))
-			local near = ease((u - 3.6) / 0.3) * (1 - ease((u - 4.36) / 0.08)) -- целует: вжался и вытянулся
-			local free = ease((u - 4.36) / 0.12) * (1 - ease((u - 5.0) / 0.4))
-			local shake = 0.025 * sin(u * 41) * (1 - near) * (if u > 2.4 then 1 else 0)
-			s.hip = V3(0.06 * free * sin(u * 12), -0.7 - 1.0 * w + 0.9 * jump, 0.4 + 0.35 * w) + V3(shake, 0, 0)
-			s.lean = V3(0.2 - 0.75 * w - 0.12 * near - 0.22 * free, 0, 0.1 * free * sin(u * 9))
-			s.back = V3(0.16 * w, 0, 0)
-			s.lf, s.rf = V3(0.7, 0.5 * jump, -1.15 - 0.45 * w), V3(0.75, 0.8 * jump, -0.95 - 0.35 * w)
-			s.lt, s.rt = V3(0.25, -0.3 * w, 0), V3(0.25, -0.3 * w, 0)
-			local up = V3(1.4, 1.1, -0.7)
-			local prop = V3(0.95, -1.42, 0.75)
-			s.lh, s.rh = s.lh:Lerp(up, jump):Lerp(prop, w * (1 - jump)), s.rh:Lerp(up, jump):Lerp(prop, w * (1 - jump))
-			s.lh = s.lh:Lerp(V3(1.75, 0.2, -0.3) + V3(0, 0.2 * sin(u * 37), 0), near)
-			s.rh = s.rh:Lerp(V3(1.75, 0.2, -0.3) + V3(0, 0.2 * cos(u * 37), 0), near)
-			s.look = V3(0.5 * free * sin(u * 8), 0.35, 0.35 * free * sin(u * 10))
+			local near = ease((u - 3.55) / 0.3) * (1 - ease((u - 4.46) / 0.12)) -- целует: вжался и застыл
+			local free = ease((u - 4.44) / 0.14) * (1 - ease((u - 5.25) / 0.4)) -- чмокнула: голову отбросило
+			local fling = exp(-max(0, u - 4.44) * 5) * ease((u - 4.44) / 0.1)
+			local shake = 0.03 * sin(u * 41) * (1 - free) * (if u > 2.4 then 1 else 0)
+			local touch = ease((u - 4.85) / 0.2) * (1 - ease((u - 5.4) / 0.2)) -- потрогал щёку
+			at0 = S * CF(0, 0, -1.35 * drag - 0.25 * w) * A(0, -side * TURN * w, 0)
+			s.hip = V3(0.25 * free + shake, -0.7 - 1.05 * w + 0.95 * jump, 0.4 - 0.1 * w)
+			s.lean = V3(-0.16 * w, 0, 0.26 * w + 0.1 * near + 0.2 * fling)
+			s.back = V3(0.04 * w, 0, 0.08 * w + 0.22 * near + 0.24 * fling)
+			s.lf, s.rf = V3(0.35, 0.6 * jump, -1.15 - 0.6 * w), V3(0.7, 0.9 * jump, -0.95 - 0.5 * w)
+			s.lt, s.rt = V3(0.1, -0.3 * w, 0), V3(0.3, -0.3 * w, 0)
+			s.rh = s.rh:Lerp(V3(1.5, 1.0, -0.6), jump):Lerp(V3(1.35, -1.25, 0.45), w * (1 - jump))
+			s.lh = s.lh:Lerp(V3(1.4, 1.1, -0.7), jump):Lerp(V3(0.25, -0.75, -1.5), w * (1 - jump))
+			s.lh = s.lh:Lerp(V3(-0.55, -1.1, -1.0) + V3(0.06 * sin(u * 37), 0.06 * cos(u * 31), 0), ease((u - 3.55) / 0.3) * (1 - ease((u - 4.62) / 0.2)))
+			s.lh = s.lh:Lerp(V3(-0.15, 0.55, -0.75), touch)
+			s.look = V3(-0.75 * free * (1 - 0.5 * touch), 0.12 + 0.1 * near, 0.4 * near + 0.42 * fling + 0.2 * free)
 			local face = queen(u)
-			o.gaze = if free > 0.1 or not face then nil else S * (face * CF(0, 1.4, -2)).Position
+			local away = max(near, free, ease((u - 3.35) / 0.2) * (if u < 4.4 then 1 else 0))
+			o.gaze = if away > 0.5 or not face then nil else S * (face * CF(0, 1.4, -2)).Position
+			if side < 0 then
+				s = Stance.flip(s)
+			end
 		else
 			-- Волна подбросила и посадила обратно на чурбак
 			local w = clamp((u - 5.72) / 0.83, 0, 1)
 			local fly = 4 * w * (1 - w)
-			at0 = S * CF(0, 0, -1.35 * (1 - ease(w)))
-			s.hip = V3(0, -1.7, 0.75):Lerp(sit.hip, ease(w)) + V3(0, 3.4 * fly, 0)
-			s.lean = V3(-0.5 * (1 - w) - 0.35 * fly, 0, 0.3 * sin(w * pi * 2))
+			at0 = S * CF(0, 0, -1.6 * (1 - ease(w))) * A(0, -side * TURN * (1 - ease(w)), 0)
+			s.hip = V3(0, -1.75, 0.3):Lerp(sit.hip, ease(w)) + V3(0, 3.4 * fly, 0)
+			s.lean = V3(-0.2 * (1 - w) - 0.35 * fly, 0, 0.3 * side * (1 - ease(w * 3)) + 0.3 * sin(w * pi * 2))
 			local wild = fly > 0.03 and 1 or 0
 			if w < 1 then
 				s.lh, s.rh = V3(1.3, 1.2 * cos(u * 21), -1.1 * sin(u * 21)), V3(1.3, 1.2 * cos(u * 21 + 2), -1.1 * sin(u * 21 + 2))
@@ -726,6 +754,10 @@ function Fish.off(w: number): Spec
 end
 
 -- Камера рыбака: сбоку, к развязке ближе. Глаз, куда смотрит, угол (в осях чурбака).
+-- Когда на щеке остаётся след и на какой: 1 левый чурбак, -1 правый.
+function Fish.printed(m: Rules.Mark, t: number): number?
+	return if m.a % 10 == 3 and t > Rules.CAST + m.b + Rules.PULL + 4.38 then (if m.a >= 20 then -1 else 1) else nil
+end
 function Fish.camera(m: Rules.Mark, t: number): (Vector3, Vector3, number)
 	local kind = m.a % 10
 	local out = Rules.CAST + m.b + Rules.PULL
@@ -741,8 +773,8 @@ function Fish.camera(m: Rules.Mark, t: number): (Vector3, Vector3, number)
 		local long = Rules.CATCH[kind]
 		local E, L
 		if kind == 3 then
-			E = { { 0, v(7.4, 4.0, -5) }, { 1.4, v(8.2, 3.2, -6.6) }, { 2.3, v(12.5, 3.4, -3.2) }, { 3.4, v(9.6, 4.6, -1.9) }, { 4, v(7.8, 5, -1.1) }, { 4.45, v(7.2, 5, -0.9) }, { 5.1, v(9.5, 4.4, -3) }, { 5.9, v(12.5, 5.6, -5.6) }, { 6.9, v(6.6, 4.4, -7.2) }, { long, v(8, 5.4, -4) } }
-			L = { { 0, V3(0, 2.4, -2.6) }, { 1.4, V3(0, 1.8, -3.6) }, { 2.3, V3(0, 4.6, -4.4) }, { 3.4, V3(0, 4.1, -3.4) }, { 4, V3(0, 3.8, -2.3) }, { 4.45, V3(0, 3.7, -2.1) }, { 5.1, V3(0, 4, -3.6) }, { 5.9, V3(0, 4.6, -2.4) }, { 6.9, V3(0, 3.2, -0.4) }, { long, V3(0, 2.6, -0.8) } }
+			E = { { 0, v(7.4, 4.0, -5) }, { 1.4, v(8.2, 3.2, -6.6) }, { 2.3, v(12.5, 3.4, -3.2) }, { 3.4, v(9.6, 4.6, -1.9) }, { 4, v(8.6, 4.9, -1.6) }, { 4.45, v(8.1, 4.8, -1.5) }, { 5.1, v(9.5, 4.4, -3) }, { 5.9, v(12.5, 5.6, -5.6) }, { 6.9, v(6.6, 4.4, -7.2) }, { long, v(8, 5.4, -4) } }
+			L = { { 0, V3(0, 2.4, -2.6) }, { 1.4, V3(0, 1.8, -3.6) }, { 2.3, V3(0, 4.6, -4.4) }, { 3.4, V3(0, 4.1, -3.4) }, { 4, V3(0, 3.7, -2.7) }, { 4.45, V3(0, 3.6, -2.4) }, { 5.1, V3(0, 4, -3.6) }, { 5.9, V3(0, 4.6, -2.4) }, { 6.9, V3(0, 3.2, -0.4) }, { long, V3(0, 2.6, -0.8) } }
 		else
 			E = { { 0, v(7.4, 4.0, -5) }, { 0.9, v(6.4, 4.2, -6.4) }, { 2.6, v(4.6, 4.3, -6.4) }, { 4.2, v(4.4, 4.2, -6.2) }, { 5.2, v(6.4, 4.6, -5.6) }, { long, v(8, 5.2, -4) } }
 			L = { { 0, V3(0, 2.4, -2.6) }, { 0.9, V3(0, 3, -1.6) }, { 2.6, V3(0, 3.2, -0.9) }, { 4.2, V3(0, 3.2, -0.9) }, { 5.2, V3(0, 2.6, -2.4) }, { long, V3(0, 2.6, -0.8) } }
