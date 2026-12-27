@@ -737,7 +737,7 @@ local function pose(dt: number, s: Sim.State, party: any, phase: string)
 	-- Горячее яйцо: руки и тело ведёт EggRide. Отпустил: дальше с той же позы.
 	Egg.crew(mate)
 	Egg.sit(dt, s, party, root)
-	if phase == "ride" and dodge < 0.1 and Egg.pal(d, dt, s, party, now, root) then
+	if (phase == "ride" and dodge < 0.1 or Egg.clings()) and Egg.pal(d, dt, s, party, now, root) then
 		toss, shiver, hot = nil, -1, true
 		return
 	elseif hot then
@@ -1142,7 +1142,7 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 		end
 	end
 	local grabbed = phase == "caught" or phase == "waiting" or phase == "saved"
-	dodge += ((if grabbed then 1 else 0) - dodge) * (1 - exp(-dt * 9))
+	dodge += ((if grabbed and not Egg.clings() then 1 else 0) - dodge) * (1 - exp(-dt * 9))
 	if PairView.drive then
 		Sway.hide(1)
 	else
