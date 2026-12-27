@@ -322,7 +322,7 @@ function Kit.wear(w: Dress, d: Double.Double, tip: Vector3, sag: Vector3, hat: C
 	for i, part in w.tail do
 		local a, b = spot((i - 1) / n), spot(i / n)
 		local long = max(0.05, (b - a).Magnitude)
-		part.Size = V3(0.8, 0.14, long * 1.12)
+		part.Size = V3(1.05, 0.14, long * 1.12)
 		part.CFrame = CFrame.lookAt(a:Lerp(b, 0.5), b, if math.abs((b - a).Unit.Y) > 0.95 then Vector3.xAxis else Vector3.yAxis)
 	end
 end

@@ -21,6 +21,7 @@ local scene = string.match(arg, "s(%d)") if scene then Intro.jump(tonumber(scene
 for i = 0, math.floor(to * FPS + 0.5) do
 	local dt = if i == 0 then 0 else 1 / FPS
 	tapeClock += dt
+	if string.find(arg, "right") and i / FPS > 3.6 then Intro.press(1) end
 	Intro.update(dt)
 	if not Intro.active then break end
 	FxRec.update(dt) World.update(dt) Rig.flush()

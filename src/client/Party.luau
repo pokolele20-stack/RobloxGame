@@ -513,7 +513,7 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 			up += 4 * u * (1 - u) * 1.5 * jolt.power
 			turn -= spring(t, 9, 4) * 0.3 * jolt.side * jolt.power
 		end
-		local petAt = Path.frame(ahead, px, up) * CFrame.Angles(0, turn, 0)
+		local petAt = Path.frame(ahead, px, up + (p.lift or 0)) * CFrame.Angles(0, turn, 0) -- lift: в сцене натянутая постромка приподняла зверя
 		if math.abs(gust) > 0.01 then
 			petAt *= CFrame.Angles(0, gust * 0.2, gust * (0.24 + 0.05 * math.sin(self.clock * 19 + i * 2)))
 		end

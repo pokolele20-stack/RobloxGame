@@ -56,30 +56,31 @@ end
 type Scene = { time: number?, enter: (() -> ())?, play: (t: number, dt: number) -> boolean }
 
 -- 1. Хватка. Полный ход, прыжок, время вязнет и встаёт.
-local GRAB = { { 0, -1.9, 1 }, { 1, -0.9, 1 }, { 1.6, -0.42, 0.55 }, { 2.3, -0.2, 0.2 }, { 3.2, -0.03, 0.14 }, { 3.6, 0, 0 } }
+local GRAB = { { 0, -1.5, 1 }, { 0.6, -0.9, 1 }, { 1.2, -0.42, 0.55 }, { 1.9, -0.2, 0.2 }, { 2.8, -0.035, 0.13 }, { 3.25, -0.012, 0.01 }, { 4.6, 0, 0.007 } }
 local GRAB_CAM: { Key } = {
 	{ t = 0, p = V3(-14.6, 2.3, -30), l = V3(1, 5, 0), f = 64, r = 0.03 },
-	{ t = 0.72, p = V3(-10, 1.9, -13), l = V3(2, 6.6, 10), f = 66, r = 0.06 },
-	{ t = 1.55, p = V3(-19, 2.6, -14), l = V3(3, 12.5, 5), f = 70, r = -0.05 },
-	{ t = 2.1, p = V3(-6.4, 3.6, 0.6), l = V3(0, 1.2, 0), f = 52, r = -0.04, on = "hero" },
-	{ t = 2.5, p = V3(-4.2, 0.7, -1.7), l = V3(0.2, 1.8, 0.1), f = 44, r = -0.03, on = "hero" },
-	{ t = 2.95, p = V3(-4.2, 0.3, -1.2), l = V3(0.2, 1.9, 0.1), f = 46, r = -0.02, on = "hero" },
-	{ t = 3.7, p = V3(-11.4, 6.4, -15.4), l = V3(-0.7, 11.7, 2), f = 57, r = 0 },
-	{ t = 5, p = V3(-12.4, 6.6, -16.4), l = V3(-0.7, 11.7, 2), f = 58, r = 0 },
+	{ t = 0.45, p = V3(-10, 1.9, -13), l = V3(2, 6.6, 10), f = 66, r = 0.06 },
+	{ t = 1.15, p = V3(-19, 2.6, -14), l = V3(3, 12.5, 5), f = 70, r = -0.05 },
+	{ t = 1.7, p = V3(-6.4, 3.6, 0.6), l = V3(0, 1.2, 0), f = 52, r = -0.04, on = "hero" },
+	{ t = 2.1, p = V3(-4.2, 0.7, -1.7), l = V3(0.2, 1.8, 0.1), f = 44, r = -0.03, on = "hero" },
+	{ t = 2.55, p = V3(-4.2, 0.3, -1.2), l = V3(0.2, 1.9, 0.1), f = 46, r = -0.02, on = "hero" },
+	{ t = 3.3, p = V3(-12.3, 6.5, -16.3), l = V3(-0.7, 11.7, 2), f = 58, r = 0 },
+	{ t = 4.6, p = V3(-11.3, 6.8, -14.9), l = V3(-0.5, 11.7, 1.8), f = 58, r = 0 },
 }
 local GRAB_CUES: { Cue } = {
-	{ 0.02, "ride", 1, 0.7 }, { 0.03, "bo_gallop", 1.1, 0.8, 0.6 }, { 0.38, "bo_gallop", 1.1, 0.9, 0.7 }, { 0.8, "bo_gallop", 1.05, 1, 0.9 }, { 1.25, "roar", 0.9, 1, 0.6 },
-	{ 1.35, "bo_fly", 0.8, 1 }, { 2.05, "crash", 0.55, 0.7, 0.8 }, { 2.3, "peep", 0.75, 0.8 }, { 2.6, "bo_breath", 0.6, 1 }, { 3.35, "bo_growl", 0.6, 0.5 },
+	{ 0.02, "ride", 1, 0.7 }, { 0.02, "bo_gallop", 1.1, 0.8, 0.6 }, { 0.4, "bo_gallop", 1.05, 1, 0.9 }, { 0.85, "roar", 0.9, 1, 0.6 },
+	{ 0.95, "bo_fly", 0.8, 1 }, { 1.65, "crash", 0.55, 0.7, 0.8 }, { 1.9, "peep", 0.75, 0.8 }, { 2.2, "bo_breath", 0.6, 1 }, { 2.95, "bo_growl", 0.6, 0.5 },
 }
 local BACK_CUES: { Cue } = { { 0.05, "rewind", 1, 1 } }
 -- 2. Отмотка. Та же история назад, до спящего йети.
 local BACK = { { 0, 0, 0 }, { 0.3, -0.2, -1.5 }, { 0.8, -2.2, -5.5 }, { 1.4, -6, -7 }, { 2.1, -12, -8.5 }, { 2.7, Story.FROM, 0 } }
 local L0 = Den.LAIR
 local BACK_CAM: { Key } = {
-	{ t = 0, p = Story.base(0) * V3(-12.4, 6.6, -16.4), l = Story.base(0) * V3(-0.7, 11.7, 2), f = 58, on = "world" },
+	{ t = 0, p = Story.base(0) * V3(-11.3, 6.8, -14.9), l = Story.base(0) * V3(-0.5, 11.7, 1.8), f = 58, on = "world" },
 	{ t = 0.35, p = Story.base(0) * V3(-26, 11, -18), l = Story.base(0) * V3(3, 9, 12), f = 61, on = "world" },
-	{ t = 0.85, p = V3(-20, 15, -262), l = V3(8, 8, -190), f = 68, r = -0.06, on = "world" },
-	{ t = 1.3, p = V3(16, 18, -178), l = V3(60, 7, -172), f = 70, r = -0.05, on = "world" },
+	{ t = 0.8, p = V3(-24, 17, -258), l = V3(6, 8, -190), f = 68, r = -0.06, on = "world" },
+	{ t = 1.05, p = V3(-14, 30, -214), l = V3(34, 8, -178), f = 70, r = -0.06, on = "world" },
+	{ t = 1.35, p = V3(16, 22, -180), l = V3(60, 7, -172), f = 70, r = -0.05, on = "world" },
 	{ t = 1.75, p = L0 * V3(2, 13, -46), l = L0 * V3(0, 10, 10), f = 68, on = "world" },
 	{ t = 2.2, p = L0 * V3(2, 8.6, -18), l = L0 * V3(-3, 8.4, 26), f = 64, on = "world" },
 	{ t = 2.75, p = L0 * V3(1.5, 7, -6), l = L0 * V3(-5, 7.6, 30), f = 62, on = "world" },
@@ -215,16 +216,16 @@ function Intro.press(side: number) -- проверки нажимают без �
 end
 
 -- 3. Кража. Держишь кнопку, крадёшься; йети шевелится, замри. Проиграть нельзя.
-local STIRS, PACE = { 3.4, 7.2, 11 }, 3.5
+local STIRS, PACE = { 3.2, 7, 11 }, 4.8
 local h: any = nil -- состояние кражи для IntroHeist
 local v, idle, seen, caught, wait, leave = 0, 0, 0, 0, 0, 0
 local SWAP_CUES: { Cue } = {
 	{ 0.75, "creak", 1.5, 0.35 }, { 1.2, "creak", 1.2, 0.4 }, { 1.55, "creak", 1.35, 0.45 }, { Heist.POP, "boing", 1.2, 0.6 }, { 2.15, "peep", 1.1, 0.35 }, { 2.35, "sniff", 0.8, 0.5 }, { 2.95, "step", 0.8, 0.4 }, { 3.2, "step", 0.9, 0.4 },
-	{ Heist.KICK, "snow_kick", 1, 0.6 }, { Heist.CATCH, "snow_hit", 0.8, 0.7, 0.15 }, { 4.8, "bo_hum", 1.1, 0.6 },
+	{ Heist.KICK, "snow_kick", 1, 0.6 }, { Heist.CATCH, "snow_hit", 0.8, 0.7, 0.15 }, { 4.35, "bo_hum", 1.1, 0.7 },
 }
-local LEAVE_CUES: { Cue } = { { 1.5, "peep", 1, 0.7 }, { 1.4 + 0.92, "ice", 1.1, 0.7, 0.1 }, { 1.4 + 1.25, "ice", 1.4, 0.35 } }
-local snored, stepped = 0, 0
-local HUSH, FALLS = 3.3, 1.4 -- уходит, оборачивается, палец к губам; FALLS: срывается сосулька
+local LEAVE_CUES: { Cue } = { { 0.15, "bo_breath", 0.7, 0.8 }, { 1.4, "peep", 1, 0.7 }, { 1.05 + 0.92, "ice", 1.1, 0.7, 0.1 }, { 1.05 + 1.25, "ice", 1.4, 0.35 } }
+local snored, stepped, slapped = 0, 0, false
+local HUSH, FALLS = 2.8, 1.05 -- уходит, оборачивается, палец к губам; FALLS: срывается сосулька
 local function sneak(at: number, dt: number): boolean
 	h.b += dt
 	if h.calm > 0.5 and h.b > snored and not h.stir then -- храпит в такт груди
@@ -244,6 +245,18 @@ local function sneak(at: number, dt: number): boolean
 			-- Йети шевелится. Не отпустил: стал снеговиком.
 			wait += dt
 			h.stir = { kind = seen, e = wait }
+			if wait > Heist.TELL and not slapped then
+				slapped = true
+				if seen == 1 then
+					Sound.play("sneeze", 0.6, 1)
+				elseif seen == 2 then -- отряхнулся: иней летит с гривы на игрока
+					Sound.play("snow_shake", 0.7, 1)
+					local head = cast.yeti:node("Head").Position
+					for i = 1, 4 do
+						Fx.burst(CFrame.new(head + V3(-3 * i + 4, 4, -2)), 16, { color = Color3.new(1, 1, 1), size = 0.9, life = 1.1, speed = 22, spread = 180, gravity = 34 })
+					end
+				end
+			end
 			if auto and wait > 0.35 then
 				go = false
 			end
@@ -275,7 +288,8 @@ local function sneak(at: number, dt: number): boolean
 			if seen < #STIRS and h.s > STIRS[seen + 1] then
 				seen += 1
 				wait = 0
-				Sound.play(if seen == 3 then "sniff" elseif seen == 2 then "creak" else "bo_breath", 0.9, 0.6)
+				slapped = false
+				Sound.play(if seen == 3 then "creak" elseif seen == 2 then "bo_hum" else "sniff", 0.9, 0.8)
 			end
 		end
 		v += math.clamp((if go then math.min(PACE, 0.5 + 4 * (Heist.NEAR - h.s)) else 0) - v, -dt * 16, dt * 9)
@@ -285,17 +299,21 @@ local function sneak(at: number, dt: number): boolean
 		if h.s >= Heist.NEAR - 0.02 then
 			h.s, v, wait = Heist.NEAR, 0, 0
 		end
-	elseif h.w < Heist.SWAP then
-		wait += dt
-		if h.w > 0 or pressed or wait > 2.6 or Intro.auto then
+	elseif h.w < Heist.OUT then
+		if h.w <= 0 then
+			wait += dt
+			h.ready = wait
+		end
+		if h.w > 0 or pressed or wait > 2.6 or Intro.auto and wait > 0.8 then
 			h.w = math.min(h.w + dt, Heist.SWAP)
 			cues(SWAP_CUES, h.w)
 			h.s = if h.w < Heist.POP then Heist.NEAR else Heist.POPPED
 		end
 	else
 		leave += dt
+		h.w, h.out = math.min(h.w + dt, Heist.SWAP), true
 		cues(LEAVE_CUES, leave)
-		h.s = Heist.POPPED + (Heist.STEAL - Heist.POPPED) * ease(leave / 2.4)
+		h.s = Heist.POPPED + (Heist.STEAL - Heist.POPPED) * ease(leave / 2.2)
 		h.face = math.clamp((leave - 0.9) / 0.95, 0, 1) - math.clamp((leave - HUSH + 0.9) / 0.88, 0, 1)
 		h.l = h.face
 		h.hush = math.clamp((leave - 1.75) / 0.3, 0, 1) - math.clamp((leave - HUSH + 0.7) / 0.25, 0, 1)
@@ -305,17 +323,17 @@ local function sneak(at: number, dt: number): boolean
 end
 local SNEAK_CAM: { Key } = { -- по пройденному пути
 	{ t = 0, p = L0 * V3(1.5, 7, -6), l = L0 * V3(-5, 7.6, 30), f = 62, on = "world" },
-	{ t = 6.5, p = L0 * V3(1, 5.8, 3.4), l = L0 * V3(-7.6, 5.8, 26), f = 58, on = "world" },
-	{ t = Heist.NEAR, p = L0 * V3(-1.6, 4.6, 13.4), l = L0 * V3(-10.6, 4.1, 23.4), f = 54, on = "world" },
+	{ t = 7, p = L0 * V3(0.6, 6, 2.6), l = L0 * V3(-7, 6, 26), f = 60, on = "world" },
+	{ t = Heist.NEAR, p = L0 * V3(-1.2, 5, 11.4), l = L0 * V3(-9.8, 4.6, 23), f = 57, on = "world" },
 }
 local SWAP_CAM: { Key } = {
-	{ t = 0, p = L0 * V3(-1.6, 4.6, 13.4), l = L0 * V3(-10.6, 4.1, 23.4), f = 54, on = "world" },
+	{ t = 0, p = L0 * V3(-1.2, 5, 11.4), l = L0 * V3(-9.8, 4.6, 23), f = 57, on = "world" },
 	{ t = 0.9, p = L0 * V3(-4.4, 3.7, 17.2), l = L0 * V3(-11.8, 3.5, 22.2), f = 50, on = "world" },
 	{ t = 1.9, p = L0 * V3(-4, 3.9, 16.4), l = L0 * V3(-11.8, 3.6, 21.6), f = 50, on = "world" },
-	{ t = 2.9, p = L0 * V3(-4.6, 4.7, 17), l = L0 * V3(-12, 4.7, 19.8), f = 48, on = "world" },
-	{ t = 3.7, p = L0 * V3(-5.4, 5.4, 12), l = L0 * V3(-13.2, 2.8, 20.6), f = 52, on = "world" },
-	{ t = 4.8, p = L0 * V3(-3.4, 5.2, 11), l = L0 * V3(-8.6, 4.4, 24), f = 52, on = "world" },
-	{ t = 5.7, p = L0 * V3(-3, 5, 9.5), l = L0 * V3(-8.6, 4.6, 24), f = 52, on = "world" },
+	{ t = 2.7, p = L0 * V3(-4.8, 4.7, 15.6), l = L0 * V3(-12, 4.7, 19.8), f = 49, on = "world" },
+	{ t = 3.3, p = L0 * V3(-6, 4.6, 11.4), l = L0 * V3(-13, 3.4, 20.4), f = 52, on = "world" },
+	{ t = 4.05, p = L0 * V3(-5.6, 4.6, 11), l = L0 * V3(-12, 3.6, 21.6), f = 52, on = "world" },
+	{ t = Heist.OUT, p = L0 * V3(-3, 5, 9.5), l = L0 * V3(-8.6, 4.6, 24), f = 52, on = "world" },
 }
 local LEAVE_CAM: { Key } = {
 	{ t = 0, p = L0 * V3(-3, 5, 9.5), l = L0 * V3(-8.6, 4.6, 24), f = 52, on = "world" },
@@ -330,8 +348,8 @@ local WAKE_CAM: { Key } = {
 	{ t = 1.6, p = L0 * V3(-5.6, 5.4, 11.4), l = L0 * V3(-6, 7, 25), f = 47, on = "world" },
 	{ t = 2.4, p = L0 * V3(-15.6, 4.8, 2.6), l = L0 * V3(-5.6, 7, 24), f = 56, on = "world" },
 	{ t = 3.3, p = L0 * V3(-15.8, 4.4, 1.6), l = L0 * V3(-5.4, 7.6, 24), f = 57, on = "world" },
-	{ t = 4, p = L0 * V3(-15.4, 4, -3), l = L0 * V3(-4.4, 9, 24), f = 64, on = "world" },
-	{ t = 4.85, p = L0 * V3(-15.2, 4, -5.4), l = L0 * V3(-4, 9, 24), f = 64, on = "world" },
+	{ t = 4, p = L0 * V3(-17, 4.2, 1), l = L0 * V3(-4.4, 9, 24), f = 64, on = "world" },
+	{ t = 4.85, p = L0 * V3(-16.6, 4, -1.6), l = L0 * V3(-4, 9, 24), f = 64, on = "world" },
 }
 local WAKE_CUES: { Cue } = {
 	{ 0.05, "drip", 0.8, 0.4 }, { 0.62, "drip", 1, 1 }, { 1.45, "bo_hum", 1.3, 0.7 }, { 1.95, "splat", 1.1, 0.5 }, { 3.02, "bo_breath", 0.8, 0.8 }, { 3.42, "roar", 0.8, 1, 2.6 }, { 3.5, "bo_hit", 0.8, 0.7 }, { 4, "roar", 0.62, 0.8, 1.6 },
@@ -364,14 +382,15 @@ end
 -- 5. Бегство. От пещеры до саней.
 local FLEE = { { 0, -7.15, 1 }, { 4.15, -3, 1 } }
 local FLEE_CAM: { Key } = {
-	{ t = 0, p = L0 * V3(-15.2, 4, -5.4), l = L0 * V3(-4, 9, 24), f = 64, on = "world" },
+	{ t = 0, p = L0 * V3(-16.6, 4, -1.6), l = L0 * V3(-4, 9, 24), f = 64, on = "world" },
 	{ t = 0.4, p = L0 * V3(-6, 3.4, -15), l = L0 * V3(-4, 6, 8), f = 64, on = "world" },
 	{ t = 1, p = V3(-9.5, 1.6, 4.5), l = V3(5, 2.6, -2.4), f = 62, r = 0.04, on = "hero" },
 	{ t = 1.75, p = V3(-9.5, 1.8, 8), l = V3(6, 5.4, -8.6), f = 66, r = -0.03, on = "hero" },
 	{ t = 2.4, p = V3(-10, 2.4, 9.5), l = V3(4, 4, -6), f = 66, on = "hero" },
 	{ t = 2.85, p = V3(-12, 0.5, 9), l = V3(3, 1, -4), f = 64, on = "hero" },
-	{ t = 3.2, p = V3(-13, 5, -176), l = V3(12, 7, -192), f = 66, on = "world" },
-	{ t = 3.75, p = V3(-17, 4, -207), l = V3(4, 7, -190), f = 64, on = "world" },
+	{ t = 3.1, p = V3(-13, 6, -199), l = V3(0, 4.4, -187.4), f = 58, on = "world" },
+	{ t = 3.55, p = V3(-14, 5, -204), l = V3(1, 5, -188.4), f = 60, on = "world" },
+	{ t = 3.85, p = V3(-15.4, 4, -211), l = V3(4, 7, -190), f = 64, on = "world" },
 	{ t = 4.15, p = V3(-15.5, 3.4, -222), l = V3(3, 6, -194), f = 64, on = "world" },
 }
 local FLEE_CUES: { Cue } = {
@@ -381,14 +400,14 @@ local FLEE_CUES: { Cue } = {
 local AGAIN_CUES: { Cue } = { { 0.1, "bo_gallop", 1.1, 0.7, 0.5 }, { 0.55, "bo_gallop", 1.1, 0.9, 0.6 }, { 1, "bo_gallop", 1.05, 1, 0.8 }, { 1.45, "bo_gallop", 1, 1, 1 }, { 2.1, "roar", 0.9, 1, 0.6 }, { 2.3, "bo_fly", 0.8, 1 }, { 3.02, "crash", 0.55, 0.7, 0.6 }, { 3.4, "bo_breath", 0.6, 0.9 } }
 local DODGE_CUES: { Cue } = { { 0, "lane", 1, 1 }, { 0.02, "nitro", 1, 0.9, 0.4 }, { 0.12, "peep", 1.1, 0.8 }, { 0.4, "bo_hit", 0.9, 1, 2.6 }, { 0.44, "snow_out", 0.8, 1 }, { 0.9, "snow_shake", 0.7, 0.9 }, { 1.45, "roar", 0.95, 0.8 } }
 -- 6. Снова хватка. Время вязнет и ждёт, куда свернёт игрок; не нажал, сани уходят сами.
-local AGAIN = { { 0, -3, 1 }, { 1.5, -1.5, 1.05 }, { 2.5, -0.45, 0.8 }, { 3.1, -0.17, 0.12 }, { 5.6, -0.03, 0.02 } }
-local WAITS = 5.4
+local AGAIN = { { 0, -3, 1 }, { 0.6, -2.3, 1.2 }, { 1.2, -1.6, 1.1 }, { 2.2, -0.45, 0.75 }, { 2.8, -0.12, 0.12 }, { 5.3, -0.01, 0.02 } }
+local WAITS = 5.1
 local AGAIN_CAM: { Key } = {
 	{ t = 0, p = V3(-15.5, 3.4, -22), l = V3(3, 6, 2), f = 64 },
-	{ t = 1.3, p = V3(-12, 2.4, -17), l = V3(2, 6.6, 9), f = 66, r = 0.05 },
-	{ t = 2.4, p = V3(-19, 3.4, -15), l = V3(3, 11, 5), f = 68, r = -0.04 },
-	{ t = 3.2, p = V3(-13, 7.4, -17), l = V3(-0.6, 9.8, 1.8), f = 62 },
-	{ t = 5.6, p = V3(-13.6, 7.6, -17.8), l = V3(-0.6, 9.8, 1.8), f = 62 },
+	{ t = 1.1, p = V3(-12, 2.4, -17), l = V3(2, 6.6, 9), f = 66, r = 0.05 },
+	{ t = 2.1, p = V3(-19, 3.4, -15), l = V3(3, 11, 5), f = 68, r = -0.04 },
+	{ t = 2.9, p = V3(-12, 6.8, -16.4), l = V3(-0.7, 10.8, 2), f = 61 },
+	{ t = 5.3, p = V3(-11.4, 6.7, -15.6), l = V3(-0.7, 11, 2), f = 61 },
 }
 local dodge: { at: number, q: number, from: CFrame, f: number }? = nil
 local arrows: Folder? = nil
@@ -424,15 +443,15 @@ local function again(at: number, dt: number): boolean
 	if not d then
 		Intro.q = Kit.clock(AGAIN, at)
 		cues(AGAIN_CUES, at)
-		if at < 2.6 then
+		if at < 2.3 then
 			turned = 0
 		end
-		mark(at > 2.7)
-		if at > 2.7 then
+		mark(at > 2.4)
+		if at > 2.4 then
 			ask("steer", L.t("l_steer"))
-			nudge(at > 4)
+			nudge(at > 3.7)
 		end
-		if turned ~= 0 or at > WAITS or Intro.auto and at > 3.9 then
+		if turned ~= 0 or at > WAITS or Intro.auto and at > 3.4 then
 			Story.side = if turned ~= 0 then turned else -1
 			ask(nil)
 			mark(false)
@@ -455,8 +474,8 @@ local function again(at: number, dt: number): boolean
 	local eye, aim = d.from.Position, d.from.Position + d.from.LookVector * 20
 	-- Сани ушли к камере: она отступает дальше вбок, чтобы упряжка не прошла сквозь неё.
 	local keysP = if side < 0
-		then { { 0, eye }, { 0.26, V3(-27, 8.5, -9) }, { 0.55, V3(-37, 13, 3) }, { 1.05, V3(-33, 24, 17) }, { DODGE - d.q, p1 } }
-		else { { 0, eye }, { 0.5, V3(-18, 11, -20) }, { 1.05, V3(-14, 23, 6) }, { DODGE - d.q, p1 } }
+		then { { 0, eye }, { 0.16, V3(-25, 11, -24) }, { 0.45, V3(-37, 16, -21) }, { 1.05, V3(-38, 23, 4) }, { DODGE - d.q, p1 } }
+		else { { 0, eye }, { 0.2, V3(-20, 13, -27) }, { 0.5, V3(-17, 20, -24) }, { 1.05, V3(-13, 26, 4) }, { DODGE - d.q, p1 } }
 	local keysL = { { 0, aim }, { 0.5, V3(side * 9, 4, 8) }, { 1.05, V3(side * 12, 2, 6) }, { DODGE - d.q, l1 } }
 	local u = q - d.q
 	local base = Story.base(q)
@@ -466,12 +485,12 @@ end
 
 local SCENES: { Scene } = {
 	{
-		time = 5,
+		time = 4.6,
 		play = function(at)
 			Intro.q = Kit.clock(GRAB, at)
 			cues(GRAB_CUES, at)
-			shown(Story.show(cast, Intro.q), GRAB_CAM, at, if at < 3.6 then 1 else 0.4)
-			say(if at > 3.75 then L.t("intro_explain") else nil)
+			shown(Story.show(cast, Intro.q), GRAB_CAM, at, if at < 3.2 then 1 else 0.4)
+			say(if at > 3.35 then L.t("intro_explain") else nil)
 			return false
 		end,
 	},
@@ -502,14 +521,14 @@ local SCENES: { Scene } = {
 			else
 				shown(root, SNEAK_CAM, h.s, 0.8)
 			end
-			say(if at < 2.6 then L.t("intro_ago") else nil)
+			say(if at < 2.2 then L.t("intro_ago") else nil)
 			if h.w > 0 then
 				ask(nil)
 			elseif h.s >= Heist.NEAR then
 				ask("tap", L.t("intro_tap"))
 			elseif h.stir and wait > 0.12 then
 				ask("still", L.t("intro_still"))
-			elseif at > 0.9 then
+			elseif at > 0.35 then
 				ask("hold", L.t("intro_sneak"))
 			end
 			nudge(idle > 4 or h.stir ~= nil or h.s >= Heist.NEAR)
@@ -565,7 +584,11 @@ function Intro.build()
 	TrackView.start(1, true)
 	Den.build()
 	party = Party.new(Party.parse(TEAM), "sled_husky")
-	local reel = Reel.new(party, -4.4, Story.drive, { { Story.JOLT, function(p: any)
+	local reel = Reel.new(party, -4.4, Story.drive, { { Story.TO, function(p: any) -- игрок плюхнулся: сани присели, звери вздрогнули
+		p.dipV, p.cower = -11, 0.4
+	end }, { Story.GO, function(p: any)
+		p.cower = 0
+	end }, { Story.JOLT, function(p: any)
 		p:bump(0.3, 0.8)
 	end } })
 	cast = Story.cast(party, reel, hero)
