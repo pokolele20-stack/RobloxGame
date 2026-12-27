@@ -12,7 +12,7 @@ local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local sin, clamp, max = math.sin, math.clamp, math.max
 local LEAF, LIGHT, BARK = Color3.fromHex("7FB83A"), Color3.fromHex("C9E86A"), Color3.fromHex("6B4A2E")
 
-local WAKE, RISE, LIFT, SLAM, LEAP = 1.72, 1.95, 2.25, 2.68, 3
+local WAKE, RISE, LIFT, SLAM, LEAP = 1.16, 1.5, 1.82, 2.2, 2.45
 local PERCH, SIDE = 122, 58
 
 local function ease(u: number): number
@@ -26,15 +26,16 @@ end
 local scene: any = {
 	big = "pine_big", spot = { 196, 108, -6, -0.7 },
 	perch = { PERCH, SIDE },
-	time = 3.8, back = 2.8, leap = LEAP, fly = 0.8, wake = WAKE, travel = 132,
+	time = 3.8, back = 2.8, leap = LEAP, fly = 1.35, wake = WAKE, travel = 132,
 	-- время | камера d, x, y | взгляд d, x, y | угол
 	keys = {
 		{ 0, -20, 0, 17, 120, 10, 14, 64 },
-		{ 0.55, 40, -8, 27, 190, 74, 40, 62 },
-		{ 1.1, 82, -16, 44, 186, 98, 60, 52 },
-		{ 1.55, 92, -26, 38, 178, 92, 48, 50 },
-		{ 2.0, 90, -32, 21, PERCH + 4, SIDE, 13, 50 },
-		{ 2.4, 88, -32, 17, PERCH + 2, SIDE - 6, 14, 50 },
+		{ 0.45, 34, -8, 27, 176, 70, 38, 60 },
+		{ 0.85, 78, -20, 35, 162, 84, 35, 57 },
+		{ 1.2, 92, -20, 20, PERCH + 3, SIDE - 1, 12, 43 }, -- глаза открылись: лицом во весь кадр
+		{ 1.5, 93, -20, 18, PERCH + 2, SIDE - 1, 13, 43 },
+		{ 1.9, 90, -28, 16, PERCH + 2, SIDE - 5, 16, 48 },
+		{ 2.3, 88, -31, 16, PERCH + 1, SIDE - 7, 14, 52 },
 		{ 2.8, 86, -28, 17, PERCH, SIDE - 8, 14, 56 },
 		{ 3.8, 84, -8, 21, PERCH + 40, 20, 8, 64 },
 	},
@@ -56,10 +57,10 @@ function scene.pose(c: any, t: number, dt: number)
 	local anim = rig.anim
 	local side = c.side
 	local up = ease((t - WAKE) / 0.4) -- проснулся
-	local rear = hill(t, RISE, LIFT + 0.1, SLAM - 0.12, SLAM)
+	local rear = hill(t, RISE, LIFT + 0.1, SLAM - 0.22, SLAM + 0.02)
 	local hit = t - SLAM
-	local down = if hit > 0 then ease(hit / 0.05) else 0
-	local gather = ease((t - LEAP + 0.24) / 0.22)
+	local down = if hit > 0 then ease(hit / 0.12) else 0
+	local gather = ease((t - LEAP + 0.27) / 0.29)
 	local shake = hill(t, WAKE + 0.05, WAKE + 0.15, LIFT - 0.1, LIFT + 0.1)
 	local yaw = side * (2.05 - 0.25 * up)
 	c.clock = (c.clock or 0) + dt
@@ -88,7 +89,7 @@ function scene.pose(c: any, t: number, dt: number)
 		local high = V3(i * 11 * K, 23 * K, -4 * K)
 		local floor = V3(i * 6.5 * K, 1.9 * K, -11.5 * K)
 		local p = rest:Lerp(high, ease((t - RISE) / (LIFT + 0.12 - RISE)))
-		local fall = clamp((t - SLAM + 0.2) / 0.2, 0, 1) ^ 1.7
+		local fall = clamp((t - SLAM + 0.24) / 0.24, 0, 1) ^ 1.6
 		p = p:Lerp(floor, fall)
 		local flat = A(0.9 * rear, 0, 0)
 		hands[i] = { at = at * CF(p) * flat, k = 1, fist = 0.35 * doze }
@@ -118,7 +119,7 @@ end
 function scene.touch(c: any, t: number, was: number, s: any)
 	local rig = c.rig
 	local K = rig.scale
-	if now(t, was, 0.75) then -- корона спящего шевельнулась: лист упал
+	if now(t, was, 0.6) then -- корона спящего шевельнулась: лист упал
 		Fx.burst(rig:node("Head") * CF(0, 7 * K, 0), 5, { color = LEAF, color2 = LIGHT, size = 1.3, life = 1.4, speed = 8, spread = 90, gravity = 12 })
 	end
 	if now(t, was, WAKE) then
@@ -172,7 +173,6 @@ function scene.land(c: any)
 	c.rig.anim.tweak = nil
 	Fx.smash(Path.frame(Guard.d, Guard.x, 1), Vector3.zero)
 	Fx.burst(Path.frame(Guard.d, Guard.x, 1), 30, { color = Color3.new(1, 1, 1), color2 = LEAF, size = 7, life = 0.8, speed = 42, smoke = true })
-	Fx.shake(4)
 	Sound.play("smash", 0.6)
 	Sound.play("roar")
 	c.rig.anim.hit = -9

@@ -12,6 +12,7 @@ local Guard = require(script.Parent.Guard)
 local TrackView = require(script.Parent.TrackView)
 local Alive = require(script.Parent.Alive)
 local Path = require(script.Parent.Path)
+local Fx = require(script.Parent.Fx)
 
 local V3 = Vector3.new
 local clamp, exp, pi = math.clamp, math.exp, math.pi
@@ -53,6 +54,7 @@ end
 
 Arrive.FROM = 36 -- на сколько сани отъехали от ворот: камера уже прошла под аркой
 local AHEAD = 640 -- за сколько до ворот всё расставлено: издалека, в дымке
+local SLEW, LEAPT = 10.2, 15 -- быстрее стольких радиан в секунду сустав хранителя не ходит: у дороги и в прыжке с посадкой
 local LAG = 54 -- на сколько позади саней хранитель приземляется
 local c: any = nil -- нынешняя сцена
 local weight, twist = 0, nil :: number?
@@ -63,11 +65,39 @@ local function smooth(u: number): number
 end
 Arrive.smooth = smooth
 
+-- Предел скорости суставов. nil снимает его.
+local function slew(rig: any, most: number?)
+	if not most or not rig.anim.slew then
+		for _, node in rig.nodes do
+			node.slew = nil -- отсчёт от нынешней позы, а не от давней
+		end
+	end
+	rig.anim.slew = most
+end
+-- Хранитель на дороге, камера уже за санями: теперь можно и тряхнуть. Не рывком, а за десятую секунды.
+local function settle(dt: number)
+	local a = c.after + dt
+	c.after = a
+	if Arrive.full or c.thud then
+		c.thud = c.thud or 3
+		if a > 0.07 and a < 0.24 then
+			Fx.shake(c.thud * clamp((a - 0.07) / 0.15, 0, 1))
+		end
+	end
+	if a > 0.7 and c.rig then
+		slew(c.rig, nil)
+		c.rig = nil
+	end
+end
+
 function Arrive.has(index: number): boolean
 	return SCENES[index] ~= nil and not Arrive.OFF
 end
 
 function Arrive.stop()
+	if c and c.rig and c.rig.anim then
+		slew(c.rig, nil)
+	end
 	if c and c.big then
 		Alive.forget(c.big.model)
 		Alive.back(c.big)
@@ -96,7 +126,9 @@ function Arrive.prepare(s: Sim.State, dt: number, best: number): number?
 	if c then
 		if s.d > c.origin + 900 or c.index > s.zone + 1 then
 			Arrive.stop()
-		elseif not Arrive.on and not c.done then
+		elseif c.done then
+			settle(dt)
+		elseif not Arrive.on then
 			local rig = Guard.next(c.index)
 			if rig then
 				if rig.model.Parent == nil then
@@ -134,6 +166,7 @@ function Arrive.begin(s: Sim.State, index: number, big: number, free: boolean): 
 	if c.rig ~= rig then
 		c.scene.pose(c, 0, 1 / 30)
 	end
+	slew(c.rig, SLEW)
 	Arrive.on, Arrive.full, Arrive.rig, Arrive.t = true, free and c.first, c.rig, 0
 	c.free, c.camera, c.rate, c.gone, c.from = free, Arrive.full, 1, 0, s.d
 	weight, twist = 0, nil
@@ -197,6 +230,7 @@ function Arrive.update(real: number, s: Sim.State, party: any)
 	if u < 1 then
 		-- Прыжок в осях дороги: сначала со своего места, к концу уже со скоростью саней.
 		if not c.jump then
+			rig.anim.slew = LEAPT
 			c.jump = { d = c.d, x = c.x, yaw = c.yaw or 0, up = c.up or -2.6 }
 			rig.anim.clasp, rig.anim.extra, rig.anim.crouch, rig.anim.tweak = nil, nil, 0, nil
 			if scene.free then
@@ -208,7 +242,7 @@ function Arrive.update(real: number, s: Sim.State, party: any)
 		local d, x = j.d + (s.d - LAG - 4 - j.d) * e, j.x + (ex - j.x) * (0.35 * u + 0.65 * e)
 		local up = j.up * (1 - u) - 0.2 * u + 4 * 26 * u * (1 - u)
 		rig.anim.vault, rig.anim.floor, rig.anim.tau, rig.anim.up, rig.anim.fall = false, 0, u, math.max(0, up), nil
-		rig.anim.road, rig.anim.sunk = x, 0.2
+		rig.anim.road, rig.anim.sunk = x, 0.2 - (j.up + 0.2) * (1 - u) -- отталкивается ещё от обочины, она ниже дороги
 		local at = Path.frame(d, x, up) * CFrame.Angles(0, j.yaw * (1 - smooth(u / 0.85)), 0)
 		if scene.air then
 			(scene.air :: any)(c, u, at)
@@ -222,7 +256,7 @@ function Arrive.update(real: number, s: Sim.State, party: any)
 	if scene.land then
 		(scene.land :: any)(c)
 	end
-	Arrive.on, c.done = false, true
+	Arrive.on, c.done, c.after = false, true, 0
 end
 
 -- Сплайн по ключам: скорость в ключе по соседям, поэтому камера в них не останавливается и не дёргается.

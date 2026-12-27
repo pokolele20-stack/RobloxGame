@@ -61,7 +61,7 @@ local dust: { { part: Part, e: ParticleEmitter } } = {}
 local turn = 0
 local last: { [string]: number } = {} -- когда сценка была
 local calm, probe, order = 0, 0, 0
-local hazards: { [number]: { number } } = {}
+local hazards: { [number]: { { number } } } = {} -- где вдоль дороги и с какой стороны: 0 посреди, катится или качается
 local c: any = nil
 
 -- Верх снега: плиты обочины через одну на 0,05 ниже.
@@ -217,15 +217,16 @@ local function gather(zone: number)
 end
 
 -- Препятствия куска дороги, раз на кусок.
-local function hazardsOf(s: Sim.State, index: number): { number }
+local function hazardsOf(s: Sim.State, index: number): { { number } }
 	local got = hazards[index]
 	if not got then
 		got = {}
 		for _, item in Track.chunk(s.seed, index, false, s.stop) do
 			if not SOFT[item.kind] then
-				table.insert(got, item.d)
+				local side = if item.move or math.abs(item.x) < 5 or item.r > 14 then 0 else math.sign(item.x)
+				table.insert(got, { item.d, side })
 				if item.move then
-					table.insert(got, item.d + item.move)
+					table.insert(got, { item.d + item.move, 0 })
 				end
 			end
 		end
@@ -251,7 +252,20 @@ local function fits(s: Sim.State, skit: Skit, d: number): boolean
 	end
 	for i = floor(from / Track.CHUNK), floor(to / Track.CHUNK) do
 		for _, at in hazardsOf(s, i) do
-			if at > from and at < to then
+			if at[1] > from and at[1] < to then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+-- Рядом со зверем с его стороны дороги ничего не стоит: взгляд на него не спрячет преграду.
+local function clear(s: Sim.State, skit: Skit, d: number, side: number): boolean
+	local from, to = d - skit.room[1] - 40, d + skit.room[2] + 60
+	for i = floor(from / Track.CHUNK), floor(to / Track.CHUNK) do
+		for _, at in hazardsOf(s, i) do
+			if at[1] > from and at[1] < to and (at[2] == 0 or at[2] == side) then
 				return false
 			end
 		end
@@ -282,10 +296,11 @@ local function pick(zone: number, now: number): Skit?
 end
 local waiting: Skit? = nil
 local whose = 0 -- для какого мира выбрана
+local spare: number? = nil -- место похуже, на случай если лучшего не найдётся
 local function plan(s: Sim.State)
 	local zone = Zones.indexAt(s.d + AHEAD[1])
 	if whose ~= zone then
-		whose, waiting = zone, nil -- выбранная для прежнего мира сюда не переходит
+		whose, waiting, spare = zone, nil, nil -- выбранная для прежнего мира сюда не переходит
 	end
 	local skit = waiting or pick(zone, s.t)
 	if not skit then
@@ -293,21 +308,32 @@ local function plan(s: Sim.State)
 	end
 	waiting = skit
 	probe = math.max(probe, s.d + AHEAD[1])
-	if probe > s.d + AHEAD[2] then
+	if probe > s.d + AHEAD[2] and not spare then
 		return
 	end
-	local d = probe
-	if Zones.indexAt(d) ~= zone then -- за воротами уже другой мир и другие жители
-		return
-	end
-	probe += 12
-	if not fits(s, skit, d) then
-		return
-	end
-	waiting = nil
-	last[skit.id] = s.t
 	-- Хранитель бежит сбоку от саней: сценка с другой стороны, иначе он её закроет.
 	local side = if Guard.side > 0 then -1 else 1
+	local d: number? = nil
+	local far = probe
+	if far <= s.d + AHEAD[2] and Zones.indexAt(far) == zone then -- за воротами уже другой мир и другие жители
+		probe += 12
+		if fits(s, skit, far) then
+			if clear(s, skit, far, side) then
+				d = far
+			elseif not spare or spare < s.d + AHEAD[1] then
+				spare = far
+			end
+		end
+	end
+	-- Место получше не нашлось, а это скоро станет поздно: берётся оно.
+	if not d and spare and spare > s.d + AHEAD[1] and (spare < s.d + AHEAD[1] + 14 + s.v * 0.05 or Zones.indexAt(far) ~= zone) then
+		d = spare
+	end
+	if not d then
+		return
+	end
+	waiting, spare = nil, nil
+	last[skit.id] = s.t
 	c = { skit = skit, id = skit.id, d = d, side = side, x = side * (HALF + skit.aside), t = 0, q = -1, cast = {}, seed = floor(d) % 97 }
 	local seen: { [string]: number } = {}
 	for i, id in skit.cast do
@@ -315,7 +341,7 @@ local function plan(s: Sim.State)
 		c.cast[i] = cast[`{id}{seen[id]}`]
 		reset(c.cast[i])
 	end
-	TrackView.clearing(d - skit.room[1], d + skit.room[2], c.x, 13)
+	TrackView.clearing(c.d - skit.room[1], c.d + skit.room[2], c.x, 13)
 	skit.set(c)
 	for _, a in c.cast do
 		a.t = 0
@@ -327,7 +353,7 @@ function Roadside.stop()
 	stop()
 	table.clear(last)
 	table.clear(hazards)
-	queue, waiting, calm, probe, order = nil, nil, 0, 0, 0
+	queue, waiting, spare, calm, probe, order = nil, nil, nil, 0, 0, 0
 end
 
 -- Каждый кадр заезда. still: сани ещё на старте. busy: на дороге большое событие, новая сценка подождёт.

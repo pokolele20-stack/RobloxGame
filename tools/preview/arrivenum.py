@@ -20,3 +20,10 @@ for i in range(a + 4, b):
     if T[i] >= 0: feet += [(v[1], n, i, round(T[i], 2)) for n, v in A[i].get('feet', {}).items() if n.startswith('Leg')]
 best.sort(reverse=True); print('суставы, рад за кадр:', ', '.join(f'{v:.2f} {n} к{i}' for v, n, i in best[:8]), '| больше 0,35:', sum(v > .35 for v, _, _ in best))
 if feet: feet.sort(); print('стопы у дороги: ниже всего', feet[:3], 'выше', [f for f in feet if f[3] < 2.9][-3:])
+
+# Место хранителя в кадре: сколько высоты занимает и где низ, доли кадра сверху вниз. python3 arrivenum.py запись frame
+if len(sys.argv) > 2:
+    for i in range(on[0], on[-1] + 1, 5):
+        fov = F[i]['v']; W = np.array([v[0][:3] for v in A[i]['bones'].values()]) - P[i]; q = W @ R[i]; k = np.tan(np.radians(fov / 2))
+        Y = .5 + q[:, 1] / q[:, 2] / k / 2; X = .5 - q[:, 0] / q[:, 2] / k / 2 * 9 / 16
+        print(f'к{i + 1} t {T[i]:.2f} угол {fov:.0f}: верх {Y.min():.2f} низ {Y.max():.2f} высота {Y.max() - Y.min():.2f} слева {X.min():.2f} справа {X.max():.2f}')

@@ -3477,25 +3477,24 @@
 },
 "arrive_ermine:normal": {
 "colors": [
-"FDF6EE",
-"D9BFAE",
-"C98A5A",
-"8F5A3F",
+"FFF8EC",
+"D8CFD6",
+"EADCCB",
 "FFFFFF",
-"FF7F9C",
+"E8607C",
 "FFB3C4",
-"241A33",
+"1C1726",
 "F4FAFF",
 "A9CBF0",
 "3D5A96",
 "FFFFFF",
-"2F7FD6",
+"2A4F8F",
 "160F22",
 "E8434F",
 "A82A44",
 "FFFFFF"
 ],
-"id": 92547692484925
+"id": 124399336350870
 },
 "giant_goo:normal": {
 "colors": [
