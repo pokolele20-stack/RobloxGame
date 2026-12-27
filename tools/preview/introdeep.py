@@ -36,8 +36,8 @@ def deep(pts, T, C, tree, R):
         A0, A1, A2 = f(b, d), f(d, a), f(a, b); S = A0 + A1 + A2
         hit = ((A0 > 0) & (A1 > 0) & (A2 > 0)) | ((A0 < 0) & (A1 < 0) & (A2 < 0))
         x = (A0 * a[:, 0] + A1 * b[:, 0] + A2 * d[:, 0]) / np.where(S == 0, 1, S)
-        w = np.sign(S[hit & (x > 0)]).sum()
-        if abs(w) > .5:
+        s = np.sign(S[hit]); x = x[hit]
+        if abs(s[x > 0].sum()) > .5 and abs(s[x < 0].sum()) > .5: # луч в обе стороны: мех не замкнут, и один луч ошибается
             n = tree.query(pts[i], 40)[1]; v, k, way = far(pts[i], T[n])
             if v > worst[0]: worst = (v, MAIN[n[k]], way)
     return worst

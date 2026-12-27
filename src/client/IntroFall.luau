@@ -215,7 +215,7 @@ function Fall.step(self: Fall, dt: number): boolean
 	local seat = party:seatFrame()
 
 	-- Йети: галоп, прыжок, повис, упал.
-	local rail = at * CF(-3.9, 8.4, 8.4) -- держит левее древка, мизинец лежит на поклаже, игрок справа от него
+	local rail = at * CF(-3.9, 8.8, 8.9) -- держит левее древка, мизинец лежит на поклаже, игрок справа от него
 	local pose: Kit.Pose
 	local stand: CFrame
 	local grip = ease((u - GRAB + 0.32) / 0.3)
@@ -264,7 +264,7 @@ function Fall.step(self: Fall, dt: number): boolean
 		for i = 1, 4 do -- D тянет игрок, C соскальзывает, A и B держат и дрожат
 			local open = 0.95 - 0.69 * grip
 			if i == 4 then
-				open += 1.15 * ease((w - POP) / 0.2) + 0.25 * sin(clamp((w - POP) / 0.3, 0, 1) * pi) + 0.85 * ease((w - 0.35) / 0.28) + 0.14 * sin(w * 40) * (if w > 0 and w < 0.45 then w else 0) + (if w > POP then 0.1 * sin(self.hang * 6) * ease((w - POP) / 0.3) else 0)
+				open += 1.15 * ease((w - POP) / 0.2) - 0.26 * grip + 0.25 * sin(clamp((w - POP) / 0.3, 0, 1) * pi) + 0.85 * ease((w - 0.35) / 0.28) + 0.14 * sin(w * 40) * (if w > 0 and w < 0.45 then w else 0) + (if w > POP then 0.1 * sin(self.hang * 6) * ease((w - POP) / 0.3) else 0)
 			elseif i == 3 then
 				open += 0.5 * ease((slip - 0.08) / 0.34) + 0.05 * sin(slip * 44) * ease(slip / 0.1) * (if slip < OFF then 1 else 0) + 1.3 * ease((slip - OFF + 0.06) / 0.14)
 			else
@@ -301,7 +301,7 @@ function Fall.step(self: Fall, dt: number): boolean
 			end
 			local grab: Vector3 = self.grab or tip
 			-- Стоит на поклаже справа от лапы, лицом к ней.
-			local spot = at * CF(1.6, 7.7, 4.9) * A(0, 1.8, 0)
+			local spot = at * CF(1.6, 7.7, 5.2) * A(0, 1.8, 0)
 			local sat = ease((w - POP) / 0.3) -- палец поддался: сел с размаху
 			local now = mix(mix(PULL, HEAVE, work), CLUTCH, sat)
 			local place = (spot * CF(0, 0.1 * work, 0.6 * work) * A(0.35 * work, 0, 0.1 * sin(self.hang * 2.6))):Lerp(at * CF(1.6, 6.4, 4.3) * A(0, 1.3, 0) * A(0.2, 0, 0), sat)
