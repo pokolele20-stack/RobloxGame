@@ -17,7 +17,7 @@ end
 -- и всех троих выстреливает. Маленькие раскрывают грибы-парашюты, толстая машет лапами и плюхается обратно. Парашютистки садятся ей на спину.
 -- От хранителя прячутся под шляпку: лежит гриб на земле, наружу три хвоста, и они втягиваются по одному.
 local SLAM, FIRE, FLOP, LAND = 0.34, 0.5, 1.22, 1.44
-local bounce = { id = "bounce", cast = { "arrive_dormouse", "arrive_dormouse", "arrive_dormouse" }, tall = 2.5, each = { 3.1, 2.35, 2.35 }, aside = 48, broad = 30, pace = 1.3, room = { 70, 40 } }
+local bounce = { id = "bounce", cast = { "arrive_dormouse", "arrive_dormouse", "arrive_dormouse" }, tall = 2.5, each = { 2.8, 2.35, 2.35 }, aside = 36, broad = 30, pace = 1.3, room = { 70, 40 } }
 function bounce.set(c: any)
 	c.turn = c.side * 2.35
 	for i, a in c.cast do
@@ -30,9 +30,9 @@ function bounce.pose(c: any, _dt: number)
 		c.q = 0
 	end
 	local q = c.q
-	local U = 2.6 -- размер самого батута
+	local U = c.cast[1].k -- размер самого батута
 	local far = Roadside.chase(c.d)
-	if q > LAND + 0.25 and not c.scare and Roadside.feared(c.d, -8) then
+	if q > LAND + 0.25 and not c.scare and Roadside.feared(c.d, -20) then
 		c.scare = q
 		Roadside.sound("whoosh", 1.3, 0.5, c.near)
 	end
@@ -62,7 +62,7 @@ function bounce.pose(c: any, _dt: number)
 	local shut = ease((z - 0.12) / 0.16)
 	local shiver = if z > 0.3 then 0.05 * sin(q * 44) * (1 - calm) else 0
 	local peep = calm * (0.5 + 0.5 * sin(c.t * 2)) * 0.7
-	local top = mix(5.4 - sag, 2.75 + shiver + peep, shut) + 1.5 * hill(z, 0, 0.1, 0.12, 0.26)
+	local top = mix(5.4 - sag, 4.0 + shiver + peep, shut) + 1.5 * hill(z, 0, 0.1, 0.12, 0.26)
 	local cap = foot * CF(0, top * U, 0) * A(ring(FLOP, 0.12, 19), 0, tilt + 0.05 * shut * sin(q * 9) * (1 - calm))
 	local prop = c.cast[1]
 	prop:fly("Cap", cap)
@@ -174,7 +174,7 @@ function bounce.pose(c: any, _dt: number)
 		if z > 0 then
 			local angle = (i - 2) * 1.35 + 0.35 * c.side
 			local out = foot * A(0, angle, 0)
-			at = at:Lerp((out * CF(0, 0.35 * K, (-1.6 - 1.1 * calm) * U)).Position, dive)
+			at = at:Lerp((out * CF(0, 0.45 * K, (-5.4 - 0.8 * calm) * K)).Position, dive)
 			pitch = mix(pitch, -1.3 * (1 - 0.25 * calm), dive)
 			a.yaw = c.turn + (angle + pi) * dive
 			roll, spin, panic, lie, air = roll * (1 - dive), 0, 0, 0, 0
@@ -204,7 +204,6 @@ function bounce.pose(c: any, _dt: number)
 		a:bone("Tail", -0.25 * air + 0.5 * press + 0.35 * lie + 0.75 * dive - 0.5 * gone + 0.1 * quake, 0.2 * sin(c.t * 4 + i), 0.12 * quake)
 		a:bone("Tail2", -0.3 * air + 0.55 * press + 0.2 * sin(c.t * 4 + i - 1) - 0.55 * dive - 0.6 * gone + 0.12 * quake, 0.2 * sin(c.t * 4 + i - 1), 0.15 * quake)
 		if gone > 0 then
-			a.y -= 0.0
 			local back = (Roadside.at(a.d, a.x) * A(0, a.yaw, 0)):VectorToWorldSpace(V3(0, 0, -2.6 * K * gone))
 			local p = (Roadside.at(a.d, a.x) * CF(0, a.y, 0)).Position + back
 			seat(c, a, p)
@@ -213,41 +212,43 @@ function bounce.pose(c: any, _dt: number)
 	end
 end
 
--- ФОНАРЩИК. Светляк летит вдоль ряда погасших грибов и включает их задом: дзынь, дзынь, дзынь. Четвёртый не горит. Стукнул ещё раз, заглянул
--- в колпак, пнул двумя ногами: фонарь зажёгся, а сам он погас. Оглядел тёмный зад, толкнул фонарь обратно, и всё поменялось местами.
--- От хранителя гаснут все разом, фонарщик повис в колпаке четвёртого вверх ногами.
-local TAP = { 0.22, 0.46, 0.7, 0.94 }
-local AGAIN, PEER, KICK, SWAP = 1.12, 1.22, 1.62, 2.02
-local TALL = { 9.5, 8.2, 10.4, 8.8 }
-local lamps = { id = "lamps", cast = { "arrive_firefly" }, tall = 3.0, aside = 46, broad = 24, pace = 1.35, room = { 84, 56 } }
-local STEP = 21
+-- ФОНАРЩИК. Светляк летит навстречу саням вдоль погасших грибов и включает их задом: дзынь, дзынь. Третий, ближний, не горит. Стукнул ещё раз,
+-- заглянул в колпак, лягнул двумя ногами: фонарь зажёгся, а сам он погас. Оглядел тёмный зад, толкнул фонарь, и всё поменялось местами.
+-- От хранителя гаснут все разом, фонарщик висит в колпаке вверх ногами и моргает.
+local TAP = { 0.2, 0.5, 0.8 }
+local AGAIN, PEER, KICK, SWAP = 0.98, 1.06, 1.46, 1.9
+local TALL = { 7.6, 6.8, 7.4 }
+local STEP = 24
+local lamps = { id = "lamps", cast = { "arrive_firefly" }, tall = 3.7, aside = 34, broad = 26, pace = 1.35, room = { 80, 56 } }
 function lamps.set(c: any)
 	local a = c.cast[1]
-	a.d, a.x, a.y, a.yaw = c.d - 2.1 * STEP, c.x, 20, 0
+	a.d, a.x, a.y, a.yaw = c.d + 2 * STEP, c.x, 20, pi
 end
 function lamps.pose(c: any, _dt: number)
 	local a = c.cast[1]
 	local K = a.k
-	if c.q < 0 and Roadside.due(KICK + 0.2, 22) then
+	local last = c.d - STEP -- где ближний фонарь
+	if c.q < 0 and Roadside.due(KICK + 0.12, STEP) then
 		c.q = 0
 	end
 	local q = c.q
-	local far = Roadside.chase(c.d + 1.5 * STEP)
-	if q > KICK + 0.3 and not c.scare and Roadside.feared(c.d + 1.5 * STEP, -8) then
+	local far = Roadside.chase(last)
+	if q > KICK + 0.35 and not c.scare and Roadside.feared(last, -18) then
 		c.scare = q
 		Roadside.sound("snap", 0.8, 0.8, c.near)
 	end
 	local z = if c.scare then q - c.scare else -1
 	local calm = if c.scare then ease((-far - 34) / 16) else 0
-	-- Обмен светом с четвёртым: пнул, горит фонарь; толкнул, горит зад. И так, пока видно.
-	local turns = if q < KICK then 0 else 1 + math.floor((q - KICK) / (SWAP - KICK))
-	local beat = if q < KICK then -1 else (q - KICK) % (SWAP - KICK)
+	-- Обмен светом с последним: лягнул, горит фонарь; толкнул, горит зад. И так, пока видно.
+	local round = SWAP - KICK
+	local turns = if q < KICK then 0 else 1 + math.floor((q - KICK) / round)
+	local beat = if q < KICK then -1 else (q - KICK) % round
 	local lampOn = turns % 2 == 1
-	-- Фонари: колпаком вдоль дороги к саням, каждый качается от своего удара.
-	local spots = {}
-	for i = 1, 4 do
+	-- Фонари: колпаком к дороге и к саням, каждый качается от своего удара.
+	local spots, cups = {}, {}
+	for i = 1, 3 do
 		local hit = q - TAP[i]
-		if i == 4 then
+		if i == 3 then
 			if q > AGAIN then
 				hit = q - AGAIN
 			end
@@ -255,23 +256,20 @@ function lamps.pose(c: any, _dt: number)
 				hit = beat
 			end
 		end
-		local rock = if hit > 0 then 0.17 * exp(-hit * 4.5) * sin(hit * 19) else 0
-		local stand = Roadside.at(c.d + (i - 2.5) * STEP, c.x + c.side * 1.5) * A(0, c.side * 2.2 - pi / 2, 0)
-		local spot = stand * A(0, 0, -rock + 0.015 * sin(c.t * 1.6 + i))
+		local rock = if hit > 0 then 0.2 * exp(-hit * 4.5) * sin(hit * 19) else 0
+		local spot = Roadside.at(c.d + (2 - i) * STEP, c.x) * A(0, if c.side > 0 then 1.1 else pi - 1.1, 0) * A(0, 0, rock + 0.015 * sin(c.t * 1.6 + i))
 		spots[i] = spot
+		cups[i] = spot * V3(-2.6 * K, (TALL[i] - 2.4) * K, 0)
 		a:fly("Post" .. i, spot)
-		local on = if i == 4 then lampOn elseif q > TAP[i] then hit > 0.09 or hit % 0.05 < 0.03 else false
+		local on = if i == 3 then lampOn elseif q > TAP[i] then hit > 0.14 or hit % 0.06 < 0.03 else false
 		if c.scare then
-			on = if calm > 0.2 + 0.2 * i then true else on and z < 0.04 * (5 - i)
-			if i == 4 then
-				on = on and calm < 0.2
-			end
+			on = if calm > 0.25 * i then i < 3 else on and z < 0.05 * (4 - i)
 		end
 		a:fly("Lit" .. i, if on then spot else AWAY)
 		if q > TAP[i] and once(c, "tap" .. i) then
-			if i < 4 then
-				Roadside.sound("glass", 0.8 + 0.22 * i, 0.7, c.near)
-				Roadside.sound("sparkle", 0.9 + 0.15 * i, 0.5, c.near)
+			if i < 3 then
+				Roadside.sound("glass", 0.9 + 0.25 * i, 0.7, c.near)
+				Roadside.sound("sparkle", 0.9 + 0.2 * i, 0.5, c.near)
 			else
 				Roadside.sound("bong", 0.7, 0.6, c.near)
 			end
@@ -283,87 +281,77 @@ function lamps.pose(c: any, _dt: number)
 	if q > KICK and once(c, "swap" .. turns) then
 		Roadside.sound(if lampOn then "glass" else "sparkle", if lampOn then 1.7 else 1.2, 0.8, c.near)
 		Roadside.sound("snap", 1.2, 0.6, c.near)
-		Roadside.puff(spots[4] * CF(2.6 * K, (TALL[4] - 2.5) * K, 0), 10)
+		Roadside.puff(CF(cups[3]), 10)
 	end
-	-- Полёт: дугой от фонаря к фонарю, у каждого разворот и толчок задом.
-	local function bell(i: number): Vector3 -- где он висит, чтобы достать задом до колпака
-		return V3(c.x - c.side * 3.4 * K, (TALL[i] - 3.4) * K, c.d + (i - 2.5) * STEP - 2.4 * K)
+	-- Места: висит между санями и колпаком, спиной к колпаку, лицом к саням.
+	local function perch(i: number): Vector3 -- d, высота, x
+		return V3(c.d + (2 - i) * STEP - 5.2 * K, (TALL[i] - 4.6) * K, c.x - c.side * 1.6 * K)
 	end
-	local from, to, u = V3(c.x - c.side * 4 * K, (TALL[1] - 2.2 + 0.4 * sin(c.t * 2.4)) * K, c.d - 2.9 * STEP), bell(1), clamp(q / TAP[1], 0, 1)
-	for i = 2, 4 do
+	local from: Vector3, to: Vector3, u: number = V3(c.d + 1.9 * STEP, (4.4 + 0.3 * sin(c.t * 2.4)) * K, c.x - c.side * 2 * K), perch(1), clamp(q / TAP[1], 0, 1)
+	for i = 2, 3 do
 		if q > TAP[i - 1] then
-			from, to, u = bell(i - 1), bell(i), clamp((q - TAP[i - 1]) / (TAP[i] - TAP[i - 1]), 0, 1)
+			from, to, u = perch(i - 1), perch(i), clamp((q - TAP[i - 1]) / (TAP[i] - TAP[i - 1]), 0, 1)
 		end
 	end
-	local p = from:Lerp(to, ease(u)) + V3(0, 2.0 * K * sin(u * pi) * (if q < 0 then 0 else 1), 0)
-	local bump, twirl = 0, 0 -- толчок задом: разворот спиной к фонарю и выпад
-	for i = 1, 4 do
-		bump = max(bump, hill(q, TAP[i] - 0.09, TAP[i], TAP[i] + 0.03, TAP[i] + 0.1))
+	local moving = if q > 0 and q < TAP[3] then sin(u * pi) else 0
+	local p = from:Lerp(to, ease(u)) + V3(0, 1.8 * K * moving, -c.side * 2.4 * K * moving)
+	local bump = 0 -- выпад задом
+	for _, at in { TAP[1], TAP[2], TAP[3], AGAIN } do
+		bump = max(bump, hill(q, at - 0.1, at, at + 0.03, at + 0.12))
 	end
-	bump = max(bump, hill(q, AGAIN - 0.07, AGAIN, AGAIN + 0.03, AGAIN + 0.1))
-	local peer = hill(q, PEER, PEER + 0.12, KICK - 0.2, KICK - 0.1)
-	local kick = hill(q, KICK - 0.07, KICK, KICK + 0.04, KICK + 0.14)
-	local wind = hill(q, KICK - 0.2, KICK - 0.1, KICK - 0.06, KICK)
-	local shove = 0
-	if q > KICK + 0.2 then
-		local left = (SWAP - KICK) - beat
-		local back = hill(-left, -0.08, 0, 0.02, 0.1) + (if beat < 0.1 then 1 - ease(beat / 0.1) else 0)
-		if (if left < 0.1 then turns else turns - 1) % 2 == 1 then
-			shove = min(1, back)
+	local peer = hill(q, PEER, PEER + 0.12, KICK - 0.18, KICK - 0.07)
+	local wind = hill(q, KICK - 0.18, KICK - 0.08, KICK - 0.05, KICK)
+	local kick = hill(q, KICK - 0.06, KICK, KICK + 0.05, KICK + 0.16)
+	if q > KICK + 0.16 then
+		local left = round - beat
+		local shove = max(hill(-left, -0.1, 0, 0.02, 0.1), if beat < 0.12 then 1 - ease(beat / 0.12) else 0)
+		if (if left < 0.12 then turns + 1 else turns) % 2 == 1 then
+			kick = max(kick, shove)
 		else
-			kick = max(kick, min(1, back))
+			bump = max(bump, shove)
 		end
 	end
-	local base4 = bell(4)
-	if q > TAP[4] then
-		p = base4
-	end
-	p += V3(0, 0, (1.7 * bump + 1.7 * shove + 0.9 * kick - 1.6 * wind) * K)
-	p = p:Lerp(V3(c.x - c.side * 1.0 * K, 0.2, base4.Z + 1.5 * K), peer) -- встал под колпак и смотрит вверх
-	local bob = 0.35 * sin(q * 9) * K * (1 - peer)
-	a.d, a.x, a.y = p.Z, p.X, max(0, p.Y + bob)
+	p += V3((1.7 * bump + 0.9 * kick - 1.5 * wind + 2.9 * peer) * K, -0.5 * K * peer + 0.3 * sin(q * 9) * K * (1 - peer), 0)
+	a.d, a.y, a.x = p.X, max(0.1, p.Y), p.Z
 	local hang = if c.scare then ease(z / 0.16) * (1 - calm) else 0
-	-- Лицом по ходу; толкает задом, значит спиной к колпаку.
-	local face = if q < 0 then c.side * 2.2 else mix(0, c.side * 2.75, max(max(bump, shove), ease((q - TAP[4]) / 0.1) * 0.8))
-	a.yaw = mix(mix(face, c.side * 0.5, kick + wind), c.side * 2.2, peer)
-	a.pitch = -0.32 * sin(u * pi) * (if q > 0 then 1 else 0) * (1 - bump) + 0.42 * (bump + shove) + 0.95 * kick - 0.25 * wind
+	local front = c.side * 2.6 -- лицом к саням и дороге
+	a.yaw = mix(front, c.side * 0.1, peer)
+	a.pitch = -0.3 * moving + 0.45 * bump - 0.75 * kick - 0.2 * wind
 	a.roll = 0.1 * sin(q * 5) * (1 - peer)
 	if hang > 0 then
-		local cup = spots[4] * CF(2.6 * K, (TALL[4] - 0.4) * K, 0)
-		local rel = Roadside.at(c.d + 1.5 * STEP, c.x):PointToObjectSpace(cup.Position)
-		a.d = mix(a.d, c.d + 1.5 * STEP - rel.Z, hang)
+		local rel = Roadside.at(last, c.x):PointToObjectSpace(cups[3])
+		a.d = mix(a.d, last - rel.Z, hang)
 		a.x = mix(a.x, c.x + rel.X, hang)
-		a.y = mix(a.y, rel.Y + (0.5 + 0.06 * sin(q * 40)) * K, hang)
-		a.yaw = c.side * 2.2
+		a.y = mix(a.y, rel.Y + (1.6 + 0.05 * sin(q * 40)) * K, hang)
+		a.yaw, a.pitch = front, 0
 		a.roll = pi * hang
-		a.pitch = 0
 	end
-	-- Свет сзади: пульсирует, на толчке отдан фонарю.
-	local own = if c.scare then calm > 0.2 elseif q < KICK then true else not lampOn
-	a:fly("Bulb", if own then a.rig:node("Bum") * CF(0, 0, 0.12 * K * sin(c.t * 7)) else AWAY)
-	local flying = 1 - max(peer, hang)
+	-- Свет сзади: на толчке отдан фонарю.
+	local own = if c.scare then calm > 0.3 elseif q < KICK then true else not lampOn
+	a:fly("Bulb", if own then a.rig:node("Bum") else AWAY)
+	local flying = 1 - hang
 	local buzz = sin(c.t * 95)
 	for _, side in { "L", "R" } do
 		local m = if side == "L" then -1 else 1
 		a:move("Flap" .. side, V3(0, 0, 0), 0.2, -m * (0.9 - 0.75 * flying), m * (0.45 * buzz * flying + 0.1))
 		a:bone("Ely" .. side, -0.35 * flying, m * 0.75 * flying, m * 0.3 * flying)
 		a:bone("Ant" .. side, 0.18 * sin(c.t * 8 + m) - 0.35 * bump + 0.3 * wind, 0, m * 0.15 * sin(c.t * 6))
-		a:bone("Arm" .. side, 0.35 + 1.5 * peer + 0.5 * wind - 0.7 * kick + 2.2 * hang, 0, m * (0.4 + 0.5 * bump + 0.5 * kick))
-		a:bone("Leg" .. side, 0.35 * flying * (1 - kick) + 1.75 * kick - 0.4 * wind + 0.15 * sin(c.t * 5 + m) * flying, 0, m * 0.12)
+		a:bone("Arm" .. side, 0.35 + 1.5 * peer + 0.5 * wind + 0.6 * kick + 2.2 * hang, 0, m * (0.4 + 0.5 * bump + 0.6 * kick))
+		a:bone("Leg" .. side, 0.35 * (1 - kick) - 1.5 * kick + 0.6 * wind + 0.15 * sin(c.t * 5 + m) * flying, 0, m * 0.12)
 	end
-	a:bone("Bum", 0.25 * sin(c.t * 5) * flying * 0.4 - 0.55 * (bump + shove) + 0.35 * peer, 0.3 * sin(q * 10) * (1 - peer) * 0.3)
+	a:bone("Bum", 0.1 * sin(c.t * 5) * flying - 0.55 * bump + 0.4 * peer, 0.25 * sin(q * 14) * moving)
 	local see = Roadside.look(a, c.s.d, c.s.x, 1.3)
-	local sulk = if q > KICK + 0.12 and not c.scare then 1 else 0 -- оглядывается на свой зад
-	a:bone("Head", 0.1 + 0.85 * peer - 0.15 * bump + 0.2 * hang, see * 0.6 * (1 - peer) * (1 - sulk) * (1 - 0.6 * bump) + c.side * -1.15 * sulk * (1 - kick) * (1 - shove), 0.35 * peer * sin(q * 14) + 0.12 * sin(c.t * 3))
-	a:bone("Jaw", -0.15 - 0.4 * hill(q, TAP[4] + 0.05, TAP[4] + 0.12, AGAIN - 0.08, AGAIN) - 0.45 * kick - 0.35 * sulk * (if lampOn then 1 else 0))
-	lids(a, if hang > 0.4 then (if (q * 0.7) % 1 < 0.75 then 0 else 1) elseif wind > 0.4 then 0.6 else max(0.35 * peer, blink(c.t, 1)))
+	local sulk = if q > KICK + 0.14 and not c.scare then (1 - kick) * (1 - bump) else 0 -- оглядывается на свой зад
+	a:bone("Head", 0.05 + 0.9 * peer - 0.1 * bump + 0.35 * kick - 0.15 * sulk, see * 0.6 * (1 - peer) * (1 - sulk) + c.side * 1.2 * sulk, 0.35 * peer * sin(q * 14) + 0.12 * sin(c.t * 3))
+	a:bone("Jaw", -0.15 - 0.4 * hill(q, TAP[3] + 0.05, TAP[3] + 0.1, AGAIN - 0.08, AGAIN) - 0.45 * kick - 0.45 * sulk * (if lampOn then 1 else 0))
+	lids(a, if hang > 0.4 then (if (q * 0.9) % 1 < 0.7 then 0 else 1) elseif wind > 0.4 then 0.6 elseif sulk > 0.4 and not lampOn then 0.45 else max(0.35 * peer, blink(c.t, 1)))
 end
 
 -- СМЕЛЬЧАК. Большой мышонок правит жуком-рогачом, маленький болтается сзади. Газ, свечка на задних лапах, малыш летит флажком за хвостом старшего.
 -- Жук раскрыл крылья и взлетел. Наверху защёлкнул их обратно: все трое замерли, посмотрели вниз и шлёпнулись. Мышата упали в седло наоборот,
 -- и правит теперь маленький. От хранителя жук прижимается к земле, мышата за ним, видны одни уши.
 local REV, GO, FLYUP, SHUTTER, DROP, PLOP = 0.02, 0.3, 0.82, 1.42, 1.6, 1.84
-local ride = { id = "ride", cast = { "arrive_beetle", "arrive_mouse", "arrive_mouse" }, tall = 2.3, each = { 2.4, 2.15, 1.7 }, aside = 45, broad = 28, late = 0.7, pace = 1.1, room = { 90, 96 } }
+local ride = { id = "ride", cast = { "arrive_beetle", "arrive_mouse", "arrive_mouse" }, tall = 2.3, each = { 2.4, 2.15, 1.7 }, aside = 32, broad = 28, late = 1.0, pace = 1.1, room = { 90, 100 } }
 function ride.set(c: any)
 	local a = c.cast[1]
 	a.d, a.x, a.run, a.y, a.step = c.d - 62, c.x, 0, 0, 0
@@ -374,7 +362,7 @@ end
 function ride.pose(c: any, dt: number)
 	local a, big, small = c.cast[1], c.cast[2], c.cast[3]
 	local K = a.k
-	if c.q < 0 and a.d - c.s.d < 1.5 * c.v then
+	if c.q < 0 and a.d - c.s.d < 1.14 * c.v then
 		c.q = 0
 	end
 	local q = c.q
@@ -440,7 +428,7 @@ function ride.pose(c: any, dt: number)
 		a:bone("Rein" .. side, 0.06 * sin(q * 20 + m) * running)
 		a:bone("Ant" .. side, 0.2 * sin(c.t * 7 + m) + 0.3 * low * sin(q * 40), 0, m * 0.2 * sin(c.t * 5))
 		a:bone("Ely" .. side, -0.6 * open, m * 1.0 * open, m * 0.65 * open)
-		a:move("Flap" .. side, V3(0, -1.0 * (1 - open), 0), 0, -m * 1.42 * (1 - open), m * (0.1 + 0.55 * buzz) * open)
+		a:move("Flap" .. side, V3(0, -1.7 * (1 - open), -1.6 * (1 - open)), 0, -m * 1.42 * (1 - open), m * (0.1 + 0.55 * buzz) * open)
 		for j, leg in { "F", "M", "B" } do
 			local phase = w + (if (j % 2 == 0) == (m > 0) then pi else 0)
 			local step = sin(phase)
@@ -495,7 +483,7 @@ function ride.pose(c: any, dt: number)
 		end
 		local wind = ease(a.run / full)
 		for j = 1, 3 do -- шарф: на ходу по ветру, стоя висит
-			b:bone("Scarf" .. j, (if j == 1 then -1.25 else -0.12) * (1 - wind) * (1 - fall) + 0.28 * wind * sin(q * 17 - j * 1.1 + i) + 0.7 * fall * (if j == 1 then 1 else 0.2), 0.22 * wind * sin(q * 13 - j + i))
+			b:bone("Scarf" .. j, (if j == 1 then 1.25 else 0.12) * (1 - wind) * (1 - fall) + 0.28 * wind * sin(q * 17 - j * 1.1 + i) + 0.7 * fall * (if j == 1 then 1 else 0.2), 0.22 * wind * sin(q * 13 - j + i))
 		end
 		b:bone("Tail", -0.3 * wind + 0.2 * sin(q * 9 + i) * wind, 0.25 * sin(c.t * 3 + i))
 		b:bone("Tail2", 0.3 * sin(q * 9 + i - 1) * wind, 0.35 * sin(c.t * 3 + i - 0.9))

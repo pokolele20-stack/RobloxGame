@@ -511,7 +511,7 @@ function surf.pose(c: any, dt: number)
 	end
 	for k = 1, 3 do
 		local n = if k == 1 then "Tail" else "Tail" .. k
-		a:bone(n, 0.1 * wake + 0.22 * air * k * 0.5 + 0.12 * panic * sin(w * 0.5 - k), (0.12 + 0.16 * ride) * k * 0.6 * sin((if q < 0 then c.t * 1.6 else q * 7) - k * 0.9) * (1 - 0.7 * hide))
+		a:bone(n, 0.1 * wake - 0.14 * flop + 0.22 * air * k * 0.5 + 0.12 * panic * sin(w * 0.5 - k), (0.12 + 0.16 * ride) * k * 0.6 * sin((if q < 0 then c.t * 1.6 else q * 7) - k * 0.9) * (1 - 0.7 * hide))
 	end
 	a:bone("EarL", 0, 0.35 * fast, -0.4 * panic)
 	a:bone("EarR", 0, -0.35 * fast, 0.4 * panic)

@@ -6,7 +6,7 @@ E = [((1.42, -4.25, 3.2), .6, 'Head', '')]
 legs = {'F': (-2.3, -3.6), 'M': (.2, .3), 'B': (2.2, 3.7)}
 B = {'Body': (None, (0, 1, 2.0), (0, 1, 3.4)), 'Head': ('Body', (0, -3.0, 2.4), (0, -4.8, 2.4)), 'Jaw': ('Head', (0, -4.2, 1.9), (0, -5.2, 1.7)), 'HornL': ('Head', (.95, -5.0, 2.6), (1.7, -8.0, 4.6)), 'AntL': ('Head', (1.5, -4.6, 2.5), (3.0, -5.6, 2.9)), 'ElyL': ('Body', (.4, -1.4, 4.0), (1.6, 4.0, 3.0)), 'FlapL': ('Body', (.7, -1.0, 3.9), (5.5, 1.6, 4.4)), 'ReinL': ('Head', (1.6, -6.9, 3.0), (.95, -2.5, 6.8)), 'Saddle': ('Body', (0, -.6, 4.6), (0, -.6, 5.4))}
 for k, (y, f) in legs.items(): B[f'Leg{k}L'] = ('Body', (1.7, y, 1.8), (3.4, (y + f) / 2, 2.3)); B[f'Shin{k}L'] = (f'Leg{k}L', (3.4, (y + f) / 2, 2.3), (4.2, f, .1))
-m = new('arrive_beetle', dict(Main='#2f8cff', Deep='#1a4ab8', Light='#8fd8ff', Horn='#ffb02e', HornD='#d9661e', Belly='#ffd9a0', Wing='#e8fbff', Under='#ff7a4a', Saddle='#ff4a7a', SaddleD='#b0204f', Gold='#ffe07a', Iris='#ff7a1e'), B, E)
+m = new('arrive_beetle', dict(Main='#ffcf2a', Deep='#d9861a', Light='#fff2a0', Horn='#9a4af0', HornD='#5a22a8', Belly='#fff0c8', Wing='#e8fbff', Under='#ff4a6a', Saddle='#ff4a7a', SaddleD='#b0204f', Gold='#ff6a2e', Iris='#ff7a1e'), B, E)
 P = [('o', 'Body', (0, 1.0, 2.3), (2.25, 3.3, 1.5), .6), ('o', 'Body', (0, -1.9, 2.5), (2.0, 1.35, 1.45), .5), ('o', 'Head', (0, -4.1, 2.45), (1.6, 1.25, 1.1), .3)]
 skin(m, P, (0, -6, .3), (2.8, 5, 4.6), 1100); m.poly('Belly', [(-6, 0), (5, 0), (5, 1.5), (-6, 1.6)], 'side')
 look(m, E, d=(.72, -.62, .3)); slab(m, 'Jaw', (0, -4.75, 1.62), (1.5, .95, .26), 'Belly', 'jaw', taper=(1.05, 1.0), bev=.08); ball(m, (0, -5.25, 2.2), (.3, .2, .2), 'Deep', 'Head', 'nose', (4, 7), mirror=False)

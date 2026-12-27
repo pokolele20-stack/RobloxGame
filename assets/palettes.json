@@ -154,23 +154,23 @@
 },
 "arrive_beetle:normal": {
 "colors": [
-"2F8CFF",
-"1A4AB8",
-"8FD8FF",
-"FFB02E",
-"D9661E",
-"FFD9A0",
+"FFCF2A",
+"D9861A",
+"FFF2A0",
+"9A4AF0",
+"5A22A8",
+"FFF0C8",
 "E8FBFF",
-"FF7A4A",
+"FF4A6A",
 "FF4A7A",
 "B0204F",
-"FFE07A",
+"FF6A2E",
 "FF7A1E",
 "FFFFFF",
 "160F22",
 "FFFFFF"
 ],
-"id": 81236612312397
+"id": 105063371603956
 },
 "snow_markhor:normal": {
 "colors": [

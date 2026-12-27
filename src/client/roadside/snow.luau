@@ -22,16 +22,16 @@ end
 
 -- РЫБАКИ. Три тупика гуськом несут улов навстречу саням. Первый увидел погоню и застыл, остальные врезаются в него и друг в друга,
 -- рыба взлетает, и одна падает прямо в клюв последнему. От хранителя валятся плашмя и закрываются крыльями.
-local GAP, TOUCH = 12.4, 9.5
+local GAP, TOUCH = 20.4, 15.6
 local LEG = 1.2
-local WALK = 6.4
+local WALK = 9.5
 local BUMP = { 0.72, 1.18 }
-local TOSS = { { from = BUMP[1], long = 1.5, high = 15 }, { from = BUMP[1] + 0.05, long = 1.25, high = 11 }, { from = BUMP[2], long = 1.2, high = 12 } }
+local TOSS = { { from = BUMP[1], long = 1.5, high = 25 }, { from = BUMP[1] + 0.05, long = 1.25, high = 18 }, { from = BUMP[2], long = 1.2, high = 20 } }
 
-local fish = { id = "fish", cast = { "arrive_puffin", "arrive_puffin", "arrive_puffin" }, tall = 1.65, aside = 18, room = { 22, 44 } }
+local fish = { id = "fish", cast = { "arrive_puffin", "arrive_puffin", "arrive_puffin" }, tall = 2.7, aside = 24, broad = 22, room = { 56, 60 } }
 function fish.set(c: any)
 	for i, a in c.cast do
-		a.d, a.x, a.yaw = c.d + (i - 1) * GAP + 13, c.x, pi - c.side * 0.1
+		a.d, a.x, a.yaw = c.d + (i - 1) * GAP, c.x, pi - c.side * 0.1
 		a.step = i * 1.7
 		a:bone("Fish", 0)
 	end
@@ -79,7 +79,7 @@ function fish.pose(c: any, dt: number)
 					lift += 1.4 * K * sin(pi * u)
 				elseif i == k + 1 then
 					pitch += 0.32 * sin(pi * min(1, u * 1.2))
-					a.d += 1.3 * (1 - u) * dt * 4
+					a.d += 2.1 * (1 - u) * dt * 4
 				end
 				wing += 0.7 * sin(pi * u)
 			end
@@ -105,12 +105,12 @@ function fish.pose(c: any, dt: number)
 				Roadside.sound(if i == 1 then "boing" else "peep", 1.1 + i * 0.12, 0.5, c.near)
 			end
 			local last = c.cast[3]
-			local down = if i == 1 then nil else Roadside.at(a.d + (i - 2.4) * 5, a.x - c.side * (3 + i * 1.6))
+			local down = if i == 1 then nil else Roadside.at(a.d + (i - 2.4) * 8, a.x - c.side * (2 + i * 2))
 			if i == 1 and z >= 1 then
 				a:fly("Fish", last.mouth or a.threw)
 			else
 				local u = min(1, z)
-				local from, to = a.threw.Position, if down then down.Position + V3(0, 1.3, 0) else (last.mouth or a.threw).Position
+				local from, to = a.threw.Position, if down then down.Position + V3(0, 2.1, 0) else (last.mouth or a.threw).Position
 				local at = from:Lerp(to, u) + V3(0, toss.high * 4 * u * (1 - u), 0)
 				local base = Roadside.at(a.d, a.x).Rotation
 				local spin = if down then CFrame.Angles(0, u * 5, 0) * CFrame.Angles(0, 0, mix(0, 1.5 * pi + 0.3 * (i - 2), u)) else CFrame.Angles(0, mix(a.yaw, last.yaw, u), 0) * CFrame.Angles(0, 0, u * 4 * pi)
@@ -147,15 +147,15 @@ function fish.pose(c: any, dt: number)
 		if a.fell then
 			local u = clamp((q - a.fell) / 0.32, 0, 1)
 			local f2 = u * u
-			a.d, a.x = a.stood.X + 1.6 * (i - 1) * u, a.stood.Y + (if i == 2 then c.side * 3 * u else 0) -- лёжа длиннее: расходятся, чтобы не лечь друг на друга
-			pitch, lift, roll = mix(pitch, -1.45, f2), mix(lift :: number, 0, u) + 1.2 * sin(pi * u), 0
+			a.d, a.x = a.stood.X + 2.6 * (i - 1) * u, a.stood.Y + (if i == 2 then c.side * 5 * u else 0) -- лёжа длиннее: расходятся, чтобы не лечь друг на друга
+			pitch, lift, roll = mix(pitch, -1.45, f2), mix(lift :: number, 0, u) + 2 * sin(pi * u), 0
 			legs = mix(legs, 0.25, u)
 			wing, spread, chest = mix(wing, 1.5, f2), 1.1 * f2, 0
 			up, look = mix(up, 0.95, f2) + 0.25 * ease((-far - 16) / 14), look * 0.3 * (1 - u)
 			jaw *= 1 - u
 			if u >= 1 and not a.flat then
 				a.flat = true
-				Roadside.puff(Roadside.at(a.d - 3, a.x), 9)
+				Roadside.puff(Roadside.at(a.d - 5, a.x), 9)
 			end
 		end
 		a.pitch, a.roll, a.lift = pitch, roll, max(0, lift :: number)
@@ -182,12 +182,12 @@ end
 
 -- ПЕРИСКОПЫ. Горностаи высовываются из нор один за другим вслед за санями и машут, шарфы вьются. От хранителя ныряют,
 -- последний застрял в норе и барахтается, пока тот не пробежит.
-local ROW = 25
-local DEEP = 9.4 -- ниже края норы вместе с ушами
-local scope = { id = "scope", cast = { "arrive_ermine", "arrive_ermine", "arrive_ermine", "arrive_ermine" }, tall = 1.55, aside = 18, room = { 48, 48 } }
+local ROW = 34
+local DEEP = 15.2 -- ниже края норы вместе с ушами
+local scope = { id = "scope", cast = { "arrive_ermine", "arrive_ermine", "arrive_ermine", "arrive_ermine" }, tall = 2.5, aside = 24, broad = 20, room = { 70, 62 } }
 function scope.set(c: any)
 	for i, a in c.cast do
-		a.d, a.x, a.yaw, a.y = c.d + (i - 2.5) * ROW, c.x + c.side * (i % 2) * 5, c.side * 2.15, 0
+		a.d, a.x, a.yaw, a.y = c.d + (i - 2.5) * ROW, c.x + c.side * (i % 2) * 8, c.side * 2.15, 0
 		a.height = -DEEP
 	end
 end
@@ -220,9 +220,9 @@ function scope.pose(c: any, dt: number)
 		if a.duck then
 			a.duck += dt
 		end
-		local y = mix(-DEEP, -4.3, ease((a.peek or 0) / 0.3))
+		local y = mix(-DEEP, -6.9, ease((a.peek or 0) / 0.3))
 		if a.pop then
-			y = mix(-4.3, 0, spring(a.pop / 0.55, 5))
+			y = mix(-6.9, 0, spring(a.pop / 0.55, 5))
 		end
 		local see = Roadside.look(a, c.s.d, c.s.x, 2.4)
 		local wave = if a.pop then ease((a.pop - 0.3) / 0.2) * (1 - ease((-far - 20) / 25)) else 0
@@ -245,7 +245,7 @@ function scope.pose(c: any, dt: number)
 					a.slip += dt
 				end
 				local fit = ease(u / 0.16)
-				y = mix(0, -3.5, fit) + 0.35 * sin(u * 21) * fit
+				y = mix(0, -5.6, fit) + 0.56 * sin(u * 21) * fit
 				sway = 0.24 * sin(u * 15) * fit
 				nod, twist = -0.25 * fit, mix(see, 0.55 * sin(u * 12), fit)
 				shut, push, wave, jaw = fit, fit, 0, -0.45 * fit
@@ -262,7 +262,7 @@ function scope.pose(c: any, dt: number)
 			end
 		end
 		a.height = y
-		local down = clamp(-y / 4, 0, 1)
+		local down = clamp(-y / 6.4, 0, 1)
 		tail = 1.15 * down -- хвост складывается вдоль спины, иначе не пройдёт в нору
 		a.free.Body = nil
 		a.turnNow = (a.turnNow or 0) + clamp(twist * 0.45 - (a.turnNow or 0), -7 * dt, 7 * dt)
@@ -289,10 +289,10 @@ end
 
 -- СМЕЛЬЧАК. Овцебычок дремлет под снежной шапкой. Сани рядом: просыпается и скачет наперегонки, язык набок,
 -- пока не влетит в сугроб по самый хвост. От топота хранителя вываливается на спину, и снежная шапка падает ему на живот.
-local PILE = 27 -- где сугроб
-local START = -44
+local PILE = 34 -- где сугроб
+local START = -56
 local BEAT = 0.4 -- один скок
-local racer = { id = "racer", cast = { "arrive_calf" }, tall = 1.6, aside = 20, room = { 56, 42 } }
+local racer = { id = "racer", cast = { "arrive_calf" }, tall = 2.7, aside = 26, broad = 22, room = { 76, 54 } }
 function racer.set(c: any)
 	local a = c.cast[1]
 	a.d, a.x, a.yaw, a.run = c.d + START, c.x, c.side * 2.0, 0
@@ -300,7 +300,7 @@ end
 function racer.pose(c: any, dt: number)
 	local a = c.cast[1]
 	local K = a.k
-	if c.q < 0 and a.d - c.s.d < 2 * c.v then
+	if c.q < 0 and a.d - c.s.d < 2.5 * c.v then
 		c.q = 0
 		Roadside.sound("sneeze", 0.7, 0.5, c.near)
 	end
@@ -343,16 +343,16 @@ function racer.pose(c: any, dt: number)
 		head, jaw = 0.1 * sin(q * 9), -0.42 * ease((q - 0.5) / 0.3)
 		-- Перед самым сугробом замечает его.
 		local left = nose - a.d
-		if left < 16 then
-			local u = ease((16 - left) / 12)
+		if left < 24 then
+			local u = ease((24 - left) / 18)
 			turn, head = turn * (1 - u), mix(head, 0.35, u)
 			jaw *= 1 + 0.4 * u
 		end
 		if a.d >= nose then
 			a.d, a.crash = nose, q
-			Roadside.puff(pile * CFrame.new(0, 7, -2), 18)
-			Roadside.puff(pile * CFrame.new(-4, 4, 6), 14)
-			Roadside.puff(pile * CFrame.new(4, 4, 6), 14)
+			Roadside.puff(pile * CFrame.new(0, 11, -3), 24)
+			Roadside.puff(pile * CFrame.new(-6, 6, 10), 14)
+			Roadside.puff(pile * CFrame.new(6, 6, 10), 14)
 			Roadside.sound("snow_hit", 0.7, 0.9, c.near)
 		end
 	else
@@ -361,7 +361,7 @@ function racer.pose(c: any, dt: number)
 		local far = Roadside.chase(a.d)
 		if not a.out and u > 0.35 and Roadside.feared(a.d) then
 			a.out = q
-			Roadside.puff(pile * CFrame.new(0, 5, 5), 16)
+			Roadside.puff(pile * CFrame.new(0, 8, 8), 20)
 			Roadside.sound("snow_shake", 1, 0.8, c.near)
 		end
 		local kick = ease(u / 0.2)
@@ -375,7 +375,7 @@ function racer.pose(c: any, dt: number)
 			-- Вывалился: перекатился через бок на спину, ноги кверху.
 			local w = clamp((q - a.out) / 0.55, 0, 1)
 			local e = ease(w)
-			a.d = nose - 10 * e
+			a.d = nose - 17 * e
 			lift = 3 * K * sin(pi * w)
 			pitch, roll = mix(pitch, 0, e), mix(roll, c.side * pi * 0.96, e)
 			local kickUp = ease((w - 0.4) / 0.6)
@@ -422,13 +422,13 @@ function racer.pose(c: any, dt: number)
 	end
 	if a.cap then
 		local u = q / 0.75
-		local rest: CFrame = Roadside.at(c.d + START - 4, c.x + c.side * 7) * CFrame.new(0, 0.2, 0)
+		local rest: CFrame = Roadside.at(c.d + START - 7, c.x + c.side * 12) * CFrame.new(0, 0.35, 0)
 		if a.flat then
 			local w = min(1, (q - a.flat) / 0.4)
-			local belly = Roadside.at(a.d, a.x) * CFrame.new(0, mix(15, 5.3 * K * 0.74, w * w), 0)
+			local belly = Roadside.at(a.d, a.x) * CFrame.new(0, mix(24, 5.3 * K * 0.74, w * w), 0)
 			a:fly("Snow", belly * CFrame.Angles(0, 1.3, 0.12))
 		elseif u < 1 then
-			local at = a.cap.Position:Lerp(rest.Position, u) + V3(0, 9 * 4 * u * (1 - u), 0)
+			local at = a.cap.Position:Lerp(rest.Position, u) + V3(0, 14 * 4 * u * (1 - u), 0)
 			a:fly("Snow", CFrame.new(at) * rest.Rotation * CFrame.Angles(-1.2 * sin(pi * u), 1.2 * u, 0.5 * sin(pi * u)))
 		else
 			a:fly("Snow", rest * CFrame.Angles(0, 1.2, 0))

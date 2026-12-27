@@ -17,7 +17,7 @@ end
 -- а там котёнок-мумия: сладко зевает и выпрыгивает навстречу саням. Фенеки ныряют в песок, наружу торчат одни уши.
 -- От хранителя котёнок прыгает обратно, крышка падает на место, и саркофаг тонет.
 local THUNK, RISE, OPEN, OUT = 0.3, 0.4, 0.86, 1.12
-local dig = { id = "dig", cast = { "arrive_fennec", "arrive_fennec", "arrive_mummy" }, tall = 3.1, aside = 37, pace = 1.2, room = { 70, 40 }, broad = 30 }
+local dig = { id = "dig", cast = { "arrive_fennec", "arrive_fennec", "arrive_mummy" }, tall = 3.1, aside = 43, pace = 1.2, room = { 70, 40 }, broad = 30 }
 function dig.set(c: any)
 	c.turn = c.side * 2.4
 	for _, a in c.cast do
@@ -122,7 +122,8 @@ function dig.pose(c: any, _dt: number)
 		local shock = clamp((q - RISE - 0.04 * i) / 0.34, 0, 1)
 		local dive = clamp((q - OUT - 0.1 - 0.08 * i) / 0.46, 0, 1)
 		local gone = if dive >= 1 then 1 else 0
-		local x = s * (5.0 + 3.6 * ease(shock) + 3.2 * ease(dive))
+		local near = if s * c.side > 0 then 0.3 else 1 -- к дороге почти не прыгает: на бровку нельзя
+		local x = s * (5.0 + (3.6 * ease(shock) + 3.2 * ease(dive)) * near)
 		local y: number? = nil
 		a.lift = 3.2 * k * 4 * shock * (1 - shock)
 		a.pitch = -0.42 * digs + 0.05 * sin(w * 2) * digs + 0.22 * sin(pi * shock)
@@ -359,7 +360,7 @@ function carpet.pose(c: any, dt: number)
 	local body: CFrame
 	local calm = if z > 0 then ease((-far - 34) / 16) else 0
 	if rolled < 0.5 then
-		body = deck * CF(0, (0.12 - 1.55 * flat + 0.25 * stood * abs(sin(q * 7))) * K, (0.6 + 0.4 * tug) * K)
+		body = deck * CF(0, (0.12 - 1.55 * flat * ease((q - TAKE) / 0.3) + 0.25 * stood * abs(sin(q * 7))) * K, (0.6 + 0.4 * tug) * K)
 	else
 		-- Внутри рулона, головой к дороге.
 		body = Roadside.at(a.d, a.x) * CF(0, 2.05 * K, 0) * A(0, c.side * (pi / 2 + 0.35), 0) * CF(0, (-2.75 + 0.04 * sin(q * 46) * (1 - calm)) * K, 0.6 * K)

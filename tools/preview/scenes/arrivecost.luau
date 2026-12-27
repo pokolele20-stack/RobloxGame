@@ -37,7 +37,7 @@ local rows, mineRows, kinds, made = { {}, {} }, {}, {}, 0
 WS.DescendantAdded:Connect(function(o) if string.find(o:GetFullName(), "arrive_") then made += 1 end end)
 for pass = 0, 4 do -- нулевой проход греет запас, в счёт не идёт
 	local on = pass % 2 == 0 or plain
-	Arrive.OFF, Roadside.OFF = not on, not on
+	Arrive.OFF, Roadside.OFF = not on or has("off"), not on or has("off")
 	RunView.begin(false, 977, stats, nil, nil, goal - 1, if what == "gate" then goal else goal - 1, nil, nil, if two then { drive = has("two"), id = 22, name = "Olaf", team = me.attrs.Team, sled = "sled_husky" } else nil)
 	for i = 1, 160 do step() end
 	if two then PairView.go(1) for i = 1, 9 * 60 do step() end end
