@@ -273,6 +273,12 @@ local function place(limb: Limb, t: number, spot: (Hold) -> CFrame, free: Vector
 	return p, turn, k :: number
 end
 
+-- Спина под ладони чехарды: mid сдвигает их вбок по спине.
+function Act.spine(role: Role, s: Skel, t: number, w: World, mid: number): (CFrame, Frame)
+	local f = Act.pose(role, s, t, w)
+	return f.parts[if s.stiff then "Root" else "Waist"] * CFrame.new(s.tip.Back + V3(mid, 0, 0)), f
+end
+
 -- Поза целиком в осях дороги. off: сдвиг, который надо прибавить (первое тело догоняет сцену).
 function Act.pose(role: Role, s: Skel, t: number, w: World): (Frame, { [string]: number })
 	local seat = track(role.seat, t)
@@ -481,8 +487,8 @@ local function during(list: { any }, t: number, palm: boolean?): boolean
 	return false
 end
 -- Подгоняет сцену под тело s: сгибы те же, а центр тяжести сдвинут (s.fix) так, чтобы стопы, ладони и седалище остались на своих опорах. world(t): сани в миг t.
--- rest: зовётся после каждой позы, здесь счёт можно отложить до следующего кадра. lift: насколько сдвинулись ладони того, кто держит. Без него считается сам держащий, и ответ это и есть сдвиг его ладоней. back: когда он подставляет вместо ладоней спину.
-function Act.fit(role: Role, s: Skel, from: number, to: number, world: (number) -> World, lift: { { any } }?, rest: (() -> ())?, back: { number }?): { { any } }
+-- rest: зовётся после каждой позы, здесь счёт можно отложить до следующего кадра. lift: насколько сдвинулись ладони того, кто держит. Без него считается сам держащий, и ответ это и есть сдвиг его ладоней.
+function Act.fit(role: Role, s: Skel, from: number, to: number, world: (number) -> World, lift: { { any } }?, rest: (() -> ())?): { { any } }
 	if not block then
 		local list: { [string]: any } = {}
 		for name, b in BLOCK do
@@ -509,8 +515,6 @@ function Act.fit(role: Role, s: Skel, from: number, to: number, world: (number) 
 	s.knee, s.fix = nil, nil
 	local knee: { [string]: { { any } } } = { Left = {}, Right = {} }
 	local fix: { { any } }, raise: { { any } } = {}, {}
-	local spine: { Vector3 } = {}
-	local chest = if s.stiff then "Root" else "Waist"
 	local function hand(name: string, t: number): boolean -- ладонь в ладони
 		return string.find(name, "Hand") ~= nil and during((if name == "LeftHand" then role.LH else role.RH).hold, t, true)
 	end
@@ -541,10 +545,7 @@ function Act.fit(role: Role, s: Skel, from: number, to: number, world: (number) 
 			rest()
 		end
 		local left, right = f.on.LeftHand, f.on.RightHand
-		if under and back and t >= back[1] and t <= back[2] then
-			spine[i] = f.parts.Waist * ref.tip.Back
-		end
-		raise[i] = { t, if spine[i] then heart + f.root.Rotation * (parts[chest] * s.tip.Back - center) - spine[i] elseif under and left and right and hand("LeftHand", t) then heart + f.root.Rotation * ((sole(s, parts, "LeftHand") + sole(s, parts, "RightHand")) / 2 - center) - (left + right) / 2 else false }
+		raise[i] = { t, if under and left and right and hand("LeftHand", t) then heart + f.root.Rotation * ((sole(s, parts, "LeftHand") + sole(s, parts, "RightHand")) / 2 - center) - (left + right) / 2 else false }
 	end
 	s.fix, s.knee = onto(settle(fix, 12)), knee
 	if under and not s.stiff then
@@ -573,9 +574,7 @@ function Act.fit(role: Role, s: Skel, from: number, to: number, world: (number) 
 				end
 			end
 			next_[i] = { t, if k > 0 then fix[i][2] + e / k elseif next(f.on) or during((role :: any).sit, t) then fix[i][2] else false }
-			if spine[i] then
-				raise[i][2] = f.parts[chest] * s.tip.Back - spine[i]
-			elseif not lift and raise[i][2] then
+			if not lift and raise[i][2] then
 				raise[i][2] = (sole(s, f.parts, "LeftHand") + sole(s, f.parts, "RightHand") - (f.on.LeftHand or V3()) - (f.on.RightHand or V3())) / 2
 			end
 		end

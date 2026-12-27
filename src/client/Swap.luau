@@ -38,7 +38,7 @@ local ease = Kit.ease
 -- old: кто рулил, new: кто сядет за руль. lead: я тот, кто рулил. skel: мерки тела, from и rel: с какой позы и с какого места в санях начал, off: насколько это не сошлось с началом сцены.
 -- q: время сцены в секундах SwapAct, 0 край обрыва, 1.3 полозья на земле. late: с какого мига (договорились у самого края), rate: ход её часов до края, slip: насколько они ошиблись к краю.
 type Body = { d: Double.Double?, pose: Film.Flat, rel: CFrame, c: any, keys: { any }, root: CFrame, role: Act.Role?, skel: Act.Skel?, from: { [string]: CFrame }, off: { [string]: CFrame } }
-type Scene = { old: Body?, new: Body, move: any, s: Sim.State, party: any, lead: boolean, t: number, q: number, late: number, rate: number, slip: number, mid: number?, pull: number, after: number, lift: { { any } }?, hill: Hills.Hill?, did: { [string]: boolean }, a: Vector3, b: Vector3, cam: CFrame, fov: number }
+type Scene = { old: Body?, new: Body, move: any, s: Sim.State, party: any, lead: boolean, t: number, q: number, late: number, rate: number, slip: number, mid: number, pull: number, after: number, lift: { { any } }?, hill: Hills.Hill?, did: { [string]: boolean }, a: Vector3, b: Vector3, cam: CFrame, fov: number }
 local now: Scene? = nil
 local flying = false -- лента полёта уже целиком здесь
 local LAND = Act.FLY
@@ -232,7 +232,7 @@ local function tilted(hill: Hills.Hill, t: number, d: number?): CFrame
 	return level(f):Inverse() * f * CFrame.new(0, 0.1, 0) * A(0.1 * clamp(fly / 0.04, 0, 1) * clamp((1 - fly) / 0.04, 0, 1) + 0.34 * sin(pi * clamp(fly / 0.42, 0, 1)) + 0.2 * sin(pi * clamp((fly - 0.6) / 0.4, 0, 1)), 0, 0)
 end
 -- Подгоняет сцену под рост и сложение обоих: сначала тот, кто держит, потом тот, кто стоит у него на ладонях. Счёта на десятую секунды, поэтому понемногу, пока едут к горке.
-type Fit = { front: Double.Double, back: Double.Double, hill: Hills.Hill, old: Act.Skel, new: Act.Skel, lift: { { any } }?, run: thread? }
+type Fit = { front: Double.Double, back: Double.Double, hill: Hills.Hill, old: Act.Skel, new: Act.Skel, lift: { { any } }?, mid: number, run: thread? }
 local fitted: Fit? = nil
 local function fit(front: Double.Double, back: Double.Double, hill: Hills.Hill, move: any): Fit
 	local f = fitted
@@ -245,10 +245,20 @@ local function fit(front: Double.Double, back: Double.Double, hill: Hills.Hill, 
 			return tilted(hill, q)
 		end, real = at, palms = move.palms, sight = { road = at * V3(0, 6, -40), guard = at * V3(0, 12, 60), hind = at * V3(0, 5, 5.5), rein = at * V3(0.4, 7, -4), mate = at * V3(0, 7, 0) } }
 	end
-	local new: Fit = { front = front, back = back, hill = hill, old = measure(front), new = measure(back) }
+	local new: Fit = { front = front, back = back, hill = hill, old = measure(front), new = measure(back), mid = 0 }
 	new.run = coroutine.create(function()
-		new.lift = Act.fit(move.new, new.new, move.from, move.over, world, nil, coroutine.yield, move.back)
-		Act.fit(move.old, new.old, move.from, move.over, world, new.lift, coroutine.yield)
+		new.lift = Act.fit(move.new, new.new, move.from, move.over, world, nil, coroutine.yield)
+		if move.back then -- чехарда: ладони на спине, посередине толчка они по бокам от середины саней
+			local t = (move.back[1] + move.back[2]) / 2
+			local c = world(t).tilt(t):Inverse() * Act.spine(move.new, new.new, t, world(t), 0)
+			new.mid = clamp(-c.X / c.RightVector.X, -0.45, 0.45)
+			new.lift = { { 0, V3() } }
+		end
+		Act.fit(move.old, new.old, move.from, move.over, function(t: number): Act.World
+			local w = world(t)
+			w.spine = if move.back then Act.spine(move.new, new.new, t, w, new.mid) else nil
+			return w
+		end, new.lift, coroutine.yield)
 	end)
 	fitted = new
 	return new
@@ -303,7 +313,7 @@ function Swap.play(o: { front: DuelRider.Rider, back: Double.Double, s: Sim.Stat
 	work(f)
 	local late = -math.min(-move.from, 0.1 + PACE * far)
 	now = {
-		old = actor(o.front.d, move.old, f.old, o.party, gone), new = actor(o.back, move.new, f.new, o.party, gone), lift = f.lift, move = move, s = o.s, party = o.party, lead = o.lead, t = 0, q = late, late = late, rate = PACE, slip = 0, pull = pull, after = 0, hill = hill, did = {}, a = a, b = b,
+		old = actor(o.front.d, move.old, f.old, o.party, gone), new = actor(o.back, move.new, f.new, o.party, gone), lift = f.lift, mid = f.mid, move = move, s = o.s, party = o.party, lead = o.lead, t = 0, q = late, late = late, rate = PACE, slip = 0, pull = pull, after = 0, hill = hill, did = {}, a = a, b = b,
 		cam = CFrame.identity, fov = Env.camera().FieldOfView,
 	}
 	Chase.start(hill, o.s, o.party)
@@ -332,7 +342,7 @@ function Swap.climb(rider: DuelRider.Rider?, party: any, s: Sim.State)
 	flying, now = false, nil
 	if rider then
 		local a, b = seats(party)
-		now = { old = nil, new = body(rider.d, Ways.BACK, Ways.CLIMB, party), move = nil, s = s, party = party, lead = false, t = 0, q = 0, late = 0, rate = 0, slip = 0, pull = 0, after = 0, hill = nil, did = {}, a = a, b = b, cam = CFrame.identity, fov = 70 }
+		now = { old = nil, new = body(rider.d, Ways.BACK, Ways.CLIMB, party), move = nil, s = s, party = party, lead = false, t = 0, q = 0, late = 0, rate = 0, slip = 0, mid = 0, pull = 0, after = 0, hill = nil, did = {}, a = a, b = b, cam = CFrame.identity, fov = 70 }
 	end
 end
 -- Лента полёта целиком на руках: с этого кадра ход времени ведёт сцена.
@@ -378,21 +388,20 @@ local function stage(o: Scene, s: Sim.State)
 		return Act.mass(role, q, w) + V3(0, 1.4 * cos(Act.track(role.pitch, q)), 0)
 	end
 	local seen = { eyes(new), eyes(old) }
-	local k, slow = ease((o.t / 0.4) ^ 1.15), ease((o.t / 0.44) ^ 1.15) -- руки догоняют позже ног и тела
+	local span = (-0.845 - o.late) / PACE -- к первой опоре поза обычной езды должна растаять
+	if span < 0.3 or span > 0.4 then
+		span = 0.4
+	end
+	local k, slow = ease((o.t / span) ^ 1.15), ease((o.t / (span + 0.04)) ^ 1.15) -- руки догоняют позже ног и тела
 	local over = o.move.back ~= nil -- чехарда: сперва спина, потом ладони на ней
 	for i, b in if over then { new, old } else { old, new } do
 		w.sight.mate = if b == old then seen[1] else seen[2]
 		local skel = b.skel :: Act.Skel
-		local chest = if skel.stiff then "Root" else "Waist"
-		if over and i == 1 and not o.mid then
-			-- Куда на спине лягут ладони: посередине толчка они по бокам от середины саней.
-			local t = (o.move.back[1] + o.move.back[2]) / 2
-			local c: CFrame = tilt(t):Inverse() * Act.pose(b.role :: Act.Role, skel, t, w).parts[chest] * CFrame.new(skel.tip.Back)
-			o.mid = clamp(-c.X / c.RightVector.X, -0.45, 0.45)
-		end
-		local f = Act.pose(b.role :: Act.Role, skel, q, w)
+		local f
 		if over and i == 1 then
-			w.spine = f.parts[chest] * CFrame.new(skel.tip.Back + V3(o.mid or 0, 0, 0))
+			w.spine, f = Act.spine(b.role :: Act.Role, skel, q, w, o.mid)
+		else
+			f = Act.pose(b.role :: Act.Role, skel, q, w)
 		end
 		local d = b.d :: Double.Double
 		b.root = base * f.root
