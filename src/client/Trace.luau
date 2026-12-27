@@ -48,7 +48,7 @@ local FOOT: { [string]: string } = {
 local SHAPES = { "rut", "skid", "grow", "taper", "tip", "dent", "paw", "hoof", "claw", "pad", "tent", "foot", "fist" }
 
 -- Запас деталей одного назначения, по кругу. at: место следа без поправки на лепку, size: как растянут, id: какая на детали сетка.
-type Pool = { parts: { BasePart }, id: { string }, at: { CFrame }, k: { Vector3 }, now: { Vector3 }, zone: { number }, t: { number }, head: number, tail: number, glow: { Part }?, heat: { number } }
+type Pool = { parts: { BasePart }, id: { string }, at: { CFrame }, k: { Vector3 }, now: { Vector3 }, zone: { number }, t: { number }, head: number, tail: number, glow: { Part }?, heat: { number }, life: number? }
 type Print = { p: Pool, i: number, at: Vector3, wide: number }
 type Foot = { rig: any, leg: any, wait: number, best: number, at: Vector3?, look: Vector3 }
 -- w и bank: каким полоз начал живой кусок (0 узко, 1 с валом) и с какой стороны вал.
@@ -106,7 +106,7 @@ end
 local function pool(key: string, id: string, count: number, hot: boolean?): Pool
 	local p: Pool = pools[key]
 	if not p then
-		p = { glow = nil :: { Part }?, parts = {}, id = {}, at = {}, k = {}, now = {}, zone = {}, t = {}, heat = {}, head = 0, tail = 1 }
+		p = { life = nil :: number?, glow = nil :: { Part }?, parts = {}, id = {}, at = {}, k = {}, now = {}, zone = {}, t = {}, heat = {}, head = 0, tail = 1 }
 		pools[key] = p
 	end
 	if #p.parts < count then
@@ -189,9 +189,9 @@ local function glow(p: Pool, k: number, zone: number, age: number, down: number)
 	end
 	local long = LONG * p.k[k].Z + 0.1
 	if math.abs(strip.Size.Z - long) > 0.05 then
-		strip.Size = V3(0.6, 0.05, long)
+		strip.Size = V3(0.6 * p.k[k].X, 0.05, long)
 	end
-	put(strip, p.at[k] * CFrame.new(0, FLOOR - down, 0))
+	put(strip, p.at[k] * CFrame.new(0, FLOOR * p.k[k].Y - down, 0))
 end
 local function lay(p: Pool, k: number, at: CFrame, scale: Vector3)
 	p.at[k], p.k[k], p.t[k] = at, scale, clock
@@ -336,14 +336,14 @@ local TURN = CFrame.Angles(0, math.pi, 0)
 local function form(w0: number, w1: number, bank: number): string
 	return if w0 == w1 then (if w0 == 0 then "rut" else "skid") elseif (w1 > w0) == (bank > 0) then "grow" else "taper"
 end
-local function groove(p: Pool, k: number, a: Vector3, b: Vector3, bank: number)
+local function groove(p: Pool, k: number, a: Vector3, b: Vector3, bank: number, wide: Vector3?)
 	local dir = b - a
 	if dir.Magnitude > 0.05 then
-		lay(p, k, CFrame.lookAt((a + b) / 2, b) * (if bank < 0 then TURN else CFrame.identity), V3(1, 1, dir.Magnitude / LONG))
+		lay(p, k, CFrame.lookAt((a + b) / 2, b) * (if bank < 0 then TURN else CFrame.identity), (wide or Vector3.one) * V3(1, 1, dir.Magnitude / LONG))
 	end
 end
 -- Сход на нет от точки a в сторону dir. Над обрывом дороги нет, там он короче или его нет вовсе. k: переложить уже лежащий.
-local function tip(a: Vector3, dir: Vector3, k: number?): number?
+local function tip(a: Vector3, dir: Vector3, k: number?, wide: Vector3?): number?
 	local flat = V3(dir.X, 0, dir.Z)
 	if flat.Magnitude < 0.01 then
 		return k
@@ -351,9 +351,9 @@ local function tip(a: Vector3, dir: Vector3, k: number?): number?
 	for _, len in { TIP, TIP / 2 } do
 		local b = onto(a + flat.Unit * len)
 		if b and math.abs(b.Y - a.Y) < len then
-			local p = pools.tip
+			local p = pools[if wide then "brink" else "tip"]
 			local n = k or take(p, "tip", zoneAt(a))
-			lay(p, n, CFrame.lookAt((a + b) / 2, b), V3(1, 1, (b - a).Magnitude / TIP))
+			lay(p, n, CFrame.lookAt((a + b) / 2, b), (wide or Vector3.one) * V3(1, 1, (b - a).Magnitude / TIP))
 			return n
 		end
 	end
@@ -551,7 +551,7 @@ local AGE: { { long: number, now: (a: number, t: number) -> (number, number, num
 local function older(p: Pool, k: number, age: number, flat: boolean, from: Vector3, look: Vector3)
 	local zone = p.zone[k]
 	local way = AGE[zone]
-	local u = (age - LIFE) / MELT
+	local u = (age - (p.life or LIFE)) / MELT
 	if p.glow and (zone == 6 or p.heat[k]) then
 		glow(p, k, zone, age, 0.075 * ease(math.clamp((age - 1.1) / 0.4, 0, 1)))
 	end
@@ -571,11 +571,11 @@ local function older(p: Pool, k: number, age: number, flat: boolean, from: Vecto
 end
 -- Стареют двое концов очереди: самые старые уходят, самые свежие меняются. Середина лежит как есть и времени не тратит.
 local function melt(p: Pool, flat: boolean, fresh: number, from: Vector3, look: Vector3)
-	local count = #p.parts
+	local count, life = #p.parts, p.life or LIFE
 	while p.tail <= p.head do
 		local k = (p.tail - 1) % count + 1
 		local age = clock - p.t[k]
-		if p.at[k] ~= AWAY and (age < LIFE or age < LIFE + MELT and (p.at[k].Position - from):Dot(look) > 0) then
+		if p.at[k] ~= AWAY and (age < life or age < life + MELT and (p.at[k].Position - from):Dot(look) > 0) then
 			break
 		end
 		put(p.parts[k], AWAY)
@@ -586,7 +586,7 @@ local function melt(p: Pool, flat: boolean, fresh: number, from: Vector3, look: 
 	while i <= p.head do
 		local k = (i - 1) % count + 1
 		local age = clock - p.t[k]
-		if age <= LIFE then
+		if age <= life then
 			break
 		end
 		older(p, k, age, flat, from, look)
@@ -602,7 +602,7 @@ local function melt(p: Pool, flat: boolean, fresh: number, from: Vector3, look: 
 	end
 end
 
-local FLAT = { rut = true, skid = true, grow = true, taper = true, tip = true }
+local FLAT = { rut = true, skid = true, grow = true, taper = true, tip = true, body = true, brink = true }
 local function age()
 	-- Сколько свежий след ещё меняется: у границы рядом лежат следы двух миров.
 	local fresh = 0
@@ -662,6 +662,9 @@ function Trace.begin(party: any, guard: any, zone: number, v: number)
 		p.at = { AWAY, AWAY }
 	end
 	pool("dent", w .. "dent", 2)
+	pool("body", w .. "rut", 8, true).life = 3
+	pool("brink", w .. "tip", 1).life = 3
+	pool("bowl", w .. "pad", 1).life = 3
 	-- Сколько следов оставит упряжка, пока первый не пропал: летающие не считаются.
 	local want: { [string]: number } = {}
 	for _, p in party.pets do
@@ -762,6 +765,39 @@ function Trace.update(dt: number, party: any, zone: number, jump: boolean)
 		age()
 	end
 end
+-- Борозда от тела (Bail): та же колея, только шире. Растёт за телом кусками.
+local WIDE = V3(2.1, 1.7, 1)
+local plow: { k: number, from: Vector3, lip: number? }? = nil
+function Trace.plow(at: Vector3, first: boolean)
+	local b = onto(at)
+	if not Trace.on or not b then
+		return
+	end
+	local p = pools.body
+	local now = plow
+	if first or not now then
+		plow = { k = take(p, "rut", zoneAt(b)), from = b }
+		return
+	end
+	if not now.lip and (b - now.from).Magnitude > 0.5 then
+		now.lip = tip(now.from, now.from - b, nil, WIDE)
+	end
+	groove(p, now.k, now.from, b, 1, WIDE)
+	if (b - now.from).Magnitude > long then
+		plow = { k = take(p, "rut", zoneAt(b)), from = b, lip = now.lip }
+	end
+end
+-- Где тело остановилось: круглая яма с краем. k: насколько выросла.
+function Trace.bowl(at: Vector3, look: Vector3, k: number)
+	local b = onto(at)
+	if Trace.on and b then
+		local p = pools.bowl
+		if p.head == 0 then
+			take(p, "pad", zoneAt(b))
+		end
+		lay(p, 1, CFrame.lookAt(b, onto(b + look) or b + look), V3(3, 3.2, 3) * k)
+	end
+end
 -- Сани ведёт сцена: новых следов нет, старые пропадают как обычно.
 function Trace.fade(dt: number)
 	if not Trace.on then
@@ -781,6 +817,7 @@ function Trace.clear()
 	table.clear(due)
 	table.clear(recent)
 	table.clear(laid)
+	plow = nil
 	for _, p in pools do
 		for _, part in p.parts do
 			part.CFrame = AWAY

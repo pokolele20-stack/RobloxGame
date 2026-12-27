@@ -20,6 +20,9 @@ local Ammo = require(script.Parent.Ammo)
 local Ways = require(script.Parent.BailWays)
 local Foe = require(script.Parent.BailFoe)
 local Soil = require(script.Parent.BailSoil)
+local Common = require(script.Parent.Soil)
+local Trace = require(script.Parent.Trace)
+local Frost = require(script.Parent.Frost)
 local Rope = require(script.Parent.SwapRope)
 local Kit = require(script.Parent.DiveKit)
 
@@ -117,10 +120,10 @@ local high = 0 -- высота середины тела
 local root = CFrame.identity
 local scene: any = nil -- опоры для Kit.limbs
 local reins: any = nil
-local things: { Instance } = {} -- борозда
+local things: { Instance } = {} -- нити карамели
 local bank: { Lump }, cap: { Lump } = {}, {}
-local cut = 0 -- докуда прорезана борозда
 local spray, dust, wing = 0, 0, 1
+local zone = 1
 local soil: Soil.Soil = Soil.list[1]
 local foe: Foe.Foe = Foe.of("")
 local soles: { Vector3? } = {} -- где стояли стопы, пока сидел
@@ -142,8 +145,9 @@ local function once(name: string, at: number): boolean
 	return true
 end
 local function tint(part: BasePart)
-	if soil.lump then
-		Ammo.paint(part, soil.lump:Lerp(Color3.new(1, 1, 1), 0.14 * math.random()))
+	local rim = Common.rim(zone)
+	if rim then
+		Ammo.paint(part, rim)
 	end
 end
 local function lump(list: { Lump }, at: Vector3, size: Vector3)
@@ -152,7 +156,7 @@ local function lump(list: { Lump }, at: Vector3, size: Vector3)
 	table.insert(list, { part = part, at = at, size = size, turn = math.random() * 6 })
 end
 local function snow(at: Vector3, count: number, size: number, speed: number, spread: number, dir: Vector3)
-	Soil.spray(soil, at, count, size, speed, spread, dir)
+	Soil.spray(zone, at, count, size, speed, spread, dir)
 end
 local function chunks(at: Vector3, count: number, power: number, size: number, floor: number)
 	Man.chunks(at, count, power, size, floor, tint, soil.pull)
@@ -183,6 +187,12 @@ local function act(dt: number)
 	if t < 0.14 then
 		pose = Film.mix(first, pose, ease(t / 0.14))
 	end
+	if t < 0.42 then -- ноги ещё сидят, пока верх оборачивается
+		local k = ease((t - 0.16) / 0.24)
+		for i = 1, 4 do
+			pose[i] = first[i] + (pose[i] - first[i]) * k
+		end
+	end
 	local wind = if foe.cap == "blow" then ease((t - ROAR - foe.at) / 0.08) else 0 -- рёв треплет его, как флаг
 	pose[5] += 0.16 * sin(t * 31) * wind
 	pose[6] += 0.2 * sin(t * 27 + 1) * wind
@@ -195,7 +205,7 @@ local function act(dt: number)
 	local sole = V3(0, if stiff then 0.24 else 0, 0) -- широкая прямая нога стоит ребром, а не подошвой
 	if t < OFF then
 		-- Скорость на отрыве та же, с какой он полетит: ноги разгоняют его, а не подбрасывают.
-		local keys = { { 0, from }, { 0.24, from + V3(0.1, 0, 0) } }
+		local keys = { { 0, from }, { 0.12, from }, { 0.24, from + V3(0.1, 0.35, 0) } }
 		for _, k in way.out do
 			table.insert(keys, { k[1], k[2] + edge })
 		end
@@ -350,7 +360,7 @@ local function hat(road: CFrame)
 			Sound.play("bo_breath", 0.7, 1.2)
 		else
 			clean()
-			Soil.puff(soil, top, 1.1)
+			Soil.puff(zone, top, 1.1)
 			chunks(top, 7, 16, 0.8, road.Position.Y)
 			if kind == "cream" then
 				for _, c in CREAM do
@@ -397,36 +407,18 @@ local function trail(dt: number)
 	local w = t - TOUCH
 	local left = 1 - clamp(w / SLIDE, 0, 1) -- доля скорости
 	if once("land", 0) then
-		cut = d
-		Soil.puff(soil, road.Position + V3(0, 0.6, 0), 2)
+		Frost.strip(o.who.model, road.LookVector * 10 + V3(0, 14, 0), road.LookVector * fly.v * 0.6)
+		Soil.puff(zone, road.Position + V3(0, 0.6, 0), 2)
 		chunks(road * V3(0, 0.8, -1.5), 13, 27, 1, road.Position.Y)
 		Man.stick(o.who.model, road * V3(0, -2, -3), 5)
 		Sound.play("bo_fall", 1.45, 0.8)
 		Sound.play("snow_kick", 0.9, 1.2)
 		Fx.shake(1.3)
 	end
-	-- Борозда: тёмное дно и рваные края.
-	while cut < d - 0.4 and w < SLIDE + 0.05 and #things < 60 do
-		local q = clamp((cut - fly.d - fly.v * AIR) / max(1, fly.v * SLIDE / 2), 0, 1)
-		local step = max(1.7, fly.v * 0.03)
-		local at = Path.frame(cut, fly.x + (x - fly.x) * (cut - fly.d) / max(1, d - fly.d))
-		local wide = 2.3 + 0.5 * sin(cut * 1.3)
-		local floor = Make.part(V3(wide, 0.12, step * 1.25), at * CFrame.new(0, 0.2, 0) * A(0, -math.atan(fly.side / fly.v) * side, 0), soil.floor, Rig.root)
-		floor.CastShadow = false
-		if soil.glow then
-			floor.Material = Enum.Material.Neon
-		end
-		table.insert(things, floor)
-		for k = -1, 1, 2 do
-			local edge = Man.lump(1, at)
-			local big = 0.85 + 0.35 * sin(cut * 2.7 + k) + 0.45 * q
-			edge.Size = V3(big * 1.2, big * 0.9, step * 1.2)
-			edge.CFrame = at * CFrame.new(k * (wide / 2 + 0.3 + 0.2 * sin(cut * 5 + k)), 0.15, 0) * A(0.3 * sin(cut), 0.4 * sin(cut * 3 + k), 0)
-			tint(edge)
-			table.insert(things, edge)
-		end
-		cut += step
+	if w < SLIDE + 0.05 then
+		Trace.plow(road.Position, once("plow", 0))
 	end
+	Trace.bowl(road * V3(0, 0, -0.4), road.LookVector, 0.35 + 0.65 * ease(w / SLIDE))
 	dust += dt
 	while dust > 0.035 do
 		dust -= 0.035
@@ -438,7 +430,7 @@ local function trail(dt: number)
 	for i, at in { 1.63, 1.86 } do
 		if once("thud" .. i, at) then
 			chunks(road * V3(0, 0.6, -0.8), 5, 18, 0.8, road.Position.Y)
-			Soil.puff(soil, road * V3(0, 0.6, 0), 1.2)
+			Soil.puff(zone, road * V3(0, 0.6, 0), 1.2)
 			Sound.play("snow_kick", 1.1 - 0.12 * i, 1)
 			Fx.shake(0.8)
 		end
@@ -467,7 +459,7 @@ local function trail(dt: number)
 		Fx.shake(1)
 	end
 	if once("pop", POP) then
-		Soil.puff(soil, road * V3(0, 2.4, 0), 2)
+		Soil.puff(zone, road * V3(0, 1.6, 0), 1.4)
 		chunks(road * V3(0, 2.4, 0), 10, 27, 1.1, road.Position.Y)
 		Sound.play("snow_out", 1, 1)
 		Fx.shake(0.8)
@@ -499,10 +491,10 @@ local function guard(_: number, s: any, _: number): any
 	local d, x = place(STOP)
 	local T = ROAR - 0.06 - start.t
 	local u = clamp((t - start.t) / T, 0, 1)
-	local goal = max(start.d, d - (if rig.id == "yeti_king" then 21 else foe.gap))
+	local goal = max(start.d, d - (foe.back or foe.gap))
 	local v = math.min(start.v * T, 3 * (goal - start.d))
 	local u2, u3 = u * u, u * u * u
-	return { d = start.d + (goal - start.d) * (3 * u2 - 2 * u3) + v * (u3 - 2 * u2 + u), x = start.x2 + (x + (if rig.id == "yeti_king" then -5 else foe.aside) * side - start.x2) * ease(u), mood = if u > 0.93 then "idle" else nil }
+	return { d = start.d + (goal - start.d) * (3 * u2 - 2 * u3) + v * (u3 - 2 * u2 + u), x = start.x2 + (x + (foe.over or foe.aside) * side - start.x2) * ease(u), mood = if u > 0.93 then "idle" else nil }
 end
 -- Сиденье и голова каюра в осях дороги.
 local function seat(): CFrame
@@ -553,7 +545,7 @@ local function watch(dt: number)
 	local look = root.Position
 	-- Хранитель в кадре вместе с ним, но не вместо него.
 	local far = V3(nose.X, math.min(nose.Y, look.Y + 14), nose.Z)
-	look = look:Lerp(far, (if close then 0.3 else 0.12) * (1 - ease((t - 0.5) / 0.4)) + 0.2 * ease((t - STOP + 0.1) / 0.4)) + V3(0, 0.6, 0)
+	look = look:Lerp(far, (if close then 0.3 else 0.12) * (1 - ease((t - 0.5) / 0.4)) + (0.2 + 0.1 * (foe.tall or 0)) * ease((t - STOP + 0.1) / 0.4)) + V3(0, 0.6, 0)
 	-- Главный миг: он и пустое сиденье в одном кадре.
 	look = look:Lerp(on.party.frame * V3(0, 3.5, 0), 0.5 * gate(t, 0.6, MISS + 0.16, 0.25, 0.25))
 	local want = Path.frame(focus(), base):PointToObjectSpace(look)
@@ -563,7 +555,7 @@ function Bail.view(): (CFrame, number)
 	local d = focus()
 	local e: Vector3 = track(EYE, t)
 	local eye = Path.frame(d + e.Z, base + (e.X - (SIDE - fly.side) * 0.85 * ease((t - PUSH) / 0.9)) * side, e.Y).Position
-	return CFrame.lookAt(eye, Path.frame(d, base) * aim), track(LENS, t)
+	return CFrame.lookAt(eye, Path.frame(d, base) * aim), track(LENS, t) + 7 * (foe.tall or 0) * ease((t - STOP) / 0.4)
 end
 
 ---------------------------------------------------------------------------
@@ -615,7 +607,8 @@ function Bail.play(o: any, off: number, n: number)
 	-- last.Y + up * 0.05 + up * AIR - G/2 * AIR² = down
 	fly.up = (down - last.Y + G / 2 * AIR * AIR) / (AIR + (OFF - PUSH) / 2)
 	fly.y = last.Y + fly.up * (OFF - PUSH) / 2
-	soil = Soil.list[Zones.indexAt(s.d)] or Soil.list[1]
+	zone = Zones.indexAt(s.d)
+	soil = Soil.list[zone]
 	for _, b in {
 		{ 0, 0.5, -3.1, 3, 2 }, { -1.7, 0.45, -2.4, 2.5, 1.7 }, { 1.8, 0.4, -2.5, 2.4, 1.6 }, { -2.5, 0.35, -0.9, 2.2, 1.5 }, { 2.6, 0.35, -1, 2.3, 1.5 }, { 0.9, 0.9, -2.7, 1.9, 1.5 }, { -2.2, 0.3, 0.9, 1.9, 1.3 }, { 2.3, 0.3, 0.8, 1.8, 1.2 },
 		{ 0.1, 2.1, -0.8, 3.4, 2.4 }, { -0.7, 2.0, 0.5, 2.8, 2.2 }, { 0.9, 1.9, 0.2, 2.6, 2 },

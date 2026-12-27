@@ -32,16 +32,17 @@ for name in sys.argv[1:]:
     lows = [low(i) for i in range(len(F))]; Y = [p['root'][1] - p['road'] for p in F]
     print(f'== {name}: {len(F)} кадров, {T[-1]:.2f} с на экране, {S[-1]:.2f} с по часам сцены')
     # на санях
-    off = next((i for i in range(len(F)) if S[i] >= (0.9 if 'clock' in F[0] else 0.68)), 0); rows, worst = [], (0, '', 0)
+    off = next((i for i in range(len(F)) if S[i] >= (0.9 if 'clock' in F[0] else 0.68)), 0); rows, worst, deep = [], (0, '', 0), []
     for i in range(off):
         R, c = M(F[i]['sled']); near = {}
         for n, (r, o, s) in B[i].items():
             q = ((cloud @ R.T + c) - o) @ r; h = s / 2; inn = (h - np.abs(q)).min(1); d = max(0, inn.max())
             if i > 2 and d > worst[0]: worst = (d, n, S[i])
+            if i > 2 and d > .15: deep.append(f'{n} {S[i]:.2f}:{d:.2f}')
             if n.endswith(('Hand', 'Foot', ' Arm', ' Leg')): near[n] = np.linalg.norm(np.maximum(0, np.abs(q) - h), axis=1).min()
         rows.append((S[i], near))
     for n in rows[-1][1]: print(f'  до саней {n}:', ' '.join(f'{a:.2f}:{x[n]:.2f}' for a, x in rows[::3]))
-    print(f'  сквозь сани до {worst[0]:.2f} ({worst[1]}, {worst[2]:.2f})')
+    print(f'  сквозь сани до {worst[0]:.2f} ({worst[1]}, {worst[2]:.2f})' + (', глубже .15: ' + ', '.join(sorted(deep)) if deep else ''))
     # полёт: ускорение по часам сцены
     land = next((i for i in range(off, len(F)) if lows[i] < 0.12), None); air = range(off + 1, land - 1) if land else []
     if len(air) > 4:
