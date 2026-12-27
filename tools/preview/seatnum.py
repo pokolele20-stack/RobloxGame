@@ -13,8 +13,9 @@ if __name__ == '__main__':
             if not isinstance(P, dict): continue
             p, r = M(P['sled']); W = g['world'](p); mood = 'гора' if (P.get('climb') or 0) > .05 else 'ровно'
             for n, b in enumerate(P['who']):
+                near = g['close'](W, b)
                 for k, (c, z) in b.items():
-                    d = float(g['deep'](W, c, z).max()); key = (mood, 'ON'[n]+k)
+                    d = float(g['deep'](near, c, z).max()); key = (mood, 'ON'[n]+k)
                     if d > worst.get(key, 0): worst[key] = d
         bad = sorted(((v, *k) for k, v in worst.items() if v > .1), reverse=True)
         print(pathlib.Path(path).stem, g['sled'], 'худшее %.2f' % max(worst.values()), '; '.join(f'{m} {k} {v:.2f}' for v, m, k in bad))

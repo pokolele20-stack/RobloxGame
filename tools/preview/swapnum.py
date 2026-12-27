@@ -68,7 +68,11 @@ def world(near):
         if isinstance(c, list) and len(c) == 12 and info[i][0].startswith('m:sled_') and np.linalg.norm(np.array(c[:3])-near) < 14 and points(i) is not None:
             p, r = M(c); out.append(points(i)@r.T+p)
     return np.concatenate(out)
+def close(P, b): # точки саней рядом с телом, остальные не считаем
+    q = np.array([c[:3] for c, _ in b.values()]); return P[((P > q.min(0)-1.3) & (P < q.max(0)+1.3)).all(1)]
 def deep(P, c, z):
+    P = P[(np.abs(P-np.array(c[:3])) < 1.3).all(1)]
+    if not len(P): return np.zeros(1)
     p, r = M(c); return np.maximum(0, -(np.abs((P-p)@r)-np.array(z)/2).max(1))
 g = np.linspace(-.5, .5, 7); SH = np.array([(a, b, c) for a in g for b in g for c in g if max(abs(a), abs(b), abs(c)) > .499])
 def mass(b):
@@ -87,9 +91,9 @@ for f in F:
     P = f['p']; t = P['t']; p, r = M(P['sled']); W = world(p)
     who = P['who']
     for n, b in enumerate(who):
-        me = 'ON'[n]; role = mv[('old', 'new')[n]]
+        me = 'ON'[n]; role = mv[('old', 'new')[n]]; near = close(W, b)
         for k, (c, z) in b.items():
-            d = deep(W, c, z).max()
+            d = deep(near, c, z).max()
             note('в сани' if t > mv['from']+.35 else 'в сани, пока поза обычной езды отпускает', d, t, me+k)
         J = joints(b); R15 = 'UpperTorso' in b; toe = -.42 if R15 else 0
         if prev:
