@@ -1,6 +1,6 @@
 --!strict
 -- Въезд в пустыню. У дороги к храму стоят каменные звери, все в одной позе. Камера идёт вдоль ряда, и последний провожает сани головой.
--- С плеч сыплется песок, камень трескается, под ним Аммат. Топает по постаменту, щёлкает пастью и прыгает с него следом.
+-- С плеч сыплется песок, от глаз вниз бегут светящиеся трещины, каменная корка разлетается кусками и ложится у постамента, под ней Аммат. Топает по постаменту, щёлкает пастью и прыгает с него следом.
 local Animator = require(script.Parent.Parent.Animator)
 local Alive = require(script.Parent.Parent.Alive)
 local Path = require(script.Parent.Parent.Path)
@@ -18,6 +18,32 @@ local WHITE, SAND, STONE = Color3.new(1, 1, 1), hex("FFE1A0"), hex("E0A35C")
 local WAKE, CRACK, STOMP, SNAP, LEAP = 1.12, 1.66, 1.98, 2.13, 2.5
 local PERCH, SIDE = 152, 58
 local TOP = 3.4 -- верх постамента
+-- Корка и трещины: предмет, кость, середина на теле (печатает tools/sculpt/kit_arrive.py centres). Для кусков дальше: куда падает (d, x от постамента), сколько летит, как лежит.
+local CRUST: { { any } } = {
+	{ "arrive_crust1", "Head", V3(-0.110, 5.806, -3.122), -31, -8, 0.62, 4.6, A(0.12, 0.7, 0.25) }, -- маска скользит к камере
+	{ "arrive_crust2", "Head", V3(0.330, 8.082, -2.531), 14, -12, 0.74, 5, A(1.2, 0.3, 0) },
+	{ "arrive_crust3", "Neck", V3(1.035, 4.725, -2.995), 26, -9, 0.66, 3, A(0.3, 2, 1.4) },
+	{ "arrive_crust4", "Neck", V3(-0.042, 5.438, -1.314), -12, 27, 0.72, 3, A(1.3, 1, 0) },
+	{ "arrive_crust5", "Neck", V3(-1.142, 4.737, -2.996), -23, -15, 0.56, 3, A(0.2, 1, -1.3) },
+	{ "arrive_crust6", "Chest", V3(0.031, 4.160, -1.957), -19, 3, 0.5, 2.4, A(-1.4, 0.4, 0) },
+	{ "arrive_crust7", "Chest", V3(0.019, 5.355, -0.572), 21, 12, 0.7, 3.4, A(0.1, 1.2, 0) },
+	{ "arrive_crust8", "Chest", V3(0.978, 2.880, -0.897), 25, 2, 0.5, 3, A(0, 0.5, 1.4) },
+	{ "arrive_crust9", "Chest", V3(-1.080, 2.986, -0.905), -28, 7, 0.54, 3, A(0, 0.4, -1.5) },
+	{ "arrive_crust10", "Body", V3(0.913, 3.520, 0.998), 23, 24, 0.6, 3.4, A(0.2, 0.2, 1.2) },
+	{ "arrive_crust11", "Body", V3(-0.822, 3.177, 0.887), -24, 20, 0.6, 3.6, A(0, 0.9, -1.4) },
+	{ "arrive_crust12", "Body", V3(0.026, 3.482, 3.251), 2, 36, 0.58, 3.4, A(1.3, 0, 0) },
+	{ "arrive_crust13", "LegFL2", V3(-1.146, 1.464, -1.255), -17, -13, 0.42, 2.6, A(0, 1.9, 1.5) },
+	{ "arrive_crust14", "LegFR2", V3(1.146, 1.464, -1.255), 18, -14, 0.42, 2.6, A(0, 0.8, 1.5) },
+}
+local CRACKS: { { any } } = {
+	{ "arrive_crack_Head", "Head", V3(-0.237, 6.824, -2.464), 0.24 },
+	{ "arrive_crack_Neck", "Neck", V3(0.032, 5.446, -2.446), 0.19 },
+	{ "arrive_crack_Chest", "Chest", V3(0.002, 4.271, -0.843), 0.14 },
+	{ "arrive_crack_Body", "Body", V3(-0.007, 2.967, 1.555), 0.1 },
+	{ "arrive_crack_LegFL2", "LegFL2", V3(-1.161, 1.585, -1.192), 0.1 },
+	{ "arrive_crack_LegFR2", "LegFR2", V3(1.123, 0.477, -1.539), 0.07 },
+}
+local FALL = 150
 
 local scene: any = {
 	big = "desert_big", spot = { 316, 118, -5, 0.2 },
@@ -40,6 +66,55 @@ local scene: any = {
 		{ 3.8, 84, -8, 21, PERCH + 30, 20, 8, 64 },
 	},
 }
+
+local ROW = #scene.props
+for _, p in CRUST do
+	table.insert(scene.props, { p[1], PERCH + p[4], SIDE + p[5], -60, 0 })
+end
+for _, p in CRACKS do
+	table.insert(scene.props, { p[1], PERCH, SIDE, -60, 0 })
+end
+
+local function on(rig: any, bone: string, p: Vector3): CFrame
+	return rig:node(bone) * CF(p * rig.scale - rig.nodes[rig.index[bone]].home)
+end
+-- Трещины проступают от глаз к лапам, потом куски летят по дугам, подскакивают и остаются лежать.
+local function shed(c: any, t: number)
+	local rig = c.rig
+	for i, p in CRACKS do
+		local prop = c.props[ROW + #CRUST + i]
+		local lit = t >= CRACK - p[4] and t < CRACK
+		if lit then
+			prop:place(on(rig, p[2], p[3]))
+		elseif prop.lit then
+			prop:place(CF(0, -500, 0))
+		end
+		prop.lit = lit
+	end
+	if t < CRACK then
+		return
+	end
+	c.shell = c.shell or {}
+	for i, p in CRUST do
+		local from = c.shell[i]
+		if not from then
+			from = on(rig, p[2], p[3])
+			c.shell[i] = from
+		end
+		local T, up = p[6], p[7]
+		local s = t - CRACK
+		if s < T + 0.4 or not c.laid then
+			local rest = Path.frame(c.origin + PERCH + p[4], c.side * (SIDE + p[5]), up - 2.6) * A(0, i * 1.7, 0) * p[8]
+			local u = math.min(s / T, 1)
+			local at = from.Position:Lerp(rest.Position, u) + V3(0, FALL / 2 * T * T * u * (1 - u), 0)
+			local hop = if s > T then math.max(0, 1 - ((s - T) / 0.13 - 1) ^ 2) * 2.2 else 0
+			local spin = (1 - u) * T * (6 + i % 4 * 2)
+			local turn = from.Rotation:Lerp(rest.Rotation, ease(u * 1.1)) * A(spin * math.min(1, u * 8), 0, 0)
+			c.props[ROW + i]:place(CF(at + V3(0, hop, 0)) * turn * A(0.12 * hop, 0, 0.08 * hop))
+		end
+	end
+	c.laid = t > CRACK + 1.2
+end
 
 function scene.pose(c: any, t: number, dt: number)
 	local rig = c.rig
@@ -81,6 +156,7 @@ function scene.pose(c: any, t: number, dt: number)
 	c.yaw, c.up = c.side * pi / 2, TOP
 	-- Камень не дышит: пока спит, время для него стоит.
 	Animator.step(rig, if t < WAKE then 0 else dt, Path.frame(c.d, c.x, TOP) * A(0, c.yaw, 0), "idle", 0)
+	shed(c, t)
 end
 
 local function pour(c: any, bone: string, count: number, size: number, speed: number)
@@ -97,16 +173,29 @@ function scene.touch(c: any, t: number, was: number)
 			pour(c, bone, 3, 1.3, 7)
 		end
 	end
-	if now(t, was, WAKE + 0.28) then
-		Sound.play("crack", 0.7, 0.7)
+	for i, p in CRACKS do
+		if i < 5 and now(t, was, CRACK - p[4]) then
+			Sound.play("crack", 0.6 + 0.15 * i, 0.8)
+			Fx.burst(on(c.rig, p[2], p[3]), 6, { color = hex("FFF27A"), color2 = WHITE, size = 1.8, life = 0.4, speed = 24, spread = 180, gravity = 40 })
+		end
+	end
+	for i, p in CRUST do
+		if i % 3 == 1 and now(t, was, CRACK + p[6]) then
+			Sound.play("land", 0.9 + 0.05 * i, 0.5)
+			Fx.burst(Path.frame(c.origin + PERCH + p[4], c.side * (SIDE + p[5]), -1.6), 7, { color = SAND, color2 = WHITE, size = 4, life = 0.5, speed = 18, spread = 80, smoke = true })
+		end
+	end
+	if now(t, was, CRACK - 0.05) then -- облако прикрывает сам миг, корка вылетает уже из него
+		for _, bone in { "Head", "Chest", "Body", "LegFL2", "LegFR2", "Tail" } do
+			Fx.burst(c.rig:node(bone), 12, { color = SAND, color2 = STONE, size = 8, life = 0.5, speed = 34, spread = 180, gravity = 10, smoke = true })
+		end
 	end
 	if now(t, was, CRACK) then -- камень осыпался
 		Sound.play("smash", 0.8)
 		Sound.play("crack", 0.9)
-		for _, bone in { "Head", "Chest", "Body", "Tail" } do
-			local at = c.rig:node(bone)
-			Fx.burst(at, 14, { color = SAND, color2 = STONE, size = 4.6, life = 0.8, speed = 40, spread = 180, gravity = 30, smoke = true })
-			pour(c, bone, 9, 2.2, 34)
+		Fx.shake(3)
+		for _, bone in { "Head", "Chest", "Body", "LegFL2", "LegFR2", "Tail" } do
+			pour(c, bone, 7, 2.4, 40)
 		end
 		Alive.chips(c.rig:node("Chest"), Vector3.zero, 14)
 	end
@@ -136,6 +225,7 @@ end
 function scene.free(c: any)
 	c.guise(c.rig, false)
 	Stage.dim(c, 0)
+	shed(c, 99)
 end
 function scene.land(c: any)
 	c.rig.anim.tweak = nil

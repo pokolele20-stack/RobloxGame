@@ -5,6 +5,8 @@ local Animator = require(script.Parent.Parent.Animator)
 local Alive = require(script.Parent.Parent.Alive)
 local Path = require(script.Parent.Parent.Path)
 local Fx = require(script.Parent.Parent.Fx)
+local Make = require(script.Parent.Parent.Make)
+local Rig = require(script.Parent.Parent.Rig)
 local Sound = require(script.Parent.Parent.Sound)
 local Guard = require(script.Parent.Parent.Guard)
 local Stage = require(script.Parent.Stage)
@@ -28,17 +30,60 @@ local scene: any = {
 	time = 3.8, back = 2.8, leap = LEAP, fly = 1.3, arc = 20, wake = WAKE + 0.05, travel = 132,
 	keys = {
 		{ 0, -20, 0, 17, 120, 10, 14, 64 },
-		{ 0.4, 14, 3, 31, 206, 88, 66, 61 },
-		{ 0.8, 56, 14, 58, 232, 122, 100, 44 },
-		{ 1.12, 80, 19, 68, 230, 123, 99, 29 },
-		{ 1.42, 90, 18, 66, 222, 116, 104, 31 },
-		{ 1.7, 95, 15, 48, 186, 94, 66, 48 }, -- падает вместе с ней
-		{ 2.02, 97, 8, 27, 144, 64, 33, 58 },
-		{ 2.4, 96, 3, 21, PERCH - 2, SIDE - 6, 30, 58 },
+		{ 0.4, 48, 13, 45, 208, 94, 68, 60 },
+		{ 0.75, 104, 40, 71, 228, 121, 92, 48 },
+		{ 1.04, 146, 59, 84, 229, 123, 89, 38 }, -- у самого жерла
+		{ 1.4, 159, 60, 88, 226, 120, 103, 42 },
+		{ 1.7, 161, 44, 68, 207, 107, 88, 46 },
+		{ 1.88, 150, 28, 45, 180, 88, 52, 55 }, -- падает рядом с ней
+		{ 2.1, 122, 11, 26, 142, 63, 28, 61 },
+		{ 2.4, 101, 3, 21, PERCH - 2, SIDE - 6, 30, 59 },
 		{ 2.8, 91, -3, 21, PERCH - 2, SIDE - 16, 24, 58 },
 		{ 3.8, 84, -8, 21, PERCH + 40, 20, 8, 64 },
 	},
 }
+
+-- Выброс за спиной: бело-жёлтые клубы, на них читается силуэт. Глыбы вылетают из жерла и пролетают мимо камеры, пока она падает.
+local kit = Instance.new("Folder")
+kit.Name = "ArriveLava"
+local PALE, HOT = hex("FFF6C4"), hex("FFD23C")
+local puffs: { any } = {} -- часть, сдвиг вбок, высота, размер, задержка
+for i, p in { { 0, 14, 46, 0 }, { -21, 5, 26, 0.03 }, { 22, 7, 27, 0.02 }, { -17, 27, 32, 0.05 }, { 18, 29, 30, 0.06 }, { 1, 40, 30, 0.08 }, { -31, 18, 17, 0.07 }, { 32, 20, 16, 0.08 }, { -12, 46, 17, 0.1 }, { 15, 47, 15, 0.1 } } do
+	local part = Make.part(V3(1, 1, 1), CF(0, -500, 0), if i == 2 or i == 5 or i == 8 or i == 9 then HOT else PALE, kit, Enum.Material.Neon, Enum.PartType.Ball)
+	part.CastShadow = false
+	puffs[i] = { part, p[1], p[2], p[3], p[4] }
+end
+local rocks: { any } = {} -- часть, где и когда она у камеры
+for i = 1, 14 do
+	local s = 0.9 + (i * 7 % 5) * 0.42
+	local ember = i % 3 == 0
+	local part = Make.part(if ember then Vector3.one * s else V3(s * 1.7, s * 1.1, s * 1.4), CF(0, -500, 0), if ember then FIRE else hex("4A3550"), kit, if ember then Enum.Material.Neon else Enum.Material.SmoothPlastic, if ember then Enum.PartType.Ball elseif i % 3 == 1 then Enum.PartType.CornerWedge else Enum.PartType.Wedge)
+	part.CastShadow = false
+	rocks[i] = { part, V3(190 - (i % 7) * 6, 74 - i * 4.2, 46 + (i * 5 % 14) * 3.6), 1.66 + 0.032 * i }
+end
+local function erupt(c: any, t: number)
+	if not c.camera or t < OPEN - 0.05 or t > LEAP then
+		kit.Parent = nil
+		return
+	end
+	kit.Parent = Rig.root
+	local face = Path.frame(c.origin + PEAK[1] + 4, c.side * (PEAK[2] + 4), 98) * A(0, c.side * 2.45, 0)
+	for _, p in puffs do
+		local s = t - OPEN - p[5]
+		local size = p[4] * ease(s / 0.14) * (1 + 0.5 * math.max(0, s))
+		local fade = ease((t - DIVE - 0.12) / 0.4)
+		p[1].Size = Vector3.one * math.max(0.05, size * (1 - 0.6 * fade))
+		p[1].Transparency = fade
+		p[1].CFrame = if s > 0 and fade < 1 then face * CF(p[2], p[3] * ease(s / 0.2) + 16 * s, 12) else CF(0, -500, 0)
+	end
+	for i, r in rocks do
+		local s, T = t - (DIVE - 0.1), r[3] - (DIVE - 0.1)
+		local a = V3(PEAK[1] - 8, 84, PEAK[2] - 6)
+		local v = (r[2] - a) / T + V3(0, 45 * T, 0)
+		local q = a + v * s - V3(0, 45 * s * s, 0)
+		r[1].CFrame = if s > 0 and q.Y > -4 then Path.frame(c.origin + q.X, c.side * q.Z, q.Y) * A(s * (7 + i % 4 * 3), i, s * 5) else CF(0, -500, 0)
+	end
+end
 
 local function fly(u: number): (Vector3, Vector3)
 	local a, b, c, d = WAY[1], WAY[2], WAY[3], WAY[4]
@@ -78,7 +123,7 @@ function scene.pose(c: any, t: number, dt: number)
 	end
 	-- Крылья сложены: на жерле и в пике. Четвёртое число: поза вместо прежней.
 	local e = {}
-	for i, y in { 1.35, 1.1, 0.6 } do
+	for i, y in { 1.35 + 0.4 * (1 - open), 1.1 + 0.9 * (1 - open), 0.6 + 0.5 * (1 - open) } do -- в жерле плотнее
 		local z = if i == 1 then -0.12 else 0.06 * sin(t * 60 - i) * dive
 		e["WingL" .. i], e["WingR" .. i] = { 0.05, y, -z, shut }, { 0.05, -y, z, shut }
 	end
@@ -117,6 +162,7 @@ end
 function scene.touch(c: any, t: number, was: number)
 	local rig = c.rig
 	local K = rig.scale
+	erupt(c, t)
 	if now(t, was, WAKE) then
 		Sound.play("steam", 0.8)
 	end
@@ -169,6 +215,7 @@ function scene.air(c: any, u: number)
 	end
 end
 function scene.clear(c: any)
+	kit.Parent = nil
 	if c.rig then
 		c.rig.anim.move = nil
 	end

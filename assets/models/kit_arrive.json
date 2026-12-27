@@ -2,7 +2,7 @@
  "id": "kit_arrive",
  "kit": true,
  "assetId": 124040611261737,
- "mark": "0abcf39239f1",
+ "mark": "9caae4341018",
  "slots": {
   "Stone": "#E0A35C",
   "StoneM": "#C98A48",
@@ -14,7 +14,8 @@
   "Lapis": "#2F63EA",
   "Turq": "#24CFBD",
   "Gold": "#FFC72C",
-  "Cream": "#FFF7E2"
+  "Cream": "#FFF7E2",
+  "GlowCrack": "#FFF27A"
  },
  "props": {
   "arrive_plinth": {
@@ -46,6 +47,306 @@
     ]
    },
    "tris": 3615
+  },
+  "arrive_crust1": {
+   "size": [
+    21.89,
+    13.02,
+    17.56
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 887
+  },
+  "arrive_crust2": {
+   "size": [
+    19.91,
+    21.26,
+    12.78
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 563
+  },
+  "arrive_crust3": {
+   "size": [
+    10.93,
+    15.8,
+    14.82
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 168
+  },
+  "arrive_crust4": {
+   "size": [
+    9.62,
+    11.17,
+    9.67
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 59
+  },
+  "arrive_crust5": {
+   "size": [
+    10.04,
+    15.91,
+    14.85
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 143
+  },
+  "arrive_crust6": {
+   "size": [
+    10.51,
+    11.39,
+    4.58
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 136
+  },
+  "arrive_crust7": {
+   "size": [
+    10.55,
+    11.77,
+    14.33
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 154
+  },
+  "arrive_crust8": {
+   "size": [
+    9.39,
+    14.89,
+    9.37
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 156
+  },
+  "arrive_crust9": {
+   "size": [
+    8.46,
+    15.76,
+    9.34
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 120
+  },
+  "arrive_crust10": {
+   "size": [
+    7.82,
+    13.73,
+    15.99
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 444
+  },
+  "arrive_crust11": {
+   "size": [
+    8.54,
+    16.8,
+    16.72
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 497
+  },
+  "arrive_crust12": {
+   "size": [
+    10.68,
+    10.97,
+    10.94
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 316
+  },
+  "arrive_crust13": {
+   "size": [
+    8.41,
+    12.55,
+    8.28
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 120
+  },
+  "arrive_crust14": {
+   "size": [
+    8.41,
+    12.58,
+    8.28
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 112
+  },
+  "arrive_crack_Head": {
+   "size": [
+    9.96,
+    17.65,
+    11.23
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 249
+  },
+  "arrive_crack_Neck": {
+   "size": [
+    14.46,
+    9.82,
+    13.33
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 127
+  },
+  "arrive_crack_Chest": {
+   "size": [
+    16.91,
+    13.25,
+    11.77
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 195
+  },
+  "arrive_crack_Body": {
+   "size": [
+    15.42,
+    15.29,
+    12.86
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 352
+  },
+  "arrive_crack_LegFL2": {
+   "size": [
+    5.31,
+    9.46,
+    4.32
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 100
+  },
+  "arrive_crack_LegFR2": {
+   "size": [
+    4.93,
+    4.17,
+    6.06
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 74
   }
  }
 }

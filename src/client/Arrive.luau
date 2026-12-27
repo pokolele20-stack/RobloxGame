@@ -36,6 +36,7 @@ export type Sheet = {
 	fly: number,
 	least: number?, -- до какой доли скорости можно замедлить сани, обычно 0.14
 	roll: ((t: number) -> number)?, -- крен камеры
+	lens: ((c: any, at: CFrame, t: number) -> ())?, -- готовая камера этого кадра
 	turn: ((c: any, u: number) -> CFrame)?, -- доворот зверя в прыжке
 	arc: number?, -- на сколько прыжок выше прямой
 	travel: number, -- сколько проезжают сани за сцену: место одно и то же при любой скорости
@@ -410,6 +411,9 @@ function Arrive.view(mine: CFrame, fov: number, slow: boolean?): (CFrame, number
 	at *= CFrame.Angles(0, 0, math.asin(clamp(mine.RightVector.Y, -1, 1)) * (1 - weight))
 	lens = fov + (lens - fov) * weight
 	at *= CFrame.Angles(lift(at, lens, t) * weight, 0, 0)
+	if scene.lens then
+		(scene.lens :: any)(c, at, t)
+	end
 	return if scene.roll then at * CFrame.Angles(0, 0, scene.roll(t)) else at, lens
 end
 

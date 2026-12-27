@@ -2,7 +2,7 @@
  "id": "kit_arrive_candy",
  "kit": true,
  "assetId": 136490637069606,
- "mark": "3744ab3fa486",
+ "mark": "3b57a395d8be",
  "slots": {
   "Cream": "#FFF6E4",
   "Choc": "#7B4030",
@@ -28,13 +28,20 @@
   "GlowMint": "#86FFE6",
   "GlowPink": "#FF3E9D",
   "Cara": "#E8862A",
-  "CaraL": "#FFAE4A"
+  "CaraL": "#FFAE4A",
+  "MCream": "#F7D0A5",
+  "MChoc": "#A0582E",
+  "MMint": "#8CC591",
+  "MPink": "#F76E85",
+  "MWaffle": "#F7B455",
+  "MVio": "#B671B1",
+  "MRed": "#F14B40"
  },
  "props": {
   "arrive_cake": {
    "size": [
     100.31,
-    128.58,
+    118.58,
     94.54
    ],
    "nodes": {
@@ -44,7 +51,67 @@
      0.0
     ]
    },
-   "tris": 3377
+   "tris": 3047
+  },
+  "arrive_top": {
+   "size": [
+    22.27,
+    26.77,
+    23.32
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 365
+  },
+  "arrive_squash": {
+   "size": [
+    41.09,
+    19.96,
+    39.7
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 1315
+  },
+  "arrive_mirror": {
+   "size": [
+    87.22,
+    124.53,
+    84.78
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 3144
+  },
+  "arrive_mirror_cherry": {
+   "size": [
+    9.37,
+    13.9,
+    9.45
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 122
   },
   "arrive_cherry": {
    "size": [
@@ -63,9 +130,9 @@
   },
   "arrive_lake": {
    "size": [
-    68.51,
-    4.9,
-    159.82
+    78.19,
+    4.47,
+    171.2
    ],
    "nodes": {
     "Body": [
@@ -74,7 +141,7 @@
      0.0
     ]
    },
-   "tris": 495
+   "tris": 445
   }
  }
 }

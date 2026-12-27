@@ -1,6 +1,6 @@
 --!strict
 -- Въезд в сладости. Камера идёт над самой гладью карамельного озера, торт отражается в ней вниз головой. Из-за торта тянется щупальце и снимает вишню: в отражении её тоже не стало.
--- Кракен плюхается на место вишни, хвастается добычей, замечает сани, прячет вишню за спину и машет как ни в чём не бывало. Потом глотает её и прыгает следом.
+-- Кракен плюхается на верхний ярус, тот сплющивается, крем лезет в стороны. Хвастается добычей, замечает сани, прячет вишню за спину и машет как ни в чём не бывало, а хвостик торчит. Потом глотает её и прыгает следом.
 local Animator = require(script.Parent.Parent.Animator)
 local Path = require(script.Parent.Parent.Path)
 local Fx = require(script.Parent.Parent.Fx)
@@ -19,51 +19,46 @@ local WHITE, PINK, SYRUP = Color3.new(1, 1, 1), hex("FF62B4"), hex("E8862A")
 local GRAB, HOP, PLOP, WAKE, HIDE, LEAP = 1.06, 1.17, 1.48, 1.74, 1.86, 2.5
 local CAKE, SIDE = 220, 106
 local BASE = -5 -- низ торта
-local TOP = 108 -- где сидит: вершина торта ушла в щупальца
+local TOP = 100 -- где сидит: в сплющенном верхнем ярусе
+local EYE = V3(124, 134, 32) -- отсюда камера смотрит на него: d, высота, x
 local CHERRY = V3(1.5, 122.3, 0) -- низ вишни над полом торта
-local LAKE = { 122, 74, -2.6 }
+local LAKE = { 108, 78, -2.6 }
+local SMALL = 0.036 -- во сколько раз уменьшено отражение
+local MIRROR = 5 -- с какого предмета отражение
 local FACE = 2.35 -- поворот к камере
 
 local scene: any = {
 	big = "arrive_cake", spot = { CAKE, SIDE, BASE, 0.5 },
-	props = { { "arrive_lake", LAKE[1], LAKE[2], LAKE[3], -0.1 }, { "arrive_cherry", CAKE, SIDE, BASE + CHERRY.Y, 0.5 } },
+	props = {
+		{ "arrive_lake", LAKE[1], LAKE[2], LAKE[3], -0.25 }, { "arrive_cherry", CAKE, SIDE, BASE + CHERRY.Y, 0.5 },
+		{ "arrive_top", CAKE, SIDE, BASE, 0.5 }, { "arrive_squash", CAKE, SIDE, -500, 0.5 },
+		{ "arrive_mirror", CAKE, SIDE, -500, 0.5, 124.5 * SMALL }, { "arrive_mirror_cherry", CAKE, SIDE, -500, 0.5, 13.9 * SMALL },
+	},
 	perch = { CAKE, SIDE },
 	time = 3.8, back = 2.8, leap = LEAP, fly = 1.3, arc = 12, wake = WAKE + 0.02, travel = 132,
 	keys = {
 		{ 0, -20, 0, 17, 120, 10, 14, 64 },
-		{ 0.35, 8, 14, 13, 186, 74, 24, 65 },
-		{ 0.65, 46, 45, 6, CAKE, SIDE - 2, 26, 67 }, -- над самой гладью
-		{ 0.95, 74, 52, 7, CAKE, SIDE, 40, 65 },
-		{ 1.25, 98, 47, 32, CAKE, SIDE, 98, 45 },
-		{ 1.6, 107, 34, 68, CAKE, SIDE - 3, 122, 29 },
-		{ 2.0, 105, 25, 78, CAKE, SIDE - 3, 124, 28 },
-		{ 2.4, 99, 16, 70, CAKE - 4, SIDE - 8, 122, 37 },
-		{ 2.8, 92, 6, 48, CAKE - 22, SIDE - 30, 104, 54 },
+		{ 0.35, 8, 34, 11, 190, 90, 12, 69 },
+		{ 0.65, 34, 58, 8.5, CAKE, SIDE, 4, 73 }, -- над самой гладью: торт и отражение поровну
+		{ 0.95, 58, 64, 8, CAKE, SIDE, 14, 73 },
+		{ 1.25, 84, 62, 34, CAKE, SIDE, 84, 54 },
+		{ 1.6, 108, 46, 92, CAKE, SIDE, 110, 40 },
+		{ 1.95, EYE.X, EYE.Z, EYE.Y, CAKE, SIDE, 113, 33 }, -- чуть сверху: за ним леденцы и дорога, а не пустое небо
+		{ 2.2, EYE.X, EYE.Z - 4, EYE.Y + 2, CAKE, SIDE, 113, 33 },
+		{ 2.45, 117, 20, 118, CAKE - 4, SIDE - 6, 114, 42 },
+		{ 2.8, 98, 6, 64, CAKE - 22, SIDE - 30, 100, 56 },
 		{ 3.8, 84, -8, 21, CAKE, 20, 8, 64 },
 	},
 }
 
--- Отражение: полосы на глади. Каждая это пояс торта: от какой высоты до какой, половина ширины, цвет.
-local BANDS: { { any } } = {
-	{ 0, 4, 46, "FFCB6B" }, { 4, 17, 39, "7B4030" }, { 17, 33, 38, "FFF6E4" }, { 33, 46, 30, "5CE5C6" }, { 46, 59, 29, "FFF6E4" }, { 59, 70, 21, "F0AE5E" }, { 70, 82, 21, "7B4030" },
-	{ 82, 92, 15, "9C66F7" }, { 92, 101, 14, "FFF6E4" }, { 101, 107, 9, "F52C4C" }, { 107, 116, 9, "FFF6E4" }, { 116, 122, 5, "FFF6E4" }, { 122, 131, 5, "F52C4C" },
-}
-local SHORT = 0.6 -- отражение короче самого торта: иначе вишня ушла бы под нижний край кадра
+-- Отражение: торт вверх ногами, уменьшенный в SMALL раз у самой камеры. Лучи к нему те же, что к настоящему отражению под гладью, а земля его не закрывает.
 local kit = Instance.new("Folder")
 kit.Name = "ArriveMirror"
-local strips: { any } = {}
-for i, b in BANDS do
-	local n = if i <= 7 then 4 else 3
-	for k = 1, n do
-		local part = Make.part(V3(1, 0.1, 1), CF(0, -500, 0), hex(b[4]):Lerp(SYRUP, 0.16), kit)
-		part.CastShadow = false
-		table.insert(strips, { part = part, a = b[1] + (b[2] - b[1]) * (k - 1) / n, b = b[1] + (b[2] - b[1]) * k / n, w = b[3], off = 0, cherry = i == #BANDS })
-	end
-	if i <= 6 then -- малиновый сироп
-		local part = Make.part(V3(1, 0.1, 1), CF(0, -500, 0), PINK:Lerp(SYRUP, 0.1), kit)
-		part.CastShadow = false
-		table.insert(strips, { part = part, a = b[1], b = b[2], w = 7, off = -0.3 * b[3], up = 0.06 })
-	end
+local glints: { Part } = {}
+for i = 1, 9 do
+	local part = Make.part(V3(1, 0.02, 0.05), CF(0, -500, 0), if i % 3 == 0 then WHITE else hex("FFD08A"), kit, Enum.Material.Neon)
+	part.CastShadow = false
+	glints[i] = part
 end
 
 -- Кость щупальца R и такая же слева.
@@ -92,7 +87,7 @@ function scene.pose(c: any, t: number, dt: number)
 	local reach = hill(t, GRAB - 0.34, GRAB - 0.02, GRAB + 0.04, HOP + 0.22)
 	local q = t * 2 * math.pi
 	if anim.gaze then -- смотрит в камеру: сани далеко внизу, за ними он уткнулся бы лицом в торт
-		anim.gaze.at = Path.frame(c.origin + 104, c.side * 20, 96).Position
+		anim.gaze.at = Path.frame(c.origin + EYE.X, c.side * EYE.Z, EYE.Y).Position
 	end
 	anim.crouch, anim.clasp = 0, nil
 	anim.tweak = function(o: any)
@@ -106,7 +101,7 @@ function scene.pose(c: any, t: number, dt: number)
 	end
 	local e = {}
 	-- Нижние щупальца обнимают торт, на посадке разлетаются.
-	local hug = 0.75 * up - 0.5 * hit
+	local hug = 0.95 * up - 0.6 * hit
 	local sway = 0.08 * sin(q * 0.8)
 	both(e, "A", "", -hug, 0, 0)
 	both(e, "A", "2", -0.35 * up + sway, 0, 0)
@@ -133,61 +128,74 @@ function scene.pose(c: any, t: number, dt: number)
 	c.yaw = yaw
 	local rise = ease((t - 0.66) / (GRAB - 0.66))
 	local behind = 24 * (1 - up) - 7 * up
-	local y = 28 + 66 * rise + (TOP - 94) * up + 60 * up * (1 - up)
+	local y = 28 + 66 * rise + (TOP - 94) * up + 64 * up * (1 - up) - 5.5 * wob
 	local at = Path.frame(CAKE + c.origin, c.side * SIDE, 0) * A(0, yaw, 0) * CF(-c.side * 9 * (1 - up), 0, behind)
 	c.d, c.x, c.up = CAKE + c.origin, c.side * SIDE, TOP
 	Animator.step(rig, dt, at * CF(0, y, 0), "idle", 0)
-	-- Вишня: на торте, потом в завитке.
+	-- Верхний ярус проваливается, на его месте валик крема. Пружинит вместе с хозяином.
+	local cake = Path.frame(c.origin + CAKE, c.side * SIDE, BASE, true) * A(0, c.side * 0.5, 0)
+	local push = ease((t - PLOP + 0.05) / 0.07)
+	c.props[3]:place(if push < 1 then cake * CF(0, -19 * push, 0) else CF(0, -500, 0))
+	c.props[4]:place(if push > 0.3 then cake * CF(0, -9 * (1 - ease((t - PLOP + 0.02) / 0.09)) - 3 * wob + 1.5 * ease((t - LEAP) / 0.1), 0) * A(0.03 * wob, 0, 0.05 * wob) else CF(0, -500, 0))
+	-- Вишня: на торте, потом в завитке, потом за головой, видно только хвостик.
 	local cherry = c.props[2]
 	if cherry then
 		local rest = Path.frame(c.origin + CAKE, c.side * SIDE, BASE, true) * A(0, c.side * 0.5, 0) * CF(CHERRY)
 		local held = CF(tip(rig) - V3(0, 3.6, 0)) * A(0, c.side * 0.5, 0.35 * sin(q * 3.2 - 0.6) * brag)
+		if hide > 0 then
+			local crown = rig:node("Crown").Position
+			local eye = Path.frame(c.origin + EYE.X, c.side * EYE.Z, EYE.Y).Position
+			local away = ((crown - eye) * V3(1, 0, 1)).Unit
+			local where = crown + away * 9 + V3(0, -5 + 1.2 * sin(q * 1.7) * hello, 0) - away:Cross(V3(0, 1, 0)) * 10
+			held = held:Lerp(CF(where) * CFrame.lookAlong(Vector3.zero, away).Rotation * A(0, 0, 0.3 + 0.22 * sin(q * 3.4)), hide)
+		end
 		local k = ease((t - GRAB) / 0.09)
 		c.cherry = rest:Lerp(held, k)
 		cherry:place(c.cherry)
 	end
 end
 
-local function mirror(c: any, t: number)
-	local show = c.camera and t > 0.12 and t < 1.5
+-- Отражение и блики. Волна мягкая: картинка целиком дышит и качается, от рывка щупальца сильнее.
+function scene.lens(c: any, cam: CFrame, t: number)
+	local cake, cherry = c.props[MIRROR], c.props[MIRROR + 1]
+	local eye = cam.Position
+	local level = Path.frame(c.origin + LAKE[1], c.side * LAKE[2], LAKE[3] + 1, true).Y
+	local show = c.camera and t > 0.42 and t < 1.42 and eye.Y - level > 5
+	local clear = 0.24 + 0.76 * max(1 - ease((t - 0.42) / 0.2), ease((t - 1.14) / 0.26))
+	kit.Parent = if show then Rig.root else nil
+	local root = Path.frame(c.origin + CAKE, c.side * SIDE, BASE, true) * A(0, c.side * 0.5, 0)
+	local jolt = if t > GRAB then exp(-(t - GRAB) * 5) else 0
+	local wave = (0.004 + 0.02 * jolt) * sin(t * 13)
+	for _, prop in { cake, cherry } do
+		if prop then
+			prop.direct = true -- сразу, без очереди: камера этого кадра уже готова
+			local hide = not show or prop == cherry and t > GRAB + 0.04
+			local at = if hide then CF(0, -500, 0) else CF(eye + (root.Position - eye) * SMALL) * root.Rotation * A(0, 0, wave)
+			prop.model.Parent = if hide then nil else Rig.root
+			for _, part in prop.model:GetDescendants() do
+				if part:IsA("BasePart") then
+					part.Transparency, part.CastShadow = clear, false
+				end
+			end
+			prop:place(at)
+		end
+	end
 	if not show then
-		kit.Parent = nil
 		return
 	end
-	kit.Parent = Rig.root
-	local eye = (workspace.CurrentCamera :: Camera).CFrame.Position
-	local foot = Path.frame(c.origin + CAKE, c.side * SIDE, 0, true).Position
-	local lake = Path.frame(c.origin + LAKE[1], c.side * LAKE[2], LAKE[3], true) * A(0, -c.side * 0.1, 0)
-	local level = lake.Y + 1.15
-	local h = max(2, eye.Y - level)
-	local from = V3(eye.X, level, eye.Z)
-	local flat = V3(foot.X, level, foot.Z) - from
-	local far, dir = flat.Magnitude, flat.Unit
-	-- Рябь: тихая, а от рывка щупальца идёт волной.
-	local jolt = if t > GRAB then exp(-(t - GRAB) * 3) else 0
-	for i, s in strips do
-		local near = far - 30
-		local s0, s1 = near * h / (h + (s.a + 2.6) * SHORT), near * h / (h + (s.b + 2.6) * SHORT)
-		local mid = (s0 + s1) / 2
-		local k = mid / near
-		local at = from + dir * mid
-		local own = lake:PointToObjectSpace(at)
-		local u = own.Z / 68
-		local room = if math.abs(u) < 1 then 28 * math.sqrt(1 - u * u) else 0
-		local wide = min(s.w * k, room - math.abs(own.X) * 0.9)
-		if wide < 0.4 or s.cherry and t > GRAB + 0.05 then
-			s.part.CFrame = CF(0, -500, 0)
-		else
-			local wob = (0.05 + 0.16 * jolt) * wide * sin(i * 1.9 - t * 9) + 0.25 * sin(i * 2.7 + t * 6)
-			local dash = 1 - (0.06 + 0.2 * jolt) * (1 + sin(i * 2.3 + t * 8))
-			s.part.Size = V3(2 * wide * dash, 0.1, max(0.12, (s0 - s1) * (0.97 - 0.3 * jolt)))
-			s.part.CFrame = CFrame.lookAlong(at, dir) * CF(wob + s.off * k, (s.up or 0) + 0.001 * i, 0)
-		end
+	local flat = V3(root.X - eye.X, 0, root.Z - eye.Z)
+	local dir, side = flat.Unit, V3(-flat.Unit.Z, 0, flat.Unit.X)
+	for i, part in glints do
+		local far = 11 + (i * 13 + t * 9) % 96
+		local p = V3(eye.X, level, eye.Z) + dir * far + side * ((i * 7 % 9 - 4) * 0.055 * far + sin(t * 3 + i) * 1.5)
+		local k = SMALL * 0.8
+		part.Size = V3(far * (0.1 + 0.05 * sin(i * 2 + t * 5)) * k, 0.002, 0.45 * k * (1 + far * 0.02))
+		part.Transparency = 0.35 + 0.65 * ease((clear - 0.24) / 0.6)
+		part.CFrame = CFrame.lookAlong(eye + (p - eye) * k, dir)
 	end
 end
 
 function scene.touch(c: any, t: number, was: number)
-	mirror(c, t)
 	local rig = c.rig
 	if now(t, was, 0.7) then
 		Sound.play("vine", 0.8)
@@ -258,8 +266,13 @@ function scene.air(c: any, u: number)
 	e.TentBR = { 0, 1.1 * toss, 0.2 * toss }
 	anim.extra = e
 end
-function scene.clear(_c: any)
+function scene.clear(c: any)
 	kit.Parent = nil
+	for i = MIRROR, MIRROR + 1 do
+		if c.props[i] then
+			c.props[i].direct = nil
+		end
+	end
 end
 function scene.land(c: any)
 	c.rig.anim.tweak, c.rig.anim.extra = nil, nil
