@@ -247,12 +247,7 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	-- Первый заезд везёт взятая взаймы легендарная упряжка: видно, к чему идти.
 	party = crew or Party.new(Party.parse(if intro then HERO_TEAM elseif guest then (pair :: any).team else Env.player:GetAttribute("Team") :: string?), if intro then "sled_husky" elseif guest then (pair :: any).sled or "sled_start" else (Env.player:GetAttribute("Sled") :: string?) or "sled_start");
 	(party :: any).loud = true
-	local top = 0
-	for _, p in party.pets do
-		top = math.max(top, p.rig.height)
-	end
-	local big, long = math.clamp((top - 7) / 7, 0, 1), math.clamp(((party :: any).length - 40) / 110, 0, 1)
-	tall, away = 14 * big + 15 * long, 9 * big + 14 * long
+	tall, away = (party :: any):view()
 	local event = not intro and ((Workspace:GetAttribute("YetiEvent") :: number?) or 0) > Workspace:GetServerTimeNow()
 	bigger = if event then 1.25 else 1
 	Guard.spawn(start, bigger)

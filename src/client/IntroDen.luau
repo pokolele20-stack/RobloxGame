@@ -49,11 +49,11 @@ function Den.build()
 	end
 	put("sled_husky", 24, 0, 52, 2.4, 0.5)
 	put("sled_start", -26, 2, 46, 0.6, -0.4)
-	put("lantern", -19, 0, 27, 0.4)
+	put("lantern", -20.5, 0, 22, 0.4)
 	put("lantern", 18, 0, 57, 2)
 	put("chest", -22, 0, 36, -2.6)
 	put("flag", -26, 0, 33, 1)
-	for _, l in { { -19, 8, 27, 30, "FFB14A", 1.5 }, { 18, 8, 57, 30, "FFB14A", 1.4 }, { -6, 12, 18, 30, "FFC98A", 1 }, { -9, 30, 33, 46, "9FEBFF", 1.2 } } :: { { any } } do
+	for _, l in { { -20, 8, 21, 30, "FFB14A", 1.5 }, { 18, 8, 57, 30, "FFB14A", 1.4 }, { -6, 12, 18, 30, "FFC98A", 1 }, { -9, 30, 33, 46, "9FEBFF", 1.2 } } :: { { any } } do
 		local spot = Make.anchor(L * CF(l[1], l[2], l[3]), f)
 		local lamp = Instance.new("PointLight")
 		lamp.Range, lamp.Color, lamp.Brightness, lamp.Parent = l[4], Color3.fromHex(l[5]), l[6], spot

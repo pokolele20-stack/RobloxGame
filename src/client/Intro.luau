@@ -14,6 +14,13 @@ local Kit = require(script.Parent.IntroKit)
 local Den = require(script.Parent.IntroDen)
 local Reel = require(script.Parent.IntroReel)
 local Story = require(script.Parent.IntroStory)
+local Heist = require(script.Parent.IntroHeist)
+
+local Controls = require(script.Parent.Controls)
+local Make = require(script.Parent.Make)
+local Path = require(script.Parent.Path)
+local LANE = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Balance")).LANE
+local Input = game:GetService("UserInputService")
 
 local Intro = { active = false }
 local V2, V3, CF, A = Vector2.new, Vector3.new, CFrame.new, CFrame.Angles
@@ -24,7 +31,7 @@ local cast: any = nil
 local party: any = nil
 local gui: any = {}
 local clock, now, t = 0, 1, 0
-Intro.q = 0
+Intro.q, Intro.auto = 0, false
 
 ---------------------------------------------------------------------------
 -- Камера
@@ -44,7 +51,8 @@ end
 ---------------------------------------------------------------------------
 -- Сцены
 ---------------------------------------------------------------------------
-type Scene = { time: number, enter: (() -> ())?, play: (t: number, dt: number) -> () }
+-- play возвращает true, когда сцена кончилась; time: сколько она идёт, если длина у неё одна.
+type Scene = { time: number?, enter: (() -> ())?, play: (t: number, dt: number) -> boolean }
 
 -- 1. Хватка. Полный ход, прыжок, время вязнет и встаёт.
 local GRAB = { { 0, -2.6, 1 }, { 1.7, -0.9, 1 }, { 2.3, -0.42, 0.55 }, { 3, -0.2, 0.2 }, { 3.9, -0.03, 0.14 }, { 4.3, 0, 0 } }
@@ -67,8 +75,8 @@ local BACK_CAM: { Key } = {
 	{ t = 0.85, p = V3(-20, 15, -262), l = V3(8, 8, -190), f = 68, r = -0.06, on = "world" },
 	{ t = 1.3, p = V3(16, 18, -178), l = V3(60, 7, -172), f = 70, r = -0.05, on = "world" },
 	{ t = 1.75, p = L0 * V3(2, 13, -46), l = L0 * V3(0, 10, 10), f = 68, on = "world" },
-	{ t = 2.2, p = L0 * V3(5, 8.6, -16), l = L0 * V3(-1, 8.6, 26), f = 64, on = "world" },
-	{ t = 2.75, p = L0 * V3(5.5, 7, -3), l = L0 * V3(-1.5, 8.4, 30), f = 62, on = "world" },
+	{ t = 2.2, p = L0 * V3(2, 8.6, -18), l = L0 * V3(-3, 8.4, 26), f = 64, on = "world" },
+	{ t = 2.75, p = L0 * V3(1.5, 7, -6), l = L0 * V3(-5, 7.6, 30), f = 62, on = "world" },
 }
 local function shown(root: CFrame, keys: { Key }, at: number, hand: number)
 	film(keys, at, Story.base(Intro.q), root, hand)
@@ -79,6 +87,298 @@ local function say(text: string?)
 	gui.words.Text = text or ""
 end
 
+---------------------------------------------------------------------------
+-- Кнопки
+---------------------------------------------------------------------------
+Intro.hold = false
+local pressed, turned = false, 0
+-- Что нажать: на сенсоре сама кнопка, на клавиатуре и геймпаде клавиша. kind: hold, tap, steer.
+local hint: { kind: string, frame: Frame, scale: UIScale, caps: { GuiObject }, since: number }? = nil
+local function ask(kind: string?, text: string?)
+	local old = hint
+	if old and old.kind == kind then
+		return
+	elseif old then
+		old.frame:Destroy()
+		hint = nil
+	end
+	if not kind then
+		return
+	end
+	local how = Controls.device()
+	local f = Ui.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, gui.frame)
+	local caps: { GuiObject } = {}
+	local scale
+	if kind == "steer" and how == "touch" then
+		for side = -1, 1, 2 do
+			local b = Ui.button(f, if side < 0 then "<" else ">", UDim2.new(0.5 + side * 0.4, 0, 1, -28), UDim2.fromOffset(120, 120), Ui.C.yellow, function()
+				turned = side
+			end, { anchor = V2(0.5, 1), px = 64 })
+			table.insert(caps, b.frame)
+		end
+		scale = Ui.scale(f)
+	else
+		local names = if kind == "still" then {} elseif kind == "steer" then (if how == "pad" then { "L" } else { "A", "D" }) elseif how == "touch" then {} elseif how == "pad" then { "A" } else { "Space" }
+		local wide = 0
+		for _, name in names do
+			wide += math.max(56, Ui.wide(name, 26) + 34) + 8
+		end
+		local w = Ui.wide(text or "", 30) + 68 + wide
+		local board = Ui.panel(f, UDim2.new(0.5, 0, 1, -34), UDim2.fromOffset(w, 84), Ui.C.yellow, V2(0.5, 1))
+		scale = Ui.scale(board, 0.8)
+		Ui.tween(scale, 0.16, { Scale = 1 })
+		local x = 28
+		for _, name in names do
+			local size = math.max(56, Ui.wide(name, 26) + 34)
+			local key = Ui.panel(board, UDim2.fromOffset(x, 11), UDim2.fromOffset(size, 54), Ui.WHITE)
+			Ui.text(key, name, UDim2.new(), UDim2.new(1, 0, 1, -5), 26, { color = Ui.INK })
+			table.insert(caps, key)
+			x += size + 8
+		end
+		Ui.text(board, text or "", UDim2.fromOffset(x + 6, 0), UDim2.new(0, w, 1, -8), 30, { color = Ui.INK, align = Enum.TextXAlignment.Left })
+	end
+	hint = { kind = kind, frame = f, scale = scale, caps = caps, since = clock }
+end
+-- call: игрок не понял, подсказка качается.
+local function nudge(call: boolean)
+	local n = hint
+	if not n then
+		return
+	end
+	local t = clock - n.since
+	if t > 0.2 then
+		n.scale.Scale = if call then 1 + 0.09 * math.abs(math.sin(clock * 5)) else 1
+	end
+	if n.kind ~= "hold" or not Intro.hold then
+		for i, key in n.caps do
+			if key.Size.Y.Offset < 60 then
+				key.Position = UDim2.fromOffset(key.Position.X.Offset, if math.sin(clock * 6 + i * math.pi) > 0.2 then 15 else 10)
+			end
+		end
+	end
+end
+local KEYS: { [Enum.KeyCode]: number } = {
+	[Enum.KeyCode.A] = -1, [Enum.KeyCode.Left] = -1, [Enum.KeyCode.DPadLeft] = -1, [Enum.KeyCode.D] = 1, [Enum.KeyCode.Right] = 1, [Enum.KeyCode.DPadRight] = 1,
+	[Enum.KeyCode.Space] = 0, [Enum.KeyCode.W] = 0, [Enum.KeyCode.Up] = 0, [Enum.KeyCode.ButtonA] = 0, [Enum.KeyCode.E] = 0,
+}
+local links: { RBXScriptConnection } = {}
+local function listen()
+	table.insert(links, Input.InputBegan:Connect(function(input: InputObject, used: boolean)
+		local touch = input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1
+		if used or not touch and not KEYS[input.KeyCode] then
+			return
+		end
+		Intro.hold, pressed = true, true
+		if touch then
+			turned = if input.Position.X < Env.camera().ViewportSize.X / 2 then -1 else 1
+		elseif KEYS[input.KeyCode] ~= 0 then
+			turned = KEYS[input.KeyCode]
+		end
+	end))
+	table.insert(links, Input.InputEnded:Connect(function(input: InputObject)
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 or KEYS[input.KeyCode] then
+			Intro.hold = false
+		end
+	end))
+	table.insert(links, Input.InputChanged:Connect(function(input: InputObject)
+		if input.KeyCode == Enum.KeyCode.Thumbstick1 and math.abs(input.Position.X) > 0.5 then
+			turned = math.sign(input.Position.X)
+		end
+	end))
+end
+function Intro.press(side: number) -- проверки нажимают без клавиатуры
+	pressed, turned = true, side
+end
+
+-- 3. Кража. Держишь кнопку, крадёшься; йети шевелится, замри. Проиграть нельзя.
+local STIRS, PACE = { 3.4, 7.2, 11 }, 3.5
+local h: any = nil -- состояние кражи для IntroHeist
+local v, idle, seen, caught, wait, leave = 0, 0, 0, 0, 0, 0
+local HUSH = 3.1 -- уходит, оборачивается, палец к губам
+local function sneak(at: number, dt: number): boolean
+	h.b += dt
+	h.stir, h.frost, h.still = nil, 0, 0
+	if h.w <= 0 and h.s < Heist.NEAR then
+		idle = if Intro.hold then 0 else idle + dt
+		local auto = idle > 10 or idle > 0.6 and Intro.auto
+		local go = Intro.hold or auto
+		if seen > 0 and wait < Heist.STIR then
+			-- Йети шевелится. Не отпустил: стал снеговиком.
+			wait += dt
+			h.stir = { kind = seen, e = wait }
+			if auto and wait > 0.35 then
+				go = false
+			end
+			if caught == 0 and go and wait > Heist.TELL + 0.22 and wait < Heist.CALM then
+				caught = 0.001
+			end
+			if caught > 0 then
+				caught += dt
+				go = false
+				h.frost = ease(caught / 0.14)
+				if wait > Heist.CALM - 0.05 and caught < 1.5 then
+					wait = Heist.CALM - 0.05 -- присматривается
+				end
+			end
+		else
+			if caught > 0 then
+				caught = math.min(caught, 1.9) + dt
+				h.frost = 1 - ease((caught - 1.9) / 0.3)
+				go = go and caught > 2.3
+				if caught > 2.4 then
+					caught = 0
+				end
+			end
+			if seen < #STIRS and h.s > STIRS[seen + 1] then
+				seen += 1
+				wait = 0
+			end
+		end
+		v += math.clamp((if go then PACE else 0) - v, -dt * 16, dt * 9)
+		h.s = math.min(h.s + v * dt, Heist.NEAR)
+		h.still = 1 - math.clamp(v / 1.5, 0, 1)
+		pressed = false
+		if h.s >= Heist.NEAR then
+			h.s, v, wait = Heist.NEAR, 0, 0
+		end
+	elseif h.w < Heist.SWAP then
+		wait += dt
+		if h.w > 0 or pressed or wait > 2.6 or Intro.auto then
+			h.w = math.min(h.w + dt, Heist.SWAP)
+			h.s = if h.w < Heist.POP then Heist.NEAR else Heist.POPPED
+		end
+	else
+		leave += dt
+		h.s = Heist.POPPED + (Heist.STEAL - Heist.POPPED) * ease(leave / 2)
+		h.face = math.clamp((leave - 1.05) / 0.75, 0, 1) - math.clamp((leave - HUSH + 0.75) / 0.6, 0, 1)
+		h.l = h.face
+		h.hush = math.clamp((leave - 1.75) / 0.3, 0, 1) - math.clamp((leave - HUSH + 0.7) / 0.25, 0, 1)
+		h.calm = 1 - ease((leave - HUSH + 1) / 1)
+	end
+	return leave >= HUSH
+end
+local SNEAK_CAM: { Key } = { -- по пройденному пути
+	{ t = 0, p = L0 * V3(1.5, 7, -6), l = L0 * V3(-5, 7.6, 30), f = 62, on = "world" },
+	{ t = 6.5, p = L0 * V3(1, 5.8, 3.4), l = L0 * V3(-7.6, 5.8, 26), f = 58, on = "world" },
+	{ t = Heist.NEAR, p = L0 * V3(-1.6, 4.6, 13.4), l = L0 * V3(-10.6, 4.1, 23.4), f = 54, on = "world" },
+}
+local SWAP_CAM: { Key } = {
+	{ t = 0, p = L0 * V3(-1.6, 4.6, 13.4), l = L0 * V3(-10.6, 4.1, 23.4), f = 54, on = "world" },
+	{ t = 0.9, p = L0 * V3(-4.4, 3.7, 17.2), l = L0 * V3(-11.8, 3.5, 22.2), f = 50, on = "world" },
+	{ t = 1.9, p = L0 * V3(-4, 3.9, 16.4), l = L0 * V3(-11.8, 3.6, 21.6), f = 50, on = "world" },
+	{ t = 2.9, p = L0 * V3(-4.6, 4.7, 17), l = L0 * V3(-12, 4.7, 19.8), f = 48, on = "world" },
+	{ t = 3.7, p = L0 * V3(-5.4, 5.4, 12), l = L0 * V3(-13.2, 2.8, 20.6), f = 52, on = "world" },
+	{ t = 4.8, p = L0 * V3(-3.4, 5.2, 11), l = L0 * V3(-8.6, 4.4, 24), f = 52, on = "world" },
+	{ t = 5.7, p = L0 * V3(-3, 5, 9.5), l = L0 * V3(-8.6, 4.6, 24), f = 52, on = "world" },
+}
+local LEAVE_CAM: { Key } = {
+	{ t = 0, p = L0 * V3(-3, 5, 9.5), l = L0 * V3(-8.6, 4.6, 24), f = 52, on = "world" },
+	{ t = 1.3, p = L0 * V3(-6.4, 4.4, 1), l = L0 * V3(-10.2, 4.4, 16), f = 52, on = "world" },
+	{ t = HUSH, p = L0 * V3(-7.2, 4.2, 2), l = L0 * V3(-10.4, 4.4, 16), f = 48, on = "world" },
+}
+-- 4. Проснулся. История идёт вперёд от q = -12 своим ходом.
+local WAKE = { { 0, -12, 1 }, { 4.85, -7.15, 1 } }
+local WAKE_CAM: { Key } = {
+	{ t = 0, p = L0 * V3(-7.2, 4.2, 2), l = L0 * V3(-10.4, 4.4, 16), f = 48, on = "world" },
+	{ t = 0.6, p = L0 * V3(-6.4, 5, 12), l = L0 * V3(-6.4, 5.6, 25), f = 46, on = "world" },
+	{ t = 1.6, p = L0 * V3(-5.6, 5.4, 11.4), l = L0 * V3(-6, 7, 25), f = 47, on = "world" },
+	{ t = 2.4, p = L0 * V3(-15.6, 4.8, 2.6), l = L0 * V3(-5.6, 7, 24), f = 56, on = "world" },
+	{ t = 3.3, p = L0 * V3(-15.8, 4.4, 1.6), l = L0 * V3(-5.4, 7.6, 24), f = 57, on = "world" },
+	{ t = 4, p = L0 * V3(-15.4, 4, -3), l = L0 * V3(-4.4, 9, 24), f = 64, on = "world" },
+	{ t = 4.85, p = L0 * V3(-15.2, 4, -5.4), l = L0 * V3(-4, 9, 24), f = 64, on = "world" },
+}
+-- 5. Бегство. От пещеры до саней.
+local FLEE = { { 0, -7.15, 1 }, { 4.15, -3, 1 } }
+local FLEE_CAM: { Key } = {
+	{ t = 0, p = L0 * V3(-15.2, 4, -5.4), l = L0 * V3(-4, 9, 24), f = 64, on = "world" },
+	{ t = 0.4, p = L0 * V3(-6, 3.4, -15), l = L0 * V3(-4, 6, 8), f = 64, on = "world" },
+	{ t = 1, p = V3(-9.5, 1.6, 4.5), l = V3(5, 2.6, -2.4), f = 62, r = 0.04, on = "hero" },
+	{ t = 1.75, p = V3(-9.5, 1.8, 8), l = V3(6, 5.4, -8.6), f = 66, r = -0.03, on = "hero" },
+	{ t = 2.4, p = V3(-10, 2.4, 9.5), l = V3(4, 4, -6), f = 66, on = "hero" },
+	{ t = 2.85, p = V3(-12, 0.5, 9), l = V3(3, 1, -4), f = 64, on = "hero" },
+	{ t = 3.2, p = V3(-13, 5, -176), l = V3(12, 7, -192), f = 66, on = "world" },
+	{ t = 3.75, p = V3(-17, 4, -207), l = V3(4, 7, -190), f = 64, on = "world" },
+	{ t = 4.15, p = V3(-15.5, 3.4, -222), l = V3(3, 6, -194), f = 64, on = "world" },
+}
+-- 6. Снова хватка. Время вязнет и ждёт, куда свернёт игрок; не нажал, сани уходят сами.
+local AGAIN = { { 0, -3, 1 }, { 1.5, -1.5, 1.05 }, { 2.5, -0.45, 0.8 }, { 3.1, -0.17, 0.12 }, { 5.6, -0.03, 0.02 } }
+local WAITS = 5.4
+local AGAIN_CAM: { Key } = {
+	{ t = 0, p = V3(-15.5, 3.4, -22), l = V3(3, 6, 2), f = 64 },
+	{ t = 1.3, p = V3(-12, 2.4, -17), l = V3(2, 6.6, 9), f = 66, r = 0.05 },
+	{ t = 2.4, p = V3(-19, 3.4, -15), l = V3(3, 11, 5), f = 68, r = -0.04 },
+	{ t = 3.2, p = V3(-13.4, 7.4, -17), l = V3(-0.4, 7, 1.2), f = 64 },
+	{ t = 5.6, p = V3(-14, 7.6, -17.8), l = V3(-0.4, 7, 1.2), f = 64 },
+}
+local dodge: { at: number, q: number, from: CFrame, f: number }? = nil
+local arrows: Folder? = nil
+local DODGE = 1.9 -- столько истории после мига хватки, потом ведёт игрок
+-- Стрелки на снегу по обе стороны от саней.
+local function mark(on: boolean)
+	if on and not arrows then
+		local f = Instance.new("Folder")
+		f.Parent = cast.folder
+		for way = -1, 1, 2 do
+			for i = 0, 3 do
+				for s = -1, 1, 2 do
+					local at = Path.frame(Story.d(0) + 6 + i * 5.4, way * (6 + i * 3.8), 0.25) * A(0, -way * 0.6, 0)
+					local bar = Make.part(V3(1.5, 0.12, 5.6), at * CF(s * 1.7, 0, 0) * A(0, s * 0.75, 0), Color3.fromHex("FFC53A"), f)
+					bar.CastShadow = false
+				end
+			end
+		end
+		arrows = f
+	elseif not on and arrows then
+		arrows:Destroy()
+		arrows = nil
+	end
+end
+-- Камера заезда за санями: сюда приходит последний кадр, поэтому руль перенимается без склейки.
+local function chase(q: number): (Vector3, Vector3)
+	local tall, away = Party.view(party)
+	local x = Story.x(q)
+	return V3(x * 0.62, 24 + tall, 29 + away), V3(x * 0.5, 1, -45 + tall * 0.35)
+end
+local function again(at: number, dt: number): boolean
+	local d = dodge
+	if not d then
+		Intro.q = Kit.clock(AGAIN, at)
+		if at < 2.6 then
+			turned = 0
+		end
+		mark(at > 2.7)
+		if at > 2.7 then
+			ask("steer", L.t("l_steer"))
+			nudge(at > 4)
+		end
+		if turned ~= 0 or at > WAITS or Intro.auto and at > 3.9 then
+			Story.side = if turned ~= 0 then turned else -1
+			ask(nil)
+			mark(false)
+			local cam = Env.camera()
+			d = { at = at, q = Intro.q, from = Story.base(Intro.q):ToObjectSpace(cam.CFrame), f = cam.FieldOfView }
+			dodge = d
+		end
+		local root = Story.show(cast, Intro.q)
+		shown(root, AGAIN_CAM, at, if at > 3 then 0.4 else 1)
+		return false
+	end
+	-- Время разгоняется от нажатия, камера отъезжает вбок и встаёт за сани.
+	local since = at - d.at
+	Intro.q = math.min(d.q + (if since < 0.4 then 0.25 * since + 0.75 * since * since / 0.8 else 0.25 * since + 0.75 * (since - 0.2)), DODGE)
+	Story.show(cast, Intro.q)
+	local q = Intro.q
+	local side = Story.side
+	local p1, l1 = chase(q)
+	local eye, aim = d.from.Position, d.from.Position + d.from.LookVector * 20
+	local keysP = { { 0, eye }, { 0.5, V3(-23, 13, -29) }, { 1.05, V3(-27, 27, -8) }, { DODGE - d.q, p1 } }
+	local keysL = { { 0, aim }, { 0.5, V3(side * 9, 4, 8) }, { 1.05, V3(side * 12, 2, 6) }, { DODGE - d.q, l1 } }
+	local u = q - d.q
+	local base = Story.base(q)
+	Kit.camera(base * Kit.track(keysP, u), base * Kit.track(keysL, u), Kit.track({ { 0, d.f }, { 0.6, 66 }, { DODGE - d.q, 60 } }, u), clock, 1 - ease(u / DODGE))
+	return q >= DODGE
+end
+
 local SCENES: { Scene } = {
 	{
 		time = 5.7,
@@ -86,6 +386,7 @@ local SCENES: { Scene } = {
 			Intro.q = Kit.clock(GRAB, at)
 			shown(Story.show(cast, Intro.q), GRAB_CAM, at, if at < 4.3 then 1 else 0.4)
 			say(if at > 4.45 then L.t("intro_explain") else nil)
+			return false
 		end,
 	},
 	{
@@ -94,7 +395,60 @@ local SCENES: { Scene } = {
 			Intro.q = Kit.clock(BACK, at)
 			shown(Story.show(cast, Intro.q), BACK_CAM, at, 0.4)
 			say(nil)
+			return false
 		end,
+	},
+	{
+		enter = function()
+			h = { s = 0, w = 0, l = 0, b = Story.FROM, calm = 1 }
+			v, idle, seen, caught, wait, leave = 0, 0, 0, 0, 100, 0
+		end,
+		play = function(at, dt)
+			local done = sneak(at, dt)
+			local root = Story.show(cast, Story.FROM, h)
+			if leave > 0 then
+				shown(root, LEAVE_CAM, leave, 0.8)
+			elseif h.w > 0 then
+				shown(root, SWAP_CAM, h.w, 0.8)
+			else
+				shown(root, SNEAK_CAM, h.s, 0.8)
+			end
+			say(if at < 2.6 then L.t("intro_ago") else nil)
+			if h.w > 0 then
+				ask(nil)
+			elseif h.s >= Heist.NEAR then
+				ask("tap", L.t("intro_tap"))
+			elseif h.stir and wait > 0.12 then
+				ask("still", L.t("intro_still"))
+			elseif at > 0.9 then
+				ask("hold", L.t("intro_sneak"))
+			end
+			nudge(idle > 4 or h.stir ~= nil or h.s >= Heist.NEAR)
+			return done
+		end,
+	},
+	{
+		time = 4.85,
+		play = function(at)
+			Intro.q = Kit.clock(WAKE, at)
+			shown(Story.show(cast, Intro.q), WAKE_CAM, at, 1)
+			say(nil)
+			return false
+		end,
+	},
+	{
+		time = 4.15,
+		play = function(at)
+			Intro.q = Kit.clock(FLEE, at)
+			shown(Story.show(cast, Intro.q), FLEE_CAM, at, 1)
+			return false
+		end,
+	},
+	{
+		enter = function()
+			dodge, turned = nil, 0
+		end,
+		play = again,
 	},
 }
 Intro.scenes = SCENES
@@ -125,12 +479,64 @@ function Intro.build()
 	reel:reach(-2)
 	Story.warm(cast)
 	screen()
-	clock, now, t = 0, 1, 0
+	listen()
+	clock, now, t, dodge, turned, pressed = 0, 1, 0, nil, 0, false
+	Intro.hold, Story.side = false, -1
 	Intro.active = true
 end
-function Intro.skip()
+local function step(to: number)
+	now = to
+	ask(nil)
+	say(nil)
+	local enter = SCENES[to].enter
+	if enter then
+		enter()
+	end
+end
+function Intro.jump(to: number) -- для съёмки и проверок
+	step(to)
 	t = 0
-	now = #SCENES
+end
+-- Пропуск: сразу к хватке, где ведёт уже игрок; ещё раз, и сани уворачиваются сами.
+function Intro.skip()
+	if now < #SCENES then
+		h = h or { s = 0, w = 0, l = 0, b = 0, calm = 1 }
+		step(#SCENES)
+		t = 2.3
+	elseif not dodge then
+		turned, t = -1, math.max(t, 2.8)
+	end
+end
+-- Конец входа. Возвращает заезду, откуда он начинается: место, скорость, камера.
+type Launch = { d: number, x: number, v: number, crew: any, dress: any }
+local over: ((Launch) -> ())? = nil
+function Intro.play(done: (Launch) -> ())
+	Intro.build()
+	over = done
+	Intro.update(0)
+end
+local function finish()
+	Intro.active = false
+	for _, l in links do
+		l:Disconnect()
+	end
+	table.clear(links)
+	local reel = cast.reel
+	local q = reel:head()
+	local launch = { d = Story.d(q), x = Story.x(q), v = Story.speed(q), crew = party, dress = cast.dress }
+	party.loot = cast.egg
+	cast.egg, cast.dress = nil, nil
+	Double.destroy(cast.hero)
+	Story.clear(cast)
+	Den.clear()
+	Camp.film = false
+	gui.frame.Parent:Destroy()
+	gui, cast, party, hint, arrows, h = {}, nil, nil, nil, nil, nil
+	local f = over
+	over = nil
+	if f then
+		f(launch)
+	end
 end
 function Intro.update(dt: number)
 	if not Intro.active then
@@ -143,12 +549,23 @@ function Intro.update(dt: number)
 	end
 	clock += dt
 	t += dt
-	while now < #SCENES and t >= SCENES[now].time do
-		t -= SCENES[now].time
-		now += 1
+	while now < #SCENES do
+		local long = SCENES[now].time
+		if not long or t < long then
+			break
+		end
+		t -= long
+		step(now + 1)
 	end
 	local s = SCENES[now]
-	s.play(math.min(t, s.time), dt)
+	if s.play(math.min(t, s.time or t), dt) then
+		if now == #SCENES then
+			finish()
+			return
+		end
+		t = 0
+		step(now + 1)
+	end
 	TrackView.update(math.max(0, Story.d(Intro.q)), clock, dt)
 end
 function Intro.at(): (number, number, any)

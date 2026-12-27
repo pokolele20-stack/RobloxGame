@@ -6,8 +6,8 @@ local Reel = {}
 Reel.__index = Reel
 local STEP = 1 / 30
 
--- drive(q): что подать упряжке в этот миг истории: d, y, скорость, настроение.
-export type Drive = (q: number) -> (number, number, number, any)
+-- drive(q): что подать упряжке в этот миг истории: d, y, скорость, настроение, x, скорость вбок.
+export type Drive = (q: number) -> (number, number, number, any, number, number)
 function Reel.new(party: any, from: number, drive: Drive, marks: { { any } }?): any
 	local rigs = { party.sled }
 	for _, p in party.pets do
@@ -32,9 +32,9 @@ function Reel.reach(self: any, q: number): number
 				m[2](party)
 			end
 		end
-		local d, y, v, mood = self.drive(at)
+		local d, y, v, mood, x, vx = self.drive(at)
 		local before = #Rig.moveParts
-		party:update(STEP, d, 0, y, v, 0, mood)
+		party:update(STEP, d, x, y, v, vx, mood)
 		local row: any = { frame = party.frame }
 		for i, rig in self.rigs do
 			local rots = table.create(#rig.nodes)
@@ -87,6 +87,10 @@ function Reel.show(self: any, q: number)
 	end
 	self.frame = a.frame:Lerp(b.frame, u)
 	self.party.frame = self.frame
+end
+-- Миг последней записанной строки: здесь упряжка и стоит на самом деле, отсюда её берёт заезд.
+function Reel.head(self: any): number
+	return self.from + (#self.rows - 1) * STEP
 end
 function Reel.seat(self: any): CFrame
 	return self.frame * CFrame.new(self.party.seat)

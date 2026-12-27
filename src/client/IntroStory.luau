@@ -8,10 +8,12 @@ local Path = require(script.Parent.Path)
 local Double = require(script.Parent.Double)
 local Kit = require(script.Parent.IntroKit)
 local Den = require(script.Parent.IntroDen)
+local Heist = require(script.Parent.IntroHeist)
 
 local Story = {}
 local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local sin, cos, pi, clamp, floor = math.sin, math.cos, math.pi, math.clamp, math.floor
+local LANE = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Balance")).LANE
 local ease, track, palm = Kit.ease, Kit.track, Kit.palm
 
 Story.EGG = 3.6
@@ -24,16 +26,25 @@ local LAIR, BED, HOLE = Den.LAIR, Den.BED, Den.HOLE
 ---------------------------------------------------------------------------
 local CRUISE, GO, RAMP = 62, -3.6, 1.3 -- 62: ход первой погони в Sim
 Story.JOLT = -0.24 -- полоз налетает на сугроб: сани в воздухе, яйцо выскальзывает
+-- Звери рвут от когтей: после мига хватки сани идут быстрее ровно настолько, чтобы лапа осталась позади.
+local SPURT = 24
+local function area(t: number, long: number): number -- путь под ease(t / long)
+	local u = clamp(t / long, 0, 1)
+	return long * (u ^ 3 - u ^ 4 / 2) + math.max(0, t - long)
+end
 function Story.speed(q: number): number
-	return CRUISE * ease((q - GO) / RAMP)
+	return CRUISE * ease((q - GO) / RAMP) + SPURT * (ease(q / 0.22) - ease((q - 1) / 0.7))
 end
 function Story.d(q: number): number
-	local t = math.max(0, q - GO)
-	local u = math.min(t / RAMP, 1)
-	return CRUISE * (RAMP * (u ^ 3 - u ^ 4 / 2) + math.max(0, t - RAMP))
+	return CRUISE * area(q - GO, RAMP) + SPURT * (area(q, 0.22) - area(q - 1, 0.7))
 end
 function Story.base(q: number): CFrame
 	return Path.frame(Story.d(q))
+end
+-- Уворот: side выбирает игрок, влево -1. До нажатия сани идут посередине.
+Story.side = -1
+function Story.x(q: number): number
+	return Story.side * LANE * ease(q / 0.44)
 end
 
 ---------------------------------------------------------------------------
@@ -82,9 +93,13 @@ local function way(s: number): CFrame
 end
 Story.way = way
 local RUN = { { -6.3, LIE }, { -5.9, LIE + 14 }, { -5.35, OUT }, { -5.05, OUT + 15 }, { -4.85, OUT + 18 }, { -3.7, OUT + 18 }, { -3.2, OUT + 25 }, { -2.6, -46 }, { -2.2, -17 }, { -1.9, 7.8 }, { -1.5, 41.6 }, { -1, 82.1 } }
+local LAND = 0.4
 -- Догоняет на 19,5 studs в секунду, в миг хватки он в 19 позади саней.
 function Story.yetiAt(q: number): number
-	return if q > -1.5 then Story.d(q) - 19 + 19.5 * q else track(RUN, q)
+	if q > LAND then -- проехал мордой по снегу и встал
+		return Story.d(0) - 19 + 81.5 * LAND + 81.5 * 0.35 * (1 - math.exp(-(q - LAND) / 0.35))
+	end
+	return if q > -1.5 then Story.d(0) - 19 + 81.5 * q else track(RUN, q)
 end
 
 -- Галоп: лапы стоят там, где встали, и отрываются, когда тело ушло вперёд. Всё от пройденного пути, поэтому не скользят ни на какой скорости.
@@ -93,8 +108,8 @@ Story.LEAP = LEAP
 local PHASE = 0.74 - Story.yetiAt(LEAP) / STRIDE
 type Limb = { key: string, off: number, duty: number, x: number, y: number, fore: number, high: number }
 local LIMBS: { Limb } = {
-	{ key = "HR", off = 0, duty = 0.22, x = 6.4, y = 1.5, fore = 7.4, high = 5 },
-	{ key = "HL", off = 0.1, duty = 0.22, x = -6.4, y = 1.5, fore = 7.4, high = 5 },
+	{ key = "HR", off = 0, duty = 0.22, x = 6.4, y = 1.5, fore = 6.8, high = 5 },
+	{ key = "HL", off = 0.1, duty = 0.22, x = -6.4, y = 1.5, fore = 6.8, high = 5 },
 	{ key = "FR", off = 0.42, duty = 0.18, x = 4, y = 1.3, fore = -2.6, high = 3.4 },
 	{ key = "FL", off = 0.5, duty = 0.18, x = -4, y = 1.3, fore = -2.6, high = 3.4 },
 }
@@ -138,7 +153,7 @@ local function gallop(q: number, stand: CFrame, K: number): Kit.Pose
 	local turn = select(2, (way(s - 7):ToObjectSpace(way(s + 7))):ToEulerAnglesYXZ())
 	local fast = clamp((Story.yetiAt(q + 0.05) - Story.yetiAt(q - 0.05)) / 0.1 / 80, 0, 1) -- на малом ходу тело не скачет
 	local out: Kit.Pose = {
-		p = V3(0.3 * w(0.1), -1.9 + 1.2 * fast * w(0.62), 0.5 * w(0.4)), r = V3(-0.13 * fast * w(0.02) - 0.04, 0.05 * w(0.2), 0.04 * w(0.1) + turn * 0.55 * fast),
+		p = V3(0.3 * w(0.1), -2.3 + 1.2 * fast * w(0.62), 0.5 * w(0.4)), r = V3(-0.13 * fast * w(0.02) - 0.04, 0.05 * w(0.2), 0.04 * w(0.1) + turn * 0.55 * fast),
 		chest = V3(0.15 * fast * w(0.5), 0.06 * w(0.3), 0.05 * w(0.2)), neck = V3(0.12 + 0.12 * fast * w(0.1), -turn * 0.3, 0), head = V3(0.14 + 0.1 * fast * w(0.2), -turn * 0.4, 0.05 * w(0.35)),
 		jaw = 0.62 + 0.22 * w(0.15), brow = { 1, 1 }, lid = { 0, 0 }, beard = V3(0.35 + 0.25 * w(0.3), 0, 0.12 * w(0.5)), cape = V3(0.35 + 0.25 * w(0.75), 0, 0.15 + 0.12 * w(0.85)),
 		gL = FIST, gR = FIST,
@@ -159,7 +174,7 @@ Story.steps = {} :: { { q: number, at: CFrame } } -- куда и когда вс
 
 -- Прыжок и хватка. Тело летит по дуге (peak в −0,2), правая лапа из-за плеча накрывает сани.
 local function rise(q: number): number
-	return 2.1 - 15.8 * (q + 0.2) ^ 2
+	return if q < LAND then 2.1 - 15.8 * (q + 0.2) ^ 2 else -3.6 - 0.9 * ease((q - LAND) / 0.12) + 1.1 * ease((q - 0.75) / 0.5)
 end
 local JUMP: { Kit.Key } = {
 	{ -1.05, { r = V3(-0.1, 0, 0), chest = V3(0.05, 0, 0), neck = V3(0.2, 0, 0), head = V3(0.2, 0, 0), jaw = 0.6, HR = CF(8, 3.5, -6) * A(-0.5, 0, 0), HL = CF(-7, 3, -7) * A(-0.4, 0, 0), gR = FIST, gL = FIST, eR = V3(1, 0.3, 0.6), eL = V3(-1, 0.2, 0.6), beard = V3(0.4, 0, 0), cape = V3(0.2, 0, 0.1) } },
@@ -167,37 +182,42 @@ local JUMP: { Kit.Key } = {
 	{ -0.42, { r = V3(-0.04, -0.1, -0.05), chest = V3(0.1, -0.2, 0), neck = V3(0.2, 0.1, 0), head = V3(0.2, 0.1, 0), jaw = 0.75, HR = palm(V3(9.5, 18.5, -5), V3(0, -0.35, -1), V3(0.1, 1, -0.2)), HL = palm(V3(-10, 9, -9), V3(0.3, -0.7, -0.7), V3(-0.3, 0.6, -1)), gR = OPEN, gL = { 0.6, 0.7, 0.7, 0.6, 0.7 }, eR = V3(1, 0.4, 0.7), eL = V3(-1, 0, 0.6), beard = V3(-0.1, 0, 0), cape = V3(0.35, 0, 0.2) } },
 	{ -0.18, { r = V3(-0.2, 0.05, 0.05), chest = V3(-0.06, 0.12, 0), neck = V3(0.28, -0.08, 0), head = V3(0.28, -0.06, 0.06), jaw = 1, HR = palm(V3(4, 14.5, -11.5), V3(-0.1, -0.7, -0.75), V3(-0.1, 0.75, -0.75)), HL = palm(V3(-11, 13, -8.5), V3(0.45, -0.7, -0.8), V3(-0.2, 0.6, -1)), gR = { 1, 1.05, 1, 1, 1 }, gL = OPEN, eR = V3(1, 0.6, 0.4), eL = V3(-1, -0.2, 0.6), beard = V3(0.2, 0, 0.1), cape = V3(0.55, 0, 0.3) } },
 	{ 0, { r = V3(-0.28, 0.12, 0.1), chest = V3(-0.12, 0.25, 0), neck = V3(0.3, -0.15, 0), head = V3(0.28, -0.12, 0.1), jaw = 0.95, HR = palm(V3(0.6, 8.4, -11.2), V3(-0.1, -1, -0.3), V3(-0.25, 0.35, -1)), HL = palm(V3(-10.5, 13.5, -9), V3(0.45, -0.7, -0.8), V3(-0.2, 0.5, -1)), gR = { 0.5, 0.56, 0.55, 0.5, 0.6 }, gL = { 0.95, 1, 1, 0.9, 1 }, eR = V3(1, 0.6, 0.3), eL = V3(-1, -0.2, 0.6), beard = V3(0.35, 0, 0.1), cape = V3(0.5, 0, 0.3) } },
+	{ 0.16, { r = V3(-0.36, 0.08, 0.08), chest = V3(-0.14, 0.15, 0), neck = V3(0.1, -0.05, 0), head = V3(0.02, 0, 0.05), jaw = 0.75, HR = palm(V3(0.2, 5.6, -10.6), V3(-0.1, -1, -0.1), V3(-0.25, 0.1, -1)), HL = palm(V3(-8, 7, -11.5), V3(0.3, -0.9, -0.4), V3(0, 0.1, -1)), gR = { 0.05, 0.05, 0.05, 0.05, 0.1 }, gL = OPEN, eR = V3(1, 0.5, 0.4), eL = V3(-1, 0.1, 0.6), beard = V3(0.2, 0, 0.1), cape = V3(0.4, 0, 0.3) } },
+	{ 0.4, { r = V3(-0.52, 0.04, 0.04), chest = V3(-0.1, 0.05, 0), neck = V3(-0.05, 0, 0), head = V3(-0.25, 0, 0.1), jaw = 0.1, HR = CF(5.4, 1.4, -13) * A(-0.2, -0.3, 0), HL = CF(-8, 1.4, -11.5) * A(-0.2, 0.3, 0), gR = OPEN, gL = OPEN, eR = V3(1, 0.4, 0.4), eL = V3(-1, 0.4, 0.4), beard = V3(-0.3, 0, 0), cape = V3(-0.2, 0, 0.2) } },
+	{ 0.62, { r = V3(-0.66, 0, 0.06), chest = V3(-0.05, 0, 0), neck = V3(-0.1, 0, 0), head = V3(-0.42, 0, 0.12), jaw = 0, HR = CF(6.4, 1.4, -11) * A(0, -0.4, 0), HL = CF(-8.4, 1.4, -9.6) * A(0, 0.4, 0), gR = OPEN, gL = OPEN, eR = V3(1, 0.4, 0.4), eL = V3(-1, 0.4, 0.4), beard = V3(0.2, 0, 0), cape = V3(-0.4, 0, 0.1) } },
+	{ 1.15, { r = V3(-0.42, 0, 0), chest = V3(-0.1, 0, 0), neck = V3(0, 0, 0), head = V3(-0.3, 0.1, 0.05), jaw = 0, HR = CF(7.4, 1.4, -9.4) * A(0, -0.3, 0), HL = CF(-8, 1.4, -8.8) * A(0, 0.3, 0), gR = FIST, gL = FIST, eR = V3(1, 0.3, 0.5), eL = V3(-1, 0.3, 0.5), beard = V3(0, 0, 0), cape = V3(0.1, 0, 0) } },
+	{ 1.75, { r = V3(-0.1, 0, 0), chest = V3(0, 0, 0), neck = V3(0.25, 0, 0), head = V3(0.25, 0, 0), jaw = 0.8, HR = CF(7.4, 1.4, -8.8) * A(0, -0.2, 0), HL = CF(-7.6, 1.4, -8.4) * A(0, 0.2, 0), gR = FIST, gL = FIST, eR = V3(1, 0.2, 0.5), eL = V3(-1, 0.2, 0.5), beard = V3(0.4, 0, 0), cape = V3(0.3, 0, 0.1) } },
 }
 local AIR: { Kit.Key } = { -- ноги в полёте
 	{ -0.55, { FL = CF(-4.2, 2.4, 9.5) * A(-1, 0, 0), FR = CF(4.2, 2, 9.5) * A(-1, 0, 0) } },
 	{ -0.25, { FL = CF(-4.6, 4.2, 9) * A(-1.35, 0, 0), FR = CF(4.4, 3, 8) * A(-1.15, 0, 0) } },
 	{ 0, { FL = CF(-4.4, 3.4, 7.5) * A(-1.1, 0, 0), FR = CF(4.4, 2, 5) * A(-0.7, 0, 0) } },
+	{ 0.4, { FL = CF(-4.4, 5, 9.5) * A(-1.5, 0, 0), FR = CF(4.4, 4, 9) * A(-1.3, 0, 0) } },
+	{ 0.62, { FL = CF(-4.6, 7.4, 9) * A(-1.9, 0, 0), FR = CF(4.6, 6.6, 9.4) * A(-1.8, 0, 0) } },
+	{ 1.1, { FL = CF(-4.6, 1.4, 6) * A(-0.4, 0, 0), FR = CF(4.6, 1.4, 6.4) * A(-0.4, 0, 0) } },
+	{ 1.4, { FL = CF(-4.6, 1.3, 5) , FR = CF(4.6, 1.3, 5.4) } },
 }
 local BRACE = { { -1.05, -2.2 }, { -0.78, -3.4 }, { -0.66, -2.2 }, { -0.55, 0.16 } } -- присел и распрямился
 local LAG = { chest = 0.02, neck = 0.035, head = 0.05, gR = -0.015, gL = 0.03, beard = 0.05, cape = 0.06 }
 
--- Логово: спит с яйцом, с комом, проснулся, взревел. b: дыхание, секунды.
-local SLEEP: Kit.Pose = {
-	p = V3(0, -3.9, 0), r = V3(-0.36, 0, 0), chest = V3(-0.05, 0, 0), neck = V3(0.27, -0.05, -0.12), head = V3(0.27, -0.12, -0.2), jaw = 0,
-	HL = palm(V3(-6.4, 1.3, -11.4), V3(0.2, 0.9, -0.3), V3(1, 0.1, 0.35)), HR = CF(8.6, 1.5, -9.5) * A(0, 0.35, -0.2), gL = { 0.75, 0.75, 0.75, 0.75, 0.8 }, gR = { 0.5, 0.55, 0.5, 0.45, 0.4 }, eL = V3(-1, 0.1, 0.4), eR = V3(1, -0.2, 0.5),
-	FL = CF(-5, 1.3, 2) * A(0, 0.5, 0), FR = CF(5.4, 1.3, 1) * A(0, -0.6, 0), lid = { 1, 1 }, brow = { -0.5, -0.5 }, beard = V3(0.3, 0, 0), cape = V3(0, 0, 0),
-}
-Story.SLEEP = SLEEP
-Story.NEST = CF(-6.1, 1.62, -11.82) * A(0, 0.3, 0.12) -- где яйцо, в мерках йети от места, где он лежит
-function Story.nest(K: number): CFrame
-	return BED * CF(Story.NEST.Position * K) * Story.NEST.Rotation
+-- Кража на отмотке: какой она была в миг q.
+function Story.heist(q: number): Heist.State
+	return {
+		s = if q < -13.6 then track({ { -16, 0 }, { -15.7, 0 }, { -14.6, Heist.NEAR } }, q) else track({ { -13.2, Heist.POPPED }, { -12.2, Heist.STEAL }, { -12, Heist.STEAL } }, q),
+		w = clamp((q + 14.6) / 1.4, 0, 1) * Heist.SWAP, l = 0, b = q, calm = 1 - ease((q + 13) / 1),
+	}
 end
-local function breathe(pose: Kit.Pose, b: number): Kit.Pose
-	local u = sin(b * 2 * pi / 3.4)
-	return Kit.with(pose, { p = pose.p + V3(0, 0.28 * u, 0), chest = pose.chest + V3(0.045 * u, 0, 0), neck = pose.neck + V3(-0.03 * u, 0, 0) })
-end
-Story.breathe = breathe
+local SLEEP = Heist.SLEEP
 local UP = { lid = { 0, 0 }, brow = { -1, -1 } }
 local WAKE: { Kit.Key } = {
 	{ -12, SLEEP },
-	{ -11.2, Kit.with(SLEEP, { lid = { 0.1, 0.9 }, head = V3(0.24, -0.1, -0.17) }) },
-	{ -10.6, Kit.with(SLEEP, Kit.with(UP, { p = V3(0, -3.2, 0), r = V3(-0.26, 0, 0), neck = V3(0.1, 0.15, 0.1), head = V3(0.1, 0.3, 0.15), HL = palm(V3(-6.6, 4.6, -14), V3(0.8, 0.45, 0.4), V3(0.1, 1, -0.3)), gL = { 0.6, 0.65, 0.65, 0.6, 0.7 }, jaw = 0.05 })) },
-	{ -9.7, Kit.with(SLEEP, Kit.with(UP, { p = V3(0, -2.8, 0), r = V3(-0.2, 0, 0), neck = V3(0.12, 0, 0), head = V3(0.1, -0.1, 0), HL = palm(V3(-7, 3.6, -13), V3(0.6, 0.6, 0.3), V3(0.1, 0.8, -0.5)), gL = { 0.6, 0.65, 0.65, 0.6, 0.7 }, jaw = 0.12 })) },
+	{ -11.5, Kit.with(SLEEP, { lid = { 1, 1 }, head = V3(0.29, -0.12, -0.2) }) },
+	{ -11.25, Kit.with(SLEEP, { lid = { 0.15, 1 }, head = V3(0.24, -0.1, -0.17), brow = { 0.6, -0.4 } }) },
+	{ -10.95, Kit.with(SLEEP, { lid = { 0, 0.3 }, head = V3(0.24, -0.1, -0.15), brow = { 0.2, 0 } }) },
+	{ -10.55, Kit.with(SLEEP, Kit.with(UP, { p = V3(0, -3.3, 0), r = V3(-0.28, 0, 0), neck = V3(0.12, 0.08, -0.08), head = V3(0.1, 0.3, -0.05), HL = palm(V3(-6, 3.7, -12.2), V3(0.1, 0.8, 0.5), V3(1, 0.2, 0.15)), gL = { 0.95, 1, 1, 0.95, 1 }, jaw = 0.05 })) },
+	{ -10.15, Kit.with(SLEEP, Kit.with(UP, { p = V3(0, -3.2, 0), r = V3(-0.27, 0, 0), neck = V3(0.12, 0.1, -0.06), head = V3(0.08, 0.34, -0.08), HL = palm(V3(-6, 3.8, -12.2), V3(0.1, 0.8, 0.5), V3(1, 0.2, 0.15)), gL = { 0.6, 0.6, 0.6, 0.6, 0.7 }, jaw = 0.08 })) },
+	{ -9.7, Kit.with(SLEEP, Kit.with(UP, { p = V3(0, -3, 0), r = V3(-0.22, 0, 0), neck = V3(0.12, 0, 0), head = V3(0.12, -0.08, 0), HL = palm(V3(-6.6, 3.4, -11.9), V3(0.3, 0.8, 0.1), V3(0.9, 0, -0.3)), gL = { 0.9, 0.9, 0.95, 0.9, 0.9 }, jaw = 0.12 })) },
+	{ -9.25, Kit.with(SLEEP, Kit.with(UP, { p = V3(0, -2.6, 0.2), r = V3(-0.18, 0, 0), neck = V3(0.02, 0, 0), head = V3(0.02, -0.06, 0), brow = { 0.2, 0.2 }, HL = palm(V3(-7.6, 2.4, -10.8), V3(0.9, 0, -0.2), V3(0.2, 0, -1)), gL = { 0.6, 0.6, 0.6, 0.6, 0.6 }, jaw = 0.06 })) },
 	{ -8.9, Kit.with(SLEEP, { p = V3(0, -1.6, 0.6), r = V3(-0.1, 0, 0), chest = V3(-0.1, 0, 0), neck = V3(-0.2, 0, 0), head = V3(-0.25, 0, 0), jaw = 0.1, HL = CF(-8, 1.6, -9.5) * A(0, 0.2, 0), HR = CF(8, 1.6, -9.5) * A(0, -0.2, 0), gL = FIST, gR = FIST, lid = { 0, 0 }, brow = { 1, 1 }, FL = CF(-4.4, 1.3, 3.4) * A(0, 0.2, 0), FR = CF(4.4, 1.3, 3.4) * A(0, -0.2, 0) }) },
 	{ -8.4, { p = V3(0, 0.4, -0.5), r = V3(0.12, 0, 0), chest = V3(0.14, 0, 0), neck = V3(0.1, 0, 0), head = V3(0.3, 0, 0), jaw = 1.05, lid = { 0, 0 }, brow = { 1, 1 }, beard = V3(0.6, 0, 0), cape = V3(0.3, 0, 0.2), HL = CF(-8.6, 1.6, -9.8) * A(0, 0.3, 0), HR = CF(8.6, 1.6, -9.8) * A(0, -0.3, 0), gL = FIST, gR = FIST, FL = CF(-4, 1.3, 4), FR = CF(4, 1.3, 4), eL = V3(-1, 0.1, 0.5), eR = V3(1, 0.1, 0.5) } },
 	{ -7.3, { p = V3(0, 0.1, -0.8), r = V3(0.08, 0, 0), chest = V3(0.1, 0.05, 0), neck = V3(0.12, 0, 0), head = V3(0.24, 0.05, 0), jaw = 1, lid = { 0, 0 }, brow = { 1, 1 }, beard = V3(0.5, 0, 0), cape = V3(0.3, 0, 0.2), HL = CF(-8.6, 1.6, -9.8) * A(0, 0.3, 0), HR = CF(8.6, 1.6, -9.8) * A(0, -0.3, 0), gL = FIST, gR = FIST, FL = CF(-4, 1.3, 4), FR = CF(4, 1.3, 4), eL = V3(-1, 0.1, 0.5), eR = V3(1, 0.1, 0.5) } },
@@ -216,7 +236,7 @@ local BREAK: { Kit.Key } = {
 -- Поза и место йети в миг q. over: поправки сцены поверх (ухо, лапа, палец).
 function Story.yetiPose(q: number, K: number): (CFrame, Kit.Pose)
 	if q < -6.3 then
-		return BED, if q < -12 then breathe(SLEEP, q) else Kit.pose(WAKE, q)
+		return BED, if q < -12 then Heist.yeti(Story.heist(q)) else Kit.pose(WAKE, q)
 	end
 	local s = Story.yetiAt(q)
 	local stand = way(s)
@@ -237,6 +257,8 @@ function Story.yetiPose(q: number, K: number): (CFrame, Kit.Pose)
 		local feet = { FL = pose.FL, FR = pose.FR }
 		pose = Kit.blend(pose, Kit.with(pose, Kit.with(jump, { p = V3(0, up, 0) })), on)
 		pose = Kit.with(pose, Kit.blend(feet, Kit.pose(AIR, q), off))
+		local blind = ease((q - LAND + 0.08) / 0.08) * (1 - ease((q - 1.3) / 0.2))
+		pose.lid = { blind, blind }
 	end
 	return stand, pose
 end
@@ -253,13 +275,15 @@ local LOOK = pose({ hip = { 1.45, 1.35 }, knee = { 1.3, 1.25 }, arm = { 1.25, 1 
 local HALF = pose({ hip = { 1.25, 0.7 }, knee = { 1.5, 1.25 }, arm = { 1.4, 1.1 }, folds = { 0.4, 0.4 }, wide = { 0.35, 0.3 }, lean = 0.3, neck = 0.3, turn = 0.7, twist = 0.35 })
 local BACK = pose({ hip = { 0.95, 0.25 }, knee = { 1.3, 0.55 }, arm = { 1.6, 1.4 }, folds = { 0.35, 0.3 }, wide = { 0.35, 0.45 }, lean = -0.2, neck = 0.35, turn = 0.15 })
 local FLY = pose({ hip = { 1.3, 0.35 }, knee = { 1.5, 0.7 }, arm = { 1.5, 1.7 }, folds = { 0.35, 0.3 }, wide = { 0.3, 0.6 }, lean = -0.35, neck = 0.15 })
-local FLYING = { { -4.75, 0 }, { -4.6, 0 } }
+local GRASP = pose({ hip = { 1.2, 0.5 }, knee = { 1.3, 1 }, arm = { 1.7, 1.6 }, folds = { 0.1, 0.1 }, wide = { 0.3, 0.3 }, lean = 0.45, neck = 0.15, turn = 0.3 })
+local HUDDLE = pose({ hip = { 1.5, 1.2 }, knee = { 1.5, 1.3 }, arm = { 1.1, 1.1 }, folds = { 0.7, 0.7 }, wide = { 0.3, 0.3 }, lean = 0.4, neck = 0.1 })
 local RIDE = {
-	{ -3.9, SIT }, { -3.3, LOOK }, { -2.75, SIT }, { -2.2, SIT }, { -1.85, LOOK }, { -1.3, LOOK }, { -0.95, SIT }, { -0.62, HALF }, { -0.24, BACK }, { 0, FLY },
+	{ -3.9, SIT }, { -3.3, LOOK }, { -2.75, SIT }, { -2.2, SIT }, { -1.85, LOOK }, { -1.3, LOOK }, { -0.95, SIT }, { -0.62, HALF }, { -0.24, BACK }, { 0, FLY }, { 0.13, GRASP }, { 0.36, HUDDLE }, { 0.62, LOOK }, { 1.15, LOOK }, { 1.5, SIT },
 }
 local SEAT = { -- место от сиденья: x, y, z и поворот
 	{ -3.9, V3(0, 1.7, -0.6), V3(0, 0, 0) }, { -3.55, V3(0, 1.5, -0.3), V3(-0.12, 0, 0) }, { -3.2, V3(0, 1.9, -0.5), V3(0.05, 0.1, 0) }, { -2.6, V3(0, 1.9, -0.6), V3(0, 0.1, 0) }, { -1.6, V3(0, 1.95, -0.6), V3(0, 0.35, 0) },
 	{ -0.95, V3(0, 1.8, -0.6), V3(-0.05, 0.2, 0) }, { -0.6, V3(0.05, 2.3, -0.5), V3(0, 0.6, 0) }, { -0.24, V3(0.1, 3, -0.3), V3(0.12, 1, 0.05) }, { 0, V3(0.2, 3.5, -0.2), V3(0.3, 1.15, 0.12) },
+	{ 0.13, V3(-1.5, 3.3, -0.6), V3(-0.25, 1.2, 0.2) }, { 0.36, V3(-0.2, 2.3, -0.4), V3(0, 0.7, 0.05) }, { 0.62, V3(0, 1.6, -0.3), V3(0, 0.3, 0) }, { 1.15, V3(0, 1.75, -0.2), V3(0, 0.3, 0) }, { 1.5, V3(0, 1.6, 0), V3(0, 0, 0) },
 }
 local function keyed(list: { { any } }, t: number): any
 	local n = {}
@@ -285,11 +309,10 @@ local function rotated(at: Vector3, r: Vector3): CFrame
 end
 
 -- Бегство: из пещеры, на живот, по льду, через сугроб в сани.
-local ICE, SNOW = LAIR * V3(13, 0, -10), V3(42, 0, -173) -- где упал на живот, где сугроб подбросил
+local ICE, SNOW = LAIR * V3(8, 0, -10), V3(42, 0, -173) -- где упал на живот, где сугроб подбросил
 local TO = -3.9
-local STEAL = LAIR * V3(-4.4, 0, 10) -- где он стоит, когда йети проснулся
-Story.STEAL = STEAL
-local FLEE = { { -7.15, STEAL + LAIR.LookVector * 5 }, { -6.95, STEAL + LAIR.LookVector * 5.6 }, { -6.6, LAIR * V3(1, 0, -3) }, { -6.3, ICE }, { -5.5, ICE:Lerp(SNOW, 0.42) }, { -4.75, SNOW } }
+local STEAL = Heist.line(Heist.STEAL).Position -- где он стоит, когда йети проснулся
+local FLEE = { { -7.15, STEAL + LAIR.LookVector * 5 }, { -6.95, STEAL + LAIR.LookVector * 5.6 }, { -6.6, LAIR * V3(-5, 0, -2) }, { -6.3, ICE }, { -5.5, ICE:Lerp(SNOW, 0.42) }, { -4.75, SNOW } }
 local DIVE = pose({ hip = { -0.25, 0.1 }, knee = { 0.5, 0.2 }, arm = { 1.5, 1.4 }, folds = { 0.7, 0.7 }, wide = { 0.5, 0.5 }, lean = -0.35, neck = 0.6 })
 local KICK = pose({ hip = { 0.5, -0.4 }, knee = { 0.9, 0.9 }, arm = { 1.5, 1.4 }, folds = { 0.6, 0.6 }, wide = { 0.4, 0.4 }, lean = 0, neck = 0.3 })
 local HERO_G = 90
@@ -297,31 +320,15 @@ local HERO_G = 90
 ---------------------------------------------------------------------------
 -- Сцена: кто в ней есть
 ---------------------------------------------------------------------------
-export type Cast = { yeti: Rig.Rig, hero: any, egg: Rig.Rig, ball: Rig.Rig, dress: Kit.Dress, reel: any, folder: Folder, bits: { any }, prints: { any }, wide: number, touch: { Vector3 }? }
+export type Cast = { yeti: Rig.Rig, hero: any, egg: any, ball: Rig.Rig, dress: any, reel: any, folder: Folder, bits: { any }, prints: { any }, wide: number, touch: { Vector3 }? }
 
--- Яйцо прижато к животу: низ чуть ниже пояса.
-local HOLD = CF(0.25, -1.75, -1.85) * A(-0.12, 0, 0.1)
-local function grips(egg: CFrame, r: number): (Vector3, Vector3)
-	return egg * V3(-r, 1.35, 0.25), egg * V3(r * 0.92, 1.05, 0.35)
-end
-
-local function stealing(q: number, d: any, K: number): (CFrame, any, boolean)
-	-- Прошлое кражи, сжатое: у входа, к яйцу, назад с яйцом. Видно его только на отмотке.
-	local door, nest = LAIR * V3(-3.4, 0, 9), (Story.nest(K).Position + LAIR.LookVector * 3.6) * V3(1, 0, 1)
-	local t = { { -16, 0 }, { -15.6, 0 }, { -14.4, 1 }, { -13.6, 1 }, { -12.3, 2 }, { -11.8, 2 } }
-	local u = track(t, q)
-	local at = if u < 1 then door:Lerp(nest, u) else nest:Lerp(STEAL, clamp(u - 1, 0, 1))
-	local walked = (at - door).Magnitude + (at - STEAL).Magnitude * 0.3
-	local moving = clamp(math.min((q + 15.8) / 0.4, math.max((-14.2 - q) / 0.4, (q + 13.7) / 0.4), (-12 - q) / 0.4), 0, 1)
-	local l, lk = Double.step(walked / 4, 0.45 * moving, 1.4 * moving)
-	local r, rk = Double.step(walked / 4 + 0.5, 0.45 * moving, 1.4 * moving)
-	local face = CFrame.lookAt(at, Vector3.new(nest.X, at.Y, nest.Z) + (nest - STEAL) * 0.4)
-	local loaded = q > -13.8
-	return face, { hip = { l + 0.1, r + 0.1 }, knee = { lk + 0.15, rk + 0.15 }, arm = { 1.1, 1.1 }, folds = { 0.8, 0.8 }, wide = { 0.35, 0.35 }, lean = if loaded then -0.12 else 0.3, neck = 0.1, tip = 0 }, loaded
-end
-
+local HOLD, grips, PAW = Heist.HOLD, Heist.grips, Heist.SLEEP.HL :: CFrame
+local CAUGHT = 0.12 -- поймал яйцо на лету
+local CRUSH = -10.05 -- ком рассыпался в лапе
+local HATOFF, HATON = -8.42, -6.55
+local HATFROM, HATV = Heist.line(Heist.STEAL) * V3(0, 5.1, 0.6), LAIR.LookVector * 30 + V3(0, 20.5, 0)
 -- Ставит игрока, яйцо, ком и шарф. Возвращает место тела.
-local function person(c: Cast, q: number, K: number): CFrame
+local function person(c: Cast, q: number, K: number, h: Heist.State?): CFrame
 	local d = c.hero
 	local r = c.wide
 	local root, shape, egg
@@ -329,18 +336,24 @@ local function person(c: Cast, q: number, K: number): CFrame
 	c.touch = nil
 	local hat: CFrame? = nil
 	local wind, flap: any = V3(0, 0, 0), 0
-	if q >= TO then
+	local ball: CFrame? = nil
+	if h then
+		local x = Heist.hero(h, d, r, c.yeti)
+		root, shape, holds, egg, ball, c.touch = x.root, x.shape, x.holds, x.egg, x.ball, x.touch
+	elseif q >= TO then
 		local seat = c.reel:seat()
 		root = seat * rotated(track(SEAT_P, q), track(SEAT_R, q))
 		shape = keyed(RIDE, q)
 		egg = root * HOLD
-		if q > Story.JOLT then
-			-- Выскользнуло: летит само, по дуге, от мига толчка.
+		if q > Story.JOLT and q < CAUGHT + 0.25 then
+			-- Выскользнуло: летит само, по дуге, от мига толчка. Поймал и притянул к себе.
 			local t = q - Story.JOLT
-			local away = Story.base(Story.JOLT).Rotation * V3(-15, 17, -CRUISE + 1.5)
-			local from = Story.slip(c, K)
-			egg = CF(from.Position + away * t - V3(0, HERO_G / 2 * t * t, 0)) * from.Rotation * A(1.1 * t, 0, 2.4 * t)
+			local away = Story.base(Story.JOLT).Rotation * V3(-11, 17, -CRUISE + 1.5)
+			local from = Story.slip(c)
+			local free = CF(from.Position + away * t - V3(0, HERO_G / 2 * t * t, 0)) * from.Rotation * A(1.1 * t, 0, 2.4 * t)
+			egg = free:Lerp(egg, ease((q - CAUGHT) / 0.25))
 		end
+		egg = egg:Lerp(seat * CF(0, 1, -2.1), ease((q - 1.2) / 0.3)) -- тут его держит заезд
 		wind, flap = seat.Rotation * V3(0.25, 0.12, 1), clamp((q - GO) / 0.8, 0, 1)
 	elseif q >= -7.15 then
 		local at: Vector3, face
@@ -371,49 +384,59 @@ local function person(c: Cast, q: number, K: number): CFrame
 			wind, flap = -v.Unit, 1
 		end
 	else
-		local at, p, loaded
-		if q < -12 then
-			at, p, loaded = stealing(q, d, K)
-		else
-			-- Стоит с яйцом, машет, рёвом его толкает назад по льду.
-			local push = 5 * ease((q + 8.5) / 1.1)
-			at, loaded = CFrame.lookAt(STEAL + LAIR.LookVector * push, BED.Position * V3(1, 0, 1)), true
-			local wave = ease((q + 9.6) / 0.2) * (1 - ease((q + 9) / 0.2))
-			local blown = ease((q + 8.5) / 0.25) * (1 - ease((q + 7.4) / 0.25))
-			p = { hip = { 0.15 + 0.5 * blown, -0.1 - 0.35 * blown }, knee = { 0.2 + 0.2 * blown, 0.15 + 0.2 * blown }, arm = { 1.1, 1.1 + 1.5 * wave }, folds = { 0.8, 0.8 }, wide = { 0.35, 0.35 + 0.3 * sin(q * 14) * wave }, lean = -0.12 + 0.55 * blown, neck = 0.1 }
-			wind, flap = LAIR.LookVector, blown
+		-- Стоит с яйцом, машет, рёвом его сносит назад по льду.
+		local push = 5 * ease((q + 8.5) / 1.1)
+		local x = Heist.hero({ s = Heist.STEAL, w = Heist.SWAP, l = 0, b = q, calm = 1 - ease((q + 9) / 0.4), slide = push }, d, r, c.yeti)
+		root, holds, egg, c.touch = x.root, x.holds, x.egg, x.touch
+		local wave = ease((q + 9.75) / 0.22) * (1 - ease((q + 9) / 0.2))
+		local blown = ease((q + 8.5) / 0.25) * (1 - ease((q + 7.4) / 0.25))
+		shape = mix(x.shape, flat({ hip = { 0.65, -0.45 }, knee = { 0.4, 0.35 }, arm = { 1.1, 1.1 }, folds = { 0.8, 0.8 }, wide = { 0.35, 0.35 }, lean = 0.18, neck = 0.3 }), blown)
+		root *= A(-0.2 * blown, 0, 0)
+		egg = root * HOLD
+		holds.LH, holds.RH = { (grips(egg, r)) }, { select(2, grips(egg, r)) }
+		if wave > 0 then
+			holds.RH = { (holds.RH[1] :: Vector3):Lerp(root * V3(1.9 + 0.45 * sin(q * 15), 2.7, -0.5), wave) }
+			c.touch = nil
 		end
-		shape = flat(p)
-		root = at * CF(0, d.stand - 0.12, 0)
-		egg = if loaded then root * HOLD else Story.nest(K)
-		if not loaded then
-			local go = ease((q + 14.2) / 0.4)
-			egg = Story.nest(K) * A(0, pi, 0):Lerp(CFrame.identity, go)
-			if go > 0 then
-				egg = egg:Lerp(root * HOLD, go)
-			end
-		end
+		wind, flap = LAIR.LookVector, blown
+		ball = if q < CRUSH then c.yeti:node("ArmL3") * ((BED * CF(PAW.Position * K) * PAW.Rotation):Inverse() * Heist.nest(K)) else nil
 	end
-	if q < Story.JOLT + 0.02 and q > -14 then
+	if h or q < -7.15 then
+		-- руки и ноги уже расставлены
+	elseif q < Story.JOLT + 0.02 then
 		local a, b = grips(egg, r)
 		holds.LH, holds.RH = a, b
 		c.touch = { a, b }
 	elseif q >= Story.JOLT then
 		local u = ease((q - Story.JOLT) / 0.24)
 		local a, b = grips(egg, r)
-		-- Тянется за яйцом левой, правой закрывается.
-		holds.LH = a:Lerp(root * V3(-1.5, 0.9, -2.1), 0.35 * u)
-		holds.RH = b:Lerp(root * V3(1.9, 1.7, -1.1), u)
+		local back = ease((q - CAUGHT + 0.1) / 0.1)
+		-- Тянется за яйцом левой, правой закрывается. Потом хватает обеими.
+		holds.LH = a:Lerp(root * V3(-1.5, 0.9, -2.1), 0.35 * u * (1 - back))
+		holds.RH = b:Lerp(root * V3(1.9, 1.7, -1.1), u * (1 - back))
+		if back >= 1 then
+			c.touch = { a, b }
+		end
 	end
 	root = Kit.hero(d, shape, root, holds)
 	c.egg:place(egg)
-	-- Ком вместо яйца лежит в лапе с кражи и до пробуждения.
-	c.ball:place(if q > -13.9 and q < -10.9 then Story.nest(K) else CF(0, -80, 0))
+	c.ball:place(ball or CF(0, -80, 0))
+	-- Шапку сдувает рёвом к выходу, на бегу он ныряет прямо в неё.
+	if q > HATOFF and q < HATON + 0.25 and not h then
+		local t = math.min(q - HATOFF, 0.62)
+		local flown = CF(HATFROM + HATV * t - V3(0, HERO_G / 2 * t * t, 0)) * LAIR.Rotation * A(-5.6 * t, 1.2 * t, 0.6 * t)
+		local head = (d.model:FindFirstChild("Head") :: BasePart)
+		local on = ease((q - HATON) / 0.25)
+		hat = flown:Lerp(head.CFrame * CF(0, head.Size.Y * 0.3, 0.04) * A(0.12, 0, 0.06), on)
+		if q < HATOFF + 0.1 then
+			hat = (head.CFrame * CF(0, head.Size.Y * 0.3, 0.04)):Lerp(flown, (q - HATOFF) / 0.1)
+		end
+	end
 	-- Шарф стелется по ветру, в миг хватки его цепляет коготь.
 	local neck = root * V3(0, 1.4, 0)
 	local long = 1.6 + 2.8 * flap
 	local tip: any = neck + (V3(0, -1.6, 0) + root.Rotation * V3(0.3, 0, 0.7)):Lerp(wind * long, flap) + V3(0, 0.5 * sin(q * 11) * flap, 0) + root.RightVector * (0.45 * sin(q * 8.3 + 1) * flap)
-	local hook = ease((q + 0.2) / 0.17)
+	local hook = ease((q + 0.2) / 0.17) * (1 - ease((q - 0.03) / 0.08))
 	if hook > 0 then
 		tip = tip:Lerp((Kit.on(c.yeti, "FingersBR2", V3(0, -0.1, -0.9))).Position, hook)
 	end
@@ -422,7 +445,7 @@ local function person(c: Cast, q: number, K: number): CFrame
 end
 -- Где было яйцо в руках в миг толчка: оттуда оно летит. Считается один раз.
 local slipped: CFrame? = nil
-function Story.slip(c: Cast, _K: number): CFrame
+function Story.slip(c: Cast): CFrame
 	local at = slipped
 	if not at then
 		c.reel:reach(Story.JOLT)
@@ -483,7 +506,7 @@ function Story.cast(party: any, reel: any, hero: any): Cast
 	local yeti = Rig.new("yeti_king", Story.HEIGHT, nil, "normal", "yeti_king")
 	local K = yeti.scale
 	local egg = Rig.new("egg_snow", Story.EGG)
-	local c: Cast = { yeti = yeti, hero = hero, egg = egg, ball = Rig.new("clod_a", Story.EGG), dress = Kit.dress(folder), reel = reel, folder = folder, bits = {}, prints = {}, wide = egg.size.X * 0.42 }
+	local c: Cast = { yeti = yeti, hero = hero, egg = egg, ball = Rig.new("clod_a", Story.EGG), dress = Kit.dress(Rig.root), reel = reel, folder = folder, bits = {}, prints = {}, wide = egg.size.X * 0.42 }
 	slipped = nil
 	local dice = Random.new(11)
 	local function n(a: number, b: number): number
@@ -521,6 +544,13 @@ function Story.cast(party: any, reel: any, hero: any): Cast
 		local x = n(-1, 1)
 		throw(c, if i % 2 == 0 then "clod_a" else "clod_b", 0.3 + n(0, 1) ^ 2.4 * 1.4, Story.JOLT - n(0, 0.03), base * V3(x * 4.6, n(0.2, 1.8), -7 + n(-3, 2)), base.Rotation * V3(x * n(8, 26), n(9, 34), -CRUISE * n(0.72, 1.16)), dice)
 	end
+	-- Мордой в снег: борозда встаёт фонтаном.
+	for i = 1, 54 do
+		local q = 0.36 + 0.6 * (i / 54) ^ 1.5
+		local at = way(Story.yetiAt(q) + 22) * V3(n(-7, 7), 0.3, n(-3, 3))
+		local slow = math.exp(-(q - 0.36) / 0.4)
+		throw(c, if i % 2 == 0 then "clod_a" else "clod_b", 0.5 + n(0, 1) ^ 2 * 3 * slow, q, at, V3(n(-24, 24) * slow, n(16, 44) * slow + 6, -n(20, 74) * slow), dice)
+	end
 	-- Стена логова.
 	for i = 1, 26 do
 		local a, far = n(0, pi), n(2, 13)
@@ -530,6 +560,10 @@ function Story.cast(party: any, reel: any, hero: any): Cast
 	for _ = 1, 26 do
 		throw(c, "clod_a", 0.6 + n(0, 1) ^ 2 * 3, -5.4 + n(0, 0.14), HOLE * V3(n(-2, 3), n(2, 22), n(-12, 12)), V3(-1, 0, 0.1) * n(20, 70) + V3(0, n(4, 34), n(-24, 24)), dice)
 	end
+	-- Растаявший ком течёт между пальцев.
+	for _ = 1, 16 do
+		throw(c, "clod_b", n(0.3, 1.1), CRUSH + n(0, 0.35), BED * (V3(-6 + n(-1, 1), 3.4, -12.6 + n(-0.6, 0.6)) * K), V3(n(-4, 4), n(-2, 5), n(-4, 4)), dice)
+	end
 	-- Сугроб, с которого игрок летит в сани.
 	for i = 1, 14 do
 		throw(c, "clod_b", n(0.4, 1.3), -4.76, V3(SNOW.X + n(-2, 2), 1, SNOW.Z + n(-2, 2)), V3(n(-34, -8), n(8, 24), n(-16, 6)), dice)
@@ -537,17 +571,18 @@ function Story.cast(party: any, reel: any, hero: any): Cast
 	Rig.static("clod_a", 7, CF(SNOW * V3(1, 0, 1) + V3(-2, -4.6, -0.6)) * A(0, 0.6, 0), nil, folder)
 	return c
 end
-Story.drive = function(q: number): (number, number, number, any)
-	return Story.d(q), 0, Story.speed(q), if q < GO then "idle" elseif q < -2.2 then "panic" else "panic"
+Story.drive = function(q: number): (number, number, number, any, number, number)
+	return Story.d(q), 0, Story.speed(q), if q < GO then "idle" else "panic", Story.x(q), (Story.x(q + 0.02) - Story.x(q - 0.02)) / 0.04
 end
 
--- Вся сцена в миг q.
-function Story.show(c: Cast, q: number): CFrame
+-- Вся сцена в миг q. h: кража, которую ведёт игрок.
+function Story.show(c: Cast, q: number, h: Heist.State?): CFrame
 	c.reel:show(q)
 	local K = c.yeti.scale
+	local steal = h or if q < -12 then Story.heist(q) else nil
 	local stand, p = Story.yetiPose(q, K)
-	Kit.yeti(c.yeti, stand, p)
-	local root = person(c, q, K)
+	Kit.yeti(c.yeti, stand, if h then Heist.yeti(h) else p)
+	local root = person(c, q, K, steal)
 	scatter(c, q)
 	Den.whole(q < -5.36)
 	return root
@@ -561,9 +596,13 @@ function Story.warm(c: Cast)
 end
 function Story.clear(c: Cast)
 	c.yeti:destroy()
-	c.egg:destroy()
+	if c.egg then
+		c.egg:destroy()
+	end
 	c.ball:destroy()
-	c.dress.hat:destroy()
+	if c.dress then
+		c.dress.hat:destroy()
+	end
 	c.folder:Destroy()
 	table.clear(Story.steps)
 end

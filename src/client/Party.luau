@@ -571,6 +571,15 @@ function Party.hindFrame(self: any): CFrame
 	return self.frame * CFrame.new(self.hind)
 end
 
+-- На сколько камера заезда поднята и отодвинута: звери растут с уровнем, и дорогу за ними иначе не видно.
+function Party.view(self: any): (number, number)
+	local top = 0
+	for _, p in self.pets do
+		top = math.max(top, p.rig.height)
+	end
+	local big, long = math.clamp((top - 7) / 7, 0, 1), math.clamp((self.length - 40) / 110, 0, 1)
+	return 14 * big + 15 * long, 9 * big + 14 * long
+end
 function Party.destroy(self: any)
 	self.sled:destroy()
 	if self.loot then
