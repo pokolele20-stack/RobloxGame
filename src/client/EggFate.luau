@@ -119,7 +119,7 @@ local function throat(f: Now, way: { Vector3 }, out: Vector3, far: number, k: nu
 		local at, along = axis(r * gap)
 		local side = (out - along * out:Dot(along)).Unit
 		local d = (r * gap - far) / K
-		local swell, lit = math.exp(-(d / 3.9) ^ 2) * k, math.exp(-(d / 2) ^ 2) * k
+		local swell, lit = math.exp(-(d / 3.9) ^ 2) * k, math.exp(-(d / 1.9) ^ 2) * k
 		local slope = -2 * d / 3.9 ^ 2 * 3 * swell
 		for c = 0, WIDE - 1 do
 			local col = c - (WIDE - 1) / 2 + (if r % 2 == 0 then 0.25 else -0.25)
@@ -132,16 +132,16 @@ local function throat(f: Now, way: { Vector3 }, out: Vector3, far: number, k: nu
 			local size = (1.3 + 0.06 * ((r * 3 + c * 5) % 3)) * K
 			scale.Size = V3(size, size, 0.34 * K)
 			scale.CFrame = seat * A(-0.13, 0.13, 0) -- нижний угол приподнят
-			local hot = clamp(lit * (0.82 + 0.18 * beat) * (0.55 + 0.5 * round), 0, 1) -- зелёная, салатовая, почти белая
+			local hot = clamp(lit * (0.86 + 0.14 * beat) * (0.2 + 0.85 * math.exp(-(col / 1.35) ^ 2)), 0, 1) -- светло в середине кома, к краям кожа темнеет
 			local own = SKIN[(r * 2 + c * 3) % #SKIN + 1]
 			scale.Color = if hot < 0.55 then own:Lerp(WARMED, hot / 0.55) else WARMED:Lerp(LIT, (hot - 0.55) / 0.45)
 			-- Тонкая чешуя прямо над комом просвечивает сама.
-			scale.Material = if hot > 0.74 then Enum.Material.Neon else Enum.Material.SmoothPlastic
+			scale.Material = if hot > 0.8 then Enum.Material.Neon else Enum.Material.SmoothPlastic
 			scale.Transparency = if swell < 0.12 then 1 else 0
-			glowing.Size = V3(2.2 * K, 2.2 * K, 0.2 * K)
+			glowing.Size = V3(2, 2, 0.2) * K
 			glowing.CFrame = seat * CFrame.new(0, 0, -0.34 * K)
 			glowing.Color = HOT:Lerp(WARM, clamp(hot * 1.2 - 0.2, 0, 1))
-			glowing.Transparency = if hot < 0.3 then 1 else 0
+			glowing.Transparency = if hot < 0.34 then 1 else 0
 		end
 	end
 end

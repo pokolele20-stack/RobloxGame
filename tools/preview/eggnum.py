@@ -43,9 +43,9 @@ def load(name):
             m, part = kind[i][2:].split('/'); v = KITS[m.replace('hot_', '')]['m'][part]
             memo[key] = dense(((firm(v) if kind[i] == 'm:sled_moss/Body__Skin' else np.array(v['p'], float).reshape(-1, 3)) * size[i]).reshape(-1, 3, 3), step)
         p, R = at[i]; X = memo[key]
-        if seat is not None and np.linalg.norm(p - seat) > 6 + far.setdefault(key, np.linalg.norm(X, axis=1).max() if len(X) else 0): return X[:0]
+        if seat is not None and np.linalg.norm(p - seat) > 8 + far.setdefault(key, np.linalg.norm(X, axis=1).max() if len(X) else 0): return X[:0]
         X = X @ R.T.astype(np.float32) + p.astype(np.float32)
-        return X if seat is None else X[np.abs(X - seat).max(1) < 6]
+        return X if seat is None else X[np.abs(X - seat).max(1) < 8]
     for n, line in enumerate(open(name + '.jsonl')):
         f = json.loads(line)
         if 'cut' in f: continue
@@ -127,11 +127,15 @@ def report(name, full):
     worst('стопа скользит за кадр', slide, 0.08); worst('стопа висит', hang, 0.08)
     # Ни одного кадра без опоры: на возврате с яйцом хоть одна стопа или кисть касается саней, в ловлях ещё годится таз на сиденье.
     LIMB = {'LF': 'LeftFoot', 'RF': 'RightFoot', 'LH': 'LeftHand', 'RH': 'RightHand'}
-    grab = any(m == 'grab' for m in mode); span = [f for f in F if f['sled'] and (98 <= f['n'] * 30 * dt <= 178 if grab else f['q']['mode'] in ('air', 'catch'))]
-    more = {} if grab else {'таз': 'LowerTorso', 'бедро': 'LeftUpperLeg', 'бедро ': 'RightUpperLeg'}
-    def prop(f): k, b = min((LIMB | more).items(), key=lambda x: f['sled'][x[1]][1]); return f['sled'][b][1], f['n'], k.strip()
-    worst('просвет от ближайшей стопы или кисти до саней' + ('' if grab else ', сидя от таза'), [prop(f) for f in span], 0.10)
-    if span: P = [prop(f) for f in span]; print('  держится: ' + ', '.join(f"{P[a][1]}-{P[b][1]} {k}" for k in dict.fromkeys(p[2] for p in P) for a, b in runs([p[2] == k and p[0] <= 0.10 for p in P])))
+    span = [f for f in F if f['sled'] and 98 <= f['n'] * 30 * dt <= 178]
+    # В ловлях, когда таз уже на месте пассажира, он просто сидит: эта посадка общая для всех поездок вдвоём, её просвет идёт отдельной строкой.
+    more = {'таз': 'LowerTorso', 'бедро': 'LeftUpperLeg', 'бедро ': 'RightUpperLeg'}
+    def sits(f): p0, R0 = cf(f['q']['seat']); return f['q']['mode'] not in ('roll', 'grab') and np.linalg.norm((f['body']['LowerTorso'][0] - p0) @ R0 - [0, -0.8, 0]) < 0.45
+    def prop(f, B): k, b = min(B.items(), key=lambda x: f['sled'][x[1]][1]); return f['sled'][b][1], f['n'], k.strip()
+    P = [prop(f, LIMB if f['q']['mode'] in ('roll', 'grab') else LIMB | more) for f in span if not sits(f)]
+    worst('просвет от ближайшей стопы или кисти до саней', P, 0.10)
+    if P: print('  держится: ' + ', '.join(f"{P[a][1]}-{P[b][1]} {k}" for k in dict.fromkeys(p[2] for p in P) for a, b in runs([p[2] == k and p[0] <= 0.10 for p in P])))
+    worst('  сидит на своём месте: просвет', [prop(f, LIMB | more) for f in span if sits(f)], 0.10)
     R = {b: np.array([f['body'][b][1] for f in F]) for b in SHORT}
     rel = {b: np.swapaxes(R[p], 1, 2) @ R[b] for b, p in JOINT.items()}
     turn = {b: angle(np.swapaxes(r[:-1], 1, 2) @ r[1:]) for b, r in rel.items()}
