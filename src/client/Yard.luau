@@ -251,8 +251,12 @@ local function choose(y: Item, pet: Life.Pet, way: Cuddle.Way, me: Vector3): CFr
 	end
 	for _, other in y.pets do
 		if other ~= pet then
-			local x, z = Rules.place(other.role, Rules.rest(other.role, other.c))
-			table.insert(walls, V3(x + other.push.X, other.rig.height * 0.42, z + other.push.Z))
+			local at = y.base:PointToObjectSpace(other.at.Position)
+			if other.role ~= "visit" then -- у зверя из упряжки своего распорядка нет: он там, где стоит
+				local x, z = Rules.place(other.role, Rules.rest(other.role, other.c))
+				at = V3(x + other.push.X, 0, z + other.push.Z)
+			end
+			table.insert(walls, V3(at.X, other.rig.height * 0.42, at.Z))
 		end
 	end
 	local ball = Life.ball(pet.c)
@@ -540,8 +544,8 @@ local function gone(info: any)
 end
 function Yard.init()
 	folder.Parent = Rig.root
-	Net.On("Yard.Pet", seen)
-	Net.On("Yard.Leave", gone)
+	Net.On("Yard.Petted", seen)
+	Net.On("Yard.Left", gone)
 end
 
 function Yard.busy(): boolean
@@ -571,12 +575,12 @@ end
 
 -- Кого позвать кнопкой: ближайший, кто сейчас стоит. Кнопка одна на весь двор и ездит за ним.
 local asking: Item?, asked = nil :: Item?, false
-local function offer(y: Item, me: Vector3?, held: boolean, dt: number)
+local function offer(y: Item, me: Vector3?, clock: number, held: boolean, dt: number)
 	local best, who: any = Rules.REACH, nil
 	if me and not held and not mine and Hud.free() and Env.player:GetAttribute("Running") ~= true then
 		for _, pet in y.pets do
 			local far = ((pet.at.Position - me) * V3(1, 0, 1)).Magnitude
-			if far < best and pet.role ~= "visit" and pet.rest(pet.c) <= pet.c + 0.01 and not pet.hold then
+			if far < best and pet.role ~= "visit" and pet.owed < 0.5 and pet.rest(clock) <= clock + 0.01 and not pet.hold then -- owed: он за спиной у камеры, и где он сейчас, экран не знает
 				best, who = far, pet
 			end
 		end
@@ -800,7 +804,7 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 			table.insert(moveFrames, wheel.at * A(0, 0.14 * sin(t * 0.7), wheel.turn))
 		end
 		local me = Env.player.Character and Env.player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-		offer(y, if me then me.Position else nil, held, dt)
+		offer(y, if me then me.Position else nil, clock, held, dt)
 	end
 	return busy
 end

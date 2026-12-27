@@ -20,9 +20,11 @@ Config.Leaderboard.boards.Rebirths.source = function(_, p) return p.Data.Game.Re
 step("Leaderboard", function() require(LF.Leaderboard).Init(Config.Leaderboard) end)
 step("Codes", function() require(LF.Codes).Init(Secrets.Codes) end)
 step("DailyRewards", function() require(LF.DailyRewards).Init(Config.Daily) end)
-for _, n in { "Profile", "Journey", "DailyQuests", "Pets", "Runs", "Progress", "Drill", "Mill", "Duels", "Events", "Merchant", "Store" } do
+-- Список берётся из самого Main: модуль, забытый здесь, однажды уронил бы сервер.
+for n in string.gmatch(SSS.Server.Main.Source, "require%(Game%.(%w+)%)%.Init") do
 	step(n, function() require(Game[n]).Init() end)
 end
+step("Admin", function() require(Game.Admin).Init() end)
 step("Receipts.Start", function() require(LF.Receipts).Start() end)
 step("PlayerData.Start", function() require(LF.PlayerData).Start() end)
 task.wait(2)

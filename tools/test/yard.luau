@@ -10,7 +10,7 @@ local Net = require(RS.LihFolk.Net)
 local calls, sent, left = {}, {}, {}
 Net.Listen = function(name, spec) calls[name] = spec end
 Net.Handle = Net.Listen
-Net.Push = function(name) local to = if name == "Yard.Leave" then left else sent return { Fire = function(_, p, m) table.insert(to, m) end, FireAll = function(_, m) table.insert(to, m) end } end
+Net.Push = function(name) local to = if name == "Yard.Left" then left else sent return { Fire = function(_, p, m) table.insert(to, m) end, FireAll = function(_, m) table.insert(to, m) end } end
 local P, Runs, Duels, Drill = require(G.Profile), require(G.Runs), require(G.Duels), require(G.Drill)
 local Rules, Plots = require(RS.Shared.Yard), require(RS.Shared.Plots)
 local Yard = require(G.Yard)

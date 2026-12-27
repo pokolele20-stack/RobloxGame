@@ -96,7 +96,7 @@ local function pet(player: Player, id: number, role: string, n: number, x: numbe
 			met(player, touch.s)
 		end
 	end)
-	Push("Yard.Pet"):FireAll({ by = player.UserId, owner = id, role = role, n = n, s = who, x = x, z = z, yaw = yaw % (2 * math.pi) })
+	Push("Yard.Petted"):FireAll({ by = player.UserId, owner = id, role = role, n = n, s = who, x = x, z = z, yaw = yaw % (2 * math.pi) })
 end
 -- Гость пошёл дальше посреди сцены: зверь встаёт, и двор живёт снова.
 local function leave(player: Player)
@@ -111,7 +111,7 @@ local function leave(player: Player)
 	end
 	if touch.owner.Parent then
 		stop(touch.owner, touch.clock, Rules.RISE)
-		Push("Yard.Leave"):FireAll({ by = player.UserId, owner = touch.owner.UserId })
+		Push("Yard.Left"):FireAll({ by = player.UserId, owner = touch.owner.UserId })
 	end
 end
 
@@ -131,8 +131,8 @@ function Yard.Init()
 	local num = T.number(-200, 200)
 	Net.Listen("Yard.Pet", { rate = { burst = 3, perSecond = 1 }, args = { T.integer(0, 2 ^ 53), T.string(12), T.integer(1, 9), num, num, num }, handler = pet })
 	Net.Listen("Yard.Leave", { rate = { burst = 3, perSecond = 1 }, args = {}, handler = leave })
-	Push("Yard.Pet")
-	Push("Yard.Leave")
+	Push("Yard.Petted")
+	Push("Yard.Left")
 	Players.PlayerAdded:Connect(watch)
 	for _, player in Players:GetPlayers() do
 		watch(player)
