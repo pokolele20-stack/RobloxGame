@@ -20,12 +20,12 @@ end
 function cotton.pose(c: any, dt: number)
 	local a = c.cast[1]
 	local K = a.k
-	if c.q < 0 and Roadside.due(POP + 0.45) then
+	if c.q < 0 and Roadside.due(POP + 0.25) then
 		c.q = 0
 	end
 	local q = c.q
 	local far = Roadside.chase(c.d)
-	if q > POP + 0.4 and not c.scare and Roadside.feared(c.d) then
+	if q > POP + 0.22 and not c.scare and Roadside.feared(c.d) then
 		c.scare = q
 	end
 	local z = if c.scare then q - c.scare else -1
@@ -129,7 +129,7 @@ end
 -- Она удивлённо машет крыльями, кувыркается и ныряет клювом вниз: над какао дрыгаются лапы. Выныривает с зефиром в клюве и глотает его.
 -- От хранителя уходит под какао по самые глаза, на макушку берёт зефир и косится из-под него.
 local ROCK, FIRE, DIVE, BACK = 0.0, 0.45, 0.98, 1.38
-local cocoa = { id = "cocoa", cast = { "arrive_duck" }, tall = 3.0, aside = 33, broad = 24, room = { 34, 34 } }
+local cocoa = { id = "cocoa", cast = { "arrive_duck" }, tall = 3.6, aside = 36, broad = 28, room = { 34, 34 } }
 local LEVEL = 4.5 -- где гладь в кружке
 function cocoa.set(c: any)
 	local a = c.cast[1]
@@ -139,12 +139,12 @@ end
 function cocoa.pose(c: any, _dt: number)
 	local a = c.cast[1]
 	local K = a.k
-	if c.q < 0 and Roadside.due(BACK + 0.55) then
+	if c.q < 0 and Roadside.due(BACK + 0.15, -10) then
 		c.q = 0
 	end
 	local q = c.q
 	local far = Roadside.chase(c.d)
-	if q > BACK + 0.5 and not c.scare and Roadside.feared(c.d) then
+	if q > BACK + 0.12 and not c.scare and Roadside.feared(c.d) then
 		c.scare = q
 	end
 	local z = if c.scare then q - c.scare else -1
@@ -271,7 +271,7 @@ function donut.pose(c: any, dt: number)
 	end
 	local q = c.q
 	local far = Roadside.chase(a.d)
-	if q > LAID + 0.12 and not c.scare and Roadside.feared(a.d) then
+	if q > LAID + 0.3 and not c.scare and Roadside.feared(a.d) then
 		c.scare = q
 	end
 	local z = if c.scare then q - c.scare else -1

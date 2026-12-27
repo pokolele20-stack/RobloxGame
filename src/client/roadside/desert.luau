@@ -175,7 +175,7 @@ end
 local JUGS = { { "JugA", -7.4, 5.2 }, { "JugB", 0, 6.4 }, { "JugC", 7.4, 4.6 } }
 local SHOW = { { -9, 1, 3 }, { 0.16, 2, 1 }, { 0.72, 3, 2 }, { 1.24, 2, 3 } } -- когда, в каком голова, в каком хвост
 local BITE = 1.62
-local jugs = { id = "jugs", cast = { "arrive_cobra" }, tall = 3.1, aside = 40, room = { 40, 40 }, broad = 32 }
+local jugs = { id = "jugs", cast = { "arrive_cobra" }, tall = 3.5, aside = 42, room = { 40, 40 }, broad = 32 }
 function jugs.set(c: any)
 	local a = c.cast[1]
 	a.d, a.x, a.y, a.away = c.d, c.x, 0, 0
@@ -184,7 +184,7 @@ end
 function jugs.pose(c: any, dt: number)
 	local a = c.cast[1]
 	local K = a.k
-	if c.q < 0 and Roadside.due(BITE + 0.15) then
+	if c.q < 0 and Roadside.due(BITE + 0.15, -8) then
 		c.q = 0
 	end
 	local q = c.q
@@ -235,8 +235,9 @@ function jugs.pose(c: any, dt: number)
 	end
 	local at = rim[SHOW[n][2]]
 	local over = 0.7 * exp(-max(0, since - 0.12) * 6) * sin(max(0, since - 0.12) * 18) * (if first then 0 else 1) -- перелёт пружиной
-	local peek = if c.scare then ease((-far - 70) / 20) else 0
-	out = max(out, 0.35 * peek)
+	-- Удирая, змейка выглядывает из среднего кувшина: гонятся или нет.
+	local peek = if c.scare then ease((z - 0.45) / 0.16) else 0
+	out = max(out, (0.62 + 0.38 * ease((-far - 70) / 20)) * peek)
 	local root = at * CF(0, (mix(-11, -3.1, out) + over - 14 * ease((z - 0.14) / 0.08) * (1 - peek)) * K, 0)
 	local rel = Roadside.at(c.d, c.x):PointToObjectSpace(root.Position)
 	a.d, a.x, a.y, a.yaw = c.d - rel.Z, c.x + rel.X, rel.Y, c.turn

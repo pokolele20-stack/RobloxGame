@@ -32,7 +32,7 @@ local JOINT = 9.6 -- быстрее этого сустав не поворач�
 local GROUND = -2.4 -- верх снега у дороги
 local SOFT = { coin = true, egg = true, power = true, rage = true, boost = true } -- не препятствия и рулить от них не нужно
 local QUIET = { 2, 0.4 } -- за сколько секунд до места и сколько после него дорога пустая: главный миг примерно за 0,8 с, вокруг него по 1,2 с. Таких мест шесть на мир
-local STAGE = 88 -- studs до места, когда шутка уже случилась: от 130 до 55 её видно крупно и не у края кадра. Тогда же жители пугаются хранителя, если он рядом
+local STAGE = 76 -- studs до места, когда шутка уже случилась: от 130 до 50 её видно крупно и не у края кадра. Тогда же жители пугаются хранителя, если он рядом
 local ALONE = 95 -- хранитель дальше: его рук в кадре нет, сценка встаёт с любой стороны
 local BEHIND = -420 -- пассажир смотрит назад и провожает сценку взглядом дольше
 
@@ -428,6 +428,22 @@ function Roadside.update(dt: number, s: Sim.State, still: boolean, busy: boolean
 		c.swept = true -- кусок дороги мог достроиться уже после расстановки
 		TrackView.clearing(c.d - c.skit.room[1], c.d + c.skit.room[2], c.x, c.skit.broad or 16)
 	end
+	-- До завязки житель далеко и движется спокойно: ему хватает тридцати кадров в секунду. Всё уже за спиной: не считается вовсе.
+	c.lag = (c.lag or 0) + dt
+	if c.q < 0 and c.lag < 1 / 31 then
+		return
+	end
+	if not back and c.near < -45 then
+		local ahead = false
+		for _, a in c.cast do
+			ahead = ahead or a.d > s.d - 45
+		end
+		if not ahead then
+			return
+		end
+	end
+	dt = math.min(c.lag, 0.1)
+	c.lag = 0
 	-- Быстрым саням всё показывают живее, иначе завязка осталась бы в дымке.
 	c.quick = clamp(math.max(s.v, 20) * LEAD / (NEAR - 50), 1, 2)
 	c.v, c.s = math.max(s.v, 20) / c.quick, s

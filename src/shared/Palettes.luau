@@ -11,7 +11,7 @@ return {
 	["arrive_ermine:normal"] = "rbxassetid://124399336350870",
 	["arrive_fennec:normal"] = "rbxassetid://139076231783858",
 	["arrive_hedgehog:normal"] = "rbxassetid://89696167739687",
-	["arrive_lemur:normal"] = "rbxassetid://118568815412833",
+	["arrive_lemur:normal"] = "rbxassetid://126576251324516",
 	["arrive_mummy:normal"] = "rbxassetid://87431817303258",
 	["arrive_newt:normal"] = "rbxassetid://129034508178065",
 	["arrive_puffin:normal"] = "rbxassetid://70763134873251",

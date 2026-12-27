@@ -187,13 +187,13 @@ function caravan.set(c: any)
 	end
 end
 function caravan.pose(c: any, dt: number)
-	if c.q < 0 and Roadside.due(JUMP + FLY + 0.05, 28) then
+	if c.q < 0 and Roadside.due(JUMP + FLY + 0.05, 24) then
 		c.q = 0
 		Roadside.sound("peep", 0.9, 0.6, c.near)
 	end
 	local q = c.q
 	local far = Roadside.chase(c.d)
-	if q > JUMP + FLY and not c.scare and Roadside.feared(c.d, 28) then
+	if q > JUMP + FLY and not c.scare and Roadside.feared(c.d, 24) then
 		c.scare = q
 	end
 	local backs = {}
