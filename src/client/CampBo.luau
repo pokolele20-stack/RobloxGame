@@ -24,6 +24,7 @@ local shownAt: Instance? = nil
 local waved, glance, owed, faint = -PAUSE, 0, 0, 0
 local greeted: { [Player]: boolean } = {}
 local idle: Vector3? = nil
+local placed = false -- пока его ни разу не ставили, он торчит в середине карты
 local flung, hit = -9, 0 -- когда бросал и сколько ещё улыбается попаданию
 
 function CampBo.build(folder: Instance)
@@ -95,9 +96,10 @@ function CampBo.update(dt: number, rare: number, frame: number, film: boolean)
 	if film then
 		note.Enabled = false
 	end
-	if film or rare == 0 or frame % rare ~= 0 then
+	if film or placed and (rare == 0 or frame % rare ~= 0) then
 		return
 	end
+	placed = true
 	dt, owed = owed, 0
 	local now = b.t
 	local who, spot, far = guest()

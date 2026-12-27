@@ -12,6 +12,7 @@ local PetData = require(Shared:WaitForChild("PetData"))
 local Drill = require(Shared:WaitForChild("Drill"))
 local Eggs = require(Shared:WaitForChild("Eggs"))
 local Track = require(Shared:WaitForChild("Track"))
+local YardPlan = require(Shared:WaitForChild("Yard"))
 local Plots = require(Shared:WaitForChild("Plots"))
 local Env = require(script.Parent.Env)
 local Rig = require(script.Parent.Rig)
@@ -19,6 +20,7 @@ local Make = require(script.Parent.Make)
 local Party = require(script.Parent.Party)
 local Guide = require(script.Parent.Guide)
 local Path = require(script.Parent.Path)
+local Yard = require(script.Parent.Yard)
 local Animator = require(script.Parent.Animator)
 local Double = require(script.Parent.Double)
 local PairFilm = require(script.Parent.PairFilm)
@@ -41,12 +43,12 @@ local Camp = {}
 local folder = Instance.new("Folder")
 folder.Name = "Camp"
 
-type Runner = { rig: Rig.Rig, at: CFrame, mill: Rig.Rig, base: CFrame, block: Part, row: number, gap: number, lane: number, faint: number, wide: number, owed: number, prompt: ProximityPrompt?, click: ClickDetector? }
+type Runner = { rig: Rig.Rig, at: CFrame, mill: Rig.Rig, base: CFrame, block: Part, row: number, gap: number, lane: number, faint: number, wide: number, owed: number, out: any, prompt: ProximityPrompt?, click: ClickDetector? }
 type Nest = { rig: Rig.Rig, at: CFrame, ready: number, label: TextLabel, left: number?, prompt: ProximityPrompt?, click: ClickDetector? }
 type Plot = {
 	key: string, team: string, built: number, members: { Party.Member }, folder: Folder, pets: { Runner },
 	eggs: string, nests: { Nest }, party: any, raced: number, base: CFrame, mill: Rig.Rig, sign: BillboardGui?,
-	owed: number, late: number, still: number, gone: boolean, -- сколько не считались позы зверей площадки и упряжки на трассе, сколько упряжка не двигалась; звери уехали
+	owed: number, late: number, still: number, gone: boolean, give: number, -- сколько не считались позы зверей площадки и упряжки на трассе, сколько упряжка не двигалась; звери уехали
 	pal: Double.Double?, palId: number?, -- друг на задке саней
 	goes: TextLabel?, -- «скорость саней» на вывеске дорожки: видно, зачем бегать
 	buried: boolean, -- упряжка спрятана под снегом
@@ -275,6 +277,20 @@ function Camp.build()
 		end
 		return inside
 	end
+	-- Лес на месте двора стоит, пока у площадки нет хозяина.
+	for i = 1, 8 do
+		sites[i] = Instance.new("Folder")
+		sites[i].Name = "Site"
+	end
+	local function wood(x: number, z: number, room: number): Instance
+		for i, site in sites do
+			local p = Plots.frame(i):PointToObjectSpace(Vector3.new(x, 0, z))
+			if YardPlan.open(i) and math.abs(p.X) < YardPlan.HALF + room and p.Z > 36 and p.Z < YardPlan.TO + room then
+				return site
+			end
+		end
+		return folder
+	end
 	local TREES = { "snow_a", "snow_b", "snow_a", "snow_a", "snow_c", "snow_a" }
 	for i = 1, 64 do
 		breath()
@@ -289,7 +305,7 @@ function Camp.build()
 		-- x от 142, не ближе: камера за спиной игрока у края площадки попадала внутрь дерева
 		local id = TREES[1 + math.floor(rand() * #TREES)]
 		if clear(x, z, 13) and (Vector3.new(x, 0, z) - YETI.Position).Magnitude > 48 then
-			tree(id, 0.8 + rand() * 0.5, CFrame.new(x, -0.3, z) * CFrame.Angles(0, rand() * 6.28, 0), folder)
+			tree(id, 0.8 + rand() * 0.5, CFrame.new(x, -0.3, z) * CFrame.Angles(0, rand() * 6.28, 0), wood(x, z, 6))
 		end
 	end
 	for i = 1, 40 do
@@ -298,14 +314,12 @@ function Camp.build()
 		local id = if rand() < 0.5 then "snow_bit1" else "snow_bit2"
 		local x, z = side * (104 + rand() * 60), 290 - rand() * 420
 		if clear(x, z, 3) then
-			Rig.static(id, Rig.tall(id) * (0.8 + rand() * 0.8), CFrame.new(x, 0, z) * CFrame.Angles(0, rand() * 6.28, 0), nil, folder)
+			Rig.static(id, Rig.tall(id) * (0.8 + rand() * 0.8), CFrame.new(x, 0, z) * CFrame.Angles(0, rand() * 6.28, 0), nil, wood(x, z, 7))
 		end
 	end
 	-- Свободная площадка не пустует: рама и деревья, пока не придёт хозяин.
 	for i = 1, 8 do
-		local site = Instance.new("Folder")
-		site.Name = "Site"
-		sites[i] = site
+		local site = sites[i]
 		local base = Plots.frame(i)
 		for side = -1, 1, 2 do
 			firm(Make.part(Vector3.new(69, 0.7, 1.6), base * CFrame.new(0, 0.1, 4 + side * 34), WOOD, site))
@@ -340,7 +354,7 @@ function Camp.build()
 			post(1, 11, CFrame.new(side * 27, 0, 168 - i * 76))
 			breath()
 		end
-		for i = 0, 6 do
+		for i = if side > 0 then 5 else 7, 6 do -- за остальными площадками теперь дворы
 			fence(CFrame.new(side * 106, 0, 158 - i * 44) * CFrame.Angles(0, math.pi / 2, 0))
 		end
 	end
@@ -367,7 +381,8 @@ function Camp.build()
 	post(4.2, 10, CFrame.new(0, 0, 222)) -- выше прыжка: в огонь не запрыгнуть
 	fire.spark = Make.emitter(Make.anchor(CFrame.new(0, 4, 222), folder), { color = c("FFB347"), color2 = c("FF5A1F"), size = 1.4, life = 1.6, speed = 9, spread = 24, rate = 14, gravity = -4 })
 	for i = 1, 4 do
-		local at = CFrame.new((if i % 2 == 0 then 1 else -1) * 30, 0, if i > 2 then 186 else -112)
+		-- Нижняя пара в проходе между площадками: у края последних она закрывала новичку приезд домой.
+		local at = CFrame.new((if i % 2 == 0 then 1 else -1) * (if i > 2 then 30 else 35), 0, if i > 2 then 186 else -60)
 		lone("flag", at)
 		post(0.8, 12, at)
 	end
@@ -648,7 +663,7 @@ local function makePlot(player: Player, key: string, old: { Runner }?): Plot
 	local team = (player:GetAttribute("Team") :: string?) or ""
 	local own = player == Env.player
 	local mill = Rig.new("mill_" .. math.ceil(tread / 2), Rig.tall("mill_" .. math.ceil(tread / 2)) * Plots.MILL)
-	local plot: Plot = { key = key, team = team, built = -math.huge, members = Party.parse(team), folder = f, pets = old or {}, todo = {}, eggs = "", nests = {}, party = nil, raced = -math.huge, buried = false, base = base, mill = mill, sign = nil, owed = 0, late = 0, still = 0, gone = false }
+	local plot: Plot = { key = key, team = team, built = -math.huge, members = Party.parse(team), folder = f, pets = old or {}, todo = {}, eggs = "", nests = {}, party = nil, raced = -math.huge, buried = false, base = base, mill = mill, sign = nil, owed = 0, late = 0, still = 0, gone = false, give = 0 }
 	-- Настил цвета дорожек в деревянной раме.
 	firm(Make.part(Vector3.new(70, 1, 72), base * CFrame.new(0, 0.1, 4), WOOD, f))
 	local top = firm(Make.part(Vector3.new(66, 1, 68), base * CFrame.new(0, 0.3, 4), c(DECK[tread]), f))
@@ -667,12 +682,15 @@ local function makePlot(player: Player, key: string, old: { Runner }?): Plot
 		goes.TextScaled = true
 		plot.goes = goes
 	end
-	-- Доска с именем хозяина на столбах позади зверей.
+	-- Доска с именем хозяина на столбах позади зверей. Отдельной моделью: поглаживание во дворе убирает её из кадра.
+	local board = Instance.new("Model")
+	board.Name, board.Parent = "Board", f
+	Yard.boards[player] = board
 	for side = -1, 1, 2 do
-		firm(Make.part(Vector3.new(1.6, 30, 1.6), base * CFrame.new(side * 15, 15, 39), WOOD, f))
+		firm(Make.part(Vector3.new(1.6, 30, 1.6), base * CFrame.new(side * 15, 15, 39), WOOD, board))
 	end
-	Make.part(Vector3.new(40, 8, 0.8), base * CFrame.new(0, 26, 38), WOOD, f)
-	local face = Make.part(Vector3.new(38, 6.4, 0.6), base * CFrame.new(0, 26, 37.6), if own then Ui.C.red else Ui.C.blue, f)
+	Make.part(Vector3.new(40, 8, 0.8), base * CFrame.new(0, 26, 38), WOOD, board)
+	local face = Make.part(Vector3.new(38, 6.4, 0.6), base * CFrame.new(0, 26, 37.6), if own then Ui.C.red else Ui.C.blue, board)
 	local g = Ui.new("SurfaceGui", { Face = Enum.NormalId.Front, PixelsPerStud = 24, LightInfluence = 0.3, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud }, face)
 	local rebirths = (player:GetAttribute("Rebirths") :: number?) or 0
 	local name = Ui.text(g, (if player:GetAttribute("Pass_Vip") then "[VIP] " else "") .. player.DisplayName .. (if rebirths > 0 then `  ★{rebirths}` else ""), UDim2.fromScale(0.04, 0.06), UDim2.fromScale(0.92, 0.88), 120, { raw = true })
@@ -693,8 +711,9 @@ end
 local function every(at: Vector3, size: number, near: number): number
 	local cam, view = Env.camera(), Env.view()
 	local p = cam.CFrame:PointToObjectSpace(at)
-	local wide = math.atan(math.tan(math.rad(cam.FieldOfView / 2)) * view.X / view.Y)
-	if p.Z > size or math.abs(p.X) * math.cos(wide) + p.Z * math.sin(wide) > size then
+	local tall = math.rad(cam.FieldOfView / 2)
+	local wide = math.atan(math.tan(tall) * view.X / view.Y)
+	if p.Z > size or math.abs(p.X) * math.cos(wide) + p.Z * math.sin(wide) > size or math.abs(p.Y) * math.cos(tall) + p.Z * math.sin(tall) > size then
 		return 0
 	end
 	return if p.Magnitude < near then 1 elseif p.Magnitude < near * 2 then 2 else 3
@@ -935,6 +954,7 @@ end
 
 -- Сойти: игрок встаёт рядом, со стороны дороги.
 function Camp.leave()
+	Yard.quit()
 	local root = gym.root
 	if gym.on and root and root.Parent then
 		local number = (Env.player:GetAttribute("Plot") :: number?) or 1
@@ -1200,15 +1220,22 @@ function Camp.update(dt: number, inCamp: boolean)
 				busy = true
 				(table.remove(plot.todo, 1) :: () -> ())()
 			end
+			busy = Yard.update(player, plot.base, dt, inCamp, frames, every, busy, plot.pets, player:GetAttribute("Running") == true or #plot.todo > 0 or player == Env.player and (gym.on or opening or Hud.training == true))
 			if rare > 0 and (frames + ((player:GetAttribute("Plot") :: number?) or 0)) % rare == 0 then
 				local away = player:GetAttribute("Running") == true
 				local dt = plot.owed
 				plot.owed = 0
-				for _, p in plot.pets do
-					p.owed = math.min(p.owed + dt, 0.1)
+				-- В кадр, когда позу взял зверь во дворе, один бегун с дальней дорожки ждёт следующего: кадр не дорожает.
+				local give, spare = if Yard.worked == frames then plot.give + 1 else math.huge, 2 -- издалека уступают двое
+				for i, p in plot.pets do
+					p.owed = math.min(p.owed + dt, 0.2)
 					if p.prompt and p.click then
 						local ready = not away and not gym.on and not opening and trainee(p.row) ~= nil
 						p.prompt.Enabled, p.click.MaxActivationDistance = ready, if ready then 90 else 0
+					end
+					if p.out then -- гуляет во дворе: дорожка стоит
+						p.owed = 0
+						continue
 					end
 					if away then
 						-- Звери уехали: на площадке остаются пустые дорожки.
@@ -1218,6 +1245,19 @@ function Camp.update(dt: number, inCamp: boolean)
 					else
 						if every(p.at.Position, p.wide, math.huge) == 0 then
 							continue -- площадка в кадре, а этого зверя не видно
+						end
+						-- Тело за краем кадра, видна разве что тень: такой шагает раз в четыре кадра, а пока живёт двор, раз в восемь.
+						-- Соседский дальше 65 studs шагает через кадр, дальше ещё реже.
+						local seen = Env.camera().CFrame:PointToObjectSpace(p.at.Position)
+						local whole = p.rig.full or p.rig.size
+						local gone = seen.Z > 4 or every(p.at.Position + Vector3.new(0, whole.Y / 2, 0), whole.Magnitude * 0.55, math.huge) == 0
+						if (frames + i) % (if give < math.huge then 8 else 4) ~= 0 and gone or player ~= Env.player and seen.Magnitude > 65 and (frames // rare + i) % (if rare == 1 and seen.Magnitude > 85 then 3 elseif rare == 2 and seen.Magnitude < 110 then 1 else 2) ~= 0 then
+							continue
+						end
+						if i >= give and seen.Magnitude > 14 then
+							plot.give, spare = i % #plot.pets, spare - 1
+							give = if spare > 0 and seen.Magnitude > 34 then i + 1 else math.huge
+							continue
 						end
 						local dt = p.owed
 						-- Темп по росту: на общей быстрой ленте коротконогие частили и дёргались.
@@ -1276,6 +1316,7 @@ function Camp.update(dt: number, inCamp: boolean)
 		if not seen[player] then
 			clearPlot(plot)
 			plots[player] = nil
+			Yard.drop(player)
 		end
 	end
 	Fx.update(dt)

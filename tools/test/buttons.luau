@@ -3609,6 +3609,55 @@ local function pair()
 end
 
 ---------------------------------------------------------------------------
+-- 12а. Двор: кнопка под зверем, полная сцена, второй раз короткая и уход посреди неё
+---------------------------------------------------------------------------
+local function yard()
+	local Rules, Plots = server.require(RS.Shared.Yard), server.require(RS.Shared.Plots)
+	local YardC, plot, root = C.mod("Yard"), player:GetAttribute("Plot"), player.Character.HumanoidRootPart
+	local species = nil
+	for s in Rules.ROLE do species = if species == nil or s < species then s else species end
+	pet(species)
+	data.Settings.g_done = true
+	sync()
+	local role = Rules.ROLE[species]
+	check("двор: зверь поселился", till(function() return string.find(player:GetAttribute("Home") or "", species, 1, true) end), player:GetAttribute("Home"))
+	-- Идёт за зверем, пока тот не встанет и не появится кнопка.
+	local function near()
+		local since = nil -- кнопка должна продержаться: зверь мог уже уходить
+		return till(function()
+			local x, z = Rules.place(role, (Rules.clock(plot, player:GetAttribute("Yard"), WS:GetServerTimeNow())))
+			root.CFrame = Plots.frame(plot) * CFrame.new(x + 6, 3, z)
+			if not YardC.busy() then WS.CurrentCamera.CFrame = CFrame.lookAt((Plots.frame(plot) * CFrame.new(x + 16, 9, z + 6)).Position, (Plots.frame(plot) * CFrame.new(x, 3, z)).Position) end
+			local o = C.gui:FindFirstChild("YardAsk") and C.gui.YardAsk:FindFirstChild("PetHim", true)
+			for _, b in if o then { o, table.unpack(o:GetDescendants()) } else {} do
+				if C.made[b] and C.gui.YardAsk:FindFirstChildWhichIsA("Frame").Visible then
+					since = since or os.clock()
+					return if os.clock() - since > 0.3 then b else nil
+				end
+			end
+			since = nil
+			return nil
+		end, 45)
+	end
+	local function held() return string.sub(player:GetAttribute("Yard") or "", 1, 2) == "0:" end
+	tap("двор: погладить", near(), held)
+	check("двор: пока гладит, занят", YardC.busy())
+	check("двор: полная сцена досмотрена и записана", till(function() return data.Met[species] and not YardC.busy() end, 20), Http:JSONEncode(data.Met))
+	check("двор: кнопки вернулись", till(function() return find(L.t("go"), C.gui.Camp) end), screenNow())
+	check("двор: зверь пошёл дальше", till(function() return not held() end, 5), player:GetAttribute("Yard"))
+	tap("двор: погладить ещё раз", near(), held)
+	local start = os.clock()
+	check("двор: второй раз сцена короткая", till(function() return not YardC.busy() end, 20) and os.clock() - start < 11, os.clock() - start)
+	till(function() return not held() end, 5)
+	-- Зверь из упряжки вышел погулять: кнопка под жильцом работает и при нём.
+	tap("двор: погладить третий раз", near(), held)
+	task.wait(2)
+	player.Character:FindFirstChildOfClass("Humanoid").Jump = true
+	check("двор: ушёл посреди сцены", till(function() return not YardC.busy() end, 2))
+	check("двор: зверь отпущен", till(function() return not held() end, 5), player:GetAttribute("Yard"))
+end
+
+---------------------------------------------------------------------------
 -- 13. Есть ли в коде кнопка, которую проверка не видела или не нажала
 ---------------------------------------------------------------------------
 local places, pressed, count = {}, {}, 0
@@ -3630,6 +3679,8 @@ local ok, err = pcall(function()
 		admin()
 	elseif HALF == 4 or HALF == 6 or HALF == 7 then
 		pair()
+	elseif HALF == 8 then
+		yard()
 	elseif HALF == 5 then
 		data.Settings.g_done = true -- обучение в лагере пройдено: без этого кнопка зелий спрятана
 		sync()

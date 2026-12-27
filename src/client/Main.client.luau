@@ -39,6 +39,7 @@ local Controls = require(script.Parent.Controls)
 local Rig = require(script.Parent.Rig)
 local Sound = require(script.Parent.Sound)
 local Snow = require(script.Parent.Snow)
+local Yard = require(script.Parent.Yard)
 local L = require(script.Parent.L10n)
 
 local player = Env.player
@@ -58,6 +59,7 @@ Guide.init()
 Offer.init()
 Duel.init()
 Snow.init()
+Yard.init()
 PairView.init()
 Hud.show(false)
 pcall(function()
@@ -225,6 +227,7 @@ Hud.mill_ = function(lesson: boolean?)
 		return
 	end
 	Hud.closeResult()
+	Yard.quit()
 	Mill.start(lesson)
 end
 
@@ -303,6 +306,7 @@ RunService.RenderStepped:Connect(function(real: number)
 		end
 	end
 	Camp.update(dt, not RunView.active and not Hud.training)
+	Yard.tick(dt)
 	if not RunView.active and not Intro.active and not Hud.training then
 		Hud.campUpdate(dt)
 		Windows.update()

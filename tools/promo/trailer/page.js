@@ -24,7 +24,7 @@ function make(d) {
   if (k[0] == 's') { defs[id] = { model: k.slice(2), scale: z, look: h, glow: gl, tr }; objs[id] = new T.Group(); S.add(objs[id]); return; }
   const o = window.piece(k == 'o' ? 'b' : k, c, z, h, tr, neon);
   if (k == 'o') { o.geometry = ball; o.material.flatShading = false; }
-  if (k == 'h') { o.geometry = head; o.material = new T.MeshStandardMaterial({ color: '#' + h, roughness: .7 }); const f = new T.Mesh(head, new T.MeshStandardMaterial({ map: face, transparent: true, roughness: .5, polygonOffset: true, polygonOffsetFactor: -2 })); f.receiveShadow = true; o.add(f); }
+  if (k == 'h') { o.geometry = head; o.material = new T.MeshStandardMaterial({ color: '#' + h, roughness: .7 }); const f = new T.Mesh(head, new T.MeshStandardMaterial({ map: face, transparent: true, roughness: .5, polygonOffset: true, polygonOffsetFactor: -2 })); f.receiveShadow = true; o.add(f); o.visible = !(tr > .98); }
   if (neon) lit(o.material);
   o.userData.z = o.userData.u; objs[id] = o; S.add(o);
 }
@@ -84,7 +84,7 @@ window.filmStep = async (lines, w, h, still) => { // проигрывает ст
   hemi.groundColor.set('#' + f.f); hemi.intensity = dark ? 1.9 : 1.55; sun.intensity = dark ? 1.9 : 2.9; rim.intensity = dark ? 1.4 : .8;
   // Свет ставится на каждый план заново: ключевой из-за левого плеча камеры, контровой навстречу.
   const at = new T.Vector3(0, 0, -55).applyQuaternion(cam.quaternion).add(cam.position); sun.position.copy(at).add(key.sun); sun.target.position.copy(at); rim.position.copy(at).add(key.rim); rim.target.position.copy(at);
-  for (const i in objs) if (objs[i].geometry == ball || kinds[i] == 'w') { const o = objs[i]; o.visible = cam.position.distanceTo(new T.Vector3().setFromMatrixPosition(o.matrix)) > (kinds[i] == 'w' ? 4 : 17); } // ком снега или осколок у самого объектива закрывает пол-экрана
+  for (const i in objs) if (objs[i].geometry == ball || kinds[i] == 'w') { const o = objs[i]; o.visible = cam.position.distanceTo(new T.Vector3().setFromMatrixPosition(o.matrix)) > (kinds[i] == 'w' ? 4 : f.p ? 2 : 17); } // ком снега или осколок у самого объектива закрывает пол-экрана
   const dim = 1 - (f.dim || 0); hemi.intensity *= .2 + .8 * dim; sun.intensity *= .08 + .92 * dim; rim.intensity *= .08 + .92 * dim;
   await scenery(f); art.traverse(o => { if (o.isPointLight) o.intensity *= .35; }); // здесь свет не срезается на единице, лампа сцены выжгла бы пол
   window.paint(S, cam, w, h, grade); return true;
