@@ -13,12 +13,12 @@ Yard.TIME = {
 	snow_markhor = { 10.68, 4, 4.1 }, frost_narwhal = { 9.8, 4.3, 4.4 }, frost_mammoth = { 9.93, 4.5, 4.4 },
 	leaf_pangolin = { 9.6, 4.8, 4.4 }, grove_tortoise = { 10.6, 4.6, 4.7 }, spirit_stag = { 9.5, 4.4, 4.6 },
 	lava_babirusa = { 9.61, 4.7, 4.7 }, candy_baku = { 9.7, 5, 4.8 },
-	sun_lion = { 9.7, 4.8, 4.8 }, ember_tarsier = { 9.6, 4.9, 5.4 }, night_panther = { 9.3, 4.9, 4.9 },
+	sun_lion = { 9.7, 4.8, 4.8 }, ember_tarsier = { 9.6, 4.9, 5.1 }, night_panther = { 9.3, 4.9, 4.9 },
 	dune_ammit = { 9.3, 4.9, 4.9 }, celestial_qilin = { 9.7, 4.9, 4.9 }, yeti_king = { 9.7, 4.8, 4.95 },
 	sand_moloch = { 9.7, 5.3, 6 }, crystal_dimetrodon = { 10, 4.9, 4.9 }, void_tarasque = { 10.1, 6.65, 5.6 },
 	magma_therizino = { 10.04, 5, 5 }, dune_secretary = { 9.9, 5.2, 5.3 },
-	shroom_armadillo = { 9.9, 5.35, 5.6 }, phoenix = { 10.3, 5.7, 5.6 }, nebula_quetzal = { 10.2, 5.3, 5.4 },
-	inferno_dragon = { 10.4, 6, 5.6 },
+	shroom_armadillo = { 9.9, 5.1, 5.6 }, phoenix = { 10.3, 5.7, 5.6 }, nebula_quetzal = { 10.2, 5.3, 5.4 },
+	inferno_dragon = { 10.4, 6, 5.6 }, toxic_hydra = { 10.2, 5.4, 5.6 },
 } :: { [string]: { number } }
 Yard.RISE = 1.5 -- гость ушёл посреди сцены: столько зверь ещё встаёт
 Yard.TURN = 1.6 -- до него зверь поворачивается к гостю
@@ -47,7 +47,7 @@ Yard.ROLE = {
 	dune_ammit = "guard", celestial_qilin = "chief", yeti_king = "guard",
 	sand_moloch = "imp", crystal_dimetrodon = "guard", void_tarasque = "guard",
 	magma_therizino = "guard", dune_secretary = "chief",
-	shroom_armadillo = "imp", phoenix = "chief", nebula_quetzal = "guard", inferno_dragon = "chief",
+	shroom_armadillo = "imp", phoenix = "chief", nebula_quetzal = "guard", inferno_dragon = "chief", toxic_hydra = "guard",
 } :: { [string]: string }
 
 -- Круг погони вокруг китоглава.
@@ -99,7 +99,7 @@ Yard.LIFE = {
 			{ 12.4, -5, 52.6, yaw = 1.9 }, { 13.4, -17, 57, "run", yaw = 1.7 }, { 14.3, -18, 57.6, yaw = -2.0 }, { 19.7, -18, 57.6, yaw = -2.25 },
 			{ 20.1, -18, 57.6, "leap", high = 2.4, yaw = -2.0, sink = 0.12 }, { 20.6, -17.5, 60, "run", yaw = -2.6 },
 		}, ring(21.2, 25.3, 2.05, 8.4, 13), {
-			{ 26.1, -11, 69.6, "run", yaw = 0.2 }, { 26.9, -11, 69.6, yaw = -1.1 }, { 33.2, -11, 69.6, yaw = -1 }, { 34, -15, 64, "run", yaw = 0.6 }, { 35.4, -24.5, 52.5, "run", yaw = 1.5 }, { 36, -24.8, 53, yaw = 2.3 },
+			{ 26.1, -12.2, 71, "run", yaw = 0.2 }, { 26.9, -12.2, 71, yaw = -1.1 }, { 33.2, -12.2, 71, yaw = -1 }, { 34, -15, 64, "run", yaw = 0.6 }, { 35.4, -24.5, 52.5, "run", yaw = 1.5 }, { 36, -24.8, 53, yaw = 2.3 },
 			{ 40.4, -24.8, 53, yaw = 2.3 }, { 41.4, -16, 47, "run", yaw = -1.0 }, { 42, -13, 47, "run", yaw = -1.5 }, { 43, -13, 47, yaw = 0 }, { 47.8, -13, 47, yaw = 0 }, { 49, -13, 47, yaw = 2.5 }, { 50, -13, 47, yaw = 2.5 },
 		}),
 		still = { { 0, 3.7 }, { 10.8, 12.2 }, { 14.6, 19.4 }, { 31.8, 33 }, { 38.4, 40.2 }, { 45.2, 50 } },

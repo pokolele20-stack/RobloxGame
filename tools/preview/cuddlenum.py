@@ -28,6 +28,7 @@ def dist(T, p): # от точки до треугольников
     return best.min() if len(best) else 9.
 def angle(A, B): return np.arccos(np.clip((np.trace(A.T @ B) - 1) / 2, -1, 1))
 gaps, deep, slip, hang, jump, still, thick = [], {}, [], [], [], [], []
+SKULL = 'HeadA' if 'hydra' in sys.argv[2] else 'Head' # у гидры лицом считается средняя голова
 LINK = {'UpperTorso': 'LowerTorso', 'Head': 'UpperTorso', 'LeftUpperArm': 'UpperTorso', 'RightUpperArm': 'UpperTorso', 'LeftLowerArm': 'LeftUpperArm', 'RightLowerArm': 'RightUpperArm', 'LeftHand': 'LeftLowerArm', 'RightHand': 'RightLowerArm', 'LeftUpperLeg': 'LowerTorso', 'RightUpperLeg': 'LowerTorso', 'LeftLowerLeg': 'LeftUpperLeg', 'RightLowerLeg': 'RightUpperLeg', 'LeftFoot': 'LeftLowerLeg', 'RightFoot': 'RightLowerLeg'}
 par = {}
 for i, n in enumerate(names): par[n] = None
@@ -89,11 +90,11 @@ for i, f in enumerate(R):
             if a: most[who] = max(most[who], angle(a[0], b[0]), np.linalg.norm(a[1] - b[1]) / 3)
             c = run[who]; c[0] = c[0] + 1 if most[who] < .12 / F else 0
             if c[0] > c[1]: c[1], c[2] = c[0], t
-    if f.get('cam') and 'Head' in f['parts'] and 'Head' in f['bones']: # видно ли лицо: смотрит в камеру, в кадре, ничем не закрыто
+    if f.get('cam') and 'Head' in f['parts'] and SKULL in f['bones']: # видно ли лицо: смотрит в камеру, в кадре, ничем не закрыто
         C, c0 = mat(f['cam']); fov = np.tan(np.radians(f['fov'] / 2)); both = {}
         for who, tab in (('игрок', 'parts'), ('зверь', 'bones')):
-            Q, o = mat(f[tab]['Head'][0] if tab == 'parts' else f[tab]['Head'])
-            if who == 'зверь': ix = np.where(dom == names.index('Head'))[0]; o = M[ix].mean(0); p = o + 0
+            Q, o = mat(f[tab]['Head'][0] if tab == 'parts' else f[tab][SKULL])
+            if who == 'зверь': ix = np.where(dom == names.index(SKULL))[0]; o = M[ix].mean(0); p = o + 0
             else: p = o - Q[:, 2] * .55
             v = c0 - p; far = np.linalg.norm(v); v = v / far; q = C.T @ (p - c0); ok = -Q[:, 2] @ v > (.12 if who == 'зверь' else .2) and q[2] < 0 and abs(q[1]) < -q[2] * fov * .95 and abs(q[0]) < -q[2] * fov * 1.7
             if ok and who == 'игрок':

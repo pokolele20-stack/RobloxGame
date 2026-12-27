@@ -810,6 +810,102 @@ PART.dune_secretary = {
 	cues = { { 14.4, "thud", 0.6 }, { 21.15, "thud", 0.6 }, { 28.25, "skid" }, { 38, "peck" }, { 40.1, "peck" }, { 18.3, "gust", 0.6 } },
 }
 
+-- Кетцаль: стоит у двери, как у входа на показ. Меняет позу за позой, погоню останавливает развёрнутыми крыльями, на вой отвечает поклоном.
+PART.nebula_quetzal = {
+	moves = {
+		{ "yard_preen", 1.2, 2.4, 0.9, 1 }, { "look", 7.4, 1.2, 0.8, -1 }, { "bow", 20.4, 1.2, 0.8, 1 }, { "yard_shame", 31.6, 2.2, 0.5, 1 }, { "shake", 33.8, 1.1, 0.8 }, { "yard_preen", 40.4, 2.2, 0.9, -1 }, { "look", 48.2, 1.2, 0.8, 1 },
+	},
+	look = PART.guard.look,
+	raw = function(t: number, w: number, out: { [string]: Vector3 })
+		local left = hill(t, 4.2, 4.5, 6.4, 6.8) + hill(t, 43.4, 43.7, 45.2, 45.6)
+		local right = hill(t, 15, 15.3, 16.8, 17.2) + hill(t, 45.4, 45.7, 47.2, 47.6)
+		local both = hill(t, 18.2, 18.5, 19.8, 20.2) + 1.2 * hill(t, 27.2, 27.5, 30.6, 31.4)
+		for side, s in { L = 1, R = -1 } :: { [string]: number } do
+			local lift = (if s > 0 then left else right) * w
+			local open = both * w
+			local k = min(1, lift + open)
+			local flap = open * 0.12 * sin(t * 6)
+			out[`Wing{side}1`] = V3(0, -0.25 * open * s, (0.4 * (1 - k) - 0.6 * lift + 0.1 * open + 0.02 * sin(t * 2) + flap) * s)
+			out[`Wing{side}2`] = V3(0, (0.5 * (1 - k) - 0.3 * open) * s, (0.8 * (1 - k) - 0.4 * lift + 0.1 * open + 0.03 * sin(t * 2 - 0.5) + 0.8 * flap) * s)
+			out[`Wing{side}3`] = V3(0, (0.6 * (1 - k) - 0.3 * open) * s, (1.2 * (1 - k) + 0.1 * open + 0.03 * sin(t * 2 - 1) + 0.6 * flap) * s)
+			for i = 1, 3 do
+				out[`Tail{side}{i}`] = V3(0.07 * sin(t * 1.9 - 0.6 * i) - 0.12 * k, s * 0.14 * k + 0.08 * sin(t * 1.3 - 0.6 * i), 0)
+			end
+		end
+		local pose = min(1, left + right + both) * w
+		local side = (left - right) * w
+		out.Crest = V3(0.05 * sin(t * 2.1) + 0.5 * pose, 0, 0)
+		out.Neck = V3(0.05 * sin(t * 1.1) + 0.2 * pose, 0.06 * sin(t * 0.7), 0)
+		out.Neck2 = V3(0.1 * pose, 0.2 * side, 0.04 * sin(t * 0.9))
+		out.Head = V3(-0.3 * pose, 0.35 * side + 0.05 * sin(t * 1.3), 0.1 * side)
+	end,
+	hello = { { "tilt", 0.4, 1.2, 1, 1 }, { "bow", 2, 1.3, 0.8, -1 } },
+	watch = { { "tilt", 1.5, 1.4, 0.9, 1 }, { "yard_preen", 4.6, 2, 0.7 }, { "look", 7.6, 1.2, 0.6, -1 } },
+	cues = { { 4.4, "gust", 0.4 }, { 18.4, "gust", 0.6 }, { 27.4, "gust", 1 }, { 43.6, "gust", 0.4 }, { 45.6, "gust", 0.4 } },
+}
+-- Дракон инферно: спит, свернув крылья, и дымит во сне; с горки ревёт в полный размах, а после погони чихает и стесняется.
+PART.inferno_dragon = {
+	moves = {
+		{ "yard_doze", 47.2, 8.4, 0.8, 1 }, { "yard_stretch", 6.4, 2.2, 0.9, 1 }, { "look", 14.9, 1.1, 0.7, 1 }, { "stomp", 20.9, 1.6, 0.5, 1 }, { "yard_shame", 30.8, 2, 0.6, -1 }, { "yard_eat", 37.2, 3.8, 0.8, -1 }, { "shake", 41.3, 1.2, 0.6 },
+	},
+	look = PART.chief.look,
+	raw = function(t: number, w: number, out: { [string]: Vector3 })
+		local leap = hill(t, 13.9, 14.1, 14.7, 15.3) + hill(t, 20.6, 20.8, 21.2, 21.8)
+		local roar = hill(t, 16.8, 17.2, 18.6, 19.2)
+		local sneeze = hill(t, 29.2, 29.7, 29.85, 29.95)
+		local open = clamp(leap + roar + 0.5 * hill(t, 6.6, 7, 8, 8.6) + 0.6 * sneeze, 0, 1) * w
+		local shut = 1 - open
+		for side, s in { L = 1, R = -1 } :: { [string]: number } do
+			local beat = 0.35 * leap * w
+			out[`Wing{side}1`] = V3(0, (0.65 * shut - 0.1 * open) * s, (0.2 * shut - 0.15 * roar * w + 0.02 * sin(t * 2) + beat * sin(t * 13)) * s)
+			out[`Wing{side}2`] = V3(0, (0.5 * shut - 0.1 * open) * s, (0.4 * shut + 0.2 * open + 0.02 * sin(t * 2 - 0.5) + beat * sin(t * 13 - 0.6)) * s)
+			out[`Wing{side}3`] = V3(0, (0.6 * shut - 0.1 * open) * s, (0.4 * shut + 0.3 * open + 0.03 * sin(t * 2 - 1) + beat * sin(t * 13 - 1.2)) * s)
+		end
+		local puff = hill(t, 29.9, 29.98, 30.1, 30.5)
+		out.Neck = V3((0.1 * roar + 0.2 * sneeze - 0.5 * puff) * w + 0.03 * sin(t * 1.2), 0.06 * sin(t * 0.8), 0)
+		out.Neck2 = V3((0.1 * roar + 0.25 * sneeze - 0.35 * puff) * w, 0, 0.04 * sin(t * 1.1))
+		out.Head = V3((0.45 * roar + 0.2 * sneeze - 0.2 * puff + 0.04 * roar * sin(t * 45)) * w, 0, 0)
+		out.Jaw = V3((-0.7 * hill(t, 16.95, 17.15, 18.5, 18.9) - 0.4 * sneeze - 0.6 * puff) * w - 0.05 * max(0, sin(t * 1.4)), 0, 0)
+		for i, name in { "Tail", "Tail2", "Tail3", "Tail4" } do
+			out[name] = V3(0.04 * sin(t * 1.3 - 0.6 * i), (0.09 + 0.12 * roar * w) * sin(t * 1.5 - 0.7 * i), 0)
+		end
+	end,
+	hello = { { "bow", 0.4, 1.2, 0.7, 1 }, { "yard_wag", 1.8, 2, 0.7, 1 } },
+	watch = { { "tilt", 1.8, 1.4, 0.9, 1 }, { "yard_wag", 4.2, 2.2, 0.6, 1 }, { "bow", 7, 1.2, 0.5, -1 } },
+	cues = { { 14.1, "gust", 1 }, { 14.9, "thud", 1.4 }, { 17, "roar", 1 }, { 20.8, "gust", 1 }, { 21.15, "thud", 1.3 }, { 21.6, "thud", 0.8 }, { 29.95, "gust", 0.7 }, { 38, "chomp" }, { 40, "chomp" } },
+}
+-- Гидра: спят по очереди, две дежурят. Боковые вечно цапаются, средняя их рассаживает; погоню останавливают хором.
+PART.toxic_hydra = {
+	moves = { { "stomp", 27, 1.8, 0.8, 1 }, { "yard_stretch", 6.6, 2, 0.7, 1 }, { "shake", 34, 1.2, 0.8 } },
+	look = PART.guard.look,
+	raw = function(t: number, w: number, out: { [string]: Vector3 })
+		local nap = {
+			BL = hill(t, 0.4, 1.2, 3, 3.8) + hill(t, 43.8, 44.8, 47.4, 48.2),
+			A = hill(t, 2.6, 3.6, 5.8, 6.6) + hill(t, 46.4, 47.4, 49.2, 49.9),
+			BR = hill(t, 4.6, 5.6, 8.4, 9.2) + hill(t, 41.8, 42.8, 45, 45.8),
+		} :: { [string]: number }
+		local fight = hill(t, 14.6, 15, 16.6, 16.9) * w
+		local bark = hill(t, 16.7, 16.95, 17.7, 18.2) * w
+		local stop = hill(t, 27.1, 27.4, 30.6, 31.4) * w
+		local gossip = hill(t, 31.8, 32.3, 33.4, 33.9) * w -- шепчутся, глядя на мелкого
+		for i, name in { "A", "BL", "BR" } do
+			local s = if name == "BL" then 1 elseif name == "BR" then -1 else 0
+			local z = nap[name] * w
+			local wake = 1 - z
+			local snap = fight * abs(s) * (0.5 + 0.5 * sin(t * 9 + (if s > 0 then 0 else pi)))
+			out[`Neck{name}`] = V3(-0.45 * z + 0.05 * sin(t * 1.3 + 2 * i) * wake + 0.15 * stop - (if s == 0 then 0.35 * bark else -0.1 * bark), s * (-0.15 * fight - 0.35 * snap + 0.25 * bark + 0.15 * stop - 0.25 * gossip) + 0.08 * sin(t * 0.7 + 2 * i) * wake, 0)
+			out[`Neck{name}2`] = V3(-0.35 * z + 0.05 * sin(t * 1.3 + 2 * i - 0.6) * wake + 0.15 * stop - (if s == 0 then 0.25 * bark else -0.2 * bark), s * (-0.2 * snap + 0.2 * bark - 0.2 * gossip), 0.05 * sin(t * 0.9 + i) * wake)
+			out[`Head{name}`] = V3(0.35 * z + 0.07 * sin(t * 1.7 + i) * wake + 0.1 * stop + 0.04 * (stop + bark) * sin(t * 40 + i), s * (-0.7 * fight - 0.5 * gossip) + 0.16 * sin(t * 0.8 + 2 * i) * wake, 0.1 * sin(t * 0.6 + i) * wake + 0.12 * z)
+			out[`Jaw{name}`] = V3(-0.5 * snap - (if s == 0 then 0.6 * bark else 0) - 0.55 * stop - 0.06 * z * (1 + sin(t * 2 + i)) - 0.12 * gossip * abs(sin(t * 8 + i)), 0, 0)
+			out[`Tail{name}`] = V3(0.05 * sin(t * 1.6 + i), 0.12 * sin(t * 1.2 + 2 * i), 0)
+			out[`Tail{name}2`] = V3(0.06 * sin(t * 1.6 + i - 0.7), 0.16 * sin(t * 1.2 + 2 * i - 0.7), 0)
+			out[`Tail{name}3`] = V3(0.06 * sin(t * 1.6 + i - 1.4), 0.18 * sin(t * 1.2 + 2 * i - 1.4), 0)
+		end
+	end,
+	hello = { { "crouch", 0.4, 1.2, 0.7 }, { "stomp", 2, 1.6, 0.5 } },
+	watch = { { "crouch", 2, 1.2, 0.5 }, { "stomp", 5, 1.6, 0.4 } },
+	cues = { { 15.2, "chomp", 0.8 }, { 15.9, "chomp", 0.8 }, { 16.95, "roar", 0.7 }, { 27.4, "roar", 0.8 }, { 28.2, "thud", 1.3 } },
+}
 -- Феникс: спит углём у костра, на горке раскрывается на весь двор, а погоню кончает взмахом.
 PART.phoenix = {
 	moves = {
