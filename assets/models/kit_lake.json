@@ -2,7 +2,7 @@
  "id": "kit_lake",
  "kit": true,
  "assetId": 101118516933794,
- "mark": "c0dcee81854c",
+ "mark": "4c6d0082c852",
  "slots": {
   "Snow": "#F8FCFF",
   "Snow2": "#D3E6FC",
@@ -100,9 +100,9 @@
   },
   "lake_frost": {
    "size": [
-    109.4,
+    107.83,
     0.26,
-    102.64
+    104.52
    ],
    "nodes": {
     "Body": [
@@ -111,7 +111,7 @@
      0.0
     ]
    },
-   "tris": 1183
+   "tris": 1508
   },
   "lake_hole": {
    "size": [

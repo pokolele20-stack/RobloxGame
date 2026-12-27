@@ -147,13 +147,17 @@ function Lake.spin(r: Ring, now: number): (number, number) -- угол и ско
 	return r.phi + Lake.CALM * t + (r.w - Lake.CALM) * (1 - k) / FADE, Lake.CALM + (r.w - Lake.CALM) * k
 end
 Lake.WIDE = { 0, 2, 3.1, 3.75 } -- плечи от середины, когда держатся вдвоём, втроём, вчетвером
--- Куда улетает тот, кто отпустил: по касательной.
+local OUT = { 0, 0.25, 0.5, 0.62 }
+-- Куда улетает тот, кто отпустил: вперёд по кругу и наружу.
 function Lake.fling(r: Ring, k: number, now: number): (Vector3, Vector3)
 	local phi, w = Lake.spin(r, now)
 	local a = phi + 2 * pi * (k - 1) / r.n
 	local far = Lake.WIDE[r.n]
 	local v = clamp(w * far * 2.1, 15, 46)
-	return Vector3.new(r.x + cos(a) * far, 0, r.z + sin(a) * far), Vector3.new(-sin(a) * v, 0, cos(a) * v)
+	-- Вчетвером по касательной тесно: отлетают ещё и наружу, иначе ноги задевают соседа.
+	local out = OUT[r.n]
+	local side = sqrt(1 - out * out)
+	return Vector3.new(r.x + cos(a) * far, 0, r.z + sin(a) * far), Vector3.new(cos(a) * out - sin(a) * side, 0, sin(a) * out + cos(a) * side) * v
 end
 function Lake.write(r: Ring, k: number): string
 	return string.format("ring:%d:%d:%d:%.2f:%.2f:%.4f:%.3f:%.3f", r.id, r.n, k, r.x, r.z, r.phi % (2 * pi), r.w, r.at)

@@ -3,8 +3,8 @@
 local RS, H, Lighting = game:GetService("ReplicatedStorage"), game:GetService("HttpService"), game:GetService("Lighting")
 local WS = game:GetService("Workspace")
 local Net = require(RS.LihFolk.Net)
-local answers = {}
-Net.Request = function(name, ...) local a = answers[name] if type(a) == "function" then return a(...) end return a and { ok = true, data = a } or { ok = false, code = "Stub" } end
+local answers = { Setting = {} } -- подсказки сцены отмечают себя показанными: без ответа всплывала красная строка об отказе
+Net.Request = function(name, ...) local a = answers[name] if type(a) == "function" then return a(...) end return a and { ok = true, data = a } or (print("нет ответа", name) and nil) or { ok = false, code = "Stub" } end
 Net.On, Net.Send = function() end, function() end
 local gui = Instance.new("Folder") gui.Name = "TestGui" gui.Parent = WS
 local char = Instance.new("Model") char.Name = "Me"

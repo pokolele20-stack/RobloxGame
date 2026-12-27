@@ -65,9 +65,10 @@ function Lake.move(one: any, vx: number, vz: number, yaw: number)
 end
 
 type Act = { kind: string, at: number, a: number, over: number }
+type Pen = { part: BasePart, at: Vector3?, mid: Vector3?, go: Vector3 }
 type One = {
 	player: Player, char: Model, root: BasePart, hum: Humanoid, doll: Stance.Doll, joints: { any }, on: boolean, w: number, text: string?, mark: Rules.Mark?, since: number, start: CFrame, shown: CFrame, err: Vector3,
-	m: Skate.Move, was: Vector3, yaw: number, air: number, long: number, landed: number, blade: number, blades: { BasePart }, trails: { Trail }, feet: { BasePart }, spray: ParticleEmitter, jet: BasePart, hits: { [string]: boolean }, last: number, gap: { [string]: any }, side: number,
+	m: Skate.Move, was: Vector3, yaw: number, air: number, long: number, landed: number, blade: number, blades: { BasePart }, trails: { Trail }, pens: { Pen }, feet: { BasePart }, spray: ParticleEmitter, jet: BasePart, hits: { [string]: boolean }, last: number, gap: { [string]: any }, side: number,
 }
 local all: { [Player]: One } = {}
 Lake.all = all
@@ -211,16 +212,17 @@ local function dress(one: One) -- лезвия, следы, крошка из-п
 			weld.C0 = CF(0, -foot.Size.Y / 2 - 0.36 * k, -0.02) * CF(rest.Position * k) * rest.Rotation
 			weld.Parent, p.Parent = p, folder
 			one.blade = 0.36 * k
-			local sole = CF(0, -foot.Size.Y / 2 - 0.36 * k + 0.06, 0.1)
+			-- Колею тянет не сама стопа, а невидимая точка за ней: стопа на толчках ходит вбок, и след выходил углами.
+			local pen = Make.anchor(CF(0, -80, 0), folder)
 			local a, b = Instance.new("Attachment"), Instance.new("Attachment")
-			local own_ = weld.C0:Inverse() * sole
-			a.CFrame, b.CFrame = own_ * CF(-0.07, 0, 0), own_ * CF(0.07, 0, 0)
-			a.Parent, b.Parent = p, p
+			a.CFrame, b.CFrame = CF(-0.07, 0, 0), CF(0.07, 0, 0)
+			a.Parent, b.Parent = pen, pen
 			local t = Instance.new("Trail")
-			t.Attachment0, t.Attachment1, t.Lifetime, t.MinLength, t.MaxLength = a, b, 5, 0.35, 0
+			t.Attachment0, t.Attachment1, t.Lifetime, t.MinLength, t.MaxLength = a, b, 5, 0.12, 0
 			t.Color, t.LightEmission, t.LightInfluence, t.Enabled = ColorSequence.new(Color3.new(1, 1, 1)), 0.15, 1, false
 			t.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(0.6, 0.55), NumberSequenceKeypoint.new(1, 1) })
-			t.Parent = p
+			t.Parent = pen
+			table.insert(one.pens, { part = pen, at = nil, mid = nil, go = Vector3.zero })
 			table.insert(one.blades, p)
 			table.insert(one.trails, t)
 			table.insert(one.feet, foot)
@@ -248,7 +250,7 @@ local function meet(player: Player, char: Model): One?
 	local one: One = {
 		player = player, char = char, root = root, hum = hum, doll = Stance.doll(d), joints = joints, on = true, w = 0, text = nil, mark = nil, since = 0, start = at, shown = at, err = Vector3.zero,
 		m = { speed = 0, turn = 0, slip = 0, brake = false, push = false, beat = 0, calm = 9, still = 0, side = 1, t = math.random() * 40 }, was = root.Position, yaw = yaw, air = 0, long = 0.55, landed = 9, blade = 0.25,
-		blades = {}, trails = {}, feet = {}, spray = spray, jet = jet, hits = {}, last = 0, gap = {}, side = 1,
+		blades = {}, trails = {}, pens = {}, feet = {}, spray = spray, jet = jet, hits = {}, last = 0, gap = {}, side = 1,
 	}
 	dress(one)
 	all[player] = one
@@ -262,6 +264,9 @@ local function part(one: One)
 	one.jet:Destroy()
 	for _, p in one.blades do
 		p:Destroy()
+	end
+	for _, pen in one.pens do
+		pen.part:Destroy()
 	end
 end
 
@@ -557,7 +562,8 @@ local function watch(one: One, dt: number)
 	one.since += dt
 	-- В воздухе?
 	local up = p.Y - one.doll.d.stand - ICE
-	if up > 0.45 and not one.root.Anchored then
+	local tied = one.mark and (one.mark.kind == "ring" or one.mark.kind == "fish")
+	if up > 0.45 and not tied then
 		if one.air == 0 then
 			local g = Workspace.Gravity
 			local jump = if one.hum.UseJumpPower then one.hum.JumpPower else math.sqrt(2 * g * one.hum.JumpHeight)
@@ -584,13 +590,39 @@ local function once(one: One, name: string, at: number, t: number): boolean
 	end
 	return false
 end
+-- Точка колеи идёт за стопой на шаг: два сглаживания подряд, оба по пройденному пути, поэтому дуга одинакова на любой скорости.
+local SOFT = 0.55
+local function draw(pen: Pen, at: Vector3?)
+	if not at then
+		pen.at = nil
+		return
+	end
+	local goal = V3(at.X, ICE + 0.05, at.Z)
+	local was, mid = pen.at, pen.mid
+	if not was or not mid or (goal - was).Magnitude > 6 then
+		pen.at, pen.mid, pen.go = goal, goal, Vector3.zero
+	else
+		local k = 1 - exp(-(goal - mid).Magnitude / SOFT)
+		mid = mid:Lerp(goal, k)
+		local new = was:Lerp(mid, 1 - exp(-(mid - was).Magnitude / SOFT))
+		pen.at, pen.mid = new, mid
+		if (new - was).Magnitude > 0.02 then
+			pen.go = (new - was).Unit
+		end
+	end
+	local to = pen.at :: Vector3
+	table.insert(moveParts, pen.part)
+	table.insert(moveFrames, if pen.go.Magnitude > 0 then CFrame.lookAt(to, to + pen.go) else CF(to))
+end
 local function effects(one: One, kind: string?, t: number, a: number)
 	local p = one.shown.Position
 	local m = one.m
 	local ride = one.on and one.air == 0 and (kind == nil or kind == "hand" or kind == "fling" or kind == "ring" or kind == "spin")
 	for i, trail in one.trails do
 		local foot = one.feet[i]
-		trail.Enabled = ride and foot ~= nil and foot.Position.Y - foot.Size.Y / 2 - one.blade - ICE < 0.22
+		local on = ride and foot ~= nil and foot.Position.Y - foot.Size.Y / 2 - one.blade - ICE < 0.22
+		draw(one.pens[i], if on then (foot.CFrame * CF(0, 0, 0.1)).Position else nil)
+		trail.Enabled = on
 	end
 	local hard = ride and (kind == nil or kind == "hand") and (m.brake and m.speed > 5 or abs(m.slip) > 0.42 and m.speed > 15 or abs(m.turn * m.speed) > 52 and m.speed > 16)
 	one.spray.Enabled = hard or kind == "fall" and t > 0.5 and t < 1.6 and m.speed > 6
@@ -701,7 +733,7 @@ local function pose(one: One, dt: number)
 		-- Руки тянутся: каждый встаёт так далеко, как они пускают, и висит на них.
 		far = one.gap.far or far
 		-- Носки у самой середины, но не друг у друга на ногах.
-		local toe = min(spec.lf.Z * -1, far / doll.k - (if r.n == 2 then 0.68 elseif r.n == 3 then 1.25 else 1.5))
+		local toe = min(spec.lf.Z * -1, far / doll.k - (if r.n == 2 then 0.68 elseif r.n == 3 then 1.6 else 2))
 		spec.lf, spec.rf = V3(spec.lf.X, spec.lf.Y, -toe), V3(spec.rf.X, spec.rf.Y, -toe)
 		local mid = Rules.AT + V3(r.x, Rules.ICE + one.blade, r.z)
 		local goal = CFrame.lookAt(mid + V3(cos(ang), 0, sin(ang)) * far, mid)
@@ -722,7 +754,7 @@ local function pose(one: One, dt: number)
 			if r.n == 2 then
 				return Rules.AT + V3(r.x + side * 0.5 * -sin(ang), 0, r.z + side * 0.5 * cos(ang)) + V3(0, high, 0)
 			end
-			local q = ang + side * (pi / r.n - 0.02)
+			local q = ang + side * (pi / r.n - 0.02 - 0.07 / Rules.WIDE[r.n]) -- держатся за пальцы: глубже предплечья вошли бы друг в друга
 			local reach = Rules.WIDE[r.n] * cos(pi / r.n)
 			return Rules.AT + V3(r.x + cos(q) * reach, high, r.z + sin(q) * reach)
 		end
@@ -778,7 +810,7 @@ local function pose(one: One, dt: number)
 				at *= A(0, Skate.leapTurn(one.air, one.long), 0)
 			end
 			name, soft = "leap", 0.08
-		elseif one.landed < 0.6 and m.speed > 9 then
+		elseif one.landed < (if m.push or m.brake then 0.85 else Skate.LAND) and m.speed > 6 then
 			spec = Skate.leap(0, one.long, one.landed)
 			name, soft = "land", 0.07
 		else

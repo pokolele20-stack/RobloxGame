@@ -112,22 +112,24 @@ def lake_ice(m):
 def flat(m, P, w0, w1, c, y=.53):
     """Лента по льду: трещина, след лезвия."""
     P = [A(*p) for p in P]; L, R = [], []
-    for i, p in enumerate(P): d = unit(P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]); w = w0 + (w1 - w0) * i / (len(P) - 1); n = A(-d[1], d[0], 0) * w; L.append(p + n + A(0, 0, y - p[2])); R.append(p - n + A(0, 0, y - p[2]))
+    for i, p in enumerate(P): d = unit(P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]); w = w0[i] if w1 is None else w0 + (w1 - w0) * i / (len(P) - 1); n = A(-d[1], d[0], 0) * w; L.append(p + n + A(0, 0, y - p[2])); R.append(p - n + A(0, 0, y - p[2]))
     n0 = len(m.t); m.net([L, R], c, 'flat')
     for t in m.t[n0:]:
         if np.cross(t[1][1] - t[1][0], t[1][2] - t[1][0])[2] < 0: t[1] = t[1][[0, 2, 1]]
 @K.prop
 def lake_frost(m):
-    """Рисунок на льду: звезда посередине (на ней крутятся), два круга, трещины, надутый ветром снег у берега."""
+    """Рисунок на льду: звезда посередине (на ней крутятся), два круга, старая колея дугами, надутый ветром снег у берега."""
     for r, w in ((8.6, .16), (9.5, .34)): flat(m, [polar(2 * pi * i / 48, r) for i in range(49)], w, w, 'White')
     for i in range(6):
         a = i * pi / 3; flat(m, [polar(a, .4), polar(a, 7.9)], .3, .14, 'White')
         for r, l in ((3.0, 1.5), (5.0, 1.9), (6.7, 1.1)): [flat(m, [polar(a, r), polar(a, r) + unit(polar(a + s * .9, 1)) * l], .2, .08, 'White') for s in (1, -1)]
-    rnd = np.random.default_rng(21)
-    for i in range(11):
-        a = rnd.uniform(0, 6.28); r = rnd.uniform(16, 44); p = polar(a, r); t = rnd.uniform(0, 6.28); Q = [p]
-        for k in range(rnd.integers(4, 7)): t += rnd.uniform(-.6, .6); Q.append(Q[-1] + A(cos(t), sin(t), 0) * rnd.uniform(1.8, 4)); (k % 2 and flat(m, [Q[-1], Q[-1] + A(cos(t + .9), sin(t + .9), 0) * rnd.uniform(1.4, 3)], .1, .02, 'Snow2')) or None
-        if all(math.hypot(q[0], q[1]) < 46 and math.dist((-q[0], q[1]), HOLE) > 7 for q in Q): flat(m, Q, .15, .04, 'Snow2')
+    rnd = np.random.default_rng(21); n = 0
+    while n < 10:     # старая колея коньков: каждая одной дугой, у половины рядом вторая нога
+        a = rnd.uniform(0, 6.28); r = rnd.uniform(14, 42); t = rnd.uniform(0, 6.28); Q = [polar(a, r)]; bend = rnd.choice((-1, 1)) * rnd.uniform(.05, .13); wave = rnd.uniform(-.07, .07); L = rnd.integers(14, 24)
+        for k in range(L): t += bend + wave * sin(2 * pi * k / L); Q.append(Q[-1] + A(cos(t), sin(t), 0) * 1.1)
+        if not all(math.hypot(q[0], q[1]) < 46 and math.dist((-q[0], q[1]), HOLE) > 7 and math.hypot(q[0], q[1]) > 10.5 for q in Q): continue
+        n += 1; w = [.03 + .1 * sin(pi * k / L) for k in range(L + 1)]; flat(m, Q, w, None, 'Snow2')
+        if n % 2: N = [unit(Q[min(k + 1, L)] - Q[max(k - 1, 0)]) for k in range(L + 1)]; flat(m, [q + A(-d[1], d[0], 0) * (.75 + .25 * sin(k * .5)) for k, (q, d) in enumerate(zip(Q, N))][2:-3], w[2:-3], None, 'Snow2')
     for i in range(30):
         a = 2 * pi * (i + .5 * rnd.uniform(-1, 1)) / 30; r = edge(a) - rnd.uniform(1.6, 3.4); k = rnd.uniform(1.4, 3.4); n = 9; o = polar(a, r, .52); x, y = unit(polar(a, 1)), unit(polar(a + pi / 2, 1))
         G = [[o + (x * cos(-2 * pi * j / n) * 1.3 + y * sin(-2 * pi * j / n) * 3.0) * k * .7 * q * (1 + .22 * sin(3 * j + i)) + A(0, 0, .26 * (1 - q)) for j in range(n)] for q in (1, .6, 0)]; n0 = len(m.t); m.net(G, ['Snow2', 'Snow'], 'round', loop=True)
