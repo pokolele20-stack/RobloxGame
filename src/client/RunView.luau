@@ -51,6 +51,8 @@ local Pan = require(script.Parent.Pan)
 local Sway = require(script.Parent.Sway)
 local Swap = require(script.Parent.Swap)
 local DuelRider = require(script.Parent.DuelRider)
+local Trace = require(script.Parent.Trace)
+local Frost = require(script.Parent.Frost)
 
 local RunView = { active = false }
 
@@ -290,6 +292,8 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	if not pair then
 		me, lurch, hug = DuelRider.new(nil), Sway.body(), 0
 	end
+	Trace.begin(party, Guard.rig, start, stats.cruise)
+	Frost.begin(party, start)
 	Hud.runStart(sim :: any, intro)
 	Sound.play("roar")
 	Sound.music("run")
@@ -321,6 +325,8 @@ local function stop()
 	Hud.film(false)
 	TrackView.clear()
 	HillView.clear()
+	Trace.clear()
+	Frost.clear()
 	if party then
 		party:destroy()
 		party = nil
@@ -1328,6 +1334,8 @@ function RunView.update(dt: number)
 	end
 	Teach.update(real, s, phase == "ride" and not glide and not s.caught, PairView.active and not PairView.drive, party.front)
 	Hud.bail(canBail(s))
+	Trace.update(dt, party, s.zone, s.air)
+	Frost.update(dt, s, party, me and me.d or PairView.mate() and (PairView.mate() :: any).d, PairView.friend())
 	camera(dt, s)
 	if phase == "caught" and asked >= 0 then
 		Rescue.tease(real, clock - asked)

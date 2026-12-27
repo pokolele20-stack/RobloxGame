@@ -17,6 +17,7 @@ local Fx = require(script.Parent.Fx)
 local Sound = require(script.Parent.Sound)
 local Stretch = require(script.Parent.Stretch)
 local Seats = require(script.Parent.Seats)
+local Trace = require(script.Parent.Trace)
 
 local Party = {}
 Party.__index = Party
@@ -179,11 +180,12 @@ function Party.new(team: { Member }, sled: string, kit: { paint: string, reach: 
 	local puff = Make.emitter(self.dust, { color = Color3.new(1, 1, 1), size = 1.5, life = 0.5, speed = 9, spread = 50, smoke = true, gravity = -4 })
 	self.puff = puff
 	for _, p in self.pets do
-		p.rig.anim.onStep = function(at: Vector3, heavy: number)
+		p.rig.anim.onStep = function(at: Vector3, heavy: number, leg: any)
 			self.dust.CFrame = CFrame.new(at)
 			puff:Emit(math.clamp(math.floor(1 + heavy * 3), 1, 5))
 			if self.loud then
 				Sound.step(heavy)
+				Trace.step(p.rig, leg)
 			end
 		end
 	end
@@ -432,7 +434,7 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	self.holder.CFrame = self.frame * CFrame.new(0, 0.4, self.sled.size.Z / 2)
 	self.snow.Enabled = not air and v > 20
 	for _, trail in self.trails do
-		trail.Enabled = not air
+		trail.Enabled = not air and not (self.loud and Trace.on) -- вместо полос настоящая колея
 	end
 	local out = -math.sign(vx)
 	self.carve.Enabled = not air and v > 20 and math.abs(vx) > 22
@@ -519,6 +521,9 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		if phase and was and ((was < 0 and phase >= 0) or (was < 1 and phase >= 1)) then
 			self.dust.CFrame = Path.frame(ahead + (if phase >= 1 then p.rig.size.Z * 0.3 else -p.rig.size.Z * 0.3), px, 0.4)
 			self.puff:Emit(math.clamp(math.floor(6 + p.rig.height), 8, 22))
+			if self.loud and phase >= 1 then
+				Trace.stamp(p.rig)
+			end
 		end
 		anim.crouch = self.cower * 0.7
 		-- У края дороги лапы встают на бордюр. Повёрнутый зверь достаёт до него и длиной.

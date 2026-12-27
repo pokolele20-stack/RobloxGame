@@ -620,7 +620,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 						a.hit -= (0.5 + 0.35 * heavy) * (if gaitName == "walk" or gaitName == "ape" then 1.5 else 0.8)
 						local onStep: any = a.onStep
 						if type(onStep) == "function" then
-							(onStep :: any)((at * CFrame.new(l.a.X, 0.2, l.a.Z - gait.step * 0.5 * l.len)).Position, heavy)
+							(onStep :: any)((at * CFrame.new(l.a.X, 0.2, l.a.Z - gait.step * 0.5 * l.len)).Position, heavy, l)
 						end
 					end
 				end

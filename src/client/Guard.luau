@@ -20,6 +20,7 @@ local Sound = require(script.Parent.Sound)
 local Pit = require(script.Parent.Pit)
 local Art = require(script.Parent.Art)
 local Halt = require(script.Parent.Halt)
+local Trace = require(script.Parent.Trace)
 
 local Guard = {
 	rig = nil :: Rig.Rig?,
@@ -244,7 +245,8 @@ function Guard.spawn(index: number, big: number, lead: number?, open: boolean?)
 	local rig = waits or build(index, big)
 	rig.model.Parent = Rig.root
 	growth = big
-	rig.anim.onStep = function(at: Vector3, heavy: number)
+	rig.anim.onStep = function(at: Vector3, heavy: number, leg: any)
+		Trace.step(rig, leg)
 		if Guard.lead < 75 then
 			local near = 1 - Guard.lead / 80
 			Fx.shake(0.35 * near)
@@ -304,6 +306,7 @@ local function trample(s: Sim.State, a: number, b: number, forward: Vector3)
 end
 
 local function impact(at: CFrame, power: number, dust: number?)
+	Trace.stamp(Guard.rig)
 	Fx.smash(at, Vector3.zero)
 	Fx.burst(at, dust or 34, { color = Color3.new(1, 1, 1), size = 9, life = 0.9, speed = 46, smoke = true })
 	Fx.shake(power)
