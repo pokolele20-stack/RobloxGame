@@ -259,7 +259,7 @@ local function heroAt(self: Home, t: number, sled: CFrame, dt: number)
 			local k = clamp(go / need, 0, 1)
 			k = k + 0.18 * sin(pi * k) * (1 - k)
 			local at = over + far * k
-			local floor = DECK * ease((math.abs(at.X) - 32.6) / 1.4)
+			local floor = DECK * ease((math.abs(at.X) - 31.4) / 1.6)
 			local dir = CFrame.lookAt(Vector3.zero, far).Rotation
 			local look = self.egg.root and (self.egg.root.Position - self.spot) * V3(1, 0, 1) or far
 			local stop = ease((k - 0.75) / 0.25)

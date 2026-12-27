@@ -18,10 +18,10 @@ local WORKERS = 16
 local QUIET = 4 -- после входа докачиваем понемногу: игра уже идёт
 local STUCK = 10 -- один зависший файл не держит очередь дольше: остальное грузим дальше, он дойдёт сам
 
--- Новичку: фильм и первая погоня, по порядку. Лагерь догружается, пока он едет.
-local FILM = { "yeti_king", "cave", "egg_snow", "nest", "sled_husky", "inferno_dragon", "astral_leviathan", "spirit_stag", "storm_wolf", "start_gate",
-	"snow_a", "snow_b", "snow_c", "snow_o1", "snow_o2", "snow_r", "snow_s", "snow_side", "snow_side2", "snow_bit1", "snow_bit2", "snow_big", "coin", "ramp", "boost", "chest", "snowball",
-	"mount_a", "mount_b" }
+-- Новичку. FILM: всё, что видно в первой сцене, её ждёт полоса. CAVE: пещера и дорога, качаются, пока сцена идёт. Лагерь догружается, пока он едет.
+local FILM = { "yeti_king", "egg_snow", "intro_hat", "sled_husky", "inferno_dragon", "astral_leviathan", "spirit_stag", "storm_wolf", "clod_a", "clod_b", "start_gate", "board", "lantern", "flag", "fence",
+	"snow_a", "snow_b", "snow_c", "snow_side", "snow_side2", "snow_bit1", "snow_bit2", "mount_a", "mount_b" }
+local CAVE = { "den", "den_face", "den_shell", "den_wall", "den_spike", "den_rock", "sled_start", "chest", "snow_o1", "snow_o2", "snow_r", "snow_s", "snow_big", "coin", "ramp", "boost", "snowball", "cave", "nest" }
 -- Всем остальным: лагерь. Полноту стережёт around(): он проходит по тому, что правда стоит вокруг.
 local CAMP = { "start_gate", "campfire", "lodge", "cabin", "garage", "stall", "podium", "board", "nest", "fence", "lantern", "flag", "sign", "yeti_king", "cave", "sled_crystal",
 	"mount_a", "mount_b", "snow_a", "snow_b", "snow_c", "snow_big", "snow_bit1", "snow_bit2", "big_bo", "bo_finch", "bo_rowan" }
@@ -272,6 +272,9 @@ function Loading.plan(me: any, zones: { any }, names: { string }): ({ string }, 
 	if me:GetAttribute("Intro") == false then
 		for _, id in FILM do
 			put(first, id)
+		end
+		for _, id in CAVE do
+			put(near, id)
 		end
 		for _, id in CAMP do
 			put(near, id)
