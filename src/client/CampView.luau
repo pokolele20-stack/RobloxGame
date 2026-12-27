@@ -381,7 +381,8 @@ function Camp.build()
 	post(4.2, 10, CFrame.new(0, 0, 222)) -- выше прыжка: в огонь не запрыгнуть
 	fire.spark = Make.emitter(Make.anchor(CFrame.new(0, 4, 222), folder), { color = c("FFB347"), color2 = c("FF5A1F"), size = 1.4, life = 1.6, speed = 9, spread = 24, rate = 14, gravity = -4 })
 	for i = 1, 4 do
-		local at = CFrame.new((if i % 2 == 0 then 1 else -1) * 30, 0, if i > 2 then 186 else -112)
+		-- Нижняя пара в проходе между площадками: у края последних она закрывала новичку приезд домой.
+		local at = CFrame.new((if i % 2 == 0 then 1 else -1) * (if i > 2 then 30 else 35), 0, if i > 2 then 186 else -60)
 		lone("flag", at)
 		post(0.8, 12, at)
 	end
