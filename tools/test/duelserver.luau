@@ -213,10 +213,10 @@ check("лента соперника доходит до экрана", relayed 
 -- Реванш
 wipe() r = call(a, "Duel.Again", true) check("хочу реванш: соперник видит", r.ok and #inbox[b] == 1 and inbox[b][1][1] == "Duel.Rematch", r.code)
 r = call(b, "Duel.Again", true) check("оба хотят: поехали", r.ok and last(a, "Duel.Start") ~= nil and last(a, "Duel.Start").world == 3)
--- Пойманный ждёт, победа за тем, кто дальше
+-- Пойманный ждёт, победа за тем, кто дальше. Если второй к поимке уже проехал сколько надо, гонка кончается в миг поимки.
 local took2 ea, eb, lanes, took2 = race(a, b, { still = true }, {})
 check("не рулил: пойман, второй доехал", ea.caught and not eb.caught and ea.result == "lost" and eb.result == "won", `{ea.mine} и {ea.his}`)
-check("исход решён: минуту не дотягиваем", took2 < 40 and math.abs(ea.his - math.max(Rules.REAL, ea.mine + Rules.PASS)) < 40, `за {math.floor(took2)} с, {ea.mine} и {ea.his}`)
+check("исход решён: минуту не дотягиваем", took2 < 40 and (math.abs(ea.his - math.max(Rules.REAL, ea.mine + Rules.PASS)) < 40 or took2 - lanes[a].s.t < 0.5), `за {math.floor(took2)} с, {ea.mine} и {ea.his}`)
 -- Третья за час ещё платная, четвёртая нет
 wipe() call(a, "Duel.Again", true) call(b, "Duel.Again", true) ea, eb = race(a, b, { stop = 20 }, { stop = 30 })
 check("оба замолчали: считается, сколько проехали", ea and ea.result == "lost" and eb.result == "won" and eb.paid, ea and `{ea.mine} {ea.his}`)
@@ -261,10 +261,10 @@ check("оба не рулят: без награды", ea.coins == 0 and eb.coin
 -- Прошлый соперник ждёт реванша, а я уехал с другим
 check("новая гонка", fresh()) race(c, b, { stop = 5 }, { stop = 9 }) call(b, "Duel.Again", true) wipe() call(c, "Duel.Ask", 1, 1) call(a, "Duel.Answer", true, 1)
 check("уехал с другим: ждавший реванша узнал сразу", last(b, "Duel.Off") and last(b, "Duel.Off").kind == "bye") call(c, "Duel.Leave")
--- Обрыв связи и замирания телефона
+-- Обрыв связи и замирания телефона. Гонка может решиться посреди последнего куска: его метры не в счёт.
 for _, gap in { { 20, 32 }, { 20, 41 } } do
 	check("новая гонка", fresh()) limit.lost = 0 ea, eb, lanes = race(c, b, { cut = gap }, {})
-	check(`обрыв {gap[2] - gap[1]} с: всё засчитано`, limit.lost == 0 and ea.mine == math.floor(lanes[c].s.d), `{ea.mine} из {math.floor(lanes[c].s.d)}, отброшено {limit.lost}`)
+	check(`обрыв {gap[2] - gap[1]} с: всё засчитано`, limit.lost == 0 and math.floor(lanes[c].s.d) - ea.mine <= lanes[c].s.v * Rules.PIECE + 1, `{ea.mine} из {math.floor(lanes[c].s.d)}, отброшено {limit.lost}`)
 end
 for _, nap in { { 2, 0.5 }, { 7, 1.4 } } do
 	check("новая гонка", fresh()) signals = {} ea, eb, lanes = race(c, b, { freeze = nap }, { stop = 30 })
