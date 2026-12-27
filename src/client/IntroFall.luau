@@ -260,7 +260,7 @@ function Fall.step(self: Fall, dt: number): boolean
 				p.off, p.away = p.rig.at, 0
 				p.rope.Transparency = 1
 				party.lines[p.row].Transparency = 1
-				cue(self, "snap" .. p.row, "boing", 0.7, 0.8, 0.8)
+				cue(self, "snap" .. p.row, "snap", 1, 1, 0.8)
 				spray(self, p.neck, 5, 2, 12)
 			end
 			p.away += dt

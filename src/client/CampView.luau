@@ -581,10 +581,14 @@ local function openNest(slot: number)
 		return
 	end
 	opening = true
+	local first = State.data ~= nil and State.data.hatched == 0
 	local got = Hud.ask("Nest.Open", slot)
 	opening = false
 	if got then
-		Hatch.show(got)
+		Hatch.show(got) -- сцена прячет все экраны: строка ждёт её конца
+		if first then
+			Hud.toast(L.t("intro_aim"))
+		end
 	end
 end
 

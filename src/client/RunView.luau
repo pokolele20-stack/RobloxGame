@@ -59,7 +59,7 @@ local DuelRider = require(script.Parent.DuelRider)
 
 local RunView = { active = false }
 
-type Phase = "off" | "start" | "ride" | "caught" | "saved" | "waiting" | "won" | "gate" | "hop" | "fall" | "home" -- fall, home: конец первой погони (IntroFall, IntroHome); hop: каюр спрыгнул, сани едут без него
+type Phase = "off" | "start" | "ride" | "caught" | "saved" | "waiting" | "gate" | "hop" | "fall" | "home" -- fall, home: конец первой погони (IntroFall, IntroHome); hop: каюр спрыгнул, сани едут без него
 local phase: Phase = "off"
 local clock = 0
 local sim: Sim.State? = nil
@@ -149,7 +149,7 @@ local function drive(dt: number, s: Sim.State)
 	elseif r then
 		hug += ((if phase == "caught" or phase == "waiting" or phase == "saved" then 1 else 0) - hug) * (1 - math.exp(-dt * 9))
 		Sway.hide(1)
-		Sway.driver(r, lurch, dt, s, party, { pose = Halt.driver(Guard.halt), at = Halt.seat(Guard.halt), hug = hug, calm = phase == "won" or phase == "gate" })
+		Sway.driver(r, lurch, dt, s, party, { pose = Halt.driver(Guard.halt), at = Halt.seat(Guard.halt), hug = hug, calm = phase == "gate" })
 	end
 end
 
@@ -489,7 +489,7 @@ end
 -- Заезд окончен: сервер считает итог по ленте. Возвращает в лагерь.
 local function finish()
 	local s = sim :: Sim.State
-	if phase ~= "won" and phase ~= "gate" and phase ~= "hop" then
+	if phase ~= "gate" and phase ~= "hop" then
 		phase = "waiting"
 	end
 	local result = Net.Request("Run.Finish", Tape.cut(tape, if film then film.ended else s))
@@ -876,18 +876,6 @@ local function react(s: Sim.State, events: { Sim.Event })
 			film = GateFilm.shut(e.value :: number, s, party)
 			film.ended = ended
 			Hud.film(true)
-		elseif e.kind == "finish" then
-			-- Ушёл от йети: упряжка докатывается, он отстаёт. Лист итога приходит, когда это уже видно.
-			phase = "won"
-			flight, s.nitro, s.boost = false, 0, 0
-			Lessons.reset()
-			TrackView.open(s.d, s.d + 220)
-			Sound.play("win")
-			Hud.pop(L.t("saved"))
-			for side = -1, 1, 2 do
-				Fx.burst(Path.frame(s.d + 45, side * 20, 8), 40, { color = Color3.fromHex("FFE04A"), color2 = Color3.fromHex("FF6BF2"), size = 2.6, life = 1.2, speed = 60, gravity = 40 })
-			end
-			task.delay(1.1, finish)
 		end
 	end
 end
@@ -1205,12 +1193,6 @@ function RunView.update(dt: number)
 		elseif s.lead < 42 or Giants.busy(1.7) then
 			mood = "panic"
 		end
-	elseif phase == "won" then
-		-- Эту погоню сервер не проигрывает, поэтому сани можно докатить здесь.
-		s.d += s.v * dt
-		s.v *= math.exp(-dt * 0.7)
-		s.vx, s.y = s.vx * math.exp(-dt * 6), s.y * math.exp(-dt * 7)
-		s.lead += 45 * dt
 	elseif phase == "hop" then
 		-- Лента кончилась: упряжка без каюра просто бежит дальше.
 		s.d += s.v * dt
@@ -1289,7 +1271,7 @@ function RunView.update(dt: number)
 		local neck = party:seatFrame() * Vector3.new(0, 3.2, 0)
 		Kit.wear(dress, me.d, neck + party.frame.Rotation * Vector3.new(0.5 + 0.3 * math.sin(clock * 7), 0.4 + 0.3 * math.sin(clock * 9), 4), Vector3.new(0, 0.6, 0), nil, 0.3)
 	end
-	ridden(if phase == "ride" or phase == "won" or phase == "gate" or phase == "hop" then party.frame.LookVector * s.v else Vector3.zero)
+	ridden(if phase == "ride" or phase == "gate" or phase == "hop" then party.frame.LookVector * s.v else Vector3.zero)
 
 	if tail > 0 then
 		tail -= real
@@ -1303,12 +1285,12 @@ function RunView.update(dt: number)
 			Rescue.clear()
 			Dive.clear()
 		end
-	elseif phase == "start" or phase == "ride" or phase == "won" or phase == "gate" or phase == "hop" then
+	elseif phase == "start" or phase == "ride" or phase == "gate" or phase == "hop" then
 		local taken = Giants.side()
 		if taken then
 			Guard.side = -taken -- хранитель обходит великана с другой стороны дороги и держится дальше
 		end
-		Guard.calm = Lessons.busy() or Giants.busy(1.8) or phase == "won"
+		Guard.calm = Lessons.busy() or Giants.busy(1.8)
 		-- Выход хранителя идёт с обычной скоростью, даже когда сани замедлены.
 		Guard.chase(if enterAt >= 0 and clock - enterAt < TURN + Guard.pre then real else dt, s, phase == "start", if film then film.hold elseif phase == "hop" then Hop.hold() elseif gate then Zones.list[gate].start - 34 else nil)
 	end

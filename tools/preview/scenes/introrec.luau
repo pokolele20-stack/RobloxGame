@@ -15,7 +15,7 @@ Hud.init() Windows.init() Camp.build() State.set(state({ intro = false, runs = 0
 for _ = 1, 60 do World.update(1 / 30) end
 Intro.build()
 Intro.auto = not string.find(arg, "hold")
-if string.find(arg, "hold") then Intro.hold = true end
+if string.find(arg, "hold") then mod("IntroScreen").hold = true end
 local n = 0
 local scene = string.match(arg, "s(%d)") if scene then Intro.jump(tonumber(scene)) end
 for i = 0, math.floor(to * FPS + 0.5) do
