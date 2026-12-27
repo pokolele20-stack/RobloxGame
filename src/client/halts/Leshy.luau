@@ -248,7 +248,7 @@ return function(T: any): any
 		if n.drum > 0 then
 			tap = 0.12 * max(0, sin(h.live * 15)) * n.drum
 		end
-		local on = hand(V3(side, h.edge[2] + 2.0 * K, h.edge[1] + (if h.two then 3.35 else 3) * K), V3(m * 0.1, -0.2, -1), V3(0, 1, 0.1), V3(-m, 0.7, 0.3), -0.66 + tap - 0.1 * n.squeeze)
+		local on = hand(V3(side, h.edge[2] + 2.0 * K, h.edge[1] + (if h.two then 3.5 else 3) * K), V3(m * 0.1, -0.2, -1), V3(0, 1, 0.1), V3(-m, 0.7, 0.3), -0.66 + tap - 0.1 * n.squeeze)
 		local u = clamp((t - PALM + 0.42) / 0.32, 0, 1) ^ 1.2
 		local out = mix(air, on, u)
 		out.p += V3(-m * (if h.two then 5 else 2), 2, 0) * sin(pi * u) -- мимо седоков

@@ -1072,7 +1072,7 @@ do
 			n.lens = 0.9 * eye
 			n.look -= (if h.two then 0.35 else 0) * m * hill(t, 0.62, 0.74, 0.88, 1.04) -- борода мимо друга
 			n.r += V3((if h.two then 0.09 else 0) * hill(t, 0.68, 0.8, 0.9, 1.06), 0, 0)
-			n.neck += (if h.two then 0.42 else 0.05) * hill(t, 0.44, 0.55, 0.64, 0.74) + (if h.two then 0.55 else 0.12) * hill(t, 0.58, 0.7, 0.85, 1) + (if h.two then 0.32 else 0) * hill(t, 0.85, 1, 1.24, 1.45)
+			n.neck += (if h.two then 0.42 else 0.05) * hill(t, 0.44, 0.55, 0.64, 0.74) + (if h.two then 0.64 else 0.12) * hill(t, 0.57, 0.69, 0.84, 1.08) + (if h.two then 0.32 else 0) * hill(t, 0.85, 1, 1.24, 1.45)
 			n.p += V3(0, (if h.two then 0.6 else 0.3) * hill(t, 0.42, 0.52, 0.7, 0.95), 0)
 			n.team = 3.4 * clamp((h.v or 80) / 90, 0.5, 1)
 			rider(h, t, n)

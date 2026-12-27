@@ -237,8 +237,8 @@ return function(T: any): any
 			local goal = spot
 			if t < hit then
 				-- Толкнулся, лапы подобрал, выбросил вперёд когтями.
-				local x, y, z = at({ { 0, 0, -4, 0.6 }, { 0.12, 0, -5, 1.4 }, { 0.24, 0, -4.2, 3.2 }, { 0.33, 0.2, -3.4, 3.4 }, { 0.46, 1.2, -3.2, -4 }, { 0.6, 1.4, -2.8, -5 } }, t)
-				local tilt = at({ { 0, 0 }, { 0.26, -1.2 }, { 0.36, -0.7 }, { 0.48, 0.7 } }, t)
+				local x, y, z = at({ { 0, 0, -4, 0.6 }, { 0.12, 0, -5, 1.4 }, { 0.24, 0, -4.2, 3.2 }, { 0.33, 0.2, -3.4, 4.2 }, { 0.46, 1.2, -3.2, -4 }, { 0.6, 1.4, -2.8, -5 } }, t)
+				local tilt = at({ { 0, 0 }, { 0.22, -0.95 }, { 0.36, -0.5 }, { 0.48, 0.7 } }, t)
 				local air = h.base * CF((h.base:PointToObjectSpace(body.Position)) + V3(side * (2 + x), y, z) * K) * A(tilt, 0, 0)
 				local limb = h.hang and h.hang[name]
 				if limb then
