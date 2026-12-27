@@ -153,13 +153,13 @@ return function(T: any): any
 	end
 
 	local way = {
-		back = 6, zoom = 1, takes = #TAKE, deep = Color3.fromHex("5B3FA8"), glow = Color3.fromHex("9A6BFF"),
+		back = 6, zoom = 1, fight = { drag = 0.5, sit = 0.35, nose = 0.12, turn = 0.5, sled = 0.5 }, takes = #TAKE, deep = Color3.fromHex("5B3FA8"), glow = Color3.fromHex("9A6BFF"),
 		spine = { bite = SPINE } :: any,
 		grain = { { "Wedge", V3(0.7, 1.7, 0.7), "B58CFF" }, { "CornerWedge", V3(0.8, 1.5, 0.8), "7FE3FF", true }, { "Wedge", V3(1, 0.9, 1.2), "8F6BFF" }, { "CornerWedge", V3(1, 1.2, 1), "D9C6FF" }, { "Wedge", V3(0.6, 1.5, 0.6), "C9A2FF", true } } :: any,
 		-- Зверь длинный и под парусом: камера дальше, сани правее середины.
-		eye = { { 0, 38, 8, 5 }, { 0.2, 46, 7, 4 }, { TOUCH, 46, 8, 4 }, { 0.75, 43, 10, 8 }, { STOP - 0.2, 42, 11, 12 }, { STOP + 0.2, 38, 11, 16 }, { DROP, 32, 12.5, 20 }, { STOP + 1.2, 26, 15, 22 } },
-		aim = { { 0, 0, 15, -20 }, { 0.2, 0, 18, -21 }, { 0.4, 0, 18, -17 }, { 0.62, 0, 16.5, -13 }, { STOP - 0.3, 0, 15.5, -9 }, { STOP + 0.2, 0, 15.5, -8 }, { DROP, 0, 15.5, -8 }, { STOP + 1.2, 0, 14.5, -7 } },
-		wide = { { 0, 50 }, { 0.2, 62 }, { 0.4, 62 }, { 0.65, 56 }, { STOP - 0.3, 56 }, { STOP + 0.2, 54 }, { DROP, 48 }, { STOP + 1.2, 42 } },
+		eye = { { 0, 38, 8, 5 }, { 0.2, 44, 7, 4 }, { TOUCH, 41, 8, 5 }, { 0.66, 36, 9.5, 5 }, { 0.95, 33, 9.5, 6.5 }, { STOP - 0.05, 25, 9.5, 10 }, { STOP + 0.35, 20, 10.5, 14 }, { STOP + 1, 17, 12.5, 18 } },
+		aim = { { 0, 0, 15, -20 }, { 0.2, 0, 18, -21 }, { TOUCH, 0, 17, -16 }, { 0.66, 0, 16, -10 }, { 0.95, 0, 15, -5 }, { STOP - 0.05, 0, 14, -5 }, { STOP + 0.35, 0, 14, -6 }, { STOP + 1, 0, 13.5, -6 } },
+		wide = { { 0, 53.8 }, { 0.2, 62.9 }, { TOUCH, 59.2 }, { 0.66, 50.8 }, { 0.95, 47.1 }, { STOP - 0.05, 40 }, { STOP + 0.35, 38.7 }, { STOP + 1, 37.1 } },
 	} :: any
 
 	function way.think(h: any, t: number, n: any)
@@ -218,17 +218,18 @@ return function(T: any): any
 	-- Голова в осях саней: root, где грудь.
 	local function plan(h: any, t: number, n: any, root: Vector3): any
 		local K, m = h.K, h.m
-		local x, y, z = at({ { 0, 0, 1.9, -3.1 }, { 0.13, 0.5, 2.3, -2.5 }, { 0.26, 0.2, 2.8, -2.5 }, { 0.36, 0, 2.3, -3.1 }, { 0.5, 0, 1.2, -3.5 } }, t)
-		local dip = at({ { 0, -0.35 }, { 0.14, -0.1 }, { 0.28, 0.35 }, { 0.4, -0.05 }, { 0.5, -0.3 } }, t)
+		local x, y, z = at({ { 0, 0, 1.9, -3.1 }, { 0.13, 0.5, 2.3, -2.5 }, { 0.26, 0.2, 3.2, -2.5 }, { 0.36, 0, 3.4, -3.1 }, { 0.5, 0, 1.6, -3.5 } }, t)
+		local dip = at({ { 0, -0.35 }, { 0.14, -0.1 }, { 0.28, 0.45 }, { 0.4, 0.2 }, { 0.5, -0.1 } }, t)
 		local out = head(root + V3(x * m, y, z) * K, V3(-0.25 * x * m, dip, -1), V3(0, 1, 0.2))
-		local u = clamp((t - TOUCH + 0.28) / 0.2, 0, 1) ^ 1.1
+		local u = clamp((t - TOUCH + 0.31) / 0.21, 0, 1) ^ 1.1
 		if u > 0 then
 			-- Верх кормы в зубах: верхняя челюсть внутри, нижняя снаружи. Голова ходит вокруг прикуса.
-			local bite = V3(0, h.edge[2] + 0.7, h.edge[1] + 0.1)
+			local free = hill(t, DROP - 0.07, DROP + 0.03, DROP + 0.12, DROP + 0.34) -- разжал зубы, сани упали, взял снова
+			local bite = V3(0, h.edge[2] + 1 + 7 * (1 - ease((t - TOUCH + 0.14) / 0.15)) + 2.6 * free, h.edge[1] + 0.1) -- сверху
 			local lift = max(0, -sin(n.pitch))
-			local dir = V3(-0.42 * n.wag * m, -0.5 + 0.35 * lift + 0.38 * (1 - ease((t - TOUCH) / 0.16)), -1).Unit
+			local dir = V3(-0.42 * n.wag * m, -0.5 + 0.35 * lift + 0.45 * (1 - ease((t - TOUCH + 0.04) / 0.2)), -1).Unit
 			local hold = head(bite - dir * h.long, dir, V3(0.55 * n.twist, 1, 0.2))
-			hold.grip = bite
+			hold.grip = if free > 0.01 then nil else bite
 			out = mix(out, hold, u)
 		end
 		if n.want and n.want[1] > 0 then
@@ -261,7 +262,7 @@ return function(T: any): any
 			spec = plan(h, t, n, sled:PointToObjectSpace(root))
 			return { p = sled * spec.p, pole = base:VectorToWorldSpace(V3(0, 1, 0.3)), tip = sled:VectorToWorldSpace(spec.dir), face = base:VectorToWorldSpace(V3(0.25 * n.twist, 1, 0)), crest = sled:VectorToWorldSpace(spec.crest), w = start, hold = if spec.grip then 1 else 0.3 }
 		end)
-		local maw = -0.06 + n.maw + at({ { 0.08, 0 }, { 0.28, -0.85 }, { TOUCH - 0.07, -0.55 }, { TOUCH + 0.02, -0.14 } }, t) - 0.4 * max(0, -sin(n.pitch))
+		local maw = -0.06 + n.maw + at({ { 0.08, 0 }, { 0.24, -0.85 }, { TOUCH - 0.1, -0.65 }, { TOUCH, -0.14 } }, t) - 0.4 * max(0, -sin(n.pitch)) - 0.6 * hill(t, DROP - 0.1, DROP, DROP + 0.1, DROP + 0.34)
 		if n.want then
 			maw += 0.24 * ease(n.want[1] * 2) -- борта в зубах нет
 		end
@@ -337,7 +338,6 @@ return function(T: any): any
 				T.rut(h, t, "front" .. side, (LAND :: any)["F" .. id], side * 2.5 * K, front, 1.5 * K)
 				T.rut(h, t, "hind" .. side, (LAND :: any)["B" .. id], side * 2.3 * K, hind, 1.2 * K)
 				T.berm(h, t, "bank" .. side, (LAND :: any)["F" .. id], side * 2.5 * K, front, side * 1.1 * K, 2.4)
-				T.rut(h, t, "runner" .. side, TOUCH + 0.04, side * h.size.X * 0.36, h.size.Z * 0.3, 1.6)
 			end
 		end
 		local hard = clamp((h.v or 60) / 80, 0.55, 1.2) * T.share(h, t) / (h.low or 1)
@@ -347,7 +347,7 @@ return function(T: any): any
 				local paw = i % 4
 				local from = if paw == 0 then h.sled * CF(side * h.size.X * 0.42, 0.4, h.size.Z * 0.1) else T.lay(h, side * 2.5 * K, 0.6, if paw == 1 then hind - 4 else front - 4)
 				local v = if paw == 0 then V3(side * (24 + 16 * a), 20 + 18 * b, -30) else V3(side * (20 + 26 * a), 38 + 34 * b, -26 + 30 * c)
-				return from.Position, h.base:VectorToWorldSpace(v * (0.45 + 0.55 * hard)), (if paw == 0 then 0.7 + abs(c) else 1 + 1.6 * abs(c) + 0.7 * abs(a))
+				return from.Position, h.base:VectorToWorldSpace(v * (0.45 + 0.55 * hard)), (if paw == 0 then 0.5 + 0.7 * abs(c) else 0.7 + abs(c) + 0.4 * abs(a))
 			end)
 		end
 		if now(0.12) then
@@ -362,7 +362,7 @@ return function(T: any): any
 			Fx.burst(spot, 14, { color = Color3.new(1, 1, 1), color2 = light, size = 2, life = 0.4, speed = 42, spread = 80 })
 			for i = 1, 6 do -- щепки
 				local a, b = noise(i * 3.1, h.seed, 2), noise(i * 4.7, 5, h.seed)
-				T.throw(h, t, spot.Position, h.base:VectorToWorldSpace(V3(50 * a, 26 + 24 * b, 10 + 30 * a)), 0.7 + 0.9 * abs(b))
+				T.throw(h, t, spot.Position, h.base:VectorToWorldSpace(V3(50 * a, 26 + 24 * b, 10 + 30 * a)), 0.5 + 0.6 * abs(b))
 			end
 		elseif now(SWEEP) then
 			Sound.play("land", 0.6)
@@ -375,7 +375,7 @@ return function(T: any): any
 				local side = if i % 2 == 0 then 1 else -1
 				local a, b = noise(i * 3.1, h.seed, 2), noise(i * 4.7, 5, h.seed)
 				local from = if i % 4 > 1 then T.lay(h, side * 2.5 * K, 1, front - 5) else h.sled * CF(side * h.size.X * 0.45, 0.5, -h.size.Z * 0.35)
-				T.throw(h, t, from.Position, h.base:VectorToWorldSpace(V3(side * (14 + 24 * abs(a)), 28 + 28 * b, -28 - 24 * abs(a))), 1.1 + 1.4 * abs(b))
+				T.throw(h, t, from.Position, h.base:VectorToWorldSpace(V3(side * (14 + 24 * abs(a)), 28 + 28 * b, -28 - 24 * abs(a))), 0.7 + 0.8 * abs(b))
 			end
 			for side = -1, 1, 2 do
 				T.crack(h, T.lay(h, side * 2.5 * K, 0, front - 2), 4, 9)

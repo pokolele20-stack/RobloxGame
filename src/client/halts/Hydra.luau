@@ -11,7 +11,7 @@ local sin, pi, abs, clamp, max, min, noise = math.sin, math.pi, math.abs, math.c
 
 return function(T: any): any
 	local TOUCH, STOP, ease, hill, v3, at, ring = T.TOUCH, T.STOP, T.ease, T.hill, T.v3, T.at, T.ring
-	local SNAP, FAR, ROPE, FACE = 0.62, 0.82, STOP + 0.5, STOP + 0.3 -- дальняя щёлкнула мимо, взяла борт, взяла верёвку; средняя у лица
+	local SNAP, FAR, ROPE, FACE = 0.6, 0.87, STOP + 0.5, STOP + 0.3 -- дальняя щёлкнула мимо, взяла борт, взяла верёвку; средняя у лица
 	local SLAP = { A = 0.78, N = 0.88, F = 0.97 } -- хвосты
 	-- Лапы: когда легла после прыжка, когда после остановки переступила ближе.
 	local LAND = { FN = 0.5, FF = 0.54, BN = 0.6, BF = 0.64 }
@@ -19,8 +19,8 @@ return function(T: any): any
 
 	-- Таз: вбок к камере, вверх, назад от кормы. Единицы модели.
 	local P = {
-		{ 0, 0, 5.8, 12 }, { 0.11, 0, 4.7, 12.4 }, { 0.22, 0, 7, 11 }, { 0.33, 0, 7.6, 9.8 }, { TOUCH, 0.2, 6.4, 9 }, { 0.57, 0.3, 4.9, 9 }, { 0.7, 0, 4.4, 9.1 }, { 0.84, -0.3, 4.8, 8.9 }, { 0.98, 0.2, 4.4, 8.9 }, { 1.14, -0.1, 4.7, 8.8 },
-		{ STOP, 0, 4.3, 8.9 }, { STOP + 0.15, 0, 5.4, 8 }, { STOP + 0.34, 0, 5, 7.2 }, { STOP + 0.55, 0, 5.7, 6.8 }, { STOP + 1, 0, 5.6, 6.7 },
+		{ 0, 0, 5.8, 12 }, { 0.11, 0, 4.7, 12.4 }, { 0.22, 0, 7, 11 }, { 0.33, 0, 7.6, 9.8 }, { TOUCH, 0.2, 6.2, 8.5 }, { 0.57, 0.3, 4.9, 8.5 }, { 0.7, 0, 4.4, 8.8 }, { 0.84, -0.3, 4.8, 8.9 }, { 0.98, 0.2, 4.4, 8.9 }, { 1.14, -0.1, 4.7, 8.8 },
+		{ STOP, 0, 4.7, 8.9 }, { STOP + 0.15, 0, 5.4, 8 }, { STOP + 0.34, 0, 5, 7.2 }, { STOP + 0.55, 0, 5.7, 6.8 }, { STOP + 1, 0, 5.6, 6.7 },
 	}
 	local R = {
 		{ 0, 0, 0, 0 }, { 0.11, -0.18, 0, 0 }, { 0.22, 0.3, 0.05, 0.04 }, { 0.34, 0.05, 0.05, -0.05 }, { TOUCH, -0.15, -0.1, -0.08 }, { 0.58, -0.05, -0.14, 0.06 }, { 0.72, 0.12, -0.1, -0.05 }, { 0.86, 0.06, 0.08, 0.06 }, { 1, 0.15, -0.05, -0.05 }, { 1.14, 0.08, 0.05, 0.04 },
@@ -193,12 +193,12 @@ return function(T: any): any
 	end
 
 	local way = {
-		back = 6, zoom = 1.15, takes = #TAKE, deep = Color3.fromHex("1F4A2A"),
+		back = 6, zoom = 1.15, fight = { drag = 0.25, sit = 0.25, nose = 0.12, turn = 0.35, sled = 0.6 }, takes = #TAKE, deep = Color3.fromHex("1F4A2A"),
 		spine = {} :: any,
 		grain = { { "Wedge", V3(1, 0.8, 1.2), "5B7A3A" }, { "CornerWedge", V3(1, 1, 1), "8FE04A", true }, { "CornerWedge", V3(1.1, 0.9, 1.1), "3F5A34" }, { "Wedge", V3(0.9, 0.9, 1.1), "7A5BA8" }, { "Block", V3(0.6, 0.6, 0.6), "B6F24A", true } } :: any,
-		eye = { { 0, 35, 8, 6 }, { 0.2, 41, 7, 6 }, { TOUCH, 42, 8, 5 }, { 0.75, 39, 9.5, 9 }, { STOP - 0.2, 39, 10, 12 }, { STOP + 0.15, 37, 12, 15 }, { STOP + 0.6, 29, 14.5, 19 }, { STOP + 1, 23.5, 16.5, 21 } },
-		aim = { { 0, 0, 15, -11 }, { 0.2, 0, 19, -14 }, { 0.4, 0, 19, -12 }, { 0.62, 0, 16.5, -8 }, { STOP - 0.3, 0, 15, -4 }, { STOP + 0.15, 0, 15, -4 }, { STOP + 0.6, 0, 15.5, -5 }, { STOP + 1, 0, 14.5, -4 } },
-		wide = { { 0, 42 }, { 0.2, 56 }, { 0.4, 58 }, { 0.65, 50 }, { STOP - 0.3, 50 }, { STOP + 0.15, 49 }, { STOP + 0.6, 42 }, { STOP + 1, 37 } },
+		eye = { { 0, 35, 8, 6 }, { 0.2, 41, 7, 6 }, { TOUCH, 39, 8, 6 }, { 0.66, 35, 9.5, 5 }, { 0.95, 32, 9.5, 6 }, { STOP - 0.05, 24, 9.5, 10 }, { STOP + 0.4, 19, 11, 14 }, { STOP + 1, 17, 13.5, 17 } },
+		aim = { { 0, 0, 15, -11 }, { 0.2, 0, 19, -14 }, { TOUCH, 0, 18, -11 }, { 0.66, 0, 16, -7 }, { 0.95, 0, 15, -3 }, { STOP - 0.05, 0, 14.5, -3 }, { STOP + 0.4, 0, 15, -5 }, { STOP + 1, 0, 14.6, -4 } },
+		wide = { { 0, 41.4 }, { 0.2, 54.6 }, { TOUCH, 53.1 }, { 0.66, 44.5 }, { 0.95, 41.1 }, { STOP - 0.05, 35.4 }, { STOP + 0.4, 34.4 }, { STOP + 1, 31.5 } },
 	} :: any
 	for id, o in HEAD do
 		way.spine[id] = o.bones
@@ -274,7 +274,7 @@ return function(T: any): any
 			local x, y, z = at(if role == "N" then { { 0, 3.2, 2.6, -1.4 }, { 0.15, 3.6, 3, 0.8 }, { 0.3, 3.4, 3.4, 1 }, { TOUCH, 3, 1, -2.4 } }
 				else { { 0, 3.2, 2.6, -1.4 }, { 0.18, 3.6, 3, 0.6 }, { 0.38, 3.2, 3.6, 0.8 }, { 0.5, 3, 3.6, 0.4 }, { SNAP, 1.6, 0.6, -4.2 }, { 0.72, 3.4, 2.6, -0.6 }, { FAR, 3, 0.4, -2.6 } }, t)
 			out = head(root + (V3(side * x, y, z) + sway) * K, V3(-side * 0.25, if t < 0.34 then 0 else -0.45, -1), V3(0, 1, 0.3), V3(side * 0.8, 1, 0.6))
-			local u = clamp((t - hit + 0.24) / 0.19, 0, 1) ^ 1.1
+			local u = clamp((t - hit + (if role == "N" then 0.26 else 0.25)) / (if role == "N" then 0.19 else 0.17), 0, 1) ^ 1.1
 			if u > 0 then
 				-- Борт в зубах. Мотает головой вокруг прикуса.
 				local w = n.shake * (if role == "N" then 1 else -0.8)
@@ -283,6 +283,7 @@ return function(T: any): any
 				local hold = head(bite - dir * h.long, dir, V3(0.25 * w, 1, -0.2), V3(side * 0.9, 0.8, 0.5))
 				hold.grip = bite
 				out = mix(out, hold, u)
+				out.near = u -- тело подтягивается заранее, а не рывком
 			end
 			if role == "F" and t > STOP + 0.2 then
 				-- Отпустила борт, взяла верёвку.
@@ -292,7 +293,7 @@ return function(T: any): any
 				local high = head(V3(side * 7, seat.Y + 7, -1), V3(-side * 0.3, -0.7, -1), V3(0, 1, 0), V3(side, 1, 0.3))
 				local rope = head(mouth - dir * h.long * (if h.two then 1.4 else 1), dir, V3(0.15 * sin(live * 1.3), 1, 0), V3(side, 1, 0.3))
 				out = mix(mix(out, high, go), rope, take)
-				out.grip = nil
+				out.grip, out.near = nil, nil
 			end
 		end
 		local want = n.want[role]
@@ -301,7 +302,7 @@ return function(T: any): any
 			out = mix(out, want[2], want[1])
 			out.p += V3(0, if out.grip then 0 else over, 0)
 			if want[1] > 0.02 then
-				out.grip = nil
+				out.grip, out.near = nil, nil
 			end
 		end
 		return out, role
@@ -314,15 +315,16 @@ return function(T: any): any
 		return T.paws(h, t, body, PAWS)
 	end
 	-- Зубы на борту: шарнир головы не дальше, чем достаёт шея.
-	function way.teeth(h: any, t: number, n: any): { [string]: CFrame }
-		local list = {}
+	function way.teeth(h: any, t: number, n: any): ({ [string]: CFrame }, { [string]: number })
+		local K = h.K
+		local list, slack = {}, {}
 		for id in HEAD do
 			local spec = plan(h, t, n, id, Vector3.zero)
-			if spec.grip then
-				list[id] = h.sled * CF(spec.p)
+			if spec.near then
+				list[id], slack[id] = h.sled * CF(spec.p), 5 * K * (1 - spec.near)
 			end
 		end
-		return list
+		return list, slack
 	end
 
 	function way.shape(h: any, t: number, n: any, pose: any, body: CFrame, dt: number)
@@ -422,7 +424,6 @@ return function(T: any): any
 				local id = if side == m then "N" else "F"
 				T.rut(h, t, "front" .. side, (LAND :: any)["F" .. id], side * 2.7 * K, dig, 2.3 * K)
 				T.berm(h, t, "bank" .. side, (LAND :: any)["F" .. id], side * 2.7 * K, dig, side * 1.5 * K, 2.1)
-				T.rut(h, t, "runner" .. side, TOUCH + 0.04, side * h.size.X * 0.36, h.size.Z * 0.3, 1.6)
 				T.rut(h, t, "tail" .. side, (SLAP :: any)[id], side * 5 * K, mid + 6.6 * K, 1.5 * K)
 			end
 		end
@@ -433,7 +434,7 @@ return function(T: any): any
 				local paw = i % 3 > 0
 				local from = if paw then T.lay(h, side * 2.9 * K, 0.6, dig - 3) else h.sled * CF(side * h.size.X * 0.42, 0.4, h.size.Z * 0.1)
 				local v = if paw then V3(side * (20 + 26 * a), 38 + 34 * b, -26 + 30 * c) else V3(side * (24 + 16 * a), 20 + 18 * b, -30)
-				return from.Position, h.base:VectorToWorldSpace(v * (0.45 + 0.55 * hard)), (if paw then 1.1 + 1.7 * abs(c) + 0.8 * abs(a) else 0.7 + abs(c))
+				return from.Position, h.base:VectorToWorldSpace(v * (0.45 + 0.55 * hard)), (if paw then 0.7 + abs(c) + 0.5 * abs(a) else 0.5 + 0.7 * abs(c))
 			end)
 		end
 		if now(0.14) then
@@ -449,7 +450,7 @@ return function(T: any): any
 			Fx.burst(spot, 12, { color = slime, color2 = Color3.new(1, 1, 1), size = 2.2, life = 0.45, speed = 36, spread = 80 })
 			for i = 1, 4 do -- щепки
 				local a, b = noise(i * 3.1, h.seed, 2), noise(i * 4.7, 5, h.seed)
-				T.throw(h, t, spot.Position, h.base:VectorToWorldSpace(V3(side * (14 + 20 * abs(a)), 24 + 24 * b, -18 + 30 * a)), 0.8 + abs(b))
+				T.throw(h, t, spot.Position, h.base:VectorToWorldSpace(V3(side * (14 + 20 * abs(a)), 24 + 24 * b, -18 + 30 * a)), 0.6 + 0.6 * abs(b))
 			end
 		elseif now(SNAP) then
 			Sound.play("chomp", 1.25)
@@ -463,7 +464,7 @@ return function(T: any): any
 				local side = if i % 2 == 0 then 1 else -1
 				local a, b = noise(i * 3.1, h.seed, 2), noise(i * 4.7, 5, h.seed)
 				local from = if i % 4 > 1 then T.lay(h, side * 2.9 * K, 1, dig - 4) else h.sled * CF(side * h.size.X * 0.45, 0.5, -h.size.Z * 0.35)
-				T.throw(h, t, from.Position, h.base:VectorToWorldSpace(V3(side * (14 + 24 * abs(a)), 28 + 28 * b, -28 - 24 * abs(a))), 1.2 + 1.4 * abs(b))
+				T.throw(h, t, from.Position, h.base:VectorToWorldSpace(V3(side * (14 + 24 * abs(a)), 28 + 28 * b, -28 - 24 * abs(a))), 0.8 + 0.8 * abs(b))
 			end
 			for side = -1, 1, 2 do
 				T.crack(h, T.lay(h, side * 2.7 * K, 0, dig - 2), 4, 8)

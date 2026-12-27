@@ -79,7 +79,22 @@ function Halt.destroy(h: any)
 	for _, p in h.parts do
 		p:Destroy()
 	end
-	h.parts, h.plough, h.clods, h.ruts, h.cracks, h.berms = {}, nil, nil, nil, nil, nil
+	h.parts, h.plough, h.clods, h.ruts, h.cracks, h.berms, h.wall = {}, nil, nil, nil, nil, nil, nil
+end
+
+---------------------------------------------------------------------------
+-- Борьба: упряжка трижды рвёт сани вперёд и волочит хранителя, он перехватывает и осаживает
+---------------------------------------------------------------------------
+local TUG = { 0.68, 0.9, 1.12 }
+local SWAY = { { 0.6, 0 }, { 0.74, 1 }, { 0.95, -0.9 }, { 1.17, 0.75 }, { STOP + 0.06, -0.25 }, { STOP + 0.26, 0 } }
+-- out: проволокло, back: осадил, side: куда повело корму, от -1 до 1.
+local function fight(t: number): (number, number, number)
+	local out, back = 0, 0
+	for _, a in TUG do
+		out += hill(t, a - 0.08, a + 0.03, a + 0.04, a + 0.13)
+		back += hill(t, a + 0.04, a + 0.13, a + 0.14, a + 0.22)
+	end
+	return out, back, (at(SWAY, t))
 end
 
 ---------------------------------------------------------------------------
@@ -121,7 +136,13 @@ do
 			n.sit.turn *= -m
 		elseif t < STOP - 0.02 and n.sit == GRIP then
 			n.sit = table.clone(GRIP)
-			n.sit.lean += 0.25 * sin(t * 15)
+			local out, back, side = fight(t)
+			n.sit.lean += 0.75 * back - 0.6 * out -- сани рвануло: откинуло, осадили: клюнул
+			n.sit.arm += 0.5 * (out + back)
+			n.sit.neck += 0.3 * out - 0.3 * back
+			n.sit.tip = 0.3 * side
+			n.sit.knee, n.sit.hip = 0.5 + 0.5 * back, 0.6 + 0.4 * out
+			n.seat += V3(0.5 * side * m, 0.7 * back, 0.9 * back - 0.8 * out)
 		elseif n.sit == COWER then
 			n.sit = table.clone(if live % 5.7 > 4.1 or t < STOP + 0.62 then HIDE else COWER)
 			n.sit.tip = 0.1 * m + 0.04 * sin(live * 37) -- дрожит
@@ -188,22 +209,32 @@ function Halt.ride(h: any, dt: number, t: number, s: any, d: number, x: number, 
 		local q = t - TOUCH - 0.03 - p.row * 0.045
 		-- Второй рывок, когда сани встали: зверь ещё бежал, его осадило на задние лапы и протащило назад.
 		local e = t - STOP + 0.02 - p.row * 0.045
-		p.push = -n.team * hill(q, 0, 0.1, 0.16, 0.6) + 0.5 * n.team * hill(q, 0.3, 0.6, DRAG - 0.02, DRAG + 0.1) - 1.3 * n.team * hill(e, 0, 0.13, 0.3, 0.95)
+		local lunge, held = fight(t - p.row * 0.03)
+		p.push = (if h.way.fight then 1.7 * lunge - 1.1 * held else 0) - n.team * hill(q, 0, 0.1, 0.16, 0.6) + 0.5 * n.team * hill(q, 0.3, 0.6, DRAG - 0.02, DRAG + 0.1) - 1.3 * n.team * hill(e, 0, 0.13, 0.3, 0.95)
 		local sit = hill(e, 0.02, 0.14, 0.34, 0.8)
 		local up, pull = max(hill(q, 0, 0.09, 0.12, 0.34), sit), hill(q, 0.25, 0.4, DRAG - 0.1, DRAG + 0.05)
+		if h.way.fight then
+			up, pull = max(up, 0.7 * held), pull * (0.5 + 1.1 * lunge)
+		end
+		local scare = (n :: any).scare or 0 -- над головой огонь: пригнулись
 		local shy = ease((t - STOP - 0.2) / 0.5)
 		p.rig.anim.tweak = if q > 0 then function(o: any)
 			o.pitch += 0.3 * up + 0.16 * sit - 0.12 * pull
-			o.neck += 0.35 * up - 0.2 * pull
+			o.neck += 0.35 * up - 0.2 * pull - 0.45 * scare
 			o.head -= 0.1 * up
 			o.jaw -= 0.5 * up + 0.25 * pull
 			o.ears -= 0.7 * max(up, pull, shy)
-			o.lift -= (0.05 * pull + 0.07 * sit + 0.012 * shy * sin(t * 38 + p.row * 2)) -- дрожит
+			o.lift -= (0.14 * scare + 0.05 * pull + 0.07 * sit + 0.012 * shy * sin(t * 38 + p.row * 2)) -- дрожит
 		end else nil
 	end
 	-- Верёвка: провисла, когда зверей отбросило, и звенит от рывка.
 	local snap = t - STOP
 	party.twang = if t > TOUCH and snap < 1.1 then 1.1 * ring(t - TOUCH, 47, 7) + 1.5 * ring(snap, 52, 5) - 1.6 * hill(snap, 0.15, 0.4, 0.6, 1.05) else nil
+	if h.way.fight and party.twang then
+		for _, a in TUG do
+			party.twang += 1.2 * ring(t - a, 58, 9)
+		end
+	end
 	party.mid = h.rope -- верёвка в зубах
 	party:setFire(false)
 	party:update(dt, way + n.hop, x, h.drop * (1 - ease(t / 0.22)) + n.up, pace, 0, if t > STOP then "idle" else "panic")
@@ -220,6 +251,17 @@ end
 function Halt.think(h: any, t: number): Now
 	local n: Now = { p = Vector3.zero, r = Vector3.zero, chest = Vector3.zero, neck = 0, head = 0, look = 0, tilt = 0, jaw = 0, ears = -0.6, gaze = 0, pitch = 0, yaw = 0, roll = 0, hop = 0, room = 0, lens = 0, free = nil, k = 0, sit = {}, squash = 0, seat = Vector3.zero, spin = 0, up = 0, team = 0 }
 	h.way.think(h, t, n)
+	local g: any = h.way.fight -- доли: насколько волочит, садится, задирает и разворачивает тело, как водит сани
+	if g and not h.calm then
+		local out, back, side = fight(t)
+		local m = h.m
+		n.p += V3(-0.9 * g.turn * side * m, g.sit * (0.5 * out - back), g.drag * (0.7 * back - out))
+		n.r += V3(g.nose * (back - out), 0.22 * g.turn * side * m, 0.16 * g.turn * side * m)
+		n.hop += 0.95 * out - 0.35 * back
+		n.yaw += 0.17 * g.sled * side * m
+		n.roll -= 0.1 * g.sled * side * m
+		n.pitch += 0.09 * back - 0.05 * out
+	end
 	h.now = n
 	return n
 end
@@ -284,7 +326,11 @@ local CLODS = 40
 -- Глыба: гранёная, как осколки в этой игре. Из чего дорога мира, задаёт way.grain: { форма, пропорции, цвет, светится }.
 local function chunk(h: any, i: number): (any, any)
 	local grain = h.way.grain[i % #h.way.grain + 1]
-	local part: any = Instance.new(if grain[1] == "Block" then "Part" else grain[1] .. "Part")
+	local round = grain[1] == "Block" or grain[1] == "Ball" or grain[1] == "Cylinder"
+	local part: any = Instance.new(if round then "Part" else grain[1] .. "Part")
+	if round then
+		part.Shape = (Enum.PartType :: any)[grain[1]]
+	end
 	part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
 	part.TopSurface, part.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
 	part.Material = if grain[4] then Enum.Material.Neon else Enum.Material.SmoothPlastic
@@ -347,6 +393,55 @@ local function soar(h: any, t: number)
 			c.part.Size = c.form * c.size * min(1, 0.4 + q * 8)
 			c.part.CFrame = CF(p) * A(q * 7 + c.size, q * 4, c.size)
 		end
+	end
+end
+-- Сани пашут боком: борозды за полозьями, отвалы вдоль них, перед носом растёт вал и остаётся лежать.
+local function plough(h: any, t: number, was: number)
+	local X, Z = h.size.X, h.size.Z
+	local grow_ = clamp((t - TOUCH) / DRAG, 0, 1)
+	local go = share(h, t) / (h.low or 1)
+	if was < STOP + 0.1 then
+		for side = -1, 1, 2 do
+			rut(h, t, "runner" .. side, TOUCH + 0.04, side * X * 0.36, Z * 0.3, 2.3)
+		end
+	end
+	h.wall = h.wall or {}
+	local out, back = fight(t)
+	for i = 1, 15 do
+		local c = h.wall[i]
+		if not c then
+			local part = slab(h, h.ground:Lerp(if i % 3 == 0 then h.way.deep or h.ground else Color3.new(1, 1, 1), if i % 3 == 0 then 0.22 else 0.25 + 0.12 * (i % 2)))
+			part.CastShadow = true
+			local a, b = noise(i * 3.3, h.seed, 1), noise(i * 5.1, h.seed, 8)
+			c = { part = part, x = ((i - 1) % 8 - 3.5) / 3.5 + 0.12 * a, row = if i > 8 then 1 else 0, big = 1.5 + 1.1 * abs(a) + 0.5 * b, turn = V3(1.6 * a, 5 * b, 1.4 * (a - b)) }
+			h.wall[i] = c
+		end
+		-- Дугой перед носом: посередине дальше, краями обнимает полозья.
+		local u = clamp(grow_ * 1.5 - 0.25 * c.row - 0.1 * abs(c.x), 0, 1)
+		local shove = 0.5 * back + 0.25 * out
+		local size = c.big * u * (1 + 0.25 * back)
+		local x, z = c.x * (X * 0.5 + 1.6), -Z / 2 - 1.2 + 3.4 * c.x * c.x + 1.3 * c.row - 0.6 * shove
+		local p = h.sled * V3(x, 0, z)
+		local q = h.base:PointToObjectSpace(p)
+		c.part.Transparency = if u > 0.02 then 0 else 1
+		c.part.Size = V3(1.25, 0.95, 1.1) * max(0.05, size)
+		c.part.CFrame = lay(h, q.X, size * (0.22 + 0.4 * c.row) + 0.35 * abs(sin(t * 34 + i * 2)) * go * u, q.Z) * A(c.turn.X + 3 * go * sin(t * 9 + i) * 0.12, c.turn.Y, c.turn.Z)
+	end
+	for i, a in TUG do
+		if was < a + 0.06 and t >= a + 0.06 then -- осадил
+			Fx.shake(2.2 + 0.4 * i)
+			Sound.play("creak", 0.95 - 0.08 * i)
+			for side = -1, 1, 2 do
+				Fx.burst(h.sled * CF(side * X * 0.45, 0.6, -Z * 0.3) * A(0, 0, -0.9 * side), 7, { color = h.ground:Lerp(Color3.new(1, 1, 1), 0.35), color2 = h.ground, size = 3, life = 0.45, speed = 40, spread = 28, smoke = true, gravity = 60 })
+				for k = 1, 2 do
+					local r = noise(i * 3.1 + k, h.seed, side)
+					throw(h, t, (h.sled * CF(side * X * 0.45, 0.8, -Z * 0.3)).Position, h.base:VectorToWorldSpace(V3(side * (26 + 20 * r), 26 + 16 * k, -24)), 0.8 + 0.6 * abs(r))
+				end
+			end
+		end
+	end
+	if was < STOP and t >= STOP then
+		Fx.burst(h.sled * CF(0, 0.6, -Z / 2 - 1), 12, { color = h.ground:Lerp(Color3.new(1, 1, 1), 0.4), color2 = h.ground, size = 4.5, life = 0.6, speed = 34, spread = 70, smoke = true, gravity = 20 })
 	end
 end
 
@@ -428,9 +523,10 @@ local function chain(h: any, pose: any, body: CFrame, names: { string }, home: {
 		end
 		local r = turn:Inverse() * all
 		local old = h.bent[names[i]] or rest
-		if i == 3 or (b.hold or 1) < 1 then -- пока не держит, сустав быстрее не поворачивается: отстаёт и догоняет
-			local axis, angle = (old:Inverse() * r):ToAxisAngle()
-			r = old * CFrame.fromAxisAngle(axis, min(abs(angle), 15 * h.dt) * math.sign(angle))
+		do -- сустав быстрее не поворачивается: отстаёт и догоняет
+			local step: CFrame = old:Inverse() * r
+			local axis, angle = step:ToAxisAngle()
+			r = old * CFrame.fromAxisAngle(axis, min(abs(angle), (if i == 3 or (b.hold or 1) < 1 then 15 else 16) * h.dt) * math.sign(angle))
 		end
 		h.bend[names[i]] = r
 		local x, y, z = r:ToEulerAnglesYXZ()
@@ -511,7 +607,11 @@ function Halt.hold(h: any, dt: number, t: number, d: number, x: number, party: a
 	if kit.limbs then -- лапы держат сани: тело идёт за ними, а не лапа отрывается
 		for _ = 1, 5 do
 			local _, held = (kit.limbs :: any)(h, t, n, base * CF(n.p * K) * turn)
-			for name, spot in if kit.teeth then (kit.teeth :: any)(h, t, n) else {} :: any do
+			local bites: any, slack: any = {}, {} -- slack: зубы ещё в пути, тело подтягивается постепенно
+			if kit.teeth then
+				bites, slack = (kit.teeth :: any)(h, t, n)
+			end
+			for name, spot in bites do
 				held[name] = spot
 			end
 			for name, spot: any in held :: any do
@@ -521,7 +621,7 @@ function Halt.hold(h: any, dt: number, t: number, d: number, x: number, party: a
 				local up = list[rig.index[way[1]]].parent
 				local root = if list[up].name == "Chest" then CF(list[up].home - pelvis) * bend * (a - list[up].home) else a - pelvis
 				local gap = spot.Position - base * CF(n.p * K) * turn * root
-				n.p += base:VectorToObjectSpace(gap.Unit) * max(0, gap.Magnitude - 0.965 * ((b - a).Magnitude + (c - b).Magnitude)) / K * 0.7
+				n.p += base:VectorToObjectSpace(gap.Unit) * max(0, gap.Magnitude - 0.965 * ((b - a).Magnitude + (c - b).Magnitude) - ((slack or {})[name] or 0)) / K * 0.7
 			end
 		end
 	end
@@ -563,7 +663,7 @@ function Halt.hold(h: any, dt: number, t: number, d: number, x: number, party: a
 	end
 	anim.strike, anim.hit, anim.L, anim.R, anim.pin, anim.crouch = true, 0, 0, 0, nil, 0
 	anim.tau, anim.up, anim.vault, anim.floor, anim.fall, anim.climb = nil, 0, false, 0, false, 0
-	anim.road, anim.sunk, anim.next, anim.ease = x, 0.2, anim.t + 1, 13 + 22 * hill(t, TOUCH - 0.06, TOUCH + 0.04, STOP, STOP + 0.4) -- пока тянет, тело не отстаёт от ладоней
+	anim.road, anim.sunk, anim.next, anim.ease = x, 0.2, anim.t + 1, max(13 + 22 * hill(t, TOUCH - 0.06, TOUCH + 0.04, STOP, STOP + 0.4), (kit.quick or 0) * ease((t - 0.05) / 0.1) * (1 - ease((t - STOP) / 0.4))) -- пока тянет, тело не отстаёт от ладоней
 	anim.gaze = if n.gaze > 0 then { at = (sled * CF(h.eye or V3(0, 7, -1))).Position:Lerp(h.lens or base.Position, if h.lens then n.lens else 0), k = n.gaze } else nil
 	local plain = anim.plain
 	anim.plain = nil -- сцена спасения выключает лапы погони, а руки держат сани ими
@@ -587,6 +687,9 @@ function Halt.hold(h: any, dt: number, t: number, d: number, x: number, party: a
 	-- Дальше хранителя может вести другая сцена: ничего своего на нём не оставляет.
 	anim.strike, anim.clasp, anim.ease, anim.tweak = nil, nil, nil, own
 	if h.v and h.was < t then
+		if kit.fight then
+			plough(h, t, h.was)
+		end
 		kit.fx(h, t, h.was, n)
 	end
 	h.was = t
@@ -615,9 +718,9 @@ end
 ---------------------------------------------------------------------------
 -- Камера: один план без склейки. Сбоку едет вровень с санями, после остановки обходит вперёд, к лицам.
 ---------------------------------------------------------------------------
-local EYE = { { 0, 32, 7, 5 }, { 0.2, 37, 7, 5 }, { TOUCH, 37, 7.6, 3 }, { 0.72, 34, 8.5, 6 }, { STOP - 0.25, 35, 9, 10 }, { STOP + 0.12, 34, 10, 13 }, { STOP + 0.6, 25, 14, 17 }, { STOP + 1, 20, 16.5, 19 } } -- вбок, вверх, вперёд от саней
-local AIM = { { 0, 0, 13, -10 }, { 0.2, 0, 17, -13 }, { 0.38, 0, 17, -14 }, { 0.6, 0, 12.5, -10 }, { STOP - 0.3, 0, 12.5, -3 }, { STOP + 0.15, 0, 12.5, -2 }, { STOP + 0.6, 0, 14.6, -6 }, { STOP + 1, 0, 14, -5 } }
-local WIDE = { { 0, 38 }, { 0.2, 51 }, { 0.38, 53 }, { 0.6, 42 }, { STOP - 0.3, 47 }, { STOP + 0.15, 46 }, { STOP + 0.6, 38 }, { STOP + 1, 34 } } -- полуширина кадра у цели
+local EYE = { { 0, 32, 7, 5 }, { 0.2, 37, 7, 5 }, { TOUCH, 37, 7.6, 3 }, { 0.72, 33, 8.5, 6 }, { 0.98, 30, 9, 9 }, { STOP - 0.03, 25.5, 9.8, 12 }, { STOP + 0.35, 22, 12, 15 }, { STOP + 1, 19, 16, 19 } } -- вбок, вверх, вперёд от саней
+local AIM = { { 0, 0, 13, -10 }, { 0.2, 0, 17, -13 }, { 0.38, 0, 17, -14 }, { 0.6, 0, 12.5, -10 }, { 0.98, 0, 13, -5 }, { STOP - 0.03, 0, 12.8, -5 }, { STOP + 0.35, 0, 13.6, -6 }, { STOP + 1, 0, 14, -5 } }
+local WIDE = { { 0, 38 }, { 0.2, 51 }, { 0.38, 53 }, { 0.6, 42 }, { 0.98, 42 }, { STOP - 0.03, 40 }, { STOP + 0.35, 38 }, { STOP + 1, 34 } } -- полуширина кадра у цели
 function Halt.camera(h: any, t: number, x: number): (any, any, number)
 	local m, big = h.m, h.way.zoom or h.K / 1.894
 	local e, a = v3(h.way.eye or EYE, t), v3(h.way.aim or AIM, t)
@@ -862,6 +965,7 @@ do
 		grain = { { "Wedge", V3(0.9, 1, 1.25), "FFFFFF" }, { "CornerWedge", V3(1.1, 1.2, 1.1), "EAF6FF" }, { "Wedge", V3(0.8, 0.9, 1.1), "B9DCF7" }, { "CornerWedge", V3(1, 0.9, 1.2), "FFFFFF" }, { "Wedge", V3(0.45, 1.5, 0.9), "8FD0FF" } },
 		deep = Color3.fromHex("2F5F9E"),
 		takes = #TAKE,
+		fight = { drag = 1, sit = 0.5, nose = 0.1, turn = 0.6, sled = 0.6 },
 		think = function(h: any, t: number, n: Now)
 			local m, live = h.m, if h.calm then h.live else t
 			h.eye = V3(0, (if h.seat then h.seat.Y else 3.7) + 3.6, (if h.seat then h.seat.Z else 0.5) - 1.2) -- голова каюра
@@ -1051,11 +1155,6 @@ do
 					end
 				end
 			end
-			if was < STOP + 0.1 then
-				for side = -1, 1, 2 do
-					rut(h, t, "runner" .. side, TOUCH + 0.04, side * h.size.X * 0.36, h.size.Z * 0.3, 1.7)
-				end
-			end
 			-- Снег стеной: из-под пяток вверх и вбок, из-под полозьев вперёд. На полной остановке всё, что нагребли, летит дальше без саней.
 			local hard = clamp(h.v / 80, 0.55, 1.2) * share(h, t) / h.low
 			if t > TOUCH and t < STOP + 0.02 then
@@ -1064,7 +1163,7 @@ do
 					local heel = t > DIG[1] and i % 4 > 0
 					local from = if heel then lay(h, side * 6 * K, 0.6, (h.wrist + 9.5) * K) else h.sled * CF(side * h.size.X * 0.42, 0.4, h.size.Z * 0.1)
 					local v = if heel then V3(side * (18 + 26 * a), 44 + 40 * b, -34 + 30 * c) else V3(side * (24 + 16 * a), 20 + 18 * b, -30)
-					return from.Position, h.base:VectorToWorldSpace(v * (0.45 + 0.55 * hard)), (if heel then 1.6 + 3.4 * abs(c) + 1.4 * abs(a) else 0.9 + 1.4 * abs(c)) * K * 0.62
+					return from.Position, h.base:VectorToWorldSpace(v * (0.45 + 0.55 * hard)), (if heel then 1.1 + 2.2 * abs(c) + abs(a) else 0.7 + abs(c)) * K * 0.62
 				end)
 			end
 			if now(STOP) then
@@ -1072,7 +1171,7 @@ do
 					local side = if i % 2 == 0 then 1 else -1
 					local a, b = noise(i * 3.1, h.seed, 2), noise(i * 4.7, 5, h.seed)
 					local from = if i % 4 > 1 then lay(h, side * 5.5 * K, 1, (h.wrist + 7) * K) else h.sled * CF(side * h.size.X * 0.45, 0.5, -h.size.Z * 0.35)
-					throw(h, t, from.Position, h.base:VectorToWorldSpace(V3(side * (14 + 22 * abs(a)), 30 + 30 * b, -30 - 24 * abs(a))), (2 + 2.4 * abs(b)) * K * 0.6)
+					throw(h, t, from.Position, h.base:VectorToWorldSpace(V3(side * (14 + 22 * abs(a)), 30 + 30 * b, -30 - 24 * abs(a))), (1.3 + 1.5 * abs(b)) * K * 0.6)
 				end
 				for side = -1, 1, 2 do
 					crack(h, lay(h, side * 5 * K, 0, (h.wrist + 8) * K), 4, 12)
@@ -1187,7 +1286,7 @@ local T = {
 	TOUCH = TOUCH, STOP = STOP, ease = ease, hill = hill, v3 = v3, at = at, ring = ring, rider = rider, travel = travel, share = share,
 	floor = floor, lay = lay, slab = slab, chunk = chunk, rut = rut, berm = berm, crack = crack, grow = grow, throw = throw, spray = spray, soar = soar, chain = chain, whip = whip, paws = paws,
 }
-for id, file in { candy_kraken = "Kraken", inferno_dragon = "Dragon", toxic_hydra = "Hydra", crystal_dimetrodon = "Dimetrodon" } :: { [string]: string } do
+for id, file in { forest_leshy = "Leshy", candy_kraken = "Kraken", inferno_dragon = "Dragon", toxic_hydra = "Hydra", crystal_dimetrodon = "Dimetrodon" } :: { [string]: string } do
 	WAY[id] = (require :: any)((script.Parent :: any).halts[file])(T)
 end
 Halt.WAY = WAY

@@ -496,6 +496,7 @@ local function caught()
 	swingSide = if math.abs(x) > 4 then -math.sign(x) else -Guard.side
 	Guard.pounce(swingSide)
 	Giants.aside((sim :: Sim.State).d)
+	Alive.hush()
 	local s = sim :: Sim.State
 	TrackView.open(s.d - Sim.ROOM.caught[1], s.d + Sim.ROOM.caught[2])
 	local guest = PairView.active and not PairView.drive

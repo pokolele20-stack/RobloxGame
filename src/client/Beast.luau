@@ -1533,7 +1533,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				pose[l.bones[3]] = V3(x, y, z)
 			end
 		end
-		local again = hunt ~= nil and Hunt.sink(hunt, dt, pass)
+		local again = hunt ~= nil and not a.shape and Hunt.sink(hunt, dt, pass)
 		for _, s in HANDS do
 			local now = a[s.key]
 			local one, two = pose[s.one], pose[s.two]
@@ -1678,7 +1678,9 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		end
 	end
 	local floor = CFrame.new(0, if haul and gaitName ~= "fly" then 0 else max(hard, a.push or 0), 0) * shift
-	if a.gaze or a.gazeK then
+	if a.shape and not a.gaze then
+		a.gazeK = nil -- голову ведёт сцена
+	elseif a.gaze or a.gazeK then
 		cast.mark += 1
 		Gaze.aim(rig, kind, pose, at * floor, dt, world, function()
 			cast.mark += 1

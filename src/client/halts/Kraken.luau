@@ -35,7 +35,7 @@ return function(T: any): any
 	local HOP = { { STOP - 0.14, 0 }, { STOP + 0.1, -0.7 }, { STOP + 0.42, 0.1 }, { STOP + 0.6, 0 } }
 
 	-- Куда шлёпает каждое: когда, сколько летит. N ближнее к камере, F дальнее.
-	local HIT = { BN = TOUCH, BF = 0.56, AF = 0.68, AN = 0.8, CF = 0.87, CN = 0.93, DN = 1, DF = 1.06 }
+	local HIT = { BN = TOUCH, BF = 0.58, AF = 0.68, AN = 0.8, CF = 0.87, CN = 0.93, DN = 1, DF = 1.06 }
 	-- Где лежит на дороге: вбок и назад от тела, studs, и куда вытянуто.
 	local SPAN: any = { A = { 15.5, -11, 0.9, -0.45 }, C = { 17.5, 13, 0.7, 0.7 }, D = { 11, 24, 0.3, 0.9 } }
 	local SPANZ: any = { A = -6, B = -3, C = 6, D = 14 } -- где примерно локоть: там меряется дорога
@@ -102,13 +102,20 @@ return function(T: any): any
 			local down, pull = ease((q - 0.5) / 0.24), ease((q - 0.86) / 0.3) * (1 - ease((q - 1.2) / 0.05))
 			local free = ease((q - 1.2) / 0.14)
 			local off = ease((q - 1.85) / 0.4)
-			local top = crown(h) + V3(0, (FAT + 0.25) * h.K + 5 * (1 - down) + 3.5 * free, 2.5 * (1 - down))
+			local top = crown(h) + V3(0, (FAT + 0.4) * h.K + 5 * (1 - down) + 3.5 * free, 2.5 * (1 - down))
 			-- Дальним: оно идёт сверху из-за спины и не закрывает морду.
 			n.want.BF = { ease((q - 0.42) / 0.2) * (1 - off), bend(top, V3(-h.m, 1, 0.2), V3(h.m * 0.5, 0.5 + 0.8 * free, -0.8), V3(0, -1, 0)) }
 			n.seat += V3(0, 3 * pull, 0)
 			n.squash += 1.1 * hill(q, 1.24, 1.32, 1.36, 1.6) + 0.35 * hill(q, 0.72, 0.76, 0.78, 0.86)
 			n.p += V3(-0.3 * h.m, 0.5 * pull, 0)
 			n.tilt += 0.25 * h.m * hill(q, 0.4, 0.7, 1.9, 2.3)
+			-- Отлипает не сразу: тянет рывками, сам раскачивается.
+			local tug = sin((q - 0.86) * 21) * hill(q, 0.86, 0.95, 1.18, 1.25)
+			n.seat += V3(0.5 * sin(q * 17) * pull, 1.1 * tug, 0)
+			n.p += V3(0.35 * sin(q * 10), 0.45 * tug, -0.2 * tug)
+			n.r += V3(0.12 * tug, 0.08 * sin(q * 10), 0.1 * sin(q * 10 - 0.5)) * hill(q, 0.5, 0.8, 1.3, 1.6)
+			n.up += 0.5 * max(0, tug)
+			n.mantle += 0.25 * tug
 			if q > 0.72 and q < 1.25 then
 				n.sit = { lean = 0.05, arm = 1.7 + 0.4 * sin(q * 31), fold = 0.2, splay = 1, neck = 0.1, hip = 0.15 + 0.5 * sin(q * 27), knee = 0.4 + 0.3 * sin(q * 33) } -- машет и болтает ногами
 			elseif q >= 1.25 and q < 1.65 then
@@ -125,7 +132,7 @@ return function(T: any): any
 			local on = hill(q, 0.4, 0.62, 1.06, 1.24)
 			local tap = max(hill(q, 0.68, 0.74, 0.76, 0.84), hill(q, 0.86, 0.92, 0.94, 1.04))
 			local s = h.shove or Vector3.zero
-			n.want.BF = { on, bend(V3(-m * (4.7 - 0.6 * tap), h.eye.Y + 3 - 0.9 * tap, h.eye.Z + 4.2 + s.Z), V3(-m, 1, 0.3), V3(m * 0.55, -0.35 - 0.5 * tap, -0.8), V3(m * 0.6, -1, 0)) }
+			n.want.BF = { on, bend(V3(-m * ((if h.two then 6.6 else 4.7) - 0.6 * tap), h.eye.Y + (if h.two then 5 else 3) - 0.9 * tap, h.eye.Z + 4.2 + s.Z), V3(-m, 1, 0.3), V3(m * 0.55, -0.35 - 0.5 * tap, -0.8), V3(m * 0.6, -1, 0)) }
 			local hi = hill(q, 1.05, 1.35, 2.2, 2.6)
 			n.want.AN = { hi, bend(V3(m * 8.5, 12 + 0.8 * sin(q * 13), 3.5), V3(m, -0.6, 0.6), V3(m * 0.6 * sin(q * 13), 1, -0.5), V3(-m * 0.4, 0, -1)) }
 			n.squash += 0.25 * tap
@@ -143,7 +150,7 @@ return function(T: any): any
 		function(h: any, n: any, q: number)
 			local load, spit = hill(q, 0.45, 0.92, 0.96, 1.05), hill(q, 0.99, 1.06, 1.16, 1.5)
 			n.r += V3(0.3 * load - 0.2 * spit, 0, 0)
-			n.p += V3(0, 0.7 * load - 0.5 * spit, 0.9 * load - 0.35 * spit)
+			n.p += V3(0, 0.7 * load - 0.2 * spit, 0.9 * load - 0.35 * spit)
 			n.mantle += 0.3 * load - 0.5 * hill(q, 1.03, 1.12, 1.18, 1.4) + 0.15 * ring(q - 1.35, 14, 4)
 			n.neck += 0.05 * load - 0.12 * spit
 			n.jaw += 0.35 * load - 1.1 * spit
@@ -164,12 +171,12 @@ return function(T: any): any
 	end
 
 	local way = {
-		back = 5.2, zoom = 1.12, takes = #TAKE, deep = Color3.fromHex("C2215C"),
-		grain = { { "Wedge", V3(1, 0.8, 1.3), "FFF3E0" }, { "Block", V3(0.35, 0.35, 1.5), "5FE0B8" }, { "CornerWedge", V3(1.1, 1, 1.1), "FF86AC" }, { "Block", V3(0.35, 0.35, 1.4), "FFE04A" }, { "Wedge", V3(0.9, 0.7, 1.2), "FFC4E6" }, { "Block", V3(0.35, 0.35, 1.5), "FF5C8A" } } :: any,
+		back = 5.2, zoom = 1.12, fight = { drag = 1.5, sit = 0.9, nose = 0.2, turn = 0.7, sled = 1 }, takes = #TAKE, deep = Color3.fromHex("C2215C"),
+		grain = { { "Ball", V3(1, 1, 1), "FF5C8A" }, { "Wedge", V3(0.9, 0.45, 1), "FFC4E6" }, { "Cylinder", V3(0.45, 1.2, 1.2), "FFF3E0" }, { "CornerWedge", V3(0.9, 0.6, 0.9), "EA8CB7" }, { "Ball", V3(0.75, 0.75, 0.75), "5FE0B8" }, { "Wedge", V3(1, 0.6, 1.3), "FFD5ED" }, { "Ball", V3(0.6, 0.6, 0.6), "FFE04A" } } :: any,
 		-- Мантия высокая, сани между щупалец: камера чуть дальше и выше, к концу спереди.
-		eye = { { 0, 33, 8, 6 }, { 0.2, 39, 7, 7 }, { TOUCH, 39, 8, 5 }, { 0.75, 35, 9.5, 9 }, { STOP - 0.2, 35, 10, 12 }, { STOP + 0.15, 33, 12, 15 }, { STOP + 0.6, 25, 15, 19 }, { STOP + 1, 20, 17, 21 } },
-		aim = { { 0, 0, 13, -10 }, { 0.2, 0, 17, -15 }, { 0.4, 0, 18, -13 }, { 0.62, 0, 15, -9 }, { STOP - 0.3, 0, 13, -4 }, { STOP + 0.15, 0, 13, -4 }, { STOP + 0.6, 0, 14, -7 }, { STOP + 1, 0, 13.6, -6 } },
-		wide = { { 0, 38 }, { 0.2, 50 }, { 0.4, 54 }, { 0.65, 46 }, { STOP - 0.3, 47 }, { STOP + 0.15, 46 }, { STOP + 0.6, 38 }, { STOP + 1, 33 } },
+		eye = { { 0, 33, 8, 6 }, { 0.2, 39, 7, 7 }, { TOUCH, 37, 8, 6 }, { 0.66, 34, 9, 5 }, { 0.95, 32, 9.5, 6 }, { STOP - 0.05, 23, 9.5, 10 }, { STOP + 0.4, 18.5, 11, 14 }, { STOP + 1, 16.5, 13.5, 17 } },
+		aim = { { 0, 0, 13, -10 }, { 0.2, 0, 17, -15 }, { TOUCH, 0, 17, -12 }, { 0.66, 0, 15, -7 }, { 0.95, 0, 14, -3 }, { STOP - 0.05, 0, 13, -3 }, { STOP + 0.4, 0, 13.5, -6 }, { STOP + 1, 0, 13.4, -6 } },
+		wide = { { 0, 36.5 }, { 0.2, 50.3 }, { TOUCH, 50.5 }, { 0.66, 42.6 }, { 0.95, 39.6 }, { STOP - 0.05, 32.8 }, { STOP + 0.4, 32.8 }, { STOP + 1, 30.2 } },
 	} :: any
 
 	function way.think(h: any, t: number, n: any)
@@ -253,7 +260,7 @@ return function(T: any): any
 				face[k] = home[k] * mirror
 			end
 			local hit, fly = (HIT :: any)[id], (SWING :: any)[kind]
-			local u = clamp((t - hit + fly) / fly, 0, 1) ^ (if kind == "B" then 1 else 1.25)
+			local u = clamp((t - hit + fly + (if id == "BN" then 0.05 else 0.03)) / fly, 0, 1) ^ (if kind == "B" then 1 else 1.25)
 			local road = false
 			local grip: Vector3? = nil
 			local got = T.chain(h, pose, body, names, face, (LAST :: any)[kind] * mirror, function(root: Vector3): any
@@ -273,12 +280,12 @@ return function(T: any): any
 				local goal
 				if id == "BN" or id == "BF" then
 					local press = 0.35 * n.squeeze + 0.2 * ring(t - hit, 30, 9)
-					local f = V3(-side, -0.4, 0).Unit
-					local rail = if id == "BN" then V3(side * 3, 4.6, stern - 3.2) else V3(side * 3, 4.8, -stern + 5.4)
+					local f = if id == "BN" then V3(-side * 0.2, -1, -0.45).Unit else V3(-side, -0.4, 0).Unit
+					local rail = if id == "BN" then V3(side * 2.2, h.edge[2] - 0.1, h.edge[1] - 0.2) else V3(side * 3, 4.8, -stern + 5.4)
 					local tap = if id == "BN" then n.drum * max(0, sin(live * 15)) else 0
-					local tip = if id == "BN" then V3(-side * 0.12, -0.28 + 1.1 * tap, -1) else V3(side * 0.12, -0.2, -1)
+					local tip = if id == "BN" then V3(-side, -0.3 + 1.1 * tap, 0.12) else V3(side * 0.12, -0.2, -1)
 					grip = (sled * CF(rail)).Position
-					goal = bend((sled * CF(rail - f * (deck - press))).Position, sled:VectorToWorldSpace(if id == "BN" then V3(side, 0.55, 0.3) else V3(side * 0.6, 1, 0.3)), sled:VectorToWorldSpace(tip), sled:VectorToWorldSpace(f))
+					goal = bend((sled * CF(rail - f * (deck - press))).Position, sled:VectorToWorldSpace(if id == "BN" then V3(side, 0.05, 0.9) else V3(side * 0.6, 1, 0.3)), sled:VectorToWorldSpace(tip), sled:VectorToWorldSpace(f))
 				elseif id == "AF" then
 					local spot = V3(-side * 1.2, 3.4, stern)
 					grip = (sled * CF(spot)).Position
@@ -305,7 +312,7 @@ return function(T: any): any
 				local w = n.want[id]
 				if w and w[1] > 0 then
 					local k, g = w[1], w[2]
-					local over = 0.8 * K * sin(pi * k) -- по дуге, не сквозь борт
+					local over = 1.2 * K * sin(pi * k) -- по дуге, не сквозь борт
 					b = bend(b.p:Lerp((sled * CF(g.p)).Position, k) + V3(0, over, 0), b.pole:Lerp(sled:VectorToWorldSpace(g.pole), k), b.tip:Lerp(sled:VectorToWorldSpace(g.tip), k), b.face:Lerp(sled:VectorToWorldSpace(g.face), k))
 					road, grip = road and k < 0.02, if k < 0.02 then grip else nil
 				end
@@ -368,7 +375,6 @@ return function(T: any): any
 		end
 		if was < STOP + 0.1 then
 			for side = -1, 1, 2 do
-				T.rut(h, t, "runner" .. side, TOUCH + 0.04, side * h.size.X * 0.36, h.size.Z * 0.3, 1.7)
 				local jet = h.jets[side]
 				jet.e.Enabled = t > (if side == m then HIT.CN else HIT.CF) and t < STOP - 0.03
 				jet.a.CFrame = T.lay(h, side * 16, 0.5, mid + 9) * A(-0.45, 0, -0.75 * side)
@@ -381,7 +387,7 @@ return function(T: any): any
 				local brake = t > HIT.CF and i % 4 > 0
 				local from = if brake then T.lay(h, side * (15 + 6 * a), 0.6, mid + 8) else h.sled * CF(side * h.size.X * 0.42, 0.4, h.size.Z * 0.1)
 				local v = if brake then V3(side * (10 + 26 * a), 42 + 36 * b, -30 + 30 * c) else V3(side * (24 + 16 * a), 20 + 18 * b, -30)
-				return from.Position, h.base:VectorToWorldSpace(v * (0.45 + 0.55 * hard)), (if brake then 2 + 3.4 * abs(c) + 1.2 * abs(a) else 1 + 1.6 * abs(c)) * 0.95
+				return from.Position, h.base:VectorToWorldSpace(v * (0.45 + 0.55 * hard)), (if brake then 0.8 + 1.4 * abs(c) + 0.5 * abs(a) else 0.6 + 0.8 * abs(c))
 			end)
 		end
 		if now(STOP) then
@@ -389,7 +395,7 @@ return function(T: any): any
 				local side = if i % 2 == 0 then 1 else -1
 				local a, b = noise(i * 3.1, h.seed, 2), noise(i * 4.7, 5, h.seed)
 				local from = if i % 4 > 1 then T.lay(h, side * 14, 1, mid + 5) else h.sled * CF(side * h.size.X * 0.45, 0.5, -h.size.Z * 0.35)
-				T.throw(h, t, from.Position, h.base:VectorToWorldSpace(V3(side * (12 + 20 * abs(a)), 30 + 30 * b, -30 - 24 * abs(a))), 2.2 + 2.4 * abs(b))
+				T.throw(h, t, from.Position, h.base:VectorToWorldSpace(V3(side * (12 + 20 * abs(a)), 30 + 30 * b, -30 - 24 * abs(a))), 1 + 1.1 * abs(b))
 			end
 			for side = -1, 1, 2 do
 				T.crack(h, T.lay(h, side * 15, 0, mid + 1), 4, 11)
