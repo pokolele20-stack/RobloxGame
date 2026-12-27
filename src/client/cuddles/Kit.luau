@@ -2,6 +2,7 @@
 -- Общее для сцен поглаживания: снег, шаг и прыжок четвероногого, шея одним списком, уши парой. Характер и движения у каждого вида свои.
 local Cuddle = require(script.Parent.Parent.Cuddle)
 local Fx = require(script.Parent.Parent.Fx)
+local Puppet = require(script.Parent.Parent.Puppet)
 
 local Kit = {}
 local V3, CF = Vector3.new, CFrame.new
@@ -45,6 +46,33 @@ function Kit.leap(legs: Legs, t0: number, t1: number, x: number, z: number, yaw:
 		table.insert(keys, { t0 + 0.4 * d + late, "Body", p.X * s, p.Y, p.Z, pitch = -0.6 })
 		table.insert(keys, { t0 + 0.74 * d + late, "Body", p.X * s, p.Y - 0.5, p.Z, pitch = -0.2 })
 		table.insert(keys, { t1 + late, "s", x, z, yaw })
+	end
+end
+-- Идёт по дорожке { секунда, x, z, поворот }: у каждой лапы своё время, ставит её туда, где тело будет через треть шага. shift: порядок лап.
+local GAIT: { [string]: number } = { LegFL = 0, LegBR = 0.12, LegFR = 0.5, LegBL = 0.62 }
+function Kit.walk(legs: Legs, path: { any }, t0: number, t1: number, beat: number, lift: number?, gait: { [string]: number }?)
+	for name, shift in gait or GAIT do
+		local keys = legs[name]
+		local t = t0 + beat * (0.42 + shift)
+		repeat
+			local last = t >= t1
+			t = math.min(t, t1 + 0.1 * shift)
+			local k = keys[#keys]
+			local x, z, yaw = Puppet.at(path, if last then t1 else t + 0.3 * beat)
+			table.insert(keys, { t - 0.42 * beat, "s", k[3], k[4], k[5] })
+			table.insert(keys, { t, "s", x, z, yaw, lift = lift or 0.6 })
+			t += beat
+		until last
+	end
+end
+-- Тело по той же дорожке. back: где корень по z в studs, low: высота.
+function Kit.trail(body: { any }, turn: { any }, path: { any }, t0: number, t1: number, back: number, low: (t: number) -> number)
+	local n = math.ceil((t1 - t0) / 0.12)
+	for i = 0, n do
+		local t = t0 + (t1 - t0) * i / n
+		local x, z, yaw = Puppet.at(path, t)
+		table.insert(body, { t, x + math.sin(yaw) * back, low(t), z + (math.cos(yaw) - 1) * back })
+		table.insert(turn, { t, 0, yaw, 0 })
 	end
 end
 -- Кости друг за другом: { секунда, поза { по одному числу на кость }, добавка последней кости }, каждая следующая отстаёт.

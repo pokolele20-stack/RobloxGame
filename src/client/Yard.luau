@@ -51,7 +51,8 @@ local mine: { yard: Item, pet: Life.Pet, t: number, base: CFrame, way: Cuddle.Wa
 -- Сцены вида: первая полная, для первой встречи, дальше короткие.
 local cuddles: any = script.Parent.cuddles
 local WAYS: { [string]: string } = { storm_wolf = "Wolf", moss_shoebill = "Bird", frost_jerboa = "Jerboa", snow_markhor = "Markhor", frost_narwhal = "Narwhal", frost_mammoth = "Mammoth",
-	leaf_pangolin = "Pangolin", grove_tortoise = "Tortoise", spirit_stag = "Stag",
+	leaf_pangolin = "Pangolin", grove_tortoise = "Tortoise", spirit_stag = "Stag", lava_babirusa = "Babirusa", candy_baku = "Baku",
+	sun_lion = "Lion", ember_tarsier = "Tarsier", night_panther = "Panther",
 }
 local function wayOf(s: string, n: number): Cuddle.Way
 	local name = WAYS[s]
@@ -125,7 +126,7 @@ local function cue(y: Item, name: string, pet: Life.Pet, k: number)
 	elseif name == "yip" then -- непоседа подвывает вожаку: тонко и коротко
 		hear(at.Position, "howl", 1.9, 0.3)
 	elseif name == "roar" then
-		hear(at.Position, "roar", 1.25, 0.35)
+		hear(at.Position, "roar", 1.25 / k, 0.35)
 	elseif name == "gust" then
 		hear(at.Position, "bo_fly", 1.3, 0.35 * k)
 		for i = 1, 6 do

@@ -451,6 +451,136 @@ PART.spirit_stag = {
 	cues = { { 14.4, "thud", 0.8 }, { 17.2, "leaves", 1.4 }, { 18, "leaves", 1 }, { 16 + 3.1 * 0.79, "thud", 1.1 }, { 21.15, "thud", 0.8 }, { 28.25, "skid" }, { 38, "chomp" }, { 40, "chomp" }, { 41.7, "leaves", 0.7 } },
 }
 
+-- Бабируса: работяга. Роет пятаком, чешет бока о воздух, с грохотом чихает и всё время хрюкает.
+PART.lava_babirusa = {
+	moves = {
+		{ "yard_dig", 0.3, 1.7, 1.2 }, { "shake", 2, 0.9, 0.9 }, { "yard_dig", 2.5, 1.3, 1.2, -1 }, { "yard_sniff", 5.7, 1, 1 }, { "yard_wag", 7.4, 1.3, 1 }, { "sneeze", 10.9, 1.3, 1.3 }, { "yard_dig", 14.5, 2.2, 0.8, -1 }, { "howl", 17.2, 1.6, 0.6, -1 },
+		{ "crouch", 26.2, 3.4, 0.6 }, { "stomp", 30.2, 1.2, 0.8, 1 }, { "yard_sniff", 36.2, 1, 0.8 }, { "yard_eat", 37, 3.2, 1.2, 1 }, { "yard_dig", 43, 2.2, 1, 1 }, { "shake", 45.3, 1.2, 1 }, { "yard_wag", 46.6, 1.6, 1 }, { "yard_dig", 49, 1, 1.2, -1 },
+	},
+	look = PART.imp.look,
+	raw = function(t: number, w: number, out: { [string]: Vector3 })
+		local dig = (hill(t, 0.4, 0.6, 1.8, 2) + hill(t, 2.6, 2.8, 3.6, 3.8) + hill(t, 14.7, 15, 16.4, 16.7) + hill(t, 43.2, 43.4, 44.9, 45.1) + hill(t, 49.1, 49.3, 49.8, 50)) * w
+		local toss = (hill(t, 1.2, 1.26, 1.34, 1.6) + hill(t, 3.2, 3.26, 3.34, 3.6) + hill(t, 44.2, 44.26, 44.34, 44.6)) * w -- поддел снег и подбросил
+		out.Neck, out.Head = V3(-0.25 * dig + 0.35 * toss, 0.12 * dig * sin(t * 8), 0), V3(-0.3 * dig + 0.12 * dig * sin(t * 19) + 0.6 * toss, 0.1 * dig * sin(t * 8 - 0.6), 0.08 * sin(t * 1.7))
+		local flap = max(0, sin(t * 0.8)) ^ 8 * sin(t * 13)
+		out.EarL, out.EarR = V3(0, 0.4 * flap, -0.4 * dig), V3(0, -0.4 * flap, 0.4 * dig)
+		out.Mane = V3(0.06 * sin(t * 2.3) + 0.08 * dig * sin(t * 23), 0, 0)
+		out.Tail = V3(0.3 * dig, 0.2 * sin(t * 2.6) + 0.45 * hill(t, 37.2, 37.6, 39.8, 40.2) * w * sin(t * 15), 0)
+	end,
+	hello = { { "yard_wag", 0.4, 3, 1.1 }, { "yard_sniff", 1.6, 1.2, 1 }, { "stomp", 3, 1, 0.7 } },
+	watch = { { "yard_sniff", 2, 1.2, 0.9 }, { "yard_dig", 5, 1.8, 0.8 }, { "yard_wag", 8, 2, 0.8 } },
+	cues = { { 0.6, "dig", 1.6 }, { 1.3, "toss" }, { 3.3, "toss" }, { 11.7, "sneeze" }, { 15.2, "dig", 1.2 }, { 38, "chomp" }, { 39.4, "chomp" }, { 43.5, "dig", 1.6 }, { 44.3, "toss" }, { 49.3, "dig", 1 } },
+}
+
+-- Баку: соня. Клюёт носом стоя, вздрагивает и делает вид, что сторожит. Во сне хобот надувается, на погоню просыпается последним.
+local ASLEEP = { { 1.2, 5.2 }, { 15, 20.4 }, { 43.4, 49 } }
+PART.candy_baku = {
+	moves = {
+		{ "yard_doze", 1, 4.6, 1, 1 }, { "shake", 5.7, 1.3, 0.8 }, { "tilt", 7.8, 1.4, 0.6, 1 }, { "yard_doze", 14.8, 6, 1, -1 }, { "crouch", 20.6, 0.9, 0.7 }, { "tilt", 21.8, 1.2, 0.8, 1 }, { "stomp", 27.2, 1.6, 1, 1 },
+		{ "yard_stretch", 30, 2.4, 0.8 }, { "tilt", 32.6, 1.2, 0.6, 1 }, { "yard_doze", 43.2, 6.2, 1, 1 },
+	},
+	look = PART.guard.look,
+	raw = function(t: number, w: number, out: { [string]: Vector3 })
+		local nap, start = 0, 0
+		for _, a in ASLEEP do
+			nap += ease((t - a[1]) / 1.8) * (1 - ease((t - a[2]) / 0.22)) -- голова клонится медленно, вскидывается разом
+			start += hill(t, a[2], a[2] + 0.14, a[2] + 0.3, a[2] + 1.1)
+		end
+		local breath = sin(t * 2 * pi / 1.5)
+		local bob = max(0, sin(t * 1.1)) ^ 10 -- клюнул и поймал себя
+		out.Neck, out.Head = V3((-0.4 * nap - 0.12 * nap * bob + 0.2 * start) * w, 0, 0.05 * sin(t * 0.8)), V3((-0.28 * nap + 0.05 * nap * breath + 0.2 * start) * w, 0, 0.06 * nap * sin(t * 0.7) * w)
+		local yawn = (hill(t, 9.6, 10.2, 10.9, 11.5) + hill(t, 30.2, 30.8, 31.4, 32)) * w
+		out.Jaw = V3(-0.65 * yawn - 0.1 * nap * w * (1 + breath), 0, 0)
+		local sky = { 0.5, 0.5, 0.4, -0.6, -0.8 }
+		for i, name in { "Trunk", "Trunk2", "Trunk3", "Trunk4", "Trunk5" } do
+			local late = t - 0.12 * (i - 1)
+			out[name] = V3(sky[i] * (yawn + 0.7 * start * w) + 0.09 * nap * w * (1 + sin(late * 2 * pi / 1.5)) + 0.05 * sin(late * 1.6), 0, (0.08 - 0.05 * nap) * sin(late * 1.1))
+		end
+		for i, name in { "Tail", "Tail2", "Tail3" } do
+			out[name] = V3(0.05 * sin(t * 1.3 - 0.6 * i) + 0.25 * start * w, 0.12 * sin(t * 0.9 - 0.7 * i), 0)
+		end
+		out.EarL, out.EarR = V3(0, 0, (-0.25 * nap + 0.5 * start) * w), V3(0, 0, (0.25 * nap - 0.5 * start) * w)
+		out.Mane = V3(0.05 * breath, 0, 0.1 * start * sin(t * 24) * w)
+	end,
+	hello = { { "tilt", 0.6, 1.5, 0.8, 1 }, { "yard_wag", 1.8, 2, 0.6 } },
+	watch = { { "yard_doze", 1.6, 5, 1, 1 }, { "tilt", 7, 1.4, 0.7, 1 } },
+	cues = { { 6, "leaves", 0.4 }, { 28.1, "thud", 1.8 }, { 28.1, "gust", 0.8 } },
+}
+
+-- Лев: царь. Проверяет солнце, рычит с горки на всё своё, провинность не признаёт и гривой встряхивает так, что летят искры.
+PART.sun_lion = {
+	moves = {
+		{ "yard_lie", 47.4, 9.4, 1, 1 }, { "yard_doze", 48.8, 5.6, 1, 1 }, { "yard_stretch", 6.6, 2.3, 1.1, 1 }, { "shake", 8.6, 1.2, 1.1 }, { "look", 11, 1.4, 0.7, -1 }, { "look", 14.9, 1.1, 0.7, 1 }, { "roar", 16.2, 2.6, 0.9, 1 }, { "crouch", 19.3, 1.4, 0.9 },
+		{ "look", 29.2, 1.3, 1, 1 }, { "howl", 30.6, 2, 0.3, -1 }, { "yard_eat", 37.1, 4.1, 0.9, -1 }, { "shake", 41.3, 1.2, 1 }, { "yard_sniff", 45.4, 1.5, 0.7 },
+	},
+	look = PART.chief.look,
+	raw = function(t: number, w: number, out: { [string]: Vector3 })
+		local proud = (hill(t, 9.6, 11, 13, 13.6) + hill(t, 29, 29.4, 33, 34) + hill(t, 41.4, 42, 45, 45.6)) * w -- нос выше всех
+		local mane = (hill(t, 8.7, 8.8, 9.4, 9.7) + hill(t, 41.4, 41.5, 42.1, 42.4)) * w
+		out.Neck, out.Head = V3(0.1 * proud, 0, 0.12 * mane * sin(t * 24)), V3(0.12 * proud + 0.02 * sin(t * 1.9), 0, 0.2 * mane * sin(t * 24 - 0.8))
+		local flick = max(0, sin(t * 0.7)) ^ 10 * sin(t * 11)
+		out.EarL, out.EarR = V3(0, 0.35 * flick, 0), V3(0, -0.35 * flick, 0)
+		for i, name in { "Tail", "Tail2", "Tail3" } do
+			out[name] = V3(0.08 * sin(t * 1.3 - 0.7 * i), 0.16 * sin(t * 0.9 - 0.8 * i), 0) -- хвост метёт лениво, кисточка последней
+		end
+	end,
+	hello = { { "look", 0.3, 1, 1, 1 }, { "howl", 1.6, 2, 0.3, 1 }, { "yard_wag", 3.4, 2, 0.4, 1 } },
+	watch = { { "look", 1.6, 1.4, 0.9, -1 }, { "howl", 4.6, 2, 0.3, 1 }, { "look", 8, 1.2, 0.8, 1 } },
+	cues = { { 14.4, "thud", 1.4 }, { 17.4, "roar", 1.4 }, { 21.15, "thud", 1.3 }, { 28.25, "skid" }, { 38, "chomp" }, { 40, "chomp" } },
+}
+
+-- Пантера: крадётся ко всему, что шевелится, в засаде виляет задом, хвосты живут сами по себе.
+PART.night_panther = {
+	moves = {
+		{ "yard_lie", 47.4, 9.4, 1, -1 }, { "yard_doze", 49, 5, 0.8, 1 }, { "yard_stretch", 6.9, 2, 1.2, 1 }, { "crouch", 10, 3.8, 1 }, { "look", 14.9, 1, 0.8, -1 }, { "crouch", 16.2, 4.4, 1.2 }, { "yard_wag", 18.2, 2.2, 1.1 },
+		{ "look", 29.2, 1.2, 0.8, -1 }, { "yard_groom", 30.4, 2.6, 0.8, 1 }, { "crouch", 33.2, 3.4, 0.8 }, { "yard_eat", 37.1, 4.1, 0.7, -1 }, { "tilt", 41.4, 1, 0.7, 1 }, { "yard_sniff", 45.4, 1.5, 0.8 },
+	},
+	look = PART.chief.look,
+	raw = function(t: number, w: number, out: { [string]: Vector3 })
+		local hunt = (hill(t, 10, 10.8, 13.2, 14) + hill(t, 16.2, 17, 20.2, 20.7) + hill(t, 33.2, 33.8, 36.2, 37)) * w
+		local walk = (hill(t, 9.6, 10, 13, 13.3) + hill(t, 33, 33.4, 36.6, 37)) * w
+		out.Neck, out.Head = V3(-0.28 * hunt, 0.05 * walk * sin(t * 7), 0), V3(0.26 * hunt, -0.05 * walk * sin(t * 7), 0)
+		out.Chest = V3(0, 0.05 * walk * sin(t * 7 + 0.6), 0.06 * walk * sin(t * 7)) -- лопатки ходят
+		out.EarL, out.EarR = V3(0, 0.3 * hunt, 0), V3(0, -0.3 * hunt, 0)
+		for s, side in { TailL = 1, TailR = -1 } :: { [string]: number } do
+			for i = 1, 3 do
+				local late = t - 0.35 * i + 0.8 * side
+				out[s .. i] = V3(0.3 * hunt * (if i < 3 then 1 else -1) + 0.1 * sin(late * 1.4), 0.14 * sin(late * 1.1) + (if i == 3 then 0.3 * hunt * sin(t * 5 + side) else 0), 0)
+			end
+		end
+	end,
+	hello = { { "crouch", 0.3, 1.4, 0.8 }, { "yard_wag", 1.4, 2.4, 0.8, 1 }, { "tilt", 3.6, 1, 0.8, 1 } },
+	watch = { { "tilt", 1.8, 1.3, 0.8, 1 }, { "crouch", 4.4, 2.4, 0.7 }, { "yard_groom", 7.4, 2.4, 0.7, 1 } },
+	cues = { { 14.4, "thud", 0.6 }, { 21.15, "thud", 0.6 }, { 28.25, "skid" }, { 38, "chomp" }, { 40, "chomp" } },
+}
+
+-- Долгопят: глаза по плошке. Замирает столбиком, крутит головой почти кругом, на каждый звук подпрыгивает.
+PART.ember_tarsier = {
+	moves = {
+		{ "yard_dig", 0.3, 1.7, 0.8 }, { "tilt", 2.2, 0.8, 1.2, -1 }, { "yard_dig", 3, 0.9, 0.8, -1 }, { "yard_sniff", 5.7, 1, 0.8 }, { "tilt", 7.3, 1.2, 1.2, 1 }, { "tilt", 10.9, 1.3, 1.2, -1 }, { "yard_listen", 14.4, 2.2, 1, -1 }, { "howl", 17, 1.9, 0.5, -1 }, { "tilt", 18.8, 0.9, 1, 1 },
+		{ "crouch", 26.2, 3.4, 0.7 }, { "tilt", 30.4, 1.2, 1.2, 1 }, { "yard_listen", 31.8, 1.4, 1, -1 }, { "yard_sniff", 36.2, 1, 0.8 }, { "yard_eat", 37, 3.2, 0.7, 1 }, { "yard_groom", 43.1, 2.6, 0.9 }, { "tilt", 45.8, 1, 1.2, -1 }, { "yard_groom", 46.9, 1.3, 0.7, -1 }, { "yard_dig", 49, 1, 0.8, -1 },
+	},
+	look = PART.imp.look,
+	raw = function(t: number, w: number, out: { [string]: Vector3 })
+		-- Голова совой: рывком в сторону, замер, рывком обратно.
+		local owl = 0
+		for _, k in { { 11, 1.1 }, { 15, -1.2 }, { 27.4, 1.2 }, { 31.6, -1.1 }, { 45.8, 1.2 } } do
+			owl += k[2] * hill(t, k[1], k[1] + 0.16, k[1] + 0.9, k[1] + 1.08)
+		end
+		out.Head = V3(0.05 * sin(t * 2.1), 1.1 * owl * w, 0)
+		local alert = (hill(t, 1.95, 2.05, 2.9, 3.1) + hill(t, 14.4, 14.5, 16.4, 16.8) + hill(t, 28.1, 28.2, 29.6, 30) + hill(t, 31.8, 31.9, 33, 33.3)) * w
+		out.EarL, out.EarR = V3(0.2 * alert, 0.12 * sin(t * 3.3), -0.2 * alert), V3(0.2 * alert, -0.12 * sin(t * 2.9), 0.2 * alert)
+		local dig = (hill(t, 0.4, 0.6, 1.8, 2) + hill(t, 3.1, 3.2, 3.7, 3.9) + hill(t, 49.1, 49.3, 49.8, 50)) * w
+		out.ArmL1, out.ArmR1 = V3(dig * (0.2 + 0.7 * sin(t * 31)), 0, 0), V3(dig * (0.2 + 0.7 * sin(t * 31 + 2.7)), 0, 0)
+		for i, name in { "Tail", "Tail2", "Tail3", "Tail4" } do
+			out[name] = V3(0.1 * sin(t * 2 - 0.7 * i) + 0.12 * alert, 0.14 * sin(t * 1.5 - 0.6 * i), 0)
+		end
+	end,
+	hello = { { "tilt", 0.3, 0.9, 1.3, 1 }, { "tilt", 1.3, 0.9, 1.3, -1 }, { "yard_wag", 2.4, 2, 0.7 } },
+	watch = { { "tilt", 1.6, 1.2, 1.2, -1 }, { "yard_listen", 3.6, 2, 1 }, { "tilt", 6.6, 1.2, 1.2, 1 }, { "yard_groom", 8.6, 1.8, 0.8 } },
+	cues = { { 0.5, "dig", 1 }, { 3.1, "dig", 0.7 }, { 49.2, "dig", 0.6 }, { 7.2, "thud", 0.3 }, { 17.9, "yip" }, { 20.1, "thud", 0.3 } },
+}
+
 -- Мяч: катится и замедляется. Толкают его на ходу, поэтому секунды те же, что в пути непоседы.
 local KICK = { { 9.75, 1.5, -7, 53.2 }, { 13.2, 1.2, -20.5, 58.4 }, { 22.95, 1.5, -22.5, 47.5 }, { 40.9, 2, -7, 53.2 } } -- { удар, катится, куда }
 function Life.ball(t: number): (Vector3, number)

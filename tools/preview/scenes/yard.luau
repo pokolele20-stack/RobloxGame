@@ -42,7 +42,7 @@ local function lens()
 	if view == "chase" and guest then -- камера сбоку от гостя из упряжки
 		local p = base:PointToObjectSpace(guest.at.Position)
 		_G.Eye = if _G.Eye then _G.Eye:Lerp(p, 0.12) else p
-		v = { _G.Eye + V3(-17, 6, -9), _G.Eye + V3(0, 3.5, 2), 50 }
+		v = { _G.Eye + V3(-15, 7, 13), _G.Eye + V3(0, 3.5, 0), 52 }
 	end
 	cam.CameraType = Enum.CameraType.Scriptable
 	cam.CFrame, cam.FieldOfView = CFrame.lookAt((base * CFrame.new(v[1])).Position, (base * CFrame.new(v[2])).Position), v[3]
