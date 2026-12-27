@@ -19,6 +19,7 @@ local Fx = require(script.Parent.Fx)
 local Sound = require(script.Parent.Sound)
 local Pit = require(script.Parent.Pit)
 local Art = require(script.Parent.Art)
+local Halt = require(script.Parent.Halt)
 
 local Guard = {
 	rig = nil :: Rig.Rig?,
@@ -39,6 +40,7 @@ local Guard = {
 	center = false, -- за ним смотрит пассажир: бежит прямо за санями
 	prey = nil :: Vector3?, -- каюр спрыгнул: смотрит на него, а не на сани
 	rest = false, -- сцена у закрытых ворот: порычал и ждёт
+	halt = nil :: any, -- останавливает сани своим приёмом
 	STRIKE = 0.95, -- через сколько после броска лапа падает на сани
 	d = 0, -- где на дороге стоит
 	up = 0, -- высота прыжка при выходе: камера поднимает взгляд следом
@@ -205,7 +207,15 @@ function Guard.omen(index: number, s: Sim.State, u: number): boolean
 	return true
 end
 
+local function release()
+	if Guard.halt then
+		Guard.halt:destroy()
+		Guard.halt = nil
+	end
+end
+
 function Guard.clear()
+	release()
 	noShade()
 	if pit then
 		pit:destroy()
@@ -300,6 +310,7 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	if not rig then
 		return
 	end
+	release()
 	prepare(s)
 	enter += dt
 	roar -= dt
@@ -591,16 +602,30 @@ function Guard.pounce(side: number)
 	landed = false
 	roar = 0
 	noShade()
+	release()
+	Guard.halt = if Halt.has(Guard.rig) then Halt.new(Guard.rig, side) else nil
 end
 
--- Бросок и поимка. t: время с начала, sled: где сани, deck: высота, на которую ляжет лапа, free: где кончается спина игрока.
-function Guard.catch(dt: number, t: number, s: Sim.State, d: number, sled: CFrame, deck: number, free: number)
+-- Бросок и поимка. t: время с начала, d: где сани, two: сзади сидит друг.
+function Guard.catch(dt: number, t: number, s: Sim.State, d: number, party: any, two: boolean?)
+	-- sled: где сани, deck: высота, на которую ляжет лапа, free: где кончается спина игрока.
+	local sled: CFrame, deck: number, free: number = party.frame, party.sled.size.Y * 0.34, party.seat.Z + (if two then 3.4 else 1.6)
 	local rig = Guard.rig
 	if not rig then
 		return
 	end
 	if pit then
 		pit:step(dt)
+	end
+	if Guard.halt then
+		if pit and s.d > hole + 70 then -- камера ушла вбок: воронка далеко позади, а деталей в ней сотня
+			pit:destroy()
+			pit = nil
+		end
+		Guard.x, vx, sway, swayV, mood = s.x, 0, 0, 0, "pin"
+		Guard.at = Guard.halt:hold(dt, t, d, s.x, party)
+		Guard.lead = d - (Path.START_Z - Guard.at.Position.Z)
+		return
 	end
 	local anim = rig.anim
 	local reach = rig.size.Z * 0.5 + 4

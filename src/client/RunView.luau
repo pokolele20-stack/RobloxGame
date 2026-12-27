@@ -24,6 +24,7 @@ local Hatch = require(script.Parent.Hatch)
 local Path = require(script.Parent.Path)
 local Leap = require(Shared:WaitForChild("Leap"))
 local Guard = require(script.Parent.Guard)
+local Halt = require(script.Parent.Halt)
 local Gate = require(script.Parent.Gate)
 local GateFilm = require(script.Parent.GateFilm)
 local Giants = require(script.Parent.Giants)
@@ -139,7 +140,7 @@ local function drive(dt: number, s: Sim.State)
 	elseif r then
 		hug += ((if phase == "caught" or phase == "waiting" or phase == "saved" then 1 else 0) - hug) * (1 - math.exp(-dt * 9))
 		Sway.hide(1)
-		Sway.driver(r, lurch, dt, s, party, { hug = hug, calm = phase == "won" or phase == "gate" })
+		Sway.driver(r, lurch, dt, s, party, { pose = Halt.driver(Guard.halt), at = Halt.seat(Guard.halt), hug = hug, calm = phase == "won" or phase == "gate" })
 	end
 end
 
@@ -415,6 +416,7 @@ function RunView.revive(later: boolean?)
 	end
 	Hud.alone = false
 	Sound.rescue(true)
+	Halt.free(party)
 	Rescue.play({ s = s, party = party, zone = if gate then gate - 1 else s.zone, skid = skid, skip = scenes > 1 and (PairView.drive or not PairView.active) })
 end
 
@@ -449,6 +451,8 @@ function RunView.dive()
 	end
 	Hud.alone = true
 	Sound.rescue(true)
+	Halt.free(party)
+	Halt.leave(Guard.halt)
 	Dive.play({ s = sim :: Sim.State, party = party, zone = if gate then gate - 1 else (sim :: Sim.State).zone, skid = skid, pal = friend, drive = PairView.drive })
 end
 
@@ -460,7 +464,7 @@ local function push(s: Sim.State)
 	flight = false
 	phase = "ride"
 	held, enterAt, asked, tail = 0, -1, -1, TAIL
-	party.pitch, party.cower = 0, 0
+	party.pitch, party.cower, party.heel = 0, 0, 0
 	camPos, camLook = nil, nil
 	local d = s.d + skid -- отсюда сани и сорвутся
 	if guest then
@@ -493,6 +497,7 @@ local function caught()
 	swingSide = if math.abs(x) > 4 then -math.sign(x) else -Guard.side
 	Guard.pounce(swingSide)
 	Giants.aside((sim :: Sim.State).d)
+	Alive.hush()
 	local s = sim :: Sim.State
 	TrackView.open(s.d - Sim.ROOM.caught[1], s.d + Sim.ROOM.caught[2])
 	local guest = PairView.active and not PairView.drive
@@ -504,7 +509,7 @@ local function caught()
 	Sound.ride(nil)
 	Sound.bend(0.55)
 	task.spawn(function()
-		task.wait(2.1)
+		task.wait(if Guard.halt then Halt.OPEN else 2.1)
 		if phase ~= "caught" then
 			return
 		end
@@ -871,6 +876,10 @@ local function camera(dt: number, s: Sim.State)
 		end
 		wantFov = math.clamp(math.deg(2 * math.atan(span * (if hit then 0.64 else 0.74) / away)), 50, 88)
 		rate = 9
+		if Guard.halt then
+			pos, look, wantFov = Guard.halt:camera(clock, s.x)
+			rate = 60
+		end
 	elseif phase == "start" or (enterAt >= 0 and since < TURN + Guard.pre + BACK) then
 		local turn = TURN + Guard.pre
 		pos, look = swing(math.clamp((since - turn) / BACK, 0, 1), s.x, pos, look)
@@ -977,7 +986,9 @@ function RunView.update(dt: number)
 	clock += dt
 	local real = dt
 	-- Замедление: поимка и выход нового хранителя идут как в кино.
-	if (phase == "caught" and clock < Guard.STRIKE + 0.2) or (phase == "ride" and enterAt >= 0 and clock - enterAt < TURN + Guard.pre) then
+	if phase == "caught" and Guard.halt then
+		dt *= Guard.halt:rate(clock)
+	elseif (phase == "caught" and clock < Guard.STRIKE + 0.2) or (phase == "ride" and enterAt >= 0 and clock - enterAt < TURN + Guard.pre) then
 		dt *= 0.45
 	end
 	if gate and phase == "ride" and not glide and s.d > Zones.list[gate].start + Guard.wait(s.v, gate) then
@@ -1111,13 +1122,19 @@ function RunView.update(dt: number)
 	end
 	if phase == "caught" or phase == "waiting" then
 		-- Сани ещё едут, пока хранитель летит. Лапа падает на задок: нос саней задирается, звери оборачиваются и прижимаются к снегу.
-		local slide = 1 - (1 - math.min(1, clock / (Guard.STRIKE + 0.15))) ^ 2
-		local hit = math.clamp((clock - Guard.STRIKE) / 0.12, 0, 1)
-		party.pitch = 0.2 * hit + 0.02 * hit * math.sin(clock * 31)
-		party.cower += (hit - party.cower) * (1 - math.exp(-dt * 6))
-		party:setFire(false)
-		party:update(dt, s.d + skid * slide, s.x, 0, s.v * (1 - slide), 0, if hit > 0 then "idle" else "panic")
-		Guard.catch(dt, clock, s, s.d + skid * slide, party.frame, party.sled.size.Y * 0.34, party.seat.Z + (if PairView.riding() then 3.4 else 1.6))
+		local two = PairView.riding()
+		if Guard.halt then
+			Guard.halt.two = two
+			Guard.catch(real, clock, s, Guard.halt:ride(dt, clock, s, s.d, s.x, s.v, skid, party), party, two)
+		else
+			local slide = 1 - (1 - math.min(1, clock / (Guard.STRIKE + 0.15))) ^ 2
+			local hit = math.clamp((clock - Guard.STRIKE) / 0.12, 0, 1)
+			party.pitch = 0.2 * hit + 0.02 * hit * math.sin(clock * 31)
+			party.cower += (hit - party.cower) * (1 - math.exp(-dt * 6))
+			party:setFire(false)
+			party:update(dt, s.d + skid * slide, s.x, 0, s.v * (1 - slide), 0, if hit > 0 then "idle" else "panic")
+			Guard.catch(dt, clock, s, s.d + skid * slide, party, two)
+		end
 	else
 		party:setFire(s.nitro > 0 or s.boost > 0.2)
 		if phase == "ride" then
