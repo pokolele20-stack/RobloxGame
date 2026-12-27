@@ -84,6 +84,7 @@ assert(hrp().Position.Y < -50, "возродился в пропасти и ви
 for _ = 1, 900 do if not RunView.active then break end step(1 / 30) if _ % 30 == 0 then task.wait() end end
 task.wait(0.4)
 assert(not RunView.active and (hrp().Position - State.campSpawn().Position).Magnitude < 40, "после приезда не у своей площадки")
+assert(not hrp().Anchored and hum().WalkSpeed > 0 and not hum().Sit, "после приезда не ходит")
 State.data.intro = true
 -- 5. Вылупление: персонаж стоит, заезд из него не начинается, потом отпущен.
 local scene -- сцена закрывается только нажатием: тест жмёт, как игрок

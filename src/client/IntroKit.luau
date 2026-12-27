@@ -334,6 +334,19 @@ function Kit.wear(w: Dress, d: Double.Double, tip: Vector3, sag: Vector3, hat: C
 	end
 end
 
+function Kit.fade(w: Dress, k: number)
+	if w.cloth[1].LocalTransparencyModifier == k then
+		return
+	end
+	local all: { any } = w.hat.model:GetDescendants()
+	table.move(w.cloth, 1, #w.cloth, #all + 1, all)
+	table.move(w.tail, 1, #w.tail, #all + 1, all)
+	for _, part in all do
+		if part:IsA("BasePart") then
+			part.LocalTransparencyModifier = k
+		end
+	end
+end
 function Kit.undress(w: Dress)
 	w.hat:destroy()
 	for _, list in { w.cloth, w.tail } do

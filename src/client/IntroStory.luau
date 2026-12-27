@@ -104,7 +104,7 @@ function Story.yetiAt(q: number): number
 end
 
 -- Галоп: лапы стоят там, где встали, и отрываются, когда тело ушло вперёд. Всё от пройденного пути, поэтому не скользят ни на какой скорости.
-local STRIDE, LEAP = 62, -0.55 -- LEAP: миг, когда задние оттолкнулись в последний раз
+local STRIDE, LEAP = 67, -0.55 -- LEAP: миг, когда задние оттолкнулись в последний раз
 Story.LEAP = LEAP
 local PHASE = 0.74 - Story.yetiAt(LEAP) / STRIDE
 type Limb = { key: string, off: number, duty: number, x: number, y: number, fore: number, high: number }
@@ -128,7 +128,7 @@ local function limb(l: Limb, s: number, K: number): CFrame
 		lift = 0.5 * ease((f / l.duty - 0.6) / 0.4)
 	else
 		local u = (f - l.duty) / (1 - l.duty)
-		spot += STRIDE * (0.65 * ease(u) + 0.35 * u)
+		spot += STRIDE * (0.3 * ease(u) + 0.7 * u)
 		lift = 0.5 * (1 - ease(u / 0.3)) + l.high * sin(pi * (0.6 * ease(u) + 0.4 * u))
 		pitch = -0.55 * (1 - ease(u / 0.25)) - 1.1 * sin(pi * u) + 0.25 * ease((u - 0.7) / 0.15) * (1 - ease((u - 0.88) / 0.12))
 	end
@@ -230,12 +230,12 @@ local WAKE: { Kit.Key } = {
 -- Сквозь стену и рёв снаружи: поверх галопа, лапы ног бегут сами.
 local BREAK: { Kit.Key } = {
 	{ -5.75, { p = V3(0, -1.5, 0), r = V3(-0.15, 0.1, 0), chest = V3(0, -0.15, 0), neck = V3(-0.2, 0, 0), head = V3(-0.3, 0, 0), jaw = 0.4, HR = CF(8.5, 9, -4) * A(0.6, 0, 0), HL = CF(-7.5, 4, -7) * A(0.3, 0, 0), FL = CF(-4, 1.3, 4.6), FR = CF(4, 1.3, 5) * A(-0.2, 0, 0) } },
-	{ -5.35, { p = V3(0, 1.4, -0.5), r = V3(-0.06, -0.1, 0), chest = V3(-0.05, 0.2, 0), neck = V3(0.1, 0, 0), head = V3(0.2, -0.1, 0), jaw = 0.95, HR = CF(8.4, 12, -9.5) * A(1.2, 0, 0), HL = CF(-8, 4, -10) * A(0.7, 0, 0), FL = CF(-4, 3, 7) * A(-0.7, 0, 0), FR = CF(4, 2.4, 6) * A(-0.7, 0, 0) } },
-	{ -5, { p = V3(0, -2.6, -0.4), r = V3(-0.3, 0.05, 0.05), chest = V3(-0.15, -0.1, 0), neck = V3(-0.1, 0.2, 0), head = V3(-0.2, 0.35, 0.2), jaw = 0.3, HR = CF(7.2, 1.5, -8.3), HL = CF(-7.2, 1.5, -7.5), FL = CF(-4, 1.3, 3.6), FR = CF(4, 1.3, 4.4) } },
-	{ -4.75, { p = V3(0, -2, 0), r = V3(-0.12, 0, 0), chest = V3(0, 0, 0), neck = V3(0, -0.25, 0), head = V3(-0.05, -0.45, -0.25), jaw = 0.2, HR = CF(7.2, 1.5, -8.3), HL = CF(-7.2, 1.5, -7.5), FL = CF(-4, 1.3, 3.6), FR = CF(4, 1.3, 4.4) } },
-	{ -4.5, { p = V3(0, -1.4, 0), r = V3(-0.02, 0, 0), chest = V3(0.05, 0, 0), neck = V3(0.05, 0.1, 0), head = V3(0.05, 0.2, 0.1), jaw = 0.3, HR = CF(7.2, 1.5, -8.3), HL = CF(-7.2, 1.5, -7.5), FL = CF(-4, 1.3, 3.6), FR = CF(4, 1.3, 4.4) } },
-	{ -4.1, { p = V3(0, -1.9, 0.2), r = V3(-0.06, 0, 0), chest = V3(0.12, 0, 0), neck = V3(0.15, 0, 0), head = V3(0.3, 0, 0), jaw = 1.05, HR = CF(7.2, 1.5, -8.3), HL = CF(-7.2, 1.5, -7.5), FL = CF(-4, 1.3, 3.6), FR = CF(4, 1.3, 4.4) } },
-	{ -3.6, { p = V3(0, -2.9, 0.8), r = V3(-0.1, 0, 0), chest = V3(-0.05, 0, 0), neck = V3(0.1, 0, 0), head = V3(0.1, 0, 0), jaw = 0.6, HR = CF(7.2, 1.5, -8.3), HL = CF(-7.2, 1.5, -7.5), FL = CF(-4, 1.3, 3.6), FR = CF(4, 1.3, 4.4) } },
+	{ -5.35, { p = V3(0, 1.4, -0.5), r = V3(-0.06, -0.1, 0), chest = V3(-0.05, 0.2, 0), neck = V3(0.1, 0, 0), head = V3(0.2, -0.1, 0), jaw = 0.95, HR = CF(8.4, 12, -9.5) * A(1.2, 0, 0), HL = CF(-12, 4, -10) * A(0.7, 0, 0), FL = CF(-4, 3, 7) * A(-0.7, 0, 0), FR = CF(4, 2.4, 6) * A(-0.7, 0, 0) } },
+	{ -5, { p = V3(0, -2.6, -0.4), r = V3(-0.3, 0.05, 0.05), chest = V3(-0.15, -0.1, 0), neck = V3(-0.1, 0.2, 0), head = V3(-0.2, 0.35, 0.2), jaw = 0.3, HR = CF(7.2, 1.5, -8.3), HL = CF(-12, 1.5, -7.5), FL = CF(-4, 1.3, 3.6), FR = CF(4, 1.3, 4.4) } },
+	{ -4.75, { p = V3(0, -2, 0), r = V3(-0.12, 0, 0), chest = V3(0, 0, 0), neck = V3(0, -0.25, 0), head = V3(-0.05, -0.45, -0.25), jaw = 0.2, HR = CF(7.2, 1.5, -8.3), HL = CF(-12, 1.5, -7.5), FL = CF(-4, 1.3, 3.6), FR = CF(4, 1.3, 4.4) } },
+	{ -4.5, { p = V3(0, -1.4, 0), r = V3(-0.02, 0, 0), chest = V3(0.05, 0, 0), neck = V3(0.05, 0.1, 0), head = V3(0.05, 0.2, 0.1), jaw = 0.3, HR = CF(7.2, 1.5, -8.3), HL = CF(-12, 1.5, -7.5), FL = CF(-4, 1.3, 3.6), FR = CF(4, 1.3, 4.4) } },
+	{ -4.1, { p = V3(0, -1.9, 0.2), r = V3(-0.06, 0, 0), chest = V3(0.12, 0, 0), neck = V3(0.15, 0, 0), head = V3(0.3, 0, 0), jaw = 1.05, HR = CF(7.2, 1.5, -8.3), HL = CF(-12, 1.5, -7.5), FL = CF(-4, 1.3, 3.6), FR = CF(4, 1.3, 4.4) } },
+	{ -3.6, { p = V3(0, -2.9, 0.8), r = V3(-0.1, 0, 0), chest = V3(-0.05, 0, 0), neck = V3(0.1, 0, 0), head = V3(0.1, 0, 0), jaw = 0.6, HR = CF(7.2, 1.5, -8.3), HL = CF(-12, 1.5, -7.5), FL = CF(-4, 1.3, 3.6), FR = CF(4, 1.3, 4.4) } },
 }
 local KNEES = { kL = V3(-0.35, 0.1, -1), kR = V3(0.35, 0.1, -1) } -- куда колени смотрят сами, если поза молчит
 -- Поза и место йети в миг q. over: поправки сцены поверх (ухо, лапа, палец).
@@ -259,7 +259,7 @@ function Story.yetiPose(q: number, K: number): (CFrame, Kit.Pose)
 		local up = if q < LEAP then track(BRACE, q) else rise(q)
 		local jump = Kit.pose(JUMP, q, LAG)
 		local on, off = ease((q + 1.05) / 0.35), ease((q - LEAP) / 0.22)
-		local feet = { FL = pose.FL, FR = pose.FR, kL = KNEES.kL, kR = KNEES.kR }
+		local feet = { FL = pose.FL, FR = pose.FR, kL = (pose.kL :: Vector3):Lerp(KNEES.kL, on), kR = (pose.kR :: Vector3):Lerp(KNEES.kR, on) }
 		pose = Kit.blend(pose, Kit.with(pose, Kit.with(jump, { p = (jump.p or V3(0, 0, 0)) + V3(0, up, 0) })), on)
 		pose = Kit.with(pose, Kit.blend(feet, Kit.pose(AIR, q), off))
 		local blind = ease((q - LAND + 0.16) / 0.16) * (1 - ease((q - 1.3) / 0.2))
@@ -268,9 +268,17 @@ function Story.yetiPose(q: number, K: number): (CFrame, Kit.Pose)
 		local past = ease(q / 0.28) * (1 - ease((q - 1.2) / 0.5))
 		if past > 0 then
 			local side = Story.side
-			pose.p += V3(-side * 4 * past, 0, 0)
-			pose.HL = CF(-side * (if side < 0 then 5 else 1.6) * past, 0, 0) * pose.HL
-			pose.HR = CF(-side * (if side > 0 then 5 else 1.6) * past, 0, 0) * pose.HR
+			if side < 0 then -- сани ушли под морду и левую лапу: он успевает перенести их поверху
+				local quick, over = ease(q / 0.16) * (1 - ease((q - 1.2) / 0.5)), sin(pi * clamp(q / 0.36, 0, 1))
+				stand *= CF(5 * K * quick, 2.4 * K * over, 0)
+				pose.p += V3(2 * quick, 2.7 * over, 0)
+				pose.HL = CF(4 * quick, 1.6 * over, 0) * pose.HL
+				pose.HR = CF(-quick, -2.4 * over, 0) * pose.HR
+			else
+				pose.p += V3(-4 * past, 0, 0)
+				pose.HL = CF(-1.6 * past, 0, 0) * pose.HL
+				pose.HR = CF(-5 * past, 0, 0) * pose.HR
+			end
 		end
 	end
 	return stand, pose
@@ -448,6 +456,7 @@ local function person(c: Cast, q: number, K: number, h: Heist.State?): CFrame
 			end
 			local run = Double.run((at - track(FLEE, -7.15)).Magnitude / 19)
 			run.arm, run.folds, run.wide = { 1.3, 1.3 }, { 0.6, 0.6 }, { 0.3, 0.3 }
+			run.knee = { run.knee[1] * 0.7, run.knee[2] * 0.7 }
 			local off = ease((q + 7.15) / 0.25)
 			shape = mix(mix(Heist.CARRY, flat(run), off), DIVE, down)
 			root = face * CF(0, (d.stand - 0.3 + 0.4 * off) * (1 - down) + 1.55 * down + hop, 0) * A(-(pi / 2 - 0.2) * down, 0, 0)
@@ -472,7 +481,7 @@ local function person(c: Cast, q: number, K: number, h: Heist.State?): CFrame
 		local push = 5 * ease((q + 8.5) / 1.1)
 		local x = Heist.hero({ s = Heist.STEAL, w = Heist.SWAP, l = 0, b = q, calm = 1 - ease((q + 9) / 0.4), slide = push }, d, r, c.yeti)
 		root, holds, egg, c.touch = x.root, x.holds, x.egg, x.touch
-		local wave = ease((q + 9.8) / 0.3) * (1 - ease((q + 9) / 0.2))
+		local wave = ease((q + 9.8) / 0.3) * (1 - ease((q + 9) / 0.27))
 		local blown = ease((q + 8.5) / 0.25) * (1 - ease((q + 7.4) / 0.25))
 		shape = mix(x.shape, flat({ hip = { 0.65, -0.45 }, knee = { 0.4, 0.35 }, arm = { 1.1, 1.1 }, folds = { 0.8, 0.8 }, wide = { 0.35, 0.35 }, lean = 0.18, neck = 0.3 }), blown)
 		root *= A(-0.2 * blown, 0, 0)

@@ -215,7 +215,7 @@ function Fall.step(self: Fall, dt: number): boolean
 	local seat = party:seatFrame()
 
 	-- Йети: галоп, прыжок, повис, упал.
-	local rail = at * CF(-2.2, 7.4, 10.5) -- держит левее середины, игрок справа от лапы
+	local rail = at * CF(-3.9, 8.1, 8.4) -- держит левее древка, мизинец лежит на поклаже, игрок справа от него
 	local pose: Kit.Pose
 	local stand: CFrame
 	local grip = ease((u - GRAB + 0.32) / 0.3)
@@ -262,7 +262,7 @@ function Fall.step(self: Fall, dt: number): boolean
 		local fingers = {}
 		local w = bend / BEND
 		for i = 1, 4 do -- D тянет игрок, C соскальзывает, A и B держат и дрожат
-			local open = 0.95 - 0.67 * grip
+			local open = 0.95 - 0.69 * grip
 			if i == 4 then
 				open += 1.15 * ease((w - POP) / 0.2) + 0.25 * sin(clamp((w - POP) / 0.3, 0, 1) * pi) + 0.85 * ease((w - 0.35) / 0.28) + 0.14 * sin(w * 40) * (if w > 0 and w < 0.45 then w else 0) + (if w > POP then 0.1 * sin(self.hang * 6) * ease((w - POP) / 0.3) else 0)
 			elseif i == 3 then
@@ -278,7 +278,7 @@ function Fall.step(self: Fall, dt: number): boolean
 			local fast = max(0, g - 0.12)
 			pose = Kit.blend(pose, Kit.pose(DROP, g, LAG), ease(g / 0.35))
 			local shake = ease((g - 0.7) / 0.2)
-			pose.HR = CF(1.6 * shake * sin(g * 15), 1.2 * shake * cos(g * 15) - 6 * ease(g / 0.2) * (1 - ease((g - 0.5) / 0.6)), 0) * pose.HR -- висел подтянувшись: лапа уходит вниз, а не в камеру
+			pose.HR = CF(1.6 * shake * sin(g * 15) - 2 * ease(g / 0.2) * (1 - ease((g - 0.5) / 0.6)), 1.2 * shake * cos(g * 15) - 6 * ease(g / 0.2) * (1 - ease((g - 0.5) / 0.6)), 0) * pose.HR -- висел подтянувшись: лапа уходит вниз, а не в камеру
 			stand = CF(stand.Position + V3(0, -25 * fast * fast, 9 * fast)) * stand.Rotation * A(0, 0.35 * fast, 0)
 		end
 	end
@@ -300,22 +300,25 @@ function Fall.step(self: Fall, dt: number): boolean
 				self.grab = tip
 			end
 			local grab: Vector3 = self.grab or tip
-			-- Сбоку от лапы, лицом к ней и немного вперёд.
-			local spot = at * CF(at:PointToObjectSpace(grab).X + 1.8, 6.9, at:PointToObjectSpace(grab).Z - 0.9) * A(0, 1.3, 0)
+			-- Стоит на поклаже справа от лапы, лицом к ней.
+			local spot = at * CF(1.9, 7.7, 4.9) * A(0, 1.8, 0)
 			local sat = ease((w - POP) / 0.2) -- палец поддался: сел с размаху
 			local now = mix(mix(PULL, HEAVE, work), CLUTCH, sat)
-			local place = spot * (CF(0, 0.2 * work, 0.9 * work) * A(0.35 * work, 0, 0.1 * sin(self.hang * 2.6))):Lerp(CF(0, -0.7, 1.5) * A(0.2, 0, 0), sat)
+			local place = (spot * CF(0, 0.1 * work, 0.6 * work) * A(0.35 * work, 0, 0.1 * sin(self.hang * 2.6))):Lerp(at * CF(1.6, 6.4, 4.3) * A(0, 1.3, 0) * A(0.2, 0, 0), sat)
 			shape, root = table.clone(mix(shape, now, climb)), root:Lerp(place, climb)
 			shape[13] += 0.5 * ease((slip - 0.05) / 0.2) - 1.1 * ease((slip - OFF - 0.12) / 0.2) -- на палец, потом йети в глаза
-			local left = -spot.RightVector
+			local left, near = -spot.RightVector, spot.LookVector * -1.05 -- хватает палец с боков, со своей стороны
 			local rel, hands = ease((w - POP) / 0.24), climb * (1 - ease((slip - 0.1) / 0.35))
 			if hands > 0 then
-				holds.LH = { (grab + left * 0.25):Lerp(place * V3(-2.1, 1.1, -1.3), rel), nil, V3(-1, -0.35, 0.3), hands }
-				holds.RH = { (grab - left * 0.35):Lerp(place * V3(2.1, 1.3, -1.2), rel), nil, V3(1, -0.35, 0.3), hands }
+				holds.LH = { (grab + near + left * 0.95):Lerp(place * V3(-2.1, 1.1, -1.3), rel), nil, V3(-1, -0.35, 0.3), hands }
+				holds.RH = { (grab + near - left * 0.8):Lerp(place * V3(2.1, 1.3, -1.2), rel), nil, V3(1, -0.35, 0.3), hands }
 			end
 			local brace = ease((w - 0.22) / 0.12) * (1 - sat)
-			if brace > 0 then -- упёрся ногой в основание пальца
-				holds.RF = { grab + V3(0, -1.2, 0) - at.LookVector, nil, nil, brace }
+			-- Левая стоит на поклаже, правая упирается в задний столбик.
+			if sat < 1 then
+				local on, post = climb * (1 - sat), at.RightVector * 0.9 - at.LookVector * -0.4 + at.UpVector * 0.2
+				holds.LF = { at * V3(2.1, 4.8, 4.2), at.UpVector, nil, on }
+				holds.RF = { (at * V3(1.9, 4.8, 5.2)):Lerp(at * V3(1.75, 6.1, 5.8), brace), at.UpVector:Lerp(post.Unit, brace), nil, on }
 			end
 		end
 		if g then -- высунулся и смотрит вниз
@@ -421,7 +424,7 @@ function Fall.look(self: Fall, u: number, d: number, at: CFrame, g: number?): Vi
 		return sled(V3(-27, 7, 1), V3(0, -0.5, 9), 64, 0.07)
 	end
 	-- Спереди и сверху, взгляд назад: лицо игрока, пальцы поперёк спинки, под краем морда.
-	return sled(V3(-0.4, 14, -3.6), V3(-1.9, 5.4, 12), 50)
+	return sled(V3(-0.4, 14, -3.6), V3(-2.9, 5.4, 12), 55)
 end
 
 function Fall.press(self: Fall)

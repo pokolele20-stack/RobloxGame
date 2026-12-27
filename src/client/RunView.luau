@@ -95,6 +95,7 @@ local rider: Humanoid? = nil -- кто посажен в сани
 local me: DuelRider.Rider? = nil -- его дублёр: его и видно в санях
 local lurch, hug = Sway.body(), 0
 local dress: any = nil -- шапка и шарф из начала игры
+local worn: any = nil -- они же на самом персонаже: приехал в них и ходит до следующего заезда
 local ending: any = nil -- сцена конца первой погони
 local rest: any = nil -- её последние секунды, когда игрок уже ходит сам
 
@@ -246,6 +247,10 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	-- home: из какого мира едем, open: последний открытый, calm: великаны новичка не трогают. learn: чего игрок (или каюр, если это пассажир) ещё не знает.
 	-- pair: сани на двоих. У пассажира упряжка и дорога чужие.
 	local guest = pair ~= nil and not pair.drive
+	if worn then
+		Kit.undress(worn)
+		worn = nil
+	end
 	local start = home or 1
 	local s = Sim.new(seed, stats, intro, done, start, open, calm, learn)
 	sim = s
@@ -314,6 +319,21 @@ local function undress()
 	end
 end
 
+-- Шапка и шарф на живом персонаже. Конец шарфа отстаёт от бега.
+local wind = Vector3.zero
+local function walk(dt: number)
+	local char = Env.player.Character
+	local root, head = character(), char and char:FindFirstChild("Head")
+	if not root or not head then
+		Kit.undress(worn)
+		worn = nil
+		return
+	end
+	wind = wind:Lerp(root.AssemblyLinearVelocity * -0.11, 1 - math.exp(-dt * 7))
+	Kit.wear(worn, { model = char, root = root } :: any, root.CFrame * Vector3.new(0.3, -0.2, 0.8) + wind, Vector3.new(0, -0.1, 0), nil, 0.1 * wind.Magnitude)
+	Kit.fade(worn, (head :: BasePart).LocalTransparencyModifier) -- вид из глаз: шапка уходит вместе с головой
+end
+
 -- Конец первой погони: от трамплина до гнезда. Отсюда сани ведёт сцена, от игрока ей нужны только нажатия.
 local function plunge(s: Sim.State)
 	phase = "fall"
@@ -345,7 +365,7 @@ local function settle()
 	local at: CFrame = CFrame.new(home.spot) * home.stand.Rotation
 	Screen.close()
 	ending, party, rest = nil, nil, home -- сани и снег убирает сцена, когда на них никто не смотрит
-	undress()
+	worn, dress = dress, nil
 	RunView.stop()
 	local root = character()
 	if root then
@@ -1056,6 +1076,9 @@ function RunView.update(dt: number)
 		if IntroHome.tail(rest, dt) then
 			rest = nil
 		end
+	end
+	if worn then
+		walk(dt)
 	end
 	if phase == "off" or not sim then
 		return

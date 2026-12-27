@@ -152,7 +152,7 @@ function Intro.press(side: number) -- проверки нажимают без �
 end
 
 -- 3. Кража. Держишь кнопку, крадёшься; йети шевелится, замри. Проиграть нельзя.
-local STIRS, PACE = { 3.2, 7, 11 }, 4.8
+local STIRS, PACE = { 2.6, 5.8, 9 }, 4.8
 local h: any = nil -- состояние кражи для IntroHeist
 local v, idle, seen, caught, wait, leave = 0, 0, 0, 0, 0, 0
 local SWAP_CUES: { Cue } = {

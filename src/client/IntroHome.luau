@@ -49,15 +49,20 @@ function Home.new(o: any): Home
 	local party = o.party
 	local egg = party.loot or Rig.new("egg_snow", Story.EGG)
 	party.loot = nil
-	-- Кто летает, улетит. Двое наземных прибегут к яйцу.
-	local guests = 0
+	-- Кто летает, улетит. Двое наземных прибегут к яйцу: низкий встанет ближе к камере, высокий за ним.
+	local guests = {}
 	for i = #party.pets, 1, -1 do
 		local p = party.pets[i]
 		p.lift, p.push = nil, nil
-		if guests < 2 and not string.find(p.rig.id, "dragon") and not string.find(p.rig.id, "leviathan") then
-			guests += 1
-			p.guest = guests
+		if #guests < 2 and not string.find(p.rig.id, "dragon") and not string.find(p.rig.id, "leviathan") then
+			table.insert(guests, p)
 		end
+	end
+	table.sort(guests, function(a: any, b: any)
+		return a.rig.size.Y < b.rig.size.Y
+	end)
+	for i, p in guests do
+		p.guest = i
 	end
 	local self = {
 		party = party, who = o.who, dress = o.dress, folder = folder, side = side, nest = nest, out = out, stop = stop, t = 0, egg = egg, grown = Rig.tall("egg_snow") / Story.EGG, big = 1, h = egg.size.Y,
@@ -158,7 +163,7 @@ end
 local function visit(self: Home, p: any, t: number, dt: number)
 	local size = p.rig.size.Z / 2
 	local seen = self.nest.Position
-	local spot = self.nest * V3(-self.side * (3.6 + size + (p.guest - 1) * 1.5), 0, if p.guest == 1 then -1.6 - size * 0.35 else 4.2)
+	local spot = self.nest * V3(-self.side * (if p.guest == 1 then 3.8 + size else 1.8 + size), 0, if p.guest == 1 then -1.4 - size * 0.35 else 6.4)
 	local from = p.off.Position * V3(1, 0, 1)
 	local bend = self.nest * V3(-self.side * 22, 0, -9) * V3(1, 0, 1) -- перед дорожкой, а не сквозь неё
 	local far = (bend - from).Magnitude + (spot - bend).Magnitude
