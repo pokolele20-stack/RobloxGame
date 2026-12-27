@@ -303,9 +303,9 @@ local function build(index: number, chunk: Chunk)
 			slab(chunk, "land", Vector3.new(150, 6, SEG + 3), at * CFrame.new(side * (HALF + 78), -5.4 + dip, 0), if even then z.side else z.side:Lerp(z.ground, 0.12)).CastShadow = false
 		end
 	end
-	-- Дальше обочины земля до самого горизонта: одна плита на кусок с каждой стороны. Нахлёст закрывает повороты, на границе миров плиты на разной высоте.
+	-- Дальше обочины земля до самого горизонта: одна плита на кусок с каждой стороны. Нахлёст закрывает повороты, на границе миров новый мир лежит поверх прежнего: из него не видно чужой земли.
 	for side = -1, 1, 2 do
-		local far = slab(chunk, "far", Vector3.new(1100, 4, Track.CHUNK + 260), Path.frame(from + Track.CHUNK / 2, side * (HALF + 670), -4.55 - Zones.indexAt(math.max(0, from + 60)) % 2 * 0.1, true), z.side:Lerp(z.ground, 0.06))
+		local far = slab(chunk, "far", Vector3.new(1100, 4, Track.CHUNK + 260), Path.frame(from + Track.CHUNK / 2, side * (HALF + 670), -5.1 + Zones.indexAt(math.max(0, from + 60)) * 0.07, true), z.side:Lerp(z.ground, 0.06))
 		far.CastShadow = false
 	end
 	-- Вал вдоль дороги, у пропасти его нет.

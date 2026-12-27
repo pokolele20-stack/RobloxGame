@@ -154,6 +154,7 @@ local function set(s: Sim.State, index: number, best: number)
 	c.guise = Arrive.guise
 	c.props = {}
 	for _, p in scene.props or {} do
+		TrackView.clearing(at + p[2] - 24, at + p[2] + 24, c.side * p[3], 28)
 		local prop = TrackView.stand(p[1], p[6], Path.frame(at + p[2], c.side * p[3], p[4], true) * CFrame.Angles(0, c.side * p[5], 0))
 		Alive.add(prop.model, at + p[2], c.side * p[3])
 		table.insert(c.props, prop)
@@ -327,6 +328,25 @@ local function along(keys: { Key }, t: number, i0: number): (number, number, num
 	return out[1], out[2], out[3], out[4]
 end
 
+-- Хранитель в прыжке уходит вверх: камера поднимает взгляд за его головой, пока он не пролетит над ней.
+local HEADROOM = 0.5 -- выше этой доли полукадра голова не поднимается: над ней ещё корона и рога
+local function lift(at: CFrame, lens: number, t: number): number
+	local want = 0
+	local dt = clamp(t - (c.seen or t), 0, 0.1)
+	c.seen = t
+	if t > c.scene.leap and Arrive.on then
+		local head = at:PointToObjectSpace(c.rig:node("Head").Position)
+		local near = clamp((-head.Z - 16) / 24, 0, 1)
+		want = near * clamp(math.atan2(head.Y, math.max(-head.Z, 1)) - math.rad(lens / 2) * HEADROOM, 0, 0.3)
+	end
+	-- Пружина без перелёта: взгляд и трогается, и возвращается мягко.
+	local w = 13
+	local gap = want - (c.nod or 0)
+	c.nodV = (c.nodV or 0) + (w * w * gap - 2 * w * (c.nodV or 0)) * dt
+	c.nod = (c.nod or 0) + c.nodV * dt
+	return c.nod
+end
+
 -- Камера игрока, поверх неё сцена. mine: где камера была бы без сцены, к ней всё и возвращается. slow: смотрит назад (пассажир), поворот дольше.
 function Arrive.view(mine: CFrame, fov: number, slow: boolean?): (CFrame, number)
 	if not c or not c.free or not c.camera and not Arrive.on then
@@ -366,7 +386,8 @@ function Arrive.view(mine: CFrame, fov: number, slow: boolean?): (CFrame, number
 	local p0, p1 = math.asin(clamp(look.Y, -1, 1)), math.atan2(aim.Y, V3(aim.X, 0, aim.Z).Magnitude)
 	local at = CFrame.new(mine.Position:Lerp(eye, weight)) * CFrame.Angles(0, yaw0 + turn * weight, 0) * CFrame.Angles(p0 + (p1 - p0) * weight, 0, 0)
 	at *= CFrame.Angles(0, 0, math.asin(clamp(mine.RightVector.Y, -1, 1)) * (1 - weight))
-	return at, fov + (lens - fov) * weight
+	lens = fov + (lens - fov) * weight
+	return at * CFrame.Angles(lift(at, lens, t) * weight, 0, 0), lens
 end
 
 -- Короткий взгляд: на сколько камера каюра доворачивает к хранителю (d и x точки, куда она смотрит). Меньше секунды, сани остаются в кадре.

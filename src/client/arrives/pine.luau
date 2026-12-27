@@ -16,13 +16,8 @@ local WAKE, RISE, LIFT, SLAM, LEAP = 1.16, 1.5, 1.82, 2.2, 2.45
 local PERCH, SIDE = 122, 58
 local ROOT = 8.5 -- на сколько он врос в землю: лап и пасти не видно
 
-local function ease(u: number): number
-	u = clamp(u, 0, 1)
-	return u * u * (3 - 2 * u)
-end
-local function hill(t: number, a: number, b: number, c: number, d: number): number
-	return ease((t - a) / (b - a)) * (1 - ease((t - c) / (d - c)))
-end
+local Stage = require(script.Parent.Stage)
+local ease, hill, now = Stage.ease, Stage.hill, Stage.now
 
 local scene: any = {
 	big = "pine_big", spot = { 196, 108, -6, -0.7 },
@@ -42,16 +37,6 @@ local scene: any = {
 	},
 }
 
--- Светящиеся части, кроме глаз: глазами моргает сам Beast.
-local function glow(rig: any): { BasePart }
-	local out = {}
-	for _, p in rig.model:GetDescendants() do
-		if p:IsA("BasePart") and string.find(p.Name, "Glow") and not table.find(rig.anim.b.eyes, p) then
-			table.insert(out, p)
-		end
-	end
-	return out
-end
 
 function scene.pose(c: any, t: number, dt: number)
 	local rig = c.rig
@@ -99,14 +84,7 @@ function scene.pose(c: any, t: number, dt: number)
 	end
 	anim.clasp = hands
 	-- Смола в трещинах спящего не светится: издали это просто пень.
-	c.glow = c.glow or glow(rig)
-	local dim = if t < WAKE then 1 else 1 - ease((t - WAKE - 0.05) / 0.3)
-	if c.dim ~= dim then
-		c.dim = dim
-		for _, p in c.glow do
-			p.Transparency = dim
-		end
-	end
+	Stage.dim(c, if t < WAKE then 1 else 1 - ease((t - WAKE - 0.05) / 0.3))
 	anim.extra = {
 		BrowL = { 0, 0, -0.35 * up }, BrowR = { 0, 0, 0.35 * up },
 		CrownA = { 0.12 * sin(t * 31 - 1.4) * shake, 0, 0 }, CrownBL = { 0, 0, 0.2 * sin(t * 31 - 1.2) * shake }, CrownBR = { 0, 0, 0.2 * sin(t * 31 - 1.2) * shake },
@@ -116,9 +94,6 @@ function scene.pose(c: any, t: number, dt: number)
 	Animator.step(rig, dt, at, "idle", 0)
 end
 
-local function now(t: number, was: number, a: number): boolean
-	return was < a and t >= a
-end
 function scene.touch(c: any, t: number, was: number, s: any)
 	local rig = c.rig
 	local K = rig.scale
@@ -173,9 +148,7 @@ function scene.air(c: any, u: number, at: CFrame)
 end
 function scene.free(c: any)
 	c.guise(c.rig, false)
-	for _, p in c.glow or {} do
-		p.Transparency = 0
-	end
+	Stage.dim(c, 0)
 end
 function scene.land(c: any)
 	c.rig.anim.tweak = nil

@@ -1,0 +1,51 @@
+{
+ "id": "kit_arrive",
+ "kit": true,
+ "assetId": 124040611261737,
+ "mark": "0abcf39239f1",
+ "slots": {
+  "Stone": "#E0A35C",
+  "StoneM": "#C98A48",
+  "StoneL": "#EDBB78",
+  "StoneD": "#A86C38",
+  "StoneX": "#6B4326",
+  "Sand": "#FFE7AE",
+  "SandM": "#EBA24A",
+  "Lapis": "#2F63EA",
+  "Turq": "#24CFBD",
+  "Gold": "#FFC72C",
+  "Cream": "#FFF7E2"
+ },
+ "props": {
+  "arrive_plinth": {
+   "size": [
+    39.36,
+    6.3,
+    52.53
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 448
+  },
+  "arrive_statue": {
+   "size": [
+    39.36,
+    51.17,
+    52.96
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 3615
+  }
+ }
+}

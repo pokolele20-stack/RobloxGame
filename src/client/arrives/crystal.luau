@@ -22,13 +22,8 @@ local MOUNT = { 214, 108, -5, -0.4 }
 local HIGH = 21 -- высота камня на кристалле у дороги
 local A1, A2 = { 66, 41 }, { 132, -44 }
 
-local function ease(u: number): number
-	u = clamp(u, 0, 1)
-	return u * u * (3 - 2 * u)
-end
-local function hill(t: number, a: number, b: number, c: number, d: number): number
-	return ease((t - a) / (b - a)) * (1 - ease((t - c) / (d - c)))
-end
+local Stage = require(script.Parent.Stage)
+local ease, hill, now = Stage.ease, Stage.hill, Stage.now
 
 local scene: any = {
 	big = "crystal_big", spot = MOUNT,
@@ -80,15 +75,6 @@ end
 
 local function hide()
 	kit.Parent = nil
-end
-local function glow(rig: any): { BasePart }
-	local out = {}
-	for _, p in rig.model:GetDescendants() do
-		if p:IsA("BasePart") and string.find(p.Name, "Glow") and not table.find(rig.anim.b.eyes, p) then
-			table.insert(out, p)
-		end
-	end
-	return out
 end
 
 -- Пластина между лучами i и i + 1, в осях своей кости.
@@ -209,26 +195,14 @@ function scene.pose(c: any, t: number, dt: number)
 		SailA = { -fan, 0, 0.2 * sin(q - 1) * wag }, SailB = { 0, 0, 0.22 * sin(q - 1.7) * wag }, SailC = { fan, 0, 0.2 * sin(q - 2.4) * wag },
 		Tail = { 0, 0.2 * sin(q - 2.2) * wag, 0 }, Tail2 = { 0, 0.26 * sin(q - 3) * wag, 0 }, Tail3 = { 0, 0.3 * sin(q - 3.8) * wag, 0 },
 	}
-	c.glow = c.glow or glow(rig)
-	local dim = if t < WAKE then 1 else 1 - ease((t - WAKE - 0.3) / 0.1)
-	if c.dim ~= dim then
-		c.dim = dim
-		for _, p in c.glow do
-			p.Transparency = dim
-		end
-	end
+	Stage.dim(c, if t < WAKE then 1 else 1 - ease((t - WAKE - 0.3) / 0.1))
 	anim.clasp = nil
 	anim.road, anim.sunk, anim.tau = c.x, 2.6, nil
 	c.yaw, c.up = yaw, -2.6
 	Animator.step(rig, dt, Path.frame(c.d, c.x, -2.6) * A(0, yaw, 0), "idle", 0)
 end
 
-local function now(t: number, was: number, a: number): boolean
-	return was < a and t >= a
-end
-local function spark(at: Vector3, count: number, color: Color3, size: number, speed: number)
-	Fx.burst(CF(at), count, { color = color, color2 = WHITE, size = size, life = 0.7, speed = speed, spread = 180, gravity = 10 })
-end
+local spark = Stage.spark
 function scene.touch(c: any, t: number, was: number, s: any, sled: CFrame)
 	c.sled = sled
 	light(c, t, sled)
@@ -278,9 +252,7 @@ function scene.touch(c: any, t: number, was: number, s: any, sled: CFrame)
 end
 function scene.free(c: any)
 	c.guise(c.rig, false)
-	for _, p in c.glow or {} do
-		p.Transparency = 0
-	end
+	Stage.dim(c, 0)
 end
 function scene.clear(c: any)
 	hide()

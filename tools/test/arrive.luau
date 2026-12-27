@@ -2,7 +2,8 @@
 local Balance, Sim, Track, Zones = require("Balance"), require("Sim"), require("Track"), require("Zones")
 local SOFT = { coin = true, egg = true, power = true, rage = true, boost = true }
 local TRIES = 250
-local FROM, TRAVEL = 36, 132 -- Arrive.FROM и travel сцены: сколько сани проезжают, пока камера не за ними
+local FROM = 36 -- Arrive.FROM
+local function travel(i) return if i == 8 then 66 else 132 end -- travel сцены: сколько сани проезжают, пока камера не за ними
 local LEFT = 1.5 -- столько секунд пустой дороги должно остаться
 for i = 2, #Zones.list do
 	local z = Zones.list[i]
@@ -16,7 +17,7 @@ for i = 2, #Zones.list do
 			while not first and s.t < 60 do
 				for _, e in Sim.step(s, 1 / 60, { steer = 0, jump = false, nitro = false }) do if e.kind == "zone" then at = s.t end end
 				s.ghost, s.slow, s.lead = 9, 0, 90
-				if at and not back and s.d > z.start + FROM + TRAVEL then back = s.t end
+				if at and not back and s.d > z.start + FROM + travel(i) then back = s.t end
 				if at then
 					for index = s.d // Track.CHUNK, s.d // Track.CHUNK + 3 do
 						for _, it in Sim.chunk(s, index) do

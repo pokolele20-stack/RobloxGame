@@ -18,7 +18,7 @@ for i in range(a + 4, b):
     for n, (c, up) in q.items():
         if up and up in p and n in p: best.append((turn(M(p[up][0]).T @ M(p[n][0]), M(q[up][0]).T @ M(c)), n, i))
     if T[i] >= 0: feet += [(v[1], n, i, round(T[i], 2)) for n, v in A[i].get('feet', {}).items() if n.startswith('Leg')]
-best.sort(reverse=True); print('суставы, рад за кадр:', ', '.join(f'{v:.2f} {n} к{i}' for v, n, i in best[:8]), '| больше 0,35:', sum(v > .35 for v, _, _ in best))
+best.sort(reverse=True); print('суставы, рад за кадр:', ', '.join(f'{v:.2f} {n} к{i}' for v, n, i in best[:8]), f'| у дороги, до 2,4 с: {max([v for v, _, i in best if 0 <= T[i] < 2.4] or [0]):.2f} | больше 0,35:', sum(v > .35 for v, _, _ in best))
 if feet: feet.sort(); print('стопы у дороги: ниже всего', feet[:3], 'выше', [f for f in feet if f[3] < 2.9][-3:])
 
 # Место хранителя в кадре: сколько высоты занимает и где низ, доли кадра сверху вниз. python3 arrivenum.py запись frame
