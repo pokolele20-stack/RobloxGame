@@ -74,7 +74,7 @@ _G.Mark = function(f, ids)
 	view("wide", at(4, s.x + 40, 16), at(4, s.x, 3), 55)
 	local me = WS:FindFirstChild("Double", true)
 	local head = me and me:FindFirstChild("Head")
-	if head then local p = head.Position view("body", p + V3(5.5, 2.6, -5), p + V3(0, -0.6, 0), 45) view("bodyback", p + V3(4, 3.4, 7), p + V3(0, -0.8, 1), 45) end
+	if head then local p = head.Position view("body", p + V3(5.5, 2.6, -5), p + V3(0, -0.6, 0), 45) view("bodyback", p + V3(4, 3.4, 7), p + V3(0, -0.8, 1), 45) view("face", p + V3(-2.6, -0.2, -5.6), p + V3(0, -0.3, 0), 45) end
 	for i, name in { [2] = "goat", [3] = "bird" } do
 		local o = (party.pets[i].rig.at :: CFrame).Position
 		view(name, o + V3(7, 8, 6), o + V3(0, 3.4, -1), 46)
@@ -83,7 +83,7 @@ _G.Mark = function(f, ids)
 end
 -- Числа: далеко ли новый отпечаток от подошвы и далеко ли начало колеи от полоза. Считается по деталям и костям, а не по самому Trace.
 local RUNNER = { { 1.83, 4.04 }, { 2.2, 4.07 }, { 2.18, 3.71 }, { 2.2, 3.73 }, { 2.12, 4.27 }, { 2.4, 4 }, { 2.28, 3.86 }, { 2.24, 4.06 }, { 2.08, 4.02 }, { 2.02, 4.67 }, { 1.96, 3.69 }, { 1.84, 3.75 } }
-local GroundT = require(Shared.Ground)
+local SpotsT, planted = mod("Spots"), {}
 local steps = {}
 local seen, SRC = {}, game.ReplicatedStorage.Models
 local was, riderD = {}, nil
@@ -113,17 +113,19 @@ local function measure(f)
 	local box = WS.Live:FindFirstChild("Trace") if not box then return end
 	f.m = { p = {}, r = {}, n = 0 }
 	local feet = {}
-	local function add(rig) for name in GroundT[rig.id].low do
+	-- Середина подошвы снята с сетки зверя (Spots), она же под отпечатком. Едет ли стопа: путь подошвы, пока она лежит на дороге.
+	local function add(rig) for name, q in SpotsT[rig.id].feet do
 		local node = rig.index[name] and rig:node(name)
-		if node and (string.match(name, "^Leg.-3$") or string.match(name, "^Arm.-3$") or string.match(name, "^Tent.-3$")) then
-			local low, list = 1e9, {}
-			for _, q in GroundT[rig.id].low[name] do low = math.min(low, q[2]) end
-			local lo, hi, y = V3(1e9, 0, 1e9), V3(-1e9, 0, -1e9), 1e9
-			for _, q in GroundT[rig.id].low[name] do
-				local v = V3(q[1], q[2], q[3]) y = math.min(y, (node * (v * rig.scale)).Y)
-				if q[2] < low + 0.35 then lo, hi = lo:Min(v), hi:Max(v) end
-			end
-			table.insert(feet, { (node * (V3((lo.X + hi.X) / 2, low, (lo.Z + hi.Z) / 2) * rig.scale)), y, rig.id, name })
+		if node then
+			local at = node * (V3(q[1], q[2], q[3]) * rig.scale)
+			table.insert(feet, { at, at.Y, rig.id, name })
+			local ground, key, big = Track3.frame(s.d - (at.Z - party.frame.Position.Z)).Position.Y, rig.id .. name, math.max(1, rig.height / 10)
+			f.m.l = f.m.l or {} f.m.l[rig.id .. "." .. name] = r3(at.Y - ground)
+			local o = planted[key]
+			if at.Y - ground < 0.1 * big and not (s.air and s.y > 0.3) then
+				if not o then o = { at, 0, 0 } planted[key] = o end
+				o[2] = math.max(o[2], V3(at.X - o[1].X, 0, at.Z - o[1].Z).Magnitude) o[3] += 1
+			elseif o then planted[key] = nil if o[3] > 1 then f.m.g = f.m.g or {} table.insert(f.m.g, { rig.id, name, r3(o[2]), o[3] }) end end
 		end
 	end end
 	for _, p in party.pets do add(p.rig) end
@@ -139,7 +141,7 @@ local function measure(f)
 		local old = seen[part]
 		seen[part] = zero.Position
 		local shape = string.match(model.Name, "_(%a+)$")
-		if shape == "rut" or shape == "skid" or shape == "grow" or shape == "taper" then continue end
+		if shape == "rut" or shape == "skid" or shape == "grow" or shape == "taper" or shape == "tip" then continue end
 		if shape ~= "dent" and (not old or (old - zero.Position).Magnitude > 3) then
 			local best
 			for _, feet in steps do for _, a in feet do local g = V3(a[1].X - zero.X, 0, a[1].Z - zero.Z).Magnitude local h = a[2] - zero.Y if not best or g < best[1] - 0.05 or g < best[1] + 0.05 and h < best[2] then best = { g, h, a[3], a[4] } end end end
@@ -149,6 +151,7 @@ local function measure(f)
 	for x = -1, 1, 2 do
 		local at, best = party.frame * V3(x * RUNNER[ride][1], 0, RUNNER[ride][2]), nil
 		local high = 0
+		f.m.u = f.m.u or {} table.insert(f.m.u, r3(at.Y - Track3.frame(s.d - (at.Z - party.frame.Position.Z)).Position.Y))
 		if s.y > 0.3 and s.air then continue end
 		f.h = r3(at.Y - party.frame.Position.Y)
 		for _, kind in { "rut", "skid", "grow", "taper" } do for _, part in if box:FindFirstChild(`tr{home}_{kind}`) then box[`tr{home}_{kind}`]:GetChildren() else {} do

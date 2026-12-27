@@ -850,6 +850,13 @@ local function hold(dt: number)
 		ball = nil
 	end
 end
+-- Рука сдвинулась после общей позы (метель): снежок остаётся в ней.
+function PairView.carry()
+	local hand = ball and pal and Move.hand(pal.model)
+	if hand then
+		Ammo.put(ball :: Ammo.Thing, CFrame.new(hand) * (pal :: Double.Double).root.CFrame.Rotation, ease(full))
+	end
+end
 
 ---------------------------------------------------------------------------
 -- Камера пассажира

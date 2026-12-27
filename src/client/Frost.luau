@@ -477,8 +477,9 @@ function Frost.update(dt: number, s: any, party: any, driver: any?, friend: any?
 		if friend then
 			for side = -1, 1, 2 do
 				local name = if side < 0 then "Left" else "Right"
-				Double.mix(friend, name .. "Shoulder", 0.95 + beat * side, 0, -0.5 * side, w)
-				Double.mix(friend, name .. "Elbow", 1.95, 0, 0, w)
+				-- Левой закрывается, в правой снежок: она опущена на колени.
+				Double.mix(friend, name .. "Shoulder", if side < 0 then 1.25 + beat else 0.55 - beat, 0, -0.5 * side, w)
+				Double.mix(friend, name .. "Elbow", if side < 0 then 1.95 else 0.8, 0, 0, w)
 			end
 			Double.mix(friend, "Waist", -0.62 - beat, 0, 0, w)
 			Double.mix(friend, "Neck", -0.4 + beat, 0, 0, w)

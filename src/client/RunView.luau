@@ -58,6 +58,7 @@ local Plots = require(Shared:WaitForChild("Plots"))
 local Swap = require(script.Parent.Swap)
 local DuelRider = require(script.Parent.DuelRider)
 local Trace = require(script.Parent.Trace)
+local Soil = require(script.Parent.Soil)
 local Frost = require(script.Parent.Frost)
 
 local RunView = { active = false }
@@ -399,6 +400,7 @@ end
 -- Снег на телах. calm: на санях не играет никакая сцена.
 local function frost(dt: number, s: Sim.State, calm: boolean)
 	Frost.update(dt, s, party, me and (me :: any).d or PairView.mate() and (PairView.mate() :: any).d, PairView.friend(), calm)
+	PairView.carry()
 end
 local function act(dt: number)
 	local s = sim :: Sim.State
@@ -777,7 +779,7 @@ local function giant(s: Sim.State, e: Sim.Event)
 	elseif e.kind == "giant_hit" then
 		local g = Giants.now()
 		party:bump(if g then g.data.kick or -g.side else -1, 1)
-		Fx.burst(party.frame, 22, { color = Color3.new(1, 1, 1), size = 3.4, life = 0.7, speed = 30, smoke = true })
+		Fx.burst(party.frame, 22, { color = Soil.color(s.d), size = 3.4, life = 0.7, speed = 30, smoke = true })
 		Sound.play("crash", 0.9)
 		Hud.combo(0)
 		Hud.flash("FF3D4F")
@@ -908,7 +910,7 @@ local function react(s: Sim.State, events: { Sim.Event })
 		elseif e.kind == "land" then
 			flight = false
 			Sound.play("land")
-			Fx.burst(party.frame, 16, { color = Color3.new(1, 1, 1), size = 3, life = 0.5, speed = 24, smoke = true })
+			Fx.burst(party.frame, 16, { color = Soil.color(s.d), size = 3, life = 0.5, speed = 24, smoke = true })
 			Fx.shake(1)
 		elseif e.kind == "hill_up" then
 			Sound.play("creak", 0.8, 0.7)

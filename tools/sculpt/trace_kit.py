@@ -1,6 +1,6 @@
 """Следы на дороге для всех миров: форма общая, материал свой. Наборы kit_trace_<мир>.py зовут kit(мир, буква).
 Настоящей ямы в дороге нет: след это невысокий край с дном чуть выше плиты, ступня и полоз утоплены в него. Перед в -Y, пол z = 0.
-rut, skid, grow, taper куски колеи длиной 4 (сетка 4,4, концы сходятся встык): узкий, широкий с валом слева (+X), переход от узкого к широкому и обратно, к полозу. dent вмятина на посадке.
+tip сход колеи на нет, длина 1,5. rut, skid, grow, taper куски колеи длиной 4 (сетка 4,4, концы сходятся встык): узкий, широкий с валом слева (+X), переход от узкого к широкому и обратно, к полозу. dent вмятина на посадке.
 paw, hoof, claw, pad, tent, foot, fist отпечатки: лапа, раздвоенное копыто, три пальца, круглая ступня, щупальце, стопа и кулак йети. Код тянет их под ступню.
 Как след исчезает, решает src/client/Trace.luau, но форма ему помогает: у лавы дно лежит ниже края и гаснет, стоит следу чуть осесть, у пустоты кольца расходятся."""
 import types
@@ -90,12 +90,12 @@ def make(name):
         flat(m, [(p[0], p[1]) for p in R[-1]], M.floor, low, 'pit')
         for j in range(n if M.seam else 0): k = (j + 1) % n; M.seam(m, P[j], P[k], unit(A(*(d[j] + d[k])))[:2], rim, h, r)
         for j in r.permutation(n)[:bits]: M.bits(m, P[j][0], P[j][1], d[j] * rim, r)
-    def groove(m, wide, left, right, seed, bits=()):
-        """Кусок колеи: left и right высота и ширина края по точкам длины, от зада к переду. bits: (точка, сторона) где лежит крошка."""
-        Y = np.linspace(2.2, -2.2, len(wide)); G = []; r = np.random.default_rng(seed); e = M.edge
+    def groove(m, wide, left, right, seed, bits=(), Y=None, deep=None):
+        """Кусок колеи: left и right высота и ширина края по точкам длины, от зада к переду. bits: (точка, сторона) где лежит крошка. deep: высота дна по точкам."""
+        Y = np.linspace(2.2, -2.2, len(wide)) if Y is None else Y; deep = deep or [low] * len(Y); G = []; r = np.random.default_rng(seed); e = M.edge
         for i, y in enumerate(Y):
             a, (hl, bl), (hr, br) = wide[i] / 2, left[i], right[i]
-            G.append([A(-a - bl * k, y, hl * z or SKIRT) for k, z in e] + [A(-a + .06, y, low), A(a - .06, y, low)] + [A(a + br * k, y, hr * z or SKIRT) for k, z in e[::-1]])
+            G.append([A(-a - bl * k, y, hl * z or SKIRT) for k, z in e] + [A(-a + min(.06, a * .3), y, deep[i]), A(a - min(.06, a * .3), y, deep[i])] + [A(a + br * k, y, hr * z or SKIRT) for k, z in e[::-1]])
         c = [*M.cols, M.floor, *M.cols[::-1]]
         for i in range(len(G) - 1):
             for j in range(len(c)): quad(m, G[i][j], G[i][j + 1], G[i + 1][j + 1], G[i + 1][j], c[j])
@@ -130,6 +130,9 @@ def shapes(K, S, p):
     def _(m): groove(m, wide(NAR, WID), [E] * 7, ramp(E, F, B), 3, ((3, 1), (5, 1)))
     @add('taper')
     def _(m): groove(m, wide(WID, NAR), [E] * 7, ramp(F, E, B), 4, ((1, 1), (3, 1)))
+    # Сход на нет: длина 1,5, дно поднимается к дороге, края сходятся и уходят под неё
+    @add('tip')
+    def _(m): groove(m, [NAR, NAR, .56, .4, .2, .03], [E, (.24, .42), (.2, .37), (.14, .28), (.07, .17), (.012, .08)], [E, (.25, .42), (.19, .36), (.13, .29), (.07, .17), (.012, .08)], 5, (), [.95, .75, .35, -.08, -.48, -.78], [S.M.low] * 2 + [S.M.low * k for k in (.85, .55, .2, -.3)])
     @add('dent')
     def _(m):
         for s in (1, -1): pit(m, [(s * 1.83 + x, y) for x, y in ((-.5, -3.3), (0, -4.1), (.5, -3.3), (.62, -1), (.62, 1.6), (.45, 3.3), (-.45, 3.3), (-.62, 1.6), (-.62, -1))], .42, .62, 3 + s, 5)

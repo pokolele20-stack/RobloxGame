@@ -3,7 +3,7 @@
  "kit": true,
  "look": "kit_crystal",
  "assetId": 75088282791422,
- "mark": "5838f07c4962",
+ "mark": "f512db845b9f",
  "slots": {
   "Rock": "#46338C",
   "RockD": "#2B1B60",
@@ -89,6 +89,21 @@
     ]
    },
    "tris": 221
+  },
+  "tr3_tip": {
+   "size": [
+    1.5,
+    0.55,
+    1.93
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 126
   },
   "tr3_dent": {
    "size": [

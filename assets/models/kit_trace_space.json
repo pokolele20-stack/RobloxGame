@@ -3,7 +3,7 @@
  "kit": true,
  "look": "kit_space",
  "assetId": 129311837135572,
- "mark": "2ff335136054",
+ "mark": "ec45299ff552",
  "slots": {
   "Rock": "#8F84E0",
   "RockL": "#CFC4FF",
@@ -96,6 +96,21 @@
     ]
    },
    "tris": 102
+  },
+  "tr8_tip": {
+   "size": [
+    1.92,
+    0.4,
+    1.73
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 130
   },
   "tr8_dent": {
    "size": [

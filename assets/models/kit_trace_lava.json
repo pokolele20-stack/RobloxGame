@@ -3,7 +3,7 @@
  "kit": true,
  "look": "kit_lava",
  "assetId": 76747698223264,
- "mark": "af7466d58810",
+ "mark": "597eb233db21",
  "slots": {
   "Ash": "#EADFDB",
   "AshD": "#B3A3AE",
@@ -83,6 +83,21 @@
     ]
    },
    "tris": 157
+  },
+  "tr6_tip": {
+   "size": [
+    1.49,
+    0.47,
+    1.73
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 150
   },
   "tr6_dent": {
    "size": [

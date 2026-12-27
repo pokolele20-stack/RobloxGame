@@ -3,7 +3,7 @@
  "kit": true,
  "look": "kit_snow",
  "assetId": 124739407265136,
- "mark": "e4d23e8f3da8",
+ "mark": "89074384ca4f",
  "slots": {
   "Snow": "#F6FAFF",
   "SnowB": "#B3D4F6",
@@ -88,6 +88,21 @@
     ]
    },
    "tris": 98
+  },
+  "tr1_tip": {
+   "size": [
+    1.5,
+    0.45,
+    1.73
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 70
   },
   "tr1_dent": {
    "size": [

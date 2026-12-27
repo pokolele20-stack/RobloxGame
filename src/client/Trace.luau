@@ -12,6 +12,7 @@ local Make = require(script.Parent.Make)
 local Path = require(script.Parent.Path)
 local Beast = require(script.Parent.Beast)
 local Spots = require(script.Parent.Spots)
+local Soil = require(script.Parent.Soil)
 local Models = ReplicatedStorage:WaitForChild("Models")
 
 local V3 = Vector3.new
@@ -24,8 +25,11 @@ local MELT = 0.6 -- за сколько он пропадает совсем
 local SLIP, CALM = 0.3, 0.2 -- с какого угла между полозом и ходом саней снег сгребает валом и при каком перестаёт
 local NEAR = 0.45 -- выше над дорогой колеи нет
 local GAP = 0.3 -- на гребне задок полозьев приподнят: выше этого колея рвётся, в разрыве пыль
+local HEEL = 0.5 -- сани легли на один полоз: нижний ещё режет дорогу, хотя задок чуть приподнят
+local TIP = 1.5 -- длина схода на нет: на концах колея сужается и дно поднимается к дороге
+local HOT = { { 0, Color3.fromHex("FF8A2B") }, { 0.35, Color3.fromHex("E8501E") }, { 0.8, Color3.fromHex("A3261F") }, { 1.25, Color3.fromHex("4A1F22") } } :: { { any } } -- жар в колее лавового мира: секунда после полоза и цвет
 local TOUCH = 0.1 -- подошва легла
-local HIGH = 0.22 -- выше над дорогой след уже не печатается
+local HIGH = 0.6 -- выше над дорогой след уже не печатается: тяжёлые и прыгуны до плит не достают, их стопа в самом низу ещё на 0,2–0,5 над дорогой
 local OVER = 1.13 -- во сколько раз отпечаток больше ступни
 
 -- Где полозья касаются дороги: сколько вбок от середины саней и задний край. Измерено по сеткам, studs.
@@ -40,15 +44,16 @@ local FOOT: { [string]: string } = {
 	frost_mammoth = "pad", grove_tortoise = "pad", candy_baku = "pad", toxic_hydra = "pad", void_tarasque = "pad",
 	candy_kraken = "tent", yeti_king = "foot", forest_leshy = "foot",
 }
-local SHAPES = { "rut", "skid", "grow", "taper", "dent", "paw", "hoof", "claw", "pad", "tent", "foot", "fist" }
-local DUST = { "FFFFFF", "6BBF4E", "E9DDFF", "FFE3A6", "FFD9EE", "4A3838", "8FD66A", "8E86D8" } -- пыль мира: рваное место на гребне
+local SHAPES = { "rut", "skid", "grow", "taper", "tip", "dent", "paw", "hoof", "claw", "pad", "tent", "foot", "fist" }
 
 -- Запас деталей одного назначения, по кругу. at: место следа без поправки на лепку, size: как растянут, id: какая на детали сетка.
-type Pool = { parts: { BasePart }, id: { string }, at: { CFrame }, k: { Vector3 }, now: { Vector3 }, zone: { number }, t: { number }, head: number, tail: number }
+type Pool = { parts: { BasePart }, id: { string }, at: { CFrame }, k: { Vector3 }, now: { Vector3 }, zone: { number }, t: { number }, head: number, tail: number, glow: { Part }?, heat: { number } }
 type Print = { p: Pool, i: number, at: Vector3, wide: number }
 type Foot = { rig: any, leg: any, wait: number, best: number, at: CFrame? }
 -- w и bank: каким полоз начал живой кусок (0 узко, 1 с валом) и с какой стороны вал.
-type Side = { x: number, n: number, on: boolean, from: Vector3, last: Vector3?, w: number, bank: number, fresh: boolean }
+-- fresh: первый кусок, перед ним лежит сход. back: прошлый кусок, его стык с живым ещё сглаживается.
+type Back = { p: Pool, k: number, i: number, a: Vector3, b: Vector3, bank: number }
+type Side = { x: number, n: number, on: boolean, from: Vector3, last: Vector3?, w: number, bank: number, fresh: boolean, tip: number?, back: Back? }
 
 local Trace = { on = false } -- on: в этом заезде следы печатаются
 local pools: { [string]: Pool } = {}
@@ -82,10 +87,10 @@ local function source(id: string): Src
 	end
 	return s
 end
-local function pool(key: string, id: string, count: number): Pool
-	local p = pools[key]
+local function pool(key: string, id: string, count: number, hot: boolean?): Pool
+	local p: Pool = pools[key]
 	if not p then
-		p = { parts = {}, id = {}, at = {}, k = {}, now = {}, zone = {}, t = {}, head = 0, tail = 1 }
+		p = { glow = nil :: { Part }?, parts = {}, id = {}, at = {}, k = {}, now = {}, zone = {}, t = {}, heat = {}, head = 0, tail = 1 }
 		pools[key] = p
 	end
 	if #p.parts < count then
@@ -97,6 +102,14 @@ local function pool(key: string, id: string, count: number): Pool
 			local part = one:Clone()
 			part.CFrame, part.Parent = AWAY, s.box
 			p.parts[i], p.id[i], p.now[i] = part, id, Vector3.one
+			if hot then
+				local strip = Instance.new("Part")
+				strip.Name, strip.Size, strip.CFrame = "Hot", V3(0.6, 0.05, LONG), AWAY
+				strip.Anchored, strip.CanCollide, strip.CanQuery, strip.CanTouch, strip.CastShadow = true, false, false, false, false
+				strip.Material, strip.Parent = Enum.Material.SmoothPlastic, folder
+				p.glow = p.glow or {};
+				(p.glow :: { Part })[i] = strip
+			end
 		end
 		model:Destroy()
 	end
@@ -130,6 +143,38 @@ local function take(p: Pool, shape: string, zone: number): number
 	dress(p, k, `tr{zone}_{shape}`)
 	p.at[k], p.t[k], p.zone[k] = AWAY, clock, zone
 	return k
+end
+-- Дно колеи в лаве: тонкая полоса без свечения, цвет меняется с возрастом. down: насколько след уже просел.
+local FLOOR = 0.03
+local function glow(p: Pool, k: number, zone: number, age: number, down: number)
+	local strip = p.glow and p.glow[k]
+	if not strip then
+		return
+	end
+	local last = #HOT
+	local live = zone == 6 and p.at[k] ~= AWAY and age < 1.5
+	if not live then
+		if p.heat[k] then
+			p.heat[k] = nil
+			put(strip, AWAY)
+		end
+		return
+	end
+	local i = 1
+	while i < last and age >= HOT[i + 1][1] do
+		i += 1
+	end
+	local a, b = HOT[i], HOT[math.min(last, i + 1)]
+	local step = math.floor(age * 16)
+	if p.heat[k] ~= step then
+		p.heat[k] = step
+		strip.Color = if i == last then a[2] else (a[2] :: Color3):Lerp(b[2], (age - a[1]) / (b[1] - a[1]))
+	end
+	local long = LONG * p.k[k].Z + 0.1
+	if math.abs(strip.Size.Z - long) > 0.05 then
+		strip.Size = V3(0.6, 0.05, long)
+	end
+	put(strip, p.at[k] * CFrame.new(0, FLOOR - down, 0))
 end
 local function lay(p: Pool, k: number, at: CFrame, scale: Vector3)
 	p.at[k], p.k[k], p.t[k] = at, scale, clock
@@ -222,7 +267,7 @@ local function print(foot: Foot): boolean
 		return false
 	end
 	local place = foot.at
-	if not place or foot.best > HIGH * big then
+	if not place or foot.best > (if rig.anim.hunter then 0.22 * big else HIGH) then
 		return true
 	end
 	local p0 = place.Position
@@ -274,42 +319,115 @@ local function groove(p: Pool, k: number, a: Vector3, b: Vector3, bank: number)
 		lay(p, k, CFrame.lookAt((a + b) / 2, b) * (if bank < 0 then TURN else CFrame.identity), V3(1, 1, dir.Magnitude / LONG))
 	end
 end
+-- Сход на нет от точки a в сторону dir. Над обрывом дороги нет, там он короче или его нет вовсе. k: переложить уже лежащий.
+local function tip(a: Vector3, dir: Vector3, k: number?): number?
+	local flat = V3(dir.X, 0, dir.Z)
+	if flat.Magnitude < 0.01 then
+		return k
+	end
+	for _, len in { TIP, TIP / 2 } do
+		local b = onto(a + flat.Unit * len)
+		if b and math.abs(b.Y - a.Y) < len then
+			local p = pools.tip
+			local n = k or take(p, "tip", zoneAt(a))
+			lay(p, n, CFrame.lookAt((a + b) / 2, b), V3(1, 1, (b - a).Magnitude / TIP))
+			return n
+		end
+	end
+	return k
+end
+-- Стык прошлого куска с живым ложится по дуге: на резком повороте ломаная видна сверху. Живой кусок растёт, стык едет вместе с ним и под конец встаёт на место.
+local function bend(side: Side, at: Vector3): Vector3
+	local o = side.back
+	if not o or o.i < o.p.tail or o.p.at[o.k] == AWAY then
+		return side.from
+	end
+	local mid = side.from * 0.5 + (o.a + at) * 0.25
+	local off = V3(mid.X - side.from.X, 0, mid.Z - side.from.Z)
+	local along = (side.from - o.a).Unit
+	off -= along * off:Dot(along) -- вдоль хода стык не ездит
+	mid = side.from + off
+	if (mid - o.b).Magnitude > 0.02 then
+		o.b = mid
+		local t = o.p.t[o.k]
+		groove(o.p, o.k, o.a, mid, o.bank)
+		o.p.t[o.k] = t
+	end
+	return o.b
+end
+-- Сани едут позже зверей: колея стирает отпечаток, на который легла.
+local function wipe(a: Vector3, b: Vector3)
+	local dir = b - a
+	local len = dir.Magnitude
+	if len < 0.01 then
+		return
+	end
+	dir /= len
+	for key, p in pools do
+		if string.sub(key, 1, 4) == "pet_" then
+			for i = p.tail, p.head do
+				local k = (i - 1) % #p.parts + 1
+				local at = p.at[k]
+				if at ~= AWAY then
+					local s = p.k[k] * source(p.id[k]).base
+					local off = at.Position - a
+					local go = off:Dot(dir)
+					if go > -s.Z / 2 and go < len + s.Z / 2 and (off - dir * go).Magnitude < 0.6 + 0.4 * s.X then
+						p.at[k] = AWAY
+						put(p.parts[k], AWAY)
+					end
+				end
+			end
+		end
+	end
+end
 -- Живой кусок под полозом: у каждой стороны свой, всегда сходится к полозу узким концом.
 local function live(side: Side, a: Vector3, b: Vector3)
 	local shape = form(side.w, 0, side.bank)
 	for _, name in { "rut", "grow", "taper" } do
 		local p = pools["live_" .. name]
 		if name == shape then
-			dress(p, side.n, `tr{zoneAt(b)}_{name}`)
+			local zone = zoneAt(b)
+			dress(p, side.n, `tr{zone}_{name}`)
 			groove(p, side.n, a, b, if side.w == 1 then side.bank else 1)
+			glow(p, side.n, zone, 0, 0)
 		elseif p.at[side.n] ~= AWAY then
 			p.at[side.n] = AWAY
 			put(p.parts[side.n], AWAY)
+			glow(p, side.n, 0, 0, 0)
 		end
 	end
 end
 local function settle(side: Side, b: Vector3, w: number, bank: number)
 	local shape = form(side.w, w, bank)
 	local p = pools[shape]
-	local a = side.from
-	groove(p, take(p, shape, zoneAt(b)), if side.fresh then a - V3(0, 0.5, 0) else a, b, if side.w + w > 0 then bank else 1)
+	local a = bend(side, b)
+	local k = take(p, shape, zoneAt(b))
+	local turn = if side.w + w > 0 then bank else 1
+	groove(p, k, a, b, turn)
+	side.back = { p = p, k = k, i = p.head, a = a, b = b, bank = turn }
 	side.from, side.w, side.bank, side.fresh = b, w, bank, false
 end
--- Полоз оторвался: живой кусок остаётся лежать как есть.
+-- Полоз оторвался: живой кусок остаётся лежать, впереди него сход на нет.
 local function lift(side: Side)
 	if side.on then
+		local o = side.back
 		if side.last and (side.last - side.from).Magnitude > 0.5 then
-			settle(side, side.last - V3(0, 0.5, 0), 0, side.bank) -- концом уходит в дорогу, а не обрубком
+			settle(side, side.last, 0, side.bank)
+			tip(side.from, side.from - (side.back :: Back).a)
+		elseif o then
+			tip(o.b, o.b - o.a)
 		end
 		for _, name in { "rut", "grow", "taper" } do
 			local p = pools["live_" .. name]
 			p.at[side.n] = AWAY
 			put(p.parts[side.n], AWAY)
+			glow(p, side.n, 0, 0, 0)
 		end
 	end
-	side.on, side.last = false, nil
+	side.on, side.last, side.back, side.tip = false, nil, nil, nil
 end
-local function runner(side: Side, at: Vector3, slip: number, look: Vector3)
+local function runner(side: Side, at: Vector3, slip: number)
 	if side.last and (at - side.last :: Vector3).Magnitude > 40 then
 		side.last = nil
 		lift(side) -- сани переставили
@@ -317,14 +435,17 @@ local function runner(side: Side, at: Vector3, slip: number, look: Vector3)
 	local last = side.last
 	side.last = at
 	if not side.on or not last then
-		-- Первый кусок хвостом уходит в дорогу: колея начинается не обрубком.
-		side.on, side.from, side.w, side.bank, side.fresh = true, at - look * long * 0.6, 0, 1, true
+		side.on, side.from, side.w, side.bank, side.fresh = true, at, 0, 1, true
 		last = at
 	end
+	wipe(last :: Vector3, at)
 	-- Полоз прошёл кусок целиком: он остаётся лежать, следующий начинается с этого стыка. В заносе куски вдвое короче.
 	local bank = if slip < 0 then -1 else 1
 	local wide = math.abs(slip) > (if side.w == 1 then CALM else SLIP) and (side.w == 0 or bank == side.bank)
 	local step = if wide or side.w == 1 or math.abs(slip) > 0.12 then long / 2 else long
+	if side.fresh then
+		side.tip = tip(side.from, side.from - at, side.tip) -- колея начинается не обрубком: сход смотрит назад
+	end
 	for _ = 1, 8 do
 		local far = at - side.from
 		if far.Magnitude < step then
@@ -335,7 +456,7 @@ local function runner(side: Side, at: Vector3, slip: number, look: Vector3)
 		local u = if a > 1e-6 then math.clamp((-b + math.sqrt(math.max(0, b * b - a * c))) / a, 0, 1) else 1
 		settle(side, last :: Vector3 + path * u, if wide then 1 else 0, if side.w == 1 then side.bank else bank)
 	end
-	live(side, if side.fresh then side.from - V3(0, 0.5, 0) else side.from, at)
+	live(side, bend(side, at), at)
 end
 
 -- Как след стареет. Сперва то, что видно с саней: первые полсекунды после шага (a от 0 до 1), потом пропадает совсем (u от 0 до 1).
@@ -353,7 +474,7 @@ local AGE: { { long: number, now: (a: number, t: number) -> (number, number, num
 	end, off = function(u) return 0.86 - 0.3 * u, 0.38 * (1 - u) + 0.03, 0.05 * u, 0 end },
 	{ long = 0.55, now = function(a) return 1 + 0.16 * a, 1 - 0.6 * a, 0 end, off = function(u) return 1.16 + 0.14 * u, 0.4 * (1 - u) + 0.02, 0.04 * u, 0 end }, -- песок стекает в лунку
 	{ long = 0.6, now = function(a) return 1 - 0.3 * ease(a), 1 + 0.15 * ease(a), 0 end, off = function(u) return 0.7 - 0.55 * u, 1.15 - 0.9 * u, 0.1 * u, 0 end }, -- глазурь смыкается
-	{ long = 0.6, now = function(a) return 1, 1, 0.075 * ease(a) end, off = function(u) return 1, 1, 0.075 + 0.6 * u * u, 0.12 * u end }, -- жар гаснет: дно уходит под корку, потом проседают плитки
+	{ long = 1.4, now = function(a) return 1, 1, 0.075 * ease(math.clamp((a - 0.65) / 0.35, 0, 1)) end, off = function(u) return 1, 1, 0.075 + 0.6 * u * u, 0.12 * u end }, -- жар гаснет: дно уходит под корку, потом проседают плитки
 	{ long = 0.55, now = function(a, t) return 1 - 0.1 * math.exp(-5 * t) * math.cos(24 * t), 1 + 0.55 * math.exp(-5 * t) * math.sin(24 * t) - 0.3 * a, 0 end, off = function(u) return 1 + 0.2 * u, 0.7 * (1 - u) + 0.03, 0.05 * u, 0 end }, -- слизь пружинит и растекается
 	{ long = 0.6, now = function(a) return 1 + 0.4 * a, 1 - 0.5 * a, 0 end, off = function(u) return 1.4 + 0.6 * u, 0.5 * (1 - u) + 0.02, 0.05 * u, 0 end }, -- круги расходятся
 }
@@ -369,12 +490,16 @@ local function melt(p: Pool, flat: boolean)
 			break
 		end
 		put(p.parts[k], AWAY)
+		glow(p, k, 0, 0, 0)
 		p.tail += 1
 	end
 	for i = p.tail, p.head do
 		local k = (i - 1) % #p.parts + 1
 		local way, age = AGE[p.zone[k]], clock - p.t[k]
 		local u = (age - LIFE) / MELT
+		if p.glow then
+			glow(p, k, p.zone[k], age, 0.075 * ease(math.clamp((age - 1.1) / 0.4, 0, 1)))
+		end
 		if u <= 0 and (age > way.long + 0.12 or way.long == 0 or (i + turn) % 2 == 0) or p.at[k] == AWAY or not seen(k) then
 			continue
 		end
@@ -394,7 +519,7 @@ end
 local function age()
 	for key, p in pools do
 		if not string.find(key, "live_", 1, true) then
-			melt(p, key == "rut" or key == "skid" or key == "grow" or key == "taper")
+			melt(p, key == "rut" or key == "skid" or key == "grow" or key == "taper" or key == "tip")
 		end
 	end
 end
@@ -408,7 +533,7 @@ end
 local function enter(zone: number)
 	world = zone
 	if powder then
-		powder.Color = ColorSequence.new(Color3.fromHex(DUST[zone]))
+		Soil.paint(powder, zone, 1.2)
 	end
 	preload(math.min(#Zones.list, zone + 1))
 end
@@ -421,7 +546,7 @@ function Trace.begin(party: any, guard: any, zone: number, v: number)
 		box.Name, box.Parent = "Trace", Rig.root
 		folder = box
 		dust = Make.anchor(AWAY, box)
-		powder = Make.emitter(dust :: BasePart, { color = Color3.new(1, 1, 1), size = 1.6, life = 0.5, speed = 6, spread = 60, smoke = true, gravity = 10 })
+		powder = Make.emitter(dust :: BasePart, { color = Color3.new(1, 1, 1), size = 1.6, life = 0.5, speed = 6, spread = 60, smoke = true, gravity = 14 })
 	end
 	Trace.on = true
 	preload(zone)
@@ -429,13 +554,14 @@ function Trace.begin(party: any, guard: any, zone: number, v: number)
 	long = LONG * math.clamp(v * PACE / LONG, 1, 2.8)
 	local rows = math.ceil((LIFE + MELT) / math.max(PACE, LONG / math.max(v, 53))) * 2 + 4
 	local w = `tr{zone}_`
-	pool("rut", w .. "rut", rows)
-	pool("skid", w .. "skid", if small then 10 else 30)
+	pool("rut", w .. "rut", rows, true)
+	pool("skid", w .. "skid", if small then 10 else 30, true)
+	pool("tip", w .. "tip", if small then 6 else 12)
 	for _, name in { "grow", "taper" } do
-		pool(name, w .. name, if small then 4 else 8)
+		pool(name, w .. name, if small then 4 else 8, true)
 	end
 	for _, name in { "rut", "grow", "taper" } do
-		local p = pool("live_" .. name, w .. name, 2)
+		local p = pool("live_" .. name, w .. name, 2, true)
 		p.at = { AWAY, AWAY }
 	end
 	pool("dent", w .. "dent", 2)
@@ -478,14 +604,16 @@ function Trace.update(dt: number, party: any, zone: number, jump: boolean)
 	local frame: CFrame = party.frame
 	local rear = (RUN[party.sled.id] or RUN.sled_start)[2]
 	local air = true
+	local tilt = frame.RightVector.Y
 	for i, side in sides do
 		local at = frame * V3(side.x, 0, rear)
 		local ground = onto(at)
 		local up = if ground then at.Y - ground.Y else 9
+		local gap = if tilt * side.x < -0.12 then HEEL else GAP
 		if ground and up < (if jump then NEAR else 2) then
 			air = false
 		end
-		if not ground or up > (if jump then NEAR else GAP) then
+		if not ground or up > (if jump then NEAR else gap) then
 			-- Гребень: полоз приподнят, но не взлетел. Колея рвётся, в разрыве снежная пыль.
 			if side.on and ground and not jump then
 				local d, e = dust :: BasePart, powder :: ParticleEmitter
@@ -497,12 +625,12 @@ function Trace.update(dt: number, party: any, zone: number, jump: boolean)
 		end
 		local slip = 0
 		-- Колея лежит на дороге, но за приподнятым полозом тянется: у края есть юбка вниз (лепка), щели не видно.
-		local on = ground + V3(0, math.clamp(up - 0.06, 0, 0.22), 0)
+		local on = ground + V3(0, math.clamp(up - 0.06, 0, gap - 0.08), 0)
 		if side.last then
 			local go = frame:VectorToObjectSpace(on - side.last :: Vector3)
 			slip = if go.Magnitude > 0.1 then math.atan2(go.X, -go.Z) else 0
 		end
-		runner(side, on, slip, frame.LookVector)
+		runner(side, on, slip)
 	end
 	if air then
 		high += dt
@@ -550,6 +678,10 @@ function Trace.clear()
 		for _, part in p.parts do
 			part.CFrame = AWAY
 		end
+		for k in p.heat do
+			(p.glow :: { Part })[k].CFrame = AWAY
+		end
+		table.clear(p.heat)
 		p.head, p.tail = 0, 1
 		table.clear(p.at)
 	end

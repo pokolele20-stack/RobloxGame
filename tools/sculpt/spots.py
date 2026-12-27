@@ -71,7 +71,7 @@ def spots(i, d):
         if n not in last: continue
         kids = [j for j, c in enumerate(names) if j == k or d['nodes'].get(c, {}).get('parent') == n and not re.match(r'(Leg|Arm).*\d$', c)]; Q = V[np.isin(W, kids)]
         if len(Q) < 6: continue
-        lo = Q[:, 1].min(); H = np.ptp(Q[:, 1]); F = Q[Q[:, 1] < lo + max(.12, min(.45 * H, .035 * size[1]))]; a, b = F.min(0), F.max(0); m = (a + b) / 2 - B[n]; feet[n] = [round(float(q), 2) + 0. for q in (m[0], lo - B[n][1], m[2], b[0] - a[0], b[2] - a[2])]
+        lo = Q[:, 1].min(); H = np.ptp(Q[:, 1]); F = Q[Q[:, 1] < lo + max(.12, min(.2 * H, .02 * size[1]))]; a, b = F.min(0), F.max(0); m = (a + b) / 2 - B[n]; feet[n] = [round(float(q), 2) + 0. for q in (m[0], lo - B[n][1], m[2], b[0] - a[0], b[2] - a[2])]
     return out, feet
 
 if __name__ == '__main__':
