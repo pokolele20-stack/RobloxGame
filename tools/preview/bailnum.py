@@ -60,6 +60,8 @@ for name in sys.argv[1:]:
         m = max([turn((B[i - 1][u][0].T @ B[i - 1][n][0]).T @ (B[i][u][0].T @ B[i][n][0])) for n, u in UP.items() if n in B[i] and u in B[i]] + [np.linalg.norm(np.array(F[i]['root']) - F[i - 1]['root']) / 4])
         run = run + 1 if m < .02 else 0
         if run > best: best, when = run, S[i]
+    G = {round(S[i], 2): p['miss'] for i, p in enumerate(F) if p.get('miss') is not None}
+    if G: print('  удару не хватило до цели:', ' '.join(f'{s}:{g:.2f}' for s, g in G.items() if .98 < s < 1.1 or 2.5 < s < 2.68))
     print(f'  поза стоит дольше всего {best * dt:.2f} с, к {when:.2f}')
     C = np.array([p['cam'][:3] for p in F]); d = np.diff(C, axis=0); j = np.linalg.norm(np.diff(d, axis=0), axis=1); W = [turn(M(F[i - 1]['cam'])[0].T @ M(F[i]['cam'])[0]) for i in range(1, len(F))]
     print(f'  камера: рывок до {j[1:].max():.2f} studs в {S[2 + int(j[1:].argmax())]:.2f}, поворот до {max(W[1:]):.3f} рад за кадр в {S[2 + int(np.argmax(W[1:]))]:.2f}')

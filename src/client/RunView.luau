@@ -71,6 +71,8 @@ local camPos: Spot?, camLook: Spot? = nil, nil
 local fov = 72
 local tall, away = 0, 0 -- на сколько камера поднята и отодвинута: звери растут с уровнем, и дорогу за ними иначе не видно
 local tape = Tape.new()
+-- Сколько раз кто спрыгивал к началу заезда: от этого зависит, как он сделает это сейчас. Запоминается на старте: по ходу сервер уже прибавит.
+local bails: { [number]: number } = {}
 local saved = false -- спасён: следующий кадр ленты начинается со спасения
 local held = 0 -- 0..1: сани пойманы, скользят и разворачиваются
 local skid = 0 -- сколько studs они ещё проедут
@@ -262,6 +264,9 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	sim = s
 	if pair then
 		Foe.begin(s)
+	end
+	for _, player in Env.players() do
+		bails[player.UserId] = (player:GetAttribute("Bails") :: number?) or player.UserId
 	end
 	TrackView.start(seed, intro, s.from, s.stop, if s.stop then (open :: number) + 1 else nil, if intro or guest then nil else GateFilm.fresh(s.from, s.stop), s.taken)
 	-- Первый заезд везёт взятая взаймы легендарная упряжка: видно, к чему идти.
@@ -745,7 +750,7 @@ local function hopOff(s: Sim.State)
 	end
 	if r and not Hop.on() then -- друг уже в прыжке: досматривает свой
 		local a = r.at
-		Hop.play({ kind = "drop", who = r.d, s = s, party = party, watch = true, pose = Film.flat({ hip = { a.hip, a.hip }, knee = { a.knee, a.knee }, arm = { a.arm + a.skew, a.arm - a.skew }, fold = a.fold, splay = a.splay, lean = a.lean, neck = a.neck, turn = a.turn, twist = a.twist }) })
+		Hop.play({ kind = "drop", who = r.d, s = s, party = party, watch = true, turn = bails[if PairView.active and not PairView.drive then PairView.id() or 0 else Env.player.UserId], pose = Film.flat({ hip = { a.hip, a.hip }, knee = { a.knee, a.knee }, arm = { a.arm + a.skew, a.arm - a.skew }, fold = a.fold, splay = a.splay, lean = a.lean, neck = a.neck, turn = a.turn, twist = a.twist }) })
 	end
 	camPos, camLook = nil, nil
 end

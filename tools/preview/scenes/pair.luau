@@ -5,6 +5,7 @@
 -- _tall, _low, _old (R6), _anim (AnimationConstraint), _gear (шляпа и рюкзак): тело обоих.
 -- _big: в упряжке самые крупные.
 -- _lag40: дорога 0,40 с в одну сторону.
+-- bail_..._roll, _belly, _back: какой из трёх уходов.
 -- drive: сцена и старт у каюра. film: сцена у пассажира. shots: броски. stun: пятый удар подряд. catch: поимка и Бо. wild: дикий зверь впереди. seat: сани сбоку.
 local arg = string.split("--ARG", "_")
 if not snap then local Sim = require(game.ReplicatedStorage.Shared.Sim) local old = Sim.new Sim.new = function(...) s = old(...) return s end end
@@ -79,6 +80,7 @@ do local Ui = mod("Ui") local old = Ui.button Ui.button = function(...) local b,
 Hud.init() Windows.init() PairView.init() Camp.build() mod("DuelHud").init()
 local pets, t = team(if table.find(arg, "big") then { "inferno_dragon:normal:9000", "void_tarasque:normal:9000", "yeti_king:normal:9000" } else { "storm_wolf:normal:200", "snow_markhor:normal:120" })
 State.set(state({ speed = math.max(9000, 2 * require(game.ReplicatedStorage.Shared.Zones).list[zone].need), pets = pets, team = t, runs = 9, sled = sled, sleds = { sled_start = true, [sled] = true }, best = 90000, settings = SEEN }))
+for k, name in { "roll", "belly", "back" } do if table.find(arg, name) then me.attrs.Bails, pal.attrs.Bails = 2 + k, 2 + k end end -- каким уходом спрыгивает: Bail
 local stats = State.data.stats
 mod("Controls").device = function() return "touch" end -- кнопка сама целится в середину зверя
 local hold -- держит отрыв
@@ -176,7 +178,7 @@ do
 		local at = act.who.root.Position
 		f.p = { list = list, root = { r3(at.X), r3(at.Y), r3(at.Z) }, road = Path3.frame(Path3.START_Z - at.Z, 0).Y, t = clock - act.at, hit = act.hit and clock - act.hit, kind = act.kind }
 		local sled = party3()
-		if sled and act.kind == "drop" then f.p.sled = { sled.frame:GetComponents() } f.p.clock = mod("Bail").clock() end -- для bailnum.py
+		if sled and act.kind == "drop" then f.p.sled = { sled.frame:GetComponents() } f.p.clock, f.p.miss = mod("Bail").clock(), mod("Bail").miss() end -- для bailnum.py
 	end
 end
 -- Глыба: тело друга, каюр, сковорода, сани и глыба для pannum.py.
@@ -250,6 +252,7 @@ elseif what == "beside" then
 	end
 	return done()
 elseif what == "bail" then
+	_G.Tint = true
 	-- Каюр спрыгивает с саней.
 	local tape, i = {}, 1
 	local near, guest = table.find(arg, "near") ~= nil, table.find(arg, "guest") ~= nil

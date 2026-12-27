@@ -114,6 +114,9 @@ local function close(player: Player)
 	active[player], P.trail[player] = nil, nil
 	player:SetAttribute("Running", false)
 	if run then
+		if run.sim.quit then -- по этому счёту и он, и друг в санях знают, как он спрыгнет в следующий раз (RunView)
+			player:SetAttribute("Bails", ((player:GetAttribute("Bails") :: number?) or player.UserId) % 3000 + 1)
+		end
 		Runs.Closed:Fire(player, run)
 	end
 end

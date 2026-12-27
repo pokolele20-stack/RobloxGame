@@ -24,7 +24,7 @@ local Bail = require(script.Parent.Bail)
 
 local Hop = {}
 -- who: кто прыгает, pose: как он сидел, watch: смотрит ли камера за ним, hit: друг врезался в хранителя.
-export type Options = { kind: string, who: Double.Double, pose: Film.Flat, s: Sim.State, party: any, watch: boolean, hit: (() -> ())? }
+export type Options = { kind: string, who: Double.Double, pose: Film.Flat, s: Sim.State, party: any, watch: boolean, turn: number?, hit: (() -> ())? }
 
 local V3, A = Vector3.new, CFrame.Angles
 local sin, cos, exp, pi, clamp = math.sin, math.cos, math.exp, math.pi, math.clamp
@@ -394,7 +394,7 @@ function Hop.play(o: Options)
 	if s.x * off > 9 and Guard.lead > 45 then
 		off = -off -- там уже край дороги, а хранитель ещё далеко
 	end
-	Bail.play(o, off)
+	Bail.play(o, off, o.turn or 0)
 end
 
 -- Каждый кадр, когда сани и хранитель уже стоят на своих местах. Один раз отдаёт true: сцена кончилась.

@@ -38,12 +38,12 @@ end
 Man.gone, Man.lump = gone, lump
 
 -- Куски снега: летят, один раз отскакивают и тают.
-type Bit = { part: BasePart, at: Vector3, v: Vector3, spin: Vector3, rot: CFrame, floor: number, t: number, life: number, size: Vector3, rel: CFrame }
+type Bit = { part: BasePart, at: Vector3, v: Vector3, spin: Vector3, rot: CFrame, floor: number, t: number, life: number, size: Vector3, rel: CFrame, pull: number }
 local bits: { Bit } = {}
-local function toss(part: BasePart, at: Vector3, v: Vector3, floor: number, life: number)
-	table.insert(bits, { part = part, at = at, v = v, spin = V3(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 16, rot = part.CFrame.Rotation, floor = floor, t = 0, life = life, size = part.Size, rel = CFrame.identity })
+local function toss(part: BasePart, at: Vector3, v: Vector3, floor: number, life: number, pull: number?)
+	table.insert(bits, { part = part, at = at, v = v, spin = V3(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 16, rot = part.CFrame.Rotation, floor = floor, t = 0, life = life, size = part.Size, rel = CFrame.identity, pull = pull or 90 })
 end
-function Man.chunks(at: Vector3, count: number, power: number, size: number, floor: number, tint: ((BasePart) -> ())?)
+function Man.chunks(at: Vector3, count: number, power: number, size: number, floor: number, tint: ((BasePart) -> ())?, pull: number?)
 	for i = 1, count do
 		local a = (i + math.random() * 0.7) / count * 2 * pi
 		local part = lump(size * (0.5 + math.random() * 0.7), CFrame.new(at) * A(math.random() * 6, math.random() * 6, 0))
@@ -51,14 +51,14 @@ function Man.chunks(at: Vector3, count: number, power: number, size: number, flo
 			tint(part)
 		end
 		local out = V3(cos(a), 0, sin(a))
-		toss(part, at + out * 0.6, out * power * (0.5 + math.random() * 0.6) + V3(0, power * (0.7 + math.random() * 0.6), 0), floor, 0.8 + math.random() * 0.5)
+		toss(part, at + out * 0.6, out * power * (0.5 + math.random() * 0.6) + V3(0, power * (0.7 + math.random() * 0.6), 0), floor, 0.8 + math.random() * 0.5, pull)
 	end
 end
 function Man.update(dt: number)
 	for i = #bits, 1, -1 do
 		local b = bits[i]
 		b.t += dt
-		b.v -= V3(0, 90 * dt, 0)
+		b.v -= V3(0, b.pull * dt, 0)
 		b.at += b.v * dt
 		local low = b.floor + b.size.Y * 0.32
 		if b.at.Y < low then
