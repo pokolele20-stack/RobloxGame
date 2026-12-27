@@ -24,6 +24,7 @@ local Hatch = require(script.Parent.Hatch)
 local Path = require(script.Parent.Path)
 local Leap = require(Shared:WaitForChild("Leap"))
 local Guard = require(script.Parent.Guard)
+local Arrive = require(script.Parent.Arrive)
 local Halt = require(script.Parent.Halt)
 local Gate = require(script.Parent.Gate)
 local GateFilm = require(script.Parent.GateFilm)
@@ -467,6 +468,7 @@ local function stop()
 	Rescue.clear()
 	Hud.bail(false)
 	Hud.skip(false)
+	Arrive.stop()
 	Guard.clear()
 	Giants.clear()
 	dropWild()
@@ -726,7 +728,7 @@ local function canBail(s: Sim.State): boolean
 	local far = s.d + 3 * s.v + 60
 	local next = Zones.list[s.zone + 1]
 	return phase == "ride" and not s.intro and not (PairView.active and not PairView.drive) and not Hop.on() and not s.swap and not Swap.on()
-		and s.d - s.from > 120 and tail <= 0 and not glide and not gate and not opening and (enterAt < 0 or clock - enterAt > 4)
+		and s.d - s.from > 120 and tail <= 0 and not glide and not gate and not opening and not Arrive.on and (enterAt < 0 or clock - enterAt > 4)
 		and not (next and next.start < far) and not (s.stop and s.stop < far) and not Hills.over(s.d, far) and not Giants.busy(2) and not Giants.shown()
 end
 Hud.bail_ = function()
@@ -961,6 +963,13 @@ end
 local TURN = 1.55 -- когда камера начинает возвращаться за сани
 local BACK = 0.8
 
+-- Рекорд хозяина саней: по нему решается, впервые ли этот мир.
+local function record(): number
+	local id = if PairView.active and not PairView.mine then PairView.id() else nil
+	local who = if id then game:GetService("Players"):GetPlayerByUserId(id) else Env.player
+	return if who then (who:GetAttribute("Best") :: number?) or 0 else math.huge
+end
+
 local function camera(dt: number, s: Sim.State)
 	local cam = Env.camera()
 	cam.CameraType = Enum.CameraType.Scriptable
@@ -972,6 +981,9 @@ local function camera(dt: number, s: Sim.State)
 		mine *= Fx.shakeOffset(dt)
 	else
 		mine, lens = PairView.view(dt, s, party, phase)
+		if mine then
+			mine, lens = Arrive.view(mine, lens, true)
+		end
 	end
 	if mine then
 		cam.CFrame, cam.FieldOfView = mine, lens
@@ -993,6 +1005,7 @@ local function camera(dt: number, s: Sim.State)
 	local pos: Spot = { d = -29 - away - danger * 26, x = s.x * (0.62 + danger * 0.38) - Guard.side * clear * danger, y = 24 + tall + danger * 6 + s.y * 0.35 }
 	local look: Spot = { d = 45 - tall * 0.35, x = s.x * 0.5, y = 1 - danger * 1 + s.y * 0.6 }
 	pos.x = Guard.keepOff(pos.d, pos.x)
+	Arrive.glance(s, look)
 	local wantFov = 60 + math.clamp((s.v - 60) / 140, 0, 1) * 8 + danger * 14 + (if s.nitro > 0 then 14 elseif s.boost > 0 then 7 else 0)
 	wantFov += Giants.camera(s.d, pos, look, wantFov)
 	-- Горка: в гору камера смотрит на сани и на гребень над ними, над обрывом нависает и открывает обзор, на скате догоняет.
@@ -1107,6 +1120,7 @@ local function camera(dt: number, s: Sim.State)
 	if back ~= at then
 		cam.CFrame, cam.FieldOfView = back, open
 	else
+		at, cam.FieldOfView = Arrive.view(at, cam.FieldOfView)
 		cam.CFrame = at * Fx.shakeOffset(dt)
 	end
 end
@@ -1236,12 +1250,19 @@ function RunView.update(dt: number)
 	elseif (phase == "caught" and clock < Guard.STRIKE + 0.2) or (phase == "ride" and enterAt >= 0 and clock - enterAt < TURN + Guard.pre) then
 		dt *= 0.45
 	end
-	if gate and phase == "ride" and not glide and s.d > Zones.list[gate].start + Guard.wait(s.v, gate) then
+	local arrival = if phase == "ride" then Arrive.prepare(s, real, record()) else nil -- мир, у дороги которого уже ждёт его хранитель
+	if gate and phase == "ride" and not glide and s.d > Zones.list[gate].start + (if arrival == gate then Arrive.FROM else Guard.wait(s.v, gate)) then
 		if tail > 0 then
 			tail = 0
 			Rescue.clear()
 			Dive.clear()
 		end
+		if arrival == gate then
+			Arrive.begin(s, gate, bigger, not (s.egg3 or s.foe or s.giant or s.swap or s.wild or Hop.on() or Swap.flying()))
+			gate, enterAt, Controls.tap = nil, -1, false
+		end
+	end
+	if gate and arrival ~= gate and phase == "ride" and not glide and s.d > Zones.list[gate].start + Guard.wait(s.v, gate) then
 		Guard.spawn(gate, bigger, s.lead)
 		gate, enterAt = nil, clock
 		swingSide = if s.x > 0 then -1 else 1
@@ -1251,7 +1272,7 @@ function RunView.update(dt: number)
 		TrackView.clearing(s.d + s.v * 0.5, s.d + s.v * 1.7 + 30, swingSide * 50, 26)
 	end
 	-- Кто падает с неба, сначала накрывает упряжку тенью: звери прижимаются, потом камера смотрит назад.
-	if gate and phase == "ride" and not glide then
+	if gate and arrival ~= gate and phase == "ride" and not glide then
 		local u = 1 - (Zones.list[gate].start + Guard.wait(s.v, gate) - s.d) / (math.max(s.v, 60) * Guard.OMEN * 0.9)
 		if u > 0 and Guard.omen(gate, s, math.min(u, 1)) then
 			party.cower = math.max(party.cower, 0.4 * math.min(u, 1))
@@ -1281,6 +1302,9 @@ function RunView.update(dt: number)
 		end
 	elseif phase == "ride" and PairView.active and (not PairView.drive or Swap.flying()) then
 		Controls.read()
+		if Controls.tap and Arrive.canSkip() then
+			Arrive.skip()
+		end
 		if opening then
 			opening:step(real, s, party) -- хозяин едет сзади, а ворота распахиваются перед ним впервые
 		end
@@ -1308,6 +1332,11 @@ function RunView.update(dt: number)
 		end
 		if opening then
 			dt *= opening:step(real, s, party)
+		end
+		dt *= Arrive.rate(s, real)
+		if Arrive.canSkip() and (Controls.tap or input.steer ~= 0 or input.jump or input.duck or input.nitro) then
+			Arrive.skip()
+			input.steer, input.jump, input.duck, input.nitro = 0, false, false, false
 		end
 		dt *= PairView.slow()
 		input.revive, saved = saved, false
@@ -1443,9 +1472,13 @@ function RunView.update(dt: number)
 		end
 		Guard.calm = Lessons.busy() or Giants.busy(1.8)
 		-- Выход хранителя идёт с обычной скоростью, даже когда сани замедлены.
-		Guard.chase(if enterAt >= 0 and clock - enterAt < TURN + Guard.pre then real else dt, s, phase == "start", if film then film.hold elseif phase == "hop" then Hop.hold() elseif gate then Zones.list[gate].start - 34 else nil)
+		if Arrive.on then
+			Arrive.update(real, s, party)
+		else
+			Guard.chase(if enterAt >= 0 and clock - enterAt < TURN + Guard.pre then real else dt, s, phase == "start", if film then film.hold elseif phase == "hop" then Hop.hold() elseif gate then Zones.list[gate].start - 34 else nil)
+		end
 	end
-	PairView.step(if phase == "start" then dt else real, s, party, phase, if wild and not wild.out then wild else nil, tail <= 0 and not gate and not opening and not glide)
+	PairView.step(if phase == "start" then dt else real, s, party, phase, if wild and not wild.out then wild else nil, tail <= 0 and not gate and not opening and not glide and not Arrive.on)
 	if Hop.update(real) then
 		if phase == "hop" then
 			if not theirs() then
@@ -1483,7 +1516,7 @@ function RunView.update(dt: number)
 		Hud.run(s, dt, phase == "start")
 		-- Ворота распахнулись: приборы не ложатся на морду хозяина, пока сани не проедут под ним и не выйдет новый хранитель.
 		local glad = opening ~= nil and opening.t >= 0
-		Hud.away(dt, phase == "ride" and (gate ~= nil or glad or enterAt >= 0 and clock - enterAt < TURN + Guard.pre + BACK * 0.5 or Giants.shown()))
+		Hud.away(dt, phase == "ride" and (gate ~= nil or glad or Arrive.away() or enterAt >= 0 and clock - enterAt < TURN + Guard.pre + BACK * 0.5 or Giants.shown()))
 		Hud.clear(phase == "ride" and glad and opening.t < 1.1)
 	end
 end

@@ -280,9 +280,15 @@ function Guard.spawn(index: number, big: number, lead: number?, open: boolean?)
 end
 
 -- Уже бежит: его привела сюда сцена. x: где он поперёк дороги, side: с какой стороны от саней держится.
-function Guard.join(lead: number, x: number, side: number)
+-- run: приземлился сбоку от саней и бежит с этой скоростью (Arrive).
+function Guard.join(lead: number, x: number, side: number, run: number?)
 	enter, begun, landed = 99, true, true
-	Guard.lead, Guard.x, Guard.side, sway = lead, x, side, 0
+	Guard.lead, Guard.x, Guard.side, sway = lead, x, side, if run and not Guard.center then side else 0
+	pace, vx, swayV = run or 0, 0, 0
+end
+-- Следующий хранитель, уже собранный: до своего выхода он может ждать у дороги.
+function Guard.next(index: number): Rig.Rig?
+	return if ahead and ahead.index == index then ahead.rig else nil
 end
 
 function Guard.roar(seconds: number)
