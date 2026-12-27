@@ -12,7 +12,7 @@ local AWAY = CF(0, -900, 0)
 -- Стоят и моргают. От хранителя опрокидываются обратно вниз головой, заворачиваются в крылья и качаются гроздью.
 local SEAT = { -5.3, 5.3, 0 } -- где кто на дуге, в мерках модели; маленькая посередине
 local CHORD, SOLO, BREAK, HOME = 0.35, 0.66, 1.15, 0.72
-local choir = { id = "choir", cast = { "arrive_bat", "arrive_bat", "arrive_bat" }, broad = 34, pace = 1.2, tall = 2.8, each = { 2.8, 2.8, 2.15 }, aside = 35, room = { 74, 34 } }
+local choir = { id = "choir", cast = { "arrive_bat", "arrive_bat", "arrive_bat" }, broad = 34, pace = 1.2, tall = 2.8, each = { 2.8, 2.8, 2.15 }, aside = 38, room = { 74, 34 } }
 function choir.set(c: any)
 	c.face = c.side * 2.45
 	for _, a in c.cast do

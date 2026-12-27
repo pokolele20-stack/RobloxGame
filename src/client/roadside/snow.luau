@@ -213,7 +213,7 @@ function scope.pose(c: any, dt: number)
 			a.pop += dt
 		end
 		local stuck = i == 4
-		if a.pop and not a.duck and (guard < 42 or c.hunted and eta < (if stuck then 1.0 else 0.62)) then
+		if a.pop and not a.duck and (guard < 42 or c.hunted and eta < (if stuck then 1.3 else 0.62)) then
 			a.duck = 0
 			Roadside.sound(if stuck then "boing" else "snow_out", 1.2 + i * 0.05, 0.4, far)
 		end
@@ -245,7 +245,7 @@ function scope.pose(c: any, dt: number)
 					a.slip += dt
 				end
 				local fit = ease(u / 0.16)
-				y = mix(0, -5.6, fit) + 0.56 * sin(u * 21) * fit
+				y = mix(0, -3.3, fit) + 0.56 * sin(u * 21) * fit
 				sway = 0.24 * sin(u * 15) * fit
 				nod, twist = -0.25 * fit, mix(see, 0.55 * sin(u * 12), fit)
 				shut, push, wave, jaw = fit, fit, 0, -0.45 * fit
