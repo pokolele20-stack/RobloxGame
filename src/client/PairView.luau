@@ -808,7 +808,7 @@ local function steer(dt: number, s: Sim.State, party: any, phase: string)
 	if r and not Hop.empty() then
 		local egg, way = Egg.glance()
 		local out = math.max(Sway.out(slip), Hop.glance())
-		Sway.driver(r, lurch, dt, s, party, { pose = if film and film.t < film.over then Film.driver(film) else Halt.driver(Guard.halt) or Pan.driver(), at = Halt.seat(Guard.halt), hug = dodge, cheer = cheer > 0 or Egg.joy(), calm = phase == "won" or phase == "gate", back = out, peek = if out > 0 then 0 else egg, side = if slip then slip.side elseif egg > 0 then way else 1 })
+		Sway.driver(r, lurch, dt, s, party, { pose = if film and film.t < film.over then Film.driver(film) else Halt.driver(Guard.halt) or Pan.driver(), at = Halt.seat(Guard.halt), hug = dodge, cheer = cheer > 0 or Egg.joy(), calm = phase == "gate", back = out, peek = if out > 0 then 0 else egg, side = if slip then slip.side elseif egg > 0 then way else 1 })
 	end
 end
 -- Сани рванули два раза подряд: друга выбросило за борт. side: с какой стороны.
@@ -970,7 +970,7 @@ function PairView.view(dt: number, s: Sim.State, party: any, phase: string): (CF
 	if f and phase == "start" then
 		local view, fov = Film.view(f)
 		return view * Fx.shakeOffset(dt), fov
-	elseif PairView.drive or phase ~= "ride" and phase ~= "won" then
+	elseif PairView.drive or phase ~= "ride" then
 		return nil, 0
 	end
 	local at, lensNow = shoulder(dt, s, party)

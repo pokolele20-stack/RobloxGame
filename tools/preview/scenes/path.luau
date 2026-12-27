@@ -1,4 +1,4 @@
--- Путь новичка на настоящем коде Main: path:1 — фильм и начало погони, path:2 — уроки до конца погони, path:3 — итог, лагерь, гнездо, вылупление, дорожка, path:4 — второй заезд и поимка.
+-- Путь новичка на настоящем коде Main: path:1 — начало игры и первые секунды погони, path:2 — уроки до пропасти, path:3 — падение йети, приезд, лагерь, гнездо, вылупление, дорожка, path:4 — второй заезд и поимка.
 -- Слова в запросе: phone — телефон 844×390, tablet — планшет 1024×768, ru — по-русски, night — полная луна снаружи.
 local arg = "--ARG"
 local part = tonumber(string.match(arg, "%d")) or 1
@@ -29,6 +29,8 @@ local n = 0
 local function snapshot(name, what)
 	n += 1
 	if what == "gui" then signs:ClearAllChildren() else drawSigns() end
+	local half = string.match(arg, "half(%d)") -- ответ облака не больше 4 МБ: half1, half2, half3 по шесть кадров
+	if half and math.ceil(n / 6) ~= tonumber(half) then return end
 	plain(`p{part}{tail}_{string.format("%02d", n)}_{name}`, what)
 end
 local Sim = require(Shared.Sim)
@@ -47,7 +49,8 @@ do
 --MAIN
 end
 local Controls = mod("Controls")
-local Film, Lessons = mod("Film"), mod("Lessons")
+if tail ~= "" then Controls.device = function() return "touch" end end -- на телефоне и планшете кнопки, а не клавиши
+local Intro, Lessons = mod("Intro"), mod("Lessons")
 local press = {}
 local auto = true
 -- Обычный новичок: рулит в проезд, на урок отвечает не сразу.
@@ -66,15 +69,15 @@ Controls.read = function()
 	return { steer = p.steer or Sim.toward(s, target), jump = p.jump or false, nitro = p.nitro or false }
 end
 local function step(sec, live) for _ = 1, math.max(1, math.floor(sec * 30 + 0.5)) do _G.Step(1 / 30) if live then task.wait(1 / 30) end end end
+local function past() local I = mod("Intro") I.skip() I.skip() while I.active do step(1 / 30) task.wait() end step(1.4) end -- два пропуска: сразу в погоню
 if part == 1 then
 	pose("sit")
 	local at = 0
-	for _, want in { 0.6, 2.4, 3.3, 5.0, 6.3, 7.6, 8.9, 10.3, 11.3, 12.6, 13.4, 14.2, 14.45, 14.8, 15.5, 16.9 } do step(want - at) at = want snapshot("film" .. math.floor(want * 100)) end
+	for _, want in { 0.3, 2.2, 3.9, 5.5, 9, 13, 19, 23, 25, 27.8, 30, 32, 34.6, 37.6, 39, 41, 43.4, 45 } do while at < want do step(0.5) task.wait() at += 0.5 end snapshot("film" .. math.floor(want * 100)) end
 elseif part == 2 then
 	pose("sit")
-	mod("Film").skip() step(1.4)
+	past()
 	-- Урок: доска висит, игрок думает полсекунды, потом нажимает.
-	auto = false
 	local busy = false
 	for i = 1, 2400 do
 		_G.Step(1 / 30)
@@ -82,22 +85,22 @@ elseif part == 2 then
 		if s.d > 200 and Lessons.busy() ~= busy then
 			busy = not busy
 			if busy then
-				step(0.5) snapshot("lesson" .. math.floor(s.d))
-				if s.d < 400 then step(1.6) snapshot("lesson" .. math.floor(s.d)) auto = true elseif s.d < 800 then press.jump = true step(0.5) snapshot("hop") else press.nitro = true step(0.35) snapshot("mush") end
+				auto = false step(0.5) snapshot("lesson" .. math.floor(s.d))
+				if s.d < 800 then press.jump = true step(0.5) snapshot("hop") else press.nitro = true step(0.35) snapshot("mush") end
 				auto = s.d < 600 or s.d > 990
 			elseif s.d < 600 then step(0.6) snapshot("after") end
 		end
 		if s.d > 990 then auto = true end
 		if s.d > 1130 and n < 8 then snapshot("rage") end
 		if s.d > 1500 and n < 9 then snapshot("ramp") end
-		if s.done then break end
+		if s.d > mod("IntroFall").FROM - 5 then break end
 	end
 else
 	pose("sit")
 	if part == 3 then
-		mod("Film").skip() step(1.4) auto = true
-		s.d = 1935
-		for _ = 1, 300 do if not RunView.active then break end _G.Step(1 / 30) task.wait(1 / 30) end
+		past() auto = true
+		s.d = mod("IntroFall").FROM - 5
+		for i = 1, 900 do if not RunView.active then break end _G.Step(1 / 30) if i % 30 == 0 and i > 90 and i < 240 or i % 90 == 0 then snapshot("fall") task.wait() end end
 		assert(not RunView.active, "первая погоня не кончилась")
 		-- Сервер прислал новое состояние вместе с итогом.
 		local few, two = team({ "frost_jerboa:normal:0", "leaf_pangolin:normal:0" })
@@ -105,8 +108,7 @@ else
 		local o = { intro = true, speed = 60, rate = 1, coins = 100, runs = 1, hatched = 0, pets = few, team = two, index = {}, nests = { { egg = "egg_snow", at = now - 1 } }, settings = settings }
 		State.set(state(o)) pose("stand")
 		hrp.CFrame = State.campSpawn() * CFrame.new(0, HIP - 4 + 0.35, 0)
-		step(0.7, true) snapshot("result")
-		gui.Over:FindFirstChildWhichIsA("Frame"):ClearAllChildren() Hud.quiet(false) step(0.4) snapshot("camp")
+		step(0.7, true) snapshot("camp")
 		local Plots = require(Shared.Plots)
 		-- Камера Roblox: 12,5 студа за спиной, чуть выше.
 		local function follow(yaw, pitch, zoom)
@@ -141,14 +143,14 @@ else
 		hrp.CFrame = Plots.mill(1) * CFrame.new(12, HIP - 0.4, -12) step(0.4) follow(-0.5) snapshot("gate")
 	else
 		-- Второй заход: фильма нет, сразу лагерь.
-		mod("Film").skip() step(1.4) RunView.stop()
+		past() RunView.stop()
 		local few, two = team({ "snow_markhor:normal:300", "frost_jerboa:normal:60", "leaf_pangolin:normal:60" })
 		State.set(state({ intro = true, speed = 240, rate = 10, coins = 160, runs = 1, hatched = 1, pets = few, team = two, settings = settings }))
 		WS:SetAttribute("Window", 8)
 		_G.Step(1 / 30) pose("sit") auto = true
 		task.spawn(Hud.run_)
 		for _ = 1, 20 do _G.Step(1 / 30) task.wait(1 / 30) end
-		assert(RunView.active and not Film.active, "второй заезд начался не так")
+		assert(RunView.active and not Intro.active, "второй заезд начался не так")
 		snapshot("start") step(0.9) snapshot("start") step(2) snapshot("ride") step(3) snapshot("ride")
 		s.lead, s.ghost = 26, 0 step(1.2) snapshot("near")
 		for _ = 1, 60 do if not s.caught then s.lead = 0.001 s.slow = 0.8 _G.Step(1 / 30) end end

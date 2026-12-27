@@ -29,7 +29,8 @@ local RunView = require(script.Parent.RunView)
 local Duel = require(script.Parent.Duel)
 local DuelHud = require(script.Parent.DuelHud)
 local DuelView = require(script.Parent.DuelView)
-local Film = require(script.Parent.Film)
+local Intro = require(script.Parent.Intro)
+local Kit = require(script.Parent.IntroKit)
 local PairView = require(script.Parent.PairView)
 local Hop = require(script.Parent.Hop)
 local Drill = require(script.Parent.Drill)
@@ -69,17 +70,18 @@ end)
 
 local starting = false
 -- Игрок остаётся в лагере: трасса и упряжка фильма убраны, камера снова за ним.
-local function stay(crew: any)
-	if crew then
-		crew:destroy()
+local function stay(launch: any)
+	if launch then
+		launch.crew:destroy()
+		Kit.undress(launch.dress)
 	end
 	RunView.stop()
 	Camp.far(true)
 	local cam = Env.camera()
 	cam.CameraType, cam.FieldOfView = Enum.CameraType.Custom, 70
 end
--- crew: упряжка из фильма, она же едет дальше.
-local function begin(r: any, crew: any)
+-- launch: чем кончилось начало игры (Intro): упряжка, место и скорость. Она же едет дальше.
+local function begin(r: any, launch: any)
 	if DuelView.active then
 		return -- пока сервер отвечал, друг согласился на гонку: её не трогаем
 	elseif r.ok then
@@ -94,16 +96,17 @@ local function begin(r: any, crew: any)
 			end)
 		else
 			Camp.far(false)
-			RunView.begin(true, r.data.seed, r.data.stats, nil, crew)
+			RunView.begin(true, r.data.seed, r.data.stats, nil, launch.crew)
+			RunView.join(launch)
 		end
 	else
-		stay(crew) -- сервер не ответил
+		stay(launch) -- сервер не ответил
 		Hud.toast(L.t("failed"))
 	end
 end
 -- world: из какого мира. Без него сервер берёт самый дальний, на который хватает «Скорости».
 local function startRun(world: number?)
-	if starting or Hud.training or RunView.active or Film.active or World.indoors then
+	if starting or Hud.training or RunView.active or Intro.active or World.indoors then
 		return
 	end
 	starting = true
@@ -199,21 +202,19 @@ end
 AdminPanel.race = Duel.open
 -- Админ пересматривает фильм первого входа: заезда после него нет.
 AdminPanel.film = function()
-	if starting or Hud.training or RunView.active or Film.active or World.indoors then
+	if starting or Hud.training or RunView.active or Intro.active or World.indoors then
 		return
 	end
 	Windows.close()
 	Camp.leave()
 	Hud.show(false)
-	Film.play(function(): any
-		return {}
-	end, function(_, crew: any)
-		stay(crew)
+	Intro.play(function(launch: any)
+		stay(launch)
 		Hud.show(true)
 	end)
 end
 Hud.train_ = function(uid: string)
-	if Snow.frozen() or starting or Hud.training or RunView.active or Film.active or World.indoors then
+	if Snow.frozen() or starting or Hud.training or RunView.active or Intro.active or World.indoors then
 		return
 	end
 	Windows.close()
@@ -222,7 +223,7 @@ Hud.train_ = function(uid: string)
 	Drill.start(uid)
 end
 Hud.mill_ = function(lesson: boolean?)
-	if Snow.frozen() or starting or Hud.training or RunView.active or Film.active or World.indoors then
+	if Snow.frozen() or starting or Hud.training or RunView.active or Intro.active or World.indoors then
 		return
 	end
 	Hud.closeResult()
@@ -233,7 +234,7 @@ end
 -- Новости не ложатся поверх фильма, тренировки, приборов заезда и доски урока.
 -- raw: в строке имя игрока, Roblox её не переводит.
 local function news(text: string, raw: boolean?)
-	if not RunView.active and not Film.active and not Hud.training then
+	if not RunView.active and not Intro.active and not Hud.training then
 		Hud.toast(text, true, nil, raw)
 	end
 end
@@ -242,7 +243,7 @@ Net.On("Run.Revive", RunView.revive)
 Net.On("Announce", function(info: any)
 	if info.kind == "yeti" then
 		news(if info.name then L.t("event_by", info.name) else L.t("event_on"), info.name ~= nil)
-		if not Film.active then
+		if not Intro.active then
 			Sound.play("roar")
 		end
 	elseif info.kind == "hatch" or info.kind == "tame" then
@@ -292,7 +293,7 @@ local calm = 0
 RunService.RenderStepped:Connect(function(real: number)
 	local dt = math.min(real, 0.1)
 	World.update(dt)
-	Film.update(dt)
+	Intro.update(dt)
 	RunView.update(dt)
 	DuelView.update(real)
 	if wasActive ~= RunView.active then
@@ -306,7 +307,7 @@ RunService.RenderStepped:Connect(function(real: number)
 	end
 	Camp.update(dt, not RunView.active and not Hud.training)
 	Yard.tick(dt)
-	if not RunView.active and not Film.active and not Hud.training then
+	if not RunView.active and not Intro.active and not Hud.training then
 		Hud.campUpdate(dt)
 		Windows.update()
 	end
@@ -319,7 +320,7 @@ RunService.RenderStepped:Connect(function(real: number)
 		Hud.dot("gifts", Windows.giftReady())
 		Ui.fit()
 		-- Свободен в лагере третью секунду подряд: новое объяснение или предложение, но не то и другое разом.
-		calm = if Hud.free() and not DuelHud.open() and not Guide.active() and not Hud.training and not Film.active and not RunView.active and not World.indoors and not player:GetAttribute("Training") then calm + 1 else 0
+		calm = if Hud.free() and not DuelHud.open() and not Guide.active() and not Hud.training and not Intro.active and not RunView.active and not World.indoors and not player:GetAttribute("Training") then calm + 1 else 0
 		if calm >= 3 and (Guide.tick() or Duel.tick() or Offer.tick()) then
 			calm = 0
 		end
@@ -365,9 +366,18 @@ else
 	while not Env.test and not player:HasAppearanceLoaded() and wait < 5 do
 		wait += task.wait()
 	end
-	Film.play(function(): any
-		return Net.Request("Run.Start")
-	end, begin)
+	-- Заезд просится заранее: к концу начала игры ответ уже здесь.
+	local reply: any = nil
+	task.spawn(function()
+		reply = Net.Request("Run.Start")
+	end)
+	body() -- пока ждали одежду, персонаж мог погибнуть
+	Intro.play(function(launch: any)
+		while not reply do
+			task.wait()
+		end
+		begin(reply, launch)
+	end)
 end
 if not Env.test then
 	Loading.close()
@@ -378,7 +388,7 @@ AdminPanel.init()
 player.CharacterAdded:Connect(function()
 	local root = body()
 	task.wait(0.2)
-	if not Film.active and not RunView.active then
+	if not Intro.active and not RunView.active then
 		root.CFrame = State.campSpawn()
 	end
 end)
