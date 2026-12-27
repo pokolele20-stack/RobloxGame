@@ -764,6 +764,28 @@ PART.magma_therizino = {
 }
 
 -- Птица-секретарь: старшина двора. Осматривает построение с горки, топчет воображаемую змею, на «смирно» раскрывает хохолок.
+-- Броненосец: роет, от каждого шороха голову в сугроб, а грибы на спине от испуга пылят.
+PART.shroom_armadillo = {
+	moves = {
+		{ "yard_dig", 0.3, 2.6, 1 }, { "yard_sniff", 6, 1.2, 0.9 }, { "yard_dig", 10.9, 1.3, 0.8, -1 }, { "yard_dig", 14.6, 1.8, 1, 1 }, { "shake", 30.6, 1.2, 1 }, { "yard_eat", 36.4, 3.2, 0.9, 1 }, { "yard_sniff", 43.2, 1.1, 0.8 }, { "yard_lie", 44.4, 4.4, 0.8, 1 },
+	},
+	look = PART.imp.look,
+	raw = function(t: number, w: number, out: { [string]: Vector3 })
+		-- Спрятался: морда в снегу, хвост торчит и дрожит.
+		local hide = (hill(t, 16.7, 16.95, 19.2, 19.5) + hill(t, 27, 27.2, 30.2, 30.5)) * w
+		local live = 1 - hide
+		out.Chest = V3(0.04 * sin(t * 1.7) * live - 0.22 * hide, 0.06 * sin(t * 0.8) * live, 0)
+		out.Head = V3(0.07 * sin(t * 1.9) * live - 0.95 * hide, 0.12 * sin(t * 1.1) * live, 0.05 * hide * sin(t * 30))
+		out.Tail1 = V3(0.06 * sin(t * 1.6) + 0.5 * hide, 0.18 * sin(t * 1.4) * live + 0.3 * hide * sin(t * 15), 0)
+		out.Tail2 = V3(0.05 * sin(t * 1.6 - 0.7) + 0.25 * hide, 0.2 * sin(t * 1.4 - 0.8) * live + 0.25 * hide * sin(t * 15 - 0.8), 0)
+		local ear = 0.12 * sin(t * 2.2) + 0.5 * hide
+		out.EarL, out.EarR = V3(ear + 0.3 * max(0, sin(t * 0.9)) ^ 12, 0, 0), V3(ear + 0.3 * max(0, sin(t * 1.1 + 2)) ^ 12, 0, 0)
+		out.Jaw = V3(-0.12 * max(0, sin(t * 1.3)) ^ 6 * live, 0, 0)
+	end,
+	hello = { { "crouch", 0.3, 1.2, 0.8 }, { "yard_sniff", 1.7, 1.4, 1 }, { "yard_wag", 3.4, 1.6, 0.8 } },
+	watch = { { "yard_sniff", 1.6, 1.2, 0.8 }, { "yard_dig", 4, 1.6, 0.7 }, { "crouch", 7, 1.2, 0.7 } },
+	cues = { { 0.5, "dig", 1 }, { 1.7, "dig", 0.8 }, { 11, "dig", 0.7 }, { 14.8, "dig", 1 }, { 16.95, "thud", 0.4 }, { 20.1, "thud", 0.4 }, { 27.2, "thud", 0.4 }, { 37.2, "chomp" }, { 38.8, "chomp" } },
+}
 PART.dune_secretary = {
 	moves = {
 		{ "yard_doze", 47.6, 8, 0.8, 1 }, { "yard_preen", 6.4, 2.6, 1, 1 }, { "look", 14.9, 1.2, 0.9, 1 }, { "look", 16.4, 1.2, 0.9, -1 }, { "howl", 17.8, 1.8, 0.7, 1 }, { "bow", 30.6, 1.2, 0.7, 1 },
@@ -786,6 +808,37 @@ PART.dune_secretary = {
 	hello = { { "bow", 0.4, 1, 0.5, 1 }, { "tilt", 1.8, 1.4, 1, 1 } },
 	watch = { { "look", 1.8, 1.2, 0.8, 1 }, { "tilt", 4.4, 1.2, 0.9, -1 }, { "yard_preen", 7, 2, 0.7 } },
 	cues = { { 14.4, "thud", 0.6 }, { 21.15, "thud", 0.6 }, { 28.25, "skid" }, { 38, "peck" }, { 40.1, "peck" }, { 18.3, "gust", 0.6 } },
+}
+
+-- Феникс: спит углём у костра, на горке раскрывается на весь двор, а погоню кончает взмахом.
+PART.phoenix = {
+	moves = {
+		{ "yard_doze", 47.6, 8, 0.8, 1 }, { "yard_preen", 6.4, 2.6, 1, 1 }, { "look", 14.9, 1.2, 0.9, 1 }, { "howl", 17.4, 2.2, 0.9, 1 }, { "bow", 30.6, 1.4, 0.8, 1 }, { "yard_preen", 36.9, 2.6, 1, -1 }, { "shake", 40, 1.2, 0.9 }, { "yard_preen", 45, 2.2, 0.8, -1 },
+	},
+	look = PART.chief.look,
+	raw = function(t: number, w: number, out: { [string]: Vector3 })
+		local leap = hill(t, 13.9, 14.1, 14.7, 15.3) + hill(t, 20.6, 20.8, 21.2, 21.8)
+		local glory = hill(t, 17.5, 17.9, 19.4, 20.2) + 0.8 * hill(t, 28.4, 28.7, 29.4, 30.1)
+		local open = clamp(leap + glory, 0, 1) * w
+		local shut = 1 - open
+		for side, s in { L = 1, R = -1 } :: { [string]: number } do
+			out[`Wing{side}1`] = V3(0, -0.3 * glory * w * s, (0.5 * shut + 0.03 * sin(t * 2) + 0.35 * leap * w * sin(t * 15)) * s)
+			out[`Wing{side}2`] = V3(0, (0.6 * shut - 0.25 * glory * w) * s, (0.7 * shut + 0.03 * sin(t * 2 - 0.5) + 0.3 * leap * w * sin(t * 15 - 0.6)) * s)
+			out[`Wing{side}3`] = V3(0, (0.5 * shut - 0.15 * glory * w) * s, (1.0 * shut + 0.03 * sin(t * 2 - 1) + 0.25 * leap * w * sin(t * 15 - 1.2)) * s)
+		end
+		-- Хвост: пять языков пламени, каждый со своим запаздыванием.
+		for i, name in { "A", "B", "C" } do
+			local lick = 0.07 * sin(t * 1.9 - 0.5 * i)
+			out[`Tail{name}L1`] = V3(lick - 0.15 * open, 0.14 * open, 0.04 * sin(t * 1.3 - i))
+			out[`Tail{name}R1`] = V3(0.07 * sin(t * 1.9 - 0.5 * i - 0.9) - 0.15 * open, -0.14 * open, -0.04 * sin(t * 1.3 - i))
+		end
+		out.Tail = V3(0.05 * sin(t * 1.9) - 0.2 * open, 0.06 * sin(t * 1.1), 0)
+		out.Head = V3(0.12 * glory * w, 0, 0.03 * sin(t * 1.1))
+		out.Jaw = V3(-0.45 * hill(t, 17.7, 17.9, 18.8, 19.1) * w, 0, 0)
+	end,
+	hello = { { "bow", 0.4, 1, 0.5, 1 }, { "tilt", 1.8, 1.4, 1, 1 } },
+	watch = { { "look", 1.8, 1.2, 0.8, 1 }, { "tilt", 4.4, 1.2, 0.9, -1 }, { "yard_preen", 7, 2, 0.7 } },
+	cues = { { 14.1, "gust", 0.8 }, { 14.9, "thud", 0.6 }, { 17.9, "gust", 0.8 }, { 20.8, "gust", 0.8 }, { 21.15, "thud", 0.6 }, { 28.5, "gust", 0.8 } },
 }
 
 -- Мяч: катится и замедляется. Толкают его на ходу, поэтому секунды те же, что в пути непоседы.

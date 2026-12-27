@@ -21,7 +21,7 @@ me.attrs.Best, me.attrs.Rebirths, me.attrs.Home = BEST, REB, "storm_wolf:normal:
 if string.find(arg, "_solo") then me.attrs.Home = "" end
 local others = string.match(arg, "_g(%u+)") -- _gNM: во дворе живут другие, по букве на вид
 if others then
-	local names = { N = "frost_narwhal", M = "frost_mammoth", K = "snow_markhor", P = "leaf_pangolin", T = "grove_tortoise", S = "spirit_stag", J = "frost_jerboa", W = "storm_wolf", B = "moss_shoebill", L = "sun_lion", D = "night_panther", Q = "celestial_qilin", A = "dune_ammit", U = "candy_baku", Y = "yeti_king", R = "lava_babirusa", E = "ember_tarsier", O = "sand_moloch", I = "crystal_dimetrodon", V = "void_tarasque", H = "magma_therizino", C = "dune_secretary" }
+	local names = { N = "frost_narwhal", M = "frost_mammoth", K = "snow_markhor", P = "leaf_pangolin", T = "grove_tortoise", S = "spirit_stag", J = "frost_jerboa", W = "storm_wolf", B = "moss_shoebill", L = "sun_lion", D = "night_panther", Q = "celestial_qilin", A = "dune_ammit", U = "candy_baku", Y = "yeti_king", R = "lava_babirusa", E = "ember_tarsier", O = "sand_moloch", I = "crystal_dimetrodon", V = "void_tarasque", H = "magma_therizino", C = "dune_secretary", Z = "shroom_armadillo", X = "phoenix" }
 	me.attrs.Home = string.gsub(others, "%u", function(c) return names[c] .. ":normal:10," end)
 end
 me.UserId = 1
@@ -33,7 +33,7 @@ local base = Plots.frame(1)
 real:PivotTo(base * CFrame.new(if view == "chase" then -12 else 3, 3.4, 44) * CFrame.Angles(0, math.pi, 0))
 real.HumanoidRootPart.Anchored = true
 local cam = WS.CurrentCamera
-local VIEW = { eye = { V3(1.5, 6.5, 33), V3(-3, 5.2, 74), 74 }, over = { V3(30, 27, 41.5), V3(-7, 0, 78), 72 }, stop = { V3(1, 10, 31), V3(1, 3.5, 60), 60 }, wide = { V3(8, 17, 41), V3(-3, 2.5, 72), 72 }, fire = { V3(-6, 8, 44), V3(12, 5, 66), 55 }, hill = { V3(-2, 7, 66), V3(18, 9, 94), 58 }, jump = { V3(-24, 13, 60), V3(4, 6, 20), 68 }, trip = { V3(-6, 9, 47), V3(18, 4, 74), 64 }, side = { V3(33, 11, 46), V3(-6, 4, 66), 60 }, top = { V3(0, 95, 73), V3(0, 0, 74), 50 }, gate = { V3(3, 9.5, 28), V3(0, 6, 60), 70 } }
+local VIEW = { far = { V3(6, 15, 0), V3(-2, 5, 72), 60 }, eye = { V3(1.5, 6.5, 33), V3(-3, 5.2, 74), 74 }, over = { V3(30, 27, 41.5), V3(-7, 0, 78), 72 }, stop = { V3(1, 10, 31), V3(1, 3.5, 60), 60 }, wide = { V3(8, 17, 41), V3(-3, 2.5, 72), 72 }, fire = { V3(-6, 8, 44), V3(12, 5, 66), 55 }, hill = { V3(-2, 7, 66), V3(18, 9, 94), 58 }, jump = { V3(-24, 13, 60), V3(4, 6, 20), 68 }, trip = { V3(-6, 9, 47), V3(18, 4, 74), 64 }, side = { V3(33, 11, 46), V3(-6, 4, 66), 60 }, top = { V3(0, 95, 73), V3(0, 0, 74), 50 }, gate = { V3(3, 9.5, 28), V3(0, 6, 60), 70 } }
 local ready = false
 local function lens()
 	if view == "pet" and ready then return end
