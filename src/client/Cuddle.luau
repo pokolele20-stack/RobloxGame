@@ -420,7 +420,8 @@ function Cuddle.step(c: Scene, dt: number)
 		at = V3(at.X, max(at.Y, base.Y + of.paw * S * (1 + 0.7 * v.low), base.Y - nose), at.Z)
 		local onFoot = b[2] == "s" and (b == e or e.stay)
 		c.touch[name] = onFoot and not (more and more.move and more.move.Y > 0.02)
-		l.post = clamp((l.post or (if onFoot then 1 else 0)) + (if onFoot then 1 else -1) * c.dt * 7, 0, 1)
+		local flat = b[2] == "s" and e[2] == "s"
+		l.post = clamp((l.post or (if flat then 1 else 0)) + (if flat then 1 else -1) * c.dt * 7, 0, 1)
 		-- Стоящая лапа не тянется дальше своей длины: отрывает пятку и катится на пальцы.
 		if onFoot then
 			local from = (d.at[l.up] * l.joint).Position

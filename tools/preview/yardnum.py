@@ -7,12 +7,13 @@ def M(k): a=np.array(k); return a[3:].reshape(3,3),a[:3]
 B=M(F[0]['base']); roles=sorted(F[0]['pets'])
 UP={}
 import pathlib
-ids={'chief':'storm_wolf','guard':'moss_shoebill','imp':'frost_jerboa','visit':__import__('os').environ.get('VISIT','snow_markhor')}
+env=__import__('os').environ.get
+ids={'chief':env('CHIEF','storm_wolf'),'guard':env('GUARD','moss_shoebill'),'imp':env('IMP','frost_jerboa'),'visit':env('VISIT','snow_markhor')}
 for r in roles: UP[r]={k:v.get('parent') for k,v in json.load(open(f'assets/models/{ids[r]}.json'))['nodes'].items()}
 ang=lambda R:np.arccos(np.clip((np.trace(R)-1)/2,-1,1))
 for r in roles:
     P=[{k:M(v) for k,v in f['pets'][r][0].items()} for f in F]; C=[f['pets'][r][1] for f in F]
-    legs=[b for b in P[0] if b.startswith('Leg') and b.endswith('3')]
+    legs=[b for b in P[0] if b.startswith('Leg') and (b.endswith('3') or b.endswith('2') and b[:-1]+'3' not in P[0])]
     out=[]
     for b in legs:
         y=np.array([p[b][1][1] for p in P]); xz=np.array([p[b][1][[0,2]] for p in P]); 
