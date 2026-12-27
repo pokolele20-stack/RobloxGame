@@ -52,7 +52,7 @@ end
 local SEAT: { [string]: { number } } = {
 	sled_start = { 0, -0.2, -1.43, -0.3, 2 }, sled_husky = { 0.4, 1.1, -1.77, -1.2, 2 }, sled_moss = { 0.7, 0.1, -1.76, -0.4, 2.92 }, sled_crystal = { 0, 0, -1.09, -0.2, 2.18 },
 	sled_sun = { 0, 0, -1.68, -0.2, 2.22 }, sled_candy = { 0, -0.1, -0.77, 0.2, 2.62 }, sled_lava = { 0.5, 0.4, -1.45, 0, 1.79 }, sled_shroom = { -0.2, 0.2, -0.87, 0, 1.92 },
-	sled_comet = { 0.4, 0, -1.55, 0, 1.61 }, sled_yeti = { 0, -0.4, -0.98, 0.4, 2.99 }, sled_aurora = { 0.7, 0.3, -1.78, -0.2, 3.71 }, sled_drakkar = { 0.3, 0.2, -1.27, 0, 1.31 },
+	sled_comet = { -0.55, 0.75, -1.45, 0, 1.61 }, sled_yeti = { 0, -0.4, -0.98, 0.4, 2.99 }, sled_aurora = { 0.7, 0.3, -1.78, -0.2, 3.71 }, sled_drakkar = { 0.3, 0.2, -1.27, 0, 1.31 },
 }
 -- У этих саней сзади веер, рога или кристаллы выше друга: камера, которая смотрит с носа назад, поднимается и отходит вбок, чтобы не идти сквозь них.
 local CREST: { [string]: number } = { sled_aurora = 2, sled_yeti = 3, sled_crystal = 3, sled_drakkar = 2.4 }
@@ -621,12 +621,14 @@ local function propped(m: Me, side: number, put: (string, string, Vector3, numbe
 	if not own or t < own[1][2] or not m.c.pal.knees then
 		return false
 	end
+	local on = not (m.berth and m.berth.perch)
 	for i, p in own do
 		if t >= p[2] and t < p[3] then
+			on = true
 			put(if (p[1] == "near") == (side < 0) then "LF" else "RF", "prop" .. i, over(side, p[4]), p[6] or 0.2, p[7] or 1.05, over(side, p[5]))
 		end
 	end
-	return true
+	return on
 end
 -- Ноги на санях. Для ловли над головой вскакивает на уступ задка, для хвата одна остаётся на уступе, другая упирается в борт.
 local function stand(m: Me, root: CFrame)
@@ -645,7 +647,7 @@ local function stand(m: Me, root: CFrame)
 			local face_ = m.berth.sole and m.berth.sole[key]
 			up = if face_ and (m.mode == "roll" or m.mode == "grab") then over(s_, face_.Unit) else up
 		end
-		Kit.hold(c, limb, key, root * at, { up = root:VectorToWorldSpace(up or V3(0, 1, 0)), soft = soft, lift = lift, out = string.find(key, "prop", 1, true) == 1 })
+		Kit.hold(c, limb, key, root * at, { up = root:VectorToWorldSpace(up or V3(0, 1, 0)), soft = soft, lift = lift, free = key == "lift" and m.mode == "catch", out = string.find(key, "prop", 1, true) == 1 })
 	end
 	if not c.pal.knees and (m.how == 2 or m.how == 3) and (m.mode == "air" or m.mode == "catch") then
 		return -- R6 складывается пополам и поддаёт ногой сидя
@@ -653,12 +655,22 @@ local function stand(m: Me, root: CFrame)
 	if propped(m, if m.mode == "roll" or m.mode == "grab" then side else -m.way, put) then
 		return
 	end
-	local last = if m.how == 1 then 0.86 elseif m.how == 2 then 1 else 0.92
-	if m.how < 4 and (m.mode == "air" and m.arc > 0.42 or m.mode == "catch" and m.t < last) then
+	local perch = m.berth and c.pal.knees and m.berth.perch
+	if perch and (m.mode == "hold" or m.mode == "grab" or (m.mode == "air" or m.mode == "catch") and (m.how < 4 or m.mode == "catch" and m.t > 1)) then
+		-- Под этим местом саней нет: стоит и сидит, упираясь стопами в две дуги по бокам.
+		for i, limb in { "LF", "RF" } do
+			if not (m.how == 3 and (i == 1) == (m.way > 0) and (m.mode == "air" and m.arc > 0.72 or m.mode == "catch" and m.t < 0.5)) then
+				put(limb, "perch", V3((i * 2 - 3) * perch.X, perch.Y, perch.Z), 0.25, 0.35)
+			end
+		end
+		return
+	end
+	local last = if m.how == 1 then 0.94 elseif m.how == 2 then 1 else 0.92
+	if m.how < 4 and (m.mode == "air" and m.arc > 0.42 or m.mode == "catch" and m.t < last + 0.17) then
 		for i, limb in { "LF", "RF" } do
 			local knee = m.how == 3 and (i == 1) == (m.way > 0) and (m.mode == "air" and m.arc > 0.72 or m.mode == "catch" and m.t < 0.5) -- этим коленом он отбивает
-			if not knee and (i == 1 or m.mode == "catch" or m.arc > 0.48) then
-				local up = if m.mode == "air" then m.arc < 0.5 + 0.06 * i else m.t > last - 0.2 + 0.04 * i -- вставая, переносит стопу над краем, садясь, свешивает за него
+			if not knee and (i == 1 or m.mode == "catch" or m.arc > 0.48) and (m.mode == "air" or m.t < last + 0.17 * (i - 1)) then
+				local up = if m.mode == "air" then m.arc < 0.5 + 0.06 * i else m.t > last - 0.2 + 0.17 * (i - 1) -- вставая, переносит стопу над краем, садясь, свешивает за него: сперва одну, потом другую
 				local x = (i * 2 - 3) * 0.48
 				-- Вес повёл в сторону: переступил.
 				local aside = m.mode == "catch" and m.t > 0.2 and (i == 2) == (m.way < 0)
