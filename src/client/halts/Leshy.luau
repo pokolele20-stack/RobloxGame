@@ -510,12 +510,11 @@ return function(T: any): any
 	end
 
 	function way.leave(h: any)
-		for k, w in h.roots or {} do
-			for _, p in if (ROOT[k].z :: number) > 0 then w.list else {} do
-				p.Transparency = 1
-			end
-			for _, p in if (ROOT[k].z :: number) > 0 then w.leaf else {} do
-				p.Transparency = 1
+		for _, w in h.roots or {} do
+			for _, list in { w.list, w.leaf } do
+				for _, p in list do
+					p.Transparency = 1
+				end
 			end
 		end
 	end

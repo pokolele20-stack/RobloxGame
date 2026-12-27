@@ -618,6 +618,10 @@ function Guard.catch(dt: number, t: number, s: Sim.State, d: number, party: any,
 		pit:step(dt)
 	end
 	if Guard.halt then
+		if pit and s.d > hole + 70 then -- камера ушла вбок: воронка далеко позади, а деталей в ней сотня
+			pit:destroy()
+			pit = nil
+		end
 		Guard.x, vx, sway, swayV, mood = s.x, 0, 0, 0, "pin"
 		Guard.at = Guard.halt:hold(dt, t, d, s.x, party)
 		Guard.lead = d - (Path.START_Z - Guard.at.Position.Z)

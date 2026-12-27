@@ -422,6 +422,9 @@ local function film(dt: number)
 	if t < 0.8 and guard then
 		local k = Fall.kind(guard.rig).near or 1
 		x, z, ay = x * k, z * k, ay + 12 * (k - 1)
+		if Guard.halt then -- сани стоят у него в лапах: видны целиком, с полозьями
+			x, z, ay = x * 1.25, z * 1.25, ay - 4
+		end
 	end
 	if shot.back and guard and #guard.path > 0 then
 		local rest = guard.path[#guard.path][4]

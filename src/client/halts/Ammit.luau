@@ -177,6 +177,7 @@ return function(T: any): any
 	local way = {
 		back = 5, zoom = 1, fight = { drag = 0.35, sit = 0.25, nose = 0.02, turn = 0.35, sled = 0.8 }, takes = #TAKE, deep = hex("A8743A"),
 		spine = {} :: any,
+		bare = true, -- вал перед носом не нужен: там волна
 		grain = { { "Wedge", V3(1, 0.7, 1.2), "E8C27A" }, { "Ball", V3(0.8, 0.8, 0.8), "F2D79A" }, { "CornerWedge", V3(1, 0.8, 1), "C99B55" }, { "Cylinder", V3(0.22, 0.9, 0.9), "FFD24A" }, { "Block", V3(0.9, 0.5, 0.6), "D8A85C" } } :: any,
 		eye = { { 0, 42, 8, 5 }, { 0.2, 48, 7, 5 }, { TOUCH, 46, 8, 5 }, { 0.66, 41, 9, 6 }, { 0.95, 37, 9.5, 8 }, { STOP - 0.05, 28, 9.5, 12 }, { STOP + 0.4, 21, 11, 17 }, { STOP + 1, 17.5, 12.5, 20 } },
 		aim = { { 0, 0, 16, -18 }, { 0.2, 0, 19, -16 }, { TOUCH, 0, 16, -11 }, { 0.66, 0, 14.5, -8 }, { 0.95, 0, 14, -6 }, { STOP - 0.05, 0, 14, -5 }, { STOP + 0.4, 0, 14.5, -6 }, { STOP + 1, 0, 14, -6 } },
@@ -325,69 +326,144 @@ return function(T: any): any
 	end
 
 	-----------------------------------------------------------------------
-	-- Волна песка: гребень идёт с двух сторон, обгоняет сани и падает упряжке под ноги. Со стороны зрителя низкая.
+	-- Волна песка: бархан по ту сторону саней. К саням пологий склон, гребень острый, обгоняет их, валится вперёд и рассыпается.
+	-- Одна оболочка из граней с общими углами, треугольник из двух клиньев. Со стороны зрителя вдоль полоза низкая гряда.
 	-----------------------------------------------------------------------
-	-- Вал в профиль: где шар по ходу (минус вперёд), на какой высоте, какой радиус. Доли высоты вала. Верх нависает и сыплется вперёд.
-	local ROLL = { { 1.45, 0.08, 0.22 }, { 1, 0.2, 0.32 }, { 0.5, 0.34, 0.42 }, { 0, 0.48, 0.5 }, { -0.22, 0.76, 0.36 }, { -0.54, 0.86, 0.29 }, { -0.82, 0.74, 0.21 }, { -0.34, 0.2, 0.36 } }
-	local LOW = 5 -- шаров в низком валике перед камерой
+	local LIGHT, SAND, SHADE = hex("FBE3A8"), hex("EDC67C"), hex("D29A55")
+	-- Гребень от хвоста к носу: доля длины, высота, на сколько отступил от саней.
+	local CREST = { { 0, 0, 9 }, { 0.22, 3.4, 13 }, { 0.42, 7.2, 15 }, { 0.62, 10.6, 15 }, { 0.8, 12.4, 12.5 }, { 0.93, 9.4, 8.5 }, { 1, 0, 6 } }
+	local LONG = 34
+	-- Три угла в мире, out: наружу. Толщина уходит внутрь.
+	local function facet(w: { BasePart }, a: Vector3, b: Vector3, c: Vector3, out: Vector3)
+		local ab, ac, bc = b - a, c - a, c - b
+		if ab.Magnitude > ac.Magnitude and ab.Magnitude > bc.Magnitude then
+			a, b, c = c, a, b
+		elseif ac.Magnitude > bc.Magnitude then
+			a, b, c = b, a, c
+		end
+		ab, ac, bc = b - a, c - a, c - b
+		local right = ac:Cross(ab)
+		if right.Magnitude < 0.05 or bc.Magnitude < 0.05 then
+			w[1].Size, w[2].Size = V3(0.05, 0.05, 0.05), V3(0.05, 0.05, 0.05)
+			return
+		end
+		right = right.Unit
+		local back = bc.Unit
+		local up = back:Cross(right).Unit
+		local high, thick = max(0.05, abs(ab:Dot(up))), 0.5
+		local deep = right * (if right:Dot(out) > 0 then -thick / 2 else thick / 2)
+		for i = 1, 2 do
+			local edge, k = if i == 1 then ab else ac, if i == 1 then 1 else -1
+			w[i].Size = V3(thick, high, max(0.05, abs(edge:Dot(back))))
+			w[i].CFrame = CFrame.fromMatrix((a + (if i == 1 then b else c)) / 2 + deep, right * k, up, back * k)
+		end
+	end
+	local function shell(h: any, count: number, tone: (number) -> Color3): any
+		local list = {}
+		for i = 1, count do
+			list[i] = {}
+			for k = 1, 2 do
+				local p = Make.wedge(Vector3.one, h.base, tone(i), Rig.root)
+				p.Transparency = 1
+				table.insert(h.parts, p)
+				list[i][k] = p
+			end
+		end
+		return list
+	end
+	-- Полоса между двумя рядами углов: в концах, где ряды сошлись, по одной грани.
+	local function strip(list: any, n: number, low: { Vector3 }, high: { Vector3 }, from: number, out: Vector3): number
+		for j = from, #low - 1 do
+			if j > 1 then
+				n += 1
+				facet(list[n], low[j], high[j], if j % 2 == 0 and j < #low - 1 then high[j + 1] else low[j + 1], out)
+			end
+			if j < #low - 1 then
+				n += 1
+				facet(list[n], if j % 2 == 0 and j > 1 then low[j] else high[j], low[j + 1], high[j + 1], out)
+			end
+		end
+		return n
+	end
+	local GONE = STOP + 0.72 -- осела и ушла в дорогу
 	local function wave(h: any, t: number, was: number)
-		if t < 0.6 or was > STOP + 0.52 then -- легла и лежит
+		if t < 0.6 or was > GONE then
 			return
 		end
 		local m = h.m
 		if not h.dune then
-			h.dune = {}
-			for i = 1, 3 * #ROLL + LOW do
-				local r = (i - 1) % #ROLL + 1
-				local p = Make.part(V3(1, 1, 1), h.base, if i <= 3 * #ROLL and r > 4 and r < 8 then hex("F4DCA6") else hex("E8C27A"), Rig.root, nil, Enum.PartType.Ball)
-				p.Transparency = 1
-				table.insert(h.parts, p)
-				h.dune[i] = p
-			end
+			h.dune = shell(h, 23, function(i: number): Color3
+				return (if i <= 10 then SAND elseif i <= 20 then LIGHT else SHADE):Lerp(SHADE, 0.16 * (i % 3))
+			end)
+			h.ridge = shell(h, 8, function(i: number): Color3
+				return (if i <= 4 then SAND else LIGHT):Lerp(SHADE, 0.14 * (i % 2))
+			end)
 		end
 		local X, Z = h.size.X * 0.5, h.size.Z
-		-- z гребня в осях саней: от хранителя мимо кормы и вперёд, к лапам упряжки.
-		local run = at({ { 0.6, 18 }, { 0.8, 9 }, { 1, 1 }, { STOP - 0.1, -Z * 0.5 - 2 }, { STOP + 0.06, -Z * 0.5 - 9 }, { STOP + 0.25, -Z * 0.5 - 13 } }, t)
-		local rise = at({ { 0.6, 0 }, { 0.75, 0.75 }, { 1, 1.1 }, { STOP - 0.1, 1.2 }, { STOP + 0.04, 0.95 }, { STOP + 0.25, 0.42 }, { STOP + 0.5, 0.36 } }, t)
-		for i, p in h.dune do
-			local a, b = noise(i * 3.3, h.seed, 1), noise(i * 5.7, h.seed, 6)
-			local x, y, z, r
-			if i > 3 * #ROLL then
-				local k = i - 3 * #ROLL - 1
-				r = 3.6 + b
-				x, y, z = m * (X + 3.4 + 0.9 * a), 1.9 * rise * (1 - 0.13 * k) + 0.4 * a - r, run + 2.7 * k
+		-- Где нос волны в осях саней: от хранителя мимо кормы и вперёд, к лапам упряжки.
+		local run = at({ { 0.6, 14 }, { 0.8, 4 }, { 1, -4 }, { STOP - 0.1, -Z * 0.5 - 8 }, { STOP + 0.06, -Z * 0.5 - 15 }, { STOP + 0.3, -Z * 0.5 - 19 } }, t)
+		local rise = at({ { 0.6, 0 }, { 0.76, 0.7 }, { 1, 1 }, { STOP - 0.08, 1.12 }, { STOP + 0.06, 0.9 }, { STOP + 0.28, 0.34 }, { STOP + 0.45, 0.2 }, { GONE, -0.1 } }, t)
+		local lean = at({ { 0.6, 0 }, { 0.8, 0.3 }, { STOP - 0.1, 0.42 }, { STOP + 0.08, 0.9 }, { STOP + 0.3, 1.5 } }, t) -- на сколько гребень обогнал подошву
+		local cross = ease((-Z * 0.5 - 5 - run) / 8) -- прошла нос саней: завернула под лапы
+		local live = hill(t, 0.7, 0.8, STOP, STOP + 0.2)
+		if h.risen ~= (rise > 0.02) then
+			h.risen = rise > 0.02
+			for _, list in { h.dune, h.ridge } do
+				for _, w in list do
+					w[1].Transparency, w[2].Transparency = if h.risen then 0 else 1, if h.risen then 0 else 1
+				end
+			end
+		end
+		if not h.risen then
+			return
+		end
+		local foot, belly, top, lee = {}, {}, {}, {}
+		for j, o in CREST do
+			local a, b = noise(j * 3.3, h.seed, 1), noise(j * 5.7, h.seed, 6)
+			local far = o[3] :: number
+			local tall = max(0, (o[2] + 1.4 * a) * rise + 0.35 * sin(t * 19 + 2 * j) * live * (if o[2] > 0 then 1 else 0))
+			local z = run + LONG * (1 - o[1]) - lean * tall * o[1] ^ 3
+			local bend = (X + 5) * cross * o[1] ^ 4
+			local near = X + 1.6 + (if j == 1 then 7 else 0.8 * abs(b))
+			if j == 1 or j == #CREST then
+				local p = T.lay(h, -m * (X + far - bend), -0.3, z).Position
+				foot[j], belly[j], top[j], lee[j] = p, p, p, p
 			else
-				local far, o = (i - 1) // #ROLL, ROLL[(i - 1) % #ROLL + 1]
-				local tall = (if far == 1 then 13 else 10.5) * rise * (1 + 0.05 * sin(t * 21 + far))
-				r = o[3] * tall * (1 + 0.08 * a)
-				x, y, z = -m * (X + 1.2 + max(2.2, 0.5 * tall) + 4.6 * far + 0.9 * b), o[2] * tall, run + 1.6 * (far - 1) + (o[1] + 0.12 * b) * tall
-			end
-			z += 0.5 * sin(t * 19 + i) * hill(t, 0.7, 0.8, STOP - 0.1, STOP + 0.1)
-			if h.risen ~= (rise > 0.02) then
-				p.Transparency = if rise > 0.02 then 0 else 1
-			end
-			p.Size = Vector3.one * max(0.1, 2 * r)
-			p.CFrame = T.lay(h, x, y, z)
-		end
-		h.risen = rise > 0.02
-		-- Гребень рушится: комья катятся вперёд.
-		if t > 0.85 and t < STOP + 0.3 then
-			local n = math.floor(t * 26)
-			if n ~= h.slid then
-				h.slid = n
-				local a, b = noise(n * 3.1, h.seed), noise(n * 4.7, 5, h.seed)
-				local far = n % 6
-				T.throw(h, t, T.lay(h, -m * (X + 2 + 3.1 * far), 11 * rise - far, run - 4).Position, h.base:VectorToWorldSpace(V3(8 * a, 6 + 8 * b, -34 - 12 * a)), 1.2 + 1.4 * abs(b))
+				local heel = run + LONG * (1 - o[1]) + 0.8 * b
+				foot[j] = T.lay(h, -m * (near - bend), -0.3, heel).Position
+				-- Склон вогнутый: снизу полого, к гребню круче.
+				belly[j] = T.lay(h, -m * (near + (0.52 + 0.12 * b) * (far - 1.6) - bend), (0.3 + 0.1 * a) * tall, heel - 0.3 * lean * tall * o[1] ^ 3).Position
+				top[j] = T.lay(h, -m * (X + far - bend), tall, z).Position
+				lee[j] = T.lay(h, -m * (X + far + 4 - bend), -0.3, heel).Position
 			end
 		end
-		-- С гребня срывает песок.
-		if rise > 0.5 and t < STOP + 0.15 then
+		local out = h.base:VectorToWorldSpace(V3(m, 0.8, 0))
+		strip(h.dune, strip(h.dune, 0, foot, belly, 1, out), belly, top, 1, out)
+		strip(h.dune, 20, lee, top, 5, h.base:VectorToWorldSpace(V3(-m, 0.6, -0.5)))
+		-- Гряда вдоль ближнего полоза.
+		local outer, crest, inner = {}, {}, {}
+		for j = 1, 4 do
+			local a, b = noise(j * 4.1, h.seed, 3), noise(j * 6.3, h.seed, 9)
+			local z, x = run + 6 + 5.5 * (4 - j) + b, X + 3.4 + 0.8 * a
+			local tall = if j == 1 or j == 4 then 0 else (1.9 + 0.7 * a) * rise
+			local p = T.lay(h, m * x, tall - 0.2, z - 0.3 * tall).Position
+			crest[j] = p
+			outer[j] = if tall == 0 then p else T.lay(h, m * (x + 2.1), -0.2, z).Position
+			inner[j] = if tall == 0 then p else T.lay(h, m * (x - 1.5), -0.2, z).Position
+		end
+		strip(h.ridge, strip(h.ridge, 0, outer, crest, 1, h.base:VectorToWorldSpace(V3(m, 0.8, 0))), inner, crest, 1, h.base:VectorToWorldSpace(V3(-m, 0.8, 0)))
+		-- С гребня бегут струйки и срывает пыль, на завале гуще.
+		if t < STOP + 0.4 then
 			local n = math.floor(t * 40)
 			if n ~= h.gust then
 				h.gust = n
-				local far = n % 5
-				local x = -m * (X + 3 + 4 * far)
-				Fx.burst(T.lay(h, x, 8 * rise, run) * A(-0.7, 0, 0), 2, { color = hex("F2D79A"), color2 = hex("E8C27A"), size = 3.4, life = 0.4, speed = 34, spread = 40, smoke = true, gravity = 30 })
+				local j = 3 + n % 4
+				local p = top[j]:Lerp(top[min(j + 1, #top)], noise(n * 3.1, h.seed) + 0.5)
+				local down = CF(p, p + h.base:VectorToWorldSpace(V3(0.5 * m, -0.8, -1))) * A(-pi / 2, 0, 0)
+				Fx.burst(down, 5, { color = LIGHT, color2 = SAND, size = 0.9, life = 0.55, speed = 20, spread = 9, gravity = 60 })
+				if n % 2 == 0 or t > STOP - 0.05 then
+					Fx.burst(CF(p), 2, { color = LIGHT, color2 = SAND, size = 3.2, life = 0.45, speed = 26, spread = 50, smoke = true, gravity = 24 })
+				end
 			end
 		end
 	end
@@ -407,7 +483,6 @@ return function(T: any): any
 			end
 			local q = A(0, DRIFT.yaw * m, 0) * V3(m * 1.25, 0, -2.75)
 			T.rut(h, t, "front", 0.52, (DRIFT.x * m + q.X) * K, stern + (DRIFT.z + q.Z) * K, 1.6 * K)
-			T.berm(h, t, "bank", 0.56, m * 2.2 * K, stern + 3 * K, m * 0.8 * K, 1.6)
 		end
 		wave(h, t, was)
 		local hard = clamp((h.v or 60) / 80, 0.55, 1.2) * T.share(h, t) / (h.low or 1)

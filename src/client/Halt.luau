@@ -457,7 +457,7 @@ local function plough(h: any, t: number, was: number)
 	end
 	h.wall = h.wall or {}
 	local out, back = fight(t)
-	for i = 1, if was > STOP + 0.3 then 0 else 15 do -- вал лёг и лежит
+	for i = 1, if was > STOP + 0.3 or h.way.bare then 0 else 15 do -- вал лёг и лежит
 		local c = h.wall[i]
 		if not c then
 			local part = slab(h, h.ground:Lerp(if i % 3 == 0 then h.way.deep or h.ground else Color3.new(1, 1, 1), if i % 3 == 0 then 0.22 else 0.25 + 0.12 * (i % 2)))
