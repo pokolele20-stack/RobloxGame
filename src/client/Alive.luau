@@ -578,7 +578,7 @@ end
 -- Осколки: летят, бьются о дорогу, скользят и гаснут. holder уничтожается вместе с последним куском.
 -- thin: самая тонкая ось куска, на неё он ложится, flat: половина толщины по ней.
 -- dim: насколько растаял у камеры, pin: на чём висит обрывок верёвки.
-type Loose = { parts: { BasePart }, rel: { CFrame }, at: CFrame, v: Vector3, w: Vector3, r: number, thin: Vector3, flat: number, age: number, life: number, holder: Instance, dim: number, pin: Vector3?, chip: string? }
+type Loose = { parts: { BasePart }, rel: { CFrame }, at: CFrame, v: Vector3, w: Vector3, r: number, thin: Vector3, flat: number, age: number, life: number, holder: Instance, dim: number, pin: Vector3?, chip: string?, fade: number? }
 local loose: { Loose } = {}
 -- Далеко за спиной камеры: хранитель крушит всё подряд, но этого никто не видит.
 local function behind(p: Vector3): boolean
@@ -665,9 +665,18 @@ local function tumble(dt: number)
 		s.at = if s.pin then CFrame.new(s.pin) * CFrame.Angles(0, 0, 0.5 * s.v.X * sin(s.age * 11)) else CFrame.new(p) * CFrame.fromEulerAnglesXYZ(s.w.X * dt, s.w.Y * dt, s.w.Z * dt) * s.at.Rotation
 		for k, part in s.parts do
 			put(part, s.at * s.rel[k])
-			if left < 0.4 then
-				part.Transparency = 1 - left / 0.4
+			if left < (s.fade or 0.4) then
+				part.Transparency = 1 - left / (s.fade or 0.4)
 			end
+		end
+	end
+end
+
+-- Поимка: крупное, что ещё летит от удара, закрыло бы её. Гаснет за 0,15 с.
+function Alive.hush()
+	for _, s in loose do
+		if not s.chip and s.life - s.age > 0.15 then
+			s.life, s.fade = s.age + 0.15, 0.15
 		end
 	end
 end

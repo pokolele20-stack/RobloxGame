@@ -13,6 +13,7 @@ local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"
 local Env = require(script.Parent.Env)
 local Rig = require(script.Parent.Rig)
 local Guard = require(script.Parent.Guard)
+local Halt = require(script.Parent.Halt)
 local Double = require(script.Parent.Double)
 local Dive = require(script.Parent.Dive)
 local Hop = require(script.Parent.Hop)
@@ -641,6 +642,8 @@ local function want(s: Sim.State, party: any): Film.Flat
 	if Hop.empty() then
 		-- Каюр спрыгнул, сани несут дальше: машет руками и ногами.
 		return Kit.flail(clock, 0.8)
+	elseif Guard.halt then
+		return Film.flat(Halt.pal(Guard.halt, clock))
 	elseif dodge > 0.1 then
 		-- Поймали: сжался у спины каюра, руки над головой.
 		local shake = 0.05 * sin(clock * 34)
@@ -766,7 +769,7 @@ local function steer(dt: number, s: Sim.State, party: any, phase: string)
 	local r = mate
 	if r and not Hop.empty() then
 		local out = math.max(Sway.out(slip), Hop.glance())
-		Sway.driver(r, lurch, dt, s, party, { pose = if film and film.t < film.over then Film.driver(film) else Pan.driver(), hug = dodge, cheer = cheer > 0, calm = phase == "won" or phase == "gate", back = out, side = if slip then slip.side else 1 })
+		Sway.driver(r, lurch, dt, s, party, { pose = if film and film.t < film.over then Film.driver(film) else Halt.driver(Guard.halt) or Pan.driver(), at = Halt.seat(Guard.halt), hug = dodge, cheer = cheer > 0, calm = phase == "won" or phase == "gate", back = out, side = if slip then slip.side else 1 })
 	end
 end
 -- Сани рванули два раза подряд: друга выбросило за борт. side: с какой стороны.

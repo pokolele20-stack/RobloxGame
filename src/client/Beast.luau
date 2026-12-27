@@ -472,7 +472,7 @@ end
 local function grab(clasp: any, l: any, at: CFrame, shift: CFrame)
 	local pose = POSE
 	local want = (at * shift):ToObjectSpace(clasp.at)
-	local r1, r2, shank = Hunt.solve(nil, l, world(l.parent), if l.parent then NODES[l.parent].home else ZERO, want.Position, clasp.free)
+	local r1, r2, shank = Hunt.solve(nil, l, world(l.parent), if l.parent then NODES[l.parent].home else ZERO, want.Position, clasp.free, clasp.firm)
 	local r3 = Hunt.ankle(shank, want.Rotation)
 	for i, r in { r1, r2, r3 } do
 		pose[l.bones[i]] = Hunt.blend(pose[l.bones[i]] or ZERO, r, clasp.k)
@@ -1386,7 +1386,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		end
 	end
 	local fly = if tau and tau > 0 and tau < 1 then a.up or 0 else 0
-	local solid = (mood ~= "air" or tau ~= nil) and fly >= 0 -- падая с неба или пробиваясь снизу, земли не касается
+	local solid = (mood ~= "air" or tau ~= nil) and fly >= 0 and not a.shape -- падая с неба или пробиваясь снизу, земли не касается
 	local firm = hunt ~= nil and (fast or a.strike ~= nil) -- лапы держат дорогу: ни хвост, ни борода, ни ударная лапа зверя с неё не поднимают (strike: PairHit)
 	if hunt then
 		hunt.firm = firm and not fast
@@ -1401,6 +1401,12 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 	if hunt then
 		Hunt.sink(hunt, dt, 0)
 	end
+	if a.shape then -- земля в сцене остановки её забота: прежние поправки мешали бы
+		a.raise = (a.raise or 0) * exp(-dt * 16)
+		for _, g in b.low do
+			g.fix, g.show = 0, 0
+		end
+	end
 	for pass = 1, 3 do
 		cast.mark += 1
 		for _, g in b.low do
@@ -1412,12 +1418,15 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		shift = CFrame.Angles(body.Y, twist, body.Z)
 		shift += V3(side.Y * h, lift * h + (a.raise or 0) - (if hunt then hunt.sag else 0), side.X * h) + hinge - shift * hinge
 		local inverse = shift:Inverse()
+		if a.shape then -- сцена остановки: щупальца, шеи и хвост гнёт она сама
+			(a.shape :: any)(pose, at * shift, pass)
+		end
 		for _, l in legs :: { Leg } do
 			if spare and spare[l.name] then
 				continue
 			end
 			local clasp = if hunt and a.clasp then a.clasp[if l.arm then l.side else l.name] else nil -- у руки ключ сторона, у лапы её имя: ею в сцене бьют
-			if l.arm and gaitName ~= "ape" then
+			if l.arm and gaitName ~= "ape" or a.shape then
 				if clasp then
 					grab(clasp, l, at, shift)
 				end
@@ -1533,7 +1542,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				pose[l.bones[3]] = V3(x, y, z)
 			end
 		end
-		local again = hunt ~= nil and Hunt.sink(hunt, dt, pass)
+		local again = hunt ~= nil and not a.shape and Hunt.sink(hunt, dt, pass)
 		for _, s in HANDS do
 			local now = a[s.key]
 			local one, two = pose[s.one], pose[s.two]
@@ -1678,7 +1687,9 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		end
 	end
 	local floor = CFrame.new(0, if haul and gaitName ~= "fly" then 0 else max(hard, a.push or 0), 0) * shift
-	if a.gaze or a.gazeK then
+	if a.shape and not a.gaze then
+		a.gazeK = nil -- голову ведёт сцена
+	elseif a.gaze or a.gazeK then
 		cast.mark += 1
 		Gaze.aim(rig, kind, pose, at * floor, dt, world, function()
 			cast.mark += 1
