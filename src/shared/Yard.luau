@@ -18,7 +18,7 @@ Yard.TIME = {
 	sand_moloch = { 9.7, 5.3, 6 }, crystal_dimetrodon = { 10, 4.9, 4.9 }, void_tarasque = { 10.1, 6.65, 5.6 },
 	magma_therizino = { 10.04, 5, 5 }, dune_secretary = { 9.9, 5.2, 5.3 },
 	shroom_armadillo = { 9.9, 5.1, 5.6 }, phoenix = { 10.3, 5.7, 5.6 }, nebula_quetzal = { 10.2, 5.3, 5.4 },
-	inferno_dragon = { 10.4, 6, 5.6 }, toxic_hydra = { 10.2, 5.4, 5.6 }, toxic_angler = { 10.1, 5.5, 5.7 }, moon_moth = { 10, 5.8, 5.9 }, crystal_nautilus = { 10.2, 5.7, 6.5 }, prism_mantis = { 10.1, 5.7, 6 }, candy_glaucus = { 10.1, 5.7, 5.6 }, candy_hippocampus = { 10.1, 5.8, 5.9 }, candy_kraken = { 10.4, 5.8, 6 }, crystal_dragon = { 10.4, 5.9, 6.3 }, astral_leviathan = { 10.5, 5.9, 6 }, star_anomalocaris = { 10.3, 5.8, 6.1 },
+	inferno_dragon = { 10.4, 6, 5.6 }, toxic_hydra = { 10.2, 5.4, 5.6 }, toxic_angler = { 10.1, 5.5, 5.7 }, moon_moth = { 10, 5.8, 5.9 }, crystal_nautilus = { 10.2, 5.7, 6.5 }, prism_mantis = { 10.1, 5.7, 6 }, candy_glaucus = { 10.1, 5.7, 5.6 }, candy_hippocampus = { 10.1, 6.1, 5.9 }, candy_kraken = { 10.4, 5.8, 6 }, crystal_dragon = { 10.4, 5.9, 6.3 }, astral_leviathan = { 10.5, 5.9, 6 }, star_anomalocaris = { 10.3, 5.8, 6.1 },
 } :: { [string]: { number } }
 Yard.RISE = 1.5 -- гость ушёл посреди сцены: столько зверь ещё встаёт
 Yard.TURN = 1.6 -- до него зверь поворачивается к гостю
