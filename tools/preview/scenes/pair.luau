@@ -339,7 +339,7 @@ elseif what == "swap" then
 		local own, i, said = {}, 1, false
 		clock = 0 wire = own
 		begin(drive) hold = 60
-		local t0, land = clock, nil
+		local t0, land, left = clock, nil, false
 		for k = 1, 60 * FPS do
 			while feed and feed[i] and feed[i].t + 0.1 <= clock do if feed[i].name == "Pair.Drive" then on["Pair.Tape"](feed[i][1], feed[i][2]) end i += 1 end
 			local h = Hills.at(s.d)
@@ -351,10 +351,15 @@ elseif what == "swap" then
 			-- _f60 не проходит по размеру целиком: _a до середины полёта, _b после.
 			local late = (mod("Swap").clock() or (if s.hands > 0 then 9 else -9)) > 0.35
 			see = see and not (table.find(arg, "a") and late or table.find(arg, "b") and not late)
+			if table.find(arg, "gone") then see = rec and land and land > 1.6 end
 			step(see)
 			if k % 10 == 0 then task.wait() end
 			if s.hands > 0 then land = (land or 0) + 1 / FPS end
-			if land and land > (if rec then 1.5 else 2.5) then break end
+			-- gone: друг сменил каюра и вышел, хозяин перелезает на козлы сам.
+			if table.find(arg, "gone") and rec and land then
+				if land > 1.8 and not left then left = true PairView.gone() mod("RunView").wheel(mod("PairTape").part(PairView.reel)) end
+				if land > 4.2 then break end
+			elseif land and land > (if rec then 1.5 else 2.5) then break end
 		end
 		RunView.leave() clock = 0
 		return own
