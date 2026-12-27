@@ -1,0 +1,155 @@
+{
+ "id": "arrive_hedgehog",
+ "skin": true,
+ "assetId": 84242318114411,
+ "mark": "c0870b7e7935",
+ "tris": 7080,
+ "size": [
+  6.01,
+  9.86,
+  19.35
+ ],
+ "core": [
+  3.5,
+  3.81,
+  7.03
+ ],
+ "gait": null,
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    1.2,
+    0.4
+   ]
+  },
+  "Head": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    2.1,
+    -1.7
+   ]
+  },
+  "Jaw": {
+   "parent": "Head",
+   "pivot": [
+    -0.0,
+    1.5,
+    -2.6
+   ]
+  },
+  "EarL": {
+   "parent": "Head",
+   "pivot": [
+    -0.85,
+    3.0,
+    -2.0
+   ]
+  },
+  "EarR": {
+   "parent": "Head",
+   "pivot": [
+    0.85,
+    3.0,
+    -2.0
+   ]
+  },
+  "LegFL": {
+   "parent": "Body",
+   "pivot": [
+    -1.05,
+    1.0,
+    -0.9
+   ]
+  },
+  "LegFR": {
+   "parent": "Body",
+   "pivot": [
+    1.05,
+    1.0,
+    -0.9
+   ]
+  },
+  "LegBL": {
+   "parent": "Body",
+   "pivot": [
+    -1.15,
+    1.0,
+    1.7
+   ]
+  },
+  "LegBR": {
+   "parent": "Body",
+   "pivot": [
+    1.15,
+    1.0,
+    1.7
+   ]
+  },
+  "Mush": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    3.9,
+    0.6
+   ]
+  },
+  "Ball": {
+   "pivot": [
+    -0.0,
+    0.0,
+    12.0
+   ]
+  },
+  "EyeL": {
+   "parent": "Head",
+   "pivot": [
+    -0.62,
+    2.55,
+    -2.75
+   ]
+  },
+  "EyeR": {
+   "parent": "Head",
+   "pivot": [
+    0.62,
+    2.55,
+    -2.75
+   ]
+  },
+  "LidL": {
+   "parent": "Head",
+   "pivot": [
+    -0.62,
+    2.55,
+    -2.75
+   ]
+  },
+  "LidR": {
+   "parent": "Head",
+   "pivot": [
+    0.62,
+    2.55,
+    -2.75
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#f6d3a0",
+  "Deep": "#c98f5e",
+  "Back": "#5a3340",
+  "BackD": "#3a2030",
+  "Spike": "#8a5145",
+  "SpikeT": "#f3c787",
+  "Nose": "#2a1624",
+  "Cap": "#e8412f",
+  "CapD": "#a8232e",
+  "Dot": "#fff3df",
+  "Stem": "#ffe9c6",
+  "Iris": "#4a7a2e",
+  "White": "#ffffff",
+  "Dark": "#160f22",
+  "Glow": "#ffffff"
+ }
+}

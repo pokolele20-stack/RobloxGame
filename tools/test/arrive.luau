@@ -3,7 +3,7 @@ local Balance, Sim, Track, Zones = require("Balance"), require("Sim"), require("
 local SOFT = { coin = true, egg = true, power = true, rage = true, boost = true }
 local TRIES = 250
 local FROM = 36 -- Arrive.FROM
-local function travel(i) return if i == 8 then 66 else 132 end -- travel сцены: сколько сани проезжают, пока камера не за ними
+local function travel(i) return if i == 8 then 62 else 132 end -- travel сцены: сколько сани проезжают, пока камера не за ними
 local LEFT = 1.5 -- столько секунд пустой дороги должно остаться
 for i = 2, #Zones.list do
 	local z = Zones.list[i]

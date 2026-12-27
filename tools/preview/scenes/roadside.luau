@@ -43,7 +43,7 @@ local function step(rec)
 		local mid, far = Vector3.zero, 0
 		for _, a in c.cast do mid += Roadside.at(a.d, a.x).Position / #c.cast end
 		for _, a in c.cast do far = math.max(far, (Roadside.at(a.d, a.x).Position - mid).Magnitude) end
-		if c.id == "racer" then far = 14 end
+		if #c.cast == 1 then far = 14 end
 		local base = Way.frame(Way.START_Z - mid.Z, 0, 0, true)
 		local off = base.RightVector * -c.side * (22 + far * 0.8) - base.LookVector * (17 + far * 0.5) + Vector3.new(0, 13 + far * 0.2, 0)
 		cam.CFrame = CFrame.lookAt(mid + off, mid + Vector3.new(0, 4.5, 0))

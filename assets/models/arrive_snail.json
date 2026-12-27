@@ -1,0 +1,155 @@
+{
+ "id": "arrive_snail",
+ "skin": true,
+ "assetId": 75148123674367,
+ "mark": "16a7dcaa2eb0",
+ "tris": 4061,
+ "size": [
+  6.45,
+  9.2,
+  8.2
+ ],
+ "core": [
+  2.34,
+  6.14,
+  7.19
+ ],
+ "gait": null,
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    0.3,
+    0.5
+   ]
+  },
+  "Neck": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    1.1,
+    -1.4
+   ]
+  },
+  "Head": {
+   "parent": "Neck",
+   "pivot": [
+    -0.0,
+    2.7,
+    -2.4
+   ]
+  },
+  "Jaw": {
+   "parent": "Head",
+   "pivot": [
+    -0.0,
+    2.7,
+    -3.2
+   ]
+  },
+  "StalkL": {
+   "parent": "Head",
+   "pivot": [
+    -0.5,
+    3.9,
+    -2.7
+   ]
+  },
+  "StalkR": {
+   "parent": "Head",
+   "pivot": [
+    0.5,
+    3.9,
+    -2.7
+   ]
+  },
+  "StalkL2": {
+   "parent": "StalkL",
+   "pivot": [
+    -0.75,
+    5.0,
+    -2.9
+   ]
+  },
+  "StalkR2": {
+   "parent": "StalkR",
+   "pivot": [
+    0.75,
+    5.0,
+    -2.9
+   ]
+  },
+  "Tail": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    0.5,
+    2.6
+   ]
+  },
+  "Shell": {
+   "pivot": [
+    -0.0,
+    3.4,
+    0.9
+   ]
+  },
+  "Prop": {
+   "parent": "Shell",
+   "pivot": [
+    -0.0,
+    6.3,
+    0.9
+   ]
+  },
+  "EyeL": {
+   "parent": "StalkL2",
+   "pivot": [
+    -0.95,
+    6.1,
+    -3.2
+   ]
+  },
+  "EyeR": {
+   "parent": "StalkR2",
+   "pivot": [
+    0.95,
+    6.1,
+    -3.2
+   ]
+  },
+  "LidL": {
+   "parent": "StalkL2",
+   "pivot": [
+    -0.95,
+    6.1,
+    -3.2
+   ]
+  },
+  "LidR": {
+   "parent": "StalkR2",
+   "pivot": [
+    0.95,
+    6.1,
+    -3.2
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#ffb98a",
+  "Deep": "#d97f6a",
+  "Light": "#ffdcb8",
+  "Shell": "#7a4fc0",
+  "ShellL": "#b98cf0",
+  "Gold": "#ffc445",
+  "Wing": "#ff5a3c",
+  "WingL": "#ffb13c",
+  "Seed": "#7a4a2a",
+  "Short": "#fffaf0",
+  "Heart": "#f0415f",
+  "Iris": "#2f8f5a",
+  "White": "#ffffff",
+  "Dark": "#160f22",
+  "Glow": "#ffffff"
+ }
+}

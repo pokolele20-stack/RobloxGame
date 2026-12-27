@@ -1,7 +1,7 @@
 """Числа сценки у обочины из записи сцены roadside: python3 tools/preview/sidenum.py out/trailer/<имя>.jsonl
 Сустав: поворот кости за кадр относительно родителя. Опора: нижняя вершина сетки от снега (плюс висит, минус утонула), когда зверь не в прыжке. Глубина одного зверя в другом: по вершинам и треугольникам."""
 import sys, json, numpy as np
-F = [json.loads(l) for l in open(sys.argv[1])]; SK = {}; FREE = {'Fish', 'Snow', 'Drift', 'Mound'}
+F = [json.loads(l) for l in open(sys.argv[1])]; SK = {}; FREE = {'Fish', 'Snow', 'Drift', 'Mound', 'Shell', 'Prop', 'Ball', 'Mush', 'Plank', 'Log', 'Nut'}
 def cf(c): return np.array(c[:3]), np.array(c[3:12]).reshape(3, 3)
 def mesh(id):
     if id not in SK:

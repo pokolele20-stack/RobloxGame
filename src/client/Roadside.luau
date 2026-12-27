@@ -48,6 +48,7 @@ export type Actor = {
 }
 export type Skit = {
 	id: string, cast: { string }, tall: number, -- кто играет и во сколько раз крупнее вылепленного
+	each: { number }?, -- рост по одному, если разный: ежиха и ежата
 	aside: number, -- на сколько дальше края дороги
 	quiet: { number }, -- за сколько секунд до места и сколько после него дорога без преград: чем строже, тем реже сценки. С 1,45 их около пяти на мир, с 2,1 две
 	room: { number }, -- сколько места вдоль дороги до и после точки
@@ -57,6 +58,8 @@ local SKITS: { [number]: { Skit } } = {}
 
 local cast: { [string]: Actor } = {} -- все, кто может понадобиться: собраны до старта, ждут под землёй
 local queue: { () -> () }? = nil
+-- Чем пылит земля: снег, листва, самоцветы, песок, сахар, пепел, споры, звёздная пыль.
+local DUST = { { "FFFFFF", "CFE6FF" }, { "A8D66A", "C99A62" }, { "E9D8FF", "9C7BF0" }, { "FFE3A6", "E0A35C" }, { "FFFFFF", "FFC2E2" }, { "B9A8B4", "6E5568" }, { "CFFFE9", "7FD9C0" }, { "D9CCFF", "8E7AE0" } }
 local dust: { { part: Part, e: ParticleEmitter } } = {}
 local turn = 0
 local last: { [string]: number } = {} -- когда сценка была
@@ -102,7 +105,13 @@ end
 local function bury(a: Actor, i: number)
 	a.rig:place(CFrame.new(i * 60, -900, 0))
 end
-local function reset(a: Actor)
+local OWN = { rig = true, id = true, k = true, d = true, x = true, touch = true, now = true, want = true, free = true }
+local function reset(a: any)
+	for key in a do -- пометки прошлой сценки: иначе во второй раз зверь считал бы, что уже упал
+		if not OWN[key] then
+			a[key] = nil
+		end
+	end
 	a.pitch, a.roll, a.lift, a.y, a.yaw = 0, 0, 0, nil, 0
 	table.clear(a.now)
 	table.clear(a.want)
@@ -189,19 +198,21 @@ local function stop()
 end
 
 -- Все сценки мира собираются, пока сани стоят на старте: по одному зверю за кадр.
-local function gather(zone: number)
+local function gather(zone: number, last: number)
 	local list = {}
-	for _, skit in SKITS[zone] or {} do
-		local seen: { [string]: number } = {}
-		for _, id in skit.cast do
-			seen[id] = (seen[id] or 0) + 1
-			local key = `{id}{seen[id]}`
-			if not cast[key] and Rig.exists(id) then
-				Rig.warm(id)
-				table.insert(list, function()
-					cast[key] = actor(id, skit.tall)
-					bury(cast[key], #list)
-				end)
+	for index = zone, last do
+		for _, skit in SKITS[index] or {} do
+			local seen: { [string]: number } = {}
+			for i, id in skit.cast do
+				seen[id] = (seen[id] or 0) + 1
+				local key = `{id}{seen[id]}`
+				if not cast[key] and Rig.exists(id) then
+					Rig.warm(id)
+					table.insert(list, function()
+						cast[key] = actor(id, if skit.each then skit.each[i] else skit.tall)
+						bury(cast[key], #list)
+					end)
+				end
 			end
 		end
 	end
@@ -341,6 +352,10 @@ local function plan(s: Sim.State)
 		c.cast[i] = cast[`{id}{seen[id]}`]
 		reset(c.cast[i])
 	end
+	local shade = DUST[zone] or DUST[1]
+	for _, one in dust do
+		one.e.Color = ColorSequence.new(Color3.fromHex(shade[1]), Color3.fromHex(shade[2]))
+	end
 	TrackView.clearing(c.d - skit.room[1], c.d + skit.room[2], c.x, 13)
 	skit.set(c)
 	for _, a in c.cast do
@@ -357,13 +372,14 @@ function Roadside.stop()
 end
 
 -- Каждый кадр заезда. still: сани ещё на старте. busy: на дороге большое событие, новая сценка подождёт.
-function Roadside.update(dt: number, s: Sim.State, still: boolean, busy: boolean)
+-- best: рекорд хозяина саней, жители собираются для всех миров до него и на один дальше.
+function Roadside.update(dt: number, s: Sim.State, still: boolean, busy: boolean, best: number?)
 	if Roadside.OFF or s.race or s.intro then
 		return
 	end
 	if still or queue then
 		if not queue then
-			gather(s.zone)
+			gather(s.zone, math.max(s.zone + 1, Zones.indexAt(best or 0) + 1))
 			calm, order = REST[1] * 0.5, s.seed % 7
 		end
 		local list = queue :: any
@@ -437,6 +453,31 @@ end
 -- Звук тише с расстоянием.
 function Roadside.sound(name: string, pitch: number, loud: number, near: number)
 	Sound.play(name, pitch, loud * clamp(1.15 - math.abs(near) / 170, 0, 1))
+end
+
+function Roadside.mix(a: number, b: number, u: number): number
+	return a + (b - a) * u
+end
+-- Поднялось от a к b, держится, опустилось от c к d.
+function Roadside.hill(t: number, a: number, b: number, c_: number, d: number): number
+	return Roadside.ease((t - a) / (b - a)) * (1 - Roadside.ease((t - c_) / (d - c_)))
+end
+-- Веки: 0 открыты, 1 закрыты. Моргание само по себе, у каждого в свой срок.
+function Roadside.lids(a: any, u: number)
+	a:bone("LidL", -2 * u)
+	a:bone("LidR", -2 * u)
+end
+function Roadside.blink(t: number, i: number): number
+	local u = (t + i * 0.83) % 2.7
+	return if u < 0.24 then sin(u / 0.24 * math.pi) else 0
+end
+-- Один раз за сценку: дело с этим именем ещё не делалось.
+function Roadside.once(a: any, name: string): boolean
+	if a[name] then
+		return false
+	end
+	a[name] = true
+	return true
 end
 
 for index, z in Zones.list do

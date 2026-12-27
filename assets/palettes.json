@@ -466,6 +466,26 @@
 ],
 "id": 139732857991558
 },
+"arrive_hedgehog:normal": {
+"colors": [
+"F6D3A0",
+"C98F5E",
+"5A3340",
+"3A2030",
+"8A5145",
+"F3C787",
+"2A1624",
+"E8412F",
+"A8232E",
+"FFF3DF",
+"FFE9C6",
+"4A7A2E",
+"FFFFFF",
+"160F22",
+"FFFFFF"
+],
+"id": 89696167739687
+},
 "giant_whale:normal": {
 "colors": [
 "35BFD0",
@@ -1657,6 +1677,27 @@
 "DD85F2"
 ],
 "id": 107039126200397
+},
+"arrive_squirrel:normal": {
+"colors": [
+"D9622B",
+"9C3A22",
+"FFA04A",
+"FFF0D6",
+"EDC89A",
+"4A1F2C",
+"9A6238",
+"6B3D2C",
+"E2B071",
+"6FB53C",
+"A96A35",
+"5F3A28",
+"2E6A4A",
+"FFFFFF",
+"160F22",
+"FFFFFF"
+],
+"id": 103777014356285
 },
 "bo_rowan:normal": {
 "colors": [
@@ -3586,6 +3627,26 @@
 "FF7A0A"
 ],
 "id": 71282269800027
+},
+"arrive_snail:normal": {
+"colors": [
+"FFB98A",
+"D97F6A",
+"FFDCB8",
+"7A4FC0",
+"B98CF0",
+"FFC445",
+"FF5A3C",
+"FFB13C",
+"7A4A2A",
+"FFFAF0",
+"F0415F",
+"2F8F5A",
+"FFFFFF",
+"160F22",
+"FFFFFF"
+],
+"id": 128872169274336
 },
 "bo_finch:normal": {
 "colors": [

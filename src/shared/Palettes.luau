@@ -3,7 +3,10 @@
 return {
 	["arrive_calf:normal"] = "rbxassetid://137607012072744",
 	["arrive_ermine:normal"] = "rbxassetid://124399336350870",
+	["arrive_hedgehog:normal"] = "rbxassetid://89696167739687",
 	["arrive_puffin:normal"] = "rbxassetid://70763134873251",
+	["arrive_snail:normal"] = "rbxassetid://128872169274336",
+	["arrive_squirrel:normal"] = "rbxassetid://103777014356285",
 	["astral_leviathan:gold"] = "rbxassetid://113642253747000",
 	["astral_leviathan:ice"] = "rbxassetid://83424620426866",
 	["astral_leviathan:normal"] = "rbxassetid://76714214190047",
