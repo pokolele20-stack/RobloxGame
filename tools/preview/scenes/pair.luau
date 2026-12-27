@@ -271,7 +271,7 @@ else
 	local function feed() while tape[i] and tape[i].t + lag <= clock do if tape[i].name == "Pair.Drive" then on["Pair.Tape"](tape[i][1], tape[i][2]) end i += 1 end end
 	local since, called = 0, false
 	local function trap()
-		if (what == "catch" or what == "bo") and s.d > 450 and not s.caught and s.revives == 0 then hold = nil s.ghost = 0 s.lead = -1 end
+		if (what == "catch" or what == "bo") and (if zone == 1 then s.d > 450 else clock > 10.8) and not s.caught and s.revives == 0 then hold = nil s.ghost = 0 s.lead = -1 end
 		-- bo: через секунду после поимки каюр зовёт Бо.
 		if what == "bo" and s.caught then since += 1 / FPS if since > 2.6 and not called then called = true if tape[1] then task.wait(2.2) end RunView.revive() end end
 	end
@@ -317,9 +317,9 @@ else
 	end
 	begin(true) hold = 60
 	if not driver then
-		go(if what == "wild" then 40 elseif what == "catch" then 12 elseif what == "bo" then 24 else 14, false, trap)
+		go(if what == "wild" then 40 elseif what == "catch" then 14 elseif what == "bo" then 24 else 14, false, trap)
 		tape = wire wire = {}
-		if what == "bo" or what == "catch" then task.wait(2.2) end -- окно поимки первого прохода открывается по настоящим часам
+		if what == "bo" or what == "catch" then task.wait(4) end -- окно поимки первого прохода открывается по настоящим часам, за ним итог
 		RunView.leave() clock = 0 since, called = 0, false
 		begin(false) hold = 60
 	end
@@ -339,7 +339,7 @@ else
 		for _ = 1, 4 do go(0.75, false, feed) PairView.throw(true) end
 		go(2.4, true, function(q) feed() if q > 0.1 and q < 0.2 then PairView.throw(true) end end)
 	elseif what == "catch" or what == "bo" then
-		for _ = 1, 600 do feed() trap() if s.caught or s.lead < 6 then break end step() end
+		for k = 1, 900 do feed() trap() if s.caught or s.lead < 6 and zone == 1 then break end step() if k % 12 == 0 then task.wait() end end
 		if what == "bo" then go(2.3, false, function() feed() trap() end) end
 		go(if what == "bo" then 9 else 3, true, function() feed() trap() end)
 	elseif what == "gui" then

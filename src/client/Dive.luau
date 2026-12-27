@@ -61,7 +61,8 @@ end
 -- На сколько он отошёл от саней к секунде t.
 local function retreat(t: number): number
 	local q = t - HIT
-	return c.K * (AWAY * ease(t / 0.75) + c.way.back * (ease((q - 0.02) / 0.4) + 0.35 * ease((q - c.way.throw) / 0.3)))
+	-- После своей поимки он стоит вплотную: за склейкой уже отступил, иначе закроет камеру.
+	return c.K * (AWAY * ease((t + (if Guard.halt then 0.38 else 0)) / 0.75) + c.way.back * (ease((q - 0.02) / 0.4) + 0.35 * ease((q - c.way.throw) / 0.3)))
 end
 -- Пятится шагами: пары лап по очереди переступают туда, где тело будет через шаг. Стоящая лапа с места не сходит.
 local STEP = 0.19
@@ -72,7 +73,7 @@ local function pace(foot: { [string]: { number } })
 		local f = foot[l.name]
 		if f and l.down then
 			local pair = if l.front == (l.side > 0) then 0 else 1
-			local stand, rise = 0, 0
+			local stand, rise = retreat(0), 0
 			for _, run in { { 0.02, 4 }, { HIT + 0.02, 3 }, { HIT + c.way.throw, 2 } } do
 				for i = 0, run[2] - 1 do
 					local t = c.t - run[1] - i * STEP
@@ -439,6 +440,11 @@ function Dive.update(real: number): boolean
 	local road = Path.frame(Path.START_Z - home.Position.Z, 0, 0)
 	c.stand = CFrame.new(home.Position) * road.Rotation * CFrame.new(0, 0, retreat(t))
 	Ways.run(c, "hands")
+	rig.anim.ease = if Guard.halt and not c.mark.cut then 1e3 else nil -- после своей поимки склейка: рука не едет перед камерой
+	if rig.anim.ease then
+		Animator.step(rig, dt, c.stand, "idle", 0) -- прежняя поза отпускает только со второго шага
+	end
+	c.mark.cut = 1
 	Animator.step(rig, dt, c.stand, "idle", 0)
 	crouch(dt)
 	Kit.wrists(c)
