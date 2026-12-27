@@ -88,6 +88,18 @@ local WAY: Cuddle.Way = {
 		local beat = 0.65 + 0.35 * sin(t * 7)
 		local hum = purr * beat
 		v.body += V3(0.03 * hum * sin(t * 58), 0.03 * hum * sin(t * 63), 0)
+		-- Качает его на носу, дышит всем боком, уши ходят, грива ложится и встаёт.
+		local lull = hill(t, 5.9, 6.4, 8.2, 8.6)
+		local sway = lull * sin((t - 5.9) * 4.6)
+		v.body += V3(0.35 * sway, 0.22 * lull * sin((t - 5.9) * 4.6 * 0.5) + 0.1 * sin(t * 2.4), 0)
+		v.turn += V3(0, 0, -0.05 * sway)
+		v.add("Head", 0.07 * lull * sin((t - 5.9) * 9.2 + 1), 0.2 * sway, 0.2 * sway)
+		v.man.turn += V3(0, 0, 0.13 * sway)
+		v.man.nod += V3(0, 0, -0.18 * lull * sin((t - 5.9) * 4.6 - 0.7))
+		v.man.chest += V3(0, 0, -0.12 * lull * sin((t - 5.9) * 4.6 - 0.4))
+		local flick = hill(t, 6.6, 6.68, 6.75, 6.95) + hill(t, 7.5, 7.58, 7.65, 7.85) + hill(t, 9.1, 9.18, 9.25, 9.45)
+		v.add("EarL", 0, 0, -0.5 * flick)
+		v.add("EarR", 0, 0, 0.5 * hill(t, 6.72, 6.8, 6.87, 7.05) + 0.5 * hill(t, 7.62, 7.7, 7.77, 7.95))
 		v.add("Jaw", 0.06 * hum * sin(t * 40) - 0.08 * purr, 0, 0)
 		v.add("Sun", 0, 0, 0.1 * hum * sin(t * 30))
 		v.add("EarL", 0, 0.1 * purr * sin(t * 30), -0.25 * purr)

@@ -9,13 +9,15 @@ Yard.LONG = 50 -- секунд в одном дне двора, потом вс�
 Yard.REACH = 13 -- с какого расстояния от середины зверя можно погладить
 -- Сколько длится поглаживание, как warp в cuddles. Первое число: полная сцена первой встречи, дальше короткие.
 Yard.TIME = {
-	storm_wolf = { 11.16, 4.07, 4.26 }, moss_shoebill = { 10.32, 3.75, 3.95 }, frost_jerboa = { 12.02, 3.41, 4 },
-	snow_markhor = { 10.68, 4, 4.1 }, frost_narwhal = { 9.8, 4.3, 4.4 }, frost_mammoth = { 9.93, 4.2, 4.4 },
+	storm_wolf = { 11.16, 4.07, 4.26 }, moss_shoebill = { 10.32, 4.15, 4.4 }, frost_jerboa = { 12.02, 3.81, 4.4 },
+	snow_markhor = { 10.68, 4, 4.1 }, frost_narwhal = { 9.8, 4.3, 4.4 }, frost_mammoth = { 9.93, 4.5, 4.4 },
 	leaf_pangolin = { 9.6, 4.8, 4.4 }, grove_tortoise = { 10.6, 4.6, 4.7 }, spirit_stag = { 9.25, 4.4, 4.6 },
-	lava_babirusa = { 9.61, 4.7, 4.7 }, candy_baku = { 9.7, 4.6, 4.8 },
-	sun_lion = { 9.7, 4.8, 4.8 }, ember_tarsier = { 9.6, 4.9, 4.9 }, night_panther = { 9.3, 4.9, 4.9 },
+	lava_babirusa = { 9.61, 4.7, 4.7 }, candy_baku = { 9.7, 5, 4.8 },
+	sun_lion = { 9.7, 4.8, 4.8 }, ember_tarsier = { 9.6, 4.9, 5.1 }, night_panther = { 9.3, 4.9, 4.9 },
 	dune_ammit = { 9.3, 4.9, 4.9 }, celestial_qilin = { 9.7, 4.9, 4.9 }, yeti_king = { 9.7, 4.8, 4.95 },
-	sand_moloch = { 9.85, 4.9, 4.95 }, crystal_dimetrodon = { 10, 4.9, 4.9 }, void_tarasque = { 10.1, 5.3, 5.6 },
+	sand_moloch = { 9.7, 5.3, 4.95 }, crystal_dimetrodon = { 10, 4.9, 4.9 }, void_tarasque = { 10.1, 5.3, 5.6 },
+	magma_therizino = { 10.04, 5, 5 }, dune_secretary = { 9.9, 5.2, 5.3 },
+	shroom_armadillo = { 9.9, 5.1, 5.6 },
 } :: { [string]: { number } }
 Yard.RISE = 1.5 -- гость ушёл посреди сцены: столько зверь ещё встаёт
 Yard.TURN = 1.6 -- до него зверь поворачивается к гостю
@@ -43,6 +45,8 @@ Yard.ROLE = {
 	sun_lion = "chief", ember_tarsier = "imp", night_panther = "chief",
 	dune_ammit = "guard", celestial_qilin = "chief", yeti_king = "guard",
 	sand_moloch = "imp", crystal_dimetrodon = "guard", void_tarasque = "guard",
+	magma_therizino = "guard", dune_secretary = "chief",
+	shroom_armadillo = "imp",
 } :: { [string]: string }
 
 -- Круг погони вокруг китоглава.
@@ -73,8 +77,8 @@ Yard.LIFE = {
 			{ 14.4, 20, 94, "leap", y = H, high = 3.6, yaw = -2.6, sink = 0.4 }, { 14.9, 20, 94, y = H, yaw = -2.6 }, { 16.2, 20, 94, y = H, yaw = 1.15 }, { 20.5, 20, 94, y = H, yaw = 1.05 },
 			{ 21.15, 9, 79.5, "leap", high = 2.6, yaw = 0.95, sink = 0.45, set = 0.3 },
 		}, ring(21.75, 28.2, 1.2, 11.48, 22), {
-			{ 28.95, 10.5, 52.6, "slide", yaw = -2.05 }, { 30.2, 10.5, 53, yaw = 2.2 }, { 33, 10.5, 53, yaw = 2.2 }, { 35.2, -3, 49.5, "walk", yaw = 1.6 }, { 37, -16.5, 61, "walk", yaw = 1.57 }, { 41.4, -16.5, 61, yaw = 1.57 },
-			{ 43, -11, 71, "walk", yaw = -2.4 }, { 44.8, 5, 68, "walk", yaw = -1.2 }, { 45.7, 8, 62, "walk", yaw = 0.4 }, { 46.5, 8, 62, yaw = 2.2 }, { 47.3, 8, 62, yaw = -1.57 }, { 50, 8, 62, yaw = -1.57 },
+			{ 28.95, 12.8, 50.8, "slide", yaw = -2.05 }, { 30.2, 12.8, 51, yaw = 2.2 }, { 33, 12.8, 51, yaw = 2.2 }, { 35.2, -3, 49.5, "walk", yaw = 1.6 }, { 37, -16.5, 61, "walk", yaw = 1.57 }, { 41.4, -16.5, 61, yaw = 1.57 },
+			{ 43, -11.5, 64.5, "walk", yaw = -2.1 }, { 44.8, 3.5, 65, "walk", yaw = -1.4 }, { 45.7, 8, 62, "walk", yaw = 0.4 }, { 46.5, 8, 62, yaw = 2.2 }, { 47.3, 8, 62, yaw = -1.57 }, { 50, 8, 62, yaw = -1.57 },
 		}),
 		still = { { 0, 9 }, { 30.4, 32.8 }, { 39.2, 41 }, { 49.6, 50 } },
 	},

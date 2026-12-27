@@ -71,12 +71,12 @@ for i, f in enumerate(R):
                 (Q, o), s = mat(f['parts'][name][0]), f['parts'][name][1]
                 if low > .12: low = min(low, min((Q @ np.array([x * s[0], y * s[1], z * s[2]]) + o)[1] for x in (-.5, .5) for y in (-.5, .5) for z in (-.5, .5)))
             hang.append((abs(low), t, l))
-    for l in ('LF', 'RF', *feet): landed[l] = landed.get(l, 9) + 1 if f['on'].get(l) else 0 # первый кадр опоры: нога ещё долетает
+    for l in ('LF', 'RF', *feet): landed[l] = landed.get(l, 9) + 1 if f['on'].get(l) else 0 # первые два кадра опоры: нога ещё долетает
     if was:
         for l, ix in feet.items():
-            if f['on'].get(l) and was[0]['on'].get(l) and landed.get(l, 9) > 1: lo = ix[np.argsort(M[ix, 1])[:12]]; slip.append((np.linalg.norm((M[lo] - was[1][lo])[:, [0, 2]], axis=1).mean(), t, l))
+            if f['on'].get(l) and was[0]['on'].get(l) and landed.get(l, 9) > 2: lo = ix[np.argsort(M[ix, 1])[:12]]; slip.append((np.linalg.norm((M[lo] - was[1][lo])[:, [0, 2]], axis=1).mean(), t, l))
         for l, name in (('LF', 'LeftFoot'), ('RF', 'RightFoot')):
-            if f['on'].get(l) and was[0]['on'].get(l) and name in f['parts'] and landed.get(l, 9) > 1:
+            if f['on'].get(l) and was[0]['on'].get(l) and name in f['parts'] and landed.get(l, 9) > 2:
                 s = f['parts'][name][1]; a, b = [mat(g['parts'][name][0]) for g in (was[0], f)]; e = np.array([0, -s[1] / 2, -s[2] * .42]); slip.append((np.linalg.norm(((a[0] @ e + a[1]) - (b[0] @ e + b[1]))[[0, 2]]), t, l))
         most = {'зверь': 0, 'игрок': 0}
         for who, tab, links in (('игрок', 'parts', LINK), ('зверь', 'bones', UP)):

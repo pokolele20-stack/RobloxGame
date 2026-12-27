@@ -736,6 +736,58 @@ PART.void_tarasque = {
 	cues = { { 2.6, "gust", 1.2 }, { 5.6, "gust", 1.2 }, { 28.1, "thud", 2.2 }, { 28.2, "roar", 0.8 }, { 33, "chomp" }, { 46, "gust", 1.2 } },
 }
 
+-- Теризинозавр: садовник. Аккуратно чешет снег когтями в ровные грядки, любуется, а если кто-то подошёл близко, прячет когти за спину.
+PART.magma_therizino = {
+	moves = {
+		{ "yard_doze", 0.8, 5.6, 0.8, 1 }, { "yard_stretch", 6.8, 2.2, 0.8, 1 }, { "bow", 14.4, 3.2, 0.8, 1 }, { "tilt", 18.2, 1.5, 1, 1 }, { "bow", 21.2, 1.2, 0.5 }, { "stomp", 26.8, 2.2, 0.9, 1 }, { "yard_shame", 29.4, 2.4, 0.7, 1 },
+		{ "tilt", 32.6, 1.3, 0.8, -1 }, { "yard_sniff", 40.4, 1.3, 0.6 }, { "yard_doze", 44, 5.4, 0.8, 1 },
+	},
+	look = PART.guard.look,
+	raw = function(t: number, w: number, out: { [string]: Vector3 })
+		local rake = hill(t, 14.8, 15.2, 17.2, 17.6) * w
+		local hide = (hill(t, 20.8, 21.2, 24, 24.6) + hill(t, 29.2, 29.4, 31.6, 32.2)) * w -- смотрят: руки за спину
+		local comb = (hill(t, 7.2, 7.8, 8.2, 8.8) + hill(t, 40.6, 41, 42.4, 43)) * w
+		for side, s in { L = -1, R = 1 } :: { [string]: number } do
+			local pull = sin(t * 5.2 + (if s > 0 then 0 else pi))
+			local hang = 0.05 * sin(t * 1.5 + s)
+			out[`Arm{side}1`] = V3(hang + rake * (0.35 + 0.3 * pull) + 0.23 * comb, s * (-1.15 * hide + 0.25 * comb), 0)
+			out[`Arm{side}2`] = V3(0.05 * sin(t * 1.5 + s - 0.6) + rake * (0.1 + 0.15 * sin(t * 5.2 + (if s > 0 then 0 else pi) - 0.7)) + 0.4 * comb, s * (-0.2 * hide + 0.25 * comb), 0)
+			out[`Arm{side}3`] = V3(0.06 * sin(t * 1.5 + s - 1.2) - 0.7 * hide + 0.3 * comb + 0.12 * comb * sin(t * 14), 0, -0.2 * s * comb)
+		end
+		out.Crest = V3(0.05 * sin(t * 2.2) - 0.3 * hide + 0.2 * hill(t, 17.8, 18.2, 19.6, 20.2) * w, 0, 0.05 * sin(t * 1.7))
+		out.Neck, out.Neck2 = V3(-0.1 * hide, 0.05 * sin(t * 0.8), 0), V3(-0.08 * hide, 0, 0.04 * sin(t * 1.1))
+		out.Tail2 = V3(0.05 * sin(t * 1.3), 0.14 * sin(t * 1.1) + 0.2 * hill(t, 18, 18.4, 19.6, 20) * w * sin(t * 11), 0)
+	end,
+	hello = { { "yard_shame", 0.3, 1.5, 0.6, 1 }, { "tilt", 2.2, 1.4, 0.9, 1 } },
+	watch = { { "tilt", 1.6, 1.4, 0.9, 1 }, { "bow", 5, 1.4, 0.5, -1 } },
+	cues = { { 14.9, "dig", 0.9 }, { 16.1, "dig", 0.9 }, { 28.1, "thud", 1.4 }, { 7.6, "peck", 0.5 }, { 41.2, "peck", 0.5 } },
+}
+
+-- Птица-секретарь: старшина двора. Осматривает построение с горки, топчет воображаемую змею, на «смирно» раскрывает хохолок.
+PART.dune_secretary = {
+	moves = {
+		{ "yard_doze", 47.6, 8, 0.8, 1 }, { "yard_preen", 6.4, 2.6, 1, 1 }, { "look", 14.9, 1.2, 0.9, 1 }, { "look", 16.4, 1.2, 0.9, -1 }, { "howl", 17.8, 1.8, 0.7, 1 }, { "bow", 30.6, 1.2, 0.7, 1 },
+		{ "yard_strike", 36.9, 2, 1, 1 }, { "yard_strike", 39, 2, 1, -1 }, { "shake", 41.3, 1.1, 0.7 }, { "yard_preen", 45, 2.2, 0.8, -1 },
+	},
+	look = PART.chief.look,
+	raw = function(t: number, w: number, out: { [string]: Vector3 })
+		-- «Смирно»: хохолок веером и крылья по швам, потом «вольно».
+		local fan = (hill(t, 15, 15.1, 15.9, 16.5) + hill(t, 18.2, 18.3, 19.4, 20.2) + hill(t, 31, 31.1, 32.2, 32.9) + 0.7 * hill(t, 37.8, 37.9, 40.8, 41.4)) * w
+		local wild = 0.06 * sin(t * 1.9)
+		out.Crest, out.CrestL, out.CrestR = V3(wild + 0.35 * fan, 0, 0), V3(wild + 0.2 * fan, 0, 0.55 * fan + 0.05 * sin(t * 1.5)), V3(wild + 0.2 * fan, 0, -0.55 * fan - 0.05 * sin(t * 1.5 - 0.5))
+		local open = (hill(t, 18.2, 18.5, 19.2, 19.9) + 0.6 * hill(t, 37.6, 37.8, 38.6, 39) + 0.6 * hill(t, 39.8, 40, 40.7, 41.2)) * w
+		for side, s in { L = 1, R = -1 } :: { [string]: number } do
+			out[`Wing{side}1`] = V3(-0.41 * open, -0.63 * open * s, (-0.3 * open + 0.03 * sin(t * 2)) * s)
+			out[`Wing{side}2`] = V3(-0.3 * open, -0.5 * open * s, (-0.19 + 0.1 * sin(t * 17)) * open * s)
+			out[`Wing{side}3`] = V3(-0.12 * open, -0.25 * open * s, (-0.12 + 0.14 * sin(t * 17 - 0.7)) * open * s)
+		end
+		out.Head = V3(0.04 * fan, 0, 0.03 * sin(t * 1.1))
+	end,
+	hello = { { "bow", 0.4, 1, 0.5, 1 }, { "tilt", 1.8, 1.4, 1, 1 } },
+	watch = { { "look", 1.8, 1.2, 0.8, 1 }, { "tilt", 4.4, 1.2, 0.9, -1 }, { "yard_preen", 7, 2, 0.7 } },
+	cues = { { 14.4, "thud", 0.6 }, { 21.15, "thud", 0.6 }, { 28.25, "skid" }, { 38, "peck" }, { 40.1, "peck" }, { 18.3, "gust", 0.6 } },
+}
+
 -- Мяч: катится и замедляется. Толкают его на ходу, поэтому секунды те же, что в пути непоседы.
 local KICK = { { 9.75, 1.5, -7, 53.2 }, { 13.2, 1.2, -20.5, 58.4 }, { 22.95, 1.5, -22.5, 47.5 }, { 40.9, 2, -7, 53.2 } } -- { удар, катится, куда }
 function Life.ball(t: number): (Vector3, number)
