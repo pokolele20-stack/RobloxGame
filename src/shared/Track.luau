@@ -164,7 +164,6 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 		-- Погоня учит по одному действию: объехать, прыгнуть, пробить рывком. Дальше «ярость» сквозь две стены и трамплин через пропасть.
 		if index == 1 then
 			coins(from + 20, 0, 8)
-			add("block", from + 150, -LANE, T.WIDE, 7, 0, "o1")
 			add("block", from + 150, 0, T.WIDE, 7, 0, "o2")
 			coins(from + 128, LANE, 7)
 		elseif index == 2 then
