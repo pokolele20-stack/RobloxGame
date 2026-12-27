@@ -279,7 +279,7 @@ end
 -- pose: шестнадцать чисел PairFilm.flat. holds: LH, RH, LF, RF точки, которые держат кисти и стопы: Vector3 или { at, up }.
 function Kit.hero(d: Double.Double, pose: any, root: CFrame, holds: { [string]: any }?): CFrame
 	Film.put(d, pose, nil, root)
-	local scene: any = { pal = d, dt = 1, stiff = true, mark = {} }
+	local scene: any = { pal = d, dt = 1, stiff = true, easy = true, mark = {} }
 	for limb, at in holds or {} :: any do
 		local spot = if typeof(at) == "table" then at else { at }
 		Dive.hold(scene, limb, limb, spot[1], { up = spot[2], pole = spot[3], k = spot[4] })

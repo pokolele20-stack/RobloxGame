@@ -252,7 +252,7 @@ local function sneak(at: number, dt: number): boolean
 		h.s = Heist.POPPED + (Heist.STEAL - Heist.POPPED) * ease(leave / 2.2)
 		h.face = math.clamp((leave - 0.9) / 0.95, 0, 1) - math.clamp((leave - HUSH + 0.9) / 0.88, 0, 1)
 		h.l = h.face
-		h.hush = math.clamp((leave - 1.75) / 0.3, 0, 1) - math.clamp((leave - HUSH + 0.7) / 0.25, 0, 1)
+		h.hush = math.clamp((leave - 1.7) / 0.38, 0, 1) - math.clamp((leave - HUSH + 0.7) / 0.36, 0, 1)
 		h.calm = 1 - ease((leave - HUSH + 1) / 1)
 	end
 	return leave >= HUSH
@@ -411,7 +411,7 @@ local function again(at: number, dt: number): boolean
 	-- Сани ушли к камере: она отступает дальше вбок, чтобы упряжка не прошла сквозь неё.
 	local keysP = if side < 0
 		then { { 0, eye }, { 0.16, V3(-25, 11, -24) }, { 0.45, V3(-37, 16, -21) }, { 1.05, V3(-38, 23, 4) }, { DODGE - d.q, p1 } }
-		else { { 0, eye }, { 0.2, V3(-14, 17, -26) }, { 0.45, V3(-3, 25, -21) }, { 1.05, V3(0, 27, 6) }, { DODGE - d.q, p1 } }
+		else { { 0, eye }, { 0.2, V3(-17, 20, -23) }, { 0.45, V3(-5, 28, -16) }, { 1.05, V3(0, 27, 6) }, { DODGE - d.q, p1 } }
 	local keysL = { { 0, aim }, { 0.5, V3(side * 9, 4, 8) }, { 1.05, V3(side * 12, 2, 6) }, { DODGE - d.q, l1 } }
 	local u = q - d.q
 	local base = Story.base(q)

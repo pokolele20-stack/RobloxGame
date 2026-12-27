@@ -12,7 +12,7 @@ local sin, cos, exp, pi, clamp = math.sin, math.cos, math.exp, math.pi, math.cla
 -- Сцена одного прыжка. q: секунд после удара, до него отрицательно. K: во сколько раз хранитель больше 30 studs.
 export type Scene = {
 	t: number, q: number, dt: number, rig: Rig.Rig, K: number, base: CFrame, stand: CFrame, face: CFrame, eye: CFrame,
-	pal: Double.Double, at: CFrame, way: any, did: { [string]: boolean }, mark: { [string]: any }, place: (number, number, number) -> CFrame, stiff: boolean?, fit: ((CFrame, any) -> ())?,
+	pal: Double.Double, at: CFrame, way: any, did: { [string]: boolean }, mark: { [string]: any }, place: (number, number, number) -> CFrame, stiff: boolean?, easy: boolean?, fit: ((CFrame, any) -> ())?,
 }
 
 function Kit.ease(u: number): number
@@ -462,6 +462,9 @@ function Kit.limbs(c: Scene, root: CFrame): CFrame
 		local from = (base * CFrame.new(b.a.at)).Position
 		local to = goal - from
 		local far = clamp(to.Magnitude, math.abs(b.l1 - b.l2) + 0.05, (b.l1 + b.l2) * 0.998)
+		if c.easy and far > (b.l1 + b.l2) * 0.94 then -- у самого вытяжения колено и локоть садятся мягко, а не щёлкают
+			far = (b.l1 + b.l2) * (1 - 0.06 * math.exp(-(far / (b.l1 + b.l2) - 0.94) / 0.06))
+		end
 		local dir = if to.Magnitude > 1e-3 then to.Unit else V3(0, -1, 0)
 		local pole = base:VectorToWorldSpace(st.pole or x.l.spare) -- куда гнутся локоть и колено
 		pole -= dir * pole:Dot(dir)

@@ -164,7 +164,7 @@ local STIFF = flat({ hip = { 0.05, 0 }, knee = { 0.05, 0.05 }, arm = { 0.1, 0.1 
 Heist.CARRY, Heist.STIFF = CARRY, STIFF
 
 -- Стопы: каждая стоит на своём следу, пока тело не уйдёт, перекатывается на носок, потом высоко, по-воровски, переносится. Второе число: насколько поднята пятка.
-local STEP, DUTY = 2.6, 0.6
+local STEP, DUTY = 2.6, 0.54
 local function foot(s: number, off: number, side: number, high: number, wide: number, roll: number): (Vector3, number)
 	local f = s / STEP - off
 	local k = floor(f)
@@ -184,7 +184,7 @@ function Heist.hero(h: State, d: any, r: number, yeti: Rig.Rig): Hero
 	local K, w = yeti.scale, h.w
 	local near, popped = Heist.NEAR, Heist.POPPED
 	-- Отлетел назад с яйцом: два быстрых шага.
-	local s = if w > 0 and w < Heist.SWAP and not h.out then near + (popped - near) * ease((w - POP + 0.03) / 0.84) else h.s
+	local s = if w > 0 and w < Heist.SWAP and not h.out then near + (popped - near) * ease((w - POP + 0.03) / 1) else h.s
 	local still = h.still or 0
 	local face, slide = h.face or 0, V3(0, 0, h.slide or 0)
 	local at = Heist.line(s) * CF(slide) * A(0, TURN * ease(face), 0)
@@ -192,7 +192,7 @@ function Heist.hero(h: State, d: any, r: number, yeti: Rig.Rig): Hero
 	local bob = 0.09 * sin(2 * sneaky) - (if d.knees then 0.34 else 0.2) -- на полусогнутых: прямое колено щёлкало бы
 	local tug = 0 -- сколько яйцо поддалось
 	if w > GRIP and w < POP then
-		tug = 0.22 * bell(w, GRIP + 0.12, GRIP + 0.3, GRIP + 0.32, GRIP + 0.44) + 0.4 * bell(w, GRIP + 0.46, GRIP + 0.7, GRIP + 0.72, GRIP + 0.8) + 0.25 * ease((w - POP + 0.1) / 0.1)
+		tug = 0.22 * bell(w, GRIP + 0.12, GRIP + 0.3, GRIP + 0.32, GRIP + 0.48) + 0.4 * bell(w, GRIP + 0.46, GRIP + 0.7, GRIP + 0.72, GRIP + 0.92) + 0.25 * ease((w - POP + 0.1) / 0.1)
 	end
 	local grab, brace = ease((w - 0.05) / 0.35) * (1 - ease((w - POP) / 0.3)), ease((w - GRIP) / 0.25) * (1 - ease((w - POP) / 0.36))
 	local loaded = w > POP
@@ -242,7 +242,7 @@ function Heist.hero(h: State, d: any, r: number, yeti: Rig.Rig): Hero
 	local holds: any, touch: { Vector3 }? = {}, nil
 	for i, name in { "LF", "RF" } do
 		local side, wide = if i == 1 then -1 else 1, if d.knees then 0.55 else 0.5
-		local spot, heel = foot(s, (i - 1) * 0.5, side, if loaded then 0.5 else 1, wide, 0.5 * (1 - still))
+		local spot, heel = foot(s, (i - 1) * 0.5, side, if loaded then 0.5 else 0.85, wide, 0.5 * (1 - still))
 		if face > 0 then -- переступает: сперва одна нога, потом другая
 			local u = clamp(face * 2 - (i - 1), 0, 1)
 			spot = spot:Lerp(Heist.line(s) * A(0, TURN * ease(u), 0) * V3(side * wide, 0, 0), ease(u * 3)) + V3(0, 0.36 * sin(pi * ease(u)), 0)
@@ -252,7 +252,7 @@ function Heist.hero(h: State, d: any, r: number, yeti: Rig.Rig): Hero
 			spot += V3(0, 0.4 * math.max(0, sin(ready * 2 * pi / 1.1 + i * pi) - 0.25) * on, 0)
 		end
 		if not d.knees then -- прямая нога стоит на ребре подошвы, а не уходит им в снег
-			spot += V3(0, 0.24 * math.abs((spot - at.Position):Dot(at.LookVector)), 0)
+			spot += V3(0, 0.24 * math.abs((spot - Heist.line(s).Position):Dot(at.LookVector)), 0)
 		end
 		holds[name] = { spot + at.Rotation * slide, (V3(0, math.cos(heel), 0) + at.LookVector * sin(heel)).Unit }
 	end

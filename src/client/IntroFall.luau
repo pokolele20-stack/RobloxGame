@@ -55,10 +55,10 @@ local AIR: { Kit.Key } = {
 }
 -- Падает спиной вперёд, грозит кулаком.
 local DROP: { Kit.Key } = {
-	{ 0, { r = V3(0.46, 0.12, 0.1), chest = V3(0.12, 0, 0.12), neck = V3(0.24, 0, 0), head = V3(0.2, -0.08, 0.1), jaw = 0.7, brow = { 1, 1 }, HR = palm(V3(3, 25, -7.5), V3(0, -1, -0.15), V3(0, -0.1, -1)), HL = palm(V3(-9, 17, -8), V3(0.2, -0.3, -1), V3(-0.3, 1, -0.2)), gR = OPEN, gL = OPEN, eR = V3(1, -0.3, 0.3), FL = CF(-4.6, 0.5, 7) * A(-0.9, 0, 0), FR = CF(3.6, -1.6, 3) * A(-0.5, 0, 0) } },
-	{ 0.35, { r = V3(0.6, 0.1, 0.05), chest = V3(0.1, 0, 0), neck = V3(0.3, 0, 0), head = V3(0.35, 0, 0), jaw = 0.3, brow = { -1, -1 }, HR = palm(V3(7, 22, -7), V3(-0.2, 0, -1), V3(0.2, 1, 0)), HL = palm(V3(-10, 20, -6), V3(0.2, 0, -1), V3(-0.3, 1, 0)), gR = OPEN, gL = OPEN, eR = V3(1, -0.3, 0.3), FL = CF(-5, 1, -2) * A(0.6, 0, 0), FR = CF(4.6, 0, -5) * A(0.8, 0, 0) } },
-	{ 0.75, { r = V3(0.75, 0.05, 0), chest = V3(0.1, 0.1, 0), neck = V3(0.35, 0, 0), head = V3(0.4, 0, 0), jaw = 1, brow = { 1, 1 }, HR = CF(8, 21, -7) * A(1.5, 0, 0), HL = palm(V3(-11, 14, -3), V3(0.2, 0.3, -1), V3(-0.8, 1, 0)), gR = FIST, gL = OPEN, eR = V3(1, -0.3, 0.3), FL = CF(-5, 0, 3) * A(-0.4, 0, 0), FR = CF(4.6, -1, -3) * A(0.4, 0, 0) } },
-	{ 2.4, { r = V3(1.05, 0, -0.1), chest = V3(0.1, -0.1, 0), neck = V3(0.35, 0, 0), head = V3(0.4, 0, 0), jaw = 1, brow = { 1, 1 }, HR = CF(8, 21, -7) * A(1.5, 0, 0), HL = palm(V3(-12, 16, -3), V3(0.2, 0.3, -1), V3(-0.8, 1, 0)), gR = FIST, gL = OPEN, eR = V3(1, -0.3, 0.3), FL = CF(-5, 1, -3) * A(0.4, 0, 0), FR = CF(4.6, 0, 3) * A(-0.4, 0, 0) } },
+	{ 0, { r = V3(0.46, 0.12, 0.1), chest = V3(0.12, 0, 0.12), neck = V3(0.24, 0, 0), head = V3(0.2, -0.08, 0.1), jaw = 0.7, brow = { 1, 1 }, HR = palm(V3(3, 25, -7.5), V3(0, -1, -0.15), V3(0, -0.1, -1)), HL = palm(V3(-9, 17, -8), V3(0.2, -0.3, -1), V3(-0.3, 1, -0.2)), gR = OPEN, gL = OPEN, eR = V3(1, -0.3, 0.3), eL = V3(-1, -0.3, 0.3), FL = CF(-4.6, 0.5, 7) * A(-0.9, 0, 0), FR = CF(3.6, -1.6, 3) * A(-0.5, 0, 0) } },
+	{ 0.35, { r = V3(0.6, 0.1, 0.05), chest = V3(0.1, 0, 0), neck = V3(0.3, 0, 0), head = V3(0.35, 0, 0), jaw = 0.3, brow = { -1, -1 }, HR = palm(V3(7, 22, -7), V3(-0.2, 0, -1), V3(0.2, 1, 0)), HL = palm(V3(-10, 20, -6), V3(0.2, 0, -1), V3(-0.3, 1, 0)), gR = OPEN, gL = OPEN, eR = V3(1, -0.3, 0.3), eL = V3(-1, -0.3, 0.3), FL = CF(-5, 1, -2) * A(0.6, 0, 0), FR = CF(4.6, 0, -5) * A(0.8, 0, 0) } },
+	{ 0.75, { r = V3(0.75, 0.05, 0), chest = V3(0.1, 0.1, 0), neck = V3(0.35, 0, 0), head = V3(0.4, 0, 0), jaw = 1, brow = { 1, 1 }, HR = CF(8, 21, -7) * A(1.5, 0, 0), HL = palm(V3(-11, 14, -3), V3(0.2, 0.3, -1), V3(-0.8, 1, 0)), gR = FIST, gL = OPEN, eR = V3(1, -0.3, 0.3), eL = V3(-1, -0.3, 0.3), FL = CF(-5, 0, 3) * A(-0.4, 0, 0), FR = CF(4.6, -1, -3) * A(0.4, 0, 0) } },
+	{ 2.4, { r = V3(1.05, 0, -0.1), chest = V3(0.1, -0.1, 0), neck = V3(0.35, 0, 0), head = V3(0.4, 0, 0), jaw = 1, brow = { 1, 1 }, HR = CF(8, 21, -7) * A(1.5, 0, 0), HL = palm(V3(-12, 16, -3), V3(0.2, 0.3, -1), V3(-0.8, 1, 0)), gR = FIST, gL = OPEN, eR = V3(1, -0.3, 0.3), eL = V3(-1, -0.3, 0.3), FL = CF(-5, 1, -3) * A(0.4, 0, 0), FR = CF(4.6, 0, 3) * A(-0.4, 0, 0) } },
 }
 local LAG = { chest = 0.02, neck = 0.04, head = 0.06, beard = 0.1, cape = 0.12, gL = 0.05 }
 
@@ -69,8 +69,8 @@ local SIT = flat({ hip = { 1.5, 1.3 }, knee = { 1.35, 1.15 }, arm = { 1.2, 1.1 }
 local CLUTCH = flat({ hip = { 1.4, 0.9 }, knee = { 1.4, 1.2 }, arm = { 1.4, 2.2 }, folds = { 0.3, 0.4 }, wide = { 0.5, 0.6 }, lean = -0.2, neck = 0 })
 local PULL = flat({ hip = { 1.5, 0.4 }, knee = { 1.7, 1.5 }, arm = { 1.6, 1.5 }, folds = { 0.3, 0.3 }, wide = { 0.1, 0.1 }, lean = 0.4, neck = 0.2 })
 local HEAVE = flat({ hip = { 1.7, 0.9 }, knee = { 1.2, 1.1 }, arm = { 1.6, 1.5 }, folds = { 0.15, 0.15 }, wide = { 0.1, 0.1 }, lean = -0.4, neck = 0.35 })
-local KICK = flat({ hip = { 1.9, 1.9 }, knee = { 0.35, 0.35 }, arm = { -0.7, -0.7 }, folds = { 0.3, 0.3 }, wide = { 0.5, 0.5 }, lean = -0.5, neck = 0.6 })
-local COIL = flat({ hip = { 2.1, 2.1 }, knee = { 2, 2 }, arm = { -0.6, -0.6 }, folds = { 0.3, 0.3 }, wide = { 0.5, 0.5 }, lean = -0.2, neck = 0.6 })
+local KICK = flat({ hip = { 1.9, 1.9 }, knee = { 0.35, 0.35 }, arm = { 0.5, 0.5 }, folds = { 0.4, 0.4 }, wide = { 0.95, 0.95 }, lean = -0.5, neck = 0.6 })
+local COIL = flat({ hip = { 2.1, 2.1 }, knee = { 2, 2 }, arm = { 0.7, 0.7 }, folds = { 0.5, 0.5 }, wide = { 0.8, 0.8 }, lean = -0.2, neck = 0.6 })
 local PEEK = flat({ hip = { 1.3, 1.1 }, knee = { 1.7, 1.5 }, arm = { 0.8, 2.4 }, folds = { 0.6, 0.3 }, wide = { 0.3, 0.5 }, lean = 0.5, neck = 0.1 })
 
 ---------------------------------------------------------------------------
@@ -218,8 +218,10 @@ function Fall.step(self: Fall, dt: number): boolean
 			self.bend = bend
 			if bend >= BEND then
 				self.n += 1
-				self.bend, self.idle, self.pressed, self.since = nil, 0, false, 0
-				if self.n >= 3 then
+				self.bend, self.idle, self.pressed = nil, 0, false
+				if self.n < 3 then
+					self.since = 0
+				else
 					self.g = 0
 				end
 			end
@@ -277,7 +279,7 @@ function Fall.step(self: Fall, dt: number): boolean
 	local rail = at * CF(-2.2, 7.4, 10.5) -- держит левее середины, игрок справа от лапы
 	local pose: Kit.Pose
 	local stand: CFrame
-	local grip = ease((u - GRAB + 0.24) / 0.22)
+	local grip = ease((u - GRAB + 0.32) / 0.3)
 	if u < LEAP then
 		local come = ease((u + self.run) / self.run)
 		local sy = d - (self.beast.lead + 4) * (1 - come) - 37 * come
@@ -332,7 +334,7 @@ function Fall.step(self: Fall, dt: number): boolean
 		pose.gR = fingers
 		if g then
 			local fast = max(0, g - 0.12)
-			pose = Kit.blend(pose, Kit.pose(DROP, g, LAG), ease(g / 0.16))
+			pose = Kit.blend(pose, Kit.pose(DROP, g, LAG), ease(g / 0.35))
 			local shake = ease((g - 0.7) / 0.2)
 			pose.HR = CF(1.6 * shake * sin(g * 15), 1.2 * shake * cos(g * 15), 0) * pose.HR
 			stand = CF(stand.Position + V3(0, -25 * fast * fast, 9 * fast)) * stand.Rotation * A(0, 0.35 * fast, 0)

@@ -419,14 +419,14 @@ local function person(c: Cast, q: number, K: number, h: Heist.State?): CFrame
 		-- Приземлился: яйцо подскакивает из рук, ловит его обеими.
 		local pop = clamp((q - TO - 0.04) / 0.36, 0, 1)
 		egg = root * HOLD + V3(0, 4 * 1.5 * pop * (1 - pop), 0)
-		if q > Story.JOLT and q < CAUGHT + 0.28 then
+		if q > Story.JOLT and q < CAUGHT + 0.38 then
 			-- Выскользнуло: летит само, по дуге, от мига толчка. Поймал и притянул к себе.
 			local t = q - Story.JOLT
 			local from = Story.base(Story.JOLT):Inverse() * Story.slip(c)
 			-- Меряется от саней: на рывке они его догоняют.
 			local away = V3(17 * t, 29 * t - HERO_G / 2 * t * t, -24 * math.min(t, -Story.JOLT))
 			local free = Story.base(q) * CF(from.Position + away) * from.Rotation:Lerp(FLAKE, ease(t / -Story.JOLT)) -- снежинкой к камере
-			egg = free:Lerp(egg, ease((q - CAUGHT) / 0.28))
+			egg = free:Lerp(egg, ease((q - CAUGHT) / 0.38))
 		end
 		egg = egg:Lerp(seat * CF(0, 1, -2.1), ease((q - 1.2) / 0.3)) -- тут его держит заезд
 		wind, flap = seat.Rotation * V3(0.25, 0.12, 1), clamp((q - GO) / 0.8, 0, 1)
@@ -439,14 +439,14 @@ local function person(c: Cast, q: number, K: number, h: Heist.State?): CFrame
 			local from = Heist.line(Heist.STEAL).Rotation
 			local l = from:VectorToObjectSpace(if dir.Magnitude > 0.01 then dir else LAIR.LookVector)
 			face = CF(at) * from * A(0, (math.atan2(-l.X, -l.Z) % (2 * pi)) * ease((q + 7.15) / 0.34), 0)
-			local down = ease((q + 6.5) / 0.32) -- прыгнул на живот
+			local down = ease((q + 6.55) / 0.42) -- прыгнул на живот
 			local hop = if q > -6.45 and q < -6.18 then 26 * (q + 6.45) * (-6.18 - q) * 2.2 else 0
 			if q < -6.85 then -- стопы отрываются по одной
 				local was = Heist.hero({ s = Heist.STEAL, w = Heist.SWAP, l = 0, b = q, calm = 1, slide = 5 }, d, r, c.yeti).holds
 				holds.RF = { was.RF[1], was.RF[2], nil, 1 - ease((q + 7.13) / 0.16) }
 				holds.LF = { was.LF[1], was.LF[2], nil, 1 - ease((q + 7.05) / 0.18) }
 			end
-			local run = Double.run((at - track(FLEE, -7.15)).Magnitude / 13)
+			local run = Double.run((at - track(FLEE, -7.15)).Magnitude / 15)
 			run.arm, run.folds, run.wide = { 1.3, 1.3 }, { 0.6, 0.6 }, { 0.3, 0.3 }
 			local off = ease((q + 7.15) / 0.25)
 			shape = mix(mix(Heist.CARRY, flat(run), off), DIVE, down)

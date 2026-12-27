@@ -265,7 +265,7 @@ local function heroAt(self: Home, t: number, sled: CFrame, dt: number)
 			local stop = ease((k - 0.75) / 0.25)
 			local face2 = dir:Lerp(CFrame.lookAt(Vector3.zero, look).Rotation, stop)
 			local run = flat(Double.run(far.Magnitude * k / 13))
-			shape = mix(mix(CROUCH, run, 0.5 + 0.5 * ease(go / 0.15)), STAND, stop)
+			shape = mix(mix(mix(LEAPS, CROUCH, 0.5), run, ease(go / 0.22)), STAND, stop)
 			local calm = sin(t * 2.6)
 			local near = 0
 			if self.friend then
