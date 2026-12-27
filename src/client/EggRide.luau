@@ -678,8 +678,8 @@ local function stand(m: Me, root: CFrame)
 	elseif m.mode == "roll" and m.t > 0.3 or m.mode == "grab" and m.t < (if m.c.pal.knees then 1.46 else 1.6) then
 		local near_, far = if side < 0 then "LF" else "RF", if side < 0 then "RF" else "LF"
 		local h, t = m.reach, if m.mode == "grab" then m.t else 0
-		local x = if h < 0.07 or t > 1.2 then 0.3 elseif t > 0.32 or h < 0.3 then -0.6 else -1.2 -- переступает к краю вслед за тазом: иначе нога тянула бы его назад
-		put(far, "far" .. x, over(side, V3(x, m.nest[3] - (if x < -1 then 0.13 elseif x < 0 then 0.08 else 0), m.nest[4])), 0.24, 0.2)
+		local x = if h < 0.07 or t > 1.2 then 0.3 elseif t > (if m.berth then 0.32 else 0.52) or h < 0.3 then -0.6 else -1.2 -- переступает к краю вслед за тазом: иначе нога тянула бы его назад
+		put(far, "far" .. x, over(side, V3(x, m.nest[3] - (if x < -1 then 0.13 elseif x < 0 then 0.08 else 0), m.nest[4])), 0.24, if t > 0.5 and t < 0.8 and not m.berth then 0.4 else 0.2) -- в подхвате голень переступает через угол борта
 		if t > (if not m.berth then 0.5 elseif m.berth.sole and m.berth.sole.brace then 0.37 else 0.44) or h < 0.17 then
 			local out = t > 0 and t < 1.02
 			put(near_, if out then "edge" else "ledge", over(side, V3(if out then -1.42 else -0.75, m.nest[3] - (if out then 0.07 else 0), m.nest[4])), 0.28, 0.2)

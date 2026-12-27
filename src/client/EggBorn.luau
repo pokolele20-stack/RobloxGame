@@ -421,7 +421,7 @@ MAN.slip = function(q: number, s: number, twist: number)
 	goal[2] -= 0.22 * fun * sin(q * 20)
 	goal[12] += 0.12 * fun * sin(q * 24 - 0.6)
 	goal[13] += 0.1 * fun * sin(q * 9)
-	return goal, { 0.3 * e * chase, -0.1 * kick(q, 0.44, 9) + 0.14 * gate(q, 1.16, 1.34, 0.08, 0.14) + 0.18 * round_, -0.3 * round_, -0.3 * s * round_, -0.2 * e * chase + 0.05 * fun * sin(q * 10) }
+	return goal, { 0.3 * e * chase, -0.1 * kick(q, 0.44, 9) + 0.14 * gate(q, 1.16, 1.34, 0.08, 0.14) + 0.18 * round_ + 0.3 * gate(q, 1.32, 1.66, 0.12, 0.2) + 0.12 * fun, -0.3 * round_, -0.3 * s * round_, -0.2 * e * chase + 0.05 * fun * sin(q * 10) }
 end
 function Born.man(kind: string, q: number, s: number, twist: number): ({ number }, { number })
 	local goal, put = MAN[kind](q, s, twist)
