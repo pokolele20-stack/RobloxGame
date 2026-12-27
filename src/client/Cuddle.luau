@@ -331,10 +331,15 @@ function Cuddle.step(c: Scene, dt: number)
 		end
 	end
 	-- Остальное, чему заданы ключи: челюсть, уши, хвосты, крылья. Родители раньше детей: так они лежат в модели.
+	local function put(node: any)
+		if not d.at[node.name] then
+			put((rig.nodes :: any)[node.parent])
+			Puppet.put(d, node.name, euler(v.rot[node.name] or Vector3.zero))
+		end
+	end
 	for _, node in rig.nodes :: any do
-		local r = v.rot[node.name]
-		if r and not d.at[node.name] then
-			Puppet.put(d, node.name, euler(r))
+		if v.rot[node.name] then
+			put(node)
 		end
 	end
 
@@ -403,7 +408,9 @@ function Cuddle.step(c: Scene, dt: number)
 			elseif key[2] == "w" then
 				return base.Rotation * CFrame.fromEulerAnglesYXZ(key.pitch or 0, key.yaw or 0, key.roll or 0)
 			end
-			return d.at[key[2]].Rotation * CFrame.fromEulerAnglesYXZ(key.pitch or 0, key.yaw or 0, key.roll or 0)
+			local man = c.man -- сидит на игроке
+			local on = d.at[key[2]] or (if man then (if key[2] == "h" then man.head else man.chest) else base)
+			return on.Rotation * CFrame.fromEulerAnglesYXZ(key.pitch or 0, key.yaw or 0, key.roll or 0)
 		end
 		local at, b, e, u = along(t, keys, spot)
 		local face = if b == e or e.stay then facing(b) else facing(b):Lerp(facing(e), ease(u))
@@ -526,7 +533,10 @@ function Cuddle.where(c: Scene, k: Key): Vector3
 	if frame == "w" then
 		return c.base * V3(k[3], k[4], k[5])
 	elseif frame == "l" or frame == "r" then
-		local man = c.man :: Man.Man
+		local man = c.man
+		if not man then
+			return c.guest or c.base * V3(0, 4, -8)
+		end
 		local side = if frame == "l" then "L" else "R"
 		return Man.shoulder(man, side) + man.chest:VectorToWorldSpace(V3(k[3] * (if frame == "l" then -1 else 1), k[4], k[5]))
 	elseif frame == "h" then -- голова игрока

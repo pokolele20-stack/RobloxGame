@@ -581,6 +581,85 @@ PART.ember_tarsier = {
 	cues = { { 0.5, "dig", 1 }, { 3.1, "dig", 0.7 }, { 49.2, "dig", 0.6 }, { 7.2, "thud", 0.3 }, { 17.9, "yip" }, { 20.1, "thud", 0.3 } },
 }
 
+-- Аммит: сторож с пастью. Щёлкает на всё, что движется, поправляет сползшую корону и делает вид, что так и было.
+PART.dune_ammit = {
+	moves = {
+		{ "yard_doze", 0.6, 3.6, 0.8, 1 }, { "shake", 4.4, 1.2, 0.8 }, { "yard_sniff", 6.2, 1.6, 0.9 }, { "yard_stretch", 7.6, 1.9, 0.9, 1 }, { "crouch", 14.6, 2, 0.8 }, { "tilt", 17.2, 1.2, 0.9, 1 }, { "yard_wag", 19, 1.8, 0.8, 1 }, { "tilt", 21.4, 1.2, 0.8, -1 },
+		{ "roar", 27.1, 2.4, 1, 1 }, { "yard_wag", 30.2, 2, 0.8, -1 }, { "shake", 32.4, 1.2, 0.9 }, { "yard_eat", 42.6, 2.8, 0.8, 1 }, { "tilt", 46, 1.2, 0.9, -1 }, { "yard_doze", 47.6, 2.4, 0.6, 1 },
+	},
+	look = PART.guard.look,
+	raw = function(t: number, w: number, out: { [string]: Vector3 })
+		local snap = 0
+		for _, at in { 5.7, 5.98, 15.6, 15.9, 16.2, 23.2, 23.5, 25.4, 34.6, 45.6 } do -- щёлк
+			snap += hill(t, at - 0.2, at - 0.06, at - 0.05, at)
+		end
+		out.Jaw = V3(-0.55 * snap * w - 0.04 * (1 + sin(t * 1.7)), 0, 0)
+		out.Head = V3(0.14 * snap * w, 0, 0.03 * sin(t * 1.1))
+		-- Корона съезжает на глаза, вскинул голову и вернул.
+		local slip = 0
+		for _, k in { { 11, 13.4 }, { 28.4, 32.5 }, { 43, 45.2 } } do
+			slip += ease((t - k[1]) / 1.4) * (1 - ease((t - k[2]) / 0.16))
+		end
+		out.Crown = V3(-0.32 * slip * w, 0, 0.16 * slip * w)
+		out.ManeL, out.ManeR = V3(0, 0, 0.05 * sin(t * 1.6) + 0.1 * snap), V3(0, 0, -0.05 * sin(t * 1.6 + 0.5) - 0.1 * snap)
+		for i, name in { "Tail", "Tail2", "Tail3" } do
+			out[name] = V3(0.05 * sin(t * 1.5 - 0.7 * i), (0.14 + 0.05 * i) * sin(t * 1.05 - 0.75 * i), 0)
+		end
+	end,
+	hello = { { "yard_wag", 0.3, 2.6, 1, 1 }, { "roar", 2.6, 1.5, 0.4, 1 } },
+	watch = { { "tilt", 1.6, 1.2, 0.9, 1 }, { "yard_wag", 4, 2.2, 0.8, 1 }, { "yard_sniff", 7.4, 1.6, 0.8 } },
+	cues = { { 5.7, "chomp" }, { 15.6, "chomp" }, { 16.2, "chomp" }, { 23.2, "chomp" }, { 27.8, "roar", 1.1 }, { 28.1, "thud", 1.2 }, { 43.4, "chomp" } },
+}
+
+-- Цилинь: вежливый. Раскланивается со всеми и с горкой тоже, а потом чихает так, что сам приседает.
+local BOW = { 7.6, 15.2, 30.6, 42 }
+PART.celestial_qilin = {
+	moves = {
+		{ "yard_lie", 47.4, 9.4, 0.9, 1 }, { "yard_doze", 48.8, 5, 0.8, 1 }, { "bow", BOW[1], 1.5, 1, 1 }, { "bow", BOW[2], 1.6, 1, 1 }, { "rear", 17, 2.4, 0.9, 1 }, { "crouch", 19.6, 1.1, 0.7 }, { "bow", BOW[3], 1.8, 1.1, 1 },
+		{ "yard_eat", 37.1, 3.4, 0.6, -1 }, { "bow", BOW[4] - 0.6, 1.4, 0.7, 1 }, { "sneeze", 44.9, 1.5, 1, 1 },
+	},
+	look = PART.chief.look,
+	raw = function(t: number, w: number, out: { [string]: Vector3 })
+		local nod = 0
+		for _, at in BOW do
+			nod += hill(t, at, at + 0.4, at + 0.8, at + 1.4)
+		end
+		out.Neck2, out.Head = V3(-0.14 * nod * w, 0, 0.03 * sin(t * 1.2)), V3(-0.2 * nod * w + 0.03 * sin(t * 1.7), 0, 0.05 * sin(t * 0.9))
+		for s, side in { L = 1, R = -1 } :: { [string]: number } do
+			out["Ear" .. s] = V3(0, side * (0.3 * nod * w + 0.4 * max(0, sin(t * 0.9 + side)) ^ 12 * sin(t * 12)), 0)
+			-- Усы плывут, как в воде: кончик отстаёт.
+			out["Whisk" .. s] = V3(0.16 * sin(t * 1.6 + side), 0.14 * side * sin(t * 1.2), 0)
+			out["Whisk" .. s .. "2"] = V3(0.3 * sin(t * 1.6 + side - 0.9), 0.2 * side * sin(t * 1.2 - 0.9), 0)
+		end
+		for i, name in { "ManeA", "ManeB", "ManeC" } do
+			out[name] = V3(0.06 * sin(t * 1.8 - 0.6 * i) + 0.1 * nod * w, 0, 0.05 * sin(t * 1.3 - 0.6 * i))
+		end
+	end,
+	hello = { { "bow", 0.4, 1.6, 1.1, 1 }, { "bow", 2.6, 1.3, 0.6, 1 } },
+	watch = { { "bow", 1.8, 1.4, 0.7, 1 }, { "tilt", 4.6, 1.3, 0.6, 1 }, { "bow", 7.8, 1.5, 0.8, 1 } },
+	cues = { { 14.4, "thud", 0.8 }, { 18.7, "thud", 0.8 }, { 21.15, "thud", 0.8 }, { 28.25, "skid" }, { 38, "chomp" }, { 45.8, "sneeze", 0.8 } },
+}
+
+-- Король йети: спит сидя и храпит в бороду, грозно ревёт на погоню, а на непоседу потом глядит виновато.
+PART.yeti_king = {
+	moves = {
+		{ "yard_doze", 1, 4.8, 1, 1 }, { "yard_stretch", 6, 2.2, 0.6, 1 }, { "shake", 8.2, 1.2, 0.7 }, { "yard_sniff", 14.8, 1.8, 0.7 }, { "roar", 16.8, 2.4, 0.7, 1 }, { "tilt", 21.4, 1.2, 0.8, 1 }, { "stomp", 26.7, 2.2, 1, 1 },
+		{ "tilt", 29.6, 1.4, 0.9, 1 }, { "bow", 31.4, 1.6, 0.5 }, { "tilt", 33.2, 1, 0.8, -1 }, { "yard_wag", 42.4, 1.6, 0.4 }, { "yard_doze", 44.4, 5.2, 1, -1 },
+	},
+	look = PART.guard.look,
+	raw = function(t: number, w: number, out: { [string]: Vector3 })
+		local nap = hill(t, 1, 2, 5.5, 5.7) + hill(t, 44.4, 45.4, 49.3, 49.6)
+		local snore = max(0, sin(t * 2 * pi / 2.2)) * nap * w
+		out.Head = V3(-0.22 * nap * w + 0.1 * snore, 0, 0.12 * nap * w * sin(t * 0.6))
+		out.Jaw = V3(-0.28 * snore, 0, 0)
+		out.Beard = V3(0.05 * sin(t * 1.4) - 0.22 * max(0, sin(t * 2 * pi / 2.2 - 0.5)) * nap * w, 0, 0.06 * sin(t * 1.1)) -- борода отлетает на выдохе
+		out.CapeL, out.CapeR = V3(0.06 * sin(t * 1.2), 0, 0.05 * sin(t * 0.9)), V3(0.06 * sin(t * 1.2 - 0.5), 0, 0.05 * sin(t * 0.9 - 0.6))
+	end,
+	hello = { { "roar", 0.3, 1.8, 0.6, 1 }, { "tilt", 2.4, 1.3, 0.9, 1 } },
+	watch = { { "tilt", 1.8, 1.3, 0.9, -1 }, { "yard_sniff", 4.4, 1.6, 0.7 }, { "tilt", 7.6, 1.3, 0.9, 1 } },
+	cues = { { 17.6, "roar", 1.8 }, { 27.9, "thud", 2.2 }, { 28.1, "thud", 2 }, { 28.1, "gust", 1.4 } },
+}
+
 -- Мяч: катится и замедляется. Толкают его на ходу, поэтому секунды те же, что в пути непоседы.
 local KICK = { { 9.75, 1.5, -7, 53.2 }, { 13.2, 1.2, -20.5, 58.4 }, { 22.95, 1.5, -22.5, 47.5 }, { 40.9, 2, -7, 53.2 } } -- { удар, катится, куда }
 function Life.ball(t: number): (Vector3, number)

@@ -190,7 +190,21 @@ local function plan(base: CFrame, p: Runner, all: { Runner }): ({ any }?, { any 
 		end
 		stop(whole / 8, px, pz, air, "fly")
 	else
-		stop(home - t, px, pz, air, nil, FIRE)
+		-- Погрел морду, повернулся погреть спину, прошёлся к огню с другой стороны и обратно.
+		local whole = home - t
+		if whole > 6 then
+			local qx, qz = px - 3, pz + 9
+			stop(0.24 * whole, px, pz, air, nil, FIRE)
+			stop(0.9, px, pz, air, nil, FIRE + pi)
+			stop(0.2 * whole, px, pz, air, nil, FIRE + pi + 0.15)
+			walk(qx, qz, air)
+			stop(0.6, qx, qz, air, nil, FIRE - 0.7)
+			local back = math.sqrt((qx - px) ^ 2 + (qz - pz) ^ 2) / pace
+			stop(max(0.3, home - t - back), qx, qz, air, nil, FIRE - 0.6)
+			walk(px, pz, air)
+		else
+			stop(whole, px, pz, air, nil, FIRE)
+		end
 	end
 	if abs(px - x1) > 1 or pz > 46 then
 		walk(x1, 45, air)

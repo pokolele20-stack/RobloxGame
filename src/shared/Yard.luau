@@ -14,6 +14,7 @@ Yard.TIME = {
 	leaf_pangolin = { 9.6, 4.8, 4.4 }, grove_tortoise = { 10.6, 4.6, 4.7 }, spirit_stag = { 9.95, 4.4, 4.6 },
 	lava_babirusa = { 9.61, 4.7, 4.7 }, candy_baku = { 9.7, 4.6, 4.8 },
 	sun_lion = { 9.7, 4.8, 4.8 }, ember_tarsier = { 9.6, 4.9, 4.9 }, night_panther = { 9.3, 4.9, 4.9 },
+	dune_ammit = { 9.3, 4.9, 4.9 }, celestial_qilin = { 9.7, 4.9, 4.9 }, yeti_king = { 9.7, 4.8, 4.95 },
 } :: { [string]: { number } }
 Yard.RISE = 1.5 -- гость ушёл посреди сцены: столько зверь ещё встаёт
 Yard.TURN = 1.6 -- до него зверь поворачивается к гостю
@@ -39,6 +40,7 @@ Yard.ROLE = {
 	leaf_pangolin = "imp", grove_tortoise = "guard", spirit_stag = "chief",
 	lava_babirusa = "imp", candy_baku = "guard",
 	sun_lion = "chief", ember_tarsier = "imp", night_panther = "chief",
+	dune_ammit = "guard", celestial_qilin = "chief", yeti_king = "guard",
 } :: { [string]: string }
 
 -- Круг погони вокруг китоглава.
