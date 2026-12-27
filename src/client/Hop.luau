@@ -1,6 +1,6 @@
 --!strict
 -- С саней на ходу. leap: друг сам прыгает на хранителя, висит у него на морде, тот спотыкается и стряхивает его в сугроб, а каюр едет дальше.
--- drop: каюр бросает поводья и нарочно спрыгивает вбок, упряжка уезжает без него, хранитель тормозит рядом.
+-- drop: каюр бросает поводья и нарочно спрыгивает вбок, упряжка уезжает без него, хранитель тормозит рядом (Bail).
 -- Сани и хранителя ведёт заезд (RunView, Guard). Здесь тот, кто прыгает, поправка к позе хранителя и камера.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -20,6 +20,7 @@ local Man = require(script.Parent.SnowMan)
 local Ammo = require(script.Parent.Ammo)
 local Sway = require(script.Parent.Sway)
 local Kit = require(script.Parent.DiveKit)
+local Bail = require(script.Parent.Bail)
 
 local Hop = {}
 -- who: кто прыгает, pose: как он сидел, watch: смотрит ли камера за ним, hit: друг врезался в хранителя.
@@ -44,7 +45,6 @@ local land = CFrame.identity
 local pile: { BasePart } = {}
 local soil = Color3.new(1, 1, 1) -- её цвет: снег, песок, пепел мира
 local off = 1 -- в какую сторону уходит и с какой стоит камера
-local start = { d = 0, x = 0, y = 0, far = 0, to = 0 } -- откуда каюр оттолкнулся, сколько пролетит и прокатится вперёд и куда вбок
 local finished = false
 
 local function once(name: string, at: number): boolean
@@ -297,6 +297,7 @@ end
 
 -- Поправка к позе хранителя: увидел летящего, трясёт мордой, кивает вниз и вскидывает голову.
 function Hop.pose(who: Rig.Rig, o: any)
+	Bail.pose(who, o)
 	if not now or now.kind ~= "leap" or who ~= rig or t < LEAP then
 		return
 	end
@@ -352,110 +353,6 @@ local function chase(): (CFrame, number)
 end
 
 ---------------------------------------------------------------------------
--- Каюр спрыгивает
----------------------------------------------------------------------------
-local JUMP = 0.68 -- оттолкнулся от борта
-local AIR = 0.5 -- летит до первого касания
-local ROLL = 0.67 -- катится: два подскока
-local FLOP = JUMP + AIR + ROLL -- упал в сугроб
-local OVER = 2.55 -- столько всего: сервер считает, что после конца ленты сцена идёт не меньше Runs.SCENES.catch
-Hop.OVER = OVER
-local LOOK = flat({ hip = { 1.5, 1.5 }, knee = { 1.4, 1.4 }, arm = { 1.2, 0.9 }, folds = { 0.5, 0.6 }, wide = { 0.1, 0.1 }, lean = -0.08, neck = 0.1 })
-local FLING = flat({ hip = { 1.45, 1.4 }, knee = { 1.5, 1.4 }, arm = { 2.7, 2.5 }, folds = { 0.15, 0.25 }, wide = { 0.6, 0.65 }, lean = -0.2, neck = 0.15 })
-
-local function driver(o: Options): (Film.Flat, CFrame)
-	local home = o.party:seatFrame()
-	if t < JUMP then
-		-- Оглянулся через плечо, швырнул поводья, встал ногой на борт и присел.
-		local look, fling, edge = ease((t - 0.02) / 0.18), ease((t - 0.25) / 0.1), ease((t - 0.35) / 0.18)
-		local go = clamp((t - JUMP + 0.13) / 0.13, 0, 1) ^ 1.6
-		local a = table.clone(LOOK)
-		a[13], a[14] = -1.35 * off, -0.5 * off
-		local out = mix(mix(mix(mix(o.pose, a, look), FLING, fling), Kit.CROUCH, edge), Kit.PUSH, go)
-		out[13] += 0.5 * off * edge * (1 - go)
-		local low = edge * (1 - go)
-		local stand = CFrame.new(1.7 * off, 2.2 - 0.9 * low + 0.4 * go, 0) * A(0, -1.05 * off, 0) * A(-0.1 * low - 0.35 * go, 0, 0)
-		return out, home * from:Lerp(stand, edge)
-	end
-	local w = t - JUMP
-	local yaw = A(0, -0.85 * off, 0)
-	if t < FLOP then
-		-- Летит грудью вниз, приходит на плечо и катится кувырком, всё медленнее.
-		local a = clamp(w / AIR, 0, 1)
-		local r = clamp((w - AIR) / ROLL, 0, 1)
-		-- В воздухе скорость та же, тормозит его только снег.
-		local u = (AIR * a + ROLL / 2 * (1 - (1 - r) ^ 2)) / (AIR + ROLL / 2)
-		local d, x = start.d + start.far * u, start.x + (start.to - start.x) * u
-		local h = (r * 2) % 1
-		local y = if a < 1 then start.y + (2 - start.y) * a + 4 * high(AIR) * a * (1 - a) else 2 + 0.7 * math.max(0, r * 2 - 1) + 4 * high(ROLL / 2) * h * (1 - h)
-		local spin = if a < 1 then 0.35 + 2.1 * a ^ 1.6 else 2.45 + 8.25 * (1 - (1 - r) ^ 1.25)
-		local wide = mix(Kit.PUSH, Kit.STAR, ease(a / 0.4))
-		local out = mix(wide, Kit.TUCK, ease((a - 0.55) / 0.4))
-		out = mix(out, Kit.STAR, ease((r - 0.72) / 0.28))
-		return out, Path.frame(d, x, y) * yaw * A(-spin, 0, 0.25 * sin(pi * r))
-	end
-	-- Шлёпнулся на спину, ноги подлетели. Сел, мотает головой и машет: жив.
-	local q = t - FLOP
-	local out = table.clone(Kit.STAR)
-	local fling = math.min(1, q / 0.06) * exp(-5 * q)
-	out[1] += 1.7 * fling
-	out[2] += 1.4 * fling
-	out[3] += 0.5
-	out[11] += 0.45
-	local k = ease((q - 0.2) / 0.26)
-	local sunk = 0.8 * exp(-3 * q) * sin(15 * q)
-	return mix(out, sitting(q - 0.2), k), land * CFrame.new(0, 2.7 + 0.4 * k - sunk, 0) * yaw * A(-(2 * pi + 4.42) - 1.92 * k, 0, 0)
-end
-
-local function drop(o: Options)
-	if once("fling", 0.25) then
-		Sound.play("snow_throw", 0.8, 0.9)
-	end
-	if once("jump", JUMP) then
-		local at = Path.frame(o.s.d, 0)
-		local p = at:PointToObjectSpace(last.Position)
-		start.d, start.x, start.y = ground(last), p.X, p.Y
-		Man.puff(last.Position - V3(0, 2.5, 0), 1.4)
-		Sound.play("jump", 0.8)
-		Sound.play("bo_fly", 1.3, 0.8)
-	end
-	pose, last = driver(o)
-	Film.put(o.who, pose, nil, last)
-	for i, at in { AIR, AIR + ROLL / 2 } do
-		if once("roll" .. i, JUMP + at) then
-			local p = Path.frame(ground(last), 0)
-			local floor = p.Position.Y
-			Fx.burst(CFrame.new(last.X, floor + 0.6, last.Z), 14, { color = soil, size = 3, life = 0.5, speed = 24, smoke = true, gravity = 14 })
-			Man.chunks(V3(last.X, floor + 0.8, last.Z), 6, 20, 0.9, floor, tint)
-			Sound.play("snow_kick", 0.95 + 0.1 * i, 1.1)
-			Fx.shake(1.6)
-		end
-	end
-	if once("down", FLOP) then
-		plop(1)
-	end
-	if once("roar", FLOP + 0.15) then
-		Sound.play("roar", 1.1, 0.9)
-	end
-	Guard.prey = land.Position + V3(0, 3, 0)
-end
-
--- Одним движением: сбоку и чуть впереди саней, потом вместе с ним вниз, к сугробу. Сани уходят мимо, хранитель вырастает сзади.
-local function follow(): (CFrame, number)
-	local o = now :: Options
-	local a = ease((t - 0.6) / 0.7)
-	local sled = Path.frame(o.s.d, o.s.x, 0)
-	local d = if t < JUMP then o.s.d else ground(last)
-	local road = Path.frame(d, 0)
-	local x = if t < JUMP then o.s.x + 0.6 * off else road:PointToObjectSpace(last.Position).X
-	local near = ease((t - FLOP + 0.2) / 0.7)
-	local eye = Path.frame(d + 8 + 3 * a - 2.5 * near, x + off * (11 - 1.5 * a - 2 * near), 5.8 - 0.4 * a)
-	local aim = Path.frame(d - 2, x, 5 - 2.2 * a).Position:Lerp(sled * V3(0, 5, 2), 0.3 * (1 - ease((t - 0.5) / 0.3)))
-	aim = aim:Lerp(nose, 0.22 * ease((t - FLOP + 0.35) / 0.5))
-	return CFrame.lookAt(eye.Position, aim), 60 - 4 * near
-end
-
----------------------------------------------------------------------------
 -- Начало, кадр и конец
 ---------------------------------------------------------------------------
 function Hop.on(): boolean
@@ -473,9 +370,9 @@ end
 function Hop.glance(): number
 	return if now and now.kind == "leap" then gate(t, 0.7, 1.7, 0.15, 0.3) else 0
 end
--- Где хранитель остановится, пока каюр лежит.
-function Hop.hold(): number?
-	return if not Hop.empty() then nil else ground(land) - Guard.reach() - 19
+-- Во сколько раз замедлена картинка: главный миг у каюра.
+function Hop.rate(): number
+	return if Hop.empty() then Bail.rate() else 1
 end
 
 function Hop.play(o: Options)
@@ -493,17 +390,11 @@ function Hop.play(o: Options)
 		from = seat():ToObjectSpace(last)
 		return
 	end
-	from = o.party:seatFrame():ToObjectSpace(last)
 	off = -Guard.side -- прочь от хранителя
 	if s.x * off > 9 and Guard.lead > 45 then
 		off = -off -- там уже край дороги, а хранитель ещё далеко
 	end
-	start.far, start.to = clamp((AIR + ROLL / 2) * s.v, 24, 110), clamp(s.x + 13 * off, -22, 22)
-	local d = s.d + s.v * JUMP + start.far
-	heap(Path.frame(d, start.to), 0.7)
-	TrackView.open(s.d - 60, s.d + 3.2 * s.v + 160)
-	TrackView.fill(s.d - 60, s.d + 3.2 * s.v + 160)
-	TrackView.sweep(s.d - 40, d + 40, off * 42, 20)
+	Bail.play(o, off)
 end
 
 -- Каждый кадр, когда сани и хранитель уже стоят на своих местах. Один раз отдаёт true: сцена кончилась.
@@ -512,18 +403,19 @@ function Hop.update(dt: number): boolean
 	if not o then
 		return false
 	end
+	if o.kind == "drop" then
+		if Bail.update(dt) then
+			finished = true
+			return true
+		end
+		return false
+	end
 	t += dt
 	if rig == Guard.rig then
 		nose = nose:Lerp(Kit.nose(rig).Position, if t < 0.1 then 1 else 1 - exp(-dt * 14))
 	end
-	local till = OVER
-	if o.kind == "leap" then
-		leap(o, dt)
-		till = throw + toss + (if o.watch then LIE else 0)
-	else
-		drop(o)
-	end
-	if t >= till and not finished then
+	leap(o, dt)
+	if t >= throw + toss + (if o.watch then LIE else 0) and not finished then
 		finished = true
 		return true
 	end
@@ -536,11 +428,12 @@ function Hop.view(): (CFrame?, number)
 	elseif now.kind == "leap" then
 		return chase()
 	end
-	return follow()
+	return Bail.view()
 end
 
 function Hop.clear()
 	now = nil
+	Bail.clear()
 	Guard.prey = nil
 	for _, part in pile do
 		Man.gone(part)

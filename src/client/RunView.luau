@@ -1230,6 +1230,9 @@ function RunView.update(dt: number)
 	end
 	clock += dt
 	local real = dt
+	if phase == "hop" then
+		dt *= Hop.rate() -- лента уже кончилась: замедляется только картинка
+	end
 	-- Замедление: поимка и выход нового хранителя идут как в кино.
 	if phase == "caught" and Guard.halt then
 		dt *= Guard.halt:rate(clock)
@@ -1443,7 +1446,7 @@ function RunView.update(dt: number)
 		end
 		Guard.calm = Lessons.busy() or Giants.busy(1.8)
 		-- Выход хранителя идёт с обычной скоростью, даже когда сани замедлены.
-		Guard.chase(if enterAt >= 0 and clock - enterAt < TURN + Guard.pre then real else dt, s, phase == "start", if film then film.hold elseif phase == "hop" then Hop.hold() elseif gate then Zones.list[gate].start - 34 else nil)
+		Guard.chase(if enterAt >= 0 and clock - enterAt < TURN + Guard.pre then real else dt, s, phase == "start", if film then film.hold elseif gate then Zones.list[gate].start - 34 else nil)
 	end
 	PairView.step(if phase == "start" then dt else real, s, party, phase, if wild and not wild.out then wild else nil, tail <= 0 and not gate and not opening and not glide)
 	if Hop.update(real) then
