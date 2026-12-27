@@ -13,7 +13,7 @@ export type Man = { d: Double.Double, limbs: { [string]: Limb }, root: Bone?, wa
 -- at и n: куда приходит низ кисти и куда смотрит поверхность под ней. turn: насколько ладонь ложится по поверхности.
 export type Hand = { at: Vector3, n: Vector3?, turn: number, pole: Vector3? }
 export type Foot = { at: Vector3, yaw: number, roll: number, seat: number?, stay: boolean? } -- at: точка под щиколоткой на земле, roll: больше нуля пятка вверх
-export type Body = { pelvis: CFrame, chest: CFrame, gaze: Vector3?, tilt: number, nod: number, hands: { L: Hand, R: Hand }, feet: { L: Foot, R: Foot }, quick: boolean? }
+export type Body = { pelvis: CFrame, chest: CFrame, gaze: Vector3?, tilt: number, nod: number, hands: { L: Hand, R: Hand }, feet: { L: Foot, R: Foot }, quick: boolean?, behind: boolean? } -- behind: цель бывает за спиной
 
 local NAMES: { [string]: { string } } = {
 	LH = { "LeftShoulder", "LeftElbow", "LeftWrist", "LeftHand", "Left Arm" }, RH = { "RightShoulder", "RightElbow", "RightWrist", "RightHand", "Right Arm" },
@@ -140,7 +140,7 @@ function Man.pose(m: Man, b: Body, dt: number)
 		high = low * m.waist.motor.C0 * m.waist.own
 	end
 	m.pelvis, m.chest = low, high
-	-- Голова: куда смотрит, но не дальше, чем может шея.
+	-- Голова: куда смотрит, но не дальше, чем может шея. За самую спину не тянется: иначе щёлкает с плеча на плечо.
 	local neck = m.neck
 	if neck then
 		local at = (high * CF(neck.at)).Position
@@ -151,7 +151,8 @@ function Man.pose(m: Man, b: Body, dt: number)
 				way = v.Unit
 			end
 		end
-		local yaw, pitch = clamp(math.atan2(-way.X, -way.Z), -1.15, 1.15), clamp(math.asin(clamp(way.Y, -1, 1)), -0.8, 0.75)
+		local back = math.atan2(-way.X, -way.Z)
+		local yaw, pitch = clamp(back, -1.15, 1.15) * (if b.behind then math.min(1, (math.pi - math.abs(back)) / 0.9) else 1), clamp(math.asin(clamp(way.Y, -1, 1)), -0.8, 0.75)
 		put(neck, A(0, yaw, 0) * A(pitch + b.nod, 0, b.tilt))
 		m.head = high * neck.motor.C0 * neck.own
 	end

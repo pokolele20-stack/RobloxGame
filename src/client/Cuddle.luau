@@ -420,16 +420,31 @@ function Cuddle.step(c: Scene, dt: number)
 		at = V3(at.X, max(at.Y, base.Y + of.paw * S * (1 + 0.7 * v.low), base.Y - nose), at.Z)
 		local onFoot = b[2] == "s" and (b == e or e.stay)
 		c.touch[name] = onFoot and not (more and more.move and more.move.Y > 0.02)
+		l.post = clamp((l.post or (if onFoot then 1 else 0)) + (if onFoot then 1 else -1) * c.dt * 7, 0, 1)
 		-- Стоящая лапа не тянется дальше своей длины: отрывает пятку и катится на пальцы.
 		if onFoot then
 			local from = (d.at[l.up] * l.joint).Position
 			local toe = V3(0, -ankle.Y, -of.toe * S)
 			local pivot = at + face * toe
-			if (at - from).Magnitude > (l.l1 + l.l2) * 0.985 then
+			local full = (l.l1 + l.l2) * 0.985
+			if (at - from).Magnitude > full then
+				local function far(tip: number): number
+					return (pivot - (face * A(-tip, 0, 0)) * toe - from).Magnitude
+				end
+				-- Насколько приподнять пятку. Высокой пясти это не помогает: тогда нога просто остаётся прямой.
 				local least, most = 0, 0.84
+				for i = 1, 14 do
+					if far(0.06 * i) <= full then
+						most = 0.06 * i
+						break
+					end
+				end
+				if far(most) > full then
+					most = 0
+				end
 				for _ = 1, 8 do
 					local mid = (least + most) / 2
-					if (pivot - (face * A(-mid, 0, 0)) * toe - from).Magnitude > (l.l1 + l.l2) * 0.985 then
+					if far(mid) > full then
 						least = mid
 					else
 						most = mid
@@ -669,7 +684,7 @@ function Cuddle.human(c: Scene, man: Man.Man, v: any, t: number)
 	local gaze = along(t, way.gaze, function(k: Key): Vector3
 		return Cuddle.where(c, k)
 	end)
-	Man.pose(man, { pelvis = pelvis, chest = chest, gaze = gaze, nod = v.man.nod.X, tilt = v.man.nod.Z, hands = hands, feet = feet, quick = c.quick }, c.dt)
+	Man.pose(man, { pelvis = pelvis, chest = chest, gaze = gaze, nod = v.man.nod.X, tilt = v.man.nod.Z, hands = hands, feet = feet, quick = c.quick, behind = true }, c.dt)
 end
 
 return Cuddle

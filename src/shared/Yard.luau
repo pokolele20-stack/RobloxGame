@@ -11,6 +11,7 @@ Yard.REACH = 13 -- с какого расстояния от середины з
 Yard.TIME = {
 	storm_wolf = { 11.16, 4.07, 4.26 }, moss_shoebill = { 10.32, 3.75, 3.95 }, frost_jerboa = { 12.02, 3.41, 4 },
 	snow_markhor = { 10.68, 4, 4.1 }, frost_narwhal = { 9.8, 4.3, 4.4 }, frost_mammoth = { 9.93, 4.2, 4.4 },
+	leaf_pangolin = { 9.6, 4.8, 4.4 }, grove_tortoise = { 10.6, 4.6, 4.7 }, spirit_stag = { 9.95, 4.4, 4.6 },
 } :: { [string]: { number } }
 Yard.RISE = 1.5 -- гость ушёл посреди сцены: столько зверь ещё встаёт
 Yard.TURN = 1.6 -- до него зверь поворачивается к гостю
@@ -33,6 +34,7 @@ end
 Yard.ROLE = {
 	storm_wolf = "chief", moss_shoebill = "guard", frost_jerboa = "imp",
 	snow_markhor = "chief", frost_narwhal = "chief", frost_mammoth = "guard",
+	leaf_pangolin = "imp", grove_tortoise = "guard", spirit_stag = "chief",
 } :: { [string]: string }
 
 -- Круг погони вокруг китоглава.

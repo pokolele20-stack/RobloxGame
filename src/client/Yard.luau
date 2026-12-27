@@ -50,7 +50,9 @@ end
 local mine: { yard: Item, pet: Life.Pet, t: number, base: CFrame, way: Cuddle.Way, n: number, calm: boolean, fov: number, out: number?, scene: Scene?, last: CFrame? }? = nil
 -- Сцены вида: первая полная, для первой встречи, дальше короткие.
 local cuddles: any = script.Parent.cuddles
-local WAYS: { [string]: string } = { storm_wolf = "Wolf", moss_shoebill = "Bird", frost_jerboa = "Jerboa", snow_markhor = "Markhor", frost_narwhal = "Narwhal", frost_mammoth = "Mammoth" }
+local WAYS: { [string]: string } = { storm_wolf = "Wolf", moss_shoebill = "Bird", frost_jerboa = "Jerboa", snow_markhor = "Markhor", frost_narwhal = "Narwhal", frost_mammoth = "Mammoth",
+	leaf_pangolin = "Pangolin", grove_tortoise = "Tortoise", spirit_stag = "Stag",
+}
 local function wayOf(s: string, n: number): Cuddle.Way
 	local name = WAYS[s]
 	return if n == 1 then (require :: any)(cuddles[name]) else (require :: any)(cuddles[name .. "Short"])[n - 1]
@@ -145,6 +147,8 @@ local function cue(y: Item, name: string, pet: Life.Pet, k: number)
 	elseif name == "trumpet" then
 		shed(y, 1)
 		hear(at.Position, "roar", 1.5, 0.35)
+	elseif name == "leaves" then -- с кроны и с веера сыплются листья и лепестки
+		Fx.burst(at * CF(0, pet.rig.height * 0.9, 0) * A(pi, 0, 0), math.ceil(9 * k), { color = Color3.fromHex("8BD24A"), color2 = Color3.fromHex(if pet.s == "leaf_pangolin" then "E6C24D" else "FFB7D9"), size = 0.6, life = 1.9, speed = 4, gravity = 6, spread = 80 })
 	elseif name == "dig" and y.dig then
 		(y.dig.Parent :: BasePart).CFrame = at * CF(0, 0.5, 1.2) * A(0.9, 0, 0)
 		y.dig.Enabled, y.digOff = true, k

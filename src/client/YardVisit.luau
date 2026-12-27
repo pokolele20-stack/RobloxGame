@@ -21,7 +21,7 @@ local WHO: { [string]: { way: string, show: Do, rest: { Do } } } = {
 	frost_jerboa = { way = "dash", show = { "yard_listen", 2, 1 }, rest = { { "yard_groom", 2 }, { "sneeze", 1.3 } } },
 	snow_markhor = { way = "dash", show = { "rear", 1.7, 1 }, rest = { { "stomp", 1.2 }, { "yard_eat", 2.6 } } },
 	frost_narwhal = { way = "fly", show = { "shake", 1.6, 1 }, rest = { { "yard_sniff", 1.8 }, { "bow", 1.4 } } },
-	frost_mammoth = { way = "stroll", show = { "howl", 2.6, 0.9 }, rest = { { "stomp", 1.4, 1.1 }, { "roar", 2.2 } } },
+	frost_mammoth = { way = "stroll", show = { "howl", 2.6, 0.9 }, rest = { { "stomp", 1.4, 1.1 }, { "yard_sniff", 1.6, 1.2 }, { "shake", 1.5, 1.1 }, { "roar", 2 } } },
 	leaf_pangolin = { way = "stroll", show = { "yard_dig", 2.6, 1.2 }, rest = { { "yard_listen", 2 }, { "yard_groom", 2 } } },
 	moss_shoebill = { way = "stroll", show = { "yard_clap", 2.4, 1 }, rest = { { "yard_preen", 2.6 }, { "bow", 1.4 } } },
 	grove_tortoise = { way = "stroll", show = { "yard_eat", 3, 0.8 }, rest = { { "yard_doze", 4.6 } } },
@@ -69,11 +69,11 @@ local function plan(base: CFrame, p: Runner, all: { Runner }): ({ any }?, { any 
 	local x0, y0, z0, yaw0 = at.X, at.Y, at.Z, math.atan2(-face.X, -face.Z)
 	local wide, long, tall = rig.size.X / 2, rig.size.Z / 2, rig.height
 	-- Проход между столбами вывески, слева и посередине или справа от неё.
-	local post = 0.8 + min(wide, 6.5) + 0.4
-	if long > 11 or post > 9 then
+	local post = 0.8 + wide + 0.4
+	if long > 11 or post > 15 then
 		return nil, {}, {}
 	end
-	local left, right = clamp(x0, -4, 15 - post), clamp(x0, 15 + post, 26)
+	local left, right = clamp(x0, min(-4, 15 - post), 15 - post), clamp(x0, 15 + post, 26)
 	local ahead, high = false, 0 -- стоит ли кто на прямой дороге во двор
 	for _, q in all do
 		local o = base:PointToObjectSpace(q.at.Position)
@@ -166,11 +166,12 @@ local function plan(base: CFrame, p: Runner, all: { Runner }): ({ any }?, { any 
 		return nil, {}, {}
 	end
 	-- У огня: греется, занят своим. Потом домой тем же ходом.
-	local px = if big then x1 else 18
-	walk(px, 46.5, air)
+	-- Крупным и летучим место подальше от ворот: ни столба перед мордой, ни плавника сквозь него.
+	local px, pz = if fly then 15 elseif big then clamp(x1, 4, 10) else 18, if fly or big then 53 else 46.5
+	walk(px, pz, air)
 	local rest = t + 0.5
-	stop(0.5, px, 46.5, air, nil, if fly then pi else FIRE)
-	local home = HOME - (if ahead then span else 1.1) - abs(px - x1) / pace - 0.75
+	stop(0.5, px, pz, air, nil, if fly then pi else FIRE)
+	local home = HOME - (if ahead then span else 1.1) - math.sqrt((px - x1) ^ 2 + (pz - 45) ^ 2) / pace - 0.75
 	local i = 0
 	local u = t
 	while u < home - 1.1 do
@@ -185,13 +186,13 @@ local function plan(base: CFrame, p: Runner, all: { Runner }): ({ any }?, { any 
 		local r, whole = 4.5, home - t
 		for i = 1, 7 do
 			local w = 2 * pi * i / 8
-			stop(whole / 8, px - r + r * math.cos(w), 46.5 + r * math.sin(w), air + 1.4 * math.sin(w / 2), "fly")
+			stop(whole / 8, px - r + r * math.cos(w), pz + r * math.sin(w), air + 1.4 * math.sin(w / 2), "fly")
 		end
-		stop(whole / 8, px, 46.5, air, "fly")
+		stop(whole / 8, px, pz, air, "fly")
 	else
-		stop(home - t, px, 46.5, air, nil, FIRE)
+		stop(home - t, px, pz, air, nil, FIRE)
 	end
-	if abs(px - x1) > 1 then
+	if abs(px - x1) > 1 or pz > 46 then
 		walk(x1, 45, air)
 	end
 	stop(0.45, x1, 45, air, nil, math.atan2(x1 - x0, 45 - z0))

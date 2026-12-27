@@ -134,8 +134,8 @@ for name, p in { LegFL = { -1, 0 }, LegFR = { 1, 0.03 }, LegBL = { -1, 0.05 }, L
 		table.insert(keys, { 0.72, "s", 0, 0, 0, lift = 0.7, hold = 0.24 })
 	end
 	for _, k in {
-		{ 1.16 + late, frame, 0.7 * s, if fore then 2.5 else 1.3, if fore then -2.2 else 3.1, pitch = if fore then -0.7 else -0.6 }, { 1.46 + late, frame, 0.7 * s, if fore then 1.75 else 1.5, if fore then -1.4 else 2.6, pitch = if fore then 0.3 else -0.3 },
-		{ (if fore then 1.68 else 1.76) + late, "s", 0, LAND, 0, hold = 0.08 }, { 2.02 + late, "s", 0, LAND - 0.6, 1.8, lift = 0.7, hold = 0.04 }, { 2.26 + late, "s", 0, TURN, pi, lift = 0.6, hold = 0.24 }, { 2.7 + late, "s", 0, HIT, pi, lift = 0.4, hold = 2 },
+		{ 1.16 + late, frame, 0.7 * s, if fore then 2.5 else 1.3, if fore then -2.2 else 3.1, pitch = if fore then -0.7 else -0.6 }, { 1.46 + late, frame, 0.7 * s, if fore then 2.5 else 1.5, if fore then -2.2 else 2.6, pitch = if fore then 0.3 else -0.3 }, { (if fore then 1.6 else 1.66) + late, frame, 0.7 * s, if fore then 2.1 else 1.2, if fore then -2.1 else 2.4 },
+		{ (if fore then 1.71 else 1.78) + late, "s", 0, LAND, 0, hold = 0.08 }, { 2.02 + late, "s", 0, LAND - 0.6, 1.8, lift = 0.7, hold = 0.04 }, { 2.26 + late, "s", 0, TURN, pi, lift = 0.6, hold = 0.24 }, { 2.7 + late, "s", 0, HIT, pi, lift = 0.4, hold = 2 },
 	} :: { any } do
 		table.insert(keys, k)
 	end

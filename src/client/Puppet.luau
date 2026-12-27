@@ -9,7 +9,7 @@ local clamp, sqrt = math.clamp, math.sqrt
 export type Key = { any } -- { время, x, y, z, snap = удар: приходит с разгоном и встаёт }
 export type Track = { Key }
 type Soft = { tip: Vector3, w: number, z: number, limit: number, share: number, soil: boolean?, q: Vector3?, v: Vector3, was: Vector3 }
-type Limb = { up: string, bones: { string }, joint: CFrame, l1: number, l2: number, rest1: CFrame, rest2: CFrame, axis: Vector3, side: Vector3?, dir: Vector3, twist: number, turn: number }
+type Limb = { up: string, bones: { string }, joint: CFrame, l1: number, l2: number, rest1: CFrame, rest2: CFrame, axis: Vector3, side: Vector3?, dir: Vector3, twist: number, turn: number, post: number? }
 export type Doll = { rig: Rig.Rig, at: { [string]: CFrame }, rot: { [string]: CFrame }, soft: { [string]: Soft }, limbs: { [string]: Limb }, root: string, dt: number, loose: number, floor: number? } -- loose: во сколько раз сильнее отстаёт мягкое, floor: ниже этой высоты хвост не проваливается
 
 -- Ход кривой между ключами b и c. Через промежуточный ключ она идёт не сбавляя, у крайней точки замирает и дальше ключа не проскакивает.
@@ -171,7 +171,7 @@ function Puppet.reach(d: Doll, name: string, goal: CFrame, pole: Vector3, shrug:
 		-- Нога-столб без стопы: голень стоит ровно, присед прячется в бедро. Высоко поднятая гнётся, как у всех.
 		local down = goal.Rotation:VectorToWorldSpace(l.axis)
 		local knee = tip - down * l.l2 - from
-		local w = clamp(((l.l1 - knee.Magnitude) / l.l1 - 0.2) / 0.25, 0, 1)
+		local w = clamp(((l.l1 - knee.Magnitude) / l.l1 - 0.2) / 0.25, 0, 1) * (1 - (l.post or 0)) -- стоящая не гнётся совсем
 		local aim = (tip - joint).Unit:Lerp((tip - from - knee.Unit * math.min(knee.Magnitude, l.l1 * 1.05)).Unit, 1 - w * w * (3 - 2 * w)).Unit
 		joint = tip - aim * l.l2
 		local one = frame(joint - from, hinge) * l.rest1

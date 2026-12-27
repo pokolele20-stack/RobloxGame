@@ -19,6 +19,11 @@ local pets, t = team(if who then { `{string.gsub(who, "-", "_")}:normal:{string.
 State.set(state({ speed = 9e6, best = BEST, rebirths = REB, pets = pets, team = t, tread = 4, runs = 20, hatched = 20, settings = { mill = true } }))
 me.attrs.Best, me.attrs.Rebirths, me.attrs.Home = BEST, REB, "storm_wolf:normal:10,moss_shoebill:normal:10,frost_jerboa:normal:10"
 if string.find(arg, "_solo") then me.attrs.Home = "" end
+local others = string.match(arg, "_g(%u+)") -- _gNM: во дворе живут другие, по букве на вид
+if others then
+	local names = { N = "frost_narwhal", M = "frost_mammoth", K = "snow_markhor", P = "leaf_pangolin", T = "grove_tortoise", S = "spirit_stag", J = "frost_jerboa", W = "storm_wolf", B = "moss_shoebill" }
+	me.attrs.Home = string.gsub(others, "%u", function(c) return names[c] .. ":normal:10," end)
+end
 me.UserId = 1
 World.init() Hud.init() Windows.init() Camp.build() Yard.init()
 World.zone(1)

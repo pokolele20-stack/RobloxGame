@@ -10,12 +10,13 @@ local Ask = {}
 local V2, V3 = Vector2.new, Vector3.new
 local max, min, abs = math.max, math.min, math.abs
 local HIGH, PX = 46, 24
+local BIG = 1.35 -- под палец крупнее
 -- Сколько занято кнопками по краям, в точках экрана 720.
 local LEFT, RIGHT, TOP, BOTTOM = 232, 392, 236, 162
 local layer: Frame, box: Frame, chip: Ui.Button, icon: ImageLabel, cap: ImageLabel, key: TextLabel, pop: UIScale
 local press: (() -> ())? = nil
 local shown, s, word, kind = false, "", "", ""
-local wide, side, at, grow = 0, 0, V2(), 0
+local wide, tall, size, side, at, grow = 0, HIGH, 1, 0, V2(), 0
 
 local function build()
 	layer = Ui.screen("YardAsk", 1)
@@ -46,8 +47,10 @@ local function dress(species: string)
 	icon = Ui.sticker(box, species .. ".normal", UDim2.new(0, -6, 0.5, -4), UDim2.fromOffset(52, 52), V2(0, 0.5))
 	icon.Visible, cap.Visible = device == "touch", device ~= "touch"
 	key.Text = if device == "pad" then "X" else "E"
-	wide = Ui.wide(text, PX) + 74
-	box.Size = UDim2.fromOffset(wide, HIGH)
+	size = if device == "touch" then BIG else 1
+	local long = Ui.wide(text, PX) + 74
+	wide, tall = long * size, HIGH * size
+	box.Size = UDim2.fromOffset(long, HIGH)
 	chip.label.Text, chip.label.TextXAlignment = text, Enum.TextXAlignment.Left
 	chip.label.Position, chip.label.Size = UDim2.fromOffset(48, 0), UDim2.new(1, -52, 1, 0)
 end
@@ -74,13 +77,13 @@ function Ask.show(species: string, pet: CFrame, high: number, long: number, me: 
 	local floor = view / k
 	local a, b = spot(pet.Position), spot(pet.Position + V3(0, high, 0))
 	local nose, tail = spot(pet.Position + pet.LookVector * long), spot(pet.Position - pet.LookVector * long)
-	local low, half = max(a.Y, nose.Y, tail.Y), V2(wide / 2, HIGH / 2)
+	local low, half = max(a.Y, nose.Y, tail.Y), V2(wide / 2, tall / 2)
 	local from, to = min(a.X, nose.X, tail.X), max(a.X, nose.X, tail.X)
 	local feet, head = spot(me - V3(0, 3, 0)), spot(me + V3(0, 2.2, 0))
 	local body, bulk = (feet + head) / 2, V2(abs(feet.Y - head.Y) * 0.3, abs(feet.Y - head.Y) / 2)
 	local face = V2(nose.X, (a.Y + b.Y * 2) / 3)
 	local best, cost, pick = V2(), math.huge, side
-	for i, want in { V2(a.X, low + 30), V2(to + half.X + 14, a.Y - 20), V2(from - half.X - 14, a.Y - 20), V2(body.X + bulk.X + half.X + 14, body.Y), V2(body.X - bulk.X - half.X - 14, body.Y) } do
+	for i, want in { V2(a.X, low + 7 + tall / 2), V2(to + half.X + 14, a.Y - 20), V2(from - half.X - 14, a.Y - 20), V2(body.X + bulk.X + half.X + 14, body.Y), V2(body.X - bulk.X - half.X - 14, body.Y) } do
 		local p = V2(math.clamp(want.X, LEFT + half.X, max(LEFT + half.X, floor.X - RIGHT - half.X)), math.clamp(want.Y, TOP + half.Y, floor.Y - BOTTOM - half.Y))
 		local c = over(half, p, body, bulk) * 0.06 + over(half, p, face, V2(1, 1) * (a.Y - b.Y) * 0.22) * 0.05 + (p - want).Magnitude + (if i > 3 then 30 else 0) - (if i == side then 60 else 0)
 		if c < cost then
@@ -94,7 +97,7 @@ function Ask.show(species: string, pet: CFrame, high: number, long: number, me: 
 	-- Выскакивает с перелётом и чуть дышит, зовёт.
 	grow = min(1, grow + dt * 4.5)
 	local u = grow - 1
-	pop.Scale = 1 + 2.7 * u ^ 3 + 1.7 * u ^ 2 + 0.02 * math.sin(os.clock() * 4) * grow
+	pop.Scale = size * (1 + 2.7 * u ^ 3 + 1.7 * u ^ 2 + 0.02 * math.sin(os.clock() * 4) * grow)
 end
 function Ask.hide()
 	if shown then
@@ -105,6 +108,6 @@ end
 -- Где кнопка сейчас, в пикселях: для проверки.
 function Ask.rect(): (boolean, Vector2, Vector2)
 	local k = if layer then 1 / layer.Size.Y.Scale else 1
-	return shown, at * k, V2(wide, HIGH) * k
+	return shown, at * k, V2(wide, tall) * k
 end
 return Ask
