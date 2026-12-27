@@ -581,11 +581,20 @@ local function openNest(slot: number)
 		return
 	end
 	opening = true
+	local first = State.data ~= nil and State.data.hatched == 0
 	local got = Hud.ask("Nest.Open", slot)
 	opening = false
 	if got then
-		Hatch.show(got)
+		Hatch.show(got) -- сцена прячет все экраны: строка ждёт её конца
+		if first then
+			Hud.toast(L.t("intro_aim"))
+		end
 	end
+end
+
+-- Место гнезда: на настиле, -Z смотрит на дорогу.
+local function nestAt(base: CFrame, side: number, i: number): CFrame
+	return base * CFrame.new(side * (7 + (i - 1) % 3 * 10.5), 0.8, -26 + math.floor((i - 1) / 3) * 10)
 end
 
 local function fillNests(player: Player, plot: Plot)
@@ -600,7 +609,7 @@ local function fillNests(player: Player, plot: Plot)
 	end
 	local side = Plots.side((player:GetAttribute("Plot") :: number?) or 1)
 	for i = 1, (player:GetAttribute("NestSlots") :: number?) or 3 do
-		local at = plot.base * CFrame.new(side * (7 + (i - 1) % 3 * 10.5), 0.8, -26 + math.floor((i - 1) / 3) * 10)
+		local at = nestAt(plot.base, side, i)
 		Rig.static("nest", nil, at, nil, f)
 		post(3.2, 2.8, at, f)
 		local row = list[i]
@@ -1145,6 +1154,16 @@ local slept, hidden = 0, true -- сколько не считался спящи
 local arrived = false
 local tongue = L.ru
 Camp.film = false -- идёт фильм: у него свой йети
+-- Первое гнездо площадки.
+function Camp.hearth(plot: number): CFrame
+	return nestAt(Plots.frame(plot), Plots.side(plot), 1)
+end
+-- Яйцо уже лежит в гнезде.
+function Camp.nested(): boolean
+	local plot = plots[Env.player]
+	return plot ~= nil and #plot.nests > 0
+end
+
 function Camp.update(dt: number, inCamp: boolean)
 	local seen: { [Player]: boolean } = {}
 	local busy = false -- за кадр строится один зверь на весь лагерь

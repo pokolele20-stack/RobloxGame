@@ -37,7 +37,7 @@ def export(m, *a, **k):
     f = out / f'{m.id}.fbx'
     bpy.ops.export_scene.fbx(filepath=str(f), object_types={'ARMATURE', 'MESH'}, apply_scale_options='FBX_SCALE_ALL', bake_anim=False, axis_forward='-Z', axis_up='Y', mesh_smooth_type='FACE', add_leaf_bones=False, colors_type='NONE', use_armature_deform_only=False)
     jf = root / f'assets/models/{m.id}.json'; old = json.loads(jf.read_text()) if jf.exists() else {}; nodes = {n: {**({'parent': p} if p else {}), 'pivot': rb(a)} for n, (p, a, b) in m.bones.items()}
-    mark = {'size': [round(float(v), 2) for v in (hi - lo)[[0, 2, 1]]], 'nodes': nodes}; jf.write_text(json.dumps({'id': m.id, 'skin': True, 'assetId': old.get('assetId'), 'mark': old.get('mark'), 'tris': sum(m.tris), 'size': [round(float(v), 2) for v in (hi - lo)[[0, 2, 1]]], 'core': [round(float(v), 2) for v in core[[0, 2, 1]]], 'gait': m.gait,
+    mark = {'gait': m.gait, 'size': [round(float(v), 2) for v in (hi - lo)[[0, 2, 1]]], 'nodes': nodes}; jf.write_text(json.dumps({'id': m.id, 'skin': True, 'assetId': old.get('assetId'), 'mark': old.get('mark'), 'tris': sum(m.tris), 'size': [round(float(v), 2) for v in (hi - lo)[[0, 2, 1]]], 'core': [round(float(v), 2) for v in core[[0, 2, 1]]], 'gait': m.gait,
         'nodes': nodes, **(feet.ground(view, mark) if m.gait and m.gait != 'gate' else {}), **{q: v for q in ('palette', 'looks') if (v := getattr(m, q, None))}, 'slots': m.colors}, ensure_ascii=False, indent=1))
     (out / f'{m.id}.skin.json').write_text(json.dumps(view, separators=(',', ':')))
     print('FBX', f, f.stat().st_size // 1024, 'КБ')

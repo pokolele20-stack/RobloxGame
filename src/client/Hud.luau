@@ -573,7 +573,26 @@ local function buildRide()
 	Ui.sticker(safe, "coin", UDim2.new(1, -46, 0, 20), UDim2.fromOffset(62, 62))
 	refs.runCoins = Ui.text(safe, "0", UDim2.new(1, -84, 0, -4), UDim2.fromOffset(240, 48), 42, { anchor = V2(1, 0), align = RIGHT, over = true })
 	refs.runEggs = Ui.text(safe, "", UDim2.new(1, -84, 0, 54), UDim2.fromOffset(240, 40), 34, { anchor = V2(1, 0), align = RIGHT, over = true })
-	-- Серия близких проездов.
+	-- Награда летит в кошелёк. Число там растёт само.
+function Hud.earn(coins: number)
+	if coins <= 0 then
+		return
+	end
+	local to = (refs.coins.AbsolutePosition + refs.coins.AbsoluteSize / 2 - pops.AbsolutePosition) / pops.AbsoluteSize
+	for i = 1, 9 do
+		local a = i * 2.4
+		local pic = Ui.sticker(pops, "coin", UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(74, 74))
+		Ui.tween(pic, 0.35, { Position = UDim2.new(0.5, math.cos(a) * (60 + i * 9), 0.5, math.sin(a) * (50 + i * 6)) }, Enum.EasingStyle.Quad)
+		task.delay(0.4 + i * 0.06, function()
+			Ui.tween(pic, 0.45, { Position = UDim2.fromScale(to.X, to.Y), Size = UDim2.fromOffset(40, 40) }, Enum.EasingStyle.Quad)
+			task.wait(0.45)
+			pic:Destroy()
+			Sound.play("coin", 1 + i * 0.05, 0.6)
+		end)
+	end
+end
+
+-- Серия близких проездов.
 	refs.combo = Ui.text(safe, "", UDim2.new(1, -84, 0, 98), UDim2.fromOffset(240, 30), 26, { anchor = V2(1, 0), align = RIGHT, over = true, color = C.yellow })
 	refs.comboScale = Ui.scale(refs.combo)
 	-- Закончить заезд самому. Далеко от больших пальцев и с вопросом.
@@ -1655,16 +1674,16 @@ function Hud.result(result: any, s: any)
 		return
 	end
 	Hud.quiet(true)
-	local intro, data = result.intro, State.data
-	local far = if intro then s.d else result.distance
-	local f = Ui.sheet(over, UDim2.fromScale(0.5, if Ui.phone() then 0.51 else 0.54), UDim2.fromOffset(696, if intro then 500 else 530), C.orange, C.violet, Ui.fill(if result.lost_pet then 1160 else 740, 560))
+	local data = State.data
+	local far = result.distance
+	local f = Ui.sheet(over, UDim2.fromScale(0.5, if Ui.phone() then 0.51 else 0.54), UDim2.fromOffset(696, 530), C.orange, C.violet, Ui.fill(if result.lost_pet then 1160 else 740, 560))
 	sheet = f
 	if data then
 		Ui.sticker(f, data.sled, UDim2.fromOffset(74, 34), UDim2.fromOffset(170, 170)).Rotation = -6
 	end
 	local dist = Ui.text(f, L.t("far", L.far(far)), UDim2.fromOffset(160, 2), UDim2.fromOffset(400, 72), 62, { align = LEFT })
-	if result.best or intro then
-		Ui.tag(f, L.t(if intro then "saved" else "record"), UDim2.new(1, -22, 0, 36), 28, C.yellow, V2(1, 0.5), 4)
+	if result.best then
+		Ui.tag(f, L.t("record"), UDim2.new(1, -22, 0, 36), 28, C.yellow, V2(1, 0.5), 4)
 	end
 	-- Карточки. Добычи больше четырёх: в два ряда.
 	local TOP, TALL = 108, 168
@@ -1678,16 +1697,6 @@ function Hud.result(result: any, s: any)
 	end
 	for _, egg in result.eggs do
 		table.insert(haul, { egg, Ui.EGG[egg] or C.blue })
-	end
-	if intro and data then
-		-- Первая погоня: с игроком остались двое, и яйцо уже в гнезде.
-		for _, uid in data.team do
-			local pet = data.pets[uid]
-			table.insert(haul, { `{pet.s}.{pet.m}`, if pet.g then Ui.TIER[pet.g] else Ui.RANK[PetData.pets[pet.s].rarity] })
-		end
-		if data.nests[1] then
-			table.insert(haul, { data.nests[1].egg, Ui.EGG[data.nests[1].egg] })
-		end
 	end
 	local rows = if #haul > 4 then 2 else 1
 	local cols = math.ceil(#haul / rows)
@@ -1708,8 +1717,8 @@ function Hud.result(result: any, s: any)
 		Ui.tag(f, L.t("eggs_lost", result.lost), UDim2.fromOffset(660, TOP + TALL + 6), 19, C.red, V2(1, 0.5), -2)
 	end
 	-- Ближайшая цель, до которой немного не хватило: повод поехать ещё раз.
-	local text = L.t("intro_end")
-	if not intro and data then
+	local text = ""
+	if data then
 		local best = math.max(data.best, result.distance)
 		local nextZone = Zones.list[Zones.indexAt(best) + 1]
 		local wild = Hud.nextWild(data)
@@ -1724,10 +1733,7 @@ function Hud.result(result: any, s: any)
 	end
 	local goal = Ui.panel(f, UDim2.fromOffset(28, 294), UDim2.new(1, -56, 0, 84), C.blue)
 	goal.Name = "Why"
-	if intro or not data then
-		Ui.sticker(goal, "campfire", UDim2.fromOffset(56, 32), UDim2.fromOffset(112, 112)).Rotation = -6
-		Ui.text(goal, text, UDim2.fromOffset(114, 0), UDim2.new(1, -130, 1, -6), 22, { wrap = true, align = LEFT })
-	else
+	if data then
 		why(goal, data, s, result)
 		Ui.text(f, text, UDim2.new(0, 28, 0, 378), UDim2.new(1, -56, 0, 28), Ui.fitpx(text, 600, 21, true))
 	end
@@ -1752,17 +1758,13 @@ function Hud.result(result: any, s: any)
 			link:Disconnect()
 		end)
 	end
-	if intro then
-		Ui.button(f, L.t("intro_go"), UDim2.new(0.5, 0, 1, -34), UDim2.fromOffset(340, 80), C.green, Hud.closeResult, { anchor = V2(0.5, 1), px = 34 })
-	else
-		Ui.button(f, L.t("camp"), UDim2.new(0, 30, 1, -36), UDim2.fromOffset(190, 76), C.slate, Hud.closeResult, { anchor = V2(0, 1), px = 28 })
-		Ui.button(f, L.t("again"), UDim2.new(1, -30, 1, -34), UDim2.fromOffset(430, 88), C.green, function()
-			Hud.closeResult()
-			if Hud.run_ then
-				Hud.run_()
-			end
-		end, { anchor = V2(1, 1), px = 42 })
-	end
+Ui.button(f, L.t("camp"), UDim2.new(0, 30, 1, -36), UDim2.fromOffset(190, 76), C.slate, Hud.closeResult, { anchor = V2(0, 1), px = 28 })
+	Ui.button(f, L.t("again"), UDim2.new(1, -30, 1, -34), UDim2.fromOffset(430, 88), C.green, function()
+		Hud.closeResult()
+		if Hud.run_ then
+			Hud.run_()
+		end
+	end, { anchor = V2(1, 1), px = 42 })
 	if Env.test then
 		return
 	end

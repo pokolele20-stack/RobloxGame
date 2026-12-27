@@ -16,7 +16,7 @@ local Ui = require(script.Parent.Ui)
 local L = require(script.Parent.L10n)
 local Hud = require(script.Parent.Hud)
 local Windows = require(script.Parent.Windows)
-local Film = require(script.Parent.Film)
+local Intro = require(script.Parent.Intro)
 local Sound = require(script.Parent.Sound)
 local World = require(script.Parent.World)
 
@@ -41,7 +41,7 @@ function AdminPanel.plate(title: string, text: string)
 	end
 	plating = true
 	while #plates > 0 do
-		while not Env.test and (not Hud.free() or Hud.training or Film.active or World.indoors) do
+		while not Env.test and (not Hud.free() or Hud.training or Intro.active or World.indoors) do
 			task.wait(0.3)
 		end
 		local row = table.remove(plates, 1) :: { string }
