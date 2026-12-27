@@ -632,7 +632,7 @@ local function fitted(f: { number }, pose: Film.Flat): Film.Flat
 	return pose
 end
 local function rest(party: any): Film.Flat
-	return fitted(party.fit.pal, Film.flat({ hip = { 1.45, 1.35 }, knee = { 1.2, 1.05 }, arm = { 0.8, 1.25 }, folds = { 0.7, 1.35 }, wide = { 0.2, 0.3 }, lean = 0.02 * sin(clock * 2.1), neck = 0.03 * sin(clock * 2.1 + 1), twist = -0.12 }))
+	return fitted(party.fit.pal, Film.flat({ hip = { 1.45, 1.35 }, knee = { 1.2, 1.05 }, arm = { 0.8 + 0.06 * sin(clock * 2.9), 1.25 + 0.06 * sin(clock * 2.3 + 2) }, folds = { 0.7 + 0.08 * sin(clock * 2.3), 1.35 }, wide = { 0.2, 0.3 }, lean = 0.05 * sin(clock * 2.1), neck = 0.07 * sin(clock * 2.1 + 1), twist = -0.12 + 0.05 * sin(clock * 1.7) }))
 end
 local function want(s: Sim.State, party: any): Film.Flat
 	local drop: number? = party.drop

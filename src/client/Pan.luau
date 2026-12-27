@@ -517,8 +517,9 @@ function Pan.pose(d: Double.Double, dt: number, sit: Film.Flat, root: CFrame, pa
 		return p[AT[name]]
 	end
 	local own = clamp(v("own"), 0, 1)
-	local seat: CFrame = party:hindFrame() * A(0, pi, 0)
-	local hind: Vector3 = party.hind
+	-- Отсюда считаны ступеньки и взмах. Обычная посадка на каждых санях чуть своя (Seats), с неё и на неё переводит own.
+	local hind: Vector3 = party.hind - V3(0, party.fit.pal[1], party.fit.pal[2])
+	local seat: CFrame = party.frame * CFrame.new(hind) * A(0, pi, 0)
 	local deck = k.deck
 	local t = w or c.q
 	local stiff = not d.knees -- R6: ни коленей, ни локтей, ни поясницы. Не приседает, а гнётся и крутится всем телом
