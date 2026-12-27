@@ -738,15 +738,29 @@ function Cuddle.human(c: Scene, man: Man.Man, v: any, t: number)
 	torso()
 	-- Рука не достаёт до шерсти: к ней подаётся всё тело. Отпускает плавно, иначе после касания тело отскакивало бы.
 	local high, was, lean = 0, 0, Vector3.zero
-	local left: Vector3 = (c.mark.lean or Vector3.zero) * exp(-c.dt * 7)
+	local left: Vector3 = c.mark.lean or Vector3.zero
+	left *= exp(-c.dt * 7 * min(1, 0.8 / max(left.Magnitude, 0.01))) -- не быстрее 5.6 в секунду
+	-- Тело трогается к касанию заранее, за 0.35 с: иначе весь наклон приходился на последний кадр.
+	local aim: { [string]: { any } } = {}
+	for _, side in { "L", "R" } do
+		for _, k in way[side] do
+			if k[1] >= t and k.n then
+				aim[side] = { k, 1 - (1 - ease(1 - (k[1] - t) / 0.35)) ^ 0.25 } -- корень: за четыре прохода набирается ровно вес
+				break
+			end
+		end
+	end
 	for _ = 1, 4 do
 		local push, many = Vector3.zero, 0
 		for _, side in { "L", "R" } do
 			local l = man.limbs[side .. "H"]
-			local at, b, e, u = along(t, way[side], function(k: Key): Vector3
+			local at, b, e = along(t, way[side], function(k: Key): Vector3
 				return Cuddle.where(c, k)
 			end)
-			local w = (if b.n then 1 - ease(u) else 0) + (if e.n then ease(u) else 0)
+			local w = if b.n and e.n and not e.lift then 1 else 0 -- рука в воздухе: тело за ней не тянется
+			if w == 0 and aim[side] and aim[side][2] > 0 then
+				at, w = Cuddle.where(c, aim[side][1]), aim[side][2]
+			end
 			local to = at - Man.shoulder(man, side)
 			local over = to.Magnitude - (l.l1 + l.l2 + 0.12)
 			if over > 0 and w > 0 then
@@ -769,9 +783,13 @@ function Cuddle.human(c: Scene, man: Man.Man, v: any, t: number)
 		was = high
 		torso()
 	end
-	if lean.Magnitude < left.Magnitude then
-		pelvis += left - lean
-		lean = left
+	-- Шерсть отдёрнулась: тело не прыгает за ней, дотягивается рука.
+	local last: Vector3 = c.mark.lean or Vector3.zero
+	local step = (if lean.Magnitude < left.Magnitude then left else lean) - last
+	local goal = last + step * min(1, 10 * c.dt / max(step.Magnitude, 0.001))
+	if goal ~= lean then
+		pelvis += goal - lean
+		lean = goal
 		torso()
 	end
 	-- Тело ушло дальше шага, само или за руками: стопа не волочится, а перебирает следом.
