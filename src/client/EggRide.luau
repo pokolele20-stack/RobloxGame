@@ -52,7 +52,7 @@ end
 local SEAT: { [string]: { number } } = {
 	sled_start = { 0, -0.2, -1.43, -0.3, 2 }, sled_husky = { 0.4, 1.1, -1.77, -1.2, 2 }, sled_moss = { 0.7, 0.1, -1.76, -0.4, 2.92 }, sled_crystal = { 0, 0, -1.09, -0.2, 2.18 },
 	sled_sun = { 0, 0, -1.68, -0.2, 2.22 }, sled_candy = { 0, -0.1, -0.77, 0.2, 2.62 }, sled_lava = { 0.5, 0.4, -1.45, 0, 1.79 }, sled_shroom = { 0.17, 0.2, -1.24, 0, 1.92 },
-	sled_comet = { -0.3, 0.75, -1.7, 0, 1.61 }, sled_yeti = { 0, -0.4, -0.98, 0.4, 2.99 }, sled_aurora = { 0.7, 0.3, -1.78, -0.2, 3.71 }, sled_drakkar = { 0.3, 0.2, -1.27, 0, 1.31 },
+	sled_comet = { -0.54, 0.75, -1.46, 0, 1.61 }, sled_yeti = { -0.5, -0.4, -0.48, 0.4, 2.99 }, sled_aurora = { 0.53, 0.3, -1.61, -0.2, 3.71 }, sled_drakkar = { 0.3, 0.2, -1.27, 0, 1.31 },
 }
 -- У этих саней сзади веер, рога или кристаллы выше друга: камера, которая смотрит с носа назад, поднимается и отходит вбок, чтобы не идти сквозь них.
 local CREST: { [string]: number } = { sled_aurora = 2, sled_yeti = 3, sled_crystal = 3, sled_drakkar = 2.4 }
@@ -625,7 +625,7 @@ local function propped(m: Me, side: number, put: (string, string, Vector3, numbe
 	for i, p in own do
 		if t >= p[2] and t < p[3] then
 			on = true
-			put(if (p[1] == "near") == (side < 0) then "LF" else "RF", "prop" .. i, over(side, p[4]), p[6] or 0.2, p[7] or 1.05, over(side, p[5]))
+			put(if (p[1] == "near") == (side < 0) then "LF" else "RF", (if p[8] then "hook" else "prop") .. i, over(side, p[4]), p[6] or 0.2, p[7] or 1.05, over(side, p[5]))
 		end
 	end
 	return on
@@ -634,10 +634,11 @@ end
 local function stand(m: Me, root: CFrame)
 	local c, side = m.c, -m.side
 	local function put(limb: string, key: string, at: Vector3, soft: number, lift: number?, up: Vector3?)
+		local own_ = string.find(key, "^prop") or string.find(key, "^hook") -- hook: зацепился носком, колену можно быть по любую сторону
 		if not c.pal.knees and string.sub(key, 1, 3) == "far" and (key ~= "far0.3" or m.mode ~= "grab" and m.mode ~= "catch") then
 			return -- у R6 колени не гнутся: стоит на одной ноге, вторая свободна
 		end
-		if string.sub(key, 1, 4) ~= "prop" and m.berth and (m.mode == "roll" or m.mode == "grab" or m.how == 4) then
+		if not own_ and m.berth and (m.mode == "roll" or m.mode == "grab" or m.how == 4) then
 			local own = if m.mode == "roll" or m.mode == "grab" then m.berth.foot[key] else m.berth.foot4[key]
 			if own == false then
 				return
@@ -666,7 +667,7 @@ local function stand(m: Me, root: CFrame)
 		return
 	end
 	local last = if m.how == 1 then 0.94 elseif m.how == 2 then 1 else 0.92
-	local late = if m.how == 2 then 0.27 elseif m.how == 3 then 0.35 else 0.17 -- вторая стопа ждёт, пока таз опустится
+	local late = if m.how == 2 then 0.31 elseif m.how == 3 then 0.35 else 0.17 -- вторая стопа ждёт, пока таз опустится
 	if m.how < 4 and (m.mode == "air" and m.arc > 0.42 or m.mode == "catch" and m.t < last + late) then
 		for i, limb in { "LF", "RF" } do
 			local knee = m.how == 3 and (i == 1) == (m.way > 0) and (m.mode == "air" and m.arc > 0.72 or m.mode == "catch" and m.t < 0.5) -- этим коленом он отбивает
