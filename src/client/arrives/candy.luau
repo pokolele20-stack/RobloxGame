@@ -160,8 +160,8 @@ function scene.lens(c: any, cam: CFrame, t: number)
 	local cake, cherry = c.props[MIRROR], c.props[MIRROR + 1]
 	local eye = cam.Position
 	local level = Path.frame(c.origin + LAKE[1], c.side * LAKE[2], LAKE[3] + 1, true).Y
-	local show = c.camera and t > 0.42 and t < 1.42 and eye.Y - level > 5
-	local clear = 0.24 + 0.76 * max(1 - ease((t - 0.42) / 0.2), ease((t - 1.14) / 0.26))
+	local show = c.camera and t > 0.92 and t < 1.42 and eye.Y - level > 5
+	local clear = 0.24 + 0.76 * max(1 - ease((t - 0.92) / 0.14), ease((t - 1.2) / 0.21)) -- раньше картина легла бы поверх бортика
 	kit.Parent = if show then Rig.root else nil
 	local root = Path.frame(c.origin + CAKE, c.side * SIDE, BASE, true) * A(0, c.side * 0.5, 0)
 	local jolt = if t > GRAB then exp(-(t - GRAB) * 5) else 0

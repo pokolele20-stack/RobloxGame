@@ -22,7 +22,7 @@ local PEAK = { 238, 130 } -- гора
 local TURN = -0.6 -- река лавы смотрит на дорогу и к воротам
 local PERCH, SIDE, HOVER = 136, 58, 9
 -- Полёт: край жерла, рывок вверх, вдоль реки, над обочиной.
-local WAY = { V3(227, 82, 122), V3(214, 108, 113), V3(168, 14, 80), V3(PERCH, HOVER, SIDE) }
+local WAY = { V3(227, 88.5, 122), V3(214, 108, 113), V3(168, 14, 80), V3(PERCH, HOVER, SIDE) }
 
 local scene: any = {
 	big = "lava_big", spot = { PEAK[1], PEAK[2], -5, TURN },
@@ -33,7 +33,7 @@ local scene: any = {
 		{ 0.4, 48, 13, 45, 208, 94, 68, 60 },
 		{ 0.75, 104, 40, 71, 228, 121, 92, 48 },
 		{ 1.04, 146, 59, 84, 229, 123, 89, 38 }, -- у самого жерла
-		{ 1.4, 159, 60, 88, 226, 120, 103, 42 },
+		{ 1.4, 159, 60, 88, 226, 120, 105, 43 },
 		{ 1.7, 161, 44, 68, 207, 107, 88, 46 },
 		{ 1.88, 150, 28, 45, 180, 88, 52, 55 }, -- падает рядом с ней
 		{ 2.1, 122, 11, 26, 142, 63, 28, 61 },
@@ -140,7 +140,7 @@ function scene.pose(c: any, t: number, dt: number)
 	anim.move = { WingL1 = A(tuck, 0, 0), WingR1 = A(tuck, 0, 0) }
 	if t < DIVE then -- сидит в жерле, видны рога и глаза, потом вскакивает на край
 		local peek, out = ease((t - WAKE + 0.12) / 0.2), ease((t - OPEN + 0.04) / 0.14)
-		where = V3(237, 48 + 14 * peek, 129):Lerp(WAY[1], out) + V3(0, 7 * hill(t, OPEN - 0.02, OPEN + 0.07, OPEN + 0.09, OPEN + 0.2), 0)
+		where = V3(237, 48 + 14 * peek, 129):Lerp(WAY[1], out) + V3(0, 4 * hill(t, OPEN - 0.02, OPEN + 0.07, OPEN + 0.09, OPEN + 0.2), 0)
 	end
 	c.d, c.x, c.up = c.origin + where.X, c.side * where.Z, where.Y + bob
 	local head = math.atan2(-along.Z, along.X) -- куда летит: 0 вперёд по дороге
