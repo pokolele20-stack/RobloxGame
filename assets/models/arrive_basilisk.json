@@ -2,16 +2,16 @@
  "id": "arrive_basilisk",
  "skin": true,
  "assetId": 76062577977039,
- "mark": "c4e506de616f",
- "tris": 3682,
+ "mark": "17d0de693d72",
+ "tris": 3710,
  "size": [
   6.14,
-  9.11,
+  8.93,
   80.93
  ],
  "core": [
   3.07,
-  9.11,
+  8.93,
   3.54
  ],
  "gait": null,
@@ -248,8 +248,9 @@
   "FrillD": "#6a24c8",
   "FrillL": "#ff9af0",
   "Mouth": "#8a2450",
-  "Fire": "#ff6a1e",
-  "FireL": "#ffd23a",
+  "FireL": "#ffee3a",
+  "Tip": "#ff7a1e",
+  "Hot": "#ffffff",
   "Tub": "#3aa0ff",
   "TubL": "#eaf6ff",
   "TubD": "#1f5fc0",

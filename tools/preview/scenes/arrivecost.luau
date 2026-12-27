@@ -1,10 +1,13 @@
 -- Цена въезда и обочины: один и тот же кусок пути с ними и без, по очереди четыре раза. Числа, без картинок.
+-- plain: просто заезд, как есть, работает и на версии без въездов: сравнивать версии несколькими прогонами.
 -- head.luau + этот файл, --ARG: side (обочина мира 1, 45 с) или gate (въезд в мир 2, _w<n> в мир n), _two вдвоём за каюра.
 local arg = string.split("--ARG", "_")
 local has = function(x) return table.find(arg, x) ~= nil end
 local what = arg[1]
 local goal = 2 for _, a in arg do goal = tonumber(string.match(a, "^w(%d)$")) or goal end
-local PairView, Sim, Controls, Arrive, Roadside = mod("PairView"), require(Shared.Sim), mod("Controls"), mod("Arrive"), mod("Roadside")
+local plain = what == "plain"
+local function maybe(name) local ok, m = pcall(mod, name) return if ok then m else {} end
+local PairView, Sim, Controls, Arrive, Roadside = mod("PairView"), require(Shared.Sim), mod("Controls"), maybe("Arrive"), maybe("Roadside")
 local s, out, DEBUG = nil, {}, has("debug")
 do local old = Sim.new Sim.new = function(...) s = old(...) return s end end
 mod("Fx").smash = function() end
@@ -16,7 +19,7 @@ if two then
 	local pal = person("Olaf", {}, other) pal.UserId = 22
 	me.Character, me.UserId, me.DisplayName = mine, 11, "Me"
 	root = mine.HumanoidRootPart env.players = { me, pal }
-	local old = Arrive.prepare Arrive.prepare = function(s2, dt) return old(s2, dt, 0) end
+	local old = Arrive.prepare if old then Arrive.prepare = function(s2, dt) return old(s2, dt, 0) end end
 end
 Hud.init()
 if two then Windows.init() PairView.init() Camp.build() mod("DuelHud").init() Controls.device = function() return "touch" end end
@@ -25,7 +28,7 @@ State.set(state({ speed = Zones.list[goal].need * 1.3, world = goal - 1, pets = 
 local stats = Balance.runStats(State.data.speed, {}, Balance.sledList[2])
 Controls.read = function() return { steer = 0, jump = false, nitro = false } end
 local own = 0
-do local old = Roadside.update Roadside.update = function(...) local a = os.clock() old(...) own += os.clock() - a end end
+if not plain then local old = Roadside.update Roadside.update = function(...) local a = os.clock() old(...) own += os.clock() - a end end
 if what == "gate" then for _, k in { "prepare", "begin", "update", "view", "settle" } do local old = Arrive[k] if old then Arrive[k] = function(...) local a = os.clock() local q = table.pack(old(...)) own += os.clock() - a return table.unpack(q, 1, q.n) end end end end
 local DT, n = 1 / 60, 0
 local function step() frame(DT, false) n += 1 if n % 30 == 0 then task.wait() end end
@@ -33,7 +36,7 @@ local seen, busyRows = {}, { {}, {} } -- кадры, когда сценка н�
 local rows, mineRows, kinds, made = { {}, {} }, {}, {}, 0
 WS.DescendantAdded:Connect(function(o) if string.find(o:GetFullName(), "arrive_") then made += 1 end end)
 for pass = 0, 4 do -- нулевой проход греет запас, в счёт не идёт
-	local on = pass % 2 == 0
+	local on = pass % 2 == 0 or plain
 	Arrive.OFF, Roadside.OFF = not on, not on
 	RunView.begin(false, 977, stats, nil, nil, goal - 1, if what == "gate" then goal else goal - 1, nil, nil, if two then { drive = has("two"), id = 22, name = "Olaf", team = me.attrs.Team, sled = "sled_husky" } else nil)
 	for i = 1, 160 do step() end
@@ -60,7 +63,7 @@ for pass = 0, 4 do -- нулевой проход греет запас, в сч
 	for i = 1, 5 do Rig.flush() task.wait() end
 end
 local function line(label, r) local q, sum = table.clone(r), 0 for _, x in q do sum += x end table.sort(q) out[#out + 1] = string.format("%-12s средн %6.3f  p95 %6.3f  p99 %6.3f  макс %6.2f", label, sum / #q, q[math.ceil(#q * .95)], q[math.ceil(#q * .99)], q[#q]) return sum / #q, q[math.ceil(#q * .95)] end
-local a1, a2 = line("без", rows[1]) local b1, b2 = line("с ними", rows[2]) line(if what == "gate" then "въезд сам" else "обочина сама", mineRows)
+local a1, a2 = line("без", if plain then { 1 } else rows[1]) local b1, b2 = line("с ними", rows[2]) line(if what == "gate" then "въезд сам" else "обочина сама", mineRows)
 out[#out + 1] = string.format("разница: средн %+.1f %%, p95 %+.1f %%", (b1 / a1 - 1) * 100, (b2 / a2 - 1) * 100)
 if #busyRows[1] > 0 then
 	local c1, c2 = line("кадры без", busyRows[1]) local e1, e2 = line("кадры с", busyRows[2])

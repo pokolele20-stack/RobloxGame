@@ -18,6 +18,6 @@ m.pipe([(.7, .3, .8), (.72, .25, .4), (.75, .2, 0), (.75, .15, -.3)], lambda s: 
 drum(m, 'Cup', (0, 24, 0), (0, 24, 4.4), [(0, 0), (0, 2.3), (.05, 2.65), (.35, 3.05), (.62, 3.15), (.92, 3.25), (1, 3.25), (1, 2.9), (.86, 2.85), (.2, 2.5), (.2, 0)], ['CupD', 'CupD', 'Cup', 'CupL', 'Cup', 'CupD', 'CupL', 'CupD', 'CocoaD', 'CocoaD'], 16, 'cup')
 m.pipe([(3.0, 24, 3.6), (4.9, 24, 3.9), (5.0, 24, 1.3), (2.8, 24, 1.4)], lambda s: .42, ['CupD'], 'Cup', 'cup', n=8, sides=7, mirror=False)
 drum(m, 'Cocoa', (0, 40, -.5), (0, 40, .1), [(0, 0), (0, 2.75), (.8, 2.82), (1, 2.66), (1, 2.1), (1, 0)], ['CocoaD', 'CocoaD', 'Foam', 'Foam', 'Cocoa'], 16, 'cup')
-for i, s in enumerate((1.0, .85, .75)): slab(m, f'Mallow{i+1}', (0, 52 + 6 * i, 0), (1.35 * s, 1.35 * s, 1.1 * s), ('MalD', 'Mal', 'Mal'), 'hard', bev=.28)
-for i in range(4): ball(m, (0, 72 + 4 * i, 0), (.5, .5, .7), 'Cocoa', f'Drop{i+1}', 'round', (5, 7), mirror=False)
+for i, s in enumerate((1.0, .85, .75)): slab(m, f'Mallow{i+1}', (0, 52 + 6 * i, 0), (1.35 * s, 1.35 * s, 1.1 * s), ('Mal', 'Mal', 'Mal'), 'hard', bev=.28); [ball(m, (.5 * s * a, 52 + 6 * i - .66 * s * b, -.3 * s), (.17, .13, .34 * s), 'Cocoa', f'Mallow{i+1}', 'hard', (4, 6), mirror=False) for a, b in ((1, 1), (-.4, 1), (-1, -1), (.6, -1))]
+for i in range(4): ball(m, (0, 72 + 4 * i, 0), (.26, .26, .62), 'Cocoa', f'Drop{i+1}', 'round', (5, 7), mirror=False)
 if __name__ == '__main__': show(m, Cup=(-9, -24, 0), Cocoa=(-9, -40, 4.6), Mallow1=(-10.5, -51, 5), Mallow2=(5, -58, 1), Mallow3=(7, -64, 1), Drop1=(4, -74, 3))

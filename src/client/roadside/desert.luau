@@ -254,7 +254,8 @@ function jugs.pose(c: any, dt: number)
 		local s = 0.12 * startled - 0.02 * i * startled
 		a:bone("Neck" .. i, ((if i > 2 then 0.12 else -0.1) * (1 - lunge) - 0.05 * over) * out, if i > 1 then face * 0.13 * out else 0, (lean + s - 0.27 * lunge) * out)
 	end
-	a:bone("Head", -0.15 + 0.25 * startled + 0.2 * ouch, face * 0.45, 0.1 * sin(w))
+	-- В горловину и обратно носом вверх, иначе морда проходит сквозь стенку.
+	a:bone("Head", mix(1.35, -0.15, ease((out - 0.45) / 0.4)) + 0.25 * startled + 0.2 * ouch, face * 0.45 * ease((out - 0.45) / 0.4), 0.1 * sin(w) * out)
 	a:bone("Jaw", -0.12 - 0.6 * startled - 0.75 * hill(bite, -0.08, 0, 0.04, 0.09) - 0.7 * ouch)
 	local lick = max(0, sin(c.t * 7)) ^ 3
 	a:bone("Tongue", 0.5 * sin(c.t * 30) * lick)

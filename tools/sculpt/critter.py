@@ -100,3 +100,19 @@ def fluff(m, bn, c, r, cols, n=26, seed=3, group='fluff', k=.42):
     c = A(*c); rnd = np.random.default_rng(seed); ball(m, tuple(c), (r * .86,) * 3, cols[0], bn, group, (6, 10), mirror=False)
     for d in sphere(n):
         q = r * k * rnd.uniform(.85, 1.15); ball(m, tuple(c + d * r * .78), (q, q, q), cols[2] if d[2] > .35 else cols[1] if d[2] > -.35 else cols[0], bn, group, (4, 7), mirror=False)
+
+def coil(m, bn, c, r, cols, turns=5, w=.34, per=9, curl=1.0, squash=1.0, seed=2, group='fluff'):
+    """Сахарная вата: мягкое ядро, намотанные пряди разных тонов от низа к макушке и завиток наверху."""
+    c = A(*c); rnd = np.random.default_rng(seed); ball(m, tuple(c), (r * .9, r * .9, r * .9 * squash), [cols[0], cols[1], cols[1], cols[2]], bn, group, (7, 12), mirror=False)
+    n = int(turns * per); P = []
+    for i in range(n + 1):
+        t = i / n; f = math.pi * (.1 + .86 * t); g = TAU * turns * t; q = r * (.94 + .07 * math.sin(i * 2.4 + seed) + .04 * rnd.uniform(-1, 1)); P.append(c + A(math.cos(g) * math.sin(f) * q, math.sin(g) * math.sin(f) * q, -math.cos(f) * q * squash))
+    e = P[-1]; k = r * .42 * curl
+    for i in range(1, 8): t = i / 7; g = TAU * turns + t * 4.2; P.append(e + A(math.cos(g) * k * (1 - t * .75) - math.cos(TAU * turns) * k, math.sin(g) * k * (1 - t * .75) - math.sin(TAU * turns) * k, k * 1.9 * t))
+    N = len(P); R = []
+    for i, p in enumerate(P):
+        d = unit(P[min(N - 1, i + 1)] - P[max(0, i - 1)]); u = unit(p - c + A(1e-3, 0, 0)); x = unit(np.cross(d, u)); u = np.cross(x, d)
+        h = w * r * min(1, .35 + i / 4) * (1 if i < n else 1 - .8 * (i - n) / 7) * (1 + .14 * math.sin(i * 1.7 + seed)); R.append([p + x * h * math.cos(TAU * j / 5) + u * h * .8 * math.sin(TAU * j / 5) for j in range(5)])
+    m.loft([[P[0]]] + R + [[P[-1] + A(0, 0, .02)]], [cols[(i // max(1, per // 2 + 1)) % len(cols)] for i in range(N + 1)], [one(bn)] * (N + 2), group, mirror=False)
+    for i in range(7): # выбившиеся пряди
+        d = unit(A(math.cos(i * 2.4 + seed), math.sin(i * 2.4 + seed), rnd.uniform(-.6, .8))); s = unit(np.cross(d, A(0, 0, 1))); p = c + d * r * A(1, 1, squash) * .95; m.lock([p - s * .1 * r, p + d * .28 * r + s * .1 * r, p + d * .3 * r + s * .42 * r], r * .1, r * .07, tuple(d), [cols[2], cols[1]], bn, group, n=3, sides=4, border=.6, mirror=False)

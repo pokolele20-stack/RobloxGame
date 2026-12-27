@@ -847,14 +847,15 @@
 "FFC4C8",
 "2A2030",
 "FF6A1E",
-"FFD23A",
-"FFF6C0",
+"FFEE3A",
+"FF7A1E",
+"FFFFFF",
 "D2381E",
 "FFFFFF",
 "160F22",
 "FFFFFF"
 ],
-"id": 112779588999477
+"id": 123872620344835
 },
 "aura_clover:normal": {
 "colors": [
@@ -2759,8 +2760,9 @@
 "6A24C8",
 "FF9AF0",
 "8A2450",
-"FF6A1E",
-"FFD23A",
+"FFEE3A",
+"FF7A1E",
+"FFFFFF",
 "3AA0FF",
 "EAF6FF",
 "1F5FC0",
@@ -2770,7 +2772,7 @@
 "160F22",
 "FFFFFF"
 ],
-"id": 123651595262224
+"id": 105256876423582
 },
 "arrive_camel:normal": {
 "colors": [
@@ -2962,16 +2964,16 @@
 "0F8A8A",
 "FFD23F",
 "F08F1F",
-"FFE98A",
-"FFC84A",
-"FFF8D2",
+"C4F0FF",
+"8ED6FB",
+"FFFFFF",
 "2A1A2C",
 "FF9D1E",
 "FFFFFF",
 "160F22",
 "FFFFFF"
 ],
-"id": 126576251324516
+"id": 125320503009459
 },
 "giant_worm:normal": {
 "colors": [

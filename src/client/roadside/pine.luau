@@ -130,13 +130,18 @@ function swing.pose(c: any, _dt: number)
 			a.yaw = turnTo + ((face - turnTo + pi) % (2 * pi) - pi) * ease((z - 0.2) / 0.7)
 			local beside = -s * sin(c.turn - face) -- с какого бока подруга: больше нуля слева
 			a.beside = beside
-			a.roll = 0.12 * beside * held + 0.02 * sin(q * 46 + i) * held * (1 - calm)
+			a.shake = held * (1 - calm)
+			a.roll = 0.12 * beside * held + 0.035 * sin(q * 46 + i * 2) * a.shake
+			y += 0.07 * K * abs(sin(q * 33 + i)) * a.shake
 			wing = mix(1.6 * (1 - z) + 0.2, 0.1, held)
 			legs, wave = 0.15 * held, 0
 			a.hug = held
 			tail = 0.34 * held
 			up = mix(0, -0.16 + 0.2 * calm, held)
 			see = mix(0, Roadside.look(a, c.s.d, c.s.x, 0.7), calm)
+			-- Одна зажмурилась, вторая подглядывает одним глазом и зажмуривается снова.
+			local t = (q - c.scare - 0.52) % 0.95
+			a.peep = if i == 1 then hill(t, 0, 0.08, 0.5, 0.58) * a.shake else 0
 			shut = max(held * (1 - calm), shut * calm)
 			jaw = -0.5 * (1 - held)
 			bend = 0.1 * held
@@ -164,10 +169,14 @@ function swing.pose(c: any, _dt: number)
 			a:bone("Leg" .. side, legs, 0, m * 0.1 * wing)
 			a:bone("Ear" .. side, -0.3 * hug - 0.12 * sin(c.t * 5 + i), 0, m * 0.25 * hug)
 		end
-		a:bone("Tail", tail + 0.06 * sin(c.t * 4 + i))
-		a:bone("Tail2", 0.7 * tail * (1 - hug) - 0.1 * hug + 0.12 * sin(c.t * 4 + i - 0.8))
-		a:bone("Tail3", 0.8 * tail * (1 - hug) - 0.34 * hug + 0.2 * sin(c.t * 4 + i - 1.6))
+		local shake = a.shake or 0
+		a:bone("Tail", tail + 0.06 * sin(c.t * 4 + i) + 0.05 * shake * sin(q * 52 + i), 0, 0.07 * shake * sin(q * 41 + i))
+		a:bone("Tail2", 0.7 * tail * (1 - hug) - 0.1 * hug + 0.09 * shake * sin(q * 52 + i - 1) + 0.12 * sin(c.t * 4 + i - 0.8))
+		a:bone("Tail3", 0.8 * tail * (1 - hug) - 0.34 * hug + 0.13 * shake * sin(q * 52 + i - 2) + 0.2 * sin(c.t * 4 + i - 1.6))
 		lids(a, shut)
+		if a.peep and a.peep > 0 then
+			a:bone(if (a.beside or 0) > 0 then "LidR" else "LidL", -2 * shut * (1 - 0.8 * a.peep))
+		end
 	end
 end
 

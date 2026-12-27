@@ -2,16 +2,16 @@
  "id": "arrive_lemur",
  "skin": true,
  "assetId": 139558799373148,
- "mark": "148d949e8426",
- "tris": 6749,
+ "mark": "0d61a2090e40",
+ "tris": 6155,
  "size": [
-  7.67,
-  12.35,
-  81.99
+  8.56,
+  12.08,
+  82.33
  ],
  "core": [
   3.4,
-  12.35,
+  12.08,
   3.23
  ],
  "gait": null,
@@ -227,9 +227,9 @@
   "TealD": "#0f8a8a",
   "Yel": "#ffd23f",
   "YelD": "#f08f1f",
-  "Wool": "#ffe98a",
-  "WoolD": "#ffc84a",
-  "WoolL": "#fff8d2",
+  "Wool": "#c4f0ff",
+  "WoolD": "#8ed6fb",
+  "WoolL": "#ffffff",
   "Nose": "#2a1a2c",
   "Iris": "#ff9d1e",
   "White": "#ffffff",

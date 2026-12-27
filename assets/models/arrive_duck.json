@@ -2,16 +2,16 @@
  "id": "arrive_duck",
  "skin": true,
  "assetId": 129371510393359,
- "mark": "e34d1f6c8a56",
- "tris": 2860,
+ "mark": "08bbcc2a52a2",
+ "tris": 3292,
  "size": [
   8.11,
-  6.95,
-  87.75
+  6.89,
+  87.51
  ],
  "core": [
   2.9,
-  6.95,
+  6.89,
   4.06
  ],
  "gait": null,

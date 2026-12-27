@@ -7,10 +7,10 @@ local pi, sin, cos, abs, max, min, exp, clamp = math.pi, math.sin, math.cos, mat
 local ease, mix, hill, lids, blink, once = Roadside.ease, Roadside.mix, Roadside.hill, Roadside.lids, Roadside.blink, Roadside.once
 local AWAY = CF(0, -900, 0)
 
--- ВАТА. Лемур крутит палочку над чашей, ком растёт на глазах. Чаша разгоняется, ком больше, ещё больше, и глотает самого лемура:
+-- ВАТА. Лемур крутит палочку над чашей, ком растёт на глазах. Чаша разгоняется, ком больше, ещё больше, вздулся выше лемура, качнулся туда-сюда и хлопнулся на него:
 -- посреди обочины качается облако, из него торчит полосатый хвост. Хлоп: наружу выскакивает голова в колпаке, жуёт и жмурится.
 -- От хранителя голова уходит в вату по самые глаза, уши прижаты, облако дрожит, хвост трубой.
-local SWELL, BIG, GULP, POP = 0.22, 0.5, 0.8, 1.35
+local SWELL, BIG, HUGE, GULP, POP = 0.16, 0.4, 0.62, 0.94, 1.46
 local cotton = { id = "cotton", cast = { "arrive_lemur" }, tall = 3.6, aside = 38, broad = 26, pace = 1.45, room = { 36, 36 } }
 function cotton.set(c: any)
 	local a = c.cast[1]
@@ -46,7 +46,10 @@ function cotton.pose(c: any, dt: number)
 	local w = a.spin * 0.55
 	local swing = 0.5 + 0.35 * size
 	local hold = V3(swing * cos(w), 4.0 + 0.7 * size + 0.35 * size * sin(w * 2), -3.1 + swing * sin(w))
-	local lean = A(-0.32 - 0.12 * size + 0.14 * sin(w), 0, -0.16 * cos(w) * (1 + size))
+	-- Вздутый ком перевешивает: туда, обратно, и рухнул.
+	local huge = ease((q - HUGE) / 0.1)
+	local tipsy = huge * (1 - ease(gone / 0.05)) * sin((q - HUGE) * 19)
+	local lean = A(mix(-0.32 - 0.12 * size + 0.14 * sin(w), 0.02 + 0.3 * huge * ease((q - GULP + 0.14) / 0.14), huge), 0, -0.16 * cos(w) * (1 + size) * (1 - huge) + 0.34 * tipsy)
 	local stick = foot * CF(hold * K) * lean
 	local eaten = ease(gone / 0.16)
 	a:fly("Stick", if eaten >= 1 then AWAY else stick)
@@ -56,7 +59,7 @@ function cotton.pose(c: any, dt: number)
 	local pop1 = 0.35 * exp(-max(0, q - SWELL) * 8) * sin(max(0, q - SWELL) * 34)
 	local pop2 = 0.5 * exp(-max(0, q - BIG) * 7) * sin(max(0, q - BIG) * 30)
 	a:fly("Wool1", if q > BIG + 0.05 then AWAY else tip * CF(0, (if q < 0 then 0 else pop1) * K, 0) * twist)
-	a:fly("Wool2", if q > BIG and eaten < 1 then tip * CF(0, (0.6 + pop2) * K, 0) * twist else AWAY)
+	a:fly("Wool2", if q > BIG and q < HUGE + 0.05 then tip * CF(0, (0.6 + pop2) * K, 0) * twist else AWAY)
 	-- Облако: свалилось на лемура, присело, выпрямилось. Дальше живёт: переваливается, когда внутри жуют.
 	local drop = clamp(gone / 0.16, 0, 1)
 	local out = Roadside.spring((q - POP) * 1.3, 11) * (1 - 0.42 * ease(z / 0.16) * (1 - calm))
@@ -65,13 +68,18 @@ function cotton.pose(c: any, dt: number)
 	local rock = 0.16 * settle_ + 0.05 * sin(q * 9) * chew + 0.1 * hill(q, GULP + 0.28, GULP + 0.36, POP - 0.1, POP) * sin(q * 26)
 	local tremble = if c.scare then (1 - calm) * 0.03 * sin(q * 55) else 0
 	local cloud = foot * CF(0, 3.55 * K, 0) * A(0, 0, rock + tremble) * CF(0, (0.35 * settle_ + 0.1 * abs(sin(q * 9)) * chew) * K, 0)
-	local from = tip * CF(0, 1.4 * K, 0)
-	a:fly("Wool3", if gone < 0 then AWAY else CF(from.Position:Lerp(cloud.Position, ease(drop)) + V3(0, 4 * K * drop * (1 - drop), 0)) * cloud.Rotation)
+	local pop3 = 0.8 * exp(-max(0, q - HUGE) * 7) * sin(max(0, q - HUGE) * 30)
+	local from = tip * CF(0, (1.0 + 0.8 * huge + pop3) * K, 0)
+	a:fly("Wool3", if q < HUGE then AWAY elseif gone < 0 then from else CF(from.Position:Lerp(cloud.Position, ease(drop)) + V3(0, 4 * K * drop * (1 - drop), 0)) * cloud.Rotation)
 	if q > SWELL and once(c, "one") then
 		Roadside.sound("boing", 1.5, 0.45, c.near)
 	end
 	if q > BIG and once(c, "two") then
 		Roadside.sound("boing", 1.2, 0.6, c.near)
+	end
+	if q > HUGE and once(c, "three") then
+		Roadside.sound("boing", 0.8, 0.7, c.near)
+		Roadside.puff(from, 6)
 	end
 	if gone > 0.1 and once(c, "swallow") then
 		Roadside.sound("whoosh", 0.8, 0.7, c.near)
@@ -88,18 +96,18 @@ function cotton.pose(c: any, dt: number)
 	local inside = ease((gone - 0.08) / 0.08)
 	local dizzy = hill(q, SWELL, BIG, GULP - 0.1, GULP)
 	a.yaw = c.turn + 0.1 * sin(w) * (1 - inside)
-	a.y = (inside * (0.42 + 3.9 * out) + 0.25 * dizzy * abs(sin(q * 21))) * K
+	a.y = (inside * (0.42 + 1.4 * abs(sin(a.roll)) + 3.9 * out) + 0.25 * dizzy * abs(sin(q * 21))) * K
 	a.roll = (rock + tremble) * inside
 	a.pitch = -0.06 * size * (1 - inside)
 	local see = Roadside.look(a, c.s.d, c.s.x, 1.3)
-	local wow = hill(q, BIG, BIG + 0.08, GULP, GULP + 0.1)
+	local wow = hill(q, HUGE, HUGE + 0.08, GULP, GULP + 0.1)
 	local gape = hill(q, POP, POP + 0.1, POP + 0.24, POP + 0.34)
 	local bliss = chew * (1 - gape)
 	local fear = ease(z / 0.1) * (1 - calm)
 	local buried = inside * (1 - ease((q - POP) / 0.08)) -- сложился внутри, чтобы колпак не торчал раньше времени
 	a:bone("Spine", -0.5 * buried + 0.1 * wow + 0.05 * sin(w), 0.12 * sin(w) * (1 - inside), 0.1 * cos(w) * (1 - inside))
 	a:bone("Neck", -0.4 * buried + 0.1 * wow, see * 0.3 * inside)
-	a:bone("Head", (1 - inside) * (0.06 + 0.42 * wow * ease((q - BIG - 0.05) / 0.2)) - 0.3 * gape + 0.12 * sin(q * 18) * bliss + 0.2 * calm, see * 0.6 * inside + (1 - inside) * 0.2 * sin(w), 0.16 * sin(q * 9) * bliss)
+	a:bone("Head", (1 - inside) * (0.06 + 0.42 * wow * ease((q - HUGE - 0.05) / 0.2)) - 0.3 * gape + 0.12 * sin(q * 18) * bliss + 0.2 * calm, see * 0.6 * inside + (1 - inside) * 0.2 * sin(w), 0.16 * sin(q * 9) * bliss)
 	a:bone("Jaw", -0.7 * wow - 0.75 * gape - 0.4 * abs(sin(q * 18)) * bliss)
 	a:bone("Hat", 0.6 * buried + 0.12 * sin(q * 18 - 1) * bliss - 0.3 * exp(-max(0, q - POP) * 6) * (if q > POP then 1 else 0), 0, 0.12 * sin(w - 1) + 0.16 * settle_)
 	a:bone("EarL", -0.3 * fear, 0, -0.12 * sin(w) - 0.3 * bliss)
@@ -251,9 +259,11 @@ function cocoa.pose(c: any, _dt: number)
 end
 
 -- СМЕЛЬЧАК. Бурундук бежит в пончике, как в колесе, наравне с санями. Засмотрелся, помахал, сбился с ноги, и пончик понёс его самого:
--- два полных круга вместе с колесом. Пончик подпрыгнул, завертелся, как монетка, и лёг. Из дырки поднимается голова, глаза в кучу,
+-- два полных круга вместе с колесом. Пончик подпрыгнул, шлёпнулся и звенит, как монетка: качается с края на край, из-под него пылит сахарная пудра. Из дырки поднимается голова, глаза в кучу,
 -- и бурундук утешается: кусает пончик. От хранителя прячется в дырку, пончик дрожит.
-local WAVE, TRIP, HOP, LAID = 0.42, 0.8, 1.42, 2.3
+local WAVE, TRIP, HOP, LAID = 0.42, 0.8, 1.42, 2.24
+local FALL = 2.02 -- упал плашмя первый раз
+local RING = { { 0.21, 0.5 }, { 0.15, 0.27 }, { 0.1, 0.12 } } -- звон монетки: сколько длится качание и какой наклон
 local REACH = 6.65 -- от оси пончика до земли
 local donut = { id = "donut", cast = { "arrive_chip" }, tall = 2.9, aside = 34, broad = 40, late = 1.4, pace = 1.2, room = { 80, 80 } }
 function donut.set(c: any)
@@ -264,7 +274,7 @@ function donut.pose(c: any, dt: number)
 	local a = c.cast[1]
 	local K = a.k
 	local R = REACH * K
-	if c.q < 0 and a.d - c.s.d < 1.5 * c.v then
+	if c.q < 0 and a.d - c.s.d < 2.0 * c.v then
 		c.q = 0
 	end
 	local q = c.q
@@ -293,15 +303,27 @@ function donut.pose(c: any, dt: number)
 	-- Прыжок, потом монетка: ось описывает круг, наклон растёт, пока пончик не ляжет.
 	local v = clamp((q - HOP) / 0.42, 0, 1)
 	local air = 3.4 * K * 4 * v * (1 - v)
-	local coin = clamp((q - HOP - 0.36) / (LAID - HOP - 0.36), 0, 1)
-	local tip = pi / 2 * coin ^ 1.7 -- 0 стоит, pi/2 лежит
-	local rattle = 0.1 * sin(q * 60) * coin * (1 - coin) * 2
-	local round = c.side * 2.6 * pi * coin * (1 - 0.35 * coin)
+	local coin = clamp((q - HOP - 0.3) / (FALL - HOP - 0.3), 0, 1)
+	local tip = pi / 2 * coin ^ 1.8 -- 0 стоит, pi/2 лежит
+	local round = c.side * 0.9 * pi * ease((q - HOP) / (FALL - HOP))
+	-- Качания после падения: край поднялся, стукнул, поднялся соседний.
+	local edge, lift, hit = 0, 0, FALL
+	for i, r in RING do
+		if q > hit and once(c, "ring" .. i) then
+			Roadside.sound("bong", 1.2 + 0.22 * i, 0.8 - 0.17 * i, c.near)
+			Roadside.puff(Roadside.at(a.d, a.x) * CF(0, 0.6, 0) * A(0, i * 2.2, 0) * CF(0, 0, -4.6 * K), 9 - 2 * i)
+		end
+		local g = (q - hit) / r[1]
+		if g > 0 and g < 1 then
+			edge, lift = i * 2.2 + 0.9 * g, r[2] * 4 * g * (1 - g)
+		end
+		hit += r[1]
+	end
 	local tube = 1.75 * K
-	local centre = (R - tube) * cos(tip) + tube + air
+	local centre = (R - tube) * (cos(tip) + sin(lift)) + tube + air
 	local base = Roadside.at(a.d, a.x)
 	local wobble = 0.05 * sin(q * 8) * (if q < 0 then 0.4 else 1) * (1 - coin)
-	local axle = base * CF(0, centre, 0) * A(0, round + wobble + c.side * h, 0) * A(0, 0, -c.side * (tip + rattle))
+	local axle = base * CF(0, centre, 0) * A(0, edge, 0) * A(lift, 0, 0) * A(0, -edge, 0) * A(0, round + wobble + c.side * h, 0) * A(0, 0, -c.side * tip)
 	local shiver = if c.scare then (1 - calm) * 0.05 * sin(q * 52) else 0
 	a:fly("Donut", axle * CF(shiver * K, 0, 0) * A(-a.spin, 0, 0))
 	-- Бурундук: на дне дырки, сбился и поехал по кругу вместе с колесом, в монетке вжался спиной, потом вылез.
@@ -312,13 +334,15 @@ function donut.pose(c: any, dt: number)
 	local circle = 4 * pi
 	local ride = min(a.with, circle)
 	local lay = ease((coin - 0.55) / 0.4)
-	local up = Roadside.spring((q - LAID) * 1.4, 10)
+	local up = Roadside.spring((q - LAID) * 1.7, 9)
 	local duck = ease(z / 0.13) * (1 - 0.6 * calm)
 	local inner = 3.15 * K
 	local w = a.spin * 2.4
 	local trot = (1 - lost) * abs(sin(w)) * 0.25 * K
 	local wheel = axle * A(-ride, 0, 0) * CF(0, -inner + trot, 0.35 * K)
-	local hole = base * CF(0, mix(-4.6, 0.2, max(0, up) * (1 - duck)) * K, 0) * A(0, c.side * 2.35, 0)
+	-- Лежит в дырке на животе и поднимается на лапы.
+	local flat = 1 - max(0, up) * (1 - duck)
+	local hole = base * A(0, c.side * 2.35, 0) * CF(0, mix(0.2, 1.3, clamp(flat, 0, 1)) * K, 2.7 * K * flat) * A(-1.35 * flat, 0, 0)
 	local spot = wheel:Lerp(hole, lay)
 	local rel = base:ToObjectSpace(spot)
 	a:fly("Body", spot * CF(0, 0.9 * K, 0))

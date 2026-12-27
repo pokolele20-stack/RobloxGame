@@ -17,7 +17,7 @@ end
 -- обе скачут на месте и машут факелами. Наклонились, дунули вдвоём: дым, на прутиках угольки. Переглянулись, и одна пробует.
 -- От хранителя ныряют за бревно: торчат глаза и два прутика с угольками.
 local CATCH, BLAZE, BLOW, OUT = 0.3, 0.52, 1.12, 1.3
-local camp = { id = "camp", cast = { "arrive_iguana", "arrive_iguana" }, tall = 3.0, each = { 3.1, 2.75 }, aside = 42, broad = 30, pace = 1.3, room = { 70, 40 } }
+local camp = { id = "camp", cast = { "arrive_iguana", "arrive_iguana" }, tall = 3.6, each = { 3.8, 3.3 }, aside = 44, broad = 34, pace = 1.7, room = { 70, 40 } }
 function camp.set(c: any)
 	c.turn = c.side * 2.35
 	for i, a in c.cast do
@@ -27,12 +27,12 @@ function camp.set(c: any)
 	end
 end
 function camp.pose(c: any, _dt: number)
-	if c.q < 0 and Roadside.due(OUT + 0.2, -8) then
+	if c.q < 0 and Roadside.due(OUT + 0.15, -12) then
 		c.q = 0
 	end
 	local q = c.q
 	local far = Roadside.chase(c.d)
-	if q > OUT + 0.12 and not c.scare and Roadside.feared(c.d, -14) then
+	if q > OUT + 0.12 and not c.scare and Roadside.feared(c.d, -26) then
 		c.scare = q
 		Roadside.sound("whoosh", 1.2, 0.5, c.near)
 	end
@@ -67,7 +67,7 @@ function camp.pose(c: any, _dt: number)
 		local u = clamp((z - i * 0.04) / 0.34, 0, 1)
 		local hid = ease(u) * (1 - 0.45 * calm)
 		seat(c, a, foot, V3(s * 3.1 * K, 0, mix(0, 9.6 * K, ease(u)) + 0.4 * K * panic * sin(w * 0.5)))
-		a.y = (abs(sin(w)) * 0.95 * panic + 7.5 * u * (1 - u) + 1.25 * ease(u)) * K
+		a.y = (abs(sin(w)) * 0.95 * panic + 7.5 * u * (1 - u) + 1.75 * ease(u)) * K
 		a.yaw = c.turn + 0.28 * panic * sin(w * 0.5)
 		a.pitch = -0.1 * huff - 1.18 * ease((u - 0.3) / 0.7) * (1 - 0.35 * calm)
 		a.roll = 0.1 * panic * sin(w)
@@ -128,8 +128,8 @@ end
 -- Большая ловит её языком за лапу, но теперь улетают обе. От хранителя шар сдувается: жабы со свистом уносятся вперёд петлями
 -- и садятся кучей у дороги. Хранителя нет: висят себе над обочиной и плывут по ветру.
 local PUFF1, PUFF2, PUFF3, LIFT, TONGUE, TUG = 0.24, 0.42, 0.6, 0.74, 0.96, 1.16
-local HIGH = 15
-local balloon = { id = "balloon", cast = { "arrive_toad", "arrive_toad" }, tall = 2.6, each = { 3.5, 2.45 }, aside = 39, broad = 34, pace = 1.2, room = { 70, 150 } }
+local HIGH = 33
+local balloon = { id = "balloon", cast = { "arrive_toad", "arrive_toad" }, tall = 2.6, each = { 3.3, 2.5 }, aside = 40, broad = 36, late = 1.2, pace = 1.35, room = { 70, 230 } }
 function balloon.set(c: any)
 	c.turn = c.side * 2.35
 	local foot = Roadside.at(c.d, c.x) * A(0, c.turn, 0)
@@ -144,17 +144,17 @@ end
 local function flight(c: any, t: number): (number, number, number)
 	local u = clamp(t / 0.95, 0, 1)
 	local a = c.cast[2]
-	local run = 112 * (1 - (1 - u) ^ 1.7)
+	local run = 1.35 * c.v * (1 - (1 - u) ^ 1.7)
 	return a.d1 + run, a.x1 + c.side * 5 * sin(u * 3 * pi) * (1 - u), max(0, a.y1 * (1 - u) ^ 0.8 + 6 * sin(u * 4.4 * pi) * (1 - u) * min(1, u * 5))
 end
 function balloon.pose(c: any, _dt: number)
-	if c.q < 0 and Roadside.due(TUG + 0.3) then
+	if c.q < 0 and Roadside.due(TUG + 0.1) then
 		c.q = 0
 	end
 	local q = c.q
 	local big, small = c.cast[1], c.cast[2]
 	local far = Roadside.chase(c.d)
-	if q > TUG + 0.24 and not c.scare and Roadside.feared(c.d, 6) then
+	if q > TUG + 0.75 and not c.scare and Roadside.feared(small.d, 4) then
 		c.scare = q
 		small.d1, small.x1, small.y1 = small.d, small.x, small.y
 		big.d1, big.x1, big.y1 = big.d, big.x, big.y
@@ -176,14 +176,14 @@ function balloon.pose(c: any, _dt: number)
 	local up = if rise > 0 then HIGH * (1 - exp(-rise * 1.5)) * ease(rise / 0.25) else 0
 	local pull = 2.6 * exp(-max(0, q - TUG) * 5) * sin(max(0, q - TUG) * 17)
 	local sway = sin(q * 3.1) * ease(rise / 0.4)
-	local wind = 9 * max(0, rise) ^ 1.3 -- ветер от саней несёт вперёд
+	local wind = 0.6 * c.v * max(0, rise - 0.25 * (1 - exp(-max(0, rise) * 4))) -- ветер от саней несёт вперёд
 	local float = ease(rise / 0.2)
 	local land = if c.scare then ease((z - 0.86) / 0.12) else 0
 	local away = c.scare ~= nil
 	local spin = 0
 	if away then
 		local d, x, y = flight(c, z)
-		small.d, small.x, small.y = d, x, y + 0.1
+		small.d, small.x, small.y = d, x, y + 2.6 * Ks * sin(spin * 0.5) ^ 2 + 0.1
 		spin = 7 * pi * clamp(z / 0.95, 0, 1) ^ 0.8
 		small.pitch = mix(1.05, 0, ease(z / 0.1)) * (1 - land)
 		small.roll = spin * (if land >= 1 then 0 else 1) % (2 * pi)
@@ -198,21 +198,21 @@ function balloon.pose(c: any, _dt: number)
 		small.yaw = c.turn + 0.3 * float * sin(q * 1.9)
 	end
 	-- Большая: стоит, стреляет языком, упирается, отрывается и висит на языке вниз лапами.
-	local hang = ease((q - TUG - 0.02) / 0.22)
-	local LINE = 7.6 * Kb
+	local hang = ease((q - TUG - 0.02) / 0.4)
+	local LINE = 4.3 * Kb
 	if away then
 		local d, x, y = flight(c, max(0, z - 0.09))
 		local join = ease(z / 0.12)
-		big.d, big.x, big.y = mix(big.d1, d - 5 * Kb * (1 - 0.35 * land), join), mix(big.x1, x + c.side * 2.5 * land, join), mix(big.y1, max(0, y - 1), join) + 0.1
+		big.d, big.x, big.y = mix(big.d1, d - 5.6 * Kb, join), mix(big.x1, x + c.side * 2.5 * land, join), mix(big.y1, max(0, y - 1), join) + 2.6 * Kb * sin(0.4 * spin) ^ 2 * (1 - land) + 0.1
 		big.pitch = mix(1.1, 0.2, ease(z / 0.1)) * (1 - land)
 		big.roll = if land >= 1 then 0 else -0.8 * spin % (2 * pi)
 		big.yaw = c.turn * ease((z - 0.8) / 0.15)
 	else
-		local lag = hang * (small.d - big.d0) * 0.8
+		local lag = hang * (small.d - big.d0 - 4)
 		big.d, big.x = big.d0 + lag, mix(big.x0, small.x - (small.x0 - big.x0) * 0.35, hang) + 0.9 * hang * sin(q * 3.1 - 0.9)
 		local dx, dd = small.x - big.x, small.d - big.d
 		local flat = math.sqrt(dx * dx + dd * dd)
-		big.y = max(0, small.y - math.sqrt(max(4, LINE * LINE - flat * flat)) - 2.2 * Kb) * hang + 0.35 * abs(sin(q * 30)) * hill(q, TONGUE + 0.1, TONGUE + 0.16, TUG, TUG + 0.08)
+		big.y = max(0, small.y - math.sqrt(max(4, LINE * LINE - flat * flat)) - 1.7 * Kb) * hang + 0.35 * abs(sin(q * 30)) * hill(q, TONGUE + 0.1, TONGUE + 0.16, TUG, TUG + 0.08)
 		big.pitch = 0.95 * hang + 0.12 * hang * sin(q * 3.1 - 1.2)
 		big.roll = 0.1 * hang * sin(q * 3.1 - 1.5)
 		-- Повернулась к улетающей.
@@ -306,7 +306,7 @@ end
 function hotfoot.pose(c: any, dt: number)
 	local a = c.cast[1]
 	local K = a.k
-	if c.q < 0 and a.d - c.s.d < 1.75 * c.v then
+	if c.q < 0 and a.d - c.s.d < 1.42 * c.v then
 		c.q = 0
 		Roadside.sound("whoosh", 1.4, 0.5, c.near)
 	end

@@ -3,7 +3,7 @@
 import sys; sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from critter import *
 E = [((.62, -1.12, 5.3), .56, 'Head', '')]; B, P = biped(w=.82, head=.98, arm=.95)
-m = new('arrive_lemur', dict(Main='#5b6a8c', Deep='#2c2f4e', Cream='#fff6ea', Hat='#ffffff', Teal='#1fc7b6', TealD='#0f8a8a', Yel='#ffd23f', YelD='#f08f1f', Wool='#ffe98a', WoolD='#ffc84a', WoolL='#fff8d2', Nose='#2a1a2c', Iris='#ff9d1e'), {**B,
+m = new('arrive_lemur', dict(Main='#5b6a8c', Deep='#2c2f4e', Cream='#fff6ea', Hat='#ffffff', Teal='#1fc7b6', TealD='#0f8a8a', Yel='#ffd23f', YelD='#f08f1f', Wool='#c4f0ff', WoolD='#8ed6fb', WoolL='#ffffff', Nose='#2a1a2c', Iris='#ff9d1e'), {**B,
  'EarL': ('Head', (.85, .1, 6.0), (1.6, .2, 6.8)), 'Hat': ('Head', (0, .1, 6.2), (0, .2, 7.6)), 'Tail': ('Body', (0, 1.1, 1.0), (0, 2.8, 1.4)), 'Tail2': ('Tail', (0, 2.8, 1.4), (0, 3.4, 4.2)), 'Tail3': ('Tail2', (0, 3.4, 4.2), (0, 2.6, 7.2)),
  'Cart': (None, (0, 24, 0), (0, 24, 1)), 'Drum': (None, (0, 36, 0), (0, 36, 1)), 'Stick': (None, (0, 44, 0), (0, 44, 1)), 'Wool1': (None, (0, 52, 0), (0, 52, 1)), 'Wool2': (None, (0, 62, 0), (0, 62, 1)), 'Wool3': (None, (0, 76, 0), (0, 76, 1))}, E)
 skin(m, P + [('o', 'Head', (0, -1.25, 4.85), (.62, .62, .48), .35)], (0, -2.6, -.1), (2.2, 1.8, 6.8), 1150)
@@ -20,5 +20,5 @@ for i, x in enumerate((-1.65, -.55, .55, 1.65)): slab(m, 'Cart', (x, 22.26, 1.7)
 for s in (-1, 1): drum(m, 'Cart', (2.2 * s, 24, 1.0), (2.6 * s, 24, 1.0), [(0, 0), (0, 1.0), (1, 1.0), (1, .35), (1, 0)], ['YelD', 'Yel', 'YelD', 'Hat'], 12, 'hard')
 drum(m, 'Drum', (0, 36, 0), (0, 36, 1.4), [(0, 0), (0, 1.2), (.7, 2.2), (1, 2.3), (1, 1.95), (.3, 1.3), (.3, .5), (1.0, .35), (1.05, 0)], ['YelD', 'Yel', 'Yel', 'YelD', 'Hat', 'Hat', 'YelD', 'Yel'], 12, 'hard')
 drum(m, 'Stick', (0, 44, -.2), (0, 44, 4.6), [(0, 0), (0, .16), (1, .2), (1, 0)], ['Hat', 'Hat', 'Hat'], 6, 'hard')
-for bn, y, r, n in (('Wool1', 52, 1.35, 12), ('Wool2', 62, 2.5, 22), ('Wool3', 76, 3.5, 32)): fluff(m, bn, (0, y, 0), r, ('WoolD', 'Wool', 'WoolL'), n, seed=int(y), k=.42 if n < 30 else .36)
+for bn, y, r, t in (('Wool1', 52, 1.3, 4), ('Wool2', 62, 2.3, 5), ('Wool3', 76, 3.45, 6)): coil(m, bn, (0, y, 0), r, ('WoolD', 'Wool', 'WoolL', 'Wool'), turns=t, w=.3 if t < 6 else .25, seed=t)
 if __name__ == '__main__': show(m, Cart=(0, -28.5, 0), Drum=(0, -40.5, 2.8), Stick=(2.5, -46, 2.5), Wool1=(2.5, -54, 7.6), Wool2=(-7, -62, 3), Wool3=(9, -74, 4.4))

@@ -2,16 +2,16 @@
  "id": "arrive_iguana",
  "skin": true,
  "assetId": 136927105970125,
- "mark": "89ee18409f91",
- "tris": 3684,
+ "mark": "ed852e7d3911",
+ "tris": 3818,
  "size": [
   10.4,
-  9.12,
+  8.89,
   82.82
  ],
  "core": [
   3.31,
-  9.12,
+  8.89,
   3.26
  ],
  "gait": null,
@@ -215,8 +215,9 @@
   "MalD": "#ffc4c8",
   "Coal": "#2a2030",
   "Fire": "#ff6a1e",
-  "FireL": "#ffd23a",
-  "FireW": "#fff6c0",
+  "FireL": "#ffee3a",
+  "Tip": "#ff7a1e",
+  "Hot": "#ffffff",
   "Iris": "#d2381e",
   "White": "#ffffff",
   "Dark": "#160f22",
