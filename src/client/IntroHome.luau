@@ -1,15 +1,12 @@
 --!strict
--- После падения йети: сани вылетают из снежного облака, через ворота в лагерь, разворот, сугроб. Яйцо выкатывается к гнезду, звери обнюхивают его и игрока.
-local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local Plots = require(Shared:WaitForChild("Plots"))
-local Env = require(script.Parent.Env)
+-- После падения йети: упряжка вылетает из снежного облака в лагерь, сани заносит, они садятся задком в сугроб. Яйцо и игрока выбрасывает к гнезду.
+-- Дракон и левиафан улетают, двое других подбегают к яйцу. Все места считаются от самого гнезда.
 local Rig = require(script.Parent.Rig)
-local Make = require(script.Parent.Make)
 local Animator = require(script.Parent.Animator)
 local Double = require(script.Parent.Double)
 local Fx = require(script.Parent.Fx)
 local Sound = require(script.Parent.Sound)
-local Camp = require(script.Parent.CampView)
+local Party = require(script.Parent.Party)
 local Kit = require(script.Parent.IntroKit)
 local Story = require(script.Parent.IntroStory)
 
@@ -18,83 +15,60 @@ local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local sin, cos, pi, clamp, max = math.sin, math.cos, math.pi, math.clamp, math.max
 local ease, flat, mix = Kit.ease, Kit.flat, Kit.mix
 local G = 100
-local TOP, FOOT, HIGH = -262, -205, 19 -- скат, по которому съезжают
-local DECK = 0.8 -- настил площадки
+local ROAD = V3(0, 0, 1) -- едут от ворот в лагерь
+local LONG, ROLL = 96, 1.6 -- сколько проезжают и за сколько секунд
+local EDGE = 6 -- на столько настил выходит от гнезда к дороге
 
 local SIT = flat({ hip = { 1.5, 1.3 }, knee = { 1.35, 1.15 }, arm = { 1.7, 1.7 }, folds = { 0.5, 0.5 }, wide = { 0.4, 0.4 }, lean = 0.25, neck = 0.1 })
 local THROWN = flat({ hip = { 1.7, 1.4 }, knee = { 1, 0.8 }, arm = { 2.2, 2 }, folds = { 0.2, 0.2 }, wide = { 0.5, 0.5 }, lean = 0.7, neck = -0.2 })
 local CROUCH = flat({ hip = { 1.4, 1.1 }, knee = { 1.9, 1.7 }, arm = { -0.5, -0.5 }, folds = { 0.5, 0.5 }, wide = { 0.35, 0.35 }, lean = 0.5, neck = 0.3 })
 local LEAPS = flat({ hip = { 1.1, -0.3 }, knee = { 0.9, 0.8 }, arm = { 0.9, 1.7 }, folds = { 0.5, 0.5 }, wide = { 0.8, 0.8 }, lean = 0.1, neck = 0.1 })
 local STAND = flat({ hip = { 0.05, 0.02 }, knee = { 0.08, 0.06 }, arm = { 0.05, 0.05 }, folds = { 0.25, 0.25 }, wide = { 0.16, 0.16 }, lean = 0.02, neck = 0.1 })
-local STOOP = flat({ hip = { 0.35, 0.3 }, knee = { 0.6, 0.5 }, arm = { 0.6, 0.9 }, folds = { 0.4, 0.3 }, wide = { 0.2, 0.2 }, lean = 0.35, neck = 0.35 })
+local PROUD = flat({ hip = { 0.05, 0.02 }, knee = { 0.08, 0.06 }, arm = { -0.35, -0.35 }, folds = { 1.5, 1.5 }, wide = { 0.75, 0.75 }, lean = -0.1, neck = -0.05 })
 
 export type Home = any
--- o: party (сани без упряжки), who, dress, plot (номер площадки).
+-- o: party, who, dress, nest (место гнезда).
 function Home.new(o: any): Home
 	local folder = Instance.new("Folder")
 	folder.Name, folder.Parent = "Home", Rig.root
-	local side = Plots.side(o.plot)
-	local nest = Plots.frame(o.plot) * CF(side * 7, DECK, -26)
-	local stop = V3(side * 11, 0, nest.Z - 15)
-	-- Скат: широкая снежная горка на дороге.
-	local long = math.sqrt(HIGH ^ 2 + (FOOT - TOP) ^ 2)
-	local tilt = math.atan(HIGH / (FOOT - TOP))
-	Make.part(V3(58, 6, long + 6), CF(0, HIGH / 2 + 0.35, (TOP + FOOT) / 2) * A(tilt, 0, 0) * CF(0, -3, 0), Color3.fromHex("DDEAF6"), folder)
-	for i = -1, 1, 2 do
-		Make.part(V3(4, 7, long + 5), CF(i * 29, HIGH / 2 + 1, (TOP + FOOT) / 2) * A(tilt, 0, 0) * CF(0, -3, 0), Color3.fromHex("FFFFFF"), folder)
-	end
-	Make.part(V3(66, HIGH + 1, 40), CF(0, HIGH / 2 - 0.1, TOP - 22), Color3.fromHex("DDEAF6"), folder)
-	for i = 1, 10 do
-		local z = TOP - 8 + i * 6.6
-		Rig.static(if i % 3 == 0 then "den_rock" else "snow_a", if i % 3 == 0 then 13 else 20 + i % 4 * 3, CF((i % 2 * 2 - 1) * (37 + i * 7 % 5 * 2), -2 + max(0, (FOOT - z) / (FOOT - TOP)) * 8, z) * A(0, i * 1.7, 0), nil, folder)
-	end
+	local nest: CFrame = o.nest
+	local out, along = nest.LookVector, nest.RightVector
+	local side = if along:Dot(ROAD) < 0 then 1 else -1 -- игрок по эту сторону гнезда, звери по другую, дальше по дороге
+	local stop = (nest.Position + out * 28) * V3(1, 0, 1) - ROAD * 3
 	-- Сугроб, в который они въезжают задком.
-	local drift = {}
+	local drift, lies = {}, {}
 	local dice = Random.new(7)
-	for i, s in { { 0.5, 7.4, 8 }, { -5.4, 6.2, 7 }, { 6, 6, 6.6 }, { 2.8, 10.5, 9 }, { -3.8, 10.5, 8 }, { -4.2, 2.6, 4 }, { 4.6, 2.2, 3.6 } } do
-		drift[i] = Rig.static(if i % 2 == 0 then "clod_b" else "clod_a", s[3], CF(stop + V3(s[1], -s[3] * 0.42, s[2])) * A(0, dice:NextNumber() * 6, 0), nil, folder)
+	for i, s in { { 0.5, 7, 6 }, { -5, 6, 5.4 }, { 5.4, 6, 5.2 }, { 2.8, 9.6, 6.4 }, { -3.6, 9.6, 6 }, { -4.2, 2.6, 3.4 }, { 4.6, 2.2, 3 } } do
+		drift[i] = Rig.static(if i % 2 == 0 then "clod_b" else "clod_a", s[3], CF(stop - out * s[2] + ROAD * s[1] - V3(0, s[3] * 0.42, 0)) * A(0, dice:NextNumber() * 6, 0), nil, folder)
+		lies[i] = drift[i]:GetPivot()
 	end
 	local bits = {}
 	for i = 1, 22 do
-		bits[i] = { rig = Rig.new(if i % 2 == 0 then "clod_a" else "clod_b", dice:NextNumber(0.5, 2)), v = V3(dice:NextNumber(-20, 20), dice:NextNumber(14, 38), dice:NextNumber(-6, 24)), spin = dice:NextUnitVector() }
+		bits[i] = { rig = Rig.new(if i % 2 == 0 then "clod_a" else "clod_b", dice:NextNumber(0.5, 1.8)), v = ROAD * dice:NextNumber(-20, 20) + V3(0, dice:NextNumber(14, 36), 0) - out * dice:NextNumber(-4, 22), spin = dice:NextUnitVector() }
 	end
-	local pets = Camp.crew()
-	local lies = {}
-	for i, m in drift do
-		lies[i] = m:GetPivot()
+	local party = o.party
+	local egg = party.loot or Rig.new("egg_snow", Story.EGG)
+	party.loot = nil
+	-- Кто летает, улетит. Двое наземных прибегут к яйцу.
+	local guests = 0
+	for i = #party.pets, 1, -1 do
+		local p = party.pets[i]
+		p.lift, p.push = nil, nil
+		if guests < 2 and not string.find(p.rig.id, "dragon") and not string.find(p.rig.id, "leviathan") then
+			guests += 1
+			p.guest = guests
+		end
 	end
-	local egg = o.party.loot or Rig.new("egg_snow", Story.EGG)
-	o.party.loot = nil
-	for _, line in o.party.lines do
-		line.Transparency = 1
-	end
-	local far = stop.Z - TOP
 	local self = {
-		party = o.party, who = o.who, dress = o.dress, folder = folder, side = side, nest = nest, stop = stop, far = far, roll = 1.5 + far / 195, t = 0, egg = egg, r = egg.size.X * 0.46, h = egg.size.Y,
-		bits = bits, pets = pets, drift = drift, lies = lies, heard = {}, stand = CFrame.identity, deck = {}, gone = 0,
+		party = party, who = o.who, dress = o.dress, folder = folder, side = side, nest = nest, out = out, stop = stop, t = 0, egg = egg, grown = Rig.tall("egg_snow") / Story.EGG, big = 1, h = egg.size.Y,
+		bits = bits, drift = drift, lies = lies, heard = {}, stand = CFrame.identity, gone = 0, roll = ROLL,
 	}
-	for i, p in pets do
-		self.deck[i] = p.rig.deck
-	end
-	-- Путь яйца: { длительность, откуда, куда, полёт }.
-	local to = nest.Position
-	local start = V3(stop.X, 5.2, stop.Z)
-	local flatway = (to - start) * V3(1, 0, 1)
-	local dir = flatway.Unit
-	local across = V3(-dir.Z, 0, dir.X) * -side
-	local a = start + dir * 10 * V3(1, 0, 1)
-	a = V3(a.X, 0.35, a.Z)
-	local b = V3(to.X, 0, to.Z) - dir * 12.5
-	local c = V3(to.X, DECK, to.Z) - dir * 5.6
-	local e = c + across * 2.6 - dir * 0.4
-	self.dir = dir
-	self.path = { { 0.6, start, a, true }, { 0.52, a, b, true }, { 0.36, b, c, true }, { 0.62, c, e, false } }
-	self.turns = math.max(1, math.floor(((c - start).Magnitude + 2.6) / (2 * pi * self.r) + 0.5)) * 2 * pi
-	self.after = 0.6 + 0.52 + 0.36 + 0.62
-	self.drop = self.after + 0.75 -- покрутилось и прыгает в гнездо
-	self.set = self.drop + 0.5
-	-- Где встанет игрок: перед гнездом, лицом к нему.
-	self.spot = V3(side * 36.4, DECK, to.Z - 6.2)
+	-- Яйцо: из саней на край настила, оттуда в гнездо.
+	self.hop = nest * V3(side * 0.6, 0, -EDGE + 0.9)
+	self.air, self.leap = 0.6, 0.34
+	self.set = 0.1 + self.air + self.leap + 0.35 -- лежит в гнезде и уже выросло
+	self.spot = nest * V3(side * 5.4, 0, -2.8) -- где встанет игрок
+	self.jolt = self.set + 0.42 -- вздрогнуло
 	return self
 end
 
@@ -107,125 +81,160 @@ local function cue(self: Home, key: any, name: string, pitch: number, loud: numb
 		end
 	end
 end
+-- Высота пола: снег или настил.
+local function floor(self: Home, at: Vector3): number
+	return self.nest.Y * ease((self.nest:PointToObjectSpace(at).Z + EDGE + 1) / 1.4)
+end
 
+-- Точка пути упряжки: far, сколько осталось до остановки (меньше нуля: дальше неё).
+local function road(self: Home, far: number): Vector3
+	local mid = self.nest.Position + self.out * 40 -- середина дороги
+	local at = (self.stop - (self.stop - mid) * V3(1, 0, 1) * (1 - ease(1 - far / 56))) * V3(1, 0, 1)
+	at = V3(at.X, 0, self.stop.Z)
+	local x = (LONG - far) / 30 -- вылетели из облака и коснулись дороги
+	return at - ROAD * far + V3(0, 5 * max(0, 1 - x * x), 0)
+end
+local function left(t: number): number
+	return LONG * (1 - clamp(t / ROLL, 0, 1)) ^ 1.5
+end
 -- Сани: место и поворот.
 local function sledAt(self: Home, t: number): CFrame
-	local u = clamp(t / self.roll, 0, 1)
-	local z = TOP + self.far * (1 - (1 - u) ^ 1.6)
-	local left = self.stop.Z - z
-	local x = self.stop.X * ease(1 - left / 80)
-	local y = max(0, (FOOT - z) / (FOOT - TOP)) * HIGH
-	local nose = -math.atan(HIGH / (FOOT - TOP)) * (1 - ease((z - FOOT + 4) / 12))
-	-- С подножия подскакивают.
-	local hop = clamp((z - FOOT) / 24, 0, 1)
-	y += 0.45 + 4 * 1.4 * hop * (1 - hop)
-	local spin = self.side * (pi * 0.9) * ease(1 - left / 62)
-	local skid = sin(pi * clamp(1 - left / 62, 0, 1))
-	local hit = t - self.roll -- въехали: качнулись и осели
+	local far = left(t)
+	local at = road(self, far)
+	local turned = ease(1 - (far - 1) / 52)
+	local skid = sin(pi * clamp(1 - far / 52, 0, 1))
+	local hit = t - ROLL -- въехали: качнулись и осели
 	local rock = if hit > 0 then math.exp(-hit * 4) * sin(hit * 15) else 0
-	return CF(x, y, z) * A(0, pi + spin, 0) * A(nose + 0.16 * rock + 0.1 * ease(hit / 0.2), 0, self.side * -0.16 * skid + 0.05 * rock)
+	local nose = -0.12 * clamp(at.Y / 3, 0, 1)
+	local way = CFrame.lookAt(Vector3.zero, ROAD).Rotation
+	-- Носом к дороге, задком к гнезду.
+	local swing = math.asin(clamp(ROAD:Cross(self.out).Y, -1, 1)) * 1.08 * turned
+	return CF(at + V3(0, 0.45, 0)) * A(0, swing, 0) * way * A(nose + 0.16 * rock + 0.1 * ease(hit / 0.2), 0, -self.side * 0.16 * skid + 0.05 * rock)
 end
 
--- Яйцо: низ, поворот, на полу ли.
-local function eggAt(self: Home, t: number): CFrame
-	local r, tall = self.r, self.h / 2
-	local gone = 0
-	local place = self.path[4][3]
-	local turn = self.turns
-	local all = 0
-	for _, p in self.path do
-		all += ((p[3] - p[2]) * V3(1, 0, 1)).Magnitude
+-- Яйцо: низ и поворот. Возвращает ещё, во сколько раз выросло.
+local function eggAt(self: Home, t: number, seat: CFrame): (CFrame, number)
+	local tall = self.h / 2
+	local goal = self.nest * CF(0, 1.2, 0)
+	local function fly(a: Vector3, b: Vector3, long: number, u: number): Vector3
+		return a:Lerp(b, u) + V3(0, G / 2 * long ^ 2 * u * (1 - u), 0)
 	end
-	local walked = 0
-	local at: Vector3? = nil
-	for _, p in self.path do
-		local long = ((p[3] - p[2]) * V3(1, 0, 1)).Magnitude
-		if not at then
-			if t < gone + p[1] then
-				local u = max(0, t - gone) / p[1]
-				local k = if p[4] then u else 1 - (1 - u) ^ 2
-				at = p[2]:Lerp(p[3], k) + (if p[4] then V3(0, G / 2 * p[1] ^ 2 * u * (1 - u), 0) else Vector3.zero)
-				turn = self.turns * (walked + long * k) / all
-				place = at
-			end
-			walked += long
-			gone += p[1]
-		end
+	local function spin(u: number, from: CFrame, to: CFrame, turns: number): CFrame -- кувыркается вперёд по ходу
+		local dir = (self.hop - seat.Position) * V3(1, 0, 1)
+		return CFrame.fromAxisAngle(Vector3.yAxis:Cross(dir.Unit), turns * 2 * pi * u) * from.Rotation:Lerp(to.Rotation, ease(u))
 	end
-	local axis = Vector3.yAxis:Cross(self.dir)
-	local lift = math.sqrt((tall * cos(turn)) ^ 2 + (r * sin(turn)) ^ 2) -- на сколько середина выше пола
-	local base = CF(place + V3(0, lift, 0)) * CFrame.fromAxisAngle(axis, turn)
-	local on = t - self.after
-	if on > 0 then
-		-- Встало и крутится, как монетка: наклон ходит по кругу и гаснет.
-		local wob = 0.34 * ease(on / 0.16) * (1 - ease(on / 0.75))
-		local a = on * 11
-		base = CF(place) * CFrame.fromAxisAngle(V3(cos(a), 0, sin(a)), wob) * A(0, 4 * pi * ease(on / 0.8) * 0.5, 0) * CF(0, tall, 0)
-		local jump = t - self.drop
-		if jump > 0 then
-			local u = clamp(jump / 0.5, 0, 1)
-			local goal = self.nest * CF(0, 1.2, 0)
-			local p = place:Lerp(goal.Position, u) + V3(0, G / 2 * 0.25 * u * (1 - u), 0)
-			local yaw = CF(place):Inverse() * CF(place) * A(0, 2 * pi, 0)
-			base = CF(p) * yaw.Rotation:Lerp(goal.Rotation, ease(u)) * A(0.25 * sin(2 * pi * u), 0, 0) * CF(0, tall, 0)
-			if jump > 0.5 then
-				base = goal * A(0.12 * math.exp(-(jump - 0.5) * 6) * sin((jump - 0.5) * 18), 0, 0) * CF(0, tall, 0)
-			end
-		end
+	local w = t - 0.1
+	if w < 0 then
+		return seat, 1
+	elseif w < self.air then
+		local u = w / self.air
+		return CF(fly(seat * V3(0, tall, 0), self.hop + V3(0, tall, 0), self.air, u)) * spin(u, seat, goal, 1) * CF(0, -tall, 0), 1
+	elseif w < self.air + self.leap then
+		local u = (w - self.air) / self.leap
+		return CF(fly(self.hop + V3(0, tall, 0), goal * V3(0, tall, 0), self.leap, u)) * spin(u, goal, goal, 1) * CF(0, -tall, 0), 1
 	end
-	return base * CF(0, -tall, 0)
+	-- В гнезде: осело, выросло с отскоком, потом вздрогнуло.
+	local s = w - self.air - self.leap
+	local up = ease(s / 0.2) + 0.13 * sin(pi * clamp((s - 0.1) / 0.25, 0, 1))
+	local j = t - self.jolt
+	local shiver = if j > 0 then math.exp(-j * 2.6) * sin(j * 34) * ease(j / 0.06) else 0
+	return goal * A(0.1 * math.exp(-s * 7) * sin(s * 20), 0, 0.2 * shiver) * CF(0, 0.6 * math.abs(shiver), 0), 1 + (self.grown - 1) * up
 end
 
--- Звери с площадки: сбегают с дорожек в обход гнёзд. Один нюхает яйцо, другой игрока.
-local function petsAt(self: Home, t: number, dt: number)
-	local egg = self.path[4][3]
-	for i, p in self.pets do
-		if i > 2 then
-			break
-		end
-		local size = p.rig.size.Z / 2
-		local from = V3(p.at.X, DECK, p.at.Z)
-		local mid = V3(self.nest.X + self.side * 5.8, DECK, self.nest.Z - 4.6) -- за гнездом, гнездо и яйцо из кадра не закрывают
-		local spot = if i == 1 then egg + V3(self.side * (2.5 + size), 0, 1) else self.spot + V3(self.side * (0.9 + size), 0, -1.6)
-		local a, b = (mid - from).Magnitude, (spot - mid).Magnitude
-		local speed = 24
-		local need = (a + b) / speed
-		local u = t - (if i == 1 then 0.75 else self.drop + 0.35 - need) -- второй подбегает, когда яйцо освободило место
-		if u < 0 then
-			Animator.step(p.rig, dt, p.at, "run", math.clamp(p.rig.height * 2, 12, 24))
-			continue
-		end
-		p.rig.deck = nil
-		local function along(w: number): Vector3
-			local far = clamp(w / need, 0, 1) * (a + b)
-			return if far < a then from:Lerp(mid, far / a) else mid:Lerp(spot, (far - a) / b)
-		end
-		local at: CFrame
-		local mood, pace = "run", speed
-		local dir = along(math.min(u, need - 0.05) + 0.16) - along(math.min(u, need - 0.05) - 0.16) -- поворачивает дугой
-		local way = CFrame.lookAt(Vector3.zero, dir).Rotation
-		if u < need then
-			local hop = max(0, 1 - u / 0.28)
-			at = CF(along(u) + V3(0, (p.at.Y - DECK) * hop + 4 * 1.2 * hop * (1 - hop), 0)) * p.at.Rotation:Lerp(way, ease(u / 0.22))
+local LOOSE = 0.12 -- когда постромки отпустило
+-- Дракон и левиафан: оглянулись и ушли в небо.
+local function leave(self: Home, p: any, t: number, dt: number)
+	local look = ease(t / 0.25) * (1 - ease((t - 0.6) / 0.3))
+	local go, dragon = max(0, t - 0.45), string.find(p.rig.id, "dragon") ~= nil
+	local at: CFrame = p.off * A(0, self.side * pi / 2 * ease(go / 0.7), 0) -- над площадкой, в кадр
+	local up = 2 * ease(t / 0.4) + 24 * go + 18 * go * go
+	local to = if dragon
+		then at * CF(-10 * sin(go * 1.6), up, -34 * go) * A(0.75 * ease(go / 0.4), 0.5 * sin(go * 1.6), 0.5 * sin(go * 2.2))
+		else at * CF(13 * sin(go * 1.9), up, -26 * go) * A(0.55 * ease(go / 0.5), -0.7 * sin(go * 1.9 + 0.6), -0.35 * sin(go * 2.4))
+	p.rig.anim.up = up
+	Animator.step(p.rig, dt, to * A(0, 2.3 * look * (if dragon then 1 else -1), 0), if go > 0 then "run" else "idle", if go > 0 then 70 else 0)
+end
+-- Наземные: дугой к яйцу, встают мордой к нему, нюхают, вздрагивают вместе с ним.
+local function visit(self: Home, p: any, t: number, dt: number)
+	local size = p.rig.size.Z / 2
+	local seen = self.nest.Position
+	local spot = self.nest * V3(-self.side * (3.6 + size + (p.guest - 1) * 1.5), 0, if p.guest == 1 then -1.6 - size * 0.35 else 4.2)
+	local from = p.off.Position * V3(1, 0, 1)
+	local bend = self.nest * V3(-self.side * 22, 0, -9) * V3(1, 0, 1) -- перед дорожкой, а не сквозь неё
+	local far = (bend - from).Magnitude + (spot - bend).Magnitude
+	local need = 0.86 * far / 36
+	local u = t - 0.08 * p.guest
+	local k = clamp(u / need, 0, 1)
+	k = k + 0.35 * k * (1 - k) * (2 * k - 1) + 0.12 * sin(pi * k) * (1 - k) -- разгон и торможение
+	local function curve(w: number): Vector3
+		return (from:Lerp(bend, w)):Lerp(bend:Lerp(spot, w), w) * V3(1, 0, 1)
+	end
+	local at = curve(k)
+	at += V3(0, floor(self, at), 0)
+	local way = curve(math.min(k, 0.97) + 0.03) - curve(math.min(k, 0.97) - 0.03)
+	local face = CFrame.lookAt(Vector3.zero, way).Rotation
+	if u <= 0 then
+		face = p.off.Rotation
+	else
+		face = p.off.Rotation:Lerp(face, ease(u / 0.25))
+	end
+	local w = max(0, u - need)
+	face = face:Lerp(CFrame.lookAt(Vector3.zero, (seen - spot) * V3(1, 0, 1)).Rotation, ease((u - need + 0.2) / 0.3))
+	local nose = (0.5 - 0.5 * cos(w * 6)) * ease(w / 0.3)
+	local j = t - self.jolt
+	local start = if j > 0 then math.exp(-j * 3.4) * ease(j / 0.07) else 0 -- отпрянул
+	p.rig.anim.crouch = 0.3 * nose * (1 - start) + 0.7 * start
+	p.last = CF(at) * face * CF(0, 0, -0.5 * nose + 1.1 * start)
+	local pace = if u < need then 36 * clamp((need - u) / 0.25, 0.35, 1) else 0
+	Animator.step(p.rig, dt, p.last, if pace > 0 then "run" else "idle", pace)
+	if w > 0 then
+		cue(self, "sniff" .. p.guest, "sniff", 1.1 + 0.2 * p.guest, 0.6)
+	end
+end
+local function petsAt(self: Home, t: number, dt: number, v: number)
+	local party = self.party
+	local loose = t - ROLL - LOOSE
+	for _, p in party.pets do
+		if loose < 0 then
+			-- Тянут: каждый на своём месте пути, лицом по ходу.
+			local far = left(t) - p.ahead
+			local at, ahead = road(self, far), road(self, far - 1.5)
+			local way = CFrame.lookAt(Vector3.zero, (ahead - at) * V3(1, 0, 1)).Rotation
+			p.off = CF(at) * way * CF(p.lane, 0, 0)
+			Party.lead(p, dt, p.off, if v > 6 then "run" else "idle", v)
+		elseif p.guest then
+			visit(self, p, loose, dt)
 		else
-			mood, pace = "idle", 0
-			local w = u - need
-			local nose = 0.5 - 0.5 * cos(w * 5)
-			local face = if i == 2 then self.spot elseif t > self.drop then self.nest.Position else egg
-			at = CF(spot) * way:Lerp(CFrame.lookAt(spot, V3(face.X, spot.Y, face.Z)).Rotation, ease(w / 0.25)) * CF(0, 0, -0.45 * nose)
-			p.rig.anim.crouch = 0.35 * nose
-			if i == 2 then
-				cue(self, "sniff", "peep", 1.2, 0.7)
-				self.friend = p
+			leave(self, p, loose, dt)
+		end
+	end
+	if loose < 0 then
+		party:bind()
+		return
+	end
+	-- Постромки отпустило: падают в снег.
+	if not self.ropes then
+		self.ropes = {}
+		for _, list in { party.lines, party.half and { party.half } or {} } do
+			for _, rope in list do
+				table.insert(self.ropes, { part = rope, at = rope.CFrame })
 			end
 		end
-		p.last = at
-		Animator.step(p.rig, dt, at, mood, pace)
+		for _, p in party.pets do
+			table.insert(self.ropes, { part = p.rope, at = p.rope.CFrame })
+		end
+		Sound.play("snap", 1, 0.8)
+	end
+	local fall = math.min(1, (loose / 0.3) ^ 2)
+	for _, r in self.ropes do
+		local look = r.at.LookVector * V3(1, 0, 1)
+		local down = CFrame.lookAt(r.at.Position * V3(1, 0, 1) + V3(0, 0.2, 0), r.at.Position * V3(1, 0, 1) + V3(0, 0.2, 0) + (if look.Magnitude > 0.05 then look else ROAD))
+		r.part.CFrame = r.at:Lerp(down, fall)
 	end
 end
 
-local JUMP, FLY = 0.42, 0.74 -- выпрыгнул из саней; сколько летит через обочину
-local function heroAt(self: Home, t: number, sled: CFrame, dt: number)
+local JUMP, FLY = 0.12, 0.62 -- выбросило из саней; сколько летит до настила
+local function heroAt(self: Home, t: number, sled: CFrame)
 	local d = self.who
 	if not d then
 		return
@@ -233,59 +242,52 @@ local function heroAt(self: Home, t: number, sled: CFrame, dt: number)
 	local seat = sled * CF(self.party.seat)
 	local root: CFrame, shape: any
 	local holds: any = {}
-	local over = V3(self.side * 27.2, 0, self.stop.Z + 4) -- за обочиной
-	local flies = seat.Position + V3(0, 1.6, 0)
+	local land = self.nest * V3(self.side * 7.6, 0, -EDGE + 1.4)
 	local wind = Vector3.zero
 	local sink = if d.joints.Waist then 1 else 0 -- у R6 колен нет, присесть он не может
+	local N = self.nest.Rotation
+	local toEgg = (self.nest.Position - self.spot) * V3(1, 0, 1)
 	if t < JUMP then
-		local hit = ease(t / 0.1) * (1 - ease((t - 0.16) / 0.2))
-		shape = mix(mix(SIT, THROWN, hit), CROUCH, ease((t - 0.18) / 0.22))
-		root = seat * CF(0, 1.6 + 0.5 * hit, -0.7 * hit) * A(-0.4 * hit, 0, 0)
-		wind = -sled.LookVector
+		local hit = ease(t / 0.1)
+		shape = mix(SIT, THROWN, hit)
+		root = seat * CF(0, 1.6 + 0.5 * hit, 0.7 * hit) * A(0.3 * hit, 0, 0)
+		wind = -sled.LookVector * V3(1, 0, 1)
 		self.off = root
 	else
 		local u = (t - JUMP) / FLY
-		local face = CFrame.lookAt(Vector3.zero, (over - flies) * V3(1, 0, 1)).Rotation
+		local run = (self.spot - land) * V3(1, 0, 1)
+		local way = CFrame.lookAt(Vector3.zero, run).Rotation
 		if u < 1 then
 			local from = self.off.Position
-			local land = over + V3(0, d.stand - 0.3 * sink, 0)
-			root = CF(from:Lerp(land, u) + V3(0, G / 2 * FLY ^ 2 * u * (1 - u), 0)) * self.off.Rotation:Lerp(face, ease(u / 0.6))
-			shape = mix(mix(CROUCH, LEAPS, ease(u / 0.35)), CROUCH, 0.5 * ease((u - 0.7) / 0.3))
-			wind = (from - land).Unit
+			local to = land + V3(0, d.stand - 0.3 * sink, 0)
+			root = CF(from:Lerp(to, u) + V3(0, G / 2 * FLY ^ 2 * u * (1 - u), 0)) * self.off.Rotation:Lerp(way, ease(u / 0.8))
+			shape = mix(mix(THROWN, LEAPS, ease(u / 0.35)), CROUCH, 0.5 * ease((u - 0.7) / 0.3))
+			wind = (from - to).Unit
 		else
-			-- Добегает до яйца, поднимается на настил и встаёт.
+			-- Два шага к гнезду, поворот лицом к нам, руки в боки. Яйцо вздрогнуло: смотрит на него, потом поворачивается весь.
 			local go = t - JUMP - FLY
-			local far = (self.spot - over) * V3(1, 0, 1)
-			local need = far.Magnitude / 13
+			local need = run.Magnitude / 9
 			local k = clamp(go / need, 0, 1)
-			k = k + 0.18 * sin(pi * k) * (1 - k)
-			local at = over + far * k
-			local floor = DECK * ease((math.abs(at.X) - 31.4) / 1.6)
-			local dir = CFrame.lookAt(Vector3.zero, far).Rotation
-			local look = self.egg.root and (self.egg.root.Position - self.spot) * V3(1, 0, 1) or far
-			local stop = ease((k - 0.75) / 0.25)
-			local face2 = dir:Lerp(CFrame.lookAt(Vector3.zero, look).Rotation, stop)
-			local run = flat(Double.run(far.Magnitude * k / 13))
-			shape = mix(mix(mix(LEAPS, CROUCH, 0.5), run, ease(go / 0.22)), STAND, stop)
-			local calm = sin(t * 2.6)
-			local near = 0
-			if self.friend then
-				self.pat = (self.pat or 0) + dt
-				near = ease(self.pat / 0.4) * (1 - ease((self.pat - 1.3) / 0.4))
-			end
-			shape = mix(shape, STOOP, 0.85 * near)
-			root = CF(at.X, floor + d.stand - sink * (0.12 * (1 - stop) + 0.18 * (1 - ease(go / 0.2)) + 0.3 * near) + 0.15 * sin(pi * stop) + 0.03 * calm * stop, at.Z) * face2 * A(0.03 * sin(t * 1.7) * stop, 0, 0)
-			if near > 0 then
-				local p = self.friend
-				local head = if p.rig.nodes and p.rig.nodes.Head then p.rig:node("Head").Position else p.last.Position + V3(0, p.rig.size.Y * 0.8, 0)
-				local reach = head + V3(0, p.rig.size.Y * 0.2, 0)
-				local palm = (root * V3(1.1, 0.8, 0))
-				reach = palm + (reach - palm).Unit * math.min((reach - palm).Magnitude, 2)
-				holds.RH = { reach + V3(0.12 * sin(self.pat * 11), 0, 0), nil, nil, near }
-			end
+			local stop = ease((go - need * 0.6) / 0.3)
+			local at = land + run * k
+			local turn = ease((t - self.jolt - 0.5) / 0.45)
+			local front = CFrame.lookAt(Vector3.zero, N * V3(-self.side * 0.35, 0, -1)).Rotation
+			local face = way:Lerp(front, stop):Lerp(CFrame.lookAt(Vector3.zero, toEgg).Rotation, turn)
+			shape = mix(mix(LEAPS, CROUCH, 0.5), flat(Double.run(run.Magnitude * k / 13)), ease(go / 0.15))
+			shape = mix(shape, mix(STAND, PROUD, ease((go - need) / 0.3) * (1 - ease((t - self.jolt) / 0.2))), stop)
+			local j = t - self.jolt
+			local start = if j > 0 then math.exp(-j * 3) * ease(j / 0.07) else 0
+			shape = table.clone(shape)
+			local head = ease((j - 0.03) / 0.16) * (1 - turn)
+			shape[13] += self.side * 1.0 * head
+			shape[11] -= 0.12 * start
+			root = CF(at.X, floor(self, at) + d.stand - sink * (0.12 * (1 - stop) + 0.25 * (1 - ease(go / 0.22)) + 0.12 * start) + 0.03 * sin(t * 2.6) * stop, at.Z) * face * A(0.02 * sin(t * 1.7) * stop, 0, 0)
 			if stop > 0.6 then
+				-- Переступает по одной ноге.
 				for i, name in { "LF", "RF" } do
-					holds[name] = { CF(self.spot) * face2 * V3((i * 2 - 3) * 0.5, 0, 0), Vector3.yAxis, nil, ease((stop - 0.6) / 0.4) }
+					local step = clamp((t - self.jolt - 0.5) / 0.45 * 2 - (i - 1), 0, 1)
+					local stood = front:Lerp(CFrame.lookAt(Vector3.zero, toEgg).Rotation, ease(step))
+					holds[name] = { CF(self.spot) * stood * V3((i * 2 - 3) * 0.5, 0.3 * sin(pi * step), 0), Vector3.yAxis, nil, ease((stop - 0.6) / 0.4) }
 				end
 			end
 		end
@@ -293,111 +295,114 @@ local function heroAt(self: Home, t: number, sled: CFrame, dt: number)
 	Kit.hero(d, shape, root, holds)
 	self.stand = root
 	if self.dress then
-		local tip = root * V3(0.3, -0.2, 0.8) + wind * 2.6
-		Kit.wear(self.dress, d, tip, V3(0, -0.1, 0), nil, 0.2 * wind.Magnitude)
+		Kit.wear(self.dress, d, root * V3(0.3, -0.2, 0.8) + wind * 2.6, V3(0, -0.1, 0), nil, 0.2 * wind.Magnitude)
 	end
 end
 
--- Ставит всё. Возвращает true, когда яйцо в гнезде и камера уже за плечом игрока.
+-- Ставит всё. Возвращает true, когда камера уже за спиной игрока.
 function Home.step(self: Home, dt: number): boolean
 	self.t += dt
 	local t = self.t
-	local on = t - self.roll
+	local on = t - ROLL
 	local sled = sledAt(self, t)
 	local party = self.party
+	local v = if on < 0 then (left(t - 0.02) - left(t + 0.02)) / 0.04 else 0
 	party.frame = sled
+	party:swing(dt, 0, v)
 	party.sled:place(sled)
 	party.holder.CFrame = sled * CF(0, 0.4, party.sled.size.Z / 2)
 	party.snow.Enabled = on < 0
-	Home.white = 1 - ease((t - 0.1) / 0.5)
-	-- Яйцо сидит в санях, на ударе вылетает.
-	local seat = sled * CF(party.seat) * CF(0, 1, -2.1)
-	if on <= 0 then
-		self.egg:place(seat)
-		self.path[1][2] = seat.Position
-	else
-		local at = eggAt(self, on)
-		self.egg:place(at * CFrame.identity:Lerp((CF(self.path[1][2]):Inverse() * seat).Rotation, 1 - ease(on / 0.25)))
+	Home.white = 1 - ease((t - 0.05) / 0.4)
+	petsAt(self, t, dt, v)
+	local at, big = eggAt(self, on, sled * CF(party.seat) * CF(0, 1, -2.1))
+	if self.egg then
+		if math.abs(big - self.big) > 0.002 then
+			self.egg:resize(big / self.big)
+			self.big = big
+		end
+		self.egg:place(at)
 	end
-	petsAt(self, on, dt)
-	heroAt(self, on, sled, dt)
+	heroAt(self, on, sled)
 	for _, b in self.bits do
 		local s = on - 0.02
-		b.rig:place(if s > 0 and s < 1.4 then CF(self.stop + V3(0, 1.5, 4) + b.v * s - V3(0, G / 2 * s * s, 0)) * CFrame.fromAxisAngle(b.spin, s * 8) else CF(0, -300, 0))
+		b.rig:place(if s > 0 and s < 1.4 then CF(self.stop - self.out * 4 + V3(0, 1.5, 0) + b.v * s - V3(0, G / 2 * s * s, 0)) * CFrame.fromAxisAngle(b.spin, s * 8) else CF(0, -300, 0))
 	end
-	-- Звуки.
-	if on > -0.75 then
+	-- Снег и звуки.
+	if not self.heard.cloud then
+		self.heard.cloud = true
+		for i = -1, 1 do
+			Fx.burst(CF(road(self, LONG + 4) + V3(i * 12, 4, 0)), 22, { color = Color3.new(1, 1, 1), size = 16, life = 1.3, speed = 30, spread = 70, smoke = true, drag = 1 })
+		end
+	end
+	if t > 0.5 then
+		cue(self, "land", "land", 1, 0.8, 0.6)
+	end
+	if on > -0.8 then
 		cue(self, "skid", "snow_out", 1.1, 0.9)
 	end
 	if on > 0 then
 		cue(self, "hit", "snow_hit", 0.6, 1, 1.6)
 		cue(self, "pop", "boing", 1, 0.8)
 	end
-	if on > 0.6 then
-		cue(self, "b1", "boing", 1.15, 0.6)
+	if on > 0.1 + self.air then
+		cue(self, "b1", "boing", 1.25, 0.6)
 	end
-	if on > 1.12 then
-		cue(self, "b2", "boing", 1.3, 0.5)
-	end
-	if on > self.drop then
-		cue(self, "b3", "boing", 1.5, 0.6)
-	end
-	if on > self.set then
+	if on > self.set - 0.3 then
+		cue(self, "b2", "boing", 1.5, 0.6)
 		if not self.heard.win then
 			Fx.burst(self.nest * CF(0, 3, 0), 26, { color = Color3.fromHex("FFE04A"), color2 = Color3.fromHex("9FF0FF"), size = 1.4, life = 0.9, speed = 22, gravity = 30 })
 		end
 		cue(self, "win", "win", 1, 0.8)
 	end
+	if on > self.jolt then
+		cue(self, "jolt", "creak", 1.5, 0.7)
+	end
 
-	-- Камера: пятится перед санями через ворота, пропускает их, идёт за яйцом и встаёт за игроком.
-	local s = self.side
-	local egg: Vector3 = self.egg.root and self.egg.root.Position or seat.Position
-	local lead = ease(t / 1.6)
-	local eye: Vector3, aim: Vector3 = sled.Position + V3(-s * (7 + 7 * lead), 3.6 + 2 * lead, 23 - 7 * lead), sled.Position + V3(0, 3.4, -2)
-	local rest, there = self.stop + V3(-s * 17, 8.5, -11), self.stop + V3(s * 7, 2.6, 3)
-	local k = ease((on + 1.15) / 1.15)
-	eye = eye:Lerp(rest, k)
-	aim = aim:Lerp(there, k)
-	local k2 = ease((on - 0.45) / 1.1)
-	eye = eye:Lerp(self.nest.Position + V3(-s * 14.5, 6, 0.5), k2) + V3(0, 9 * sin(pi * k2), 0) -- над санями
-	aim = aim:Lerp(egg:Lerp(self.nest.Position, ease((on - 1) / 0.8)) + V3(0, 1.6, 0), k2)
-	local k3 = ease((on - self.set - 0.1) / 1)
-	local head = self.stand.Position + V3(0, 1.5, 0)
-	local look = A(0, -s * 0.5, 0) * ((self.nest.Position - self.spot) * V3(1, 0, 1)).Unit -- гнездо сбоку от игрока, а не за ним
-	eye = eye:Lerp(head - (look - V3(0, 0.36, 0)).Unit * 12.5, k3)
-	aim = aim:Lerp(head, k3)
-	Kit.camera(eye, aim, 62 + 8 * k3, t, 1 - k3)
-	return on > self.set + 1.15
+	-- Камера: ждёт упряжку у остановки, провожает занос, через сани идёт к гнезду, потом одним движением за спину игроку.
+	local s, nest = self.side, self.nest
+	local lead = ease((t - 0.35) / 1)
+	local eye: Vector3 = self.stop + self.out * (18 - 2 * lead) + ROAD * (12 - 8 * lead) + V3(0, 4.5 + 3.5 * lead, 0)
+	local aim: Vector3 = road(self, left(t) - 14 * (1 - lead)) + V3(0, 3.5, 0)
+	local k = ease((on + 0.12) / 0.95)
+	eye = eye:Lerp(nest * V3(-s * 0.6, 5.4, -16), k) + V3(0, 7 * sin(pi * k), 0)
+	aim = aim:Lerp(nest * V3(-s * 1.2, 2.7, 0), ease((on - 0.05) / 0.7))
+	local k2 = ease((on - self.jolt - 0.45) / 1.05)
+	if k2 > 0 then
+		local head = self.stand.Position + V3(0, 1.5, 0)
+		local away = ((self.spot - nest.Position) * V3(1, 0, 1)).Unit
+		eye = eye:Lerp(head + (away + V3(0, 0.36, 0)).Unit * 12.5, k2) + (V3(0, 1, 0) - nest.LookVector) * (1.5 * sin(pi * k2))
+		aim = aim:Lerp(head, k2)
+	end
+	Kit.camera(eye, aim, 60 + 10 * k2, t, 1 - k2)
+	return on > self.jolt + 1.55
 end
 
--- Игрок уже ходит сам: звери бегут на дорожки, сани оседают в снег.
+-- Игрок уже ходит сам: гости убегают по дороге, сани оседают в снег.
 function Home.tail(self: Home, dt: number): boolean
 	self.gone += dt
 	local t = self.gone
-	local busy = false
-	for i, p in self.pets do
-		if i > 2 or not p.last then
+	for _, p in self.party.pets do
+		local w = t - 0.7 - 0.35 * (p.guest or 0)
+		if not p.guest or not p.last then
+			if p.off and t < 1.5 then -- дракон и левиафан ещё летят
+				leave(self, p, self.t - ROLL - LOOSE + t, dt)
+			end
 			continue
 		end
-		local w = t - 0.9 - 0.4 * i
-		local from: CFrame = p.last
-		local far = (p.at.Position - from.Position) * V3(1, 0, 1)
-		local need = far.Magnitude / 20
 		if w < 0 then
-			busy = true
-			Animator.step(p.rig, dt, from, "idle", 0)
-		elseif w < need then
-			busy = true
-			local k = w / need
-			local hop = clamp((w - need + 0.3) / 0.3, 0, 1)
-			local y = DECK + (p.at.Y - DECK) * hop + 4 * 1.4 * hop * (1 - hop)
-			local pos = from.Position + far * k
-			Animator.step(p.rig, dt, CF(pos.X, y, pos.Z) * from.Rotation:Lerp(CFrame.lookAt(Vector3.zero, far).Rotation, ease(w / 0.2)):Lerp(p.at.Rotation, hop), "run", 20)
-		elseif p.last then
-			p.last = nil
-			p.rig.deck = self.deck[i]
-			p.free = nil
+			Animator.step(p.rig, dt, p.last, "idle", 0)
+			continue
 		end
+		local from = p.last.Position * V3(1, 0, 1)
+		local way = (self.stop + ROAD * 46 - from) * V3(1, 0, 1)
+		local far = 15 * w * w + 6 * w
+		if far > 74 then
+			p.last = nil
+			p.rig:place(CF(0, -500, 0))
+			continue
+		end
+		local at = from + way.Unit * far
+		Animator.step(p.rig, dt, CF(at + V3(0, floor(self, at), 0)) * p.last.Rotation:Lerp(CFrame.lookAt(Vector3.zero, way).Rotation, ease(w / 0.3)), "run", math.min(12 + 30 * w, 50))
 	end
 	local sink = ease((t - 3) / 2) * 9
 	if sink > 0 then
@@ -405,8 +410,11 @@ function Home.tail(self: Home, dt: number): boolean
 		for i, m in self.drift do
 			m:PivotTo(CF(0, -sink, 0) * self.lies[i])
 		end
+		for _, r in self.ropes or {} do
+			r.part.CFrame = CF(0, -sink, 0) * r.part.CFrame
+		end
 	end
-	if t > 5.2 and not busy then
+	if t > 5.2 then
 		Home.destroy(self)
 		return true
 	end
@@ -421,9 +429,6 @@ function Home.give(self: Home)
 end
 function Home.destroy(self: Home)
 	Home.give(self)
-	for i, p in self.pets do
-		p.rig.deck, p.free, p.last = self.deck[i], nil, nil
-	end
 	self.party:destroy()
 	for _, b in self.bits do
 		b.rig:destroy()

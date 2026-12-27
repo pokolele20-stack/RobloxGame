@@ -17,7 +17,7 @@ local function note(kind, name, v, at)
 	if not best[k] or v > best[k][1] then best[k] = { v, at } end
 end
 local fall
-local function tell() return if fall and fall.hang then string.format(" (палец %d, прошло %.2f, гнёт %.2f, падение %.2f)", fall.n, fall.since, fall.bend or -1, fall.g or -1) else "" end
+local function tell() return if fall and fall.hang then string.format(" (гнёт %.2f, соскользнул %.2f, падение %.2f)", fall.bend or -1, fall.slip or -1, fall.g or -1) else "" end
 local function joints(list, at)
 	for name, r in list do
 		if was[name] then
@@ -61,25 +61,24 @@ repeat
 		local function at(p) p = f:PointToObjectSpace(p) return string.format("%.1f %.1f %.1f", p.X, p.Y, p.Z) end
 		local tips = {}
 		for _, id in { "A", "B", "C", "D" } do table.insert(tips, id .. " " .. at(Kit.on(fall.yeti, "Fingers" .. id .. "R2", Vector3.new(0, 0.2, -0.2)).Position)) end
-		table.insert(out, string.format("%.2f палец %d %.2f | %s | ладонь %s | тело %s | кисти %s; %s | голова %s смотрит %s", hang, fall.n, fall.bend or -1, table.concat(tips, ", "), at(fall.yeti:node("ArmR3").Position), at(hero.root.Position), at(hands[1].Position), at(hands[2].Position), at(m.Head.Position), at(f.Position + m.Head.CFrame.LookVector)))
+		table.insert(out, string.format("%.2f гнёт %.2f соскользнул %.2f | %s | ладонь %s | тело %s | кисти %s; %s | голова %s смотрит %s", hang, fall.bend or -1, fall.slip or -1, table.concat(tips, ", "), at(fall.yeti:node("ArmR3").Position), at(hero.root.Position), at(hands[1].Position), at(hands[2].Position), at(m.Head.Position), at(f.Position + m.Head.CFrame.LookVector)))
 	end
 	if math.floor(t * N) % 40 == 0 then task.wait() end
 until over or t > 20
 table.clear(was) cam = nil
 TrackView.clear() Camp.film = false Camp.far(true)
 me.attrs.Plot = tonumber(string.match(arg, "p(%d)") or "1")
-for _, p in party.pets do p.rig.model.Parent = nil p.rope.Transparency = 1 end
-local trip = Home.new({ party = party, who = hero, dress = dress, plot = me.attrs.Plot })
+local trip = Home.new({ party = party, who = hero, dress = dress, nest = Camp.hearth(me.attrs.Plot) })
 t = 100
 repeat
 	local over = Home.step(trip, 1 / N) t += 1 / N Rig.flush()
 	people(t)
 	for _, part in m:GetDescendants() do
-		if part:IsA("BasePart") and part.Transparency < 1 and t > 104 then
+		if part:IsA("BasePart") and part.Transparency < 1 and t > 102.4 then
 			local half = part.Size / 2
 			local low = part.Position.Y - math.abs(part.CFrame.RightVector.Y) * half.X - math.abs(part.CFrame.UpVector.Y) * half.Y - math.abs(part.CFrame.LookVector.Y) * half.Z
-			note("под снегом", part.Name, (if math.abs(part.Position.X) > 34 then 0.8 else 0) - low, t)
-			if (if math.abs(part.Position.X) > 34 then 0.8 else 0) - low > 0.15 then table.insert(jerks, string.format("тонет %s %.2f на %.2f x %.1f корень %.2f", part.Name, (if math.abs(part.Position.X) > 34 then 0.8 else 0) - low, t, part.Position.X, hero.root.Position.Y)) end
+			note("под снегом", part.Name, trip.nest.Y - low, t)
+			if trip.nest.Y - low > 0.15 then table.insert(jerks, string.format("тонет %s %.2f на %.2f x %.1f корень %.2f", part.Name, trip.nest.Y - low, t, part.Position.X, hero.root.Position.Y)) end
 		end
 	end
 	if math.floor(t * N) % 40 == 0 then task.wait() end

@@ -334,7 +334,7 @@ local HERO_G = 90
 ---------------------------------------------------------------------------
 -- Сцена: кто в ней есть
 ---------------------------------------------------------------------------
-export type Cast = { yeti: Rig.Rig, hero: any, egg: any, ball: Rig.Rig, dress: any, reel: any, folder: Folder, bits: { any }, prints: { any }, snow: { Rig.Rig }, drop: BasePart, icicle: Model, wide: number, touch: { Vector3 }? }
+export type Cast = { yeti: Rig.Rig, hero: any, egg: any, ball: Rig.Rig, grow: number, dress: any, reel: any, folder: Folder, bits: { any }, prints: { any }, snow: { Rig.Rig }, drop: BasePart, icicle: Model, wide: number, touch: { Vector3 }? }
 
 local HOLD, grips, PAW = Heist.HOLD, Heist.grips, Heist.SLEEP.HL :: CFrame
 local FLAKE = A(-0.15, 0.6, 0.35)
@@ -366,7 +366,7 @@ local function drip(c: Cast, q: number)
 	local at = CF(0, -80, 0)
 	local t = q - DRIP
 	if t > 0 and t < 0.62 then
-		local ball = c.yeti:node("ArmL3") * ((BED * CF(PAW.Position * c.yeti.scale) * PAW.Rotation):Inverse() * Heist.nest(c.yeti.scale)) * V3(0, 2.6, 0)
+		local ball = c.yeti:node("ArmL3") * ((BED * CF(PAW.Position * c.yeti.scale) * PAW.Rotation):Inverse() * Heist.snug(c.yeti.scale)) * V3(0, 1.9, 0)
 		local nose = Kit.on(c.yeti, "Head", Story.NOSE).Position
 		local edge = ball:Lerp(nose, 0.42) + V3(0, 0.1, 0)
 		if t < 0.36 then
@@ -408,10 +408,10 @@ local function person(c: Cast, q: number, K: number, h: Heist.State?): CFrame
 	c.touch = nil
 	local hat: CFrame? = nil
 	local wind, flap: any = V3(0, 0, 0), 0
-	local ball: CFrame? = nil
+	local ball: CFrame?, grow = nil, 1
 	if h then
 		local x = Heist.hero(h, d, r, c.yeti)
-		root, shape, holds, egg, ball, c.touch = x.root, x.shape, x.holds, x.egg, x.ball, x.touch
+		root, shape, holds, egg, ball, grow, c.touch = x.root, x.shape, x.holds, x.egg, x.ball, x.grow, x.touch
 	elseif q >= TO then
 		local seat = c.reel:seat()
 		root = seat * rotated(track(SEAT_P, q), track(SEAT_R, q))
@@ -483,7 +483,7 @@ local function person(c: Cast, q: number, K: number, h: Heist.State?): CFrame
 			c.touch = nil
 		end
 		wind, flap = LAIR.LookVector, blown
-		ball = if q < CRUSH then c.yeti:node("ArmL3") * ((BED * CF(PAW.Position * K) * PAW.Rotation):Inverse() * Heist.nest(K)) else nil
+		ball = if q < CRUSH then c.yeti:node("ArmL3") * ((BED * CF(PAW.Position * K) * PAW.Rotation):Inverse() * Heist.snug(K)) else nil
 	end
 	if h or q < -7.15 then
 		-- руки и ноги уже расставлены
@@ -509,6 +509,10 @@ local function person(c: Cast, q: number, K: number, h: Heist.State?): CFrame
 	end
 	root = Kit.hero(d, shape, root, holds)
 	c.egg:place(egg)
+	if math.abs(grow - c.grow) > 0.001 then
+		(c.ball :: any):resize(grow / c.grow)
+		c.grow = grow
+	end
 	c.ball:place(ball or CF(0, -80, 0))
 	-- Шапку сдувает рёвом к выходу, на бегу он ныряет прямо в неё.
 	if q > HATOFF and q < HATON + 0.25 and not h then
@@ -595,7 +599,7 @@ function Story.cast(party: any, reel: any, hero: any): Cast
 	local yeti = Rig.new("yeti_king", Story.HEIGHT, nil, "normal", "yeti_king")
 	local K = yeti.scale
 	local egg = Rig.new("egg_snow", Story.EGG)
-	local c: Cast = { yeti = yeti, hero = hero, egg = egg, ball = Rig.new("clod_a", Story.EGG), dress = Kit.dress(Rig.root), reel = reel, folder = folder, bits = {}, prints = {}, snow = {}, drop = Make.part(V3(0.62, 0.62, 0.62), CF(0, -80, 0), Color3.fromHex("9FE4FF"), folder, nil, Enum.PartType.Ball), icicle = Rig.static("den_spike", 4.4, CF(FROM), nil, folder), wide = egg.size.X * 0.42 }
+	local c: Cast = { yeti = yeti, hero = hero, egg = egg, ball = Rig.new("snowball", Heist.BALL), grow = 1, dress = Kit.dress(Rig.root), reel = reel, folder = folder, bits = {}, prints = {}, snow = {}, drop = Make.part(V3(0.62, 0.62, 0.62), CF(0, -80, 0), Color3.fromHex("9FE4FF"), folder, nil, Enum.PartType.Ball), icicle = Rig.static("den_spike", 4.4, CF(FROM), nil, folder), wide = egg.size.X * 0.42 }
 	slipped = nil
 	for i, s in SNOWMAN do
 		c.snow[i] = Rig.new(if i == 3 then "clod_b" else "clod_a", s[1])
@@ -666,6 +670,7 @@ function Story.cast(party: any, reel: any, hero: any): Cast
 	for i = 1, 14 do
 		throw(c, "clod_b", n(0.4, 1.3), -4.76, V3(SNOW.X + n(-2, 2), 1, SNOW.Z + n(-2, 2)), V3(n(-34, -8), n(8, 24), n(-16, 6)), dice)
 	end
+	Rig.static("snowball", 4.2, Heist.DRIFT * CF(0, -1.7, 0) * A(0, 1, 0), nil, folder)
 	Rig.static("clod_a", 7, CF(SNOW * V3(1, 0, 1) + V3(-2, -4.6, -0.6)) * A(0, 0.6, 0), nil, folder)
 	return c
 end

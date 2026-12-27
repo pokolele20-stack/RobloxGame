@@ -41,7 +41,7 @@ local Camp = {}
 local folder = Instance.new("Folder")
 folder.Name = "Camp"
 
-type Runner = { rig: Rig.Rig, at: CFrame, mill: Rig.Rig, base: CFrame, block: Part, row: number, gap: number, lane: number, faint: number, wide: number, owed: number, prompt: ProximityPrompt?, click: ClickDetector?, free: boolean? }
+type Runner = { rig: Rig.Rig, at: CFrame, mill: Rig.Rig, base: CFrame, block: Part, row: number, gap: number, lane: number, faint: number, wide: number, owed: number, prompt: ProximityPrompt?, click: ClickDetector? }
 type Nest = { rig: Rig.Rig, at: CFrame, ready: number, label: TextLabel, left: number?, prompt: ProximityPrompt?, click: ClickDetector? }
 type Plot = {
 	key: string, team: string, built: number, members: { Party.Member }, folder: Folder, pets: { Runner },
@@ -592,6 +592,11 @@ local function openNest(slot: number)
 	end
 end
 
+-- Место гнезда: на настиле, -Z смотрит на дорогу.
+local function nestAt(base: CFrame, side: number, i: number): CFrame
+	return base * CFrame.new(side * (7 + (i - 1) % 3 * 10.5), 0.8, -26 + math.floor((i - 1) / 3) * 10)
+end
+
 local function fillNests(player: Player, plot: Plot)
 	clearNests(plot)
 	plot.eggs = (player:GetAttribute("Nests") :: string?) or ""
@@ -604,7 +609,7 @@ local function fillNests(player: Player, plot: Plot)
 	end
 	local side = Plots.side((player:GetAttribute("Plot") :: number?) or 1)
 	for i = 1, (player:GetAttribute("NestSlots") :: number?) or 3 do
-		local at = plot.base * CFrame.new(side * (7 + (i - 1) % 3 * 10.5), 0.8, -26 + math.floor((i - 1) / 3) * 10)
+		local at = nestAt(plot.base, side, i)
 		Rig.static("nest", nil, at, nil, f)
 		post(3.2, 2.8, at, f)
 		local row = list[i]
@@ -1139,13 +1144,9 @@ local slept, hidden = 0, true -- сколько не считался спящи
 local arrived = false
 local tongue = L.ru
 Camp.film = false -- идёт фильм: у него свой йети
--- Свои звери для сцены возвращения: Camp их не двигает, пока сцена не отпустит.
-function Camp.crew(): { Runner }
-	local plot = plots[Env.player]
-	for i, p in if plot then plot.pets else {} do
-		p.free = i <= 2
-	end
-	return if plot then plot.pets else {}
+-- Первое гнездо площадки.
+function Camp.hearth(plot: number): CFrame
+	return nestAt(Plots.frame(plot), Plots.side(plot), 1)
 end
 -- Яйцо уже лежит в гнезде.
 function Camp.nested(): boolean
@@ -1194,9 +1195,6 @@ function Camp.update(dt: number, inCamp: boolean)
 				local dt = plot.owed
 				plot.owed = 0
 				for _, p in plot.pets do
-					if p.free then
-						continue -- гуляет по площадке: его ведёт IntroHome
-					end
 					p.owed = math.min(p.owed + dt, 0.1)
 					if p.prompt and p.click then
 						local ready = not away and not gym.on and not opening and trainee(p.row) ~= nil

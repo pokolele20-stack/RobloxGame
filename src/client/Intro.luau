@@ -156,8 +156,8 @@ local STIRS, PACE = { 3.2, 7, 11 }, 4.8
 local h: any = nil -- состояние кражи для IntroHeist
 local v, idle, seen, caught, wait, leave = 0, 0, 0, 0, 0, 0
 local SWAP_CUES: { Cue } = {
-	{ 0.75, "creak", 1.5, 0.35 }, { 1.2, "creak", 1.2, 0.4 }, { 1.55, "creak", 1.35, 0.45 }, { Heist.POP, "boing", 1.2, 0.6 }, { 2.15, "peep", 1.1, 0.35 }, { 2.35, "sniff", 0.8, 0.5 }, { Heist.DROP, "snow_hit", 0.7, 0.8, 0.2 }, { 2.95, "step", 0.8, 0.4 },
-	{ Heist.KICK, "snow_kick", 1, 0.6 }, { Heist.CATCH, "snow_hit", 0.8, 0.7, 0.15 }, { 4.35, "bo_hum", 1.1, 0.7 },
+	{ 0.75, "creak", 1.5, 0.35 }, { 1.2, "creak", 1.2, 0.4 }, { 1.55, "creak", 1.35, 0.45 }, { Heist.POP, "boing", 1.2, 0.6 }, { 2.15, "peep", 1.1, 0.35 }, { 2.35, "sniff", 0.8, 0.5 }, { 2.7, "snow_kick", 0.9, 0.7 }, { 2.9, "snow_hit", 0.7, 0.5, 0.1 }, { 3, "snow_kick", 1.15, 0.5 },
+	{ Heist.CATCH, "snow_hit", 0.8, 0.7, 0.15 }, { 4.35, "bo_hum", 1.1, 0.7 },
 }
 local LEAVE_CUES: { Cue } = { { 0.15, "bo_breath", 0.7, 0.8 }, { 1.4, "peep", 1, 0.7 }, { 1.05 + 0.92, "ice", 1.1, 0.7, 0.1 }, { 1.05 + 1.25, "ice", 1.4, 0.35 } }
 local snored, stepped, slapped = 0, 0, false
@@ -266,13 +266,15 @@ local SWAP_CAM: { Key } = {
 	{ t = 0, p = L0 * V3(-1.2, 5, 11.4), l = L0 * V3(-9.8, 4.6, 23), f = 57, on = "world" },
 	{ t = 0.9, p = L0 * V3(-4.4, 3.7, 17.2), l = L0 * V3(-11.8, 3.5, 22.2), f = 50, on = "world" },
 	{ t = 1.9, p = L0 * V3(-4, 4, 16), l = L0 * V3(-11.8, 3.7, 21.6), f = 50, on = "world" },
-	{ t = 2.6, p = L0 * V3(-3.6, 5, 10.6), l = L0 * V3(-10.6, 4.4, 21), f = 51, on = "world" },
-	{ t = 3.3, p = L0 * V3(-3.3, 5, 9.4), l = L0 * V3(-10.4, 3.6, 21), f = 51, on = "world" },
-	{ t = 4.05, p = L0 * V3(-3.2, 5, 9.2), l = L0 * V3(-9.8, 3.8, 22), f = 51, on = "world" },
-	{ t = Heist.OUT, p = L0 * V3(-3, 5, 9.5), l = L0 * V3(-8.6, 4.6, 24), f = 52, on = "world" },
+	{ t = 2.22, p = L0 * V3(-9.6, 6.6, 8.4), l = L0 * V3(-11.6, 3.6, 21), f = 54, on = "world" }, -- за спиной на другую сторону, к фонарю: видно лицо, ком и ладонь
+	{ t = 2.6, p = L0 * V3(-18, 6.2, 11), l = L0 * V3(-11, 3.2, 20), f = 54, on = "world" },
+	{ t = 3, p = L0 * V3(-20, 6, 17.6), l = L0 * V3(-10.6, 3.2, 20), f = 53, on = "world" },
+	{ t = 3.6, p = L0 * V3(-19.6, 5.6, 20.4), l = L0 * V3(-10.4, 3.4, 20.8), f = 52, on = "world" },
+	{ t = 4, p = L0 * V3(-19.6, 5.6, 19), l = L0 * V3(-10.2, 3.6, 21), f = 52, on = "world" },
+	{ t = Heist.OUT, p = L0 * V3(-18.6, 5.4, 15), l = L0 * V3(-9.6, 4, 21.4), f = 53, on = "world" },
 }
 local LEAVE_CAM: { Key } = {
-	{ t = 0, p = L0 * V3(-3, 5, 9.5), l = L0 * V3(-8.6, 4.6, 24), f = 52, on = "world" },
+	{ t = 0, p = L0 * V3(-18.6, 5.4, 15), l = L0 * V3(-9.6, 4, 21.4), f = 53, on = "world" },
 	{ t = 1.3, p = L0 * V3(-6.4, 4.4, 1), l = L0 * V3(-10.2, 4.4, 16), f = 52, on = "world" },
 	{ t = HUSH, p = L0 * V3(-7.2, 4.2, 2), l = L0 * V3(-10.4, 4.4, 16), f = 48, on = "world" },
 }
@@ -520,7 +522,7 @@ function Intro.build()
 		p:bump(0.3, 0.8)
 	end } })
 	cast = Story.cast(party, reel, hero)
-	reel:reach(-2)
+	reel:reach(-1 / 30) -- вся хватка записана под загрузкой: в самой дорогой сцене упряжка только читается
 	Story.warm(cast)
 	gui.frame = Screen.open(function()
 		Intro.skip()

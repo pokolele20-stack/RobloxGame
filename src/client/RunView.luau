@@ -335,7 +335,7 @@ local function arrive()
 	TrackView.clear()
 	HillView.clear()
 	World.zone(1)
-	ending = IntroHome.new({ party = party, who = old.who, dress = dress, plot = (Env.player:GetAttribute("Plot") :: number?) or 1 })
+	ending = IntroHome.new({ party = party, who = old.who, dress = dress, nest = Camp.hearth((Env.player:GetAttribute("Plot") :: number?) or 1) })
 	IntroFall.destroy(old)
 end
 -- Яйцо в гнезде, игрок стоит перед ним: погони больше нет, дальше он ходит сам.

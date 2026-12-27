@@ -546,6 +546,10 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 			Fx.short(p.trail, p.tail + 1, v)
 		end
 	end
+	self:bind()
+end
+-- Верёвки по тому, где сейчас сани и груди зверей.
+function Party.bind(self: any)
 	-- Общая верёвка идёт от саней посередине через все ряды. От неё к каждому из пары своя, впереди идущий один привязан прямо к ней.
 	local from = (self.frame * CFrame.new(0, self.tow[1], -self.sled.size.Z / 2 + self.tow[2])).Position
 	local i = 1
@@ -574,6 +578,12 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		from = knot
 		i += if pair then 2 else 1
 	end
+end
+
+-- Сцена сама ведёт зверя: ставит его и помнит, где у него грудь.
+function Party.lead(p: any, dt: number, at: CFrame, mood: Animator.Mood, v: number)
+	Animator.step(p.rig, dt, at, mood, v)
+	p.neck = chest(p.rig).Position
 end
 
 function Party.seatFrame(self: any): CFrame

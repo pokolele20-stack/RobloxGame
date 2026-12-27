@@ -302,6 +302,10 @@ function Kit.dress(folder: Instance): Dress
 	end
 	return { hat = Rig.new("intro_hat", 1.45), cloth = cloth, tail = tail }
 end
+local function move(part: BasePart, at: CFrame) -- одной отправкой со всеми зверями кадра
+	table.insert(Rig.moveParts, part)
+	table.insert(Rig.moveFrames, at)
+end
 -- tip: где конец шарфа, sag: куда он прогибается посередине. hat: где шапка, без него на голове.
 function Kit.wear(w: Dress, d: Double.Double, tip: Vector3, sag: Vector3, hat: CFrame?, wave: number?, face: Vector3?) -- face: куда лента повёрнута плашмя
 	local head = (d.model:FindFirstChild("Head") or d.root) :: BasePart
@@ -310,7 +314,7 @@ function Kit.wear(w: Dress, d: Double.Double, tip: Vector3, sag: Vector3, hat: C
 	local neck = at * CF(0, -head.Size.Y / 2 - 0.3, 0)
 	for i, part in w.cloth do
 		local a = i / #w.cloth * 2 * pi
-		part.CFrame = neck * A(0.06, a, 0) * CF(0, 0, 0.62)
+		move(part, neck * A(0.06, a, 0) * CF(0, 0, 0.62))
 	end
 	local from = (neck * CF(0.28, 0, 0.62)).Position
 	local n = #w.tail
@@ -322,9 +326,11 @@ function Kit.wear(w: Dress, d: Double.Double, tip: Vector3, sag: Vector3, hat: C
 	for i, part in w.tail do
 		local a, b = spot((i - 1) / n), spot(i / n)
 		local long = max(0.05, (b - a).Magnitude)
-		part.Size = V3(1.05, 0.14, long * 1.12)
+		if math.abs(part.Size.Z - long * 1.12) > 0.02 then -- новый размер дорог: на сотую не меняю
+			part.Size = V3(1.05, 0.14, long * 1.12)
+		end
 		local up = face or Vector3.yAxis
-		part.CFrame = CFrame.lookAt(a:Lerp(b, 0.5), b, if math.abs((b - a).Unit:Dot(up.Unit)) > 0.95 then Vector3.xAxis else up)
+		move(part, CFrame.lookAt(a:Lerp(b, 0.5), b, if math.abs((b - a).Unit:Dot(up.Unit)) > 0.95 then Vector3.xAxis else up))
 	end
 end
 

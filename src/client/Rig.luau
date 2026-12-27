@@ -249,8 +249,18 @@ local function stretch(t: { [any]: any }, k: number, keys: { string })
 	end
 end
 function Rig.resize(self: any, k: number)
-	self.model:ScaleTo(self.model:GetScale() * k)
 	stretch(self, k, { "scale", "height", "size", "full" })
+	if not self.rest then -- без скелета: ком, яйцо
+		for _, node in self.nodes do
+			node.offset = CFrame.new(node.offset.Position * k)
+			for i, part in node.parts do
+				part.Size *= k
+				node.rel[i] = CFrame.new(node.rel[i].Position * k) * node.rel[i].Rotation
+			end
+		end
+		return
+	end
+	self.model:ScaleTo(self.model:GetScale() * k)
 	self.rest = CFrame.new(self.rest.Position * k) * self.rest.Rotation
 	for _, node in self.nodes do
 		local _ = node.world -- прежний размер: место считается до того, как кость отодвинется

@@ -48,8 +48,7 @@ for _ = 1, 40 do Camp.update(1 / 30, true) World.update(1 / 30) end
 Camp.film = false TrackView.clear() Camp.far(true)
 local Home = mod("IntroHome")
 me.attrs.Plot = tonumber(string.match(arg, "p(%d)") or "1")
-for i, p in party.pets do p.rig.model.Parent = nil p.rope.Transparency = 1 end
-local trip = Home.new({ party = party, who = hero, dress = dress, plot = me.attrs.Plot })
+local trip = Home.new({ party = party, who = hero, dress = dress, nest = Camp.hearth(me.attrs.Plot) })
 for i = 0, math.floor(to * FPS + 0.5) do
 	local dt = if i == 0 then 0 else 1 / FPS
 	tapeClock += dt
