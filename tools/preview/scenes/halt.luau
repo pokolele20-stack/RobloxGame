@@ -68,11 +68,13 @@ do local old = _G.Mark _G.Mark = function(f, ids)
 			if near then h.body[if #h.body == 0 then 1 else 2] = own end
 		end
 	end
+	h.touch = {}
+	for id, c in Guard.halt and Guard.halt.touch or {} do h.touch[id] = { r3((c.got - c.at).Magnitude - c.far), r3(c.got.X), r3(c.got.Y), r3(c.got.Z), c.road and 1 or 0 } end
 	f.halt = h
 end end
 Controls.read = function() return { steer = 0, jump = false, nitro = false } end
 local n = 0
-local function step(rec) clock += 1 / FPS frame(1 / FPS, false) mod("SnowMan").update(1 / FPS) if rec then snap() end n += 1 if n % 12 == 0 then task.wait() end end
+local function step(rec) clock += 1 / FPS local ok, why = xpcall(frame, function(e) return tostring(e) .. "\n" .. debug.traceback() end, 1 / FPS, false) if not ok then error(why, 0) end mod("SnowMan").update(1 / FPS) if rec then snap() end n += 1 if n % 12 == 0 then task.wait() end end
 mine.Head.Transparency = 0
 RunView.begin(false, num("seed") or 5, State.data.stats, nil, nil, zone, nil, nil, nil, if has("two") then { drive = true, id = 22, name = "Olaf", team = me.attrs.Team, sled = sled } else nil)
 mine.Head.Transparency = 1

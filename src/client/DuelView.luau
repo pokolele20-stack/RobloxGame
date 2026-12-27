@@ -411,7 +411,7 @@ local function seat(s: Side, dt: number, state: Sim.State?, vx: number, y: numbe
 		p = { lean = 0.1 + 0.16 * math.abs(k), turn = -0.65 * k, twist = -0.25 * k, skew = 0.5 * k, fold = 0.35 + 0.35 * math.abs(k) }
 	end
 	p.turn = (p.turn or 0) + s.look
-	DuelRider.sit(r, dt, s.party:seatFrame() * CFrame.new(0, -low, 0) * CFrame.Angles(0, 0, math.clamp(Sway.step(s.lurch, dt, vx, -0.016, 11, 0.5), -0.5, 0.5)), p, if s.wave > 0 then 0.35 else 0)
+	DuelRider.sit(r, dt, s.party:seatFrame() * (Halt.seat(s.guard.halt) or CFrame.identity) * CFrame.new(0, -low, 0) * CFrame.Angles(0, 0, math.clamp(Sway.step(s.lurch, dt, vx, -0.016, 11, 0.5), -0.5, 0.5)), p, if s.wave > 0 then 0.35 else 0)
 end
 
 local LATE = 0.22 -- соперник выезжает чуть позже меня: не строем

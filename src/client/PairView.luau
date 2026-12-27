@@ -752,7 +752,7 @@ local function steer(dt: number, s: Sim.State, party: any, phase: string)
 	local r = mate
 	if r and not Hop.empty() then
 		local out = math.max(Sway.out(slip), Hop.glance())
-		Sway.driver(r, lurch, dt, s, party, { pose = if film and film.t < film.over then Film.driver(film) else Halt.driver(Guard.halt) or Pan.driver(), hug = dodge, cheer = cheer > 0, calm = phase == "won" or phase == "gate", back = out, side = if slip then slip.side else 1 })
+		Sway.driver(r, lurch, dt, s, party, { pose = if film and film.t < film.over then Film.driver(film) else Halt.driver(Guard.halt) or Pan.driver(), at = Halt.seat(Guard.halt), hug = dodge, cheer = cheer > 0, calm = phase == "won" or phase == "gate", back = out, side = if slip then slip.side else 1 })
 	end
 end
 -- Сани рванули два раза подряд: друга выбросило за борт. side: с какой стороны.

@@ -4,7 +4,8 @@ import json, sys, numpy as np
 from scipy.spatial import ConvexHull
 sys.path.insert(0, 'out')
 T, STOP = .46, 1.31
-SK = json.load(open('out/models/yeti_king.skin.json')); N = list(SK['bones']); H = {k: np.array(v) for k, v in SK['bones'].items()}
+W0RLD = int(sys.argv[1].split('_')[1]); ID = 'yeti_king forest_leshy crystal_dimetrodon dune_ammit candy_kraken inferno_dragon toxic_hydra void_tarasque'.split()[W0RLD - 1] # записи одного вызова из одного мира
+SK = json.load(open(f'out/models/{ID}.skin.json')); N = list(SK['bones']); H = {k: np.array(v) for k, v in SK['bones'].items()}
 m = SK['meshes']['Skin']; P = np.array(m['p']).reshape(-1, 3); B = np.array(m['b']).reshape(-1, 4); W = np.array(m['w']).reshape(-1, 4)
 u = np.unique((P * 20).round().astype(int), axis=0, return_index=True)[1]; P, B, W = P[u], B[u], W[u] / W[u].sum(1, keepdims=True)
 main = np.array(N)[B[np.arange(len(P)), W.argmax(1)]]
@@ -39,7 +40,7 @@ def run(name):
         X = pose(b, S, P, B, W)
         road = -9e9 if 'q' not in f else f['y']; low = X[:, 1] - road; q = (X - s0) @ sR
         for part in set(main):
-            if t > .1: worst('под дорогой ' + part, -(low[main == part].min()), t)
+            if t > .1 and ID == 'yeti_king': worst('под дорогой ' + part, -(low[main == part].min()), t)
         # седоки: коробки тела
         for i, who in enumerate(h['body'] or []):
             for nm, (c, size) in who.items():
@@ -48,25 +49,31 @@ def run(name):
         # сани: точки поверхности внутри выпуклых кусков хранителя
         if sled in CL and t > T and (len(F) < 120 or nf % 4 == 0):
             T0 = ((pose(b, S, P0, B0, W0) - s0) @ sR)[TRI0]; name0 = np.array(N)[B0[TRI0[:, 0], W0[TRI0[:, 0]].argmax(1)]]
-            for part in ('ArmL3', 'ArmR3', 'ArmL2', 'ArmR2', 'Head', 'Jaw', 'Beard', 'Chest'):
+            for part in set(name0):
                 K = T0[name0 == part]; c = CL[sled]; c = c[(c > K.min((0, 1))).all(1) & (c < K.max((0, 1))).all(1)]
                 if len(c): worst('в сани ' + part, inside(c, K).max(), t)
+        if t > .1 and ID != 'yeti_king': worst('под дорогой ' + h['low'][1], -h['low'][0], t)
         if prev:
             h0, b0, t0, s00 = prev; v = (s00[2] - s0[2]) * fps; V.append((t, v))
             mx = 0
             for k, ((p, R), up) in b.items():
                 r = R if not up else b[up][0][1].T @ R; r0 = b0[k][0][1] if not up else b0[up][0][1].T @ b0[k][0][1]; a = ang(r0, r); mx = max(mx, a); (worst('сустав за кадр ' + k, a * fps / 30, t) if t >= 0 else None)
             still = 0 if mx > .002 else still + 1 / fps; worst('замер, с', still, t)
-            for k in ('Chest', 'Head', 'ArmL1', 'ArmR1'): # дрожь: сдвинулся и через кадр вернулся
+            for k in ('Chest' if 'Chest' in b else 'Body', 'Head', 'ArmL1', 'ArmR1'):
+                if k not in b: continue # дрожь: сдвинулся и через кадр вернулся
                 p, p0 = b[k][0][0], b0[k][0][0]; o = np.array([0, 0, 1.]) * (s0[2] - s00[2]); s = p - p0 - o; a = back.get(k, s * 0); d0 = np.dot(a, s)
                 if d0 < 0 and t > .6: worst('дрожь ' + k, min(np.linalg.norm(a), -d0 / max(np.linalg.norm(a), 1e-6)), t)
                 back[k] = s
             for k in ('LegL', 'LegR'):
+                if k not in h['feet'] or ID != 'yeti_king': continue
                 c, l, sole = h['feet'][k]; c0, l0, sole0 = h0['feet'][k]
                 if t > STOP + .22 and l < .12 and l0 < .12: worst('юз стоячей стопы ' + k, np.hypot(c[0] - c0[0], c[2] - c0[2]), t)
                 if t > STOP + .75: worst('стопа над дорогой ' + k, l, t)
                 if t > 1: worst('стопа под дорогой ' + k, -l, t)
-            if 't' in h:
+            tc = h.get('touch') or {}; tc0 = h0.get('touch') or {}
+            for k in tc:
+                gap, *q, road = tc[k]; worst(('опора от дороги ' if road else 'хватка от саней ') + k, abs(gap), t)
+            if ID == 'yeti_king':
                 for k in ('ArmL3', 'ArmR3'):
                     p, R = b[k][0]; g = (p - s0) @ sR; p0, R0 = b0[k][0]; g0 = (p0 - s00) @ cf(h0['sled'])[1]
                     if t > .6 and t < 3.2: worst('ладонь едет по борту ' + k, np.linalg.norm(g - g0), t)

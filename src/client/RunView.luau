@@ -140,7 +140,7 @@ local function drive(dt: number, s: Sim.State)
 	elseif r then
 		hug += ((if phase == "caught" or phase == "waiting" or phase == "saved" then 1 else 0) - hug) * (1 - math.exp(-dt * 9))
 		Sway.hide(1)
-		Sway.driver(r, lurch, dt, s, party, { pose = Halt.driver(Guard.halt), hug = hug, calm = phase == "won" or phase == "gate" })
+		Sway.driver(r, lurch, dt, s, party, { pose = Halt.driver(Guard.halt), at = Halt.seat(Guard.halt), hug = hug, calm = phase == "won" or phase == "gate" })
 	end
 end
 

@@ -547,7 +547,17 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 			tie(b.rope, knot, b.neck, 0.26)
 		end
 		a.rope.Transparency = if pair then 0 else 1
-		tie(line, from, knot, 0.36)
+		if row == 1 and (self.twang or self.mid) then -- в сцене верёвка провисла или дрожит от рывка: у первой есть середина
+			local mid = self.mid or (from + knot) / 2 + Vector3.yAxis * self.twang
+			if not self.half then
+				self.half = Make.part(line.Size, line.CFrame, line.Color, line.Parent)
+				self.half.CastShadow = false
+			end
+			tie(self.half, mid, knot, 0.36)
+			tie(line, from, mid, 0.36)
+		else
+			tie(line, from, knot, 0.36)
+		end
 		from = knot
 		i += if pair then 2 else 1
 	end
@@ -571,6 +581,9 @@ function Party.destroy(self: any)
 	end
 	for _, line in self.lines do
 		line:Destroy()
+	end
+	if self.half then
+		self.half:Destroy()
 	end
 	self.holder:Destroy()
 	self.edge:Destroy()
