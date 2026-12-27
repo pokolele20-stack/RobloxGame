@@ -1,0 +1,101 @@
+{
+ "id": "kit_heap_space",
+ "kit": true,
+ "look": "kit_space",
+ "assetId": 127855547748068,
+ "mark": "39b7f2e0c477",
+ "slots": {
+  "Rock": "#8F84E0",
+  "RockL": "#CFC4FF",
+  "RockD": "#54469C",
+  "Dust": "#F3EEFF",
+  "Moon": "#FFE3A3",
+  "MoonL": "#FFF8E0",
+  "MoonD": "#E9A867",
+  "MoonS": "#8C5FB8",
+  "Hull": "#F4F1FF",
+  "Hull2": "#B7BBEA",
+  "Steel": "#5E66B0",
+  "Navy": "#23245C",
+  "Cry": "#3FC4FF",
+  "CryL": "#BDF3FF",
+  "CryD": "#2C68E0",
+  "Pink": "#FF63CF",
+  "PinkL": "#FFC2F0",
+  "PinkD": "#A534C4",
+  "Gold": "#FFC23A",
+  "GoldD": "#D97F24",
+  "Fire": "#FF7A28",
+  "FireD": "#C93A3F",
+  "Peach": "#FFB18C",
+  "Coral": "#FF7088",
+  "Plum": "#8E3FB0",
+  "Bone": "#FBF1E0",
+  "Bone2": "#CDB7E0",
+  "Glow": "#7DF6FF",
+  "GlowPink": "#FF7BF3",
+  "GlowWarm": "#FFDD55"
+ },
+ "props": {
+  "hp8_heap": {
+   "size": [
+    6.54,
+    2.95,
+    6.22
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 1015
+  },
+  "hp8_cap": {
+   "size": [
+    1.95,
+    1.21,
+    1.84
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 310
+  },
+  "hp8_bit": {
+   "size": [
+    0.71,
+    1.01,
+    0.72
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 120
+  },
+  "hp8_chip": {
+   "size": [
+    0.71,
+    0.49,
+    0.49
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 14
+  }
+ }
+}

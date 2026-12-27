@@ -795,7 +795,7 @@ function Trace.bowl(at: Vector3, look: Vector3, k: number)
 		if p.head == 0 then
 			take(p, "pad", zoneAt(b))
 		end
-		lay(p, 1, CFrame.lookAt(b, onto(b + look) or b + look), V3(3, 3.2, 3) * k)
+		lay(p, 1, CFrame.lookAt(b, onto(b + look) or b + look), V3(3, 1.8, 3) * k)
 	end
 end
 -- Сани ведёт сцена: новых следов нет, старые пропадают как обычно.

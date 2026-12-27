@@ -25,8 +25,12 @@ local function back(u: number): number -- с перелётом в конце
 end
 
 -- Комок остаётся в своей модели: убирают его вместе с ней (gone).
-local function lump(size: number, at: CFrame): BasePart
-	local part = Rig.static("snowball", size, at, nil, Rig.root):FindFirstChildWhichIsA("BasePart", true) :: BasePart
+-- id: другой ком, size тогда во сколько раз он больше своей модели.
+local function lump(size: number, at: CFrame, id: string?): BasePart
+	local part = Rig.static(id or "snowball", if id then nil else size, at, nil, Rig.root):FindFirstChildWhichIsA("BasePart", true) :: BasePart
+	if id then
+		part.Size *= size
+	end
 	part.CastShadow = false
 	return part
 end
@@ -43,10 +47,10 @@ local bits: { Bit } = {}
 local function toss(part: BasePart, at: Vector3, v: Vector3, floor: number, life: number, pull: number?)
 	table.insert(bits, { part = part, at = at, v = v, spin = V3(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 16, rot = part.CFrame.Rotation, floor = floor, t = 0, life = life, size = part.Size, rel = CFrame.identity, pull = pull or 90 })
 end
-function Man.chunks(at: Vector3, count: number, power: number, size: number, floor: number, tint: ((BasePart) -> ())?, pull: number?)
+function Man.chunks(at: Vector3, count: number, power: number, size: number, floor: number, tint: ((BasePart) -> ())?, pull: number?, ids: { string }?)
 	for i = 1, count do
 		local a = (i + math.random() * 0.7) / count * 2 * pi
-		local part = lump(size * (0.5 + math.random() * 0.7), CFrame.new(at) * A(math.random() * 6, math.random() * 6, 0))
+		local part = lump(size * (0.5 + math.random() * 0.7), CFrame.new(at) * A(math.random() * 6, math.random() * 6, 0), ids and ids[1 + i % #ids])
 		if tint then
 			tint(part)
 		end
@@ -226,7 +230,7 @@ end
 
 -- Отметина: лепёшка снега на теле держится несколько секунд и отваливается.
 local stuck: { { part: BasePart, on: BasePart, rel: CFrame, t: number, size: Vector3 } } = {}
-function Man.stick(char: Model, from: Vector3, count: number)
+function Man.stick(char: Model, from: Vector3, count: number, id: string?)
 	local on: { BasePart } = {}
 	for _, name in { "UpperTorso", "Head", "LowerTorso", "Torso", "RightUpperArm", "LeftUpperArm" } do
 		local p = char:FindFirstChild(name) :: BasePart?
@@ -242,7 +246,7 @@ function Man.stick(char: Model, from: Vector3, count: number)
 		local far = min(s.X / max(math.abs(dir.X), 0.01), s.Y / max(math.abs(dir.Y), 0.01), s.Z / max(math.abs(dir.Z), 0.01))
 		local spot = dir * far
 		spot = V3(clamp(spot.X + (math.random() - 0.5) * s.X, -s.X, s.X), clamp(spot.Y + (math.random() - 0.5) * s.Y, -s.Y, s.Y), clamp(spot.Z + (math.random() - 0.5) * s.Z, -s.Z, s.Z))
-		local part = lump(0.75 + math.random() * 0.45, CFrame.identity)
+		local part = lump(0.75 + math.random() * 0.45, CFrame.identity, id)
 		local size = part.Size * V3(1, 1, 0.5)
 		table.insert(stuck, { part = part, on = body, rel = CFrame.lookAt(spot, spot + dir) * A(0, 0, math.random() * 6), t = 0, size = size })
 	end

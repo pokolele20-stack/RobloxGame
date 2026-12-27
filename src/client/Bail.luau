@@ -20,7 +20,6 @@ local Ammo = require(script.Parent.Ammo)
 local Ways = require(script.Parent.BailWays)
 local Foe = require(script.Parent.BailFoe)
 local Soil = require(script.Parent.BailSoil)
-local Common = require(script.Parent.Soil)
 local Trace = require(script.Parent.Trace)
 local Frost = require(script.Parent.Frost)
 local Rope = require(script.Parent.SwapRope)
@@ -107,7 +106,7 @@ end
 ---------------------------------------------------------------------------
 -- Сцена
 ---------------------------------------------------------------------------
-type Lump = { part: BasePart, at: Vector3, size: Vector3, turn: number }
+type Lump = { part: BasePart, at: Vector3, size: Vector3, turn: number, mid: Vector3 }
 local on: any = nil -- Hop.Options, пока сцена идёт
 local t, real = 0, 0
 local side = 1 -- в какую сторону уходит
@@ -144,22 +143,17 @@ local function once(name: string, at: number): boolean
 	did[name] = true
 	return true
 end
-local function tint(part: BasePart)
-	local rim = Common.rim(zone)
-	if rim then
-		Ammo.paint(part, rim)
-	end
-end
-local function lump(list: { Lump }, at: Vector3, size: Vector3)
-	local part = Man.lump(1, CFrame.new(0, -50, 0))
-	tint(part)
-	table.insert(list, { part = part, at = at, size = size, turn = math.random() * 6 })
+-- Лепка мира (tools/sculpt/heap_kit.py): heap куча, cap шапка, bit и chip комья. at: где низ модели, k: во сколько раз больше.
+local function piece(list: { Lump }, shape: string, at: Vector3, k: number, turn: number?)
+	local part = Man.lump(k, CFrame.identity, `hp{zone}_{shape}`)
+	table.insert(list, { part = part, at = at, size = part.Size, turn = turn or math.random() * 6, mid = part.Position * k })
+	part.Position = V3(0, -50, 0)
 end
 local function snow(at: Vector3, count: number, size: number, speed: number, spread: number, dir: Vector3)
 	Soil.spray(zone, at, count, size, speed, spread, dir)
 end
 local function chunks(at: Vector3, count: number, power: number, size: number, floor: number)
-	Man.chunks(at, count, power, size, floor, tint, soil.pull)
+	Man.chunks(at, count, power, size, floor, nil, soil.pull, { `hp{zone}_bit`, `hp{zone}_chip` })
 end
 
 local function ground(at: Vector3): number -- расстояние по дороге
@@ -205,7 +199,10 @@ local function act(dt: number)
 	local sole = V3(0, if stiff then 0.24 else 0, 0) -- широкая прямая нога стоит ребром, а не подошвой
 	if t < OFF then
 		-- Скорость на отрыве та же, с какой он полетит: ноги разгоняют его, а не подбрасывают.
-		local keys = { { 0, from }, { 0.12, from }, { 0.24, from + V3(0.1, 0.35, 0) } }
+		local keys: { { any } } = { { 0, from }, { 0.12, from }, { 0.24, from + V3(0.1, 0.35, 0) } }
+		for _, k in way.run or {} do
+			table.insert(keys, { k[1], k[2] + board.pad })
+		end
 		for _, k in way.out do
 			table.insert(keys, { k[1], k[2] + edge })
 		end
@@ -222,7 +219,7 @@ local function act(dt: number)
 		scene.dt = dt
 		for i, foot in { "L", "R" } do
 			local to = soles[i]
-			if to and t < (if (i == 1) == (side > 0) then 0.33 else 0.2) then
+			if to and t < (if (i == 1) == (side > 0) then way.near or 0.33 else 0.2) then
 				Kit.hold(scene, foot .. "F", "deck", sled * to, { up = sled.UpVector, soft = 0.12, free = true })
 			end
 		end
@@ -230,7 +227,7 @@ local function act(dt: number)
 			local foot = string.sub(h[1], 2) == "F"
 			if t >= h[3] and t < h[4] then
 				local limb = (if (string.sub(h[1], 1, 1) == "n") == (side > 0) then "L" else "R") .. (if foot then "F" else "H")
-				Kit.hold(scene, limb, h[2], out((board :: any)[h[2]] + (if foot then sole else Vector3.zero)), { up = if foot then sled.UpVector else nil, soft = h[5], lift = h[6], free = t < 0.45 })
+				Kit.hold(scene, limb, h[2], out((board :: any)[h[2]] + (if foot then sole else Vector3.zero)), { up = if foot then sled.UpVector else nil, soft = h[5], lift = h[6], free = t < (if way.run then 0.3 else 0.45) })
 			end
 		end
 		root = Kit.limbs(scene, root)
@@ -364,8 +361,9 @@ local function hat(road: CFrame)
 			chunks(top, 7, 16, 0.8, road.Position.Y)
 			if kind == "cream" then
 				for _, c in CREAM do
-					lump(cap, V3(c[1], c[2], 0), V3(c[3], c[4], c[3]))
-					Ammo.paint(cap[#cap].part, Color3.fromHex(c[5]))
+					local part = Man.lump(1, CFrame.identity)
+					Ammo.paint(part, Color3.fromHex(c[5]))
+					table.insert(cap, { part = part, at = V3(c[1], c[2], 0), size = V3(c[3], c[4], c[3]), turn = 0, mid = Vector3.zero })
 				end
 				Sound.play("splat", 0.8, 1)
 			elseif kind == "bonk" then
@@ -385,7 +383,7 @@ local function hat(road: CFrame)
 			local u = late - 0.04
 			at = CFrame.new(road.Rotation * V3(-2 * i, 9 - 14 * u, -34) * u) * at * A(-9 * u, 0, 4 * u)
 		end
-		c.part.CFrame = at
+		c.part.CFrame = at * CFrame.new(c.mid)
 	end
 end
 local function trail(dt: number)
@@ -410,7 +408,7 @@ local function trail(dt: number)
 		Frost.strip(o.who.model, road.LookVector * 10 + V3(0, 14, 0), road.LookVector * fly.v * 0.6)
 		Soil.puff(zone, road.Position + V3(0, 0.6, 0), 2)
 		chunks(road * V3(0, 0.8, -1.5), 13, 27, 1, road.Position.Y)
-		Man.stick(o.who.model, road * V3(0, -2, -3), 5)
+		Man.stick(o.who.model, road * V3(0, -2, -3), 5, `hp{zone}_chip`)
 		Sound.play("bo_fall", 1.45, 0.8)
 		Sound.play("snow_kick", 0.9, 1.2)
 		Fx.shake(1.3)
@@ -439,13 +437,23 @@ local function trail(dt: number)
 	local grow = clamp(w / SLIDE, 0, 1)
 	local over = ease((t - STOP + 0.16) / 0.16) -- снег перехлёстывает через него
 	local open = ease((t - POP) / 0.09)
-	for i, b in if t < POP + 0.12 then bank else {} do -- дальше лежит
+	for i, b in bank do
+		if i > 1 and t > POP + 0.12 then -- комья дальше лежат
+			break
+		end
 		local k = clamp(grow * 1.35 - 0.05 * i, 0, 1)
 		local top = b.at.Y > 1.8 -- эти ложатся сверху и разлетаются
 		if top then
 			k = over * (1 - open)
 		end
 		if k == 0 and b.part.Size.X < 0.1 then
+			continue
+		end
+		if i == 1 then -- сама куча: растёт перед ним и садится, когда её бьют
+			local wide = 0.4 + 0.6 * k
+			local tall = k * (1 + 0.1 * gate(t, STOP - 0.1, STOP + 0.02, 0.08, 0.14) - 0.14 * ease((t - ROAR - foe.at) / 0.08) * (if foe.cap == "press" then 1 else 0))
+			b.part.Size = b.size * V3(wide, max(tall, 0.02), wide)
+			b.part.CFrame = road * CFrame.new(0, 0, -1.5 * (1 - k)) * A(0, b.turn, 0) * CFrame.new(b.mid * V3(wide, tall, wide))
 			continue
 		end
 		local at = V3(b.at.X, b.at.Y * (if top then 1 else k), b.at.Z * (0.55 + 0.45 * k))
@@ -463,8 +471,7 @@ local function trail(dt: number)
 		chunks(road * V3(0, 2.4, 0), 10, 27, 1.1, road.Position.Y)
 		Sound.play("snow_out", 1, 1)
 		Fx.shake(0.8)
-		lump(cap, V3(0.05, 0.85, 0.05), V3(1.5, 0.75, 1.4))
-		lump(cap, V3(-0.25, 1.2, 0), V3(0.85, 0.6, 0.8))
+		piece(cap, "cap", V3(0.03, 0.42, 0.05), 0.86)
 	end
 	threads(road)
 	hat(road)
@@ -545,7 +552,7 @@ local function watch(dt: number)
 	local look = root.Position
 	-- Хранитель в кадре вместе с ним, но не вместо него.
 	local far = V3(nose.X, math.min(nose.Y, look.Y + 14), nose.Z)
-	look = look:Lerp(far, (if close then 0.3 else 0.12) * (1 - ease((t - 0.5) / 0.4)) + (0.2 + 0.1 * (foe.tall or 0)) * ease((t - STOP + 0.1) / 0.4)) + V3(0, 0.6, 0)
+	look = look:Lerp(far, (if close then 0.3 else 0.12) * (1 - ease((t - 0.5) / 0.4)) + (0.2 + 0.1 * (foe.tall or 0)) * ease((t - STOP + 0.1) / 0.4)) + V3(0, 0.6 + 4 * (foe.away or 0) * ease((t - STOP) / 0.4), 0)
 	-- Главный миг: он и пустое сиденье в одном кадре.
 	look = look:Lerp(on.party.frame * V3(0, 3.5, 0), 0.5 * gate(t, 0.6, MISS + 0.16, 0.25, 0.25))
 	local want = Path.frame(focus(), base):PointToObjectSpace(look)
@@ -554,6 +561,8 @@ end
 function Bail.view(): (CFrame, number)
 	local d = focus()
 	local e: Vector3 = track(EYE, t)
+	e *= V3(1, 0.5, 1) * (foe.away or 0) * ease((t - STOP) / 0.4) + Vector3.one
+	e += (if way.run then V3(1.5, 2.6, -5) * gate(t, 0.3, 0.85, 0.3, 0.3) else Vector3.zero) -- бег виден сбоку, не через голову саней
 	local eye = Path.frame(d + e.Z, base + (e.X - (SIDE - fly.side) * 0.85 * ease((t - PUSH) / 0.9)) * side, e.Y).Position
 	return CFrame.lookAt(eye, Path.frame(d, base) * aim), track(LENS, t) + 7 * (foe.tall or 0) * ease((t - STOP) / 0.4)
 end
@@ -609,11 +618,13 @@ function Bail.play(o: any, off: number, n: number)
 	fly.y = last.Y + fly.up * (OFF - PUSH) / 2
 	zone = Zones.indexAt(s.d)
 	soil = Soil.list[zone]
-	for _, b in {
-		{ 0, 0.5, -3.1, 3, 2 }, { -1.7, 0.45, -2.4, 2.5, 1.7 }, { 1.8, 0.4, -2.5, 2.4, 1.6 }, { -2.5, 0.35, -0.9, 2.2, 1.5 }, { 2.6, 0.35, -1, 2.3, 1.5 }, { 0.9, 0.9, -2.7, 1.9, 1.5 }, { -2.2, 0.3, 0.9, 1.9, 1.3 }, { 2.3, 0.3, 0.8, 1.8, 1.2 },
-		{ 0.1, 2.1, -0.8, 3.4, 2.4 }, { -0.7, 2.0, 0.5, 2.8, 2.2 }, { 0.9, 1.9, 0.2, 2.6, 2 },
+	-- Вершина кучи всегда с дальней от камеры стороны. Дальше комья: одни катятся перед ним, другие (выше 1.8) накрывают.
+	piece(bank, "heap", Vector3.zero, 1.28, if side > 0 then 0.1 else 2.3)
+	for _, b: any in {
+		{ "bit", 0.7, 0.35, -3.5, 1 }, { "chip", -1.5, 0.3, -3.2, 0.8 }, { "chip", 2.3, 0.3, -2.7, 1.1 }, { "bit", -2.7, 0.25, -1.9, 0.6 },
+		{ "bit", 0.2, 2, -0.9, 2.7 }, { "chip", -0.8, 1.9, 0.4, 2.3 }, { "bit", 1, 1.9, 0.3, 1.9 },
 	} do
-		lump(bank, V3(b[1], b[2], b[3]), V3(b[4], b[5], b[4] * 0.9))
+		piece(bank, b[1], V3(b[2], b[3], b[4]), b[5])
 	end
 	reins = Rope.new(1)
 	for _, part in reins.parts do

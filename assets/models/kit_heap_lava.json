@@ -1,0 +1,88 @@
+{
+ "id": "kit_heap_lava",
+ "kit": true,
+ "look": "kit_lava",
+ "assetId": 125433375771176,
+ "mark": "9ebcd15a73e5",
+ "slots": {
+  "Ash": "#EADFDB",
+  "AshD": "#B3A3AE",
+  "Slate": "#5F5F92",
+  "SlateL": "#8584BC",
+  "SlateD": "#38355F",
+  "Obs": "#2B2346",
+  "ObsL": "#4A66D8",
+  "ObsV": "#7A4BC4",
+  "Char": "#4C2F3C",
+  "CharL": "#7A4A50",
+  "Red": "#E02F1B",
+  "RedD": "#8E1524",
+  "Or": "#FF7420",
+  "Sulf": "#F7DD55",
+  "Glow": "#FFAE1C",
+  "GlowRed": "#FF4E12",
+  "GlowHot": "#FFE88A"
+ },
+ "props": {
+  "hp6_heap": {
+   "size": [
+    6.18,
+    1.9,
+    5.92
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 472
+  },
+  "hp6_cap": {
+   "size": [
+    1.69,
+    1.0,
+    1.29
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 96
+  },
+  "hp6_bit": {
+   "size": [
+    0.92,
+    0.42,
+    0.84
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 32
+  },
+  "hp6_chip": {
+   "size": [
+    0.79,
+    0.2,
+    0.57
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 32
+  }
+ }
+}

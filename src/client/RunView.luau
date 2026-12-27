@@ -269,7 +269,7 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 		Foe.begin(s)
 	end
 	for _, player in Env.players() do
-		bails[player.UserId] = (player:GetAttribute("Bails") :: number?) or player.UserId
+		bails[player.UserId] = (player:GetAttribute("Bails") :: number?) or 0
 	end
 	TrackView.start(seed, intro, s.from, s.stop, if s.stop then (open :: number) + 1 else nil, if intro or guest then nil else GateFilm.fresh(s.from, s.stop), s.taken)
 	-- Первый заезд везёт взятая взаймы легендарная упряжка: видно, к чему идти.
