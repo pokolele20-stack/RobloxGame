@@ -51,9 +51,9 @@ type Pool = { parts: { BasePart }, id: { string }, at: { CFrame }, k: { Vector3 
 type Print = { p: Pool, i: number, at: Vector3, wide: number }
 type Foot = { rig: any, leg: any, wait: number, best: number, at: CFrame? }
 -- w и bank: каким полоз начал живой кусок (0 узко, 1 с валом) и с какой стороны вал.
--- fresh: первый кусок, перед ним лежит сход. back: прошлый кусок, его стык с живым ещё сглаживается.
-type Back = { p: Pool, k: number, i: number, a: Vector3, b: Vector3, bank: number }
-type Side = { x: number, n: number, on: boolean, from: Vector3, last: Vector3?, w: number, bank: number, fresh: boolean, tip: number?, back: Back? }
+-- fresh: первый кусок, перед ним лежит сход. old: последние куски, way: где полоз прошёл на самом деле, на один стык больше.
+type Back = { p: Pool, k: number, i: number, a: Vector3, b: Vector3, bank: number, moved: boolean }
+type Side = { x: number, n: number, on: boolean, from: Vector3, last: Vector3?, w: number, bank: number, fresh: boolean, tip: number?, old: { Back }, way: { Vector3 } }
 
 local Trace = { on = false, edge = math.huge } -- on: в этом заезде следы печатаются, edge: дальше дороги нет (пропасть первой погони)
 local pools: { [string]: Pool } = {}
@@ -339,24 +339,58 @@ local function tip(a: Vector3, dir: Vector3, k: number?): number?
 	end
 	return k
 end
--- Стык прошлого куска с живым ложится по дуге: на резком повороте ломаная видна сверху. Живой кусок растёт, стык едет вместе с ним и под конец встаёт на место.
+-- Сани уходят в сторону рывком, поэтому след полоза ломаный. Стыки последних кусков ложатся по дуге: каждый стоит в середине пути
+-- на ARC вокруг себя. У самого полоза дуга вырождается в точку, стык отходит плавно, пока полоз удаляется.
+local ARC = 4
 local function bend(side: Side, at: Vector3): Vector3
-	local o = side.back
-	if not o or o.i < o.p.tail or o.p.at[o.k] == AWAY then
-		return side.from
+	local way, old = side.way, side.old
+	local n = #way
+	way[n + 1] = at
+	local ahead = 0
+	for j = n, 2, -1 do
+		ahead += (way[j + 1] - way[j]).Magnitude
+		if ahead > ARC + LONG then
+			break
+		end
+		local behind = 0
+		for i = j, 2, -1 do
+			behind += (way[i] - way[i - 1]).Magnitude
+		end
+		local h = math.min(ARC, ahead, behind)
+		local sum = Vector3.zero
+		for go = -1, 1, 2 do
+			local left, i = h, j
+			while left > 0.01 and way[i + go] do
+				local len = (way[i + go] - way[i]).Magnitude
+				if len > 0 then
+					local cut = math.min(len, left)
+					sum += (way[i]:Lerp(way[i + go], cut / len / 2) - way[j]) * cut
+					left -= cut
+				end
+				i += go
+			end
+		end
+		local spot = way[j] + V3(sum.X, 0, sum.Z) / math.max(0.01, 2 * h)
+		local o, nextOne = old[j - 1], old[j]
+		if (spot - o.b).Magnitude > 0.02 then
+			o.b, o.moved = spot, true
+			if nextOne then
+				nextOne.a, nextOne.moved = spot, true
+			end
+		end
 	end
-	local mid = side.from * 0.5 + (o.a + at) * 0.25
-	local off = V3(mid.X - side.from.X, 0, mid.Z - side.from.Z)
-	local along = (side.from - o.a).Unit
-	off -= along * off:Dot(along) -- вдоль хода стык не ездит
-	mid = side.from + off
-	if (mid - o.b).Magnitude > 0.02 then
-		o.b = mid
-		local t = o.p.t[o.k]
-		groove(o.p, o.k, o.a, mid, o.bank)
-		o.p.t[o.k] = t
+	way[n + 1] = nil
+	for _, o in old do
+		if o.moved then
+			o.moved = false
+			if o.i >= o.p.tail and o.p.at[o.k] ~= AWAY then
+				local t = o.p.t[o.k]
+				groove(o.p, o.k, o.a, o.b, o.bank)
+				o.p.t[o.k] = t
+			end
+		end
 	end
-	return o.b
+	return if n > 1 then old[n - 1].b else side.from
 end
 -- Сани едут позже зверей: колея стирает отпечаток, на который легла.
 local function wipe(a: Vector3, b: Vector3)
@@ -408,16 +442,21 @@ local function settle(side: Side, b: Vector3, w: number, bank: number)
 	local k = take(p, shape, zoneAt(b))
 	local turn = if side.w + w > 0 then bank else 1
 	groove(p, k, a, b, turn)
-	side.back = { p = p, k = k, i = p.head, a = a, b = b, bank = turn }
+	table.insert(side.old, { p = p, k = k, i = p.head, a = a, b = b, bank = turn, moved = false })
+	table.insert(side.way, b)
+	if #side.old > 6 then
+		table.remove(side.old, 1)
+		table.remove(side.way, 1)
+	end
 	side.from, side.w, side.bank, side.fresh = b, w, bank, false
 end
 -- Полоз оторвался: живой кусок остаётся лежать, впереди него сход на нет.
 local function lift(side: Side)
 	if side.on then
-		local o = side.back
+		local o = side.old[#side.old]
 		if side.last and (side.last - side.from).Magnitude > 0.5 then
 			settle(side, side.last, 0, side.bank)
-			tip(side.from, side.from - (side.back :: Back).a)
+			tip(side.from, side.from - side.old[#side.old].a)
 		elseif o then
 			tip(o.b, o.b - o.a)
 		end
@@ -428,7 +467,9 @@ local function lift(side: Side)
 			glow(p, side.n, 0, 0, 0)
 		end
 	end
-	side.on, side.last, side.back, side.tip = false, nil, nil, nil
+	side.on, side.last, side.tip = false, nil, nil
+	table.clear(side.old)
+	table.clear(side.way)
 end
 local function runner(side: Side, at: Vector3, slip: number)
 	if side.last and (at - side.last :: Vector3).Magnitude > 40 then
@@ -439,6 +480,7 @@ local function runner(side: Side, at: Vector3, slip: number)
 	side.last = at
 	if not side.on or not last then
 		side.on, side.from, side.w, side.bank, side.fresh = true, at, 0, 1, true
+		table.insert(side.way, at)
 		last = at
 	end
 	wipe(last :: Vector3, at)
@@ -588,7 +630,7 @@ function Trace.begin(party: any, guard: any, zone: number, v: number)
 	local at = RUN[party.sled.id] or RUN.sled_start
 	sides = {}
 	for i = 1, 2 do
-		sides[i] = { x = (i * 2 - 3) * at[1], n = i, on = false, from = Vector3.zero, w = 0, bank = 1, fresh = true }
+		sides[i] = { x = (i * 2 - 3) * at[1], n = i, on = false, from = Vector3.zero, w = 0, bank = 1, fresh = true, old = {}, way = {} }
 	end
 	high = 0
 end

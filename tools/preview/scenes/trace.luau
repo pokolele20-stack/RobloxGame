@@ -75,6 +75,8 @@ _G.Mark = function(f, ids)
 	view("top", at(-8, s.x, 46), at(8, s.x, 0), 55)
 	-- Одно и то же место дороги в три возраста: свежее, половина срока, почти ушло.
 	for i, age in { 0.3, 1.5, 3.08 } do view("age" .. i, at(-s.v * age - 9, s.x + 3.5, 6.5), at(-s.v * age + 2, s.x - 1.2, 0), 50) end
+	view("arc", (party.frame * CFrame.new(0, 46, 34)).Position, (party.frame * CFrame.new(0, 0, 31)).Position, 60) -- колея сверху: дуга на смене полосы
+	view("sled", (party.frame * CFrame.new(12, 11, 13)).Position, (party.frame * CFrame.new(0, 4, 1)).Position, 55)
 	view("wide", at(4, s.x + 40, 16), at(4, s.x, 3), 55)
 	local me = WS:FindFirstChild("Double", true)
 	local head = me and me:FindFirstChild("Head")
