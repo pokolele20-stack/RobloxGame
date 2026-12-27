@@ -304,7 +304,7 @@ function Kit.dress(folder: Instance): Dress
 end
 -- tip: где конец шарфа, sag: куда он прогибается посередине. hat: где шапка, без него на голове.
 function Kit.wear(w: Dress, d: Double.Double, tip: Vector3, sag: Vector3, hat: CFrame?, wave: number?, face: Vector3?) -- face: куда лента повёрнута плашмя
-	local head = d.model:FindFirstChild("Head") :: BasePart
+	local head = (d.model:FindFirstChild("Head") or d.root) :: BasePart
 	local at = head.CFrame
 	w.hat:place(hat or at * CF(0, head.Size.Y * 0.3, 0.04) * A(0.12, 0, 0.06))
 	local neck = at * CF(0, -head.Size.Y / 2 - 0.3, 0)

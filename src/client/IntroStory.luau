@@ -514,7 +514,7 @@ local function person(c: Cast, q: number, K: number, h: Heist.State?): CFrame
 	if q > HATOFF and q < HATON + 0.25 and not h then
 		local t = math.min(q - HATOFF, 0.62)
 		local flown = CF(HATFROM + HATV * t - V3(0, HERO_G / 2 * t * t, 0)) * LAIR.Rotation * A(-5.6 * t, 1.2 * t, 0.6 * t)
-		local head = (d.model:FindFirstChild("Head") :: BasePart)
+		local head = ((d.model:FindFirstChild("Head") or d.root) :: BasePart)
 		local on = ease((q - HATON) / 0.25)
 		hat = flown:Lerp(head.CFrame * CF(0, head.Size.Y * 0.3, 0.04) * A(0.12, 0, 0.06), on)
 		if q < HATOFF + 0.1 then

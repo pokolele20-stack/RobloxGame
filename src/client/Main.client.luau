@@ -366,6 +366,7 @@ else
 	task.spawn(function()
 		reply = Net.Request("Run.Start")
 	end)
+	body() -- пока ждали одежду, персонаж мог погибнуть
 	Intro.play(function(launch: any)
 		while not reply do
 			task.wait()

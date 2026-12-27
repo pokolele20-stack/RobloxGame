@@ -569,6 +569,11 @@ function Intro.play(done: (Launch) -> ())
 end
 local function finish()
 	Intro.active = false
+	local char = Env.player.Character
+	local body = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if body then
+		body.Anchored = false
+	end
 	for _, l in links do
 		l:Disconnect()
 	end

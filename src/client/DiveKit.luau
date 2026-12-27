@@ -228,7 +228,7 @@ end
 local function bones(d: any, stiff: boolean?): any
 	if d.arms == nil or stiff and not d.arms and not d.knees then
 		d.arms = false
-		if stiff and not d.knees then
+		if stiff and not d.knees and d.joints.LeftShoulder and d.joints.RightShoulder and d.joints.LeftHip and d.joints.RightHip then -- у недособранного тела руки не ставим
 			local out: any = { stiff = true }
 			for name, l in LIMBS do
 				local a = bone(d, l.joints[1])
