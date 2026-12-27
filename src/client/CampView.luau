@@ -1196,7 +1196,7 @@ function Camp.update(dt: number, inCamp: boolean)
 				local dt = plot.owed
 				plot.owed = 0
 				for i, p in plot.pets do
-					p.owed = math.min(p.owed + dt, 0.1)
+					p.owed = math.min(p.owed + dt, 0.2)
 					if p.prompt and p.click then
 						local ready = not away and not gym.on and not opening and trainee(p.row) ~= nil
 						p.prompt.Enabled, p.click.MaxActivationDistance = ready, if ready then 90 else 0
@@ -1215,9 +1215,9 @@ function Camp.update(dt: number, inCamp: boolean)
 							continue -- площадка в кадре, а этого зверя не видно
 						end
 						-- Стоит за камерой, в кадр мог бы попасть разве что хвост: такой шагает раз в четыре кадра.
-						-- Соседский дальше 65 studs шагает через кадр.
+						-- Соседский дальше 65 studs шагает через кадр, дальше ещё реже.
 						local seen = Env.camera().CFrame:PointToObjectSpace(p.at.Position)
-						if (frames + i) % 4 ~= 0 and seen.Z > 4 or (frames + i) % 2 ~= 0 and rare == 1 and player ~= Env.player and seen.Magnitude > 65 then
+						if (frames + i) % 4 ~= 0 and seen.Z > 4 or player ~= Env.player and seen.Magnitude > 65 and (frames // rare + i) % (if rare == 1 and seen.Magnitude > 85 then 3 elseif rare == 2 and seen.Magnitude < 110 then 1 else 2) ~= 0 then
 							continue
 						end
 						local dt = p.owed
