@@ -26,7 +26,7 @@ local function shoot(at, dt)
 end
 if not string.find(arg, "home") then
 local s = Sim.new(1, State.data.stats, true)
-s.d, s.v, s.x = Fall.FROM, 64, 9
+s.d, s.v, s.x = Fall.FROM, 64, tonumber(string.match(arg, "x(-?%d+)") or "9")
 for i = 0, 40 do TrackView.update(s.d - 400 + i * 10, i / 30, 1 / 30, s) World.update(1 / 30) end
 for _ = 1, 40 do party:update(1 / 30, s.d, s.x, 0, s.v, 0, "run", s) end
 local tall, away = party:view()

@@ -257,7 +257,7 @@ function Kit.yeti(rig: Rig.Rig, stand: CFrame, p: Pose)
 		if g then
 			for i, name in { "A", "B", "C", "D" } do
 				set("Fingers" .. name .. side, A(0, -FAN[name] * s * clamp(g[i], 0, 1.2), 0) * A(1.1 * g[i], 0, 0))
-				set("Fingers" .. name .. side .. "2", A(0.87 * g[i], 0, 0))
+				set("Fingers" .. name .. side .. "2", A(0.87 * math.min(g[i], 1.1), 0, 0)) -- больше 1.1: палец отогнут назад, торчит
 			end
 			set("FingersT" .. side, A(0, 0, 1.05 * s * g[5]))
 			set("FingersT" .. side .. "2", A(0, 0, 0.35 * s * g[5]))

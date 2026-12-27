@@ -79,6 +79,7 @@ repeat
 			local half = part.Size / 2
 			local low = part.Position.Y - math.abs(part.CFrame.RightVector.Y) * half.X - math.abs(part.CFrame.UpVector.Y) * half.Y - math.abs(part.CFrame.LookVector.Y) * half.Z
 			note("под снегом", part.Name, (if math.abs(part.Position.X) > 34 then 0.8 else 0) - low, t)
+			if (if math.abs(part.Position.X) > 34 then 0.8 else 0) - low > 0.15 then table.insert(jerks, string.format("тонет %s %.2f на %.2f x %.1f корень %.2f", part.Name, (if math.abs(part.Position.X) > 34 then 0.8 else 0) - low, t, part.Position.X, hero.root.Position.Y)) end
 		end
 	end
 	if math.floor(t * N) % 40 == 0 then task.wait() end

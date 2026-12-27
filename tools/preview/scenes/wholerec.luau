@@ -1,5 +1,5 @@
 -- Весь вход на настоящем Main, после tools/promo/trailer/rec.luau: загрузка, начало, погоня, пропасть, дом. wholerec:0-6 секунды записи.
--- old: тело R6, ru, phone, idle: ни одного нажатия, skip: пропуск в каждой сцене, p2: номер площадки, sixty/slow: 60 и 24 кадра в секунду в расчёте.
+-- old: тело R6, ru, phone, idle: ни одного нажатия, skip: пропуск в каждой сцене, p2: номер площадки, cost: цена кадра каждой части против погони, sixty/slow: 60 и 24 кадра в секунду в расчёте.
 local arg = "--ARG"
 local from, to = string.match(arg, "([%d%.]+)%-([%d%.]+)")
 from, to = tonumber(from), tonumber(to)
@@ -47,6 +47,18 @@ Controls.read = function()
 	return { steer = Sim.toward(s, target), jump = jump, nitro = s.energy >= 1, duck = false }
 end
 local out, was, mark = {}, "", 0
+local cost, order = {}, {}
+-- Детали в конусе камеры до 1300 studs: то, что рисует телефон.
+local function count()
+	local cam = WS.CurrentCamera
+	local seen, casts = 0, 0
+	local ty = math.tan(math.rad(cam.FieldOfView / 2)) local tx = ty * env.view.X / env.view.Y
+	for _, p in WS.Live:GetDescendants() do if p:IsA("BasePart") and p.Transparency < 1 then
+		local q, r = cam.CFrame:PointToObjectSpace(p.Position), p.Size.Magnitude / 2
+		if q.Z < r and -q.Z < 1300 + r and math.abs(q.X) < -q.Z * tx + r * 1.5 and math.abs(q.Y) < -q.Z * ty + r * 1.5 then seen += 1 if p.CastShadow then casts += 1 end end
+	end end
+	return seen, casts
+end
 local calc = if string.find(arg, "sixty") then 2 else 1
 local rate = if string.find(arg, "slow") then 24 else FPS
 for i = 0, math.floor(to * rate + 0.5) do
@@ -54,11 +66,24 @@ for i = 0, math.floor(to * rate + 0.5) do
 	local name = if Intro.active then "s" .. Intro.at() elseif RunView.active then (if s and s.d >= Fall.FROM then "конец" else "погоня") else "лагерь"
 	if name ~= was then table.insert(out, name .. "@" .. string.format("%.1f", at)) was, mark = name, at end
 	if skip and at - mark > 1 and at - mark < 1.05 then if Intro.active then Intro.skip() elseif name == "конец" then RunView.hurry() end end
+	local began = os.clock()
 	for _ = 1, calc do tapeClock += 1 / rate / calc _G.Step(1 / rate / calc) end
+	if string.find(arg, "cost") then
+		local c = cost[name]
+		if not c then c = { ms = {}, seen = 0, casts = 0, n = 0, most = 0 } cost[name] = c table.insert(order, name) end
+		table.insert(c.ms, (os.clock() - began) * 1000)
+		if i % 15 == 0 then local a, b = count() c.seen += a c.casts += b c.n += 1 c.most = math.max(c.most, a) end
+	end
 	FxRec.update(1 / rate)
 	if at >= from then snap() end
 	if i % 10 == 0 then task.wait() end
 end
 heard = {}
+for _, name in order do
+	local c, sum = cost[name], 0
+	for _, v in c.ms do sum += v end
+	table.sort(c.ms)
+	table.insert(out, string.format("\n%s | кадр средн %.2f p95 %.2f макс %.1f мс | в кадре %d, больше всего %d, с тенью %d", name, sum / #c.ms, c.ms[math.ceil(#c.ms * 0.95)], c.ms[#c.ms], c.seen / math.max(1, c.n), c.most, c.casts / math.max(1, c.n)))
+end
 print(table.concat(out, " "))
 return tapeOut()

@@ -274,7 +274,7 @@ local function heroAt(self: Home, t: number, sled: CFrame, dt: number)
 				near = ease(self.pat / 0.4) * (1 - ease((self.pat - 1.3) / 0.4))
 			end
 			shape = mix(shape, STOOP, 0.85 * near)
-			root = CF(at.X, floor + d.stand - sink * (0.12 * (1 - stop) + 0.18 * (1 - ease(go / 0.2)) + 0.3 * near) + 0.03 * calm * stop, at.Z) * face2 * A(0.03 * sin(t * 1.7) * stop, 0, 0)
+			root = CF(at.X, floor + d.stand - sink * (0.12 * (1 - stop) + 0.18 * (1 - ease(go / 0.2)) + 0.3 * near) + 0.15 * sin(pi * stop) + 0.03 * calm * stop, at.Z) * face2 * A(0.03 * sin(t * 1.7) * stop, 0, 0)
 			if near > 0 then
 				local p = self.friend
 				local head = if p.rig.nodes and p.rig.nodes.Head then p.rig:node("Head").Position else p.last.Position + V3(0, p.rig.size.Y * 0.8, 0)

@@ -37,13 +37,14 @@ local FAST, UP, G = 68, 56, 105 -- ход на трамплине, толчок 
 local GRAB, CLING = 0.86, 1.14 -- схватил; сани легли на край
 -- Экран и история: { секунда, u, скорость }.
 local FLY = { { 0, 0, 1 }, { 0.3, 0.26, 0.55 }, { 1.05, 0.6, 0.42 }, { 1.55, GRAB, 0.75 }, { 2, CLING, 0.45 }, { 2.5, 1.45, 1 } }
-local BEND = 0.85 -- сколько отгибается палец
+local BEND = 0.95 -- сколько отгибается палец
 local FINGER = { "D", "C", "B" }
 
 ---------------------------------------------------------------------------
 -- Йети
 ---------------------------------------------------------------------------
 local FIST, OPEN = { 0.12, 0.08, 0.08, 0.12, 0.25 }, { 1, 1.05, 1, 0.95, 1 }
+local POPS = { 0.62, 0.68, 0.62 } -- какая доля отгибания прошла, когда палец поддался и встал торчком
 local LEAP = 0.24 -- оттолкнулся
 -- Поза без хватающей руки: она держит поручень сама.
 local AIR: { Kit.Key } = {
@@ -92,7 +93,7 @@ function Fall.new(o: any): Fall
 	local beast = o.beast or { x = -26, lead = 30 } -- откуда бежал хранитель заезда
 	local self = {
 		party = o.party, who = o.who, dress = o.dress, s = o.s, folder = folder, yeti = yeti, K = yeti.scale, beast = beast, t = 0, run = 2 * (LIP - o.s.d) / (v + FAST), from = o.s.d, v0 = v, x0 = o.s.x,
-		n = 0, since = 9, bend = nil :: number?, idle = 0, hang = 0, g = nil :: number?, pressed = false, auto = false, gone = {}, bits = {}, done = false, heard = {},
+		n = 0, since = 9, bend = nil :: number?, idle = 0, hang = 0, grab = nil :: Vector3?, g = nil :: number?, pressed = false, auto = false, gone = {}, bits = {}, done = false, heard = {},
 		view = { p = cam.CFrame.Position, l = (cam.CFrame * CF(0, 0, -40)).Position, f = cam.FieldOfView, r = 0 },
 	}
 	local dice = Random.new(4)
@@ -322,8 +323,9 @@ function Fall.step(self: Fall, dt: number): boolean
 			if mine then
 				local b = if mine <= n then BEND elseif mine == n + 1 then bend else 0
 				local w = b / BEND
+				open += (1.05 + 0.1 * sin(self.hang * 6 + i * 2)) * ease((w - POPS[mine]) / 0.26) + 0.25 * sin(clamp((w - POPS[mine]) / 0.38, 0, 1) * pi)
 				if mine == 2 and w > 0 and w < 1 then -- второй сперва загибается обратно
-					open += 0.35 * sin(w * pi / 0.6) * (if w < 0.6 then 1 else 0) + 0.85 * ease((w - 0.6) / 0.18)
+					open += 0.35 * sin(w * pi / 0.6) * (if w < 0.6 then 1 else 0) + 0.85 * ease((w - 0.55) / 0.18)
 				else
 					open += 0.85 * ease((w - 0.35) / 0.25) + 0.14 * sin(w * 40) * (if w > 0 and w < 0.45 then w else 0)
 				end
@@ -370,7 +372,7 @@ function Fall.step(self: Fall, dt: number): boolean
 			local which = min(n + 1, 3)
 			local now, place = at_(which, if g then 0 else work[which])
 			-- От пальца к пальцу перебирается, а не перескакивает.
-			local go = ease(self.since / (if which == 3 then 0.6 else 0.5))
+			local go = ease(self.since / (if which == 3 then 0.75 else 0.5))
 			if which > 1 and go < 1 then
 				local old, from = at_(which - 1, 0)
 				now, place = mix(old, now, go), from:Lerp(place, go) + V3(0, 0.5 * sin(pi * go), 0)
@@ -378,17 +380,21 @@ function Fall.step(self: Fall, dt: number): boolean
 			shape, root = mix(shape, now, climb), root:Lerp(place, climb)
 			local left = -stood(which).RightVector
 			local hands, feet = climb, 0
-			local grab = tip(min(which, 2))
+			-- Палец вырвался: кисти разлетаются в стороны, к следующему тянутся заново.
+			local rel = if which < 3 then ease((w - POPS[which]) / 0.24) else 1
+			if which < 3 and w < POPS[which] then
+				self.grab = tip(which)
+			end
+			local grab = self.grab or tip(which)
 			if which == 2 then
-				grab = tip(1):Lerp(grab, go) + V3(0, 0.5 * sin(pi * go), 0) + place.LookVector * sin(pi * go)
+				rel = math.max(rel, 1 - go)
 			elseif which == 3 then
-				hands, feet = 1 - ease((self.since - 0.35) / 0.35), go * (0.3 + 0.7 * work[3])
+				hands, feet = 1 - ease((self.since - 0.3) / 0.5), if g then 0 else go * (0.3 + 0.7 * work[3]) * (1 - ease((w - POPS[3]) / 0.3))
 			end
 			if hands > 0 then
-				local off = if which == 3 then ease(self.since / 0.65) else 0 -- отпускает: кисти расходятся в стороны
-				grab += place.LookVector * 1.4 * sin(pi * off)
-				holds.LH = { (grab + left * 0.25):Lerp(place * V3(-2.1, 0.3, -1.5), off), nil, V3(-1, -0.35, 0.3), hands }
-				holds.RH = { (grab - left * 0.35):Lerp(place * V3(2.1, 0.3, -1.5), off), nil, V3(1, -0.35, 0.3), hands }
+				local bow = if which == 3 then ease(self.since / 0.4) else 0 -- локти опускаются
+				holds.LH = { (grab + left * 0.25):Lerp(place * V3(-2.1, 1.1, -1.3), rel), nil, V3(-1, -0.35, 0.3):Lerp(V3(-0.3, -1, 0.2), bow), hands }
+				holds.RH = { (grab - left * 0.35):Lerp(place * V3(2.1, 1.3, -1.2), rel), nil, V3(1, -0.35, 0.3):Lerp(V3(0.3, -1, 0.2), bow), hands }
 			end
 			if feet > 0 then
 				holds.LF, holds.RF = { tip(3) + left * 0.35, nil, nil, feet }, { tip(3) - left * 0.35, nil, nil, feet }
@@ -451,7 +457,7 @@ function Fall.step(self: Fall, dt: number): boolean
 	-- Камера.
 	local look = Fall.look(self, u, d, at, g, n, bend)
 	local a = self.view
-	local k = 1 - math.exp(-dt * (if u < 0 then 3.2 elseif u < CLING then 7 else 4.5))
+	local k = 1 - math.exp(-dt * (if u < 0 then 4 elseif u < CLING then 7 else 4.5))
 	self.view = blend(a, look, k)
 	local w = self.view
 	Kit.camera(w.p, w.l, w.f, self.t, 1, w.r)
@@ -478,7 +484,7 @@ function Fall.look(self: Fall, u: number, d: number, at: CFrame, g: number?, n: 
 	end
 	if u < 0 then
 		-- Из-за саней обходит слева, поверх обочины: йети в это время справа.
-		local out = sled(V3(-31, 15 + 10 * (1 - ease((u + self.run) / 0.5)), 8 - 16 * ease((u + self.run) / 0.7)), V3(0, 5, 2), 66)
+		local out = sled(V3(-31, 15 + 30 * (1 - ease((u + self.run - 0.15) / 0.6)), 8 - 16 * ease((u + self.run) / 0.7)), V3(0, 5, 2), 66)
 		return blend(out, road(V3(-38, 8, 6), V3(0, 9, d - EDGE), 66), ease((u + self.run * 0.5) / (self.run * 0.5)))
 	elseif g then
 		return blend(sled(V3(-9, 16, 3), V3(5, -10, 20), 66), sled(V3(-9, 15, 5), V3(5, -40, 30), 64), ease((g - 0.2) / 1))
@@ -486,11 +492,11 @@ function Fall.look(self: Fall, u: number, d: number, at: CFrame, g: number?, n: 
 		return road(V3(-38 + 6 * ease(u), 6, 8 + 40 * ease(u / 0.9)), V3(0, 11 - 8 * ease((u - 0.5) / 0.5), clamp(d - EDGE - 8, 0, LONG)), 66, 0.05)
 	elseif self.t - self.run < 2.7 then
 		return sled(V3(-27, 7, 1), V3(0, -0.5, 9), 64, 0.07)
-	elseif n == 0 and bend < BEND * 0.5 then
-		return sled(V3(-8, 12.8, -1.5), V3(0.8, 7.8, 6.6), 52) -- лицо и руки на пальце, за спиной пропасть
 	end
-	-- Сверху над лапой: он у пальцев справа, впереди упряжка, и видно, кто как уходит.
-	return sled(V3(-11 + n, 20, 12), V3(8, 1 + 1.6 * n, -9), 70)
+	-- Слева у самых пальцев: лицо, руки, за ними пропасть. Палец поддался: взгляд уходит вперёд, на зверя, который сорвался с постромки.
+	local near = sled(V3(-10 - 0.6 * n, 14, 2 + 0.8 * n), V3(0.6 - 1.1 * n, 7.7, 6.4), 46)
+	local far = sled(V3(-11, 17, 11), V3(3, 5 + 1.6 * n, -6), 64)
+	return blend(near, far, if bend > 0 then ease((bend / BEND - 0.8) / 0.2) elseif n > 0 then 1 - ease((self.since - 0.75) / 0.4) else 0)
 end
 
 function Fall.press(self: Fall)

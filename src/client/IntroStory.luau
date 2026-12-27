@@ -446,7 +446,7 @@ local function person(c: Cast, q: number, K: number, h: Heist.State?): CFrame
 				holds.RF = { was.RF[1], was.RF[2], nil, 1 - ease((q + 7.13) / 0.16) }
 				holds.LF = { was.LF[1], was.LF[2], nil, 1 - ease((q + 7.05) / 0.18) }
 			end
-			local run = Double.run((at - track(FLEE, -7.15)).Magnitude / 15)
+			local run = Double.run((at - track(FLEE, -7.15)).Magnitude / 19)
 			run.arm, run.folds, run.wide = { 1.3, 1.3 }, { 0.6, 0.6 }, { 0.3, 0.3 }
 			local off = ease((q + 7.15) / 0.25)
 			shape = mix(mix(Heist.CARRY, flat(run), off), DIVE, down)
