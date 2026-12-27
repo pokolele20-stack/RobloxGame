@@ -379,7 +379,7 @@ local function newSide(services, client)
 				for _, name in { "Triggered", "MouseClick" } do
 					text = string.gsub(text, "(%b())%." .. name .. ":Connect%(", "__t.on(%1, \"" .. name .. "\"):Connect(")
 				end
-				side.count += if source.Name ~= "Ui" then select(2, string.gsub(text, "Ui%.button%(", "")) else 0
+				side.count += if source.Name ~= "Ui" then select(2, string.gsub(string.gsub(text, "Ui%.sure%(", "Ui.button("), "Ui%.button%(", "")) else 0
 				if string.find(text, "%.Activated:") or string.find(text, "MouseButton1Click") then
 					check("нажатие в " .. source.Name .. " проверка не видит", false)
 				end
@@ -3325,6 +3325,64 @@ local function pair()
 		end
 		return `{own} {copies}`
 	end
+	local wheel = nil
+	local function together(name)
+		friend.heard = {}
+		ahead += 700
+		task.wait(1)
+		press(till(function() return find(friend.DisplayName, C.gui.Camp) end))
+		press(till(function() return find(L.t("pair_ask"), C.gui.Duel) end))
+		till(function() return heard("Duel.Invite") end)
+		C.sim = nil
+		C.speed = 2
+		says("Duel.Answer", true, 1)
+		till(function() return heard("Pair.Start") end)
+		says("Pair.Ready")
+		check(name .. ": едем", till(function() return heard("Pair.Go") and C.sim and C.sim.t > 3 end, 12), screenNow())
+		C.speed = 1
+	end
+	if HALF == 7 then
+		-- Седьмая часть. Смена мест на горке: я отдаю поводья, друг рулит, потом бросает, и я снова за рулём.
+		together("смена мест")
+		local top = server.require(RS.Shared.Hills).list[1]
+		local RunsS, PV = server.require(G.Runs), C.mod("PairView")
+		local function button() local o = on("Swap", "Swap") return if o and o.Parent.Visible then o else nil end
+		check("смена мест: на ровном месте кнопки нет", not button())
+		bend(function(s) s.d, s.lead, s.ghost, s.wild, s.giant, s.chunks = top.from + 5, 100, 1e9, nil, nil, {} s.foe, s.foeAt, s.giantNext, s.wildNext = nil, nil, 0, 1e6 end) -- звери и глыбы случайны, у горки им не место
+		tap("смена мест: позвать", till(button), function() return heard("Pair.Swap") ~= nil and find(L.t("swap_wait"), C.gui.Swap) end, 2)
+		check("смена мест: один не решает", C.sim.swap == nil)
+		says("Pair.Ask")
+		check("смена мест: летим", till(function() return C.mod("Swap").flying() end, 9) and not button(), screenNow())
+		check("смена мест: рулит друг", till(function() return PV.active and not PV.drive end, 9) and player:GetAttribute("Rides") == friend.UserId, screenNow())
+		local copy, line, part = SimS.copy(RunsS.sim(player)), TapeS.new(), 0
+		for _, h in friend.heard do if h[1] == "Pair.Tape" then part = h[2] end end
+		line.part = part + 1
+		wheel = line
+		task.spawn(function()
+			local last = os.clock()
+			while wheel == line do
+				task.wait()
+				while last < os.clock() do
+					last += 1 / 60
+					TapeS.ride(copy, TapeS.write(line, 1 / 60, 1 / 60, { steer = SimS.toward(copy, 18), jump = false, nitro = false }))
+					if TapeS.full(line, true) then says("Pair.Drive", TapeS.cut(line, copy)) end
+				end
+			end
+		end)
+		local spotD = C.sim.d
+		check("смена мест: кнопок каюра нет", till(function() return on("Pair", "Throw") and on("Pair", "Throw").Visible end) and not shows(L.t("nitro"), "Ride") and not shows(L.t("jump"), "Ride"), screenNow())
+		check("смена мест: друг меня везёт", till(function() return C.sim.d > spotD + 150 and math.abs(C.sim.x - 18) < 3 end, 8), `{C.sim.d - spotD} {C.sim.x}`)
+		tap("смена мест: я кидаю", on("Pair", "Throw"), function() return heard("Pair.Thrown") end)
+		wheel = nil
+		says("Pair.Leave")
+		check("смена мест: друг вышел, руль у меня", till(function() return PV.drive and not PV.friend() and shows(L.t("jump"), "Ride") end, 5) and heard("Pair.End") ~= nil and player:GetAttribute("Rides") == nil, screenNow())
+		spotD = C.sim.d
+		check("смена мест: еду сам", till(function() return C.sim.d > spotD + 100 end, 5) and RunsS.sim(player) ~= nil and till(function() return RunsS.sim(player).d > spotD end), C.sim.d - spotD)
+		hopOff("после смены мест")
+		tap("после смены мест: в лагерь", till(function() return find(L.t("camp"), C.gui.Over) end, 6), function() return not sheet() and go() end)
+		friend.Character:Destroy()
+		return
+	end
 	local Hop = C.mod("Hop")
 	if HALF == 4 then -- вторая половина идёт шестой частью: заезд до поимки длится сколько повезёт, и вместе они не влезают в пять минут облака
 		-- Я каюр.
@@ -3520,21 +3578,6 @@ local function pair()
 	tap("прыжок друга: сдаться", till(function() return find(L.t("give_up"), C.gui.Over) end, 8), function() return not RunView.active and find(L.t("camp"), C.gui.Over) end, 6)
 	tap("прыжок друга: в лагерь", till(function() return find(L.t("camp"), C.gui.Over) end), function() return not sheet() and go() end)
 	-- Друг сам прыгает с саней и посреди прыжка выходит из игры, а я еду дальше и потом спрыгиваю тоже.
-	local function together(name)
-		friend.heard = {}
-		ahead += 700
-		task.wait(1)
-		press(till(function() return find(friend.DisplayName, C.gui.Camp) end))
-		press(till(function() return find(L.t("pair_ask"), C.gui.Duel) end))
-		till(function() return heard("Duel.Invite") end)
-		C.sim = nil
-		C.speed = 2
-		says("Duel.Answer", true, 1)
-		till(function() return heard("Pair.Start") end)
-		says("Pair.Ready")
-		check(name .. ": едем", till(function() return heard("Pair.Go") and C.sim and C.sim.t > 3 end, 12), screenNow())
-		C.speed = 1
-	end
 	together("вдвоём")
 	hopOff("вдвоём")
 	check("вдвоём: итог обоим", till(function() return heard("Pair.End") end, 4) and heard("Pair.End").coins > 0, heard("Pair.End") and heard("Pair.End").distance)
@@ -3575,7 +3618,7 @@ local ok, err = pcall(function()
 		duel()
 		drill()
 		admin()
-	elseif HALF == 4 or HALF == 6 then
+	elseif HALF == 4 or HALF == 6 or HALF == 7 then
 		pair()
 	elseif HALF == 5 then
 		data.Settings.g_done = true -- обучение в лагере пройдено: без этого кнопка зелий спрятана

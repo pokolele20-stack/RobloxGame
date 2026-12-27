@@ -17,7 +17,8 @@ Hot.CHANCE, Hot.DAY = 0.5, 2 -- вероятность на заезд вдво�
 Hot.random = Random.new()
 Hot.HOLD = 0.6 -- раньше этого после толчка друг поймать не мог: он ещё не видел, что яйцо подлетело
 
-type Side = { driver: Player, guest: Player, egg: Egg3.Spec?, caught: number, given: boolean }
+-- wheel: кто рулит сейчас, ему и вписывать ответ в ленту. Держит яйцо другой.
+type Side = { driver: Player, guest: Player, wheel: Player, egg: Egg3.Spec?, caught: number, given: boolean }
 
 local function today(): number
 	return math.floor(os.time() / 86400)
@@ -55,7 +56,7 @@ function Hot.hand(side: Side, ok: boolean)
 	side.caught = egg.outs
 	local kind = if ok then Egg3.CATCH else Egg3.DROP
 	if Runs.help(side.driver, kind) then
-		Push("Pair.Help"):Fire(side.driver, kind)
+		Push("Pair.Help"):Fire(side.wheel, kind)
 	end
 end
 

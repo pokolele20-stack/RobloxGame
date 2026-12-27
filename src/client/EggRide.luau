@@ -78,7 +78,7 @@ local MAIN = 1.35 -- большая дуга, секунд
 type Key = { any } -- время, место
 type Me = { flash: Part?, chase: { t: number, at: Vector3, v: Vector3 }?,
 	-- mode: wait ждёт, roll катится, grab подхватил, hold везёт, air летит, catch поймал, lost упустил, tail друг уже сидит, а хранитель ещё занят, fell хранитель прыгнул на сани, друг выронил яйцо, hatch вылупляется, over всё.
-	spec: Rules.Spec, drive: boolean, shell: Shell.Shell?, mode: string, t: number, k: number, clock: number, side: number, half: number, rise: number, -- k: ход времени, half: половина ширины саней, rise: высота сиденья
+	spec: Rules.Spec, drive: boolean, shell: Shell.Shell?, mode: string, t: number, k: number, clock: number, side: number, half: number, rise: number, pal: { number }, own: number, -- k: ход времени, half: половина ширины саней, rise: высота сиденья
 	at: Vector3, turn: CFrame, press: number, from: Vector3, spun: CFrame, seat: CFrame?, was: CFrame?, deck: CFrame?, gone: number?, cling: boolean?, rel: Vector3?, relV: Vector3?, c: any, body: { number }, vel: { number }, wide: number, did: { [string]: boolean },
 	ct: number, tight: number, shaken: number, slid: number, hop: number, mouth: CFrame?, -- в руках: место в круге, насколько прижал, насколько выскользнуло и куда
 	way: number, how: number, x0: number, hops: { number }, arc: number, pressed: boolean, sure: boolean, deaf: number, free: any, -- в воздухе и на дороге
@@ -346,6 +346,16 @@ function M.glance(): (number, number)
 end
 -- Каюр радуется вместе с другом, когда питомца поднимают над головой.
 -- Кто правит санями: скользкий зверёк уходит к нему в руки.
+-- Поменялись местами (Swap): за рулём теперь я или уже не я.
+function M.turn(drive: boolean)
+	if me then
+		me.drive = drive
+	end
+end
+-- Насколько друг уже встал к яйцу: 0 сидит как обычно.
+function M.sunk(): number
+	return if me then ease(me.sunk) else 0
+end
 function M.crew(mate: any)
 	if me then
 		me.mate = mate
@@ -372,10 +382,15 @@ local function pace(m: Me, dt: number)
 	m.k += (to - m.k) * (1 - exp(-dt * (if to < m.k then 26 else 9)))
 end
 
+-- Место друга без поправки под посадку этих саней (Seats): вся сцена снята от него.
+local function bench(party: any): Vector3
+	return party.hind - V3(0, party.fit.pal[1], party.fit.pal[2])
+end
 -- Дорога у сиденья друга: выровнена, без качки саней. Лицом назад, как друг.
 local function roadAt(s: any, party: any, m: Me): CFrame
-	local d = s.d - party.hind.Z
-	return Path.frame(d, s.x + party.hind.X, 0) * CFrame.new(0, m.rise, 0) * A(0, pi, 0)
+	local hind = bench(party)
+	local d = s.d - hind.Z
+	return Path.frame(d, s.x + hind.X, 0) * CFrame.new(0, m.rise, 0) * A(0, pi, 0)
 end
 
 -- Ладони на скорлупе: кисть подходит с той стороны, где локоть, и ложится плашмя.
@@ -486,7 +501,7 @@ end
 local function rolling(m: Me, s: any, party: any): (Vector3, CFrame)
 	local t = m.t
 	local r = Rules.ROLL - t
-	local d = s.d - party.hind.Z + Rules.gap(t)
+	local d = s.d - bench(party).Z + Rules.gap(t)
 	local lane = m.spec.lane * Balance.LANE
 	-- Упряжка шире саней: яйцо обкатывает её и у самых саней подваливает к борту.
 	local x = lane + m.side * max(Rules.SIDE, m.wide)
@@ -893,10 +908,10 @@ local function shift(m: Me, dt: number, want: { number }): CFrame
 	return CFrame.new(b[1], b[2], b[3]) * A(0, b[4], 0) * A(0, 0, b[5])
 end
 
--- Сиденье друга, поправленное под задок этих саней.
+-- Сиденье друга, поправленное под задок этих саней: вместо поправки обычной посадки, сколько её сейчас осталось (own).
 local function nested(m: Me?, root: CFrame): CFrame
 	local k = if m then ease(m.sunk) else 0
-	return if m and k > 0 then root * CFrame.new(0, m.nest[1] * k, m.nest[2] * k) else root
+	return if m and k > 0 then root * CFrame.new(0, (m.nest[1] - m.pal[1] * m.own) * k, (m.nest[2] + m.pal[2] * m.own) * k) else root
 end
 -- Голова и грудь отодвигают яйцо от себя: у каждого тела они свои.
 local function aside(m: Me, d: any, chest: CFrame, head: CFrame, extra: { any }?): Vector3
@@ -1894,7 +1909,7 @@ function M.event(kind: string, value: any, s: any, party: any)
 		gift = nil
 		m.shell = Shell.new(Eggs.forZone(m.spec.zone))
 		m.at, m.turn = Path.frame(s.d + Rules.FAR, m.side * 34, R).Position, CFrame.identity
-		m.rise = party:hindFrame().Position.Y - Path.frame(s.d - party.hind.Z, 0).Position.Y - s.y
+		m.rise = (party.frame * bench(party)).Y - Path.frame(s.d - bench(party).Z, 0).Position.Y - s.y
 		set(m, "roll")
 		Sound.play("wild", 1.2, 0.6)
 	elseif not m.shell then
@@ -2165,7 +2180,7 @@ function M.step(dt: number, s: any, party: any, free: boolean)
 			loose(m, s, dt)
 			local rig = Guard.rig
 			local front = if rig then Path.frame(Guard.d, 0):PointToObjectSpace(m.at).Z else 0 -- отрицательно: яйцо ещё впереди него
-			if rig and free and -front < Fate.reach(rig) then
+			if rig and free and not Guard.act and -front < Fate.reach(rig) then
 				Fate.start(rig, sh, m.at, m.turn, m.free.v)
 			elseif not rig or not free and m.t > 1 or front > 20 or m.t > 6 then
 				Shell.destroy(sh)
@@ -2193,6 +2208,7 @@ function M.sit(dt: number, s: any, party: any, root: CFrame)
 		local leave = m.mode == "lost" and m.t > 2.3 or m.mode == "tail" or m.mode == "over" or m.mode == "fell" or m.mode == "hatch" and m.t > Rules.FILM - 0.6
 		m.sunk = clamp(m.sunk + (if m.mode == "wait" or leave or m.mode == "roll" and m.t < 0.3 then -1 else 1) * dt * m.k * (if m.mode == "roll" then 6 else 2.5), 0, 1) -- пока сидит сам, гнездо его не поднимает: иначе в миг перехода он подскочит
 		party.tuck = ease(m.sunk)
+		m.own = party.own or 1 -- ловит хранитель: обычная посадка уходит сама (PairView)
 		root = nested(m, root)
 		m.was, m.seat = m.seat, root
 		m.deck = nested(m, party:hindFrame() * CFrame.Angles(0, pi, 0)) -- то же место, но без покачивания друга
@@ -2286,7 +2302,7 @@ function M.view(dt: number, s: any, party: any, at: CFrame, fov: number): (CFram
 		return at, fov
 	end
 	m.calm += (s.x - m.calm) * (if m.cam <= 0 then 1 else 1 - exp(-dt * 28))
-	local home = Path.frame(s.d - party.hind.Z, m.calm + party.hind.X, m.rise + 0.7 * s.y)
+	local home = Path.frame(s.d - bench(party).Z, m.calm + party.hind.X, m.rise + 0.7 * s.y)
 	local eye, look, angle = shot(m, home:PointToObjectSpace(m.at), home)
 	if m.drive and m.mode ~= "hatch" then
 		eye = nil -- каюр в пути видит дорогу
@@ -2361,7 +2377,7 @@ function M.begin(spec: Rules.Spec, drive: boolean, s: any, party: any)
 	end
 	local nest = SEAT[party.sled.id] or SEAT.sled_start
 	me = {
-		spec = spec, drive = drive, shell = nil, mode = "wait", t = 0, k = 1, clock = 0, side = spec.side, half = nest[5] + 0.35, rise = party.hind.Y,
+		spec = spec, drive = drive, shell = nil, mode = "wait", t = 0, k = 1, clock = 0, side = spec.side, half = nest[5] + 0.35, rise = bench(party).Y, pal = party.fit.pal, own = 1,
 		at = Vector3.zero, turn = CFrame.identity, press = 0, from = Vector3.zero, spun = CFrame.identity, seat = nil, was = nil, deck = nil, c = { t = 0, dt = 0, mark = {}, stiff = true }, body = { 0, 0, 0, 0, 0 }, vel = { 0, 0, 0, 0, 0 }, wide = min(wide + R + 0.4, 8.2), did = {},
 		ct = 0, tight = 0, shaken = 0, slid = 1, hop = -1, mouth = nil,
 		way = 1, how = 1, x0 = 0, hops = {}, arc = 0, pressed = false, sure = false, deaf = 0, free = nil,

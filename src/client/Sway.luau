@@ -60,6 +60,8 @@ function Sway.driver(r: DuelRider.Rider, b: Body, dt: number, s: Sled, party: an
 	local p: { [string]: number }
 	local wave, low = 0, 0
 	local back = m.back or 0
+	local f: { number } = party.fit.rider
+	local near = if m.pose or s.y > 0.8 then 0 elseif party.drop then clamp(1 - 1.2 * Sway.float(party.drop), 0, 1) else 1 -- в воздухе борта не мешают
 	if m.pose then
 		p = m.pose
 	elseif m.hug > 0.1 then
@@ -76,9 +78,10 @@ function Sway.driver(r: DuelRider.Rider, b: Body, dt: number, s: Sled, party: an
 		local u = party.drop
 		local w = r.t * 13
 		if u < 0 then
-			p = { lean = -0.28, arm = 1.25, fold = 0.75, neck = 0.25, hip = 1.3, knee = 0.7 }
+			p = { lean = -0.28, arm = 1.25, fold = 0.75, neck = 0.25, hip = 1.45 }
 		elseif u < 0.8 then
-			p = { lean = -0.4, arm = 2.45 + 0.25 * sin(w * 1.3), fold = 0.15, splay = 0.45 + 0.12 * sin(w), hip = 0.75 + 0.35 * sin(w), knee = 1.2 - 0.3 * sin(w), neck = -0.1, turn = 0.15 * sin(w * 0.5) }
+			local up = clamp(Sway.float(u) - 0.5, 0, 1) -- сначала оторвался от лавки, потом болтает ногами
+			p = { lean = -0.4, arm = 2.45 + 0.25 * sin(w * 1.3), fold = 0.15, splay = 0.45 + 0.12 * sin(w), hip = 1.5 - (0.75 - 0.35 * sin(w)) * up, knee = 1.4 - (0.2 + 0.3 * sin(w)) * up, neck = -0.1, turn = 0.15 * sin(w * 0.5) }
 		elseif u < 1 then
 			p = { lean = 0.1, arm = 1.6, fold = 0.5, splay = 0.2, hip = 1.45, knee = 1.0, neck = 0.1 }
 		else
@@ -113,6 +116,11 @@ function Sway.driver(r: DuelRider.Rider, b: Body, dt: number, s: Sled, party: an
 		p.splay = 0.05 + 0.75 * back
 		p.lean = -0.1
 	end
+	if near > 0 then
+		for i, name in { "hip", "knee", "arm", "fold", "splay" } do
+			p[name] = (p[name] or DuelRider.SIT[name]) + near * f[i + 2]
+		end
+	end
 	local peek = m.peek or 0
 	if peek > 0 and not m.pose then
 		-- Плечи развёрнуты к другу, вожжи у пояса: лицо открыто.
@@ -126,8 +134,11 @@ function Sway.driver(r: DuelRider.Rider, b: Body, dt: number, s: Sled, party: an
 		p.splay = 0.05 + (if wave > 0 then 0.75 else 0.2) * peek
 		p.neck = -0.12 * peek
 	end
+	-- Поймали: сцена хранителя ведёт каюра от общего места, посадка своих саней плавно уходит.
+	party.own = if m.at then (party.own or 1) * exp(-14 * dt) else 1
+	local own: number = party.own
 	local roll = clamp(a, -0.5, 0.5) - 0.16 * back * (m.side or 1)
-	DuelRider.sit(r, dt, party:seatFrame() * (m.at or CFrame.identity) * CFrame.new(0, -0.4 - low, -1.5 - 0.4 * m.hug) * A(0, 0, roll), p, wave)
+	DuelRider.sit(r, dt, party:seatFrame() * (m.at or CFrame.identity) * CFrame.new(0, own * f[1] - 0.4 - low, own * f[2] - 1.5 - 0.4 * m.hug) * A(0, 0, roll), p, wave)
 end
 
 -- Сам игрок в санях не виден: вместо него дублёр, которого можно согнуть как угодно. Соседи видят настоящего.

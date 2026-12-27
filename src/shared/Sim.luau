@@ -16,7 +16,8 @@ local Lesson = require(script.Parent.Lesson)
 -- help: куда попал снежок пассажира (Pair): 1 в хранителя, 2 ему в морду, 3 в дикого зверя. 4: пассажир сам прыгнул на хранителя. 5 и 6: поймал горячее яйцо или упустил (Egg3). 7, 8: отбил глыбу вбок или точно в морду, 9: пассажира больше нет (Foe).
 -- quit: каюр спрыгнул с саней, заезд окончен.
 -- steer: перескочить на полосу влево (-1) или вправо (1), duck: пригнуться, в прыжке это быстро вниз.
-export type Input = { steer: number, duck: boolean?, jump: boolean, nitro: boolean, revive: boolean?, gift: boolean?, help: number?, quit: boolean? }
+-- swap: 1 на этой горке каюр и друг меняются местами, 2 поводья подхватил тот, кто остался: обмена не будет, а сани полторы секунды ни за что не цепляются.
+export type Input = { steer: number, duck: boolean?, jump: boolean, nitro: boolean, revive: boolean?, gift: boolean?, help: number?, quit: boolean?, swap: number? }
 export type Event = { kind: string, item: Track.Item?, value: number? }
 -- Погоня за диким зверем: zone — чей, x — где бежит, gap — на сколько впереди, meter — насколько приручён.
 export type Chase = { zone: number, pet: string, x: number, gap: number, meter: number, t: number, phase: number, rarity: number }
@@ -36,6 +37,7 @@ export type State = {
 	nearCount: number, smashCount: number, crashes: number, -- crashes: сколько раз врезался и потерял скорость
 	giant: Strike.Live?, giantNext: number, grace: number, -- кто сейчас бьёт и кто следующий. 0: великанов в этом заезде нет. grace: сколько ещё после удара хранитель не ловит
 	cue: { [number]: number }, live: { Track.Item }, vine: number, low: boolean, -- когда какое препятствие проснулось, какие сейчас живут, сколько ещё держит лоза, невесомость
+	swap: number?, hands: number, -- на какой горке меняются местами и сколько раз руль уже перешёл
 	aid: number, dazed: number, -- на сколько хранитель ещё отстанет от снежков пассажира и сколько из них уже попало
 	egg3: Egg3.Egg?, egg3at: Egg3.Spec?, hatched: Egg3.Spec?, -- горячее яйцо: что с ним сейчас, где оно ждёт на трассе и довезли ли
 	foe: Foe.Foe?, foeAt: number?, foeSet: boolean, foeId: number, -- глыба хранителя: какая летит, где следующая (nil: едут не вдвоём), выбрано ли место
@@ -92,7 +94,7 @@ function S.new(seed: number, stats: Balance.RunStats, intro: boolean?, done: { n
 		shields = stats.shields, coins = 0, coinCount = 0, eggs = {}, combo = 0,
 		nearCount = 0, smashCount = 0, crashes = 0, revives = 0, ghost = 0, held = 0, air = false, fly = false, caught = false, done = false, quit = false, zone = home or 1,
 		giant = nil, giantNext = if intro or calm then 0 else 1, grace = 0,
-		aid = 0, dazed = 0, foe = nil, foeAt = nil, foeSet = false, foeId = 0,
+		aid = 0, dazed = 0, swap = nil, hands = 0, foe = nil, foeAt = nil, foeSet = false, foeId = 0,
 		cue = {}, live = {}, vine = 0, low = false,
 		learn = if learn and not intro then table.clone(learn) else {}, learned = {}, lesson = nil, plans = {}, scout = math.floor(from / Track.CHUNK), mild = false,
 		taken = {}, near = {}, chunks = {},
@@ -107,6 +109,30 @@ function S.new(seed: number, stats: Balance.RunStats, intro: boolean?, done: { n
 	end
 	S.school(s, {})
 	return s
+end
+
+-- Полная копия заезда: дальше обе едут порознь.
+function S.copy(s: State): State
+	local seen: { [any]: any } = {}
+	local function copy(v: any): any
+		if type(v) ~= "table" then
+			return v
+		elseif not seen[v] then
+			local new = {}
+			seen[v] = new
+			for k, x in v do
+				new[k] = copy(x)
+			end
+		end
+		return seen[v]
+	end
+	return copy(s)
+end
+
+-- Можно ли на этой горке поменяться местами: до обрыва и пока ничего другого не происходит.
+function S.canSwap(s: State): boolean
+	local h = if s.race or s.intro then nil else Hills.at(s.d)
+	return h ~= nil and s.d < h.lip and not (s.swap or s.foe or s.egg3 or s.lesson or s.wild or s.giant or s.air or s.caught or s.done or s.quit)
 end
 
 function S.chunk(s: State, index: number): { Track.Item }
@@ -222,7 +248,7 @@ function S.school(s: State, events: { Event })
 	local plan = s.plans[1]
 	if not l and plan and s.d > plan.from - math.max(s.v, s.stats.cruise * 0.9) * Lesson.LEAD then
 		table.remove(s.plans, 1)
-		if not s.giant and not s.wild and not s.foe and not s.egg3 then
+		if not s.giant and not s.wild and not s.foe and not s.swap and not s.egg3 then
 			S.teach(s, plan, events)
 		end
 	elseif l then
@@ -239,6 +265,10 @@ function S.teach(s: State, plan: Lesson.Plan, events: { Event })
 		s.lesson = { id = plan.id, from = plan.from, to = plan.to, first = n == 0, hit = false, void = false }
 		table.insert(events, { kind = "lesson" })
 	end
+end
+-- Руль перешёл к другому: уроки были для хозяина, в этом заезде их больше нет.
+function S.dismiss(s: State)
+	s.learn, s.lesson, s.plans = {}, nil, {}
 end
 function S.taught(s: State, events: { Event })
 	local l = s.lesson :: Lesson.Lesson
@@ -310,6 +340,12 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	if input.help then
 		S.help(s, input.help, events)
 	end
+	if input.swap == 1 and S.canSwap(s) then
+		s.swap = (Hills.at(s.d) :: Hills.Hill).id
+	elseif input.swap then
+		s.swap, s.ghost = nil, math.max(s.ghost, S.SAFE)
+		S.dismiss(s)
+	end
 	Egg3.tie(s, input)
 	s.t += dt
 	s.ghost = math.max(0, s.ghost - dt)
@@ -350,6 +386,12 @@ function S.step(s: State, dt: number, input: Input): { Event }
 		for i, at in { hill.a, hill.lip, hill.land } do
 			if before < at and s.d >= at then
 				table.insert(events, { kind = HILL[i], value = hill.id })
+				if at == hill.land and s.swap then -- коснулись земли: с этого шага рулит другой
+					s.swap = nil
+					s.hands += 1
+					S.dismiss(s)
+					table.insert(events, { kind = "hand" })
+				end
 			end
 		end
 	end
@@ -372,7 +414,7 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	end
 
 	-- Прыжок.
-	if input.jump and not s.air and (s.race or not Hills.flying(s.d)) then
+	if input.jump and not s.air and not s.swap and (s.race or not Hills.flying(s.d)) then
 		s.air = true
 		s.duck = 0
 		s.vy = 44
@@ -446,7 +488,7 @@ function S.step(s: State, dt: number, input: Input): { Event }
 			s.lead = 0 -- на стене и в воздухе не ловит: дождётся ровной дороги
 		elseif s.lead <= 0 and s.ghost <= 0 then
 			s.lead = 0
-			s.caught = true
+			s.caught, s.swap = true, nil
 			s.foe = nil
 			S.clear(s, S.ROOM.caught)
 			table.insert(events, { kind = "caught" })

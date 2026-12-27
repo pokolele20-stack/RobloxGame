@@ -8,12 +8,16 @@ local KEYS = { "hip", "knee", "arm", "fold", "splay", "lean", "neck", "turn", "t
 export type Rider = { d: Double.Double, at: { [string]: number }, v: { [string]: number }, t: number }
 
 -- Чем занят: числа позы. Сидя ноги вперёд, руки на поручне.
-local SIT = { hip = 1.5, knee = 1.4, arm = 1.1, fold = 0.35, splay = 0.05, lean = 0.05, neck = 0, turn = 0, tip = 0, twist = 0, skew = 0 } -- skew: левая рука вперёд, правая назад
+local SIT: { [string]: number } = { hip = 1.5, knee = 1.4, arm = 1.1, fold = 0.35, splay = 0.05, lean = 0.05, neck = 0, turn = 0, tip = 0, twist = 0, skew = 0 } -- skew: левая рука вперёд, правая назад
 local STAND = { hip = 0, knee = 0, arm = 0.08, fold = 0.15, splay = 0.1, lean = 0, neck = 0, turn = 0, tip = 0, twist = 0, skew = 0 }
 
 function Rider.new(who: Model?): Rider?
 	local d = Double.cast(who)
 	return if d then { d = d, at = table.clone(SIT), v = {}, t = math.random() * 9 } else nil
+end
+-- Готовый дублёр садится за руль.
+function Rider.of(d: Double.Double): Rider
+	return { d = d, at = table.clone(SIT), v = {}, t = math.random() * 9 }
 end
 function Rider.destroy(r: Rider)
 	Double.destroy(r.d)
@@ -51,5 +55,7 @@ function Rider.stand(r: Rider, dt: number, at: CFrame, want: { [string]: number 
 	Double.mode(r.d, "stand", dt)
 	Double.act(r.d, at, pose(r, (wave or 0) * math.sin(r.t * 11), hop or 0))
 end
+
+Rider.SIT = SIT
 
 return Rider

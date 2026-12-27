@@ -10,6 +10,8 @@ mods['DuelGhost'] = re.sub(r'Shared:WaitForChild\(("\w+")\)', r'\1', re.sub(r'^l
 mods['PairTape'] = re.sub(r'Shared:WaitForChild\(("\w+")\)', r'\1', re.sub(r'^local (ReplicatedStorage|Shared) = .*\n', '', (root/'src/client/PairTape.luau').read_text(), flags=re.M))
 # Походка: чистый счёт позы, Vector3 и CFrame ей подставляет Cf.
 mods['Gait'] = (root/'src/client/Gait.luau').read_text()
+mods['SwapAct'] = (root/'src/client/SwapAct.luau').read_text()
+mods['SwapMoves'] = (root/'src/client/SwapMoves.luau').read_text()
 mods['Cf'] = (root/'tools/test/cf.luau').read_text()
 mods['Pilot'] = (root/'tools/test/pilot.luau').read_text()
 mods['Racer'] = (root/'tools/test/racer.luau').read_text()
