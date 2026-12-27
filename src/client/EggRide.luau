@@ -666,7 +666,7 @@ local function stand(m: Me, root: CFrame)
 		return
 	end
 	local last = if m.how == 1 then 0.94 elseif m.how == 2 then 1 else 0.92
-	local late = if m.how == 2 then 0.27 elseif m.how == 3 then 0.21 else 0.17 -- вторая стопа ждёт, пока таз опустится
+	local late = if m.how == 2 then 0.27 elseif m.how == 3 then 0.35 else 0.17 -- вторая стопа ждёт, пока таз опустится
 	if m.how < 4 and (m.mode == "air" and m.arc > 0.42 or m.mode == "catch" and m.t < last + late) then
 		for i, limb in { "LF", "RF" } do
 			local knee = m.how == 3 and (i == 1) == (m.way > 0) and (m.mode == "air" and m.arc > 0.72 or m.mode == "catch" and m.t < 0.5) -- этим коленом он отбивает
