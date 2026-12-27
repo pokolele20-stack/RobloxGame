@@ -613,6 +613,21 @@ local function carrying(m: Me): Hold
 	return { at = LAP + V3(0, -0.02, 0.1 * gate(q, 0, 1.1, 0.2, 0.25)), pose = pose, left = if q > 1.12 then "side" else "elbow", right = if q > 1.12 then "side" else "elbow", tilt = 0.05 * sin(t * 14) }
 end
 
+-- Опоры, подобранные под эти сани: с полными руками он ни кадра не висит в воздухе. Пока одна стопа переступает, другая уже держит.
+local function propped(m: Me, side: number, put: (string, string, Vector3, number, number?, Vector3?) -> ()): boolean
+	local out = m.how == 4 and (m.mode == "air" or m.mode == "catch") -- ловит за бортом
+	local own = m.berth and (if m.mode == "roll" or m.mode == "grab" then m.berth.prop elseif out then m.berth.prop4 else nil)
+	local t = if m.mode == "roll" then m.t - Rules.ROLL elseif m.mode == "air" then m.t - flight(m) else m.t
+	if not own or t < own[1][2] or not m.c.pal.knees then
+		return false
+	end
+	for i, p in own do
+		if t >= p[2] and t < p[3] then
+			put(if (p[1] == "near") == (side < 0) then "LF" else "RF", "prop" .. i, over(side, p[4]), p[6] or 0.2, p[7] or 0.2, over(side, p[5]))
+		end
+	end
+	return true
+end
 -- Ноги на санях. Для ловли над головой вскакивает на уступ задка, для хвата одна остаётся на уступе, другая упирается в борт.
 local function stand(m: Me, root: CFrame)
 	local c, side = m.c, -m.side
@@ -620,7 +635,7 @@ local function stand(m: Me, root: CFrame)
 		if not c.pal.knees and string.sub(key, 1, 3) == "far" and (key ~= "far0.3" or m.mode ~= "grab" and m.mode ~= "catch") then
 			return -- у R6 колени не гнутся: стоит на одной ноге, вторая свободна
 		end
-		if m.berth and (m.mode == "roll" or m.mode == "grab" or m.how == 4) then
+		if string.sub(key, 1, 4) ~= "prop" and m.berth and (m.mode == "roll" or m.mode == "grab" or m.how == 4) then
 			local own = if m.mode == "roll" or m.mode == "grab" then m.berth.foot[key] else m.berth.foot4[key]
 			if own == false then
 				return
@@ -634,6 +649,9 @@ local function stand(m: Me, root: CFrame)
 	end
 	if not c.pal.knees and (m.how == 2 or m.how == 3) and (m.mode == "air" or m.mode == "catch") then
 		return -- R6 складывается пополам и поддаёт ногой сидя
+	end
+	if propped(m, if m.mode == "roll" or m.mode == "grab" then side else -m.way, put) then
+		return
 	end
 	local last = if m.how == 1 then 0.86 elseif m.how == 2 then 1 else 0.92
 	if m.how < 4 and (m.mode == "air" and m.arc > 0.42 or m.mode == "catch" and m.t < last) then
@@ -656,7 +674,7 @@ local function stand(m: Me, root: CFrame)
 				put(limb, if up then "lift" elseif aside then "aside" else "step", V3(x, m.nest[3] + (if up then 0.55 else 0), m.nest[4] - (if up then 0.7 else 0)), if up then 0.14 elseif aside then 0.17 else 0.25, if aside then 0.28 else 0.15)
 			end
 		end
-	elseif m.how == 4 and (m.mode == "air" and m.arc > 0.4 or m.mode == "catch" and m.t < 1.6) then
+	elseif m.how == 4 and (m.mode == "air" and m.arc > 0.4 or m.mode == "catch" and m.t < (if m.berth or not c.pal.knees then 1.6 else 1.9)) then
 		local w = -m.way
 		local low = if m.mode == "catch" then 0.08 * ease((m.t - 0.6) / 0.2) else 0 -- таз ушёл назад, носок приподнялся
 		local on = if m.mode == "air" then m.arc < 0.52 else m.t > (if not c.pal.knees then 1.26 elseif m.berth then m.berth.early or 1.12 else 1.12) -- нога уходит за край раньше, чем опустится таз
@@ -666,7 +684,9 @@ local function stand(m: Me, root: CFrame)
 			put(if w < 0 then "LF" else "RF", "brace", over(w, BRACE), 0.24, 0.1, over(w, SOLE))
 			return
 		end
-		put(if w < 0 then "LF" else "RF", if on then "ledge" elseif over_ then "clear" else "edge", over(w, if over_ then V3(-1.75, m.nest[3] + 0.35, m.nest[4] - 0.85) else V3(if on then -0.75 else -1.36, m.nest[3] - (if on then 0 else 0.07 + low), m.nest[4])), if over_ then 0.16 else 0.22, if m.berth then m.berth.lift or 0.2 else 0.2)
+		if m.mode == "air" or m.t < 1.6 then -- садясь, снимает стопы по одной: последней ту, что на середине уступа
+			put(if w < 0 then "LF" else "RF", if on then "ledge" elseif over_ then "clear" else "edge", over(w, if over_ then V3(-1.75, m.nest[3] + 0.35, m.nest[4] - 0.85) else V3(if on then -0.75 else -1.36, m.nest[3] - (if on then 0 else 0.07 + low), m.nest[4])), if over_ then 0.16 else 0.22, if m.berth then m.berth.lift or 0.2 else 0.2)
+		end
 		if m.mode == "catch" or m.arc > 0.5 then
 			local back = m.mode == "catch" and m.t > 1.26
 			local near_ = m.mode == "catch" and m.t > 0.96 and c.pal.knees -- таз вынесло далеко вбок: подшагнул под него
@@ -2049,7 +2069,7 @@ local function shot(m: Me, egg: Vector3, home: CFrame): (Vector3?, Vector3, numb
 		local run = V3(egg.X * 0.85 + cs * 2.6 + v.X * 0.15, max(egg.Y + 1.8 + v.Y * 0.08, 2.4 - m.rise), egg.Z - 7 + v.Z * 0.15)
 		return V3(cs * 5.6, 3.6, -6.5):Lerp(run, k), V3(0, 1, 5):Lerp(egg + V3(v.X * 0.13, 0.7 + v.Y * 0.13, v.Z * 0.13), ease(m.t / 0.25)), 60 - 6 * k
 	elseif m.mode == "hatch" and m.t > 0.1 and m.t < Rules.FILM - 0.5 then
-		local eye, look, open = Born.shot(m.kind, m.t, m.pop, cs)
+		local eye, look, open = Born.shot(if m.kind == "heavy" and m.spec.zone == 1 then "snow" else m.kind, m.t, m.pop, cs)
 		return eye + V3(0.25 * cs * crest, 0.35 * crest, 0), look, open
 	end
 	return nil, V3(0, 0, 0), 0

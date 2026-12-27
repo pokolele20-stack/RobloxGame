@@ -18,7 +18,7 @@ local ease, gate, kick = Kit.ease, Kit.gate, Kit.kick
 local WHITE, WARM, HOT = Color3.new(1, 1, 1), Color3.fromHex("FFE08A"), Color3.fromHex("FF7A1F")
 
 -- p, v: где яйцо и как летело, dir: какой рукой или головой берёт, K: во сколько раз хранитель больше 30 studs.
-type Now = { rig: Rig.Rig, shell: Shell.Shell, t: number, p: Vector3, v: Vector3, turn: CFrame, dir: number, K: number, did: { [string]: boolean }, way: any, at: Vector3, spin: CFrame, s: number, big: number, lamp: Part?, lump: Part?, beam: Part?, hands: { [any]: any }?, was: Vector3, hop: Vector3 }
+type Now = { rig: Rig.Rig, shell: Shell.Shell, t: number, p: Vector3, v: Vector3, turn: CFrame, dir: number, K: number, did: { [string]: boolean }, way: any, at: Vector3, spin: CFrame, s: number, big: number, lamp: Part?, lump: Part?, beam: Part?, hands: { [any]: any }?, was: Vector3, hop: Vector3, bits: { BasePart }?, nest: Model?, fan: Vector3?, wind: Vector3? }
 local now: Now? = nil
 
 local function once(f: Now, name: string, at: number): boolean
@@ -70,6 +70,113 @@ local function glow(f: Now, at: CFrame, grow: Vector3)
 	if not f.did[n] then
 		f.did[n] = true
 		Fx.burst(at, 2, { color = WARM, color2 = HOT, size = 0.8 * f.K, life = 0.6, speed = 10, gravity = -10, glow = 1, tex = Art.ember })
+	end
+end
+-- Куски одной картинки: языки огня, чешуя. n: сколько, make: какой i-й. Заводятся разом, убираются вместе со сценой.
+local MODELS = game:GetService("ReplicatedStorage"):WaitForChild("Models")
+local TONGUE = { "Flame1__Glow", "Flame2__Glow", "Flame3__GlowRed" }
+local function bits(f: Now, n: number, make: (number) -> BasePart): { BasePart }
+	if f.bits then
+		return f.bits
+	end
+	local all: { BasePart } = {}
+	local into = Instance.new("Model")
+	into.Name = "lava_a"
+	for i = 1, n do
+		local p = make(i)
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+		p.Parent = into
+		table.insert(all, p)
+	end
+	into.Parent = Rig.root
+	f.bits, f.nest = all, into
+	return all
+end
+-- Горло раздувается волной: ком идёт внутри, чешуя над ним приподнимается, расходится и светлеет, и свет виден только в швах между чешуйками.
+-- way: ось шеи от глотки до груди, out: каким боком к камере, far: сколько ком прошёл по ней, k: насколько раздуто.
+local ROWS, WIDE = 9, 6
+local SKIN, WARMED, LIT = { Color3.fromHex("1F9C70"), Color3.fromHex("23A878"), Color3.fromHex("167A5E") }, Color3.fromHex("7FD04A"), Color3.fromHex("FFC24A")
+local function throat(f: Now, way: { Vector3 }, out: Vector3, far: number, k: number)
+	local K = f.K
+	local gap = 1.18 * K -- между рядами: ромбы ложатся вразбежку, как черепица
+	local all = bits(f, ROWS * WIDE * 2, function(i: number): BasePart
+		local p = Instance.new("Part")
+		p.Material = if i % 2 == 0 then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		return p
+	end)
+	local function axis(s: number): (Vector3, Vector3)
+		local one = way[2] - way[1]
+		if s < one.Magnitude then
+			return way[1] + one.Unit * s, one.Unit
+		end
+		return way[2] + (way[3] - way[2]).Unit * (s - one.Magnitude), (way[3] - way[2]).Unit
+	end
+	local beat = 0.5 + 0.5 * sin(f.t * 17)
+	local first = math.floor(far / gap) - ROWS // 2
+	for r = first, first + ROWS - 1 do
+		-- Чешуйка сидит на своём месте шеи, а ряды переезжают вперёд вслед за комом.
+		local row = r % ROWS
+		local at, along = axis(r * gap)
+		local side = (out - along * out:Dot(along)).Unit
+		local d = (r * gap - far) / K
+		local swell, lit = math.exp(-(d / 3.9) ^ 2) * k, math.exp(-(d / 2) ^ 2) * k
+		local slope = -2 * d / 3.9 ^ 2 * 3 * swell
+		for c = 0, WIDE - 1 do
+			local col = c - (WIDE - 1) / 2 + (if r % 2 == 0 then 0.25 else -0.25)
+			local round = cos(col * 0.42) -- к краям шеи вздутие сходит на нет
+			local dir = CFrame.fromAxisAngle(along, col * 0.5) * side
+			local up = (dir - along * slope * round * 0.8).Unit
+			local wide = up:Cross(along).Unit
+			local seat = CFrame.fromMatrix(at + dir * (2.4 + 3 * swell * (0.45 + 0.55 * round)) * K, wide, up:Cross(wide), up) * A(0, 0, pi / 4)
+			local scale, glowing = all[(row * WIDE + c) * 2 + 1], all[(row * WIDE + c) * 2 + 2]
+			local size = (1.3 + 0.06 * ((r * 3 + c * 5) % 3)) * K
+			scale.Size = V3(size, size, 0.34 * K)
+			scale.CFrame = seat * A(-0.13, 0.13, 0) -- нижний угол приподнят
+			local hot = clamp(lit * (0.82 + 0.18 * beat) * (0.55 + 0.5 * round), 0, 1) -- зелёная, салатовая, почти белая
+			local own = SKIN[(r * 2 + c * 3) % #SKIN + 1]
+			scale.Color = if hot < 0.55 then own:Lerp(WARMED, hot / 0.55) else WARMED:Lerp(LIT, (hot - 0.55) / 0.45)
+			-- Тонкая чешуя прямо над комом просвечивает сама.
+			scale.Material = if hot > 0.74 then Enum.Material.Neon else Enum.Material.SmoothPlastic
+			scale.Transparency = if swell < 0.12 then 1 else 0
+			glowing.Size = V3(2.2 * K, 2.2 * K, 0.2 * K)
+			glowing.CFrame = seat * CFrame.new(0, 0, -0.34 * K)
+			glowing.Color = HOT:Lerp(WARM, clamp(hot * 1.2 - 0.2, 0, 1))
+			glowing.Transparency = if hot < 0.3 then 1 else 0
+		end
+	end
+end
+-- Лапа горит: языки огня стоят между пальцами и вокруг них. at: где пальцы (ось X вдоль них), k: насколько разгорелось.
+local function blaze(f: Now, at: CFrame, wide: number, k: number)
+	local K = f.K
+	local all = bits(f, 16, function(i: number): BasePart
+		local from = MODELS:FindFirstChild("lava_a")
+		local tongue = from and from:FindFirstChild(TONGUE[i % #TONGUE + 1])
+		local p: BasePart = if tongue then tongue:Clone() :: any else Instance.new("WedgePart")
+		p.Material = Enum.Material.Neon
+		return p
+	end)
+	-- Лапа трясётся, а пламя за ней не поспевает и ложится против хода.
+	local drag = (f.wind or Vector3.zero):Lerp((f.fan or at.Position) - at.Position, 0.35)
+	f.fan, f.wind = at.Position, drag
+	local eye = workspace.CurrentCamera.CFrame.Position
+	for i, p in all do
+		local core = i > 9 -- внутренние светлее, ниже и ближе к камере
+		local n = if core then i - 10 else i - 1
+		local x = if core then (n / 6 * 2 - 1) * 0.86 else n / 8 * 2 - 1
+		local lick = 0.5 + 0.5 * sin(f.t * (15 + 3 * (i % 4)) + i * 2.3)
+		local tall = (if core then 3 else 5.6) * (1 - 0.35 * x * x) * (0.72 + 0.5 * lick) * k
+		local foot = at * V3(x * wide, 0, (if i % 2 == 0 then 0.9 else -0.7) * K) + (eye - at.Position).Unit * (if core then 2.6 else 1.7) * K
+		local up = (V3(0.16 * sin(f.t * 9 + i), 1, 0.12 * cos(f.t * 11 + i * 1.7)) + at.RightVector * x * 0.35 + drag * (0.55 / K)).Unit
+		local right = (eye - foot):Cross(up).Unit * (if i % 2 == 0 then 1 else -1)
+		p.Size = V3(if core then 1.35 else 2.3, max(0.1, tall), if core then 0.9 else 1.3) * K * V3(k, 1, k) + V3(0.05, 0.05, 0.05)
+		p.CFrame = CFrame.fromMatrix(foot + up * tall * 0.42 * K, right, up)
+		p.Color = if core then WARM:Lerp(WHITE, 0.3 * lick) else HOT:Lerp(Color3.fromHex("FF3B14"), 0.7 * (1 - lick))
+		p.Transparency = if k < 0.03 then 1 else 0
+	end
+	local n = "ember" .. math.floor(f.t * 14)
+	if k > 0.2 and not f.did[n] then
+		f.did[n] = true
+		Fx.burst(at, 2, { color = WARM, color2 = HOT, size = 0.8 * K, life = 0.6, speed = 10, gravity = -10, glow = 1, tex = Art.ember })
 	end
 end
 -- Второй луч звезды.
@@ -274,12 +381,12 @@ KIND.crystal_dimetrodon = {
 		-- Проглоченное видно: горячий ком светится сквозь горло и сползает в брюхо.
 		if f.t > 0.5 then
 			local rig = f.rig
-			local a, b, c = rig:node("Head").Position, rig:node("Neck").Position, rig:node("Chest").Position - V3(0, 1.5 * f.K, 0)
+			local a, b, c = rig:node("Head").Position, rig:node("Neck").Position, rig:node("Chest").Position
 			local u = ease((f.t - 0.6) / 1.1) * 2
 			f.at = if u < 1 then a:Lerp(b, u) else b:Lerp(c, u - 1)
-			local side = (rig.root :: CFrame):VectorToWorldSpace(V3(2.2 * f.dir, -0.6, -0.9).Unit) -- со стороны камеры
-			f.at += side * (4.2 + 1.4 * max(0, u - 1)) * f.K
-			glow(f, CFrame.new(f.at), V3(6.4, 6.4, 7.4) * ease((f.t - 0.52) / 0.12) * (1 - 0.6 * ease((f.t - 2) / 0.4)))
+			local side = (rig.root :: CFrame):VectorToWorldSpace(V3(2.2 * f.dir, -0.35, -0.9).Unit) -- со стороны камеры
+			local k = ease((f.t - 0.5) / 0.14) * (1 - ease((f.t - 1.3) / 0.3)) -- ушёл в грудь
+			throat(f, { a, b, c }, side, if u < 1 then (b - a).Magnitude * u else (b - a).Magnitude + (c - b).Magnitude * (u - 1), k)
 		end
 		for i = 0, 4 do
 			if once(f, "pant" .. i, 1.3 + 0.22 * i) then
@@ -644,10 +751,10 @@ KIND.void_tarasque = {
 			Fx.shake(1.8)
 		end
 		if t > 0.42 then
-			-- Раскалённое прилипло к подошве и капает, пока он трясёт лапой. Под конец слетает.
+			-- Раскалённое прилипло к подошве: между пальцами пляшет огонь, пока он трясёт лапой. Под конец гаснет.
 			f.at = paw
-			local sole = CFrame.new(paw) * home.Rotation * A(tip, 0, 0) * CFrame.new(0, -2 * K, -2.2 * K)
-			glow(f, sole, V3(7, 2.2, 6.4) * ease((t - 0.42) / 0.08) * (1 - ease((t - 1.75) / 0.3)))
+			local sole = CFrame.new(paw) * home.Rotation * A(tip, 0, 0)
+			blaze(f, sole * CFrame.new(0, 0.3 * K, -5.2 * K), 3.6 * K, ease((t - 0.42) / 0.1) * (1 - ease((t - 1.75) / 0.3)))
 		end
 		for i = 0, 4 do
 			if once(f, "smoke" .. i, 0.95 + 0.2 * i) then
@@ -1082,7 +1189,8 @@ local function grope(rig: Rig.Rig, e: any)
 	local body = (rig.root :: CFrame).Rotation + rig:node("Chest").Position
 	local p = body:PointToObjectSpace(e.at)
 	if not reaching then
-		paw = if workspace.CurrentCamera.CFrame:PointToObjectSpace(e.at).X >= 0 then -1 else 1 -- лапой, которую в кадре не закрывает друг
+		-- Лапой, которую в кадре не закрывает друг. Меряем от груди хранителя, а не от середины кадра: яйцо стартует почти посередине, и при 60 к/с тянулась другая лапа.
+		paw = if workspace.CurrentCamera.CFrame.RightVector:Dot(e.at - rig:node("Chest").Position) >= 0 then -1 else 1
 	end
 	local side = paw
 	-- Не прямая рука: ладонь идёт за яйцом, сколько хватает, и хватает воздух.
@@ -1203,6 +1311,9 @@ function Fate.clear()
 		end
 		if f.lump then
 			f.lump:Destroy()
+		end
+		if f.nest then
+			f.nest:Destroy()
 		end
 		f.rig.anim.extra, f.rig.anim.busy, f.rig.anim.clasp = nil, nil, nil
 	end

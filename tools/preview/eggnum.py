@@ -86,7 +86,7 @@ def load(name):
         hull = next((at[i] for i in sled if kind[i].endswith('/Body__Skin')), None)
         on = deep(S) if S is not None else None
         for b in ('LeftFoot', 'RightFoot', 'LeftHand', 'RightHand', 'LowerTorso', 'LeftUpperLeg', 'RightUpperLeg') if on else ():  # опора: точки саней через 0.2 завышают просвет, рядом меряется мелко
-            if 0.02 < on[b][1] < 0.5:
+            if 0.1 < on[b][1] < 0.35 and min(on[k][1] for k in ('LeftFoot', 'RightFoot', 'LeftHand', 'RightHand')) > 0.1:
                 p, R, h = body[b]; L = np.concatenate([X[np.abs(X - p).max(1) < 2] for X in (cloud(i, seat, 0.06) for i in sled)] or [np.zeros((1, 3)) + 99])
                 if len(L): on[b] = (on[b][0], min(on[b][1], np.linalg.norm(np.maximum(np.abs((L - p) @ R) - h, 0), axis=1).min()))
         rows.append(dict(n=n, inside=inside, hull=hull, q=q, body=body, egg=egg, sled=on))
