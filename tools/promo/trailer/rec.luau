@@ -82,6 +82,7 @@ local function snap(what)
 	if _G.Mark then _G.Mark(f, partId) end -- пометки для замера вида (check)
 	local seen = {}
 	-- Сцена вылупления: нарисованный мир, лучи и мягкие частицы. Номер частицам нужен, чтобы облако не мигало от кадра к кадру.
+	if (World.hush or 0) > 0 then f.dim = r3(World.hush) end
 	if World.indoors or _G.Soft then -- _G.Soft: мягкие частицы и лучи записать и под открытым небом (сияния)
 		f.x, f.dim = {}, if World.indoors then r3(World.gloom) else 0
 		local all = WS:GetDescendants()

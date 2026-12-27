@@ -700,6 +700,23 @@ function TV.clearing(from: number, to: number, x: number, half: number)
 	end
 end
 
+-- Светящиеся детали декора на этом отрезке: сцена гасит их и зажигает волной.
+function TV.glows(from: number, to: number): { BasePart }
+	local out = {}
+	for _, chunk in chunks do
+		for _, p in chunk.props do
+			if p.d > from and p.d < to then
+				for _, part in p.model:GetChildren() do
+					if part:IsA("BasePart") and string.find(part.Name, "Glow") then
+						table.insert(out, part)
+					end
+				end
+			end
+		end
+	end
+	return out
+end
+
 -- Ворота, арки и трамплины: на сцену спасения их нет. Бо выше перекладины, а столб или клин закрыл бы его от камеры.
 function TV.span(from: number, to: number, shown: boolean)
 	for _, chunk in chunks do

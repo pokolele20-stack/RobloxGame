@@ -1,5 +1,5 @@
 --!strict
--- Въезд в лаву. Камера взлетает к жерлу, на краю сидит тёмный ком. Ком открывает глаза, распахивает крылья на фоне огня и бросается вниз.
+-- Въезд в лаву. Камера взлетает к жерлу, в огне открываются два глаза. Виверна вскакивает на край, распахивает крылья на фоне огня и бросается вниз.
 -- Камера падает вместе с ним вдоль реки лавы. У самой дороги виверна раскрывает крылья, тормозит, от взмаха ложится пепел, и она скользит следом за санями.
 local Animator = require(script.Parent.Parent.Animator)
 local Alive = require(script.Parent.Parent.Alive)
@@ -30,11 +30,11 @@ local scene: any = {
 		{ 0, -20, 0, 17, 120, 10, 14, 64 },
 		{ 0.4, 14, 3, 31, 206, 88, 66, 61 },
 		{ 0.8, 56, 14, 58, 232, 122, 100, 44 },
-		{ 1.12, 80, 19, 68, 228, 120, 104, 31 },
-		{ 1.42, 90, 18, 66, 222, 116, 106, 34 },
+		{ 1.12, 80, 19, 68, 230, 123, 99, 29 },
+		{ 1.42, 90, 18, 66, 222, 116, 104, 31 },
 		{ 1.7, 95, 15, 48, 186, 94, 66, 48 }, -- падает вместе с ней
-		{ 2.02, 97, 9, 27, 146, 66, 27, 55 },
-		{ 2.4, 96, 3, 21, PERCH - 2, SIDE - 6, 27, 56 },
+		{ 2.02, 97, 8, 27, 144, 64, 33, 58 },
+		{ 2.4, 96, 3, 21, PERCH - 2, SIDE - 6, 30, 58 },
 		{ 2.8, 91, -3, 21, PERCH - 2, SIDE - 16, 24, 58 },
 		{ 3.8, 84, -8, 21, PERCH + 40, 20, 8, 64 },
 	},
@@ -52,7 +52,7 @@ function scene.pose(c: any, t: number, dt: number)
 	local open = ease((t - OPEN) / 0.14)
 	local dive = ease((t - DIVE) / 0.16) * (1 - ease((t - FLARE + 0.1) / 0.16))
 	local u = math.clamp((t - DIVE + 0.06) / (FLARE + 0.1 - DIVE), 0, 1)
-	u = u ^ 1.25
+	u ^= 1.25
 	local air = t > DIVE
 	local where, along = fly(u)
 	local cry = hill(t, OPEN + 0.02, OPEN + 0.12, DIVE - 0.08, DIVE + 0.04) + hill(t, FLARE + 0.12, FLARE + 0.2, LEAP - 0.06, LEAP)
@@ -91,10 +91,15 @@ function scene.pose(c: any, t: number, dt: number)
 		e["LegB" .. s .. "2"] = { 0.3 * dive - 0.3 * brake, 0, 0 }
 	end
 	anim.extra = e
-	anim.move = { WingL1 = A(dive, 0, 0), WingR1 = A(dive, 0, 0) }
+	local tuck = 1.95 * math.max(dive, 1 - open) -- вдоль спины к хвосту; в жерле иначе концы крыльев вылезают сквозь склон
+	anim.move = { WingL1 = A(tuck, 0, 0), WingR1 = A(tuck, 0, 0) }
+	if t < DIVE then -- сидит в жерле, видны рога и глаза, потом вскакивает на край
+		local peek, out = ease((t - WAKE + 0.12) / 0.2), ease((t - OPEN + 0.04) / 0.14)
+		where = V3(237, 48 + 14 * peek, 129):Lerp(WAY[1], out) + V3(0, 7 * hill(t, OPEN - 0.02, OPEN + 0.07, OPEN + 0.09, OPEN + 0.2), 0)
+	end
 	c.d, c.x, c.up = c.origin + where.X, c.side * where.Z, where.Y + bob
 	local head = math.atan2(-along.Z, along.X) -- куда летит: 0 вперёд по дороге
-	local face = 2.2
+	local face = 2.52 - 0.32 * ease((t - DIVE) / 0.5)
 	local yaw = face + (head % (2 * pi) - face) * dive
 	c.yaw = c.side * yaw
 	local down = math.atan2(-along.Y, math.sqrt(along.X ^ 2 + along.Z ^ 2))

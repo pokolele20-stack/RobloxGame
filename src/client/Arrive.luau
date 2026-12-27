@@ -34,6 +34,9 @@ export type Sheet = {
 	back: number, -- когда начинает возвращаться
 	leap: number, -- когда хранитель прыгает на дорогу
 	fly: number,
+	least: number?, -- до какой доли скорости можно замедлить сани, обычно 0.14
+	roll: ((t: number) -> number)?, -- крен камеры
+	turn: ((c: any, u: number) -> CFrame)?, -- доворот зверя в прыжке
 	arc: number?, -- на сколько прыжок выше прямой
 	travel: number, -- сколько проезжают сани за сцену: место одно и то же при любой скорости
 	pose: (c: any, t: number, dt: number) -> (), -- хранитель до прыжка
@@ -254,7 +257,7 @@ function Arrive.rate(s: Sim.State, real: number, guest: boolean?): number
 	if (guest or not c.skip) and t < scene.time then
 		local left = scene.travel - (s.d - c.from)
 		if t < scene.time - OUT then
-			c.low = clamp((left - v * OUT * 0.5) / (v * (scene.time - OUT - t + OUT * 0.5)), 0.14, 0.75)
+			c.low = clamp((left - v * OUT * 0.5) / (v * (scene.time - OUT - t + OUT * 0.5)), scene.least or 0.14, 0.75)
 			want = 1 + (c.low - 1) * smooth(t / IN)
 		else
 			want = c.low + (1 - c.low) * smooth((t - scene.time + OUT) / OUT)
@@ -304,6 +307,9 @@ function Arrive.update(real: number, s: Sim.State, party: any)
 		rig.anim.vault, rig.anim.floor, rig.anim.tau, rig.anim.up, rig.anim.fall = false, 0, u, math.max(0, up), nil
 		rig.anim.road, rig.anim.sunk = x, 0.2 - (j.up + 0.2) * (1 - u) -- отталкивается ещё от обочины, она ниже дороги
 		local at = Path.frame(d, x, up) * CFrame.Angles(0, j.yaw * (1 - smooth(u / 0.85)), 0)
+		if scene.turn then
+			at *= (scene.turn :: any)(c, u)
+		end
 		if scene.air then
 			(scene.air :: any)(c, u, at)
 		end
@@ -403,7 +409,8 @@ function Arrive.view(mine: CFrame, fov: number, slow: boolean?): (CFrame, number
 	local at = CFrame.new(mine.Position:Lerp(eye, weight)) * CFrame.Angles(0, yaw0 + turn * weight, 0) * CFrame.Angles(p0 + (p1 - p0) * weight, 0, 0)
 	at *= CFrame.Angles(0, 0, math.asin(clamp(mine.RightVector.Y, -1, 1)) * (1 - weight))
 	lens = fov + (lens - fov) * weight
-	return at * CFrame.Angles(lift(at, lens, t) * weight, 0, 0), lens
+	at *= CFrame.Angles(lift(at, lens, t) * weight, 0, 0)
+	return if scene.roll then at * CFrame.Angles(0, 0, scene.roll(t)) else at, lens
 end
 
 -- Короткий взгляд: на сколько камера каюра доворачивает к хранителю (d и x точки, куда она смотрит). Меньше секунды, сани остаются в кадре.
