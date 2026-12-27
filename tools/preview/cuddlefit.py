@@ -4,6 +4,7 @@ python3 -I tools/preview/cuddlefit.py wolf_film storm_wolf Wolf 1. Добавл�
 import json, re, sys
 import numpy as np
 clip, pet, name, n = sys.argv[1:5]; n = int(n)
+RIDE = {('Tarsier', 1): [(4.3, 20)], ('Tarsier', 3): [(1.15, 5.1)]}
 PATH = 'src/client/cuddles/Fit.luau'; NORM = .1
 d = json.load(open(f'out/models/{pet}.skin.json')); names = list(d['bones']); rest = np.array([d['bones'][k] for k in names], float)
 cat = lambda k, t, w: np.concatenate([np.array(m[k], t).reshape(-1, w) for m in d['meshes'].values()])
@@ -50,6 +51,7 @@ for turn_no in range(3): # сглаживание съедает коротки�
     add = CH[path(np.array(cost), 12 * jump ** 2 + .05 * jump)]
     if np.abs(add).max() < .05: break
     move = smooth(move + add)
+for a, b in RIDE.get((name, n), []): move *= 1 - np.clip(np.minimum(t - a, b - t) / .12 + 1, 0, 1)[:, None] # зверь верхом на игроке: подвинешь одного, едут оба
 arms = []
 
 for side in ('Left', 'Right'):

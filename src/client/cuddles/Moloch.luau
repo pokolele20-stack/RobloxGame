@@ -21,20 +21,28 @@ local OF: Cuddle.Species = {
 }
 local NAMES, REST = { "Chest", "Neck", "Head" }, { 0, 0, 0 }
 local DRY, UP, BLISS = { -0.02, -0.12, -0.12 }, { 0.08, 0.2, 0.05 }, { 0.04, 0.12, 0.3 }
-local DROPS, CHIN = 7, V3(0, 2.05, -3.65)
+local DROPS, CHIN = 8, V3(0, 2.05, -3.65)
 local WATER, FOAM = Color3.fromHex("37D8FF"), Color3.fromHex("E8FBFF")
 
--- Ручейки: точки по чешуе от хвоста к пасти, по гребню и по бокам.
-local function side(s: number): { { any } }
-	return { { "Tail", V3(0.5 * s, 2.7, 2.6) }, { "LegB" .. (if s < 0 then "L1" else "R1"), V3(2.05 * s, 2.45, 1.5) }, { "Body", V3(1.95 * s, 2.55, 0.4) }, { "Body", V3(1.85 * s, 2.5, -0.4) }, { "LegF" .. (if s < 0 then "L1" else "R1"), V3(1.8 * s, 2.65, -1.05) }, { "Head", V3(1.3 * s, 2.75, -1.9) }, { "Head", V3(1.1 * s, 2.6, -2.6) }, { "Head", V3(0.75 * s, 2.6, -3.4) }, { "Jaw", V3(0.3 * s, 2.6, -3.85) } }
-end
-local LANES: { { { any } } } = {
-	side(-1), side(1),
-	{ { "Tail3", V3(0, 4.9, 3.1) }, { "Tail", V3(0, 3, 2.6) }, { "Body", V3(-0.5, 3.35, 1.2) }, { "Body", V3(-0.6, 3.3, 0.4) }, { "Hump", V3(-0.75, 4.1, -0.7) }, { "Head", V3(-0.6, 3.6, -2) }, { "Head", V3(-0.4, 3.5, -3) }, { "Jaw", V3(0, 2.8, -3.85) } },
+-- Ручейки: бороздки между шипами от хвоста к пасти, сняты лучом с модели. Правая сторона, левая зеркалит.
+local GROOVES: { { { any } } } = {
+	{ { "Tail", 0.07, 2.82, 2.38 }, { "Tail", 0.09, 2.95, 1.89 }, { "Body", 0.15, 3.03, 1.32 }, { "Body", 0.43, 3.19, 0.76 }, { "Body", 0.29, 3.12, 0.43 }, { "Hump", 0.4, 3.19, -0.06 }, { "Hump", 0.73, 3.21, -0.55 }, { "Hump", 0.78, 3.15, -1.19 }, { "Neck", 0.73, 3.01, -1.68 }, { "Head", 0.85, 3.26, -2.17 }, { "Head", 0.86, 3.15, -2.66 }, { "Head", 0.73, 2.98, -3.14 }, { "Head", 0.47, 2.67, -3.63 } },
+	{ { "Tail", 0.29, 2.77, 2.48 }, { "Body", 0.34, 2.85, 1.99 }, { "LegBR1", 0.47, 2.93, 1.5 }, { "Body", 0.66, 3.03, 1.0 }, { "Body", 0.72, 3.01, 0.35 }, { "Body", 0.72, 2.95, -0.06 }, { "Chest", 1.26, 3.16, -0.63 }, { "Chest", 0.99, 2.96, -1.12 }, { "Chest", 0.82, 2.83, -1.61 }, { "Head", 0.99, 2.62, -2.03 }, { "Head", 0.98, 2.57, -2.6 }, { "Head", 0.82, 2.61, -3.09 }, { "Jaw", 0.52, 2.63, -3.58 } },
+	{ { "Body", 0.48, 2.7, 1.98 }, { "Body", 1.29, 2.98, 1.34 }, { "Body", 1.23, 2.89, 1.02 }, { "Body", 1.19, 2.82, 0.37 }, { "Body", 1.25, 2.77, -0.11 }, { "Body", 1.12, 2.69, -0.43 }, { "LegFR1", 1.4, 2.67, -0.91 }, { "Chest", 1.28, 2.6, -1.55 }, { "Jaw", 0.89, 2.36, -1.87 }, { "Head", 0.87, 2.41, -2.44 }, { "Jaw", 0.83, 2.29, -3.0 }, { "Jaw", 0.59, 2.33, -3.48 } },
 }
+local LANES: { { { any } } } = {}
+for _, s in { -1, 1 } do
+	for _, groove in GROOVES do
+		local list = {}
+		for i, k in groove do
+			list[i] = { if s < 0 then string.gsub(k[1], "R1$", "L1") else k[1], V3(k[2] * s, k[3], k[4]) }
+		end
+		table.insert(LANES, list :: any)
+	end
+end
 local function lane(c: Cuddle.Scene, n: number, u: number): Vector3
 	local list = LANES[n]
-	local x = min(u, 0.999) * (#list - 1) + 1
+	local x = min(max(u, 0), 0.999) * (#list - 1) + 1
 	local i = math.floor(x)
 	return Cuddle.on(c, list[i][1], list[i][2]):Lerp(Cuddle.on(c, list[i + 1][1], list[i + 1][2]), x - i)
 end
@@ -90,8 +98,7 @@ local WAY: Cuddle.Way = {
 		seat = { { 6.95, 0 }, { 7.13, -1 }, { 12, -1 } }, air = { { FULL + 0.02, FULL + 0.34, 0.1 }, { 6.86, 7.2, 0.2 } },
 	},
 	cam = {
-		{ 0, -13, 5.4, -18, 0, 3.4, -5, 54 }, { 0.9, -11, 4.8, -12.5, 0, 3.3, -4.4, 50 }, { HIT2, -11, 5.4, -11, 0, 3.4, -3.6, 49 }, { 3.4, -12.6, 6, -4.4, 0, 3.2, -3.6, 47 }, { 4.7, -12.2, 5.6, -4.0, 0, 3.4, -3.8, 47 }, { FULL + 0.2, -13, 5, -6.4, 0, 3.8, -4.1, 51 }, { SHAKE, -12.5, 4.6, -12.6, 0, 3.4, -5.4, 54 }, { DRIED, -12.5, 4.4, -13.6, 0, 3.2, -7, 55 },
-		{ NEAR, -11, 3.9, -13.4, 0, 2.9, -9.6, 50 }, { 8.6, -9.4, 3.9, -15.6, 0, 2.9, -10, 47 }, { 9.7, -10.2, 4, -16.6, 0, 3.1, -9.2, 50 },
+		{ 0, -14.21, 5.21, -10.69, 1.81, 3.79, -5.46, 56.43 }, { 0.9, -11.34, 2.03, -4.54, 2.58, 3.73, -3.39, 54.27 }, { 1.9, -10.21, 1.6, -3.37, 0.08, 2.04, -2.68, 50.43 }, { HIT2, -11.72, 5.42, -1.38, -0.4, 2.66, -1.44, 48.64 }, { 3.4, -11.94, 5.51, -4.03, 0.22, 3.49, -3.57, 46.57 }, { 4.05, -12.44, 5.85, -3.87, -0.04, 3.21, -3.44, 48.31 }, { 4.7, -11.88, 5.01, -4.44, 0.07, 3.81, -3.23, 44.99 }, { FULL + 0.2, -13.42, 4.86, -6.49, -0.42, 3.66, -4.19, 49.45 }, { SHAKE, -12.5, 4.6, -12.6, 0, 3.4, -5.4, 54 }, { DRIED, -11.92, 7.54, -9.48, -0.03, 3.27, -7.61, 56.67 }, { NEAR, -12.11, 6.74, -12.59, -0.71, 3.11, -9.26, 50.84 }, { 8.6, -8.86, 5.62, -13.32, -0.84, 3.26, -10.19, 47.88 }, { 9.7, -10.2, 4, -16.6, 0, 3.1, -9.2, 50 },
 	},
 	live = function(c: Cuddle.Scene, v: any, t: number)
 		-- Высох: дышит часто и мелко, язык наружу.
@@ -129,13 +136,13 @@ local WAY: Cuddle.Way = {
 		if not c.man then
 			return
 		end
-		-- Ручейки: светящиеся капли едут по чешуе одна за другой, крупная впереди.
+		-- Ручейки бегут по бороздкам один за другим.
 		local flow = if t > HIT1 + 0.15 and t < FULL + 0.1 then hill(t, HIT1 + 0.15, HIT1 + 0.4, FULL - 0.1, FULL + 0.08) else 0
 		local drops = c.mark.drops
 		if flow > 0 and not drops then
 			drops = {}
 			for i = 1, #LANES * DROPS do
-				drops[i] = Make.part(Vector3.one * 0.05, CF(lane(c, 1, 0)), if i % DROPS == 1 then FOAM else WATER, Rig.root, Enum.Material.Neon, Enum.PartType.Ball)
+				drops[i] = Make.part(Vector3.one * 0.05, CF(lane(c, 1, 0)), if i % DROPS == 1 then FOAM else WATER, Rig.root, Enum.Material.Neon)
 				Debris:AddItem(drops[i], 6)
 			end
 			c.mark.drops = drops
@@ -143,13 +150,15 @@ local WAY: Cuddle.Way = {
 		if drops then
 			for i, d in drops do
 				local n, k = (i - 1) // DROPS + 1, (i - 1) % DROPS
-				local late = HIT1 + 0.15 + (if n < 3 then HIT2 - HIT1 else 0) + 0.15 * (n % 3)
-				local way = (t - late) / 1.15 - 0.075 * k
-				local u = way % 1
-				local size = if way < 0 then 0 else flow * hill(u, 0, 0.12, 0.88, 1) * (0.92 - 0.09 * k)
-				d.Size = Vector3.one * max(0.05, size)
-				d.Transparency = if size < 0.06 then 1 else 0
-				d.CFrame = CF(lane(c, n, u))
+				-- Струйка: короткие плоские звенья подряд, голова толще, хвост тоньше и прозрачнее.
+				local late = HIT1 + 0.15 + (if n < 4 then HIT2 - HIT1 else 0) + 0.21 * (n % 3)
+				local way = (t - late) / 1.05
+				local u = if way < 0 then -1 else (way % 1) * 1.45 - 0.055 * k
+				local a, b = lane(c, n, u - 0.055), lane(c, n, u)
+				local size = if u < 0.02 or u > 1.02 or (b - a).Magnitude < 0.02 then 0 else flow
+				d.Size = V3(max(0.05, (0.2 - 0.014 * k) * size), max(0.04, 0.1 * size), max(0.05, (b - a).Magnitude + 0.06))
+				d.Transparency = if size < 0.06 then 1 else 0.05 + 0.07 * k
+				d.CFrame = if size < 0.06 then CF(b) else CFrame.lookAt((a + b) / 2, b)
 			end
 		end
 		-- Последняя капля висит на подбородке и остаётся на носу у игрока.

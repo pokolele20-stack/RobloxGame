@@ -523,6 +523,12 @@ function Cuddle.step(c: Scene, dt: number)
 				end
 				face *= A(-most, 0, 0)
 				at = pivot - face * toe
+				local over = (at - from).Magnitude - full
+				if over > 0.02 then -- и пальцами не достаёт: переступает, а не скользит
+					local flat = (from - at) * V3(1, 0, 1)
+					at += flat.Unit * min(1.4 * over, flat.Magnitude) + V3(0, min(0.4 * S, 1.6 * over), 0)
+					c.touch[name] = c.touch[name] and over < 0.05
+				end
 			end
 		end
 		Puppet.reach(d, name, face.Rotation + at, (if onFoot or b[2] == "s" and e[2] == "s" then base.Rotation * A(0, v.turn.Y, 0) else d.at[l.up].Rotation):VectorToWorldSpace(of.poles[name]), 0)
@@ -672,12 +678,14 @@ function Cuddle.human(c: Scene, man: Man.Man, v: any, t: number)
 	local base, way = c.base, c.way.man :: any
 	local a, r = v.man.at, v.man.turn
 	-- На бегу таз ниже, шаг длиннее.
-	local knee, low = 0, 0
+	local knee, sat, low = 0, 0, 0
 	for _, side in { "L", "R" } do
 		local _, b, e, u = along(t, c.feet[side], function(): Vector3
 			return Vector3.zero
 		end)
-		knee += 0.5 * max(0, (b[6] or 0) + ((e[6] or 0) - (b[6] or 0)) * ease(u))
+		local down = (b[6] or 0) + ((e[6] or 0) - (b[6] or 0)) * ease(u)
+		knee += 0.5 * max(0, down)
+		sat += 0.5 * max(0, -down)
 	end
 	if not v.hang then
 		local go = (three(way.at, t + 0.05) - three(way.at, t - 0.05) + stray(c.way, c.off, t + 0.05, c.lead) - stray(c.way, c.off, t - 0.05, c.lead)) * V3(10, 0, 10)
@@ -765,6 +773,19 @@ function Cuddle.human(c: Scene, man: Man.Man, v: any, t: number)
 		pelvis += left - lean
 		lean = left
 		torso()
+	end
+	-- Тело ушло дальше шага, само или за руками: стопа не волочится, а перебирает следом.
+	if knee + sat < 0.1 and not v.hang then
+		for side, foot in feet do
+			local l = man.limbs[side .. "F"]
+			local way = (if man.root then pelvis * man.root.base * man.root.own else pelvis) * l.a.at - foot.at - V3(0, 0.3, 0)
+			local over = way.Magnitude - (l.l1 + l.l2) * 0.995
+			if over > 0 then
+				local flat = way * V3(1, 0, 1)
+				foot.at += flat.Unit * min(1.4 * over, flat.Magnitude) + V3(0, min(0.3, 1.6 * over), 0)
+				c.touch[side .. "F"] = c.touch[side .. "F"] and over < 0.03
+			end
+		end
 	end
 	c.mark.lean, c.mark.fit = lean, { fit.X, fit.Y, fit.Z, elbowL, elbowR }
 	local hands: any = {}

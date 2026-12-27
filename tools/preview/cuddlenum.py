@@ -7,6 +7,10 @@ d = json.load(open(f'out/models/{pet}.skin.json')); names = list(d['bones']); re
 P = np.concatenate([np.array(m['p'], float).reshape(-1, 3) for m in d['meshes'].values()]); B = np.concatenate([np.array(m['b'], int).reshape(-1, 4) for m in d['meshes'].values()]); W = np.concatenate([np.array(m['w'], float).reshape(-1, 4) for m in d['meshes'].values()])
 W /= W.sum(1, keepdims=True); dom = B[np.arange(len(B)), W.argmax(1)]
 leaf = np.array([n == 'Crown' or n.startswith('HornCloud') for n in names])[dom]; fur = leaf | np.array([n.startswith(('Mane', 'Beard')) for n in names])[dom] # листва не в счёт, шерсть и грива не в счёт для рук и ног
+# Перья и шерсть считаются отдельно: в них при объятии можно до 0,45. Голова, пасть, кисти и голени твёрдые у всех.
+PLUME = ('phoenix', 'nebula_quetzal', 'dune_secretary', 'magma_therizino', 'moss_shoebill', 'storm_wolf', 'sun_lion', 'frost_mammoth', 'yeti_king', 'ember_tarsier', 'moon_moth')
+hard = lambda n: not (sys.argv[2] == 'ember_tarsier' and n[-1] == '2') and (n.startswith(('Head', 'Jaw', 'Eye', 'Trunk', 'Tusk')) or n[:3] in ('Leg', 'Arm') and (n[-1] in '23' or n[-1] not in '1'))
+SOFT = {n for n in names if n.startswith(('Mane', 'Crown', 'Beard', 'HornCloud')) or sys.argv[2] in PLUME and not hard(n)}
 R = []
 for line in open(f'out/trailer/{clip}.jsonl'):
     f = json.loads(line)
@@ -40,6 +44,7 @@ for n in names: # родители по именам, как в модели
 UP |= {n: 'Chest' for n in ('Neck',)}; 
 for n in names:
     if n not in UP: UP[n] = {'Chest': 'Body', 'Head': 'Neck' if 'Neck' in names else 'Chest', 'Jaw': 'Head', 'Crest': 'Head'}.get(n, 'Head' if n.startswith('Ear') else 'Chest' if n[:4] in ('LegF', 'ArmL', 'ArmR', 'Wing') else 'Body')
+if R[0].get('up'): UP = R[0]['up']
 was = None; low_pet = []; landed = {}
 feet = {n[:-1]: np.where(dom == names.index(n))[0] for n in names if n.startswith('Leg') and (n.endswith('3') or n.endswith('2') and n[:-1] + '3' not in names)}
 for l in feet:
@@ -58,10 +63,11 @@ for i, f in enumerate(R):
         Q, o = mat(k); h = np.array(s) / 2
         if 'LowerArm' in name: o = o + Q[:, 1] * h[1] * .4; h = h * [1, .6, 1] # у запястья рука лежит в шерсти, это не в счёт
         q = np.abs((M - o) @ Q); ins = (q < h).all(1) & ~(leaf if name in ('Head', 'UpperTorso', 'LowerTorso') else fur)
-        if ins.any():
-            v = (h - q[ins]).min(1).max()
-            thick.append((round(t, 3), v, name, names[np.bincount(dom[ins]).argmax()]))
-            if v > deep.get(name, (0,))[0]: deep[name] = (v, t, names[np.bincount(dom[ins]).argmax()])
+        if ins.any(): # по каждой кости своя глубина
+            v, k = (h - q[ins]).min(1), dom[ins]
+            for b in np.unique(k):
+                x = v[k == b].max(); thick.append((round(t, 3), x, name, names[b]))
+                if x > deep.get((name, names[b] in SOFT), (0,))[0]: deep[name, names[b] in SOFT] = (x, t, names[b])
     for l, ix in feet.items():
         if f['on'].get(l):
             hang.append((abs(M[ix, 1].min()), t, l))
@@ -115,12 +121,14 @@ def top(rows, n=5, skip=.3):
 print(f'{clip}: {len(R)} кадров, {F:.0f} в секунду')
 print('ладонь на шерсти', len(gaps), 'раз; зазор хуже всего:', top(gaps), '| средний', round(float(np.mean([g[0] for g in gaps])), 3) if gaps else '-')
 print('стопы, скольжение за кадр:', top(slip, 4)); print('стопы, выше или ниже снега:', top(hang, 6))
-bad = sorted({x[0] for x in thick if x[1] > .2}); runs = []
-for a in bad:
-    if runs and a - runs[-1][1] < .12: runs[-1][1] = a
-    else: runs.append([a, a])
-print('глубже 0,2, секунд:', f'{len(bad) / F:.2f}', ', '.join(f'{a:.1f}-{b:.1f} ' + '+'.join(sorted({x[2].replace("Left", "Л").replace("Right", "П") + ":" + x[3] for x in thick if a <= x[0] <= b and x[1] > .2})) for a, b in runs if b - a > .09))
-print('внутрь зверя:', ', '.join(f'{k} {v[0]:.2f} на {v[1]:.2f}с в {v[2]}' for k, v in sorted(deep.items(), key=lambda x: -x[1][0])[:8]))
+for title, soft, lim in (('глубже 0,2, секунд:', False, .2), ('в мягком глубже 0,45, секунд:', True, .45)):
+    past = [x for x in thick if (x[3] in SOFT) == soft and x[1] > lim]; bad = sorted({x[0] for x in past}); runs = []
+    for a in bad:
+        if runs and a - runs[-1][1] < .12: runs[-1][1] = a
+        else: runs.append([a, a])
+    print(title, f'{len(bad) / F:.2f} подряд {max([b - a for a, b in runs], default=0):.2f}', ', '.join(f'{a:.1f}-{b:.1f} ' + '+'.join(sorted({x[2].replace("Left", "Л").replace("Right", "П") + ":" + x[3] for x in past if a <= x[0] <= b})) for a, b in runs if b - a > .09))
+for title, soft in (('внутрь зверя:', False), ('внутрь перьев и шерсти:', True)):
+    print(title, ', '.join(f'{k[0]} {v[0]:.2f} на {v[1]:.2f}с в {v[2]}' for k, v in sorted(deep.items(), key=lambda x: -x[1][0]) if k[1] == soft) or 'нет')
 def longest(k):
     best = start = last = None
     for r in seen:

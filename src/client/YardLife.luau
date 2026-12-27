@@ -927,6 +927,254 @@ PART.moon_moth = {
 	watch = { { "tilt", 1.6, 1.2, 0.9, 1 }, { "bow", 4, 1.2, 0.8, -1 }, { "tilt", 7, 1.2, 0.9, -1 } },
 	cues = { { 7.1, "gust", 0.3 }, { 20.2, "gust", 0.4 }, { 33.4, "gust", 0.3 }, { 37.2, "chomp", 0.5 } },
 }
+-- Наутилус: при любом шорохе прячет глаза за щупальца, на радостях раскручивается волчком, спит, свернув всё под себя.
+PART.crystal_nautilus = {
+	moves = { { "look", 0.6, 1.2, 0.7, 1 }, { "tilt", 2.4, 1.2, 0.9, -1 }, { "bow", 6, 1.2, 0.8, 1 }, { "tilt", 11, 1.2, 0.9, 1 }, { "bow", 36.4, 3, 0.7, 1 }, { "shake", 43.2, 1.2, 0.6 } },
+	look = PART.imp.look,
+	raw = function(t: number, w: number, out: { [string]: Vector3 })
+		local hide = (hill(t, 14.8, 15.1, 15.9, 16.6) + hill(t, 16.7, 16.95, 19.2, 19.6) + hill(t, 27, 27.2, 30.2, 30.8)) * w
+		local peek = (hill(t, 17.6, 17.9, 18.4, 18.7) + hill(t, 28.4, 28.7, 29.2, 29.5)) * w -- выглянул одним глазом
+		local nap = hill(t, 45.6, 46.4, 48.6, 49.2) * w
+		local rush = (hill(t, 7, 7.2, 8.6, 9) + hill(t, 13, 13.4, 14, 14.4) + hill(t, 20, 20.2, 26.6, 27) + hill(t, 33.2, 33.6, 35.6, 36)) * w
+		local eat = hill(t, 36.8, 37.2, 39.8, 40.2) * w
+		for i, a in { "A", "B", "C", "D" } do
+			for side, s in { L = 1, R = -1 } :: { [string]: number } do
+				local late = i * 1.4 + (if s < 0 then 0.8 else 0)
+				local up = if a == "A" then 1.7 elseif a == "B" then 0.9 else 0.2
+				local shut = hide * (if s > 0 then 1 - 0.6 * peek else 1)
+				local lift = up * shut - 0.5 * rush - 0.35 * nap + 0.16 * (1 - shut) * sin(t * 3.1 + late) + 0.35 * eat * sin(t * 9 + late)
+				local inn = s * ((if a == "A" then 0.6 elseif a == "B" then 0.4 else 0) * shut + 0.25 * rush + 0.1 * sin(t * 2.3 + i))
+				out[`Tent{a}{side}`] = V3(lift, inn, 0)
+				out[`Tent{a}{side}2`] = V3(0.5 * lift + 0.14 * (1 - shut) * sin(t * 3.1 + late - 0.8), 0.5 * inn, 0)
+			end
+		end
+		out.Crest = V3(0.03 * sin(t * 1.9), 0.04 * hide * sin(t * 34), 0)
+	end,
+	hello = { { "tilt", 0.3, 1.2, 1, 1 }, { "bow", 1.7, 1.2, 0.9, 1 }, { "tilt", 3.4, 1.4, 1, -1 } },
+	watch = { { "tilt", 1.6, 1.2, 0.9, 1 }, { "bow", 4, 1.2, 0.8, -1 }, { "tilt", 7, 1.2, 0.9, -1 } },
+	cues = { { 7.1, "gust", 0.3 }, { 20.2, "gust", 0.3 }, { 37.2, "chomp", 0.4 }, { 38.8, "chomp", 0.4 } },
+}
+-- Голубой слизень: всё липкое. Прячется, но усики торчат, на бегу хлопает плавниками, как бабочка, спит кляксой.
+PART.candy_glaucus = {
+	moves = { { "look", 0.6, 1.2, 0.8, -1 }, { "tilt", 2.6, 1.2, 0.9, 1 }, { "bow", 6, 1.2, 0.8, -1 }, { "tilt", 11, 1.2, 0.9, -1 }, { "bow", 36.4, 3, 0.7, -1 }, { "shake", 43.2, 1.2, 0.8 } },
+	look = PART.imp.look,
+	raw = function(t: number, w: number, out: { [string]: Vector3 })
+		local hide = (hill(t, 14.8, 15.1, 15.9, 16.6) + hill(t, 16.7, 16.95, 19.2, 19.6) + hill(t, 27, 27.2, 30.2, 30.8)) * w
+		local rush = (hill(t, 4, 4.4, 5.4, 5.8) + hill(t, 7, 7.2, 9.6, 10) + hill(t, 13, 13.4, 14, 14.4) + hill(t, 20, 20.2, 26.6, 27) + hill(t, 33.2, 33.6, 35.6, 36)) * w
+		local nap = hill(t, 45.6, 46.4, 48.6, 49.2) * w
+		local glue = hill(t, 38.6, 39, 40, 40.2) * w -- прилип к еде и тянется
+		for side, s in { L = 1, R = -1 } :: { [string]: number } do
+			for i, name in { "A", "B", "C" } do
+				local p = t * (3 + 8 * rush) - 0.7 * i + (if s < 0 then 0.5 * (1 - rush) else 0)
+				local up = (0.12 + 0.4 * rush) * sin(p) - 0.3 * nap + 0.35 * hide
+				out[`Fin{name}{side}`] = V3(0, 0.12 * s * cos(p) * (1 - nap), s * up)
+				out[`Fin{name}{side}2`] = V3(0, 0, s * (0.7 * up + 0.12 * sin(p - 0.8)))
+			end
+			-- Спрятался, а усики торчат и водят по сторонам.
+			out[`Ant{side}`] = V3(0.1 * sin(t * 2.7 + s) - 0.5 * rush - 0.6 * nap + 0.35 * hide, 0, s * (0.12 * sin(t * 2.1) + 0.3 * hide * sin(t * 5)))
+		end
+		for i, name in { "Tail", "Tail2", "Tail3" } do
+			out[name] = V3(0.06 * sin(t * 1.7 - 0.6 * i), (0.1 + 0.14 * rush) * sin(t * (2 + 6 * rush) - 0.7 * i), 0)
+		end
+		out.Chest = V3(0.25 * glue + 0.04 * sin(t * 2), 0, 0)
+		out.Jaw = V3(-0.25 * hill(t, 37, 37.2, 39.8, 40.1) * w * (0.5 + 0.5 * sin(t * 9)), 0, 0)
+	end,
+	hello = { { "tilt", 0.3, 1.2, 1, -1 }, { "bow", 1.7, 1.2, 0.9, -1 }, { "tilt", 3.4, 1.4, 1, 1 } },
+	watch = { { "tilt", 1.6, 1.2, 0.9, -1 }, { "bow", 4, 1.2, 0.8, 1 }, { "tilt", 7, 1.2, 0.9, 1 } },
+	cues = { { 7.1, "gust", 0.3 }, { 20.2, "gust", 0.3 }, { 37.2, "chomp", 0.4 }, { 38.8, "chomp", 0.4 } },
+}
+-- Морской конёк: сторож с хорошими манерами. Репетирует вальс на месте, погоню останавливает поклоном и поднятым копытцем.
+PART.candy_hippocampus = {
+	moves = { { "look", 8.2, 1.2, 0.8, 1 }, { "bow", 21.2, 1.2, 0.7, 1 }, { "yard_shame", 31.8, 2, 0.5, 1 }, { "shake", 34, 1.1, 0.6 }, { "look", 41.2, 1.2, 0.8, -1 } },
+	look = PART.guard.look,
+	raw = function(t: number, w: number, out: { [string]: Vector3 })
+		local waltz = (hill(t, 1.2, 1.8, 7.2, 7.8) + hill(t, 14.8, 15.3, 20, 20.6) + hill(t, 43.2, 43.8, 46.8, 47.4)) * w
+		local stop = hill(t, 27.3, 27.5, 30.6, 31.4) * w
+		local beat = t * 2 * math.pi / 1.05
+		out.Chest = V3(-0.12 * stop, 0, 0.08 * waltz * sin(beat * 0.5))
+		out.Neck = V3(0.05 * sin(t * 1.9) - 0.12 * stop, 0.14 * waltz * sin(beat * 0.5), 0.12 * waltz * sin(beat * 0.5 - 0.4))
+		out.Head = V3(-0.1 * waltz + 0.15 * stop, 0.1 * waltz * sin(beat * 0.5 - 0.6), 0.14 * waltz * sin(beat * 0.5 - 0.8))
+		for side, s in { L = 1, R = -1 } :: { [string]: number } do
+			local step = max(0, sin(beat * 0.5 + (if s > 0 then 0 else math.pi)))
+			local halt = if s < 0 then stop else 0
+			out[`LegF{side}1`] = V3(0.55 * waltz * step + 0.9 * halt, 0, 0)
+			out[`LegF{side}2`] = V3(-0.8 * waltz * step - 0.2 * halt, 0, 0)
+			out[`LegF{side}3`] = V3(0.4 * waltz * step + 1.1 * halt, 0, 0)
+			out[`Wing{side}1`] = V3(0, 0, s * (0.1 * sin(t * 6.5) + 0.5 * stop + 0.15 * waltz * step))
+			out[`Wing{side}2`] = V3(0, 0, s * (0.14 * sin(t * 6.5 - 0.7) + 0.3 * stop))
+			out[`Ear{side}`] = V3(0, 0, 0.12 * s * sin(t * 3.1 + s))
+		end
+		for i, name in { "Tail", "Tail2", "Tail3", "Tail4" } do
+			out[name] = V3(0.06 * sin(t * 2 - 0.6 * i), (0.05 + 0.08 * waltz) * sin(beat * 0.5 - 0.6 * i), 0)
+		end
+	end,
+	hello = { { "bow", 0.4, 1.6, 1, 1 }, { "tilt", 2.4, 1.2, 0.8, -1 } },
+	watch = { { "tilt", 2, 1.4, 0.9, 1 }, { "bow", 5, 1.4, 0.8, 1 }, { "tilt", 7.8, 1.4, 0.9, -1 } },
+	cues = { { 27.5, "gust", 0.6 }, { 27.6, "trumpet", 0.5 } },
+}
+-- Кракен: восемь рук, и ни одной нечем заняться. Чешет корону, путает щупальца узлом и распутывает, еду передаёт по цепочке.
+PART.candy_kraken = {
+	moves = { { "look", 9.4, 1.2, 0.7, 1 }, { "stomp", 15, 1.6, 0.6, 1 }, { "stomp", 21.2, 1.4, 0.5, 1 }, { "yard_shame", 30.8, 2, 0.5, -1 }, { "shake", 41.4, 1.2, 0.6 } },
+	look = PART.chief.look,
+	raw = function(t: number, w: number, out: { [string]: Vector3 })
+		local knot = hill(t, 2, 3, 4.6, 5) * w
+		local pull = hill(t, 3.6, 4.4, 4.7, 4.78) * w -- дёргает, узел лопается
+		local pop = hill(t, 4.74, 4.84, 5, 5.8) * w
+		local king = hill(t, 16.4, 17, 19.4, 20.2) * w -- на горке: все руки короной
+		local rush = (hill(t, 13.9, 14.1, 14.8, 15.2) + hill(t, 20.6, 20.8, 28.6, 29.2)) * w
+		local eat = hill(t, 37.2, 37.6, 40.8, 41.3) * w
+		local nap = hill(t, 47, 48, 49.4, 50) * w
+		for n, name in { "A", "B", "C", "D" } do
+			for side, s in { L = 1, R = -1 } :: { [string]: number } do
+				local p = t * 1.9 + n * 1.3 + (if s < 0 then 0.9 else 0)
+				local live = (1 - 0.7 * nap) * (1 + 0.8 * rush)
+				local pass = eat * max(0, sin(t * 4 - n * 1.1 + (if s < 0 then 0.5 else 0))) -- еда идёт из рук в руки
+				local up = 0.55 * king + 0.35 * pop - 0.2 * nap
+				local front = if name == "A" then 1 else 0
+				out[`Tent{name}{side}`] = V3(0.07 * live * sin(p) + 0.3 * pass, s * (0.1 * live * sin(p * 0.8) - 0.55 * front * knot + 0.05 * front * pull * sin(t * 24)), -s * (0.05 * live * sin(p + 0.6) + up * (if name == "B" then 0.15 else 1)))
+				out[`Tent{name}{side}2`] = V3(0.09 * live * sin(p - 0.9) + 0.25 * pass, s * (0.1 * live * sin(p * 0.8 - 0.8) - 0.35 * front * knot), -s * (0.09 * live * sin(p - 0.4) + 0.4 * up))
+				out[`Tent{name}{side}3`] = V3(0.14 * live * sin(p - 1.8) - 0.3 * pass, 0, -s * (0.12 * live * sin(p - 1.4) - 0.3 * up))
+			end
+		end
+		local itch = hill(t, 7, 7.5, 8.8, 9.3) * w
+		out.TentBL3 = V3(0, 0, 0.5 * itch + 0.18 * itch * sin(t * 17))
+		out.Head = V3(0.06 * sin(t * 1.3) + 0.12 * king, 0.08 * sin(t * 0.9), 0.12 * itch)
+		out.Mantle = V3(-0.08 * rush, 0, 0.05 * sin(t * 1.3 - 0.6))
+		out.Crown = V3(0.06 * sin(t * 1.3 - 1.1) + 0.12 * pop, 0, 0.05 * sin(t * 1.3 - 1.3) + 0.05 * itch * sin(t * 17))
+		out.Jaw = V3(-0.3 * king - 0.25 * eat * max(0, sin(t * 8)) - 0.06 * max(0, sin(t * 1.6)), 0, 0)
+	end,
+	hello = { { "bow", 0.4, 1.2, 0.8, 1 }, { "tilt", 2, 1.4, 0.7, 1 } },
+	watch = { { "tilt", 1.8, 1.4, 0.8, 1 }, { "bow", 4.6, 1.2, 0.5, 1 }, { "tilt", 7, 1.4, 0.8, -1 } },
+	cues = { { 4.76, "thud", 0.6 }, { 14.1, "gust", 0.8 }, { 14.9, "thud", 1.4 }, { 17, "roar", 0.8 }, { 21.15, "thud", 1.3 }, { 38, "chomp" }, { 39.6, "chomp" } },
+}
+-- Кристальный дракон: переливается кольцами, любуется собой, на горке расправляется во всю длину, спит, свернув усы.
+PART.crystal_dragon = {
+	moves = { { "look", 6, 1.2, 0.7, 1 }, { "look", 15.2, 1.1, 0.8, -1 }, { "stomp", 21.2, 1.4, 0.5, 1 }, { "yard_shame", 30.8, 2, 0.5, -1 }, { "shake", 41.4, 1.2, 0.6 } },
+	look = PART.chief.look,
+	raw = function(t: number, w: number, out: { [string]: Vector3 })
+		local vain = (hill(t, 1, 1.6, 4.6, 5.2) + hill(t, 7.4, 7.9, 8.8, 9.3)) * w -- смотрит на свои когти то слева, то справа
+		local roar = hill(t, 16.8, 17.2, 18.8, 19.4) * w
+		local rush = (hill(t, 13.9, 14.1, 14.8, 15.2) + hill(t, 20.6, 20.8, 28.6, 29.2)) * w
+		local eat = hill(t, 37.2, 37.6, 40.6, 41.1) * w
+		local nap = hill(t, 47, 48, 49.4, 50) * w
+		local side = sin(t * 1.5)
+		for i = 2, 9 do
+			local p = t * (1.5 + 3 * rush) - 0.62 * i
+			local k = (1 + 1.6 * rush + 0.8 * roar) * (1 - 0.6 * nap)
+			out[`Spine{i}`] = V3(0.02 * k * sin(p), (0.02 + 0.006 * i) * k * sin(p), 0.02 * k * cos(p))
+		end
+		out.Neck = V3(0.12 * roar - 0.2 * vain - 0.45 * eat - 0.5 * nap + 0.03 * sin(t * 1.2), 0.2 * vain * side, 0)
+		out.Neck2 = V3(0.15 * roar - 0.3 * eat - 0.4 * nap, 0.15 * vain * side, 0.04 * sin(t * 1.1))
+		out.Head = V3(0.3 * roar - 0.35 * vain + 0.5 * eat + 0.7 * nap + 0.03 * roar * sin(t * 43), 0.15 * vain * side, 0.12 * vain * sin(t * 1.5 - 0.7))
+		out.Jaw = V3(-0.6 * hill(t, 16.95, 17.15, 18.7, 19.1) * w - 0.3 * eat * max(0, sin(t * 7)), 0, 0)
+		out.Mane = V3(0.05 * sin(t * 2.6) - 0.15 * rush, 0.05 * sin(t * 2.1), 0)
+		for s, k in { L = 1, R = -1 } :: { [string]: number } do
+			local back = 0.5 * rush + 0.3 * nap
+			out[`Whisk{s}1`] = V3(0.1 * sin(t * 2.6 + k), k * (0.12 * sin(t * 2.1) - back), 0.2 * k * roar)
+			out[`Whisk{s}2`] = V3(0.16 * sin(t * 2.6 + k - 0.9), k * (0.18 * sin(t * 2.1 - 0.9) - back), 0)
+			out[`Ear{s}`] = V3(-0.2 * rush, 0, k * (0.08 * sin(t * 3.3 + k) - 0.2 * back))
+			local show = vain * (0.5 + 0.5 * k * side)
+			out[`LegF{s}1`] = V3(0.45 * show + 0.3 * roar, -0.3 * k * show, -0.3 * k * roar)
+			out[`LegF{s}3`] = V3(-0.3 * show, 0, -0.3 * k * roar)
+		end
+	end,
+	hello = { { "bow", 0.4, 1.2, 0.7, 1 }, { "tilt", 2, 1.4, 0.6, 1 } },
+	watch = { { "tilt", 1.8, 1.4, 0.7, 1 }, { "bow", 4.6, 1.2, 0.5, 1 }, { "tilt", 7, 1.4, 0.7, -1 } },
+	cues = { { 14.1, "gust", 0.8 }, { 14.9, "thud", 1.4 }, { 17, "roar", 1 }, { 21.15, "thud", 1.3 }, { 38, "chomp" }, { 39.8, "chomp" } },
+}
+-- Астральный левиафан: огромный и медленный. Плавает на месте, на горке поёт, в погоне старается никого не задеть и виновато поджимает плавники.
+PART.astral_leviathan = {
+	moves = { { "bow", 6, 1.8, 0.5, 1 }, { "yard_shame", 30.8, 2, 0.4, -1 }, { "look", 34, 1.4, 0.5, 1 } },
+	look = PART.chief.look,
+	raw = function(t: number, w: number, out: { [string]: Vector3 })
+		local song = (hill(t, 16.4, 17, 19.4, 20.2) + 0.5 * hill(t, 2, 2.6, 4.4, 5)) * w
+		local rush = (hill(t, 13.9, 14.1, 14.8, 15.2) + hill(t, 20.6, 20.8, 28.6, 29.2)) * w
+		local sorry = hill(t, 30.6, 31, 32.8, 33.4) * w
+		local eat = hill(t, 37.2, 37.6, 40.6, 41.1) * w
+		local nap = hill(t, 47, 48, 49.4, 50) * w
+		local p = t * 1.6 -- медленнее всех во дворе: масса
+		local k = (1 + 0.7 * rush) * (1 - 0.5 * nap)
+		out.Chest = V3(0.03 * sin(p + 0.4) + 0.08 * song, 0, 0)
+		out.Head = V3(0.03 * sin(p + 0.8) + 0.16 * song - 0.1 * eat, 0.05 * sin(t * 0.7), 0.05 * song * sin(t * 2))
+		out.Jaw = V3(-0.35 * song * (0.7 + 0.3 * sin(t * 5)) - 0.2 * eat * max(0, sin(t * 5)), 0, 0)
+		for i, name in { "Tail", "Tail2", "Tail3" } do
+			out[name] = V3((0.05 + 0.05 * i) * k * sin(p - 0.7 * i), 0, 0)
+		end
+		for s, q in { L = 1, R = -1 } :: { [string]: number } do
+			out[`Fluke{s}`] = V3(0.22 * k * sin(p - 2.9), 0, 0.08 * q * k * sin(p - 2.9))
+			out[`FinA{s}1`] = V3(-0.5 * sorry, -0.5 * q * sorry, q * (0.12 * k * sin(p - 0.6) - 0.3 * song))
+			out[`FinA{s}2`] = V3(-0.5 * sorry, -0.5 * q * sorry, q * (0.17 * k * sin(p - 1.4) - 0.2 * song))
+			out[`FinB{s}1`] = V3(0, 0, 0.14 * q * k * sin(p - 1.2))
+			out[`FinB{s}2`] = V3(0, 0, 0.16 * q * k * sin(p - 2))
+			out[`FinC{s}1`] = V3(0, 0, 0.12 * q * k * sin(p - 1.8))
+		end
+		out.Planet = V3(0, t * 0.5 % (2 * pi), 0)
+		out.Ring = V3(0.08 * sin(t * 1.1), 0, 0.08 * cos(t * 1.1))
+	end,
+	hello = { { "bow", 0.4, 1.8, 0.6, 1 }, { "tilt", 2.6, 1.8, 0.5, 1 } },
+	watch = { { "tilt", 1.8, 1.8, 0.5, 1 }, { "bow", 5, 1.8, 0.4, 1 } },
+	cues = { { 14.1, "gust", 1.2 }, { 17, "trumpet", 0.6 }, { 20.8, "gust", 1.2 }, { 38, "chomp" }, { 39.8, "chomp" } },
+}
+-- Звёздный аномалокарис: глаза на стебельках смотрят в разные стороны, плавники бегут волной, в прятках торчат одни глаза.
+PART.star_anomalocaris = {
+	moves = { { "look", 5, 1, 0.6, 1 }, { "yard_wag", 9, 1.2, 0.7 }, { "tilt", 20.2, 1, 0.8, 1 }, { "shake", 31.2, 1, 0.6 }, { "look", 34, 1, 0.6, -1 } },
+	look = PART.imp.look,
+	raw = function(t: number, w: number, out: { [string]: Vector3 })
+		local rush = (hill(t, 3.9, 4.2, 10.2, 10.7) + hill(t, 12.4, 12.7, 14, 14.5) + hill(t, 19.6, 19.9, 26.2, 26.8)) * w
+		local hide = hill(t, 27, 27.5, 30.2, 30.7) * w
+		local eat = hill(t, 36.6, 37, 39.4, 40) * w
+		local nap = hill(t, 45.4, 46.2, 49.2, 50) * w
+		local play = hill(t, 15, 15.4, 18.4, 19) * w -- перебирает лапами, будто играет на пианино
+		for i, name in { "A", "B", "C", "D", "E", "F", "G", "H", "I" } do
+			local a = (0.2 + 0.12 * rush) * (1 - 0.7 * nap) * sin(t * (5.2 + 3 * rush) - i * 0.62) + 0.25 * hide
+			out[`Fin{name}L`], out[`Fin{name}R`] = V3(0, 0, -a), V3(0, 0, a)
+		end
+		for i, name in { "Spine1", "Spine2", "Tail" } do
+			out[name] = V3((0.03 + 0.02 * i) * sin(t * 2.2 - 0.6 * i), 0.08 * rush * sin(t * 9 - 0.8 * i), 0)
+		end
+		out.Head = V3(0.03 * sin(t * 1.7) - 0.15 * nap - 0.1 * eat, 0, 0.08 * play * sin(t * 4))
+		out.Jaw = V3(-0.25 * eat * max(0, sin(t * 9)), 0, 0)
+		for s, k in { L = 1, R = -1 } :: { [string]: number } do
+			-- Глаза живут сами по себе: у каждого свой ритм.
+			local p = t * 1.3 + (if k > 0 then 0 else 2.1)
+			out[`Eye{s}`] = V3(0.35 * sin(p) * (1 - nap) - 0.7 * nap + 0.3 * rush, 0.4 * sin(p * 0.7) * (1 - nap), k * (0.25 * sin(p * 1.3) * (1 - nap) - 0.3 * hide))
+			local tap = play * max(0, sin(t * 8 + (if k > 0 then 0 else pi)))
+			out[`Arm{s}1`] = V3(0.05 * sin(t * 2 + k) + 0.25 * tap - 0.1 * eat, k * (0.05 + 0.1 * eat), 0)
+			out[`Arm{s}2`] = V3(0.06 * sin(t * 2 + k - 0.6) - 0.35 * tap - 0.25 * eat * (0.5 + 0.5 * sin(t * 9)), 0, 0)
+			out[`Arm{s}3`] = V3(0.08 * sin(t * 2 + k - 1.2) - 0.4 * tap - 0.45 * eat * (0.5 + 0.5 * sin(t * 9 - 0.6)), 0, 0)
+			out[`Tail{s}1`] = V3(0, 0, 0.1 * k * sin(t * 2.2 - 2.3))
+		end
+	end,
+	hello = { { "yard_wag", 0.4, 1.2, 0.8 }, { "tilt", 1.9, 1.2, 0.8, 1 } },
+	watch = { { "tilt", 1.4, 1.2, 0.8, 1 }, { "yard_wag", 3.4, 1.2, 0.6 }, { "tilt", 6, 1.2, 0.8, -1 } },
+	cues = { { 6.2, "thud", 0.4 }, { 37.4, "chomp" }, { 38.6, "chomp" } },
+}
+-- Рак-богомол: бой с тенью, глаза каждый по своим делам, погоню останавливает ударом по снегу.
+PART.prism_mantis = {
+	moves = { { "stomp", 27, 1.8, 0.9, 1 }, { "bow", 8.2, 1.2, 0.5 }, { "tilt", 21.4, 1.2, 0.8, 1 }, { "shake", 34, 1.2, 0.8 }, { "tilt", 48.4, 1.2, 0.7, -1 } },
+	look = PART.guard.look,
+	raw = function(t: number, w: number, out: { [string]: Vector3 })
+		local box = (hill(t, 1.4, 1.9, 5.8, 6.4) + hill(t, 14.8, 15.2, 20.2, 20.8) + hill(t, 43, 43.4, 45, 45.6)) * w
+		local fold = hill(t, 25.8, 26.6, 27.9, 28) * w
+		local stop = hill(t, 28, 28.06, 30.8, 31.6) * w
+		local nap = hill(t, 45.8, 46.6, 48, 48.4) * w
+		for side, s in { L = 1, R = -1 } :: { [string]: number } do
+			-- Двойка: левой, правой, пауза.
+			local u = (t * 0.9 + (if s < 0 then 0.17 else 0)) % 1
+			local jab = box * (hill(u, 0.1, 0.14, 0.17, 0.32) + hill(u, 0.44, 0.48, 0.5, 0.64))
+			local load = box * (hill(u, 0, 0.06, 0.08, 0.12) + hill(u, 0.34, 0.4, 0.42, 0.46))
+			out[`Claw{side}1`] = V3(0.5 * box + 0.9 * jab - 0.6 * load - 0.5 * fold + 1.3 * stop - 0.3 * nap, 0.15 * s * (box + stop), 0)
+			out[`Claw{side}2`] = V3(0.75 * box - 1.9 * jab + 0.6 * load + 1.9 * fold - 0.6 * stop + 0.6 * nap, 0, 0)
+			out[`Eye{side}`] = V3(0.3 * sin(t * (if s > 0 then 1.9 else 1.4)) * (1 - stop) - 0.25 * stop - 0.4 * nap, 0.4 * sin(t * (if s > 0 then 1.3 else 1.7)) * (1 - stop), 0.35 * s * sin(t * 1.1 + s) * (1 - stop))
+			out[`Tail{side}`] = V3(-0.1 * stop, 0, s * (0.35 * stop + 0.08 * sin(t * 1.3) + 0.03 * stop * sin(t * 30)))
+			out[`Whisk{side}1`] = V3(0.1 * sin(t * 2.1 + s), 0.12 * sin(t * 1.6 + s), 0)
+			out[`Ear{side}`] = V3(0, 0.15 * s * sin(t * 3.7), 0)
+		end
+	end,
+	hello = { { "crouch", 0.4, 1.2, 0.7 }, { "tilt", 2, 1.2, 0.9, 1 } },
+	watch = { { "tilt", 2, 1.2, 0.8, 1 }, { "crouch", 5, 1.2, 0.5 }, { "tilt", 7.6, 1.6, 0.9, -1 } },
+	cues = { { 2.2, "gust", 0.2 }, { 3.3, "gust", 0.2 }, { 4.4, "gust", 0.2 }, { 28.02, "thud", 1.5 }, { 28.1, "gust", 1.2 } },
+}
 -- Гидра: спят по очереди, две дежурят. Боковые вечно цапаются, средняя их рассаживает; погоню останавливают хором.
 PART.toxic_hydra = {
 	moves = { { "stomp", 27, 1.8, 0.8, 1 }, { "yard_stretch", 6.6, 2, 0.7, 1 }, { "shake", 34, 1.2, 0.8 } },
@@ -1305,6 +1553,9 @@ end
 function Life.glide(pet: Pet)
 	local rig: any = pet.rig
 	if pet.busy or pet.hold or not rig.skin or not rig.root or pet.c < 0 then
+		return
+	end
+	if pet.act.vel.Magnitude < 0.05 and pet.owed < 0.12 then -- стоит: ехать некуда
 		return
 	end
 	local from, to = pet.path(pet.c).at, pet.path((pet.c + pet.owed) % LONG).at

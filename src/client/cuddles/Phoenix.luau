@@ -76,7 +76,7 @@ local WAY: Cuddle.Way = {
 	id = "phoenix", long = 10.3, of = OF, spot = V3(0.5, -15, 0), quick = { { GONE - 0.5, GONE + 0.1 }, { BIRTH - 0.25, BIRTH + 0.8 } }, leave = { { 0.9, 2.45, 7.9, 8.6 }, { 2.45, GONE - 0.1, nil :: any, 8.6 }, { GONE - 0.1, BIRTH, BIRTH - 0.05, 8.6 }, { 7.7, 10.3, nil :: any, 10.3 } }, show = { 8.6, 11 },
 	feet = feet :: any,
 	body = {
-		{ 0, 0, 0, 0 }, { 1.2, 0, -0.1, -0.2 }, { 2.4, 0, -0.15, -0.2 }, { 2.75, 0, 0.1, 0.4 }, { 3.1, 0.3, 0, 0.5 }, { 3.4, -0.4, 0, 0.7 }, { GONE - 0.3, 0.2, 0, 0.9 }, { GONE - 0.15, 0, -2.5, 0.6 }, { GONE + 0.05, 0, SUNK, 0.2 }, { BIRTH, 0, SUNK, 0 }, { BIRTH + 0.28, 0, 2.6, 0 }, { BIRTH + 0.48, 0, 2.9, 0 }, { BIRTH + 0.74, 0, -0.7, 0 }, { BIRTH + 1, 0, 0.1, 0 },
+		{ 0, 0, 0, 0 }, { 1.2, 0, -0.1, -0.2 }, { 2.4, 0, -0.15, -0.2 }, { 2.75, 0, 0.1, 0.4 }, { 3.1, 0.3, 0, 0.5 }, { 3.4, -0.4, 0, 0.7 }, { GONE - 0.3, 0.2, 0, 0.9 }, { GONE - 0.15, 0, -1.9, 0.6 }, { GONE + 0.05, 0, -5.4, 0.4 }, { GONE + 0.2, 0, SUNK, 0.2 }, { BIRTH, 0, SUNK, 0 }, { BIRTH + 0.28, 0, 2.6, 0 }, { BIRTH + 0.48, 0, 2.9, 0 }, { BIRTH + 0.74, 0, -0.7, 0 }, { BIRTH + 1, 0, 0.1, 0 },
 		{ 8.4, 0, 0, 0 }, { 8.9, 0, -0.15, -1.4 }, { 12, 0, -0.15, -1.4 },
 	},
 	turn = { { 0, 0 }, { 1.2, -0.06 }, { 2.4, -0.06 }, { 2.75, 0.12 }, { 3.1, 0.1, 0, 0.08 }, { 3.4, 0.14, 0, -0.1 }, { GONE - 0.3, 0.16, 0, 0.05 }, { GONE, 0 }, { BIRTH, 0 }, { BIRTH + 0.3, 0.2 }, { BIRTH + 0.5, 0.1 }, { BIRTH + 0.75, -0.08 }, { 7.8, 0.06 }, { 8.4, 0.03 }, { 8.9, -0.08 }, { 12, -0.08 } },
@@ -126,8 +126,29 @@ local WAY: Cuddle.Way = {
 			v.add(`WingL{i}`, 0, 0, w)
 			v.add(`WingR{i}`, 0, 0, -w)
 		end
+		-- Жар перед сгоранием: перья дрожат всё мельче и чаще, искры сыплются всё гуще, с кончиков тянет дымом.
+		local fever = ease((t - 2.55) / (GONE - 2.7)) * (1 - ease((t - GONE) / 0.2))
+		if t > 2.55 and fever > 0 then
+			local buzz = sin(t * (26 + 14 * fever))
+			v.body += V3(0.06 * fever * buzz, 0.12 * fever * abs(sin(t * 9)), 0)
+			v.add("Neck", 0.05 * fever * sin(t * 31), 0.05 * fever * buzz, 0)
+			for i = 1, 3 do
+				v.add(`WingL{i}`, 0.05 * fever * sin(t * 33 - i), 0, 0.1 * fever * sin(t * 29 - 0.9 * i))
+				v.add(`WingR{i}`, 0.05 * fever * sin(t * 35 - i), 0, -0.1 * fever * sin(t * 30 - 0.9 * i))
+			end
+			if (c.mark.heat or 0) < t then
+				c.mark.heat = t + 0.16 - 0.11 * fever
+				local s = if (t * 13) % 2 < 1 then -1 else 1
+				local tip = Cuddle.on(c, if s < 0 then "WingL3" else "WingR3", V3(5.2 * s, 9.6, -0.4))
+				Fx.burst(CF(tip), 2, { color = FIRE, color2 = GOLD, size = 0.7 + 0.9 * fever, life = 0.6, speed = 4 + 6 * fever, gravity = -8, spread = 60, glow = 1 })
+				Fx.burst(c.base * CF(1.2 * s, 5.5 + 3 * fever, -0.8), 1 + math.floor(2.5 * fever), { color = GOLD, color2 = FIRE, size = 0.9 + 1.1 * fever, life = 0.7, speed = 5 + 7 * fever, gravity = -9, spread = 80, glow = 1 })
+				if fever > 0.35 then
+					Fx.burst(c.base * CF(-1 * s, 8, 0), 1, { color = Color3.fromHex("8A8494"), size = 1.1, life = 0.9, speed = 3, smoke = true, gravity = -5, spread = 40 })
+				end
+			end
+		end
 		-- Пепел: горка, от пальца вздрагивает и разгорается изнутри.
-		local ash = ease((t - GONE + 0.12) / 0.2) * (1 - ease((t - BIRTH - 0.05) / 0.08))
+		local ash = ease((t - GONE + 0.12) / 0.34) * (1 - ease((t - BIRTH - 0.05) / 0.08))
 		local kick = hill(t, 5.34, 5.38, 5.42, 5.52) + 1.4 * hill(t, 5.55, 5.6, 5.66, 5.8) + (0.5 + 0.5 * sin(t * 40)) * hill(t, 6.0, 6.4, BIRTH, BIRTH + 0.1)
 		local pile = c.mark.ash
 		if not pile and ash > 0.01 then

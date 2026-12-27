@@ -21,7 +21,7 @@ end
 
 -- Обруч. Выдул кольцо дыма, оно село на гостя, и гость закрутил его на поясе. Дракон крутит бёдрами вместе с ним.
 local BLOW, ON, POP = 1.35, 2.15, 4.75
-local Z, N = -8.8, 12
+local Z, N = -8.8, 16
 local HOOP: Cuddle.Way = {
 	id = "inferno_dragon", long = 6, come = 0.7, of = OF, spot = V3(-0.5, -16, 0), quick = { { ON - 0.15, ON + 0.2 }, { POP - 0.05, POP + 0.2 } }, leave = { { 0.7, 6, nil :: any, 6 } },
 	feet = legs(),
@@ -39,7 +39,9 @@ local HOOP: Cuddle.Way = {
 		R = { { 0, "r", 0.22, -1.95, -0.15, hold = 0.45 }, { BLOW + 0.2, "r", 0.7, 0.3, -0.8 }, { ON - 0.1, "r", 0.8, 0.9, -0.5 }, { ON + 0.1, "r", 1.2, 0.8, 0 }, { 2.6, "r", 1.5, -0.1, 0.35, hold = 2.1 }, { POP + 0.15, "r", 0.5, -0.9, -0.7 }, { 5.15, "r", 0.7, 0.7, -0.8 }, { 7, "r", 0.7, 0.7, -0.8 } },
 		L = { { 0, "l", 0.22, -1.95, -0.1, hold = 0.45 }, { BLOW + 0.25, "l", 0.7, 0.2, -0.8 }, { ON - 0.1, "l", 0.8, 0.8, -0.5 }, { ON + 0.1, "l", 1.2, 0.9, 0 }, { 2.6, "l", 1.35, 0.7, -0.1, hold = 2.1 }, { POP + 0.15, "l", 0.5, -1, -0.7 }, { 5.18, "l", 0.7, 0.6, -0.8 }, { 7, "l", 0.7, 0.6, -0.8 } },
 	},
-	cam = { { 0, -14.5, 4, -18.5, 0, 6, -4.6, 60 }, { 0.9, -13, 3.6, -15, 0, 6.2, -4.4, 60 }, { BLOW + 0.2, -11.6, 3.8, -15.4, 0, 5.4, -5.6, 57 }, { 2.4, -11.2, 3.8, -16.6, 0, 5.4, -5.8, 57 }, { 4.6, -10.6, 3.8, -16.8, 0, 5.3, -5.8, 56 }, { 6, -11, 4, -16.6, 0, 5.5, -5.6, 56 } },
+	cam = {
+		{ 0, -15.35, 5.93, -13.17, -0.24, 6.04, -4.36, 59.56 }, { 0.9, -13.01, 8.26, -7.94, -0.04, 6.53, -4.71, 57.3 }, { BLOW + 0.2, -11.56, 7.66, -7.49, -0.94, 6.24, -5.77, 56.53 }, { 2.4, -10.42, 8.91, -13.1, -1.7, 5.28, -5.51, 54.42 }, { 3.5, -10.69, 5.11, -13.57, 0.03, 5.1, -5.86, 61.04 }, { 4.6, -10.6, 3.8, -16.8, 0, 5.3, -5.8, 56 }, { 5.3, -10.75, 3.88, -16.73, 0, 5.38, -5.72, 56 }, { 6, -11, 4, -16.6, 0, 5.5, -5.6, 56 },
+	},
 	live = function(c: Cuddle.Scene, v: any, t: number)
 		v.add("Jaw", -0.35 * hill(t, 0.6, 0.85, BLOW + 0.35, BLOW + 0.5) - 0.3 * hill(t, 5.0, 5.1, 5.7, 6) * abs(sin(t * 10)), 0, 0)
 		v.add("Tail", 0.03 * sin(t * 1.7), 0.1 * sin(t * 1.4), 0)
@@ -63,8 +65,13 @@ local HOOP: Cuddle.Way = {
 		if not ring and t > BLOW and t < POP then
 			ring = {}
 			for i = 1, N do
-				ring[i] = Make.part(Vector3.one * 0.05, c.base * CF(0, -4, 0), Color3.fromHex(if i % 3 == 0 then "FF8A3C" else "A9A2AE"), Rig.root, if i % 3 == 0 then Enum.Material.Neon else nil, Enum.PartType.Ball)
-				Debris:AddItem(ring[i], 10)
+				-- Клуб дыма: невидимая точка, из неё мягкие облачка, они и сливаются в кольцо.
+				local dot = Make.part(Vector3.one * 0.05, c.base * CF(0, -4, 0), Color3.new(1, 1, 1), Rig.root)
+				dot.Transparency = 1
+				local smoke = Make.emitter(dot, { color = Color3.fromHex(if i % 4 == 0 then "FFB27A" else "D9D3DE"), color2 = Color3.fromHex("8F8896"), size = 0.75, life = 0.5, speed = 0.35, rate = 16, smoke = true, spread = 180 })
+				smoke.LockedToPart = true
+				ring[i] = dot
+				Debris:AddItem(dot, 10)
 			end
 			c.mark.ring, c.mark.from = ring, c.base:PointToObjectSpace(Cuddle.on(c, "Head", NOSE))
 		end
@@ -85,8 +92,11 @@ local HOOP: Cuddle.Way = {
 		at += V3(0.5 * spin * cos(a), 0.12 * spin * sin(a * 0.5), 0.5 * spin * sin(a))
 		for i, ball in ring do
 			local w = i / N * 2 * pi + t * 4
-			ball.Size = Vector3.one * max(0.05, (0.8 + 0.12 * sin(w * 3 + t * 5)) * size * (1 - gone))
-			ball.CFrame = if gone > 0.98 then c.base * CF(0, -4, 0) else c.base * CF(at) * tilt * CF((r + gone) * cos(w), 0, (r + gone) * sin(w))
+			local wide = r + 0.12 * sin(w * 3 + t * 5) * size + 1.6 * gone
+			ball.CFrame = c.base * CF(at) * tilt * CF(wide * cos(w), 0, wide * sin(w))
+			if gone > 0.2 then
+				(ball:FindFirstChildOfClass("ParticleEmitter") :: ParticleEmitter).Enabled = false -- тает
+			end
 		end
 	end,
 	cues = {
@@ -135,7 +145,9 @@ local TICKLE: Cuddle.Way = {
 		L = { { 0, "l", 0.22, -1.95, -0.1, hold = 0.45 }, { 0.98, "Chest", -0.7, 8.1, -3.5, n = V3(-0.1, -0.5, -0.85), up = 0.05, hold = 1.38 }, { SIT - 0.35, "l", 0.8, 0.4, -0.8 }, { SIT + 0.3, "l", 1.3, 0.9, 0 }, { SIT + 0.65, "l", 0.75, -1.05, 0.5, hold = 0.4 }, { 4.7, "l", 0.75, -1.05, 0.5 }, { 7, "l", 0.75, -1.05, 0.5 } },
 		seat = { { SIT + 0.35, 0 }, { SIT + 0.6, -1 }, { 9, -1 } }, air = { { SIT + 0.08, SIT + 0.62, 0.3 } },
 	},
-	cam = { { 0, -13.5, 4, -16, 0, 6, -4, 58 }, { 0.95, -9.6, 4, -12, 0, 5.8, -3.4, 58 }, { 2.4, -10.4, 3.8, -13, 0, 6, -3.6, 60 }, { SIT - 0.1, -14, 3.4, -17, 0, 6, -4, 62 }, { SIT + 0.6, -14, 3.6, -17.4, 0, 5.4, -4.6, 60 }, { 5.6, -12.2, 3.8, -17, 0, 5, -5, 57 } },
+	cam = {
+		{ 0, -13.5, 4, -16, 0, 6, -4, 58 }, { 0.95, -11.09, 4.89, -8.98, 0, 5.8, -3.4, 58 }, { 1.67, -9.89, 8.81, -9.47, 0, 6.89, -3.56, 62 }, { 2.4, -11.78, 11.89, -6.07, -0.02, 6.92, -3.5, 60.47 }, { SIT - 0.1, -12.51, 6.99, -7.64, -0.49, 6.44, -3.48, 57.33 }, { SIT + 0.6, -13.79, 4.33, -11.37, 0.13, 5.14, -4.3, 55.87 }, { 4.75, -11.77, 3.74, -17.36, 0.61, 5.56, -4.86, 56.78 }, { 5.6, -12.2, 3.8, -17, 0, 5, -5, 57 },
+	},
 	live = function(c: Cuddle.Scene, v: any, t: number)
 		-- Хохот: вся туша трясётся, пасть хлопает, дым идёт толчками.
 		local laugh = hill(t, FIND + 0.1, 1.3, SIT - 0.1, SIT + 0.1) + 0.5 * hill(t, 4.0, 4.2, 5.2, 6)

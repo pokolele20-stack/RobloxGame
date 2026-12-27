@@ -55,7 +55,7 @@ local WAYS: { [string]: string } = { storm_wolf = "Wolf", moss_shoebill = "Bird"
 	sun_lion = "Lion", ember_tarsier = "Tarsier", night_panther = "Panther",
 	dune_ammit = "Ammit", celestial_qilin = "Qilin", yeti_king = "Yeti",
 	sand_moloch = "Moloch", crystal_dimetrodon = "Dimetrodon", void_tarasque = "Tarasque", magma_therizino = "Therizino", dune_secretary = "Secretary",
-	shroom_armadillo = "Armadillo", phoenix = "Phoenix", nebula_quetzal = "Quetzal", inferno_dragon = "Inferno", toxic_hydra = "Hydra", toxic_angler = "Angler", moon_moth = "Moth",
+	shroom_armadillo = "Armadillo", phoenix = "Phoenix", nebula_quetzal = "Quetzal", inferno_dragon = "Inferno", toxic_hydra = "Hydra", toxic_angler = "Angler", moon_moth = "Moth", crystal_nautilus = "Nautilus", prism_mantis = "Mantis", candy_glaucus = "Glaucus", candy_hippocampus = "Seahorse", candy_kraken = "Kraken", crystal_dragon = "Dragon", astral_leviathan = "Leviathan", star_anomalocaris = "Star",
 }
 local function wayOf(s: string, n: number): Cuddle.Way
 	local name = WAYS[s]
@@ -633,8 +633,20 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 		return false
 	end
 	local y: any = yards[player]
-	local worlds, stars = Zones.indexAt((player:GetAttribute("Best") :: number?) or 0), (player:GetAttribute("Rebirths") :: number?) or 0
-	local key = `{plot}|{worlds}|{stars}`
+	if y then
+		if y.sleep and (frames + plot) % 4 ~= 0 and not y.scene and not (mine and mine.yard == y) then -- в кадре его нет: проверять каждый кадр незачем
+			y.owed = min(y.owed + dt, 0.3)
+			return busy
+		elseif (frames + plot) % 12 == 0 then -- владелец открыл мир или сменил зверей: видно и через долю секунды
+			y.look = true
+		end
+	end
+	local worlds, stars = 0, 0
+	local key = if y then y.key else ""
+	if not y or y.look then
+		worlds, stars = Zones.indexAt((player:GetAttribute("Best") :: number?) or 0), (player:GetAttribute("Rebirths") :: number?) or 0
+		key = `{plot}|{worlds}|{stars}`
+	end
 	if y and y.key ~= key and not y.scene and not (mine and mine.yard == y) then
 		Yard.drop(player)
 		y = nil
@@ -644,7 +656,7 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 		f.Name, f.Parent = "Yard_" .. player.Name, folder
 		y = {
 			base = base, plot = plot, player = player, folder = f, key = key, home = "", pets = {}, by = {}, todo = {}, cue = nil :: any, foot = nil, ball = nil, roll = CFrame.identity, spot = nil, flags = {}, dig = nil, wheel = nil, pines = {}, digOff = 0,
-			owed = 0, fresh = false, scene = nil, stop = nil, turn = nil, prompt = nil, handle = nil, near = nil, mark = nil, hello = false, guest = nil,
+			owed = 0, fresh = false, look = true, sleep = false, scene = nil, stop = nil, turn = nil, prompt = nil, handle = nil, near = nil, mark = nil, hello = false, guest = nil,
 		}
 		y.cue = function(name: string, pet: Life.Pet, k: number)
 			cue(y, name, pet, k)
@@ -653,7 +665,8 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 		yards[player] = y
 		Land.build(y, worlds, stars)
 	end
-	local home = (player:GetAttribute("Home") :: string?) or ""
+	local home = if y.look then (player:GetAttribute("Home") :: string?) or "" else y.home
+	y.look = false
 	if y.home ~= home and not y.scene and not y.todo[1] then
 		y.home = home
 		settle(y)
@@ -678,6 +691,7 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 		rare, y.fresh = 1, false
 	end
 	y.owed = min(y.owed + dt, 0.3)
+	y.sleep = rare == 0 and not y.scene and not y.todo[1] and not y.out
 	if rare == 0 or (frames + plot) % rare ~= 0 then
 		return busy
 	end
@@ -716,7 +730,7 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 		end
 		local late = pet.owed + dt < (skip - 0.5) / 60 or far >= 60 and spare <= 0
 		-- Двое разом не считаются, если второй может подождать кадр. Когда кадры редкие, ждать уже заметно.
-		late = late or skip > 1 and posed > 0 and dt < 1 / 45 and pet.owed + dt < (skip + 3.5) / 60
+		late = late or skip > 1 and posed > 0 and dt < 1 / 45 and pet.owed + dt < (if far < 42 then skip + 3.5 else 9) / 60
 		if pet.c >= 0 and pet.owed <= 0.5 and seen and late then
 			pet.owed += dt
 			if far < 70 or (frames + i) % 2 == 0 then

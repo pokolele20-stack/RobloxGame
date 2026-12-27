@@ -18,8 +18,8 @@ end
 
 -- Гость замёрз: сгрёб его под крыло, как наседка. Согрел, подбавил жару, и тот выскочил остужаться в сугроб.
 local SCOOP, HOT, OUT, PLOP = 1.45, 3.0, 3.75, 4.2
-local SHIELD = { V3(-0.27, -0.17, -0.71), V3(-0.9, -0.84, 0.8), V3(0.32, -1.6, 1.22) }
-local X, IN = -2.95, -1.5
+local SHIELD = { V3(-0.27, -0.17, -0.98), V3(-0.9, -0.84, 0.8), V3(0.32, -1.6, 1.22) }
+local X, IN = -2.95, -2.2
 local WARM: Cuddle.Way = {
 	id = "phoenix", long = 5.7, come = 0.7, of = OF, spot = V3(-3, -15, 0), quick = { { SCOOP - 0.35, SCOOP + 0.3 }, { OUT - 0.1, PLOP + 0.15 } }, leave = { { 0.7, 5.7, nil :: any, 5.7 } },
 	feet = kit.stay(),

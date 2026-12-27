@@ -19,6 +19,7 @@ local OF: Cuddle.Species = {
 local HANDS = { ArmL = V3(-1.4, 2.0, -0.9), ArmR = V3(1.4, 2.0, -0.9) }
 type Keys = { any }
 -- Лапа сидящего: у груди. sit(ключи, с, по).
+local RISE, BACK = 3.0, 1.3
 local function chest(name: string, t: number, hold: number, x: number?, y: number?, z: number?): any
 	local at, s = (HANDS :: any)[name] :: Vector3, if name == "ArmL" then -1 else 1
 	return { t, "Chest", (x or abs(at.X)) * s, y or at.Y, z or at.Z, hold = hold }
@@ -32,18 +33,25 @@ local function ride(out: Keys, path: Keys, from: number, to: number, x: number, 
 	end
 end
 
+-- Верхом на плечах при любом повороте игрока. w: насколько уже уселся.
+local function mount(v: any, w: number)
+	local y = v.man.turn.Y
+	v.body = v.body:Lerp(v.man.at + V3(BACK * sin(y), RISE, BACK * cos(y)), w)
+	v.turn += V3(0, (y - v.turn.Y) * w, 0)
+end
+
 local HIT, HANG, UP = 3.32, 4.95, 7.35
 local PATH: Keys = {
 	{ 0, 0, -0.03, -13 }, { 1.15, 0, -0.08, -5.4 }, { 1.45, 0, -0.55, -5.2 }, { 2.6, 0, -0.55, -5.2 }, { 2.95, 0, -0.1, -5.5 }, { HIT, 0, -0.15, -5.5 }, { 3.5, 0, -0.5, -6.3 }, { 3.72, -0.9, -0.1, -6.8 }, { 3.98, 0.7, -0.2, -7.3 }, { 4.24, -0.5, -0.1, -7 }, { 4.5, 0, -0.15, -6.8 },
 	{ 4.75, -0.1, -0.05, -6.8 }, { HANG, -0.1, -0.3, -6.8 }, { 5.12, -0.1, -0.6, -6.8 }, { 5.3, -0.1, -0.35, -6.8 }, { 6.25, -0.1, -0.35, -6.8 }, { 6.5, -0.1, -0.5, -6.8 }, { 6.85, -0.1, -0.4, -6.8 }, { UP, -0.1, -0.2, -6.8 }, { 7.5, -0.1, -0.75, -6.8 }, { 7.75, -0.1, -0.3, -6.8 }, { 10, -0.1, -0.3, -6.8 },
 }
 local BODY: Keys = { { 0, 0, 0, 0 }, { 1.4, 0, 0, 0 }, { 1.6, 0, 0.12, -0.1 }, { 2.5, 0, 0.05, -0.1 }, { 2.9, 0, -0.75, 0.25 }, { 3.02, 0, 0.3, -0.3 }, { 3.18, 0, 3.0, -2.4 } }
-ride(BODY, PATH, HIT, 4.5, 0, 2.5, 1.5)
-table.insert(BODY, { 4.72, 1.8, 2.6, -5.3 })
-ride(BODY, PATH, HANG, 6.85, 2.55, 1.25, 0.75)
-table.insert(BODY, { 7.05, 2.8, 2.3, -5.4 })
-table.insert(BODY, { 7.2, 1.4, 3.5, -5.2 })
-ride(BODY, PATH, UP, 10, 0, 2.5, 1.5)
+ride(BODY, PATH, HIT, 4.5, 0, 2.5, 2.05)
+table.insert(BODY, { 4.72, 2.7, 2.6, -5.0 })
+ride(BODY, PATH, HANG, 6.85, 3.75, 1.25, 0.95)
+table.insert(BODY, { 7.05, 3.6, 2.3, -5.2 })
+table.insert(BODY, { 7.2, 1.7, 3.6, -4.9 })
+ride(BODY, PATH, UP, 10, 0, 2.7, 1)
 
 local FEET: { [string]: Keys } = { LegBL = {}, LegBR = {}, ArmL = {}, ArmR = {} }
 for name, keys in FEET do
@@ -52,7 +60,7 @@ for name, keys in FEET do
 	if string.sub(name, 1, 3) == "Leg" then
 		for _, k in {
 			{ 0, "s", 0, 0, 0, hold = 3.0 }, { 3.14 + lag, "Body", 0.95 * s, 0.2, 1.9, pitch = -0.9 }, { HIT + lag, "h", -0.95 * s, -0.4, -0.15, hold = 1.15 }, { 4.75 + lag, "Body", 0.9 * s, 0.4, 0.6, pitch = -0.5 }, { HANG + lag, "Body", 0.8 * s, -0.2, 1.0, pitch = -1.0 },
-			{ 6.8, "Body", 0.8 * s, -0.1, 0.9, pitch = -0.9 }, { 7.1 + lag, "Body", 0.95 * s, 0.3, 0, pitch = -0.3 }, { UP + lag, "h", 0.78 * s, -0.7, -1.32, pitch = -0.6, hold = 4 },
+			{ 6.8, "Body", 0.8 * s, -0.1, 0.9, pitch = -0.9 }, { 7.1 + lag, "Body", 0.95 * s, 0.3, 0, pitch = -0.3 }, { UP + lag, "h", 1.05 * s, -0.72, -1.32, pitch = -0.6, hold = 4 },
 		} :: Keys do
 			table.insert(keys, k)
 		end
@@ -96,11 +104,11 @@ local WAY: Cuddle.Way = {
 		gaze = { { 0, "Head", 0, 3.4, -1.4, hold = 3.0 }, { 3.6, "w", 0, 4.5, 6, hold = 0.8 }, { 4.95, "w", -2, 4.6, -20, hold = 0.2 }, { 5.35, "Head", 0, 3.4, -1.4, hold = 0.7 }, { 6.3, "w", -4, 4.4, -20, hold = 4 } },
 		R = {
 			{ 0, "r", 0.22, -1.95, -0.15, hold = 0.9 }, { 1.45, "r", 0.1, -1.5, -0.75, hold = 1.1 }, { 2.95, "r", 0.6, -0.5, -0.9 }, { HIT, "r", 0.9, 0.5, -0.9 }, { 3.55, "r", 1.3, 0.7, -0.2 }, { 3.8, "r", 1.2, -0.3, -0.7 }, { 4.05, "r", 1.2, 0.8, -0.3 }, { 4.3, "r", 1.3, -0.2, -0.6 }, { 4.6, "r", 1.4, 0.2, -0.4 },
-			{ HANG, "r", 1.6, 0.15, -0.3 }, { 5.12, "r", 1.45, -0.55, -0.35 }, { 5.35, "r", 1.55, -0.05, -0.3 }, { 6.9, "r", 1.55, -0.1, -0.3 }, { 7.15, "r", 1.2, 0.6, -0.4 }, { UP + 0.15, "r", 0.35, 0.05, -0.85 }, { 10, "r", 0.35, 0.05, -0.85 },
+			{ HANG, "r", 1.6, 0.15, -0.3 }, { 5.12, "r", 1.45, -0.55, -0.35 }, { 5.35, "r", 1.55, -0.05, -0.3 }, { 6.9, "r", 1.55, -0.1, -0.3 }, { 7.15, "r", 1.2, 0.6, -0.4 }, { UP + 0.15, "r", 1.15, 0.05, -0.85 }, { 10, "r", 1.15, 0.05, -0.85 },
 		},
 		L = {
 			{ 0, "l", 0.22, -1.95, -0.1, hold = 0.9 }, { 1.45, "l", 0.1, -1.5, -0.75, hold = 1.1 }, { 2.95, "l", 0.6, -0.5, -0.9 }, { HIT, "l", 0.9, 0.5, -0.9 }, { 3.55, "l", 1.3, -0.2, -0.5 }, { 3.8, "l", 1.2, 0.8, -0.3 }, { 4.05, "l", 1.2, -0.3, -0.7 }, { 4.3, "l", 1.3, 0.7, -0.2 }, { 4.6, "l", 1.3, 0, -0.4 },
-			{ 5.12, "l", 1.35, 0.5, 0 }, { 5.5, "l", 1.1, -0.2, -0.3 }, { 6.25, "l", 1.1, -0.3, -0.2 }, { 6.5, "l", 0.95, -0.55, -0.85 }, { 6.9, "l", 0.95, -0.5, -0.85 }, { UP + 0.18, "l", 0.35, 0.05, -0.85 }, { 10, "l", 0.35, 0.05, -0.85 },
+			{ 5.12, "l", 1.35, 0.5, 0 }, { 5.5, "l", 1.1, -0.2, -0.3 }, { 6.25, "l", 1.1, -0.3, -0.2 }, { 6.5, "l", 0.95, -0.55, -0.85 }, { 6.9, "l", 0.95, -0.5, -0.85 }, { UP + 0.18, "l", 1.15, 0.05, -0.85 }, { 10, "l", 1.15, 0.05, -0.85 },
 		},
 	},
 	cam = {
@@ -128,8 +136,8 @@ local WAY: Cuddle.Way = {
 		end
 		-- Уселся: оба дышат, хвост хлопает.
 		local sit = hill(t, 7.7, 8, 10, 11)
-		v.body += V3(0, 0.03 * sin(t * 5) * sit, 0)
 		v.man.at += V3(0, 0.03 * sin(t * 5) * sit, 0)
+		mount(v, hill(t, 7.2, UP, 11, 12))
 	end,
 	cues = {
 		{ 1.62, function() Sound.play("hic", 1.7, 0.2) end }, { 2.2, function() Sound.play("hic", 1.9, 0.2) end }, { 3.02, function(c: Cuddle.Scene) Kit.snow(c, 0, 0, 8, 1.1, 10) Sound.play("jump", 1.5, 0.5) end },
@@ -145,5 +153,5 @@ for i = 0, 5 do -- болтается, и с хвоста сыплются ис�
 end
 table.sort(WAY.cues, function(a: any, b: any) return a[1] < b[1] end)
 local kit: any = WAY
-kit.kit = { chest = chest, ride = ride }
+kit.kit = { chest = chest, ride = ride, mount = mount }
 return WAY

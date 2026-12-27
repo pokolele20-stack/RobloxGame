@@ -41,7 +41,7 @@ end
 local HIDE, LATCH, LIFT, DOWN, PEEK = 2.35, 3.05, 4.5, 7.35, 7.95
 local Z, FACE = -7.2, 2 * pi + 0.6
 local REST = V3(0, 3.85, 0.42) -- где тело у стоящего на месте
-local RIDE = V3(0, 5.95, 1.6) -- где оно за плечами гостя
+local RIDE = V3(0, 6.05, 1.75) -- где оно за плечами гостя
 -- Полёт: место гостя и куда он повёрнут.
 local function flight(t: number): (Vector3, number, number)
 	local u = clamp((t - LIFT) / (DOWN - LIFT), 0, 1)
@@ -51,8 +51,13 @@ local function flight(t: number): (Vector3, number, number)
 end
 local bones: { [string]: { Cuddle.Key } } = {
 	Head = { { 0, 0 }, { 1.0, -0.1 }, { HIDE, 0 }, { LATCH, -0.1 }, { 3.4, -0.35, 0, 0.12 }, { 3.9, -0.2, 0.2 }, { 4.2, -0.2, -0.2 }, { LIFT, 0.1 }, { DOWN, -0.2 }, { PEEK, -0.5 }, { 8.6, -0.55, 0, 0.25 }, { 9.3, -0.55, 0, -0.25 }, { 12, -0.5, 0, 0.1 } },
-	LegFL = { { 0, 0 }, { HIDE, 0 }, { LATCH, -0.3 }, { 12, -0.3 } }, LegFR = { { 0, 0 }, { HIDE, 0 }, { LATCH, -0.3 }, { 12, -0.3 } },
 }
+-- Лапки расставлены по плечам: голова гостя между ними.
+for side, s in { L = -1, R = 1 } :: { [string]: number } do
+	for leg, k in { F = 0.6, M = 0.55, B = 0.5 } :: { [string]: number } do
+		bones[`Leg{leg}{side}`] = { { 0, 0 }, { HIDE, 0, 0, s * k * 1.2 }, { LATCH, -0.2, 0, s * k }, { PEEK, -0.2, 0, s * k }, { 8.35, if s < 0 and leg ~= "B" then -1 else -0.2, 0, s * k * 0.7 }, { 12, if s < 0 and leg ~= "B" then -1 else -0.2, 0, s * k * 0.7 } }
+	end
+end
 local WAY: Cuddle.Way = {
 	id = "moon_moth", long = 10, of = OF, spot = V3(-0.5, -15.5, 0), quick = { { LIFT - 0.1, LIFT + 0.4 }, { DOWN - 0.1, DOWN + 0.3 } }, show = { 8.2, 11 },
 	leave = { { 0.7, LATCH, nil :: any, LATCH }, { LATCH, DOWN + 0.2, nil :: any, 7.8 }, { DOWN + 0.2, 10, nil :: any, 10 } },
@@ -70,7 +75,7 @@ local WAY: Cuddle.Way = {
 		},
 		L = {
 			{ 0, "l", 0.22, -1.95, -0.1, hold = 0.45 }, { 1.2, "l", 0.7, 0.2, -0.9 }, { 1.8, "l", 0.7, 0.3, -0.9 }, { 2.3, "l", 0.9, -0.3, -0.75 }, { 2.85, "l", 0.9, -0.3, -0.75 }, { LATCH + 0.12, "l", 1.1, 0.1, -0.3 }, { 3.5, "l", 0.8, -1.1, -0.2 }, { 4.0, "l", 1.2, -0.7, 0.1 }, { LIFT - 0.12, "l", 1.4, 0.7, 0.1 }, { LIFT + 0.05, "l", 1.5, -0.6, 0 }, { LIFT + 0.4, "l", 1.6, 0.1, 0.05 }, { DOWN - 0.1, "l", 1.6, 0.1, 0.05 },
-			{ DOWN + 0.14, "l", 1.3, 0.5, -0.2 }, { PEEK, "l", 0.7, -0.5, -0.8 }, { 8.4, "Head", -0.58, 3.4, -1.0, n = V3(-0.95, 0, -0.2), up = 0.05 }, { 8.75, "Head", -0.5, 3.15, -0.95, n = V3(-0.8, -0.5, -0.2), up = 0.05 }, { 9.1, "Head", -0.58, 3.4, -1.0, n = V3(-0.95, 0, -0.2), up = 0.05 }, { 9.45, "Head", -0.5, 3.15, -0.95, n = V3(-0.8, -0.5, -0.2), up = 0.05 }, { 12, "Head", -0.58, 3.4, -1.0, n = V3(-0.95, 0, -0.2), up = 0.05 },
+			{ DOWN + 0.14, "l", 1.3, 0.5, -0.2 }, { PEEK, "l", 0.7, -0.5, -0.8 }, { 8.4, "Head", -0.75, 3.4, -1.45, n = V3(-0.9, 0, -0.4), up = 0.05 }, { 8.75, "Head", -0.65, 3.12, -1.4, n = V3(-0.8, -0.5, -0.35), up = 0.05 }, { 9.1, "Head", -0.75, 3.4, -1.45, n = V3(-0.9, 0, -0.4), up = 0.05 }, { 9.45, "Head", -0.65, 3.12, -1.4, n = V3(-0.8, -0.5, -0.35), up = 0.05 }, { 12, "Head", -0.75, 3.4, -1.45, n = V3(-0.9, 0, -0.4), up = 0.05 },
 		},
 		air = { { LIFT, DOWN, 0 } },
 	},
@@ -85,7 +90,7 @@ local WAY: Cuddle.Way = {
 		feel(v, 0.08 * sin(t * 5), 0.06 * sin(t * 3.7))
 		-- Круг вокруг гостя: справа, перед носом, слева и за спину.
 		local a = 2 * pi * ease((t - 0.9) / (HIDE - 0.9))
-		local orbit = V3(0, 0, Z) + V3(3.3 * sin(a), 4.7 + 0.5 * sin(2 * a) + hop, 3.3 * cos(a))
+		local orbit = V3(0, 0, Z) + V3(4.5 * sin(a), 5.6 + 0.5 * sin(2 * a) + hop, 4.5 * cos(a))
 		local seat, yaw, up = flight(t)
 		local on, turn = ease((t - HIDE - 0.1) / (LATCH - HIDE - 0.1)), CFrame.Angles(0, yaw, 0)
 		local k = ease((t - 0.55) / 0.5)
