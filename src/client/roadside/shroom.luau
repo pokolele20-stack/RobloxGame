@@ -201,10 +201,10 @@ function bounce.pose(c: any, _dt: number)
 		local quake = if z > 0.3 then (1 - calm) * sin(q * 40 + i) else 0
 		-- Хвосты под шляпкой втягиваются по одному.
 		local gone = if c.scare then ease((z - 0.75 - 0.22 * i) / 0.12) * (1 - calm) else 0
-		a:bone("Tail", -0.25 * air + 0.5 * press + 0.35 * lie + 0.75 * dive - 0.5 * gone + 0.1 * quake, 0.2 * sin(c.t * 4 + i), 0.12 * quake)
-		a:bone("Tail2", -0.3 * air + 0.55 * press + 0.2 * sin(c.t * 4 + i - 1) - 0.55 * dive - 0.6 * gone + 0.12 * quake, 0.2 * sin(c.t * 4 + i - 1), 0.15 * quake)
+		a:bone("Tail", -0.25 * air + 0.5 * press + 0.35 * lie + 0.75 * dive + 0.35 * gone + 0.1 * quake, 0.2 * sin(c.t * 4 + i), 0.12 * quake)
+		a:bone("Tail2", -0.3 * air + 0.55 * press + 0.2 * sin(c.t * 4 + i - 1) - 0.55 * dive + 0.3 * gone + 0.12 * quake, 0.2 * sin(c.t * 4 + i - 1), 0.15 * quake)
 		if gone > 0 then
-			local back = (Roadside.at(a.d, a.x) * A(0, a.yaw, 0)):VectorToWorldSpace(V3(0, 0, -1.7 * K * gone))
+			local back = (Roadside.at(a.d, a.x) * A(0, a.yaw, 0)):VectorToWorldSpace(V3(0, 0, -0.25 * K * gone))
 			local p = (Roadside.at(a.d, a.x) * CF(0, a.y, 0)).Position + back
 			seat(c, a, p)
 		end

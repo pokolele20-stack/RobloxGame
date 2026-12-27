@@ -24,6 +24,11 @@ do local old = _G.Mark _G.Mark = function(f, ids)
 	local h: any = { d = r3(s.d), v = r3(s.v), guard = r3(Guard.d), actors = {} }
 	if c and not has("was") then
 		h.road = cf(Roadside.at(c.d, 0))
+		h.items = {}
+		local T = require(Shared.Track)
+		for i = c.d // T.CHUNK - 2, c.d // T.CHUNK + 2 do -- препятствия рядом: видно, не катится ли что сквозь сценку
+			for _, it in T.chunk(s.seed, i, false, s.stop) do if it.kind ~= "coin" and math.abs(it.d - c.d) < 300 then table.insert(h.items, { it.kind, r3(it.d - c.d), r3(it.x), it.move or 0 }) end end
+		end
 		h.id, h.q, h.near = c.id, r3(c.q), c.near and r3(c.near) or 999
 		for _, a in c.cast do
 			local bones = {}

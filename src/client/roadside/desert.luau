@@ -219,7 +219,7 @@ function jugs.pose(c: any, dt: number)
 		if flee > 0 and a.away > 0 then
 			local w = flee * 11 + i * 2.1
 			hop += 2.0 * abs(sin(w / 2)) * ease(flee / 0.2)
-			rock += 0.2 * cos(w)
+			rock += (if i == 2 then 0.09 else 0.2) * cos(w) -- в среднем змейка: шея не должна резать край
 		end
 		local spot = foot * CF(x * K, hop * K, (if i == 2 then 1.2 else -0.6) * K) * A(0.1 * kick, 0, rock)
 		a:fly(name, spot)

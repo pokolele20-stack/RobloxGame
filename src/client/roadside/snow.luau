@@ -38,7 +38,7 @@ function fish.set(c: any)
 end
 function fish.pose(c: any, dt: number)
 	local first = c.cast[1]
-	if c.q < 0 and first.d - c.s.d < 3.6 * c.v then
+	if c.q < 0 and first.d - c.s.d < 3.1 * c.v then
 		c.q = 0
 		Roadside.sound("peep", 0.8, 0.5, c.near)
 	end
@@ -140,7 +140,7 @@ function fish.pose(c: any, dt: number)
 		end
 		-- Хранитель: плашмя в снег, крылья на голову. Пробежал: приподнимают голову вслед.
 		local far = Roadside.chase(a.d)
-		if q > 2.45 + i * 0.07 and not a.fell and (far < 42 - i * 3 or c.hunted and a.d - c.s.d < 1.1 * c.v) then
+		if q > 2.45 + i * 0.07 and not a.fell and (far < 42 - i * 3 or c.hunted and a.d - c.s.d < 0.62 * c.v) then
 			a.fell, a.stood = q, V3(a.d, a.x, 0)
 			Roadside.sound("snow_hit", 1 + i * 0.1, 0.4, c.near)
 		end

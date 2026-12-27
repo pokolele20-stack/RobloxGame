@@ -31,6 +31,7 @@ local REST = { 7, 12 } -- тишина между сценками, секунд
 local JOINT = 9.6 -- быстрее этого сустав не поворачивается, рад/с
 local GROUND = -2.4 -- верх снега у дороги
 local SOFT = { coin = true, egg = true, power = true, rage = true, boost = true } -- не препятствия и рулить от них не нужно
+local ASIDE = { ball = true, fall = true } -- выезжает или падает на дорогу с обочины
 local QUIET = { 2, 0.4 } -- за сколько секунд до места и сколько после него дорога пустая: главный миг примерно за 0,8 с, вокруг него по 1,2 с. Таких мест шесть на мир
 local STAGE = 76 -- studs до места, когда шутка уже случилась: от 130 до 50 её видно крупно и не у края кадра. Тогда же жители пугаются хранителя, если он рядом
 local ALONE = 95 -- хранитель дальше: его рук в кадре нет, сценка встаёт с любой стороны
@@ -240,9 +241,9 @@ local function hazardsOf(s: Sim.State, index: number): { { number } }
 		for _, item in Track.chunk(s.seed, index, false, s.stop) do
 			if not SOFT[item.kind] then
 				local side = if item.move or math.abs(item.x) < 5 or item.r > 14 then 0 else math.sign(item.x)
-				table.insert(got, { item.d, side, if item.move then 1 else 0 })
+				table.insert(got, { item.d, side, if ASIDE[item.kind] then 1 else 0 })
 				if item.move then
-					table.insert(got, { item.d + item.move, 0, 1 })
+					table.insert(got, { item.d + item.move, 0, 0 })
 				end
 			end
 		end
@@ -289,9 +290,9 @@ local function clear(s: Sim.State, skit: Skit, d: number, side: number): boolean
 	return true
 end
 
--- Катящееся препятствие выезжает на дорогу с обочины: рядом с ним сценке не место никогда, оно прошло бы сквозь неё.
+-- Снежный ком и падающее дерево приходят на дорогу с обочины: рядом с ними сценке не место никогда, они прошли бы сквозь неё.
 local function rolls(s: Sim.State, skit: Skit, d: number): boolean
-	local from, to = d - skit.room[1] - 90, d + skit.room[2] + 110
+	local from, to = d - skit.room[1] - 16, d + skit.room[2] + 16
 	for i = floor(from / Track.CHUNK), floor(to / Track.CHUNK) do
 		for _, at in hazardsOf(s, i) do
 			if at[3] == 1 and at[1] > from and at[1] < to then
