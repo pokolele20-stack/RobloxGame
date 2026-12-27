@@ -84,6 +84,52 @@ function Kit.with(a: Pose, b: Pose): Pose
 	return out
 end
 
+-- Между двумя позами: чего нет в одной, берётся из другой.
+function Kit.blend(a: Pose, b: Pose, u: number): Pose
+	if u <= 0 then
+		return a
+	elseif u >= 1 then
+		return b
+	end
+	local out = table.clone(a)
+	for name, y in b do
+		local x = a[name]
+		if x == nil then
+			out[name] = y
+		elseif typeof(y) == "CFrame" then
+			out[name] = x:Lerp(y, u)
+		elseif typeof(y) == "table" then
+			local list = {}
+			for i, v in y do
+				list[i] = x[i] + (v - x[i]) * u
+			end
+			out[name] = list
+		else
+			out[name] = x + (y - x) * u
+		end
+	end
+	return out
+end
+-- Часы сцены: { секунда на экране, секунда истории, скорость истории }. Скорость задана в каждом ключе, поэтому на стыках она не рвётся.
+function Kit.clock(keys: { { number } }, t: number): number
+	local n = #keys
+	if t <= keys[1][1] then
+		return keys[1][2]
+	elseif t >= keys[n][1] then
+		return keys[n][2]
+	end
+	local i = 1
+	while t >= keys[i + 1][1] do
+		i += 1
+	end
+	local a, b = keys[i], keys[i + 1]
+	local h = b[1] - a[1]
+	local u = (t - a[1]) / h
+	local u2, u3 = u * u, u * u * u
+	return a[2] * (2 * u3 - 3 * u2 + 1) + a[3] * (u3 - 2 * u2 + u) * h + b[2] * (3 * u2 - 2 * u3) + b[3] * (u3 - u2) * h
+end
+Kit.track = Film.track
+
 ---------------------------------------------------------------------------
 -- Йети
 ---------------------------------------------------------------------------
@@ -151,7 +197,11 @@ function Kit.yeti(rig: Rig.Rig, stand: CFrame, p: Pose)
 				local goal = base:Inverse() * (stand * CF(want.Position * K) * want.Rotation)
 				local v1, v2 = (b - a) * K, (c - b) * K
 				local l1, l2 = v1.Magnitude, v2.Magnitude
-				local far = clamp(goal.Position.Magnitude, math.abs(l1 - l2) + 0.3, (l1 + l2) * 0.997)
+				-- У самого вытяжения конечность садится мягко, иначе колено щёлкает.
+				local far, full = math.max(goal.Position.Magnitude, math.abs(l1 - l2) + 0.3), (l1 + l2) * 0.997
+				if far > full * 0.95 then
+					far = full * (1 - 0.05 * math.exp(-(far / full - 0.95) / 0.05))
+				end
 				local dir = goal.Position.Unit
 				local rest = (c - a).Unit
 				local bend = (b - a) - rest * (b - a):Dot(rest)

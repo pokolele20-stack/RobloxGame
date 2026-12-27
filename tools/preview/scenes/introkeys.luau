@@ -39,7 +39,7 @@ local flat, palm = Kit.flat, Kit.palm
 local SHOTS = {}
 local function snap(name, at, to, fov) cam(at, to, fov, 1) Rig.flush() shot(name) end -- лишний ракурс того же кадра
 --KEYS
-for name in string.gmatch(arg, "%d%a") do -- один прогон на много кадров: между ними сцена убирается
+for name in string.gmatch(arg, "%d%l") do -- один прогон на много кадров: между ними сцена убирается
 	SHOTS[name]()
 	Rig.flush()
 	for _ = 1, 3 do World.update(1 / 30) end

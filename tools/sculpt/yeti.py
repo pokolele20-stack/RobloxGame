@@ -177,7 +177,7 @@ def lid(open_=95):
         for j in range(7):
             q = np.array([P(G[i], T[j], LID), P(G[i], T[j + 1], LID), P(G[i + 1], T[j + 1], LID), P(G[i + 1], T[j], LID)]); n = np.cross(q[1] - q[0], q[2] - q[0]); q = q if n @ (q.mean(0) - o) > 0 else q[::-1]
             for t in ((0, 1, 2), (0, 2, 3)):
-                for s in (1, -1): Z_ = q[list(t)] * A(s, 1, 1); m.t.append(['SkinD' if i == 0 else 'SkinL', Z_ if s > 0 else Z_[[0, 2, 1]], [{side('LidL', s < 0): 1.0}] * 3, 'brow'])
+                for s in (1, -1): Z_ = q[list(t)] * A(s, 1, 1); m.t.append(['Dark' if i == 0 else 'HornL', Z_ if s > 0 else Z_[[0, 2, 1]], [{side('LidL', s < 0): 1.0}] * 3, 'brow'])
 LID = .5
 lid()
 m.lit = lambda p: .62 if abs(abs(p[0]) - FX) < 2.6 and p[1] < FY + 1.9 and p[2] < 1.7 and p[1] > FY - 2.7 else 0     # в кулаке ладонь и пальцы запеклись бы чёрными
