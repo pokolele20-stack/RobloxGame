@@ -411,7 +411,7 @@ local function again(at: number, dt: number): boolean
 	-- Сани ушли к камере: она отступает дальше вбок, чтобы упряжка не прошла сквозь неё.
 	local keysP = if side < 0
 		then { { 0, eye }, { 0.16, V3(-25, 11, -24) }, { 0.45, V3(-37, 16, -21) }, { 1.05, V3(-38, 23, 4) }, { DODGE - d.q, p1 } }
-		else { { 0, eye }, { 0.2, V3(-20, 13, -27) }, { 0.5, V3(-17, 20, -24) }, { 1.05, V3(-13, 26, 4) }, { DODGE - d.q, p1 } }
+		else { { 0, eye }, { 0.2, V3(-14, 17, -26) }, { 0.45, V3(-3, 25, -21) }, { 1.05, V3(0, 27, 6) }, { DODGE - d.q, p1 } }
 	local keysL = { { 0, aim }, { 0.5, V3(side * 9, 4, 8) }, { 1.05, V3(side * 12, 2, 6) }, { DODGE - d.q, l1 } }
 	local u = q - d.q
 	local base = Story.base(q)

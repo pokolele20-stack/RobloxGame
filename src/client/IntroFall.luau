@@ -279,7 +279,7 @@ function Fall.step(self: Fall, dt: number): boolean
 	local grip = ease((u - GRAB + 0.24) / 0.22)
 	if u < LEAP then
 		local come = ease((u + self.run) / self.run)
-		local sy = d - (self.beast.lead + 4) * (1 - come) - 24 * come
+		local sy = d - (self.beast.lead + 4) * (1 - come) - 37 * come
 		stand = Path.frame(sy, self.beast.x * (1 - come))
 		pose = Story.gallop(sy, 1, stand, K)
 		if u > LEAP - 0.2 then
@@ -467,10 +467,10 @@ function Fall.look(self: Fall, u: number, d: number, at: CFrame, g: number?, n: 
 	elseif self.t - self.run < 2.7 then
 		return sled(V3(-27, 7, 1), V3(0, -0.5, 9), 64, 0.07)
 	elseif n == 0 and bend < BEND * 0.5 then
-		return sled(V3(-10.5, 11.6, 0.5), V3(1.6, 6.8, 8.6), 58) -- лицо и руки на пальце, за спиной пропасть
+		return sled(V3(-11, 13, 10.5), V3(1.6, 8, 6), 54) -- лицо и руки на пальце, за спиной пропасть
 	end
 	-- Сзади сбоку: он у пальцев справа, впереди упряжка, и видно, кто как уходит.
-	return sled(V3(-16 + n, 12.5 + n, 15), V3(3, 9 + 1.6 * n, -26), 68)
+	return sled(V3(-16 + n, 12.5 + n, 15), V3(11, 8 + 1.6 * n, -15), 66)
 end
 
 function Fall.press(self: Fall)

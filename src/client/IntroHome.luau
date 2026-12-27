@@ -44,10 +44,14 @@ function Home.new(o: any): Home
 		Make.part(V3(4, 7, long + 5), CF(i * 29, HIGH / 2 + 1, (TOP + FOOT) / 2) * A(tilt, 0, 0) * CF(0, -3, 0), Color3.fromHex("FFFFFF"), folder)
 	end
 	Make.part(V3(66, HIGH + 1, 40), CF(0, HIGH / 2 - 0.1, TOP - 22), Color3.fromHex("DDEAF6"), folder)
+	for i = 1, 10 do
+		local z = TOP - 8 + i * 6.6
+		Rig.static(if i % 3 == 0 then "den_rock" else "snow_a", if i % 3 == 0 then 13 else 20 + i % 4 * 3, CF((i % 2 * 2 - 1) * (37 + i * 7 % 5 * 2), -2 + max(0, (FOOT - z) / (FOOT - TOP)) * 8, z) * A(0, i * 1.7, 0), nil, folder)
+	end
 	-- Сугроб, в который они въезжают задком.
 	local drift = {}
 	local dice = Random.new(7)
-	for i, s in { { 0, 6.4, 9 }, { -6, 5.6, 7.4 }, { 6.4, 5.4, 7 }, { 2.6, 9, 8 }, { -3.4, 9, 7 } } do
+	for i, s in { { 0.5, 7.4, 8 }, { -5.4, 6.2, 7 }, { 6, 6, 6.6 }, { 2.8, 10.5, 9 }, { -3.8, 10.5, 8 }, { -4.2, 2.6, 4 }, { 4.6, 2.2, 3.6 } } do
 		drift[i] = Rig.static(if i % 2 == 0 then "clod_b" else "clod_a", s[3], CF(stop + V3(s[1], -s[3] * 0.42, s[2])) * A(0, dice:NextNumber() * 6, 0), nil, folder)
 	end
 	local bits = {}
@@ -66,7 +70,7 @@ function Home.new(o: any): Home
 	end
 	local far = stop.Z - TOP
 	local self = {
-		party = o.party, who = o.who, dress = o.dress, folder = folder, side = side, nest = nest, stop = stop, far = far, roll = 1.6 + far / 142, t = 0, egg = egg, r = egg.size.X * 0.46, h = egg.size.Y,
+		party = o.party, who = o.who, dress = o.dress, folder = folder, side = side, nest = nest, stop = stop, far = far, roll = 1.5 + far / 195, t = 0, egg = egg, r = egg.size.X * 0.46, h = egg.size.Y,
 		bits = bits, pets = pets, drift = drift, lies = lies, heard = {}, stand = CFrame.identity, deck = {}, gone = 0,
 	}
 	for i, p in pets do
@@ -172,7 +176,7 @@ local function eggAt(self: Home, t: number): CFrame
 	return base * CF(0, -tall, 0)
 end
 
--- Звери с площадки: сбегают с дорожек, один нюхает яйцо, другой игрока.
+-- Звери с площадки: сбегают с дорожек в обход гнёзд. Один нюхает яйцо, другой игрока.
 local function petsAt(self: Home, t: number, dt: number)
 	local egg = self.path[4][3]
 	for i, p in self.pets do
@@ -180,53 +184,39 @@ local function petsAt(self: Home, t: number, dt: number)
 			break
 		end
 		local size = p.rig.size.Z / 2
-		local spot = if i == 1 then egg + self.dir * (2.2 + size) + V3(0, 0, 1.5) else egg + V3(self.side * 1.5, 0, 3 + size)
-		local face = egg
 		local from = V3(p.at.X, DECK, p.at.Z)
-		spot = V3(spot.X, DECK, spot.Z)
-		local begin, speed = 0.7 + 0.25 * i, 24
-		local need = (spot - from).Magnitude / speed
-		local u = t - begin
+		local mid = V3(self.nest.X + self.side * 5.8, DECK, self.nest.Z - 4.6) -- за гнездом, гнездо и яйцо из кадра не закрывают
+		local spot = if i == 1 then egg + V3(self.side * (2.5 + size), 0, 1) else self.spot + V3(self.side * (0.9 + size), 0, -1.6)
+		local a, b = (mid - from).Magnitude, (spot - mid).Magnitude
+		local speed = 24
+		local need = (a + b) / speed
+		local u = t - (if i == 1 then 0.75 else self.drop + 0.35 - need) -- второй подбегает, когда яйцо освободило место
 		if u < 0 then
 			Animator.step(p.rig, dt, p.at, "run", math.clamp(p.rig.height * 2, 12, 24))
 			continue
 		end
 		p.rig.deck = nil
-		local mood, at, pace = "run", from, speed
+		local function along(w: number): Vector3
+			local far = clamp(w / need, 0, 1) * (a + b)
+			return if far < a then from:Lerp(mid, far / a) else mid:Lerp(spot, (far - a) / b)
+		end
+		local at: CFrame
+		local mood, pace = "run", speed
+		local dir = along(math.min(u, need - 0.05) + 0.16) - along(math.min(u, need - 0.05) - 0.16) -- поворачивает дугой
+		local way = CFrame.lookAt(Vector3.zero, dir).Rotation
 		if u < need then
-			local k = u / need
-			at = from:Lerp(spot, k)
 			local hop = max(0, 1 - u / 0.28)
-			at += V3(0, (p.at.Y - DECK) * hop + 4 * 1.2 * hop * (1 - hop), 0)
-			at = CFrame.lookAt(at, spot + V3(0, at.Y - DECK, 0))
-			if u < 0.2 then
-				at = CF(at.Position) * p.at.Rotation:Lerp(at.Rotation, ease(u / 0.2))
-			end
+			at = CF(along(u) + V3(0, (p.at.Y - DECK) * hop + 4 * 1.2 * hop * (1 - hop), 0)) * p.at.Rotation:Lerp(way, ease(u / 0.22))
 		else
 			mood, pace = "idle", 0
 			local w = u - need
-			local nose = 0.5 - 0.5 * cos(w * 5 + i)
-			at = CFrame.lookAt(spot, V3(face.X, spot.Y, face.Z))
-			at = CFrame.lookAt(from, spot).Rotation:Lerp(at.Rotation, ease(w / 0.25)) + spot
-			at *= CF(0, 0, -0.5 * nose)
+			local nose = 0.5 - 0.5 * cos(w * 5)
+			local face = if i == 2 then self.spot elseif t > self.drop then self.nest.Position else egg
+			at = CF(spot) * way:Lerp(CFrame.lookAt(spot, V3(face.X, spot.Y, face.Z)).Rotation, ease(w / 0.25)) * CF(0, 0, -0.45 * nose)
 			p.rig.anim.crouch = 0.35 * nose
-			-- Второй уже понюхал яйцо и идёт к игроку.
-			local go = if i == 2 then t - self.after - 0.35 else 0
-			if go > 0 then
-				local to = self.spot + V3(self.side * 0.6, 0, 1) * (1.6 + size)
-				local far = (to - spot).Magnitude
-				local k = clamp(go * 11 / far, 0, 1)
-				local way = CFrame.lookAt(spot, to).Rotation
-				local last = CFrame.lookAt(to, V3(self.spot.X, to.Y, self.spot.Z)).Rotation
-				local after = go - far / 11
-				at = CF(spot:Lerp(to, k)) * (at.Rotation:Lerp(way, ease(go / 0.2))):Lerp(last, ease(after / 0.25)) * CF(0, 0, -0.5 * ease(after / 0.3) * nose)
-				if k < 1 then
-					mood, pace = "run", 11
-				end
-				if after > 0 then
-					cue(self, "sniff", "peep", 1.2, 0.7)
-					self.friend = p
-				end
+			if i == 2 then
+				cue(self, "sniff", "peep", 1.2, 0.7)
+				self.friend = p
 			end
 		end
 		p.last = at
@@ -361,18 +351,18 @@ function Home.step(self: Home, dt: number): boolean
 	-- Камера: пятится перед санями через ворота, пропускает их, идёт за яйцом и встаёт за игроком.
 	local s = self.side
 	local egg: Vector3 = self.egg.root and self.egg.root.Position or seat.Position
-	local lead = ease(t / 0.7)
-	local eye: Vector3, aim: Vector3 = sled.Position + V3(-s * (10 + 4 * lead), 7 - 1.5 * lead, 36), sled.Position + V3(0, 3, 0)
+	local lead = ease(t / 1.6)
+	local eye: Vector3, aim: Vector3 = sled.Position + V3(-s * (7 + 7 * lead), 3.6 + 2 * lead, 23 - 7 * lead), sled.Position + V3(0, 3.4, -2)
 	local rest, there = self.stop + V3(-s * 17, 8.5, -11), self.stop + V3(s * 7, 2.6, 3)
 	local k = ease((on + 1.15) / 1.15)
 	eye = eye:Lerp(rest, k)
 	aim = aim:Lerp(there, k)
 	local k2 = ease((on - 0.45) / 1.1)
-	eye = eye:Lerp(self.nest.Position + V3(-s * 15, 6.5, -9.5), k2)
+	eye = eye:Lerp(self.nest.Position + V3(-s * 14.5, 6, 0.5), k2) + V3(0, 9 * sin(pi * k2), 0) -- над санями
 	aim = aim:Lerp(egg:Lerp(self.nest.Position, ease((on - 1) / 0.8)) + V3(0, 1.6, 0), k2)
 	local k3 = ease((on - self.set - 0.1) / 1)
 	local head = self.stand.Position + V3(0, 1.5, 0)
-	local look = ((self.nest.Position - self.spot) * V3(1, 0, 1)).Unit
+	local look = A(0, -s * 0.5, 0) * ((self.nest.Position - self.spot) * V3(1, 0, 1)).Unit -- гнездо сбоку от игрока, а не за ним
 	eye = eye:Lerp(head - (look - V3(0, 0.36, 0)).Unit * 12.5, k3)
 	aim = aim:Lerp(head, k3)
 	Kit.camera(eye, aim, 62 + 8 * k3, t, 1 - k3)

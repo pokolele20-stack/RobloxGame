@@ -47,7 +47,7 @@ do
 --MAIN
 end
 local Controls = mod("Controls")
-local Film, Lessons = mod("Film"), mod("Lessons")
+local Intro, Lessons = mod("Intro"), mod("Lessons")
 local press = {}
 local auto = true
 -- Обычный новичок: рулит в проезд, на урок отвечает не сразу.
@@ -72,7 +72,7 @@ if part == 1 then
 	for _, want in { 0.6, 2.4, 3.3, 5.0, 6.3, 7.6, 8.9, 10.3, 11.3, 12.6, 13.4, 14.2, 14.45, 14.8, 15.5, 16.9 } do step(want - at) at = want snapshot("film" .. math.floor(want * 100)) end
 elseif part == 2 then
 	pose("sit")
-	mod("Film").skip() step(1.4)
+	mod("Intro").skip() mod("Intro").skip() step(1.4)
 	-- Урок: доска висит, игрок думает полсекунды, потом нажимает.
 	auto = false
 	local busy = false
@@ -95,7 +95,7 @@ elseif part == 2 then
 else
 	pose("sit")
 	if part == 3 then
-		mod("Film").skip() step(1.4) auto = true
+		mod("Intro").skip() mod("Intro").skip() step(1.4) auto = true
 		s.d = 1935
 		for _ = 1, 300 do if not RunView.active then break end _G.Step(1 / 30) task.wait(1 / 30) end
 		assert(not RunView.active, "первая погоня не кончилась")
@@ -140,14 +140,14 @@ else
 		hrp.CFrame = Plots.mill(1) * CFrame.new(12, HIP - 0.4, -12) step(0.4) follow(-0.5) snapshot("gate")
 	else
 		-- Второй заход: фильма нет, сразу лагерь.
-		mod("Film").skip() step(1.4) RunView.stop()
+		mod("Intro").skip() mod("Intro").skip() step(1.4) RunView.stop()
 		local few, two = team({ "snow_markhor:normal:300", "frost_jerboa:normal:60", "leaf_pangolin:normal:60" })
 		State.set(state({ intro = true, speed = 240, rate = 10, coins = 160, runs = 1, hatched = 1, pets = few, team = two, settings = settings }))
 		WS:SetAttribute("Window", 8)
 		_G.Step(1 / 30) pose("sit") auto = true
 		task.spawn(Hud.run_)
 		for _ = 1, 20 do _G.Step(1 / 30) task.wait(1 / 30) end
-		assert(RunView.active and not Film.active, "второй заезд начался не так")
+		assert(RunView.active and not Intro.active, "второй заезд начался не так")
 		snapshot("start") step(0.9) snapshot("start") step(2) snapshot("ride") step(3) snapshot("ride")
 		s.lead, s.ghost = 26, 0 step(1.2) snapshot("near")
 		for _ = 1, 60 do if not s.caught then s.lead = 0.001 s.slow = 0.8 _G.Step(1 / 30) end end

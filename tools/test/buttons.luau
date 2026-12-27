@@ -902,10 +902,10 @@ end
 ---------------------------------------------------------------------------
 -- Подготовка данных на сервере и ожидание, пока их увидит клиент
 ---------------------------------------------------------------------------
-local L, State, Hud, RunView, Film, Controls
+local L, State, Hud, RunView, Intro, Controls
 local function client(name, id, o)
 	join(name, id, o)
-	L, State, Hud, RunView, Film, Controls = C.mod("L10n"), C.mod("State"), C.mod("Hud"), C.mod("RunView"), C.mod("Film"), C.mod("Controls")
+	L, State, Hud, RunView, Intro, Controls = C.mod("L10n"), C.mod("State"), C.mod("Hud"), C.mod("RunView"), C.mod("Intro"), C.mod("Controls")
 end
 -- Ждёт на клиенте состояние, отправленное после вызова: то, что уже в пути, старое.
 local function sync()
@@ -1064,7 +1064,7 @@ local function counted(name)
 end
 -- Монеты на итоге. Цифры набегают почти секунду, сверять надо то, на чём они встали.
 local function paid(name, sum)
-	till(function() return find(L.t("again"), C.gui.Over) or find(L.t("intro_go"), C.gui.Over) end, 5)
+	till(function() return find(L.t("again"), C.gui.Over) end, 5)
 	task.wait(1.2)
 	check(name .. ": монет столько, сколько пришло", shows("+" .. L.num(sum), "Over"), `{L.num(sum)}: {screenNow()}`)
 end
@@ -1123,17 +1123,19 @@ end
 stores.LB_Best_v3 = { ["555"] = Http:JSONEncode({ v = 4321 }) }
 stores.LB_Rebirths_v1 = { ["556"] = Http:JSONEncode({ v = 7 }) }
 local function first()
-	check("фильм начался", till(function() return Film and Film.active end, 40))
-	tap("пропустить фильм", find(L.t("skip"), C.gui.Film), function() return RunView.active end, 10)
+	check("фильм начался", till(function() return Intro and Intro.active end, 40))
+	-- Первый пропуск ведёт к хватке, второй уводит сани из-под лапы.
+	tap("пропустить фильм", find(L.t("skip"), C.gui.Film), function() return Intro.at() == 6 end, 4)
+	tap("увернуться без руля", find(L.t("skip"), C.gui.Film), function() return RunView.active end, 10)
 	C.speed = 2
 	local taught = {}
 	local stop = os.clock() + 40
 	while RunView.active and os.clock() < stop do
-		for id, code in { l_steer = Enum.KeyCode.D, l_jump = Enum.KeyCode.Space, l_mush = Enum.KeyCode.LeftShift } do
+		for id, code in { l_jump = Enum.KeyCode.Space, l_mush = Enum.KeyCode.LeftShift } do
 			if shows(L.t(id), "Pops") and not taught[id] then
 				local s = C.sim
 				local v = s.v
-				key(code, if id == "l_steer" then 0.6 else nil)
+				key(code)
 				taught[id] = till(function() return not shows(L.t(id), "Pops") and data.Settings[id] end, 3) == true
 				check("обучение " .. id .. ": клавиша сработала, урок записан", taught[id])
 			end
@@ -1141,10 +1143,9 @@ local function first()
 		task.wait()
 	end
 	C.speed = 1
-	check("все три урока встретились", taught.l_steer and taught.l_jump and taught.l_mush, Http:JSONEncode(taught))
+	check("все три урока встретились", data.Settings.l_steer and taught.l_jump and taught.l_mush, Http:JSONEncode(taught))
 	check("первая погоня записана", till(function() return data.Intro end, 4) and money() == 100)
-	paid("итог первой погони", money())
-	tap("итог первой погони", till(function() return find(L.t("intro_go"), C.gui.Over) end), function() return #C.gui.Over:GetDescendants() < 5 end)
+	check("итогового листа после первой погони нет", not find(L.t("again"), C.gui.Over))
 	check("в лагере видна кнопка «Старт»", find(L.t("go"), C.gui.Camp))
 	counted("после первой погони")
 end
@@ -2769,8 +2770,8 @@ local function admin()
 	tap("админ: снова кнопка в углу", till(function() return C.gui.Admin:FindFirstChild("AdminButton", true) end), function() return title() == L.t("admin") end)
 	-- Фильм для админа: идёт до конца или до пропуска, потом снова лагерь, заезд не начался.
 	local rode = #asked
-	tap("админ: показать фильм", till(function() return win(L.t("admin_film")) end), function() return Film.active and not Hud.home() end)
-	tap("админ: пропустить фильм", till(function() return find(L.t("skip"), C.gui:FindFirstChild("Film")) end), function() return not Film.active and Hud.home() and not RunView.active end, 10)
+	tap("админ: показать фильм", till(function() return win(L.t("admin_film")) end), function() return Intro.active and not Hud.home() end)
+	tap("админ: пропустить фильм", till(function() return find(L.t("skip"), C.gui:FindFirstChild("Film")) end), function() return not Intro.active and Hud.home() and not RunView.active end, 10)
 	check("после фильма заезд не начался", #asked == rode, #asked - rode)
 	table.remove(here, table.find(here, friend))
 	Players.PlayerRemoving:Fire(friend)

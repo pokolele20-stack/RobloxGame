@@ -268,9 +268,9 @@ function Story.yetiPose(q: number, K: number): (CFrame, Kit.Pose)
 		local past = ease(q / 0.28) * (1 - ease((q - 1.2) / 0.5))
 		if past > 0 then
 			local side = Story.side
-			pose.p += V3(-side * 2.6 * past, 0, 0)
-			pose.HL = CF(-side * (if side < 0 then 4.2 else 1.6) * past, 0, 0) * pose.HL
-			pose.HR = CF(-side * (if side > 0 then 4.2 else 1.6) * past, 0, 0) * pose.HR
+			pose.p += V3(-side * 4 * past, 0, 0)
+			pose.HL = CF(-side * (if side < 0 then 5 else 1.6) * past, 0, 0) * pose.HL
+			pose.HR = CF(-side * (if side > 0 then 5 else 1.6) * past, 0, 0) * pose.HR
 		end
 	end
 	return stand, pose
