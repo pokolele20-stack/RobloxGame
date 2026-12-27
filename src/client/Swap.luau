@@ -378,10 +378,16 @@ local function stage(o: Scene, s: Sim.State)
 		return Act.mass(role, q, w) + V3(0, 1.4 * cos(Act.track(role.pitch, q)), 0)
 	end
 	local seen = { eyes(new), eyes(old) }
-	local k, slow = ease(o.t / 0.42), ease(o.t / 0.46) -- руки догоняют позже ног и тела
-	for i, b in { old, new } do
-		w.sight.mate = seen[i]
-		local f = Act.pose(b.role :: Act.Role, b.skel :: Act.Skel, q, w)
+	local k, slow = ease((o.t / 0.4) ^ 1.15), ease((o.t / 0.44) ^ 1.15) -- руки догоняют позже ног и тела
+	local over = o.move.back ~= nil -- чехарда: сперва спина, потом ладони на ней
+	for i, b in if over then { new, old } else { old, new } do
+		w.sight.mate = if b == old then seen[1] else seen[2]
+		local skel = b.skel :: Act.Skel
+		local f = Act.pose(b.role :: Act.Role, skel, q, w)
+		if over and i == 1 then
+			local spine = tilt(q):Inverse() * (f.parts[if skel.stiff then "Root" else "Waist"] * skel.tip.Back)
+			w.palms, w.lift = { { 0, V3(0.5, spine.Y, spine.Z) } }, nil
+		end
 		local d = b.d :: Double.Double
 		b.root = base * f.root
 		if k < 1 then
