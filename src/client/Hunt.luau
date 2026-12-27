@@ -468,7 +468,7 @@ function Hunt.run(s: Hunter, dt: number, at: CFrame, speed: number, before: numb
 			spot = V3(l.a.X + q.x, 0, l.a.Z + q.z)
 			a.hit -= 0.2 * m.hit * s.k -- удары частые: сильнее, и пружина не успевала бы распрямиться
 			if type(a.onStep) == "function" then
-				(a.onStep :: any)((at * CFrame.new(spot.X, 0.2, spot.Z)).Position, heavy)
+				(a.onStep :: any)((at * CFrame.new(spot.X, 0.2, spot.Z)).Position, heavy, l)
 			end
 		end
 		if q.on then

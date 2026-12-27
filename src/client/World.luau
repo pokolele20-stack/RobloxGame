@@ -66,6 +66,10 @@ function World.weather(id: string)
 	end
 end
 
+function World.sky(): string
+	return weather
+end
+
 function World.zone(index: number)
 	local z = Zones.list[index]
 	want = { clock = z.clock, sky = z.sky, fog = z.fog, haze = 0.6, density = if z.clock > 18.5 or z.clock < 5 then 0.2 else 0.27 }

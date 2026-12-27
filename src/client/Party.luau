@@ -17,6 +17,8 @@ local Fx = require(script.Parent.Fx)
 local Sound = require(script.Parent.Sound)
 local Stretch = require(script.Parent.Stretch)
 local Seats = require(script.Parent.Seats)
+local Trace = require(script.Parent.Trace)
+local Soil = require(script.Parent.Soil)
 
 local Party = {}
 Party.__index = Party
@@ -176,14 +178,15 @@ function Party.new(team: { Member }, sled: string, kit: { paint: string, reach: 
 	self.length = ahead
 	-- Снег из-под лап: один источник на всю упряжку, переставляется под каждый шаг.
 	self.dust = Make.anchor(CFrame.identity, Rig.root)
-	local puff = Make.emitter(self.dust, { color = Color3.new(1, 1, 1), size = 1.5, life = 0.5, speed = 9, spread = 50, smoke = true, gravity = -4 })
+	local puff = Make.emitter(self.dust, { color = Color3.new(1, 1, 1), size = 1, life = 0.45, speed = 8, spread = 60, smoke = true, gravity = 12 })
 	self.puff = puff
 	for _, p in self.pets do
-		p.rig.anim.onStep = function(at: Vector3, heavy: number)
+		p.rig.anim.onStep = function(at: Vector3, heavy: number, leg: any)
 			self.dust.CFrame = CFrame.new(at)
 			puff:Emit(math.clamp(math.floor(1 + heavy * 3), 1, 5))
 			if self.loud then
 				Sound.step(heavy)
+				Trace.step(p.rig, leg)
 			end
 		end
 	end
@@ -192,12 +195,12 @@ function Party.new(team: { Member }, sled: string, kit: { paint: string, reach: 
 	local flame = if lead and lead.zone > 0 then Zones.list[lead.zone].edge else Color3.fromHex("5CF0FF")
 
 	self.holder = Make.anchor(CFrame.identity, Rig.root)
-	self.snow = Make.emitter(self.holder, { color = Color3.new(1, 1, 1), size = 2.2, life = 0.7, speed = 14, spread = 40, rate = 40, smoke = true, gravity = -6 })
+	self.snow = Make.emitter(self.holder, { color = Color3.new(1, 1, 1), size = 1.1, life = 0.6, speed = 7, spread = 55, rate = 40, smoke = true, gravity = 5 })
 	self.fire = Make.emitter(self.holder, { color = flame, color2 = Color3.fromHex("FF6BF2"), size = 4.5, life = 0.4, speed = 30, spread = 18, rate = 90, glow = 1 })
 	self.fire.Enabled = false
 	-- Снег из-под полоза, пока сани уходят на соседнюю полосу.
 	self.edge = Make.anchor(CFrame.identity, Rig.root)
-	self.carve = Make.emitter(self.edge, { color = Color3.new(1, 1, 1), size = 2.6, life = 0.55, speed = 34, spread = 16, rate = 130, smoke = true, gravity = -40 })
+	self.carve = Make.emitter(self.edge, { color = Color3.new(1, 1, 1), size = 1.7, life = 0.55, speed = 34, spread = 16, rate = 130, smoke = true, gravity = -40 })
 	self.carve.Enabled = false
 	self.trails = {}
 	for side = -1, 1, 2 do
@@ -430,9 +433,16 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	self:swing(dt, vx, v)
 	self.sled:place(self.frame)
 	self.holder.CFrame = self.frame * CFrame.new(0, 0.4, self.sled.size.Z / 2)
+	local soil = if s and s.race then 1 else Soil.zone(d)
+	if soil ~= self.soil then
+		self.soil = soil
+		Soil.paint(self.snow, soil, 1.1)
+		Soil.paint(self.carve, soil, 1.7)
+		Soil.paint(self.puff, soil, 1, true)
+	end
 	self.snow.Enabled = not air and v > 20
 	for _, trail in self.trails do
-		trail.Enabled = not air
+		trail.Enabled = not air and not (self.loud and Trace.on) -- вместо полос настоящая колея
 	end
 	local out = -math.sign(vx)
 	self.carve.Enabled = not air and v > 20 and math.abs(vx) > 22
@@ -519,6 +529,9 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		if phase and was and ((was < 0 and phase >= 0) or (was < 1 and phase >= 1)) then
 			self.dust.CFrame = Path.frame(ahead + (if phase >= 1 then p.rig.size.Z * 0.3 else -p.rig.size.Z * 0.3), px, 0.4)
 			self.puff:Emit(math.clamp(math.floor(6 + p.rig.height), 8, 22))
+			if self.loud and phase >= 1 then
+				Trace.stamp(p.rig)
+			end
 		end
 		anim.crouch = self.cower * 0.7
 		-- У края дороги лапы встают на бордюр. Повёрнутый зверь достаёт до него и длиной.

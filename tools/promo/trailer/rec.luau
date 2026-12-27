@@ -4,13 +4,20 @@ local FPS = 30
 local SOLID = false -- true: проеханное не прозрачнеет, в ролике камера бывает и сзади, и сбоку
 local function clear(p) return if SOLID then p.Transparency else math.max(p.Transparency, p.LocalTransparencyModifier) end
 local tape, partId, partWas, nextId, emId, bursts = {}, {}, {}, 0, {}, {}
+-- Главный цвет облака: у трёх ключей первый только мигает (уголёк в пепле).
+local function tint(c) local k = c.Keypoints return k[if #k > 2 then 2 else 1].Value end
 local FxRec, MakeRec, SoundRec = mod("Fx"), mod("Make"), mod("Sound")
 do
 	-- Разовые всплески записываются отдельно: Emit в облаке частиц не создаёт.
 	local old = MakeRec.emitter
 	MakeRec.emitter = function(parent, o)
 		if o.rate then return old(parent, o) end
-		return { Emit = function(_, count)
+		return { Emit = function(e, count)
+			o = table.clone(o) -- перекрашен после создания (Soil, Frost)
+			if e.Color then local k = e.Color.Keypoints o.color, o.color2 = tint(e.Color), k[#k].Value end
+			if e.Size then o.size = e.Size.Keypoints[1].Value end
+			if e.Texture then o.smoke = string.find(e.Texture, "smoke") ~= nil end
+			if e.LightEmission then o.glow = e.LightEmission end
 			local at, up = parent.Position, parent.CFrame.UpVector -- up: куда бьёт струя
 			table.insert(bursts, { r3(at.X), r3(at.Y), r3(at.Z), count, o.color:ToHex(), (o.color2 or o.color):ToHex(), r3(o.size), r3(o.life), r3(o.speed), o.spread or 180, o.gravity or 0, o.drag or 0, o.glow or (if o.smoke then 0.1 else 0.8), if o.smoke then 1 else 0, r3(up.X), r3(up.Y), r3(up.Z) })
 		end }
@@ -63,7 +70,7 @@ local function emitters(f)
 				nextId += 1 id = nextId emId[e] = id
 				local k = e.Size.Keypoints
 				local tr = e.Transparency.Keypoints
-				f.ed[#f.ed + 1] = { id, e.Color.Keypoints[1].Value:ToHex(), e.Color.Keypoints[#e.Color.Keypoints].Value:ToHex(), r3(k[1].Value), r3(k[#k].Value), r3(tr[1].Value), e.Lifetime.Min, e.Lifetime.Max, e.Speed.Min, e.Speed.Max, e.SpreadAngle.X, r3(e.Acceleration.X), r3(e.Acceleration.Y), r3(e.Acceleration.Z), e.Drag, e.LightEmission, if string.find(e.Texture, "smoke") then 1 else 0 }
+				f.ed[#f.ed + 1] = { id, tint(e.Color):ToHex(), e.Color.Keypoints[#e.Color.Keypoints].Value:ToHex(), r3(k[1].Value), r3(k[#k].Value), r3(tr[1].Value), e.Lifetime.Min, e.Lifetime.Max, e.Speed.Min, e.Speed.Max, e.SpreadAngle.X, r3(e.Acceleration.X), r3(e.Acceleration.Y), r3(e.Acceleration.Z), e.Drag, e.LightEmission, if string.find(e.Texture, "smoke") then 1 else 0 }
 			end
 			local c, up = p.Position, p.CFrame.UpVector
 			f.em[#f.em + 1] = { id, r3(c.X), r3(c.Y), r3(c.Z), r3(p.Size.X), r3(p.Size.Y), r3(p.Size.Z), e.Rate, r3(up.X), r3(up.Y), r3(up.Z) }

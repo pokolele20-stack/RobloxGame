@@ -20,6 +20,8 @@ local Sound = require(script.Parent.Sound)
 local Pit = require(script.Parent.Pit)
 local Art = require(script.Parent.Art)
 local Halt = require(script.Parent.Halt)
+local Trace = require(script.Parent.Trace)
+local Soil = require(script.Parent.Soil)
 
 local Guard = {
 	rig = nil :: Rig.Rig?,
@@ -244,7 +246,8 @@ function Guard.spawn(index: number, big: number, lead: number?, open: boolean?)
 	local rig = waits or build(index, big)
 	rig.model.Parent = Rig.root
 	growth = big
-	rig.anim.onStep = function(at: Vector3, heavy: number)
+	rig.anim.onStep = function(at: Vector3, heavy: number, leg: any)
+		Trace.step(rig, leg)
 		if Guard.lead < 75 then
 			local near = 1 - Guard.lead / 80
 			Fx.shake(0.35 * near)
@@ -252,7 +255,7 @@ function Guard.spawn(index: number, big: number, lead: number?, open: boolean?)
 			-- Клубы в стороны из-под лапы и над дорогой: из одной точки на полу они сливались в белый шар, наполовину утопленный в неё.
 			local turn = CFrame.new(at) * CFrame.Angles(0, at.Z, 0)
 			for i = 0, 4 do
-				Fx.burst(turn * CFrame.Angles(0, i * 1.257, 0) * CFrame.new(3.4, 2, 0) * CFrame.Angles(0, 0, -1), 1, { color = Color3.new(1, 1, 1), size = 4.4, life = 0.6, speed = 16, smoke = true })
+				Fx.burst(turn * CFrame.Angles(0, i * 1.257, 0) * CFrame.new(3.4, 2, 0) * CFrame.Angles(0, 0, -1), 1, { color = Soil.color(Path.START_Z - at.Z - Path.fore), size = 3.4, life = 0.6, speed = 16, smoke = true })
 			end
 			if heavy > 3 then
 				Fx.shake(1.6 * near)
@@ -316,8 +319,9 @@ local function trample(s: Sim.State, a: number, b: number, forward: Vector3)
 end
 
 local function impact(at: CFrame, power: number, dust: number?)
+	Trace.stamp(Guard.rig)
 	Fx.smash(at, Vector3.zero)
-	Fx.burst(at, dust or 34, { color = Color3.new(1, 1, 1), size = 9, life = 0.9, speed = 46, smoke = true })
+	Fx.burst(at, dust or 34, { color = Soil.color(Path.START_Z - at.Position.Z - Path.fore), size = 9, life = 0.9, speed = 46, smoke = true })
 	Fx.shake(power)
 end
 
@@ -409,7 +413,7 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 		local at = TrackView.quake(s.d + 25 + s.v * 0.7, -Guard.side, Path.frame(s.d).LookVector)
 		if at then
 			quake = 1 + math.random() * 0.5
-			Fx.burst(at * CFrame.new(0, 2, 0), 10, { color = Color3.new(1, 1, 1), size = 5, life = 0.7, speed = 16, smoke = true })
+			Fx.burst(at * CFrame.new(0, 2, 0), 10, { color = Soil.color(s.d), size = 5, life = 0.7, speed = 16, smoke = true })
 			Sound.play("smash", 0.5, 0.5)
 		end
 	end

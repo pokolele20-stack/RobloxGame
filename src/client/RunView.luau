@@ -59,6 +59,9 @@ local Screen = require(script.Parent.IntroScreen)
 local Plots = require(Shared:WaitForChild("Plots"))
 local Swap = require(script.Parent.Swap)
 local DuelRider = require(script.Parent.DuelRider)
+local Trace = require(script.Parent.Trace)
+local Soil = require(script.Parent.Soil)
+local Frost = require(script.Parent.Frost)
 
 local RunView = { active = false }
 
@@ -301,6 +304,11 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	if not pair then
 		me, lurch, hug = DuelRider.new(nil), Sway.body(), 0
 	end
+	Trace.begin(party, Guard.rig, start, stats.cruise)
+	if intro then
+		Trace.edge = IntroFall.LIP - 12 -- трамплин и пропасть: печатать не на чем
+	end
+	Frost.begin(party, start)
 	Hud.runStart(sim :: any, intro)
 	if not intro then
 		Sound.play("roar")
@@ -364,6 +372,8 @@ local function arrive()
 	TrackView.clear()
 	HillView.clear()
 	World.zone(1)
+	Trace.clear() -- дорога кончилась за белым облаком
+	Frost.clear()
 	finale = IntroHome.new({ party = party, who = old.who, dress = dress, nest = Camp.hearth((Env.player:GetAttribute("Plot") :: number?) or 1) })
 	IntroFall.destroy(old)
 end
@@ -392,6 +402,11 @@ function RunView.hurry()
 		finale.t = math.max(finale.t, finale.roll + finale.set)
 	end
 end
+-- Снег на телах. calm: на санях не играет никакая сцена.
+local function frost(dt: number, s: Sim.State, calm: boolean)
+	Frost.update(dt, s, party, me and (me :: any).d or PairView.mate() and (PairView.mate() :: any).d, PairView.friend(), calm)
+	PairView.carry()
+end
 local function act(dt: number)
 	local s = sim :: Sim.State
 	local over
@@ -405,6 +420,12 @@ local function act(dt: number)
 		Screen.nudge(finale.idle > 1.2)
 		over = IntroFall.step(finale, dt)
 		TrackView.update(s.d, s.t, dt, s, party.front)
+		if s.d < IntroFall.LIP then
+			Trace.update(dt, party, 1, false)
+		else
+			Trace.fade(dt)
+		end
+		frost(dt, s, false)
 		Screen.white(IntroFall.white)
 		if over then
 			arrive()
@@ -462,6 +483,8 @@ local function stop()
 	Hud.film(false)
 	TrackView.clear()
 	HillView.clear()
+	Trace.clear()
+	Frost.clear()
 	if party then
 		party:destroy()
 		party = nil
@@ -763,7 +786,7 @@ local function giant(s: Sim.State, e: Sim.Event)
 	elseif e.kind == "giant_hit" then
 		local g = Giants.now()
 		party:bump(if g then g.data.kick or -g.side else -1, 1)
-		Fx.burst(party.frame, 22, { color = Color3.new(1, 1, 1), size = 3.4, life = 0.7, speed = 30, smoke = true })
+		Fx.burst(party.frame, 22, { color = Soil.color(s.d), size = 3.4, life = 0.7, speed = 30, smoke = true })
 		Sound.play("crash", 0.9)
 		Hud.combo(0)
 		Hud.flash("FF3D4F")
@@ -894,7 +917,7 @@ local function react(s: Sim.State, events: { Sim.Event })
 		elseif e.kind == "land" then
 			flight = false
 			Sound.play("land")
-			Fx.burst(party.frame, 16, { color = Color3.new(1, 1, 1), size = 3, life = 0.5, speed = 24, smoke = true })
+			Fx.burst(party.frame, 16, { color = Soil.color(s.d), size = 3, life = 0.5, speed = 24, smoke = true })
 			Fx.shake(1)
 		elseif e.kind == "hill_up" then
 			Sound.play("creak", 0.8, 0.7)
@@ -1229,6 +1252,8 @@ function RunView.update(dt: number)
 			Hud.skip(Rescue.canSkip())
 		end
 		PairView.step(dt, s, party, phase, nil)
+		Trace.fade(dt)
+		frost(dt, s, false)
 		drive(dt, s)
 		ridden(Vector3.zero)
 		if not go then
@@ -1508,6 +1533,8 @@ function RunView.update(dt: number)
 	end
 	Teach.update(real, s, phase == "ride" and not glide and not s.caught, PairView.active and not PairView.drive, party.front)
 	Hud.bail(canBail(s))
+	Trace.update(dt, party, s.zone, s.air)
+	frost(dt, s, phase == "ride" and not Guard.halt and PairView.still())
 	camera(dt, s)
 	if phase == "caught" and asked >= 0 then
 		Rescue.tease(real, clock - asked)

@@ -850,6 +850,13 @@ local function hold(dt: number)
 		ball = nil
 	end
 end
+-- Рука сдвинулась после общей позы (метель): снежок остаётся в ней.
+function PairView.carry()
+	local hand = ball and pal and Move.hand(pal.model)
+	if hand then
+		Ammo.put(ball :: Ammo.Thing, CFrame.new(hand) * (pal :: Double.Double).root.CFrame.Rotation, ease(full))
+	end
+end
 
 ---------------------------------------------------------------------------
 -- Камера пассажира
@@ -1085,6 +1092,10 @@ function PairView.egg(kind: string, value: any, s: Sim.State, party: any)
 end
 function PairView.slow(): number
 	return if PairView.active then Egg.slow() else 1
+end
+-- Никакой сцены на санях: можно прятаться от метели.
+function PairView.still(): boolean
+	return not PairView.active or film == nil and slip == nil and toss == nil and prey == nil and cheer <= 0 and dodge < 0.05 and not Swap.busy() and not Egg.busy() and not Pan.on() and not Hop.on() and not Dive.on()
 end
 function PairView.friend(): Double.Double?
 	return pal
