@@ -934,6 +934,14 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		o.ears, o.tail = o.ears - 0.4 * low, o.tail + 0.2 * low
 	end
 
+	-- Метель в лоб: уши прижаты, морда ниже и к груди, хвост поджат (Frost).
+	local gale = a.squall or 0
+	if gale > 0 then
+		o.ears -= 0.85 * gale
+		o.neck, o.head = o.neck - 0.2 * gale, o.head - 0.12 * gale
+		o.jaw, o.tail = o.jaw * (1 - gale), o.tail - 0.15 * gale
+	end
+
 	-- Лезет в гору: лёг грудью на склон, морда вниз, толкается рывками и загребает передними дальше обычного.
 	local climb = a.climb or 0
 	if climb > 0 and fast then

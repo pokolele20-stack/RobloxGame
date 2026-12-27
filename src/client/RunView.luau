@@ -1335,7 +1335,7 @@ function RunView.update(dt: number)
 	Teach.update(real, s, phase == "ride" and not glide and not s.caught, PairView.active and not PairView.drive, party.front)
 	Hud.bail(canBail(s))
 	Trace.update(dt, party, s.zone, s.air)
-	Frost.update(dt, s, party, me and me.d or PairView.mate() and (PairView.mate() :: any).d, PairView.friend())
+	Frost.update(dt, s, party, me and me.d or PairView.mate() and (PairView.mate() :: any).d, PairView.friend(), phase == "ride" and not Guard.halt and PairView.still())
 	camera(dt, s)
 	if phase == "caught" and asked >= 0 then
 		Rescue.tease(real, clock - asked)

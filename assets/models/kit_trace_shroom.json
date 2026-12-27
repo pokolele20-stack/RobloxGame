@@ -1,0 +1,235 @@
+{
+ "id": "kit_trace_shroom",
+ "kit": true,
+ "look": "kit_shroom",
+ "assetId": 88565350811672,
+ "mark": "a15f297c41a0",
+ "slots": {
+  "Vio": "#8F55FF",
+  "VioL": "#C9A0FF",
+  "VioD": "#5A2BC4",
+  "Pink": "#FF5CAE",
+  "PinkL": "#FFAAD6",
+  "PinkD": "#B92C80",
+  "Blue": "#4C9BFF",
+  "BlueL": "#A4D8FF",
+  "BlueD": "#2A5CD6",
+  "Red": "#FF4632",
+  "RedL": "#FF8A4A",
+  "RedD": "#AE1B38",
+  "Stem": "#FFE9C4",
+  "Stem2": "#FFC2A3",
+  "Stem3": "#D988B4",
+  "Gill": "#3B2A7E",
+  "Root": "#A25C7C",
+  "RootL": "#E89A8E",
+  "RootD": "#613069",
+  "Moss": "#4FD089",
+  "MossL": "#B4F060",
+  "MossD": "#1E8A7C",
+  "Spot": "#FFF6E2",
+  "Dark": "#2A1B4A",
+  "Wood": "#A9683F",
+  "Gold": "#FFC23A",
+  "Glow": "#5CFFD0",
+  "GlowWarm": "#FFDF5E",
+  "GlowPink": "#FF7FE6"
+ },
+ "props": {
+  "tr7_rut": {
+   "size": [
+    1.37,
+    0.38,
+    4.4
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 180
+  },
+  "tr7_skid": {
+   "size": [
+    2.16,
+    0.8,
+    4.4
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 238
+  },
+  "tr7_grow": {
+   "size": [
+    2.01,
+    0.69,
+    4.46
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 174
+  },
+  "tr7_taper": {
+   "size": [
+    2.01,
+    0.69,
+    4.4
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 141
+  },
+  "tr7_dent": {
+   "size": [
+    9.27,
+    0.52,
+    9.72
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 1079
+  },
+  "tr7_paw": {
+   "size": [
+    1.79,
+    0.25,
+    2.12
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 331
+  },
+  "tr7_hoof": {
+   "size": [
+    1.42,
+    0.28,
+    1.92
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 172
+  },
+  "tr7_claw": {
+   "size": [
+    1.37,
+    0.2,
+    2.03
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 375
+  },
+  "tr7_pad": {
+   "size": [
+    1.94,
+    0.3,
+    2.2
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 286
+  },
+  "tr7_tent": {
+   "size": [
+    1.34,
+    0.28,
+    2.81
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 250
+  },
+  "tr7_foot": {
+   "size": [
+    2.56,
+    0.38,
+    2.65
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 710
+  },
+  "tr7_fist": {
+   "size": [
+    2.77,
+    0.35,
+    1.76
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 476
+  },
+  "tr7_bit": {
+   "size": [
+    0.92,
+    0.84,
+    0.84
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 80
+  }
+ }
+}

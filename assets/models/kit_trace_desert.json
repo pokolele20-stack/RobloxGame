@@ -1,0 +1,236 @@
+{
+ "id": "kit_trace_desert",
+ "kit": true,
+ "look": "kit_desert",
+ "assetId": 91956272015687,
+ "mark": "0e88b1d24916",
+ "slots": {
+  "Sand": "#FFE7AE",
+  "SandM": "#EBA24A",
+  "SandD": "#C46A30",
+  "TerraL": "#FFA268",
+  "Terra": "#E2653B",
+  "TerraM": "#B94431",
+  "TerraD": "#7B2A35",
+  "Cream": "#FFF7E2",
+  "CreamD": "#E8C598",
+  "GreenL": "#A4EA58",
+  "Green": "#37B963",
+  "GreenM": "#168A62",
+  "GreenD": "#0D5956",
+  "Trunk": "#B56C3E",
+  "TrunkD": "#6A3331",
+  "LapisL": "#77A8FF",
+  "Lapis": "#2F63EA",
+  "LapisD": "#1D2E94",
+  "TurqL": "#A4FFEA",
+  "Turq": "#24CFBD",
+  "TurqD": "#107F90",
+  "GoldL": "#FFF1A0",
+  "Gold": "#FFC72C",
+  "GoldD": "#E07F1A",
+  "FlowerL": "#FFC4DB",
+  "Flower": "#FF4A8C",
+  "FlowerD": "#B2205E",
+  "Ink": "#2A1630",
+  "Glow": "#7DFFE9",
+  "GlowGold": "#FFEA70"
+ },
+ "props": {
+  "tr4_rut": {
+   "size": [
+    2.04,
+    0.37,
+    4.4
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 136
+  },
+  "tr4_skid": {
+   "size": [
+    2.98,
+    0.56,
+    4.4
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 156
+  },
+  "tr4_grow": {
+   "size": [
+    2.79,
+    0.51,
+    4.4
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 105
+  },
+  "tr4_taper": {
+   "size": [
+    2.79,
+    0.51,
+    4.4
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 110
+  },
+  "tr4_dent": {
+   "size": [
+    8.35,
+    0.36,
+    9.74
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 497
+  },
+  "tr4_paw": {
+   "size": [
+    1.98,
+    0.11,
+    2.24
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 335
+  },
+  "tr4_hoof": {
+   "size": [
+    1.6,
+    0.13,
+    2.18
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 152
+  },
+  "tr4_claw": {
+   "size": [
+    1.49,
+    0.09,
+    2.22
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 299
+  },
+  "tr4_pad": {
+   "size": [
+    2.28,
+    0.14,
+    2.44
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 322
+  },
+  "tr4_tent": {
+   "size": [
+    1.58,
+    0.12,
+    2.92
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 295
+  },
+  "tr4_foot": {
+   "size": [
+    1.96,
+    0.22,
+    2.44
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 534
+  },
+  "tr4_fist": {
+   "size": [
+    2.18,
+    0.21,
+    1.58
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 328
+  },
+  "tr4_bit": {
+   "size": [
+    0.92,
+    0.84,
+    0.84
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 80
+  }
+ }
+}

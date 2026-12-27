@@ -1086,6 +1086,10 @@ end
 function PairView.slow(): number
 	return if PairView.active then Egg.slow() else 1
 end
+-- Никакой сцены на санях: можно прятаться от метели.
+function PairView.still(): boolean
+	return not PairView.active or film == nil and slip == nil and toss == nil and prey == nil and cheer <= 0 and dodge < 0.05 and not Swap.busy() and not Egg.busy() and not Pan.on() and not Hop.on() and not Dive.on()
+end
 function PairView.friend(): Double.Double?
 	return pal
 end

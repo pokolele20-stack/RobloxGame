@@ -1,6 +1,6 @@
 --!strict
--- Снег на телах: оседает на шапке и плечах каюра и друга, на спинке саней и холках зверей. Толчок его сбрасывает, зверь на ровной дороге отряхивается сам.
--- Только вид: ничего не отправляет и на заезд не влияет. Лепка kit_trace_<мир>.
+-- Погода на телах: снег, иней, золотая пыль или конфетти ложатся на шапку и плечи каюра и друга, на спинку саней и на спины зверей. Толчок всё сбрасывает, зверь на ровной дороге отряхивается сам.
+-- В метель каюр закрывает лицо рукой, друг сжимается за спинкой, звери прижимают уши. Только вид: ничего не отправляет и на заезд не влияет. Лепка fr* в kit_trace_snow.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
@@ -10,23 +10,30 @@ local Make = require(script.Parent.Make)
 local Path = require(script.Parent.Path)
 local Sound = require(script.Parent.Sound)
 local World = require(script.Parent.World)
-local Harness: { [string]: { any } } = require(script.Parent.Harness)
+local Double = require(script.Parent.Double)
+local Spots = require(script.Parent.Spots)
 local Models = ReplicatedStorage:WaitForChild("Models")
 
 local V3, A = Vector3.new, CFrame.Angles
 local AWAY = CFrame.new(0, -4000, 0)
 local small = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
--- За сколько секунд наметает полную шапку: сыплет из-под лап, в метель быстрее.
+-- За сколько секунд наметает полную шапку: в снежном мире сыплет из-под лап, в метель и под особой погодой быстрее.
 local FILL, STORM = 24, 5
 local GRAVITY = 92
 local SHAKE = 0.95 -- сколько зверь отряхивается
 local CALM = 1.1 -- сколько дорога должна быть ровной, чтобы он за это взялся
+local SLIDE = 0.4 -- остатки после сброса съезжают к краю и пропадают
+local WHAT: { [string]: string } = { blizzard = "s", goldrain = "g", fullmoon = "i", aurora = "i", parade = "c" }
+local HOT = { [4] = true, [6] = true } -- снег тает: капли и пар
 
 -- Полка саней, на которую ложится снег: место, ширина и глубина. Измерено по сеткам, studs.
-local LEDGE: { [string]: { number } } = { sled_start = { 0.05, 4.74, 3.5, 3.1, 1.15 } }
+local LEDGE: { [string]: { number } } = {
+	sled_start = { 0.05, 4.74, 3.5, 3.1, 1.15 }, sled_husky = { 0, 6.18, 2.68, 3.3, 1.3 }, sled_moss = { -0.1, 5.16, 3.73, 1.6, 0.8 }, sled_crystal = { 0, 6.3, 5.53, 3, 0.8 }, sled_sun = { -0.1, 6.24, 3.43, 1.6, 1.05 }, sled_candy = { 0, 6.8, 2.98, 2.2, 1.3 },
+	sled_lava = { -0.1, 5.42, 2.83, 1.6, 0.8 }, sled_shroom = { -0.1, 6.8, 3.43, 2.8, 1.3 }, sled_comet = { 0, 8.9, 6.28, 1.6, 0.8 }, sled_yeti = { 0, 8.4, 3.13, 2.2, 0.8 }, sled_aurora = { 0, 4.42, 4.18, 2.2, 0.8 }, sled_drakkar = { 0, 7.5, 5.98, 2.2, 0.8 },
+}
 
--- Один сугроб. g: сколько намело, own: быстрее или медленнее соседей, seen: при каком g его размер ставили последний раз.
-type Pile = { part: BasePart, size: Vector3, g: number, own: number, seen: number, max: number, weld: Weld?, at: CFrame, pet: any?, bone: string?, late: number, body: any? }
+-- Один сугроб. g: сколько намело, own: быстрее или медленнее соседей, seen: при каком g его ставили последний раз, off: сколько ему осталось съезжать, way: куда.
+type Pile = { part: MeshPart, place: string, kind: string, scale: Vector3, g: number, own: number, seen: number, max: number, weld: Weld?, at: CFrame, pet: any?, bone: string?, late: number, off: number, way: Vector3 }
 type Bit = { part: BasePart, at: Vector3, v: Vector3, spin: Vector3, turn: CFrame, t: number }
 
 local Frost = { on = false }
@@ -35,13 +42,15 @@ local bits: { Bit } = {}
 local spare: { BasePart } = {}
 local folder: Folder? = nil
 local dust: BasePart? = nil
-local powder: any = nil
+local powder: any, glitter: any, paper: any, drop: any, steam: any, breath: any = nil, nil, nil, nil, nil, nil
 local quiet = 0 -- сколько секунд дорога ровная
 local wasAir, wasSlow = false, false
 local flown = 0
 local nod = 9 -- сколько прошло с посадки: каюр мотает головой
 local shaker: { pet: any, t: number, hit: number }? = nil
 local rest = 0 -- сколько ещё никто не отряхивается
+local tick, turn = 0, 0 -- капли, пар и дыхание по очереди
+local gale, squall, still = 0, 0, 0 -- поза метели у людей и у зверей, сколько секунд ей ничто не мешает
 
 local function put(part: BasePart, at: CFrame)
 	local i = #Rig.moveParts + 1
@@ -52,31 +61,52 @@ local function ease(u: number): number
 	return u * u * (3 - 2 * u)
 end
 
-local function piece(id: string, parent: Instance): (BasePart, Vector3)
-	local model = Rig.static(id, nil, AWAY, nil, parent)
-	local part = model:FindFirstChildWhichIsA("BasePart") :: BasePart
+local function source(id: string): MeshPart
+	return (Models:FindFirstChild(id) :: any):FindFirstChildWhichIsA("MeshPart") :: MeshPart
+end
+local function piece(id: string, parent: Instance): MeshPart
+	local part = Rig.static(id, nil, AWAY, nil, parent):FindFirstChildWhichIsA("MeshPart") :: MeshPart
 	part.CastShadow = false
-	return part, part.Size
+	return part
 end
 
--- Размер от того, сколько намело: сперва плоская корка, потом пухлая шапка со свесом.
-local function shape(p: Pile): Vector3
-	local g = p.g
-	local wide = 0.45 + 0.55 * ease(g * 1.25)
-	return V3(p.size.X * wide, p.size.Y * (0.08 + 0.92 * g ^ 0.8), p.size.Z * wide)
+-- Размер от того, сколько намело: сперва горка, потом пухлая шапка со свесом. Плоской корки не бывает.
+local function grown(p: Pile): Vector3
+	local g = if p.off > 0 then p.g * (p.off / SLIDE) else p.g
+	local wide = 0.3 + 0.7 * ease(g * 1.15)
+	return p.scale * V3(wide, 0.35 + 0.65 * g ^ 0.8, wide)
 end
--- Кусок лежит низом на теле. До первой корки спрятан внутри.
 local function sit(p: Pile): CFrame
-	return p.at * CFrame.new(0, shape(p).Y * 0.42 - (if p.g < 0.05 then 0.35 else 0), 0)
+	local k = grown(p)
+	local slide = if p.off > 0 then 1 - p.off / SLIDE else 0
+	local src = source(`fr{p.kind}_{p.place}`)
+	return p.at * CFrame.new(p.way * slide * slide) * CFrame.new(src.Position * k - V3(0, 0.12 * (1 - p.g) * p.scale.Y + 0.5 * slide * slide, 0))
 end
 local function refresh(p: Pile, force: boolean?)
-	if force or math.abs(p.g - p.seen) > 0.03 then
+	if force or p.off > 0 or math.abs(p.g - p.seen) > 0.03 then
 		p.seen = p.g
-		p.part.Size = shape(p)
+		p.part.Size = source(`fr{p.kind}_{p.place}`).Size * grown(p)
+		p.part.Transparency = if p.g < 0.04 then 1 else 0
 		if p.weld then
 			(p.weld :: Weld).C0 = sit(p)
 		end
 	end
+end
+-- Сменилась погода: на том же месте копится другое.
+local function dress(p: Pile, kind: string)
+	p.kind = kind
+	local s = source(`fr{kind}_{p.place}`)
+	p.part:ApplyMesh(s)
+	p.part.TextureID = s.TextureID
+	local model = p.part.Parent :: Model
+	model.Name = `fr{kind}_{p.place}`
+	refresh(p, true)
+end
+local function heap(place: string, parent: Instance, scale: Vector3, at: CFrame, own: number, late: number): Pile
+	local kind = WHAT[World.sky()] or "s"
+	local p: Pile = { part = piece(`fr{kind}_{place}`, parent), place = place, kind = kind, scale = scale, g = 0, own = own, seen = -1, max = 1, at = at, late = late, off = 0, way = Vector3.zero }
+	table.insert(piles, p)
+	return p
 end
 
 -- Снег на человеке приварен к голове и груди: дальше его носит само тело. Верх шапки меряется лучами по той, что надета.
@@ -91,14 +121,13 @@ function Frost.wear(d: any)
 	end
 	local box = Instance.new("Folder")
 	box.Name, box.Parent = "Frost", model
-	local function pile(id: string, on: BasePart, at: CFrame, scale: Vector3, own: number, late: number)
-		local part, size = piece(id, box)
-		part.Anchored, part.Massless = false, true
+	local function pile(place: string, on: BasePart, at: CFrame, scale: Vector3, own: number, late: number)
+		local p = heap(place, box, scale, at, own, late)
+		p.part.Anchored, p.part.Massless = false, true
 		local weld = Instance.new("Weld")
-		weld.Part0, weld.Part1, weld.Parent = on, part, part
-		local p: Pile = { part = part, size = size * scale, g = 0, own = own, seen = -1, max = 1, weld = weld, at = at, late = late, body = d }
+		weld.Part0, weld.Part1, weld.Parent = on, p.part, p.part
+		p.weld = weld
 		refresh(p, true)
-		table.insert(piles, p)
 	end
 	-- Что на голове: сама голова и всё, что держится на ней.
 	local worn: { BasePart } = { head }
@@ -138,53 +167,59 @@ function Frost.wear(d: any)
 	end
 	peak = if peak < -5 then head.Size.Y / 2 else peak
 	local k = radius * 1.12
-	pile("ts_hat", head, CFrame.new(0, peak - 0.06, 0), V3(k, 0.55 + 0.45 * k, k), 1, 0.16)
+	pile("hat", head, CFrame.new(0, peak - 0.04, 0), V3(k, 0.55 + 0.45 * k, k), 1, 0.16)
+	-- Плечи: у самой шеи, где рука их не закрывает.
 	local wide, up = chest.Size.X / 2, chest.Size.Y / 2
 	for side = -1, 1, 2 do
-		pile("ts_shoulder", chest, CFrame.new(side * wide * 0.98, up - 0.05, 0.05) * A(0, if side > 0 then 0 else math.pi, side * -0.12), V3(1, 0.95, math.min(1, chest.Size.Z)), 0.85 + 0.1 * side, 0.02)
+		pile("shoulder", chest, CFrame.new(side * wide * 0.63, up - 0.03, 0.04) * A(0, if side > 0 then 0 else math.pi, side * -0.1), V3(1.12 * wide, 1, math.clamp(chest.Size.Z, 0.8, 1.15)), 0.85 + 0.1 * side, 0.02)
 	end
 end
 
 function Frost.begin(party: any, zone: number)
 	Frost.clear()
-	Frost.on = zone == 1 -- остальные миры ждут своей лепки
-	if not Frost.on then
-		return
-	end
+	Frost.on = true
 	if not folder then
 		local box = Instance.new("Folder")
 		box.Name, box.Parent = "Frost", Rig.root
 		folder = box
-		for i = 1, if small then 10 else 18 do
-			spare[i] = piece(if i % 3 == 0 then "ts_chunk" else "ts_crumb", box)
+		for i = 1, if small then 12 else 26 do
+			spare[i] = piece("fr_ball", box)
 		end
-		dust = Make.anchor(AWAY, box)
-		powder = Make.emitter(dust :: BasePart, { color = Color3.new(1, 1, 1), size = 1.1, life = 0.55, speed = 9, spread = 70, smoke = true, gravity = 14 })
+		for _, kind in { "s", "g", "i", "c" } do
+			for _, place in { "hat", "shoulder", "ledge", "back", "crown" } do
+				Rig.warm(`fr{kind}_{place}`)
+			end
+		end
+		local at = Make.anchor(AWAY, box)
+		dust = at
+		powder = Make.emitter(at, { color = Color3.new(1, 1, 1), size = 1.1, life = 0.55, speed = 9, spread = 70, smoke = true, gravity = 14 })
+		glitter = Make.emitter(at, { color = Color3.fromHex("FFD24A"), size = 0.5, life = 0.8, speed = 11, spread = 90, gravity = 22, glow = 0.4 })
+		paper = Make.emitter(at, { color = Color3.fromHex("FF5A6E"), color2 = Color3.fromHex("4FC3F7"), size = 0.45, life = 1, speed = 12, spread = 90, gravity = 18, glow = 0 })
+		drop = Make.emitter(at, { color = Color3.fromHex("BFE6FF"), size = 0.32, life = 0.5, speed = 2, spread = 40, gravity = 70, glow = 0.1 })
+		steam = Make.emitter(at, { color = Color3.new(1, 1, 1), size = 0.8, life = 0.7, speed = 4, spread = 30, smoke = true, gravity = -14 })
+		breath = Make.emitter(at, { color = Color3.new(1, 1, 1), size = 0.55, life = 0.6, speed = 1, spread = 8, smoke = true, gravity = -3, drag = 1.5 })
+		breath.EmissionDirection = Enum.NormalId.Front
 	end
-	local function pile(id: string, scale: Vector3, at: CFrame, own: number, late: number, pet: any?, bone: string?)
-		local part, size = piece(id, folder :: Folder)
-		local p: Pile = { part = part, size = size * scale, g = 0, own = own, seen = -1, max = 1, at = at, late = late, pet = pet, bone = bone }
-		refresh(p, true)
-		table.insert(piles, p)
-	end
+	local box = folder :: Folder
 	for i, p in party.pets do
-		local ring = Harness[p.rig.id]
-		if ring then
-			-- Холка: верхняя точка обхвата груди, поперёк на полспины. Обхват идёт поверх шерсти, поэтому сугроб утоплен: край не висит.
-			local k = p.rig.scale
-			local peak = V3(ring[2][1], ring[2][2], ring[2][3]) * k
-			local left, right = V3(ring[4][1], ring[4][2], ring[4][3]) * k, V3(ring[12][1], ring[12][2], ring[12][3]) * k
-			local up = (peak - (left + right) / 2).Unit
-			local x = (left - right).Unit
-			local wide = math.clamp((left - right).Magnitude * 0.35, 0.3, 1.8)
-			pile("ts_wither", V3(wide, wide * 0.85, wide), CFrame.fromMatrix(peak - up * 0.34 * wide, x, up, x:Cross(up)), 0.8 + 0.13 * (i % 4), 0.03 + 0.05 * p.row, p, ring[1])
+		local spot = Spots[p.rig.id]
+		for n, q in if spot then spot.back else {} do
+			if q and not (small and n == 2) then
+				local k = p.rig.scale
+				local r = q[6] * k / (if n == 3 then 0.7 else 0.8)
+				-- Пятно выгнуто поперёк спины, поэтому поворот только на пол-оборота.
+				local pile = heap(if n == 3 then "crown" else "back", box, V3(r, r * q[7], r), CFrame.new(V3(q[2], q[3], q[4]) * k) * A(-q[5], if n == 2 then math.pi else 0, 0), 0.72 + 0.1 * ((i * 3 + n) % 5), 0.03 + 0.05 * p.row + 0.03 * n)
+				pile.pet, pile.bone = p, q[1]
+				refresh(pile, true)
+			end
 		end
 	end
 	local ledge = LEDGE[party.sled.id]
 	if ledge then
-		pile("ts_ledge", V3(ledge[4] / 3.76, 0.95, ledge[5] / 1.43), CFrame.new(ledge[1], ledge[2], ledge[3]), 1.1, 0.05)
+		refresh(heap("ledge", box, V3(ledge[4] / 3.76, 0.95, ledge[5] / 1.43), CFrame.new(ledge[1], ledge[2], ledge[3]), 1.1, 0.05), true)
 	end
 	quiet, rest, nod, flown, wasAir, wasSlow, shaker = 0, 2, 9, 0, false, false, nil
+	gale, squall, still, tick = 0, 0, 0, 0
 end
 
 local function fly(at: Vector3, v: Vector3, size: number)
@@ -192,26 +227,40 @@ local function fly(at: Vector3, v: Vector3, size: number)
 	if not part then
 		return
 	end
-	part.Size = part.Size.Unit * size * 1.7
-	table.insert(bits, { part = part, at = at, v = v, spin = V3(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 22, turn = A(math.random() * 6, math.random() * 6, 0), t = 0 })
+	part.Size = V3(1, 0.92, 0.95) * size
+	table.insert(bits, { part = part, at = at, v = v, spin = V3(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 16, turn = A(math.random() * 6, math.random() * 6, 0), t = 0 })
 end
 
--- Сугроб срывается: комья летят из него, на теле остаётся корка. push: куда бросило, v: ход саней.
-local function shed(p: Pile, push: Vector3, v: Vector3)
-	if p.g < 0.12 then
+-- Сугроб срывается: комья летят из него, остаток съезжает к краю и пропадает. push: куда бросило, v: ход саней, part: какая доля сорвалась.
+local function shed(p: Pile, push: Vector3, v: Vector3, part: number)
+	if p.g < 0.12 or p.off > 0 then
 		return
 	end
-	local at = (p.part :: BasePart).CFrame.Position
-	local big = math.max(p.size.X, p.size.Z) * p.g
-	local n = math.clamp(math.floor(1 + big * 1.2), 1, 3)
-	for i = 1, n do
-		local a = i * 2.4 + p.own * 9
-		fly(at + V3(math.cos(a), 0.25, math.sin(a)) * big * 0.2, v * 0.86 + push + V3(math.cos(a) * 5, 5 + 3 * math.random(), math.sin(a) * 3), 0.26 + 0.2 * big * (0.6 + 0.5 * math.random()))
-	end
+	local at = p.part.CFrame.Position
+	local big = math.max(p.part.Size.X, p.part.Size.Z)
 	local d = dust :: BasePart
 	d.CFrame = CFrame.new(at)
-	powder:Emit(math.floor(3 + 5 * p.g * math.min(big, 1.6)))
-	p.g *= 0.07
+	if p.kind == "s" then
+		local n = math.clamp(math.floor(2 + big * 1.6), 2, if small then 3 else 5)
+		for i = 1, n do
+			local a = i * 2.4 + p.own * 9
+			fly(at + V3(math.cos(a), 0.3, math.sin(a)) * big * 0.25, v * 0.86 + push + V3(math.cos(a) * 5, 5 + 3 * math.random(), math.sin(a) * 3), (0.15 + 0.1 * big) * (0.7 + 0.6 * math.random()))
+		end
+		powder:Emit(math.floor(3 + 5 * p.g * math.min(big, 1.6)))
+	elseif p.kind == "c" then
+		paper:Emit(math.floor(4 + 8 * p.g))
+	else
+		glitter.Color = ColorSequence.new(Color3.fromHex(if p.kind == "g" then "FFD24A" else "DDF4FF"))
+		glitter:Emit(math.floor(4 + 8 * p.g))
+	end
+	if part >= 1 then
+		local side = p.part.CFrame:VectorToObjectSpace(push)
+		side = V3(side.X, 0, side.Z)
+		p.way = (if side.Magnitude > 1 then side.Unit else V3(math.cos(p.own * 40), 0, math.sin(p.own * 40))) * big * 0.45
+		p.g, p.off = math.min(p.g, 0.45), SLIDE
+	else
+		p.g *= 1 - part
+	end
 	refresh(p, true)
 end
 
@@ -220,7 +269,7 @@ type Drop = { p: Pile, t: number, push: Vector3 }
 local drops: { Drop } = {}
 function Frost.jolt(push: Vector3)
 	for _, p in piles do
-		if p.g > 0.12 then
+		if p.g > 0.12 and p.off <= 0 then
 			table.insert(drops, { p = p, t = p.late, push = push })
 		end
 	end
@@ -240,7 +289,8 @@ end
 
 -- Зовётся после поз, перед Rig.flush. y: высота прыжка.
 local riders: { any } = {}
-function Frost.update(dt: number, s: any, party: any, driver: any?, friend: any?)
+-- calm: идёт простой заезд, никакой сцены.
+function Frost.update(dt: number, s: any, party: any, driver: any?, friend: any?, calm: boolean)
 	if not Frost.on then
 		return
 	end
@@ -274,7 +324,7 @@ function Frost.update(dt: number, s: any, party: any, driver: any?, friend: any?
 		local d = drops[i]
 		d.t -= dt
 		if d.t <= 0 then
-			shed(d.p, d.push, v)
+			shed(d.p, d.push, v, 1)
 			drops[i] = drops[#drops]
 			drops[#drops] = nil
 		end
@@ -316,39 +366,122 @@ function Frost.update(dt: number, s: any, party: any, driver: any?, friend: any?
 			anim.extra, shaker, rest = nil, nil, 1.6
 		else
 			anim.extra = shiver(k, now.t, anim.extra or {})
-			for _, p in piles do
-				if p.pet == now.pet and now.hit < 2 and now.t > 0.2 + 0.17 * now.hit then
-					now.hit += 1
-					local side = if now.hit == 1 then 1 else -1
-					local left = p.g
-					shed(p, frame.RightVector * side * 13 + V3(0, 5, 0), v)
-					p.g = if now.hit == 1 then left * 0.4 else 0.04 -- первый взмах сбрасывает верх, второй остальное
-					refresh(p, true)
-					if now.hit == 1 then
-						Sound.play("snow_shake", 0.85, 0.35)
+			-- Первый взмах сбрасывает верх, второй остальное.
+			if now.hit < 2 and now.t > 0.2 + 0.17 * now.hit then
+				now.hit += 1
+				local side = if now.hit == 1 then 1 else -1
+				for _, p in piles do
+					if p.pet == now.pet then
+						shed(p, frame.RightVector * side * 13 + V3(0, 5, 0), v, if now.hit == 1 then 0.55 else 1)
 					end
+				end
+				if now.hit == 1 then
+					Sound.play("snow_shake", 0.85, 0.35)
 				end
 			end
 		end
 	end
 
-	-- Намело ещё.
-	local grow = if air then 0 else dt / (if World.sky() == "blizzard" then STORM else FILL) * math.clamp(s.v / 40, 0.3, 1.2)
-	local melt = if s.zone == 1 then 0 else dt / 3 -- в другом мире снег с тел сходит
+	-- Намело ещё. Что ложится, решает погода; в снежном мире сыплет из-под лап и без неё.
+	local sky = World.sky()
+	local kind = WHAT[sky] or (if s.zone == 1 then "s" else nil)
+	local hot = HOT[s.zone] == true
+	local grow = if air then 0 else dt / (if WHAT[sky] then STORM else FILL) * math.clamp(s.v / 40, 0.3, 1.2)
+	local top = if hot and kind == "s" then 0.55 else 1 -- в жару снег тает почти так же быстро, как падает
 	for i = #piles, 1, -1 do
 		local p = piles[i]
 		if p.weld and not p.part:IsDescendantOf(Workspace) then
 			table.remove(piles, i) -- дублёр ушёл вместе со снегом
 			continue
 		end
-		p.g = if melt > 0 then math.max(0, p.g - melt) else math.min(p.max, p.g + grow * p.own * (1.25 - 0.6 * p.g))
-		refresh(p)
-		if p.pet then
-			put(p.part, p.pet.rig:node(p.bone :: string) * sit(p))
-		elseif not p.weld then
+		if p.off > 0 then
+			p.off -= dt
+			if p.off <= 0 then
+				p.g, p.off = 0, 0
+				refresh(p, true)
+			end
+		elseif kind ~= p.kind then
+			p.g = math.max(0, p.g - dt / (if hot then 1.6 else 3))
+			if p.g == 0 and kind then
+				dress(p, kind)
+			end
+		else
+			p.g = math.min(p.max * top, p.g + grow * p.own * (1.25 - 0.6 * p.g))
+		end
+		if not p.pet and not p.weld then
 			p.max = if friend then 0 else 1 -- на полке сидит друг
 			p.g = math.min(p.g, p.max)
-			put(p.part, frame * sit(p))
+		end
+		refresh(p)
+		if p.pet then
+			put(p.part, if p.g < 0.04 then AWAY else p.pet.rig:node(p.bone :: string) * sit(p))
+		elseif not p.weld then
+			put(p.part, if p.g < 0.04 then AWAY else frame * sit(p))
+		end
+	end
+
+	-- Капли и пар в жару, блеск инея под сиянием, пар изо рта на морозе: по одному за раз.
+	tick -= dt
+	if tick <= 0 then
+		tick = if small then 0.32 else 0.16
+		turn += 1
+		local d = dust :: BasePart
+		local p = if #piles > 0 then piles[turn % #piles + 1] else nil
+		if p and p.g > 0.1 and p.off <= 0 then
+			if hot and p.kind == "s" then
+				d.CFrame = p.part.CFrame * CFrame.new((turn % 3 - 1) * p.part.Size.X * 0.4, -p.part.Size.Y * 0.4, 0)
+				drop:Emit(1)
+				if turn % 2 == 0 then
+					steam:Emit(1)
+				end
+			elseif sky == "aurora" then
+				d.CFrame = p.part.CFrame
+				glitter.Color = ColorSequence.new(Color3.fromHSV(0.42 + 0.35 * (0.5 + 0.5 * math.sin(s.t * 0.4)), 0.45, 1))
+				glitter:Emit(1)
+			end
+		end
+		if turn % 3 == 0 and not hot and (sky == "blizzard" or sky == "fullmoon" or sky == "aurora" or s.zone == 1) then
+			local who = math.floor(turn / 3) % (#party.pets + #riders) + 1
+			local rider = riders[who - #party.pets]
+			local head = rider and rider.model:FindFirstChild("Head") :: BasePart?
+			if head then
+				d.CFrame = head.CFrame * CFrame.new(0, -0.25, -0.8)
+			elseif party.pets[who] then
+				local rig = party.pets[who].rig
+				d.CFrame = CFrame.lookAlong(rig:node("Head") * V3(0, -0.02 * rig.height, -0.2 * rig.size.Z), frame.LookVector)
+			end
+			breath.Speed = NumberRange.new(s.v * 0.8, s.v * 0.95) -- летит вперёд чуть медленнее саней
+			breath:Emit(2)
+		end
+	end
+
+	-- Поза метели уступает всему остальному: повороту, прыжку, тычку, сцене. Каюр и друг ждут ровной дороги, звери только земли под ногами.
+	local storm = sky == "blizzard"
+	local rough = air or slow or jolt ~= nil or party.climb > 0.05 or party.drop ~= nil or party.cower > 0.05 or not calm
+	local busy = rough or math.abs(s.vx) > 14 or s.nitro > 0 or s.boost > 0 or s.duck > 0 or party.yay < 1.8 or nod < 0.9
+	still = if busy then 0 else still + dt
+	gale = math.clamp(gale + (if storm and still > 0.6 then dt / 0.8 else -dt / 0.45), 0, 1)
+	squall = math.clamp(squall + (if storm and not rough then dt / 0.6 else -dt / 0.4), 0, 1)
+	for _, p in party.pets do
+		p.rig.anim.squall = ease(squall)
+	end
+	if gale > 0 then
+		local w = ease(gale)
+		local beat = 0.06 * math.sin(s.t * 9) + 0.03 * math.sin(s.t * 17) -- ветер треплет
+		if driver then
+			Double.mix(driver, "RightShoulder", 2.2 + beat, 0.29, -0.84, w)
+			Double.mix(driver, "RightElbow", 0.49 - beat, 0, 0, w)
+			Double.mix(driver, "Waist", -0.4 - 0.4 * beat, 0.12, 0, w * 0.85)
+			Double.mix(driver, "Neck", -0.16 + beat, 0.1, 0, w)
+		end
+		if friend then
+			for side = -1, 1, 2 do
+				local name = if side < 0 then "Left" else "Right"
+				Double.mix(friend, name .. "Shoulder", 0.95 + beat * side, 0, -0.5 * side, w)
+				Double.mix(friend, name .. "Elbow", 1.95, 0, 0, w)
+			end
+			Double.mix(friend, "Waist", -0.62 - beat, 0, 0, w)
+			Double.mix(friend, "Neck", -0.4 + beat, 0, 0, w)
 		end
 	end
 
@@ -383,6 +516,9 @@ function Frost.clear()
 	end
 	table.clear(drops)
 	for _, p in piles do
+		if p.pet then
+			p.pet.rig.anim.squall = nil
+		end
 		if p.weld then
 			local box = p.part:FindFirstAncestor("Frost")
 			if box then
