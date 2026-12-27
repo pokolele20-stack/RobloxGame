@@ -353,8 +353,9 @@ function Cuddle.step(c: Scene, dt: number)
 		end
 	end
 	-- Голова лежит на снегу, а не в нём: шею поднимает самая низкая точка головы.
-	if v.low > 0 and of.head then
-		for _ = 1, 4 do -- подняли одну точку, ниже может оказаться другая
+	if of.head and (v.low > 0 or c.mark.rise) then
+		local free = d.rot.Neck or CFrame.identity
+		for _ = 1, if v.low > 0 then 4 else 0 do -- подняли одну точку, ниже может оказаться другая
 			local deep, tip = 1e9, Vector3.zero
 			for _, p in of.head do
 				local q = Cuddle.on(c, "Head", p)
@@ -363,6 +364,15 @@ function Cuddle.step(c: Scene, dt: number)
 				end
 			end
 			raise("Neck", tip - d.at.Neck.Position, -0.1)
+		end
+		-- Опорой стала другая точка головы: шея переходит к ней плавно.
+		local rise = free:Inverse() * (d.rot.Neck or CFrame.identity)
+		local last: CFrame = c.mark.rise or rise
+		rise = last:Lerp(rise, 1 - exp(-c.dt * 14))
+		c.mark.rise = if v.low > 0 or rise.LookVector.Z > -0.9999 then rise else nil
+		Puppet.put(d, "Neck", free * rise)
+		if d.rot.Head then
+			Puppet.put(d, "Head", d.rot.Head)
 		end
 	end
 	for _, x in of.drag or {} do

@@ -10,7 +10,7 @@ local Visit = {}
 local V3, CF = Vector3.new, CFrame.new
 local pi, abs, clamp, max, min = math.pi, math.abs, math.clamp, math.max, math.min
 local LONG = Rules.LONG
-local FIRE = -2.6 -- боком к огню, мордой к хозяину площадки
+local FIRE = 0.65 -- боком к огню, мордой к хозяину площадки
 local OUT, HOME = 34.6, 54.4 -- уходит и возвращается: за это время вожак, сторож и непоседа освобождают середину
 Visit.OUT = OUT
 
@@ -21,7 +21,7 @@ local WHO: { [string]: { way: string, show: Do, rest: { Do } } } = {
 	frost_jerboa = { way = "dash", show = { "yard_listen", 2, 1 }, rest = { { "yard_groom", 2 }, { "sneeze", 1.3 } } },
 	snow_markhor = { way = "dash", show = { "rear", 1.7, 1 }, rest = { { "stomp", 1.2 }, { "yard_eat", 2.6 } } },
 	frost_narwhal = { way = "fly", show = { "shake", 1.6, 1 }, rest = { { "yard_sniff", 1.8 }, { "bow", 1.4 } } },
-	frost_mammoth = { way = "stroll", show = { "howl", 2.6, 0.9 }, rest = { { "shake", 1.8 }, { "yard_eat", 2.8 } } },
+	frost_mammoth = { way = "stroll", show = { "howl", 2.6, 0.9 }, rest = { { "stomp", 1.4, 1.1 }, { "roar", 2.2 } } },
 	leaf_pangolin = { way = "stroll", show = { "yard_dig", 2.6, 1.2 }, rest = { { "yard_listen", 2 }, { "yard_groom", 2 } } },
 	moss_shoebill = { way = "stroll", show = { "yard_clap", 2.4, 1 }, rest = { { "yard_preen", 2.6 }, { "bow", 1.4 } } },
 	grove_tortoise = { way = "stroll", show = { "yard_eat", 3, 0.8 }, rest = { { "yard_doze", 4.6 } } },

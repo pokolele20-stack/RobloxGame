@@ -34,7 +34,7 @@ folder.Name = "Yards"
 
 type Scene = { cuddle: Cuddle.Scene, pet: Life.Pet, char: Model, parts: { any }, mine: boolean, double: Double.Double? } -- double: пока игрок в сцене
 type Item = {
-	base: CFrame, plot: number, player: any, folder: Folder, key: string, home: string, pets: { Life.Pet }, by: { [string]: Life.Pet }, todo: { () -> () }, cue: (string, Life.Pet, number) -> (), foot: ((CFrame, string, number) -> ())?,
+	base: CFrame, plot: number, player: any, folder: Folder, fresh: boolean, key: string, home: string, pets: { Life.Pet }, by: { [string]: Life.Pet }, todo: { () -> () }, cue: (string, Life.Pet, number) -> (), foot: ((CFrame, string, number) -> ())?,
 	ball: BasePart?, roll: CFrame, spot: Vector3?, flags: { { part: BasePart, at: CFrame, seed: number } }, dig: ParticleEmitter?, wheel: { part: BasePart, at: CFrame, turn: number, speed: number }?, pines: { { at: Vector3, high: number } }, digOff: number,
 	owed: number, scene: Scene?, stop: { at: number, till: number }?, turn: Vector3?, prompt: ProximityPrompt?, handle: Part?, near: string?, mark: string?, hello: boolean, guest: number?, out: Visit.Out?, -- guest: кто из других сейчас гладит
 }
@@ -163,6 +163,7 @@ local function settle(y: Item)
 				local pet = Life.new(y :: any, one)
 				table.insert(y.pets, pet)
 				y.by[one.role] = pet
+				y.fresh = true
 			end)
 		end
 	end
@@ -619,7 +620,7 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 		f.Name, f.Parent = "Yard_" .. player.Name, folder
 		y = {
 			base = base, plot = plot, player = player, folder = f, key = key, home = "", pets = {}, by = {}, todo = {}, cue = nil :: any, foot = nil, ball = nil, roll = CFrame.identity, spot = nil, flags = {}, dig = nil, wheel = nil, pines = {}, digOff = 0,
-			owed = 0, scene = nil, stop = nil, turn = nil, prompt = nil, handle = nil, near = nil, mark = nil, hello = false, guest = nil,
+			owed = 0, fresh = false, scene = nil, stop = nil, turn = nil, prompt = nil, handle = nil, near = nil, mark = nil, hello = false, guest = nil,
 		}
 		y.cue = function(name: string, pet: Life.Pet, k: number)
 			cue(y, name, pet, k)
@@ -645,6 +646,9 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 	rare = if rare == 2 then 3 elseif rare == 3 then 6 else rare
 	if rare ~= 1 and y.out and every(y.out.pet.at.Position, 20, math.huge) > 0 then
 		rare = 1 -- двора в кадре нет, а прыгуна видно
+	end
+	if y.fresh then -- только что поселился: встать на место надо, даже если двора не видно, иначе он стоял бы в начале координат, посреди дороги
+		rare, y.fresh = 1, false
 	end
 	y.owed = min(y.owed + dt, 0.3)
 	if rare == 0 or (frames + plot) % rare ~= 0 then
