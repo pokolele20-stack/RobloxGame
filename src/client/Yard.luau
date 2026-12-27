@@ -741,7 +741,7 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 				table.clear(pet.act.legs)
 			end
 			local me = y.near == pet.role and y.turn ~= nil
-			pet.lite = far > 75
+			pet.lite = far > 42
 			posed += 1
 			Yard.worked = frames
 			if far >= 60 then
