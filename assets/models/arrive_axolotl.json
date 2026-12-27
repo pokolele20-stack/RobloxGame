@@ -2,12 +2,12 @@
  "id": "arrive_axolotl",
  "skin": true,
  "assetId": 74509203849757,
- "mark": "109a64bc277d",
- "tris": 5001,
+ "mark": "1567b6f54e2a",
+ "tris": 5367,
  "size": [
   9.6,
   10.48,
-  47.43
+  57.95
  ],
  "core": [
   4.01,
@@ -180,6 +180,13 @@
     44.0
    ]
   },
+  "Crown": {
+   "pivot": [
+    -0.0,
+    0.0,
+    54.0
+   ]
+  },
   "EyeL": {
    "parent": "Head",
    "pivot": [
@@ -223,7 +230,7 @@
   "Glass": "#bff4ff",
   "Wood": "#b8713a",
   "WoodD": "#7a4424",
-  "Stone": "#e8dcc8",
+  "Stone": "#8791ab",
   "Gem": "#ff4fa0",
   "GemD": "#c22070",
   "GemL": "#ffd0e8",

@@ -183,8 +183,8 @@ end
 -- ПЕРИСКОПЫ. Горностаи высовываются из нор один за другим вслед за санями и машут, шарфы вьются. От хранителя ныряют,
 -- последний застрял в норе и барахтается, пока тот не пробежит.
 local ROW = 34
-local DEEP = 15.2 -- ниже края норы вместе с ушами
-local scope = { id = "scope", cast = { "arrive_ermine", "arrive_ermine", "arrive_ermine", "arrive_ermine" }, tall = 2.5, aside = 24, broad = 20, room = { 70, 62 } }
+local DEEP = 9.4 -- ниже края норы вместе с ушами
+local scope = { id = "scope", cast = { "arrive_ermine", "arrive_ermine", "arrive_ermine", "arrive_ermine" }, tall = 3.0, aside = 24, broad = 20, room = { 70, 62 } }
 function scope.set(c: any)
 	for i, a in c.cast do
 		a.d, a.x, a.yaw, a.y = c.d + (i - 2.5) * ROW, c.x + c.side * (i % 2) * 8, c.side * 2.15, 0
@@ -213,7 +213,7 @@ function scope.pose(c: any, dt: number)
 			a.pop += dt
 		end
 		local stuck = i == 4
-		if a.pop and not a.duck and (guard < 42 or c.hunted and eta < (if stuck then 1.6 else 1.2)) then
+		if a.pop and not a.duck and (guard < 42 or c.hunted and eta < (if stuck then 1.0 else 0.62)) then
 			a.duck = 0
 			Roadside.sound(if stuck then "boing" else "snow_out", 1.2 + i * 0.05, 0.4, far)
 		end
@@ -300,7 +300,7 @@ end
 function racer.pose(c: any, dt: number)
 	local a = c.cast[1]
 	local K = a.k
-	if c.q < 0 and a.d - c.s.d < 2.5 * c.v then
+	if c.q < 0 and a.d - c.s.d < 3.3 * c.v then
 		c.q = 0
 		Roadside.sound("sneeze", 0.7, 0.5, c.near)
 	end
@@ -359,7 +359,7 @@ function racer.pose(c: any, dt: number)
 		-- Торчит наружу зад: задние ноги молотят воздух, хвост вертится.
 		local u = q - a.crash
 		local far = Roadside.chase(a.d)
-		if not a.out and u > 0.35 and Roadside.feared(a.d) then
+		if not a.out and u > 0.45 and Roadside.feared(a.d, 40) then
 			a.out = q
 			Roadside.puff(pile * CFrame.new(0, 8, 8), 20)
 			Roadside.sound("snow_shake", 1, 0.8, c.near)

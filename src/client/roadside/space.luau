@@ -29,12 +29,12 @@ end
 function flag.pose(c: any, dt: number)
 	local a = c.cast[1]
 	local K = a.k
-	if c.q < 0 and Roadside.due(SNORT + 0.1) then
+	if c.q < 0 and Roadside.due(WALK + 0.4) then
 		c.q = 0
 	end
 	local q = c.q
 	local far = Roadside.chase(a.d)
-	if q > SNORT + 0.3 and not c.scare and Roadside.feared(a.d, -10) then
+	if q > WALK + 0.5 and not c.scare and Roadside.feared(a.d, -36) then
 		c.scare = q
 		Roadside.sound("land", 0.7, 0.7, c.near)
 	end
@@ -59,7 +59,7 @@ function flag.pose(c: any, dt: number)
 	-- Оглядывается через плечо вверх на флаг, потом вперёд.
 	local glare = hill(q, RISE + 0.14, RISE + 0.26, WALK, WALK + 0.16) * (1 - hide)
 	local snort = hill(q, SNORT - 0.08, SNORT, SNORT + 0.04, SNORT + 0.16)
-	local peek = calm * 0.7
+	local peek = max(calm * 0.7, if hide > 0.5 then 0.5 * hill((z + 0.2) % 1.1, 0.45, 0.55, 0.8, 0.9) else 0)
 	a:move("Head", V3(0, 0.2 * out - 0.25 * (1 - out), 3.7 * (1 - max(out, peek))), 0.12 * out + 0.3 * glare - 0.3 * snort + 0.05 * sin(w * 2) * go, c.side * 0.75 * glare + see * 0.5 * (1 - glare) * out, 0.1 * glare)
 	a:bone("Jaw", -0.12 * out - 0.35 * snort - 0.1 * glare)
 	for i, leg in { "FL", "BR", "FR", "BL" } do
@@ -70,7 +70,8 @@ function flag.pose(c: any, dt: number)
 	end
 	a:move("Tail", V3(0, 0.6 * (1 - up), -2.2 * (1 - up)), 0, 0.3 * sin(w * 2) * go, 0)
 	local grumpy = if q < RISE + 0.1 then 0.5 * (1 - ease((q - WAKE - 0.1) / 0.1)) else 0.38 -- недовольные полуоткрытые глаза
-	lids(a, if out < 0.3 then 1 - calm * 0.6 else max(max(grumpy, 0.9 * snort), blink(c.t, 1)))
+	local spy = if hide > 0.5 then hill((z + 0.2) % 1.1, 0.5, 0.56, 0.8, 0.86) else 0 -- из-под панциря открывается один глаз
+	lids(a, if out < 0.3 then 1 - max(calm, spy) * 0.6 else max(max(grumpy, 0.9 * snort), blink(c.t, 1)))
 	if q > STAB and once(c, "stab") then
 		Roadside.sound("step", 0.7, 0.9, c.near)
 		Roadside.puff(Roadside.at(a.d, a.x) * CF(0, 5 * K, 0), 12)
@@ -107,7 +108,7 @@ function flag.pose(c: any, dt: number)
 		local cling = ease((lag - RISE - 0.22) / 0.14) * (1 - hide)
 		local stand = 1 - max(cling, hide)
 		local reach = mix(3.0, 1.55, max(cling, ease(toss))) -- как далеко от древка
-		local spot = deck * CF(s * reach * Kf, (6.55 - 0.045 * reach * reach) * K + (jump + 4.5 * 4 * toss * (1 - toss)) * k, 0)
+		local spot = deck * CF(s * reach * Kf, (6.85 - 0.045 * reach * reach) * K + (jump + 4.5 * 4 * toss * (1 - toss)) * k, 0)
 			* A(0, -a.turn + c.side * (if i == 2 then 2.1 else 2.5) * stand + (s * -pi / 2 + a.turn) * 0 - (if stand < 1 then c.side * 0.5 * (1 - stand) else 0) + s * pi / 2 * (1 - stand), 0)
 			* A(0, 0, 0.1 * sin(w + i) * go * (1 - hide))
 		if hide > 0 then
@@ -118,7 +119,7 @@ function flag.pose(c: any, dt: number)
 		local salute = if i == 3 and q < STAB then 1 else 0
 		local look = Roadside.look({ d = b.d, x = b.x, yaw = c.side * 2.3 }, c.s.d, c.s.x, 1)
 		b:bone("Chest", 0.16 * lifting - 0.4 * stab * (if i == 2 then 1 else 0) + 0.12 * joy * sin(beat * 2) - 0.7 * hide, 0, 0.12 * joy * sin(beat))
-		b:bone("Head", 0.1 + 0.3 * joy - 0.75 * ouch + 0.45 * hill(toss, 0, 0.2, 0.7, 1) - 0.8 * hide, look * 0.6 * (1 - ouch) * (1 - hide) * (1 - 0.6 * cling), 0.14 * sin(beat) * joy + 0.18 * ouch * s)
+		b:bone("Head", 0.1 + 0.3 * joy - 0.75 * ouch + 0.45 * hill(toss, 0, 0.2, 0.7, 1) - 0.8 * hide + 0.5 * hide * hill((z + 0.3 * i) % 0.8, 0.35, 0.42, 0.6, 0.68) + 0.05 * hide * sin(q * 48 + i), look * 0.6 * (1 - ouch) * (1 - hide) * (1 - 0.6 * cling), 0.14 * sin(beat) * joy + 0.18 * ouch * s)
 		b:bone("Jaw", -0.55 * joy - 0.5 * ouch - 0.6 * hill(toss, 0, 0.2, 0.7, 1) - 0.2 * cling * abs(sin(w)))
 		for _, side in { "L", "R" } do
 			local m = if side == "L" then -1 else 1
@@ -153,7 +154,7 @@ end
 -- От хранителя втягивает глаза и прикидывается бочкой, хобот торчит перископом.
 local EAT = { 0.1, 0.27, 0.44 }
 local STUCK, GULP, BOOM = 0.62, 1.08, 1.44
-local vacuum = { id = "vacuum", cast = { "arrive_sweep" }, tall = 3.1, aside = 29, broad = 26, pace = 1.4, room = { 70, 44 } }
+local vacuum = { id = "vacuum", cast = { "arrive_sweep" }, tall = 3.1, aside = 37, broad = 26, pace = 1.4, room = { 70, 44 } }
 function vacuum.set(c: any)
 	local a = c.cast[1]
 	a.d, a.x, a.y, a.yaw = c.d, c.x, 0, c.side * 2.25
@@ -161,12 +162,12 @@ end
 function vacuum.pose(c: any, _dt: number)
 	local a = c.cast[1]
 	local K = a.k
-	if c.q < 0 and Roadside.due(BOOM + 0.12) then
+	if c.q < 0 and Roadside.due(BOOM + 0.35) then
 		c.q = 0
 	end
 	local q = c.q
 	local far = Roadside.chase(c.d)
-	if q > BOOM + 0.5 and not c.scare and Roadside.feared(c.d, -22) then
+	if q > BOOM + 0.5 and not c.scare and Roadside.feared(c.d, -30) then
 		c.scare = q
 		Roadside.sound("creak", 1.4, 0.7, c.near)
 	end
@@ -191,7 +192,7 @@ function vacuum.pose(c: any, _dt: number)
 	a.y = (0.1 * abs(sin(q * 52)) * full - 0.35 * max(0, kick)) * K
 	a.yaw = turn + 0.25 * aim + 0.08 * full * sin(q * 41)
 	a.pitch = 0.2 * strain + 0.1 * full * sin(q * 37) - 0.1 * kick
-	a.roll = 0.11 * full * sin(q * 45 + 1) + 0.04 * stuck * sin(q * 50)
+	a.roll = 0.11 * full * sin(q * 45 + 1) + 0.04 * stuck * sin(q * 50) + 0.03 * hide * sin(q * 43)
 	-- Хобот: у земли, натянут, волной от проглоченного, перископом.
 	local fired = ease((q - BOOM) / 0.1)
 	local sigh = ease((q - BOOM - 0.55) / 0.3) * (1 - hide)
@@ -200,9 +201,9 @@ function vacuum.pose(c: any, _dt: number)
 		local slack = 0.09 * sin(q * 30 - i * 1.2) * (full + 0.5 * stuck)
 		local lift = 0.16 * fired * (1 - sigh) * (if i < 3 then 1 else -0.2)
 		local rise = if i == 1 then 1.0 elseif i == 2 then 0.75 elseif i < 5 then 0.3 else 0.15
-		a:bone("Hose" .. i, slack + lift + 0.17 * stuck * (if i < 4 then 1 else -0.6) + rise * periscope + 0.05 * sin(c.t * 2 - i) * (1 - stuck), (0.22 * sweep + 0.5 * aim) * (if i == 1 then 1 else 0.3) + 0.2 * periscope * sin(q * 4) * (if i == 5 then 1.4 else 0))
+		a:bone("Hose" .. i, slack + lift + 0.17 * stuck * (if i < 4 then 1 else -0.6) + rise * periscope + 0.05 * sin(c.t * 2 - i) * (1 - stuck), (0.22 * sweep + 0.5 * aim) * (if i == 1 then 1 else 0.3) + 0.3 * periscope * sin(q * 5 - i * 0.35))
 	end
-	a:bone("Nozzle", -1.1 * periscope + 0.15 * sin(q * 40) * (1 - ease((q - STUCK) / 0.05)) * (if q > 0 then 1 else 0.5), 0.5 * periscope * sin(q * 4))
+	a:bone("Nozzle", -1.1 * periscope + 0.15 * sin(q * 40) * (1 - ease((q - STUCK) / 0.05)) * (if q > 0 then 1 else 0.5), 0.7 * periscope * sin(q * 5 - 2))
 	-- Звёзды: лежат, засасываются со вращением, потом салют из трубы и дождь вокруг.
 	local mouth = a.rig:node("Nozzle") * CF(0, -0.8 * K, -0.5 * K)
 	local pipe = Roadside.at(a.d, a.x) * CF(0, a.y, 0) * CFrame.fromEulerAnglesYXZ(a.pitch, a.yaw, a.roll) * CF(0, 7.4 * K, 1.75 * K)
@@ -368,7 +369,7 @@ function comet.pose(c: any, dt: number)
 	local hub = base * CF(0, R + 1.9 * K, 0) * A(0, 0, 0.1 * sin(q * 9))
 	local round = hub * A(-a.spin, 0, 0) * CF(0, R - 1.75 * K, 0)
 	-- Клубок: лежит на боку, мордой к дороге.
-	local nest = base * CF(0, 1.5 * K, 0) * A(0, c.side * 0.9 + 0.06 * sin(c.t * 2), 0) * A(0, 0, c.side * pi / 2) * CF(0, R - 1.75 * K, 0)
+	local nest = base * CF(0, 2.1 * K, 0) * A(0, c.side * 0.9 + 0.06 * sin(c.t * 2), 0) * A(0, 0, c.side * pi / 2) * CF(0, R - 1.75 * K, 0)
 	local sprawl = base * CF(0, -0.75 * K, 0) * A(0, c.side * 0.9 * ease((q - LET) / 0.5) + 0.25 * sin(q * 9) * exp(-max(0, q - LET) * 3), 0)
 	body = if q < 0 then nest else nest:Lerp(free, ease(q / 0.22))
 	if q > BITE then
@@ -408,7 +409,7 @@ function comet.pose(c: any, dt: number)
 		local head = i <= 3
 		local phase = if head then i else -(i - 3)
 		local wave = 0.24 * sin(w + phase * 0.8) * fly * (1 - 0.6 * back)
-		local droop = dizzy * (if head then 0.02 else -0.03)
+		local droop = dizzy * (if head then 0.02 elseif i == 4 then -0.16 else -0.05)
 		local x = j[2] * curl + (if head then wave else -wave) + droop + (if i == 3 then 0.12 * dizzy else 0)
 		local y = back * c.side * (if head then 0.42 else -0.2) + (1 - curl) * (if head then 0 else 0.12 * sin(w * 0.7 + phase)) * fly + (if i == 3 then (1 - curl) * (1 - back) * see * 0.4 * (1 - dizzy) else 0)
 		if not head then

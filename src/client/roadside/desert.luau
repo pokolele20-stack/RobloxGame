@@ -17,7 +17,7 @@ end
 -- а там котёнок-мумия: сладко зевает и выпрыгивает навстречу саням. Фенеки ныряют в песок, наружу торчат одни уши.
 -- От хранителя котёнок прыгает обратно, крышка падает на место, и саркофаг тонет.
 local THUNK, RISE, OPEN, OUT = 0.3, 0.4, 0.86, 1.12
-local dig = { id = "dig", cast = { "arrive_fennec", "arrive_fennec", "arrive_mummy" }, tall = 3.1, aside = 43, pace = 1.2, room = { 70, 40 }, broad = 30 }
+local dig = { id = "dig", cast = { "arrive_fennec", "arrive_fennec", "arrive_mummy" }, tall = 3.1, aside = 46, pace = 1.2, room = { 70, 40 }, broad = 30 }
 function dig.set(c: any)
 	c.turn = c.side * 2.4
 	for _, a in c.cast do

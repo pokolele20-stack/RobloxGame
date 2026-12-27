@@ -67,7 +67,7 @@ for i = 1, 2.6 * FPS do step() if i % 12 == 0 then task.wait() end end
 s.ghost = 99
 if world > 1 then s.d = Zones.list[world].start + 600 end
 local found
-for i = 1, 60 * FPS do
+for i = 1, 150 * FPS do
 	s.ghost = 99
 	step()
 	if i % 12 == 0 then task.wait() end

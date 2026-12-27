@@ -45,11 +45,11 @@ function cotton.pose(c: any, dt: number)
 	local size = ease((q - SWELL) / 0.12) + ease((q - BIG) / 0.12)
 	local w = a.spin * 0.55
 	local swing = 0.5 + 0.35 * size
-	local hold = V3(swing * cos(w), 4.0 + 0.7 * size + 0.35 * size * sin(w * 2), -3.1 + swing * sin(w))
 	-- Вздутый ком перевешивает: туда, обратно, и рухнул.
 	local huge = ease((q - HUGE) / 0.1)
+	local hold = V3(swing * cos(w), 4.0 + 0.7 * size + 0.35 * size * sin(w * 2), -3.1 + 1.0 * huge + swing * sin(w) * (1 - huge))
 	local tipsy = huge * (1 - ease(gone / 0.05)) * sin((q - HUGE) * 19)
-	local lean = A(mix(-0.32 - 0.12 * size + 0.14 * sin(w), 0.02 + 0.3 * huge * ease((q - GULP + 0.14) / 0.14), huge), 0, -0.16 * cos(w) * (1 + size) * (1 - huge) + 0.28 * tipsy)
+	local lean = A(mix(-0.32 - 0.12 * size + 0.14 * sin(w), 0.2 + 0.14 * huge * ease((q - GULP + 0.14) / 0.14), huge), 0, -0.16 * cos(w) * (1 + size) * (1 - huge) + 0.28 * tipsy)
 	local stick = foot * CF(hold * K) * lean
 	local eaten = ease(gone / 0.16)
 	a:fly("Stick", if eaten >= 1 then AWAY else stick)

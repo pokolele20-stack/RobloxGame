@@ -134,7 +134,7 @@ function bounce.pose(c: any, _dt: number)
 				local peak = 0.36
 				local h = if u < peak then sin(u / peak * pi / 2) else 1 - ((u - peak) / (1 - peak)) ^ 1.25
 				local swing = sin(t * 6 + i * 2) * ease((u - peak) / 0.15) * (1 - ease((u - 0.8) / 0.2))
-				local home = V3(s * 1.0 * U, 2.65 * prop.k, 0)
+				local home = V3(s * 1.5 * U, 2.65 * prop.k, 0)
 				local from = V3(side, 0, 0)
 				local out = V3(s * 6.2 * U, 0, 0)
 				local path = if u < peak then from:Lerp(out, ease(u / peak)) else out:Lerp(home, ease((u - peak) / (1 - peak)))
@@ -172,9 +172,9 @@ function bounce.pose(c: any, _dt: number)
 		-- Под шляпку: нырок с краю, лежат хвостами наружу.
 		local dive = ease((z - (i - 1) * 0.03) / 0.16)
 		if z > 0 then
-			local angle = (i - 2) * 1.35 + 0.35 * c.side
+			local angle = (i - 2) * 1.6 + 0.35 * c.side
 			local out = foot * A(0, angle, 0)
-			at = at:Lerp((out * CF(0, 0.45 * K, (-5.4 - 0.8 * calm) * K)).Position, dive)
+			at = at:Lerp((out * CF(0, 1.25 * K, (-5.9 - 0.8 * calm) * K)).Position, dive)
 			pitch = mix(pitch, -1.3 * (1 - 0.25 * calm), dive)
 			a.yaw = c.turn + (angle + pi) * dive
 			roll, spin, panic, lie, air = roll * (1 - dive), 0, 0, 0, 0
@@ -228,12 +228,12 @@ function lamps.pose(c: any, _dt: number)
 	local a = c.cast[1]
 	local K = a.k
 	local last = c.d - STEP -- где ближний фонарь
-	if c.q < 0 and Roadside.due(KICK + 0.12, STEP) then
+	if c.q < 0 and Roadside.due(SWAP + 0.1, STEP) then
 		c.q = 0
 	end
 	local q = c.q
 	local far = Roadside.chase(last)
-	if q > KICK + 0.35 and not c.scare and Roadside.feared(last, -18) then
+	if q > SWAP + 0.3 and not c.scare and Roadside.feared(last, -26) then
 		c.scare = q
 		Roadside.sound("snap", 0.8, 0.8, c.near)
 	end
@@ -287,10 +287,14 @@ function lamps.pose(c: any, _dt: number)
 	local function perch(i: number): Vector3 -- d, высота, x
 		return V3(c.d + (2 - i) * STEP - 5.2 * K, (TALL[i] - 4.6) * K, c.x - c.side * 1.6 * K)
 	end
-	local from: Vector3, to: Vector3, u: number = V3(c.d + 1.9 * STEP, (4.4 + 0.3 * sin(c.t * 2.4)) * K, c.x - c.side * 2 * K), perch(1), clamp(q / TAP[1], 0, 1)
+	local from: Vector3 = V3(c.d + 1.9 * STEP, (4.4 + 0.3 * sin(c.t * 2.4)) * K, c.x - c.side * 2 * K)
+	local to: Vector3 = perch(1)
+	local u = clamp(q / TAP[1], 0, 1)
 	for i = 2, 3 do
 		if q > TAP[i - 1] then
-			from, to, u = perch(i - 1), perch(i), clamp((q - TAP[i - 1]) / (TAP[i] - TAP[i - 1]), 0, 1)
+			from = perch(i - 1)
+			to = perch(i)
+			u = clamp((q - TAP[i - 1]) / (TAP[i] - TAP[i - 1]), 0, 1)
 		end
 	end
 	local moving = if q > 0 and q < TAP[3] then sin(u * pi) else 0
@@ -322,7 +326,7 @@ function lamps.pose(c: any, _dt: number)
 		local rel = Roadside.at(last, c.x):PointToObjectSpace(cups[3])
 		a.d = mix(a.d, last - rel.Z, hang)
 		a.x = mix(a.x, c.x + rel.X, hang)
-		a.y = mix(a.y, rel.Y + (1.6 + 0.05 * sin(q * 40)) * K, hang)
+		a.y = mix(a.y, rel.Y + (3.3 + 0.07 * sin(q * 40) - 1.1 * hill((z + 0.35) % 0.9, 0.5, 0.58, 0.74, 0.82)) * K, hang)
 		a.yaw, a.pitch = front, 0
 		a.roll = pi * hang
 	end
@@ -335,7 +339,7 @@ function lamps.pose(c: any, _dt: number)
 		local m = if side == "L" then -1 else 1
 		a:move("Flap" .. side, V3(0, 0, 0), 0.2, -m * (0.9 - 0.75 * flying), m * (0.45 * buzz * flying + 0.1))
 		a:bone("Ely" .. side, -0.35 * flying, m * 0.75 * flying, m * 0.3 * flying)
-		a:bone("Ant" .. side, 0.18 * sin(c.t * 8 + m) - 0.35 * bump + 0.3 * wind, 0, m * 0.15 * sin(c.t * 6))
+		a:bone("Ant" .. side, 0.9 * hang + 0.18 * sin(c.t * 8 + m) - 0.35 * bump + 0.3 * wind, 0, m * 0.15 * sin(c.t * 6))
 		a:bone("Arm" .. side, 0.35 + 1.5 * peer + 0.5 * wind + 0.6 * kick + 2.2 * hang, 0, m * (0.4 + 0.5 * bump + 0.6 * kick))
 		a:bone("Leg" .. side, 0.35 * (1 - kick) - 1.5 * kick + 0.6 * wind + 0.15 * sin(c.t * 5 + m) * flying, 0, m * 0.12)
 	end

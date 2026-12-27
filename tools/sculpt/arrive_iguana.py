@@ -26,7 +26,8 @@ def flame(bn, y, h, r, out='Tip', core='FireL'):
         t = TAU * i / 5 + .5; c, s = math.cos(t), math.sin(t); k = .8 + .3 * (i % 2); drum(m, bn, (c * r * .55, y + s * r * .55, -.12 * h), (c * r * 1.05, y + s * r * 1.05, .62 * h * k), [(0, 0), (.2, r * .42), (.45, r * .4), (1, 0)], [core, core, out], 5, 'glow')
 flame('Flame1', 46, 2.0, .9); flame('Flame2', 54, 4.6, 1.75)
 # бревно-лавка поперёк, срезы светлые
-drum(m, 'Log', (-5.2, 66, .95), (5.2, 66, .95), [(0, 0), (0, .95), (.02, 1.1), (.5, 1.18), (.98, 1.1), (1, .95), (1, 0)], ['Cut', 'WoodD', 'Wood', 'Wood', 'WoodD', 'Cut'], 9, 'wood', wob=.06, seed=4); drum(m, 'Log', (2.4, 66, 1.7), (2.9, 65.6, 2.9), [(0, .42), (1, .32), (1, 0)], ['Wood', 'Cut'], 6, 'wood')
+drum(m, 'Log', (-5.2, 66, .95), (5.2, 66, .95), [(0, 0), (0, .95), (.02, 1.1), (.5, 1.18), (.98, 1.1), (1, .95), (1, 0)], ['Cut', 'WoodD', 'Wood', 'Wood', 'WoodD', 'Cut'], 9, 'wood', wob=.06, seed=4)
+for s in (-1, 1): slab(m, 'Log', (3.2 * s, 66, .2), (1.1, 3.4, .75), 'WoodD', 'wood', bev=.15)  # лежит на двух плахах
 # костёр: кольцо камней, поленья шалашом
 for i in range(8): t = TAU * i / 8; ball(m, (2.0 * math.cos(t), 78 + 2.0 * math.sin(t), .3), (.62, .62, .55), ['Dark', 'Coal', 'Coal', 'Coal'], 'Fire', 'hard', (4, 6), mirror=False)
 for i in range(4): t = TAU * i / 4 + .4; drum(m, 'Fire', (1.35 * math.cos(t), 78 + 1.35 * math.sin(t), .1), (-.25 * math.cos(t), 78 - .25 * math.sin(t), 2.0), [(0, 0), (0, .3), (1, .24), (1, 0)], ['Cut', 'Wood', 'WoodD'], 6, 'wood')

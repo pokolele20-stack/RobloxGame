@@ -3,9 +3,9 @@
 import sys; sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from critter import *
 E = [((1.5, -1.15, 5.45), .42, 'Head', '')]; B, P = biped(w=1.02, head=1.0, y=.1)
-m = new('arrive_axolotl', dict(Main='#fff0c4', Deep='#f0b878', Belly='#ffffff', Gill='#ff5236', GillD='#b8242c', Gold='#ffc445', Glass='#bff4ff', Wood='#b8713a', WoodD='#7a4424', Stone='#e8dcc8', Gem='#ff4fa0', GemD='#c22070', GemL='#ffd0e8', Iris='#3a2a6a'), {**B,
+m = new('arrive_axolotl', dict(Main='#fff0c4', Deep='#f0b878', Belly='#ffffff', Gill='#ff5236', GillD='#b8242c', Gold='#ffc445', Glass='#bff4ff', Wood='#b8713a', WoodD='#7a4424', Stone='#8791ab', Gem='#ff4fa0', GemD='#c22070', GemL='#ffd0e8', Iris='#3a2a6a'), {**B,
  'GillL1': ('Head', (1.6, .1, 5.9), (3.0, .6, 7.4)), 'GillL2': ('Head', (1.75, .15, 5.3), (3.6, .8, 5.7)), 'GillL3': ('Head', (1.6, .15, 4.75), (3.2, .7, 4.0)), 'Tail': ('Body', (0, 1.0, 1.1), (0, 2.8, .9)), 'Tail2': ('Tail', (0, 2.8, .9), (0, 5.2, 1.6)),
- 'Bench': (None, (0, 22, 0), (0, 22, 1)), 'Wheel': (None, (0, 34, 0), (0, 34, 1)), 'Gemma': (None, (0, 44, 0), (0, 44, 1))}, E)
+ 'Bench': (None, (0, 22, 0), (0, 22, 1)), 'Wheel': (None, (0, 34, 0), (0, 34, 1)), 'Gemma': (None, (0, 44, 0), (0, 44, 1)), 'Crown': (None, (0, 54, 0), (0, 54, 1))}, E)
 P[2] = ('o', 'Head', (0, -.3, 5.25), (1.95, 1.35, 1.12), .4); P.append(('o', 'Head', (.9, -1.0, 4.95), (.95, .62, .5), .5))
 skin(m, P, (0, -2.6, -.1), (2.8, 1.8, 7), 1300)
 m.poly('Belly', [(-1.0, .5), (1.0, .5), (1.15, 1.6), (.85, 3.2), (.5, 4.1), (-.5, 4.1), (-.85, 3.2), (-1.15, 1.6)], 'front', far=-.3, both=False)
@@ -23,6 +23,9 @@ m.pipe([(1.3, -1.3, 6.1), (.6, -.9, 6.6), (-.6, -.9, 6.6), (-1.7, -.6, 5.9)], la
 # станок: стойка с кругом и педалью; круг отдельно, ось поперёк
 for s in (-1, 1): slab(m, 'Bench', (.85 * s, 22, 1.6), (.35, 1.3, 3.5), ('WoodD', 'Wood', 'Wood'), 'wood', taper=(1, .5)); slab(m, 'Bench', (.85 * s, 22, .15), (.5, 2.6, .35), 'WoodD', 'wood')
 slab(m, 'Bench', (0, 23.0, .5), (1.6, .5, .25), 'Gold', 'wood'); drum(m, 'Bench', (-1.25, 22, 3.0), (1.25, 22, 3.0), [(0, 0), (0, .26), (1, .26), (1, 0)], ['Gold'], 7, 'hard')
-drum(m, 'Wheel', (-.55, 34, 0), (.55, 34, 0), [(0, 0), (0, .5), (0, 1.45), (.14, 1.75), (.86, 1.75), (1, 1.45), (1, .5), (1, 0)], ['Gold', 'Stone', 'Wood', 'Stone', 'Wood', 'Stone', 'Gold'], 12, 'stone')
+drum(m, 'Wheel', (-.55, 34, 0), (.55, 34, 0), [(0, 0), (0, .5), (0, 1.45), (.14, 1.75), (.86, 1.75), (1, 1.45), (1, .5), (1, 0)], ['Gold', 'Stone', 'White', 'Stone', 'White', 'Stone', 'Gold'], 12, 'stone')
 drum(m, 'Gemma', (0, 44, -1.15), (0, 44, .75), [(0, 0), (.6, 1.15), (.72, 1.15), (1, .62), (1, 0)], ['Gem', 'GemL', 'GemD', 'GemL'], 8, 'gem')
+# корона, вышедшая из-под круга: обод и пять высоких зубцов
+drum(m, 'Crown', (0, 54, -.1), (0, 54, .85), [(0, 0), (0, 1.3), (.3, 1.42), (.55, 1.42), (1, 1.36), (1, 1.1), (.4, 1.0), (.4, 0)], ['GemD', 'Gem', 'GemL', 'Gem', 'GemL', 'GemD', 'GemD'], 10, 'gem')
+for i in range(5): t = TAU * i / 5 - math.pi / 2; d = A(math.cos(t), math.sin(t), 0); drum(m, 'Crown', A(0, 54, .55) + d * 1.2, A(0, 54, 2.55) + d * 1.75, [(0, 0), (0, .5), (.45, .44), (1, 0)], ['GemD', 'Gem', 'GemL'], 4, 'gem', mirror=False); ball(m, tuple(A(0, 54, 2.6) + d * 1.76), (.24, .24, .24), 'White', 'Crown', 'gem', (4, 6), mirror=False)
 if __name__ == '__main__': show(m, Bench=(0, -26, 0), Wheel=(0, -38, 3.0), Gemma=(0, -48.6, 5.2))

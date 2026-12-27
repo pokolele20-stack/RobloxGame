@@ -207,6 +207,15 @@ function balloon.pose(c: any, _dt: number)
 		big.pitch = mix(1.1, 0.2, ease(z / 0.1)) * (1 - land)
 		big.roll = if land >= 1 then 0 else -0.8 * spin % (2 * pi)
 		big.yaw = c.turn * ease((z - 0.8) / 0.15)
+		if land > 0 then
+			-- Плюхнулась на маленькую сверху и медленно сползает с неё набок.
+			local slip = ease((z - 1.12) / 0.5)
+			big.d = mix(big.d, small.d - 6.2 * Kb * slip * 0.35, land)
+			big.x = mix(big.x, small.x + c.side * 5.0 * Kb * slip, land)
+			big.y = mix(big.y, (1.9 * Ks * cos(slip * pi / 2)) + 0.12 * Ks * sin(q * 30) * (1 - slip), land)
+			big.roll = -c.side * 0.75 * sin(slip * pi) * land + (if slip >= 1 then 0 else 0.05 * sin(q * 26))
+			big.yaw += c.side * 0.5 * slip
+		end
 	else
 		local lag = hang * (small.d - big.d0 - 4)
 		big.d, big.x = big.d0 + lag, mix(big.x0, small.x - (small.x0 - big.x0) * 0.35, hang) + 0.9 * hang * sin(q * 3.1 - 0.9)
@@ -244,6 +253,18 @@ function balloon.pose(c: any, _dt: number)
 	big:fly("Sac1", if q < 0 and pump > 0.05 then bigthroat * A(-0.12, 0, 0) * CF(0, 0, 1.5 * (1 - pump) * Kb) else AWAY)
 	big:fly("Sac2", if boast > 0.05 then bigthroat * A(-0.12, 0, 0) * CF(0, 0, 2.6 * (1 - boast) * Kb) else AWAY)
 	big:fly("Sac3", AWAY)
+	-- Сдулись, а воздух ещё остался: маленькая икает пузырём.
+	local hic = if away and z > 1.5 then (z - 1.5) % 0.62 else 1
+	c.hic = hill(hic, 0, 0.07, 0.12, 0.24)
+	if c.hic > 0.05 then
+		small:fly("Sac1", throat * A(-0.12, 0, 0) * CF(0, 0, 1.6 * (1 - c.hic) * Ks))
+		if not c.burp then
+			c.burp = true
+			Roadside.sound("peep", 0.6, 0.4, c.near)
+		end
+	else
+		c.burp = false
+	end
 	-- Язык: четыре звена от пасти к лапе маленькой; пока не нужен, лежит внутри.
 	local shot = ease((q - TONGUE) / 0.08) * (1 - (if away then ease((z - 0.82) / 0.1) else 0))
 	local from = big.rig:node("Head") * V3(0, -0.15 * Kb, -1.1 * Kb)
@@ -277,7 +298,7 @@ function balloon.pose(c: any, _dt: number)
 		local shock = if i == 1 then hill(q, LIFT + 0.02, LIFT + 0.1, TONGUE - 0.04, TONGUE) else 0
 		local open = if i == 1 then shot + 0.6 * shock else 0
 		local dazed = land * (1 - ease((z - 1.7) / 0.3))
-		a:bone("Head", 0.12 * puffed + 0.2 * shock + 0.1 * dazed * sin(q * 9), see * 0.6 * (1 - air) * (1 - puffed) + 0.3 * air * sin(q * 5 + i), 0.18 * dazed * sin(q * 9 + 1.4))
+		a:bone("Head", (if i == 2 then 0.4 * (c.hic or 0) else 0) + 0.12 * puffed + 0.2 * shock + 0.1 * dazed * sin(q * 9), see * 0.6 * (1 - air) * (1 - puffed) + 0.3 * air * sin(q * 5 + i), 0.18 * dazed * sin(q * 9 + 1.4))
 		a:bone("Jaw", -0.55 * open - 0.3 * dazed - (if away and i == 2 then 0.4 * (1 - land) else 0))
 		a:bone("Body", 0, 0, 0)
 		for _, side in { "L", "R" } do
