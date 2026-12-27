@@ -111,6 +111,7 @@ local function poses(keys: { { any } }, t: number): Flat
 	end
 	return out
 end
+Film.poses = poses
 
 ---------------------------------------------------------------------------
 -- Друг

@@ -35,6 +35,7 @@ local Guard = {
 	pre = 0, -- сколько перед выходом вспухает дорога: только у тех, кто живёт под землёй
 	calm = false, -- идёт урок: хранитель держится дальше и не закрывает дорогу
 	stand = nil :: number?, -- сцена с другом: на таком расстоянии за санями он стоит до старта
+	act = nil :: ((number, Sim.State, number) -> any)?, -- сцена ведёт его сама: место, высота, поворот (SwapGuard)
 	prey = nil :: Vector3?, -- сцена с другом: стоит, смотрит сюда и сам ничего не затевает, позу ведёт PairHit
 	near = nil :: number?, -- кидает глыбу: на экране держится на таком расстоянии от саней (Pan)
 	center = false, -- за ним смотрит пассажир: бежит прямо за санями
@@ -217,6 +218,7 @@ end
 function Guard.clear()
 	release()
 	noShade()
+	Guard.act = nil
 	if pit then
 		pit:destroy()
 		pit = nil
@@ -370,6 +372,11 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	vx += (s.x + aside - Guard.x) * pull * pull * dt - 2 * pull * vx * dt
 	Guard.x += vx * dt
 	local d = s.d - Guard.lead - 4
+	local own = if Guard.act and not start and enter > Guard.fly then Guard.act(dt, s, lead) else nil
+	if own then
+		d = own.d
+		Guard.lead = s.d - d - 4
+	end
 	if hold then
 		-- Тормозит плавно и рычит вслед.
 		local last = lastD or hold
@@ -421,7 +428,7 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	end
 	Leap.pose(rig.anim, hop, up)
 	-- С горки прыгает следом за санями, выше и тяжелее их.
-	local off = if start or s.race then nil else Hills.tau(d)
+	local off = if start or s.race or own then nil else Hills.tau(d)
 	rig.anim.fall, rig.anim.climb = off ~= nil, if start or s.race then 0 else Hills.climb(d)
 	if off then
 		local k = math.clamp(off, 0, 1)
@@ -434,6 +441,9 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 		end
 	end
 	wasOff = off or 2
+	if own and own.up then
+		up, rig.anim.tau = own.up, nil
+	end
 	-- Обочина ниже дороги: тело опускается, когда на ней уже половина лап, а высоту каждой лапы считает Beast.
 	local sunk = 2.4 * math.clamp((math.abs(Guard.x) - Balance.TRACK_HALF - 2) / 6, 0, 1)
 	rig.anim.road, rig.anim.sunk = Guard.x, sunk + 0.2
@@ -568,9 +578,10 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 			mood = if still > 0 then (if Guard.rest and still > 1.1 then "idle" else "roar") elseif s.lead < 34 or (mood == "grab" and s.lead < 42) then "grab" else "run"
 		end
 	end
-	if u >= 1 then
+	if u >= 1 and not own then
 		rig.anim.clasp = nil
 	end
+	mood = if own and own.mood then own.mood else mood
 	rig.anim.crouch = 0
 	rig.anim.side = Guard.side
 	Guard.d = d
@@ -578,12 +589,20 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	local face = if u < 1 then 0 else math.clamp(0.35 * math.atan2(s.x - Guard.x, Guard.lead + 8), -0.22, 0.22) * math.clamp((enter - Guard.fly) / 0.6, 0, 1)
 	-- Вбок идёт, повернувшись туда, а не скользит боком.
 	local at = Path.frame(d, Guard.x, up - 0.2) * CFrame.Angles(0, -math.atan(math.clamp(vx / math.max(speed, 60), -0.4, 0.4)) - face, 0)
+	if own and own.up then
+		at = at.Rotation + (Path.frame(d, Guard.x, -0.2).Position + Vector3.yAxis * up) -- отвесно, а не по наклону дороги
+		at = at:Lerp(CFrame.lookAlong(at.Position, Vector3.new(at.LookVector.X, 0, at.LookVector.Z)), own.flat)
+	end
 	if breach > 0 then
 		at *= CFrame.new(0, rig.height * 0.5, 0) * CFrame.Angles(breach, 0, 0) * CFrame.new(0, -rig.height * 0.5, 0)
 	end
 	-- Смотрит на того, кого ловит: на каюра, а когда камера у пассажира, на пассажира. Пока чихает и стирает снежок, не до него.
 	rig.anim.gaze = { at = Guard.prey or Path.frame(s.d + (if Guard.center then -5 else 0), s.x, s.y + 6).Position, k = (if u < 0 then 0 else 0.95) * (1 - 0.7 * (rig.anim.busy or 0)) }
 	Animator.step(rig, dt, at, mood, speed)
+	if own and own.turn then -- кувырок поверх позы: сама она считается стоя
+		local mid = at * CFrame.new(0, own.mid, 0)
+		rig:place(mid * own.turn * mid:ToObjectSpace(rig.root :: CFrame))
+	end
 end
 
 -- Камера не подходит к телу хранителя: рядом с ним уходит вбок. d и x камеры относительно саней и трассы.

@@ -17,13 +17,18 @@ local on, wire = {}, {}
 Net.On = function(name, f) on[name] = f end
 local clock = 0
 Net.Send = function(name, ...) table.insert(wire, { t = clock, name = name, ... }) end
-local function human(shirt, skin, legs)
+-- Чужое сложение: слово <каюр>+<друг> в имени, например tall+r6. motor: шарниры Motor6D, как у старых персонажей (новые приходят на AnimationConstraint), gear: волосы, крылья и плащ.
+local BUILD = { block = {}, motor = {}, gear = {}, r6 = {}, tall = { BodyTypeScale = 1, ProportionScale = 1, HeightScale = 1.05 }, wide = { HeightScale = 0.9, WidthScale = 1, HeadScale = 1 } }
+local builds = { "block", "block" }
+for _, a in arg do local o, n = string.match(a, "^(%w+)%+(%w+)$") if o then builds = { o, n } end end
+local function human(shirt, skin, legs, build)
 	local look = Instance.new("HumanoidDescription")
+	for k, v in BUILD[build] do look[k] = v end
 	for part, hex in { Head = skin, LeftArm = shirt, RightArm = shirt, Torso = shirt, LeftLeg = legs, RightLeg = legs } do look[part .. "Color"] = Color3.fromHex(hex) end
 	local function has(x) return table.find(arg, x) ~= nil end
 	if has("tall") then look.BodyTypeScale, look.ProportionScale, look.HeightScale = 1, 1, 1.05 end
 	if has("low") then look.HeightScale, look.WidthScale = 0.9, 1 end
-	local m = game:GetService("Players"):CreateHumanoidModelFromDescription(look, if has("old") then Enum.HumanoidRigType.R6 else Enum.HumanoidRigType.R15)
+	local m = game:GetService("Players"):CreateHumanoidModelFromDescription(look, if build == "r6" or what ~= "swap" and has("old") then Enum.HumanoidRigType.R6 else Enum.HumanoidRigType.R15)
 	if has("anim") then -- шарниры как у новых персонажей
 		for _, j in m:GetDescendants() do if j:IsA("Motor6D") then
 			local a, b, k = Instance.new("Attachment"), Instance.new("Attachment"), Instance.new("AnimationConstraint")
@@ -41,11 +46,27 @@ local function human(shirt, skin, legs)
 			one.Name = spot m.Humanoid:AddAccessory(one)
 		end
 	end
+	if build == "motor" then
+		for _, o in m:GetDescendants() do
+			if o:IsA("AnimationConstraint") then
+				local j = Instance.new("Motor6D") j.Name, j.C0, j.C1 = o.Name, o.Attachment0.CFrame, o.Attachment1.CFrame
+				j.Part0, j.Part1, j.Parent = o.Attachment0.Parent, o.Attachment1.Parent, o.Attachment1.Parent
+				o:Destroy()
+			end
+		end
+	elseif build == "gear" then
+		for _, g in { { "HairAttachment", V3(1.7, 1.5, 1.7), V3(0, -0.2, 0.15), legs }, { "BodyBackAttachment", V3(5, 2.6, 0.3), V3(0, 0.6, -0.3), "FFFFFF" }, { "BodyBackAttachment", V3(2.2, 3.4, 0.2), V3(0, 1.4, -0.1), "C22F3A" } } do
+			local a, h, at = Instance.new("Accessory"), Instance.new("Part"), Instance.new("Attachment")
+			h.Name, h.Size, h.Color, h.Parent = "Handle", g[2], Color3.fromHex(g[4]), a
+			at.Name, at.Position, at.Parent = g[1], g[3], h
+			m.Humanoid:AddAccessory(a)
+		end
+	end
 	m.Parent = WS m.HumanoidRootPart.Transparency = 1 m.HumanoidRootPart.Anchored = true
 	return m
 end
 if real then real:Destroy() end
-local mine, other = human("1D74D8", "F5CD30", "2B2B4A"), human("E0489D", "FFD8A8", "3A2B5A")
+local mine, other = human("1D74D8", "F5CD30", "2B2B4A", builds[1]), human("E0489D", "FFD8A8", "3A2B5A", builds[2])
 local pal = person("Olaf", {}, other) pal.UserId = 22
 me.Character, me.UserId, me.DisplayName = mine, 11, "Me"
 root = mine.HumanoidRootPart
@@ -53,6 +74,8 @@ env.players = { me, pal }
 other.HumanoidRootPart.CFrame = CFrame.new(0, -400, 0)
 if table.find(arg, "ru") then mod("L10n").ru = true end
 if table.find(arg, "phone") then env.view = Vector2.new(844, 390) end
+local tapSwap = nil
+do local Ui = mod("Ui") local old = Ui.button Ui.button = function(...) local b, click = old(...), select(6, ...) if (...) and (...).Name == "SwapBox" then tapSwap = click end return b end end
 Hud.init() Windows.init() PairView.init() Camp.build() mod("DuelHud").init()
 local pets, t = team(if table.find(arg, "big") then { "inferno_dragon:normal:9000", "void_tarasque:normal:9000", "yeti_king:normal:9000" } else { "storm_wolf:normal:200", "snow_markhor:normal:120" })
 State.set(state({ speed = math.max(9000, 2 * require(game.ReplicatedStorage.Shared.Zones).list[zone].need), pets = pets, team = t, runs = 9, sled = sled, sleds = { sled_start = true, [sled] = true }, best = 90000, settings = SEEN }))
@@ -207,14 +230,18 @@ if what == "seats" then
 	return done()
 elseif what == "beside" then
 	-- shoot.sh pair:beside_1: чужие сани на двоих с обочины. Пассажир сам стоит у себя в лагере, рисуется только дублёр.
-	local third = person("Mika", { Running = true, Rides = 22 }, human("3FA34D", "C68642", "2B2B4A")) third.UserId = 33
+	local third = person("Mika", { Running = true, Rides = 22, Plot = 3, Team = "frost_narwhal:normal:12", Sled = "sled_start" }, human("3FA34D", "C68642", "2B2B4A")) third.UserId = 33
 	table.insert(env.players, third)
 	for k, v in { Running = true, Pal = 33, Team = "storm_wolf:normal:25,snow_markhor:normal:25", Sled = "sled_husky", Plot = 2 } do pal.attrs[k] = v end
 	root.CFrame = CFrame.new(0, -600, 0)
 	local Way = mod("Path")
 	for i = 1, 60 do
 		local f = Way.frame(300 + i * 3, 4, 0)
-		other.HumanoidRootPart.CFrame = f * CFrame.new(0, 5.5, 0)
+		if i == 30 then -- поменялись местами: сани и упряжка прежние, люди на других местах
+			third.attrs.Rides, third.attrs.Pal, third.attrs.Ride = nil, 22, `22|{pal.attrs.Team}|{pal.attrs.Sled}`
+			pal.attrs.Rides, pal.attrs.Pal = 33, nil
+		end
+		(if i < 30 then other else third.Character).HumanoidRootPart.CFrame = f * CFrame.new(0, 5.5, 0)
 		cam.CFrame = CFrame.lookAt((f * CFrame.new(20, 9, 12)).Position, (f * CFrame.new(0, 4, 0)).Position)
 		frame(1 / 30, true)
 		if i % 20 == 0 then shot(`beside{i // 20}`, "3d") end
@@ -255,6 +282,141 @@ elseif what == "bail" then
 		ride(false) go(6, false, feed) till()
 	end
 	go(3.4, true, feed)
+elseif what == "swap" then
+	_G.Tint = true
+	-- swap_<мир>_<сани>_old|new[_hill2][_out|_foe]: смена мест глазами того, кто рулил, и того, кто сел за руль. _out: со стороны, _foe: хранитель сбоку. Проходов три: каюр пишет ленту, друг
+	-- доезжает по ней и пишет свою, каюр едет ещё раз и смотрит ленту друга. Сервер здесь простой: оба согласны, лента одного идёт другому через 0,1 с.
+	local Hills = require(game.ReplicatedStorage.Shared.Hills)
+	local hill = Hills.list[zone * 2 - (if table.find(arg, "hill2") then 0 else 1)]
+	local new, out = table.find(arg, "new") ~= nil, table.find(arg, "out") ~= nil
+	do local Sim = require(game.ReplicatedStorage.Shared.Sim) local old = Sim.new Sim.new = function(...) local r = old(...) r.d = hill.from - 2.6 * r.v r.from = r.d - 200 r.giantNext = 0 s = r return r end end
+	-- На горке автопилот руля не трогает. _lane: перескочил на соседнюю полосу у самого края.
+	do local Con = mod("Controls") local read, turned = Con.read, nil Con.read = function()
+		local input = read()
+		if s and s.d > hill.a then
+			local now = table.find(arg, "lane") ~= nil and s.d > hill.crest - 0.25 * s.v and turned ~= s
+			input.steer = if now then 1 else 0
+			if now then turned = s end
+		end
+		return input
+	end end
+	-- Замер (swapnum.py): тела обоих, сани, концы поводьев, время сцены.
+	do
+		local mark, Swap = _G.Mark, mod("Swap")
+		_G.Mark = function(f, ids)
+			if mark then mark(f, ids) end
+			local t = Swap.clock()
+			local rest = (table.find(arg, "sit") or table.find(arg, "pre") and not t) and party3() -- обычная езда (seatnum.py), pre: последние кадры перед сценой
+			if not t and not rest then return end
+			local function five(c) local x = { c:GetComponents() } for i = 1, 12 do x[i] = math.floor(x[i] * 1e5 + 0.5) / 1e5 end return x end
+			local p = { t = t or s.d - hill.lip, sled = five(if rest then rest.frame else Swap.sled()), climb = rest and rest.climb, y = s.y, who = {}, tips = {}, lens = five(cam.CFrame) }
+			local cast = if rest then { 0, PairView.friend().model } else Swap.cast()
+			if rest then for _, m in Rig.root:GetChildren() do if m.Name == "Double" and m ~= cast[2] then cast[1] = m end end end
+			for n, m in cast do
+				local list = {}
+				for _, part in m:GetChildren() do if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then list[part.Name] = { five(part.CFrame), { r3(part.Size.X), r3(part.Size.Y), r3(part.Size.Z) } } end end
+				p.who[n] = list
+			end
+			for n, at in if rest then {} else Swap.tips() do p.tips[n] = { at.X, at.Y, at.Z } end
+			-- Хранитель: фаза и время прыжка, место, повороты костей, концы лап (chasenum.py).
+			local T, g, d, pull, up, arc = mod("SwapGuard").clock()
+			local rig = mod("Guard").rig
+			if T and rig then
+				local b = { T = T, g = g, d = d, pull = pull, y = up, arc = arc, h = rig.height, at = five(rig.root), turn = {}, tip = {}, slow = r3(mod("Rescue").rate or 1) }
+				for name, i in rig.index do
+					local n = rig.nodes[i]
+					local x, y, z = (n.rot or n.put or CFrame.identity):ToEulerAnglesXYZ()
+					b.turn[name] = { r3(x), r3(y), r3(z) }
+					local q = n.world.Position
+					b.tip[name] = { r3(q.X), r3(q.Y), r3(q.Z) }
+				end
+				p.foe = b
+			end
+			f.p = p
+		end
+	end
+	local function pass(drive, feed, rec)
+		local own, i, said = {}, 1, false
+		clock = 0 wire = own
+		begin(drive) hold = 60
+		local t0, land, left = clock, nil, false
+		for k = 1, 60 * FPS do
+			while feed and feed[i] and feed[i].t + 0.1 <= clock do if feed[i].name == "Pair.Drive" then on["Pair.Tape"](feed[i][1], feed[i][2]) end i += 1 end
+			local h = Hills.at(s.d)
+			if h and s.d > h.a + 10 and not said and not table.find(arg, "sit") then said = true on["Pair.Swap"](false) end
+			if h and said == true and s.d > h.a + (h.crest - h.a) * 0.45 then said = 2 on["Pair.Swap"](true) end
+			local see = rec and s.d > hill.crest - 1.1 * s.v
+			if table.find(arg, "sit") then see = rec and k % 4 == 0 and s.d > hill.a - 60 if s.d > hill.lip then break end end
+			if table.find(arg, "pre") then see = rec and s.d > hill.lip - 2 * s.v if mod("Swap").clock() then break end end
+			-- _f60 не проходит по размеру целиком: _a до середины полёта, _b после.
+			local late = (mod("Swap").clock() or (if s.hands > 0 then 9 else -9)) > 0.35
+			see = see and not (table.find(arg, "a") and late or table.find(arg, "b") and not late)
+			if table.find(arg, "gone") then see = rec and land and land > 1.6 end
+			if table.find(arg, "tail") then see = rec and land and land > 0.8 end -- первые секунды после сцены
+			-- caught: хранитель ловит сразу после смены мест.
+			if table.find(arg, "caught") then
+				see = rec and land
+				if see and land > 0.2 and not s.caught and s.revives == 0 then hold = nil s.ghost = 0 s.lead = -1 end
+			end
+			step(see)
+			if k % 10 == 0 then task.wait() end
+			if s.hands > 0 then land = (land or 0) + 1 / FPS end
+			-- gone: друг сменил каюра и вышел, хозяин перелезает на козлы сам.
+			if table.find(arg, "gone") and rec and land then
+				if land > 1.8 and not left then left = true PairView.gone() mod("RunView").wheel(mod("PairTape").part(PairView.reel)) end
+				if land > 4.2 then break end
+			elseif table.find(arg, "caught") and rec then
+				if land and land > 6 then break end
+			elseif land and land > (if table.find(arg, "tail") then 3.6 elseif rec then 1.5 else 2.5) then break end
+		end
+		RunView.leave() clock = 0
+		return own
+	end
+	if table.find(arg, "gui") then
+		-- shoot.sh pair:swap_1_start_gui[_new][_phone][_ru]: кнопка на горке. Предлагает, зовёт друг, позвал сам. new: у пассажира.
+		local tail = (if new then "_new" else "") .. (if table.find(arg, "phone") then "_phone" else "") .. (if table.find(arg, "ru") then "_ru" else "")
+		mod("Controls").device = function() return if table.find(arg, "phone") then "touch" else "keys" end
+		local feed, i = {}, 1
+		local function ride(sec) go(sec, false, function() while feed[i] and feed[i].t + 0.1 <= clock do if feed[i].name == "Pair.Drive" then on["Pair.Tape"](feed[i][1], feed[i][2]) end i += 1 end end) end
+		if new then begin(true) hold = 60 go(6) feed = wire wire = {} RunView.leave() clock = 0 end
+		begin(not new) hold = 60
+		for _ = 1, 600 do local h = Hills.at(s.d) if h and s.d > h.a + 10 then break end ride(1 / FPS) end
+		ride(0.35) shot("swap_go" .. tail)
+		on["Pair.Swap"](false) ride(0.3) shot("swap_call" .. tail, "gui")
+		tapSwap() ride(0.25) shot("swap_wait" .. tail, "gui")
+		return done()
+	end
+	if out then
+		aside = function()
+			if not s then return end
+			local f = mod("Path").frame(s.d, s.x, s.y)
+			local look = V3(f.LookVector.X, 0, f.LookVector.Z)
+			local base = CFrame.lookAt(f.Position, f.Position + look)
+			cam.CFrame, cam.FieldOfView = CFrame.lookAt(base * V3(17, 6, 1), base * V3(0, 6.5, 1)), 52
+		end
+	end
+	if table.find(arg, "foe") then -- хранитель сбоку: камера едет рядом с ним
+		aside = function()
+			local rig, T = mod("Guard").rig, mod("SwapGuard").clock()
+			if not rig or not T then return end
+			local body = rig:node("Body").Position
+			cam.CFrame, cam.FieldOfView = CFrame.lookAt(body + V3(-2.1, 0.12, -1.5) * rig.height, body + V3(0, 0, -0.1) * rig.height), 50
+			-- Обочина между камерой и хранителем прячется.
+			local eye, dir = cam.CFrame.Position, body - cam.CFrame.Position
+			bared = (bared or 0) + 1
+			if bared % 8 ~= 1 then return end
+			local road = mod("Path").frame(s.d, 0)
+			for _, p in WS:GetDescendants() do
+				if p:IsA("BasePart") and p.Transparency < 1 and p.Size.Magnitude < 130 and not p:IsDescendantOf(rig.model) and road:PointToObjectSpace(p.Position).X < -21 then
+					local k = (p.Position - eye):Dot(dir) / dir:Dot(dir)
+					if k > -0.2 and k < 0.9 and (p.Position - eye - dir * k).Magnitude < 12 + 1.8 * rig.height * k + p.Size.Magnitude / 2 then p.Transparency = 1 end
+				end
+			end
+		end
+	end
+	local one = pass(true, nil, false)
+	local two = pass(false, one, new)
+	if not new then pass(true, two, true) end
 elseif what == "drive" then
 	begin(true) go(5.4, true)
 elseif what == "film" then
