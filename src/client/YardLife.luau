@@ -209,7 +209,7 @@ local PART: { [string]: Part } = {
 		look = { { 0, "", 0 }, { 5.8, "imp", 0.9 }, { 7, "", 0 }, { 14.8, "imp", 0.6 }, { 16, "", 0 }, { 19, "imp", 1 }, { 28.6, "guard", 0.9 }, { 32.5, "imp", 0.7 }, { 34.5, "", 0 }, { 41.5, "guard", 0.6 }, { 44, "", 0 } },
 		hello = { { "yard_wag", 0.5, 4.6, 1.3, 1 }, { "bow", 0.9, 1.3, 1, 1 }, { "tilt", 2.4, 1, 0.8, -1 }, { "howl", 3, 1.8, 0.45, 1 } },
 		watch = { { "tilt", 2.4, 1.3, 0.8, 1 }, { "yard_wag", 4.2, 2.4, 0.7, 1 }, { "yard_sniff", 7, 1.4, 0.6, -1 }, { "yard_wag", 8.6, 2.6, 0.8, 1 } },
-		cues = { { 17.5, "howl" }, { 14.4, "thud", 1.3 }, { 21.15, "thud", 1.2 }, { 28.25, "skid" }, { 38, "chomp" }, { 40, "chomp" } },
+		cues = { { 17, "howl" }, { 14.4, "thud", 1.3 }, { 21.15, "thud", 1.2 }, { 28.25, "skid" }, { 38, "chomp" }, { 40, "chomp" } },
 	},
 	guard = {
 		moves = {
@@ -263,7 +263,7 @@ local PART: { [string]: Part } = {
 		end,
 		hello = { { "yard_listen", 0.3, 1, 1 }, { "yard_wag", 1.2, 3, 0.8 }, { "tilt", 3.6, 1, 1, 1 } },
 		watch = { { "yard_listen", 1.6, 2, 1 }, { "tilt", 4.4, 1.2, 1, -1 }, { "yard_groom", 6.4, 1.8, 0.8 }, { "yard_listen", 9.4, 2, 0.8, -1 } },
-		cues = { { 0.5, "dig", 1.4 }, { 2.7, "dig", 1 }, { 49.2, "dig", 0.8 }, { 7.2, "thud", 0.4 }, { 11.7, "sneeze" }, { 20.1, "thud", 0.3 } },
+		cues = { { 0.5, "dig", 1.4 }, { 2.7, "dig", 1 }, { 49.2, "dig", 0.8 }, { 7.2, "thud", 0.4 }, { 11.7, "sneeze" }, { 17.9, "yip" }, { 20.1, "thud", 0.3 } },
 	},
 }
 
@@ -290,9 +290,9 @@ end
 -- Зверь двора
 ---------------------------------------------------------------------------
 export type Pet = {
-	role: string, s: string, rig: Rig.Rig, act: Acting.State, path: (number) -> Acting.Place, moves: { any }, c: number, at: CFrame, busy: boolean,
+	role: string, s: string, part: Part, rest: (number) -> number, rig: Rig.Rig, act: Acting.State, path: (number) -> Acting.Place, moves: { any }, c: number, at: CFrame, busy: boolean,
 	hold: { t: number, path: (number) -> Acting.Place, moves: { any }, out: number?, keep: boolean, long: number, mood: string }?,
-	gaze: Vector3?, owed: number, from: { [string]: CFrame }?, melt: number, soft: number, way: string, limb: { any }, bent: { CFrame }, -- from: прежняя поза, из неё перетекает за soft секунд
+	gaze: Vector3?, owed: number, from: { [string]: CFrame }?, melt: number, soft: number, way: string, limb: { any }, bent: { CFrame }, lite: boolean?, -- lite: вдали, рывка лапы не видно. from: прежняя поза, из неё перетекает за soft секунд
 }
 export type Yard = { base: CFrame, plot: number, pets: { Pet }, by: { [string]: Pet }, cue: (string, Pet, number) -> (), foot: ((CFrame, string, number) -> ())? }
 
@@ -317,21 +317,9 @@ function Life.new(yard: Yard, one: { role: string, s: string, m: string, g: stri
 		lists[role] = list
 	end
 	local rig = Party.petRig(one.s, one.m, Party.reach({ s = one.s, m = one.m, level = 10 }, 6, 0.55), nil, one.g)
-	local act = Acting.new(yard.base * CF(0, Rules.FLOOR, 0))
-	local limb = {}
-	for _, node in rig.nodes :: any do
-		if string.sub(node.name, 1, 3) == "Leg" or string.sub(node.name, 1, 4) == "Wing" then
-			table.insert(limb, node)
-		end
-	end
-	local pet: Pet = { role = role, s = one.s, rig = rig, act = act, path = paths[role], moves = lists[role], c = -1, at = CFrame.identity, busy = false, hold = nil, gaze = nil, owed = 0, from = nil, melt = 0, soft = 0.45, way = "", limb = limb, bent = {} }
-	act.moves = pet.moves
-	act.onFoot = function(name: string, p: Vector3)
-		if yard.foot and not (name == "LegFL" or name == "LegFR") then -- задняя ступает в след передней
-			local look = pet.at.LookVector
-			yard.foot(act.base * CF(p.X, Rules.high(p.X, p.Z) - Rules.FLOOR, p.Z) * CFrame.lookAt(Vector3.zero, (act.base:VectorToObjectSpace(look * V3(1, 0, 1)))), role, pet.rig.height)
-		end
-	end
+	local pet = Life.wrap(yard, role, rig, paths[role], lists[role], PART[role], function(t: number): number
+		return Rules.rest(role, t)
+	end)
 	-- Двор тесный, бегут не во всю силу: волк перебирает чаще, мелкий дольше висит в прыжке.
 	local body: any = rig.anim.b or Beast.ready(rig)
 	local bound = BOUND[role]
@@ -339,6 +327,27 @@ function Life.new(yard: Yard, one: { role: string, s: string, m: string, g: stri
 		body.gait = table.clone(body.gait)
 		for key, v in bound do
 			body.gait[key] = v
+		end
+	end
+	return pet
+end
+
+-- Любой зверь, которому дали путь и движения во дворе.
+function Life.wrap(yard: Yard, role: string, rig: Rig.Rig, path: (number) -> Acting.Place, moves: { any }, part: Part, rest: (number) -> number): Pet
+	local act = Acting.new(yard.base * CF(0, Rules.FLOOR, 0))
+	local limb = {}
+	for _, node in rig.nodes :: any do
+		if string.sub(node.name, 1, 3) == "Leg" or string.sub(node.name, 1, 4) == "Wing" then
+			table.insert(limb, node)
+		end
+	end
+	local pet: Pet = { role = role, s = rig.id, part = part, rest = rest, rig = rig, act = act, path = path, moves = moves, c = -1, at = CFrame.identity, busy = false, hold = nil, gaze = nil, owed = 0, from = nil, melt = 0, soft = 0.45, way = "", limb = limb, bent = {} }
+	act.moves = pet.moves
+	local print = if role ~= "visit" then role elseif rig.gait == "biped" or rig.gait == "bird" then "guard" elseif rig.gait == "hop" then "imp" else "chief" -- чей след
+	act.onFoot = function(name: string, p: Vector3)
+		if yard.foot and not (name == "LegFL" or name == "LegFR") then -- задняя ступает в след передней
+			local look = pet.at.LookVector
+			yard.foot(act.base * CF(p.X, Rules.high(p.X, p.Z) - Rules.FLOOR, p.Z) * CFrame.lookAt(Vector3.zero, (act.base:VectorToObjectSpace(look * V3(1, 0, 1)))), print, pet.rig.height)
 		end
 	end
 	return pet
@@ -408,16 +417,16 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: number, held: boolea
 	if pet.busy then
 		return
 	end
-	local act, part = pet.act, PART[pet.role]
+	local act, part = pet.act, pet.part
 	local before = pet.c
 	if pet.c < 0 then
-		pet.c = if held then Rules.rest(pet.role, clock) % LONG else clock
+		pet.c = if held then pet.rest(clock) % LONG else clock
 		before = pet.c
 	end
 	local hold = pet.hold
 	if held then
 		if not hold then
-			local rest = Rules.rest(pet.role, pet.c)
+			local rest = pet.rest(pet.c)
 			if pet.c >= rest - 0.02 and eye then
 				local list: { any } = {}
 				for _, m: any in if mood == "hello" then part.hello elseif mood == "me" then {} else part.watch do
@@ -550,7 +559,10 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: number, held: boolea
 	end
 	-- Сустав лапы и крыла не проворачивается быстрее семнадцати радиан в секунду: отпущенная лапа доходит за два-три кадра.
 	local cap = 17 * dt
-	for i, node in pet.limb do
+	if pet.lite then
+		table.clear(pet.bent)
+	end
+	for i, node in if pet.lite then {} else pet.limb do
 		local last = pet.bent[i]
 		if last then
 			local _, turn = (last:Inverse() * node.rot):ToAxisAngle()
@@ -562,6 +574,20 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: number, held: boolea
 	end
 	if moved then
 		pet.rig:place(pet.rig.root :: CFrame)
+	end
+end
+
+-- Кадр между позами у зверя вдали: лапы те же, тело едет дальше по своему пути.
+function Life.glide(pet: Pet)
+	local rig: any = pet.rig
+	if pet.busy or pet.hold or not rig.skin or not rig.root or pet.c < 0 then
+		return
+	end
+	local from, to = pet.path(pet.c).at, pet.path((pet.c + pet.owed) % LONG).at
+	if (to.Position - from.Position).Magnitude > 0.004 then
+		local base = pet.act.base
+		table.insert(Rig.moveParts, rig.skin)
+		table.insert(Rig.moveFrames, base * to * from:Inverse() * base:Inverse() * rig.root * rig.rest)
 	end
 end
 

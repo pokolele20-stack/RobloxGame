@@ -22,6 +22,7 @@ local Rig = require(script.Parent.Rig)
 local Sound = require(script.Parent.Sound)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
+local Visit = require(script.Parent.YardVisit)
 
 local Yard = {}
 local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
@@ -35,7 +36,7 @@ type Scene = { cuddle: Cuddle.Scene, pet: Life.Pet, char: Model, parts: { any },
 type Item = {
 	base: CFrame, plot: number, player: any, folder: Folder, key: string, home: string, pets: { Life.Pet }, by: { [string]: Life.Pet }, todo: { () -> () }, cue: (string, Life.Pet, number) -> (), foot: ((CFrame, string, number) -> ())?,
 	ball: BasePart?, roll: CFrame, spot: Vector3?, flags: { { part: BasePart, at: CFrame, seed: number } }, dig: ParticleEmitter?, wheel: { part: BasePart, at: CFrame, turn: number, speed: number }?, pines: { { at: Vector3, high: number } }, digOff: number,
-	owed: number, scene: Scene?, stop: { at: number, till: number }?, turn: Vector3?, prompt: ProximityPrompt?, handle: Part?, near: string?, mark: string?, hello: boolean, guest: number?, -- guest: кто из других сейчас гладит
+	owed: number, scene: Scene?, stop: { at: number, till: number }?, turn: Vector3?, prompt: ProximityPrompt?, handle: Part?, near: string?, mark: string?, hello: boolean, guest: number?, out: Visit.Out?, -- guest: кто из других сейчас гладит
 }
 local yards: { [any]: Item } = {}
 Yard.all = yards
@@ -116,7 +117,12 @@ local function cue(y: Item, name: string, pet: Life.Pet, k: number)
 		hear(at.Position, "snow_hit", 0.7, 0.7)
 	elseif name == "howl" then
 		shed(y, 1.2)
-		hear(at.Position, "timber", 0.8, 0.3)
+		-- Голос по росту. Вой записан волчий, у остальных тянущих голос он ниже и глуше.
+		hear(at.Position, "howl", if pet.s == "storm_wolf" then 1 else 0.62, if pet.s == "storm_wolf" then 0.9 else 0.5)
+	elseif name == "yip" then -- непоседа подвывает вожаку: тонко и коротко
+		hear(at.Position, "howl", 1.9, 0.3)
+	elseif name == "roar" then
+		hear(at.Position, "roar", 1.25, 0.35)
 	elseif name == "gust" then
 		hear(at.Position, "bo_fly", 1.3, 0.35 * k)
 		for i = 1, 6 do
@@ -138,8 +144,14 @@ local function cue(y: Item, name: string, pet: Life.Pet, k: number)
 end
 
 local function drop(y: Item)
+	if y.out then
+		Visit.back(y.out)
+		y.out = nil
+	end
 	for _, pet in y.pets do
-		pet.rig:destroy()
+		if pet.role ~= "visit" then
+			pet.rig:destroy()
+		end
 	end
 	y.pets, y.by = {}, {}
 end
@@ -542,8 +554,7 @@ local function offer(y: Item, me: Vector3?, held: boolean)
 	if me and not held and not mine and Hud.free() and Env.player:GetAttribute("Running") ~= true then
 		for _, pet in y.pets do
 			local far = ((pet.at.Position - me) * V3(1, 0, 1)).Magnitude
-			local rest = Rules.rest(pet.role, pet.c)
-			if far < best and rest <= pet.c + 0.01 and not pet.hold then
+			if far < best and pet.role ~= "visit" and pet.rest(pet.c) <= pet.c + 0.01 and not pet.hold then
 				best, who = far, pet
 			end
 		end
@@ -572,8 +583,26 @@ local function offer(y: Item, me: Vector3?, held: boolean)
 	end
 end
 
+-- Зверь из упряжки на прогулке: пришла очередь, вернулся, или надо срочно на место (stay).
+local function visit(y: Item, team: { any }, stay: boolean, clock: number, held: boolean)
+	local out = y.out
+	if out and (stay or not table.find(team, out.p) or Visit.over(out, if held then Visit.OUT else clock)) then
+		Visit.back(out)
+		table.remove(y.pets, table.find(y.pets, out.pet))
+		y.by.visit, y.out = nil, nil
+	elseif not out and not stay and not held and not y.scene and not y.todo[1] and #team > 0 and Visit.due(clock) then
+		local p = team[Visit.turn(y.plot, Yard.now(), #team)]
+		local new = p and Visit.go(y, p, team)
+		if new then
+			table.insert(y.pets, new.pet)
+			y.by.visit, y.out = new.pet, new
+		end
+	end
+end
+
+local turnOf, spare, crowd, count, posed = 0, 1, 0, 0, 0 -- posed: сколько поз уже в этом кадре. Кадр, сколько дальних поз в нём ещё можно, сколько дальних было в прошлом и насчитано в этом
 -- every: раз в сколько кадров считать то, что стоит там-то (CampView). busy: на этом кадре уже что-то строили.
-function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, frames: number, every: (Vector3, number, number) -> number, busy: boolean): boolean
+function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, frames: number, every: (Vector3, number, number) -> number, busy: boolean, team: { any }, stay: boolean): boolean
 	local plot = (player:GetAttribute("Plot") :: number?) or 1
 	if not Rules.open(plot) then
 		return false
@@ -608,17 +637,21 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 		busy = true
 		(table.remove(y.todo, 1) :: () -> ())()
 	end
+	local clock, held = clockOf(y)
+	visit(y, team, stay or not inCamp, clock, held)
 	local middle = (base * CF(0, 4, 72)).Position
 	local rare = if y.scene or mine and mine.yard == y then 1 elseif inCamp then every(middle, 48, 55) else 0
 	-- Чужой двор вдали: зверь в нём размером с ноготь.
 	rare = if rare == 2 then 3 elseif rare == 3 then 6 else rare
+	if rare ~= 1 and y.out and every(y.out.pet.at.Position, 20, math.huge) > 0 then
+		rare = 1 -- двора в кадре нет, а прыгуна видно
+	end
 	y.owed = min(y.owed + dt, 0.3)
 	if rare == 0 or (frames + plot) % rare ~= 0 then
 		return busy
 	end
 	dt = y.owed
 	y.owed = 0
-	local clock, held = clockOf(y)
 	local char = player.Character
 	local boss = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local mark = player:GetAttribute("Yard") :: string?
@@ -633,9 +666,39 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 		local root = Env.player.Character and Env.player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		eye = if root then root.Position + V3(0, 1.5, 0) else eye
 	end
-	for _, pet in y.pets do
-		if s or every(pet.at.Position, pet.rig.height, math.huge) > 0 or held or pet.c < 0 or pet.owed > 0.5 then
+	local eyes = Env.camera().CFrame.Position
+	for i, pet in y.pets do
+		local far = (pet.at.Position - eyes).Magnitude
+		-- Вблизи на бегу поза каждый кадр, стоя и дальше через кадр, вдали ещё реже: тело при этом едет плавно.
+		-- Дальних много: каждый шевелится чуть реже, но не реже раза в 0,15 с, и на кадр приходится одна поза, кто дольше ждал.
+		local skip = if s or y.turn then 1 elseif far < 28 and not held and pet.act.vel.Magnitude > 0.5 then 1 elseif far < 48 then 2 elseif far < 60 then 3 else math.clamp(crowd * 1.5, if far < 80 then 6 else 8, 9)
+		local seen = every(pet.at.Position, pet.rig.height, math.huge) > 0
+		local skin = (pet.rig :: any).skin :: BasePart?
+		if skin and skin.CastShadow ~= (far < 95) then
+			skin.CastShadow = far < 95
+		end
+		if frames ~= turnOf then
+			turnOf, spare, crowd, count, posed = frames, math.ceil(count / 9), count, 0, 0
+		end
+		if seen and far >= 60 then
+			count += 1
+		end
+		local late = pet.owed + dt < (skip - 0.5) / 60 or far >= 60 and spare <= 0
+		-- Двое разом не считаются, если второй может подождать кадр.
+		late = late or skip > 1 and posed > 0 and pet.owed + dt < (skip + 1.5) / 60
+		if pet.c >= 0 and pet.owed <= 0.5 and seen and late then
+			pet.owed += dt
+			Life.glide(pet)
+		elseif s or seen or y.turn or pet.c < 0 or pet.owed > 4 then -- кого не видно, тот живёт только по часам
+			if pet.owed > 0.4 then
+				table.clear(pet.act.legs)
+			end
 			local me = y.near == pet.role and y.turn ~= nil
+			pet.lite = far > 75
+			posed += 1
+			if far >= 60 then
+				spare -= 1
+			end
 			Life.step(y :: any, pet, dt + pet.owed, clock, held, if me and not pet.hold then y.turn else eye, if me then "me" elseif y.hello then "hello" else "watch")
 			pet.owed = 0
 		else
@@ -675,7 +738,7 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 	end
 	if rare == 1 then
 		local t = os.clock()
-		for _, flag in y.flags do
+		for _, flag in if frames % 2 == 0 then y.flags else {} do
 			local gust = 0.5 + 0.5 * math.noise(t * 0.35 + flag.seed * 0.12, plot)
 			table.insert(moveParts, flag.part)
 			table.insert(moveFrames, flag.at * A(0.16 + 0.55 * gust + 0.12 * sin(t * 3.1 + flag.seed), 0.1 * sin(t * 2.3 + flag.seed * 2), 0) * CF(0, -1.7, 0))

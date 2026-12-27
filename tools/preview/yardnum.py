@@ -1,13 +1,13 @@
 """Замеры жизни двора по записи сцены yard: python3 -I tools/preview/yardnum.py wide_14_30 [гц]. Стопы: юз и высота, прыжки суставов, статуи, как близко питомцы друг к другу."""
 import json,sys,numpy as np
 n=sys.argv[1]; hz=float(sys.argv[2]) if len(sys.argv)>2 else 30
-F=[json.loads(l) for l in open(f'out/trailer/{n}.jsonl')]; F=[f['p'] for f in F if f.get('p')]
+F=[json.loads(l) for l in open(f'out/trailer/{n}.jsonl')]; F=[f['p'] for f in F if f.get('p')]; F=[f for f in F if 'visit' in f['pets']] if 'chase' in n else F
 geo={}
 def M(k): a=np.array(k); return a[3:].reshape(3,3),a[:3]
 B=M(F[0]['base']); roles=sorted(F[0]['pets'])
 UP={}
 import pathlib
-ids={'chief':'storm_wolf','guard':'moss_shoebill','imp':'frost_jerboa'}
+ids={'chief':'storm_wolf','guard':'moss_shoebill','imp':'frost_jerboa','visit':__import__('os').environ.get('VISIT','snow_markhor')}
 for r in roles: UP[r]={k:v.get('parent') for k,v in json.load(open(f'assets/models/{ids[r]}.json'))['nodes'].items()}
 ang=lambda R:np.arccos(np.clip((np.trace(R)-1)/2,-1,1))
 for r in roles:

@@ -43,7 +43,7 @@ local Camp = {}
 local folder = Instance.new("Folder")
 folder.Name = "Camp"
 
-type Runner = { rig: Rig.Rig, at: CFrame, mill: Rig.Rig, base: CFrame, block: Part, row: number, gap: number, lane: number, faint: number, wide: number, owed: number, prompt: ProximityPrompt?, click: ClickDetector? }
+type Runner = { rig: Rig.Rig, at: CFrame, mill: Rig.Rig, base: CFrame, block: Part, row: number, gap: number, lane: number, faint: number, wide: number, owed: number, out: any, prompt: ProximityPrompt?, click: ClickDetector? }
 type Nest = { rig: Rig.Rig, at: CFrame, ready: number, label: TextLabel, left: number?, prompt: ProximityPrompt?, click: ClickDetector? }
 type Plot = {
 	key: string, team: string, built: number, members: { Party.Member }, folder: Folder, pets: { Runner },
@@ -701,8 +701,9 @@ end
 local function every(at: Vector3, size: number, near: number): number
 	local cam, view = Env.camera(), Env.view()
 	local p = cam.CFrame:PointToObjectSpace(at)
-	local wide = math.atan(math.tan(math.rad(cam.FieldOfView / 2)) * view.X / view.Y)
-	if p.Z > size or math.abs(p.X) * math.cos(wide) + p.Z * math.sin(wide) > size then
+	local tall = math.rad(cam.FieldOfView / 2)
+	local wide = math.atan(math.tan(tall) * view.X / view.Y)
+	if p.Z > size or math.abs(p.X) * math.cos(wide) + p.Z * math.sin(wide) > size or math.abs(p.Y) * math.cos(tall) + p.Z * math.sin(tall) > size then
 		return 0
 	end
 	return if p.Magnitude < near then 1 elseif p.Magnitude < near * 2 then 2 else 3
@@ -1189,16 +1190,20 @@ function Camp.update(dt: number, inCamp: boolean)
 				busy = true
 				(table.remove(plot.todo, 1) :: () -> ())()
 			end
-			busy = Yard.update(player, plot.base, dt, inCamp, frames, every, busy)
+			busy = Yard.update(player, plot.base, dt, inCamp, frames, every, busy, plot.pets, player:GetAttribute("Running") == true or #plot.todo > 0 or player == Env.player and (gym.on or opening or Hud.training == true))
 			if rare > 0 and (frames + ((player:GetAttribute("Plot") :: number?) or 0)) % rare == 0 then
 				local away = player:GetAttribute("Running") == true
 				local dt = plot.owed
 				plot.owed = 0
-				for _, p in plot.pets do
+				for i, p in plot.pets do
 					p.owed = math.min(p.owed + dt, 0.1)
 					if p.prompt and p.click then
 						local ready = not away and not gym.on and not opening and trainee(p.row) ~= nil
 						p.prompt.Enabled, p.click.MaxActivationDistance = ready, if ready then 90 else 0
+					end
+					if p.out then -- гуляет во дворе: дорожка стоит
+						p.owed = 0
+						continue
 					end
 					if away then
 						-- Звери уехали: на площадке остаются пустые дорожки.
@@ -1208,6 +1213,12 @@ function Camp.update(dt: number, inCamp: boolean)
 					else
 						if every(p.at.Position, p.wide, math.huge) == 0 then
 							continue -- площадка в кадре, а этого зверя не видно
+						end
+						-- Стоит за камерой, в кадр мог бы попасть разве что хвост: такой шагает раз в четыре кадра.
+						-- Соседский дальше 65 studs шагает через кадр.
+						local seen = Env.camera().CFrame:PointToObjectSpace(p.at.Position)
+						if (frames + i) % 4 ~= 0 and seen.Z > 4 or (frames + i) % 2 ~= 0 and rare == 1 and player ~= Env.player and seen.Magnitude > 65 then
+							continue
 						end
 						local dt = p.owed
 						-- Темп по росту: на общей быстрой ленте коротконогие частили и дёргались.

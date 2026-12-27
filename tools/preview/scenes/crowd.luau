@@ -19,6 +19,7 @@ local old = Sim.new
 Sim.new = function(...) s = old(...) return s end
 local SEEN = { mill = true, l_steer = true, l_jump = true, l_mush = true, l_roller = true, l_swing = true, l_pulse = true, l_drop = true, l_mud = true, l_bounce = true, l_ramp = true, l_egg = true, l_power = true, l_wild = true }
 State.set(state({ speed = 9000, pets = pets, team = t, sled = "sled_husky", best = 3000, settings = SEEN }))
+me.attrs.Home = HOME
 local DT = 1 / 60
 -- prep: перестановка соседей, в счёт не идёт.
 local function meter(label, n, act, prep)

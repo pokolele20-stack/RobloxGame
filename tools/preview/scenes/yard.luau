@@ -9,27 +9,36 @@ env.view = Vector2.new(1500, 700)
 if string.find(arg, "phone") then env.view = Vector2.new(844, 390) end
 local now = 0
 Yard.now = function() return now end
-local function at(clock) now = clock - 17 end -- площадка 1
+local function at(clock) now = clock - 17 + 50 * (tonumber(string.match(arg, "_k(%d)") or "") or 0) end -- площадка 1. _k2: на два дня позже, во двор идёт другой зверь
 if view == "pet" then at(tonumber(({ chief = 31, guard = 1, imp = 44 })[one]) or 0) else at((tonumber(one) or 0) - 1.2) end
 local level = tonumber(string.match(arg, "_l(%d)") or "") or 2
+if string.find(arg, "_five") then pets, t = team({ "sun_lion:normal:60", "snow_markhor:normal:40", "leaf_pangolin:normal:30", "frost_narwhal:normal:40", "grove_tortoise:normal:30" }) end
 local BEST, REB = ({ 0, 40000, 4e6 })[level], ({ 0, 1, 4 })[level]
-local pets, t = team({ "sun_lion:normal:600", "snow_markhor:normal:80" })
+local who = string.match(arg, "_t([%a%-]+)") -- _tsnow-markhor: в упряжке только он, по нему и прогулка. _solo: во дворе больше никого
+local pets, t = team(if who then { `{string.gsub(who, "-", "_")}:normal:{string.match(arg, "_a(%d+)") or 20}` } else { "sun_lion:normal:600", "snow_markhor:normal:80" })
 State.set(state({ speed = 9e6, best = BEST, rebirths = REB, pets = pets, team = t, tread = 4, runs = 20, hatched = 20, settings = { mill = true } }))
 me.attrs.Best, me.attrs.Rebirths, me.attrs.Home = BEST, REB, "storm_wolf:normal:10,moss_shoebill:normal:10,frost_jerboa:normal:10"
+if string.find(arg, "_solo") then me.attrs.Home = "" end
 me.UserId = 1
 World.init() Hud.init() Windows.init() Camp.build() Yard.init()
 World.zone(1)
 char:Destroy()
 real.Name = "Me" real.Parent = WS me.Character = real
 local base = Plots.frame(1)
-real:PivotTo(base * CFrame.new(3, 3.4, 44) * CFrame.Angles(0, math.pi, 0))
+real:PivotTo(base * CFrame.new(if view == "chase" then -12 else 3, 3.4, 44) * CFrame.Angles(0, math.pi, 0))
 real.HumanoidRootPart.Anchored = true
 local cam = WS.CurrentCamera
-local VIEW = { eye = { V3(1.5, 6.5, 33), V3(-3, 5.2, 74), 74 }, over = { V3(30, 27, 41.5), V3(-7, 0, 78), 72 }, stop = { V3(1, 10, 31), V3(1, 3.5, 60), 60 }, wide = { V3(8, 17, 41), V3(-3, 2.5, 72), 72 }, fire = { V3(-6, 8, 44), V3(12, 5, 66), 55 }, hill = { V3(-2, 7, 66), V3(18, 9, 94), 58 }, side = { V3(33, 11, 46), V3(-6, 4, 66), 60 }, top = { V3(0, 95, 73), V3(0, 0, 74), 50 }, gate = { V3(3, 9.5, 28), V3(0, 6, 60), 70 } }
+local VIEW = { eye = { V3(1.5, 6.5, 33), V3(-3, 5.2, 74), 74 }, over = { V3(30, 27, 41.5), V3(-7, 0, 78), 72 }, stop = { V3(1, 10, 31), V3(1, 3.5, 60), 60 }, wide = { V3(8, 17, 41), V3(-3, 2.5, 72), 72 }, fire = { V3(-6, 8, 44), V3(12, 5, 66), 55 }, hill = { V3(-2, 7, 66), V3(18, 9, 94), 58 }, jump = { V3(-24, 13, 60), V3(4, 6, 20), 68 }, trip = { V3(-6, 9, 47), V3(18, 4, 74), 64 }, side = { V3(33, 11, 46), V3(-6, 4, 66), 60 }, top = { V3(0, 95, 73), V3(0, 0, 74), 50 }, gate = { V3(3, 9.5, 28), V3(0, 6, 60), 70 } }
 local ready = false
 local function lens()
 	if view == "pet" and ready then return end
 	local v = VIEW[view] or VIEW.wide
+	local guest = Yard.all[me] and Yard.all[me].by.visit
+	if view == "chase" and guest then -- камера сбоку от гостя из упряжки
+		local p = base:PointToObjectSpace(guest.at.Position)
+		_G.Eye = if _G.Eye then _G.Eye:Lerp(p, 0.12) else p
+		v = { _G.Eye + V3(-17, 6, -9), _G.Eye + V3(0, 3.5, 2), 50 }
+	end
 	cam.CameraType = Enum.CameraType.Scriptable
 	cam.CFrame, cam.FieldOfView = CFrame.lookAt((base * CFrame.new(v[1])).Position, (base * CFrame.new(v[2])).Position), v[3]
 end
