@@ -15,7 +15,7 @@ local Sound = require(script.Parent.Sound)
 local Kit = require(script.Parent.IntroKit)
 local Story = require(script.Parent.IntroStory)
 
-local Fall = {}
+local Fall = { white = 0 } -- white: насколько кадр уже в снежном облаке
 local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local sin, cos, pi, clamp, max, min = math.sin, math.cos, math.pi, math.clamp, math.max, math.min
 local ease, palm, flat, mix = Kit.ease, Kit.palm, Kit.flat, Kit.mix
@@ -89,8 +89,9 @@ function Fall.new(o: any): Fall
 	local yeti = Rig.new("yeti_king", Story.HEIGHT, nil, "normal", "yeti_king")
 	local cam = Env.camera()
 	local v = max(o.s.v, 40)
+	local beast = o.beast or { x = -26, lead = 30 } -- откуда бежал хранитель заезда
 	local self = {
-		party = o.party, who = o.who, dress = o.dress, s = o.s, folder = folder, yeti = yeti, K = yeti.scale, t = 0, run = 2 * (LIP - o.s.d) / (v + FAST), from = o.s.d, v0 = v, x0 = o.s.x,
+		party = o.party, who = o.who, dress = o.dress, s = o.s, folder = folder, yeti = yeti, K = yeti.scale, beast = beast, t = 0, run = 2 * (LIP - o.s.d) / (v + FAST), from = o.s.d, v0 = v, x0 = o.s.x,
 		n = 0, bend = nil :: number?, idle = 0, hang = 0, g = nil :: number?, pressed = false, auto = false, gone = {}, bits = {}, done = false, heard = {},
 		view = { p = cam.CFrame.Position, l = (cam.CFrame * CF(0, 0, -40)).Position, f = cam.FieldOfView, r = 0 },
 	}
@@ -277,9 +278,9 @@ function Fall.step(self: Fall, dt: number): boolean
 	local stand: CFrame
 	local grip = ease((u - GRAB + 0.24) / 0.22)
 	if u < LEAP then
-		local behind = 34 - 10 * ease((u + self.run) / self.run)
-		local sy = d - behind
-		stand = Path.frame(sy, x * 0.6)
+		local come = ease((u + self.run) / self.run)
+		local sy = d - (self.beast.lead + 4) * (1 - come) - 24 * come
+		stand = Path.frame(sy, self.beast.x * (1 - come))
 		pose = Story.gallop(sy, 1, stand, K)
 		if u > LEAP - 0.2 then
 			pose = Kit.blend(pose, Kit.with(pose, Kit.pose(AIR, u)), ease((u - LEAP + 0.2) / 0.2))
@@ -292,7 +293,7 @@ function Fall.step(self: Fall, dt: number): boolean
 		local swing = 1.05 * math.exp(-hung * 1.9) * cos(hung * 5.2)
 		local hang = CF(rail.Position) * CF(-3 * K, 0, 0) * A(-0.3 - swing, 0, 0) * CF(0, -26 * K, 0) * A(0.3 + swing * 0.6, 0, 0)
 		local k = clamp((u - LEAP) / (GRAB - LEAP), 0, 1)
-		local from = Path.frame(self.sprang.d, x * 0.6)
+		local from = Path.frame(self.sprang.d)
 		stand = CF(from.Position:Lerp(hang.Position, k) + V3(0, 4 * 17 * k * (1 - k), 0)) * from.Rotation:Lerp(hang.Rotation, ease(k))
 		pose = Kit.pose(AIR, u, LAG)
 		if u > CLING + 0.55 then -- висит живой: тянется второй лапой, дрыгает ногами
@@ -332,7 +333,7 @@ function Fall.step(self: Fall, dt: number): boolean
 			local fast = max(0, g - 0.12)
 			pose = Kit.blend(pose, Kit.pose(DROP, g, LAG), ease(g / 0.16))
 			pose.HR = if g > 0.62 then CF(1.6 * sin(g * 15), 1.2 * cos(g * 15), 0) * pose.HR else pose.HR
-			stand = CF(stand.Position + V3(0, -31 * fast * fast, 9 * fast)) * stand.Rotation * A(0, 0.35 * fast, 0)
+			stand = CF(stand.Position + V3(0, -25 * fast * fast, 9 * fast)) * stand.Rotation * A(0, 0.35 * fast, 0)
 		end
 	end
 	pose.lid = pose.lid or { 0, 0 }
@@ -417,7 +418,7 @@ function Fall.step(self: Fall, dt: number): boolean
 	end
 	if g then
 		cue(self, "drop", "roar", 0.95, 1)
-		if g > 1.55 and not self.heard.puff then
+		if g > 1.45 and not self.heard.puff then
 			cue(self, "puff", "bo_hit", 0.5, 1, 2)
 			Sound.play("roar", 0.6, 0.5)
 			self.puff = stand.Position * V3(1, 0, 1) + V3(0, -96, 0)
@@ -435,11 +436,12 @@ function Fall.step(self: Fall, dt: number): boolean
 	local w = self.view
 	Kit.camera(w.p, w.l, w.f, self.t, 1, w.r)
 	-- Облако снизу накрывает объектив.
-	if g and g > 2 and not self.heard.white then
+	if g and g > 1.75 and not self.heard.white then
 		self.heard.white = true
 		Fx.burst(CF(w.p + V3(0, -16, 0) + (w.l - w.p).Unit * 10), 60, { color = Color3.new(1, 1, 1), size = 20, life = 1.2, speed = 34, spread = 40, smoke = true })
 	end
-	if g and g > 2.5 then
+	Fall.white = if g then ease((g - 1.95) / 0.35) else 0
+	if g and g > 2.35 then
 		self.done = true
 	end
 	return self.done
@@ -455,19 +457,20 @@ function Fall.look(self: Fall, u: number, d: number, at: CFrame, g: number?, n: 
 		return { p = flat_ * p, l = flat_ * l, f = f, r = r or 0 }
 	end
 	if u < 0 then
-		return blend(sled(V3(-20, 9, -6), V3(0, 4, 6), 66), road(V3(-38, 8, 6), V3(0, 9, d - EDGE), 66), ease((u + self.run * 0.55) / (self.run * 0.55)))
+		-- Из-за саней обходит слева, поверх обочины: йети в это время справа.
+		local out = sled(V3(-31, 15 + 10 * (1 - ease((u + self.run) / 0.5)), 8 - 16 * ease((u + self.run) / 0.7)), V3(0, 5, 2), 66)
+		return blend(out, road(V3(-38, 8, 6), V3(0, 9, d - EDGE), 66), ease((u + self.run * 0.5) / (self.run * 0.5)))
 	elseif g then
 		return blend(sled(V3(-9, 16, 3), V3(5, -10, 20), 66), sled(V3(-9, 15, 5), V3(5, -40, 30), 64), ease((g - 0.2) / 1))
 	elseif u < CLING then
 		return road(V3(-38 + 6 * ease(u), 6, 8 + 40 * ease(u / 0.9)), V3(0, 11 - 8 * ease((u - 0.5) / 0.5), clamp(d - EDGE - 8, 0, LONG)), 66, 0.05)
 	elseif self.t - self.run < 2.7 then
 		return sled(V3(-27, 7, 1), V3(0, -0.5, 9), 64, 0.07)
-	elseif n == 0 then
-		return sled(V3(-12, 11, -3), V3(1.4, 5.8, 9), 60)
-	elseif n == 1 and bend < BEND * 0.5 then
-		return sled(V3(7, 10, 24), V3(-1, 13, -20), 66)
+	elseif n == 0 and bend < BEND * 0.5 then
+		return sled(V3(-10.5, 11.6, 0.5), V3(1.6, 6.8, 8.6), 58) -- лицо и руки на пальце, за спиной пропасть
 	end
-	return sled(V3(6, 10.5, 22), V3(-1, 14 + 3 * (n - 1), -22), 66)
+	-- Сзади сбоку: он у пальцев справа, впереди упряжка, и видно, кто как уходит.
+	return sled(V3(-16 + n, 12.5 + n, 15), V3(3, 9 + 1.6 * n, -26), 68)
 end
 
 function Fall.press(self: Fall)

@@ -552,6 +552,7 @@ local TEXT: { [string]: { string } } = {
 	intro_ago = { "One minute earlier", "Минутой раньше" },
 	intro_still = { "Let go. It is listening", "Отпусти. Он прислушался" },
 	intro_tap = { "Swap the egg", "Подмени яйцо" },
+	intro_pull = { "Pull his finger off", "Отогни палец" },
 	intro_sneak = { "Hold to sneak", "Держи и крадись" },
 	film_egg = { "Just one egg. He won't notice.", "Всего одно яйцо. Он не заметит." },
 	film_noticed = { "He noticed.", "Заметил." },

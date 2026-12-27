@@ -41,7 +41,7 @@ local Camp = {}
 local folder = Instance.new("Folder")
 folder.Name = "Camp"
 
-type Runner = { rig: Rig.Rig, at: CFrame, mill: Rig.Rig, base: CFrame, block: Part, row: number, gap: number, lane: number, faint: number, wide: number, owed: number, prompt: ProximityPrompt?, click: ClickDetector? }
+type Runner = { rig: Rig.Rig, at: CFrame, mill: Rig.Rig, base: CFrame, block: Part, row: number, gap: number, lane: number, faint: number, wide: number, owed: number, prompt: ProximityPrompt?, click: ClickDetector?, free: boolean? }
 type Nest = { rig: Rig.Rig, at: CFrame, ready: number, label: TextLabel, left: number?, prompt: ProximityPrompt?, click: ClickDetector? }
 type Plot = {
 	key: string, team: string, built: number, members: { Party.Member }, folder: Folder, pets: { Runner },
@@ -1135,6 +1135,20 @@ local slept, hidden = 0, true -- сколько не считался спящи
 local arrived = false
 local tongue = L.ru
 Camp.film = false -- идёт фильм: у него свой йети
+-- Свои звери для сцены возвращения: Camp их не двигает, пока сцена не отпустит.
+function Camp.crew(): { Runner }
+	local plot = plots[Env.player]
+	for i, p in if plot then plot.pets else {} do
+		p.free = i <= 2
+	end
+	return if plot then plot.pets else {}
+end
+-- Яйцо уже лежит в гнезде.
+function Camp.nested(): boolean
+	local plot = plots[Env.player]
+	return plot ~= nil and #plot.nests > 0
+end
+
 function Camp.update(dt: number, inCamp: boolean)
 	local seen: { [Player]: boolean } = {}
 	local busy = false -- за кадр строится один зверь на весь лагерь
@@ -1176,6 +1190,9 @@ function Camp.update(dt: number, inCamp: boolean)
 				local dt = plot.owed
 				plot.owed = 0
 				for _, p in plot.pets do
+					if p.free then
+						continue -- гуляет по площадке: его ведёт IntroHome
+					end
 					p.owed = math.min(p.owed + dt, 0.1)
 					if p.prompt and p.click then
 						local ready = not away and not gym.on and not opening and trainee(p.row) ~= nil

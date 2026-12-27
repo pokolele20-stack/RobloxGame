@@ -327,6 +327,15 @@ function Kit.wear(w: Dress, d: Double.Double, tip: Vector3, sag: Vector3, hat: C
 	end
 end
 
+function Kit.undress(w: Dress)
+	w.hat:destroy()
+	for _, list in { w.cloth, w.tail } do
+		for _, part in list do
+			part:Destroy()
+		end
+	end
+end
+
 ---------------------------------------------------------------------------
 -- Камера
 ---------------------------------------------------------------------------

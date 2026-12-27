@@ -164,8 +164,7 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 		-- Погоня учит по одному действию: объехать, прыгнуть, пробить рывком. Дальше «ярость» сквозь две стены и трамплин через пропасть.
 		if index == 1 then
 			coins(from + 20, 0, 8)
-			add("block", from + 150, 0, T.WIDE, 7, 0, "o2")
-			coins(from + 128, LANE, 7)
+			coins(from + 128, LANE, 7) -- объезжать здесь ещё нечего: руль только что показали
 		elseif index == 2 then
 			add("boost", from + 40, LANE, 6, 2, 0)
 			coins(from + 60, LANE, 8, 0)
@@ -186,10 +185,7 @@ function T.fill(seed: number, index: number, intro: boolean?): { Item }
 		elseif index == 7 then
 			add("ramp", from + 62, 0, HALF, 99, 0)
 			add("gap", from + 80, 0, HALF, 4, 0).move = 60
-			coins(from + 70, 0, 9, 0, 16)
-		elseif index >= 8 then
-			coins(from + 10, some() * LANE, 12, some() * LANE)
-		end
+		end -- дальше пропасти первая погоня не едет
 		return items
 	end
 

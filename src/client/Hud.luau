@@ -573,7 +573,26 @@ local function buildRide()
 	Ui.sticker(safe, "coin", UDim2.new(1, -46, 0, 20), UDim2.fromOffset(62, 62))
 	refs.runCoins = Ui.text(safe, "0", UDim2.new(1, -84, 0, -4), UDim2.fromOffset(240, 48), 42, { anchor = V2(1, 0), align = RIGHT, over = true })
 	refs.runEggs = Ui.text(safe, "", UDim2.new(1, -84, 0, 54), UDim2.fromOffset(240, 40), 34, { anchor = V2(1, 0), align = RIGHT, over = true })
-	-- Серия близких проездов.
+	-- Награда летит в кошелёк. Число там растёт само.
+function Hud.earn(coins: number)
+	if coins <= 0 then
+		return
+	end
+	local to = (refs.coins.AbsolutePosition + refs.coins.AbsoluteSize / 2 - pops.AbsolutePosition) / pops.AbsoluteSize
+	for i = 1, 9 do
+		local a = i * 2.4
+		local pic = Ui.sticker(pops, "coin", UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(74, 74))
+		Ui.tween(pic, 0.35, { Position = UDim2.new(0.5, math.cos(a) * (60 + i * 9), 0.5, math.sin(a) * (50 + i * 6)) }, Enum.EasingStyle.Quad)
+		task.delay(0.4 + i * 0.06, function()
+			Ui.tween(pic, 0.45, { Position = UDim2.fromScale(to.X, to.Y), Size = UDim2.fromOffset(40, 40) }, Enum.EasingStyle.Quad)
+			task.wait(0.45)
+			pic:Destroy()
+			Sound.play("coin", 1 + i * 0.05, 0.6)
+		end)
+	end
+end
+
+-- Серия близких проездов.
 	refs.combo = Ui.text(safe, "", UDim2.new(1, -84, 0, 98), UDim2.fromOffset(240, 30), 26, { anchor = V2(1, 0), align = RIGHT, over = true, color = C.yellow })
 	refs.comboScale = Ui.scale(refs.combo)
 	-- Закончить заезд самому. Далеко от больших пальцев и с вопросом.

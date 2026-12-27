@@ -69,7 +69,7 @@ local function stirred(p: Kit.Pose, kind: number, e: number): Kit.Pose
 	else -- тянется во сне: правая лапа перебирает пальцами и проходит у игрока над головой
 		local drum = bell(e, 0, 0.12, TELL - 0.1, TELL + 0.2)
 		local go = bell(e, 0.3, TELL + 0.35, CALM - 0.1, STIR)
-		local over = palm(V3(-3.7, 4, -14.4), V3(0.05, -1, -0.1), V3(-1, -0.05, -0.3))
+		local over = palm(V3(-4.6, 4.9, -14.6), V3(0.05, -1, -0.1), V3(-1, -0.05, -0.3))
 		out.HR = p.HR:Lerp(over, go) + V3(0, 2.6 * sin(pi * go) + 0.35 * drum * (1 - go), 0)
 		local g = {}
 		for i = 1, 4 do
@@ -144,8 +144,10 @@ function Heist.line(s: number): CFrame
 	local at = DOOR + WAY.Unit * s
 	return LAIR * CFrame.lookAt(at, at + WAY)
 end
-local BALL = LAIR * CF(-8.7, 0, 18.4) * A(0, 0.4, 0) -- ком снега лежит рядом
-local ROLL = V3(-0.6, 0, 3.6)
+local BALL = LAIR * CF(-8.5, 0, 19.4) * A(0, 0.4, 0) -- сюда ком падает с гривы, когда яйцо выскочило
+local ROLL = V3(-0.8, 0, 2.6)
+local DROP = 2.62 -- упал
+Heist.DROP = DROP
 local HOLD = CF(0.25, -1.75, -1.85) * A(-0.12, 0, 0.1)
 Heist.HOLD = HOLD
 function Heist.grips(egg: CFrame, r: number): (Vector3, Vector3)
@@ -216,7 +218,7 @@ function Heist.hero(h: State, d: any, r: number, yeti: Rig.Rig): Hero
 	local root = at * CF(0, d.stand + bob + 0.03 * calm - (if loaded then 0 else 0.45 * grab * (1 - brace)) - 0.1 * brace + 0.28 * bell(w, POP, POP + 0.15, POP + 0.6, POP + 0.85), -0.55 * grab - tug) * A(-0.12 * grab + 0.3 * brace, 0, 0.05 * sin(sneaky) + 0.035 * sin(h.b * 7) * still)
 	-- Лапа ищет прямо над головой: приседает под ней и подбирается к кому.
 	local duck = bell(w, 2.75, 3.05, 3.6, 4)
-	root *= CF(-0.95 * duck, -0.7 * duck, 0) * A(0.1 * duck, 0.25 * duck, 0.12 * duck)
+	root *= CF(-1.25 * duck, -0.7 * duck, 0) * A(0.1 * duck, 0.25 * duck, 0.12 * duck)
 	-- Ждёт нажатия: примеряется к пальцу, отдёргивает руки, переступает.
 	local ready = (h.ready or 0) * (1 - ease(w / 0.25))
 	local try = ease(math.min(ready, 1)) * (0.5 - 0.5 * math.cos(ready * 2 * pi / 1.5))
@@ -289,6 +291,11 @@ function Heist.hero(h: State, d: any, r: number, yeti: Rig.Rig): Hero
 		local caught = BED * CF((PAWS[10][2].HL :: CFrame).Position * K) * (PAWS[10][2].HL :: CFrame).Rotation
 		local from = caught:Inverse() * (BALL + way) * A(-ROLL.Magnitude / 1.7, 0, 0)
 		ball = if w >= HOME then paw * (bed:Inverse() * nest) else paw * from:Lerp(bed:Inverse() * nest, ease((w - CATCH) / 0.75))
+	elseif w < DROP then
+		local left = DROP - w
+		ball = if left > 0.6 then CF(0, -400, 0) else CF(-1.5 * left, 55 * left * left, 5 * left) * BALL * A(-2.4 * left, 0, 1.6 * left)
+	elseif w < DROP + 0.3 then
+		ball = BALL * CF(0, 0.5 * sin(pi * (w - DROP) / 0.3), 0) * A(0, 0, 0.12 * sin(2 * pi * (w - DROP) / 0.3))
 	elseif w > KICK then
 		local u = (w - KICK) / (CATCH - KICK)
 		local gone = ROLL.Magnitude * (1 - (1 - math.min(u / 0.92, 1)) ^ 1.7)

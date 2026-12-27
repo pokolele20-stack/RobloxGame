@@ -460,8 +460,10 @@ local function build(index: number, chunk: Chunk)
 			table.insert(chunk.spans, { model = view.model :: Model, d = item.d, ramp = view, home = Rig.root })
 		elseif item.kind == "gap" then
 			local len = item.move :: number
-			local pool = Make.part(Vector3.new(HALF * 2 + 8, 1, len + 14), Path.frame(item.d + len / 2, 0, -16), z.edge:Lerp(Color3.new(1, 1, 1), 0.25), folder, Enum.Material.Neon)
-			pool.CastShadow = false
+			if not introNow then -- в первой погоне видно до самого дна (IntroFall)
+				local pool = Make.part(Vector3.new(HALF * 2 + 8, 1, len + 14), Path.frame(item.d + len / 2, 0, -16), z.edge:Lerp(Color3.new(1, 1, 1), 0.25), folder, Enum.Material.Neon)
+				pool.CastShadow = false
+			end
 		end
 		if not view.rigs then
 			Alive.dress(view, z, folder)
