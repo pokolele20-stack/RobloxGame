@@ -1123,6 +1123,7 @@ function RunView.update(dt: number)
 		-- Сани ещё едут, пока хранитель летит. Лапа падает на задок: нос саней задирается, звери оборачиваются и прижимаются к снегу.
 		local two = PairView.riding()
 		if Guard.halt then
+			Guard.halt.two = two
 			Guard.catch(real, clock, s, Guard.halt:ride(dt, clock, s, s.d, s.x, s.v, skid, party), party, two)
 		else
 			local slide = 1 - (1 - math.min(1, clock / (Guard.STRIKE + 0.15))) ^ 2

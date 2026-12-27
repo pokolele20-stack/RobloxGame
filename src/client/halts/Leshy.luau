@@ -187,7 +187,7 @@ return function(T: any): any
 
 	local way = {
 		back = 6, zoom = 1, fight = { drag = 0.9, sit = 0.6, nose = 0.12, turn = 0.6, sled = 0.8 }, takes = #TAKE, deep = hex("4A3322"),
-		low = 4.9, spine = {} :: any,
+		low = 4.5, spine = {} :: any,
 		grain = { { "Wedge", V3(1, 0.7, 1.2), "6B4A2E" }, { "CornerWedge", V3(0.9, 0.8, 0.9), "7FB83A" }, { "Block", V3(0.35, 0.35, 1.5), "8A6239" }, { "Wedge", V3(0.9, 0.18, 0.6), "A6D94A" }, { "Wedge", V3(0.8, 0.8, 1), "4F7A2C" } } :: any,
 		eye = { { 0, 40, 8, 5 }, { 0.2, 47, 7, 5 }, { TOUCH, 44, 8, 6 }, { 0.66, 39, 9, 7 }, { 0.95, 35, 9.5, 8 }, { STOP - 0.05, 26, 9.5, 12 }, { STOP + 0.4, 20, 11, 17 }, { STOP + 1, 17.5, 12.5, 20 } },
 		aim = { { 0, 0, 17, -22 }, { 0.2, 0, 21, -21 }, { TOUCH, 0, 18, -15 }, { 0.66, 0, 15, -10 }, { 0.95, 0, 15, -6 }, { STOP - 0.05, 0, 15, -5 }, { STOP + 0.4, 0, 16, -6 }, { STOP + 1, 0, 15.5, -6 } },
@@ -248,9 +248,10 @@ return function(T: any): any
 		if n.drum > 0 then
 			tap = 0.12 * max(0, sin(h.live * 15)) * n.drum
 		end
-		local on = hand(V3(side, h.edge[2] + 1.75 * K, h.edge[1] + 3 * K), V3(m * 0.1, -0.2, -1), V3(0, 1, 0.1), V3(-m, 0.7, 0.3), -0.75 + tap - 0.15 * n.squeeze)
+		local on = hand(V3(side, h.edge[2] + 1.88 * K, h.edge[1] + (if h.two then 3.35 else 3) * K), V3(m * 0.1, -0.2, -1), V3(0, 1, 0.1), V3(-m, 0.7, 0.3), -0.75 + tap - 0.15 * n.squeeze)
 		local u = clamp((t - PALM + 0.42) / 0.32, 0, 1) ^ 1.2
 		local out = mix(air, on, u)
+		out.p += V3(-m * (if h.two then 5 else 2), 2, 0) * sin(pi * u) -- мимо седоков
 		out.hold = u
 		return out
 	end

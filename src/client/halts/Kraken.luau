@@ -313,7 +313,7 @@ return function(T: any): any
 				if w and w[1] > 0 then
 					local k, g = w[1], w[2]
 					local over = 1.2 * K * sin(pi * k) -- по дуге, не сквозь борт
-					b = bend(b.p:Lerp((sled * CF(g.p)).Position, k) + V3(0, over, 0), b.pole:Lerp(sled:VectorToWorldSpace(g.pole), k), b.tip:Lerp(sled:VectorToWorldSpace(g.tip), k), b.face:Lerp(sled:VectorToWorldSpace(g.face), k))
+					b = bend(b.p:Lerp((sled * CF(g.p)).Position, k) + V3(0, over, 0) + sled.RightVector * (if id == "BF" then side * over * 1.2 else 0), b.pole:Lerp(sled:VectorToWorldSpace(g.pole), k), b.tip:Lerp(sled:VectorToWorldSpace(g.tip), k), b.face:Lerp(sled:VectorToWorldSpace(g.face), k))
 					road, grip = road and k < 0.02, if k < 0.02 then grip else nil
 				end
 				if n.eyes and kind == "A" and n.eyes[1] > 0 then

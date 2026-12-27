@@ -178,7 +178,7 @@ function Halt.ride(h: any, dt: number, t: number, s: any, d: number, x: number, 
 		h.v = max(v, 8)
 		h.low = clamp((skid / h.v - TOUCH / 5) / (0.8 * TOUCH + 0.6 * DRAG), 0.02, 1)
 		h.v = skid / ((travel({ v = 1, low = h.low }, 9)))
-		h.x, h.size, h.seat, h.two = x, party.sled.size, party.seat, party.pal ~= nil
+		h.x, h.size, h.seat = x, party.sled.size, party.seat
 		h.drop = s and s.y or 0
 		local was = Path.frame(Path.START_Z - party.frame.Position.Z - Path.fore, x, 0) -- прошлый кадр: оттуда хранитель и начинает
 		h.from = was:ToObjectSpace(h.rig.at)
@@ -606,6 +606,7 @@ function Halt.hold(h: any, dt: number, t: number, d: number, x: number, party: a
 	end
 	if kit.limbs then -- лапы держат сани: тело идёт за ними, а не лапа отрывается
 		for _ = 1, 7 do
+			local before = n.p
 			local _, held = (kit.limbs :: any)(h, t, n, base * CF(n.p * K) * turn)
 			local bites: any, slack: any = {}, {} -- slack: зубы ещё в пути, тело подтягивается постепенно
 			if kit.teeth then
@@ -623,6 +624,9 @@ function Halt.hold(h: any, dt: number, t: number, d: number, x: number, party: a
 				local gap = spot.Position - base * CF(n.p * K) * turn * root
 				n.p += base:VectorToObjectSpace(gap.Unit) * max(0, gap.Magnitude - 0.965 * ((b - a).Magnitude + (c - b).Magnitude) - ((slack or {})[name] or 0)) / K * 0.7
 				n.p = V3(n.p.X, max(n.p.Y, kit.low or -99), n.p.Z) -- брюхо не в дороге: тянется вперёд, а не вниз
+			end
+			if (n.p - before).Magnitude < 0.004 then
+				break -- все достают
 			end
 		end
 	end
@@ -966,7 +970,7 @@ do
 		grain = { { "Wedge", V3(0.9, 1, 1.25), "FFFFFF" }, { "CornerWedge", V3(1.1, 1.2, 1.1), "EAF6FF" }, { "Wedge", V3(0.8, 0.9, 1.1), "B9DCF7" }, { "CornerWedge", V3(1, 0.9, 1.2), "FFFFFF" }, { "Wedge", V3(0.45, 1.5, 0.9), "8FD0FF" } },
 		deep = Color3.fromHex("2F5F9E"),
 		takes = #TAKE,
-		fight = { drag = 1, sit = 0.5, nose = 0.1, turn = 0.6, sled = 0.6 },
+		fight = { drag = 0.75, sit = 0.4, nose = 0.1, turn = 0.6, sled = 0.6 },
 		think = function(h: any, t: number, n: Now)
 			local m, live = h.m, if h.calm then h.live else t
 			h.eye = V3(0, (if h.seat then h.seat.Y else 3.7) + 3.6, (if h.seat then h.seat.Z else 0.5) - 1.2) -- голова каюра
@@ -1257,10 +1261,10 @@ local function paws(h: any, t: number, body: CFrame, set: any): ({ [string]: CFr
 			local go = hill(t, land, land + 0.06, STOP - 0.08, STOP)
 			local slip = (if ph < 0.7 then ph / 0.7 else 1 - ease((ph - 0.7) / 0.3)) * go * speed
 			local hop = (o.hop or 0.4) * sin(pi * clamp((ph - 0.7) / 0.3, 0, 1)) * go * speed + (o.lift or 1.2) * sin(pi * clamp((t - step) / 0.2, 0, 1))
-			local px, pz = side * x * K, (stern + z + 0.7 * slip) * K
+			local px, pz = side * x * K, (stern + z + (o.slip or 0.7) * slip) * K
 			local brace = o.brace * go
 			local spot = h.base * CF(px, floor(h, px, pz) + ankle + (hop + 1.2 * brace) * K, pz) * A(brace, -side * 0.18, 0)
-			local u = clamp((t - land + 0.15) / 0.15, 0, 1) ^ 1.5
+			local u = clamp((t - land) / (o.fall or 0.15) + 1, 0, 1) ^ 1.5
 			if u >= 1 then
 				all[name] = spot
 				if hop < 0.02 then

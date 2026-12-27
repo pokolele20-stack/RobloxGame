@@ -45,7 +45,7 @@ return function(T: any): any
 	local PAWS = {
 		F = { land = { N = 0.5, F = 0.54 }, step = { N = STEP.FN, F = STEP.FF }, x = 2.7, z = 2, x2 = 2.8, z2 = 2.5, brace = 0.12,
 			air = { { 0, 2.3, -4, -4 }, { 0.12, 2.3, -2.6, -3.4 }, { 0.28, 2.6, -2.6, -6 }, { 0.44, 2.8, -3.4, -6.6 } }, tilt = { { 0, 0 }, { 0.12, -0.5 }, { 0.28, 0.5 }, { 0.44, 0.3 } } },
-		B = { land = { N = 0.6, F = 0.64 }, step = { N = STEP.BN, F = STEP.BF }, x = 2.5, z = 8.9, x2 = 2.5, z2 = 7.8, brace = 0,
+		B = { land = { N = 0.6, F = 0.64 }, step = { N = STEP.BN, F = STEP.BF }, slip = 0.35, x = 2.5, z = 9.6, x2 = 2.5, z2 = 7.8, brace = 0,
 			air = { { 0, 2.1, -3.6, 1 }, { 0.14, 2.2, -4.2, 2.6 }, { 0.3, 2.2, -4, 3 }, { 0.46, 2.4, -3.4, -0.6 } }, tilt = { { 0, 0 }, { 0.14, -0.4 }, { 0.3, -0.8 }, { 0.46, 0.1 } } },
 	}
 	local UP = { V3(0, 1, 0), V3(0, 1, 0), V3(0, 1, 0) }
@@ -283,6 +283,7 @@ return function(T: any): any
 				local hold = head(bite - dir * h.long, dir, V3(0.25 * w, 1, -0.2), V3(side * 0.9, 0.8, 0.5))
 				hold.grip = bite
 				out = mix(out, hold, u)
+				out.p += V3(if role == "F" then side * 3 * sin(pi * u) else 0, 0, 0) -- мимо каюра
 				out.near = u -- тело подтягивается заранее, а не рывком
 			end
 			if role == "F" and t > STOP + 0.2 then
