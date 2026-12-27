@@ -344,7 +344,7 @@ function Frost.update(dt: number, s: any, party: any, driver: any?, friend: any?
 	end
 
 	-- Ровная дорога: отряхивается тот, на ком больше всего намело.
-	quiet = if air or slow or jolt or math.abs(s.vx) > 6 or party.climb > 0 or party.drop then 0 else quiet + dt
+	quiet = if not calm or air or slow or jolt or math.abs(s.vx) > 6 or party.climb > 0 or party.drop then 0 else quiet + dt
 	rest -= dt
 	if not shaker and quiet > CALM and rest < 0 then
 		local best: Pile? = nil
@@ -386,7 +386,7 @@ function Frost.update(dt: number, s: any, party: any, driver: any?, friend: any?
 	local sky = World.sky()
 	local kind = WHAT[sky] or (if s.zone == 1 then "s" else nil)
 	local hot = HOT[s.zone] == true
-	local grow = if air then 0 else dt / (if WHAT[sky] then STORM else FILL) * math.clamp(s.v / 40, 0.3, 1.2)
+	local grow = if air or s.caught then 0 else dt / (if WHAT[sky] then STORM else FILL) * math.clamp(s.v / 40, 0.3, 1.2)
 	local top = if hot and kind == "s" then 0.55 else 1 -- в жару снег тает почти так же быстро, как падает
 	for i = #piles, 1, -1 do
 		local p = piles[i]
