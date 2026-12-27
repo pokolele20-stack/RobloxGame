@@ -28,6 +28,7 @@ local Fx = require(script.Parent.Fx)
 local Sound = require(script.Parent.Sound)
 local Ui = require(script.Parent.Ui)
 local L = require(script.Parent.L10n)
+local Controls = require(script.Parent.Controls)
 
 local Swap = { eye = nil :: { at: CFrame, aim: Vector3, lens: number, v: Vector3, t: number }? }
 local V3, A = Vector3.new, CFrame.Angles
@@ -710,7 +711,7 @@ end
 ---------------------------------------------------------------------------
 -- Кнопка
 ---------------------------------------------------------------------------
-local panel: Frame, press: Ui.Button, note: TextLabel = nil :: any, nil :: any, nil :: any
+local panel: Frame, press: Ui.Button, note: TextLabel, cap: ImageLabel = nil :: any, nil :: any, nil :: any, nil :: any
 local deal = false -- согласны оба: каюр может вписать обмен в ленту
 local called, asked = false, false -- зовёт второй, позвал сам
 local face = ""
@@ -745,6 +746,9 @@ function Swap.ask(dt: number, s: Sim.State, party: any, free: boolean, drive: bo
 	local on = hill ~= nil and free and not deal and not now and Sim.canSwap(s) and Hills.over(s.d, s.d + 0.5 * s.v) ~= nil and s.d + late < hill.crest
 	if on ~= panel.Visible then
 		panel.Visible, pop, face = on, 0, ""
+		local device = Controls.device()
+		cap.Visible = device ~= "touch";
+		(cap:FindFirstChildOfClass("TextLabel") :: TextLabel).Text = if device == "pad" then "Y" else "F"
 	end
 	if not on then
 		return
@@ -782,6 +786,7 @@ function Swap.init()
 	panel.Name, panel.Visible = "SwapBox", false
 	press = Ui.button(panel, "", UDim2.fromOffset(0, 0), UDim2.fromOffset(250, 92), Ui.C.green, ask, { px = 32 })
 	press.frame.Name = "Swap"
+	cap = Ui.tag(press.frame, "F", UDim2.fromOffset(18, 4), 19, Ui.WHITE, Vector2.new(0.5, 0.5))
 	note = Ui.text(panel, "", UDim2.fromOffset(2, 98), UDim2.fromOffset(300, 30), 24, { over = true, raw = true, align = Enum.TextXAlignment.Left })
 	Net.On("Pair.Swap", function(ok: boolean)
 		if ok then
