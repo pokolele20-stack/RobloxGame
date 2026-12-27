@@ -1217,7 +1217,7 @@ PART.phoenix = {
 		local leap = hill(t, 13.9, 14.1, 14.7, 15.3) + hill(t, 20.6, 20.8, 21.2, 21.8)
 		local glory = hill(t, 17.5, 17.9, 19.4, 20.2) + 0.8 * hill(t, 28.4, 28.7, 29.4, 30.1)
 		local open = clamp(leap + glory, 0, 1) * w
-		local shut = 1 - open
+		local shut = 1 - open + 0.45 * hill(t, 21.6, 22, 28.2, 28.6) * w -- в погоне крылья прижаты: рядом сторож
 		for side, s in { L = 1, R = -1 } :: { [string]: number } do
 			out[`Wing{side}1`] = V3(0, -0.3 * glory * w * s, (0.5 * shut + 0.03 * sin(t * 2) + 0.35 * leap * w * sin(t * 15)) * s)
 			out[`Wing{side}2`] = V3(0, (0.6 * shut - 0.25 * glory * w) * s, (0.7 * shut + 0.03 * sin(t * 2 - 0.5) + 0.3 * leap * w * sin(t * 15 - 0.6)) * s)
@@ -1263,9 +1263,54 @@ end
 export type Pet = {
 	role: string, s: string, part: Part, rest: (number) -> number, rig: Rig.Rig, act: Acting.State, path: (number) -> Acting.Place, moves: { any }, c: number, at: CFrame, busy: boolean,
 	hold: { t: number, path: (number) -> Acting.Place, moves: { any }, out: number?, keep: boolean, long: number, mood: string }?,
-	gaze: Vector3?, owed: number, from: { [string]: CFrame }?, melt: number, soft: number, way: string, limb: { any }, bent: { CFrame }, lite: boolean?, -- lite: вдали, рывка лапы не видно. from: прежняя поза, из неё перетекает за soft секунд
+	gaze: Vector3?, owed: number, from: { [string]: CFrame }?, melt: number, soft: number, way: string, limb: { any }, bent: { CFrame }, lite: boolean?,
+	long: { number }, push: Vector3, -- long: нос, хвост, полширины; push: на сколько посторонился. lite: вдали, рывка лапы не видно. from: прежняя поза, из неё перетекает за soft секунд
 }
 export type Yard = { base: CFrame, plot: number, pets: { Pet }, by: { [string]: Pet }, cue: (string, Pet, number) -> (), foot: ((CFrame, string, number) -> ())? }
+
+-- Крупные звери на общих дорожках задевали бы друг друга: младший сторонится плавно и не дальше шести. Сервер на такое расхождение согласен.
+local RANK: { [string]: number } = { guard = 1, chief = 2, imp = 3 }
+local function size(rig: Rig.Rig): { number }
+	local front, back, wide = 0, 0, 0
+	local at: { Vector3 } = {}
+	for i, node in rig.nodes :: any do
+		at[i] = if node.parent then at[node.parent] + node.offset.Position else Vector3.zero
+		local part = string.sub(node.name, 1, 4)
+		if part ~= "Wing" and part ~= "Tent" and part ~= "Whis" then
+			front = min(front, at[i].Z)
+			back = max(back, at[i].Z)
+			wide = max(wide, abs(at[i].X))
+		end
+	end
+	local tall = rig.height :: number
+	return { front - 0.14 * tall, back + 0.08 * tall, wide + 0.12 * tall }
+end
+local function apart(yard: Yard, pet: Pet, at: CFrame, dt: number): CFrame
+	local rank = RANK[pet.role]
+	if not rank then
+		return at
+	end
+	local want = Vector3.zero
+	for _, other in yard.pets do
+		if other.c >= 0 and (RANK[other.role] or 9) < rank then
+			local o = yard.base:ToObjectSpace(other.at)
+			local most, way = 0, Vector3.zero
+			for i = 0, 3 do
+				local l = o:PointToObjectSpace(at * V3(0, 0, pet.long[1] + (pet.long[2] - pet.long[1]) * i / 3))
+				local d = V3(l.X, 0, l.Z - clamp(l.Z, other.long[1], other.long[2]))
+				local over = pet.long[3] + other.long[3] - d.Magnitude
+				if over > most and d.Magnitude > 0.1 then
+					most = over
+					way = o:VectorToWorldSpace((d.Unit + V3(l.X, 0, l.Z).Unit).Unit) -- нос к носу отходит назад, а не вбок
+				end
+			end
+			want += V3(way.X, 0, way.Z) * most
+		end
+	end
+	want *= min(1, 6 / max(want.Magnitude, 0.01))
+	pet.push = pet.push:Lerp(want, 1 - math.exp(-8 * dt))
+	return at + pet.push
+end
 
 local paths: { [string]: (number) -> Acting.Place } = {}
 local lists: { [string]: { any } } = {}
@@ -1313,7 +1358,7 @@ function Life.wrap(yard: Yard, role: string, rig: Rig.Rig, path: (number) -> Act
 			table.insert(limb, node)
 		end
 	end
-	local pet: Pet = { role = role, s = rig.id, part = part, rest = rest, rig = rig, act = act, path = path, moves = moves, c = -1, at = CFrame.identity, busy = false, hold = nil, gaze = nil, owed = 0, from = nil, melt = 0, soft = 0.45, way = "", limb = limb, bent = {} }
+	local pet: Pet = { role = role, s = rig.id, part = part, rest = rest, rig = rig, act = act, path = path, moves = moves, c = -1, at = CFrame.identity, busy = false, hold = nil, gaze = nil, owed = 0, from = nil, melt = 0, soft = 0.45, way = "", limb = limb, bent = {}, long = size(rig), push = Vector3.zero }
 	act.moves = pet.moves
 	local print = if role ~= "visit" then role elseif rig.gait == "biped" or rig.gait == "bird" then "guard" elseif rig.gait == "hop" then "imp" else "chief" -- чей след
 	act.onFoot = function(name: string, p: Vector3)
@@ -1469,6 +1514,7 @@ function Life.step(yard: Yard, pet: Pet, dt: number, clock: number, held: boolea
 			part.raw(pet.c, 1, raw)
 		end
 		place = pet.path(pet.c)
+		place.at = apart(yard, pet, place.at, dt)
 		for _, cue in part.cues do
 			local since = (pet.c - cue[1]) % LONG
 			if since < 0.25 and (before - cue[1]) % LONG > since + 1 then

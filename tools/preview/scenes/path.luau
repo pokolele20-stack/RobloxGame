@@ -126,6 +126,7 @@ else
 		for _, g in gui:GetChildren() do if g:IsA("ScreenGui") and g.Enabled and g.Name ~= "Hatch" then g.Enabled = false table.insert(off, g) end end
 		local function show(sec) for _ = 1, math.max(1, math.floor(sec * 30 + 0.5)) do e:step(1 / 30) _G.Step(1 / 30) end end
 		show(0.5) e:step(1 / 30) snapshot("egg", "3dgui") e:tap() show(0.2) e:tap() show(0.15) e:step(1 / 30) snapshot("crack")
+		for _ = 1, 4 do e:tap() show(0.35) end -- последний, шестой удар раскалывает
 		show(0.5) show(e.time * 0.45 - e.t) e:step(1 / 30) snapshot("born") show(e.time * 0.8 - e.t) e:step(1 / 30) snapshot("born") show(e.time + 1 - e.t) e:step(1 / 30) snapshot("name")
 		e:destroy() World.indoors = false for _, g in off do g.Enabled = true end
 		WS.CurrentCamera.FieldOfView = 70
