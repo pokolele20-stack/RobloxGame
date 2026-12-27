@@ -47,13 +47,15 @@ else RunView.begin(false, 5, State.data.stats, nil, nil, home) end
 for _, o in real:GetDescendants() do if o:IsA("BasePart") or o:IsA("Decal") then o.Transparency = 1 end end -- запись не знает LocalTransparencyModifier у головы
 World.weather(SKY)
 local D0 = s.d -- начало мира
-local lead = 46
+local lead = if has("rear") then 260 else 46
 local function step(rec)
 	if s.d > D0 + 5 then s.lead, s.ghost = math.max(s.lead, lead), 9 end
 	frame(1 / FPS, false)
 	if rec then snap() end
 end
 local party
+-- _rear: след стареет так, как его видит друг на задке: вид игрока смотрит вперёд, и позади него угасание не считается.
+if has("rear") then local T = mod("Trace") local old = T.update T.update = function(...) local c = cam.CFrame cam.CFrame = CFrame.lookAt(party.frame.Position + V3(0, 9, -30), party.frame.Position + V3(0, 0, 60)) old(...) cam.CFrame = c end end
 do local P = mod("Party") local old = P.update P.update = function(self, ...) if self.loud then party = self end return old(self, ...) end end
 local old = _G.Mark
 _G.Mark = function(f, ids)
@@ -71,6 +73,8 @@ _G.Mark = function(f, ids)
 	local gd = -GuardT.lead - 4
 	view("guard", at(gd + 34, GuardT.x + 20, 13), at(gd - 2, GuardT.x, 5), 58)
 	view("top", at(-8, s.x, 46), at(8, s.x, 0), 55)
+	-- Одно и то же место дороги в три возраста: свежее, половина срока, почти ушло.
+	for i, age in { 0.3, 1.5, 3.08 } do view("age" .. i, at(-s.v * age - 9, s.x + 3.5, 6.5), at(-s.v * age + 2, s.x - 1.2, 0), 50) end
 	view("wide", at(4, s.x + 40, 16), at(4, s.x, 3), 55)
 	local me = WS:FindFirstChild("Double", true)
 	local head = me and me:FindFirstChild("Head")
@@ -78,6 +82,11 @@ _G.Mark = function(f, ids)
 	for i, name in { [2] = "goat", [3] = "bird" } do
 		local o = (party.pets[i].rig.at :: CFrame).Position
 		view(name, o + V3(7, 8, 6), o + V3(0, 3.4, -1), 46)
+	end
+	for i, name in { "one", "two", "three" } do -- камера по росту зверя: спина и ноги целиком
+		local rig = party.pets[i] and party.pets[i].rig if not rig then continue end
+		local o, k = (rig.at :: CFrame).Position, math.max(rig.height, rig.size.Z * 0.6) / 7
+		view(name, o + V3(8, 9, 8) * k, o + V3(0, rig.height * 0.42, 0), 52)
 	end
 	view("beast", mid + V3(7, 11, 7), mid + V3(0, 4.4, -2), 50)
 end

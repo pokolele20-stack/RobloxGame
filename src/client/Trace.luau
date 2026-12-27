@@ -20,8 +20,8 @@ local AWAY = CFrame.new(0, -4000, 0)
 local small = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 local LONG = 4 -- длина куска колеи в лепке
 local PACE = 0.075 -- сколько секунд пути в одном куске: на быстрых санях куски длиннее, а не чаще
-local LIFE = if small then 1.1 else 2.6 -- сколько живёт след
-local MELT = 0.6 -- за сколько он пропадает совсем
+local LIFE = if small then 1 else 2.3 -- сколько живёт след
+local MELT = 0.9 -- за сколько он пропадает совсем
 local SLIP, CALM = 0.3, 0.2 -- с какого угла между полозом и ходом саней снег сгребает валом и при каком перестаёт
 local NEAR = 0.45 -- выше над дорогой колеи нет
 local GAP = 0.3 -- на гребне задок полозьев приподнят: выше этого колея рвётся, в разрыве пыль
@@ -55,7 +55,7 @@ type Foot = { rig: any, leg: any, wait: number, best: number, at: CFrame? }
 type Back = { p: Pool, k: number, i: number, a: Vector3, b: Vector3, bank: number }
 type Side = { x: number, n: number, on: boolean, from: Vector3, last: Vector3?, w: number, bank: number, fresh: boolean, tip: number?, back: Back? }
 
-local Trace = { on = false } -- on: в этом заезде следы печатаются
+local Trace = { on = false, edge = math.huge } -- on: в этом заезде следы печатаются, edge: дальше дороги нет (пропасть первой погони)
 local pools: { [string]: Pool } = {}
 local folder: Folder? = nil
 local clock, turn = 0, 0
@@ -186,6 +186,9 @@ end
 local STEP = 10
 local function floor(at: Vector3): number?
 	local d = Path.START_Z - at.Z - Path.fore
+	if d > Trace.edge then
+		return nil
+	end
 	local h = if Path.flat then nil else Hills.at(d)
 	if h and d > h.a and d < h.foot then
 		if d > h.lip and d < h.land then
@@ -464,19 +467,19 @@ end
 local function ease(u: number): number
 	return u * u * (3 - 2 * u)
 end
-local AGE: { { long: number, now: (a: number, t: number) -> (number, number, number), off: (u: number) -> (number, number, number, number) } } = {
+local AGE: { { long: number, now: (a: number, t: number) -> (number, number, number), off: (u: number) -> (number, number, number, number), sink: number? } } = {
 	{ long = 0, now = function() return 1, 1, 0 end, off = function(u) return 1, 1, 1.1 * u * u, 0 end }, -- снег: след тонет
 	{ long = 0.5, now = function(a) return 1 + 0.08 * a, 1 - 0.4 * ease(a), 0 end, off = function(u) return 1 + 0.3 * u, 1 - 0.5 * u, 0.7 * u * u, 0.5 * u end }, -- мох приподнимается, хвою сметает вбок
 	{ long = 0.45, now = function(a) -- осколки оседают внутрь толчками
 		local j = math.floor(a * 3)
 		local e = (j + ease(math.min(1, (a * 3 - j) * 2.2))) / 3
-		return 1 - 0.14 * e, 1 - 0.62 * e, 0
-	end, off = function(u) return 0.86 - 0.3 * u, 0.38 * (1 - u) + 0.03, 0.05 * u, 0 end },
-	{ long = 0.55, now = function(a) return 1 + 0.16 * a, 1 - 0.6 * a, 0 end, off = function(u) return 1.16 + 0.14 * u, 0.4 * (1 - u) + 0.02, 0.04 * u, 0 end }, -- песок стекает в лунку
+		return 1 - 0.14 * e, 1 - 0.4 * e, 0
+	end, off = function(u) return 0.86 - 0.3 * u, 0.6 * (1 - u) + 0.02, 0.05 * u, 0 end },
+	{ long = 0.55, now = function(a) return 1 + 0.16 * a, 1 - 0.4 * a, 0 end, off = function(u) return 1.16 + 0.14 * u, 0.6 * (1 - u) + 0.02, 0.04 * u, 0 end }, -- песок стекает в лунку
 	{ long = 0.6, now = function(a) return 1 - 0.3 * ease(a), 1 + 0.15 * ease(a), 0 end, off = function(u) return 0.7 - 0.55 * u, 1.15 - 0.9 * u, 0.1 * u, 0 end }, -- глазурь смыкается
-	{ long = 1.4, now = function(a) return 1, 1, 0.075 * ease(math.clamp((a - 0.65) / 0.35, 0, 1)) end, off = function(u) return 1, 1, 0.075 + 0.6 * u * u, 0.12 * u end }, -- жар гаснет: дно уходит под корку, потом проседают плитки
+	{ long = 1.4, now = function(a) return 1, 1, 0.075 * ease(math.clamp((a - 0.65) / 0.35, 0, 1)) end, off = function(u) return 1, 1, 0.7 * u * u, 0.12 * u end, sink = 0.075 }, -- жар гаснет: дно уходит под корку, потом проседают плитки
 	{ long = 0.55, now = function(a, t) return 1 - 0.1 * math.exp(-5 * t) * math.cos(24 * t), 1 + 0.55 * math.exp(-5 * t) * math.sin(24 * t) - 0.3 * a, 0 end, off = function(u) return 1 + 0.2 * u, 0.7 * (1 - u) + 0.03, 0.05 * u, 0 end }, -- слизь пружинит и растекается
-	{ long = 0.6, now = function(a) return 1 + 0.4 * a, 1 - 0.5 * a, 0 end, off = function(u) return 1.4 + 0.6 * u, 0.5 * (1 - u) + 0.02, 0.05 * u, 0 end }, -- круги расходятся
+	{ long = 0.6, now = function(a) return 1 + 0.3 * a, 1 - 0.3 * a, 0 end, off = function(u) return 1.3 + 0.7 * u, 0.7 * (1 - u) + 0.02, 0.05 * u, 0 end }, -- круги расходятся
 }
 local function melt(p: Pool, flat: boolean)
 	local eye = (Workspace.CurrentCamera :: Camera).CFrame
@@ -512,7 +515,7 @@ local function melt(p: Pool, flat: boolean)
 		local scale = p.k[k] * V3(x, y, if flat then 1 else x)
 		size(p, k, scale)
 		local s = source(p.id[k])
-		put(p.parts[k], p.at[k] * CFrame.new(0, -down * (if p.zone[k] == 1 or u > 0 and roll ~= 0 then s.base.Y * scale.Y else 1), 0) * CFrame.Angles(0, 0, roll) * CFrame.new(s.mid * scale))
+		put(p.parts[k], p.at[k] * CFrame.new(0, -down * (if p.zone[k] == 1 or u > 0 and roll ~= 0 then s.base.Y * scale.Y else 1) - (if u > 0 then way.sink or 0 else 0), 0) * CFrame.Angles(0, 0, roll) * CFrame.new(s.mid * scale))
 	end
 end
 
@@ -671,7 +674,7 @@ function Trace.fade(dt: number)
 end
 
 function Trace.clear()
-	Trace.on = false
+	Trace.on, Trace.edge = false, math.huge
 	table.clear(due)
 	table.clear(recent)
 	for _, p in pools do

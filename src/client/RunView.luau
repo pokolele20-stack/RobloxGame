@@ -303,6 +303,9 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 		me, lurch, hug = DuelRider.new(nil), Sway.body(), 0
 	end
 	Trace.begin(party, Guard.rig, start, stats.cruise)
+	if intro then
+		Trace.edge = IntroFall.LIP - 12 -- трамплин и пропасть: печатать не на чем
+	end
 	Frost.begin(party, start)
 	Hud.runStart(sim :: any, intro)
 	if not intro then
