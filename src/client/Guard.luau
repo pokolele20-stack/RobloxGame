@@ -39,6 +39,7 @@ local Guard = {
 	stand = nil :: number?, -- сцена с другом: на таком расстоянии за санями он стоит до старта
 	act = nil :: ((number, Sim.State, number) -> any)?, -- сцена ведёт его сама: место, высота, поворот (SwapGuard)
 	prey = nil :: Vector3?, -- сцена с другом: стоит, смотрит сюда и сам ничего не затевает, позу ведёт PairHit
+	drag = 0, -- на сколько он дальше от саней, чем по правилам: сцена двигает только картинку (Fling)
 	near = nil :: number?, -- кидает глыбу: на экране держится на таком расстоянии от саней (Pan)
 	center = false, -- за ним смотрит пассажир: бежит прямо за санями
 	prey = nil :: Vector3?, -- каюр спрыгнул: смотрит на него, а не на сани
@@ -358,6 +359,10 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	end
 	if Guard.near then
 		lead = Guard.near
+	end
+	if Guard.drag ~= 0 then -- сцена (Fling) держит его ближе или дальше, потом он сам возвращается на место
+		lead = math.max(16, lead + Guard.drag)
+		Guard.drag -= math.clamp(Guard.drag, -10 * dt, 10 * dt)
 	end
 	-- Пока идёт выход, хранитель держится на виду, потом занимает своё место.
 	if enter < Guard.ENTER + 0.5 then

@@ -176,7 +176,7 @@ do
 			end
 		end
 		local at = act.who.root.Position
-		f.p = { list = list, root = { r3(at.X), r3(at.Y), r3(at.Z) }, road = Path3.frame(Path3.START_Z - at.Z, 0).Y, t = clock - act.at, hit = act.hit and clock - act.hit, kind = act.kind }
+		f.p = { list = list, root = { r3(at.X), r3(at.Y), r3(at.Z) }, road = Path3.frame(Path3.START_Z - at.Z, 0).Y, t = clock - act.at, hit = act.hit and clock - act.hit, kind = act.kind, foe = Guard.d, foeX = Guard.x, lead = r3(Guard.lead), real = r3(s.lead), v = r3(s.v), aid = r3(s.aid), head = Guard.rig and { Guard.rig:node("Head").X, Guard.rig:node("Head").Y, Guard.rig:node("Head").Z, Guard.rig.root.Position.X, Guard.rig.root.Position.Z }, cam = { workspace.CurrentCamera.CFrame.X, workspace.CurrentCamera.CFrame.Y, workspace.CurrentCamera.CFrame.Z } }
 		local sled = party3()
 		if sled and act.kind == "drop" then f.p.sled = { sled.frame:GetComponents() } f.p.clock, f.p.miss = mod("Bail").clock(), mod("Bail").miss() end -- для bailnum.py
 	end

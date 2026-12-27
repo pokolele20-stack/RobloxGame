@@ -990,7 +990,7 @@ function PairView.back(dt: number, s: Sim.State, party: any, view: CFrame, fov: 
 		return arc(dt, s, party, view, fov)
 	elseif PairView.drive then
 		view, fov = Pan.back(dt, view, fov, s)
-		return Egg.view(dt, s, party, view, fov)
+		return Hop.back(Egg.view(dt, s, party, view, fov))
 	end
 	return view, fov
 end
