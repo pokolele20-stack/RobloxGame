@@ -1,0 +1,147 @@
+{
+ "id": "kit_intro",
+ "kit": true,
+ "assetId": 106490040788483,
+ "mark": "67ac46af1df9",
+ "slots": {
+  "Log": "#B06A36",
+  "Log2": "#D08C4A",
+  "End": "#F2CB8C",
+  "Dark": "#5E3626",
+  "Red": "#E8414F",
+  "Red2": "#A3264A",
+  "Blue": "#3F7DE6",
+  "Blue2": "#294894",
+  "Snow": "#F6FBFF",
+  "Snow2": "#C4DCFB",
+  "Stone": "#8C9ABA",
+  "Stone2": "#606D92",
+  "Iron": "#1F2A6B",
+  "Steel": "#B8C8E8",
+  "Gold": "#FFC53A",
+  "Gold2": "#3A78D8",
+  "Ruby": "#F2356C",
+  "Cream": "#FFF0D2",
+  "Rope": "#FFE9B4",
+  "Ice": "#86D0FF",
+  "Ice2": "#4492EE",
+  "Ice3": "#2C58BE",
+  "Pine": "#36A468",
+  "Night": "#2C267E",
+  "Vio": "#7E57F2",
+  "Rock": "#7E90BE",
+  "Rock2": "#586798",
+  "Belt": "#BFEFFF",
+  "Pink": "#F58CFF",
+  "Glow": "#FFD66B",
+  "GlowIce": "#84F6F6",
+  "GlowFire": "#FF8F30"
+ },
+ "props": {
+  "den_face": {
+   "size": [
+    91.3,
+    59.47,
+    52.32
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 1646
+  },
+  "den": {
+   "size": [
+    76.96,
+    44.54,
+    80.39
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 1407
+  },
+  "den_spike": {
+   "size": [
+    4.54,
+    9.0,
+    3.16
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 132
+  },
+  "den_rock": {
+   "size": [
+    6.79,
+    4.96,
+    4.7
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 36
+  },
+  "intro_hat": {
+   "size": [
+    1.59,
+    1.6,
+    1.59
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 944
+  },
+  "clod_a": {
+   "size": [
+    0.93,
+    0.79,
+    0.82
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 20
+  },
+  "clod_b": {
+   "size": [
+    1.1,
+    0.7,
+    0.57
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 14
+  }
+ }
+}

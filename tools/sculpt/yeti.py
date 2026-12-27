@@ -111,7 +111,7 @@ def fist(cx=FX, y0=FY, k=FK):
     m.lock([(cx - 1.62 * k, y0 - 1.15 * k, .66 * k), (cx - 1.3 * k, y0 - 1.5 * k, .5 * k), (cx - .85 * k, y0 - 1.35 * k, .5 * k)], .3, .3, (0, 0, 1), ['HornL', 'IceL'], 'FingersTL2', 'hands', n=4, sides=5, w0=1, peak=.1, border=.5)
     # подушечки ладони: в кулаке их закрывают пальцы
     for x, y, r, q in ((.1, -.05, 1.0, 7), (-1.0, -1.05, .42, 6), (-.3, -1.22, .44, 6), (.42, -1.22, .44, 6), (1.08, -1.05, .4, 6)):
-        m.rock([(r * 1.15 * math.cos(-2 * math.pi * i / q), r * math.sin(-2 * math.pi * i / q)) for i in range(q)], .32, (cx + x * k, y0 + y * k + .2, .78 if r > .9 else 1.42), (180, 0, 0), 'ArmL3', 'hands', ('SkinL', 'SkinL', 'SkinL'), 1, .72, (0, 0), .5)
+        m.rock([(r * 1.15 * math.cos(-2 * math.pi * i / q), r * math.sin(-2 * math.pi * i / q)) for i in range(q)], .32, (cx + x * k, y0 + y * k + .2, .74 if r > .9 else 1.36), (180, 0, 0), 'ArmL3', 'hands', ('HornL', 'HornL', 'HornL'), 1, .72, (0, 0), .5)
 fist()
 m.under('Skin', [(-7.6, 3.6), (-3.0, 3.0)], (4.5, 10, -7.6, -3.0))
 m.paw('LegL3', (3.8, 3.4), 2.7, 2.3, 1.15, 'Skin', None, toes=4, spread=20)

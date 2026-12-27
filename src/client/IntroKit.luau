@@ -1,0 +1,260 @@
+--!strict
+-- Начало игры: общие инструменты сцен (Intro*). Позы здесь чистые функции времени: ни пружин, ни памяти между кадрами.
+-- Поэтому сцену можно остановить на любом мгновении и пустить назад, а частота экрана ничего не меняет.
+local Env = require(script.Parent.Env)
+local Rig = require(script.Parent.Rig)
+local Make = require(script.Parent.Make)
+local Double = require(script.Parent.Double)
+local Film = require(script.Parent.PairFilm)
+local Dive = require(script.Parent.DiveKit)
+
+local Kit = {}
+local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
+local sin, cos, pi, clamp, sqrt, max = math.sin, math.cos, math.pi, math.clamp, math.sqrt, math.max
+
+function Kit.ease(u: number): number
+	u = clamp(u, 0, 1)
+	return u * u * (3 - 2 * u)
+end
+
+---------------------------------------------------------------------------
+-- Ключи: каждая часть позы это своя дорожка, без остановки в ключах
+---------------------------------------------------------------------------
+-- Поза это словарь: число, Vector3, CFrame или список чисел. Ключ: { секунда, поза }. Чего в позе нет, то дорожка пропускает.
+export type Pose = { [string]: any }
+export type Key = { any }
+local function curve(keys: { { any } }, t: number): any
+	return Film.track(keys, t)
+end
+local function turn(look: Vector3, up: Vector3): CFrame
+	local z = -look.Unit
+	local x = up:Cross(z).Unit
+	return CFrame.fromMatrix(Vector3.zero, x, z:Cross(x), z)
+end
+local function split(list: { Key }): { [string]: { { any } } }
+	local out: { [string]: { { any } } } = {}
+	for _, key in list do
+		for name, value in key[2] :: Pose do
+			out[name] = out[name] or {}
+			table.insert(out[name], { key[1], value })
+		end
+	end
+	return out
+end
+local cache: { [any]: any } = setmetatable({}, { __mode = "k" }) :: any
+-- lag: на сколько секунд часть отстаёт от остальных (корпус, грудь, плечо, кисть, пальцы).
+function Kit.pose(list: { Key }, t: number, lag: { [string]: number }?): Pose
+	local tracks = cache[list]
+	if not tracks then
+		tracks = split(list)
+		cache[list] = tracks
+	end
+	local out: Pose = {}
+	for name, keys in tracks do
+		local at = t - (lag and lag[name] or 0)
+		local kind = typeof(keys[1][2])
+		if kind == "CFrame" then
+			local p, look, up = {}, {}, {}
+			for i, k in keys do
+				p[i], look[i], up[i] = { k[1], k[2].Position }, { k[1], k[2].LookVector }, { k[1], k[2].UpVector }
+			end
+			out[name] = CF(curve(p, at)) * turn(curve(look, at), curve(up, at))
+		elseif kind == "table" then
+			local all = {}
+			for j = 1, #keys[1][2] do
+				local one = {}
+				for i, k in keys do
+					one[i] = { k[1], k[2][j] }
+				end
+				all[j] = curve(one, at)
+			end
+			out[name] = all
+		else
+			out[name] = curve(keys, at)
+		end
+	end
+	return out
+end
+-- Поза поверх позы.
+function Kit.with(a: Pose, b: Pose): Pose
+	local out = table.clone(a)
+	for name, value in b do
+		out[name] = value
+	end
+	return out
+end
+
+---------------------------------------------------------------------------
+-- Йети
+---------------------------------------------------------------------------
+-- p: где таз (от точки на земле, где он стоял бы спокойно), r: как повёрнуто тело, chest, neck, head: углы; jaw: пасть, 1 до груди.
+-- HL, HR, FL, FR: кисти и стопы в осях места. eL, eR: куда смотрит локоть. gL, gR: пальцы от мизинца внутрь и большой, 0 кулак, 1 раскрыты.
+-- lid: веки { левое, правое }, 1 закрыто. brow: брови, больше нуля хмурится. beard, cape, tail: довески. Все длины в мерках лепки, рост 23,7.
+local SIDES: { [string]: number } = { L = -1, R = 1 }
+local FAN: { [string]: number } = { A = -0.18, B = -0.05, C = 0.07, D = 0.22 }
+local function frame(y: Vector3, x: Vector3): CFrame
+	x = (x - y * x:Dot(y)).Unit
+	return CFrame.fromMatrix(Vector3.zero, x, y, x:Cross(y))
+end
+local function rot(v: Vector3): CFrame
+	return CFrame.fromEulerAnglesYXZ(v.X, v.Y, v.Z)
+end
+Kit.WRIST = V3(0, -1.1, -1.5) -- от запястья до середины раскрытой ладони
+-- Кисть: ладонь серединой в at, глядит в palm, пальцы в way.
+function Kit.palm(at: Vector3, palm: Vector3, way: Vector3): CFrame
+	local y = -palm.Unit
+	local z = -(way - y * way:Dot(y)).Unit
+	local r = CFrame.fromMatrix(Vector3.zero, y:Cross(z), y, z)
+	return r + (at - r * Kit.WRIST)
+end
+function Kit.yeti(rig: Rig.Rig, stand: CFrame, p: Pose)
+	local nodes, index, K = rig.nodes :: any, rig.index, rig.scale
+	local function set(name: string, r: CFrame)
+		local i = index[name]
+		if i then
+			nodes[i].rot = r
+		end
+	end
+	local function home(name: string): Vector3
+		return nodes[index[name]].home / K
+	end
+	local zero = Vector3.zero
+	local body = rot(p.r or zero)
+	-- Таз стоит в home(Body) + p: корень зверя сдвигается под него.
+	local pelvis = home("Body")
+	local root = stand * CF(((p.p or zero) + pelvis - body * pelvis) * K) * body
+	for _, node in nodes :: { any } do
+		node.rot = CFrame.identity
+	end
+	set("Chest", rot(p.chest or zero))
+	set("Neck", rot(p.neck or zero))
+	set("Head", rot(p.head or zero))
+	set("Jaw", A(-(p.jaw or 0.12), 0, 0))
+	set("Beard", rot(p.beard or zero))
+	for side, s in SIDES do
+		local cape: Vector3 = p.cape or zero
+		set("Cape" .. side, rot(V3(cape.X, cape.Y * s, cape.Z * s)))
+		local lid, brow = p.lid or { 0, 0 }, p.brow or { 0, 0 }
+		local i = if s < 0 then 1 else 2
+		set("Lid" .. side, A(-1.66 * lid[i], 0, 0))
+		set("Brow" .. side, A(-0.25 * brow[i], 0, -0.45 * brow[i] * s))
+	end
+	-- Руки и ноги: место кисти и стопы дано, локоть и колено находятся.
+	local trunk = root * CF(pelvis * K)
+	local chest = trunk * CF((home("Chest") - pelvis) * K) * rot(p.chest or zero)
+	for side, s in SIDES do
+		for _, limb in { "Arm", "Leg" } do
+			local want: CFrame? = p[(if limb == "Arm" then "H" else "F") .. side]
+			if want then
+				local a, b, c = home(limb .. side .. "1"), home(limb .. side .. "2"), home(limb .. side .. "3")
+				local base = if limb == "Arm" then chest * CF((a - home("Chest")) * K) else trunk * CF((a - pelvis) * K)
+				local goal = base:Inverse() * (stand * CF(want.Position * K) * want.Rotation)
+				local v1, v2 = (b - a) * K, (c - b) * K
+				local l1, l2 = v1.Magnitude, v2.Magnitude
+				local far = clamp(goal.Position.Magnitude, math.abs(l1 - l2) + 0.3, (l1 + l2) * 0.997)
+				local dir = goal.Position.Unit
+				local rest = (c - a).Unit
+				local bend = (b - a) - rest * (b - a):Dot(rest)
+				local pole: Vector3 = p[(if limb == "Arm" then "e" else "k") .. side] or (if limb == "Arm" then V3(s, 0.25, 0.6) else V3(s * 0.35, 0.1, -1))
+				pole = base.Rotation:Inverse() * (stand.Rotation * pole)
+				pole = (pole - dir * pole:Dot(dir)).Unit
+				local x = clamp((l1 * l1 + far * far - l2 * l2) / (2 * l1 * far), -1, 1)
+				local knee = dir * (l1 * x) + pole * (l1 * sqrt(1 - x * x))
+				local n0, n = rest:Cross(bend), dir:Cross(pole)
+				local r1 = frame(knee.Unit, n) * frame(v1.Unit, n0):Inverse()
+				local r2 = frame((dir * far - knee).Unit, n) * frame(v2.Unit, n0):Inverse()
+				set(limb .. side .. "1", r1:Orthonormalize())
+				set(limb .. side .. "2", (r1:Inverse() * r2):Orthonormalize())
+				set(limb .. side .. "3", (r2:Inverse() * goal.Rotation):Orthonormalize())
+			end
+		end
+		local g = p["g" .. side]
+		if g then
+			for i, name in { "A", "B", "C", "D" } do
+				set("Fingers" .. name .. side, A(0, -FAN[name] * s * clamp(g[i], 0, 1.2), 0) * A(1.1 * g[i], 0, 0))
+				set("Fingers" .. name .. side .. "2", A(0.87 * g[i], 0, 0))
+			end
+			set("FingersT" .. side, A(0, 0, 1.05 * s * g[5]))
+			set("FingersT" .. side .. "2", A(0, 0, 0.35 * s * g[5]))
+		end
+	end
+	rig:place(root)
+end
+-- Точка на кости йети, в мерках лепки.
+function Kit.on(rig: Rig.Rig, bone: string, at: Vector3): CFrame
+	return rig:node(bone) * CF(at * rig.scale)
+end
+function Kit.mid(rig: Rig.Rig, side: string): CFrame -- середина ладони
+	return rig:node("Arm" .. side .. "3") * CF(Kit.WRIST * rig.scale)
+end
+
+---------------------------------------------------------------------------
+-- Игрок
+---------------------------------------------------------------------------
+-- pose: шестнадцать чисел PairFilm.flat. holds: LH, RH, LF, RF точки, которые держат кисти и стопы: Vector3 или { at, up }.
+function Kit.hero(d: Double.Double, pose: any, root: CFrame, holds: { [string]: any }?): CFrame
+	Film.put(d, pose, nil, root)
+	local scene: any = { pal = d, dt = 1, stiff = true, mark = {} }
+	for limb, at in holds or {} :: any do
+		local spot = if typeof(at) == "table" then at else { at }
+		Dive.hold(scene, limb, limb, spot[1], { up = spot[2], pole = spot[3], k = spot[4] })
+	end
+	return Dive.limbs(scene, root)
+end
+Kit.flat = Film.flat
+Kit.mix = Film.mix
+
+-- Шапка и шарф надеты на дублёра на время начала.
+export type Dress = { hat: Rig.Rig, cloth: { BasePart }, tail: { BasePart } }
+local RED, CREAM = Color3.fromHex("E8414F"), Color3.fromHex("F6FBFF")
+function Kit.dress(folder: Instance): Dress
+	local cloth: { BasePart }, tail: { BasePart } = {}, {}
+	for i = 1, 8 do -- виток вокруг шеи
+		cloth[i] = Make.part(V3(0.56, 0.42, 0.3), CFrame.identity, RED, folder)
+	end
+	for i = 1, 14 do
+		tail[i] = Make.part(V3(0.62, 0.1, 0.5), CFrame.identity, if i % 4 == 0 then CREAM else RED, folder)
+	end
+	return { hat = Rig.new("intro_hat", 1.45), cloth = cloth, tail = tail }
+end
+-- tip: где конец шарфа, sag: куда он прогибается посередине. hat: где шапка, без него на голове.
+function Kit.wear(w: Dress, d: Double.Double, tip: Vector3, sag: Vector3, hat: CFrame?, wave: number?)
+	local head = d.model:FindFirstChild("Head") :: BasePart
+	local at = head.CFrame
+	w.hat:place(hat or at * CF(0, head.Size.Y * 0.18, 0.02) * A(-0.1, 0, 0.06))
+	local neck = at * CF(0, -head.Size.Y / 2 - 0.12, 0)
+	for i, part in w.cloth do
+		local a = i / #w.cloth * 2 * pi
+		part.CFrame = neck * A(0.06, a, 0) * CF(0, 0, 0.62)
+	end
+	local from = (neck * CF(0.28, 0, 0.62)).Position
+	local n = #w.tail
+	local function spot(u: number): Vector3
+		local side = (tip - from):Cross(Vector3.yAxis)
+		side = if side.Magnitude > 0.01 then side.Unit else Vector3.xAxis
+		return from:Lerp(tip, u) + sag * (4 * u * (1 - u)) + side * ((wave or 0) * u * sin(u * 9))
+	end
+	for i, part in w.tail do
+		local a, b = spot((i - 1) / n), spot(i / n)
+		local long = max(0.05, (b - a).Magnitude)
+		part.Size = V3(0.62, 0.1, long * 1.12)
+		part.CFrame = CFrame.lookAt(a:Lerp(b, 0.5), b, if math.abs((b - a).Unit.Y) > 0.95 then Vector3.xAxis else Vector3.yAxis)
+	end
+end
+
+---------------------------------------------------------------------------
+-- Камера
+---------------------------------------------------------------------------
+-- hand: живая рука, мелко и без повторов; тоже от времени.
+function Kit.camera(at: Vector3, look: Vector3, fov: number, t: number, hand: number?, roll: number?)
+	local cam = Env.camera()
+	cam.CameraType = Enum.CameraType.Scriptable
+	cam.FieldOfView = fov
+	local h = hand or 0
+	local function n(row: number): number
+		return math.noise(t * 0.6, row * 9.1, 4.7) * h
+	end
+	cam.CFrame = CFrame.lookAt(at + V3(n(1), n(2), n(3)) * 0.3, look) * A(n(4) * 0.01, n(5) * 0.01, (roll or 0) + n(6) * 0.008)
+end
+
+return Kit
