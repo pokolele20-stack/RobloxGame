@@ -832,6 +832,30 @@
 ],
 "id": 103738704931289
 },
+"arrive_iguana:normal": {
+"colors": [
+"1FD6B4",
+"0C7F8C",
+"C9FFE0",
+"FFE03A",
+"FF9A2A",
+"8A2450",
+"A8663A",
+"6B3A26",
+"F0C58A",
+"FFF6F2",
+"FFC4C8",
+"2A2030",
+"FF6A1E",
+"FFD23A",
+"FFF6C0",
+"D2381E",
+"FFFFFF",
+"160F22",
+"FFFFFF"
+],
+"id": 112779588999477
+},
 "aura_clover:normal": {
 "colors": [
 "4FD04A",
@@ -2726,6 +2750,28 @@
 ],
 "id": 139532120489846
 },
+"arrive_basilisk:normal": {
+"colors": [
+"8CF03A",
+"2F9A3A",
+"F2FFC4",
+"B04AFF",
+"6A24C8",
+"FF9AF0",
+"8A2450",
+"FF6A1E",
+"FFD23A",
+"3AA0FF",
+"EAF6FF",
+"1F5FC0",
+"9AF0FF",
+"D2381E",
+"FFFFFF",
+"160F22",
+"FFFFFF"
+],
+"id": 123651595262224
+},
 "arrive_camel:normal": {
 "colors": [
 "FFF0D0",
@@ -3773,6 +3819,28 @@
 "FF7A0A"
 ],
 "id": 71282269800027
+},
+"arrive_toad:normal": {
+"colors": [
+"FFD21E",
+"E0701A",
+"FFF3B8",
+"D23A6A",
+"8A2450",
+"FF5A8C",
+"FF9AB8",
+"7FE8FF",
+"3AB4E8",
+"E2FBFF",
+"8A84B0",
+"5A5480",
+"C4C0E0",
+"2A3AC8",
+"FFFFFF",
+"160F22",
+"FFFFFF"
+],
+"id": 86812480822663
 },
 "arrive_snail:normal": {
 "colors": [

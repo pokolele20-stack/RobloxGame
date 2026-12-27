@@ -14,7 +14,7 @@ local ARM = 7.2 -- от бревна до белки, в мерках модел
 local TILT = 0.3
 local HOPS = { { 0, 8 }, { 0.72, 11 }, { 1.52, 15 }, { 2.42, 18 }, { 3.4, 14 }, { 4.26, 11 }, { 5.04, 9 }, { 5.76, 9 }, { 6.5, 9 }, { 7.24, 9 } } -- когда толкнуло и как высоко
 
-local swing = { id = "swing", cast = { "arrive_squirrel", "arrive_squirrel" }, broad = 26, pace = 1.15, tall = 2.5, aside = 35, room = { 30, 30 } }
+local swing = { id = "swing", cast = { "arrive_squirrel", "arrive_squirrel" }, broad = 26, pace = 1.15, tall = 2.5, aside = 37, room = { 30, 30 } }
 function swing.set(c: any)
 	for i, a in c.cast do
 		a.d, a.x, a.yaw, a.y = c.d, c.x, if i == 1 then pi else 0, 0
@@ -122,7 +122,7 @@ function swing.pose(c: any, _dt: number)
 			local z = clamp((q - c.scare) / 0.42, 0, 1)
 			local calm = ease((-far - 14) / 16)
 			local held = ease((z - 0.55) / 0.4)
-			d = mix(from.X, s * 2.08 * K, z)
+			d = mix(from.X, s * 2.17 * K, z)
 			y = mix(from.Y, 3.65 * K, z) + 11 * z * (1 - z) * 4 * (if from.Y > 14 then 0.35 else 1) - 0.5 * hill(z, 0.98, 1, 1, 1.2)
 			local spin = if from.Z > pi then from.Z - 2 * pi else from.Z
 			pitch = spin * (1 - ease(z / 0.7))

@@ -2,6 +2,7 @@
 -- Пишет tools/sculpt/palette.py. Ключ: питомец:мутация.
 return {
 	["arrive_axolotl:normal"] = "rbxassetid://110547462351484",
+	["arrive_basilisk:normal"] = "rbxassetid://123651595262224",
 	["arrive_bat:normal"] = "rbxassetid://111414415381964",
 	["arrive_calf:normal"] = "rbxassetid://137607012072744",
 	["arrive_camel:normal"] = "rbxassetid://137721129404540",
@@ -11,12 +12,14 @@ return {
 	["arrive_ermine:normal"] = "rbxassetid://124399336350870",
 	["arrive_fennec:normal"] = "rbxassetid://139076231783858",
 	["arrive_hedgehog:normal"] = "rbxassetid://89696167739687",
+	["arrive_iguana:normal"] = "rbxassetid://112779588999477",
 	["arrive_lemur:normal"] = "rbxassetid://126576251324516",
 	["arrive_mummy:normal"] = "rbxassetid://87431817303258",
 	["arrive_newt:normal"] = "rbxassetid://129034508178065",
 	["arrive_puffin:normal"] = "rbxassetid://70763134873251",
 	["arrive_snail:normal"] = "rbxassetid://128872169274336",
 	["arrive_squirrel:normal"] = "rbxassetid://103777014356285",
+	["arrive_toad:normal"] = "rbxassetid://86812480822663",
 	["astral_leviathan:gold"] = "rbxassetid://113642253747000",
 	["astral_leviathan:ice"] = "rbxassetid://83424620426866",
 	["astral_leviathan:normal"] = "rbxassetid://76714214190047",

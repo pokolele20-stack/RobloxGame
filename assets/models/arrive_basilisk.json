@@ -1,0 +1,262 @@
+{
+ "id": "arrive_basilisk",
+ "skin": true,
+ "assetId": 76062577977039,
+ "mark": "c4e506de616f",
+ "tris": 3682,
+ "size": [
+  6.14,
+  9.11,
+  80.93
+ ],
+ "core": [
+  3.07,
+  9.11,
+  3.54
+ ],
+ "gait": null,
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    2.4,
+    0.1
+   ]
+  },
+  "Spine": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    3.3,
+    0.0
+   ]
+  },
+  "Head": {
+   "parent": "Spine",
+   "pivot": [
+    -0.0,
+    5.2,
+    -0.1
+   ]
+  },
+  "Jaw": {
+   "parent": "Head",
+   "pivot": [
+    -0.0,
+    5.6,
+    -0.9
+   ]
+  },
+  "ArmL": {
+   "parent": "Spine",
+   "pivot": [
+    -0.75,
+    4.5,
+    -0.2
+   ]
+  },
+  "ArmR": {
+   "parent": "Spine",
+   "pivot": [
+    0.75,
+    4.5,
+    -0.2
+   ]
+  },
+  "HandL": {
+   "parent": "ArmL",
+   "pivot": [
+    -1.25,
+    3.7,
+    -0.6
+   ]
+  },
+  "HandR": {
+   "parent": "ArmR",
+   "pivot": [
+    1.25,
+    3.7,
+    -0.6
+   ]
+  },
+  "LegL": {
+   "parent": "Body",
+   "pivot": [
+    -0.7,
+    2.3,
+    0.1
+   ]
+  },
+  "LegR": {
+   "parent": "Body",
+   "pivot": [
+    0.7,
+    2.3,
+    0.1
+   ]
+  },
+  "FootL": {
+   "parent": "LegL",
+   "pivot": [
+    -0.95,
+    1.2,
+    -0.35
+   ]
+  },
+  "FootR": {
+   "parent": "LegR",
+   "pivot": [
+    0.95,
+    1.2,
+    -0.35
+   ]
+  },
+  "FrillL": {
+   "parent": "Head",
+   "pivot": [
+    -0.45,
+    5.9,
+    0.1
+   ]
+  },
+  "FrillR": {
+   "parent": "Head",
+   "pivot": [
+    0.45,
+    5.9,
+    0.1
+   ]
+  },
+  "Tail": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    2.5,
+    0.9
+   ]
+  },
+  "Tail2": {
+   "parent": "Tail",
+   "pivot": [
+    -0.0,
+    2.3,
+    2.6
+   ]
+  },
+  "Tail3": {
+   "parent": "Tail2",
+   "pivot": [
+    -0.0,
+    2.5,
+    4.6
+   ]
+  },
+  "Fire1": {
+   "pivot": [
+    -0.0,
+    0.0,
+    24.0
+   ]
+  },
+  "Fire2": {
+   "pivot": [
+    -0.0,
+    0.0,
+    32.0
+   ]
+  },
+  "Tub": {
+   "pivot": [
+    -0.0,
+    0.0,
+    44.0
+   ]
+  },
+  "Water": {
+   "pivot": [
+    -0.0,
+    0.0,
+    56.0
+   ]
+  },
+  "Drop1": {
+   "pivot": [
+    -0.0,
+    0.0,
+    66.0
+   ]
+  },
+  "Drop2": {
+   "pivot": [
+    -0.0,
+    0.0,
+    70.0
+   ]
+  },
+  "Drop3": {
+   "pivot": [
+    -0.0,
+    0.0,
+    74.0
+   ]
+  },
+  "Drop4": {
+   "pivot": [
+    -0.0,
+    0.0,
+    78.0
+   ]
+  },
+  "EyeL": {
+   "parent": "Head",
+   "pivot": [
+    -0.62,
+    6.25,
+    -1.25
+   ]
+  },
+  "EyeR": {
+   "parent": "Head",
+   "pivot": [
+    0.62,
+    6.25,
+    -1.25
+   ]
+  },
+  "LidL": {
+   "parent": "Head",
+   "pivot": [
+    -0.62,
+    6.25,
+    -1.25
+   ]
+  },
+  "LidR": {
+   "parent": "Head",
+   "pivot": [
+    0.62,
+    6.25,
+    -1.25
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#8cf03a",
+  "Deep": "#2f9a3a",
+  "Light": "#f2ffc4",
+  "Frill": "#b04aff",
+  "FrillD": "#6a24c8",
+  "FrillL": "#ff9af0",
+  "Mouth": "#8a2450",
+  "Fire": "#ff6a1e",
+  "FireL": "#ffd23a",
+  "Tub": "#3aa0ff",
+  "TubL": "#eaf6ff",
+  "TubD": "#1f5fc0",
+  "Water": "#9af0ff",
+  "Iris": "#d2381e",
+  "White": "#ffffff",
+  "Dark": "#160f22",
+  "Glow": "#ffffff"
+ }
+}
