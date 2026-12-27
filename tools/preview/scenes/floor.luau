@@ -14,6 +14,13 @@ if lake then
 	lake.init()
 	for _ = 1, 400 do lake.update(1 / 30) if lake.ready then break end end
 	print("озеро построено", lake.ready)
+	if Client:FindFirstChild("Place") then
+		local place = mod("Place")
+		for _, n in { "Doze" } do if Client:FindFirstChild(n) then mod(n).init() end end
+		place.init()
+		for _ = 1, 600 do place.update(1 / 30) if place.ready then break end end
+		print("остальные места построены", place.ready)
+	end
 	task.wait()
 end
 local STEP, KNEE, BODY = 2, 1.9, Vector3.new(1.8, 2.8, 1.8) -- шаг сетки, выше этой ступени без прыжка не подняться, тело над коленями

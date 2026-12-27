@@ -106,8 +106,8 @@ end
 
 -- at: точка на земле под телом, смотрит вперёд (-Z). from: где будет корень живого персонажа в этом кадре.
 -- Низ стопы, какой она вышла на самом деле: сустав мог не успеть за тазом.
-local function sole(man: Man.Man, l: any): number
-	local at, last = man.pelvis, nil :: any
+local function tip(from: CFrame, l: any): (CFrame, any) -- последняя деталь руки или ноги и где она в мире
+	local at, last = from, nil :: any
 	for _, b in { l.a, l.b or false, l.c or false } :: { any } do
 		if b then
 			at = at * CF(b.at) * (b.was or CFrame.identity) * b.base.Rotation * b.own
@@ -115,7 +115,19 @@ local function sole(man: Man.Man, l: any): number
 		end
 	end
 	local motor = last.motor
-	local part: any = if motor:IsA("Motor6D") then motor.Part1 else motor.Attachment1 and motor.Attachment1.Parent
+	return at, if motor:IsA("Motor6D") then motor.Part1 else motor.Attachment1 and motor.Attachment1.Parent
+end
+-- Низ кисти, как она встала в этом кадре: сюда ложатся вещи в руке.
+function Stance.hand(p: Doll, side: string): CFrame?
+	local l = p.man.limbs[side .. "H"]
+	if not l then
+		return nil
+	end
+	local at, part = tip(p.man.chest, l)
+	return if part then at * CF(0, -part.Size.Y * 0.32, 0) else nil
+end
+local function sole(man: Man.Man, l: any): number
+	local at, part = tip(man.pelvis, l)
 	if not part then
 		return math.huge
 	end

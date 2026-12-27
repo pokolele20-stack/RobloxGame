@@ -1,0 +1,56 @@
+--!strict
+-- Дойти из точки в точку: стопы стоят на своих следах, тело идёт над ними. Нужно местам лагеря, где игрок подходит к вещи сам.
+local Steps = {}
+local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
+local clamp, sin, pi, max = math.clamp, math.sin, math.pi, math.max
+local function ease(u: number): number
+	u = clamp(u, 0, 1)
+	return u * u * (3 - 2 * u)
+end
+local function yawOf(at: CFrame): number
+	local _, yaw = at:ToEulerAnglesYXZ()
+	return yaw
+end
+local function turn(a: number, b: number, w: number): number
+	return a + ((b - a + pi) % (2 * pi) - pi) * w
+end
+export type Walk = { at: CFrame, lf: Vector3, rf: Vector3, lt: Vector3, rt: Vector3, q: number, n: number, sway: number, bob: number }
+-- u: доля пути. k: мерка ног (Doll.k), stride: шаг в studs, lift: как высоко носит стопу, wide: стопа от середины, heel: на сколько поднята пятка. back: пятится, лицом не поворачивается.
+function Steps.go(from: CFrame, to: CFrame, u: number, k: number, stride: number, lift: number, wide: number, heel: number, back: boolean?): Walk
+	local a, b = from.Position, to.Position
+	local way = (b - a) * V3(1, 0, 1)
+	local long = way.Magnitude
+	local y0, y1 = yawOf(from), yawOf(to)
+	local n = clamp(math.round(long / stride), 1, 9) -- издалека шаг длиннее: ноги не успевают за слишком частыми
+	local mid = if long > 2.2 and not back then yawOf(CFrame.lookAt(Vector3.zero, way)) else turn(y0, y1, 0.5)
+	local first, last = math.min(0.4, 2 / max(long, 0.1)), max(0.6, 1 - 2.6 / max(long, 0.1))
+	local function on(s: number): CFrame -- точка пути, s 0…1
+		local yaw = if back then turn(y0, y1, ease(s)) else turn(turn(y0, mid, ease(s / first)), y1, ease((s - last) / (1 - last)))
+		return CF(a:Lerp(b, s)) * A(0, yaw, 0)
+	end
+	local q = clamp(u, 0, 1) * (n + 1)
+	local at = on(clamp(q / (n + 1), 0, 1))
+	local yaw = yawOf(at)
+	local step = math.floor(math.min(q, n + 0.9999)) + 1
+	local w = q - (step - 1)
+	local feet: { any } = {}
+	for i, x in { -1, 1 } do
+		-- Нечётные шаги делает правая. Последний шаг приставной.
+		local mine = (step % 2 == 1) == (i == 2)
+		local done = if mine then step - 2 else step - 1
+		local p0 = on(clamp(done / n, 0, 1)) * CF(wide * x, 0, 0)
+		local up, print_, tip = 0, p0, 0
+		if mine then
+			local p1 = on(clamp(step / n, 0, 1)) * CF(wide * x, 0, 0)
+			local e = ease((w - 0.14) / 0.72) -- сперва оторвать, потом нести, потом поставить
+			print_ = p0:Lerp(p1, e)
+			up = (1 - (2 * w - 1) ^ 4) * lift
+			tip = 0.35 * sin(pi * w)
+		end
+		local l = at:PointToObjectSpace(print_.Position)
+		local off = (yaw - yawOf(print_) + pi) % (2 * pi) - pi
+		feet[i] = { V3(l.X * x, up, l.Z) / k, V3(clamp(off, -0.9, 0.9) * x, heel + tip, 0) }
+	end
+	return { at = at, lf = feet[1][1], rf = feet[2][1], lt = feet[1][2], rt = feet[2][2], q = q, n = n, sway = (if step % 2 == 1 then -1 else 1) * sin(pi * w), bob = sin(pi * w) }
+end
+return Steps

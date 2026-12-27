@@ -4150,6 +4150,32 @@
 ],
 "id": 76160445510733
 },
+"kit_doze": {
+"colors": [
+"FF9DB8",
+"E8708F",
+"F8FCFF",
+"D3E6FC",
+"A9C6EC",
+"C98A4B",
+"A66A33",
+"FFE3B5",
+"3E2A3E",
+"EE3F52",
+"AE264C",
+"FFC53A",
+"F08A24",
+"FFFFFF",
+"5BC0EB",
+"7BD36A",
+"A9653A",
+"CF8D4E",
+"EAD09A",
+"CFF3FF",
+"6FC3F2"
+],
+"id": 101598699247366
+},
 "lock_pine:normal": {
 "colors": [
 "FFB422",

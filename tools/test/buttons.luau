@@ -3716,6 +3716,52 @@ local function places_()
 end
 
 ---------------------------------------------------------------------------
+-- 12б. Остальные места лагеря (Client/Place): кнопка у вещи, камера, прыжок, свободное тело
+---------------------------------------------------------------------------
+local function spots_()
+	local Place, Marks = C.mod("Place"), server.require(RS.Shared.Places)
+	local World_ = server.require(G.Places)
+	local root = player.Character.HumanoidRootPart
+	data.Settings.g_done = true
+	sync()
+	check("места: построились после входа", till(function() return Place.ready end, 15))
+	local function ask()
+		local layer = C.gui:FindFirstChild("YardAsk")
+		local o = layer and layer:FindFirstChild("PetHim", true)
+		for _, b in if o then { o, table.unpack(o:GetDescendants()) } else {} do
+			if C.made[b] and layer:FindFirstChildWhichIsA("Frame").Visible then return b end
+		end
+		return nil
+	end
+	local function stand(at)
+		if WS.CurrentCamera.CameraType == Enum.CameraType.Scriptable then return end
+		root.Anchored = true
+		root.CFrame = CFrame.new(at) * CFrame.Angles(0, 1, 0)
+		root.Anchored = false
+		WS.CurrentCamera.CFrame = CFrame.lookAt(at + Vector3.new(4, 8, 14), at)
+	end
+	local function kind() local m = Marks.read(player:GetAttribute("Place")) return m and m.kind end
+	local function free() return till(function() return kind() == nil and not root.Anchored and WS.CurrentCamera.CameraType == Enum.CameraType.Custom end, 5) end
+	-- Спящий йети
+	local Doze = server.require(RS.Shared.Doze)
+	local by = Doze.AT * Vector3.new(6, 3, -30)
+	tap("йети: пощекотать", till(function() stand(by) return ask() end, 6), function() return kind() == "tickle" end)
+	check("йети: камера у пяток", till(function() return WS.CurrentCamera.CameraType == Enum.CameraType.Scriptable end))
+	check("йети: пока щекочет, кнопки нет", till(function() return ask() == nil end))
+	check("йети: смех растёт", till(function() local s = Doze.read(WS:GetAttribute("Doze")) return Doze.level(s, WS:GetServerTimeNow()) > 0.1 end, 6), WS:GetAttribute("Doze"))
+	Place.jump()
+	check("йети: ушёл прыжком", free(), player:GetAttribute("Place"))
+	World_.roll = function() return 0.1 end
+	tap("йети: снова", till(function() stand(by) return ask() end, 6), function() return kind() == "tickle" end)
+	check("йети: сгрёб", till(function() return kind() == "held" end, 16), player:GetAttribute("Place"))
+	task.wait(3.4)
+	check("йети: вертится и выбирается", till(function() Place.jump() task.wait(0.35) return kind() == "flung" end, 14), WS:GetAttribute("Doze"))
+	check("йети: свободен", free(), player:GetAttribute("Place"))
+	World_.roll = function() return math.random() end
+	check("места: кнопки лагеря на месте", till(function() return find(L.t("go"), C.gui.Camp) end), screenNow())
+end
+
+---------------------------------------------------------------------------
 -- 13. Есть ли в коде кнопка, которую проверка не видела или не нажала
 ---------------------------------------------------------------------------
 local places, pressed, count = {}, {}, 0
@@ -3741,6 +3787,8 @@ local ok, err = pcall(function()
 		yard()
 	elseif HALF == 9 then
 		places_()
+	elseif HALF == 10 then
+		spots_()
 	elseif HALF == 5 then
 		data.Settings.g_done = true -- обучение в лагере пройдено: без этого кнопка зелий спрятана
 		sync()

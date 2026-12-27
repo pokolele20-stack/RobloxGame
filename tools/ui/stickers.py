@@ -7,12 +7,12 @@ root = pathlib.Path(__file__).resolve().parents[2]; ST = root / 'out/ui/st'; ST.
 pets = re.findall(r'^add\("(\w+)"', (root / 'src/shared/PetData.luau').read_text(), re.M)
 sleds = [p.stem for p in sorted((root / 'assets/rbxm').glob('sled_*.rbxm'))]
 eggs = [p.stem for p in sorted((root / 'assets/rbxm').glob('egg_*.rbxm'))]
-THINGS = {'lake_fish': 64, 'lake_hands': 8, 'nest': 0, 'coin': 20, 'treat': 14, 'tuft': 14, 'sign': 14, 'potion_speed': 14, 'potion_coins': 14, 'potion_luck': 14, 'chest': 30, 'podium': 14, 'flag_gold': 0, 'stall': 24, 'garage': 24, 'mill_1': 34, 'mill_2': 34, 'mill_3': 34, 'mill_4': 34, 'campfire': 0, 'lantern': 0, 'cabin': 24}
+THINGS = {'doze_feather': 30, 'doze_bear': 20, 'lake_fish': 64, 'lake_hands': 8, 'nest': 0, 'coin': 20, 'treat': 14, 'tuft': 14, 'sign': 14, 'potion_speed': 14, 'potion_coins': 14, 'potion_luck': 14, 'chest': 30, 'podium': 14, 'flag_gold': 0, 'stall': 24, 'garage': 24, 'mill_1': 34, 'mill_2': 34, 'mill_3': 34, 'mill_4': 34, 'campfire': 0, 'lantern': 0, 'cabin': 24}
 GOODS = [g for g in 'SpeedX2 CoinsX2 PackLeader Vip Nests Magnet Drakkar Lucky StarterPack PhoenixPack TrackReroll Lasso TrainHour CoinsS CoinsM CoinsL Potions YetiEvent Revive SkipHatch Pull50 Pull100'.split()]
 # Миры: островок из дороги, большого предмета, предмета поменьше и камня. (роль, рост, x, z, поворот)
 WORLDS = {w: [('a', 15, -3.4, 3, 20), ('b', 10, 5, 2.5, -20), ('o1', 5.2, 3.4, -4.6, 10), ('bit1', 3.2, -4.6, -5, 0)] for w in 'snow pine crystal desert candy lava shroom space'.split()}
 # Вещи на кнопках мест лагеря. Кадра остальных в рабочей папке нет: python3 -I tools/ui/stickers.py render, потом python3 tools/ui/stickers.py places снимает только их и кладёт отдельным листом.
-PLACES = ['lake_fish', 'lake_hands']
+PLACES = ['lake_fish', 'lake_hands', 'doze_feather', 'doze_bear']
 LOOKS = ('normal', 'ice', 'gold', 'rainbow')
 names = [f'{p}.normal' for p in pets] + eggs + [n for n in THINGS if n not in PLACES] + sleds + GOODS + ['yeti_king.normal'] * ('yeti_king' not in pets) + [f'{p}.{k}' for k in LOOKS[1:] for p in pets] + [f'w_{w}' for w in WORLDS] + ['s_shield', 's_nitro', 's_power', 'big_bo', 'snow_mitt', 'snow_hero', 'snow_legs', 'forest_leshy.normal', 's_pan']
 names += PLACES

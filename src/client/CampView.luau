@@ -40,7 +40,7 @@ local Fx = require(script.Parent.Fx)
 local Sound = require(script.Parent.Sound)
 local World = require(script.Parent.World)
 
-local Camp = { places = {} :: { () -> () } } -- places: что бросить, когда игрок уходит из лагеря в заезд или на тренировку
+local Camp = { places = {} :: { () -> () }, yeti = nil :: Rig.Rig?, doze = false } -- places: что бросить, когда игрок уходит из лагеря в заезд или на тренировку. yeti и doze: король у пещеры и ведёт ли его Doze
 local folder = Instance.new("Folder")
 folder.Name = "Camp"
 
@@ -63,7 +63,7 @@ local thin: { Thin } = {} -- фонари, флаги, указатель, ко�
 local stations: { Station } = {}
 local lastX: { [Player]: number } = {}
 local yeti: Rig.Rig? = nil
-local YETI = CFrame.new(96, 0, -150) * CFrame.Angles(0, 2.5, 0)
+local YETI = require(Shared:WaitForChild("Doze")).AT
 local BELT = 1.5 -- шаг планок полотна
 local GATE = Path.START_Z + 62 -- ворота на дороге
 -- Настил по уровню дорожек. Краски темнее снега: площадку видно с любого конца лагеря.
@@ -1355,12 +1355,13 @@ function Camp.update(dt: number, inCamp: boolean)
 	local event = ((Workspace:GetAttribute("YetiEvent") :: number?) or 0) > now
 	if not yeti and Rig.exists("yeti_king") then
 		yeti = Rig.new("yeti_king", Rig.heightFor("yeti_king", 26), nil, "normal", "yeti_king")
+		Camp.yeti = yeti
 	end
 	slept = math.min(slept + dt, 0.1)
 	if yeti and Camp.film then
 		yeti:place(CFrame.new(0, -500, 0))
 		hidden = true
-	elseif yeti and (hidden or every(YETI.Position, 70, math.huge) > 0) then
+	elseif yeti and not Camp.doze and (hidden or every(YETI.Position, 70, math.huge) > 0) then
 		Animator.step(yeti, slept, YETI, if event then "roar" else "sleep", 0)
 		slept, hidden = 0, false
 	end

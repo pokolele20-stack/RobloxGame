@@ -31,8 +31,10 @@ local function meter(label, n, act, prep)
 end
 local function camera(i) WS.CurrentCamera.CFrame = CFrame.lookAt((State.campSpawn() * CFrame.new(0, 7, 15)).Position, (State.campSpawn() * CFrame.Angles(0, i or 0, 0) * CFrame.new(0, 0, -20)).Position) end
 local lake = Client:FindFirstChild("Lake") and mod("Lake") if lake then lake.init() end
-local clock_ = 5000 if lake then lake.now = function() return clock_ end end
-local function camp() clock_ += DT Camp.update(DT, true) if yards then yards.tick(DT) end if lake then local a = os.clock() lake.update(DT) ours += os.clock() - a end Rig.flush() if lake then local a = os.clock() lake.pose(DT) ours += os.clock() - a end end
+local place = Client:FindFirstChild("Place") and mod("Place") -- остальные места лагеря: в замере вместе с озером
+if place then for _, n in { "Doze" } do if Client:FindFirstChild(n) then mod(n).init() end end place.init() end
+local clock_ = 5000 if place then place.now = function() return clock_ end end if lake then lake.now = function() return clock_ end if place then lake.input = function() return Vector3.zero end place.input = lake.input end end
+local function camp() clock_ += DT Camp.update(DT, true) if yards then yards.tick(DT) end if lake then local a = os.clock() lake.update(DT) if place then place.update(DT) end ours += os.clock() - a end Rig.flush() if lake then local a = os.clock() lake.pose(DT) if place then place.pose(DT) end ours += os.clock() - a end end
 for _ = 1, 200 do camp() end
 root.CFrame = State.campSpawn() for _ = 1, 60 do frame(DT, true) end camera()
 meter("лагерь, один", 300, camp)
@@ -93,6 +95,27 @@ if lake then -- последним, чтобы лишние тела не пор
 	for i = 1, 200 do go() camp() end
 	meter("озеро, все восемь на льду", 600, camp, go)
 	say("  из них катающихся видно", (function() local n = 0 for _ in lake.all do n += 1 end return n end)())
+	if place then
+		local Marks = require(Shared.Places)
+		for _, p in env.players do p.attrs.Lake = nil end
+		-- Место, что заняли, кто: вид оттуда, где стоит игрок
+		local function busy(label, name, from, to, set, each)
+			for i, p in env.players do
+				local seat = set(i)
+				p.attrs.Place = seat and Marks.write({ place = name, kind = seat[1], at = clock_ - 3, a = seat[2] or 0, b = seat[3] or 0 }) or nil
+				p.Character.HumanoidRootPart.CFrame = CFrame.new(from + Vector3.new(i * 2 - 8, 0, 4))
+			end
+			local function look() if each then each() end WS.CurrentCamera.CFrame = CFrame.lookAt(from + Vector3.new(0, 6, 8), to) end
+			for i = 1, 200 do look() camp() end
+			meter(label, 600, camp, look)
+			for _, p in env.players do p.attrs.Place = nil end
+		end
+		if Client:FindFirstChild("Doze") then
+			local D = require(Shared.Doze)
+			busy("йети, четверо щекочут, четверо смотрят", "doze", D.AT * Vector3.new(6, 3, -40), D.AT * Vector3.new(0, 6, 0), function(i) return i <= 4 and { "tickle", i } end, function() WS:SetAttribute("Doze", D.write({ kind = "calm", at = clock_, from = clock_, level = 0.6, rate = 0, who = 0, spot = 0 })) end)
+			WS:SetAttribute("Doze", nil)
+		end
+	end
 	for p, c in hold do p.attrs.Lake = nil p.Character:Destroy() p.Character = c end
 	for _ = 1, 30 do camp() end
 end
