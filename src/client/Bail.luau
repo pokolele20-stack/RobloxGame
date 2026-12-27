@@ -381,7 +381,7 @@ local function hat(road: CFrame)
 		local at = head * CFrame.new(c.at) * A(0, c.turn, 0)
 		if kind == "blow" and late > 0.04 then
 			local u = late - 0.04
-			at = CFrame.new(road.Rotation * V3(-2 * i, 9 - 14 * u, -34) * u) * at * A(-9 * u, 0, 4 * u)
+			at = CFrame.new(road.Rotation * V3((-16 - 4 * i) * side, 17 - 22 * u, -7) * u) * at * A(-9 * u, 0, 4 * u)
 		end
 		c.part.CFrame = at * CFrame.new(c.mid)
 	end
