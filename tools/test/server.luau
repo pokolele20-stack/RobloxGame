@@ -119,6 +119,9 @@ local function heat() for _, kind in { "bad", "fast", "rate", "revive", "gift", 
 
 local r = call("Run.Start")
 check("первый старт — погоня", r.ok and r.data.intro, r.code)
+Runs.leave(player) -- новичок вышел посреди начала
+check("вышел из начала: награды нет, прогресс цел", not data.Intro and data.Runs == 0 and #data.Nests == 0 and r.data.stats ~= nil, data.Runs)
+r = call("Run.Start") check("вернулся: начало идёт снова", r.ok and r.data.intro, r.code)
 r = call("Run.Finish", 1, EMPTY)
 check("финиш погони: 100 монет и яйцо", r.ok and r.data.coins == 100 and #data.Nests == 1, r.code)
 check("первое яйцо через 5 секунд", data.Nests[1].at - os.time() <= 5)

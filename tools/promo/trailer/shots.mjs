@@ -19,9 +19,9 @@ const OWN = CUT && !['bo', ...Object.keys(TT), ...Object.keys(PETS), ...Object.k
 export const PLAY = OWN?.PLAY || {}, TEXT = OWN?.SAY || [], COVER = OWN?.COVER;
 const ONE = [
   // --- крючок
-  { id: 'eye', clip: 'lair', beats: 2, t: [.36, 1.15], k: [[0, 1.5], [1, .7]], cam: (q, u) => { const e = q.bone('yeti_king', 'Head', -1.84, -.43, -5.6), b = mix(1.15, .5, out(u)); return { eye: e.clone().add(L(q, -3.2 * b, -1.0 * b, -6.6 * b).sub(L(q, 0, 0, 0))), at: e, fov: 40 }; }, look: { vig: .7 } },
+  { id: 'eye', clip: 'lair', beats: 2, t: [.5, 1.29], k: [[0, 1.5], [1, .7]], cam: (q, u) => { const e = q.bone('yeti_king', 'Head', -1.84, -.43, -5.6), b = mix(1.15, .5, out(u)); return { eye: e.clone().add(L(q, -3.2 * b, -1.0 * b, -6.6 * b).sub(L(q, 0, 0, 0))), at: e, fov: 40 }; }, look: { vig: .7 } },
   { id: 'over', clip: 'start', beats: 2, t: [.6, 1.02], k: [[0, 1.3], [.45, .6], [1, 1.2]], cam: (q, u) => { const h = q.bone('yeti_king', 'Chest'); return { eye: q.V(15, 1.8, -206), at: q.V(h.x * .6, Math.max(11, h.y + 2), h.z), fov: mix(36, 76, u), roll: .12 * (1 - u) }; }, jolt: [[.69, 2]], sun: [.6, .5] },
-  { id: 'maw', clip: 'lair', beats: 2, t: [3.0, 4.05], cam: (q, u) => { const m = q.bone('yeti_king', 'Jaw', 0, 1, -3), b = mix(1, .1, into(u)); return { eye: m.clone().add(L(q, 17 * b * (1 - u), (3 - 11 * (1 - u)) * b, -31 * b).sub(L(q, 0, 0, 0))), at: m, fov: mix(48, 80, into(u)), roll: mix(.12, 0, u) }; }, fade: u => ease((u - .84) / .16) },
+  { id: 'maw', clip: 'lair', beats: 2, t: [3.35, 4.4], cam: (q, u) => { const m = q.bone('yeti_king', 'Jaw', 0, 1, -3), b = mix(1, .1, into(u)); return { eye: m.clone().add(L(q, 17 * b * (1 - u), (3 - 11 * (1 - u)) * b, -31 * b).sub(L(q, 0, 0, 0))), at: m, fov: mix(48, 80, into(u)), roll: mix(.12, 0, u) }; }, fade: u => ease((u - .84) / .16) },
   // --- вылупление
   // Удары льва по часам дубля: .4 .8 2.6 3.4 5 5.3, лапа 3,95, взрыв 6,76, лапы на полу 7,9, глаза открылись 9,93, рёв 11. Дракон: вдох 1,2, огонь 2,36.
   { id: 'egg1', clip: 'eggsun_lion', beats: 2, t: [.4, 1.18], home: EGGHOME, sun: [.5, .7], clean: 1, puff: .6, cam: (q, u) => ({ eye: E(q, mix(5, -5.4, ease(u * 1.15)), mix(.6, 2.4, ease(u)), mix(9, 6.4, ease(u))), at: E(q, 0, mix(3.5, 3.3, u), 0), fov: 58, roll: mix(.1, -.08, ease(u)) }), jolt: [[0, .8], [.5, 1.2]] },

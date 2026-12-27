@@ -49,6 +49,12 @@ local PairView = require(script.Parent.PairView)
 local PairTape = require(script.Parent.PairTape)
 local Pan = require(script.Parent.Pan)
 local Sway = require(script.Parent.Sway)
+local Kit = require(script.Parent.IntroKit)
+local Camp = require(script.Parent.CampView)
+local IntroFall = require(script.Parent.IntroFall)
+local IntroHome = require(script.Parent.IntroHome)
+local Screen = require(script.Parent.IntroScreen)
+local Plots = require(Shared:WaitForChild("Plots"))
 local Swap = require(script.Parent.Swap)
 local DuelRider = require(script.Parent.DuelRider)
 local Trace = require(script.Parent.Trace)
@@ -56,7 +62,7 @@ local Frost = require(script.Parent.Frost)
 
 local RunView = { active = false }
 
-type Phase = "off" | "start" | "ride" | "caught" | "saved" | "waiting" | "won" | "gate" | "hop" -- hop: каюр спрыгнул, сани едут без него
+type Phase = "off" | "start" | "ride" | "caught" | "saved" | "waiting" | "gate" | "hop" | "fall" | "home" -- fall, home: конец первой погони (IntroFall, IntroHome); hop: каюр спрыгнул, сани едут без него
 local phase: Phase = "off"
 local clock = 0
 local sim: Sim.State? = nil
@@ -91,6 +97,10 @@ local wild: Beastie? = nil
 local rider: Humanoid? = nil -- кто посажен в сани
 local me: DuelRider.Rider? = nil -- его дублёр: его и видно в санях
 local lurch, hug = Sway.body(), 0
+local dress: any = nil -- шапка и шарф из начала игры
+local worn: any = nil -- они же на самом персонаже: приехал в них и ходит до следующего заезда
+local finale: any = nil -- сцена конца первой погони
+local rest: any = nil -- её последние секунды, когда игрок уже ходит сам
 
 local function character(): (BasePart?, Humanoid?)
 	local char = Env.player.Character
@@ -143,7 +153,7 @@ local function drive(dt: number, s: Sim.State)
 	elseif r then
 		hug += ((if phase == "caught" or phase == "waiting" or phase == "saved" then 1 else 0) - hug) * (1 - math.exp(-dt * 9))
 		Sway.hide(1)
-		Sway.driver(r, lurch, dt, s, party, { pose = Halt.driver(Guard.halt), at = Halt.seat(Guard.halt), hug = hug, calm = phase == "won" or phase == "gate" })
+		Sway.driver(r, lurch, dt, s, party, { pose = Halt.driver(Guard.halt), at = Halt.seat(Guard.halt), hug = hug, calm = phase == "gate" })
 	end
 end
 
@@ -245,6 +255,10 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	-- home: из какого мира едем, open: последний открытый, calm: великаны новичка не трогают. learn: чего игрок (или каюр, если это пассажир) ещё не знает.
 	-- pair: сани на двоих. У пассажира упряжка и дорога чужие.
 	local guest = pair ~= nil and not pair.drive
+	if worn then
+		Kit.undress(worn)
+		worn = nil
+	end
 	local start = home or 1
 	local s = Sim.new(seed, stats, intro, done, start, open, calm, learn)
 	sim = s
@@ -255,12 +269,7 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	-- Первый заезд везёт взятая взаймы легендарная упряжка: видно, к чему идти.
 	party = crew or Party.new(Party.parse(if intro then HERO_TEAM elseif guest then (pair :: any).team else Env.player:GetAttribute("Team") :: string?), if intro then "sled_husky" elseif guest then (pair :: any).sled or "sled_start" else (Env.player:GetAttribute("Sled") :: string?) or "sled_start");
 	(party :: any).loud = true
-	local top = 0
-	for _, p in party.pets do
-		top = math.max(top, p.rig.height)
-	end
-	local big, long = math.clamp((top - 7) / 7, 0, 1), math.clamp(((party :: any).length - 40) / 110, 0, 1)
-	tall, away = 14 * big + 15 * long, 9 * big + 14 * long
+	tall, away = (party :: any):view()
 	local event = not intro and ((Workspace:GetAttribute("YetiEvent") :: number?) or 0) > Workspace:GetServerTimeNow()
 	bigger = if event then 1.25 else 1
 	Guard.spawn(start, bigger)
@@ -295,8 +304,132 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	Trace.begin(party, Guard.rig, start, stats.cruise)
 	Frost.begin(party, start)
 	Hud.runStart(sim :: any, intro)
-	Sound.play("roar")
+	if not intro then
+		Sound.play("roar")
+	end
 	Sound.music("run")
+end
+
+-- Начало игры привезло сани сюда на ходу: заезд продолжает с того же места, без выхода хранителя.
+function RunView.join(l: any)
+	local s = sim :: Sim.State
+	s.d, s.x, s.v = l.d, l.x, l.v
+	phase, dress = "ride", l.dress
+	Guard.join(l.beast.lead, l.beast.x, if l.x < 0 then 1 else -1)
+	Lessons.know("steer")
+	local cam = Env.camera()
+	glide = { t = 0, from = cam.CFrame, fov = cam.FieldOfView }
+	Hud.riding(false)
+	Controls.read()
+end
+
+local function undress()
+	if dress then
+		Kit.undress(dress)
+		dress = nil
+	end
+end
+
+-- Шапка и шарф на живом персонаже. Конец шарфа отстаёт от бега.
+local wind = Vector3.zero
+local function walk(dt: number)
+	local char = Env.player.Character
+	local root, head = character(), char and char:FindFirstChild("Head")
+	if not root or not head then
+		Kit.undress(worn)
+		worn = nil
+		return
+	end
+	wind = wind:Lerp(root.AssemblyLinearVelocity * -0.11, 1 - math.exp(-dt * 7))
+	Kit.wear(worn, { model = char, root = root } :: any, root.CFrame * Vector3.new(0.3, -0.2, 0.8) + wind, Vector3.new(0, -0.1, 0), nil, 0.1 * wind.Magnitude)
+	Kit.fade(worn, (head :: BasePart).LocalTransparencyModifier) -- вид из глаз: шапка уходит вместе с головой
+end
+
+-- Конец первой погони: от трамплина до гнезда. Отсюда сани ведёт сцена, от игрока ей нужны только нажатия.
+local function plunge(s: Sim.State)
+	phase = "fall"
+	Lessons.reset()
+	Hud.film(true)
+	Screen.open(function()
+		RunView.hurry()
+	end)
+	flight, s.nitro, s.boost = false, 0, 0
+	party:setFire(false)
+	TrackView.open(IntroFall.FROM - 20, IntroFall.FROM + 600)
+	local who = me and (me :: any).d
+	finale = IntroFall.new({ party = party, who = who, dress = dress, s = s, beast = { x = Guard.x, lead = Guard.lead } })
+	Guard.clear()
+end
+local function arrive()
+	local old = finale
+	phase = "home"
+	TrackView.clear()
+	HillView.clear()
+	World.zone(1)
+	finale = IntroHome.new({ party = party, who = old.who, dress = dress, nest = Camp.hearth((Env.player:GetAttribute("Plot") :: number?) or 1) })
+	IntroFall.destroy(old)
+end
+-- Яйцо в гнезде, игрок стоит перед ним: погони больше нет, дальше он ходит сам.
+local paid, won = false, 0
+local function settle()
+	local home = finale
+	local at: CFrame = CFrame.new(home.spot) * home.stand.Rotation
+	Screen.close()
+	finale, party, rest = nil, nil, home -- сани и снег убирает сцена, когда на них никто не смотрит
+	worn, dress = dress, nil
+	RunView.stop()
+	local root = character()
+	if root then
+		local _, look = at:ToEulerAnglesYXZ()
+		root.CFrame = CFrame.new(at.Position + Vector3.new(0, 3.2, 0)) * CFrame.Angles(0, look, 0)
+		root.AssemblyLinearVelocity = Vector3.zero
+	end
+	Hud.earn(won)
+end
+-- Пропуск: из пропасти сразу домой, из дома к гнезду.
+function RunView.hurry()
+	if phase == "fall" then
+		finale.done = true
+	elseif phase == "home" then
+		finale.t = math.max(finale.t, finale.roll + finale.set)
+	end
+end
+local function act(dt: number)
+	local s = sim :: Sim.State
+	local over
+	if phase == "fall" then
+		local asks = IntroFall.asks(finale)
+		if asks and Controls.tap then
+			IntroFall.press(finale)
+		end
+		Controls.tap = false
+		Screen.ask(if asks then "tap" else nil, L.t("intro_pull"))
+		Screen.nudge(finale.idle > 1.2)
+		over = IntroFall.step(finale, dt)
+		TrackView.update(s.d, s.t, dt, s, party.front)
+		Screen.white(IntroFall.white)
+		if over then
+			arrive()
+		end
+	else
+		over = IntroHome.step(finale, dt)
+		Screen.white(IntroHome.white)
+		if not paid and finale.t > finale.roll + finale.set then
+			paid = true
+			task.spawn(function()
+				local r = Net.Request("Run.Finish", Tape.cut(tape, s))
+				won = if r.ok then r.data.coins else 0
+			end)
+		end
+		if over then
+			paid = false
+			settle()
+			return
+		end
+	end
+	local cam = Env.camera()
+	cam.CFrame *= Fx.shakeOffset(dt)
+	hold(CFrame.new(0, -60, 120), Vector3.zero) -- игрока играет дублёр
 end
 
 local function stop()
@@ -304,6 +437,12 @@ local function stop()
 	Dive.clear() -- раньше, чем исчезнет дублёр друга: сцена возвращает его в мир
 	Hop.clear()
 	PairView.finish()
+	undress()
+	if finale then -- вышли посреди сцены
+		(if finale.roll then IntroHome else IntroFall).destroy(finale)
+		finale = nil
+		Screen.close()
+	end
 	if me then
 		DuelRider.destroy(me)
 		me = nil
@@ -387,7 +526,7 @@ local function finish()
 		return
 	end
 	ending = true
-	if phase ~= "won" and phase ~= "gate" and phase ~= "hop" and phase ~= "saved" and not Hop.on() then
+	if phase ~= "gate" and phase ~= "hop" and phase ~= "saved" and not Hop.on() then
 		phase = "waiting"
 	end
 	local loan = PairView.active and PairView.loan
@@ -803,18 +942,6 @@ local function react(s: Sim.State, events: { Sim.Event })
 			film = GateFilm.shut(e.value :: number, s, party)
 			film.ended = ended
 			Hud.film(true)
-		elseif e.kind == "finish" then
-			-- Ушёл от йети: упряжка докатывается, он отстаёт. Лист итога приходит, когда это уже видно.
-			phase = "won"
-			flight, s.nitro, s.boost = false, 0, 0
-			Lessons.reset()
-			TrackView.open(s.d, s.d + 220)
-			Sound.play("win")
-			Hud.pop(L.t("saved"))
-			for side = -1, 1, 2 do
-				Fx.burst(Path.frame(s.d + 45, side * 20, 8), 40, { color = Color3.fromHex("FFE04A"), color2 = Color3.fromHex("FF6BF2"), size = 2.6, life = 1.2, speed = 60, gravity = 40 })
-			end
-			task.delay(1.1, finish)
 		end
 	end
 end
@@ -1046,10 +1173,29 @@ local function hand(s: Sim.State)
 end
 
 function RunView.update(dt: number)
+	if rest then
+		if rest.egg and Camp.nested() then
+			IntroHome.give(rest)
+		end
+		if IntroHome.tail(rest, dt) then
+			rest = nil
+		end
+	end
+	if worn then
+		walk(dt)
+	end
 	if phase == "off" or not sim then
 		return
 	end
 	local s = sim :: Sim.State
+	if phase == "fall" or phase == "home" then
+		act(dt)
+		return
+	elseif s.intro and phase == "ride" and s.d > IntroFall.FROM then
+		plunge(s)
+		act(dt)
+		return
+	end
 	if takeover and not PairView.drive and not Swap.flying() and PairTape.part(PairView.reel) >= takeover then
 		assume(s)
 	end
@@ -1204,12 +1350,6 @@ function RunView.update(dt: number)
 		elseif s.lead < 42 or Giants.busy(1.7) then
 			mood = "panic"
 		end
-	elseif phase == "won" then
-		-- Эту погоню сервер не проигрывает, поэтому сани можно докатить здесь.
-		s.d += s.v * dt
-		s.v *= math.exp(-dt * 0.7)
-		s.vx, s.y = s.vx * math.exp(-dt * 6), s.y * math.exp(-dt * 7)
-		s.lead += 45 * dt
 	elseif phase == "hop" then
 		-- Лента кончилась: упряжка без каюра просто бежит дальше.
 		s.d += s.v * dt
@@ -1284,7 +1424,11 @@ function RunView.update(dt: number)
 	end
 	Alive.home = party.frame -- сюда летит собранное
 	drive(dt, s)
-	ridden(if phase == "ride" or phase == "won" or phase == "gate" or phase == "hop" then party.frame.LookVector * s.v else Vector3.zero)
+	if dress and me then -- шарф стелется по ветру
+		local neck = party:seatFrame() * Vector3.new(0, 3.2, 0)
+		Kit.wear(dress, me.d, neck + party.frame.Rotation * Vector3.new(0.5 + 0.3 * math.sin(clock * 7), 0.4 + 0.3 * math.sin(clock * 9), 4), Vector3.new(0, 0.6, 0), nil, 0.3)
+	end
+	ridden(if phase == "ride" or phase == "gate" or phase == "hop" then party.frame.LookVector * s.v else Vector3.zero)
 
 	if tail > 0 then
 		tail -= real
@@ -1298,12 +1442,12 @@ function RunView.update(dt: number)
 			Rescue.clear()
 			Dive.clear()
 		end
-	elseif phase == "start" or phase == "ride" or phase == "won" or phase == "gate" or phase == "hop" then
+	elseif phase == "start" or phase == "ride" or phase == "gate" or phase == "hop" then
 		local taken = Giants.side()
 		if taken then
 			Guard.side = -taken -- хранитель обходит великана с другой стороны дороги и держится дальше
 		end
-		Guard.calm = Lessons.busy() or Giants.busy(1.8) or phase == "won"
+		Guard.calm = Lessons.busy() or Giants.busy(1.8)
 		-- Выход хранителя идёт с обычной скоростью, даже когда сани замедлены.
 		Guard.chase(if enterAt >= 0 and clock - enterAt < TURN + Guard.pre then real else dt, s, phase == "start", if film then film.hold elseif phase == "hop" then Hop.hold() elseif gate then Zones.list[gate].start - 34 else nil)
 	end

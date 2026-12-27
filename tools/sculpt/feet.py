@@ -8,9 +8,10 @@ WAYS = [(0, -1, 0)] + [(sin(e) * sin(k * pi / 6), -cos(e), sin(e) * cos(k * pi /
 
 def ground(view, d):
     names = list(view['bones']); nodes = d['nodes']; H = d['size'][1]; own = {n: [] for n in names}; feet, low = {}, {}
+    fist = [next((k for k, c in enumerate(names) if n.startswith('Fingers') and c == 'Arm' + n.rstrip('0123456789')[-1] + '3'), i) if d.get('gait') == 'ape' else i for i, n in enumerate(names)]  # кто бежит на кулаках, у того пальцы это часть опоры
     for m in view['meshes'].values():
         for i in range(len(m['p']) // 3):
-            w, b = max(zip(m['w'][i * 4:i * 4 + 4], m['b'][i * 4:i * 4 + 4])); a = view['bones'][names[b]]; own[names[b]].append([m['p'][i * 3 + k] - a[k] for k in range(3)])
+            w, b = max(zip(m['w'][i * 4:i * 4 + 4], m['b'][i * 4:i * 4 + 4])); b = fist[b]; a = view['bones'][names[b]]; own[names[b]].append([m['p'][i * 3 + k] - a[k] for k in range(3)])
     for n, P in own.items():
         a = view['bones'][n]
         if not P or (min(p[1] for p in P) + a[1] > H * .5 and not n.startswith(('Tail', 'Fluke', 'Arm'))): continue  # хвост на бегу опускается, руки с когтями в приседе

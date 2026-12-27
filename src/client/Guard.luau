@@ -281,6 +281,12 @@ function Guard.spawn(index: number, big: number, lead: number?, open: boolean?)
 	end
 end
 
+-- Уже бежит: его привела сюда сцена. x: где он поперёк дороги, side: с какой стороны от саней держится.
+function Guard.join(lead: number, x: number, side: number)
+	enter, begun, landed = 99, true, true
+	Guard.lead, Guard.x, Guard.side, sway = lead, x, side, 0
+end
+
 function Guard.roar(seconds: number)
 	roar = seconds
 end

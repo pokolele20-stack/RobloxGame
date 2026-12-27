@@ -539,7 +539,7 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 			up += 4 * u * (1 - u) * 1.5 * jolt.power
 			turn -= spring(t, 9, 4) * 0.3 * jolt.side * jolt.power
 		end
-		local petAt = Path.frame(ahead, px, up) * CFrame.Angles(0, turn, 0)
+		local petAt = Path.frame(ahead, px, up + (p.lift or 0)) * CFrame.Angles(0, turn, 0) -- lift: в сцене натянутая постромка приподняла зверя
 		if self.tug then
 			local k = spring(self.tug - (#self.lines - p.row) * 0.04, 11, 4.5)
 			petAt *= CFrame.new(0, 0, 1.1 * k) * CFrame.Angles(0.2 * k, 0, 0)
@@ -564,6 +564,10 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 			Fx.short(p.trail, p.tail + 1, v)
 		end
 	end
+	self:bind()
+end
+-- Верёвки по тому, где сейчас сани и груди зверей.
+function Party.bind(self: any)
 	-- Общая верёвка идёт от саней посередине через все ряды. От неё к каждому из пары своя, впереди идущий один привязан прямо к ней.
 	local from = (self.frame * CFrame.new(0, self.tow[1], -self.sled.size.Z / 2 + self.tow[2])).Position
 	local i = 1
@@ -594,6 +598,12 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	end
 end
 
+-- Сцена сама ведёт зверя: ставит его и помнит, где у него грудь.
+function Party.lead(p: any, dt: number, at: CFrame, mood: Animator.Mood, v: number)
+	Animator.step(p.rig, dt, at, mood, v)
+	p.neck = chest(p.rig).Position
+end
+
 function Party.seatFrame(self: any): CFrame
 	return self.frame * CFrame.new(self.seat)
 end
@@ -601,6 +611,15 @@ function Party.hindFrame(self: any): CFrame
 	return self.frame * CFrame.new(self.hind)
 end
 
+-- На сколько камера заезда поднята и отодвинута: звери растут с уровнем, и дорогу за ними иначе не видно.
+function Party.view(self: any): (number, number)
+	local top = 0
+	for _, p in self.pets do
+		top = math.max(top, p.rig.height)
+	end
+	local big, long = math.clamp((top - 7) / 7, 0, 1), math.clamp((self.length - 40) / 110, 0, 1)
+	return 14 * big + 15 * long, 9 * big + 14 * long
+end
 function Party.destroy(self: any)
 	self.sled:destroy()
 	if self.loot then
