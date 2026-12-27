@@ -12,7 +12,7 @@ function Screen.open(skip: () -> ()): Frame
 	Screen.close()
 	frame = Ui.screen("Film", 40)
 	snow = Ui.new("Frame", { BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 1, BorderSizePixel = 0, AnchorPoint = V2(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1.4, 1.4) }, frame)
-	line = Ui.text(frame, "", UDim2.fromScale(0.5, 0.88), UDim2.fromScale(0.8, 0.09), 44, { over = true, anchor = V2(0.5, 1) })
+	line = Ui.text(frame, "", UDim2.new(0.5, 0, 1, -128), UDim2.fromScale(0.8, 0.09), 44, { over = true, anchor = V2(0.5, 1) })
 	Ui.button(frame, L.t("skip"), UDim2.new(1, -20, 1, -5), UDim2.fromOffset(Ui.wide(L.t("skip"), 28) + 64, 58), Ui.C.slate, skip, { anchor = V2(1, 1), px = 28 })
 	return frame
 end

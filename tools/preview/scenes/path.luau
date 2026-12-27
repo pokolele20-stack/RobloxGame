@@ -29,6 +29,8 @@ local n = 0
 local function snapshot(name, what)
 	n += 1
 	if what == "gui" then signs:ClearAllChildren() else drawSigns() end
+	local half = string.match(arg, "half(%d)") -- ответ облака не больше 4 МБ: half1, half2, half3 по шесть кадров
+	if half and math.ceil(n / 6) ~= tonumber(half) then return end
 	plain(`p{part}{tail}_{string.format("%02d", n)}_{name}`, what)
 end
 local Sim = require(Shared.Sim)
@@ -69,7 +71,7 @@ local function step(sec, live) for _ = 1, math.max(1, math.floor(sec * 30 + 0.5)
 if part == 1 then
 	pose("sit")
 	local at = 0
-	for _, want in { 0.3, 2.2, 3.9, 5.5, 9, 13, 19, 23, 25, 27.8, 30, 32, 34.6, 37.6, 39, 41 } do while at < want do step(0.5) task.wait() at += 0.5 end snapshot("film" .. math.floor(want * 100)) end
+	for _, want in { 0.3, 2.2, 3.9, 5.5, 9, 13, 19, 23, 25, 27.8, 30, 32, 34.6, 37.6, 39, 41, 43.4, 45 } do while at < want do step(0.5) task.wait() at += 0.5 end snapshot("film" .. math.floor(want * 100)) end
 elseif part == 2 then
 	pose("sit")
 	mod("Intro").skip() mod("Intro").skip() step(1.4)
