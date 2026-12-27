@@ -5,7 +5,7 @@
 -- _tall, _low, _old (R6), _anim (AnimationConstraint), _gear (шляпа и рюкзак): тело обоих.
 -- _big: в упряжке самые крупные.
 -- _lag40: дорога 0,40 с в одну сторону.
--- bail_..._roll, _belly, _back: какой из трёх уходов.
+-- bail_..._roll, _belly, _back: какой из трёх уходов. _x20, _x-20: сани у края дороги.
 -- drive: сцена и старт у каюра. film: сцена у пассажира. shots: броски. stun: пятый удар подряд. catch: поимка и Бо. wild: дикий зверь впереди. seat: сани сбоку.
 local arg = string.split("--ARG", "_")
 if not snap then local Sim = require(game.ReplicatedStorage.Shared.Sim) local old = Sim.new Sim.new = function(...) s = old(...) return s end end
@@ -269,7 +269,8 @@ elseif what == "bail" then
 	hold = if near then 14 else 70
 	ride(if guest or table.find(arg, "two") then true else nil)
 	-- Рядом с воротами, обрывом и великаном спрыгнуть нельзя: ждёт, когда можно.
-	local function till() for k = 1, 900 do if Hop.on() then break end feed() if not tape[1] then Hud.bail_() end step() if k % 12 == 0 then task.wait() end end end
+	local X = nil for _, a in arg do X = tonumber(string.match(a, "^x(%-?%d+)$")) or X end
+	local function till() for k = 1, 900 do if Hop.on() then break end if X then s.x = X end feed() if not tape[1] then Hud.bail_() end step() if k % 12 == 0 then task.wait() end end end
 	go(9)
 	if table.find(arg, "gui") then
 		-- shoot.sh pair:bail_1_start_gui[_phone][_ru]: кнопка на экране заезда и она же с вопросом.
