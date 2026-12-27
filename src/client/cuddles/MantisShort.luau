@@ -148,15 +148,15 @@ local gaze: any = {
 	Chest = { { 0, 0 }, { 1.2, 0.1 }, { FLOP - 0.2, 0.1 }, { FLOP + 0.1, -0.7 }, { FLOP + 0.35, -0.95 }, { UPP - 0.15, -0.9 }, { UPP + 0.2, -0.05 }, { 7, 0 } },
 	Head = { { 0, 0 }, { 1.0, 0.05 }, { WIDE, 0.1 }, { CROSS, 0.05 }, { FLOP - 0.1, 0.35 }, { FLOP + 0.15, -0.7 }, { FLOP + 0.35, -0.35, 0, 0.2 }, { FLOP + 0.7, -0.5, 0, -0.2 }, { UPP - 0.1, -0.5 }, { UPP + 0.25, -0.15 }, { 7, 0 } },
 	Spine2 = { { 0, 0 }, { FLOP, 0 }, { FLOP + 0.2, 0.2 }, { UPP, 0.2 }, { UPP + 0.3, 0 }, { 7, 0 } },
-	Spine4 = { { 0, 0 }, { FLOP - 0.1, 0.1 }, { FLOP + 0.1, 0.9 }, { UPP, 0.9 }, { UPP + 0.3, 0 }, { 7, 0 } },
+	Spine4 = { { 0, 0 }, { FLOP - 0.3, 0.1 }, { FLOP - 0.08, 1.25 }, { UPP, 1.25 }, { UPP + 0.3, 0 }, { 7, 0 } },
 }
 claws(gaze, { { 0, REST, REST }, { 0.9, SHY, SHY }, { SPIN, SHY, SHY }, { FLOP - 0.2, REST, REST }, { FLOP + 0.15, FOLD, FOLD }, { UPP - 0.2, FOLD, FOLD }, { UPP + 0.25, GUARD, GUARD }, { 7, GUARD, GUARD } })
 local ALOFT = 2.65 -- середина тела над снегом, когда лежит на спине
 local LOOK: Cuddle.Way = {
 	id = "prism_mantis", long = 6, come = 0.7, of = OF, spot = V3(-0.5, -18, 0), quick = { { FLOP - 0.35, FLOP + 0.15 }, { UPP - 0.05, UPP + 0.4 } }, leave = { { 0.8, 6, nil :: any, 6 } }, show = { UPP + 0.4, 8 },
 	feet = {},
-	body = { { 0, 0, 0, 0 }, { 1, 0, -0.1, -0.2 }, { SPIN, 0, -0.1, -0.2 }, { FLOP - 0.3, 0.3, 0.15, 0 }, { FLOP - 0.1, 0.8, 1.7, 0.4 }, { FLOP + 0.1, 1.2, -ALOFT + 1.6, 0.6, snap = true } :: any, { FLOP + 0.25, 1.2, -ALOFT + 1.95, 0.6 }, { FLOP + 0.4, 1.2, -ALOFT + 1.7, 0.6 }, { UPP - 0.05, 1.2, -ALOFT + 1.7, 0.6 }, { UPP + 0.12, 0.6, 1.4, 0.3 }, { UPP + 0.3, 0, -0.3, 0, snap = true } :: any, { UPP + 0.5, 0, 0.05, 0 }, { 7, 0, 0, 0 } },
-	turn = { { 0, 0 }, { SPIN, 0 }, { FLOP - 0.3, 0, 0, -0.35 }, { FLOP - 0.1, 0, 0, -1.9 }, { FLOP + 0.1, 0, 0, -pi }, { UPP - 0.4, 0, 0, -pi }, { UPP - 0.12, 0, 0, -pi + 0.3 }, { UPP + 0.14, 0, 0, -4.7 }, { UPP + 0.36, 0, 0, -2 * pi }, { 7, 0, 0, -2 * pi } },
+	body = { { 0, 0, 0, 0 }, { 1, 0, -0.1, -0.2 }, { SPIN, 0, -0.1, -0.2 }, { FLOP - 0.4, 0, -0.45, -0.1 }, { FLOP - 0.27, 0.3, 1.5, 0 }, { FLOP - 0.14, 0.8, 3.1, 0.4 }, { FLOP + 0.1, 1.2, -ALOFT + 2.25, 0.6, snap = true } :: any, { FLOP + 0.25, 1.2, -ALOFT + 2.5, 0.6 }, { FLOP + 0.4, 1.2, -ALOFT + 2.3, 0.6 }, { UPP - 0.05, 1.2, -ALOFT + 2.3, 0.6 }, { UPP + 0.1, 0.6, 2.8, 0.3 }, { UPP + 0.22, 0.3, 2.7, 0.15 }, { UPP + 0.38, 0, -0.3, 0, snap = true } :: any, { UPP + 0.55, 0, 0.05, 0 }, { 7, 0, 0, 0 } },
+	turn = { { 0, 0 }, { SPIN, 0 }, { FLOP - 0.3, 0, 0, -0.05 }, { FLOP - 0.2, 0, 0, -0.9 }, { FLOP - 0.08, 0, 0, -2.1 }, { FLOP + 0.1, 0, 0, -pi }, { UPP - 0.4, 0, 0, -pi }, { UPP - 0.12, 0, 0, -pi + 0.3 }, { UPP + 0.12, 0, 0, -4.7 }, { UPP + 0.32, 0, 0, -2 * pi }, { 7, 0, 0, -2 * pi } },
 	bones = gaze,
 	man = {
 		at = { { 0, -0.5, -0.03, -18 }, { 0.85, 0, -0.08, NEAR }, { FLOP - 0.25, 0, -0.08, NEAR }, { FLOP, -0.2, -0.05, NEAR - 0.7 }, { FLOP + 0.5, -0.2, -0.05, NEAR - 0.7 }, { UPP, -0.2, -0.05, NEAR - 0.7 }, { 7, -0.2, -0.05, NEAR - 0.7 } },
@@ -191,7 +191,14 @@ local LOOK: Cuddle.Way = {
 		v.turn += V3(0.03 * hand * sin(phase - 1), 0, 0.08 * hand * cos(phase - 1))
 		v.man.nod += V3(0.08 * hand * sin(phase), 0, 0.1 * hand * cos(phase))
 		-- На спине: ноги бегут по воздуху, гость хохочет, держась за живот.
-		local back = hill(t, FLOP - 0.25, FLOP - 0.05, UPP - 0.05, UPP + 0.28)
+		local back = hill(t, FLOP - 0.25, FLOP - 0.05, UPP - 0.1, UPP + 0.16)
+		-- В кувырке усы прижаты к спине, веер хвоста сложен.
+		local tuck = math.max(hill(t, FLOP - 0.42, FLOP - 0.25, FLOP + 0.05, FLOP + 0.25), hill(t, UPP - 0.4, UPP - 0.15, UPP + 0.2, UPP + 0.42))
+		for side, s in { L = -1, R = 1 } :: { [string]: number } do
+			v.add(`Whisk{side}1`, 0.5 * tuck, 0, 0)
+			v.add(`Whisk{side}2`, 1.1 * tuck, 0, 0.35 * s * tuck)
+			v.add(`Tail{side}`, 0, 0, 0.6 * s * tuck)
+		end
 		local laugh = hill(t, FLOP + 0.35, FLOP + 0.5, UPP - 0.15, UPP)
 		v.man.chest += V3(0.1 * laugh * sin(t * 26), 0, 0)
 		v.man.nod += V3(0.12 * laugh * sin(t * 26 + 0.8), 0, 0)

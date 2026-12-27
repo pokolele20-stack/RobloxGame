@@ -15,6 +15,7 @@ local OF: Cuddle.Species = {
 	legs = { "LegBL", "LegBR" }, toe = 1.4, paw = 0.5, hull = {},
 	poles = { LegBL = V3(-0.1, 0, -1), LegBR = V3(0.1, 0, -1) },
 	spine = { "Chest", "Neck", "Neck2", "Head" },
+	drag = { { "Tail", V3(0, -3.66, 4.6), 0.9 }, { "Tail2", V3(0, -1.1, 4.49), 0.8 } }, -- хвост лежит на снегу, когда садится
 }
 local NAMES = { "Chest", "Neck", "Neck2", "Head" }
 local TALL, LOOM, HUFF, FIRE, BELLY, NEAR = { 0, 0.05, 0.05, -0.05 }, { -0.35, -0.35, 0, 0.35 }, { 0.2, 0.1, 0.15, -0.1 }, { 0.18, -0.26, 0.41, 1.1 }, { -0.05, -0.45, -0.5, -0.45 }, { -0.8, -0.15, 0.2, 0.84 }

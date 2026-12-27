@@ -98,7 +98,7 @@ neck(bones, {
 	{ GRAB, PEEK, V3(0.1, 0, 0) }, { FLY + 0.15, REST, V3(-0.12, 0, 0) }, { DOWN - 0.4, REST, V3(-0.08, 0, 0) }, { DOWN + 0.1, PEEK, V3(0.05, 0, 0) }, { DROP, PEEK, V3(0.06, 0, 0.08) }, { GIFT, NUDGE }, { GIFT + 0.2, NUDGE, V3(-0.05, 0, 0) }, { 9.3, NUDGE, V3(0, 0, 0.05) }, { 9.9, NUDGE, V3(0, 0, -0.05) }, { 12, NUDGE },
 })
 for _, s in { "L", "R" } do
-	paws(bones, s, { { 0, GEM }, { WOW - 0.08, GEM }, { WOW + 0.12, UP }, { GRAB - 0.15, OPEN }, { GRAB + 0.05, CARRY }, { DOWN, CARRY }, { DOWN + 0.3, OPEN }, { DROP, OPEN }, { GIFT, OPEN }, { 12, OPEN } })
+	paws(bones, s, { { 0, GEM }, { WOW - 0.08, GEM }, { WOW + 0.12, UP }, { GRAB - 0.15, OPEN }, { GRAB + 0.05, CARRY }, { DOWN - 0.32, CARRY }, { DOWN - 0.08, OPEN }, { DROP, OPEN }, { GIFT, OPEN }, { 12, OPEN } })
 end
 local feet: any = {}
 for i, name in { "LegBL", "LegBR" } do
@@ -173,14 +173,14 @@ local WAY: Cuddle.Way = {
 		local L, R = Cuddle.on(c, "LegFL3", PALM), Cuddle.on(c, "LegFR3", V3(-PALM.X, PALM.Y, PALM.Z))
 		local mid = c.base:PointToObjectSpace((L + R) / 2)
 		-- Гость в лапах: грудь между ладонями, ноги болтаются с запаздыванием.
-		local k = ease((t - GRAB) / 0.2) * (1 - ease((t - DOWN + 0.05) / 0.1))
+		local k = ease((t - GRAB) / 0.2) * (1 - ease((t - DOWN + 0.28) / 0.32))
 		if k > 0 then
 			local spin: Vector3 = (v.turn :: Vector3) - V3(0.12, 0, 0)
 			local at = mid - CFrame.fromEulerAnglesYXZ(spin.X, spin.Y, spin.Z) * V3(0, -0.4, 0.15) - V3(0, man.stand - 0.09, 0)
 			v.man.at = (v.man.at :: Vector3):Lerp(at, k)
 			v.man.turn = (v.man.turn :: Vector3):Lerp(spin, k)
 			local kick, fan = 0.35 * sin(t * 9), 0.45 * hill(t, ROLL, ROLL + 0.3, ROLL + 0.7, ROLL + 1)
-			v.hang = { k = ease((t - FLY) / 0.15) * (1 - ease((t - DOWN + 0.12) / 0.12)), L = V3(-0.45 - fan, -1.9, 0.35 + kick), R = V3(0.45 + fan, -1.9, 0.35 - kick) }
+			v.hang = { k = ease((t - FLY) / 0.15) * (1 - ease((t - DOWN + 0.2) / 0.2)), L = V3(-0.45 - fan, -1.9, 0.35 + kick), R = V3(0.45 + fan, -1.9, 0.35 - kick) }
 		end
 		-- Кристалл: в лапах, в небе рядом с парой, в руках у гостя.
 		local lit = ease((t - WIPE) / (WOW - WIPE - 0.1))

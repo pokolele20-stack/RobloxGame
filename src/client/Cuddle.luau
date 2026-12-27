@@ -448,7 +448,10 @@ function Cuddle.step(c: Scene, dt: number)
 		end
 	end
 	for _, x in of.drag or {} do
-		raise(x[1], d.at[x[1]]:VectorToWorldSpace(x[2] * S), x[3] or 0.3)
+		local bone = d.at[x[1]]
+		if bone then -- кость, которую сцена не трогала, ещё без места
+			raise(x[1], bone:VectorToWorldSpace(x[2] * S), x[3] or 0.3)
+		end
 	end
 
 	-- Лапы.
@@ -786,7 +789,8 @@ function Cuddle.human(c: Scene, man: Man.Man, v: any, t: number)
 	-- Шерсть отдёрнулась: тело не прыгает за ней, дотягивается рука.
 	local last: Vector3 = c.mark.lean or Vector3.zero
 	local step = (if lean.Magnitude < left.Magnitude then left else lean) - last
-	local goal = last + step * min(1, 10 * c.dt / max(step.Magnitude, 0.001))
+	step *= min(1, 10 * c.dt / max(step.Magnitude, 0.001))
+	local goal = last + V3(step.X, min(step.Y, 3 * c.dt), step.Z) -- на носки встаёт мягко, иначе рвёт стопу
 	if goal ~= lean then
 		pelvis += goal - lean
 		lean = goal
