@@ -421,7 +421,7 @@ local function wipe(a: Vector3, b: Vector3)
 	end
 	dir /= len
 	for key, p in pools do
-		if string.sub(key, 1, 4) == "pet_" then
+		if p.tail <= p.head and string.sub(key, 1, 4) == "pet_" then
 			for i = p.tail, p.head do
 				local k = (i - 1) % #p.parts + 1
 				local at = p.at[k]
@@ -570,9 +570,7 @@ local function older(p: Pool, k: number, age: number, flat: boolean, from: Vecto
 	put(p.parts[k], p.at[k] * CFrame.new(0, -down * (if zone == 1 or u > 0 and roll ~= 0 then s.base.Y * scale.Y else 1) - (if u > 0 then way.sink or 0 else 0), 0) * CFrame.Angles(0, 0, roll) * CFrame.new(s.mid * scale))
 end
 -- Стареют двое концов очереди: самые старые уходят, самые свежие меняются. Середина лежит как есть и времени не тратит.
-local function melt(p: Pool, flat: boolean, fresh: number)
-	local eye = (Workspace.CurrentCamera :: Camera).CFrame
-	local from, look = eye.Position, eye.LookVector
+local function melt(p: Pool, flat: boolean, fresh: number, from: Vector3, look: Vector3)
 	local count = #p.parts
 	while p.tail <= p.head do
 		local k = (p.tail - 1) % count + 1
@@ -613,9 +611,11 @@ local function age()
 			fresh = math.max(fresh, AGE[z].long)
 		end
 	end
+	local eye = (Workspace.CurrentCamera :: Camera).CFrame
+	local from, look = eye.Position, eye.LookVector
 	for key, p in pools do
-		if LIVE[string.sub(key, 6)] ~= p then
-			melt(p, FLAT[key] == true, fresh + 0.2)
+		if p.tail <= p.head and LIVE[string.sub(key, 6)] ~= p then -- пустые не трогаем
+			melt(p, FLAT[key] == true, fresh + 0.2, from, look)
 		end
 	end
 end
