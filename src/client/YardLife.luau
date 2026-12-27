@@ -11,7 +11,7 @@ local Rig = require(script.Parent.Rig)
 
 local Life = {}
 local V3, CF = Vector3.new, CFrame.new
-local sin, pi, abs, clamp, exp, max, min = math.sin, math.pi, math.abs, math.clamp, math.exp, math.max, math.min
+local sin, cos, pi, abs, clamp, exp, max, min = math.sin, math.cos, math.pi, math.abs, math.clamp, math.exp, math.max, math.min
 local LONG = Rules.LONG
 
 local function ease(u: number): number
@@ -873,6 +873,59 @@ PART.inferno_dragon = {
 	hello = { { "bow", 0.4, 1.2, 0.7, 1 }, { "yard_wag", 1.8, 2, 0.7, 1 } },
 	watch = { { "tilt", 1.8, 1.4, 0.9, 1 }, { "yard_wag", 4.2, 2.2, 0.6, 1 }, { "bow", 7, 1.2, 0.5, -1 } },
 	cues = { { 14.1, "gust", 1 }, { 14.9, "thud", 1.4 }, { 17, "roar", 1 }, { 20.8, "gust", 1 }, { 21.15, "thud", 1.3 }, { 21.6, "thud", 0.8 }, { 29.95, "gust", 0.7 }, { 38, "chomp" }, { 40, "chomp" } },
+}
+-- Удильщик: прячется, погасив огонёк, и забывает, что хвост видно. Остальное время удит всё подряд.
+PART.toxic_angler = {
+	moves = {
+		{ "look", 0.6, 1.2, 0.8, 1 }, { "tilt", 6, 1.2, 0.9, 1 }, { "bow", 11, 1.2, 0.8, -1 }, { "shake", 30.6, 1.2, 1 }, { "yard_eat", 36.4, 3.2, 0.7, 1 }, { "look", 43.2, 1.1, 0.8, -1 }, { "yard_doze", 45.2, 4, 0.7, 1 },
+	},
+	look = PART.imp.look,
+	raw = function(t: number, w: number, out: { [string]: Vector3 })
+		local hide = (hill(t, 16.7, 16.95, 19.2, 19.5) + hill(t, 27, 27.2, 30.2, 30.5)) * w
+		local fish = (hill(t, 1.6, 2, 3.2, 3.6) + hill(t, 10.9, 11.2, 12, 12.4) + hill(t, 39.8, 40, 40.4, 40.8)) * w -- закинул и подёргивает
+		local nap = hill(t, 45.6, 46.4, 48.6, 49.2) * w
+		local swim = 5
+		for i, name in { "Tail1", "Tail2", "TailFan" } do
+			out[name] = V3(0, (0.08 + 0.05 * i) * (1 - 0.6 * nap) * sin(t * swim - 0.7 * i) + (if hide > 0 then 0.06 * i * hide * sin(t * 21 - 0.8 * i) else 0), 0)
+		end
+		for side, s in { L = 1, R = -1 } :: { [string]: number } do
+			out[`FinA{side}1`] = V3(0.1 * sin(t * 5), -0.35 * s * hide + 0.28 * s * sin(t * 5 + 0.6), 0.22 * s * sin(t * 5))
+		end
+		out.FinB, out.FinC = V3(-0.3 * hide, 0.1 * sin(t * 4.6), 0), V3(0, 0.1 * sin(t * 4.6 - 0.5), 0)
+		out.Rod1 = V3(0.05 * sin(t * 2.2) - 0.45 * fish - 0.5 * nap - 0.95 * hide, 0.1 * sin(t * 1.5), 0)
+		out.Rod2 = V3(0.07 * sin(t * 2.2 - 0.7) + 0.35 * fish + 0.1 * fish * sin(t * 13) + 0.1 * nap - 0.35 * hide, 0.1 * sin(t * 1.5 - 0.7), 0)
+		out.Jaw = V3(0.18 + 0.1 * hide - 0.14 * nap * (0.5 + 0.5 * sin(t * 2)) - 0.1 * max(0, sin(t * 1.3)) ^ 6, 0, 0)
+	end,
+	hello = { { "crouch", 0.3, 1.2, 0.8 }, { "tilt", 1.7, 1.2, 0.9, 1 }, { "bow", 3.4, 1.2, 0.8, 1 } },
+	watch = { { "tilt", 1.6, 1.2, 0.9, 1 }, { "bow", 4, 1.2, 0.7, -1 }, { "crouch", 7, 1.2, 0.7 } },
+	cues = { { 16.95, "thud", 0.3 }, { 37.2, "chomp" }, { 38.8, "chomp" } },
+}
+-- Лунный мотылёк: порхает, спит, сложив крылья, и притворяется листом, когда его ищут.
+PART.moon_moth = {
+	moves = {
+		{ "look", 0.6, 1.2, 0.8, 1 }, { "tilt", 2.2, 1.2, 0.9, -1 }, { "bow", 6, 1.2, 0.9, 1 }, { "tilt", 11, 1.2, 0.8, 1 }, { "shake", 30.6, 1.2, 0.8 }, { "yard_eat", 36.4, 3.2, 0.6, 1 }, { "look", 43.2, 1.1, 0.8, -1 },
+	},
+	look = PART.imp.look,
+	raw = function(t: number, w: number, out: { [string]: Vector3 })
+		local hide = (hill(t, 16.7, 16.95, 19.2, 19.5) + hill(t, 27, 27.2, 30.2, 30.5)) * w
+		local shut = clamp(hide + hill(t, 45.6, 46.4, 48.6, 49.2) * w, 0, 1)
+		local rush = (hill(t, 7, 7.2, 8.6, 9) + hill(t, 13, 13.4, 14, 14.4) + hill(t, 20, 20.2, 26.6, 27) + hill(t, 33.2, 33.6, 35.6, 36)) * w
+		local live = 1 - shut
+		local rate = 9
+		local beat = t * rate
+		for side, s in { L = 1, R = -1 } :: { [string]: number } do
+			out[`WingF{side}1`] = V3(0, s * (1.2 * shut + live * (0.25 + (0.4 + 0.25 * rush) * sin(beat)) + 0.05 * hide * sin(t * 30)), -0.06 * s * live * cos(beat))
+			out[`WingF{side}2`] = V3(0, s * (0.15 * shut + live * (0.3 + 0.2 * rush) * sin(beat - 0.9)), 0)
+			out[`WingH{side}1`] = V3(0, s * (1.0 * shut + live * (0.2 + 0.32 * sin(beat - 0.3))), 0.03 * s * cos(beat))
+			out[`Tail{side}1`] = V3(0.1 * sin(beat * 0.5 - 0.6), 0, 0)
+			out[`Feel{side}1`] = V3(0.1 * sin(t * 2.3 + s) - 0.5 * hide, 0.12 * s * sin(t * 1.7), 0)
+		end
+		out.Abdo1 = V3(0.08 * live * sin(beat - 0.5), 0, 0)
+		out.Abdo2 = V3(0.12 * live * sin(beat - 1), 0, 0)
+	end,
+	hello = { { "tilt", 0.3, 1.2, 1, 1 }, { "bow", 1.7, 1.2, 0.9, 1 }, { "tilt", 3.4, 1.4, 1, -1 } },
+	watch = { { "tilt", 1.6, 1.2, 0.9, 1 }, { "bow", 4, 1.2, 0.8, -1 }, { "tilt", 7, 1.2, 0.9, -1 } },
+	cues = { { 7.1, "gust", 0.3 }, { 20.2, "gust", 0.4 }, { 33.4, "gust", 0.3 }, { 37.2, "chomp", 0.5 } },
 }
 -- Гидра: спят по очереди, две дежурят. Боковые вечно цапаются, средняя их рассаживает; погоню останавливают хором.
 PART.toxic_hydra = {
