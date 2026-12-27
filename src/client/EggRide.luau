@@ -666,7 +666,7 @@ local function stand(m: Me, root: CFrame)
 		return
 	end
 	local last = if m.how == 1 then 0.94 elseif m.how == 2 then 1 else 0.92
-	local late = if m.how == 2 then 0.27 else 0.17 -- вторая стопа ждёт, пока таз опустится
+	local late = if m.how == 2 then 0.27 elseif m.how == 3 then 0.21 else 0.17 -- вторая стопа ждёт, пока таз опустится
 	if m.how < 4 and (m.mode == "air" and m.arc > 0.42 or m.mode == "catch" and m.t < last + late) then
 		for i, limb in { "LF", "RF" } do
 			local knee = m.how == 3 and (i == 1) == (m.way > 0) and (m.mode == "air" and m.arc > 0.72 or m.mode == "catch" and m.t < 0.5) -- этим коленом он отбивает
@@ -1387,7 +1387,7 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 	do
 		-- Поправки этих саней: колено над краем, рука мимо спинки.
 		local near = if m.how == 4 and (m.mode == "air" or m.mode == "catch") then -m.way else side
-		local alone = if m.how == 4 and m.mode ~= "grab" then m.mode .. "4" else nil -- только ловля за бортом
+		local alone = if m.mode == "grab" then nil else m.mode .. (if m.how == 4 then "4" else "3") -- только ловля за бортом или только три остальные
 		goal = table.clone(goal) -- поза бывает общей таблицей: прибавка копилась бы в ней
 		for _, b in (if m.berth then m.berth.bend or {} else PLAIN) :: { Swerve.Bend } do
 			if (b[1] == m.mode or b[1] == alone) and d.knees then
