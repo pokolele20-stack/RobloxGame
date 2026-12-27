@@ -121,7 +121,7 @@ for _, s in { "L", "R" } do
 	end
 end
 local BOW: Cuddle.Way = {
-	id = "crystal_dragon", long = 6.3, come = 0.8, of = OF, spot = V3(-0.5, -20, 0), quick = { { ACHOO - 0.04, ACHOO + 0.35 } }, leave = { { 0.8, 6.3, nil :: any, 6.3 } }, show = { 5.7, 7 },
+	id = "crystal_dragon", long = 6.5, come = 0.8, of = OF, spot = V3(-0.5, -20, 0), quick = { { ACHOO - 0.04, ACHOO + 0.35 } }, leave = { { 0.8, 6.5, nil :: any, 6.5 } }, show = { 5.7, 7 },
 	body = { { 0, 0, LOW, 0 }, { TAKE, 0, LOW, 0 }, { KNOT, 0, LOW, 0 }, { VAIN + 0.3, 0, 0, 0.3 }, { TICK, 0, -0.2, 0.2 }, { ACHOO - 0.1, 0, 0.1, 0.8 }, { ACHOO + 0.04, 0, LOW, -0.6 }, { 7, 0, LOW, 0 } },
 	turn = { { 0, 0 }, { VAIN + 0.3, 0.1 }, { ACHOO - 0.1, 0.18 }, { ACHOO + 0.04, -0.14 }, { 5.4, 0 }, { 7, 0 } },
 	bones = bow, feet = stand(),

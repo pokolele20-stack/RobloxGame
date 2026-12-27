@@ -31,7 +31,7 @@ def dist(T, p): # от точки до треугольников
         e = v - u; t = np.clip(((p - u) * e).sum(1) / np.maximum((e * e).sum(1), 1e-12), 0, 1); best = np.minimum(best, np.linalg.norm(u + e * t[:, None] - p, axis=1))
     return best.min() if len(best) else 9.
 def angle(A, B): return np.arccos(np.clip((np.trace(A.T @ B) - 1) / 2, -1, 1))
-gaps, deep, slip, hang, jump, still, thick = [], {}, [], [], [], [], []
+gaps, deep, slip, hang, jump, still, thick = [], {}, [], [], [], [], []; sunk = []
 SKULL = 'HeadA' if 'hydra' in sys.argv[2] else 'Head' # у гидры лицом считается средняя голова
 LINK = {'UpperTorso': 'LowerTorso', 'Head': 'UpperTorso', 'LeftUpperArm': 'UpperTorso', 'RightUpperArm': 'UpperTorso', 'LeftLowerArm': 'LeftUpperArm', 'RightLowerArm': 'RightUpperArm', 'LeftHand': 'LeftLowerArm', 'RightHand': 'RightLowerArm', 'LeftUpperLeg': 'LowerTorso', 'RightUpperLeg': 'LowerTorso', 'LeftLowerLeg': 'LeftUpperLeg', 'RightLowerLeg': 'RightUpperLeg', 'LeftFoot': 'LeftLowerLeg', 'RightFoot': 'RightLowerLeg'}
 par = {}
@@ -54,11 +54,13 @@ for i, f in enumerate(R):
     M = mesh(f); T = M.reshape(-1, 3, 3); t = f['t']; low_pet.append((M[:, 1].min(), t, names[dom[M[:, 1].argmin()]]))
     for side, name in (('LH', 'LeftHand'), ('RH', 'RightHand')):
         on = f['on'].get(side)
-        if on and on != 'w' and f['parts'].get(name):
+        if on and on not in ('w', 'h', 'r', 'l', 's') and f['parts'].get(name): # буквы: рука на себе или в воздухе
             (Q, o), s = mat(f['parts'][name][0]), f['parts'][name][1]
             near = T[(np.abs(T - o).max(2).min(1) < 2.2)]
             pts = [Q @ np.array([x * s[0], -s[1] / 2, z * s[2]]) + o for x in (-.4, 0, .4) for z in (-.4, 0, .4)]
             gaps.append((min(dist(near, p) for p in pts), t, side, on))
+            a, b, c = T[:, 0] - pts[4], T[:, 1] - pts[4], T[:, 2] - pts[4]; w0, w1, w2 = (b[:, 0] * c[:, 2] - b[:, 2] * c[:, 0]), (c[:, 0] * a[:, 2] - c[:, 2] * a[:, 0]), (a[:, 0] * b[:, 2] - a[:, 2] * b[:, 0]); d = w0 + w1 + w2 # луч вверх: нечётное число граней значит ладонь внутри
+            hit = ((w0 >= 0) & (w1 >= 0) & (w2 >= 0) | (w0 <= 0) & (w1 <= 0) & (w2 <= 0)) & (abs(d) > 1e-9); sunk.append(int(((w0 * a[:, 1] + w1 * b[:, 1] + w2 * c[:, 1])[hit] / d[hit] > 0).sum()) % 2)
     for name, (k, s) in f['parts'].items():
         Q, o = mat(k); h = np.array(s) / 2
         if 'LowerArm' in name: o = o + Q[:, 1] * h[1] * .4; h = h * [1, .6, 1] # у запястья рука лежит в шерсти, это не в счёт
@@ -120,6 +122,17 @@ def top(rows, n=5, skip=.3):
     return ', '.join(f'{r[0]:.2f} {r[2]} {r[1]:.2f}с' + (f' ({r[3]})' if len(r) > 3 else '') for r in out)
 print(f'{clip}: {len(R)} кадров, {F:.0f} в секунду')
 print('ладонь на шерсти', len(gaps), 'раз; зазор хуже всего:', top(gaps), '| средний', round(float(np.mean([g[0] for g in gaps])), 3) if gaps else '-')
+far = []
+for lim in (.08, .2): # сколько подряд ладонь не на месте
+    best = (0, 0, '')
+    for side in ('LH', 'RH'):
+        start = last = None
+        for (g, t, sd, on), k in zip(gaps, sunk):
+            if sd != side: continue
+            if g > lim: start = t if start is None or t - last > 1.6 / F else start; last = t; best = max(best, (t - start + 1 / F, t, side + ' ' + on + (' внутри' if k else ' над')))
+            else: start = None
+    far.append(f'дальше {lim}: {sum(g[0] > lim for g in gaps) / F:.2f} с, подряд {best[0]:.2f} до {best[1]:.2f}с {best[2]}')
+print('ладонь мимо шерсти,', '; '.join(far))
 print('стопы, скольжение за кадр:', top(slip, 4)); print('стопы, выше или ниже снега:', top(hang, 6))
 for title, soft, lim in (('глубже 0,2, секунд:', False, .2), ('в мягком глубже 0,45, секунд:', True, .45)):
     past = [x for x in thick if (x[3] in SOFT) == soft and x[1] > lim]; bad = sorted({x[0] for x in past}); runs = []

@@ -37,7 +37,7 @@ end
 local PEEK = { -0.1, -0.9, -0.6, -0.5 } -- голова между передних ног
 local DZ = -11.2
 local PASS: Cuddle.Way = {
-	id = "celestial_qilin", long = 4.9, come = 0.6, of = OF, spot = V3(0, -18, 0), quick = { { 3.5, 4.6 } }, leave = { { 0.6, 5, nil :: any, 4.9 } },
+	id = "celestial_qilin", long = 5.6, come = 0.6, of = OF, spot = V3(0, -18, 0), quick = { { 3.5, 4.6 } }, leave = { { 0.6, 5.6, nil :: any, 5.6 } },
 	body = db, turn = dt,
 	bones = Kit.chain(NAMES, 0.05, {
 		{ 0, LOOK }, { 0.6, LOOK, V3(0.05, 0, 0) }, { 0.95, LOOK, V3(0, 0.12, 0.12) }, { 1.2, LOOK, V3(0, 0.12, 0.05) }, { 1.45, LOOK, V3(0, -0.12, -0.12) }, { 1.7, LOOK, V3(0, -0.12, -0.05) }, { 1.95, LOOK, V3(0, 0.12, 0.16) }, { 2.2, LOOK, V3(0, 0, 0.22) }, { 2.55, NEAR, V3(-0.1, 0.35, 0) }, { 2.95, NEAR, V3(-0.05, 0.35, 0) },

@@ -12,13 +12,13 @@ Yard.TIME = {
 	storm_wolf = { 11.16, 4.07, 4.26 }, moss_shoebill = { 10.32, 4.55, 4.4 }, frost_jerboa = { 12.02, 3.81, 4.4 },
 	snow_markhor = { 10.68, 4, 4.1 }, frost_narwhal = { 9.8, 4.3, 4.4 }, frost_mammoth = { 9.93, 4.5, 4.4 },
 	leaf_pangolin = { 9.6, 4.8, 4.4 }, grove_tortoise = { 10.6, 4.6, 4.7 }, spirit_stag = { 9.5, 4.4, 4.6 },
-	lava_babirusa = { 9.61, 4.7, 4.7 }, candy_baku = { 9.7, 5, 4.8 },
+	lava_babirusa = { 10.31, 4.7, 4.7 }, candy_baku = { 9.7, 5, 4.8 },
 	sun_lion = { 9.7, 4.8, 4.8 }, ember_tarsier = { 9.6, 4.9, 5.1 }, night_panther = { 9.3, 4.9, 4.9 },
-	dune_ammit = { 9.3, 4.9, 4.9 }, celestial_qilin = { 9.7, 4.9, 4.9 }, yeti_king = { 9.7, 4.8, 4.95 },
+	dune_ammit = { 9.3, 4.9, 4.9 }, celestial_qilin = { 9.7, 5.6, 4.9 }, yeti_king = { 9.7, 4.8, 4.95 },
 	sand_moloch = { 9.7, 5.3, 6 }, crystal_dimetrodon = { 10, 4.9, 4.9 }, void_tarasque = { 10.1, 6.65, 5.6 },
 	magma_therizino = { 10.04, 5, 5 }, dune_secretary = { 9.9, 5.2, 5.3 },
 	shroom_armadillo = { 9.9, 5.1, 5.6 }, phoenix = { 10.3, 5.7, 5.6 }, nebula_quetzal = { 10.2, 5.3, 5.4 },
-	inferno_dragon = { 10.4, 6, 5.6 }, toxic_hydra = { 10.2, 5.4, 5.6 }, toxic_angler = { 10.1, 5.5, 5.7 }, moon_moth = { 10, 5.8, 5.9 }, crystal_nautilus = { 10.2, 5.7, 6.5 }, prism_mantis = { 10.1, 5.7, 6 }, candy_glaucus = { 10.1, 5.7, 5.6 }, candy_hippocampus = { 10.1, 6.1, 5.9 }, candy_kraken = { 10.4, 5.8, 6 }, crystal_dragon = { 10.4, 5.9, 6.3 }, astral_leviathan = { 10.5, 5.9, 6 }, star_anomalocaris = { 10.3, 5.8, 6.1 },
+	inferno_dragon = { 10.4, 6, 5.6 }, toxic_hydra = { 10.2, 5.4, 5.6 }, toxic_angler = { 10.1, 5.5, 5.7 }, moon_moth = { 10, 5.8, 5.9 }, crystal_nautilus = { 10.2, 5.7, 6.5 }, prism_mantis = { 10.1, 5.7, 6 }, candy_glaucus = { 10.1, 5.7, 5.6 }, candy_hippocampus = { 10.1, 6.3, 5.9 }, candy_kraken = { 10.4, 6.3, 6 }, crystal_dragon = { 10.4, 5.9, 6.5 }, astral_leviathan = { 10.5, 5.9, 6 }, star_anomalocaris = { 10.3, 6.5, 6.1 },
 } :: { [string]: { number } }
 Yard.RISE = 1.5 -- гость ушёл посреди сцены: столько зверь ещё встаёт
 Yard.TURN = 1.6 -- до него зверь поворачивается к гостю

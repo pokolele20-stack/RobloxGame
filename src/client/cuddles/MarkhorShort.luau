@@ -19,8 +19,8 @@ local COMB_R: { Cuddle.Key }, COMB_L: { Cuddle.Key } = { { 0, "r", 0.22, -1.95, 
 for i = 0, 1 do
 	local keys, s = if i % 2 == 0 then COMB_R else COMB_L, if i % 2 == 0 then -1 else 1
 	local t = 1.15 + i * 0.25
-	table.insert(keys, { t, "Beard", 0.2 * s, 3.45, -3.1, n = V3(0.25 * s, 0, -1), up = 0.04, pole = V3(-s, -0.2, 0) })
-	table.insert(keys, { t + 0.31, "Beard", 0.12 * s, 2.45, -2.85, n = V3(0.25 * s, -0.1, -1), up = 0.08, pole = V3(-s, -0.2, 0) })
+	table.insert(keys, { t, "Beard", 0.13 * s, 3.47, -3.04, n = V3(0.25 * s, 0, -1), up = 0.04, pole = V3(-s, -0.2, 0) })
+	table.insert(keys, { t + 0.31, "Beard", 0.08 * s, 2.47, -2.78, n = V3(0.25 * s, -0.1, -1), up = 0.08, pole = V3(-s, -0.2, 0) })
 end
 for _, k in { { 1.85, "r", 0.05, 0.7, -1.3 }, { 2.35, "r", 0.1, 1.15, -1.0 }, { 2.75, "r", 0.6, 0.1, -1.2 }, { 3.0, "r", 0.9, 0.4, -0.9 }, { 3.4, "r", -0.3, -1.3, -0.85 }, { 4.1, "r", -0.25, -1.35, -0.85 } } do
 	table.insert(COMB_R, k)

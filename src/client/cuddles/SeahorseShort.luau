@@ -39,7 +39,7 @@ for _, s in SHOTS do -- отдача на каждый плевок
 end
 table.sort(neck.Head, function(a: any, b: any) return a[1] < b[1] end)
 local NOZZLE: Cuddle.Way = {
-	id = "candy_hippocampus", long = 6.1, come = 0.7, of = OF, spot = V3(-0.5, -17.5, 0), quick = { { 2.3, 3.6 }, { LAST - 0.02, LAST + 0.35 } }, leave = { { 0.7, 6.1, nil :: any, 6.1 } }, show = { 5, 7 },
+	id = "candy_hippocampus", long = 6.3, come = 0.7, of = OF, spot = V3(-0.5, -17.5, 0), quick = { { 2.3, 3.6 }, { LAST - 0.02, LAST + 0.35 } }, leave = { { 0.7, 6.3, nil :: any, 6.3 } }, show = { 5, 7 },
 	body = { { 0, 0, 0.3, 0 }, { 0.7, 0, 0.6, 0.2 }, { DOWN, 0, 0.4, -0.3 }, { FULLY - 0.1, 0, 0.4, -0.3 }, { AIM, 0, 0.75, 0.2 }, { 3.7, 0, 0.9, 0.5 }, { LAST, 0, 0.3, -0.7 }, { 4.5, 0, 0.3, 0 }, { 5.1, 0, -0.1, -1.45 }, { 7, 0, -0.1, -1.45 } },
 	turn = { { 0, 0 }, { 0.7, 0.08 }, { DOWN, -0.45 }, { FULLY - 0.1, -0.45 }, { AIM, 0.05 }, { 3.7, 0.15 }, { LAST, -0.15 }, { 4.5, 0 }, { 5.1, -0.1 }, { 7, -0.1 } },
 	bones = neck, feet = {},

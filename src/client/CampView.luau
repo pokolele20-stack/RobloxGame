@@ -1216,10 +1216,12 @@ function Camp.update(dt: number, inCamp: boolean)
 						if every(p.at.Position, p.wide, math.huge) == 0 then
 							continue -- площадка в кадре, а этого зверя не видно
 						end
-						-- Стоит за камерой, в кадр мог бы попасть разве что хвост: такой шагает раз в четыре кадра, а пока живёт двор, раз в восемь.
+						-- Тело за краем кадра, видна разве что тень: такой шагает раз в четыре кадра, а пока живёт двор, раз в восемь.
 						-- Соседский дальше 65 studs шагает через кадр, дальше ещё реже.
 						local seen = Env.camera().CFrame:PointToObjectSpace(p.at.Position)
-						if (frames + i) % (if give < math.huge then 8 else 4) ~= 0 and seen.Z > 4 or player ~= Env.player and seen.Magnitude > 65 and (frames // rare + i) % (if rare == 1 and seen.Magnitude > 85 then 3 elseif rare == 2 and seen.Magnitude < 110 then 1 else 2) ~= 0 then
+						local whole = p.rig.full or p.rig.size
+						local gone = seen.Z > 4 or every(p.at.Position + Vector3.new(0, whole.Y / 2, 0), whole.Magnitude * 0.55, math.huge) == 0
+						if (frames + i) % (if give < math.huge then 8 else 4) ~= 0 and gone or player ~= Env.player and seen.Magnitude > 65 and (frames // rare + i) % (if rare == 1 and seen.Magnitude > 85 then 3 elseif rare == 2 and seen.Magnitude < 110 then 1 else 2) ~= 0 then
 							continue
 						end
 						if i >= give and seen.Magnitude > 14 then

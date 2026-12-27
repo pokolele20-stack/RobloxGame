@@ -14,7 +14,7 @@ local OF: Cuddle.Species = full.of
 local Z = -8.9
 local CORD = { n = V3(1, 0, -0.3), up = 0.03 }
 local function cord(t: number, y: number, hold: number?): any
-	return { t, "Rod2", 0.1, y, -3.95, n = CORD.n, up = CORD.up, hold = hold }
+	return { t, "Rod2", 0.04, y, -3.93, n = CORD.n, up = CORD.up, hold = hold }
 end
 
 -- Шнурок. Дёрнул за щупальце, щёлк: свет погас, и рыба выключилась вместе с ним. Дёрнул ещё раз: включилась.
