@@ -500,7 +500,7 @@ local function watch(dt: number)
 	local look = root.Position
 	-- Хранитель в кадре вместе с ним, но не вместо него.
 	local far = V3(nose.X, math.min(nose.Y, look.Y + 14), nose.Z)
-	look = look:Lerp(far, 0.3 * (1 - ease((t - 0.5) / 0.4)) + 0.2 * ease((t - STOP + 0.1) / 0.4)) + V3(0, 0.6, 0)
+	look = look:Lerp(far, (if close then 0.3 else 0.12) * (1 - ease((t - 0.5) / 0.4)) + 0.2 * ease((t - STOP + 0.1) / 0.4)) + V3(0, 0.6, 0)
 	local want = Path.frame(focus(), base):PointToObjectSpace(look)
 	aim = if t < 0.05 then want else aim:Lerp(want, 1 - exp(-dt * 13))
 end
@@ -516,7 +516,7 @@ end
 ---------------------------------------------------------------------------
 -- Главный миг: лапа идёт по пустому месту, а он уже в воздухе.
 function Bail.rate(): number
-	return if on then 1 - 0.76 * gate(t, MISS - 0.04, MISS + 0.1, 0.04, 0.05) * (if close then 1 else 0) else 1
+	return if on then 1 - (if close then 0.76 else 0.5) * gate(t, MISS - 0.04, MISS + 0.1, 0.04, 0.05) else 1
 end
 -- Время сцены без замедления, для замера.
 function Bail.clock(): number
