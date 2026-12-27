@@ -132,7 +132,7 @@ return function(T: any): any
 			local on = hill(q, 0.4, 0.62, 1.06, 1.24)
 			local tap = max(hill(q, 0.68, 0.74, 0.76, 0.84), hill(q, 0.86, 0.92, 0.94, 1.04))
 			local s = h.shove or Vector3.zero
-			n.want.BF = { on, bend(V3(-m * ((if h.two then 7.3 else 6.4) - 0.8 * tap), h.eye.Y + (if h.two then 5.8 else 3.5) - 0.9 * tap, h.eye.Z + 4.2 + s.Z), V3(-m, 1, 0.3), V3(m * 0.34, -0.35 - 0.5 * tap, -0.8), V3(m * 0.6, -1, 0)) }
+			n.want.BF = { on, bend(V3(-m * ((if h.two then 7.3 else 6.4) - 0.8 * tap), h.eye.Y + (if h.two then 5.8 else 3.7) - 0.9 * tap, h.eye.Z + 4.2 + s.Z), V3(-m, 1, 0.3), V3(m * 0.34, -0.35 - 0.5 * tap, -0.8), V3(m * 0.6, -1, 0)) }
 			local hi = hill(q, 1.05, 1.35, 2.2, 2.6)
 			n.want.AN = { hi, bend(V3(m * 8.5, 12 + 0.8 * sin(q * 13), 3.5), V3(m, -0.6, 0.6), V3(m * 0.6 * sin(q * 13), 1, -0.5), V3(-m * 0.4, 0, -1)) }
 			n.squash += 0.25 * tap
@@ -279,7 +279,7 @@ return function(T: any): any
 				-- Цель
 				local goal
 				if id == "BN" or id == "BF" then
-					local press = 0.35 * n.squeeze + 0.2 * ring(t - hit, 30, 9)
+					local press = 0.35 * n.squeeze + 0.14 * ring(t - hit, 30, 9)
 					local f = if id == "BN" then V3(-side * 0.2, -1, -0.45).Unit else V3(-side, -0.4, 0).Unit
 					local rail = if id == "BN" then V3(side * 2.2, h.edge[2] - 0.1, h.edge[1] - 0.2) else V3(side * 3, 4.8, -stern + 5.4)
 					local tap = if id == "BN" then n.drum * max(0, sin(live * 15)) else 0

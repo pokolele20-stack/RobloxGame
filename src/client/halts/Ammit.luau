@@ -491,7 +491,7 @@ return function(T: any): any
 		wave(h, t, was)
 		local hard = clamp((h.v or 60) / 80, 0.55, 1.2) * T.share(h, t) / (h.low or 1)
 		if t > 0.52 and t < STOP + 0.02 then
-			T.spray(h, t, was, 58, function(i: number, a: number, b: number, c: number): (Vector3, Vector3, number)
+			T.spray(h, t, was, 40, function(i: number, a: number, b: number, c: number): (Vector3, Vector3, number)
 				local side = if i % 2 == 0 then 1 else -1
 				local paw = i % 4 > 0
 				local from = if paw then T.lay(h, (DRIFT.x * m + 5 * a) * K, 0.6, stern + (2.2 + 2 * c) * K) else h.sled * CF(side * h.size.X * 0.42, 0.4, h.size.Z * 0.1)
