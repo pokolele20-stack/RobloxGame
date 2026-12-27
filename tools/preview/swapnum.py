@@ -79,6 +79,7 @@ g = np.linspace(-.5, .5, 7); SH = np.array([(a, b, c) for a in g for b in g for 
 def mass(b):
     w = sum(np.prod(z) for _, z in b.values()); return sum(np.array(c[:3])*np.prod(z) for c, z in b.values())/w
 worst = {}
+late = {}
 def note(kind, v, t, what):
     if v > worst.get(kind, (-1,))[0]: worst[kind] = (float(v), round(t, 2), what)
 turn = lambda a, b: float(np.arccos(np.clip((np.trace(a@b.T)-1)/2, -1, 1)))
@@ -119,7 +120,7 @@ for f in F:
                     note('стопа', np.linalg.norm(p+r@(np.array(h['at'])+Ry@Rx@np.array([0, 0, -.42]))-bottom(b, foot, toe)), t, me+foot)
         for l, hand in (('LH', 'LeftHand'), ('RH', 'RightHand')):
             for h in role[l]['hold']:
-                if h['a'] <= t <= h['b'] and 'at' in h: note('кисть и сани', np.linalg.norm(p+r@np.array(h['at'])-bottom(b, hand)), t, me+hand)
+                if h['a'] <= t <= h['b'] and 'at' in h: late.setdefault((me+hand, h['a'], h['b']), []).append((np.linalg.norm(p+r@np.array(h['at'])-bottom(b, hand)), t))
         if n == 1 and mv.get('back') and mv['back'][0] <= t <= mv['back'][1]: # ладони каюра лежат на спине друга
             c, z = b['UpperTorso' if R15 else 'LowerTorso']; p1, r1 = M(c)
             for a in ('LeftHand', 'RightHand'):
@@ -142,6 +143,12 @@ for f in F:
         f['lens'] = a; note('поворот камеры, рад', turn(a[1], b2[1]), t, '')
     prev = dict(who=who, J=f['J'], lens=M(P['lens']), was=f.get('st'))
 # Полёт без опоры: ускорение в осях времени сцены.
+# Последнюю опору рука может отпустить раньше (Act.fit): отпустила и до конца не вернулась. Срыв посреди опоры виден как есть.
+for (who, _, stop), q in late.items():
+    if stop >= 9:
+        while q and q[-1][0] > .08: q.pop()
+        if G[-1]['p']['t']-(q[-1][1] if q else 0) > .1: print('  рука отпустила опору:', who, 'на', round(q[-1][1], 2) if q else 'сразу')
+    for v, t in q: note('кисть и сани', v, t, who)
 fall = []
 for n, role in enumerate(('old', 'new')):
     K = mv[role]['mass']

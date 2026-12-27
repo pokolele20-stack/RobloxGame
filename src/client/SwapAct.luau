@@ -229,13 +229,15 @@ local function gaze(role: Role, t: number, w: World, eye: Vector3): Vector3
 end
 
 -- Где конечность: точка и насколько это опора. free: где она без опоры.
-local function place(limb: Limb, t: number, spot: (Hold) -> CFrame, free: Vector3): (Vector3, CFrame?, number)
+-- drop: когда эта рука отпускает последнюю опору, см. Act.fit.
+local function place(limb: Limb, t: number, spot: (Hold) -> CFrame, free: Vector3, drop: number?): (Vector3, CFrame?, number)
 	local last: Hold?, next_: Hold? = nil, nil
 	for _, h in limb.hold do
-		if t >= h.a and t <= h.b then
+		local stop = if drop and h.b >= 9 then drop else h.b
+		if t >= h.a and t <= stop then
 			local c = spot(h)
 			return c.Position, c, 1
-		elseif t > h.b then
+		elseif t > stop then
 			last = h
 		elseif not next_ then
 			next_ = h
@@ -253,7 +255,7 @@ local function place(limb: Limb, t: number, spot: (Hold) -> CFrame, free: Vector
 	local p, k = free, 0 :: number
 	local turn: CFrame? = nil
 	if last then
-		local w = 1 - smooth((t - last.b) / (last.out or 0.16))
+		local w = if drop and last.b >= 9 then 1 - smooth((t - drop) / 0.4) else 1 - smooth((t - last.b) / (last.out or 0.16))
 		if w > 0 then
 			local c = spot(last)
 			p = p:Lerp(c.Position, w)
@@ -344,7 +346,7 @@ function Act.pose(role: Role, s: Skel, t: number, w: World): (Frame, { [string]:
 				local p = if h.palm and w.spine then w.spine * V3(0.5 * h.palm, 0, 0) elseif h.palm then tilt * ((track(w.palms :: any, t) :: Vector3) * V3(h.palm, 1, 1) + (if w.lift then track(w.lift :: { { any } }, t) :: Vector3 else V3())) else real * (h.at :: Vector3)
 				local d = real.Rotation * (h.dir or V3(0, -1, 0))
 				return CFrame.lookAt(p - d * me.palm, p) -- смотрит туда, куда ладонь
-			end, rest)
+			end, rest, s.drop and s.drop[side])
 			local r1, r2, gap = reach(me.elbow or me.hand, me.wrist, sh:PointToObjectSpace(at), -1, track(limb.turn, t) * out, if limb.mid then track(limb.mid, t) else 2)
 			turn[side .. "Shoulder"], turn[side .. "Elbow"], miss[side .. "Hand"] = r1, r2, if k == 1 then gap else 0
 			put(side .. "Shoulder", root)
@@ -512,7 +514,7 @@ function Act.fit(role: Role, s: Skel, from: number, to: number, world: (number) 
 		return out
 	end
 	local under = lift == nil
-	s.knee, s.fix = nil, nil
+	s.knee, s.fix, s.drop = nil, nil, nil
 	local knee: { [string]: { { any } } } = { Left = {}, Right = {} }
 	local fix: { { any } }, raise: { { any } } = {}, {}
 	local function hand(name: string, t: number): boolean -- ладонь в ладони
@@ -580,6 +582,32 @@ function Act.fit(role: Role, s: Skel, from: number, to: number, world: (number) 
 		end
 		fix = settle(next_, 2)
 		s.fix = onto(fix)
+	end
+	-- Сел так близко к спинке, что рука на ней проворачивается за спиной: он убирает её раньше.
+	if not s.stiff then
+		local drop: { [string]: number } = {}
+		local last: Frame? = nil
+		for _, k in fix do
+			local t = k[1]
+			if t < 1.2 then
+				continue
+			end
+			local w = world(t)
+			w.lift = lift
+			local f = Act.pose(role, s, t, w)
+			for _, side in if last then { "Left", "Right" } else {} do
+				local name = side .. "Shoulder"
+				local _, far = ((last :: Frame).turn[name]:Inverse() * f.turn[name]):ToAxisAngle()
+				if f.on[side .. "Hand"] and not drop[side] and far > 0.5 then
+					drop[side] = t - 0.3
+				end
+			end
+			last = f
+			if rest then
+				rest()
+			end
+		end
+		s.drop = drop
 	end
 	return lift or onto(settle(raise, 12))
 end
