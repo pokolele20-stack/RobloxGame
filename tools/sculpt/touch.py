@@ -1,7 +1,7 @@
 """Точки касания жителей обочины: крайние вершины каждой кости, по ним Roadside ставит зверя ровно на снег в любой позе.
 python3 tools/sculpt/touch.py -> src/client/roadside/Touch.luau. Кости с подставкой и ношей (снег, рыба, сугроб) пропущены."""
 import json, pathlib, itertools, numpy as np
-root = pathlib.Path(__file__).resolve().parents[2]; SKIP = {'Mound', 'Snow', 'Fish', 'Drift', 'EyeL', 'EyeR', 'LidL', 'LidR', 'Scarf', 'Shell', 'Prop', 'Ball', 'Mush', 'Plank', 'Log', 'Nut'}
+root = pathlib.Path(__file__).resolve().parents[2]; SKIP = {'Mound', 'Snow', 'Fish', 'Drift', 'EyeL', 'EyeR', 'LidL', 'LidR', 'Scarf', 'Shell', 'Prop', 'Ball', 'Mush', 'Plank', 'Log', 'Nut', 'Perch', 'Note', 'Bench', 'Wheel', 'Gemma', 'Board', 'Half', 'Half2'}
 D = np.array([v for v in itertools.product((-1, 0, 1), repeat=3) if any(v)], float); D /= np.linalg.norm(D, axis=1)[:, None]
 out = ['--!strict', '-- Собрано tools/sculpt/touch.py, руками не править: крайние точки костей относительно кости, x, y, z подряд.', 'return {']
 for p in sorted((root / 'out/models').glob('arrive_*.skin.json')):

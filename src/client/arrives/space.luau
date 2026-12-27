@@ -69,7 +69,7 @@ end
 local scene: any = {
 	big = "space_big", spot = { 258, 145, -5, -0.6 }, props = {},
 	perch = { PERCH, SIDE },
-	time = 4, back = 3.1, leap = LEAP, fly = 0.92, arc = 13, wake = WAKE, travel = 62, ahead = true, least = 0.03, brake = 0.25, -- сани почти замирают: время здесь тоже плывёт
+	time = 4, back = 3.1, leap = LEAP, fly = 0.92, arc = 13, wake = WAKE, travel = 60, ahead = true, least = 0.03, brake = 0.25, -- сани почти замирают: время здесь тоже плывёт
 	keys = {
 		{ 0, -20, 0, 17, 120, 10, 14, 64 },
 		{ 0.4, -14, -1, 27, 122, 44, 34, 63 },

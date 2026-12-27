@@ -160,14 +160,14 @@ end
 -- КАРАВАН. Навстречу саням гуськом идут трое ежат с грибками, самый маленький впереди, за ними ежиха с огромным мухомором. Сани пугают: все подпрыгивают, грибы взлетают и падают
 -- не на те спины. Мамин накрывает самого маленького целиком, он бредёт под ним вслепую. От хранителя сворачиваются в шары,
 -- а маленький просто садится: стоит себе гриб и стоит.
-local PLACE = { 24, 6, -7, -19 } -- кто где вдоль дороги: ежиха дальше всех, её видно над ежатами
+local PLACE = { 33, 9, -9, -25 } -- кто где вдоль дороги: ежиха дальше всех, её видно над ежатами
 local JUMP, FLY = 0.5, 1.15
-local caravan = { id = "caravan", cast = { "arrive_hedgehog", "arrive_hedgehog", "arrive_hedgehog", "arrive_hedgehog" }, tall = 1.75, each = { 2.1, 1.4, 1.28, 1.15 }, aside = 20, quiet = { 1.45, -0.05 }, room = { 40, 44 } }
+local caravan = { id = "caravan", cast = { "arrive_hedgehog", "arrive_hedgehog", "arrive_hedgehog", "arrive_hedgehog" }, tall = 1.75, each = { 2.1, 1.4, 1.28, 1.15 }, aside = 20, quiet = { 1.45, -0.05 }, room = { 50, 52 } }
 local HATS = { 4, 1, 2, 3 } -- чей гриб кому достался: гриб i падает на спину HATS[i]
 function caravan.set(c: any)
 	for i, a in c.cast do
 		a.d, a.x, a.step = c.d + PLACE[i] + 8, c.x + c.side * (3 - i) * 1.5, i * 0.37
-		a.face = pi - c.side * 0.3
+		a.face = pi - c.side * 0.42
 		a.yaw = a.face
 	end
 end
@@ -236,7 +236,7 @@ function caravan.pose(c: any, dt: number)
 		a.pitch, a.roll, a.lift = pitch, roll, max(0, lift)
 		if curl then
 			local z = scare - 0.12
-			local rock = 0.35 * exp(-z * 2.4) * sin(z * 13) + 0.03 * sin(q * 40 + i)
+			local rock = 0.6 * exp(-z * 1.7) * sin(z * 11) + 0.03 * sin(q * 40 + i)
 			local drop = max(0, (1 - z / 0.18)) * 1.4 * K
 			a:fly("Ball", Roadside.at(a.d, a.x) * CF(0, 2.5 * K + drop, 0) * A(0, a.yaw, 0) * A(rock - 0.25, 0, rock * 0.6))
 			a.free.Body = nil
