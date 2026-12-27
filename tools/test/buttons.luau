@@ -3347,13 +3347,12 @@ local function pair()
 		local RunsS, PV = server.require(G.Runs), C.mod("PairView")
 		local function button() local o = on("Swap", "Swap") return if o and o.Parent.Visible then o else nil end
 		check("смена мест: на ровном месте кнопки нет", not button())
-		bend(function(s) s.d, s.lead, s.ghost, s.wild, s.giant, s.chunks = top.from + 5, 100, 1e9, nil, nil, {} end)
+		bend(function(s) s.d, s.lead, s.ghost, s.wild, s.giant, s.chunks = top.from + 5, 100, 1e9, nil, nil, {} s.foe, s.foeAt, s.giantNext, s.wildNext = nil, nil, 0, 1e6 end) -- звери и глыбы случайны, у горки им не место
 		tap("смена мест: позвать", till(button), function() return heard("Pair.Swap") ~= nil and find(L.t("swap_wait"), C.gui.Swap) end, 2)
 		check("смена мест: один не решает", C.sim.swap == nil)
 		says("Pair.Ask")
 		check("смена мест: летим", till(function() return C.mod("Swap").flying() end, 9) and not button(), screenNow())
 		check("смена мест: рулит друг", till(function() return PV.active and not PV.drive end, 9) and player:GetAttribute("Rides") == friend.UserId, screenNow())
-		check("смена мест: кнопок каюра нет", till(function() return on("Pair", "Throw") and on("Pair", "Throw").Visible end) and not shows(L.t("nitro"), "Ride") and not shows(L.t("jump"), "Ride"), screenNow())
 		local copy, line, part = SimS.copy(RunsS.sim(player)), TapeS.new(), 0
 		for _, h in friend.heard do if h[1] == "Pair.Tape" then part = h[2] end end
 		line.part = part + 1
@@ -3370,6 +3369,7 @@ local function pair()
 			end
 		end)
 		local spotD = C.sim.d
+		check("смена мест: кнопок каюра нет", till(function() return on("Pair", "Throw") and on("Pair", "Throw").Visible end) and not shows(L.t("nitro"), "Ride") and not shows(L.t("jump"), "Ride"), screenNow())
 		check("смена мест: друг меня везёт", till(function() return C.sim.d > spotD + 150 and math.abs(C.sim.x - 18) < 3 end, 8), `{C.sim.d - spotD} {C.sim.x}`)
 		tap("смена мест: я кидаю", on("Pair", "Throw"), function() return heard("Pair.Thrown") end)
 		wheel = nil

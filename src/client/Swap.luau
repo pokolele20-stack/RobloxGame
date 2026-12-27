@@ -738,11 +738,12 @@ end
 local panel: Frame, press: Ui.Button, note: TextLabel, cap: ImageLabel = nil :: any, nil :: any, nil :: any, nil :: any
 local deal = false -- согласны оба: каюр может вписать обмен в ленту
 local called, asked = false, false -- зовёт второй, позвал сам
+local again = false -- просьба повторена: сервер отстаёт, и первую мог получить ещё до горки
 local face = ""
 local pop = 0
 local function ask()
 	if panel.Visible and not asked then
-		asked, face = true, ""
+		asked, again, face = true, false, ""
 		Sound.play("near", 1.3, 0.6)
 		Net.Send("Pair.Ask")
 	end
@@ -785,6 +786,10 @@ function Swap.ask(dt: number, s: Sim.State, party: any, free: boolean, drive: bo
 		press.set(if want == "wait" then Ui.C.slate elseif want == "call" then Ui.C.yellow else Ui.C.green)
 		local text = if want == "wait" then L.t("swap_ask", name) elseif want == "call" then L.t("swap_call", name) else ""
 		note.Text, note.TextSize = text, Ui.fitpx(text, 300, 24, true)
+	end
+	if want == "wait" and pop > 1.1 and not again then
+		again = true
+		Net.Send("Pair.Ask")
 	end
 	-- Выпрыгивает один раз; когда зовёт друг, дышит, пока не ответишь.
 	local spring = 1 + 0.35 * exp(-7 * pop) * cos(16 * pop)
