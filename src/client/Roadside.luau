@@ -56,6 +56,7 @@ export type Skit = {
 	each: { number }?, -- рост по одному, если разный: ежиха и ежата
 	aside: number, -- на сколько дальше края дороги
 	room: { number }, -- сколько места вдоль дороги до и после точки
+	pace: number?, -- во столько раз живее идёт сценка: стоячую крупно видно чуть больше секунды
 	late: number?, -- на сколько секунд позже обычного случается шутка: кто едет рядом с санями, шутит дальше по дороге
 	broad: number?, -- на сколько в стороны от точки убирается убранство обочины
 	set: (any) -> (), pose: (any, number) -> (),
@@ -446,6 +447,7 @@ function Roadside.update(dt: number, s: Sim.State, still: boolean, busy: boolean
 	c.lag = 0
 	-- Быстрым саням всё показывают живее, иначе завязка осталась бы в дымке.
 	c.quick = clamp(math.max(s.v, 20) * LEAD / (NEAR - 50), 1, 2)
+	c.quick *= c.skit.pace or 1
 	c.v, c.s = math.max(s.v, 20) / c.quick, s
 	c.hunted = s.d - Guard.d < CLOSE
 	dt *= c.quick

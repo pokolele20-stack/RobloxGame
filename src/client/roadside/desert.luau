@@ -17,7 +17,7 @@ end
 -- а там котёнок-мумия: сладко зевает и выпрыгивает навстречу саням. Фенеки ныряют в песок, наружу торчат одни уши.
 -- От хранителя котёнок прыгает обратно, крышка падает на место, и саркофаг тонет.
 local THUNK, RISE, OPEN, OUT = 0.3, 0.4, 0.86, 1.12
-local dig = { id = "dig", cast = { "arrive_fennec", "arrive_fennec", "arrive_mummy" }, tall = 3.1, aside = 37, room = { 40, 40 }, broad = 30 }
+local dig = { id = "dig", cast = { "arrive_fennec", "arrive_fennec", "arrive_mummy" }, tall = 3.1, aside = 37, pace = 1.2, room = { 70, 40 }, broad = 30 }
 function dig.set(c: any)
 	c.turn = c.side * 2.4
 	for _, a in c.cast do
@@ -175,7 +175,7 @@ end
 local JUGS = { { "JugA", -7.4, 5.2 }, { "JugB", 0, 6.4 }, { "JugC", 7.4, 4.6 } }
 local SHOW = { { -9, 1, 3 }, { 0.16, 2, 1 }, { 0.72, 3, 2 }, { 1.24, 2, 3 } } -- когда, в каком голова, в каком хвост
 local BITE = 1.62
-local jugs = { id = "jugs", cast = { "arrive_cobra" }, tall = 3.5, aside = 42, room = { 40, 40 }, broad = 32 }
+local jugs = { id = "jugs", cast = { "arrive_cobra" }, tall = 3.5, aside = 42, pace = 1.3, room = { 70, 40 }, broad = 32 }
 function jugs.set(c: any)
 	local a = c.cast[1]
 	a.d, a.x, a.y, a.away = c.d, c.x, 0, 0

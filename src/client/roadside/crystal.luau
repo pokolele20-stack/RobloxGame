@@ -10,9 +10,9 @@ local AWAY = CF(0, -900, 0)
 -- ХОР. Три летучие мыши висят на хрустальной дуге и поют саням по очереди. Набрали воздуха, грянули вместе, а маленькая тянет ноту выше всех,
 -- большие зажимают уши. Дуга звенит, лапы срываются: все трое падают, у земли раскрывают крылья и садятся на дугу сверху, головой не туда.
 -- Стоят и моргают. От хранителя опрокидываются обратно вниз головой, заворачиваются в крылья и качаются гроздью.
-local SEAT = { -6.9, 6.9, 0 } -- где кто на дуге, в мерках модели; маленькая посередине
+local SEAT = { -7.25, 7.25, 0 } -- где кто на дуге, в мерках модели; маленькая посередине
 local CHORD, SOLO, BREAK, HOME = 0.35, 0.66, 1.15, 0.72
-local choir = { id = "choir", cast = { "arrive_bat", "arrive_bat", "arrive_bat" }, broad = 34, tall = 2.8, each = { 2.8, 2.8, 2.15 }, aside = 38, room = { 32, 32 } }
+local choir = { id = "choir", cast = { "arrive_bat", "arrive_bat", "arrive_bat" }, broad = 34, pace = 1.2, tall = 2.8, each = { 2.8, 2.8, 2.15 }, aside = 40, room = { 74, 34 } }
 function choir.set(c: any)
 	c.face = c.side * 2.45
 	for _, a in c.cast do
@@ -105,7 +105,7 @@ function choir.pose(c: any, _dt: number)
 					Roadside.sound("glass", 1.2 + 0.1 * i, 0.35, c.near)
 				end
 				swing = 0.16 * exp(-z * 4) * sin(z * 15) + 0.05 * sin(q * 3 + i)
-				see = mix(see, if small then 1.1 * sin(z * 4.5) else -s / 6.9 * 0.9, hill(z, 0.05, 0.2, 0.5, 0.75))
+				see = mix(see, if small then 1.1 * sin(z * 4.5) else -s / 7.25 * 0.9, hill(z, 0.05, 0.2, 0.5, 0.75))
 				up = 0.12 * hill(z, 0.05, 0.2, 0.5, 0.75)
 				spread = 0.3 * exp(-z * 5) * abs(sin(z * 15))
 				wrap = 0.5
@@ -185,7 +185,7 @@ end
 local LIFT, SLIP = 0.1, 0.56
 local TOSS = { { 0.56, 0.24, 3 }, { 0.8, 0.26, 3.6 }, { 1.06, 0.24, 2.4 }, { 1.3, 0.62, 11 } } -- когда, сколько летит, как высоко
 local CROWN = 1.92
-local jewel = { id = "jewel", cast = { "arrive_axolotl" }, broad = 24, tall = 3.3, aside = 31, room = { 22, 22 } }
+local jewel = { id = "jewel", cast = { "arrive_axolotl" }, broad = 26, pace = 1.35, tall = 3.5, aside = 32, room = { 60, 24 } }
 function jewel.set(c: any)
 	local a = c.cast[1]
 	a.d, a.x, a.turn, a.rate = c.d, c.x, 0, 13

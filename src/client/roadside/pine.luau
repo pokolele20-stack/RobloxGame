@@ -14,7 +14,7 @@ local ARM = 7.2 -- от бревна до белки, в мерках модел
 local TILT = 0.3
 local HOPS = { { 0, 8 }, { 0.72, 11 }, { 1.52, 15 }, { 2.42, 18 }, { 3.4, 14 }, { 4.26, 11 }, { 5.04, 9 }, { 5.76, 9 }, { 6.5, 9 }, { 7.24, 9 } } -- когда толкнуло и как высоко
 
-local swing = { id = "swing", cast = { "arrive_squirrel", "arrive_squirrel" }, broad = 26, tall = 2.5, aside = 35, room = { 30, 30 } }
+local swing = { id = "swing", cast = { "arrive_squirrel", "arrive_squirrel" }, broad = 26, pace = 1.15, tall = 2.5, aside = 35, room = { 30, 30 } }
 function swing.set(c: any)
 	for i, a in c.cast do
 		a.d, a.x, a.yaw, a.y = c.d, c.x, if i == 1 then pi else 0, 0
@@ -122,7 +122,7 @@ function swing.pose(c: any, _dt: number)
 			local z = clamp((q - c.scare) / 0.42, 0, 1)
 			local calm = ease((-far - 14) / 16)
 			local held = ease((z - 0.55) / 0.4)
-			d = mix(from.X, s * 1.78 * K, z)
+			d = mix(from.X, s * 2.08 * K, z)
 			y = mix(from.Y, 3.65 * K, z) + 11 * z * (1 - z) * 4 * (if from.Y > 14 then 0.35 else 1) - 0.5 * hill(z, 0.98, 1, 1, 1.2)
 			local spin = if from.Z > pi then from.Z - 2 * pi else from.Z
 			pitch = spin * (1 - ease(z / 0.7))
@@ -134,7 +134,7 @@ function swing.pose(c: any, _dt: number)
 			wing = mix(1.6 * (1 - z) + 0.2, 0.1, held)
 			legs, wave = 0.15 * held, 0
 			a.hug = held
-			tail = -0.4 * held
+			tail = 0.34 * held
 			up = mix(0, -0.16 + 0.2 * calm, held)
 			see = mix(0, Roadside.look(a, c.s.d, c.s.x, 0.7), calm)
 			shut = max(held * (1 - calm), shut * calm)
@@ -165,8 +165,8 @@ function swing.pose(c: any, _dt: number)
 			a:bone("Ear" .. side, -0.3 * hug - 0.12 * sin(c.t * 5 + i), 0, m * 0.25 * hug)
 		end
 		a:bone("Tail", tail + 0.06 * sin(c.t * 4 + i))
-		a:bone("Tail2", 0.7 * tail + 0.12 * sin(c.t * 4 + i - 0.8))
-		a:bone("Tail3", 0.8 * tail + 0.2 * sin(c.t * 4 + i - 1.6))
+		a:bone("Tail2", 0.7 * tail * (1 - hug) - 0.1 * hug + 0.12 * sin(c.t * 4 + i - 0.8))
+		a:bone("Tail3", 0.8 * tail * (1 - hug) - 0.34 * hug + 0.2 * sin(c.t * 4 + i - 1.6))
 		lids(a, shut)
 	end
 end
@@ -174,7 +174,7 @@ end
 -- КАРАВАН. Навстречу саням гуськом идут трое ежат с грибками, самый маленький впереди, за ними ежиха с огромным мухомором. Сани пугают: все подпрыгивают, грибы взлетают и падают
 -- не на те спины. Мамин накрывает самого маленького целиком, он бредёт под ним вслепую. От хранителя сворачиваются в шары,
 -- а маленький просто садится: стоит себе гриб и стоит.
-local PLACE = { 42, 11, -12, -33 } -- кто где вдоль дороги: ежиха дальше всех, её видно над ежатами
+local PLACE = { 48, 14.5, -10.5, -34 } -- кто где вдоль дороги: ежиха дальше всех, её видно над ежатами
 local JUMP, FLY = 0.5, 1.15
 local SLANT = -0.3 -- хвост каравана ближе к дороге: из саней видны все четверо, никто никого не закрывает
 local caravan = { id = "caravan", cast = { "arrive_hedgehog", "arrive_hedgehog", "arrive_hedgehog", "arrive_hedgehog" }, tall = 1.75, broad = 24, each = { 4.4, 3.1, 2.8, 2.5 }, aside = 34, room = { 58, 60 } }
@@ -424,7 +424,7 @@ function racer.pose(c: any, dt: number)
 		tail, see = mix(tail, 0.5, hide), mix(see, 0, hide)
 		pitch += 0.03 * sin(q * 44) * max(fear, hide)
 	end
-	a.pitch, a.lift = pitch, lift
+	a.pitch, a.lift = pitch, lift + 0.1
 	a:fly("Shell", shell)
 	local prop = shell * CF(0, 2.9 * K, 0) * A(0, a.spin * (if a.hit then 0.3 else 1), 0)
 	a:fly("Prop", prop)
