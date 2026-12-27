@@ -292,7 +292,7 @@ end
 local PILE = 34 -- где сугроб
 local START = -56
 local BEAT = 0.4 -- один скок
-local racer = { id = "racer", cast = { "arrive_calf" }, tall = 2.7, aside = 26, broad = 22, room = { 76, 54 } }
+local racer = { id = "racer", cast = { "arrive_calf" }, tall = 2.7, aside = 27, broad = 22, room = { 76, 54 } }
 function racer.set(c: any)
 	local a = c.cast[1]
 	a.d, a.x, a.yaw, a.run = c.d + START, c.x, c.side * 2.0, 0

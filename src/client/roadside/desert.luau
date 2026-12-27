@@ -239,7 +239,10 @@ function jugs.pose(c: any, dt: number)
 	-- Удирая, змейка выглядывает из среднего кувшина: гонятся или нет.
 	local peek = if c.scare then ease((z - 0.45) / 0.16) else 0
 	out = max(out, (0.62 + 0.38 * ease((-far - 70) / 20)) * peek)
-	local root = at * CF(0, (mix(-11, -3.1, out) + over - 14 * ease((z - 0.14) / 0.08) * (1 - peek)) * K, 0)
+	-- Из прыгающего кувшина шея снизу не торчит: выглядывая на бегу, змейка целиком внутри.
+	local deep = mix(-11, -3.1, out)
+	deep = mix(deep, max(deep, -3.9), ease((peek - 0.05) / 0.3))
+	local root = at * CF(0, (deep + over - 14 * ease((z - 0.14) / 0.08) * (1 - peek)) * K, 0)
 	local rel = Roadside.at(c.d, c.x):PointToObjectSpace(root.Position)
 	a.d, a.x, a.y, a.yaw = c.d - rel.Z, c.x + rel.X, rel.Y, c.turn
 	-- Шея волной под дудку, которую никто не играет; в третий раз поворачивается к хвосту.
