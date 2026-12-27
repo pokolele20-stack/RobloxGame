@@ -290,7 +290,7 @@ return function(T: any): any
 			local p = air:Lerp(road, u)
 			-- Не дотянулся: хвост висит и достаёт дорогу концом.
 			local tip = V3(0.12 * wag, -0.25 * (1 - u) - clamp((p.Y - 1.2 * K) / (4 * K), 0, 0.9), 1)
-			local b: any = { p = base * p, pole = base:VectorToWorldSpace(V3(0, 0.35, 1)), crest = V3(0, 1, 0), tip = base:VectorToWorldSpace(tip), face = base:VectorToWorldSpace(V3(0, 1, 0)), w = start }
+			local b: any = { p = base * p, pole = base:VectorToWorldSpace(V3(0, 0.6, 1)), crest = V3(0, 1, 0), tip = base:VectorToWorldSpace(tip), face = base:VectorToWorldSpace(V3(0, 1, 0)), w = start }
 			b.tip = if dt > 0 then T.whip(h, "tail", b.tip.Unit, dt, 20, 0.5) else h.whips and h.whips.tail.x or b.tip
 			-- Отставший кончик скребёт по дороге, а не уходит под неё.
 			local long = (END - h.rig.nodes[h.rig.index.Tail3].home / K).Magnitude * K

@@ -583,12 +583,12 @@ function Halt.hold(h: any, dt: number, t: number, d: number, x: number, party: a
 	local grab = clamp((t - TOUCH + 0.12) / 0.19, 0, 1)
 	h.pull = h.pull or { [-1] = 0, [1] = 0 }
 	if grab > 0 and kit.arms then
-		local near = 11.2 - 0.95 * hill(t, TOUCH, 0.53, 0.78, 0.98) -- рывок сильнее всего
+		local near = 11.1 - 0.95 * hill(t, TOUCH, 0.53, 0.78, 0.98) -- рывок сильнее всего
 		local function home(name: string): Vector3
 			return rig.nodes[rig.index[name]].home
 		end
 		local feet = if t > STOP + 0.4 then kit.legs(h, t, n, base) else {}
-		for _ = 1, 6 do
+		for _ = 1, 10 do
 			for side = -1, 1, 2 do
 				if side == -h.m or n.k < 0.02 then
 					local shoulder = base * CF(n.p * K) * turn * CF(rig.nodes[rig.index.Chest].home - pelvis) * bend * (rig.nodes[rig.index[if side < 0 then "ArmL1" else "ArmR1"]].home - rig.nodes[rig.index.Chest].home)
@@ -889,15 +889,15 @@ do
 	local TAKE = {
 		-- Рявкнул в лицо.
 		function(h: any, n: Now, q: number)
-			local cry = hill(q, 0.5, 0.64, 1.15, 1.42)
-			local sweep = at({ { 0.5, 0 }, { 0.68, 0.24 }, { 0.95, -0.26 }, { 1.2, 0.1 }, { 1.45, 0 } }, q)
+			local cry = hill(q, 0.44, 0.7, 1.15, 1.42)
+			local sweep = at({ { 0.44, 0 }, { 0.7, 0.24 }, { 0.95, -0.26 }, { 1.2, 0.1 }, { 1.45, 0 } }, q)
 			local smug = hill(q, 1.4, 1.65, 1.9, 2.2)
 			n.jaw -= 0.85 * cry
 			n.head += (0.04 + 0.03 * sin(q * 58)) * cry + 0.14 * smug -- наорался, задрал нос
 			n.neck += 0.02 * sin(q * 47) * cry
 			n.look += 0.7 * sweep
 			n.lens = 0.75 * cry -- глаза и пасть видны зрителю
-			n.p += V3(2.2 * sweep, -0.3 * cry, -0.7 * cry)
+			n.p += V3(2.2 * sweep, -0.8 * cry, -0.4 * cry)
 			n.r += V3(0.02 * sin(q * 51) * cry, 0.3 * sweep, -0.25 * sweep)
 			n.pitch -= (0.07 + 0.012 * sin(q * 60)) * cry
 			n.roll += 0.1 * sweep

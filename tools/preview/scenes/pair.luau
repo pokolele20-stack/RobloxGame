@@ -319,7 +319,7 @@ else
 	if not driver then
 		go(if what == "wild" then 40 elseif what == "catch" then 14 elseif what == "bo" then 24 else 14, false, trap)
 		tape = wire wire = {}
-		if what == "bo" or what == "catch" then task.wait(2.2) end -- окно поимки первого прохода открывается по настоящим часам
+		if what == "bo" or what == "catch" then task.wait(4) end -- окно поимки первого прохода открывается по настоящим часам, за ним итог
 		RunView.leave() clock = 0 since, called = 0, false
 		begin(false) hold = 60
 	end
