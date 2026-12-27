@@ -62,7 +62,7 @@ function bounce.pose(c: any, _dt: number)
 	local shut = ease((z - 0.12) / 0.16)
 	local shiver = if z > 0.3 then 0.05 * sin(q * 44) * (1 - calm) else 0
 	local peep = calm * (0.5 + 0.5 * sin(c.t * 2)) * 0.7
-	local top = mix(5.4 - sag, 4.0 + shiver + peep, shut) + 1.5 * hill(z, 0, 0.1, 0.12, 0.26)
+	local top = mix(5.4 - sag, 5.0 + shiver + peep, shut) + 1.5 * hill(z, 0, 0.1, 0.12, 0.26)
 	local cap = foot * CF(0, top * U, 0) * A(ring(FLOP, 0.12, 19), 0, tilt + 0.05 * shut * sin(q * 9) * (1 - calm))
 	local prop = c.cast[1]
 	prop:fly("Cap", cap)
@@ -174,7 +174,7 @@ function bounce.pose(c: any, _dt: number)
 		if z > 0 then
 			local angle = (i - 2) * 1.6 + 0.35 * c.side
 			local out = foot * A(0, angle, 0)
-			at = at:Lerp((out * CF(0, 1.25 * K, (-5.9 - 0.8 * calm) * K)).Position, dive)
+			at = at:Lerp((out * CF(0, 1.25 * K, -5.6 * U - (1.3 + 0.8 * calm) * K)).Position, dive)
 			pitch = mix(pitch, -1.3 * (1 - 0.25 * calm), dive)
 			a.yaw = c.turn + (angle + pi) * dive
 			roll, spin, panic, lie, air = roll * (1 - dive), 0, 0, 0, 0
@@ -204,7 +204,7 @@ function bounce.pose(c: any, _dt: number)
 		a:bone("Tail", -0.25 * air + 0.5 * press + 0.35 * lie + 0.75 * dive - 0.5 * gone + 0.1 * quake, 0.2 * sin(c.t * 4 + i), 0.12 * quake)
 		a:bone("Tail2", -0.3 * air + 0.55 * press + 0.2 * sin(c.t * 4 + i - 1) - 0.55 * dive - 0.6 * gone + 0.12 * quake, 0.2 * sin(c.t * 4 + i - 1), 0.15 * quake)
 		if gone > 0 then
-			local back = (Roadside.at(a.d, a.x) * A(0, a.yaw, 0)):VectorToWorldSpace(V3(0, 0, -2.6 * K * gone))
+			local back = (Roadside.at(a.d, a.x) * A(0, a.yaw, 0)):VectorToWorldSpace(V3(0, 0, -1.7 * K * gone))
 			local p = (Roadside.at(a.d, a.x) * CF(0, a.y, 0)).Position + back
 			seat(c, a, p)
 		end
