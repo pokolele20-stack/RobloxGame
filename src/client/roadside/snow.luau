@@ -425,7 +425,7 @@ function racer.pose(c: any, dt: number)
 		local rest: CFrame = Roadside.at(c.d + START - 7, c.x + c.side * 12) * CFrame.new(0, 0.35, 0)
 		if a.flat then
 			local w = min(1, (q - a.flat) / 0.4)
-			local belly = Roadside.at(a.d, a.x) * CFrame.new(0, mix(24, 6.5 * K * 0.74, w * w), 0)
+			local belly = Roadside.at(a.d, a.x) * CFrame.new(0, mix(24, 7.7 * K * 0.74, w * w), 0)
 			a:fly("Snow", belly * CFrame.Angles(0, 1.3, 0.12))
 		elseif u < 1 then
 			local at = a.cap.Position:Lerp(rest.Position, u) + V3(0, 14 * 4 * u * (1 - u), 0)
