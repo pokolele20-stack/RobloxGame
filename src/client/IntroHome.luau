@@ -49,7 +49,7 @@ function Home.new(o: any): Home
 	local party = o.party
 	local egg = party.loot or Rig.new("egg_snow", Story.EGG)
 	party.loot = nil
-	-- Кто летает, улетит. Двое наземных прибегут к яйцу: низкий встанет ближе к камере, высокий за ним.
+	-- Кто летает, улетит. Двое наземных прибегут к яйцу: низкий встанет сбоку, высокий за яйцом.
 	local guests = {}
 	for i = #party.pets, 1, -1 do
 		local p = party.pets[i]
@@ -163,12 +163,12 @@ end
 local function visit(self: Home, p: any, t: number, dt: number)
 	local size = p.rig.size.Z / 2
 	local seen = self.nest.Position
-	local spot = self.nest * V3(-self.side * (if p.guest == 1 then 3.8 + size else 1.8 + size), 0, if p.guest == 1 then -1.4 - size * 0.35 else 6.4)
+	local spot = self.nest * (if p.guest == 1 then V3(-self.side * (4.4 + size), 0, -0.4) else V3(-self.side * 2.4, 0, 4.6 + size)) -- один сбоку, второй заглядывает из-за яйца
 	local from = p.off.Position * V3(1, 0, 1)
 	local bend = self.nest * V3(-self.side * 22, 0, -9) * V3(1, 0, 1) -- перед дорожкой, а не сквозь неё
 	local far = (bend - from).Magnitude + (spot - bend).Magnitude
 	local need = 0.86 * far / 36
-	local u = t - 0.08 * p.guest
+	local u = t - (if p.guest == 1 then 0.26 else 0) -- дальний проходит первым
 	local k = clamp(u / need, 0, 1)
 	k = k + 0.35 * k * (1 - k) * (2 * k - 1) + 0.12 * sin(pi * k) * (1 - k) -- разгон и торможение
 	local function curve(w: number): Vector3
@@ -369,8 +369,8 @@ function Home.step(self: Home, dt: number): boolean
 	local eye: Vector3 = self.stop + self.out * (18 - 2 * lead) + ROAD * (12 - 8 * lead) + V3(0, 4.5 + 3.5 * lead, 0)
 	local aim: Vector3 = road(self, left(t) - 14 * (1 - lead)) + V3(0, 3.5, 0)
 	local k = ease((on + 0.12) / 0.95)
-	eye = eye:Lerp(nest * V3(-s * 0.6, 5.4, -16), k) + V3(0, 7 * sin(pi * k), 0)
-	aim = aim:Lerp(nest * V3(-s * 1.2, 2.7, 0), ease((on - 0.05) / 0.7))
+	eye = eye:Lerp(nest * V3(-s * 1.2, 6.2, -19), k) + V3(0, 7 * sin(pi * k), 0)
+	aim = aim:Lerp(nest * V3(-s * 1.8, 3.9, 0), ease((on - 0.05) / 0.7))
 	local k2 = ease((on - self.jolt - 0.45) / 1.05)
 	if k2 > 0 then
 		local head = self.stand.Position + V3(0, 1.5, 0)

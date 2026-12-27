@@ -302,13 +302,13 @@ function Fall.step(self: Fall, dt: number): boolean
 			local grab: Vector3 = self.grab or tip
 			-- Стоит на поклаже справа от лапы, лицом к ней.
 			local spot = at * CF(1.9, 7.7, 4.9) * A(0, 1.8, 0)
-			local sat = ease((w - POP) / 0.2) -- палец поддался: сел с размаху
+			local sat = ease((w - POP) / 0.3) -- палец поддался: сел с размаху
 			local now = mix(mix(PULL, HEAVE, work), CLUTCH, sat)
 			local place = (spot * CF(0, 0.1 * work, 0.6 * work) * A(0.35 * work, 0, 0.1 * sin(self.hang * 2.6))):Lerp(at * CF(1.6, 6.4, 4.3) * A(0, 1.3, 0) * A(0.2, 0, 0), sat)
 			shape, root = table.clone(mix(shape, now, climb)), root:Lerp(place, climb)
 			shape[13] += 0.5 * ease((slip - 0.05) / 0.2) - 1.1 * ease((slip - OFF - 0.12) / 0.2) -- на палец, потом йети в глаза
 			local left, near = -spot.RightVector, spot.LookVector * -1.05 -- хватает палец с боков, со своей стороны
-			local rel, hands = ease((w - POP) / 0.24), climb * (1 - ease((slip - 0.1) / 0.35))
+			local rel, hands = ease((w - POP) / 0.36), climb * (1 - ease((slip - 0.1) / 0.35))
 			if hands > 0 then
 				holds.LH = { (grab + near + left * 0.95):Lerp(place * V3(-2.1, 1.1, -1.3), rel), nil, V3(-1, -0.35, 0.3), hands }
 				holds.RH = { (grab + near - left * 0.8):Lerp(place * V3(2.1, 1.3, -1.2), rel), nil, V3(1, -0.35, 0.3), hands }

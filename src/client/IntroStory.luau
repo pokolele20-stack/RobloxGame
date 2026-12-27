@@ -109,10 +109,10 @@ Story.LEAP = LEAP
 local PHASE = 0.74 - Story.yetiAt(LEAP) / STRIDE
 type Limb = { key: string, off: number, duty: number, x: number, y: number, fore: number, high: number }
 local LIMBS: { Limb } = {
-	{ key = "HR", off = 0, duty = 0.22, x = 6.4, y = 1.5, fore = 6.8, high = 5 },
-	{ key = "HL", off = 0.1, duty = 0.22, x = -6.4, y = 1.5, fore = 6.8, high = 5 },
-	{ key = "FR", off = 0.42, duty = 0.18, x = 4, y = 1.3, fore = -2.6, high = 2.1 },
-	{ key = "FL", off = 0.5, duty = 0.18, x = -4, y = 1.3, fore = -2.6, high = 2.1 },
+	{ key = "HR", off = 0, duty = 0.22, x = 6.4, y = 1.5, fore = 6.8, high = 4.2 },
+	{ key = "HL", off = 0.1, duty = 0.22, x = -6.4, y = 1.5, fore = 6.8, high = 4.2 },
+	{ key = "FR", off = 0.42, duty = 0.18, x = 4, y = 1.3, fore = -2.6, high = 1.5 },
+	{ key = "FL", off = 0.5, duty = 0.18, x = -4, y = 1.3, fore = -2.6, high = 1.5 },
 }
 local function phase(s: number): number
 	return s / STRIDE + PHASE
@@ -459,7 +459,7 @@ local function person(c: Cast, q: number, K: number, h: Heist.State?): CFrame
 			run.knee = { run.knee[1] * 0.7, run.knee[2] * 0.7 }
 			local off = ease((q + 7.15) / 0.25)
 			shape = mix(mix(Heist.CARRY, flat(run), off), DIVE, down)
-			root = face * CF(0, (d.stand - 0.3 + 0.4 * off) * (1 - down) + 1.55 * down + hop, 0) * A(-(pi / 2 - 0.2) * down, 0, 0)
+			root = face * CF(0, (d.stand - 0.02 + 0.12 * off) * (1 - down) + 1.55 * down + hop, 0) * A(-(pi / 2 - 0.2) * down, 0, 0)
 			egg = root * (HOLD:Lerp(CF(0, 2.6, -0.2) * A(pi / 2 - 0.25, 0, 0) * CF(0, -1.2, 0), down))
 			wind, flap = -face.LookVector, down
 		else
