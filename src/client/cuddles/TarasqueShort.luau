@@ -81,8 +81,14 @@ local TAP: Cuddle.Way = {
 			return
 		end
 		local at = c.base:PointToObjectSpace(Cuddle.on(c, "Tail4", TIP))
+		-- Держится лицом к стволу хвоста, иначе тот проходит сквозь плечо.
+		local down = c.base:PointToObjectSpace(Cuddle.on(c, "Tail4", V3(0, 12, 11.4))) - at
 		local yaw = v.man.turn.Y
-		v.man.at = (v.man.at :: Vector3):Lerp(at + V3(-0.45 + 1.45 * sin(yaw), -5.45, 0.65 + 1.45 * math.cos(yaw)), k)
+		local aim = math.atan2(-down.X, -down.Z) + 0.15
+		aim = yaw + (aim - yaw + math.pi) % (2 * math.pi) - math.pi
+		yaw += k * math.clamp(aim - yaw, -1.1, 1.1)
+		v.man.turn = V3(v.man.turn.X, yaw, v.man.turn.Z)
+		v.man.at = (v.man.at :: Vector3):Lerp(at + V3(-0.45 + 2 * sin(yaw), -5.05, 0.65 + 2 * math.cos(yaw)), k)
 		local kick = 0.4 * sin(t * 11) * hill(t, 3.6, 3.8, 4.6, 4.8)
 		v.hang = { k = k, L = V3(-0.5, -2.05, 0.25 + kick), R = V3(0.5, -2.05, 0.25 - kick) }
 	end,

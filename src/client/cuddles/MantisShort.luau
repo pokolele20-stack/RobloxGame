@@ -145,13 +145,13 @@ local BALLS: Cuddle.Way = {
 local WIDE, CROSS, SPIN, FLOP, UPP = 1.35, 2.15, 2.6, 3.7, 5.0
 local NEAR = -10.4
 local gaze: any = {
-	Chest = { { 0, 0 }, { 1.2, 0.1 }, { FLOP - 0.2, 0.1 }, { FLOP + 0.1, 0.25 }, { UPP - 0.15, 0.2 }, { UPP + 0.2, -0.05 }, { 7, 0 } },
-	Head = { { 0, 0 }, { 1.0, 0.05 }, { WIDE, 0.1 }, { CROSS, 0.05 }, { FLOP, 0.35 }, { FLOP + 0.2, 0.1 }, { UPP - 0.1, 0.1 }, { UPP + 0.25, -0.15 }, { 7, 0 } },
+	Chest = { { 0, 0 }, { 1.2, 0.1 }, { FLOP - 0.2, 0.1 }, { FLOP + 0.1, -0.7 }, { FLOP + 0.35, -0.95 }, { UPP - 0.15, -0.9 }, { UPP + 0.2, -0.05 }, { 7, 0 } },
+	Head = { { 0, 0 }, { 1.0, 0.05 }, { WIDE, 0.1 }, { CROSS, 0.05 }, { FLOP - 0.1, 0.35 }, { FLOP + 0.15, -0.7 }, { FLOP + 0.35, -0.35, 0, 0.2 }, { FLOP + 0.7, -0.5, 0, -0.2 }, { UPP - 0.1, -0.5 }, { UPP + 0.25, -0.15 }, { 7, 0 } },
 	Spine2 = { { 0, 0 }, { FLOP, 0 }, { FLOP + 0.2, 0.2 }, { UPP, 0.2 }, { UPP + 0.3, 0 }, { 7, 0 } },
 	Spine4 = { { 0, 0 }, { FLOP - 0.1, 0.1 }, { FLOP + 0.1, 0.9 }, { UPP, 0.9 }, { UPP + 0.3, 0 }, { 7, 0 } },
 }
 claws(gaze, { { 0, REST, REST }, { 0.9, SHY, SHY }, { SPIN, SHY, SHY }, { FLOP - 0.2, REST, REST }, { FLOP + 0.15, FOLD, FOLD }, { UPP - 0.2, FOLD, FOLD }, { UPP + 0.25, GUARD, GUARD }, { 7, GUARD, GUARD } })
-local ALOFT = 3.0 -- середина тела над снегом, когда лежит на спине
+local ALOFT = 2.65 -- середина тела над снегом, когда лежит на спине
 local LOOK: Cuddle.Way = {
 	id = "prism_mantis", long = 6, come = 0.7, of = OF, spot = V3(-0.5, -18, 0), quick = { { FLOP - 0.35, FLOP + 0.15 }, { UPP - 0.05, UPP + 0.4 } }, leave = { { 0.8, 6, nil :: any, 6 } }, show = { UPP + 0.4, 8 },
 	feet = {},

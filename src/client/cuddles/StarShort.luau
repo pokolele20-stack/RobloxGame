@@ -40,7 +40,9 @@ local STARE: Cuddle.Way = {
 		R = { { 0, "r", 0.22, -1.95, -0.15, hold = 0.45 }, { 1.2, "r", 0.35, -1.1, -0.35 }, { DRIFT, "r", 0.35, -1.1, -0.35 }, { 2.7, "r", 0.45, -0.9, -0.5 }, { POKE, "r", 0.45, -0.9, -0.5 }, { POKE + 0.14, "r", 1.1, 0.4, -0.3 }, { 3.35, "h", 0.12, -0.05, -0.75 }, { 3.75, "h", 0.12, -0.05, -0.75 }, { HORNS, "h", 0.5, 1.0, -0.1, hold = 3 } },
 		L = { { 0, "l", 0.22, -1.95, -0.1, hold = 0.45 }, { 1.2, "l", 0.35, -1.1, -0.35 }, { DRIFT, "l", 0.35, -1.1, -0.35 }, { 2.7, "l", 0.45, -0.9, -0.5 }, { POKE, "l", 0.45, -0.9, -0.5 }, { POKE + 0.14, "l", 1.1, 0.5, -0.2 }, { 3.4, "l", 0.5, -1.0, -0.4 }, { 3.75, "l", 0.5, -1.0, -0.4 }, { HORNS + 0.06, "h", -0.5, 1.0, -0.1, hold = 3 } },
 	},
-	cam = { { 0, -13, 5, -20, 0, 5.4, -6, 60 }, { LEAN, -10, 4.8, -16, 0, 4.8, -8.4, 54 }, { DRIFT, -9.4, 4.8, -15.4, 0, 4.8, -8.6, 51 }, { POKE - 0.05, -9, 4.8, -15, 0, 4.7, -8.8, 49 }, { 3.5, -10.6, 5, -16.6, 0, 5, -8, 54 }, { 5.8, -11, 5, -17.4, -0.2, 5.2, -7.6, 54 } },
+	cam = {
+		{ 0, -15.67, 7.29, -13.73, 0.31, 4.84, -5.18, 60 }, { LEAN, -9.7, 6.51, -8.22, 0.43, 5.6, -7.29, 59.38 }, { DRIFT, -10.38, 1.6, -5.7, -0.08, 3.12, -8.2, 50.57 }, { POKE - 0.05, -11.45, 1.88, 1.42, -1.6, 3.89, -8.82, 47.86 }, { 3.5, -12.65, 2.56, -2.53, 0.11, 3.83, -6.71, 62 }, { 4.65, -9.98, 4.97, -7.97, -0.59, 4.02, -5.85, 58.93 }, { 5.8, -11.21, 5.08, -7.6, 0.11, 4.98, -6.84, 57.31 },
+	},
 	live = function(_: Cuddle.Scene, v: any, t: number)
 		local still = hill(t, LEAN + 0.2, LEAN + 0.5, POKE - 0.1, POKE + 0.1)
 		swim(v, t, 1 - 0.6 * still, 0.35 * hill(t, HORNS, HORNS + 0.2, 7, 8))
@@ -84,7 +86,7 @@ local ROW: Cuddle.Way = {
 	},
 	feet = {},
 	man = {
-		at = { { 0, -4.5, -0.03, -17 }, { 0.75, -4.6, -0.06, -2.4 }, { UP - 0.3, -3.6, -0.4, 1.4 }, { UP - 0.22, -3.4, -0.1, 1.5 }, { DOWN, -5.4, -0.35, -7.4 }, { DOWN + 0.15, -5.4, -0.5, -7.4 }, { 5.4, -5.4, -0.06, -7.4 }, { 7, -5.4, -0.06, -7.4 } },
+		at = { { 0, -4.5, -0.03, -17 }, { 0.75, -4.6, -0.06, -2.4 }, { UP - 0.3, -3.6, -0.4, 1.4 }, { UP - 0.22, -3.4, -0.1, 1.5 }, { DOWN, -5.4, -0.35, -4.6 }, { DOWN + 0.15, -5.4, -0.5, -4.6 }, { 5.4, -5.4, -0.06, -4.6 }, { 7, -5.4, -0.06, -4.6 } },
 		turn = { { 0, -0.13, pi - 0.1, 0 }, { 0.6, -0.12, pi, 0 }, { UP - 0.3, 0, pi * 1.4, 0 }, { UP, 0, 2 * pi, 0 }, { DOWN, -0.15, 2 * pi + 0.5, 0 }, { 5.4, 0, 2 * pi + 0.6, 0 }, { 7, 0, 2 * pi + 0.6, 0 } },
 		chest = { { 0, -0.05 }, { UP - 0.3, -0.25 }, { UP, 0 }, { R1 - 0.05, -0.3 }, { R1 + 0.25, 0.22 }, { R2 - 0.05, -0.3 }, { R2 + 0.25, 0.22 }, { R3 - 0.05, -0.3 }, { R3 + 0.25, 0.22 }, { SPIN, 0.1, 0, 0.15 }, { OFF, 0 }, { DOWN + 0.1, -0.25 }, { 5.4, 0.15 }, { 7, 0.08 } },
 		nod = { { 0, 0.1 }, { UP, 0 }, { R1 - 0.05, 0.15 }, { R1 + 0.2, -0.05 }, { R2 - 0.05, 0.15 }, { R2 + 0.2, 0 }, { R3 - 0.05, 0.15 }, { R3 + 0.2, 0 }, { SPIN, 0.25 }, { DOWN, 0 }, { 5.4, 0.25 }, { 7, 0.15, 0, 0.12 } },
@@ -133,18 +135,18 @@ local ROW: Cuddle.Way = {
 			return
 		end
 		local on = c.base:PointToObjectSpace(Cuddle.on(c, "Spine1", SEAT))
-		local seat = on + V3(0, 1.3 - (man.stand - 0.09), 0)
+		local seat = on + V3(0, 1.75 - (man.stand - 0.09), 0)
 		local yaw = v.turn.Y
 		if t < OFF then
 			local u = math.clamp((t - UP + 0.25) / 0.25, 0, 1)
 			v.man.at = (v.man.at :: Vector3):Lerp(seat, u) + V3(0, 1.6 * 4 * u * (1 - u), 0)
 			v.man.turn = V3(v.turn.X * 0.6, (v.man.turn.Y :: number) + (2 * pi + yaw - v.man.turn.Y) * u, v.turn.Z * 0.6)
 			c.mark.off, c.mark.yaw = v.man.at, v.man.turn.Y
-			v.hang = { k = ease(u), L = V3(-1.65, -1.35, -0.7), R = V3(1.65, -1.35, -0.7) }
+			v.hang = { k = ease(u), L = V3(-1.75, -1.25, -0.7), R = V3(1.85, -1.1, -0.7) }
 		else -- слетел с заноса сальто
 			local u = (t - OFF) / (DOWN - OFF)
 			local from: Vector3 = c.mark.off or seat
-			v.man.at = from:Lerp(V3(-5.4, -0.35, -7.4), u) + V3(0, 2.6 * 4 * u * (1 - u), 0)
+			v.man.at = from:Lerp(V3(-5.4, -0.35, -4.6), u) + V3(0, 4.2 * 4 * u * (1 - u), 0)
 			local y = c.mark.yaw or 0
 			v.man.turn = V3(-2 * pi * ease(u), y + (0.5 - y) * u, 0)
 			local tuck = hill(u, 0.05, 0.25, 0.7, 0.92)
@@ -154,7 +156,7 @@ local ROW: Cuddle.Way = {
 	cues = {
 		{ UP - 0.25, function(c: Cuddle.Scene) Kit.snow(c, -3.4, 1.5, 9, 1.1, 9) Sound.play("jump", 1.2, 0.4) end }, { UP + 0.02, function() Sound.play("bo_hum", 2.2, 0.35) end },
 		{ OFF, function() Sound.play("boing", 1.2, 0.4) end }, { SPIN - 0.1, function(c: Cuddle.Scene) Fx.shake(0.3) Kit.snow(c, 7, -3.6, 26, 1.7, 17) Sound.play("snow_kick", 0.7, 0.55) end }, { 4.1, function(c: Cuddle.Scene) Kit.snow(c, 5.6, 0, 18, 1.5, 14) end },
-		{ DOWN, function(c: Cuddle.Scene) Kit.snow(c, -5.4, -7.4, 16, 1.4, 12) Sound.play("snow_hit", 1.1, 0.45) end }, { 5.35, function() Sound.play("near", 2.2, 0.4) Sound.play("bo_hum", 1.8, 0.35) end },
+		{ DOWN, function(c: Cuddle.Scene) Kit.snow(c, -5.4, -4.6, 16, 1.4, 12) Sound.play("snow_hit", 1.1, 0.45) end }, { 5.35, function() Sound.play("near", 2.2, 0.4) Sound.play("bo_hum", 1.8, 0.35) end },
 	},
 }
 for i, b in { R1, R2, R3 } do

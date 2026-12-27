@@ -8,7 +8,7 @@ def shot(clip, pet, root='out'):
     d = json.load(open(f'{root}/models/{pet}.skin.json')); names = list(d['bones']); rest = np.array([d['bones'][n] for n in names], float)
     P, B, W = [np.concatenate([np.array(m[k], t).reshape(-1, c) for m in d['meshes'].values()]) for k, t, c in (('p', float, 3), ('b', int, 4), ('w', float, 4))]
     W /= W.sum(1, keepdims=True); dom = B[np.arange(len(B)), W.argmax(1)]
-    skulls = [n for n in HEADS if n in names] or ['Head']; sk = [np.where(np.isin(dom, [names.index(b) for b in names if b == n or b.startswith(('Jaw', 'Crest', 'Horn', 'Ear', 'Eye')) and 'Cloud' not in b and (n == 'Head' or b.endswith(n[4:]))]))[0] for n in skulls]; sk = [i[::max(1, len(i) // 60)] for i in sk]
+    skulls = [n for n in HEADS if n in names] or ['Head']; sk = [np.where(np.isin(dom, [names.index(b) for b in names if b == n or b.startswith(('Jaw', 'Crest', 'Horn', 'Ear', 'Eye')) and 'Cloud' not in b and (pet, b) != ('crystal_nautilus', 'Crest') and (n == 'Head' or b.endswith(n[4:]))]))[0] for n in skulls]; sk = [i[::max(1, len(i) // 60)] for i in sk]
     rows = []
     for line in open(f'{root}/trailer/{clip}.jsonl'):
         f = json.loads(line).get('p')
@@ -39,6 +39,7 @@ def shot(clip, pet, root='out'):
         elif byPet(disk, .7) > .55: w['игрока закрыл зверь'] = 1
         for n, ix in zip(skulls, sk):
             tag = '' if n == 'Head' else ' ' + n[4:]
+            if M[ix, 1].max() < 0: continue # феникс в пепле
             if out(M[ix]) > .05: w['зверь за краем' + tag] = 1
             elif byMan(M[ix], .3) > .4: w['зверя закрыл игрок' + tag] = 1
         face = np.array([o + Q @ np.array([x * h[0], y * h[1], -h[2] * 1.02]) for x, y in ((-.45, .2), (.45, .2), (0, 0), (-.4, -.45), (.4, -.45))]); v = c0 - face.mean(0); v /= np.linalg.norm(v)

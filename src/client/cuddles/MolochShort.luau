@@ -138,7 +138,7 @@ local PUMP: Cuddle.Way = {
 		-- Игрок: стопы отскочили назад, тело ходит вниз и вверх, к концу руки дрожат.
 		local back = Cuddle.ease((t - 1.5) / 0.3)
 		for _, side in { "LF", "RF" } do
-			v.feet[side] = V3(0, 0.5 * hill(t, 1.48, 1.62, 1.66, 1.82), -BACK * back * (1 - Cuddle.ease((t - 4.15) / 0.35)))
+			v.feet[side] = V3(0, 0.5 * hill(t, 1.48, 1.62, 1.66, 1.82) + 0.55 * hill(t, 4.13, 4.26, 4.36, 4.52), -BACK * back * (1 - Cuddle.ease((t - 4.15) / 0.35)))
 		end
 		local tired = hill(t, 2.6, 3.3, FLOP - 0.14, FLOP)
 		v.man.at += V3(0.03 * tired * sin(t * 50), -0.5 * me, 0)

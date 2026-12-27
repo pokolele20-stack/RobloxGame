@@ -10,7 +10,7 @@ local Rig = require(script.Parent.Parent.Rig)
 local Sound = require(script.Parent.Parent.Sound)
 
 local V3, CF = Vector3.new, CFrame.new
-local sin, pi, abs, max = math.sin, math.pi, math.abs, math.max
+local sin, cos, pi, abs, max = math.sin, math.cos, math.pi, math.abs, math.max
 local hill, ease = Cuddle.hill, Cuddle.ease
 
 local TAIL = { V3(0, 2.4, 3), 3.5, 0.3, 20, 0.45 }
@@ -107,8 +107,7 @@ local WAY: Cuddle.Way = {
 		seat = { { BIRTH + 0.12, 0 }, { BIRTH + 0.36, -1 }, { 14, -1 } }, air = { { BIRTH - 0.06, BIRTH + 0.36, 0.2 } },
 	},
 	cam = {
-		{ 0, -15, 6, -19, 0, 6.5, -4, 56 }, { 1.0, -12.4, 5.6, -15.4, 0, 6, -5.2, 54 }, { 2.3, -11.8, 5.4, -15, 0, 6, -5.2, 53 }, { 2.7, -14, 6.4, -16.5, 0, 7, -3.4, 56 }, { GONE - 0.3, -13.6, 6.2, -16, 0, 6.8, -3.4, 56 }, { GONE + 0.25, -11, 4.6, -14, 0, 3.4, -5, 52 }, { 4.9, -9.6, 4, -11.8, 0, 2.7, -4, 49 }, { 6.35, -8.6, 3.4, -10, 0, 2.3, -3.4, 48 },
-		{ BIRTH + 0.12, -19, 6, -20, 0, 7, -4, 62 }, { 7.6, -18.5, 5.6, -19.5, 0, 7.2, -4.5, 61 }, { 8.3, -15, 5, -17.8, 0, 5.6, -6.4, 56 }, { 9, -10.4, 4.6, -16.4, 0, 5, -7.4, 53 }, { 10.3, -9.8, 4.4, -16.2, 0, 4.9, -7.5, 51 },
+		{ 0, -15, 6, -19, 0, 6.5, -4, 56 }, { 1.0, -12.4, 5.6, -15.4, 0, 6, -5.2, 54 }, { 1.65, -12.01, 4.85, -14.76, -0.04, 5.38, -4.86, 53.62 }, { 2.3, -13.96, 4.53, -10.54, -1.24, 6.22, -5.63, 50.5 }, { 2.7, -14.49, 7.74, -8.97, -0.01, 7.17, -5.14, 55.5 }, { GONE - 0.3, -12.78, 8.64, -7.07, -2.02, 6.01, -3.05, 58.61 }, { GONE + 0.25, -13.3, 8.82, -9.93, -1.38, 3.19, -3.45, 58.61 }, { 4.9, -11.09, 8.52, -6.3, -2.2, 1.33, -3.77, 54.32 }, { 5.62, -8.91, 7.85, -8.14, -1.48, 2, -3.13, 49.78 }, { 6.35, -8.91, 3.85, -10.75, -0.29, 3.11, -4.35, 45.46 }, { BIRTH + 0.12, -11.99, 3.27, -12.32, 1.4, 5.77, -4, 58.35 }, { 7.6, -13.34, 6.07, -16.72, 2.05, 6.69, -4.51, 58.16 }, { 8.3, -14.86, 5.89, -16.43, -0.2, 5.6, -6.71, 53.79 }, { 9, -10.4, 4.6, -16.4, 0, 5, -7.4, 53 }, { 9.65, -10.02, 4.48, -16.27, 0, 4.94, -7.46, 51.86 }, { 10.3, -9.8, 4.4, -16.2, 0, 4.9, -7.5, 51 },
 	},
 	live = function(c: Cuddle.Scene, v: any, t: number)
 		local up = hill(t, -1, 0, GONE - 0.4, GONE - 0.1) + hill(t, BIRTH, BIRTH + 0.3, 20, 21)
@@ -147,6 +146,31 @@ local WAY: Cuddle.Way = {
 				end
 			end
 		end
+		-- Языки пламени встают кольцом вокруг птицы и накрывают её.
+		local blaze = ease((t - 2.95) / (GONE - 3.05)) * (1 - ease((t - GONE - 0.02) / 0.25))
+		local ring = c.mark.ring
+		if not ring and blaze > 0.02 and t < GONE then
+			ring = {}
+			for i = 1, 20 do -- язык пламени: два клина спина к спине
+				local part = Make.wedge(Vector3.one * 0.05, c.base, if i % 4 < 2 then GOLD else FIRE, Rig.root)
+				part.Material, part.CastShadow = Enum.Material.Neon, false
+				ring[i] = part
+				Debris:AddItem(part, 3)
+			end
+			c.mark.ring = ring
+		end
+		if ring and ring[1].Parent then
+			for i, part in ring do
+				local n, low = (i + 1) // 2, i % 4 < 2
+				local a = n * 2 * pi / 10 + t * 1.2
+				local lick = 0.7 + 0.3 * sin(t * (17 + n % 3) + n * 2.1)
+				local high, wide = max(0.05, (if low then 4.6 else 7.4) * blaze * lick), max(0.05, (if low then 1.2 else 1.75) * blaze ^ 0.5 * (1.25 - 0.4 * lick))
+				local out = if low then 3.3 else 2.8
+				part.Size = V3(0.5, high, wide)
+				local foot = c.base * CF(out * sin(a), if blaze > 0.02 then -0.3 else -6, out * 0.85 * cos(a) - 0.3) * CFrame.fromEulerAnglesYXZ(0.2 * sin(t * 13 + n), a - pi / 2, 0.14 + 0.1 * cos(t * 11 + n))
+				part.CFrame = foot * CF(0, high / 2, 0) * (if i % 2 == 0 then CF(0, 0, wide / 2) * CFrame.Angles(0, pi, 0) else CF(0, 0, -wide / 2))
+			end
+		end
 		-- Пепел: горка, от пальца вздрагивает и разгорается изнутри.
 		local ash = ease((t - GONE + 0.12) / 0.34) * (1 - ease((t - BIRTH - 0.05) / 0.08))
 		local kick = hill(t, 5.34, 5.38, 5.42, 5.52) + 1.4 * hill(t, 5.55, 5.6, 5.66, 5.8) + (0.5 + 0.5 * sin(t * 40)) * hill(t, 6.0, 6.4, BIRTH, BIRTH + 0.1)
@@ -181,8 +205,8 @@ local WAY: Cuddle.Way = {
 	},
 }
 local bones: any = WAY.bones
-wing(bones, "L", { { 0, REST }, { 1.0, REST }, { 1.3, FOLD }, { 2.4, FOLD }, { 2.85, BROW }, { GONE - 0.3, BROW }, { GONE - 0.08, DROOP }, { GONE + 0.2, FOLD }, { BIRTH, FOLD }, { BIRTH + 0.22, BOOM, snap = true }, { BIRTH + 0.45, GLORY }, { 7.9, GLORY }, { 8.5, FOLD }, { 12, FOLD } })
-wing(bones, "R", { { 0, REST }, { 1.0, REST }, { 1.3, FOLD }, { 2.4, FOLD }, { 2.8, DROOP }, { GONE - 0.08, DROOP }, { GONE + 0.2, FOLD }, { BIRTH, FOLD }, { BIRTH + 0.22, BOOM, snap = true }, { BIRTH + 0.45, GLORY }, { 7.9, GLORY }, { 8.5, FOLD }, { 12, FOLD } })
+wing(bones, "L", { { 0, REST }, { 1.0, REST }, { 1.3, FOLD }, { 2.4, FOLD }, { 2.8, BROW }, { 3.02, BROW }, { 3.25, FOLD }, { 3.4, FOLD }, { GONE - 0.36, GLORY }, { GONE - 0.2, GLORY }, { GONE - 0.05, DROOP }, { GONE + 0.2, FOLD }, { BIRTH, FOLD }, { BIRTH + 0.22, BOOM, snap = true }, { BIRTH + 0.45, GLORY }, { 7.9, GLORY }, { 8.5, FOLD }, { 12, FOLD } })
+wing(bones, "R", { { 0, REST }, { 1.0, REST }, { 1.3, FOLD }, { 2.4, FOLD }, { 2.8, DROOP }, { 3.02, DROOP }, { 3.2, FOLD }, { 3.4, FOLD }, { GONE - 0.36, GLORY }, { GONE - 0.2, GLORY }, { GONE - 0.05, DROOP }, { GONE + 0.2, FOLD }, { BIRTH, FOLD }, { BIRTH + 0.22, BOOM, snap = true }, { BIRTH + 0.45, GLORY }, { 7.9, GLORY }, { 8.5, FOLD }, { 12, FOLD } })
 local kit: any = WAY
 kit.kit = { NAMES = NAMES, PROUD = PROUD, FACE = FACE, REST = REST, FOLD = FOLD, GLORY = GLORY, BOOM = BOOM, DROOP = DROOP, wing = wing, fan = fan, stay = stay, fire = fire, embers = embers }
 return WAY

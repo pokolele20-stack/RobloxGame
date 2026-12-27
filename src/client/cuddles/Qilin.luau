@@ -8,7 +8,7 @@ local Sound = require(script.Parent.Parent.Sound)
 
 local V3, CF = Vector3.new, CFrame.new
 local sin, cos, pi, abs = math.sin, math.cos, math.pi, math.abs
-local hill = Cuddle.hill
+local hill, ease = Cuddle.hill, Cuddle.ease
 
 local OF: Cuddle.Species = {
 	soft = {
@@ -110,7 +110,7 @@ local WAY: Cuddle.Way = {
 		if fly > 0 then
 			local k = sin(t * 9)
 			local sit = hill(t, TOP - 0.12, TOP + 0.04, DOWN + 0.3, LAND - 0.1) -- верхом: ноги по бокам морды
-			v.hang = { k = fly, L = V3(-0.5, -2.1, 0.2 + 0.45 * k):Lerp(V3(-1.8, -1.15, -0.95 + 0.25 * k), sit), R = V3(0.5, -2.1, 0.2 - 0.45 * k):Lerp(V3(1.8, -1.15, -0.95 - 0.25 * k), sit) }
+			v.hang = { k = fly, L = V3(-0.5, -2.1, 0.2 + 0.45 * k):Lerp(V3(-1.85, -1.0, -0.95 + 0.25 * k), sit), R = V3(0.5, -2.1, 0.2 - 0.45 * k):Lerp(V3(1.85, -1.0, -0.95 - 0.25 * k), sit) }
 		end
 		-- Родео: подскакивает на каждом шаге, свободной рукой крутит над головой.
 		local ride = hill(t, TOP + 0.2, TOP + 0.5, DOWN - 0.1, DOWN + 0.1)
@@ -126,7 +126,7 @@ local WAY: Cuddle.Way = {
 		local w = hill(t, FALL - 0.04, FALL + 0.12, LAND - 0.24, LAND - 0.02)
 		if w > 0 then
 			local belly: any = c.base:PointToObjectSpace(Cuddle.on(c, "Head", CRADLE)) + V3(0, -2.0, -0.7)
-			local seat = c.base:PointToObjectSpace(Cuddle.on(c, "Head", SEAT)) + V3(0, -0.8, 0.2)
+			local seat = c.base:PointToObjectSpace(Cuddle.on(c, "Head", SEAT - V3(0, 0, 3.4 * ease((t - DOWN - 0.1) / 0.35)))) + V3(0, -0.28, 0.2) -- съезжает к носу раньше рогов
 			local u = math.clamp((t - TOSS) / (TOP - TOSS), 0, 1)
 			if u == 0 then
 				c.mark.toss = belly

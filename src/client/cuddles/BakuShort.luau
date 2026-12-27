@@ -41,11 +41,11 @@ local HAND: Cuddle.Way = {
 	},
 	live = function(_: Cuddle.Scene, v: any, t: number)
 		-- Трясёт: волна идёт по хоботу, рука, плечо, а потом и весь игрок с опозданием.
-		local on = hill(t, 1.35, 1.55, FREE - 0.05, FREE + 0.02)
+		local on = hill(t, 1.35, 1.55, FREE - 0.1, FREE + 0.06)
 		local size = on * (0.5 + 0.5 * ease((t - 1.4) / 1.2))
 		local w = shake(t) * pi
 		for i, name in TRUNK do
-			v.add(name, 0.27 * size * sin(w - 0.3 * i), 0, 0)
+			v.add(name, 0.25 * size * sin(w - 0.3 * i), 0, 0)
 		end
 		v.add("Head", 0.08 * size * sin(w + 0.4), 0, 0)
 		local late = sin(w - 1.7)
@@ -61,7 +61,7 @@ local HAND: Cuddle.Way = {
 		{ 3.7, function() Sound.play("hic", 1.0, 0.3) end }, { 4.15, function() Sound.play("bo_breath", 0.8, 0.4) end },
 	},
 }
-for name, keys in Kit.chain(TRUNK, 0.04, { { 0, LOW }, { 0.45, { -0.1, -0.1, 0, 0, 0 } }, { 0.75, { 0.3, 0.3, 0.2, -0.1, 0 } }, { GRAB, HELLO }, { FREE, HELLO }, { 3.1, HORN }, { 3.5, LOW }, { 3.95, LOW }, { 4.3, UP }, { 5, UP } }) do
+for name, keys in Kit.chain(TRUNK, 0.04, { { 0, LOW }, { 0.45, { -0.1, -0.1, 0, 0, 0 } }, { 0.75, { 0.3, 0.3, 0.2, -0.1, 0 } }, { GRAB, HELLO }, { FREE, HELLO }, { 3.14, HORN }, { 3.5, LOW }, { 3.95, LOW }, { 4.3, UP }, { 5, UP } }) do
 	HAND.bones[name] = keys
 end
 for i = 0, 5 do

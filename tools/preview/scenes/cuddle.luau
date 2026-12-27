@@ -32,6 +32,7 @@ _G.Mark = function(f)
 	f.p = { t = c.t, on = c.touch, parts = p, scale = rig.scale, fit = c.mark.fit, lean = c.mark.lean and { c.mark.lean.X, c.mark.lean.Y, c.mark.lean.Z } }
 	f.p.cam, f.p.fov = { cam.CFrame:GetComponents() }, cam.FieldOfView
 	f.p.bones = {} for _, n in rig.nodes do local k = { n.world:GetComponents() } for i = 1, 12 do k[i] = math.floor(k[i] * 1e4 + 0.5) / 1e4 end f.p.bones[n.name] = k end
+	if c.t < 0.1 then f.p.up = {} for _, n in rig.nodes do if n.parent then f.p.up[n.name] = rig.nodes[n.parent].name end end end
 end
 local STEP = 1 / hz
 while not c.done do
