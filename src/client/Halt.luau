@@ -524,8 +524,8 @@ local function chain(h: any, pose: any, body: CFrame, names: { string }, home: {
 		local r = turn:Inverse() * all
 		local old = h.bent[names[i]] or rest
 		do -- сустав быстрее не поворачивается: отстаёт и догоняет
-			local step: CFrame = old:Inverse() * r
-			local axis, angle = step:ToAxisAngle()
+			local step: any = (old :: any):Inverse() * r
+			local axis: Vector3, angle: number = step:ToAxisAngle()
 			r = old * CFrame.fromAxisAngle(axis, min(abs(angle), (if i == 3 or (b.hold or 1) < 1 then 15 else 16) * h.dt) * math.sign(angle))
 		end
 		h.bend[names[i]] = r
@@ -622,6 +622,7 @@ function Halt.hold(h: any, dt: number, t: number, d: number, x: number, party: a
 				local root = if list[up].name == "Chest" then CF(list[up].home - pelvis) * bend * (a - list[up].home) else a - pelvis
 				local gap = spot.Position - base * CF(n.p * K) * turn * root
 				n.p += base:VectorToObjectSpace(gap.Unit) * max(0, gap.Magnitude - 0.965 * ((b - a).Magnitude + (c - b).Magnitude) - ((slack or {})[name] or 0)) / K * 0.7
+				n.p = V3(n.p.X, max(n.p.Y, kit.low or -99), n.p.Z) -- брюхо не в дороге: тянется вперёд, а не вниз
 			end
 		end
 	end
@@ -1286,7 +1287,7 @@ local T = {
 	TOUCH = TOUCH, STOP = STOP, ease = ease, hill = hill, v3 = v3, at = at, ring = ring, rider = rider, travel = travel, share = share,
 	floor = floor, lay = lay, slab = slab, chunk = chunk, rut = rut, berm = berm, crack = crack, grow = grow, throw = throw, spray = spray, soar = soar, chain = chain, whip = whip, paws = paws,
 }
-for id, file in { forest_leshy = "Leshy", candy_kraken = "Kraken", inferno_dragon = "Dragon", toxic_hydra = "Hydra", crystal_dimetrodon = "Dimetrodon" } :: { [string]: string } do
+for id, file in { forest_leshy = "Leshy", dune_ammit = "Ammit", void_tarasque = "Tarasque", candy_kraken = "Kraken", inferno_dragon = "Dragon", toxic_hydra = "Hydra", crystal_dimetrodon = "Dimetrodon" } :: { [string]: string } do
 	WAY[id] = (require :: any)((script.Parent :: any).halts[file])(T)
 end
 Halt.WAY = WAY

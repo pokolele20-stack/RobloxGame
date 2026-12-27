@@ -12,24 +12,24 @@ local hex = Color3.fromHex
 
 return function(T: any): any
 	local TOUCH, STOP, ease, hill, v3, at, ring = T.TOUCH, T.STOP, T.ease, T.hill, T.v3, T.at, T.ring
-	local PALM = 0.74 -- дальняя рука легла на задок
+	local PALM = 0.92 -- дальняя рука легла на задок
 	local FREE = STOP + 0.3 -- кулак вышел из дороги
 	local LAND = { FN = 0.5, FF = 0.54, BN = 0.6, BF = 0.64 }
 	local STEP = { FN = STOP + 0.2, BF = STOP + 0.28, FF = STOP + 0.36, BN = STOP + 0.46 }
 
 	-- Таз: вбок к камере, вверх, назад от кормы. Единицы модели.
 	local P = {
-		{ 0, 0, 5.2, 13 }, { 0.11, 0, 4, 13.6 }, { 0.22, 0.4, 7, 12.4 }, { 0.33, 0.6, 9.2, 11 }, { 0.4, 0.4, 8, 10 }, { TOUCH, 0.2, 5.4, 9.2 }, { 0.55, 0, 4.2, 9.2 }, { 0.68, 0, 5, 9.5 }, { 0.84, 0, 4.7, 9.3 }, { 1, 0, 5, 9.4 }, { 1.16, 0, 4.7, 9.2 },
-		{ STOP, 0, 4.4, 9.2 }, { STOP + 0.16, 0, 5.4, 8.8 }, { STOP + 0.36, 0, 5, 8.6 }, { STOP + 0.62, 0, 5.7, 8.4 }, { STOP + 1, 0, 5.5, 8.4 },
+		{ 0, 0, 5.2, 13 }, { 0.08, 0, 4.2, 13.4 }, { 0.17, 0.4, 7, 12.6 }, { 0.27, 0.6, 8.9, 11.2 }, { 0.36, 0.4, 7.6, 10 }, { TOUCH, 0.2, 5.6, 9 }, { 0.55, 0, 4.9, 8.8 }, { 0.68, 0, 5.6, 9.1 }, { 0.84, 0, 5.1, 8.8 }, { 1, 0, 5.6, 9 }, { 1.16, 0, 5.1, 8.8 },
+		{ STOP, 0, 4.9, 8.8 }, { STOP + 0.16, 0, 5.4, 8.8 }, { STOP + 0.36, 0, 5, 8.6 }, { STOP + 0.62, 0, 5.7, 8.4 }, { STOP + 1, 0, 5.5, 8.4 },
 	}
 	-- Наклон (плюс: грудь вверх), разворот, крен.
 	local R = {
-		{ 0, 0, 0, 0 }, { 0.11, -0.2, -0.05, 0 }, { 0.22, 0.3, 0.12, -0.05 }, { 0.33, 0.55, 0.28, -0.12 }, { 0.4, 0.15, 0.1, 0 }, { TOUCH, -0.3, -0.16, 0.12 }, { 0.55, -0.42, -0.2, 0.14 }, { 0.68, -0.26, -0.14, 0.08 }, { 0.84, -0.12, -0.05, 0.06 }, { 1, -0.18, -0.1, 0.08 }, { 1.16, -0.1, -0.04, 0.04 },
+		{ 0, 0, 0, 0 }, { 0.08, -0.2, -0.05, 0 }, { 0.16, 0.3, 0.12, -0.05 }, { 0.26, 0.55, 0.28, -0.12 }, { 0.35, 0.1, 0.1, 0 }, { TOUCH, -0.3, -0.16, 0.12 }, { 0.55, -0.42, -0.2, 0.14 }, { 0.68, -0.26, -0.14, 0.08 }, { 0.84, -0.12, -0.05, 0.06 }, { 1, -0.18, -0.1, 0.08 }, { 1.16, -0.1, -0.04, 0.04 },
 		{ STOP, -0.05, 0, 0 }, { STOP + 0.16, -0.24, -0.04, 0 }, { STOP + 0.36, -0.1, 0.03, 0 }, { STOP + 0.62, -0.2, 0.02, 0.02 }, { STOP + 1, -0.17, 0.03, 0 },
 	}
 	-- Грудь отстаёт от таза: замах разворачивает её вдвое сильнее.
 	local C = {
-		{ 0, 0, 0, 0 }, { 0.14, -0.1, 0.05, 0 }, { 0.26, 0.15, 0.3, -0.05 }, { 0.36, 0.2, 0.42, -0.1 }, { TOUCH, -0.15, -0.25, 0.1 }, { 0.56, -0.2, -0.3, 0.12 }, { 0.74, -0.08, -0.05, 0.02 }, { 0.95, 0, -0.1, 0.04 }, { 1.2, 0.05, 0, 0 },
+		{ 0, 0, 0, 0 }, { 0.14, -0.1, 0.05, 0 }, { 0.18, 0.15, 0.3, -0.05 }, { 0.27, 0.2, 0.42, -0.1 }, { 0.36, -0.1, 0, 0 }, { TOUCH, -0.15, -0.25, 0.1 }, { 0.56, -0.2, -0.3, 0.12 }, { 0.74, -0.08, -0.05, 0.02 }, { 0.95, 0, -0.1, 0.04 }, { 1.2, 0.05, 0, 0 },
 		{ STOP + 0.05, 0.12, 0, 0 }, { STOP + 0.22, -0.12, 0, 0 }, { STOP + 0.5, 0.05, 0, 0 }, { STOP + 1, 0, 0, 0 },
 	}
 	-- Шея, голова, пасть.
@@ -41,7 +41,7 @@ return function(T: any): any
 	local HOP = { { STOP - 0.14, 0 }, { STOP + 0.1, -0.8 }, { STOP + 0.42, 0.08 }, { STOP + 0.6, 0 } }
 
 	local PAWS = {
-		F = { land = { N = LAND.FN, F = LAND.FF }, step = { N = STEP.FN, F = STEP.FF }, x = 7.6, z = 3.6, x2 = 7.4, z2 = 2.6, brace = 0.08, hop = 0.7, lift = 1.6,
+		F = { land = { N = LAND.FN, F = LAND.FF }, step = { N = STEP.FN, F = STEP.FF }, x = 7.8, z = 5.4, x2 = 7.8, z2 = 5, brace = 0.08, hop = 0.7, lift = 1.6,
 			air = { { 0, 7.4, -3.6, -6 }, { 0.12, 7, -2.6, -5.4 }, { 0.26, 6.6, -1.4, -6.6 }, { 0.4, 7.4, -2.6, -6.4 } }, tilt = { { 0, 0 }, { 0.12, -0.3 }, { 0.26, 0.4 }, { 0.42, 0.2 } } },
 		B = { land = { N = LAND.BN, F = LAND.BF }, step = { N = STEP.BN, F = STEP.BF }, x = 7.4, z = 15.4, x2 = 7.4, z2 = 14.4, brace = 0, hop = 0.7, lift = 1.6,
 			air = { { 0, 7.4, -3.6, 6 }, { 0.14, 7, -4, 7 }, { 0.3, 6.6, -4.2, 7.6 }, { 0.46, 7.2, -3.6, 6.2 } }, tilt = { { 0, 0 }, { 0.14, -0.3 }, { 0.3, -0.6 }, { 0.46, 0 } } },
@@ -187,7 +187,7 @@ return function(T: any): any
 
 	local way = {
 		back = 6, zoom = 1, fight = { drag = 0.9, sit = 0.6, nose = 0.12, turn = 0.6, sled = 0.8 }, takes = #TAKE, deep = hex("4A3322"),
-		spine = { Palm = { "", "", "" } } :: any,
+		low = 4.9, spine = {} :: any,
 		grain = { { "Wedge", V3(1, 0.7, 1.2), "6B4A2E" }, { "CornerWedge", V3(0.9, 0.8, 0.9), "7FB83A" }, { "Block", V3(0.35, 0.35, 1.5), "8A6239" }, { "Wedge", V3(0.9, 0.18, 0.6), "A6D94A" }, { "Wedge", V3(0.8, 0.8, 1), "4F7A2C" } } :: any,
 		eye = { { 0, 40, 8, 5 }, { 0.2, 47, 7, 5 }, { TOUCH, 44, 8, 6 }, { 0.66, 39, 9, 7 }, { 0.95, 35, 9.5, 8 }, { STOP - 0.05, 26, 9.5, 12 }, { STOP + 0.4, 20, 11, 17 }, { STOP + 1, 17.5, 12.5, 20 } },
 		aim = { { 0, 0, 17, -22 }, { 0.2, 0, 21, -21 }, { TOUCH, 0, 18, -15 }, { 0.66, 0, 15, -10 }, { 0.95, 0, 15, -6 }, { STOP - 0.05, 0, 15, -5 }, { STOP + 0.4, 0, 16, -6 }, { STOP + 1, 0, 15.5, -6 } },
@@ -200,7 +200,7 @@ return function(T: any): any
 		h.eye = V3(0, seat.Y + 3.6, seat.Z - 1.2)
 		h.wrist = h.wrist or 4
 		n.fist, n.drum, n.ear, n.scratch, n.moss, n.frown, n.squeeze, n.scold, n.wave, n.bees, n.gift = 0, 0, 0, 0, 0, 0, 0, nil, nil, nil, nil
-		way.spine.Palm = ARM[if m > 0 then 1 else 2]
+		way.spine.Palm, way.spine.Fist = ARM[if m > 0 then 1 else 2], ARM[if m > 0 then 2 else 1]
 		local flip, turn = V3(m, 1, 1), V3(1, m, m)
 		n.p, n.r, n.chest = v3(P, t) * flip, v3(R, t) * turn, v3(C, t) * turn
 		n.neck, n.head, n.jaw = at(F, t)
@@ -241,32 +241,37 @@ return function(T: any): any
 	-- Дальняя рука: в прыжке сзади, потом сверху на задок, пальцами через борт.
 	local function palm(h: any, t: number, n: any, root: Vector3): any
 		local K, m = h.K, h.m
-		local x, y, z = at({ { 0, 5, -4, -4 }, { 0.14, 5.5, -5, -1 }, { 0.3, 7, -3, 1 }, { TOUCH, 7, -2, -1 }, { PALM - 0.1, 5.5, 1, -5 } }, t)
+		local x, y, z = at({ { 0, 5, -4, -4 }, { 0.14, 5.5, -5, -1 }, { 0.3, 7, -3, 1 }, { TOUCH, 6, -0.5, -3 }, { 0.6, 4.6, 1.5, -5.5 } }, t)
 		local air = hand(root + V3(-m * x, y, z) * K, V3(-m * 0.3, -0.2, -1), V3(0, 1, 0.1), V3(-m, 0.3, 0.4), -0.5)
 		local side = -m * h.size.X * 0.36
 		local tap = 0
 		if n.drum > 0 then
 			tap = 0.12 * max(0, sin(h.live * 15)) * n.drum
 		end
-		local on = hand(V3(side, h.edge[2] + 1.55 * K, h.edge[1] + 3 * K), V3(m * 0.1, -0.2, -1), V3(0, 1, 0.1), V3(-m, 0.7, 0.3), -0.75 + tap - 0.15 * n.squeeze)
-		local u = clamp((t - PALM + 0.18) / 0.18, 0, 1) ^ 1.3
+		local on = hand(V3(side, h.edge[2] + 1.75 * K, h.edge[1] + 3 * K), V3(m * 0.1, -0.2, -1), V3(0, 1, 0.1), V3(-m, 0.7, 0.3), -0.75 + tap - 0.15 * n.squeeze)
+		local u = clamp((t - PALM + 0.42) / 0.32, 0, 1) ^ 1.2
 		local out = mix(air, on, u)
 		out.hold = u
 		return out
+	end
+	-- Где запястье, когда кулак в дороге.
+	local function pit(h: any): Vector3
+		local x, z = h.m * 5.9 * h.K, h.edge[1] + 0.3 * h.K
+		return h.sled:PointToObjectSpace((h.base * CF(x, T.floor(h, x, z) + 2.7 * h.K, z)).Position)
 	end
 	-- Ближняя: замах над головой, кулак в дорогу, там и едет, пока сани не встанут. Дальше живёт сама.
 	local function fist(h: any, t: number, n: any, root: Vector3): any
 		local K, m = h.K, h.m
 		local live = if h.calm then h.live else t
 		local seat = crown(h)
-		local x, y, z = at({ { 0, 5, -4, -4 }, { 0.12, 6, -5, 1 }, { 0.22, 6.5, 3, 3 }, { 0.33, 4.4, 8.2, 1.5 }, { 0.38, 3.5, 7.5, -3 }, { TOUCH, 2.5, -4, -6 } }, t)
-		local swing = at({ { 0, -0.6 }, { 0.2, 0.5 }, { 0.33, 1 }, { 0.42, 0 } }, t)
+		local x, y, z = at({ { 0, 5, -4, -4 }, { 0.07, 7, -2, 0 }, { 0.15, 7.5, 3.5, 0.5 }, { 0.23, 5.5, 7.2, 0 }, { 0.27, 5, 7, -2.5 }, { 0.34, 4, 1.5, -7.5 }, { 0.4, 3, -5, -6.5 } }, t)
+		local swing = at({ { 0, -0.6 }, { 0.14, 0.4 }, { 0.24, 0.8 }, { 0.32, -0.4 } }, t)
 		local out = hand(root + V3(m * x, y, z) * K, V3(0, swing, -0.6 + 0.4 * swing), V3(0, 0.5, 1), V3(m, 0.4, 0.6), -1.7)
-		local sx, sz = m * 6.4 * K, h.edge[1] + 1.6 * K
+		local sx, sz = m * 5.9 * K, h.edge[1] + 0.3 * K
 		local twist = sin((t - TOUCH) * 21) * hill(t, 0.58, 0.68, STOP - 0.05, STOP)
-		local down = h.sled:PointToObjectSpace((h.base * CF(sx, T.floor(h, sx, sz) + 2.7 * K, sz)).Position)
+		local down = pit(h)
 		local dig = hand(down, V3(0.12 * twist, -1, -0.15), V3(m * 0.2, 0.15, -1), V3(m, 0.5, 0.5), -1.7)
-		out = mix(out, dig, clamp((t - TOUCH + 0.09) / 0.09, 0, 1) ^ 1.4)
+		out = mix(out, dig, clamp((t - TOUCH + 0.12) / 0.1, 0, 1) ^ 1.2)
 		-- Ладонь на дороге рядом с санями: оперся.
 		local lean = h.sled:PointToObjectSpace((h.base * CF(sx * 1.02, T.floor(h, sx, sz) + 1.75 * K, sz)).Position)
 		local rest = hand(lean, V3(-m * 0.15, -0.3, -1), V3(0, 1, 0), V3(m, 0.7, 0.4), -0.1 + 0.08 * sin(live * 1.3))
@@ -299,7 +304,14 @@ return function(T: any): any
 	end
 	function way.teeth(h: any, t: number, n: any): ({ [string]: CFrame }, { [string]: number })
 		local spec = palm(h, t, n, Vector3.zero)
-		return if spec.hold > 0.2 then { Palm = h.sled * CF(spec.p) } else {}, { Palm = 5 * h.K * (1 - spec.hold) }
+		local list: any, slack: any = {}, {}
+		if spec.hold > 0.2 then
+			list.Palm, slack.Palm = h.sled * CF(spec.p), 5 * h.K * (1 - spec.hold)
+		end
+		if t > TOUCH - 0.08 and t < FREE - 0.16 then
+			list.Fist, slack.Fist = h.sled * CF(pit(h)), 4 * h.K * (1 - ease((t - TOUCH + 0.08) / 0.08))
+		end
+		return list, slack
 	end
 
 	function way.shape(h: any, t: number, n: any, pose: any, body: CFrame, dt: number)
@@ -318,7 +330,7 @@ return function(T: any): any
 			local drum = if i == 2 and n.drum > 0 then 0.3 * max(0, sin(live * 15)) * n.drum else 0
 			pose["Fingers" .. s] = V3(curl + drum, 0, 0)
 			pose["Thumb" .. s] = V3(0.6 * curl, side * 0.35 * curl, 0)
-			if i == 2 and spec.hold >= 1 then
+			if i == 2 and spec.hold >= 1 and t > PALM then
 				h.touch.Palm = { at = (sled * CF(spec.p)).Position, got = V3(0, 0, 0), bone = "Arm" .. s .. "3", far = 0 }
 			elseif i == 1 and t > TOUCH and t < FREE - 0.18 then
 				h.touch.Fist = { at = (sled * CF(spec.p)).Position, got = V3(0, 0, 0), bone = "Arm" .. s .. "3", far = 0 }
@@ -345,7 +357,7 @@ return function(T: any): any
 	local ROOT: { any } = {
 		{ born = TOUCH + 0.05, snap = 0.71, z = 0.12, side = 1, big = 0.8 }, { born = TOUCH + 0.09, snap = 0.73, z = 0.2, side = -1, big = 0.8 },
 		{ born = 0.72, snap = 0.93, z = -0.2, side = 1, big = 1.1 }, { born = 0.75, snap = 0.95, z = -0.12, side = -1, big = 1.1 },
-		{ born = 0.95, z = 0.26, side = 1, big = 1.5 }, { born = 0.98, z = 0.2, side = -1, big = 1.5 }, { born = 1.02, z = -0.26, side = 1, big = 1.35 }, { born = 1.05, z = -0.2, side = -1, big = 1.35 },
+		{ born = 0.95, z = 0.24, side = 1, big = 1.15 }, { born = 0.98, z = 0.2, side = -1, big = 1.5 }, { born = 1.02, z = -0.3, side = 1, big = 1 }, { born = 1.05, z = -0.2, side = -1, big = 1.35 },
 	}
 	local function curve(a: Vector3, b: Vector3, c: Vector3, d: Vector3, u: number): Vector3
 		local v = 1 - u
@@ -411,7 +423,7 @@ return function(T: any): any
 					if not c then
 						w.torn = w.torn or {}
 						local a, b = noise(i * 3.7, k, h.seed), noise(i * 5.1, h.seed, k)
-						c = { cf = p.CFrame, size = p.Size, v = h.base:VectorToWorldSpace(V3(side * (18 + 40 * abs(a)), 20 + 50 * abs(b), -26 - 30 * a)), spin = V3(18 * a, 14 * b, 16 * (a - b)) }
+						c = { cf = p.CFrame, size = p.Size, v = h.base:VectorToWorldSpace(V3(side * (6 + 16 * abs(a)), 22 + 36 * abs(b), -26 - 30 * a)), spin = V3(18 * a, 14 * b, 16 * (a - b)) }
 						w.torn[i] = c
 					end
 					cf = CF(c.cf.Position + c.v * torn - V3(0, 60 * torn * torn, 0)) * A(c.spin.X * torn, c.spin.Y * torn, c.spin.Z * torn) * c.cf.Rotation
@@ -481,9 +493,9 @@ return function(T: any): any
 		end
 		local grow = g and g.grow or 0
 		local m, seat = h.m, crown(h)
-		local a = T.lay(h, m * (h.size.X * 0.5 + 1.6), 0, seat.Z - 6).Position
-		local d = h.sled * (V3(h.eye.X + m * 0.9, h.eye.Y - 0.6, h.eye.Z - 4.6) + V3(0, g and g.nod or 0, 0))
-		local b, c = a + V3(0, 6, 0), h.sled * V3(m * 3.4, seat.Y + 3.4, seat.Z - 7.4)
+		local a = T.lay(h, -m * (h.size.X * 0.5 + 1.6), 0, seat.Z - 6).Position -- с дальней стороны: лица не закрывает
+		local d = h.sled * (seat + V3(-m * 2.1, 0.9 + (g and g.nod or 0), -3.3))
+		local b, c = a + V3(0, 6, 0), h.sled * V3(-m * 4.4, seat.Y + 3.6, seat.Z - 6)
 		local prev, last = a, a
 		for i, p in h.gift.stem do
 			local spot = curve(a, b, c, d, grow * i / #h.gift.stem)
@@ -552,7 +564,7 @@ return function(T: any): any
 			return was < a and t >= a
 		end
 		local mid = n.p.Z * K
-		local fx, fz = m * 6.4 * K, h.edge[1] + 1.6 * K
+		local fx, fz = m * 5.9 * K, h.edge[1] + 0.3 * K
 		if was < STOP + 0.1 then
 			T.rut(h, t, "fist", TOUCH, fx, fz, 2.6 * K)
 			T.berm(h, t, "fistA", TOUCH, fx, fz, 1.7 * K, 2.2)
