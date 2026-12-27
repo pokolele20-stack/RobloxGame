@@ -24,12 +24,12 @@ return function(T: any): any
 	}
 	-- Наклон (плюс: грудь вверх), разворот, крен.
 	local R = {
-		{ 0, 0, 0, 0 }, { 0.08, -0.2, -0.05, 0 }, { 0.16, 0.3, 0.12, -0.05 }, { 0.26, 0.55, 0.28, -0.12 }, { 0.35, 0.1, 0.1, 0 }, { TOUCH, -0.3, -0.16, 0.12 }, { 0.55, -0.42, -0.2, 0.14 }, { 0.68, -0.26, -0.14, 0.08 }, { 0.84, -0.12, -0.05, 0.06 }, { 1, -0.18, -0.1, 0.08 }, { 1.16, -0.1, -0.04, 0.04 },
+		{ 0, 0, 0, 0 }, { 0.08, -0.2, -0.05, 0 }, { 0.16, 0.3, 0.12, -0.05 }, { 0.26, 0.55, 0.28, -0.12 }, { 0.35, 0.1, 0.1, 0 }, { TOUCH, -0.3, -0.16, 0.12 }, { 0.55, -0.42, -0.2, 0.14 }, { 0.68, -0.26, -0.14, 0.08 }, { 0.84, -0.17, -0.13, 0.08 }, { 1, -0.2, -0.13, 0.09 }, { 1.16, -0.14, -0.1, 0.06 },
 		{ STOP, -0.05, 0, 0 }, { STOP + 0.16, -0.24, -0.04, 0 }, { STOP + 0.36, -0.1, 0.03, 0 }, { STOP + 0.62, -0.2, 0.02, 0.02 }, { STOP + 1, -0.17, 0.03, 0 },
 	}
 	-- Грудь отстаёт от таза: замах разворачивает её вдвое сильнее.
 	local C = {
-		{ 0, 0, 0, 0 }, { 0.14, -0.1, 0.05, 0 }, { 0.18, 0.15, 0.3, -0.05 }, { 0.27, 0.2, 0.42, -0.1 }, { 0.36, -0.1, 0, 0 }, { TOUCH, -0.15, -0.25, 0.1 }, { 0.56, -0.2, -0.3, 0.12 }, { 0.74, -0.08, -0.05, 0.02 }, { 0.95, 0, -0.1, 0.04 }, { 1.2, 0.05, 0, 0 },
+		{ 0, 0, 0, 0 }, { 0.14, -0.1, 0.05, 0 }, { 0.18, 0.15, 0.3, -0.05 }, { 0.27, 0.2, 0.42, -0.1 }, { 0.36, -0.1, 0, 0 }, { TOUCH, -0.15, -0.25, 0.1 }, { 0.56, -0.2, -0.3, 0.12 }, { 0.74, -0.1, -0.18, 0.05 }, { 0.95, -0.04, -0.16, 0.05 }, { 1.2, 0.02, -0.1, 0.02 },
 		{ STOP + 0.05, 0.12, 0, 0 }, { STOP + 0.22, -0.12, 0, 0 }, { STOP + 0.5, 0.05, 0, 0 }, { STOP + 1, 0, 0, 0 },
 	}
 	-- Шея, голова, пасть.
@@ -190,7 +190,7 @@ return function(T: any): any
 		low = 4.5, spine = {} :: any,
 		grain = { { "Wedge", V3(1, 0.7, 1.2), "6B4A2E" }, { "CornerWedge", V3(0.9, 0.8, 0.9), "7FB83A" }, { "Block", V3(0.35, 0.35, 1.5), "8A6239" }, { "Wedge", V3(0.9, 0.18, 0.6), "A6D94A" }, { "Wedge", V3(0.8, 0.8, 1), "4F7A2C" } } :: any,
 		eye = { { 0, 40, 8, 5 }, { 0.2, 47, 7, 5 }, { TOUCH, 44, 8, 6 }, { 0.66, 39, 9, 7 }, { 0.95, 35, 9.5, 8 }, { STOP - 0.05, 26, 9.5, 12 }, { STOP + 0.4, 20, 11, 17 }, { STOP + 1, 17.5, 12.5, 20 } },
-		aim = { { 0, 0, 17, -22 }, { 0.2, 0, 21, -21 }, { TOUCH, 0, 18, -15 }, { 0.66, 0, 15, -10 }, { 0.95, 0, 15, -6 }, { STOP - 0.05, 0, 15, -5 }, { STOP + 0.4, 0, 16, -6 }, { STOP + 1, 0, 15.5, -6 } },
+		aim = { { 0, 0, 17, -22 }, { 0.2, 0, 21, -21 }, { TOUCH, 0, 18, -15 }, { 0.66, 0, 15, -10 }, { 0.95, 0, 15, -6 }, { STOP - 0.05, 0, 15, -5 }, { STOP + 0.4, 0, 13.2, -6 }, { STOP + 1, 0, 12.2, -6 } },
 		wide = { { 0, 50 }, { 0.2, 60 }, { TOUCH, 58 }, { 0.66, 50 }, { 0.95, 46 }, { STOP - 0.05, 40 }, { STOP + 0.4, 38 }, { STOP + 1, 35 } },
 	} :: any
 
@@ -248,7 +248,7 @@ return function(T: any): any
 		if n.drum > 0 then
 			tap = 0.12 * max(0, sin(h.live * 15)) * n.drum
 		end
-		local on = hand(V3(side, h.edge[2] + 1.88 * K, h.edge[1] + (if h.two then 3.35 else 3) * K), V3(m * 0.1, -0.2, -1), V3(0, 1, 0.1), V3(-m, 0.7, 0.3), -0.75 + tap - 0.15 * n.squeeze)
+		local on = hand(V3(side, h.edge[2] + 2.0 * K, h.edge[1] + (if h.two then 3.35 else 3) * K), V3(m * 0.1, -0.2, -1), V3(0, 1, 0.1), V3(-m, 0.7, 0.3), -0.66 + tap - 0.1 * n.squeeze)
 		local u = clamp((t - PALM + 0.42) / 0.32, 0, 1) ^ 1.2
 		local out = mix(air, on, u)
 		out.p += V3(-m * (if h.two then 5 else 2), 2, 0) * sin(pi * u) -- мимо седоков
@@ -292,7 +292,7 @@ return function(T: any): any
 		end
 		if n.scold then
 			local on, w, load, snap = n.scold[1], n.scold[2], n.scold[3], n.scold[4]
-			out = mix(out, hand(V3(m * (8.5 + 0.8 * w), 14.5, h.edge[1] - 1), V3(m * 0.55 * w, 1, -0.35), V3(0, 0.3, 1), V3(m, -0.4, 0.6), -0.05), on)
+			out = mix(out, hand(V3(m * (15 + 1.2 * w), 13.5, h.edge[1] + 3), V3(m * (0.25 + 0.55 * w), 1, -0.35), V3(0, 0.3, 1), V3(m, -0.4, 0.6), -0.05), on)
 			-- Щелбан: пальцы сжались, распрямились в борт.
 			local flick = max(load, snap)
 			out = mix(out, hand(V3(m * (h.size.X * 0.5 + 4.6 * K - 0.5 * K * snap), h.edge[2] * 0.75, seat.Z + 2), V3(-m, -0.05, -0.1), V3(0, 1, 0), V3(m * 0.5, 0.8, 0.7), -1.7 * load * (1 - ease(snap * 2))), flick)
@@ -318,6 +318,7 @@ return function(T: any): any
 	function way.shape(h: any, t: number, n: any, pose: any, body: CFrame, dt: number)
 		local K, m, live = h.K, h.m, if h.calm then h.live else t
 		local sled, start = h.sled, ease(t / 0.16)
+		h.arm = h.arm or (h.rig:node("ArmR1").Position - h.rig:node("ArmR2").Position).Magnitude + (h.rig:node("ArmR2").Position - h.rig:node("ArmR3").Position).Magnitude
 		for i, side in { m, -m } do
 			local s = if side < 0 then "L" else "R"
 			local tip = V3(side * 9.9, 7.9, -8)
@@ -325,7 +326,14 @@ return function(T: any): any
 			T.chain(h, pose, body, ARM[if side < 0 then 1 else 2], UP, tip, function(root: Vector3): any
 				local r = sled:PointToObjectSpace(root)
 				spec = if i == 1 then fist(h, t, n, r) else palm(h, t, n, r)
-				return { p = sled * spec.p, pole = sled:VectorToWorldSpace(spec.pole), tip = sled:VectorToWorldSpace(spec.dir), face = sled:VectorToWorldSpace(spec.pole), crest = sled:VectorToWorldSpace(spec.crest), w = start, hold = 0 }
+				if i == 1 and t > TOUCH - 0.02 and t < FREE - 0.16 then -- кулак пашет в дороге: не достаёт, значит, едет к плечу по той же глубине
+					local reach, d = 0.97 * h.arm, h.base:VectorToObjectSpace(sled * spec.p - root)
+					local flat, most = V3(d.X, 0, d.Z), math.sqrt(max(1, reach * reach - d.Y * d.Y))
+					if flat.Magnitude > most then
+						spec.p += sled:VectorToObjectSpace(h.base:VectorToWorldSpace(flat.Unit * (most - flat.Magnitude)))
+					end
+				end
+				return { grip = i == 2 and spec.hold >= 1, p = sled * spec.p, pole = sled:VectorToWorldSpace(spec.pole), tip = sled:VectorToWorldSpace(spec.dir), face = sled:VectorToWorldSpace(spec.pole), crest = sled:VectorToWorldSpace(spec.crest), w = start, hold = 0 }
 			end)
 			local curl = spec.curl
 			local drum = if i == 2 and n.drum > 0 then 0.3 * max(0, sin(live * 15)) * n.drum else 0
@@ -353,23 +361,24 @@ return function(T: any): any
 	-- Корни
 	-----------------------------------------------------------------------
 	local BARK, LIGHT, LEAF = hex("6B4A2E"), hex("8A6239"), { hex("7FB83A"), hex("A6D94A"), hex("5C9A34") }
-	local JOINT = 9 -- кусков в корне
+	local JOINT = 10 -- кусков в корне
 	-- born: вылез, snap: лопнул, z: где взял борт в долях длины саней, side: 1 ближний, big: толщина.
 	local ROOT: { any } = {
-		{ born = TOUCH + 0.05, snap = 0.71, z = 0.12, side = 1, big = 0.8 }, { born = TOUCH + 0.09, snap = 0.73, z = 0.2, side = -1, big = 0.8 },
-		{ born = 0.72, snap = 0.93, z = -0.2, side = 1, big = 1.1 }, { born = 0.75, snap = 0.95, z = -0.12, side = -1, big = 1.1 },
-		{ born = 0.95, z = 0.24, side = 1, big = 1.15 }, { born = 0.98, z = 0.2, side = -1, big = 1.5 }, { born = 1.02, z = -0.3, side = 1, big = 1 }, { born = 1.05, z = -0.2, side = -1, big = 1.35 },
+		{ born = TOUCH + 0.05, snap = 0.71, z = 0.12, side = 1, big = 1.3 }, { born = TOUCH + 0.09, snap = 0.73, z = 0.2, side = -1, big = 1.3 },
+		{ born = 0.72, snap = 0.93, z = -0.2, side = 1, big = 1.4 }, { born = 0.75, snap = 0.95, z = -0.12, side = -1, big = 1.6 },
+		{ born = 0.95, z = 0.3, side = 1, big = 1.55 }, { born = 0.98, z = 0.2, side = -1, big = 2 }, { born = 1.02, z = -0.24, side = 1, big = 1.35 }, { born = 1.05, z = -0.2, side = -1, big = 2 },
 	}
 	local function curve(a: Vector3, b: Vector3, c: Vector3, d: Vector3, u: number): Vector3
 		local v = 1 - u
 		return a * v ^ 3 + b * 3 * v * v * u + c * 3 * v * u * u + d * u ^ 3
 	end
 	local function bark(h: any, i: number, big: number): any
-		local p = Make.part(V3(1, 1, 1), h.base, if i % 3 == 0 then LIGHT else BARK, Rig.root)
+		local p = Make.part(V3(1, 1, 1), h.base, if i % 4 == 0 then LIGHT else BARK, Rig.root, nil, Enum.PartType.Cylinder)
 		p.Transparency = 1
 		table.insert(h.parts, p)
 		return p
 	end
+	local AXIS = A(0, pi / 2, 0) -- цилиндр лежит вдоль X
 	local function roots(h: any, t: number, was: number, n: any)
 		h.roots = h.roots or {}
 		local X, Z, top = h.size.X * 0.5, h.size.Z, h.edge[2]
@@ -401,23 +410,45 @@ return function(T: any): any
 				end
 				h.roots[k] = w
 			end
-			if #w.list == 0 then
+			if #w.list == 0 or r.snap and t > r.snap + 0.8 then
 				continue
+			end
+			if not w.knot then
+				w.knot, w.fat, w.long = {}, {}, {}
+				for i = 1, #w.list do
+					w.knot[i] = V3(noise(i * 1.7, k, 3), noise(i * 1.9, 7, k), noise(i * 2.3, k, 9)) * 0.7 * r.big -- корень узловатый, не труба
+					w.fat[i] = 0.95 + 0.2 * noise(i * 2.7, k * 1.9, 4)
+				end
 			end
 			local gone = T.travel(h, min(t, STOP)) - w.from
 			local grow = clamp((t - r.born) / 0.13, 0, 1)
 			grow = 1 - (1 - grow) ^ 2
 			local squeeze = 0.35 * n.squeeze
-			-- Из дороги, где вылез, к борту и крючком через него.
-			local foot = T.lay(h, side * (X + 4.2), -0.6, z + 1.5 + gone).Position
+			-- Из дороги, где вылез, дугой вверх и вниз на полоз, а там виток с лишним вокруг него.
+			local foot = T.lay(h, side * (X + 4.6), -2.6, z + 1.5 + gone).Position
 			local taut = clamp(gone / 9, 0, 1)
-			local knee = h.base:PointToWorldSpace(V3(side * (X + 3.6 - 1.4 * taut), 4.6 - 2 * taut, z + 1.5 + gone * 0.55))
-			local rail = h.sled * V3(side * (X + 1.1 - squeeze), top * 0.62, z)
-			local hook = h.sled * V3(side * (X - 1), top + 0.5 + 0.35 * r.big - squeeze, z - 1.6)
+			local knee = h.base:PointToWorldSpace(V3(side * (X + 5.2 - 1.6 * taut), 6.4 + 0.6 * r.big - 2.4 * taut, z + 2.5 + gone * 0.62))
+			local coil = 0.55 + 0.42 * r.big - 0.2 * squeeze -- радиус витка
+			local core = V3(side * X * 0.42, 0.85, z)
+			local rail = h.sled * (core + V3(side * (coil + 2.6), coil + 3.2, 0.6))
+			local hook = h.sled * (core + V3(0, coil, 0))
+			local function path(u: number): Vector3
+				if u < 0.56 then
+					return curve(foot, knee, rail, hook, u / 0.56)
+				end
+				local a = (u - 0.56) / 0.44
+				local turn = a * 2.3 * pi
+				return h.sled * (core + V3(-side * coil * sin(turn), coil * math.cos(turn), -a * (2.4 + 1.1 * r.big)))
+			end
 			local wave = 0.25 * sin(t * 60 + k) * hill(t, r.born + 0.1, r.born + 0.14, STOP - 0.05, STOP)
 			local prev = foot
+			-- Сани стоят, корень не жмёт: звенья остаются, где были.
+			local rest = w.sled and t > STOP + 0.2 and abs(w.squeeze - n.squeeze) < 0.01 and (w.sled.Position - h.sled.Position).Magnitude < 0.03 and (w.sled.LookVector - h.sled.LookVector).Magnitude < 0.003
+			if not rest then
+				w.sled, w.squeeze = h.sled, n.squeeze
+			end
 			local torn = if r.snap and t > r.snap then t - r.snap else nil
-			for i, p in w.list do
+			for i, p in if rest or torn and torn > 0.8 then {} else w.list do
 				local cf: CFrame, size: Vector3
 				if torn then
 					local c = w.torn and w.torn[i]
@@ -432,20 +463,26 @@ return function(T: any): any
 					p.Transparency = if torn > 0.7 then 1 else 0
 				else
 					local u = min(i / #w.list, grow)
-					local spot = curve(foot, knee, rail, hook, u) + h.base.RightVector * wave * sin(pi * u)
+					local spot = path(u) + h.base:VectorToWorldSpace(w.knot[i] + V3(wave, 0, 0)) * sin(pi * min(1, u / 0.56))
 					local d = spot - prev
 					local long = d.Magnitude
 					if long > 0.05 then
-						local thick = r.big * (1.25 - 0.7 * u) * (1 - 0.22 * taut * sin(pi * u)) * (0.4 + 0.6 * grow) * (1 + 0.1 * n.squeeze)
-						cf, size = CFrame.lookAt(prev:Lerp(spot, 0.5), spot) * A(0, 0, i * 0.9), V3(thick, thick, long + 0.45 * thick)
-						p.Transparency = 0
+						local thick = r.big * (w.fat[i] + 0.62 * (1 - min(1, u / 0.7)) - 0.5 * u) * (1 - 0.15 * taut * sin(pi * u)) * (0.4 + 0.6 * grow) * (1 + 0.1 * n.squeeze)
+						cf, size = CFrame.lookAt(prev:Lerp(spot, 0.5), spot) * AXIS, V3(long + 0.5 * thick, thick, thick)
+						if p.Transparency ~= 0 then
+							p.Transparency = 0
+						end
 					else
 						cf, size = CF(spot), V3(0.1, 0.1, 0.1)
 						p.Transparency = 1
 					end
 					prev = spot
 				end
-				p.Size, p.CFrame = size, cf
+				if abs(size.X + size.Y - (w.long[i] or 0)) > 0.04 then
+					w.long[i] = size.X + size.Y
+					p.Size = size
+				end
+				p.CFrame = cf
 			end
 			w.tip = hook
 			-- Сани встали: корни пускают листья.
@@ -455,7 +492,7 @@ return function(T: any): any
 				local host = w.list[2 + i * 2]
 				p.Transparency = if u > 0 then 0 else 1
 				p.Size = V3(1.1, 0.16, 1.7) * max(0.05, pop)
-				p.CFrame = host.CFrame * CF(side * 0.2, 0.5 * r.big, 0) * A(0.7 + 0.12 * sin(live * 2.3 + i + k), i * 2.1 + k, 0) * CF(0, 0, -0.85 * pop)
+				p.CFrame = CF(host.Position + V3(0, 0.45 * r.big, 0)) * h.base.Rotation * A(0.7 + 0.12 * sin(live * 2.3 + i + k), i * 2.1 + k, 0) * CF(0, 0, -0.85 * pop)
 			end
 			if was < r.born + 0.02 and t >= r.born + 0.02 then
 				Fx.burst(CF(foot) * A(0, 0, -0.3 * side), 8, { color = h.ground, color2 = BARK, size = 2.6, life = 0.5, speed = 34, spread = 40, smoke = true, gravity = 60 })
@@ -467,7 +504,7 @@ return function(T: any): any
 			elseif r.snap and was < r.snap and t >= r.snap then
 				Sound.play("crack", 1.1 - 0.1 * k)
 				Fx.shake(2.4)
-				Fx.burst(CF(rail), 10, { color = hex("E8C98F"), color2 = LIGHT, size = 1.4, life = 0.4, speed = 46, spread = 90 })
+				Fx.burst(CF(hook), 10, { color = hex("E8C98F"), color2 = LIGHT, size = 1.4, life = 0.4, speed = 46, spread = 90 })
 			end
 		end
 	end
@@ -503,7 +540,7 @@ return function(T: any): any
 			local long = (spot - prev).Magnitude
 			p.Transparency = if grow > 0.03 then 0 else 1
 			if long > 0.02 then
-				p.Size, p.CFrame = V3(0.6 - 0.05 * i, 0.6 - 0.05 * i, long + 0.25), CFrame.lookAt(prev:Lerp(spot, 0.5), spot)
+				p.Size, p.CFrame = V3(long + 0.25, 0.6 - 0.05 * i, 0.6 - 0.05 * i), CFrame.lookAt(prev:Lerp(spot, 0.5), spot) * AXIS
 			end
 			prev, last = spot, prev
 		end

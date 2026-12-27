@@ -1,6 +1,6 @@
 -- Хранитель догнал и останавливает сани: SCENE=halt strip.sh halt_<мир>_<сани>_v<скорость>[_x-18|_x18][_two][_far<секунд>]. Кадры от поимки, камерой игры; вид сбоку и числа из той же записи (haltnum.py).
 -- two: сани на двоих, смотрит каюр. Глазами друга: SCENE=pair strip.sh catch_1_start. _tall, _low, _old: тело. _f24, _f60: шагов в секунду. _hill: сразу за горкой.
--- bo, dive: через 2,4 с после поимки приходит Бо или прыгает друг.
+-- wheel: поимка сразу за каруселью. bo, dive: через 2,4 с после поимки приходит Бо или прыгает друг.
 local arg = string.split("--ARG", "_")
 local has = function(x) return table.find(arg, x) ~= nil end
 local function num(key) for _, a in arg do local n = string.match(a, "^" .. key .. "(%-?[%d%.]+)$") if n then return tonumber(n) end end return nil end
@@ -84,6 +84,11 @@ local goal = num("d") or (Zones.list[zone].start + 560)
 if has("hill") then
 	local Hills = require(Shared.Hills)
 	for _, h in Hills.list do if h.foot > Zones.list[zone].start + 200 then goal = h.foot + 32 break end end
+end
+if has("wheel") then -- карусель прямо перед поимкой: её снесёт хранитель
+	local Track, Sim, found = require(Shared.Track), require(Shared.Sim), nil
+	for i = math.floor((goal - 400) / Track.CHUNK), math.floor((goal + 6000) / Track.CHUNK) do for _, it in Sim.chunk(s, i) do if it.kind == "wheel" and not found then found = it.d end end end
+	goal = (found or error("нет карусели")) + 14
 end
 for _ = 1, 8 * FPS do step() end
 s.d = math.max(s.d, goal - 260) s.zone = zone

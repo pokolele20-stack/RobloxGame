@@ -16,8 +16,8 @@ return function(T: any): any
 
 	-- Таз: вбок к камере, вверх, назад от кормы. Единицы модели.
 	local P = {
-		{ 0, 0, 6.1, 15.5 }, { 0.09, 0, 4.9, 16 }, { 0.19, -0.3, 9.4, 15.6 }, { 0.27, -0.6, 13.3, 14.7 }, { 0.34, -0.7, 11.8, 13.9 }, { TOUCH, -0.4, 6.8, 12.7 }, { 0.53, -0.4, 5.4, 12.5 }, { 0.64, -0.4, 5.7, 12.6 }, { 0.77, -0.5, 5.5, 12.9 },
-		{ PIN, -0.4, 5.7, 12.4 }, { 0.96, -0.4, 5.7, 12.5 }, { 1.06, -0.4, 5.65, 12.7 }, { 1.2, -0.4, 5.45, 12.5 }, { STOP, -0.4, 5.3, 12.7 }, { STOP + 0.14, -0.4, 5.9, 12.4 }, { STOP + 0.34, -0.4, 5.5, 12.6 }, { STOP + 0.6, -0.4, 5.9, 12.8 }, { STOP + 1, -0.4, 5.9, 12.8 },
+		{ 0, 0, 6.1, 15.5 }, { 0.09, 0, 4.9, 16 }, { 0.19, -0.3, 9.4, 15.6 }, { 0.27, -0.6, 13.3, 14.7 }, { 0.34, -0.7, 11.8, 13.9 }, { TOUCH, -0.4, 6.8, 12.7 }, { 0.53, -0.4, 5.4, 12.5 }, { 0.64, -0.4, 5.7, 12.6 }, { 0.77, -0.9, 5.5, 12.9 },
+		{ PIN, -1.2, 5.7, 12.4 }, { 0.96, -1.2, 5.7, 12.5 }, { 1.06, -1.2, 5.65, 12.7 }, { 1.2, -1.2, 5.45, 12.5 }, { STOP, -1.2, 5.3, 12.7 }, { STOP + 0.14, -1.2, 5.9, 12.4 }, { STOP + 0.34, -1.2, 5.5, 12.6 }, { STOP + 0.6, -0.9, 5.9, 12.8 }, { STOP + 1, -0.7, 5.9, 12.8 },
 	}
 	-- Наклон, разворот (минус: мордой к зрителю), крен.
 	local R = {
@@ -198,7 +198,7 @@ return function(T: any): any
 		n.p, n.r = v3(P, t) * V3(m, 1, 1), v3(R, t) * V3(1, m, m)
 		n.chest = V3((at(C, t)), 0.5 * n.r.Y, 0)
 		n.neck, n.head, n.jaw = at(F, t)
-		n.neck += (if h.two then 0.14 else 0) * hill(t, 0.55, 0.68, 0.78, 0.92) -- друга подбросило под самую челюсть
+		n.neck += (if h.two then 0.24 else 0.04) * hill(t, 0.5, 0.63, 0.76, 0.92) -- друга подбросило под самую челюсть
 		n.look = -0.25 * m * hill(t, 0.3, 0.5, STOP, STOP + 0.4)
 		n.pitch, n.hop = (at(PITCH, t)), (at(HOP, t))
 		n.up = (at(UP, t)) + 0.8 * hill(t, STOP + 0.14, STOP + 0.2, STOP + 0.22, STOP + 0.34)
@@ -253,10 +253,10 @@ return function(T: any): any
 		local ankle = h.rig.nodes[h.rig.index[name .. "3"]].home.Y
 		if t > 0.52 then
 			local pin = h.sled * CF(m * (if h.two then 1.45 else 0.8) * K, h.edge[2] + ankle + 0.03 * K, h.edge[1] + (if h.two then 2.2 else 0.78) * K) * A(0, 0.2 * m, 0)
-			local high = body * CF(m * (if h.two then 4 else 3) * K, 0.6 * K, -8 * K) * A(0.5, 0, 0)
-			local up, down = ease((t - 0.52) / 0.24), clamp((t - PIN + 0.33) / 0.33, 0, 1)
+			local high = body * CF(m * (if h.two then 4.6 else 4) * K, 1.5 * K, -11.2 * K) * A(0.5, 0, 0)
+			local up, down = ease((t - 0.52) / 0.24), clamp((t - PIN + 0.36) / 0.36, 0, 1)
 			local spot = (all[name] :: CFrame):Lerp(high, up)
-			all[name] = spot:Lerp(pin, down) + h.base.RightVector * (if h.two then 1 else 0.4) * m * sin(pi * down) -- мимо седоков
+			all[name] = spot:Lerp(pin, down) + h.base.RightVector * (if h.two then 1 else 0.4) * m * sin(pi * down) + V3(0, 1.4 * sin(pi * down), 0) -- мимо седоков и кормы
 			held[name] = if down >= 1 then pin else nil
 		end
 		if n.march ~= 0 then
@@ -302,9 +302,10 @@ return function(T: any): any
 	-----------------------------------------------------------------------
 	local SLABS, MOONS = 22, 12
 	local function wave(h: any, t: number)
-		if t < TOUCH - 0.02 then
+		if t < TOUCH - 0.02 or h.waved then
 			return
 		end
+		h.waved = t > PIN + 0.5
 		if not h.wave then
 			h.wave = {}
 			for i = 1, SLABS do
@@ -319,13 +320,19 @@ return function(T: any): any
 		local far, tall = 8 + 95 * q, (if second then 3.6 else 6.2) * clamp(q / 0.05, 0, 1) * (1 - ease((q - 0.12) / 0.3))
 		local z = h.edge[1] + (if second then 1 else 3) * h.K
 		local wide = far * 2 * pi / SLABS * 0.96
-		for i, p in h.wave do
+		local seen = tall > 0.05
+		if seen ~= h.crest then
+			h.crest = seen
+			for _, p in h.wave do
+				p.Transparency = if seen then 0 else 1
+			end
+		end
+		for i, p in if seen then h.wave else {} do
 			local a = (i + 0.5 * noise(i * 3.1, h.seed)) / SLABS * 2 * pi
 			local x, dz = far * cos(a), far * sin(a)
 			local high = tall * (0.8 + 0.6 * abs(noise(i * 5.3, h.seed, 2)))
 			high *= if x * h.m > 0 then 0.5 else 1 -- перед камерой ниже
 			local flat = clamp(abs(x) / (h.size.X * 0.5 + 4), 0, 1) -- под санями низкая, плита не протыкает днище
-			p.Transparency = if tall > 0.05 then 0 else 1
 			p.Size = V3(max(0.1, wide), max(0.05, high * (if dz < 0 then flat else 1)), 5)
 			p.CFrame = T.lay(h, x, p.Size.Y * 0.5 - 0.2, z + dz) * A(0, -a - pi / 2, 0)
 		end
@@ -345,12 +352,18 @@ return function(T: any): any
 				h.moons[i] = { p = p, form = form, size = 1.8 + 2.4 * abs(a), r = (3.4 + 3 * abs(b)) * K, y = (5 * b - 1) * K, a = i / MOONS * 2 * pi, t = 0.5 + 0.03 * i, from = V3((if i % 2 == 0 then 1 else -1) * (4 + 14 * abs(a)), 0, h.edge[1] + 24 * b) }
 			end
 		end
-		local sun = h.rig:node("Sun").Position
+		local sun, ground = h.rig:node("Sun").Position, T.lay(h, 0, 0, 0).Y
 		for _, c in h.moons do
+			if c.gone then
+				continue
+			end
+			c.gone = c.dead
 			local q = t - c.t
-			c.p.Transparency = if q > 0 and not c.dead then 0 else 1
-			if q > 0 and not c.dead then
-				c.p.Size = c.form * c.size
+			local seen = q > 0 and not c.dead
+			if seen ~= c.seen then
+				c.seen, c.p.Transparency, c.p.Size = seen, if seen then 0 else 1, c.form * c.size
+			end
+			if seen then
 				if t < STOP + 0.04 then
 					local a = c.a + 5.2 * q
 					local spot = sun + h.base:VectorToWorldSpace(V3(c.r * cos(a), c.y + 0.12 * c.r * sin(a * 2), c.r * sin(a)))
@@ -362,7 +375,7 @@ return function(T: any): any
 				else
 					local f = t - c.was
 					local now = c.at + c.v * 0.35 * f - V3(0, 85 * f * f, 0)
-					local low = T.lay(h, 0, 0, 0).Y + 0.3 * c.size
+					local low = ground + 0.3 * c.size
 					if now.Y < low then
 						if not c.down then
 							c.down = f
@@ -373,6 +386,8 @@ return function(T: any): any
 						local g = c.down
 						local old = c.at + c.v * 0.35 * g
 						now = V3(old.X, low + 1.4 * hill(f - g, 0, 0.07, 0.08, 0.17), old.Z)
+						c.p.Size = c.form * c.size * max(0.02, 1 - ease((f - g - 0.1) / 0.3)) * T.fade(h, now) -- лёг и ушёл в дорогу
+						c.dead = f - g > 0.42
 						f = min(f, g + 0.17)
 					end
 					c.p.CFrame = CF(now) * A(c.size + f * 6, f * 4, f)

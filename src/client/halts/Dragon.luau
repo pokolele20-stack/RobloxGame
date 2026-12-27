@@ -244,7 +244,7 @@ return function(T: any): any
 				if limb then
 					air = (body * limb):Lerp(air, ease(t / 0.26))
 				end
-				goal = air:Lerp(spot, clamp((t - hit + 0.22) / 0.22, 0, 1) ^ 1.5)
+				goal = air:Lerp(spot, clamp((t - hit + 0.195) / 0.195, 0, 1) ^ 1.4)
 			end
 			all[name] = goal
 		end
@@ -368,11 +368,11 @@ return function(T: any): any
 				local u = (t * 3 + i / #h.tongues) % 1
 				local size = burn * K * (0.9 + 1.5 * u) * (1 - 0.85 * u ^ 3)
 				local turn = i * 2.4 + t * 9
-				local wide = (0.15 + 1.7 * u) * K * (0.6 + 0.8 * abs(noise(i * 5.3, t * 3, 2)))
+				local wide = (0.15 + 2.3 * u) * K * (0.5 + 1 * abs(noise(i * 5.3, t * 3, 2)))
 				p.Color = if u < 0.1 then Color3.fromHex("FFE27A") elseif u < 0.32 then Color3.fromHex("FF9A1F") elseif u < 0.65 then Color3.fromHex("FF5A14") else Color3.fromHex("C8321C")
 				p.Transparency = if burn < 0.05 then 1 else 0.05 + 0.5 * u ^ 2
-				p.Size = V3(size * 0.6, size * 0.8, size * 2.3)
-				p.CFrame = from * CF(wide * math.cos(turn), wide * sin(turn) + 1.2 * K * u * u, -21 * K * u ^ 0.85) * A(0.35 * sin(turn), pi - 0.35 * math.cos(turn), turn)
+				p.Size = V3(size * 0.5, size * 0.7, size * 1.9)
+				p.CFrame = from * CF(wide * math.cos(turn), wide * sin(turn) + 1.2 * K * u * u, -20 * K * (0.3 + 0.7 * burn) * u ^ 0.85) * A(0.75 * sin(turn), pi - 0.75 * math.cos(turn), turn) -- струя сперва короткая
 			end
 			local spot = h.base:PointToObjectSpace((from * CF(0, 0, -13 * K)).Position)
 			h.glare.Size = V3(15 + 2 * sin(t * 53), 0.1, 44) * max(0.05, burn)

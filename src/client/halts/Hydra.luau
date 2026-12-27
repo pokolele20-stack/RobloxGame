@@ -169,7 +169,7 @@ return function(T: any): any
 			end
 			local n1, f1, m1 = sing(0.45), sing(0.65), sing(0.85)
 			local w = 0.35 * sin(q * 43)
-			n.want.N = { n1, head(V3(m * 9.5, seat.Y + 7.5, seat.Z + 7 + w), V3(m * 0.45, 0.75, -0.6), V3(0, 0.7, 0.8)) }
+			n.want.N = { n1, head(V3(m * 9.5, seat.Y + 7.5, seat.Z + 7 + w), V3(-m * 0.12, 0.42 + 0.1 * w, -1), V3(m * 0.55, 1, 0.3)) } -- глаз к зрителю, а не глотка
 			n.want.F = { f1, head(V3(-m * 9.5, seat.Y + 7.5, seat.Z + 6 - w), V3(-m * 0.45, 0.8, -0.6), V3(0, 0.7, 0.8)) }
 			local snap = hill(q, 1.62, 1.78, 2.2, 2.6)
 			n.want.M = { max(m1, snap), mix(head(V3(w, seat.Y + 14, seat.Z + 8), V3(0.02 * w, 0.8, -0.7), V3(0, 0.7, 0.8)), face(seat + V3(-m * 4.6, 6.4, 5.5), seat + V3(0, 0, -0.4), V3(0, 1, 0.4)), ease((q - 1.55) / 0.2)) }
@@ -195,9 +195,9 @@ return function(T: any): any
 	local way = {
 		back = 6, zoom = 1.15, fight = { drag = 0.25, sit = 0.25, nose = 0.12, turn = 0.35, sled = 0.6 }, takes = #TAKE, deep = Color3.fromHex("1F4A2A"),
 		spine = {} :: any,
-		grain = { { "Wedge", V3(1, 0.8, 1.2), "5B7A3A" }, { "CornerWedge", V3(1, 1, 1), "8FE04A", true }, { "CornerWedge", V3(1.1, 0.9, 1.1), "3F5A34" }, { "Wedge", V3(0.9, 0.9, 1.1), "7A5BA8" }, { "Block", V3(0.6, 0.6, 0.6), "B6F24A", true } } :: any,
+		grain = { { "Wedge", V3(1, 0.8, 1.2), "5B7A3A" }, { "CornerWedge", V3(1, 1, 1), "8FE04A", true }, { "CornerWedge", V3(1.1, 0.9, 1.1), "3F5A34" }, { "Wedge", V3(0.9, 0.9, 1.1), "7A5BA8" }, { "Ball", V3(0.7, 0.7, 0.7), "B6F24A", true } } :: any,
 		eye = { { 0, 35, 8, 6 }, { 0.2, 41, 7, 6 }, { TOUCH, 39, 8, 6 }, { 0.66, 35, 9.5, 5 }, { 0.95, 32, 9.5, 6 }, { STOP - 0.05, 24, 9.5, 10 }, { STOP + 0.4, 19, 11, 14 }, { STOP + 1, 17, 13.5, 17 } },
-		aim = { { 0, 0, 15, -11 }, { 0.2, 0, 19, -14 }, { TOUCH, 0, 18, -11 }, { 0.66, 0, 16, -7 }, { 0.95, 0, 15, -3 }, { STOP - 0.05, 0, 14.5, -3 }, { STOP + 0.4, 0, 15, -5 }, { STOP + 1, 0, 14.6, -4 } },
+		aim = { { 0, 0, 15, -11 }, { 0.2, 0, 19, -14 }, { TOUCH, 0, 18, -11 }, { 0.66, 0, 16, -7 }, { 0.95, 0, 15, -3 }, { STOP - 0.05, 0, 14.5, -3 }, { STOP + 0.4, 0, 13.6, -5 }, { STOP + 1, 0, 12.4, -4 } },
 		wide = { { 0, 41.4 }, { 0.2, 54.6 }, { TOUCH, 53.1 }, { 0.66, 44.5 }, { 0.95, 41.1 }, { STOP - 0.05, 35.4 }, { STOP + 0.4, 34.4 }, { STOP + 1, 31.5 } },
 	} :: any
 	for id, o in HEAD do
@@ -279,7 +279,7 @@ return function(T: any): any
 				-- Борт в зубах. Мотает головой вокруг прикуса.
 				local w = n.shake * (if role == "N" then 1 else -0.8)
 				local bite = V3(side * 3.4, 4.7, stern - 3.4)
-				local dir = V3(-side * 0.82, -0.5 + 0.1 * w, -0.42 - 0.3 * w).Unit
+				local dir = (if role == "N" then V3(-side * 0.42, -0.45 + 0.1 * w, -0.9 - 0.12 * w) else V3(-side * 0.82, -0.5 + 0.1 * w, -0.42 - 0.3 * w)).Unit -- ближняя вдоль саней: капюшон ребром и людей не закрывает
 				local hold = head(bite - dir * h.long, dir, V3(0.25 * w, 1, -0.2), V3(side * 0.9, 0.8, 0.5))
 				hold.grip = bite
 				out = mix(out, hold, u)
@@ -338,7 +338,7 @@ return function(T: any): any
 			T.chain(h, pose, body, bones, UP, o.snout, function(root: Vector3): any
 				spec, role = plan(h, t, n, id, sled:PointToObjectSpace(root))
 				local tip = sled:VectorToWorldSpace(spec.dir)
-				local b: any = { p = sled * spec.p, pole = sled:VectorToWorldSpace(spec.pole), tip = tip, face = Vector3.yAxis, crest = sled:VectorToWorldSpace(spec.crest), w = start, hold = if spec.grip then 1 else 0 }
+				local b: any = { grip = spec.grip, p = sled * spec.p, pole = sled:VectorToWorldSpace(spec.pole), tip = tip, face = Vector3.yAxis, crest = sled:VectorToWorldSpace(spec.crest), w = start, hold = if spec.grip then 1 else 0 }
 				return b
 			end)
 			-- Пасть: сжала борт, щёлкнула, дышит.
@@ -408,7 +408,7 @@ return function(T: any): any
 			h.jets = {}
 			for i = 1, 2 do
 				local a = Make.anchor(h.base, Rig.root)
-				local e = Make.emitter(a, { color = slime, color2 = dark, size = 4.4, life = 0.5, speed = 44, spread = 26, rate = 40, smoke = true, gravity = 70 })
+				local e = Make.emitter(a, { color = slime, color2 = dark, size = 1.5, life = 0.55, speed = 46, spread = 38, rate = 46, gravity = 110 })
 				e.Enabled = false
 				h.jets[i] = { a = a, e = e }
 				table.insert(h.parts, a)

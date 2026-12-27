@@ -237,7 +237,10 @@ function Halt.ride(h: any, dt: number, t: number, s: any, d: number, x: number, 
 	end
 	party.mid = h.rope -- верёвка в зубах
 	party:setFire(false)
-	party:update(dt, way + n.hop, x, h.drop * (1 - ease(t / 0.22)) + n.up, pace, 0, if t > STOP then "idle" else "panic")
+	local high = h.drop * (1 - ease(t / 0.22)) + n.up
+	party.nod = 0 -- обычно сани в воздухе разом задирают нос; здесь плавно
+	party.pitch += 0.1 * ease(high / 1.6)
+	party:update(dt, way + n.hop, x, high, pace, 0, if t > STOP then "idle" else "panic")
 	return way
 end
 -- Сцена кончилась: упряжка снова своя. heel остаётся, пока сцена спасения держит нос саней задранным.
@@ -270,8 +273,24 @@ end
 -- Следы и комья: одни на всех, у мира свой цвет и своя форма
 ---------------------------------------------------------------------------
 -- Высота дороги под точкой, что в x сбоку и z позади саней: рядом холм, дорога не плоская.
+-- Высоту помнит сеткой через 4 studs: за кадр её спрашивают до ста раз.
+local function post(h: any, i: number): CFrame
+	local p = h.posts[i]
+	if not p then
+		p = Path.frame(4 * i, 0, 0)
+		h.posts[i] = p
+	end
+	return p
+end
 local function floor(h: any, x: number, z: number): number
-	return h.base:PointToObjectSpace(Path.frame(h.d - z, h.x + x, 0).Position).Y
+	if h.lane ~= Path.lane or h.fore ~= Path.fore then -- у гонки вдвоём своя дорожка
+		h.posts, h.lane, h.fore = {}, Path.lane, Path.fore
+	end
+	local s = (h.d - z) / 4
+	local i = math.floor(s)
+	local a, b, u = post(h, i), post(h, i + 1), s - i
+	local at_ = a.Position:Lerp(b.Position, u) + a.RightVector:Lerp(b.RightVector, u) * (h.x + x)
+	return (at_ - h.base.Position):Dot(h.base.UpVector)
 end
 local function lay(h: any, x: number, y: number, z: number): CFrame
 	return CF((h.base * CF(x, 0, z)).Position) * h.base.Rotation + V3(0, floor(h, x, z) + y + 0.14, 0) -- плиты дороги плоские, на выпуклом месте торчат
@@ -317,6 +336,10 @@ end
 local function grow(h: any, t: number)
 	for _, c in h.cracks or {} do
 		local u = clamp((t - c.t) / 0.09, 0, 1)
+		if c.still then
+			continue
+		end
+		c.still = u >= 1
 		c.part.Transparency = if u > 0 then 0 else 1
 		c.part.Size, c.part.CFrame = V3(c.wide, 0.1, max(0.05, c.long * u)), c.at * CF(0, 0.05, -c.long * u / 2)
 	end
@@ -355,6 +378,10 @@ local function berm(h: any, t: number, key: string, start: number, x: number, z:
 	end
 	for _, c in b.list do
 		local u = clamp((t - c.t) / 0.16, 0, 1)
+		if c.still then
+			continue
+		end
+		c.still = u >= 1
 		c.part.Size, c.part.CFrame = c.size * max(0.05, 1 - (1 - u) ^ 2 * (1 - 1.8 * u)), c.at -- вылезла с перелётом
 	end
 end
@@ -397,8 +424,15 @@ local function soar(h: any, t: number)
 			local q = t - c.t
 			local p = c.from + c.v * q - V3(0, 45 * q * q, 0)
 			c.dead = q > 0.05 and p.Y < c.floor
-			c.part.Transparency = if c.dead then 1 else 0
-			c.part.Size = c.form * c.size * min(1, 0.4 + q * 8) * fade(h, p)
+			if c.dead or not c.seen then
+				c.part.Transparency = if c.dead then 1 else 0
+				c.seen = not c.dead
+			end
+			local big = c.size * min(1, 0.4 + q * 8) * fade(h, p)
+			if abs(big - (c.big or 0)) > 0.03 * big then -- размер дороже всего: только когда заметно
+				c.big = big
+				c.part.Size = c.form * big
+			end
 			c.part.CFrame = CF(p) * A(q * 7 + c.size, q * 4, c.size)
 		end
 	end
@@ -415,7 +449,7 @@ local function plough(h: any, t: number, was: number)
 	end
 	h.wall = h.wall or {}
 	local out, back = fight(t)
-	for i = 1, 15 do
+	for i = 1, if was > STOP + 0.3 then 0 else 15 do -- вал лёг и лежит
 		local c = h.wall[i]
 		if not c then
 			local part = slab(h, h.ground:Lerp(if i % 3 == 0 then h.way.deep or h.ground else Color3.new(1, 1, 1), if i % 3 == 0 then 0.22 else 0.25 + 0.12 * (i % 2)))
@@ -431,8 +465,17 @@ local function plough(h: any, t: number, was: number)
 		local x, z = c.x * (X * 0.5 + 1.6), -Z / 2 - 1.2 + 3.4 * c.x * c.x + 1.3 * c.row - 0.6 * shove
 		local p = h.sled * V3(x, 0, z)
 		local q = h.base:PointToObjectSpace(p)
-		c.part.Transparency = if u > 0.02 then 0 else 1
-		c.part.Size = V3(1.25, 0.95, 1.1) * max(0.05, size)
+		if (u > 0.02) ~= c.seen then
+			c.seen = u > 0.02
+			c.part.Transparency = if c.seen then 0 else 1
+		end
+		if u <= 0.02 then
+			continue
+		end
+		if abs(size - (c.was or 0)) > 0.03 * size then
+			c.was = size
+			c.part.Size = V3(1.25, 0.95, 1.1) * max(0.05, size)
+		end
 		c.part.CFrame = lay(h, q.X, size * (0.22 + 0.4 * c.row) + 0.35 * abs(sin(t * 34 + i * 2)) * go * u, q.Z) * A(c.turn.X + 3 * go * sin(t * 9 + i) * 0.12, c.turn.Y, c.turn.Z)
 	end
 	for i, a in TUG do
@@ -463,7 +506,7 @@ end
 local function euler(r: Vector3?): CFrame
 	return if r then CFrame.fromEulerAnglesYXZ(r.X, r.Y, r.Z) else CFrame.identity
 end
-type Bend = { p: Vector3, pole: Vector3, tip: Vector3, face: Vector3, w: number?, low: number?, hold: number?, crest: Vector3? } -- crest: куда темя у головы на конце шеи; low: ниже этой высоты локоть не опускается; где третий сустав, куда выгнут локоть, куда глядит кончик, куда присоски
+type Bend = { p: Vector3, pole: Vector3, tip: Vector3, face: Vector3, w: number?, low: number?, hold: number?, crest: Vector3?, grip: any? } -- crest: куда темя у головы на конце шеи; low: ниже этой высоты локоть не опускается; где третий сустав, куда выгнут локоть, куда глядит кончик, куда присоски
 -- names: три звена. home: лицо каждого звена в покое, last: конец последнего звена, единицы модели.
 local function chain(h: any, pose: any, body: CFrame, names: { string }, home: { Vector3 }, last: Vector3, want: (Vector3) -> Bend): Vector3
 	local rig, K = h.rig, h.K
@@ -534,7 +577,7 @@ local function chain(h: any, pose: any, body: CFrame, names: { string }, home: {
 		do -- сустав быстрее не поворачивается: отстаёт и догоняет
 			local step: any = (old :: any):Inverse() * r
 			local axis: Vector3, angle: number = step:ToAxisAngle()
-			r = old * CFrame.fromAxisAngle(axis, min(abs(angle), (if i == 3 or (b.hold or 1) < 1 then 15 else 16) * h.dt) * math.sign(angle))
+			r = old * CFrame.fromAxisAngle(axis, min(abs(angle), max(if b.grip then 0.55 else 0, (if i == 3 or (b.hold or 1) < 1 then 15 else 16) * h.dt)) * math.sign(angle))
 		end
 		h.bend[names[i]] = r
 		local x, y, z = r:ToEulerAnglesYXZ()
@@ -621,7 +664,7 @@ function Halt.hold(h: any, dt: number, t: number, d: number, x: number, party: a
 		arm = { [-1] = shoulder(-1), [1] = shoulder(1) }
 	end
 	if kit.limbs then -- лапы держат сани: тело идёт за ними, а не лапа отрывается
-		for _ = 1, 7 do
+		for _ = 1, 16 do
 			local before = n.p
 			local _, held = (kit.limbs :: any)(h, t, n, base * CF(n.p * K) * turn)
 			local bites: any, slack: any = {}, {} -- slack: зубы ещё в пути, тело подтягивается постепенно
@@ -669,6 +712,11 @@ function Halt.hold(h: any, dt: number, t: number, d: number, x: number, party: a
 		[-1] = { at = arms[1], k = 1, fist = 0, free = true, firm = true }, [1] = { at = arms[2], k = 1, fist = 0, free = true, firm = true },
 			LegL = { at = legs[1], k = 1, fist = 0, free = true, firm = true }, LegR = { at = legs[2], k = 1, fist = 0, free = true, firm = true },
 		}
+		if h.two and rig.index.Beard then -- борода прижата к груди: под ней сидит друг
+			anim.shape = function(pose: any)
+				pose.Beard = (pose.Beard or Vector3.zero) - V3(0.4 * grab, 0, 0)
+			end
+		end
 	else
 		anim.clasp = {}
 		local limbs: { [any]: CFrame } = if kit.limbs then (kit.limbs :: any)(h, t, n, body) else {}
@@ -939,9 +987,9 @@ do
 			n.jaw -= 0.25 * on
 			local see = hill(q, 1.4, 1.65, 2.5, 2.9)
 			local high = clamp((h.size.Y - 7) / 2, 0, 1)
-			n.p += V3(0.2 * h.m, -0.2 * (1 - high), 0.3) * see
+			n.p += V3((if h.two then 0.8 else 0.2) * h.m, if h.two then 0.35 else -0.2 * (1 - high), 0.3) * see
 			n.chest += V3(0.04 + 0.06 * high, 0, 0) * see
-			n.r += V3(if h.two then 0.26 else 0.03, 0, 0) * see -- друг сидит под самой бородой
+			n.r += V3(if h.two then 0.17 else 0.03, 0, 0) * see -- друг сидит под самой бородой
 			n.neck += (if h.two then 0 else 0.1) * see
 			n.tilt += 0.34 * h.m * see
 			n.look += 0.12 * h.m * see
@@ -1013,8 +1061,9 @@ do
 			local eye = hill(t, 0.57, 0.67, 0.84, 1) -- на первом рывке скалится в камеру
 			n.gaze = 0.35 * ease((t - STOP) / 0.4) + 0.6 * eye
 			n.lens = 0.9 * eye
+			n.look -= (if h.two then 0.35 else 0) * m * hill(t, 0.62, 0.74, 0.88, 1.04) -- борода мимо друга
 			n.r += V3((if h.two then 0.09 else 0) * hill(t, 0.68, 0.8, 0.9, 1.06), 0, 0)
-			n.neck += (if h.two then 0.3 else 0.05) * hill(t, 0.44, 0.55, 0.62, 0.72) + (if h.two then 0.55 else 0.12) * hill(t, 0.58, 0.7, 0.85, 1) + (if h.two then 0.32 else 0) * hill(t, 0.85, 1, 1.24, 1.45)
+			n.neck += (if h.two then 0.42 else 0.05) * hill(t, 0.44, 0.55, 0.64, 0.74) + (if h.two then 0.55 else 0.12) * hill(t, 0.58, 0.7, 0.85, 1) + (if h.two then 0.32 else 0) * hill(t, 0.85, 1, 1.24, 1.45)
 			n.p += V3(0, (if h.two then 0.6 else 0.3) * hill(t, 0.42, 0.52, 0.7, 0.95), 0)
 			n.team = 3.4 * clamp((h.v or 80) / 90, 0.5, 1)
 			rider(h, t, n)
@@ -1314,7 +1363,7 @@ end
 ---------------------------------------------------------------------------
 local T = {
 	TOUCH = TOUCH, STOP = STOP, ease = ease, hill = hill, v3 = v3, at = at, ring = ring, rider = rider, travel = travel, share = share,
-	floor = floor, lay = lay, slab = slab, chunk = chunk, rut = rut, berm = berm, crack = crack, grow = grow, throw = throw, spray = spray, soar = soar, chain = chain, whip = whip, paws = paws,
+	floor = floor, lay = lay, slab = slab, chunk = chunk, rut = rut, berm = berm, crack = crack, grow = grow, throw = throw, spray = spray, soar = soar, fade = fade, chain = chain, whip = whip, paws = paws,
 }
 for id, file in { forest_leshy = "Leshy", dune_ammit = "Ammit", void_tarasque = "Tarasque", candy_kraken = "Kraken", inferno_dragon = "Dragon", toxic_hydra = "Hydra", crystal_dimetrodon = "Dimetrodon" } :: { [string]: string } do
 	WAY[id] = (require :: any)((script.Parent :: any).halts[file])(T)

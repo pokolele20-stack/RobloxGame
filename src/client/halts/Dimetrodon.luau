@@ -260,7 +260,7 @@ return function(T: any): any
 		local spec: any
 		T.chain(h, pose, body, SPINE, HOMES, SNOUT, function(root: Vector3): any
 			spec = plan(h, t, n, sled:PointToObjectSpace(root))
-			return { p = sled * spec.p, pole = base:VectorToWorldSpace(V3(0, 1, 0.3)), tip = sled:VectorToWorldSpace(spec.dir), face = base:VectorToWorldSpace(V3(0.25 * n.twist, 1, 0)), crest = sled:VectorToWorldSpace(spec.crest), w = start, hold = if spec.grip then 1 else 0.3 }
+			return { grip = spec.grip, p = sled * spec.p, pole = base:VectorToWorldSpace(V3(0, 1, 0.3)), tip = sled:VectorToWorldSpace(spec.dir), face = base:VectorToWorldSpace(V3(0.25 * n.twist, 1, 0)), crest = sled:VectorToWorldSpace(spec.crest), w = start, hold = if spec.grip then 1 else 0.3 }
 		end)
 		local maw = -0.06 + n.maw + at({ { 0.08, 0 }, { 0.24, -0.85 }, { TOUCH - 0.1, -0.65 }, { TOUCH, -0.14 } }, t) - 0.4 * max(0, -sin(n.pitch)) - 0.6 * hill(t, DROP - 0.1, DROP, DROP + 0.1, DROP + 0.34)
 		if n.want then

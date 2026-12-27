@@ -12,7 +12,6 @@ local hex = Color3.fromHex
 
 return function(T: any): any
 	local TOUCH, STOP, ease, hill, v3, at, ring = T.TOUCH, T.STOP, T.ease, T.hill, T.v3, T.at, T.ring
-	local WAVE = STOP - 0.12 -- волна нагнала сани
 	-- Лапы: S та, что на санях. Остальные: когда легла, когда переступила после остановки.
 	local LAND: any = { F = 0.52, BN = 0.56, BF = 0.6 }
 	local STEP: any = { F = STOP + 0.3, BN = STOP + 0.4, BF = STOP + 0.5 }
@@ -20,12 +19,12 @@ return function(T: any): any
 	-- Таз: вбок к камере, вверх, назад от кормы. Единицы модели.
 	local P = {
 		{ 0, 0, 3.5, 8.6 }, { 0.1, 0, 2.6, 9 }, { 0.2, -0.5, 4.8, 8 }, { 0.31, -1.2, 5.6, 6.4 }, { 0.4, -1.8, 4.6, 5.2 }, { TOUCH, -2, 3.7, 4.7 }, { 0.56, -2, 2.5, 4.4 }, { 0.7, -2, 3, 4.5 }, { 0.84, -2, 2.6, 4.4 }, { 1, -2, 2.9, 4.4 }, { 1.16, -2, 2.6, 4.4 },
-		{ STOP, -2, 2.5, 4.3 }, { STOP + 0.13, -1.9, 3.5, 4 }, { STOP + 0.3, -1.6, 3, 4.1 }, { STOP + 0.55, -0.9, 3.4, 4.4 }, { STOP + 1, -0.7, 3.4, 4.4 },
+		{ STOP, -2, 2.5, 4.3 }, { STOP + 0.16, -1.9, 3.25, 4.1 }, { STOP + 0.3, -1.6, 3, 4.1 }, { STOP + 0.55, -0.9, 3.4, 4.4 }, { STOP + 1, -0.7, 3.4, 4.4 },
 	}
 	-- Наклон, разворот (минус: мордой к зрителю), крен.
 	local R = {
 		{ 0, 0, 0, 0 }, { 0.1, -0.12, 0.22, 0.05 }, { 0.2, 0.2, -0.1, 0.05 }, { 0.31, 0.1, -0.6, -0.1 }, { 0.4, 0, -0.9, -0.2 }, { TOUCH, 0, -1, -0.24 }, { 0.56, 0, -1.02, -0.36 }, { 0.7, 0, -0.86, -0.22 }, { 0.84, 0, -0.96, -0.32 }, { 1, 0, -0.84, -0.2 }, { 1.16, 0, -0.92, -0.3 },
-		{ STOP, 0, -0.9, -0.3 }, { STOP + 0.13, 0, -1, 0.14 }, { STOP + 0.3, 0, -0.75, -0.06 }, { STOP + 0.55, -0.05, -0.42, 0.02 }, { STOP + 1, 0, -0.38, 0 },
+		{ STOP, 0, -0.9, -0.3 }, { STOP + 0.17, 0, -0.95, 0.04 }, { STOP + 0.3, 0, -0.75, -0.06 }, { STOP + 0.55, -0.05, -0.42, 0.02 }, { STOP + 1, 0, -0.38, 0 },
 	}
 	-- Грудь: гнётся к саням, хвост в другую сторону.
 	local C = { { 0, 0, 0 }, { 0.12, -0.1, -0.1 }, { 0.26, 0.12, 0.12 }, { TOUCH, -0.05, 0.25 }, { 0.6, -0.1, 0.3 }, { 1.2, 0, 0.26 }, { STOP + 0.13, 0.12, 0.3 }, { STOP + 0.55, 0, 0.12 }, { STOP + 1, 0, 0.1 } }
@@ -328,16 +327,19 @@ return function(T: any): any
 	-----------------------------------------------------------------------
 	-- Волна песка: гребень идёт с двух сторон, обгоняет сани и падает упряжке под ноги. Со стороны зрителя низкая.
 	-----------------------------------------------------------------------
-	local COLS = 14
+	-- Вал в профиль: где шар по ходу (минус вперёд), на какой высоте, какой радиус. Доли высоты вала. Верх нависает и сыплется вперёд.
+	local ROLL = { { 1.45, 0.08, 0.22 }, { 1, 0.2, 0.32 }, { 0.5, 0.34, 0.42 }, { 0, 0.48, 0.5 }, { -0.22, 0.76, 0.36 }, { -0.54, 0.86, 0.29 }, { -0.82, 0.74, 0.21 }, { -0.34, 0.2, 0.36 } }
+	local LOW = 5 -- шаров в низком валике перед камерой
 	local function wave(h: any, t: number, was: number)
-		if t < 0.6 then
+		if t < 0.6 or was > STOP + 0.52 then -- легла и лежит
 			return
 		end
-		local K, m = h.K, h.m
+		local m = h.m
 		if not h.dune then
 			h.dune = {}
-			for i = 1, COLS * 2 do
-				local p = Make.wedge(V3(1, 1, 1), h.base, if i > COLS then hex("F2D79A") elseif i % 2 == 0 then hex("E8C27A") else hex("DDB168"), Rig.root)
+			for i = 1, 3 * #ROLL + LOW do
+				local r = (i - 1) % #ROLL + 1
+				local p = Make.part(V3(1, 1, 1), h.base, if i <= 3 * #ROLL and r > 4 and r < 8 then hex("F4DCA6") else hex("E8C27A"), Rig.root, nil, Enum.PartType.Ball)
 				p.Transparency = 1
 				table.insert(h.parts, p)
 				h.dune[i] = p
@@ -348,23 +350,34 @@ return function(T: any): any
 		local run = at({ { 0.6, 18 }, { 0.8, 9 }, { 1, 1 }, { STOP - 0.1, -Z * 0.5 - 2 }, { STOP + 0.06, -Z * 0.5 - 9 }, { STOP + 0.25, -Z * 0.5 - 13 } }, t)
 		local rise = at({ { 0.6, 0 }, { 0.75, 0.75 }, { 1, 1.1 }, { STOP - 0.1, 1.2 }, { STOP + 0.04, 0.95 }, { STOP + 0.25, 0.42 }, { STOP + 0.5, 0.36 } }, t)
 		for i, p in h.dune do
-			local col = (i - 1) % COLS
-			local crest = i > COLS
-			local side = if col % 2 == 0 then 1 else -1
-			local far = col // 2 -- от борта наружу
 			local a, b = noise(i * 3.3, h.seed, 1), noise(i * 5.7, h.seed, 6)
-			local x = side * (X + 2.2 + 3.1 * far)
-			local tall = (if side == m then 2.4 else 14) * (1 - 0.09 * far) * (0.9 + 0.5 * a) * rise
-			local lag = 0.4 * far + 2.2 * b + (if crest then -1.4 else 0)
-			local z = run + lag + 1.4 * sin(t * 19 + i) * hill(t, 0.7, 0.8, STOP - 0.1, STOP + 0.1)
-			local long = 7.5 + 2 * b
-			p.Transparency = if rise > 0.02 and not (crest and side == m) then 0 else 1
-			if crest then -- гребешок: загнут вперёд
-				p.Size = V3(4.3, max(0.1, tall * 0.42), max(0.1, long * 0.5))
-				p.CFrame = T.lay(h, x, tall * 0.86, z - long * 0.18) * A(-0.55 - 0.25 * a, 0.2 * b, 0) * A(0, pi, 0)
+			local x, y, z, r
+			if i > 3 * #ROLL then
+				local k = i - 3 * #ROLL - 1
+				r = 3.6 + b
+				x, y, z = m * (X + 3.4 + 0.9 * a), 1.9 * rise * (1 - 0.13 * k) + 0.4 * a - r, run + 2.7 * k
 			else
-				p.Size = V3(4.6, max(0.1, tall), long)
-				p.CFrame = T.lay(h, x, tall * 0.5 - 0.3, z) * A(0, 0.15 * b, 0)
+				local far, o = (i - 1) // #ROLL, ROLL[(i - 1) % #ROLL + 1]
+				local tall = (if far == 1 then 13 else 10.5) * rise * (1 + 0.05 * sin(t * 21 + far))
+				r = o[3] * tall * (1 + 0.08 * a)
+				x, y, z = -m * (X + 1.2 + max(2.2, 0.5 * tall) + 4.6 * far + 0.9 * b), o[2] * tall, run + 1.6 * (far - 1) + (o[1] + 0.12 * b) * tall
+			end
+			z += 0.5 * sin(t * 19 + i) * hill(t, 0.7, 0.8, STOP - 0.1, STOP + 0.1)
+			if h.risen ~= (rise > 0.02) then
+				p.Transparency = if rise > 0.02 then 0 else 1
+			end
+			p.Size = Vector3.one * max(0.1, 2 * r)
+			p.CFrame = T.lay(h, x, y, z)
+		end
+		h.risen = rise > 0.02
+		-- Гребень рушится: комья катятся вперёд.
+		if t > 0.85 and t < STOP + 0.3 then
+			local n = math.floor(t * 26)
+			if n ~= h.slid then
+				h.slid = n
+				local a, b = noise(n * 3.1, h.seed), noise(n * 4.7, 5, h.seed)
+				local far = n % 6
+				T.throw(h, t, T.lay(h, -m * (X + 2 + 3.1 * far), 11 * rise - far, run - 4).Position, h.base:VectorToWorldSpace(V3(8 * a, 6 + 8 * b, -34 - 12 * a)), 1.2 + 1.4 * abs(b))
 			end
 		end
 		-- С гребня срывает песок.
