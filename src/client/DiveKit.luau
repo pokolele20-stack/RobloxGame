@@ -326,6 +326,7 @@ function Kit.hold(c: Scene, limb: string, key: any, at: Vector3, o: { up: Vector
 end
 local DROP = 0.17 -- за сколько отпускает
 local FAST = 30 -- радиан в секунду
+local KNEE = 0.62 -- насколько колено не подходит к борту, в который упёрлась стопа
 -- Ставит конечности после позы (Film.put). Возвращает, где теперь середина тела.
 function Kit.limbs(c: Scene, root: CFrame): CFrame
 	local d: any = c.pal
@@ -434,10 +435,10 @@ function Kit.limbs(c: Scene, root: CFrame): CFrame
 				local off = if st.out and st.up then st.up + (st.off or st.up) else V3(0, 1, 0)
 				st.goal = (st.from :: Vector3):Lerp(st.goal, u) + (if off.Magnitude > 0.1 then off.Unit else st.up) * st.lift * sin(pi * u)
 			elseif st.out and st.up and st.w < 1 then
-				st.goal += st.up * st.out * (1 - ease(st.w)) -- подходит к опоре снаружи, а не сквозь неё
+				st.goal += st.up * st.out * 1.4 * (1 - ease(st.w)) -- подходит к опоре снаружи, а не сквозь неё
 			end
 		elseif st.out and st.up then
-			st.goal += st.up * st.out * c.dt / DROP
+			st.goal += st.up * st.out * 1.4 * c.dt / DROP
 		end
 		if all.stiff then
 			local rest = base.Rotation * b.a.motor.C0.Rotation * b.a.base.Rotation:Inverse()
@@ -466,6 +467,21 @@ function Kit.limbs(c: Scene, root: CFrame): CFrame
 		pole -= dir * pole:Dot(dir)
 		pole = if pole.Magnitude > 1e-3 then pole.Unit else dir:Cross(V3(1, 0, 0.01)).Unit
 		local cosine = clamp((b.l1 ^ 2 + far ^ 2 - b.l2 ^ 2) / (2 * b.l1 * far), -1, 1)
+		if flat and st.out and st.up and hold then
+			-- Упёрся в борт сбоку: колено держится снаружи от борта, иначе голень шла бы сквозь него.
+			local sole = st.up :: Vector3
+			local aside = sole - dir * sole:Dot(dir)
+			local tall = math.sqrt(1 - cosine * cosine) * b.l1 * aside.Magnitude
+			if tall > 0.05 then
+				local u = aside.Unit
+				local has = pole:Dot(u)
+				local want = clamp((KNEE - (from + dir * cosine * b.l1 - (goal - sole * b.high)):Dot(sole)) / tall, -1, 0.95)
+				if want > has then
+					local rest = pole - u * has
+					pole = u * want + (if rest.Magnitude > 1e-3 then rest.Unit else dir:Cross(u)) * math.sqrt(1 - want * want)
+				end
+			end
+		end
 		local clear = c.mark.clear :: ((Vector3) -> number)?
 		if x.l.arm and clear then
 			-- Рука не идёт сквозь ношу: локоть отводится вокруг линии от плеча к кисти, насколько нужно. clear: сколько от точки до ноши.

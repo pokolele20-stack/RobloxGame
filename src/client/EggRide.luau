@@ -623,7 +623,7 @@ local function propped(m: Me, side: number, put: (string, string, Vector3, numbe
 	end
 	for i, p in own do
 		if t >= p[2] and t < p[3] then
-			put(if (p[1] == "near") == (side < 0) then "LF" else "RF", "prop" .. i, over(side, p[4]), p[6] or 0.2, p[7] or 0.45, over(side, p[5]))
+			put(if (p[1] == "near") == (side < 0) then "LF" else "RF", "prop" .. i, over(side, p[4]), p[6] or 0.2, p[7] or 1.05, over(side, p[5]))
 		end
 	end
 	return true
