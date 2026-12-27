@@ -116,7 +116,7 @@ local function pond(c: any, t: number)
 		bubble:place(Stage.AWAY)
 	end
 	-- Щупальце выныривает, разворачивает крючок, манит кончиком в сторону торта и уходит под гладь.
-	local up = ease((t - PEEK[2]) / 0.16) * (1 - ease((t - PEEK[3] + 0.09) / 0.13))
+	local up = ease((t - PEEK[2]) / 0.16) * (1 - ease((t - PEEK[3] + 0.14) / 0.24))
 	local at = on(PEEK[1]) * CF(0, -62 + 56 * up, 0) * A(0, -c.side * 1.8, 0) * A(0.1 * sin(t * 9), 0, 0.1 * sin(t * 7))
 	local hook = 1.7 - 0.75 * ease((t - PEEK[2] - 0.05) / 0.2) + 0.28 * sin((t - PEEK[2]) * 19) * ease((t - PEEK[2] - 0.15) / 0.1)
 	for i = 1, 7 do
