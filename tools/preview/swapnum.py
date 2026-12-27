@@ -1,9 +1,8 @@
-"""Смена мест числами: python3 -I tools/preview/swapnum.py <запись.jsonl> [способ]. Запись делает strip.sh сцены swap_*, правила приёмки в docs/swap.md."""
+"""Смена мест числами: python3 -I tools/preview/swapnum.py <запись.jsonl>. Запись делает strip.sh сцены swap_*, правила приёмки в docs/swap.md."""
 import json, os, pathlib, subprocess, sys
 import numpy as np
 R = pathlib.Path(__file__).resolve().parents[2]
 F = [json.loads(l) for l in open(sys.argv[1])]
-way = sys.argv[2] if len(sys.argv) > 2 else 'over'
 LUAU = '/root/lt/luau'
 UP = dict(UpperTorso='LowerTorso', Head='UpperTorso')
 for s in ('Left', 'Right'):
@@ -12,8 +11,15 @@ for s in ('Left', 'Right'):
 def M(c): return np.array(c[:3], float), np.array(c[3:], float).reshape(3, 3)
 def moves():
     """Опоры и отрывы из SwapMoves.luau."""
-    src = (R/'src/client/SwapMoves.luau').read_text().replace('--!strict', '')
-    lua = 'Vector3 = { new = function(x, y, z) return { X = x or 0, Y = y or 0, Z = z or 0 } end }\nlocal function get()\n' + src + '\nend\nlocal m = get()["' + way + '''"]
+    src = lambda n: (R/f'src/client/{n}.luau').read_text().replace('--!strict', '')
+    lua = '''local V = {}
+local function vec(x, y, z) return setmetatable({ X = x or 0, Y = y or 0, Z = z or 0 }, V) end
+V.__add = function(a, b) return vec(a.X + b.X, a.Y + b.Y, a.Z + b.Z) end
+V.__index = { Lerp = function(a, b, u) return vec(a.X + (b.X - a.X) * u, a.Y + (b.Y - a.Y) * u, a.Z + (b.Z - a.Z) * u) end }
+Vector3 = { new = vec }
+script = { Parent = {} }
+local function sleds()
+''' + src('SwapSleds') + '\nend\nlocal function require() return sleds() end\nlocal function get()\n' + src('SwapMoves') + '\nend\nlocal m = get().on("' + sled + '''")
 local function enc(v)
 	if type(v) == "number" then return string.format("%.5g", v) elseif type(v) == "string" then return '"' .. v .. '"' elseif type(v) == "boolean" then return tostring(v)
 	elseif v.X then return "[" .. v.X .. "," .. v.Y .. "," .. v.Z .. "]" end
@@ -26,7 +32,6 @@ print(enc(m))'''
     p = R/f'out/_moves_{os.getpid()}.luau'; p.write_text(lua)
     out = subprocess.run([LUAU, str(p)], capture_output=True, text=True, check=True).stdout; p.unlink()
     return json.loads(out)
-mv = moves()
 G = [f for f in F if isinstance(f.get('p'), dict)]
 # R6: рука и нога цельные.
 R6 = {'Torso': 'LowerTorso', 'Left Arm': 'LeftHand', 'Right Arm': 'RightHand', 'Left Leg': 'LeftFoot', 'Right Leg': 'RightFoot'}
@@ -38,9 +43,9 @@ fps = G[0]['d']
 # Сани облаком точек, каждая часть в своих осях: метла, ведро и колокольчик качаются.
 kits = json.load(open(R/'out/preview/kits.json'))
 rng = np.random.default_rng(1)
-info, pos, clouds, sled = {}, {}, {}, None
+info, pos, clouds, sled = {}, {}, {}, next(a[1][2:].split('/')[0] for f in F for a in f.get('ad', []) if a[1].startswith('m:sled_'))
+mv = moves()
 def points(i):
-    global sled
     if i not in clouds:
         clouds[i] = None
         kind, size = info[i]
@@ -48,7 +53,6 @@ def points(i):
             kit, part = kind[2:].split('/')
             mesh = kits.get(kit, {}).get('m', {}).get(part)
             if mesh:
-                sled = sled or kit
                 t = (np.array(mesh['p']).reshape(-1, 3) * np.array(size)).reshape(-1, 3, 3)
                 k = np.maximum(1, (np.linalg.norm(np.cross(t[:, 1]-t[:, 0], t[:, 2]-t[:, 0]), axis=1) * 40).astype(int))
                 j = np.repeat(np.arange(len(t)), k); u = rng.random((len(j), 2)); w = u.sum(1) > 1; u[w] = 1-u[w]

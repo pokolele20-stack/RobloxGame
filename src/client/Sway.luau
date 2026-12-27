@@ -60,6 +60,8 @@ function Sway.driver(r: DuelRider.Rider, b: Body, dt: number, s: Sled, party: an
 	local p: { [string]: number }
 	local wave, low = 0, 0
 	local back = m.back or 0
+	local f: { number } = party.fit.rider
+	local free = m.pose ~= nil or party.drop and party.drop > 0 and party.drop < 1 or s.y > 0.8 -- в воздухе борта не мешают
 	if m.pose then
 		p = m.pose
 	elseif m.hug > 0.1 then
@@ -76,7 +78,7 @@ function Sway.driver(r: DuelRider.Rider, b: Body, dt: number, s: Sled, party: an
 		local u = party.drop
 		local w = r.t * 13
 		if u < 0 then
-			p = { lean = -0.28, arm = 1.25, fold = 0.75, neck = 0.25, hip = 1.3, knee = 0.7 }
+			p = { lean = -0.28, arm = 1.25, fold = 0.75, neck = 0.25, hip = 1.45, knee = 1.15 }
 		elseif u < 0.8 then
 			p = { lean = -0.4, arm = 2.45 + 0.25 * sin(w * 1.3), fold = 0.15, splay = 0.45 + 0.12 * sin(w), hip = 0.75 + 0.35 * sin(w), knee = 1.2 - 0.3 * sin(w), neck = -0.1, turn = 0.15 * sin(w * 0.5) }
 		elseif u < 1 then
@@ -113,8 +115,13 @@ function Sway.driver(r: DuelRider.Rider, b: Body, dt: number, s: Sled, party: an
 		p.splay = 0.05 + 0.75 * back
 		p.lean = -0.1
 	end
+	if not free then
+		for i, name in { "hip", "knee", "arm", "fold", "splay" } do
+			p[name] = (p[name] or DuelRider.SIT[name]) + f[i + 2]
+		end
+	end
 	local roll = clamp(a, -0.5, 0.5) - 0.16 * back * (m.side or 1)
-	DuelRider.sit(r, dt, party:seatFrame() * CFrame.new(0, -0.4 - low, -1.5 - 0.4 * m.hug) * A(0, 0, roll), p, wave)
+	DuelRider.sit(r, dt, party:seatFrame() * CFrame.new(0, f[1] - 0.4 - low, f[2] - 1.5 - 0.4 * m.hug) * A(0, 0, roll), p, wave)
 end
 
 -- Сам игрок в санях не виден: вместо него дублёр, которого можно согнуть как угодно. Соседи видят настоящего.

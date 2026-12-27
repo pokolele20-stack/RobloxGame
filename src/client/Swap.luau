@@ -265,14 +265,14 @@ local function work(f: Fit, spare: number?)
 		end
 	end
 end
-function Swap.ready(front: Double.Double, back: Double.Double, s: Sim.State)
+function Swap.ready(front: Double.Double, back: Double.Double, s: Sim.State, party: any)
 	local hill = Hills.at(s.d)
 	if hill and not now then
-		work(fit(front, back, hill, Moves.over), 0.001)
+		work(fit(front, back, hill, Moves.on(party.sled.id)), 0.001)
 	end
 end
 local function seats(party: any): (Vector3, Vector3)
-	return party.seat + V3(0, 1.2, -1.5), party.hind
+	return party.seat + V3(0, 1.2 + party.fit.rider[1], party.fit.rider[2] - 1.5), party.hind
 end
 -- Сколько секунд осталось до края: на гребне сани разгоняются вдвое, и по пути этого не сосчитать. pull: ход саней без горки.
 local function ahead(s: Sim.State, lip: number, pull: number): number
@@ -292,7 +292,7 @@ function Swap.play(o: { front: DuelRider.Rider, back: Double.Double, s: Sim.Stat
 		return
 	end
 	local a, b = seats(o.party)
-	local move = Moves.over
+	local move = Moves.on(o.party.sled.id)
 	local pull = o.s.v / Hills.pace(o.s.d)
 	local far = math.max(0.05, ahead(o.s, hill.lip, pull))
 	local f = fit(o.front.d, o.back, hill, move)
@@ -400,6 +400,9 @@ local function stage(o: Scene, s: Sim.State)
 			local u = if string.find(name, "Sho") or string.find(name, "Elb") or string.find(name, "Wri") then slow else k
 			if u < 1 and off then
 				turn *= off:Lerp(CFrame.identity, u)
+				if string.find(name, "Elb") and turn.LookVector.Y < 0 then -- локоть назад не гнётся
+					turn = CFrame.identity
+				end
 			end
 			j.motor.C0 = at * turn * at:Inverse() * j.base
 		end

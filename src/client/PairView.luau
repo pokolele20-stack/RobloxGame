@@ -620,12 +620,24 @@ end
 ---------------------------------------------------------------------------
 -- Позы в санях
 ---------------------------------------------------------------------------
-local function rest(): Film.Flat
-	return Film.flat({ hip = { 1.45, 1.35 }, knee = { 1.2, 1.05 }, arm = { 0.8, 1.25 }, folds = { 0.7, 1.35 }, wide = { 0.2, 0.3 }, lean = 0.02 * sin(clock * 2.1), neck = 0.03 * sin(clock * 2.1 + 1), twist = -0.12 })
+-- f: поправка посадки у этих саней (Seats).
+local function fitted(f: { number }, pose: Film.Flat): Film.Flat
+	for i = 1, 2 do
+		pose[i] += f[3]
+		pose[i + 2] += f[4]
+		pose[i + 4] += f[5]
+		pose[i + 6] += f[6]
+		pose[i + 8] += f[7]
+	end
+	return pose
+end
+local function rest(party: any): Film.Flat
+	return fitted(party.fit.pal, Film.flat({ hip = { 1.45, 1.35 }, knee = { 1.2, 1.05 }, arm = { 0.8, 1.25 }, folds = { 0.7, 1.35 }, wide = { 0.2, 0.3 }, lean = 0.02 * sin(clock * 2.1), neck = 0.03 * sin(clock * 2.1 + 1), twist = -0.12 }))
 end
 local function want(s: Sim.State, party: any): Film.Flat
 	local drop: number? = party.drop
-	local p = rest()
+	local p = rest(party)
+	local f: { number } = party.fit.pal
 	if Hop.empty() then
 		-- Каюр спрыгнул, сани несут дальше: машет руками и ногами.
 		return Kit.flail(clock, 0.8)
@@ -644,17 +656,17 @@ local function want(s: Sim.State, party: any): Film.Flat
 		-- Обрыв. Сидит спиной вперёд и края не видел: вцепился, потом его поднимает над санями, ноги выше головы, внизу складывает пополам.
 		local w = clock * 14
 		if drop < 0.04 then
-			return Film.flat({ hip = { 1.25, 1.15 }, knee = { 0.6, 0.5 }, arm = { -0.45, -0.35 }, folds = { 0.3, 0.3 }, wide = { 0.4, 0.4 }, lean = -0.3, neck = 0.3 })
+			return fitted(f, Film.flat({ hip = { 1.3, 1.2 }, knee = { 0.82, 0.72 }, arm = { -0.45 - f[5], -0.35 - f[5] }, folds = { 0.3 - f[6], 0.3 - f[6] }, wide = { 0.4, 0.4 }, lean = -0.3 + f[8], neck = 0.3 }))
 		elseif drop < 0.82 then
 			return Film.flat({ hip = { 1.9 + 0.35 * sin(w), 1.75 - 0.35 * sin(w) }, knee = { 0.45 + 0.35 * sin(w + 1), 0.45 - 0.35 * sin(w + 1) }, arm = { 2.5 + 0.4 * sin(w * 1.2), 2.5 - 0.4 * sin(w * 1.2) }, folds = { 0.3, 0.3 }, wide = { 0.75, 0.75 }, lean = 0.12, neck = 0.2, turn = 0.3 * sin(w * 0.4) })
 		elseif drop < 1 then
 			return Film.flat({ hip = { 1.7, 1.6 }, knee = { 0.9, 0.8 }, arm = { 1.2, 1.3 }, folds = { 0.6, 0.6 }, wide = { 0.7, 0.7 }, lean = 0.1, neck = 0.1 })
 		end
-		return Film.flat({ hip = { 1.95, 1.85 }, knee = { 1.5, 1.4 }, arm = { 0.9, 1.1 }, folds = { 1.1, 1.0 }, wide = { 0.5, 0.5 }, lean = 0.95, neck = -0.4 })
+		return fitted(f, Film.flat({ hip = { 1.95, 1.85 }, knee = { 1.5, 1.4 }, arm = { 0.9, 1.1 }, folds = { 1.1, 1.0 }, wide = { 0.5, 0.5 }, lean = 0.95, neck = -0.4 }))
 	elseif party.climb > 0.05 then
 		-- В гору его тянет вниз с саней: упёрся ногами и держится за борт сзади.
 		local tug = 0.12 * sin(clock * 11) * party.climb
-		return Film.flat({ hip = { 1.2 + tug, 1.05 + tug }, knee = { 0.55, 0.45 }, arm = { -0.5, -0.4 }, folds = { 0.35, 0.35 }, wide = { 0.35, 0.35 }, lean = -0.42 + tug, neck = -0.15 })
+		return fitted(f, Film.flat({ hip = { 1.3 + 0.5 * tug, 1.2 + 0.5 * tug }, knee = { 0.77, 0.67 }, arm = { -0.5 - f[5], -0.4 - f[5] }, folds = { 0.35 - f[6], 0.35 - f[6] }, wide = { 0.35, 0.35 }, lean = -0.21 + f[8] + tug, neck = -0.15 }))
 	elseif s.y > 0.8 then
 		return Film.flat({ hip = { 1.7, 1.55 }, knee = { 0.6, 0.5 }, arm = { 2.3, 2.45 }, folds = { 0.25, 0.25 }, wide = { 0.65, 0.65 }, lean = -0.15, neck = 0.2 })
 	elseif cheer > 0 or party.yay > 0.35 and party.yay < 1.6 then
@@ -691,7 +703,7 @@ local function pose(dt: number, s: Sim.State, party: any, phase: string)
 	local hop = 0.7 * sin(facing) ^ 2
 	-- На кочках и в прыжке тело отстаёт от саней.
 	yLag += (seat.Position.Y - yLag) * (1 - exp(-dt * 16))
-	local loose = clamp(yLag - seat.Position.Y, -0.45, 1.3)
+	local loose = clamp(yLag - seat.Position.Y, -0.05, 1.3) -- вниз не проваливается: под ним сиденье
 	-- Рывок саней кидает его наружу, потом он качается обратно: чем сильнее, тем шире руки.
 	local roll = clamp(Sway.step(sway, dt, s.vx, 0.03, 8.5, 0.26), -0.6, 0.6)
 	local back = seat * A(0, pi, 0) * CFrame.new(0, -0.9 * dodge, 1.8 * dodge)
@@ -1087,7 +1099,7 @@ function PairView.hop(s: Sim.State, party: any): boolean
 	end
 	toss, slip = nil, nil
 	Hop.play({
-		kind = "leap", who = d, pose = if #at > 0 then table.clone(at) else rest(), s = s, party = party, watch = not PairView.drive,
+		kind = "leap", who = d, pose = if #at > 0 then table.clone(at) else rest(party), s = s, party = party, watch = not PairView.drive,
 		hit = function()
 			if Guard.rig then
 				wound(Guard.rig, 5, 1)
@@ -1155,13 +1167,13 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 		spec = Ammo.of(Guard.rig.id)
 	end
 	if mate and pal and phase == "ride" then
-		Swap.ready(mate.d, pal, s)
+		Swap.ready(mate.d, pal, s, party)
 	end
 	if s.swap and not Swap.on() and phase == "ride" and Swap.due(s) then
 		local a, b = mate, pal
 		if a and b and not Hop.on() then
 			toss, slip = nil, nil
-			Swap.play({ front = a, back = b, s = s, party = party, lead = PairView.drive, sit = if #at > 0 then table.clone(at) else rest() })
+			Swap.play({ front = a, back = b, s = s, party = party, lead = PairView.drive, sit = if #at > 0 then table.clone(at) else rest(party) })
 		end
 	end
 	hook(Guard.rig, false)

@@ -289,7 +289,7 @@ elseif what == "swap" then
 	local Hills = require(game.ReplicatedStorage.Shared.Hills)
 	local hill = Hills.list[zone * 2 - (if table.find(arg, "hill2") then 0 else 1)]
 	local new, out = table.find(arg, "new") ~= nil, table.find(arg, "out") ~= nil
-	do local Sim = require(game.ReplicatedStorage.Shared.Sim) local old = Sim.new Sim.new = function(...) local r = old(...) r.d = hill.from - 2.6 * r.v r.from = r.d - 200 s = r return r end end
+	do local Sim = require(game.ReplicatedStorage.Shared.Sim) local old = Sim.new Sim.new = function(...) local r = old(...) r.d = hill.from - 2.6 * r.v r.from = r.d - 200 r.giantNext = 0 s = r return r end end
 	-- На горке автопилот руля не трогает. _lane: перескочил на соседнюю полосу у самого края.
 	do local Con = mod("Controls") local read, turned = Con.read, nil Con.read = function()
 		local input = read()
@@ -306,15 +306,18 @@ elseif what == "swap" then
 		_G.Mark = function(f, ids)
 			if mark then mark(f, ids) end
 			local t = Swap.clock()
-			if not t then return end
+			local rest = table.find(arg, "sit") and party3() -- обычная езда (seatnum.py)
+			if not t and not rest then return end
 			local function five(c) local x = { c:GetComponents() } for i = 1, 12 do x[i] = math.floor(x[i] * 1e5 + 0.5) / 1e5 end return x end
-			local p = { t = t, sled = five(Swap.sled()), who = {}, tips = {}, lens = five(cam.CFrame) }
-			for n, m in Swap.cast() do
+			local p = { t = t or s.d - hill.lip, sled = five(if rest then rest.frame else Swap.sled()), climb = rest and rest.climb, y = s.y, who = {}, tips = {}, lens = five(cam.CFrame) }
+			local cast = if rest then { 0, PairView.friend().model } else Swap.cast()
+			if rest then for _, m in Rig.root:GetChildren() do if m.Name == "Double" and m ~= cast[2] then cast[1] = m end end end
+			for n, m in cast do
 				local list = {}
 				for _, part in m:GetChildren() do if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then list[part.Name] = { five(part.CFrame), { r3(part.Size.X), r3(part.Size.Y), r3(part.Size.Z) } } end end
 				p.who[n] = list
 			end
-			for n, at in Swap.tips() do p.tips[n] = { at.X, at.Y, at.Z } end
+			for n, at in if rest then {} else Swap.tips() do p.tips[n] = { at.X, at.Y, at.Z } end
 			-- Хранитель: фаза и время прыжка, место, повороты костей, концы лап (chasenum.py).
 			local T, g, d, pull, up, arc = mod("SwapGuard").clock()
 			local rig = mod("Guard").rig
@@ -340,9 +343,10 @@ elseif what == "swap" then
 		for k = 1, 60 * FPS do
 			while feed and feed[i] and feed[i].t + 0.1 <= clock do if feed[i].name == "Pair.Drive" then on["Pair.Tape"](feed[i][1], feed[i][2]) end i += 1 end
 			local h = Hills.at(s.d)
-			if h and s.d > h.a + 10 and not said then said = true on["Pair.Swap"](false) end
+			if h and s.d > h.a + 10 and not said and not table.find(arg, "sit") then said = true on["Pair.Swap"](false) end
 			if h and said == true and s.d > h.a + (h.crest - h.a) * 0.45 then said = 2 on["Pair.Swap"](true) end
 			local see = rec and s.d > hill.crest - 1.1 * s.v
+			if table.find(arg, "sit") then see = rec and k % 4 == 0 and s.d > hill.a - 60 if s.d > hill.lip then break end end
 			-- _f60 не проходит по размеру целиком: _a до середины полёта, _b после.
 			local late = (mod("Swap").clock() or (if s.hands > 0 then 9 else -9)) > 0.35
 			see = see and not (table.find(arg, "a") and late or table.find(arg, "b") and not late)

@@ -16,6 +16,7 @@ local Animator = require(script.Parent.Animator)
 local Fx = require(script.Parent.Fx)
 local Sound = require(script.Parent.Sound)
 local Stretch = require(script.Parent.Stretch)
+local Seats = require(script.Parent.Seats)
 
 local Party = {}
 Party.__index = Party
@@ -120,7 +121,8 @@ function Party.new(team: { Member }, sled: string, kit: { paint: string, reach: 
 		flag.TextureID, flag.Color = "", Color3.fromHex((kit :: any).paint)
 	end
 	self.seat = ((self.sled.model:GetAttribute("seat") :: Vector3?) or Vector3.new(0, 2.4, 0.6)) * SLED
-	self.hind = self.seat + (HIND[sled] or Vector3.new(0, 3, 3))
+	self.fit = Seats[sled] or Seats.sled_start
+	self.hind = self.seat + (HIND[sled] or Vector3.new(0, 3, 3)) + Vector3.new(0, self.fit.pal[1], self.fit.pal[2])
 
 	table.sort(team, function(a, b)
 		return Party.reach(a, 6, 1) > Party.reach(b, 6, 1)

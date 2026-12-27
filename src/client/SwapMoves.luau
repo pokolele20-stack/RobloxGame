@@ -3,6 +3,7 @@
 -- Задумка написана руками, числа доведены подбором (tools/preview/swapfit.py): суставы не быстрее нормы, опоры на месте, тела не проходят сквозь сани и друг друга.
 local M: { [string]: any } = {}
 local V3 = Vector3.new
+local Sleds = require(script.Parent.SwapSleds)
 
 -- Стойка на ладонях. Каюр встаёт на сиденье лицом назад, прыгает другу на ладони, перекатывается над ним и садится на задок. Друг ловит его с выпада, поднимает и сходит под ним через спинку на козлы.
 M.over = {
@@ -65,5 +66,65 @@ M.over = {
 		},
 	},
 }
+
+-- Те же движения на других санях: опоры стоят на их лавке, полу и спинке, а тело идёт за опорами.
+local HOLDS: { { any } } = { { "old", "LF", 1 }, { "old", "LF", 2 }, { "old", "RF", 1 }, { "old", "RF", 2 }, { "old", "RH", 1 }, { "old", "LH", 2 }, { "new", "RH", 1 }, { "new", "LF", 1 }, { "new", "LF", 2 }, { "new", "LF", 3 }, { "new", "RF", 1 }, { "new", "RF", 2 } }
+local KNOTS = { -1.15, -0.55, 0.15, 0.8, 1.3 }
+local function knot(t: number): (number, number)
+	local i = 1
+	while i < #KNOTS - 1 and t > KNOTS[i + 1] do
+		i += 1
+	end
+	return i, math.clamp((t - KNOTS[i]) / (KNOTS[i + 1] - KNOTS[i]), 0, 1)
+end
+local done: { [string]: any } = {}
+local function copy(v: any): any
+	if type(v) ~= "table" then
+		return v
+	end
+	local out = {}
+	for k, x in v do
+		out[k] = copy(x)
+	end
+	return out
+end
+function M.on(sled: string): any
+	local by = Sleds[sled]
+	if not by then
+		return M.over
+	elseif not done[sled] then
+		local m = copy(M.over)
+		local function off(list: { number }, i: number): Vector3
+			return V3(list[i * 3 - 2], list[i * 3 - 1], list[i * 3])
+		end
+		for i, h in HOLDS do
+			local hold = m[h[1]][h[2]].hold[h[3]]
+			hold.at += off(by.hold, i)
+		end
+		local mass: { [string]: { any } } = { old = m.old.mass, new = m.new.mass, palms = m.palms }
+		for name, keys in mass do
+			for i, k in keys do
+				k[2] += off(by[name], i)
+			end
+		end
+		for w, who in { "old", "new" } do
+			local list = by[who .. "Limbs"]
+			for n, limb in { "LH", "RH", "LF", "RF" } do
+				for _, k in m[who][limb].free do
+					local i, u = knot(k[1])
+					i += (n - 1) * #KNOTS
+					k[2] += off(list, i):Lerp(off(list, i + 1), u)
+				end
+			end
+			for _, k in if by.lean then m[who].lean else {} do
+				local i, u = knot(k[1])
+				i += (w - 1) * #KNOTS
+				k[2] += by.lean[i] + (by.lean[i + 1] - by.lean[i]) * u
+			end
+		end
+		done[sled] = m
+	end
+	return done[sled]
+end
 
 return M
