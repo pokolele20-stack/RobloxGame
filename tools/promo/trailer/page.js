@@ -80,7 +80,7 @@ window.filmStep = async (lines, w, h, still) => { // проигрывает ст
   if (still) return Object.assign(window.measure(f), { part: window.filmCut });
   const dark = f.k > 18.5 || f.k < 5, cam = window.lens([f.c, f.v], w / h);
   if (sky != f.s + f.f) { sky = f.s + f.f; const c = document.createElement('canvas'); c.width = 4; c.height = 256; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#' + f.s); g.addColorStop(.62, '#' + f.f); x.fillStyle = g; x.fillRect(0, 0, 4, 256); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; S.background = t; S.fog = new T.Fog('#' + f.f, 240, 1150); }
-  lamp.intensity = f.l ? f.l[3] * .44 : 0; if (f.l) { lamp.position.set(...f.l.slice(0, 3)); lamp.distance = f.l[4]; }
+  lamp.intensity = f.l ? f.l[3] * .44 : 0; if (f.l) { lamp.position.set(...f.l.slice(0, 3)); lamp.distance = f.l[4]; lamp.color.set('#' + (f.l[5] || 'ffb45a')); }
   hemi.groundColor.set('#' + f.f); hemi.intensity = dark ? 1.9 : 1.55; sun.intensity = dark ? 1.9 : 2.9; rim.intensity = dark ? 1.4 : .8;
   // Свет ставится на каждый план заново: ключевой из-за левого плеча камеры, контровой навстречу.
   const at = new T.Vector3(0, 0, -55).applyQuaternion(cam.quaternion).add(cam.position); sun.position.copy(at).add(key.sun); sun.target.position.copy(at); rim.position.copy(at).add(key.rim); rim.target.position.copy(at);

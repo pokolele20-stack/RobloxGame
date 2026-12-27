@@ -55,11 +55,11 @@ for i, p in { { 0, 14, 46, 0 }, { -21, 5, 26, 0.03 }, { 22, 7, 27, 0.02 }, { -17
 end
 local rocks: { any } = {} -- часть, где и когда она у камеры
 for i = 1, 14 do
-	local s = 0.9 + (i * 7 % 5) * 0.42
+	local s = 0.8 + (i * 7 % 5) * 0.32
 	local ember = i % 3 == 0
 	local part = Make.part(if ember then Vector3.one * s else V3(s * 1.7, s * 1.1, s * 1.4), CF(0, -500, 0), if ember then FIRE else hex("4A3550"), kit, if ember then Enum.Material.Neon else Enum.Material.SmoothPlastic, if ember then Enum.PartType.Ball elseif i % 3 == 1 then Enum.PartType.CornerWedge else Enum.PartType.Wedge)
 	part.CastShadow = false
-	rocks[i] = { part, V3(190 - (i % 7) * 6, 74 - i * 4.2, 46 + (i * 5 % 14) * 3.6), 1.66 + 0.032 * i }
+	rocks[i] = { part, V3(200 - (i % 7) * 6, 74 - i * 4.2, 62 + (i * 5 % 14) * 3.2), 1.66 + 0.032 * i }
 end
 local function erupt(c: any, t: number)
 	if not c.camera or t < OPEN - 0.05 or t > LEAP then

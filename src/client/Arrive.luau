@@ -35,6 +35,7 @@ export type Sheet = {
 	leap: number, -- когда хранитель прыгает на дорогу
 	fly: number,
 	least: number?, -- до какой доли скорости можно замедлить сани, обычно 0.14
+	brake: number?, -- за сколько секунд сани замедляются, обычно 0.4
 	roll: ((t: number) -> number)?, -- крен камеры
 	lens: ((c: any, at: CFrame, t: number) -> ())?, -- готовая камера этого кадра
 	turn: ((c: any, u: number) -> CFrame)?, -- доворот зверя в прыжке
@@ -253,7 +254,7 @@ function Arrive.rate(s: Sim.State, real: number, guest: boolean?): number
 	end
 	local t, scene = Arrive.t, c.scene
 	local v = math.max(s.v, 30)
-	local IN, OUT = 0.4, 0.6
+	local IN, OUT = scene.brake or 0.4, 0.6
 	local want = 1
 	if (guest or not c.skip) and t < scene.time then
 		local left = scene.travel - (s.d - c.from)

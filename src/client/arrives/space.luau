@@ -4,6 +4,8 @@
 local Animator = require(script.Parent.Parent.Animator)
 local Path = require(script.Parent.Parent.Path)
 local Fx = require(script.Parent.Parent.Fx)
+local Make = require(script.Parent.Parent.Make)
+local Rig = require(script.Parent.Parent.Rig)
 local Sound = require(script.Parent.Parent.Sound)
 local Guard = require(script.Parent.Parent.Guard)
 local Stage = require(script.Parent.Stage)
@@ -15,37 +17,44 @@ local ease, hill, now = Stage.ease, Stage.hill, Stage.now
 local WHITE, VOID, STAR, DUST = Color3.new(1, 1, 1), hex("B43DFF"), hex("7DF3FF"), hex("9786CC")
 
 local WAKE, OPEN, SEE, GRIP, LEAP = 1.02, 1.16, 1.72, 2.06, 2.42
-local PERCH, SIDE, HIGH = 80, 62, 44 -- где висит, HIGH: низ тела, если бы он стоял прямо
+local PERCH, SIDE, HIGH = 74, 72, 44 -- где висит, HIGH: низ тела, если бы он стоял прямо
 local FACE = 2.42 -- к камере
 local MID = 8 -- середина тела в мерках модели
 
 -- Камни: модель, где (d, высота, x), как крутится. Первый: от него он отталкивается.
 local ROCKS: { { any } } = {
-	{ "arrive_rock1", V3(92, 101, 76), V3(0.12, 0.2, 0.05) },
-	{ "arrive_rock2", V3(58, 42, 34), V3(0.5, 0.3, 0.2) },
-	{ "arrive_rock3", V3(38, 78, 58), V3(-0.4, 0.6, 0.3) },
-	{ "arrive_rock1", V3(142, 52, 108), V3(0.2, -0.24, 0.1) },
-	{ "arrive_rock2", V3(118, 34, 48), V3(-0.3, 0.42, -0.2) },
-	{ "arrive_rock3", V3(74, 26, 84), V3(0.6, -0.4, 0.2) },
-	{ "arrive_rock2", V3(124, 96, 52), V3(0.32, 0.36, -0.3) },
+	{ "arrive_rock1", V3(82, 101, 80), V3(0.12, 0.2, 0.05) },
+	{ "arrive_rock2", V3(116, 26, 124), V3(0.5, 0.3, 0.2) },
+	{ "arrive_rock3", V3(46, 92, 76), V3(-0.4, 0.6, 0.3) },
+	{ "arrive_rock1", V3(136, 74, 150), V3(0.2, -0.24, 0.1) },
+	{ "arrive_rock2", V3(150, 30, 66), V3(-0.3, 0.42, -0.2) },
+	{ "arrive_rock3", V3(66, 18, 100), V3(0.6, -0.4, 0.2) },
+	{ "arrive_rock2", V3(128, 104, 60), V3(0.32, 0.36, -0.3) },
 }
 -- Глыба после толчка летит в этот камень, они разлетаются.
 local HIT, KNOCK = 7, 0.42
 
+-- Свет на морду: ночью вниз головой её не разглядеть.
+local lamp = Make.part(V3(0.1, 0.1, 0.1), CF(0, -500, 0), hex("D9C8FF"), nil :: any)
+lamp.Name, lamp.Transparency = "ArriveLamp", 1
+local bulb = Instance.new("PointLight")
+bulb.Color, bulb.Range, bulb.Brightness, bulb.Shadows = hex("D9C8FF"), 60, 0, false
+bulb.Parent = lamp
+
 local scene: any = {
-	big = "space_big", spot = { 250, 178, -5, -0.1 }, props = {},
+	big = "space_big", spot = { 258, 145, -5, -0.6 }, props = {},
 	perch = { PERCH, SIDE },
-	time = 3.8, back = 2.8, leap = LEAP, fly = 1.3, arc = 6, wake = SEE, travel = 66,
+	time = 3.8, back = 2.8, leap = LEAP, fly = 1.3, arc = 6, wake = WAKE, travel = 66, least = 0.03, brake = 0.25, -- сани почти замирают: время здесь тоже плывёт
 	keys = {
 		{ 0, -20, 0, 17, 120, 10, 14, 64 },
 		{ 0.4, -14, -1, 27, 122, 44, 34, 63 },
-		{ 0.8, 2, 4, 44, 110, 64, 58, 59 },
-		{ 1.15, 16, 9, 56, 88, 63, 60, 50 },
-		{ 1.55, 24, 13, 60, PERCH + 2, SIDE, 58, 45 },
-		{ 1.95, 24, 11, 60, PERCH + 2, SIDE, 60, 49 },
-		{ 2.4, 14, 2, 50, PERCH, SIDE - 4, 62, 60 },
-		{ 2.8, 12, -6, 33, PERCH - 6, SIDE - 22, 36, 62 },
-		{ 3.8, 18, -8, 21, 105, 12, 8, 64 },
+		{ 0.8, 0, 6, 46, 112, 62, 58, 60 },
+		{ 1.15, 10, 10, 57, 92, 66, 60, 54 },
+		{ 1.55, 17, 13, 61, 90, 68, 57, 50 },
+		{ 1.95, 17, 11, 61, 90, 68, 58, 52 },
+		{ 2.4, 10, 2, 52, PERCH + 6, SIDE - 6, 62, 60 },
+		{ 2.8, 4, -15, 32, PERCH - 2, SIDE - 28, 34, 66 },
+		{ 3.8, 16, -10, 20, 105, 13, 9, 66 },
 	},
 }
 for i, r in ROCKS do
@@ -54,7 +63,7 @@ end
 
 -- Полный оборот, посередине подольше: там дорога сверху, а он в кадре стоит прямо.
 function scene.roll(t: number): number
-	return pi * ease((t - 0.2) / 1.05) + pi * ease((t - 1.85) / 1.0)
+	return pi * ease((t - 0.05) / 1.25) + pi * ease((t - 1.72) / 1.3)
 end
 
 local function rocks(c: any, t: number)
@@ -103,6 +112,15 @@ function scene.pose(c: any, t: number, dt: number)
 	local kick = ease((t - LEAP + 0.06) / 0.06)
 	local w = t * 15
 	c.guise(rig, t < OPEN + 0.04)
+	-- Смотрит в камеру, а увидев сани, косится на них: они у него над головой.
+	local eye = Path.frame(c.origin + 17, c.side * 12, 61).Position
+	if anim.gaze then
+		anim.gaze.at = eye:Lerp(anim.gaze.at, 0.3 * seen)
+	end
+	lamp.Parent = if c.camera then Rig.root else nil
+	bulb.Brightness = 5 * ease((t - WAKE + 0.25) / 0.4)
+	local heart = rig:node("Chest").Position
+	lamp.Position = heart + (eye - heart).Unit * 24 - V3(0, 14, 0) -- камера перевёрнута, для неё это сверху
 	Stage.dim(c, 1 - ease((t - OPEN - 0.04) / 0.1))
 	anim.crouch, anim.clasp = 0, nil
 	anim.tweak = function(o: any)
@@ -124,8 +142,8 @@ function scene.pose(c: any, t: number, dt: number)
 		end
 	end
 	e.Chest = { -0.5 * ball + 0.12 * burst, 0, 0.08 * sin(w * 0.5) * swim }
-	e.Neck = { -1.15 * ball + 0.3 * burst + 0.3 * seen, 0, 0 }
-	e.Head = { -1.1 * ball + 0.15 * burst + 0.2 * seen, 0.18 * sin(w * 0.5 + 1) * swim * (1 - seen), 0.25 * jolt }
+	e.Neck = { -1.15 * ball + 0.1 * burst + 0.12 * jolt, 0, 0 }
+	e.Head = { -1.1 * ball + 0.1 * jolt, 0.18 * sin(w * 0.5 + 1) * swim * (1 - seen), 0.25 * jolt }
 	e.Jaw = { 0.2 * ball, 0, 0 }
 	e.ManeL, e.ManeR = { 0, 0, -0.5 * burst + 0.3 * ball }, { 0, 0, 0.5 * burst - 0.3 * ball }
 	for i, name in { "Tail", "Tail2", "Tail3", "Tail4" } do
@@ -143,7 +161,7 @@ function scene.pose(c: any, t: number, dt: number)
 	anim.road, anim.sunk = c.x, 2.6
 	anim.tau, anim.floor, anim.up, anim.vault, anim.fall = 0.5, 0, 40, false, nil
 	local at = Path.frame(c.d, c.x, c.up) * A(0, c.yaw, 0) * CF(float * (1 - grip) + V3(0, mid + rise, 0))
-	Animator.step(rig, dt, at * A(tumble + 0.16 * sin(t * 2.2) * swim - 0.25 * burst, tumble * 0.7, pi + tumble * 0.6 + 0.1 * sin(t * 3) * swim) * CF(0, -mid, 0), "air", 0)
+	Animator.step(rig, dt, at * A(tumble + 0.16 * sin(t * 2.2) * swim + 0.12 * burst, tumble * 0.7, pi + tumble * 0.6 + 0.1 * sin(t * 3) * swim) * CF(0, -mid, 0), "air", 0)
 	rocks(c, t)
 end
 
@@ -191,6 +209,9 @@ function scene.free(c: any)
 	c.guise(c.rig, false)
 	Stage.dim(c, 0)
 end
+function scene.clear(_c: any)
+	lamp.Parent = nil
+end
 -- Падает и переворачивается на лапы, как кошка.
 function scene.turn(c: any, u: number): CFrame
 	local mid = MID * c.rig.scale
@@ -210,8 +231,10 @@ function scene.air(c: any, u: number)
 	end
 	e.Sun = { 0, u * 6, 0 }
 	c.rig.anim.extra = e
+	bulb.Brightness = 5 * (1 - u)
 end
 function scene.land(c: any)
+	lamp.Parent = nil
 	c.rig.anim.tweak, c.rig.anim.extra = nil, nil
 	local at = Path.frame(Guard.d, Guard.x, 1)
 	Fx.smash(at, Vector3.zero)
