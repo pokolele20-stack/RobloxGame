@@ -338,7 +338,7 @@ class Model:
                             w = Vector((d + A(*fn) * 1.05).tolist()); h = self._bvh.ray_cast(o, w, reach)
                             if h[0] is not None: occ += 1 - h[3] / reach * .7
                         memo[key] = 1 - occ / len(D)
-                    ao = memo[key]; z = (v.z - self._lo) / (self._hi - self._lo)
+                    ao = memo[key]; z = (v.z - self._lo) / max(self._hi - self._lo, .01)
                     sh[l] = .6 * ao ** 1.25 + .1 * fn.z + .12 * (z - .45) + .035 * jit[f.index] + .03
                     if self.lit: sh[l] = max(sh[l], self.lit(v) + .1 * fn.z + .035 * jit[f.index])
         sh = np.clip(sh, 0, 1); a = me.attributes.new('Shade', 'FLOAT', 'CORNER'); a.data.foreach_set('value', sh)

@@ -510,6 +510,7 @@ local function join(name, id, o)
 		Players = setmetatable({ LocalPlayer = player }, { __index = Players }), MarketplaceService = market, UserInputService = input,
 		RunService = setmetatable({
 			RenderStepped = render,
+			BindToRenderStep = function(_, _, _, fn) render:Connect(fn) end,
 			IsServer = function() return false end,
 			IsClient = function() return true end,
 			IsStudio = function() return false end,
@@ -3658,6 +3659,63 @@ local function yard()
 end
 
 ---------------------------------------------------------------------------
+-- 12б. Места лагеря: озеро, лунка, руки
+---------------------------------------------------------------------------
+local function places_()
+	local Rules, Lake, World_ = server.require(RS.Shared.Lake), C.mod("Lake"), server.require(G.Lake)
+	local root = player.Character.HumanoidRootPart
+	local hum = player.Character:FindFirstChildOfClass("Humanoid")
+	data.Settings.g_done = true
+	sync()
+	check("озеро: построилось после входа", till(function() return Lake.ready end, 12))
+	local function ask() -- наша кнопка на экране
+		local layer = C.gui:FindFirstChild("YardAsk")
+		local o = layer and layer:FindFirstChild("PetHim", true)
+		for _, b in if o then { o, table.unpack(o:GetDescendants()) } else {} do
+			if C.made[b] and layer:FindFirstChildWhichIsA("Frame").Visible then return b end
+		end
+		return nil
+	end
+	local function stand(at)
+		root.Anchored = true -- в облаке нет физики, иначе он висит и падает
+		root.CFrame = CFrame.new(at) * CFrame.Angles(0, 1, 0)
+		root.Anchored = false
+		if WS.CurrentCamera.CameraType ~= Enum.CameraType.Scriptable then WS.CurrentCamera.CFrame = CFrame.lookAt(at + Vector3.new(4, 8, 14), at) end
+	end
+	local function kind() local m = Rules.read(player:GetAttribute("Lake")) return m and m.kind end
+	local seat = Rules.seat(1) * Vector3.new(4, 3, 2)
+	local function by() return till(function() stand(seat) return ask() end, 6) end
+	tap("озеро: рыбачить", by(), function() return kind() == "fish" end)
+	check("озеро: камера у лунки", till(function() return WS.CurrentCamera.CameraType == Enum.CameraType.Scriptable end))
+	check("озеро: пока рыбачит, кнопки нет", till(function() return ask() == nil end))
+	Lake.jump()
+	check("озеро: встал прыжком", till(function() return kind() == nil and WS.CurrentCamera.CameraType == Enum.CameraType.Custom end, 4), player:GetAttribute("Lake"))
+	-- Друг протягивает руку
+	local friend = newPlayer("Friend", 102)
+	friend.mute, friend.Parent = true, Players
+	table.insert(here, friend)
+	Players.PlayerAdded:Fire(friend)
+	local his = till(function() return P.get(friend) end, 10)
+	his.Intro = true
+	till(function() return friend.Character and friend.Character:FindFirstChild("HumanoidRootPart") end, 5)
+	local spot = Rules.AT + Vector3.new(10, 3, -20)
+	friend.Character.HumanoidRootPart.CFrame = CFrame.new(spot + Vector3.new(7, 0, 0))
+	stand(spot)
+	till(function() stand(spot) return Lake.all[player] and Lake.all[friend] end, 5)
+	World_.hand(friend)
+	local function near() return till(function() stand(spot) return ask() end, 6) end
+	tap("озеро: за руки", near(), function() return kind() == "ring" end, 3)
+	check("озеро: друг тоже держит", Rules.read(friend:GetAttribute("Lake")) and Rules.read(friend:GetAttribute("Lake")).kind == "ring", friend:GetAttribute("Lake"))
+	task.wait(0.6)
+	Lake.jump()
+	check("озеро: отпустил", till(function() return kind() ~= "ring" end, 3), player:GetAttribute("Lake"))
+	check("озеро: тело отпущено", till(function() return kind() == nil and not root.Anchored end, 5))
+	till(function() stand(Vector3.new(0, 4, 60)) return Lake.all[player] == nil end, 3)
+	check("озеро: на берегу обычный шаг", Lake.all[player] == nil and hum.WalkSpeed > 20 and hum.AutoRotate, hum.WalkSpeed)
+	check("озеро: кнопки лагеря на месте", till(function() return find(L.t("go"), C.gui.Camp) end), screenNow())
+end
+
+---------------------------------------------------------------------------
 -- 13. Есть ли в коде кнопка, которую проверка не видела или не нажала
 ---------------------------------------------------------------------------
 local places, pressed, count = {}, {}, 0
@@ -3681,6 +3739,8 @@ local ok, err = pcall(function()
 		pair()
 	elseif HALF == 8 then
 		yard()
+	elseif HALF == 9 then
+		places_()
 	elseif HALF == 5 then
 		data.Settings.g_done = true -- обучение в лагере пройдено: без этого кнопка зелий спрятана
 		sync()

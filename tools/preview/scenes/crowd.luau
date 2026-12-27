@@ -3,7 +3,7 @@ local Sim, Path, Plots = require(Shared.Sim), mod("Path"), require(Shared.Plots)
 local Animator, Party = mod("Animator"), mod("Party")
 local out = {}
 local function say(...) local t = {} for _, x in { ... } do t[#t+1] = if type(x) == "number" then string.format("%.2f", x) else tostring(x) end out[#out+1] = table.concat(t, " ") end
-local steps = 0
+local steps, ours = 0, 0
 do local old = Animator.step Animator.step = function(...) steps += 1 return old(...) end end
 mod("Fx").smash = function() end -- осколки гаснут по настоящим часам, а кадры здесь идут быстрее: они копились бы и портили счёт
 Hud.init() Windows.init() Camp.build()
@@ -24,13 +24,16 @@ local DT = 1 / 60
 -- prep: перестановка соседей, в счёт не идёт.
 local function meter(label, n, act, prep)
 	local rows, sum = {}, 0
-	steps = 0
+	steps = 0 ours = 0
 	for i = 1, n do if prep then prep(i) end local a = os.clock() act(i) rows[i] = (os.clock() - a) * 1000 sum += rows[i] if i % 60 == 0 then task.wait() end end
 	table.sort(rows)
-	say(label, "| средн", sum / n, "p95", rows[math.ceil(n * 0.95)], "макс", rows[n], "зверей за кадр", steps / n)
+	say(label, "| средн", sum / n, "p95", rows[math.ceil(n * 0.95)], "макс", rows[n], "зверей за кадр", steps / n, "| озеро", string.format("%.3f", ours / n * 1000))
 end
 local function camera(i) WS.CurrentCamera.CFrame = CFrame.lookAt((State.campSpawn() * CFrame.new(0, 7, 15)).Position, (State.campSpawn() * CFrame.Angles(0, i or 0, 0) * CFrame.new(0, 0, -20)).Position) end
-local function camp() Camp.update(DT, true) if yards then yards.tick(DT) end Rig.flush() end
+local lake = Client:FindFirstChild("Lake") and mod("Lake") if lake then lake.init() end
+local clock_ = 5000 if lake then lake.now = function() return clock_ end end
+local function camp() clock_ += DT Camp.update(DT, true) if yards then yards.tick(DT) end if lake then local a = os.clock() lake.update(DT) ours += os.clock() - a end Rig.flush() if lake then local a = os.clock() lake.pose(DT) ours += os.clock() - a end end
+for _ = 1, 200 do camp() end
 root.CFrame = State.campSpawn() for _ = 1, 60 do frame(DT, true) end camera()
 meter("лагерь, один", 300, camp)
 for i = 2, 8 do
@@ -65,6 +68,33 @@ for _, kind in { mid, big } do
 	meter(`заезд, 7 соседей едут по {name}, 5000+ studs от меня: весь кадр`, 300, function() s.lead = 60 frame(DT, false) end, move)
 	for k = 1, 60 do move(k, true) s.lead = 60 frame(DT, false) end
 	meter(`то же, соседи рядом (до 180 studs): весь кадр`, 300, function() s.lead = 60 frame(DT, false) end, function(k) move(k, true) end)
+end
+RunView.active = false for i = 2, 8 do env.players[i].attrs.Running = false end
+if lake then -- последним, чтобы лишние тела не портили счёт заезда: все восемь катаются, я смотрю со льда: двое кружатся, один рыбачит, остальные носятся
+	local LakeR = require(Shared.Lake)
+	local AT, look, hold = LakeR.AT, Instance.new("HumanoidDescription"), {}
+	for i, p in env.players do
+		local m = game:GetService("Players"):CreateHumanoidModelFromDescription(look, Enum.HumanoidRigType.R15)
+		m.Parent = WS hold[p] = p.Character p.Character = m p.Parent = p.Parent or true
+		m.HumanoidRootPart.Anchored = true
+	end
+	local t = 0
+	local function go()
+		t += DT
+		for i, p in env.players do
+			local a, r = t * 0.9 + i * 0.8, 14 + 3.6 * i
+			local q, w = AT + Vector3.new(math.cos(a) * r, 3.5, math.sin(a) * r), a + math.pi
+			p.Character.HumanoidRootPart.CFrame = CFrame.new(q) * CFrame.Angles(0, -w, 0)
+			if i == 2 or i == 3 then p.attrs.Lake = LakeR.write({ id = 1, n = 2, x = 6, z = -10, phi = 0, w = 8, at = 5000 }, i - 1) end
+			if i == 4 then p.attrs.Lake = `fish:{clock_ - 8 - t % 8}:13:1.4` end
+		end
+		WS.CurrentCamera.CFrame = CFrame.lookAt(AT + Vector3.new(46, 9, 6), AT)
+	end
+	for i = 1, 200 do go() camp() end
+	meter("озеро, все восемь на льду", 600, camp, go)
+	say("  из них катающихся видно", (function() local n = 0 for _ in lake.all do n += 1 end return n end)())
+	for p, c in hold do p.attrs.Lake = nil p.Character:Destroy() p.Character = c end
+	for _ = 1, 30 do camp() end
 end
 print(table.concat(out, "\n"))
 return "[]"

@@ -20,7 +20,7 @@ local Trail = require(script.Parent.SnowTrail)
 local Ui = require(script.Parent.Ui)
 local Walk = require(script.Parent.Walk)
 
-local Snow = {}
+local Snow = { under = nil :: ((number) -> ())? }
 local V3 = Vector3.new
 local FLAT = V3(1, 0, 1)
 local BO = CampBo.AT * V3(0, 25, -13) -- куда в него попадают: шерсть на груди
@@ -571,6 +571,9 @@ function Snow.init()
 	Trail.init()
 	RunService.Stepped:Connect(function(_, dt: number)
 		Walk.step(dt) -- сначала походка, броски поверх неё
+		if Snow.under then
+			Snow.under(dt) -- места лагеря, где игрока ведут не ноги
+		end
 		Move.step(dt)
 	end)
 	UserInputService.InputBegan:Connect(function(input: InputObject, used: boolean)

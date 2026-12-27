@@ -7,13 +7,13 @@ local Man = {}
 local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local clamp, sqrt, max, min, abs = math.clamp, math.sqrt, math.max, math.min, math.abs
 
-type Bone = { motor: any, base: CFrame, at: Vector3, turn: CFrame, own: CFrame, was: CFrame? }
+type Bone = { motor: any, live: boolean?, base: CFrame, at: Vector3, turn: CFrame, own: CFrame, was: CFrame? }
 type Limb = { a: Bone, b: Bone?, c: Bone?, v1: Vector3, v2: Vector3, edge: Vector3, l1: number, l2: number, side: number, arm: boolean, side0: Vector3?, dir0: Vector3?, hand: Vector3?, heel: number? }
 export type Man = { d: Double.Double, limbs: { [string]: Limb }, root: Bone?, waist: Bone?, neck: Bone?, stand: number, chest: CFrame, pelvis: CFrame, head: CFrame, hip: { Vector3 }, look: Vector3 }
 -- at и n: куда приходит низ кисти и куда смотрит поверхность под ней. turn: насколько ладонь ложится по поверхности.
 export type Hand = { at: Vector3, n: Vector3?, turn: number, pole: Vector3?, swing: number? }
 export type Foot = { at: Vector3, yaw: number, roll: number, seat: number?, stay: boolean? } -- at: точка под щиколоткой на земле, roll: больше нуля пятка вверх
-export type Body = { pelvis: CFrame, chest: CFrame, gaze: Vector3?, tilt: number, nod: number, hands: { L: Hand, R: Hand }, feet: { L: Foot, R: Foot }, quick: boolean?, behind: boolean? } -- behind: цель бывает за спиной
+export type Body = { pelvis: CFrame, chest: CFrame, gaze: Vector3?, tilt: number, nod: number, hands: { L: Hand, R: Hand }, feet: { L: Foot, R: Foot }, quick: boolean?, behind: boolean?, from: CFrame? } -- behind: цель бывает за спиной
 
 local NAMES: { [string]: { string } } = {
 	LH = { "LeftShoulder", "LeftElbow", "LeftWrist", "LeftHand", "Left Arm" }, RH = { "RightShoulder", "RightElbow", "RightWrist", "RightHand", "Right Arm" },
@@ -25,8 +25,8 @@ local function bone(d: any, name: string): any
 	if not j then
 		return nil
 	end
-	local own = j.motor.C1:Inverse()
-	return { motor = j.motor, base = j.base, at = j.base.Position, turn = (j.base * own).Rotation, own = own }
+	local own = if j.motor:IsA("Motor6D") then j.motor.C1:Inverse() else j.motor.Attachment1.CFrame:Inverse()
+	return { motor = j.motor, live = j.live, base = j.base, at = j.base.Position, turn = (j.base * own).Rotation, own = own }
 end
 local function frame(y: Vector3, x: Vector3): CFrame
 	x = (x - y * x:Dot(y)).Unit
@@ -51,7 +51,7 @@ function Man.new(d: Double.Double): Man
 			limbs[name] = { a = a, v1 = v1, v2 = Vector3.zero, edge = Vector3.zero, l1 = v1.Magnitude, l2 = 0, side = side, arm = arm }
 		end
 	end
-	local self: Man = { d = d, limbs = limbs, root = bone(d, "Root"), waist = bone(d, "Waist"), neck = bone(d, "Neck"), stand = d.stand, chest = CFrame.identity, pelvis = CFrame.identity, head = CFrame.identity, hip = {}, look = V3(0, 0, -1) }
+	local self: Man = { d = d, limbs = limbs, root = bone(d, "Root") or bone(d, "RootJoint"), waist = bone(d, "Waist"), neck = bone(d, "Neck"), stand = d.stand, chest = CFrame.identity, pelvis = CFrame.identity, head = CFrame.identity, hip = {}, look = V3(0, 0, -1) }
 	return self
 end
 
@@ -80,8 +80,15 @@ local function limit(r: CFrame, most: number): CFrame
 	local axis, angle = r:ToAxisAngle()
 	return if abs(angle) > most then CFrame.fromAxisAngle(axis, most * math.sign(angle)) else r
 end
-local function put(b: Bone, r: CFrame)
-	b.motor.C0 = CF(b.at) * r * b.base.Rotation
+-- Возвращает, где теперь начало следующей детали. live: шарнир живого персонажа, поза ложится поверх его анимаций.
+local function put(b: Bone, r: CFrame): CFrame
+	local at = CF(b.at) * r * b.base.Rotation
+	if b.live then
+		b.motor.Transform = b.base:Inverse() * at
+	else
+		b.motor.C0 = at
+	end
+	return at
 end
 -- Сустав не щёлкает: быстрее этого не гнётся, в прыжке и испуге предел выше.
 local FAST, QUICK = 10.4, 16
@@ -125,19 +132,34 @@ local function steady(l: Limb, dir: Vector3, pole: Vector3, dt: number): Vector3
 	l.side0, l.dir0 = side, dir
 	return side
 end
+-- Тело повернулось целиком (вращение, полёт): локти и колени едут с ним, а не догоняют.
+function Man.carry(m: Man, turn: CFrame)
+	for _, l in m.limbs do
+		if l.side0 and l.dir0 then
+			l.side0, l.dir0 = turn * l.side0, turn * l.dir0
+		end
+	end
+end
 function Man.pose(m: Man, b: Body, dt: number)
 	local d = m.d
-	d.root.CFrame = b.pelvis
+	if not m.root or not m.root.live then
+		d.root.CFrame = b.pelvis
+	end
 	local cap = if b.quick then QUICK else FAST
 	-- Таз и грудь.
 	local low, high = b.pelvis, b.pelvis
 	if m.root then
 		low = b.pelvis * m.root.base * m.root.own
-		m.root.motor.C0 = m.root.base
+		if m.root.live then -- корень ведёт физика: таз ставится от того места, где корень будет в кадре
+			local from = b.from or d.root.CFrame
+			m.root.motor.Transform = (from * m.root.base):Inverse() * b.pelvis * m.root.base
+		else
+			m.root.motor.C0 = m.root.base
+		end
+		high = low
 	end
 	if m.waist then
-		put(m.waist, b.chest)
-		high = low * m.waist.motor.C0 * m.waist.own
+		high = low * put(m.waist, b.chest) * m.waist.own
 	end
 	m.pelvis, m.chest = low, high
 	-- Голова: куда смотрит, но не дальше, чем может шея. За самую спину не тянется: иначе щёлкает с плеча на плечо.
@@ -154,7 +176,7 @@ function Man.pose(m: Man, b: Body, dt: number)
 		local back = math.atan2(-way.X, -way.Z)
 		local yaw, pitch = clamp(back, -1.15, 1.15) * (if b.behind then math.min(1, (math.pi - math.abs(back)) / 0.9) else 1), clamp(math.asin(clamp(way.Y, -1, 1)), -0.8, 0.75)
 		slow(neck, A(0, yaw, 0) * A(pitch + b.nod, 0, b.tilt), dt, if b.behind then 16.5 else 1e3)
-		m.head = high * neck.motor.C0 * neck.own
+		m.head = high * CF(neck.at) * (neck.was or CFrame.identity) * neck.base.Rotation * neck.own
 	end
 	-- Руки.
 	for side, h in b.hands :: any do
@@ -167,7 +189,7 @@ function Man.pose(m: Man, b: Body, dt: number)
 			local to = high:VectorToObjectSpace((h.at - from).Unit)
 			local rest = l.v1.Unit
 			local axis = rest:Cross(to)
-			put(l.a, if axis.Magnitude > 1e-4 then CFrame.fromAxisAngle(axis.Unit, math.acos(clamp(rest:Dot(to), -1, 1))) else CFrame.identity)
+			slow(l.a, if axis.Magnitude > 1e-4 then CFrame.fromAxisAngle(axis.Unit, math.acos(clamp(rest:Dot(to), -1, 1))) else CFrame.identity, dt, if b.from then 16.5 else 1e3)
 			continue
 		end
 		local pole = high:VectorToWorldSpace(h.pole or V3(l.side * 0.75, -0.75, 0.65))
@@ -221,7 +243,7 @@ function Man.pose(m: Man, b: Body, dt: number)
 			local to = low:VectorToObjectSpace((f.at - from).Unit)
 			local rest = l.v1.Unit
 			local axis = rest:Cross(to)
-			put(l.a, if axis.Magnitude > 1e-4 then CFrame.fromAxisAngle(axis.Unit, math.acos(clamp(rest:Dot(to), -1, 1))) else CFrame.identity)
+			slow(l.a, if axis.Magnitude > 1e-4 then CFrame.fromAxisAngle(axis.Unit, math.acos(clamp(rest:Dot(to), -1, 1))) else CFrame.identity, dt, if b.from then 16.5 else 1e3)
 			continue
 		end
 		local high1 = -l.edge.Y

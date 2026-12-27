@@ -35,8 +35,8 @@ local function build()
 end
 
 -- Подпись и значок под того, кого гладим, и под то, чем играют.
-local function dress(species: string)
-	local text, device = L.t("yard_pet"), if Env.test and Ui.phone() then "touch" else Controls.device()
+local function dress(species: string, say: string)
+	local text, device = L.t(say), if Env.test and Ui.phone() then "touch" else Controls.device()
 	if species == s and text == word and device == kind then
 		return
 	end
@@ -44,7 +44,7 @@ local function dress(species: string)
 	if icon then
 		icon:Destroy()
 	end
-	icon = Ui.sticker(box, species .. ".normal", UDim2.new(0, -6, 0.5, -4), UDim2.fromOffset(52, 52), V2(0, 0.5))
+	icon = Ui.sticker(box, if say == "yard_pet" then species .. ".normal" else species, UDim2.new(0, -6, 0.5, -4), UDim2.fromOffset(52, 52), V2(0, 0.5))
 	icon.Visible, cap.Visible = device == "touch", device ~= "touch"
 	key.Text = if device == "pad" then "X" else "E"
 	size = if device == "touch" then BIG else 1
@@ -59,13 +59,13 @@ end
 local function over(a: Vector2, b: Vector2, mid: Vector2, half: Vector2): number
 	return max(0, a.X + half.X - abs(b.X - mid.X)) * max(0, a.Y + half.Y - abs(b.Y - mid.Y))
 end
--- pet: где стоит зверь, high и long: его рост и длина от середины до морды, me: где игрок.
-function Ask.show(species: string, pet: CFrame, high: number, long: number, me: Vector3, dt: number, act: () -> ())
+-- species: чья наклейка, say: слово на кнопке, без него «Погладить». pet: где стоит зверь, high и long: его рост и длина от середины до морды, me: где игрок.
+function Ask.show(species: string, pet: CFrame, high: number, long: number, me: Vector3, dt: number, act: () -> (), say: string?)
 	if not layer then
 		build()
 	end
 	press = act
-	dress(species)
+	dress(species, say or "yard_pet")
 	local cam, view = Env.camera(), Env.view()
 	local k = 1 / layer.Size.Y.Scale -- точка экрана 720 в пикселях
 	local lens = view.Y / (2 * math.tan(math.rad(cam.FieldOfView / 2)))

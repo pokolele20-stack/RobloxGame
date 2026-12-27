@@ -7,21 +7,24 @@ root = pathlib.Path(__file__).resolve().parents[2]; ST = root / 'out/ui/st'; ST.
 pets = re.findall(r'^add\("(\w+)"', (root / 'src/shared/PetData.luau').read_text(), re.M)
 sleds = [p.stem for p in sorted((root / 'assets/rbxm').glob('sled_*.rbxm'))]
 eggs = [p.stem for p in sorted((root / 'assets/rbxm').glob('egg_*.rbxm'))]
-THINGS = {'nest': 0, 'coin': 20, 'treat': 14, 'tuft': 14, 'sign': 14, 'potion_speed': 14, 'potion_coins': 14, 'potion_luck': 14, 'chest': 30, 'podium': 14, 'flag_gold': 0, 'stall': 24, 'garage': 24, 'mill_1': 34, 'mill_2': 34, 'mill_3': 34, 'mill_4': 34, 'campfire': 0, 'lantern': 0, 'cabin': 24}
+THINGS = {'lake_fish': 64, 'lake_hands': 8, 'nest': 0, 'coin': 20, 'treat': 14, 'tuft': 14, 'sign': 14, 'potion_speed': 14, 'potion_coins': 14, 'potion_luck': 14, 'chest': 30, 'podium': 14, 'flag_gold': 0, 'stall': 24, 'garage': 24, 'mill_1': 34, 'mill_2': 34, 'mill_3': 34, 'mill_4': 34, 'campfire': 0, 'lantern': 0, 'cabin': 24}
 GOODS = [g for g in 'SpeedX2 CoinsX2 PackLeader Vip Nests Magnet Drakkar Lucky StarterPack PhoenixPack TrackReroll Lasso TrainHour CoinsS CoinsM CoinsL Potions YetiEvent Revive SkipHatch Pull50 Pull100'.split()]
 # Миры: островок из дороги, большого предмета, предмета поменьше и камня. (роль, рост, x, z, поворот)
 WORLDS = {w: [('a', 15, -3.4, 3, 20), ('b', 10, 5, 2.5, -20), ('o1', 5.2, 3.4, -4.6, 10), ('bit1', 3.2, -4.6, -5, 0)] for w in 'snow pine crystal desert candy lava shroom space'.split()}
+# Вещи на кнопках мест лагеря. Кадра остальных в рабочей папке нет: python3 -I tools/ui/stickers.py render, потом python3 tools/ui/stickers.py places снимает только их и кладёт отдельным листом.
+PLACES = ['lake_fish', 'lake_hands']
 LOOKS = ('normal', 'ice', 'gold', 'rainbow')
-names = [f'{p}.normal' for p in pets] + eggs + list(THINGS) + sleds + GOODS + ['yeti_king.normal'] * ('yeti_king' not in pets) + [f'{p}.{k}' for k in LOOKS[1:] for p in pets] + [f'w_{w}' for w in WORLDS] + ['s_shield', 's_nitro', 's_power', 'big_bo', 'snow_mitt', 'snow_hero', 'snow_legs', 'forest_leshy.normal', 's_pan']
+names = [f'{p}.normal' for p in pets] + eggs + [n for n in THINGS if n not in PLACES] + sleds + GOODS + ['yeti_king.normal'] * ('yeti_king' not in pets) + [f'{p}.{k}' for k in LOOKS[1:] for p in pets] + [f'w_{w}' for w in WORLDS] + ['s_shield', 's_nitro', 's_power', 'big_bo', 'snow_mitt', 'snow_hero', 'snow_legs', 'forest_leshy.normal', 's_pan']
+names += PLACES
 
 
-def render(part, of):
+def render(part, of, only=None):
     src = (root / 'tools/promo/items.py').read_text().split("if __name__")[0].replace('str(pathlib.Path(__file__).resolve().parent)', repr(str(root / 'tools/promo')))
     src = src.replace('(1024, 1024), 64, small', '(512, 512), 40, small')
     src = src[:src.index('    im = Image.open(f)')] + "    Image.open(f).convert('RGBA').save(ST / (name + '.png')); print(name, flush=True)\n"
     g = {'__name__': 'items', 'ST': ST}; exec(src, g)
     for n in names[part::of]:
-        if (ST / f'{n}.png').exists(): continue
+        if (ST / f'{n}.png').exists() or only and n not in only: continue
         if n[:2] == 'w_':
             g[n] = lambda: (island(g, n[2:]), '#fff')[1]
         elif n[:2] == 's_':
@@ -118,6 +121,17 @@ def upload():
         r = subprocess.run(['bash', str(root / 'tools/roblox/upload_asset.sh'), str(p), 'Image', 'image/png', f'stickers {n}'], capture_output=True, text=True).stdout.split('\n')[-2]; print(n, r, flush=True); ids[n], ids[n + 'h'] = r.split()[0], h; f.write_text(json.dumps(ids))
         (root / 'out/preview/icons').mkdir(parents=True, exist_ok=True); (root / f'out/preview/icons/{ids[n]}.png').write_bytes(p.read_bytes())
     module(json.loads((root / 'out/ui/atlas.json').read_text()))
+
+
+def places():
+    """Лист для одних PLACES: дописывается к уже выложенным, остальные листы не трогает."""
+    import subprocess
+    from PIL import Image
+    f = root / 'assets/stickers.json'; ids = json.loads(f.read_text()); lua = root / 'src/client/Stickers.luau'; t = lua.read_text(); rows = re.findall(r'\["([^"]+)"\] = \{ (\d+), (\d+), (\d+) \}', t); at = {k: [int(x) for x in v] for k, *v in rows if k not in PLACES}
+    n = max(v[0] for v in at.values()) + 1; im = Image.new('RGBA', (1024, 1024), (255, 255, 255, 0))
+    for k, name in enumerate(PLACES): im.paste(sticker(ST / f'{name}.png'), (k % 3 * CELL, k // 3 * CELL)); at[name] = [n, k % 3 * CELL, k // 3 * CELL]
+    p = root / f'out/ui/atlas_{n}.png'; im.save(p); r = subprocess.run(['bash', str(root / 'tools/roblox/upload_asset.sh'), str(p), 'Image', 'image/png', f'stickers {n}'], capture_output=True, text=True).stdout.split('\n')[-2]; ids[str(n)] = r.split()[0]; ids.pop(f'{n}h', 0); f.write_text(json.dumps(ids)); module(at); print(n, r)
+    (root / 'out/preview/icons').mkdir(parents=True, exist_ok=True); (root / f'out/preview/icons/{ids[str(n)]}.png').write_bytes(p.read_bytes())
 
 
 def sheet():
