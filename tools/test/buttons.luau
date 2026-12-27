@@ -2261,13 +2261,31 @@ local function hopOff(name)
 		return if o and o.Visible then o else nil
 	end
 	bend(function(s) s.ghost, s.d = 1e9, math.max(s.d, s.from + 200) end)
-	tap(name .. ": спрыгнуть, спросили", till(bail, 12), function() return find(L.t("jump_sure"), C.gui.Ride) end)
-	local asked = C.last[bail()]
-	press(bail(), true)
-	if os.clock() - asked < 0.3 then
+	-- Дорога у каждого заезда своя: пока впереди великан, горка или ворота, игра прячет кнопку (RunView.canBail). Игрок дожидается её и жмёт снова.
+	local function ask()
+		for _ = 1, 4 do
+			local b = till(bail, 14)
+			if b and press(b) and till(function() return bail() and find(L.t("jump_sure"), C.gui.Ride) end, 0.5) then
+				return true
+			end
+			local s, giant = C.sim, server.require(RS.Shared.Track).giantsOf(C.sim.seed)[1]
+			note(`{name}: кнопка спряталась, сани на {math.floor(s.d)}, скорость {math.floor(s.v)}, первый великан на {giant and giant.d}`)
+		end
+		return false
+	end
+	check(name .. ": спрыгнуть, спросили", ask(), screenNow())
+	local b = bail()
+	local asked = b and C.last[b]
+	press(b, true)
+	if asked and os.clock() - asked < 0.3 then
 		check(name .. ": двойной тычок не прыжок", not C.sim.quit and not Hop.on())
 	end
 	task.wait(0.4)
+	b = bail()
+	if not b or os.clock() - C.last[b] > 2 then
+		ask()
+		task.wait(0.4)
+	end
 	tap(name .. ": спрыгнуть", bail(), function() return C.sim.quit and Hop.on() and not bail() end, 3)
 	local at = os.clock()
 	check(name .. ": сцена, потом конец", till(function() return not Hop.busy() end, 6) and os.clock() - at > 2, os.clock() - at)
@@ -3463,7 +3481,8 @@ local function pair()
 		till(function() return me.s.caught end, 100)
 		tap("прыжок: кнопка", till(function() return on("Pair", "Jump") end, 8), function() return heard("Pair.Save") ~= nil and not on("Pair", "Jump") end, 4)
 		check("прыжок: сцена идёт", till(function() return C.mod("Dive").on() end, 2), screenNow())
-		check("прыжок: сойти посреди сцены нельзя", not on("Pair", "HopOff") or not on("Pair", "HopOff").Visible)
+		-- Сцена началась ответом сервера, между кадрами: кнопка гаснет в ближайшем кадре.
+		check("прыжок: сойти посреди сцены нельзя", till(function() return not on("Pair", "HopOff") or not on("Pair", "HopOff").Visible end, 0.3))
 		tap("прыжок: итог после сцены", till(function() return on("Duel", "Ok") end, 20), function() return not on("Duel", "Ok") and not RunView.active and go() end, 4)
 		check("прыжок: сцена убрана", not C.mod("Dive").on())
 		check("прыжок: снова виден и приборы лагеря на месте", player.Character.Head.LocalTransparencyModifier == 0 and go() and C.gui.Cover:FindFirstChildOfClass("Frame").BackgroundTransparency > 0.9, `{player.Character.Head.LocalTransparencyModifier} {C.gui.Cover:FindFirstChildOfClass("Frame").BackgroundTransparency}`)

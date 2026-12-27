@@ -7,7 +7,7 @@ from divenum import JOINT, SHORT, angle, runs
 KITS = json.load(open('out/preview/kits.json'))
 R6 = {'Torso': [('UpperTorso', 0.2, 0.8), ('LowerTorso', -0.8, 0.2)], **{f'{s} Arm': [(s + 'UpperArm', 0.5, 0.5), (s + 'LowerArm', -0.35, 0.35), (s + 'Hand', -0.85, 0.15)] for s in ('Left', 'Right')},
     **{f'{s} Leg': [(s + 'UpperLeg', 0.5, 0.5), (s + 'LowerLeg', -0.35, 0.35), (s + 'Foot', -0.85, 0.15)] for s in ('Left', 'Right')}}
-STAND = ('step', 'aside', 'far', 'ledge', 'edge', 'brace')  # опоры стоп
+STAND = ('step', 'aside', 'far', 'ledge', 'edge', 'brace', 'prop')  # опоры стоп
 def dense(T, step):
     out = [T.reshape(-1, 3)]
     for a, b, c in T:
@@ -84,7 +84,12 @@ def load(name):
             X = S - e; d = np.linalg.norm(X, axis=1); X, d = X[(d < 2) & (d > 1e-3)], d[(d < 2) & (d > 1e-3)]
             inside = max((float(r[c > 0.985].mean() if (c > 0.985).any() else 0) - k for k, c in zip(d, (X / d[:, None]) @ C.T)), default=-1.0) if len(X) else -1.0
         hull = next((at[i] for i in sled if kind[i].endswith('/Body__Skin')), None)
-        rows.append(dict(n=n, inside=inside, hull=hull, q=q, body=body, egg=egg, sled=deep(np.concatenate([cloud(i, seat) for i in sled])) if sled else None))
+        on = deep(S) if S is not None else None
+        for b in ('LeftFoot', 'RightFoot', 'LeftHand', 'RightHand', 'LowerTorso', 'LeftUpperLeg', 'RightUpperLeg') if on else ():  # опора: точки саней через 0.2 завышают просвет, рядом меряется мелко
+            if 0.02 < on[b][1] < 0.5:
+                p, R, h = body[b]; L = np.concatenate([X[np.abs(X - p).max(1) < 2] for X in (cloud(i, seat, 0.06) for i in sled)] or [np.zeros((1, 3)) + 99])
+                if len(L): on[b] = (on[b][0], min(on[b][1], np.linalg.norm(np.maximum(np.abs((L - p) @ R) - h, 0), axis=1).min()))
+        rows.append(dict(n=n, inside=inside, hull=hull, q=q, body=body, egg=egg, sled=on))
     return rows
 def report(name, full):
     F = load(name); n = np.array([f['n'] for f in F]); q = [f['q'] for f in F]; t = np.array([x['t'] for x in q]); dt = np.median(np.diff(t))
@@ -120,6 +125,13 @@ def report(name, full):
                 a, z = [F[j]['hull'][1].T @ (F[j]['body'][b][0] - F[j]['hull'][0]) for j in (i - 1, i)]
                 slide.append((np.linalg.norm(z - a), n[i], l)); hang.append((F[i]['sled'][b][1], n[i], l))
     worst('стопа скользит за кадр', slide, 0.08); worst('стопа висит', hang, 0.08)
+    # Ни одного кадра без опоры: на возврате с яйцом хоть одна стопа или кисть касается саней, в ловлях ещё годится таз на сиденье.
+    LIMB = {'LF': 'LeftFoot', 'RF': 'RightFoot', 'LH': 'LeftHand', 'RH': 'RightHand'}
+    grab = any(m == 'grab' for m in mode); span = [f for f in F if f['sled'] and (98 <= f['n'] * 30 * dt <= 178 if grab else f['q']['mode'] in ('air', 'catch'))]
+    more = {} if grab else {'таз': 'LowerTorso', 'бедро': 'LeftUpperLeg', 'бедро ': 'RightUpperLeg'}
+    def prop(f): k, b = min((LIMB | more).items(), key=lambda x: f['sled'][x[1]][1]); return f['sled'][b][1], f['n'], k.strip()
+    worst('просвет от ближайшей стопы или кисти до саней' + ('' if grab else ', сидя от таза'), [prop(f) for f in span], 0.10)
+    if span: P = [prop(f) for f in span]; print('  держится: ' + ', '.join(f"{P[a][1]}-{P[b][1]} {k}" for k in dict.fromkeys(p[2] for p in P) for a, b in runs([p[2] == k and p[0] <= 0.10 for p in P])))
     R = {b: np.array([f['body'][b][1] for f in F]) for b in SHORT}
     rel = {b: np.swapaxes(R[p], 1, 2) @ R[b] for b, p in JOINT.items()}
     turn = {b: angle(np.swapaxes(r[:-1], 1, 2) @ r[1:]) for b, r in rel.items()}
