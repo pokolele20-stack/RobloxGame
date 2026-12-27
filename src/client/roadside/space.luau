@@ -159,7 +159,7 @@ function vacuum.set(c: any)
 	local a = c.cast[1]
 	a.d, a.x, a.y, a.yaw = c.d, c.x, 0, c.side * 2.25
 end
-function vacuum.pose(c: any, _dt: number)
+function vacuum.pose(c: any, dt: number)
 	local a = c.cast[1]
 	local K = a.k
 	if c.q < 0 and Roadside.due(BOOM + 0.35) then
@@ -201,11 +201,14 @@ function vacuum.pose(c: any, _dt: number)
 		local slack = 0.09 * sin(q * 30 - i * 1.2) * (full + 0.5 * stuck)
 		local lift = 0.16 * fired * (1 - sigh) * (if i < 3 then 1 else -0.2)
 		local rise = if i == 1 then 1.0 elseif i == 2 then 0.75 elseif i < 5 then 0.3 else 0.15
-		a:bone("Hose" .. i, slack + lift + 0.17 * stuck * (if i < 4 then 1 else -0.6) + rise * periscope + 0.05 * sin(c.t * 2 - i) * (1 - stuck), (0.22 * sweep + 0.5 * aim) * (if i == 1 then 1 else 0.3) + 0.3 * periscope * sin(q * 5 - i * 0.35))
+		a:bone("Hose" .. i, (if i == 1 then a.tip or 0 else 0) + slack + lift + 0.17 * stuck * (if i < 4 then 1 else -0.6) + rise * periscope + 0.05 * sin(c.t * 2 - i) * (1 - stuck), (0.22 * sweep + 0.5 * aim) * (if i == 1 then 1 else 0.3) + 0.3 * periscope * sin(q * 5 - i * 0.35))
 	end
 	a:bone("Nozzle", -1.1 * periscope + 0.15 * sin(q * 40) * (1 - ease((q - STUCK) / 0.05)) * (if q > 0 then 1 else 0.5), 0.7 * periscope * sin(q * 5 - 2))
 	-- Звёзды: лежат, засасываются со вращением, потом салют из трубы и дождь вокруг.
 	local mouth = a.rig:node("Nozzle") * CF(0, -0.8 * K, -0.5 * K)
+	-- Раструб не роет землю: хобот сам приподнимается, если опустился слишком низко.
+	local clear = Roadside.at(a.d, a.x):PointToObjectSpace(a.rig:node("Nozzle").Position).Y
+	a.tip = clamp((a.tip or 0) + clamp(4.4 - clear, -1, 1) * 1.5 * dt, 0, 0.45)
 	local pipe = Roadside.at(a.d, a.x) * CF(0, a.y, 0) * CFrame.fromEulerAnglesYXZ(a.pitch, a.yaw, a.roll) * CF(0, 7.4 * K, 1.75 * K)
 	local lies = { V3(3.6, 0.9, -7.0), V3(-3.4, 0.9, -7.4), V3(0.9, 0.9, -8.4) }
 	for i = 1, 6 do
@@ -379,7 +382,7 @@ function comet.pose(c: any, dt: number)
 		body = round:Lerp(sprawl, ease((q - LET) / 0.18)) + V3(0, 2.4 * K * hill(q, LET, LET + 0.08, LET + 0.1, LET + 0.26), 0)
 	end
 	if z > 0 then
-		body = sprawl:Lerp(nest, ease(z / 0.2)) + V3(0, 1.6 * K * sin(clamp(z / 0.2, 0, 1) * pi), 0)
+		body = sprawl:Lerp(nest, ease(z / 0.2)) + V3(0, 2.6 * K * sin(clamp(z / 0.2, 0, 1) * pi), 0)
 	end
 	local rel = base:PointToObjectSpace(body.Position)
 	a.x0 = a.x0 or a.x
@@ -409,7 +412,7 @@ function comet.pose(c: any, dt: number)
 		local head = i <= 3
 		local phase = if head then i else -(i - 3)
 		local wave = 0.24 * sin(w + phase * 0.8) * fly * (1 - 0.6 * back)
-		local droop = dizzy * (if head then 0.02 elseif i == 4 then -0.16 else -0.05)
+		local droop = dizzy * (if head then 0.02 elseif i == 4 then -0.16 else -0.05) - (if i > 4 then 0.16 * hill(q, LET, LET + 0.12, LET + 0.2, LET + 0.45) else 0)
 		local x = j[2] * curl + (if head then wave else -wave) + droop + (if i == 3 then 0.12 * dizzy else 0)
 		local y = back * c.side * (if head then 0.42 else -0.2) + (1 - curl) * (if head then 0 else 0.12 * sin(w * 0.7 + phase)) * fly + (if i == 3 then (1 - curl) * (1 - back) * see * 0.4 * (1 - dizzy) else 0)
 		if not head then
