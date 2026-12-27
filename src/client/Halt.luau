@@ -383,6 +383,14 @@ local function spray(h: any, t: number, was: number, rate: number, make: (number
 		throw(h, t, make(i, noise(i * 3.7, h.seed), noise(i * 5.3, h.seed, 4), noise(i * 7.9, 8, h.seed)))
 	end
 end
+-- Кусок между камерой и санями тает: у самого кадра он голая грань во весь экран.
+local function fade(h: any, p: Vector3): number
+	if not h.lens then
+		return 1
+	end
+	local way = h.sled.Position - h.lens
+	return clamp(((p - h.lens):Dot(way.Unit) / way.Magnitude - 0.62) / 0.26, 0.02, 1)
+end
 local function soar(h: any, t: number)
 	for _, c in h.clods or {} do
 		if not c.dead then
@@ -390,7 +398,7 @@ local function soar(h: any, t: number)
 			local p = c.from + c.v * q - V3(0, 45 * q * q, 0)
 			c.dead = q > 0.05 and p.Y < c.floor
 			c.part.Transparency = if c.dead then 1 else 0
-			c.part.Size = c.form * c.size * min(1, 0.4 + q * 8)
+			c.part.Size = c.form * c.size * min(1, 0.4 + q * 8) * fade(h, p)
 			c.part.CFrame = CF(p) * A(q * 7 + c.size, q * 4, c.size)
 		end
 	end
@@ -561,7 +569,7 @@ function Halt.hold(h: any, dt: number, t: number, d: number, x: number, party: a
 	h.edge = EDGE[party.sled.id] or { h.size.Z / 2, 6 }
 	h.rail = {}
 	for side = -1, 1, 2 do -- ладони сжимают задок с боков
-		h.rail[side] = CF(side * (SPREAD[party.sled.id] or 7.2), 4.48, 8.6) * A(0, 0, -1.5 * side)
+		h.rail[side] = CF(side * (SPREAD[party.sled.id] or 7.2), 4.54, 8.6) * A(0, 0, -1.5 * side)
 	end
 	local n = if h.now and h.t == t and not h.calm then h.now else h:think(t)
 	h.t = t
@@ -582,8 +590,14 @@ function Halt.hold(h: any, dt: number, t: number, d: number, x: number, party: a
 	-- Руки не хватает: сани тянут всё тело за собой, а не ладонь съезжает с борта.
 	local grab = clamp((t - TOUCH + 0.12) / 0.19, 0, 1)
 	h.pull = h.pull or { [-1] = 0, [1] = 0 }
+	h.miss = h.miss or { [-1] = Vector3.zero, [1] = Vector3.zero } -- насколько настоящее плечо не там, где его ждал счёт
+	local arm: { [number]: Vector3 } = {}
+	local function shoulder(side: number): Vector3
+		local chest = rig.nodes[rig.index.Chest].home
+		return base * CF(n.p * K) * turn * CF(chest - pelvis) * bend * (rig.nodes[rig.index[if side < 0 then "ArmL1" else "ArmR1"]].home - chest)
+	end
 	if grab > 0 and kit.arms then
-		local near = 11.2 - 0.95 * hill(t, TOUCH, 0.53, 0.78, 0.98) - 0.5 * hill(t, 0.96, 1.05, 1.13, 1.3) -- рывок сильнее всего
+		local near = 11.4 - 0.95 * hill(t, TOUCH, 0.53, 0.78, 0.98) -- рывок сильнее всего
 		local function home(name: string): Vector3
 			return rig.nodes[rig.index[name]].home
 		end
@@ -591,8 +605,7 @@ function Halt.hold(h: any, dt: number, t: number, d: number, x: number, party: a
 		for _ = 1, 10 do
 			for side = -1, 1, 2 do
 				if side == -h.m or n.k < 0.02 then
-					local shoulder = base * CF(n.p * K) * turn * CF(rig.nodes[rig.index.Chest].home - pelvis) * bend * (rig.nodes[rig.index[if side < 0 then "ArmL1" else "ArmR1"]].home - rig.nodes[rig.index.Chest].home)
-					local gap = (sled * h.rail[side]).Position - shoulder
+					local gap = (sled * h.rail[side]).Position - shoulder(side) - base:VectorToWorldSpace(h.miss[side])
 					n.p += base:VectorToObjectSpace(gap.Unit) * max(0, gap.Magnitude / K - near + h.pull[side]) * 0.8 * grab
 				end
 			end
@@ -603,6 +616,9 @@ function Halt.hold(h: any, dt: number, t: number, d: number, x: number, party: a
 				n.p += base:VectorToObjectSpace(gap.Unit) * max(0, gap.Magnitude - 0.93 * ((b - a).Magnitude + (c - b).Magnitude)) / K
 			end
 		end
+	end
+	if kit.arms then
+		arm = { [-1] = shoulder(-1), [1] = shoulder(1) }
 	end
 	if kit.limbs then -- лапы держат сани: тело идёт за ними, а не лапа отрывается
 		for _ = 1, 7 do
@@ -677,7 +693,9 @@ function Halt.hold(h: any, dt: number, t: number, d: number, x: number, party: a
 	-- Тело всё же отстало, и рука не дотянулась: дальше держит его ближе. Плавно, иначе плечи дрожат через кадр.
 	for side = -1, if kit.arms then 1 else -2, 2 do
 		local held = grab > 0.6 and (side == -h.m or n.k < 0.02)
-		local far = ((sled * h.rail[side]).Position - rig:node(if side < 0 then "ArmL1" else "ArmR1").Position).Magnitude / K
+		local real = rig:node(if side < 0 then "ArmL1" else "ArmR1").Position
+		h.miss[side] = h.miss[side]:Lerp(if grab > 0 then base:VectorToObjectSpace(real - arm[side]) else Vector3.zero, 1 - exp(-dt * 40))
+		local far = ((sled * h.rail[side]).Position - real).Magnitude / K
 		h.pull[side] = clamp(h.pull[side] + (if held then far - 11.9 else -1) * (1 - exp(-dt * 9)), 0, 1.6)
 	end
 	for _, c in h.touch or {} do -- касание меряется, когда тело уже стоит
@@ -764,17 +782,17 @@ do
 	}
 	-- Наклон (плюс: грудь вверх), разворот, крен.
 	local R = {
-		{ 0, 0, 0, 0 }, { 0.14, -0.1, 0.08, 0.05 }, { 0.25, -0.02, 0.05, 0 }, { 0.36, -0.12, -0.12, -0.06 }, { TOUCH, -0.21, -0.1, -0.08 }, { 0.58, -0.2, 0.04, 0.05 }, { 0.74, -0.14, 0.12, 0.08 },
+		{ 0, 0, 0, 0 }, { 0.14, -0.1, 0.08, 0.05 }, { 0.25, -0.02, 0.05, 0 }, { 0.36, -0.12, -0.12, -0.06 }, { TOUCH, -0.21, -0.1, -0.08 }, { 0.58, -0.2, -0.16, 0.03 }, { 0.74, -0.14, -0.2, 0.02 },
 		{ 0.88, 0.02, -0.1, -0.1 }, { 1.02, 0.2, 0.06, 0.05 }, { 1.17, 0.1, 0.12, 0.1 }, { STOP, 0.25, 0, 0 }, { STOP + 0.13, 0.27, 0, 0 }, { STOP + 0.34, 0.17, -0.06, -0.04 }, { STOP + 0.52, 0.15, -0.02, 0 }, { STOP + 0.76, -0.14, 0.04, 0.02 }, { STOP + 1, -0.08, 0.02, 0 },
 	}
 	-- Грудь: догоняет таз.
 	local C = {
-		{ 0, 0, 0, 0 }, { 0.16, -0.08, 0.14, 0 }, { 0.3, 0.12, 0.1, 0 }, { 0.42, -0.04, -0.2, 0 }, { 0.52, -0.16, -0.12, 0 }, { 0.7, 0.04, 0.08, 0 }, { 0.82, 0.08, 0.12, 0 }, { 0.95, 0.02, -0.12, 0 }, { 1.08, 0.12, 0.1, 0 }, { 1.24, 0.02, 0.14, 0 },
+		{ 0, 0, 0, 0 }, { 0.16, -0.08, 0.14, 0 }, { 0.3, 0.12, 0.1, 0 }, { 0.42, -0.04, -0.2, 0 }, { 0.52, -0.16, -0.12, 0 }, { 0.7, 0.04, -0.16, 0 }, { 0.82, 0.06, -0.14, 0 }, { 0.95, 0.02, -0.12, 0 }, { 1.08, 0.12, 0.1, 0 }, { 1.24, 0.02, 0.14, 0 },
 		{ STOP + 0.06, 0.12, 0, 0 }, { STOP + 0.38, 0.1, -0.08, 0 }, { STOP + 0.58, 0.14, 0, 0 }, { STOP + 0.82, -0.08, 0.05, 0 }, { STOP + 1.08, -0.02, 0, 0 },
 	}
 	-- Шея, голова, пасть.
 	local F = {
-		{ 0, 0.05, 0.1, -0.3 }, { 0.14, 0.4, 0.1, -0.1 }, { 0.28, 0.15, 0.2, -0.75 }, { 0.42, 0.3, 0.25, -0.95 }, { 0.53, 0.6, 0.08, -0.5 }, { 0.64, 0.78, 0.08, -0.08 }, { 0.8, 0.48, 0.15, -0.35 }, { 0.95, 0.2, 0, -0.08 }, { 1.1, 0.05, 0.15, -0.3 },
+		{ 0, 0.05, 0.1, -0.3 }, { 0.14, 0.4, 0.1, -0.1 }, { 0.28, 0.15, 0.2, -0.75 }, { 0.42, 0.3, 0.25, -0.95 }, { 0.53, 0.6, 0.08, -0.5 }, { 0.64, 0.3, -0.08, -0.15 }, { 0.8, 0.3, 0, -0.4 }, { 0.95, 0.24, 0, -0.08 }, { 1.1, 0.2, 0.12, -0.3 },
 		{ STOP, 0.42, 0.16, -0.85 }, { STOP + 0.2, 0.3, 0, -0.25 }, { STOP + 0.45, 0.3, 0.05, -0.1 }, { STOP + 0.62, 0.53, 0.1, -0.35 }, { STOP + 1, 0.68, 0.06, -0.3 },
 	}
 	local PITCH = { { 0, 0 }, { TOUCH, 0 }, { TOUCH + 0.08, 0.27 }, { TOUCH + 0.2, 0.17 }, { TOUCH + 0.34, 0.23 }, { TOUCH + 0.55, 0.19 }, { STOP - 0.1, 0.24 }, { STOP + 0.04, 0.32 }, { STOP + 0.2, 0.1 }, { STOP + 0.36, 0.23 }, { STOP + 0.52, 0.18 }, { STOP + 0.7, 0.21 }, { STOP + 0.9, 0.2 } }
@@ -923,7 +941,8 @@ do
 			local high = clamp((h.size.Y - 7) / 2, 0, 1)
 			n.p += V3(0.2 * h.m, -0.2 * (1 - high), 0.3) * see
 			n.chest += V3(0.04 + 0.06 * high, 0, 0) * see
-			n.neck += 0.1 * see
+			n.r += V3(if h.two then 0.1 else 0, 0, 0) * see -- друг сидит под самой бородой
+			n.neck += (if h.two then 0 else 0.1) * see
 			n.tilt += 0.34 * h.m * see
 			n.look += 0.12 * h.m * see
 			if on > 0.2 then
@@ -971,6 +990,9 @@ do
 		deep = Color3.fromHex("2F5F9E"),
 		takes = #TAKE,
 		fight = { drag = 0.75, sit = 0.4, nose = 0.1, turn = 0.6, sled = 0.6 },
+		-- Грива на вдохе уходит вверх: в эти мгновения кадр шире.
+		aim = { { 0, 0, 13, -10 }, { 0.2, 0, 17, -13 }, { 0.38, 0, 17, -14 }, { 0.6, 0, 13.5, -10 }, { 0.94, 0, 15.5, -6 }, { STOP - 0.03, 0, 15, -5 }, { STOP + 0.3, 0, 16.5, -6 }, { STOP + 1, 0, 15, -5 } },
+		wide = { { 0, 38 }, { 0.2, 51 }, { 0.38, 53 }, { 0.6, 44 }, { 0.94, 47 }, { STOP - 0.03, 44 }, { STOP + 0.3, 43 }, { STOP + 1, 36 } },
 		think = function(h: any, t: number, n: Now)
 			local m, live = h.m, if h.calm then h.live else t
 			h.eye = V3(0, (if h.seat then h.seat.Y else 3.7) + 3.6, (if h.seat then h.seat.Z else 0.5) - 1.2) -- голова каюра
@@ -988,9 +1010,11 @@ do
 			n.roll += (0.07 * noise(t * 11, 4) + 0.03 * sin(t * 9)) * strain
 			n.tilt += 0.16 * sin(t * 13) * strain
 			n.look += (0.12 * sin(t * 9 + 1) - 0.3 * m) * strain -- морда к зрителю
-			n.gaze = 0.35 * ease((t - STOP) / 0.4)
-			n.neck += (if h.two then 0.3 else 0.06) * hill(t, 0.44, 0.56, 0.75, STOP)
-			n.p += V3(0, (if h.two then 0.5 else 0.15) * hill(t, 0.44, 0.56, 0.7, 0.95), 0)
+			local eye = hill(t, 0.54, 0.64, 0.86, 1.02) -- на первом рывке скалится в камеру
+			n.gaze = 0.35 * ease((t - STOP) / 0.4) + 0.8 * eye
+			n.lens = 0.9 * eye
+			n.neck += (if h.two then 0.2 else 0) * hill(t, 0.44, 0.56, 0.75, STOP)
+			n.p += V3(0, (if h.two then 0.6 else 0.3) * hill(t, 0.42, 0.52, 0.7, 0.95), 0)
 			n.team = 3.4 * clamp((h.v or 80) / 90, 0.5, 1)
 			rider(h, t, n)
 			local q = t - STOP
@@ -1000,7 +1024,7 @@ do
 				local a, b = sin(live * 2.15), sin(live * 1.27 + 1)
 				local high = clamp((h.size.Y - 7) / 2, 0, 1) * on -- над высокими санями держится выше
 				n.p += V3(0, 0, 0.3 * high)
-				n.neck += (if h.two then 0.27 else 0.1) * on + 0.1 * high
+				n.neck += (if h.two then 0.33 else 0.1) * on + 0.1 * high
 				n.p += V3(0.32 * b, 0.16 * a, 0.12 * sin(live * 1.27 + 2.2)) * on
 				n.r += V3(0.018 * sin(live * 2.15 - 0.4), 0.02 * b, 0.02 * sin(live * 1.27 + 0.5)) * on
 				n.chest += V3(0.08 + 0.045 * sin(live * 2.15 - 0.7), 0.03 * b, 0) * on -- горло над кормой, не в ней
@@ -1126,7 +1150,7 @@ do
 					local e = Make.emitter(a, { color = snow, color2 = dust, size = 7, life = 0.6, speed = 56, spread = 18, rate = 55, smoke = true, gravity = 70 })
 					e.Enabled = false
 					local heap = {}
-					for i = 1, 4 do -- комья перед пяткой, прибавляются по ходу
+					for i = 1, 8 do -- комья перед пяткой, прибавляются по ходу
 						heap[i] = chunk(h, i)
 						heap[i].Transparency = 1
 					end
@@ -1145,11 +1169,11 @@ do
 					p.e.Enabled = t < STOP - 0.04
 					p.a.CFrame = foot * CF(side * 3, 0.6, -1.5 * K) * A(-0.35, 0, -0.95 * side)
 					for i, lump in p.heap do
-						local up = clamp(big * 4 - i + 1.3, 0, 1)
-						local size = (4.6 - 0.35 * i) * K * up
+						local up = clamp(big * 8 - i + 1.3, 0, 1)
+						local size = (1.7 - 0.09 * i) * K * up
 						lump.Transparency = if up > 0.05 then 0 else 1
 						lump.Size = V3(size * 1.3, size * 0.75, size * 1.05) + V3(0.1, 0.1, 0.1)
-						lump.CFrame = foot * CF((side * 0.8 + (i - 2.5) * 1.35) * K, size * 0.18, -3.2 * K - (i % 2) * 0.9 * K) * A(0.5 + 0.2 * sin(gone * 0.8 + i), i * 2, 0.4)
+						lump.CFrame = foot * CF((side * 0.4 + (i - 4.5) * 0.62) * K, size * 0.2, (-3 - 0.7 * (i % 3)) * K) * A(0.5 + 0.2 * sin(gone * 0.8 + i), i * 2, 0.4)
 					end
 				end
 				if was < STOP + 0.1 then
@@ -1168,7 +1192,7 @@ do
 					local heel = t > DIG[1] and i % 4 > 0
 					local from = if heel then lay(h, side * 6 * K, 0.6, (h.wrist + 9.5) * K) else h.sled * CF(side * h.size.X * 0.42, 0.4, h.size.Z * 0.1)
 					local v = if heel then V3(side * (18 + 26 * a), 44 + 40 * b, -34 + 30 * c) else V3(side * (24 + 16 * a), 20 + 18 * b, -30)
-					return from.Position, h.base:VectorToWorldSpace(v * (0.45 + 0.55 * hard)), (if heel then 1.1 + 2.2 * abs(c) + abs(a) else 0.7 + abs(c)) * K * 0.62
+					return from.Position, h.base:VectorToWorldSpace(v * (0.45 + 0.55 * hard)), (if heel then 0.7 + 0.9 * abs(c) + 0.4 * abs(a) else 0.6 + 0.7 * abs(c)) * K * 0.55
 				end)
 			end
 			if now(STOP) then
@@ -1176,7 +1200,7 @@ do
 					local side = if i % 2 == 0 then 1 else -1
 					local a, b = noise(i * 3.1, h.seed, 2), noise(i * 4.7, 5, h.seed)
 					local from = if i % 4 > 1 then lay(h, side * 5.5 * K, 1, (h.wrist + 7) * K) else h.sled * CF(side * h.size.X * 0.45, 0.5, -h.size.Z * 0.35)
-					throw(h, t, from.Position, h.base:VectorToWorldSpace(V3(side * (14 + 22 * abs(a)), 30 + 30 * b, -30 - 24 * abs(a))), (1.3 + 1.5 * abs(b)) * K * 0.6)
+					throw(h, t, from.Position, h.base:VectorToWorldSpace(V3(side * (14 + 22 * abs(a)), 30 + 30 * b, -30 - 24 * abs(a))), (0.8 + 0.8 * abs(b)) * K * 0.55)
 				end
 				for side = -1, 1, 2 do
 					crack(h, lay(h, side * 5 * K, 0, (h.wrist + 8) * K), 4, 12)

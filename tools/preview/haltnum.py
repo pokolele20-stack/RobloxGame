@@ -68,7 +68,7 @@ def run(name):
                 if k not in h['feet'] or ID != 'yeti_king': continue
                 c, l, sole = h['feet'][k]; c0, l0, sole0 = h0['feet'][k]
                 if t > STOP + .22 and l < .12 and l0 < .12: worst('юз стоячей стопы ' + k, np.hypot(c[0] - c0[0], c[2] - c0[2]), t)
-                if t > STOP + .75: worst('стопа над дорогой ' + k, l, t)
+                if t > STOP + .75 and l <= min(h['feet'][q][1] for q in ('LegL', 'LegR')) + 1e-6: worst('опорная стопа над дорогой', l, t)
                 if t > 1: worst('стопа под дорогой ' + k, -l, t)
             tc = h.get('touch') or {}; tc0 = h0.get('touch') or {}
             for k in tc:

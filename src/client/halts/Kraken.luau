@@ -132,7 +132,7 @@ return function(T: any): any
 			local on = hill(q, 0.4, 0.62, 1.06, 1.24)
 			local tap = max(hill(q, 0.68, 0.74, 0.76, 0.84), hill(q, 0.86, 0.92, 0.94, 1.04))
 			local s = h.shove or Vector3.zero
-			n.want.BF = { on, bend(V3(-m * ((if h.two then 7.3 else 4.7) - 0.6 * tap), h.eye.Y + (if h.two then 5.6 else 3) - 0.9 * tap, h.eye.Z + 4.2 + s.Z), V3(-m, 1, 0.3), V3(m * 0.55, -0.35 - 0.5 * tap, -0.8), V3(m * 0.6, -1, 0)) }
+			n.want.BF = { on, bend(V3(-m * ((if h.two then 7.3 else 4.7) - 0.6 * tap), h.eye.Y + (if h.two then 5.8 else 3) - 0.9 * tap, h.eye.Z + 4.2 + s.Z), V3(-m, 1, 0.3), V3(m * 0.55, -0.35 - 0.5 * tap, -0.8), V3(m * 0.6, -1, 0)) }
 			local hi = hill(q, 1.05, 1.35, 2.2, 2.6)
 			n.want.AN = { hi, bend(V3(m * 8.5, 12 + 0.8 * sin(q * 13), 3.5), V3(m, -0.6, 0.6), V3(m * 0.6 * sin(q * 13), 1, -0.5), V3(-m * 0.4, 0, -1)) }
 			n.squash += 0.25 * tap
@@ -149,8 +149,8 @@ return function(T: any): any
 		-- Надулся и плюнул желе.
 		function(h: any, n: any, q: number)
 			local load, spit = hill(q, 0.45, 0.92, 0.96, 1.05), hill(q, 0.99, 1.06, 1.16, 1.5)
-			n.r += V3(0.3 * load - 0.2 * spit, 0, 0)
-			n.p += V3(0, 0.7 * load - 0.2 * spit, 0.9 * load - 0.35 * spit)
+			n.r += V3(0.3 * load - 0.14 * spit, 0, 0)
+			n.p += V3(0, 0.7 * load + 0.1 * spit, 0.9 * load - 0.2 * spit)
 			n.mantle += 0.3 * load - 0.5 * hill(q, 1.03, 1.12, 1.18, 1.4) + 0.15 * ring(q - 1.35, 14, 4)
 			n.neck += 0.05 * load - 0.12 * spit
 			n.jaw += 0.35 * load - 1.1 * spit

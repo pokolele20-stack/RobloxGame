@@ -115,13 +115,13 @@ return function(T: any): any
 		function(h: any, n: any, q: number)
 			local on = hill(q, 0.45, 0.95, 1.9, 2.4)
 			local blink = hill(q, 1.3, 1.36, 1.4, 1.48)
-			n.neck -= 0.26 * on
-			n.head -= 0.1 * on
-			n.lens = 0.6 * on
+			n.neck -= 0.12 * on
+			n.head += 0.3 * on
+			n.lens = 0.95 * on
 			n.p += V3(0.6 * h.m, -0.6, -0.4) * on
 			n.r += V3(-0.12, 0, -0.08 * h.m) * on
-			n.tilt -= (1.5 * on + 0.1 * sin(q * 5) * on) * h.m
-			n.look -= 0.4 * h.m * on
+			n.tilt -= (0.85 * on + 0.1 * sin(q * 5) * on) * h.m
+			n.look -= 0.75 * h.m * on
 			n.jaw -= 0.25 * on + 0.35 * blink
 			n.open += 0.3 * on
 			n.flap += 0.1 * sin(q * 8) * on
@@ -244,7 +244,7 @@ return function(T: any): any
 				if limb then
 					air = (body * limb):Lerp(air, ease(t / 0.26))
 				end
-				goal = air:Lerp(spot, clamp((t - hit + 0.17) / 0.17, 0, 1) ^ 1.6)
+				goal = air:Lerp(spot, clamp((t - hit + 0.22) / 0.22, 0, 1) ^ 1.5)
 			end
 			all[name] = goal
 		end
@@ -336,7 +336,7 @@ return function(T: any): any
 			light.Color, light.Range, light.Brightness, light.Shadows, light.Parent = Color3.fromHex("FF8A2E"), 46, 0, false, b
 			h.light = light
 			h.tongues = {}
-			for i = 1, 22 do
+			for i = 1, 30 do
 				local p: any = Instance.new(if i % 2 == 0 then "CornerWedgePart" else "WedgePart")
 				p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
 				p.Material, p.Transparency, p.CFrame, p.Parent = Enum.Material.Neon, 1, h.base, Rig.root
@@ -366,13 +366,13 @@ return function(T: any): any
 			-- Языки: гранёные, бегут по струе, растут и рвутся на конце.
 			for i, p in h.tongues do
 				local u = (t * 3 + i / #h.tongues) % 1
-				local size = burn * K * (1 + 3 * u) * (1 - 0.8 * u ^ 4)
+				local size = burn * K * (0.9 + 1.5 * u) * (1 - 0.85 * u ^ 3)
 				local turn = i * 2.4 + t * 9
 				local wide = (0.15 + 1.7 * u) * K * (0.6 + 0.8 * abs(noise(i * 5.3, t * 3, 2)))
 				p.Color = if u < 0.1 then Color3.fromHex("FFE27A") elseif u < 0.32 then Color3.fromHex("FF9A1F") elseif u < 0.65 then Color3.fromHex("FF5A14") else Color3.fromHex("C8321C")
 				p.Transparency = if burn < 0.05 then 1 else 0.05 + 0.5 * u ^ 2
-				p.Size = V3(size * 0.75, size, size * 2.6)
-				p.CFrame = from * CF(wide * math.cos(turn), wide * sin(turn) + 1.2 * K * u * u, -25 * K * u ^ 0.85) * A(0.35 * sin(turn), pi - 0.35 * math.cos(turn), turn)
+				p.Size = V3(size * 0.6, size * 0.8, size * 2.3)
+				p.CFrame = from * CF(wide * math.cos(turn), wide * sin(turn) + 1.2 * K * u * u, -21 * K * u ^ 0.85) * A(0.35 * sin(turn), pi - 0.35 * math.cos(turn), turn)
 			end
 			local spot = h.base:PointToObjectSpace((from * CF(0, 0, -13 * K)).Position)
 			h.glare.Size = V3(15 + 2 * sin(t * 53), 0.1, 44) * max(0.05, burn)

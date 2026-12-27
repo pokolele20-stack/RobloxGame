@@ -154,7 +154,7 @@ return function(T: any): any
 			n.neck -= 0.2 * blind
 			n.jaw -= 0.12 * (1 + sin(q * 30)) * blind -- принюхивается
 			n.p += V3(0.15 * sin((q - 0.4) * 8.5), -0.2, -0.3) * blind
-			n.fix = hill(q, 0.85, 1.48, 1.68, 2.35)
+			n.fix = hill(q, 0.8, 1.6, 1.75, 2.45)
 			local boo = hill(q, 1.8, 1.9, 2.3, 2.7)
 			n.p += V3(0, 0.35 * boo, 0.3 * boo)
 			n.neck += 0.12 * boo
