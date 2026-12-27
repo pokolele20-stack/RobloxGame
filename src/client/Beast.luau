@@ -620,7 +620,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 						a.hit -= (0.5 + 0.35 * heavy) * (if gaitName == "walk" or gaitName == "ape" then 1.5 else 0.8)
 						local onStep: any = a.onStep
 						if type(onStep) == "function" then
-							(onStep :: any)((at * CFrame.new(l.a.X, 0.2, l.a.Z - gait.step * 0.5 * l.len)).Position, heavy)
+							(onStep :: any)((at * CFrame.new(l.a.X, 0.2, l.a.Z - gait.step * 0.5 * l.len)).Position, heavy, l)
 						end
 					end
 				end
@@ -932,6 +932,14 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 		o.pitch -= 0.07 * low
 		o.neck, o.head = o.neck - 0.16 * low, o.head + 0.1 * low
 		o.ears, o.tail = o.ears - 0.4 * low, o.tail + 0.2 * low
+	end
+
+	-- Метель в лоб: уши прижаты, морда ниже и к груди, хвост поджат (Frost).
+	local gale = a.squall or 0
+	if gale > 0 then
+		o.ears -= 0.85 * gale
+		o.neck, o.head = o.neck - 0.2 * gale, o.head - 0.12 * gale
+		o.jaw, o.tail = o.jaw * (1 - gale), o.tail - 0.15 * gale
 	end
 
 	-- Лезет в гору: лёг грудью на склон, морда вниз, толкается рывками и загребает передними дальше обычного.
