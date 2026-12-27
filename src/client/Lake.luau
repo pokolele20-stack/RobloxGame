@@ -31,7 +31,7 @@ local clamp = math.clamp
 local ease, near = Stance.ease, Rules.near
 local moveParts, moveFrames = Rig.moveParts, Rig.moveFrames
 local WALK = 28 -- шаг в лагере
-local FAR, SEE = 330, 210 -- дальше озера нет, дальше игроки едут без наших поз
+local QUIET, SEE = 140, 210 -- дальше пустое озеро не считается, дальше игроки едут без наших поз
 local ICE = Rules.AT.Y + Rules.ICE
 local folder = Instance.new("Folder")
 folder.Name = "Lake"
@@ -1034,7 +1034,7 @@ function Lake.update(dt: number)
 			part(one)
 		end
 		return
-	elseif far > FAR and not me and next(all) == nil then
+	elseif far > QUIET and not me and next(all) == nil then
 		seen += dt
 		if seen < 0.5 then
 			return
@@ -1124,7 +1124,7 @@ function Lake.update(dt: number)
 			end
 		end
 	end
-	if far < 240 then
+	if far < QUIET then -- тень рыбины издалека не видно
 		swim(dt, now)
 	end
 	me = mine()

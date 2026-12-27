@@ -8,6 +8,14 @@ end
 State.set(state({ settings = {} }))
 Hud.init() Windows.init() Camp.build() Hud.quiet(false)
 for _ = 1, if count > 1 then 400 else 120 do frame(1 / 30, true) end task.wait() -- дворы строятся по частям
+local lake = Client:FindFirstChild("Lake") and mod("Lake") -- места грузятся после входа
+if lake then
+	State.data.intro = true
+	lake.init()
+	for _ = 1, 400 do lake.update(1 / 30) if lake.ready then break end end
+	print("озеро построено", lake.ready)
+	task.wait()
+end
 local STEP, KNEE, BODY = 2, 1.9, Vector3.new(1.8, 2.8, 1.8) -- шаг сетки, выше этой ступени без прыжка не подняться, тело над коленями
 local rule = RaycastParams.new() rule.RespectCanCollide = true rule.FilterDescendantsInstances = { char }
 local function under(x, y, z) local hit = WS:Raycast(Vector3.new(x, y, z), Vector3.new(0, -400, 0), rule) return hit and hit.Position.Y end
