@@ -53,6 +53,7 @@ export type Skit = {
 	aside: number, -- на сколько дальше края дороги
 	quiet: { number }, -- за сколько секунд до места и сколько после него дорога без преград: чем строже, тем реже сценки. С 1,45 их около пяти на мир, с 2,1 две
 	room: { number }, -- сколько места вдоль дороги до и после точки
+	broad: number?, -- на сколько в стороны от точки убирается убранство обочины
 	set: (any) -> (), pose: (any, number) -> (),
 }
 local SKITS: { [number]: { Skit } } = {}
@@ -354,7 +355,7 @@ local function plan(s: Sim.State)
 	for _, one in dust do -- земля здесь своя: снег, хвоя, песок, пепел
 		Soil.paint(one.e, zone, 2.6)
 	end
-	TrackView.clearing(c.d - skit.room[1], c.d + skit.room[2], c.x, 13)
+	TrackView.clearing(c.d - skit.room[1], c.d + skit.room[2], c.x, skit.broad or 16)
 	skit.set(c)
 	for _, a in c.cast do
 		a.t = 0
@@ -417,7 +418,7 @@ function Roadside.update(dt: number, s: Sim.State, still: boolean, busy: boolean
 	end
 	if not c.swept then
 		c.swept = true -- кусок дороги мог достроиться уже после расстановки
-		TrackView.clearing(c.d - c.skit.room[1], c.d + c.skit.room[2], c.x, 13)
+		TrackView.clearing(c.d - c.skit.room[1], c.d + c.skit.room[2], c.x, c.skit.broad or 16)
 	end
 	-- Быстрым саням всё показывают живее, иначе завязка осталась бы в дымке.
 	c.quick = clamp(math.max(s.v, 20) * LEAD / (NEAR - 50), 1, 2)

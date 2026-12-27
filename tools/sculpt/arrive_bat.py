@@ -3,7 +3,7 @@
 import sys; sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from critter import *
 E = [((.68, -1.15, 3.75), .5, 'Head', '')]
-m = new('arrive_bat', dict(Main='#ffb02e', Deep='#c4581c', Fluff='#fff6da', FluffD='#ffdc8a', Ear='#ff7a8a', Wing='#a83a2a', WingL='#f2742e', Nose='#2c1a52', Gem='#6fdcff', GemD='#3f8fe0', GemL='#d6fbff', Mouth='#7a1f4e', Iris='#ff7ac2'), {
+m = new('arrive_bat', dict(Main='#ffb02e', Deep='#c4581c', Fluff='#fff6da', FluffD='#ffdc8a', Ear='#ff7a8a', Wing='#a83a2a', WingL='#f2742e', Nose='#2c1a52', Gem='#eafcff', GemD='#a8d8f4', GemL='#ffffff', Mouth='#7a1f4e', Iris='#ff7ac2'), {
  'Body': (None, (0, 0, .8), (0, 0, 2.4)), 'Head': ('Body', (0, -.1, 2.7), (0, -.3, 4.6)), 'Jaw': ('Head', (0, -1.0, 3.05), (0, -1.6, 2.9)), 'EarL': ('Head', (.75, .1, 4.4), (1.5, .3, 6.4)), 'WingL': ('Body', (1.05, .15, 2.5), (2.6, .2, 2.3)), 'WingL2': ('WingL', (2.7, .25, 2.4), (5.0, .3, 2.0)), 'LegL': ('Body', (.5, .1, .7), (.55, 0, -.3)),
  'Perch': (None, (0, 20, 0), (0, 20, 1)), 'Note': (None, (0, 32, 0), (0, 32, 1))}, E)
 skin(m, [('o', 'Body', (0, 0, 1.75), (1.35, 1.25, 1.45), .6), ('o', 'Head', (0, -.2, 3.6), (1.45, 1.25, 1.2), .45), ('o', 'Head', (.42, -1.1, 3.25), (.5, .5, .42), .3), ('l', 'LegL', (.5, .1, .8), (.55, 0, -.2), .3, .2, .25)], (0, -2.2, -.5), (2.0, 1.8, 5.2), 900)
@@ -27,10 +27,10 @@ wing()
 # дуга: две колонны и перекладина из кристаллов, начало у земли посередине
 def perch():
     for s in (-1, 1):
-        x = 15 * s; crystal(m, 'Perch', (x, 20, -.6), (x * .97, 20, 15.5), 1.5, n=6, tip=.12, seed=3 + s)
+        x = 10.5 * s; crystal(m, 'Perch', (x, 20, -.6), (x * .97, 20, 12.2), 1.15, n=6, tip=.12, seed=3 + s)
         for dx, dy, h, r, q in ((1.9, .8, 7, .95, .3), (-1.6, -.9, 5, .8, -.25), (.4, 1.9, 4, .7, .1)): crystal(m, 'Perch', (x + dx, 20 + dy, -.5), (x + dx * 1.7 + q, 20 + dy * 1.6, h), r, seed=int(h) + s)
-    P = [A(-15.4 + 30.8 * t, 20, 14.4 + 1.6 * math.sin(math.pi * t)) for t in np.linspace(0, 1, 9)]
-    for i in range(8): drum(m, 'Perch', P[i] - (P[i + 1] - P[i]) * .06, P[i + 1], [(0, 0), (0, .62), (.5, .8), (1, .58), (1, 0)], ['GemD', 'Gem', 'GemL' if i % 2 else 'Gem', 'GemL'], 6, 'gem', seed=i)
+    P = [A(-10.9 + 21.8 * t, 20, 11 + 1.4 * math.sin(math.pi * t)) for t in np.linspace(0, 1, 9)]
+    for i in range(8): drum(m, 'Perch', P[i] - (P[i + 1] - P[i]) * .06, P[i + 1], [(0, 0), (0, .5), (.5, .66), (1, .48), (1, 0)], ['GemD', 'Gem', 'GemL' if i % 2 else 'Gem', 'GemL'], 6, 'gem', seed=i)
 perch()
 drum(m, 'Note', (0, 32, -1.1), (0, 32, 1.3), [(0, 0), (.45, .85), (.6, .85), (1, 0)], ['Gem', 'GemL', 'GemL'], 6, 'gem')
 if __name__ == '__main__': show(m, Perch=(0, -17, 0), Note=(-6, -33, 5))

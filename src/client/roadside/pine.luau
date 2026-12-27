@@ -14,7 +14,7 @@ local ARM = 7.2 -- от бревна до белки, в мерках модел
 local TILT = 0.3
 local HOPS = { { 0, 8 }, { 0.72, 11 }, { 1.52, 15 }, { 2.42, 18 }, { 3.4, 14 }, { 4.26, 11 }, { 5.04, 9 }, { 5.76, 9 }, { 6.5, 9 }, { 7.24, 9 } } -- когда толкнуло и как высоко
 
-local swing = { id = "swing", cast = { "arrive_squirrel", "arrive_squirrel" }, tall = 2.5, aside = 34, quiet = { 1.45, -0.05 }, room = { 30, 30 } }
+local swing = { id = "swing", cast = { "arrive_squirrel", "arrive_squirrel" }, broad = 26, tall = 2.5, aside = 34, quiet = { 1.45, -0.05 }, room = { 30, 30 } }
 function swing.set(c: any)
 	for i, a in c.cast do
 		a.d, a.x, a.yaw, a.y = c.d, c.x, if i == 1 then pi else 0, 0
@@ -165,10 +165,10 @@ end
 -- КАРАВАН. Навстречу саням гуськом идут трое ежат с грибками, самый маленький впереди, за ними ежиха с огромным мухомором. Сани пугают: все подпрыгивают, грибы взлетают и падают
 -- не на те спины. Мамин накрывает самого маленького целиком, он бредёт под ним вслепую. От хранителя сворачиваются в шары,
 -- а маленький просто садится: стоит себе гриб и стоит.
-local PLACE = { 34, 10, -9, -26 } -- кто где вдоль дороги: ежиха дальше всех, её видно над ежатами
+local PLACE = { 42, 11, -12, -33 } -- кто где вдоль дороги: ежиха дальше всех, её видно над ежатами
 local JUMP, FLY = 0.5, 1.15
-local SLANT = -0.4 -- хвост каравана ближе к дороге: из саней видны все четверо, никто никого не закрывает
-local caravan = { id = "caravan", cast = { "arrive_hedgehog", "arrive_hedgehog", "arrive_hedgehog", "arrive_hedgehog" }, tall = 1.75, each = { 3.4, 2.3, 2.1, 1.9 }, aside = 32, quiet = { 1.45, -0.05 }, room = { 58, 60 } }
+local SLANT = -0.3 -- хвост каравана ближе к дороге: из саней видны все четверо, никто никого не закрывает
+local caravan = { id = "caravan", cast = { "arrive_hedgehog", "arrive_hedgehog", "arrive_hedgehog", "arrive_hedgehog" }, tall = 1.75, broad = 24, each = { 4.4, 3.1, 2.8, 2.5 }, aside = 34, quiet = { 1.45, -0.05 }, room = { 58, 60 } }
 local HATS = { 4, 1, 2, 3 } -- чей гриб кому достался: гриб i падает на спину HATS[i]
 function caravan.set(c: any)
 	for i, a in c.cast do
@@ -178,7 +178,7 @@ function caravan.set(c: any)
 	end
 end
 function caravan.pose(c: any, dt: number)
-	if c.q < 0 and c.d - c.s.d < 2.55 * c.v then
+	if c.q < 0 and c.d - c.s.d < 2.8 * c.v then
 		c.q = 0
 		Roadside.sound("peep", 0.9, 0.6, c.near)
 	end
@@ -305,7 +305,7 @@ end
 -- На кочке раковина улетает дальше одна, а улитка остаётся в трусах в сердечко. От хранителя прятаться негде: зажмурилась,
 -- и тут раковина возвращается сверху и накрывает её.
 local GO, OFF = -46, 1.55
-local racer = { id = "snail", cast = { "arrive_snail" }, tall = 3.3, aside = 27, quiet = { 1.45, -0.05 }, room = { 60, 64 } }
+local racer = { id = "snail", cast = { "arrive_snail" }, broad = 20, tall = 3.3, aside = 27, quiet = { 1.45, -0.05 }, room = { 60, 64 } }
 function racer.set(c: any)
 	local a = c.cast[1]
 	a.d, a.x, a.yaw, a.run, a.spin = c.d + GO, c.x, c.side * 2.3, 0, 0

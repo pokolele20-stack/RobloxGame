@@ -165,11 +165,11 @@
   }
  },
  "slots": {
-  "Main": "#1fc27a",
-  "Deep": "#0f7a5a",
+  "Main": "#f0408a",
+  "Deep": "#a81e62",
   "Belly": "#ffe9b0",
   "BellyD": "#f0bf62",
-  "Mark": "#ff5a3a",
+  "Mark": "#ffd23f",
   "Red": "#e2413e",
   "Clay": "#2f6fd8",
   "ClayD": "#1f3f96",

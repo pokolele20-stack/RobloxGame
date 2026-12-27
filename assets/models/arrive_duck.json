@@ -1,0 +1,206 @@
+{
+ "id": "arrive_duck",
+ "skin": true,
+ "assetId": 129371510393359,
+ "mark": "989fe38e8513",
+ "tris": 2814,
+ "size": [
+  9.26,
+  6.95,
+  87.75
+ ],
+ "core": [
+  2.9,
+  6.95,
+  4.06
+ ],
+ "gait": null,
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    0.9,
+    0.0
+   ]
+  },
+  "Neck": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    2.0,
+    -0.9
+   ]
+  },
+  "Head": {
+   "parent": "Neck",
+   "pivot": [
+    -0.0,
+    3.5,
+    -0.9
+   ]
+  },
+  "Jaw": {
+   "parent": "Head",
+   "pivot": [
+    -0.0,
+    3.95,
+    -1.6
+   ]
+  },
+  "WingL": {
+   "parent": "Body",
+   "pivot": [
+    -1.25,
+    2.1,
+    -0.4
+   ]
+  },
+  "WingR": {
+   "parent": "Body",
+   "pivot": [
+    1.25,
+    2.1,
+    -0.4
+   ]
+  },
+  "LegL": {
+   "parent": "Body",
+   "pivot": [
+    -0.7,
+    0.6,
+    0.3
+   ]
+  },
+  "LegR": {
+   "parent": "Body",
+   "pivot": [
+    0.7,
+    0.6,
+    0.3
+   ]
+  },
+  "Tail": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    1.8,
+    1.5
+   ]
+  },
+  "Cup": {
+   "pivot": [
+    -0.0,
+    0.0,
+    24.0
+   ]
+  },
+  "Cocoa": {
+   "pivot": [
+    -0.0,
+    0.0,
+    40.0
+   ]
+  },
+  "Mallow1": {
+   "pivot": [
+    -0.0,
+    0.0,
+    52.0
+   ]
+  },
+  "Mallow2": {
+   "pivot": [
+    -0.0,
+    0.0,
+    58.0
+   ]
+  },
+  "Mallow3": {
+   "pivot": [
+    -0.0,
+    0.0,
+    64.0
+   ]
+  },
+  "Drop1": {
+   "pivot": [
+    -0.0,
+    0.0,
+    72.0
+   ]
+  },
+  "Drop2": {
+   "pivot": [
+    -0.0,
+    0.0,
+    76.0
+   ]
+  },
+  "Drop3": {
+   "pivot": [
+    -0.0,
+    0.0,
+    80.0
+   ]
+  },
+  "Drop4": {
+   "pivot": [
+    -0.0,
+    0.0,
+    84.0
+   ]
+  },
+  "EyeL": {
+   "parent": "Head",
+   "pivot": [
+    -0.6,
+    4.55,
+    -0.95
+   ]
+  },
+  "EyeR": {
+   "parent": "Head",
+   "pivot": [
+    0.6,
+    4.55,
+    -0.95
+   ]
+  },
+  "LidL": {
+   "parent": "Head",
+   "pivot": [
+    -0.6,
+    4.55,
+    -0.95
+   ]
+  },
+  "LidR": {
+   "parent": "Head",
+   "pivot": [
+    0.6,
+    4.55,
+    -0.95
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#ffe03a",
+  "Deep": "#f5a81c",
+  "Light": "#fff6b0",
+  "Beak": "#ff7a1e",
+  "BeakD": "#d2521a",
+  "Mouth": "#8a2440",
+  "Cup": "#25b7c9",
+  "CupD": "#127a94",
+  "CupL": "#ffffff",
+  "Cocoa": "#8a4a2a",
+  "CocoaD": "#5a2c1e",
+  "Foam": "#e8c49a",
+  "Mal": "#fff4f8",
+  "MalD": "#ffb8d4",
+  "Iris": "#2a5ac8",
+  "White": "#ffffff",
+  "Dark": "#160f22",
+  "Glow": "#ffffff"
+ }
+}

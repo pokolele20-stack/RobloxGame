@@ -1,0 +1,239 @@
+{
+ "id": "arrive_lemur",
+ "skin": true,
+ "assetId": 139558799373148,
+ "mark": "ed983f0b18ff",
+ "tris": 6329,
+ "size": [
+  9.7,
+  13.22,
+  82.89
+ ],
+ "core": [
+  3.4,
+  13.22,
+  3.23
+ ],
+ "gait": null,
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    0.9,
+    0.0
+   ]
+  },
+  "Spine": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    2.3,
+    0.0
+   ]
+  },
+  "Head": {
+   "parent": "Spine",
+   "pivot": [
+    -0.0,
+    4.0,
+    -0.1
+   ]
+  },
+  "Jaw": {
+   "parent": "Head",
+   "pivot": [
+    -0.0,
+    4.5,
+    -0.98
+   ]
+  },
+  "ArmL": {
+   "parent": "Spine",
+   "pivot": [
+    -0.82,
+    3.5,
+    -0.25
+   ]
+  },
+  "ArmR": {
+   "parent": "Spine",
+   "pivot": [
+    0.82,
+    3.5,
+    -0.25
+   ]
+  },
+  "HandL": {
+   "parent": "ArmL",
+   "pivot": [
+    -1.312,
+    2.7,
+    -0.7
+   ]
+  },
+  "HandR": {
+   "parent": "ArmR",
+   "pivot": [
+    1.312,
+    2.7,
+    -0.7
+   ]
+  },
+  "LegL": {
+   "parent": "Body",
+   "pivot": [
+    -0.902,
+    1.0,
+    0.1
+   ]
+  },
+  "LegR": {
+   "parent": "Body",
+   "pivot": [
+    0.902,
+    1.0,
+    0.1
+   ]
+  },
+  "EarL": {
+   "parent": "Head",
+   "pivot": [
+    -0.85,
+    6.0,
+    0.1
+   ]
+  },
+  "EarR": {
+   "parent": "Head",
+   "pivot": [
+    0.85,
+    6.0,
+    0.1
+   ]
+  },
+  "Hat": {
+   "parent": "Head",
+   "pivot": [
+    -0.0,
+    6.2,
+    0.1
+   ]
+  },
+  "Tail": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    1.0,
+    1.1
+   ]
+  },
+  "Tail2": {
+   "parent": "Tail",
+   "pivot": [
+    -0.0,
+    1.4,
+    2.8
+   ]
+  },
+  "Tail3": {
+   "parent": "Tail2",
+   "pivot": [
+    -0.0,
+    4.2,
+    3.4
+   ]
+  },
+  "Cart": {
+   "pivot": [
+    -0.0,
+    0.0,
+    24.0
+   ]
+  },
+  "Drum": {
+   "pivot": [
+    -0.0,
+    0.0,
+    36.0
+   ]
+  },
+  "Stick": {
+   "pivot": [
+    -0.0,
+    0.0,
+    44.0
+   ]
+  },
+  "Wool1": {
+   "pivot": [
+    -0.0,
+    0.0,
+    52.0
+   ]
+  },
+  "Wool2": {
+   "pivot": [
+    -0.0,
+    0.0,
+    62.0
+   ]
+  },
+  "Wool3": {
+   "pivot": [
+    -0.0,
+    0.0,
+    76.0
+   ]
+  },
+  "EyeL": {
+   "parent": "Head",
+   "pivot": [
+    -0.62,
+    5.3,
+    -1.12
+   ]
+  },
+  "EyeR": {
+   "parent": "Head",
+   "pivot": [
+    0.62,
+    5.3,
+    -1.12
+   ]
+  },
+  "LidL": {
+   "parent": "Head",
+   "pivot": [
+    -0.62,
+    5.3,
+    -1.12
+   ]
+  },
+  "LidR": {
+   "parent": "Head",
+   "pivot": [
+    0.62,
+    5.3,
+    -1.12
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#5b6a8c",
+  "Deep": "#2c2f4e",
+  "Cream": "#fff6ea",
+  "Hat": "#ffffff",
+  "Teal": "#1fc7b6",
+  "TealD": "#0f8a8a",
+  "Yel": "#ffd23f",
+  "YelD": "#f08f1f",
+  "Wool": "#8fe9ff",
+  "WoolD": "#4fb8ee",
+  "WoolL": "#e8fcff",
+  "Nose": "#2a1a2c",
+  "Iris": "#ff9d1e",
+  "White": "#ffffff",
+  "Dark": "#160f22",
+  "Glow": "#ffffff"
+ }
+}

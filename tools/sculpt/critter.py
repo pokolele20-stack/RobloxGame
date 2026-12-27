@@ -84,3 +84,19 @@ def tail(m, pts, r, cols, bones, group='tail', **k):
 def crystal(m, bn, a, b, r, cols=('GemD', 'Gem', 'GemL'), n=6, tip=.3, group='gem', mirror=False, seed=0):
     """Гранёный кристалл от a к b."""
     drum(m, bn, a, b, [(0, 0), (0, r * .8), (1 - tip, r), (1, 0)], [cols[0], cols[1], cols[2]], n, group, mirror=mirror, wob=.06, seed=seed)
+
+def torus(m, bn, c, R, r, col, n=16, k=9, axis=(1, 0, 0), group='round'):
+    """Бублик вокруг axis. col(i, j): цвет грани по доле круга i из n и трубки j из k (j=0 наружу)."""
+    c = A(*c); a = unit(A(*axis)); x = unit(np.cross(a, A(0, .3, 1))); y = np.cross(a, x); v = one(bn)
+    d = lambda i: x * math.cos(TAU * i / n) + y * math.sin(TAU * i / n); p = lambda i, j: c + d(i) * (R + r * math.cos(TAU * j / k)) + a * r * math.sin(TAU * j / k)
+    for i in range(n):
+        for j in range(k):
+            P = [p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1)]; o = c + d(i + .5) * R
+            if np.dot(np.cross(P[1] - P[0], P[2] - P[0]), sum(P) / 4 - o) < 0: P = P[::-1]
+            for q in ((0, 1, 2), (0, 2, 3)): m.t.append([col(i, j), np.array([P[z] for z in q]), [v] * 3, group])
+
+def fluff(m, bn, c, r, cols, n=26, seed=3, group='fluff', k=.42):
+    """Пышный ком: много шаров на сфере. cols: тон внизу, середина, верх."""
+    c = A(*c); rnd = np.random.default_rng(seed); ball(m, tuple(c), (r * .86,) * 3, cols[0], bn, group, (6, 10), mirror=False)
+    for d in sphere(n):
+        q = r * k * rnd.uniform(.85, 1.15); ball(m, tuple(c + d * r * .78), (q, q, q), cols[2] if d[2] > .35 else cols[1] if d[2] > -.35 else cols[0], bn, group, (4, 7), mirror=False)

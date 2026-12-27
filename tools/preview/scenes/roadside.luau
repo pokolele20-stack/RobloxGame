@@ -21,8 +21,9 @@ local function cf(c) local x = { c:GetComponents() } for i = 1, 12 do x[i] = mat
 do local old = _G.Mark _G.Mark = function(f, ids)
 	old(f, ids)
 	local c = Roadside.scene
-	local h = { d = r3(s.d), v = r3(s.v), guard = r3(Guard.d), actors = {} }
+	local h: any = { d = r3(s.d), v = r3(s.v), guard = r3(Guard.d), actors = {} }
 	if c and not has("was") then
+		h.road = cf(Roadside.at(c.d, 0))
 		h.id, h.q, h.near = c.id, r3(c.q), c.near and r3(c.near) or 999
 		for _, a in c.cast do
 			local bones = {}

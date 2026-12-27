@@ -10,9 +10,9 @@ local AWAY = CF(0, -900, 0)
 -- ХОР. Три летучие мыши висят на хрустальной дуге и поют саням по очереди. Набрали воздуха, грянули вместе, а маленькая тянет ноту выше всех,
 -- большие зажимают уши. Дуга звенит, лапы срываются: все трое падают, у земли раскрывают крылья и садятся на дугу сверху, головой не туда.
 -- Стоят и моргают. От хранителя опрокидываются обратно вниз головой, заворачиваются в крылья и качаются гроздью.
-local SEAT = { -10.4, 10.4, 0 } -- где кто на дуге, в мерках модели; маленькая посередине
+local SEAT = { -6.9, 6.9, 0 } -- где кто на дуге, в мерках модели; маленькая посередине
 local CHORD, SOLO, BREAK, HOME = 0.35, 0.66, 1.15, 0.72
-local choir = { id = "choir", cast = { "arrive_bat", "arrive_bat", "arrive_bat" }, tall = 1.9, each = { 1.9, 1.9, 1.55 }, aside = 37, quiet = { 1.45, -0.05 }, room = { 32, 32 } }
+local choir = { id = "choir", cast = { "arrive_bat", "arrive_bat", "arrive_bat" }, broad = 34, tall = 2.8, each = { 2.8, 2.8, 2.15 }, aside = 38, quiet = { 1.45, -0.05 }, room = { 32, 32 } }
 function choir.set(c: any)
 	c.face = c.side * 2.45
 	for _, a in c.cast do
@@ -21,7 +21,7 @@ function choir.set(c: any)
 end
 function choir.pose(c: any, _dt: number)
 	local K = c.cast[1].k
-	if c.q < 0 and c.near < 2.45 * c.v then
+	if c.q < 0 and c.near < 2.3 * c.v then
 		c.q = 0
 		Roadside.sound("peep", 0.7, 0.5, c.near)
 	end
@@ -39,7 +39,7 @@ function choir.pose(c: any, _dt: number)
 	for i, a in c.cast do
 		local small = i == 3
 		local s = SEAT[i]
-		local zb = 14.4 + 1.6 * cos(pi * s / 30.8)
+		local zb = 11 + 1.4 * cos(pi * s / 21.8)
 		-- Вокруг дуги: pi висит вниз головой, 2 pi стоит на ней, 3 pi снова висит.
 		local over, yaw, wrap = pi, pi, 0.75
 		local spread, flap, jaw, up, shut, ears = 0, 0, 0, 0, blink(c.t, i), 0
@@ -86,7 +86,7 @@ function choir.pose(c: any, _dt: number)
 			local u = clamp(t / HOME, 0, 1)
 			local drop = hill(u, 0, 0.4, 0.42, 0.98)
 			local fly = hill(u, 0.3, 0.42, 0.9, 1)
-			off = V3(0, -(zb - 7.4) * (if u < 0.4 then (u / 0.4) ^ 2 else drop) + 1.8 * hill(u, 0.7, 0.88, 0.88, 1), -3.4 * hill(u, 0.12, 0.45, 0.55, 0.95))
+			off = V3(0, -(zb - 5.6) * (if u < 0.4 then (u / 0.4) ^ 2 else drop) + 1.8 * hill(u, 0.7, 0.88, 0.88, 1), -3.4 * hill(u, 0.12, 0.45, 0.55, 0.95))
 			over = pi + pi * ease((u - 0.16) / 0.36)
 			yaw = pi + pi * ease((u - 0.3) / 0.4)
 			swing = 0.35 * fly * (1 - u)
@@ -105,7 +105,7 @@ function choir.pose(c: any, _dt: number)
 					Roadside.sound("glass", 1.2 + 0.1 * i, 0.35, c.near)
 				end
 				swing = 0.16 * exp(-z * 4) * sin(z * 15) + 0.05 * sin(q * 3 + i)
-				see = mix(see, if small then 1.1 * sin(z * 4.5) else -s / 10.4 * 0.9, hill(z, 0.05, 0.2, 0.5, 0.75))
+				see = mix(see, if small then 1.1 * sin(z * 4.5) else -s / 6.9 * 0.9, hill(z, 0.05, 0.2, 0.5, 0.75))
 				up = 0.12 * hill(z, 0.05, 0.2, 0.5, 0.75)
 				spread = 0.3 * exp(-z * 5) * abs(sin(z * 15))
 				wrap = 0.5
@@ -185,7 +185,7 @@ end
 local LIFT, SLIP = 0.12, 0.72
 local TOSS = { { 0.72, 0.3, 3 }, { 1.02, 0.32, 3.6 }, { 1.34, 0.3, 2.4 }, { 1.64, 0.8, 13 } } -- когда, сколько летит, как высоко
 local CROWN = 2.44
-local jewel = { id = "jewel", cast = { "arrive_axolotl" }, tall = 3.3, aside = 26, quiet = { 1.45, -0.05 }, room = { 22, 22 } }
+local jewel = { id = "jewel", cast = { "arrive_axolotl" }, broad = 24, tall = 3.3, aside = 31, quiet = { 1.45, -0.05 }, room = { 22, 22 } }
 function jewel.set(c: any)
 	local a = c.cast[1]
 	a.d, a.x, a.turn, a.rate = c.d, c.x, 0, 13
@@ -366,7 +366,7 @@ end
 -- встаёт боком и катит рядом с санями, как на доске. Прыжок с оборотом, осколок трескается пополам, передние лапы уезжают от задних,
 -- и её растягивает, пока не щёлкнет обратно. От хранителя накрывается половинкой, как крышей.
 local SLIDE, FOUND, FLIP, SPLIT, SNAP = 0.2, 0.7, 1.15, 1.85, 2.4
-local surf = { id = "surf", cast = { "arrive_newt" }, tall = 3.2, aside = 27, quiet = { 1.45, -0.05 }, room = { 70, 90 } }
+local surf = { id = "surf", cast = { "arrive_newt" }, broad = 24, tall = 3.6, aside = 34, quiet = { 1.45, -0.05 }, room = { 70, 90 } }
 function surf.set(c: any)
 	local a = c.cast[1]
 	a.d, a.x, a.run, a.board, a.y = c.d - 56, c.x, 0, 0, 0

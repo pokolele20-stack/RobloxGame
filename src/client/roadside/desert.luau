@@ -17,7 +17,7 @@ end
 -- а там котёнок-мумия: сладко зевает и выпрыгивает навстречу саням. Фенеки ныряют в песок, наружу торчат одни уши.
 -- От хранителя котёнок прыгает обратно, крышка падает на место, и саркофаг тонет.
 local THUNK, RISE, OPEN, OUT = 0.3, 0.4, 0.86, 1.12
-local dig = { id = "dig", cast = { "arrive_fennec", "arrive_fennec", "arrive_mummy" }, tall = 2.6, aside = 33, quiet = { 1.45, -0.05 }, room = { 30, 30 } }
+local dig = { id = "dig", cast = { "arrive_fennec", "arrive_fennec", "arrive_mummy" }, tall = 3.1, aside = 37, quiet = { 1.45, -0.05 }, room = { 40, 40 }, broad = 30 }
 function dig.set(c: any)
 	c.turn = c.side * 2.4
 	for _, a in c.cast do
@@ -27,7 +27,7 @@ end
 function dig.pose(c: any, _dt: number)
 	local cat = c.cast[3]
 	local K = cat.k
-	if c.q < 0 and c.near < 2.55 * c.v then
+	if c.q < 0 and c.near < 2.2 * c.v then
 		c.q = 0
 	end
 	local q = c.q
@@ -175,7 +175,7 @@ end
 local JUGS = { { "JugA", -7.4, 5.2 }, { "JugB", 0, 6.4 }, { "JugC", 7.4, 4.6 } }
 local SHOW = { { -9, 1, 3 }, { 0.16, 2, 1 }, { 0.72, 3, 2 }, { 1.24, 2, 3 } } -- когда, в каком голова, в каком хвост
 local BITE = 1.62
-local jugs = { id = "jugs", cast = { "arrive_cobra" }, tall = 2.3, aside = 34, quiet = { 1.45, -0.05 }, room = { 26, 26 } }
+local jugs = { id = "jugs", cast = { "arrive_cobra" }, tall = 3.1, aside = 40, quiet = { 1.45, -0.05 }, room = { 40, 40 }, broad = 32 }
 function jugs.set(c: any)
 	local a = c.cast[1]
 	a.d, a.x, a.y, a.away = c.d, c.x, 0, 0
@@ -184,7 +184,7 @@ end
 function jugs.pose(c: any, dt: number)
 	local a = c.cast[1]
 	local K = a.k
-	if c.q < 0 and c.near < 2.6 * c.v then
+	if c.q < 0 and c.near < 2.5 * c.v then
 		c.q = 0
 	end
 	local q = c.q
@@ -237,7 +237,7 @@ function jugs.pose(c: any, dt: number)
 	local over = 0.7 * exp(-max(0, since - 0.12) * 6) * sin(max(0, since - 0.12) * 18) * (if first then 0 else 1) -- перелёт пружиной
 	local peek = if c.scare then ease((-far - 70) / 20) else 0
 	out = max(out, 0.35 * peek)
-	local root = at * CF(0, (mix(-11, -3.1, out) + over) * K, 0)
+	local root = at * CF(0, (mix(-11, -3.1, out) + over - 14 * ease((z - 0.14) / 0.08) * (1 - peek)) * K, 0)
 	local rel = Roadside.at(c.d, c.x):PointToObjectSpace(root.Position)
 	a.d, a.x, a.y, a.yaw = c.d - rel.Z, c.x + rel.X, rel.Y, c.turn
 	-- Шея волной под дудку, которую никто не играет; в третий раз поворачивается к хвосту.
@@ -251,7 +251,7 @@ function jugs.pose(c: any, dt: number)
 	for i = 1, 5 do
 		local lean = 0.2 * sin(w - i * 0.9) * dance
 		local s = 0.12 * startled - 0.02 * i * startled
-		a:bone("Neck" .. i, (if i > 2 then 0.12 else -0.1) * (1 - lunge) - 0.05 * over, if i > 1 then face * 0.13 else 0, lean + s - 0.27 * lunge)
+		a:bone("Neck" .. i, ((if i > 2 then 0.12 else -0.1) * (1 - lunge) - 0.05 * over) * out, if i > 1 then face * 0.13 * out else 0, (lean + s - 0.27 * lunge) * out)
 	end
 	a:bone("Head", -0.15 + 0.25 * startled + 0.2 * ouch, face * 0.45, 0.1 * sin(w))
 	a:bone("Jaw", -0.12 - 0.6 * startled - 0.75 * hill(bite, -0.08, 0, 0.04, 0.09) - 0.7 * ouch)
@@ -262,7 +262,7 @@ function jugs.pose(c: any, dt: number)
 	a:bone("HoodR", 0, 1.25 * (1 - hood))
 	lids(a, if startled > 0.3 or ouch > 0.3 then 0 else blink(c.t, 1))
 	local tip = rim[SHOW[n][3]] * CF(0, (mix(-6.5, -1.2, tipOut) + 0.6 * ouch * abs(sin(bite * 30))) * K, 0)
-	a:fly("Tip", tip * A(0, 0, 0.16 * sin(w * 1.3) + 0.35 * ouch * sin(q * 32)))
+	a:fly("Tip", (if z > 0.12 then AWAY else tip) * A(0, 0, 0.16 * sin(w * 1.3) + 0.35 * ouch * sin(q * 32)))
 	a:bone("Tip2", 0.1 * sin(q * 9), 0, 0.35 * sin(w * 1.3 - 0.9) + 0.25 * sin(c.t * 38) * (0.4 + ouch))
 	if bite > 0 and once(c, "chomp") then
 		Roadside.sound("chomp", 1.4, 0.7, c.near)
@@ -279,15 +279,15 @@ end
 -- Верблюжонок распластался и держится всеми ногами; рядом с санями ковёр крутит петлю. Понравилось: встал и правит стоя.
 -- От хранителя ковёр сворачивается в рулон вместе с хозяином, наружу торчит голова.
 local SNIFF, TAKE, LOOP, STAND = 0.0, 0.26, 0.95, 1.65
-local carpet = { id = "carpet", cast = { "arrive_camel" }, tall = 2.7, aside = 30, quiet = { 1.45, -0.05 }, room = { 66, 80 } }
+local carpet = { id = "carpet", cast = { "arrive_camel" }, tall = 3.4, aside = 33, broad = 22, quiet = { 1.45, -0.05 }, room = { 66, 80 } }
 function carpet.set(c: any)
 	local a = c.cast[1]
-	a.d, a.x, a.run, a.y, a.high = c.d - 58, c.x, 0, 0, 0
+	a.d, a.x, a.run, a.y, a.high = c.d - 60, c.x, 0, 0, 0
 end
 function carpet.pose(c: any, dt: number)
 	local a = c.cast[1]
 	local K = a.k
-	if c.q < 0 and a.d - c.s.d < 1.8 * c.v then
+	if c.q < 0 and a.d - c.s.d < 1.45 * c.v then
 		c.q = 0
 		Roadside.sound("sparkle", 0.9, 0.5, c.near)
 	end
@@ -297,7 +297,7 @@ function carpet.pose(c: any, dt: number)
 		c.scare = q
 	end
 	local z = if c.scare then q - c.scare else -1
-	local full = clamp(0.74 * c.v, 30, 68)
+	local full = clamp(0.62 * c.v, 26, 58)
 	if z > 0 then
 		a.run *= exp(-dt * 4)
 		if a.run < 1.5 then

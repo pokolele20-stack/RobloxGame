@@ -372,6 +372,27 @@
 ],
 "id": 98958273415442
 },
+"arrive_chip:normal": {
+"colors": [
+"E88A34",
+"5A2A1E",
+"FFF2D6",
+"3A1A20",
+"F2B45A",
+"C97A2E",
+"6A3DF0",
+"A98AFF",
+"FFE03A",
+"3AE0C0",
+"FFFFFF",
+"FF5A5A",
+"3A7A3A",
+"FFFFFF",
+"160F22",
+"FFFFFF"
+],
+"id": 89042907460181
+},
 "arrive_calf:normal": {
 "colors": [
 "7A4630",
@@ -1006,6 +1027,29 @@
 "F58CF2"
 ],
 "id": 88117334729553
+},
+"arrive_duck:normal": {
+"colors": [
+"FFE03A",
+"F5A81C",
+"FFF6B0",
+"FF7A1E",
+"D2521A",
+"8A2440",
+"25B7C9",
+"127A94",
+"FFFFFF",
+"8A4A2A",
+"5A2C1E",
+"E8C49A",
+"FFF4F8",
+"FFB8D4",
+"2A5AC8",
+"FFFFFF",
+"160F22",
+"FFFFFF"
+],
+"id": 76557707094618
 },
 "giant_crab:normal": {
 "colors": [
@@ -2862,6 +2906,27 @@
 ],
 "id": 113927237465586
 },
+"arrive_lemur:normal": {
+"colors": [
+"5B6A8C",
+"2C2F4E",
+"FFF6EA",
+"FFFFFF",
+"1FC7B6",
+"0F8A8A",
+"FFD23F",
+"F08F1F",
+"8FE9FF",
+"4FB8EE",
+"E8FCFF",
+"2A1A2C",
+"FF9D1E",
+"FFFFFF",
+"160F22",
+"FFFFFF"
+],
+"id": 118568815412833
+},
 "giant_worm:normal": {
 "colors": [
 "8A4FB0",
@@ -3739,16 +3804,16 @@
 "A83A2A",
 "F2742E",
 "2C1A52",
-"6FDCFF",
-"3F8FE0",
-"D6FBFF",
+"EAFCFF",
+"A8D8F4",
+"FFFFFF",
 "7A1F4E",
 "FF7AC2",
 "FFFFFF",
 "160F22",
 "FFFFFF"
 ],
-"id": 129695319384026
+"id": 111414415381964
 },
 "bo_finch:normal": {
 "colors": [
@@ -3764,11 +3829,11 @@
 },
 "arrive_cobra:normal": {
 "colors": [
-"1FC27A",
-"0F7A5A",
+"F0408A",
+"A81E62",
 "FFE9B0",
 "F0BF62",
-"FF5A3A",
+"FFD23F",
 "E2413E",
 "2F6FD8",
 "1F3F96",
@@ -3781,7 +3846,7 @@
 "160F22",
 "FFFFFF"
 ],
-"id": 94426596540438
+"id": 87948739599499
 },
 "candy_kraken:normal": {
 "colors": [

@@ -2,16 +2,16 @@
  "id": "arrive_bat",
  "skin": true,
  "assetId": 87112503741301,
- "mark": "28737ed4f997",
+ "mark": "d181482683e7",
  "tris": 3318,
  "size": [
-  37.12,
-  17.8,
+  28.12,
+  14.07,
   34.67
  ],
  "core": [
   2.9,
-  17.8,
+  14.07,
   2.85
  ],
  "gait": null,
@@ -159,9 +159,9 @@
   "Wing": "#a83a2a",
   "WingL": "#f2742e",
   "Nose": "#2c1a52",
-  "Gem": "#6fdcff",
-  "GemD": "#3f8fe0",
-  "GemL": "#d6fbff",
+  "Gem": "#eafcff",
+  "GemD": "#a8d8f4",
+  "GemL": "#ffffff",
   "Mouth": "#7a1f4e",
   "Iris": "#ff7ac2",
   "White": "#ffffff",
