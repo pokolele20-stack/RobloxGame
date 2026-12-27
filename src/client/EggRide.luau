@@ -633,6 +633,7 @@ end
 -- Ноги на санях. Для ловли над головой вскакивает на уступ задка, для хвата одна остаётся на уступе, другая упирается в борт.
 local function stand(m: Me, root: CFrame)
 	local c, side = m.c, -m.side
+	local loose = false -- эта стопа только идёт к опоре, тело к ней пока не тянется
 	local function put(limb: string, key: string, at: Vector3, soft: number, lift: number?, up: Vector3?)
 		local own_ = string.find(key, "^prop") or string.find(key, "^hook") -- hook: зацепился носком, колену можно быть по любую сторону
 		if not c.pal.knees and string.sub(key, 1, 3) == "far" and (key ~= "far0.3" or m.mode ~= "grab" and m.mode ~= "catch") then
@@ -648,7 +649,7 @@ local function stand(m: Me, root: CFrame)
 			local face_ = m.berth.sole and m.berth.sole[key]
 			up = if face_ and (m.mode == "roll" or m.mode == "grab") then over(s_, face_.Unit) else up
 		end
-		Kit.hold(c, limb, key, (if key == "perch" and m.deck then m.deck else root) * at, { up = root:VectorToWorldSpace(up or V3(0, 1, 0)), soft = soft, lift = lift, free = key == "lift" and m.mode == "catch", out = string.find(key, "prop", 1, true) == 1 })
+		Kit.hold(c, limb, key, (if key == "perch" and m.deck then m.deck else root) * at, { up = root:VectorToWorldSpace(up or V3(0, 1, 0)), soft = soft, lift = lift, free = loose or key == "lift" and m.mode == "catch", out = string.find(key, "prop", 1, true) == 1 })
 	end
 	if not c.pal.knees and (m.how == 2 or m.how == 3) and (m.mode == "air" or m.mode == "catch") then
 		return -- R6 складывается пополам и поддаёт ногой сидя
@@ -656,8 +657,11 @@ local function stand(m: Me, root: CFrame)
 	if propped(m, if m.mode == "roll" or m.mode == "grab" then side else -m.way, put) then
 		return
 	end
+	local last = if m.how == 1 then 0.94 elseif m.how == 2 then 1 else 0.92
 	local perch = m.berth and c.pal.knees and m.berth.perch
-	if perch and (m.mode == "hold" or m.mode == "grab" or (m.mode == "air" or m.mode == "catch") and (m.how < 4 or m.mode == "catch" and m.t > 1)) then
+	local rise = m.berth and m.berth.rise -- этим встаёт на уступ, по бокам упирается только сидя
+	local late = if rise then 0.2 else 0.35 -- вторая стопа ждёт, пока таз опустится
+	if perch and (m.mode == "hold" or m.mode == "grab" or m.mode == "air" and m.how < 4 and (not rise or m.arc <= 0.42) or m.mode == "catch" and (if m.how == 4 then m.t > 1 else not rise or m.t >= last + late)) then
 		-- Под этим местом саней нет: стоит и сидит, упираясь стопами в две дуги по бокам.
 		for i, limb in { "LF", "RF" } do
 			if not (m.how == 3 and (i == 1) == (m.way > 0) and (m.mode == "air" and m.arc > 0.72 or m.mode == "catch" and m.t < 0.5)) then
@@ -666,8 +670,6 @@ local function stand(m: Me, root: CFrame)
 		end
 		return
 	end
-	local last = if m.how == 1 then 0.94 elseif m.how == 2 then 1 else 0.92
-	local late = if m.how == 2 then 0.34 elseif m.how == 3 then 0.35 else 0.17 -- вторая стопа ждёт, пока таз опустится
 	if m.how < 4 and (m.mode == "air" and m.arc > 0.42 or m.mode == "catch" and m.t < last + late) then
 		for i, limb in { "LF", "RF" } do
 			local knee = m.how == 3 and (i == 1) == (m.way > 0) and (m.mode == "air" and m.arc > 0.72 or m.mode == "catch" and m.t < 0.5) -- этим коленом он отбивает
@@ -684,6 +686,12 @@ local function stand(m: Me, root: CFrame)
 				end
 				if not c.pal.knees and m.mode == "catch" and m.t > 0.34 and not aside then
 					continue -- прямые ноги врозь не достанут до уступа обе: стоит на одной
+				end
+				if perch and up and m.mode == "catch" then
+					loose = true
+					put(limb, "perch", V3((i * 2 - 3) * perch.X, perch.Y, perch.Z), 0.25, 0.35)
+					loose = false
+					continue
 				end
 				put(limb, if up then "lift" elseif aside then "aside" else "step", V3(x, m.nest[3] + (if up then 0.55 else 0), m.nest[4] - (if up then 0.7 else 0)), if up then 0.14 elseif aside then 0.17 else 0.25, if aside then 0.28 else 0.15)
 			end

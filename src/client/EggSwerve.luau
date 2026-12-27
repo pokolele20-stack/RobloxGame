@@ -3,7 +3,7 @@
 -- Посчитано по сеткам саней и записи движения (docs/egg3.md, раздел «Картинка»); у грибных саней и саней йети по одной опоре поправлено по кадрам.
 -- false: не достаёт, нога или рука на весу. Оси сиденья, яйцо слева от друга: минус X наружу. grab и reach идут по ключам времени из EggRide.berth.
 local V3 = Vector3.new
-export type Swerve = { grab: { Vector3 }, reach: { Vector3 }, foot: { [string]: Vector3 | false }, foot4: { [string]: Vector3 | false }, post: Vector3 | false, post4: Vector3 | false, bend: { Bend }?, early: number?, home: number?, lump: Vector3?, lift: number?, sole: { [string]: Vector3 }?, prop: { Prop }?, prop4: { Prop }?, perch: Vector3?, aside: number? } -- lump: пышная кочка на задке, |x|, y, z: её обходит локоть; sole: куда смотрит борт под этой стопой, perch: дуга, на которой стоит, когда саней под ним нет, aside: на сколько переступает под яйцом
+export type Swerve = { grab: { Vector3 }, reach: { Vector3 }, foot: { [string]: Vector3 | false }, foot4: { [string]: Vector3 | false }, post: Vector3 | false, post4: Vector3 | false, bend: { Bend }?, early: number?, home: number?, lump: Vector3?, lift: number?, sole: { [string]: Vector3 }?, prop: { Prop }?, prop4: { Prop }?, perch: Vector3?, aside: number?, rise: boolean? } -- lump: пышная кочка на задке, |x|, y, z: её обходит локоть; sole: куда смотрит борт под этой стопой, perch: дуга, на которой стоит, когда саней под ним нет, aside: на сколько переступает под яйцом, rise: ловит стоя на уступе
 -- Мелкие поправки по кадрам: сцена, с какой по какую секунду, что (near: сторона, с которой висит, far: другая, leg или arm, body) и насколько: бедро или плечо вперёд, колено или локоть, наружу. У тела вбок, вверх, вдоль.
 -- early: когда ближняя нога в ловле шагает на уступ, lift: насколько она поднята, пока идёт над углом.
 export type Bend = { any }
@@ -114,6 +114,7 @@ local all: { [string]: Swerve } = {
 		bend = { { "air3", 1.45, 9, "body", "", 0, 0.45, 0 }, { "catch3", -1, 0.1, "body", "", 0, 0.3, 0 }, { "grab", -1, 0.4, "body", "", 0.32, 0, -0.1 }, { "roll", 3.27, 3.57, "near", "leg", 0.6, 0, 0 }, { "grab", 0.31, 0.57, "near", "leg", -0.6, 0.3, 0 }, { "grab", 0.04, 0.33, "far", "leg", 0.3, 0, 0 }, { "grab", 0.54, 1, "far", "leg", 0.9, 0, 0 }, { "grab", 0.9, 1.26, "far", "leg", 0.3, 0, 0 } },
 		lump = V3(1.15, 1.4, 1.25),
 		perch = V3(1.9, -2.3, 0.75),
+		rise = true,
 		prop = { { "near", -2.1, -1.07, V3(-2.36, -3.97, -0.96), V3(-0.71, 0.15, 0.69), 0.14 }, { "far", -1.42, -0.67, V3(-2.06, -3.91, 0.08), V3(-0.85, 0.32, 0.43), 0.26 }, { "near", -1.02, 0.4, V3(-2.88, -4.65, -0.9), V3(-0.7, 0, 0.71), 0.26 }, { "far", 0.05, 0.66, V3(-2.06, -3.91, 0.08), V3(-0.85, 0.32, 0.43), 0.26 }, { "near", 0.31, 1.36, V3(-2.06, -3.91, 0.08), V3(-0.85, 0.32, 0.43), 0.26, 2 }, { "far", 1.01, 1.5, V3(-1.01, -2.91, 1.12), V3(0.66, 0.46, -0.59), 0.26 } },
 		prop4 = { { "near", -0.32, 1.04, V3(-2.36, -3.85, -1.03), V3(-0.7, 0.33, 0.63), 0.26 }, { "far", 0.69, 1.95, V3(0.21, -2.63, 1.05), V3(0, 0, -1), 0.26 } },
 	},

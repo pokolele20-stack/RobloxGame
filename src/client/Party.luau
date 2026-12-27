@@ -220,7 +220,7 @@ end
 -- Украшения, которые висят там, где друг держит горячее яйцо: на это время они отплывают в сторону.
 local ASIDE: { [string]: { [string]: Vector3 } } = {
 	sled_aurora = { SpinStar = Vector3.new(0, 0.4, 2.6) }, sled_crystal = { LampHeart = Vector3.new(0, 0.5, -1.4), SpinHalo = Vector3.new(0, 0, -0.9) }, sled_comet = { SpinRing = Vector3.new(0, -1.5, -2.1) },
-	sled_moss = { LampB = Vector3.new(2.2, 0.2, -2.3) }, sled_candy = { LampCloud = Vector3.new(-1.2, 0, 0) }, sled_yeti = { SpinFlake = Vector3.new(0, 0, -0.4) },
+	sled_moss = { LampB = Vector3.new(2.2, 0.2, -2.3) }, sled_candy = { LampCloud = Vector3.new(-1.2, 0, 0) }, sled_yeti = { SpinFlake = Vector3.new(0, 0, -0.4), LampR = Vector3.new(-0.35, 0, -0.45), LampL = Vector3.new(0.35, 0, -0.45) },
 }
 -- Подвижное на санях: флаги и фонари качаются пружиной, колёса крутятся, пламя дрожит.
 function Party.swing(self: any, dt: number, vx: number, v: number)
