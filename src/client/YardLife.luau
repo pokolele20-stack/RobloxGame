@@ -294,7 +294,7 @@ export type Pet = {
 	hold: { t: number, path: (number) -> Acting.Place, moves: { any }, out: number?, keep: boolean, long: number, mood: string }?,
 	gaze: Vector3?, owed: number, from: { [string]: CFrame }?, melt: number, soft: number, way: string, limb: { any }, bent: { CFrame }, -- from: прежняя поза, из неё перетекает за soft секунд
 }
-export type Yard = { base: CFrame, plot: number, pets: { Pet }, by: { [string]: Pet }, cue: (string, Pet, number) -> () }
+export type Yard = { base: CFrame, plot: number, pets: { Pet }, by: { [string]: Pet }, cue: (string, Pet, number) -> (), foot: ((CFrame, string, number) -> ())? }
 
 local paths: { [string]: (number) -> Acting.Place } = {}
 local lists: { [string]: { any } } = {}
@@ -326,6 +326,12 @@ function Life.new(yard: Yard, one: { role: string, s: string, m: string, g: stri
 	end
 	local pet: Pet = { role = role, s = one.s, rig = rig, act = act, path = paths[role], moves = lists[role], c = -1, at = CFrame.identity, busy = false, hold = nil, gaze = nil, owed = 0, from = nil, melt = 0, soft = 0.45, way = "", limb = limb, bent = {} }
 	act.moves = pet.moves
+	act.onFoot = function(name: string, p: Vector3)
+		if yard.foot and not (name == "LegFL" or name == "LegFR") then -- задняя ступает в след передней
+			local look = pet.at.LookVector
+			yard.foot(act.base * CF(p.X, Rules.high(p.X, p.Z) - Rules.FLOOR, p.Z) * CFrame.lookAt(Vector3.zero, (act.base:VectorToObjectSpace(look * V3(1, 0, 1)))), role, pet.rig.height)
+		end
+	end
 	-- Двор тесный, бегут не во всю силу: волк перебирает чаще, мелкий дольше висит в прыжке.
 	local body: any = rig.anim.b or Beast.ready(rig)
 	local bound = BOUND[role]

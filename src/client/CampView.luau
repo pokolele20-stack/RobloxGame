@@ -314,7 +314,7 @@ function Camp.build()
 		local id = if rand() < 0.5 then "snow_bit1" else "snow_bit2"
 		local x, z = side * (104 + rand() * 60), 290 - rand() * 420
 		if clear(x, z, 3) then
-			Rig.static(id, Rig.tall(id) * (0.8 + rand() * 0.8), CFrame.new(x, 0, z) * CFrame.Angles(0, rand() * 6.28, 0), nil, wood(x, z, 2))
+			Rig.static(id, Rig.tall(id) * (0.8 + rand() * 0.8), CFrame.new(x, 0, z) * CFrame.Angles(0, rand() * 6.28, 0), nil, wood(x, z, 7))
 		end
 	end
 	-- Свободная площадка не пустует: рама и деревья, пока не придёт хозяин.
@@ -672,12 +672,15 @@ local function makePlot(player: Player, key: string, old: { Runner }?): Plot
 		goes.TextScaled = true
 		plot.goes = goes
 	end
-	-- Доска с именем хозяина на столбах позади зверей.
+	-- Доска с именем хозяина на столбах позади зверей. Отдельной моделью: поглаживание во дворе убирает её из кадра.
+	local board = Instance.new("Model")
+	board.Name, board.Parent = "Board", f
+	Yard.boards[player] = board
 	for side = -1, 1, 2 do
-		firm(Make.part(Vector3.new(1.6, 30, 1.6), base * CFrame.new(side * 15, 15, 39), WOOD, f))
+		firm(Make.part(Vector3.new(1.6, 30, 1.6), base * CFrame.new(side * 15, 15, 39), WOOD, board))
 	end
-	Make.part(Vector3.new(40, 8, 0.8), base * CFrame.new(0, 26, 38), WOOD, f)
-	local face = Make.part(Vector3.new(38, 6.4, 0.6), base * CFrame.new(0, 26, 37.6), if own then Ui.C.red else Ui.C.blue, f)
+	Make.part(Vector3.new(40, 8, 0.8), base * CFrame.new(0, 26, 38), WOOD, board)
+	local face = Make.part(Vector3.new(38, 6.4, 0.6), base * CFrame.new(0, 26, 37.6), if own then Ui.C.red else Ui.C.blue, board)
 	local g = Ui.new("SurfaceGui", { Face = Enum.NormalId.Front, PixelsPerStud = 24, LightInfluence = 0.3, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud }, face)
 	local rebirths = (player:GetAttribute("Rebirths") :: number?) or 0
 	local name = Ui.text(g, (if player:GetAttribute("Pass_Vip") then "[VIP] " else "") .. player.DisplayName .. (if rebirths > 0 then `  ★{rebirths}` else ""), UDim2.fromScale(0.04, 0.06), UDim2.fromScale(0.92, 0.88), 120, { raw = true })

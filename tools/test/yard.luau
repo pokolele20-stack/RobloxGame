@@ -7,10 +7,10 @@ local function check(name, cond, extra)
 end
 local G = SSS.Server.Game
 local Net = require(RS.LihFolk.Net)
-local calls, sent = {}, {}
+local calls, sent, left = {}, {}, {}
 Net.Listen = function(name, spec) calls[name] = spec end
 Net.Handle = Net.Listen
-Net.Push = function(name) return { Fire = function(_, p, m) table.insert(sent, m) end, FireAll = function(_, m) table.insert(sent, m) end } end
+Net.Push = function(name) local to = if name == "Yard.Leave" then left else sent return { Fire = function(_, p, m) table.insert(to, m) end, FireAll = function(_, m) table.insert(to, m) end } end
 local P, Runs, Duels, Drill = require(G.Profile), require(G.Runs), require(G.Duels), require(G.Drill)
 local Rules, Plots = require(RS.Shared.Yard), require(RS.Shared.Plots)
 local Yard = require(G.Yard)
@@ -24,9 +24,10 @@ end
 local people = {}
 local function person(id, plot)
 	local me = { UserId = id, DisplayName = "P" .. id, Parent = true, attrs = { Plot = plot }, SetAttribute = function(s, k, v) s.attrs[k] = v end, GetAttribute = function(s, k) return s.attrs[k] end }
-	people[me] = { at = Vector3.zero, data = { Intro = true, Settings = {} } }
+	people[me] = { at = Vector3.zero, data = { Intro = true, Settings = {}, Met = {} } }
 	return me
 end
+P.changed = function() end
 P.get = function(p) return people[p] and people[p].data end
 Runs.where = function(p) return people[p].d end
 Duels.busy = function(p) return people[p].duel or false end
@@ -60,19 +61,34 @@ local function to(role, c, dx) local x, z = Rules.place(role, c) people[b].at = 
 local function set(c) a.attrs.Yard = Rules.go(1, c, clock) end
 set(2) local x, z = to("chief", 2, 8)
 check("часы ставятся", math.abs((Rules.clock(1, a.attrs.Yard, clock)) - 2) < 0.01)
-pet(b, 1, "chief", x, z, 1) check("чужого вожака погладил", #sent == 1 and sent[1].owner == 1 and sent[1].by == 2)
+pet(b, 1, "chief", 1, x, z, 1) check("чужого вожака погладил", #sent == 1 and sent[1].owner == 1 and sent[1].by == 2)
 local c, held = Rules.clock(1, a.attrs.Yard, clock) check("двор замер", held and math.abs(c - 2) < 0.01, a.attrs.Yard)
-pet(b, 1, "guard", x, z, 1) check("второй раз сразу нельзя", #sent == 1)
-pass(Rules.TURN + Rules.TIME.chief + 0.5)
+pet(b, 1, "guard", 1, x, z, 1) check("второй раз сразу нельзя", #sent == 1)
+pass(Rules.TURN + Rules.TIME.chief[1] + 0.5)
 c, held = Rules.clock(1, a.attrs.Yard, clock) check("пошёл с того же места", not held and math.abs(c - 2) < 0.6, c)
-set(2) to("chief", 2, 40) pet(b, 1, "chief", x, z, 1) check("издалека нельзя", #sent == 1)
-set(24) x, z = to("chief", 24, 5) pet(b, 1, "chief", x, z, 1) check("на бегу нельзя", #sent == 1)
-set(2) x, z = to("chief", 2, 8) pet(b, 1, "chief", x + 30, z, 1) check("чужое место сцены не принимается", #sent == 1)
-b.attrs.Running = true pet(b, 1, "chief", x, z, 1) check("в заезде нельзя", #sent == 1) b.attrs.Running = nil
-people[b].duel = true pet(b, 1, "chief", x, z, 1) check("в гонке вдвоём нельзя", #sent == 1) people[b].duel = nil
-b.attrs.Snowman = 5 pet(b, 1, "chief", x, z, 1) check("снеговиком нельзя", #sent == 1) b.attrs.Snowman = nil
-a.attrs.Home = "frost_jerboa:normal:10" pet(b, 1, "chief", x, z, 1) check("кого нет дома, того не погладишь", #sent == 1)
-a.attrs.Home = "storm_wolf:normal:10" pet(b, 1, "nobody", x, z, 1) pet(b, 77, "chief", x, z, 1) check("чужие имена не роняют сервер", #sent == 1)
-pet(b, 1, "chief", x, z, 1) check("а теперь можно", #sent == 2)
+set(2) to("chief", 2, 40) pet(b, 1, "chief", 1, x, z, 1) check("издалека нельзя", #sent == 1)
+set(24) x, z = to("chief", 24, 5) pet(b, 1, "chief", 1, x, z, 1) check("на бегу нельзя", #sent == 1)
+set(2) x, z = to("chief", 2, 8) pet(b, 1, "chief", 1, x + 30, z, 1) check("чужое место сцены не принимается", #sent == 1)
+b.attrs.Running = true pet(b, 1, "chief", 1, x, z, 1) check("в заезде нельзя", #sent == 1) b.attrs.Running = nil
+people[b].duel = true pet(b, 1, "chief", 1, x, z, 1) check("в гонке вдвоём нельзя", #sent == 1) people[b].duel = nil
+b.attrs.Snowman = 5 pet(b, 1, "chief", 1, x, z, 1) check("снеговиком нельзя", #sent == 1) b.attrs.Snowman = nil
+a.attrs.Home = "frost_jerboa:normal:10" pet(b, 1, "chief", 1, x, z, 1) check("кого нет дома, того не погладишь", #sent == 1)
+a.attrs.Home = "storm_wolf:normal:10" pet(b, 1, "nobody", 1, x, z, 1) pet(b, 77, "chief", 1, x, z, 1) check("чужие имена не роняют сервер", #sent == 1)
+pet(b, 1, "chief", 1, x, z, 1) check("а теперь можно", #sent == 2)
+-- Знакомство и уход посреди сцены
+pass(30)
+check("досмотрел до конца: знакомы", people[b].data.Met.storm_wolf == true)
+pet(b, 1, "chief", 9, x, z, 1) check("сцены с таким номером нет", #sent == 2)
+local gone = calls["Yard.Leave"].handler
+gone(b) check("уход без поглаживания ничего не делает", #left == 0)
+people[b].data.Met = {}
+set(2) pet(b, 1, "chief", 1, x, z, 1) pass(2) gone(b)
+check("ушёл сразу: остальным сказали, встреча не засчитана", #sent == 3 and #left == 1 and left[1].owner == 1 and not people[b].data.Met.storm_wolf)
+c, held = Rules.clock(1, a.attrs.Yard, clock) check("зверь ещё встаёт", held)
+pass(Rules.RISE + 0.1) c, held = Rules.clock(1, a.attrs.Yard, clock) check("и двор живёт дальше", not held and math.abs(c - 2) < 0.3, c)
+pet(b, 1, "chief", 2, x, z, 1) check("после ухода рука свободна", #sent == 4 and sent[4].n == 2)
+pass(4) gone(b) check("посмотрел больше половины: знакомы", people[b].data.Met.storm_wolf == true)
+pass(30) c, held = Rules.clock(1, a.attrs.Yard, clock) check("старая остановка новую не держит", not held)
+check("ступень двора растёт", Rules.level(1, 0) == 1 and Rules.level(2, 0) == 1 and Rules.level(3, 0) == 2 and Rules.level(1, 1) == 2 and Rules.level(6, 0) == 3 and Rules.level(1, 3) == 3)
 print(table.concat(log, "\n")) print("провалов " .. fails)
 return fails

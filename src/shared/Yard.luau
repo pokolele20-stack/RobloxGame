@@ -13,9 +13,10 @@ Yard.RISE = 1.5 -- гость ушёл посреди сцены: столько
 Yard.TURN = 1.6 -- до него зверь поворачивается к гостю
 Yard.HILL = { x = 20, z = 94, r = 11.5, flat = 5, h = 2.8 } -- горка: ровный верх и пологие бока
 
-Yard.THINGS = {
-	yard_den = { -22, 96, 0 }, campfire = { 23, 60, 0 }, yard_bowl = { -31, 62, -math.pi / 2 }, yard_mound = { 20, 94, 0 },
-} :: { [string]: { number } }
+-- Ступень двора: новичок, обжитой, богатый. Растёт от открытых миров и перерождений.
+function Yard.level(worlds: number, stars: number): number
+	return if worlds >= 6 or stars >= 3 then 3 elseif worlds >= 3 or stars >= 1 then 2 else 1
+end
 
 export type Stop = { [any]: any } -- { секунда, x, z, как пришёл, yaw = куда смотрит (0 на дорогу) }, см. Acting.path
 export type Role = { stops: { Stop }, still: { { number } } } -- still: когда стоит на месте и его можно погладить

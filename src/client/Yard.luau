@@ -1,5 +1,5 @@
 --!strict
--- Двор за площадкой: логово, огонь, горка, кормушка, забор, флажки открытых миров. Живут в нём питомцы не из упряжки (YardLife), их можно погладить (Cuddle).
+-- Двор за площадкой (сам двор строит YardLand). Живут в нём питомцы не из упряжки (YardLife), их можно погладить (Cuddle).
 -- Строится по одной вещи за кадр. Далёкое и невидимое не считается.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -15,6 +15,7 @@ local Env = require(script.Parent.Env)
 local Fx = require(script.Parent.Fx)
 local Hud = require(script.Parent.Hud)
 local L = require(script.Parent.L10n)
+local Land = require(script.Parent.YardLand)
 local Life = require(script.Parent.YardLife)
 local Make = require(script.Parent.Make)
 local Rig = require(script.Parent.Rig)
@@ -32,8 +33,8 @@ folder.Name = "Yards"
 
 type Scene = { cuddle: Cuddle.Scene, pet: Life.Pet, char: Model, parts: { any }, mine: boolean, double: Double.Double? } -- double: пока игрок в сцене
 type Item = {
-	base: CFrame, plot: number, player: any, folder: Folder, key: string, home: string, pets: { Life.Pet }, by: { [string]: Life.Pet }, todo: { () -> () }, cue: (string, Life.Pet, number) -> (),
-	ball: BasePart?, roll: CFrame, spot: Vector3?, flags: { { part: BasePart, at: CFrame, seed: number } }, dig: ParticleEmitter?, pines: { { at: Vector3, high: number } }, digOff: number,
+	base: CFrame, plot: number, player: any, folder: Folder, key: string, home: string, pets: { Life.Pet }, by: { [string]: Life.Pet }, todo: { () -> () }, cue: (string, Life.Pet, number) -> (), foot: ((CFrame, string, number) -> ())?,
+	ball: BasePart?, roll: CFrame, spot: Vector3?, flags: { { part: BasePart, at: CFrame, seed: number } }, dig: ParticleEmitter?, wheel: { part: BasePart, at: CFrame, turn: number, speed: number }?, pines: { { at: Vector3, high: number } }, digOff: number,
 	owed: number, scene: Scene?, stop: { at: number, till: number }?, turn: Vector3?, prompt: ProximityPrompt?, handle: Part?, near: string?, mark: string?, hello: boolean, guest: number?, -- guest: кто из других сейчас гладит
 }
 local yards: { [any]: Item } = {}
@@ -74,17 +75,6 @@ end
 local function c(hex: string): Color3
 	return Color3.fromHex(hex)
 end
-local WOOD, SNOW, PATH = c("5B4030"), c("E3EDF7"), c("CFDDEB")
-
-local function block(size: Vector3, at: CFrame, parent: Instance, round: boolean?)
-	local p = Make.part(if round then V3(size.Y, size.X, size.Z) else size, if round then at * A(0, 0, pi / 2) else at, WOOD, parent, nil, if round then Enum.PartType.Cylinder else nil)
-	p.Transparency, p.CanCollide, p.CastShadow = 1, true, false
-end
-local function disk(at: CFrame, wide: number, color: Color3, parent: Instance)
-	local p = Make.part(V3(0.3, wide, wide), at * A(0, 0, pi / 2), color, parent, nil, Enum.PartType.Cylinder)
-	p.CastShadow = false
-end
-
 -- Звук во дворе слышен рядом.
 local function hear(at: Vector3, name: string, pitch: number, loud: number)
 	local far = (Env.camera().CFrame.Position - at).Magnitude
@@ -147,116 +137,6 @@ local function cue(y: Item, name: string, pet: Life.Pet, k: number)
 	end
 end
 
----------------------------------------------------------------------------
--- Постройка
----------------------------------------------------------------------------
--- Куртина: гирлянда из флажков между столбами, по флажку на каждый открытый мир. Золотые звёзды: перерождения.
-local function garland(y: Item, f: Instance, worlds: number, stars: number)
-	local from, to, high = -34.5, 34.5, 17
-	for side = -1, 1, 2 do
-		block(V3(1.6, 20, 1.6), y.base * CF(side * 34.5, 10, 107), f)
-		Make.part(V3(1.1, high + 1.5, 1.1), y.base * CF(side * 34.5, (high + 1.5) / 2, 107), WOOD, f)
-	end
-	for i = 1, min(stars, 5) do
-		local ball = Make.part(V3(1.5, 1.5, 1.5), y.base * CF(-34.5, high + 0.6 + i * 1.35, 107), c("FFC94A"), f, nil, Enum.PartType.Ball)
-		ball.CastShadow = false
-	end
-	local function rope(u: number): Vector3
-		return V3(from + (to - from) * u, high - 4 * 4.2 * u * (1 - u), 107)
-	end
-	for i = 0, 7 do
-		local a, b = y.base * rope(i / 8), y.base * rope((i + 1) / 8)
-		Make.part(V3(0.18, 0.18, (b - a).Magnitude + 0.1), CFrame.lookAt((a + b) / 2, b), WOOD, f).CastShadow = false
-	end
-	for i = 1, worlds do
-		local u = (i - 0.5) / worlds
-		local at = y.base * CF(rope(u))
-		local cloth = Make.part(V3(2.6, 3.2, 0.16), at, Zones.list[i].edge, f)
-		cloth.CastShadow = false
-		table.insert(y.flags, { part = cloth, at = at, seed = i * 1.7 })
-	end
-end
-
-local function build(y: Item, worlds: number, stars: number)
-	local f, base = y.folder, y.base
-	local function add(fn: () -> ())
-		table.insert(y.todo, fn)
-	end
-	local function thing(id: string): (Model, CFrame)
-		local s = Rules.THINGS[id]
-		local at = base * CF(s[1], Rules.FLOOR, s[2]) * A(0, s[3], 0)
-		return Rig.static(id, nil, at, nil, f), at
-	end
-	add(function()
-		local ground = Make.part(V3(72, 0.9, 68), base * CF(0, 0, 74), SNOW, f)
-		ground.CanCollide = true
-		disk(base * CF(-4, 0.4, 63), 39, PATH, f)
-		disk(base * CF(-22, 0.38, 78), 15, PATH, f)
-	end)
-	add(function()
-		local _, at = thing("yard_den")
-		block(V3(20, 13, 17), at * CF(0, 6.5, 2), f)
-		block(V3(12, 7, 7), at * CF(0, 3.5, -8.5), f)
-		Make.emitter(Make.anchor(at * CF(5, 15, 6), f), { color = c("E9EEF5"), color2 = c("C9D3E0"), size = 1.8, life = 4, speed = 4, spread = 9, rate = 3, smoke = true, gravity = -1.2 })
-	end)
-	add(function()
-		thing("yard_mound")
-		local hill = Rules.HILL
-		for i = 1, 8 do -- гладкий склон из тонких кругов: ступень 0,35, взбегаешь не прыгая
-			local h = i * hill.h / 8
-			local r = hill.flat
-			while Rules.high(hill.x + r + 0.1, hill.z) - Rules.FLOOR > h - 0.17 do
-				r += 0.1
-			end
-			block(V3(r * 2, h, r * 2), base * CF(hill.x, Rules.FLOOR + h / 2, hill.z), f, true)
-		end
-	end)
-	add(function()
-		local s = Rules.THINGS.campfire
-		local at = base * CF(s[1], Rules.FLOOR, s[2])
-		Rig.static("campfire", 6.4, at, nil, f)
-		block(V3(6, 8, 6), at * CF(0, 4, 0), f, true)
-		Make.emitter(Make.anchor(at * CF(0, 2.6, 0), f), { color = c("FFB347"), color2 = c("FF5A1F"), size = 1, life = 1.3, speed = 7, spread = 22, rate = 9, gravity = -4 })
-	end)
-	add(function()
-		local _, at = thing("yard_bowl")
-		block(V3(10, 2.4, 4.4), at * CF(0, 1.2, 0), f)
-		if Rig.exists("yard_ball") then
-			y.ball = Rig.static("yard_ball", nil, base, nil, f):FindFirstChildWhichIsA("BasePart")
-		end
-		local spray = Make.emitter(Make.anchor(base * CF(0, 1, 60), f), { color = Color3.new(1, 1, 1), color2 = c("DCEBFA"), size = 0.75, life = 0.7, speed = 17, gravity = 42, spread = 20, rate = 46 })
-		spray.Enabled = false
-		y.dig = spray
-	end)
-	for side = -1, 1, 2 do
-		add(function()
-			for i = 0, 6 do
-				Rig.static("yard_rail", nil, base * CF(side * 35.6, 0, 43.8 + i * 9.7) * A(0, pi / 2, 0), nil, f)
-			end
-			block(V3(1.2, 5, 68), base * CF(side * 35.6, 2.5, 74), f)
-			Rig.static("lantern", 9, base * CF(side * 32, Rules.FLOOR, 43) * A(0, if side > 0 then pi / 2 else -pi / 2, 0), nil, f)
-		end)
-	end
-	add(function()
-		for i = 0, 6 do
-			Rig.static("yard_rail", nil, base * CF(-29.5 + i * 9.83, 0, 107.6), nil, f)
-		end
-		block(V3(72, 5, 1.2), base * CF(0, 2.5, 107.6), f)
-	end)
-	for i, p in { { 31, 77, 0.62, "snow_c" }, { 31.5, 45.5 + 8, 0.5, "snow_a" }, { -32, 78, 0.5, "snow_a" }, { 2, 102, 0.66, "snow_a" } } :: { { any } } do
-		add(function()
-			local at = base * CF(p[1], Rules.FLOOR - 0.2, p[2]) * A(0, i * 2.1, 0)
-			local high = Rig.tall(p[4]) * p[3]
-			Alive.add(Rig.static(p[4], high, at, nil, f))
-			block(V3(3, high, 3), at * CF(0, high / 2, 0), f, true)
-			y.pines[i] = { at = at.Position, high = high }
-		end)
-	end
-	add(function()
-		garland(y, f, worlds, stars)
-	end)
-end
-
 local function drop(y: Item)
 	for _, pet in y.pets do
 		pet.rig:destroy()
@@ -288,8 +168,8 @@ local function turned(yaw: number, v: Vector3): Vector3
 	return A(0, yaw, 0) * v
 end
 
--- Что попадёт за головы. Столбы и доска с именем режут кадр, логово, огонь и ёлки его украшают: x, полуширина, z.
-local UGLY = { V3(-15, 1.6, 39), V3(15, 1.6, 39), V3(0, 20, 38), V3(-34.5, 1.2, 107), V3(34.5, 1.2, 107), V3(-32, 1, 43), V3(32, 1, 43) }
+-- Что попадёт за головы. Доску с именем на столбах сцена убирает из кадра сама (board), прочие столбы режут кадр, логово, огонь и ёлки его украшают: x, полуширина, z.
+local UGLY = { V3(-34.5, 1.2, 107), V3(34.5, 1.2, 107), V3(-32, 1, 43), V3(32, 1, 43) }
 local NICE = { V3(-22, 10, 96), V3(23, 4, 60), V3(20, 8, 94) }
 -- Насколько плох или хорош фон у взгляда: ближе двенадцати за головой столбам и забору не место.
 local function backdrop(y: Item, eye: Vector3, see: Vector3, fov: number): number
@@ -302,7 +182,9 @@ local function backdrop(y: Item, eye: Vector3, see: Vector3, fov: number): numbe
 	end
 	for _, p in UGLY do
 		local deep, side = off(p)
-		if deep > -far * 0.8 then
+		if deep < 0 and deep > -far and side < 1.1 then -- между камерой и сценой столбу не место вовсе
+			cost += 12
+		elseif deep >= 0 then
 			cost += 9 * max(0, 1 - side) * (if deep < 12 then 1 else max(0, 1 - (deep - 12) / 26))
 		end
 	end
@@ -320,14 +202,14 @@ local function backdrop(y: Item, eye: Vector3, see: Vector3, fov: number): numbe
 		end
 	end
 	local back = see + way * 12
-	return cost + max(0, abs(back.X) - 34, back.Z - 106, 42 - back.Z) * 0.7
+	return cost + max(0, abs(back.X) - 34, back.Z - 106) * 0.7 + max(0, 34 - back.Z) * 0.3
 end
 
 -- Куда повернуть сцену: игрок остаётся со своей стороны, камера и его путь не задевают ни построек, ни соседей, фон за головами чистый.
 local function choose(y: Item, pet: Life.Pet, way: Cuddle.Way, me: Vector3): CFrame
 	local here = y.base:PointToObjectSpace(pet.at.Position)
 	local to = (y.base:PointToObjectSpace(me) - here) * V3(1, 0, 1)
-	local spot = way.spot * V3(1, 0, 1)
+	local spot = V3(way.spot.X, 0, way.spot.Y)
 	local first = math.atan2(-to.X, -to.Z) - math.atan2(-spot.X, -spot.Z)
 	local walls: { Vector3 } = { V3(-22, 14, 97), V3(20, 9, 94), V3(23, 4, 60), V3(-31, 5, 62) } -- x, радиус, z
 	for _, p in y.pines do
@@ -345,7 +227,7 @@ local function choose(y: Item, pet: Life.Pet, way: Cuddle.Way, me: Vector3): CFr
 	local best, most = first, math.huge
 	for i = 0, 22 do
 		local turn = first + (if i % 2 == 0 then 1 else -1) * ((i + 1) // 2) * 0.2
-		local cost = abs(turn - first) * 2.5
+		local cost = abs(turn - first) * (if way.long > 6 then 4 else 12) -- короткую встречу не растягивают обходом вокруг зверя
 		local function check(p: Vector3, room: number, k: number)
 			for _, w in walls do
 				local far = V3(p.X - w.X, 0, p.Z - w.Z).Magnitude
@@ -357,7 +239,7 @@ local function choose(y: Item, pet: Life.Pet, way: Cuddle.Way, me: Vector3): CFr
 			check(eye, 1.5, 3)
 			check(eye:Lerp(see, 0.35), 0.5, 2)
 			check(eye:Lerp(see, 0.7), 0.3, 1)
-			cost += backdrop(y, eye, see, k[8]) / #(way.cam :: any) * 3
+			cost += backdrop(y, eye, see, k[8]) / #(way.cam :: any) * (if way.long > 6 then 3 else 1.5)
 		end
 		check(here + turned(turn, spot), 2, 3)
 		if cost < most then
@@ -447,6 +329,19 @@ local function clockOf(y: Item): (number, boolean)
 	return clock, held
 end
 
+-- Доска с именем стоит между настилом и двором, на полкадра. Пока я глажу, её не видно.
+Yard.boards = {} :: { [any]: Model }
+local function board(y: Item, on: boolean)
+	local model = Yard.boards[y.player]
+	for _, o in if model then model:GetDescendants() else {} do
+		if o:IsA("BasePart") then
+			o.LocalTransparencyModifier = if on then 0 else 1
+		elseif o:IsA("SurfaceGui") then
+			o.Enabled = on
+		end
+	end
+end
+
 -- Моя рука: зверь поворачивается ко мне, камера уже поехала. n: какая сцена, без него выбирается сама.
 function Yard.pet(player: any, role: string, n: number?)
 	local y = yards[player]
@@ -469,6 +364,7 @@ function Yard.pet(player: any, role: string, n: number?)
 		Hud.show(false) -- короткая сцена кнопок не прячет
 	end
 	cam.CameraType = Enum.CameraType.Scriptable
+	board(y, false)
 	Sound.play("near", 1.5, 0.3)
 	local _, yaw = y.base:ToObjectSpace(base):ToEulerAnglesYXZ()
 	local at = y.base:PointToObjectSpace(base.Position)
@@ -494,10 +390,19 @@ local function lens(dt: number)
 			local look = (last.LookVector * V3(1, 0, 1)).Unit
 			local head = root.Position + V3(0, 1.5, 0)
 			local home = CFrame.lookAt(head - look * 12 + V3(0, 4.5, 0), head)
+			for i = 1, 16 do -- за спиной должен быть двор, а не столбы доски: иначе чуть в сторону
+				local p = m.yard.base:PointToObjectSpace(home.Position)
+				if p.Z > 42 and p.Z < 104 and abs(p.X) < 31 then
+					break
+				end
+				local way = A(0, (if i % 2 == 0 then 1 else -1) * ((i + 1) // 2) * 0.35, 0) * look
+				home = CFrame.lookAt(head - way * 12 + V3(0, 4.5, 0), head)
+			end
 			cam.CFrame, cam.FieldOfView = last:Lerp(home, u), fov + (m.fov - fov) * u
 		end
 		if u >= 1 or not root then
 			cam.CameraType, cam.FieldOfView = Enum.CameraType.Custom, m.fov
+			board(m.yard, true)
 			mine = nil
 		end
 		return
@@ -552,6 +457,7 @@ function Yard.quit()
 		end
 		local cam = Env.camera()
 		cam.CameraType, cam.FieldOfView = Enum.CameraType.Custom, m.fov
+		board(m.yard, true)
 		mine = nil
 		melt(1)
 	end
@@ -627,6 +533,7 @@ function Yard.drop(player: any)
 		clear(yards[player])
 		yards[player] = nil
 	end
+	Yard.boards[player] = if player.Parent then Yard.boards[player] else nil
 end
 
 -- Кого позвать кнопкой: ближайший, кто сейчас стоит. Кнопка одна на весь двор и ездит за ним.
@@ -682,14 +589,15 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 		local f = Instance.new("Folder")
 		f.Name, f.Parent = "Yard_" .. player.Name, folder
 		y = {
-			base = base, plot = plot, player = player, folder = f, key = key, home = "", pets = {}, by = {}, todo = {}, cue = nil :: any, ball = nil, roll = CFrame.identity, spot = nil, flags = {}, dig = nil, pines = {}, digOff = 0,
+			base = base, plot = plot, player = player, folder = f, key = key, home = "", pets = {}, by = {}, todo = {}, cue = nil :: any, foot = nil, ball = nil, roll = CFrame.identity, spot = nil, flags = {}, dig = nil, wheel = nil, pines = {}, digOff = 0,
 			owed = 0, scene = nil, stop = nil, turn = nil, prompt = nil, handle = nil, near = nil, mark = nil, hello = false, guest = nil,
 		}
 		y.cue = function(name: string, pet: Life.Pet, k: number)
 			cue(y, name, pet, k)
 		end
+		y.foot = Land.foot
 		yards[player] = y
-		build(y, worlds, stars)
+		Land.build(y, worlds, stars)
 	end
 	local home = (player:GetAttribute("Home") :: string?) or ""
 	if y.home ~= home and not y.scene and not y.todo[1] then
@@ -772,12 +680,21 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 			table.insert(moveParts, flag.part)
 			table.insert(moveFrames, flag.at * A(0.16 + 0.55 * gust + 0.12 * sin(t * 3.1 + flag.seed), 0.1 * sin(t * 2.3 + flag.seed * 2), 0) * CF(0, -1.7, 0))
 		end
+		local wheel = y.wheel
+		if wheel then -- ветер налетает порывами, вертушка разгоняется и долго не останавливается
+			local gust = max(0, math.noise(t * 0.21, plot * 3.1) + 0.35) * 9
+			wheel.speed += (gust - wheel.speed) * (1 - math.exp(-dt * (if gust > wheel.speed then 1.6 else 0.45)))
+			wheel.turn = (wheel.turn + wheel.speed * dt) % (2 * pi)
+			table.insert(moveParts, wheel.part)
+			table.insert(moveFrames, wheel.at * A(0, 0.14 * sin(t * 0.7), wheel.turn))
+		end
 		local me = Env.player.Character and Env.player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		offer(y, if me then me.Position else nil, held)
 	end
 	return busy
 end
 function Yard.tick(dt: number)
+	Land.step(dt)
 	melt(dt)
 	handle(dt)
 	lens(dt)

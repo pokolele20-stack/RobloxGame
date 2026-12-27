@@ -20,7 +20,7 @@ local NAMES: { [string]: { string } } = {
 	LF = { "LeftHip", "LeftKnee", "LeftAnkle", "LeftFoot", "Left Leg" }, RF = { "RightHip", "RightKnee", "RightAnkle", "RightFoot", "Right Leg" },
 }
 
-local function bone(d: any, name: string): Bone?
+local function bone(d: any, name: string): any
 	local j = d.joints[name]
 	if not j then
 		return nil

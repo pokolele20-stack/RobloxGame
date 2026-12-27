@@ -11,9 +11,11 @@ local now = 0
 Yard.now = function() return now end
 local function at(clock) now = clock - 17 end -- площадка 1
 if view == "pet" then at(tonumber(({ chief = 31, guard = 1, imp = 44 })[one]) or 0) else at((tonumber(one) or 0) - 1.2) end
+local level = tonumber(string.match(arg, "_l(%d)") or "") or 2
+local BEST, REB = ({ 0, 40000, 4e6 })[level], ({ 0, 1, 4 })[level]
 local pets, t = team({ "sun_lion:normal:600", "snow_markhor:normal:80" })
-State.set(state({ speed = 9e6, best = 40000, rebirths = 2, pets = pets, team = t, tread = 4, runs = 20, hatched = 20, settings = { mill = true } }))
-me.attrs.Best, me.attrs.Home = 40000, "storm_wolf:normal:10,moss_shoebill:normal:10,frost_jerboa:normal:10"
+State.set(state({ speed = 9e6, best = BEST, rebirths = REB, pets = pets, team = t, tread = 4, runs = 20, hatched = 20, settings = { mill = true } }))
+me.attrs.Best, me.attrs.Rebirths, me.attrs.Home = BEST, REB, "storm_wolf:normal:10,moss_shoebill:normal:10,frost_jerboa:normal:10"
 me.UserId = 1
 World.init() Hud.init() Windows.init() Camp.build() Yard.init()
 World.zone(1)
@@ -23,7 +25,7 @@ local base = Plots.frame(1)
 real:PivotTo(base * CFrame.new(3, 3.4, 44) * CFrame.Angles(0, math.pi, 0))
 real.HumanoidRootPart.Anchored = true
 local cam = WS.CurrentCamera
-local VIEW = { stop = { V3(1, 10, 31), V3(1, 3.5, 60), 60 }, wide = { V3(8, 17, 41), V3(-3, 2.5, 72), 72 }, fire = { V3(-6, 8, 44), V3(12, 5, 66), 55 }, hill = { V3(-2, 7, 66), V3(18, 9, 94), 58 }, side = { V3(33, 11, 46), V3(-6, 4, 66), 60 }, top = { V3(0, 95, 73), V3(0, 0, 74), 50 }, gate = { V3(3, 9.5, 28), V3(0, 6, 60), 70 } }
+local VIEW = { eye = { V3(1.5, 6.5, 33), V3(-3, 5.2, 74), 74 }, over = { V3(30, 27, 41.5), V3(-7, 0, 78), 72 }, stop = { V3(1, 10, 31), V3(1, 3.5, 60), 60 }, wide = { V3(8, 17, 41), V3(-3, 2.5, 72), 72 }, fire = { V3(-6, 8, 44), V3(12, 5, 66), 55 }, hill = { V3(-2, 7, 66), V3(18, 9, 94), 58 }, side = { V3(33, 11, 46), V3(-6, 4, 66), 60 }, top = { V3(0, 95, 73), V3(0, 0, 74), 50 }, gate = { V3(3, 9.5, 28), V3(0, 6, 60), 70 } }
 local ready = false
 local function lens()
 	if view == "pet" and ready then return end
@@ -55,7 +57,7 @@ _G.Mark = function(f)
 	local b = { base:GetComponents() } f.p.base = b
 	local s = y.scene
 	local parts = {}
-	for _, o in (if s then s.double.model else real):GetChildren() do if o:IsA("BasePart") then local w = { o.CFrame:GetComponents() } for i = 1, 12 do w[i] = math.floor(w[i] * 1e4 + 0.5) / 1e4 end parts[o.Name] = w end end
+	for _, o in (if s and s.double then s.double.model else real):GetChildren() do if o:IsA("BasePart") then local w = { o.CFrame:GetComponents() } for i = 1, 12 do w[i] = math.floor(w[i] * 1e4 + 0.5) / 1e4 end parts[o.Name] = w end end
 	f.p.man = parts
 end
 local STEP = 1 / hz
@@ -69,10 +71,13 @@ if view == "pet" then
 	cam.CFrame = CFrame.lookAt((real:GetPivot() * CFrame.new(0, 5.5, 11.5)).Position, (real:GetPivot() * CFrame.new(0, 1.5, 0)).Position) cam.FieldOfView = 70
 	for _ = 1, 6 do step(STEP) snap() end
 	me.attrs.Yard = nil
-	Yard.pet(me, one)
+	local many = tonumber(string.match(arg, "_v(%d)") or "") or 1 -- какая из сцен зверя
+	Yard.pet(me, one, many)
 	me.attrs.Yard = `0:{now + 17}`
 	local n = 0
-	while (Yard.busy() or n < 10) and n < hz * 20 do n += 1 step(STEP) snap() end
+	local stop = tonumber(string.match(arg, "_x(%d+)") or "") -- на какой десятой секунды игрок пошёл
+	local go = false Yard.steer = function() return go end
+	while (Yard.busy() or n < 10) and n < hz * 20 do n += 1 go = stop ~= nil and n / hz * 10 >= stop and n / hz * 10 < stop + 6 if go then real:PivotTo(real:GetPivot() + V3(7 * STEP, 0, 0)) end step(STEP) snap() end
 	me.attrs.Yard = Rules.go(1, pet.c, now)
 	for _ = 1, hz do step(STEP) snap() end
 else

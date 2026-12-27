@@ -66,7 +66,7 @@ local BOW: Cuddle.Way = {
 		{ 1.48, function(c)
 			Sound.play("timber", 1.7, 0.6)
 			Fx.shake(0.3)
-			Fx.burst(CFrame.new(c.doll.at.Head * V3(0, 0.5, -0.8)), 12, { color = Color3.fromHex("FFE27A"), color2 = Color3.fromHex("FFFFFF"), size = 0.8, life = 0.45, speed = 17, glow = 0.9 })
+			Fx.burst(CFrame.new((c.doll.at :: any).Head * V3(0, 0.5, -0.8)), 12, { color = Color3.fromHex("FFE27A"), color2 = Color3.fromHex("FFFFFF"), size = 0.8, life = 0.45, speed = 17, glow = 0.9 })
 			KIT.leaves(c, "Crest", 7, 9)
 		end },
 		{ 2.55, function() Sound.play("timber", 2.3, 0.35) end },
