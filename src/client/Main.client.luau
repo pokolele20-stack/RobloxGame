@@ -336,15 +336,18 @@ local function body(): BasePart
 	return char:WaitForChild("HumanoidRootPart") :: BasePart
 end
 body()
-if not Env.test then
-	Loading.ready(Env.gui)
-end
 if State.data.intro then
-	-- Вернувшийся игрок появляется у своей площадки.
+	-- Вернувшийся игрок появляется у своей площадки. Ставим до конца загрузки: камера смотрит туда, куда посмотрит он сам.
 	while not player:GetAttribute("Plot") do
 		task.wait()
 	end
 	task.wait(0.2)
+	body().CFrame = State.campSpawn()
+end
+if not Env.test then
+	Loading.ready(Env.gui, State.data.intro)
+end
+if State.data.intro then
 	body().CFrame = State.campSpawn()
 	Hud.show(true)
 	Sound.music("camp")
