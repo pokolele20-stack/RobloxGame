@@ -54,8 +54,8 @@ local KEYS: { { any } } = {
 	{ 0.6, p({ 1.1, 0.35 }, { 1.1, 0.5 }, { 1.75, -0.25 }, { 0.1, 0.25 }, { 0.3, 1.15 }, -0.05, 0.1, -0.5, -0.5) }, -- висит на одной руке
 	{ 0.76, p({ 1.7, 1.2 }, { 1.95, 1.5 }, { 1.7, -0.75 }, { 0.2, 0.35 }, { 0.3, 0.7 }, 0.45, 0.35, -0.3, -0.15) }, -- присел
 	{ 0.9, p({ -0.1, -0.35 }, { 0.2, 0.1 }, { 2.3, 2.5 }, { 0.2, 0.1 }, { 0.3, 0.45 }, -0.3, 0.5, 0, 0.1) }, -- толкнулся
-	{ 1.05, p({ -0.45, 0.35 }, { 0.35, 0.95 }, { 2.85, 2.7 }, { 0.1, 0.15 }, { 0.35, 0.5 }, -0.42, 0.65, 0.1, 0.15) }, -- вытянулся
-	{ 1.24, p({ -0.2, -0.55 }, { 0.8, 0.5 }, { 2.7, 2.85 }, { 0.2, 0.1 }, { 0.55, 0.4 }, -0.4, 0.6, 0, -0.1) },
+	{ 1.05, p({ -0.5, 0.45 }, { 0.3, 1.15 }, { 2.9, 2.35 }, { 0.1, 0.15 }, { 0.3, 0.95 }, -0.42, 0.65, -0.65, 0.15) }, -- вытянулся
+	{ 1.24, p({ -0.2, -0.55 }, { 0.8, 0.5 }, { 2.6, 2.55 }, { 0.25, 0.2 }, { 0.65, 0.8 }, -0.4, 0.6, -0.6, 0) },
 	{ 1.36, p({ -0.35, -0.2 }, { 0.5, 0.9 }, { 2.5, 2.6 }, { 0.9, 0.7 }, { 0.5, 0.45 }, -0.3, 0.7) }, -- на предплечья
 	{ 1.46, p({ -0.5, -0.35 }, { 1.35, 1.0 }, { 2.35, 2.2 }, { 1.35, 1.2 }, { 0.7, 0.6 }, -0.2, 0.45, -0.3) }, -- грудью, ноги вскинуло
 	{ 1.6, p({ 0.35, 0.0 }, { 1.1, 0.7 }, { 1.9, 2.3 }, { 1.4, 1.2 }, { 0.5, 0.5 }, 0.45, -0.5, -0.5, -0.2) }, -- плечо зарылось
@@ -70,7 +70,7 @@ local KEYS: { { any } } = {
 	{ 2.96, p({ 1.6, 1.75 }, { 1.5, 1.65 }, { 2.1, 1.5 }, { 1.5, 1.3 }, { 0.2, 0.4 }, 0.6, -0.2, 0.5, 0.2) },
 }
 -- Поворот тела: наклон вперёд (полный кувырок 2π), рысканье и крен в сторону ухода.
-local PITCH = { { 0, 0 }, { 0.3, 0.1 }, { 0.55, 0 }, { 0.76, 0.2 }, { 0.9, 0.62 }, { 1.06, 1.22 }, { 1.24, 1.5 }, { 1.36, 1.62 }, { 1.5, 1.7 }, { 1.62, 2.3 }, { 1.76, 3.65 }, { 1.9, 4.75 }, { 2.05, 5.05 }, { 2.2, 5.3 }, { 2.3, 6.15 }, { 2.42, 6.4 }, { 2.6, 6.2 }, { 2.96, 6.5 } }
+local PITCH = { { 0, 0 }, { 0.3, 0.1 }, { 0.55, 0 }, { 0.76, 0.2 }, { 0.9, 0.8 }, { 1.04, 1.32 }, { 1.24, 1.5 }, { 1.36, 1.62 }, { 1.5, 1.7 }, { 1.62, 2.3 }, { 1.76, 3.65 }, { 1.9, 4.75 }, { 2.05, 5.05 }, { 2.2, 5.3 }, { 2.3, 6.15 }, { 2.42, 6.4 }, { 2.6, 6.2 }, { 2.96, 6.5 } }
 local YAW = { { 0, 0 }, { 0.3, 0.1 }, { 0.6, 0.55 }, { 0.8, 0.75 }, { 1, 0.55 }, { 1.3, 0.42 }, { 1.6, 0.25 }, { 2, 0.1 }, { 2.3, -0.1 }, { 2.6, -0.25 }, { 2.96, -0.2 } }
 local ROLL = { { 0, 0 }, { 0.3, 0.12 }, { 0.6, 0.42 }, { 0.78, 0.28 }, { 0.95, 0.12 }, { 1.2, -0.12 }, { 1.4, 0.1 }, { 1.6, 0.5 }, { 1.78, 0.35 }, { 1.95, 0 }, { 2.3, -0.08 }, { 2.96, 0 } }
 -- Где середина тела, пока он на санях: в осях саней, x наружу. Первая точка: где сидел.
@@ -161,6 +161,7 @@ local base = 0 -- x, от которого стоит камера
 local nose = Vector3.zero
 local aim: Vector3? = nil
 local tap: RBXScriptConnection? = nil
+local tweak: any = nil
 local skipped, finished = false, false
 
 local function once(name: string, at: number): boolean
@@ -181,7 +182,7 @@ local function lump(list: { Lump }, at: Vector3, size: Vector3)
 	table.insert(list, { part = part, at = at, size = size, turn = math.random() * 6 })
 end
 local function snow(at: Vector3, count: number, size: number, speed: number, spread: number, way: Vector3)
-	Fx.burst(CFrame.new(at, at + way) * A(-pi / 2, 0, 0), count, { color = soil, size = size, life = 0.5, speed = speed, spread = spread, smoke = true, gravity = 40 })
+	Fx.burst(CFrame.new(at, at + way) * A(-pi / 2, 0, 0), count, { color = soil, color2 = soil:Lerp(Color3.fromHex("8FB6E6"), 0.35), size = size, life = 0.5, speed = speed, spread = spread, smoke = true, gravity = 40 })
 end
 
 -- Где он по дороге через w секунд после касания: тормозит ровно, как снег.
@@ -206,6 +207,12 @@ local function act(dt: number)
 	if t < 0.14 then
 		pose = Film.mix(first, pose, ease(t / 0.14))
 	end
+	local wind = ease((t - ROAR) / 0.08) -- рёв треплет его, как флаг
+	pose[5] += 0.16 * sin(t * 31) * wind
+	pose[6] += 0.2 * sin(t * 27 + 1) * wind
+	pose[9] += 0.12 * sin(t * 24) * wind
+	pose[12] += 0.1 * sin(t * 35) * wind
+	pose[13] += 0.12 * sin(t * 22) * wind
 	local function out(v: Vector3): Vector3
 		return sled * V3(v.X * side, v.Y, v.Z)
 	end
@@ -234,7 +241,7 @@ local function act(dt: number)
 		root = Kit.limbs(scene, root)
 		o.who.root.CFrame = root
 		-- Сани чувствуют вес.
-		party.weigh = side * (0.62 * ease((t - 0.36) / 0.22) + 0.3 * gate(t, 0.62, PUSH, 0.12, 0.05)) * (1 - ease((t - PUSH) / 0.08))
+		party.weigh = side * (0.95 * ease((t - 0.36) / 0.22) + 0.45 * gate(t, 0.62, PUSH, 0.12, 0.05)) * (1 - ease((t - PUSH) / 0.08))
 	else
 		party.weigh = 0
 		local d, x = place(t)
@@ -282,12 +289,12 @@ local function rope(dt: number)
 	local hand = if l and r then l:Lerp(r, 0.5) else root.Position
 	local throw = once("throw", FLING)
 	reins:step(dt, CFrame.new(sled.Position) * Path.frame(o.s.d).Rotation, {
-		from = sled * V3(0, 3.3, -4.9), hand = hand, hold = if t < FLING then 1 else 0, air = if t < FLING then 0 else 0.6,
-		toss = if throw then V3(-5 * side, 26, -14) else nil, goal = hand, lure = 0,
+		from = sled * V3(1.5 * side, 3.4, -4.3), hand = hand, hold = if t < FLING then 1 else 0, air = if t < FLING then 0 else 0.6,
+		toss = if throw then V3(9 * side, 30, -10) else nil, goal = hand, lure = 0,
 		floor = function(at: Vector3): number
 			return if math.abs(at.X) < 2.1 and at.Z > -4 and at.Z < 4.6 then 2.4 else 0.2
 		end,
-	}, 0.2)
+	}, 0.28)
 end
 local function trail(dt: number)
 	local o = on
@@ -310,7 +317,7 @@ local function trail(dt: number)
 	if once("land", 0) then
 		cut = d
 		Man.puff(road.Position + V3(0, 0.6, 0), 2)
-		Man.chunks(road * V3(0, 0.8, -1.5), 8, 24, 0.9, road.Position.Y, tint)
+		Man.chunks(road * V3(0, 0.8, -1.5), 13, 27, 1, road.Position.Y, tint)
 		Man.stick(o.who.model, road * V3(0, -2, -3), 5)
 		Sound.play("bo_fall", 1.45, 0.8)
 		Sound.play("snow_kick", 0.9, 1.2)
@@ -321,8 +328,8 @@ local function trail(dt: number)
 		local q = clamp((cut - fly.d - fly.v * AIR) / max(1, fly.v * SLIDE / 2), 0, 1)
 		local step = max(1.7, fly.v * 0.03)
 		local at = Path.frame(cut, fly.x + (x - fly.x) * (cut - fly.d) / max(1, d - fly.d))
-		local wide = 1.9 + 0.5 * sin(cut * 1.3)
-		local floor = Make.part(V3(wide, 0.12, step * 1.25), at * CFrame.new(0, 0.05, 0) * A(0, -0.23 * side, 0), soil:Lerp(Color3.fromHex("8FB6E6"), 0.42), Rig.root)
+		local wide = 2.3 + 0.5 * sin(cut * 1.3)
+		local floor = Make.part(V3(wide, 0.12, step * 1.25), at * CFrame.new(0, 0.05, 0) * A(0, -0.23 * side, 0), soil:Lerp(Color3.fromHex("5F93D6"), 0.85), Rig.root)
 		floor.CastShadow = false
 		table.insert(things, floor)
 		for k = -1, 1, 2 do
@@ -395,7 +402,7 @@ local function trail(dt: number)
 	if once("roar", ROAR) then
 		local mouth = Kit.nose(rig).Position
 		local way = (root.Position + V3(0, 2, 0) - mouth).Unit
-		snow(mouth, 26, 2.6, 60, 16, way)
+		snow(mouth, 14, 1.7, 60, 14, way)
 		snow(root.Position + V3(0, 1, 0), 18, 1.4, 44, 22, way)
 		Sound.play("roar", 0.95, 1.1)
 		Fx.shake(3)
@@ -414,7 +421,7 @@ local function guard(_: number, s: any, _: number): any
 	if t < MISS + 0.14 then
 		local k = if close then ease(t / (MISS - 0.12)) else 0
 		local x = start.x + (s.x - 15.5 * side - start.x) * k
-		return { d = s.d - (start.gap + (11 - start.gap) * k), x = if close then x else Guard.x }
+		return { d = s.d - (start.gap + (16 - start.gap) * k), x = if close then x else Guard.x }
 	end
 	if not start.d then
 		start.d, start.t, start.x2, start.v = Guard.d, t, Guard.x, s.v
@@ -429,7 +436,7 @@ local function guard(_: number, s: any, _: number): any
 	return { d = start.d + (goal - start.d) * (3 * u2 - 2 * u3) + v * (u3 - 2 * u2 + u), x = start.x2 + (x - 5 * side - start.x2) * ease(u), mood = if u > 0.93 then "idle" else nil }
 end
 -- Кулак относительно пустого сиденья: x в сторону ухода, y над дорогой, z назад. Секунды от промаха.
-local FIST = { { -0.6, V3(-10, 20, 9) }, { -0.32, V3(-11, 27, 9) }, { -0.18, V3(-9.5, 26, 8) }, { -0.07, V3(-4.5, 13.5, 4) }, { 0, V3(-0.6, 6.4, 0.5) }, { 0.06, V3(2, 6.2, -0.8) }, { 0.16, V3(4.5, 9.5, -2) }, { 0.32, V3(4, 14, -1) }, { 0.55, V3(-3, 12, 4) } }
+local FIST = { { -0.6, V3(-10, 20, 9) }, { -0.32, V3(-11, 27, 9) }, { -0.17, V3(-10.5, 26, 9) }, { -0.06, V3(-7.5, 17.5, 7) }, { 0.02, V3(-3, 9.5, 3) }, { 0.08, V3(1, 8, 1) }, { 0.15, V3(4, 11, -1) }, { 0.3, V3(4, 16.5, 0) }, { 0.55, V3(-3, 12, 4) } }
 local REACH = { { -0.62, 0 }, { -0.35, 1 }, { 0.25, 1 }, { 0.6, 0 } }
 local WRIST = { { -0.6, 0 }, { -0.25, -0.7 }, { 0, 0.3 }, { 0.16, 1.1 }, { 0.5, 0 } }
 function Bail.pose(who: Rig.Rig, o: any)
@@ -456,8 +463,8 @@ function Bail.pose(who: Rig.Rig, o: any)
 	-- Навис: морда идёт вниз, к самому каюру, набирает воздуха и рявкает.
 	local down, breath, blow = ease((t - STOP + 0.05) / 0.35), gate(t, ROAR - 0.16, ROAR, 0.12, 0.05), ease((t - ROAR) / 0.07)
 	o.pitch -= 0.2 * down + 0.08 * blow - 0.08 * breath
-	o.neck -= 0.3 * down - 0.3 * breath + 0.1 * blow
-	o.head -= 0.1 * down - 0.2 * breath
+	o.neck -= 0.3 * down - 0.3 * breath - 0.2 * blow
+	o.head -= 0.1 * down - 0.2 * breath - 0.55 * blow
 	o.lift -= 0.05 * down
 	o.jaw += (-0.95 - o.jaw) * blow
 	o.ears -= 0.6 * blow
@@ -469,7 +476,7 @@ end
 -- Камера
 ---------------------------------------------------------------------------
 -- Относительно каюра по дороге и саней поперёк: x наружу, y над дорогой, z вперёд.
-local EYE = { { 0, V3(10.5, 2.7, 9.5) }, { 0.45, V3(10, 2.1, 8.5) }, { 0.8, V3(15, 2.2, 3.5) }, { 1.0, V3(19.5, 3, -1) }, { 1.2, V3(21, 3.2, 0.5) }, { 1.5, V3(20, 2.6, 7) }, { 1.85, V3(16.5, 2.4, 10.5) }, { 2.3, V3(13.5, 2.6, 10.5) }, { 2.96, V3(12.5, 2.9, 9.6) } }
+local EYE = { { 0, V3(10.5, 2.7, 9.5) }, { 0.45, V3(10, 2.1, 8.5) }, { 0.8, V3(15, 2.2, 3.5) }, { 1.0, V3(20, 2.6, 1.5) }, { 1.2, V3(22, 3, 2.5) }, { 1.5, V3(21, 3.6, 7.5) }, { 1.85, V3(16, 4.6, 10.5) }, { 2.2, V3(12.6, 4.4, 11.5) }, { 2.55, V3(12, 3.2, 11.2) }, { 2.96, V3(12.2, 2.6, 10.4) } }
 local LENS = { { 0, 62 }, { 0.8, 60 }, { 1.0, 56 }, { 1.3, 58 }, { 2, 60 }, { 2.96, 57 } }
 function Bail.view(): (CFrame, number)
 	local o = on
@@ -479,7 +486,7 @@ function Bail.view(): (CFrame, number)
 	local look = root.Position
 	-- Хранитель в кадре вместе с ним, но не вместо него.
 	local far = V3(nose.X, math.min(nose.Y, look.Y + 14), nose.Z)
-	look = look:Lerp(far, 0.3 * (1 - ease((t - 0.5) / 0.4)) + 0.3 * ease((t - STOP + 0.1) / 0.4)) + V3(0, 0.6, 0)
+	look = look:Lerp(far, 0.3 * (1 - ease((t - 0.5) / 0.4)) + 0.2 * ease((t - STOP + 0.1) / 0.4)) + V3(0, 0.6, 0)
 	return CFrame.lookAt(eye, look), track(LENS, t)
 end
 
@@ -526,11 +533,20 @@ function Bail.play(o: any, off: number)
 		lump(bank, V3(b[1], b[2], b[3]), V3(b[4], b[5], b[4] * 0.9))
 	end
 	reins = Rope.new(1)
+	for _, part in reins.parts do
+		part.Color = Color3.fromHex("A8263C") -- из той же кожи, что постромки
+	end
 	local d = place(STOP)
 	TrackView.open(s.d - 60, s.d + 3.2 * s.v + 160)
 	TrackView.fill(s.d - 60, s.d + 3.2 * s.v + 160)
 	TrackView.sweep(s.d - 40, d + 40, side * 42, 20)
 	Guard.act = guard
+	if not rig.anim.tweak then -- в заезде без друга поправку к позе никто не вешает (PairView)
+		tweak = function(q: any)
+			Bail.pose(rig, q)
+		end
+		rig.anim.tweak = tweak
+	end
 	if o.watch then
 		tap = UserInputService.InputBegan:Connect(function(input: InputObject)
 			local kind = input.UserInputType
@@ -589,7 +605,11 @@ function Bail.clear()
 	Guard.act, Guard.prey = nil, nil
 	if rig and rig.anim then
 		rig.anim.clasp = nil
+		if rig.anim.tweak == tweak then
+			rig.anim.tweak = nil
+		end
 	end
+	tweak = nil
 	if tap then
 		tap:Disconnect()
 		tap = nil
