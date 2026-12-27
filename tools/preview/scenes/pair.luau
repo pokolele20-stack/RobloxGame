@@ -176,7 +176,7 @@ do
 		local at = act.who.root.Position
 		f.p = { list = list, root = { r3(at.X), r3(at.Y), r3(at.Z) }, road = Path3.frame(Path3.START_Z - at.Z, 0).Y, t = clock - act.at, hit = act.hit and clock - act.hit, kind = act.kind }
 		local sled = party3()
-		if sled and act.kind == "drop" then f.p.sled = { sled.frame:GetComponents() } end -- для bailnum.py
+		if sled and act.kind == "drop" then f.p.sled = { sled.frame:GetComponents() } f.p.clock = mod("Bail").clock() end -- для bailnum.py
 	end
 end
 -- Глыба: тело друга, каюр, сковорода, сани и глыба для pannum.py.
