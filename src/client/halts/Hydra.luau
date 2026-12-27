@@ -117,8 +117,9 @@ return function(T: any): any
 			local on, off = ease((q - 0.5) / 0.25), 1 - ease((q - 2) / 0.4)
 			local daze = q - 1.03
 			local bump = ring(daze, 17, 3.2)
-			local over = seat + V3(0, 7.5, 3)
-			local a, b = V3(-m * (5.2 + 4 * load + 1.6 * bump), 0, 0), V3(m * (5.2 + 5 * load + 1.6 * bump), -1.5, 0)
+			local over = seat + V3(0, 8.3, 3)
+			-- Лбами наискось: обе морды видны сбоку, капюшон ближней не закрывает дальнюю.
+			local a, b = V3(-0.8 * m, 0, -0.6) * (5.2 + 4 * load + 1.6 * bump), V3(0.8 * m, 0, 0.6) * (5.2 + 5 * load + 1.6 * bump) - V3(0, 1.5, 0)
 			local spin = V3(0, 0.9 * sin(daze * 9), 0.9 * sin(daze * 9 + 1.6)) * hill(daze, 0, 0.2, 0.55, 0.8)
 			local glare = ease((daze - 0.6) / 0.25)
 			local low = (1 - dash) * 3
@@ -501,7 +502,7 @@ return function(T: any): any
 			Sound.play("sneeze", 0.8)
 			Fx.shake(4)
 			local nose = h.rig:node("HeadA") * CF(0, -0.6 * K, -3.4 * K)
-			Fx.burst(CFrame.lookAt(nose.Position, seat.Position) * A(-pi / 2, 0, 0), 26, { color = slime, color2 = dark, size = 4.6, life = 0.9, speed = 46, spread = 26, smoke = true })
+			Fx.burst(CFrame.lookAt(nose.Position, seat.Position) * A(-pi / 2, 0, 0), 22, { color = slime, color2 = dark, size = 1.3, life = 0.8, speed = 46, spread = 34, gravity = 50 })
 		elseif h.take == 3 then
 			for i, a in { 0.5, 0.7, 0.9 } do
 				if now(STOP + a) then

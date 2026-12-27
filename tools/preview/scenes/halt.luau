@@ -96,7 +96,7 @@ for _ = 1, 40 * FPS do
 	s.lead, s.ghost = math.clamp((goal - s.d) * 0.3, 8, 60), 9
 	s.v, s.x, s.lane = v, x, math.sign(x)
 	if s.d >= goal then break end
-	step()
+	step(has("wheel") and s.d > goal - 70)
 end
 for _ = 1, 40 do s.ghost, s.lead, s.v, s.slow = 0, -1, v, 0 step(true) if s.caught then break end end
 at = clock

@@ -610,6 +610,7 @@ function Halt.hold(h: any, dt: number, t: number, d: number, x: number, party: a
 	h.size, h.sled = party.sled.size, sled
 	h.wrist = 8.6 / K
 	h.edge = EDGE[party.sled.id] or { h.size.Z / 2, 6 }
+	h.slim = max(0, 6.8 - h.edge[1] + (if h.seat then h.seat.Z else 0.5)) -- насколько от седока до задка теснее, чем на обычных санях
 	h.rail = {}
 	for side = -1, 1, 2 do -- ладони сжимают задок с боков
 		h.rail[side] = CF(side * (SPREAD[party.sled.id] or 7.2), 4.54, 8.6) * A(0, 0, -1.5 * side)
@@ -684,7 +685,7 @@ function Halt.hold(h: any, dt: number, t: number, d: number, x: number, party: a
 				n.p += base:VectorToObjectSpace(gap.Unit) * max(0, gap.Magnitude - 0.965 * ((b - a).Magnitude + (c - b).Magnitude) - ((slack or {})[name] or 0)) / K * 0.7
 				n.p = V3(n.p.X, max(n.p.Y, kit.low or -99), n.p.Z) -- брюхо не в дороге: тянется вперёд, а не вниз
 			end
-			if (n.p - before).Magnitude < 0.004 then
+			if (n.p - before).Magnitude < 0.012 then
 				break -- все достают
 			end
 		end

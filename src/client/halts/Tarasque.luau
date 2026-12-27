@@ -252,7 +252,7 @@ return function(T: any): any
 		local name = if m > 0 then "LegFR" else "LegFL"
 		local ankle = h.rig.nodes[h.rig.index[name .. "3"]].home.Y
 		if t > 0.52 then
-			local pin = h.sled * CF(m * (if h.two then 1.45 else 0.8) * K, h.edge[2] + ankle + 0.03 * K, h.edge[1] + (if h.two then 2.2 else 0.78) * K) * A(0, 0.2 * m, 0)
+			local pin = h.sled * CF(m * (if h.two then 1.45 else 0.8) * K, h.edge[2] + ankle + 0.03 * K, h.edge[1] + 0.9 * h.slim + (if h.two then 2.2 else 0.78) * K) * A(0, 0.2 * m, 0)
 			local high = body * CF(m * (if h.two then 4.6 else 4) * K, 1.5 * K, -11.2 * K) * A(0.5, 0, 0)
 			local up, down = ease((t - 0.52) / 0.24), clamp((t - PIN + 0.36) / 0.36, 0, 1)
 			local spot = (all[name] :: CFrame):Lerp(high, up)
