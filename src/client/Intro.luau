@@ -193,7 +193,7 @@ local function sneak(at: number, dt: number): boolean
 					end
 				end
 			end
-			if auto and wait > 0.35 then
+			if auto and wait > 0.35 and wait < Heist.CALM + 0.2 then
 				go = false
 			end
 			if caught == 0 and go and wait > Heist.TELL + 0.22 and wait < Heist.CALM then
@@ -411,7 +411,7 @@ local function again(at: number, dt: number): boolean
 	-- Сани ушли к камере: она отступает дальше вбок, чтобы упряжка не прошла сквозь неё.
 	local keysP = if side < 0
 		then { { 0, eye }, { 0.16, V3(-25, 11, -24) }, { 0.45, V3(-37, 16, -21) }, { 1.05, V3(-38, 23, 4) }, { DODGE - d.q, p1 } }
-		else { { 0, eye }, { 0.2, V3(-17, 20, -23) }, { 0.45, V3(-5, 28, -16) }, { 1.05, V3(0, 27, 6) }, { DODGE - d.q, p1 } }
+		else { { 0, eye }, { 0.2, V3(-13, 20, -24) }, { 0.45, V3(4, 28, -19) }, { 1.05, V3(0, 27, 6) }, { DODGE - d.q, p1 } }
 	local keysL = { { 0, aim }, { 0.5, V3(side * 9, 4, 8) }, { 1.05, V3(side * 12, 2, 6) }, { DODGE - d.q, l1 } }
 	local u = q - d.q
 	local base = Story.base(q)

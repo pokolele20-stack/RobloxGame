@@ -236,6 +236,7 @@ local function heroAt(self: Home, t: number, sled: CFrame, dt: number)
 	local over = V3(self.side * 27.2, 0, self.stop.Z + 4) -- за обочиной
 	local flies = seat.Position + V3(0, 1.6, 0)
 	local wind = Vector3.zero
+	local sink = if d.joints.Waist then 1 else 0 -- у R6 колен нет, присесть он не может
 	if t < JUMP then
 		local hit = ease(t / 0.1) * (1 - ease((t - 0.16) / 0.2))
 		shape = mix(mix(SIT, THROWN, hit), CROUCH, ease((t - 0.18) / 0.22))
@@ -247,7 +248,7 @@ local function heroAt(self: Home, t: number, sled: CFrame, dt: number)
 		local face = CFrame.lookAt(Vector3.zero, (over - flies) * V3(1, 0, 1)).Rotation
 		if u < 1 then
 			local from = self.off.Position
-			local land = over + V3(0, d.stand - 0.35, 0)
+			local land = over + V3(0, d.stand - 0.3 * sink, 0)
 			root = CF(from:Lerp(land, u) + V3(0, G / 2 * FLY ^ 2 * u * (1 - u), 0)) * self.off.Rotation:Lerp(face, ease(u / 0.6))
 			shape = mix(mix(CROUCH, LEAPS, ease(u / 0.35)), CROUCH, 0.5 * ease((u - 0.7) / 0.3))
 			wind = (from - land).Unit
@@ -273,7 +274,7 @@ local function heroAt(self: Home, t: number, sled: CFrame, dt: number)
 				near = ease(self.pat / 0.4) * (1 - ease((self.pat - 1.3) / 0.4))
 			end
 			shape = mix(shape, STOOP, 0.85 * near)
-			root = CF(at.X, floor + d.stand - 0.25 * (1 - stop) - 0.18 * (1 - ease(go / 0.2)) - 0.3 * near + 0.03 * calm * stop, at.Z) * face2 * A(0.03 * sin(t * 1.7) * stop, 0, 0)
+			root = CF(at.X, floor + d.stand - sink * (0.12 * (1 - stop) + 0.18 * (1 - ease(go / 0.2)) + 0.3 * near) + 0.03 * calm * stop, at.Z) * face2 * A(0.03 * sin(t * 1.7) * stop, 0, 0)
 			if near > 0 then
 				local p = self.friend
 				local head = if p.rig.nodes and p.rig.nodes.Head then p.rig:node("Head").Position else p.last.Position + V3(0, p.rig.size.Y * 0.8, 0)

@@ -11,16 +11,19 @@ party.loot = Rig.new("egg_snow", Story.EGG)
 local hero = Double.cast()
 real.HumanoidRootPart.CFrame = CFrame.new(0, -60, 120)
 local dress = Kit.dress(Rig.root)
-local best, was = {}, {}
+local best, was, jerks = {}, {}, {}
 local function note(kind, name, v, at)
 	local k = `{kind} {name}`
 	if not best[k] or v > best[k][1] then best[k] = { v, at } end
 end
+local fall
+local function tell() return if fall and fall.hang then string.format(" (палец %d, прошло %.2f, гнёт %.2f, падение %.2f)", fall.n, fall.since, fall.bend or -1, fall.g or -1) else "" end
 local function joints(list, at)
 	for name, r in list do
 		if was[name] then
 			local _, a = (was[name]:Inverse() * r):ToAxisAngle()
 			note("сустав", name, math.abs(a) * N / 60, at)
+			if math.abs(a) * N / 60 > 0.35 then table.insert(jerks, string.format("рывок %s %.2f на %.2f%s", name, math.abs(a) * N / 60, at, tell())) end
 		end
 		was[name] = r
 	end
@@ -43,7 +46,7 @@ local s = Sim.new(1, State.data.stats, true)
 s.d, s.v, s.x = Fall.FROM, 64, 9
 for _ = 1, 40 do party:update(1 / 30, s.d, s.x, 0, s.v, 0, "run", s) end
 Kit.camera((Path.frame(s.d, s.x * 0.62) * CFrame.new(0, 32, 40)).Position, Path.frame(s.d + 45, s.x * 0.5, 1).Position, 60, 0)
-local fall = Fall.new({ party = party, who = hero, dress = dress, s = s })
+fall = Fall.new({ party = party, who = hero, dress = dress, s = s })
 fall.auto = true
 local last, t = -1, 0
 repeat
@@ -81,5 +84,5 @@ repeat
 	if math.floor(t * N) % 40 == 0 then task.wait() end
 until over or t > 120
 for k, v in best do if v[1] > 0.12 then table.insert(out, string.format("%-26s %6.2f  на %6.2f", k, v[1], v[2])) end end
-table.sort(out)
+table.sort(out) table.move(jerks, 1, #jerks, #out + 1, out)
 return table.concat(out, "\n")

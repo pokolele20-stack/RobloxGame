@@ -69,8 +69,8 @@ local SIT = flat({ hip = { 1.5, 1.3 }, knee = { 1.35, 1.15 }, arm = { 1.2, 1.1 }
 local CLUTCH = flat({ hip = { 1.4, 0.9 }, knee = { 1.4, 1.2 }, arm = { 1.4, 2.2 }, folds = { 0.3, 0.4 }, wide = { 0.5, 0.6 }, lean = -0.2, neck = 0 })
 local PULL = flat({ hip = { 1.5, 0.4 }, knee = { 1.7, 1.5 }, arm = { 1.6, 1.5 }, folds = { 0.3, 0.3 }, wide = { 0.1, 0.1 }, lean = 0.4, neck = 0.2 })
 local HEAVE = flat({ hip = { 1.7, 0.9 }, knee = { 1.2, 1.1 }, arm = { 1.6, 1.5 }, folds = { 0.15, 0.15 }, wide = { 0.1, 0.1 }, lean = -0.4, neck = 0.35 })
-local KICK = flat({ hip = { 1.9, 1.9 }, knee = { 0.35, 0.35 }, arm = { 0.5, 0.5 }, folds = { 0.4, 0.4 }, wide = { 0.95, 0.95 }, lean = -0.5, neck = 0.6 })
-local COIL = flat({ hip = { 2.1, 2.1 }, knee = { 2, 2 }, arm = { 0.7, 0.7 }, folds = { 0.5, 0.5 }, wide = { 0.8, 0.8 }, lean = -0.2, neck = 0.6 })
+local KICK = flat({ hip = { 1.9, 1.9 }, knee = { 0.35, 0.35 }, arm = { 0.95, 0.8 }, folds = { 0.4, 0.4 }, wide = { 0.8, 0.9 }, lean = -0.5, neck = 0.6 })
+local COIL = flat({ hip = { 2.1, 2.1 }, knee = { 2, 2 }, arm = { 1.3, 1.1 }, folds = { 0.4, 0.4 }, wide = { 0.65, 0.75 }, lean = -0.2, neck = 0.6 })
 local PEEK = flat({ hip = { 1.3, 1.1 }, knee = { 1.7, 1.5 }, arm = { 0.8, 2.4 }, folds = { 0.6, 0.3 }, wide = { 0.3, 0.5 }, lean = 0.5, neck = 0.1 })
 
 ---------------------------------------------------------------------------
@@ -355,7 +355,7 @@ function Fall.step(self: Fall, dt: number): boolean
 			local work = { 0, 0, 0 }
 			work[1] = ease(w / 0.2) * (1 - ease((w - 0.22) / 0.1)) * 0.6 + ease((w - 0.34) / 0.14) * (1 - ease((w - 0.75) / 0.25)) -- два рывка на себя
 			work[2] = ease(w / 0.5) * (1 - ease((w - 0.78) / 0.22)) -- виснет всем телом
-			work[3] = ease((w - 0.2) / 0.14) * (1 - ease((w - 0.75) / 0.25)) -- лёг на спину и пнул двумя ногами
+			work[3] = ease((w - 0.16) / 0.2) * (1 - ease((w - 0.75) / 0.25)) -- лёг на спину и пнул двумя ногами
 			local function tip(which: number): Vector3
 				return Kit.on(yeti, "Fingers" .. FINGER[which] .. "R2", V3(0, 0.2, -0.2)).Position
 			end
@@ -370,7 +370,7 @@ function Fall.step(self: Fall, dt: number): boolean
 			local which = min(n + 1, 3)
 			local now, place = at_(which, if g then 0 else work[which])
 			-- От пальца к пальцу перебирается, а не перескакивает.
-			local go = ease(self.since / 0.4)
+			local go = ease(self.since / (if which == 3 then 0.6 else 0.5))
 			if which > 1 and go < 1 then
 				local old, from = at_(which - 1, 0)
 				now, place = mix(old, now, go), from:Lerp(place, go) + V3(0, 0.5 * sin(pi * go), 0)
@@ -380,20 +380,22 @@ function Fall.step(self: Fall, dt: number): boolean
 			local hands, feet = climb, 0
 			local grab = tip(min(which, 2))
 			if which == 2 then
-				grab = tip(1):Lerp(grab, go) + V3(0, 0.7 * sin(pi * go), 0)
+				grab = tip(1):Lerp(grab, go) + V3(0, 0.5 * sin(pi * go), 0) + place.LookVector * sin(pi * go)
 			elseif which == 3 then
-				hands, feet = 1 - ease(self.since / 0.3), go * (0.3 + 0.7 * work[3])
-				grab = grab:Lerp(place * V3(0, 0.6, -1.6), ease(self.since / 0.24))
+				hands, feet = 1 - ease((self.since - 0.35) / 0.35), go * (0.3 + 0.7 * work[3])
 			end
 			if hands > 0 then
-				holds.LH, holds.RH = { grab + left * 0.25, nil, nil, hands }, { grab - left * 0.35, nil, nil, hands }
+				local off = if which == 3 then ease(self.since / 0.65) else 0 -- отпускает: кисти расходятся в стороны
+				grab += place.LookVector * 1.4 * sin(pi * off)
+				holds.LH = { (grab + left * 0.25):Lerp(place * V3(-2.1, 0.3, -1.5), off), nil, V3(-1, -0.35, 0.3), hands }
+				holds.RH = { (grab - left * 0.35):Lerp(place * V3(2.1, 0.3, -1.5), off), nil, V3(1, -0.35, 0.3), hands }
 			end
 			if feet > 0 then
 				holds.LF, holds.RF = { tip(3) + left * 0.35, nil, nil, feet }, { tip(3) - left * 0.35, nil, nil, feet }
 			end
 		end
 		if g then -- высунулся и смотрит вниз
-			local k = ease((g - 0.1) / 0.4)
+			local k = ease((g - 0.1) / 0.55)
 			shape = mix(shape, PEEK, k)
 			root = root:Lerp(at * CF(-0.6, 6.9, 6.2) * A(0, pi - 0.2, 0) * A(-0.45, 0, 0), k)
 			for _, hold in holds do
