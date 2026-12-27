@@ -15,6 +15,8 @@ for f in sorted(glob.glob('out/preview/fit_*_[123].png')):
     h, w = m.shape
     X, Y = np.where(cols)[0], np.where(rows)[0]
     box[re.match(r'.*fit_(.*)_\d', f)[1]].append((X[0] / w, X[-1] / w, Y[0] / h, Y[-1] / h, w / h))
+if not box:
+    sys.exit('нет снимков out/preview/fit_*: HatchFraming.luau не тронут')
 json.dump({k: v for k, v in box.items()}, open('out/fit.json', 'w'))
 for k, v in box.items():
     x0, x1, y0, y1 = min(b[0] for b in v), max(b[1] for b in v), min(b[2] for b in v), max(b[3] for b in v)
@@ -22,7 +24,8 @@ for k, v in box.items():
 P = 'src/client/HatchFraming.luau'
 src = open(P).read()
 old = {m[1]: [float(x) for x in m[2].split(',')] for m in re.finditer(r'(\w+) = \{([-\d., ]+)\}', src)}
-rows = []
+# Кого не снимали, тот остаётся при своих числах.
+rows = {m[1]: m[0] for m in re.finditer(r'\t(\w+) = \{.*\},', src)}
 for k, v in sorted(box.items()):
     dx, dy, far = old.get(k, [0, 0, 1])
     x0, x1, y0, y1 = min(b[0] for b in v), max(b[1] for b in v), min(b[2] for b in v), max(b[3] for b in v)
@@ -35,6 +38,6 @@ for k, v in sorted(box.items()):
     want = 0.415 - (top + low) / 2 if fly else 0.745 - low
     if top + want < 0.05: want = 0.05 - top
     far *= z
-    rows.append(f'\t{k} = {{ {dx + (0.5 - cx) * wh * far:.3f}, {dy + want * far:.3f}, {far:.2f} }},')
+    rows[k] = f'\t{k} = {{ {dx + (0.5 - cx) * wh * far:.3f}, {dy + want * far:.3f}, {far:.2f} }},'
 head = src.split('return')[0]
-open(P, 'w').write(head + 'return {\n' + '\n'.join(rows) + '\n} :: { [string]: { number } }\n')
+open(P, 'w').write(head + 'return {\n' + '\n'.join(rows[k] for k in sorted(rows)) + '\n} :: { [string]: { number } }\n')
