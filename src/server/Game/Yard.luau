@@ -64,16 +64,20 @@ local function pet(player: Player, id: number, role: string, n: number, x: numbe
 	local owner = Duels.find(id)
 	local at = Yard.place(player)
 	local now = Yard.now()
-	if not owner or not at or not Rules.TIME[role] or not Rules.TIME[role][n] or not Rules.open(plotOf(owner)) or plotOf(owner) == 0 or not free(player) or now < (hands[player] or 0) then
+	if not owner or not at or not Rules.LIFE[role] or not Rules.open(plotOf(owner)) or plotOf(owner) == 0 or not free(player) or now < (hands[player] or 0) then
 		return
 	end
 	local who: string? = nil
 	for _, one in Rules.home(owner:GetAttribute("Home") :: string?) do
 		who = if one.role == role then one.s else who
 	end
+	local times = who and Rules.TIME[who]
+	if not who or not times or not times[n] then
+		return
+	end
 	local clock, held = Rules.clock(plotOf(owner), owner:GetAttribute("Yard") :: string?, now)
 	-- Секунда запаса: гость нажал чуть раньше, чем дошло.
-	if not who or held or Rules.rest(role, clock) > clock + 0.05 and Rules.rest(role, (clock - 1) % Rules.LONG) > clock then
+	if held or Rules.rest(role, clock) > clock + 0.05 and Rules.rest(role, (clock - 1) % Rules.LONG) > clock then
 		return
 	end
 	local px, pz = Rules.place(role, clock)
@@ -81,7 +85,7 @@ local function pet(player: Player, id: number, role: string, n: number, x: numbe
 	if (Vector3.new(me.X - px, 0, me.Z - pz)).Magnitude > Rules.REACH + 8 or (Vector3.new(x - px, 0, z - pz)).Magnitude > 6 then
 		return
 	end
-	local time = Rules.TURN + Rules.TIME[role][n]
+	local time = Rules.TURN + times[n]
 	hands[player] = now + time
 	stop(owner, clock, time + 0.4)
 	local touch: Touch = { owner = owner, clock = clock, from = now, time = time, s = who }

@@ -39,7 +39,7 @@ UP |= {n: 'Chest' for n in ('Neck',)};
 for n in names:
     if n not in UP: UP[n] = {'Chest': 'Body', 'Head': 'Neck' if 'Neck' in names else 'Chest', 'Jaw': 'Head', 'Crest': 'Head'}.get(n, 'Head' if n.startswith('Ear') else 'Chest' if n[:4] in ('LegF', 'ArmL', 'ArmR', 'Wing') else 'Body')
 was = None; low_pet = []
-feet = {n[:-1]: np.where(dom == names.index(n))[0] for n in names if n.startswith('Leg') and n.endswith('3')}
+feet = {n[:-1]: np.where(dom == names.index(n))[0] for n in names if n.startswith('Leg') and (n.endswith('3') or n.endswith('2') and n[:-1] + '3' not in names)}
 run = {'зверь': [0, 0, 0], 'игрок': [0, 0, 0]}
 for i, f in enumerate(R):
     M = mesh(f); T = M.reshape(-1, 3, 3); t = f['t']; low_pet.append((M[:, 1].min(), t, names[dom[M[:, 1].argmin()]]))

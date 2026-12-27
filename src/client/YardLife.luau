@@ -267,6 +267,92 @@ local PART: { [string]: Part } = {
 	},
 }
 
+-- Те же пути, но своё занятие: у каждого вида свой характер.
+-- Козёл: гордец. На горке встаёт на дыбы, провинившись, не стыдится, а топает, и задирает нос.
+PART.snow_markhor = {
+	moves = {
+		{ "yard_lie", 47.4, 9.4, 1, 1 }, { "yard_doze", 48.8, 5.8, 1, 1 }, { "tilt", 5.6, 1, 0.5, -1 }, { "yard_stretch", 6.9, 2, 0.8, 1 }, { "shake", 8.5, 1.2, 1 },
+		{ "stomp", 11.2, 1.2, 0.6, 1 }, { "look", 14.9, 1.1, 0.7, -1 }, { "rear", 16.0, 3.1, 1.1, 1 }, { "crouch", 19.3, 1.4, 1 },
+		{ "stomp", 29.2, 1.3, 1, 1 }, { "stomp", 30.4, 1.2, 1, -1 }, { "howl", 31.6, 2.2, 0.35, 1 }, { "yard_eat", 37.1, 4.1, 1, -1 }, { "shake", 41.3, 1.1, 0.6, -1 }, { "stomp", 45.4, 1.2, 0.6, 1 },
+	},
+	look = PART.chief.look,
+	hello = { { "stomp", 0.4, 1.2, 0.8, 1 }, { "howl", 1.6, 2, 0.35, 1 }, { "yard_wag", 3.4, 2, 0.7, 1 } },
+	watch = { { "howl", 1.6, 2.4, 0.3, -1 }, { "stomp", 4.6, 1.3, 0.7, 1 }, { "tilt", 7, 1.2, 0.7, 1 }, { "stomp", 9.4, 1.2, 0.5, -1 } },
+	cues = { { 14.4, "thud", 1.1 }, { 16 + 3.1 * 0.79, "thud", 1.4 }, { 21.15, "thud", 1.1 }, { 28.25, "skid" }, { 29.2 + 1.3 * 0.58, "thud", 0.6 }, { 30.4 + 1.2 * 0.58, "thud", 0.6 }, { 38, "chomp" }, { 40, "chomp" } },
+}
+
+-- Поза цепи костей по времени: { секунда, угол каждого звена }. Дальние звенья отстают.
+local function chain(out: { [string]: Vector3 }, name: string, list: { any }, t: number, w: number)
+	for seg = 1, #list[1][2] do
+		local at = t - 0.05 * (seg - 1)
+		local v = list[1][2][seg]
+		for i = 2, #list do
+			v += (list[i][2][seg] - v) * ease((at - list[i][1]) / list[i][3])
+		end
+		out[name .. seg] = V3(v * w + 0.04 * sin(t * 1.7 - seg * 0.8), 0, 0.05 * sin(t * 1.1 - seg * 0.7))
+	end
+end
+
+-- Нарвал: хвастун и артист. На горке крутит бочку и пускает фонтан, у огня показывает живот, еду мешает бивнем.
+PART.frost_narwhal = {
+	moves = {
+		{ "yard_doze", 48.8, 6.4, 1, 1 }, { "tilt", 5.6, 1, 0.7, -1 }, { "shake", 8.1, 1.1, 0.8 }, { "look", 14.6, 1, 0.7, -1 }, { "howl", 18.5, 1.6, 0.5, 1 },
+		{ "yard_shame", 28.9, 1.6, 0.7, -1 }, { "yard_eat", 37.1, 4.1, 0.6, -1 }, { "shake", 41.4, 1, 0.6, -1 },
+	},
+	look = PART.chief.look,
+	raw = function(t: number, w: number, out: { [string]: Vector3 })
+		local function turn(a: number, b: number): number
+			return ease((t - a) / (b - a))
+		end
+		-- Бочка на горке, на снегу перекат на спину и обратно: лежит кверху брюхом и болтает плавниками.
+		local belly = turn(30.6, 31.3) * (1 - turn(33.2, 33.9)) + turn(1.2, 1.9) * (1 - turn(4.4, 5.1))
+		out.Body = V3(0.05 * sin(t * 1.6), 0, (2 * pi * turn(15.6, 17) + 0.86 * pi * belly) * w)
+		local wave, row1 = sin(t * 2.6), sin(t * 9) * belly
+		for side, s in { L = -1, R = 1 } :: { [string]: number } do
+			local fold = 0.9 * hill(t, 15.4, 15.8, 16.8, 17.2)
+			out[`Fin{side}1`] = V3(0, -s * fold * w, s * (0.2 * wave + 0.4 * row1 * w))
+			out[`Fin{side}2`] = V3(0, -s * 0.4 * fold * w, s * (0.16 * sin(t * 2.6 - 0.8) + 0.3 * sin(t * 9 - 0.7) * belly * w))
+		end
+		for i, name in { "Tail", "Tail2", "Tail3" } do
+			out[name] = V3(0.1 * sin(t * 2.6 - 0.7 * i) + 0.12 * sin(t * 9 - i) * belly * w, 0, 0)
+		end
+		local stir = hill(t, 37.4, 38, 40.4, 41) * w -- мешает бивнем
+		out.Head = V3(0.09 * stir * sin(t * 5), 0.12 * stir * math.cos(t * 5), 0.15 * belly * sin(t * 3) * w)
+	end,
+	hello = { { "tilt", 0.3, 1, 1, 1 }, { "howl", 1.4, 1.8, 0.5, 1 } },
+	watch = { { "tilt", 1.8, 1.2, 0.9, 1 }, { "howl", 4.4, 1.8, 0.4, -1 }, { "tilt", 8, 1.2, 0.8, -1 } },
+	cues = { { 14.4, "thud", 0.8 }, { 17.6, "spout" }, { 19.2, "spout" }, { 21.15, "thud", 0.8 }, { 31.6, "spout" }, { 38, "chomp" } },
+}
+
+-- Мамонт: добрый дед. Обсыпается снегом из хобота, трубит, когда малышня расшумелась, и дотягивается до них хоботом.
+local FREE, DRINK, TOSS = { 0, 0, 0, 0 }, { 0.5, -0.45, -0.6, -0.3 }, { 1.3, 0.8, 0.75, 0.5 }
+local SKY, REACH = { 0.1, 1.2, 0.68, -0.6 }, { 0.75, -0.3, -0.25, 0.3 }
+local TRUNK = {
+	{ 0, FREE }, { 1.2, DRINK, 0.6 }, { 2.3, TOSS, 0.4 }, { 3.1, DRINK, 0.7 }, { 4.3, TOSS, 0.4 }, { 5.1, FREE, 0.9 }, { 7, REACH, 0.7 }, { 8.4, FREE, 0.8 },
+	{ 15, REACH, 0.8 }, { 16.3, FREE, 0.7 }, { 17.2, SKY, 0.5 }, { 19.6, FREE, 0.9 }, { 24.6, REACH, 0.6 }, { 26.4, SKY, 0.6 }, { 28, FREE, 0.3 }, { 29.2, REACH, 0.7 }, { 33.4, FREE, 0.9 },
+	{ 42.6, DRINK, 0.6 }, { 43.9, TOSS, 0.4 }, { 44.9, FREE, 0.8 }, { 46.4, REACH, 0.8 }, { 48.4, FREE, 0.9 },
+}
+PART.frost_mammoth = {
+	moves = {
+		{ "crouch", 1.1, 1.3, 0.35 }, { "howl", 2.2, 1.2, 0.35, 1 }, { "shake", 5.3, 1.4, 0.7 }, { "tilt", 7.1, 1.2, 0.5, 1 }, { "stomp", 9, 1.2, 0.5, 1 }, { "howl", 17.1, 2.6, 0.7, 1 }, { "tilt", 21.4, 1.2, 0.6, 1 },
+		{ "howl", 26.4, 1.6, 0.5, 1 }, { "bow", 29.4, 1.4, 0.4 }, { "shake", 32, 1.3, 0.6 }, { "crouch", 42.6, 1.2, 0.35 }, { "shake", 44.8, 1.3, 0.6 }, { "tilt", 47, 1.2, 0.5, -1 },
+	},
+	look = PART.guard.look,
+	raw = function(t: number, w: number, out: { [string]: Vector3 })
+		chain(out, "Trunk", TRUNK, t, w)
+		local suck = (hill(t, 1.6, 1.7, 2.2, 2.3) + hill(t, 3.6, 3.7, 4.2, 4.3) + hill(t, 43, 43.1, 43.8, 43.9)) * w
+		local pat = hill(t, 29.7, 30, 33.2, 33.5) * w -- треплет непоседу по голове
+		out.Trunk4 += V3(0.1 * suck * sin(t * 26) + 0.16 * pat * sin(t * 7), 0.12 * pat * sin(t * 3.4), 0)
+		out.Trunk1 += V3(-0.1 * pat * max(0, sin(t * 7)), 0, 0)
+		local wide = (hill(t, 17.2, 17.5, 19.2, 19.8) + hill(t, 26.3, 26.7, 28, 28.6)) * w
+		local flap = 0.12 * sin(t * 1.9) + 0.35 * max(0, sin(t * 0.7)) ^ 6 * sin(t * 11)
+		out.EarL, out.EarR = V3(0, 0.8 * wide + flap, 0), V3(0, -0.8 * wide - flap, 0)
+	end,
+	hello = { { "howl", 0.4, 1.8, 0.5, 1 }, { "tilt", 2.6, 1.2, 0.6, 1 } },
+	watch = { { "tilt", 2, 1.4, 0.7, 1 }, { "stomp", 5, 1.3, 0.4, 1 }, { "shake", 8, 1.3, 0.5 } },
+	cues = { { 1.7, "dig", 0.5 }, { 2.5, "toss" }, { 4.5, "toss" }, { 9.7, "thud", 0.8 }, { 17.5, "trumpet" }, { 28.1, "thud", 2 }, { 28.1, "gust", 1.4 }, { 44.1, "toss" } },
+}
+
 -- Мяч: катится и замедляется. Толкают его на ходу, поэтому секунды те же, что в пути непоседы.
 local KICK = { { 9.75, 1.5, -7, 53.2 }, { 13.2, 1.2, -20.5, 58.4 }, { 22.95, 1.5, -22.5, 47.5 }, { 40.9, 2, -7, 53.2 } } -- { удар, катится, куда }
 function Life.ball(t: number): (Vector3, number)
@@ -304,20 +390,21 @@ local BOUND: { [string]: { [string]: number } } = {
 }
 function Life.new(yard: Yard, one: { role: string, s: string, m: string, g: string? }): Pet
 	local role = one.role
-	if not paths[role] then
-		paths[role] = Acting.path(Rules.LIFE[role].stops)
+	local part = PART[one.s] or PART[role]
+	paths[role] = paths[role] or Acting.path(Rules.LIFE[role].stops)
+	if not lists[one.s] then
 		local list = {}
-		for _, m in PART[role].moves do
+		for _, m in part.moves do
 			for _, back in { 0, LONG } do -- начатое в конце дня продолжается в начале
 				if back == 0 or m[2] + m[3] > LONG then
 					table.insert(list, { name = m[1], at = m[2] - back, time = m[3], k = m[4] or 1, dir = m[5] or 1 })
 				end
 			end
 		end
-		lists[role] = list
+		lists[one.s] = list
 	end
 	local rig = Party.petRig(one.s, one.m, Party.reach({ s = one.s, m = one.m, level = 10 }, 6, 0.55), nil, one.g)
-	local pet = Life.wrap(yard, role, rig, paths[role], lists[role], PART[role], function(t: number): number
+	local pet = Life.wrap(yard, role, rig, paths[role], lists[one.s], part, function(t: number): number
 		return Rules.rest(role, t)
 	end)
 	-- Двор тесный, бегут не во всю силу: волк перебирает чаще, мелкий дольше висит в прыжке.

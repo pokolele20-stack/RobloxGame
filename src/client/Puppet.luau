@@ -76,6 +76,7 @@ function Puppet.palm(fingers: Vector3, palm: Vector3): CFrame
 	return CFrame.fromMatrix(Vector3.zero, y:Cross(z), y, z)
 end
 
+Puppet.SOLE = 0.35 -- высота опоры у ноги без щиколотки, в мерках модели
 -- soft: кость -> { конец от точки сгиба, частота Гц, затухание, предел градусов, доля инерции, true: ложится на землю }, в единицах модели.
 function Puppet.new(rig: Rig.Rig, soft: { [string]: { any } }, limbs: { string }): Doll
 	local nodes = rig.nodes :: any
@@ -87,11 +88,19 @@ function Puppet.new(rig: Rig.Rig, soft: { [string]: { any } }, limbs: { string }
 	end
 	for _, name in limbs do
 		local one, two, three = rig.index[name .. "1"], rig.index[name .. "2"], rig.index[name .. "3"]
-		if one and two and three then
-			local a, b = nodes[two].offset.Position, nodes[three].offset.Position
+		if one and two then
+			local a, b = nodes[two].offset.Position, if three then nodes[three].offset.Position else Vector3.zero
+			if not three then -- нога столбом: щиколотки нет, точка опоры у самой подошвы
+				local y, i = 0, two
+				while i do
+					y += nodes[i].offset.Position.Y
+					i = nodes[i].parent
+				end
+				b = Vector3.new(0, Puppet.SOLE * rig.scale - y, 0)
+			end
 			local hinge = a:Cross(b)
 			d.limbs[name] = {
-				up = nodes[nodes[one].parent].name, bones = { name .. "1", name .. "2", name .. "3" }, joint = nodes[one].offset, l1 = a.Magnitude, l2 = b.Magnitude,
+				up = nodes[nodes[one].parent].name, bones = if three then { name .. "1", name .. "2", name .. "3" } else { name .. "1", name .. "2" }, joint = nodes[one].offset, l1 = a.Magnitude, l2 = b.Magnitude,
 				rest1 = frame(a, hinge):Inverse(), rest2 = frame(b, hinge):Inverse(), axis = b.Unit, turn = 0, dir = b.Unit,
 				twist = if string.sub(name, 1, 3) ~= "Arm" then 0 elseif string.sub(name, -1) == "R" then -1.3 else 1.3, -- ладонь поворачивается внутрь
 			}
@@ -122,6 +131,10 @@ function Puppet.put(d: Doll, name: string, rot: CFrame): CFrame
 end
 
 -- Сгибает конечность так, чтобы третья кость встала в goal. pole: куда смотрит локоть или колено, shrug: насколько плечо может подать руку вперёд.
+function Puppet.turnTo(from: Vector3, to: Vector3): CFrame
+	local axis = from:Cross(to)
+	return if axis.Magnitude > 1e-4 then CFrame.fromAxisAngle(axis.Unit, math.atan2(axis.Magnitude, from:Dot(to))) else CFrame.identity
+end
 function Puppet.reach(d: Doll, name: string, goal: CFrame, pole: Vector3, shrug: number)
 	local l = d.limbs[name]
 	if not l then
@@ -154,6 +167,20 @@ function Puppet.reach(d: Doll, name: string, goal: CFrame, pole: Vector3, shrug:
 	local joint = from + dir * (l.l1 * c) + side * (l.l1 * sqrt(1 - c * c))
 	local tip = from + dir * far
 	local hinge = side:Cross(dir)
+	if not l.bones[3] then
+		-- Нога-столб без стопы: голень стоит ровно, присед прячется в бедро. Высоко поднятая гнётся, как у всех.
+		local down = goal.Rotation:VectorToWorldSpace(l.axis)
+		local knee = tip - down * l.l2 - from
+		local w = clamp(((l.l1 - knee.Magnitude) / l.l1 - 0.2) / 0.25, 0, 1)
+		local aim = (tip - joint).Unit:Lerp((tip - from - knee.Unit * math.min(knee.Magnitude, l.l1 * 1.05)).Unit, 1 - w * w * (3 - 2 * w)).Unit
+		joint = tip - aim * l.l2
+		local one = frame(joint - from, hinge) * l.rest1
+		local two = Puppet.turnTo(down, aim) * goal.Rotation
+		d.rot[l.bones[1]], d.at[l.bones[1]] = base:Inverse() * (one + from), one + from
+		d.at[l.bones[2]] = two + joint
+		d.rot[l.bones[2]] = (d.at[l.bones[1]] * d.rig.nodes[d.rig.index[l.bones[2]]].offset):Inverse() * d.at[l.bones[2]]
+		return
+	end
 	local one = frame(joint - from, hinge) * l.rest1
 	local two = frame(tip - joint, hinge) * l.rest2
 	-- Половину поворота кисти вокруг предплечья берёт на себя предплечье: иначе запястье скручивается фантиком.
@@ -166,7 +193,9 @@ function Puppet.reach(d: Doll, name: string, goal: CFrame, pole: Vector3, shrug:
 	two *= CFrame.fromAxisAngle(l.axis, twist * 0.5)
 	d.rot[l.bones[1]], d.at[l.bones[1]] = base:Inverse() * (one + from), one + from
 	d.rot[l.bones[2]], d.at[l.bones[2]] = one:Inverse() * two, two + joint
-	d.rot[l.bones[3]], d.at[l.bones[3]] = two:Inverse() * goal.Rotation, goal.Rotation + tip
+	if l.bones[3] then
+		d.rot[l.bones[3]], d.at[l.bones[3]] = two:Inverse() * goal.Rotation, goal.Rotation + tip
+	end
 end
 
 -- Мягкая часть: конец на пружине тянется за своим местом и опаздывает, когда тело разгоняется, встаёт или бьёт.

@@ -31,9 +31,9 @@ for i = 0, 4 do
 	local t = 1.42 + i * 0.29
 	for s, keys in { [-1] = BUTT_R, [1] = BUTT_L } :: { [number]: { Cuddle.Key } } do -- лицом друг к другу: правая рука игрока на левой щеке волка
 		if (i % 2 == 0) == (s > 0) then
-			table.insert(keys, { t, "Head", 0.73 * s, 8.2, -3.0, n = V3(0.78 * s, 0.54, -0.33), up = 0.07, pole = V3(-s, 0.4, 0.1) })
+			table.insert(keys, { t, "Head", 0.73 * s, 8.2, -3.0, n = V3(0.78 * s, 0.54, -0.33), up = 0.07, pole = V3(-s, 0.2, 0.1) })
 		else
-			table.insert(keys, { t, "Head", 0.95 * s, 7.9, -3.6, n = V3(0.73 * s, 0.16, -0.66), up = 0.07, pole = V3(-s, 0.4, 0.1) })
+			table.insert(keys, { t, "Head", 0.95 * s, 7.9, -3.6, n = V3(0.73 * s, 0.16, -0.66), up = 0.07, pole = V3(-s, 0.2, 0.1) })
 		end
 	end
 end

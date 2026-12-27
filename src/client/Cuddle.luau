@@ -198,6 +198,10 @@ function Cuddle.new(way: Way, rig: Rig.Rig, base: CFrame, double: Double.Double?
 			home[node.name] = home[(rig.nodes :: any)[node.parent].name] + node.offset.Position
 		end
 	end
+	for _, leg in way.of.legs do
+		local low = home[leg .. "2"]
+		home[leg .. "3"] = home[leg .. "3"] or V3(low.X, Puppet.SOLE * rig.scale, low.Z)
+	end
 	local c: Scene = { way = way, rig = rig, doll = doll, man = if double then Man.new(double) else nil, base = base, t = -lead, real = -lead, lead = lead, soft = 0, bent = {}, dt = 0, S = rig.scale, cue = 1, done = false, off = off, feet = steps(way, off, lead), home = home, mark = {}, touch = {} }
 	-- С какой позы начинает: первые мгновения перетекает из неё.
 	if rig.root then
@@ -586,6 +590,11 @@ function Cuddle.human(c: Scene, man: Man.Man, v: any, t: number)
 		local moving = b ~= e and not e.stay
 		local seat = (b[6] or 0) + ((e[6] or 0) - (b[6] or 0)) * ease(u)
 		c.touch[side .. "F"] = not moving
+		local hang: Vector3? = v.hang and v.hang[side] -- висит на звере: стопа идёт за тазом, v.hang.k: насколько оторвался
+		if hang then
+			at = at:Lerp(pelvis * hang, v.hang.k)
+			c.touch[side .. "F"] = c.touch[side .. "F"] and v.hang.k < 0.02
+		end
 		local more = v.feet[side .. "F"]
 		if more and more.Y > 0.02 then
 			c.touch[side .. "F"] = false

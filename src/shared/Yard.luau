@@ -8,7 +8,10 @@ Yard.FLOOR = 0.45 -- верх утоптанного снега
 Yard.LONG = 50 -- секунд в одном дне двора, потом всё сначала с того же места
 Yard.REACH = 13 -- с какого расстояния от середины зверя можно погладить
 -- Сколько длится поглаживание, как warp в cuddles. Первое число: полная сцена первой встречи, дальше короткие.
-Yard.TIME = { chief = { 11.93, 4.07, 4.26 }, guard = { 10.32, 3.75, 3.95 }, imp = { 12.02, 3.41, 4 } } :: { [string]: { number } }
+Yard.TIME = {
+	storm_wolf = { 11.16, 4.07, 4.26 }, moss_shoebill = { 10.32, 3.75, 3.95 }, frost_jerboa = { 12.02, 3.41, 4 },
+	snow_markhor = { 10.68, 4, 4.1 }, frost_narwhal = { 9.8, 4.3, 4.4 }, frost_mammoth = { 9.93, 4.2, 4.4 },
+} :: { [string]: { number } }
 Yard.RISE = 1.5 -- гость ушёл посреди сцены: столько зверь ещё встаёт
 Yard.TURN = 1.6 -- до него зверь поворачивается к гостю
 Yard.HILL = { x = 20, z = 94, r = 11.5, flat = 5, h = 2.8 } -- горка: ровный верх и пологие бока
@@ -26,8 +29,11 @@ function Yard.open(plot: number): boolean
 	return plot ~= 8
 end
 
--- Кто чем живёт. Пока своя жизнь и своё поглаживание есть у троих.
-Yard.ROLE = { storm_wolf = "chief", moss_shoebill = "guard", frost_jerboa = "imp" } :: { [string]: string }
+-- Кто чьим путём ходит по двору. Живут там только те, у кого есть своё поглаживание.
+Yard.ROLE = {
+	storm_wolf = "chief", moss_shoebill = "guard", frost_jerboa = "imp",
+	snow_markhor = "chief", frost_narwhal = "chief", frost_mammoth = "guard",
+} :: { [string]: string }
 
 -- Круг погони вокруг китоглава.
 local C, RX, RZ = { -4, 63 }, 17.5, 15.5

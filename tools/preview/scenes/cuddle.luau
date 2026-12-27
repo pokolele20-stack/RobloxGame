@@ -5,8 +5,8 @@ hz = tonumber(hz) or 30
 local Double, Cuddle, Party, Animator, Env = mod("Double"), mod("Cuddle"), mod("Party"), mod("Animator"), mod("Env")
 local V3 = Vector3.new
 _G.Near = 500
-local file, more = ({ wolf = "Wolf", bird = "Bird", jerboa = "Jerboa" })[name], tonumber(string.match(arg, "^%a+(%d)")) -- wolf2_film: вторая короткая сцена, wolf_film: полная
-local way = if more then require((Client.cuddles:FindFirstChild(file .. "Short") or { Name = file .. "Short" }))[more] else require(Client.cuddles[file])
+local file, more = ({ wolf = "Wolf", bird = "Bird", jerboa = "Jerboa", markhor = "Markhor", narwhal = "Narwhal", mammoth = "Mammoth", pangolin = "Pangolin", tortoise = "Tortoise", stag = "Stag" })[name], tonumber(string.match(arg, "^%a+(%d)")) -- wolf2_film: вторая короткая сцена, wolf_film: полная
+local way = if more then require((Client.cuddles:FindFirstChild(file .. "Short") or { Name = file .. "Short" }))[more] else require(Client.cuddles:FindFirstChild(file) or { Name = file })
 for _, c in WS:GetChildren() do if c:IsA("BasePart") and c.ClassName ~= "Terrain" then c:Destroy() end end
 local floor = Instance.new("Part") floor.Size = V3(300, 2, 300) floor.CFrame = CFrame.new(0, -1, 0) floor.Anchored = true floor.Color = Color3.fromHex("DCE8F2") floor.Parent = WS
 for i = 1, 40 do local p = Instance.new("Part") p.Size = V3(0.5, 0.06, 0.5) p.Anchored = true p.CFrame = CFrame.new((i * 37) % 60 - 30, 0, (i * 23) % 50 - 25) p.Color = Color3.fromHex("BFD2E4") p.Parent = WS end

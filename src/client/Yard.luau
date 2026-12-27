@@ -22,6 +22,7 @@ local Rig = require(script.Parent.Rig)
 local Sound = require(script.Parent.Sound)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
+local Ask = require(script.Parent.YardAsk)
 local Visit = require(script.Parent.YardVisit)
 
 local Yard = {}
@@ -49,21 +50,21 @@ end
 local mine: { yard: Item, pet: Life.Pet, t: number, base: CFrame, way: Cuddle.Way, n: number, calm: boolean, fov: number, out: number?, scene: Scene?, last: CFrame? }? = nil
 -- Сцены вида: первая полная, для первой встречи, дальше короткие.
 local cuddles: any = script.Parent.cuddles
-local WAYS: { [string]: string } = { chief = "Wolf", guard = "Bird", imp = "Jerboa" }
-local function wayOf(role: string, n: number): Cuddle.Way
-	local name = WAYS[role]
+local WAYS: { [string]: string } = { storm_wolf = "Wolf", moss_shoebill = "Bird", frost_jerboa = "Jerboa", snow_markhor = "Markhor", frost_narwhal = "Narwhal", frost_mammoth = "Mammoth" }
+local function wayOf(s: string, n: number): Cuddle.Way
+	local name = WAYS[s]
 	return if n == 1 then (require :: any)(cuddles[name]) else (require :: any)(cuddles[name .. "Short"])[n - 1]
 end
 local played: { [string]: number } = {}
-local function pick(role: string, s: string): number
+local function pick(s: string): number
 	local data = State.data
 	if not (data and data.met and data.met[s]) then
 		return 1
 	end
-	local many = #Rules.TIME[role]
+	local many = #Rules.TIME[s]
 	local n = math.random(2, many)
-	n = if n == played[role] then (if n < many then n + 1 else 2) else n
-	played[role] = n
+	n = if n == played[s] then (if n < many then n + 1 else 2) else n
+	played[s] = n
 	return n
 end
 -- Игрок сам пошёл или прыгнул. Съёмка подставляет своё.
@@ -136,6 +137,14 @@ local function cue(y: Item, name: string, pet: Life.Pet, k: number)
 	elseif name == "sneeze" then
 		hear(at.Position, "sneeze", 1.5, 0.5)
 		puff(at * CF(0, 1.4, -2.5), 0.4)
+	elseif name == "spout" or name == "toss" then -- нарвал пускает фонтан, мамонт сыплет снег себе на спину
+		local up = name == "spout"
+		local head = pet.rig:node(if up then "Head" else "Trunk4").Position + V3(0, if up then 1.5 else 0, 0)
+		Fx.burst(CF(head) * A(if up then 0 else 0.5, 0, 0), if up then 16 else 12, { color = Color3.fromHex("FFFFFF"), color2 = Color3.fromHex("DFF1FF"), size = 1.3, life = 1, speed = if up then 22 else 13, smoke = true, gravity = 26, spread = 24 })
+		hear(head, if up then "steam" else "snow_kick", 1.2, 0.4)
+	elseif name == "trumpet" then
+		shed(y, 1)
+		hear(at.Position, "roar", 1.5, 0.35)
 	elseif name == "dig" and y.dig then
 		(y.dig.Parent :: BasePart).CFrame = at * CF(0, 0.5, 1.2) * A(0.9, 0, 0)
 		y.dig.Enabled, y.digOff = true, k
@@ -364,8 +373,8 @@ function Yard.pet(player: any, role: string, n: number?)
 	if mine or not y or not pet or not root or y.scene then
 		return
 	end
-	local which = n or pick(role, pet.s)
-	local way = wayOf(role, which)
+	local which = n or pick(pet.s)
+	local way = wayOf(pet.s, which)
 	local clock = clockOf(y)
 	y.stop = { at = clock, till = os.clock() + 2.5 }
 	local base = choose(y, pet, way, root.Position)
@@ -505,7 +514,7 @@ local function seen(info: any)
 			task.wait()
 		end
 		if yards[owner] == y and y.by[info.role] == pet and not y.scene and y.guest == info.by and guest.Character then
-			start(y, pet, wayOf(info.role, info.n), base, guest.Character, false)
+			start(y, pet, wayOf(pet.s, info.n), base, guest.Character, false)
 		end
 	end)
 end
@@ -550,7 +559,8 @@ function Yard.drop(player: any)
 end
 
 -- Кого позвать кнопкой: ближайший, кто сейчас стоит. Кнопка одна на весь двор и ездит за ним.
-local function offer(y: Item, me: Vector3?, held: boolean)
+local asking: Item?, asked = nil :: Item?, false
+local function offer(y: Item, me: Vector3?, held: boolean, dt: number)
 	local best, who: any = Rules.REACH, nil
 	if me and not held and not mine and Hud.free() and Env.player:GetAttribute("Running") ~= true then
 		for _, pet in y.pets do
@@ -562,7 +572,7 @@ local function offer(y: Item, me: Vector3?, held: boolean)
 	end
 	if who and not y.prompt then
 		y.handle = Make.anchor(who.at, y.folder)
-		local prompt = Ui.new("ProximityPrompt", { ActionText = "", ObjectText = "", MaxActivationDistance = Rules.REACH + 8, RequiresLineOfSight = false, Enabled = false }, y.handle) :: ProximityPrompt
+		local prompt = Ui.new("ProximityPrompt", { ActionText = "", ObjectText = "", MaxActivationDistance = Rules.REACH + 8, RequiresLineOfSight = false, Enabled = false, Style = Enum.ProximityPromptStyle.Custom, KeyboardKeyCode = Enum.KeyCode.E, GamepadKeyCode = Enum.KeyCode.ButtonX }, y.handle) :: ProximityPrompt
 		prompt.Triggered:Connect(function()
 			if y.near then
 				Yard.pet(y.player, y.near)
@@ -574,13 +584,16 @@ local function offer(y: Item, me: Vector3?, held: boolean)
 	if prompt then
 		prompt.Enabled = who ~= nil
 		if who then
-			if y.near ~= who.role or prompt.ActionText == "" then
-				y.near = who.role
-				prompt.ActionText, prompt.ObjectText = L.t("yard_pet"), L.name(PetData.pets[who.s])
-			end
+			y.near = who.role
 			table.insert(moveParts, y.handle :: Part)
 			table.insert(moveFrames, CF(who.at.Position + V3(0, who.rig.height * 0.42, 0)))
 		end
+	end
+	if who and me then
+		asking, asked = y, true
+		Ask.show(who.s, who.at, who.rig.height, who.rig.size.Z / 2, me, dt, function()
+			Yard.pet(y.player, y.near :: string)
+		end)
 	end
 end
 
@@ -758,11 +771,16 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 			table.insert(moveFrames, wheel.at * A(0, 0.14 * sin(t * 0.7), wheel.turn))
 		end
 		local me = Env.player.Character and Env.player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-		offer(y, if me then me.Position else nil, held)
+		offer(y, if me then me.Position else nil, held, dt)
 	end
 	return busy
 end
 function Yard.tick(dt: number)
+	if asking and not asked then
+		asking = nil
+		Ask.hide()
+	end
+	asked = false
 	Land.step(dt)
 	melt(dt)
 	handle(dt)
