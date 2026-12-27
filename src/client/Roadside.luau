@@ -240,9 +240,9 @@ local function hazardsOf(s: Sim.State, index: number): { { number } }
 		for _, item in Track.chunk(s.seed, index, false, s.stop) do
 			if not SOFT[item.kind] then
 				local side = if item.move or math.abs(item.x) < 5 or item.r > 14 then 0 else math.sign(item.x)
-				table.insert(got, { item.d, side })
+				table.insert(got, { item.d, side, if item.move then 1 else 0 })
 				if item.move then
-					table.insert(got, { item.d + item.move, 0 })
+					table.insert(got, { item.d + item.move, 0, 1 })
 				end
 			end
 		end
@@ -289,6 +289,19 @@ local function clear(s: Sim.State, skit: Skit, d: number, side: number): boolean
 	return true
 end
 
+-- Катящееся препятствие выезжает на дорогу с обочины: рядом с ним сценке не место никогда, оно прошло бы сквозь неё.
+local function rolls(s: Sim.State, skit: Skit, d: number): boolean
+	local from, to = d - skit.room[1] - 90, d + skit.room[2] + 110
+	for i = floor(from / Track.CHUNK), floor(to / Track.CHUNK) do
+		for _, at in hazardsOf(s, i) do
+			if at[3] == 1 and at[1] > from and at[1] < to then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- Очередная сценка: по кругу, пропуская недавние.
 local function pick(zone: number, now: number): Skit?
 	local list = SKITS[zone]
@@ -333,7 +346,7 @@ local function plan(s: Sim.State)
 	local far = probe
 	if far <= s.d + AHEAD[2] and Zones.indexAt(far) == zone then -- за воротами уже другой мир и другие жители
 		probe += 12
-		if fits(s, skit, far) then
+		if fits(s, skit, far) and not rolls(s, skit, far) then
 			if clear(s, skit, far, side) then
 				d = far
 			elseif not spare or spare < s.d + AHEAD[1] then

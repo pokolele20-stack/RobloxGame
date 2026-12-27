@@ -12,7 +12,7 @@ local AWAY = CF(0, -900, 0)
 -- Стоят и моргают. От хранителя опрокидываются обратно вниз головой, заворачиваются в крылья и качаются гроздью.
 local SEAT = { -5.3, 5.3, 0 } -- где кто на дуге, в мерках модели; маленькая посередине
 local CHORD, SOLO, BREAK, HOME = 0.35, 0.66, 1.15, 0.72
-local choir = { id = "choir", cast = { "arrive_bat", "arrive_bat", "arrive_bat" }, broad = 34, pace = 1.2, tall = 2.8, each = { 2.8, 2.8, 2.15 }, aside = 40, room = { 74, 34 } }
+local choir = { id = "choir", cast = { "arrive_bat", "arrive_bat", "arrive_bat" }, broad = 34, pace = 1.2, tall = 2.8, each = { 2.8, 2.8, 2.15 }, aside = 35, room = { 74, 34 } }
 function choir.set(c: any)
 	c.face = c.side * 2.45
 	for _, a in c.cast do
@@ -21,7 +21,7 @@ function choir.set(c: any)
 end
 function choir.pose(c: any, _dt: number)
 	local K = c.cast[1].k
-	if c.q < 0 and Roadside.due(BREAK + HOME + 0.65) then
+	if c.q < 0 and Roadside.due(BREAK + HOME + 0.45) then
 		c.q = 0
 		Roadside.sound("peep", 0.7, 0.5, c.near)
 	end
@@ -65,7 +65,7 @@ function choir.pose(c: any, _dt: number)
 			local ang = (k - 3) * 0.62
 			local t = min(broken, 0.62 + 0.06 * k)
 			local y = 12.4 + (9 + 3 * (k % 2)) * t - 0.5 * 80 * t * t
-			local p = V3(sin(ang) * 11 * t, max(0.35, y), -(5 + 2.5 * (k % 3)) * t)
+			local p = V3(sin(ang) * 7 * t, max(0.35, y), -(1.5 + 1.5 * (k % 3)) * t)
 			local still = y <= 0.35 or u > 1
 			first:fly("Sh" .. k, foot * CF(p * K) * A(if still then 1.45 else broken * (9 + k), k * 1.3, if still then 0.2 * k else broken * 7))
 		end
@@ -120,7 +120,7 @@ function choir.pose(c: any, _dt: number)
 		if t > 0 then
 			local u = clamp(t / HOME, 0, 1)
 			if small then
-				s = 1.75 * ease(u) -- посередине теперь дыра: подсела к большому
+				s = 1.45 * ease(u) -- посередине теперь дыра: подсела к большому
 			end
 			local m = if s < 0 then 1 else -1
 			hold = foot * CF(m * 7.9 * K, 11 * K, 0) * A(0, 0, (if s < 0 then bent[1] else bent[2]) * ease(u)) * CF(-m * 7.9 * K, -11 * K, 0)
@@ -243,7 +243,7 @@ function jewel.pose(c: any, dt: number)
 	end
 	local q = c.q
 	local far = Roadside.chase(c.d)
-	if q > CROWN + 0.75 and not c.scare and Roadside.feared(c.d) then
+	if q > CROWN + 0.75 and not c.scare and Roadside.feared(c.d, -25) then
 		c.scare = q
 	end
 	a.yaw = c.side * 2.35
@@ -359,7 +359,7 @@ function jewel.pose(c: any, dt: number)
 			-- Рухнул за станок: из-за круга торчит корона и дрожит.
 			local y = q - c.scare
 			local calm = ease((-far - 26) / 16)
-			local duck = ease(y / 0.16) * (1 - calm)
+			local duck = ease(y / 0.16) * (1 - calm) * (1 - 0.5 * hill((y + 0.15) % 0.95, 0.5, 0.58, 0.72, 0.8)) -- выглянет и снова вниз
 			local to = Roadside.at(c.d, c.x):PointToObjectSpace(home * V3(-o * K * duck, 0, 0))
 			a.d, a.x = c.d - to.Z, c.x + to.X -- шмыгнул за станок
 			bend = mix(bend, 0.75, duck)
@@ -505,7 +505,7 @@ function surf.pose(c: any, dt: number)
 		local slide = front * CF(0, 0, 0) * A(0.05 * sin(q * 9) * fast, 0.25 * sin((q - SPLIT) * 3) * fast, 0.05 * sin(q * 7) * fast)
 		if c.scare then
 			-- Подлетела, перевернулась в воздухе и накрыла. Потом край приподнимается: ушёл или нет.
-			local roof = front * CF(0, (3.5 - 0.15 * bob) * K, -0.4 * K) * A(-0.12 - 0.2 * calm, 0, pi) * CF(0, 0, -2.6 * K)
+			local roof = front * CF(0, (3.5 - 0.15 * bob) * K, -0.4 * K) * A(-0.12 - 0.2 * calm, 0, pi) * CF(0, 0, 0.6 * K)
 			roof *= CF(0.04 * sin(q * 50) * (1 - calm), 0, 0)
 			local at = slide.Position:Lerp(roof.Position, ease(z)) + V3(0, 5 * K * 4 * z * (1 - z), 0)
 			a:fly("Half", CF(at) * slide.Rotation:Lerp(roof.Rotation, ease(z)))
@@ -536,7 +536,7 @@ function surf.pose(c: any, dt: number)
 	a.yaw = side + spin * c.side
 	a.pitch = nose * 0.8 * (1 - ride * 0.7) + 0.05 * sin(c.t * 2) * (1 - wake)
 	a.roll = lean
-	a.y = rise + sit + (0.12 * sin(c.t * 2) * (1 - wake) - 0.72 * lie + 0.2 * bob - 0.15 * ride) * K + abs(rattle) * 6
+	a.y = rise + sit + (0.12 * sin(c.t * 2) * (1 - wake) - 0.5 * lie + 0.2 * bob - 0.15 * ride) * K + abs(rattle) * 6
 	if q > 0.04 and q < 0.4 then
 		a.y += 1.4 * K * hill(q, 0.04, 0.14, 0.16, 0.34) -- подбросило
 	end

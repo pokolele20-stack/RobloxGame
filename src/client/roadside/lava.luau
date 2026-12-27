@@ -184,7 +184,7 @@ function balloon.pose(c: any, _dt: number)
 	if away then
 		local d, x, y = flight(c, z)
 		spin = 7 * pi * clamp(z / 0.95, 0, 1) ^ 0.8
-		small.d, small.x, small.y = d, x, y + (4.2 * sin(spin * 0.5) ^ 2 + 2.0 * abs(sin(spin))) * Ks + 0.1
+		small.d, small.x, small.y = d, x, y + (4.2 * sin(spin * 0.5) ^ 2 + 2.0 * abs(sin(spin))) * Ks * (1 - land) + 0.1
 		small.pitch = mix(1.05, 0, ease(z / 0.1)) * (1 - land)
 		small.roll = spin * (if land >= 1 then 0 else 1) % (2 * pi)
 		if land >= 1 then

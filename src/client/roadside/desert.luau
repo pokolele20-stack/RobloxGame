@@ -363,7 +363,7 @@ function carpet.pose(c: any, dt: number)
 		body = deck * CF(0, (0.12 - 1.55 * flat * ease((q - TAKE) / 0.3) + 0.25 * stood * abs(sin(q * 7))) * K, (0.6 + 0.4 * tug) * K)
 	else
 		-- Внутри рулона, головой к дороге.
-		body = Roadside.at(a.d, a.x) * CF(0, 2.05 * K, 0) * A(0, c.side * (pi / 2 + 0.35), 0) * CF(0, (-2.75 + 0.04 * sin(q * 46) * (1 - calm)) * K, 0.6 * K)
+		body = Roadside.at(a.d, a.x) * CF(0, 2.05 * K, 0) * A(0, c.side * (pi / 2 + 0.35), 0) * CF(0, (-2.75 + 1.0 * (1 - ease((z - 0.12) / 0.2)) + 0.04 * sin(q * 46) * (1 - calm)) * K, 0.6 * K)
 	end
 	local rel = Roadside.at(a.d, a.x):ToObjectSpace(body)
 	a:fly("Body", body * CF(0, 2.2 * K, -0.2 * -K))
