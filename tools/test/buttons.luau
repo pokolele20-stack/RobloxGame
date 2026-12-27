@@ -3324,6 +3324,7 @@ local function pair()
 		end
 		return `{own} {copies}`
 	end
+	local Hop = C.mod("Hop")
 	if HALF == 4 then -- вторая половина идёт шестой частью: заезд до поимки длится сколько повезёт, и вместе они не влезают в пять минут облака
 		-- Я каюр.
 		task.wait(0.6)
@@ -3422,7 +3423,6 @@ local function pair()
 		tap("сани: сойти, спросили", on("Pair", "HopOff"), function() return find(L.t("jump_sure"), C.gui.Pair) end)
 		task.wait(0.5)
 		C.speed = 1
-		local Hop = C.mod("Hop")
 		tap("сани: сойти", on("Pair", "HopOff"), function() return RunView.active and Hop.on() and heard("Pair.Off") == true end, 4)
 		-- Прячутся в ближайшем кадре: сцена началась ответом сервера, между кадрами.
 		local began = os.clock()
