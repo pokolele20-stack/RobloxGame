@@ -1,0 +1,60 @@
+-- Цена въезда и обочины: один и тот же кусок пути с ними и без, по очереди четыре раза. Числа, без картинок.
+-- head.luau + этот файл, --ARG: side (обочина мира 1, 45 с) или gate (въезд в мир 2), _two вдвоём за каюра.
+local arg = string.split("--ARG", "_")
+local has = function(x) return table.find(arg, x) ~= nil end
+local what = arg[1]
+local PairView, Sim, Controls, Arrive, Roadside = mod("PairView"), require(Shared.Sim), mod("Controls"), mod("Arrive"), mod("Roadside")
+local s, out, DEBUG = nil, {}, has("debug")
+do local old = Sim.new Sim.new = function(...) s = old(...) return s end end
+mod("Fx").smash = function() end
+local two = has("two")
+if two then
+	local function human() local m = game:GetService("Players"):CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15) m.Parent = WS m.HumanoidRootPart.Anchored = true return m end
+	if real then real:Destroy() end
+	local mine, other = human(), human()
+	local pal = person("Olaf", {}, other) pal.UserId = 22
+	me.Character, me.UserId, me.DisplayName = mine, 11, "Me"
+	root = mine.HumanoidRootPart env.players = { me, pal }
+	local old = Arrive.prepare Arrive.prepare = function(s2, dt) return old(s2, dt, 0) end
+end
+Hud.init()
+if two then Windows.init() PairView.init() Camp.build() mod("DuelHud").init() Controls.device = function() return "touch" end end
+local pets, t = team({ "storm_wolf:normal:900", "snow_markhor:normal:300", "night_panther:gold:200", "frost_jerboa:normal:100" })
+local world = if what == "gate" then 2 else 1
+State.set(state({ speed = Zones.list[2].need * 1.3, world = 1, pets = pets, team = t, best = if what == "gate" then Zones.list[2].start - 900 else 9000, runs = 9, sled = "sled_husky", settings = SEEN }))
+local stats = Balance.runStats(State.data.speed, {}, Balance.sledList[2])
+Controls.read = function() return { steer = 0, jump = false, nitro = false } end
+local own = 0
+do local old = Roadside.update Roadside.update = function(...) local a = os.clock() old(...) own += os.clock() - a end end
+local DT, n = 1 / 60, 0
+local function step() frame(DT, false) n += 1 if n % 30 == 0 then task.wait() end end
+local rows, mineRows, kinds, made = { {}, {} }, {}, {}, 0
+WS.DescendantAdded:Connect(function(o) if string.find(o:GetFullName(), "arrive_") then made += 1 end end)
+for pass = 0, 4 do -- нулевой проход греет запас, в счёт не идёт
+	local on = pass % 2 == 0
+	Arrive.OFF, Roadside.OFF = not on, not on
+	RunView.begin(false, 977, stats, nil, nil, 1, if what == "gate" then 2 else 1, nil, nil, if two then { drive = has("two"), id = 22, name = "Olaf", team = me.attrs.Team, sled = "sled_husky" } else nil)
+	for i = 1, 160 do step() end
+	if two then PairView.go(1) for i = 1, 9 * 60 do step() end end
+	if what == "gate" then s.d, s.v = Zones.list[2].start - 700, stats.cruise end
+	made = 0
+	local list = if pass == 0 then {} else rows[if on then 2 else 1]
+	for i = 1, if what == "gate" then 60 * 14 else 60 * 45 do
+		s.ghost, s.lead, own = 99, 60, 0
+		local a = os.clock() step() list[#list + 1] = (os.clock() - a) * 1000
+		if DEBUG and on and i % 600 == 0 then out[#out + 1] = `т {math.floor(s.t)} d {math.floor(s.d)} zone {s.zone} egg3 {s.egg3 ~= nil} foe {s.foe ~= nil} giant {s.giant ~= nil} wild {s.wild ~= nil} swap {s.swap ~= nil} lesson {s.lesson ~= nil} lead {s.lead}` end
+		if on and pass > 0 then
+			mineRows[#mineRows + 1] = own * 1000
+			local c = Roadside.scene
+			if c and c.near and not c.seen then c.seen = true kinds[#kinds + 1] = `{c.id} {math.floor(c.d)} м на {math.floor(s.t)} с` end
+		end
+	end
+	out[#out + 1] = `проход {pass}: деталей жителей создано в пути {made}, проехали {math.floor(s.d)}`
+	RunView.stop()
+	for i = 1, 5 do Rig.flush() task.wait() end
+end
+local function line(label, r) local q, sum = table.clone(r), 0 for _, x in q do sum += x end table.sort(q) out[#out + 1] = string.format("%-12s средн %6.3f  p95 %6.3f  p99 %6.3f  макс %6.2f", label, sum / #q, q[math.ceil(#q * .95)], q[math.ceil(#q * .99)], q[#q]) return sum / #q, q[math.ceil(#q * .95)] end
+local a1, a2 = line("без", rows[1]) local b1, b2 = line("с ними", rows[2]) line("обочина сама", mineRows)
+out[#out + 1] = string.format("разница: средн %+.1f %%, p95 %+.1f %%", (b1 / a1 - 1) * 100, (b2 / a2 - 1) * 100)
+out[#out + 1] = "сценки: " .. table.concat(kinds, "; ")
+print(table.concat(out, "\n")) return "[]"

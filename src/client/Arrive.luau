@@ -149,7 +149,8 @@ function Arrive.skip()
 end
 
 -- Во сколько раз замедлить сани. Сцена любой длины проходит одно и то же место дороги: быстрые сани замедляются сильнее.
-function Arrive.rate(s: Sim.State, real: number): number
+-- guest: сани везёт лента каюра, замедленная им же. Пропуск друга меняет только его камеру, лента быстрее не придёт.
+function Arrive.rate(s: Sim.State, real: number, guest: boolean?): number
 	if not Arrive.on or not Arrive.full then
 		return 1
 	end
@@ -157,7 +158,7 @@ function Arrive.rate(s: Sim.State, real: number): number
 	local v = math.max(s.v, 30)
 	local IN, OUT = 0.4, 0.6
 	local want = 1
-	if not c.skip and t < scene.time then
+	if (guest or not c.skip) and t < scene.time then
 		local left = scene.travel - (s.d - c.from)
 		if t < scene.time - OUT then
 			c.low = clamp((left - v * OUT * 0.5) / (v * (scene.time - OUT - t + OUT * 0.5)), 0.14, 0.75)

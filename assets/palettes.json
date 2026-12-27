@@ -372,6 +372,28 @@
 ],
 "id": 98958273415442
 },
+"arrive_calf:normal": {
+"colors": [
+"7A4630",
+"4D2A28",
+"B3703F",
+"E8B26A",
+"F7DFB8",
+"D9AD83",
+"4A2433",
+"FFF0D0",
+"8A6A58",
+"3A2430",
+"F4FAFF",
+"A9CBF0",
+"FFFFFF",
+"3B8F6A",
+"160F22",
+"FF7F9C",
+"FFFFFF"
+],
+"id": 137607012072744
+},
 "sun_lion:normal": {
 "colors": [
 "F0A03A",
@@ -591,6 +613,27 @@
 "E290F7"
 ],
 "id": 115588614643204
+},
+"arrive_puffin:normal": {
+"colors": [
+"2B3566",
+"1B2147",
+"5868AD",
+"FBFDFF",
+"C9DDF5",
+"FF7A2E",
+"D9402F",
+"FFD04A",
+"4D6FA8",
+"FF8A3A",
+"D85A2A",
+"FFFFFF",
+"C9541F",
+"160F22",
+"7FC4E8",
+"FFFFFF"
+],
+"id": 70763134873251
 },
 "yeti_king:normal": {
 "colors": [
@@ -3431,6 +3474,28 @@
 "B8FFF0"
 ],
 "id": 125446911828297
+},
+"arrive_ermine:normal": {
+"colors": [
+"FDF6EE",
+"D9BFAE",
+"C98A5A",
+"8F5A3F",
+"FFFFFF",
+"FF7F9C",
+"FFB3C4",
+"241A33",
+"F4FAFF",
+"A9CBF0",
+"3D5A96",
+"FFFFFF",
+"2F7FD6",
+"160F22",
+"E8434F",
+"A82A44",
+"FFFFFF"
+],
+"id": 92547692484925
 },
 "giant_goo:normal": {
 "colors": [

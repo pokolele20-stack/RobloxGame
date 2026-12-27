@@ -25,6 +25,7 @@ local Path = require(script.Parent.Path)
 local Leap = require(Shared:WaitForChild("Leap"))
 local Guard = require(script.Parent.Guard)
 local Arrive = require(script.Parent.Arrive)
+local Roadside = require(script.Parent.Roadside)
 local Halt = require(script.Parent.Halt)
 local Gate = require(script.Parent.Gate)
 local GateFilm = require(script.Parent.GateFilm)
@@ -469,6 +470,7 @@ local function stop()
 	Hud.bail(false)
 	Hud.skip(false)
 	Arrive.stop()
+	Roadside.stop()
 	Guard.clear()
 	Giants.clear()
 	dropWild()
@@ -1308,7 +1310,7 @@ function RunView.update(dt: number)
 		if opening then
 			opening:step(real, s, party) -- хозяин едет сзади, а ворота распахиваются перед ним впервые
 		end
-		dt *= Swap.rate(s, PairTape.left(PairView.reel)) * PairView.slow()
+		dt *= Swap.rate(s, PairTape.left(PairView.reel)) * PairView.slow() * Arrive.rate(s, real, true)
 		PairTape.step(PairView.reel, s, dt, react, Swap.flying())
 		if not theirs() then
 			SnowTrail.pass(s)
@@ -1478,6 +1480,7 @@ function RunView.update(dt: number)
 			Guard.chase(if enterAt >= 0 and clock - enterAt < TURN + Guard.pre then real else dt, s, phase == "start", if film then film.hold elseif phase == "hop" then Hop.hold() elseif gate then Zones.list[gate].start - 34 else nil)
 		end
 	end
+	Roadside.update(dt, s, phase == "start", Arrive.on or gate ~= nil or tail > 0 or s.egg3 ~= nil or s.foe ~= nil or s.giant ~= nil or s.wild ~= nil or s.swap ~= nil or s.lesson ~= nil or phase ~= "ride")
 	PairView.step(if phase == "start" then dt else real, s, party, phase, if wild and not wild.out then wild else nil, tail <= 0 and not gate and not opening and not glide and not Arrive.on)
 	if Hop.update(real) then
 		if phase == "hop" then

@@ -1,0 +1,197 @@
+{
+ "id": "arrive_ermine",
+ "skin": true,
+ "assetId": 140472900616851,
+ "mark": "b609804a9840",
+ "tris": 3232,
+ "size": [
+  8.01,
+  9.2,
+  7.75
+ ],
+ "core": [
+  3.72,
+  8.51,
+  3.24
+ ],
+ "gait": null,
+ "nodes": {
+  "Mound": {
+   "pivot": [
+    -0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "Body": {
+   "pivot": [
+    -0.0,
+    0.6,
+    0.1
+   ]
+  },
+  "Spine": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    2.4,
+    0.1
+   ]
+  },
+  "Neck": {
+   "parent": "Spine",
+   "pivot": [
+    -0.0,
+    4.4,
+    0.0
+   ]
+  },
+  "Head": {
+   "parent": "Neck",
+   "pivot": [
+    -0.0,
+    5.7,
+    -0.1
+   ]
+  },
+  "Jaw": {
+   "parent": "Head",
+   "pivot": [
+    -0.0,
+    6.25,
+    -0.95
+   ]
+  },
+  "EyeL": {
+   "parent": "Head",
+   "pivot": [
+    -0.7,
+    7.0,
+    -1.2
+   ]
+  },
+  "EyeR": {
+   "parent": "Head",
+   "pivot": [
+    0.7,
+    7.0,
+    -1.2
+   ]
+  },
+  "LidL": {
+   "parent": "Head",
+   "pivot": [
+    -0.7,
+    7.0,
+    -1.2
+   ]
+  },
+  "LidR": {
+   "parent": "Head",
+   "pivot": [
+    0.7,
+    7.0,
+    -1.2
+   ]
+  },
+  "EarL": {
+   "parent": "Head",
+   "pivot": [
+    -0.72,
+    7.6,
+    0.1
+   ]
+  },
+  "EarR": {
+   "parent": "Head",
+   "pivot": [
+    0.72,
+    7.6,
+    0.1
+   ]
+  },
+  "ArmL": {
+   "parent": "Spine",
+   "pivot": [
+    -0.82,
+    4.3,
+    -0.25
+   ]
+  },
+  "ArmR": {
+   "parent": "Spine",
+   "pivot": [
+    0.82,
+    4.3,
+    -0.25
+   ]
+  },
+  "HandL": {
+   "parent": "ArmL",
+   "pivot": [
+    -1.5,
+    3.1,
+    -0.75
+   ]
+  },
+  "HandR": {
+   "parent": "ArmR",
+   "pivot": [
+    1.5,
+    3.1,
+    -0.75
+   ]
+  },
+  "Tail": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    1.3,
+    0.9
+   ]
+  },
+  "Tail2": {
+   "parent": "Tail",
+   "pivot": [
+    -0.0,
+    2.4,
+    2.0
+   ]
+  },
+  "Tail3": {
+   "parent": "Tail2",
+   "pivot": [
+    -0.0,
+    3.9,
+    2.5
+   ]
+  },
+  "Scarf": {
+   "parent": "Neck",
+   "pivot": [
+    -0.3,
+    4.95,
+    0.75
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#fdf6ee",
+  "Deep": "#d9bfae",
+  "Back": "#c98a5a",
+  "BackD": "#8f5a3f",
+  "Pale": "#ffffff",
+  "Nose": "#ff7f9c",
+  "Ear": "#ffb3c4",
+  "Tip": "#241a33",
+  "Snow": "#f4faff",
+  "SnowD": "#a9cbf0",
+  "Hole": "#3d5a96",
+  "White": "#ffffff",
+  "Iris": "#2f7fd6",
+  "Dark": "#160f22",
+  "Scarf": "#e8434f",
+  "ScarfD": "#a82a44",
+  "Glow": "#ffffff"
+ }
+}

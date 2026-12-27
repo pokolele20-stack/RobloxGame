@@ -14,7 +14,25 @@ local s
 do local old = Sim.new Sim.new = function(...) s = old(...) return s end end
 local party
 do local old = mod("Party").new mod("Party").new = function(...) party = old(...) return party end end
+-- Вдвоём: two глазами каюра, pal глазами друга.
+local two, pal = has("two") or has("pal"), nil
+if two then
+	local function human(shirt, skin, legs)
+		local look = Instance.new("HumanoidDescription")
+		for part, hex in { Head = skin, LeftArm = shirt, RightArm = shirt, Torso = shirt, LeftLeg = legs, RightLeg = legs } do look[part .. "Color"] = Color3.fromHex(hex) end
+		local m = game:GetService("Players"):CreateHumanoidModelFromDescription(look, Enum.HumanoidRigType.R15)
+		m.Parent = WS m.HumanoidRootPart.Transparency = 1 m.HumanoidRootPart.Anchored = true
+		return m
+	end
+	if real then real:Destroy() end
+	local mine, other = human("1D74D8", "F5CD30", "2B2B4A"), human("E0489D", "FFD8A8", "3A2B5A")
+	pal = person("Olaf", {}, other) pal.UserId = 22
+	me.Character, me.UserId, me.DisplayName = mine, 11, "Me"
+	root = mine.HumanoidRootPart env.players = { me, pal } other.HumanoidRootPart.CFrame = CFrame.new(0, -400, 0)
+	if Arrive then local old = Arrive.prepare Arrive.prepare = function(s2, dt) return old(s2, dt, if has("again") then 1e9 else 0) end end -- рекорд каюра на стенде взять неоткуда
+end
 Hud.init()
+if two then Windows.init() Camp.build() mod("DuelHud").init() mod("Controls").device = function() return "touch" end end
 local pets, t = team({ "storm_wolf:normal:900", "snow_markhor:normal:300", "night_panther:gold:200", "frost_jerboa:normal:100" })
 local start = Zones.list[world].start
 State.set(state({ speed = Zones.list[world].need * 1.3, world = world - 1, pets = pets, team = t, best = if has("again") then start + 3000 else Zones.list[world - 1].start + 900, runs = 9, sled = "sled_husky", settings = SEEN }))
@@ -39,19 +57,43 @@ do local old = _G.Mark _G.Mark = function(f, ids)
 	end
 	f.arrive = h
 end end
-local function step(rec) clock += 1 / FPS local ok, why = xpcall(frame, function(e) return tostring(e) .. "\n" .. debug.traceback() end, 1 / FPS, false) if not ok then error(why, 0) end if rec then snap() end end
-RunView.begin(false, num("seed") or 977, stats, nil, nil, world - 1, world)
-for i = 1, 2.6 * FPS do step() if i % 12 == 0 then task.wait() end end
+local wire, feed, on, played = {}, nil, {}, 1
+if two then
+	Net.On = function(name, f) on[name] = f end PairView.init()
+	Net.Send = function(name, ...) if name == "Pair.Drive" then table.insert(wire, { t = clock, ... }) end end
+end
+local function step(rec)
+	clock += 1 / FPS
+	while feed and feed[played] and feed[played].t + 0.1 <= clock do on["Pair.Tape"](feed[played][1], feed[played][2]) played += 1 end
+	local ok, why = xpcall(frame, function(e) return tostring(e) .. "\n" .. debug.traceback() end, 1 / FPS, false)
+	if not ok then error(why, 0) end
+	if rec then snap() end
+end
 local x = num("x") or 0
-s.d, s.lead, s.v, s.x, s.lane, s.ghost = start - 700, 60, stats.cruise, x, math.sign(x), 99
-for i = 1, 60 * FPS do
-	step()
-	if i % 12 == 0 then task.wait() end
-	if s.d > start - 100 then break end
+-- Едет от старта до ворот, потом rec секунд. Вдвоём: оба переносятся к воротам в первый кадр езды, поэтому лента каюра годится другу.
+local function go(drive, rec)
+	clock, mark, played, _G.tapped = 0, nil, 1, nil
+	RunView.begin(false, num("seed") or 977, stats, nil, nil, world - 1, world, nil, nil, if two then { drive = drive, id = 22, name = "Olaf", team = me.attrs.Team, sled = "sled_husky" } else nil)
+	if two then for i = 1, 0.2 * FPS do step() end PairView.go(1) end
+	for i = 1, 14 * FPS do step() if i % 12 == 0 then task.wait() end if s.t > 0 then break end end
+	s.d, s.lead, s.v, s.x, s.lane, s.ghost = start - 700, 60, stats.cruise, x, math.sign(x), 99
+	for i = 1, 60 * FPS do
+		step()
+		if i % 12 == 0 then task.wait() end
+		if s.d > start - 100 then break end
+	end
+	for i = 1, (num("len") or 8) * FPS do
+		if not mark and s.zone == world then mark = clock end
+		if num("tap") and mark and clock - mark >= num("tap") and not _G.tapped then _G.tapped = true Controls.tap = true end
+		step(rec)
+		if i % 12 == 0 then task.wait() end
+	end
 end
-for i = 1, (num("len") or 8) * FPS do
-	if not mark and s.zone == world then mark = clock end
-	if num("tap") and mark and clock - mark >= num("tap") and not _G.tapped then _G.tapped = true Controls.tap = true end
-	step(true)
+if has("pal") then
+	go(true, false)
+	for i = 1, FPS do step() end
+	feed, wire = wire, {}
+	RunView.leave() task.wait(1)
 end
+go(has("two") or not two, true)
 return tapeOut()
