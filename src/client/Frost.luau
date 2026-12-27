@@ -33,7 +33,7 @@ local LEDGE: { [string]: { number } } = {
 }
 
 -- Один сугроб. g: сколько намело, own: быстрее или медленнее соседей, seen: при каком g его ставили последний раз, off: сколько ему осталось съезжать, way: куда.
-type Pile = { part: MeshPart, src: { part: MeshPart, size: Vector3, mid: Vector3 }, place: string, kind: string, scale: Vector3, g: number, own: number, seen: number, max: number, weld: Weld?, at: CFrame, pose: CFrame, pet: any?, bone: string?, late: number, off: number, way: Vector3 }
+type Pile = { part: MeshPart, src: { part: MeshPart, size: Vector3, mid: Vector3 }, place: string, kind: string, scale: Vector3, g: number, own: number, seen: number, max: number, weld: Weld?, at: CFrame, pose: CFrame, pet: any?, bone: string?, late: number, off: number, way: Vector3, away: boolean? }
 type Bit = { part: BasePart, at: Vector3, v: Vector3, spin: Vector3, turn: CFrame, t: number }
 
 local Frost = { on = false }
@@ -421,10 +421,15 @@ function Frost.update(dt: number, s: any, party: any, driver: any?, friend: any?
 			p.g = math.min(p.g, p.max)
 		end
 		refresh(p)
-		if p.pet then
-			put(p.part, if p.g < 0.04 then AWAY else p.pet.rig:node(p.bone :: string) * p.pose)
-		elseif not p.weld then
-			put(p.part, if p.g < 0.04 then AWAY else frame * p.pose)
+		if p.weld then
+			continue
+		end
+		if p.g >= 0.04 then
+			put(p.part, if p.pet then p.pet.rig:node(p.bone :: string) * p.pose else frame * p.pose)
+			p.away = false
+		elseif not p.away then
+			put(p.part, AWAY)
+			p.away = true
 		end
 	end
 
@@ -500,7 +505,7 @@ function Frost.update(dt: number, s: any, party: any, driver: any?, friend: any?
 		b.t += dt
 		b.v = (b.v - V3(0, GRAVITY * dt, 0)) * math.exp(-0.9 * dt)
 		b.at += b.v * dt
-		local ground = Path.frame(Path.START_Z - b.at.Z - Path.fore).Position.Y
+		local ground = if b.v.Y < 0 then Path.frame(Path.START_Z - b.at.Z - Path.fore).Position.Y else -math.huge -- вверх летит: до дороги далеко
 		if b.at.Y < ground + 0.1 or b.t > 1.6 then
 			if b.t <= 1.6 then
 				(dust :: BasePart).CFrame = CFrame.new(b.at.X, ground + 0.3, b.at.Z)

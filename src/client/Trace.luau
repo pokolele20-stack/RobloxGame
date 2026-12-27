@@ -489,6 +489,7 @@ local function lift(side: Side)
 	table.clear(side.old)
 	table.clear(side.way)
 end
+local quick = false -- кадров много: полозья по очереди, каждый через кадр
 local function runner(side: Side, at: Vector3, slip: number)
 	if side.last and (at - side.last :: Vector3).Magnitude > 40 then
 		side.last = nil
@@ -501,11 +502,13 @@ local function runner(side: Side, at: Vector3, slip: number)
 		table.insert(side.way, at)
 		last = at
 	end
-	-- Раз в четыре кадра и сразу на длину саней вперёд: под ними этого не видно.
-	if (turn + side.n * 2) % 4 == 0 and at ~= last then
-		wipe(side.wiped or last :: Vector3, at + (at - last :: Vector3).Unit * 5)
+	-- Раз в 4 стада и сразу на длину саней вперёд: под ними этого не видно.
+	side.wiped = side.wiped or last
+	if (at - side.wiped :: Vector3).Magnitude > 4 then
+		wipe(side.wiped :: Vector3, at + (at - side.wiped :: Vector3).Unit * 5)
 		side.wiped = at
 	end
+	local lead = if quick then (at - last :: Vector3) / 2 else Vector3.zero -- до следующего раза конец не выглянет из-под полоза
 	-- Полоз прошёл кусок целиком: он остаётся лежать, следующий начинается с этого стыка. В заносе куски вдвое короче.
 	local bank = if slip < 0 then -1 else 1
 	local wide = math.abs(slip) > (if side.w == 1 then CALM else SLIP) and (side.w == 0 or bank == side.bank)
@@ -523,7 +526,7 @@ local function runner(side: Side, at: Vector3, slip: number)
 		local u = if a > 1e-6 then math.clamp((-b + math.sqrt(math.max(0, b * b - a * c))) / a, 0, 1) else 1
 		settle(side, last :: Vector3 + path * u, if wide then 1 else 0, if side.w == 1 then side.bank else bank)
 	end
-	live(side, bend(side, at), at)
+	live(side, bend(side, at), at + lead)
 end
 
 -- Как след стареет. Сперва то, что видно с саней: первые полсекунды после шага (a от 0 до 1), потом пропадает совсем (u от 0 до 1).
@@ -699,6 +702,7 @@ function Trace.update(dt: number, party: any, zone: number, jump: boolean)
 	local rear = (RUN[party.sled.id] or RUN.sled_start)[2]
 	local air = true
 	local tilt = frame.RightVector.Y
+	quick = dt < 1 / 45
 	for i, side in sides do
 		local at = frame * V3(side.x, 0, rear)
 		local ground = onto(at)
@@ -715,6 +719,9 @@ function Trace.update(dt: number, party: any, zone: number, jump: boolean)
 				e:Emit(5)
 			end
 			lift(side)
+			continue
+		end
+		if quick and side.on and (turn + i) % 2 == 0 and math.abs(frame.RightVector:Dot(at - side.last :: Vector3)) < 0.1 then
 			continue
 		end
 		local slip = 0
@@ -740,19 +747,18 @@ function Trace.update(dt: number, party: any, zone: number, jump: boolean)
 		high = 0
 	end
 	-- При шестидесяти кадрах отпечатки и старение по очереди, каждый через кадр.
-	local fast = dt < 1 / 45
-	if not fast or turn % 2 == 0 then
+	if not quick or turn % 2 == 0 then
 		for i = #due, 1, -1 do
 			local foot = due[i]
 			if print(foot) then
 				due[i] = due[#due]
 				due[#due] = nil
 			else
-				foot.wait -= if fast then 2 * dt else dt
+				foot.wait -= if quick then 2 * dt else dt
 			end
 		end
 	end
-	if not fast or turn % 2 == 1 then
+	if not quick or turn % 2 == 1 then
 		age()
 	end
 end

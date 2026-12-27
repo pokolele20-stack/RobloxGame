@@ -27,7 +27,8 @@ end
 local home, crew, ride = 1, 1, 1
 for _, a in arg do home, crew, ride = tonumber(string.match(a, "^z(%d+)$")) or home, tonumber(string.match(a, "^t(%d+)$")) or crew, tonumber(string.match(a, "^k(%d+)$")) or ride end
 local CREW = { { "storm_wolf", "snow_markhor", "dune_secretary" }, { "sun_lion", "spirit_stag", "leaf_pangolin" }, { "frost_mammoth", "grove_tortoise", "night_panther" }, { "candy_baku", "prism_mantis", "lava_babirusa" }, { "sand_moloch", "shroom_armadillo", "magma_therizino" }, { "celestial_qilin", "frost_jerboa", "ember_tarsier" },
-	{ "frost_narwhal", "crystal_nautilus", "candy_glaucus" }, { "crystal_dragon", "moon_moth", "candy_hippocampus" }, { "astral_leviathan", "toxic_angler", "star_anomalocaris" }, { "moss_shoebill", "nebula_quetzal", "phoenix" } }
+	{ "frost_narwhal", "crystal_nautilus", "candy_glaucus" }, { "crystal_dragon", "moon_moth", "candy_hippocampus" }, { "astral_leviathan", "toxic_angler", "star_anomalocaris" }, { "moss_shoebill", "nebula_quetzal", "phoenix" },
+	{ "yeti_king", "crystal_dimetrodon", "dune_ammit" }, { "inferno_dragon", "toxic_hydra", "void_tarasque" }, { "candy_kraken", "storm_wolf", "snow_markhor" } }
 local SLEDS = { "sled_start", "sled_husky", "sled_moss", "sled_crystal", "sled_sun", "sled_candy", "sled_lava", "sled_shroom", "sled_comet", "sled_yeti", "sled_aurora", "sled_drakkar" }
 local SKY = if has("storm") then "blizzard" elseif has("gold") then "goldrain" elseif has("moon") then "fullmoon" elseif has("aurora") then "aurora" elseif has("parade") then "parade" else "clear"
 local names = {} for i, id in CREW[crew] do names[i] = id .. ":normal:60" end

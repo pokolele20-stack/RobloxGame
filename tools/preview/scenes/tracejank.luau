@@ -32,8 +32,10 @@ local shift = { 0, 0 }
 do local old = Rig.flush Rig.flush = function() shift[1] += #Rig.moveParts local a = os.clock() old() shift[2] += os.clock() - a end end
 local rows = { [true] = {}, [false] = {} }
 local info, steps = {}, {}
+local low = { [true] = {}, [false] = {} } -- лучшее время каждого кадра из всех заездов: чужая нагрузка машины сюда не попадает
 local function ride(on, keep)
 	for i, m in extra do
+		local on = on and not table.find(arg, if i == 1 then "body" else "road") -- только тела или только дорога
 		m.begin = if on then real[i].begin else function() end
 		m.update = if on then function(...) local g, a = gcinfo(), os.clock() real[i].update(...) own[i] += os.clock() - a trash[i] += math.max(0, gcinfo() - g) end else function() end
 	end
@@ -47,7 +49,7 @@ local function ride(on, keep)
 		s.lead, s.ghost = 46, 9
 		if fast then s.stats.cruise = 190 end
 		local g, a = gcinfo(), os.clock() frame(1 / 60, false) local c = (os.clock() - a) * 1000 all += math.max(0, gcinfo() - g)
-		if i > 180 then n += 1 sum += c list[n] = c end
+		if i > 180 then n += 1 sum += c list[n] = c if keep then low[on][n] = math.min(low[on][n] or c, c) end end
 		if i == 180 then own[1], own[2], made, shift[1], shift[2], trash[1], trash[2], all = 0, 0, 0, 0, 0, 0, 0, 0 end
 		if i % 30 == 0 then task.wait() end
 	end
@@ -71,4 +73,7 @@ local pair = {}
 for i = 1, 8 do pair[i] = (rows[true][i][1] / rows[false][i][1] - 1) * 100 end
 table.sort(pair)
 out[#out + 1] = string.format("дороже в паре: медиана %+.1f%%, от %+.1f%% до %+.1f%%", (pair[4] + pair[5]) / 2, pair[1], pair[8])
+local a, b = 0, 0
+for i, c in low[true] do a += c b += low[false][i] end
+out[#out + 1] = string.format("лучшее по кадрам: без %.3f мс, со следами %.3f мс, %+.1f%%", b / #low[false], a / #low[true], (a / b - 1) * 100)
 print(table.concat(out, "\n")) return "[]"
