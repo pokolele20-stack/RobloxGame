@@ -7,10 +7,10 @@ def turn(a, b): return float(np.arccos(np.clip((np.trace(a.T @ b) - 1) / 2, -1, 
 A = [f['arrive'] for f in F]; T = np.array([a['film'] for a in A]); on = [i for i, t in enumerate(T) if t >= 0]
 P = np.array([f['c'][:3] for f in F]); R = [M(f['c']) for f in F]; S = np.array([a['sled'][:3] for a in A])
 step = np.linalg.norm(np.diff(P, axis=0), axis=1); jerk = np.linalg.norm(np.diff(P, 2, axis=0), axis=1); yaw = np.array([turn(R[i], R[i + 1]) for i in range(len(R) - 1)])
-a, b = (on[0] - 3, min(on[-1] + 15, len(F) - 3)) if on else (0, len(F) - 3)
+a, b = (max(0, on[0] - 3), min(on[-1] + 15, len(F) - 3)) if on else (0, len(F) - 3)
 print(f'{sys.argv[1]}: {fps} к/с, сцена {T.max():.2f} с, кадры {a}..{b}')
 print(f'камера: шаг до {step[a:b].max():.1f} studs, скачок шага до {jerk[a:b].max():.2f} (кадр {a + int(jerk[a:b].argmax()) + 1}), поворот до {np.degrees(yaw[a:b].max()):.1f} град за кадр (кадр {a + int(yaw[a:b].argmax()) + 1})')
-if on: print(f'стыки: начало скачок {jerk[on[0] - 2:on[0] + 2].max():.2f}, конец {jerk[on[-1] - 2:on[-1] + 3].max():.2f}; сани за сцену {np.linalg.norm(S[on[-1]] - S[on[0]]):.0f} studs')
+if on: print(f'стыки: начало скачок {jerk[max(0, on[0] - 2):on[0] + 2].max():.2f}, конец {jerk[on[-1] - 2:on[-1] + 3].max():.2f}; сани за сцену {np.linalg.norm(S[on[-1]] - S[on[0]]):.0f} studs')
 best = []; feet = []
 for i in range(a + 4, b):
     p, q = A[i - 1].get('bones'), A[i].get('bones')
