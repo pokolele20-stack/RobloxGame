@@ -35,8 +35,8 @@ local SLIDE = 0.72 -- столько его тормозит снег
 local STOP = TOUCH + SLIDE
 local POP = STOP + 0.12 -- вынырнул
 local ROAR = POP + 0.3
-local OVER = POP + 0.76
-local MISS = OFF + 0.1 -- лапа проходит по пустому сиденью
+local OVER = POP + 0.82
+local MISS = OFF + 0.13 -- кулак бьёт по пустому сиденью
 local LEAST = 2.15 -- раньше нажатием не кончить: сервер ждёт после ленты Runs.SCENES.catch
 
 ---------------------------------------------------------------------------
@@ -54,8 +54,11 @@ local KEYS: { { any } } = {
 	{ 0.6, p({ 1.1, 0.35 }, { 1.1, 0.5 }, { 1.75, 0 }, { 0.1, 0.25 }, { 0.3, 1.15 }, -0.05, 0.1, -0.5, -0.5) }, -- висит на одной руке
 	{ 0.76, p({ 1.7, 1.2 }, { 1.95, 1.5 }, { 1.7, -0.4 }, { 0.2, 0.35 }, { 0.3, 0.7 }, 0.45, 0.35, -0.3, -0.15) }, -- присел
 	{ 0.9, p({ 0.1, -0.3 }, { 0.45, 0.35 }, { 1.8, 0.95 }, { 0.2, 0.1 }, { 0.3, 0.45 }, -0.3, 0.5, 0, 0.1) }, -- толкнулся
-	{ 1.05, p({ -0.45, 0.4 }, { 0.35, 1.0 }, { 2.75, 2.3 }, { 0.1, 0.15 }, { 0.3, 0.95 }, -0.25, 0.6, -0.65, 0.15) }, -- вытянулся
-	{ 1.24, p({ -0.2, -0.55 }, { 0.8, 0.5 }, { 2.6, 2.55 }, { 0.25, 0.2 }, { 0.65, 0.8 }, -0.3, 0.6, -0.6, 0) },
+	{ 0.97, p({ -0.5, 0 }, { 0.2, 0.5 }, { 2.7, 2.2 }, { 0.1, 0.15 }, { 0.3, 0.7 }, -0.35, 0.55, 0.2, 0.15) }, -- вытянулся
+	{ 1.02, p({ 0.35, 0.8 }, { 1.0, 1.5 }, { 1.7, 2.0 }, { 0.7, 0.3 }, { 0.8, 1.1 }, 0, 0.4, 1.1, 0.5) }, -- оглянулся на кулак
+	{ 1.07, p({ 1.75, 1.95 }, { 2.0, 2.2 }, { 1.2, 1.6 }, { 1.5, 1.0 }, { 0.6, 1.0 }, 0.5, 0.2, 1.0, 0.45) }, -- поджал от него ноги
+	{ 1.14, p({ 1.1, 0.7 }, { 1.5, 1.2 }, { 2.1, 2.4 }, { 0.6, 0.5 }, { 0.6, 0.9 }, 0.1, 0.35, 0.1, 0.1) }, -- руки ищут землю
+	{ 1.25, p({ 0, -0.45 }, { 0.8, 0.5 }, { 2.6, 2.55 }, { 0.25, 0.2 }, { 0.6, 0.8 }, -0.3, 0.6, -0.4, 0) },
 	{ 1.36, p({ -0.35, -0.2 }, { 0.5, 0.9 }, { 2.5, 2.6 }, { 0.9, 0.7 }, { 0.5, 0.45 }, -0.3, 0.7) }, -- на предплечья
 	{ 1.46, p({ -0.5, -0.35 }, { 1.35, 1.0 }, { 2.35, 2.2 }, { 1.35, 1.2 }, { 0.7, 0.6 }, -0.2, 0.45, -0.3) }, -- грудью, ноги вскинуло
 	{ 1.6, p({ 1.0, 0.55 }, { 1.5, 1.0 }, { 1.9, 2.2 }, { 1.4, 1.2 }, { 0.6, 0.5 }, 0.65, -0.6, -0.5, -0.2) }, -- плечо зарылось
@@ -64,15 +67,18 @@ local KEYS: { { any } } = {
 	{ 2.08, p({ 1.35, 1.1 }, { 0.6, 0.85 }, { 1.7, 1.45 }, { 0.6, 0.4 }, { 0.6, 0.7 }, 0.55, -0.3) }, -- въехал
 	{ 2.2, p({ 1.45, 1.3 }, { 1.2, 1.4 }, { 1.9, 1.8 }, { 1.0, 1.1 }, { 0.5, 0.5 }, 0.5, -0.4) },
 	{ 2.3, p({ 1.35, 1.5 }, { 0.8, 1.1 }, { 2.45, 2.3 }, { 0.2, 0.4 }, { 0.75, 0.8 }, -0.2, 0.4) }, -- вынырнул
-	{ 2.44, p({ 1.4, 1.55 }, { 0.9, 1.25 }, { 1.35, 1.2 }, { 0.6, 0.8 }, { 0.75, 0.6 }, 0.25, -0.2, 0.3, 0.1) }, -- отплёвывается
-	{ 2.58, p({ 1.4, 1.5 }, { 0.95, 1.2 }, { 0.3, 0.2 }, { 0.3, 0.5 }, { 0.6, 0.5 }, -0.05, 0.15, 1.0, 0.4) }, -- обернулся
-	{ 2.72, p({ 1.55, 1.7 }, { 1.4, 1.6 }, { 1.35, 0.95 }, { 1.0, 1.0 }, { 0.3, 0.5 }, 0.5, -0.1, 0.9, 0.35) }, -- сдуло
-	{ 2.96, p({ 1.6, 1.75 }, { 1.5, 1.65 }, { 2.1, 1.5 }, { 1.4, 1.3 }, { 0.2, 0.4 }, 0.6, -0.2, 0.5, 0.2) },
+	{ 2.42, p({ 1.4, 1.55 }, { 0.9, 1.25 }, { 1.35, 1.2 }, { 0.6, 0.8 }, { 0.75, 0.6 }, 0.25, -0.2, 0.3, 0.1) }, -- отплёвывается
+	{ 2.52, p({ 1.4, 1.5 }, { 0.95, 1.2 }, { 0.5, 0.4 }, { 0.3, 0.5 }, { 0.6, 0.5 }, -0.05, 0.15, 0.95, 0.4) }, -- обернулся
+	{ 2.62, p({ 1.55, 1.7 }, { 1.4, 1.6 }, { 1.45, 1.15 }, { 1.0, 1.0 }, { 0.4, 0.6 }, 0.45, 0, 0.9, 0.35) }, -- сдуло
+	{ 2.74, p({ 1.9, 2.0 }, { 2.0, 2.1 }, { 2.35, 2.2 }, { 1.9, 1.8 }, { 0.35, 0.4 }, 0.85, -0.55, 0.4, 0.1) }, -- осел, голову в снег
+	{ 2.84, p({ 1.85, 1.95 }, { 1.9, 2.0 }, { 2.2, 2.0 }, { 1.9, 1.7 }, { 0.3, 0.4 }, 0.8, -0.35, 0.55, 0.15) },
+	{ 2.94, p({ 1.7, 1.8 }, { 1.7, 1.8 }, { 2.05, 1.5 }, { 1.7, 1.4 }, { 0.25, 0.5 }, 0.35, 0.4, 0.85, 0.3) }, -- выглянул
+	{ 3.02, p({ 1.7, 1.85 }, { 1.7, 1.8 }, { 2.0, 1.6 }, { 1.7, 1.5 }, { 0.25, 0.45 }, 0.4, 0.3, 0.7, 0.2) },
 }
 -- Поворот тела: наклон вперёд (полный кувырок 2π), рысканье и крен в сторону ухода.
-local PITCH = { { 0, 0 }, { 0.3, 0.1 }, { 0.55, 0 }, { 0.76, 0.2 }, { 0.9, 0.8 }, { 1.04, 1.38 }, { 1.24, 1.54 }, { 1.36, 1.62 }, { 1.5, 1.7 }, { 1.62, 2.3 }, { 1.76, 3.65 }, { 1.9, 4.75 }, { 2.05, 5.05 }, { 2.2, 5.3 }, { 2.3, 6.15 }, { 2.42, 6.4 }, { 2.6, 6.2 }, { 2.96, 6.5 } }
-local YAW = { { 0, 0 }, { 0.3, 0.1 }, { 0.6, 0.55 }, { 0.8, 0.75 }, { 1, 0.55 }, { 1.3, 0.42 }, { 1.6, 0.25 }, { 2, 0.1 }, { 2.3, -0.1 }, { 2.6, -0.25 }, { 2.96, -0.2 } }
-local ROLL = { { 0, 0 }, { 0.3, 0.12 }, { 0.6, 0.42 }, { 0.78, 0.28 }, { 0.95, 0.12 }, { 1.2, -0.12 }, { 1.4, 0.1 }, { 1.6, 0.75 }, { 1.78, 0.5 }, { 1.95, 0 }, { 2.3, -0.08 }, { 2.96, 0 } }
+local PITCH = { { 0, 0 }, { 0.3, 0.1 }, { 0.55, 0 }, { 0.76, 0.2 }, { 0.9, 0.7 }, { 0.98, 0.95 }, { 1.07, 0.62 }, { 1.15, 0.95 }, { 1.25, 1.45 }, { 1.36, 1.62 }, { 1.5, 1.7 }, { 1.62, 2.3 }, { 1.76, 3.65 }, { 1.9, 4.75 }, { 2.05, 5.05 }, { 2.2, 5.3 }, { 2.3, 6.15 }, { 2.42, 6.4 }, { 2.6, 6.2 }, { 2.96, 6.5 } }
+local YAW = { { 0, 0 }, { 0.3, 0.1 }, { 0.6, 0.55 }, { 0.8, 0.75 }, { 0.96, 0.5 }, { 1.07, 0.05 }, { 1.3, 0.4 }, { 1.6, 0.25 }, { 2, 0.1 }, { 2.3, -0.1 }, { 2.6, -0.25 }, { 2.96, -0.2 } }
+local ROLL = { { 0, 0 }, { 0.3, 0.12 }, { 0.6, 0.42 }, { 0.78, 0.28 }, { 0.95, 0.12 }, { 1.2, -0.12 }, { 1.4, 0.1 }, { 1.6, 0.75 }, { 1.78, 0.5 }, { 1.95, 0 }, { 2.3, -0.08 }, { 2.75, 0 }, { 2.94, 0.3 }, { 3.02, 0.26 } }
 -- Где середина тела, пока он на санях: в осях саней, x наружу. Первая точка: где сидел.
 local OUT: { { any } } = { { 0.24, V3(0.1, 4.8, 0) }, { 0.42, V3(1.4, 5.1, -0.9) }, { 0.6, V3(2.75, 4.55, -1.35) }, { 0.7, V3(2.75, 4.25, -1.35) }, { PUSH, V3(2.6, 4.0, -1.3) } }
 -- Опоры на санях: ближняя кисть на передке, стопы на краю настила.
@@ -168,6 +174,7 @@ local aim = Vector3.zero -- куда смотрит камера, относит
 local tap: RBXScriptConnection? = nil
 local tweak: any = nil
 local skipped, finished = false, false
+local stiff = false -- R6: колени и локти не гнутся
 
 local function once(name: string, at: number): boolean
 	if did[name] or t < at then
@@ -224,6 +231,7 @@ local function act(dt: number)
 	local function out(v: Vector3): Vector3
 		return sled * V3(v.X * side, v.Y, v.Z)
 	end
+	local sole = V3(0, if stiff then 0.24 else 0, 0) -- широкая прямая нога стоит ребром, а не подошвой
 	if t < OFF then
 		-- Скорость на отрыве та же, с какой он полетит: ноги разгоняют его, а не подбрасывают.
 		local keys = table.clone(OUT)
@@ -233,23 +241,26 @@ local function act(dt: number)
 			local u = t - PUSH
 			at += V3(fly.side, fly.up, 0) * u * u / (2 * (OFF - PUSH))
 		end
+		if stiff then
+			at += V3(0, 0.3 * gate(t, 0.05, 0.6, 0.1, 0.12), 0) -- нога не гнётся: несёт её над настилом
+		end
 		root = CFrame.new(out(at)) * sled.Rotation * turned(t)
 		Film.put(o.who, pose, nil, root)
 		scene.dt = dt
 		local near, far = if side > 0 then "L" else "R", if side > 0 then "R" else "L"
 		for i, foot in { near, far } do
 			if t < (if i == 1 then 0.33 else 0.2) then
-				Kit.hold(scene, foot .. "F", "deck", out(STEP[i]), { up = sled.UpVector, soft = 0.12, free = true })
+				Kit.hold(scene, foot .. "F", "deck", out(STEP[i] + sole), { up = sled.UpVector, soft = 0.12, free = true })
 			end
 		end
 		if t > 0.24 and t < PUSH + 0.03 then
 			Kit.hold(scene, near .. "H", "board", out(HAND), { soft = 0.17, free = t < 0.45 })
 		end
 		if t >= 0.2 and t < OFF then
-			Kit.hold(scene, far .. "F", "rear", out(REAR), { up = sled.UpVector, soft = 0.25, lift = 1, free = t < 0.45 })
+			Kit.hold(scene, far .. "F", "rear", out(REAR + sole), { up = sled.UpVector, soft = 0.25, lift = 1, free = t < 0.45 })
 		end
 		if t >= 0.33 and t < OFF then
-			Kit.hold(scene, near .. "F", "front", out(FRONT), { up = sled.UpVector, soft = 0.24, lift = 0.9, free = t < 0.56 })
+			Kit.hold(scene, near .. "F", "front", out(FRONT + sole), { up = sled.UpVector, soft = 0.24, lift = 0.9, free = t < 0.56 })
 		end
 		root = Kit.limbs(scene, root)
 		o.who.root.CFrame = root
@@ -273,7 +284,8 @@ local function act(dt: number)
 		local a = t - OFF
 		local free = fly.y + fly.up * a - G / 2 * a * a
 		-- Как только тело достало до снега, его несёт снег, а не дуга.
-		local sink = 0.12 + 0.3 * ease((t - STOP + 0.1) / 0.2) * (1 - 0.4 * ease((t - POP) / 0.1))
+		local hide = 1.5 * ease((t - 2.63) / 0.12) - 0.62 * ease((t - 2.85) / 0.1) -- нырнул в вал и выглянул
+		local sink = hide + 0.12 + 0.3 * ease((t - STOP + 0.1) / 0.2) * (1 - 0.4 * ease((t - POP) / 0.1))
 		if not did.touch and (free > under - 0.1 and t < TOUCH + 0.08) then
 			high = free
 		else
@@ -295,7 +307,7 @@ end
 local function rope(dt: number)
 	if not reins then
 		return
-	elseif t > 0.85 then
+	elseif t > 1.35 then
 		reins:cut()
 		reins = nil
 		return
@@ -304,7 +316,7 @@ local function rope(dt: number)
 	local sled: CFrame = o.party.frame
 	local l, r = Kit.ends(o.who, "LH"), Kit.ends(o.who, "RH")
 	local hand = if l and r then l:Lerp(r, 0.5) else root.Position
-	local throw = once("throw", FLING)
+	local throw = once("throw", FLING) or close and once("whip", MISS + 0.02)
 	reins:step(dt, CFrame.new(sled.Position) * Path.frame(o.s.d).Rotation, {
 		from = sled * V3(1.5 * side, 3.4, -4.3), hand = hand, hold = if t < FLING then 1 else 0, air = if t < FLING then 0 else 0.6,
 		toss = if throw then V3(9 * side, 30, -10) else nil, goal = hand, lure = 0,
@@ -456,9 +468,9 @@ local function guard(_: number, s: any, _: number): any
 	return { d = start.d + (goal - start.d) * (3 * u2 - 2 * u3) + v * (u3 - 2 * u2 + u), x = start.x2 + (x - 5 * side - start.x2) * ease(u), mood = if u > 0.93 then "idle" else nil }
 end
 -- Кулак относительно пустого сиденья: x в сторону ухода, y над дорогой, z назад. Секунды от промаха.
-local FIST = { { -0.6, V3(-10, 20, 9) }, { -0.32, V3(-11, 27, 9) }, { -0.17, V3(-10.5, 26, 9) }, { -0.06, V3(-7.5, 17.5, 7) }, { 0.02, V3(-3, 9.5, 3) }, { 0.08, V3(1, 8, 1) }, { 0.15, V3(4, 11, -1) }, { 0.3, V3(4, 16.5, 0) }, { 0.55, V3(-3, 12, 4) } }
+local FIST = { { -0.62, V3(-10, 20, 9) }, { -0.34, V3(-11, 27, 9) }, { -0.18, V3(-9, 26, 7) }, { -0.09, V3(-5, 19, 4) }, { -0.03, V3(-1.5, 10, 1) }, { 0, V3(0, 5.3, 0) }, { 0.05, V3(0.2, 4.8, 0) }, { 0.11, V3(-0.5, 7.5, 0.5) }, { 0.26, V3(-4, 17, 3) }, { 0.55, V3(-9, 13, 8) } }
 local REACH = { { -0.62, 0 }, { -0.35, 1 }, { 0.25, 1 }, { 0.6, 0 } }
-local WRIST = { { -0.6, 0 }, { -0.25, -0.7 }, { 0, 0.3 }, { 0.16, 1.1 }, { 0.5, 0 } }
+local WRIST = { { -0.6, 0 }, { -0.25, 0.7 }, { -0.05, -0.6 }, { 0, -1.2 }, { 0.1, -1.1 }, { 0.3, -0.4 }, { 0.55, 0 } }
 function Bail.pose(who: Rig.Rig, o: any)
 	if not on or who ~= rig then
 		return
@@ -470,7 +482,7 @@ function Bail.pose(who: Rig.Rig, o: any)
 		local axis = CFrame.new(on.party.frame.Position) * Path.frame(on.s.d).Rotation
 		local v: Vector3 = track(FIST, q)
 		local turn = axis.Rotation * A(0, -0.9 * side * ease((q + 0.3) / 0.3), 0) * A(track(WRIST, q), 0, 0)
-		a.clasp = { [side] = { at = CFrame.new(axis * V3(v.X * side, v.Y, v.Z) - turn * (V3(0, -2.2, -3.1) * rig.scale)) * turn, k = clamp(track(REACH, q), 0, 1), fist = 0.25 + 0.6 * ease((q - 0.04) / 0.1), free = true } }
+		a.clasp = { [side] = { at = CFrame.new(axis * V3(v.X * side, v.Y, v.Z) - turn * (V3(0, -2.2, -3.1) * rig.scale)) * turn, k = clamp(track(REACH, q), 0, 1), fist = 0.85 * ease((q + 0.5) / 0.2), free = true } }
 		local wind, hit = gate(q, -0.5, -0.12, 0.25, 0.1), gate(q, -0.08, 0.2, 0.1, 0.3)
 		o.chestY += side * (0.4 * wind - 0.45 * hit)
 		o.pitch += 0.06 * wind - 0.16 * hit
@@ -496,7 +508,7 @@ end
 -- Камера
 ---------------------------------------------------------------------------
 -- Относительно каюра по дороге и саней поперёк: x наружу, y над дорогой, z вперёд.
-local EYE = { { 0, V3(10.5, 2.7, 9.5) }, { 0.45, V3(10, 2.1, 8.5) }, { 0.8, V3(15, 2.2, 3.5) }, { 1.0, V3(20, 2.6, 1.5) }, { 1.2, V3(21.5, 3, 4) }, { 1.45, V3(20, 4.4, 7.8) }, { 1.75, V3(16, 6, 11) }, { 2.05, V3(12.3, 5.9, 12) }, { 2.4, V3(11, 3.7, 11.6) }, { 2.96, V3(11.6, 2.6, 10.4) } }
+local EYE = { { 0, V3(10.5, 2.7, 9.5) }, { 0.45, V3(10, 2.1, 8.5) }, { 0.7, V3(10.2, 5, 10) }, { 0.95, V3(10.6, 8.6, 11) }, { 1.13, V3(11.2, 8.8, 11.2) }, { 1.42, V3(14.2, 6.6, 12) }, { 1.75, V3(15.5, 6, 12) }, { 2.05, V3(12.3, 5.9, 12) }, { 2.4, V3(11, 3.7, 11.6) }, { 3.02, V3(11, 2.9, 10) } }
 local LENS = { { 0, 62 }, { 0.8, 60 }, { 1.0, 56 }, { 1.3, 58 }, { 2, 60 }, { 2.96, 57 } }
 local function focus(): number
 	return if t < OFF then on.s.d + 1.3 * ease(t / OFF) else place(t)
@@ -507,6 +519,8 @@ local function watch(dt: number)
 	-- Хранитель в кадре вместе с ним, но не вместо него.
 	local far = V3(nose.X, math.min(nose.Y, look.Y + 14), nose.Z)
 	look = look:Lerp(far, (if close then 0.3 else 0.12) * (1 - ease((t - 0.5) / 0.4)) + 0.2 * ease((t - STOP + 0.1) / 0.4)) + V3(0, 0.6, 0)
+	-- Главный миг: он и пустое сиденье в одном кадре.
+	look = look:Lerp(on.party.frame * V3(0, 3.5, 0), 0.5 * gate(t, 0.6, MISS + 0.16, 0.25, 0.25))
 	local want = Path.frame(focus(), base):PointToObjectSpace(look)
 	aim = if t < 0.05 then want else aim:Lerp(want, 1 - exp(-dt * 13))
 end
@@ -522,7 +536,7 @@ end
 ---------------------------------------------------------------------------
 -- Главный миг: лапа идёт по пустому месту, а он уже в воздухе.
 function Bail.rate(): number
-	return if on then 1 - (if close then 0.76 else 0.5) * gate(t, MISS - 0.04, MISS + 0.1, 0.04, 0.05) else 1
+	return if on then 1 - (if close then 0.76 else 0.5) * gate(t, MISS - 0.07, MISS + 0.07, 0.04, 0.05) else 1
 end
 -- Время сцены без замедления, для замера.
 function Bail.clock(): number
@@ -540,6 +554,7 @@ function Bail.play(o: any, off: number)
 	from, first = V3(seat.X * side, seat.Y, seat.Z), o.pose
 	root = o.who.root.CFrame
 	measure(o.who)
+	stiff = o.who.model:FindFirstChild("Torso") ~= nil
 	scene = { pal = o.who, dt = 0, mark = { turns = 4 }, stiff = true, easy = true, did = {} }
 	base = s.x
 	fly.v = s.v
@@ -611,8 +626,20 @@ function Bail.update(dt: number): boolean
 		Sound.play("bo_fly", 0.6, 1.1)
 	end
 	if close and once("miss", MISS) then
-		on.party.dipV -= 6
-		Fx.shake(0.8)
+		-- Сани просели под кулаком, потом подпрыгнули; снег с настила веером, вожжи подбросило.
+		local party = on.party
+		local seat = party.frame * V3(0, party.seat.Y + 0.4, party.seat.Z)
+		party.dipV -= 20
+		party.noseV += 0.8
+		Man.chunks(seat, 18, 34, 1.5, Path.frame(on.s.d, on.s.x).Position.Y, tint)
+		snow(seat, 18, 2.6, 44, 70, V3(0, 1, 0))
+		snow(party.frame * V3(0, 0.4, 0), 14, 2.4, 40, 88, V3(0, 1, 0))
+		Sound.play("crash", 0.8, 1)
+		Fx.shake(2.4)
+	end
+	if close and once("spring", MISS + 0.05) then
+		on.party.dipV += 20
+		on.party:bump(side, 0.45)
 	end
 	act(dt)
 	rope(dt)
