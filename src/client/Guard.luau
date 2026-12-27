@@ -59,6 +59,7 @@ local fix = Vector3.zero -- сдвиг тела, при котором лапа 
 local from, fromX = 0, 0
 local vx = 0 -- скорость поперёк дороги: зверь такого роста разгоняется вбок и тормозит, а не прыгает к цели
 local wasOff = 2 -- фаза прыжка с горки в прошлом кадре
+local spread = 0 -- приземляется рядом с камерой (SwapGuard), лапы врозь: камере обходить дальше
 local sway, swayV = 0, 0 -- на какой он стороне сейчас: от -1 до 1, между ними переходит дугой
 local wish = 0 -- сколько секунд подряд сани держатся на его стороне
 
@@ -369,6 +370,7 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	Guard.x += vx * dt
 	local d = s.d - Guard.lead - 4
 	local own = if Guard.act and not start and enter > Guard.fly then Guard.act(dt, s, lead) else nil
+	spread += ((if own then 1 else 0) - spread) * (1 - math.exp(-dt * 2))
 	if own then
 		d = own.d
 		Guard.lead = s.d - d - 4
@@ -608,8 +610,8 @@ function Guard.keepOff(d: number, x: number): number
 		return x
 	end
 	local past = math.abs(d + Guard.lead + 4) - rig.size.Z * 0.5
-	local near = math.clamp((26 - past) / 16, 0, 1)
-	local free = Guard.x - Guard.side * (Guard.half + 9)
+	local near = math.clamp((26 + 30 * spread - past) / 16, 0, 1)
+	local free = Guard.x - Guard.side * (Guard.half + 9 + 14 * spread)
 	return if (x - free) * Guard.side > 0 then x + (free - x) * near else x
 end
 
