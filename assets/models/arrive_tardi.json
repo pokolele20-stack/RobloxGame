@@ -1,0 +1,188 @@
+{
+ "id": "arrive_tardi",
+ "skin": true,
+ "assetId": 109067810653246,
+ "mark": "fa153d15893b",
+ "tris": 4790,
+ "size": [
+  7.2,
+  11.12,
+  28.35
+ ],
+ "core": [
+  5.41,
+  11.12,
+  3.56
+ ],
+ "gait": null,
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    1.2,
+    0.0
+   ]
+  },
+  "Chest": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    2.7,
+    0.0
+   ]
+  },
+  "Head": {
+   "parent": "Chest",
+   "pivot": [
+    -0.0,
+    4.9,
+    -0.1
+   ]
+  },
+  "Jaw": {
+   "parent": "Head",
+   "pivot": [
+    -0.0,
+    5.3,
+    -0.9
+   ]
+  },
+  "LegL": {
+   "parent": "Body",
+   "pivot": [
+    -0.85,
+    1.0,
+    0.0
+   ]
+  },
+  "LegR": {
+   "parent": "Body",
+   "pivot": [
+    0.85,
+    1.0,
+    0.0
+   ]
+  },
+  "MidL": {
+   "parent": "Body",
+   "pivot": [
+    -1.35,
+    2.1,
+    -0.4
+   ]
+  },
+  "MidR": {
+   "parent": "Body",
+   "pivot": [
+    1.35,
+    2.1,
+    -0.4
+   ]
+  },
+  "Mid2L": {
+   "parent": "Chest",
+   "pivot": [
+    -1.4,
+    3.2,
+    -0.4
+   ]
+  },
+  "Mid2R": {
+   "parent": "Chest",
+   "pivot": [
+    1.4,
+    3.2,
+    -0.4
+   ]
+  },
+  "ArmL": {
+   "parent": "Chest",
+   "pivot": [
+    -1.15,
+    4.3,
+    -0.4
+   ]
+  },
+  "ArmR": {
+   "parent": "Chest",
+   "pivot": [
+    1.15,
+    4.3,
+    -0.4
+   ]
+  },
+  "Flag": {
+   "pivot": [
+    -0.0,
+    0.0,
+    26.0
+   ]
+  },
+  "Cloth": {
+   "parent": "Flag",
+   "pivot": [
+    -0.2,
+    7.6,
+    26.0
+   ]
+  },
+  "Cloth2": {
+   "parent": "Cloth",
+   "pivot": [
+    -2.1,
+    7.6,
+    26.0
+   ]
+  },
+  "EyeL": {
+   "parent": "Head",
+   "pivot": [
+    -0.62,
+    6.15,
+    -1.0
+   ]
+  },
+  "EyeR": {
+   "parent": "Head",
+   "pivot": [
+    0.62,
+    6.15,
+    -1.0
+   ]
+  },
+  "LidL": {
+   "parent": "Head",
+   "pivot": [
+    -0.62,
+    6.15,
+    -1.0
+   ]
+  },
+  "LidR": {
+   "parent": "Head",
+   "pivot": [
+    0.62,
+    6.15,
+    -1.0
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#ffd9a4",
+  "Deep": "#f29a6a",
+  "Belly": "#fff0d8",
+  "Suit": "#ffffff",
+  "SuitD": "#b8c4f0",
+  "Stripe": "#ff5a8c",
+  "Ring": "#ffce3a",
+  "Tank": "#3ae0d0",
+  "Mouth": "#8a2a5a",
+  "Flag": "#ff4a5a",
+  "FlagL": "#ffe04a",
+  "Pole": "#f4f0ff",
+  "Iris": "#3a6ae8",
+  "White": "#ffffff",
+  "Dark": "#160f22",
+  "Glow": "#8ffcff"
+ }
+}

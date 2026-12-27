@@ -1,0 +1,216 @@
+{
+ "id": "arrive_dormouse",
+ "skin": true,
+ "assetId": 136707203933334,
+ "mark": "3fd97b3f6d28",
+ "tris": 4626,
+ "size": [
+  11.49,
+  12.34,
+  70.97
+ ],
+ "core": [
+  4.16,
+  12.34,
+  3.6
+ ],
+ "gait": null,
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    0.9,
+    0.0
+   ]
+  },
+  "Spine": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    2.3,
+    0.0
+   ]
+  },
+  "Head": {
+   "parent": "Spine",
+   "pivot": [
+    -0.0,
+    4.0,
+    -0.1
+   ]
+  },
+  "Jaw": {
+   "parent": "Head",
+   "pivot": [
+    -0.0,
+    4.5,
+    -1.04
+   ]
+  },
+  "ArmL": {
+   "parent": "Spine",
+   "pivot": [
+    -1.08,
+    3.5,
+    -0.25
+   ]
+  },
+  "ArmR": {
+   "parent": "Spine",
+   "pivot": [
+    1.08,
+    3.5,
+    -0.25
+   ]
+  },
+  "HandL": {
+   "parent": "ArmL",
+   "pivot": [
+    -1.728,
+    2.7,
+    -0.7
+   ]
+  },
+  "HandR": {
+   "parent": "ArmR",
+   "pivot": [
+    1.728,
+    2.7,
+    -0.7
+   ]
+  },
+  "LegL": {
+   "parent": "Body",
+   "pivot": [
+    -1.188,
+    1.0,
+    0.1
+   ]
+  },
+  "LegR": {
+   "parent": "Body",
+   "pivot": [
+    1.188,
+    1.0,
+    0.1
+   ]
+  },
+  "EarL": {
+   "parent": "Head",
+   "pivot": [
+    -1.0,
+    6.1,
+    0.05
+   ]
+  },
+  "EarR": {
+   "parent": "Head",
+   "pivot": [
+    1.0,
+    6.1,
+    0.05
+   ]
+  },
+  "Tail": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    1.0,
+    1.2
+   ]
+  },
+  "Tail2": {
+   "parent": "Tail",
+   "pivot": [
+    -0.0,
+    2.2,
+    2.7
+   ]
+  },
+  "Cap": {
+   "pivot": [
+    -0.0,
+    0.0,
+    26.0
+   ]
+  },
+  "Stem1": {
+   "pivot": [
+    -0.0,
+    0.0,
+    44.0
+   ]
+  },
+  "Stem2": {
+   "pivot": [
+    -0.0,
+    0.0,
+    50.0
+   ]
+  },
+  "Stem3": {
+   "pivot": [
+    -0.0,
+    0.0,
+    56.0
+   ]
+  },
+  "Para": {
+   "pivot": [
+    -0.0,
+    0.0,
+    66.0
+   ]
+  },
+  "EyeL": {
+   "parent": "Head",
+   "pivot": [
+    -0.72,
+    5.35,
+    -1.2
+   ]
+  },
+  "EyeR": {
+   "parent": "Head",
+   "pivot": [
+    0.72,
+    5.35,
+    -1.2
+   ]
+  },
+  "LidL": {
+   "parent": "Head",
+   "pivot": [
+    -0.72,
+    5.35,
+    -1.2
+   ]
+  },
+  "LidR": {
+   "parent": "Head",
+   "pivot": [
+    0.72,
+    5.35,
+    -1.2
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#ffb347",
+  "Deep": "#d9702a",
+  "Mask": "#4a2440",
+  "Cream": "#fff4dc",
+  "Ear": "#ff9ab0",
+  "Nose": "#ff5a7a",
+  "Cap": "#ff3f7f",
+  "CapD": "#b81f5f",
+  "Dot": "#fff6e0",
+  "Gill": "#ffd9a8",
+  "Stem": "#fff0d0",
+  "StemD": "#e0b080",
+  "Iris": "#3ad0b0",
+  "White": "#ffffff",
+  "Dark": "#160f22",
+  "Glow": "#ffffff"
+ }
+}

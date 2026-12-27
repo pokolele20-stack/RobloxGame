@@ -67,7 +67,7 @@ function camp.pose(c: any, _dt: number)
 		local u = clamp((z - i * 0.04) / 0.34, 0, 1)
 		local hid = ease(u) * (1 - 0.45 * calm)
 		seat(c, a, foot, V3(s * 3.1 * K, 0, mix(0, 9.6 * K, ease(u)) + 0.4 * K * panic * sin(w * 0.5)))
-		a.y = (abs(sin(w)) * 0.95 * panic + 7.5 * u * (1 - u) + 1.75 * ease(u)) * K
+		a.y = (abs(sin(w)) * 0.95 * panic + 0.2 * (panic + huff) * (1 - ease(u * 4)) + 7.5 * u * (1 - u) + 1.75 * ease(u)) * K
 		a.yaw = c.turn + 0.28 * panic * sin(w * 0.5)
 		a.pitch = -0.1 * huff - 1.18 * ease((u - 0.3) / 0.7) * (1 - 0.35 * calm)
 		a.roll = 0.1 * panic * sin(w)
@@ -183,8 +183,8 @@ function balloon.pose(c: any, _dt: number)
 	local spin = 0
 	if away then
 		local d, x, y = flight(c, z)
-		small.d, small.x, small.y = d, x, y + 2.6 * Ks * sin(spin * 0.5) ^ 2 + 0.1
 		spin = 7 * pi * clamp(z / 0.95, 0, 1) ^ 0.8
+		small.d, small.x, small.y = d, x, y + (4.2 * sin(spin * 0.5) ^ 2 + 2.0 * abs(sin(spin))) * Ks + 0.1
 		small.pitch = mix(1.05, 0, ease(z / 0.1)) * (1 - land)
 		small.roll = spin * (if land >= 1 then 0 else 1) % (2 * pi)
 		if land >= 1 then
@@ -203,7 +203,7 @@ function balloon.pose(c: any, _dt: number)
 	if away then
 		local d, x, y = flight(c, max(0, z - 0.09))
 		local join = ease(z / 0.12)
-		big.d, big.x, big.y = mix(big.d1, d - 5.6 * Kb, join), mix(big.x1, x + c.side * 2.5 * land, join), mix(big.y1, max(0, y - 1), join) + 2.6 * Kb * sin(0.4 * spin) ^ 2 * (1 - land) + 0.1
+		big.d, big.x, big.y = mix(big.d1, d - 5.6 * Kb, join), mix(big.x1, x + c.side * 2.5 * land, join), mix(big.y1, max(0, y - 1), join) + (4.2 * sin(0.4 * spin) ^ 2 + 2.0 * abs(sin(0.8 * spin))) * Kb * (1 - land) + 0.1
 		big.pitch = mix(1.1, 0.2, ease(z / 0.1)) * (1 - land)
 		big.roll = if land >= 1 then 0 else -0.8 * spin % (2 * pi)
 		big.yaw = c.turn * ease((z - 0.8) / 0.15)

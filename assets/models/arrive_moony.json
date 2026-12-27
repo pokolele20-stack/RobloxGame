@@ -1,0 +1,132 @@
+{
+ "id": "arrive_moony",
+ "skin": true,
+ "assetId": 124825043464024,
+ "mark": "b4c7b6ff6b54",
+ "tris": 3631,
+ "size": [
+  10.89,
+  7.62,
+  13.02
+ ],
+ "core": [
+  8.95,
+  7.62,
+  11.13
+ ],
+ "gait": null,
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    1.4,
+    0.0
+   ]
+  },
+  "Head": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    2.9,
+    -3.6
+   ]
+  },
+  "Jaw": {
+   "parent": "Head",
+   "pivot": [
+    -0.0,
+    2.35,
+    -5.2
+   ]
+  },
+  "LegFL": {
+   "parent": "Body",
+   "pivot": [
+    -2.9,
+    2.8,
+    -2.6
+   ]
+  },
+  "LegFR": {
+   "parent": "Body",
+   "pivot": [
+    2.9,
+    2.8,
+    -2.6
+   ]
+  },
+  "LegBL": {
+   "parent": "Body",
+   "pivot": [
+    -2.9,
+    2.8,
+    2.7
+   ]
+  },
+  "LegBR": {
+   "parent": "Body",
+   "pivot": [
+    2.9,
+    2.8,
+    2.7
+   ]
+  },
+  "Tail": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    2.8,
+    4.0
+   ]
+  },
+  "EyeL": {
+   "parent": "Head",
+   "pivot": [
+    -1.02,
+    3.85,
+    -6.35
+   ]
+  },
+  "EyeR": {
+   "parent": "Head",
+   "pivot": [
+    1.02,
+    3.85,
+    -6.35
+   ]
+  },
+  "LidL": {
+   "parent": "Head",
+   "pivot": [
+    -1.02,
+    3.85,
+    -6.35
+   ]
+  },
+  "LidR": {
+   "parent": "Head",
+   "pivot": [
+    1.02,
+    3.85,
+    -6.35
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#7a86e8",
+  "Deep": "#4a4fb0",
+  "Rock": "#e6dcc8",
+  "RockD": "#b8a48e",
+  "RockL": "#fffaf0",
+  "Pit": "#8a7468",
+  "Belly": "#bfe0ff",
+  "Mouth": "#5a2a7a",
+  "Gem": "#5affe8",
+  "GemD": "#2ab8c8",
+  "GemL": "#d8fffa",
+  "Iris": "#ffb02e",
+  "White": "#ffffff",
+  "Dark": "#160f22",
+  "Glow": "#ffffff"
+ }
+}

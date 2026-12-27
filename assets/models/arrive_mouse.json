@@ -1,0 +1,203 @@
+{
+ "id": "arrive_mouse",
+ "skin": true,
+ "assetId": 129261918202913,
+ "mark": "2eb2c476f689",
+ "tris": 3333,
+ "size": [
+  5.43,
+  7.83,
+  7.76
+ ],
+ "core": [
+  3.25,
+  7.83,
+  3.29
+ ],
+ "gait": null,
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    0.9,
+    0.0
+   ]
+  },
+  "Spine": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    2.3,
+    0.0
+   ]
+  },
+  "Head": {
+   "parent": "Spine",
+   "pivot": [
+    -0.0,
+    4.0,
+    -0.1
+   ]
+  },
+  "Jaw": {
+   "parent": "Head",
+   "pivot": [
+    -0.0,
+    4.5,
+    -1.0
+   ]
+  },
+  "ArmL": {
+   "parent": "Spine",
+   "pivot": [
+    -0.8,
+    3.5,
+    -0.25
+   ]
+  },
+  "ArmR": {
+   "parent": "Spine",
+   "pivot": [
+    0.8,
+    3.5,
+    -0.25
+   ]
+  },
+  "HandL": {
+   "parent": "ArmL",
+   "pivot": [
+    -1.28,
+    2.7,
+    -0.7
+   ]
+  },
+  "HandR": {
+   "parent": "ArmR",
+   "pivot": [
+    1.28,
+    2.7,
+    -0.7
+   ]
+  },
+  "LegL": {
+   "parent": "Body",
+   "pivot": [
+    -0.88,
+    1.0,
+    0.1
+   ]
+  },
+  "LegR": {
+   "parent": "Body",
+   "pivot": [
+    0.88,
+    1.0,
+    0.1
+   ]
+  },
+  "EarL": {
+   "parent": "Head",
+   "pivot": [
+    -0.95,
+    5.95,
+    0.05
+   ]
+  },
+  "EarR": {
+   "parent": "Head",
+   "pivot": [
+    0.95,
+    5.95,
+    0.05
+   ]
+  },
+  "Tail": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    0.8,
+    1.1
+   ]
+  },
+  "Tail2": {
+   "parent": "Tail",
+   "pivot": [
+    -0.0,
+    0.8,
+    3.0
+   ]
+  },
+  "Scarf1": {
+   "parent": "Spine",
+   "pivot": [
+    -0.0,
+    4.0,
+    0.8
+   ]
+  },
+  "Scarf2": {
+   "parent": "Scarf1",
+   "pivot": [
+    -0.0,
+    4.1,
+    2.2
+   ]
+  },
+  "Scarf3": {
+   "parent": "Scarf2",
+   "pivot": [
+    -0.0,
+    4.1,
+    3.7
+   ]
+  },
+  "EyeL": {
+   "parent": "Head",
+   "pivot": [
+    -0.66,
+    5.25,
+    -1.2
+   ]
+  },
+  "EyeR": {
+   "parent": "Head",
+   "pivot": [
+    0.66,
+    5.25,
+    -1.2
+   ]
+  },
+  "LidL": {
+   "parent": "Head",
+   "pivot": [
+    -0.66,
+    5.25,
+    -1.2
+   ]
+  },
+  "LidR": {
+   "parent": "Head",
+   "pivot": [
+    0.66,
+    5.25,
+    -1.2
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#fff0dc",
+  "Deep": "#e0a890",
+  "Ear": "#ff9ac0",
+  "EarD": "#e86a9a",
+  "Nose": "#ff4a78",
+  "Scarf": "#ff3a4a",
+  "ScarfL": "#ffd23a",
+  "Gold": "#ffb52e",
+  "Glass": "#7ff0ff",
+  "Strap": "#6a3a2a",
+  "Iris": "#7a3ae8",
+  "White": "#ffffff",
+  "Dark": "#160f22",
+  "Glow": "#ffffff"
+ }
+}

@@ -11,7 +11,7 @@ local AWAY = CF(0, -900, 0)
 -- посреди обочины качается облако, из него торчит полосатый хвост. Хлоп: наружу выскакивает голова в колпаке, жуёт и жмурится.
 -- От хранителя голова уходит в вату по самые глаза, уши прижаты, облако дрожит, хвост трубой.
 local SWELL, BIG, HUGE, GULP, POP = 0.16, 0.4, 0.62, 0.94, 1.46
-local cotton = { id = "cotton", cast = { "arrive_lemur" }, tall = 3.6, aside = 38, broad = 26, pace = 1.45, room = { 36, 36 } }
+local cotton = { id = "cotton", cast = { "arrive_lemur" }, tall = 3.6, aside = 42, broad = 26, pace = 1.45, room = { 36, 36 } }
 function cotton.set(c: any)
 	local a = c.cast[1]
 	a.d, a.x, a.y, a.spin = c.d, c.x, 0, 0
@@ -20,7 +20,7 @@ end
 function cotton.pose(c: any, dt: number)
 	local a = c.cast[1]
 	local K = a.k
-	if c.q < 0 and Roadside.due(POP + 0.25) then
+	if c.q < 0 and Roadside.due(POP + 0.05) then
 		c.q = 0
 	end
 	local q = c.q
@@ -49,7 +49,7 @@ function cotton.pose(c: any, dt: number)
 	-- Вздутый ком перевешивает: туда, обратно, и рухнул.
 	local huge = ease((q - HUGE) / 0.1)
 	local tipsy = huge * (1 - ease(gone / 0.05)) * sin((q - HUGE) * 19)
-	local lean = A(mix(-0.32 - 0.12 * size + 0.14 * sin(w), 0.02 + 0.3 * huge * ease((q - GULP + 0.14) / 0.14), huge), 0, -0.16 * cos(w) * (1 + size) * (1 - huge) + 0.34 * tipsy)
+	local lean = A(mix(-0.32 - 0.12 * size + 0.14 * sin(w), 0.02 + 0.3 * huge * ease((q - GULP + 0.14) / 0.14), huge), 0, -0.16 * cos(w) * (1 + size) * (1 - huge) + 0.28 * tipsy)
 	local stick = foot * CF(hold * K) * lean
 	local eaten = ease(gone / 0.16)
 	a:fly("Stick", if eaten >= 1 then AWAY else stick)
@@ -342,7 +342,7 @@ function donut.pose(c: any, dt: number)
 	local wheel = axle * A(-ride, 0, 0) * CF(0, -inner + trot, 0.35 * K)
 	-- Лежит в дырке на животе и поднимается на лапы.
 	local flat = 1 - max(0, up) * (1 - duck)
-	local hole = base * A(0, c.side * 2.35, 0) * CF(0, mix(0.2, 1.3, clamp(flat, 0, 1)) * K, 2.7 * K * flat) * A(-1.35 * flat, 0, 0)
+	local hole = base * A(0, c.side * 2.35, 0) * CF(0, (0.2 + 2.15 * sin(1.35 * clamp(flat, 0, 1))) * K, 2.7 * K * flat) * A(-1.35 * flat, 0, 0)
 	local spot = wheel:Lerp(hole, lay)
 	local rel = base:ToObjectSpace(spot)
 	a:fly("Body", spot * CF(0, 0.9 * K, 0))
