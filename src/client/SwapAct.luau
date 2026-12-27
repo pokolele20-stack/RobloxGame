@@ -366,7 +366,7 @@ function Act.pose(role: Role, s: Skel, t: number, w: World): (Frame, { [string]:
 					ang = pi - ang
 				end
 				if ax.Magnitude > 1e-4 then
-					local bend = CFrame.fromAxisAngle(ax.Unit, math.min(ang, 1.5))
+					local bend = CFrame.fromAxisAngle(ax.Unit, math.min(ang, 1.5) * smooth((pi - ang) / 0.6))
 					wrist = loose:Lerp(parts[side .. "Elbow"].Rotation:Inverse() * bend * parts[side .. "Elbow"].Rotation, k)
 				end
 			end
@@ -582,6 +582,18 @@ function Act.fit(role: Role, s: Skel, from: number, to: number, world: (number) 
 		s.fix = onto(fix)
 	end
 	return lift or onto(settle(raise, 12))
+end
+
+-- Летит в стороне от своей дуги, самое большее на way: разойтись с крупным напарником. Дуга параболой, поэтому падение остаётся падением.
+function Act.hop(role: Role, s: Skel, way: Vector3)
+	for i, k in role.mass do
+		if k[3] then
+			for _, f in s.fix or {} do
+				local u = (f[1] - k[1]) / (role.mass[i + 1][1] - k[1])
+				f[2] += way * (if u > 0 and u < 1 then 4 * u * (1 - u) else 0)
+			end
+		end
+	end
 end
 
 return Act

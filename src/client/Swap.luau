@@ -259,6 +259,9 @@ local function fit(front: Double.Double, back: Double.Double, hill: Hills.Hill, 
 			w.spine = if move.back then Act.spine(move.new, new.new, t, w, new.mid) else nil
 			return w
 		end, new.lift, coroutine.yield)
+		if move.out then
+			Act.hop(move.new, new.new, V3(0, 0.35, -0.3) * clamp((math.max(new.old.Left.leg, new.new.Left.leg) - 1) / 0.1, 0, 1))
+		end
 	end)
 	fitted = new
 	return new
