@@ -837,7 +837,7 @@ local function stand(m: Me, root: CFrame)
 					loose = false
 					continue
 				end
-				put(limb, if up then "lift" elseif aside then "aside" else "step", V3(x, m.nest[3] + (if up then 0.55 else 0), m.nest[4] - (if up then 0.7 else 0)), if up then 0.14 elseif aside then 0.17 else 0.25, if aside then 0.28 else 0.15)
+				put(limb, if up then "lift" elseif aside then "aside" else "step", V3(x, m.nest[3] + (if up then 0.55 elseif i == 1 and m.berth and m.berth.sag then -(if aside then m.berth.sag.Y else m.berth.sag.X) else 0), m.nest[4] - (if up then 0.7 else 0)), if up then 0.14 elseif aside then 0.17 else 0.25, if aside then 0.28 else 0.15)
 			end
 		end
 	elseif m.how == 4 and (m.mode == "air" and m.arc > 0.4 or m.mode == "catch" and m.t < (if m.berth or not c.pal.knees then 1.6 else 1.9)) then
