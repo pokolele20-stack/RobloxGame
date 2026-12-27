@@ -109,10 +109,10 @@ Story.LEAP = LEAP
 local PHASE = 0.74 - Story.yetiAt(LEAP) / STRIDE
 type Limb = { key: string, off: number, duty: number, x: number, y: number, fore: number, high: number }
 local LIMBS: { Limb } = {
-	{ key = "HR", off = 0, duty = 0.22, x = 6.4, y = 1.5, fore = 6.8, high = 4.2 },
-	{ key = "HL", off = 0.1, duty = 0.22, x = -6.4, y = 1.5, fore = 6.8, high = 4.2 },
-	{ key = "FR", off = 0.42, duty = 0.18, x = 4, y = 1.3, fore = -2.6, high = 1.5 },
-	{ key = "FL", off = 0.5, duty = 0.18, x = -4, y = 1.3, fore = -2.6, high = 1.5 },
+	{ key = "HR", off = 0, duty = 0.22, x = 6.4, y = 1.5, fore = 5.9, high = 4.2 },
+	{ key = "HL", off = 0.1, duty = 0.22, x = -6.4, y = 1.5, fore = 5.9, high = 4.2 },
+	{ key = "FR", off = 0.42, duty = 0.18, x = 4, y = 1.3, fore = -3.4, high = 1.5 },
+	{ key = "FL", off = 0.5, duty = 0.18, x = -4, y = 1.3, fore = -3.4, high = 1.5 },
 }
 local function phase(s: number): number
 	return s / STRIDE + PHASE

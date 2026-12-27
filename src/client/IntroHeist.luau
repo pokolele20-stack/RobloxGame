@@ -225,7 +225,7 @@ function Heist.hero(h: State, d: any, r: number, yeti: Rig.Rig): Hero
 	if w > 0 then
 		shape = mix(shape, REACH, ease(w / BEND))
 		shape = mix(shape, PULL, ease((w - GRIP + 0.05) / 0.3))
-		shape = mix(shape, SHY, ease((w - POP) / 0.35))
+		shape = mix(shape, SHY, ease((w - POP - 0.1) / 0.5))
 		shape = mix(shape, CARRY, ease((w - 2.9) / 0.35))
 	end
 	if h.l > 0 then

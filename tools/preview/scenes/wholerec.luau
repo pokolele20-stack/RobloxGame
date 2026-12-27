@@ -1,5 +1,5 @@
 -- Весь вход на настоящем Main, после tools/promo/trailer/rec.luau: загрузка, начало, погоня, пропасть, дом. wholerec:0-6 секунды записи.
--- old: тело R6, ru, phone, idle: ни одного нажатия, skip: пропуск в каждой сцене, p2: номер площадки, cost: цена кадра каждой части против погони, sixty/slow: 60 и 24 кадра в секунду в расчёте.
+-- two: дважды замерзает снеговиком, old: тело R6, ru, phone, idle: ни одного нажатия, skip: пропуск в каждой сцене, p2: номер площадки, cost: цена кадра каждой части против погони, sixty/slow: 60 и 24 кадра в секунду в расчёте.
 local arg = "--ARG"
 local from, to = string.match(arg, "([%d%.]+)%-([%d%.]+)")
 from, to = tonumber(from), tonumber(to)
@@ -17,13 +17,13 @@ local Sim = require(Shared.Sim)
 local s
 do local old = Sim.new Sim.new = function(...) s = old(...) return s end end
 local settings = if string.find(arg, "ru") then { ru = true } else {}
-local two = { pets = { a = { s = "frost_jerboa", m = "normal", x = 0 }, b = { s = "ember_tarsier", m = "normal", x = 0 } }, team = { "a", "b" } }
-answers["State.Get"] = state({ intro = false, runs = 0, hatched = 0, settings = settings, pets = two.pets, team = two.team })
+local mine = { pets = { a = { s = "frost_jerboa", m = "normal", x = 0 }, b = { s = "ember_tarsier", m = "normal", x = 0 } }, team = { "a", "b" } }
+answers["State.Get"] = state({ intro = false, runs = 0, hatched = 0, settings = settings, pets = mine.pets, team = mine.team })
 me.attrs.Plot = tonumber(string.match(arg, "p(%d)") or "1")
 answers["Run.Start"] = function() return { ok = true, data = { intro = true, seed = 1, stats = State.data.stats, done = {} } } end
 answers["Run.Finish"] = function()
 	local plot = me.attrs.Plot
-	State.set(state({ intro = true, runs = 1, hatched = 0, coins = 100, settings = settings, pets = two.pets, team = two.team, nests = { { egg = "egg_snow", at = os.time() - 1 } } }))
+	State.set(state({ intro = true, runs = 1, hatched = 0, coins = 100, settings = settings, pets = mine.pets, team = mine.team, nests = { { egg = "egg_snow", at = os.time() - 1 } } }))
 	me.attrs.Plot = plot
 	return { ok = true, data = { intro = true, coins = 100, eggs = { "egg_snow" }, distance = 0, best = false } }
 end
@@ -59,6 +59,7 @@ local function count()
 	end end
 	return seen, casts
 end
+local froze, ice, two = 0, false, string.find(arg, "two") ~= nil
 local calc = if string.find(arg, "sixty") then 2 else 1
 local rate = if string.find(arg, "slow") then 24 else FPS
 for i = 0, math.floor(to * rate + 0.5) do
@@ -66,6 +67,12 @@ for i = 0, math.floor(to * rate + 0.5) do
 	local name = if Intro.active then "s" .. Intro.at() elseif RunView.active then (if s and s.d >= Fall.FROM then "конец" else "погоня") else "лагерь"
 	if name ~= was then table.insert(out, name .. "@" .. string.format("%.1f", at)) was, mark = name, at end
 	if skip and at - mark > 1 and at - mark < 1.05 then if Intro.active then Intro.skip() elseif name == "конец" then RunView.hurry() end end
+	if two and Intro.active and Intro.at() == 3 then -- не отпускает кнопку, пока дважды не станет снеговиком
+		local iced = (Intro.state().frost or 0) > 0.5
+		if iced and not ice then froze += 1 end
+		ice = iced
+		Screen.hold = froze < 2 and Intro.state().w <= 0
+	end
 	local began = os.clock()
 	for _ = 1, calc do tapeClock += 1 / rate / calc _G.Step(1 / rate / calc) end
 	if string.find(arg, "cost") then
@@ -78,6 +85,7 @@ for i = 0, math.floor(to * rate + 0.5) do
 	if at >= from then snap() end
 	if i % 10 == 0 then task.wait() end
 end
+if two then table.insert(out, `снеговиков {froze}`) end
 heard = {}
 for _, name in order do
 	local c, sum = cost[name], 0

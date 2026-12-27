@@ -215,7 +215,7 @@ function Fall.step(self: Fall, dt: number): boolean
 	local seat = party:seatFrame()
 
 	-- Йети: галоп, прыжок, повис, упал.
-	local rail = at * CF(-3.9, 8.1, 8.4) -- держит левее древка, мизинец лежит на поклаже, игрок справа от него
+	local rail = at * CF(-3.9, 8.4, 8.4) -- держит левее древка, мизинец лежит на поклаже, игрок справа от него
 	local pose: Kit.Pose
 	local stand: CFrame
 	local grip = ease((u - GRAB + 0.32) / 0.3)
@@ -278,7 +278,7 @@ function Fall.step(self: Fall, dt: number): boolean
 			local fast = max(0, g - 0.12)
 			pose = Kit.blend(pose, Kit.pose(DROP, g, LAG), ease(g / 0.35))
 			local shake = ease((g - 0.7) / 0.2)
-			pose.HR = CF(1.6 * shake * sin(g * 15) - 2 * ease(g / 0.2) * (1 - ease((g - 0.5) / 0.6)), 1.2 * shake * cos(g * 15) - 6 * ease(g / 0.2) * (1 - ease((g - 0.5) / 0.6)), 0) * pose.HR -- висел подтянувшись: лапа уходит вниз, а не в камеру
+			pose.HR = CF(1.6 * shake * sin(g * 15) - 4 * ease(g / 0.2) * (1 - ease((g - 0.5) / 0.6)), 1.2 * shake * cos(g * 15) - 6 * ease(g / 0.2) * (1 - ease((g - 0.5) / 0.6)), 0) * pose.HR -- висел подтянувшись: лапа уходит вниз, а не в камеру
 			stand = CF(stand.Position + V3(0, -25 * fast * fast, 9 * fast)) * stand.Rotation * A(0, 0.35 * fast, 0)
 		end
 	end
@@ -294,7 +294,7 @@ function Fall.step(self: Fall, dt: number): boolean
 		local holds: any = {}
 		if climb > 0 then
 			local w = bend / BEND
-			local work = ease(w / 0.18) * (1 - ease((w - 0.2) / 0.1)) * 0.6 + ease((w - 0.34) / 0.16) -- примерился, потом всем телом
+			local work = ease(w / 0.18) * (1 - ease((w - 0.2) / 0.1)) * 0.6 + ease((w - 0.34) / 0.27) -- примерился, потом всем телом
 			local tip = Kit.on(yeti, "FingersDR2", V3(0, 0.2, -0.2)).Position
 			if w < POP then
 				self.grab = tip
@@ -316,7 +316,7 @@ function Fall.step(self: Fall, dt: number): boolean
 			local brace = ease((w - 0.22) / 0.12) * (1 - sat)
 			-- Левая стоит на поклаже, правая упирается в задний столбик.
 			if sat < 1 then
-				local on, post = climb * (1 - sat), at.RightVector * 0.9 - at.LookVector * -0.4 + at.UpVector * 0.2
+				local on, post = ease((u - CLING - 0.1) / 0.65) * (1 - sat), at.RightVector * 0.9 - at.LookVector * -0.4 + at.UpVector * 0.2
 				holds.LF = { at * V3(2.1, 4.8, 4.2), at.UpVector, nil, on }
 				holds.RF = { (at * V3(1.9, 4.8, 5.2)):Lerp(at * V3(1.75, 6.1, 5.8), brace), at.UpVector:Lerp(post.Unit, brace), nil, on }
 			end
