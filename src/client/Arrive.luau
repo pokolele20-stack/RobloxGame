@@ -3,9 +3,11 @@
 -- Потом: короткий взгляд на хранителя, сани и управление не трогает. Общее здесь, сцена каждого мира в arrives/. План и числа в docs/arrive.md.
 -- Правил не меняет: замедление пишется в ленту как любое другое, дорога в это время пустая (Track.quiet, Sim.room).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ContentProvider = game:GetService("ContentProvider")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Sim = require(Shared:WaitForChild("Sim"))
 local Zones = require(Shared:WaitForChild("Zones"))
+local Palettes = require(Shared:WaitForChild("Palettes")) :: { [string]: string }
 local Rig = require(script.Parent.Rig)
 local Animator = require(script.Parent.Animator)
 local Guard = require(script.Parent.Guard)
@@ -23,6 +25,7 @@ export type Scene = any
 -- Что описывает сцена мира.
 export type Sheet = {
 	big: string, spot: { number }, -- чудо мира и где оно: d, x, y, поворот
+	props: { any }?, -- что ещё стоит у дороги ради сцены: модель, d, x, y, поворот, рост
 	perch: { number }, -- где сидит хранитель: d, x
 	keys: { Key },
 	time: number, -- когда камера снова за санями
@@ -33,9 +36,10 @@ export type Sheet = {
 	travel: number, -- сколько проезжают сани за сцену: место одно и то же при любой скорости
 	pose: (c: any, t: number, dt: number) -> (), -- хранитель до прыжка
 	air: ((c: any, u: number, at: CFrame) -> ())?, -- поверх прыжка: u от 0 до 1
+	clear: ((c: any) -> ())?, -- сцена кончилась или прервана: убрать своё
 	free: ((c: any) -> ())?, -- прыгнул: вернуть то, что меняла поза
 	land: ((c: any) -> ())?,
-	touch: ((c: any, t: number, was: number, s: Sim.State) -> ())?, -- разовые события
+	touch: ((c: any, t: number, was: number, s: Sim.State, sled: CFrame) -> ())?, -- каждый кадр сцены: разовые события и свет
 }
 
 local Arrive = {
@@ -90,6 +94,25 @@ local function settle(dt: number)
 	end
 end
 
+-- Хранитель до пробуждения в чужом окрасе: пень, кристалл, статуя (tools/sculpt/palette.py, GUISE). on = false возвращает свой.
+local worn: { [any]: { skin: MeshPart, own: string, look: any } } = {}
+function Arrive.guise(rig: any, on: boolean)
+	local was = worn[rig]
+	if on and not was then
+		local id = Palettes[rig.id .. ":guise"]
+		local skin = rig.model:FindFirstChild("Skin", true)
+		if id and skin then
+			worn[rig] = { skin = skin, own = skin.TextureID, look = rig.model:GetAttribute("Look") }
+			skin.TextureID = id
+			rig.model:SetAttribute("Look", rig.id .. ":guise")
+		end
+	elseif was and not on then
+		was.skin.TextureID = was.own
+		rig.model:SetAttribute("Look", was.look)
+		worn[rig] = nil
+	end
+end
+
 function Arrive.has(index: number): boolean
 	return SCENES[index] ~= nil and not Arrive.OFF
 end
@@ -97,6 +120,16 @@ end
 function Arrive.stop()
 	if c and c.rig and c.rig.anim then
 		slew(c.rig, nil)
+	end
+	for rig in worn do
+		Arrive.guise(rig, false)
+	end
+	if c and c.scene.clear then
+		(c.scene.clear :: any)(c)
+	end
+	for _, prop in if c then c.props else {} do
+		Alive.forget(prop.model)
+		Alive.back(prop)
 	end
 	if c and c.big then
 		Alive.forget(c.big.model)
@@ -118,6 +151,19 @@ local function set(s: Sim.State, index: number, best: number)
 	c.big = TrackView.stand(scene.big, nil, Path.frame(at + spot[1], c.side * spot[2], spot[3], true) * CFrame.Angles(0, c.side * spot[4], 0))
 	Alive.add(c.big.model, at + spot[1], c.side * spot[2])
 	c.d, c.x = at + perch[1], c.side * perch[2]
+	c.guise = Arrive.guise
+	c.props = {}
+	for _, p in scene.props or {} do
+		local prop = TrackView.stand(p[1], p[6], Path.frame(at + p[2], c.side * p[3], p[4], true) * CFrame.Angles(0, c.side * p[5], 0))
+		Alive.add(prop.model, at + p[2], c.side * p[3])
+		table.insert(c.props, prop)
+	end
+	local guise = Palettes[Zones.list[index].guard .. ":guise"]
+	if guise then
+		task.spawn(pcall, function()
+			ContentProvider:PreloadAsync({ guise :: any })
+		end)
+	end
 end
 
 -- Каждый кадр, пока сани едут. next: мир за ближайшими воротами. Хранитель ждёт у дороги на глазах, сам он уже собран (Guard.next).
@@ -218,7 +264,7 @@ function Arrive.update(real: number, s: Sim.State, party: any)
 	local rig = c.rig
 	rig.anim.gaze = { at = party.frame * V3(0, 4, 0), k = if t > scene.wake then 0.95 * clamp((t - scene.wake) / 0.15, 0, 1) else 0 }
 	if scene.touch then
-		(scene.touch :: any)(c, t, was, s)
+		(scene.touch :: any)(c, t, was, s, party.frame)
 	end
 	local ex = s.x + c.side * Guard.ASIDE
 	Guard.x, Guard.lead, Guard.d = ex, LAG, s.d - LAG - 4

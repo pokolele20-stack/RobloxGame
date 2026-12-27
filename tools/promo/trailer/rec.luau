@@ -102,6 +102,8 @@ local function snap(what)
 			local row = one[1]
 			if not row then continue end -- вышел за край записи
 			local id = partId[p]
+			if id and partWas[p].look ~= row[4] then f.rm[#f.rm + 1] = id id = nil end -- сменил окрас (Arrive.guise)
+			partWas[p] = { look = row[4] }
 			if not id then nextId += 1 id = nextId partId[p] = id f.ad[#f.ad + 1] = { id, row[1], 0, row[3], row[4], row[5], row[6], row[7] } end
 			seen[p] = true
 			local flat = {}

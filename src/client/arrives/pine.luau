@@ -1,5 +1,5 @@
 --!strict
--- Въезд в лес. У дороги дерево-исполин с домиками, у его корней старый замшелый пень. Пень открывает глаза: это леший, он тут дремал.
+-- Въезд в лес. У дороги дерево-исполин с домиками, у его корней старый замшелый пень. Пень открывает глаза и вырывается из земли: это леший, он тут врос и дремал.
 -- Он отряхивается, бьёт ладонями в землю, по лесу катится волна крон, она и уносит камеру обратно к саням. Леший прыгает следом.
 local Animator = require(script.Parent.Parent.Animator)
 local Alive = require(script.Parent.Parent.Alive)
@@ -14,6 +14,7 @@ local LEAF, LIGHT, BARK = Color3.fromHex("7FB83A"), Color3.fromHex("C9E86A"), Co
 
 local WAKE, RISE, LIFT, SLAM, LEAP = 1.16, 1.5, 1.82, 2.2, 2.45
 local PERCH, SIDE = 122, 58
+local ROOT = 8.5 -- на сколько он врос в землю: лап и пасти не видно
 
 local function ease(u: number): number
 	u = clamp(u, 0, 1)
@@ -64,6 +65,8 @@ function scene.pose(c: any, t: number, dt: number)
 	local shake = hill(t, WAKE + 0.05, WAKE + 0.15, LIFT - 0.1, LIFT + 0.1)
 	local yaw = side * (2.05 - 0.25 * up)
 	c.clock = (c.clock or 0) + dt
+	c.guise(rig, t < WAKE)
+	local deep = ROOT * (1 - ease((t - WAKE + 0.03) / 0.3))
 	-- Спит: ствол осел на корни, голова на груди, руки лежат перед собой. Во сне дышит.
 	local doze = 1 - up
 	anim.crouch = 0
@@ -72,7 +75,7 @@ function scene.pose(c: any, t: number, dt: number)
 		o.pitch += -0.1 * doze + 0.3 * rear - 0.24 * down * (1 - 0.5 * gather)
 		o.neck += -0.3 * doze + 0.15 * rear
 		o.head += -0.15 * doze + 0.1 * rear + 0.1 * down
-		o.jaw += -0.5 * rear - 0.45 * down * (1 - gather)
+		o.jaw += 0.3 * doze - 0.5 * rear - 0.45 * down * (1 - gather)
 		o.chest += 0.15 * rear - 0.12 * down
 		o.tilt += 0.2 * sin(t * 31) * shake
 		o.chestY += 0.12 * sin(t * 31 - 0.8) * shake
@@ -81,7 +84,7 @@ function scene.pose(c: any, t: number, dt: number)
 	end
 	-- Ладони: лежат у корней, взлетают над короной, бьют в землю.
 	local x, d = c.x, c.d
-	local at = Path.frame(d, x, -2.6) * A(0, yaw, 0)
+	local at = Path.frame(d, x, -2.6 - deep) * A(0, yaw, 0)
 	local K = rig.scale
 	local hands: any = {}
 	for i = -1, 1, 2 do
@@ -108,7 +111,7 @@ function scene.pose(c: any, t: number, dt: number)
 		BrowL = { 0, 0, -0.35 * up }, BrowR = { 0, 0, 0.35 * up },
 		CrownA = { 0.12 * sin(t * 31 - 1.4) * shake, 0, 0 }, CrownBL = { 0, 0, 0.2 * sin(t * 31 - 1.2) * shake }, CrownBR = { 0, 0, 0.2 * sin(t * 31 - 1.2) * shake },
 	}
-	anim.road, anim.sunk, anim.tau = x, 2.6, nil
+	anim.road, anim.sunk, anim.tau = x, 2.6, nil -- земля для лап уходит вниз вместе с ним
 	c.yaw, c.up = yaw, -2.6
 	Animator.step(rig, dt, at, "idle", 0)
 end
@@ -123,6 +126,10 @@ function scene.touch(c: any, t: number, was: number, s: any)
 		Fx.burst(rig:node("Head") * CF(0, 7 * K, 0), 5, { color = LEAF, color2 = LIGHT, size = 1.3, life = 1.4, speed = 8, spread = 90, gravity = 12 })
 	end
 	if now(t, was, WAKE) then
+		for i = -1, 1 do
+			Fx.burst(Path.frame(c.d, c.x, -1) * A(0, c.yaw, 0) * CF(i * 9 * K, 0, -7 * K), 9, { color = Color3.fromHex("8A6A45"), color2 = LEAF, size = 5, life = 0.7, speed = 34, spread = 60, gravity = 30, smoke = true })
+		end
+		Alive.chips(Path.frame(c.d, c.x, 0) * A(0, c.yaw, 0) * CF(0, 1, -9 * K), Vector3.zero, 8)
 		Sound.play("creak", 0.7)
 	end
 	if now(t, was, WAKE + 0.12) then
@@ -165,6 +172,7 @@ function scene.air(c: any, u: number, at: CFrame)
 	c.rig.anim.clasp = if k > 0 then hands else nil
 end
 function scene.free(c: any)
+	c.guise(c.rig, false)
 	for _, p in c.glow or {} do
 		p.Transparency = 0
 	end
