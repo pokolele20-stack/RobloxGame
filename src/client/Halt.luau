@@ -403,7 +403,7 @@ local function throw(h: any, t: number, from: Vector3, v: Vector3, size: number)
 		clod = if c.dead then c else clod
 	end
 	if not clod then
-		if #h.clods >= (if h.way.bare then 24 else CLODS) then
+		if #h.clods >= (if h.way.bare then 18 else CLODS) then
 			return
 		end
 		clod = {}

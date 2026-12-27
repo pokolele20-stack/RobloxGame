@@ -331,9 +331,9 @@ return function(T: any): any
 	-----------------------------------------------------------------------
 	local LIGHT, SAND, SHADE = hex("FFE7AE"), hex("EFB765"), hex("C4793C")
 	-- Гребень от хвоста к носу: где по ходу за носом волны, высота, на сколько отступил от саней, где под ним подошва.
-	-- Вершина на шестом, дальше губа: заворачивается вперёд и вниз, под ней пусто.
-	local CREST = { { 34, 0, 8, 34 }, { 26, 2.8, 11.5, 27 }, { 19, 6.4, 14, 20.5 }, { 12.5, 9.2, 15, 15 }, { 7, 12.4, 14.5, 10.5 }, { 2, 13, 13, 7.5 }, { -2.4, 11, 11.4, 5.4 }, { -4.8, 7.4, 10, 4.2 }, { 4, 0, 9, 4 } }
-	local LIP = 6
+	-- Вершина на пятом, дальше губа: заворачивается вперёд и вниз, под ней пусто.
+	local CREST = { { 34, 0, 8, 34 }, { 24, 3.6, 12, 25 }, { 14.5, 7.6, 14.5, 17 }, { 7.5, 11.8, 15, 11 }, { 1, 14, 13.5, 7.5 }, { -5, 12.8, 11.4, 5.4 }, { -9.5, 9.2, 10, 4.2 }, { 4, 0, 9, 4 } }
+	local LIP = 5
 	-- Три угла в мире, out: наружу. Толщина уходит внутрь.
 	local function facet(w: { BasePart }, a: Vector3, b: Vector3, c: Vector3, out: Vector3)
 		local ab, ac, bc = b - a, c - a, c - b
@@ -393,13 +393,13 @@ return function(T: any): any
 		end
 		local m = h.m
 		if not h.dune then
-			h.dune = shell(h, 33, function(i: number): Color3
-				local j = if i > 28 then 14 else (i - 1) % 14 + 1 -- чем ближе к губе, тем темнее: там свет скользит
-				local base = (if i <= 14 then SAND elseif j < 10 then LIGHT else LIGHT:Lerp(SAND, 0.6)):Lerp(SHADE, 0.9 * clamp((j - 8) / 5, 0, 1) * (if i <= 14 or j > 13 then 1 else 0.4))
+			h.dune = shell(h, 29, function(i: number): Color3
+				local j = if i > 24 then 12 else (i - 1) % 12 + 1 -- чем ближе к губе, тем темнее: там свет скользит
+				local base = (if i <= 12 then SAND else LIGHT):Lerp(SHADE, clamp((j - (if i <= 12 then 6 else 8)) / 4, 0, 1))
 				return base:Lerp(if i % 2 == 0 then SHADE else SAND, 0.13 * (i * 7 % 4) / 2)
 			end)
-			h.ridge = shell(h, 12, function(i: number): Color3
-				return (if i <= 6 then SAND else LIGHT):Lerp(SHADE, 0.12 * (i * 2 % 3))
+			h.ridge = shell(h, 6, function(i: number): Color3
+				return SAND:Lerp(SHADE, 0.12 * (i * 2 % 3))
 			end)
 		end
 		local X, Z = h.size.X * 0.5, h.size.Z
@@ -426,9 +426,9 @@ return function(T: any): any
 			local a, b = noise(j * 3.3, h.seed, 1), noise(j * 5.7, h.seed, 6)
 			local far, heel, lip = o[3] :: number, run + o[4], max(0, j - LIP)
 			local tall = max(0, (o[2] + 1.6 * a) * rise + (if o[2] > 0 then 0.35 * sin(t * 19 + 2 * j) * live else 0))
-			tall *= 1 - ({ 0, 0, 0, 0.1, 0.25, 0.45, 0.68, 0.85, 0 })[j] * drop
+			tall *= 1 - ({ 0, 0, 0.1, 0.25, 0.45, 0.72, 0.92, 0 })[j] * drop
 			local z = heel + (o[1] - o[4]) * (if j >= LIP then lean else 1)
-			local bend = (X + 2) * cross * clamp((j - 3) / 5, 0, 1) ^ 2
+			local bend = (X + 2) * cross * clamp((j - 2) / 5, 0, 1) ^ 2
 			if j == 1 or j == #CREST then
 				local p = T.lay(h, -m * (X + far - bend), -0.3, heel).Position
 				foot[j], belly[j], top[j], lee[j] = p, p, p, p
@@ -436,16 +436,16 @@ return function(T: any): any
 				local near = X + 1.6 + (if lip > 0 then 2.4 * lip else 0.9 * abs(b))
 				foot[j] = T.lay(h, -m * (near - bend), -0.3, heel).Position
 				-- Склон вогнутый: снизу полого, к гребню круче. Под губой он уходит назад.
-				belly[j] = T.lay(h, -m * (near + (if lip > 0 then 0.35 else 0.5 + 0.14 * b) * (far - 1.6) - bend), (if lip > 0 then 0.46 else 0.32 + 0.12 * a) * tall, heel + (if lip > 0 then -0.6 else 0.45 * (z - heel) + 1.6 * b)).Position
+				belly[j] = T.lay(h, -m * (near + (if lip > 0 then 0.35 else 0.5 + 0.14 * b) * (far - 1.6) - bend), (if lip > 0 then 0.46 else 0.32 + 0.12 * a) * tall, heel + (if lip > 0 then lip - 1 else 0.45 * (z - heel) + 1.6 * b)).Position
 				top[j] = T.lay(h, -m * (X + far - bend), tall, z).Position
 				lee[j] = T.lay(h, -m * (X + far + 4 - bend), -0.3, heel).Position
 			end
 		end
 		local out = h.base:VectorToWorldSpace(V3(m, 0.8, 0))
 		strip(h.dune, strip(h.dune, 0, foot, belly, 1, out), belly, top, 1, out)
-		strip(h.dune, 28, lee, top, 6, h.base:VectorToWorldSpace(V3(-m, 0.6, -0.5)))
-		-- Гряда вдоль ближнего полоза.
-		local outer, crest, inner = {}, {}, {}
+		strip(h.dune, 24, lee, top, 5, h.base:VectorToWorldSpace(V3(-m, 0.6, -0.5)))
+		-- Гряда вдоль ближнего полоза. Скат к саням камере не виден, его нет.
+		local outer, crest = {}, {}
 		for j = 1, 5 do
 			local a, b = noise(j * 4.1, h.seed, 3), noise(j * 6.3, h.seed, 9)
 			local z, x = run + 6 + 4.4 * (5 - j) + 1.6 * b, X + 3.4 + 0.8 * a
@@ -453,18 +453,17 @@ return function(T: any): any
 			local p = T.lay(h, m * x, tall - 0.2, z - 0.3 * tall).Position
 			crest[j] = p
 			outer[j] = if tall == 0 then p else T.lay(h, m * (x + 2.8 + b), -0.2, z).Position
-			inner[j] = if tall == 0 then p else T.lay(h, m * (x - 1.5), -0.2, z).Position
 		end
-		strip(h.ridge, strip(h.ridge, 0, outer, crest, 1, h.base:VectorToWorldSpace(V3(m, 0.8, 0))), inner, crest, 1, h.base:VectorToWorldSpace(V3(-m, 0.8, 0)))
+		strip(h.ridge, 0, outer, crest, 1, h.base:VectorToWorldSpace(V3(m, 0.8, 0)))
 		-- С гребня бегут струйки и срывает пыль, на завале гуще.
 		if t < STOP + 0.4 then
 			local n = math.floor(t * 40)
 			if n ~= h.gust then
 				h.gust = n
-				local j = 4 + n % 5
+				local j = 3 + n % 5
 				local p = top[j]:Lerp(top[min(j + 1, #top)], noise(n * 3.1, h.seed) + 0.5)
 				local down = CF(p, p + h.base:VectorToWorldSpace(V3(0.5 * m, -0.8, -1))) * A(-pi / 2, 0, 0)
-				Fx.burst(down, 5, { color = LIGHT, color2 = SAND, size = 0.9, life = 0.55, speed = 20, spread = 9, gravity = 60 })
+				Fx.burst(down, if t > 1 then 8 else 5, { color = LIGHT, color2 = SAND, size = 0.9, life = 0.55, speed = 20, spread = 9, gravity = 60 })
 				if n % 2 == 0 or t > STOP - 0.05 then
 					Fx.burst(CF(p), 2, { color = LIGHT, color2 = SAND, size = 3.2, life = 0.45, speed = 26, spread = 50, smoke = true, gravity = 24 })
 				end
