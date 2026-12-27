@@ -1,5 +1,5 @@
 -- Порядок первых минут без картинок, на настоящем коде Main: новичок держит клавишу до конца урока, персонаж гибнет в начале игры, в заезде и по дороге домой,
--- сосед выходит, сервер не отвечает, вылупление останавливает игрока. Пишет числа в журнал, ошибка роняет сцену. order:left — объезжает слева, order:fail — сервер не ответил на первый заезд.
+-- сосед выходит, сервер не отвечает, вылупление останавливает игрока. Пишет числа в журнал, ошибка роняет сцену. order:left — объезжает слева, order:fail — сервер не ответил на первый заезд, order:old — вернувшийся игрок.
 WS:SetAttribute("Window", 9) -- снаружи ночь: полная луна
 WS:SetAttribute("YetiEvent", os.time() + 600)
 local function body()
@@ -19,7 +19,8 @@ me.Character = body()
 me.HasAppearanceLoaded = function() return true end
 local guest = person("Сосед", { Plot = 2, Team = "storm_wolf:normal:3", Nests = "", NestSlots = 3, Tread = 1, Sled = "sled_start" }, nil)
 env.players = { me, guest }
-local fresh = state({ intro = false, runs = 0, hatched = 0 })
+local veteran = string.find("--ARG", "old") ~= nil
+local fresh = state(if veteran then { intro = true, runs = 5, hatched = 3 } else { intro = false, runs = 0, hatched = 0 })
 answers["State.Get"] = fresh
 local works = not string.find("--ARG", "fail")
 answers["Run.Start"] = function() return if works then { ok = true, data = { intro = not State.data.intro, seed = if State.data.intro then 76 else 1, stats = State.data.stats, done = {} } } else { ok = false, code = "NetworkError" } end
@@ -48,6 +49,12 @@ end
 local function hum() return me.Character:FindFirstChildOfClass("Humanoid") end
 local function hrp() return me.Character.HumanoidRootPart end
 local function scarf() local n = 0 for _, p in WS:GetDescendants() do if p:IsA("BasePart") and math.abs(p.Size.X - 1.05) < 0.01 and math.abs(p.Size.Y - 0.14) < 0.01 then n += 1 end end return n end
+if veteran then -- начало уже видел: сразу лагерь
+	step(2, true)
+	assert(not Intro.active and not RunView.active and not WS.Live:FindFirstChild("Den") and not hrp().Anchored and gui.Camp:FindFirstChildWhichIsA("Frame").Visible, "старому игроку показали начало")
+	print("старый игрок: сразу лагерь")
+	return "[]"
+end
 assert(Intro.active, "начало игры не пошло")
 if not works then -- Сервер не ответил: лагерь, камера за игроком, трасса убрана.
 	step(1) Intro.skip() Intro.skip()

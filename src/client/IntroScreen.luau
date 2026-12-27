@@ -12,7 +12,7 @@ function Screen.open(skip: () -> ()): Frame
 	Screen.close()
 	frame = Ui.screen("Film", 40)
 	snow = Ui.new("Frame", { BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 1, BorderSizePixel = 0, AnchorPoint = V2(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1.4, 1.4) }, frame)
-	line = Ui.text(frame, "", UDim2.new(0.5, 0, 1, -128), UDim2.fromScale(0.8, 0.09), 44, { over = true, anchor = V2(0.5, 1) })
+	line = Ui.text(frame, "", UDim2.fromScale(0.5, 0.88), UDim2.fromScale(0.8, 0.09), 44, { over = true, anchor = V2(0.5, 1) })
 	Ui.button(frame, L.t("skip"), UDim2.new(1, -20, 1, -5), UDim2.fromOffset(Ui.wide(L.t("skip"), 28) + 64, 58), Ui.C.slate, skip, { anchor = V2(1, 1), px = 28 })
 	return frame
 end
@@ -23,8 +23,10 @@ function Screen.close()
 		line, snow = nil, nil
 	end
 end
-function Screen.words(text: string?)
-	(line :: TextLabel).Text = text or ""
+function Screen.words(text: string?, up: boolean?) -- up: под подписью встанет подсказка
+	local l = line :: TextLabel
+	l.Text = text or ""
+	l.Position = if up then UDim2.new(0.5, 0, 1, -128) else UDim2.fromScale(0.5, 0.88)
 end
 function Screen.white(k: number)
 	(snow :: Frame).BackgroundTransparency = 1 - k
@@ -48,8 +50,8 @@ function Screen.ask(kind: string?, text: string?)
 	local caps: { GuiObject } = {}
 	local scale
 	if kind == "steer" and how == "touch" then
-		for side = -1, 1, 2 do
-			local b = Ui.button(f, if side < 0 then "<" else ">", UDim2.new(0.5 + side * 0.4, 0, 1, -28), UDim2.fromOffset(120, 120), Ui.C.yellow, function()
+		for side = -1, 1, 2 do -- стрелки выше «Пропустить»
+			local b = Ui.button(f, if side < 0 then "<" else ">", UDim2.new(0.5 + side * 0.4, 0, 1, -84), UDim2.fromOffset(120, 120), Ui.C.yellow, function()
 				Screen.steer(side)
 			end, { anchor = V2(0.5, 1), px = 64 })
 			table.insert(caps, b.frame)

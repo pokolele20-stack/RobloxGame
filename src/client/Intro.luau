@@ -108,8 +108,8 @@ local function cues(list: { Cue }, at: number)
 		end
 	end
 end
-local function say(text: string?)
-	Screen.words(text)
+local function say(text: string?, up: boolean?)
+	Screen.words(text, up)
 end
 
 ---------------------------------------------------------------------------
@@ -460,7 +460,7 @@ local SCENES: { Scene } = {
 			else
 				shown(root, SNEAK_CAM, h.s, 0.8)
 			end
-			say(if at < 2.2 then L.t("intro_ago") else nil)
+			say(if at < 2.2 then L.t("intro_ago") else nil, true)
 			if h.w > 0 then
 				ask(nil)
 			elseif h.s >= Heist.NEAR then
