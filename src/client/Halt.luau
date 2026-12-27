@@ -251,6 +251,14 @@ function Halt.free(party: any)
 	end
 end
 
+-- Камера уходит склейкой за корму: что стояло там, где она встанет, убрать.
+function Halt.leave(h: any)
+	local own = if h then h.way.leave else nil
+	if own then
+		(own :: any)(h)
+	end
+end
+
 function Halt.think(h: any, t: number): Now
 	local n: Now = { p = Vector3.zero, r = Vector3.zero, chest = Vector3.zero, neck = 0, head = 0, look = 0, tilt = 0, jaw = 0, ears = -0.6, gaze = 0, pitch = 0, yaw = 0, roll = 0, hop = 0, room = 0, lens = 0, free = nil, k = 0, sit = {}, squash = 0, seat = Vector3.zero, spin = 0, up = 0, team = 0 }
 	h.way.think(h, t, n)

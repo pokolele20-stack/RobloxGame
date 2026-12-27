@@ -452,6 +452,7 @@ function RunView.dive()
 	Hud.alone = true
 	Sound.rescue(true)
 	Halt.free(party)
+	Halt.leave(Guard.halt)
 	Dive.play({ s = sim :: Sim.State, party = party, zone = if gate then gate - 1 else (sim :: Sim.State).zone, skid = skid, pal = friend, drive = PairView.drive })
 end
 

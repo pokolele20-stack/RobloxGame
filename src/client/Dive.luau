@@ -439,6 +439,8 @@ function Dive.update(real: number): boolean
 	local road = Path.frame(Path.START_Z - home.Position.Z, 0, 0)
 	c.stand = CFrame.new(home.Position) * road.Rotation * CFrame.new(0, 0, retreat(t))
 	Ways.run(c, "hands")
+	rig.anim.ease = if Guard.halt and not c.mark.cut then 1e3 else nil -- после своей поимки склейка: рука не едет перед камерой
+	c.mark.cut = 1
 	Animator.step(rig, dt, c.stand, "idle", 0)
 	crouch(dt)
 	Kit.wrists(c)

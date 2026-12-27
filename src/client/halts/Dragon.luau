@@ -232,7 +232,7 @@ return function(T: any): any
 			local hit = if side == m then TOUCH else NEXT
 			local perch = ease((t - STOP - 0.02) / 0.3)
 			local turn = A(0, -side * 0.26, 0) * A(0.62 * (1 - perch) - 0.12 * perch, 0, 0)
-			local spot = h.sled * CF(side * 4.1, h.edge[2] + 0.1, h.edge[1] - 1.1 + 0.7 * h.slim) * turn * CF(0, 2.5 * K, (3.2 + 1.4 * perch) * K)
+			local spot = h.sled * CF(side * 4.1, h.edge[2] + 0.1, h.edge[1] - 1.1 + 1.1 * h.slim) * turn * CF(0, 2.5 * K, (3.2 + 1.4 * perch) * K)
 			held[name] = if t >= hit then spot else nil
 			local goal = spot
 			if t < hit then

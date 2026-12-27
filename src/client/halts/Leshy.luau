@@ -509,6 +509,17 @@ return function(T: any): any
 		end
 	end
 
+	function way.leave(h: any)
+		for k, w in h.roots or {} do
+			for _, p in if (ROOT[k].z :: number) > 0 then w.list else {} do
+				p.Transparency = 1
+			end
+			for _, p in if (ROOT[k].z :: number) > 0 then w.leaf else {} do
+				p.Transparency = 1
+			end
+		end
+	end
+
 	-- Цветок на корешке, перед лицом каюра.
 	local function gift(h: any, t: number, was: number, n: any)
 		local g = n.gift
