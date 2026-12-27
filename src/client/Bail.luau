@@ -129,7 +129,8 @@ end
 -- Насколько самая низкая точка выше дороги road, если середина тела в root.
 local function low(root: CFrame, road: CFrame): number
 	local at: { CFrame } = {}
-	local up, least = road.UpVector, math.huge
+	local up = road.UpVector
+	local least = if #body > 0 then math.huge else (root.Position - road.Position):Dot(up) - 3 -- тело ещё не догрузилось
 	for i, b in body do
 		local c = (if b.up == 0 then root else at[b.up]) * b.motor.C0 * b.own
 		at[i] = c
