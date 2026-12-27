@@ -44,7 +44,7 @@ end
 -- Каюр
 ---------------------------------------------------------------------------
 -- pose: готовая поза из сцены. hug: 0..1 пойманы. cheer: радуется. calm: сани докатываются. back: насколько он тянет руку назад к другу, side: с какой стороны тот висит.
-export type Mood = { pose: { [string]: number }?, hug: number, cheer: boolean?, calm: boolean?, back: number?, side: number? }
+export type Mood = { pose: { [string]: number }?, hug: number, cheer: boolean?, calm: boolean?, back: number?, side: number?, at: CFrame? }
 -- Насколько седока оторвало от сиденья на обрыве, а после удара вдавило. u: фаза полёта (Hills.tau).
 function Sway.float(u: number?): number
 	if not u or u <= 0 then
@@ -114,7 +114,7 @@ function Sway.driver(r: DuelRider.Rider, b: Body, dt: number, s: Sled, party: an
 		p.lean = -0.1
 	end
 	local roll = clamp(a, -0.5, 0.5) - 0.16 * back * (m.side or 1)
-	DuelRider.sit(r, dt, party:seatFrame() * CFrame.new(0, -0.4 - low, -1.5 - 0.4 * m.hug) * A(0, 0, roll), p, wave)
+	DuelRider.sit(r, dt, party:seatFrame() * (m.at or CFrame.identity) * CFrame.new(0, -0.4 - low, -1.5 - 0.4 * m.hug) * A(0, 0, roll), p, wave)
 end
 
 -- Сам игрок в санях не виден: вместо него дублёр, которого можно согнуть как угодно. Соседи видят настоящего.

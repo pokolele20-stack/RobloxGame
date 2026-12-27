@@ -392,16 +392,17 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	-- Мелкая дрожь дороги под полозьями.
 	local rough = if air then 0 else math.clamp(v / 80, 0, 1.4)
 	hop += math.max(self.dip, -0.45) + 0.09 * rough * math.noise(d / 7, 3)
-	local lift, tip = 0, 0
+	local lift, tip = (self.heel or 0) * math.max(0, math.sin(self.pitch)), 0 -- heel: нос задрали, а задок не уходит под дорогу (Halt)
 	if s and s.zone == 4 then
-		lift, tip = bank(s, d, x)
-		tip *= math.clamp(1 - (y - lift) / 2, 0, 1) -- в прыжке вал под полозьями не чувствуется
-		lift = math.max(0, lift - y)
+		local high, lean = bank(s, d, x)
+		tip = lean * math.clamp(1 - (y - high) / 2, 0, 1) -- в прыжке вал под полозьями не чувствуется
+		lift += math.max(0, high - y)
 	end
 	local at = Path.frame(d, math.clamp(x + slip, -27, 27), y + 0.1 + hop + lift)
 	at *= CFrame.new(0, 0, 0.5 * self.climb * math.sin(self.clock * 11)) * CFrame.Angles(rear, 0.05 * wag * math.sin(self.clock * 7), 0.07 * wag * math.sin(self.clock * 9)) -- в гору упряжка тянет рывками
 	local roll = -self.tilt * 0.3 + self.bank + 0.014 * rough * math.noise(d / 9, 11)
-	self.frame = at * spin * CFrame.Angles(0, self.yaw, 0) * CFrame.Angles(self.pitch + tip + math.clamp(self.nose, -0.24, 0.16) + 0.011 * rough * math.noise(d / 11, 7) + if air then 0.1 else 0, -self.tilt * 0.33, roll + gust * 0.42)
+	self.frame = at * spin * CFrame.Angles(0, self.yaw, 0) * CFrame.Angles(self.pitch + tip + math.clamp(self.nose, -0.24, 0.16) + 0.011 * rough * math.noise(d / 11, 7) + if air then self.nod or 0.1 else 0, -self.tilt * 0.33, roll + gust * 0.42)
+	self.nod = nil
 	self.frame += Vector3.yAxis * (self.sled.size.X * 0.4 * math.abs(math.sin(gust * 0.42 + roll))) -- кренится через полоз, а не сквозь дорогу
 	if self.loot then
 		self.loot:place(self:seatFrame() * CFrame.new(0, 1, -2.1))
@@ -547,7 +548,17 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 			tie(b.rope, knot, b.neck, 0.26)
 		end
 		a.rope.Transparency = if pair then 0 else 1
-		tie(line, from, knot, 0.36)
+		if row == 1 and (self.twang or self.mid) then -- в сцене верёвка провисла или дрожит от рывка: у первой есть середина
+			local mid = self.mid or (from + knot) / 2 + Vector3.yAxis * self.twang
+			if not self.half then
+				self.half = Make.part(line.Size, line.CFrame, line.Color, line.Parent)
+				self.half.CastShadow = false
+			end
+			tie(self.half, mid, knot, 0.36)
+			tie(line, from, mid, 0.36)
+		else
+			tie(line, from, knot, 0.36)
+		end
 		from = knot
 		i += if pair then 2 else 1
 	end
@@ -571,6 +582,9 @@ function Party.destroy(self: any)
 	end
 	for _, line in self.lines do
 		line:Destroy()
+	end
+	if self.half then
+		self.half:Destroy()
 	end
 	self.holder:Destroy()
 	self.edge:Destroy()

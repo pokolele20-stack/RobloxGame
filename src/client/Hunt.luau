@@ -582,7 +582,7 @@ local function euler(c: CFrame): Vector3
 end
 -- Возвращает повороты бедра и голени, то, как теперь стоит голень, и на сколько щиколотка осталась ниже, чем просили.
 -- free: это рука, её можно поднять над плечом.
-function Hunt.solve(s: Hunter?, l: any, base: CFrame, home: Vector3, aim: Vector3, free: boolean?): (Vector3, Vector3, CFrame, number)
+function Hunt.solve(s: Hunter?, l: any, base: CFrame, home: Vector3, aim: Vector3, free: boolean?, firm: boolean?): (Vector3, Vector3, CFrame, number)
 	local d = base:PointToObjectSpace(aim) + home - l.h
 	-- Щиколотка не проходит вплотную к бедру: рядом с ним нога крутилась бы волчком.
 	local low, asked = -d.Y - l.down1, d.Y
@@ -602,7 +602,7 @@ function Hunt.solve(s: Hunter?, l: any, base: CFrame, home: Vector3, aim: Vector
 		s.tight = if s.firm or step and step.on then max(s.tight, near + d.Y) else s.tight -- тело опустилось ниже, чем складывается нога
 	end
 	-- У предела колено не щёлкает: последние проценты длины нога добирает плавно.
-	local soft = full * 0.9
+	local soft = full * (if firm then 0.985 else 0.9) -- firm: держит груз, конечность вытянута до конца
 	if dist > soft then
 		dist = soft + (full * 0.992 - soft) * (1 - exp((soft - dist) / (full * 0.992 - soft)))
 	end
