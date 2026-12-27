@@ -8,9 +8,9 @@ local clamp, sqrt = math.clamp, math.sqrt
 
 export type Key = { any } -- { время, x, y, z, snap = удар: приходит с разгоном и встаёт }
 export type Track = { Key }
-type Soft = { tip: Vector3, w: number, z: number, limit: number, share: number, q: Vector3?, v: Vector3, was: Vector3 }
-type Limb = { up: string, bones: { string }, joint: CFrame, l1: number, l2: number, rest1: CFrame, rest2: CFrame, axis: Vector3, side: Vector3?, dir: Vector3, twist: number, turn: number }
-export type Doll = { rig: Rig.Rig, at: { [string]: CFrame }, rot: { [string]: CFrame }, soft: { [string]: Soft }, limbs: { [string]: Limb }, root: string, dt: number, loose: number } -- loose: во сколько раз сильнее отстаёт мягкое
+type Soft = { tip: Vector3, w: number, z: number, limit: number, share: number, soil: boolean?, q: Vector3?, v: Vector3, was: Vector3 }
+type Limb = { up: string, bones: { string }, joint: CFrame, l1: number, l2: number, rest1: CFrame, rest2: CFrame, axis: Vector3, side: Vector3?, dir: Vector3, twist: number, turn: number, post: number? }
+export type Doll = { rig: Rig.Rig, at: { [string]: CFrame }, rot: { [string]: CFrame }, soft: { [string]: Soft }, limbs: { [string]: Limb }, root: string, dt: number, loose: number, floor: number?, slow: { [string]: CFrame }? } -- slow: прошлые повороты костей, которым быстрый рывок запрещён, loose: во сколько раз сильнее отстаёт мягкое, floor: ниже этой высоты хвост не проваливается
 
 -- Ход кривой между ключами b и c. Через промежуточный ключ она идёт не сбавляя, у крайней точки замирает и дальше ключа не проскакивает.
 -- Соседи ближе 2 мс это склейка: через неё кривая не тянется.
@@ -76,22 +76,31 @@ function Puppet.palm(fingers: Vector3, palm: Vector3): CFrame
 	return CFrame.fromMatrix(Vector3.zero, y:Cross(z), y, z)
 end
 
--- soft: кость -> { конец от точки сгиба, частота Гц, затухание, предел градусов, доля инерции }, в единицах модели.
+Puppet.SOLE = 0.35 -- высота опоры у ноги без щиколотки, в мерках модели
+-- soft: кость -> { конец от точки сгиба, частота Гц, затухание, предел градусов, доля инерции, true: ложится на землю }, в единицах модели.
 function Puppet.new(rig: Rig.Rig, soft: { [string]: { any } }, limbs: { string }): Doll
 	local nodes = rig.nodes :: any
 	local d: Doll = { rig = rig, at = {}, rot = {}, soft = {}, limbs = {}, root = nodes[1].name, dt = 0, loose = 1 }
 	for name, s in soft do
 		if rig:has(name) then
-			d.soft[name] = { tip = s[1] * rig.scale, w = s[2] * 2 * math.pi, z = s[3], limit = math.rad(s[4]), share = s[5], v = Vector3.zero, was = Vector3.zero }
+			d.soft[name] = { tip = s[1] * rig.scale, w = s[2] * 2 * math.pi, z = s[3], limit = math.rad(s[4]), share = s[5], soil = s[6], v = Vector3.zero, was = Vector3.zero }
 		end
 	end
 	for _, name in limbs do
 		local one, two, three = rig.index[name .. "1"], rig.index[name .. "2"], rig.index[name .. "3"]
-		if one and two and three then
-			local a, b = nodes[two].offset.Position, nodes[three].offset.Position
+		if one and two then
+			local a, b = nodes[two].offset.Position, if three then nodes[three].offset.Position else Vector3.zero
+			if not three then -- нога столбом: щиколотки нет, точка опоры у самой подошвы
+				local y, i = 0, two
+				while i do
+					y += nodes[i].offset.Position.Y
+					i = nodes[i].parent
+				end
+				b = Vector3.new(0, Puppet.SOLE * rig.scale - y, 0)
+			end
 			local hinge = a:Cross(b)
 			d.limbs[name] = {
-				up = nodes[nodes[one].parent].name, bones = { name .. "1", name .. "2", name .. "3" }, joint = nodes[one].offset, l1 = a.Magnitude, l2 = b.Magnitude,
+				up = nodes[nodes[one].parent].name, bones = if three then { name .. "1", name .. "2", name .. "3" } else { name .. "1", name .. "2" }, joint = nodes[one].offset, l1 = a.Magnitude, l2 = b.Magnitude,
 				rest1 = frame(a, hinge):Inverse(), rest2 = frame(b, hinge):Inverse(), axis = b.Unit, turn = 0, dir = b.Unit,
 				twist = if string.sub(name, 1, 3) ~= "Arm" then 0 elseif string.sub(name, -1) == "R" then -1.3 else 1.3, -- ладонь поворачивается внутрь
 			}
@@ -122,6 +131,10 @@ function Puppet.put(d: Doll, name: string, rot: CFrame): CFrame
 end
 
 -- Сгибает конечность так, чтобы третья кость встала в goal. pole: куда смотрит локоть или колено, shrug: насколько плечо может подать руку вперёд.
+function Puppet.turnTo(from: Vector3, to: Vector3): CFrame
+	local axis = from:Cross(to)
+	return if axis.Magnitude > 1e-4 then CFrame.fromAxisAngle(axis.Unit, math.atan2(axis.Magnitude, from:Dot(to))) else CFrame.identity
+end
 function Puppet.reach(d: Doll, name: string, goal: CFrame, pole: Vector3, shrug: number)
 	local l = d.limbs[name]
 	if not l then
@@ -154,6 +167,20 @@ function Puppet.reach(d: Doll, name: string, goal: CFrame, pole: Vector3, shrug:
 	local joint = from + dir * (l.l1 * c) + side * (l.l1 * sqrt(1 - c * c))
 	local tip = from + dir * far
 	local hinge = side:Cross(dir)
+	if not l.bones[3] then
+		-- Нога-столб без стопы: голень стоит ровно, присед прячется в бедро. Высоко поднятая гнётся, как у всех.
+		local down = goal.Rotation:VectorToWorldSpace(l.axis)
+		local knee = tip - down * l.l2 - from
+		local w = clamp(((l.l1 - knee.Magnitude) / l.l1 - 0.2) / 0.25, 0, 1) * (1 - (l.post or 0)) -- стоящая не гнётся совсем
+		local aim = (tip - joint).Unit:Lerp((tip - from - knee.Unit * math.min(knee.Magnitude, l.l1 * 1.05)).Unit, 1 - w * w * (3 - 2 * w)).Unit
+		joint = tip - aim * l.l2
+		local one = frame(joint - from, hinge) * l.rest1
+		local two = Puppet.turnTo(down, aim) * goal.Rotation
+		d.rot[l.bones[1]], d.at[l.bones[1]] = base:Inverse() * (one + from), one + from
+		d.at[l.bones[2]] = two + joint
+		d.rot[l.bones[2]] = (d.at[l.bones[1]] * d.rig.nodes[d.rig.index[l.bones[2]]].offset):Inverse() * d.at[l.bones[2]]
+		return
+	end
 	local one = frame(joint - from, hinge) * l.rest1
 	local two = frame(tip - joint, hinge) * l.rest2
 	-- Половину поворота кисти вокруг предплечья берёт на себя предплечье: иначе запястье скручивается фантиком.
@@ -166,11 +193,13 @@ function Puppet.reach(d: Doll, name: string, goal: CFrame, pole: Vector3, shrug:
 	two *= CFrame.fromAxisAngle(l.axis, twist * 0.5)
 	d.rot[l.bones[1]], d.at[l.bones[1]] = base:Inverse() * (one + from), one + from
 	d.rot[l.bones[2]], d.at[l.bones[2]] = one:Inverse() * two, two + joint
-	d.rot[l.bones[3]], d.at[l.bones[3]] = two:Inverse() * goal.Rotation, goal.Rotation + tip
+	if l.bones[3] then
+		d.rot[l.bones[3]], d.at[l.bones[3]] = two:Inverse() * goal.Rotation, goal.Rotation + tip
+	end
 end
 
 -- Мягкая часть: конец на пружине тянется за своим местом и опаздывает, когда тело разгоняется, встаёт или бьёт.
-local function lag(s: Soft, base: CFrame, dt: number, loose: number): CFrame
+local function lag(s: Soft, base: CFrame, dt: number, loose: number, floor: number?): CFrame
 	local share = s.share * loose
 	local goal = base * s.tip
 	local q = s.q or goal
@@ -184,6 +213,9 @@ local function lag(s: Soft, base: CFrame, dt: number, loose: number): CFrame
 		local speed = step * share / dt
 		s.v += ((goal - q) * (s.w * s.w) - (s.v - speed) * (2 * s.z * s.w)) * dt
 		q += s.v * dt
+	end
+	if floor and q.Y < floor then
+		q, s.v = Vector3.new(q.X, floor, q.Z), Vector3.new(s.v.X, math.max(0, s.v.Y), s.v.Z)
 	end
 	local rest, now = goal - base.Position, q - base.Position
 	local axis = rest:Cross(now)
@@ -217,7 +249,15 @@ function Puppet.finish(d: Doll, dt: number)
 		local base = d.at[nodes[node.parent].name] * node.offset
 		local s = d.soft[node.name]
 		if s then
-			rot *= lag(s, base * rot, dt, d.loose)
+			rot *= lag(s, base * rot, dt, d.loose, if s.soil then d.floor else nil)
+		end
+		local was = d.slow and d.slow[node.name] -- суставы не щёлкают
+		if was then
+			local _, angle = (was:Inverse() * rot):ToAxisAngle()
+			if dt > 0 and math.abs(angle) > 16.5 * dt then
+				rot = was:Lerp(rot, 16.5 * dt / math.abs(angle))
+			end
+			(d.slow :: any)[node.name] = rot
 		end
 		d.at[node.name] = base * rot
 		d.rig:shift(node.name, rot)

@@ -13,6 +13,7 @@ local PetData = require(Shared.PetData)
 local Weather = require(Shared.Weather)
 local Zones = require(Shared.Zones)
 local Lesson = require(Shared.Lesson)
+local Yard = require(Shared.Yard)
 local LF = ServerScriptService:WaitForChild("LihFolk")
 local PlayerData = require(LF.PlayerData)
 local Inventory = require(LF.Inventory)
@@ -38,6 +39,7 @@ export type Data = {
 	HotEgg: { Day: number, Got: number }, -- сколько горячих яиц довёз за сегодня
 	Wins: number, Duels: { [string]: { number } }, -- кубки гонки вдвоём и когда за какого соперника платили
 	Learned: { [string]: number }, -- уроки препятствий: сколько раз показаны (Lesson)
+	Met: { [string]: boolean }, -- кого из зверей уже гладил: полная сцена бывает один раз (Yard)
 	Help: string?, -- кого тренировали последним: ему достанется помощь, оплата которой дошла после перезахода
 	Mill: number, -- лучшая серия лапок в игре на дорожке
 	Tag: { Text: string, Color: string }?, -- плашка над головой, даёт админ
@@ -69,7 +71,7 @@ function P.default(): Data
 		Wild = { Window = 0, Got = {} }, Trade = { Window = 0, Sold = {} },
 		Nests = {}, Boosts = {}, LastSeen = 0, Quests = { Day = -1, List = {} },
 		Intro = false, Runs = 0, Hatched = 0, FreeRevive = -1, Calls = 0, YetiEvent = 0, Settings = {},
-		Gifts = { Day = -1, Sec = 0, Got = {} }, HotEgg = { Day = -1, Got = 0 }, Wins = 0, Duels = {}, Mill = 0, Learned = {},
+		Gifts = { Day = -1, Sec = 0, Got = {} }, HotEgg = { Day = -1, Got = 0 }, Wins = 0, Duels = {}, Mill = 0, Learned = {}, Met = {},
 	} :: any
 end
 
@@ -260,12 +262,34 @@ function P.starter(player: Player, data: Data)
 	end
 end
 
+-- Кто живёт во дворе: сильнейшие из тех, кто не в упряжке, по одному на каждую роль (Shared/Yard).
+function P.home(data: Data): string
+	local best: { [string]: any } = {}
+	for uid, pet in data.Pets do
+		local role = Yard.ROLE[pet.s]
+		if role and not table.find(data.Team, uid) then
+			local power = PetData.power(pet.s, pet.m, pet.x, pet.g)
+			if not best[role] or power > best[role].power or power == best[role].power and uid < best[role].uid then
+				best[role] = { power = power, uid = uid, pet = pet }
+			end
+		end
+	end
+	local out = {}
+	for _, one in best do
+		local pet = one.pet
+		table.insert(out, `{pet.s}:{pet.m}:{PetData.level(pet.x)}` .. (if pet.g then ":" .. pet.g else ""))
+	end
+	table.sort(out)
+	return table.concat(out, ",")
+end
+
 -- Показ: атрибуты видят все игроки, полное состояние только владелец -----------
 function P.publish(player: Player, data: Data)
 	local team = {}
 	for _, pet in P.team(player, data) do
 		table.insert(team, `{pet.s}:{pet.m}:{PetData.level(pet.x)}` .. (if pet.g then ":" .. pet.g else ""))
 	end
+	player:SetAttribute("Home", P.home(data))
 	local nests = {}
 	for _, nest in data.Nests do
 		table.insert(nests, `{nest.egg}@{nest.at}`)
@@ -297,7 +321,7 @@ function P.view(player: Player, data: Data): any
 		sleds = data.Sleds, sled = P.sled(player, data), pity = data.Pity, journey = data.Journey, species = P.species(data),
 		wild = if data.Wild.Window >= P.window() then data.Wild.Got else {}, sold = if data.Trade.Window >= P.window() then data.Trade.Sold else {},
 		friends = around(player), settings = data.Settings, gifts = data.Gifts.Got, mill = data.Mill,
-		wins = data.Wins, purchases = if profile then profile.Data.Purchases else {},
+		wins = data.Wins, met = data.Met, purchases = if profile then profile.Data.Purchases else {},
 	}
 end
 

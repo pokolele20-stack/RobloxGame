@@ -9,8 +9,8 @@ local function wrap(m, name, key)
 	table.insert(names, label) cost[label] = { 0 }
 	m[key] = function(...) local a = os.clock() local r = table.pack(old(...)) local t = cost[label] t[#t] += (os.clock() - a) * 1000 return table.unpack(r, 1, r.n) end
 end
-local parts = { World = "update", CampView = "update", CampBo = "update", Hud = "campUpdate", Windows = "update", Snow = "update", Aura = "update", Offer = "update", Guide = "update", Beast = "step", Alive = "nest", Party = "petRig", Bo = "step", Fx = "update" }
-for name, key in parts do wrap(mod(name), name, key) end
+local parts = { World = "update", CampView = "update", CampBo = "update", Hud = "campUpdate", Windows = "update", Snow = "update", Aura = "update", Offer = "update", Yard = "update", Guide = "update", Beast = "step", Alive = "nest", Party = "petRig", Bo = "step", Fx = "update" }
+for name, key in parts do if Client:FindFirstChild(name) then wrap(mod(name), name, key) end end
 wrap(Rig, "Rig", "flush") wrap(Rig, "Rig", "new") wrap(Rig, "Rig", "static") wrap(Rig, "Rig", "place")
 table.sort(names)
 local TEAMS = { "void_tarasque:normal:25,crystal_dragon:normal:25,yeti_king:normal:25,celestial_qilin:normal:25:mythic,astral_leviathan:normal:25", "storm_wolf:gold:10,snow_markhor:rainbow:10,sun_lion:normal:10", "frost_mammoth:normal:20:lucky,prism_mantis:normal:8,candy_kraken:ice:14,frost_jerboa:normal:3" }
@@ -19,17 +19,20 @@ local now = os.time()
 local mine = state({ speed = 9e6, rate = 900, coins = 5e5, pets = pets, team = t, best = 9000, runs = 9, hatched = 9, sled = "sled_husky", tread = 4, sleds = { sled_start = true, sled_husky = true }, settings = { g_done = true, mill = true }, nests = { { egg = "egg_crystal", at = now - 5 }, { egg = "egg_desert", at = now + 240 }, { egg = "egg_candy", at = now + 1200 } } })
 State.set(mine)
 Camp.build() Hud.init() Windows.init() mod("Guide").init() mod("Offer").init() mod("Snow").init()
+local HOME = "storm_wolf:normal:10,moss_shoebill:normal:10,frost_jerboa:normal:10" -- кто живёт во дворах
+local yards = Client:FindFirstChild("Yard") and mod("Yard") if yards then yards.init() end
+me.attrs.Home = HOME
 State.changed:Fire(mine)
 local function join(i)
 	local c = char:Clone() c.Name = "P" .. i c.Parent = WS
 	c.HumanoidRootPart.CFrame = Plots.mill(i) * CFrame.new(0, 4, 0)
-	return person("P" .. i, { Plot = i, Team = TEAMS[i % 3 + 1], Nests = "egg_lava@" .. (now + 90) .. ",egg_snow@" .. (now - 9), NestSlots = 3, Tread = i % 8 + 1, Sled = "sled_husky", Rebirths = i % 4, Speed = 1000 * i, Coins = 0, Rate = 1, Best = 700 * i, Running = false, Training = true }, c)
+	return person("P" .. i, { Plot = i, Home = HOME, Team = TEAMS[i % 3 + 1], Nests = "egg_lava@" .. (now + 90) .. ",egg_snow@" .. (now - 9), NestSlots = 3, Tread = i % 8 + 1, Sled = "sled_husky", Rebirths = i % 4, Speed = 1000 * i, Coins = 0, Rate = 1, Best = 700 * i, Running = false, Training = true }, c)
 end
 for i = 2, math.min(COUNT, 8) do env.players[i] = join(i) env.players[i].UserId = i end
 root.CFrame = State.campSpawn()
 local slowTick = 0
 local function step(dt)
-	World.update(dt) RunView.update(dt) mod("DuelView").update(dt) Camp.update(dt, true) Hud.campUpdate(dt) Windows.update() mod("Snow").update(dt) mod("Aura").update(dt) Rig.flush()
+	World.update(dt) RunView.update(dt) mod("DuelView").update(dt) Camp.update(dt, true) if yards then yards.tick(dt) end Hud.campUpdate(dt) Windows.update() mod("Snow").update(dt) mod("Aura").update(dt) Rig.flush()
 	slowTick -= dt if slowTick <= 0 then slowTick = 1 Hud.dot("gifts", Windows.giftReady()) Ui.fit() if Hud.free() then local _ = mod("Guide").tick() or mod("Duel").tick() or mod("Offer").tick() end end
 	mod("Offer").update(dt) mod("Guide").update()
 end

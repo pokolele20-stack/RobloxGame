@@ -1,0 +1,162 @@
+{
+ "id": "kit_yard",
+ "kit": true,
+ "assetId": 92736492157270,
+ "mark": "dba8bfc166fa",
+ "slots": {
+  "Snow": "#F6FBFF",
+  "Snow2": "#C4DCFB",
+  "Snow3": "#A3C6F2",
+  "Log": "#B06A36",
+  "Log2": "#D08C4A",
+  "End": "#F2CB8C",
+  "Dark": "#4A2A20",
+  "Red": "#E8414F",
+  "Red2": "#A3264A",
+  "Gold": "#FFC53A",
+  "Rope": "#E6CB92",
+  "Rope2": "#C79E5E",
+  "Cream": "#FFF0D2",
+  "Blue": "#3F7DE6",
+  "Blue2": "#294894",
+  "Nose": "#2B3460",
+  "Stone": "#8C9ABA",
+  "Stone2": "#606D92",
+  "Fish": "#6FC4F2",
+  "Fish2": "#E9F7FF",
+  "Berry": "#F2356C",
+  "Leaf": "#36A468",
+  "Night": "#31204A",
+  "Path": "#C3D8F2",
+  "Path2": "#AEC8EA",
+  "Straw": "#EDC468",
+  "Straw2": "#C8903E",
+  "Ice": "#A6E6FF",
+  "Ice2": "#5FB8EE",
+  "Glow": "#FFB347",
+  "GlowWarm": "#FFD98A",
+  "GlowIce": "#7FF1FF"
+ },
+ "props": {
+  "yard_ball": {
+   "size": [
+    3.0,
+    3.12,
+    3.0
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 248
+  },
+  "court_1": {
+   "size": [
+    72.09,
+    19.4,
+    68.01
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ],
+    "Stuff": [
+     -0.0,
+     0.0,
+     74.0
+    ]
+   },
+   "tris": 16960
+  },
+  "court_2": {
+   "size": [
+    72.77,
+    19.85,
+    70.77
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ],
+    "Stuff": [
+     -0.0,
+     0.0,
+     74.0
+    ]
+   },
+   "tris": 27218
+  },
+  "court_3": {
+   "size": [
+    72.77,
+    19.85,
+    70.77
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ],
+    "Stuff": [
+     -0.0,
+     0.0,
+     74.0
+    ]
+   },
+   "tris": 32065
+  },
+  "yard_wheel": {
+   "size": [
+    5.27,
+    5.8,
+    1.05
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 108
+  },
+  "print_paw": {
+   "size": [
+    1.49,
+    0.05,
+    1.46
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 128
+  },
+  "print_claw": {
+   "size": [
+    1.22,
+    0.05,
+    1.5
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 46
+  }
+ }
+}

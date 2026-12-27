@@ -273,6 +273,17 @@ function Double.grip(d: Double): (Vector3, Vector3)
 	return d.root.CFrame * V3(0.9, 1.1, 0), d.root.CFrame * V3(0.7, 0.3, -1.3)
 end
 
+-- Дублёр подтягивается к живому персонажу: w 1 совпал с ним целиком.
+function Double.melt(d: Double, live: Double, w: number)
+	for name, j in d.joints do
+		local to = live.joints[name]
+		if to then
+			j.motor.C0 = j.motor.C0:Lerp(to.base * to.motor.Transform, w)
+		end
+	end
+	d.root.CFrame = d.root.CFrame:Lerp(live.root.CFrame, w)
+end
+
 function Double.destroy(d: Double)
 	d.gone = true
 	d.model:Destroy()
