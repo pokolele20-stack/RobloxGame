@@ -1,5 +1,5 @@
 --!strict
--- Смена мест на разных санях: насколько сдвинуты опоры и центр тяжести против SwapMoves, где всё написано под sled_start. Подобрано tools/preview/swapsled.py.
+-- Смена мест на разных санях: насколько сдвинуты опоры и центр тяжести против SwapMoves, где всё написано под sled_start. Подобрано tools/preview/swapfit/sledfit.py.
 -- hold: точки опор подряд, old, new, palms: ключи центра тяжести и ладоней, oldLimbs, newLimbs: свободные руки и ноги (LH, RH, LF, RF) в миги KNOTS, lean: наклон спины в те же миги, сначала old. Тройки x, y, z подряд.
 local M: { [string]: { [string]: { [string]: { number } } } } = { over = {}, frog = {}, flag = {} }
 M.over.sled_start = {
