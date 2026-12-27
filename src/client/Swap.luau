@@ -38,7 +38,7 @@ local ease = Kit.ease
 -- old: кто рулил, new: кто сядет за руль. lead: я тот, кто рулил. skel: мерки тела, from и rel: с какой позы и с какого места в санях начал, off: насколько это не сошлось с началом сцены.
 -- q: время сцены в секундах SwapAct, 0 край обрыва, 1.3 полозья на земле. late: с какого мига (договорились у самого края), rate: ход её часов до края, slip: насколько они ошиблись к краю.
 type Body = { d: Double.Double?, pose: Film.Flat, rel: CFrame, c: any, keys: { any }, root: CFrame, role: Act.Role?, skel: Act.Skel?, from: { [string]: CFrame }, off: { [string]: CFrame } }
-type Scene = { old: Body?, new: Body, move: any, s: Sim.State, party: any, lead: boolean, t: number, q: number, late: number, rate: number, slip: number, pull: number, after: number, lift: { { any } }?, hill: Hills.Hill?, did: { [string]: boolean }, a: Vector3, b: Vector3, cam: CFrame, fov: number }
+type Scene = { old: Body?, new: Body, move: any, s: Sim.State, party: any, lead: boolean, t: number, q: number, late: number, rate: number, slip: number, mid: number?, pull: number, after: number, lift: { { any } }?, hill: Hills.Hill?, did: { [string]: boolean }, a: Vector3, b: Vector3, cam: CFrame, fov: number }
 local now: Scene? = nil
 local flying = false -- лента полёта уже целиком здесь
 local LAND = Act.FLY
@@ -383,10 +383,16 @@ local function stage(o: Scene, s: Sim.State)
 	for i, b in if over then { new, old } else { old, new } do
 		w.sight.mate = if b == old then seen[1] else seen[2]
 		local skel = b.skel :: Act.Skel
+		local chest = if skel.stiff then "Root" else "Waist"
+		if over and i == 1 and not o.mid then
+			-- Куда на спине лягут ладони: посередине толчка они по бокам от середины саней.
+			local t = (o.move.back[1] + o.move.back[2]) / 2
+			local c: CFrame = tilt(t):Inverse() * Act.pose(b.role :: Act.Role, skel, t, w).parts[chest] * CFrame.new(skel.tip.Back)
+			o.mid = clamp(-c.X / c.RightVector.X, -0.45, 0.45)
+		end
 		local f = Act.pose(b.role :: Act.Role, skel, q, w)
 		if over and i == 1 then
-			local spine = tilt(q):Inverse() * (f.parts[if skel.stiff then "Root" else "Waist"] * skel.tip.Back)
-			w.palms, w.lift = { { 0, V3(0.5, spine.Y, spine.Z) } }, nil
+			w.spine = f.parts[chest] * CFrame.new(skel.tip.Back + V3(o.mid or 0, 0, 0))
 		end
 		local d = b.d :: Double.Double
 		b.root = base * f.root

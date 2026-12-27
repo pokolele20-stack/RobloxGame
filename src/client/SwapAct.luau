@@ -166,8 +166,8 @@ local function between(a: CFrame, b: CFrame, u: number): CFrame
 	return if u <= 0 then a elseif u >= 1 then b else a:Lerp(b, u)
 end
 
-export type World = { tilt: (number) -> CFrame, real: CFrame, palms: { { any } }?, lift: { { any } }?, sight: { [string]: Vector3 } }
--- tilt: сани в осях дороги в любой миг сцены. real: сани сейчас, вместе с их качкой. palms: где сходятся ладони, lift: их сдвиг у других тел (fit), оси саней. sight: куда можно смотреть, оси дороги.
+export type World = { tilt: (number) -> CFrame, real: CFrame, palms: { { any } }?, lift: { { any } }?, sight: { [string]: Vector3 }, spine: CFrame? }
+-- tilt: сани в осях дороги в любой миг сцены. real: сани сейчас, вместе с их качкой. palms: где сходятся ладони, lift: их сдвиг у других тел (fit), оси саней. spine: спина, на которую они легли. sight: куда можно смотреть, оси дороги.
 
 -- Центр тяжести в осях дороги и насколько он прикован к саням.
 local function mass(role: Role, t: number, w: World): Vector3
@@ -335,7 +335,7 @@ function Act.pose(role: Role, s: Skel, t: number, w: World): (Frame, { [string]:
 			local f: Vector3 = track(limb.free, t) * (me.arm or 1)
 			local rest = sh * drag(0.05, 0.6, V3(f.X * out, f.Y, f.Z))
 			local at, hand, k = place(limb, t, function(h: Hold): CFrame
-				local p = if h.palm then tilt * ((track(w.palms :: any, t) :: Vector3) * V3(h.palm, 1, 1) + (if w.lift then track(w.lift :: { { any } }, t) :: Vector3 else V3())) else real * (h.at :: Vector3)
+				local p = if h.palm and w.spine then w.spine * V3(0.5 * h.palm, 0, 0) elseif h.palm then tilt * ((track(w.palms :: any, t) :: Vector3) * V3(h.palm, 1, 1) + (if w.lift then track(w.lift :: { { any } }, t) :: Vector3 else V3())) else real * (h.at :: Vector3)
 				local d = real.Rotation * (h.dir or V3(0, -1, 0))
 				return CFrame.lookAt(p - d * me.palm, p) -- смотрит туда, куда ладонь
 			end, rest)
