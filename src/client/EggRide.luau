@@ -383,12 +383,12 @@ local function pace(m: Me, dt: number)
 end
 
 -- Место друга без поправки под посадку этих саней (Seats): вся сцена снята от него.
-local function berth(party: any): Vector3
+local function bench(party: any): Vector3
 	return party.hind - V3(0, party.fit.pal[1], party.fit.pal[2])
 end
 -- Дорога у сиденья друга: выровнена, без качки саней. Лицом назад, как друг.
 local function roadAt(s: any, party: any, m: Me): CFrame
-	local hind = berth(party)
+	local hind = bench(party)
 	local d = s.d - hind.Z
 	return Path.frame(d, s.x + hind.X, 0) * CFrame.new(0, m.rise, 0) * A(0, pi, 0)
 end
@@ -501,7 +501,7 @@ end
 local function rolling(m: Me, s: any, party: any): (Vector3, CFrame)
 	local t = m.t
 	local r = Rules.ROLL - t
-	local d = s.d - berth(party).Z + Rules.gap(t)
+	local d = s.d - bench(party).Z + Rules.gap(t)
 	local lane = m.spec.lane * Balance.LANE
 	-- Упряжка шире саней: яйцо обкатывает её и у самых саней подваливает к борту.
 	local x = lane + m.side * max(Rules.SIDE, m.wide)
@@ -1909,7 +1909,7 @@ function M.event(kind: string, value: any, s: any, party: any)
 		gift = nil
 		m.shell = Shell.new(Eggs.forZone(m.spec.zone))
 		m.at, m.turn = Path.frame(s.d + Rules.FAR, m.side * 34, R).Position, CFrame.identity
-		m.rise = (party.frame * berth(party)).Y - Path.frame(s.d - berth(party).Z, 0).Position.Y - s.y
+		m.rise = (party.frame * bench(party)).Y - Path.frame(s.d - bench(party).Z, 0).Position.Y - s.y
 		set(m, "roll")
 		Sound.play("wild", 1.2, 0.6)
 	elseif not m.shell then
@@ -2302,7 +2302,7 @@ function M.view(dt: number, s: any, party: any, at: CFrame, fov: number): (CFram
 		return at, fov
 	end
 	m.calm += (s.x - m.calm) * (if m.cam <= 0 then 1 else 1 - exp(-dt * 28))
-	local home = Path.frame(s.d - berth(party).Z, m.calm + party.hind.X, m.rise + 0.7 * s.y)
+	local home = Path.frame(s.d - bench(party).Z, m.calm + party.hind.X, m.rise + 0.7 * s.y)
 	local eye, look, angle = shot(m, home:PointToObjectSpace(m.at), home)
 	if m.drive and m.mode ~= "hatch" then
 		eye = nil -- каюр в пути видит дорогу
@@ -2377,7 +2377,7 @@ function M.begin(spec: Rules.Spec, drive: boolean, s: any, party: any)
 	end
 	local nest = SEAT[party.sled.id] or SEAT.sled_start
 	me = {
-		spec = spec, drive = drive, shell = nil, mode = "wait", t = 0, k = 1, clock = 0, side = spec.side, half = nest[5] + 0.35, rise = berth(party).Y, pal = party.fit.pal, own = 1,
+		spec = spec, drive = drive, shell = nil, mode = "wait", t = 0, k = 1, clock = 0, side = spec.side, half = nest[5] + 0.35, rise = bench(party).Y, pal = party.fit.pal, own = 1,
 		at = Vector3.zero, turn = CFrame.identity, press = 0, from = Vector3.zero, spun = CFrame.identity, seat = nil, was = nil, deck = nil, c = { t = 0, dt = 0, mark = {}, stiff = true }, body = { 0, 0, 0, 0, 0 }, vel = { 0, 0, 0, 0, 0 }, wide = min(wide + R + 0.4, 8.2), did = {},
 		ct = 0, tight = 0, shaken = 0, slid = 1, hop = -1, mouth = nil,
 		way = 1, how = 1, x0 = 0, hops = {}, arc = 0, pressed = false, sure = false, deaf = 0, free = nil,

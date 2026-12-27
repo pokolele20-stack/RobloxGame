@@ -352,6 +352,7 @@ elseif what == "swap" then
 			local late = (mod("Swap").clock() or (if s.hands > 0 then 9 else -9)) > 0.35
 			see = see and not (table.find(arg, "a") and late or table.find(arg, "b") and not late)
 			if table.find(arg, "gone") then see = rec and land and land > 1.6 end
+			if table.find(arg, "tail") then see = rec and land and land > 0.8 end -- первые секунды после сцены
 			-- caught: хранитель ловит сразу после смены мест.
 			if table.find(arg, "caught") then
 				see = rec and land
@@ -366,7 +367,7 @@ elseif what == "swap" then
 				if land > 4.2 then break end
 			elseif table.find(arg, "caught") and rec then
 				if land and land > 6 then break end
-			elseif land and land > (if rec then 1.5 else 2.5) then break end
+			elseif land and land > (if table.find(arg, "tail") then 3.6 elseif rec then 1.5 else 2.5) then break end
 		end
 		RunView.leave() clock = 0
 		return own

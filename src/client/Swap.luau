@@ -319,7 +319,7 @@ function Swap.play(o: { front: DuelRider.Rider, back: Double.Double, s: Sim.Stat
 		old = actor(o.front.d, move.old, f.old, o.party, gone), new = actor(o.back, move.new, f.new, o.party, gone), lift = f.lift, mid = f.mid, move = move, s = o.s, party = o.party, lead = o.lead, t = 0, q = late, late = late, rate = PACE, slip = 0, pull = pull, after = 0, hill = hill, did = {}, a = a, b = b,
 		cam = CFrame.identity, fov = Env.camera().FieldOfView,
 	}
-	Chase.start(hill, o.s, o.party)
+	Chase.start(hill, o.s, o.party, not o.lead)
 	TrackView.open(o.s.d, hill.land + 4) -- монеты полёта лезли бы в объектив, проедет их и всё равно получит
 	TrackView.sweep(hill.crest - 30, hill.land + 70, -17, 13) -- камера идёт вдоль левого борта
 end

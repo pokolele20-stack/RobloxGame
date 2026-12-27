@@ -155,8 +155,8 @@ local WAY: { [string]: Way } = {
 	candy_kraken = {
 		load = 0.2, vy = 14, land = 0.8, heavy = 0.9, mid = 0.35,
 		keys = {
-			{ -0.6, { lift = -0.12, pitch = 0.2, slide = 0.16, arms = 0.2, Mantle = { 0.3, 0, 0 }, ["TentB*"] = { 0, 0.4, -0.5 } } },
-			{ -0.08, { lift = -0.17, pitch = 0.28, slide = 0.24, Mantle = { 0.45, 0, 0 }, ["TentB*"] = { 0, 0.6, -0.8 }, ["TentB*2"] = { 0, 0, 0.6 }, jaw = -0.2 } },
+			{ -0.9, { lift = -0.12, pitch = 0.2, slide = 0.16, arms = 0.2, Mantle = { 0.3, 0, 0 }, ["TentB*"] = { 0, 0.4, -0.5 } } },
+			{ -0.55, { lift = -0.17, pitch = 0.28, slide = 0.24, Mantle = { 0.45, 0, 0 }, ["TentB*"] = { 0, 0.6, -0.8 }, ["TentB*2"] = { 0, 0, 0.6 }, jaw = -0.2 } },
 			{ 0.06, { lift = 0, pitch = -0.5, slide = -0.1, jaw = -0.9, Mantle = { -0.35, 0, 0 }, ["TentA*"] = { -1.1, 0, 0 }, ["TentB*"] = { -0.7, -0.7, -0.6 }, ["TentB*2"] = { -0.3, -0.5, 0 }, ["TentC*"] = { -0.3, -0.9, 0.2 }, ["TentC*2"] = { 0, -0.4, 0 }, ["TentD*"] = { 0.5, 0, 0 } } },
 			{ 0.32, { pitch = -0.75, slide = 0, Mantle = { -0.2, 0, 0 }, ["TentA*"] = { -1.7, 0, 0 }, ["TentB*"] = { -1.0, -1.0, -0.9 }, ["TentC*"] = { -0.4, -1.2, 0.1 }, ["TentD*"] = { 0.7, 0, 0 }, ["TentD*2"] = { 0.3, 0, 0 } } },
 			{ 0.58, { pitch = -0.1, jaw = -0.5, Mantle = { 0.25, 0, 0 }, ["TentA*"] = { 0.5, 0, 0.4 }, ["TentA*2"] = { 0.4, 0, 0 }, ["TentB*"] = { 0, 0, 0.5 }, ["TentB*2"] = { 0, 0, -0.5 }, ["TentC*"] = { 0, 0, 0.7 }, ["TentD*"] = { -0.7, 0, 0 }, ["TentD*2"] = { -0.4, 0, 0 } } },
@@ -251,24 +251,25 @@ local WAY: { [string]: Way } = {
 			{ -0.6, { lift = -0.12, pitch = -0.08, neck = -0.2, head = 0.3, ears = -0.8 } },
 			{ -0.06, { lift = -0.2, pitch = -0.16, slide = 0.05, neck = -0.3, head = 0.2, ["Ear*"] = { 0.6, 0, 0 }, tail = 0.5 } },
 			{ 0.08, { lift = 0.02, slide = 0, pitch = 0.3, neck = 0.25, head = 0.1, jaw = -1.1, chest = 0.15, tail = -0.3, ["Mane*"] = { -0.3, 0, 0.5 }, F = { 1.3, 0.35, 0 }, M = { 0.1, 0.6, 0 }, B = { -1, 0.3, 0 } } },
-			{ 0.28, { pitch = 0.1, neck = 0.3, jaw = -1.2, chest = 0.1, Tail = { 0.3, 0, 0 }, Tail2 = { 0.2, 0, 0 }, ["Mane*"] = { -0.3, 0, 0.6 }, F = { 1.1, 0.7, -0.1 }, M = { 0, 0.9, 0 }, B = { -0.7, 0.6, 0 } } },
-			{ 0.44, { pitch = 0, neck = -1.1, head = -0.8, jaw = -0.1, chest = -0.5, Tail = { -0.9, 0, 0 }, Tail2 = { -0.8, 0, 0 }, Tail3 = { -0.7, 0, 0 }, Tail4 = { -0.5, 0, 0 }, ["Mane*"] = { 0.3, 0, -0.3 }, F = { 1.2, 0, 1.3 }, M = { 0.2, -0.2, 1.3 }, B = { 0.9, 0, 1.6 } } },
-			{ 0.56, { neck = -1.1, head = -0.8, chest = -0.5, Tail = { -0.8, 0, 0 }, F = { 1.2, 0, 1.2 }, M = { 0.2, -0.1, 1.2 }, B = { 0.9, 0, 1.4 } } },
-			{ 0.74, { pitch = 0.2, neck = 0.35, head = 0.05, jaw = -1.2, chest = 0.12, Tail = { 0.4, 0, 0 }, Tail2 = { 0.3, 0, 0 }, Tail3 = { 0, 0, 0 }, Tail4 = { 0, 0, 0 }, ["Mane*"] = { -0.4, 0, 0.7 }, F = { 1.3, 0.5, 0 }, M = { 0.2, 0.7, 0 }, B = { 0.2, 0.4, 0.2 } } },
+			{ 0.18, { pitch = 0.1, neck = 0.3, jaw = -1.2, chest = 0.1, Tail = { 0.3, 0, 0 }, Tail2 = { 0.2, 0, 0 }, ["Mane*"] = { -0.3, 0, 0.6 }, F = { 1.1, 0.7, -0.1 }, M = { 0, 0.9, 0 }, B = { -0.7, 0.6, 0 } } },
+			{ 0.3, { pitch = 0, neck = -1.1, head = -0.8, jaw = -0.1, chest = -0.5, Tail = { -0.9, 0, 0 }, Tail2 = { -0.8, 0, 0 }, Tail3 = { -0.7, 0, 0 }, Tail4 = { -0.5, 0, 0 }, ["Mane*"] = { 0.3, 0, -0.3 }, F = { 1.2, 0, 1.3 }, M = { 0.2, -0.2, 1.3 }, B = { 0.9, 0, 1.6 } } },
+			{ 0.37, { neck = -1.1, head = -0.8, chest = -0.5, Tail = { -0.8, 0, 0 }, F = { 1.2, 0, 1.2 }, M = { 0.2, -0.1, 1.2 }, B = { 0.9, 0, 1.4 } } },
+			{ 0.52, { pitch = -0.3, neck = 0.4, head = 0.1, jaw = -1.2, chest = -0.1, Tail = { 0.4, 0, 0 }, Tail2 = { 0.3, 0, 0 }, Tail3 = { 0, 0, 0 }, Tail4 = { 0, 0, 0 }, ["Mane*"] = { -0.4, 0, 0.7 }, F = { 1.3, 0.5, 0 }, M = { 0.2, 0.7, 0 }, B = { 0.2, 0.4, 0.2 } } },
+			{ 0.76, { pitch = -0.22, neck = 0.25, jaw = -0.7, chest = 0.1, F = { 1.45, 0.25, 0 }, M = { 0.3, 0.45, 0 }, B = { 0, 0.3, 0 }, ["Mane*"] = { -0.1, 0, 0.3 } } },
 			{ 0.98, { lift = 0, pitch = 0, F = { 0.5, 0.15, 0 }, M = { 0.1, 0.2, 0 }, B = { 0.4, 0.1, 0 } } },
 			{ 1.14, { lift = -0.24, pitch = -0.1, chest = -0.12, neck = 0.3, head = 0.15, jaw = -1.1, tail = 0.7, ["Mane*"] = { 0.4, 0, -0.2 }, F = { 0, 0, 0 }, M = { 0, 0, 0 }, B = { 0, 0, 0 } } },
 			{ 1.34, { lift = -0.2, neck = 0.2, jaw = -0.8, ["Mane*"] = { -0.2, 0, 0.5 } } },
 			{ 1.66, { lift = 0.03, pitch = 0.04, neck = 0 } },
 		},
 		turn = function(T)
-			return A(-2 * pi * ease((T - 0.3) / 0.46), 0, 0)
+			return A(-2 * pi * ease((T - 0.17) / 0.4), 0, 0)
 		end,
 		live = function(c)
 			c.add("Sun", 0, 0, 5 * clamp(c.T, 0, 1.6))
-			local tuck = gate(c.T, 0.32, 0.72, 0.12, 0.16) -- морда к животу, пасть закрыта
+			local tuck = gate(c.T, 0.2, 0.5, 0.12, 0.15) -- морда к животу, пасть закрыта
 			c.move.Neck, c.move.Head = A(-1.2 * tuck, 0, 0), A(-1.35 * tuck, 0, 0)
 			c.extra.Jaw = { 0, 0, 0, tuck }
-			local on = gate(c.T, 0.08, 0.34, 0.06, 0.08)
+			local on = gate(c.T, 0.06, 0.22, 0.05, 0.08) + 0.7 * gate(c.T, 0.56, 1, 0.1, 0.1)
 			for i, limb in { "LegF", "LegM", "LegB" } do
 				c.paddle(limb, c.swim + i * 2.1, 0.3 * on, 0.2 * on)
 			end
@@ -337,7 +338,7 @@ type State = {
 	way: Way, rig: Rig.Rig, hill: Hills.Hill, party: any, g: number, T: number,
 	from: number, d0: number, speed: number, rim: number, come: number, -- откуда и куда добегает: место саней и своё, ход саней в полёте, g прихода
 	go: number, hit: number, along: number, arcs: { Arc }, -- оторвался, коснулся, ход вперёд
-	d: number, v: number, up: number?, air: boolean, long: { [string]: number }, lead: number, pull: number, did: { [string]: boolean }, lamp: Part?,
+	d: number, v: number, up: number?, air: boolean, long: { [string]: number }, lead: number, behind: number, pull: number, did: { [string]: boolean }, lamp: Part?,
 }
 local now: State? = nil
 local EDGE = 0.3 -- к этому мигу он у края
@@ -404,6 +405,7 @@ local function step(dt: number, s: Sim.State, lead: number): any
 		st.T = 1 + (g - st.hit) / way.land
 		air = st.T < (way.ride or 1)
 		up = if air then 0 else nil
+		lead = max(lead, st.behind * (1 - ease((g - st.hit - 1) / 1.2)))
 		local own = s.d - st.d - 4
 		local pull = 3.4
 		st.v += ((lead - own) * -pull * pull - 2 * pull * (st.v - s.v)) * dt * ease((g - st.hit) / 0.3)
@@ -497,8 +499,8 @@ function Chase.marks(st: State)
 	end
 end
 
--- Сцена началась: rig хранителя, party наши сани.
-function Chase.start(hill: Hills.Hill, s: Sim.State, party: any)
+-- Сцена началась: rig хранителя, party наши сани. rein: поводья возьмёт этот игрок. Его камера встанет за санями, и хранитель первую секунду держится за ней целиком: иначе в кадре торчит бок без морды.
+function Chase.start(hill: Hills.Hill, s: Sim.State, party: any, rein: boolean)
 	local rig = Guard.rig
 	local way = rig and WAY[rig.id]
 	if not rig or not way then
@@ -512,6 +514,11 @@ function Chase.start(hill: Hills.Hill, s: Sim.State, party: any)
 	local come = max(EDGE, (rim - d0) / (1.9 * speed) - (hill.lip - s.d) / speed)
 	local go = max(GO, come + way.load + 0.06)
 	local lead = 46 + max(0, Guard.reach() - 14)
+	local behind = 0
+	if rein then
+		behind = 40 + 0.75 * max(rig.size.Z, (rig.full or rig.size).Z)
+		lead = max(lead, behind)
+	end
 	local hit, arcs = go + 1.4, {} :: { Arc }
 	local v = way.vy
 	local top = ground(rim) + v * PUSH / 2
@@ -532,7 +539,7 @@ function Chase.start(hill: Hills.Hill, s: Sim.State, party: any)
 	end
 	local d1 = hill.land + 0.93 * speed * (hit - Hills.FLY) - 4 - lead
 	local along = (d1 - rim) / (hit - go + PUSH / 2)
-	now = { way = way, rig = rig, hill = hill, party = party, g = -2, T = -2, from = s.d, d0 = d0, speed = speed, rim = rim, come = come, go = go, hit = hit, along = along, arcs = arcs, d = d0, v = s.v, air = false, long = {}, lead = lead, pull = pull, did = {} }
+	now = { way = way, rig = rig, hill = hill, party = party, g = -2, T = -2, from = s.d, d0 = d0, speed = speed, rim = rim, come = come, go = go, hit = hit, along = along, arcs = arcs, d = d0, v = s.v, air = false, long = {}, lead = lead, behind = behind, pull = pull, did = {} }
 	for _, l in if rig.anim.b then rig.anim.b.legs else {} do
 		(now :: State).long[l.name] = l.len
 	end
