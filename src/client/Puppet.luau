@@ -10,7 +10,7 @@ export type Key = { any } -- { время, x, y, z, snap = удар: прихо�
 export type Track = { Key }
 type Soft = { tip: Vector3, w: number, z: number, limit: number, share: number, soil: boolean?, q: Vector3?, v: Vector3, was: Vector3 }
 type Limb = { up: string, bones: { string }, joint: CFrame, l1: number, l2: number, rest1: CFrame, rest2: CFrame, axis: Vector3, side: Vector3?, dir: Vector3, twist: number, turn: number, post: number? }
-export type Doll = { rig: Rig.Rig, at: { [string]: CFrame }, rot: { [string]: CFrame }, soft: { [string]: Soft }, limbs: { [string]: Limb }, root: string, dt: number, loose: number, floor: number? } -- loose: во сколько раз сильнее отстаёт мягкое, floor: ниже этой высоты хвост не проваливается
+export type Doll = { rig: Rig.Rig, at: { [string]: CFrame }, rot: { [string]: CFrame }, soft: { [string]: Soft }, limbs: { [string]: Limb }, root: string, dt: number, loose: number, floor: number?, slow: { [string]: CFrame }? } -- slow: прошлые повороты костей, которым быстрый рывок запрещён, loose: во сколько раз сильнее отстаёт мягкое, floor: ниже этой высоты хвост не проваливается
 
 -- Ход кривой между ключами b и c. Через промежуточный ключ она идёт не сбавляя, у крайней точки замирает и дальше ключа не проскакивает.
 -- Соседи ближе 2 мс это склейка: через неё кривая не тянется.
@@ -250,6 +250,14 @@ function Puppet.finish(d: Doll, dt: number)
 		local s = d.soft[node.name]
 		if s then
 			rot *= lag(s, base * rot, dt, d.loose, if s.soil then d.floor else nil)
+		end
+		local was = d.slow and d.slow[node.name] -- суставы не щёлкают
+		if was then
+			local _, angle = (was:Inverse() * rot):ToAxisAngle()
+			if dt > 0 and math.abs(angle) > 16.5 * dt then
+				rot = was:Lerp(rot, 16.5 * dt / math.abs(angle))
+			end
+			(d.slow :: any)[node.name] = rot
 		end
 		d.at[node.name] = base * rot
 		d.rig:shift(node.name, rot)

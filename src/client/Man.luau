@@ -11,7 +11,7 @@ type Bone = { motor: any, base: CFrame, at: Vector3, turn: CFrame, own: CFrame, 
 type Limb = { a: Bone, b: Bone?, c: Bone?, v1: Vector3, v2: Vector3, edge: Vector3, l1: number, l2: number, side: number, arm: boolean, side0: Vector3?, dir0: Vector3?, hand: Vector3?, heel: number? }
 export type Man = { d: Double.Double, limbs: { [string]: Limb }, root: Bone?, waist: Bone?, neck: Bone?, stand: number, chest: CFrame, pelvis: CFrame, head: CFrame, hip: { Vector3 }, look: Vector3 }
 -- at и n: куда приходит низ кисти и куда смотрит поверхность под ней. turn: насколько ладонь ложится по поверхности.
-export type Hand = { at: Vector3, n: Vector3?, turn: number, pole: Vector3? }
+export type Hand = { at: Vector3, n: Vector3?, turn: number, pole: Vector3?, swing: number? }
 export type Foot = { at: Vector3, yaw: number, roll: number, seat: number?, stay: boolean? } -- at: точка под щиколоткой на земле, roll: больше нуля пятка вверх
 export type Body = { pelvis: CFrame, chest: CFrame, gaze: Vector3?, tilt: number, nod: number, hands: { L: Hand, R: Hand }, feet: { L: Foot, R: Foot }, quick: boolean?, behind: boolean? } -- behind: цель бывает за спиной
 
@@ -153,7 +153,7 @@ function Man.pose(m: Man, b: Body, dt: number)
 		end
 		local back = math.atan2(-way.X, -way.Z)
 		local yaw, pitch = clamp(back, -1.15, 1.15) * (if b.behind then math.min(1, (math.pi - math.abs(back)) / 0.9) else 1), clamp(math.asin(clamp(way.Y, -1, 1)), -0.8, 0.75)
-		put(neck, A(0, yaw, 0) * A(pitch + b.nod, 0, b.tilt))
+		slow(neck, A(0, yaw, 0) * A(pitch + b.nod, 0, b.tilt), dt, if b.behind then 16.5 else 1e3)
 		m.head = high * neck.motor.C0 * neck.own
 	end
 	-- Руки.
@@ -172,6 +172,10 @@ function Man.pose(m: Man, b: Body, dt: number)
 		end
 		local pole = high:VectorToWorldSpace(h.pole or V3(l.side * 0.75, -0.75, 0.65))
 		if (h.at - from).Magnitude > 1e-3 then
+			if h.swing then -- локоть обходит зверя
+				local dir = (h.at - from).Unit
+				pole = CFrame.fromAxisAngle(dir, h.swing):VectorToWorldSpace(pole - dir * pole:Dot(dir))
+			end
 			pole = steady(l, (h.at - from).Unit, pole, dt)
 		end
 		-- Локоть не складывается вплотную: у самого плеча рука крутилась бы волчком.
@@ -200,11 +204,11 @@ function Man.pose(m: Man, b: Body, dt: number)
 			hand = if i < 8 then hand:Lerp(turn * now, 0.6) else hand
 		end
 		l.hand = hand
-		local fast = cap + 30 * max(0, h.turn - 0.4) -- на шерсти рука точна
+		local fast = min(cap + 30 * max(0, h.turn - 0.4), 16.5) -- на шерсти рука точна
 		slow(l.a, high.Rotation:Inverse() * r1, dt, fast)
 		slow(l.b :: Bone, (r1 * l.a.turn):Inverse() * r2, dt, fast)
 		local straight = r2 * (l.b :: Bone).turn
-		put(l.c :: Bone, straight:Inverse() * turn * straight)
+		slow(l.c :: Bone, straight:Inverse() * turn * straight, dt, if b.behind then 16.5 else 1e3)
 	end
 	-- Ноги: стопа стоит, где поставили. Не достаёт: пятка поднимается, носок остаётся на месте.
 	for side, f in b.feet :: any do
@@ -230,11 +234,12 @@ function Man.pose(m: Man, b: Body, dt: number)
 			ankle = f.at + face * toe + sole * (V3(0, high1, 0) - toe)
 			return (ankle - from).Magnitude
 		end
-		-- На коленях стопа стоит на носке позади, сидя смотрит носком вверх.
+		-- На коленях голень лежит на снегу, носок вытянут назад; сидя смотрит носком вверх.
 		local seat = f.seat or 0
-		local lean = f.roll + (if seat > 0 then 1.35 * seat else 0.45 * seat)
+		local lay = max(0, seat)
+		local lean = f.roll + 0.45 * min(0, seat)
 		local most = lean
-		if stand(lean) > full and lean >= 0 then
+		if stand(lean) > full and lean >= 0 and lay < 0.5 then
 			-- Подъём пятки ищу делением пополам: ступеньками щиколотка дрожала бы.
 			local least = lean
 			most += 1.1
@@ -248,7 +253,8 @@ function Man.pose(m: Man, b: Body, dt: number)
 			end
 			stand(most)
 		end
-		local pole = (low.Rotation:Lerp(face, 0.5)):VectorToWorldSpace(V3(l.side * (0.22 - 0.1 * abs(seat)), if seat > 0 then 0.15 - 0.9 * seat else 0.15 - seat, -1))
+		ankle = ankle:Lerp(f.at + V3(0, 0.5, 0), lay)
+		local pole = (low.Rotation:Lerp(face, 0.5)):VectorToWorldSpace(V3(l.side * (0.22 - 0.2 * abs(seat)), if seat > 0 then 0.15 - 0.9 * seat else 0.15 - seat, -1))
 		pole = steady(l, (ankle - from).Unit, pole, dt)
 		local r1, r2 = two(l, from, ankle, pole)
 		local ankleTurn = CFrame.identity
@@ -259,16 +265,18 @@ function Man.pose(m: Man, b: Body, dt: number)
 			return if shin.UpVector:Dot(face.LookVector) < 0 then 0 else abs(angle)
 		end
 		-- Глубокий присед: щиколотка дальше не гнётся, пятка плавно поднимается, носок стоит.
-		local over = max(0, bend() - 0.95)
+		local over = max(0, bend() - 0.95) * (1 - lay)
 		local heel = l.heel or over
 		heel += (min(over, 0.8) - heel) * (1 - math.exp(-dt * 9))
 		l.heel = heel
 		if heel > 0.001 then
 			stand(most + heel)
+			ankle = ankle:Lerp(f.at + V3(0, 0.5, 0), lay)
 			r1, r2 = two(l, from, ankle, pole)
 			bend()
 		end
-		local fast = if f.stay then 60 else cap
+		ankleTurn = ankleTurn:Lerp(A(-1.2, 0, 0), lay)
+		local fast = if f.stay then 18 else QUICK
 		slow(l.a, low.Rotation:Inverse() * r1, dt, fast)
 		slow(l.b :: Bone, (r1 * l.a.turn):Inverse() * r2, dt, fast)
 		slow(l.c :: Bone, limit(ankleTurn, 1.2), dt, cap)

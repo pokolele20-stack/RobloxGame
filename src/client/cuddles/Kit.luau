@@ -44,7 +44,7 @@ function Kit.leap(legs: Legs, t0: number, t1: number, x: number, z: number, yaw:
 		local k, p, d = keys[#keys], if fore then front else back, t1 - t0
 		table.insert(keys, { t0 + late, "s", k[3], k[4], k[5] })
 		table.insert(keys, { t0 + 0.4 * d + late, "Body", p.X * s, p.Y, p.Z, pitch = -0.6 })
-		table.insert(keys, { t0 + 0.74 * d + late, "Body", p.X * s, p.Y - 0.5, p.Z, pitch = -0.2 })
+		table.insert(keys, { t0 + 0.64 * d + late, "Body", p.X * s, p.Y - 0.6, p.Z, pitch = -0.2 })
 		table.insert(keys, { t1 + late, "s", x, z, yaw })
 	end
 end

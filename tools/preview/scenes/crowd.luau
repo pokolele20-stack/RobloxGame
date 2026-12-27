@@ -7,7 +7,7 @@ local steps = 0
 do local old = Animator.step Animator.step = function(...) steps += 1 return old(...) end end
 mod("Fx").smash = function() end -- осколки гаснут по настоящим часам, а кадры здесь идут быстрее: они копились бы и портили счёт
 Hud.init() Windows.init() Camp.build()
-local HOME = "storm_wolf:normal:10,moss_shoebill:normal:10,frost_jerboa:normal:10" -- кто живёт во дворах
+local HOME = if "--ARG" == "2" then "celestial_qilin:normal:10,candy_baku:normal:10,ember_tarsier:normal:10" else "storm_wolf:normal:10,moss_shoebill:normal:10,frost_jerboa:normal:10" -- кто живёт во дворах, 2: самые тяжёлые
 local yards = Client:FindFirstChild("Yard") and mod("Yard") if yards then yards.init() end
 me.attrs.Home = HOME
 local big = "void_tarasque:normal:25,crystal_dragon:normal:25,yeti_king:normal:25,celestial_qilin:normal:25,astral_leviathan:normal:25"

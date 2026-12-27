@@ -25,7 +25,7 @@ local Ui = require(script.Parent.Ui)
 local Ask = require(script.Parent.YardAsk)
 local Visit = require(script.Parent.YardVisit)
 
-local Yard = {}
+local Yard = { worked = -1 } -- worked: в какой кадр зверь во дворе брал позу
 local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local sin, pi, abs, max, min = math.sin, math.pi, math.abs, math.max, math.min
 local ease = Life.ease
@@ -57,7 +57,10 @@ local WAYS: { [string]: string } = { storm_wolf = "Wolf", moss_shoebill = "Bird"
 }
 local function wayOf(s: string, n: number): Cuddle.Way
 	local name = WAYS[s]
-	return if n == 1 then (require :: any)(cuddles[name]) else (require :: any)(cuddles[name .. "Short"])[n - 1]
+	local way: Cuddle.Way = if n == 1 then (require :: any)(cuddles[name]) else (require :: any)(cuddles[name .. "Short"])[n - 1]
+	local fit = (require :: any)(cuddles.Fit)[name]
+	way.fit = if fit and fit[n] and fit[n][1] then fit[n] else nil
+	return way
 end
 local played: { [string]: number } = {}
 local function pick(s: string): number
@@ -721,6 +724,7 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 			local me = y.near == pet.role and y.turn ~= nil
 			pet.lite = far > 75
 			posed += 1
+			Yard.worked = frames
 			if far >= 60 then
 				spare -= 1
 			end

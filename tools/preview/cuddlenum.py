@@ -34,7 +34,7 @@ src = open(f'out/models/{pet}.skin.json')
 UP = {}
 for n in names: # родители по именам, как в модели
     for tail in ('3', '2'):
-        if n.endswith(tail): UP[n] = n[:-1] + ('' if n[:-1] in names else str(int(tail) - 1))
+        if n.endswith(tail): UP[n] = n[:-1] + (str(int(tail) - 1) if n[:-1] + str(int(tail) - 1) in names else '')
 UP |= {n: 'Chest' for n in ('Neck',)}; 
 for n in names:
     if n not in UP: UP[n] = {'Chest': 'Body', 'Head': 'Neck' if 'Neck' in names else 'Chest', 'Jaw': 'Head', 'Crest': 'Head'}.get(n, 'Head' if n.startswith('Ear') else 'Chest' if n[:4] in ('LegF', 'ArmL', 'ArmR', 'Wing') else 'Body')
@@ -45,7 +45,7 @@ for i, f in enumerate(R):
     M = mesh(f); T = M.reshape(-1, 3, 3); t = f['t']; low_pet.append((M[:, 1].min(), t, names[dom[M[:, 1].argmin()]]))
     for side, name in (('LH', 'LeftHand'), ('RH', 'RightHand')):
         on = f['on'].get(side)
-        if on and f['parts'].get(name):
+        if on and on != 'w' and f['parts'].get(name):
             (Q, o), s = mat(f['parts'][name][0]), f['parts'][name][1]
             near = T[(np.abs(T - o).max(2).min(1) < 2.2)]
             pts = [Q @ np.array([x * s[0], -s[1] / 2, z * s[2]]) + o for x in (-.4, 0, .4) for z in (-.4, 0, .4)]
@@ -60,8 +60,11 @@ for i, f in enumerate(R):
             hang.append((abs(M[ix, 1].min()), t, l))
     for l, name in (('LF', 'LeftFoot'), ('RF', 'RightFoot')):
         if f['on'].get(l) and name in f['parts']:
-            (Q, o), s = mat(f['parts'][name][0]), f['parts'][name][1]
-            hang.append((abs(min((Q @ np.array([x * s[0], y * s[1], z * s[2]]) + o)[1] for x in (-.5, .5) for y in (-.5, .5) for z in (-.5, .5))), t, l))
+            low = 9
+            for name in (name, name.replace('Foot', 'LowerLeg')): # на коленях на снегу лежит голень
+                (Q, o), s = mat(f['parts'][name][0]), f['parts'][name][1]
+                low = min(low, min((Q @ np.array([x * s[0], y * s[1], z * s[2]]) + o)[1] for x in (-.5, .5) for y in (-.5, .5) for z in (-.5, .5)))
+            hang.append((abs(low), t, l))
     if was:
         for l, ix in feet.items():
             if f['on'].get(l) and was[0]['on'].get(l): lo = ix[np.argsort(M[ix, 1])[:12]]; slip.append((np.linalg.norm((M[lo] - was[1][lo])[:, [0, 2]], axis=1).mean(), t, l))

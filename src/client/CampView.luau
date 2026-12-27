@@ -48,7 +48,7 @@ type Nest = { rig: Rig.Rig, at: CFrame, ready: number, label: TextLabel, left: n
 type Plot = {
 	key: string, team: string, built: number, members: { Party.Member }, folder: Folder, pets: { Runner },
 	eggs: string, nests: { Nest }, party: any, raced: number, base: CFrame, mill: Rig.Rig, sign: BillboardGui?,
-	owed: number, late: number, still: number, gone: boolean, -- сколько не считались позы зверей площадки и упряжки на трассе, сколько упряжка не двигалась; звери уехали
+	owed: number, late: number, still: number, gone: boolean, give: number, -- сколько не считались позы зверей площадки и упряжки на трассе, сколько упряжка не двигалась; звери уехали
 	pal: Double.Double?, palId: number?, -- друг на задке саней
 	goes: TextLabel?, -- «скорость саней» на вывеске дорожки: видно, зачем бегать
 	buried: boolean, -- упряжка спрятана под снегом
@@ -653,7 +653,7 @@ local function makePlot(player: Player, key: string, old: { Runner }?): Plot
 	local team = (player:GetAttribute("Team") :: string?) or ""
 	local own = player == Env.player
 	local mill = Rig.new("mill_" .. math.ceil(tread / 2), Rig.tall("mill_" .. math.ceil(tread / 2)) * Plots.MILL)
-	local plot: Plot = { key = key, team = team, built = -math.huge, members = Party.parse(team), folder = f, pets = old or {}, todo = {}, eggs = "", nests = {}, party = nil, raced = -math.huge, buried = false, base = base, mill = mill, sign = nil, owed = 0, late = 0, still = 0, gone = false }
+	local plot: Plot = { key = key, team = team, built = -math.huge, members = Party.parse(team), folder = f, pets = old or {}, todo = {}, eggs = "", nests = {}, party = nil, raced = -math.huge, buried = false, base = base, mill = mill, sign = nil, owed = 0, late = 0, still = 0, gone = false, give = 0 }
 	-- Настил цвета дорожек в деревянной раме.
 	firm(Make.part(Vector3.new(70, 1, 72), base * CFrame.new(0, 0.1, 4), WOOD, f))
 	local top = firm(Make.part(Vector3.new(66, 1, 68), base * CFrame.new(0, 0.3, 4), c(DECK[tread]), f))
@@ -1195,6 +1195,8 @@ function Camp.update(dt: number, inCamp: boolean)
 				local away = player:GetAttribute("Running") == true
 				local dt = plot.owed
 				plot.owed = 0
+				-- В кадр, когда позу взял зверь во дворе, один бегун с дальней дорожки ждёт следующего: кадр не дорожает.
+				local give = if Yard.worked == frames then plot.give + 1 else math.huge
 				for i, p in plot.pets do
 					p.owed = math.min(p.owed + dt, 0.2)
 					if p.prompt and p.click then
@@ -1218,6 +1220,10 @@ function Camp.update(dt: number, inCamp: boolean)
 						-- Соседский дальше 65 studs шагает через кадр, дальше ещё реже.
 						local seen = Env.camera().CFrame:PointToObjectSpace(p.at.Position)
 						if (frames + i) % 4 ~= 0 and seen.Z > 4 or player ~= Env.player and seen.Magnitude > 65 and (frames // rare + i) % (if rare == 1 and seen.Magnitude > 85 then 3 elseif rare == 2 and seen.Magnitude < 110 then 1 else 2) ~= 0 then
+							continue
+						end
+						if i >= give and seen.Magnitude > 28 then
+							plot.give, give = i % #plot.pets, math.huge
 							continue
 						end
 						local dt = p.owed
