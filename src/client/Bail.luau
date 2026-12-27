@@ -76,19 +76,22 @@ local ROLL = { { 0, 0 }, { 0.3, 0.12 }, { 0.6, 0.42 }, { 0.78, 0.28 }, { 0.95, 0
 -- Где середина тела, пока он на санях: в осях саней, x наружу. Первая точка: где сидел.
 local OUT: { { any } } = { { 0.24, V3(0.1, 4.8, 0) }, { 0.42, V3(1.4, 5.1, -0.9) }, { 0.6, V3(2.75, 4.55, -1.35) }, { 0.7, V3(2.75, 4.25, -1.35) }, { PUSH, V3(2.6, 4.0, -1.3) } }
 -- Опоры на санях: ближняя кисть на передке, стопы на краю настила.
-local HAND = V3(1.65, 4.6, -3.25)
+local HAND = V3(1.72, 4.7, -3.2)
 local FRONT, REAR = V3(1.75, 2.2, -2.5), V3(1.95, 2.2, -0.95)
 local STEP = { V3(-0.55, 2.2, -1.9), V3(0.6, 2.2, -1.9) } -- а пока сидит, перед сиденьем
 local SIDE = 15 -- с такой скоростью уходит вбок, если есть куда
 
+local ROWS: { { { number } } } = {} -- те же ключи по каналам
+for i = 1, 16 do
+	ROWS[i] = {}
+	for j, k in KEYS do
+		ROWS[i][j] = { k[1], k[2][i] }
+	end
+end
 local function lagged(t: number, side: number): Film.Flat
 	local out = {}
-	for i = 1, 16 do
-		local one = {}
-		for j, k in KEYS do
-			one[j] = { k[1], k[2][i] }
-		end
-		out[i] = track(one, t - LATE[i])
+	for i, row in ROWS do
+		out[i] = track(row, t - LATE[i])
 	end
 	if side < 0 then
 		for i = 1, 9, 2 do
@@ -148,14 +151,14 @@ local rig: Rig.Rig = nil :: any
 local close = false -- хранитель успевает ударить
 local from: Vector3, first: { number } = Vector3.zero, {} -- где сидел и как
 local fly = { side = 0, d = 0, x = 0, y = 0, up = 0, v = 0 } -- откуда оторвался и с какой скоростью
-local high, drop = 0, 0 -- высота середины тела и её скорость
+local high = 0 -- высота середины тела
 local root = CFrame.identity
 local scene: any = nil -- опоры для Kit.limbs
 local reins: any = nil
 local things: { Instance } = {} -- борозда
 local bank: { Lump }, cap: { Lump } = {}, {}
 local cut = 0 -- докуда прорезана борозда
-local spray, dust = 0, 0
+local spray, dust, wing = 0, 0, 1
 local soil = Color3.new(1, 1, 1)
 local was: { any }? = nil -- хранитель: { d, x } на начало торможения
 local base = 0 -- x, от которого стоит камера
@@ -278,8 +281,8 @@ local function act(dt: number)
 			end
 			high += (under - sink - high) * (1 - exp(-dt * 70))
 		end
-		root = road * CFrame.new(0, high, 0) * turned(t)
-		Film.put(o.who, pose, nil, root)
+		root = road * CFrame.new(0, high, 0) * at.Rotation
+		o.who.root.CFrame = root
 		scene.dt = dt
 		Kit.limbs(scene, root)
 	end
@@ -291,7 +294,7 @@ end
 local function rope(dt: number)
 	if not reins then
 		return
-	elseif t > 1.1 then
+	elseif t > 0.85 then
 		reins:cut()
 		reins = nil
 		return
@@ -315,9 +318,9 @@ local function trail(dt: number)
 	if t > 0.36 and t < OFF then
 		-- Полоз под ним режет снег глубже.
 		spray += dt
-		while spray > 0.035 do
-			spray -= 0.035
-			snow(sled * V3(2 * side, 0.2, -1.5), 3, 1.5, 22, 22, Path.frame(o.s.d).Rotation * V3(1 * side, 0.55, -0.9))
+		while spray > 0.05 do
+			spray -= 0.05
+			snow(sled * V3(2 * side, 0.2, -1.5), 4, 1.5, 22, 22, Path.frame(o.s.d).Rotation * V3(1 * side, 0.55, -0.9))
 		end
 	end
 	if not did.touch then
@@ -359,9 +362,8 @@ local function trail(dt: number)
 	while dust > 0.035 do
 		dust -= 0.035
 		if left > 0.05 then
-			for k = -1, 1, 2 do
-				snow(road * V3(k * 0.8, 0.4, -1.2), 2, 1 + 1.2 * left, 12 + 26 * left, 24, road.Rotation * V3(k * 1.1, 0.8, -0.8))
-			end
+			wing = -wing
+			snow(road * V3(wing * 0.8, 0.4, -1.2), 4, 1 + 1.2 * left, 12 + 26 * left, 24, road.Rotation * V3(wing * 1.1, 0.8, -0.8))
 		end
 	end
 	for i, at in { 1.63, 1.86 } do
@@ -376,11 +378,14 @@ local function trail(dt: number)
 	local grow = clamp(w / SLIDE, 0, 1)
 	local over = ease((t - STOP + 0.16) / 0.16) -- снег перехлёстывает через него
 	local open = ease((t - POP) / 0.09)
-	for i, b in bank do
+	for i, b in if t < POP + 0.12 then bank else {} do -- дальше лежит
 		local k = clamp(grow * 1.35 - 0.05 * i, 0, 1)
 		local top = b.at.Y > 1.8 -- эти ложатся сверху и разлетаются
 		if top then
 			k = over * (1 - open)
+		end
+		if k == 0 and b.part.Size.X < 0.1 then
+			continue
 		end
 		local at = V3(b.at.X, b.at.Y * (if top then 1 else k), b.at.Z * (0.55 + 0.45 * k))
 		local push = if top then V3(0, 1.5 * (1 - over), -2 * (1 - over)) else Vector3.zero
