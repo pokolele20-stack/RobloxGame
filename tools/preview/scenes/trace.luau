@@ -1,4 +1,4 @@
--- Следы и снег на телах: SCENE=trace strip.sh <скорость>[_near][_duo][_f24|_f60][_storm]. Мир 1, сани новичка, лапы, копыта и когти: поворот, прыжок, посадка.
+-- Следы и снег на телах: SCENE=trace strip.sh <скорость>[_long][_short][_shake][_hill][_start][_duo][_f24|_f60][_z<мир>][_t<упряжка>][_k<сани>][_storm|_gold|_moon|_aurora|_parade]. Поворот, прыжок, посадка.
 -- Все камеры лежат в одной записи: tools/preview/cams.py выбирает нужную (game, feet, runner, body, beast, back, top).
 local arg = string.split("--ARG", "_")
 local function has(x) return table.find(arg, x) ~= nil end
@@ -24,23 +24,32 @@ local function human(shirt, skin, legs)
 	m.Humanoid:AddAccessory(one)
 	return m
 end
-setup({ "storm_wolf:normal:60", "snow_markhor:normal:60", "dune_secretary:normal:60" }, "sled_start", tonumber(arg[1]) or 60)
-if has("storm") then World.weather("blizzard") end
+local home, crew, ride = 1, 1, 1
+for _, a in arg do home, crew, ride = tonumber(string.match(a, "^z(%d+)$")) or home, tonumber(string.match(a, "^t(%d+)$")) or crew, tonumber(string.match(a, "^k(%d+)$")) or ride end
+local CREW = { { "storm_wolf", "snow_markhor", "dune_secretary" }, { "sun_lion", "spirit_stag", "leaf_pangolin" }, { "frost_mammoth", "grove_tortoise", "night_panther" }, { "candy_baku", "prism_mantis", "lava_babirusa" }, { "sand_moloch", "shroom_armadillo", "magma_therizino" }, { "celestial_qilin", "frost_jerboa", "ember_tarsier" },
+	{ "frost_narwhal", "crystal_nautilus", "candy_glaucus" }, { "crystal_dragon", "moon_moth", "candy_hippocampus" }, { "astral_leviathan", "toxic_angler", "star_anomalocaris" }, { "moss_shoebill", "nebula_quetzal", "phoenix" } }
+local SLEDS = { "sled_start", "sled_husky", "sled_moss", "sled_crystal", "sled_sun", "sled_candy", "sled_lava", "sled_shroom", "sled_comet", "sled_yeti", "sled_aurora", "sled_drakkar" }
+local SKY = if has("storm") then "blizzard" elseif has("gold") then "goldrain" elseif has("moon") then "fullmoon" elseif has("aurora") then "aurora" elseif has("parade") then "parade" else "clear"
+local names = {} for i, id in CREW[crew] do names[i] = id .. ":normal:60" end
+setup(names, SLEDS[ride], tonumber(arg[1]) or 60)
+if home > 1 then local st = State.data.stats st.home = home end
+if SKY ~= "clear" then World.weather(SKY) end
 real.Parent = nil
 real = human("1D74D8", "F5CD30", "8FC63D") real.Name = "Me" me.Character, me.UserId, root = real, 11, real.HumanoidRootPart
 if has("duo") then
 	local pal = person("Olaf", {}, human("E0489D", "FFD8A8", "3A2B5A")) pal.UserId = 22 pal.Character.Name = "Olaf"
 	env.players = { me, pal } mod("PairView").init()
 	for _, o in pal.Character:GetDescendants() do if o:IsA("BasePart") or o:IsA("Decal") then o:SetAttribute("hide", true) end end
-	RunView.begin(false, 5, State.data.stats, nil, nil, 1, nil, nil, nil, { drive = true, id = 22, name = "Olaf", team = me.attrs.Team, sled = "sled_start" })
+	RunView.begin(false, 5, State.data.stats, nil, nil, home, nil, nil, nil, { drive = true, id = 22, name = "Olaf", team = me.attrs.Team, sled = SLEDS[ride] })
 	mod("PairView").go(1)
 	for _, o in pal.Character:GetDescendants() do if o:GetAttribute("hide") then o.Transparency = 1 end end
-else RunView.begin(false, 5, State.data.stats) end
+else RunView.begin(false, 5, State.data.stats, nil, nil, home) end
 for _, o in real:GetDescendants() do if o:IsA("BasePart") or o:IsA("Decal") then o.Transparency = 1 end end -- запись не знает LocalTransparencyModifier у головы
-if has("storm") then World.weather("blizzard") end
+World.weather(SKY)
+local D0 = s.d -- начало мира
 local lead = 46
 local function step(rec)
-	if s.d > 5 then s.lead, s.ghost = math.max(s.lead, lead), 9 end
+	if s.d > D0 + 5 then s.lead, s.ghost = math.max(s.lead, lead), 9 end
 	frame(1 / FPS, false)
 	if rec then snap() end
 end
@@ -73,7 +82,9 @@ _G.Mark = function(f, ids)
 	view("beast", mid + V3(7, 11, 7), mid + V3(0, 4.4, -2), 50)
 end
 -- Числа: далеко ли новый отпечаток от подошвы и далеко ли начало колеи от полоза. Считается по деталям и костям, а не по самому Trace.
+local RUNNER = { { 1.83, 4.04 }, { 2.2, 4.07 }, { 2.18, 3.71 }, { 2.2, 3.73 }, { 2.12, 4.27 }, { 2.4, 4 }, { 2.28, 3.86 }, { 2.24, 4.06 }, { 2.08, 4.02 }, { 2.02, 4.67 }, { 1.96, 3.69 }, { 1.84, 3.75 } }
 local GroundT = require(Shared.Ground)
+local steps = {}
 local seen, SRC = {}, game.ReplicatedStorage.Models
 local was, riderD = {}, nil
 do local F = Client:FindFirstChild("Frost") and mod("Frost") if F then local old = F.update F.update = function(dt, s, party, d, ...) riderD = d return old(dt, s, party, d, ...) end end end
@@ -104,7 +115,7 @@ local function measure(f)
 	local feet = {}
 	local function add(rig) for name in GroundT[rig.id].low do
 		local node = rig.index[name] and rig:node(name)
-		if node and (string.match(name, "^Leg.-3$") or string.match(name, "^Arm.-3$")) then
+		if node and (string.match(name, "^Leg.-3$") or string.match(name, "^Arm.-3$") or string.match(name, "^Tent.-3$")) then
 			local low, list = 1e9, {}
 			for _, q in GroundT[rig.id].low[name] do low = math.min(low, q[2]) end
 			local lo, hi, y = V3(1e9, 0, 1e9), V3(-1e9, 0, -1e9), 1e9
@@ -117,46 +128,51 @@ local function measure(f)
 	end end
 	for _, p in party.pets do add(p.rig) end
 	if GuardT.rig then add(GuardT.rig) end
+	-- След ложится под самую низкую точку подошвы, это до трёх кадров назад.
+	table.insert(steps, 1, feet) steps[6] = nil
 	for _, model in box:GetChildren() do for _, part in model:GetChildren() do
 		if part.Position.Y < -1000 then seen[part] = nil continue end
 		f.m.n += 1
+		if not SRC:FindFirstChild(model.Name) then continue end
 		local src = SRC[model.Name]:FindFirstChildWhichIsA("BasePart")
 		local zero = part.CFrame * CFrame.new(-src.Position * part.Size / src.Size)
 		local old = seen[part]
 		seen[part] = zero.Position
-		if model.Name == "ts_rut" or model.Name == "ts_skid" then continue end
-		if model.Name ~= "ts_dent" and (not old or (old - zero.Position).Magnitude > 3) then
+		local shape = string.match(model.Name, "_(%a+)$")
+		if shape == "rut" or shape == "skid" or shape == "grow" or shape == "taper" then continue end
+		if shape ~= "dent" and (not old or (old - zero.Position).Magnitude > 3) then
 			local best
-			for _, a in feet do local g = V3(a[1].X - zero.X, 0, a[1].Z - zero.Z).Magnitude if not best or g < best[1] then best = { g, a[2] - zero.Y, a[3], a[4] } end end
+			for _, feet in steps do for _, a in feet do local g = V3(a[1].X - zero.X, 0, a[1].Z - zero.Z).Magnitude local h = a[2] - zero.Y if not best or g < best[1] - 0.05 or g < best[1] + 0.05 and h < best[2] then best = { g, h, a[3], a[4] } end end end
 			table.insert(f.m.p, { r3(best[1]), r3(best[2]), best[3], best[4] })
 		end
 	end end
-	for x = -1.83, 1.83, 3.66 do
-		local at, best = party.frame * V3(x, 0, 4.04), nil
+	for x = -1, 1, 2 do
+		local at, best = party.frame * V3(x * RUNNER[ride][1], 0, RUNNER[ride][2]), nil
+		local high = 0
 		if s.y > 0.3 and s.air then continue end
 		f.h = r3(at.Y - party.frame.Position.Y)
-		for _, name in { "ts_rut", "ts_skid" } do for _, part in box[name]:GetChildren() do
+		for _, kind in { "rut", "skid", "grow", "taper" } do for _, part in if box:FindFirstChild(`tr{home}_{kind}`) then box[`tr{home}_{kind}`]:GetChildren() else {} do
 			if part.Position.Y < -1000 then continue end
-			local src = SRC[name]:FindFirstChildWhichIsA("BasePart")
+			local src = SRC[part.Parent.Name]:FindFirstChildWhichIsA("BasePart")
 			local q = part.CFrame:PointToObjectSpace(at)
 			local over, side = math.max(0, math.abs(q.Z) - part.Size.Z / 2), math.abs(q.X + src.Position.X)
 			local g = math.sqrt(over * over + side * side)
-			if not best or g < best then best = g end
+			if not best or g < best then best = g high = (part.CFrame * CFrame.new(-src.Position * part.Size / src.Size)):PointToObjectSpace(at).Y end
 		end end
-		table.insert(f.m.r, r3(best or -1))
+		table.insert(f.m.r, { r3(best or 99), r3(high) })
 	end
 end
 do local old = _G.Mark _G.Mark = function(f, ids) old(f, ids) measure(f) end end
 -- Дорога чистая: снимаем движение, а не препятствия.
 if has("start") then for i = 1, FPS * 4 do step(true) if i % 10 == 0 then task.wait() end end return tapeOut() end
-if has("hill") then while s.d < 5 do step(false) end s.d = require(Shared.Hills).list[1].a - 330 end
-while s.d < 60 do step(false) if s.d > 1 then wipe(s.d, s.d + 900) bare() end end
+if has("hill") then while s.d < D0 + 5 do step(false) end s.d = require(Shared.Hills).list[1].a - 40 end
+while s.d < D0 + 60 do step(false) if s.d > D0 + 1 then wipe(s.d, s.d + 900) bare() end end
 local t0 = 0
 local plan = if has("shake") or has("hill") then {} else { { 0.9, "steer", 1 }, { 1.9, "steer", -1 }, { 3.0, "jump", true } }
 local from = if has("long") then 5 else 0 -- сколько ехать до съёмки: снег успевает лечь
-World.weather("blizzard") -- пока не снимаем, метёт: снег успевает лечь
+if SKY == "clear" and home == 1 then World.weather("blizzard") end -- пока не снимаем, метёт: снег успевает лечь
 for i = 1, math.floor(from * FPS) do wipe(s.d, s.d + 600) press = { steer = 0 } step(false) if i % 20 == 0 then task.wait() end end
-if not has("storm") then World.weather("clear") end
+World.weather(SKY)
 wipe(s.d, s.d + 900) bare()
 local total = if has("short") then 4.6 else 6.4
 for i = 1, math.floor(total * FPS) do

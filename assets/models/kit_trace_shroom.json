@@ -3,7 +3,7 @@
  "kit": true,
  "look": "kit_shroom",
  "assetId": 88565350811672,
- "mark": "ac00dc2c223b",
+ "mark": "4635ec2ef840",
  "slots": {
   "Vio": "#8F55FF",
   "VioL": "#C9A0FF",
@@ -143,9 +143,9 @@
   },
   "tr7_claw": {
    "size": [
-    1.37,
+    1.55,
     0.2,
-    2.03
+    2.04
    ],
    "nodes": {
     "Body": [
@@ -154,7 +154,7 @@
      0.0
     ]
    },
-   "tris": 375
+   "tris": 244
   },
   "tr7_pad": {
    "size": [

@@ -83,8 +83,9 @@ def make(name):
         if area(P) < 0: P = P[::-1]
         P = np.array(P, float); c = P.mean(0); n = len(P); r = np.random.default_rng(abs(seed) + 5); w = 1 + M.jit * r.uniform(-1, 1, n)
         d = P - c; L = np.linalg.norm(d, axis=1, keepdims=True); d = d / L
-        R = [[A(*(P[j] + d[j] * rim * k * (w[j] if k > .5 else 1)), h * z * (w[j] if z else 1)) for j in range(n)] for k, z in M.edge] + [[A(*(P[j] - d[j] * min(.08, L.min() * .3)), low) for j in range(n)]]
-        for i, col in enumerate(M.cols):
+        E, C = (M.edge, M.cols) if name != 'space' or rim > .18 else (((.8, 0), (.44, .8), (.2, .1)), ('Rock', 'RockL', 'Navy'))  # у мелких пальцев кольцо одно
+        R = [[A(*(P[j] + d[j] * rim * k * (w[j] if k > .5 else 1)), h * z * (w[j] if z else 1)) for j in range(n)] for k, z in E] + [[A(*(P[j] - d[j] * min(.08, L.min() * .3)), low) for j in range(n)]]
+        for i, col in enumerate(C):
             for j in range(n): k = (j + 1) % n; quad(m, R[i][j], R[i][k], R[i + 1][k], R[i + 1][j], col)
         flat(m, [(p[0], p[1]) for p in R[-1]], M.floor, low, 'pit')
         for j in range(n if M.seam else 0): k = (j + 1) % n; M.seam(m, P[j], P[k], unit(A(*(d[j] + d[k])))[:2], rim, h, r)
@@ -145,9 +146,12 @@ def shapes(K, S, p):
         for s in (1, -1): pit(m, [(s * x, y) for x, y in ((.1, -.86), (.3, -.92), (.55, -.4), (.62, .2), (.5, .66), (.24, .74), (.12, .2))], .22, .2, 4 + s, 1)
     @add('claw')
     def _(m):
-        toe = lambda a, l, w, x=0, y=.18: [(x + u * math.cos(a) - v * math.sin(a), y + u * math.sin(a) + v * math.cos(a)) for u, v in ((-w, -.12), (-w * .9, -l * .6), (0, -l), (w * .9, -l * .6), (w, -.12), (0, .12))]
-        for a, l, w in ((0, 1.22, .15), (.66, 1.02, .14), (-.66, 1.02, .14), (math.pi, .62, .12)): pit(m, toe(a, l, w), .16, .15, int(20 + a * 5), 0)
-        pit(m, oval(0, .18, .26, .26, 7), .14, .12, 8, 2)
+        # один контур на всю лапу: четыре отдельных пальца в середине слипались в кашу
+        P = []; T = ((-.7, 1.02), (0, 1.22), (.7, 1.02), (math.pi, .66)); at = lambda a, l, s=0: (l * math.sin(a) + s * math.cos(a), .18 - l * math.cos(a) + s * math.sin(a))
+        for i, (a, l) in enumerate(T):
+            P += [at(a, l * .55, -.17), at(a, l * .88, -.1), at(a, l), at(a, l * .88, .1), at(a, l * .55, .17)]
+            b = T[(i + 1) % 4][0] + (TAU if i == 3 else 0); P.append(at((a + b) / 2, .3 if abs(b - a) < 1 else .24))
+        pit(m, P, .16, .13, 21, 2)
     @add('pad')
     def _(m):
         pit(m, oval(0, 0, .8, .86, 12), .24, .26, 9, 4)

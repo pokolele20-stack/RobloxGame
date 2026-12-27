@@ -366,6 +366,8 @@ local function arrive()
 	TrackView.clear()
 	HillView.clear()
 	World.zone(1)
+	Trace.clear() -- дорога кончилась за белым облаком
+	Frost.clear()
 	finale = IntroHome.new({ party = party, who = old.who, dress = dress, nest = Camp.hearth((Env.player:GetAttribute("Plot") :: number?) or 1) })
 	IntroFall.destroy(old)
 end
@@ -394,6 +396,10 @@ function RunView.hurry()
 		finale.t = math.max(finale.t, finale.roll + finale.set)
 	end
 end
+-- Снег на телах. calm: на санях не играет никакая сцена.
+local function frost(dt: number, s: Sim.State, calm: boolean)
+	Frost.update(dt, s, party, me and (me :: any).d or PairView.mate() and (PairView.mate() :: any).d, PairView.friend(), calm)
+end
 local function act(dt: number)
 	local s = sim :: Sim.State
 	local over
@@ -407,6 +413,12 @@ local function act(dt: number)
 		Screen.nudge(finale.idle > 1.2)
 		over = IntroFall.step(finale, dt)
 		TrackView.update(s.d, s.t, dt, s, party.front)
+		if s.d < IntroFall.LIP then
+			Trace.update(dt, party, 1, false)
+		else
+			Trace.fade(dt)
+		end
+		frost(dt, s, false)
 		Screen.white(IntroFall.white)
 		if over then
 			arrive()
@@ -1219,6 +1231,8 @@ function RunView.update(dt: number)
 			Hud.skip(Rescue.canSkip())
 		end
 		PairView.step(dt, s, party, phase, nil)
+		Trace.fade(dt)
+		frost(dt, s, false)
 		drive(dt, s)
 		ridden(Vector3.zero)
 		if not go then
@@ -1479,7 +1493,7 @@ function RunView.update(dt: number)
 	Teach.update(real, s, phase == "ride" and not glide and not s.caught, PairView.active and not PairView.drive, party.front)
 	Hud.bail(canBail(s))
 	Trace.update(dt, party, s.zone, s.air)
-	Frost.update(dt, s, party, me and me.d or PairView.mate() and (PairView.mate() :: any).d, PairView.friend(), phase == "ride" and not Guard.halt and PairView.still())
+	frost(dt, s, phase == "ride" and not Guard.halt and PairView.still())
 	camera(dt, s)
 	if phase == "caught" and asked >= 0 then
 		Rescue.tease(real, clock - asked)

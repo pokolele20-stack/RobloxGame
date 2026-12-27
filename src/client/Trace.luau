@@ -36,7 +36,7 @@ local RUN: { [string]: { number } } = {
 -- Кто чем ступает, остальные лапой.
 local FOOT: { [string]: string } = {
 	snow_markhor = "hoof", spirit_stag = "hoof", lava_babirusa = "hoof", celestial_qilin = "hoof",
-	dune_secretary = "claw", moss_shoebill = "claw", magma_therizino = "claw", inferno_dragon = "claw", nebula_quetzal = "claw", phoenix = "claw", sand_moloch = "claw", crystal_dimetrodon = "claw", leaf_pangolin = "claw", prism_mantis = "claw", crystal_dragon = "claw",
+	dune_secretary = "claw", moss_shoebill = "claw", magma_therizino = "claw", inferno_dragon = "claw", nebula_quetzal = "claw", phoenix = "claw", leaf_pangolin = "claw", prism_mantis = "claw", crystal_dragon = "claw",
 	frost_mammoth = "pad", grove_tortoise = "pad", candy_baku = "pad", toxic_hydra = "pad", void_tarasque = "pad",
 	candy_kraken = "tent", yeti_king = "foot", forest_leshy = "foot",
 }
@@ -235,6 +235,9 @@ local function print(foot: Foot): boolean
 		return true
 	end
 	local zone = zoneAt(p0)
+	if shape == "tent" then -- по дороге шлёпает не кончик, а весь изгиб щупальца
+		s = { s[1], s[2], s[3], 0.09 * rig.height / rig.scale, 0.2 * rig.height / rig.scale }
+	end
 	local scale = sized(rig, s, `tr{zone}_{shape}`)
 	-- Свой свежий след под новым убирается: два рядом слипались в кашу.
 	local mine = recent[rig]
@@ -296,7 +299,7 @@ end
 local function lift(side: Side)
 	if side.on then
 		if side.last and (side.last - side.from).Magnitude > 0.5 then
-			settle(side, side.last, 0, side.bank)
+			settle(side, side.last - V3(0, 0.5, 0), 0, side.bank) -- концом уходит в дорогу, а не обрубком
 		end
 		for _, name in { "rut", "grow", "taper" } do
 			local p = pools["live_" .. name]
@@ -388,6 +391,14 @@ local function melt(p: Pool, flat: boolean)
 	end
 end
 
+local function age()
+	for key, p in pools do
+		if not string.find(key, "live_", 1, true) then
+			melt(p, key == "rut" or key == "skid" or key == "grow" or key == "taper")
+		end
+	end
+end
+
 local function preload(zone: number)
 	for _, shape in SHAPES do
 		Rig.warm(`tr{zone}_{shape}`)
@@ -476,9 +487,10 @@ function Trace.update(dt: number, party: any, zone: number, jump: boolean)
 		end
 		if not ground or up > (if jump then NEAR else GAP) then
 			-- Гребень: полоз приподнят, но не взлетел. Колея рвётся, в разрыве снежная пыль.
-			if side.on and ground and not jump and dust and powder then
-				(dust :: BasePart).CFrame = CFrame.new(ground + V3(0, 0.4, 0))
-				(powder :: ParticleEmitter):Emit(5)
+			if side.on and ground and not jump then
+				local d, e = dust :: BasePart, powder :: ParticleEmitter
+				d.CFrame = CFrame.new(ground + V3(0, 0.4, 0))
+				e:Emit(5)
 			end
 			lift(side)
 			continue
@@ -497,8 +509,8 @@ function Trace.update(dt: number, party: any, zone: number, jump: boolean)
 	else
 		if high > 0.2 and high < 5 then
 			local at = frame * V3(0, 0, 0.8)
-			local ground, nose = onto(at), onto(frame * V3(0, 0, -3))
-			if ground and nose then
+			local ground, nose, tail = onto(at), onto(frame * V3(0, 0, -3)), onto(frame * V3(0, 0, 4.6))
+			if ground and nose and tail and math.abs((nose.Y + tail.Y) / 2 - ground.Y) < 0.15 then -- на изломе склона вмятина повисла бы
 				local p = pools.dent
 				lay(p, take(p, "dent", zoneAt(ground)), CFrame.lookAt(ground, nose), Vector3.one)
 			end
@@ -514,11 +526,20 @@ function Trace.update(dt: number, party: any, zone: number, jump: boolean)
 			foot.wait -= dt
 		end
 	end
-	for key, p in pools do
-		if not string.find(key, "live_", 1, true) then
-			melt(p, key == "rut" or key == "skid" or key == "grow" or key == "taper")
-		end
+	age()
+end
+-- Сани ведёт сцена: новых следов нет, старые пропадают как обычно.
+function Trace.fade(dt: number)
+	if not Trace.on then
+		return
 	end
+	clock += dt
+	turn += 1
+	table.clear(due)
+	for _, side in sides do
+		lift(side)
+	end
+	age()
 end
 
 function Trace.clear()

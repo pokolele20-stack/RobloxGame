@@ -3,7 +3,7 @@
  "kit": true,
  "look": "kit_candy",
  "assetId": 105295295573112,
- "mark": "08fe8504e5ef",
+ "mark": "149c308e2799",
  "slots": {
   "Cream": "#FFF6E4",
   "Choc": "#7B4030",
@@ -137,7 +137,7 @@
   },
   "tr5_claw": {
    "size": [
-    1.41,
+    1.51,
     0.23,
     2.1
    ],
@@ -148,7 +148,7 @@
      0.0
     ]
    },
-   "tris": 319
+   "tris": 264
   },
   "tr5_pad": {
    "size": [

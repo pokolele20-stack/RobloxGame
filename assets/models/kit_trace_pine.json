@@ -3,7 +3,7 @@
  "kit": true,
  "look": "kit_pine",
  "assetId": 111952672907029,
- "mark": "5d053a39bb47",
+ "mark": "74d7899529cf",
  "slots": {
   "Pine": "#1E7F5A",
   "PineD": "#0E4748",
@@ -138,9 +138,9 @@
   },
   "tr2_claw": {
    "size": [
-    1.53,
+    1.76,
     0.3,
-    2.31
+    2.35
    ],
    "nodes": {
     "Body": [
@@ -149,7 +149,7 @@
      0.0
     ]
    },
-   "tris": 401
+   "tris": 309
   },
   "tr2_pad": {
    "size": [
