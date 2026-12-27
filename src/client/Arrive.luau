@@ -269,7 +269,8 @@ function Arrive.view(mine: CFrame, fov: number, slow: boolean?): (CFrame, number
 	end
 	local keys = scene.keys
 	local d, x, y = along(keys, t, 2)
-	local ld, lx, ly, lens = along(keys, t, 5)
+	-- Каюр под конец поднимает глаза на дорогу. Пассажиру вперёд не надо: он провожает хранителя взглядом до самой дороги позади саней.
+	local ld, lx, ly, lens = along(keys, if slow then math.min(t, scene.back) else t, 5)
 	local eye = Path.frame(c.origin + d, c.side * x, y).Position
 	local aim = Path.frame(c.origin + ld, c.side * lx, ly).Position - eye
 	local look = mine.LookVector
@@ -278,8 +279,8 @@ function Arrive.view(mine: CFrame, fov: number, slow: boolean?): (CFrame, number
 	local turn = (yaw1 - yaw0 + pi) % (2 * pi) - pi
 	if twist then
 		turn += math.round((twist - turn) / (2 * pi)) * 2 * pi
-	elseif math.abs(turn) > 2 and turn * c.side > 0 then
-		turn -= c.side * 2 * pi -- через сторону чуда
+	elseif math.abs(turn) > 2 and turn * c.side < 0 then
+		turn += c.side * 2 * pi -- пассажир оборачивается через сторону чуда, а не через пустое поле
 	end
 	twist = turn
 	local p0, p1 = math.asin(clamp(look.Y, -1, 1)), math.atan2(aim.Y, V3(aim.X, 0, aim.Z).Magnitude)

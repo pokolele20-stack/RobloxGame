@@ -1,4 +1,4 @@
--- Въезд в мир движением: SCENE=arrive STEP=2 strip.sh arrive_<мир>[_again][_x18][_two][_phone][_f24][_f60][_tap<секунд>][_was][_long]. Глазами друга: _pal.
+-- Въезд в мир движением: SCENE=arrive STEP=2 strip.sh arrive_<мир>[_again][_x18][_two][_phone][_f24][_f60][_tap<секунд>][_was][_len<с>][_skip<с>: сколько не снимать]. Глазами друга: _pal.
 -- again: у ворот игрок уже бывал. tap: нажал через столько секунд после ворот. was: прежний въезд. side: дальше едем вдоль обочины.
 local arg = string.split("--ARG", "_")
 local has = function(x) return table.find(arg, x) ~= nil end
@@ -8,6 +8,7 @@ local PairView, Guard, Way, Sim, Controls = mod("PairView"), mod("Guard"), mod("
 local okA, Arrive = pcall(mod, "Arrive")
 if not okA then Arrive = nil end
 if has("was") and Arrive then Arrive.OFF = true end
+if has("was") then pcall(function() mod("Roadside").OFF = true end) end
 FPS = num("f") or 30
 if has("phone") then env.view = Vector2.new(844, 390) end
 local s
@@ -76,16 +77,19 @@ local function go(drive, rec)
 	RunView.begin(false, num("seed") or 977, stats, nil, nil, world - 1, world, nil, nil, if two then { drive = drive, id = 22, name = "Olaf", team = me.attrs.Team, sled = "sled_husky" } else nil)
 	if two then for i = 1, 0.2 * FPS do step() end PairView.go(1) end
 	for i = 1, 14 * FPS do step() if i % 12 == 0 then task.wait() end if s.t > 0 then break end end
+	if two then PairView.reel.real = nil end -- лента помнит прежнее место саней
 	s.d, s.lead, s.v, s.x, s.lane, s.ghost = start - 700, 60, stats.cruise, x, math.sign(x), 99
 	for i = 1, 60 * FPS do
+		s.lead = 60 -- прежний хранитель не наезжает в объектив пассажира
 		step()
 		if i % 12 == 0 then task.wait() end
 		if s.d > start - 100 then break end
+		if i == 60 * FPS then error(`до ворот не доехали: d {s.d}, лента {feed and #feed}, сыграно {played}`) end
 	end
 	for i = 1, (num("len") or 8) * FPS do
 		if not mark and s.zone == world then mark = clock end
 		if num("tap") and mark and clock - mark >= num("tap") and not _G.tapped then _G.tapped = true Controls.tap = true end
-		step(rec)
+		step(rec and i > (num("skip") or 0) * FPS)
 		if i % 12 == 0 then task.wait() end
 	end
 end
@@ -93,7 +97,7 @@ if has("pal") then
 	go(true, false)
 	for i = 1, FPS do step() end
 	feed, wire = wire, {}
-	RunView.leave() task.wait(1)
+	RunView.leave() task.wait(2.5) -- итог и затемнение идут по настоящим часам
 end
 go(has("two") or not two, true)
 return tapeOut()

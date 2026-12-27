@@ -284,8 +284,10 @@ local waiting: Skit? = nil
 local whose = 0 -- для какого мира выбрана
 local function plan(s: Sim.State)
 	local zone = Zones.indexAt(s.d + AHEAD[1])
-	local skit = if whose == zone and waiting then waiting else pick(zone, s.t)
-	whose = zone
+	if whose ~= zone then
+		whose, waiting = zone, nil -- выбранная для прежнего мира сюда не переходит
+	end
+	local skit = waiting or pick(zone, s.t)
 	if not skit then
 		return
 	end
@@ -295,6 +297,9 @@ local function plan(s: Sim.State)
 		return
 	end
 	local d = probe
+	if Zones.indexAt(d) ~= zone then -- за воротами уже другой мир и другие жители
+		return
+	end
 	probe += 12
 	if not fits(s, skit, d) then
 		return
