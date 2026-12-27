@@ -33,6 +33,8 @@ local Controls = require(script.Parent.Controls)
 local TrackView = require(script.Parent.TrackView)
 local State = require(script.Parent.State)
 local Ammo = require(script.Parent.Ammo)
+local Egg = require(script.Parent.EggRide)
+local Fate = require(script.Parent.EggFate)
 local Fx = require(script.Parent.Fx)
 local Sound = require(script.Parent.Sound)
 local Hud = require(script.Parent.Hud)
@@ -44,7 +46,7 @@ local sin, exp, pi, clamp = math.sin, math.exp, math.pi, math.clamp
 
 -- drive: за рулём я. reel: лента каюра. hits, heads: сколько раз попал пассажир.
 local PairView = { active = false, drive = false, reel = PairTape.new(), quit = nil :: (() -> ())? }
-export type Info = { run: any, drive: boolean, id: number, name: string, team: string?, sled: string? }
+export type Info = { run: any, drive: boolean, id: number, name: string, team: string?, sled: string?, egg: any }
 
 type Prey = { rig: Rig.Rig }
 type Shot = { thing: Ammo.Thing, spec: Ammo.Spec, from: Vector3, off: Vector3, wild: boolean, kind: number, t: number, time: number, spin: Vector3, v: Vector3?, last: Vector3 }
@@ -71,10 +73,12 @@ local shiver, cheer = -1, 0
 local facing, turnV = 0, 0 -- куда повёрнут пассажир: 0 назад, pi вперёд
 local at: { number }, speed: { number } = {}, {} -- поза на пружинах
 local yLag = 0
+local tossed = 1.3 -- насколько кочка подбрасывает его над санями
 local lurch, sway = Sway.body(), Sway.body() -- качка каюра и пассажира
 local slip: Sway.Slip? = nil -- пассажир за бортом
 local clock = 0
 local dodge = 0 -- 0..1: сани пойманы, пассажир сжался у спины каюра
+local hot = false -- друга ведёт EggRide
 
 local function ease(u: number): number
 	u = clamp(u, 0, 1)
@@ -118,7 +122,7 @@ end
 local sheet: Frame, safe: Frame = nil :: any, nil :: any
 local ring: Frame, inner: Frame, dot: Frame, mark: UIStroke
 local throwing: Ui.Button, off: Ui.Button
-local mitt: ImageLabel, bat: ImageLabel
+local mitt: ImageLabel, bat: ImageLabel, shown = nil :: any, nil :: any, "snow_mitt" -- что нарисовано на кнопке броска
 local waiting: TextLabel? = nil
 local leap: Ui.Button? = nil -- кнопка «прыгнуть»
 local offered = 0 -- когда она появилась
@@ -162,6 +166,15 @@ local function build()
 		end
 	end, { anchor = V2(0, 1), px = 24 })
 	off.frame.Name = "HopOff"
+end
+-- Кнопка друга: рукавица, а с горячим яйцом само яйцо.
+local function face()
+	local want = Egg.busy() and Egg.zone() or "snow_mitt"
+	if want ~= shown then
+		shown = want
+		mitt:Destroy()
+		mitt = Ui.sticker(throwing.frame, want, UDim2.fromScale(0.5, 0.46), UDim2.fromOffset(150, 150))
+	end
 end
 local function say(text: string?)
 	if waiting then
@@ -295,7 +308,8 @@ local function target(wild: boolean): Rig.Rig?
 	return if not wild then Guard.rig elseif p then p.rig else nil
 end
 -- button: с кнопки, целиться нечем: летит в середину зверя.
-function PairView.throw(button: boolean?)
+-- auto: кнопку держат с прошлого броска. Горячее яйцо так не поймать, нужно новое нажатие.
+function PairView.throw(button: boolean?, auto: boolean?)
 	local f = film
 	if Pan.on() then -- в сцене с глыбой та же кнопка бьёт сковородой
 		local kind = if PairView.drive then nil else Pan.press()
@@ -303,6 +317,8 @@ function PairView.throw(button: boolean?)
 			Teach.done("pan")
 			Net.Send("Pair.Bat", kind)
 		end
+		return
+	elseif Egg.busy() and not (PairView.active and not PairView.drive and not auto and not Egg.press()) then
 		return
 	elseif not PairView.active or PairView.drive or not pal or ready > 0 or toss or slip or Hop.on() or dodge > 0.1 or f and f.t < f.down + Film.SIT - 0.1 or started == 0 then
 		return
@@ -413,6 +429,7 @@ local function hook(rig: Rig.Rig?, kicks: boolean)
 			Hop.pose(rig, o)
 			Pan.guard(rig, o, foot)
 			Ammo.pose(rig, o, foot)
+			Fate.pose(rig, o, foot)
 			return nil
 		end
 	end
@@ -683,13 +700,14 @@ local function pose(dt: number, s: Sim.State, party: any, phase: string)
 		return
 	end
 	-- Разворот к дикому зверю и обратно, с подскоком.
-	local to = if prey and phase == "ride" and dodge < 0.1 then pi else 0
+	local to = if prey and phase == "ride" and dodge < 0.1 and not Egg.busy() then pi else 0
 	turnV += ((to - facing) * 81 - turnV * 15) * h
 	facing += turnV * h
 	local hop = 0.7 * sin(facing) ^ 2
 	-- На кочках и в прыжке тело отстаёт от саней.
 	yLag += (seat.Position.Y - yLag) * (1 - exp(-dt * 16))
-	local loose = clamp(yLag - seat.Position.Y, -0.45, 1.3)
+	tossed += clamp(Egg.loose() - tossed, -dt * 7, dt * 7)
+	local loose = clamp(yLag - seat.Position.Y, if Egg.busy() then -0.1 else -0.45, tossed) -- с яйцом в руках его поза сама держит вес
 	-- Рывок саней кидает его наружу, потом он качается обратно: чем сильнее, тем шире руки.
 	local roll = clamp(Sway.step(sway, dt, s.vx, 0.03, 8.5, 0.26), -0.6, 0.6)
 	local back = seat * A(0, pi, 0) * CFrame.new(0, -0.9 * dodge, 1.8 * dodge)
@@ -715,6 +733,17 @@ local function pose(dt: number, s: Sim.State, party: any, phase: string)
 			return
 		end
 		slip, sway.a, sway.v = nil, 0, 0
+	end
+	-- Горячее яйцо: руки и тело ведёт EggRide. Отпустил: дальше с той же позы.
+	Egg.crew(mate)
+	Egg.sit(dt, s, party, root)
+	if (phase == "ride" and dodge < 0.1 or Egg.clings()) and Egg.pal(d, dt, s, party, now, root) then
+		toss, shiver, hot = nil, -1, true
+		return
+	elseif hot then
+		hot = false
+		at, speed = Egg.last() or at, {}
+		now = table.clone(at)
 	end
 	if not PairView.drive and aim and not prey then
 		-- Корпус и голова идут за прицелом.
@@ -751,8 +780,9 @@ end
 local function steer(dt: number, s: Sim.State, party: any, phase: string)
 	local r = mate
 	if r and not Hop.empty() then
+		local egg, way = Egg.glance()
 		local out = math.max(Sway.out(slip), Hop.glance())
-		Sway.driver(r, lurch, dt, s, party, { pose = if film and film.t < film.over then Film.driver(film) else Halt.driver(Guard.halt) or Pan.driver(), at = Halt.seat(Guard.halt), hug = dodge, cheer = cheer > 0, calm = phase == "won" or phase == "gate", back = out, side = if slip then slip.side else 1 })
+		Sway.driver(r, lurch, dt, s, party, { pose = if film and film.t < film.over then Film.driver(film) else Halt.driver(Guard.halt) or Pan.driver(), at = Halt.seat(Guard.halt), hug = dodge, cheer = cheer > 0 or Egg.joy(), calm = phase == "won" or phase == "gate", back = out, peek = if out > 0 then 0 else egg, side = if slip then slip.side elseif egg > 0 then way else 1 })
 	end
 end
 -- Сани рванули два раза подряд: друга выбросило за борт. side: с какой стороны.
@@ -767,7 +797,7 @@ end
 -- Снежок в руке: лепится за остаток паузы.
 local function hold(dt: number)
 	local d = pal
-	local up = d ~= nil and not slip and not Hop.on() and not Pan.on() and not (film and film.t < film.down + Film.SIT) and dodge < 0.1
+	local up = d ~= nil and not slip and not Egg.busy() and not Hop.on() and not Pan.on() and not (film and film.t < film.down + Film.SIT) and dodge < 0.1
 	local t = toss
 	if t and not t.gone and d and t.t >= Rules.WIND then
 		local hand = Move.hand(d.model)
@@ -895,14 +925,16 @@ function PairView.view(dt: number, s: Sim.State, party: any, phase: string): (CF
 		return nil, 0
 	end
 	local at, lensNow = shoulder(dt, s, party)
-	return arc(dt, s, party, Pan.view(dt, at, lensNow, s, party))
+	at, lensNow = Pan.view(dt, at, lensNow, s, party)
+	return arc(dt, s, party, Egg.view(dt, s, party, at, lensNow))
 end
 -- Каюр: обычная камера заезда, к которой подводит тот же пролёт.
 function PairView.back(dt: number, s: Sim.State, party: any, view: CFrame, fov: number): (CFrame, number)
 	if join and PairView.drive then
 		return arc(dt, s, party, view, fov)
 	elseif PairView.drive then
-		return Pan.back(dt, view, fov, s)
+		view, fov = Pan.back(dt, view, fov, s)
+		return Egg.view(dt, s, party, view, fov)
 	end
 	return view, fov
 end
@@ -928,7 +960,10 @@ function PairView.begin(new: Info, s: Sim.State, party: any)
 	Pan.begin((party.sled :: Rig.Rig).id)
 	Guard.center = not new.drive
 	TrackView.keep = not new.drive
-	yaw, join, fresh = 0, nil, true
+	yaw, join, fresh, hot = 0, nil, true, false
+	if new.egg then
+		Egg.begin(new.egg, new.drive, s, party)
+	end
 	sheet.Visible = not new.drive
 	ring.Visible, throwing.frame.Visible, off.frame.Visible = false, false, false
 	if not new.drive then
@@ -972,6 +1007,7 @@ function PairView.finish()
 		Ammo.gone(ball)
 		ball = nil
 	end
+	Egg.finish()
 	table.clear(shots)
 	table.clear(splats)
 	table.clear(bits)
@@ -988,6 +1024,15 @@ function PairView.finish()
 	UserInputService.MouseIconEnabled = true
 	Sway.hide(0)
 	park(false)
+end
+-- Горячее яйцо: события правил и ход времени в его сценах.
+function PairView.egg(kind: string, value: any, s: Sim.State, party: any)
+	if PairView.active then
+		Egg.event(kind, value, s, party)
+	end
+end
+function PairView.slow(): number
+	return if PairView.active then Egg.slow() else 1
 end
 function PairView.friend(): Double.Double?
 	return pal
@@ -1097,7 +1142,7 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 		end
 	end
 	local grabbed = phase == "caught" or phase == "waiting" or phase == "saved"
-	dodge += ((if grabbed then 1 else 0) - dodge) * (1 - exp(-dt * 9))
+	dodge += ((if grabbed and not Egg.clings() then 1 else 0) - dodge) * (1 - exp(-dt * 9))
 	if PairView.drive then
 		Sway.hide(1)
 	else
@@ -1109,6 +1154,7 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 	elseif Guard.prey and not Hop.on() then
 		Hit.over()
 	end
+	Egg.step(dt, s, party, phase == "ride" and not Hop.on())
 	steer(dt, s, party, phase)
 	Pan.after()
 	if not Dive.on() and (not Hop.on() or Hop.empty()) then -- в прыжке на хранителя друга ведёт сцена
@@ -1127,7 +1173,8 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 	if phase == "ride" and film == nil and Pan.waits() then
 		Teach.tip("pan", { act = "throw", pic = "s_pan" })
 	end
-	throwing.frame.Visible, ring.Visible = free or strike, free
+	throwing.frame.Visible, ring.Visible = free or strike, free and not Egg.busy()
+	face()
 	mitt.Visible, bat.Visible = not strike, strike
 	off.frame.Visible = film == nil and not Dive.on() and not Hop.on() and not Pan.on()
 	local device = Controls.device()
@@ -1147,7 +1194,7 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 	local p = aim or view / 2
 	aim = p
 	if held then
-		PairView.throw()
+		PairView.throw(nil, true)
 	end
 	local kind = pick(p, prey)
 	over = kind
@@ -1158,7 +1205,7 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 	(ring:GetChildren()[1] :: Frame).Size = inner.Size
 	mark.Color = if kind == 0 then Ui.WHITE elseif kind == 2 then C.red else C.yellow
 	dot.BackgroundColor3 = mark.Color
-	throwing.scale.Scale = 1 - 0.12 * ready / Rules.COOL
+	throwing.scale.Scale = 1 - 0.12 * ready / Rules.COOL + 0.14 * Egg.hot()
 end
 
 -- Глыба вернулась хранителю в морду: летит в брызги, а его шатает.
@@ -1224,6 +1271,7 @@ function PairView.init()
 	end)
 	Net.On("Pair.Thrown", PairView.thrown)
 	Net.On("Pair.Help", PairView.help)
+	Egg.init()
 end
 
 return PairView

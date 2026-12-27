@@ -75,6 +75,14 @@ local function busy(s: any, a: number, b: number): number?
 	if hill then
 		return hill.to + 41
 	end
+	-- Горячее яйцо выбрало дорогу первым: глыба ждёт, пока его довезут.
+	local egg = s.egg3at or s.egg3 and s.egg3.spec
+	if egg and b > egg.at - 60 then
+		local stop = egg.goal + s.stats.cruise * 7
+		if a < stop then
+			return stop
+		end
+	end
 	for _, w in Track.wildOf(s.seed) do
 		local stop = w.d + Balance.paceAt(w.d) * 9
 		if w.pet ~= "" and b > w.d - 120 and a < stop then

@@ -20,11 +20,12 @@ local P = require(script.Parent.Profile)
 local Push = require(script.Parent.Push)
 local Runs = require(script.Parent.Runs)
 local Duels = require(script.Parent.Duels)
+local HotEgg = require(script.Parent.HotEgg)
 
 local T = Net.T
 local Pairs = {}
 
-type Pair = { driver: Player, guest: Player, built: number, ready: { [Player]: boolean }, on: boolean, hits: number, heads: number, last: number, saved: boolean, gone: boolean, foe: number } -- gone: уже не в санях, и ему заплачено. foe: на какую глыбу он уже ответил
+type Pair = { driver: Player, guest: Player, built: number, ready: { [Player]: boolean }, on: boolean, hits: number, heads: number, last: number, saved: boolean, gone: boolean, egg: any, caught: number, given: boolean, foe: number } -- egg, caught, given: горячее яйцо (HotEgg). gone: уже не в санях, и ему заплачено. foe: на какую глыбу он уже ответил
 local FILM = 14 -- через столько после прыжка пассажир свободен, даже если его экран об этом не сказал
 local pairs: { [Player]: Pair } = {} -- по каюру и по пассажиру
 
@@ -41,14 +42,15 @@ function Pairs.begin(driver: Player, guest: Player, world: number): boolean
 	if not r.ok then
 		return false
 	end
-	local pair: Pair = { driver = driver, guest = guest, built = Runs.now(), ready = {}, on = false, hits = 0, heads = 0, last = 0, saved = false, gone = false, foe = 0 }
+	local pair: Pair = { driver = driver, guest = guest, built = Runs.now(), ready = {}, on = false, hits = 0, heads = 0, last = 0, saved = false, gone = false, egg = nil, caught = 0, given = false, foe = 0 }
+	local egg = HotEgg.offer(pair, r.data)
 	pairs[driver], pairs[guest] = pair, pair
 	Runs.held[guest] = true
 	guest:SetAttribute("Running", true)
 	guest:SetAttribute("Rides", Duels.id(driver))
 	driver:SetAttribute("Pal", Duels.id(guest))
-	Push("Pair.Start"):Fire(driver, { run = r.data, drive = true, id = Duels.id(guest), name = guest.DisplayName })
-	Push("Pair.Start"):Fire(guest, { run = r.data, drive = false, id = Duels.id(driver), name = driver.DisplayName, team = driver:GetAttribute("Team"), sled = driver:GetAttribute("Sled") })
+	Push("Pair.Start"):Fire(driver, { run = r.data, drive = true, id = Duels.id(guest), name = guest.DisplayName, egg = egg })
+	Push("Pair.Start"):Fire(guest, { run = r.data, drive = false, id = Duels.id(driver), name = driver.DisplayName, team = driver:GetAttribute("Team"), sled = driver:GetAttribute("Sled"), egg = egg })
 	return true
 end
 
@@ -91,7 +93,7 @@ local function closed(driver: Player, run: any)
 		pay(pair, run.sim)
 	end
 end
--- Друга в санях нет: глыб больше не кидают.
+-- Друга в санях нет: глыб больше не кидают, яйцо держать некому.
 local function alone(driver: Player)
 	if Runs.help(driver, Foe.ALONE) then
 		Push("Pair.Help"):Fire(driver, Foe.ALONE)
@@ -157,7 +159,7 @@ end
 
 function Pairs.Init()
 	Duels.ride = Pairs.begin
-	for _, name in { "Pair.Start", "Pair.Go", "Pair.Tape", "Pair.Thrown", "Pair.Help", "Pair.Called", "Pair.Off", "Pair.End", "Pair.Save" } do
+	for _, name in { "Pair.Start", "Pair.Go", "Pair.Tape", "Pair.Thrown", "Pair.Help", "Pair.Called", "Pair.Off", "Pair.End", "Pair.Save", "Pair.Pet" } do
 		Push(name)
 	end
 	Runs.Closed:Connect(closed)
@@ -188,6 +190,9 @@ function Pairs.Init()
 			local pair = pairs[player]
 			if Runs.feed(player, part, b) and pair and pair.driver == player then
 				Push("Pair.Tape"):Fire(pair.guest, part, b)
+				if not pair.gone then
+					HotEgg.check(pair)
+				end
 			end
 		end,
 	})
@@ -208,6 +213,10 @@ function Pairs.Init()
 		handler = function(player: Player, kind: number)
 			local pair = pairs[player]
 			local now = Runs.now()
+			local s = pair and Runs.sim(pair.driver)
+			if s and s.egg3 and s.egg3.mode ~= "roll" then
+				return -- руки заняты яйцом
+			end
 			if not pair or pair.guest ~= player or pair.gone or now - pair.last < Rules.COOL * 0.6 or not Runs.help(pair.driver, kind) then
 				return
 			end
@@ -215,6 +224,17 @@ function Pairs.Init()
 			pair.hits += 1
 			pair.heads += if kind == 2 then 1 else 0
 			Push("Pair.Help"):Fire(pair.driver, kind)
+		end,
+	})
+	-- Горячее яйцо подлетело: друг поймал его или упустил.
+	Net.Listen("Pair.Egg", {
+		rate = { burst = 3, perSecond = 1 },
+		args = { T.boolean },
+		handler = function(player: Player, ok: boolean)
+			local pair = pairs[player]
+			if pair and pair.guest == player and not pair.gone then
+				HotEgg.hand(pair, ok)
+			end
 		end,
 	})
 	-- Отбил глыбу: 7 вбок, 8 в морду. Она должна лететь и у сервера, на каждую верим одному ответу. Вовремя ли он дошёл, решает лента каюра.

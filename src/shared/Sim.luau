@@ -8,11 +8,12 @@ local Pieces = require(script.Parent.Pieces)
 local PetData = require(script.Parent.PetData)
 local Strike = require(script.Parent.Strike)
 local Hills = require(script.Parent.Hills)
+local Egg3 = require(script.Parent.Egg3)
 local Foe = require(script.Parent.Foe)
 local Lesson = require(script.Parent.Lesson)
 
 -- revive и gift тоже ввод: спасение после поимки и полная шкала рывка в уроке. Сервер проигрывает заезд по тем же нажатиям.
--- help: куда попал снежок пассажира (Pair): 1 в хранителя, 2 ему в морду, 3 в дикого зверя. 4: пассажир сам прыгнул на хранителя. 7, 8: отбил глыбу вбок или точно в морду, 9: пассажира больше нет (Foe).
+-- help: куда попал снежок пассажира (Pair): 1 в хранителя, 2 ему в морду, 3 в дикого зверя. 4: пассажир сам прыгнул на хранителя. 5 и 6: поймал горячее яйцо или упустил (Egg3). 7, 8: отбил глыбу вбок или точно в морду, 9: пассажира больше нет (Foe).
 -- quit: каюр спрыгнул с саней, заезд окончен.
 -- steer: перескочить на полосу влево (-1) или вправо (1), duck: пригнуться, в прыжке это быстро вниз.
 export type Input = { steer: number, duck: boolean?, jump: boolean, nitro: boolean, revive: boolean?, gift: boolean?, help: number?, quit: boolean? }
@@ -36,6 +37,7 @@ export type State = {
 	giant: Strike.Live?, giantNext: number, grace: number, -- кто сейчас бьёт и кто следующий. 0: великанов в этом заезде нет. grace: сколько ещё после удара хранитель не ловит
 	cue: { [number]: number }, live: { Track.Item }, vine: number, low: boolean, -- когда какое препятствие проснулось, какие сейчас живут, сколько ещё держит лоза, невесомость
 	aid: number, dazed: number, -- на сколько хранитель ещё отстанет от снежков пассажира и сколько из них уже попало
+	egg3: Egg3.Egg?, egg3at: Egg3.Spec?, hatched: Egg3.Spec?, -- горячее яйцо: что с ним сейчас, где оно ждёт на трассе и довезли ли
 	foe: Foe.Foe?, foeAt: number?, foeSet: boolean, foeId: number, -- глыба хранителя: какая летит, где следующая (nil: едут не вдвоём), выбрано ли место
 	learn: { [string]: number }, learned: { [string]: number }, lesson: Lesson.Lesson?, plans: { Lesson.Plan }, scout: number, mild: boolean, -- уроки (Lesson): чего игрок не знает и сколько раз показано, что изменилось за заезд, какой идёт, какие впереди, докуда просмотрена трасса; лоза урока не тормозит
 	tamed: { [number]: boolean }, taken: { [number]: boolean }, near: { [number]: boolean }, chunks: { [number]: { Track.Item } },
@@ -202,7 +204,7 @@ function S.school(s: State, events: { Event })
 			return s.learn[id] ~= nil and not (s.lesson and s.lesson.id == id)
 		end, math.max(s.d + 60, if last then last.to elseif s.lesson then s.lesson.to else 0))
 		s.scout += 1
-		if plan and not Foe.holds(s, plan) then
+		if plan and not Foe.holds(s, plan) and not Egg3.over(s, Lesson.room(plan)) then
 			table.insert(s.plans, plan)
 			if plan.id ~= "hill" then
 				local a, b = Lesson.room(plan)
@@ -220,7 +222,7 @@ function S.school(s: State, events: { Event })
 	local plan = s.plans[1]
 	if not l and plan and s.d > plan.from - math.max(s.v, s.stats.cruise * 0.9) * Lesson.LEAD then
 		table.remove(s.plans, 1)
-		if not s.giant and not s.wild and not s.foe then
+		if not s.giant and not s.wild and not s.foe and not s.egg3 then
 			S.teach(s, plan, events)
 		end
 	elseif l then
@@ -308,6 +310,7 @@ function S.step(s: State, dt: number, input: Input): { Event }
 	if input.help then
 		S.help(s, input.help, events)
 	end
+	Egg3.tie(s, input)
 	s.t += dt
 	s.ghost = math.max(0, s.ghost - dt)
 	s.held = math.max(0, s.held - dt)
@@ -470,6 +473,7 @@ function S.step(s: State, dt: number, input: Input): { Event }
 		s.done, s.ended = true, s.d
 		table.insert(events, { kind = "gate", value = s.zone + 1 })
 	end
+	Egg3.step(s, dt, events, S.clear)
 	local zone = Zones.indexAt(s.d)
 	if zone ~= s.zone then
 		s.zone = zone
@@ -499,7 +503,7 @@ function S.turn(s: State, way: number, events: { Event }, blown: boolean?)
 	local quick = s.t - s.leftAt < S.SWERVE[1]
 	s.left, s.leftAt, s.lane = s.lane * LANE, s.t, lane
 	table.insert(events, { kind = "lane", value = way })
-	if quick and s.t >= s.swerve and not s.air then
+	if quick and s.t >= s.swerve and not s.air and not s.egg3 then
 		s.swerve = s.t + S.SWERVE[2]
 		table.insert(events, { kind = "swerve", value = -way })
 	end
@@ -529,9 +533,17 @@ function S.help(s: State, kind: number, events: { Event })
 			s.wild.meter = math.min(1, s.wild.meter + S.TEASE)
 		end
 	elseif kind > 4 then
-		Foe.answer(s, kind)
+		if kind <= Egg3.DROP then
+			Egg3.hand(s, kind, events)
+		else
+			if kind == Foe.ALONE then
+				Egg3.hand(s, Egg3.DROP, events) -- держать яйцо тоже некому
+			end
+			Foe.answer(s, kind)
+		end
 		return
 	elseif kind == 4 then
+		Egg3.hand(s, Egg3.DROP, events)
 		Foe.answer(s, Foe.ALONE)
 		s.aid += S.AID[4]
 		table.insert(events, { kind = "leap" })
@@ -649,7 +661,7 @@ function S.strike(s: State, dt: number, before: number, events: { Event })
 		-- Очень быстрым саням место удара длиннее расчищенного.
 		S.clear(s, S.giantRoom(s, live), "gifts")
 		table.insert(events, { kind = "giant", value = spot.id })
-		if not s.lesson then
+		if not s.lesson and not s.egg3 then
 			S.teach(s, { id = "giant", from = -1, to = -1 }, events)
 		end
 		return

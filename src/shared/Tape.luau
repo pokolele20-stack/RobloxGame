@@ -33,7 +33,7 @@ function Tape.read(b: buffer, i: number): (number?, Sim.Input)
 		help = if wide then side // 3 elseif who == LEAP then 4 elseif who > 0 and who < OFF then who // HELP else nil,
 		quit = who == QUIT,
 	}
-	return if long < 1 or long > LONGEST or who > QUIT and not wide or wide and (side < 7 * 3 or side > 9 * 3 + 2) then nil else long * TICK, input
+	return if long < 1 or long > LONGEST or who > QUIT and not wide or wide and (side < 5 * 3 or side > 9 * 3 + 2) then nil else long * TICK, input
 end
 
 -- Записывает кадр и отдаёт его уже округлённым. real: сколько он длился по часам, dt: сколько прошло в игре.
