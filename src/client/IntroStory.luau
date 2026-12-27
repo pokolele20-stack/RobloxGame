@@ -337,7 +337,7 @@ local HERO_G = 90
 export type Cast = { yeti: Rig.Rig, hero: any, egg: any, ball: Rig.Rig, dress: any, reel: any, folder: Folder, bits: { any }, prints: { any }, snow: { Rig.Rig }, drop: BasePart, icicle: Model, wide: number, touch: { Vector3 }? }
 
 local HOLD, grips, PAW = Heist.HOLD, Heist.grips, Heist.SLEEP.HL :: CFrame
-local FLAKE = A(0.3, 0.6, 0.4)
+local FLAKE = A(-0.15, 0.6, 0.35)
 local CAUGHT = 0.12 -- поймал яйцо на лету
 local CRUSH = -10.05 -- ком рассыпался в лапе
 local HATOFF, HATON = -8.42, -6.55
@@ -527,9 +527,9 @@ local function person(c: Cast, q: number, K: number, h: Heist.State?): CFrame
 	local tip: any = neck + (V3(0, -1.6, 0) + root.Rotation * V3(0.3, 0, 0.7)):Lerp(wind * long, flap) + V3(0, 0.5 * sin(q * 11) * flap, 0) + root.RightVector * (0.45 * sin(q * 8.3 + 1) * flap)
 	local hook = ease((q + 0.2) / 0.17) * (1 - ease((q - 0.03) / 0.08))
 	if hook > 0 then
-		tip = tip:Lerp((Kit.on(c.yeti, "FingersBR2", V3(0, -0.3, -1.4))).Position, hook)
+		tip = tip:Lerp((Kit.on(c.yeti, "FingersBR2", V3(0, 0.5, 3.3))).Position, hook)
 	end
-	Kit.wear(c.dress, d, tip, V3(0, 0.7 * flap * (1 - hook) - 0.25 * (1 - flap), 0), hat, 0.35 * flap * (1 - 0.6 * hook))
+	Kit.wear(c.dress, d, tip, V3(0, 0.7 * flap * (1 - hook) - 0.25 * (1 - flap), 0), hat, 0.35 * flap * (1 - 0.6 * hook), Vector3.yAxis:Lerp(Story.base(q).Rotation * V3(-0.6, 0.1, -0.8), ease(hook * 1.2)))
 	return root
 end
 -- Где было яйцо в руках в миг толчка: оттуда оно летит. Считается один раз.

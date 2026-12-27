@@ -1,4 +1,4 @@
--- Путь новичка на настоящем коде Main: path:1 — фильм и начало погони, path:2 — уроки до конца погони, path:3 — итог, лагерь, гнездо, вылупление, дорожка, path:4 — второй заезд и поимка.
+-- Путь новичка на настоящем коде Main: path:1 — начало игры и первые секунды погони, path:2 — уроки до пропасти, path:3 — падение йети, приезд, лагерь, гнездо, вылупление, дорожка, path:4 — второй заезд и поимка.
 -- Слова в запросе: phone — телефон 844×390, tablet — планшет 1024×768, ru — по-русски, night — полная луна снаружи.
 local arg = "--ARG"
 local part = tonumber(string.match(arg, "%d")) or 1
@@ -69,12 +69,11 @@ local function step(sec, live) for _ = 1, math.max(1, math.floor(sec * 30 + 0.5)
 if part == 1 then
 	pose("sit")
 	local at = 0
-	for _, want in { 0.6, 2.4, 3.3, 5.0, 6.3, 7.6, 8.9, 10.3, 11.3, 12.6, 13.4, 14.2, 14.45, 14.8, 15.5, 16.9 } do step(want - at) at = want snapshot("film" .. math.floor(want * 100)) end
+	for _, want in { 0.3, 2.2, 3.9, 5.5, 9, 13, 19, 23, 25, 27.8, 30, 32, 34.6, 37.6, 39, 41 } do while at < want do step(0.5) task.wait() at += 0.5 end snapshot("film" .. math.floor(want * 100)) end
 elseif part == 2 then
 	pose("sit")
 	mod("Intro").skip() mod("Intro").skip() step(1.4)
 	-- Урок: доска висит, игрок думает полсекунды, потом нажимает.
-	auto = false
 	local busy = false
 	for i = 1, 2400 do
 		_G.Step(1 / 30)
@@ -82,22 +81,22 @@ elseif part == 2 then
 		if s.d > 200 and Lessons.busy() ~= busy then
 			busy = not busy
 			if busy then
-				step(0.5) snapshot("lesson" .. math.floor(s.d))
-				if s.d < 400 then step(1.6) snapshot("lesson" .. math.floor(s.d)) auto = true elseif s.d < 800 then press.jump = true step(0.5) snapshot("hop") else press.nitro = true step(0.35) snapshot("mush") end
+				auto = false step(0.5) snapshot("lesson" .. math.floor(s.d))
+				if s.d < 800 then press.jump = true step(0.5) snapshot("hop") else press.nitro = true step(0.35) snapshot("mush") end
 				auto = s.d < 600 or s.d > 990
 			elseif s.d < 600 then step(0.6) snapshot("after") end
 		end
 		if s.d > 990 then auto = true end
 		if s.d > 1130 and n < 8 then snapshot("rage") end
 		if s.d > 1500 and n < 9 then snapshot("ramp") end
-		if s.done then break end
+		if s.d > mod("IntroFall").FROM - 5 then break end
 	end
 else
 	pose("sit")
 	if part == 3 then
 		mod("Intro").skip() mod("Intro").skip() step(1.4) auto = true
-		s.d = 1935
-		for _ = 1, 300 do if not RunView.active then break end _G.Step(1 / 30) task.wait(1 / 30) end
+		s.d = mod("IntroFall").FROM - 5
+		for i = 1, 900 do if not RunView.active then break end _G.Step(1 / 30) if i % 90 == 0 then snapshot("fall") task.wait() end end
 		assert(not RunView.active, "первая погоня не кончилась")
 		-- Сервер прислал новое состояние вместе с итогом.
 		local few, two = team({ "frost_jerboa:normal:0", "leaf_pangolin:normal:0" })
@@ -105,8 +104,7 @@ else
 		local o = { intro = true, speed = 60, rate = 1, coins = 100, runs = 1, hatched = 0, pets = few, team = two, index = {}, nests = { { egg = "egg_snow", at = now - 1 } }, settings = settings }
 		State.set(state(o)) pose("stand")
 		hrp.CFrame = State.campSpawn() * CFrame.new(0, HIP - 4 + 0.35, 0)
-		step(0.7, true) snapshot("result")
-		gui.Over:FindFirstChildWhichIsA("Frame"):ClearAllChildren() Hud.quiet(false) step(0.4) snapshot("camp")
+		step(0.7, true) snapshot("camp")
 		local Plots = require(Shared.Plots)
 		-- Камера Roblox: 12,5 студа за спиной, чуть выше.
 		local function follow(yaw, pitch, zoom)

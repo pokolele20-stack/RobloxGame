@@ -303,7 +303,7 @@ function Kit.dress(folder: Instance): Dress
 	return { hat = Rig.new("intro_hat", 1.45), cloth = cloth, tail = tail }
 end
 -- tip: где конец шарфа, sag: куда он прогибается посередине. hat: где шапка, без него на голове.
-function Kit.wear(w: Dress, d: Double.Double, tip: Vector3, sag: Vector3, hat: CFrame?, wave: number?)
+function Kit.wear(w: Dress, d: Double.Double, tip: Vector3, sag: Vector3, hat: CFrame?, wave: number?, face: Vector3?) -- face: куда лента повёрнута плашмя
 	local head = d.model:FindFirstChild("Head") :: BasePart
 	local at = head.CFrame
 	w.hat:place(hat or at * CF(0, head.Size.Y * 0.3, 0.04) * A(0.12, 0, 0.06))
@@ -323,7 +323,8 @@ function Kit.wear(w: Dress, d: Double.Double, tip: Vector3, sag: Vector3, hat: C
 		local a, b = spot((i - 1) / n), spot(i / n)
 		local long = max(0.05, (b - a).Magnitude)
 		part.Size = V3(1.05, 0.14, long * 1.12)
-		part.CFrame = CFrame.lookAt(a:Lerp(b, 0.5), b, if math.abs((b - a).Unit.Y) > 0.95 then Vector3.xAxis else Vector3.yAxis)
+		local up = face or Vector3.yAxis
+		part.CFrame = CFrame.lookAt(a:Lerp(b, 0.5), b, if math.abs((b - a).Unit:Dot(up.Unit)) > 0.95 then Vector3.xAxis else up)
 	end
 end
 

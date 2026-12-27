@@ -383,6 +383,7 @@ function Fall.step(self: Fall, dt: number): boolean
 				grab = tip(1):Lerp(grab, go) + V3(0, 0.7 * sin(pi * go), 0)
 			elseif which == 3 then
 				hands, feet = 1 - ease(self.since / 0.3), go * (0.3 + 0.7 * work[3])
+				grab = grab:Lerp(place * V3(0, 0.6, -1.6), ease(self.since / 0.24))
 			end
 			if hands > 0 then
 				holds.LH, holds.RH = { grab + left * 0.25, nil, nil, hands }, { grab - left * 0.35, nil, nil, hands }
