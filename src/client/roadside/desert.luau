@@ -17,7 +17,7 @@ end
 -- а там котёнок-мумия: сладко зевает и выпрыгивает навстречу саням. Фенеки ныряют в песок, наружу торчат одни уши.
 -- От хранителя котёнок прыгает обратно, крышка падает на место, и саркофаг тонет.
 local THUNK, RISE, OPEN, OUT = 0.3, 0.4, 0.86, 1.12
-local dig = { id = "dig", cast = { "arrive_fennec", "arrive_fennec", "arrive_mummy" }, tall = 3.1, aside = 37, quiet = { 1.45, -0.05 }, room = { 40, 40 }, broad = 30 }
+local dig = { id = "dig", cast = { "arrive_fennec", "arrive_fennec", "arrive_mummy" }, tall = 3.1, aside = 37, room = { 40, 40 }, broad = 30 }
 function dig.set(c: any)
 	c.turn = c.side * 2.4
 	for _, a in c.cast do
@@ -27,12 +27,12 @@ end
 function dig.pose(c: any, _dt: number)
 	local cat = c.cast[3]
 	local K = cat.k
-	if c.q < 0 and c.near < 2.2 * c.v then
+	if c.q < 0 and Roadside.due(OUT + 0.6) then
 		c.q = 0
 	end
 	local q = c.q
 	local far = Roadside.chase(c.d)
-	if q > OUT + 0.55 and not c.scare and (far < 46 or c.hunted and c.near < 0.62 * c.v) then
+	if q > OUT + 0.55 and not c.scare and Roadside.feared(c.d) then
 		c.scare = q
 	end
 	local y0 = if c.scare then q - c.scare else -1
@@ -175,7 +175,7 @@ end
 local JUGS = { { "JugA", -7.4, 5.2 }, { "JugB", 0, 6.4 }, { "JugC", 7.4, 4.6 } }
 local SHOW = { { -9, 1, 3 }, { 0.16, 2, 1 }, { 0.72, 3, 2 }, { 1.24, 2, 3 } } -- когда, в каком голова, в каком хвост
 local BITE = 1.62
-local jugs = { id = "jugs", cast = { "arrive_cobra" }, tall = 3.1, aside = 40, quiet = { 1.45, -0.05 }, room = { 40, 40 }, broad = 32 }
+local jugs = { id = "jugs", cast = { "arrive_cobra" }, tall = 3.1, aside = 40, room = { 40, 40 }, broad = 32 }
 function jugs.set(c: any)
 	local a = c.cast[1]
 	a.d, a.x, a.y, a.away = c.d, c.x, 0, 0
@@ -184,12 +184,12 @@ end
 function jugs.pose(c: any, dt: number)
 	local a = c.cast[1]
 	local K = a.k
-	if c.q < 0 and c.near < 2.5 * c.v then
+	if c.q < 0 and Roadside.due(BITE + 0.15) then
 		c.q = 0
 	end
 	local q = c.q
 	local far = Roadside.chase(c.d)
-	if q > BITE + 0.12 and not c.scare and (far < 46 or c.hunted and c.near < 0.62 * c.v) then
+	if q > BITE + 0.12 and not c.scare and Roadside.feared(c.d) then
 		c.scare = q
 	end
 	local z = if c.scare then q - c.scare else -1
@@ -279,7 +279,7 @@ end
 -- Верблюжонок распластался и держится всеми ногами; рядом с санями ковёр крутит петлю. Понравилось: встал и правит стоя.
 -- От хранителя ковёр сворачивается в рулон вместе с хозяином, наружу торчит голова.
 local SNIFF, TAKE, LOOP, STAND = 0.0, 0.26, 0.95, 1.65
-local carpet = { id = "carpet", cast = { "arrive_camel" }, tall = 3.4, aside = 33, broad = 22, quiet = { 1.45, -0.05 }, room = { 66, 80 } }
+local carpet = { id = "carpet", cast = { "arrive_camel" }, tall = 3.4, aside = 33, broad = 22, late = 0.6, room = { 66, 80 } }
 function carpet.set(c: any)
 	local a = c.cast[1]
 	a.d, a.x, a.run, a.y, a.high = c.d - 60, c.x, 0, 0, 0
@@ -293,7 +293,7 @@ function carpet.pose(c: any, dt: number)
 	end
 	local q = c.q
 	local far = Roadside.chase(a.d)
-	if q > STAND + 0.35 and not c.scare and (far < 50 or c.hunted and a.d - c.s.d < 0.8 * c.v) then
+	if q > STAND + 0.35 and not c.scare and Roadside.feared(a.d) then
 		c.scare = q
 	end
 	local z = if c.scare then q - c.scare else -1

@@ -35,10 +35,19 @@ do local old = _G.Mark _G.Mark = function(f, ids)
 end end
 local function step(rec)
 	if num("lead") then s.lead = math.min(s.lead, num("lead")) end
+	if has("gone") then s.lead = 150 end -- хранитель далеко: своя развязка
+	if has("left") then Guard.side = 1 end
 	local ok, why = xpcall(frame, function(e) return tostring(e) .. "\n" .. debug.traceback() end, 1 / FPS, false)
 	if not ok then error(why, 0) end
 	if not rec then return end
 	local c = Roadside.scene
+	if has("back") then -- экран пассажира: из-за плеча назад, на хранителя
+		local base = Way.frame(s.d, s.x, 0)
+		local eye = base * Vector3.new(-4.2, 13, -6)
+		local to = (base * Vector3.new(0, 9, s.lead + 4)) - eye
+		Workspace.CurrentCamera.CFrame = CFrame.lookAt(eye, eye + to)
+		Workspace.CurrentCamera.FieldOfView = 68
+	end
 	if has("close") and c then
 		local cam = Workspace.CurrentCamera
 		local mid, far = Vector3.zero, 0

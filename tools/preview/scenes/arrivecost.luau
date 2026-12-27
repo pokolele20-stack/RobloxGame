@@ -29,20 +29,25 @@ do local old = Roadside.update Roadside.update = function(...) local a = os.cloc
 if what == "gate" then for _, k in { "prepare", "begin", "update", "view", "settle" } do local old = Arrive[k] if old then Arrive[k] = function(...) local a = os.clock() local q = table.pack(old(...)) own += os.clock() - a return table.unpack(q, 1, q.n) end end end end
 local DT, n = 1 / 60, 0
 local function step() frame(DT, false) n += 1 if n % 30 == 0 then task.wait() end end
+local seen, busyRows = {}, { {}, {} } -- кадры, когда сценка на виду: те же самые кадры без неё
 local rows, mineRows, kinds, made = { {}, {} }, {}, {}, 0
 WS.DescendantAdded:Connect(function(o) if string.find(o:GetFullName(), "arrive_") then made += 1 end end)
 for pass = 0, 4 do -- нулевой проход греет запас, в счёт не идёт
 	local on = pass % 2 == 0
 	Arrive.OFF, Roadside.OFF = not on, not on
-	RunView.begin(false, 977, stats, nil, nil, goal - 1, if what == "gate" then goal else 1, nil, nil, if two then { drive = has("two"), id = 22, name = "Olaf", team = me.attrs.Team, sled = "sled_husky" } else nil)
+	RunView.begin(false, 977, stats, nil, nil, goal - 1, if what == "gate" then goal else goal - 1, nil, nil, if two then { drive = has("two"), id = 22, name = "Olaf", team = me.attrs.Team, sled = "sled_husky" } else nil)
 	for i = 1, 160 do step() end
 	if two then PairView.go(1) for i = 1, 9 * 60 do step() end end
 	if what == "gate" then s.d, s.v = Zones.list[goal].start - 700, stats.cruise end
 	made = 0
 	local list = if pass == 0 then {} else rows[if on then 2 else 1]
-	for i = 1, if what == "gate" then 60 * 14 else 60 * 45 do
+	for i = 1, if what == "gate" then 60 * 14 else 60 * (if has("long") then 150 else 45) do
 		s.ghost, s.lead, own = 99, 60, 0
 		local a = os.clock() step() list[#list + 1] = (os.clock() - a) * 1000
+		if what == "side" then
+			if on and Roadside.scene and Roadside.scene.near and Roadside.scene.near < 440 then seen[i] = true end
+			if pass > 0 and seen[i] then local r = busyRows[if on then 2 else 1] r[#r + 1] = list[#list] end
+		end
 		if DEBUG and on and i % 600 == 0 then out[#out + 1] = `т {math.floor(s.t)} d {math.floor(s.d)} zone {s.zone} egg3 {s.egg3 ~= nil} foe {s.foe ~= nil} giant {s.giant ~= nil} wild {s.wild ~= nil} swap {s.swap ~= nil} lesson {s.lesson ~= nil} lead {s.lead}` end
 		if on and pass > 0 and (what ~= "gate" or Arrive.on) then
 			mineRows[#mineRows + 1] = own * 1000
@@ -57,5 +62,9 @@ end
 local function line(label, r) local q, sum = table.clone(r), 0 for _, x in q do sum += x end table.sort(q) out[#out + 1] = string.format("%-12s средн %6.3f  p95 %6.3f  p99 %6.3f  макс %6.2f", label, sum / #q, q[math.ceil(#q * .95)], q[math.ceil(#q * .99)], q[#q]) return sum / #q, q[math.ceil(#q * .95)] end
 local a1, a2 = line("без", rows[1]) local b1, b2 = line("с ними", rows[2]) line(if what == "gate" then "въезд сам" else "обочина сама", mineRows)
 out[#out + 1] = string.format("разница: средн %+.1f %%, p95 %+.1f %%", (b1 / a1 - 1) * 100, (b2 / a2 - 1) * 100)
+if #busyRows[1] > 0 then
+	local c1, c2 = line("кадры без", busyRows[1]) local e1, e2 = line("кадры с", busyRows[2])
+	out[#out + 1] = string.format("только пока сценка на виду, кадров %d: средн %+.1f %%, p95 %+.1f %%", #busyRows[1], (e1 / c1 - 1) * 100, (e2 / c2 - 1) * 100)
+end
 out[#out + 1] = "сценки: " .. table.concat(kinds, "; ")
 print(table.concat(out, "\n")) return "[]"

@@ -30,7 +30,11 @@ local AGAIN = 40 -- одна и та же не чаще, секунд
 local REST = { 7, 12 } -- тишина между сценками, секунд
 local JOINT = 9.6 -- быстрее этого сустав не поворачивается, рад/с
 local GROUND = -2.4 -- верх снега у дороги
-local SOFT = { coin = true, egg = true, power = true, rage = true, boost = true, mud = true } -- не препятствия
+local SOFT = { coin = true, egg = true, power = true, rage = true, boost = true } -- не препятствия и рулить от них не нужно
+local QUIET = { 2, 0.4 } -- за сколько секунд до места и сколько после него дорога пустая: главный миг примерно за 0,8 с, вокруг него по 1,2 с. Таких мест шесть на мир
+local STAGE = 88 -- studs до места, когда шутка уже случилась: от 130 до 55 её видно крупно и не у края кадра. Тогда же жители пугаются хранителя, если он рядом
+local ALONE = 95 -- хранитель дальше: его рук в кадре нет, сценка встаёт с любой стороны
+local BEHIND = -420 -- пассажир смотрит назад и провожает сценку взглядом дольше
 
 local Roadside = {
 	OFF = false,
@@ -51,8 +55,8 @@ export type Skit = {
 	id: string, cast: { string }, tall: number, -- кто играет и во сколько раз крупнее вылепленного
 	each: { number }?, -- рост по одному, если разный: ежиха и ежата
 	aside: number, -- на сколько дальше края дороги
-	quiet: { number }, -- за сколько секунд до места и сколько после него дорога без преград: чем строже, тем реже сценки. С 1,45 их около пяти на мир, с 2,1 две
 	room: { number }, -- сколько места вдоль дороги до и после точки
+	late: number?, -- на сколько секунд позже обычного случается шутка: кто едет рядом с санями, шутит дальше по дороге
 	broad: number?, -- на сколько в стороны от точки убирается убранство обочины
 	set: (any) -> (), pose: (any, number) -> (),
 }
@@ -247,7 +251,7 @@ local function hazardsOf(s: Sim.State, index: number): { { number } }
 end
 -- Прямая без преград: ни препятствия, ни великана, ни горки, ни ворот, ни дикого зверя.
 local function fits(s: Sim.State, skit: Skit, d: number): boolean
-	local from, to = d - skit.quiet[1] * s.v, d + skit.quiet[2] * s.v
+	local from, to = d - (QUIET[1] - (skit.late or 0)) * s.v, d + (QUIET[2] + (skit.late or 0)) * s.v
 	local zone = Zones.indexAt(d)
 	if s.stop and to > s.stop - 200 or Zones.indexAt(math.max(0, d - 260)) ~= zone or Zones.indexAt(d + 260) ~= zone or Hills.over(d - 220, d + 220) or Track.giantAt(Track.giantsOf(s.seed), from - 60, to + 60) then
 		return false
@@ -322,8 +326,8 @@ local function plan(s: Sim.State)
 	if probe > s.d + AHEAD[2] and not spare then
 		return
 	end
-	-- Хранитель бежит сбоку от саней: сценка с другой стороны, иначе он её закроет.
-	local side = if Guard.side > 0 then -1 else 1
+	-- Хранитель бежит сбоку от саней: сценка с другой стороны, иначе он её закроет. Отстал: то слева, то справа.
+	local side = if s.d - Guard.d > ALONE then (if order % 2 == 0 then -1 else 1) elseif Guard.side > 0 then -1 else 1
 	local d: number? = nil
 	local far = probe
 	if far <= s.d + AHEAD[2] and Zones.indexAt(far) == zone then -- за воротами уже другой мир и другие жители
@@ -365,6 +369,7 @@ end
 
 function Roadside.stop()
 	stop()
+	Guard.still = false
 	table.clear(last)
 	table.clear(hazards)
 	queue, waiting, spare, calm, probe, order = nil, nil, nil, 0, 0, 0
@@ -372,7 +377,8 @@ end
 
 -- Каждый кадр заезда. still: сани ещё на старте. busy: на дороге большое событие, новая сценка подождёт.
 -- best: рекорд хозяина саней, жители собираются для всех миров до него и на один дальше.
-function Roadside.update(dt: number, s: Sim.State, still: boolean, busy: boolean, best: number?)
+-- back: экран пассажира, он смотрит назад.
+function Roadside.update(dt: number, s: Sim.State, still: boolean, busy: boolean, best: number?, back: boolean?)
 	if Roadside.OFF or s.race or s.intro then
 		return
 	end
@@ -400,7 +406,9 @@ function Roadside.update(dt: number, s: Sim.State, still: boolean, busy: boolean
 		return
 	end
 	c.near = c.d - s.d
-	if c.near < PAST then
+	-- Пока сценка на виду, хранитель не валит деревья на дорогу: внимание было бы на них.
+	Guard.still = c.near < 3.4 * math.max(s.v, 20) and c.near > -0.4 * s.v
+	if c.near < (if back then BEHIND else PAST) then
 		stop()
 		calm = REST[1] + (REST[2] - REST[1]) * (s.seed // 7 % 10 / 9 + sin(s.d)) % 1
 		return
@@ -444,6 +452,14 @@ end
 -- Пружина: 0 -> 1 с перелётом.
 function Roadside.spring(u: number, over: number?): number
 	return if u <= 0 then 0 else 1 - exp(-u * 5) * cos(u * (over or 9))
+end
+-- Пора ли начинать: long секунд от завязки до конца шутки, к STAGE она должна закончиться. more: на сколько studs раньше.
+function Roadside.due(long: number, more: number?): boolean
+	return c.near < STAGE + (more or 0) + long * c.v
+end
+-- Пора ли бояться: хранитель у самого места или уже гонит сани сюда. d: где житель.
+function Roadside.feared(d: number, more: number?): boolean
+	return d - Guard.d < 46 or c.hunted and d - c.s.d < STAGE + (more or 0)
 end
 -- Сколько studs от хранителя до места: меньше нуля, когда он уже пробежал.
 function Roadside.chase(d: number): number

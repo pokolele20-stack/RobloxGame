@@ -1505,7 +1505,7 @@ function RunView.update(dt: number)
 			Guard.chase(if enterAt >= 0 and clock - enterAt < TURN + Guard.pre then real else dt, s, phase == "start", if film then film.hold elseif phase == "hop" then Hop.hold() elseif gate then Zones.list[gate].start - 34 else nil)
 		end
 	end
-	Roadside.update(dt, s, phase == "start", Arrive.on or gate ~= nil or tail > 0 or s.egg3 ~= nil or s.foe ~= nil or s.giant ~= nil or s.wild ~= nil or s.swap ~= nil or s.lesson ~= nil or phase ~= "ride", record())
+	Roadside.update(dt, s, phase == "start", Arrive.on or gate ~= nil or tail > 0 or s.egg3 ~= nil or s.foe ~= nil or s.giant ~= nil or s.wild ~= nil or s.swap ~= nil or s.lesson ~= nil or phase ~= "ride", record(), PairView.active and not PairView.drive)
 	PairView.step(if phase == "start" then dt else real, s, party, phase, if wild and not wild.out then wild else nil, tail <= 0 and not gate and not opening and not glide and not Arrive.on)
 	if Hop.update(real) then
 		if phase == "hop" then

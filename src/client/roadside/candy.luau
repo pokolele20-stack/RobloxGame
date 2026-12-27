@@ -9,9 +9,9 @@ local AWAY = CF(0, -900, 0)
 
 -- ВАТА. Лемур крутит палочку над чашей, ком растёт на глазах. Чаша разгоняется, ком больше, ещё больше, и глотает самого лемура:
 -- посреди обочины качается облако, из него торчит полосатый хвост. Хлоп: наружу выскакивает голова в колпаке, жуёт и жмурится.
--- От хранителя голова ныряет обратно, хвост втягивается следом, облако дрожит и притворяется облаком.
+-- От хранителя голова ныряет обратно, а колпак остаётся лежать на макушке облака; хвост дрожит, и колпак подпрыгивает вместе с ним.
 local SWELL, BIG, GULP, POP = 0.22, 0.5, 0.8, 1.35
-local cotton = { id = "cotton", cast = { "arrive_lemur" }, tall = 3.4, aside = 35, broad = 26, quiet = { 1.45, -0.05 }, room = { 36, 36 } }
+local cotton = { id = "cotton", cast = { "arrive_lemur" }, tall = 3.4, aside = 35, broad = 26, room = { 36, 36 } }
 function cotton.set(c: any)
 	local a = c.cast[1]
 	a.d, a.x, a.y, a.spin = c.d, c.x, 0, 0
@@ -20,12 +20,12 @@ end
 function cotton.pose(c: any, dt: number)
 	local a = c.cast[1]
 	local K = a.k
-	if c.q < 0 and c.near < 2.4 * c.v then
+	if c.q < 0 and Roadside.due(POP + 0.45) then
 		c.q = 0
 	end
 	local q = c.q
 	local far = Roadside.chase(c.d)
-	if q > POP + 0.4 and not c.scare and (far < 46 or c.hunted and c.near < 0.66 * c.v) then
+	if q > POP + 0.4 and not c.scare and Roadside.feared(c.d) then
 		c.scare = q
 	end
 	local z = if c.scare then q - c.scare else -1
@@ -111,8 +111,14 @@ function cotton.pose(c: any, dt: number)
 		a:bone("Leg" .. s, 0, 0, 0.09 * m * dizzy + 0.05 * sin(w))
 	end
 	-- Хвост: держит равновесие, в облаке торчит наружу, при хранителе поджимается внутрь.
-	local tuck = ease((z - 0.1) / 0.25) * (1 - calm)
-	local wag = 0.3 * sin(q * 7 - 1)
+	local tuck = 0.35 * ease((z - 0.1) / 0.25) * (1 - calm)
+	local wag = 0.3 * sin(q * 7 - 1) + 0.16 * fear * sin(q * 44)
+	if z > 0.05 and calm < 0.5 then
+		local h = z - 0.16
+		a:fly("Hat", cloud * CF(0.2 * K, (4.05 + 0.9 * exp(-max(0, h) * 7) * abs(sin(max(0, h) * 13)) + 0.1 * abs(sin(q * 28))) * K, -0.4 * K) * A(-0.12, 0, 0.14 + 0.06 * sin(q * 31)))
+	else
+		a.free.Hat = nil
+	end
 	a:bone("Tail", -0.3 * dizzy + 0.35 * inside * (1 - tuck) - 1.0 * tuck, 0.25 * sin(w * 0.7) * (1 - inside), 0)
 	a:bone("Tail2", 0.2 * sin(w * 0.6) * (1 - inside) - 0.9 * tuck, wag * inside * (1 - tuck), 0.35 * wag * inside * (1 - tuck))
 	a:bone("Tail3", 0.3 * sin(w * 0.6 - 1) * (1 - inside) - 0.9 * tuck, wag * 1.3 * inside * (1 - tuck), 0.4 * wag * inside * (1 - tuck))
@@ -121,9 +127,9 @@ end
 
 -- КАКАО. Утка дремлет в кружке какао среди зефира. От топота какао ходит волной, кружку качает с бока на бок, и волна выстреливает утку вверх.
 -- Она удивлённо машет крыльями, кувыркается и ныряет клювом вниз: над какао дрыгаются лапы. Выныривает с зефиром в клюве и глотает его.
--- От хранителя уходит под какао с головой, наверху невинно плавает зефир.
-local ROCK, FIRE, DIVE, BACK = 0.0, 0.55, 1.2, 1.72
-local cocoa = { id = "cocoa", cast = { "arrive_duck" }, tall = 3.0, aside = 33, broad = 24, quiet = { 1.45, -0.05 }, room = { 34, 34 } }
+-- От хранителя уходит под какао по самые глаза, на макушку берёт зефир и косится из-под него.
+local ROCK, FIRE, DIVE, BACK = 0.0, 0.45, 0.98, 1.38
+local cocoa = { id = "cocoa", cast = { "arrive_duck" }, tall = 3.0, aside = 33, broad = 24, room = { 34, 34 } }
 local LEVEL = 4.5 -- где гладь в кружке
 function cocoa.set(c: any)
 	local a = c.cast[1]
@@ -133,12 +139,12 @@ end
 function cocoa.pose(c: any, _dt: number)
 	local a = c.cast[1]
 	local K = a.k
-	if c.q < 0 and c.near < 2.45 * c.v then
+	if c.q < 0 and Roadside.due(BACK + 0.55) then
 		c.q = 0
 	end
 	local q = c.q
 	local far = Roadside.chase(c.d)
-	if q > BACK + 0.55 and not c.scare and (far < 46 or c.hunted and c.near < 0.62 * c.v) then
+	if q > BACK + 0.5 and not c.scare and Roadside.feared(c.d) then
 		c.scare = q
 	end
 	local z = if c.scare then q - c.scare else -1
@@ -169,6 +175,11 @@ function cocoa.pose(c: any, _dt: number)
 			at = a.rig:node("Head") * CF(0, -0.55 * K, -2.5 * K) * A(0.2, 0.3, 0)
 		elseif i == 3 and a.ate then
 			at = AWAY
+		elseif i == 1 and z > 0 then
+			-- Зефир на макушку.
+			local cap = a.rig:node("Head") * CF(0, 2.15 * K, 0.1 * K) * A(0.08 * sin(q * 38), 0, 0.06 * sin(q * 47))
+			local u = ease(z / 0.3)
+			at = CF(at.Position:Lerp(cap.Position, u) + V3(0, 3 * K * u * (1 - u), 0)) * at.Rotation:Lerp(cap.Rotation, u)
 		end
 		a:fly("Mallow" .. i, at)
 	end
@@ -212,7 +223,7 @@ function cocoa.pose(c: any, _dt: number)
 		a.turned = true
 	end
 	local hide = ease(z / 0.22) * (1 - 0.72 * calm)
-	y -= 6.4 * hide
+	y -= 2.55 * hide
 	a.y = (cup.Position - foot.Position).Y + y * K
 	a.pitch = pitch
 	a.roll = if flying > 0 then 0 else (tilt * 0.6 + lap * 0.6) * (1 - under)
@@ -228,7 +239,7 @@ function cocoa.pose(c: any, _dt: number)
 	local proud = ease((t - 0.6) / 0.15) * (1 - hide)
 	local awake = (1 - asleep) * (1 - flying) * (1 - under)
 	a:bone("Neck", -0.45 * asleep + 0.25 * worry + 0.6 * gulp + 0.25 * proud - 0.5 * flying * u, see * 0.35 * awake)
-	a:bone("Head", -0.35 * asleep + 0.55 * gulp + 0.12 * proud * sin(q * 9) + 0.2 * calm, see * 0.6 * awake + 0.7 * worry * sin(w * 0.5), 0.25 * asleep)
+	a:bone("Head", -0.35 * asleep + 0.55 * gulp + 0.12 * proud * sin(q * 9) + 0.2 * calm, see * 0.6 * awake + 0.7 * worry * sin(w * 0.5) + 0.35 * hide * (1 - calm) * sin(q * 9), 0.25 * asleep)
 	a:bone("Jaw", -0.5 * worry - 0.75 * flying - 0.35 * hill(t, -0.1, 0, 0.3, 0.36) - 0.8 * gulp - 0.35 * proud * abs(sin(q * 14)))
 	local flap = flying * sin(q * 46) + 0.7 * proud * (0.5 + 0.5 * sin(q * 26))
 	for _, s in { "L", "R" } do
@@ -246,10 +257,10 @@ end
 -- и бурундук утешается: кусает пончик. От хранителя прячется в дырку, пончик дрожит.
 local WAVE, TRIP, HOP, LAID = 0.42, 0.8, 1.42, 2.3
 local REACH = 6.65 -- от оси пончика до земли
-local donut = { id = "donut", cast = { "arrive_chip" }, tall = 2.9, aside = 34, broad = 24, quiet = { 1.45, -0.05 }, room = { 80, 80 } }
+local donut = { id = "donut", cast = { "arrive_chip" }, tall = 2.9, aside = 34, broad = 40, late = 1.4, room = { 80, 80 } }
 function donut.set(c: any)
 	local a = c.cast[1]
-	a.d, a.x, a.run, a.y, a.spin, a.with = c.d - 62, c.x, 0, 0, 0, 0
+	a.d, a.x, a.run, a.y, a.spin, a.with, a.out = c.d - 62, c.x, 0, 0, 0, 0, 46
 end
 function donut.pose(c: any, dt: number)
 	local a = c.cast[1]
@@ -260,7 +271,7 @@ function donut.pose(c: any, dt: number)
 	end
 	local q = c.q
 	local far = Roadside.chase(a.d)
-	if q > LAID + 0.12 and not c.scare and (far < 48 or c.hunted and a.d - c.s.d < 0.75 * c.v) then
+	if q > LAID + 0.12 and not c.scare and Roadside.feared(a.d) then
 		c.scare = q
 	end
 	local z = if c.scare then q - c.scare else -1
@@ -275,7 +286,11 @@ function donut.pose(c: any, dt: number)
 	else
 		a.run = full * (if q < 0 then 0.35 else mix(0.35, 1, ease(q / 0.3)))
 	end
-	a.d += a.run * dt
+	-- Катит наискось к дороге: так из саней видно, кто внутри. У дороги выравнивается.
+	local h = 0.5 * (1 - ease((q - HOP + 0.2) / 0.3))
+	a.d += a.run * dt * cos(h)
+	a.out = max(0, a.out - a.run * dt * sin(h))
+	a.x = c.x + c.side * a.out
 	a.spin += a.run * dt / R
 	-- Прыжок, потом монетка: ось описывает круг, наклон растёт, пока пончик не ляжет.
 	local v = clamp((q - HOP) / 0.42, 0, 1)
@@ -288,7 +303,7 @@ function donut.pose(c: any, dt: number)
 	local centre = (R - tube) * cos(tip) + tube + air
 	local base = Roadside.at(a.d, a.x)
 	local wobble = 0.05 * sin(q * 8) * (if q < 0 then 0.4 else 1) * (1 - coin)
-	local axle = base * CF(0, centre, 0) * A(0, round + wobble, 0) * A(0, 0, -c.side * (tip + rattle))
+	local axle = base * CF(0, centre, 0) * A(0, round + wobble + c.side * h, 0) * A(0, 0, -c.side * (tip + rattle))
 	local shiver = if c.scare then (1 - calm) * 0.05 * sin(q * 52) else 0
 	a:fly("Donut", axle * CF(shiver * K, 0, 0) * A(-a.spin, 0, 0))
 	-- Бурундук: на дне дырки, сбился и поехал по кругу вместе с колесом, в монетке вжался спиной, потом вылез.
@@ -309,7 +324,7 @@ function donut.pose(c: any, dt: number)
 	local spot = wheel:Lerp(hole, lay)
 	local rel = base:ToObjectSpace(spot)
 	a:fly("Body", spot * CF(0, 0.9 * K, 0))
-	a.y, a.yaw = rel.Y, if lay > 0.5 then c.side * 2.35 else 0
+	a.y, a.yaw = rel.Y, if lay > 0.5 then c.side * 2.35 else c.side * h
 	local see = Roadside.look(a, c.s.d, c.s.x, 1.4)
 	local wave = hill(q, WAVE - 0.1, WAVE, TRIP - 0.06, TRIP)
 	local yell = hill(q, TRIP, TRIP + 0.08, LAID - 0.2, LAID)

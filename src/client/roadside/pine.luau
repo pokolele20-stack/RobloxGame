@@ -14,7 +14,7 @@ local ARM = 7.2 -- от бревна до белки, в мерках модел
 local TILT = 0.3
 local HOPS = { { 0, 8 }, { 0.72, 11 }, { 1.52, 15 }, { 2.42, 18 }, { 3.4, 14 }, { 4.26, 11 }, { 5.04, 9 }, { 5.76, 9 }, { 6.5, 9 }, { 7.24, 9 } } -- когда толкнуло и как высоко
 
-local swing = { id = "swing", cast = { "arrive_squirrel", "arrive_squirrel" }, broad = 26, tall = 2.5, aside = 34, quiet = { 1.45, -0.05 }, room = { 30, 30 } }
+local swing = { id = "swing", cast = { "arrive_squirrel", "arrive_squirrel" }, broad = 26, tall = 2.5, aside = 35, room = { 30, 30 } }
 function swing.set(c: any)
 	for i, a in c.cast do
 		a.d, a.x, a.yaw, a.y = c.d, c.x, if i == 1 then pi else 0, 0
@@ -24,7 +24,7 @@ end
 function swing.pose(c: any, _dt: number)
 	local first = c.cast[1]
 	local K = first.k
-	if c.q < 0 and c.near < 2.75 * c.v and (sin(2.6 * c.t) > 0.9 or c.near < 2.2 * c.v) then -- лучше в миг, когда первая внизу
+	if c.q < 0 and Roadside.due(2.2) and (sin(2.6 * c.t) > 0.9 or Roadside.due(1.6)) then -- лучше в миг, когда первая внизу
 		c.q = 0
 		c.first = -TILT * sin(2.6 * c.t) * 0.8
 		Roadside.sound("peep", 1.3, 0.5, c.near)
@@ -37,7 +37,7 @@ function swing.pose(c: any, _dt: number)
 			n = i
 		end
 	end
-	if q > 1 and not c.scare and (far < 40 or c.hunted and c.near < 0.72 * c.v) then
+	if q > 1 and not c.scare and Roadside.feared(c.d) then
 		c.scare = q
 		c.from = {}
 		for i, a in c.cast do
@@ -117,21 +117,26 @@ function swing.pose(c: any, _dt: number)
 			bend = 0.06 * sin(c.t * 2.6 + i * pi)
 		end
 		if c.scare then
-			-- Навстречу друг другу над бревном: обнялись, зажмурились, дрожат. Пробежал: выглядывают вслед.
+			-- Съехались к бревну, повернулись мордами к саням, щека к щеке, лапа на плече, хвосты накрыли обеих. Пробежал: выглядывают вслед.
 			local from = c.from[i]
-			local z = clamp((q - c.scare) / 0.52, 0, 1)
+			local z = clamp((q - c.scare) / 0.42, 0, 1)
 			local calm = ease((-far - 14) / 16)
 			local held = ease((z - 0.55) / 0.4)
-			d = mix(from.X, s * 1.72 * K, z)
+			d = mix(from.X, s * 1.78 * K, z)
 			y = mix(from.Y, 3.65 * K, z) + 11 * z * (1 - z) * 4 * (if from.Y > 14 then 0.35 else 1) - 0.5 * hill(z, 0.98, 1, 1, 1.2)
 			local spin = if from.Z > pi then from.Z - 2 * pi else from.Z
-			pitch = spin * (1 - ease(z / 0.7)) - 0.1 * held
+			pitch = spin * (1 - ease(z / 0.7))
+			local face = c.side * 2.35
+			a.yaw = turnTo + ((face - turnTo + pi) % (2 * pi) - pi) * ease((z - 0.2) / 0.7)
+			local beside = -s * sin(c.turn - face) -- с какого бока подруга: больше нуля слева
+			a.beside = beside
+			a.roll = 0.12 * beside * held + 0.02 * sin(q * 46 + i) * held * (1 - calm)
 			wing = mix(1.6 * (1 - z) + 0.2, 0.1, held)
 			legs, wave = 0.15 * held, 0
 			a.hug = held
-			tail = 0.45 * held
-			up = mix(0, -0.42 + 0.4 * calm, held)
-			see = mix(0, clamp(Roadside.look(a, c.s.d, c.s.x, 1), -1, 1), calm) + 0.05 * sin(q * 46 + i) * held * (1 - calm)
+			tail = -0.4 * held
+			up = mix(0, -0.16 + 0.2 * calm, held)
+			see = mix(0, Roadside.look(a, c.s.d, c.s.x, 0.7), calm)
 			shut = max(held * (1 - calm), shut * calm)
 			jaw = -0.5 * (1 - held)
 			bend = 0.1 * held
@@ -144,14 +149,18 @@ function swing.pose(c: any, _dt: number)
 		a.d, a.x, a.y, a.pitch = c.d - spot.Z, c.x + spot.X, y, pitch
 		local hug = if c.scare then a.hug or 0 else 0
 		local w = q * 15 + i
-		a:bone("Spine", -bend - 0.12 * hug, see * 0.25)
-		a:bone("Head", up + bend * 0.5, see * 0.7, 0.1 * sin(w * 0.5) * wave)
+		local lean2 = (a.beside or 0) * hug
+		a:bone("Spine", -bend - 0.06 * hug, see * 0.25)
+		a:bone("Head", up + bend * 0.5, see * 0.7, 0.1 * sin(w * 0.5) * wave + 0.16 * lean2)
 		a:bone("Jaw", jaw)
 		for _, side in { "L", "R" } do
 			local m = if side == "L" then -1 else 1
 			local waving = if side == (if c.side * s > 0 then "R" else "L") then wave else 0 -- лапой к дороге
-			a:bone("Arm" .. side, 0.5 * hug + 0.6 * waving, 0, m * (wing + (1.9 + 0.35 * sin(w)) * waving - 0.1 * hug))
-			a:bone("Hand" .. side, 0.35 * hug + 0.4 * waving, -m * 0.5 * hug, m * 0.4 * sin(w - 0.7) * waving)
+			-- Лапа со стороны подруги ложится ей на плечо сзади, другая прижата к груди.
+			local over = if m * lean2 < 0 then hug else 0
+			local chest = hug - over
+			a:bone("Arm" .. side, 0.9 * chest - 0.55 * over + 0.6 * waving, 0, m * (wing + (1.9 + 0.35 * sin(w)) * waving - 0.1 * chest + 1.35 * over))
+			a:bone("Hand" .. side, 0.35 * chest + 0.4 * waving, -m * 0.6 * chest, m * (0.4 * sin(w - 0.7) * waving - 0.5 * over))
 			a:bone("Leg" .. side, legs, 0, m * 0.1 * wing)
 			a:bone("Ear" .. side, -0.3 * hug - 0.12 * sin(c.t * 5 + i), 0, m * 0.25 * hug)
 		end
@@ -168,7 +177,7 @@ end
 local PLACE = { 42, 11, -12, -33 } -- кто где вдоль дороги: ежиха дальше всех, её видно над ежатами
 local JUMP, FLY = 0.5, 1.15
 local SLANT = -0.3 -- хвост каравана ближе к дороге: из саней видны все четверо, никто никого не закрывает
-local caravan = { id = "caravan", cast = { "arrive_hedgehog", "arrive_hedgehog", "arrive_hedgehog", "arrive_hedgehog" }, tall = 1.75, broad = 24, each = { 4.4, 3.1, 2.8, 2.5 }, aside = 34, quiet = { 1.45, -0.05 }, room = { 58, 60 } }
+local caravan = { id = "caravan", cast = { "arrive_hedgehog", "arrive_hedgehog", "arrive_hedgehog", "arrive_hedgehog" }, tall = 1.75, broad = 24, each = { 4.4, 3.1, 2.8, 2.5 }, aside = 34, room = { 58, 60 } }
 local HATS = { 4, 1, 2, 3 } -- чей гриб кому достался: гриб i падает на спину HATS[i]
 function caravan.set(c: any)
 	for i, a in c.cast do
@@ -178,13 +187,13 @@ function caravan.set(c: any)
 	end
 end
 function caravan.pose(c: any, dt: number)
-	if c.q < 0 and c.d - c.s.d < 2.8 * c.v then
+	if c.q < 0 and Roadside.due(JUMP + FLY + 0.05, 28) then
 		c.q = 0
 		Roadside.sound("peep", 0.9, 0.6, c.near)
 	end
 	local q = c.q
 	local far = Roadside.chase(c.d)
-	if q > JUMP + FLY and not c.scare and (far < 46 or c.hunted and c.near < 0.8 * c.v) then
+	if q > JUMP + FLY and not c.scare and Roadside.feared(c.d, 28) then
 		c.scare = q
 	end
 	local backs = {}
@@ -305,7 +314,7 @@ end
 -- На кочке раковина улетает дальше одна, а улитка остаётся в трусах в сердечко. От хранителя прятаться негде: зажмурилась,
 -- и тут раковина возвращается сверху и накрывает её.
 local GO, OFF = -46, 1.55
-local racer = { id = "snail", cast = { "arrive_snail" }, broad = 20, tall = 3.3, aside = 27, quiet = { 1.45, -0.05 }, room = { 60, 64 } }
+local racer = { id = "snail", cast = { "arrive_snail" }, broad = 20, tall = 3.3, aside = 27, room = { 60, 64 } }
 function racer.set(c: any)
 	local a = c.cast[1]
 	a.d, a.x, a.yaw, a.run, a.spin = c.d + GO, c.x, c.side * 2.3, 0, 0
@@ -313,7 +322,7 @@ end
 function racer.pose(c: any, dt: number)
 	local a = c.cast[1]
 	local K = a.k
-	if c.q < 0 and a.d - c.s.d < 2.1 * c.v then
+	if c.q < 0 and a.d - c.s.d < 2.5 * c.v then
 		c.q = 0
 		Roadside.sound("bong", 1.6, 0.4, c.near)
 	end
@@ -374,7 +383,7 @@ function racer.pose(c: any, dt: number)
 			Roadside.puff(Roadside.at(a.d, a.x) * CF(0, 1, 0), 12)
 			a.at = a.d
 		end
-		if not a.back and u > 0.9 and (far < 62 or c.hunted and a.d - c.s.d < 1.05 * c.v) then
+		if not a.back and u > 0.9 and Roadside.feared(a.d) then
 			a.back = q
 		end
 		-- Улетает вперёд и вверх, кружит над обочиной, по зову возвращается сверху.

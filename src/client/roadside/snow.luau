@@ -28,7 +28,7 @@ local WALK = 6.4
 local BUMP = { 0.72, 1.18 }
 local TOSS = { { from = BUMP[1], long = 1.5, high = 15 }, { from = BUMP[1] + 0.05, long = 1.25, high = 11 }, { from = BUMP[2], long = 1.2, high = 12 } }
 
-local fish = { id = "fish", cast = { "arrive_puffin", "arrive_puffin", "arrive_puffin" }, tall = 1.65, aside = 18, quiet = { 1.45, -0.05 }, room = { 22, 44 } }
+local fish = { id = "fish", cast = { "arrive_puffin", "arrive_puffin", "arrive_puffin" }, tall = 1.65, aside = 18, room = { 22, 44 } }
 function fish.set(c: any)
 	for i, a in c.cast do
 		a.d, a.x, a.yaw = c.d + (i - 1) * GAP + 13, c.x, pi - c.side * 0.1
@@ -38,7 +38,7 @@ function fish.set(c: any)
 end
 function fish.pose(c: any, dt: number)
 	local first = c.cast[1]
-	if c.q < 0 and first.d - c.s.d < 3.15 * c.v then
+	if c.q < 0 and first.d - c.s.d < 3.6 * c.v then
 		c.q = 0
 		Roadside.sound("peep", 0.8, 0.5, c.near)
 	end
@@ -140,7 +140,7 @@ function fish.pose(c: any, dt: number)
 		end
 		-- Хранитель: плашмя в снег, крылья на голову. Пробежал: приподнимают голову вслед.
 		local far = Roadside.chase(a.d)
-		if q > 2.45 + i * 0.07 and not a.fell and (far < 42 - i * 3 or c.hunted and a.d - c.s.d < 0.75 * c.v) then
+		if q > 2.45 + i * 0.07 and not a.fell and (far < 42 - i * 3 or c.hunted and a.d - c.s.d < 1.1 * c.v) then
 			a.fell, a.stood = q, V3(a.d, a.x, 0)
 			Roadside.sound("snow_hit", 1 + i * 0.1, 0.4, c.near)
 		end
@@ -184,7 +184,7 @@ end
 -- последний застрял в норе и барахтается, пока тот не пробежит.
 local ROW = 25
 local DEEP = 9.4 -- ниже края норы вместе с ушами
-local scope = { id = "scope", cast = { "arrive_ermine", "arrive_ermine", "arrive_ermine", "arrive_ermine" }, tall = 1.55, aside = 18, quiet = { 1.45, -0.05 }, room = { 48, 48 } }
+local scope = { id = "scope", cast = { "arrive_ermine", "arrive_ermine", "arrive_ermine", "arrive_ermine" }, tall = 1.55, aside = 18, room = { 48, 48 } }
 function scope.set(c: any)
 	for i, a in c.cast do
 		a.d, a.x, a.yaw, a.y = c.d + (i - 2.5) * ROW, c.x + c.side * (i % 2) * 5, c.side * 2.15, 0
@@ -198,13 +198,13 @@ function scope.pose(c: any, dt: number)
 		local eta = far / c.v
 		local guard = Roadside.chase(a.d)
 		-- Сначала над краем только уши и глаза, потом выскакивает столбиком.
-		if not a.peek and eta < 3 then
+		if not a.peek and eta < 3.6 then
 			a.peek = 0
 		end
 		if a.peek then
 			a.peek += dt
 		end
-		if not a.pop and eta < 2.25 - i * 0.06 then
+		if not a.pop and eta < 2.9 - i * 0.06 then
 			a.pop = 0
 			Roadside.puff(Roadside.at(a.d, a.x) * CFrame.new(0, 2, 0), 7)
 			Roadside.sound("peep", 0.95 + i * 0.12, 0.45, far)
@@ -213,7 +213,7 @@ function scope.pose(c: any, dt: number)
 			a.pop += dt
 		end
 		local stuck = i == 4
-		if a.pop and not a.duck and (guard < 42 or c.hunted and eta < (if stuck then 1 else 0.55)) then
+		if a.pop and not a.duck and (guard < 42 or c.hunted and eta < (if stuck then 1.6 else 1.2)) then
 			a.duck = 0
 			Roadside.sound(if stuck then "boing" else "snow_out", 1.2 + i * 0.05, 0.4, far)
 		end
@@ -292,7 +292,7 @@ end
 local PILE = 27 -- где сугроб
 local START = -44
 local BEAT = 0.4 -- один скок
-local racer = { id = "racer", cast = { "arrive_calf" }, tall = 1.6, aside = 20, quiet = { 1.45, -0.05 }, room = { 56, 42 } }
+local racer = { id = "racer", cast = { "arrive_calf" }, tall = 1.6, aside = 20, room = { 56, 42 } }
 function racer.set(c: any)
 	local a = c.cast[1]
 	a.d, a.x, a.yaw, a.run = c.d + START, c.x, c.side * 2.0, 0
@@ -359,7 +359,7 @@ function racer.pose(c: any, dt: number)
 		-- Торчит наружу зад: задние ноги молотят воздух, хвост вертится.
 		local u = q - a.crash
 		local far = Roadside.chase(a.d)
-		if not a.out and u > 0.35 and (far < 30 or c.hunted and a.d - c.s.d < 0.95 * c.v) then
+		if not a.out and u > 0.35 and Roadside.feared(a.d) then
 			a.out = q
 			Roadside.puff(pile * CFrame.new(0, 5, 5), 16)
 			Roadside.sound("snow_shake", 1, 0.8, c.near)

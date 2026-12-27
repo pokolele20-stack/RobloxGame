@@ -14,7 +14,7 @@ for x, z, l in ((0, .1, 1.1), (.3, 0, .8), (-.3, 0, .8)): m.lock([(x, -.8, 5.0),
 G = [[A(w * math.cos(t), y, z + h * math.sin(t)) for t in -np.arange(8) * TAU / 8] for y, z, w, h in ((-1.75, 4.05, .62, .34), (-2.3, 4.0, .85, .2), (-2.9, 4.02, 1.02, .16), (-3.25, 4.1, .7, .1))]
 m.loft(G, ['BeakD', 'Beak', 'Beak', 'Beak'], [one('Head')] * 4, 'beak', mirror=False); slab(m, 'Jaw', (0, -2.35, 3.72), (1.3, 1.5, .18), 'BeakD', 'jaw', bev=.06); look(m, E, d=(.68, -.72, .1))
 for i, (y, z, l) in enumerate(((-.3, 2.3, 1.7), (.1, 1.95, 1.9), (.35, 1.55, 1.6))): m.lock([(1.3, y - .4, z), (1.75, y + l * .35, z + .05), (1.65, y + l, z + .1)], .52, .2, (1, 0, .2), ['Main', 'Deep'], 'WingL', 'wing', n=4, border=.65, w0=.8)
-m.pipe([(.7, .3, .8), (.72, .25, .4), (.75, .2, 0), (.75, .15, -.3)], lambda s: .16, ['Beak'], 'LegL', 'leg', n=3, sides=5); slab(m, 'LegL', (.78, -.25, -.35), (.8, 1.1, .16), 'Beak', 'leg', bev=.05)
+m.pipe([(.7, .3, .8), (.72, .25, .4), (.75, .2, 0), (.75, .15, -.3)], lambda s: .2, ["Beak"], "LegL", 'leg', n=3, sides=5, mirror=True); slab(m, 'LegL', (.78, -.25, -.35), (.9, 1.2, .2), "Beak", "leg", bev=.05, mirror=True)
 drum(m, 'Cup', (0, 24, 0), (0, 24, 5.6), [(0, 0), (0, 2.6), (.05, 3.0), (.35, 3.5), (.62, 3.6), (.92, 3.75), (1, 3.75), (1, 3.35), (.86, 3.3), (.2, 2.9), (.2, 0)], ['CupD', 'CupD', 'Cup', 'CupL', 'Cup', 'CupD', 'CupL', 'CupD', 'CocoaD', 'CocoaD'], 16, 'cup')
 m.pipe([(3.5, 24, 4.5), (5.6, 24, 4.9), (5.7, 24, 1.6), (3.3, 24, 1.7)], lambda s: .42, ['CupD'], 'Cup', 'cup', n=8, sides=7, mirror=False)
 drum(m, 'Cocoa', (0, 40, -.5), (0, 40, .1), [(0, 0), (0, 3.2), (.8, 3.28), (1, 3.1), (1, 2.5), (1, 0)], ['CocoaD', 'CocoaD', 'Foam', 'Foam', 'Cocoa'], 16, 'cup')

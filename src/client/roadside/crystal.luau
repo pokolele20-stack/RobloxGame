@@ -12,7 +12,7 @@ local AWAY = CF(0, -900, 0)
 -- Стоят и моргают. От хранителя опрокидываются обратно вниз головой, заворачиваются в крылья и качаются гроздью.
 local SEAT = { -6.9, 6.9, 0 } -- где кто на дуге, в мерках модели; маленькая посередине
 local CHORD, SOLO, BREAK, HOME = 0.35, 0.66, 1.15, 0.72
-local choir = { id = "choir", cast = { "arrive_bat", "arrive_bat", "arrive_bat" }, broad = 34, tall = 2.8, each = { 2.8, 2.8, 2.15 }, aside = 38, quiet = { 1.45, -0.05 }, room = { 32, 32 } }
+local choir = { id = "choir", cast = { "arrive_bat", "arrive_bat", "arrive_bat" }, broad = 34, tall = 2.8, each = { 2.8, 2.8, 2.15 }, aside = 38, room = { 32, 32 } }
 function choir.set(c: any)
 	c.face = c.side * 2.45
 	for _, a in c.cast do
@@ -21,13 +21,13 @@ function choir.set(c: any)
 end
 function choir.pose(c: any, _dt: number)
 	local K = c.cast[1].k
-	if c.q < 0 and c.near < 2.3 * c.v then
+	if c.q < 0 and Roadside.due(BREAK + HOME + 0.15) then
 		c.q = 0
 		Roadside.sound("peep", 0.7, 0.5, c.near)
 	end
 	local q = c.q
 	local far = Roadside.chase(c.d)
-	if q > BREAK + HOME + 0.1 and not c.scare and (far < 48 or c.hunted and c.near < 0.6 * c.v) then
+	if q > BREAK + HOME + 0.1 and not c.scare and Roadside.feared(c.d) then
 		c.scare = q
 	end
 	local foot = Roadside.at(c.d, c.x) * A(0, c.face, 0)
@@ -182,10 +182,10 @@ end
 -- ЮВЕЛИР. Аксолотль качает педаль и точит камень. Завидев сани, поднимает его над головой, а камень скользкий: выскользнул, ладонь, макушка.
 -- Камень падает на крутящийся круг, круг выстреливает им в небо, и он садится мастеру на голову короной.
 -- От хранителя мастер падает за станок и держит корону двумя руками.
-local LIFT, SLIP = 0.12, 0.72
-local TOSS = { { 0.72, 0.3, 3 }, { 1.02, 0.32, 3.6 }, { 1.34, 0.3, 2.4 }, { 1.64, 0.8, 13 } } -- когда, сколько летит, как высоко
-local CROWN = 2.44
-local jewel = { id = "jewel", cast = { "arrive_axolotl" }, broad = 24, tall = 3.3, aside = 31, quiet = { 1.45, -0.05 }, room = { 22, 22 } }
+local LIFT, SLIP = 0.1, 0.56
+local TOSS = { { 0.56, 0.24, 3 }, { 0.8, 0.26, 3.6 }, { 1.06, 0.24, 2.4 }, { 1.3, 0.62, 11 } } -- когда, сколько летит, как высоко
+local CROWN = 1.92
+local jewel = { id = "jewel", cast = { "arrive_axolotl" }, broad = 24, tall = 3.3, aside = 31, room = { 22, 22 } }
 function jewel.set(c: any)
 	local a = c.cast[1]
 	a.d, a.x, a.turn, a.rate = c.d, c.x, 0, 13
@@ -193,13 +193,13 @@ end
 function jewel.pose(c: any, dt: number)
 	local a = c.cast[1]
 	local K = a.k
-	if c.q < 0 and c.near < 2.85 * c.v then
+	if c.q < 0 and Roadside.due(CROWN + 0.2) then
 		c.q = 0
 		Roadside.sound("peep", 0.8, 0.5, c.near)
 	end
 	local q = c.q
 	local far = Roadside.chase(c.d)
-	if q > CROWN + 0.12 and not c.scare and (far < 44 or c.hunted and c.near < 0.3 * c.v) then
+	if q > CROWN + 0.12 and not c.scare and Roadside.feared(c.d) then
 		c.scare = q
 	end
 	a.yaw = c.side * 2.35
@@ -366,7 +366,7 @@ end
 -- встаёт боком и катит рядом с санями, как на доске. Прыжок с оборотом, осколок трескается пополам, передние лапы уезжают от задних,
 -- и её растягивает, пока не щёлкнет обратно. От хранителя накрывается половинкой, как крышей.
 local SLIDE, FOUND, FLIP, SPLIT, SNAP = 0.2, 0.7, 1.15, 1.85, 2.4
-local surf = { id = "surf", cast = { "arrive_newt" }, broad = 24, tall = 3.6, aside = 34, quiet = { 1.45, -0.05 }, room = { 70, 90 } }
+local surf = { id = "surf", cast = { "arrive_newt" }, broad = 24, tall = 3.6, aside = 34, late = 0.3, room = { 70, 90 } }
 function surf.set(c: any)
 	local a = c.cast[1]
 	a.d, a.x, a.run, a.board, a.y = c.d - 56, c.x, 0, 0, 0
@@ -441,7 +441,7 @@ function surf.pose(c: any, dt: number)
 	local flop = if q < SNAP then 0 else ease((q - SNAP - 0.05) / 0.12)
 	local bob = if q >= SNAP then exp(-(q - SNAP) * 6) * cos((q - SNAP) * 20) else 0
 	-- Крыша из половинки.
-	if q > SNAP + 0.3 and not c.scare and (far < 52 or c.hunted and a.d - c.s.d < 0.8 * c.v) then
+	if q > SNAP + 0.3 and not c.scare and Roadside.feared(a.d) then
 		c.scare = q
 	end
 	local z = if c.scare then clamp((q - c.scare) / 0.36, 0, 1) else 0
