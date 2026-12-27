@@ -58,6 +58,7 @@ local pal = person("Olaf", {}, other) pal.UserId = 22
 me.Character, me.UserId, me.DisplayName = mine, 11, "Me"
 root = mine.HumanoidRootPart
 env.players = { me, pal }
+for _, x in arg do local n = string.match(x, "^take(%d)$") if n then mod("Halt").take = tonumber(n) end end -- _take2: какую концовку поимки показать
 other.HumanoidRootPart.CFrame = CFrame.new(0, -400, 0)
 if has("ru") then mod("L10n").ru = true end
 if has("phone") then env.view = Vector2.new(844, 390) end

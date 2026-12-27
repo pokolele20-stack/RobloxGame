@@ -605,7 +605,7 @@ local function shoved(f: any, road: CFrame, half: number, long: number): Vector3
 				wide = max(wide, V2(w.X - mid.X, w.Z - mid.Z).Magnitude)
 			end
 			local gap = V3(f.p.X - mid.X, 0, f.p.Z - mid.Z)
-			local need = 0.85 * wide + R - gap.Magnitude
+			local need = (if rig and rig.id == "forest_leshy" then 1.5 else 0.85) * wide + R - gap.Magnitude -- у лешего пальцы длиннее подошвы
 			if need > 0 and f.p.Y - R < max(joint.Y, mid.Y) and f.p.Y + R > deep then
 				gap += V3(way * 0.7 * wide, 0, 0) -- к камере, там пусто
 				out += gap.Unit * need
@@ -2150,6 +2150,9 @@ function M.step(dt: number, s: any, party: any, free: boolean)
 	elseif m.mode == "fell" then
 		heat = 0.45 * exp(-m.t * 0.35)
 		tumble(m, sh, party, dt * (if Guard.halt and m.free.left == nil then Guard.halt:rate(Guard.halt.t or 0) else 1))
+		if Guard.halt then
+			Guard.halt.prize = { at = m.at, r = H } -- камера поимки держит яйцо в кадре
+		end
 		if s.d - (Path.START_Z - m.at.Z) > 90 then
 			Shell.destroy(sh)
 			m.shell, m.mode = nil, "over"
@@ -2177,9 +2180,9 @@ function M.step(dt: number, s: any, party: any, free: boolean)
 		end
 	end
 	-- Друг висит за бортом: сани кренятся под ним, а когда он вынырнул, качаются обратно.
-	party.heel = m.side * (if m.mode == "roll" then 0.13 * ease(m.reach) elseif m.mode == "grab" then 0.13 + 0.05 * gate(m.t, 0, 0.5, 0.12, 0.1) - 0.13 * ease((m.t - 0.55) / 0.12) else 0)
+	party.weigh = m.side * (if m.mode == "roll" then 0.13 * ease(m.reach) elseif m.mode == "grab" then 0.13 + 0.05 * gate(m.t, 0, 0.5, 0.12, 0.1) - 0.13 * ease((m.t - 0.55) / 0.12) else 0)
 	if m.how == 4 and (m.mode == "air" or m.mode == "catch") then
-		party.heel = m.way * (if m.mode == "air" then 0.12 * ease((m.arc - 0.5) / 0.35) else 0.12 + 0.05 * gate(m.t, 0, 0.55, 0.1, 0.1) - 0.12 * ease((m.t - 0.68) / 0.12))
+		party.weigh = m.way * (if m.mode == "air" then 0.12 * ease((m.arc - 0.5) / 0.35) else 0.12 + 0.05 * gate(m.t, 0, 0.55, 0.1, 0.1) - 0.12 * ease((m.t - 0.68) / 0.12))
 	end
 	Shell.step(sh, dt, heat)
 end
