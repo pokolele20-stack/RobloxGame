@@ -91,7 +91,7 @@ table.insert(scene.props, { "arrive_crater", LAND.X, LAND.Z, -500, 0 })
 
 -- Полный оборот, посередине подольше: там дорога сверху, а он в кадре стоит прямо.
 function scene.roll(t: number): number
-	return pi * ease((t - 0.05) / 1.25) + pi * ease((t - 1.66) / 1.16)
+	return pi * ease((t - 0.05) / 1.25) + pi * ease((t - 1.5) / 1.34)
 end
 
 local function rocks(c: any, t: number)

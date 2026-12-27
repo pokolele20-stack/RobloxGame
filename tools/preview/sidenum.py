@@ -33,7 +33,7 @@ for i, s in enumerate(S):
                 if up and n not in FREE: best.append((turn(cf(b['bones'][up][0])[1].T @ cf(b['bones'][n][0])[1], cf(a['bones'][up][0])[1].T @ cf(c)[1]), f"{a['id'][7:]}{j + 1}.{n}", i))
         if i % 2: continue
         V, keep, own = verts(a); p, R = cf(a['base']); y = (V - p) @ R[:, 1]
-        if a['id'] != 'arrive_ermine': low.append((float(y[keep].min()), f"{a['id'][7:]}{j + 1}.{own[keep][y[keep].argmin()]}", i))
+        if a['id'] != 'arrive_ermine' and y[keep].min() > -8: low.append((float(y[keep].min()), f"{a['id'][7:]}{j + 1}.{own[keep][y[keep].argmin()]}", i))
         bodies.append((V, keep))
     if i % 4 == 0:
         for x in range(len(bodies)):

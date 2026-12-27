@@ -23,8 +23,9 @@ end
 function swing.pose(c: any, _dt: number)
 	local first = c.cast[1]
 	local K = first.k
-	if c.q < 0 and c.d - c.s.d < 2.7 * c.v and sin(2.6 * c.t) > 0.9 then -- толчок приходится на миг, когда первая внизу
+	if c.q < 0 and c.near < 3.3 * c.v and (sin(2.6 * c.t) > 0.9 or c.near < 2.7 * c.v) then -- лучше в миг, когда первая внизу
 		c.q = 0
+		c.first = -TILT * sin(2.6 * c.t) * 0.8
 		Roadside.sound("peep", 1.3, 0.5, c.near)
 	end
 	local q = c.q
@@ -50,7 +51,7 @@ function swing.pose(c: any, _dt: number)
 	if q >= 0 then
 		since = q - HOPS[n][1]
 		local to = if n % 2 == 1 then TILT else -TILT -- нечётный толчок подбрасывает первую
-		local was = if n == 1 then -0.8 * TILT else -to
+		local was = if n == 1 then c.first else -to
 		tilt = mix(was, to, min(1, since / 0.09)) + 0.07 * exp(-since * 7) * sin(since * 38)
 	end
 	if c.scare then
@@ -118,7 +119,7 @@ function swing.pose(c: any, _dt: number)
 			local z = clamp((q - c.scare) / 0.52, 0, 1)
 			local calm = ease((-far - 14) / 16)
 			local held = ease((z - 0.55) / 0.4)
-			d = mix(from.X, s * 1.42 * K, z)
+			d = mix(from.X, s * 1.72 * K, z)
 			y = mix(from.Y, 3.65 * K, z) + 11 * z * (1 - z) * 4 * (if from.Y > 14 then 0.35 else 1) - 0.5 * hill(z, 0.98, 1, 1, 1.2)
 			local spin = if from.Z > pi then from.Z - 2 * pi else from.Z
 			pitch = spin * (1 - ease(z / 0.7)) - 0.1 * held
@@ -156,18 +157,18 @@ function swing.pose(c: any, _dt: number)
 	end
 end
 
--- КАРАВАН. Ежиха с огромным мухомором и трое ежат с грибками идут гуськом. Сани пугают: все подпрыгивают, грибы взлетают и падают
+-- КАРАВАН. Навстречу саням гуськом идут трое ежат с грибками, самый маленький впереди, за ними ежиха с огромным мухомором. Сани пугают: все подпрыгивают, грибы взлетают и падают
 -- не на те спины. Мамин накрывает самого маленького целиком, он бредёт под ним вслепую. От хранителя сворачиваются в шары,
 -- а маленький просто садится: стоит себе гриб и стоит.
-local STEP = { 11.5, 8.4, 7.4 }
+local PLACE = { 24, 6, -7, -19 } -- кто где вдоль дороги: ежиха дальше всех, её видно над ежатами
 local JUMP, FLY = 0.5, 1.15
-local caravan = { id = "caravan", cast = { "arrive_hedgehog", "arrive_hedgehog", "arrive_hedgehog", "arrive_hedgehog" }, tall = 1.75, each = { 1.8, 1.1, 1.0, 0.92 }, aside = 19, quiet = { 1.45, -0.05 }, room = { 34, 40 } }
+local caravan = { id = "caravan", cast = { "arrive_hedgehog", "arrive_hedgehog", "arrive_hedgehog", "arrive_hedgehog" }, tall = 1.75, each = { 2.1, 1.4, 1.28, 1.15 }, aside = 20, quiet = { 1.45, -0.05 }, room = { 40, 44 } }
 local HATS = { 4, 1, 2, 3 } -- чей гриб кому достался: гриб i падает на спину HATS[i]
 function caravan.set(c: any)
-	local d = c.d + 16
 	for i, a in c.cast do
-		a.d, a.x, a.yaw, a.step = d, c.x + (if i > 1 then 1.2 * sin(i * 2.4) else 0), 0, i * 0.37
-		d -= STEP[i] or 0
+		a.d, a.x, a.step = c.d + PLACE[i] + 8, c.x + c.side * (3 - i) * 1.5, i * 0.37
+		a.face = pi - c.side * 0.3
+		a.yaw = a.face
 	end
 end
 function caravan.pose(c: any, dt: number)
@@ -183,7 +184,7 @@ function caravan.pose(c: any, dt: number)
 	local backs = {}
 	for i, a in c.cast do
 		local K = a.k
-		local late = 0.05 * (4 - i) -- замечает задний, волна бежит вперёд
+		local late = 0.05 * (4 - i) -- замечает передний, волна бежит к маме
 		local u = clamp((q - JUMP + 0.2 - late) / 0.5, 0, 1)
 		local after = q - JUMP - FLY - 0.06 * i
 		local scare = if c.scare then q - c.scare - 0.07 * i else -1
@@ -195,7 +196,7 @@ function caravan.pose(c: any, dt: number)
 		end
 		-- Семенят: шаг считается по пройденному.
 		local speed = (5.2 + (if after > 0 then 3 else 0)) * walk
-		a.d += speed * dt
+		a.d -= speed * dt
 		a.step += speed * dt / (1.9 * K)
 		local w = a.step * 2 * pi
 		local hop = 4 * u * (1 - u)
@@ -214,7 +215,7 @@ function caravan.pose(c: any, dt: number)
 		if tiny and after > 0 then
 			see, up = 0.3 * sin(q * 5), -0.1
 			roll += 0.1 * sin(w) * walk
-			a.yaw = 0.55 * sin((after - 0.3) * 2.6) * ease(after / 0.6) * (1 - ease(scare / 0.2)) -- бредёт зигзагом
+			a.yaw = a.face + 0.55 * sin((after - 0.3) * 2.6) * ease(after / 0.6) * (1 - ease(scare / 0.2)) -- бредёт зигзагом
 		end
 		-- Шар: подпрыгнул, свернулся в воздухе, шлёпнулся и качается. Потом разворачивается.
 		local curl = scare > 0 and not tiny and calm < 0.5
@@ -237,7 +238,7 @@ function caravan.pose(c: any, dt: number)
 			local z = scare - 0.12
 			local rock = 0.35 * exp(-z * 2.4) * sin(z * 13) + 0.03 * sin(q * 40 + i)
 			local drop = max(0, (1 - z / 0.18)) * 1.4 * K
-			a:fly("Ball", Roadside.at(a.d, a.x) * CF(0, 2.5 * K + drop, 0) * A(-0.9 * ease(z / 0.25) + rock, a.yaw - c.side * 0.7, rock * 0.6))
+			a:fly("Ball", Roadside.at(a.d, a.x) * CF(0, 2.5 * K + drop, 0) * A(0, a.yaw, 0) * A(rock - 0.25, 0, rock * 0.6))
 			a.free.Body = nil
 			a:move("Body", V3(0, -14, 0), 0, 0, 0)
 			a.y = 0
@@ -297,20 +298,21 @@ end
 -- На кочке раковина улетает дальше одна, а улитка остаётся в трусах в сердечко. От хранителя прятаться негде: зажмурилась,
 -- и тут раковина возвращается сверху и накрывает её.
 local GO, OFF = -46, 1.55
-local racer = { id = "snail", cast = { "arrive_snail" }, tall = 1.55, aside = 19, quiet = { 1.45, -0.05 }, room = { 56, 60 } }
+local racer = { id = "snail", cast = { "arrive_snail" }, tall = 1.8, aside = 20, quiet = { 1.45, -0.05 }, room = { 56, 60 } }
 function racer.set(c: any)
 	local a = c.cast[1]
-	a.d, a.x, a.yaw, a.run, a.spin = c.d + GO, c.x, 0, 0, 0
+	a.d, a.x, a.yaw, a.run, a.spin = c.d + GO, c.x, c.side * 2.3, 0, 0
 end
 function racer.pose(c: any, dt: number)
 	local a = c.cast[1]
 	local K = a.k
-	if c.q < 0 and a.d - c.s.d < 1.6 * c.v then
+	if c.q < 0 and a.d - c.s.d < 2.1 * c.v then
 		c.q = 0
 		Roadside.sound("bong", 1.6, 0.4, c.near)
 	end
 	local q = c.q
 	local far = Roadside.chase(a.d)
+	a.yaw = c.side * 2.3 * (1 - ease((q - 0.24) / 0.34)) -- смотрела навстречу, развернулась на старт
 	local see = Roadside.look(a, c.s.d, c.s.x, 2.2)
 	local rev = ease((q - 0.2) / 0.5) -- раскручивается
 	local go = ease((q - 0.55) / 0.3)
@@ -339,7 +341,7 @@ function racer.pose(c: any, dt: number)
 	local slide = if alone then exp(-(q - OFF) * 4) else 0
 	local pitch, lift = 0.1 * cos(w) * go * (1 - slide), 1.5 * K * bump
 	local wake = ease(q / 0.16)
-	local neck, head, jaw, shut, stalk, tail = 0.05 * sin(c.t * 2), 0, 0, blink(c.t, 1), 0.08 * sin(c.t * 2.6), 0.1 * sin(c.t * 2.2)
+	local neck, head, jaw, shut, stalk, tail = -0.22 + 0.05 * sin(c.t * 2), 0.15, 0, blink(c.t, 1), 0.08 * sin(c.t * 2.6), 0.1 * sin(c.t * 2.2)
 	if q >= 0 then
 		stalk = 0.35 * hill(q, 0, 0.12, 0.5, 0.75)
 		-- Ветром всё назад: шея вытянута вперёд, стебельки по ветру, рот до ушей.
@@ -350,7 +352,7 @@ function racer.pose(c: any, dt: number)
 	end
 	-- Раковина.
 	local home = CF(0, 3.4 * K, -0.9 * -K)
-	local body = Roadside.at(a.d, a.x) * CF(0, lift, 0) * CFrame.fromEulerAnglesYXZ(pitch, 0, 0)
+	local body = Roadside.at(a.d, a.x) * CF(0, lift, 0) * CFrame.fromEulerAnglesYXZ(pitch, a.yaw, 0)
 	local shell: CFrame
 	if not alone then
 		shell = body * home * A(0.06 * sin(q * 60) * rev + 0.12 * go, 0, 0)

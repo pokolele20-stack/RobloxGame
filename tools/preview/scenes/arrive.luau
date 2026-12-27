@@ -56,6 +56,12 @@ do local old = _G.Mark _G.Mark = function(f, ids)
 			h.feet[l.name] = { cf(bone), r3(low) }
 		end
 	end
+	-- Следы хранителя: крупные отпечатки, что легли на дорогу.
+	h.prints = {}
+	local box = WS:FindFirstChild("Trace", true)
+	if box then for _, p in box:GetDescendants() do if p:IsA("MeshPart") and p.Position.Y > -300 and p.Parent.Name ~= "Trace" and not string.find(p.Parent.Name, "rut") and not string.find(p.Parent.Name, "skid") and not string.find(p.Parent.Name, "tip") and not string.find(p.Parent.Name, "grow") and not string.find(p.Parent.Name, "taper") and not string.find(p.Parent.Name, "dent") and math.max(p.Size.X, p.Size.Z) > 3 then
+		table.insert(h.prints, { r3(Way.START_Z - p.Position.Z - Way.fore), r3(p.Position.X), r3(p.Position.Y - Way.frame(Way.START_Z - p.Position.Z, 0).Y), r3(math.max(p.Size.X, p.Size.Z)) })
+	end end end
 	f.arrive = h
 end end
 local wire, feed, on, played = {}, nil, {}, 1

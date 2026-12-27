@@ -1,0 +1,171 @@
+{
+ "id": "arrive_bat",
+ "skin": true,
+ "assetId": 87112503741301,
+ "mark": "28737ed4f997",
+ "tris": 3318,
+ "size": [
+  37.12,
+  17.8,
+  34.67
+ ],
+ "core": [
+  2.9,
+  5.2,
+  2.85
+ ],
+ "gait": null,
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    0.8,
+    0.0
+   ]
+  },
+  "Head": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    2.7,
+    -0.1
+   ]
+  },
+  "Jaw": {
+   "parent": "Head",
+   "pivot": [
+    -0.0,
+    3.05,
+    -1.0
+   ]
+  },
+  "EarL": {
+   "parent": "Head",
+   "pivot": [
+    -0.75,
+    4.4,
+    0.1
+   ]
+  },
+  "EarR": {
+   "parent": "Head",
+   "pivot": [
+    0.75,
+    4.4,
+    0.1
+   ]
+  },
+  "WingL": {
+   "parent": "Body",
+   "pivot": [
+    -1.05,
+    2.5,
+    0.15
+   ]
+  },
+  "WingR": {
+   "parent": "Body",
+   "pivot": [
+    1.05,
+    2.5,
+    0.15
+   ]
+  },
+  "WingL2": {
+   "parent": "WingL",
+   "pivot": [
+    -2.7,
+    2.4,
+    0.25
+   ]
+  },
+  "WingR2": {
+   "parent": "WingR",
+   "pivot": [
+    2.7,
+    2.4,
+    0.25
+   ]
+  },
+  "LegL": {
+   "parent": "Body",
+   "pivot": [
+    -0.5,
+    0.7,
+    0.1
+   ]
+  },
+  "LegR": {
+   "parent": "Body",
+   "pivot": [
+    0.5,
+    0.7,
+    0.1
+   ]
+  },
+  "Perch": {
+   "pivot": [
+    -0.0,
+    0.0,
+    20.0
+   ]
+  },
+  "Note": {
+   "pivot": [
+    -0.0,
+    0.0,
+    32.0
+   ]
+  },
+  "EyeL": {
+   "parent": "Head",
+   "pivot": [
+    -0.68,
+    3.75,
+    -1.15
+   ]
+  },
+  "EyeR": {
+   "parent": "Head",
+   "pivot": [
+    0.68,
+    3.75,
+    -1.15
+   ]
+  },
+  "LidL": {
+   "parent": "Head",
+   "pivot": [
+    -0.68,
+    3.75,
+    -1.15
+   ]
+  },
+  "LidR": {
+   "parent": "Head",
+   "pivot": [
+    0.68,
+    3.75,
+    -1.15
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#7d5fd6",
+  "Deep": "#4b3594",
+  "Fluff": "#f3e6ff",
+  "FluffD": "#c7aef2",
+  "Ear": "#ff8fc7",
+  "Wing": "#5a3fae",
+  "WingL": "#9d78ff",
+  "Nose": "#2c1a52",
+  "Gem": "#6fdcff",
+  "GemD": "#3f8fe0",
+  "GemL": "#d6fbff",
+  "Mouth": "#7a1f4e",
+  "Iris": "#ff7ac2",
+  "White": "#ffffff",
+  "Dark": "#160f22",
+  "Glow": "#ffffff"
+ }
+}

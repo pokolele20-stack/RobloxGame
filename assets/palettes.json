@@ -2193,6 +2193,28 @@
 ],
 "id": 133858347694592
 },
+"arrive_axolotl:normal": {
+"colors": [
+"FFB3CF",
+"E07AA6",
+"FFF0EE",
+"E8367F",
+"A81E62",
+"FFC445",
+"BFF4FF",
+"6A4FA8",
+"43307A",
+"9B8FD6",
+"38E0C0",
+"1C9FA0",
+"B8FFF0",
+"3A2A6A",
+"FFFFFF",
+"160F22",
+"FFFFFF"
+],
+"id": 91172314191584
+},
 "celestial_qilin:normal": {
 "colors": [
 "B9ECD2",
@@ -3648,6 +3670,27 @@
 ],
 "id": 128872169274336
 },
+"arrive_bat:normal": {
+"colors": [
+"7D5FD6",
+"4B3594",
+"F3E6FF",
+"C7AEF2",
+"FF8FC7",
+"5A3FAE",
+"9D78FF",
+"2C1A52",
+"6FDCFF",
+"3F8FE0",
+"D6FBFF",
+"7A1F4E",
+"FF7AC2",
+"FFFFFF",
+"160F22",
+"FFFFFF"
+],
+"id": 92560160148597
+},
 "bo_finch:normal": {
 "colors": [
 "E2412C",
@@ -3791,6 +3834,27 @@
 "ED90F7"
 ],
 "id": 92511593460553
+},
+"arrive_newt:normal": {
+"colors": [
+"1F2B63",
+"121A44",
+"FFD23F",
+"FF8A2A",
+"FFB84A",
+"FF5FB0",
+"C22F8C",
+"FFC3EA",
+"7DE0FF",
+"4A92E8",
+"E2FBFF",
+"7A1F4E",
+"FF9A2A",
+"FFFFFF",
+"160F22",
+"FFFFFF"
+],
+"id": 99585550879393
 },
 "kit_intro": {
 "colors": [

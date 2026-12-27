@@ -46,7 +46,8 @@ local function step(rec)
 		if #c.cast == 1 then far = 14 end
 		local base = Way.frame(Way.START_Z - mid.Z, 0, 0, true)
 		local off = base.RightVector * -c.side * (22 + far * 0.8) - base.LookVector * (17 + far * 0.5) + Vector3.new(0, 13 + far * 0.2, 0)
-		cam.CFrame = CFrame.lookAt(mid + off, mid + Vector3.new(0, 4.5, 0))
+		off *= num("wide") or 1
+		cam.CFrame = CFrame.lookAt(mid + off, mid + Vector3.new(0, 4.5 * (num("wide") or 1) ^ 2, 0))
 		cam.FieldOfView = 50
 	end
 	snap()

@@ -14,6 +14,7 @@ local Make = require(script.Parent.Make)
 local Path = require(script.Parent.Path)
 local Sound = require(script.Parent.Sound)
 local Guard = require(script.Parent.Guard)
+local Soil = require(script.Parent.Soil)
 local TrackView = require(script.Parent.TrackView)
 local Touch = require(script.Parent.roadside.Touch)
 
@@ -58,8 +59,6 @@ local SKITS: { [number]: { Skit } } = {}
 
 local cast: { [string]: Actor } = {} -- все, кто может понадобиться: собраны до старта, ждут под землёй
 local queue: { () -> () }? = nil
--- Чем пылит земля: снег, листва, самоцветы, песок, сахар, пепел, споры, звёздная пыль.
-local DUST = { { "FFFFFF", "CFE6FF" }, { "A8D66A", "C99A62" }, { "E9D8FF", "9C7BF0" }, { "FFE3A6", "E0A35C" }, { "FFFFFF", "FFC2E2" }, { "B9A8B4", "6E5568" }, { "CFFFE9", "7FD9C0" }, { "D9CCFF", "8E7AE0" } }
 local dust: { { part: Part, e: ParticleEmitter } } = {}
 local turn = 0
 local last: { [string]: number } = {} -- когда сценка была
@@ -352,9 +351,8 @@ local function plan(s: Sim.State)
 		c.cast[i] = cast[`{id}{seen[id]}`]
 		reset(c.cast[i])
 	end
-	local shade = DUST[zone] or DUST[1]
-	for _, one in dust do
-		one.e.Color = ColorSequence.new(Color3.fromHex(shade[1]), Color3.fromHex(shade[2]))
+	for _, one in dust do -- земля здесь своя: снег, хвоя, песок, пепел
+		Soil.paint(one.e, zone, 2.6)
 	end
 	TrackView.clearing(c.d - skit.room[1], c.d + skit.room[2], c.x, 13)
 	skit.set(c)

@@ -11,6 +11,7 @@ local Palettes = require(Shared:WaitForChild("Palettes")) :: { [string]: string 
 local Rig = require(script.Parent.Rig)
 local Animator = require(script.Parent.Animator)
 local Guard = require(script.Parent.Guard)
+local Trace = require(script.Parent.Trace)
 local TrackView = require(script.Parent.TrackView)
 local Alive = require(script.Parent.Alive)
 local Path = require(script.Parent.Path)
@@ -330,6 +331,7 @@ function Arrive.update(real: number, s: Sim.State, party: any)
 	rig.anim.tau = nil
 	Guard.join(LAG, ex, c.side, s.v)
 	Guard.roar(0.9)
+	Trace.stamp(Guard.rig)
 	if scene.land then
 		(scene.land :: any)(c)
 	end

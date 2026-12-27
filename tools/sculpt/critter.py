@@ -44,6 +44,11 @@ def spikes(m, bn, c, r, dirs, l, w, cols, back=(0, 0, 0), group='spike'):
 def sphere(n):
     g = (1 + 5 ** .5) / 2; i = np.arange(n) + .5; p = np.arccos(1 - 2 * i / n); t = TAU * i / g; return np.stack([np.cos(t) * np.sin(p), np.sin(t) * np.sin(p), np.cos(p)], 1)
 
+def shade(m, n0, top, side, low, k=.45):
+    """Красит грани, добавленные после n0, по наклону: верх, бока, низ."""
+    for t in m.t[n0:]:
+        a, b, c = t[1]; q = unit(np.cross(b - a, c - a))[2]; t[0] = top if q > k else low if q < -.2 else side
+
 def show(m, **far):
     """Лист: far {кость: сдвиг} ставит отдельные предметы рядом со зверем, только для картинки."""
     import sys
@@ -54,3 +59,28 @@ def show(m, **far):
                 if max(t[2][0], key=t[2][0].get) in kids: t[1] = t[1] + A(*d)
             for n in kids: p, a, b = m.bones[n]; m.bones[n] = (p, A(*a) + A(*d), A(*b) + A(*d))
     shots(m)
+
+def biped(w=1., head=1., arm=1., leg=1., y=0., spine=None):
+    """Стоящий зверёк как белка: кости и мышцы для new и skin. w ширина тела, head голова, y на сколько выше стоит голова."""
+    B = {'Body': (None, (0, 0, .9), (0, 0, 2.4)), 'Spine': ('Body', (0, 0, 2.3), (0, -.1, 3.8)), 'Head': ('Spine', (0, -.1, 4.0 + y), (0, -.4, 6 + y)), 'Jaw': ('Head', (0, -1.0 * head, 4.5 + y), (0, -1.8 * head, 4.35 + y)),
+         'ArmL': ('Spine', (1.0 * w, -.25, 3.5 + y), (1.6 * w, -.7, 2.7 + y)), 'HandL': ('ArmL', (1.6 * w, -.7, 2.7 + y), (1.35 * w, -1.6, 2.5 + y)), 'LegL': ('Body', (1.1 * w, .1, 1.0), (1.2 * w, -1.2, .3))}
+    P = [('o', 'Body', (0, 0, 1.6), (1.55 * w, 1.4 * w, 1.45), .6), ('o', 'Spine', (0, -.05, 3.2 + y * .7), (1.2 * w, 1.05 * w, 1.2 + y * .4), .7), ('o', 'Head', (0, -.3, 5.2 + y), (1.4 * head, 1.25 * head, 1.2 * head), .4),
+         ('o', 'LegL', (1.2 * w, -.25, 1.05), (.72 * leg, 1.0 * leg, .85), .3), ('o', 'LegL', (1.2 * w, -1.15, .32), (.46 * leg, .95 * leg, .32), .3), ('l', 'ArmL', (1.0 * w, -.25, 3.5 + y), (1.6 * w, -.7, 2.7 + y), .4 * arm, .32 * arm, .3), ('l', 'HandL', (1.6 * w, -.7, 2.7 + y), (1.35 * w, -1.6, 2.5 + y), .32 * arm, .36 * arm, .2)]
+    return B, P
+
+def quad(L=2.4, w=1.1, h=1.9, head=1.0, hy=0., legs=.42, neck=.5):
+    """Зверёк на четырёх лапах: L половина длины, w ширина, h высота спины. Голова у (0, -L - .9, h + .7 + hy)."""
+    H = A(0, -L - .7, h + .75 + hy)
+    B = {'Body': (None, (0, .2, h * .7), (0, .2, h + 1)), 'Chest': ('Body', (0, -.2, h * .9), (0, -L * .8, h)), 'Head': ('Chest', (0, -L + .1, h + .35 + hy * .5), tuple(H + A(0, -.6, .1))), 'Jaw': ('Head', tuple(H + A(0, -.4 * head, -.45 * head)), tuple(H + A(0, -1.4 * head, -.5 * head))),
+         'LegFL': ('Chest', (w * .85, -L * .62, h * .72), (w * .95, -L * .7, .2)), 'LegBL': ('Body', (w * .9, L * .62, h * .72), (w, L * .6, .2))}
+    P = [('o', 'Body', (0, L * .42, h), (w, L * .72, h * .56), .6), ('o', 'Chest', (0, -L * .42, h), (w * .95, L * .62, h * .54), .6), ('l', 'Chest', (0, -L * .8, h + .1), tuple(H + A(0, .2, -.1)), neck * 1.2, neck, .5), ('o', 'Head', tuple(H), (1.1 * head, 1.05 * head, .95 * head), .4),
+         ('l', 'LegFL', (w * .85, -L * .62, h * .75), (w * .98, -L * .72, .25), legs * 1.15, legs * .9, .3), ('l', 'LegBL', (w * .9, L * .62, h * .78), (w * 1.02, L * .62, .25), legs * 1.3, legs * .95, .3)]
+    return B, P, H
+
+def tail(m, pts, r, cols, bones, group='tail', **k):
+    """Хвост трубой по четырём точкам. r: функция доли длины; bones [(кость, с какой доли)...]."""
+    m.pipe([tuple(p) for p in pts], r, cols, bones, group, **{**dict(n=9, sides=8, tip=True), **k})
+
+def crystal(m, bn, a, b, r, cols=('GemD', 'Gem', 'GemL'), n=6, tip=.3, group='gem', mirror=False, seed=0):
+    """Гранёный кристалл от a к b."""
+    drum(m, bn, a, b, [(0, 0), (0, r * .8), (1 - tip, r), (1, 0)], [cols[0], cols[1], cols[2]], n, group, mirror=mirror, wob=.06, seed=seed)
