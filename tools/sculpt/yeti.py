@@ -4,17 +4,25 @@
 Поза: горилла в беге, опора на кулаки, спина падает к тазу, ноги короткие. Пасть приоткрыта всегда, в рёве раскрывается до груди.
 Главное: 1) плечи с ледниками и руки до земли; 2) низкая тёмная морда с клыками, короной и бараньими рогами; 3) борода сосульками и трещины живого льда на груди, руках и кулаках.
 Палитра: белый и голубой мех ярусами, сине-чёрная кожа, лёд, морозное свечение, пурпурная пасть.
-Кости сверх обычных: Beard (борода), CapeL (полы плаща)."""
+Кости сверх обычных: Beard (борода), CapeL (полы плаща), LidL (веко, в покое поднято под бровь), BrowL, пальцы FingersAL…DL от мизинца внутрь и большой FingersTL, у каждого вторая кость с цифрой 2.
+В покое кисть сжата в кулак, на нём он бежит; раскрывают её только сцены."""
 import sys; sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from lib import *
 from lib import _bez
 HEAD = (0, -6.9, 11.0); PITCH = 5; K = 2.75
+eye = lambda x, y, z: tuple(rotm(PITCH, 0, 0) @ A(x, y, z) * K + A(*HEAD)); FX, FY, FK = 7.2, -5.3, 1.3; FT = (-1.27, -.42, .42, 1.25); FQ = (.9, 1.0, 1.0, .88)
+def knuckles(i):
+    """Точки пальца i в кулаке: запястье, костяшка, сгиб, подушечка, кончик."""
+    x, q = FX + FT[i] * FK, FQ[i]; return [A(x, FY + .3, 2.0 * FK), A(x, FY - 1.5 * FK * q, 1.75 * FK * q), A(x, FY - 1.72 * FK * q, .72 * FK), A(x, FY - .9 * FK, .3 * FK), A(x, FY, .4 * FK)]
+FINGERS = {k: v for i, c in enumerate('ABCD') for k, v in ((f'Fingers{c}L', ('ArmL3', tuple(knuckles(i)[1]), tuple(knuckles(i)[2]))), (f'Fingers{c}L2', (f'Fingers{c}L', tuple(knuckles(i)[2]), tuple(knuckles(i)[3]))))}
 m = Model('yeti_king', dict(Fur='#eef5ff', FurM='#a3c6f4', FurD='#5b7fd0', Skin='#3a4678', SkinD='#252c54', SkinL='#5d6fae', Dark='#11142b', Ice='#74d0f5', IceL='#dcf8ff', IceD='#2c7fc9', Horn='#5b4f8c', HornL='#b7addf', Tooth='#fff3d6', Mouth='#b0245c', Glow='#4fe6ff', GlowEye='#9dfbff'), {
  'Body': (None, (0, 4.4, 6.6), (0, 1.4, 9.2)), 'Chest': ('Body', (0, 1.4, 9.2), (0, -2.6, 12.2)), 'Neck': ('Chest', (0, -3.4, 12.2), (0, -6.3, 11.4)),
  'Head': ('Neck', (0, -6.3, 11.4), (0, -10.6, 11.0)), 'Jaw': ('Head', (0, -7.4, 9.6), (0, -10.4, 8.0)), 'Beard': ('Jaw', (0, -9.6, 7.8), (0, -9.2, 4.4)),
  'ArmL1': ('Chest', (5.4, -1.9, 13.2), (8.5, -1.5, 8.0)), 'ArmL2': ('ArmL1', (8.5, -1.5, 8.0), (7.3, -4.7, 2.5)), 'ArmL3': ('ArmL2', (7.3, -4.7, 2.5), (7.2, -5.6, .3)),
  'LegL1': ('Body', (2.5, 4.5, 6.4), (3.7, 2.7, 3.9)), 'LegL2': ('LegL1', (3.7, 2.7, 3.9), (3.7, 4.3, 1.3)), 'LegL3': ('LegL2', (3.7, 4.3, 1.3), (3.8, 2.2, .3)),
- 'CapeL': ('Body', (2.6, 5.0, 8.8), (3.4, 6.8, 4.4))}, gait='ape')
+ 'CapeL': ('Body', (2.6, 5.0, 8.8), (3.4, 6.8, 4.4)),
+ **FINGERS, 'FingersTL': ('ArmL3', (FX - 1.7 * FK, FY + .3, 1.5 * FK), (FX - 1.95 * FK, FY - .55 * FK, 1.02 * FK)), 'FingersTL2': ('FingersTL', (FX - 1.95 * FK, FY - .55 * FK, 1.02 * FK), (FX - 1.55 * FK, FY - 1.35 * FK, .62 * FK)),
+ 'LidL': ('Head', eye(.4, -.62, .13), eye(.4, -.9, .13)), 'BrowL': ('Head', eye(.3, -.95, .5), eye(.8, -.8, .7))}, gait='ape')
 
 # ---------- тело ----------
 b = Body()
@@ -88,18 +96,22 @@ ring((2.9, 3.8, 5.4), (1.2, -1.5, -2.1), 3.0, .95, 'FurM', 9, 0, 'Fur', .35, r=3
 ring((3.6, 3.0, 3.8), (.1, .4, -1), 2.7, .85, 'Fur', 9, 1, None, .4, r=2.6)
 
 # ---------- кулаки и ступни ----------
-def fist(cx=7.2, y0=-5.3, k=1.3):
-    '''Сжатая кисть: четыре пальца стоят на костяшках, в щелях светится лёд.'''
-    X = (-1.27, -.42, .42, 1.25)
-    for i, (x, q_) in enumerate(zip(X, (.9, 1.0, 1.0, .88))):
-        x = cx + x * k; P = [A(x, y0 + .3, 2.0 * k), A(x, y0 - 1.5 * k * q_, 1.75 * k * q_), A(x, y0 - 1.72 * k * q_, .72 * k), A(x, y0 - .9 * k, .3 * k), A(x, y0, .4 * k)]; R = []
-        for j, (p, q) in enumerate(zip(P, [.5, .57, .5, .44, .36])):
-            d = unit(P[min(4, j + 1)] - P[max(0, j - 1)]); u = unit(np.cross(A(1, 0, 0), d)); g = [p + (A(1, 0, 0) * .8 * math.cos(a) + u * math.sin(a)) * q * k for a in [math.pi * (2 * s + 1) / 6 for s in range(6)]]; R.append([A(v[0], v[1], max(v[2], .02)) for v in g])
-        m.loft(R, ['Skin', 'SkinL', 'Skin', 'SkinD'], [{'ArmL3': 1.0}] * 5, 'hands')
-    for a, c in zip(X, X[1:]):
-        x = cx + (a + c) / 2 * k; Q = [A(x, y0 - .2, 2.32 * k), A(x, y0 - 1.35 * k, 2.02 * k), A(x, y0 - 2.0 * k, 1.35 * k), A(x, y0 - 1.95 * k, .55 * k)]
-        m.loft([[Q[0]]] + [[q + A(-.13, 0, 0), q + unit(q - A(x, y0 - .8, .9)) * .16, q + A(.13, 0, 0), q - unit(q - A(x, y0 - .8, .9)) * .5] for q in Q[1:3]] + [[Q[3]]], ['Glow'], [{'ArmL3': 1.0}] * 4, 'crack')
-    m.lock([(cx - 1.7 * k, y0 + .3, 1.5 * k), (cx - 2.0 * k, y0 - .6 * k, 1.0 * k), (cx - 1.55 * k, y0 - 1.35 * k, .62 * k)], .5 * k, .44 * k, (1, 0, 0), ['SkinL'], 'ArmL3', 'hands', n=4, sides=6, prof=lambda s: 1 - .5 * s ** 2)
+def fist(cx=FX, y0=FY, k=FK):
+    '''Сжатая кисть: четыре пальца стоят на костяшках, в щелях светится лёд. Когти спрятаны в ладони и видны, когда она раскрыта.'''
+    ring = lambda p, q, d: [p + (A(1, 0, 0) * .8 * math.cos(a) + unit(np.cross(A(1, 0, 0), d)) * math.sin(a)) * q * k for a in [math.pi * (2 * s + 1) / 6 for s in range(6)]]
+    for i, c in enumerate('ABCD'):
+        P = knuckles(i); a, b = f'Fingers{c}L', f'Fingers{c}L2'
+        R = [[A(v[0], v[1], max(v[2], .02)) for v in ring(p, q, unit(P[min(4, j + 1)] - P[max(0, j - 1)]))] for j, (p, q) in enumerate(zip(P, [.5, .57, .5, .44, .36]))]
+        m.loft(R, ['Skin', 'SkinL', 'Skin', 'SkinD'], [{'ArmL3': 1.0}, {'ArmL3': .5, a: .5}, {a: .5, b: .5}, {b: 1.0}, {b: 1.0}], 'hands')
+        m.lock([P[4] - A(0, .5, 0), P[4] + A(0, .75, .1), P[4] + A(0, 1.5, 1.0)], .36, .4, (1, 0, 0), ['HornL', 'IceL'], b, 'hands', n=4, sides=5, w0=1, peak=.1, border=.5)
+    for i, (a, c) in enumerate(zip(FT, FT[1:])):
+        x = cx + (a + c) / 2 * k; f, g = 'Fingers%sL' % 'ABCD'[i], 'Fingers%sL' % 'ABCD'[i + 1]; Q = [A(x, y0 - .2, 2.32 * k), A(x, y0 - 1.35 * k, 2.02 * k), A(x, y0 - 2.0 * k, 1.35 * k), A(x, y0 - 1.95 * k, .55 * k)]
+        m.loft([[Q[0]]] + [[q + A(-.13, 0, 0), q + unit(q - A(x, y0 - .8, .9)) * .16, q + A(.13, 0, 0), q - unit(q - A(x, y0 - .8, .9)) * .5] for q in Q[1:3]] + [[Q[3]]], ['Glow'], [{'ArmL3': 1.0}, {'ArmL3': .8, f: .1, g: .1}, {'ArmL3': .1, f: .45, g: .45}, {f: .5, g: .5}], 'crack')
+    m.lock([(cx - 1.7 * k, y0 + .3, 1.5 * k), (cx - 2.0 * k, y0 - .6 * k, 1.0 * k), (cx - 1.55 * k, y0 - 1.35 * k, .62 * k)], .5 * k, .44 * k, (1, 0, 0), ['SkinL'], [('FingersTL', 0), ('FingersTL2', .5)], 'hands', n=5, sides=6, prof=lambda s: 1 - .5 * s ** 2)
+    m.lock([(cx - 1.62 * k, y0 - 1.15 * k, .66 * k), (cx - 1.3 * k, y0 - 1.5 * k, .5 * k), (cx - .85 * k, y0 - 1.35 * k, .5 * k)], .3, .3, (0, 0, 1), ['HornL', 'IceL'], 'FingersTL2', 'hands', n=4, sides=5, w0=1, peak=.1, border=.5)
+    # подушечки ладони: в кулаке их закрывают пальцы
+    for x, y, r, q in ((.1, -.05, 1.0, 7), (-1.0, -1.05, .42, 6), (-.3, -1.22, .44, 6), (.42, -1.22, .44, 6), (1.08, -1.05, .4, 6)):
+        m.rock([(r * 1.15 * math.cos(-2 * math.pi * i / q), r * math.sin(-2 * math.pi * i / q)) for i in range(q)], .32, (cx + x * k, y0 + y * k + .2, .78 if r > .9 else 1.42), (180, 0, 0), 'ArmL3', 'hands', ('SkinL', 'SkinL', 'SkinL'), 1, .72, (0, 0), .5)
 fist()
 m.under('Skin', [(-7.6, 3.6), (-3.0, 3.0)], (4.5, 10, -7.6, -3.0))
 m.paw('LegL3', (3.8, 3.4), 2.7, 2.3, 1.15, 'Skin', None, toes=4, spread=20)
@@ -157,12 +169,24 @@ EYE = ((.43, -.95, .13), (.4, -1, .02)); Z = 1.32
 m.decal('Dark', *EYE, [(x * Z, y * Z) for x, y in [(-.36, -.17), (-.12, -.26), (.24, -.14), (.42, .2), (.2, .3), (-.22, .1)]], 'head', depth=.8)
 m.decal('GlowEye', *EYE, [(x * Z, y * Z) for x, y in [(-.21, -.07), (0, -.16), (.2, -.05), (.3, .17), (.1, .17), (-.14, .05)]], 'head', depth=.8)
 m.decal('Dark', *EYE, [(x * Z, y * Z) for x, y in [(.05, -.1), (.085, .02), (.075, .12), (.04, .02)]], 'head', depth=.8)
+def lid(open_=95):
+    """Веко: долька шара на кости LidL. Слеплено поднятым под бровь, поворот кости вниз на open_ градусов закрывает глаз."""
+    d, o = unit(A(.4, -1, .02)), A(.4, -.62, .13); r = unit(np.cross(A(0, 0, 1), d)); r = r if r[0] > 0 else -r; u = unit(np.cross(d, r)); u = u if u[2] > 0 else -u; T = np.radians(np.linspace(8, 172, 8)); G = [math.radians(g + open_) for g in (-42, -24, -4, 18, 42, 66)]
+    P = lambda g, t, q: o + (r * math.cos(t) * 1.28 + (d * math.cos(g) + u * math.sin(g)) * math.sin(t)) * q
+    for i in range(5):
+        for j in range(7):
+            q = np.array([P(G[i], T[j], LID), P(G[i], T[j + 1], LID), P(G[i + 1], T[j + 1], LID), P(G[i + 1], T[j], LID)]); n = np.cross(q[1] - q[0], q[2] - q[0]); q = q if n @ (q.mean(0) - o) > 0 else q[::-1]
+            for t in ((0, 1, 2), (0, 2, 3)):
+                for s in (1, -1): Z_ = q[list(t)] * A(s, 1, 1); m.t.append(['SkinD' if i == 0 else 'SkinL', Z_ if s > 0 else Z_[[0, 2, 1]], [{side('LidL', s < 0): 1.0}] * 3, 'brow'])
+LID = .5
+lid()
+m.lit = lambda p: .62 if abs(abs(p[0]) - FX) < 2.6 and p[1] < FY + 1.9 and p[2] < 1.7 and p[1] > FY - 2.7 else 0     # в кулаке ладонь и пальцы запеклись бы чёрными
 def scar(P, w, up=(0, -1, .1)):       # светящийся шрам через глаз, только слева
     Q = []
     for x, z in P: T = np.linspace(-2, 0, 200); d = h.field(np.stack([T * 0 + x, T, T * 0 + z], 1)); Q.append(A(x, T[np.argmax(d < 0)] - .02, z))
     m.loft([[Q[0]]] + [[q + A(-w * k, .06, 0), q + A(0, -.05, 0), q + A(w * k, .06, 0)] for q, k in zip(Q[1:-1], (1, .7, 1, .6, .9))] + [[Q[-1]]], ['Glow'], [{'Head': 1.0}] * len(Q), 'brow', mirror=False)
 scar([(.62, -.08), (.68, -.2), (.6, -.3), (.66, -.42)], .05)
-m.lock([(.0, -1.08, .22), (.42, -1.2, .43), (1.12, -.58, .98)], .23, .19, (.2, -.6, .75), ['SkinD'], 'Head', 'brow', n=4, w0=.8, peak=.35)
+m.lock([(.0, -1.08, .22), (.42, -1.2, .43), (1.12, -.58, .98)], .23, .19, (.2, -.6, .75), ['SkinD'], [('BrowL', 0)], 'brow', n=4, w0=.8, peak=.35)
 for x, y, z, l, w, bn, s in ((.42, -1.22, -.4, .74, .14, 'Head', -1), (.09, -1.36, -.44, .22, .085, 'Head', -1), (.26, -1.32, -.44, .28, .09, 'Head', -1), (.62, -.9, -.38, .32, .1, 'Head', -1), (.52, -1.08, -.96, 1.12, .17, 'Jaw', 1), (.1, -1.26, -.98, .26, .09, 'Jaw', 1), (.29, -1.2, -.98, .36, .1, 'Jaw', 1), (.66, -.74, -.86, .4, .11, 'Jaw', 1)):
     m.lock([(x, y, z - .1 * s), (x + (.22 if l > 1 else .02), y - .12, z + l * .5 * s), (x + (.24 if l > 1 else .0), y + .04, z + l * s)], w, w, (0, 1, 0), ['Tooth'], bn, 'teeth', n=4 if l > .5 else 2, sides=5, prof=(lambda s: 1 - .7 * s ** 1.3) if l > .5 else (lambda s: 1 - .8 * s))
 for P, w in (([(.3, -1.05, -.16), (.68, -1.0, -.12), (1.0, -.45, .1)], .13), ([(.2, -1.36, .0), (.46, -1.24, -.22), (.72, -.9, -.36)], .11), ([(.1, -1.24, .16), (.28, -1.22, .02), (.5, -1.12, -.12)], .08)): m.lock(P, w, w * .9, (.3, -1, .3), ['SkinL'], 'Head', 'brow', n=4, w0=.6)     # скулы и складки оскала
