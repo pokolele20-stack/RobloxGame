@@ -64,7 +64,6 @@ local function cut()
 	table.clear(reins)
 	shown = 0
 end
-local LET = 0.02 -- отпустил
 local GRIP = 0.96 -- поймал правой оба на лету, левая перехватывает свой чуть позже
 local PASS = 1.2
 -- Верх саней в их осях: передок, спинка, остальное. Сквозь них ремень не проваливается.
@@ -129,7 +128,7 @@ local function rope(dt: number, driver: Double.Double?, party: any, on: boolean)
 		local here = tilt * at
 		return at.Y + top(here) - here.Y
 	end
-	local wall = if o and o.move and o.old and o.q > LET then bodies(base, o) else nil
+	local wall = if o and o.move and o.old and o.q > o.move.let then bodies(base, o) else nil
 	for i, r in reins do
 		local side = if i == 1 then -1 else 1
 		local near = if pair and pair.row == pull.row and (pair.lane > 0) == (side > 0) then pair else pull
@@ -138,11 +137,11 @@ local function rope(dt: number, driver: Double.Double?, party: any, on: boolean)
 		local tip: Vector3, hold, air = r.tip, 1, 0
 		local hand = d and not d.gone and Move.hand(d.model, if i == 1 then "Left" else "Right")
 		if o and o.move and o.q > -0.95 then
-			air = ease(o.q / 0.1) * (1 - ease((o.q - LAND) / 0.05))
+			air = ease((o.q - o.move.let) / 0.1) * (1 - ease((o.q - LAND) / 0.05))
 			local old, new = o.old :: Body, o.new
 			local left, right = old.d and Move.hand(old.d.model, "Left"), old.d and Move.hand(old.d.model, "Right")
 			local palm, other = new.d and Move.hand(new.d.model, "Right"), new.d and Move.hand(new.d.model, "Left")
-			if o.q <= LET and left and right then
+			if o.q <= o.move.let and left and right then
 				-- Правая ушла на спинку: оба ремня в левой.
 				local u = ease((o.q + 0.95) / 0.2)
 				tip = if i == 1 then left else right:Lerp(left, u) + party.frame.LookVector * 1.3 * sin(pi * u ^ 1.6) -- перекладывает перед собой, не сквозь руку
@@ -203,8 +202,9 @@ function Swap.level(f: CFrame): CFrame
 end
 local level = Swap.level
 -- Тело сцены: мерки и с какой позы начал.
-local function actor(d: Double.Double, role: Act.Role, skel: Act.Skel, party: any): Body
+local function actor(d: Double.Double, role: Act.Role, skel: Act.Skel, party: any, was: CFrame): Body
 	local b = body(d, Ways.FRONT, {}, party)
+	b.rel = was:ToObjectSpace(d.root.CFrame)
 	for name, j in d.joints do
 		local at = CFrame.new(j.base.Position)
 		b.from[if name == "RootJoint" then "Root" else name] = (at:Inverse() * j.motor.C0 * j.base:Inverse() * at).Rotation
@@ -246,7 +246,7 @@ local function fit(front: Double.Double, back: Double.Double, hill: Hills.Hill, 
 	end
 	local new: Fit = { front = front, back = back, hill = hill, old = measure(front), new = measure(back) }
 	new.run = coroutine.create(function()
-		new.lift = Act.fit(move.new, new.new, move.from, move.over, world, nil, coroutine.yield)
+		new.lift = Act.fit(move.new, new.new, move.from, move.over, world, nil, coroutine.yield, move.back)
 		Act.fit(move.old, new.old, move.from, move.over, world, new.lift, coroutine.yield)
 	end)
 	fitted = new
@@ -265,10 +265,13 @@ local function work(f: Fit, spare: number?)
 		end
 	end
 end
+-- Сани в этом кадре уже уехали вперёд, а тела ещё стоят на прошлом: место тела считается от прошлого.
+local gone, here = CFrame.identity, CFrame.identity
 function Swap.ready(front: Double.Double, back: Double.Double, s: Sim.State, party: any)
 	local hill = Hills.at(s.d)
+	gone, here = here, party.frame
 	if hill and not now then
-		work(fit(front, back, hill, Moves.on(party.sled.id)), 0.001)
+		work(fit(front, back, hill, Moves.on(party.sled.id, hill.zone)), 0.001)
 	end
 end
 local function seats(party: any): (Vector3, Vector3)
@@ -292,14 +295,14 @@ function Swap.play(o: { front: DuelRider.Rider, back: Double.Double, s: Sim.Stat
 		return
 	end
 	local a, b = seats(o.party)
-	local move = Moves.on(o.party.sled.id)
+	local move = Moves.on(o.party.sled.id, hill.zone)
 	local pull = o.s.v / Hills.pace(o.s.d)
 	local far = math.max(0.05, ahead(o.s, hill.lip, pull))
 	local f = fit(o.front.d, o.back, hill, move)
 	work(f)
 	local late = -math.min(-move.from, 0.1 + PACE * far)
 	now = {
-		old = actor(o.front.d, move.old, f.old, o.party), new = actor(o.back, move.new, f.new, o.party), lift = f.lift, move = move, s = o.s, party = o.party, lead = o.lead, t = 0, q = late, late = late, rate = PACE, slip = 0, pull = pull, after = 0, hill = hill, did = {}, a = a, b = b,
+		old = actor(o.front.d, move.old, f.old, o.party, gone), new = actor(o.back, move.new, f.new, o.party, gone), lift = f.lift, move = move, s = o.s, party = o.party, lead = o.lead, t = 0, q = late, late = late, rate = PACE, slip = 0, pull = pull, after = 0, hill = hill, did = {}, a = a, b = b,
 		cam = CFrame.identity, fov = Env.camera().FieldOfView,
 	}
 	Chase.start(hill, o.s, o.party)
@@ -483,7 +486,7 @@ local function sounds(o: Scene)
 		o.after = 0
 		Sound.play("bo_growl", 1.3, 0.8)
 	end
-	if once(o, "meet", 0.28) then
+	if once(o, "meet", o.move.meet) then
 		Sound.play("snow_hit", 1.35, 0.7) -- ладони в ладони, с варежек летит снег
 		local hands = new.d and not new.d.gone and Move.hand(new.d.model, "Right")
 		if hands then
@@ -491,7 +494,7 @@ local function sounds(o: Scene)
 		end
 		Fx.shake(0.5)
 	end
-	if once(o, "off", 0.64) then
+	if once(o, "off", o.move.off) then
 		Sound.play("near", 1.35, 0.8)
 	end
 	if once(o, "catch", GRIP + 0.04) then
@@ -619,8 +622,11 @@ end
 -- Камера
 ---------------------------------------------------------------------------
 -- { q, сторона (0 сзади, минус слева), даль, выше, обзор }. Прежний каюр уходит назад: облёт от спины вперёд, к месту пассажира. Новый навстречу.
-local OLD = { { -1, -0.45, 19, 5, 66 }, { 0, -1.15, 16, 1.2, 62 }, { 0.22, -2.2, 15, -0.6, 59 }, { 0.46, -2.55, 14, -0.6, 58 }, { 0.62, -2.36, 14.5, -0.7, 58 }, { 0.78, -2.5, 15.5, 0.9, 59 }, { 1, -2.8, 18, 5.9, 63 } }
+local OLD = { { -1, -0.45, 19, 5, 66 }, { 0, -1.15, 16, 1.2, 62 }, { 0.22, -2.2, 15, -0.6, 59 }, { 0.46, -2.45, 13.4, -0.6, 58 }, { 0.62, -2.2, 13.2, -0.5, 58 }, { 0.78, -2.35, 14.8, 0.9, 59 }, { 1, -2.8, 18, 5.9, 63 } }
 local NEW = { { -1, -2.65, 15, 4, 66 }, { 0, -2.35, 15.5, 1, 62 }, { 0.25, -2.66, 13.5, -0.8, 55 }, { 0.48, -2.6, 12.5, -0.3, 52 }, { 0.6, -2.4, 13, 0.4, 53 }, { 0.8, -1.55, 14.5, 3, 57 }, { 1, -0.75, 18, 6.6, 62 } }
+-- За бортом: каюр висит слева, поэтому смотрим спереди, иначе он закрывает друга.
+local OUT = { { -1, -0.45, 19, 5, 66 }, { 0, -2.2, 15.5, 1.4, 62 }, { 0.12, -2.75, 14.5, -0.2, 59 }, { 0.46, -2.85, 13.5, -0.6, 58 }, { 0.62, -2.6, 13.5, -0.5, 58 }, { 0.78, -2.5, 15, 0.9, 59 }, { 1, -2.8, 18, 5.9, 63 } }
+local OUT2 = { { -1, -2.65, 15, 4, 66 }, { 0, -2.75, 14.5, 0.8, 62 }, { 0.25, -2.85, 13, -0.8, 56 }, { 0.44, -2.7, 12.5, -0.3, 53 }, { 0.6, -2.3, 13, 0.4, 53 }, { 0.8, -1.55, 14.5, 3, 57 }, { 1, -0.75, 18, 6.6, 62 } }
 local function keyed(keys: { { number } }, q: number, i: number): number
 	local one = {} :: { { any } }
 	for j, k in keys do
@@ -668,7 +674,7 @@ function Swap.view(s: Sim.State, party: any): (CFrame?, number)
 		o.cam, o.fov = base:ToObjectSpace(cam.CFrame), cam.FieldOfView
 		Swap.eye = nil
 	end
-	local keys = if o.lead then OLD else NEW
+	local keys = if o.move.out then (if o.lead then OUT else OUT2) elseif o.lead then OLD else NEW
 	local q = if o.q < 0 then o.q / -o.late else o.q / LAND
 	local az, r, up, fov = keyed(keys, q, 2), keyed(keys, q, 3), keyed(keys, q, 4), keyed(keys, q, 5)
 	local wide = Kit.gate(q, 0, 0.75, 0.3)
