@@ -16,7 +16,7 @@ local hex = Color3.fromHex
 local ease, hill, now = Stage.ease, Stage.hill, Stage.now
 local WHITE, PINK, SYRUP = Color3.new(1, 1, 1), hex("FF62B4"), hex("E8862A")
 
-local GRAB, HOP, PLOP, WAKE, HIDE, LEAP = 1.06, 1.17, 1.48, 1.74, 1.86, 2.5
+local GRAB, HOP, PLOP, WAKE, HIDE, LEAP = 1.2, 1.3, 1.58, 1.81, 1.92, 2.5
 local CAKE, SIDE = 220, 106
 local BASE = -5 -- низ торта
 local TOP = 100 -- где сидит: в сплющенном верхнем ярусе
@@ -51,13 +51,14 @@ local scene: any = {
 -- Озеро. Капли: откуда с торта, куда на гладь, когда упала. POP: пузырь у камеры. PEEK: щупальце.
 local LEVEL = LAKE[3] + 1
 local DROPS: { { any } } = { { V3(192, 46, 92), V3(168, 0, 84), 0.45 }, { V3(196, 64, 86), V3(174, 0, 100), 0.6 }, { V3(190, 44, 98), V3(150, 0, 94), 0.76 }, { V3(194, 60, 90), V3(138, 0, 90), 0.92 } }
-local POP: { any }, PEEK: { any } = { V3(90, 0, 82), 0.95 }, { V3(124, 0, 72), 0.52, 1.14 }
+local POP: { any }, PEEK: { any } = { V3(93, 0, 96), 0.95 }, { V3(124, 0, 72), 0.36, 0.7 }
+local RUN: { any } = { PEEK[1], V3(182, 0, 97), 0.66, 0.96 } -- бугор: нырнувший бежит под гладью к торту
 -- Всплеск и круг: где, когда, во сколько раз.
-local HITS: { { any } } = { { DROPS[1][2], DROPS[1][3], 0.7 }, { DROPS[2][2], DROPS[2][3], 0.7 }, { DROPS[3][2], DROPS[3][3], 0.75 }, { DROPS[4][2], DROPS[4][3], 0.75 }, { POP[1], POP[2], 1 }, { PEEK[1], PEEK[2], 1.15 }, { PEEK[1], PEEK[3], 1 } }
+local HITS: { { any } } = { { DROPS[1][2], DROPS[1][3], 0.7 }, { DROPS[2][2], DROPS[2][3], 0.7 }, { DROPS[3][2], DROPS[3][3], 0.75 }, { DROPS[4][2], DROPS[4][3], 0.75 }, { POP[1], POP[2], 1 }, { PEEK[1], PEEK[2], 1.15 }, { PEEK[1], PEEK[3] - 0.04, 0.9 }, { V3(143, 0, 80), 0.76, 0.5 }, { V3(163, 0, 89), 0.86, 0.6 }, { RUN[2], RUN[4], 1.1 } }
 local TEN, THICK = 6.2, 1.3 -- длина звена щупальца
 local HOOK = { 0.12, 0.16, 0.05, -0.18, -0.42, -0.6, -0.7 } -- изгиб по звеньям: вопросительным знаком
 local first: { [string]: number } = {} -- с какого номера в props стоят предметы озера
-for _, list in { { "arrive_drop", #DROPS }, { "arrive_ring", #HITS }, { "arrive_splash", #HITS }, { "arrive_bubble", 1 } } do
+for _, list in { { "arrive_drop", #DROPS }, { "arrive_ring", #HITS }, { "arrive_splash", #HITS }, { "arrive_bubble", 2 } } do
 	first[list[1] :: string] = #scene.props + 1
 	for _ = 1, list[2] :: number do
 		table.insert(scene.props, { list[1], LAKE[1], LAKE[2], -500, 0 })
@@ -97,7 +98,7 @@ local function pond(c: any, t: number)
 		else
 			ring:place(Stage.AWAY)
 		end
-		if s > 0 and s < 0.36 then
+		if s > 0 and s < 0.36 and i ~= 8 and i ~= 9 then -- за бугром только круги
 			local r = h[3] * (0.55 + 0.6 * ease(s / 0.36))
 			Stage.grow(crown, r, h[3] * 1.15 * hill(s, -0.02, 0.09, 0.13, 0.36), r)
 			crown:place(on(h[1]) * A(0, i * 1.3, 0))
@@ -115,8 +116,17 @@ local function pond(c: any, t: number)
 	else
 		bubble:place(Stage.AWAY)
 	end
+	-- Бугор бежит к торту, за ним расходятся круги. Только когда он дошёл, хозяин лезет наверх.
+	local hump, u = c.props[first.arrive_bubble + 1], (t - RUN[3]) / (RUN[4] - RUN[3])
+	if u > 0 and u < 1 then
+		local k = hill(u, 0, 0.22, 0.8, 1)
+		Stage.grow(hump, 1.15 * k, (1.05 + 0.1 * sin(t * 40)) * k, 1.6 * k)
+		hump:place(on(RUN[1]:Lerp(RUN[2], u ^ 0.85)) * A(0, -c.side * math.atan2(RUN[2].Z - RUN[1].Z, RUN[2].X - RUN[1].X), 0))
+	else
+		hump:place(Stage.AWAY)
+	end
 	-- Щупальце выныривает, разворачивает крючок, манит кончиком в сторону торта и уходит под гладь.
-	local up = ease((t - PEEK[2]) / 0.16) * (1 - ease((t - PEEK[3] + 0.14) / 0.24))
+	local up = ease((t - PEEK[2]) / 0.16) * (1 - ease((t - PEEK[3] + 0.12) / 0.16))
 	local at = on(PEEK[1]) * CF(0, -62 + 56 * up, 0) * A(0, -c.side * 1.8, 0) * A(0.1 * sin(t * 9), 0, 0.1 * sin(t * 7))
 	local hook = 1.7 - 0.75 * ease((t - PEEK[2] - 0.05) / 0.2) + 0.28 * sin((t - PEEK[2]) * 19) * ease((t - PEEK[2] - 0.15) / 0.1)
 	for i = 1, 7 do
@@ -151,7 +161,7 @@ function scene.pose(c: any, t: number, dt: number)
 	local hide = ease((t - HIDE) / 0.17) * (1 - ease((t - LEAP + 0.12) / 0.12))
 	local hello = hill(t, HIDE + 0.08, HIDE + 0.2, LEAP - 0.26, LEAP - 0.14)
 	local gather = ease((t - LEAP + 0.22) / 0.22)
-	local reach = hill(t, GRAB - 0.34, GRAB - 0.02, GRAB + 0.04, HOP + 0.22)
+	local reach = hill(t, GRAB - 0.24, GRAB - 0.01, GRAB + 0.04, HOP + 0.22)
 	local q = t * 2 * math.pi
 	if anim.gaze then -- смотрит в камеру: сани далеко внизу, за ними он уткнулся бы лицом в торт
 		anim.gaze.at = Path.frame(c.origin + EYE.X, c.side * EYE.Z, EYE.Y).Position
@@ -193,9 +203,9 @@ function scene.pose(c: any, t: number, dt: number)
 	-- Сначала за тортом: оттуда правое щупальце достаёт до вишни. Потом перемахивает на верхушку.
 	local yaw = c.side * FACE
 	c.yaw = yaw
-	local rise = ease((t - 0.66) / (GRAB - 0.66))
+	local rise = ease((t - RUN[4] + 0.02) / (GRAB - RUN[4] + 0.02))
 	local behind = 24 * (1 - up) - 7 * up
-	local y = 28 + 66 * rise + (TOP - 94) * up + 64 * up * (1 - up) - 5.5 * wob
+	local y = -34 + 128 * rise + (TOP - 94) * up + 64 * up * (1 - up) - 5.5 * wob
 	local at = Path.frame(CAKE + c.origin, c.side * SIDE, 0) * A(0, yaw, 0) * CF(-c.side * 9 * (1 - up), 0, behind)
 	c.d, c.x, c.up = CAKE + c.origin, c.side * SIDE, TOP
 	Animator.step(rig, dt, at * CF(0, y, 0), "idle", 0)
@@ -227,7 +237,7 @@ end
 
 function scene.touch(c: any, t: number, was: number)
 	local rig = c.rig
-	if now(t, was, 0.7) then
+	if now(t, was, RUN[3]) then
 		Sound.play("vine", 0.8)
 	end
 	for i, h in HITS do

@@ -78,6 +78,8 @@ local function snap(what)
 	bursts, heard, blink = {}, {}, nil
 	local lamp = WS:FindFirstChild("BoLamp", true) or WS:FindFirstChild("ChaseLamp", true) or WS:FindFirstChild("ArriveLamp", true) -- свет сцены спасения и погони, другие огни не пишутся
 	if lamp then local p, l = lamp.Position, lamp:FindFirstChildOfClass("PointLight") f.l = { r3(p.X), r3(p.Y), r3(p.Z), r3(l.Brightness), l.Range, l.Color:ToHex() } end
+	local back = WS:FindFirstChild("ArriveRim", true)
+	if back then local p, l = back.Position, back:FindFirstChildOfClass("PointLight") f.l2 = { r3(p.X), r3(p.Y), r3(p.Z), r3(l.Brightness), l.Range, l.Color:ToHex() } end
 	if #tape == 0 then f.b, f.a = {}, {} end -- накопилось до съёмки
 	if _G.Mark then _G.Mark(f, partId) end -- пометки для замера вида (check)
 	local seen = {}

@@ -1,6 +1,9 @@
 --!strict
 -- Въезд в космос. Тяжести нет: камера отрывается от саней и медленно переворачивается, дорога оказывается над головой. Вокруг плывут астероиды, за ними кит с планетой в рёбрах.
--- Один из камней открывает глаза и разворачивается: это тараск, он висит вниз головой. Барахтается, видит сани, отталкивается от соседней глыбы, и та улетает бить остальные. Пока он падает на дорогу, мир встаёт на место.
+-- Один из камней открывает глаза и разворачивается: это тараск, он висит вниз головой. Барахтается, озирается, видит сани, отталкивается от соседней глыбы, и та улетает бить остальные.
+-- Он падает к дороге, мир встаёт на место, и с ударом возвращается тяжесть: камни сыплются рядом и скачут. Прыгает за санями уже с земли.
+local Workspace = game:GetService("Workspace")
+local Alive = require(script.Parent.Parent.Alive)
 local Animator = require(script.Parent.Parent.Animator)
 local Path = require(script.Parent.Parent.Path)
 local Fx = require(script.Parent.Parent.Fx)
@@ -11,13 +14,14 @@ local Guard = require(script.Parent.Parent.Guard)
 local Stage = require(script.Parent.Stage)
 
 local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
-local sin, cos, pi = math.sin, math.cos, math.pi
+local sin, cos, exp, pi = math.sin, math.cos, math.exp, math.pi
 local hex = Color3.fromHex
-local ease, hill, now = Stage.ease, Stage.hill, Stage.now
+local ease, hill, now, drip = Stage.ease, Stage.hill, Stage.now, Stage.drip
 local WHITE, VOID, STAR, DUST = Color3.new(1, 1, 1), hex("B43DFF"), hex("7DF3FF"), hex("9786CC")
 
-local WAKE, OPEN, SEE, GRIP, LEAP = 1.02, 1.16, 1.72, 2.06, 2.42
+local WAKE, OPEN, SEE, GRIP, KICK, HIT, LEAP = 1.02, 1.14, 1.74, 1.93, 2.18, 2.72, 3.08
 local PERCH, SIDE, HIGH = 74, 72, 44 -- где висит, HIGH: низ тела, если бы он стоял прямо
+local LAND = V3(86, -2.6, 52) -- куда падает: на фоне планеты в рёбрах
 local FACE = 2.42 -- к камере
 local MID = 8 -- середина тела в мерках модели
 
@@ -32,59 +36,108 @@ local ROCKS: { { any } } = {
 	{ "arrive_rock2", V3(128, 104, 60), V3(0.32, 0.36, -0.3) },
 }
 -- Глыба после толчка летит в этот камень, они разлетаются.
-local HIT, KNOCK = 7, 0.42
+local STRUCK, KNOCK = 7, 0.42
+-- Эти сыплются следом за ним: номер, куда, когда ударится, куда отскочит.
+local FALLS: { [number]: { any } } = { [3] = { V3(116, 3, 54), 2.76, V3(13, 0, 6) }, [5] = { V3(108, 4, 78), 2.8, V3(8, 0, 13) }, [6] = { V3(70, 3, 74), 2.84, V3(-6, 0, 15) } }
 
 -- Свет на морду: ночью вниз головой её не разглядеть.
-local lamp = Make.part(V3(0.1, 0.1, 0.1), CF(0, -500, 0), hex("D9C8FF"), nil :: any)
-lamp.Name, lamp.Transparency = "ArriveLamp", 1
-local bulb = Instance.new("PointLight")
-bulb.Color, bulb.Range, bulb.Brightness, bulb.Shadows = hex("D9C8FF"), 60, 0, false
-bulb.Parent = lamp
+-- Вторая лампа сзади: светлый край по гриве и шипам, иначе тёмный на тёмном небе.
+local function light(name: string, color: string, range: number): (BasePart, PointLight)
+	local part = Make.part(V3(0.1, 0.1, 0.1), CF(0, -500, 0), hex(color), nil :: any)
+	part.Name, part.Transparency = name, 1
+	local bulb = Instance.new("PointLight")
+	bulb.Color, bulb.Range, bulb.Brightness, bulb.Shadows = hex(color), range, 0, false
+	bulb.Parent = part
+	return part, bulb
+end
+local lamp, bulb = light("ArriveLamp", "D9C8FF", 60)
+local back, edge = light("ArriveRim", "A6E8FF", 60)
+-- Свет держится за зверем: спереди сверху от камеры и сзади навстречу ей.
+local function shine(c: any, front: number, rim: number, over: number)
+	local root = if c.camera then Rig.root else nil
+	lamp.Parent, back.Parent = root, root
+	bulb.Brightness, edge.Brightness = front, rim
+	if not root then
+		return
+	end
+	local heart, cam = c.rig:node("Chest").Position, Workspace.CurrentCamera.CFrame
+	local way = (cam.Position - heart).Unit
+	lamp.Position = heart + way * 24 + V3(0, over, 0)
+	back.Position = heart - way * 20 + cam.UpVector * 15
+end
 
 local scene: any = {
 	big = "space_big", spot = { 258, 145, -5, -0.6 }, props = {},
 	perch = { PERCH, SIDE },
-	time = 3.8, back = 2.8, leap = LEAP, fly = 1.3, arc = 6, wake = WAKE, travel = 66, ahead = true, least = 0.03, brake = 0.25, -- сани почти замирают: время здесь тоже плывёт
+	time = 4, back = 3.1, leap = LEAP, fly = 0.92, arc = 13, wake = WAKE, travel = 66, ahead = true, least = 0.03, brake = 0.25, -- сани почти замирают: время здесь тоже плывёт
 	keys = {
 		{ 0, -20, 0, 17, 120, 10, 14, 64 },
 		{ 0.4, -14, -1, 27, 122, 44, 34, 63 },
 		{ 0.8, 0, 6, 46, 112, 62, 58, 60 },
 		{ 1.15, 10, 10, 57, 92, 66, 60, 54 },
 		{ 1.55, 17, 13, 61, 90, 68, 57, 50 },
-		{ 1.95, 17, 11, 61, 90, 68, 58, 52 },
-		{ 2.4, 10, 2, 52, PERCH + 6, SIDE - 6, 62, 60 },
-		{ 2.8, 4, -15, 32, PERCH - 2, SIDE - 28, 34, 66 },
-		{ 3.8, 16, -10, 20, 105, 13, 9, 66 },
+		{ 1.9, 17, 11, 61, 90, 68, 58, 52 },
+		{ 2.18, 13, 3, 55, 84, 62, 54, 58 },
+		{ 2.48, 7, -9, 39, 86, 54, 31, 62 }, -- падает вместе с ним
+		{ 2.76, 3, -15, 29, LAND.X + 4, LAND.Z - 5, 13, 60 }, -- лапы, удар и камни целиком
+		{ 3.1, 5, -15, 25, LAND.X + 2, LAND.Z - 9, 13, 60 },
+		{ 4, 16, -10, 20, 105, 13, 9, 66 },
 	},
 }
 for i, r in ROCKS do
 	table.insert(scene.props, { r[1], r[2].X, r[2].Z, r[2].Y, i })
 end
+table.insert(scene.props, { "arrive_crater", LAND.X, LAND.Z, -500, 0 })
 
 -- Полный оборот, посередине подольше: там дорога сверху, а он в кадре стоит прямо.
 function scene.roll(t: number): number
-	return pi * ease((t - 0.05) / 1.25) + pi * ease((t - 1.72) / 1.3)
+	return pi * ease((t - 0.05) / 1.25) + pi * ease((t - 1.66) / 1.16)
 end
 
 local function rocks(c: any, t: number)
-	local s = t - LEAP
+	local s = t - KICK
 	for i, r in ROCKS do
 		local prop = c.props[i]
 		local p, w = r[2], r[3]
 		local at = p + V3(sin(t * 0.9 + i), sin(t * 1.1 + 2 * i), cos(t * 0.8 + i)) * 1.4
 		local turn = t
 		if i == 1 and s > 0 then
-			local hit = ROCKS[HIT][2]
+			local hit = ROCKS[STRUCK][2]
 			local way = (hit - p) * 0.8
 			local k = math.min(s, KNOCK) / KNOCK
 			at += way * k + (if s > KNOCK then V3(30, 26, 10) * (s - KNOCK) else Vector3.zero)
 			turn += s * 7
-		elseif i == HIT and s > KNOCK then
+		elseif i == STRUCK and s > KNOCK then
 			at += V3(70, 6, -46) * (s - KNOCK)
 			turn -= (s - KNOCK) * 9
+		elseif FALLS[i] and s > 0 then
+			local f = FALLS[i]
+			local after = t - f[2]
+			if after < 0 then
+				local u = s / (f[2] - KICK)
+				at = V3(at.X + (f[1].X - at.X) * u, at.Y + (f[1].Y - at.Y) * u ^ 1.8, at.Z + (f[1].Z - at.Z) * u)
+				turn += s * 3
+			else -- два отскока, второй ниже
+				local a, b = math.clamp(after / 0.46, 0, 1), math.clamp((after - 0.46) / 0.3, 0, 1)
+				at = f[1] + f[3] * (0.75 * a + 0.25 * b) + V3(0, 4 * (17 * a * (1 - a) + 5 * b * (1 - b)), 0)
+				turn = f[2] + (f[2] - KICK) * 3 + 3.2 * a + 1.2 * b
+			end
 		end
 		prop:place(Path.frame(c.origin + at.X, c.side * at.Z, at.Y) * A(i + w.X * turn, 2 * i + w.Y * turn, w.Z * turn))
 	end
+end
+
+-- Земля под ним вздыбилась: плиты вырастают за два кадра с перехлёстом.
+local function crater(c: any, t: number)
+	local prop, s = c.props[#ROCKS + 1], t - HIT
+	if s < 0 then
+		prop:place(Stage.AWAY)
+		return
+	end
+	local k = ease(s / 0.07) * (1 + 0.45 * exp(-s * 9) * cos(s * 30))
+	local wide = 0.75 + 0.25 * ease(s / 0.09)
+	Stage.grow(prop, 0.8 * wide, k, 1.05 * wide) -- поперёк уже: дальше бортик
+	prop:place(Path.frame(c.origin + LAND.X, c.side * LAND.Z, LAND.Y))
 end
 
 local function legs(e: any, k: number, x: number, z: number, y: number)
@@ -100,75 +153,108 @@ local function legs(e: any, k: number, x: number, z: number, y: number)
 	end
 end
 
+-- Точка в осях дороги от ворот.
+local function spot(c: any, p: Vector3): Vector3
+	return Path.frame(c.origin + p.X, c.side * p.Z, p.Y).Position
+end
 function scene.pose(c: any, t: number, dt: number)
 	local rig = c.rig
 	local anim = rig.anim
 	local ball = 1 - ease((t - OPEN) / 0.26)
-	local burst = hill(t, OPEN + 0.06, OPEN + 0.24, OPEN + 0.3, OPEN + 0.6) -- раскрылся весь, лапы в стороны
-	local swim = hill(t, OPEN + 0.26, OPEN + 0.42, GRIP - 0.12, GRIP + 0.02)
-	local seen = hill(t, SEE, SEE + 0.12, LEAP - 0.12, LEAP)
-	local jolt = hill(t, SEE, SEE + 0.07, SEE + 0.1, SEE + 0.24)
-	local grip = ease((t - GRIP) / 0.24)
-	local kick = ease((t - LEAP + 0.06) / 0.06)
+	local burst = hill(t, OPEN + 0.06, OPEN + 0.2, OPEN + 0.24, OPEN + 0.42) -- раскрылся весь, лапы в стороны
+	local swim = hill(t, OPEN + 0.16, OPEN + 0.34, GRIP - 0.06, GRIP + 0.06)
+	local seen = hill(t, SEE, SEE + 0.1, KICK - 0.12, KICK)
+	local jolt = hill(t, SEE, SEE + 0.07, SEE + 0.1, SEE + 0.22)
+	local grip = ease((t - GRIP) / 0.22)
+	local kick = ease((t - KICK + 0.06) / 0.06)
+	local down = math.clamp((t - KICK) / (HIT - KICK), 0, 1)
+	local ground = t >= HIT
 	local w = t * 15
 	c.guise(rig, t < OPEN + 0.04)
-	-- Смотрит в камеру, а увидев сани, косится на них: они у него над головой.
-	local eye = Path.frame(c.origin + 17, c.side * 12, 61).Position
+	-- Озирается: в одну сторону, в другую, и находит сани. Они у него над головой.
 	if anim.gaze then
-		anim.gaze.at = eye:Lerp(anim.gaze.at, 0.3 * seen)
+		local sled = anim.gaze.at
+		local eye = spot(c, V3(17, 61, 12))
+		local a, b = hill(t, OPEN + 0.14, OPEN + 0.24, OPEN + 0.3, OPEN + 0.42), hill(t, OPEN + 0.32, OPEN + 0.44, SEE - 0.06, SEE + 0.05)
+		anim.gaze.at = eye:Lerp(spot(c, V3(66, 84, -10)), a):Lerp(spot(c, V3(-18, 42, 62)), b):Lerp(sled, if ground then 0.6 else 0.3 * seen)
 	end
-	lamp.Parent = if c.camera then Rig.root else nil
-	bulb.Brightness = 5 * ease((t - WAKE + 0.25) / 0.4)
-	local heart = rig:node("Chest").Position
-	lamp.Position = heart + (eye - heart).Unit * 24 - V3(0, 14, 0) -- камера перевёрнута, для неё это сверху
 	Stage.dim(c, 1 - ease((t - OPEN - 0.04) / 0.1))
+	local wake = ease((t - WAKE + 0.25) / 0.4)
+	shine(c, (5 + 2.5 * grip) * wake, 5 * wake + 13 * grip, -14 + 30 * ease(down))
 	anim.crouch, anim.clasp = 0, nil
+	-- Удар: оседает на все лапы, отряхивается, приседает перед прыжком.
+	local hit = hill(t, HIT, HIT + 0.1, HIT + 0.12, HIT + 0.32) -- лапы складываются за три кадра
+	local shake = hill(t, HIT + 0.1, HIT + 0.16, HIT + 0.24, HIT + 0.32) * sin((t - HIT) * 42)
+	local gather = ease((t - LEAP + 0.14) / 0.14)
 	anim.tweak = function(o: any)
 		o.blink = t < WAKE
-		o.ears += 0.5 * jolt - 0.4 * burst
-		o.jaw -= 0.75 * burst + 0.35 * swim + 0.6 * jolt
-		o.look += 0.3 * sin((t - OPEN) * 11) * swim * (1 - seen)
+		o.ears += 0.5 * jolt - 0.4 * burst - 0.5 * hit
+		o.jaw -= 0.75 * burst + 0.35 * swim + 0.6 * jolt + 0.7 * hill(t, KICK, KICK + 0.1, HIT + 0.02, HIT + 0.12)
+		if ground then
+			o.lift -= 0.4 * hit + 0.2 * gather
+			o.pitch += 0.2 * hit - 0.12 * gather
+			o.look += 0.6 * shake
+			o.tilt += 0.35 * shake
+		end
 		return nil
 	end
 	local e: any = {}
-	legs(e, ball + 0.55 * grip * (1 - kick), -0.25 * kick, 0, 0.55 * burst)
-	-- Плывёт на месте: лапы бегут волной, толку никакого.
-	for i, l in { "LegF", "LegM", "LegB" } do
-		for s = -1, 1, 2 do
-			local own = l .. (if s < 0 then "L" else "R")
-			local q = w + i * 2.1 + (if s < 0 then pi else 0)
-			e[own .. "1"][1] += 0.55 * sin(q) * swim
-			e[own .. "2"][1] += (if l == "LegB" then -1 else 1) * (0.35 + 0.35 * cos(q)) * swim
+	if not ground then
+		local spread = hill(down, 0, 0.2, 0.45, 0.8)
+		local reach = ease((down - 0.55) / 0.35)
+		legs(e, ball + 0.55 * grip * (1 - kick), -0.25 * kick + 0.2 * reach, 0, 0.55 * burst + 0.5 * spread + 0.2 * reach)
+		-- Плывёт на месте: лапы бегут волной и разъезжаются, толку никакого.
+		for i, l in { "LegF", "LegM", "LegB" } do
+			for s = -1, 1, 2 do
+				local own = l .. (if s < 0 then "L" else "R")
+				local q = w + i * 2.1 + (if s < 0 then pi else 0)
+				e[own .. "1"][1] += 0.62 * sin(q) * swim
+				e[own .. "1"][3] += 0.3 * s * (0.6 + sin(q + 1.2)) * swim
+				e[own .. "2"][1] += (if l == "LegB" then -1 else 1) * (0.35 + 0.45 * cos(q)) * swim
+			end
 		end
 	end
-	e.Chest = { -0.5 * ball + 0.12 * burst, 0, 0.08 * sin(w * 0.5) * swim }
-	e.Neck = { -1.15 * ball + 0.1 * burst + 0.12 * jolt, 0, 0 }
-	e.Head = { -1.1 * ball + 0.1 * jolt, 0.18 * sin(w * 0.5 + 1) * swim * (1 - seen), 0.25 * jolt }
+	e.Chest = { -0.5 * ball + 0.12 * burst, 0, 0.14 * sin(w * 0.6) * swim }
+	e.Neck = { -1.15 * ball + 0.1 * burst + 0.12 * jolt, 0, 0.12 * sin(w * 0.6 - 0.8) * swim }
+	e.Head = { -1.1 * ball + 0.1 * jolt, 0, 0.25 * jolt + 0.24 * sin(w * 0.6 - 1.4) * swim * (1 - seen) }
 	e.Jaw = { 0.2 * ball, 0, 0 }
-	e.ManeL, e.ManeR = { 0, 0, -0.5 * burst + 0.3 * ball }, { 0, 0, 0.5 * burst - 0.3 * ball }
+	local flare = 0.5 * burst - 0.3 * ball + 0.35 * hill(down, 0.1, 0.4, 0.8, 1) + 0.45 * hit
+	e.ManeL, e.ManeR = { 0, 0, -flare }, { 0, 0, flare }
 	for i, name in { "Tail", "Tail2", "Tail3", "Tail4" } do
-		e[name] = { (({ -0.9, -0.8, -0.7, -0.5 }) :: any)[i] * ball + 0.25 * burst, 0.24 * sin(w * 0.5 - i * 0.9) * (1 - ball), 0 }
+		e[name] = { (({ -0.9, -0.8, -0.7, -0.5 }) :: any)[i] * ball + 0.25 * burst - 0.3 * hit, 0.24 * sin(w * 0.5 - i * 0.9) * (1 - ball), 0 }
 	end
 	e.Sun = { 0, (t - OPEN) * 5 * (1 - ball), 0 }
 	anim.extra = e
-	-- Висит вниз головой. Спящий медленно кувыркается, к пробуждению приходит ровно.
-	local tumble = (1 - ease(t / (WAKE + 0.1))) * 0.9
-	local float = V3(1.6 * sin(t * 1.3), 1.8 * sin(t * 1.9 + 1), 0)
 	c.yaw = c.side * FACE
-	c.d, c.x, c.up = c.origin + PERCH, c.side * SIDE, HIGH
+	anim.sunk, anim.vault, anim.fall = 2.6, false, nil
+	rocks(c, t)
+	crater(c, t)
+	if ground then
+		c.d, c.x, c.up = c.origin + LAND.X, c.side * LAND.Z, LAND.Y
+		anim.road, anim.tau, anim.floor, anim.up = c.x, nil, 0, nil
+		Animator.step(rig, dt, Path.frame(c.d, c.x, c.up) * A(0, c.yaw, 0), "idle", 0)
+		return
+	end
+	-- Висит вниз головой. Спящий медленно кувыркается, к пробуждению приходит ровно. В падении переворачивается на лапы, как кошка.
+	local tumble = (1 - ease(t / (WAKE + 0.1))) * 0.9
+	local float = V3(1.6 * sin(t * 1.3), 1.8 * sin(t * 1.9 + 1), 0) + V3(2.2 * sin(w * 0.6), 1.6 * sin(w * 0.45), 0) * swim
+	local from = V3(PERCH, HIGH, SIDE)
+	c.d, c.x = c.origin + from.X + (LAND.X - from.X) * down, c.side * (from.Z + (LAND.Z - from.Z) * down)
+	c.up = HIGH + (LAND.Y - HIGH) * down ^ 1.45
 	local mid = MID * rig.scale
 	local rise = 9 * grip * (1 - kick) -- подтянулся лапами к глыбе
-	anim.road, anim.sunk = c.x, 2.6
-	anim.tau, anim.floor, anim.up, anim.vault, anim.fall = 0.5, 0, 40, false, nil
+	anim.road = c.x
+	anim.tau, anim.floor, anim.up = 0.5, 0, 40
+	local over = pi * (1 - ease((down - 0.04) / 0.74))
 	local at = Path.frame(c.d, c.x, c.up) * A(0, c.yaw, 0) * CF(float * (1 - grip) + V3(0, mid + rise, 0))
-	Animator.step(rig, dt, at * A(tumble + 0.16 * sin(t * 2.2) * swim + 0.12 * burst, tumble * 0.7, pi + tumble * 0.6 + 0.1 * sin(t * 3) * swim) * CF(0, -mid, 0), "air", 0)
-	rocks(c, t)
+	Animator.step(rig, dt, at * A(tumble + 0.24 * sin(w * 0.6 + 0.6) * swim + 0.12 * burst - 0.45 * hill(down, 0, 0.3, 0.45, 0.9), tumble * 0.7 + 0.14 * sin(w * 0.45) * swim, over + tumble * 0.6 + 0.22 * sin(w * 0.6) * swim) * CF(0, -mid, 0), "air", 0)
 end
 
 function scene.touch(c: any, t: number, was: number)
 	local rig = c.rig
 	if t >= LEAP then
 		rocks(c, t)
+		crater(c, t)
 	end
 	if now(t, was, 0.25) then
 		Sound.play("whoosh", 0.4, 0.5)
@@ -183,8 +269,10 @@ function scene.touch(c: any, t: number, was: number)
 		Fx.burst(at, 30, { color = DUST, color2 = VOID, size = 2.6, life = 1.4, speed = 34, spread = 180, gravity = 0 })
 		Fx.burst(at, 14, { color = STAR, color2 = WHITE, size = 2.4, life = 1.2, speed = 26, spread = 180, gravity = 0 })
 	end
-	if now(t, was, OPEN + 0.3) then
-		Sound.play("vine", 1.2, 0.5)
+	for i = 0, 2 do -- лапы загребают пустоту
+		if now(t, was, OPEN + 0.24 + 0.2 * i) then
+			Sound.play("whoosh", 1.5 + 0.2 * i, 0.4)
+		end
 	end
 	if now(t, was, SEE) then
 		Sound.play("bong", 1.5)
@@ -192,16 +280,41 @@ function scene.touch(c: any, t: number, was: number)
 	if now(t, was, GRIP + 0.2) then
 		Sound.play("land", 0.7)
 	end
-	if now(t, was, LEAP) then
+	if now(t, was, KICK) then
 		Sound.play("smash", 0.6)
 		Sound.play("roar", 1.1)
 		Fx.shake(2)
 		local p = ROCKS[1][2]
 		Fx.burst(Path.frame(c.origin + p.X - 4, c.side * (p.Z - 5), p.Y - 14), 26, { color = DUST, color2 = STAR, size = 3.4, life = 1, speed = 44, spread = 180, gravity = 0 })
 	end
-	if now(t, was, LEAP + KNOCK) then
+	if drip(t, was, KICK, HIT - 0.06, 0.034) then -- звёздный хвост за падающим
+		Fx.burst(CF(rig:node("Body").Position + V3(0, 6, 0)), 4, { color = WHITE, color2 = STAR, size = 3.4, life = 0.7, speed = 12, spread = 180, gravity = 0 })
+	end
+	if now(t, was, HIT) then -- тяжесть вернулась
+		Sound.play("smash", 0.5)
+		Sound.play("land", 0.5)
+		Fx.shake(4)
+		local at = Path.frame(c.origin + LAND.X, c.side * LAND.Z, -2)
+		Fx.smash(at, Vector3.zero)
+		Fx.burst(at, 26, { color = DUST, color2 = WHITE, size = 8, life = 0.9, speed = 54, spread = 85, smoke = true, gravity = 8 })
+		Fx.burst(at, 26, { color = VOID, color2 = STAR, size = 4, life = 0.9, speed = 60, spread = 80, gravity = 40 })
+		Alive.push(c.origin + LAND.X, c.side * LAND.Z, 60, 1)
+	end
+	for _, f in FALLS do
+		for i = 0, 1 do
+			if now(t, was, f[2] + 0.46 * i) then
+				Sound.play("crack", 0.8 + 0.2 * i, 0.5 - 0.2 * i)
+				Fx.burst(Path.frame(c.origin + f[1].X, c.side * f[1].Z, -1), 7, { color = DUST, color2 = WHITE, size = 4, life = 0.5, speed = 20, spread = 80, smoke = true })
+			end
+		end
+	end
+	if now(t, was, LEAP) then
+		Sound.play("whoosh", 0.6)
+		Sound.play("roar", 1.2)
+	end
+	if now(t, was, KICK + KNOCK) then
 		Sound.play("crack", 0.6)
-		local p = ROCKS[HIT][2]
+		local p = ROCKS[STRUCK][2]
 		Fx.burst(Path.frame(c.origin + p.X, c.side * p.Z, p.Y), 22, { color = DUST, color2 = WHITE, size = 3, life = 1, speed = 40, spread = 180, gravity = 0 })
 	end
 end
@@ -210,12 +323,7 @@ function scene.free(c: any)
 	Stage.dim(c, 0)
 end
 function scene.clear(_c: any)
-	lamp.Parent = nil
-end
--- Падает и переворачивается на лапы, как кошка.
-function scene.turn(c: any, u: number): CFrame
-	local mid = MID * c.rig.scale
-	return CF(0, mid, 0) * A(-0.5 * hill(u, 0, 0.25, 0.4, 0.8), 0, pi * (1 - ease((u - 0.04) / 0.62))) * CF(0, -mid, 0)
+	lamp.Parent, back.Parent = nil, nil
 end
 function scene.air(c: any, u: number)
 	local e: any = {}
@@ -231,10 +339,10 @@ function scene.air(c: any, u: number)
 	end
 	e.Sun = { 0, u * 6, 0 }
 	c.rig.anim.extra = e
-	bulb.Brightness = 5 * (1 - u)
+	shine(c, 7.5 * (1 - u), 18 * (1 - u), 16)
 end
 function scene.land(c: any)
-	lamp.Parent = nil
+	lamp.Parent, back.Parent = nil, nil
 	c.rig.anim.tweak, c.rig.anim.extra = nil, nil
 	local at = Path.frame(Guard.d, Guard.x, 1)
 	Fx.smash(at, Vector3.zero)
