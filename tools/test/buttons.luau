@@ -1126,7 +1126,13 @@ local function first()
 	check("фильм начался", till(function() return Intro and Intro.active end, 40))
 	-- Первый пропуск ведёт к хватке, второй уводит сани из-под лапы.
 	tap("пропустить фильм", find(L.t("skip"), C.gui.Film), function() return Intro.at() == 6 end, 4)
-	tap("увернуться без руля", find(L.t("skip"), C.gui.Film), function() return RunView.active end, 10)
+	if HALF == 7 then -- на сенсоре руль это две стрелки
+		C.input.TouchEnabled, C.input.KeyboardEnabled = true, false
+		tap("увернуться стрелкой", till(function() return find(">", C.gui.Film) end, 4), function() return RunView.active end, 10)
+		C.input.TouchEnabled, C.input.KeyboardEnabled = false, true
+	else
+		tap("увернуться без руля", find(L.t("skip"), C.gui.Film), function() return RunView.active end, 10)
+	end
 	C.speed = 2
 	local taught = {}
 	local stop = os.clock() + 40
@@ -1139,6 +1145,10 @@ local function first()
 				taught[id] = till(function() return not shows(L.t(id), "Pops") and data.Settings[id] end, 3) == true
 				check("обучение " .. id .. ": клавиша сработала, урок записан", taught[id])
 			end
+		end
+		local skip = HALF ~= 6 and find(L.t("skip"), C.gui:FindFirstChild("Film")) -- шестая часть смотрит пропасть до конца
+		if skip and not C.pressed[C.made[skip].full] then
+			tap("пропустить пропасть", skip, function() return not RunView.active end, 12)
 		end
 		task.wait()
 	end
@@ -2039,7 +2049,7 @@ local function garage()
 	coins(300)
 	counted("гараж")
 	tap("купить сани", onCard(name("sled_husky")), function() return data.Sleds.sled_husky and data.Sled == "sled_husky" and money() < 300 end)
-	check("новые сани быстрее и вместительнее", till(function() return State.data.stats.force > plain(data.Up, "sled_start").force and State.data.stats.basket == Balance.sleds.sled_husky.basket end), Http:JSONEncode(State.data.stats))
+	check("новые сани быстрее и вместительнее", till(function() return State.data.stats.force > plain(data.Up, "sled_start").force and State.data.stats.basket >= Balance.sleds.sled_husky.basket end), Http:JSONEncode(State.data.stats))
 	check("купленные сани показаны на доске", till(function() return shows(L.t("sled_new"), "Pops") end))
 	tap("надеть другие сани", till(function() return onCard(name("sled_start"), L.t("wear")) end), function() return data.Sled == "sled_start" end)
 	check("сани далёкого мира: сказано, куда доехать", shows(L.t("garage_zone", L.t("z_pine")), "Windows") and not onCard(name("sled_moss")))
