@@ -583,7 +583,7 @@ function Halt.hold(h: any, dt: number, t: number, d: number, x: number, party: a
 	local grab = clamp((t - TOUCH + 0.12) / 0.19, 0, 1)
 	h.pull = h.pull or { [-1] = 0, [1] = 0 }
 	if grab > 0 and kit.arms then
-		local near = 11.1 - 0.95 * hill(t, TOUCH, 0.53, 0.78, 0.98) -- рывок сильнее всего
+		local near = 11.2 - 0.95 * hill(t, TOUCH, 0.53, 0.78, 0.98) - 0.5 * hill(t, 0.96, 1.05, 1.13, 1.3) -- рывок сильнее всего
 		local function home(name: string): Vector3
 			return rig.nodes[rig.index[name]].home
 		end
