@@ -306,7 +306,7 @@ elseif what == "swap" then
 		_G.Mark = function(f, ids)
 			if mark then mark(f, ids) end
 			local t = Swap.clock()
-			local rest = table.find(arg, "sit") and party3() -- обычная езда (seatnum.py)
+			local rest = (table.find(arg, "sit") or table.find(arg, "pre") and not t) and party3() -- обычная езда (seatnum.py), pre: последние кадры перед сценой
 			if not t and not rest then return end
 			local function five(c) local x = { c:GetComponents() } for i = 1, 12 do x[i] = math.floor(x[i] * 1e5 + 0.5) / 1e5 end return x end
 			local p = { t = t or s.d - hill.lip, sled = five(if rest then rest.frame else Swap.sled()), climb = rest and rest.climb, y = s.y, who = {}, tips = {}, lens = five(cam.CFrame) }
@@ -347,6 +347,7 @@ elseif what == "swap" then
 			if h and said == true and s.d > h.a + (h.crest - h.a) * 0.45 then said = 2 on["Pair.Swap"](true) end
 			local see = rec and s.d > hill.crest - 1.1 * s.v
 			if table.find(arg, "sit") then see = rec and k % 4 == 0 and s.d > hill.a - 60 if s.d > hill.lip then break end end
+			if table.find(arg, "pre") then see = rec and s.d > hill.lip - 2 * s.v if mod("Swap").clock() then break end end
 			-- _f60 не проходит по размеру целиком: _a до середины полёта, _b после.
 			local late = (mod("Swap").clock() or (if s.hands > 0 then 9 else -9)) > 0.35
 			see = see and not (table.find(arg, "a") and late or table.find(arg, "b") and not late)
