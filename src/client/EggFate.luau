@@ -254,8 +254,8 @@ KIND.forest_leshy = {
 }
 -- Диметродон: проглотил целиком и обжёгся. Часто дышит паром.
 KIND.crystal_dimetrodon = {
-	time = 2.9, near = 15,
-	shots = { { 0, V3(20, 13, -52), 24, 0.6 }, { 0.5, V3(26, 15, -46), 25, 0.4 }, { 1.2, V3(30, 15, -40), 30, 0.55 }, { 2.8, V3(26, 14, -46), 34, 0.4 } },
+	time = 2.4, near = 15,
+	shots = { { 0, V3(20, 13, -52), 24, 0.6 }, { 0.5, V3(26, 15, -46), 25, 0.4 }, { 1.2, V3(30, 15, -40), 30, 0.55 }, { 2.3, V3(26, 14, -46), 34, 0.4 } },
 	pose = function(f: Now, o: any, foot: any)
 		local t = f.t
 		snap(o, t, 0.42, 1)
@@ -275,11 +275,11 @@ KIND.crystal_dimetrodon = {
 		if f.t > 0.5 then
 			local rig = f.rig
 			local a, b, c = rig:node("Head").Position, rig:node("Neck").Position, rig:node("Chest").Position - V3(0, 1.5 * f.K, 0)
-			local u = ease((f.t - 0.55) / 0.65) * 2
+			local u = ease((f.t - 0.6) / 1.1) * 2
 			f.at = if u < 1 then a:Lerp(b, u) else b:Lerp(c, u - 1)
-			local side = (rig.root :: CFrame):VectorToWorldSpace(V3(2.2 * f.dir, -1.6, 0).Unit)
-			f.at += side * 3.2 * f.K
-			glow(f, CFrame.new(f.at), V3(4.6, 4.6, 5.4) * ease((f.t - 0.52) / 0.12) * (1 - 0.75 * ease((f.t - 2.2) / 0.5)))
+			local side = (rig.root :: CFrame):VectorToWorldSpace(V3(2.2 * f.dir, -0.6, -0.9).Unit) -- со стороны камеры
+			f.at += side * (4.2 + 1.4 * max(0, u - 1)) * f.K
+			glow(f, CFrame.new(f.at), V3(6.4, 6.4, 7.4) * ease((f.t - 0.52) / 0.12) * (1 - 0.6 * ease((f.t - 2) / 0.4)))
 		end
 		for i = 0, 4 do
 			if once(f, "pant" .. i, 1.3 + 0.22 * i) then
@@ -368,7 +368,7 @@ KIND.candy_kraken = {
 		else
 			-- Полёт в осях хранителя: он бежит, и яйцо не должно отстать от кадра.
 			local u = t - BAT
-			local far = root:PointToObjectSpace(plate) + V3(38 * d, 44, 62) * K * (1 - math.exp(-2.6 * u)) * 1.15
+			local far = root:PointToObjectSpace(plate) + V3(38 * d, 36, 62) * K * (1 - math.exp(-2.6 * u)) * 1.15
 			if once(f, "whack", BAT) then
 				Sound.play("bo_hit", 1.2, 1)
 				Sound.play("whoosh", 0.9, 0.9)
@@ -376,6 +376,7 @@ KIND.candy_kraken = {
 				Fx.shake(1.2)
 			end
 			if u < 0.72 then
+				f.big *= 1 + 0.6 * ease(u / 0.5) -- улетает, но точкой не становится
 				put(f, root * far, f.spin * A(dt * 26, dt * 9, 0))
 			else
 				if once(f, "star", BAT + 0.72) then
@@ -590,8 +591,8 @@ KIND.toxic_hydra = {
 -- Тараск: наступил. Лапе горячо, трясёт ею.
 KIND.void_tarasque = {
 	big = 1.3,
-	time = 2.8, near = 13,
-	shots = { { 0, V3(12, 6, -50), 20, 0.95 }, { 0.42, V3(13, 6, -46), 18, 0.95 }, { 0.95, V3(14, 8, -46), 23, 0.75 }, { 1.4, V3(13, 10, -50), 30, 0.5 }, { 2.7, V3(9, 11, -54), 36, 0.4 } },
+	time = 2.4, near = 13,
+	shots = { { 0, V3(12, 6, -50), 22, 0.9 }, { 0.42, V3(13, 6.5, -49), 28, 0.7 }, { 0.8, V3(14, 9, -50), 33, 0.45 }, { 1.4, V3(13, 10, -51), 34, 0.42 }, { 2.3, V3(9, 11, -54), 36, 0.4 } },
 	pose = function(f: Now, o: any, foot: any)
 		local t, d = f.t, f.dir
 		local up, down, shake = gate(t, 0, 0.32, 0.24, 0.08), kick(t, 0.42, 5), gate(t, 0.86, 2.1, 0.16, 0.3)
