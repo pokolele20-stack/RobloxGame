@@ -57,7 +57,7 @@ local function snout(t: number, side: number, x: number, z: number, hold: number
 	return { t, if side < 0 then "HeadBL" else "HeadBR", side * (5.9 + x), 10.05, -5.65 + z, n = V3(0, 0.75, -0.65), up = 0.05, hold = hold }
 end
 local function grip(t: number, side: number, hold: number?): any
-	return { t, if side < 0 then "HeadBL" else "HeadBR", side * 5.88, 8.85, -5.72, n = V3(0, 0, -1), up = 0.03, hold = hold }
+	return { t, if side < 0 then "HeadBL" else "HeadBR", side * 5.88, 8.22, -5.95, n = V3(0, 0, -1), up = 0, hold = hold }
 end
 
 local SNIFF, SPAT, GRAB, BARK, SEAT, HUG = 1.15, 2.75, 3.3, 5.05, 5.4, 7.75
