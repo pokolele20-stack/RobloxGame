@@ -221,7 +221,7 @@ end
 function Kit.wear(w: Dress, d: Double.Double, tip: Vector3, sag: Vector3, hat: CFrame?, wave: number?)
 	local head = d.model:FindFirstChild("Head") :: BasePart
 	local at = head.CFrame
-	w.hat:place(hat or at * CF(0, head.Size.Y * 0.18, 0.02) * A(-0.1, 0, 0.06))
+	w.hat:place(hat or at * CF(0, head.Size.Y * 0.3, 0.04) * A(0.12, 0, 0.06))
 	local neck = at * CF(0, -head.Size.Y / 2 - 0.12, 0)
 	for i, part in w.cloth do
 		local a = i / #w.cloth * 2 * pi

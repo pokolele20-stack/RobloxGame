@@ -16,7 +16,7 @@ Camp.film = true Camp.far(false) TrackView.start(1, true)
 local folder = Instance.new("Folder") folder.Parent = WS
 local TEAM = "inferno_dragon:normal:16,astral_leviathan:normal:13,spirit_stag:normal:16,storm_wolf:normal:17"
 local yeti = Rig.new("yeti_king", 30, nil, "normal", "yeti_king")
-local egg = Rig.new("egg_snow", 3)
+local egg = Rig.new("egg_snow", 3.5)
 local hero = Double.cast()
 real.HumanoidRootPart.CFrame = CF(0, -60, 120)
 local dress = Kit.dress(folder)
@@ -37,12 +37,18 @@ end
 local cam = Kit.camera
 local flat, palm = Kit.flat, Kit.palm
 local SHOTS = {}
+local function snap(name, at, to, fov) cam(at, to, fov, 1) Rig.flush() shot(name) end -- лишний ракурс того же кадра
 --KEYS
-for name in string.gmatch(arg, "%d%a") do
+for name in string.gmatch(arg, "%d%a") do -- один прогон на много кадров: между ними сцена убирается
 	SHOTS[name]()
 	Rig.flush()
 	for _ = 1, 3 do World.update(1 / 30) end
 	shot(name)
-	break
+	folder:ClearAllChildren()
+	dress.hat:destroy()
+	dress = Kit.dress(folder)
+	if party then party:destroy() party = nil end
+	frame_:ClearAllChildren()
+	World.indoors = false
 end
 return done()
