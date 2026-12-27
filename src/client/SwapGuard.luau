@@ -468,9 +468,9 @@ function Chase.marks(st: State)
 		local loud = clamp(1.25 - Guard.lead / 130, 0.3, 1) * power
 		local hit = at(st.d + 0.1 * st.along, 0, 0.6) -- он летит вперёд, и снег из-под него тоже
 		-- Снег веером: низкое кольцо вперёд и в стороны, следом столб.
-		for i = -2, 2 do
-			local a = i * 0.6
-			Fx.burst(hit * CFrame.new(sin(a) * wide * 1.3, 0.5, -cos(a) * wide * 1.3) * A(-0.45 * cos(a), 0, 0.5 * sin(a)), 10, { color = white, color2 = tint, size = 7 + 2 * power, life = 0.95, speed = 60 * power, spread = 24, smoke = true, gravity = 46 })
+		for i = -1, 1 do
+			local a = i
+			Fx.burst(hit * CFrame.new(sin(a) * wide * 1.3, 0.5, -cos(a) * wide * 1.3) * A(-0.45 * cos(a), 0, 0.5 * sin(a)), 17, { color = white, color2 = tint, size = 7 + 2 * power, life = 0.95, speed = 60 * power, spread = 34, smoke = true, gravity = 46 })
 		end
 		Fx.burst(hit, 16, { color = white, color2 = tint, size = 9, life = 1, speed = 30, smoke = true, gravity = 10 })
 		for side = -1, 1, 2 do
@@ -489,10 +489,10 @@ function Chase.marks(st: State)
 			st.party:bump(if Guard.x > 0 then -1 else 1, 0.42 * way.heavy * clamp(1.3 - Guard.lead / 120, 0.35, 1))
 		end
 	end
-	if st.g > st.hit and st.g < st.hit + 0.35 and not st.did["trail" .. math.floor((st.g - st.hit) / 0.06)] then
-		st.did["trail" .. math.floor((st.g - st.hit) / 0.06)] = true
+	if st.g > st.hit and st.g < st.hit + 0.35 and not st.did["trail" .. math.floor((st.g - st.hit) / 0.12)] then
+		st.did["trail" .. math.floor((st.g - st.hit) / 0.12)] = true
 		for side = -1, 1, 2 do
-			Fx.burst(at(st.d + 0.05 * st.v, side * wide, 0.6) * A(0.5, 0, -0.4 * side), 7, { color = white, color2 = tint, size = 7, life = 0.7, speed = 36, spread = 18, smoke = true, gravity = 34 })
+			Fx.burst(at(st.d + 0.05 * st.v, side * wide, 0.6) * A(0.5, 0, -0.4 * side), 13, { color = white, color2 = tint, size = 7, life = 0.7, speed = 36, spread = 18, smoke = true, gravity = 34 })
 		end
 	end
 end
