@@ -77,7 +77,7 @@ local MAIN = 1.35 -- большая дуга, секунд
 
 type Key = { any } -- время, место
 type Me = { flash: Part?, chase: { t: number, at: Vector3, v: Vector3 }?,
-	-- mode: wait ждёт, roll катится, grab подхватил, hold везёт, air летит, catch поймал, lost упустил, tail друг уже сидит, а хранитель ещё занят, fell хранитель схватил сани и выбил яйцо, hatch вылупляется, over всё.
+	-- mode: wait ждёт, roll катится, grab подхватил, hold везёт, air летит, catch поймал, lost упустил, tail друг уже сидит, а хранитель ещё занят, fell хранитель прыгнул на сани, друг выронил яйцо, hatch вылупляется, over всё.
 	spec: Rules.Spec, drive: boolean, shell: Shell.Shell?, mode: string, t: number, k: number, clock: number, side: number, half: number, rise: number, -- k: ход времени, half: половина ширины саней, rise: высота сиденья
 	at: Vector3, turn: CFrame, press: number, from: Vector3, spun: CFrame, seat: CFrame?, was: CFrame?, deck: CFrame?, gone: number?, cling: boolean?, rel: Vector3?, relV: Vector3?, c: any, body: { number }, vel: { number }, wide: number, did: { [string]: boolean },
 	ct: number, tight: number, shaken: number, slid: number, hop: number, mouth: CFrame?, -- в руках: место в круге, насколько прижал, насколько выскользнуло и куда
@@ -564,7 +564,7 @@ local function spill(m: Me, s: any, throw: Vector3)
 	m.free = { p = m.at, v = road.LookVector * s.v * 0.9 + road:VectorToWorldSpace(throw), rot = m.turn, w = 5, hit = false }
 end
 
--- Хранитель схватил сани, рывок выбил яйцо из рук. Летит к камере, прыгает по снегу рядом с санями, катится, пока они тормозят, ложится на бок и остаётся на дороге.
+-- Хранитель прыгает на сани, друг вздрогнул и выронил яйцо. Летит к камере, прыгает по снегу рядом с санями, катится, пока они тормозят, ложится на бок и остаётся на дороге.
 -- Всё считается от саней: скорость теряют вместе. Сани тормозят резче, и часть их хода достаётся яйцу.
 local function under_(party: any): CFrame
 	local p = party.frame.Position
@@ -585,7 +585,7 @@ local function tumble(m: Me, sh: Shell.Shell, party: any, dt: number)
 		road = under_(party)
 		local gone = max(0, -f.home:PointToObjectSpace(road.Position).Z) -- сколько сани проехали за кадр
 		local pace = gone / max(dt, 1e-3)
-		f.v -= V3(0, 0, clamp((f.pace or pace) - pace, 0, 60) * 0.045)
+		f.v -= V3(0, 0, clamp((f.pace or pace) - pace, 0, 60) * 0.012)
 		f.pace, f.home = pace, road
 		f.left = m.t > 1.2 and pace < 0.5
 	end
@@ -599,7 +599,7 @@ local function tumble(m: Me, sh: Shell.Shell, party: any, dt: number)
 		f.p = V3(f.p.X, floor, f.p.Z)
 		if slam > 7 then
 			f.hits += 1
-			f.v = V3(f.v.X * 0.42, slam * 0.42, f.v.Z * 0.5)
+			f.v = V3(f.v.X * (if f.hits > 1 then 0.6 else 0.26), slam * 0.42, f.v.Z * 0.5)
 			f.press = min(0.34, slam / 90)
 			f.spin = (f.spin or 0) * 0.6
 			local at = road * V3(f.p.X, 0.1, f.p.Z)
@@ -1867,7 +1867,7 @@ function M.event(kind: string, value: any, s: any, party: any)
 				spill(m, s, V3(m.side * 14, 12, 0))
 			end
 		elseif m.mode == "hold" or m.mode == "grab" or m.mode == "catch" then
-			m.cling = true -- поймали: прижимает к себе, пока хранитель не схватил сани
+			m.cling = true -- поймали: прижал к себе и тут же выронит
 		elseif m.mode == "air" or m.mode == "roll" then
 			fall(m, party, m.relV or Vector3.zero)
 		end
@@ -2004,14 +2004,13 @@ function M.step(dt: number, s: any, party: any, free: boolean)
 	end
 	if m.cling then
 		m.tight += (1 - m.tight) * (1 - exp(-dt * 16))
-		local halt = Guard.halt
 		local gone = (m.gone or 0) + dt
 		m.gone = gone
-		if gone > (if halt then 0.47 else Guard.STRIKE + 0.02) then
-			-- Падает с той стороны, где камера: хранитель держит сани лапой с этой же стороны, но сзади.
+		if gone > 0.1 then
+			-- Сидит лицом назад и видит прыжок первым: вздрогнул, руки вскинулись, яйцо вылетело. Пока лапы не легли, над санями пусто; падает с той стороны, где камера.
 			local way = if Guard.side < 0 then -1 else 1
 			local x = under_(party):PointToObjectSpace(m.at).X
-			fall(m, party, V3(((m.half + R + 0.3) * way - x) / 0.64, 17, 0))
+			fall(m, party, V3(((m.half + R + 3.1) * way - x) / 0.85, 24, 0.8))
 			Sound.play("oops", 1, 0.8)
 			smoke(m.at, 9, 1)
 		end
