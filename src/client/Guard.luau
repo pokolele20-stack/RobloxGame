@@ -247,7 +247,11 @@ function Guard.spawn(index: number, big: number, lead: number?, open: boolean?)
 			local near = 1 - Guard.lead / 80
 			Fx.shake(0.35 * near)
 			Sound.play("step", 0.5, 1.6 * near) -- топот погони: чем ближе, тем громче
-			Fx.burst(CFrame.new(at), 5, { color = Color3.new(1, 1, 1), size = 6, life = 0.6, speed = 18, smoke = true })
+			-- Клубы в стороны из-под лапы и над дорогой: из одной точки на полу они сливались в белый шар, наполовину утопленный в неё.
+			local turn = CFrame.new(at) * CFrame.Angles(0, at.Z, 0)
+			for i = 0, 4 do
+				Fx.burst(turn * CFrame.Angles(0, i * 1.257, 0) * CFrame.new(3.4, 2, 0) * CFrame.Angles(0, 0, -1), 1, { color = Color3.new(1, 1, 1), size = 4.4, life = 0.6, speed = 16, smoke = true })
+			end
 			if heavy > 3 then
 				Fx.shake(1.6 * near)
 			end

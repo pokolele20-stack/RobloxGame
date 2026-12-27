@@ -18,6 +18,7 @@ local Lesson = require(Shared.Lesson)
 local Tape = require(Shared.Tape)
 local Snow = require(Shared.Snow)
 local Pair = require(Shared.Pair)
+local Egg3 = require(Shared.Egg3)
 local Foe = require(Shared.Foe)
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
 local Signal = require(ReplicatedStorage.LihFolk.Signal)
@@ -284,10 +285,10 @@ function Runs.lane(sim: Sim.State): Run
 	}
 end
 
--- Пассажир попал: 1 в хранителя, 2 ему в морду, 3 в дикого зверя, 4: прыгнул на хранителя сам, 7 и 8: отбил глыбу, 9: его в санях больше нет. Каюр впишет это в свою ленту. Возвращает, засчитано ли.
+-- Пассажир попал: 1 в хранителя, 2 ему в морду, 3 в дикого зверя, 4: прыгнул на хранителя сам, 5 и 6: поймал или упустил горячее яйцо, 7 и 8: отбил глыбу, 9: его в санях больше нет. Каюр впишет это в свою ленту. Возвращает, засчитано ли.
 function Runs.help(player: Player, kind: number): boolean
 	local run = active[player]
-	if not run or run.halted or run.ending or run.sim.caught and kind ~= Foe.ALONE or run.sim.done or run.sim.quit then
+	if not run or run.halted or run.ending or run.sim.caught and kind ~= Foe.ALONE and kind ~= Egg3.DROP or run.sim.done or run.sim.quit then
 		return false
 	end
 	run.help[kind] += 1

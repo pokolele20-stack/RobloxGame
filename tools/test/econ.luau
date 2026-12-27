@@ -1,9 +1,12 @@
 -- Полный симулятор хозяйства: заезды настоящей физикой + лавка, посылки, дела, Путь каюра, событие йети, дикие звери, слияния, зелья, АФК и офлайн.
+local Egg3 = require("Egg3")
 local Balance, Sim, Track, Zones, PetData, Eggs, Weather, Drill, Strike, Pilot, Journey, QuestPool, Merchant = require("Balance"), require("Sim"), require("Track"), require("Zones"), require("PetData"), require("Eggs"), require("Weather"), require("Drill"), require("Strike"), require("Pilot"), require("Journey"), require("QuestPool"), require("Merchant")
 Balance.IDLE_AFTER, Balance.IDLE_RATE = Balance.IDLE, Balance.PASSIVE
 if TUNE then TUNE(Balance, Zones, Eggs) end
-local function playRun(stats, skill, seed, done, home, open, calm)
+local function playRun(stats, skill, seed, done, home, open, calm, hot)
 	local s = Sim.new(seed, stats, false, done, home, open, calm)
+	if hot then Egg3.begin(s, hot, Sim.clear) end
+	local due, hatched = nil, false
 	local seen, target = {}, 0
 	while not s.done and not s.caught and s.t < 400 do
 		local to, jump, duck, idle = Pilot.read(s, seen, skill)
@@ -16,9 +19,14 @@ local function playRun(stats, skill, seed, done, home, open, calm)
 			end
 		elseif s.wild and idle and math.random() < 0.9 then target = s.wild.x
 		else target = to end
-		Sim.step(s, 1 / 30, { steer = Sim.toward(s, target), jump = jump, duck = duck, nitro = s.energy >= 1 and s.lead < 90 })
+		if s.egg3 and s.egg3.mode == "roll" then target = s.egg3.spec.lane * Balance.LANE end
+		local help = nil
+		if due and s.t > due then help, due = if math.random() < (HOT.grab or 0.85) then 5 else 6, nil end
+		for _, e in Sim.step(s, 1 / 30, { steer = Sim.toward(s, target), jump = jump, duck = duck, nitro = s.energy >= 1 and s.lead < 90, help = help }) do
+			if e.kind == "egg_out" then due = s.t + 2 elseif e.kind == "egg_done" then hatched = true end
+		end
 	end
-	return s
+	return s, hatched
 end
 local SKIP = nil
 -- прибавка от лапок за секунду: Mill.luau, замер tools/test/mill.luau (на прежнем MILL_TRAIN=2: 1,26 / 1,75 / 2,9)
@@ -34,6 +42,7 @@ function simulate(who, seed, hours, pass, log)
 	local pity, index, species, hatched = { 0, 0, 0 }, {}, {}, 0
 	local t, gone, runs, ridden = 60, 0, 0, 0 -- t: минуты за игрой. gone: сколько времени прошло без игрока
 	local since, session, gifts = 0, 0, {} -- since: сколько секунд без дела
+	local hotDay, hotSeen = 0, 0
 	local quests, jstep, jhave, album = {}, 1, 0, 0
 	local wildWindow, wildDone, trade, tradeWindow, yeti, tuft = -1, {}, {}, -1, -1, 0
 	local eggMoney, treats = 0, 0
@@ -139,6 +148,7 @@ function simulate(who, seed, hours, pass, log)
 	end
 	local function newday()
 		gifts, session, quests = {}, 0, {}
+		hotDay = 0
 		for _, q in QuestPool.forDay(20800 + seedday + math.floor(clock() / 86400)) do table.insert(quests, { kind = q.kind, goal = q.goal, have = 0, reward = q.reward }) end
 	end
 	local function hatch()
@@ -243,7 +253,16 @@ function simulate(who, seed, hours, pass, log)
 		if pass then stats.magnet += 14 end
 		Balance.perks(stats, crew)
 		local event = clock() % (Balance.EVENT_PERIOD or 1200) < 240 and math.floor(clock() / (Balance.EVENT_PERIOD or 1200)) or nil
-		local s = playRun(stats, skill, window * 7 + 13, wildDone, Zones.from(speed, best), open, runs < 2)
+		-- Горячее яйцо: HOT = { chance, day, luck }, все заезды вдвоём. Стоит столько же, сколько обычное яйцо этого мира.
+		local hot = nil
+		if HOT and hotDay < HOT.day and runs >= 2 and math.random() < HOT.chance then hot = Egg3.place(window * 7 + 13, Zones.from(speed, best), open, stats.cruise, math.random) end
+		hotSeen += if hot then 1 else 0
+		local s, born = playRun(stats, skill, window * 7 + 13, wildDone, Zones.from(speed, best), open, runs < 2, hot)
+		if born then
+			hotDay += 1
+			got["горячее"] = (got["горячее"] or 0) + 1
+			give(Eggs.species(Eggs.eggs[Eggs.forZone(hot.zone)], 1, math.random()), Eggs.mutation(math.random(), 1), 1)
+		end
 		since = 0
 		local sky = weather()
 		local was = coinMult()

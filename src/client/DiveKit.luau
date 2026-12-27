@@ -226,7 +226,7 @@ local function bone(d: any, name: string): Bone
 end
 -- stiff: и телу R6, у него рука и нога из одной кости.
 local function bones(d: any, stiff: boolean?): any
-	if d.arms == nil then
+	if d.arms == nil or stiff and not d.arms and not d.knees then
 		d.arms = false
 		if stiff and not d.knees then
 			local out: any = { stiff = true }
@@ -278,14 +278,55 @@ local function frame(y: Vector3, x: Vector3): CFrame
 	x = (x - y * x:Dot(y)).Unit
 	return CFrame.fromMatrix(Vector3.zero, x, y, x:Cross(y))
 end
+-- Где сейчас плечи и голова, если корень стоит в root. Суставы читаются из позы кадра, а не с деталей: те отстают на кадр.
+function Kit.joints(d: any, root: CFrame): (Vector3, Vector3, CFrame, CFrame)
+	local all = bones(d, true)
+	local neck = d.joints.Neck
+	if not all or not neck then
+		return root * V3(-1, 0.9, 0), root * V3(1, 0.9, 0), root * CFrame.new(0, 1.7, 0), root
+	end
+	if all.stiff then
+		return root * all.LH.a.at, root * all.RH.a.at, root * neck.motor.C0 * neck.motor.C1:Inverse(), root
+	end
+	local high = root * all.root.motor.C0 * all.root.own * all.waist.motor.C0 * all.waist.own
+	return high * all.LH.a.at, high * all.RH.a.at, high * neck.motor.C0 * neck.motor.C1:Inverse(), high
+end
+-- Где кулак вместе с низом предплечья после Kit.limbs: коробка и половина её размера. У ноги это бедро. fore: само предплечье.
+function Kit.palm(d: any, root: CFrame, limb: string, part: string?): (CFrame?, Vector3)
+	local all = bones(d, true)
+	local b = all and all[limb]
+	if not b then
+		return nil, Vector3.zero
+	end
+	local l = LIMBS[limb]
+	local size = (d.model:FindFirstChild(if all.stiff then l.old else l.tip) :: BasePart).Size / 2
+	local half = V3(size.X, 0.5, size.Z)
+	if all.stiff then
+		return root * b.a.motor.C0 * b.a.own * CFrame.new(0, -0.15, 0), size - V3(0, 0.15, 0) -- рука не гнётся: держит всей длиной
+	end
+	local low = root * all.root.motor.C0 * all.root.own
+	if not l.arm then
+		return low * b.a.motor.C0 * b.a.own, (d.model:FindFirstChild((string.gsub(l.joints[1], "Hip", "UpperLeg"))) :: BasePart).Size / 2
+	end
+	local arm = low * all.waist.motor.C0 * all.waist.own * b.a.motor.C0 * b.a.own
+	if part == "UpperArm" then
+		return arm, (d.model:FindFirstChild((string.gsub(l.tip, "Hand", part))) :: BasePart).Size / 2
+	end
+	arm *= b.b.motor.C0 * b.b.own
+	if part then
+		return arm, (d.model:FindFirstChild((string.gsub(l.tip, "Hand", "LowerArm"))) :: BasePart).Size / 2
+	end
+	return arm * b.c.motor.C0 * b.c.own * CFrame.new(0, 0.5 - size.Y, 0), half
+end
 -- Держит точку at (в мире). key: имя точки. Конечность подключается к ней за soft секунд по дуге сустава, со сменой имени переходит на новую,
--- поднявшись на lift (шаг). up: куда смотрит поверхность под стопой. k: насколько уже достала. Не звали в этом кадре, значит отпустила.
-function Kit.hold(c: Scene, limb: string, key: any, at: Vector3, o: { up: Vector3?, soft: number?, lift: number?, k: number?, pole: Vector3? }?)
+-- поднявшись на lift (шаг). free: тянется сама, тело за ней не идёт. up: куда смотрит поверхность под стопой. k: насколько уже достала. out: опора сбоку, шаг идёт не вверх, а от неё, и отпущенная стопа тоже сначала отходит. Не звали в этом кадре, значит отпустила.
+function Kit.hold(c: Scene, limb: string, key: any, at: Vector3, o: { up: Vector3?, soft: number?, lift: number?, k: number?, pole: Vector3?, free: boolean?, out: boolean? }?)
 	c.mark.holds = c.mark.holds or {}
 	c.mark.holds[limb] = { key = key, at = at, o = o or {} }
 end
 local DROP = 0.17 -- за сколько отпускает
 local FAST = 30 -- радиан в секунду
+local KNEE = 0.62 -- насколько колено не подходит к борту, в который упёрлась стопа
 -- Ставит конечности после позы (Film.put). Возвращает, где теперь середина тела.
 function Kit.limbs(c: Scene, root: CFrame): CFrame
 	local d: any = c.pal
@@ -307,11 +348,11 @@ function Kit.limbs(c: Scene, root: CFrame): CFrame
 				st = { w = 0, step = 1, key = hold.key }
 				state[name] = st
 			elseif st.key ~= hold.key then
-				st.key, st.from, st.step, st.lift = hold.key, st.goal, 0, hold.o.lift or 0
+				st.key, st.from, st.step, st.lift, st.off = hold.key, st.goal, 0, hold.o.lift or 0, st.up
 			end
 			st.w = math.min(1, st.w + c.dt / (hold.o.soft or 0.1))
 			st.step = math.min(1, st.step + c.dt / (hold.o.soft or 0.1))
-			st.k, st.pole = hold.o.k or 1, hold.o.pole
+			st.k, st.pole, st.out = hold.o.k or 1, hold.o.pole, hold.o.out and (hold.o.lift or 0)
 		elseif st then
 			st.w -= c.dt / DROP
 		end
@@ -320,30 +361,66 @@ function Kit.limbs(c: Scene, root: CFrame): CFrame
 		end
 	end
 	-- Не достаёт: тело подаётся к точке. Слишком близко: отжимается от неё, иначе локоть и колено крутились бы волчком.
-	for turn = 1, if c.stiff then 12 else 4 do
-		if c.fit and turn == 1 then
-			c.fit(root, list)
-		end
-		local push, sum = Vector3.zero, 0
-		for _, x in list do
-			if x.hold and x.st.step >= 1 and not (x.l.arm and all.stiff and (list.LF or list.RF)) then
-				local goal = x.hold.at :: Vector3
-				if not x.l.arm then
-					goal += (x.hold.o.up or root.UpVector) * x.b.high
-				end
-				local far = goal - (root * x.base * CFrame.new(x.b.a.at)).Position
-				local over = far.Magnitude - (x.b.l1 + x.b.l2) * (if all.stiff then 1 else 0.985)
-				local under = (x.b.l1 + x.b.l2) * (if all.stiff then 1 else 0.5) - far.Magnitude
-				if over > 0 then
-					push += far.Unit * over * x.w
-					sum += x.w
-				elseif under > 0 and far.Magnitude > 1e-3 then
-					push -= far.Unit * under * x.w
-					sum += x.w
+	-- late: эти ещё в шаге, тело к ним пока не идёт.
+	local function settle(root: CFrame, late: { [any]: boolean }): CFrame
+		for turn = 1, if c.stiff then 12 else (c.mark.turns or 4) do
+			if c.fit and turn == 1 then
+				c.fit(root, list)
+			end
+			local push, sum = Vector3.zero, 0
+			for _, x in list do
+				if x.hold and not late[x] and not x.hold.o.free and not (x.l.arm and all.stiff and (list.LF or list.RF)) then
+					local goal = x.hold.at :: Vector3
+					if not x.l.arm then
+						goal += (x.hold.o.up or root.UpVector) * x.b.high
+					end
+					local far = goal - (root * x.base * CFrame.new(x.b.a.at)).Position
+					local over = far.Magnitude - (x.b.l1 + x.b.l2) * (if all.stiff then 1 else 0.985)
+					local under = (x.b.l1 + x.b.l2) * (if all.stiff then 1 else 0.5) - far.Magnitude
+					if over > 0 then
+						push += far.Unit * over * x.w
+						sum += x.w
+					elseif under > 0 and far.Magnitude > 1e-3 then
+						push -= far.Unit * under * x.w
+						sum += x.w
+					end
 				end
 			end
+			root += push / math.max(1, sum)
 		end
-		root += push / math.max(1, sum)
+		return root
+	end
+	local late: { [any]: boolean }, steps: { any } = {}, {}
+	for _, x in list do
+		if x.hold and x.st.step < 1 then
+			late[x] = true
+			table.insert(steps, x)
+		end
+	end
+	local start = root
+	root = settle(start, late)
+	if c.mark.turns and #steps > 0 then
+		-- Конечность ещё переступает, а тело уже переносит на неё вес: иначе в миг касания оно прыгало бы.
+		table.sort(steps, function(a: any, b: any): boolean
+			return a.st.step > b.st.step
+		end)
+		for _, x in steps do
+			late[x] = nil
+			root = root:Lerp(settle(start, late), ease((x.st.step - 0.25) / 0.75))
+		end
+	end
+	if c.mark.glide then
+		-- Опора схватилась или отпустила, и тело к ней тянется не разом: разгоняется, доезжает и тормозит. Иначе за один кадр оно перескакивало бы на два studs.
+		local push = start:VectorToObjectSpace(root.Position - start.Position)
+		local was: Vector3 = c.mark.push or push
+		local gap = push - was
+		local want = gap.Magnitude / c.dt
+		local cap = math.min(c.mark.glide, (c.mark.pushV or 0) + 120 * c.dt, math.sqrt(240 * gap.Magnitude) + 1)
+		if want > cap then
+			push = was + gap.Unit * cap * c.dt
+			root += start:VectorToWorldSpace(push) - (root.Position - start.Position)
+		end
+		c.mark.push, c.mark.pushV = push, math.min(want, cap)
 	end
 	if c.fit then
 		c.fit(root, list)
@@ -355,8 +432,13 @@ function Kit.limbs(c: Scene, root: CFrame): CFrame
 			st.goal, st.up = root:PointToObjectSpace(hold.at), if hold.o.up then root:VectorToObjectSpace(hold.o.up) else nil
 			if st.step < 1 then
 				local u = ease(st.step)
-				st.goal = (st.from :: Vector3):Lerp(st.goal, u) + V3(0, st.lift * sin(pi * u), 0)
+				local off = if st.out and st.up then st.up + (st.off or st.up) else V3(0, 1, 0)
+				st.goal = (st.from :: Vector3):Lerp(st.goal, u) + (if off.Magnitude > 0.1 then off.Unit else st.up) * st.lift * sin(pi * u)
+			elseif st.out and st.up and st.w < 1 then
+				st.goal += st.up * st.out * 1.4 * (1 - ease(st.w)) -- подходит к опоре снаружи, а не сквозь неё
 			end
+		elseif st.out and st.up then
+			st.goal += st.up * st.out * 1.4 * c.dt / DROP
 		end
 		if all.stiff then
 			local rest = base.Rotation * b.a.motor.C0.Rotation * b.a.base.Rotation:Inverse()
@@ -385,9 +467,53 @@ function Kit.limbs(c: Scene, root: CFrame): CFrame
 		pole -= dir * pole:Dot(dir)
 		pole = if pole.Magnitude > 1e-3 then pole.Unit else dir:Cross(V3(1, 0, 0.01)).Unit
 		local cosine = clamp((b.l1 ^ 2 + far ^ 2 - b.l2 ^ 2) / (2 * b.l1 * far), -1, 1)
+		local bare = pole
+		if flat and st.out and st.up and hold then
+			-- Упёрся в борт сбоку: колено держится снаружи от борта, иначе голень шла бы сквозь него.
+			local sole = st.up :: Vector3
+			local aside = sole - dir * sole:Dot(dir)
+			local tall = math.sqrt(1 - cosine * cosine) * b.l1 * aside.Magnitude
+			if tall > 0.05 then
+				local u = aside.Unit
+				local has = pole:Dot(u)
+				local want = clamp((KNEE - (from + dir * cosine * b.l1 - (goal - sole * b.high)):Dot(sole)) / tall, -1, 0.95)
+				if want > has then
+					local rest = pole - u * has
+					pole = u * want + (if rest.Magnitude > 1e-3 then rest.Unit else dir:Cross(u)) * math.sqrt(1 - want * want)
+				end
+			end
+		end
+		if not x.l.arm and (st.knee or bare ~= pole) then
+			-- Колено переходит на другую сторону плавно, вокруг линии от бедра к стопе: стопа при этом стоит, где стояла.
+			local want = math.atan2(dir:Dot(bare:Cross(pole)), bare:Dot(pole))
+			local was: number = st.knee or want
+			local gap = (want - was + pi) % (2 * pi) - pi
+			st.knee = was + clamp(gap * (1 - math.exp(-c.dt * 16)), -9 * c.dt, 9 * c.dt)
+			pole = bare * math.cos(st.knee) + dir:Cross(bare) * sin(st.knee)
+		end
+		local clear = c.mark.clear :: ((Vector3) -> number)?
+		if x.l.arm and clear then
+			-- Рука не идёт сквозь ношу: локоть отводится вокруг линии от плеча к кисти, насколько нужно. clear: сколько от точки до ноши.
+			local out, aside = math.sqrt(1 - cosine * cosine) * b.l1, dir:Cross(pole)
+			local best, low = 0, math.huge
+			for i = 0, 14 do
+				local turn = (if i % 2 == 0 then 0.2 else -0.2) * math.ceil(i / 2)
+				local elbow = dir * (cosine * b.l1) + (pole * math.cos(turn) + aside * sin(turn)) * out
+				local cost = math.abs(turn) * 0.1
+				for _, at in { elbow * 0.6, elbow, elbow:Lerp(dir * far, 0.35), elbow:Lerp(dir * far, 0.65) } do
+					cost += math.max(0, -clear(root * (from + at)))
+				end
+				if cost < low then
+					best, low = turn, cost
+				end
+			end
+			st.swing = (st.swing or 0) + (best - (st.swing or 0)) * (1 - math.exp(-c.dt * 14))
+			pole = pole * math.cos(st.swing) + aside * sin(st.swing)
+		end
 		local one = dir * (cosine * b.l1) + pole * (math.sqrt(1 - cosine * cosine) * b.l1)
 		local two = dir * far - one
 		local axis = pole:Cross(dir) * x.l.hinge
+		st.bend, st.l1, st.l2 = from + one, b.l1, b.l2 -- где локоть: по нему ладонь ложится плашмя
 		local r1 = frame(one.Unit, axis) * frame(b.v1.Unit, V3(1, 0, 0)):Inverse()
 		local r2 = frame(two.Unit, axis) * frame(b.v2.Unit, V3(1, 0, 0)):Inverse()
 		b.a.motor.C0 = b.a.motor.C0:Lerp(CFrame.new(b.a.at) * (base.Rotation:Inverse() * r1) * b.a.base.Rotation, w)
