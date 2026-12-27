@@ -20,6 +20,7 @@ local Kit = require(script.Parent.DiveKit)
 local Ways = require(script.Parent.SwapWays)
 local Act = require(script.Parent.SwapAct)
 local Moves = require(script.Parent.SwapMoves)
+local Chase = require(script.Parent.SwapGuard)
 local Rope = require(script.Parent.SwapRope)
 local Move = require(script.Parent.SnowMove)
 local Man = require(script.Parent.SnowMan)
@@ -301,6 +302,7 @@ function Swap.play(o: { front: DuelRider.Rider, back: Double.Double, s: Sim.Stat
 		old = actor(o.front.d, move.old, f.old, o.party), new = actor(o.back, move.new, f.new, o.party), lift = f.lift, move = move, s = o.s, party = o.party, lead = o.lead, t = 0, q = late, late = late, rate = PACE, slip = 0, pull = pull, after = 0, hill = hill, did = {}, a = a, b = b,
 		cam = CFrame.identity, fov = Env.camera().FieldOfView,
 	}
+	Chase.start(hill, o.s, o.party)
 	TrackView.open(o.s.d, hill.land + 4) -- монеты полёта лезли бы в объектив, проедет их и всё равно получит
 	TrackView.sweep(hill.crest - 30, hill.land + 70, -17, 13) -- камера идёт вдоль левого борта
 end
@@ -339,7 +341,8 @@ end
 function Swap.rate(s: Sim.State, left: number): number
 	local o = now
 	local hill = o and o.hill
-	return if flying and o and hill then PairTape.tempo((s.d - hill.lip) / (hill.land - hill.lip), o.lead, left, hill.land - hill.lip, s.v) else 1
+	Chase.rate = if flying and o and hill then PairTape.tempo((s.d - hill.lip) / (hill.land - hill.lip), o.lead, left, hill.land - hill.lip, s.v) else 1
+	return Chase.rate
 end
 
 -- Оба тела на своём миге сцены.
@@ -363,7 +366,7 @@ local function stage(o: Scene, s: Sim.State)
 	local rig = Guard.rig
 	local w: Act.World = {
 		tilt = tilt, real = real, palms = o.move.palms, lift = o.lift,
-		sight = { road = real * V3(0, 6, -40), guard = if rig then base:PointToObjectSpace(Kit.nose(rig).Position) else real * V3(0, 12, 60), hind = real * V3(0, 5, 5.5), rein = real * V3(0.4, 7, -4), mate = V3() },
+		sight = { road = real * V3(0, 6, -40), guard = if rig then base:PointToObjectSpace(Chase.heart(rig, 0.3)) else real * V3(0, 12, 60), hind = real * V3(0, 5, 5.5), rein = real * V3(0.4, 7, -4), mate = V3() },
 	}
 	local function eyes(b: Body): Vector3
 		local role = b.role :: Act.Role
@@ -420,18 +423,22 @@ local function move(o: Scene, b: Body)
 end
 
 -- Поправка к позе хранителя.
-function Swap.pose(rig: Rig.Rig, o: any)
-	local n = now
-	if n and n.old and rig == Guard.rig then
-		if n.did.wow then
-			Ways.wow(rig, o, n.after)
-		end
+function Swap.pose(rig: Rig.Rig, o: any, foot: any)
+	if not Chase.on() or rig ~= Guard.rig then
+		return
 	end
+	rig.anim.extra = {}
+	local n = now
+	if n and n.did.wow then
+		local _, till = Chase.window()
+		Ways.wow(rig, o, n.after, 1 - ease((n.q - till) / 0.07)) -- дальше не до удивления: прыгает
+	end
+	Chase.pose(rig, o, foot)
 end
 local function calm()
 	local rig = Guard.rig
 	if rig then
-		rig.anim.extra, rig.anim.clasp = nil, nil
+		rig.anim.clasp = nil
 	end
 end
 
@@ -468,7 +475,7 @@ local function sounds(o: Scene)
 		Sound.play("jump", 0.8, 0.9)
 		Sound.play("near", 0.85, 0.9)
 	end
-	if once(o, "wow", 0.36) then
+	if once(o, "wow", math.max(0.33, (Chase.window()))) then
 		o.after = 0
 		Sound.play("bo_growl", 1.3, 0.8)
 	end
@@ -608,7 +615,7 @@ end
 -- Камера
 ---------------------------------------------------------------------------
 -- { q, сторона (0 сзади, минус слева), даль, выше, обзор }. Прежний каюр уходит назад: облёт от спины вперёд, к месту пассажира. Новый навстречу.
-local OLD = { { -1, -0.45, 19, 5, 66 }, { 0, -1.15, 16, 1.2, 62 }, { 0.22, -2.2, 15, -0.6, 59 }, { 0.48, -2.78, 14, -0.4, 58 }, { 0.75, -2.84, 15.5, 0.8, 59 }, { 1, -2.8, 18, 5.9, 63 } }
+local OLD = { { -1, -0.45, 19, 5, 66 }, { 0, -1.15, 16, 1.2, 62 }, { 0.22, -2.2, 15, -0.6, 59 }, { 0.46, -2.55, 14, -0.6, 58 }, { 0.62, -2.36, 14.5, -0.7, 58 }, { 0.78, -2.5, 15.5, 0.9, 59 }, { 1, -2.8, 18, 5.9, 63 } }
 local NEW = { { -1, -2.65, 15, 4, 66 }, { 0, -2.35, 15.5, 1, 62 }, { 0.25, -2.66, 13.5, -0.8, 55 }, { 0.48, -2.6, 12.5, -0.3, 52 }, { 0.6, -2.4, 13, 0.4, 53 }, { 0.8, -1.55, 14.5, 3, 57 }, { 1, -0.75, 18, 6.6, 62 } }
 local function keyed(keys: { { number } }, q: number, i: number): number
 	local one = {} :: { { any } }
@@ -626,11 +633,11 @@ function Swap.frame(eye: Vector3, crew: Vector3, fov: number, w: number): (Vecto
 		return one, fov
 	end
 	local high = rig.height
-	local b = ((rig.root :: CFrame) * CFrame.new(0, high * 0.82, 0)).Position - eye
+	local b = Chase.heart(rig, 0.36) - eye
 	local two = b.Unit
 	local ang = math.acos(clamp(one:Dot(two), -1, 1))
 	-- Сколько места нужно от середины каждого до края кадра.
-	local ours, his = math.atan(3.6 / a.Magnitude), math.atan(high * 0.6 / b.Magnitude)
+	local ours, his = math.atan(3.6 / a.Magnitude), math.atan(high * 0.64 / b.Magnitude)
 	local want = math.min(math.rad(86), ang + ours + his)
 	local lens = math.rad(fov)
 	lens += Act.soft(want - lens, 0.05) * w

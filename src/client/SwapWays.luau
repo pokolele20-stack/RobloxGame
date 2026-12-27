@@ -251,12 +251,12 @@ local WOW: { [string]: Wow } = {
 	end,
 }
 -- t: секунд с начала.
-function Ways.wow(rig: Rig.Rig, o: any, t: number)
+function Ways.wow(rig: Rig.Rig, o: any, t: number, k: number)
 	local f = WOW[rig.id]
-	if not f or t <= 0 or t >= Ways.WOW then
+	if not f or t <= 0 or t >= Ways.WOW or k <= 0 then
 		return
 	end
-	local on = gate(t, 0, Ways.WOW - 0.35, 0.14, 0.35)
+	local on = gate(t, 0, Ways.WOW - 0.35, 0.14, 0.35) * k
 	for _, name in { "head", "neck", "jaw", "look", "tilt" } do
 		o[name] *= 1 - 0.75 * on
 	end

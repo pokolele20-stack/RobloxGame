@@ -1,5 +1,5 @@
 """Смена мест числами: python3 -I tools/preview/swapnum.py <запись.jsonl> [способ]. Запись делает strip.sh сцены swap_*, правила приёмки в docs/swap.md."""
-import json, pathlib, subprocess, sys
+import json, os, pathlib, subprocess, sys
 import numpy as np
 R = pathlib.Path(__file__).resolve().parents[2]
 F = [json.loads(l) for l in open(sys.argv[1])]
@@ -23,8 +23,9 @@ local function enc(v)
 	return "{" .. table.concat(o, ",") .. "}"
 end
 print(enc(m))'''
-    p = R/'out/_moves.luau'; p.write_text(lua)
-    return json.loads(subprocess.run([LUAU, str(p)], capture_output=True, text=True, check=True).stdout)
+    p = R/f'out/_moves_{os.getpid()}.luau'; p.write_text(lua)
+    out = subprocess.run([LUAU, str(p)], capture_output=True, text=True, check=True).stdout; p.unlink()
+    return json.loads(out)
 mv = moves()
 G = [f for f in F if isinstance(f.get('p'), dict)]
 # R6: рука и нога цельные.

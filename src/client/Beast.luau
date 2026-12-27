@@ -1484,6 +1484,15 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 				if clasp then
 					grab(clasp, l, at, shift)
 				end
+				if a.limbs then -- лапы в воздухе ведёт сцена: a.extra поворачивает их поверх стойки (SwapGuard)
+					for _, name in l.bones do
+						local r = a.extra[name]
+						if r then
+							local own = pose[name]
+							pose[name] = V3((CFrame.fromEulerAnglesYXZ(r[1], r[2], r[3]) * CFrame.fromEulerAnglesYXZ(own.X, own.Y, own.Z)):ToEulerAnglesYXZ())
+						end
+					end
+				end
 				continue
 			end
 			local goal = base:PointToObjectSpace(aim) + home - l.h
@@ -1692,6 +1701,12 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			local move = act and act.move[node.name]
 			if move then
 				node.rot = move * CFrame.fromEulerAnglesYXZ(r.X, r.Y, r.Z)
+			elseif a.slew then -- сцена (SwapGuard): быстрее этого сустав за секунду не проворачивается
+				local want = CFrame.fromEulerAnglesYXZ(r.X, r.Y, r.Z)
+				local was: CFrame = node.slew or want
+				local _, angle = (was:Inverse() * want):ToAxisAngle()
+				node.slew = if angle > a.slew * dt then was:Lerp(want, a.slew * dt / angle) else want
+				node.rot = node.slew
 			elseif joints and joints[node.name] then
 				-- Суставы ног не щёлкают: резкий поворот за один кадр растягивается на два-три.
 				node.rot = node.rot:Lerp(CFrame.fromEulerAnglesYXZ(r.X, r.Y, r.Z), soften)

@@ -191,7 +191,7 @@ end
 
 -- Поймали, а друг накидал достаточно: он может прыгнуть на хранителя. Каюр видит, что шанс есть, у друга кнопка.
 function PairView.can(s: Sim.State): boolean
-	return PairView.active and pal ~= nil and not Hop.on() and s.dazed >= Rules.NEED
+	return PairView.active and pal ~= nil and not Hop.on() and not Guard.act and s.dazed >= Rules.NEED
 end
 function PairView.offer(on: boolean)
 	if leap then
@@ -413,7 +413,7 @@ local function hook(rig: Rig.Rig?, kicks: boolean)
 			end
 			sum(list, o, foot)
 			Hop.pose(rig, o)
-			Swap.pose(rig, o)
+			Swap.pose(rig, o, foot)
 			Pan.guard(rig, o, foot)
 			Ammo.pose(rig, o, foot)
 			return nil
@@ -843,7 +843,7 @@ local function shoulder(dt: number, s: Sim.State, party: any): (CFrame, number)
 	local rel = base:VectorToObjectSpace(subject - eye)
 	local close = clamp((60 - far) / 40, 0, 1)
 	local wantYaw = math.atan2(rel.X, rel.Z) * (if prey then 1 else 0.8) + (if prey then 0 else 0.07 * (1 - close))
-	local wantTilt = math.atan2(rel.Y, V2(rel.X, rel.Z).Magnitude) * (if prey then 1 else 0.72 + 0.26 * close) + (if prey then -0.06 else 0.03)
+	local wantTilt = math.atan2(rel.Y, V2(rel.X, rel.Z).Magnitude) * (if prey or Guard.act then 1 else 0.72 + 0.26 * close) + (if prey then -0.06 else 0.03)
 	if prey then
 		wantYaw %= 2 * pi -- вперёд всегда через один и тот же бок
 	end

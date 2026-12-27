@@ -406,8 +406,9 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 	end
 	local at = Path.frame(d, math.clamp(x + slip, -27, 27), y + 0.1 + hop + lift)
 	at *= CFrame.new(0, 0, 0.5 * self.climb * free * math.sin(self.clock * 11)) * CFrame.Angles(rear, 0.05 * wag * math.sin(self.clock * 7), 0.07 * wag * math.sin(self.clock * 9)) -- в гору упряжка тянет рывками
-	local roll = -self.tilt * 0.3 + self.bank + 0.014 * rough * math.noise(d / 9, 11)
-	self.frame = at * spin * CFrame.Angles(0, self.yaw, 0) * CFrame.Angles((self.pitch + math.clamp(self.nose, -0.24, 0.16)) * sway + tip + 0.011 * rough * math.noise(d / 11, 7) + if fly > 0 and fly < 1 then 0.1 * math.clamp(math.min(fly, 1 - fly) / 0.04, 0, 1) elseif air then 0.1 else 0, -self.tilt * 0.33, roll + gust * 0.42)
+	local lean = self.tilt * (0.2 + 0.8 * free) -- на стоящих людях сани в поворот почти не ложатся
+	local roll = -lean * 0.3 + self.bank + 0.014 * rough * math.noise(d / 9, 11)
+	self.frame = at * spin * CFrame.Angles(0, self.yaw, 0) * CFrame.Angles((self.pitch + math.clamp(self.nose, -0.24, 0.16)) * sway + tip + 0.011 * rough * math.noise(d / 11, 7) + if fly > 0 and fly < 1 then 0.1 * math.clamp(math.min(fly, 1 - fly) / 0.04, 0, 1) elseif air then 0.1 else 0, -lean * 0.33, roll + gust * 0.42)
 	self.frame += Vector3.yAxis * (self.sled.size.X * 0.4 * math.abs(math.sin(gust * 0.42 + roll))) -- кренится через полоз, а не сквозь дорогу
 	if self.loot then
 		self.loot:place(self:seatFrame() * CFrame.new(0, 1, -2.1))
