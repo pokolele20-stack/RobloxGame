@@ -571,11 +571,52 @@ local function under_(party: any): CFrame
 	local road = Path.frame(Path.START_Z - p.Z - Path.fore, 0)
 	return road * CFrame.new(road:PointToObjectSpace(p).X, 0, 0)
 end
+-- С какой скоростью бросить, чтобы упало у борта с той стороны, где камера.
+local function aim(m: Me, party: any, up: number): Vector3
+	local p = under_(party):PointToObjectSpace(m.at)
+	local way = if Guard.side < 0 then -1 else 1
+	local long = (up + math.sqrt(up * up + 124 * max(p.Y - R, 0))) / 62
+	return V3(((m.half + R + 3.1) * way - p.X) / long, up, (clamp(p.Z, 1, 4.5) - p.Z) / long + 0.8)
+end
 local function fall(m: Me, party: any, v: Vector3)
 	local road = under_(party)
 	set(m, "fell")
 	m.cling = false
 	m.free = { p = road:PointToObjectSpace(m.at), v = v, rot = road.Rotation:Inverse() * m.turn, press = 0.2, home = road, hits = 0, rock = 0, rockV = 0 }
+end
+-- Лапа хранителя, его хвост или борода на пути: яйцо соскальзывает с них и откатывается, а не проходит насквозь. Место каждой берётся по точкам её подошвы.
+local function shoved(f: any, road: CFrame, half: number, long: number): Vector3
+	local out = Vector3.zero
+	local rig = Guard.rig
+	local way = if f.p.X < 0 then -1 else 1
+	for _, g in if rig and rig.anim and rig.anim.b then rig.anim.b.low else {} do
+		local bone = (rig :: any).nodes[g.i].world
+		local joint = road:PointToObjectSpace(bone.Position)
+		if V2(joint.X - f.p.X, joint.Z - f.p.Z).Magnitude < g.reach + 2 * R and #g.q > 0 then
+			local mid, deep = Vector3.zero, 1e9
+			for _, q in g.q do
+				local w = road:PointToObjectSpace(bone * q)
+				mid += w / #g.q
+				deep = min(deep, w.Y)
+			end
+			local wide = 0
+			for _, q in g.q do
+				local w = road:PointToObjectSpace(bone * q)
+				wide = max(wide, V2(w.X - mid.X, w.Z - mid.Z).Magnitude)
+			end
+			local gap = V3(f.p.X - mid.X, 0, f.p.Z - mid.Z)
+			local need = 0.85 * wide + R - gap.Magnitude
+			if need > 0 and f.p.Y - R < max(joint.Y, mid.Y) and f.p.Y + R > deep then
+				gap += V3(way * 0.7 * wide, 0, 0) -- к камере, там пусто
+				out += gap.Unit * need
+			end
+		end
+	end
+	local side = half + R + 0.2 - abs(f.p.X)
+	if f.hits > 0 and side > 0 and abs(f.p.Z) < long + R then
+		out += V3(way * side, 0, 0) -- сани
+	end
+	return out
 end
 local function tumble(m: Me, sh: Shell.Shell, party: any, dt: number)
 	local f = m.free
@@ -591,6 +632,14 @@ local function tumble(m: Me, sh: Shell.Shell, party: any, dt: number)
 	end
 	f.v -= V3(0, 62 * dt, 0)
 	f.p += f.v * dt
+	local push = if m.t > 0.35 and not f.left then shoved(f, road, m.half, party.sled.size.Z / 2) else Vector3.zero
+	if push.Magnitude > 0.02 then
+		local n = push.Unit
+		f.v -= n * min(f.v:Dot(n), 0) * 1.35
+		push = n * min(push.Magnitude * (1 - exp(-dt * 16)), 16 * dt)
+		f.p += push
+		f.calm = false
+	end
 	local out = f.rot:Inverse() * V3(0, -1, 0)
 	local floor = Shell.skin(sh, out)
 	local low = f.p.Y <= floor + 0.02
@@ -613,7 +662,7 @@ local function tumble(m: Me, sh: Shell.Shell, party: any, dt: number)
 			low = true
 		end
 	end
-	local flat_ = V3(f.v.X, 0, f.v.Z)
+	local flat_ = V3(f.v.X, 0, f.v.Z) + push / max(dt, 1e-3)
 	if low and f.hits > 0 then
 		-- На снегу: длинная ось опускается поперёк хода, и дальше катится вокруг неё.
 		local axis = f.rot.UpVector
@@ -1869,7 +1918,8 @@ function M.event(kind: string, value: any, s: any, party: any)
 		elseif m.mode == "hold" or m.mode == "grab" or m.mode == "catch" then
 			m.cling = true -- поймали: прижал к себе и тут же выронит
 		elseif m.mode == "air" or m.mode == "roll" then
-			fall(m, party, m.relV or Vector3.zero)
+			local v = m.relV or Vector3.zero
+			fall(m, party, if m.mode == "air" then aim(m, party, clamp(v.Y, 4, 24)) else v)
 		end
 	elseif kind == "egg_hatch" then
 		set(m, "hatch")
@@ -2008,9 +2058,7 @@ function M.step(dt: number, s: any, party: any, free: boolean)
 		m.gone = gone
 		if gone > 0.1 then
 			-- Сидит лицом назад и видит прыжок первым: вздрогнул, руки вскинулись, яйцо вылетело. Пока лапы не легли, над санями пусто; падает с той стороны, где камера.
-			local way = if Guard.side < 0 then -1 else 1
-			local x = under_(party):PointToObjectSpace(m.at).X
-			fall(m, party, V3(((m.half + R + 3.1) * way - x) / 0.85, 24, 0.8))
+			fall(m, party, aim(m, party, 24))
 			Sound.play("oops", 1, 0.8)
 			smoke(m.at, 9, 1)
 		end

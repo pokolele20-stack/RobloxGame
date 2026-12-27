@@ -1,5 +1,5 @@
 -- Горячее яйцо, идёт настоящий код PairView и EggRide: SCENE=egg strip.sh <что>_<мир>_<сани>[_me][_out][_right][_f24].
--- grab: катится и подхват. carry: круг в руках. catch1..catch4: выбило и поймал одним из четырёх способов. miss: не поймал, ответ хранителя. by: проехали мимо. hatch: конец пути и вылупление. held: хранитель догнал, пока друг держит яйцо, heldair: пока оно в воздухе, heldroll: пока катится, _go: и после спасения.
+-- grab: катится и подхват. carry: круг в руках. catch1..catch4: выбило и поймал одним из четырёх способов. miss: не поймал, ответ хранителя. by: проехали мимо. hatch: конец пути и вылупление. held: хранитель догнал, пока друг держит яйцо, heldair: пока оно в воздухе, heldroll: пока катится, heldgo_..._go: и после спасения.
 -- Тела обоих: _tall высокое худое, _wide низкое широкое, _r6, _motor шарниры Motor6D (обычное тело на AnimationConstraint), _hat шапка и рюкзак.
 -- _pre: ловля вместе с тем, что было до толчка. Обычно глазами друга. _me: глазами каюра. _out: камера сбоку вплотную, _right: с другого бока. _s2: яйцо с другой стороны.
 local arg = string.split("--ARG", "_")
@@ -161,13 +161,17 @@ local function drive()
 end
 local function guest()
 	feed()
+	if has("go") and s.caught then
+		seen.fell = seen.fell or clock
+		if clock - seen.fell > 2.4 and not seen.bo then seen.bo = clock task.wait(2.2) RunView.revive() end -- каюр позвал Бо
+	end
 	if seen.egg_out and not seen.press and what ~= "miss" and clock - seen.egg_out > 1.2 then seen.press = clock PairView.throw(true) end
 	if seen.egg_hatch and not seen.pet and clock - seen.egg_hatch > 0.2 then seen.pet = clock on["Pair.Pet"]({ s = ({ "snow_markhor", "moss_shoebill", "crystal_nautilus", "sand_moloch", "candy_hippocampus", "lava_babirusa", "shroom_armadillo", "moon_moth" })[zone], m = "normal", new = true }) end
 end
 cut("go")
 local wait = 0
-local from = if what == "grab" then "egg_roll" elseif what == "by" or what == "heldroll" then "egg_roll" elseif what == "held" then "egg_got" elseif what == "carry" then "egg_got" elseif what == "hatch" then "egg_hatch" else "egg_out"
-local long = tonumber(string.match("--ARG", "t(%d+)")) or ({ grab = 6.2, by = 7.5, carry = 9, hatch = 5.6, miss = 6.5, held = 7, heldair = 4.6, heldroll = 5.6 })[what] or 4.2
+local from = if what == "grab" then "egg_roll" elseif what == "by" or what == "heldroll" then "egg_roll" elseif what == "held" or what == "heldgo" then "egg_got" elseif what == "carry" then "egg_got" elseif what == "hatch" then "egg_hatch" else "egg_out"
+local long = tonumber(string.match("--ARG", "t(%d+)")) or ({ grab = 6.2, by = 7.5, carry = 9, hatch = 5.6, miss = 6.5, held = 7, heldair = 4.6, heldroll = 5.6, heldgo = 15 })[what] or 4.2
 if has("pre") then from, wait, long = "egg_got", 1.4, 6.6 end -- вместе с тем, как выбило
 begin(true) go(0.2) PairView.go(1)
 local function till(each) for k = 1, 2400 do each() if seen[from] and clock - seen[from] >= wait then break end step() n += 1 if n % 12 == 0 then task.wait() end end end
