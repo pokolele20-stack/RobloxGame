@@ -215,7 +215,7 @@ function Fall.step(self: Fall, dt: number): boolean
 	local seat = party:seatFrame()
 
 	-- Йети: галоп, прыжок, повис, упал.
-	local rail = at * CF(-3.9, 8.4, 8.4) -- держит левее древка, мизинец лежит на поклаже, игрок справа от него
+	local rail = at * CF(-4.3, 8.4, 8.4) -- держит левее древка, мизинец лежит на поклаже, игрок справа от него
 	local pose: Kit.Pose
 	local stand: CFrame
 	local grip = ease((u - GRAB + 0.32) / 0.3)
