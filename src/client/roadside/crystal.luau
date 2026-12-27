@@ -11,23 +11,23 @@ local AWAY = CF(0, -900, 0)
 -- большие зажимают уши. Дуга звенит, лапы срываются: все трое падают, у земли раскрывают крылья и садятся на дугу сверху, головой не туда.
 -- Стоят и моргают. От хранителя опрокидываются обратно вниз головой, заворачиваются в крылья и качаются гроздью.
 local SEAT = { -10.4, 10.4, 0 } -- где кто на дуге, в мерках модели; маленькая посередине
-local CHORD, SOLO, BREAK, HOME = 0.42, 0.85, 1.5, 0.95
-local choir = { id = "choir", cast = { "arrive_bat", "arrive_bat", "arrive_bat" }, tall = 1.2, each = { 1.25, 1.25, 1.0 }, aside = 23, quiet = { 1.45, -0.05 }, room = { 28, 28 } }
+local CHORD, SOLO, BREAK, HOME = 0.35, 0.66, 1.15, 0.72
+local choir = { id = "choir", cast = { "arrive_bat", "arrive_bat", "arrive_bat" }, tall = 1.9, each = { 1.9, 1.9, 1.55 }, aside = 37, quiet = { 1.45, -0.05 }, room = { 32, 32 } }
 function choir.set(c: any)
-	c.face = c.side * 2.15
+	c.face = c.side * 2.45
 	for _, a in c.cast do
 		a.d, a.x, a.y = c.d, c.x, 0
 	end
 end
 function choir.pose(c: any, _dt: number)
 	local K = c.cast[1].k
-	if c.q < 0 and c.near < 3.1 * c.v then
+	if c.q < 0 and c.near < 2.45 * c.v then
 		c.q = 0
 		Roadside.sound("peep", 0.7, 0.5, c.near)
 	end
 	local q = c.q
 	local far = Roadside.chase(c.d)
-	if q > BREAK + HOME + 0.2 and not c.scare and (far < 48 or c.hunted and c.near < 0.8 * c.v) then
+	if q > BREAK + HOME + 0.1 and not c.scare and (far < 48 or c.hunted and c.near < 0.6 * c.v) then
 		c.scare = q
 	end
 	local foot = Roadside.at(c.d, c.x) * A(0, c.face, 0)
@@ -57,7 +57,7 @@ function choir.pose(c: any, _dt: number)
 		else
 			local breath = hill(q, 0.02 * i, 0.3, CHORD - 0.04, CHORD + 0.04)
 			local loud = hill(q, CHORD, CHORD + 0.08, SOLO, SOLO + 0.12)
-			local solo = hill(q, SOLO - 0.05, SOLO + 0.2, BREAK - 0.02, BREAK + 0.06)
+			local solo = hill(q, SOLO - 0.05, SOLO + 0.14, BREAK - 0.02, BREAK + 0.06)
 			swing += 0.22 * breath - 0.5 * loud
 			up = -0.25 * breath + 0.35 * loud
 			jaw = -0.75 * loud
@@ -179,13 +179,13 @@ function choir.pose(c: any, _dt: number)
 	end
 end
 
--- ЮВЕЛИР. Аксолотль качает педаль и точит камень. Завидев сани, поднимает его над головой, а камень скользкий: ладонь, макушка, хвост.
+-- ЮВЕЛИР. Аксолотль качает педаль и точит камень. Завидев сани, поднимает его над головой, а камень скользкий: выскользнул, ладонь, макушка.
 -- Камень падает на крутящийся круг, круг выстреливает им в небо, и он садится мастеру на голову короной.
 -- От хранителя мастер падает за станок и держит корону двумя руками.
-local LIFT, SLIP = 0.18, 0.95
-local TOSS = { { 0.95, 0.36, 3.6 }, { 1.31, 0.4, 4.2 }, { 1.71, 0.42, 5 }, { 2.13, 0.4, 3.4 }, { 2.53, 0.95, 17 } } -- когда, сколько летит, как высоко
-local CROWN = 3.48
-local jewel = { id = "jewel", cast = { "arrive_axolotl" }, tall = 1.75, aside = 17, quiet = { 1.45, -0.05 }, room = { 16, 16 } }
+local LIFT, SLIP = 0.12, 0.72
+local TOSS = { { 0.72, 0.3, 3 }, { 1.02, 0.32, 3.6 }, { 1.34, 0.3, 2.4 }, { 1.64, 0.8, 13 } } -- когда, сколько летит, как высоко
+local CROWN = 2.44
+local jewel = { id = "jewel", cast = { "arrive_axolotl" }, tall = 3.3, aside = 26, quiet = { 1.45, -0.05 }, room = { 22, 22 } }
 function jewel.set(c: any)
 	local a = c.cast[1]
 	a.d, a.x, a.turn, a.rate = c.d, c.x, 0, 13
@@ -193,16 +193,16 @@ end
 function jewel.pose(c: any, dt: number)
 	local a = c.cast[1]
 	local K = a.k
-	if c.q < 0 and c.near < 3.35 * c.v then
+	if c.q < 0 and c.near < 2.85 * c.v then
 		c.q = 0
 		Roadside.sound("peep", 0.8, 0.5, c.near)
 	end
 	local q = c.q
 	local far = Roadside.chase(c.d)
-	if q > CROWN + 0.12 and not c.scare and (far < 44 or c.hunted and c.near < 0.7 * c.v) then
+	if q > CROWN + 0.12 and not c.scare and (far < 44 or c.hunted and c.near < 0.3 * c.v) then
 		c.scare = q
 	end
-	a.yaw = c.side * 1.55
+	a.yaw = c.side * 2.35
 	local home = Roadside.at(c.d, c.x) * A(0, a.yaw, 0)
 	local P = function(x: number, y: number, z: number): Vector3 return (home * CF(-x * K, z * K, y * K)).Position end -- точка в мерках лепки
 	local up = ease((q - LIFT) / 0.3) * (1 - ease((q - SLIP) / 0.12))
@@ -210,7 +210,7 @@ function jewel.pose(c: any, dt: number)
 	local w = c.t * 9
 	local bend, twist, head, tilt, jaw, shut = 0.12 + 0.05 * sin(w) * pump, 0, -0.22, 0, 0, blink(c.t, 1)
 	local see = Roadside.look(a, c.s.d, c.s.x, 1.5) * ease(q / 0.2)
-	local arms, out, hands = { L = 0.95, R = 0.95 }, { L = -0.25, R = -0.25 }, { L = 0.35, R = 0.35 }
+	local arms: { [string]: number }, out: { [string]: number }, hands: { [string]: number } = { L = 0.95, R = 0.95 }, { L = -0.25, R = -0.25 }, { L = 0.35, R = 0.35 }
 	local gill, tail, tailUp, hop = 0.08 * sin(c.t * 2.2), 0.25 * sin(c.t * 2.2), 0, 0
 	local knee = 0.35 * max(0, sin(w)) * pump
 	local eyesUp = 0
@@ -229,9 +229,9 @@ function jewel.pose(c: any, dt: number)
 	-- Точки, от которых камень отскакивает.
 	local spin = CF(P(0, -3.3, 3.05))
 	local grind = P(0, -2.75, 5.5)
-	local palm, hat, tailTop = P(-1.7, -2.1, 5.2), P(0, -0.4, 7.35), P(0.4, 3.6, 5.6)
-	local top = P(0, -0.7, 8.0)
-	local stops = { top, palm, hat, tailTop, P(0, -3.3, 5.9), hat }
+	local palm, hat = P(-2.6, -1.9, 5.4), P(0, -0.4, 7.9)
+	local top = P(0, -0.7, 8.6)
+	local stops = { top, palm, hat, P(0, -3.3, 5.9), hat }
 	local gem: CFrame
 	if q < SLIP then
 		local at = grind:Lerp(top, ease((q - LIFT) / 0.3))
@@ -246,11 +246,11 @@ function jewel.pose(c: any, dt: number)
 		end
 		local h = TOSS[n]
 		local z = clamp((q - h[1]) / h[2], 0, 1)
-		gem = CF(stops[n]:Lerp(stops[n + 1], z) + V3(0, h[3] * K * 4 * z * (1 - z), 0)) * A(0, a.yaw + 5 * SLIP, 0) * A(0, 0, (if n == 5 then 6 else 2) * pi * ease(z) * (if n % 2 == 0 then -1 else 1))
+		gem = CF(stops[n]:Lerp(stops[n + 1], z) + V3(0, h[3] * K * 4 * z * (1 - z), 0)) * A(0, a.yaw + 5 * SLIP, 0) * A(0, 0, (if n == 4 then 6 else 2) * pi * ease(z) * (if n % 2 == 0 then -1 else 1))
 		if a.toss ~= n then
 			a.toss = n
-			Roadside.sound(if n == 5 then "whoosh" else "boing", 0.9 + 0.12 * n, 0.55, c.near)
-			if n == 5 then
+			Roadside.sound(if n == 4 then "whoosh" else "boing", 0.9 + 0.12 * n, 0.55, c.near)
+			if n == 4 then
 				Roadside.puff(CF(P(0, -3.3, 5)), 10)
 			end
 		end
@@ -280,11 +280,6 @@ function jewel.pose(c: any, dt: number)
 			bend = 0.3 * exp(-since * 10) + 0.35 * soon
 			arms.L, arms.R, out.L, out.R = 1.3, 1.3, 1.5, 1.5
 			hop = 0.7 * hill(since, 0.02, 0.14, 0.2, 0.4)
-			tailUp = 1.1 * soon
-		elseif n == 4 then
-			tailUp = 1.1 + 0.7 * hill(since, 0, 0.08, 0.12, 0.34)
-			bend = 0.45 * (1 - since / 0.4)
-			arms.L, arms.R, out.L, out.R = 1.7, 1.7, 0.1, 0.1
 		else
 			-- Проводил взглядом в небо, руки опустились, потом заметался: где он.
 			head = 0.75
@@ -348,21 +343,21 @@ function jewel.pose(c: any, dt: number)
 			a:bone("Gill" .. side .. i, 0, m * -0.25 * gill, m * (gill * (1.2 - 0.3 * i) + 0.1 * sin(c.t * 3.1 - i * 0.7)))
 		end
 	end
-	a:bone("Tail", 0.5 * tailUp, tail)
-	a:bone("Tail2", 0.9 * tailUp, tail * 1.2)
+	a:bone("Tail", -0.35 * tailUp, tail)
+	a:bone("Tail2", -0.6 * tailUp, tail * 1.2)
 	-- Глаза косит вверх: зрачки поднимаются к камню.
 	a:bone("EyeL", 0.5 * eyesUp)
 	a:bone("EyeR", 0.5 * eyesUp)
 	lids(a, shut)
 	-- Станок. Круг разгоняется, когда выстреливает, и теряет ход.
-	a.rate = if q > 2.5 and q < 2.6 then 34 elseif q < LIFT then 13 else max(5, a.rate * exp(-dt * 0.4))
+	a.rate = if q > 1.62 and q < 1.72 then 34 elseif q < LIFT then 13 else max(5, a.rate * exp(-dt * 0.4))
 	a.turn += a.rate * dt
 	a:fly("Bench", home * CF(0, 0, -3.3 * K))
 	a:fly("Wheel", home * CF(0, 3.05 * K, -3.3 * K) * A(-a.turn, 0, 0))
 	if q >= CROWN then
 		local z = q - CROWN
 		local h: CFrame = a.rig:node("Head")
-		gem = h * CF(0, (2.75 + 0.3 * exp(-z * 6) * abs(sin(z * 16))) * K, -0.25 * K) * A(0, 0, 0.16 * exp(-z * 3) * sin(z * 14))
+		gem = h * CF(0, (3.15 + 0.3 * exp(-z * 6) * abs(sin(z * 16))) * K, -0.25 * K) * A(0, 0, 0.16 * exp(-z * 3) * sin(z * 14))
 	end
 	a:fly("Gemma", gem)
 end
@@ -370,31 +365,31 @@ end
 -- СМЕЛЬЧАК. Саламандра спит на осколке. Топот откалывает его, и осколок едет вдоль дороги. Она скребёт лапами по льду, вдруг находит равновесие,
 -- встаёт боком и катит рядом с санями, как на доске. Прыжок с оборотом, осколок трескается пополам, передние лапы уезжают от задних,
 -- и её растягивает, пока не щёлкнет обратно. От хранителя накрывается половинкой, как крышей.
-local SLIDE, FOUND, FLIP, SPLIT, SNAP = 0.22, 0.95, 1.55, 2.35, 3.0
-local surf = { id = "surf", cast = { "arrive_newt" }, tall = 1.9, aside = 16, quiet = { 1.45, -0.05 }, room = { 70, 90 } }
+local SLIDE, FOUND, FLIP, SPLIT, SNAP = 0.2, 0.7, 1.15, 1.85, 2.4
+local surf = { id = "surf", cast = { "arrive_newt" }, tall = 3.2, aside = 27, quiet = { 1.45, -0.05 }, room = { 70, 90 } }
 function surf.set(c: any)
 	local a = c.cast[1]
-	a.d, a.x, a.run, a.board, a.y = c.d - 62, c.x, 0, 0, 0
+	a.d, a.x, a.run, a.board, a.y = c.d - 56, c.x, 0, 0, 0
 	a.front, a.gap = 0, 0
 end
 function surf.pose(c: any, dt: number)
 	local a = c.cast[1]
 	local K = a.k
-	if c.q < 0 and a.d - c.s.d < 2.2 * c.v then
+	if c.q < 0 and a.d - c.s.d < 1.75 * c.v then
 		c.q = 0
 		Roadside.sound("crack", 1.2, 0.8, c.near)
 		Roadside.puff(Roadside.at(a.d, a.x) * CF(0, 1, 0), 14)
 	end
 	local q = c.q
 	local far = Roadside.chase(a.d)
-	local full = clamp(0.72 * c.v, 30, 66)
+	local full: number = clamp(0.72 * c.v, 30, 66)
 	if q > SPLIT then
 		a.run *= exp(-dt * (if q < SNAP then 0.9 else 2.6))
 		if a.run < 1.2 then
 			a.run = 0
 		end
 	elseif q > SLIDE then
-		a.run = full * ease((q - SLIDE) / 0.7)
+		a.run = full * ease((q - SLIDE) / 0.6)
 	end
 	if q > SPLIT and q < SNAP then
 		local was = a.gap
@@ -412,10 +407,10 @@ function surf.pose(c: any, dt: number)
 	local w = q * 26
 	-- Доска: дрожит на ходу, задирает нос, в прыжке делает полный оборот под лапами.
 	local rattle = 0.03 * sin(q * 40) * fast * (1 - min(1, air * 3))
-	local nose = 0.1 * hill(q, SLIDE, SLIDE + 0.2, 0.8, 1.1) + 0.34 * hill(u, 0, 0.14, 0.3, 0.5) - 0.18 * hill(u, 0.55, 0.75, 0.92, 1)
+	local nose = 0.1 * hill(q, SLIDE, SLIDE + 0.2, 0.7, 0.95) + 0.34 * hill(u, 0, 0.14, 0.3, 0.5) - 0.18 * hill(u, 0.55, 0.75, 0.92, 1)
 	local lean = -c.side * 0.16 * ride * sin((q - FOUND) * 5)
 	local spin = 2 * pi * ease((u - 0.1) / 0.78)
-	local rise = 7.5 * K * air
+	local rise = 5.5 * K * air
 	local side = c.side * 1.15 * ride * (if u > 0 then 1 - ease(u / 0.8) else 1) -- стоит боком, лицом к дороге
 	local base = Roadside.at(a.d, a.x) * CF(0, rise, 0)
 	local board = base * A(0, spin * c.side, 0) * A(nose, 0, lean + rattle)
@@ -484,7 +479,7 @@ function surf.pose(c: any, dt: number)
 	a.roll = lean
 	a.y = rise + sit + (0.12 * sin(c.t * 2) * (1 - wake) - 0.72 * lie + 0.2 * bob - 0.15 * ride) * K + abs(rattle) * 6
 	if q > 0.04 and q < 0.4 then
-		a.y += 2.2 * K * hill(q, 0.04, 0.14, 0.16, 0.34) -- подбросило
+		a.y += 1.4 * K * hill(q, 0.04, 0.14, 0.16, 0.34) -- подбросило
 	end
 	local see = Roadside.look(a, c.s.d, c.s.x, 1.5) * wake * (1 - hide)
 	local head, jaw, shut = mix(-0.25, 0.1, wake), 0, if q < 0 then 1 else blink(c.t, 1)

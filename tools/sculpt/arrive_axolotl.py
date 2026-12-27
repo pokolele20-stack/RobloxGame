@@ -3,7 +3,7 @@
 import sys; sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from critter import *
 E = [((1.5, -1.15, 5.45), .42, 'Head', '')]; B, P = biped(w=1.02, head=1.0, y=.1)
-m = new('arrive_axolotl', dict(Main='#ffb3cf', Deep='#e07aa6', Belly='#fff0ee', Gill='#e8367f', GillD='#a81e62', Gold='#ffc445', Glass='#bff4ff', Wood='#6a4fa8', WoodD='#43307a', Stone='#9b8fd6', Gem='#38e0c0', GemD='#1c9fa0', GemL='#b8fff0', Iris='#3a2a6a'), {**B,
+m = new('arrive_axolotl', dict(Main='#fff0c4', Deep='#f0b878', Belly='#ffffff', Gill='#ff5236', GillD='#b8242c', Gold='#ffc445', Glass='#bff4ff', Wood='#b8713a', WoodD='#7a4424', Stone='#e8dcc8', Gem='#ff4fa0', GemD='#c22070', GemL='#ffd0e8', Iris='#3a2a6a'), {**B,
  'GillL1': ('Head', (1.6, .1, 5.9), (3.0, .6, 7.4)), 'GillL2': ('Head', (1.75, .15, 5.3), (3.6, .8, 5.7)), 'GillL3': ('Head', (1.6, .15, 4.75), (3.2, .7, 4.0)), 'Tail': ('Body', (0, 1.0, 1.1), (0, 2.8, .9)), 'Tail2': ('Tail', (0, 2.8, .9), (0, 5.2, 1.6)),
  'Bench': (None, (0, 22, 0), (0, 22, 1)), 'Wheel': (None, (0, 34, 0), (0, 34, 1)), 'Gemma': (None, (0, 44, 0), (0, 44, 1))}, E)
 P[2] = ('o', 'Head', (0, -.3, 5.25), (1.95, 1.35, 1.12), .4); P.append(('o', 'Head', (.9, -1.0, 4.95), (.95, .62, .5), .5))

@@ -1,0 +1,185 @@
+{
+ "id": "arrive_cobra",
+ "skin": true,
+ "assetId": 90386589816395,
+ "mark": "8c0e75ea6227",
+ "tris": 3380,
+ "size": [
+  5.94,
+  12.42,
+  89.53
+ ],
+ "core": [
+  2.26,
+  12.42,
+  26.82
+ ],
+ "gait": null,
+ "nodes": {
+  "Neck1": {
+   "pivot": [
+    -0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "Neck2": {
+   "parent": "Neck1",
+   "pivot": [
+    -0.0,
+    1.7,
+    0.0
+   ]
+  },
+  "Neck3": {
+   "parent": "Neck2",
+   "pivot": [
+    -0.0,
+    3.4,
+    0.0
+   ]
+  },
+  "Neck4": {
+   "parent": "Neck3",
+   "pivot": [
+    -0.0,
+    5.1,
+    0.0
+   ]
+  },
+  "Neck5": {
+   "parent": "Neck4",
+   "pivot": [
+    -0.0,
+    6.8,
+    0.0
+   ]
+  },
+  "Head": {
+   "parent": "Neck5",
+   "pivot": [
+    -0.0,
+    8.3,
+    0.0
+   ]
+  },
+  "Jaw": {
+   "parent": "Head",
+   "pivot": [
+    -0.0,
+    8.75,
+    -0.5
+   ]
+  },
+  "Tongue": {
+   "parent": "Jaw",
+   "pivot": [
+    -0.0,
+    8.75,
+    -1.6
+   ]
+  },
+  "HoodL": {
+   "parent": "Neck5",
+   "pivot": [
+    -0.55,
+    7.2,
+    0.1
+   ]
+  },
+  "HoodR": {
+   "parent": "Neck5",
+   "pivot": [
+    0.55,
+    7.2,
+    0.1
+   ]
+  },
+  "Tip": {
+   "pivot": [
+    -0.0,
+    0.0,
+    24.0
+   ]
+  },
+  "Tip2": {
+   "parent": "Tip",
+   "pivot": [
+    -0.0,
+    2.4,
+    24.0
+   ]
+  },
+  "JugA": {
+   "pivot": [
+    -0.0,
+    0.0,
+    44.0
+   ]
+  },
+  "JugB": {
+   "pivot": [
+    -0.0,
+    0.0,
+    64.0
+   ]
+  },
+  "JugC": {
+   "pivot": [
+    -0.0,
+    0.0,
+    84.0
+   ]
+  },
+  "EyeL": {
+   "parent": "Head",
+   "pivot": [
+    -0.62,
+    9.35,
+    -1.0
+   ]
+  },
+  "EyeR": {
+   "parent": "Head",
+   "pivot": [
+    0.62,
+    9.35,
+    -1.0
+   ]
+  },
+  "LidL": {
+   "parent": "Head",
+   "pivot": [
+    -0.62,
+    9.35,
+    -1.0
+   ]
+  },
+  "LidR": {
+   "parent": "Head",
+   "pivot": [
+    0.62,
+    9.35,
+    -1.0
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#1fc27a",
+  "Deep": "#0f7a5a",
+  "Belly": "#ffe9b0",
+  "BellyD": "#f0bf62",
+  "Mark": "#ff5a3a",
+  "Red": "#e2413e",
+  "Clay": "#2f6fd8",
+  "ClayD": "#1f3f96",
+  "ClayL": "#5fc0f0",
+  "Blue": "#ffb52e",
+  "Cream": "#fff0cf",
+  "Mouth": "#8a2440",
+  "Iris": "#ffb21e",
+  "White": "#ffffff",
+  "Dark": "#160f22",
+  "Glow": "#ffffff"
+ }
+}

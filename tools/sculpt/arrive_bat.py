@@ -3,7 +3,7 @@
 import sys; sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from critter import *
 E = [((.68, -1.15, 3.75), .5, 'Head', '')]
-m = new('arrive_bat', dict(Main='#7d5fd6', Deep='#4b3594', Fluff='#f3e6ff', FluffD='#c7aef2', Ear='#ff8fc7', Wing='#5a3fae', WingL='#9d78ff', Nose='#2c1a52', Gem='#6fdcff', GemD='#3f8fe0', GemL='#d6fbff', Mouth='#7a1f4e', Iris='#ff7ac2'), {
+m = new('arrive_bat', dict(Main='#ffb02e', Deep='#c4581c', Fluff='#fff6da', FluffD='#ffdc8a', Ear='#ff7a8a', Wing='#a83a2a', WingL='#f2742e', Nose='#2c1a52', Gem='#6fdcff', GemD='#3f8fe0', GemL='#d6fbff', Mouth='#7a1f4e', Iris='#ff7ac2'), {
  'Body': (None, (0, 0, .8), (0, 0, 2.4)), 'Head': ('Body', (0, -.1, 2.7), (0, -.3, 4.6)), 'Jaw': ('Head', (0, -1.0, 3.05), (0, -1.6, 2.9)), 'EarL': ('Head', (.75, .1, 4.4), (1.5, .3, 6.4)), 'WingL': ('Body', (1.05, .15, 2.5), (2.6, .2, 2.3)), 'WingL2': ('WingL', (2.7, .25, 2.4), (5.0, .3, 2.0)), 'LegL': ('Body', (.5, .1, .7), (.55, 0, -.3)),
  'Perch': (None, (0, 20, 0), (0, 20, 1)), 'Note': (None, (0, 32, 0), (0, 32, 1))}, E)
 skin(m, [('o', 'Body', (0, 0, 1.75), (1.35, 1.25, 1.45), .6), ('o', 'Head', (0, -.2, 3.6), (1.45, 1.25, 1.2), .45), ('o', 'Head', (.42, -1.1, 3.25), (.5, .5, .42), .3), ('l', 'LegL', (.5, .1, .8), (.55, 0, -.2), .3, .2, .25)], (0, -2.2, -.5), (2.0, 1.8, 5.2), 900)

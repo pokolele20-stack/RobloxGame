@@ -9,7 +9,7 @@ def new(mid, colors, bones, eyes=()):
     B = dict(bones)
     for o, r, h, n in eyes:
         for k in ('EyeL', 'LidL'): B[k + n] = (h, tuple(o), tuple(A(*o) + A(.1, -.3, 0)))
-    return Model(mid, {**colors, **BASE}, B, gait=None)
+    m = Model(mid, {**colors, **BASE}, B, gait=None); m.tall = 'full'; return m # рост считается по всей лепке: k в сценке это ровно её увеличение
 
 def skin(m, parts, lo, hi, tris=1100, h=.1, color='Main', soft=.32, group='body'):
     """parts: ('o', кость, центр, радиусы[, слияние]) шар, ('l', кость, a, b, ra, rb[, слияние]) трубка."""

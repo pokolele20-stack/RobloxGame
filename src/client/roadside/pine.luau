@@ -14,16 +14,17 @@ local ARM = 7.2 -- от бревна до белки, в мерках модел
 local TILT = 0.3
 local HOPS = { { 0, 8 }, { 0.72, 11 }, { 1.52, 15 }, { 2.42, 18 }, { 3.4, 14 }, { 4.26, 11 }, { 5.04, 9 }, { 5.76, 9 }, { 6.5, 9 }, { 7.24, 9 } } -- когда толкнуло и как высоко
 
-local swing = { id = "swing", cast = { "arrive_squirrel", "arrive_squirrel" }, tall = 1.45, aside = 19, quiet = { 1.45, -0.05 }, room = { 22, 22 } }
+local swing = { id = "swing", cast = { "arrive_squirrel", "arrive_squirrel" }, tall = 2.5, aside = 34, quiet = { 1.45, -0.05 }, room = { 30, 30 } }
 function swing.set(c: any)
 	for i, a in c.cast do
 		a.d, a.x, a.yaw, a.y = c.d, c.x, if i == 1 then pi else 0, 0
+		c.turn = c.side * 0.95 -- доска наискось к дороге: из саней обе белки видны порознь
 	end
 end
 function swing.pose(c: any, _dt: number)
 	local first = c.cast[1]
 	local K = first.k
-	if c.q < 0 and c.near < 3.3 * c.v and (sin(2.6 * c.t) > 0.9 or c.near < 2.7 * c.v) then -- лучше в миг, когда первая внизу
+	if c.q < 0 and c.near < 2.75 * c.v and (sin(2.6 * c.t) > 0.9 or c.near < 2.2 * c.v) then -- лучше в миг, когда первая внизу
 		c.q = 0
 		c.first = -TILT * sin(2.6 * c.t) * 0.8
 		Roadside.sound("peep", 1.3, 0.5, c.near)
@@ -36,11 +37,11 @@ function swing.pose(c: any, _dt: number)
 			n = i
 		end
 	end
-	if q > 1 and not c.scare and (far < 40 or c.hunted and c.near < 0.9 * c.v) then
+	if q > 1 and not c.scare and (far < 40 or c.hunted and c.near < 0.72 * c.v) then
 		c.scare = q
 		c.from = {}
 		for i, a in c.cast do
-			c.from[i] = V3(a.d - c.d, a.y, a.pitch % (2 * pi))
+			c.from[i] = V3(a.along, a.y, a.pitch % (2 * pi))
 		end
 		Roadside.sound("timber", 1.3, 0.6, c.near)
 		Roadside.sound("peep", 1.6, 0.6, c.near)
@@ -57,7 +58,8 @@ function swing.pose(c: any, _dt: number)
 	if c.scare then
 		tilt = mix(tilt, 0, ease((q - c.scare) / 0.2)) + 0.06 * exp(-(q - c.scare) * 4) * sin((q - c.scare) * 26)
 	end
-	local foot = Roadside.at(c.d, c.x)
+	local ground = Roadside.at(c.d, c.x)
+	local foot = ground * A(0, c.turn, 0)
 	local pivot = foot * CF(0, 3.35 * K, 0) * A(tilt, 0, 0)
 	first:fly("Log", foot * A(0, 0, 0.02 * sin(q * 30) * (if c.scare then exp(-(q - c.scare) * 4) else 0)))
 	first:fly("Plank", pivot)
@@ -69,7 +71,8 @@ function swing.pose(c: any, _dt: number)
 		local seat = pivot * V3(0, 0.3 * K, -s * ARM * K)
 		local rel = foot:PointToObjectSpace(seat)
 		local d, y = -rel.Z, rel.Y
-		local turnTo = if i == 1 then pi else 0
+		local turnTo = c.turn + (if i == 1 then pi else 0)
+		a.yaw = turnTo
 		local lean = -s * tilt
 		local pitch: number, up: number, wing: number, legs: number, tail: number, jaw: number, shut: number, bend: number = lean, 0, 0.12, 0, 0, 0, blink(c.t, i), 0
 		local see = Roadside.look(a, c.s.d, c.s.x, 1.3)
@@ -136,7 +139,9 @@ function swing.pose(c: any, _dt: number)
 				Roadside.sound("creak", 1.1, 0.5, c.near)
 			end
 		end
-		a.d, a.y, a.yaw, a.pitch = c.d + d, y, turnTo, pitch
+		a.along = d
+		local spot = ground:PointToObjectSpace(foot * V3(0, 0, -d))
+		a.d, a.x, a.y, a.pitch = c.d - spot.Z, c.x + spot.X, y, pitch
 		local hug = if c.scare then a.hug or 0 else 0
 		local w = q * 15 + i
 		a:bone("Spine", -bend - 0.12 * hug, see * 0.25)
@@ -160,14 +165,15 @@ end
 -- КАРАВАН. Навстречу саням гуськом идут трое ежат с грибками, самый маленький впереди, за ними ежиха с огромным мухомором. Сани пугают: все подпрыгивают, грибы взлетают и падают
 -- не на те спины. Мамин накрывает самого маленького целиком, он бредёт под ним вслепую. От хранителя сворачиваются в шары,
 -- а маленький просто садится: стоит себе гриб и стоит.
-local PLACE = { 33, 9, -9, -25 } -- кто где вдоль дороги: ежиха дальше всех, её видно над ежатами
+local PLACE = { 34, 10, -9, -26 } -- кто где вдоль дороги: ежиха дальше всех, её видно над ежатами
 local JUMP, FLY = 0.5, 1.15
-local caravan = { id = "caravan", cast = { "arrive_hedgehog", "arrive_hedgehog", "arrive_hedgehog", "arrive_hedgehog" }, tall = 1.75, each = { 2.1, 1.4, 1.28, 1.15 }, aside = 20, quiet = { 1.45, -0.05 }, room = { 50, 52 } }
+local SLANT = -0.4 -- хвост каравана ближе к дороге: из саней видны все четверо, никто никого не закрывает
+local caravan = { id = "caravan", cast = { "arrive_hedgehog", "arrive_hedgehog", "arrive_hedgehog", "arrive_hedgehog" }, tall = 1.75, each = { 3.4, 2.3, 2.1, 1.9 }, aside = 32, quiet = { 1.45, -0.05 }, room = { 58, 60 } }
 local HATS = { 4, 1, 2, 3 } -- чей гриб кому достался: гриб i падает на спину HATS[i]
 function caravan.set(c: any)
 	for i, a in c.cast do
-		a.d, a.x, a.step = c.d + PLACE[i] + 8, c.x + c.side * (3 - i) * 1.5, i * 0.37
-		a.face = pi - c.side * 0.42
+		a.d, a.x, a.step = c.d + PLACE[i] + 8, c.x + c.side * PLACE[i] * SLANT, i * 0.37
+		a.face = pi - c.side * math.atan(SLANT)
 		a.yaw = a.face
 	end
 end
@@ -197,6 +203,7 @@ function caravan.pose(c: any, dt: number)
 		-- Семенят: шаг считается по пройденному.
 		local speed = (5.2 + (if after > 0 then 3 else 0)) * walk
 		a.d -= speed * dt
+		a.x -= c.side * SLANT * speed * dt
 		a.step += speed * dt / (1.9 * K)
 		local w = a.step * 2 * pi
 		local hop = 4 * u * (1 - u)
@@ -298,7 +305,7 @@ end
 -- На кочке раковина улетает дальше одна, а улитка остаётся в трусах в сердечко. От хранителя прятаться негде: зажмурилась,
 -- и тут раковина возвращается сверху и накрывает её.
 local GO, OFF = -46, 1.55
-local racer = { id = "snail", cast = { "arrive_snail" }, tall = 1.8, aside = 20, quiet = { 1.45, -0.05 }, room = { 56, 60 } }
+local racer = { id = "snail", cast = { "arrive_snail" }, tall = 3.3, aside = 27, quiet = { 1.45, -0.05 }, room = { 60, 64 } }
 function racer.set(c: any)
 	local a = c.cast[1]
 	a.d, a.x, a.yaw, a.run, a.spin = c.d + GO, c.x, c.side * 2.3, 0, 0
@@ -313,6 +320,9 @@ function racer.pose(c: any, dt: number)
 	local q = c.q
 	local far = Roadside.chase(a.d)
 	a.yaw = c.side * 2.3 * (1 - ease((q - 0.24) / 0.34)) -- смотрела навстречу, развернулась на старт
+	if q > OFF + 0.45 then
+		a.yaw = c.side * 2.5 * ease((q - OFF - 0.45) / 0.35) -- без раковины оборачивается к саням
+	end
 	local see = Roadside.look(a, c.s.d, c.s.x, 2.2)
 	local rev = ease((q - 0.2) / 0.5) -- раскручивается
 	local go = ease((q - 0.55) / 0.3)

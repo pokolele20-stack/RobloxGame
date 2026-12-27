@@ -1618,6 +1618,25 @@
 ],
 "id": 107646394583713
 },
+"arrive_fennec:normal": {
+"colors": [
+"D4562A",
+"8C2F22",
+"FFF4E0",
+"FFB3A0",
+"5A2230",
+"FFF4E0",
+"2A1622",
+"8C2F3C",
+"3C8A4A",
+"28B8B0",
+"FFD04A",
+"FFFFFF",
+"160F22",
+"FFFFFF"
+],
+"id": 139076231783858
+},
 "sand_moloch:normal": {
 "colors": [
 "F7893A",
@@ -1698,6 +1717,26 @@
 "FFFFFF"
 ],
 "id": 103777014356285
+},
+"arrive_mummy:normal": {
+"colors": [
+"FFF6E0",
+"C9A878",
+"5A3C5C",
+"22C9B0",
+"FFC63A",
+"C97F22",
+"2456C9",
+"35B8E8",
+"E2483C",
+"3A2450",
+"E8A84E",
+"B8743A",
+"FFFFFF",
+"160F22",
+"FFFFFF"
+],
+"id": 87431817303258
 },
 "bo_rowan:normal": {
 "colors": [
@@ -2195,25 +2234,25 @@
 },
 "arrive_axolotl:normal": {
 "colors": [
-"FFB3CF",
-"E07AA6",
-"FFF0EE",
-"E8367F",
-"A81E62",
+"FFF0C4",
+"F0B878",
+"FFFFFF",
+"FF5236",
+"B8242C",
 "FFC445",
 "BFF4FF",
-"6A4FA8",
-"43307A",
-"9B8FD6",
-"38E0C0",
-"1C9FA0",
-"B8FFF0",
+"B8713A",
+"7A4424",
+"E8DCC8",
+"FF4FA0",
+"C22070",
+"FFD0E8",
 "3A2A6A",
 "FFFFFF",
 "160F22",
 "FFFFFF"
 ],
-"id": 91172314191584
+"id": 110547462351484
 },
 "celestial_qilin:normal": {
 "colors": [
@@ -2642,6 +2681,26 @@
 "F592F8"
 ],
 "id": 139532120489846
+},
+"arrive_camel:normal": {
+"colors": [
+"FFF0D0",
+"D9A060",
+"FFFFFF",
+"8C4A26",
+"4A2E2A",
+"3C2028",
+"E02F4C",
+"8C1C48",
+"FFB52E",
+"2A50D8",
+"FFF0CF",
+"3A7AD8",
+"FFFFFF",
+"160F22",
+"FFFFFF"
+],
+"id": 137721129404540
 },
 "crystal_nautilus:normal": {
 "colors": [
@@ -3672,13 +3731,13 @@
 },
 "arrive_bat:normal": {
 "colors": [
-"7D5FD6",
-"4B3594",
-"F3E6FF",
-"C7AEF2",
-"FF8FC7",
-"5A3FAE",
-"9D78FF",
+"FFB02E",
+"C4581C",
+"FFF6DA",
+"FFDC8A",
+"FF7A8A",
+"A83A2A",
+"F2742E",
 "2C1A52",
 "6FDCFF",
 "3F8FE0",
@@ -3689,7 +3748,7 @@
 "160F22",
 "FFFFFF"
 ],
-"id": 92560160148597
+"id": 129695319384026
 },
 "bo_finch:normal": {
 "colors": [
@@ -3702,6 +3761,27 @@
 "FFFEF8"
 ],
 "id": 84621955347150
+},
+"arrive_cobra:normal": {
+"colors": [
+"1FC27A",
+"0F7A5A",
+"FFE9B0",
+"F0BF62",
+"FF5A3A",
+"E2413E",
+"2F6FD8",
+"1F3F96",
+"5FC0F0",
+"FFB52E",
+"FFF0CF",
+"8A2440",
+"FFB21E",
+"FFFFFF",
+"160F22",
+"FFFFFF"
+],
+"id": 94426596540438
 },
 "candy_kraken:normal": {
 "colors": [
@@ -3837,11 +3917,11 @@
 },
 "arrive_newt:normal": {
 "colors": [
-"1F2B63",
-"121A44",
-"FFD23F",
-"FF8A2A",
-"FFB84A",
+"FFB21E",
+"D9701A",
+"1F2050",
+"E8432E",
+"FFF0B8",
 "FF5FB0",
 "C22F8C",
 "FFC3EA",
@@ -3854,7 +3934,7 @@
 "160F22",
 "FFFFFF"
 ],
-"id": 99585550879393
+"id": 129034508178065
 },
 "kit_intro": {
 "colors": [

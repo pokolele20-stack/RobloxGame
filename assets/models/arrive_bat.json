@@ -11,7 +11,7 @@
  ],
  "core": [
   2.9,
-  5.2,
+  17.8,
   2.85
  ],
  "gait": null,
@@ -151,13 +151,13 @@
   }
  },
  "slots": {
-  "Main": "#7d5fd6",
-  "Deep": "#4b3594",
-  "Fluff": "#f3e6ff",
-  "FluffD": "#c7aef2",
-  "Ear": "#ff8fc7",
-  "Wing": "#5a3fae",
-  "WingL": "#9d78ff",
+  "Main": "#ffb02e",
+  "Deep": "#c4581c",
+  "Fluff": "#fff6da",
+  "FluffD": "#ffdc8a",
+  "Ear": "#ff7a8a",
+  "Wing": "#a83a2a",
+  "WingL": "#f2742e",
   "Nose": "#2c1a52",
   "Gem": "#6fdcff",
   "GemD": "#3f8fe0",

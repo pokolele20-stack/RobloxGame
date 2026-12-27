@@ -1,0 +1,201 @@
+{
+ "id": "arrive_mummy",
+ "skin": true,
+ "assetId": 111094816210218,
+ "mark": "5ada32711cf3",
+ "tris": 3612,
+ "size": [
+  10.5,
+  10.28,
+  70.37
+ ],
+ "core": [
+  3.51,
+  10.28,
+  3.28
+ ],
+ "gait": null,
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    0.9,
+    0.0
+   ]
+  },
+  "Spine": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    2.3,
+    0.0
+   ]
+  },
+  "Head": {
+   "parent": "Spine",
+   "pivot": [
+    -0.0,
+    4.0,
+    -0.1
+   ]
+  },
+  "Jaw": {
+   "parent": "Head",
+   "pivot": [
+    -0.0,
+    4.5,
+    -1.0
+   ]
+  },
+  "ArmL": {
+   "parent": "Spine",
+   "pivot": [
+    -0.85,
+    3.5,
+    -0.25
+   ]
+  },
+  "ArmR": {
+   "parent": "Spine",
+   "pivot": [
+    0.85,
+    3.5,
+    -0.25
+   ]
+  },
+  "HandL": {
+   "parent": "ArmL",
+   "pivot": [
+    -1.36,
+    2.7,
+    -0.7
+   ]
+  },
+  "HandR": {
+   "parent": "ArmR",
+   "pivot": [
+    1.36,
+    2.7,
+    -0.7
+   ]
+  },
+  "LegL": {
+   "parent": "Body",
+   "pivot": [
+    -0.935,
+    1.0,
+    0.1
+   ]
+  },
+  "LegR": {
+   "parent": "Body",
+   "pivot": [
+    0.935,
+    1.0,
+    0.1
+   ]
+  },
+  "EarL": {
+   "parent": "Head",
+   "pivot": [
+    -0.8,
+    6.1,
+    0.1
+   ]
+  },
+  "EarR": {
+   "parent": "Head",
+   "pivot": [
+    0.8,
+    6.1,
+    0.1
+   ]
+  },
+  "Rag": {
+   "parent": "Spine",
+   "pivot": [
+    -0.0,
+    3.4,
+    0.95
+   ]
+  },
+  "Rag2": {
+   "parent": "Rag",
+   "pivot": [
+    -0.0,
+    2.0,
+    1.6
+   ]
+  },
+  "Box": {
+   "pivot": [
+    -0.0,
+    0.0,
+    24.0
+   ]
+  },
+  "Lid": {
+   "pivot": [
+    -0.0,
+    0.0,
+    44.0
+   ]
+  },
+  "Sand": {
+   "pivot": [
+    -0.0,
+    0.0,
+    64.0
+   ]
+  },
+  "EyeL": {
+   "parent": "Head",
+   "pivot": [
+    -0.62,
+    5.25,
+    -1.15
+   ]
+  },
+  "EyeR": {
+   "parent": "Head",
+   "pivot": [
+    0.62,
+    5.25,
+    -1.15
+   ]
+  },
+  "LidL": {
+   "parent": "Head",
+   "pivot": [
+    -0.62,
+    5.25,
+    -1.15
+   ]
+  },
+  "LidR": {
+   "parent": "Head",
+   "pivot": [
+    0.62,
+    5.25,
+    -1.15
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#fff6e0",
+  "Deep": "#c9a878",
+  "Shade": "#5a3c5c",
+  "Iris": "#22c9b0",
+  "Gold": "#ffc63a",
+  "GoldD": "#c97f22",
+  "Blue": "#2456c9",
+  "BlueL": "#35b8e8",
+  "Red": "#e2483c",
+  "Stone": "#3a2450",
+  "Sand": "#e8a84e",
+  "SandD": "#b8743a",
+  "White": "#ffffff",
+  "Dark": "#160f22",
+  "Glow": "#ffffff"
+ }
+}

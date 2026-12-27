@@ -3,7 +3,7 @@
 import sys; sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from critter import *
 B, P, H = quad(L=2.3, w=.95, h=1.45, head=1.05, hy=.25, legs=.36, neck=.62); E = [(tuple(H + A(.72, -.35, .42)), .45, 'Head', '')]
-m = new('arrive_newt', dict(Main='#1f2b63', Deep='#121a44', Spot='#ffd23f', SpotD='#ff8a2a', Belly='#ffb84a', Gem='#ff5fb0', GemD='#c22f8c', GemL='#ffc3ea', Ice='#7de0ff', IceD='#4a92e8', IceL='#e2fbff', Mouth='#7a1f4e', Iris='#ff9a2a'), {**B,
+m = new('arrive_newt', dict(Main='#ffb21e', Deep='#d9701a', Spot='#1f2050', SpotD='#e8432e', Belly='#fff0b8', Gem='#ff5fb0', GemD='#c22f8c', GemL='#ffc3ea', Ice='#7de0ff', IceD='#4a92e8', IceL='#e2fbff', Mouth='#7a1f4e', Iris='#ff9a2a'), {**B,
  'EarL': ('Head', tuple(H + A(.9, .35, .3)), tuple(H + A(1.9, .9, .9))), 'Tail': ('Body', (0, 2.0, 1.4), (0, 4.2, 1.0)), 'Tail2': ('Tail', (0, 4.2, 1.0), (0, 6.2, .9)), 'Tail3': ('Tail2', (0, 6.2, .9), (0, 8.4, 1.6)), 'Board': (None, (0, 24, 0), (0, 24, 1)), 'Half': (None, (0, 42, 0), (0, 42, 1)), 'Half2': (None, (0, 60, 0), (0, 60, 1))}, E)
 P.append(('o', 'Head', tuple(H + A(0, -.75, -.12)), (.85, .75, .5), .4)); skin(m, P, (0, -5.2, -.1), (2.2, 3.4, 4), 1200)
 m.poly('Belly', [(-5, -.3), (4, -.3), (4, .95), (-3.2, .95), (-3.6, 1.9), (-5, 1.75)], 'side')
