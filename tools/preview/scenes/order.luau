@@ -59,6 +59,8 @@ step(5) assert(WS.Live:FindFirstChild("Plot_Сосед", true), "площадк�
 env.players = { me } reborn(function() step(1) end) step(1)
 assert(hrp().Position.Y < -50, "новый персонаж виден в начале игры")
 assert(not WS.Live:FindFirstChild("Plot_Сосед", true), "сосед вышел, а площадка осталась")
+env.players = { me, guest } step(1) assert(Intro.active and WS.Live:FindFirstChild("Plot_Сосед", true), "второй игрок вошёл во время начала, а площадки нет")
+env.players = { me } step(1)
 Intro.skip() step(0.2) slowest = 0 step(0.5) local calm = slowest slowest = 0
 Intro.auto = true
 while Intro.active do step(1 / 30) end
@@ -85,6 +87,11 @@ for _ = 1, 900 do if not RunView.active then break end step(1 / 30) if _ % 30 ==
 task.wait(0.4)
 assert(not RunView.active and (hrp().Position - State.campSpawn().Position).Magnitude < 40, "после приезда не у своей площадки")
 assert(not hrp().Anchored and hum().WalkSpeed > 0 and not hum().Sit, "после приезда не ходит")
+do -- доска над двором: имя хозяина
+	local named = false
+	for _, t in WS.Live:FindFirstChild("Plot_" .. me.Name, true):GetDescendants() do if t:IsA("TextLabel") and string.find(t.Text, me.DisplayName, 1, true) then named = true end end
+	assert(named, "на доске нет имени игрока")
+end
 State.data.intro = true
 -- 5. Вылупление: персонаж стоит, заезд из него не начинается, потом отпущен.
 local scene -- сцена закрывается только нажатием: тест жмёт, как игрок
