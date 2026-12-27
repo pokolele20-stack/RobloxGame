@@ -307,7 +307,7 @@ function Kit.wear(w: Dress, d: Double.Double, tip: Vector3, sag: Vector3, hat: C
 	local head = d.model:FindFirstChild("Head") :: BasePart
 	local at = head.CFrame
 	w.hat:place(hat or at * CF(0, head.Size.Y * 0.3, 0.04) * A(0.12, 0, 0.06))
-	local neck = at * CF(0, -head.Size.Y / 2 - 0.12, 0)
+	local neck = at * CF(0, -head.Size.Y / 2 - 0.3, 0)
 	for i, part in w.cloth do
 		local a = i / #w.cloth * 2 * pi
 		part.CFrame = neck * A(0.06, a, 0) * CF(0, 0, 0.62)
@@ -322,7 +322,7 @@ function Kit.wear(w: Dress, d: Double.Double, tip: Vector3, sag: Vector3, hat: C
 	for i, part in w.tail do
 		local a, b = spot((i - 1) / n), spot(i / n)
 		local long = max(0.05, (b - a).Magnitude)
-		part.Size = V3(0.62, 0.1, long * 1.12)
+		part.Size = V3(0.8, 0.14, long * 1.12)
 		part.CFrame = CFrame.lookAt(a:Lerp(b, 0.5), b, if math.abs((b - a).Unit.Y) > 0.95 then Vector3.xAxis else Vector3.yAxis)
 	end
 end

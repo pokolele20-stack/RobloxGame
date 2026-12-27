@@ -162,7 +162,7 @@ function Heist.hero(h: State, d: any, r: number, yeti: Rig.Rig): Hero
 	local K, w = yeti.scale, h.w
 	local near, popped = Heist.NEAR, Heist.POPPED
 	-- Отлетел назад с яйцом: два быстрых шага.
-	local s = if w > 0 and w < Heist.SWAP then near + (popped - near) * ease((w - POP + 0.03) / 0.6) else h.s
+	local s = if w > 0 and w < Heist.SWAP then near + (popped - near) * ease((w - POP + 0.03) / 0.84) else h.s
 	local still = h.still or 0
 	local face, slide = h.face or 0, V3(0, 0, h.slide or 0)
 	local at = Heist.line(s) * CF(slide) * A(0, TURN * ease(face), 0)
@@ -194,7 +194,7 @@ function Heist.hero(h: State, d: any, r: number, yeti: Rig.Rig): Hero
 	shape[13] += 0.12 * sin(sneaky * 0.5)
 	shape[9] += 0.16 * sin(h.b * 7) * still -- замер на одной ноге и ловит равновесие
 	shape[10] += 0.16 * sin(h.b * 7 + 1.9) * still
-	local root = at * CF(0, d.stand + bob + 0.03 * calm - 0.45 * grab * (1 - brace) - 0.1 * brace, -0.55 * grab - tug) * A(-0.12 * grab + 0.3 * brace, 0, 0.05 * sin(sneaky) + 0.035 * sin(h.b * 7) * still)
+	local root = at * CF(0, d.stand + bob + 0.03 * calm - 0.45 * grab * (1 - brace) - 0.1 * brace + 0.28 * bell(w, POP, POP + 0.15, POP + 0.6, POP + 0.85), -0.55 * grab - tug) * A(-0.12 * grab + 0.3 * brace, 0, 0.05 * sin(sneaky) + 0.035 * sin(h.b * 7) * still)
 	local frost = h.frost or 0
 	if frost > 0 then
 		shape = mix(shape, STIFF, ease(frost))
@@ -208,7 +208,7 @@ function Heist.hero(h: State, d: any, r: number, yeti: Rig.Rig): Hero
 	local holds: any, touch: { Vector3 }? = {}, nil
 	for i, name in { "LF", "RF" } do
 		local side, wide = if i == 1 then -1 else 1, if d.knees then 0.55 else 0.5
-		local spot = foot(s, (i - 1) * 0.5, side, if loaded then 0.7 else 1, wide)
+		local spot = foot(s, (i - 1) * 0.5, side, if loaded then 0.5 else 1, wide)
 		if face > 0 then -- переступает: сперва одна нога, потом другая
 			local u = clamp(face * 2 - (i - 1), 0, 1)
 			spot = spot:Lerp(Heist.line(s) * A(0, TURN * ease(u), 0) * V3(side * wide, 0, 0), ease(u * 3)) + V3(0, 0.36 * sin(pi * ease(u)), 0)

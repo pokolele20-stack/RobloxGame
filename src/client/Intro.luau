@@ -56,28 +56,28 @@ end
 type Scene = { time: number?, enter: (() -> ())?, play: (t: number, dt: number) -> boolean }
 
 -- 1. Хватка. Полный ход, прыжок, время вязнет и встаёт.
-local GRAB = { { 0, -2.6, 1 }, { 1.7, -0.9, 1 }, { 2.3, -0.42, 0.55 }, { 3, -0.2, 0.2 }, { 3.9, -0.03, 0.14 }, { 4.3, 0, 0 } }
+local GRAB = { { 0, -1.9, 1 }, { 1, -0.9, 1 }, { 1.6, -0.42, 0.55 }, { 2.3, -0.2, 0.2 }, { 3.2, -0.03, 0.14 }, { 3.6, 0, 0 } }
 local GRAB_CAM: { Key } = {
-	{ t = 0, p = V3(-17, 3, -62), l = V3(0, 5, -20), f = 62, r = 0 },
-	{ t = 0.75, p = V3(-15, 2.4, -30), l = V3(1, 5, 0), f = 64, r = 0.03 },
-	{ t = 1.45, p = V3(-10, 1.9, -13), l = V3(2, 6.6, 10), f = 66, r = 0.06 },
-	{ t = 2.3, p = V3(-19, 2.6, -14), l = V3(3, 12.5, 5), f = 70, r = -0.05 },
-	{ t = 3.1, p = V3(-4.6, 1.3, -4.4), l = V3(0, 1.3, 0), f = 44, r = -0.03, on = "hero" },
-	{ t = 3.65, p = V3(-4.3, 1.4, -4.5), l = V3(-0.1, 1.6, 0), f = 46, r = -0.02, on = "hero" },
-	{ t = 4.4, p = V3(-14, 5.4, -12.4), l = V3(0.6, 9.4, 2.4), f = 58, r = 0 },
-	{ t = 5.7, p = V3(-15.2, 5.6, -13.5), l = V3(0.6, 9.4, 2.4), f = 58, r = 0 },
+	{ t = 0, p = V3(-14.6, 2.3, -30), l = V3(1, 5, 0), f = 64, r = 0.03 },
+	{ t = 0.72, p = V3(-10, 1.9, -13), l = V3(2, 6.6, 10), f = 66, r = 0.06 },
+	{ t = 1.55, p = V3(-19, 2.6, -14), l = V3(3, 12.5, 5), f = 70, r = -0.05 },
+	{ t = 2.1, p = V3(-6.4, 3.6, 0.6), l = V3(0, 1.2, 0), f = 52, r = -0.04, on = "hero" },
+	{ t = 2.5, p = V3(-4.2, 0.7, -1.7), l = V3(0.2, 1.8, 0.1), f = 44, r = -0.03, on = "hero" },
+	{ t = 2.95, p = V3(-4.2, 0.3, -1.2), l = V3(0.2, 1.9, 0.1), f = 46, r = -0.02, on = "hero" },
+	{ t = 3.7, p = V3(-11.4, 6.4, -15.4), l = V3(-0.7, 11.7, 2), f = 57, r = 0 },
+	{ t = 5, p = V3(-12.4, 6.6, -16.4), l = V3(-0.7, 11.7, 2), f = 58, r = 0 },
 }
 local GRAB_CUES: { Cue } = {
-	{ 0.05, "ride", 1, 0.7 }, { 0.15, "bo_gallop", 1.15, 0.7, 0.4 }, { 0.6, "bo_gallop", 1.15, 0.8, 0.5 }, { 1.05, "bo_gallop", 1.1, 0.9, 0.6 }, { 1.5, "bo_gallop", 1.05, 1, 0.8 }, { 1.95, "roar", 0.9, 1, 0.6 },
-	{ 2.05, "bo_fly", 0.8, 1 }, { 2.75, "crash", 0.55, 0.7, 0.8 }, { 3, "peep", 0.75, 0.8 }, { 3.3, "bo_breath", 0.6, 1 }, { 4.05, "bo_growl", 0.6, 0.5 },
+	{ 0.02, "ride", 1, 0.7 }, { 0.03, "bo_gallop", 1.1, 0.8, 0.6 }, { 0.38, "bo_gallop", 1.1, 0.9, 0.7 }, { 0.8, "bo_gallop", 1.05, 1, 0.9 }, { 1.25, "roar", 0.9, 1, 0.6 },
+	{ 1.35, "bo_fly", 0.8, 1 }, { 2.05, "crash", 0.55, 0.7, 0.8 }, { 2.3, "peep", 0.75, 0.8 }, { 2.6, "bo_breath", 0.6, 1 }, { 3.35, "bo_growl", 0.6, 0.5 },
 }
 local BACK_CUES: { Cue } = { { 0.05, "rewind", 1, 1 } }
 -- 2. Отмотка. Та же история назад, до спящего йети.
 local BACK = { { 0, 0, 0 }, { 0.3, -0.2, -1.5 }, { 0.8, -2.2, -5.5 }, { 1.4, -6, -7 }, { 2.1, -12, -8.5 }, { 2.7, Story.FROM, 0 } }
 local L0 = Den.LAIR
 local BACK_CAM: { Key } = {
-	{ t = 0, p = Story.base(0) * V3(-15.2, 5.6, -13.5), l = Story.base(0) * V3(0.6, 9.4, 2.4), f = 58, on = "world" },
-	{ t = 0.35, p = Story.base(0) * V3(-25, 9, -14), l = Story.base(0) * V3(3, 9, 12), f = 58, on = "world" },
+	{ t = 0, p = Story.base(0) * V3(-12.4, 6.6, -16.4), l = Story.base(0) * V3(-0.7, 11.7, 2), f = 58, on = "world" },
+	{ t = 0.35, p = Story.base(0) * V3(-26, 11, -18), l = Story.base(0) * V3(3, 9, 12), f = 61, on = "world" },
 	{ t = 0.85, p = V3(-20, 15, -262), l = V3(8, 8, -190), f = 68, r = -0.06, on = "world" },
 	{ t = 1.3, p = V3(16, 18, -178), l = V3(60, 7, -172), f = 70, r = -0.05, on = "world" },
 	{ t = 1.75, p = L0 * V3(2, 13, -46), l = L0 * V3(0, 10, 10), f = 68, on = "world" },
@@ -295,7 +295,7 @@ local function sneak(at: number, dt: number): boolean
 	else
 		leave += dt
 		cues(LEAVE_CUES, leave)
-		h.s = Heist.POPPED + (Heist.STEAL - Heist.POPPED) * ease(leave / 2)
+		h.s = Heist.POPPED + (Heist.STEAL - Heist.POPPED) * ease(leave / 2.4)
 		h.face = math.clamp((leave - 0.9) / 0.95, 0, 1) - math.clamp((leave - HUSH + 0.9) / 0.88, 0, 1)
 		h.l = h.face
 		h.hush = math.clamp((leave - 1.75) / 0.3, 0, 1) - math.clamp((leave - HUSH + 0.7) / 0.25, 0, 1)
@@ -387,8 +387,8 @@ local AGAIN_CAM: { Key } = {
 	{ t = 0, p = V3(-15.5, 3.4, -22), l = V3(3, 6, 2), f = 64 },
 	{ t = 1.3, p = V3(-12, 2.4, -17), l = V3(2, 6.6, 9), f = 66, r = 0.05 },
 	{ t = 2.4, p = V3(-19, 3.4, -15), l = V3(3, 11, 5), f = 68, r = -0.04 },
-	{ t = 3.2, p = V3(-13.4, 7.4, -17), l = V3(-0.4, 7, 1.2), f = 64 },
-	{ t = 5.6, p = V3(-14, 7.6, -17.8), l = V3(-0.4, 7, 1.2), f = 64 },
+	{ t = 3.2, p = V3(-13, 7.4, -17), l = V3(-0.6, 9.8, 1.8), f = 62 },
+	{ t = 5.6, p = V3(-13.6, 7.6, -17.8), l = V3(-0.6, 9.8, 1.8), f = 62 },
 }
 local dodge: { at: number, q: number, from: CFrame, f: number }? = nil
 local arrows: Folder? = nil
@@ -466,12 +466,12 @@ end
 
 local SCENES: { Scene } = {
 	{
-		time = 5.7,
+		time = 5,
 		play = function(at)
 			Intro.q = Kit.clock(GRAB, at)
 			cues(GRAB_CUES, at)
-			shown(Story.show(cast, Intro.q), GRAB_CAM, at, if at < 4.3 then 1 else 0.4)
-			say(if at > 4.45 then L.t("intro_explain") else nil)
+			shown(Story.show(cast, Intro.q), GRAB_CAM, at, if at < 3.6 then 1 else 0.4)
+			say(if at > 3.75 then L.t("intro_explain") else nil)
 			return false
 		end,
 	},

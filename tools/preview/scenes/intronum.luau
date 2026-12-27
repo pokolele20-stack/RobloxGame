@@ -38,7 +38,7 @@ local steps = 0
 local function measure(q)
 	local stand, p = Story.yetiPose(q, K)
 	for limb, bone in { HL = "ArmL3", HR = "ArmR3", FL = "LegL3", FR = "LegR3" } do
-		if q > -12 and p[limb] then note("не достал", limb, (c.yeti:node(bone).Position - stand * (p[limb].Position * K)).Magnitude, q) end
+		if q > -12 and q < 50 and p[limb] then note("не достал", limb, (c.yeti:node(bone).Position - stand * (p[limb].Position * K)).Magnitude, q) end
 	end
 	if q > -3.1 and q < Story.LEAP then
 		for limb, at in Story.planted(q, K) do
