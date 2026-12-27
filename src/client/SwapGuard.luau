@@ -16,6 +16,7 @@ local Man = require(script.Parent.SnowMan)
 local TrackView = require(script.Parent.TrackView)
 local Fx = require(script.Parent.Fx)
 local Sound = require(script.Parent.Sound)
+local Make = require(script.Parent.Make)
 
 local Chase = { rate = 1 } -- rate: насколько сейчас замедлена сцена
 local V3, A = Vector3.new, CFrame.Angles
@@ -35,7 +36,7 @@ type Way = {
 	live: ((Live) -> ())?,
 	wings: boolean?, -- выходит из пике на крыльях
 	ride: number?, -- до какой фазы ещё едет без лап
-	hop: number?, -- подскочил от дороги ещё раз, с такой скоростью
+	lamp: Color3?, -- в тёмном мире свет сверху и спереди: видно морду и край тела
 }
 local WAY: { [string]: Way } = {
 	-- Сгрёб край кулаками, выстрелил всем телом, гребёт лапами по воздуху и бьёт в дорогу двумя кулаками сверху.
@@ -122,16 +123,16 @@ local WAY: { [string]: Way } = {
 			c.o.roll += 0.07 * sin(c.T * 26 + 1) * ride
 		end,
 	},
-	-- Сорвался с края боком, кувыркнулся спиной вниз и вывернулся по-кошачьи: сначала перед, потом зад, хвост крутится навстречу.
+	-- Сорвался с края боком, раскинул лапы, кувыркнулся спиной вниз и вывернулся по-кошачьи: сначала перед, потом зад, хвост крутится навстречу.
 	dune_ammit = {
 		load = 0.15, vy = 11, land = 0.6, heavy = 1.15, mid = 0.45,
 		keys = {
 			{ -0.6, { lift = -0.05, roll = -0.12, pitch = -0.1, neck = 0.1, look = 0.3, ears = 1, ["Mane*"] = { 0, 0, 0.3 } } },
 			{ -0.1, { lift = -0.14, roll = 0.18, pitch = -0.2, neck = 0.3, look = -0.2, jaw = -0.9 } },
 			{ 0.1, { pitch = 0.1, chest = 0.1, neck = 0.3, jaw = -1.1, look = 0, roll = 0, chestZ = 0, F = { 1, 0.1, 0 }, B = { -1.1, 0.1, 0 } } },
-			{ 0.3, { chest = -0.1, neck = 0.1, chestZ = -0.75, F = { 0.3, 0.2, 0.9 }, B = { 0.4, 0.15, 1 } } },
-			{ 0.48, { chest = -0.25, chestZ = -0.95, neck = 0, jaw = -0.6, F = { 0.2, 0.25, 1.1 }, B = { 0.5, 0.2, 1.1 } } },
-			{ 0.72, { chest = 0.05, chestZ = 0.1, neck = 0.1, jaw = -0.4, F = { 0.9, 0.1, 0.2 }, B = { 0.3, 0.1, 0.6 } } },
+			{ 0.3, { chest = 0.1, neck = 0.3, chestZ = -0.75, jaw = -1.1, ["Mane*"] = { 0, 0, 0.6 }, F = { 0.7, 0.75, -0.1 }, B = { -0.6, 0.7, 0 } } },
+			{ 0.5, { chest = 0.12, chestZ = -0.95, neck = 0.35, jaw = -1, F = { 0.6, 0.95, 0 }, B = { -0.7, 0.85, 0 } } },
+			{ 0.74, { chest = 0.05, chestZ = 0.1, neck = 0.25, jaw = -0.9, F = { 1, 0.5, 0.1 }, B = { -0.2, 0.4, 0.2 } } },
 			{ 0.92, { pitch = -0.12, neck = 0.25, tail = 0.6, F = { 0.5, 0.05, 0 }, B = { 0.5, 0.05, 0 } } },
 			{ 1.08, { lift = -0.2, pitch = -0.12, chest = -0.2, neck = 0.35, head = 0.1, jaw = -0.8, tail = 0.8, ears = -0.8, F = { 0, 0, 0 }, B = { 0, 0, 0 } } },
 			{ 1.3, { lift = -0.24, pitch = -0.04, neck = 0.1, tail = 0.2, ["Mane*"] = { 0.3, 0, 0.5 } } },
@@ -142,8 +143,8 @@ local WAY: { [string]: Way } = {
 		end,
 		live = function(c)
 			local on = gate(c.T, 0.08, 0.8, 0.08, 0.1)
-			c.paddle("LegF", c.swim, 0.35 * on, 0.25 * on)
-			c.paddle("LegB", c.swim + 2, 0.35 * on, 0.25 * on)
+			c.paddle("LegF", c.swim, 0.25 * on, 0.15 * on)
+			c.paddle("LegB", c.swim + 2, 0.25 * on, 0.15 * on)
 			for i, name in { "Tail", "Tail2", "Tail3" } do
 				c.add(name, 0.55 * cos(c.T * 14 - i * 0.6) * on, -0.75 * sin(c.T * 14 - i * 0.6) * on)
 			end
@@ -212,13 +213,13 @@ local WAY: { [string]: Way } = {
 	},
 	-- Три шеи тянут каждая в свою сторону, потом договариваются: приземляется на три подбородка, шеи пружинят, тело догоняет.
 	toxic_hydra = {
-		load = 0.17, vy = 11, land = 0.8, heavy = 1.1, ride = 1.2,
+		load = 0.17, vy = 11, land = 0.8, heavy = 1.1, ride = 1.2, lamp = Color3.fromHex("D8FFE0"),
 		keys = {
 			{ -0.55, { lift = -0.12, pitch = 0.12, slide = 0.08, ["NeckB*"] = { 0.4, -0.3, 0 }, NeckA = { 0.35, 0, 0 }, NeckA2 = { 0.3, 0, 0 }, tail = 0.4 } },
 			{ -0.08, { lift = -0.18, pitch = 0.05, slide = 0.11, ["NeckB*"] = { 0.7, -0.4, 0 }, NeckA = { 0.5, 0, 0 }, tail = 0.6 } },
 			{ 0.08, { lift = 0.03, pitch = 0.45, slide = -0.02, NeckA = { -0.7, 0, 0 }, NeckA2 = { -0.6, 0, 0 }, HeadA = { 0.3, 0, 0 }, JawA = { -0.8, 0, 0 }, ["NeckB*"] = { -0.8, 0.2, 0 }, ["NeckB*2"] = { -0.4, 0, 0 }, ["JawB*"] = { -0.7, 0, 0 }, tail = -0.4, F = { 1, 0.1, 0 }, B = { -1.1, 0.1, 0 } } },
-			{ 0.32, { pitch = 0.15, NeckA = { 0.2, 0, 0 }, NeckA2 = { 0.1, 0, 0 }, HeadA = { 0, 0, 0 }, ["NeckB*"] = { 0.1, -0.7, 0.4 }, ["NeckB*2"] = { 0, -0.5, 0.2 }, ["HeadB*"] = { 0, 0.6, 0 }, tail = 0.2, F = { 0.5, 0.3, 0.6 }, B = { -0.2, 0.2, 0.6 } } },
-			{ 0.66, { pitch = 0, NeckA = { 0.4, 0, 0 }, ["NeckB*"] = { 0.3, -0.5, 0.3 }, ["HeadB*"] = { 0, 0.5, 0 }, F = { 0.2, 0.35, 0.6 }, B = { 0.1, 0.25, 0.7 } } },
+			{ 0.32, { pitch = 0.15, NeckA = { 0.2, 0, 0 }, NeckA2 = { 0.1, 0, 0 }, HeadA = { 0, 0, 0 }, ["NeckB*"] = { -0.1, -0.4, -0.85 }, ["NeckB*2"] = { 0, -0.2, -0.4 }, ["HeadB*"] = { 0, 0.4, 0.8 }, tail = 0.2, F = { 0.6, 0.7, 0.2 }, B = { -0.4, 0.6, 0.2 } } },
+			{ 0.66, { pitch = 0, NeckA = { 0.4, 0, 0 }, ["NeckB*"] = { 0, -0.3, -0.95 }, ["HeadB*"] = { 0, 0.3, 0.85 }, F = { 0.4, 0.8, 0.2 }, B = { -0.2, 0.7, 0.3 } } },
 			{ 0.9, { pitch = -0.32, NeckA = { -0.75, 0, 0 }, NeckA2 = { -0.6, 0, 0 }, HeadA = { 0.9, 0, 0 }, JawA = { 0, 0, 0 }, ["NeckB*"] = { -0.7, 0.1, 0.1 }, ["NeckB*2"] = { -0.7, 0, 0 }, ["HeadB*"] = { 0.9, 0, 0 }, ["JawB*"] = { 0, 0, 0 }, tail = 0.8, F = { -0.4, 0.3, 0.9 }, B = { -0.2, 0.3, 0.8 } } },
 			{ 1.02, { lift = 0.1, pitch = -0.42, NeckA = { -0.85, 0, 0 }, NeckA2 = { -0.5, 0, 0 }, HeadA = { 1.0, 0, 0 }, ["NeckB*"] = { -0.85, 0.2, 0 }, ["NeckB*2"] = { -0.55, 0, 0 }, ["HeadB*"] = { 1.0, 0, 0 }, F = { -0.4, 0.3, 0.9 }, B = { -0.2, 0.3, 0.8 } } },
 			{ 1.18, { lift = -0.12, pitch = -0.3, NeckA = { -0.2, 0, 0 }, NeckA2 = { -1.1, 0, 0 }, HeadA = { 1.1, 0, 0 }, ["NeckB*"] = { -0.2, 0.5, 0 }, ["NeckB*2"] = { -1.1, 0, 0 }, ["HeadB*"] = { 1.1, 0, 0 }, tail = 0.9, F = { 0.3, 0.1, 0.2 }, B = { 0.2, 0.1, 0.2 } } },
@@ -243,27 +244,34 @@ local WAY: { [string]: Way } = {
 			c.paddle("LegB", c.swim * 0.9 + 2, 0.4 * on, 0.25 * on)
 		end,
 	},
-	-- Спрятал всё в панцирь и скатился с края ядром: удар, подскок, и на втором касании раскрылся прямо в бег.
+	-- Бросился мордой вперёд, на шести лапах враспор, у вершины сжался в ядро, один оборот через голову и раскрылся перед самой дорогой.
 	void_tarasque = {
-		load = 0.18, vy = 7, land = 0.67, heavy = 1.4, mid = 0.48, hop = 17,
+		load = 0.18, vy = 9, land = 0.7, heavy = 1.4, mid = 0.48, lamp = Color3.fromHex("D9C8FF"),
 		keys = {
 			{ -0.6, { lift = -0.12, pitch = -0.08, neck = -0.2, head = 0.3, ears = -0.8 } },
-			{ -0.06, { lift = -0.2, pitch = -0.2, slide = 0.05, neck = -0.7, head = -0.3, ["Ear*"] = { 0.6, 0, 0 }, tail = 0.5 } },
-			{ 0.12, { lift = 0, slide = 0, pitch = 0, neck = -1.2, head = -0.9, jaw = 0, chest = -0.55, Tail = { -0.9, 0, 0 }, Tail2 = { -0.8, 0, 0 }, Tail3 = { -0.7, 0, 0 }, Tail4 = { -0.5, 0, 0 }, ["Mane*"] = { 0.3, 0, -0.3 }, F = { 1.2, 0, 1.3 }, M = { 0.2, -0.2, 1.3 }, B = { 0.9, 0, 1.6 } } },
-			{ 1.0, { neck = -1.3, head = -1, chest = -0.6, Tail = { -1, 0, 0 }, Tail2 = { -0.9, 0, 0 }, Tail3 = { -0.8, 0, 0 }, Tail4 = { -0.5, 0, 0 }, F = { 1.25, 0, 1.35 }, M = { 0.2, -0.2, 1.35 }, B = { 0.95, 0, 1.65 } } },
-			{ 1.3, { neck = -1, head = -0.7, chest = -0.4, Tail = { -0.8, 0, 0 }, F = { 1.1, 0, 1.1 }, M = { 0.2, -0.1, 1 }, B = { 0.8, 0, 1.3 } } },
-			{ 1.52, { lift = 0.03, pitch = 0.12, neck = 0.35, head = -0.1, jaw = -1, chest = 0.12, Tail = { 0.5, 0, 0 }, Tail2 = { 0.3, 0, 0 }, Tail3 = { 0, 0, 0 }, Tail4 = { 0, 0, 0 }, ["Mane*"] = { -0.3, 0, 0.5 }, F = { 1, 0.2, 0 }, M = { 0, 0.3, 0 }, B = { -0.5, 0.2, 0 } } },
-			{ 1.66, { lift = -0.18, pitch = -0.08, neck = 0.1, jaw = -0.7, F = { 0, 0, 0 }, M = { 0, 0, 0 }, B = { 0, 0, 0 } } },
-			{ 1.84, { lift = -0.03, pitch = 0.03, neck = 0 } },
+			{ -0.06, { lift = -0.2, pitch = -0.16, slide = 0.05, neck = -0.3, head = 0.2, ["Ear*"] = { 0.6, 0, 0 }, tail = 0.5 } },
+			{ 0.08, { lift = 0.02, slide = 0, pitch = 0.3, neck = 0.25, head = 0.1, jaw = -1.1, chest = 0.15, tail = -0.3, ["Mane*"] = { -0.3, 0, 0.5 }, F = { 1.3, 0.35, 0 }, M = { 0.1, 0.6, 0 }, B = { -1, 0.3, 0 } } },
+			{ 0.28, { pitch = 0.1, neck = 0.3, jaw = -1.2, chest = 0.1, Tail = { 0.3, 0, 0 }, Tail2 = { 0.2, 0, 0 }, ["Mane*"] = { -0.3, 0, 0.6 }, F = { 1.1, 0.7, -0.1 }, M = { 0, 0.9, 0 }, B = { -0.7, 0.6, 0 } } },
+			{ 0.44, { pitch = 0, neck = -1.1, head = -0.8, jaw = -0.1, chest = -0.5, Tail = { -0.9, 0, 0 }, Tail2 = { -0.8, 0, 0 }, Tail3 = { -0.7, 0, 0 }, Tail4 = { -0.5, 0, 0 }, ["Mane*"] = { 0.3, 0, -0.3 }, F = { 1.2, 0, 1.3 }, M = { 0.2, -0.2, 1.3 }, B = { 0.9, 0, 1.6 } } },
+			{ 0.56, { neck = -1.1, head = -0.8, chest = -0.5, Tail = { -0.8, 0, 0 }, F = { 1.2, 0, 1.2 }, M = { 0.2, -0.1, 1.2 }, B = { 0.9, 0, 1.4 } } },
+			{ 0.74, { pitch = 0.2, neck = 0.35, head = 0.05, jaw = -1.2, chest = 0.12, Tail = { 0.4, 0, 0 }, Tail2 = { 0.3, 0, 0 }, Tail3 = { 0, 0, 0 }, Tail4 = { 0, 0, 0 }, ["Mane*"] = { -0.4, 0, 0.7 }, F = { 1.3, 0.5, 0 }, M = { 0.2, 0.7, 0 }, B = { 0.2, 0.4, 0.2 } } },
+			{ 0.98, { lift = 0, pitch = 0, F = { 0.5, 0.15, 0 }, M = { 0.1, 0.2, 0 }, B = { 0.4, 0.1, 0 } } },
+			{ 1.14, { lift = -0.24, pitch = -0.1, chest = -0.12, neck = 0.3, head = 0.15, jaw = -1.1, tail = 0.7, ["Mane*"] = { 0.4, 0, -0.2 }, F = { 0, 0, 0 }, M = { 0, 0, 0 }, B = { 0, 0, 0 } } },
+			{ 1.34, { lift = -0.2, neck = 0.2, jaw = -0.8, ["Mane*"] = { -0.2, 0, 0.5 } } },
+			{ 1.66, { lift = 0.03, pitch = 0.04, neck = 0 } },
 		},
-		turn = function(T) -- два оборота, последний гаснет к раскрытию
-			return A(-4 * pi * (0.8 * min(T, 1) + 0.2 * clamp((T - 1) / 0.5, 0, 1)), 0, 0)
+		turn = function(T)
+			return A(-2 * pi * ease((T - 0.3) / 0.46), 0, 0)
 		end,
 		live = function(c)
 			c.add("Sun", 0, 0, 5 * clamp(c.T, 0, 1.6))
-			local tuck = gate(c.T, 0.02, 1.4, 0.16, 0.22) -- морда к животу, пасть закрыта
+			local tuck = gate(c.T, 0.32, 0.72, 0.12, 0.16) -- морда к животу, пасть закрыта
 			c.move.Neck, c.move.Head = A(-1.2 * tuck, 0, 0), A(-1.35 * tuck, 0, 0)
 			c.extra.Jaw = { 0, 0, 0, tuck }
+			local on = gate(c.T, 0.08, 0.34, 0.06, 0.08)
+			for i, limb in { "LegF", "LegM", "LegB" } do
+				c.paddle(limb, c.swim + i * 2.1, 0.3 * on, 0.2 * on)
+			end
 		end,
 	},
 }
@@ -328,8 +336,8 @@ type Arc = { at: number, y: number, v: number, g: number }
 type State = {
 	way: Way, rig: Rig.Rig, hill: Hills.Hill, party: any, g: number, T: number,
 	from: number, d0: number, speed: number, rim: number, come: number, -- откуда и куда добегает: место саней и своё, ход саней в полёте, g прихода
-	go: number, hit: number, last: number, along: number, arcs: { Arc }, -- оторвался, первое касание, последнее, ход вперёд
-	d: number, v: number, up: number?, air: boolean, long: { [string]: number }, lead: number, pull: number, did: { [string]: boolean },
+	go: number, hit: number, along: number, arcs: { Arc }, -- оторвался, коснулся, ход вперёд
+	d: number, v: number, up: number?, air: boolean, long: { [string]: number }, lead: number, pull: number, did: { [string]: boolean }, lamp: Part?,
 }
 local now: State? = nil
 local EDGE = 0.3 -- к этому мигу он у края
@@ -380,18 +388,16 @@ local function step(dt: number, s: Sim.State, lead: number): any
 	elseif g < st.go then
 		st.d = st.rim - 0.012 * st.speed * math.exp(-(g - st.come) / 0.1) -- юзом на последние полметра
 		st.T = (g - st.go) / way.load
-	elseif g < st.last then
+	elseif g < st.hit then
 		-- Ход вперёд чуть подправляется: сани после касания едут не ровно, а сесть надо на своём месте за ними.
 		if g < st.hit - 0.05 then
 			local need = (s.d + s.v * (st.hit - max(g, Hills.FLY)) + st.speed * max(0, Hills.FLY - g) - 4 - st.lead - st.d) / (st.hit - g)
 			st.along += clamp(need - st.along, -0.25 * st.speed, 0.25 * st.speed) * (1 - math.exp(-dt * 3))
-		elseif g > st.hit then
-			st.along = min(st.along, 0.95 * s.v) -- подскок: ход потерян об дорогу
 		end
 		st.d = if st.did.off then st.d + st.along * dt else st.rim + st.along * (g - st.go + PUSH / 2)
 		up = height(st, g) - ground(st.d)
 		air = true
-		st.T = if g < st.hit then (g - st.go) / (st.hit - st.go) else 1 + (g - st.hit) / way.land
+		st.T = (g - st.go) / (st.hit - st.go)
 		flat = ease((g - st.go) / 0.12) * (1 - ease((g - st.hit + 0.18) / 0.18))
 	else
 		-- На дороге: с того же хода плавно встаёт на своё место в погоне.
@@ -400,14 +406,20 @@ local function step(dt: number, s: Sim.State, lead: number): any
 		up = if air then 0 else nil
 		local own = s.d - st.d - 4
 		local pull = 3.4
-		st.v += ((lead - own) * -pull * pull - 2 * pull * (st.v - s.v)) * dt * ease((g - st.last) / 0.3)
+		st.v += ((lead - own) * -pull * pull - 2 * pull * (st.v - s.v)) * dt * ease((g - st.hit) / 0.3)
 		st.d += max(st.v, 0.25 * s.v) * dt
-		if st.T >= 2 and math.abs(lead - own) < 2 or g > st.last + 3 then
+		if st.T >= 2 and math.abs(lead - own) < 2 or g > st.hit + 3 then
 			Chase.stop()
 		end
 	end
 	st.air, st.up = air, up
-	if g < st.last then
+	if st.lamp and now then
+		local h = st.rig.height
+		local heart = Chase.heart(st.rig, 0.4)
+		st.lamp.Position = heart + ((workspace.CurrentCamera :: Camera).CFrame.Position - heart).Unit * h * 0.7 + Vector3.yAxis * h * 0.55
+		;(st.lamp:FindFirstChildOfClass("PointLight") :: PointLight).Brightness = 6 * ease((g - st.come) / 0.3) * (1 - ease((st.T - 1.3) / 0.6))
+	end
+	if g < st.hit then
 		st.v = if air then st.along else (st.d - was) / max(dt, 1e-3)
 	end
 	Chase.marks(st)
@@ -477,11 +489,8 @@ function Chase.marks(st: State)
 			st.party:bump(if Guard.x > 0 then -1 else 1, 0.42 * way.heavy * clamp(1.3 - Guard.lead / 120, 0.35, 1))
 		end
 	end
-	if st.last > st.hit and once(st, "again", st.last) then
-		slam(0.7)
-	end
-	if st.g > st.last and st.g < st.last + 0.35 and not st.did["trail" .. math.floor((st.g - st.last) / 0.06)] then
-		st.did["trail" .. math.floor((st.g - st.last) / 0.06)] = true
+	if st.g > st.hit and st.g < st.hit + 0.35 and not st.did["trail" .. math.floor((st.g - st.hit) / 0.06)] then
+		st.did["trail" .. math.floor((st.g - st.hit) / 0.06)] = true
 		for side = -1, 1, 2 do
 			Fx.burst(at(st.d + 0.05 * st.v, side * wide, 0.6) * A(0.5, 0, -0.4 * side), 7, { color = white, color2 = tint, size = 7, life = 0.7, speed = 36, spread = 18, smoke = true, gravity = 34 })
 		end
@@ -522,20 +531,17 @@ function Chase.start(hill: Hills.Hill, s: Sim.State, party: any)
 		end
 	end
 	local d1 = hill.land + 0.93 * speed * (hit - Hills.FLY) - 4 - lead
-	local last = hit
 	local along = (d1 - rim) / (hit - go + PUSH / 2)
-	if way.hop then
-		last = hit + 2 * way.hop / pull
-		table.insert(arcs, { at = hit, y = ground(d1), v = way.hop, g = pull })
-		-- Скат под ним ещё идёт вниз: касается там, где дорога.
-		for _ = 1, 4 do
-			local fall = ground(d1) - ground(d1 + along * (last - hit))
-			last = hit + (way.hop + sqrt(way.hop ^ 2 + 2 * pull * fall)) / pull
-		end
-	end
-	now = { way = way, rig = rig, hill = hill, party = party, g = -2, T = -2, from = s.d, d0 = d0, speed = speed, rim = rim, come = come, go = go, hit = hit, last = last, along = along, arcs = arcs, d = d0, v = s.v, air = false, long = {}, lead = lead, pull = pull, did = {} }
+	now = { way = way, rig = rig, hill = hill, party = party, g = -2, T = -2, from = s.d, d0 = d0, speed = speed, rim = rim, come = come, go = go, hit = hit, along = along, arcs = arcs, d = d0, v = s.v, air = false, long = {}, lead = lead, pull = pull, did = {} }
 	for _, l in if rig.anim.b then rig.anim.b.legs else {} do
 		(now :: State).long[l.name] = l.len
+	end
+	if way.lamp then
+		local lamp = Make.part(V3(1, 1, 1), CFrame.new(0, 0, 0), way.lamp, Rig.root)
+		lamp.Name, lamp.Transparency, lamp.CastShadow = "ChaseLamp", 1, false
+		local light = Instance.new("PointLight")
+		light.Color, light.Range, light.Brightness, light.Parent = way.lamp, 60, 0, lamp
+		;(now :: State).lamp = lamp
 	end
 	Guard.act = step
 end
@@ -544,6 +550,9 @@ function Chase.stop()
 	now = nil
 	Guard.act = nil
 	if st then
+		if st.lamp then
+			st.lamp:Destroy()
+		end
 		local anim = st.rig.anim :: any
 		anim.move, anim.extra, anim.limbs, anim.strike, anim.ease, anim.slew = nil, nil, nil, nil, nil, nil
 		for _, node: any in st.rig.nodes do
