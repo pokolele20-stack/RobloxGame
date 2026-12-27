@@ -378,7 +378,7 @@ local function stage(o: Scene, s: Sim.State)
 		return Act.mass(role, q, w) + V3(0, 1.4 * cos(Act.track(role.pitch, q)), 0)
 	end
 	local seen = { eyes(new), eyes(old) }
-	local k, slow = ease(o.t / 0.48), ease(o.t / 0.5) -- руки догоняют позже ног и тела
+	local k, slow = ease(o.t / 0.42), ease(o.t / 0.46) -- руки догоняют позже ног и тела
 	for i, b in { old, new } do
 		w.sight.mate = seen[i]
 		local f = Act.pose(b.role :: Act.Role, b.skel :: Act.Skel, q, w)

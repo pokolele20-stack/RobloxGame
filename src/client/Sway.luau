@@ -121,8 +121,11 @@ function Sway.driver(r: DuelRider.Rider, b: Body, dt: number, s: Sled, party: an
 			p[name] = (p[name] or DuelRider.SIT[name]) + near * f[i + 2]
 		end
 	end
+	-- Поймали: сцена хранителя ведёт каюра от общего места, посадка своих саней плавно уходит.
+	party.own = if m.at then (party.own or 1) * exp(-14 * dt) else 1
+	local own: number = party.own
 	local roll = clamp(a, -0.5, 0.5) - 0.16 * back * (m.side or 1)
-	DuelRider.sit(r, dt, party:seatFrame() * (m.at or CFrame.identity) * CFrame.new(0, f[1] - 0.4 - low, f[2] - 1.5 - 0.4 * m.hug) * A(0, 0, roll), p, wave)
+	DuelRider.sit(r, dt, party:seatFrame() * (m.at or CFrame.identity) * CFrame.new(0, own * f[1] - 0.4 - low, own * f[2] - 1.5 - 0.4 * m.hug) * A(0, 0, roll), p, wave)
 end
 
 -- Сам игрок в санях не виден: вместо него дублёр, которого можно согнуть как угодно. Соседи видят настоящего.

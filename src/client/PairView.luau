@@ -693,7 +693,8 @@ local function pose(dt: number, s: Sim.State, party: any, phase: string)
 		v += ((g - a) * 13 * 13 - v * 13 * 1.35) * h
 		speed[i], at[i] = v, a + v * h
 	end
-	local seat = party:hindFrame()
+	local own: number = 1 - (party.own or 1) -- ловит хранитель: см. Sway.driver
+	local seat = party:hindFrame() * CFrame.new(0, -own * party.fit.pal[1], -own * party.fit.pal[2])
 	local f = film
 	if f and Film.pal(f, d, party, at) then
 		yLag, facing, turnV = seat.Position.Y, 0, 0
