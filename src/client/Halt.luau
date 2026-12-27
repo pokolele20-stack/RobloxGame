@@ -583,7 +583,7 @@ function Halt.hold(h: any, dt: number, t: number, d: number, x: number, party: a
 	local grab = clamp((t - TOUCH + 0.12) / 0.19, 0, 1)
 	h.pull = h.pull or { [-1] = 0, [1] = 0 }
 	if grab > 0 and kit.arms then
-		local near = 11.45 - 0.95 * hill(t, TOUCH, 0.53, 0.78, 0.98) -- рывок сильнее всего
+		local near = 11.2 - 0.95 * hill(t, TOUCH, 0.53, 0.78, 0.98) -- рывок сильнее всего
 		local function home(name: string): Vector3
 			return rig.nodes[rig.index[name]].home
 		end
@@ -605,7 +605,7 @@ function Halt.hold(h: any, dt: number, t: number, d: number, x: number, party: a
 		end
 	end
 	if kit.limbs then -- лапы держат сани: тело идёт за ними, а не лапа отрывается
-		for _ = 1, 5 do
+		for _ = 1, 7 do
 			local _, held = (kit.limbs :: any)(h, t, n, base * CF(n.p * K) * turn)
 			local bites: any, slack: any = {}, {} -- slack: зубы ещё в пути, тело подтягивается постепенно
 			if kit.teeth then

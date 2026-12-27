@@ -11,7 +11,7 @@ local sin, pi, abs, clamp, max, min, noise = math.sin, math.pi, math.abs, math.c
 
 return function(T: any): any
 	local TOUCH, STOP, ease, hill, v3, at, ring = T.TOUCH, T.STOP, T.ease, T.hill, T.v3, T.at, T.ring
-	local SNAP, FAR, ROPE, FACE = 0.6, 0.87, STOP + 0.5, STOP + 0.3 -- дальняя щёлкнула мимо, взяла борт, взяла верёвку; средняя у лица
+	local SNAP, FAR, ROPE, FACE = 0.6, 0.96, STOP + 0.5, STOP + 0.3 -- дальняя щёлкнула мимо, взяла борт, взяла верёвку; средняя у лица
 	local SLAP = { A = 0.78, N = 0.88, F = 0.97 } -- хвосты
 	-- Лапы: когда легла после прыжка, когда после остановки переступила ближе.
 	local LAND = { FN = 0.5, FF = 0.54, BN = 0.6, BF = 0.64 }
@@ -274,7 +274,7 @@ return function(T: any): any
 			local x, y, z = at(if role == "N" then { { 0, 3.2, 2.6, -1.4 }, { 0.15, 3.6, 3, 0.8 }, { 0.3, 3.4, 3.4, 1 }, { TOUCH, 3, 1, -2.4 } }
 				else { { 0, 3.2, 2.6, -1.4 }, { 0.18, 3.6, 3, 0.6 }, { 0.38, 3.2, 3.6, 0.8 }, { 0.5, 3, 3.6, 0.4 }, { SNAP, 1.6, 0.6, -4.2 }, { 0.72, 3.4, 2.6, -0.6 }, { FAR, 3, 0.4, -2.6 } }, t)
 			out = head(root + (V3(side * x, y, z) + sway) * K, V3(-side * 0.25, if t < 0.34 then 0 else -0.45, -1), V3(0, 1, 0.3), V3(side * 0.8, 1, 0.6))
-			local u = clamp((t - hit + (if role == "N" then 0.26 else 0.25)) / (if role == "N" then 0.19 else 0.17), 0, 1) ^ 1.1
+			local u = clamp((t - hit + (if role == "N" then 0.26 else 0.3)) / (if role == "N" then 0.19 else 0.24), 0, 1) ^ 1.1
 			if u > 0 then
 				-- Борт в зубах. Мотает головой вокруг прикуса.
 				local w = n.shake * (if role == "N" then 1 else -0.8)

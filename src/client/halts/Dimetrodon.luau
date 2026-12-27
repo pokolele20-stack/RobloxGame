@@ -225,7 +225,7 @@ return function(T: any): any
 		if u > 0 then
 			-- Верх кормы в зубах: верхняя челюсть внутри, нижняя снаружи. Голова ходит вокруг прикуса.
 			local free = hill(t, DROP - 0.07, DROP + 0.03, DROP + 0.12, DROP + 0.34) -- разжал зубы, сани упали, взял снова
-			local bite = V3(0, h.edge[2] + 1 + 7 * (1 - ease((t - TOUCH + 0.14) / 0.15)) + 2.6 * free, h.edge[1] + 0.1) -- сверху
+			local bite = V3(0, h.edge[2] + 1 + 0.6 * hill(t, TOUCH - 0.02, TOUCH + 0.04, 0.66, 0.85) + 7 * (1 - ease((t - TOUCH + 0.14) / 0.15)) + 2.6 * free, h.edge[1] + 0.1) -- сверху
 			local lift = max(0, -sin(n.pitch))
 			local dir = V3(-0.42 * n.wag * m, -0.5 + 0.35 * lift + 0.45 * (1 - ease((t - TOUCH + 0.04) / 0.2)), -1).Unit
 			local hold = head(bite - dir * h.long, dir, V3(0.55 * n.twist, 1, 0.2))
