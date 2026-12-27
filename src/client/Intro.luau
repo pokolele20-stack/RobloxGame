@@ -8,6 +8,7 @@ local Double = require(script.Parent.Double)
 local Camp = require(script.Parent.CampView)
 local TrackView = require(script.Parent.TrackView)
 local Fx = require(script.Parent.Fx)
+local Sound = require(script.Parent.Sound)
 local Ui = require(script.Parent.Ui)
 local L = require(script.Parent.L10n)
 local Kit = require(script.Parent.IntroKit)
@@ -66,6 +67,11 @@ local GRAB_CAM: { Key } = {
 	{ t = 4.4, p = V3(-14, 5.4, -12.4), l = V3(0.6, 9.4, 2.4), f = 58, r = 0 },
 	{ t = 5.7, p = V3(-15.2, 5.6, -13.5), l = V3(0.6, 9.4, 2.4), f = 58, r = 0 },
 }
+local GRAB_CUES: { Cue } = {
+	{ 0.05, "ride", 1, 0.7 }, { 0.15, "bo_gallop", 1.15, 0.7, 0.4 }, { 0.6, "bo_gallop", 1.15, 0.8, 0.5 }, { 1.05, "bo_gallop", 1.1, 0.9, 0.6 }, { 1.5, "bo_gallop", 1.05, 1, 0.8 }, { 1.95, "roar", 0.9, 1, 0.6 },
+	{ 2.05, "bo_fly", 0.8, 1 }, { 2.75, "crash", 0.55, 0.7, 0.8 }, { 3, "peep", 0.75, 0.8 }, { 3.3, "bo_breath", 0.6, 1 }, { 4.05, "bo_growl", 0.6, 0.5 },
+}
+local BACK_CUES: { Cue } = { { 0.05, "rewind", 1, 1 } }
 -- 2. Отмотка. Та же история назад, до спящего йети.
 local BACK = { { 0, 0, 0 }, { 0.3, -0.2, -1.5 }, { 0.8, -2.2, -5.5 }, { 1.4, -6, -7 }, { 2.1, -12, -8.5 }, { 2.7, Story.FROM, 0 } }
 local L0 = Den.LAIR
@@ -82,6 +88,24 @@ local function shown(root: CFrame, keys: { Key }, at: number, hand: number)
 	film(keys, at, Story.base(Intro.q), root, hand)
 	local cam = Env.camera()
 	Den.light(ease((L0:PointToObjectSpace(cam.CFrame.Position).Z + 16) / 14) * (if (L0:PointToObjectSpace(cam.CFrame.Position) * V3(1, 1, 0)).Magnitude < 40 then 1 else 0))
+end
+-- Звуки и удары сцены: { когда, имя, тон, громкость, тряска }. Играют, когда часы сцены проходят через них.
+type Cue = { any }
+local heard: { [any]: number } = {}
+local function cues(list: { Cue }, at: number)
+	local was = heard[list] or -1e9
+	heard[list] = at
+	if at - was > 0.5 and was > -1e8 or was > at then
+		return -- перескочили при пропуске
+	end
+	for _, c in list do
+		if c[1] > was and c[1] <= at and at - c[1] < 0.3 then
+			Sound.play(c[2], c[3], c[4])
+			if c[5] then
+				Fx.shake(c[5])
+			end
+		end
+	end
 end
 local function say(text: string?)
 	gui.words.Text = text or ""
@@ -194,9 +218,23 @@ end
 local STIRS, PACE = { 3.4, 7.2, 11 }, 3.5
 local h: any = nil -- состояние кражи для IntroHeist
 local v, idle, seen, caught, wait, leave = 0, 0, 0, 0, 0, 0
+local SWAP_CUES: { Cue } = {
+	{ 0.75, "creak", 1.5, 0.35 }, { 1.2, "creak", 1.2, 0.4 }, { 1.55, "creak", 1.35, 0.45 }, { Heist.POP, "boing", 1.2, 0.6 }, { 2.15, "peep", 1.1, 0.35 }, { 2.35, "sniff", 0.8, 0.5 }, { 2.95, "step", 0.8, 0.4 }, { 3.2, "step", 0.9, 0.4 },
+	{ Heist.KICK, "snow_kick", 1, 0.6 }, { Heist.CATCH, "snow_hit", 0.8, 0.7, 0.15 }, { 4.8, "bo_hum", 1.1, 0.6 },
+}
+local LEAVE_CUES: { Cue } = { { 1.5, "peep", 1, 0.7 }, { 1.4 + 0.92, "ice", 1.1, 0.7, 0.1 }, { 1.4 + 1.25, "ice", 1.4, 0.35 } }
+local snored, stepped = 0, 0
 local HUSH, FALLS = 3.3, 1.4 -- уходит, оборачивается, палец к губам; FALLS: срывается сосулька
 local function sneak(at: number, dt: number): boolean
 	h.b += dt
+	if h.calm > 0.5 and h.b > snored and not h.stir then -- храпит в такт груди
+		snored = h.b + 3.4
+		Sound.play("snore", 1, 0.55)
+	end
+	if math.floor(h.s / 1.3) ~= stepped then
+		stepped = math.floor(h.s / 1.3)
+		Sound.play("step", 1.5, 0.3)
+	end
 	h.stir, h.frost, h.thaw, h.still = nil, 0, 0, math.max(0, (h.still or 0) - dt * 3)
 	if h.w <= 0 and h.s < Heist.NEAR - 0.02 then
 		idle = if Intro.hold then 0 else idle + dt
@@ -211,6 +249,7 @@ local function sneak(at: number, dt: number): boolean
 			end
 			if caught == 0 and go and wait > Heist.TELL + 0.22 and wait < Heist.CALM then
 				caught = 0.001
+				Sound.play("snow_man", 1, 0.8)
 			end
 			if caught > 0 then
 				caught += dt
@@ -222,6 +261,9 @@ local function sneak(at: number, dt: number): boolean
 			end
 		else
 			if caught > 0 then
+				if caught < 1.9 then
+					Sound.play("snow_shake", 1, 0.8)
+				end
 				caught = math.max(caught, 1.9) + dt
 				h.thaw = caught - 1.9
 				h.frost = 1 - ease((caught - 1.9) / 0.25)
@@ -233,6 +275,7 @@ local function sneak(at: number, dt: number): boolean
 			if seen < #STIRS and h.s > STIRS[seen + 1] then
 				seen += 1
 				wait = 0
+				Sound.play(if seen == 3 then "sniff" elseif seen == 2 then "creak" else "bo_breath", 0.9, 0.6)
 			end
 		end
 		v += math.clamp((if go then math.min(PACE, 0.5 + 4 * (Heist.NEAR - h.s)) else 0) - v, -dt * 16, dt * 9)
@@ -246,10 +289,12 @@ local function sneak(at: number, dt: number): boolean
 		wait += dt
 		if h.w > 0 or pressed or wait > 2.6 or Intro.auto then
 			h.w = math.min(h.w + dt, Heist.SWAP)
+			cues(SWAP_CUES, h.w)
 			h.s = if h.w < Heist.POP then Heist.NEAR else Heist.POPPED
 		end
 	else
 		leave += dt
+		cues(LEAVE_CUES, leave)
 		h.s = Heist.POPPED + (Heist.STEAL - Heist.POPPED) * ease(leave / 2)
 		h.face = math.clamp((leave - 0.9) / 0.95, 0, 1) - math.clamp((leave - HUSH + 0.9) / 0.88, 0, 1)
 		h.l = h.face
@@ -288,6 +333,34 @@ local WAKE_CAM: { Key } = {
 	{ t = 4, p = L0 * V3(-15.4, 4, -3), l = L0 * V3(-4.4, 9, 24), f = 64, on = "world" },
 	{ t = 4.85, p = L0 * V3(-15.2, 4, -5.4), l = L0 * V3(-4, 9, 24), f = 64, on = "world" },
 }
+local WAKE_CUES: { Cue } = {
+	{ 0.05, "drip", 0.8, 0.4 }, { 0.62, "drip", 1, 1 }, { 1.45, "bo_hum", 1.3, 0.7 }, { 1.95, "splat", 1.1, 0.5 }, { 3.02, "bo_breath", 0.8, 0.8 }, { 3.42, "roar", 0.8, 1, 2.6 }, { 3.5, "bo_hit", 0.8, 0.7 }, { 4, "roar", 0.62, 0.8, 1.6 },
+}
+-- Название вбивает рёвом: буквы летят на экран и дрожат, пока он ревёт.
+local TITLE, HIT = "Race a Yeti", 3.46
+local function title(at: number) -- at: секунды от начала пробуждения
+	local on = at > HIT and at < HIT + 2.1
+	if on and not gui.title then
+		gui.title = Ui.title(gui.frame, TITLE, UDim2.fromScale(0.5, 0.8), 94, V2(0.5, 0.5))
+		for i, letter in gui.title:GetChildren() do
+			if letter:IsA("TextLabel") then
+				letter.TextColor3 = if i > 7 then Ui.C.yellow else Ui.WHITE
+			end
+		end
+		gui.big = Ui.scale(gui.title)
+	elseif not on and gui.title then
+		gui.title:Destroy()
+		gui.title = nil
+	end
+	if on then
+		local u, off = math.min((at - HIT) / 0.16, 1), ease((at - HIT - 1.75) / 0.3)
+		local fit = math.min(1.5, gui.frame.AbsoluteSize.X / Ui.wide(TITLE, 94) * 0.8)
+		gui.big.Scale = fit * (3.4 - 2.4 * u * u + 0.12 * math.sin(math.min((at - HIT - 0.16) * 22, 9.4)) * math.exp(-(at - HIT) * 5) * (if u < 1 then 0 else 1)) * (1 - 0.999 * off)
+		local shiver = math.exp(-(at - HIT) * 1.4) * 7
+		gui.title.Position = UDim2.new(0.5, math.sin(at * 83) * shiver, 0.8, math.sin(at * 97 + 2) * shiver)
+		gui.title.Rotation = math.sin(at * 71) * shiver * 0.18
+	end
+end
 -- 5. Бегство. От пещеры до саней.
 local FLEE = { { 0, -7.15, 1 }, { 4.15, -3, 1 } }
 local FLEE_CAM: { Key } = {
@@ -301,6 +374,12 @@ local FLEE_CAM: { Key } = {
 	{ t = 3.75, p = V3(-17, 4, -207), l = V3(4, 7, -190), f = 64, on = "world" },
 	{ t = 4.15, p = V3(-15.5, 3.4, -222), l = V3(3, 6, -194), f = 64, on = "world" },
 }
+local FLEE_CUES: { Cue } = {
+	{ 0.15, "step", 1.4, 0.7 }, { 0.32, "step", 1.4, 0.7 }, { 0.48, "step", 1.4, 0.7 }, { 0.62, "snow_throw", 0.9, 0.7 }, { 0.92, "snow_kick", 0.9, 0.8 }, { 1.0, "ride", 1.3, 0.8 }, { 1.5, "bo_gallop", 1, 0.8, 0.6 }, { 1.78, "smash", 0.6, 1, 2.4 }, { 1.84, "bo_hit", 1, 0.8 },
+	{ 2.4, "snow_kick", 1, 0.8 }, { 2.42, "boing", 0.9, 0.6 }, { 2.95, "roar", 0.95, 0.8, 0.8 }, { 3.25, "land", 1, 0.9, 0.5 }, { 3.55, "boost", 0.9, 0.9 },
+}
+local AGAIN_CUES: { Cue } = { { 0.1, "bo_gallop", 1.1, 0.7, 0.5 }, { 0.55, "bo_gallop", 1.1, 0.9, 0.6 }, { 1, "bo_gallop", 1.05, 1, 0.8 }, { 1.45, "bo_gallop", 1, 1, 1 }, { 2.1, "roar", 0.9, 1, 0.6 }, { 2.3, "bo_fly", 0.8, 1 }, { 3.02, "crash", 0.55, 0.7, 0.6 }, { 3.4, "bo_breath", 0.6, 0.9 } }
+local DODGE_CUES: { Cue } = { { 0, "lane", 1, 1 }, { 0.02, "nitro", 1, 0.9, 0.4 }, { 0.12, "peep", 1.1, 0.8 }, { 0.4, "bo_hit", 0.9, 1, 2.6 }, { 0.44, "snow_out", 0.8, 1 }, { 0.9, "snow_shake", 0.7, 0.9 }, { 1.45, "roar", 0.95, 0.8 } }
 -- 6. Снова хватка. Время вязнет и ждёт, куда свернёт игрок; не нажал, сани уходят сами.
 local AGAIN = { { 0, -3, 1 }, { 1.5, -1.5, 1.05 }, { 2.5, -0.45, 0.8 }, { 3.1, -0.17, 0.12 }, { 5.6, -0.03, 0.02 } }
 local WAITS = 5.4
@@ -344,6 +423,7 @@ local function again(at: number, dt: number): boolean
 	local d = dodge
 	if not d then
 		Intro.q = Kit.clock(AGAIN, at)
+		cues(AGAIN_CUES, at)
 		if at < 2.6 then
 			turned = 0
 		end
@@ -369,6 +449,7 @@ local function again(at: number, dt: number): boolean
 	Intro.q = math.min(d.q + (if since < 0.4 then 0.25 * since + 0.75 * since * since / 0.8 else 0.25 * since + 0.75 * (since - 0.2)), DODGE)
 	Story.show(cast, Intro.q)
 	local q = Intro.q
+	cues(DODGE_CUES, q)
 	local side = Story.side
 	local p1, l1 = chase(q)
 	local eye, aim = d.from.Position, d.from.Position + d.from.LookVector * 20
@@ -388,6 +469,7 @@ local SCENES: { Scene } = {
 		time = 5.7,
 		play = function(at)
 			Intro.q = Kit.clock(GRAB, at)
+			cues(GRAB_CUES, at)
 			shown(Story.show(cast, Intro.q), GRAB_CAM, at, if at < 4.3 then 1 else 0.4)
 			say(if at > 4.45 then L.t("intro_explain") else nil)
 			return false
@@ -397,6 +479,7 @@ local SCENES: { Scene } = {
 		time = 2.75,
 		play = function(at)
 			Intro.q = Kit.clock(BACK, at)
+			cues(BACK_CUES, at)
 			shown(Story.show(cast, Intro.q), BACK_CAM, at, 0.4)
 			say(nil)
 			return false
@@ -406,6 +489,7 @@ local SCENES: { Scene } = {
 		enter = function()
 			h = { s = 0, w = 0, l = 0, b = Story.FROM, calm = 1 }
 			v, idle, seen, caught, wait, leave = 0, 0, 0, 0, 100, 0
+			snored, stepped = Story.FROM, 0
 		end,
 		play = function(at, dt)
 			local done = sneak(at, dt)
@@ -436,6 +520,8 @@ local SCENES: { Scene } = {
 		time = 4.85,
 		play = function(at)
 			Intro.q = Kit.clock(WAKE, at)
+			cues(WAKE_CUES, at)
+			title(at)
 			shown(Story.show(cast, Intro.q), WAKE_CAM, at, 1)
 			say(nil)
 			return false
@@ -445,6 +531,8 @@ local SCENES: { Scene } = {
 		time = 4.15,
 		play = function(at)
 			Intro.q = Kit.clock(FLEE, at)
+			cues(FLEE_CUES, at)
+			title(at + 4.85)
 			shown(Story.show(cast, Intro.q), FLEE_CAM, at, 1)
 			return false
 		end,
@@ -493,12 +581,14 @@ local function step(to: number)
 	now = to
 	ask(nil)
 	say(nil)
+	table.clear(heard)
 	local enter = SCENES[to].enter
 	if enter then
 		enter()
 	end
 end
 function Intro.jump(to: number) -- для съёмки и проверок
+	title(0)
 	step(to)
 	t = 0
 end
@@ -506,6 +596,7 @@ end
 function Intro.skip()
 	if now < #SCENES then
 		h = h or { s = 0, w = 0, l = 0, b = 0, calm = 1 }
+		title(0)
 		step(#SCENES)
 		t = 2.3
 	elseif not dodge then
@@ -571,6 +662,8 @@ function Intro.update(dt: number)
 		t = 0
 		step(now + 1)
 	end
+	local cam = Env.camera()
+	cam.CFrame *= Fx.shakeOffset(dt)
 	TrackView.update(math.max(0, Story.d(Intro.q)), clock, dt)
 end
 function Intro.at(): (number, number, any)
