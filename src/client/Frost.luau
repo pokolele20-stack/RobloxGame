@@ -33,7 +33,7 @@ local LEDGE: { [string]: { number } } = {
 }
 
 -- Один сугроб. g: сколько намело, own: быстрее или медленнее соседей, seen: при каком g его ставили последний раз, off: сколько ему осталось съезжать, way: куда.
-type Pile = { part: MeshPart, place: string, kind: string, scale: Vector3, g: number, own: number, seen: number, max: number, weld: Weld?, at: CFrame, pet: any?, bone: string?, late: number, off: number, way: Vector3 }
+type Pile = { part: MeshPart, src: { part: MeshPart, size: Vector3, mid: Vector3 }, place: string, kind: string, scale: Vector3, g: number, own: number, seen: number, max: number, weld: Weld?, at: CFrame, pose: CFrame, pet: any?, bone: string?, late: number, off: number, way: Vector3 }
 type Bit = { part: BasePart, at: Vector3, v: Vector3, spin: Vector3, turn: CFrame, t: number }
 
 local Frost = { on = false }
@@ -61,8 +61,16 @@ local function ease(u: number): number
 	return u * u * (3 - 2 * u)
 end
 
-local function source(id: string): MeshPart
-	return (Models:FindFirstChild(id) :: any):FindFirstChildWhichIsA("MeshPart") :: MeshPart
+local sources: { [string]: { part: MeshPart, size: Vector3, mid: Vector3 } } = {}
+local function source(kind: string, place: string): { part: MeshPart, size: Vector3, mid: Vector3 }
+	local id = `fr{kind}_{place}`
+	local s = sources[id]
+	if not s then
+		local part = (Models:FindFirstChild(id) :: any):FindFirstChildWhichIsA("MeshPart") :: MeshPart
+		s = { part = part, size = part.Size, mid = part.Position }
+		sources[id] = s
+	end
+	return s
 end
 local function piece(id: string, parent: Instance): MeshPart
 	local part = Rig.static(id, nil, AWAY, nil, parent):FindFirstChildWhichIsA("MeshPart") :: MeshPart
@@ -79,32 +87,32 @@ end
 local function sit(p: Pile): CFrame
 	local k = grown(p)
 	local slide = if p.off > 0 then 1 - p.off / SLIDE else 0
-	local src = source(`fr{p.kind}_{p.place}`)
-	return p.at * CFrame.new(p.way * slide * slide) * CFrame.new(src.Position * k - V3(0, 0.12 * (1 - p.g) * p.scale.Y + 0.5 * slide * slide, 0))
+	return p.at * CFrame.new(p.way * slide * slide) * CFrame.new(p.src.mid * k - V3(0, 0.12 * (1 - p.g) * p.scale.Y + 0.5 * slide * slide, 0))
 end
 local function refresh(p: Pile, force: boolean?)
 	if force or p.off > 0 or math.abs(p.g - p.seen) > 0.03 then
 		p.seen = p.g
-		p.part.Size = source(`fr{p.kind}_{p.place}`).Size * grown(p)
+		p.part.Size = p.src.size * grown(p)
 		p.part.Transparency = if p.g < 0.04 then 1 else 0
+		p.pose = sit(p)
 		if p.weld then
-			(p.weld :: Weld).C0 = sit(p)
+			(p.weld :: Weld).C0 = p.pose
 		end
 	end
 end
 -- Сменилась погода: на том же месте копится другое.
 local function dress(p: Pile, kind: string)
 	p.kind = kind
-	local s = source(`fr{kind}_{p.place}`)
-	p.part:ApplyMesh(s)
-	p.part.TextureID = s.TextureID
+	p.src = source(kind, p.place)
+	p.part:ApplyMesh(p.src.part)
+	p.part.TextureID = p.src.part.TextureID
 	local model = p.part.Parent :: Model
 	model.Name = `fr{kind}_{p.place}`
 	refresh(p, true)
 end
 local function heap(place: string, parent: Instance, scale: Vector3, at: CFrame, own: number, late: number): Pile
 	local kind = WHAT[World.sky()] or "s"
-	local p: Pile = { part = piece(`fr{kind}_{place}`, parent), place = place, kind = kind, scale = scale, g = 0, own = own, seen = -1, max = 1, at = at, late = late, off = 0, way = Vector3.zero }
+	local p: Pile = { part = piece(`fr{kind}_{place}`, parent), place = place, kind = kind, src = source(kind, place), scale = scale, g = 0, own = own, seen = -1, max = 1, at = at, pose = at, late = late, off = 0, way = Vector3.zero }
 	table.insert(piles, p)
 	return p
 end
@@ -414,9 +422,9 @@ function Frost.update(dt: number, s: any, party: any, driver: any?, friend: any?
 		end
 		refresh(p)
 		if p.pet then
-			put(p.part, if p.g < 0.04 then AWAY else p.pet.rig:node(p.bone :: string) * sit(p))
+			put(p.part, if p.g < 0.04 then AWAY else p.pet.rig:node(p.bone :: string) * p.pose)
 		elseif not p.weld then
-			put(p.part, if p.g < 0.04 then AWAY else frame * sit(p))
+			put(p.part, if p.g < 0.04 then AWAY else frame * p.pose)
 		end
 	end
 

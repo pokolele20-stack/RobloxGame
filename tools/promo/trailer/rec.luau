@@ -13,10 +13,11 @@ do
 	MakeRec.emitter = function(parent, o)
 		if o.rate then return old(parent, o) end
 		return { Emit = function(e, count)
-			if e.Color then -- перекрашен после создания (Soil)
-				local k, z = e.Color.Keypoints, e.Size.Keypoints
-				o = table.clone(o) o.color, o.color2, o.size, o.smoke, o.glow = tint(e.Color), k[#k].Value, z[1].Value, string.find(e.Texture, "smoke") ~= nil, e.LightEmission
-			end
+			o = table.clone(o) -- перекрашен после создания (Soil, Frost)
+			if e.Color then local k = e.Color.Keypoints o.color, o.color2 = tint(e.Color), k[#k].Value end
+			if e.Size then o.size = e.Size.Keypoints[1].Value end
+			if e.Texture then o.smoke = string.find(e.Texture, "smoke") ~= nil end
+			if e.LightEmission then o.glow = e.LightEmission end
 			local at, up = parent.Position, parent.CFrame.UpVector -- up: куда бьёт струя
 			table.insert(bursts, { r3(at.X), r3(at.Y), r3(at.Z), count, o.color:ToHex(), (o.color2 or o.color):ToHex(), r3(o.size), r3(o.life), r3(o.speed), o.spread or 180, o.gravity or 0, o.drag or 0, o.glow or (if o.smoke then 0.1 else 0.8), if o.smoke then 1 else 0, r3(up.X), r3(up.Y), r3(up.Z) })
 		end }

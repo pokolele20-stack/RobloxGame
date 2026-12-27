@@ -23,12 +23,14 @@ def more(K, S):
                 for _ in range(11 if i == 0 else 5): t, k = r.uniform(0, TAU), r.uniform(.25, .95); tent(m, x + a * k * math.cos(t), y + b * k * math.sin(t), r.uniform(.05, .09), r.uniform(.14, .3), ('Pale', 'Snow', 'Ice'), r.uniform(0, 120), (.1 * math.cos(t), .1 * math.sin(t)))
             bend(m, 0, *CURVE.get(place, (0, 0)))
         def gold(m, spots=spots, place=place):
-            r = np.random.default_rng(6)
+            r = np.random.default_rng(6) # россыпь монет внахлёст: рыжий край, золотая середина
             for i, (x, y, a, b, h) in enumerate(spots):
-                m.puff((x, y, 0), (a * .9, b * .9, h * .42), ['Fish', 'Gold'], 8, border=(1,), low=-.2, n=2, wob=.12, seed=7 + i)
-                for _ in range(3 if i == 0 else 1):
-                    t, k, q, c = r.uniform(0, TAU), r.uniform(.2, .7), r.uniform(0, 1), .15; o = A(x + a * k * math.cos(t), y + b * k * math.sin(t), h * .42 * (1 - k * k * .6) + .03); u = unit(A(math.cos(t), math.sin(t), .5 - q)); v = unit(np.cross(A(.2, .1, 1), u)); R = [o + (u * math.cos(e) + v * math.sin(e)) * c for e in np.linspace(0, TAU, 9)[:-1]]
-                    m.t += [[('Gold', 'GlowWarm')[0] if j % 2 else 'Fish', f, [{'Body': 1.0}] * 3, 'coin'] for j in range(1, 7) for f in (np.array([R[0], R[j], R[j + 1]]), np.array([R[0], R[j + 1], R[j]]))]
+                for q in range(13 if i == 0 else 6):
+                    t, k = r.uniform(0, TAU), ((q + .5) / (13 if i == 0 else 6)) ** .5 * .92; o = A(x + a * k * math.cos(t + q * 2.4), y + b * k * math.sin(t + q * 2.4), .04 + h * .3 * (1 - k * k) + r.uniform(0, .05))
+                    up = unit(A(r.uniform(-.4, .4), r.uniform(-.4, .4), 1)); u = unit(np.cross(A(0, 1, .1), up)); v = np.cross(up, u)
+                    for c, z, col in ((.19, 0, 'Fish'), (.14, .012, 'Gold')):
+                        R = [o + up * z + (u * math.cos(e) + v * math.sin(e)) * c for e in np.linspace(0, TAU, 8)[:-1]]
+                        m.t += [[col, np.array([R[0], R[n], R[n + 1]]), [{'Body': 1.0}] * 3, 'coin'] for n in range(1, 6)]
             bend(m, 0, *CURVE.get(place, (0, 0)))
         def bits(m, spots=spots, place=place):
             r = np.random.default_rng(8); C = ('Red', 'Gold', 'Ice', 'FirL', 'Fish', 'Snow')

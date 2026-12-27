@@ -6,6 +6,7 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 local Hills = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Hills"))
 local Balance = require(ReplicatedStorage.Shared.Balance)
+local Track = require(ReplicatedStorage.Shared.Track)
 local Zones = require(ReplicatedStorage.Shared.Zones)
 local Rig = require(script.Parent.Rig)
 local Make = require(script.Parent.Make)
@@ -49,14 +50,15 @@ local SHAPES = { "rut", "skid", "grow", "taper", "tip", "dent", "paw", "hoof", "
 -- Запас деталей одного назначения, по кругу. at: место следа без поправки на лепку, size: как растянут, id: какая на детали сетка.
 type Pool = { parts: { BasePart }, id: { string }, at: { CFrame }, k: { Vector3 }, now: { Vector3 }, zone: { number }, t: { number }, head: number, tail: number, glow: { Part }?, heat: { number } }
 type Print = { p: Pool, i: number, at: Vector3, wide: number }
-type Foot = { rig: any, leg: any, wait: number, best: number, at: CFrame? }
+type Foot = { rig: any, leg: any, wait: number, best: number, at: Vector3?, look: Vector3 }
 -- w и bank: каким полоз начал живой кусок (0 узко, 1 с валом) и с какой стороны вал.
 -- fresh: первый кусок, перед ним лежит сход. old: последние куски, way: где полоз прошёл на самом деле, на один стык больше.
 type Back = { p: Pool, k: number, i: number, a: Vector3, b: Vector3, bank: number, moved: boolean }
-type Side = { x: number, n: number, on: boolean, from: Vector3, last: Vector3?, w: number, bank: number, fresh: boolean, tip: number?, old: { Back }, way: { Vector3 } }
+type Side = { x: number, n: number, on: boolean, from: Vector3, last: Vector3?, w: number, bank: number, fresh: boolean, tip: number?, old: { Back }, way: { Vector3 }, wiped: Vector3? }
 
 local Trace = { on = false, edge = math.huge } -- on: в этом заезде следы печатаются, edge: дальше дороги нет (пропасть первой погони)
 local pools: { [string]: Pool } = {}
+local LIVE: { [string]: Pool } = {} -- из них живые куски под полозьями
 local folder: Folder? = nil
 local clock, turn = 0, 0
 local long = LONG
@@ -86,6 +88,19 @@ local function source(id: string): Src
 		sources[id] = s
 	end
 	return s
+end
+-- Имена сеток собираются один раз: в кадре строки не склеиваются.
+local names: { [string]: { string } } = {}
+local function named(zone: number, shape: string): string
+	local list = names[shape]
+	if not list then
+		list = {}
+		for i = 1, #Zones.list do
+			list[i] = `tr{i}_{shape}`
+		end
+		names[shape] = list
+	end
+	return list[zone]
 end
 local function pool(key: string, id: string, count: number, hot: boolean?): Pool
 	local p: Pool = pools[key]
@@ -140,7 +155,7 @@ local function take(p: Pool, shape: string, zone: number): number
 		p.tail += 1
 	end
 	local k = (p.head - 1) % #p.parts + 1
-	dress(p, k, `tr{zone}_{shape}`)
+	dress(p, k, named(zone, shape))
 	p.at[k], p.t[k], p.zone[k] = AWAY, clock, zone
 	return k
 end
@@ -184,6 +199,10 @@ end
 
 -- Верх плиты под точкой. На горке плиты лежат по хорде, над обрывом дороги нет.
 local STEP = 10
+local function road(d: number): number -- высота дороги, как у Path.frame, но без поворота
+	local _, y = Track.curve(d + Path.fore, Path.flat)
+	return y
+end
 local function floor(at: Vector3): number?
 	local d = Path.START_Z - at.Z - Path.fore
 	if d > Trace.edge then
@@ -196,10 +215,10 @@ local function floor(at: Vector3): number?
 		end
 		local a = if d >= h.land then h.land else h.a
 		local i, u = math.modf((d - a) / STEP)
-		local low = Path.frame(a + i * STEP).Position.Y
-		return low + (Path.frame(a + (i + 1) * STEP).Position.Y - low) * u
+		local low = road(a + i * STEP)
+		return low + (road(a + (i + 1) * STEP) - low) * u
 	end
-	return Path.frame(d).Position.Y
+	return road(d)
 end
 local function onto(at: Vector3): Vector3?
 	local y = floor(at)
@@ -235,7 +254,7 @@ end
 -- Нога встала на дорогу. deep: упал с высоты, печатаются все ноги сразу.
 function Trace.step(rig: any, leg: any, deep: boolean?)
 	if Trace.on and leg then
-		table.insert(due, { rig = rig, leg = leg, wait = if deep then 0.14 else 0.1, best = 9 })
+		table.insert(due, { rig = rig, leg = leg, wait = if deep then 0.14 else 0.1, best = 9, look = Vector3.zAxis })
 	end
 end
 function Trace.stamp(rig: any)
@@ -259,9 +278,7 @@ local function print(foot: Foot): boolean
 	if ground then
 		local up = at.Y - ground.Y
 		if up < foot.best then
-			local look = bone.LookVector
-			local ahead = ground + V3(look.X, 0, look.Z).Unit
-			foot.best, foot.at = up, CFrame.lookAt(ground, onto(ahead) or ahead)
+			foot.best, foot.at, foot.look = up, ground, bone.LookVector
 			if up > TOUCH * big and foot.wait > 0 then
 				return false
 			end
@@ -269,14 +286,15 @@ local function print(foot: Foot): boolean
 	elseif foot.wait > 0 then
 		return false
 	end
-	local place = foot.at
-	if not place or foot.best > (if rig.anim.hunter then 0.22 * big else HIGH) then
+	local p0 = foot.at
+	if not p0 or foot.best > (if rig.anim.hunter then 0.22 * big else HIGH) then
 		return true
 	end
-	local p0 = place.Position
 	if math.abs(p0.X - Path.frame(Path.START_Z - p0.Z - Path.fore).Position.X) > Balance.TRACK_HALF - 1 then
 		return true -- бордюр и обочина
 	end
+	local ahead = p0 + V3(foot.look.X, 0, foot.look.Z).Unit
+	local place = CFrame.lookAt(p0, onto(ahead) or ahead)
 	local shape = kind(rig, foot.leg)
 	local p = pools[if rig.anim.hunter then (if foot.leg.arm then "arm" else "guard") else "pet_" .. shape]
 	if not p then
@@ -286,7 +304,7 @@ local function print(foot: Foot): boolean
 	if shape == "tent" then -- по дороге шлёпает не кончик, а весь изгиб щупальца
 		s = { s[1], s[2], s[3], 0.09 * rig.height / rig.scale, 0.2 * rig.height / rig.scale }
 	end
-	local scale = sized(rig, s, `tr{zone}_{shape}`)
+	local scale = sized(rig, s, named(zone, shape))
 	-- Свой свежий след под новым убирается: два рядом слипались в кашу.
 	local mine = recent[rig]
 	if not mine then
@@ -421,11 +439,10 @@ end
 -- Живой кусок под полозом: у каждой стороны свой, всегда сходится к полозу узким концом.
 local function live(side: Side, a: Vector3, b: Vector3)
 	local shape = form(side.w, 0, side.bank)
-	for _, name in { "rut", "grow", "taper" } do
-		local p = pools["live_" .. name]
+	for name, p in LIVE do
 		if name == shape then
 			local zone = zoneAt(b)
-			dress(p, side.n, `tr{zone}_{name}`)
+			dress(p, side.n, named(zone, name))
 			groove(p, side.n, a, b, if side.w == 1 then side.bank else 1)
 			glow(p, side.n, zone, 0, 0)
 		elseif p.at[side.n] ~= AWAY then
@@ -460,14 +477,13 @@ local function lift(side: Side)
 		elseif o then
 			tip(o.b, o.b - o.a)
 		end
-		for _, name in { "rut", "grow", "taper" } do
-			local p = pools["live_" .. name]
+		for _, p in LIVE do
 			p.at[side.n] = AWAY
 			put(p.parts[side.n], AWAY)
 			glow(p, side.n, 0, 0, 0)
 		end
 	end
-	side.on, side.last, side.tip = false, nil, nil
+	side.on, side.last, side.tip, side.wiped = false, nil, nil, nil
 	table.clear(side.old)
 	table.clear(side.way)
 end
@@ -483,7 +499,11 @@ local function runner(side: Side, at: Vector3, slip: number)
 		table.insert(side.way, at)
 		last = at
 	end
-	wipe(last :: Vector3, at)
+	-- Раз в четыре кадра и сразу на длину саней вперёд: под ними этого не видно.
+	if (turn + side.n * 2) % 4 == 0 and at ~= last then
+		wipe(side.wiped or last :: Vector3, at + (at - last :: Vector3).Unit * 5)
+		side.wiped = at
+	end
 	-- Полоз прошёл кусок целиком: он остаётся лежать, следующий начинается с этого стыка. В заносе куски вдвое короче.
 	local bank = if slip < 0 then -1 else 1
 	local wide = math.abs(slip) > (if side.w == 1 then CALM else SLIP) and (side.w == 0 or bank == side.bank)
@@ -523,30 +543,30 @@ local AGE: { { long: number, now: (a: number, t: number) -> (number, number, num
 	{ long = 0.55, now = function(a, t) return 1 - 0.1 * math.exp(-5 * t) * math.cos(24 * t), 1 + 0.55 * math.exp(-5 * t) * math.sin(24 * t) - 0.3 * a, 0 end, off = function(u) return 1 + 0.2 * u, 0.7 * (1 - u) + 0.03, 0.05 * u, 0 end }, -- слизь пружинит и растекается
 	{ long = 0.6, now = function(a) return 1 + 0.3 * a, 1 - 0.3 * a, 0 end, off = function(u) return 1.3 + 0.7 * u, 0.7 * (1 - u) + 0.02, 0.05 * u, 0 end }, -- круги расходятся
 }
-local function melt(p: Pool, flat: boolean)
+-- Стареют двое концов очереди: самые старые уходят, самые свежие меняются. Середина лежит как есть и времени не тратит.
+local function melt(p: Pool, flat: boolean, fresh: number)
 	local eye = (Workspace.CurrentCamera :: Camera).CFrame
-	local function seen(k: number): boolean
-		return (p.at[k].Position - eye.Position):Dot(eye.LookVector) > 0
-	end
+	local from, look = eye.Position, eye.LookVector
+	local count = #p.parts
 	while p.tail <= p.head do
-		local k = (p.tail - 1) % #p.parts + 1
+		local k = (p.tail - 1) % count + 1
 		local age = clock - p.t[k]
-		if p.at[k] ~= AWAY and (age < LIFE or age < LIFE + MELT and seen(k)) then
+		if p.at[k] ~= AWAY and (age < LIFE or age < LIFE + MELT and (p.at[k].Position - from):Dot(look) > 0) then
 			break
 		end
 		put(p.parts[k], AWAY)
 		glow(p, k, 0, 0, 0)
 		p.tail += 1
 	end
-	for i = p.tail, p.head do
-		local k = (i - 1) % #p.parts + 1
-		local way, age = AGE[p.zone[k]], clock - p.t[k]
+	local function turnTo(i: number, k: number, age: number)
+		local zone = p.zone[k]
+		local way = AGE[zone]
 		local u = (age - LIFE) / MELT
-		if p.glow then
-			glow(p, k, p.zone[k], age, 0.075 * ease(math.clamp((age - 1.1) / 0.4, 0, 1)))
+		if p.glow and (zone == 6 or p.heat[k]) then
+			glow(p, k, zone, age, 0.075 * ease(math.clamp((age - 1.1) / 0.4, 0, 1)))
 		end
-		if u <= 0 and (age > way.long + 0.12 or way.long == 0 or (i + turn) % 2 == 0) or p.at[k] == AWAY or not seen(k) then
-			continue
+		if u <= 0 and (age > way.long + 0.12 or way.long == 0 or (i + turn) % 2 == 0) or p.at[k] == AWAY or (p.at[k].Position - from):Dot(look) <= 0 then
+			return
 		end
 		local x, y, down, roll = 1, 1, 0, 0
 		if u > 0 then
@@ -557,14 +577,38 @@ local function melt(p: Pool, flat: boolean)
 		local scale = p.k[k] * V3(x, y, if flat then 1 else x)
 		size(p, k, scale)
 		local s = source(p.id[k])
-		put(p.parts[k], p.at[k] * CFrame.new(0, -down * (if p.zone[k] == 1 or u > 0 and roll ~= 0 then s.base.Y * scale.Y else 1) - (if u > 0 then way.sink or 0 else 0), 0) * CFrame.Angles(0, 0, roll) * CFrame.new(s.mid * scale))
+		put(p.parts[k], p.at[k] * CFrame.new(0, -down * (if zone == 1 or u > 0 and roll ~= 0 then s.base.Y * scale.Y else 1) - (if u > 0 then way.sink or 0 else 0), 0) * CFrame.Angles(0, 0, roll) * CFrame.new(s.mid * scale))
+	end
+	local i = p.tail
+	while i <= p.head do
+		local k = (i - 1) % count + 1
+		local age = clock - p.t[k]
+		if age <= LIFE then
+			break
+		end
+		turnTo(i, k, age)
+		i += 1
+	end
+	for n = p.head, i, -1 do
+		local k = (n - 1) % count + 1
+		local age = clock - p.t[k]
+		if age > fresh then
+			break
+		end
+		turnTo(n, k, age)
 	end
 end
 
+local FLAT = { rut = true, skid = true, grow = true, taper = true, tip = true }
 local function age()
+	-- Сколько свежий след ещё меняется: на границе миров рядом лежат следы обоих.
+	local fresh = 0
+	for z = math.max(1, world - 1), math.min(#Zones.list, world + 1) do
+		fresh = math.max(fresh, AGE[z].long)
+	end
 	for key, p in pools do
-		if not string.find(key, "live_", 1, true) then
-			melt(p, key == "rut" or key == "skid" or key == "grow" or key == "taper" or key == "tip")
+		if LIVE[string.sub(key, 6)] ~= p then
+			melt(p, FLAT[key] == true, fresh + 0.2)
 		end
 	end
 end
@@ -607,6 +651,7 @@ function Trace.begin(party: any, guard: any, zone: number, v: number)
 	end
 	for _, name in { "rut", "grow", "taper" } do
 		local p = pool("live_" .. name, w .. name, 2, true)
+		LIVE[name] = p
 		p.at = { AWAY, AWAY }
 	end
 	pool("dent", w .. "dent", 2)
