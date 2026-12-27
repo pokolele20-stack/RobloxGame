@@ -9,6 +9,7 @@ d = json.load(open(f'out/models/{pet}.skin.json')); names = list(d['bones']); re
 cat = lambda k, t, w: np.concatenate([np.array(m[k], t).reshape(-1, w) for m in d['meshes'].values()])
 P, B, W = cat('p', float, 3), cat('b', int, 4), cat('w', float, 4); W /= W.sum(1, keepdims=True)
 _, one = np.unique(P.round(3), axis=0, return_index=True); P, B, W = P[one], B[one], W[one]
+keep = np.array([n != 'Crown' and not n.startswith('HornCloud') for n in names])[B[np.arange(len(B)), W.argmax(1)]]; P, B, W = P[keep], B[keep], W[keep] # листва мягкая
 R = [f['p'] for f in map(json.loads, open(f'out/trailer/{clip}.jsonl')) if f.get('p')]
 def mat(k): k = np.array(k, float); return k[3:].reshape(3, 3), k[:3]
 def mesh(f):
@@ -28,7 +29,7 @@ def path(cost, step): # самый дешёвый непрерывный пут�
     return out[::-1]
 FLAT = np.array([[0, 0, 0]] + [[r * np.sin(a), 0, r * np.cos(a)] for r in (.08, .16, .25, .36, .5, .7, .95) for a in np.arange(0, 2 * np.pi, np.pi / 6)])
 UP = np.concatenate([FLAT, FLAT + [0, .3, 0], FLAT * .8 + [0, .7, 0]])
-BODY = ('UpperTorso', 'LowerTorso', 'Head', 'LeftUpperLeg', 'RightUpperLeg', 'LeftLowerLeg', 'RightLowerLeg'); SW = np.arange(-1.5, 1.51, .15)
+BODY = ('UpperTorso', 'LowerTorso', 'Head', 'LeftUpperLeg', 'RightUpperLeg', 'LeftLowerLeg', 'RightLowerLeg', 'LeftUpperArm', 'RightUpperArm'); SW = np.arange(-2.25, 2.26, .15)
 fly = [not (f['on'].get('LF') or f['on'].get('RF')) for f in R]; M = [mesh(f) for f in R]; t = np.array([f['t'] for f in R])
 def near(V, o, r): return V[np.abs(V - o).max(1) < r]
 def smooth(x, k=.09):
@@ -39,7 +40,7 @@ for turn_no in range(3): # сглаживание съедает коротки�
     for f, V, up, m in zip(R, M, fly, move):
         c = np.linalg.norm(CH + m, axis=1) * .35; o = mat(f['parts']['UpperTorso'][0])[1] + m; V = near(V, o, 5)
         for p in BODY:
-            if p in f['parts']: (Q, o), s = mat(f['parts'][p][0]), f['parts'][p][1]; o = o + m; c = c + 60 * np.maximum(depth(near(V, o, 1.9), Q, o, np.array(s) / 2, CH) - NORM, 0)
+            if p in f['parts']: (Q, o), s = mat(f['parts'][p][0]), f['parts'][p][1]; o = o + m; c = c + (30 if 'Arm' in p else 60) * np.maximum(depth(near(V, o, 1.9), Q, o, np.array(s) / 2, CH) - NORM, 0)
         if lift and not up: c = c + 9 * np.abs(CH[:, 1] + m[1])
         for side in ('Left', 'Right'): # рука должна доставать
             if f['on'].get(side[0] + 'H'):
@@ -60,7 +61,7 @@ for side in ('Left', 'Right'):
         b = unit((E - S) - a * ((E - S) @ a)); V2 = near(V, (S + Wr) / 2, 1.9); c = []
         for x in SW:
             e = S + a * k + turn(b, a, x) * r; v = 0
-            for A, C, h in ((S, e, su / 2), (e, Wr, sl / 2)):
+            for A, C, h in ((S, e, su / 2), (e, Wr + (e - Wr) * .4, sl / 2 * [1, .6, 1])): # у запястья рука лежит в шерсти
                 y = unit(A - C); xx = unit(np.cross(y, turn(b, a, x)) + 1e-6); v = max(v, depth(V2, np.stack([xx, y, np.cross(xx, y)], 1), (A + C) / 2 + y * 0, h, np.zeros((1, 3)))[0])
             c.append(60 * max(v - NORM, 0) + .12 * abs(x))
         cost.append(c)
@@ -73,7 +74,7 @@ while len(old) < 3: old.append([])
 if R[0].get('fit'):
     lean = np.array([f.get('lean') or [0, 0, 0] for f in R], float); lean[:, 1] = 0; far = np.linalg.norm(lean, axis=1, keepdims=True)
     F[:, 1:4] += smooth(lean * np.maximum(1 - .3 / np.maximum(far, .01), 0), .15); F[:, 1:] += np.array([f['fit'] for f in R], float)
-F[:, 4:] = np.clip(F[:, 4:], -1.8, 1.8)
+F[:, 4:] = np.clip(F[:, 4:], -2.4, 2.4)
 def thin(a, b): # прямые между ключами, пока не дальше 0,02
     if b - a < 2: return []
     u = (F[a:b + 1, 0] - F[a, 0]) / max(F[b, 0] - F[a, 0], 1e-9); e = np.abs(F[a:b + 1, 1:] - F[a, 1:] - u[:, None] * (F[b, 1:] - F[a, 1:])) / [1, 1, 1, 2, 2]; i = int(e.max(1).argmax())

@@ -54,6 +54,7 @@ local WAYS: { [string]: string } = { storm_wolf = "Wolf", moss_shoebill = "Bird"
 	leaf_pangolin = "Pangolin", grove_tortoise = "Tortoise", spirit_stag = "Stag", lava_babirusa = "Babirusa", candy_baku = "Baku",
 	sun_lion = "Lion", ember_tarsier = "Tarsier", night_panther = "Panther",
 	dune_ammit = "Ammit", celestial_qilin = "Qilin", yeti_king = "Yeti",
+	sand_moloch = "Moloch", crystal_dimetrodon = "Dimetrodon",
 }
 local function wayOf(s: string, n: number): Cuddle.Way
 	local name = WAYS[s]

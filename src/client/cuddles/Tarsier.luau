@@ -52,7 +52,7 @@ for name, keys in FEET do
 	if string.sub(name, 1, 3) == "Leg" then
 		for _, k in {
 			{ 0, "s", 0, 0, 0, hold = 3.0 }, { 3.14 + lag, "Body", 0.95 * s, 0.2, 1.9, pitch = -0.9 }, { HIT + lag, "h", -0.95 * s, -0.4, -0.15, hold = 1.15 }, { 4.75 + lag, "Body", 0.9 * s, 0.4, 0.6, pitch = -0.5 }, { HANG + lag, "Body", 0.8 * s, -0.2, 1.0, pitch = -1.0 },
-			{ 6.8, "Body", 0.8 * s, -0.1, 0.9, pitch = -0.9 }, { 7.1 + lag, "Body", 0.95 * s, 0.3, 0, pitch = -0.3 }, { UP + lag, "h", 0.95 * s, -0.75, -0.75, pitch = -0.6, hold = 4 },
+			{ 6.8, "Body", 0.8 * s, -0.1, 0.9, pitch = -0.9 }, { 7.1 + lag, "Body", 0.95 * s, 0.3, 0, pitch = -0.3 }, { UP + lag, "h", 0.72 * s, -0.7, -1.12, pitch = -0.6, hold = 4 },
 		} :: Keys do
 			table.insert(keys, k)
 		end

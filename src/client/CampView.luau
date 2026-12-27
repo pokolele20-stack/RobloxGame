@@ -1196,7 +1196,7 @@ function Camp.update(dt: number, inCamp: boolean)
 				local dt = plot.owed
 				plot.owed = 0
 				-- В кадр, когда позу взял зверь во дворе, один бегун с дальней дорожки ждёт следующего: кадр не дорожает.
-				local give = if Yard.worked == frames then plot.give + 1 else math.huge
+				local give, spare = if Yard.worked == frames then plot.give + 1 else math.huge, 2 -- издалека уступают двое
 				for i, p in plot.pets do
 					p.owed = math.min(p.owed + dt, 0.2)
 					if p.prompt and p.click then
@@ -1222,8 +1222,9 @@ function Camp.update(dt: number, inCamp: boolean)
 						if (frames + i) % 4 ~= 0 and seen.Z > 4 or player ~= Env.player and seen.Magnitude > 65 and (frames // rare + i) % (if rare == 1 and seen.Magnitude > 85 then 3 elseif rare == 2 and seen.Magnitude < 110 then 1 else 2) ~= 0 then
 							continue
 						end
-						if i >= give and seen.Magnitude > 28 then
-							plot.give, give = i % #plot.pets, math.huge
+						if i >= give and seen.Magnitude > 14 then
+							plot.give, spare = i % #plot.pets, spare - 1
+							give = if spare > 0 and seen.Magnitude > 50 then i + 1 else math.huge
 							continue
 						end
 						local dt = p.owed

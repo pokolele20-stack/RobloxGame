@@ -660,6 +660,56 @@ PART.yeti_king = {
 	cues = { { 17.6, "roar", 1.8 }, { 27.9, "thud", 2.2 }, { 28.1, "thud", 2 }, { 28.1, "gust", 1.4 } },
 }
 
+-- Молох: играет в статую. Заметил движение, застыл с поднятым хвостом, а ложная голова на загривке тем временем вертится и всё выдаёт.
+PART.sand_moloch = {
+	moves = {
+		{ "yard_dig", 0.2, 2.2, 0.9 }, { "yard_sniff", 2.7, 1.1, 0.8 }, { "yard_eat", 6, 0.9, 0.5 }, { "crouch", 7.6, 1.1, 0.8 }, { "tilt", 10.9, 1.2, 0.8, -1 }, { "yard_dig", 14.6, 2.4, 1, 1 }, { "yard_sniff", 17.4, 1.6, 0.8 },
+		{ "crouch", 26.8, 3, 0.9 }, { "shake", 30.6, 1.2, 1 }, { "yard_eat", 36.4, 3.2, 0.8, 1 }, { "tilt", 43.2, 1.1, 0.8, -1 }, { "yard_lie", 44.4, 4.4, 0.8, 1 },
+	},
+	look = PART.imp.look,
+	raw = function(t: number, w: number, out: { [string]: Vector3 })
+		local statue = (hill(t, 4.02, 4.1, 5.0, 5.2) + hill(t, 11, 11.08, 12.2, 12.4) + hill(t, 18.9, 19, 19.6, 19.8) + hill(t, 27, 27.1, 30.2, 30.5)) * w
+		local live = 1 - statue
+		out.Neck, out.Head = V3(0.06 * sin(t * 1.4) * live + 0.12 * statue, 0.1 * sin(t * 0.9) * live, 0), V3(0.05 * sin(t * 1.9) * live - 0.06 * statue, 0.12 * sin(t * 1.1 - 0.6) * live, 0)
+		-- Ложной голове игры не объяснили.
+		local peek = 0.45 * sin(t * 1.7) * live + 0.7 * statue * sin(t * 6.5)
+		out.Hump = V3(0.16 * sin(t * 2.3) * live - 0.2 * statue * max(0, sin(t * 4)), 0.5 * peek, 0.25 * peek)
+		local wag = (hill(t, 0.4, 0.6, 2.2, 2.4) + hill(t, 14.8, 15, 16.8, 17)) * w
+		for i, name in { "Tail", "Tail2", "Tail3" } do
+			out[name] = V3(0.06 * sin(t * 1.5 - 0.6 * i) * live - 0.16 * statue, (0.14 * sin(t * 1.2 - 0.7 * i) + 0.25 * wag * sin(t * 13 - 0.8 * i)) * live, 0)
+		end
+		out.Tail3 += V3(0, 0.35 * statue * max(0, sin(t * 2.2)) ^ 8 * sin(t * 30), 0) -- кончик не утерпел
+	end,
+	hello = { { "crouch", 0.3, 1.2, 0.7 }, { "yard_wag", 1.6, 2, 0.9 }, { "tilt", 3.8, 1, 0.8, 1 } },
+	watch = { { "tilt", 1.6, 1.2, 0.8, -1 }, { "yard_dig", 4, 1.6, 0.6 }, { "tilt", 7, 1.2, 0.8, 1 } },
+	cues = { { 0.4, "dig", 1 }, { 14.8, "dig", 1 }, { 7.2, "thud", 0.3 }, { 20.1, "thud", 0.3 }, { 37.2, "chomp" }, { 38.8, "chomp" } },
+}
+
+-- Диметродон: греет парус. Поворачивает его к солнцу, наливается теплом, потом трясёт им от головы к хвосту, и парус звенит.
+PART.crystal_dimetrodon = {
+	moves = {
+		{ "yard_lie", 0.4, 6.6, 0.8, 1 }, { "yard_stretch", 7.4, 2, 1, 1 }, { "yard_sniff", 11.4, 1.5, 0.7 }, { "tilt", 16.6, 1.4, 0.8, 1 }, { "yard_wag", 18.8, 2, 0.8, 1 }, { "roar", 27.1, 2.2, 0.9, 1 },
+		{ "tilt", 31, 1.2, 0.8, -1 }, { "yard_eat", 32, 2.4, 0.7, 1 }, { "crouch", 40.6, 1.2, 0.5 }, { "yard_lie", 43.4, 6.2, 0.8, 1 },
+	},
+	look = PART.guard.look,
+	raw = function(t: number, w: number, out: { [string]: Vector3 })
+		local sun = (hill(t, 1.2, 2.2, 6, 7.2) + hill(t, 44, 45.2, 48.8, 49.8)) * w -- подставил солнцу бок
+		local ring = (hill(t, 9.4, 9.6, 10.6, 11.2) + hill(t, 15, 15.2, 16, 16.6) + hill(t, 28.1, 28.2, 29.2, 30) + hill(t, 34.6, 34.8, 35.6, 36.2)) * w
+		for i, name in { "SailA", "SailB", "SailC" } do
+			local late = t - 0.14 * i
+			out[name] = V3(0, 0, 0.05 * sin(late * 1.3) - 0.16 * sun + 0.13 * ring * sin(late * 21))
+		end
+		out.Neck, out.Head = V3(0.1 * sun, 0.06 * sin(t * 0.8), 0), V3(0.08 * sun + 0.03 * sin(t * 1.5), 0, 0.1 * ring * sin(t * 21))
+		out.Jaw = V3(-0.08 * sun * (1 + sin(t * 2.1)), 0, 0)
+		for i, name in { "Tail", "Tail2", "Tail3" } do
+			out[name] = V3(0.05 * sin(t * 1.2 - 0.6 * i), 0.14 * sin(t * 0.8 - 0.8 * i) + 0.12 * ring * sin((t - 0.12 * i) * 21), 0)
+		end
+	end,
+	hello = { { "yard_wag", 0.4, 2, 0.8, 1 }, { "tilt", 2.8, 1.2, 0.9, 1 } },
+	watch = { { "tilt", 1.6, 1.4, 0.8, 1 }, { "look", 5, 1.4, 0.7, -1 } },
+	cues = { { 9.6, "gust", 0.5 }, { 15.2, "gust", 0.5 }, { 28.1, "thud", 1.6 }, { 28.2, "roar", 1.2 }, { 34.8, "gust", 0.5 }, { 33, "chomp" } },
+}
+
 -- Мяч: катится и замедляется. Толкают его на ходу, поэтому секунды те же, что в пути непоседы.
 local KICK = { { 9.75, 1.5, -7, 53.2 }, { 13.2, 1.2, -20.5, 58.4 }, { 22.95, 1.5, -22.5, 47.5 }, { 40.9, 2, -7, 53.2 } } -- { удар, катится, куда }
 function Life.ball(t: number): (Vector3, number)

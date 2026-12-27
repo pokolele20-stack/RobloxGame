@@ -30,6 +30,7 @@ _G.Mark = function(f)
 	local p = {}
 	for _, o in double.model:GetChildren() do if o:IsA("BasePart") and o.Transparency < 1 then local k = { o.CFrame:GetComponents() } for i = 1, 12 do k[i] = math.floor(k[i] * 1e4 + 0.5) / 1e4 end p[o.Name] = { k, { o.Size.X, o.Size.Y, o.Size.Z } } end end
 	f.p = { t = c.t, on = c.touch, parts = p, scale = rig.scale, fit = c.mark.fit, lean = c.mark.lean and { c.mark.lean.X, c.mark.lean.Y, c.mark.lean.Z } }
+	f.p.cam, f.p.fov = { cam.CFrame:GetComponents() }, cam.FieldOfView
 	f.p.bones = {} for _, n in rig.nodes do local k = { n.world:GetComponents() } for i = 1, 12 do k[i] = math.floor(k[i] * 1e4 + 0.5) / 1e4 end f.p.bones[n.name] = k end
 end
 local STEP = 1 / hz

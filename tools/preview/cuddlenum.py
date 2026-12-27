@@ -6,6 +6,7 @@ clip, pet = sys.argv[1:3]; F = float(sys.argv[3]) if len(sys.argv) > 3 else 30
 d = json.load(open(f'out/models/{pet}.skin.json')); names = list(d['bones']); rest = np.array([d['bones'][n] for n in names], float)
 P = np.concatenate([np.array(m['p'], float).reshape(-1, 3) for m in d['meshes'].values()]); B = np.concatenate([np.array(m['b'], int).reshape(-1, 4) for m in d['meshes'].values()]); W = np.concatenate([np.array(m['w'], float).reshape(-1, 4) for m in d['meshes'].values()])
 W /= W.sum(1, keepdims=True); dom = B[np.arange(len(B)), W.argmax(1)]
+leaf = np.array([n == 'Crown' or n.startswith('HornCloud') for n in names])[dom]; fur = leaf | np.array([n.startswith(('Mane', 'Beard')) for n in names])[dom] # листва не в счёт, шерсть и грива не в счёт для рук и ног
 R = []
 for line in open(f'out/trailer/{clip}.jsonl'):
     f = json.loads(line)
@@ -40,7 +41,7 @@ for n in names:
     if n not in UP: UP[n] = {'Chest': 'Body', 'Head': 'Neck' if 'Neck' in names else 'Chest', 'Jaw': 'Head', 'Crest': 'Head'}.get(n, 'Head' if n.startswith('Ear') else 'Chest' if n[:4] in ('LegF', 'ArmL', 'ArmR', 'Wing') else 'Body')
 was = None; low_pet = []
 feet = {n[:-1]: np.where(dom == names.index(n))[0] for n in names if n.startswith('Leg') and (n.endswith('3') or n.endswith('2') and n[:-1] + '3' not in names)}
-run = {'зверь': [0, 0, 0], 'игрок': [0, 0, 0]}
+run = {'зверь': [0, 0, 0], 'игрок': [0, 0, 0]}; seen = []
 for i, f in enumerate(R):
     M = mesh(f); T = M.reshape(-1, 3, 3); t = f['t']; low_pet.append((M[:, 1].min(), t, names[dom[M[:, 1].argmin()]]))
     for side, name in (('LH', 'LeftHand'), ('RH', 'RightHand')):
@@ -51,7 +52,9 @@ for i, f in enumerate(R):
             pts = [Q @ np.array([x * s[0], -s[1] / 2, z * s[2]]) + o for x in (-.4, 0, .4) for z in (-.4, 0, .4)]
             gaps.append((min(dist(near, p) for p in pts), t, side, on))
     for name, (k, s) in f['parts'].items():
-        Q, o = mat(k); q = np.abs((M - o) @ Q); h = np.array(s) / 2; ins = (q < h).all(1)
+        Q, o = mat(k); h = np.array(s) / 2
+        if 'LowerArm' in name: o = o + Q[:, 1] * h[1] * .4; h = h * [1, .6, 1] # у запястья рука лежит в шерсти, это не в счёт
+        q = np.abs((M - o) @ Q); ins = (q < h).all(1) & ~(leaf if name in ('Head', 'UpperTorso', 'LowerTorso') else fur)
         if ins.any():
             v = (h - q[ins]).min(1).max()
             if v > deep.get(name, (0,))[0]: deep[name] = (v, t, names[np.bincount(dom[ins]).argmax()])
@@ -82,6 +85,21 @@ for i, f in enumerate(R):
             if a: most[who] = max(most[who], angle(a[0], b[0]), np.linalg.norm(a[1] - b[1]) / 3)
             c = run[who]; c[0] = c[0] + 1 if most[who] < .12 / F else 0
             if c[0] > c[1]: c[1], c[2] = c[0], t
+    if f.get('cam') and 'Head' in f['parts'] and 'Head' in f['bones']: # видно ли лицо: смотрит в камеру, в кадре, ничем не закрыто
+        C, c0 = mat(f['cam']); fov = np.tan(np.radians(f['fov'] / 2)); both = {}
+        for who, tab in (('игрок', 'parts'), ('зверь', 'bones')):
+            Q, o = mat(f[tab]['Head'][0] if tab == 'parts' else f[tab]['Head'])
+            if who == 'зверь': ix = np.where(dom == names.index('Head'))[0]; o = M[ix].mean(0); p = o + 0
+            else: p = o - Q[:, 2] * .55
+            v = c0 - p; far = np.linalg.norm(v); v = v / far; q = C.T @ (p - c0); ok = -Q[:, 2] @ v > (.12 if who == 'зверь' else .2) and q[2] < 0 and abs(q[1]) < -q[2] * fov * .95 and abs(q[0]) < -q[2] * fov * 1.7
+            if ok and who == 'игрок':
+                w = M - p; k = w @ v; ok = not ((k > .3) & (np.linalg.norm(w - k[:, None] * v, axis=1) < .3)).any()
+                for side in ('Left', 'Right'):
+                    for part in ('UpperArm', 'LowerArm', 'Hand'):
+                        if side + part in f['parts']:
+                            (B1, b0), s = mat(f['parts'][side + part][0]), f['parts'][side + part][1]; a = B1.T @ (p - b0); d = B1.T @ v; d = np.where(abs(d) < 1e-9, 1e-9, d); h = np.array(s) / 2; lo, hi = np.minimum((-h - a) / d, (h - a) / d).max(), np.maximum((-h - a) / d, (h - a) / d).min(); ok = ok and not (hi > max(lo, 0))
+            both[who] = ok
+        seen.append((t, both['игрок'], both['зверь']))
     was = (f, M)
 def top(rows, n=5, skip=.3):
     out = []
@@ -93,5 +111,12 @@ print(f'{clip}: {len(R)} кадров, {F:.0f} в секунду')
 print('ладонь на шерсти', len(gaps), 'раз; зазор хуже всего:', top(gaps), '| средний', round(float(np.mean([g[0] for g in gaps])), 3) if gaps else '-')
 print('стопы, скольжение за кадр:', top(slip, 4)); print('стопы, выше или ниже снега:', top(hang, 6))
 print('внутрь зверя:', ', '.join(f'{k} {v[0]:.2f} на {v[1]:.2f}с в {v[2]}' for k, v in sorted(deep.items(), key=lambda x: -x[1][0])[:8]))
+def longest(k):
+    best = start = last = None
+    for r in seen:
+        if k(r): start = r[0] if start is None else start; best = max(best or (0, 0), (r[0] - start, start)); last = r[0]
+        elif start is not None and r[0] - last > .12: start = None
+    return f'{best[0]:.2f} с {best[1]:.2f}с' if best else 'нет'
+if seen: print('лица, подряд секунд: оба', longest(lambda r: r[1] and r[2]), '| игрок', longest(lambda r: r[1]), '| зверь', longest(lambda r: r[2]))
 print('рывки сустава, рад за кадр:', top(jump, 14, .25)); print('застыл дольше всего:', {k: (round(v[1] / F, 2), round(v[2], 2)) for k, v in run.items()})
 print('ниже снега:', top([(-a, b, c) for a, b, c in low_pet], 8, .4))

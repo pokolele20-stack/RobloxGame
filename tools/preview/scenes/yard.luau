@@ -21,7 +21,7 @@ me.attrs.Best, me.attrs.Rebirths, me.attrs.Home = BEST, REB, "storm_wolf:normal:
 if string.find(arg, "_solo") then me.attrs.Home = "" end
 local others = string.match(arg, "_g(%u+)") -- _gNM: во дворе живут другие, по букве на вид
 if others then
-	local names = { N = "frost_narwhal", M = "frost_mammoth", K = "snow_markhor", P = "leaf_pangolin", T = "grove_tortoise", S = "spirit_stag", J = "frost_jerboa", W = "storm_wolf", B = "moss_shoebill", L = "sun_lion", D = "night_panther", Q = "celestial_qilin", A = "dune_ammit", U = "candy_baku", Y = "yeti_king", R = "lava_babirusa", E = "ember_tarsier" }
+	local names = { N = "frost_narwhal", M = "frost_mammoth", K = "snow_markhor", P = "leaf_pangolin", T = "grove_tortoise", S = "spirit_stag", J = "frost_jerboa", W = "storm_wolf", B = "moss_shoebill", L = "sun_lion", D = "night_panther", Q = "celestial_qilin", A = "dune_ammit", U = "candy_baku", Y = "yeti_king", R = "lava_babirusa", E = "ember_tarsier", O = "sand_moloch", I = "crystal_dimetrodon" }
 	me.attrs.Home = string.gsub(others, "%u", function(c) return names[c] .. ":normal:10," end)
 end
 me.UserId = 1

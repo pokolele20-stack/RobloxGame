@@ -72,7 +72,7 @@ local FEET: { [string]: { Cuddle.Key } } = {}
 for side, s in { L = -1, R = 1 } :: { [string]: number } do
 	local late = if s > 0 then 0.03 else 0
 	FEET[`LegB{side}`] = {
-		{ 0, "s", 0, 0, 0, hold = 0.87 }, { 1.06, "Body", 0.55 * s, TUCK, -0.3, hold = 4.2 }, { 5.47 + late, "s", 0, LAP, 0, hold = 1.45 },
+		{ 0, "s", 0, 0, 0, hold = 0.87 }, { 1.06, "Body", 0.55 * s, TUCK, -0.3, hold = 3.98 }, { 5.38, "Body", 0.6 * s, TUCK + 0.4, -0.7 }, { 5.47 + late, "s", 0, LAP, 0, hold = 1.45 },
 		{ 7.12 + late, "s", 0, LAP + 1.1, 0, lift = 0.8, hold = 0.52 }, { 7.82, "Body", 0.55 * s, TUCK, -0.3, hold = 0.78 }, { 8.86 + late, "s", 0, LAP + 1.1, 0, hold = 2 },
 	}
 end
