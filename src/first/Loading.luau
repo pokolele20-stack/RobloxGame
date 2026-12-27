@@ -12,16 +12,19 @@ local Workspace = game:GetService("Workspace")
 
 local Loading = {}
 
-local MODELS = 241 -- сколько файлов в assets/rbxm: доля, пока не пришли все
-local PATIENCE = 15 -- столько ждём остальное, когда нужное для начала уже есть
+local PATIENCE = 8 -- столько с начала входа ждём трассу вернувшегося игрока, когда лагерь вокруг него уже есть
 local LIMIT = 45 -- дальше не держим, даже если файл так и не скачался
 local WORKERS = 16
-local STUCK = 20 -- один зависший файл не держит очередь дольше: остальное грузим дальше, он дойдёт сам
+local QUIET = 4 -- после входа докачиваем понемногу: игра уже идёт
+local STUCK = 10 -- один зависший файл не держит очередь дольше: остальное грузим дальше, он дойдёт сам
 
--- Что нужно для фильма и первой погони, по порядку.
-local FIRST = { "yeti_king", "cave", "egg_snow", "nest", "start_gate", "sled_husky", "inferno_dragon", "astral_leviathan", "spirit_stag", "storm_wolf",
-	"snow_a", "snow_b", "snow_c", "snow_o1", "snow_o2", "snow_r", "snow_s", "snow_side", "snow_side2", "snow_bit1", "snow_bit2", "snow_big", "coin", "ramp", "boost", "chest",
-	"pine_a", "pine_b", "pine_c", "mount_a", "mount_b", "board", "lantern", "fence", "flag", "cabin", "lodge" }
+-- Новичку: фильм и первая погоня, по порядку. Лагерь догружается, пока он едет.
+local FILM = { "yeti_king", "cave", "egg_snow", "nest", "sled_husky", "inferno_dragon", "astral_leviathan", "spirit_stag", "storm_wolf", "start_gate",
+	"snow_a", "snow_b", "snow_c", "snow_o1", "snow_o2", "snow_r", "snow_s", "snow_side", "snow_side2", "snow_bit1", "snow_bit2", "snow_big", "coin", "ramp", "boost", "chest", "snowball",
+	"mount_a", "mount_b" }
+-- Всем остальным: лагерь. Полноту стережёт around(): он проходит по тому, что правда стоит вокруг.
+local CAMP = { "start_gate", "campfire", "lodge", "cabin", "garage", "stall", "podium", "board", "nest", "fence", "lantern", "flag", "sign", "yeti_king", "cave", "sled_crystal",
+	"mount_a", "mount_b", "snow_a", "snow_b", "snow_c", "snow_big", "snow_bit1", "snow_bit2", "big_bo", "bo_finch", "bo_rowan" }
 
 local hex = Color3.fromHex
 local V2 = Vector2.new
@@ -29,7 +32,7 @@ local gui: ScreenGui? = nil
 local parts: any = {}
 local held = false
 local began = 0
-local share = { come = 0, first = 0, rest = 0, late = 0 } -- доли от 0 до 1
+local share = { come = 0, first = 0, next = 0, near = 0, rest = 0 } -- доли от 0 до 1
 local shown = 0
 
 local function box(parent: Instance, x: UDim2, size: UDim2, color: Color3, o: { [string]: any }?): Frame
@@ -215,10 +218,10 @@ local function pin(char: Model)
 	end
 end
 
--- Загружает список по WORKERS штук сразу и двигает свою долю полосы.
-local function fetch(list: { Instance }, key: string)
+-- Загружает список по workers штук сразу и двигает свою долю полосы.
+local function fetch(list: { Instance }, key: string, workers: number)
 	local next, done, live = 0, 0, 0
-	for _ = 1, math.min(WORKERS, #list) do
+	for _ = 1, math.min(workers, #list) do
 		live += 1
 		task.spawn(function()
 			while next < #list do
@@ -232,7 +235,7 @@ local function fetch(list: { Instance }, key: string)
 					task.wait()
 				end
 				done += 1;
-				(share :: any)[key] = done / #list
+				(share :: any)[key] = math.max((share :: any)[key], done / #list) -- второй проход полосу назад не ведёт
 			end
 			live -= 1
 		end)
@@ -243,19 +246,99 @@ local function fetch(list: { Instance }, key: string)
 	(share :: any)[key] = 1
 end
 
+-- Очередь имён: что нужно до входа (first), трасса своего мира (next), остальное от ближнего к дальнему (rest).
+function Loading.plan(me: any, zones: { any }, names: { string }): ({ string }, { string }, { string })
+	local first, near, rest = {}, {}, {}
+	local seen: { [string]: boolean } = {}
+	local function put(to: { string }, id: string)
+		if not seen[id] then
+			seen[id] = true
+			table.insert(to, id)
+		end
+	end
+	-- Всё, что встретится в мире: предметы, яйцо, хранитель, хозяин ворот, горки.
+	local function world(to: { string }, i: number)
+		local z = zones[i]
+		if z then
+			put(to, z.guard)
+			for _, id in names do
+				if string.find(id, "^" .. z.id .. "_") and #id - #z.id <= 7 or string.find(id, "^%a+_" .. z.id) and not string.find(id, "^shell_") then
+					put(to, id)
+				end
+			end
+		end
+	end
+	local home = 1
+	if me:GetAttribute("Intro") == false then
+		for _, id in FILM do
+			put(first, id)
+		end
+		for _, id in CAMP do
+			put(near, id)
+		end
+	else
+		for _, id in CAMP do
+			put(first, id)
+		end
+		for i, z in zones do
+			if ((me:GetAttribute("Speed") :: number?) or 0) >= z.need or ((me:GetAttribute("Best") :: number?) or 0) >= z.start then
+				home = i
+			end
+		end
+		put(first, "mill_" .. math.ceil(((me:GetAttribute("Tread") :: number?) or 1) / 2))
+		put(near, (me:GetAttribute("Sled") :: string?) or "sled_start")
+	end
+	for id in string.gmatch((me:GetAttribute("Team") :: string?) or "", "([%w_]+):%w+:%d+") do
+		put(first, id)
+	end
+	for egg in string.gmatch((me:GetAttribute("Nests") :: string?) or "", "([%w_]+)@") do
+		put(first, egg)
+	end
+	world(near, home)
+	for _, id in { "coin", "ramp", "boost", "chest", "snowball", "magnet", "shield" } do
+		put(near, id)
+	end
+	-- Дальше то, что бывает в любом мире, потом следующие миры по порядку, потом звери по именам.
+	for _, id in names do
+		if string.find(id, "^ob_") or string.find(id, "^hatch_") then
+			put(rest, id)
+		end
+	end
+	for i = home + 1, #zones do
+		world(rest, i)
+	end
+	for i = home - 1, 1, -1 do
+		world(rest, i)
+	end
+	for _, id in names do
+		if not string.find(id, "^shell_") then
+			put(rest, id)
+		end
+	end
+	return first, near, rest
+end
+
 local function load()
 	local models = ReplicatedStorage:WaitForChild("Models")
 	while not game:IsLoaded() do
-		share.come = math.min(1, #models:GetChildren() / MODELS)
+		share.come = math.min(1, #models:GetChildren() / ((Workspace:GetAttribute("Models") :: number?) or 400))
 		task.wait(0.1)
 	end
 	share.come = 1
+	-- Кто пришёл, известно с первой записью сервера: новичку сначала фильм, остальным лагерь.
+	local player = Players.LocalPlayer
+	while player:GetAttribute("Intro") == nil and os.clock() - began < LIMIT do
+		task.wait()
+	end
 	local shared = ReplicatedStorage:WaitForChild("Shared")
 	local palettes = require(shared:WaitForChild("Palettes")) :: { [string]: string }
 	local assets = require(shared:WaitForChild("Assets")) :: { [string]: string }
-	local first: { Instance }, rest: { Instance } = {}, {}
-	-- Скорлупа яиц кусками, под сотню сеток на яйцо: дорожка загрузки её не ждёт, сцена вылупления просит своё яйцо сама (HatchEgg.fetch).
-	local late: { Instance } = {}
+	local names = {}
+	for _, model in models:GetChildren() do
+		table.insert(names, model.Name)
+	end
+	table.sort(names)
+	local first, near, rest = Loading.plan(player, (require(shared:WaitForChild("Zones")) :: any).list, names)
 	local seen: { [string]: boolean } = {}
 	local function skin(to: { Instance }, key: string)
 		if palettes[key] and not seen[key] then
@@ -265,33 +348,63 @@ local function load()
 			table.insert(to, d)
 		end
 	end
-	for _, id in FIRST do
-		local model = models:FindFirstChild(id)
-		if model and not seen[id] then
-			seen[id] = true
-			table.insert(first, model)
-			skin(first, id .. ":normal")
+	local function files(list: { string }): { Instance }
+		local out: { Instance } = {}
+		for _, id in list do
+			local model = models:FindFirstChild(id)
+			if model then
+				table.insert(out, model)
+				skin(out, id .. ":normal")
+			end
 		end
+		return out
 	end
+	local start = files(first)
 	for key, id in assets do
 		local o: any = Instance.new(if key == "studs" then "Decal" else "Sound")
 		o[if key == "studs" then "Texture" else "SoundId"] = id
-		table.insert(first, o)
+		table.insert(start, o)
 	end
-	for _, model in models:GetChildren() do
-		if string.find(model.Name, "^shell_") then
-			table.insert(late, model)
-		elseif not seen[model.Name] then
-			table.insert(rest, model)
-			skin(rest, model.Name .. ":normal")
+	fetch(start, "first", WORKERS)
+	if player:GetAttribute("Intro") == false then
+		share.near, share.next = 1, 1 -- новичок лагеря сразу не увидит
+	end
+	fetch(files(near), "next", WORKERS)
+	while gui do -- пока экран закрыт, очередь у того, что стоит вокруг
+		task.wait(0.2)
+	end
+	-- Скорлупа яиц кусками, под сотню сеток на яйцо: её никто не ждёт, сцена вылупления просит своё яйцо сама (HatchEgg.fetch).
+	local tail = files(rest)
+	for key in palettes do
+		skin(tail, key)
+	end
+	for _, id in names do
+		if string.find(id, "^shell_") then
+			table.insert(tail, models:FindFirstChild(id) :: Instance)
 		end
 	end
-	for key in palettes do
-		skin(rest, key)
-	end
-	fetch(first, "first")
-	fetch(rest, "rest")
-	fetch(late, "late")
+	fetch(tail, "rest", QUIET)
+end
+
+-- Всё, что стоит в мире на самом деле: лагерь, свои звери, соседи. Повторяет, пока появляется новое.
+local function around()
+	local seen: { [string]: boolean } = {}
+	repeat
+		local list: { Instance } = {}
+		for _, o in Workspace:GetDescendants() do
+			if o:IsA("MeshPart") then
+				local key = o.MeshId .. o.TextureID
+				if not seen[key] then
+					seen[key] = true
+					table.insert(list, o)
+				end
+			end
+		end
+		fetch(list, "near", WORKERS)
+		for _ = 1, 6 do -- звери строятся по одному за кадр
+			task.wait()
+		end
+	until #list == 0
 end
 
 function Loading.open()
@@ -310,7 +423,7 @@ function Loading.open()
 			return
 		end
 		-- Последние проценты за постройкой лагеря: сто и открытый глаз только тогда, когда правда пора.
-		local real = if parts.done then 1 else 0.24 * share.come + 0.48 * share.first + 0.24 * share.rest
+		local real = if parts.done then 1 else 0.24 * share.come + 0.5 * share.first + 0.12 * share.near + 0.1 * share.next
 		shown += (real - shown) * (1 - math.exp(-dt * (if parts.done then 14 else 7)))
 		if real - shown < 0.003 then
 			shown = real
@@ -320,20 +433,26 @@ function Loading.open()
 	task.spawn(load)
 end
 
--- Ждёт, пока можно начинать. also: построенный интерфейс, его картинки тоже нужны сразу.
-function Loading.ready(also: Instance)
+-- Ждёт, пока можно начинать. also: построенный интерфейс, его картинки тоже нужны сразу. camp: игрок уже стоит в лагере и увидит его первым.
+function Loading.ready(also: Instance, camp: boolean)
 	if not gui then
 		return
 	end
-	local pictures = false
+	local pictures, world = false, not camp
 	task.spawn(function()
 		pcall(ContentProvider.PreloadAsync, ContentProvider, { also })
 		pictures = true
 	end)
+	if camp then
+		task.spawn(function()
+			around()
+			world = true
+		end)
+	end
 	while true do
 		local passed = os.clock() - began
-		local enough = pictures and share.first == 1
-		if (enough and (share.rest == 1 or passed > PATIENCE)) or passed > LIMIT then
+		local enough = pictures and world and share.first == 1
+		if (enough and (not camp or share.next == 1 or passed > PATIENCE)) or passed > LIMIT then
 			break
 		end
 		task.wait()

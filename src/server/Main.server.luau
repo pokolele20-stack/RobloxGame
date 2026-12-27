@@ -9,6 +9,8 @@ local Game = script.Parent:WaitForChild("Game")
 local Config = require(ReplicatedStorage:WaitForChild("LihFolkConfig")) :: any
 local Secrets = require(ServerStorage:WaitForChild("LihFolkSecrets")) :: any
 
+game:GetService("Workspace"):SetAttribute("Models", #ReplicatedStorage:WaitForChild("Models"):GetChildren()) -- полосе загрузки: сколько ждать
+
 local PlayerData = require(LF.PlayerData)
 PlayerData.Configure(Config.PlayerData)
 local Watch = require(Game.Watch)
