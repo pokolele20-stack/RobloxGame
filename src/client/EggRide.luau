@@ -666,11 +666,12 @@ local function stand(m: Me, root: CFrame)
 		return
 	end
 	local last = if m.how == 1 then 0.94 elseif m.how == 2 then 1 else 0.92
-	if m.how < 4 and (m.mode == "air" and m.arc > 0.42 or m.mode == "catch" and m.t < last + 0.17) then
+	local late = if m.how == 2 then 0.27 else 0.17 -- вторая стопа ждёт, пока таз опустится
+	if m.how < 4 and (m.mode == "air" and m.arc > 0.42 or m.mode == "catch" and m.t < last + late) then
 		for i, limb in { "LF", "RF" } do
 			local knee = m.how == 3 and (i == 1) == (m.way > 0) and (m.mode == "air" and m.arc > 0.72 or m.mode == "catch" and m.t < 0.5) -- этим коленом он отбивает
-			if not knee and (i == 1 or m.mode == "catch" or m.arc > 0.48) and (m.mode == "air" or m.t < last + 0.17 * (i - 1)) then
-				local up = if m.mode == "air" then m.arc < 0.5 + 0.06 * i else m.t > last - 0.2 + 0.17 * (i - 1) -- вставая, переносит стопу над краем, садясь, свешивает за него: сперва одну, потом другую
+			if not knee and (i == 1 or m.mode == "catch" or m.arc > 0.48) and (m.mode == "air" or m.t < last + late * (i - 1)) then
+				local up = if m.mode == "air" then m.arc < 0.5 + 0.06 * i else m.t > last - 0.2 + late * (i - 1) -- вставая, переносит стопу над краем, садясь, свешивает за него: сперва одну, потом другую
 				local x = (i * 2 - 3) * 0.48
 				-- Вес повёл в сторону: переступил.
 				local aside = m.mode == "catch" and m.t > 0.2 and (i == 2) == (m.way < 0)
