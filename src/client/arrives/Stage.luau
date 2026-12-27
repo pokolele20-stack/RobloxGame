@@ -46,4 +46,22 @@ function Stage.spark(at: Vector3, count: number, color: Color3, size: number, sp
 	Fx.burst(CFrame.new(at), count, { color = color, color2 = Color3.new(1, 1, 1), size = size, life = 0.7, speed = speed, spread = 180, gravity = 10 })
 end
 
+-- Предмет растёт и сплющивается от своего начала координат. Свой размер ему вернёт запас, когда выдаст снова.
+function Stage.grow(prop: any, x: number, y: number, z: number)
+	if not prop.full then
+		prop.full = {}
+		for _, node in prop.nodes do
+			for i, rel in node.rel do
+				table.insert(prop.full, { node, i, rel, node.parts[i].Size })
+			end
+		end
+	end
+	local k = Vector3.new(math.max(x, 0.01), math.max(y, 0.01), math.max(z, 0.01))
+	for _, f in prop.full do
+		f[1].rel[f[2]] = CFrame.new(f[3].Position * k) * f[3].Rotation
+		f[1].parts[f[2]].Size = f[4] * k
+	end
+end
+Stage.AWAY = CFrame.new(0, -500, 0)
+
 return Stage

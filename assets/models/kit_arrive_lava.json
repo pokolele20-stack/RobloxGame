@@ -1,0 +1,79 @@
+{
+ "id": "kit_arrive_lava",
+ "kit": true,
+ "assetId": 118929664017289,
+ "mark": "d87bd0e740ef",
+ "slots": {
+  "GlowW": "#FFF9E2",
+  "GlowY": "#FFD02E",
+  "GlowO": "#FF7A1C",
+  "Cream": "#FFE9A8",
+  "Yel": "#FFC21F",
+  "Or": "#F7611A",
+  "Red": "#D92F1B",
+  "Slate": "#5F5F92",
+  "SlateD": "#38355F"
+ },
+ "props": {
+  "arrive_blast": {
+   "size": [
+    117.48,
+    88.18,
+    23.09
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 914
+  },
+  "arrive_puffs": {
+   "size": [
+    121.53,
+    81.52,
+    30.94
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 384
+  },
+  "arrive_gob1": {
+   "size": [
+    4.7,
+    10.56,
+    4.48
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 32
+  },
+  "arrive_gob2": {
+   "size": [
+    3.42,
+    7.79,
+    3.51
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 32
+  }
+ }
+}

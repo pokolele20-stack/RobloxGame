@@ -44,7 +44,7 @@ bulb.Parent = lamp
 local scene: any = {
 	big = "space_big", spot = { 258, 145, -5, -0.6 }, props = {},
 	perch = { PERCH, SIDE },
-	time = 3.8, back = 2.8, leap = LEAP, fly = 1.3, arc = 6, wake = WAKE, travel = 66, least = 0.03, brake = 0.25, -- сани почти замирают: время здесь тоже плывёт
+	time = 3.8, back = 2.8, leap = LEAP, fly = 1.3, arc = 6, wake = WAKE, travel = 66, ahead = true, least = 0.03, brake = 0.25, -- сани почти замирают: время здесь тоже плывёт
 	keys = {
 		{ 0, -20, 0, 17, 120, 10, 14, 64 },
 		{ 0.4, -14, -1, 27, 122, 44, 34, 63 },

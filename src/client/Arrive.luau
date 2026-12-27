@@ -35,9 +35,9 @@ export type Sheet = {
 	leap: number, -- когда хранитель прыгает на дорогу
 	fly: number,
 	least: number?, -- до какой доли скорости можно замедлить сани, обычно 0.14
+	ahead: boolean?, -- целит туда, где сани будут, а не где они сейчас: иначе при почти стоящих санях он снижается к самым воротам
 	brake: number?, -- за сколько секунд сани замедляются, обычно 0.4
 	roll: ((t: number) -> number)?, -- крен камеры
-	lens: ((c: any, at: CFrame, t: number) -> ())?, -- готовая камера этого кадра
 	turn: ((c: any, u: number) -> CFrame)?, -- доворот зверя в прыжке
 	arc: number?, -- на сколько прыжок выше прямой
 	travel: number, -- сколько проезжают сани за сцену: место одно и то же при любой скорости
@@ -171,17 +171,22 @@ local function set(s: Sim.State, index: number, best: number)
 	c.d, c.x = at + perch[1], c.side * perch[2]
 	c.guise = Arrive.guise
 	c.props = {}
-	for _, p in scene.props or {} do
-		TrackView.clearing(at + p[2] - 24, at + p[2] + 24, c.side * p[3], 28)
-		local prop = TrackView.stand(p[1], p[6], Path.frame(at + p[2], c.side * p[3], p[4], true) * CFrame.Angles(0, c.side * p[5], 0))
-		Alive.add(prop.model, at + p[2], c.side * p[3])
-		table.insert(c.props, prop)
-	end
 	local guise = Palettes[Zones.list[index].guard .. ":guise"]
 	if guise then
 		task.spawn(pcall, function()
 			ContentProvider:PreloadAsync({ guise :: any })
 		end)
+	end
+end
+-- Предметы сцены встают по count за кадр: разом их до тридцати, а сани уже едут.
+local function furnish(count: number)
+	local at, list = c.origin, c.scene.props or {}
+	for i = #c.props + 1, math.min(#list, #c.props + count) do
+		local p = list[i]
+		TrackView.clearing(at + p[2] - 24, at + p[2] + 24, c.side * p[3], 28)
+		local prop = TrackView.stand(p[1], p[6], Path.frame(at + p[2], c.side * p[3], p[4], true) * CFrame.Angles(0, c.side * p[5], 0))
+		Alive.add(prop.model, at + p[2], c.side * p[3])
+		table.insert(c.props, prop)
 	end
 end
 
@@ -193,6 +198,8 @@ function Arrive.prepare(s: Sim.State, dt: number, best: number): number?
 			Arrive.stop()
 		elseif c.done then
 			settle(dt)
+		elseif #c.props < #(c.scene.props or {}) then
+			furnish(2)
 		elseif not Arrive.on then
 			local rig = Guard.next(c.index)
 			if rig then
@@ -223,6 +230,7 @@ function Arrive.begin(s: Sim.State, index: number, big: number, free: boolean): 
 	if not c or c.index ~= index then
 		return false
 	end
+	furnish(99)
 	local rig = c.rig
 	Guard.spawn(index, big, LAG)
 	Guard.side = c.side
@@ -304,7 +312,8 @@ function Arrive.update(real: number, s: Sim.State, party: any)
 		end
 		local j = c.jump
 		local e = u * u * (3 - 2 * u)
-		local d, x = j.d + (s.d - LAG - 4 - j.d) * e, j.x + (ex - j.x) * (0.35 * u + 0.65 * e)
+		local ahead = if scene.ahead then (1 - u) * math.max(0, scene.travel - (s.d - c.from)) else 0
+		local d, x = j.d + (s.d + ahead - LAG - 4 - j.d) * e, j.x + (ex - j.x) * (0.35 * u + 0.65 * e)
 		local up = j.up * (1 - u) - 0.2 * u + 4 * (scene.arc or 26) * u * (1 - u)
 		rig.anim.vault, rig.anim.floor, rig.anim.tau, rig.anim.up, rig.anim.fall = false, 0, u, math.max(0, up), nil
 		rig.anim.road, rig.anim.sunk = x, 0.2 - (j.up + 0.2) * (1 - u) -- отталкивается ещё от обочины, она ниже дороги
@@ -412,9 +421,6 @@ function Arrive.view(mine: CFrame, fov: number, slow: boolean?): (CFrame, number
 	at *= CFrame.Angles(0, 0, math.asin(clamp(mine.RightVector.Y, -1, 1)) * (1 - weight))
 	lens = fov + (lens - fov) * weight
 	at *= CFrame.Angles(lift(at, lens, t) * weight, 0, 0)
-	if scene.lens then
-		(scene.lens :: any)(c, at, t)
-	end
 	return if scene.roll then at * CFrame.Angles(0, 0, scene.roll(t)) else at, lens
 end
 

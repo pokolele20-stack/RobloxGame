@@ -25,7 +25,7 @@ local PERCH, SIDE, HOVER = 136, 58, 9
 local WAY = { V3(227, 88.5, 122), V3(214, 108, 113), V3(168, 14, 80), V3(PERCH, HOVER, SIDE) }
 
 local scene: any = {
-	big = "lava_big", spot = { PEAK[1], PEAK[2], -5, TURN },
+	big = "lava_big", props = {}, spot = { PEAK[1], PEAK[2], -5, TURN },
 	perch = { PERCH, SIDE },
 	time = 3.8, back = 2.8, leap = LEAP, fly = 1.3, arc = 20, wake = WAKE + 0.05, travel = 132,
 	keys = {
@@ -43,38 +43,59 @@ local scene: any = {
 	},
 }
 
--- Выброс за спиной: бело-жёлтые клубы, на них читается силуэт. Глыбы вылетают из жерла и пролетают мимо камеры, пока она падает.
+-- Выброс за спиной: гранёные языки и клубы вырастают из жерла за десятую секунды, на них читается силуэт, потом опадают брызгами.
+-- Камни вылетают следом и пролетают мимо камеры, пока она падает.
 local kit = Instance.new("Folder")
 kit.Name = "ArriveLava"
-local PALE, HOT = hex("FFF6C4"), hex("FFD23C")
-local puffs: { any } = {} -- часть, сдвиг вбок, высота, размер, задержка
-for i, p in { { 0, 14, 46, 0 }, { -21, 5, 26, 0.03 }, { 22, 7, 27, 0.02 }, { -17, 27, 32, 0.05 }, { 18, 29, 30, 0.06 }, { 1, 40, 30, 0.08 }, { -31, 18, 17, 0.07 }, { 32, 20, 16, 0.08 }, { -12, 46, 17, 0.1 }, { 15, 47, 15, 0.1 } } do
-	local part = Make.part(V3(1, 1, 1), CF(0, -500, 0), if i == 2 or i == 5 or i == 8 or i == 9 then HOT else PALE, kit, Enum.Material.Neon, Enum.PartType.Ball)
-	part.CastShadow = false
-	puffs[i] = { part, p[1], p[2], p[3], p[4] }
+local GOBS = 12
+for i, id in { "arrive_blast", "arrive_puffs" } do
+	table.insert(scene.props, { id, PEAK[1], PEAK[2], -500, i })
+end
+for i = 1, GOBS do
+	table.insert(scene.props, { if i % 2 == 0 then "arrive_gob1" else "arrive_gob2", PEAK[1], PEAK[2], -500, i })
 end
 local rocks: { any } = {} -- часть, где и когда она у камеры
 for i = 1, 14 do
 	local s = 0.8 + (i * 7 % 5) * 0.32
 	local ember = i % 3 == 0
-	local part = Make.part(if ember then Vector3.one * s else V3(s * 1.7, s * 1.1, s * 1.4), CF(0, -500, 0), if ember then FIRE else hex("4A3550"), kit, if ember then Enum.Material.Neon else Enum.Material.SmoothPlastic, if ember then Enum.PartType.Ball elseif i % 3 == 1 then Enum.PartType.CornerWedge else Enum.PartType.Wedge)
+	local part = Make.part(if ember then Vector3.one * s else V3(s * 1.7, s * 1.1, s * 1.4), CF(0, -500, 0), if ember then FIRE else hex("4A3550"), kit, if ember then Enum.Material.Neon else Enum.Material.SmoothPlastic, if i % 3 ~= 2 then Enum.PartType.CornerWedge else Enum.PartType.Wedge)
 	part.CastShadow = false
 	rocks[i] = { part, V3(200 - (i % 7) * 6, 74 - i * 4.2, 62 + (i * 5 % 14) * 3.2), 1.66 + 0.032 * i }
 end
 local function erupt(c: any, t: number)
 	if not c.camera or t < OPEN - 0.05 or t > LEAP then
-		kit.Parent = nil
+		if kit.Parent then
+			kit.Parent = nil
+			for _, prop in c.props do
+				prop:place(Stage.AWAY)
+			end
+		end
 		return
 	end
 	kit.Parent = Rig.root
-	local face = Path.frame(c.origin + PEAK[1] + 4, c.side * (PEAK[2] + 4), 98) * A(0, c.side * 2.45, 0)
-	for _, p in puffs do
-		local s = t - OPEN - p[5]
-		local size = p[4] * ease(s / 0.14) * (1 + 0.5 * math.max(0, s))
-		local fade = ease((t - DIVE - 0.12) / 0.4)
-		p[1].Size = Vector3.one * math.max(0.05, size * (1 - 0.6 * fade))
-		p[1].Transparency = fade
-		p[1].CFrame = if s > 0 and fade < 1 then face * CF(p[2], p[3] * ease(s / 0.2) + 16 * s, 12) else CF(0, -500, 0)
+	local face = Path.frame(c.origin + PEAK[1] + 4, c.side * (PEAK[2] + 4), 97) * A(0, c.side * 2.45, 0) * CF(0, 0, 13)
+	local fall = ease((t - DIVE - 0.1) / 0.32)
+	for i = 1, 2 do
+		local s = t - OPEN - 0.03 * (i - 1)
+		local k = 0.88 * ease(s / 0.1) * (1 + 0.16 * math.exp(-math.max(0, s) * 9) * sin(math.max(0, s) * 38)) * (1 - fall)
+		local wild = 1 + 0.05 * sin(t * 47 + i) -- языки дрожат
+		Stage.grow(c.props[i], k * (1 + 0.3 * fall), k * wild * (if i == 1 then 1 - 0.35 * fall else 1), k)
+		c.props[i]:place(if s > 0 and fall < 1 then face * CF(0, if i == 2 then 14 * math.max(0, s) + 10 * fall else 0, 4 * (i - 1)) else Stage.AWAY)
+	end
+	for i = 1, GOBS do -- капли: каждая от своего языка, падают остриём назад
+		local s = t - DIVE - 0.04 - 0.02 * (i % 4)
+		local prop = c.props[2 + i]
+		local a = (i - 0.5) / GOBS * 2.6 - 1.3
+		local v = V3(sin(a) * (34 + i * 5 % 13), 26 + math.cos(a) * 34, -10 - i * 7 % 17)
+		local p = V3(sin(a) * 36, 14 + math.cos(a) * 42, 0) + v * s - V3(0, 62 * s * s, 0)
+		if s > 0 and s < 0.95 then
+			local k = ease(s / 0.1) * (1 - ease((s - 0.75) / 0.2)) * (1 + i % 3 * 0.3)
+			Stage.grow(prop, k, k * 1.1, k)
+			local now_ = v - V3(0, 124 * s, 0)
+			prop:place(face * CF(p) * A(0, 0, math.atan2(now_.X, -now_.Y)))
+		else
+			prop:place(Stage.AWAY)
+		end
 	end
 	for i, r in rocks do
 		local s, T = t - (DIVE - 0.1), r[3] - (DIVE - 0.1)
