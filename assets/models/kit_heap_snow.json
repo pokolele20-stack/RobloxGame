@@ -1,0 +1,93 @@
+{
+ "id": "kit_heap_snow",
+ "kit": true,
+ "look": "kit_snow",
+ "assetId": 90166279482886,
+ "mark": "81714c3f3c58",
+ "slots": {
+  "Snow": "#F6FAFF",
+  "SnowB": "#B3D4F6",
+  "SnowD": "#7FA9E0",
+  "Fir": "#23877F",
+  "FirD": "#12525C",
+  "FirL": "#49B79A",
+  "Bark": "#7A4B36",
+  "BarkD": "#4E2F2E",
+  "Pale": "#BCEBFF",
+  "Ice": "#58BFF6",
+  "Ice2": "#2B83E0",
+  "IceD": "#2450B4",
+  "Rock": "#56688F",
+  "RockD": "#38456F",
+  "Red": "#EE3B4C",
+  "Red2": "#AE2145",
+  "Gold": "#FFC23A",
+  "Fish": "#FF7F2E",
+  "Fish2": "#D94A22",
+  "Coal": "#2B2E48",
+  "Glow": "#8FF6FF",
+  "GlowWarm": "#FFD767"
+ },
+ "props": {
+  "hp1_heap": {
+   "size": [
+    6.5,
+    2.06,
+    6.56
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 482
+  },
+  "hp1_cap": {
+   "size": [
+    1.75,
+    0.92,
+    1.68
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 90
+  },
+  "hp1_bit": {
+   "size": [
+    1.04,
+    0.52,
+    0.89
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 80
+  },
+  "hp1_chip": {
+   "size": [
+    1.0,
+    0.52,
+    0.93
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 80
+  }
+ }
+}

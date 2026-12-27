@@ -1,0 +1,94 @@
+{
+ "id": "kit_heap_candy",
+ "kit": true,
+ "look": "kit_candy",
+ "assetId": 85356060861777,
+ "mark": "93082de9a545",
+ "slots": {
+  "Cream": "#FFF6E4",
+  "Choc": "#7B4030",
+  "ChocD": "#4B2430",
+  "Cake": "#C67A3E",
+  "CakeL": "#F0AE5E",
+  "Waffle": "#FFCB6B",
+  "Mint": "#5CE5C6",
+  "MintD": "#1BA69E",
+  "Red": "#F52C4C",
+  "RedD": "#AE113F",
+  "Blue": "#4DB5FF",
+  "BlueD": "#2B68DC",
+  "Vio": "#9C66F7",
+  "VioD": "#5A34B8",
+  "Yel": "#FFDA3A",
+  "Or": "#FF8F2B",
+  "Pink": "#FF62B4",
+  "PinkD": "#CF2F88",
+  "Lime": "#A4EA4C",
+  "LimeD": "#4DA836",
+  "Glow": "#FFF08A",
+  "GlowMint": "#86FFE6",
+  "GlowPink": "#FF3E9D"
+ },
+ "props": {
+  "hp5_heap": {
+   "size": [
+    6.08,
+    2.92,
+    6.06
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 1540
+  },
+  "hp5_cap": {
+   "size": [
+    1.82,
+    1.54,
+    1.86
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 346
+  },
+  "hp5_bit": {
+   "size": [
+    0.81,
+    0.9,
+    0.88
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 206
+  },
+  "hp5_chip": {
+   "size": [
+    0.81,
+    0.9,
+    0.88
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 206
+  }
+ }
+}

@@ -1,0 +1,100 @@
+{
+ "id": "kit_heap_shroom",
+ "kit": true,
+ "look": "kit_shroom",
+ "assetId": 127692959440212,
+ "mark": "0c338ad8052d",
+ "slots": {
+  "Vio": "#8F55FF",
+  "VioL": "#C9A0FF",
+  "VioD": "#5A2BC4",
+  "Pink": "#FF5CAE",
+  "PinkL": "#FFAAD6",
+  "PinkD": "#B92C80",
+  "Blue": "#4C9BFF",
+  "BlueL": "#A4D8FF",
+  "BlueD": "#2A5CD6",
+  "Red": "#FF4632",
+  "RedL": "#FF8A4A",
+  "RedD": "#AE1B38",
+  "Stem": "#FFE9C4",
+  "Stem2": "#FFC2A3",
+  "Stem3": "#D988B4",
+  "Gill": "#3B2A7E",
+  "Root": "#A25C7C",
+  "RootL": "#E89A8E",
+  "RootD": "#613069",
+  "Moss": "#4FD089",
+  "MossL": "#B4F060",
+  "MossD": "#1E8A7C",
+  "Spot": "#FFF6E2",
+  "Dark": "#2A1B4A",
+  "Wood": "#A9683F",
+  "Gold": "#FFC23A",
+  "Glow": "#5CFFD0",
+  "GlowWarm": "#FFDF5E",
+  "GlowPink": "#FF7FE6"
+ },
+ "props": {
+  "hp7_heap": {
+   "size": [
+    7.02,
+    2.47,
+    6.93
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 724
+  },
+  "hp7_cap": {
+   "size": [
+    1.91,
+    1.97,
+    1.83
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 305
+  },
+  "hp7_bit": {
+   "size": [
+    0.95,
+    0.87,
+    0.88
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 56
+  },
+  "hp7_chip": {
+   "size": [
+    0.63,
+    1.09,
+    0.64
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 56
+  }
+ }
+}
