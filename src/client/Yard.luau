@@ -252,7 +252,7 @@ local function choose(y: Item, pet: Life.Pet, way: Cuddle.Way, me: Vector3): CFr
 	for _, other in y.pets do
 		if other ~= pet then
 			local x, z = Rules.place(other.role, Rules.rest(other.role, other.c))
-			table.insert(walls, V3(x, other.rig.height * 0.42, z))
+			table.insert(walls, V3(x + other.push.X, other.rig.height * 0.42, z + other.push.Z))
 		end
 	end
 	local ball = Life.ball(pet.c)
