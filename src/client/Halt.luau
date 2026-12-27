@@ -253,6 +253,9 @@ end
 
 -- Камера уходит склейкой за корму: что стояло там, где она встанет, убрать.
 function Halt.leave(h: any)
+	for _, c in if h then h.wall or {} else {} do
+		c.part.Transparency = 1
+	end
 	local own = if h then h.way.leave else nil
 	if own then
 		(own :: any)(h)

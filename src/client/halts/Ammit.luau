@@ -329,10 +329,11 @@ return function(T: any): any
 	-- Волна песка: бархан по ту сторону саней. К саням пологий склон, гребень острый, обгоняет их, валится вперёд и рассыпается.
 	-- Одна оболочка из граней с общими углами, треугольник из двух клиньев. Со стороны зрителя вдоль полоза низкая гряда.
 	-----------------------------------------------------------------------
-	local LIGHT, SAND, SHADE = hex("FBE3A8"), hex("EDC67C"), hex("D29A55")
-	-- Гребень от хвоста к носу: доля длины, высота, на сколько отступил от саней.
-	local CREST = { { 0, 0, 9 }, { 0.22, 3.4, 13 }, { 0.42, 7.2, 15 }, { 0.62, 10.6, 15 }, { 0.8, 12.4, 12.5 }, { 0.93, 9.4, 8.5 }, { 1, 0, 6 } }
-	local LONG = 34
+	local LIGHT, SAND, SHADE = hex("FFE7AE"), hex("EFB765"), hex("C4793C")
+	-- Гребень от хвоста к носу: где по ходу за носом волны, высота, на сколько отступил от саней, где под ним подошва.
+	-- Вершина на шестом, дальше губа: заворачивается вперёд и вниз, под ней пусто.
+	local CREST = { { 34, 0, 8, 34 }, { 26, 2.8, 11.5, 27 }, { 19, 6.4, 14, 20.5 }, { 12.5, 9.2, 15, 15 }, { 7, 12.4, 14.5, 10.5 }, { 2, 13, 13, 7.5 }, { -2.4, 11, 11.4, 5.4 }, { -4.8, 7.4, 10, 4.2 }, { 4, 0, 9, 4 } }
+	local LIP = 6
 	-- Три угла в мире, out: наружу. Толщина уходит внутрь.
 	local function facet(w: { BasePart }, a: Vector3, b: Vector3, c: Vector3, out: Vector3)
 		local ab, ac, bc = b - a, c - a, c - b
@@ -350,7 +351,7 @@ return function(T: any): any
 		right = right.Unit
 		local back = bc.Unit
 		local up = back:Cross(right).Unit
-		local high, thick = max(0.05, abs(ab:Dot(up))), 0.5
+		local high, thick = max(0.05, abs(ab:Dot(up))), 0.12
 		local deep = right * (if right:Dot(out) > 0 then -thick / 2 else thick / 2)
 		for i = 1, 2 do
 			local edge, k = if i == 1 then ab else ac, if i == 1 then 1 else -1
@@ -385,25 +386,28 @@ return function(T: any): any
 		end
 		return n
 	end
-	local GONE = STOP + 0.72 -- осела и ушла в дорогу
+	local GONE = STOP + 0.56 -- осела и ушла в дорогу
 	local function wave(h: any, t: number, was: number)
 		if t < 0.6 or was > GONE then
 			return
 		end
 		local m = h.m
 		if not h.dune then
-			h.dune = shell(h, 23, function(i: number): Color3
-				return (if i <= 10 then SAND elseif i <= 20 then LIGHT else SHADE):Lerp(SHADE, 0.16 * (i % 3))
+			h.dune = shell(h, 33, function(i: number): Color3
+				local j = if i > 28 then 14 else (i - 1) % 14 + 1 -- чем ближе к губе, тем темнее: там свет скользит
+				local base = (if i <= 14 then SAND elseif j < 10 then LIGHT else LIGHT:Lerp(SAND, 0.6)):Lerp(SHADE, 0.9 * clamp((j - 8) / 5, 0, 1) * (if i <= 14 or j > 13 then 1 else 0.4))
+				return base:Lerp(if i % 2 == 0 then SHADE else SAND, 0.13 * (i * 7 % 4) / 2)
 			end)
-			h.ridge = shell(h, 8, function(i: number): Color3
-				return (if i <= 4 then SAND else LIGHT):Lerp(SHADE, 0.14 * (i % 2))
+			h.ridge = shell(h, 12, function(i: number): Color3
+				return (if i <= 6 then SAND else LIGHT):Lerp(SHADE, 0.12 * (i * 2 % 3))
 			end)
 		end
 		local X, Z = h.size.X * 0.5, h.size.Z
 		-- Где нос волны в осях саней: от хранителя мимо кормы и вперёд, к лапам упряжки.
 		local run = at({ { 0.6, 14 }, { 0.8, 4 }, { 1, -4 }, { STOP - 0.1, -Z * 0.5 - 8 }, { STOP + 0.06, -Z * 0.5 - 15 }, { STOP + 0.3, -Z * 0.5 - 19 } }, t)
-		local rise = at({ { 0.6, 0 }, { 0.76, 0.7 }, { 1, 1 }, { STOP - 0.08, 1.12 }, { STOP + 0.06, 0.9 }, { STOP + 0.28, 0.34 }, { STOP + 0.45, 0.2 }, { GONE, -0.1 } }, t)
-		local lean = at({ { 0.6, 0 }, { 0.8, 0.3 }, { STOP - 0.1, 0.42 }, { STOP + 0.08, 0.9 }, { STOP + 0.3, 1.5 } }, t) -- на сколько гребень обогнал подошву
+		local rise = at({ { 0.6, 0 }, { 0.76, 0.7 }, { 1, 1 }, { STOP - 0.08, 1.12 }, { STOP + 0.06, 0.95 }, { STOP + 0.24, 0.42 }, { STOP + 0.4, 0.2 }, { GONE, -0.1 } }, t)
+		local lean = at({ { 0.6, 0.3 }, { 0.85, 0.8 }, { STOP - 0.12, 1 }, { STOP + 0.06, 1.7 }, { STOP + 0.24, 2.4 } }, t) -- на сколько губа обогнала подошву
+		local drop = ease((t - STOP + 0.08) / 0.24) -- валится: губа первой, за ней гребень
 		local cross = ease((-Z * 0.5 - 5 - run) / 8) -- прошла нос саней: завернула под лапы
 		local live = hill(t, 0.7, 0.8, STOP, STOP + 0.2)
 		if h.risen ~= (rise > 0.02) then
@@ -420,35 +424,35 @@ return function(T: any): any
 		local foot, belly, top, lee = {}, {}, {}, {}
 		for j, o in CREST do
 			local a, b = noise(j * 3.3, h.seed, 1), noise(j * 5.7, h.seed, 6)
-			local far = o[3] :: number
-			local tall = max(0, (o[2] + 1.4 * a) * rise + 0.35 * sin(t * 19 + 2 * j) * live * (if o[2] > 0 then 1 else 0))
-			local z = run + LONG * (1 - o[1]) - lean * tall * o[1] ^ 3
-			local bend = (X + 5) * cross * o[1] ^ 4
-			local near = X + 1.6 + (if j == 1 then 7 else 0.8 * abs(b))
+			local far, heel, lip = o[3] :: number, run + o[4], max(0, j - LIP)
+			local tall = max(0, (o[2] + 1.6 * a) * rise + (if o[2] > 0 then 0.35 * sin(t * 19 + 2 * j) * live else 0))
+			tall *= 1 - ({ 0, 0, 0, 0.1, 0.25, 0.45, 0.68, 0.85, 0 })[j] * drop
+			local z = heel + (o[1] - o[4]) * (if j >= LIP then lean else 1)
+			local bend = (X + 2) * cross * clamp((j - 3) / 5, 0, 1) ^ 2
 			if j == 1 or j == #CREST then
-				local p = T.lay(h, -m * (X + far - bend), -0.3, z).Position
+				local p = T.lay(h, -m * (X + far - bend), -0.3, heel).Position
 				foot[j], belly[j], top[j], lee[j] = p, p, p, p
 			else
-				local heel = run + LONG * (1 - o[1]) + 0.8 * b
+				local near = X + 1.6 + (if lip > 0 then 2.4 * lip else 0.9 * abs(b))
 				foot[j] = T.lay(h, -m * (near - bend), -0.3, heel).Position
-				-- Склон вогнутый: снизу полого, к гребню круче.
-				belly[j] = T.lay(h, -m * (near + (0.52 + 0.12 * b) * (far - 1.6) - bend), (0.3 + 0.1 * a) * tall, heel - 0.3 * lean * tall * o[1] ^ 3).Position
+				-- Склон вогнутый: снизу полого, к гребню круче. Под губой он уходит назад.
+				belly[j] = T.lay(h, -m * (near + (if lip > 0 then 0.35 else 0.5 + 0.14 * b) * (far - 1.6) - bend), (if lip > 0 then 0.46 else 0.32 + 0.12 * a) * tall, heel + (if lip > 0 then -0.6 else 0.45 * (z - heel) + 1.6 * b)).Position
 				top[j] = T.lay(h, -m * (X + far - bend), tall, z).Position
 				lee[j] = T.lay(h, -m * (X + far + 4 - bend), -0.3, heel).Position
 			end
 		end
 		local out = h.base:VectorToWorldSpace(V3(m, 0.8, 0))
 		strip(h.dune, strip(h.dune, 0, foot, belly, 1, out), belly, top, 1, out)
-		strip(h.dune, 20, lee, top, 5, h.base:VectorToWorldSpace(V3(-m, 0.6, -0.5)))
+		strip(h.dune, 28, lee, top, 6, h.base:VectorToWorldSpace(V3(-m, 0.6, -0.5)))
 		-- Гряда вдоль ближнего полоза.
 		local outer, crest, inner = {}, {}, {}
-		for j = 1, 4 do
+		for j = 1, 5 do
 			local a, b = noise(j * 4.1, h.seed, 3), noise(j * 6.3, h.seed, 9)
-			local z, x = run + 6 + 5.5 * (4 - j) + b, X + 3.4 + 0.8 * a
-			local tall = if j == 1 or j == 4 then 0 else (1.9 + 0.7 * a) * rise
+			local z, x = run + 6 + 4.4 * (5 - j) + 1.6 * b, X + 3.4 + 0.8 * a
+			local tall = if j == 1 or j == 5 then 0 else (if j == 3 then 1.5 else 2.5 + a) * rise
 			local p = T.lay(h, m * x, tall - 0.2, z - 0.3 * tall).Position
 			crest[j] = p
-			outer[j] = if tall == 0 then p else T.lay(h, m * (x + 2.1), -0.2, z).Position
+			outer[j] = if tall == 0 then p else T.lay(h, m * (x + 2.8 + b), -0.2, z).Position
 			inner[j] = if tall == 0 then p else T.lay(h, m * (x - 1.5), -0.2, z).Position
 		end
 		strip(h.ridge, strip(h.ridge, 0, outer, crest, 1, h.base:VectorToWorldSpace(V3(m, 0.8, 0))), inner, crest, 1, h.base:VectorToWorldSpace(V3(-m, 0.8, 0)))
@@ -457,7 +461,7 @@ return function(T: any): any
 			local n = math.floor(t * 40)
 			if n ~= h.gust then
 				h.gust = n
-				local j = 3 + n % 4
+				local j = 4 + n % 5
 				local p = top[j]:Lerp(top[min(j + 1, #top)], noise(n * 3.1, h.seed) + 0.5)
 				local down = CF(p, p + h.base:VectorToWorldSpace(V3(0.5 * m, -0.8, -1))) * A(-pi / 2, 0, 0)
 				Fx.burst(down, 5, { color = LIGHT, color2 = SAND, size = 0.9, life = 0.55, speed = 20, spread = 9, gravity = 60 })
