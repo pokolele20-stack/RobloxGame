@@ -840,7 +840,7 @@ local function stand(m: Me, root: CFrame)
 				put(limb, if up then "lift" elseif aside then "aside" else "step", V3(x, m.nest[3] + (if up then 0.55 elseif i == 1 and m.berth and m.berth.sag then -(if aside then m.berth.sag.Y else m.berth.sag.X) else 0), m.nest[4] - (if up then 0.7 else 0)), if up then 0.14 elseif aside then 0.17 else 0.25, if aside then 0.28 else 0.15)
 			end
 		end
-	elseif m.how == 4 and (m.mode == "air" and m.arc > 0.4 or m.mode == "catch" and m.t < (if m.berth or not c.pal.knees then 1.6 else 1.9)) then
+	elseif m.how == 4 and (m.mode == "air" and m.arc > 0.4 or m.mode == "catch" and m.t < (if m.berth then 1.6 elseif not c.pal.knees then 1.72 else 1.9)) then
 		local w = -m.way
 		local low = if m.mode == "catch" then 0.08 * ease((m.t - 0.6) / 0.2) else 0 -- таз ушёл назад, носок приподнялся
 		local on = if m.mode == "air" then m.arc < 0.52 else m.t > (if not c.pal.knees then 1.26 elseif m.berth then m.berth.early or 1.12 else 1.12) -- нога уходит за край раньше, чем опустится таз

@@ -150,5 +150,5 @@ local all: { [string]: Swerve } = {
 	},
 }
 -- Стартовые сани.
-local plain: { Bend } = { { "grab", 0.18, 0.6, "far", "leg", 0.35, 0.3, 0 } }
+local plain: { Bend } = { { "catch3", 0.8, 1.2, "near", "leg", -0.15, 0.3, 0 }, { "grab", 0.18, 0.6, "far", "leg", 0.35, 0.3, 0 } }
 return { all = all, plain = plain }
