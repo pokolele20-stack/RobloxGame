@@ -941,7 +941,7 @@ do
 			local high = clamp((h.size.Y - 7) / 2, 0, 1)
 			n.p += V3(0.2 * h.m, -0.2 * (1 - high), 0.3) * see
 			n.chest += V3(0.04 + 0.06 * high, 0, 0) * see
-			n.r += V3(if h.two then 0.1 else 0, 0, 0) * see -- друг сидит под самой бородой
+			n.r += V3(if h.two then 0.26 else 0.03, 0, 0) * see -- друг сидит под самой бородой
 			n.neck += (if h.two then 0 else 0.1) * see
 			n.tilt += 0.34 * h.m * see
 			n.look += 0.12 * h.m * see
@@ -992,7 +992,7 @@ do
 		fight = { drag = 0.75, sit = 0.4, nose = 0.1, turn = 0.6, sled = 0.6 },
 		-- Грива на вдохе уходит вверх: в эти мгновения кадр шире.
 		aim = { { 0, 0, 13, -10 }, { 0.2, 0, 17, -13 }, { 0.38, 0, 17, -14 }, { 0.6, 0, 13.5, -10 }, { 0.94, 0, 15.5, -6 }, { STOP - 0.03, 0, 15, -5 }, { STOP + 0.3, 0, 16.5, -6 }, { STOP + 1, 0, 15, -5 } },
-		wide = { { 0, 38 }, { 0.2, 51 }, { 0.38, 53 }, { 0.6, 44 }, { 0.94, 47 }, { STOP - 0.03, 44 }, { STOP + 0.3, 43 }, { STOP + 1, 36 } },
+		wide = { { 0, 38 }, { 0.2, 51 }, { 0.38, 53 }, { 0.6, 44 }, { 0.92, 49 }, { STOP - 0.03, 44 }, { STOP + 0.3, 43 }, { STOP + 1, 36 } },
 		think = function(h: any, t: number, n: Now)
 			local m, live = h.m, if h.calm then h.live else t
 			h.eye = V3(0, (if h.seat then h.seat.Y else 3.7) + 3.6, (if h.seat then h.seat.Z else 0.5) - 1.2) -- голова каюра
@@ -1010,10 +1010,11 @@ do
 			n.roll += (0.07 * noise(t * 11, 4) + 0.03 * sin(t * 9)) * strain
 			n.tilt += 0.16 * sin(t * 13) * strain
 			n.look += (0.12 * sin(t * 9 + 1) - 0.3 * m) * strain -- морда к зрителю
-			local eye = hill(t, 0.54, 0.64, 0.86, 1.02) -- на первом рывке скалится в камеру
-			n.gaze = 0.35 * ease((t - STOP) / 0.4) + 0.8 * eye
+			local eye = hill(t, 0.57, 0.67, 0.84, 1) -- на первом рывке скалится в камеру
+			n.gaze = 0.35 * ease((t - STOP) / 0.4) + 0.6 * eye
 			n.lens = 0.9 * eye
-			n.neck += (if h.two then 0.2 else 0) * hill(t, 0.44, 0.56, 0.75, STOP)
+			n.r += V3((if h.two then 0.09 else 0) * hill(t, 0.68, 0.8, 0.9, 1.06), 0, 0)
+			n.neck += (if h.two then 0.3 else 0.05) * hill(t, 0.44, 0.55, 0.62, 0.72) + (if h.two then 0.55 else 0.12) * hill(t, 0.58, 0.7, 0.85, 1) + (if h.two then 0.32 else 0) * hill(t, 0.85, 1, 1.24, 1.45)
 			n.p += V3(0, (if h.two then 0.6 else 0.3) * hill(t, 0.42, 0.52, 0.7, 0.95), 0)
 			n.team = 3.4 * clamp((h.v or 80) / 90, 0.5, 1)
 			rider(h, t, n)

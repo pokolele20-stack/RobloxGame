@@ -17,7 +17,7 @@ return function(T: any): any
 	-- Таз: вбок к камере, вверх, назад от кормы. Единицы модели.
 	local P = {
 		{ 0, 0, 6.1, 15.5 }, { 0.09, 0, 4.9, 16 }, { 0.19, -0.3, 9.4, 15.6 }, { 0.27, -0.6, 13.3, 14.7 }, { 0.34, -0.7, 11.8, 13.9 }, { TOUCH, -0.4, 6.8, 12.7 }, { 0.53, -0.4, 5.4, 12.5 }, { 0.64, -0.4, 5.7, 12.6 }, { 0.77, -0.5, 5.5, 12.9 },
-		{ PIN, -0.4, 5.7, 12.4 }, { 0.96, -0.4, 5.7, 12.5 }, { 1.06, -0.4, 5.8, 12.8 }, { 1.18, -0.4, 5.3, 12.5 }, { STOP, -0.4, 5.2, 12.7 }, { STOP + 0.14, -0.4, 5.9, 12.4 }, { STOP + 0.34, -0.4, 5.5, 12.6 }, { STOP + 0.6, -0.4, 5.9, 12.8 }, { STOP + 1, -0.4, 5.9, 12.8 },
+		{ PIN, -0.4, 5.7, 12.4 }, { 0.96, -0.4, 5.7, 12.5 }, { 1.06, -0.4, 5.65, 12.7 }, { 1.2, -0.4, 5.45, 12.5 }, { STOP, -0.4, 5.3, 12.7 }, { STOP + 0.14, -0.4, 5.9, 12.4 }, { STOP + 0.34, -0.4, 5.5, 12.6 }, { STOP + 0.6, -0.4, 5.9, 12.8 }, { STOP + 1, -0.4, 5.9, 12.8 },
 	}
 	-- Наклон, разворот (минус: мордой к зрителю), крен.
 	local R = {
@@ -31,8 +31,8 @@ return function(T: any): any
 		{ STOP, 0.3, 0.05, -0.7 }, { STOP + 0.2, 0.16, -0.15, -0.15 }, { STOP + 0.5, 0.36, -0.25, -0.05 }, { STOP + 1, 0.34, -0.25, -0.05 },
 	}
 	-- Сани на волне: подбросило, повисли, лапа вбила обратно.
-	local UP = { { 0.52, 0 }, { 0.62, 2.2 }, { 0.72, 3.3 }, { 0.8, 2.6 }, { PIN, 0 }, { 0.92, 0.5 }, { 0.98, 0 } }
-	local PITCH = { { 0.5, 0 }, { 0.6, 0.3 }, { 0.72, 0.1 }, { 0.8, -0.12 }, { PIN, 0.2 }, { 0.95, 0.06 }, { 1.05, 0.13 }, { STOP - 0.06, 0.08 }, { STOP + 0.05, 0.2 }, { STOP + 0.2, -0.05 }, { STOP + 0.36, 0.06 }, { STOP + 0.56, 0.03 }, { STOP + 0.8, 0.04 } }
+	local UP = { { 0.52, 0 }, { 0.62, 2.2 }, { 0.7, 3.1 }, { 0.78, 2 }, { PIN, 0 }, { 0.92, 0.5 }, { 0.98, 0 } }
+	local PITCH = { { 0.5, 0 }, { 0.6, 0.3 }, { 0.72, 0.1 }, { 0.8, 0 }, { PIN, 0.08 }, { 0.93, 0.16 }, { 1.05, 0.13 }, { STOP - 0.06, 0.08 }, { STOP + 0.05, 0.2 }, { STOP + 0.2, -0.05 }, { STOP + 0.36, 0.06 }, { STOP + 0.56, 0.03 }, { STOP + 0.8, 0.04 } }
 	local HOP = { { STOP - 0.14, 0 }, { STOP + 0.1, -0.7 }, { STOP + 0.42, 0.08 }, { STOP + 0.6, 0 } }
 
 	local FEET = {
@@ -198,6 +198,7 @@ return function(T: any): any
 		n.p, n.r = v3(P, t) * V3(m, 1, 1), v3(R, t) * V3(1, m, m)
 		n.chest = V3((at(C, t)), 0.5 * n.r.Y, 0)
 		n.neck, n.head, n.jaw = at(F, t)
+		n.neck += (if h.two then 0.14 else 0) * hill(t, 0.55, 0.68, 0.78, 0.92) -- друга подбросило под самую челюсть
 		n.look = -0.25 * m * hill(t, 0.3, 0.5, STOP, STOP + 0.4)
 		n.pitch, n.hop = (at(PITCH, t)), (at(HOP, t))
 		n.up = (at(UP, t)) + 0.8 * hill(t, STOP + 0.14, STOP + 0.2, STOP + 0.22, STOP + 0.34)
@@ -251,11 +252,11 @@ return function(T: any): any
 		local name = if m > 0 then "LegFR" else "LegFL"
 		local ankle = h.rig.nodes[h.rig.index[name .. "3"]].home.Y
 		if t > 0.52 then
-			local pin = h.sled * CF(m * 0.8 * K, h.edge[2] + ankle + 0.03 * K, h.edge[1] + (if h.two then 2.2 else 0.78) * K) * A(0, 0.2 * m, 0)
-			local high = body * CF(m * (if h.two then 4 else 3) * K, 0.5 * K, -9 * K) * A(0.5, 0, 0)
-			local up, down = ease((t - 0.52) / 0.24), clamp((t - PIN + 0.28) / 0.28, 0, 1) ^ 1.1
+			local pin = h.sled * CF(m * (if h.two then 1.45 else 0.8) * K, h.edge[2] + ankle + 0.03 * K, h.edge[1] + (if h.two then 2.2 else 0.78) * K) * A(0, 0.2 * m, 0)
+			local high = body * CF(m * (if h.two then 4 else 3) * K, 0.6 * K, -8 * K) * A(0.5, 0, 0)
+			local up, down = ease((t - 0.52) / 0.24), clamp((t - PIN + 0.33) / 0.33, 0, 1)
 			local spot = (all[name] :: CFrame):Lerp(high, up)
-			all[name] = spot:Lerp(pin, down) + h.base.RightVector * (if h.two then 1.6 else 0.6) * m * sin(pi * down) -- мимо седоков
+			all[name] = spot:Lerp(pin, down) + h.base.RightVector * (if h.two then 1 else 0.4) * m * sin(pi * down) -- мимо седоков
 			held[name] = if down >= 1 then pin else nil
 		end
 		if n.march ~= 0 then
