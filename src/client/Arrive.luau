@@ -15,6 +15,7 @@ local TrackView = require(script.Parent.TrackView)
 local Alive = require(script.Parent.Alive)
 local Path = require(script.Parent.Path)
 local Fx = require(script.Parent.Fx)
+local Make = require(script.Parent.Make)
 
 local V3 = Vector3.new
 local clamp, exp, pi = math.clamp, math.exp, math.pi
@@ -33,6 +34,7 @@ export type Sheet = {
 	back: number, -- когда начинает возвращаться
 	leap: number, -- когда хранитель прыгает на дорогу
 	fly: number,
+	arc: number?, -- на сколько прыжок выше прямой
 	travel: number, -- сколько проезжают сани за сцену: место одно и то же при любой скорости
 	pose: (c: any, t: number, dt: number) -> (), -- хранитель до прыжка
 	air: ((c: any, u: number, at: CFrame) -> ())?, -- поверх прыжка: u от 0 до 1
@@ -62,6 +64,16 @@ local SLEW, LEAPT = 10.2, 15 -- быстрее стольких радиан в 
 local LAG = 54 -- на сколько позади саней хранитель приземляется
 local c: any = nil -- нынешняя сцена
 local weight, twist = 0, nil :: number?
+
+-- Земля нового мира позади ворот, далеко от дороги: камера смотрит вбок, и земля прежнего мира не должна торчать за сценой. Плита одна, собрана при запуске игры.
+local rug = Make.part(V3(1100, 4, 520), CFrame.new(0, -500, 0), Color3.new(1, 1, 1), nil :: any)
+rug.CastShadow = false
+local function cover()
+	local z = Zones.list[c.index]
+	rug.Color = z.side:Lerp(z.ground, 0.06)
+	rug.CFrame = Path.frame(c.origin - Arrive.FROM - 260, c.side * TrackView.FAR, TrackView.farAt(c.index) - 0.02, true)
+	rug.Parent = Rig.root
+end
 
 local function smooth(u: number): number
 	u = clamp(u, 0, 1)
@@ -118,6 +130,7 @@ function Arrive.has(index: number): boolean
 end
 
 function Arrive.stop()
+	rug.Parent = nil
 	if c and c.rig and c.rig.anim then
 		slew(c.rig, nil)
 	end
@@ -287,7 +300,7 @@ function Arrive.update(real: number, s: Sim.State, party: any)
 		local j = c.jump
 		local e = u * u * (3 - 2 * u)
 		local d, x = j.d + (s.d - LAG - 4 - j.d) * e, j.x + (ex - j.x) * (0.35 * u + 0.65 * e)
-		local up = j.up * (1 - u) - 0.2 * u + 4 * 26 * u * (1 - u)
+		local up = j.up * (1 - u) - 0.2 * u + 4 * (scene.arc or 26) * u * (1 - u)
 		rig.anim.vault, rig.anim.floor, rig.anim.tau, rig.anim.up, rig.anim.fall = false, 0, u, math.max(0, up), nil
 		rig.anim.road, rig.anim.sunk = x, 0.2 - (j.up + 0.2) * (1 - u) -- отталкивается ещё от обочины, она ниже дороги
 		local at = Path.frame(d, x, up) * CFrame.Angles(0, j.yaw * (1 - smooth(u / 0.85)), 0)
@@ -329,7 +342,7 @@ local function along(keys: { Key }, t: number, i0: number): (number, number, num
 end
 
 -- Хранитель в прыжке уходит вверх: камера поднимает взгляд за его головой, пока он не пролетит над ней.
-local HEADROOM = 0.5 -- выше этой доли полукадра голова не поднимается: над ней ещё корона и рога
+local HEADROOM = 0.38 -- выше этой доли полукадра голова не поднимается: над ней ещё корона и рога
 local function lift(at: CFrame, lens: number, t: number): number
 	local want = 0
 	local dt = clamp(t - (c.seen or t), 0, 0.1)
@@ -337,7 +350,7 @@ local function lift(at: CFrame, lens: number, t: number): number
 	if t > c.scene.leap and Arrive.on then
 		local head = at:PointToObjectSpace(c.rig:node("Head").Position)
 		local near = clamp((-head.Z - 16) / 24, 0, 1)
-		want = near * clamp(math.atan2(head.Y, math.max(-head.Z, 1)) - math.rad(lens / 2) * HEADROOM, 0, 0.3)
+		want = near * clamp(math.atan2(head.Y, math.max(-head.Z, 1)) - math.rad(lens / 2) * HEADROOM, 0, 0.5)
 	end
 	-- Пружина без перелёта: взгляд и трогается, и возвращается мягко.
 	local w = 13
@@ -358,6 +371,9 @@ function Arrive.view(mine: CFrame, fov: number, slow: boolean?): (CFrame, number
 	end
 	if c.done then
 		return mine, fov
+	end
+	if not slow and rug.Parent == nil then
+		cover() -- пассажир смотрит на прежний мир, ему она ни к чему
 	end
 	local into = if slow then 1 else 0.85
 	weight = smooth(t / into) * (1 - smooth((t - scene.back) / (scene.time - scene.back)))
