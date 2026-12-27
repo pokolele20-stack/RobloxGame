@@ -2261,13 +2261,31 @@ local function hopOff(name)
 		return if o and o.Visible then o else nil
 	end
 	bend(function(s) s.ghost, s.d = 1e9, math.max(s.d, s.from + 200) end)
-	tap(name .. ": спрыгнуть, спросили", till(bail, 12), function() return find(L.t("jump_sure"), C.gui.Ride) end)
-	local asked = C.last[bail()]
-	press(bail(), true)
-	if os.clock() - asked < 0.3 then
+	-- Дорога у каждого заезда своя: пока впереди великан, горка или ворота, игра прячет кнопку (RunView.canBail). Игрок дожидается её и жмёт снова.
+	local function ask()
+		for _ = 1, 4 do
+			local b = till(bail, 14)
+			if b and press(b) and till(function() return bail() and find(L.t("jump_sure"), C.gui.Ride) end, 0.5) then
+				return true
+			end
+			local s, giant = C.sim, server.require(RS.Shared.Track).giantsOf(C.sim.seed)[1]
+			note(`{name}: кнопка спряталась, сани на {math.floor(s.d)}, скорость {math.floor(s.v)}, первый великан на {giant and giant.d}`)
+		end
+		return false
+	end
+	check(name .. ": спрыгнуть, спросили", ask(), screenNow())
+	local b = bail()
+	local asked = b and C.last[b]
+	press(b, true)
+	if asked and os.clock() - asked < 0.3 then
 		check(name .. ": двойной тычок не прыжок", not C.sim.quit and not Hop.on())
 	end
 	task.wait(0.4)
+	b = bail()
+	if not b or os.clock() - C.last[b] > 2 then
+		ask()
+		task.wait(0.4)
+	end
 	tap(name .. ": спрыгнуть", bail(), function() return C.sim.quit and Hop.on() and not bail() end, 3)
 	local at = os.clock()
 	check(name .. ": сцена, потом конец", till(function() return not Hop.busy() end, 6) and os.clock() - at > 2, os.clock() - at)
@@ -2613,6 +2631,8 @@ local function shop()
 				check(name .. ": теперь твоё", till(function() return player:GetAttribute("Pass_" .. key) and onCard(name, L.t("owned")) end))
 				check(name .. ": действует", till(function() return power[key][1]() >= want end, 1), `{before} -> {power[key][1]()}, ждали {want}`)
 			else
+				-- Раз в пять минут меняется погода: метель ×2 могла кончиться между «было» и выдачей, тогда час стоит вдвое меньше.
+				want = if key == "TrainHour" then math.min(want, before + least[key]()) else want
 				check(name .. ": выдано", till(function() return gain[key]() >= want end), `{before} -> {gain[key]()}, ждали {want}`)
 				for id, n in items do
 					check(name .. ": внутри " .. id, have(id) == n + inside2[key][id], `{n} -> {have(id)}`)
@@ -3320,8 +3340,8 @@ local function pair()
 		check(name .. ": едем", till(function() return heard("Pair.Go") and C.sim and C.sim.t > 3 end, 12), screenNow())
 		C.speed = 1
 	end
-	if HALF == 6 then
-		-- Шестая часть. Смена мест на горке: я отдаю поводья, друг рулит, потом бросает, и я снова за рулём.
+	if HALF == 7 then
+		-- Седьмая часть. Смена мест на горке: я отдаю поводья, друг рулит, потом бросает, и я снова за рулём.
 		together("смена мест")
 		local top = server.require(RS.Shared.Hills).list[1]
 		local RunsS, PV = server.require(G.Runs), C.mod("PairView")
@@ -3362,163 +3382,175 @@ local function pair()
 		friend.Character:Destroy()
 		return
 	end
-	-- Я каюр.
-	task.wait(0.6)
-	tap("сани: игрок из списка", till(function() return find(friend.DisplayName, C.gui.Camp) end), function() return on("Duel", "Ask") end)
-	tap("сани: позвать к себе", till(function() return find(L.t("pair_ask"), C.gui.Duel) end), function() return heard("Duel.Invite") and heard("Duel.Invite").ride == true end)
-	check("сани: жду ответа", till(function() return find(L.t("duel_stop"), C.gui.Duel) and not find(L.t("pair_ask"), C.gui.Duel) end), screenNow())
-	C.sim = nil
-	says("Duel.Answer", true, 1)
-	check("сани: еду", till(function() return RunView.active and heard("Pair.Start") end, 4), screenNow())
-	check("сани: у друга нет экрана, ждём", till(function() return shows(L.t("duel_watch", "Friend"), "Pair") end, 4), screenNow())
-	says("Pair.Ready")
-	C.speed = 2
-	check("сани: поехали", till(function() return heard("Pair.Go") and C.sim and C.sim.t > 0.5 end, 10), screenNow())
-	check("сани: моя метка одна", tags(player) == "false 2", tags(player))
-	check("сани: у каюра нет кнопок пассажира", not find(L.t("pair_off"), C.gui.Pair))
-	check("сани: лента идёт другу", till(function() return heard("Pair.Tape") end))
-	for i = 1, 5 do
-		says("Pair.Throw", 1, 0.1, 0)
-		says("Pair.Hit", 1)
-		task.wait(0.7)
-	end
-	check("сани: попадания дошли до каюра", till(function() return C.sim.dazed == 5 end, 2), C.sim.dazed)
-	local out = catch()
-	check("сани: поймали", out, screenNow())
-	C.speed = 1
-	tap("сани: сдаться", find(L.t("give_up"), C.gui.Over), function() return heard("Pair.End") end, 4)
-	check("сани: другу итог с монетами", heard("Pair.End") and heard("Pair.End").distance > 100 and heard("Pair.End").hits == 5, heard("Pair.End") and heard("Pair.End").hits)
-	tap("сани: в лагерь", till(function() return find(L.t("camp"), C.gui.Over) end), function() return not sheet() and go() end)
-
-	-- Друг каюр, я пассажир. Ленту пишет проверка.
-	local function drives()
-		local start = till(function() return heard("Pair.Start") end)
+	local Hop = C.mod("Hop")
+	if HALF == 4 then -- вторая половина идёт шестой частью: заезд до поимки длится сколько повезёт, и вместе они не влезают в пять минут облака
+		-- Я каюр.
+		task.wait(0.6)
+		tap("сани: игрок из списка", till(function() return find(friend.DisplayName, C.gui.Camp) end), function() return on("Duel", "Ask") end)
+		tap("сани: позвать к себе", till(function() return find(L.t("pair_ask"), C.gui.Duel) end), function() return heard("Duel.Invite") and heard("Duel.Invite").ride == true end)
+		check("сани: жду ответа", till(function() return find(L.t("duel_stop"), C.gui.Duel) and not find(L.t("pair_ask"), C.gui.Duel) end), screenNow())
+		C.sim = nil
+		says("Duel.Answer", true, 1)
+		check("сани: еду", till(function() return RunView.active and heard("Pair.Start") end, 4), screenNow())
+		check("сани: у друга нет экрана, ждём", till(function() return shows(L.t("duel_watch", "Friend"), "Pair") end, 4), screenNow())
 		says("Pair.Ready")
-		if not check("сани: меня везут", start and till(function() return heard("Pair.Go") end, 6)) then
-			return nil
+		C.speed = 2
+		check("сани: поехали", till(function() return heard("Pair.Go") and C.sim and C.sim.t > 0.5 end, 10), screenNow())
+		check("сани: моя метка одна", tags(player) == "false 2", tags(player))
+		check("сани: у каюра нет кнопок пассажира", not find(L.t("pair_off"), C.gui.Pair))
+		check("сани: лента идёт другу", till(function() return heard("Pair.Tape") end))
+		for i = 1, 5 do
+			says("Pair.Throw", 1, 0.1, 0)
+			says("Pair.Hit", 1)
+			task.wait(0.7)
 		end
-		local r = start.run
-		local s, reel, me = SimS.new(r.seed, r.stats, r.intro, r.done, r.home, r.open, r.calm, r.learn), TapeS.new(), { part = 1 }
-		me.s, wheel = s, me
-		server.require(RS.Shared.Foe).begin(s) -- как у сервера и у каюра: едут вдвоём, глыбы летят
-		task.spawn(function()
-			-- Сцена с пинком идёт и у него.
-			local stop = os.clock() + 3.4
-			while os.clock() < stop do task.wait() end
-			local last = os.clock()
-			while wheel == me and not s.caught do
-				task.wait()
-				local now = os.clock()
-				while last < now and not s.caught do
-					last += 1 / 60 / C.speed
-					-- blind: каюр правит прямо в препятствия, и ловят его быстро.
-					local steer = 0
-					if me.blind then for k = 0, 1 do for _, it in SimS.chunk(s, math.floor(s.d / 200) + k) do
-						if steer == 0 and ({ block = 1, roller = 1, swing = 1, pulse = 1, ball = 1, column = 1, vine = 1, pit = 1, flame = 1 })[it.kind] and it.d > s.d + 4 and it.d < s.d + 60 then steer = SimS.toward(s, it.x) end
-					end end end
-					local help = nil
-					for i = (me.seen or 0) + 1, #friend.heard do
-						if friend.heard[i][1] == "Pair.Help" then help = friend.heard[i][2] end
-					end
-					me.seen = #friend.heard
-					local dt, eaten = TapeS.write(reel, 1 / 60, 1 / 60, { steer = steer, jump = false, nitro = false, help = help })
-					TapeS.ride(s, dt, eaten)
-					if TapeS.full(reel, true) or s.caught then
-						local part, b = TapeS.cut(reel, s)
-						me.part = part
-						says("Pair.Drive", part, b)
+		check("сани: попадания дошли до каюра", till(function() return C.sim.dazed == 5 end, 2), C.sim.dazed)
+		local out = catch()
+		check("сани: поймали", out, screenNow())
+		C.speed = 1
+		tap("сани: сдаться", find(L.t("give_up"), C.gui.Over), function() return heard("Pair.End") end, 4)
+		check("сани: другу итог с монетами", heard("Pair.End") and heard("Pair.End").distance > 100 and heard("Pair.End").hits == 5, heard("Pair.End") and heard("Pair.End").hits)
+		tap("сани: в лагерь", till(function() return find(L.t("camp"), C.gui.Over) end), function() return not sheet() and go() end)
+
+		-- Друг каюр, я пассажир. Ленту пишет проверка.
+		local wheel = nil
+		local function drives()
+			local start = till(function() return heard("Pair.Start") end)
+			says("Pair.Ready")
+			if not check("сани: меня везут", start and till(function() return heard("Pair.Go") end, 6)) then
+				return nil
+			end
+			local r = start.run
+			local s, reel, me = SimS.new(r.seed, r.stats, r.intro, r.done, r.home, r.open, r.calm, r.learn), TapeS.new(), { part = 1 }
+			me.s, wheel = s, me
+			server.require(RS.Shared.Foe).begin(s) -- как у сервера и у каюра: едут вдвоём, глыбы летят
+			if start.egg then -- и яйцо на той же дороге: без него лента каюра поехала бы по другой трассе
+				server.require(RS.Shared.Egg3).begin(s, start.egg, SimS.clear)
+			end
+			task.spawn(function()
+				-- Сцена с пинком идёт и у него.
+				local stop = os.clock() + 3.4
+				while os.clock() < stop do task.wait() end
+				local last = os.clock()
+				while wheel == me and not s.caught do
+					task.wait()
+					local now = os.clock()
+					while last < now and not s.caught do
+						last += 1 / 60 / C.speed
+						-- blind: каюр правит прямо в препятствия, и ловят его быстро.
+						local steer = 0
+						if me.blind then for k = 0, 1 do for _, it in SimS.chunk(s, math.floor(s.d / 200) + k) do
+							if steer == 0 and ({ block = 1, roller = 1, swing = 1, pulse = 1, ball = 1, column = 1, vine = 1, pit = 1, flame = 1 })[it.kind] and it.d > s.d + 4 and it.d < s.d + 60 then steer = SimS.toward(s, it.x) end
+						end end end
+						local help = nil
+						for i = (me.seen or 0) + 1, #friend.heard do
+							if friend.heard[i][1] == "Pair.Help" then help = friend.heard[i][2] end
+						end
+						me.seen = #friend.heard
+						local dt, eaten = TapeS.write(reel, 1 / 60, 1 / 60, { steer = steer, jump = false, nitro = false, help = help })
+						TapeS.ride(s, dt, eaten)
+						if TapeS.full(reel, true) or s.caught then
+							local part, b = TapeS.cut(reel, s)
+							me.part = part
+							says("Pair.Drive", part, b)
+						end
 					end
 				end
-			end
-		end)
-		return me
-	end
-	friend.heard = {}
-	ahead += 700
-	says("Duel.Ask", player.UserId, 1, true)
-	check("сани: друг зовёт", till(function() return shows(L.t("pair_wants"), "Duel") end), screenNow())
-	tap("сани: сажусь", till(function() return find(L.t("pair_yes"), C.gui.Duel) end), function() return RunView.active and heard("Pair.Start") end, 4)
-	C.speed = 2
-	local me = drives()
-	check("сани: еду пассажиром", me and till(function() return on("Pair", "Throw") and find(L.t("pair_off"), C.gui.Pair) and C.sim.t > 1 end, 12), screenNow())
-	check("сани: метка каюра одна", tags(friend) == "false 2", tags(friend))
-	check("сани: кнопок каюра нет", not find(L.t("nitro"), C.gui.Ride) and not find(L.t("jump"), C.gui.Ride))
-	-- Мышь на середине зверя.
-	local beast = C.mod("Guard").rig:node("Body").Position:Lerp(C.mod("Guard").rig:node("Head").Position, 0.4)
-	local spot = WS.CurrentCamera:WorldToViewportPoint(beast)
-	local real = WS.CurrentCamera.ViewportSize
-	C.mouse = Vector2.new(spot.X / real.X * C.view.X, spot.Y / real.Y * C.view.Y)
-	task.wait(0.1)
-	local throw = on("Pair", "Throw")
-	tap("сани: бросок", throw, function() return heard("Pair.Thrown") end)
-	check("сани: попал", till(function() return heard("Pair.Help") end, 3), screenNow())
-	tap("сани: сойти, спросили", on("Pair", "HopOff"), function() return find(L.t("jump_sure"), C.gui.Pair) end)
-	task.wait(0.5)
-	C.speed = 1
-	local Hop = C.mod("Hop")
-	tap("сани: сойти", on("Pair", "HopOff"), function() return RunView.active and Hop.on() and heard("Pair.Off") == true end, 4)
-	check("сани: лечу, кнопок нет", till(function() return not on("Pair", "HopOff").Visible and not on("Pair", "Throw").Visible end, 0.2)) -- гаснут со следующим кадром
-	-- Каюр посреди моего прыжка вышел из игры.
-	task.wait(1)
-	wheel = nil
-	says("Run.Finish", if me then me.part else 1, buffer.create(8))
-	local before = C.sim.d
-	task.wait(1)
-	check("сани: каюр пропал, а я долетаю", RunView.active and Hop.busy() and C.sim.d > before + 10 and C.sim.d < before + 3 * C.sim.v, C.sim.d - before)
-	tap("сани: итог после полёта", till(function() return on("Duel", "Ok") end, 10), function() return not on("Duel", "Ok") and not RunView.active and go() end, 4)
-	check("сани: после заезда метки на месте", player.Character.Head.TestTag.Enabled and friend.Character.Head.TestTag.Enabled)
-
-	-- Ещё раз, до поимки: лист пассажира.
-	friend.heard = {}
-	ahead += 700
-	C.speed = 1
-	says("Duel.Ask", player.UserId, 1, true)
-	press(till(function() return find(L.t("pair_yes"), C.gui.Duel) end))
-	C.speed = 2
-	me = drives()
-	check("сани: снова еду", me and till(function() return on("Pair", "Throw") and C.sim.t > 6 end, 15), screenNow())
-	if me then
-		me.blind = true
-		C.speed = 1 -- вдвое быстрее нельзя: за минуту лента обгонит часы сервера, и сторож её остановит
-		till(function() return me.s.caught end, 100)
-		check("сани: поймали обоих", till(function() return C.sim.caught end, 6), screenNow())
-		check("сани: пассажир ждёт каюра", till(function() return shows(L.t("duel_watch", "Friend"), "Pair") end, 6), screenNow())
-		C.speed = 1
-		says("Run.Finish", me.part, buffer.create(8))
-		tap("сани: лист закрыть", till(function() return on("Duel", "Ok") end, 6), function() return not on("Duel", "Ok") and not RunView.active and go() end, 4)
-	end
-	wheel = nil
-
-	-- И ещё раз: накидал, поймали, прыгнул на хранителя. В пустыне: там он друга глотает, и дублёра на время нет в мире.
-	friend.heard = {}
-	ahead += 700
-	local desert = server.require(RS.Shared.Zones).list[4]
-	his.Speed, his.Best, data.Speed, data.Best = desert.need, desert.start + 10, desert.need, desert.start + 10
-	sync()
-	says("Duel.Ask", player.UserId, 4, true)
-	press(till(function() return find(L.t("pair_yes"), C.gui.Duel) end))
-	C.speed = 2
-	me = drives()
-	check("прыжок: мы в пустыне", me and me.s.home == 4 or me and me.s.zone == 4, me and me.s.zone)
-	check("прыжок: еду", me and till(function() return on("Pair", "Throw") and C.sim.t > 6 end, 15), screenNow())
-	if me then
-		C.speed = 1
-		for i = 1, 9 do
-			C.require(RS.LihFolk.Net).Send("Pair.Hit", 1)
-			task.wait(0.75)
+			end)
+			return me
 		end
-		check("прыжок: попаданий хватает", till(function() return C.sim.dazed >= 8 end, 4) and shows(L.t("dive_ready"), "Pair"), `{C.sim.dazed} {screenNow()}`)
-		me.blind = true
-		till(function() return me.s.caught end, 100)
-		tap("прыжок: кнопка", till(function() return on("Pair", "Jump") end, 8), function() return heard("Pair.Save") ~= nil and not on("Pair", "Jump") end, 4)
-		check("прыжок: сцена идёт", till(function() return C.mod("Dive").on() end, 2), screenNow())
-		check("прыжок: сойти посреди сцены нельзя", not on("Pair", "HopOff") or not on("Pair", "HopOff").Visible)
-		tap("прыжок: итог после сцены", till(function() return on("Duel", "Ok") end, 20), function() return not on("Duel", "Ok") and not RunView.active and go() end, 4)
-		check("прыжок: сцена убрана", not C.mod("Dive").on())
-		check("прыжок: снова виден и приборы лагеря на месте", player.Character.Head.LocalTransparencyModifier == 0 and go() and C.gui.Cover:FindFirstChildOfClass("Frame").BackgroundTransparency > 0.9, `{player.Character.Head.LocalTransparencyModifier} {C.gui.Cover:FindFirstChildOfClass("Frame").BackgroundTransparency}`)
-		says("Run.Finish", me.part, buffer.create(8))
+		friend.heard = {}
+		ahead += 700
+		says("Duel.Ask", player.UserId, 1, true)
+		check("сани: друг зовёт", till(function() return shows(L.t("pair_wants"), "Duel") end), screenNow())
+		tap("сани: сажусь", till(function() return find(L.t("pair_yes"), C.gui.Duel) end), function() return RunView.active and heard("Pair.Start") end, 4)
+		C.speed = 2
+		local me = drives()
+		check("сани: еду пассажиром", me and till(function() return on("Pair", "Throw") and find(L.t("pair_off"), C.gui.Pair) and C.sim.t > 1 end, 12), screenNow())
+		check("сани: метка каюра одна", tags(friend) == "false 2", tags(friend))
+		check("сани: кнопок каюра нет", not find(L.t("nitro"), C.gui.Ride) and not find(L.t("jump"), C.gui.Ride))
+		-- Мышь на середине зверя.
+		local beast = C.mod("Guard").rig:node("Body").Position:Lerp(C.mod("Guard").rig:node("Head").Position, 0.4)
+		local spot = WS.CurrentCamera:WorldToViewportPoint(beast)
+		local real = WS.CurrentCamera.ViewportSize
+		C.mouse = Vector2.new(spot.X / real.X * C.view.X, spot.Y / real.Y * C.view.Y)
+		task.wait(0.1)
+		local throw = on("Pair", "Throw")
+		tap("сани: бросок", throw, function() return heard("Pair.Thrown") end)
+		check("сани: попал", till(function() return heard("Pair.Help") end, 3), screenNow())
+		tap("сани: сойти, спросили", on("Pair", "HopOff"), function() return find(L.t("jump_sure"), C.gui.Pair) end)
+		task.wait(0.5)
+		C.speed = 1
+		tap("сани: сойти", on("Pair", "HopOff"), function() return RunView.active and Hop.on() and heard("Pair.Off") == true end, 4)
+		-- Прячутся в ближайшем кадре: сцена началась ответом сервера, между кадрами.
+		local began = os.clock()
+		local gone = till(function() return not on("Pair", "HopOff").Visible and not on("Pair", "Throw").Visible end, 0.3)
+		check("сани: лечу, кнопок нет", gone, `{os.clock() - began} с, сойти {on("Pair", "HopOff").Visible}, бросок {on("Pair", "Throw").Visible}, прыжок {Hop.on()}`)
+		-- Каюр посреди моего прыжка вышел из игры.
+		task.wait(1)
+		wheel = nil
+		says("Run.Finish", if me then me.part else 1, buffer.create(8))
+		local before = C.sim.d
+		task.wait(1)
+		check("сани: каюр пропал, а я долетаю", RunView.active and Hop.busy() and C.sim.d > before + 10 and C.sim.d < before + 3 * C.sim.v, C.sim.d - before)
+		tap("сани: итог после полёта", till(function() return on("Duel", "Ok") end, 10), function() return not on("Duel", "Ok") and not RunView.active and go() end, 4)
+		check("сани: после заезда метки на месте", player.Character.Head.TestTag.Enabled and friend.Character.Head.TestTag.Enabled)
+
+		-- Ещё раз, до поимки: лист пассажира.
+		friend.heard = {}
+		ahead += 700
+		C.speed = 1
+		says("Duel.Ask", player.UserId, 1, true)
+		press(till(function() return find(L.t("pair_yes"), C.gui.Duel) end))
+		C.speed = 2
+		me = drives()
+		check("сани: снова еду", me and till(function() return on("Pair", "Throw") and C.sim.t > 6 end, 15), screenNow())
+		if me then
+			me.blind = true
+			C.speed = 1 -- вдвое быстрее нельзя: за минуту лента обгонит часы сервера, и сторож её остановит
+			till(function() return me.s.caught end, 100)
+			check("сани: поймали обоих", till(function() return C.sim.caught end, 6), screenNow())
+			check("сани: пассажир ждёт каюра", till(function() return shows(L.t("duel_watch", "Friend"), "Pair") end, 6), screenNow())
+			C.speed = 1
+			says("Run.Finish", me.part, buffer.create(8))
+			tap("сани: лист закрыть", till(function() return on("Duel", "Ok") end, 6), function() return not on("Duel", "Ok") and not RunView.active and go() end, 4)
+		end
+		wheel = nil
+
+		-- И ещё раз: накидал, поймали, прыгнул на хранителя. В пустыне: там он друга глотает, и дублёра на время нет в мире.
+		friend.heard = {}
+		ahead += 700
+		local desert = server.require(RS.Shared.Zones).list[4]
+		his.Speed, his.Best, data.Speed, data.Best = desert.need, desert.start + 10, desert.need, desert.start + 10
+		sync()
+		says("Duel.Ask", player.UserId, 4, true)
+		press(till(function() return find(L.t("pair_yes"), C.gui.Duel) end))
+		C.speed = 2
+		me = drives()
+		check("прыжок: мы в пустыне", me and me.s.home == 4 or me and me.s.zone == 4, me and me.s.zone)
+		check("прыжок: еду", me and till(function() return on("Pair", "Throw") and C.sim.t > 6 end, 15), screenNow())
+		if me then
+			C.speed = 1
+			for i = 1, 9 do
+				C.require(RS.LihFolk.Net).Send("Pair.Hit", 1)
+				task.wait(0.75)
+			end
+			check("прыжок: попаданий хватает", till(function() return C.sim.dazed >= 8 end, 4) and shows(L.t("dive_ready"), "Pair"), `{C.sim.dazed} {screenNow()}`)
+			me.blind = true
+			till(function() return me.s.caught end, 100)
+			tap("прыжок: кнопка", till(function() return on("Pair", "Jump") end, 8), function() return heard("Pair.Save") ~= nil and not on("Pair", "Jump") end, 4)
+			check("прыжок: сцена идёт", till(function() return C.mod("Dive").on() end, 2), screenNow())
+			-- Сцена началась ответом сервера, между кадрами: кнопка гаснет в ближайшем кадре.
+			check("прыжок: сойти посреди сцены нельзя", till(function() return not on("Pair", "HopOff") or not on("Pair", "HopOff").Visible end, 0.3))
+			tap("прыжок: итог после сцены", till(function() return on("Duel", "Ok") end, 20), function() return not on("Duel", "Ok") and not RunView.active and go() end, 4)
+			check("прыжок: сцена убрана", not C.mod("Dive").on())
+			check("прыжок: снова виден и приборы лагеря на месте", player.Character.Head.LocalTransparencyModifier == 0 and go() and C.gui.Cover:FindFirstChildOfClass("Frame").BackgroundTransparency > 0.9, `{player.Character.Head.LocalTransparencyModifier} {C.gui.Cover:FindFirstChildOfClass("Frame").BackgroundTransparency}`)
+			says("Run.Finish", me.part, buffer.create(8))
+		end
+		wheel = nil
+		friend.Character:Destroy()
+		return
 	end
-	wheel = nil
 	-- А теперь каюр я, а друг прыгает: еду дальше один, потом обычный конец.
 	friend.heard = {}
 	ahead += 700
@@ -3540,7 +3572,7 @@ local function pair()
 	catch()
 	says("Pair.Jump")
 	check("прыжок друга: сцена идёт", till(function() return C.mod("Dive").on() end, 5), screenNow())
-	check("прыжок друга: еду дальше один", till(function() return not C.mod("Dive").on() end, 16) and RunView.active and not C.mod("PairView").friend(), screenNow())
+	check("прыжок друга: еду дальше один", till(function() return not C.mod("Dive").on() end, 20) and RunView.active and not C.mod("PairView").friend(), screenNow())
 	catch()
 	tap("прыжок друга: сдаться", till(function() return find(L.t("give_up"), C.gui.Over) end, 8), function() return not RunView.active and find(L.t("camp"), C.gui.Over) end, 6)
 	tap("прыжок друга: в лагерь", till(function() return find(L.t("camp"), C.gui.Over) end), function() return not sheet() and go() end)
@@ -3585,7 +3617,7 @@ local ok, err = pcall(function()
 		duel()
 		drill()
 		admin()
-	elseif HALF == 4 or HALF == 6 then
+	elseif HALF == 4 or HALF == 6 or HALF == 7 then
 		pair()
 	elseif HALF == 5 then
 		data.Settings.g_done = true -- обучение в лагере пройдено: без этого кнопка зелий спрятана

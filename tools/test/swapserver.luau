@@ -94,6 +94,48 @@ check("итог обоим, метры одни", r.ok and e and e.distance == r
 check("каждый получил своё", Cur.Get(a, "Coins") - cash == r.data.coins and Cur.Get(b, "Coins") - had == e.coins, `{r.data.coins} и {e.coins}`)
 check("рекорд друга не тронут", db.Best == others) check("все свободны", idle(a) and idle(b))
 
+-- Горячее яйцо после смены: рулит друг, поэтому держит и ловит яйцо хозяин, а ответ вписывает в ленту друг
+for _, way in { "довезли", "поймали", "упустил", "друг бросил руль" } do
+	hill = Hills.list[1] me = start() climb(me) you = change(me) table.clear(signals)
+	for _, d in { da, db } do d.HotEgg = { Day = 0, Got = 0 } end
+	local v = you.s.stats.cruise
+	local spec = { zone = 1, lane = 0, side = 1, at = you.s.d + v * 3, goal = you.s.d + v * 22, gate = false }
+	for _, x in { you.s, Runs.sim(a) } do x.held, x.lead, x.foeAt, x.plans, x.giantNext, x.wildNext = 999, 90, nil, {}, 0, x.wildNext Sim.clear(x, { 0, 9000 }) Sim.clear(x, { 0, 9000 }, "road") Egg3.begin(x, spec, Sim.clear) end
+	local function mode() return you.s.egg3 and you.s.egg3.mode end
+	local function go(secs, done, steer) for i = 1, secs * 60 do if done() then break end step(you, { steer = if steer then steer(i) else Sim.toward(you.s, 0) }) end if you.reel.n > 0 then send(you) end end
+	go(12, function() return mode() == "hold" end) check(way .. ": яйцо в руках", mode() == "hold" and Runs.sim(a).egg3.mode == "hold", mode())
+	local toA, toB = count(a, "Pair.Help"), count(b, "Pair.Help")
+	now += 1 call(a, "Pair.Hit", 1) call(b, "Pair.Hit", 1) check(way .. ": с яйцом в руках не кидают", count(a, "Pair.Help") == toA and count(b, "Pair.Help") == toB)
+	if way == "поймали" then
+		for _, x in { you.s, Runs.sim(a) } do x.lead, x.ghost, x.held, x.grace, x.aid = -50, 0, 0, 0, 0 end
+		go(9, function() return you.s.caught end)
+		check("поймали с яйцом: его нет ни у кого", you.s.caught and Runs.sim(a).caught and not mode() and not Runs.sim(a).egg3 and count(a, "Pair.Pet") == 0 and count(b, "Pair.Pet") == 0, `{you.s.caught} {Runs.sim(a).caught} {mode()} {you.s.lead} {you.s.v} {you.s.held} {you.s.ghost}`)
+		for i = 1, 9 do now += 1 call(a, "Pair.Hit", 1) end
+		check("поймали с яйцом: сторож молчит", calm(), (select(2, calm())))
+	elseif way == "друг бросил руль" then
+		call(b, "Pair.Leave")
+		local mine = pilot(a, Sim.copy(Runs.sim(a)), last(a, "Pair.Wheel")) step(mine, { swap = 2 }) step(mine, { help = last(a, "Pair.Help") }) for _ = 1, 60 do step(mine) end send(mine)
+		check("друг бросил руль: хозяин один, яйца нет", last(a, "Pair.Help") == Foe.ALONE and not mine.s.egg3 and not Runs.sim(a).egg3 and Runs.sim(a).d == mine.s.d and count(a, "Pair.Pet") == 0)
+	else
+		go(12, function() return mode() == "air" end, function(i) return if you.s.egg3.safe <= 0 and i % 20 == 0 then (if i % 40 == 0 then 1 else -1) else 0 end)
+		go(1, function() return false end)
+		call(b, "Pair.Egg", true) check(way .. ": из-за руля яйцо не поймать", mode() == "air" and count(a, "Pair.Help") == toA and count(b, "Pair.Help") == toB, mode())
+		call(a, "Pair.Egg", way == "довезли") local kind = last(b, "Pair.Help")
+		check(way .. ": отвечает хозяин, слышит друг", count(b, "Pair.Help") == toB + 1 and count(a, "Pair.Help") == toA and kind == (if way == "довезли" then Egg3.CATCH else Egg3.DROP), kind)
+		step(you, { help = kind }) send(you)
+		if way == "довезли" then
+			check("довезли: поймано и на сервере", mode() == "hold" and Runs.sim(a).egg3.mode == "hold")
+			go(40, function() return you.s.hatched ~= nil end)
+			check("довезли: питомец у обоих один", count(a, "Pair.Pet") == 1 and count(b, "Pair.Pet") == 1 and last(a, "Pair.Pet").s == last(b, "Pair.Pet").s and da.HotEgg.Got == 1 and db.HotEgg.Got == 1, `{count(a, "Pair.Pet")} и {count(b, "Pair.Pet")}`)
+		else check("упустил: яйца нет", not mode() and not Runs.sim(a).egg3 and count(a, "Pair.Pet") == 0) end
+		check(way .. ": лента друга принята", Runs.sim(a).d == you.s.d and calm(), (select(2, calm())))
+	end
+	close()
+end
+-- Пока яйцо у саней, местами не меняются
+me = start() climb(me) for _, x in { me.s, Runs.sim(a) } do x.egg3 = { spec = { zone = 1, lane = 0, side = 1, at = 0, goal = 1e6, gate = false }, mode = "hold", t = 0, gap = 0, shake = 0, safe = 0, outs = 0, way = 0 } end
+agree() step(me, { swap = 1 }) send(me) check("с яйцом местами не меняются", count(a, "Pair.Swap") == 0 and count(b, "Pair.Swap") == 0 and not me.s.swap and not Runs.sim(a).swap) close()
+
 -- Рекорд и задания: друг довёз дальше, чем рулил хозяин
 hill = Hills.list[1] da.Best = 0 local week = board.Week and board.Week[a] or 0
 me = start() climb(me) you = change(me) jump(you, Hills.list[2].a + 9000)

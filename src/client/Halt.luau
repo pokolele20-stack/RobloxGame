@@ -804,6 +804,52 @@ end
 local EYE = { { 0, 32, 7, 5 }, { 0.2, 37, 7, 5 }, { TOUCH, 37, 7.6, 3 }, { 0.72, 33, 8.5, 6 }, { 0.98, 30, 9, 9 }, { STOP - 0.03, 25.5, 9.8, 12 }, { STOP + 0.35, 22, 12, 15 }, { STOP + 1, 19, 16, 19 } } -- вбок, вверх, вперёд от саней
 local AIM = { { 0, 0, 13, -10 }, { 0.2, 0, 17, -13 }, { 0.38, 0, 17, -14 }, { 0.6, 0, 12.5, -10 }, { 0.98, 0, 13, -5 }, { STOP - 0.03, 0, 12.8, -5 }, { STOP + 0.35, 0, 13.6, -6 }, { STOP + 1, 0, 14, -5 } }
 local WIDE = { { 0, 38 }, { 0.2, 51 }, { 0.38, 53 }, { 0.6, 42 }, { 0.98, 42 }, { STOP - 0.03, 40 }, { STOP + 0.35, 38 }, { STOP + 1, 34 } } -- полуширина кадра у цели
+-- Друг уронил ношу (Halt.prize: место и радиус). Оператор держит в кадре и её, и сани, и морду: доворачивает ровно на столько, на сколько
+-- не хватает, а если всё сразу не влезает, отходит. Доворот и отход идут пружиной без перелёта, на любой частоте кадров одинаково.
+local RIM = 0.07 -- поле по краям кадра
+local function follow(h: any, t: number, x: number, go: number, pos: any, look: any, open: number, aspect: number): (any, any)
+	local eye, to = V3(pos.x - x, pos.y, go - pos.d), V3(look.x - x, look.y, go - look.d) -- от саней, вперёд это минус Z
+	local size, spot = h.size, h.base:PointToObjectSpace(h.prize.at)
+	local keep: { { any } } = { { spot, 1.6 * h.prize.r } }
+	for i = 0, 7 do
+		table.insert(keep, { V3((i % 2 - 0.5) * size.X, (i // 2 % 2) * size.Y, (i // 4 - 0.5) * size.Z), 0 })
+	end
+	if h.rig.index.Head then
+		table.insert(keep, { h.base:PointToObjectSpace(h.rig:node("Head").Position), 2.7 * h.K })
+	end
+	local side: number, rise: number, back: number = 0, 0, 1
+	for _ = 1, 3 do
+		local from = to + (eye - to) * back
+		local ahead = (to - from).Unit
+		local right = ahead:Cross(Vector3.yAxis).Unit
+		local up = right:Cross(ahead)
+		local x0: number, x1: number, y0: number, y1: number = 9, -9, 9, -9
+		for _, k in keep do
+			local p = (k[1] :: Vector3) - from
+			local deep = max(p:Dot(ahead), 1)
+			local a, b, r = math.atan(p:Dot(right) / deep), math.atan(p:Dot(up) / deep), math.atan((k[2] :: any) / deep)
+			x0, x1, y0, y1 = min(x0, a - r), max(x1, a + r), min(y0, b - r), max(y1, b + r)
+		end
+		local high, long = math.atan(open * (1 - 2 * RIM)), math.atan(open * aspect * (1 - 2 * RIM))
+		back = clamp(back * max(1, (y1 - y0) / 2 / high, (x1 - x0) / 2 / long), 1, 1.5)
+		side = if x1 - x0 > 2 * long then (x0 + x1) / 2 else max(x1 - long, min(0, x0 + long))
+		rise = if y1 - y0 > 2 * high then (y0 + y1) / 2 else max(y1 - high, min(0, y0 + high))
+	end
+	local want, now = V3(math.tan(side), math.tan(rise), back), h.pan
+	if not now then
+		now = { p = V3(0, 0, 1), v = Vector3.zero, t = t }
+		h.pan = now
+	end
+	local dt = max(0, t - now.t)
+	local gap, fade = now.p - want, exp(-13 * dt)
+	local push = (now.v + 13 * gap) * dt
+	now.p, now.v, now.t = want + (gap + push) * fade, (now.v - 13 * push) * fade, t
+	local from = to + (eye - to) * now.p.Z
+	local ahead = to - from
+	local right = ahead:Cross(Vector3.yAxis).Unit
+	to += (right * now.p.X + right:Cross(ahead).Unit * now.p.Y) * ahead.Magnitude
+	return { d = go - from.Z, x = x + from.X, y = max(from.Y, 2) }, { d = go - to.Z, x = x + to.X, y = to.Y }
+end
 function Halt.camera(h: any, t: number, x: number): (any, any, number)
 	local m, big = h.m, h.way.zoom or h.K / 1.894
 	local e, a = v3(h.way.eye or EYE, t), v3(h.way.aim or AIM, t)
@@ -827,7 +873,11 @@ function Halt.camera(h: any, t: number, x: number): (any, any, number)
 	local far = V3(pos.x - look.x, pos.y - look.y, pos.d - look.d).Magnitude
 	local view = Env.view()
 	local wide = at(h.way.wide or WIDE, t) * big * push * room
-	return pos, look, clamp(math.deg(2 * math.atan(wide / far / clamp(view.X / max(1, view.Y), 1, 1.8))), 42, 84)
+	local fov = clamp(math.deg(2 * math.atan(wide / far / clamp(view.X / max(1, view.Y), 1, 1.8))), 42, 84)
+	if h.prize and h.base and h.size then
+		pos, look = follow(h, t, x, go, pos, look, math.tan(math.rad(fov) / 2), view.X / max(1, view.Y))
+	end
+	return pos, look, fov
 end
 
 ---------------------------------------------------------------------------

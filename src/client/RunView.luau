@@ -653,6 +653,8 @@ local function react(s: Sim.State, events: { Sim.Event })
 		end
 		if Giants.event(e) then
 			giant(s, e)
+		elseif string.sub(e.kind, 1, 4) == "egg_" then
+			PairView.egg(e.kind, e.value, s, party)
 		elseif e.kind == "coin" and item then
 			local at = TrackView.take(item.id, true)
 			if at then
@@ -1136,7 +1138,7 @@ function RunView.update(dt: number)
 		if opening then
 			opening:step(real, s, party) -- хозяин едет сзади, а ворота распахиваются перед ним впервые
 		end
-		dt *= Swap.rate(s, PairTape.left(PairView.reel))
+		dt *= Swap.rate(s, PairTape.left(PairView.reel)) * PairView.slow()
 		PairTape.step(PairView.reel, s, dt, react, Swap.flying())
 		if not theirs() then
 			SnowTrail.pass(s)
@@ -1161,8 +1163,8 @@ function RunView.update(dt: number)
 		if opening then
 			dt *= opening:step(real, s, party)
 		end
+		dt *= PairView.slow()
 		input.revive, saved = saved, false
-		input.help = if s.caught then nil else PairView.cue()
 		bail -= real
 		input.quit = bail > 0 and s.y <= 0 and canBail(s)
 		if input.quit and theirs() then
@@ -1174,6 +1176,7 @@ function RunView.update(dt: number)
 		end
 		input.swap = if regain then 2 elseif Swap.mark(s) and PairView.friend() then 1 else nil
 		regain = false
+		input.help = if s.caught or input.swap then nil else PairView.cue() -- в одном кадре ленты помещается что-то одно
 		dt, input = Tape.write(tape, real, dt, input)
 		Tape.ride(s, dt, input, react)
 		SnowTrail.pass(s)

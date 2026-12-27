@@ -35,6 +35,7 @@ export type Data = {
 	Wild: { Window: number, Got: { number } }, Trade: { Window: number, Sold: { number } },
 	Intro: boolean, Runs: number, Hatched: number, FreeRevive: number, Calls: number, YetiEvent: number, Settings: { [string]: boolean },
 	Gifts: { Day: number, Sec: number, Got: { number } }, -- посылки за сегодня: сколько секунд сыграно, какие взяты
+	HotEgg: { Day: number, Got: number }, -- сколько горячих яиц довёз за сегодня
 	Wins: number, Duels: { [string]: { number } }, -- кубки гонки вдвоём и когда за какого соперника платили
 	Learned: { [string]: number }, -- уроки препятствий: сколько раз показаны (Lesson)
 	Help: string?, -- кого тренировали последним: ему достанется помощь, оплата которой дошла после перезахода
@@ -68,7 +69,7 @@ function P.default(): Data
 		Wild = { Window = 0, Got = {} }, Trade = { Window = 0, Sold = {} },
 		Nests = {}, Boosts = {}, LastSeen = 0, Quests = { Day = -1, List = {} },
 		Intro = false, Runs = 0, Hatched = 0, FreeRevive = -1, Calls = 0, YetiEvent = 0, Settings = {},
-		Gifts = { Day = -1, Sec = 0, Got = {} }, Wins = 0, Duels = {}, Mill = 0, Learned = {},
+		Gifts = { Day = -1, Sec = 0, Got = {} }, HotEgg = { Day = -1, Got = 0 }, Wins = 0, Duels = {}, Mill = 0, Learned = {},
 	} :: any
 end
 
@@ -277,6 +278,7 @@ function P.publish(player: Player, data: Data)
 	player:SetAttribute("Rebirths", data.Rebirths)
 	player:SetAttribute("Speed", data.Speed)
 	player:SetAttribute("Best", data.Best)
+	player:SetAttribute("Intro", data.Intro) -- экран загрузки: новичку сначала фильм, остальным лагерь
 	player:SetAttribute("Wins", data.Wins)
 	player:SetAttribute("Tag", if data.Tag then data.Tag.Color .. data.Tag.Text else nil)
 end

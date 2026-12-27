@@ -23,11 +23,12 @@ local P = require(script.Parent.Profile)
 local Push = require(script.Parent.Push)
 local Runs = require(script.Parent.Runs)
 local Duels = require(script.Parent.Duels)
+local HotEgg = require(script.Parent.HotEgg)
 
 local T = Net.T
 local Pairs = {}
 
-type Pair = { driver: Player, guest: Player, built: number, ready: { [Player]: boolean }, on: boolean, hits: number, heads: number, last: number, saved: boolean, gone: boolean, foe: number, -- gone: уже не в санях, и ему заплачено. foe: на какую глыбу друг уже ответил
+type Pair = { driver: Player, guest: Player, built: number, ready: { [Player]: boolean }, on: boolean, hits: number, heads: number, last: number, saved: boolean, gone: boolean, egg: any, caught: number, given: boolean, foe: number, -- egg, caught, given: горячее яйцо (HotEgg). gone: уже не в санях, и ему заплачено. foe: на какую глыбу друг уже ответил
 	wheel: Player, own: number, heard: number, want: { [Player]: number }, deal: number? } -- кто рулит, сколько раз попал хозяин, когда пришла лента, кто на какой горке просит поменяться и на какой уже решено
 local QUIET, STUCK = 5, 60 -- столько секунд друг за рулём может молчать на ходу и столько, пока сани пойманы
 local SCENE = 5 -- смена мест длится не дольше
@@ -63,13 +64,14 @@ function Pairs.begin(driver: Player, guest: Player, world: number): boolean
 	if not r.ok then
 		return false
 	end
-	local pair: Pair = { driver = driver, guest = guest, built = Runs.now(), ready = {}, on = false, hits = 0, heads = 0, last = 0, saved = false, gone = false, foe = 0, wheel = driver, own = 0, heard = 0, want = {}, deal = nil }
+	local pair: Pair = { driver = driver, guest = guest, built = Runs.now(), ready = {}, on = false, hits = 0, heads = 0, last = 0, saved = false, gone = false, egg = nil, caught = 0, given = false, foe = 0, wheel = driver, own = 0, heard = 0, want = {}, deal = nil }
+	local egg = HotEgg.offer(pair, r.data)
 	pairs[driver], pairs[guest] = pair, pair
 	Runs.held[guest] = true
 	guest:SetAttribute("Running", true)
 	seats(pair)
-	Push("Pair.Start"):Fire(driver, { run = r.data, drive = true, id = Duels.id(guest), name = guest.DisplayName })
-	Push("Pair.Start"):Fire(guest, { run = r.data, drive = false, id = Duels.id(driver), name = driver.DisplayName, team = driver:GetAttribute("Team"), sled = driver:GetAttribute("Sled") })
+	Push("Pair.Start"):Fire(driver, { run = r.data, drive = true, id = Duels.id(guest), name = guest.DisplayName, egg = egg })
+	Push("Pair.Start"):Fire(guest, { run = r.data, drive = false, id = Duels.id(driver), name = driver.DisplayName, team = driver:GetAttribute("Team"), sled = driver:GetAttribute("Sled"), egg = egg })
 	return true
 end
 
@@ -101,7 +103,7 @@ local function pay(pair: Pair, s: any)
 	Push("Pair.End"):Fire(guest, { coins = coins, distance = far, hits = pair.hits, heads = pair.heads, name = pair.driver.DisplayName, gate = s.done, saved = pair.saved, gone = pair.gone })
 end
 
--- За каюром никого нет: глыб больше не кидают.
+-- За каюром никого нет: глыб больше не кидают, яйцо держать некому.
 local function alone(driver: Player)
 	if Runs.help(driver, Foe.ALONE) then
 		Push("Pair.Help"):Fire(driver, Foe.ALONE)
@@ -213,7 +215,7 @@ local function swap(player: Player)
 	local s = if pair and pair.on and not pair.gone then Runs.sim(pair.driver) else nil
 	-- Каюр на своём экране чуть впереди серверной копии: он мог уже въехать на горку.
 	local hill = if s then Hills.over(s.d, s.d + s.v * 0.7) else nil
-	if not pair or not s or not hill or s.d > hill.crest or s.lesson or s.wild or s.giant or s.foe or (s :: any).egg3 or s.caught or s.swap or pair.deal == hill.id then
+	if not pair or not s or not hill or s.d > hill.crest or s.lesson or s.wild or s.giant or s.foe or s.egg3 or s.caught or s.swap or pair.deal == hill.id then
 		return
 	end
 	pair.want[player] = hill.id
@@ -266,7 +268,7 @@ end
 
 function Pairs.Init()
 	Duels.ride = Pairs.begin
-	for _, name in { "Pair.Start", "Pair.Go", "Pair.Tape", "Pair.Thrown", "Pair.Help", "Pair.Called", "Pair.Off", "Pair.End", "Pair.Save", "Pair.Swap", "Pair.Wheel" } do
+	for _, name in { "Pair.Start", "Pair.Go", "Pair.Tape", "Pair.Thrown", "Pair.Help", "Pair.Called", "Pair.Off", "Pair.End", "Pair.Save", "Pair.Swap", "Pair.Wheel", "Pair.Pet" } do
 		Push(name)
 	end
 	Runs.Closed:Connect(closed)
@@ -315,6 +317,9 @@ function Pairs.Init()
 			if s and s.hands ~= hands and not pair.gone then
 				hand(pair)
 			end
+			if good and not pair.gone then
+				HotEgg.check(pair)
+			end
 		end,
 	})
 	-- Замах и бросок: каюр видит их сразу. kind: 0 мимо, 1 в хранителя, 2 ему в морду, 3 в дикого зверя, 4 мимо него; x и y: куда целился мимо середины, в долях его роста.
@@ -334,6 +339,10 @@ function Pairs.Init()
 		handler = function(player: Player, kind: number)
 			local pair = pairs[player]
 			local now = Runs.now()
+			local s = pair and Runs.sim(pair.driver)
+			if s and s.egg3 and s.egg3.mode ~= "roll" then
+				return -- руки заняты яйцом
+			end
 			if not pair or rear(pair) ~= player or pair.gone or now - pair.last < Rules.COOL * 0.6 or busy(pair) or not Runs.help(pair.driver, kind) then
 				return
 			end
@@ -345,6 +354,17 @@ function Pairs.Init()
 				pair.own += 1 -- хозяину за снежки не платят, но прыгнуть на хранителя они дают
 			end
 			Push("Pair.Help"):Fire(pair.wheel, kind)
+		end,
+	})
+	-- Горячее яйцо подлетело: друг поймал его или упустил.
+	Net.Listen("Pair.Egg", {
+		rate = { burst = 3, perSecond = 1 },
+		args = { T.boolean },
+		handler = function(player: Player, ok: boolean)
+			local pair = pairs[player]
+			if pair and rear(pair) == player and not pair.gone then
+				HotEgg.hand(pair, ok)
+			end
 		end,
 	})
 	-- Отбил глыбу: 7 вбок, 8 в морду. Она должна лететь и у сервера, на каждую верим одному ответу. Вовремя ли он дошёл, решает лента каюра.
