@@ -49,6 +49,7 @@ do
 --MAIN
 end
 local Controls = mod("Controls")
+if tail ~= "" then Controls.device = function() return "touch" end end -- на телефоне и планшете кнопки, а не клавиши
 local Intro, Lessons = mod("Intro"), mod("Lessons")
 local press = {}
 local auto = true
@@ -68,13 +69,14 @@ Controls.read = function()
 	return { steer = p.steer or Sim.toward(s, target), jump = p.jump or false, nitro = p.nitro or false }
 end
 local function step(sec, live) for _ = 1, math.max(1, math.floor(sec * 30 + 0.5)) do _G.Step(1 / 30) if live then task.wait(1 / 30) end end end
+local function past() local I = mod("Intro") I.skip() I.skip() while I.active do step(1 / 30) task.wait() end step(1.4) end -- два пропуска: сразу в погоню
 if part == 1 then
 	pose("sit")
 	local at = 0
 	for _, want in { 0.3, 2.2, 3.9, 5.5, 9, 13, 19, 23, 25, 27.8, 30, 32, 34.6, 37.6, 39, 41, 43.4, 45 } do while at < want do step(0.5) task.wait() at += 0.5 end snapshot("film" .. math.floor(want * 100)) end
 elseif part == 2 then
 	pose("sit")
-	mod("Intro").skip() mod("Intro").skip() step(1.4)
+	past()
 	-- Урок: доска висит, игрок думает полсекунды, потом нажимает.
 	local busy = false
 	for i = 1, 2400 do
@@ -96,9 +98,9 @@ elseif part == 2 then
 else
 	pose("sit")
 	if part == 3 then
-		mod("Intro").skip() mod("Intro").skip() step(1.4) auto = true
+		past() auto = true
 		s.d = mod("IntroFall").FROM - 5
-		for i = 1, 900 do if not RunView.active then break end _G.Step(1 / 30) if i % 90 == 0 then snapshot("fall") task.wait() end end
+		for i = 1, 900 do if not RunView.active then break end _G.Step(1 / 30) if i % 30 == 0 and i > 90 and i < 240 or i % 90 == 0 then snapshot("fall") task.wait() end end
 		assert(not RunView.active, "первая погоня не кончилась")
 		-- Сервер прислал новое состояние вместе с итогом.
 		local few, two = team({ "frost_jerboa:normal:0", "leaf_pangolin:normal:0" })
@@ -140,7 +142,7 @@ else
 		hrp.CFrame = Plots.mill(1) * CFrame.new(12, HIP - 0.4, -12) step(0.4) follow(-0.5) snapshot("gate")
 	else
 		-- Второй заход: фильма нет, сразу лагерь.
-		mod("Intro").skip() mod("Intro").skip() step(1.4) RunView.stop()
+		past() RunView.stop()
 		local few, two = team({ "snow_markhor:normal:300", "frost_jerboa:normal:60", "leaf_pangolin:normal:60" })
 		State.set(state({ intro = true, speed = 240, rate = 10, coins = 160, runs = 1, hatched = 1, pets = few, team = two, settings = settings }))
 		WS:SetAttribute("Window", 8)

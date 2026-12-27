@@ -5,6 +5,8 @@ WS:SetAttribute("YetiEvent", os.time() + 600)
 local function body()
 	local m = Instance.new("Model") m.Name = "Me"
 	local r = Instance.new("Part") r.Name = "HumanoidRootPart" r.Size = Vector3.new(2, 2, 1) r.Anchored = false r.Position = Vector3.new(0, 4, 120) r.Parent = m
+	local h = Instance.new("Part") h.Name = "Head" h.Size = Vector3.new(1.2, 1.2, 1.2) h.Position = Vector3.new(0, 5.6, 120) h.Parent = m
+	local w = Instance.new("WeldConstraint", h) w.Part0, w.Part1 = r, h
 	Instance.new("Humanoid", m) m.PrimaryPart = r m.Parent = WS
 	return m
 end
@@ -45,6 +47,7 @@ local function step(sec, live)
 end
 local function hum() return me.Character:FindFirstChildOfClass("Humanoid") end
 local function hrp() return me.Character.HumanoidRootPart end
+local function scarf() local n = 0 for _, p in WS:GetDescendants() do if p:IsA("BasePart") and math.abs(p.Size.X - 1.05) < 0.01 and math.abs(p.Size.Y - 0.14) < 0.01 then n += 1 end end return n end
 assert(Intro.active, "начало игры не пошло")
 if not works then -- Сервер не ответил: лагерь, камера за игроком, трасса убрана.
 	step(1) Intro.skip() Intro.skip()
@@ -92,6 +95,7 @@ do -- доска над двором: имя хозяина
 	for _, t in WS.Live:FindFirstChild("Plot_" .. me.Name, true):GetDescendants() do if t:IsA("TextLabel") and string.find(t.Text, me.DisplayName, 1, true) then named = true end end
 	assert(named, "на доске нет имени игрока")
 end
+step(0.2) print(`шарф после приезда: {scarf()} звеньев`) assert(scarf() == 14, "шапка и шарф не остались на игроке")
 State.data.intro = true
 -- 5. Вылупление: персонаж стоит, заезд из него не начинается, потом отпущен.
 local scene -- сцена закрывается только нажатием: тест жмёт, как игрок
@@ -118,6 +122,7 @@ task.spawn(Hud.run_) task.wait(0.1)
 task.spawn(mod("Hatch").show, { s = "frost_jerboa", m = "normal", x = 0, new = true })
 for _ = 1, 60 do step(1 / 30, true) assert(not World.indoors, "вылупление началось посреди заезда") end
 assert(RunView.active and sheets() == 0, "лист итога остался в новом заезде")
+assert(scarf() == 0, `в новом заезде шарф не снят: {scarf()}`)
 RunView.stop() task.wait(0.5) assert(World.indoors, "яйцо из очереди не показано после заезда")
 finish()
 print("порядок верный")
