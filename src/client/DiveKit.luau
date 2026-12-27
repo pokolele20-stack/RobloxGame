@@ -467,6 +467,7 @@ function Kit.limbs(c: Scene, root: CFrame): CFrame
 		pole -= dir * pole:Dot(dir)
 		pole = if pole.Magnitude > 1e-3 then pole.Unit else dir:Cross(V3(1, 0, 0.01)).Unit
 		local cosine = clamp((b.l1 ^ 2 + far ^ 2 - b.l2 ^ 2) / (2 * b.l1 * far), -1, 1)
+		local bare = pole
 		if flat and st.out and st.up and hold then
 			-- Упёрся в борт сбоку: колено держится снаружи от борта, иначе голень шла бы сквозь него.
 			local sole = st.up :: Vector3
@@ -481,6 +482,14 @@ function Kit.limbs(c: Scene, root: CFrame): CFrame
 					pole = u * want + (if rest.Magnitude > 1e-3 then rest.Unit else dir:Cross(u)) * math.sqrt(1 - want * want)
 				end
 			end
+		end
+		if not x.l.arm and (st.knee or bare ~= pole) then
+			-- Колено переходит на другую сторону плавно, вокруг линии от бедра к стопе: стопа при этом стоит, где стояла.
+			local want = math.atan2(dir:Dot(bare:Cross(pole)), bare:Dot(pole))
+			local was: number = st.knee or want
+			local gap = (want - was + pi) % (2 * pi) - pi
+			st.knee = was + clamp(gap * (1 - math.exp(-c.dt * 16)), -9 * c.dt, 9 * c.dt)
+			pole = bare * math.cos(st.knee) + dir:Cross(bare) * sin(st.knee)
 		end
 		local clear = c.mark.clear :: ((Vector3) -> number)?
 		if x.l.arm and clear then

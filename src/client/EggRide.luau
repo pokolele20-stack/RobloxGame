@@ -79,7 +79,7 @@ type Key = { any } -- время, место
 type Me = { flash: Part?, chase: { t: number, at: Vector3, v: Vector3 }?,
 	-- mode: wait ждёт, roll катится, grab подхватил, hold везёт, air летит, catch поймал, lost упустил, tail друг уже сидит, а хранитель ещё занят, hatch вылупляется, over всё.
 	spec: Rules.Spec, drive: boolean, shell: Shell.Shell?, mode: string, t: number, k: number, clock: number, side: number, half: number, rise: number, -- k: ход времени, half: половина ширины саней, rise: высота сиденья
-	at: Vector3, turn: CFrame, press: number, from: Vector3, spun: CFrame, seat: CFrame?, was: CFrame?, c: any, body: { number }, vel: { number }, wide: number, did: { [string]: boolean },
+	at: Vector3, turn: CFrame, press: number, from: Vector3, spun: CFrame, seat: CFrame?, was: CFrame?, deck: CFrame?, c: any, body: { number }, vel: { number }, wide: number, did: { [string]: boolean },
 	ct: number, tight: number, shaken: number, slid: number, hop: number, mouth: CFrame?, -- в руках: место в круге, насколько прижал, насколько выскользнуло и куда
 	way: number, how: number, x0: number, hops: { number }, arc: number, pressed: boolean, sure: boolean, deaf: number, free: any, -- в воздухе и на дороге
 	pet: { k: number }, rig: Rig.Rig?, pop: number?, petRel: CFrame, kind: string, twist: number, mate: any, crew: any, held: any, skull: Vector3, bang: number, dust: number, grab: number, -- kind: как садится, crew: руки каюра, held: что он в них держит
@@ -648,7 +648,7 @@ local function stand(m: Me, root: CFrame)
 			local face_ = m.berth.sole and m.berth.sole[key]
 			up = if face_ and (m.mode == "roll" or m.mode == "grab") then over(s_, face_.Unit) else up
 		end
-		Kit.hold(c, limb, key, root * at, { up = root:VectorToWorldSpace(up or V3(0, 1, 0)), soft = soft, lift = lift, free = key == "lift" and m.mode == "catch", out = string.find(key, "prop", 1, true) == 1 })
+		Kit.hold(c, limb, key, (if key == "perch" and m.deck then m.deck else root) * at, { up = root:VectorToWorldSpace(up or V3(0, 1, 0)), soft = soft, lift = lift, free = key == "lift" and m.mode == "catch", out = string.find(key, "prop", 1, true) == 1 })
 	end
 	if not c.pal.knees and (m.how == 2 or m.how == 3) and (m.mode == "air" or m.mode == "catch") then
 		return -- R6 складывается пополам и поддаёт ногой сидя
@@ -667,7 +667,7 @@ local function stand(m: Me, root: CFrame)
 		return
 	end
 	local last = if m.how == 1 then 0.94 elseif m.how == 2 then 1 else 0.92
-	local late = if m.how == 2 then 0.31 elseif m.how == 3 then 0.35 else 0.17 -- вторая стопа ждёт, пока таз опустится
+	local late = if m.how == 2 then 0.34 elseif m.how == 3 then 0.35 else 0.17 -- вторая стопа ждёт, пока таз опустится
 	if m.how < 4 and (m.mode == "air" and m.arc > 0.42 or m.mode == "catch" and m.t < last + late) then
 		for i, limb in { "LF", "RF" } do
 			local knee = m.how == 3 and (i == 1) == (m.way > 0) and (m.mode == "air" and m.arc > 0.72 or m.mode == "catch" and m.t < 0.5) -- этим коленом он отбивает
@@ -677,7 +677,7 @@ local function stand(m: Me, root: CFrame)
 				-- Вес повёл в сторону: переступил.
 				local aside = m.mode == "catch" and m.t > 0.2 and (i == 2) == (m.way < 0)
 				if aside then
-					x += 0.42 * (i * 2 - 3)
+					x += (m.berth and m.berth.aside or 0.42) * (i * 2 - 3)
 				elseif m.mode == "air" and not up and m.arc > 0.6 + 0.05 * i and m.arc < 0.74 + 0.05 * i then
 					aside = true -- шаг под яйцо и обратно, пока оно падает
 					x -= 0.34 * m.way
@@ -2006,6 +2006,7 @@ function M.sit(dt: number, s: any, party: any, root: CFrame)
 		party.tuck = ease(m.sunk)
 		root = nested(m, root)
 		m.was, m.seat = m.seat, root
+		m.deck = nested(m, party:hindFrame() * CFrame.Angles(0, pi, 0)) -- то же место, но без покачивания друга
 		carry(m, dt * m.k, s, party, root)
 	end
 end
@@ -2172,7 +2173,7 @@ function M.begin(spec: Rules.Spec, drive: boolean, s: any, party: any)
 	local nest = SEAT[party.sled.id] or SEAT.sled_start
 	me = {
 		spec = spec, drive = drive, shell = nil, mode = "wait", t = 0, k = 1, clock = 0, side = spec.side, half = nest[5] + 0.35, rise = party.hind.Y,
-		at = Vector3.zero, turn = CFrame.identity, press = 0, from = Vector3.zero, spun = CFrame.identity, seat = nil, was = nil, c = { t = 0, dt = 0, mark = {}, stiff = true }, body = { 0, 0, 0, 0, 0 }, vel = { 0, 0, 0, 0, 0 }, wide = min(wide + R + 0.4, 8.2), did = {},
+		at = Vector3.zero, turn = CFrame.identity, press = 0, from = Vector3.zero, spun = CFrame.identity, seat = nil, was = nil, deck = nil, c = { t = 0, dt = 0, mark = {}, stiff = true }, body = { 0, 0, 0, 0, 0 }, vel = { 0, 0, 0, 0, 0 }, wide = min(wide + R + 0.4, 8.2), did = {},
 		ct = 0, tight = 0, shaken = 0, slid = 1, hop = -1, mouth = nil,
 		way = 1, how = 1, x0 = 0, hops = {}, arc = 0, pressed = false, sure = false, deaf = 0, free = nil,
 		pet = { k = 1 }, rig = nil, pop = nil, petRel = CFrame.new(0, 1, -2), kind = "heavy", twist = 0, mate = nil, crew = { t = 0, dt = 0, mark = {}, stiff = true }, held = nil, skull = V3(0.6, 0.6, 0.6), bang = 0, dust = 0, grab = s.d,

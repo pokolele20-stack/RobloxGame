@@ -7,7 +7,7 @@ from divenum import JOINT, SHORT, angle, runs
 KITS = json.load(open('out/preview/kits.json'))
 R6 = {'Torso': [('UpperTorso', 0.2, 0.8), ('LowerTorso', -0.8, 0.2)], **{f'{s} Arm': [(s + 'UpperArm', 0.5, 0.5), (s + 'LowerArm', -0.35, 0.35), (s + 'Hand', -0.85, 0.15)] for s in ('Left', 'Right')},
     **{f'{s} Leg': [(s + 'UpperLeg', 0.5, 0.5), (s + 'LowerLeg', -0.35, 0.35), (s + 'Foot', -0.85, 0.15)] for s in ('Left', 'Right')}}
-STAND = ('step', 'aside', 'far', 'ledge', 'edge', 'brace', 'prop')  # опоры стоп
+STAND = ('step', 'aside', 'far', 'ledge', 'edge', 'brace', 'prop', 'hook', 'perch')  # опоры стоп
 def dense(T, step):
     out = [T.reshape(-1, 3)]
     for a, b, c in T:
