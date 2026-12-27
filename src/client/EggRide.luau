@@ -585,7 +585,7 @@ local function tumble(m: Me, sh: Shell.Shell, party: any, dt: number)
 		road = under_(party)
 		local gone = max(0, -f.home:PointToObjectSpace(road.Position).Z) -- сколько сани проехали за кадр
 		local pace = gone / max(dt, 1e-3)
-		f.v -= V3(0, 0, clamp((f.pace or pace) - pace, 0, 60) * 0.07)
+		f.v -= V3(0, 0, clamp((f.pace or pace) - pace, 0, 60) * 0.045)
 		f.pace, f.home = pace, road
 		f.left = m.t > 1.2 and pace < 0.5
 	end
@@ -599,7 +599,7 @@ local function tumble(m: Me, sh: Shell.Shell, party: any, dt: number)
 		f.p = V3(f.p.X, floor, f.p.Z)
 		if slam > 7 then
 			f.hits += 1
-			f.v = V3(f.v.X * 0.62, slam * 0.42, f.v.Z * 0.7)
+			f.v = V3(f.v.X * 0.42, slam * 0.42, f.v.Z * 0.5)
 			f.press = min(0.34, slam / 90)
 			f.spin = (f.spin or 0) * 0.6
 			local at = road * V3(f.p.X, 0.1, f.p.Z)
@@ -609,7 +609,7 @@ local function tumble(m: Me, sh: Shell.Shell, party: any, dt: number)
 				Shell.crack(sh, max(sh.level, 1), road:VectorToWorldSpace(f.v))
 			end
 		else
-			f.v = V3(f.v.X, 0, f.v.Z) * exp(-dt * 2.1)
+			f.v = V3(f.v.X, 0, f.v.Z) * exp(-dt * 2.8)
 			low = true
 		end
 	end
@@ -747,7 +747,7 @@ local function stand(m: Me, root: CFrame)
 	local last = if m.how == 1 then 0.94 elseif m.how == 2 then 1 else 0.92
 	local perch = m.berth and c.pal.knees and m.berth.perch
 	local rise = m.berth and m.berth.rise -- этим встаёт на уступ, по бокам упирается только сидя
-	local late = if rise then 0.2 else 0.35 -- вторая стопа ждёт, пока таз опустится
+	local late = if m.berth and m.berth.late then m.berth.late elseif rise then 0.2 else 0.35 -- вторая стопа ждёт, пока таз опустится
 	if perch and (m.mode == "hold" or m.mode == "grab" or m.mode == "air" and m.how < 4 and (not rise or m.arc <= 0.42) or m.mode == "catch" and (if m.how == 4 then m.t > 1 else not rise or m.t >= last + late)) then
 		-- Под этим местом саней нет: стоит и сидит, упираясь стопами в две дуги по бокам.
 		for i, limb in { "LF", "RF" } do
@@ -2011,7 +2011,7 @@ function M.step(dt: number, s: any, party: any, free: boolean)
 			-- Падает с той стороны, где камера: хранитель держит сани лапой с этой же стороны, но сзади.
 			local way = if Guard.side < 0 then -1 else 1
 			local x = under_(party):PointToObjectSpace(m.at).X
-			fall(m, party, V3((10.5 * way - x) / 0.95, 17, -5))
+			fall(m, party, V3(((m.half + R + 0.3) * way - x) / 0.64, 17, 0))
 			Sound.play("oops", 1, 0.8)
 			smoke(m.at, 9, 1)
 		end
