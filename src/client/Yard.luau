@@ -19,6 +19,7 @@ local Life = require(script.Parent.YardLife)
 local Make = require(script.Parent.Make)
 local Rig = require(script.Parent.Rig)
 local Sound = require(script.Parent.Sound)
+local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
 
 local Yard = {}
@@ -29,11 +30,11 @@ local moveParts, moveFrames = Rig.moveParts, Rig.moveFrames
 local folder = Instance.new("Folder")
 folder.Name = "Yards"
 
-type Scene = { cuddle: Cuddle.Scene, pet: Life.Pet, char: Model, parts: { any }, mine: boolean, double: Double.Double }
+type Scene = { cuddle: Cuddle.Scene, pet: Life.Pet, char: Model, parts: { any }, mine: boolean, double: Double.Double? } -- double: пока игрок в сцене
 type Item = {
 	base: CFrame, plot: number, player: any, folder: Folder, key: string, home: string, pets: { Life.Pet }, by: { [string]: Life.Pet }, todo: { () -> () }, cue: (string, Life.Pet, number) -> (),
 	ball: BasePart?, roll: CFrame, spot: Vector3?, flags: { { part: BasePart, at: CFrame, seed: number } }, dig: ParticleEmitter?, pines: { { at: Vector3, high: number } }, digOff: number,
-	owed: number, scene: Scene?, stop: { at: number, till: number }?, turn: Vector3?, prompt: ProximityPrompt?, handle: Part?, near: string?, mark: string?, hello: boolean,
+	owed: number, scene: Scene?, stop: { at: number, till: number }?, turn: Vector3?, prompt: ProximityPrompt?, handle: Part?, near: string?, mark: string?, hello: boolean, guest: number?, -- guest: кто из других сейчас гладит
 }
 local yards: { [any]: Item } = {}
 Yard.all = yards
@@ -42,13 +43,32 @@ function Yard.now(): number -- съёмка подставляет своё вр
 end
 
 -- Моё поглаживание: сначала зверь поворачивается ко мне, потом идёт сцена.
-local mine: { yard: Item, pet: Life.Pet, t: number, base: CFrame, way: Cuddle.Way, fov: number, out: number?, scene: Scene?, last: CFrame?, kept: { hum: Humanoid, walk: number, jump: number, high: number }? }? = nil
-local WAYS: { [string]: ModuleScript } = {}
-for _, m in script.Parent.cuddles:GetChildren() do
-	WAYS[({ Wolf = "chief", Bird = "guard", Jerboa = "imp" } :: { [string]: string })[m.Name]] = m :: ModuleScript
+-- calm: стоял ли с начала: клавишу мог нажать на ходу.
+local mine: { yard: Item, pet: Life.Pet, t: number, base: CFrame, way: Cuddle.Way, n: number, calm: boolean, fov: number, out: number?, scene: Scene?, last: CFrame? }? = nil
+-- Сцены вида: первая полная, для первой встречи, дальше короткие.
+local cuddles: any = script.Parent.cuddles
+local WAYS: { [string]: string } = { chief = "Wolf", guard = "Bird", imp = "Jerboa" }
+local function wayOf(role: string, n: number): Cuddle.Way
+	local name = WAYS[role]
+	return if n == 1 then (require :: any)(cuddles[name]) else (require :: any)(cuddles[name .. "Short"])[n - 1]
 end
-local function wayOf(role: string): Cuddle.Way
-	return (require :: any)(WAYS[role])
+local played: { [string]: number } = {}
+local function pick(role: string, s: string): number
+	local data = State.data
+	if not (data and data.met and data.met[s]) then
+		return 1
+	end
+	local many = #Rules.TIME[role]
+	local n = math.random(2, many)
+	n = if n == played[role] then (if n < many then n + 1 else 2) else n
+	played[role] = n
+	return n
+end
+-- Игрок сам пошёл или прыгнул. Съёмка подставляет своё.
+function Yard.steer(): boolean
+	local char = Env.player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	return hum ~= nil and (hum.MoveDirection.Magnitude > 0.1 or hum.Jump)
 end
 
 local function c(hex: string): Color3
@@ -268,7 +288,42 @@ local function turned(yaw: number, v: Vector3): Vector3
 	return A(0, yaw, 0) * v
 end
 
--- Куда повернуть сцену: игрок остаётся со своей стороны, а камера и его путь не задевают ни построек, ни соседей.
+-- Что попадёт за головы. Столбы и доска с именем режут кадр, логово, огонь и ёлки его украшают: x, полуширина, z.
+local UGLY = { V3(-15, 1.6, 39), V3(15, 1.6, 39), V3(0, 20, 38), V3(-34.5, 1.2, 107), V3(34.5, 1.2, 107), V3(-32, 1, 43), V3(32, 1, 43) }
+local NICE = { V3(-22, 10, 96), V3(23, 4, 60), V3(20, 8, 94) }
+-- Насколько плох или хорош фон у взгляда: ближе двенадцати за головой столбам и забору не место.
+local function backdrop(y: Item, eye: Vector3, see: Vector3, fov: number): number
+	local way = ((see - eye) * V3(1, 0, 1)).Unit
+	local far, wide, cost = ((see - eye) * V3(1, 0, 1)).Magnitude, math.tan(math.rad(fov / 2)) * 1.7, 0
+	local function off(p: Vector3): (number, number) -- на сколько дальше голов и какая доля полукадра в стороне
+		local v = V3(p.X - see.X, 0, p.Z - see.Z)
+		local deep = v:Dot(way)
+		return deep, max(0, abs(v:Cross(way).Y) - p.Y) / max(1, (far + deep) * wide)
+	end
+	for _, p in UGLY do
+		local deep, side = off(p)
+		if deep > -far * 0.8 then
+			cost += 9 * max(0, 1 - side) * (if deep < 12 then 1 else max(0, 1 - (deep - 12) / 26))
+		end
+	end
+	for _, p in NICE do
+		local deep, side = off(p)
+		if deep > 5 then
+			cost -= 3 * max(0, 1 - side) * max(0, 1 - deep / 70)
+		end
+	end
+	for _, p in y.pines do
+		local at = y.base:PointToObjectSpace(p.at)
+		local deep, side = off(V3(at.X, 2, at.Z))
+		if deep > 5 then
+			cost -= 1.5 * max(0, 1 - side)
+		end
+	end
+	local back = see + way * 12
+	return cost + max(0, abs(back.X) - 34, back.Z - 106, 42 - back.Z) * 0.7
+end
+
+-- Куда повернуть сцену: игрок остаётся со своей стороны, камера и его путь не задевают ни построек, ни соседей, фон за головами чистый.
 local function choose(y: Item, pet: Life.Pet, way: Cuddle.Way, me: Vector3): CFrame
 	local here = y.base:PointToObjectSpace(pet.at.Position)
 	local to = (y.base:PointToObjectSpace(me) - here) * V3(1, 0, 1)
@@ -288,9 +343,9 @@ local function choose(y: Item, pet: Life.Pet, way: Cuddle.Way, me: Vector3): CFr
 	local ball = Life.ball(pet.c)
 	table.insert(walls, V3(ball.X, 1.6, ball.Z))
 	local best, most = first, math.huge
-	for i = 0, 16 do
+	for i = 0, 22 do
 		local turn = first + (if i % 2 == 0 then 1 else -1) * ((i + 1) // 2) * 0.2
-		local cost = abs(turn - first) * 3
+		local cost = abs(turn - first) * 2.5
 		local function check(p: Vector3, room: number, k: number)
 			for _, w in walls do
 				local far = V3(p.X - w.X, 0, p.Z - w.Z).Magnitude
@@ -302,6 +357,7 @@ local function choose(y: Item, pet: Life.Pet, way: Cuddle.Way, me: Vector3): CFr
 			check(eye, 1.5, 3)
 			check(eye:Lerp(see, 0.35), 0.5, 2)
 			check(eye:Lerp(see, 0.7), 0.3, 1)
+			cost += backdrop(y, eye, see, k[8]) / #(way.cam :: any) * 3
 		end
 		check(here + turned(turn, spot), 2, 3)
 		if cost < most then
@@ -311,13 +367,12 @@ local function choose(y: Item, pet: Life.Pet, way: Cuddle.Way, me: Vector3): CFr
 	return y.base * CF(here.X, Rules.high(here.X, here.Z), here.Z) * A(0, best, 0)
 end
 
-local function start(y: Item, pet: Life.Pet, base: CFrame, char: Model, own: boolean): Scene?
+local function start(y: Item, pet: Life.Pet, way: Cuddle.Way, base: CFrame, char: Model, own: boolean): Scene?
 	local double = Double.cast(char)
 	local root = char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not double or not root then
 		return nil
 	end
-	local way = wayOf(pet.role)
 	local from = base:ToObjectSpace(root.CFrame)
 	local parts = {}
 	for _, o in char:GetDescendants() do
@@ -330,39 +385,53 @@ local function start(y: Item, pet: Life.Pet, base: CFrame, char: Model, own: boo
 	y.scene = s
 	return s
 end
-local function finish(y: Item)
-	local s = y.scene
-	if not s then
+-- Дублёр не пропадает разом: за четверть секунды перетекает в живого персонажа, который уже идёт.
+local MELT = 0.26
+local ghosts: { { double: Double.Double, live: Double.Double?, parts: { any }, char: Model, u: number } } = {}
+local function free(y: Item, s: Scene)
+	local d = s.double
+	if not d then
 		return
 	end
-	y.scene = nil
-	local at = s.double.root.CFrame
-	Double.destroy(s.double)
-	veil(s, 0)
-	Life.give(s.pet, Cuddle.last(s.cuddle))
+	s.double = nil
 	local root = s.char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if s.mine and root then
-		local look = at.LookVector * V3(1, 0, 1)
-		local p = V3(at.X, root.Position.Y, at.Z)
-		root.CFrame = CFrame.lookAt(p, p + look)
+		local at = d.root.CFrame
+		local spot = y.base:PointToObjectSpace(at.Position)
+		local foot = y.base * V3(spot.X, Rules.high(spot.X, spot.Z) + d.stand + 0.05, spot.Z)
+		root.CFrame = CFrame.lookAt(foot, foot + at.LookVector * V3(1, 0, 1))
+	end
+	table.insert(ghosts, { double = d, live = if s.char.Parent then Double.of(s.char) else nil, parts = s.parts, char = s.char, u = 0 })
+end
+local function melt(dt: number)
+	for i = #ghosts, 1, -1 do
+		local g = ghosts[i]
+		local was = ease(g.u)
+		g.u += dt / MELT
+		if g.u >= 1 or not g.live or not g.char.Parent then
+			Double.destroy(g.double)
+			veil(g :: any, 0)
+			table.remove(ghosts, i)
+		else
+			Double.melt(g.double, g.live, (ease(g.u) - was) / (1 - was))
+			veil(g :: any, 1)
+		end
 	end
 end
-
-local function hold(on: boolean)
-	local m = mine
-	if not m then
-		return
+local function finish(y: Item)
+	local s = y.scene
+	if s then
+		y.scene = nil
+		free(y, s)
+		Life.give(s.pet, Cuddle.last(s.cuddle))
 	end
-	local char = Env.player.Character
-	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	if on and hum then
-		m.kept = { hum = hum, walk = hum.WalkSpeed, jump = hum.JumpPower, high = hum.JumpHeight }
-		hum.WalkSpeed, hum.JumpPower, hum.JumpHeight = 0, 0, 0
-	elseif not on and m.kept then
-		local k = m.kept
-		if k.hum.Parent then
-			k.hum.WalkSpeed, k.hum.JumpPower, k.hum.JumpHeight = k.walk, k.jump, k.high
-		end
+end
+-- Игрок ушёл посреди сцены, зверь доигрывает своё без него.
+local function leave(y: Item)
+	local s = y.scene
+	if s and s.double then
+		free(y, s)
+		Cuddle.leave(s.cuddle)
 	end
 end
 
@@ -378,8 +447,8 @@ local function clockOf(y: Item): (number, boolean)
 	return clock, held
 end
 
--- Моя рука: зверь поворачивается ко мне, камера уже поехала.
-function Yard.pet(player: any, role: string)
+-- Моя рука: зверь поворачивается ко мне, камера уже поехала. n: какая сцена, без него выбирается сама.
+function Yard.pet(player: any, role: string, n: number?)
 	local y = yards[player]
 	local pet = y and y.by[role]
 	local char = Env.player.Character
@@ -387,23 +456,26 @@ function Yard.pet(player: any, role: string)
 	if mine or not y or not pet or not root or y.scene then
 		return
 	end
-	local way = wayOf(role)
+	local which = n or pick(role, pet.s)
+	local way = wayOf(role, which)
 	local clock = clockOf(y)
 	y.stop = { at = clock, till = os.clock() + 2.5 }
 	local base = choose(y, pet, way, root.Position)
 	y.turn = (base * CF(0, 0, -12)).Position
 	local cam = Env.camera()
-	mine = { yard = y, pet = pet, t = 0, base = base, way = way, fov = cam.FieldOfView, out = nil, scene = nil, last = nil, kept = nil }
+	mine = { yard = y, pet = pet, t = 0, base = base, way = way, n = which, calm = false, fov = cam.FieldOfView, out = nil, scene = nil, last = nil }
 	y.near, y.hello = role, false
-	hold(true)
-	Hud.show(false)
+	if which == 1 then
+		Hud.show(false) -- короткая сцена кнопок не прячет
+	end
 	cam.CameraType = Enum.CameraType.Scriptable
 	Sound.play("near", 1.5, 0.3)
 	local _, yaw = y.base:ToObjectSpace(base):ToEulerAnglesYXZ()
 	local at = y.base:PointToObjectSpace(base.Position)
-	Net.Send("Yard.Pet", player.UserId, role, at.X, at.Z, yaw)
+	Net.Send("Yard.Pet", player.UserId, role, which, at.X, at.Z, yaw)
 end
 
+local BACK = 0.35 -- за столько камера возвращается за спину
 local function lens(dt: number)
 	local m = mine
 	if not m then
@@ -416,12 +488,13 @@ local function lens(dt: number)
 	if m.out then
 		-- Обратно за спину игрока, откуда камеру примет игра.
 		m.out += dt
-		local u = ease(m.out / 0.8)
+		local u = ease(m.out / BACK)
+		local last = m.last :: CFrame
 		if root then
-			local look = ((m.last :: CFrame).LookVector * V3(1, 0, 1)).Unit
+			local look = (last.LookVector * V3(1, 0, 1)).Unit
 			local head = root.Position + V3(0, 1.5, 0)
 			local home = CFrame.lookAt(head - look * 12 + V3(0, 4.5, 0), head)
-			cam.CFrame, cam.FieldOfView = (m.last :: CFrame):Lerp(home, u), fov + (m.fov - fov) * u
+			cam.CFrame, cam.FieldOfView = last:Lerp(home, u), fov + (m.fov - fov) * u
 		end
 		if u >= 1 or not root then
 			cam.CameraType, cam.FieldOfView = Enum.CameraType.Custom, m.fov
@@ -430,7 +503,7 @@ local function lens(dt: number)
 		return
 	end
 	-- Пока игрок подходит, камера держит в кадре и его.
-	local walker = if m.scene then m.scene.double.root else root
+	local walker = if m.scene and m.scene.double then m.scene.double.root else root
 	if walker then
 		at = at:Lerp(CFrame.lookAt(at.Position, walker.Position + V3(0, 1, 0)), 0.45 * (1 - ease((m.t - 1) / 1.4)))
 	end
@@ -439,26 +512,48 @@ local function lens(dt: number)
 	m.last = cam.CFrame
 end
 
+-- Сцена кончилась или игрок пошёл: кнопки и камера снова его.
+local function let(m: any, early: boolean)
+	m.yard.turn, m.last, m.out = nil, m.last or Env.camera().CFrame, 0
+	Hud.show(true)
+	if early then
+		leave(m.yard)
+		Net.Send("Yard.Leave")
+	end
+end
 local function handle(dt: number)
 	local m = mine
-	if not m then
+	if not m or m.out then
 		return
 	end
 	m.t += dt
 	local char = Env.player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
-	if not m.scene and not m.out then
-		if not root or m.t > 3 then
-			hold(false)
-			Hud.show(true)
-			m.yard.turn, m.last, m.out = nil, Env.camera().CFrame, 0
-		elseif Life.ready(m.pet) and m.t > 0.5 then
-			m.scene = start(m.yard, m.pet, m.base, char :: Model, true)
+	local go = Yard.steer()
+	m.calm = m.calm or not go
+	if go and (m.calm or m.t > 0.35) or not root or m.n > 1 and not Hud.free() then
+		let(m, true)
+	elseif not m.scene then
+		if m.t > 3 then
+			let(m, true)
+		elseif Life.ready(m.pet) and m.t > 0.35 then
+			m.scene = start(m.yard, m.pet, m.way, m.base, char :: Model, true)
 		end
-	elseif m.scene and not m.out and not m.yard.scene then
-		hold(false)
-		Hud.show(true)
-		m.yard.turn, m.out = nil, 0
+	elseif not m.yard.scene then
+		let(m, false)
+	end
+end
+-- Начинается другое дело (заезд, тренировка): всё отпускается разом.
+function Yard.quit()
+	local m = mine
+	if m then
+		if not m.out then
+			let(m, true)
+		end
+		local cam = Env.camera()
+		cam.CameraType, cam.FieldOfView = Enum.CameraType.Custom, m.fov
+		mine = nil
+		melt(1)
 	end
 end
 
@@ -484,19 +579,30 @@ local function seen(info: any)
 	y.turn = nil
 	local base = y.base * CF(info.x, Rules.high(info.x, info.z), info.z) * A(0, info.yaw, 0)
 	y.turn, y.near = (base * CF(0, 0, -12)).Position, info.role
+	y.guest = info.by
 	local till = os.clock() + 2.5
 	task.spawn(function()
 		while not Life.ready(pet) and os.clock() < till do
 			task.wait()
 		end
-		if yards[owner] == y and y.by[info.role] == pet and not y.scene and guest.Character then
-			start(y, pet, base, guest.Character, false)
+		if yards[owner] == y and y.by[info.role] == pet and not y.scene and y.guest == info.by and guest.Character then
+			start(y, pet, wayOf(info.role, info.n), base, guest.Character, false)
 		end
 	end)
+end
+-- Он ушёл раньше конца.
+local function gone(info: any)
+	for player, y in yards do
+		if player.UserId == info.owner and y.guest == info.by then
+			y.guest, y.turn = nil, nil
+			leave(y)
+		end
+	end
 end
 function Yard.init()
 	folder.Parent = Rig.root
 	Net.On("Yard.Pet", seen)
+	Net.On("Yard.Leave", gone)
 end
 
 function Yard.busy(): boolean
@@ -508,14 +614,10 @@ end
 ---------------------------------------------------------------------------
 local function clear(y: any)
 	if mine and mine.yard == y then
-		hold(false)
-		Hud.show(true)
-		Env.camera().CameraType = Enum.CameraType.Custom
-		mine = nil
+		Yard.quit()
 	end
-	if y.scene then
-		Double.destroy(y.scene.double)
-		veil(y.scene, 0)
+	if y.scene and y.scene.double then
+		free(y, y.scene)
 	end
 	drop(y)
 	y.folder:Destroy()
@@ -581,7 +683,7 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 		f.Name, f.Parent = "Yard_" .. player.Name, folder
 		y = {
 			base = base, plot = plot, player = player, folder = f, key = key, home = "", pets = {}, by = {}, todo = {}, cue = nil :: any, ball = nil, roll = CFrame.identity, spot = nil, flags = {}, dig = nil, pines = {}, digOff = 0,
-			owed = 0, scene = nil, stop = nil, turn = nil, prompt = nil, handle = nil, near = nil, mark = nil, hello = false,
+			owed = 0, scene = nil, stop = nil, turn = nil, prompt = nil, handle = nil, near = nil, mark = nil, hello = false, guest = nil,
 		}
 		y.cue = function(name: string, pet: Life.Pet, k: number)
 			cue(y, name, pet, k)
@@ -633,8 +735,13 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 		end
 	end
 	if s then
+		if s.double then
+			veil(s, 1)
+		else -- ушёл: зверь провожает взглядом живого
+			local head = s.char:FindFirstChild("Head") :: BasePart?
+			s.cuddle.guest = if head then head.Position else s.cuddle.guest
+		end
 		Cuddle.step(s.cuddle, dt)
-		veil(s, 1)
 		if s.cuddle.done or not s.char.Parent then
 			finish(y)
 		end
@@ -671,6 +778,7 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 	return busy
 end
 function Yard.tick(dt: number)
+	melt(dt)
 	handle(dt)
 	lens(dt)
 end

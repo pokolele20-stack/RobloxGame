@@ -7,13 +7,13 @@ local Man = {}
 local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local clamp, sqrt, max, min, abs = math.clamp, math.sqrt, math.max, math.min, math.abs
 
-type Bone = { motor: any, base: CFrame, at: Vector3, turn: CFrame, own: CFrame }
+type Bone = { motor: any, base: CFrame, at: Vector3, turn: CFrame, own: CFrame, was: CFrame? }
 type Limb = { a: Bone, b: Bone?, c: Bone?, v1: Vector3, v2: Vector3, edge: Vector3, l1: number, l2: number, side: number, arm: boolean, side0: Vector3?, dir0: Vector3?, hand: Vector3?, heel: number? }
 export type Man = { d: Double.Double, limbs: { [string]: Limb }, root: Bone?, waist: Bone?, neck: Bone?, stand: number, chest: CFrame, pelvis: CFrame, head: CFrame, hip: { Vector3 }, look: Vector3 }
 -- at и n: куда приходит низ кисти и куда смотрит поверхность под ней. turn: насколько ладонь ложится по поверхности.
 export type Hand = { at: Vector3, n: Vector3?, turn: number, pole: Vector3? }
-export type Foot = { at: Vector3, yaw: number, roll: number } -- at: точка под щиколоткой на земле, roll: больше нуля пятка вверх
-export type Body = { pelvis: CFrame, chest: CFrame, gaze: Vector3?, tilt: number, nod: number, hands: { L: Hand, R: Hand }, feet: { L: Foot, R: Foot } }
+export type Foot = { at: Vector3, yaw: number, roll: number, seat: number?, stay: boolean? } -- at: точка под щиколоткой на земле, roll: больше нуля пятка вверх
+export type Body = { pelvis: CFrame, chest: CFrame, gaze: Vector3?, tilt: number, nod: number, hands: { L: Hand, R: Hand }, feet: { L: Foot, R: Foot }, quick: boolean? }
 
 local NAMES: { [string]: { string } } = {
 	LH = { "LeftShoulder", "LeftElbow", "LeftWrist", "LeftHand", "Left Arm" }, RH = { "RightShoulder", "RightElbow", "RightWrist", "RightHand", "Right Arm" },
@@ -83,6 +83,19 @@ end
 local function put(b: Bone, r: CFrame)
 	b.motor.C0 = CF(b.at) * r * b.base.Rotation
 end
+-- Сустав не щёлкает: быстрее этого не гнётся, в прыжке и испуге предел выше.
+local FAST, QUICK = 10.4, 16
+local function slow(b: Bone, r: CFrame, dt: number, cap: number)
+	local was = b.was
+	if was and dt > 0 then
+		local _, angle = (was:Inverse() * r):ToAxisAngle()
+		if abs(angle) > cap * dt then
+			r = was:Lerp(r, cap * dt / abs(angle))
+		end
+	end
+	b.was = r
+	put(b, r)
+end
 
 -- Плечо сустава в мире: по нему сцена проверяет, достанет ли рука.
 function Man.shoulder(m: Man, side: string): Vector3
@@ -115,6 +128,7 @@ end
 function Man.pose(m: Man, b: Body, dt: number)
 	local d = m.d
 	d.root.CFrame = b.pelvis
+	local cap = if b.quick then QUICK else FAST
 	-- Таз и грудь.
 	local low, high = b.pelvis, b.pelvis
 	if m.root then
@@ -185,8 +199,9 @@ function Man.pose(m: Man, b: Body, dt: number)
 			hand = if i < 8 then hand:Lerp(turn * now, 0.6) else hand
 		end
 		l.hand = hand
-		put(l.a, high.Rotation:Inverse() * r1)
-		put(l.b :: Bone, (r1 * l.a.turn):Inverse() * r2)
+		local fast = cap + 30 * max(0, h.turn - 0.4) -- на шерсти рука точна
+		slow(l.a, high.Rotation:Inverse() * r1, dt, fast)
+		slow(l.b :: Bone, (r1 * l.a.turn):Inverse() * r2, dt, fast)
 		local straight = r2 * (l.b :: Bone).turn
 		put(l.c :: Bone, straight:Inverse() * turn * straight)
 	end
@@ -214,10 +229,13 @@ function Man.pose(m: Man, b: Body, dt: number)
 			ankle = f.at + face * toe + sole * (V3(0, high1, 0) - toe)
 			return (ankle - from).Magnitude
 		end
-		local most = f.roll
-		if stand(f.roll) > full and f.roll >= 0 then
+		-- На коленях стопа стоит на носке позади, сидя смотрит носком вверх.
+		local seat = f.seat or 0
+		local lean = f.roll + (if seat > 0 then 1.35 * seat else 0.45 * seat)
+		local most = lean
+		if stand(lean) > full and lean >= 0 then
 			-- Подъём пятки ищу делением пополам: ступеньками щиколотка дрожала бы.
-			local least = f.roll
+			local least = lean
 			most += 1.1
 			for _ = 1, 8 do
 				local mid = (least + most) / 2
@@ -229,7 +247,7 @@ function Man.pose(m: Man, b: Body, dt: number)
 			end
 			stand(most)
 		end
-		local pole = (low.Rotation:Lerp(face, 0.5)):VectorToWorldSpace(V3(l.side * 0.22, 0.15, -1))
+		local pole = (low.Rotation:Lerp(face, 0.5)):VectorToWorldSpace(V3(l.side * (0.22 - 0.1 * abs(seat)), if seat > 0 then 0.15 - 0.9 * seat else 0.15 - seat, -1))
 		pole = steady(l, (ankle - from).Unit, pole, dt)
 		local r1, r2 = two(l, from, ankle, pole)
 		local ankleTurn = CFrame.identity
@@ -249,9 +267,10 @@ function Man.pose(m: Man, b: Body, dt: number)
 			r1, r2 = two(l, from, ankle, pole)
 			bend()
 		end
-		put(l.a, low.Rotation:Inverse() * r1)
-		put(l.b :: Bone, (r1 * l.a.turn):Inverse() * r2)
-		put(l.c :: Bone, limit(ankleTurn, 1.2))
+		local fast = if f.stay then 60 else cap
+		slow(l.a, low.Rotation:Inverse() * r1, dt, fast)
+		slow(l.b :: Bone, (r1 * l.a.turn):Inverse() * r2, dt, fast)
+		slow(l.c :: Bone, limit(ankleTurn, 1.2), dt, cap)
 	end
 end
 

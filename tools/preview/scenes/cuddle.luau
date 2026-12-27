@@ -1,11 +1,12 @@
 -- Игрок гладит питомца, настоящий код Cuddle: SCENE=cuddle strip.sh wolf_side|bird_near|jerboa_film. film: камера игры. Кадров 30, с hz24 и hz60 другая частота.
 local arg = "--ARG"
-local name, view, hz = string.match(arg, "^(%a+)_(%a+)_?h?z?(%d*)")
+local name, view, hz = string.match(arg, "^(%a+)%d?_(%a+)_?h?z?(%d*)")
 hz = tonumber(hz) or 30
 local Double, Cuddle, Party, Animator, Env = mod("Double"), mod("Cuddle"), mod("Party"), mod("Animator"), mod("Env")
 local V3 = Vector3.new
 _G.Near = 500
-local way = require(Client.cuddles[({ wolf = "Wolf", bird = "Bird", jerboa = "Jerboa" })[name]])
+local file, more = ({ wolf = "Wolf", bird = "Bird", jerboa = "Jerboa" })[name], tonumber(string.match(arg, "^%a+(%d)")) -- wolf2_film: вторая короткая сцена, wolf_film: полная
+local way = if more then require((Client.cuddles:FindFirstChild(file .. "Short") or { Name = file .. "Short" }))[more] else require(Client.cuddles[file])
 for _, c in WS:GetChildren() do if c:IsA("BasePart") and c.ClassName ~= "Terrain" then c:Destroy() end end
 local floor = Instance.new("Part") floor.Size = V3(300, 2, 300) floor.CFrame = CFrame.new(0, -1, 0) floor.Anchored = true floor.Color = Color3.fromHex("DCE8F2") floor.Parent = WS
 for i = 1, 40 do local p = Instance.new("Part") p.Size = V3(0.5, 0.06, 0.5) p.Anchored = true p.CFrame = CFrame.new((i * 37) % 60 - 30, 0, (i * 23) % 50 - 25) p.Color = Color3.fromHex("BFD2E4") p.Parent = WS end

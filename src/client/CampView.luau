@@ -930,6 +930,7 @@ end
 
 -- Сойти: игрок встаёт рядом, со стороны дороги.
 function Camp.leave()
+	Yard.quit()
 	local root = gym.root
 	if gym.on and root and root.Parent then
 		local number = (Env.player:GetAttribute("Plot") :: number?) or 1

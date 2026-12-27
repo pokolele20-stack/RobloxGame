@@ -212,7 +212,7 @@ AdminPanel.film = function()
 	end)
 end
 Hud.train_ = function(uid: string)
-	if Snow.frozen() or Yard.busy() or starting or Hud.training or RunView.active or Film.active or World.indoors then
+	if Snow.frozen() or starting or Hud.training or RunView.active or Film.active or World.indoors then
 		return
 	end
 	Windows.close()
@@ -221,10 +221,11 @@ Hud.train_ = function(uid: string)
 	Drill.start(uid)
 end
 Hud.mill_ = function(lesson: boolean?)
-	if Snow.frozen() or Yard.busy() or starting or Hud.training or RunView.active or Film.active or World.indoors then
+	if Snow.frozen() or starting or Hud.training or RunView.active or Film.active or World.indoors then
 		return
 	end
 	Hud.closeResult()
+	Yard.quit()
 	Mill.start(lesson)
 end
 

@@ -38,6 +38,7 @@ export type Data = {
 	Gifts: { Day: number, Sec: number, Got: { number } }, -- посылки за сегодня: сколько секунд сыграно, какие взяты
 	Wins: number, Duels: { [string]: { number } }, -- кубки гонки вдвоём и когда за какого соперника платили
 	Learned: { [string]: number }, -- уроки препятствий: сколько раз показаны (Lesson)
+	Met: { [string]: boolean }, -- кого из зверей уже гладил: полная сцена бывает один раз (Yard)
 	Help: string?, -- кого тренировали последним: ему достанется помощь, оплата которой дошла после перезахода
 	Mill: number, -- лучшая серия лапок в игре на дорожке
 	Tag: { Text: string, Color: string }?, -- плашка над головой, даёт админ
@@ -69,7 +70,7 @@ function P.default(): Data
 		Wild = { Window = 0, Got = {} }, Trade = { Window = 0, Sold = {} },
 		Nests = {}, Boosts = {}, LastSeen = 0, Quests = { Day = -1, List = {} },
 		Intro = false, Runs = 0, Hatched = 0, FreeRevive = -1, Calls = 0, YetiEvent = 0, Settings = {},
-		Gifts = { Day = -1, Sec = 0, Got = {} }, Wins = 0, Duels = {}, Mill = 0, Learned = {},
+		Gifts = { Day = -1, Sec = 0, Got = {} }, Wins = 0, Duels = {}, Mill = 0, Learned = {}, Met = {},
 	} :: any
 end
 
@@ -318,7 +319,7 @@ function P.view(player: Player, data: Data): any
 		sleds = data.Sleds, sled = P.sled(player, data), pity = data.Pity, journey = data.Journey, species = P.species(data),
 		wild = if data.Wild.Window >= P.window() then data.Wild.Got else {}, sold = if data.Trade.Window >= P.window() then data.Trade.Sold else {},
 		friends = around(player), settings = data.Settings, gifts = data.Gifts.Got, mill = data.Mill,
-		wins = data.Wins, purchases = if profile then profile.Data.Purchases else {},
+		wins = data.Wins, met = data.Met, purchases = if profile then profile.Data.Purchases else {},
 	}
 end
 
