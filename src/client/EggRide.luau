@@ -623,7 +623,7 @@ local function propped(m: Me, side: number, put: (string, string, Vector3, numbe
 	end
 	for i, p in own do
 		if t >= p[2] and t < p[3] then
-			put(if (p[1] == "near") == (side < 0) then "LF" else "RF", "prop" .. i, over(side, p[4]), p[6] or 0.2, p[7] or 0.2, over(side, p[5]))
+			put(if (p[1] == "near") == (side < 0) then "LF" else "RF", "prop" .. i, over(side, p[4]), p[6] or 0.2, p[7] or 0.45, over(side, p[5]))
 		end
 	end
 	return true
@@ -645,7 +645,7 @@ local function stand(m: Me, root: CFrame)
 			local face_ = m.berth.sole and m.berth.sole[key]
 			up = if face_ and (m.mode == "roll" or m.mode == "grab") then over(s_, face_.Unit) else up
 		end
-		Kit.hold(c, limb, key, root * at, { up = root:VectorToWorldSpace(up or V3(0, 1, 0)), soft = soft, lift = lift })
+		Kit.hold(c, limb, key, root * at, { up = root:VectorToWorldSpace(up or V3(0, 1, 0)), soft = soft, lift = lift, out = string.find(key, "prop", 1, true) == 1 })
 	end
 	if not c.pal.knees and (m.how == 2 or m.how == 3) and (m.mode == "air" or m.mode == "catch") then
 		return -- R6 складывается пополам и поддаёт ногой сидя
@@ -1374,9 +1374,10 @@ function M.pal(d: any, dt: number, s: any, party: any, now: Film.Flat, root: CFr
 	do
 		-- Поправки этих саней: колено над краем, рука мимо спинки.
 		local near = if m.how == 4 and (m.mode == "air" or m.mode == "catch") then -m.way else side
+		local alone = if m.how == 4 and m.mode ~= "grab" then m.mode .. "4" else nil -- только ловля за бортом
 		goal = table.clone(goal) -- поза бывает общей таблицей: прибавка копилась бы в ней
 		for _, b in (if m.berth then m.berth.bend or {} else PLAIN) :: { Swerve.Bend } do
-			if b[1] == m.mode and d.knees then
+			if (b[1] == m.mode or b[1] == alone) and d.knees then
 				local k = gate(m.t, b[2], b[3], 0.12, 0.12)
 				if b[4] == "body" then
 					put[1] += near * b[6] * k

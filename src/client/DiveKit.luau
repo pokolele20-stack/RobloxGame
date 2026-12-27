@@ -319,8 +319,8 @@ function Kit.palm(d: any, root: CFrame, limb: string, part: string?): (CFrame?, 
 	return arm * b.c.motor.C0 * b.c.own * CFrame.new(0, 0.5 - size.Y, 0), half
 end
 -- Держит точку at (в мире). key: имя точки. Конечность подключается к ней за soft секунд по дуге сустава, со сменой имени переходит на новую,
--- поднявшись на lift (шаг). free: тянется сама, тело за ней не идёт. up: куда смотрит поверхность под стопой. k: насколько уже достала. Не звали в этом кадре, значит отпустила.
-function Kit.hold(c: Scene, limb: string, key: any, at: Vector3, o: { up: Vector3?, soft: number?, lift: number?, k: number?, pole: Vector3?, free: boolean? }?)
+-- поднявшись на lift (шаг). free: тянется сама, тело за ней не идёт. up: куда смотрит поверхность под стопой. k: насколько уже достала. out: опора сбоку, шаг идёт не вверх, а от неё, и отпущенная стопа тоже сначала отходит. Не звали в этом кадре, значит отпустила.
+function Kit.hold(c: Scene, limb: string, key: any, at: Vector3, o: { up: Vector3?, soft: number?, lift: number?, k: number?, pole: Vector3?, free: boolean?, out: boolean? }?)
 	c.mark.holds = c.mark.holds or {}
 	c.mark.holds[limb] = { key = key, at = at, o = o or {} }
 end
@@ -347,11 +347,11 @@ function Kit.limbs(c: Scene, root: CFrame): CFrame
 				st = { w = 0, step = 1, key = hold.key }
 				state[name] = st
 			elseif st.key ~= hold.key then
-				st.key, st.from, st.step, st.lift = hold.key, st.goal, 0, hold.o.lift or 0
+				st.key, st.from, st.step, st.lift, st.off = hold.key, st.goal, 0, hold.o.lift or 0, st.up
 			end
 			st.w = math.min(1, st.w + c.dt / (hold.o.soft or 0.1))
 			st.step = math.min(1, st.step + c.dt / (hold.o.soft or 0.1))
-			st.k, st.pole = hold.o.k or 1, hold.o.pole
+			st.k, st.pole, st.out = hold.o.k or 1, hold.o.pole, hold.o.out and (hold.o.lift or 0)
 		elseif st then
 			st.w -= c.dt / DROP
 		end
@@ -431,8 +431,13 @@ function Kit.limbs(c: Scene, root: CFrame): CFrame
 			st.goal, st.up = root:PointToObjectSpace(hold.at), if hold.o.up then root:VectorToObjectSpace(hold.o.up) else nil
 			if st.step < 1 then
 				local u = ease(st.step)
-				st.goal = (st.from :: Vector3):Lerp(st.goal, u) + V3(0, st.lift * sin(pi * u), 0)
+				local off = if st.out and st.up then st.up + (st.off or st.up) else V3(0, 1, 0)
+				st.goal = (st.from :: Vector3):Lerp(st.goal, u) + (if off.Magnitude > 0.1 then off.Unit else st.up) * st.lift * sin(pi * u)
+			elseif st.out and st.up and st.w < 1 then
+				st.goal += st.up * st.out * (1 - ease(st.w)) -- подходит к опоре снаружи, а не сквозь неё
 			end
+		elseif st.out and st.up then
+			st.goal += st.up * st.out * c.dt / DROP
 		end
 		if all.stiff then
 			local rest = base.Rotation * b.a.motor.C0.Rotation * b.a.base.Rotation:Inverse()
