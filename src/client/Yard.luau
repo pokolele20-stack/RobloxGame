@@ -54,7 +54,7 @@ local WAYS: { [string]: string } = { storm_wolf = "Wolf", moss_shoebill = "Bird"
 	leaf_pangolin = "Pangolin", grove_tortoise = "Tortoise", spirit_stag = "Stag", lava_babirusa = "Babirusa", candy_baku = "Baku",
 	sun_lion = "Lion", ember_tarsier = "Tarsier", night_panther = "Panther",
 	dune_ammit = "Ammit", celestial_qilin = "Qilin", yeti_king = "Yeti",
-	sand_moloch = "Moloch", crystal_dimetrodon = "Dimetrodon",
+	sand_moloch = "Moloch", crystal_dimetrodon = "Dimetrodon", void_tarasque = "Tarasque",
 }
 local function wayOf(s: string, n: number): Cuddle.Way
 	local name = WAYS[s]
@@ -696,9 +696,9 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 	local eyes = Env.camera().CFrame.Position
 	for i, pet in y.pets do
 		local far = (pet.at.Position - eyes).Magnitude
-		-- Вблизи на бегу поза каждый кадр, стоя и дальше через кадр, вдали ещё реже: тело при этом едет плавно.
+		-- Вблизи на бегу поза каждый кадр (второму бегущему через кадр, если он не вплотную), стоя и дальше через кадр, вдали ещё реже: тело при этом едет плавно.
 		-- Дальних много: каждый шевелится чуть реже, но не реже раза в 0,15 с, и на кадр приходится одна поза, кто дольше ждал.
-		local skip = if s or y.turn then 1 elseif far < 28 and not held and pet.act.vel.Magnitude > 0.5 then 1 elseif far < 42 then 2 elseif far < 60 then 3 else math.clamp(crowd * 1.5, if far < 80 then 6 else 8, 9)
+		local skip = if s or y.turn then 1 elseif far < 28 and (posed == 0 or far < 16) and not held and pet.act.vel.Magnitude > 0.5 then 1 elseif far < 42 then 2 elseif far < 60 then (if far < 48 then 3 else 4) else math.clamp(crowd * 1.5, if far < 80 then 6 else 8, 9)
 		local seen = every(pet.at.Position, pet.rig.height, math.huge) > 0
 		local skin = (pet.rig :: any).skin :: BasePart?
 		if skin and skin.CastShadow ~= (far < 95) then
@@ -712,7 +712,7 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 		end
 		local late = pet.owed + dt < (skip - 0.5) / 60 or far >= 60 and spare <= 0
 		-- Двое разом не считаются, если второй может подождать кадр.
-		late = late or skip > 1 and posed > 0 and pet.owed + dt < (skip + 1.5) / 60
+		late = late or skip > 1 and posed > 0 and pet.owed + dt < (skip + 3.5) / 60
 		if pet.c >= 0 and pet.owed <= 0.5 and seen and late then
 			pet.owed += dt
 			if far < 70 or (frames + i) % 2 == 0 then

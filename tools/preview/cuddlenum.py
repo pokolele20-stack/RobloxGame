@@ -27,7 +27,7 @@ def dist(T, p): # от точки до треугольников
         e = v - u; t = np.clip(((p - u) * e).sum(1) / np.maximum((e * e).sum(1), 1e-12), 0, 1); best = np.minimum(best, np.linalg.norm(u + e * t[:, None] - p, axis=1))
     return best.min() if len(best) else 9.
 def angle(A, B): return np.arccos(np.clip((np.trace(A.T @ B) - 1) / 2, -1, 1))
-gaps, deep, slip, hang, jump, still = [], {}, [], [], [], []
+gaps, deep, slip, hang, jump, still, thick = [], {}, [], [], [], [], []
 LINK = {'UpperTorso': 'LowerTorso', 'Head': 'UpperTorso', 'LeftUpperArm': 'UpperTorso', 'RightUpperArm': 'UpperTorso', 'LeftLowerArm': 'LeftUpperArm', 'RightLowerArm': 'RightUpperArm', 'LeftHand': 'LeftLowerArm', 'RightHand': 'RightLowerArm', 'LeftUpperLeg': 'LowerTorso', 'RightUpperLeg': 'LowerTorso', 'LeftLowerLeg': 'LeftUpperLeg', 'RightLowerLeg': 'RightUpperLeg', 'LeftFoot': 'LeftLowerLeg', 'RightFoot': 'RightLowerLeg'}
 par = {}
 for i, n in enumerate(names): par[n] = None
@@ -39,8 +39,10 @@ for n in names: # родители по именам, как в модели
 UP |= {n: 'Chest' for n in ('Neck',)}; 
 for n in names:
     if n not in UP: UP[n] = {'Chest': 'Body', 'Head': 'Neck' if 'Neck' in names else 'Chest', 'Jaw': 'Head', 'Crest': 'Head'}.get(n, 'Head' if n.startswith('Ear') else 'Chest' if n[:4] in ('LegF', 'ArmL', 'ArmR', 'Wing') else 'Body')
-was = None; low_pet = []
+was = None; low_pet = []; landed = {}
 feet = {n[:-1]: np.where(dom == names.index(n))[0] for n in names if n.startswith('Leg') and (n.endswith('3') or n.endswith('2') and n[:-1] + '3' not in names)}
+for l in feet:
+    if 'HornCloud' + l[3:] in names: feet[l] = np.where(np.isin(dom, [names.index(l + '3'), names.index('HornCloud' + l[3:])]))[0] # цилинь стоит на облаках
 run = {'зверь': [0, 0, 0], 'игрок': [0, 0, 0]}; seen = []
 for i, f in enumerate(R):
     M = mesh(f); T = M.reshape(-1, 3, 3); t = f['t']; low_pet.append((M[:, 1].min(), t, names[dom[M[:, 1].argmin()]]))
@@ -57,6 +59,7 @@ for i, f in enumerate(R):
         q = np.abs((M - o) @ Q); ins = (q < h).all(1) & ~(leaf if name in ('Head', 'UpperTorso', 'LowerTorso') else fur)
         if ins.any():
             v = (h - q[ins]).min(1).max()
+            thick.append((round(t, 3), v, name, names[np.bincount(dom[ins]).argmax()]))
             if v > deep.get(name, (0,))[0]: deep[name] = (v, t, names[np.bincount(dom[ins]).argmax()])
     for l, ix in feet.items():
         if f['on'].get(l):
@@ -66,13 +69,14 @@ for i, f in enumerate(R):
             low = 9
             for name in (name, name.replace('Foot', 'LowerLeg')): # на коленях на снегу лежит голень
                 (Q, o), s = mat(f['parts'][name][0]), f['parts'][name][1]
-                low = min(low, min((Q @ np.array([x * s[0], y * s[1], z * s[2]]) + o)[1] for x in (-.5, .5) for y in (-.5, .5) for z in (-.5, .5)))
+                if low > .12: low = min(low, min((Q @ np.array([x * s[0], y * s[1], z * s[2]]) + o)[1] for x in (-.5, .5) for y in (-.5, .5) for z in (-.5, .5)))
             hang.append((abs(low), t, l))
+    for l in ('LF', 'RF', *feet): landed[l] = landed.get(l, 9) + 1 if f['on'].get(l) else 0 # первый кадр опоры: нога ещё долетает
     if was:
         for l, ix in feet.items():
-            if f['on'].get(l) and was[0]['on'].get(l): lo = ix[np.argsort(M[ix, 1])[:12]]; slip.append((np.linalg.norm((M[lo] - was[1][lo])[:, [0, 2]], axis=1).mean(), t, l))
+            if f['on'].get(l) and was[0]['on'].get(l) and landed.get(l, 9) > 1: lo = ix[np.argsort(M[ix, 1])[:12]]; slip.append((np.linalg.norm((M[lo] - was[1][lo])[:, [0, 2]], axis=1).mean(), t, l))
         for l, name in (('LF', 'LeftFoot'), ('RF', 'RightFoot')):
-            if f['on'].get(l) and was[0]['on'].get(l) and name in f['parts']:
+            if f['on'].get(l) and was[0]['on'].get(l) and name in f['parts'] and landed.get(l, 9) > 1:
                 s = f['parts'][name][1]; a, b = [mat(g['parts'][name][0]) for g in (was[0], f)]; e = np.array([0, -s[1] / 2, -s[2] * .42]); slip.append((np.linalg.norm(((a[0] @ e + a[1]) - (b[0] @ e + b[1]))[[0, 2]]), t, l))
         most = {'зверь': 0, 'игрок': 0}
         for who, tab, links in (('игрок', 'parts', LINK), ('зверь', 'bones', UP)):
@@ -110,6 +114,11 @@ def top(rows, n=5, skip=.3):
 print(f'{clip}: {len(R)} кадров, {F:.0f} в секунду')
 print('ладонь на шерсти', len(gaps), 'раз; зазор хуже всего:', top(gaps), '| средний', round(float(np.mean([g[0] for g in gaps])), 3) if gaps else '-')
 print('стопы, скольжение за кадр:', top(slip, 4)); print('стопы, выше или ниже снега:', top(hang, 6))
+bad = sorted({x[0] for x in thick if x[1] > .2}); runs = []
+for a in bad:
+    if runs and a - runs[-1][1] < .12: runs[-1][1] = a
+    else: runs.append([a, a])
+print('глубже 0,2, секунд:', f'{len(bad) / F:.2f}', ', '.join(f'{a:.1f}-{b:.1f} ' + '+'.join(sorted({x[2].replace("Left", "Л").replace("Right", "П") + ":" + x[3] for x in thick if a <= x[0] <= b and x[1] > .2})) for a, b in runs if b - a > .09))
 print('внутрь зверя:', ', '.join(f'{k} {v[0]:.2f} на {v[1]:.2f}с в {v[2]}' for k, v in sorted(deep.items(), key=lambda x: -x[1][0])[:8]))
 def longest(k):
     best = start = last = None

@@ -710,6 +710,32 @@ PART.crystal_dimetrodon = {
 	cues = { { 9.6, "gust", 0.5 }, { 15.2, "gust", 0.5 }, { 28.1, "thud", 1.6 }, { 28.2, "roar", 1.2 }, { 34.8, "gust", 0.5 }, { 33, "chomp" } },
 }
 
+-- Тараска: спит и мурлычет на весь двор. Дышит боками, солнце на спине разгорается на вдохе, ухо гоняет невидимую муху, кончик хвоста живёт сам по себе.
+PART.void_tarasque = {
+	moves = {
+		{ "yard_lie", 0.4, 7, 0.8, 1 }, { "yard_stretch", 7.8, 2.2, 1, 1 }, { "yard_sniff", 11.4, 1.5, 0.8 }, { "yard_lie", 16.2, 4.2, 0.8, -1 }, { "roar", 27.1, 2.2, 0.8, 1 },
+		{ "yard_eat", 31.6, 2.8, 0.8, 1 }, { "crouch", 40.6, 1.2, 0.5 }, { "yard_lie", 43.4, 6.2, 0.8, 1 },
+	},
+	look = PART.guard.look,
+	raw = function(t: number, w: number, out: { [string]: Vector3 })
+		local nap = (hill(t, 1.4, 2.4, 6.4, 7.4) + hill(t, 17, 17.8, 19.4, 20.2) + hill(t, 44.2, 45.2, 48.6, 49.6)) * w
+		local air = sin(t * 2.1) -- вдох
+		local fly = (hill(t, 3.6, 3.65, 4.1, 4.2) + hill(t, 18.2, 18.25, 18.7, 18.8) + hill(t, 46.6, 46.65, 47.2, 47.3)) * w
+		out.Chest, out.Neck = V3(0.03 * nap * air, 0, 0), V3(-0.12 * nap - 0.03 * nap * air, 0.05 * sin(t * 0.7), 0)
+		out.Head = V3(0.1 * nap + 0.02 * nap * sin(t * 40), 0, 0.12 * nap * sin(t * 0.5) + 0.1 * fly * sin(t * 24))
+		out.Jaw = V3(-0.1 * nap * max(0, -air), 0, 0)
+		out.Sun = V3(0, 0, 0.12 * sin(t * 0.9) + 0.06 * nap * sin(t * 30))
+		out.EarL, out.EarR = V3(0, 0, -0.2 * nap - 0.5 * fly * abs(sin(t * 24))), V3(0, 0, 0.2 * nap)
+		for i, name in { "Tail", "Tail2", "Tail3", "Tail4" } do
+			local late = t - 0.35 * i
+			out[name] = V3((0.03 + 0.015 * i) * sin(late * 1.7), (0.05 + 0.03 * i) * sin(late * 1.1), 0.08 * i * hill((late * 0.2) % 1, 0.7, 0.75, 0.8, 0.92))
+		end
+	end,
+	hello = { { "yard_sniff", 0.4, 1.4, 0.8, 1 }, { "tilt", 2.4, 1.4, 0.9, 1 } },
+	watch = { { "tilt", 1.6, 1.4, 0.8, 1 }, { "look", 5, 1.4, 0.7, -1 } },
+	cues = { { 2.6, "gust", 1.2 }, { 5.6, "gust", 1.2 }, { 28.1, "thud", 2.2 }, { 28.2, "roar", 0.8 }, { 33, "chomp" }, { 46, "gust", 1.2 } },
+}
+
 -- Мяч: катится и замедляется. Толкают его на ходу, поэтому секунды те же, что в пути непоседы.
 local KICK = { { 9.75, 1.5, -7, 53.2 }, { 13.2, 1.2, -20.5, 58.4 }, { 22.95, 1.5, -22.5, 47.5 }, { 40.9, 2, -7, 53.2 } } -- { удар, катится, куда }
 function Life.ball(t: number): (Vector3, number)

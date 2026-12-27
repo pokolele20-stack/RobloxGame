@@ -15,7 +15,7 @@ Yard.TIME = {
 	lava_babirusa = { 9.61, 4.7, 4.7 }, candy_baku = { 9.7, 4.6, 4.8 },
 	sun_lion = { 9.7, 4.8, 4.8 }, ember_tarsier = { 9.6, 4.9, 4.9 }, night_panther = { 9.3, 4.9, 4.9 },
 	dune_ammit = { 9.3, 4.9, 4.9 }, celestial_qilin = { 9.7, 4.9, 4.9 }, yeti_king = { 9.7, 4.8, 4.95 },
-	sand_moloch = { 9.85, 4.9, 4.95 }, crystal_dimetrodon = { 10, 4.9, 4.9 },
+	sand_moloch = { 9.85, 4.9, 4.95 }, crystal_dimetrodon = { 10, 4.9, 4.9 }, void_tarasque = { 10.1, 5.3, 5.6 },
 } :: { [string]: { number } }
 Yard.RISE = 1.5 -- гость ушёл посреди сцены: столько зверь ещё встаёт
 Yard.TURN = 1.6 -- до него зверь поворачивается к гостю
@@ -42,7 +42,7 @@ Yard.ROLE = {
 	lava_babirusa = "imp", candy_baku = "guard",
 	sun_lion = "chief", ember_tarsier = "imp", night_panther = "chief",
 	dune_ammit = "guard", celestial_qilin = "chief", yeti_king = "guard",
-	sand_moloch = "imp", crystal_dimetrodon = "guard",
+	sand_moloch = "imp", crystal_dimetrodon = "guard", void_tarasque = "guard",
 } :: { [string]: string }
 
 -- Круг погони вокруг китоглава.

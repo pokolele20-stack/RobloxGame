@@ -39,10 +39,10 @@ local PATH: Keys = {
 }
 local BODY: Keys = { { 0, 0, 0, 0 }, { 1.4, 0, 0, 0 }, { 1.6, 0, 0.12, -0.1 }, { 2.5, 0, 0.05, -0.1 }, { 2.9, 0, -0.75, 0.25 }, { 3.02, 0, 0.3, -0.3 }, { 3.18, 0, 3.0, -2.4 } }
 ride(BODY, PATH, HIT, 4.5, 0, 2.5, 1.5)
-table.insert(BODY, { 4.72, 1.3, 2.5, -5.4 })
-ride(BODY, PATH, HANG, 6.85, 2.0, 1.25, 0.95)
-table.insert(BODY, { 7.05, 2.5, 2.2, -5.3 })
-table.insert(BODY, { 7.2, 1.0, 3.3, -5.2 })
+table.insert(BODY, { 4.72, 1.8, 2.6, -5.3 })
+ride(BODY, PATH, HANG, 6.85, 2.55, 1.25, 0.75)
+table.insert(BODY, { 7.05, 2.8, 2.3, -5.4 })
+table.insert(BODY, { 7.2, 1.4, 3.5, -5.2 })
 ride(BODY, PATH, UP, 10, 0, 2.5, 1.5)
 
 local FEET: { [string]: Keys } = { LegBL = {}, LegBR = {}, ArmL = {}, ArmR = {} }
@@ -52,14 +52,14 @@ for name, keys in FEET do
 	if string.sub(name, 1, 3) == "Leg" then
 		for _, k in {
 			{ 0, "s", 0, 0, 0, hold = 3.0 }, { 3.14 + lag, "Body", 0.95 * s, 0.2, 1.9, pitch = -0.9 }, { HIT + lag, "h", -0.95 * s, -0.4, -0.15, hold = 1.15 }, { 4.75 + lag, "Body", 0.9 * s, 0.4, 0.6, pitch = -0.5 }, { HANG + lag, "Body", 0.8 * s, -0.2, 1.0, pitch = -1.0 },
-			{ 6.8, "Body", 0.8 * s, -0.1, 0.9, pitch = -0.9 }, { 7.1 + lag, "Body", 0.95 * s, 0.3, 0, pitch = -0.3 }, { UP + lag, "h", 0.72 * s, -0.7, -1.12, pitch = -0.6, hold = 4 },
+			{ 6.8, "Body", 0.8 * s, -0.1, 0.9, pitch = -0.9 }, { 7.1 + lag, "Body", 0.95 * s, 0.3, 0, pitch = -0.3 }, { UP + lag, "h", 0.78 * s, -0.7, -1.32, pitch = -0.6, hold = 4 },
 		} :: Keys do
 			table.insert(keys, k)
 		end
 	else
 		for _, k in {
 			chest(name, 0, 1.4), chest(name, 1.65, 0.8, 1.1, 2.2, -1.1), chest(name, 2.88 + lag, 0.05, 1.5, 1.3, 0.2), chest(name, 3.15, 0, 1.5, 3.4, -1.2), { HIT + 0.03 + lag, "h", -0.45 * s, 0.45, 0.6, hold = 1.1 }, chest(name, 4.76, 0, 1.5, 2.4, -1),
-			{ HANG + lag, "r", if s < 0 then 0.55 else 1.45, 0.2, -0.5, hold = 1.9 }, chest(name, 7.1 + lag, 0, 1.4, 3.2, -1), { UP + 0.04 + lag, "h", 0.55 * s, 0.4, -0.55, hold = 4 },
+			{ HANG + lag, "r", if s < 0 then 0.8 else 1.5, 0.25, -0.45, hold = 1.9 }, chest(name, 7.1 + lag, 0, 1.4, 3.2, -1), { UP + 0.04 + lag, "h", 0.55 * s, 0.4, -0.55, hold = 4 },
 		} :: Keys do
 			table.insert(keys, k)
 		end

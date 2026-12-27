@@ -41,7 +41,7 @@ for turn_no in range(3): # сглаживание съедает коротки�
         c = np.linalg.norm(CH + m, axis=1) * .35; o = mat(f['parts']['UpperTorso'][0])[1] + m; V = near(V, o, 5)
         for p in BODY:
             if p in f['parts']: (Q, o), s = mat(f['parts'][p][0]), f['parts'][p][1]; o = o + m; c = c + (30 if 'Arm' in p else 60) * np.maximum(depth(near(V, o, 1.9), Q, o, np.array(s) / 2, CH) - NORM, 0)
-        if lift and not up: c = c + 9 * np.abs(CH[:, 1] + m[1])
+        if lift and not up: c = c + 60 * np.abs(CH[:, 1] + m[1])
         for side in ('Left', 'Right'): # рука должна доставать
             if f['on'].get(side[0] + 'H'):
                 (Q, o), h = mat(f['parts'][side + 'UpperArm'][0]), f['parts'][side + 'UpperArm'][1]; (Q2, o2), h2 = mat(f['parts'][side + 'LowerArm'][0]), f['parts'][side + 'LowerArm'][1]
@@ -74,7 +74,7 @@ while len(old) < 3: old.append([])
 if R[0].get('fit'):
     lean = np.array([f.get('lean') or [0, 0, 0] for f in R], float); lean[:, 1] = 0; far = np.linalg.norm(lean, axis=1, keepdims=True)
     F[:, 1:4] += smooth(lean * np.maximum(1 - .3 / np.maximum(far, .01), 0), .15); F[:, 1:] += np.array([f['fit'] for f in R], float)
-F[:, 4:] = np.clip(F[:, 4:], -2.4, 2.4)
+F[:, 4:] = np.clip(F[:, 4:], -2.4, 2.4); F[:, 2] *= smooth(np.array(fly, float), .06) # стоит на снегу: вверх не поднимать
 def thin(a, b): # прямые между ключами, пока не дальше 0,02
     if b - a < 2: return []
     u = (F[a:b + 1, 0] - F[a, 0]) / max(F[b, 0] - F[a, 0], 1e-9); e = np.abs(F[a:b + 1, 1:] - F[a, 1:] - u[:, None] * (F[b, 1:] - F[a, 1:])) / [1, 1, 1, 2, 2]; i = int(e.max(1).argmax())
