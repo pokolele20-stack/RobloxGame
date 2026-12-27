@@ -1,0 +1,38 @@
+-- Очередь загрузки: у новичка сначала фильм, у остальных лагерь и своё, дальние миры в конце. Модели и миры настоящие.
+local RS = game:GetService("ReplicatedStorage")
+local Loading = require(game:GetService("ReplicatedFirst").First.Loading)
+local zones = require(RS.Shared.Zones).list
+local names, files = {}, {}
+for _, m in RS.Models:GetChildren() do
+	table.insert(names, m.Name)
+	files[m.Name] = 0
+	for _, d in m:GetDescendants() do if d:IsA("MeshPart") then files[m.Name] += 1 end end
+end
+table.sort(names)
+local out = {}
+local function ok(name, good, note) table.insert(out, (if good then "ok   " else "FAIL ") .. name .. " " .. tostring(note or "")) end
+local function me(o) return { GetAttribute = function(_, k) return o[k] end } end
+local function sum(list) local n = 0 for _, id in list do n += files[id] or 0 end return n end
+local function where(id, ...) for i, list in { ... } do if table.find(list, id) then return i end end return 0 end
+local whole = 0
+for id, n in files do if not string.find(id, "^shell_") then whole += n end end
+local new = me({ Intro = false, Speed = 0, Best = 0, Tread = 1, Team = "frost_jerboa:normal:1", Nests = "", Sled = "sled_start" })
+local old = me({ Intro = true, Speed = 4e7, Best = 21000, Tread = 5, Team = "phoenix:gold:30:T,candy_baku:normal:3", Nests = "egg_crystal@17", Sled = "sled_lava" })
+for name, who in { new = new, old = old } do
+	local a, b, c = Loading.plan(who, zones, names)
+	local seen, twice, missing, unknown = {}, 0, 0, {}
+	for _, list in { a, b, c } do for _, id in list do if seen[id] then twice += 1 end seen[id] = true if not files[id] then table.insert(unknown, id) end end end
+	for _, id in names do if not seen[id] and not string.find(id, "^shell_") then missing += 1 end end
+	ok(name .. ": каждая модель ровно один раз", twice == 0 and missing == 0, twice .. " " .. missing)
+	ok(name .. ": имена есть в сборке", #unknown == 0, table.concat(unknown, " "))
+	table.insert(out, `     {name}: до входа файлов {sum(a)}, трасса {sum(b)}, потом {sum(c)}, всего {whole}`)
+	if name == "new" then
+		ok("новичок: фильм до входа, костёр во время фильма", where("sled_husky", a, b, c) == 1 and where("campfire", a, b, c) == 2)
+		ok("новичок: второй мир раньше восьмого", table.find(c, "pine_a") < table.find(c, "space_a"))
+	else
+		ok("вернувшийся: свои звери, яйцо, дорожка до входа", where("phoenix", a) == 1 and where("candy_baku", a) == 1 and where("egg_crystal", a) == 1 and where("mill_3", a) == 1)
+		ok("вернувшийся: свой мир сразу за лагерем", where("desert_a", a, b, c) == 2 and where("dune_ammit", a, b, c) == 2 and where("sled_lava", a, b, c) == 2)
+		ok("вернувшийся: следующий мир раньше прежних", table.find(c, "candy_a") < table.find(c, "pine_a"))
+	end
+end
+return table.concat(out, "\n")

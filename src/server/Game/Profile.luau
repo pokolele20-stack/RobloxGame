@@ -278,6 +278,7 @@ function P.publish(player: Player, data: Data)
 	player:SetAttribute("Rebirths", data.Rebirths)
 	player:SetAttribute("Speed", data.Speed)
 	player:SetAttribute("Best", data.Best)
+	player:SetAttribute("Intro", data.Intro) -- экран загрузки: новичку сначала фильм, остальным лагерь
 	player:SetAttribute("Wins", data.Wins)
 	player:SetAttribute("Tag", if data.Tag then data.Tag.Color .. data.Tag.Text else nil)
 end
