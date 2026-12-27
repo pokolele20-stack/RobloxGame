@@ -337,6 +337,7 @@ function Swap.fly(_s: Sim.State)
 end
 function Swap.landed()
 	flying = false
+	Chase.rate = 1
 end
 function Swap.rate(s: Sim.State, left: number): number
 	local o = now

@@ -316,10 +316,10 @@ elseif what == "swap" then
 			end
 			for n, at in Swap.tips() do p.tips[n] = { at.X, at.Y, at.Z } end
 			-- Хранитель: фаза и время прыжка, место, повороты костей, концы лап (chasenum.py).
-			local T, g, d, pull = mod("SwapGuard").clock()
+			local T, g, d, pull, up, arc = mod("SwapGuard").clock()
 			local rig = mod("Guard").rig
 			if T and rig then
-				local b = { T = T, g = g, d = d, pull = pull, h = rig.height, at = five(rig.root), turn = {}, tip = {}, slow = r3(mod("Rescue").rate or 1) }
+				local b = { T = T, g = g, d = d, pull = pull, y = up, arc = arc, h = rig.height, at = five(rig.root), turn = {}, tip = {}, slow = r3(mod("Rescue").rate or 1) }
 				for name, i in rig.index do
 					local n = rig.nodes[i]
 					local x, y, z = (n.rot or n.put or CFrame.identity):ToEulerAnglesXYZ()
@@ -383,6 +383,17 @@ elseif what == "swap" then
 			if not rig or not T then return end
 			local body = rig:node("Body").Position
 			cam.CFrame, cam.FieldOfView = CFrame.lookAt(body + V3(-2.1, 0.12, -1.5) * rig.height, body + V3(0, 0, -0.1) * rig.height), 50
+			-- Обочина между камерой и хранителем прячется.
+			local eye, dir = cam.CFrame.Position, body - cam.CFrame.Position
+			bared = (bared or 0) + 1
+			if bared % 8 ~= 1 then return end
+			local road = mod("Path").frame(s.d, 0)
+			for _, p in WS:GetDescendants() do
+				if p:IsA("BasePart") and p.Transparency < 1 and p.Size.Magnitude < 130 and not p:IsDescendantOf(rig.model) and road:PointToObjectSpace(p.Position).X < -21 then
+					local k = (p.Position - eye):Dot(dir) / dir:Dot(dir)
+					if k > -0.2 and k < 0.9 and (p.Position - eye - dir * k).Magnitude < 12 + 1.8 * rig.height * k + p.Size.Magnitude / 2 then p.Transparency = 1 end
+				end
+			end
 		end
 	end
 	local one = pass(true, nil, false)

@@ -26,7 +26,7 @@ local ease, gate = Kit.ease, Kit.gate
 -- F, M, B лапы передние, средние, задние: { вынос вперёд, в сторону, сгиб }. Счёт от стойки, у края и после касания они сами стоят на дороге.
 type Pose = { [string]: any }
 type Key = { any } -- { T, поза }. Чего в ключе нет, то идёт от прошлого ключа, где оно есть, к следующему; на краях ноль.
-type Live = { o: any, T: number, swim: number, add: (string, number, number?, number?) -> (), paddle: (string, number, number, number) -> () }
+type Live = { o: any, extra: { [string]: { number } }, move: { [string]: CFrame }, T: number, swim: number, add: (string, number, number?, number?) -> (), paddle: (string, number, number, number) -> () }
 type Way = {
 	load: number, vy: number, land: number, -- сколько сжимается, с какой скоростью вверх отрывается, сколько приходит в себя
 	heavy: number, -- сила удара о дорогу
@@ -183,26 +183,31 @@ local WAY: { [string]: Way } = {
 			{ -0.6, { lift = -0.08, pitch = 0.08, neck = 0.35, head = -0.3, slide = 0.06, beat = 1.1, spread = 1 } },
 			{ -0.1, { lift = -0.14, pitch = -0.25, neck = -0.1, head = 0.1, slide = 0.04, beat = 1.3, spread = 1, tail = 0.5 } },
 			{ 0.08, { pitch = -0.35, neck = -0.35, head = 0.05, slide = -0.05, beat = -0.6, spread = 0.4, jaw = -0.4, tail = 0.3, B = { -0.8, 0.05, 0.2 } } },
-			{ 0.22, { neck = -0.55, head = -0.1, beat = 0.1, spread = 0, fold = 0, jaw = 0, tail = 0.1, ["Wing*1"] = { 0.1, -1.05, -0.35 }, ["Wing*2"] = { 0, -0.9, 0 }, ["Wing*3"] = { 0, -0.5, 0 }, B = { -1.2, 0.05, 0.3 } } },
-			{ 0.55, { neck = -0.5, tail = 0, ["Wing*1"] = { 0.1, -1.2, -0.45 }, ["Wing*2"] = { 0, -1, 0 }, ["Wing*3"] = { 0, -0.55, 0 }, B = { -1.2, 0.05, 0.4 } } },
-			{ 0.68, { pitch = 0.1, neck = 0.1, head = -0.1, beat = 1.0, spread = 1, jaw = -1, tail = -0.4, ["Wing*1"] = { 0, 0.1, 0.25 }, ["Wing*2"] = { 0, 0.1, 0 }, ["Wing*3"] = { 0, -0, 0 }, B = { 0.4, 0.1, 0.5 } } },
-			{ 0.82, { pitch = 0.35, neck = 0.15, beat = 0.55, ["Wing*1"] = { 0, 0.1, 0.15 }, B = { 0.7, 0.1, 0.1 } } },
+			{ 0.22, { neck = -0.55, head = -0.1, beat = 0.1, spread = 0, fold = 0, jaw = 0, tail = 0.1, B = { -1.2, 0.05, 0.3 } } },
+			{ 0.55, { neck = -0.5, tail = 0, B = { -1.2, 0.05, 0.4 } } },
+			{ 0.68, { pitch = 0.1, neck = 0.1, head = -0.1, beat = 0.9, spread = 1, jaw = -1, tail = -0.4, B = { 0.4, 0.1, 0.5 } } },
+			{ 0.82, { pitch = 0.35, neck = 0.15, beat = 0.55, B = { 0.7, 0.1, 0.1 } } },
 			{ 0.95, { pitch = 0.3, beat = -0.9, tail = 0.2, B = { 0.4, 0, 0 } } },
 			{ 1.1, { lift = -0.12, pitch = -0.05, neck = -0.2, head = 0.15, beat = -0.6, spread = 1, jaw = -0.6, B = { 0, 0, 0 } } },
 			{ 1.32, { lift = -0.12, pitch = -0.08, neck = 0.1, beat = 0.9, spread = 1 } },
 			{ 1.62, { lift = 0.02, neck = 0, beat = -0.3, spread = 0.5 } },
 		},
 		turn = function(T)
-			return A(-1.15 * gate(T, 0, 0.62, 0.3, 0.26), 0, 0)
+			return A(-1.5 * gate(T, 0, 0.62, 0.3, 0.26), 0, 0)
 		end,
 		live = function(c)
 			local dive = gate(c.T, 0.2, 0.62, 0.1, 0.08)
 			c.o.roll += 0.3 * sin(c.T * 10) * dive
-			c.add("Wing*3", 0, 0, 0.12 * sin(c.T * 60) * dive)
-			for i, name in { "Tail", "Tail2", "Tail3", "Tail4" } do
-				c.add(name, 0.12 * sin(c.T * 18 - i) * dive, 0.2 * sin(c.T * 13 - i) * dive)
+			-- Крылья прижаты к бокам и мелко дрожат на ветру. Четвёртое число: поза вместо прежней, а не поверх.
+			local shut = gate(c.T, 0.1, 0.6, 0.14, 0.09)
+			for i, y in { 1.35, 1.1, 0.6 } do
+				local z = if i == 1 then -0.12 else 0.06 * sin(c.T * 60 - i)
+				c.extra["WingL" .. i], c.extra["WingR" .. i] = { 0.05, y, -z, shut }, { 0.05, -y, z, shut }
 			end
-			c.add("Wing*2", 0, 0, 0.12 * sin(c.T * 40) * gate(c.T, 0.66, 0.92, 0.05, 0.08))
+			c.move.WingL1, c.move.WingR1 = A(shut, 0, 0), A(shut, 0, 0) -- вдоль спины к хвосту
+			for i, name in { "Tail", "Tail2", "Tail3", "Tail4" } do
+				c.extra[name] = { (if i == 1 then 0.5 else 0.3) + 0.12 * sin(c.T * 18 - i), 0.2 * sin(c.T * 13 - i), 0, shut } -- хвост стрелой позади
+			end
 		end,
 	},
 	-- Три шеи тянут каждая в свою сторону, потом договариваются: приземляется на три подбородка, шеи пружинят, тело догоняет.
@@ -256,6 +261,9 @@ local WAY: { [string]: Way } = {
 		end,
 		live = function(c)
 			c.add("Sun", 0, 0, 5 * clamp(c.T, 0, 1.6))
+			local tuck = gate(c.T, 0.02, 1.4, 0.16, 0.22) -- морда к животу, пасть закрыта
+			c.move.Neck, c.move.Head = A(-1.2 * tuck, 0, 0), A(-1.35 * tuck, 0, 0)
+			c.extra.Jaw = { 0, 0, 0, tuck }
 		end,
 	},
 }
@@ -321,13 +329,13 @@ type State = {
 	way: Way, rig: Rig.Rig, hill: Hills.Hill, party: any, g: number, T: number,
 	from: number, d0: number, speed: number, rim: number, come: number, -- откуда и куда добегает: место саней и своё, ход саней в полёте, g прихода
 	go: number, hit: number, last: number, along: number, arcs: { Arc }, -- оторвался, первое касание, последнее, ход вперёд
-	d: number, v: number, air: boolean, long: { [string]: number }, lead: number, pull: number, did: { [string]: boolean },
+	d: number, v: number, up: number?, air: boolean, long: { [string]: number }, lead: number, pull: number, did: { [string]: boolean },
 }
 local now: State? = nil
 local EDGE = 0.3 -- к этому мигу он у края
 local GO = 0.78 -- и отсюда прыгает
 local PUSH = 0.07 -- столько длится толчок: лапы ещё на краю, тело уже набирает ход
-local SLEW = 10 -- радиан в секунду экрана: суставы не щёлкают
+local SLEW = 9.6 -- радиан в секунду экрана: суставы не щёлкают
 local SWIM = 44 -- гребки: пока время в кадре тянется, они чаще, и на экране лапы не стоят
 
 local function once(st: State, name: string, g: number): boolean
@@ -398,7 +406,7 @@ local function step(dt: number, s: Sim.State, lead: number): any
 			Chase.stop()
 		end
 	end
-	st.air = air
+	st.air, st.up = air, up
 	if g < st.last then
 		st.v = if air then st.along else (st.d - was) / max(dt, 1e-3)
 	end
@@ -537,7 +545,7 @@ function Chase.stop()
 	Guard.act = nil
 	if st then
 		local anim = st.rig.anim :: any
-		anim.extra, anim.limbs, anim.strike, anim.ease, anim.slew = nil, nil, nil, nil, nil
+		anim.move, anim.extra, anim.limbs, anim.strike, anim.ease, anim.slew = nil, nil, nil, nil, nil, nil
 		for _, node: any in st.rig.nodes do
 			node.slew = nil
 		end
@@ -556,12 +564,12 @@ function Chase.heart(rig: Rig.Rig, k: number): Vector3
 	return rig:node("Body").Position + Vector3.yAxis * rig.height * k
 end
 -- Для замера: фаза и время.
-function Chase.clock(): (number?, number?, number?, number?)
+function Chase.clock(): (number?, number?, number?, number?, number?, boolean?)
 	local st = now
 	if not st then
-		return nil, nil, nil, nil
+		return nil, nil, nil, nil, nil, nil
 	end
-	return st.T, st.g, st.d, st.pull
+	return st.T, st.g, st.d, st.pull, ground(st.d) + (st.up or 0), st.air and (#st.arcs == 1 or st.g < st.arcs[2].at)
 end
 
 -- Поза поверх настроения. Зовётся из anim.tweak.
@@ -605,6 +613,8 @@ function Chase.pose(rig: Rig.Rig, o: any, foot: { [string]: { number } })
 	end
 	local extra: { [string]: { number } } = anim.extra or {}
 	anim.extra = extra
+	local move: { [string]: CFrame } = {}
+	anim.move = move
 	local function add(name: string, x: number, y: number?, z: number?)
 		for side = -1, 1, 2 do
 			local own = string.gsub(name, "%*", if side < 0 then "L" else "R")
@@ -654,7 +664,7 @@ function Chase.pose(rig: Rig.Rig, o: any, foot: { [string]: { number } })
 		end
 	end
 	if st.way.live then
-		st.way.live({ o = o, T = T, paddle = paddle, swim = SWIM * min(T, 0.3) + SWIM * 0.4 * max(T - 0.3, 0), add = add })
+		st.way.live({ o = o, T = T, paddle = paddle, swim = SWIM * min(T, 0.3) + SWIM * 0.4 * max(T - 0.3, 0), add = add, extra = extra, move = move })
 	end
 end
 Chase.WAY = WAY

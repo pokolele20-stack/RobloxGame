@@ -39,10 +39,12 @@ def show(path):
     out('поворот тела за кадр', s[0], s[1])
     # падение: ускорение против саней, по кускам полёта
     C = np.array([(np.array(f['tip']['Body'])+f['tip'][ 'Chest' if 'Chest' in f['tip'] else 'Head'])/2 for f in F]) # туловище вместо центра тяжести
-    y = C[:, 1]; air = (T > .02) & (T < .98)
+    air = (T > .02) & (T < .98)
     if air.sum() > 6:
-        c = np.polyfit(g[air], y[air], 2); e = np.abs(np.polyval(c, g[air])-y[air]).max()
-        print(f'        падение {-2*c[0]:.1f}, у саней {F[0].get("pull",0):.1f}, расхождение {e:.2f}, взлёт до T {T[air][y[air].argmax()]:.2f}, выше края на {y[air].max()-y[air][0]:.1f}, полёт {g[air][-1]-g[air][0]:.2f} с игры, {air.sum()/fps:.2f} с экрана')
+        # путь по первой дуге: до касания или до раскрытых крыльев. Поза (наклон, кувырок) сюда не входит
+        y = np.array([f['y'] for f in F]); arc = air & np.array([bool(f['arc']) for f in F])
+        c = np.polyfit(g[arc], y[arc], 2); fall, pull = -2*c[0], F[0]['pull']
+        print(f"  {'ПЛОХО' if abs(fall/pull-1) > .1 else 'ok':5} падение {fall:.1f}, у саней {pull:.1f}; туловище в кадре выше всего на T {T[air][C[air, 1].argmax()]:.2f}, полёт {g[air][-1]-g[air][0]:.2f} с игры, {air.sum()/fps:.2f} с экрана")
     d = -C[:, 2]; v = np.diff(d)/np.maximum(np.diff(g), 1e-4); ok = (np.diff(fr) == 1) & (np.diff(g) > .003)
     i = np.where(ok, np.abs(np.append(np.diff(v), 0)), 0)[:-1].argmax(); print(f'        ход вперёд {v[ok].min():.0f}…{v[ok].max():.0f}, самый резкий перепад {np.abs(np.diff(v))[i]:.0f} в кадре {fr[i+1]} (T {T[i+1]:.2f})')
 for a in sys.argv[1:]:

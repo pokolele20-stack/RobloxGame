@@ -1702,7 +1702,7 @@ function Beast.step(rig: Rig.Rig, dt: number, at: CFrame, mood: string, speed: n
 			if move then
 				node.rot = move * CFrame.fromEulerAnglesYXZ(r.X, r.Y, r.Z)
 			elseif a.slew then -- сцена (SwapGuard): быстрее этого сустав за секунду не проворачивается
-				local want = CFrame.fromEulerAnglesYXZ(r.X, r.Y, r.Z)
+				local want = (a.move and a.move[node.name] or CFrame.identity) * CFrame.fromEulerAnglesYXZ(r.X, r.Y, r.Z)
 				local was: CFrame = node.slew or want
 				local _, angle = (was:Inverse() * want):ToAxisAngle()
 				node.slew = if angle > a.slew * dt then was:Lerp(want, a.slew * dt / angle) else want
