@@ -127,6 +127,9 @@ end
 for i, k in { { HANDS + V3(0, 0.45, 0), CATCH }, { GOAL.S1, SNAP1 }, { GOAL.S2, SNAP2 }, { GOAL.HEAD, LANDS } } :: { any } do
 	POPS[MANY + i] = { POP, TOP, Props.throw(TOP, k[1], k[2] - POP), 1.15, true, "treat_pop" }
 end
+function WAY.idle(c: Cuddle.Scene, v: any, u: number)
+	Kit.wait(c, v, u, { R = V3(0.35, -1.6, 0.3), L = V3(0.35, -1.6, 0.2), bob = 0.14, hz = 2.1, sway = 0.1 })
+end
 function WAY.begin(c: Cuddle.Scene)
 	local own = c.own
 	own.rays = {}

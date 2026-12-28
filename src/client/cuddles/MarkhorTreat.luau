@@ -104,6 +104,9 @@ for i = 1, 16 do
 	local a, k = i * 2.4, (i * 0.618) % 1
 	table.insert(STRAW, { TEAR + 0.004 * i, V3(0.3 * cos(a), 3.6 + 0.2 * k, -4.4 + 0.3 * sin(a)), V3((5 + 9 * k) * cos(a) * (if cos(a) > 0 then 0.6 else 1), 9 + 10 * ((i * 0.37) % 1), (5 + 9 * k) * sin(a)), 0.14 + 0.1 * k, true, "treat_hay" })
 end
+function WAY.idle(c: Cuddle.Scene, v: any, u: number)
+	Kit.wait(c, v, u, { R = V3(0.3, -1.7, 0.1), L = V3(0.0, -1.7, -0.3), bob = 0.16, hz = 2.8, sway = 0.1 })
+end
 function WAY.begin(c: Cuddle.Scene)
 	local own = c.own
 	own.whole, own.half, own.tuft = Props.new(c, "treat_hay"), Props.new(c, "treat_hay"), Props.new(c, "treat_hay")

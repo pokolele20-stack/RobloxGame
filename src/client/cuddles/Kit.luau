@@ -6,6 +6,7 @@ local Puppet = require(script.Parent.Parent.Puppet)
 
 local Kit = {}
 local V3, CF = Vector3.new, CFrame.new
+local sin, cos, pi, ease = math.sin, math.cos, math.pi, Cuddle.ease
 export type Legs = { [string]: { Cuddle.Key } }
 type Bones = { [string]: { Cuddle.Key } }
 
@@ -121,4 +122,29 @@ function Kit.ears(bones: Bones, left: string, right: string, list: { any })
 	end
 	bones[left], bones[right] = l, r
 end
+-- Гость уже на месте, а зверь ещё поворачивается: достаёт угощение и играет им в руках. how: откуда каждая рука его достаёт (в мерках ключей R и L),
+-- bob и hz: как качает в руках, sway: как переминается сам. К началу сцены всё сходит на нет.
+function Kit.wait(c: any, v: any, u: number, how: any)
+	local own, way = c.own, c.way.man
+	own.wait = own.wait or c.left
+	local w = ease(u / 0.2) * ease(c.left / 0.25)
+	local time = math.min(0.45, own.wait - 0.1)
+	local out = if time > 0.2 then 1 - ease(u / time) else 0
+	local frame = c.base.Rotation * CFrame.Angles(0, v.man.turn.Y, 0)
+	for s = -1, 1, 2 do
+		local side = if s < 0 then "L" else "R"
+		local k, from = way[side][1], how[side]
+		local move = V3(0, w * how.bob * sin(u * how.hz * 2 * pi + 0.5 * s), -0.4 * w * how.bob * cos(u * how.hz * 2 * pi + 0.5 * s))
+		if from then
+			move += (from - V3(k[3], k[4], k[5])) * out
+		end
+		v.hands[side] = frame:VectorToWorldSpace(V3(move.X * s, move.Y, move.Z))
+	end
+	local lean = w * how.sway * sin(u * 5.2)
+	v.man.at += V3(-1.1 * lean, -0.05 * w * (1 - cos(u * 10.4)), 0)
+	v.man.turn += V3(0, 0.6 * lean, 0.5 * lean)
+	v.man.chest += V3(0.06 * w * sin(u * how.hz * 2 * pi), -0.9 * lean - 0.35 * out, -0.4 * lean)
+	v.man.nod += V3(0, 0, 0.9 * lean)
+end
+
 return Kit

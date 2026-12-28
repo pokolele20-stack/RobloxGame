@@ -183,6 +183,32 @@ end
 for _, k in { { DOWN - 0.02, 0, 26, 0, 1, 12, 14, 0.8, 2 }, { 2.8, 0.6, 27, -0.5, 1, 10, 14, 0.8, 2.2 }, { 4.12, 0, -5, 0, -1, 16, 19, 0.8, 1.9 }, { 4.22, 0, -7, 0, -1, 22, 20, 1.0, 1.7 }, { 4.32, 0, -8.5, 0, -1, 16, 15, 0.9, 2.4 } } do
 	Props.spray(BITS, k[1], k[2], k[3], k[4], k[5], k[6], k[7], k[8], k[9])
 end
+-- Волк ещё поворачивается: гость достал мяч из-за спины, подкидывает и ловит, волк следит.
+local DIP = 0.12
+function WAY.idle(c: Cuddle.Scene, v: any, u: number)
+	local own = c.own
+	Kit.wait(c, v, u, { R = V3(0.1, -1.35, 0.7), bob = 0.03, hz = 2, sway = 0.1 })
+	if not own.toss and u > 0.2 and c.left > 0.62 then
+		own.toss, own.up, own.long = u, nil, math.clamp(c.left - DIP - 0.14, 0.36, 0.54)
+	end
+	-- Ладонь выше: мяч лежит на ней.
+	local move = V3(-0.05, 0.75, 0.25) * ease(u / 0.2) * ease(c.left / 0.2)
+	own.fly = nil
+	if own.toss then
+		local s, land = u - own.toss, DIP + own.long
+		move += V3(0, -0.38 * hill(s, 0, DIP * 0.7, DIP * 0.7, DIP + 0.06) + 0.35 * hill(s, DIP - 0.04, DIP + 0.05, DIP + 0.1, land - 0.05) - 0.36 * hill(s, land - 0.03, land + 0.06, land + 0.06, land + 0.2), 0)
+		v.man.at += V3(0, -0.1 * hill(s, 0, DIP * 0.7, DIP * 0.7, DIP + 0.08) - 0.1 * hill(s, land - 0.02, land + 0.07, land + 0.07, land + 0.22), 0)
+		own.fly = if s > DIP and s < land then (s - DIP) / own.long else nil
+		if s > land + 0.14 then
+			own.toss = nil
+		end
+	end
+	v.hands.R += (c.base.Rotation * CFrame.Angles(0, v.man.turn.Y, 0)):VectorToWorldSpace(move)
+	local head = c.doll.at.Head
+	if c.see and head then -- провожает мяч глазами
+		v.gaze = head.Position:Lerp(c.see, 0.85 * ease(u / 0.2) * ease(c.left / 0.3))
+	end
+end
 function WAY.begin(c: Cuddle.Scene)
 	local own = c.own
 	own.ball, own.cap, own.heap = Props.new(c, "yard_ball"), Props.new(c, "hp1_cap"), {}
@@ -200,6 +226,13 @@ function WAY.also(c: Cuddle.Scene, t: number)
 	if t < THROW then
 		if right then
 			at = right * CF(0, -R - 0.1, 0)
+			if own.fly then -- подкинул: из ладони вверх и в неё же
+				local k: number, lay = own.fly, at :: CFrame
+				at = CF(((own.up or lay.Position) :: Vector3):Lerp(lay.Position, k) + V3(0, G / 2 * own.long * own.long * k * (1 - k), 0)) * CFrame.Angles(k * 5, 0, 0) * lay.Rotation
+			else
+				own.up = (at :: CFrame).Position
+			end
+			c.see = (at :: CFrame).Position
 			own.from, own.turn = base:PointToObjectSpace((at :: CFrame).Position), base.Rotation:Inverse() * (at :: CFrame).Rotation
 		end
 	elseif t < CATCH and own.from then

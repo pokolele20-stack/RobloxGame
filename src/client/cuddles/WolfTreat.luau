@@ -109,6 +109,9 @@ local WAY: Cuddle.Way = {
 	},
 }
 
+function WAY.idle(c: Cuddle.Scene, v: any, u: number)
+	Kit.wait(c, v, u, { R = V3(0.1, -1.35, 0.7), bob = 0.2, hz = 2.4, sway = 0.1 })
+end
 function WAY.begin(c: Cuddle.Scene)
 	c.own.bone = Props.new(c, "treat_bone")
 end

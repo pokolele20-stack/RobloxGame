@@ -1419,12 +1419,22 @@ local function stay(pet: Pet, at: CFrame, to: Vector3, moves: { Do }, hop: boole
 	pet.hold = { t = 0, path = Acting.path(stops), moves = moves, out = nil, keep = lying, long = spin, mood = mood }
 end
 
--- Позвали. Стоит или уже замер: остаётся где есть. Идёт или бежит: встаёт почти сразу, из прыжка сначала приземляется. Возвращает место в осях двора.
--- to: где он встал на экране того, кто гладит.
-function Life.call(pet: Pet, to: Vector3?): Vector3
+-- Запомнить позу. legs: только ноги.
+local function keep(pet: Pet, soft: number, legs: boolean)
+	local from = {}
+	for _, node in pet.rig.nodes :: any do
+		if not legs or string.sub(node.name, 1, 3) == "Leg" then
+			from[node.name] = node.rot
+		end
+	end
+	pet.from, pet.melt, pet.soft, pet.low = from, 0, soft, nil
+end
+
+-- Когда и где встал бы, если позвать сейчас (секунда его дня, место во дворе, скорость). Стоит: без секунды.
+function Life.halt(pet: Pet, to: Vector3?): (number?, Vector3, Vector3)
 	local here = pet.act.base:PointToObjectSpace(pet.at.Position)
 	if pet.hold or pet.busy or pet.c < 0 or pet.rest(pet.c) <= pet.c + 0.02 then
-		return here
+		return nil, here, Vector3.zero
 	end
 	local function spotAt(t: number): Vector3
 		return pet.path(t % LONG).at.Position
@@ -1441,13 +1451,34 @@ function Life.call(pet: Pet, to: Vector3?): Vector3
 		end
 		t += 0.05
 	end
-	pet.call = { at = t, spot = spot, v = v }
+	return t, spot, v
+end
+-- Позвали. Стоит или уже замер: остаётся где есть. Идёт или бежит: встаёт почти сразу, из прыжка сначала приземляется. Возвращает место в осях двора.
+-- to: где он встал на экране того, кто гладит.
+function Life.call(pet: Pet, to: Vector3?): Vector3
+	local here = pet.act.base:PointToObjectSpace(pet.at.Position)
+	local home = pet.hold
+	if home and not pet.busy then -- замер лицом к другому или шёл домой после прошлой сцены: поворачивается заново, отсюда
+		local v = (home.path(home.t).at.Position - home.path(home.t - 0.05).at.Position) * V3(20, 0, 20)
+		local spot = to or here + v * (BRAKE / 2)
+		keep(pet, 0.4, false)
+		pet.hold, pet.call = nil, { at = pet.c, spot = spot, v = v }
+		return spot
+	end
+	local t, spot, v = Life.halt(pet, to)
+	if t then
+		pet.call = { at = t, spot = spot, v = v }
+	end
 	return spot
 end
 
--- Сколько ещё повернётся, прежде чем сцена начнётся.
+-- Сколько ещё поворачивается и бросает своё занятие, прежде чем сцена его возьмёт. nil: ещё не остановился.
+function Life.left(pet: Pet): number?
+	local hold = pet.hold
+	return if hold and not hold.out then max(0, max(hold.long, 0.55) + 0.05 - hold.t) else nil
+end
 function Life.ready(pet: Pet): boolean
-	return pet.hold ~= nil and pet.hold.t > pet.hold.long + 0.05
+	return Life.left(pet) == 0
 end
 
 local function targetOf(yard: Yard, name: string, clock: number): Vector3?
@@ -1458,17 +1489,6 @@ local function targetOf(yard: Yard, name: string, clock: number): Vector3?
 	end
 	local pet = yard.by[name]
 	return if pet then pet.rig:node("Head").Position else nil
-end
-
--- Запомнить позу. legs: только ноги.
-local function keep(pet: Pet, soft: number, legs: boolean)
-	local from = {}
-	for _, node in pet.rig.nodes :: any do
-		if not legs or string.sub(node.name, 1, 3) == "Leg" then
-			from[node.name] = node.rot
-		end
-	end
-	pet.from, pet.melt, pet.soft, pet.low = from, 0, soft, nil
 end
 
 -- clock: часы двора, held: стоят. eye: на кого смотреть, когда зверь замер (мир). mood: "watch" гладят другого, "hello" хозяин вернулся, "me" гладят этого.

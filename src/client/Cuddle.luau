@@ -28,11 +28,13 @@ export type Way = {
 	quick: { { number } }?, -- испуг и прыжок: здесь суставам можно быстрее
 	come: number?, after: ((Scene, any, number) -> ())?, -- come: за сколько игрок встаёт на своё место; after: правка игрока, когда зверь уже поставлен
 	fit: { { number } }?, show: { number }?, cam: { { any } }?, warp: { Key }?, live: ((Scene, any, number) -> ())?, cues: { { any } },
+	idle: ((Scene, any, number) -> ())?, -- гость на месте, а зверь ещё поворачивается
 	begin: ((Scene) -> ())?, also: ((Scene, number) -> ())?, room: { Vector3 }?, firm: boolean?, far: boolean?, -- far: бежит далеко, с горки не начинать; firm: лапа у самого снега сгибается быстрее, иначе на посадке ныряет в него; вещи сцены: достать, вести после позы (гость мог уйти: c.man); room: где ещё должно быть пусто (x, радиус, z)
 }
 export type Scene = {
 	way: Way, rig: Rig.Rig, doll: Puppet.Doll, man: Man.Man?, base: CFrame, t: number, real: number, dt: number, S: number, cue: number, done: boolean,
 	from: { [string]: CFrame }?, at: CFrame?, home: { [string]: Vector3 }, mark: { [string]: any }, touch: { [string]: any }, first: CFrame?, off: Vector3, feet: { [string]: { Key } }, -- feet: шаги игрока, считает steps
+	wait: boolean, left: number, idle: number, see: Vector3?, -- wait: зверя ещё ведёт двор; left: сколько ему осталось, idle: сколько гость уже ждёт, see: на что зверь смотрит
 	soft: number, lead: number, stop: number?, guest: Vector3?, sink: number?, show: number?, lens: Vector3?, bent: { [string]: CFrame }, quick: boolean?, double: Double.Double?, props: { Props.Prop }, bits: any, own: { [string]: any }, -- own: память вещей. lead: сколько игрок ещё идёт к месту, stop: после ухода игрока сцена кончается здесь, guest: где его голова
 }
 
@@ -200,9 +202,21 @@ local function three(keys: { Key }?, t: number): Vector3
 	return if keys then V3(Puppet.at(keys, t)) else Vector3.zero
 end
 
+-- Сцена берёт зверя. С какой позы начинает: первые мгновения перетекает из неё.
+function Cuddle.take(c: Scene, wait: boolean?)
+	c.wait = wait == true
+	if c.rig.root and not wait then
+		local from: { [string]: CFrame }, slow = {}, c.doll.slow :: any
+		for _, node in c.rig.nodes :: any do
+			from[node.name], slow[node.name] = node.rot, node.rot
+		end
+		c.from, c.first = from, c.base:ToObjectSpace(c.rig:node(c.doll.root))
+	end
+end
+
 -- rig: живой питомец, base: где он стоит (смотрит в -z этой системы). double: дублёр игрока, nil: игрок далеко, видно только зверя.
--- from: где игрок стоял, в системе сцены.
-function Cuddle.new(way: Way, rig: Rig.Rig, base: CFrame, double: Double.Double?, from: CFrame?): Scene
+-- from: где игрок стоял, в системе сцены. wait: зверь ещё поворачивается сам, гость пока занят своим (way.idle); возьмёт его Cuddle.take.
+function Cuddle.new(way: Way, rig: Rig.Rig, base: CFrame, double: Double.Double?, from: CFrame?, wait: boolean?): Scene
 	prepare(way)
 	local off, lead = Vector3.zero, 0
 	if from then
@@ -228,15 +242,8 @@ function Cuddle.new(way: Way, rig: Rig.Rig, base: CFrame, double: Double.Double?
 		local low = home[leg .. "2"]
 		home[leg .. "3"] = home[leg .. "3"] or V3(low.X, Puppet.SOLE * rig.scale, low.Z)
 	end
-	local c: Scene = { way = way, rig = rig, doll = doll, man = if double then Man.new(double) else nil, base = base, t = -lead, real = -lead, lead = lead, soft = 0, bent = {}, dt = 0, S = rig.scale, cue = 1, done = false, off = off, feet = steps(way, off, lead), home = home, mark = {}, touch = {}, double = double, props = {}, bits = nil, own = {} }
-	-- С какой позы начинает: первые мгновения перетекает из неё.
-	if rig.root then
-		local from: { [string]: CFrame } = {}
-		for _, node in rig.nodes :: any do
-			from[node.name] = node.rot
-		end
-		c.from, c.first = from, base:ToObjectSpace(rig:node(doll.root))
-	end
+	local c: Scene = { way = way, rig = rig, doll = doll, man = if double then Man.new(double) else nil, base = base, t = -lead, real = -lead, lead = lead, wait = false, left = 1, idle = 0, soft = 0, bent = {}, dt = 0, S = rig.scale, cue = 1, done = false, off = off, feet = steps(way, off, lead), home = home, mark = {}, touch = {}, double = double, props = {}, bits = nil, own = {} }
+	Cuddle.take(c, wait)
 	if way.begin then
 		way.begin(c)
 	end
@@ -259,62 +266,11 @@ local function stance(c: Scene, k: Key): CFrame
 end
 
 local BLEND = 0.3
-function Cuddle.step(c: Scene, dt: number)
+-- Зверь: тело, взгляд, лапы. v: каналы кадра.
+local function beast(c: Scene, v: any, dt: number)
 	local way, rig, d = c.way, c.rig, c.doll
-	c.real += dt
-	c.soft += dt
-	c.t = if way.warp and c.real > 0 then (Puppet.at(way.warp, c.real)) else c.real
-	c.dt = dt
 	local t, S, base = c.t, c.S, c.base
 	local of = way.of
-
-	-- Каналы кадра. live правит их поверх ключей: дрожь, взмахи, отбивание лапой.
-	local v: any = { body = three(way.body, t), turn = three(way.turn, t), low = if way.low then (Puppet.at(way.low, t)) else 0, rot = {}, feet = {}, hands = {}, man = {} }
-	for name, keys in way.bones do
-		v.rot[name] = three(keys, t)
-	end
-	d.floor = base.Y + 0.25 + 1.3 * v.low
-	local rest = of.rest
-	if rest then
-		for name, r in rest do
-			v.rot[name] = (v.rot[name] or Vector3.zero) + r
-		end
-	end
-	local function add(name: string, x: number, y: number, z: number)
-		v.rot[name] = (v.rot[name] or Vector3.zero) + V3(x, y, z)
-	end
-	v.add = add
-	-- Живое тело: дыхание и мелкий сдвиг веса, у каждой кости свой ритм.
-	local calm = sin(t * 2.3)
-	add("Chest", 0.014 * calm, 0.012 * sin(t * 1.31 + 1), 0.01 * sin(t * 1.7))
-	add("Neck", -0.012 * sin(t * 2.3 - 0.5), 0.02 * sin(t * 0.93 + 2), 0)
-	add("Head", 0.02 * sin(t * 2.9 + 1.1), 0.024 * sin(t * 1.13), 0.02 * sin(t * 1.47 + 0.4))
-	local m: any = way.man
-	v.man = { at = three(m.at, t), turn = three(m.turn, t), chest = three(m.chest, t), nod = three(m.nod, t) }
-	if way.live then
-		way.live(c, v, t)
-	end
-	-- Под конец оба вполоборота к зрителю: видны оба лица.
-	local show = way.show or { way.long - 1.7, way.long + 1 }
-	local open = Cuddle.hill(t, show[1], show[1] + 0.35, show[2], show[2] + 0.3)
-	c.show = open
-	if open > 0 and c.man then
-		local lens = (Cuddle.camera(c)).Position
-		c.lens = lens
-		local turn = base.Rotation * CFrame.fromEulerAnglesYXZ(v.turn.X, v.turn.Y, v.turn.Z)
-		local side = turn:VectorToObjectSpace(lens - (base * v.body))
-		local yaw = math.atan2(-side.X, -side.Z) - v.rot.Head.Y - (if v.rot.Neck then v.rot.Neck.Y else 0)
-		yaw = clamp(yaw, -0.36, 0.36) * clamp(2.8 - math.abs(yaw), 0, 1) * open -- на кружении не дёргается
-		add("Head", 0, 0.7 * yaw, 0)
-		add("Neck", 0, 0.3 * yaw, 0)
-		local he = CFrame.fromEulerAnglesYXZ(0, v.man.turn.Y, 0):VectorToObjectSpace(base:PointToObjectSpace(lens) - v.man.at)
-		local twist = math.atan2(-he.X, -he.Z)
-		v.man.chest += V3(0, clamp(0.5 * twist, -0.32, 0.32) * clamp(2.8 - math.abs(twist), 0, 1) * open, 0)
-	end
-	local come = stray(way, c.off, t, c.lead)
-	v.man.at += V3(come.X, 0, come.Z)
-	v.man.turn += V3(0, come.Y, 0)
-
 	local function euler(r: Vector3): CFrame
 		return CFrame.fromEulerAnglesYXZ(r.X, r.Y, r.Z)
 	end
@@ -596,6 +552,78 @@ function Cuddle.step(c: Scene, dt: number)
 		end
 	end
 	Puppet.finish(d, dt)
+end
+function Cuddle.step(c: Scene, dt: number)
+	local way, rig, d = c.way, c.rig, c.doll
+	if c.wait then
+		c.idle += dt
+		c.left = max(0, c.left - dt)
+	else
+		c.real += dt
+		c.soft += dt
+	end
+	c.t = if way.warp and c.real > 0 then (Puppet.at(way.warp, c.real)) else c.real
+	c.dt = dt
+	local t, S, base = c.t, c.S, c.base
+	local of = way.of
+
+	-- Каналы кадра. live правит их поверх ключей: дрожь, взмахи, отбивание лапой.
+	local v: any = { body = three(way.body, t), turn = three(way.turn, t), low = if way.low then (Puppet.at(way.low, t)) else 0, rot = {}, feet = {}, hands = {}, man = {} }
+	for name, keys in way.bones do
+		v.rot[name] = three(keys, t)
+	end
+	d.floor = base.Y + 0.25 + 1.3 * v.low
+	local rest = of.rest
+	if rest then
+		for name, r in rest do
+			v.rot[name] = (v.rot[name] or Vector3.zero) + r
+		end
+	end
+	local function add(name: string, x: number, y: number, z: number)
+		v.rot[name] = (v.rot[name] or Vector3.zero) + V3(x, y, z)
+	end
+	v.add = add
+	-- Живое тело: дыхание и мелкий сдвиг веса, у каждой кости свой ритм.
+	local calm = sin(t * 2.3)
+	add("Chest", 0.014 * calm, 0.012 * sin(t * 1.31 + 1), 0.01 * sin(t * 1.7))
+	add("Neck", -0.012 * sin(t * 2.3 - 0.5), 0.02 * sin(t * 0.93 + 2), 0)
+	add("Head", 0.02 * sin(t * 2.9 + 1.1), 0.024 * sin(t * 1.13), 0.02 * sin(t * 1.47 + 0.4))
+	local m: any = way.man
+	v.man = { at = three(m.at, t), turn = three(m.turn, t), chest = three(m.chest, t), nod = three(m.nod, t) }
+	if way.live then
+		way.live(c, v, t)
+	end
+	if c.wait and way.idle then
+		way.idle(c, v, c.idle)
+	end
+	-- Под конец оба вполоборота к зрителю: видны оба лица.
+	local show = way.show or { way.long - 1.7, way.long + 1 }
+	local open = Cuddle.hill(t, show[1], show[1] + 0.35, show[2], show[2] + 0.3)
+	c.show = open
+	if open > 0 and c.man then
+		local lens = (Cuddle.camera(c)).Position
+		c.lens = lens
+		local turn = base.Rotation * CFrame.fromEulerAnglesYXZ(v.turn.X, v.turn.Y, v.turn.Z)
+		local side = turn:VectorToObjectSpace(lens - (base * v.body))
+		local yaw = math.atan2(-side.X, -side.Z) - v.rot.Head.Y - (if v.rot.Neck then v.rot.Neck.Y else 0)
+		yaw = clamp(yaw, -0.36, 0.36) * clamp(2.8 - math.abs(yaw), 0, 1) * open -- на кружении не дёргается
+		add("Head", 0, 0.7 * yaw, 0)
+		add("Neck", 0, 0.3 * yaw, 0)
+		local he = CFrame.fromEulerAnglesYXZ(0, v.man.turn.Y, 0):VectorToObjectSpace(base:PointToObjectSpace(lens) - v.man.at)
+		local twist = math.atan2(-he.X, -he.Z)
+		v.man.chest += V3(0, clamp(0.5 * twist, -0.32, 0.32) * clamp(2.8 - math.abs(twist), 0, 1) * open, 0)
+	end
+	local come = stray(way, c.off, t, c.lead)
+	v.man.at += V3(come.X, 0, come.Z)
+	v.man.turn += V3(0, come.Y, 0)
+
+	if c.wait then
+		for _, node in rig.nodes :: any do -- зверя ведёт двор: сцена только знает, где он
+			d.at[node.name] = rig:node(node.name)
+		end
+	else
+		beast(c, v, dt)
+	end
 
 	-- Веки.
 	local shut = (if way.eyes then (Puppet.at(way.eyes, t)) else 0) > 0.5 or (t * 0.37 + 0.2) % 1 < 0.035
@@ -620,6 +648,10 @@ function Cuddle.step(c: Scene, dt: number)
 		if t - cue[1] < 0.5 then
 			cue[2](c)
 		end
+	end
+	if c.wait then -- зверь смотрит на то, что в руке
+		local hand = Props.palm(c, "Right")
+		c.see = if hand then hand.Position else c.see
 	end
 	if way.also then
 		way.also(c, t)
@@ -866,6 +898,7 @@ function Cuddle.human(c: Scene, man: Man.Man, v: any, t: number)
 	local gaze = if way.gaze[1] then along(t, way.gaze, function(k: Key): Vector3
 		return Cuddle.where(c, k)
 	end) else nil
+	gaze = v.gaze or gaze
 	local lens, open = c.lens, c.show or 0
 	if gaze and lens and open > 0 then
 		local eye = man.chest * V3(0, 1.8, 0)

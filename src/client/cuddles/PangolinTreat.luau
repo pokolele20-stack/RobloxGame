@@ -117,6 +117,9 @@ local WAY: Cuddle.Way = {
 }
 
 local LINKS, LONG = 8, 1.12
+function WAY.idle(c: Cuddle.Scene, v: any, u: number)
+	Kit.wait(c, v, u, { R = V3(0.3, -1.6, 0.0), L = V3(0.3, -1.6, 0.0), bob = 0.12, hz = 1.4, sway = 0.12 })
+end
 function WAY.begin(c: Cuddle.Scene)
 	local own = c.own
 	own.pot, own.links = Props.new(c, "treat_honey"), {}

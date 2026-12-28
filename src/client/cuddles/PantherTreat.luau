@@ -158,6 +158,9 @@ table.insert(LOOK, 1, { 0, "r", 0, 0, 0 })
 table.insert(LOOK, { 4, "h", 0, 0, 0 }) table.insert(LOOK, { 8, "h", 0, 0, 0 })
 
 
+function WAY.idle(c: Cuddle.Scene, v: any, u: number)
+	Kit.wait(c, v, u, { bob = 0.06, hz = 1.5, sway = 0.2 })
+end
 function WAY.begin(c: Cuddle.Scene)
 	c.own.fish = Props.new(c, "treat_fish")
 	local list = {}

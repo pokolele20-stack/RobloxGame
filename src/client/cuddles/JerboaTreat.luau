@@ -141,6 +141,9 @@ for i, b in BITES do
 		table.insert(SHELL, { b + 0.02 * n, V3(0.3 * (n - 3), 7.4, -2.9), V3(7 * math.sin(a), 5 + 3 * sin(i * 3 + n * 7), 6.5 * math.cos(a)), 0.2 + 0.03 * (n % 3), nil, "treat_nut" })
 	end
 end
+function WAY.idle(c: Cuddle.Scene, v: any, u: number)
+	Kit.wait(c, v, u, { R = V3(0.1, -1.35, 0.7), bob = 0.24, hz = 1.7, sway = 0.12 })
+end
 function WAY.begin(c: Cuddle.Scene)
 	c.own.nut = Props.new(c, "treat_nut")
 	Props.bits(c, SHELL)
