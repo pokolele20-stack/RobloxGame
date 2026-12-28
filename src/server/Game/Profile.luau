@@ -46,7 +46,7 @@ export type Data = {
 	Help: string?, -- кого тренировали последним: ему достанется помощь, оплата которой дошла после перезахода
 	Mill: number, -- лучшая серия лапок в игре на дорожке
 	Tag: { Text: string, Color: string }?, -- плашка над головой, даёт админ
-	Trek: Trek.Data, -- походы и стройка
+	Trek: Trek.Data, -- шар и стройка
 	Unknown: any, -- звери и предметы, которых этот сервер не знает (Save)
 }
 
@@ -269,13 +269,12 @@ function P.starter(player: Player, data: Data)
 	end
 end
 
--- Кто живёт во дворе: сильнейшие из тех, кто не в упряжке и не в походе, по одному на каждую роль (Shared/Yard).
+-- Кто живёт во дворе: сильнейшие из тех, кто не в упряжке и не в небе, по одному на каждую роль (Shared/Yard).
 function P.home(data: Data): string
-	local now = os.time()
 	local best: { [string]: any } = {}
 	for uid, pet in data.Pets do
 		local role = Yard.ROLE[pet.s]
-		if role and not table.find(data.Team, uid) and not Trek.where(data.Trek, uid, now) then
+		if role and not table.find(data.Team, uid) and not Trek.flying(data.Trek, uid) then
 			local power = PetData.power(pet.s, pet.m, pet.x, pet.g)
 			if not best[role] or power > best[role].power or power == best[role].power and uid < best[role].uid then
 				best[role] = { power = power, uid = uid, pet = pet }
@@ -306,17 +305,15 @@ function P.publish(player: Player, data: Data)
 	player:SetAttribute("Nests", table.concat(nests, ","))
 	player:SetAttribute("NestSlots", P.nestSlots(player))
 	player:SetAttribute("Tread", data.Tread)
-	local out, stove = {}, {}
-	for i, one in data.Trek.Out do
-		if one.at > 0 then
-			table.insert(out, `{i}:{one.s}:{one.m}:{one.at}` .. (if one.g then ":" .. one.g else ""))
-		end
+	local fly, who, stove = data.Trek.Fly, {}, {}
+	for i, uid in if fly then fly.who else {} do
+		who[i] = data.Pets[uid]
 	end
 	for _, nest in data.Trek.Eggs do
 		table.insert(stove, `{nest.egg}@{nest.at}`)
 	end
 	player:SetAttribute("Camp", Trek.write(data.Trek))
-	player:SetAttribute("Out", table.concat(out, ","))
+	player:SetAttribute("Fly", if fly then Trek.writeFly(fly.from, fly.w, fly.quick, who) else nil)
 	player:SetAttribute("Stove", table.concat(stove, ","))
 	player:SetAttribute("Curios", Trek.curios(data.Trek))
 	player:SetAttribute("Stand", data.Trek.Stand)
@@ -354,7 +351,7 @@ function P.changed(player: Player)
 		return
 	end
 	PlayerData.MarkDirty(profile)
-	Trek.recall(data.Trek, data.Pets, data.Team, os.time())
+	Trek.recall(data.Trek, data.Pets, data.Team)
 	if P.check then
 		P.check(player, data)
 	end

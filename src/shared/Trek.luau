@@ -1,166 +1,160 @@
 --!strict
--- Походы питомцев и стройка лагеря: времена, добыча, цены и правила. Замысел в docs/trek.md, темп считает tools/test/trek.py.
--- Время всюду серверное, os.time(). Функции меняют только переданный раздел сохранения и ничего не ждут: их зовут сервер и проверки.
+-- Воздушный шар и стройка лагеря: сколько ящиков набралось, что строится следующим. Замысел в docs/trek.md, темп считает tools/test/trek.py.
+-- Время серверное, секунды с дробью (Workspace:GetServerTimeNow). Функции меняют только переданный раздел сохранения и ничего не ждут: их зовут сервер и проверки.
 local PetData = require(script.Parent.PetData)
 
 local Trek = {
-	GOODS = { "res_ice", "res_log", "res_crystal", "res_brick", "res_candy", "res_coal", "res_shroom", "res_star" }, -- по номеру мира
-	SHORT = { time = 3600, load = 3 },
-	LONG = { time = 8 * 3600, load = 10 },
-	FIRST = 240, -- самый первый поход: вернутся через четыре минуты с полным рюкзаком
-	HOME = 1.4, -- питомец из этого мира несёт больше
-	RIDES = 4, -- сколько заездов в день приносят по одной вещи
+	FULL = 10, -- ящиков в полном мешке
+	TIME = 8 * 3600, -- за сколько он наполняется
+	CURVE = 0.7, -- сначала быстрее: короткий полёт тоже что-то даёт
+	QUICK = 60, -- пока не построено ничего, мешок полон за минуту
+	RIDERS = 4, -- мест в корзине
+	SEND = 10, -- раньше обратно не позвать: шар ещё взлетает
+	LAND = 12, -- столько он садится и сдувается, потом летит снова
 	CURIOS = 3, -- диковинок в каждом мире
-	CURIO = { short = 0.08, long = 0.2 }, -- удача найти диковинку, на седьмой поход в мир наверняка
-	SURE = 7,
-	SLOTS = 3,
-	STAGES = 3,
+	CURIO = 0.02, -- удача найти диковинку на каждый ящик, на семидесятом наверняка
+	SURE = 70,
+	WORLDS = 8,
 	STOVE = { 1, 2, 4 }, -- сколько яиц сидит на печи и как долго
 	STOVE_TIME = 8 * 3600,
 	SEATS = { 2, 4, 6 }, -- места на карусели
-	SOUP = { cost = 4, time = 600 }, -- суп: сколько вещей и сколько держится
-	STATUE = 30, -- сменить фигуру на памятнике, льдом
+	SOUP = 600, -- сколько стоит сваренный суп
 	HORN = 20, -- как часто можно трубить
-	MOST = 1e6,
 }
-export type Build = { id: string, world: { number }, cost: { number } } -- world: какого мира вещь просит каждая ступень
-local PRICE = { 10, 40, 120 }
-Trek.BUILDS = {
-	{ id = "trail", world = { 1, 2, 5 }, cost = { 0, 10, 40 } }, -- первая ступень есть у каждого
-	{ id = "stove", world = { 2, 4, 6 }, cost = PRICE },
-	{ id = "home", world = { 2, 3, 7 }, cost = PRICE },
-	{ id = "wheel", world = { 2, 5, 8 }, cost = PRICE },
-	{ id = "kettle", world = { 1, 4, 6 }, cost = PRICE },
-	{ id = "horn", world = { 1, 3, 8 }, cost = PRICE },
-	{ id = "scope", world = { 1, 3, 8 }, cost = PRICE },
-	{ id = "stand", world = { 1, 4, 7 }, cost = PRICE },
-} :: { Build }
-Trek.byId = {} :: { [string]: Build }
-for _, b in Trek.BUILDS do
-	Trek.byId[b.id] = b
+-- Мир меняет только вид мешка.
+Trek.LOOK = { "haul_snow", "haul_snow", "haul_snow", "haul_lava", "haul_candy", "haul_lava", "haul_candy", "haul_lava" }
+-- Порядок стройки задан: сначала первая ступень всего, потом вторая, потом третья.
+Trek.IDS = { "stove", "home", "wheel", "kettle", "horn", "scope", "stand" }
+Trek.PRICE = { 10, 20, 30 }
+export type Step = { id: string, stage: number, cost: number }
+Trek.ORDER = {} :: { Step }
+for stage, cost in Trek.PRICE do
+	for _, id in Trek.IDS do
+		table.insert(Trek.ORDER, { id = id, stage = stage, cost = cost })
+	end
 end
 
--- at: когда вернётся, 0 дома. uid и w остаются после возвращения: «Всех» шлёт тех же туда же.
-export type Out = { w: number, at: number, n: number, uid: string?, s: string?, m: string?, g: string?, long: boolean?, from: number? }
+export type Fly = { from: number, w: number, quick: boolean?, who: { string } } -- who: номера питомцев в корзине
 export type Data = {
-	Goods: { number }, Built: { [string]: number }, Out: { Out }, Gone: number,
-	Miss: { number }, Curio: { [string]: boolean }, -- походов в мир без находки, «мир:номер» найденных
-	Ride: { Day: number, Got: number }, Eggs: { { egg: string, at: number } }, Stand: string?,
+	Step: number, Have: number, -- сколько ступеней построено и сколько ящиков лежит в следующей
+	Fly: Fly?, Gone: number, Down: number, -- когда шар позвали в последний раз
+	Miss: number, Curio: { [string]: boolean }, -- ящиков без находки, «мир:номер» найденных
+	Eggs: { { egg: string, at: number } }, Stand: string?,
 }
 function Trek.default(): Data
-	return {
-		Goods = table.create(#Trek.GOODS, 0), Built = { trail = 1 }, Out = { { w = 1, at = 0, n = 0 }, { w = 1, at = 0, n = 0 }, { w = 1, at = 0, n = 0 } }, Gone = 0,
-		Miss = table.create(#Trek.GOODS, 0), Curio = {}, Ride = { Day = -1, Got = 0 }, Eggs = {},
-	}
+	return { Step = 0, Have = 0, Gone = 0, Down = 0, Miss = 0, Curio = {}, Eggs = {} }
 end
 
+-- Ступени всех построек после step покупок.
+function Trek.built(step: number): { [string]: number }
+	local out: { [string]: number } = {}
+	for i, id in Trek.IDS do
+		out[id] = math.max(0, (step - i) // #Trek.IDS + 1)
+	end
+	return out
+end
 function Trek.level(t: Data, id: string): number
-	return t.Built[id] or 0
+	return Trek.built(t.Step)[id] or 0
 end
--- Сколько принесёт.
-function Trek.load(species: string, world: number, long: boolean): number
-	local pet = PetData.pets[species]
-	return math.floor((if long then Trek.LONG.load else Trek.SHORT.load) * (if pet and pet.zone == world then Trek.HOME else 1) + 0.5)
+-- Насколько полон мешок, от 0 до 1.
+function Trek.fill(from: number, quick: boolean?, now: number): number
+	local t = math.max(0, now - from)
+	return if quick then math.min(1, t / Trek.QUICK) else math.min(1, t / Trek.TIME) ^ Trek.CURVE
 end
--- Кто где: "slot" питомца в пути или nil.
-function Trek.where(t: Data, uid: string, now: number): number?
-	for i, out in t.Out do
-		if out.uid == uid and out.at > now then
-			return i
+function Trek.load(from: number, quick: boolean?, now: number): number
+	return math.floor(Trek.FULL * Trek.fill(from, quick, now) + 1e-6)
+end
+-- Когда в мешке будет n ящиков, секунд от взлёта.
+function Trek.when(n: number, quick: boolean?): number
+	return if quick then Trek.QUICK * n / Trek.FULL else Trek.TIME * (n / Trek.FULL) ^ (1 / Trek.CURVE)
+end
+
+-- Кто полетит: свободные, сначала разные виды, сильные раньше.
+function Trek.crew(pets: { [string]: any }, team: { string }): { string }
+	local all: { { uid: string, s: string, p: number } } = {}
+	for uid, pet in pets do
+		if PetData.pets[pet.s] and not table.find(team, uid) then
+			table.insert(all, { uid = uid, s = pet.s, p = PetData.power(pet.s, pet.m, pet.x, pet.g) })
 		end
 	end
-	return nil
+	table.sort(all, function(a, b)
+		return if a.p == b.p then a.uid < b.uid else a.p > b.p
+	end)
+	local out: { string }, seen: { [string]: boolean } = {}, {}
+	for pass = 1, 2 do
+		for _, one in all do
+			if #out < Trek.RIDERS and (pass == 1) == not seen[one.s] and not table.find(out, one.uid) then
+				seen[one.s] = true
+				table.insert(out, one.uid)
+			end
+		end
+	end
+	return out
 end
--- Ушёл из упряжки в поход и снова понадобился: возвращается пустым. Кто уже пришёл с добычей, её не теряет.
-function Trek.recall(t: Data, pets: { [string]: any }, team: { string }, now: number)
-	for _, out in t.Out do
-		if out.at > now and (not out.uid or not pets[out.uid] or table.find(team, out.uid)) then
-			out.at = 0
+function Trek.flying(t: Data, uid: string): boolean
+	return t.Fly ~= nil and table.find(t.Fly.who, uid) ~= nil
+end
+-- Кого взяли в упряжку или отдали, тот в корзине больше не сидит. Шар летит дальше и ящиков не теряет.
+function Trek.recall(t: Data, pets: { [string]: any }, team: { string })
+	local fly = t.Fly
+	if fly then
+		for i = #fly.who, 1, -1 do
+			if not pets[fly.who[i]] or table.find(team, fly.who[i]) then
+				table.remove(fly.who, i)
+			end
 		end
 	end
 end
-function Trek.send(t: Data, slot: number, uid: string, pet: any, world: number, long: boolean, now: number): string?
-	local out = t.Out[slot]
-	if not out or slot > Trek.level(t, "trail") then
-		return "Locked"
-	end
-	if out.at > 0 then
+function Trek.send(t: Data, who: { string }, world: number, now: number): string?
+	if t.Fly or now < t.Down + Trek.LAND then
 		return "Busy"
 	end
-	for _, other in t.Out do
-		if other.uid == uid and other.at > 0 then
-			return "Busy"
-		end
+	if #who == 0 then
+		return "Nobody"
 	end
-	local first = t.Gone == 0
-	long = long or first
-	out.w, out.uid, out.s, out.m, out.g, out.long, out.from = world, uid, pet.s, pet.m, pet.g, long, now
-	out.n = Trek.load(pet.s, world, long)
-	out.at = now + (if first then Trek.FIRST elseif long then Trek.LONG.time else Trek.SHORT.time)
+	t.Fly = { from = now, w = world, quick = if t.Step == 0 then true else nil, who = who }
 	t.Gone += 1
 	return nil
 end
--- Забирает добычу. Второй такой же запрос видит пустое место. roll от 0 до 1, pick выбирает находку.
-function Trek.take(t: Data, slot: number, now: number, roll: number, pick: number): (string?, { w: number, n: number, curio: number? }?)
-	local out = t.Out[slot]
-	if not out or out.at == 0 then
+export type Got = { n: number, step: number, have: number, w: number, curio: string? } -- step и have: какими были до возвращения
+-- Позвали: ящики сразу идут в стройку. Второй такой же запрос видит пустое небо. roll от 0 до 1, pick выбирает находку.
+function Trek.call(t: Data, now: number, roll: number, pick: number): (string?, Got?)
+	local fly = t.Fly
+	if not fly then
 		return "Empty", nil
 	end
-	if out.at > now then
+	if now < fly.from + Trek.SEND then
 		return "TooEarly", nil
 	end
-	out.at = 0
-	local w = out.w
-	t.Goods[w] = math.min(Trek.MOST, t.Goods[w] + out.n)
-	local left: { number } = {}
-	for i = 1, Trek.CURIOS do
-		if not t.Curio[`{w}:{i}`] then
-			table.insert(left, i)
+	local n = Trek.load(fly.from, fly.quick, now)
+	local got: Got = { n = n, step = t.Step, have = t.Have, w = fly.w }
+	t.Fly, t.Down = nil, now
+	if Trek.ORDER[t.Step + 1] then
+		t.Have += n
+		while Trek.ORDER[t.Step + 1] and t.Have >= Trek.ORDER[t.Step + 1].cost do
+			t.Have -= Trek.ORDER[t.Step + 1].cost
+			t.Step += 1
+		end
+		if not Trek.ORDER[t.Step + 1] then
+			t.Have = 0
 		end
 	end
-	local found: number? = nil
-	if #left > 0 then
-		t.Miss[w] += 1
-		if t.Miss[w] >= Trek.SURE or roll < (if out.long then Trek.CURIO.long else Trek.CURIO.short) then
-			found = left[math.clamp(math.floor(pick * #left) + 1, 1, #left)]
-			t.Curio[`{w}:{found}`], t.Miss[w] = true, 0
+	if n > 0 and t.Gone > 1 then -- в первый раз смотрят на постройку
+		local left: { string } = {}
+		for w = 1, fly.w do
+			for i = 1, Trek.CURIOS do
+				if not t.Curio[`{w}:{i}`] then
+					table.insert(left, `{w}:{i}`)
+				end
+			end
+		end
+		t.Miss = math.min(1000, t.Miss + n)
+		if #left > 0 and (t.Miss >= Trek.SURE or roll < Trek.CURIO * n) then
+			got.curio = left[math.clamp(math.floor(pick * #left) + 1, 1, #left)]
+			t.Curio[got.curio :: string], t.Miss = true, 0
 		end
 	end
-	return nil, { w = w, n = out.n, curio = found }
-end
--- Заезд приносит вещь того мира, до которого доехал. Возвращает мир или nil, если на сегодня всё.
-function Trek.ride(t: Data, world: number, day: number): number?
-	if t.Ride.Day ~= day then
-		t.Ride = { Day = day, Got = 0 }
-	end
-	if t.Ride.Got >= Trek.RIDES then
-		return nil
-	end
-	t.Ride.Got += 1
-	t.Goods[world] = math.min(Trek.MOST, t.Goods[world] + 1)
-	return world
-end
--- Строит именно ступень stage: повторный запрос следующую не купит.
-function Trek.build(t: Data, id: string, stage: number): string?
-	local b = Trek.byId[id]
-	if not b or stage < 1 or stage > Trek.STAGES then
-		return "Unknown"
-	end
-	if Trek.level(t, id) ~= stage - 1 then
-		return "Done"
-	end
-	if not Trek.pay(t, b.world[stage], b.cost[stage]) then
-		return "NotEnough"
-	end
-	t.Built[id] = stage
-	return nil
-end
-function Trek.pay(t: Data, world: number, cost: number): boolean
-	if t.Goods[world] < cost then
-		return false
-	end
-	t.Goods[world] -= cost
-	return true
+	return nil, got
 end
 function Trek.curios(t: Data): number
 	local n = 0
@@ -170,32 +164,57 @@ function Trek.curios(t: Data): number
 	return n
 end
 
--- Ступени всех построек одной строкой по порядку BUILDS: её видят все игроки.
+-- Стройку видят все: сколько ступеней и сколько ящиков в следующей.
 function Trek.write(t: Data): string
-	local out = {}
-	for i, b in Trek.BUILDS do
-		out[i] = tostring(Trek.level(t, b.id))
-	end
-	return table.concat(out, "")
+	return `{t.Step}:{t.Have}`
 end
-function Trek.read(text: string?): { [string]: number }
-	local out: { [string]: number } = {}
-	for i, b in Trek.BUILDS do
-		out[b.id] = tonumber(string.sub(text or "", i, i)) or (if b.id == "trail" then 1 else 0)
+function Trek.read(text: string?): (number, number)
+	local a, b = string.match(text or "", "^(%d+):(%d+)$")
+	return math.min(tonumber(a) or 0, #Trek.ORDER), tonumber(b) or 0
+end
+-- Полёт строкой: взлёт, мир, быстрый ли, кто в корзине ("вид.мутация.ступень" через |).
+function Trek.writeFly(from: number, w: number, quick: boolean?, who: { any }): string
+	local list = {}
+	for i, pet in who do
+		list[i] = `{pet.s}.{pet.m}.{pet.g or ""}`
 	end
-	return out
+	return string.format("%.2f:%d:%d:%s", from, w, if quick then 1 else 0, table.concat(list, "|"))
+end
+export type Rider = { s: string, m: string, g: string? }
+export type Sky = { from: number, w: number, quick: boolean, who: { Rider } }
+local function riders(text: string): { Rider }
+	local who: { Rider } = {}
+	for s: any, m: any, g: any in string.gmatch(text, "([%w_]+)%.(%w+)%.(%w*)") do
+		if PetData.pets[s] then
+			table.insert(who, { s = s, m = m, g = if g ~= "" then g else nil })
+		end
+	end
+	return who
+end
+function Trek.readFly(text: string?): Sky?
+	local from, w, quick, who = string.match(text or "", "^([%d%.]+):(%d+):(%d):(.*)$")
+	return if from then { from = tonumber(from) or 0, w = math.clamp(tonumber(w) or 1, 1, Trek.WORLDS), quick = quick == "1", who = riders(who :: string) } else nil
+end
+-- Возвращение строкой: когда позвали, сколько привёз, какой была стройка, мир, находка, кто в корзине.
+function Trek.writeDown(at: number, got: Got, who: string): string
+	return string.format("%.2f:%d:%d:%d:%d:%s:%s", at, got.n, got.step, got.have, got.w, if got.curio then string.gsub(got.curio, ":", "_") else "", who)
+end
+export type Land = { at: number, n: number, step: number, have: number, w: number, curio: string?, who: { Rider } }
+function Trek.readDown(text: string?): Land?
+	local at, n, step, have, w, curio, who = string.match(text or "", "^([%d%.]+):(%d+):(%d+):(%d+):(%d+):([%d_]*):(.*)$")
+	return if at then { at = tonumber(at) or 0, n = tonumber(n) or 0, step = math.min(tonumber(step) or 0, #Trek.ORDER), have = tonumber(have) or 0, w = math.clamp(tonumber(w) or 1, 1, Trek.WORLDS), curio = if curio ~= "" then curio else nil, who = riders(who :: string) } else nil
 end
 
 -- Раздел из сохранения приводится к возможному. Возвращает, было ли что чинить. known: знает ли сервер такое яйцо.
 function Trek.fix(raw: any, now: number, known: (any) -> boolean): (Data, boolean)
-	local t: any = if type(raw) == "table" then raw else {}
-	local bad = raw ~= nil and t ~= raw
-	if raw == nil then -- сохранение до походов
+	if raw == nil then -- сохранение до шара
 		return Trek.default(), false
 	end
+	local t: any = if type(raw) == "table" then raw else {}
+	local bad = t ~= raw
 	local clean: any = Trek.default()
-	local function number(v: any, low: number, high: number): number
-		local n = if type(v) == "number" and math.abs(v) < math.huge then math.clamp(math.floor(v), low, high) else low
+	local function number(v: any, low: number, high: number, whole: boolean?): number
+		local n = if type(v) == "number" and math.abs(v) < math.huge then math.clamp(if whole == false then v else math.floor(v), low, high) else low
 		bad = bad or n ~= v
 		return n
 	end
@@ -203,32 +222,30 @@ function Trek.fix(raw: any, now: number, known: (any) -> boolean): (Data, boolea
 		bad = bad or type(v) ~= "table"
 		return if type(v) == "table" then v else {}
 	end
-	local goods, miss, built, outs, ride = map(t.Goods), map(t.Miss), map(t.Built), map(t.Out), map(t.Ride)
-	for i in Trek.GOODS do
-		clean.Goods[i], clean.Miss[i] = number(goods[i], 0, Trek.MOST), number(miss[i], 0, 1000)
-	end
-	for _, b in Trek.BUILDS do
-		if built[b.id] ~= nil then
-			clean.Built[b.id] = number(built[b.id], if b.id == "trail" then 1 else 0, Trek.STAGES)
+	clean.Step = number(t.Step, 0, #Trek.ORDER)
+	local step = Trek.ORDER[clean.Step + 1]
+	clean.Have = number(t.Have, 0, if step then step.cost - 1 else 0)
+	clean.Gone, clean.Down, clean.Miss = number(t.Gone, 0, 1e9), number(t.Down, 0, now + 2, false), number(t.Miss, 0, 1000)
+	if t.Fly ~= nil then
+		local fly = map(t.Fly)
+		local who = {}
+		for _, uid in map(fly.who) do
+			if type(uid) == "string" and #who < Trek.RIDERS then
+				table.insert(who, uid)
+			else
+				bad = true
+			end
 		end
-	end
-	for i in clean.Out do
-		local out = map(outs[i])
-		if out.at ~= 0 and not (PetData.pets[out.s] and PetData.MUTATION[out.m] and type(out.uid) == "string") then
+		if type(fly.from) == "number" then
+			clean.Fly = { from = number(fly.from, 0, now + 2, false), w = number(fly.w, 1, Trek.WORLDS), quick = if fly.quick == true and clean.Step == 0 then true else nil, who = who }
+		else
 			bad = true
-			continue
 		end
-		clean.Out[i] = {
-			w = number(out.w, 1, #Trek.GOODS), at = number(out.at, 0, now + Trek.LONG.time), n = number(out.n, 0, 100), long = if out.long ~= nil then out.long == true else nil, from = if out.from ~= nil then number(out.from, 0, now + Trek.LONG.time) else nil,
-			uid = if type(out.uid) == "string" then out.uid else nil, s = out.s, m = out.m, g = if PetData.TIER[out.g] then out.g else nil,
-		}
 	end
-	clean.Gone = number(t.Gone, 0, 1e9)
-	clean.Ride = { Day = number(ride.Day, -1, 1e9), Got = number(ride.Got, 0, 100) }
 	for key, yes in map(t.Curio) do
 		local a, b = string.match(tostring(key), "^(%d):(%d)$")
 		local w, i = tonumber(a) or 0, tonumber(b) or 0
-		if yes == true and Trek.GOODS[w] and i >= 1 and i <= Trek.CURIOS then
+		if yes == true and w >= 1 and w <= Trek.WORLDS and i >= 1 and i <= Trek.CURIOS then
 			clean.Curio[key] = true
 		else
 			bad = true

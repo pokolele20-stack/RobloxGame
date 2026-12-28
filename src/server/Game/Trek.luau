@@ -1,6 +1,6 @@
 --!strict
--- Походы и стройка лагеря: отправить, встретить, построить, сварить суп, протрубить, сесть на чужую карусель. Правила в Shared/Trek и Shared/Bluff.
--- Время серверное. Повторный запрос ничего не удваивает: поход, ступень и яйцо называются номером, занятое или уже взятое отвечает отказом.
+-- Шар и стройка лагеря: отправить, позвать, сварить суп, протрубить, сесть на чужую карусель. Правила в Shared/Trek и Shared/Bluff.
+-- Время серверное. Повторный запрос ничего не удваивает: шар либо на земле, либо в небе.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -17,7 +17,7 @@ local T = Net.T
 local Trek = {
 	-- Проверки подставляют своё.
 	now = function(): number
-		return os.time()
+		return Places.now()
 	end,
 	roll = function(): number
 		return math.random()
@@ -33,7 +33,7 @@ local eyes: { [number]: Player } = {} -- кто у чьей трубы
 local function owner(plot: number): (Player?, { [string]: number })
 	for _, player in Trek.players() do
 		if player:GetAttribute("Plot") == plot then
-			return player, Rules.read(player:GetAttribute("Camp") :: string?)
+			return player, Rules.built((Rules.read(player:GetAttribute("Camp") :: string?)))
 		end
 	end
 	return nil, {}
@@ -121,12 +121,12 @@ local function pot(host: Player?): (number, number)
 end
 local function eat(player: Player, kind: string, plot: number)
 	local soup, till = pot((owner(plot)))
-	if kind ~= "eat" or till <= Trek.now() or not near(player, plot, "kettle") then
+	if kind ~= "eat" or till <= os.time() or not near(player, plot, "kettle") then
 		return
 	end
 	local way = walk(player, plot, "kettle")
 	Places.set(player, "kettle", "eat", plot, way, way + Bluff.EAT, true)
-	player:SetAttribute("Ate", `{soup}:{Trek.now() + Bluff.ATE}`)
+	player:SetAttribute("Ate", `{soup}:{os.time() + Bluff.ATE}`)
 end
 local function blow(player: Player, kind: string, plot: number)
 	local host, camp = owner(plot)
@@ -147,65 +147,48 @@ local function look(player: Player, kind: string, plot: number)
 end
 
 ---------------------------------------------------------------------------
--- Походы и стройка
+-- Шар и стройка
 ---------------------------------------------------------------------------
 local function ready(player: Player): P.Data?
 	local data = P.get(player)
 	return if data and data.Intro then data else nil
 end
-local function send(player: Player, slot: number, uid: string, world: number, long: boolean): Net.Result
+-- Летят все свободные, сколько влезло. Выбирать нечего.
+local function send(player: Player): Net.Result
 	local data = ready(player)
 	if not data then
 		return Net.fail("NotReady")
 	end
-	local pet = data.Pets[uid]
-	if not pet then
-		return Net.fail("NotOwned")
-	end
-	if world > P.world(data) then
-		return Net.fail("Locked")
-	end
-	if table.find(data.Team, uid) then
-		return Net.fail("InTeam")
-	end
-	local why = Rules.send(data.Trek, slot, uid, pet, world, long, Trek.now())
+	local why = Rules.send(data.Trek, Rules.crew(data.Pets, data.Team), P.world(data), Trek.now())
 	if why then
 		return Net.fail(why)
 	end
+	player:SetAttribute("Down", nil)
 	P.changed(player)
-	local out = data.Trek.Out[slot]
-	return Net.ok({ at = out.at, n = out.n })
+	return Net.ok()
 end
-local function take(player: Player, slot: number): Net.Result
+local function call(player: Player): Net.Result
 	local data = ready(player)
 	if not data then
 		return Net.fail("NotReady")
 	end
-	local why, got = Rules.take(data.Trek, slot, Trek.now(), Trek.roll(), Trek.roll())
+	local sky = (player:GetAttribute("Fly") :: string?) or ""
+	local why, got = Rules.call(data.Trek, Trek.now(), Trek.roll(), Trek.roll())
 	if why or not got then
 		return Net.fail(why or "Empty")
 	end
-	Stats.trek(player, "Trek back", got.n, Zones.list[got.w].id)
-	P.changed(player)
-	return Net.ok(got)
-end
-local function build(player: Player, id: string, stage: number): Net.Result
-	local data = ready(player)
-	if not data then
-		return Net.fail("NotReady")
+	Stats.trek(player, "Balloon back", got.n, Zones.list[got.w].id)
+	for step = got.step + 1, data.Trek.Step do
+		Stats.trek(player, "Built", Rules.ORDER[step].stage, Rules.ORDER[step].id)
 	end
-	local why = Rules.build(data.Trek, id, stage)
-	if why then
-		return Net.fail(why)
-	end
-	Stats.trek(player, "Built", stage, id)
+	player:SetAttribute("Down", Rules.writeDown(data.Trek.Down, got, string.match(sky, "^[^:]*:[^:]*:[^:]*:(.*)$") or ""))
 	P.changed(player)
-	if id == "stove" then
+	if data.Trek.Step > got.step then
 		Pets.fillNests(player)
 	end
-	return Net.ok()
+	return Net.ok(got)
 end
--- Варит хозяин: вещи того мира, из которого последняя ступень котла.
+-- Варит хозяин, даром.
 local function soup(player: Player): Net.Result
 	local data = ready(player)
 	local stage = if data then Rules.level(data.Trek, "kettle") else 0
@@ -213,42 +196,30 @@ local function soup(player: Player): Net.Result
 		return Net.fail("Locked")
 	end
 	local _, till = pot(player)
-	if till > Trek.now() then
+	if till > os.time() then
 		return Net.fail("Busy")
 	end
-	if not Rules.pay(data.Trek, Rules.byId.kettle.world[stage], Rules.SOUP.cost) then
-		return Net.fail("NotEnough")
-	end
-	player:SetAttribute("Soup", `{stage}:{Trek.now() + Rules.SOUP.time}`)
-	P.changed(player)
+	player:SetAttribute("Soup", `{stage}:{os.time() + Rules.SOUP}`)
 	return Net.ok()
 end
--- Кто стоит на памятнике. Первая фигура бесплатно, пока её не выбирали, там вожак упряжки.
+-- Кто стоит на памятнике. Пока не выбирали, там вожак упряжки.
 local function stand(player: Player, uid: string): Net.Result
 	local data = ready(player)
 	local pet = data and data.Pets[uid]
 	if not data or not pet then
 		return Net.fail("NotOwned")
 	end
-	local new = `{pet.s}:{pet.m}` .. (if pet.g then ":" .. pet.g else "")
 	if Rules.level(data.Trek, "stand") == 0 then
 		return Net.fail("Locked")
 	end
-	if data.Trek.Stand == new then
-		return Net.fail("Done")
-	end
-	if data.Trek.Stand and not Rules.pay(data.Trek, 1, Rules.STATUE) then
-		return Net.fail("NotEnough")
-	end
-	data.Trek.Stand = new
+	data.Trek.Stand = `{pet.s}:{pet.m}` .. (if pet.g then ":" .. pet.g else "")
 	P.changed(player)
 	return Net.ok()
 end
 
 function Trek.Init()
-	Net.Handle("Trek.Send", { rate = { burst = 6, perSecond = 2 }, args = { T.integer(1, Rules.SLOTS), T.guid, T.integer(1, #Rules.GOODS), T.boolean }, handler = send })
-	Net.Handle("Trek.Take", { rate = { burst = 6, perSecond = 2 }, args = { T.integer(1, Rules.SLOTS) }, handler = take })
-	Net.Handle("Trek.Build", { rate = { burst = 4, perSecond = 1 }, args = { T.key(Rules.byId), T.integer(1, Rules.STAGES) }, handler = build })
+	Net.Handle("Balloon.Send", { rate = { burst = 4, perSecond = 1 }, args = {}, handler = send })
+	Net.Handle("Balloon.Call", { rate = { burst = 4, perSecond = 1 }, args = {}, handler = call })
 	Net.Handle("Trek.Soup", { rate = { burst = 3, perSecond = 0.5 }, args = {}, handler = soup })
 	Net.Handle("Trek.Stand", { rate = { burst = 4, perSecond = 1 }, args = { T.guid }, handler = stand })
 	Places.add("wheel", { use = sit, gone = off(seats), tick = check })
