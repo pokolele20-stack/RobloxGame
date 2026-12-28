@@ -138,7 +138,7 @@ if what == "camp" or what == "road" then
 	if what == "camp" then -- зверь на ближней дорожке стоял бы в самом объективе
 		for _, m in Rig.root:GetChildren() do if m:IsA("Model") and m:GetAttribute("Skin") then local q = G:PointToObjectSpace(m:GetPivot().Position) if abs(q.X) < 40 and q.Z < -20 and q.Z > -70 then m:Destroy() end end end
 	end
-	if what == "camp" then local d = HIGH * (if one == "now" then 1 else 0) look(V3(4, 25 + d, -46), V3(-1.5, 4 + d, 8), 72) else local d = HIGH * (if one == "now" then 1 else 0) look(V3(46, 50 + d, -128), V3(-3, -4 + d, -22), 60) end
+	if what == "camp" then local d = HIGH * (if one == "now" then 1 else 0) look(V3(2.5, 24 + d, -33.5), V3(-1.8, 2.5 + d, 8), 82) else local d = HIGH * (if one == "now" then 1 else 0) look(V3(-12, 56 + d, -122), V3(-2, -4 + d, -20), 60) end
 	Rig.flush()
 	snap() snap()
 end
