@@ -1,4 +1,4 @@
--- Звери наборов до того, как они попали в игру (src/client/Relic.luau). ARG: десятки 0 бык, 1 кобра; единицы 0 бег с камеры игрока, 1 главный миг сбоку, 2 он же с камеры игрока.
+-- Звери наборов до того, как они попали в игру (src/client/Relic.luau). ARG: десятки 0 бык, 1 кобра; единицы 0 бег с камеры игрока, 1 главный миг сбоку, 2 он же с камеры игрока, 3 стойка, как в лагере: спереди и вокруг к спине.
 local Stretch = mod("Stretch")
 for id, name in { shatter_bull = "Shatter Bull", hoop_cobra = "Hoop Cobra" } do
 	PetData.pets[id] = { id = id, zone = 0, rarity = 4, power = 60, size = 16, en = name, ru = name, bond = true, paid = true }
@@ -22,6 +22,26 @@ if view == 0 then
 		press = { steer = math.sin(i / FPS * 1.1) * 0.75 - s.x * 0.03, jump = i == 150 }
 		frame(1 / FPS)
 		snap()
+	end
+	return tapeOut()
+end
+if view == 3 then
+	wipe(s.d - 50, s.d + 900)
+	local rig = Party.petRig(who, "normal", 20, 60, nil)
+	rig.model.Parent = WS
+	local at = mod("Path").frame(s.d + 400, 0, 0) * CFrame.Angles(0, math.pi, 0)
+	for i = 1, 7 * FPS do
+		hold() s.v, s.d = 0, s.d
+		bare() frame(1 / FPS)
+		mod("Animator").step(rig, 1 / FPS, at, "idle", 0)
+		if i > 2 * FPS then
+			local u = math.clamp((i / FPS - 3.2) / 3, 0, 1)
+			local turn = 0.55 + 2.75 * u * u * (3 - 2 * u)
+			local far = if ARG // 10 == 1 then 44 else 60
+			local eye = at * CFrame.Angles(0, turn, 0) * Vector3.new(0, 14, -far)
+			WS.CurrentCamera.CFrame = CFrame.lookAt(eye, at.Position + Vector3.new(0, if ARG // 10 == 1 then 10 else 12, 0)) WS.CurrentCamera.FieldOfView = 44
+			snap()
+		end
 	end
 	return tapeOut()
 end

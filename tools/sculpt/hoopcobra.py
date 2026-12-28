@@ -58,10 +58,11 @@ for i, (a, L, w) in enumerate(((25, 13.4, 1.4), (48, 13.8, 1.55), (71, 13.2, 1.5
     m.lock(P, w * 1.15, .34, tuple(FW), ['InkL', 'Teal', 'Gold'], f'Veil{HOOD[i]}L', 'hood2', n=7, w0=.5, peak=.62, border=(.55, .82), zig=.16)
     for sg in (1, -1): m.lock([q(.34) + FW * .3 * sg, q(.62) + FW * .34 * sg, q(.93) + d * .2 + FW * .2 * sg], .3, .16, tuple(FW * sg), ['GlowAqua'], f'Veil{HOOD[i]}L', 'hood2', n=5, w0=.35, peak=.6)      # луч восхода вдоль пера
 # солнечный диск за головой: гранёное ядро в золотом ободе, лучи через один
-SC, SR = A(0, -4.0, 22.2), 3.4; pol = lambda r, a, y: SC + A(r * math.cos(a), y, r * math.sin(a)); T12 = [2 * math.pi * i / 12 for i in range(12)]; dk = {'Halo': 1.0}
-m.loft([[pol(SR * .95, a, .38) for a in T12], [pol(SR * .5, a, .62) for a in T12], [SC + A(0, .75, 0)]], ['GlowSun'], [dk] * 3, 'sun', mirror=False); m.loft([[pol(SR * .95, a, -.38) for a in T12[::-1]], [pol(SR * .5, a, -.62) for a in T12[::-1]], [SC - A(0, .75, 0)]], ['GlowSun'], [dk] * 3, 'sun', mirror=False)
-R4 = [[pol(r, a, y) for a in T12] for r, y in ((SR * .84, -.45), (SR * 1.12, -.4), (SR * 1.12, .4), (SR * .84, .45), (SR * .84, -.45))]; m.loft(R4, ['Gold', 'GoldD', 'Gold', 'GoldD'], [dk] * 5, 'sun', mirror=False)
-for i, a in enumerate(T12): o = A(math.cos(a), 0, math.sin(a)); l = 2.0 if i % 2 == 0 else 1.1; m.lock([SC + o * SR * 1.0, SC + o * (SR * 1.1 + l * .5), SC + o * (SR * 1.1 + l)], .62 if i % 2 == 0 else .42, .28, (0, 1, 0), ['Gold' if i % 2 == 0 else 'GlowSun'], 'Halo', 'sun', n=3, w0=.95, peak=.1, mirror=False)
+# Солнце: звезда из лучей от середины, без круга и ободка (круг на затылке читался бы глазом)
+SC = A(0, -4.0, 22.2)
+for i in range(16):
+    a = 2 * math.pi * i / 16; o = A(math.cos(a), 0, math.sin(a)); far, w, h, c = ((6.0, .78, .34, 'Gold'), (4.3, .92, .5, 'GlowSun'), (5.0, .7, .3, 'GoldD'), (4.3, .92, .5, 'GlowSun'))[i % 4]
+    m.lock([SC - o * .3, SC + o * far * .5, SC + o * far], w, h, (0, 1, 0), [c], 'Halo', 'sun', n=4, w0=.34, peak=.5, mirror=False)
 def curve(a, L, s): d = RT * math.sin(math.radians(a)) + UPV * math.cos(math.radians(a)); return HC + d * L * s + FW * (1.9 * s * s - .1 + .4 * s)      # чаша открыта вперёд
 for i, (a, L, w) in enumerate(PET):
     d = RT * math.sin(math.radians(a)) + UPV * math.cos(math.radians(a)); P = [curve(a, L, s) for s in (.08, .45, .8, 1.0)]; bn = f'Hood{HOOD[i]}L'

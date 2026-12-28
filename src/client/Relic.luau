@@ -129,6 +129,15 @@ end
 function Cobra.after(self: any, dt: number, at: CFrame, v: number)
 	local rig, go = self.rig, self.go
 	local nodes, index = rig.nodes, rig.index
+	-- Общая походка мотает корпус целиком: змее оставлена треть, волну даёт она сама. Тело лежит на дороге, звенья кверху почти не гнутся,
+	-- иначе на посадке хвост вставал бы дыбом.
+	local px, py, pz = at:ToObjectSpace(rig.root):ToEulerAnglesYXZ()
+	put(nodes[index.Body], CFrame.fromEulerAnglesYXZ(px, py, pz).Rotation:Inverse() * CFrame.fromEulerAnglesYXZ(px * 0.5, py * 0.35, pz * 0.25))
+	for i = 1, 9 do
+		local node = nodes[index["Spine" .. i]]
+		local x, y, z = (node.rot :: CFrame):ToEulerAnglesYXZ()
+		put(node, CFrame.fromEulerAnglesYXZ(clamp(x, -0.05, 0.05), clamp(y, -0.6, 0.6), clamp(z, -0.05, 0.05)))
+	end
 	if go and go > 0.18 and go < OPEN + 0.46 then
 		local R = self.round
 		local out = R + self.thick
@@ -155,7 +164,7 @@ function Cobra.after(self: any, dt: number, at: CFrame, v: number)
 			local up = (if from then where[from] else rig.root) * node.offset
 			local want = up:Inverse() * goal[i]
 			local k = curled(go, i)
-			local rot = if k >= 1 then want else (if from then node.rot :: CFrame else CFrame.identity):Lerp(want, k) -- корень Beast не поворачивает, прежний поворот на нём остался бы
+			local rot = if k >= 1 then want else (node.rot :: CFrame):Lerp(want, k)
 			put(node, rot)
 			where[i] = up * rot
 		end
@@ -176,6 +185,8 @@ function Cobra.after(self: any, dt: number, at: CFrame, v: number)
 				end
 			end
 		end
+		local tongue = nodes[index.Tongue]
+		put(tongue, CF(0, 0, 0.26 * rig.height * k) * (tongue.rot :: CFrame)) -- язык в пасти, иначе чертил бы под дорогой
 		local dawn, halo = nodes[index.Dawn], nodes[index.Halo]
 		local arc = where[3] * dawn.offset * (dawn.rot :: CFrame)
 		put(halo, (halo.rot :: CFrame):Lerp((arc * halo.offset):Inverse() * hub * ANG(0, pi / 2, 0) * ANG(0, 0, -spin), k))
@@ -189,7 +200,6 @@ function Cobra.after(self: any, dt: number, at: CFrame, v: number)
 		end
 	elseif self.turns then
 		self.turns, self.rolled, self.landed = nil, nil, nil
-		put(nodes[index.Body], CFrame.identity)
 	end
 	-- Зайчики от чешуи: пятна света на дороге у самого тела, не впереди.
 	local h = rig.height
@@ -255,9 +265,9 @@ function Bull.before(self: any, dt: number, v: number)
 	for _, s in SIDES do
 		local q = s[2]
 		e["ManeD" .. s[1]] = { 0.08 * sin(w - 0.4), q * (0.2 + 0.09 * sin(w - 1)), 0 }
-		e["TailB" .. s[1]] = { 0.08 * sin(w - 2.6), 0, -q * (0.3 - 0.3 * cry) + 0.05 * sin(w * 0.7) }
+		e["TailB" .. s[1]] = { 0.08 * sin(w - 2.6), 0, -q * (0.46 - 0.46 * cry) + 0.05 * sin(w * 0.7) }
 		e["TailB" .. s[1] .. "2"] = { 0.12 * sin(w - 3.4), 0, -q * 0.12 }
-		e["TailC" .. s[1]] = { 0.09 * sin(w - 2.9), 0, -q * (0.5 - 0.5 * cry) + 0.05 * sin(w * 0.7 - 0.4) }
+		e["TailC" .. s[1]] = { 0.09 * sin(w - 2.9), 0, -q * (0.8 - 0.8 * cry) + 0.05 * sin(w * 0.7 - 0.4) }
 	end
 	e.Tail = { -0.62 + 0.5 * cry - 0.2 * charge, 0.12 * sin(t * 2.2), 0 }
 	e.TailA = { 0.08 * sin(w - 2.4), 0, 0.05 * sin(w * 0.7) }
