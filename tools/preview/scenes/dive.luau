@@ -92,6 +92,7 @@ if eye == "trace" then
 	return buffer.tostring(Enc:Base64Encode(Enc:CompressBuffer(buffer.fromstring(table.concat(tape, "\n")), Enum.CompressionAlgorithm.Zstd, 12)))
 end
 if from > 0 then go(from) end
+if eye == "film" then for _ = 1, count do go(1 / FPS) snap() end return tapeOut() end -- запись для ролика: SCENE=dive strip.sh
 local n = 0
 local function snap()
 	local g = Guard.rig.root

@@ -2514,7 +2514,28 @@ local function runs()
 	check("итог: сказано, что помешало", till(function() return shows(L.t("why_slow", L.name(PetData.pets[Zones.list[C.sim.zone].guard])), "Over") end, 1), screenNow())
 	tap("итог: лечение куплено сразу", cure(), function() return data.Tread == 2 end)
 	check("итог: второй раз не купить", till(function() return not cure() and shows(L.t("why_done"), "Over") end), screenNow())
-	tap("итог: в лагерь", find(L.t("camp"), C.gui.Over), function() return not sheet() and go() end)
+	-- Окно «Вдвоём»: один раз, закрыть сразу нельзя, начатое не теряется.
+	local function duo(name)
+		return C.gui.Duo:FindFirstChild(name, true)
+	end
+	local learned = data.Settings.g_done
+	data.Settings.g_done, data.Settings.duo = true, nil
+	sync()
+	till(function() return State.data.settings.g_done == true and State.data.settings.duo == nil end, 3)
+	tap("итог: в лагерь", find(L.t("camp"), C.gui.Over), function() return not sheet() and duo("Duo") end)
+	press(duo("Later"))
+	check("вдвоём: сразу не закрыть", duo("Duo") ~= nil, screenNow())
+	local was = duo("Clip").ImageRectOffset
+	check("вдвоём: ролики идут", till(function() return duo("Clip").ImageRectOffset ~= was end, 2))
+	tap("вдвоём: потом", till(function() return find(L.t("duo_later"), C.gui.Duo) end, 6), function() return not duo("Duo") and Hud.free() and data.Settings.duo == true end)
+	check("вдвоём: лагерь снова на экране", till(go))
+	check("вдвоём: второй раз не выходит", not Hud.duo())
+	State.data.settings.duo = nil
+	local went = false
+	Hud.duo(function() went = true end)
+	tap("вдвоём: позвать", till(function() return duo("Call") end), function() return not duo("Duo") and went end)
+	data.Settings.g_done = learned
+	sync()
 	-- Окно покупки не открылось (у Roblox уже висело другое): из сцены поимки есть выход. Заезд начат прямо с дорожки.
 	Hud.goMill()
 	till(C.mod("Mill").playing, 4)
@@ -3871,6 +3892,7 @@ end
 local ok, err = pcall(function()
 	client("Newbie", 101, {})
 	first()
+	data.Settings.duo = true -- окно «Вдвоём» проверяет runs, остальным оно не мешает
 	if HALF == 3 then
 		snow()
 		duel()

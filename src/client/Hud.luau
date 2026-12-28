@@ -1117,6 +1117,10 @@ function Hud.away(dt: number, on: boolean)
 end
 
 Hud.share = nil :: ((far: number) -> number)? -- пассажир чужих саней: на табло его доля
+-- Окно «Вдвоём» после заезда, ставит Duo. go: что начать, когда его закроют. true: окно вышло.
+Hud.duo = function(_go: any?): boolean
+	return false
+end
 Hud.aft = false -- сижу сзади: рывок и прыжок у того, кто рулит
 local bare = false -- короткий наезд камеры посреди заезда: приборы не закрывают ворота, кнопки остаются
 -- start: йети только выпрыгивает, камера ещё не за санями. Приборы и кнопки выезжают после, при поимке пропадают: остаются хранитель и метры.
@@ -1756,10 +1760,13 @@ function Hud.result(result: any, s: any)
 			link:Disconnect()
 		end)
 	end
-Ui.button(f, L.t("camp"), UDim2.new(0, 30, 1, -36), UDim2.fromOffset(190, 76), C.slate, Hud.closeResult, { anchor = V2(0, 1), px = 28 })
+Ui.button(f, L.t("camp"), UDim2.new(0, 30, 1, -36), UDim2.fromOffset(190, 76), C.slate, function()
+		Hud.closeResult()
+		Hud.duo()
+	end, { anchor = V2(0, 1), px = 28 })
 	Ui.button(f, L.t("again"), UDim2.new(1, -30, 1, -34), UDim2.fromOffset(430, 88), C.green, function()
 		Hud.closeResult()
-		if Hud.run_ then
+		if Hud.run_ and not Hud.duo(Hud.run_) then
 			Hud.run_()
 		end
 	end, { anchor = V2(1, 1), px = 42 })
