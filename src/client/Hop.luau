@@ -37,9 +37,9 @@ end
 function Hop.empty(): boolean
 	return now ~= nil and now.kind == "drop"
 end
--- Камера каюра, пока друг летит на хранителя.
-function Hop.back(view: CFrame, fov: number): (CFrame, number)
-	return Fling.back(view, fov)
+-- Насколько хранитель сейчас подпущен к саням каюра сценой (Fling): 0..1.
+function Hop.near(): number
+	return Fling.near()
 end
 -- Каюр оглядывается вслед другу: 0..1.
 function Hop.glance(): number

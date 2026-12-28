@@ -121,9 +121,11 @@ local function aside()
 	elseif table.find(arg, "top") then eye, to, fov = V3(-6, 44, 14), V3(0, 0, 13), 52 else return end
 	cam.CFrame, cam.FieldOfView = CFrame.lookAt(f.home * eye, f.home * to), fov
 end
+local row = if table.find(arg, "laneL") then -1 elseif table.find(arg, "laneR") then 1 elseif table.find(arg, "laneC") then 0 else nil -- каюр держится этой полосы
 local function step(rec)
 	local dt = 1 / FPS
 	clock += dt
+	if row and s then s.lane, s.x, s.vx = row, row * 18, 0 end
 	if hold and s then s.lead = hold if what == "foe" then s.held = 1e9 else s.ghost = 9 end end
 	frame(dt, false)
 	if what ~= "hop" and what ~= "bail" then aside() end
@@ -176,7 +178,7 @@ do
 			end
 		end
 		local at = act.who.root.Position
-		f.p = { list = list, root = { r3(at.X), r3(at.Y), r3(at.Z) }, road = Path3.frame(Path3.START_Z - at.Z, 0).Y, t = clock - act.at, hit = act.hit and clock - act.hit, kind = act.kind, foe = Guard.d, foeX = Guard.x, lead = r3(Guard.lead), real = r3(s.lead), v = r3(s.v), aid = r3(s.aid), head = Guard.rig and { Guard.rig:node("Head").X, Guard.rig:node("Head").Y, Guard.rig:node("Head").Z, Guard.rig.root.Position.X, Guard.rig.root.Position.Z }, cam = { workspace.CurrentCamera.CFrame.X, workspace.CurrentCamera.CFrame.Y, workspace.CurrentCamera.CFrame.Z } }
+		f.p = { list = list, root = { r3(at.X), r3(at.Y), r3(at.Z) }, road = Path3.frame(Path3.START_Z - at.Z, 0).Y, t = clock - act.at, hit = act.hit and clock - act.hit, kind = act.kind, foe = Guard.d, foeX = Guard.x, lead = r3(Guard.lead), real = r3(s.lead), v = r3(s.v), aid = r3(s.aid), head = Guard.rig and { Guard.rig:node("Head").X, Guard.rig:node("Head").Y, Guard.rig:node("Head").Z, Guard.rig.root.Position.X, Guard.rig.root.Position.Z }, fov = workspace.CurrentCamera.FieldOfView, cam = { workspace.CurrentCamera.CFrame:GetComponents() }, sledge = party3() and { party3().frame.X, party3().frame.Y, party3().frame.Z } }
 		local sled = party3()
 		if sled and act.kind == "drop" then f.p.sled = { sled.frame:GetComponents() } f.p.clock, f.p.miss = mod("Bail").clock(), mod("Bail").miss() end -- для bailnum.py
 	end

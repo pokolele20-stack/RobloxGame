@@ -1016,11 +1016,14 @@ local function camera(dt: number, s: Sim.State)
 		end
 	end
 	-- Чем ближе хранитель, тем дальше камера: он входит в кадр сбоку, дорога и сани остаются открыты.
-	local danger = math.clamp((58 - Guard.lead) / 50, 0, 1)
+	local danger, staged = math.clamp((58 - Guard.lead) / 50, 0, 1), Hop.near()
+	danger *= 1 - staged -- друг прыгнул на хранителя: тот рядом только на картинке, сани остаются крупными
 	local clear = math.max(0, Guard.ASIDE - (Guard.x - s.x) * Guard.side) -- хранителю не хватило места сбоку: камера отходит в другую сторону
 	local pos: Spot = { d = -29 - away - danger * 26, x = s.x * (0.62 + danger * 0.38) - Guard.side * clear * danger, y = 24 + tall + danger * 6 + s.y * 0.35 }
 	local look: Spot = { d = 45 - tall * 0.35, x = s.x * 0.5, y = 1 - danger * 1 + s.y * 0.6 }
-	pos.x = Guard.keepOff(pos.d, pos.x)
+	pos.x += (Guard.keepOff(pos.d, pos.x) - pos.x) * (1 - staged)
+	pos.d -= 5 * staged
+	look.x += 9 * Guard.side * staged -- морде нужно место с её стороны, сани чуть отходят в другую
 	local wantFov = 60 + math.clamp((s.v - 60) / 140, 0, 1) * 8 + danger * 14 + (if s.nitro > 0 then 14 elseif s.boost > 0 then 7 else 0)
 	wantFov += Giants.camera(s.d, pos, look, wantFov)
 	-- Горка: в гору камера смотрит на сани и на гребень над ними, над обрывом нависает и открывает обзор, на скате догоняет.
