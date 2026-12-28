@@ -47,10 +47,12 @@ function Steps.go(from: CFrame, to: CFrame, u: number, k: number, stride: number
 		if mine then
 			local p1 = on(clamp(step / n, 0, 1)) * CF(wide * x, 0, 0)
 			local late = if step == 1 then 0.1 else 0 -- с места стопа ещё прижата: первый шаг отрывается дольше
-			local e = ease((w - 0.14 - late) / (0.72 - late)) -- сперва оторвать, потом нести, потом поставить
+			local down = if arc then 0.86 else 1 -- шаги частые: стопа садится раньше, чем оторвётся другая
+			local e = ease((w - 0.14 - late) / (0.72 * down - late)) -- сперва оторвать, потом нести, потом поставить
 			print_ = p0:Lerp(p1, e)
-			up = (1 - (2 * w - 1) ^ 4) * lift
-			tip = 0.35 * sin(pi * w)
+			local air = math.min(w / down, 1)
+			up = (1 - (2 * air - 1) ^ 4) * lift
+			tip = 0.35 * sin(pi * air)
 		end
 		local l = at:PointToObjectSpace(print_.Position)
 		local off = (yaw - yawOf(print_) + pi) % (2 * pi) - pi

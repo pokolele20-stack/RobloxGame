@@ -25,7 +25,7 @@ local four = what == "four" or has("four")
 if four then for i = 2, 4 do local home = ({ 14, -5, -13 })[i - 1] local p, m = guest(i - 1, ({ 0.86, 1.1, 0.95 })[i - 1]) stand(m, Y * CF(home, 0, -33) * A(0, math.pi, 0)) table.insert(list, p) end end
 table.insert(tickers, function() for _, p in list do local one = Place.all[p] if p ~= me and one and one.mark then stand(p.Character, one.shown) end end end)
 local mine = if has("left") then 1 else 2
-local function sit(i, p, at) set(p, "doze", "tickle", i, Rules.walk(i, ((Rules.pick(i).Position - p.Character.HumanoidRootPart.Position) * V3(1, 0, 1)).Magnitude), at) end
+local function sit(i, p, at) set(p, "doze", "tickle", i, Rules.walk(i, p.Character.HumanoidRootPart.Position), at) end
 local ORDER = if mine == 1 then { 1, 2, 3, 4 } else { 2, 4, 1, 3 }
 local function all(at) for i, p in list do sit(ORDER[i], p, at and at - 0.1 * i) end end
 if what == "map" then

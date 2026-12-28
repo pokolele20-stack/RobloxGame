@@ -46,7 +46,7 @@ local function use(player: Player, kind: string, a: number)
 			return
 		end
 		spots[a] = player
-		Places.set(player, "doze", "tickle", a, Rules.walk(a, Places.far(player, Rules.pick(a).Position)))
+		Places.set(player, "doze", "tickle", a, Rules.walk(a, Places.place(player) or Rules.pick(a).Position))
 	elseif kind == "wriggle" and held == player and state.kind == "hold" and now - state.at > Rules.GRAB then
 		level(now, Rules.WRIGGLE, state.rate)
 	end

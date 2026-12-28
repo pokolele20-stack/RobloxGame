@@ -21,18 +21,57 @@ function Doze.spot(i: number): CFrame
 end
 -- Корзина с перьями: к ней подходят, вынимают своё перо и с ним крадутся к пятке. pick: где у неё стоит щекотун, лицом к ней. Внутренние сбоку, ближе к королю, наружные у дороги: уходя к пяткам, никто не проходит сквозь соседа.
 Doze.BASKET = Doze.AT * CF(-0.4, 0, -25)
-function Doze.pick(i: number): CFrame
-	local a = ({ -2.2, 2.2, -0.68, 0.68 })[i] or 0
+local PICKS = {}
+for i, a in { -2.2, 2.2, -0.68, 0.68 } do
 	local at = Doze.BASKET * CF(2.8 * math.sin(a), 0, -2.8 * math.cos(a))
-	return CFrame.lookAt(at.Position, Doze.BASKET.Position)
+	PICKS[i] = CFrame.lookAt(at.Position, Doze.BASKET.Position)
+end
+function Doze.pick(i: number): CFrame
+	return PICKS[i]
 end
 Doze.PICK = 0.95 -- нагнулся, вынул, полюбовался
 Doze.WALK = 1.9 -- короче не бывает
 function Doze.creep(i: number): number -- от корзины до пятки
-	return math.clamp((Doze.spot(i).Position - Doze.pick(i).Position).Magnitude / 3.5, 1.8, 3.3)
+	return math.clamp((Doze.spot(i).Position - Doze.pick(i).Position).Magnitude / 4.1, 1.6, 2.8)
 end
-function Doze.walk(i: number, far: number): number -- far: сколько идти до корзины. Издалека дольше: ноги должны успеть
-	return math.clamp(far / 4.2, 0.8, 3.8) + Doze.PICK + Doze.creep(i)
+-- Корзина и чужие места у неё обходятся плавной дугой: та, что меньше всех заденет. arc: на сколько путь выгнут посередине.
+local FLAT = Vector3.new(1, 0, 1)
+local function crowd(a: Vector3, b: Vector3, arc: Vector3): number -- насколько дуга лезет в чужое
+	local sum = 0.04 * arc.Magnitude
+	for n = 1, 9 do
+		local p = a:Lerp(b, n / 10) + arc * math.sin(math.pi * n / 10)
+		sum += 6 * math.max(0, 2.6 - (p - Doze.BASKET.Position * FLAT).Magnitude)
+		for i = 1, Doze.SPOTS do
+			local q = Doze.pick(i).Position * FLAT
+			if (q - a).Magnitude > 1 and (q - b).Magnitude > 1 then
+				sum += math.max(0, 3.2 - (p - q).Magnitude)
+			end
+			q = Doze.spot(i).Position * FLAT -- и те, кто уже щекочет
+			if (q - b).Magnitude > 1 then
+				sum += math.max(0, 4 - (p - q).Magnitude)
+			end
+		end
+	end
+	return sum
+end
+function Doze.arc(from: Vector3, to: Vector3): Vector3
+	local a, b = from * FLAT, to * FLAT
+	local way, arc = b - a, Vector3.zero
+	if way.Magnitude > 0.5 then
+		local side, least = way.Unit:Cross(Vector3.new(0, 1, 0)), math.huge
+		for n = -12, 12 do
+			local cost = crowd(a, b, side * (0.4 * n))
+			if cost < least then
+				arc, least = side * (0.4 * n), cost
+			end
+		end
+	end
+	return arc
+end
+function Doze.walk(i: number, from: Vector3): number -- сколько идти оттуда до корзины и с пером до пятки. По дуге дальше, ноги должны успеть
+	local to = Doze.pick(i).Position
+	local far = Vector2.new(((to - from) * FLAT).Magnitude, 2.2 * Doze.arc(from, to).Magnitude).Magnitude
+	return math.clamp(far / 4.4, 0.7, 4) + Doze.PICK + Doze.creep(i)
 end
 function Doze.side(i: number): string
 	return if i % 2 == 1 then "L" else "R"

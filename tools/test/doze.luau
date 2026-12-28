@@ -20,7 +20,7 @@ Doze.tell = function(t) text = t end
 local people = {}
 local function person(id)
 	local me = { UserId = id, Name = "P" .. id, Parent = true, attrs = {}, SetAttribute = function(s, k, v) s.attrs[k] = v end, GetAttribute = function(s, k) return s.attrs[k] end }
-	people[me] = { at = Rules.AT * Vector3.new(0, 3, -26), data = { Intro = true } }
+	people[me] = { at = Rules.pick(2) * Vector3.new(0, 3, 0), data = { Intro = true } }
 	return me
 end
 P.get = function(p) return people[p] and people[p].data end
@@ -34,7 +34,7 @@ local function leave(p) calls["Place.Leave"].handler(p) end
 local function kind(p) local m = Marks.read(p.attrs.Place) return m and m.kind, m end
 local function pass(sec) for _ = 1, math.floor(sec * 4 + 0.5) do clock += 0.25 Places.tick() end end
 local function st() return Rules.read(text) end
-local function reset(...) for _, p in { ... } do Places.clear(p) people[p].at = Rules.AT * Vector3.new(0, 3, -26) people[p].d = nil people[p].duel = nil p.attrs.Lake = nil p.Parent = true end dice = {} pass(12) end
+local function reset(...) for _, p in { ... } do Places.clear(p) people[p].at = Rules.pick(2) * Vector3.new(0, 3, 0) people[p].d = nil people[p].duel = nil p.attrs.Lake = nil p.Parent = true end dice = {} pass(12) end
 local a, b, c, d, e = person(1), person(2), person(3), person(4), person(5)
 -- Занять
 use(a, "tickle", 2) check("встал к пятке", kind(a) == "tickle")
@@ -43,7 +43,7 @@ use(b, "tickle", 9) use(b, "tickle", 0) use(b, "sleep", 1) use(b, "wriggle", 0) 
 calls["Place.Use"].handler(b, "nowhere", "tickle", 1) check("незнакомое место не роняет", kind(b) == nil)
 use(a, "tickle", 1) check("второе дело не берётся", select(2, kind(a)).a == 2)
 people[b].at = Rules.AT * Vector3.new(0, 3, -90) use(b, "tickle", 1) check("издалека нельзя", kind(b) == nil)
-people[b].at = Rules.AT * Vector3.new(0, 3, -26)
+people[b].at = Rules.pick(2) * Vector3.new(0, 3, 0)
 b.attrs.Lake = "hand:1" use(b, "tickle", 1) check("с озера нельзя", kind(b) == nil) b.attrs.Lake = nil
 people[b].duel = true use(b, "tickle", 1) check("на дуэли нельзя", kind(b) == nil) people[b].duel = nil
 people[b].data.Intro = false use(b, "tickle", 1) check("во вступлении нельзя", kind(b) == nil) people[b].data.Intro = true

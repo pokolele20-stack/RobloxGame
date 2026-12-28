@@ -49,44 +49,15 @@ local function stroke(i: number, t: number, laugh: number): Vector3
 	return V3(0.2 * sin(t * 2), 0.4 + 0.9 * sin(t * w * 1.4) ^ 3, 0) + low -- тычками
 end
 
--- Корзина и чужие места у неё обходятся плавной дугой: та, что меньше всех заденет. Считается раз на дорогу.
-local FLAT = V3(1, 0, 1)
-local function crowd(a: Vector3, b: Vector3, arc: Vector3): number -- насколько дуга лезет в чужое
-	local sum = 0.04 * arc.Magnitude
-	for n = 1, 9 do
-		local p = a:Lerp(b, n / 10) + arc * math.sin(math.pi * n / 10)
-		sum += 6 * max(0, 2.6 - (p - Rules.BASKET.Position * FLAT).Magnitude)
-		for i = 1, Rules.SPOTS do
-			local q = Rules.pick(i).Position * FLAT
-			if (q - a).Magnitude > 1 and (q - b).Magnitude > 1 then
-				sum += max(0, 3.2 - (p - q).Magnitude)
-			end
-			q = Rules.spot(i).Position * FLAT -- и те, кто уже щекочет
-			if (q - b).Magnitude > 1 then
-				sum += max(0, 4 - (p - q).Magnitude)
-			end
-		end
-	end
-	return sum
-end
+-- Дуга считается раз на дорогу.
 local arcs: { [string]: { from: Vector3, arc: Vector3 } } = {}
 local function around(key: string, from: CFrame, to: CFrame): Vector3
-	local a, b = from.Position * FLAT, to.Position * FLAT
 	local old = arcs[key]
-	if old and (old.from - a).Magnitude < 0.05 then
+	if old and (old.from - from.Position).Magnitude < 0.05 then
 		return old.arc
 	end
-	local way, arc = b - a, Vector3.zero
-	if way.Magnitude > 0.5 then
-		local side, least = way.Unit:Cross(V3(0, 1, 0)), math.huge
-		for n = -12, 12 do
-			local cost = crowd(a, b, side * (0.4 * n))
-			if cost < least then
-				arc, least = side * (0.4 * n), cost
-			end
-		end
-	end
-	arcs[key] = { from = a, arc = arc }
+	local arc = Rules.arc(from.Position, to.Position)
+	arcs[key] = { from = from.Position, arc = arc }
 	return arc
 end
 -- Где торчит перо i, пока его не взяли: каждое наклонено наружу, к своему щекотуну.
@@ -111,7 +82,7 @@ local function sneak(i: number, start: CFrame, goal: CFrame, t: number, k: numbe
 	end
 	local e = t - come
 	if e < 0 then
-		local w = Steps.go(start, pick, 1 - (1 - clamp((t - 0.04) / max(come - 0.2, 0.1), 0, 1)) ^ 1.3, k, 1.8 * k, 0.45, 0.42 * k, 0.25, nil, nil, around("come" .. i, start, pick))
+		local w = Steps.go(start, pick, 1 - (1 - clamp((t - 0.04) / max(come - 0.2, 0.1), 0, 1)) ^ 1.15, k, 1.8 * k, 0.45, 0.42 * k, 0.25, nil, nil, around("come" .. i, start, pick))
 		local s = of({ hip = V3(0.08 * w.sway, -0.14 + 0.1 * w.bob, 0), lean = V3(0.25, 0, 0.06 * w.sway), back = V3(0.12, 0.12 * w.sway, 0), look = V3(0, -0.15, 0), lf = w.lf, rf = w.rf, lt = w.lt, rt = w.rt })
 		local swing = V3(0, 0, 0.55 * w.sway)
 		arms(s, V3(0.6, -1.1, -0.5) + swing, V3(0.6, -1.1, -0.5) - swing)
