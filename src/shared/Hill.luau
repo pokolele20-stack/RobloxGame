@@ -4,7 +4,7 @@
 local Hill = {}
 local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local clamp, sin, pi, sqrt, max = math.clamp, math.sin, math.pi, math.sqrt, math.max
-Hill.AT = CFrame.lookAt(V3(301, 0, 172), V3(301 - 0.933, 0, 172 + 0.36))
+Hill.AT = CFrame.lookAt(V3(301, 0, 181), V3(301 - 0.933, 0, 181 + 0.36))
 Hill.TOP, Hill.BACK, Hill.FOOT, Hill.LIP, Hill.HALF = 24, 27, 68, 84, 17
 Hill.SEATS, Hill.GAP = 5, 4.7
 Hill.FRONT = -2.6 -- где стоит первая ватрушка

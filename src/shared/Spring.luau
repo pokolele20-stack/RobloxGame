@@ -4,7 +4,7 @@
 local Spring = {}
 local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local clamp, sin, exp, max, pi = math.clamp, math.sin, math.exp, math.max, math.pi
-Spring.AT = CFrame.lookAt(V3(262, 0, 40), V3(0, 0, 66))
+Spring.AT = CFrame.lookAt(V3(300, 0, 40), V3(0, 0, 66))
 Spring.WATER = 2.0 -- верх воды
 Spring.RIM = 2.35 -- верх камней
 Spring.FLOOR = 0.1

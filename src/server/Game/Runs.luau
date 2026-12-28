@@ -13,6 +13,7 @@ local Eggs = require(Shared.Eggs)
 local PetData = require(Shared.PetData)
 local Weather = require(Shared.Weather)
 local Zones = require(Shared.Zones)
+local Trek = require(Shared.Trek)
 local Sim = require(Shared.Sim)
 local Lesson = require(Shared.Lesson)
 local Tape = require(Shared.Tape)
@@ -516,11 +517,12 @@ local function settle(player: Player, run: Run): Net.Result
 	end
 	Quests.report(player, "distance", math.min(trip, math.floor(own.trip)))
 	Quests.report(player, "pickup", own.coins)
+	local good = if s.caught or s.done then Trek.ride(data.Trek, Zones.indexAt(distance), math.floor(os.time() / 86400)) else nil -- вещь для стройки
 	Quests.report(player, "near", own.near)
 	Quests.report(player, "smash", own.smash)
 	Quests.report(player, "combo", own.combo)
 	Pets.fillNests(player)
-	return Net.ok({ coins = earned, eggs = kept, lost = lost, distance = distance, trip = trip, best = best, gate = if s.done then s.zone + 1 else nil, wild = caught, lost_pet = escaped[player] })
+	return Net.ok({ coins = earned, eggs = kept, lost = lost, distance = distance, trip = trip, best = best, gate = if s.done then s.zone + 1 else nil, wild = caught, lost_pet = escaped[player], good = good })
 end
 
 -- Заезд оборвался: игрок вышел или начал новый. Засчитано всё, что сервер успел проиграть; первая погоня просто начнётся заново.

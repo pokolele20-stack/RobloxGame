@@ -7,6 +7,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared.Balance)
 local PetData = require(Shared.PetData)
 local Eggs = require(Shared.Eggs)
+local Trek = require(Shared.Trek)
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
 local Push = require(script.Parent.Push)
 local LF = ServerScriptService:WaitForChild("LihFolk")
@@ -39,6 +40,13 @@ function Pets.fillNests(player: Player)
 			-- Самое первое яйцо открывается за 5 секунд.
 			local seconds = if data.Hatched == 0 and #data.Nests == 0 then 5 else Eggs.eggs[id].seconds
 			table.insert(data.Nests, { egg = id, at = os.time() + seconds })
+		end
+	end
+	-- Кому не хватило гнезда, те садятся на печь.
+	local seats = Trek.STOVE[Trek.level(data.Trek, "stove")] or 0
+	for i = #Eggs.order, 1, -1 do
+		while #data.Trek.Eggs < seats and Inventory.RemoveStack(player, Eggs.order[i], 1) do
+			table.insert(data.Trek.Eggs, { egg = Eggs.order[i], at = os.time() + Trek.STOVE_TIME })
 		end
 	end
 	P.changed(player)
@@ -127,8 +135,9 @@ function Pets.hatching(player: Player): boolean
 end
 
 -- Открывает гнездо. Таймер уже проверен вызывающим.
-local function hatch(player: Player, data: P.Data, slot: number): any
-	local nest = data.Nests[slot]
+local function hatch(player: Player, data: P.Data, slot: number, from: { { egg: string, at: number } }?): any
+	local nests = from or data.Nests
+	local nest = nests[slot]
 	local egg = Eggs.eggs[nest.egg]
 	-- Счётчик удачи поднимает нижнюю планку редкости. Самое первое яйцо всегда редкое.
 	local least = if data.Hatched == 0 then 2 else 0
@@ -150,7 +159,7 @@ local function hatch(player: Player, data: P.Data, slot: number): any
 			end
 		end
 	end
-	table.remove(data.Nests, slot)
+	table.remove(nests, slot)
 	data.Hatched += 1
 	opened[player] = os.clock()
 	local uid, isNew = Pets.give(player, data, species, mutation, nil, tier)
@@ -225,6 +234,21 @@ function Pets.Init()
 				return Net.fail("TooEarly")
 			end
 			return Net.ok(hatch(player, data, slot))
+		end,
+	})
+	Net.Handle("Stove.Open", {
+		rate = { burst = 6, perSecond = 3 },
+		args = { T.integer(1, 4) },
+		handler = function(player: Player, slot: number)
+			local data = P.get(player)
+			local egg = data and data.Trek.Eggs[slot]
+			if not data or not egg then
+				return Net.fail("Empty")
+			end
+			if egg.at > os.time() + 1 then
+				return Net.fail("TooEarly")
+			end
+			return Net.ok(hatch(player, data, slot, data.Trek.Eggs))
 		end,
 	})
 	Net.Handle("Nest.Skip", {

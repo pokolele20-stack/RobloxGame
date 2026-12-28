@@ -46,6 +46,17 @@ Stats.ROAD = {
 	{ "Reached the Crystals", function(data)
 		return data.Best >= Zones.list[3].start
 	end },
+	{ "First trek", function(data)
+		return data.Trek.Gone >= 1
+	end },
+	{ "First building", function(data)
+		for id, stage in data.Trek.Built do
+			if stage > (if id == "trail" then 1 else 0) then
+				return true
+			end
+		end
+		return false
+	end },
 } :: { { any } }
 
 -- Событие не дошло: игре это не мешает.
@@ -68,6 +79,11 @@ end
 
 function Stats.ride(player: Player, meters: number, from: number)
 	log("LogCustomEvent", player, "Race distance", meters, { [Enum.AnalyticsCustomFieldKeys.CustomField01.Name] = "World " .. from })
+end
+
+-- Поход вернулся или построена ступень: сколько и что.
+function Stats.trek(player: Player, what: string, value: number, field: string)
+	log("LogCustomEvent", player, what, value, { [Enum.AnalyticsCustomFieldKeys.CustomField01.Name] = field })
 end
 
 return Stats

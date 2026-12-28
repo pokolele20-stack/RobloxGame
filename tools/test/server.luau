@@ -48,7 +48,7 @@ Leaderboard.Init(Config.Leaderboard)
 require(LF.Codes).Init(Secrets.Codes)
 local Eggs, PetData, Sleds, Steps = require(RS.Shared.Eggs), require(RS.Shared.PetData), require(RS.Shared.Balance).sledList, require(RS.Shared.Journey)
 require(LF.DailyRewards).Init(Config.Daily)
-for _, n in { "Profile", "DailyQuests", "Pets", "Runs", "Progress", "Drill", "Mill", "Duels", "Snow", "Events", "Store", "Journey", "Merchant", "Admin" } do require(G[n]).Init() end
+for _, n in { "Profile", "DailyQuests", "Pets", "Runs", "Progress", "Drill", "Mill", "Duels", "Snow", "Events", "Store", "Journey", "Merchant", "Admin", "Places", "Trek" } do require(G[n]).Init() end
 
 local P, Balance, Track = require(G.Profile), require(RS.Shared.Balance), require(RS.Shared.Track)
 local player = Instance.new("Folder")
@@ -1319,6 +1319,129 @@ do -- админ: чужому отказ на всё, админу каждая
 	weeks = 0 Leaderboard.Add(player, "Week", 5) Leaderboard.Add(target, "Week", 7)
 	check("рекорды админа в таблицу не идут", weeks == 7, weeks)
 	people[target] = nil
+end
+-- Походы и стройка лагеря
+do
+	local Rules, Bluff, Camp, Places, Save = require(RS.Shared.Trek), require(RS.Shared.Bluff), require(G.Trek), require(G.Places), require(G.Save)
+	local now, roll = os.time(), 0.99
+	Camp.now = function() return now end
+	Camp.roll = function() return roll end
+	local t = Rules.default() data.Trek = t data.Intro = true
+	data.World, data.Speed = 3, math.max(data.Speed, 1)
+	local team = data.Team
+	local walkers = {} for i, s in { "frost_jerboa", "leaf_pangolin", "snow_markhor" } do walkers[i] = P.addPet(data, s, "normal", 10) end
+	local a, b, c = walkers[1], walkers[2], walkers[3]
+	local open = P.world(data)
+	P.changed(player)
+	check("поход: чужого питомца не послать", call("Trek.Send", 1, "00000000-0000-0000-0000-000000000000", 1, false).code == "NotOwned")
+	check("поход: из упряжки не послать", call("Trek.Send", 1, team[1], 1, false).code == "InTeam")
+	check("поход: закрытый мир", open == 8 or call("Trek.Send", 1, a, open + 1, false).code == "Locked", open)
+	check("поход: второго места ещё нет", call("Trek.Send", 2, a, 1, false).code == "Locked")
+	check("поход: кривые числа", call("Trek.Send", 0, a, 1, false).code == "BadArg1" and call("Trek.Send", 1, a, 9, false).code == "BadArg3" and call("Trek.Send", 1, a, 1, 1).code == "BadArg4")
+	local r = call("Trek.Send", 1, a, 1, false)
+	check("первый поход: четыре минуты и полный рюкзак", r.ok and r.data.at == now + Rules.FIRST and r.data.n == 14, r.code)
+	check("поход: то же место второй раз занято", call("Trek.Send", 1, b, 1, false).code == "Busy" and t.Gone == 1)
+	check("поход: соседи видят, кто в пути", string.find(player:GetAttribute("Out") or "", "1:frost_jerboa:normal:", 1, true) == 1, player:GetAttribute("Out"))
+	check("поход: рано не взять", call("Trek.Take", 1).code == "TooEarly" and t.Goods[1] == 0)
+	now += Rules.FIRST
+	r = call("Trek.Take", 1)
+	check("поход: добыча взята", r.ok and r.data.w == 1 and t.Goods[1] == 14 and player:GetAttribute("Out") == "", r.code)
+	check("поход: повторно не взять", call("Trek.Take", 1).code == "Empty" and t.Goods[1] == 14)
+	check("стройка: не хватает", call("Trek.Build", "stove", 1).code == "NotEnough" and Rules.level(t, "stove") == 0)
+	check("стройка: через ступень нельзя", call("Trek.Build", "kettle", 2).code == "Done" and call("Trek.Build", "castle", 1).code == "BadArg1")
+	check("стройка: котёл", call("Trek.Build", "kettle", 1).ok and t.Goods[1] == 4 and Rules.level(t, "kettle") == 1 and Rules.read(player:GetAttribute("Camp")).kettle == 1, player:GetAttribute("Camp"))
+	t.Goods[1] = 100
+	check("стройка: повторный запрос ничего не купил", call("Trek.Build", "kettle", 1).code == "Done" and t.Goods[1] == 100)
+	t.Goods[2] = 100
+	check("тропа: места растут", call("Trek.Build", "trail", 2).ok and call("Trek.Send", 2, b, 2, true).ok and t.Out[2].n == 14 and t.Out[2].at == now + 8 * 3600, t.Out[2].n)
+	check("час приносит три", call("Trek.Send", 1, a, 2, false).ok and t.Out[1].n == 3 and t.Out[1].at == now + 3600, t.Out[1].n)
+	check("один питомец в двух походах не бывает", call("Trek.Send", 1, b, 1, false).code == "Busy")
+	check("в пути во дворе не гуляет", not string.find(P.home(data), "leaf_pangolin", 1, true) or P.home(data) ~= "", P.home(data))
+	if #team >= P.teamSlots(player, data) then table.remove(team) end
+	check("позвали в упряжку: вернулся пустым", call("Team.Toggle", b).ok and t.Out[2].at == 0 and t.Goods[2] == 90 and call("Trek.Take", 2).code == "Empty", t.Goods[2])
+	now += 3600
+	call("Pets.Delete", { a }) t.Out[1].at = now
+	check("пришёл и исчез: добыча цела", data.Pets[a] == nil and call("Trek.Take", 1).ok and t.Goods[2] == 93, t.Goods[2])
+	-- Диковинки: к седьмому походу в мир наверняка, все разные
+	local late = 0 t.Miss[1] = 0
+	for k = 1, 21 do
+		t.Out[1] = { w = 1, at = now, n = 3, uid = c, s = "snow_markhor", m = "normal" }
+		roll = 0.99 local got = call("Trek.Take", 1)
+		if got.ok and got.data.curio then late += 1 if k % 7 ~= 0 then late += 100 end end
+	end
+	check("диковинки: каждый седьмой поход и без повторов", late == 3 and Rules.curios(t) == 3, late)
+	roll = 0
+	t.Out[1] = { w = 1, at = now, n = 3, uid = c, s = "snow_markhor", m = "normal" }
+	check("диковинки мира кончились", call("Trek.Take", 1).data.curio == nil)
+	-- Заезд: одна вещь своего мира, четыре в день
+	t.Goods[3] = 0
+	local rides = 0 for _ = 1, 9 do if Rules.ride(t, 3, 500) then rides += 1 end end
+	check("заезды: четыре вещи в день", rides == 4 and t.Goods[3] == 4 and Rules.ride(t, 3, 501) == 3, rides)
+	-- Печь: лишнее яйцо, свой срок, открывается один раз
+	data.Nests = {} for i = 1, 12 do data.Nests[i] = { egg = "egg_snow", at = now + 9e5 } end
+	Inventory.Add(player, "egg_snow", 5)
+	local eggs = Inventory.Count(player, "egg_snow")
+	t.Goods[2], t.Goods[4] = 100, 100
+	check("печь: построена и взяла одно яйцо", call("Trek.Build", "stove", 1).ok and #t.Eggs == 1 and t.Eggs[1].at >= os.time() + 8 * 3600 - 5, eggs)
+	check("печь: вторая ступень берёт второе", call("Trek.Build", "stove", 2).ok and #t.Eggs == 2 and #string.split(player:GetAttribute("Stove"), ",") == 2)
+	check("печь: рано не открыть", call("Stove.Open", 1).code == "TooEarly")
+	table.remove(t.Eggs, 2) t.Eggs[1].at = os.time()
+	local pets = P.petCount(data)
+	r = call("Stove.Open", 1)
+	check("печь: вылупился", r.ok and P.petCount(data) == pets + 1, r.code)
+	-- Суп и памятник
+	t.Goods[1] = 100
+	check("суп: сварен, второй раз не варится", call("Trek.Soup").ok and t.Goods[1] == 96 and call("Trek.Soup").code == "Busy" and t.Goods[1] == 96, t.Goods[1])
+	check("памятник: сначала постройка", call("Trek.Stand", c).code == "Locked")
+	call("Trek.Build", "stand", 1)
+	check("памятник: первая фигура бесплатно", call("Trek.Stand", c).ok and t.Goods[1] == 86 and player:GetAttribute("Stand") == "snow_markhor:normal", t.Goods[1])
+	check("памятник: та же фигура денег не берёт", call("Trek.Stand", c).code == "Done" and t.Goods[1] == 86)
+	check("памятник: новая фигура стоит льда", call("Trek.Stand", b).ok and t.Goods[1] == 56, t.Goods[1])
+	-- Карусель, рог, труба, миска: садится любой, стоя рядом
+	local guest = Instance.new("Folder") guest.Name = "Guest" guest.Parent = workspace
+	player.Parent = workspace
+	local spots, clockwas, freewas = {}, Places.now, Places.free
+	local time = 1000
+	Places.now = function() return time end
+	Places.free = function() return true end
+	Places.place = function(p) return spots[p] end
+	Camp.players = function() return { player } end
+	player:SetAttribute("Plot", 4)
+	t.Goods = { 500, 500, 500, 500, 500, 500, 500, 500 }
+	Places.use(guest, "wheel", "sit", 4)
+	check("карусель: пока не построена, не сесть", guest:GetAttribute("Place") == nil)
+	call("Trek.Build", "wheel", 1) call("Trek.Build", "horn", 1) call("Trek.Build", "scope", 1)
+	spots[guest] = Vector3.new(0, 0, 0) Places.use(guest, "wheel", "sit", 4)
+	check("карусель: издалека не сесть", guest:GetAttribute("Place") == nil)
+	spots[guest], spots[player] = Bluff.at(4, "wheel").Position + Vector3.new(9, 3, 0), Bluff.at(4, "wheel").Position + Vector3.new(-9, 3, 0)
+	Places.use(guest, "wheel", "sit", 4) Places.use(player, "wheel", "sit", 4)
+	check("карусель: гость и хозяин сели и поехали", Places.busy[guest] and Places.busy[player] and Places.busy[guest].a ~= Places.busy[player].a and Bluff.readSpin(player:GetAttribute("Spin")).to > 0, player:GetAttribute("Spin"))
+	time += 10 Places.leave(guest)
+	check("карусель: один сошёл, крутится", guest:GetAttribute("Place") == nil and Bluff.readSpin(player:GetAttribute("Spin")).to > 0)
+	Places.leave(player)
+	local spin = Bluff.readSpin(player:GetAttribute("Spin"))
+	local turn, speed = Bluff.turn(spin, time + 60)
+	local before = Bluff.turn(spin, time)
+	check("карусель: пустая остановилась плавно", spin.to == 0 and speed == 0 and math.abs(before - spin.turn) < 1e-3 and turn > 0, turn)
+	spots[guest] = Bluff.at(4, "horn").Position + Vector3.new(0, 3, 0) Places.use(guest, "horn", "blow", 4)
+	local blew = Places.busy[guest] ~= nil Places.clear(guest) Places.use(guest, "horn", "blow", 4)
+	check("рог: протрубил и ждёт", blew and Places.busy[guest] == nil)
+	spots[guest] = Bluff.at(4, "kettle").Position + Vector3.new(0, 3, 0) Places.use(guest, "kettle", "eat", 4)
+	check("суп: гость съел миску", Places.busy[guest] ~= nil and guest:GetAttribute("Ate") == `1:{now + 600}`, guest:GetAttribute("Ate")) Places.clear(guest)
+	spots[guest], spots[player] = Bluff.at(4, "scope").Position + Vector3.new(0, 3, 0), Bluff.at(4, "scope").Position + Vector3.new(0, 3, 0)
+	Places.use(guest, "scope", "look", 4) Places.use(player, "scope", "look", 4)
+	check("труба: смотрит один", Places.busy[guest] ~= nil and Places.busy[player] == nil)
+	Camp.players = function() return {} end Places.tick()
+	check("хозяин ушёл: у трубы никого", Places.busy[guest] == nil)
+	-- Сохранение: своё проходит без правок, испорченное чинится
+	data.Nests = {} Save.check(profile.Data)
+	check("сохранение: поле целое", #Save.check(profile.Data) == 0, table.concat(Save.check(profile.Data), ","))
+	data.Trek = { Goods = { -5, 1 / 0, "x" }, Built = { stove = 99, castle = 3 }, Out = { { w = 40, at = 1e18, uid = "u", s = "нет", m = "normal" } }, Curio = { ["1:1"] = true, ["9:9"] = true }, Eggs = { { egg = "нет", at = 1 } }, Stand = "zzz:normal" }
+	local said = Save.check(profile.Data) t = data.Trek
+	check("сохранение: испорченное починено", table.find(said, "Trek") and t.Goods[1] == 0 and t.Goods[2] == 0 and #t.Goods == 8 and t.Built.stove == 3 and t.Built.castle == nil and t.Built.trail == 1 and #t.Out == 3 and t.Out[1].at == 0 and Rules.curios(t) == 1 and #t.Eggs == 0 and t.Stand == nil)
+	check("сохранение: второй раз чинить нечего", #Save.check(profile.Data) == 0)
+	Places.now, Places.free = clockwas, freewas
+	guest:Destroy() data.Trek = Rules.default()
 end
 table.insert(log, 1, fails == 0 and "ВСЁ ПРОШЛО" or ("ОШИБОК: " .. fails))
 return table.concat(log, "\n")

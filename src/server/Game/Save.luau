@@ -10,6 +10,7 @@ local Eggs = require(Shared.Eggs)
 local QuestPool = require(Shared.QuestPool)
 local Zones = require(Shared.Zones)
 local Lesson = require(Shared.Lesson)
+local Trek = require(Shared.Trek)
 local Config = require(ReplicatedStorage:WaitForChild("LihFolkConfig")) :: any
 local P = require(script.Parent.Profile)
 
@@ -162,6 +163,13 @@ function Save.check(all: { [string]: any }): { string }
 		end
 	end
 	data.Nests, unknown.Nests = nests, if #aside > 0 then aside else nil
+	local trek, mended = Trek.fix(data.Trek, os.time(), function(id)
+		return Eggs.eggs[id] ~= nil
+	end)
+	data.Trek = trek
+	if mended then
+		table.insert(fixed, "Trek")
+	end
 	-- Дорожка новой версии: пока крутится лучшая из знакомых.
 	local last = #Balance.treadmills
 	unknown.Tread = math.max(unknown.Tread or 0, data.Tread)
