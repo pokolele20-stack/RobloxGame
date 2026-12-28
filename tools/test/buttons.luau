@@ -4180,6 +4180,33 @@ local function mates_()
 	tap("друзья: первым в ряду друг", till(function() return on("Duel", "Mate1") end), function() return heard(friend, "Duel.Invite") end)
 	says(friend, "Duel.Answer", false, 1)
 	check("друзья: отказ виден, полоска ушла", till(function() return shows(L.t("duel_refused", "Friend"), "Pops") and not on("Call", "Stop") end), screenNow())
+	-- Втроём: второй зов с полоски, первый согласился и ждёт, передумал.
+	ahead += 700
+	task.wait(1)
+	friend.heard, other.heard = {}, {}
+	press(friendly("Camp")())
+	press(till(function() return on("Duel", "Mate1") end))
+	tap("втроём: позвать ещё одного", till(function() return on("Call", "More") end), function() return on("Duel", "Mate1") and not on("Duel", "Mate2") end)
+	tap("втроём: остался только второй", on("Duel", "Mate1"), function() return heard(other, "Duel.Invite") and on("Call", "Stop") and not on("Call", "More") end)
+	says(friend, "Duel.Answer", true, 1)
+	check("втроём: первый ждёт второго", till(function() return heard(friend, "Together.Wait") end) and not RunView.active)
+	tap("втроём: передумал, отпустил обоих", on("Call", "Stop"), function() return heard(friend, "Duel.Off") and heard(other, "Duel.Off") and not on("Call", "Stop") end)
+	-- Друг зовёт двоих, другой успел раньше: я на ватрушке.
+	ahead += 700
+	friend.heard, other.heard = {}, {}
+	says(friend, "Duel.Ask", player.UserId, 1, true)
+	says(friend, "Duel.Ask", 105, 1, true)
+	says(other, "Duel.Answer", true, 1)
+	press(till(function() return on("Call", "Yes") end, 5))
+	check("втроём: я на ватрушке", till(function() return RunView.active and C.mod("Tube").on() end, 6) and heard(friend, "Pair.Start") and heard(other, "Pair.Start"), screenNow())
+	says(friend, "Pair.Ready") says(other, "Pair.Ready")
+	check("втроём: поехали", till(function() return heard(friend, "Pair.Go") and heard(other, "Pair.Go") end, 10))
+	says(friend, "Pair.Leave")
+	server.require(G.Runs).leave(friend)
+	check("втроём: заезд кончился, я в лагере", till(function() return not RunView.active and not C.mod("Tube").on() end, 8), screenNow())
+	task.wait(1)
+	C.mod("DuelHud").closeCard()
+	friend.heard, other.heard = {}, {}
 	-- Я сам пришёл по приглашению друга: стою рядом, карточка от него без нажатий.
 	ahead += 700
 	friend:SetAttribute("Plot", 4)

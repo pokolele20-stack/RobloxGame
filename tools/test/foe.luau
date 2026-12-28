@@ -30,13 +30,13 @@ local function ride(seed, home, fps, lag, how, lose, speed, fast, learn)
 		Tape.ride(mine, short, eaten, function(s, events)
 			-- Каюр смотрит назад с END - 0,55 до END + 1,6 и ещё секунду привыкает к дороге: всё это время под полозьями пусто.
 			local g = s.foe
-			if g and how ~= "none" and how ~= "blind" and g.t > Foe.END - 0.6 and g.t < Foe.END + 2.65 and s.nitro <= 0 then -- на рывке препятствия проходят насквозь, а одного рывка пустой дороги хватает с запасом
+			if g and not g.rush and how ~= "none" and how ~= "blind" and g.t > Foe.END - 0.6 and g.t < Foe.END + 2.65 and s.nitro <= 0 then -- на рывке препятствия проходят насквозь, а одного рывка пустой дороги хватает с запасом
 				for _, it in Track.chunk(seed, math.floor(s.d / Track.CHUNK), false, s.stop) do
 					if HARD[it.kind] and not s.taken[it.id] and it.d > s.d - 3 and it.d < s.d + s.v / 30 + 3 then out.dirty += 1 end
 				end
 				out.seen = math.max(out.seen or 0, g.t - Foe.END)
 			end
-			if s.foe and s.lesson then out.dirty += 1 end
+			if s.foe and not s.foe.rush and s.lesson then out.dirty += 1 end
 			for _, e in events do
 				if e.kind == "lesson" then out.lessons += 1 end
 				if e.kind == "foe" then
@@ -53,7 +53,7 @@ local function ride(seed, home, fps, lag, how, lose, speed, fast, learn)
 				elseif e.kind == "foe_back" then out.back += 1 table.insert(mineEnd, e.value)
 				elseif e.kind == "foe_miss" then out.miss += 1 table.insert(mineEnd, 0)
 				elseif e.kind == "crash" and e.item.model == "foe" then out.crash += 1 end
-				if (e.kind == "giant" or e.kind == "wild") and s.foe then out.dirty += 1 end
+				if (e.kind == "giant" or e.kind == "wild") and s.foe and not s.foe.rush then out.dirty += 1 end
 			end
 		end)
 		if Tape.full(reel, true) then
@@ -65,7 +65,7 @@ local function ride(seed, home, fps, lag, how, lose, speed, fast, learn)
 		end
 		PT.step(view, his, dt, function(s, events) for _, e in events do if e.kind == "foe_back" then table.insert(hisEnd, e.value) elseif e.kind == "foe_miss" then table.insert(hisEnd, 0) end end end)
 		local f = his.foe
-		if f and f.id ~= pressed and how ~= "none" and how ~= "blind" and f.t >= Foe.HIT - Foe.SWING + (if how == "side" then 0.14 else 0) then
+		if f and not f.rush and f.id ~= pressed and how ~= "none" and how ~= "blind" and f.t >= Foe.HIT - Foe.SWING + (if how == "side" then 0.14 else 0) then
 			pressed = f.id
 			local kind = Foe.judge(f.t)
 			if not kind then out.wrong += 1 end
@@ -94,7 +94,7 @@ for home = 1, 8 do
 		assert(r.foes == 0 or r.back >= r.foes - 1 and r.miss == 0 and r.late == 0 and r.wrong == 0, `мир {home} зерно {seed}: отбил {r.back} из {r.foes}, мимо {r.miss}, опоздало {r.late}, разошлись {r.wrong}`)
 	end
 	print("мир", home, "глыб за 200 с:", math.floor(n / 6 * 10) / 10)
-	assert(n >= 6 * 2, "глыб слишком мало")
+	assert(n >= 6 * 1.5, "глыб слишком мало") -- через одну идёт бросок хранителя
 end
 for home = 1, 8 do
 	for _, speed in { 0, 400, 1e6, 1e12 } do

@@ -158,21 +158,22 @@ end
 
 -- Полоска о друге на месте вызова: лицо, имя и что с ним. wait: столько ждём ответа, stop: передумал, more: позвать ещё одного.
 function DH.strip(id: number, name: string, word: string, wait: number?, stop: (() -> ())?, more: (() -> ())?)
+	local cut = if more then 80 else 0 -- со второй кнопкой строка короче: справа на экране задания
 	DH.closeStrip()
-	local f = Ui.panel(calls, UDim2.new(0.5, 0, 0, 2), UDim2.fromOffset((if stop then 560 else 480) + (if more then 104 else 0), 118), C.blue, V2(0.5, 0), "card")
+	local f = Ui.panel(calls, UDim2.new(0.5, 0, 0, 2), UDim2.fromOffset((if stop then 560 else 480) + (if more then 104 else 0) - cut, 118), C.blue, V2(0.5, 0), "card")
 	f.Name, f.Active = "Strip", true
 	strip = f
 	local k = grow(f)
 	DH.face(f, id, UDim2.fromOffset(62, 54), 88, C.yellow)
-	Ui.text(f, name, UDim2.fromOffset(120, 12), UDim2.fromOffset(340 - (if stop then 20 else 0), 38), Ui.fitpx(name, 310, 31, true), { align = LEFT, raw = true })
-	Ui.text(f, L.t(word), UDim2.fromOffset(120, 48), UDim2.fromOffset(330, 28), Ui.fitpx(L.t(word), 322, 23, true), { align = LEFT })
+	Ui.text(f, name, UDim2.fromOffset(120, 12), UDim2.fromOffset(340 - (if stop then 20 else 0) - cut, 38), Ui.fitpx(name, 310 - cut, 31, true), { align = LEFT, raw = true })
+	Ui.text(f, L.t(word), UDim2.fromOffset(120, 48), UDim2.fromOffset(330 - cut, 28), Ui.fitpx(L.t(word), 322 - cut, 23, true), { align = LEFT })
 	local rest = f.Position
 	if not Env.test then
 		f.Position = UDim2.new(0.5, 0, 0, -140 * k)
 		Ui.tween(f, 0.3, { Position = rest })
 	end
 	if wait then
-		local _, fill = Ui.bar(f, UDim2.fromOffset(120, 82), UDim2.fromOffset(300, 14), C.yellow)
+		local _, fill = Ui.bar(f, UDim2.fromOffset(120, 82), UDim2.fromOffset(300 - cut, 14), C.yellow)
 		fill.Size = UDim2.fromScale(if Env.test then 0.7 else math.clamp(wait / Rules.ANSWER, 0, 1), 1)
 		if not Env.test then
 			Ui.tween(fill, wait, { Size = UDim2.fromScale(0, 1) }, Enum.EasingStyle.Linear)

@@ -118,7 +118,7 @@ for _, kind in { "zone", "gate", "caught", "revive", "gift", "wild", "tamed", "e
 
 -- Кадр, которого настоящая игра не пишет.
 local function raw(long, marks, side) local b = buffer.create(12) buffer.writeu16(b, 0, long) buffer.writei8(b, 2, side or 0) buffer.writeu8(b, 3, marks) return Tape.read(b, 0) end
-assert(raw(0, 0) == nil and raw(65535, 0) == nil and raw(9000, 160) ~= nil and raw(9000, 176) == nil and raw(9000, 176, 14) == nil and select(2, raw(9000, 176, 15)).help == 5 and select(2, raw(9000, 176, 29)).help == 9 and raw(9000, 176, 30) == nil and raw(9000, 240) == nil and raw(9000, 127) ~= nil, "невозможный кадр принят")
+assert(raw(0, 0) == nil and raw(65535, 0) == nil and raw(9000, 160) ~= nil and raw(9000, 176) == nil and raw(9000, 176, 14) == nil and select(2, raw(9000, 176, 15)).help == 5 and select(2, raw(9000, 176, 29)).help == 9 and select(2, raw(9000, 176, 32)).help == 10 and raw(9000, 176, 33) == nil and raw(9000, 240) == nil and raw(9000, 127) ~= nil, "невозможный кадр принят")
 assert(select(2, raw(9000, 128)).help == 4 and select(2, raw(9000, 144)).quit and not select(2, raw(9000, 144)).help, "прыжок с саней")
 
 -- Спрыгнул: дальше лента ничего не прибавляет. В гонке и в первой погоне спрыгнуть нельзя. Прыжок друга слабее оглушения снежками.
@@ -135,9 +135,9 @@ do
 		assert(if how == "ride" then s.quit and not s.done and s.d == d and s.coins == coins else not s.quit and s.d > d, "досрочный конец: " .. how)
 	end
 	local hit, leap = Sim.new(5, stats, false), Sim.new(5, stats, false)
-	for _ = 1, Sim.DAZE do Sim.help(hit, 1, {}) end
+	for _ = 1, Sim.DAZE do Sim.help(hit, 2, {}) end
 	Sim.help(leap, 4, {})
-	assert(leap.aid > 0 and leap.aid <= Sim.STAGGER and leap.aid < hit.aid and leap.dazed == 0, `прыжок друга {leap.aid}, пять снежков {hit.aid}`)
+	assert(leap.aid > 0 and leap.aid <= Sim.STAGGER and leap.aid < hit.aid and leap.dazed == 0, `прыжок друга {leap.aid}, три мишени {hit.aid}`)
 end
 assert(not Tape.valid("строка") and not Tape.valid(buffer.create(4)) and not Tape.valid(buffer.create(14)) and not Tape.valid(buffer.create(4096)) and Tape.valid(buffer.create(8)), "проверка куска")
 
