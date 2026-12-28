@@ -16,6 +16,7 @@ local Den = require(script.Parent.IntroDen)
 local Reel = require(script.Parent.IntroReel)
 local Story = require(script.Parent.IntroStory)
 local Heist = require(script.Parent.IntroHeist)
+local Flee = require(script.Parent.IntroFlee)
 local Screen = require(script.Parent.IntroScreen)
 
 local Make = require(script.Parent.Make)
@@ -62,8 +63,8 @@ local GRAB_CAM: { Key } = {
 	{ t = 0.45, p = V3(-10, 1.9, -13), l = V3(2, 6.6, 10), f = 66, r = 0.06 },
 	{ t = 1.15, p = V3(-19, 2.6, -14), l = V3(3, 12.5, 5), f = 70, r = -0.05 },
 	{ t = 1.7, p = V3(-6.4, 3.6, 0.6), l = V3(0, 1.2, 0), f = 52, r = -0.04, on = "hero" },
-	{ t = 2.1, p = V3(-4.2, 0.7, -1.7), l = V3(0.2, 1.8, 0.1), f = 44, r = -0.03, on = "hero" },
-	{ t = 2.55, p = V3(-4.2, 0.3, -1.2), l = V3(0.2, 1.9, 0.1), f = 46, r = -0.02, on = "hero" },
+	{ t = 2.1, p = V3(-5.6, 2.4, 0.3), l = V3(0.1, 1.2, -0.3), f = 46, r = -0.03, on = "hero" },
+	{ t = 2.55, p = V3(-6.2, 1.4, -0.4), l = V3(0.1, 1.4, -0.2), f = 48, r = -0.02, on = "hero" },
 	{ t = 3.3, p = V3(-12.3, 6.5, -16.3), l = V3(-0.7, 11.7, 2), f = 58, r = 0 },
 	{ t = 4.6, p = V3(-11.3, 6.8, -14.9), l = V3(-0.5, 11.7, 1.8), f = 58, r = 0 },
 }
@@ -73,7 +74,7 @@ local GRAB_CUES: { Cue } = {
 }
 local BACK_CUES: { Cue } = { { 0.05, "rewind", 1, 1 } }
 -- 2. Отмотка. Та же история назад, до спящего йети.
-local BACK = { { 0, 0, 0 }, { 0.3, -0.2, -1.5 }, { 0.8, -2.2, -5.5 }, { 1.4, -6, -7 }, { 2.1, -12, -8.5 }, { 2.7, Story.FROM, 0 } }
+local BACK = { { 0, 0, 0 }, { 0.3, -0.2, -1.5 }, { 0.8, -2.3, -6 }, { 1.45, -6.9, -7.8 }, { 2.15, -13, -9 }, { 2.8, Story.FROM, 0 } }
 local L0 = Den.LAIR
 local BACK_CAM: { Key } = {
 	{ t = 0, p = Story.base(0) * V3(-11.3, 6.8, -14.9), l = Story.base(0) * V3(-0.5, 11.7, 1.8), f = 58, on = "world" },
@@ -83,7 +84,7 @@ local BACK_CAM: { Key } = {
 	{ t = 1.35, p = V3(16, 22, -180), l = V3(60, 7, -172), f = 70, r = -0.05, on = "world" },
 	{ t = 1.75, p = L0 * V3(2, 13, -46), l = L0 * V3(0, 10, 10), f = 68, on = "world" },
 	{ t = 2.2, p = L0 * V3(2, 8.6, -18), l = L0 * V3(-3, 8.4, 26), f = 64, on = "world" },
-	{ t = 2.75, p = L0 * V3(1.5, 7, -6), l = L0 * V3(-5, 7.6, 30), f = 62, on = "world" },
+	{ t = 2.8, p = L0 * V3(1.5, 7, -6), l = L0 * V3(-5, 7.6, 30), f = 62, on = "world" },
 }
 local function shown(root: CFrame, keys: { Key }, at: number, hand: number)
 	film(keys, at, Story.base(Intro.q), root, hand)
@@ -282,16 +283,17 @@ local LEAVE_CAM: { Key } = {
 	{ t = 1.3, p = L0 * V3(-6.4, 4.4, 1), l = L0 * V3(-10.2, 4.4, 16), f = 52, on = "world" },
 	{ t = HUSH, p = L0 * V3(-7.2, 4.2, 2), l = L0 * V3(-10.4, 4.4, 16), f = 48, on = "world" },
 }
--- 4. Проснулся. История идёт вперёд от q = -12 своим ходом.
-local WAKE = { { 0, -12, 1 }, { 4.85, -7.15, 1 } }
+-- 4. Проснулся. История идёт вперёд от q = -13.6 своим ходом.
+local WAKE = { { 0, -13.6, 1 }, { 4.85, Flee.START, 1 } }
 local WAKE_CAM: { Key } = {
 	{ t = 0, p = L0 * V3(-7.2, 4.2, 2), l = L0 * V3(-10.4, 4.4, 16), f = 48, on = "world" },
 	{ t = 0.6, p = L0 * V3(-6.4, 5, 12), l = L0 * V3(-6.4, 5.6, 25), f = 46, on = "world" },
 	{ t = 1.6, p = L0 * V3(-5.6, 5.4, 11.4), l = L0 * V3(-6, 7, 25), f = 47, on = "world" },
 	{ t = 2.4, p = L0 * V3(-15.6, 4.8, 2.6), l = L0 * V3(-5.6, 7, 24), f = 56, on = "world" },
-	{ t = 3.3, p = L0 * V3(-15.8, 4.4, 1.6), l = L0 * V3(-5.4, 7.6, 24), f = 57, on = "world" },
-	{ t = 4, p = L0 * V3(-17, 4.2, 1), l = L0 * V3(-4.4, 9, 24), f = 64, on = "world" },
-	{ t = 4.85, p = L0 * V3(-16.6, 4, -1.6), l = L0 * V3(-4, 9, 24), f = 64, on = "world" },
+	{ t = 3.3, p = L0 * V3(-15.6, 4.2, 1), l = L0 * V3(-5.4, 7.6, 24), f = 58, on = "world" },
+	-- Рёв гонит камеру назад вместе с игроком: он едет на неё спиной.
+	{ t = 4, p = L0 * V3(-12.6, 3, -6), l = L0 * V3(-6, 7, 20), f = 63, on = "world" },
+	{ t = 4.85, p = L0 * V3(-6.4, 1.9, -16.5), l = L0 * V3(-6.4, 5, 8), f = 62, on = "world" },
 }
 local WAKE_CUES: { Cue } = {
 	{ 0.05, "drip", 0.8, 0.4 }, { 0.62, "drip", 1, 1 }, { 1.45, "bo_hum", 1.3, 0.7 }, { 1.95, "splat", 1.1, 0.5 }, { 3.02, "bo_breath", 0.8, 0.8 }, { 3.42, "roar", 0.8, 1, 2.6 }, { 3.5, "bo_hit", 0.8, 0.7 }, { 4, "roar", 0.62, 0.8, 1.6 },
@@ -322,26 +324,36 @@ local function title(at: number) -- at: секунды от начала про�
 	end
 end
 -- 5. Бегство. От пещеры до саней.
-local FLEE = { { 0, -7.15, 1 }, { 4.15, -3, 1 } }
+-- Прыжок в сани чуть вязнет: это главный миг.
+local FLEE = { { 0, Flee.START, 1 }, { 4.2, -4.55, 1 }, { 4.42, -4.38, 0.55 }, { 4.88, -4.08, 0.72 }, { 5.12, -3.87, 1 }, { 5.99, -3, 1 } }
 local FLEE_CAM: { Key } = {
-	{ t = 0, p = L0 * V3(-16.6, 4, -1.6), l = L0 * V3(-4, 9, 24), f = 64, on = "world" },
-	{ t = 0.4, p = L0 * V3(-6, 3.4, -15), l = L0 * V3(-4, 6, 8), f = 64, on = "world" },
-	{ t = 1, p = V3(-9.5, 1.6, 4.5), l = V3(5, 2.6, -2.4), f = 62, r = 0.04, on = "hero" },
-	{ t = 1.7, p = V3(-9.5, 2, 5), l = V3(6, 4.6, 0), f = 64, r = -0.03, on = "hero" },
-	{ t = 2.4, p = V3(-11.5, 1.6, 2), l = V3(6, 4.4, 3), f = 62, on = "hero" },
-	{ t = 2.8, p = V3(-13, 1, -2), l = V3(4, 2.4, 1.6), f = 62, on = "hero" },
-	{ t = 3.1, p = V3(-13, 6, -199), l = V3(0, 4.4, -187.4), f = 58, on = "world" },
-	{ t = 3.55, p = V3(-14, 5, -204), l = V3(1, 5, -188.4), f = 60, on = "world" },
-	{ t = 3.85, p = V3(-15.4, 4, -211), l = V3(4, 7, -190), f = 64, on = "world" },
-	{ t = 4.15, p = Story.base(-3) * V3(-15.5, 3.4, -22), l = Story.base(-3) * V3(3, 6, 2), f = 64, on = "world" }, -- первый ключ AGAIN_CAM
-	{ t = 4.45, p = Story.base(-2.65) * V3(-14.8, 3.2, -21), l = Story.base(-2.65) * V3(2.8, 6.1, 3.6), f = 64.4, on = "world" }, -- за концом сцены: камера не тормозит на стыке
+	{ t = 0, p = L0 * V3(-6.4, 1.9, -16.5), l = L0 * V3(-6.4, 5, 8), f = 62, on = "world" },
+	{ t = 0.7, p = V3(-9.5, 0.2, 7.5), l = V3(4, 1.6, -3), f = 60, r = 0.03, on = "hero" },
+	{ t = 1.4, p = V3(-9.5, -0.6, 6), l = V3(4, 1.2, -1.5), f = 60, r = 0.04, on = "hero" },
+	{ t = 2.2, p = V3(-9.5, -0.8, 5.5), l = V3(5, 2.2, -1), f = 63, r = -0.02, on = "hero" },
+	{ t = 2.9, p = V3(-9.5, -0.6, 4.5), l = V3(5, 2, -0.5), f = 64, r = -0.04, on = "hero" },
+	{ t = 3.5, p = V3(-11.5, -0.4, 1), l = V3(5, 1.6, 0.5), f = 62, on = "hero" },
+	{ t = 3.9, p = V3(-13.5, 0.4, -1), l = V3(5, 1.4, 0.5), f = 60, on = "hero" },
+	{ t = 4.2, p = V3(5.5, 2, -170.5), l = V3(17, 4.2, -178.5), f = 62, on = "world" },
+	{ t = 4.5, p = V3(4.4, 1.9, -172), l = V3(12.6, 6.2, -183), f = 60, r = -0.05, on = "world" }, -- низко сбоку: летит в сани на фоне неба, лапа бьёт за ним
+	{ t = 4.72, p = V3(2.8, 3.4, -174), l = V3(10.8, 6.4, -186), f = 60, r = -0.04, on = "world" },
+	{ t = 5, p = V3(-4, 7.6, -180), l = V3(8, 5, -188), f = 60, r = -0.02, on = "world" },
+	{ t = 5.3, p = V3(-11, 6, -192), l = V3(4.6, 4.8, -189), f = 60, on = "world" },
+	{ t = 5.99, p = Story.base(-3) * V3(-15.5, 3.4, -22), l = Story.base(-3) * V3(3, 6, 2), f = 64, on = "world" }, -- первый ключ AGAIN_CAM
+	{ t = 6.34, p = Story.base(-2.65) * V3(-14.8, 3.2, -21), l = Story.base(-2.65) * V3(2.8, 6.1, 3.6), f = 64.4, on = "world" }, -- за концом сцены: камера не тормозит на стыке
 }
 local FLEE_CUES: { Cue } = {
-	{ 0.15, "step", 1.4, 0.7 }, { 0.32, "step", 1.4, 0.7 }, { 0.48, "step", 1.4, 0.7 }, { 0.64, "step", 1.4, 0.7 }, { 0.84, "snow_throw", 1.1, 0.7 }, { 1.12, "snow_hit", 0.8, 0.9, 0.4 }, { 1.16, "ride", 1.3, 0.8 }, { 1.2, "bo_gallop", 1, 0.8, 0.6 }, { 1.78, "bo_hit", 0.7, 1, 1.8 }, { 2.1, "roar", 1.05, 0.9, 0.8 }, { 2.25, "creak", 0.7, 0.8 },
-	{ 2.4, "snow_kick", 1, 0.8 }, { 2.42, "boing", 0.9, 0.6 }, { 2.66, "smash", 0.6, 1, 2.6 }, { 3.02, "bo_hit", 0.8, 0.8, 1.2 }, { 3.25, "land", 1, 0.9, 0.5 }, { 3.55, "boost", 0.9, 0.9 },
+	{ 0.12, "snow_kick", 1.4, 0.5 }, { 1.13, "snow_throw", 1.3, 0.5 }, { 1.3, "bo_gallop", 1, 0.7, 0.5 }, { 2.04, "bo_hit", 0.7, 1, 1.4 }, { 2.3, "roar", 1.05, 0.9, 0.8 }, { 2.5, "creak", 0.7, 0.8 },
+	{ 2.9, "smash", 0.6, 1, 2.2 }, { 2.92, "snow_hit", 1.2, 0.7 }, { 3.35, "bo_gallop", 1.05, 0.8, 0.6 }, { 3.8, "bo_gallop", 1.05, 1, 0.9 }, { 4.28, "boing", 0.9, 0.5 }, { 4.4, "bo_hit", 0.8, 0.9, 1.4 }, { 4.42, "bo_fly", 0.9, 0.7 }, { 5.09, "land", 0.9, 1, 1 }, { 5.12, "crash", 1.1, 0.5 }, { 5.42, "boost", 0.9, 0.9 }, { 5.6, "roar", 0.95, 0.7 },
 }
+for i, step in Flee.steps do -- каждый шаг слышно
+	local at = step.a - Flee.START
+	if at > 0.05 and i < #Flee.steps then
+		table.insert(FLEE_CUES, { at, "step", 1.5 - 0.15 * math.clamp(at, 0, 2) + 0.06 * step.side, if step.slip > 0.4 then 0.45 else 0.75 })
+	end
+end
 local AGAIN_CUES: { Cue } = { { 0.1, "bo_gallop", 1.1, 0.7, 0.5 }, { 0.55, "bo_gallop", 1.1, 0.9, 0.6 }, { 1, "bo_gallop", 1.05, 1, 0.8 }, { 1.45, "bo_gallop", 1, 1, 1 }, { 2.1, "roar", 0.9, 1, 0.6 }, { 2.3, "bo_fly", 0.8, 1 }, { 3.02, "crash", 0.55, 0.7, 0.6 }, { 3.4, "bo_breath", 0.6, 0.9 } }
-local DODGE_CUES: { Cue } = { { 0, "lane", 1, 1 }, { 0.02, "nitro", 1, 0.9, 0.4 }, { 0.12, "peep", 1.1, 0.8 }, { 0.4, "bo_hit", 0.9, 1, 2.6 }, { 0.44, "snow_out", 0.8, 1 }, { 0.9, "snow_shake", 0.7, 0.9 }, { 1.45, "roar", 0.95, 0.8 } }
+local DODGE_CUES: { Cue } = { { 0.03, "creak", 1.4, 0.7 }, { 0.17, "boing", 0.8, 0.7 }, { 0.24, "peep", 1.1, 0.8 }, { Story.HIT, "land", 0.8, 1, 1.6 }, { Story.HIT + 0.01, "crash", 0.9, 0.6 }, { 0.43, "lane", 1, 1 }, { 0.45, "nitro", 1, 0.8 }, { 0.56, "bo_hit", 0.9, 1, 2.6 }, { 0.6, "snow_out", 0.8, 1 }, { Story.SLAM, "land", 1.1, 0.9, 0.8 }, { 1.1, "snow_shake", 0.7, 0.9 }, { 1.45, "roar", 0.95, 0.8 } }
 -- 6. Снова хватка. Время вязнет и ждёт, куда свернёт игрок; не нажал, сани уходят сами.
 local AGAIN = { { 0, -3, 1 }, { 0.6, -2.3, 1.2 }, { 1.2, -1.6, 1.1 }, { 2.2, -0.45, 0.75 }, { 2.8, -0.12, 0.12 }, { 5.3, -0.01, 0.02 } }
 local WAITS = 5.1
@@ -383,6 +395,10 @@ local function chase(q: number): (Vector3, Vector3)
 end
 local function again(at: number, dt: number): boolean
 	local d = dodge
+	-- Время стоит, а он нет: качается на когте и дрыгает ногами, пока игрок не нажал.
+	local dangle = cast.dangle
+	dangle.t += dt
+	dangle.a = if d then math.max(0, dangle.a - dt * 3) else 0.9 * ease((at - 2.5) / 0.5)
 	if not d then
 		Intro.q = Kit.clock(AGAIN, at)
 		cues(AGAIN_CUES, at)
@@ -406,9 +422,8 @@ local function again(at: number, dt: number): boolean
 		shown(root, AGAIN_CAM, at, if at > 3 then 0.4 else 1)
 		return false
 	end
-	-- Время разгоняется от нажатия, камера отъезжает вбок и встаёт за сани.
-	local since = at - d.at
-	Intro.q = math.min(d.q + (if since < 0.4 then 0.25 * since + 0.75 * since * since / 0.8 else 0.25 * since + 0.75 * (since - 0.2)), DODGE)
+	-- Вязнет только отрыв: шарф натянулся и размотался. Падает и бьётся о борт уже в полную скорость.
+	Intro.q = Kit.clock({ { 0, d.q, 0.1 }, { 0.35, 0.02, 0.25 }, { 0.95, 0.19, 0.4 }, { 1.2, Story.HIT - 0.03, 1 }, { 1.23 + DODGE - Story.HIT, DODGE, 1 } }, at - d.at)
 	Story.show(cast, Intro.q)
 	local q = Intro.q
 	cues(DODGE_CUES, q)
@@ -416,13 +431,15 @@ local function again(at: number, dt: number): boolean
 	local p1, l1 = chase(q)
 	local eye, aim = d.from.Position, d.from.Position + d.from.LookVector * 20
 	-- Сани ушли к камере: она отступает дальше вбок, чтобы упряжка не прошла сквозь неё.
+	-- До удара камера смотрит на него самого, потом сани уходят на неё, и она отступает.
+	local hit = Story.HIT - d.q
 	local keysP = if side < 0
-		then { { 0, eye }, { 0.16, V3(-25, 11, -24) }, { 0.45, V3(-37, 16, -21) }, { 1.05, V3(-38, 23, 4) }, { DODGE - d.q, p1 } }
-		else { { 0, eye }, { 0.2, V3(-13, 20, -24) }, { 0.45, V3(4, 28, -19) }, { 1.05, V3(0, 27, 6) }, { DODGE - d.q, p1 } }
-	local keysL = { { 0, aim }, { 0.5, V3(side * 9, 4, 8) }, { 1.05, V3(side * 12, 2, 6) }, { DODGE - d.q, l1 } }
+		then { { 0, eye }, { hit * 0.6, V3(-12, 6.4, -14) }, { hit, V3(-14, 6.5, -13) }, { hit + 0.15, V3(-22, 6.8, -11) }, { hit + 0.35, V3(-33, 7.5, -8) }, { hit + 0.65, V3(-35, 10, -4) }, { hit + 1.05, V3(-31, 20, 11) }, { DODGE - d.q, p1 } }
+		else { { 0, eye }, { hit * 0.45, V3(-7, 7.2, -15) }, { hit, V3(9, 7, -14) }, { hit + 0.15, V3(19, 6.8, -11.5) }, { hit + 0.35, V3(31, 7.5, -8) }, { hit + 0.65, V3(33, 10, -4) }, { hit + 1.05, V3(30, 20, 11) }, { DODGE - d.q, p1 } } -- переходит на ту сторону, куда падает: лапа не заслоняет
+	local keysL = { { 0, aim }, { hit * 0.6, V3(0.8, 7.5, -0.4) }, { hit, V3(side * 1.6, 4.8, -0.6) }, { hit + 0.15, V3(side * 6.5, 4.6, -0.4) }, { hit + 0.35, V3(side * 15, 4.4, 0) }, { hit + 0.8, V3(side * 17.5, 3.6, 0) }, { DODGE - d.q, l1 } }
 	local u = q - d.q
 	local base = Story.base(q)
-	Kit.camera(base * Kit.track(keysP, u), base * Kit.track(keysL, u), Kit.track({ { 0, d.f }, { 0.6, 66 }, { DODGE - d.q, 60 } }, u), clock, 1 - ease(u / DODGE))
+	Kit.camera(base * Kit.track(keysP, u), base * Kit.track(keysL, u), Kit.track({ { 0, d.f }, { hit, 50 }, { hit + 0.35, 64 }, { DODGE - d.q, 60 } }, u), clock, 1 - ease(u / DODGE))
 	return q >= DODGE
 end
 
@@ -438,7 +455,7 @@ local SCENES: { Scene } = {
 		end,
 	},
 	{
-		time = 2.75,
+		time = 2.8,
 		play = function(at)
 			Intro.q = Kit.clock(BACK, at)
 			cues(BACK_CUES, at)
@@ -490,7 +507,7 @@ local SCENES: { Scene } = {
 		end,
 	},
 	{
-		time = 4.15,
+		time = 5.99,
 		play = function(at)
 			Intro.q = Kit.clock(FLEE, at)
 			cues(FLEE_CUES, at)
@@ -519,13 +536,26 @@ function Intro.build()
 	TrackView.start(1, true)
 	Den.build()
 	party = Party.new(Party.parse(TEAM), "sled_husky")
-	local reel = Reel.new(party, -4.4, Story.drive, { { Story.TO, function(p: any) -- игрок плюхнулся: сани присели, звери вздрогнули
-		p.dipV, p.cower = -11, 0.4
-	end }, { Story.GO, function(p: any)
-		p.cower = 0
+	local function drive(q: number)
+		party.yaw, party.pitch, party.bank = Story.sway(q)
+		return Story.drive(q)
+	end
+	for _, p in party.pets do
+		p.x = Story.x(-9)
+	end
+	-- Удар бежит от саней по постромкам: звери приседают и дёргаются.
+	local function jerk(dip: number, cower: number): (any) -> ()
+		return function(p)
+			p.dipV, p.cower, p.tug = dip, cower, 0
+		end
+	end
+	local reel = Reel.new(party, -6.4, drive, { { Story.TO, jerk(-16, 0.5) }, { Story.GO, function(p: any)
+		p.cower, p.tug = 0, 0
 	end }, { Story.JOLT, function(p: any)
 		p:bump(0.3, 0.8)
-	end } })
+	end }, { Story.HIT, jerk(-15, 0.45) }, { Story.HIT + 0.3, function(p: any)
+		p.cower = 0
+	end }, { Story.SLAM, jerk(-10, 0) } })
 	cast = Story.cast(party, reel, hero)
 	reel:reach(-1 / 30) -- вся хватка записана под загрузкой: в самой дорогой сцене упряжка только читается
 	Story.warm(cast)

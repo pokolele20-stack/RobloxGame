@@ -12,7 +12,7 @@ local ease, track, palm, flat, mix = Kit.ease, Kit.track, Kit.palm, Kit.flat, Ki
 local LAIR, BED = Den.LAIR, Den.BED
 
 -- h: что сейчас в сцене. b: часы дыхания, calm: дышит ли, frost: снег на игроке, thaw: секунды с тех пор, как стряхнул его, fell: секунды с тех пор, как посыпалось, stir: шевеление, still: замер и ловит равновесие, face: повернулся к выходу, hush: палец к губам, slide: снесло по льду, ready: сколько стоит у лапы, out: уходит
-export type State = { s: number, w: number, l: number, b: number, calm: number, frost: number?, thaw: number?, stir: { kind: number, e: number }?, fell: number?, still: number?, face: number?, hush: number?, slide: number?, ready: number?, out: boolean? }
+export type State = { s: number, w: number, l: number, b: number, calm: number, frost: number?, thaw: number?, stir: { kind: number, e: number }?, fell: number?, still: number?, face: number?, hush: number?, slide: Vector3?, ready: number?, out: boolean? }
 
 ---------------------------------------------------------------------------
 -- Йети спит
@@ -208,7 +208,7 @@ function Heist.hero(h: State, d: any, r: number, yeti: Rig.Rig): Hero
 	-- Отлетел назад с яйцом: два быстрых шага.
 	local s = if w > 0 and w < HOME and not h.out then near + (popped - near) * ease((w - POP + 0.03) / 1.4) else h.s
 	local still = h.still or 0
-	local face, slide = h.face or 0, V3(0, 0, h.slide or 0)
+	local face, slide = h.face or 0, h.slide or V3(0, 0, 0)
 	local at = Heist.line(s) * CF(slide) * A(0, TURN * ease(face), 0)
 	local sneaky = s / STEP * 2 * pi
 	local bob = 0.09 * sin(2 * sneaky) - (if not d.knees then 0.2 elseif w > POP then 0.06 else 0.24) -- на полусогнутых: прямое колено щёлкало бы

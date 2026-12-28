@@ -38,9 +38,9 @@ local steps = 0
 local function measure(q)
 	local stand, p = Story.yetiPose(q, K)
 	for limb, bone in { HL = "ArmL3", HR = "ArmR3", FL = "LegL3", FR = "LegR3" } do
-		if q > -12 and q < 50 and p[limb] then note("не достал", limb, (c.yeti:node(bone).Position - stand * (p[limb].Position * K)).Magnitude, q) end
+		if q > -13.7 and q < 50 and p[limb] then note("не достал", limb, (c.yeti:node(bone).Position - stand * (p[limb].Position * K)).Magnitude, q) end
 	end
-	if q > -3.1 and q < Story.LEAP then
+	if q > -2.4 and q < Story.LEAP then
 		for limb, at in Story.planted(q, K) do
 			if string.sub(limb, 1, 1) == "F" or q < -1.1 then note("след", limb, (c.yeti:node(({ HL = "ArmL3", HR = "ArmR3", FL = "LegL3", FR = "LegR3" })[limb]).Position - at.Position).Magnitude, q) end
 		end
@@ -71,11 +71,18 @@ while select(1, Intro.at()) == 3 do
 	t += 1 / N
 end
 table.clear(was) table.clear(spin)
-for i = 0, math.floor(13.9 * N) do
-	local q = -12 + i / N
-	Story.show(c, q)
-	Rig.flush()
-	measure(q)
+-- Побег и хватка по часам фильма: рывки такие, какие видит игрок.
+Intro.press(if string.find(arg, "right") then 1 else -1)
+Intro.jump(4)
+local late, eye = 0, nil
+while late < 24 and Intro.q < 1.88 do
+	Intro.update(1 / N) Rig.flush()
+	measure(Intro.q)
+	local r = WS.CurrentCamera.CFrame.Rotation
+	if eye then local _, a = (eye:Inverse() * r):ToAxisAngle() note("камера", "поворот 3", math.abs(a) * N / 60, Intro.q) end
+	eye = r
+	late += 1 / N
+	if Intro.at() == 6 and Intro.q > -0.05 then Intro.press(if string.find(arg, "right") then 1 else -1) end
 end
 Intro.jump(1)
 -- Камера: рывок скорости между кадрами, в studs за кадр относительно саней, и поворот.

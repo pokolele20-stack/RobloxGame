@@ -285,7 +285,7 @@ function Kit.hero(d: Double.Double, pose: any, root: CFrame, holds: { [string]: 
 	local scene: any = { pal = d, dt = 1, stiff = true, easy = true, mark = {} }
 	for limb, at in holds or {} :: any do
 		local spot = if typeof(at) == "table" then at else { at }
-		Dive.hold(scene, limb, limb, spot[1], { up = spot[2], pole = spot[3], k = spot[4] })
+		Dive.hold(scene, limb, limb, spot[1], { up = spot[2], pole = spot[3], k = spot[4], free = spot[5] })
 	end
 	root = Dive.limbs(scene, root)
 	-- Локоть или колено за кадр не проворачивается: где решение перескочило, сустав докручивается за несколько кадров.

@@ -1,4 +1,4 @@
--- Начало игры в движении, дописывается после tools/promo/trailer/rec.luau. introrec:0-8.4 секунды записи; s5: с пятой сцены; old: тело R6, ru, phone.
+-- Начало игры в движении, дописывается после tools/promo/trailer/rec.luau. introrec:0-8.4 секунды записи; s5: с пятой сцены; eye: камера сбоку от игрока, eyeR с другого бока, eyeF спереди; old: тело R6, ru, phone.
 local Intro, Story, Double, L = mod("Intro"), mod("IntroStory"), mod("Double"), mod("L10n")
 local arg = "--ARG"
 local from, to = string.match(arg, "([%d%.]+)%-([%d%.]+)")
@@ -24,6 +24,15 @@ for i = 0, math.floor(to * FPS + 0.5) do
 	if string.find(arg, "right") and i / FPS > 2.6 then Intro.press(1) end
 	Intro.update(dt)
 	if not Intro.active then break end
+	local eye = string.match(arg, "eye(%u?)")
+	if eye then
+		local _, _, c = Intro.at()
+		local at = c.hero.root.Position
+		local way = Vector3.zAxis
+		way = if eye == "R" then -Vector3.zAxis elseif eye == "F" then -Vector3.xAxis else way
+		WS.CurrentCamera.FieldOfView = 50
+		WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(at.X, math.max(3, at.Y), at.Z) + way * 11, at)
+	end
 	FxRec.update(dt) World.update(dt) Rig.flush()
 	if i / FPS >= from then snap() end
 	n += 1

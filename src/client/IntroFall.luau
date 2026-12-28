@@ -71,6 +71,7 @@ local LAG = { chest = 0.02, neck = 0.04, head = 0.06, beard = 0.1, cape = 0.12, 
 -- Игрок
 ---------------------------------------------------------------------------
 local SIT = flat({ hip = { 1.5, 1.3 }, knee = { 1.35, 1.15 }, arm = { 1.2, 1.1 }, folds = { 0.4, 0.3 }, wide = { 0.3, 0.3 }, lean = 0.25, neck = 0.1 })
+local AFLOAT = flat({ hip = { 1.9, 1.5 }, knee = { 0.7, 1 }, arm = { 0.9, 0.9 }, folds = { 0.15, 0.15 }, wide = { 0.95, 0.95 }, lean = -0.05, neck = -0.1 })
 local CLUTCH = flat({ hip = { 1.4, 0.9 }, knee = { 1.4, 1.2 }, arm = { 1.4, 2.2 }, folds = { 0.3, 0.4 }, wide = { 0.5, 0.6 }, lean = -0.2, neck = 0 })
 -- Поднимает палец: присел и взял снизу, выпрямился, выжал над головой. Палец вырвался: руки вверх, шаг назад.
 local LOW = flat({ hip = { 1.7, 1.5 }, knee = { 2, 1.8 }, arm = { 1, 1 }, folds = { 0.15, 0.15 }, wide = { 0.15, 0.15 }, lean = 0.62, neck = 0.35 })
@@ -349,9 +350,18 @@ function Fall.step(self: Fall, dt: number): boolean
 	local who = self.who
 	if who then
 		local climb = ease((u - CLING - 0.05) / 0.4)
-		local shape = mix(SIT, CLUTCH, ease((u - GRAB) / 0.15))
-		local root: CFrame = seat * CF(0, 1.6 + 0.9 * ease(u / 0.3) * (1 - ease((u - GRAB) / 0.2)), 0) * A(0, (pi - 0.7) * ease((u - GRAB - 0.02) / 0.2), 0)
+		-- В полёте отрывает от сиденья, держится за борта. Рывок лапы бросает вперёд, удар о край вминает в сиденье.
+		local air = ease(u / 0.25) * (1 - ease((u - GRAB) / 0.14))
+		local flung = sin(pi * clamp((u - GRAB) / 0.24, 0, 1))
+		local slam = if u > CLING then math.exp(-(u - CLING) * 7) * ease((u - CLING) / 0.05) else 0
+		local shape = table.clone(mix(mix(SIT, AFLOAT, air), CLUTCH, ease((u - GRAB) / 0.15)))
+		shape[11] += 0.45 * flung + 0.5 * slam
+		shape[12] += 0.4 * slam
+		local root: CFrame = seat * CF(0, 1.6 + 1.7 * air + 0.5 * flung - 0.25 * slam, 0.4 * air - 0.5 * flung) * A(-0.32 * air + 0.05 * air * sin(u * 17), (pi - 0.7) * ease((u - GRAB - 0.02) / 0.22), 0.1 * air * sin(u * 11))
 		local holds: any = {}
+		if air > 0 then
+			holds.LH, holds.RH = { seat * V3(-2.1, 1.5, -0.4), nil, nil, air }, { seat * V3(2.1, 1.5, -0.4), nil, nil, air }
+		end
 		if climb > 0 then
 			local now = min(P.at, #FINGERS)
 			local lift = clamp((P.f[now] - HELD) / (OFFHAND - HELD), 0, 1)
