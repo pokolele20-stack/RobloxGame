@@ -39,7 +39,7 @@ else
 			Story.show(c, Story.FROM, h) shot(math.round(w * 100) / 100, c.yeti, c.hero)
 		end
 	else
-		for q = -7.1, 1.9, 0.05 do
+		for q = -8.7, 1.9, 0.05 do
 			Story.show(c, q) shot(math.round(q * 100) / 100, c.yeti, c.hero, Story.party and Story.party.frame or c.reel.party and c.reel.party.frame)
 		end
 	end
