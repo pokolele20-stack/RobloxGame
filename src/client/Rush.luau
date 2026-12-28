@@ -232,7 +232,7 @@ local function step(dt: number, s: Sim.State, lead: number): any
 	local done = lying + way.lie + UP
 	-- Ход: катится почти с прежней скоростью, на брюхе тормозит, встал и догоняет.
 	if q < lying + way.lie then
-		local want = s.v * (if q < lying then 0.86 else 0.86 - 0.36 * ease((q - lying) / way.lie))
+		local want = s.v * (if q < lying then 0.8 else 0.8 - 0.32 * ease((q - lying) / way.lie))
 		f.v += (want - f.v) * (1 - exp(-dt * 9))
 	else
 		local own, pull = s.d - f.d - 4, 3
@@ -396,7 +396,7 @@ function Rush.pose(rig: Rig.Rig, o: any, foot: { [string]: { number } })
 		local back = gate(b.t, 0.4, 1, 0.15, 0.4)
 		o.pitch += -0.38 * hit + 0.1 * back
 		o.lift -= 0.08 * hit
-		o.slide -= 0.22 * hit
+		o.slide -= 0.06 * hit
 		o.chest -= 0.3 * hit
 		o.chestY += 0.5 * hit * b.dir
 		o.neck -= 0.25 * hit
@@ -459,7 +459,9 @@ function Rush.tick(dt: number, s: Sim.State)
 				b.party:bump(b.dir, 0.55)
 			end
 		end
-		Guard.near = if b.t < 0.7 then 15 + 1.25 * max(0, Guard.reach() - 14) else nil
+		local close = 15 + 1.25 * max(0, Guard.reach() - 14)
+		local bow = ease(b.t / 0.13) * (1 - ease((b.t - 0.3) / 0.45)) -- кланяется в ударе: корпус чуть позади, чтобы морда встала перед другом, а не в нём
+		Guard.near = if b.t < 0.7 then close + 0.5 * rig.height * bow else nil
 		if b.t > 1.4 then
 			blow = nil
 		end

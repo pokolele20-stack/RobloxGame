@@ -22,7 +22,7 @@ local Trap = require(script.Parent.Trap)
 local Ui = require(script.Parent.Ui)
 local Gate = require(script.Parent.Gate)
 
-local TV = { keep = false, off = nil :: { [number]: boolean }? } -- keep: смотрит пассажир, пройденные предметы гаснут только у его камеры
+local TV = { tow = false, keep = false, off = nil :: { [number]: boolean }? } -- keep: смотрит пассажир, пройденные предметы гаснут только у его камеры
 local SEG = 20
 local AHEAD, BEHIND = 5, 1
 local HALF = Balance.TRACK_HALF
@@ -38,7 +38,7 @@ local chunks: { [number]: Chunk } = {}
 local ground = Instance.new("Folder")
 ground.Name, ground.Parent = "Ground", Rig.root
 local views: { [number]: View } = {}
-local sled: Trap.Sled = { d = 0, x = 0, y = 0, v = 0, front = 0, keep = false }
+local sled: Trap.Sled = { d = 0, x = 0, y = 0, v = 0, front = 0, keep = false, tow = false }
 local seedNow: number, introNow = 0, false
 local stopNow: number?, shutNow: number? = nil, nil -- где заезд кончается и какой мир за закрытыми воротами
 local freshNow: { [number]: boolean } = {}
@@ -840,7 +840,7 @@ end
 -- s: заезд, у него записано, когда проснулось каждое препятствие и где сани.
 function TV.update(d: number, t: number, dt: number, s: Sim.State?, front: number?)
 	sled.d, sled.x, sled.y, sled.v = d, if s then s.x else 0, if s then s.y else 0, if s then s.v else 0
-	sled.front, sled.keep = front or 0, TV.keep == true
+	sled.front, sled.keep, sled.tow = front or 0, TV.keep == true, TV.tow
 	Alive.road(d, dt)
 	local here = math.floor(d / Track.CHUNK)
 	local last = math.floor((d + EARLY) / Track.CHUNK) + AHEAD
@@ -883,7 +883,7 @@ function TV.update(d: number, t: number, dt: number, s: Sim.State?, front: numbe
 				end
 				Alive.item(view, d, t, dt)
 				-- Проеханное за несколько кадров становится прозрачным и не закрывает сани от камеры.
-				local past = Trap.past(view.item.d - d, TV.keep)
+				local past = Trap.past(view.item.d - d, TV.keep, TV.tow)
 				if past ~= (view.faded or 0) then
 					view.faded = past
 					for _, part in view.rope or {} do -- верёвка проходит у самой камеры, гаснет вся

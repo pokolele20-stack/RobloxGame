@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared:WaitForChild("Balance"))
 local Rules = require(Shared:WaitForChild("Pair"))
 local Sim = require(Shared:WaitForChild("Sim"))
+local Tow = require(Shared:WaitForChild("Tow"))
 local Zones = require(Shared:WaitForChild("Zones"))
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"))
 local Env = require(script.Parent.Env)
@@ -26,6 +27,7 @@ local Rush = require(script.Parent.Rush)
 local Hit = require(script.Parent.PairHit)
 local PairTape = require(script.Parent.PairTape)
 local Swap = require(script.Parent.Swap)
+local Tube = require(script.Parent.Tube)
 local Man = require(script.Parent.SnowMan)
 local Move = require(script.Parent.SnowMove)
 local Sway = require(script.Parent.Sway)
@@ -46,9 +48,9 @@ local L = require(script.Parent.L10n)
 local C, V2, V3, A = Ui.C, Vector2.new, Vector3.new, CFrame.Angles
 local sin, exp, pi, clamp = math.sin, math.exp, math.pi, math.clamp
 
--- drive: за рулём я. mine: заезд мой, на горке руль может быть и у друга. loan: хозяин вышел, доезжаю на его санях. reel: лента каюра.
-local PairView = { active = false, drive = false, mine = false, loan = false, reel = PairTape.new(), quit = nil :: (() -> ())? }
-export type Info = { run: any, drive: boolean, id: number, name: string, team: string?, sled: string?, egg: any }
+-- tail: я третий, на ватрушке (Tube): вижу всё, как каюр (drive тоже стоит), но ленту пишет он. drive: за рулём я. mine: заезд мой, на горке руль может быть и у друга. loan: хозяин вышел, доезжаю на его санях. reel: лента каюра.
+local PairView = { active = false, drive = false, tail = false, mine = false, loan = false, reel = PairTape.new(), quit = nil :: (() -> ())? }
+export type Info = { run: any, drive: boolean, id: number, name: string, team: string?, sled: string?, egg: any, tow: { id: number, name: string }?, rear: number?, pal: string? } -- tow: третий. rear и pal приходят ему самому: кто сидит в санях сзади
 
 type Prey = { rig: Rig.Rig }
 type Shot = { thing: Ammo.Thing, spec: Ammo.Spec, from: Vector3, off: Vector3, wild: boolean, kind: number, t: number, time: number, spin: Vector3, v: Vector3?, last: Vector3, spot: Vector3? } -- spot: куда целился, от места хранителя на дороге
@@ -195,7 +197,7 @@ local function say(text: string?)
 	end
 end
 -- Строка внизу: сколько ещё попасть, чтобы суметь спасти друга.
-local function hope(left: number)
+local function hope(left: number, word: string?)
 	if left == chanceAt then
 		return
 	end
@@ -205,7 +207,7 @@ local function hope(left: number)
 		chance = nil
 	end
 	if left >= 0 then
-		local text = if left > 0 then L.t("dive_need", left) else L.t("dive_ready")
+		local text = if left > 0 then L.t(word or "dive_need", left) else L.t("dive_ready")
 		chance = Ui.text(sheet, text, UDim2.new(0.5, 0, 1, -36), UDim2.fromOffset(640, 34), Ui.fitpx(text, 620, 25, true), { anchor = V2(0.5, 1), over = true, raw = true, color = if left > 0 then nil else C.yellow })
 	end
 end
@@ -224,7 +226,7 @@ function PairView.offer(on: boolean)
 	if PairView.drive then
 		sheet.Visible = on
 		if on and who then
-			say(L.t("dive_can", who.name))
+			say(L.t("dive_can", PairView.who()))
 		end
 	elseif on then
 		offered = os.clock()
@@ -565,6 +567,7 @@ function PairView.rushed(win: boolean, s: Sim.State, party: any)
 	end
 end
 local ride: Sim.State? = nil -- заезд этого кадра
+local third: (string) -> ()
 local function strike(s: Shot, rig: Rig.Rig, p: Vector3)
 	local out = (s.from - p).Unit
 	local head = s.kind == 2
@@ -1064,7 +1067,9 @@ end
 ---------------------------------------------------------------------------
 function PairView.begin(new: Info, s: Sim.State, party: any)
 	PairView.finish()
-	info, PairView.active, PairView.drive, PairView.mine, PairView.loan = new, true, new.drive, new.drive, false
+	local tail = new.rear ~= nil
+	local drive = new.drive or tail
+	info, PairView.active, PairView.drive, PairView.tail, PairView.mine, PairView.loan = new, true, drive, tail, new.drive, false
 	Hud.aft, score = not new.drive, 0
 	PairView.reel = PairTape.new()
 	streak = 0
@@ -1077,16 +1082,20 @@ function PairView.begin(new: Info, s: Sim.State, party: any)
 	for _, z in Zones.list do
 		Rig.warm(Ammo.of(z.guard).id) -- снаряды всех миров грузятся, пока идёт сцена посадки
 	end
-	pal = Double.cast(if new.drive then charOf(new.id) else nil)
+	pal = Double.cast(if new.drive then charOf(new.id) elseif new.rear then charOf(new.rear) else nil)
 	mate = DuelRider.new(if new.drive then nil else charOf(new.id))
 	Pan.begin((party.sled :: Rig.Rig).id)
-	Guard.center = not new.drive
-	TrackView.keep = not new.drive
+	Guard.center = not drive
+	TrackView.keep = not drive
+	if new.tow then
+		Tube.begin(charOf(new.tow.id), tail, s)
+		TrackView.tow = true
+	end
 	yaw, join, fresh, hot = 0, nil, true, false
 	if new.egg then
-		Egg.begin(new.egg, new.drive, s, party)
+		Egg.begin(new.egg, drive, s, party)
 	end
-	sheet.Visible = not new.drive
+	sheet.Visible = not drive
 	ring.Visible, throwing.frame.Visible, off.frame.Visible = false, false, false
 	if not new.drive then
 		park(true)
@@ -1094,7 +1103,7 @@ function PairView.begin(new: Info, s: Sim.State, party: any)
 		local mult = if State.data then State.data.coinMult else 1
 		-- Табло пассажира: его доля, как её посчитает сервер.
 		Hud.share = function(far: number): number
-			return Balance.distanceCoins(far, s.from, most) * Rules.share(score) * mult
+			return Balance.distanceCoins(far, s.from, most) * Rules.share(if tail then Tube.count // Tow.SHARE else score) * mult
 		end
 	end
 end
@@ -1105,12 +1114,14 @@ function PairView.finish()
 	PairView.active = false
 	Swap.clear()
 	Hud.aft = false
-	if info then
-		local char = charOf(info.id)
+	local rear = if info then info.rear else nil
+	for _, id in { PairView.id() or 0, rear or 0 } do
+		local char = charOf(id)
 		if char then
 			Sway.hide(0, char)
 		end
 	end
+	Tube.finish()
 	if pal then
 		Double.destroy(pal)
 	end
@@ -1145,7 +1156,7 @@ function PairView.finish()
 	sheet.Visible = false
 	Hud.share = nil
 	Hit.over()
-	Guard.stand, Guard.center, TrackView.keep = nil, false, false
+	Guard.stand, Guard.center, TrackView.keep, TrackView.tow, PairView.tail = nil, false, false, false, false
 	UserInputService.MouseIconEnabled = true
 	Sway.hide(0)
 	park(false)
@@ -1234,7 +1245,7 @@ function PairView.hop(s: Sim.State, party: any): boolean
 	end
 	toss, slip = nil, nil
 	Hop.play({
-		kind = "leap", who = d, pose = if #at > 0 then table.clone(at) else rest(party), s = s, party = party, watch = not PairView.drive, name = info and info.name,
+		kind = "leap", who = d, pose = if #at > 0 then table.clone(at) else rest(party), s = s, party = party, watch = not PairView.drive, name = info and PairView.who(),
 		hit = function()
 			if Guard.rig then
 				wound(Guard.rig, 5, 1)
@@ -1249,16 +1260,24 @@ end
 function PairView.mate(): DuelRider.Rider?
 	return mate
 end
--- Есть ли пассажир: от этого зависит, какими кусками уходит лента.
+-- Есть ли пассажир.
 function PairView.riding(): boolean
 	return PairView.active and pal ~= nil
+end
+-- Смотрит ли кто-то ещё этот заезд: тогда лента уходит мелкими кусками.
+function PairView.shared(): boolean
+	return PairView.riding() or PairView.active and Tube.on()
+end
+-- Поводья в чужих руках: этот экран только показывает заезд.
+function PairView.watching(): boolean
+	return PairView.active and (not PairView.drive or PairView.tail)
 end
 function PairView.go(when: number)
 	started = when
 	say(nil)
 end
 function PairView.who(): string
-	return if info then info.name else ""
+	return if info then info.pal or info.name else ""
 end
 function PairView.id(): number?
 	return if info then info.id else nil
@@ -1290,6 +1309,18 @@ function PairView.film(dt: number, party: any): (number, boolean)
 	return went, f.t >= f.over
 end
 
+-- Экран третьего: сколько монет осталось до рывка и кнопка «сойти».
+function third(phase: string)
+	local free = phase == "ride" and film == nil and not Dive.on() and not Hop.on()
+	sheet.Visible = free or waiting ~= nil
+	off.frame.Visible = free
+	hope(if free then Tow.PUSH - Tube.count % Tow.PUSH else -1, "tow_need")
+	if free and Tube.count < 3 then
+		Teach.tip("tow", { act = "steer" })
+	elseif free then
+		Teach.done("tow")
+	end
+end
 -- Каждый кадр, когда сани и хранитель уже стоят на своих местах. calm: других сцен нет, местами меняться можно.
 function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild: Prey?, calm: boolean?)
 	if not PairView.active then
@@ -1324,12 +1355,20 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 	end
 	local grabbed = phase == "caught" or phase == "waiting" or phase == "saved"
 	dodge += ((if grabbed and not Egg.clings() then 1 else 0) - dodge) * (1 - exp(-dt * 9))
-	if PairView.drive then
+	if PairView.drive and not PairView.tail then
 		Sway.hide(1)
 	else
 		park(true)
 		Sway.hide(1, charOf((info :: Info).id)) -- настоящий каюр едет рядом с опозданием, а на санях его дублёр
+		if PairView.tail then
+			Sway.hide(1)
+			local char = charOf((info :: any).rear)
+			if char then
+				Sway.hide(1, char)
+			end
+		end
 	end
+	Tube.step(dt, s, party, phase, Hop.on())
 	if phase == "start" then
 		Hit.limbs(film)
 	elseif Guard.prey and not Hop.on() then
@@ -1353,7 +1392,10 @@ function PairView.step(dt: number, s: Sim.State, party: any, phase: string, wild
 	hold(dt)
 	fly(dt)
 	Ammo.update(dt, phase ~= "ride")
-	Swap.ask(dt, s, party, phase == "ride" and calm == true and not Egg.busy() and film == nil and pal ~= nil and mate ~= nil and not Hop.on() and not Dive.on(), PairView.drive, mate and mate.d, PairView.who())
+	Swap.ask(dt, s, party, phase == "ride" and calm == true and not Egg.busy() and film == nil and pal ~= nil and mate ~= nil and not Hop.on() and not Dive.on() and not Tube.on(), PairView.drive, mate and mate.d, PairView.who())
+	if PairView.tail then
+		third(phase)
+	end
 	if PairView.drive then
 		return
 	end
@@ -1470,6 +1512,17 @@ function PairView.init()
 	end)
 	Net.On("Pair.Tape", function(part: number, b: buffer)
 		PairTape.push(PairView.reel, part, b)
+	end)
+	Net.On("Tow.At", Tube.aim)
+	-- Третий сошёл: сани едут дальше без ватрушки.
+	Net.On("Tow.Off", function()
+		if Tube.on() then
+			if PairView.began() and info and info.tow then
+				Hud.toast(L.t("pair_left", info.tow.name), nil, nil, true)
+			end
+			Tube.finish(PairView.began())
+			TrackView.tow = false
+		end
 	end)
 	Net.On("Pair.Thrown", PairView.thrown)
 	Net.On("Pair.Help", PairView.help)

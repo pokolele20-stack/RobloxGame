@@ -1,0 +1,184 @@
+--!strict
+-- Третий на ватрушке за санями. Живёт отдельно от пары (Pairs): друг может сойти, а третий доедет с каюром.
+-- Дорогу он видит по той же ленте, а сам правит только своей ватрушкой. Засчитывает его монеты сервер.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Balance = require(Shared.Balance)
+local Rules = require(Shared.Tow)
+local Pair = require(Shared.Pair)
+local Sim = require(Shared.Sim)
+local Track = require(Shared.Track)
+local Zones = require(Shared.Zones)
+local Net = require(ReplicatedStorage:WaitForChild("LihFolk").Net)
+local Currency = require(ServerScriptService:WaitForChild("LihFolk").Currency)
+local P = require(script.Parent.Profile)
+local Push = require(script.Parent.Push)
+local Runs = require(script.Parent.Runs)
+local Duels = require(script.Parent.Duels)
+
+local T = Net.T
+type Tow = { driver: Player, tail: Player, ready: boolean, on: boolean, coins: number, got: { [number]: boolean } }
+local Tows = {
+	-- Кто сидит в санях этого каюра и кому сказать о прибавке к рывку. Ставит Pairs.
+	crew = function(driver: Player): { Player }
+		return { driver }
+	end,
+	boost = function(driver: Player) end,
+}
+local tows: { [Player]: Tow } = {} -- по каюру и по третьему
+
+local function mine(tail: Player): Tow?
+	local tow = tows[tail]
+	return if tow and tow.tail == tail then tow else nil
+end
+local function his(driver: Player): Tow?
+	local tow = tows[driver]
+	return if tow and tow.driver == driver then tow else nil
+end
+function Tows.tail(driver: Player): Player?
+	local tow = his(driver)
+	return tow and tow.tail
+end
+function Tows.tailed(player: Player): boolean
+	return mine(player) ~= nil
+end
+function Tows.begin(driver: Player, tail: Player)
+	local tow: Tow = { driver = driver, tail = tail, ready = false, on = false, coins = 0, got = {} }
+	tows[driver], tows[tail] = tow, tow
+	Runs.held[tail] = true
+	tail:SetAttribute("Running", true)
+	tail:SetAttribute("Rides", Duels.id(driver))
+end
+local function free(tow: Tow)
+	tows[tow.driver], tows[tow.tail] = nil, nil
+	Runs.held[tow.tail] = nil
+	tow.tail:SetAttribute("Running", false)
+	tow.tail:SetAttribute("Rides", nil)
+end
+-- Третьему уходит то же, что другу в санях.
+function Tows.push(driver: Player, name: string, ...: any)
+	local tow = his(driver)
+	if tow then
+		tow.on = tow.on or name == "Pair.Go"
+		Push(name):Fire(tow.tail, ...)
+	end
+end
+-- Тем, кто в санях.
+local function tell(tow: Tow, name: string, ...: any)
+	for _, player in Tows.crew(tow.driver) do
+		Push(name):Fire(player, ...)
+	end
+end
+-- Можно ли ехать: третий загрузил дорогу, или его нет.
+function Tows.ready(driver: Player): boolean
+	local tow = his(driver)
+	return tow == nil or tow.ready
+end
+function Tows.arrived(tail: Player): Player?
+	local tow = mine(tail)
+	if tow then
+		tow.ready = true
+		return tow.driver
+	end
+	return nil
+end
+
+-- За метры платят как другу в санях, а долю поднимают монеты с дороги.
+local function pay(tow: Tow, s: Sim.State)
+	local data = P.get(tow.tail)
+	if not data then
+		return
+	end
+	local far, coins = math.floor(s.d), 0
+	if far - s.from >= 100 then
+		local most = Zones.list[Zones.indexAt(data.Best)].coin
+		local _, got = Currency.Earn(tow.tail, "Coins", math.floor(Balance.distanceCoins(far, s.from, most) * Pair.share(tow.coins // Rules.SHARE)), "pair")
+		coins = got
+		P.changed(tow.tail)
+	end
+	Push("Pair.End"):Fire(tow.tail, { coins = coins, distance = far, hits = 0, heads = 0, grabs = tow.coins, name = tow.driver.DisplayName, gate = s.done })
+end
+-- До старта: третьего с нами нет. tell: сказать и тем, кто в санях.
+function Tows.stop(driver: Player, others: boolean?)
+	local tow = his(driver)
+	if tow then
+		if others then
+			tell(tow, "Tow.Off")
+		end
+		free(tow)
+		Push("Pair.Off"):Fire(tow.tail)
+	end
+end
+-- Третий сошёл сам или пропал.
+function Tows.leave(player: Player)
+	local tow = mine(player)
+	if not tow then
+		return
+	end
+	local s = Runs.sim(tow.driver)
+	tell(tow, "Tow.Off")
+	free(tow)
+	if tow.on and s then
+		pay(tow, s)
+	end
+end
+
+-- Монета, до которой он мог дотянуться.
+local function coin(s: Sim.State, id: number): boolean
+	local index = id // 1000
+	if index < 0 or (index + 1) * Track.CHUNK < s.d - Rules.BACK or index * Track.CHUNK > s.d + Rules.FRONT then
+		return false
+	end
+	for _, item in Sim.chunk(s, index) do
+		if item.id == id then
+			return item.kind == "coin" and item.d > s.d - Rules.BACK and item.d < s.d + Rules.FRONT
+		end
+	end
+	return false
+end
+
+function Tows.Init()
+	for _, name in { "Tow.Off", "Tow.At" } do
+		Push(name)
+	end
+	Runs.Closed:Connect(function(driver: Player, run: any)
+		local tow = his(driver)
+		if not tow then
+			return
+		elseif tow.on then
+			free(tow)
+			pay(tow, run.sim)
+		else
+			Tows.stop(driver)
+		end
+	end)
+	-- Куда правит третий: полоса от -1 до 1. Каюр и друг видят его ватрушку там же.
+	Net.Listen("Tow.Lane", {
+		rate = { burst = 6, perSecond = 6 },
+		args = { T.integer(-1, 1) },
+		handler = function(player: Player, lane: number)
+			local tow = mine(player)
+			if tow then
+				tell(tow, "Tow.At", lane)
+			end
+		end,
+	})
+	Net.Listen("Tow.Coin", {
+		rate = { burst = 14, perSecond = 12 },
+		args = { T.integer(0, 1e9) },
+		handler = function(player: Player, id: number)
+			local tow = mine(player)
+			local s = if tow and tow.on then Runs.sim(tow.driver) else nil
+			if not tow or not s or tow.got[id] or s.taken[id] or s.caught or not coin(s, id) then
+				return
+			end
+			tow.got[id] = true
+			tow.coins += 1
+			if tow.coins % Rules.PUSH == 0 and Runs.help(tow.driver, Sim.TOW) then
+				Tows.boost(tow.driver)
+			end
+		end,
+	})
+end
+return Tows

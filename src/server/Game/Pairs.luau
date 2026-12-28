@@ -12,6 +12,7 @@ local Balance = require(Shared.Balance)
 local Rules = require(Shared.Pair)
 local Tape = require(Shared.Tape)
 local Foe = require(Shared.Foe)
+local Tow = require(Shared.Tow)
 local Hills = require(Shared.Hills)
 local Sim = require(Shared.Sim)
 local Zones = require(Shared.Zones)
@@ -24,6 +25,7 @@ local Push = require(script.Parent.Push)
 local Runs = require(script.Parent.Runs)
 local Duels = require(script.Parent.Duels)
 local HotEgg = require(script.Parent.HotEgg)
+local Tows = require(script.Parent.Tows)
 
 local T = Net.T
 local Pairs = {
@@ -62,7 +64,8 @@ local function seats(pair: Pair)
 	back:SetAttribute("Rides", Duels.id(front))
 end
 
-function Pairs.begin(driver: Player, guest: Player, world: number): boolean
+-- tail: третий, на ватрушке за санями (Tows).
+function Pairs.begin(driver: Player, guest: Player, world: number, tail: Player?): boolean
 	local r: any = Runs.start(driver, world, guest)
 	if not r.ok then
 		return false
@@ -73,8 +76,16 @@ function Pairs.begin(driver: Player, guest: Player, world: number): boolean
 	Runs.held[guest] = true
 	guest:SetAttribute("Running", true)
 	seats(pair)
-	Push("Pair.Start"):Fire(driver, { run = r.data, drive = true, id = Duels.id(guest), name = guest.DisplayName, egg = egg })
-	Push("Pair.Start"):Fire(guest, { run = r.data, drive = false, id = Duels.id(driver), name = driver.DisplayName, team = driver:GetAttribute("Team"), sled = driver:GetAttribute("Sled"), flair = driver:GetAttribute("Flair"), egg = egg })
+	local third = if tail then { id = Duels.id(tail), name = tail.DisplayName } else nil
+	Push("Pair.Start"):Fire(driver, { run = r.data, drive = true, id = Duels.id(guest), name = guest.DisplayName, egg = egg, tow = third })
+	local info = { run = r.data, drive = false, id = Duels.id(driver), name = driver.DisplayName, team = driver:GetAttribute("Team"), sled = driver:GetAttribute("Sled"), flair = driver:GetAttribute("Flair"), egg = egg, tow = third }
+	Push("Pair.Start"):Fire(guest, info)
+	if tail then
+		Tows.begin(driver, tail)
+		local his = table.clone(info) :: any
+		his.rear, his.pal = Duels.id(guest), guest.DisplayName
+		Push("Pair.Start"):Fire(tail, his)
+	end
 	return true
 end
 
@@ -156,6 +167,7 @@ local function save(pair: Pair)
 		if pair.hits + pair.own >= Rules.NEED and Runs.save(pair.driver) then
 			Push("Pair.Save"):Fire(pair.driver)
 			Push("Pair.Save"):Fire(pair.guest)
+			Tows.push(pair.driver, "Pair.Save")
 			lend(pair, nil, true)
 		end
 	elseif pair.on and not pair.gone and pair.hits + pair.own >= Rules.NEED and Runs.save(pair.driver) then
@@ -163,6 +175,7 @@ local function save(pair: Pair)
 		away(pair)
 		Push("Pair.Save"):Fire(pair.driver)
 		Push("Pair.Save"):Fire(pair.guest)
+		Tows.push(pair.driver, "Pair.Save")
 		pay(pair, Runs.sim(pair.driver))
 		alone(pair.driver)
 	end
@@ -204,6 +217,9 @@ local function leave(guest: Player, lost: boolean?): boolean
 		free(pair)
 	end
 	Push("Pair.Off"):Fire(pair.driver, leap)
+	if pair.on then
+		Tows.push(pair.driver, "Pair.Off", leap)
+	end
 	if pair.on and not leap then
 		alone(pair.driver)
 	end
@@ -221,7 +237,7 @@ local function swap(player: Player)
 	local s = if pair and pair.on and not pair.gone then Runs.sim(pair.driver) else nil
 	-- Каюр на своём экране чуть впереди серверной копии: он мог уже въехать на горку.
 	local hill = if s then Hills.over(s.d, s.d + s.v * 0.7) else nil
-	if not pair or not s or not hill or s.d > hill.crest or s.lesson or s.wild or s.giant or s.foe or s.egg3 or s.caught or s.swap or pair.deal == hill.id then
+	if not pair or not s or not hill or s.d > hill.crest or s.lesson or s.wild or s.giant or s.foe or s.egg3 or s.caught or s.swap or pair.deal == hill.id or Tows.tail(pair.driver) then
 		return
 	end
 	pair.want[player] = hill.id
@@ -255,6 +271,18 @@ local function go(pair: Pair)
 	local at = Workspace:GetServerTimeNow() + Rules.LEAD_IN
 	Push("Pair.Go"):Fire(pair.driver, at)
 	Push("Pair.Go"):Fire(pair.guest, at)
+	Tows.push(pair.driver, "Pair.Go", at)
+end
+-- Оба на месте. Третьего ждём недолго: не загрузился, едут вдвоём.
+local function set(pair: Pair)
+	if not pair.ready[pair.driver] or not pair.ready[pair.guest] then
+		return
+	elseif Tows.ready(pair.driver) then
+		go(pair)
+	elseif Runs.now() - pair.built > Tow.WAIT then
+		Tows.stop(pair.driver, true)
+		go(pair)
+	end
 end
 
 function Pairs.tick()
@@ -263,6 +291,8 @@ function Pairs.tick()
 			-- Кто-то так и не загрузился: заезд не начался, оба остаются в лагере.
 			Runs.leave(pair.driver)
 			Push("Pair.Off"):Fire(pair.driver)
+		elseif player == pair.driver and not pair.on then
+			set(pair)
 		elseif player == pair.guest and pair.on and pair.wheel == player then
 			local s = Runs.sim(pair.driver)
 			if s and not (s.done or s.quit) and Runs.now() - pair.heard > (if s.caught then STUCK else QUIET) then
@@ -274,6 +304,14 @@ end
 
 function Pairs.Init()
 	Duels.ride = Pairs.begin
+	Tows.crew = function(driver: Player): { Player }
+		local pair = pairs[driver]
+		return if pair and not pair.gone then { driver, pair.guest } else { driver }
+	end
+	Tows.boost = function(driver: Player)
+		local pair = pairs[driver]
+		Push("Pair.Help"):Fire(if pair then pair.wheel else driver, Sim.TOW)
+	end
 	for _, name in { "Pair.Start", "Pair.Go", "Pair.Tape", "Pair.Thrown", "Pair.Help", "Pair.Called", "Pair.Off", "Pair.End", "Pair.Save", "Pair.Swap", "Pair.Wheel", "Pair.Pet" } do
 		Push(name)
 	end
@@ -283,6 +321,7 @@ function Pairs.Init()
 		if pair and pair.driver == driver and not pair.gone then
 			Push("Pair.Called"):Fire(pair.guest)
 		end
+		Tows.push(driver, "Pair.Called")
 	end)
 	Net.Listen("Pair.Ready", {
 		rate = { burst = 3, perSecond = 0.5 },
@@ -291,8 +330,11 @@ function Pairs.Init()
 			local pair = pairs[player]
 			if pair and not pair.on then
 				pair.ready[player] = true
-				if pair.ready[pair.driver] and pair.ready[pair.guest] then
-					go(pair)
+				set(pair)
+			elseif not pair then
+				local driver = Tows.arrived(player)
+				if driver and pairs[driver] and not pairs[driver].on then
+					set(pairs[driver])
 				end
 			end
 		end,
@@ -304,7 +346,10 @@ function Pairs.Init()
 		handler = function(player: Player, part: number, b: buffer)
 			local pair = pairs[player]
 			if not pair then
-				Runs.feed(player, part, b)
+				local good = Runs.feed(player, part, b)
+				if good then
+					Tows.push(player, "Pair.Tape", part, good) -- друг сошёл, а третий ещё едет
+				end
 				return
 			elseif pair.wheel ~= player then
 				return -- поводья уже не у него
@@ -315,6 +360,7 @@ function Pairs.Init()
 			if good then
 				pair.heard = math.max(pair.heard, Runs.now())
 				Push("Pair.Tape"):Fire(rear(pair), part, good)
+				Tows.push(pair.driver, "Pair.Tape", part, good)
 			end
 			if foul then
 				leave(player, true)
@@ -336,6 +382,7 @@ function Pairs.Init()
 			local pair = pairs[player]
 			if pair and rear(pair) == player and not pair.gone then
 				Push("Pair.Thrown"):Fire(pair.wheel, kind, x, y)
+				Tows.push(pair.driver, "Pair.Thrown", kind, x, y)
 			end
 		end,
 	})
@@ -408,6 +455,10 @@ function Pairs.Init()
 		rate = { burst = 3, perSecond = 0.5 },
 		args = {},
 		handler = function(player: Player)
+			if Tows.tailed(player) then
+				Tows.leave(player)
+				return Net.ok(false)
+			end
 			return Net.ok(leave(player))
 		end,
 	})
@@ -415,6 +466,7 @@ function Pairs.Init()
 	local function listen()
 		Players.PlayerRemoving:Connect(function(player: Player)
 			leave(player, true)
+			Tows.leave(player)
 		end)
 	end
 	listen()

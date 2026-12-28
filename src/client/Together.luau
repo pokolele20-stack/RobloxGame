@@ -15,21 +15,22 @@ local Windows = require(script.Parent.Windows)
 local Together = {}
 local busy = false -- ответ сервера ещё в пути
 local waiting = false -- на экране полоска «ждём ответа»: зов можно отозвать
+local called: { [number]: boolean } = {} -- кого зовём сейчас: в сани влезают двое, один сзади, другой на ватрушке
 local picking = false -- открыт выбор попутчика
 local calling: { () -> () } = {} -- что показать, когда игрок вернётся в лагерь: в заезде поверх дороги ничего не пишем
 
--- Кто на сервере: друзья первыми.
+-- Кто на сервере: друзья первыми. Без тех, кого уже зовём.
 local function mates(): ({ Player }, number)
 	local near = State.data and State.data.pals or {}
 	local out: { Player } = {}
 	for _, player in Env.players() do
-		if player ~= Env.player and table.find(near, player.Name) then
+		if player ~= Env.player and table.find(near, player.Name) and not (waiting and called[player.UserId]) then
 			table.insert(out, player)
 		end
 	end
 	local pals = #out
 	for _, player in Env.players() do
-		if player ~= Env.player and not table.find(near, player.Name) then
+		if player ~= Env.player and not table.find(near, player.Name) and not (waiting and called[player.UserId]) then
 			table.insert(out, player)
 		end
 	end
@@ -38,12 +39,21 @@ end
 
 local function stop()
 	waiting = false
+	table.clear(called)
 	DuelHud.closeStrip()
 	task.spawn(Net.Request, "Duel.Cancel")
 end
 local function ask(id: number, name: string, wait: number)
-	waiting = true
-	DuelHud.strip(id, name, "to_ask", wait, stop)
+	if not waiting then
+		table.clear(called)
+	end
+	waiting, called[id] = true, true
+	local n = 0
+	for _ in called do
+		n += 1
+	end
+	-- Пока он думает, можно позвать и третьего.
+	DuelHud.strip(id, name, "to_ask", wait, stop, if n < 2 and #mates() > 0 then Together.press else nil)
 end
 
 function Together.call(player: Player)
@@ -119,6 +129,16 @@ end
 
 function Together.init()
 	Hud.mate, Hud.friend_ = mate, Together.press
+	DuelHud.off = function()
+		waiting = false
+		table.clear(called)
+	end
+	-- Я согласился, а каюр зовёт ещё и третьего.
+	Net.On("Together.Wait", function(info: any)
+		if Hud.home() then
+			DuelHud.strip(info.id, info.name, "to_third", info.wait)
+		end
+	end)
 	-- Зов, который ждал: карточка у друга уже на экране.
 	Net.On("Together.Now", function(info: any)
 		if Hud.home() then

@@ -195,6 +195,9 @@ function Duel.init()
 	end)
 	Net.On("Duel.Off", function(info: any)
 		DuelHud.closeStrip()
+		if DuelHud.off then
+			DuelHud.off()
+		end
 		if info.kind == "bye" then
 			DuelHud.again("gone")
 		elseif info.kind == "broken" then

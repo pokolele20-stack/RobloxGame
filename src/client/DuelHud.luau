@@ -79,6 +79,7 @@ end
 
 local invite: ImageLabel? = nil -- вызов
 local strip: ImageLabel? = nil -- полоска о друге
+DH.off = nil :: (() -> ())? -- на зов ответили отказом: его больше никто не ждёт. Ставит Together
 function DH.closeStrip()
 	if strip then
 		strip:Destroy()
@@ -155,10 +156,10 @@ function DH.closeCard()
 	end
 end
 
--- Полоска о друге на месте вызова: лицо, имя и что с ним. wait: столько ждём ответа, stop: передумал.
-function DH.strip(id: number, name: string, word: string, wait: number?, stop: (() -> ())?)
+-- Полоска о друге на месте вызова: лицо, имя и что с ним. wait: столько ждём ответа, stop: передумал, more: позвать ещё одного.
+function DH.strip(id: number, name: string, word: string, wait: number?, stop: (() -> ())?, more: (() -> ())?)
 	DH.closeStrip()
-	local f = Ui.panel(calls, UDim2.new(0.5, 0, 0, 2), UDim2.fromOffset(if stop then 560 else 480, 118), C.blue, V2(0.5, 0), "card")
+	local f = Ui.panel(calls, UDim2.new(0.5, 0, 0, 2), UDim2.fromOffset((if stop then 560 else 480) + (if more then 104 else 0), 118), C.blue, V2(0.5, 0), "card")
 	f.Name, f.Active = "Strip", true
 	strip = f
 	local k = grow(f)
@@ -176,6 +177,9 @@ function DH.strip(id: number, name: string, word: string, wait: number?, stop: (
 		if not Env.test then
 			Ui.tween(fill, wait, { Size = UDim2.fromScale(0, 1) }, Enum.EasingStyle.Linear)
 		end
+	end
+	if more then
+		Ui.button(f, L.t("to_more"), UDim2.new(1, -138, 0.5, -3), UDim2.fromOffset(92, 60), C.green, more, { anchor = V2(1, 0.5), px = 26 }).frame.Name = "More"
 	end
 	if stop then
 		Ui.button(f, L.t("duel_stop"), UDim2.new(1, -16, 0.5, -3), UDim2.fromOffset(112, 60), C.slate, stop, { anchor = V2(1, 0.5), px = 20 }).frame.Name = "Stop"
@@ -301,7 +305,7 @@ function DH.card(player: Player, id: number, act: (ride: boolean) -> (), close: 
 end
 
 -- Пассажир вернулся: сколько проехали, сколько попал и что получил.
-function DH.rode(r: { name: string, id: number, distance: number, hits: number, heads: number, coins: number, saved: boolean? })
+function DH.rode(r: { name: string, id: number, distance: number, hits: number, heads: number, coins: number, saved: boolean?, grabs: number? })
 	DH.closeCard()
 	local f = Ui.panel(layer, UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(500, 376), C.violet, V2(0.5, 0.5), "card")
 	card = f
@@ -312,7 +316,7 @@ function DH.rode(r: { name: string, id: number, distance: number, hits: number, 
 	local title = L.t(if r.saved then "dive_done" else "pair_done", r.name)
 	Ui.text(f, title, UDim2.fromOffset(152, 24), UDim2.fromOffset(320, 42), Ui.fitpx(title, 320, 32, true), { align = LEFT, raw = true })
 	Ui.text(f, L.t("far", L.far(r.distance)), UDim2.fromOffset(152, 68), UDim2.fromOffset(320, 44), 38, { align = LEFT, color = C.yellow })
-	local hits = L.t("pair_hits", r.hits, r.heads)
+	local hits = if r.grabs then L.t("tow_got", r.grabs) else L.t("pair_hits", r.hits, r.heads)
 	Ui.text(f, hits, UDim2.new(0.5, 0, 0, 146), UDim2.fromOffset(460, 36), Ui.fitpx(hits, 450, 26, true), { anchor = V2(0.5, 0) })
 	local coins = "+" .. L.num(r.coins)
 	Ui.sticker(f, "coin", UDim2.new(0.5, -Ui.wide(coins, 48) / 2 - 12, 0, 222), UDim2.fromOffset(62, 62))

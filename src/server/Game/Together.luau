@@ -228,7 +228,7 @@ function Together.part(player: Player)
 end
 
 function Together.Init()
-	for _, name in { "Together.Now", "Together.Off", "Together.Here", "Together.Came", "Together.Lost" } do
+	for _, name in { "Together.Now", "Together.Wait", "Together.Off", "Together.Here", "Together.Came", "Together.Lost" } do
 		Push(name)
 	end
 	Duels.gift = Together.gift

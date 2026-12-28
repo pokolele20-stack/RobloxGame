@@ -190,6 +190,43 @@ function Man.sit(i: number, from: number, t: number, long: number, start: CFrame
 	return { at = hang(b, sat * CF(0, -dip * 0.8, 0)), s = s, o = o, name = "sit", soft = 0.2 }
 end
 
+-- На ватрушке за санями (Tube). tube: где она в мире. side: куда его тянет (-1..1), back: верёвка дёрнула, air: подбросило, duck: ложится под перекладину, joy: ловит монету, reel: закружило, fear: оглядывается на хранителя.
+export type Pull = { side: number, back: number, air: number, duck: number, joy: number, reel: number, fear: number, way: number, t: number }
+function Man.tow(b: Body, tube: CFrame, p: Pull): Out
+	local t = p.t
+	local s: any = table.clone(SEAT)
+	local o = air()
+	-- Тело отваливается наружу виража, голова остаётся ровно и смотрит, куда едет.
+	s.lean += V3(-0.26 * p.back - 0.5 * p.duck + 0.05 * sin(t * 2.1), 0, 0.42 * p.side)
+	s.back += V3(0.3 * p.back - 0.25 * p.duck + 0.12 * p.air, 0.22 * p.side, 0.16 * p.side)
+	s.look += V3(-0.55 * p.side, 0.1 + 0.25 * p.duck - 0.2 * p.back, -0.4 * p.side)
+	-- Ноги: на рывке вытягивает вперёд, в полёте взлетают, на вираже одна уходит в сторону.
+	local kick = 0.16 * sin(t * 13)
+	for _, f in { { "lf", -1 }, { "rf", 1 } } do
+		local sgn = f[2] :: number
+		s[f[1]] += V3(0.28 * p.air + 0.3 * max(0, p.side * sgn) + 0.12 * p.reel, 0.62 * p.air + 0.18 * p.back + 0.3 * max(0, p.side * sgn) + kick * (0.3 + p.air + p.reel) * sgn, -0.25 * p.back + 0.3 * p.duck)
+	end
+	-- Закружило: голова болтается по кругу.
+	s.look += V3(0.35 * sin(t * 11), 0.22 * cos(t * 11), 0.3 * sin(t * 11)) * p.reel
+	-- Хранитель близко: через плечо назад, не отпуская бортик той рукой, что впереди.
+	s.back += V3(0, 0.55 * p.way * p.fear, 0)
+	s.look += V3(1.25 * p.way * p.fear, 0.12 * p.fear, 0)
+	-- Монета: тянется рукой с той стороны, откуда она пришла.
+	local reach = p.joy * (1 - p.duck) * (1 - p.fear)
+	local right = p.side >= 0
+	if reach > 0 then
+		local key = if right then "rh" else "lh"
+		s[key] = (s[key] :: Vector3):Lerp(V3(1.15, 1.25 + 0.15 * sin(t * 18), -0.35), reach)
+		s.back += V3(0, if right then -0.3 * reach else 0.3 * reach, 0)
+	end
+	local function grip(x: number, w: number): any
+		return { at = tube * V3(x, 1.86, 0), w = max(0.001, w) }
+	end
+	o.lh = grip(-1.93, if right then 1 else 1 - reach)
+	o.rh = grip(1.93, if right then 1 - reach else 1)
+	return { at = seat(b, tube) * CF(0, 0.55 * p.air - 0.12 * p.back, 0.35 * p.back) * CF(0, -b.stand, 0), s = s, o = o, name = "tow", soft = 0.15 }
+end
+
 local STYLES = { "super", "hurray", "cling", "star" }
 local function style(n: number, i: number, roll: number): string
 	return if i == n and n > 1 then "super" elseif n == 1 then STYLES[math.floor(roll * 97) % 4 + 1] else STYLES[(i + math.floor(roll * 13)) % 3 + 2]

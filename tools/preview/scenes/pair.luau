@@ -2,6 +2,7 @@
 -- hop: друг сам прыгает на хранителя, его глазами, с _me глазами каюра. bail_<мир>_<сани>[_two|_near|_guest]: каюр спрыгивает: один, с другом, хранитель рядом, глазами друга.
 -- Ещё в имени: _side, _right, _near, _top это камера сбоку, с другого бока, вплотную к другу и сверху; _f24, _f60 столько шагов в секунду.
 -- foe_<мир>_<сани>_<face|wide|miss|late>[_me]: хранитель кидает глыбу, друг отбивает точно, вбок, рано и никак. Ещё _side, _right сбоку, _near вплотную.
+-- trio_<мир>_<сани>_<me|rear|tail>_<start|ride|bump|chase|catch|bo|hill|gone>[_side|_close]: третий на ватрушке глазами каюра, друга сзади и его самого. Монеты ловит сам, bump: налетает на препятствия.
 -- _tall, _low, _old (R6), _anim (AnimationConstraint), _gear (шляпа и рюкзак): тело обоих.
 -- _big: в упряжке самые крупные.
 -- _lag40: дорога 0,40 с в одну сторону.
@@ -72,12 +73,18 @@ local pal = person("Olaf", {}, other) pal.UserId = 22
 me.Character, me.UserId, me.DisplayName = mine, 11, "Me"
 root = mine.HumanoidRootPart
 env.players = { me, pal }
+local crew = if what == "trio" and not table.find(arg, "solo") then person("Mika", {}, human("3FA34D", "C68642", "2B2B4A", "block")) else nil
+if crew then
+	crew.UserId = 33
+	table.insert(env.players, crew)
+	crew.Character.HumanoidRootPart.CFrame = CFrame.new(0, -700, 0)
+end
 other.HumanoidRootPart.CFrame = CFrame.new(0, -400, 0)
 if table.find(arg, "ru") then mod("L10n").ru = true end
 if table.find(arg, "phone") then env.view = Vector2.new(844, 390) end
 local tapSwap = nil
 do local Ui = mod("Ui") local old = Ui.button Ui.button = function(...) local b, click = old(...), select(6, ...) if (...) and (...).Name == "SwapBox" then tapSwap = click end return b end end
-Hud.init() Windows.init() PairView.init() Camp.build() mod("DuelHud").init()
+Hud.init() Windows.init() PairView.init() Camp.build() Camp.far(false) mod("DuelHud").init()
 local pets, t = team(if table.find(arg, "big") then { "inferno_dragon:normal:9000", "void_tarasque:normal:9000", "yeti_king:normal:9000" } else { "storm_wolf:normal:200", "snow_markhor:normal:120" })
 State.set(state({ speed = math.max(9000, 2 * require(game.ReplicatedStorage.Shared.Zones).list[zone].need), pets = pets, team = t, runs = 9, sled = sled, sleds = { sled_start = true, [sled] = true }, best = 90000, settings = SEEN }))
 for k, name in { "roll", "belly", "back" } do if table.find(arg, name) then me.attrs.Bails, pal.attrs.Bails = 2 + k, 2 + k end end -- каким уходом спрыгивает: Bail
@@ -138,7 +145,24 @@ local function step(rec)
 		elseif side or table.find(arg, "right") then local k = side and -1 or 1 eye, to, fov = V3(46 * k, 17, 24), V3(0, 16, 24), 62 end
 		if eye then cam.CFrame, cam.FieldOfView = CFrame.lookAt(b * eye, b * to), fov end
 	end
+	if rec and crew and table.find(arg, "num") then -- num.sh: где сани, ватрушка, камера и хранитель
+		local tube, party = Rig.root:FindFirstChild("hill_tube2"), party3()
+		if tube and party and math.floor(clock * FPS + 0.5) % 6 == 0 then
+			local a, b = party.frame.Position, tube:GetPivot().Position
+			print(string.format("%.2f d %.0f v %.0f x %.1f y %.1f | сани %.1f | ватрушка %.1f %.1f %.1f | камера %.1f %.1f | хранитель x %.1f d %.1f бок %d рост %.0f | камера x %.1f | отрыв %.0f %s", clock, s.d, s.v, s.x, a.Y, Path3.START_Z - a.Z - s.d, a.Z - b.Z, b.X - a.X, b.Y - Path3.frame(Path3.START_Z - b.Z, 0).Y, a.Z - cam.CFrame.Z, cam.CFrame.Y - a.Y, Guard.x - s.x, Guard.d - s.d, Guard.side, Guard.rig and Guard.rig.height or 0, cam.CFrame.X - a.X, Guard.lead, if s.caught then "пойман" else ""))
+		end
+	end
 	if rec then
+		if what == "trio" and (side or table.find(arg, "close")) then
+			local tube = Rig.root:FindFirstChild("hill_tube2")
+			if tube then
+				local at = tube:GetPivot().Position
+				local b = Path3.frame(Path3.START_Z - at.Z, Path3.frame(Path3.START_Z - at.Z):PointToObjectSpace(at).X, 0)
+				local eye, to = V3(24, 13, 14), V3(0, 3, -9)
+				if table.find(arg, "close") then eye, to = V3(9, 6, -7), V3(0, 3.4, 0) end
+				cam.CFrame, cam.FieldOfView = CFrame.lookAt(b * eye, b * to), 55
+			end
+		end
 		if side and act then
 			-- Сбоку, на уровне того, кто прыгает: видно зазоры, ноги и дугу.
 			local p = act.who.root.Position
@@ -151,9 +175,10 @@ local function step(rec)
 end
 local n = 0
 local function go(sec, rec, each) for i = 1, math.floor(sec * FPS + 0.5) do if each then each(i / FPS) end step(rec) n += 1 if n % 12 == 0 then task.wait() end end end
-local function begin(drive)
+local function begin(drive, tail)
 	mine.Head.Transparency = 0
-	RunView.begin(false, 5, stats, nil, nil, zone, nil, nil, nil, { drive = drive, id = if drive then 22 else 22, name = "Olaf", team = me.attrs.Team, sled = sled })
+	RunView.begin(false, 5, stats, nil, nil, zone, nil, nil, nil, { drive = drive, id = 22, name = "Olaf", team = me.attrs.Team, sled = sled,
+		tow = if crew then (if tail then { id = 11, name = "Me" } else { id = 33, name = "Mika" }) else nil, rear = if tail then 33 else nil, pal = if tail then "Mika" else nil })
 	mine.Head.Transparency = 1 -- рисовальщик не знает, что голова настоящего каюра спрятана
 	go(0.2) PairView.go(1)
 end
@@ -600,6 +625,73 @@ else
 		local press = if how == "face" then -Foe.SWING elseif how == "wide" then -Foe.SWING + 0.13 elseif how == "miss" then -0.45 else 99
 		if table.find(arg, "dents") then for _ = 1, 3 do Pan.dent() end end -- сковорода после трёх отбитых
 		go(6.6, true, function() feed() if Pan.q() and Pan.q() >= press and Pan.ready() then PairView.throw() end end)
+		return tapeOut()
+	end
+	if what == "trio" then
+		local Tube, Sim, how, who, Con = mod("Tube"), require(game.ReplicatedStorage.Shared.Sim), arg[5], arg[4], mod("Controls")
+		local lane, at, read, first = 0, 0, Con.read, true
+		-- Третий: идёт к ближайшей монете, bump: к ближайшему препятствию.
+		local function pilot()
+			if clock < at or not s or s.d < 60 then return end
+			at = clock + 0.45
+			local want, near = nil, 1e9
+			for index = math.max(0, (s.d - 25) // 200), (s.d + 60) // 200 do
+				for _, item in Sim.chunk(s, index) do
+					local good = if how == "bump" then item.kind == "block" and s.v > 0 else item.kind == "coin"
+					if good and not s.taken[item.id] and (how == "bump" or math.abs(Sim.itemX(item, s.t) - s.x) > 9) and item.d > s.d + 2 and item.d < near and item.d < s.d + 70 then want, near = math.clamp(math.round(Sim.itemX(item, s.t) / 18), -1, 1), item.d end
+				end
+			end
+			want = want or (if clock % 5 < 2.5 then 1 else -1)
+			if want and want ~= lane then
+				lane += math.sign(want - lane)
+				Tube.aim(lane)
+			end
+		end
+		do local old = Tube.steer Tube.steer = function(way) if who ~= "tail" then old(way) end end end
+		if how == "chase" then hold = 24 end
+		local Hills = require(game.ReplicatedStorage.Shared.Hills)
+		local hill = Hills.list[zone * 2 - 1]
+		if how == "hill" then local old = Sim.new Sim.new = function(...) local r = old(...) r.d = hill.from - 2.6 * r.v r.from = r.d - 200 r.giantNext = 0 s = r return r end end
+		what = if how == "catch" or how == "bo" then how else what
+		local function each() if not first then feed() end trap() pilot() if how == "gone" and clock > 9 and Tube.on() and not first then on["Tow.Off"]() end end
+		local lead = if how == "chase" then 22 else 75
+		local before, long = if how == "start" then 0 else 7, if how == "start" then 7 elseif how == "hill" then 11 elseif how == "bo" then 13 else 8
+		local function pass(rec, drive, tail)
+			mine.Head.Transparency = 0
+			if how == "start" then
+				RunView.begin(false, 5, stats, nil, nil, zone, nil, nil, nil, { drive = drive, id = 22, name = "Olaf", team = me.attrs.Team, sled = sled,
+					tow = if tail then { id = 11, name = "Me" } else { id = 33, name = "Mika" }, rear = if tail then 33 else nil, pal = if tail then "Mika" else nil })
+				mine.Head.Transparency = 1
+				go(long, rec, function(q) each() if q > 0.2 and q < 0.25 then PairView.go(1) end end)
+				return
+			end
+			begin(drive, tail) hold = if how == "chase" then 70 else lead
+			go(before, false, each)
+			if how == "chase" then go(1, rec, function(q) each() hold = 70 - 48 * math.min(1, q) end) end
+			if how == "catch" or how == "bo" then
+				for k = 1, 900 do each() if s.caught or s.lead < 6 and zone == 1 then break end step() if k % 12 == 0 then task.wait() end end
+			end
+			go(long, rec, each)
+		end
+		if who == "me" then first = false pass(true, true, false) return tapeOut() end
+		if how == "gui" then
+			-- shoot.sh pair:trio_1_start_tail_gui[_phone][_ru]: экран третьего, полоска приглашения с кнопкой «+1», ожидание, итог.
+			local tail, Dh = (if table.find(arg, "phone") then "_phone" else "") .. (if table.find(arg, "ru") then "_ru" else ""), mod("DuelHud")
+			Con.device = function() return if table.find(arg, "phone") then "touch" else "keys" end
+			first = false
+			begin(false, true) hold = 75 go(9, false, each) shot("trio_ride" .. tail)
+			RunView.leave() Hud.show(true) root.CFrame = State.campSpawn()
+			for _ = 1, 20 do frame(1 / FPS, true) end
+			cam.CFrame = CFrame.lookAt(V3(-6, 15, 178), V3(-84, 4, 128))
+			Dh.strip(22, "Olaf", "to_ask", 9, function() end, function() end) shot("trio_ask" .. tail, "gui")
+			Dh.strip(22, "Olaf", "to_third", 8) shot("trio_wait" .. tail, "gui") Dh.closeStrip()
+			Dh.rode({ name = "Olaf", id = 22, distance = 1840, hits = 0, heads = 0, coins = 2350, grabs = 37 }) shot("trio_end" .. tail, "gui")
+			return done()
+		end
+		pass(false, true, false)
+		if how == "bo" or how == "catch" then go(6, false, each) task.wait(4) end
+		tape, wire = wire, {} RunView.leave() clock, since, called, lane, at, first = 0, 0, false, 0, 0, false
+		pass(true, false, who == "tail")
 		return tapeOut()
 	end
 	if what == "rush" then

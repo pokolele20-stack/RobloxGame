@@ -25,7 +25,7 @@ local WHITE = Color3.new(1, 1, 1)
 local hex = Color3.fromHex
 
 export type Bone = { rig: Rig.Rig, d: number, long: number, at: CFrame, t0: number?, broken: boolean? }
-export type Sled = { d: number, x: number, y: number, v: number, front: number, keep: boolean } -- keep: смотрит пассажир, проеханное не гаснет; front: насколько вожак впереди саней
+export type Sled = { d: number, x: number, y: number, v: number, front: number, keep: boolean, tow: boolean } -- keep: смотрит пассажир, проеханное не гаснет; front: насколько вожак впереди саней
 
 Trap.BEAM = { snow = "ob_snow_beam", pine = "ob_root_arch", crystal = "ob_crystal_beam", desert = "ob_desert_beam", candy = "ob_candy_beam", lava = "ob_lava_beam", shroom = "ob_shroom_beam", space = "ob_space_beam" }
 local RAY = { [3] = "FF9BF2", [8.5] = "8CFFF4" } -- высота луча и его цвет, как у излучателя
@@ -524,8 +524,13 @@ end
 local LIVELY = 420
 -- Насколько погашен предмет: gap от саней до его дальнего края. У водителя проеханное гаснет совсем,
 -- у пассажира только пока идёт мимо его камеры, и загорается снова: дальше его топчет хранитель.
-function Trap.past(gap: number, keep: boolean): number
-	if keep then
+-- tow: за санями едет ватрушка, до неё предметы видны всем.
+function Trap.past(gap: number, keep: boolean, tow: boolean): number
+	if keep and tow then
+		return clamp((14 - gap) / 6, 0, 1) * clamp((gap + 16) / 8, 0, 1)
+	elseif tow then
+		return clamp((-26 - gap) / 8, 0, 1)
+	elseif keep then
 		return clamp((14 - gap) / 6, 0, 1) * clamp((gap + 30) / 12, 0, 1)
 	end
 	return clamp((-7 - gap) / 12, 0, 1)
@@ -542,7 +547,7 @@ function Trap.item(view: any, t: number, dt: number, sled: Sled)
 	end
 	-- Проеханное гаснет и не закрывает сани от камеры. У длинного препятствия по секциям.
 	for _, bone in view.rigs do
-		local past = Trap.past(bone.d + bone.long / 2 - sled.d, sled.keep)
+		local past = Trap.past(bone.d + bone.long / 2 - sled.d, sled.keep, sled.tow)
 		if view.kind ~= "thin" and view.kind ~= "gap" and ((bone :: any).past or 0) ~= past then
 			(bone :: any).past = past
 			for _, part in bone.rig.model:GetChildren() do
