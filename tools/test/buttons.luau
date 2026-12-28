@@ -3682,7 +3682,7 @@ local function yard()
 	check("двор: зверь пошёл дальше", till(function() return not held() end, 5), player:GetAttribute("Yard"))
 	tap("двор: погладить ещё раз", near(), held)
 	local start = os.clock()
-	check("двор: второй раз сцена короткая", till(function() return not YardC.busy() end, 20) and os.clock() - start < 11, os.clock() - start)
+	check("двор: второй раз сцена короткая", till(function() return not YardC.busy() end, 20) and os.clock() - start < 13.5, os.clock() - start) -- до 3,2 с из них игрок идёт к месту: в облаке он не ходит и ждёт весь срок
 	till(function() return not held() end, 5)
 	-- Зверь из упряжки вышел погулять: кнопка под жильцом работает и при нём.
 	tap("двор: погладить третий раз", near(), held)
