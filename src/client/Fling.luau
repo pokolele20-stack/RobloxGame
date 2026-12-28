@@ -13,6 +13,7 @@ local Guard = require(script.Parent.Guard)
 local Path = require(script.Parent.Path)
 local Fx = require(script.Parent.Fx)
 local Sound = require(script.Parent.Sound)
+local Ui = require(script.Parent.Ui)
 local Film = require(script.Parent.PairFilm)
 local Man = require(script.Parent.SnowMan)
 local Sway = require(script.Parent.Sway)
@@ -176,7 +177,12 @@ local off = 1 -- с какой стороны от хранителя он па�
 local pile: { { part: BasePart, size: Vector3, mid: Vector3 } } = {}
 local zone = 1
 local glow: Highlight? = nil
+local tag: BillboardGui? = nil
 local function dark()
+	if tag then
+		tag:Destroy()
+		tag = nil
+	end
 	if glow then
 		glow:Destroy()
 		glow = nil
@@ -956,6 +962,12 @@ function Fling.play(o: any)
 		line.Adornee = o.who.model
 		line.Parent = o.who.model
 		glow = line
+		-- На телефоне контура может не быть, а друг мелкий: над ним имя.
+		local body = (o.who.model :: Model):FindFirstChild("Head") :: BasePart?
+		if o.name and body then
+			tag = Ui.new("BillboardGui", { Name = "Friend", Size = UDim2.fromOffset(Ui.wide(o.name, 24) + 60, 50), StudsOffsetWorldSpace = V3(0, 3.6, 0), AlwaysOnTop = true, LightInfluence = 0, Enabled = false, AutoLocalize = false }, body)
+			Ui.tag(tag, o.name, UDim2.fromScale(0.5, 0.5), 24, Ui.WHITE, Vector2.new(0.5, 0.5))
+		end
 	end
 	view = { rel = Path.frame(s.d, s.x, s.y * 0.7):ToObjectSpace(cam.CFrame), fov = cam.FieldOfView }
 end
@@ -1019,6 +1031,9 @@ function Fling.update(dt: number): boolean
 	if glow then
 		glow.Enabled = t > OFF
 	end
+	if tag then
+		tag.Enabled = t > OFF
+	end
 	if t < OFF then
 		local mark = Path.frame(Guard.d, Guard.x):PointToObjectSpace(target().Position)
 		mark = A(0, (if charge then TURNED - Guard.turn else 0) * Guard.side, 0) * mark
@@ -1054,7 +1069,8 @@ function Fling.update(dt: number): boolean
 	else
 		if once("hit", hit) then
 			local at = last.Position
-			Fx.burst(CFrame.new(at), 26, { color = Color3.new(1, 1, 1), size = 2.6 * rig.height / 30, life = 0.5, speed = 46, smoke = true })
+			local k = if on.watch then 1 else 0.45 -- у каюра пыль меньше: она закрывала друга
+			Fx.burst(CFrame.new(at), 26 * k // 1, { color = Color3.new(1, 1, 1), size = 2.6 * k * rig.height / 30, life = 0.5, speed = 46, smoke = true })
 			Soil.spray(Zones.indexAt(Guard.d), at, 18, 1.3, 44, 80, Path.frame(Guard.d).LookVector)
 			Fx.shake(if on.watch then 5 else 1.6)
 			Sound.play("bo_hit", 1.25, loud(1))
@@ -1108,6 +1124,10 @@ end
 -- У каюра хранитель на это время догоняет сани сбоку, как перед поимкой, а камера остаётся обычной: 0..1.
 function Fling.near(): number
 	return if on and not on.watch then ease(t / 0.4) * (1 - ease((t - throw - 0.9) / 0.4)) else 0
+end
+-- Камера каюра доворачивает к морде, пока друг летит и держится: насколько, 0..1, и куда.
+function Fling.focus(): (number, Vector3)
+	return if on and not on.watch then gate(t, 0.55, throw + 0.3, 0.45, 0.6) else 0, nose
 end
 -- Каюр оглядывается вслед другу: 0..1.
 function Fling.glance(): number

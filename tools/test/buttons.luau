@@ -530,8 +530,10 @@ local function join(name, id, o)
 	task.spawn(function()
 		while side.alive do
 			local dt = task.wait()
+			if side.alive then
+				stepped:Fire(os.clock(), dt) -- раз в кадр и на ускорении: позам этого хватает, а часть укладывается в пять минут
+			end
 			for _ = 1, if side.alive then side.speed else 0 do
-				stepped:Fire(os.clock(), dt)
 				render:Fire(dt)
 			end
 			ahead += dt * math.max(0, side.speed - 1)
@@ -2314,6 +2316,20 @@ end
 local function go()
 	return find(L.t("go"), C.gui.Camp)
 end
+-- «Старт» с несколькими мирами открывает выбор: там жмём самый дальний из открытых.
+local tapped = press
+press = function(b, twice)
+	local start = b and words(b) == L.t("go") and b:IsDescendantOf(C.gui.Camp)
+	local ok, why = tapped(b, twice)
+	if start and ok and title() == L.t("tracks") then
+		local open = 0
+		for _, row in buttons() do
+			open += if row.o:IsDescendantOf(C.gui.Windows) and words(row.o) == L.t("world_go") then 1 else 0
+		end
+		return tapped(win(L.t("world_go"), open))
+	end
+	return ok, why
+end
 -- Хранитель догоняет. Возвращает кнопку «Вырваться». Короче ста метров сервер заездом не считает.
 local function catch()
 	bend(function(s) s.ghost, s.held, s.lead, s.d = 0, 0, -5, math.max(s.d, s.from + 400) end)
@@ -2638,7 +2654,9 @@ local function runs()
 	tap("цель: в лагерь", till(function() return find(L.t("camp"), C.gui.Over) end, 5), function() return not sheet() and go() end)
 	data.Journey = { Step = 1000, Have = 0 }
 	sync()
-	tap("полоса миров открывает окно", C.gui.Camp:FindFirstChild("Worlds", true), function() return title() == L.t("tracks") end)
+	check("ряда миров на экране нет", not C.gui.Camp:FindFirstChild("Worlds", true).Visible)
+	tapped(go())
+	check("«Старт» открывает выбор мира", till(function() return title() == L.t("tracks") end, 2), title())
 	local starts = 0
 	for _, row in buttons() do
 		starts += if row.o:IsDescendantOf(C.gui.Windows) and words(row.o) == L.t("world_go") then 1 else 0

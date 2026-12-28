@@ -38,6 +38,7 @@ local Hud = {
 	mill_ = nil :: ((boolean?) -> ())?, -- играть на дорожке, ставит Main. true: по шагу обучения
 	snow_ = nil :: (() -> ())?, -- кнопка снежка, ставит Snow
 	leaveMill = nil :: (() -> ())?, -- сойти с дорожки, ставит CampView
+	world = nil :: number?, -- из какого мира был последний заезд, если его выбирали
 	onMill = nil :: (() -> ())?, -- игра не началась, игрок бежит в лагере, ставит CampView
 	goMill = nil :: (() -> ())?, -- встать на неё, ставит CampView
 	-- Стрелки указателя. Внутри окна это вкладки.
@@ -481,9 +482,7 @@ local function buildCamp()
 	local bottom = Ui.box(camp, UDim2.new(0.5, 0, 1, -20), UDim2.fromOffset(900, 110), V2(0.5, 1))
 	refs.bottom = bottom
 	refs.go = Ui.button(bottom, "", UDim2.new(0.5, 0, 1, 0), UDim2.fromOffset(300, 98), C.green, function()
-		if Hud.run_ then
-			Hud.run_()
-		end
+		Hud.race()
 	end, { anchor = V2(0.5, 1), pic = "card" })
 	refs.button_go = refs.go.frame
 	Ui.title(refs.go.frame, L.t("go"), UDim2.new(0.5, 24, 0.5, -4), Ui.fitpx(L.t("go"), 200, 56, true), V2(0.5, 0.5))
@@ -513,29 +512,18 @@ local function buildCamp()
 	end, { anchor = V2(1, 1), px = 28 })
 	refs.stop.frame.Name = "StopMill"
 	refs.race = Ui.button(belt, L.t("go"), UDim2.new(0.5, 164, 1, -8), UDim2.fromOffset(150, 74), C.green, function()
-		if Hud.run_ then
-			Hud.run_()
-		end
+		Hud.race()
 	end, { anchor = V2(0, 1), px = Ui.fitpx(L.t("go"), 122, 28, true) })
 	refs.race.frame.Name = "RaceMill"
 	refs.playKey = Ui.tag(refs.play.frame, "E", UDim2.fromOffset(18, 4), 19, Ui.WHITE, V2(0.5, 0.5))
 
-	-- Восемь миров: открытые цветные, у ближайшего закрытого полоса, сколько «Скорости» набрано.
-	local strip = Ui.new("ImageButton", { Name = "Worlds", BackgroundTransparency = 1, AutoButtonColor = false, Position = UDim2.new(0.5, 0, 0, -8), AnchorPoint = V2(0.5, 0), Size = UDim2.fromOffset(#Zones.list * 50, 84) }, safe)
-	refs.worlds = strip
-	for i, z in Zones.list do
-		refs["world" .. i] = Ui.sticker(strip, "w_" .. z.id, UDim2.fromOffset(i * 50 - 25, 25), UDim2.fromOffset(58, 58))
-	end
-	refs.worldBar, refs.worldFill = Ui.bar(strip, UDim2.new(0.5, 0, 0, 54), UDim2.fromOffset(330, 26), C.green, V2(0.5, 0))
-	refs.worldText = Ui.text(strip, "", UDim2.new(0.5, 0, 0, 53), UDim2.fromOffset(326, 26), 18, { anchor = V2(0.5, 0), over = true })
-	strip.Activated:Connect(function()
-		Sound.play("click")
-		if Hud.open then
-			Hud.open("tracks")
-		end
-	end)
-	refs.sky = Ui.text(safe, "", UDim2.new(0.5, 0, 0, 80), UDim2.fromOffset(600, 26), 19, { anchor = V2(0.5, 0), over = true })
-	refs.event = Ui.text(safe, "", UDim2.new(0.5, 0, 0, 104), UDim2.fromOffset(700, 30), 23, { anchor = V2(0.5, 0), over = true })
+	-- На дорожке полоса: сколько «Скорости» набрано до закрытого мира. Сами миры выбирают в окне по кнопке «Старт».
+	local strip = Ui.box(safe, UDim2.new(0.5, 0, 0, 0), UDim2.fromOffset(460, 32), V2(0.5, 0))
+	refs.worlds, strip.Name = strip, "Worlds"
+	refs.worldBar, refs.worldFill = Ui.bar(strip, UDim2.new(), UDim2.fromScale(1, 1), C.green)
+	refs.worldText = Ui.text(strip, "", UDim2.fromOffset(4, -1), UDim2.new(1, -8, 1, 0), 23, { over = true })
+	refs.sky = Ui.text(safe, "", UDim2.new(0.5, 0, 0, 0), UDim2.fromOffset(600, 26), 19, { anchor = V2(0.5, 0), over = true })
+	refs.event = Ui.text(safe, "", UDim2.new(0.5, 0, 0, 24), UDim2.fromOffset(700, 30), 23, { anchor = V2(0.5, 0), over = true })
 	-- Путь каюра: одна цель, всегда на экране.
 	local step = note(safe, UDim2.new(1, -20, 0, -2), UDim2.fromOffset(330, 98), V2(1, 0), C.blue, function()
 		Hud.follow()
@@ -712,12 +700,42 @@ function Hud.guide(on: boolean)
 	guided = on
 	Hud.quiet(quiet)
 end
+-- Зелья и набор справа внизу. На телефоне там кнопка прыжка Roblox: набор или зелья встают слева от неё.
+-- Места сбоку нет или его занял набор: зелья слева от списка игроков.
+local function place()
+	local starter, potions = refs.starter.frame, refs.potions.frame
+	local high = UDim2.new(1, -372, 0, 290)
+	if mobile or Ui.phone() then
+		local k, left = camp.Size.X.Scale, 0
+		local touch = Env.gui:FindFirstChild("TouchGui")
+		local jump = touch and touch:FindFirstChild("JumpButton", true) :: GuiObject?
+		left = if jump and jump.AbsoluteSize.X > 0 then (camp.AbsolutePosition.X + camp.AbsoluteSize.X - jump.AbsolutePosition.X) * k + 14 else 110 * k
+		starter.Position = UDim2.new(1, -left, 1, -24)
+		potions.Position = if starter.Visible then high else starter.Position
+		return
+	end
+	local narrow = camp.Size.X.Scale * Env.view().X < 1270
+	starter.Position = UDim2.new(1, -24, 1, if narrow then -134 else -24)
+	potions.Position = if narrow then high else UDim2.new(1, if starter.Visible then -216 else -24, 1, -24)
+end
+
+-- «Старт»: миров открыто несколько, сначала выбрать, в какой. Один: сразу в путь.
+function Hud.race()
+	local data = State.data
+	if data and Hud.open and Zones.from(data.speed, data.best) > 1 then
+		Hud.open("tracks")
+	elseif Hud.run_ then
+		Hud.run_()
+	end
+end
+
 function Hud.quiet(on: boolean): boolean
 	local was = quiet
 	quiet = on
-	for _, key in { "bottom", "sky", "event", "boosts", "rate", "worlds" } do
+	for _, key in { "bottom", "sky", "event", "boosts", "rate" } do
 		refs[key].Visible = not on
 	end
+	refs.worlds.Visible = onMill and not on
 	refs.best.Visible = not guided and refs.tip == nil and not onMill
 	local goal = not on and not guided and refs.stepFill:GetAttribute("On") == true
 	refs.step.frame.Visible, refs.stepSmall.frame.Visible = goal and not folded("f_step"), goal and folded("f_step")
@@ -928,11 +946,6 @@ function Hud.showWorlds(data: any)
 	local key = `{from}/{data.world}`
 	if key ~= shownWorlds then
 		shownWorlds = key
-		for i in Zones.list do
-			local pic = refs["world" .. i] :: ImageLabel
-			pic.ImageColor3 = if i <= data.world then Color3.new(1, 1, 1) else Color3.new(0.16, 0.13, 0.3)
-			pic.ImageTransparency = if i <= data.world + 1 then 0 else 0.45
-		end
 		refs.goWorld:ClearAllChildren()
 		Ui.sticker(refs.goWorld, "w_" .. Zones.list[from].id, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1)).Rotation = -6
 	end
@@ -1029,11 +1042,8 @@ function Hud.campUpdate(dt: number)
 	local nextZone = Zones.list[data.world + 1]
 	if nextZone then
 		refs.worldFill.Size = UDim2.fromScale(math.clamp(shownSpeed / nextZone.need, 0.02, 1), 1)
-		-- На дорожке полоса крупнее: ради неё и бегут.
-		local wide = if onMill then 460 else 330
 		refs.worldText.Text = L.t("world_next", L.t("z_" .. nextZone.id), L.num(shownSpeed), L.num(nextZone.need))
-		refs.worldText.TextSize = Ui.fitpx(refs.worldText.Text, wide - 14, if onMill then 23 else 18, true)
-		refs.worldBar.Size, refs.worldText.Size = UDim2.fromOffset(wide, if onMill then 32 else 26), UDim2.fromOffset(wide - 4, if onMill then 31 else 26)
+		refs.worldText.TextSize = Ui.fitpx(refs.worldText.Text, 446, 23, true)
 	end
 	refs.coins.Text = L.num(shownCoins)
 	tickAt -= dt
@@ -1075,10 +1085,7 @@ function Hud.campUpdate(dt: number)
 	refs.event.Text = if on then `{L.t("event_on")}. {L.time(event - now)}` elseif novice or period - now % period > 180 then "" else L.t("event_in", L.time(period - now % period))
 	refs.event.TextSize = if on then 26 else 19
 	showWho()
-	-- На узком экране сбоку от нижних карточек места нет: набор выше, зелья слева от списка игроков.
-	local narrow = camp.Size.X.Scale * Env.view().X < 1270
-	refs.starter.frame.Position = UDim2.new(1, -24, 1, if narrow then -134 else -24)
-	refs.potions.frame.Position = if narrow then UDim2.new(1, -372, 0, 290) else UDim2.new(1, if refs.starter.frame.Visible then -216 else -24, 1, -24)
+	place()
 end
 
 ---------------------------------------------------------------------------
@@ -1831,8 +1838,15 @@ function Hud.result(result: any, s: any)
 	end
 	Ui.button(f, L.t("again"), UDim2.new(1, -30, 1, -34), UDim2.fromOffset(if kind then 268 else 430, 88), C.green, function()
 		Hud.closeResult()
-		if Hud.run_ and not Hud.duo(Hud.run_) then
-			Hud.run_()
+		-- Ещё раз туда же, если этот мир всё ещё открыт.
+		local world = if Hud.world and Hud.world <= Zones.from(State.data.speed, State.data.best) then Hud.world else nil
+		local function go()
+			if Hud.run_ then
+				Hud.run_(world)
+			end
+		end
+		if not Hud.duo(go) then
+			go()
 		end
 	end, { anchor = V2(1, 1), px = if kind then 36 else 42 })
 	if Env.test then

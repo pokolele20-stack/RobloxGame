@@ -1168,7 +1168,7 @@ function PairView.hop(s: Sim.State, party: any): boolean
 	end
 	toss, slip = nil, nil
 	Hop.play({
-		kind = "leap", who = d, pose = if #at > 0 then table.clone(at) else rest(party), s = s, party = party, watch = not PairView.drive,
+		kind = "leap", who = d, pose = if #at > 0 then table.clone(at) else rest(party), s = s, party = party, watch = not PairView.drive, name = info and info.name,
 		hit = function()
 			if Guard.rig then
 				wound(Guard.rig, 5, 1)

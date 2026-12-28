@@ -41,6 +41,9 @@ end
 function Hop.near(): number
 	return Fling.near()
 end
+function Hop.focus(): (number, Vector3)
+	return Fling.focus()
+end
 -- Каюр оглядывается вслед другу: 0..1.
 function Hop.glance(): number
 	return Fling.glance()
