@@ -12,7 +12,10 @@ local Pets = require(script.Parent.Pets)
 local Push = require(script.Parent.Push)
 local Runs = require(script.Parent.Runs)
 
-local Hot = {}
+local Hot = {
+	sure = nil :: ((Player, Player) -> boolean)?, -- этим двоим яйцо покатится наверняка: первая поездка вдвоём (Together)
+	done = nil :: ((Player, Player) -> ())?, -- довезли
+}
 Hot.CHANCE, Hot.DAY = 0.5, 2 -- вероятность на заезд вдвоём и сколько таких питомцев в сутки может получить игрок, кем бы он ни ехал
 Hot.random = Random.new()
 Hot.HOLD = 0.6 -- раньше этого после толчка друг поймать не мог: он ещё не видел, что яйцо подлетело
@@ -32,12 +35,23 @@ end
 function Hot.offer(side: Side, run: any): Egg3.Spec?
 	local s = Runs.sim(side.driver)
 	local mine, his = P.get(side.driver), P.get(side.guest)
-	if not s or not mine or not his or left(side.driver) < 1 or left(side.guest) < 1 or Hot.random:NextNumber() >= Hot.CHANCE then
+	if not s or not mine or not his then
 		return nil
 	end
-	local egg = Egg3.place(run.seed, run.home, run.open, run.stats.cruise, function()
-		return Hot.random:NextNumber()
-	end)
+	local sure = Hot.sure ~= nil and Hot.sure(side.driver, side.guest)
+	if not sure and (left(side.driver) < 1 or left(side.guest) < 1 or Hot.random:NextNumber() >= Hot.CHANCE) then
+		return nil
+	end
+	-- Обещанному яйцу место ищут настойчивее: с одного раза его нет на каждой десятой дороге. Поиск занимает полмиллисекунды.
+	local egg: Egg3.Spec? = nil
+	for _ = 1, if sure then 8 else 1 do
+		egg = Egg3.place(run.seed, run.home, run.open, run.stats.cruise, function()
+			return Hot.random:NextNumber()
+		end)
+		if egg then
+			break
+		end
+	end
 	if egg then
 		egg.zone = math.min(egg.zone, Zones.indexAt(mine.Best), Zones.indexAt(his.Best))
 		side.egg = egg
@@ -68,6 +82,9 @@ function Hot.check(side: Side)
 		return
 	end
 	side.given = true
+	if Hot.done then
+		Hot.done(side.driver, side.guest)
+	end
 	local egg = Eggs.eggs[Eggs.forZone(s.hatched.zone)]
 	local species = Eggs.species(egg, 1, Hot.random:NextNumber())
 	local mutation = Eggs.mutation(Hot.random:NextNumber(), 1)

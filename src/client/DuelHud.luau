@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Rules = require(Shared:WaitForChild("Duel"))
 local Zones = require(Shared:WaitForChild("Zones"))
+local Eggs = require(Shared:WaitForChild("Eggs"))
 local Env = require(script.Parent.Env)
 local L = require(script.Parent.L10n)
 local Sound = require(script.Parent.Sound)
@@ -64,8 +65,10 @@ function DH.world(): number
 end
 
 local top: Frame, layer: Frame -- поверх лагеря и гонки
+local calls: Frame -- вызовы и ответы на них: лист итога (6) их не закрывает
 function DH.init()
 	layer, top = Ui.screen("Duel", 3)
+	calls = select(2, Ui.screen("Call", 8))
 end
 
 -- Условия равны: одна строка под выбором мира, на вызове и на выезде.
@@ -74,17 +77,25 @@ local function fair(parent: Instance, at: UDim2, wide: number, px: number, over:
 	return Ui.text(parent, text, at, UDim2.fromOffset(wide, px + 8), Ui.fitpx(text, wide - 4, px, true), { anchor = V2(0.5, 0), over = over })
 end
 
--- Вызов пришёл. Карточка сверху, 15 секунд на ответ.
-local invite: ImageLabel? = nil
+local invite: ImageLabel? = nil -- вызов
+local strip: ImageLabel? = nil -- полоска о друге
+function DH.closeStrip()
+	if strip then
+		strip:Destroy()
+		strip = nil
+	end
+end
 function DH.closeInvite()
 	if invite then
 		invite:Destroy()
 		invite = nil
 	end
 end
-function DH.invite(info: { id: number, name: string, world: number, wins: number?, ride: boolean? }, answer: (yes: boolean) -> ())
+-- Вызов пришёл. Карточка сверху, 15 секунд на ответ.
+function DH.invite(info: { id: number, name: string, world: number, wins: number?, ride: boolean?, gift: boolean? }, answer: (yes: boolean) -> ())
 	DH.closeInvite()
-	local f = Ui.panel(top, UDim2.new(0.5, 0, 0, 2), UDim2.fromOffset(640, if info.ride then 204 else 290), C.blue, V2(0.5, 0), "card")
+	DH.closeStrip()
+	local f = Ui.panel(calls, UDim2.new(0.5, 0, 0, 2), UDim2.fromOffset(640, if info.ride then (if info.gift then 248 else 204) else 290), C.blue, V2(0.5, 0), "card")
 	f.Name, f.Active = "Invite", true
 	invite = f
 	local k = grow(f)
@@ -94,7 +105,12 @@ function DH.invite(info: { id: number, name: string, world: number, wins: number
 	Ui.text(f, L.t(if info.ride then "pair_wants" else "duel_wants"), UDim2.fromOffset(148, 56), UDim2.fromOffset(330, 30), 25, { align = LEFT })
 	-- Его мир подписан: рядом ряд моих.
 	Ui.sticker(f, "w_" .. Zones.list[info.world].id, UDim2.new(1, -88, 0, 50), UDim2.fromOffset(104, 104)).Rotation = 5
-	Ui.text(f, L.t("duel_their"), UDim2.new(1, -88, 0, 98), UDim2.fromOffset(170, 26), Ui.fitpx(L.t("duel_their"), 160, 20, true), { anchor = V2(0.5, 0) })
+	local where = L.t(if info.ride then "z_" .. Zones.list[info.world].id else "duel_their") -- в чужие сани: куда едем
+	Ui.text(f, where, UDim2.new(1, -88, 0, 98), UDim2.fromOffset(170, 26), Ui.fitpx(where, 160, 20, true), { anchor = V2(0.5, 0) })
+	if info.ride and info.gift then
+		Ui.sticker(f, Eggs.forZone(1), UDim2.fromOffset(78, 156), UDim2.fromOffset(62, 62)).Rotation = -8
+		Ui.text(f, L.t("to_gift"), UDim2.fromOffset(148, 124), UDim2.fromOffset(470, 32), Ui.fitpx(L.t("to_gift"), 460, 22, true), { align = LEFT, color = C.yellow })
+	end
 	local _, fill = Ui.bar(f, UDim2.fromOffset(148, 98), UDim2.fromOffset(330, 16), C.yellow)
 	if not info.ride then -- в чужих санях мир выбирает хозяин
 		DH.worlds(f, UDim2.new(0, 230, 0, 144), 428)
@@ -127,8 +143,7 @@ function DH.invite(info: { id: number, name: string, world: number, wins: number
 	end)
 end
 
--- Карточка игрока: выбрать мир и позвать. why: почему сейчас нельзя.
-local card: ImageLabel? = nil
+local card: ImageLabel? = nil -- открытая карточка: игрок, выбор попутчика, лист пассажира
 local ask: Ui.Button? = nil
 local lift: Ui.Button? = nil -- вторая кнопка: позвать в свои сани
 local lanes: Frame?, hold: Frame? = nil, nil -- ряд миров, а пока ждём ответа, вместо него строка и полоса
@@ -139,9 +154,82 @@ function DH.closeCard()
 		card, ask, lift, lanes, hold = nil, nil, nil, nil, nil
 	end
 end
+
+-- Полоска о друге на месте вызова: лицо, имя и что с ним. wait: столько ждём ответа, stop: передумал.
+function DH.strip(id: number, name: string, word: string, wait: number?, stop: (() -> ())?)
+	DH.closeStrip()
+	local f = Ui.panel(calls, UDim2.new(0.5, 0, 0, 2), UDim2.fromOffset(if stop then 560 else 480, 118), C.blue, V2(0.5, 0), "card")
+	f.Name, f.Active = "Strip", true
+	strip = f
+	local k = grow(f)
+	DH.face(f, id, UDim2.fromOffset(62, 54), 88, C.yellow)
+	Ui.text(f, name, UDim2.fromOffset(120, 12), UDim2.fromOffset(340 - (if stop then 20 else 0), 38), Ui.fitpx(name, 310, 31, true), { align = LEFT, raw = true })
+	Ui.text(f, L.t(word), UDim2.fromOffset(120, 48), UDim2.fromOffset(330, 28), Ui.fitpx(L.t(word), 322, 23, true), { align = LEFT })
+	local rest = f.Position
+	if not Env.test then
+		f.Position = UDim2.new(0.5, 0, 0, -140 * k)
+		Ui.tween(f, 0.3, { Position = rest })
+	end
+	if wait then
+		local _, fill = Ui.bar(f, UDim2.fromOffset(120, 82), UDim2.fromOffset(300, 14), C.yellow)
+		fill.Size = UDim2.fromScale(if Env.test then 0.7 else math.clamp(wait / Rules.ANSWER, 0, 1), 1)
+		if not Env.test then
+			Ui.tween(fill, wait, { Size = UDim2.fromScale(0, 1) }, Enum.EasingStyle.Linear)
+		end
+	end
+	if stop then
+		Ui.button(f, L.t("duel_stop"), UDim2.new(1, -16, 0.5, -3), UDim2.fromOffset(112, 60), C.slate, stop, { anchor = V2(1, 0.5), px = 20 }).frame.Name = "Stop"
+	end
+	task.delay(if wait then wait + 2 else 6, function()
+		if strip == f then
+			DH.closeStrip()
+		end
+	end)
+end
+
+-- Кого взять в сани: лица тех, кто на сервере, друзья первыми, и дверь к друзьям в Roblox.
+export type Mate = { id: number, name: string, busy: boolean, pal: boolean }
+function DH.pick(list: { Mate }, choose: (i: number) -> (), out: (() -> ())?, close: () -> ())
+	DH.closeCard()
+	local cells = #list + (if out then 1 else 0)
+	local cols = if cells <= 4 then math.max(cells, 2) elseif cells <= 6 then 3 else 4
+	local rows = math.ceil(cells / cols)
+	local f = Ui.panel(layer, UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(math.max(440, cols * 138 + 40), 96 + rows * 158), C.violet, V2(0.5, 0.5), "card")
+	card = f
+	f.Name, f.Active = "Pick", true
+	grow(f)
+	Ui.rays(f, UDim2.fromScale(0.5, 0.5), 0.14)
+	Ui.text(f, L.t("to_who"), UDim2.new(0.5, 0, 0, 14), UDim2.new(1, -120, 0, 46), Ui.fitpx(L.t("to_who"), 320, 32, true), { anchor = V2(0.5, 0) })
+	local function cell(i: number, color: Color3, name: string, act: () -> ()): ImageButton
+		local row = (i - 1) // cols
+		local width = math.min(cols, cells - row * cols)
+		local b = Ui.button(f, "", UDim2.new(0.5, ((i - 1) % cols - (width - 1) / 2) * 138, 0, 72 + row * 158), UDim2.fromOffset(130, 148), color, act, { anchor = V2(0.5, 0), pic = "card" }).frame
+		b.Name = name
+		return b
+	end
+	for i, mate in list do
+		local b = cell(i, if mate.pal then C.green else C.slate, "Mate" .. i, function()
+			choose(i)
+		end)
+		DH.face(b, mate.id, UDim2.new(0.5, 0, 0, 52), 80, if mate.pal then C.yellow else nil)
+		Ui.text(b, mate.name, UDim2.new(0, 8, 0, 94), UDim2.new(1, -16, 0, 26), Ui.fitpx(mate.name, 108, 20, true), { raw = true })
+		if mate.busy then
+			Ui.tag(b, L.t("to_run"), UDim2.new(0.5, 0, 0, 10), 15, C.orange, V2(0.5, 0.5), -3)
+		end
+	end
+	if out then
+		local b = cell(cells, C.blue, "Out", out)
+		Ui.text(b, "+", UDim2.new(0.5, 0, 0, 8), UDim2.fromOffset(100, 84), 76, { anchor = V2(0.5, 0) })
+		Ui.text(b, L.t("to_out"), UDim2.new(0, 8, 0, 94), UDim2.new(1, -16, 0, 26), Ui.fitpx(L.t("to_out"), 108, 20, true))
+	end
+	local x = Ui.button(f, "", UDim2.new(1, -8, 0, 8), UDim2.fromOffset(52, 54), C.red, close, { anchor = V2(0.5, 0.5), pic = "octo", quiet = true })
+	x.frame.Name = "Close"
+	Ui.pic(x.frame, "cross", UDim2.new(0.5, 0, 0.5, -2), UDim2.fromOffset(22, 22), nil, V2(0.5, 0.5))
+end
+
 -- Открыта карточка игрока или вызов: новости и предложения подождут.
 function DH.open(): boolean
-	return card ~= nil or invite ~= nil
+	return card ~= nil or invite ~= nil or strip ~= nil
 end
 -- state: ask можно звать, wait ждём ответа, load спрашиваем сервер, иначе код отказа. left: сколько секунд ещё ждать.
 function DH.cardState(state: string, left: number?)
@@ -177,6 +265,7 @@ function DH.cardState(state: string, left: number?)
 		lift.frame.Visible = state == "ask"
 	end
 end
+-- Карточка игрока: выбрать мир и позвать. why: почему сейчас нельзя.
 function DH.card(player: Player, id: number, act: (ride: boolean) -> (), close: () -> ())
 	DH.closeCard()
 	local f = Ui.panel(layer, UDim2.fromScale(0.5, 0.52), UDim2.fromOffset(460, 456), C.violet, V2(0.5, 0.5), "card")

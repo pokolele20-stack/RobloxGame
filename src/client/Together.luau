@@ -1,0 +1,183 @@
+--!strict
+-- Друзья со стороны игрока: кого позвать одним нажатием, что показать, пока друг думает или едет, встреча того, кто вошёл по приглашению.
+-- Карточки рисует DuelHud, кнопки Hud, решает сервер (Game/Together).
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"))
+local DuelHud = require(script.Parent.DuelHud)
+local Env = require(script.Parent.Env)
+local Hud = require(script.Parent.Hud)
+local L = require(script.Parent.L10n)
+local State = require(script.Parent.State)
+local Ui = require(script.Parent.Ui)
+local Windows = require(script.Parent.Windows)
+
+local Together = {}
+local busy = false -- ответ сервера ещё в пути
+local waiting = false -- на экране полоска «ждём ответа»: зов можно отозвать
+local picking = false -- открыт выбор попутчика
+local calling: { () -> () } = {} -- что показать, когда игрок вернётся в лагерь: в заезде поверх дороги ничего не пишем
+
+-- Кто на сервере: друзья первыми.
+local function mates(): ({ Player }, number)
+	local near = State.data and State.data.pals or {}
+	local out: { Player } = {}
+	for _, player in Env.players() do
+		if player ~= Env.player and table.find(near, player.Name) then
+			table.insert(out, player)
+		end
+	end
+	local pals = #out
+	for _, player in Env.players() do
+		if player ~= Env.player and not table.find(near, player.Name) then
+			table.insert(out, player)
+		end
+	end
+	return out, pals
+end
+
+local function stop()
+	waiting = false
+	DuelHud.closeStrip()
+	task.spawn(Net.Request, "Duel.Cancel")
+end
+local function ask(id: number, name: string, wait: number)
+	waiting = true
+	DuelHud.strip(id, name, "to_ask", wait, stop)
+end
+
+function Together.call(player: Player)
+	if busy then
+		return
+	end
+	busy, picking = true, false
+	DuelHud.closeCard()
+	Windows.close()
+	Hud.closeResult()
+	local r = Net.Request("Together.Call", player.UserId, DuelHud.world())
+	busy = false
+	if not r.ok then
+		local word = "duel_" .. r.code
+		Hud.toast(`{player.DisplayName}: {L.t(if L.t(word) ~= word then word else "duel_failed")}`, nil, Ui.C.red, true)
+	elseif r.data and r.data.later then
+		Hud.toast(L.t("to_later", player.DisplayName), nil, nil, true)
+	elseif r.data and r.data.wait and r.data.wait > 0 and Hud.home() then
+		ask(player.UserId, player.DisplayName, r.data.wait)
+	end
+end
+
+-- Одна кнопка на всё: друг здесь один, здесь есть кто-то ещё, никого нет.
+function Together.press()
+	local list, pals = mates()
+	if #list == 0 then
+		if Hud.invite then
+			Hud.invite()
+		end
+		return
+	elseif #list == 1 and pals == 1 then
+		Together.call(list[1])
+		return
+	end
+	list = table.move(list, 1, math.min(#list, 7), 1, {}) :: { Player }
+	local rows: { DuelHud.Mate } = {}
+	for i, player in list do
+		table.insert(rows, { id = player.UserId, name = player.DisplayName, busy = player:GetAttribute("Running") == true, pal = i <= pals })
+	end
+	Windows.close()
+	Hud.closeResult()
+	picking = true
+	DuelHud.pick(rows, function(i: number)
+		Together.call(list[i])
+	end, if Hud.invite then function()
+		DuelHud.closeCard();
+		(Hud.invite :: any)()
+	end else nil, DuelHud.closeCard)
+end
+
+local function mate(): (string?, Player?)
+	local list, pals = mates()
+	if #list == 1 and pals == 1 then
+		return "one", list[1]
+	end
+	return if #list > 0 then "many" elseif Hud.invite then "out" else nil, nil
+end
+
+-- Показать сейчас или когда вернётся в лагерь и закроет окна.
+local function later(show: () -> ())
+	if Hud.free() then
+		show()
+	else
+		table.insert(calling, show)
+		if #calling > 3 then
+			table.remove(calling, 1)
+		end
+	end
+end
+
+function Together.init()
+	Hud.mate, Hud.friend_ = mate, Together.press
+	-- Зов, который ждал: карточка у друга уже на экране.
+	Net.On("Together.Now", function(info: any)
+		if Hud.home() then
+			Hud.closeResult()
+			ask(info.id, info.name, info.wait)
+		end
+	end)
+	Net.On("Together.Off", function(info: any)
+		later(function()
+			Hud.toast(L.t(if info.kind == "left" then "to_left" else "to_late", info.name), nil, nil, true)
+		end)
+	end)
+	-- Ко мне пришёл друг. Новичок сперва смотрит начало игры.
+	Net.On("Together.Came", function(info: any)
+		later(function()
+			DuelHud.strip(info.id, info.name, if info.new then "to_learn" else "to_here")
+		end)
+	end)
+	-- Я пришёл к другу: встаю рядом с ним. Он сам в заезде: карточка подождёт.
+	Net.On("Together.Here", function(info: any)
+		State.near = info.plot
+		later(function()
+			-- Ещё не поставлен (вход, первая погоня): туда его поставит тот, кто ставит.
+			local char = Env.player.Character
+			local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if State.near and root and not Env.player:GetAttribute("Training") then
+				Hud.fade(function()
+					root.CFrame = State.landing()
+				end)
+			end
+		end)
+		if info.busy and State.data and State.data.intro then
+			later(function()
+				DuelHud.strip(info.id, info.name, "to_on_ride")
+			end)
+		end
+	end)
+	Net.On("Together.Lost", function()
+		later(function()
+			Hud.toast(L.t("to_lost"))
+		end)
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(0.5)
+			Hud.friends()
+			if Hud.home() then
+				local show = calling[1]
+				if show and Hud.free() then
+					table.remove(calling, 1)
+					show()
+				end
+			else
+				if waiting then
+					stop() -- поехал, не дождавшись: друга зря не держим
+				end
+				if picking then
+					picking = false
+					DuelHud.closeCard()
+				end
+			end
+		end
+	end)
+end
+
+return Together
