@@ -156,7 +156,7 @@ export type Host = {
 type Rider = { rig: Rig.Rig, act: any, high: number, bulk: number, fly: boolean, seat: { number }, land: number, go: ((number) -> any)?, off: number, home: number, perch: Vector3?, gone: boolean }
 export type Air = {
 	host: Host, at: CFrame, m: number, head: BalloonRig.Head, fly: string, down: string, sky: Trek.Sky?, land: Trek.Land?, mode: string, t: number, riders: { Rider }, crew: string, done: { [string]: boolean },
-	sack: Toy?, look: string, size: number, rope: BasePart?, swing: Vector3, speed: Vector3, last: Vector3?, knot: number,
+	sack: Toy?, look: string, size: number, now: number, rope: BasePart?, swing: Vector3, speed: Vector3, last: Vector3?, knot: number,
 	shade: BasePart?, flakes: { any }, frozen: boolean, blink: number,
 	ghost: Toy?, ghostName: string, ghostBorn: number, bar: { gui: BillboardGui, fill: Frame, text: TextLabel, spot: BasePart }?, clock: { gui: BillboardGui, text: TextLabel, spot: BasePart }?,
 	built: Toy?, builtName: string, find: Toy?, findName: string,
@@ -411,18 +411,17 @@ local function noGhost(o: Air)
 	end
 	o.ghost, o.ghostName = nil, ""
 end
-local function ghost(o: Air, step: number, have: number): (Trek.Step, CFrame, number) -- что строится, где и какой высоты
+local function ghost(o: Air, step: number, have: number): (Trek.Step, CFrame) -- что строится и где
 	local next = Trek.next(step)
 	local at = Rules.at(o.host.plot, next.id)
 	local name = o.host.name(next.id, next.stage)
 	if next.stage > 1 then -- прежняя ступень стоит на этом месте сама, второй поверх неё не надо
 		noGhost(o)
-		local old = o.host.name(next.id, next.stage - 1)
-		return next, at, if next.id == "stand" then 15 else Rig.tall(old) * Balloon.size(old) + 3
+		return next, at
 	end
 	if o.ghostName ~= name then
 		noGhost(o)
-		o.ghost, o.ghostName, o.ghostBorn = toy(name, Balloon.size(name), o.host.folder), name, os.clock()
+		o.ghost, o.ghostName, o.ghostBorn = toy(name, Balloon.size(name), o.host.folder), name, o.now
 		for _, b in (o.ghost :: Toy).bits do
 			b.part.CastShadow = false
 		end
@@ -434,14 +433,15 @@ local function ghost(o: Air, step: number, have: number): (Trek.Step, CFrame, nu
 		o.knot = clear
 		fade(g, clear)
 	end
-	return next, at, g.high
+	return next, at
 end
+local LOW = 3.6 -- полоса висит перед постройкой на уровне глаз: выше её закрыл бы верх экрана
 local GOLD, NIGHT = Color3.fromHex("FFC53A"), Color3.fromHex("26305A")
 local function bar(o: Air, at: Vector3, have: number, cost: number, on: boolean, k: number?)
 	local b = o.bar
 	if not b then
 		local spot = Make.anchor(CF(at), o.host.folder)
-		local gui = Ui.new("BillboardGui", { Name = "Boxes", Size = UDim2.fromScale(11, 4.4), LightInfluence = 0, MaxDistance = 260, StudsOffset = V3(0, 0, 5) }, spot) :: BillboardGui
+		local gui = Ui.new("BillboardGui", { Name = "Boxes", Size = UDim2.fromScale(11, 4.4), LightInfluence = 0, MaxDistance = 260, StudsOffset = V3(0, 0, 9) }, spot) :: BillboardGui
 		local plate = Ui.panel(gui, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.94, 0.92), NIGHT, Vector2.new(0.5, 0.5), "world")
 		Ui.sticker(plate, "crate_1", UDim2.fromScale(0.17, 0.46), UDim2.fromScale(0.36, 0.86), Vector2.new(0.5, 0.5))
 		local text = Ui.text(plate, "", UDim2.fromScale(0.35, 0.08), UDim2.fromScale(0.58, 0.44), 40)
@@ -495,17 +495,17 @@ local function clock(o: Air, at: Vector3?, left: number)
 end
 -- Обычный показ: призрак вырастает из снега и ждёт.
 local function plan(o: Air, step: number, have: number)
-	local next, at, high = ghost(o, step, have)
+	local next, at = ghost(o, step, have)
 	local g = o.ghost
 	if g then
-		local u = os.clock() - o.ghostBorn
+		local u = o.now - o.ghostBorn
 		if u < 1.2 or not g.gone then
 			g.gone = u >= 1.2 -- вырос и стоит
 			local k = if u >= 1.2 then 1 else spring(u, 0, 11, 6)
 			whole(g, at, V3(0.5 + 0.5 * min(1, k), max(0.02, k), 0.5 + 0.5 * min(1, k)))
 		end
 	end
-	bar(o, at.Position + V3(0, if g then min(high * 0.62, 9) + 1.2 else high, 0), have, next.cost, true)
+	bar(o, at.Position + V3(0, LOW, 0), have, next.cost, true)
 end
 
 ---------------------------------------------------------------------------
@@ -1008,12 +1008,10 @@ local function homes(o: Air, t: number, now: number, dt: number)
 		end
 	end
 	if own then
-		local old = if next.stage > 1 then o.host.name(next.id, next.stage - 1) else name
-		local high = if o.ghost then (o.ghost :: Toy).high elseif stand then 15 else Rig.tall(old) * Balloon.size(old) + 3
 		local pour = ease((t - HIT - 0.02) / 0.42)
 		local count = land.have + (full - land.have) * pour
 		local pop = 1 + osc(t, HIT, 0.18, 16, 5)
-		bar(o, at.Position + V3(0, (if t > HIT and t < OPEN then 13 * g + 2 elseif o.ghost then min(high * 0.62, 9) + 1.2 else high), 0), count, next.cost, t < OPEN + (if new or stone then 0.1 else 9), pop)
+		bar(o, at.Position + V3(0, (if t > HIT and t < OPEN then 13 * g + 2 else LOW), 0), count, next.cost, t < OPEN + (if new or stone then 0.1 else 9), pop)
 		clock(o, nil, 0)
 	end
 
@@ -1089,7 +1087,7 @@ function Balloon.new(host: Host): Air
 	at = CF(0, -0.07, 0) * at
 	return {
 		host = host, at = at, m = -Plots.side(host.plot), head = BalloonRig.new(at), fly = "", down = "", sky = nil, land = nil, mode = "", t = 0, riders = {}, crew = "", done = {},
-		sack = nil, look = "", size = 1.35, rope = nil, swing = V3(), speed = V3(), last = nil, knot = -1, shade = nil, flakes = {}, frozen = false, blink = 0,
+		sack = nil, look = "", size = 1.35, now = 0, rope = nil, swing = V3(), speed = V3(), last = nil, knot = -1, shade = nil, flakes = {}, frozen = false, blink = 0,
 		ghost = nil, ghostName = "", ghostBorn = 0, bar = nil, clock = nil, built = nil, builtName = "", find = nil, findName = "",
 	}
 end
@@ -1131,6 +1129,7 @@ local function enter(o: Air, mode: string)
 end
 function Balloon.step(o: Air, dt: number, now: number, far: number)
 	local player = o.host.player
+	o.now = now
 	local fly, down = (player:GetAttribute("Fly") :: string?) or "", (player:GetAttribute("Down") :: string?) or ""
 	if fly ~= o.fly then
 		o.fly, o.sky = fly, Trek.readFly(fly)

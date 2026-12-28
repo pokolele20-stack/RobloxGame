@@ -3878,6 +3878,76 @@ local function spots_()
 end
 
 ---------------------------------------------------------------------------
+-- 12в. Уступ: шар отправили, позвали, построилось. Кнопки у построек
+---------------------------------------------------------------------------
+local function bluff_()
+	local Place, Marks = C.mod("Place"), server.require(RS.Shared.Places)
+	local Rules, Trek = server.require(RS.Shared.Bluff), server.require(RS.Shared.Trek)
+	local root = player.Character.HumanoidRootPart
+	data.Settings.g_done = true
+	local team = data.Team
+	for uid in data.Pets do if not table.find(team, uid) then data.Pets[uid] = nil end end
+	sync()
+	local plot = player:GetAttribute("Plot")
+	check("уступ: места построились", till(function() return Place.ready end, 15))
+	local function ask(word)
+		local layer = C.gui:FindFirstChild("YardAsk")
+		local o = layer and layer:FindFirstChild("PetHim", true)
+		for _, b in if o then { o, table.unpack(o:GetDescendants()) } else {} do
+			if C.made[b] and layer:FindFirstChildWhichIsA("Frame").Visible and find(L.t(word), layer) then return b end
+		end
+		return nil
+	end
+	local function stand(at)
+		if WS.CurrentCamera.CameraType == Enum.CameraType.Scriptable then return end
+		root.Anchored = true
+		root.CFrame = CFrame.new(at)
+		root.Anchored = false
+		WS.CurrentCamera.CFrame = CFrame.lookAt(at + Vector3.new(4, 8, 14), at)
+	end
+	local function kind() local m = Marks.read(player:GetAttribute("Place")) return m and m.kind end
+	local function free() return till(function() return kind() == nil and not root.Anchored and WS.CurrentCamera.CameraType == Enum.CameraType.Custom end, 12) end
+	local by = Rules.spot(plot, "balloon") + Vector3.new(0, 3, 0)
+	local function off(name, seen) tap(name, till(function() stand(by) return ask("sky_send") end, 20), seen) end
+	off("шар: без свободных зверей объясняет", function() return shows(L.t("sky_nobody"), "Pops") end)
+	pet("frost_jerboa") pet("snow_markhor")
+	sync()
+	off("шар: отправить", function() return player:GetAttribute("Fly") ~= nil and kind() == "send" end)
+	check("шар: камера сцены", till(function() return WS.CurrentCamera.CameraType == Enum.CameraType.Scriptable end))
+	check("шар: сцена кончилась, управление вернулось", free(), player:GetAttribute("Place"))
+	check("шар: часы над мешком", till(function() stand(by) local g = WS:FindFirstChild("Clock", true) return g and g.Enabled end, 8))
+	data.Trek.Fly.from -= 60
+	sync()
+	tap("шар: позвать", till(function() stand(by) return ask("sky_call") end, 12), function() return player:GetAttribute("Down") ~= nil and kind() == "call" end)
+	check("шар: первая постройка", data.Trek.Step == 1 and player:GetAttribute("Camp") == "1:0:0", player:GetAttribute("Camp"))
+	check("шар: пока несёт мешок, кнопки нет", ask("sky_send") == nil and ask("sky_call") == nil)
+	check("шар: встретил, управление вернулось", free(), player:GetAttribute("Place"))
+	check("шар: полоса следующей постройки", till(function() local g = WS:FindFirstChild("Boxes", true) return g and g.Enabled and g:FindFirstChildWhichIsA("TextLabel", true).Text == "0/10" end, 10))
+	-- Вышел из сцены прыжком: шар улетает сам
+	off("шар: отправить снова", function() return kind() == "send" end)
+	task.wait(3)
+	Place.jump() C.mod("Place").input = function() return Vector3.new(0, 0, 1) end
+	check("шар: ушёл посреди сцены", till(function() return kind() == nil end, 5) and data.Trek.Fly ~= nil, player:GetAttribute("Place"))
+	C.mod("Place").input = function() return Vector3.zero end
+	-- Постройки
+	data.Trek.Step = 7
+	sync()
+	local function at(id, off_) return Rules.spot(plot, id) + Vector3.new(0, 3, 0) end
+	tap("котёл: сварить", till(function() stand(at("kettle")) return ask("camp_cook") end, 14), function() return player:GetAttribute("Soup") ~= nil end)
+	tap("котёл: поесть", till(function() stand(at("kettle")) return ask("camp_eat") end, 6), function() return kind() == "eat" end)
+	check("котёл: свободен", free(), player:GetAttribute("Place"))
+	tap("рог: протрубить", till(function() stand(at("horn")) return ask("camp_blow") end, 6), function() return kind() == "blow" end)
+	check("рог: свободен", free(), player:GetAttribute("Place"))
+	tap("труба: посмотреть", till(function() stand(at("scope")) return ask("camp_look") end, 6), function() return kind() == "look" end)
+	Place.jump()
+	check("труба: свободен", free(), player:GetAttribute("Place"))
+	tap("карусель: сесть", till(function() stand(Rules.at(plot, "wheel") * Vector3.new(0, 3, -13)) return ask("camp_ride") end, 6), function() return kind() == "sit" end)
+	Place.jump()
+	check("карусель: свободен", free(), player:GetAttribute("Place"))
+	check("уступ: кнопки лагеря на месте", till(function() return find(L.t("go"), C.gui.Camp) end), screenNow())
+end
+
+---------------------------------------------------------------------------
 -- 13. Есть ли в коде кнопка, которую проверка не видела или не нажала
 ---------------------------------------------------------------------------
 local places, pressed, count = {}, {}, 0
@@ -3906,6 +3976,8 @@ local ok, err = pcall(function()
 		places_()
 	elseif HALF == 10 then
 		spots_()
+	elseif HALF == 11 then
+		bluff_()
 	elseif HALF == 5 then
 		data.Settings.g_done = true -- обучение в лагере пройдено: без этого кнопка зелий спрятана
 		sync()

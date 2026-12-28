@@ -1,5 +1,5 @@
 --!strict
--- Уступ за настилом: стройка хозяина у всех на виду и его шар. Строится по одной вещи за кадр по атрибутам игрока (Camp, Fly, Down, Stove, Spin, Soup, Stand, Curios).
+-- Уступ за настилом: стройка хозяина у всех на виду и его шар. Строится по одной вещи за кадр по атрибутам игрока (Camp, Fly, Down, Stove, Spin, Soup, Curios).
 -- Садиться на карусель, есть суп, трубить и смотреть в трубу может любой: занятия идут через Place, позы в BluffMan.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -198,9 +198,6 @@ local function statue(s: Site)
 	end
 	local stage = s.built.stand
 	local species, mutation = string.match(s.stand, "^([%w_]+):(%w+)")
-	if not species then -- фигуру ещё не выбирали: стоит вожак упряжки
-		species, mutation = string.match((s.player:GetAttribute("Team") :: string?) or "", "^([%w_]+):(%w+)")
-	end
 	if stage == 0 or not species or not PetData.pets[species :: string] then
 		return
 	end
@@ -339,7 +336,7 @@ local function sync(player: Player)
 			finds(s)
 		end)
 	end
-	local list, figure = text(player, "Stove"), text(player, "Stand")
+	local list, figure = text(player, "Stove"), string.match(text(player, "Team"), "^[%w_]+:%w+") or "" -- на памятнике вожак упряжки
 	if s.eggs ~= list then
 		s.eggs = list
 		table.insert(s.todo, function()
@@ -582,7 +579,7 @@ local function offer(from: Vector3): Place.Offer?
 			-- Одна кнопка у шара: на снегу «Отправить», в небе «Позвать».
 			local state = s.air and Balloon.state(s.air, Place.now())
 			if state == "rest" then
-				add("balloon", Rules.REACH.balloon, 5, 6, "haul_snow", "sky_send", "", function()
+				add("balloon", Rules.REACH.balloon, 5, 6, "yeti_balloon", "sky_send", "", function()
 					sail("Balloon.Send")
 				end)
 			elseif state == "sky" then

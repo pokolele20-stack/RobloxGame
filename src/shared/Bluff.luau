@@ -16,7 +16,7 @@ Bluff.AT = {
 } :: { [string]: { number } }
 Bluff.SIZE = { stove_3 = 0.75, home_2 = 0.8, kettle_2 = 0.75 } :: { [string]: number } -- размер против вылепленного
 -- На каком расстоянии от середины постройки работает её кнопка и где у неё встают (в осях постройки).
-Bluff.REACH = { balloon = 19, wheel = 21, kettle = 11, scope = 12, horn = 10, home = 15 } :: { [string]: number }
+Bluff.REACH = { balloon = 26, wheel = 21, kettle = 11, scope = 12, horn = 10, home = 15 } :: { [string]: number }
 Bluff.STAND = { balloon = V3(-8.5, 0, -12.5), kettle = V3(0, 0, -4.6), scope = V3(0, 0, -5), horn = V3(0, 0, -4), home = V3(0, 0, -8) } :: { [string]: Vector3 }
 Bluff.CURIO = { 9.5, -12.9, 1.9 } -- находки в ряд по кромке: первая, z и шаг
 

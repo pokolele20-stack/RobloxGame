@@ -1392,8 +1392,6 @@ do
 	check("печь: вылупился", r.ok and P.petCount(data) == pets + 1, r.code)
 	-- Суп и памятник
 	check("суп: сварен, второй раз не варится", call("Trek.Soup").ok and call("Trek.Soup").code == "Busy")
-	t.Step = 6 check("памятник: сначала постройка", call("Trek.Stand", c).code == "Locked")
-	t.Step = 7 check("памятник: фигура", call("Trek.Stand", c).ok and player:GetAttribute("Stand") == "snow_markhor:normal", player:GetAttribute("Stand"))
 	-- Карусель, рог, труба, миска: садится любой, стоя рядом
 	local guest = Instance.new("Folder") guest.Name = "Guest" guest.Parent = workspace
 	player.Parent = workspace
@@ -1433,9 +1431,9 @@ do
 	-- Сохранение: своё проходит без правок, испорченное чинится
 	data.Nests = {} Save.check(profile.Data)
 	check("сохранение: поле целое", #Save.check(profile.Data) == 0, table.concat(Save.check(profile.Data), ","))
-	data.Trek = { Step = 99, Have = -4, Stones = "много", Gone = 1 / 0, Down = "x", Miss = 2.5, Fly = { from = 1e18, w = 40, who = { "u", 5 } }, Curio = { ["1:1"] = true, ["9:9"] = true }, Eggs = { { egg = "нет", at = 1 } }, Stand = "zzz:normal" }
+	data.Trek = { Step = 99, Have = -4, Stones = "много", Gone = 1 / 0, Down = "x", Miss = 2.5, Fly = { from = 1e18, w = 40, who = { "u", 5 } }, Curio = { ["1:1"] = true, ["9:9"] = true }, Eggs = { { egg = "нет", at = 1 } } }
 	local said = Save.check(profile.Data) t = data.Trek
-	check("сохранение: испорченное починено", table.find(said, "Trek") and t.Step == #Rules.ORDER and t.Have == 0 and t.Stones == 0 and t.Gone == 0 and t.Down == 0 and t.Miss == 2 and t.Fly.w == 8 and t.Fly.from <= os.time() + 2 and #t.Fly.who == 1 and Rules.writeCurios(t) == "1" and #t.Eggs == 0 and t.Stand == nil)
+	check("сохранение: испорченное починено", table.find(said, "Trek") and t.Step == #Rules.ORDER and t.Have == 0 and t.Stones == 0 and t.Gone == 0 and t.Down == 0 and t.Miss == 2 and t.Fly.w == 8 and t.Fly.from <= os.time() + 2 and #t.Fly.who == 1 and Rules.writeCurios(t) == "1" and #t.Eggs == 0)
 	check("сохранение: второй раз чинить нечего", #Save.check(profile.Data) == 0)
 	Places.now, Places.free = clockwas, freewas
 	guest:Destroy() data.Trek = Rules.default()

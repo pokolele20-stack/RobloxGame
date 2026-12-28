@@ -40,7 +40,7 @@ export type Data = {
 	Step: number, Have: number, Stones: number, -- сколько ступеней построено, сколько ящиков лежит в следующей, камней в памятнике
 	Fly: Fly?, Gone: number, Down: number, -- когда шар позвали в последний раз
 	Miss: number, Curio: { [string]: boolean }, -- ящиков без находки, «мир:номер» найденных
-	Eggs: { { egg: string, at: number } }, Stand: string?,
+	Eggs: { { egg: string, at: number } },
 }
 function Trek.default(): Data
 	return { Step = 0, Have = 0, Stones = 0, Gone = 0, Down = 0, Miss = 0, Curio = {}, Eggs = {} }
@@ -264,12 +264,6 @@ function Trek.fix(raw: any, now: number, known: (any) -> boolean): (Data, boolea
 		else
 			bad = true
 		end
-	end
-	local s, m = string.match(tostring(t.Stand), "^([%w_]+):(%w+)")
-	if s and PetData.pets[s :: string] and PetData.MUTATION[m :: string] then
-		clean.Stand = t.Stand
-	elseif t.Stand ~= nil then
-		bad = true
 	end
 	return clean, bad
 end

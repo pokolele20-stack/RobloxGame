@@ -13,7 +13,6 @@ local Pets = require(script.Parent.Pets)
 local Places = require(script.Parent.Places)
 local Stats = require(script.Parent.Stats)
 
-local T = Net.T
 local Trek = {
 	-- Проверки подставляют своё.
 	now = function(): number
@@ -211,26 +210,10 @@ local function soup(player: Player): Net.Result
 	player:SetAttribute("Soup", `{stage}:{os.time() + Rules.SOUP}`)
 	return Net.ok()
 end
--- Кто стоит на памятнике. Пока не выбирали, там вожак упряжки.
-local function stand(player: Player, uid: string): Net.Result
-	local data = ready(player)
-	local pet = data and data.Pets[uid]
-	if not data or not pet then
-		return Net.fail("NotOwned")
-	end
-	if Rules.level(data.Trek, "stand") == 0 then
-		return Net.fail("Locked")
-	end
-	data.Trek.Stand = `{pet.s}:{pet.m}` .. (if pet.g then ":" .. pet.g else "")
-	P.changed(player)
-	return Net.ok()
-end
-
 function Trek.Init()
 	Net.Handle("Balloon.Send", { rate = { burst = 4, perSecond = 1 }, args = {}, handler = send })
 	Net.Handle("Balloon.Call", { rate = { burst = 4, perSecond = 1 }, args = {}, handler = call })
 	Net.Handle("Trek.Soup", { rate = { burst = 3, perSecond = 0.5 }, args = {}, handler = soup })
-	Net.Handle("Trek.Stand", { rate = { burst = 4, perSecond = 1 }, args = { T.guid }, handler = stand })
 	Places.add("wheel", { use = sit, gone = off(seats), tick = check })
 	Places.add("scope", { use = look, gone = off(eyes) })
 	Places.add("kettle", { use = eat })
