@@ -1277,7 +1277,7 @@ local function offer()
 	show()
 	tap("предложение закрыть", till(function() return C.gui.Offer:FindFirstChild("Close", true) end), function() return not C.gui.Offer:FindFirstChild("Offer", true) end)
 	show()
-	open("pets")
+	Hud.open("pets") -- кнопки меню под предложением не видны: окно открывает подсказка или сообщение
 	check("предложение ушло, когда открыли окно", till(function() return not C.gui.Offer:FindFirstChild("Offer", true) end, 1))
 	press(cross())
 	show()

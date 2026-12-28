@@ -538,6 +538,7 @@ local TEXT: { [string]: { string } } = {
 	in_coins = { "Coins", "Монеты" },
 	per_sec = { "/s", "/с" },
 	pack_faster = { "team speed", "скорость команды" },
+	pack_short = { "speed", "скорость" },
 	pack_only = { "Only in this pack", "Есть только тут" },
 	pack_level = { "Level %d", "%d уровень" },
 	pack_better = { "Your pack got bigger. All of it is yours", "В твоём наборе прибавилось. Всё уже твоё" },

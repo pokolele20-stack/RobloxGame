@@ -200,7 +200,7 @@ function Stage.new(parent: Instance, pos: UDim2, size: UDim2, pack: Packs.Pack, 
 		local side, up = 46, row[3]
 		Make.part(V3(0.4, side * q, side * q), back(row[1], row[2], up - side * 0.7071) * A(0, math.pi / 2, 0) * A(math.pi / 4, 0, 0), ground:Lerp(sky, if row[1] > 70 then 0.6 else 0.36), box)
 	end
-	for _, row in { { "a", 15, 24, 20, 2 }, { "b", 11, 19, 6, 4 }, { "o1", 6, 15, 12, 2.4 }, { "c", 15, 40, 30, 1 }, { "b", 15, 10, 50, 1 }, { "bit1", 2.4, 9, -4, 1 } } :: { { any } } do
+	for _, row in { { "a", 15, 24, 20, 2 }, { "b", 11, 19, 6, 4 }, { "o1", 6, 15, 12, 2.4 }, { "c", 15, 40, 30, 1 }, { "bit1", 2.4, 9, -4, 1 } } :: { { any } } do
 		local id = `{world}_{row[1]}`
 		if Rig.known(id) then
 			local at = CF(row[3] * q, -1.55, row[4] * q)

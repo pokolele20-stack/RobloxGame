@@ -33,7 +33,7 @@ local function poster(ctx: any, pack: any, data: any, x: number, y: number, w: n
 	Ui.title(f, name, UDim2.fromOffset(left, 22), Ui.fitpx(name, room, 58, true))
 	local boost = Goods.boost(data, pack)
 	if boost.times >= 1.05 then
-		local text = "×" .. L.dec(boost.times, if boost.times < 10 then 1 else 0) .. " " .. L.t("pack_faster")
+		local text = "×" .. L.dec(boost.times, if boost.times < 10 then 1 else 0) .. " " .. L.t("pack_short")
 		Ui.tag(f, text, UDim2.fromOffset(left, 84), Ui.fitpx(text, room - 44, 30, true), C.red, nil, -2)
 	end
 	local things = Goods.inside(data, pack)

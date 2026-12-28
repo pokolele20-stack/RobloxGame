@@ -9,12 +9,17 @@ local Deal = {}
 local C, V2 = Ui.C, Vector2.new
 local LEFT, RIGHT, MID = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right, V2(0.5, 0.5)
 
--- Жёлтая кнопка набора: слово слева, цена справа.
+-- Жёлтая кнопка набора: слово слева, цена справа. Не помещаются вдвоём: одна цена посередине.
 function Deal.buy(parent: Instance, key: string, pos: UDim2, size: UDim2, px: number, anchor: Vector2?): Ui.Button
-	local b = Ui.button(parent, L.t("buy"), pos, size, C.yellow, function()
+	local both = Ui.wide(L.t("buy"), px) + px * 4 < size.X.Offset
+	local b = Ui.button(parent, if both then L.t("buy") else "", pos, size, C.yellow, function()
 		Hud.buy(key)
-	end, { pic = "card", px = px, align = LEFT, anchor = anchor })
+	end, { pic = "card", px = px, align = if both then LEFT else nil, anchor = anchor })
 	b.frame.Name = "Buy"
+	if not both then
+		Hud.price(key, b.label)
+		return b
+	end
 	b.label.Position, b.right.Position = UDim2.fromOffset(px * 0.5, 0), UDim2.fromOffset(-4, 0)
 	Hud.price(key, b.right)
 	return b

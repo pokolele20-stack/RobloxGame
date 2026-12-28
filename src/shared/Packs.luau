@@ -24,7 +24,7 @@ Packs.list = {
 		sky = "4B2BB5", sun = "FFF1C4", ground = "5B2F8C",
 		skills = {
 			{ pic = "s_power", act = "roar", en = "Always your strongest pet", ru = "Всегда сильнейший в команде" },
-			{ pic = "podium", act = "grow", en = "Comes at level 20", ru = "Сразу 20 уровень" },
+			{ pic = "podium", act = "grow", en = "Comes at level 20", ru = "Сразу 20-й уровень" },
 			{ pic = "s_nitro", act = "trail", en = "Leaves a fire trail", ru = "Оставляет огненный след" },
 		},
 		trail = { "FFD22E", "FF4A1C" },
@@ -36,7 +36,7 @@ Packs.list = {
 		sky = "FF8A2B", sun = "FFF1C4", ground = "A9C8F7",
 		skills = {
 			{ pic = "s_power", act = "roar", en = "Always your strongest pet", ru = "Всегда сильнейший в команде" },
-			{ pic = "podium", act = "grow", en = "Comes at level 10", ru = "Сразу 10 уровень" },
+			{ pic = "podium", act = "grow", en = "Comes at level 10", ru = "Сразу 10-й уровень" },
 			{ pic = "s_nitro", act = "trail", en = "Leaves a storm trail", ru = "Оставляет грозовой след" },
 		},
 		trail = { "5CF0FF", "3A6BFF" },
