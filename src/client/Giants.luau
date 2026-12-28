@@ -540,9 +540,9 @@ function Giants.shown(): boolean
 	return seen[4] > 0.25 or g.data.quiet == true and g.t < 1
 end
 -- Хранитель схватил сани рядом с великаном: сцене поимки тот не нужен. Зовётся на склейке, поэтому пропажи не видно.
-function Giants.aside(d: number)
+function Giants.aside(d: number, room: number?)
 	local g = now
-	if g and (math.abs(g.at - d) < 130 or math.abs(g.spot.d - d) < 130) then
+	if g and (math.abs(g.at - d) < (room or 130) or math.abs(g.spot.d - d) < (room or 130)) then
 		finish()
 		used = 0
 		wipe()

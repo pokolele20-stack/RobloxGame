@@ -271,6 +271,10 @@ local function once(c: Scene, name: string): boolean
 	return true
 end
 
+-- Где на этих санях стоят ноги друга и от чего он отталкивается.
+function Pan.deck(sled: string): Deck
+	return DECK[sled] or DECK.sled_start
+end
 function Pan.begin(sled: string)
 	Pan.finish()
 	local model = Rig.static("mate_pan", nil, CFrame.identity, nil, Rig.root)

@@ -622,8 +622,12 @@ function RunView.revive(later: boolean?)
 end
 
 -- Друг выходит на ходу: прыгает на хранителя, а сани едут дальше.
+local LEAP = 4.6 -- столько секунд от толчка до того, как друг улетел и камера каюра отвернулась
 function RunView.hop(): boolean
-	if phase == "off" or phase == "start" or phase == "saved" or not PairView.hop(sim :: Sim.State, party) then
+	local s = sim :: Sim.State
+	local next = s and Zones.list[s.zone + 1]
+	-- Идёт въезд в мир или до ворот ближе, чем летит друг: хранитель сменился бы у него в руках. Тогда он просто сходит.
+	if phase == "off" or phase == "start" or phase == "saved" or Arrive.on or gate or next and next.start < s.d + LEAP * s.v or not PairView.hop(s, party) then
 		return false
 	end
 	if not PairView.drive then
@@ -1030,11 +1034,14 @@ local function camera(dt: number, s: Sim.State)
 		end
 	end
 	-- Чем ближе хранитель, тем дальше камера: он входит в кадр сбоку, дорога и сани остаются открыты.
-	local danger = math.clamp((58 - Guard.lead) / 50, 0, 1)
+	local danger, staged = math.clamp((58 - Guard.lead) / 50, 0, 1), Hop.near()
+	danger *= 1 - staged -- друг прыгнул на хранителя: тот рядом только на картинке, сани остаются крупными
 	local clear = math.max(0, Guard.ASIDE - (Guard.x - s.x) * Guard.side) -- хранителю не хватило места сбоку: камера отходит в другую сторону
 	local pos: Spot = { d = -29 - away - danger * 26, x = s.x * (0.62 + danger * 0.38) - Guard.side * clear * danger, y = 24 + tall + danger * 6 + s.y * 0.35 }
 	local look: Spot = { d = 45 - tall * 0.35, x = s.x * 0.5, y = 1 - danger * 1 + s.y * 0.6 }
-	pos.x = Guard.keepOff(pos.d, pos.x)
+	pos.x += (Guard.keepOff(pos.d, pos.x) - pos.x) * (1 - staged)
+	pos.d -= 5 * staged
+	look.x += 9 * Guard.side * staged -- морде нужно место с её стороны, сани чуть отходят в другую
 	Arrive.glance(s, look)
 	local wantFov = 60 + math.clamp((s.v - 60) / 140, 0, 1) * 8 + danger * 14 + (if s.nitro > 0 then 14 elseif s.boost > 0 then 7 else 0)
 	wantFov += Giants.camera(s.d, pos, look, wantFov)
@@ -1286,7 +1293,8 @@ function RunView.update(dt: number)
 		dt *= 0.45
 	end
 	local arrival = if phase == "ride" then Arrive.prepare(s, real, record()) else nil -- мир, у дороги которого уже ждёт его хранитель
-	if gate and phase == "ride" and not glide and s.d > Zones.list[gate].start + (if arrival == gate then Arrive.FROM else Guard.wait(s.v, gate)) then
+	local away = Hop.on() and not PairView.drive -- друг досматривает свой прыжок: его хранитель не сменится
+	if gate and not away and phase == "ride" and not glide and s.d > Zones.list[gate].start + (if arrival == gate then Arrive.FROM else Guard.wait(s.v, gate)) then
 		if tail > 0 then
 			tail = 0
 			Rescue.clear()
@@ -1297,7 +1305,7 @@ function RunView.update(dt: number)
 			gate, enterAt, Controls.tap = nil, -1, false
 		end
 	end
-	if gate and arrival ~= gate and phase == "ride" and not glide and s.d > Zones.list[gate].start + Guard.wait(s.v, gate) then
+	if gate and not away and arrival ~= gate and phase == "ride" and not glide and s.d > Zones.list[gate].start + Guard.wait(s.v, gate) then
 		Guard.spawn(gate, bigger, s.lead)
 		gate, enterAt = nil, clock
 		swingSide = if s.x > 0 then -1 else 1
@@ -1307,7 +1315,7 @@ function RunView.update(dt: number)
 		TrackView.clearing(s.d + s.v * 0.5, s.d + s.v * 1.7 + 30, swingSide * 50, 26)
 	end
 	-- Кто падает с неба, сначала накрывает упряжку тенью: звери прижимаются, потом камера смотрит назад.
-	if gate and arrival ~= gate and phase == "ride" and not glide then
+	if gate and not away and arrival ~= gate and phase == "ride" and not glide then
 		local u = 1 - (Zones.list[gate].start + Guard.wait(s.v, gate) - s.d) / (math.max(s.v, 60) * Guard.OMEN * 0.9)
 		if u > 0 and Guard.omen(gate, s, math.min(u, 1)) then
 			party.cower = math.max(party.cower, 0.4 * math.min(u, 1))
@@ -1513,6 +1521,7 @@ function RunView.update(dt: number)
 			Guard.chase(if enterAt >= 0 and clock - enterAt < TURN + Guard.pre then real else dt, s, phase == "start", if film then film.hold elseif gate then Zones.list[gate].start - 34 else nil)
 		end
 	end
+	Roadside.quiet = Hop.on() -- друг прыгает: кто уже стоит у дороги, просто стоит
 	Roadside.update(dt, s, phase == "start", Arrive.on or gate ~= nil or tail > 0 or s.egg3 ~= nil or s.foe ~= nil or s.giant ~= nil or s.wild ~= nil or s.swap ~= nil or s.lesson ~= nil or phase ~= "ride" or Hop.on(), record(), PairView.active and not PairView.drive)
 	PairView.step(if phase == "start" then dt else real, s, party, phase, if wild and not wild.out then wild else nil, tail <= 0 and not gate and not opening and not glide and not Arrive.on)
 	if Hop.update(real) then
