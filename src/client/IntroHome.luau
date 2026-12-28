@@ -306,6 +306,7 @@ end
 
 -- Ставит всё. Возвращает true, когда камера уже за спиной игрока.
 function Home.step(self: Home, dt: number): boolean
+	Kit.dt = dt
 	self.t += dt
 	local t = self.t
 	local on = t - ROLL

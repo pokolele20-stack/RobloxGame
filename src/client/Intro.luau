@@ -156,10 +156,10 @@ local STIRS, PACE = { 2.6, 5.8, 9 }, 4.8
 local h: any = nil -- состояние кражи для IntroHeist
 local v, idle, seen, caught, wait, leave = 0, 0, 0, 0, 0, 0
 local SWAP_CUES: { Cue } = {
-	{ 0.75, "creak", 1.5, 0.35 }, { 1.15, "creak", 1.2, 0.45 }, { Heist.POP, "boing", 1.2, 0.6 }, { 1.7, "peep", 1.1, 0.35 }, { 1.9, "sniff", 0.8, 0.5 }, { 2.25, "snow_kick", 0.9, 0.7 }, { 2.45, "snow_hit", 0.7, 0.5, 0.1 }, { 2.55, "snow_kick", 1.15, 0.5 },
+	{ 0.75, "creak", 1.5, 0.35 }, { 1.15, "creak", 1.2, 0.45 }, { Heist.POP, "boing", 1.2, 0.6 }, { 1.7, "peep", 1.1, 0.35 }, { 1.9, "sniff", 0.8, 0.5 }, { 2.45, "snow_hit", 0.7, 0.5, 0.1 }, { 2.9, "snow_kick", 0.95, 0.7 },
 	{ Heist.CATCH, "snow_hit", 0.8, 0.7, 0.15 }, { 3.9, "bo_hum", 1.1, 0.7 },
 }
-local LEAVE_CUES: { Cue } = { { 0.15, "bo_breath", 0.7, 0.8 }, { 1.4, "peep", 1, 0.7 }, { 1.05 + 0.92, "ice", 1.1, 0.7, 0.1 }, { 1.05 + 1.25, "ice", 1.4, 0.35 } }
+local LEAVE_CUES: { Cue } = { { 0.15, "bo_breath", 0.7, 0.8 }, { 1.4, "peep", 1, 0.7 }, { 1.05, "creak", 1.7, 0.4 }, { 1.05 + 0.92, "ice", 1.1, 0.8, 0.35 } }
 local snored, stepped, slapped = 0, 0, false
 local HUSH, FALLS = 2.8, 1.05 -- уходит, оборачивается, палец к губам; FALLS: срывается сосулька
 local function sneak(at: number, dt: number): boolean
@@ -172,7 +172,7 @@ local function sneak(at: number, dt: number): boolean
 		stepped = math.floor(h.s / 1.3)
 		Sound.play("step", 1.5, 0.3)
 	end
-	h.stir, h.frost, h.thaw, h.still = nil, 0, 0, math.max(0, (h.still or 0) - dt * 3)
+	h.stir, h.frost, h.thaw, h.fell, h.still = nil, 0, 0, 0, math.max(0, (h.still or 0) - dt * 3)
 	if h.w <= 0 and h.s < Heist.NEAR - 0.02 then
 		idle = if Screen.hold then 0 else idle + dt
 		local auto = idle > 10 or idle > 0.6 and Intro.auto
@@ -184,13 +184,16 @@ local function sneak(at: number, dt: number): boolean
 			if wait > Heist.TELL and not slapped then
 				slapped = true
 				if seen == 1 then
-					Sound.play("sneeze", 0.6, 1)
-				elseif seen == 2 then -- отряхнулся: иней летит с гривы на игрока
-					Sound.play("snow_shake", 0.7, 1)
+					Sound.play("bo_breath", 1.15, 1)
+					Fx.burst(Kit.on(cast.yeti, "Head", Story.NOSE + V3(0, -3.2, -2.4)) * CFrame.Angles(-1.8, 0, 0), 14, { color = Color3.new(1, 1, 1), size = 1.6, life = 0.9, speed = 13, spread = 24, smoke = true, drag = 2 })
+				elseif seen == 2 then -- повернул голову: с гривы сыплется иней
+					Sound.play("snow_shake", 0.8, 0.6)
 					local head = cast.yeti:node("Head").Position
-					for i = 1, 4 do
-						Fx.burst(CFrame.new(head + V3(-3 * i + 4, 4, -2)), 16, { color = Color3.new(1, 1, 1), size = 0.9, life = 1.1, speed = 22, spread = 180, gravity = 34 })
+					for i = 1, 3 do
+						Fx.burst(CFrame.new(head + V3(-3 * i + 4, 4, -2)), 7, { color = Color3.new(1, 1, 1), size = 0.6, life = 1, speed = 7, spread = 180, gravity = 30 })
 					end
+				else
+					Sound.play("creak", 1.3, 0.4)
 				end
 			end
 			if auto and wait > 0.35 and wait < Heist.CALM + 0.2 then
@@ -201,10 +204,15 @@ local function sneak(at: number, dt: number): boolean
 				Sound.play("snow_man", 1, 0.8)
 			end
 			if caught > 0 then
+				local was = caught
 				caught += dt
 				go = false
-				h.frost = math.min(1, caught / 0.24)
-				if wait > Heist.CALM - 0.05 and caught < 1.5 then
+				h.fell, h.frost = caught, ease((caught - 0.42) / 0.16)
+				if was < 0.56 and caught >= 0.56 or was < 0.74 and caught >= 0.74 then
+					Sound.play("snow_hit", if was < 0.56 then 0.8 else 1.1, 0.8)
+					Fx.shake(0.4)
+				end
+				if wait > Heist.CALM - 0.05 and caught < 1.3 then
 					wait = Heist.CALM - 0.05 -- присматривается
 				end
 			end
@@ -225,7 +233,7 @@ local function sneak(at: number, dt: number): boolean
 				seen += 1
 				wait = 0
 				slapped = false
-				Sound.play(if seen == 3 then "creak" elseif seen == 2 then "bo_hum" else "sniff", 0.9, 0.8)
+				Sound.play(if seen == 3 then "snow_shake" elseif seen == 2 then "bo_hum" else "sniff", 0.9, 0.8)
 			end
 		end
 		v += math.clamp((if go then math.min(PACE, 0.5 + 4 * (Heist.NEAR - h.s)) else 0) - v, -dt * 16, dt * 9)
@@ -260,21 +268,17 @@ end
 local SNEAK_CAM: { Key } = { -- по пройденному пути
 	{ t = 0, p = L0 * V3(1.5, 7, -6), l = L0 * V3(-5, 7.6, 30), f = 62, on = "world" },
 	{ t = 7, p = L0 * V3(0.6, 6, 2.6), l = L0 * V3(-7, 6, 26), f = 60, on = "world" },
-	{ t = Heist.NEAR, p = L0 * V3(-1.2, 5, 11.4), l = L0 * V3(-9.8, 4.6, 23), f = 57, on = "world" },
+	{ t = Heist.NEAR, p = L0 * V3(-1.4, 6.6, 11.2), l = L0 * V3(-10, 3.9, 23), f = 57, on = "world" },
 }
 local SWAP_CAM: { Key } = {
-	{ t = 0, p = L0 * V3(-1.2, 5, 11.4), l = L0 * V3(-9.8, 4.6, 23), f = 57, on = "world" },
-	{ t = 0.9, p = L0 * V3(-4.4, 3.7, 17.2), l = L0 * V3(-11.8, 3.5, 22.2), f = 50, on = "world" },
-	{ t = 1.45, p = L0 * V3(-4, 4, 16), l = L0 * V3(-11.8, 3.7, 21.6), f = 50, on = "world" },
-	{ t = 1.77, p = L0 * V3(-9.6, 6.6, 8.4), l = L0 * V3(-11.6, 3.6, 21), f = 54, on = "world" }, -- за спиной на другую сторону, к фонарю: видно лицо, ком и ладонь
-	{ t = 2.15, p = L0 * V3(-18, 6.2, 11), l = L0 * V3(-11, 3.2, 20), f = 54, on = "world" },
-	{ t = 2.55, p = L0 * V3(-20, 6, 17.6), l = L0 * V3(-10.6, 3.2, 20), f = 53, on = "world" },
-	{ t = 3.15, p = L0 * V3(-19.6, 5.6, 20.4), l = L0 * V3(-10.4, 3.4, 20.8), f = 52, on = "world" },
-	{ t = 3.55, p = L0 * V3(-19.6, 5.6, 19), l = L0 * V3(-10.2, 3.6, 21), f = 52, on = "world" },
-	{ t = Heist.OUT, p = L0 * V3(-18.6, 5.4, 15), l = L0 * V3(-9.6, 4, 21.4), f = 53, on = "world" },
+	{ t = 0, p = L0 * V3(-1.4, 6.6, 11.2), l = L0 * V3(-10, 3.9, 23), f = 57, on = "world" },
+	{ t = 0.9, p = L0 * V3(-3.8, 8.4, 14.8), l = L0 * V3(-11.8, 2.7, 21.6), f = 49, on = "world" },
+	{ t = 1.6, p = L0 * V3(-3.4, 8.2, 14), l = L0 * V3(-11.2, 2.8, 21), f = 52, on = "world" },
+	{ t = 2.6, p = L0 * V3(-3, 6.4, 13.2), l = L0 * V3(-10.6, 3, 21.4), f = 55, on = "world" },
+	{ t = Heist.OUT, p = L0 * V3(-3.4, 5.6, 12), l = L0 * V3(-10, 3.8, 22), f = 55, on = "world" },
 }
 local LEAVE_CAM: { Key } = {
-	{ t = 0, p = L0 * V3(-18.6, 5.4, 15), l = L0 * V3(-9.6, 4, 21.4), f = 53, on = "world" },
+	{ t = 0, p = L0 * V3(-3.4, 5.6, 12), l = L0 * V3(-10, 3.8, 22), f = 55, on = "world" },
 	{ t = 1.3, p = L0 * V3(-6.4, 4.4, 1), l = L0 * V3(-10.2, 4.4, 16), f = 52, on = "world" },
 	{ t = HUSH, p = L0 * V3(-7.2, 4.2, 2), l = L0 * V3(-10.4, 4.4, 16), f = 48, on = "world" },
 }
@@ -323,9 +327,9 @@ local FLEE_CAM: { Key } = {
 	{ t = 0, p = L0 * V3(-16.6, 4, -1.6), l = L0 * V3(-4, 9, 24), f = 64, on = "world" },
 	{ t = 0.4, p = L0 * V3(-6, 3.4, -15), l = L0 * V3(-4, 6, 8), f = 64, on = "world" },
 	{ t = 1, p = V3(-9.5, 1.6, 4.5), l = V3(5, 2.6, -2.4), f = 62, r = 0.04, on = "hero" },
-	{ t = 1.75, p = V3(-9.5, 1.8, 8), l = V3(6, 5.4, -8.6), f = 66, r = -0.03, on = "hero" },
-	{ t = 2.4, p = V3(-10, 2.4, 9.5), l = V3(4, 4, -6), f = 66, on = "hero" },
-	{ t = 2.85, p = V3(-12, 0.5, 9), l = V3(3, 1, -4), f = 64, on = "hero" },
+	{ t = 1.7, p = V3(-9.5, 2, 5), l = V3(6, 4.6, 0), f = 64, r = -0.03, on = "hero" },
+	{ t = 2.4, p = V3(-11.5, 1.6, 2), l = V3(6, 4.4, 3), f = 62, on = "hero" },
+	{ t = 2.8, p = V3(-13, 1, -2), l = V3(4, 2.4, 1.6), f = 62, on = "hero" },
 	{ t = 3.1, p = V3(-13, 6, -199), l = V3(0, 4.4, -187.4), f = 58, on = "world" },
 	{ t = 3.55, p = V3(-14, 5, -204), l = V3(1, 5, -188.4), f = 60, on = "world" },
 	{ t = 3.85, p = V3(-15.4, 4, -211), l = V3(4, 7, -190), f = 64, on = "world" },
@@ -333,8 +337,8 @@ local FLEE_CAM: { Key } = {
 	{ t = 4.45, p = Story.base(-2.65) * V3(-14.8, 3.2, -21), l = Story.base(-2.65) * V3(2.8, 6.1, 3.6), f = 64.4, on = "world" }, -- за концом сцены: камера не тормозит на стыке
 }
 local FLEE_CUES: { Cue } = {
-	{ 0.15, "step", 1.4, 0.7 }, { 0.32, "step", 1.4, 0.7 }, { 0.48, "step", 1.4, 0.7 }, { 0.62, "snow_throw", 0.9, 0.7 }, { 0.92, "snow_kick", 0.9, 0.8 }, { 1.0, "ride", 1.3, 0.8 }, { 1.5, "bo_gallop", 1, 0.8, 0.6 }, { 1.78, "smash", 0.6, 1, 2.4 }, { 1.84, "bo_hit", 1, 0.8 },
-	{ 2.4, "snow_kick", 1, 0.8 }, { 2.42, "boing", 0.9, 0.6 }, { 2.95, "roar", 0.95, 0.8, 0.8 }, { 3.25, "land", 1, 0.9, 0.5 }, { 3.55, "boost", 0.9, 0.9 },
+	{ 0.15, "step", 1.4, 0.7 }, { 0.32, "step", 1.4, 0.7 }, { 0.48, "step", 1.4, 0.7 }, { 0.64, "step", 1.4, 0.7 }, { 0.84, "snow_throw", 1.1, 0.7 }, { 1.12, "snow_hit", 0.8, 0.9, 0.4 }, { 1.16, "ride", 1.3, 0.8 }, { 1.2, "bo_gallop", 1, 0.8, 0.6 }, { 1.78, "bo_hit", 0.7, 1, 1.8 }, { 2.1, "roar", 1.05, 0.9, 0.8 }, { 2.25, "creak", 0.7, 0.8 },
+	{ 2.4, "snow_kick", 1, 0.8 }, { 2.42, "boing", 0.9, 0.6 }, { 2.66, "smash", 0.6, 1, 2.6 }, { 3.02, "bo_hit", 0.8, 0.8, 1.2 }, { 3.25, "land", 1, 0.9, 0.5 }, { 3.55, "boost", 0.9, 0.9 },
 }
 local AGAIN_CUES: { Cue } = { { 0.1, "bo_gallop", 1.1, 0.7, 0.5 }, { 0.55, "bo_gallop", 1.1, 0.9, 0.6 }, { 1, "bo_gallop", 1.05, 1, 0.8 }, { 1.45, "bo_gallop", 1, 1, 1 }, { 2.1, "roar", 0.9, 1, 0.6 }, { 2.3, "bo_fly", 0.8, 1 }, { 3.02, "crash", 0.55, 0.7, 0.6 }, { 3.4, "bo_breath", 0.6, 0.9 } }
 local DODGE_CUES: { Cue } = { { 0, "lane", 1, 1 }, { 0.02, "nitro", 1, 0.9, 0.4 }, { 0.12, "peep", 1.1, 0.8 }, { 0.4, "bo_hit", 0.9, 1, 2.6 }, { 0.44, "snow_out", 0.8, 1 }, { 0.9, "snow_shake", 0.7, 0.9 }, { 1.45, "roar", 0.95, 0.8 } }
@@ -599,6 +603,7 @@ local function finish()
 	end
 end
 function Intro.update(dt: number)
+	Kit.dt = dt
 	if not Intro.active then
 		return
 	end

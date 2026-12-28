@@ -220,6 +220,7 @@ end
 
 -- Ставит всё. Возвращает true, когда снежное облако закрыло кадр.
 function Fall.step(self: Fall, dt: number): boolean
+	Kit.dt = dt
 	self.t += dt
 	local t = self.t - self.run
 	local u = if t < 0 then t else Kit.clock(FLY, t)
@@ -357,6 +358,8 @@ function Fall.step(self: Fall, dt: number): boolean
 			if P.at > #FINGERS then
 				lift = 1
 			end
+			self.lift = lift + ((self.lift or lift) - lift) * math.exp(-dt * 16) -- тело догоняет палец, а не скачет за ним
+			lift = self.lift
 			local push = math.exp(-P.since * 7) * (if P.n > 0 then 1 else 0) -- толчок всем телом
 			local tip: CFrame = Kit.on(yeti, `Fingers{FINGERS[now]}R2`, V3(0, -1.25, -0.1))
 			local spot = at:PointToObjectSpace(tip.Position)
@@ -382,13 +385,15 @@ function Fall.step(self: Fall, dt: number): boolean
 			root = root:Lerp(at * place, climb)
 			-- Ладони снизу и с боков кончика, пока палец не вырвался.
 			local hands = climb * (1 - sat) * (if P.at > #FINGERS then 0 elseif P.at > 1 then ease((P.pop - 0.2) / 0.2) else 1)
-			if hands > 0 then
+			self.hands = hands + ((self.hands or hands) - hands) * math.exp(-dt * 24)
+			hands = self.hands
+			if hands > 0.01 then
 				local a, b = tip * V3(-0.95, -0.35, -0.25), tip * V3(0.95, -0.35, -0.25)
 				local shoulder = (root :: any) * V3(-1, 0, 0)
 				if (shoulder - a).Magnitude > (shoulder - b).Magnitude then
 					a, b = b, a
 				end
-				holds.LH, holds.RH = { a, nil, nil, hands }, { b, nil, nil, hands }
+				holds.LH, holds.RH = { a, nil, V3(-1, -0.9, 0.1), hands }, { b, nil, V3(1, -0.9, 0.1), hands } -- локти вниз и в стороны
 			end
 			-- Стопы стоят на поклаже; ушло тело, переступает та, что отстала.
 			local feet: any = self.feet or {}
@@ -406,7 +411,7 @@ function Fall.step(self: Fall, dt: number): boolean
 					f.k = min(1, f.k + dt / 0.16)
 					f.at = f.from:Lerp(want, ease(f.k)) + V3(0, 0.55 * sin(pi * f.k), 0)
 				end
-				holds[name] = { at * f.at, at.UpVector, nil, climb * (1 - sat) }
+				holds[name] = { at * f.at, at.UpVector, V3(side * 0.5, 0.1, -1), climb * (1 - sat) }
 			end
 		end
 		if g then -- высунулся и смотрит вниз

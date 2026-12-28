@@ -17,7 +17,7 @@ local function note(kind, name, v, at)
 	if not best[k] or v > best[k][1] then best[k] = { v, at } end
 end
 local fall
-local function tell() return if fall and fall.hang then string.format(" (гнёт %.2f, соскользнул %.2f, падение %.2f)", fall.bend or -1, fall.slip or -1, fall.g or -1) else "" end
+local function tell() return if fall and fall.hang then string.format(" (гнёт %.2f, соскользнул %.2f, падение %.2f)", fall.pry.at + fall.pry.n / 3, fall.slip or -1, fall.g or -1) else "" end
 local function joints(list, at)
 	for name, r in list do
 		if was[name] then
@@ -61,7 +61,7 @@ repeat
 		local function at(p) p = f:PointToObjectSpace(p) return string.format("%.1f %.1f %.1f", p.X, p.Y, p.Z) end
 		local tips = {}
 		for _, id in { "A", "B", "C", "D" } do table.insert(tips, id .. " " .. at(Kit.on(fall.yeti, "Fingers" .. id .. "R2", Vector3.new(0, 0.2, -0.2)).Position)) end
-		table.insert(out, string.format("%.2f гнёт %.2f соскользнул %.2f | %s | ладонь %s | тело %s | кисти %s; %s | голова %s смотрит %s", hang, fall.bend or -1, fall.slip or -1, table.concat(tips, ", "), at(fall.yeti:node("ArmR3").Position), at(hero.root.Position), at(hands[1].Position), at(hands[2].Position), at(m.Head.Position), at(f.Position + m.Head.CFrame.LookVector)))
+		table.insert(out, string.format("%.2f гнёт %.2f соскользнул %.2f | %s | ладонь %s | тело %s | кисти %s; %s | голова %s смотрит %s", hang, fall.pry.at + fall.pry.n / 3, fall.slip or -1, table.concat(tips, ", "), at(fall.yeti:node("ArmR3").Position), at(hero.root.Position), at(hands[1].Position), at(hands[2].Position), at(m.Head.Position), at(f.Position + m.Head.CFrame.LookVector)))
 	end
 	if math.floor(t * N) % 40 == 0 then task.wait() end
 until over or t > 20

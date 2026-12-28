@@ -9,11 +9,9 @@ local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 
 Den.LAIR = CF(96, 0, -150) * A(0, 2.5, 0) * CF(0, 0, 10) -- порог: вход в -Z, глубина в +Z
 Den.BED = Den.LAIR * CF(0, 0, 47) -- где лежит йети
-Den.HOLE = Den.LAIR * CF(34, 0, 17) -- пролом в стене, со стороны дороги
-local SPIKES = { { 4, 40.5, 20 }, { -9, 41, 26 }, { 15, 40, 40 }, { -3, 42.4, 46 }, { -20, 37.5, 34 }, { 7, 36, 9 }, { -8, 36, 12 }, { 16, 40, 30 } }
+local SPIKES = { { 4, 40.5, 20 }, { -9, 41, 26 }, { 15, 40, 40 }, { -3, 42.4, 46 }, { -20, 37.5, 34 }, { 16, 40, 30 } }
 
 local folder: Folder? = nil
-local wall: Model? = nil
 local gone: { [Instance]: Instance } = {}
 Den.spikes = {} :: { { at: CFrame, model: Model } }
 
@@ -35,10 +33,9 @@ function Den.build()
 	folder = f
 	clear(workspace)
 	local L = Den.LAIR
-	for _, id in { "den", "den_face", "den_shell" } do
+	for _, id in { "den", "den_face", "den_shell", "den_wall" } do
 		Rig.static(id, nil, L, nil, f)
 	end
-	wall = Rig.static("den_wall", nil, L, nil, f)
 	for i, s in SPIKES do
 		local at = L * CF(s[1], s[2] - 9, s[3]) * A(0, i, 0)
 		table.insert(Den.spikes, { at = at, model = Rig.static("den_spike", 6 + (i * 7 % 5), at, nil, f) })
@@ -59,12 +56,6 @@ function Den.build()
 		lamp.Range, lamp.Color, lamp.Brightness, lamp.Parent = l[4], Color3.fromHex(l[5]), l[6], spot
 	end
 end
--- Цела ли стена.
-function Den.whole(on: boolean)
-	if wall then
-		wall.Parent = if on then folder else nil
-	end
-end
 -- inside: 0 снаружи, 1 в глубине: дневной свет уходит.
 function Den.light(inside: number)
 	World.indoors, World.gloom = inside > 0.02, 0.45 * math.clamp(inside, 0, 1)
@@ -74,13 +65,10 @@ function Den.clear()
 	if folder then
 		folder:Destroy()
 	end
-	if wall then
-		wall:Destroy()
-	end
 	for m, parent in gone do
 		m.Parent = parent
 	end
-	folder, wall = nil, nil
+	folder = nil
 	table.clear(gone)
 	table.clear(Den.spikes)
 end

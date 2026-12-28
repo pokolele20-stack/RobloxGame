@@ -2516,7 +2516,7 @@ local function runs()
 	tap("итог: покупать нечего, кнопка ставит на дорожку", cure(), function() return not sheet() and server.require(RS.Shared.Plots).onMill(player:GetAttribute("Plot"), player.Character.HumanoidRootPart.Position) end)
 	check("итог: игра на дорожке началась", till(C.mod("Mill").playing, 4))
 	press(find(L.t("stop"), C.gui.Mill))
-	tap("с дорожки в лагерь", till(function() return find(L.t("stop"), C.gui.Camp) end), function() return not find(L.t("stop"), C.gui.Camp) and find(L.t("go"), C.gui.Camp) end)
+	check("с дорожки сразу в лагерь, второго «Стоп» нет", till(function() return find(L.t("go"), C.gui.Camp) and not find(L.t("stop"), C.gui.Camp) end, 4))
 	data.Tread, data.Up, data.Sleds = tread, up, spare
 	sync()
 	-- Сервер не ответил.

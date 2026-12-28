@@ -277,6 +277,9 @@ end
 -- Игрок
 ---------------------------------------------------------------------------
 -- pose: шестнадцать чисел PairFilm.flat. holds: LH, RH, LF, RF точки, которые держат кисти и стопы: Vector3 или { at, up }.
+Kit.dt = 1 / 60
+local TURN = 19 -- быстрее сустав не крутится, радиан в секунду
+local last: any = nil
 function Kit.hero(d: Double.Double, pose: any, root: CFrame, holds: { [string]: any }?): CFrame
 	Film.put(d, pose, nil, root)
 	local scene: any = { pal = d, dt = 1, stiff = true, easy = true, mark = {} }
@@ -284,7 +287,27 @@ function Kit.hero(d: Double.Double, pose: any, root: CFrame, holds: { [string]: 
 		local spot = if typeof(at) == "table" then at else { at }
 		Dive.hold(scene, limb, limb, spot[1], { up = spot[2], pole = spot[3], k = spot[4] })
 	end
-	return Dive.limbs(scene, root)
+	root = Dive.limbs(scene, root)
+	-- Локоть или колено за кадр не проворачивается: где решение перескочило, сустав докручивается за несколько кадров.
+	local old = last
+	last = { d = d, root = root, rots = {} }
+	local go = old and old.d == d and (old.root.Position - root.Position).Magnitude < 8
+	for name, j in d.joints do
+		if j.live then
+			continue
+		end
+		local now: CFrame = j.motor.C0
+		local was: CFrame? = go and old.rots[name] or nil
+		if was then
+			local _, turn = (was:Inverse() * now.Rotation):ToAxisAngle()
+			if math.abs(turn) > TURN * Kit.dt then
+				now = CF(now.Position) * was:Lerp(now.Rotation, TURN * Kit.dt / math.abs(turn))
+				j.motor.C0 = now
+			end
+		end
+		last.rots[name] = now.Rotation
+	end
+	return root
 end
 Kit.flat = Film.flat
 Kit.mix = Film.mix

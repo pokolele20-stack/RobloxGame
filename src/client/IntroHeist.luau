@@ -11,8 +11,8 @@ local sin, pi, clamp, floor = math.sin, math.pi, math.clamp, math.floor
 local ease, track, palm, flat, mix = Kit.ease, Kit.track, Kit.palm, Kit.flat, Kit.mix
 local LAIR, BED = Den.LAIR, Den.BED
 
--- h: что сейчас в сцене. b: часы дыхания, calm: дышит ли, frost: снег на игроке, thaw: секунды с тех пор, как стряхнул его, stir: шевеление, still: замер и ловит равновесие, face: повернулся к выходу, hush: палец к губам, slide: снесло по льду, ready: сколько стоит у лапы, out: уходит
-export type State = { s: number, w: number, l: number, b: number, calm: number, frost: number?, thaw: number?, stir: { kind: number, e: number }?, still: number?, face: number?, hush: number?, slide: number?, ready: number?, out: boolean? }
+-- h: что сейчас в сцене. b: часы дыхания, calm: дышит ли, frost: снег на игроке, thaw: секунды с тех пор, как стряхнул его, fell: секунды с тех пор, как посыпалось, stir: шевеление, still: замер и ловит равновесие, face: повернулся к выходу, hush: палец к губам, slide: снесло по льду, ready: сколько стоит у лапы, out: уходит
+export type State = { s: number, w: number, l: number, b: number, calm: number, frost: number?, thaw: number?, stir: { kind: number, e: number }?, fell: number?, still: number?, face: number?, hush: number?, slide: number?, ready: number?, out: boolean? }
 
 ---------------------------------------------------------------------------
 -- Йети спит
@@ -47,38 +47,42 @@ end
 local function stirred(p: Kit.Pose, kind: number, e: number): Kit.Pose
 	local tell, look = bell(e, 0, 0.45, TELL, TELL + 0.3), bell(e, TELL - 0.12, TELL + 0.1, CALM, STIR - 0.1)
 	local out = { lid = { 1 - 0.55 * look, 1 }, brow = { -0.5 + 1.3 * look, -0.5 + 0.4 * tell } } :: any
-	if kind == 1 then -- морщит нос: храп сорвался, морда вздрагивает и чихает
-		local itch = sin(e * 24) * bell(e, 0.02, 0.14, 0.5, 0.66)
-		local up, sneeze = bell(e, 0.12, 0.6, TELL - 0.1, TELL), bell(e, TELL - 0.1, TELL, TELL + 0.06, TELL + 0.4)
-		out.brow = { -0.5 + 1.2 * math.max(0, itch) + 1.3 * look, -0.5 + 1.2 * math.max(0, -itch) }
-		out.head = p.head + V3(0.24 * up - 0.3 * sneeze, 0.06 * itch, 0.13 * itch + 0.06 * look)
-		out.neck = p.neck + V3(0.14 * up - 0.08 * sneeze, 0, 0.04 * itch)
-		out.jaw = p.jaw + 0.38 * up + 0.12 * sneeze
-		out.beard = p.beard + V3(0.5 * sneeze, 0, 0.3 * itch)
-		out.cape = p.cape + V3(-0.25 * sneeze, 0, 0)
-	elseif kind == 2 then -- набирает воздуха и отряхивается, как пёс: с гривы летит иней
-		local up, wag = bell(e, 0, 0.5, TELL - 0.08, TELL + 0.05), bell(e, TELL - 0.05, TELL + 0.08, TELL + 0.3, TELL + 0.6)
-		local w = sin((e - TELL) * 30)
-		out.p = p.p + V3(0, 0.5 * up, 0)
-		out.chest = p.chest + V3(-0.12 * up, 0, 0.05 * wag * sin((e - TELL) * 30 + 1))
-		out.neck = p.neck + V3(0.12 * up, 0.08 * wag * w, 0.12 * wag * w)
-		out.head = p.head + V3(0.12 * up, 0.12 * wag * sin((e - TELL) * 30 - 0.7), 0.24 * wag * sin((e - TELL) * 30 - 0.7) - 0.16 * up)
-		out.jaw = p.jaw + 0.12 * up + 0.1 * wag
-		out.beard = p.beard + V3(0, 0, 0.6 * wag * sin((e - TELL) * 30 - 1.6))
-		out.cape = p.cape + V3(0.3 * up, 0, 0.35 * wag * sin((e - TELL) * 30 - 1.4))
-	else -- тянется во сне: правая лапа перебирает пальцами и проходит у игрока над головой
-		local drum = bell(e, 0, 0.12, TELL - 0.1, TELL + 0.2)
-		local go = bell(e, 0.3, TELL + 0.35, CALM - 0.1, STIR)
-		local over = palm(V3(-4.6, 4.9, -14.6), V3(0.05, -1, -0.1), V3(-1, -0.05, -0.3))
-		out.HR = p.HR:Lerp(over, go) + V3(0, 2.6 * sin(pi * go) + 0.35 * drum * (1 - go), 0)
+	if kind == 1 then -- храп сбился: щекочет в носу, пасть приоткрылась, шумно выдохнул. Голова лежит на снегу
+		local itch = sin(e * 17) * bell(e, 0.02, 0.2, 0.5, 0.72)
+		local fill, puff = bell(e, 0.05, TELL - 0.1, TELL - 0.04, TELL + 0.12), bell(e, TELL - 0.04, TELL + 0.1, TELL + 0.3, STIR - 0.15)
+		out.brow = { -0.5 + 0.8 * math.max(0, itch) + 1.3 * look, -0.5 + 0.8 * math.max(0, -itch) }
+		out.p = p.p + V3(0, 0.22 * fill - 0.1 * puff, 0)
+		out.chest = p.chest + V3(0.05 * fill - 0.03 * puff, 0, 0)
+		out.head = p.head + V3(0.035 * fill, 0.03 * itch, 0.03 * itch + 0.05 * look)
+		out.jaw = p.jaw + 0.2 * fill + 0.13 * puff * (1 + 0.5 * sin(e * 30))
+		out.beard = p.beard + V3(0.35 * puff, 0, 0.12 * itch)
+		out.cape = p.cape + V3(0.15 * fill - 0.1 * puff, 0, 0)
+	elseif kind == 2 then -- чмокает и перекладывает голову другой щекой, мордой к игроку: с гривы сыплется иней
+		local roll = bell(e, 0.1, TELL + 0.05, CALM + 0.05, STIR)
+		local smack = math.max(0, sin((e - 0.12) * 13)) * bell(e, 0.1, 0.2, TELL, TELL + 0.12)
+		out.p = p.p + V3(0, 0.25 * sin(pi * math.min(roll, 1)), 0)
+		out.chest = p.chest + V3(0, 0, 0.05 * roll)
+		out.neck = p.neck + V3(0.03 * roll, 0.1 * roll, 0.05 * roll)
+		out.head = p.head + V3(0.05 * roll, 0.12 * roll, 0.2 * roll + 0.025 * sin(e * 26) * bell(e, TELL - 0.1, TELL, TELL + 0.1, TELL + 0.35))
+		out.jaw = p.jaw + 0.22 * smack
+		out.beard = p.beard + V3(0.1 * smack, 0, -0.3 * roll)
+		out.cape = p.cape + V3(0.12 * roll, 0, 0.15 * roll)
+	else -- чешет щёку правой лапой, роняет её в снег, а левая перебирает пальцами по яйцу
+		local lift, drop = ease((e - 0.05) / 0.45), ease((e - CALM) / 0.28)
+		local go = lift * (1 - drop * drop)
+		local rub = sin((e - 0.45) * 21) * bell(e, 0.42, 0.52, TELL + 0.25, TELL + 0.45)
+		local at = palm(V3(4.7 + 0.15 * rub, 4.3 + 0.75 * rub, -10.2), V3(-1, -0.1, 0.25), V3(-0.15, 0.5, -1))
+		out.HR = p.HR:Lerp(at, go) + V3(1.6 * sin(pi * go), 1.4 * sin(pi * go), 0)
+		out.gR = { 0.5 - 0.3 * go, 0.55 - 0.32 * go, 0.5 - 0.3 * go, 0.45 - 0.25 * go, 0.4 }
 		local g = {}
 		for i = 1, 4 do
-			g[i] = 0.5 - 0.32 * drum * math.max(0, sin(e * 17 - i * 0.9)) - 0.38 * go
+			g[i] = 0.75 + 0.2 * bell(e, 0.1, 0.25, TELL + 0.3, CALM + 0.2) * math.max(0, sin(e * 15 - i * 1.1))
 		end
-		g[5] = 0.4
-		out.gR = g
-		out.chest = p.chest + V3(0.04 * go, 0.22 * go, 0.03 * go)
-		out.neck = p.neck + V3(0.05 * look, 0, 0)
+		g[5] = 0.8
+		out.gL = g
+		out.head = p.head + V3(0.012 * rub, 0.05 * go, 0.05 * go + 0.03 * rub)
+		out.chest = p.chest + V3(0.03 * go, 0.08 * go, 0)
+		out.beard = p.beard + V3(0, 0, 0.12 * rub)
 	end
 	return Kit.with(p, out)
 end
@@ -95,7 +99,7 @@ end
 Heist.SWAP, Heist.POP, Heist.CATCH = HOME - CUT, POP - CUT, CATCH - CUT
 Heist.OUT = 4.45 - CUT -- йети ещё трётся о ком, а игрок уже уходит
 local DOWN = { 0.8, 0.85, 0.85, 0.8, 0.9 }
-local OFFER = V3(-5.8, 0.95, -11.5) -- куда подставил ладонь
+local OFFER = V3(-5, 0.95, -11.5) -- куда подставил ладонь
 local PAWS: { Kit.Key } = {
 	{ 0, { HL = PAW, gL = HOLD_G } },
 	{ BEND, { HL = PAW, gL = HOLD_G } },
@@ -108,7 +112,7 @@ local PAWS: { Kit.Key } = {
 	{ 2.9, { HL = palm(V3(-3.9, 1.2, -10.8), V3(0, -1, 0), V3(0.5, 0, -1)), gL = { 0.2, 0.15, 0.15, 0.2, 0.3 } } },
 	{ 3.05, { HL = palm(V3(-4.2, 1.9, -10.8), V3(0.1, -1, 0), V3(0.6, 0, -1)), gL = { 0.5, 0.5, 0.5, 0.5, 0.5 } } },
 	{ 3.24, { HL = palm(V3(-5, 2.3, -10.8), V3(0.2, -0.05, -1), V3(0.9, 0.35, 0)), gL = { 0.4, 0.4, 0.4, 0.4, 0.5 } } }, -- переворачивает ребром
-	{ 3.42, { HL = palm(V3(-5.6, 1.35, -11.1), V3(0, 1, -0.15), V3(1, 0.1, 0.2)), gL = { 0.25, 0.25, 0.25, 0.25, 0.8 } } }, -- ладонь вверх: дай
+	{ 3.42, { HL = palm(V3(-5.1, 1.35, -11.1), V3(0, 1, -0.15), V3(1, 0.1, 0.2)), gL = { 0.25, 0.25, 0.25, 0.25, 0.8 } } }, -- ладонь вверх: дай
 	{ 3.58, { HL = palm(OFFER, V3(0, 1, -0.12), V3(1, 0.1, 0.3)), gL = { 0.5, 0.55, 0.6, 0.6, 0.9 } } },
 	{ CATCH - 0.03, { HL = palm(OFFER, V3(0, 1, -0.12), V3(1, 0.1, 0.3)), gL = { 0.3, 0.3, 0.3, 0.3, 0.9 } } },
 	{ CATCH + 0.12, { HL = palm(OFFER - V3(0, 0.18, 0), V3(0, 1, -0.12), V3(1, 0.1, 0.3)), gL = { 0.35, 0.35, 0.35, 0.35, 0.9 } } }, -- просела под комом
@@ -156,41 +160,27 @@ function Heist.line(s: number): CFrame
 	return LAIR * CFrame.lookAt(at, at + WAY)
 end
 local SPOT = Heist.line(Heist.POPPED) -- здесь стоит с яйцом, всё про ком в мерках от этого места
-Heist.DRIFT = SPOT * CF(3.2, 0, -0.9) -- сугроб у фонаря, под правой рукой
 Heist.BALL = 2.9
--- Середина кома и его размер: провёл ладонью по гребню сугроба, поднял, отдал в лапу.
-local DIG, FREE = 2.68, CATCH + 0.22
-local SCOOP: { { any } } = {
-	{ DIG, V3(2.7, 1.9, -0.3), 0.2 }, { 2.9, V3(2.6, 2, -1.1), 0.5 }, { 3.12, V3(2.3, 2.4, -2), 0.88 }, { 3.36, V3(1.6, 3.3, -2.8), 1 }, { 3.6, V3(0.1, 3.75, -4.3), 1 }, { CATCH, V3(-0.3, 3.2, -5.3), 1 }, { 9, V3(-0.3, 3.2, -5.3), 1 },
-}
-local function scoop(w: number): (Vector3, number)
-	for i = #SCOOP - 1, 1, -1 do
-		local a, b = SCOOP[i], SCOOP[i + 1]
-		if w >= a[1] or i == 1 then
-			local u = clamp((w - a[1]) / (b[1] - a[1]), 0, 1)
-			return SPOT * (a[2] :: Vector3):Lerp(b[2], u), a[3] + (b[3] - a[3]) * u
-		end
-	end
-	return SPOT.Position, 1
-end
-local function round(at: CFrame, grow: number): CFrame -- у модели середина выше точки, за которую ставят
-	return at * CF(0, -0.147 * Heist.BALL * grow, 0)
+-- Ком лежит слева. Руки заняты яйцом, поэтому игрок поддаёт ему ногой, и тот вкатывается в лапу. Середина кома в мерках места.
+local PUNT = 3.34
+local ROLL = { { 0, V3(-2.7, 1.43, -2.5) }, { PUNT, V3(-2.7, 1.43, -2.5) }, { 3.5, V3(-2.35, 1.43, -3.7) }, { 3.62, V3(-2.05, 2.2, -4.7) }, { CATCH - 0.04, V3(-1.85, 3.5, -5.3) }, { CATCH, V3(-1.8, 3.25, -5.35) } }
+local function round(at: CFrame): CFrame -- у модели середина выше точки, за которую ставят
+	return at * CF(0, -0.147 * Heist.BALL, 0)
 end
 function Heist.snug(K: number): CFrame -- ком в лапе на месте яйца
-	return round(Heist.nest(K) * CF(0, 1.3, 0), 1)
+	return round(Heist.nest(K) * CF(0, 1.3, 0))
 end
 local HOLD = CF(0.25, -1.75, -1.85) * A(-0.12, 0, 0.1)
-local UNDER = CF(-1.25, -1.6, -1.45) * A(-0.12, 0, 0.2) -- под левой рукой
 Heist.HOLD = HOLD
 function Heist.grips(egg: CFrame, r: number): (Vector3, Vector3)
 	return egg * V3(-r, 1.35, 0.25), egg * V3(r * 0.92, 1.05, 0.35)
 end
 
 local SNEAK = flat({ hip = { 0.4, 0.4 }, knee = { 0.7, 0.7 }, arm = { 1.15, 1.15 }, folds = { 1.35, 1.35 }, wide = { 0.3, 0.3 }, lean = 0.38, neck = 0.28 })
-local REACH = flat({ hip = { 0.5, 0.3 }, knee = { 0.8, 0.6 }, arm = { 1.5, 1.5 }, folds = { 0.3, 0.3 }, wide = { 0.2, 0.2 }, lean = 0.95, neck = 0.1 })
-local PULL = flat({ hip = { 1.2, 0.4 }, knee = { 0.9, 0.5 }, arm = { 1.5, 1.5 }, folds = { 0.15, 0.15 }, wide = { 0.2, 0.2 }, lean = -0.22, neck = 0.35 })
+local REACH = flat({ hip = { 1.1, 0.9 }, knee = { 1.5, 1.4 }, arm = { 1.3, 1.3 }, folds = { 0.4, 0.4 }, wide = { 0.45, 0.45 }, lean = 0.5, neck = -0.1 })
+local PULL = flat({ hip = { 1, 0.7 }, knee = { 1.3, 1 }, arm = { 1.3, 1.3 }, folds = { 0.3, 0.3 }, wide = { 0.4, 0.4 }, lean = 0.12, neck = 0.1 })
 local CARRY = flat({ hip = { 0.3, 0.3 }, knee = { 0.5, 0.5 }, arm = { 1.1, 1.1 }, folds = { 0.8, 0.8 }, wide = { 0.35, 0.35 }, lean = -0.12, neck = 0.12 })
-local SHY = flat({ hip = { 0.5, 0.2 }, knee = { 0.7, 0.4 }, arm = { 1.1, 1.1 }, folds = { 0.85, 0.85 }, wide = { 0.3, 0.3 }, lean = -0.42, neck = -0.1 })
+local SHY = flat({ hip = { 0.5, 0.2 }, knee = { 0.7, 0.4 }, arm = { 1.1, 1.1 }, folds = { 0.85, 0.85 }, wide = { 0.3, 0.3 }, lean = -0.26, neck = 0 })
 local SMILE = flat({ hip = { 0.3, 0.25 }, knee = { 0.45, 0.4 }, arm = { 1.1, 1.1 }, folds = { 0.8, 0.8 }, wide = { 0.35, 0.35 }, lean = -0.05, neck = 0.02, turn = 0.75, twist = 0.35 })
 local STIFF = flat({ hip = { 0.05, 0 }, knee = { 0.05, 0.05 }, arm = { 0.1, 0.1 }, folds = { 0.1, 0.1 }, wide = { 1.45, 1.45 }, lean = 0, neck = 0 })
 Heist.CARRY, Heist.STIFF = CARRY, STIFF
@@ -211,7 +201,7 @@ local function foot(s: number, off: number, side: number, high: number, wide: nu
 	return Heist.line(spot) * V3(side * wide, lift + 0.62 * sin(heel), 0), heel
 end
 local TURN = 1.75 -- на столько оборачивается
-export type Hero = { root: CFrame, shape: any, holds: any, egg: CFrame, ball: CFrame, grow: number, touch: { Vector3 }? }
+export type Hero = { root: CFrame, shape: any, holds: any, egg: CFrame, ball: CFrame, touch: { Vector3 }? }
 function Heist.hero(h: State, d: any, r: number, yeti: Rig.Rig): Hero
 	local K, w = yeti.scale, inside(h.w)
 	local near, popped = Heist.NEAR, Heist.POPPED
@@ -245,18 +235,17 @@ function Heist.hero(h: State, d: any, r: number, yeti: Rig.Rig): Hero
 	local glance = ((0.55 * ease(sin(h.b * 1.1) * 2) + 0.35 * still) * (1 - ease(w / 0.5)) + 0.9 * bell(w, 0.6, 0.85, 1.12, 1.34) + bell(w, 3.95, 4.2, 5.4, 5.7)) * (1 - (h.face or 0))
 	shape[13] += 1.05 * glance
 	shape[14] += 0.4 * glance
-	shape[13] -= 0.7 * bell(w, 2.1, 2.4, 2.95, 3.3) + 0.55 * bell(w, 3.1, 3.45, 3.95, 4.3)
+	local eyes = bell(w, 2.3, 2.6, 3.5, 3.8) -- высмотрел ком
+	shape[13] += 0.75 * eyes
+	shape[12] += 0.2 * eyes
 	shape[11] += 0.02 * calm + 0.05 * sin(sneaky) * (if loaded then 0.4 else 1)
 	shape[13] += 0.12 * sin(sneaky * 0.5)
 	shape[9] += 0.16 * sin(h.b * 7) * still -- замер на одной ноге и ловит равновесие
 	shape[10] += 0.16 * sin(h.b * 7 + 1.9) * still
-	local root = at * CF(0.8 * grab, d.stand + bob + 0.03 * calm - (if loaded then 0 else 0.1 * grab * (1 - 0.1 * brace)) + 0.1 * bell(w, POP, POP + 0.15, POP + 0.6, POP + 0.85), -0.35 * grab - tug) * A(-0.12 * grab + 0.3 * brace, 0, 0.05 * sin(sneaky) + 0.035 * sin(h.b * 7) * still)
-	-- Черпает из сугроба, потом тянется к лапе.
-	local dig, give = bell(w, 2.3, 2.85, 3, 3.45), bell(w, 3.25, 3.7, FREE, FREE + 0.35)
-	root *= CF(0.6 * dig, -(if d.knees then 0.22 else 0.12) * dig, -1.3 * give) * A(0, -0.4 * dig, -0.25 * dig)
-	shape[11] += 0.55 * dig + 0.3 * give
-	shape[12] += 0.25 * dig
-	shape[14] -= 0.3 * dig
+	local root = at * CF(0.8 * grab, d.stand + bob + 0.03 * calm - 0.75 * grab * (1 - 0.35 * brace) + 0.1 * bell(w, POP, POP + 0.15, POP + 0.6, POP + 0.85), -0.35 * grab - tug) * A(-0.05 * grab + 0.2 * brace, 0, 0.05 * sin(sneaky) + 0.035 * sin(h.b * 7) * still)
+	-- Поддаёт ком левой ногой: замах назад, удар, отдача в спину.
+	local back2, punt = bell(w, 2.95, 3.2, 3.26, PUNT), bell(w, 3.26, PUNT + 0.02, PUNT + 0.1, PUNT + 0.42)
+	root *= CF(0.22 * (back2 + punt), 0.04 * punt, 0.12 * back2 - 0.1 * punt) * A(-0.1 * back2 + 0.16 * punt, -0.12 * back2 + 0.16 * punt, -0.1 * (back2 + punt))
 	-- Ждёт нажатия: примеряется к пальцу, отдёргивает руки, переступает.
 	local ready = h.ready or 0
 	local on = math.min(ready, 1) * (1 - ease(w / 0.3))
@@ -274,7 +263,7 @@ function Heist.hero(h: State, d: any, r: number, yeti: Rig.Rig): Hero
 	local nest = Heist.nest(K)
 	local egg = nest + at.LookVector * -tug
 	if loaded then
-		egg = egg:Lerp(root * HOLD:Lerp(UNDER, bell(w, 2.15, 2.5, FREE + 0.15, FREE + 0.55)), ease((w - POP) / 0.35))
+		egg = egg:Lerp(root * HOLD, ease((w - POP) / 0.35))
 	end
 	local holds: any, touch: { Vector3 }? = {}, nil
 	local splay = ease(w / 0.4) * (1 - ease((w - 2.7) / 0.5)) -- тянет, расставив колени: в упоре нога иначе выворачивается
@@ -312,14 +301,6 @@ function Heist.hero(h: State, d: any, r: number, yeti: Rig.Rig): Hero
 		else
 			touch = { a, b }
 		end
-		local free = bell(w, 2.28, DIG, FREE, FREE + 0.4)
-		if free > 0 then -- правая ведёт ком: ладонь сзади, на подъёме снизу
-			local C, big = scoop(w)
-			local to = (root * V3(1, 0.6, 0) - C).Unit
-			local grab = C + (to - Vector3.yAxis * 0.9 * bell(w, 3.05, 3.36, 3.45, 3.7)).Unit * big * Heist.BALL * 0.51
-			b = b:Lerp(grab, free) + (root.UpVector * 0.4 + root.RightVector * 0.5) * sin(pi * free) * (if w < DIG or w > FREE then 1 else 0)
-			touch = { a, b }
-		end
 		local k = ease((w - 0.02) / 0.4)
 		local hush = ease(h.hush or 0)
 		if hush > 0 then
@@ -336,9 +317,14 @@ function Heist.hero(h: State, d: any, r: number, yeti: Rig.Rig): Hero
 		-- Правая отставлена назад: в неё и упирается.
 		holds.RF[1] += at.LookVector * (-0.75 * back) + V3(0, 1.2 * back * (1 - back) + (if d.knees then 0 else 0.3 * back), 0)
 	end
-	-- Ком: растёт под ладонью, потом едет в лапе.
-	local C, grow = scoop(w)
-	local ball = if w < DIG then CF(0, -400, 0) else round(CF(C) * A(-3.2 * grow, 0, 0), grow)
+	if back2 + punt > 0 then
+		local up, from = back2 + punt, at.LookVector * (-1.15 * back2 + 1.5 * punt) - at.RightVector * (0.2 * back2 + 1.35 * punt) + V3(0, 0.7 * back2 + 0.75 * punt, 0)
+		holds.LF[1] += from
+		holds.LF[2] = (V3(0, 1, 0) + at.LookVector * (0.8 * back2 - 0.5 * punt) * math.min(up, 1)).Unit
+	end
+	-- Ком: лежит, катится, потом едет в лапе.
+	local C = SPOT * track(ROLL, math.min(w, CATCH))
+	local ball = round(CF(C) * SPOT.Rotation * A(-(SPOT:PointToObjectSpace(C).Z * -1 - 2.5) / 1.45, 0, 0))
 	if w >= CATCH then
 		local paw = yeti:node("ArmL3")
 		local bed = BED * CF(PAW.Position * K) * PAW.Rotation
@@ -346,7 +332,7 @@ function Heist.hero(h: State, d: any, r: number, yeti: Rig.Rig): Hero
 		local from = (BED * CF(hand.Position * K) * hand.Rotation):Inverse() * ball
 		ball = paw * (if w >= HOME then bed:Inverse() * Heist.snug(K) else from:Lerp(bed:Inverse() * Heist.snug(K), ease((w - CATCH) / 0.75)))
 	end
-	return { root = root, shape = shape, holds = holds, egg = egg, ball = ball, grow = grow, touch = touch }
+	return { root = root, shape = shape, holds = holds, egg = egg, ball = ball, touch = touch }
 end
 
 return Heist
