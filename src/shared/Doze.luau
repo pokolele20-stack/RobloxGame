@@ -8,7 +8,10 @@ Doze.AT = CF(96, 0, -150) * A(0, math.pi / 2, 0) -- пещера: мордой �
 Doze.K = 1.6414 -- мерка лепки йети в studs
 Doze.SPOTS = 4 -- по двое на пятку
 Doze.REACH = 17 -- с какого расстояния зовёт кнопка
-Doze.WALK = 1.9 -- столько крадётся к пятке
+Doze.WALK = 1.9 -- столько крадётся к пятке, если стоял рядом
+function Doze.walk(far: number): number -- издалека дольше: ноги должны успеть
+	return math.clamp(far / 4.6, Doze.WALK, 4)
+end
 -- Стопы сидящего в осях места, в мерках лепки: щиколотка и куда глядит подошва.
 Doze.FOOT = { L = CF(-5.4, 1.75, -7) * A(0, 0.42, 0), R = CF(5.4, 1.75, -7) * A(0, -0.42, 0) }
 local function spot(foot: CFrame, x: number, turn: number): CFrame -- turn: развёрнут от подошвы наружу, к зрителю

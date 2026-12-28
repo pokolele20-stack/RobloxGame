@@ -3758,6 +3758,19 @@ local function spots_()
 	check("йети: вертится и выбирается", till(function() Place.jump() task.wait(0.35) return kind() == "flung" end, 14), WS:GetAttribute("Doze"))
 	check("йети: свободен", free(), player:GetAttribute("Place"))
 	World_.roll = function() return math.random() end
+	-- Горка
+	local Hill = server.require(RS.Shared.Hill)
+	local top = Hill.AT * Vector3.new(6, Hill.TOP + 3, 7)
+	tap("горка: сесть", till(function() stand(top) return ask() end, 6), function() return kind() == "sit" end)
+	check("горка: камера у ватрушки", till(function() return WS.CurrentCamera.CameraType == Enum.CameraType.Scriptable end))
+	Place.jump()
+	check("горка: встал прыжком", free(), player:GetAttribute("Place"))
+	tap("горка: снова", till(function() stand(top) return ask() end, 6), function() return kind() == "sit" end)
+	check("горка: поехал сам", till(function() return kind() == "ride" end, 9), player:GetAttribute("Place"))
+	task.wait(2.4)
+	Place.jump()
+	check("горка: спрыгнул на ходу", till(function() return kind() == "spill" end, 3), player:GetAttribute("Place"))
+	check("горка: свободен", free(), player:GetAttribute("Place"))
 	check("места: кнопки лагеря на месте", till(function() return find(L.t("go"), C.gui.Camp) end), screenNow())
 end
 

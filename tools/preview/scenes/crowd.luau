@@ -32,7 +32,7 @@ end
 local function camera(i) WS.CurrentCamera.CFrame = CFrame.lookAt((State.campSpawn() * CFrame.new(0, 7, 15)).Position, (State.campSpawn() * CFrame.Angles(0, i or 0, 0) * CFrame.new(0, 0, -20)).Position) end
 local lake = Client:FindFirstChild("Lake") and mod("Lake") if lake then lake.init() end
 local place = Client:FindFirstChild("Place") and mod("Place") -- остальные места лагеря: в замере вместе с озером
-if place then for _, n in { "Doze" } do if Client:FindFirstChild(n) then mod(n).init() end end place.init() end
+if place then for _, n in { "Doze", "Hill", "Tower" } do if Client:FindFirstChild(n) then mod(n).init() end end place.init() end
 local clock_ = 5000 if place then place.now = function() return clock_ end end if lake then lake.now = function() return clock_ end if place then lake.input = function() return Vector3.zero end place.input = lake.input end end
 local function camp() clock_ += DT Camp.update(DT, true) if yards then yards.tick(DT) end if lake then local a = os.clock() lake.update(DT) if place then place.update(DT) end ours += os.clock() - a end Rig.flush() if lake then local a = os.clock() lake.pose(DT) if place then place.pose(DT) end ours += os.clock() - a end end
 for _ = 1, 200 do camp() end
@@ -114,6 +114,10 @@ if lake then -- последним, чтобы лишние тела не пор
 			local D = require(Shared.Doze)
 			busy("йети, четверо щекочут, четверо смотрят", "doze", D.AT * Vector3.new(6, 3, -40), D.AT * Vector3.new(0, 6, 0), function(i) return i <= 4 and { "tickle", i } end, function() WS:SetAttribute("Doze", D.write({ kind = "calm", at = clock_, from = clock_, level = 0.6, rate = 0, who = 0, spot = 0 })) end)
 			WS:SetAttribute("Doze", nil)
+			if Client:FindFirstChild("Hill") then
+				local H = require(Shared.Hill)
+				busy("горка, пятеро в сугробе, трое смотрят", "hill", H.AT * Vector3.new(6, 3, -150), H.AT * Vector3.new(0, 6, -120), function(i) return i <= 5 and { "ride", i * 10 + 5 } end)
+			end
 		end
 	end
 	for p, c in hold do p.attrs.Lake = nil p.Character:Destroy() p.Character = c end

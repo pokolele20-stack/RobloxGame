@@ -3708,6 +3708,29 @@
 ],
 "id": 127829461877022
 },
+"kit_tower": {
+"colors": [
+"F8FCFF",
+"D3E6FC",
+"A9653A",
+"CF8D4E",
+"7E4A34",
+"F4D08F",
+"EAD09A",
+"3E2A3E",
+"EE3F52",
+"AE264C",
+"FFFFFF",
+"3C8DE8",
+"3CCB9A",
+"FFC53A",
+"F08A24",
+"B85E1E",
+"FFD978",
+"FFF3B0"
+],
+"id": 123185586665892
+},
 "kit_sled_c": {
 "colors": [
 "FFC23A",
@@ -3862,6 +3885,35 @@
 "EE3F98"
 ],
 "id": 73162771484217
+},
+"kit_hill": {
+"colors": [
+"F8FCFF",
+"D3E6FC",
+"A9CBF3",
+"7CCBF4",
+"62B4EA",
+"A5E0FB",
+"4C97D9",
+"A9653A",
+"CF8D4E",
+"F4D08F",
+"3E2A3E",
+"EE3F52",
+"AE264C",
+"FFFFFF",
+"FFC53A",
+"F08A24",
+"EAD09A",
+"3E7BE0",
+"4FD0A5",
+"8C97AE",
+"6A7590",
+"2F3E6B",
+"FFE08A",
+"FFB347"
+],
+"id": 127915611284091
 },
 "kit_sled_b": {
 "colors": [
@@ -4154,6 +4206,9 @@
 "colors": [
 "FF9DB8",
 "E8708F",
+"7A62A8",
+"9DFBFF",
+"1F6FC4",
 "F8FCFF",
 "D3E6FC",
 "A9C6EC",
@@ -4174,7 +4229,7 @@
 "CFF3FF",
 "6FC3F2"
 ],
-"id": 101598699247366
+"id": 138992210655404
 },
 "lock_pine:normal": {
 "colors": [

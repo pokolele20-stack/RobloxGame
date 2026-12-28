@@ -89,12 +89,17 @@ local function thing(id: string, scale: number): Model
 	move(m, AWAY)
 	return m
 end
+local glare: Model? = nil
+local glaring = false
 local function build(parent: Folder, todo: { () -> () })
 	folder = parent
 	table.insert(todo, function()
 		for i = 1, 2 do
 			pads[i] = thing("doze_pad", K)
 		end
+	end)
+	table.insert(todo, function()
+		glare = thing("doze_eye", K * 1.15)
 	end)
 	table.insert(todo, function()
 		cap = Rig.new("doze_cap", Rig.tall("doze_cap") * K * 0.86)
@@ -399,11 +404,47 @@ local function read(now: number): { [string]: number }
 	local n: { [string]: number } = { L = 0, R = 0 }
 	for _, one in Place.all do
 		local m = one.mark
-		if m and m.place == "doze" and m.kind == "tickle" and now - m.at > Rules.WALK then
+		if m and m.place == "doze" and m.kind == "tickle" and now - m.at > max(m.b, Rules.WALK) then
 			n[Rules.side(m.a)] += 1
 		end
 	end
 	return n
+end
+-- Приоткрытый глаз горит и медленно ведёт зрачком от одного к другому. Открывается тот, что ближе к моей камере.
+local function peeping(rig: Rig.Rig, u: number, open: boolean)
+	local ball = glare
+	if not ball then
+		return
+	end
+	if not open or u < 0.08 or u > 2.2 then
+		if glaring then
+			glaring = false
+			move(ball, AWAY)
+		end
+		return
+	end
+	glaring = true
+	local at = rig:node("Head"):VectorToWorldSpace(V3(if Yeti.eye == 1 then -0.4 else 0.4, 0, -1).Unit * 1.5) + rig:node(if Yeti.eye == 1 then "LidL" else "LidR").Position -- глазница глубже, чем кость века
+	local list: { Vector3 } = {}
+	for _, one in Place.all do
+		if one.mark and one.mark.place == "doze" then
+			table.insert(list, one.shown.Position + V3(0, 3.5, 0))
+		end
+	end
+	table.sort(list, function(a, b)
+		return Y:PointToObjectSpace(a).X > Y:PointToObjectSpace(b).X
+	end)
+	if #list == 0 then
+		list = { Y * V3(0, 3, -30) }
+	end
+	if #list == 1 then -- на одного: мимо, вернулся, уставился
+		table.insert(list, 1, list[1] + Y:VectorToWorldSpace(V3(if Yeti.eye == 1 then 14 else -14, 0, -8)))
+		table.insert(list, list[2])
+	end
+	local q = clamp((u - 0.45) / 1.25, 0, 1) * (#list - 1)
+	local k = min(math.floor(q), #list - 2)
+	local see = list[k + 1]:Lerp(list[k + 2], ease((q - k) * 1.5 - 0.25)) -- на каждом чуть задержится
+	move(ball, CFrame.lookAt(at, see))
 end
 local function step(dt: number, now: number)
 	local rig = Camp.yeti
@@ -428,7 +469,7 @@ local function step(dt: number, now: number)
 	end
 	-- Издалека хватает двадцати кадров в секунду
 	owed = max(0, owed) + dt
-	if (Env.camera().CFrame.Position - Y.Position).Magnitude > 110 and owed < 0.045 then
+	if (Env.camera().CFrame.Position - Y.Position).Magnitude > 75 and owed < 0.045 then
 		return
 	end
 	dt, owed = owed, 0
@@ -461,6 +502,9 @@ local function step(dt: number, now: number)
 			local at = unit(Rules.spot(state.spot))
 			from = CF(at.X, 3 / K, at.Z) * at.Rotation
 		end
+		if state.kind == "eye" and u < 0.06 then
+			Yeti.eye = if Y:PointToObjectSpace(Env.camera().CFrame.Position).X > 0 then 2 else 1
+		end
 		Yeti.put(rig, Y, Yeti.pose(state, { now = now, laugh = laugh, L = tickled.L, R = tickled.R }, from))
 	end
 	if soft > 0 and oldRoot then
@@ -477,6 +521,7 @@ local function step(dt: number, now: number)
 			move(pad, rig:node("Leg" .. side .. "3") * CF(0, -1.27 * K, 0.1))
 		end
 	end
+	peeping(rig, u, not wake and state.kind == "eye")
 	local head = rig:node("Head")
 	hat(dt, head)
 	plush(u, now, wake)
@@ -497,7 +542,7 @@ local function pose(one: Place.One, m: Place.Mark, t: number, dt: number): (CFra
 	local scene: Man.Scene = { now = now, laugh = laugh, sole = sole(Rules.side(i)), face = face(), eye = if state.kind == "eye" then now - state.at else nil, kick = kick }
 	local out: Man.Out
 	if m.kind == "tickle" then
-		out = Man.tickle(i, t, one.start, doll.k, doll.arm, scene)
+		out = Man.tickle(i, t, max(m.b, Rules.WALK), one.start, doll.k, doll.arm, scene)
 	elseif m.kind == "blown" then
 		out = Man.blown(i, t, doll.k, scene)
 		if Place.once(one, "off", 2.02 + Rules.BLAST, t) then
@@ -527,7 +572,10 @@ local function after(_: number, _: number)
 			local i = one.gap.i :: number
 			if out.feather then
 				local at: CFrame = out.feather
-				if at == CFrame.identity then -- просто в кулаке, кончиком вверх
+				if m.kind == "tickle" and state.kind == "eye" and at == CFrame.identity then -- за спиной, ниже плеч: кончик вниз и вбок
+					local x = if i % 2 == 1 then -1 else 1
+					at = one.shown * CF(-0.75 * x * one.doll.k, (2.75 + out.s.hip.Y) * one.doll.k, 0.72 * one.doll.k) * A(0, 0, -2.05 * x)
+				elseif at == CFrame.identity then -- просто в кулаке, кончиком вверх
 					local l = one.doll.man.limbs.RH
 					local hand = l and Stance.hand(one.doll, "R")
 					at = if hand then CFrame.lookAt(hand.Position, hand.Position + one.shown.LookVector) * A(-0.35, 0, -0.3) * CF(0, -0.3, 0) else AWAY
@@ -606,6 +654,12 @@ local function view(one: Place.One, m: Place.Mark, t: number): (CFrame?, number)
 			local f = ease((t - Rules.OPEN) / 1.2)
 			at, see, fov = at:Lerp(V3(17, 6, -37), f), see:Lerp(V3(man.X * 0.6, 4.6, man.Z * 0.6 - 4), f), 40 + 12 * f
 		end
+	end
+	if m.kind == "tickle" and state.kind == "eye" then
+		-- Приоткрыл глаз: камера ныряет вниз и вбок, сверху горит глаз, под ним замерли люди
+		local w = Man.bell(Place.now() - state.at, 0.05, 0.75, 1.95, 2.5)
+		local x = if left then -1 else 1
+		at, see, fov = at:Lerp(V3(13 * x, 1.7, -30), w), (see :: Vector3):Lerp(V3(1.4 * x, 6.3, -13), w), fov + (62 - fov) * w
 	end
 	return CFrame.lookAt(Y * at, Y * (see :: Vector3)), fov
 end

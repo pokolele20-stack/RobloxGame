@@ -32,7 +32,7 @@ local function tickling(now: number): number
 	local n = 0
 	for _, player in spots do
 		local b = Places.busy[player]
-		if b and b.kind == "tickle" and now - b.at > Rules.WALK then
+		if b and b.kind == "tickle" and now - b.at > b.b then
 			n += 1
 		end
 	end
@@ -46,7 +46,7 @@ local function use(player: Player, kind: string, a: number)
 			return
 		end
 		spots[a] = player
-		Places.set(player, "doze", "tickle", a, 0)
+		Places.set(player, "doze", "tickle", a, Rules.walk(Places.far(player, Rules.spot(a).Position)))
 	elseif kind == "wriggle" and held == player and state.kind == "hold" and now - state.at > Rules.GRAB then
 		level(now, Rules.WRIGGLE, state.rate)
 	end
@@ -82,7 +82,7 @@ local function climax(now: number)
 	end
 	local list = {}
 	for i, player in spots do
-		if Places.busy[player] and Places.busy[player].kind == "tickle" and now - Places.busy[player].at > Rules.WALK then
+		if Places.busy[player] and Places.busy[player].kind == "tickle" and now - Places.busy[player].at > Places.busy[player].b then
 			table.insert(list, i)
 		end
 	end

@@ -150,13 +150,17 @@ end
 Yeti.asleep = asleep
 
 -- Приоткрыл глаз: смех обрывается, веко ползёт вверх, голова медленно обводит гостей, хмык, снова спит.
+Yeti.eye = 1 -- какой глаз приоткроет: 1 левый, 2 правый
 local function peek(m: Mood, u: number): Pose
 	local quiet = 1 - bell(u, 0, 0.12, 1.95, 2.4)
 	local p = asleep({ now = m.now, laugh = m.laugh * quiet, L = m.L * quiet, R = m.R * quiet })
 	local look = bell(u, 0.1, 0.4, 1.7, 2.1)
 	local scan = Kit.track({ { 0.4, -0.42 }, { 0.8, -0.4 }, { 1.35, 0.42 }, { 1.75, 0.38 }, { 2.1, 0 } } :: { any }, u) :: any
-	p.lid = { 1 - 0.72 * look, 1 - 0.1 * look }
-	p.brow = { -0.5 + 0.9 * look, -0.5 + 0.2 * look }
+	local a, b = 1 - 0.8 * look, 1 - 0.1 * look
+	local c, d = -0.5 + 0.9 * look, -0.5 + 0.2 * look
+	local left = Yeti.eye == 1
+	p.lid = if left then { a, b } else { b, a }
+	p.brow = if left then { c, d } else { d, c }
 	add(p, "neck", V3(0.2 * look, 0.5 * -scan * look, 0))
 	add(p, "head", V3(0.22 * look, 0.45 * -scan * look, 0.12 * look))
 	p.jaw = p.jaw * (1 - look) + 0.02

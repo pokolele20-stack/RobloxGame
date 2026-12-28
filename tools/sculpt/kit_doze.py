@@ -3,7 +3,7 @@
 import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from props import *
 
-K = Kit('doze', {'Pink': '#FF9DB8', 'Pink2': '#E8708F', 'Snow': '#F8FCFF', 'Snow2': '#D3E6FC', 'Step': '#A9C6EC', 'Bear': '#C98A4B', 'Bear2': '#A66A33', 'Cream': '#FFE3B5', 'Dark': '#3E2A3E', 'Red': '#EE3F52', 'Red2': '#AE264C', 'Gold': '#FFC53A', 'Gold2': '#F08A24', 'White': '#FFFFFF', 'Patch': '#5BC0EB', 'Patch2': '#7BD36A', 'Log': '#A9653A', 'Log2': '#CF8D4E', 'Rope': '#EAD09A', 'Letter': '#CFF3FF', 'Letter2': '#6FC3F2'})
+K = Kit('doze', {'Pink': '#FF9DB8', 'Pink2': '#E8708F', 'Pad': '#7A62A8', 'Glow': '#9DFBFF', 'Iris': '#1F6FC4', 'Snow': '#F8FCFF', 'Snow2': '#D3E6FC', 'Step': '#A9C6EC', 'Bear': '#C98A4B', 'Bear2': '#A66A33', 'Cream': '#FFE3B5', 'Dark': '#3E2A3E', 'Red': '#EE3F52', 'Red2': '#AE264C', 'Gold': '#FFC53A', 'Gold2': '#F08A24', 'White': '#FFFFFF', 'Patch': '#5BC0EB', 'Patch2': '#7BD36A', 'Log': '#A9653A', 'Log2': '#CF8D4E', 'Rope': '#EAD09A', 'Letter': '#CFF3FF', 'Letter2': '#6FC3F2'})
 pi, sin, cos = math.pi, math.sin, math.cos
 def tube(m, P, R, c, sides=10, bone='Body', group='round'):
     """Мягкая труба по точкам. R радиус в каждой точке."""
@@ -19,12 +19,19 @@ def tube(m, P, R, c, sides=10, bone='Body', group='round'):
 
 @K.prop
 def doze_pad(m):
-    """Подушечки одной стопы: большая сердечком и четыре пальца. Подошва в плоскости z = 0, смотрит вниз, пальцы в -Y, щиколотка над началом."""
+    """Подушечки одной стопы: широкая тёмно-лиловая и четыре пальца. Подошва в плоскости z = 0, смотрит вниз, пальцы в -Y, щиколотка над началом."""
     n0 = len(m.t)
-    m.puff((0, .55, 0), (1.0, 1.1, .34), ['Pink'], 14, low=0, n=3); [m.puff((s * .52, -.35, 0), (.62, .7, .34), ['Pink'], 12, low=0, n=3) for s in (1, -1)]
+    m.puff((0, -.32, 0), (1.42, .95, .34), ['Pad'], 18, low=0, n=3)
     for x, y, k in ((-1.02, -1.75, .9), (-.34, -2.12, 1), (.36, -2.12, 1), (1.04, -1.75, .9)): m.puff((x, y, 0), (.3 * k, .42 * k, .3), ['Pink2'], 10, low=0, n=3)
     m.turn(n0, (180, 0, 0)); n1 = len(m.t)
     for t in m.t[n0:n1]: t[1] = t[1] * A(1, -1, 1); t[1] = t[1][[0, 2, 1]]
+
+@K.prop
+def doze_eye(m):
+    """Глаз, который приоткрылся: светится сам, радужка и зрачок смотрят в -Y. Середина шара в начале."""
+    T = [180, 140, 105, 78, 56, 50, 30, 25, 0]
+    m.lathe([(1.16 * sin(math.radians(t)), 1.16 * cos(math.radians(t))) if 0 < t < 180 else (0, 1.16 * cos(math.radians(t))) for t in T], ['Glow', 'Glow', 'Glow', 'Glow', 'Iris', 'Iris', 'Dark', 'Dark'], rot=(90, 0, 0), sides=16, group='round')
+    m.ball((-.34, -1.1, .36), (.17, .08, .17), 'White')
 
 @K.prop(nodes={'Mid': (0, .5, 3.1), 'Tip': (0, 1.9, 4.3)})
 def doze_cap(m):

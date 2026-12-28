@@ -9,7 +9,7 @@ local Place, Walk, Marks = mod("Place"), mod("Walk"), require(Shared.Places)
 _G.Near = 150
 env.view = if has("phone") then Vector2.new(844, 390) else Vector2.new(1500, 700)
 local now = 1000
-for _, n in { "Doze" } do mod(n).init() end
+for _, n in { "Doze", "Hill", "Tower" } do mod(n).init() end
 Place.now = function() return now end
 mod("Lake").now = Place.now
 State.set(state({ speed = 9e6, best = 40000, runs = 20, hatched = 20, settings = { mill = true } }))
@@ -100,10 +100,10 @@ local function step(dt)
 end
 local function clearFar(at, far)
 	for _, p in Rig.root:GetDescendants() do
-		if p:IsA("BasePart") and p.Anchored and ((p.Position - at) * V3(1, 0, 1)).Magnitude - math.max(p.Size.X, p.Size.Z) / 2 > far and p.Size.X < 300 and p.Position.Y > -100 and not p:FindFirstAncestor("Places") and not p:FindFirstAncestor("Lake") and not string.find(p.Parent.Name, "doze") and not string.find(p.Parent.Name, "yeti") then p.Transparency = 1 end
+		if p:IsA("BasePart") and p.Anchored and ((p.Position - at) * V3(1, 0, 1)).Magnitude - math.max(p.Size.X, p.Size.Z) / 2 > far and p.Size.X < 300 and p.Position.Y > -100 and not p:FindFirstAncestor("Places") and not p:FindFirstAncestor("Lake") and not string.find(p.Parent.Name, "doze") and not string.find(p.Parent.Name, "yeti") and not string.find(p.Parent.Name, "hill") and not string.find(p.Parent.Name, "tower") then p.Transparency = 1 end
 	end
 end
-local function warmup() lens(0) for _ = 1, 125 do step(1 / 30) end if not Place.ready then error("места не построились") end end
+local function warmup() lens(0) for _ = 1, 165 do step(1 / 30) end if not Place.ready then error("места не построились") end end
 local KEEP = {} -- имена моделей, чьи детали нужны замерам: { id = { узел = true } }
 local extra = nil -- функция: что ещё положить в кадр
 _G.Mark = function(f)

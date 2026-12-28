@@ -2,10 +2,13 @@
  "id": "kit_doze",
  "kit": true,
  "assetId": 92042190832908,
- "mark": "34cde1732e95",
+ "mark": "be356b8a1abb",
  "slots": {
   "Pink": "#FF9DB8",
   "Pink2": "#E8708F",
+  "Pad": "#7A62A8",
+  "Glow": "#9DFBFF",
+  "Iris": "#1F6FC4",
   "Snow": "#F8FCFF",
   "Snow2": "#D3E6FC",
   "Step": "#A9C6EC",
@@ -29,9 +32,9 @@
  "props": {
   "doze_pad": {
    "size": [
-    2.6,
+    2.84,
     0.34,
-    4.14
+    3.14
    ],
    "nodes": {
     "Body": [
@@ -40,7 +43,22 @@
      0.0
     ]
    },
-   "tris": 390
+   "tris": 290
+  },
+  "doze_eye": {
+   "size": [
+    2.27,
+    2.27,
+    2.33
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 244
   },
   "doze_cap": {
    "size": [

@@ -46,6 +46,10 @@ function Places.near(player: Player, at: Vector3, far: number): boolean
 	local p = Places.place(player)
 	return p ~= nil and busy[player] == nil and Places.free(player) and (p - at).Magnitude <= far
 end
+function Places.far(player: Player, at: Vector3): number -- сколько идти
+	local p = Places.place(player)
+	return if p then ((p - at) * Vector3.new(1, 0, 1)).Magnitude else 0
+end
 function Places.clear(player: Player)
 	local b = busy[player]
 	if b then

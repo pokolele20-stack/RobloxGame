@@ -50,8 +50,9 @@ local function stroke(i: number, t: number, laugh: number): Vector3
 end
 
 -- Крадётся к пятке: на цыпочках, плечи к ушам, палец у губ, достал перо.
-local function sneak(start: CFrame, goal: CFrame, t: number, k: number): (CFrame, Spec, Steps.Walk)
-	local w = Steps.go(start, goal, clamp((t - 0.06) / (Rules.WALK - 0.31), 0, 1), k, 2.5 * k, 1.05, 0.42 * k, 0.5)
+local function sneak(start: CFrame, goal: CFrame, t: number, k: number, long: number): (CFrame, Spec, Steps.Walk)
+	local w = Steps.go(start, goal, clamp((t - 0.06) / (long - 0.31), 0, 1), k, 2.5 * k, 1.05, 0.42 * k, 0.5)
+	t *= Rules.WALK / long
 	local draw = bell(t, 0.2, 0.55, 0.65, 1.1) -- рука за спину за пером
 	local hush = bell(t, 0.95, 1.2, 1.45, 1.75)
 	local s = of({ hip = V3(0.1 * w.sway, -0.42 + 0.12 * w.bob, 0), lean = V3(0.3, 0, 0.07 * w.sway), back = V3(0.2, 0.12 * w.sway, 0), look = V3(0, 0.12, 0.05 * w.sway),
@@ -77,15 +78,19 @@ local function innocent(i: number, e: number): (Spec, number) -- поза и н�
 		local up = bell(e, 0.15, 0.7, 1.3, 1.9)
 		s = of({ hip = V3(0, 0.05 * up, 0.05), lean = V3(-0.1 * up, 0, 0), back = V3(-0.25 * up, 0, 0.1 * sin(e * 3)), look = V3(0, 0.5 * up, 0.2), lh = V3(0.75, 1.6, 0):Lerp(V3(-0.5, 0.75, -0.8), 1 - up), rh = V3(0.6, 1.75, 0.1), lt = V3(0, 0.5 * up, 0), rt = V3(0, 0.5 * up, 0) })
 	end
+	local fear = 0.035 * sin(e * 41 + i) -- мелкая дрожь у всех
+	s.lean += V3(0, 0, fear * 0.6)
+	s.look += V3(fear, 0, 0)
 	return mix(s, of({ hip = V3(0, 0.12, 0.1), lean = V3(-0.15, 0, 0), look = V3(0, 0.3, 0), lh = V3(0.9, 0.6, -0.8), rh = V3(0.9, 0.5, -0.8) }), jump), w
 end
 
-function Man.tickle(i: number, t: number, start: CFrame, k: number, arm: number, c: Scene): Out
+-- long: столько он крадётся.
+function Man.tickle(i: number, t: number, long: number, start: CFrame, k: number, arm: number, c: Scene): Out
 	local goal = Rules.spot(i)
 	local left = i % 2 == 1 -- у левой пятки всё зеркально: перо в левой, лицо к своему зрителю
-	if t < Rules.WALK then
-		local at, s, w = sneak(start, goal, t, k)
-		local near = clamp((t - Rules.WALK + 0.3) / 0.28, 0, 1)
+	if t < long then
+		local at, s, w = sneak(start, goal, t, k, long)
+		local near = clamp((t - long + 0.3) / 0.28, 0, 1)
 		if near > 0 then
 			s = mix(s, base(i), near)
 			local hop = V3(0, 0.55 * sin(pi * near), 0) -- в стойку перепрыгивает, а не разъезжается
@@ -95,7 +100,7 @@ function Man.tickle(i: number, t: number, start: CFrame, k: number, arm: number,
 		end
 		return { at = at, s = s, o = { gaze = c.face }, name = "tickle", feather = if t > 0.6 then CF() else nil }
 	end
-	local e = t - Rules.WALK
+	local e = t - long
 	local L = c.laugh
 	local hot = ease((L - 0.55) / 0.3)
 	-- Сам еле держится: плечи трясутся, рот зажат ладонью, приседает от удара пяткой.
@@ -145,7 +150,11 @@ function Man.tickle(i: number, t: number, start: CFrame, k: number, arm: number,
 	if c.eye then
 		local pose, w = innocent(i, c.eye)
 		out.s = mix(s, pose, w)
-		local hop = V3(0, 0.45 * sin(pi * w), 0) -- из стойки в стойку подскоком
+		-- Отвернулся от короля: щекотал не я. Глаз горит над плечами, а лица видно
+		local out_ = Rules.AT:VectorToWorldSpace(V3(if left then -14 else 14, 0, -40) - Rules.AT:PointToObjectSpace(goal.Position) * V3(1, 0, 1))
+		local l = goal:VectorToObjectSpace(out_)
+		out.at = goal * A(0, math.atan2(-l.X, -l.Z) * w, 0)
+		local hop = V3(0, 0.45 * math.sqrt(max(0, sin(pi * w))), 0) -- из стойки в стойку подскоком
 		out.s.lf += hop
 		out.s.rf += hop
 		out.s.hip += hop * 0.4
@@ -179,6 +188,7 @@ local BLOWN: { [string]: { any } } = {
 }
 local BLOWNLEAN = { { 1.24, V3(-1.5, 0, 0), hold = true }, { 1.5, V3(-1.42, 0, 0) }, { 1.75, V3(-0.22, 0, 0) }, { 2.3, V3(-0.12, 0, 0) }, { 2.5, V3(0.7, 0, 0.12) }, { 2.75, V3(0.4, 0, 0) }, { 3.05, V3(0, 0, 0) } } :: { any }
 Man.AIR = AIR
+Man.bell = bell
 function Man.blown(i: number, t: number, k: number, c: Scene): Out
 	local from, to = Rules.spot(i), Rules.land(i, Rules.FAR)
 	local b = t - Rules.BLAST

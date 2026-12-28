@@ -2,7 +2,7 @@
 local Rules = require(Shared.Doze)
 local Y = Rules.AT
 base = Y
-VIEW = { side = { V3(27, 8.5, -33), V3(1.5, 8.2, -9), 55 }, front = { V3(-5, 12, -52), V3(0, 9, -6), 48 }, near = { V3(22, 5, -17), V3(6, 4.5, -17), 48 }, nearl = { V3(-22, 5, -19), V3(-6, 4.5, -17), 48 }, wide = { V3(-34, 16, -62), V3(0, 6, -18), 55 }, hug = { V3(5, 9, -30), V3(0, 9, -8), 45 }, prof = { V3(30, 9, -11), V3(0, 7.5, -10), 45 } }
+VIEW = { side = { V3(27, 8.5, -33), V3(1.5, 8.2, -9), 55 }, front = { V3(-5, 12, -52), V3(0, 9, -6), 48 }, near = { V3(22, 5, -17), V3(6, 4.5, -17), 48 }, nearl = { V3(-22, 5, -19), V3(-6, 4.5, -17), 48 }, wide = { V3(-34, 16, -62), V3(0, 6, -18), 55 }, eye = { V3(13, 1.7, -30), V3(1.4, 6.3, -13), 62 }, close = { V3(12, 9, -26), V3(1.5, 9.5, -10), 40 }, hug = { V3(5, 9, -30), V3(0, 9, -8), 45 }, prof = { V3(30, 9, -11), V3(0, 7.5, -10), 45 } }
 local hist = {}
 local st = { kind = "calm", at = now, from = now, level = 0, rate = 0, who = 0, spot = 1 }
 local function tell() WS:SetAttribute("Doze", Rules.write(st)) end
@@ -25,7 +25,7 @@ local four = what == "four" or has("four")
 if four then for i = 2, 4 do local home = ({ 14, -5, -13 })[i - 1] local p, m = guest(i - 1, ({ 0.86, 1.1, 0.95 })[i - 1]) stand(m, Y * CF(home, 0, -33) * A(0, math.pi, 0)) table.insert(list, p) end end
 table.insert(tickers, function() for _, p in list do local one = Place.all[p] if p ~= me and one and one.mark then stand(p.Character, one.shown) end end end)
 local mine = if has("left") then 1 else 2
-local function sit(i, p, at) set(p, "doze", "tickle", i, 0, at) end
+local function sit(i, p, at) set(p, "doze", "tickle", i, Rules.walk(((Rules.spot(i).Position - p.Character.HumanoidRootPart.Position) * V3(1, 0, 1)).Magnitude), at) end
 local ORDER = if mine == 1 then { 1, 2, 3, 4 } else { 2, 4, 1, 3 }
 local function all(at) for i, p in list do sit(ORDER[i], p, at and at - 0.1 * i) end end
 if what == "map" then
