@@ -20,11 +20,14 @@ local STUCK = 10 -- один зависший файл не держит оче�
 
 -- Новичку. FILM: всё, что видно в первой сцене, её ждёт полоса. CAVE: пещера и дорога, качаются, пока сцена идёт. Лагерь догружается, пока он едет.
 local FILM = { "yeti_king", "egg_snow", "intro_hat", "sled_husky", "inferno_dragon", "astral_leviathan", "spirit_stag", "storm_wolf", "clod_a", "clod_b", "start_gate", "board", "lantern", "flag", "fence",
-	"snow_a", "snow_b", "snow_c", "snow_side", "snow_side2", "snow_bit1", "snow_bit2", "mount_a", "mount_b" }
-local CAVE = { "den", "den_face", "den_shell", "den_wall", "den_spike", "den_rock", "sled_start", "chest", "snow_o1", "snow_o2", "snow_r", "snow_s", "snow_big", "coin", "ramp", "boost", "snowball", "cave", "nest" }
+	"snow_a", "snow_b", "snow_c", "snow_side", "snow_side2", "snow_bit1", "snow_bit2", "mount_a", "mount_b", "coin", "ramp", "boost", "flag_gold" }
+local CAVE = { "den", "den_face", "den_shell", "den_wall", "den_spike", "den_rock", "sled_start", "chest", "snow_o1", "snow_o2", "snow_r", "snow_s", "snow_big", "snowball", "cave", "nest" }
 -- Всем остальным: лагерь. Полноту стережёт around(): он проходит по тому, что правда стоит вокруг.
 local CAMP = { "start_gate", "campfire", "lodge", "cabin", "garage", "stall", "podium", "board", "nest", "fence", "lantern", "flag", "sign", "yeti_king", "cave", "sled_crystal",
 	"mount_a", "mount_b", "snow_a", "snow_b", "snow_c", "snow_big", "snow_bit1", "snow_bit2", "big_bo", "bo_finch", "bo_rowan" }
+
+local PLACES = { "^lake_", "^tower_", "^drum_", "^spring_", "^doze_", "^yard_", "^hill_[bdgt]%a+%d?$" } -- озеро, места на карте и двор: видны из лагеря сразу
+local TRIES = 3 -- файл не пришёл из-за сети: спрашиваем ещё
 
 local hex = Color3.fromHex
 local V2 = Vector2.new
@@ -228,7 +231,16 @@ local function fetch(list: { Instance }, key: string, workers: number)
 				next += 1
 				local item, since, came = list[next], os.clock(), false
 				task.spawn(function()
-					pcall(ContentProvider.PreloadAsync, ContentProvider, { item })
+					for _ = 1, TRIES do
+						local lost = false
+						pcall(ContentProvider.PreloadAsync :: any, ContentProvider, { item }, function(_: string, status: Enum.AssetFetchStatus)
+							lost = lost or status == Enum.AssetFetchStatus.Failure
+						end)
+						if not lost then
+							break
+						end
+						task.wait(0.3)
+					end
 					came = true
 				end)
 				while not came and os.clock() - since < STUCK do
@@ -268,6 +280,15 @@ function Loading.plan(me: any, zones: { any }, names: { string }): ({ string }, 
 			end
 		end
 	end
+	local function places(to: { string })
+		for _, id in names do
+			for _, mask in PLACES do
+				if string.find(id, mask) then
+					put(to, id)
+				end
+			end
+		end
+	end
 	local home = 1
 	if me:GetAttribute("Intro") == false then
 		for _, id in FILM do
@@ -279,10 +300,12 @@ function Loading.plan(me: any, zones: { any }, names: { string }): ({ string }, 
 		for _, id in CAMP do
 			put(near, id)
 		end
+		places(near)
 	else
 		for _, id in CAMP do
 			put(first, id)
 		end
+		places(first)
 		for i, z in zones do
 			if ((me:GetAttribute("Speed") :: number?) or 0) >= z.need or ((me:GetAttribute("Best") :: number?) or 0) >= z.start then
 				home = i

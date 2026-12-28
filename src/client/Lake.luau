@@ -1059,18 +1059,28 @@ local function lens(dt: number)
 	end
 end
 
-local seen, waited, begun = 0, 0, false
+local seen, begun = 0, false
 local skip = 0
+-- Озеро строится по частям. rest зовётся после каждой: экран загрузки ждёт, пока готово всё, иначе вещи возникали бы на глазах.
+local function begin()
+	if not begun then
+		begun = true
+		folder.Parent = Rig.root
+		plan()
+	end
+end
+function Lake.raise(rest: () -> ())
+	begin()
+	while todo[1] do
+		(table.remove(todo, 1) :: () -> ())()
+		rest()
+	end
+end
 function Lake.update(dt: number)
 	local camp = Hud.home() or cam ~= nil or Env.test
 	if not Lake.ready then
 		if camp and State.data and State.data.intro then
-			waited += dt
-			if waited > 2.5 and not begun then
-				begun = true
-				folder.Parent = Rig.root
-				plan()
-			end
+			begin()
 			if todo[1] then
 				(table.remove(todo, 1) :: () -> ())()
 			end

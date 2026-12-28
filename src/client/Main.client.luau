@@ -370,6 +370,16 @@ if State.data.intro then
 	end
 	task.wait(0.2)
 	body().CFrame = State.campSpawn()
+	-- Озеро и места на карте тоже строятся под экраном загрузки, по восемь миллисекунд за кадр: полоса не замирает.
+	local since = os.clock()
+	local function rest()
+		if os.clock() - since > 0.008 then
+			task.wait()
+			since = os.clock()
+		end
+	end
+	Lake.raise(rest)
+	Place.raise(rest)
 end
 if not Env.test then
 	Loading.ready(Env.gui, State.data.intro)

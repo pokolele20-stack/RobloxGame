@@ -389,8 +389,25 @@ end
 -- Каждый кадр
 ---------------------------------------------------------------------------
 local todo: { () -> () } = {}
-local waited, begun = 0, false
+local begun = false
 Place.ready = false
+local function begin()
+	if not begun then
+		begun = true
+		folder.Parent = Rig.root
+		for _, def in defs do
+			def.build(folder, todo)
+		end
+	end
+end
+function Place.raise(rest: () -> ()) -- как Lake.raise
+	begin()
+	while todo[1] do
+		(table.remove(todo, 1) :: () -> ())()
+		rest()
+	end
+	Place.ready = true
+end
 local function drive()
 	local jump = jumped
 	jumped = false
@@ -411,17 +428,10 @@ function Place.update(dt: number)
 	local camp = Hud.home() or cam ~= nil or Env.test
 	if not Place.ready then
 		if camp and State.data and State.data.intro then
-			waited += dt
-			if waited > 3.5 and not begun then
-				begun = true
-				folder.Parent = Rig.root
-				for _, def in defs do
-					def.build(folder, todo)
-				end
-			end
+			begin()
 			if todo[1] then
 				(table.remove(todo, 1) :: () -> ())()
-			elseif begun then
+			else
 				Place.ready = true
 			end
 		end
