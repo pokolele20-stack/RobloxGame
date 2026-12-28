@@ -204,8 +204,11 @@ local function drawPodium(): boolean
 	return false
 end
 
+local vista = Instance.new("Folder") -- даль за воротами
+vista.Name = "Vista"
 function Camp.build()
 	folder.Parent = Rig.root
+	vista.Parent = folder
 	-- Лагерь строится по частям: на телефоне экран загрузки иначе замирал на треть секунды.
 	local since = os.clock()
 	local function breath()
@@ -247,6 +250,54 @@ function Camp.build()
 	end
 	for side = -1, 1, 2 do
 		Make.part(Vector3.new(480, 6, 520), CFrame.new(side * 380, -6, Path.START_Z - 260), c("A9D0EE"), folder).Name = "Far"
+	end
+	-- За концом дороги склон: дорога петляет вверх и уходит в ворота следующего мира между горами. Без теней и опор, на заезд убирается целиком.
+	do
+		local from = Path.frame(500)
+		local base = CFrame.new(0, from.Position.Y, from.Position.Z)
+		local LONG, HIGH = 460, 84
+		local pitch = math.atan2(HIGH, LONG)
+		local function far(id: string, k: number, x: number, z: number, y: number, turn: number)
+			for _, p in Rig.static(id, Rig.tall(id) * k, base * CFrame.new(x, y, -z) * CFrame.Angles(0, turn, 0), nil, vista):GetDescendants() do
+				if p:IsA("BasePart") then
+					p.CastShadow = false
+				end
+			end
+		end
+		local function bend(t: number): number
+			return from.Position.X + 62 * math.sin(t * 6.6) * math.min(1, t * 2.5) * (1 - 0.6 * t)
+		end
+		local slope = base * CFrame.Angles(pitch, 0, 0)
+		Make.part(Vector3.new(1500, 8, LONG / math.cos(pitch) + 40), slope * CFrame.new(0, -6.6, -LONG / math.cos(pitch) / 2), c("C3DDF0"), vista).CastShadow = false
+		local n = 22
+		for i = 0, n - 1 do
+			local a, b = i / n, (i + 1) / n
+			local p = slope * Vector3.new(bend(a), 0, -a * LONG / math.cos(pitch))
+			local q = slope * Vector3.new(bend(b), 0, -b * LONG / math.cos(pitch))
+			local at = CFrame.lookAt((p + q) / 2, q, slope.UpVector)
+			local long = (q - p).Magnitude + 5
+			Make.part(Vector3.new(Balance.TRACK_HALF * 2 + 2, 5, long), at * CFrame.new(0, -2.55, 0), if i % 2 == 0 then c("D3E3F1") else c("C6D9EA"), vista).CastShadow = false
+			for side = -1, 1, 2 do
+				Make.part(Vector3.new(3.4, 3.6, long), at * CFrame.new(side * (Balance.TRACK_HALF + 2.2), -0.45, 0), if i % 2 == 0 then c("5FB8FF") else Color3.new(1, 1, 1), vista).CastShadow = false
+			end
+			breath()
+		end
+		far("pine_gate", 1.35, bend(1), LONG - 4, HIGH, 0)
+		for _, m in { { "mount_b", 1.5, -250, 520, 30, 0.3 }, { "mount_a", 1.7, 235, 500, 34, 2.9 }, { "mount_a", 1.5, -420, 330, 4, 1.2 }, { "mount_b", 1.35, 430, 350, 6, 5.2 }, { "mount_b", 2, -70, 760, 60, 4 }, { "mount_b", 1.8, 160, 800, 60, 1 } } :: { { any } } do
+			far(m[1], m[2], m[3], m[4], m[5], m[6])
+			breath()
+		end
+		-- Лес у подножия и по склону: ёлки по краям, середина открыта.
+		local r = Track.rng(41)
+		for i = 1, 44 do
+			local side = if i % 2 == 0 then 1 else -1
+			local t = r()
+			local z = -430 + t * 860
+			local up = math.max(0, z / LONG)
+			local near = if z > 0 then math.abs(bend(math.min(1, up))) + 52 else 50
+			far(if i % 5 == 0 then "snow_b" else "snow_a", 1 + r() * 0.7, side * (near + r() ^ 1.4 * 190), z, if z > 0 then up * HIGH - 3 else -3.2, r() * 6.28)
+			breath()
+		end
 	end
 	-- Горы стоят кольцом в два ряда, проём только там, где уходит трасса.
 	local rand = Track.rng(77)
@@ -412,6 +463,7 @@ end
 
 -- Дальняя дорога мешает настоящей трассе: на время заезда прячется.
 function Camp.far(on: boolean)
+	vista.Parent = if on then folder else nil
 	for _, part in folder:GetChildren() do
 		if part.Name == "Far" then
 			(part :: BasePart).Transparency = if on then 0 else 1
