@@ -70,6 +70,11 @@ print(`обошёл {#places} мест через {STEP} студа ({math.floor
 -- Прыжком он попадает и туда, куда не дойти пешком: за изгородь, между стволами. Выбраться должен отовсюду.
 local jumped, deep2, _, caught, out = walk({ KNEE, 6.6 })
 print(`пешком не вернуться из {stuck} мест, с прыжком доступно {#jumped} мест, дыр {deep2}, застрял в {caught}`)
+if stuck > 0 then
+	local lost = {}
+	for _, p in queue do if not free[p] and #lost < 12 then table.insert(lost, `{p.x * STEP} {math.round(p.y * 10) / 10} {p.z * STEP}`) end end
+	print(`где не вернуться: {table.concat(lost, ", ")}`)
+end
 for _, p in jumped do if not out[p] then print("застрял:", p.x * STEP, p.y, p.z * STEP) break end end
 -- Видимый пол против опоры: детали делаются видимыми для луча.
 local flats = {}

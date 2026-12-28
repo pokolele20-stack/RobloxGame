@@ -138,6 +138,7 @@ local function build(parent: Folder, todo: { () -> () })
 			end
 		end
 		block(V3(4.6, 0.4, 3), CF(0, Rules.RIM - 0.2, -9.05))
+		block(V3(4.6, 1.2, 1.8), CF(0, 0.6, -6.7)) -- ступенька под водой: из чаши можно выйти пешком
 		block(V3(3.6, 0.4, 1), CF(0, 1.05, -11.2))
 	end)
 end
