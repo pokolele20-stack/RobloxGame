@@ -376,7 +376,7 @@ local function board(y: Item, on: boolean)
 	for _, o in if model then model:GetDescendants() else {} do
 		if o:IsA("BasePart") then
 			o.LocalTransparencyModifier = if on then 0 else 1
-		elseif o:IsA("SurfaceGui") then
+		elseif o:IsA("LayerCollector") then
 			o.Enabled = on
 		end
 	end

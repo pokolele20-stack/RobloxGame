@@ -695,6 +695,38 @@ local function fillNests(player: Player, plot: Plot)
 	end
 end
 
+-- Чей лагерь: лицо и имя, повёрнуты к игроку. Висят над аркой у дороги и над ступенями к стройке.
+local names: { { gui: BillboardGui, at: Vector3, far: number } } = {}
+local function owner(player: Player, at: CFrame, far: number, parent: Instance)
+	local own = player == Env.player
+	local g = Ui.new("BillboardGui", { Name = "Owner", Size = UDim2.fromScale(20, 6.4), LightInfluence = 0, MaxDistance = far }, Make.anchor(at, parent))
+	local plate = Ui.panel(g, UDim2.new(), UDim2.fromScale(1, 1), if own then Ui.C.red else Ui.C.blue, nil, "world")
+	local pic = Ui.new("ImageLabel", { BackgroundColor3 = Ui.C.slate, BorderSizePixel = 0, Image = `rbxthumb://type=AvatarHeadShot&id={player.UserId}&w=150&h=150`, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0.05, 0.47), Size = UDim2.fromScale(0.232, 0.725) }, plate)
+	Ui.new("UICorner", { CornerRadius = UDim.new(0.24, 0) }, pic)
+	local rebirths = (player:GetAttribute("Rebirths") :: number?) or 0
+	local tail = if rebirths > 0 then `  ★{rebirths}` else ""
+	local name = Ui.text(plate, if own then L.t("camp_yours") else (if player:GetAttribute("Pass_Vip") then "[VIP] " else "") .. player.DisplayName .. tail, UDim2.fromScale(0.31, 0.2), UDim2.fromScale(0.64, 0.54), 24, { raw = not own })
+	name.TextScaled = true
+	table.insert(names, { gui = g :: BillboardGui, at = at.Position, far = far })
+end
+-- Вплотную табличка закрыла бы экран, издалека она крупнее.
+local function sizes()
+	local eye = Env.camera().CFrame.Position
+	for i = #names, 1, -1 do
+		local n = names[i]
+		if not n.gui.Parent then
+			table.remove(names, i)
+			continue
+		end
+		local d = (n.at - eye).Magnitude
+		n.gui.Enabled = d > 14 and d < n.far
+		if n.gui.Enabled then
+			local k = math.clamp(d / 90, 1, 2)
+			n.gui.Size = UDim2.fromScale(20 * k, 6.4 * k)
+		end
+	end
+end
+
 -- old: звери прежней площадки. Без них своя строится сразу целиком.
 local function makePlot(player: Player, key: string, old: { Runner }?): Plot
 	local f = Instance.new("Folder")
@@ -733,7 +765,7 @@ local function makePlot(player: Player, key: string, old: { Runner }?): Plot
 		goes.TextScaled = true
 		plot.goes = goes
 	end
-	-- Доска с именем хозяина над проходом. Отдельной моделью: поглаживание во дворе убирает её из кадра.
+	-- Арка с табличкой хозяина над проходом. Отдельной моделью: поглаживание во дворе убирает её из кадра.
 	local board = Instance.new("Model")
 	board.Name, board.Parent = "Board", f
 	Yard.boards[player] = board
@@ -741,12 +773,9 @@ local function makePlot(player: Player, key: string, old: { Runner }?): Plot
 	for x = -1, 1, 2 do
 		firm(Make.part(Vector3.new(1.2, 17, 1.2), arch * CFrame.new(x * 5.6, 8.5, 0), WOOD, board))
 	end
-	Make.part(Vector3.new(16, 5, 0.8), arch * CFrame.new(0, 16, -0.4), WOOD, board)
-	local face = Make.part(Vector3.new(15, 4, 0.6), arch * CFrame.new(0, 16, -0.7), if own then Ui.C.red else Ui.C.blue, board)
-	local g = Ui.new("SurfaceGui", { Face = Enum.NormalId.Front, PixelsPerStud = 50, LightInfluence = 0.3, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud }, face)
-	local rebirths = (player:GetAttribute("Rebirths") :: number?) or 0
-	local name = Ui.text(g, (if player:GetAttribute("Pass_Vip") then "[VIP] " else "") .. player.DisplayName .. (if rebirths > 0 then `  ★{rebirths}` else ""), UDim2.fromScale(0.04, 0.06), UDim2.fromScale(0.92, 0.88), 120, { raw = true })
-	name.TextScaled = true
+	Make.part(Vector3.new(14, 1.4, 1.4), arch * CFrame.new(0, 16.4, 0), WOOD, board)
+	owner(player, arch * CFrame.new(0, 20.6, 0), 420, board)
+	owner(player, Bluff.frame(number) * CFrame.new(0, 15, Bluff.STAIRS.high), 260, f)
 	return plot
 end
 
@@ -1301,6 +1330,9 @@ function Camp.update(dt: number, inCamp: boolean)
 	local seen: { [Player]: boolean } = {}
 	local busy = false -- за кадр строится один зверь на весь лагерь
 	frames += 1
+	if frames % 6 == 0 then
+		sizes()
+	end
 	Bye.update(dt)
 	unveil()
 	local now = Workspace:GetServerTimeNow()

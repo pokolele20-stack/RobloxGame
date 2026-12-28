@@ -21,6 +21,9 @@ local spot = if what == "near" then G * V3(4, 3, -2) elseif what == "all" then G
 local goal = if what == "near" then Rules.at(plot, Trek_.next(built).id).Position elseif what == "all" then G * V3(0, 0, 14) else face
 local back = ((spot - goal) * V3(1, 0, 1)).Unit
 local low = what == "sky"
+if what == "side" then spot = Rules.at(plot, "balloon") * V3(-30, 4, 34) end
+if what == "stairs" then spot = G * V3(3, -6, -62) goal = G * V3(0, 4, 0) end
+if what == "side" or what == "stairs" then back = ((spot - goal) * V3(1, 0, 1)).Unit end
 char:PivotTo(CFrame.lookAt(spot, V3(goal.X, spot.Y, goal.Z)))
 cam.CameraType, cam.FieldOfView = Enum.CameraType.Custom, 70
 cam.CFrame = if low then CFrame.lookAt(spot + back * 15 + V3(0, 1.5, 0), spot + V3(0, 7.5, 0)) else CFrame.lookAt(spot + back * 12 + V3(0, 6, 0), spot + V3(0, 1.5, 0))

@@ -83,6 +83,9 @@ local function ground(s: Site)
 			block(V3(Plots.WIDE, h[2], deep), s.frame * CF(0, -H + h[2] / 2, z + deep / 2), f)
 		end
 	end
+	-- Снежный помост под тканью шара: она длиннее ровного места и висела бы над скатом.
+	local mound = Make.part(V3(H, 31, 31), Rules.at(s.plot, "balloon") * CF(0, -0.17 - H / 2, 22.5) * A(0, 0, math.pi / 2), WHITE, f, nil, Enum.PartType.Cylinder)
+	mound.CanCollide = true
 	-- От настила к ступеням, чтобы не прыгать через щель.
 	local plank = Make.part(V3(12, 0.7, 3.4), s.frame * CF(0, -H + 0.3, S.low - 1.4), WOOD, f)
 	plank.CanCollide = true
