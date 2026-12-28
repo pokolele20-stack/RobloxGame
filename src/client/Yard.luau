@@ -259,12 +259,14 @@ local function closer(y: Item, pet: Life.Pet, way: Cuddle.Way, here: Vector3, tu
 	end
 	local function room(k: { number }): number
 		local eye, see = here + turned(turn, V3(k[2], 0, k[4])), here + turned(turn, V3(k[5], 0, k[7]))
-		local dir, free = (eye - see).Unit, 1
+		local dir, full, free = (eye - see).Unit, (eye - see).Magnitude, 1
 		for _, w in tall do
 			local to = V3(w.X - see.X, 0, w.Z - see.Z)
 			local along, side = to:Dot(dir), to:Cross(dir).Magnitude
 			if side < w.Y and to.Magnitude > w.Y and along > 0 then
-				free = min(free, (along - math.sqrt(w.Y * w.Y - side * side) - 0.4) / (eye - see).Magnitude)
+				free = min(free, (along - math.sqrt(w.Y * w.Y - side * side) - 0.4) / full)
+			elseif along > w.Y and full > along and side < w.Y + min(full - along, 6) * 0.5 then -- сбоку, но у самого объектива: закрыла бы полкадра
+				free = min(free, max(0.72, along / full))
 			end
 		end
 		return math.clamp(free, 0.4, 1)
