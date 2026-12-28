@@ -266,6 +266,7 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	end
 	local start = home or 1
 	local s = Sim.new(seed, stats, intro, done, start, open, calm, learn)
+	start = s.home -- перед воротами следующего мира это ещё прежний мир
 	sim = s
 	if pair then
 		Foe.begin(s)
@@ -283,6 +284,9 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	Guard.spawn(start, bigger)
 	Giants.clear()
 	recordAt = if intro or guest then 0 else (Env.player:GetAttribute("Best") :: number?) or 0
+	if recordAt <= s.from then
+		recordAt = 0 -- выехали дальше рекорда: на первой секунде хвалить не за что
+	end
 	tape, saved = Tape.new(), false
 	held, clock, enterAt, tail, glide, gate = 0, 0, -1, 0, nil, nil
 	flight, bail, coast = false, 0, 0

@@ -1,9 +1,10 @@
 --!strict
--- Предложение зверя за Robux: в лагере после итога заезда. Первый раз после третьего заезда,
+-- Предложение зверя за Robux: в лагере после итога заезда. Первый раз, когда игрок доехал до леса,
 -- дальше не чаще раза в десять минут и не больше двух раз за вход. Цена настоящая, из Roblox.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local PetData = require(Shared:WaitForChild("PetData"))
+local Zones = require(Shared:WaitForChild("Zones"))
 local Products = require(Shared:WaitForChild("Products"))
 local Env = require(script.Parent.Env)
 local Ui = require(script.Parent.Ui)
@@ -18,7 +19,7 @@ local Sound = require(script.Parent.Sound)
 local Offer = {}
 local C, V2 = Ui.C, Vector2.new
 local LEFT = Enum.TextXAlignment.Left
-local GAP, TIMES, RUNS = 600, 2, 3
+local GAP, TIMES = 600, 2
 -- Сначала топовый.
 local PACKS = {
 	{ key = "PhoenixPack", pet = "phoenix", color = C.blue, extra = { { "treat", 20 }, { "potion_luck", 3 } } },
@@ -108,7 +109,7 @@ function Offer.tick(): boolean
 	if not data then
 		return false
 	end
-	if data.runs <= (seen or data.runs) or data.runs < RUNS or times >= TIMES or os.clock() - last < GAP then
+	if data.runs <= (seen or data.runs) or data.best < Zones.list[2].start or times >= TIMES or os.clock() - last < GAP then
 		return false
 	end
 	local pack = Offer.pick(data)

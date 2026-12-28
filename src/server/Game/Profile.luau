@@ -39,6 +39,8 @@ export type Data = {
 	HotEgg: { Day: number, Got: number }, -- сколько горячих яиц довёз за сегодня
 	Wins: number, Duels: { [string]: { number } }, -- кубки гонки вдвоём и когда за какого соперника платили
 	Learned: { [string]: number }, -- уроки препятствий: сколько раз показаны (Lesson)
+	Did: { [string]: number }, -- сколько раз делал то, что «Путь каюра» просит сделать хоть раз (Journey.EVER)
+	Road: number, -- докуда дошёл путь новичка в аналитике (Stats)
 	Met: { [string]: boolean }, -- кого из зверей уже гладил: полная сцена бывает один раз (Yard)
 	Help: string?, -- кого тренировали последним: ему достанется помощь, оплата которой дошла после перезахода
 	Mill: number, -- лучшая серия лапок в игре на дорожке
@@ -71,7 +73,7 @@ function P.default(): Data
 		Wild = { Window = 0, Got = {} }, Trade = { Window = 0, Sold = {} },
 		Nests = {}, Boosts = {}, LastSeen = 0, Quests = { Day = -1, List = {} },
 		Intro = false, Runs = 0, Hatched = 0, FreeRevive = -1, Calls = 0, YetiEvent = 0, Settings = {},
-		Gifts = { Day = -1, Sec = 0, Got = {} }, HotEgg = { Day = -1, Got = 0 }, Wins = 0, Duels = {}, Mill = 0, Learned = {}, Met = {},
+		Gifts = { Day = -1, Sec = 0, Got = {} }, HotEgg = { Day = -1, Got = 0 }, Wins = 0, Duels = {}, Mill = 0, Learned = {}, Met = {}, Did = {}, Road = 0,
 	} :: any
 end
 
@@ -109,10 +111,13 @@ function P.indexCount(data: Data): number
 	end
 	return n
 end
--- Сколько разных видов собрано.
+-- Сколько разных видов собрано. Купленные за Robux не в счёт: альбом собирается без них.
 function P.species(data: Data): number
 	local n = 0
-	for id in PetData.pets do
+	for id, pet in PetData.pets do
+		if pet.paid then
+			continue
+		end
 		for kind in PetData.MUTATION do
 			if data.Index[`{id}:{kind}`] then
 				n += 1
