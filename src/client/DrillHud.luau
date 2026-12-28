@@ -513,6 +513,7 @@ local function mitten(parent: Instance): Frame
 	end
 	return f
 end
+H.mitten = mitten
 
 -- what: "tap", "sign" или nil, когда игрок уже понял.
 function H.hint(e: any, what: string?)

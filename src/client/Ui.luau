@@ -447,9 +447,10 @@ local function screen(): Vector2
 	return if Env.test or #screens == 0 then Env.view() else (screens[1].frame.Parent :: ScreenGui).AbsoluteSize
 end
 -- На телефоне лист занимает весь экран. Во сколько раз его увеличить, чтобы он влез целиком. На большом экране 1.
-function Ui.fill(w: number, h: number): number
+-- always: почти во весь экран и там.
+function Ui.fill(w: number, h: number, always: boolean?): number
 	local view = screen()
-	return if Ui.phone() then math.min((view.X - 24) / w, (view.Y - 12) / h) / factor() else 1
+	return if always or Ui.phone() then math.min((view.X - 24) / w, (view.Y - 12) / h) / factor() else 1
 end
 -- Окно на телефоне: ширина и высота листа в его точках, увеличение и сколько слева в шапке заняли кнопки Roblox.
 -- Высота не меньше 470, ширина не меньше 1000: на это рассчитаны карточки.
