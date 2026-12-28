@@ -1182,8 +1182,13 @@ local function guide()
 	local function step(id)
 		return check("обучение: шаг " .. id, till(function() return shows(L.t(id), "Guide") end, 4), screenNow())
 	end
+	local runs, best = data.Runs, data.Best
 	step("g_nest")
 	data.Hatched += 1
+	sync()
+	step("g_ride")
+	check("обучение: стрелка у кнопки «Старт»", till(function() return C.gui.Camp:FindFirstChild("Pointer", true).Parent == Hud.sign("go") end, 2))
+	data.Runs += 1
 	sync()
 	step("g_mill")
 	data.Settings.mill = true
@@ -1197,19 +1202,15 @@ local function guide()
 	check("обучение: стрелка у кнопки", till(function() return C.gui.Camp:FindFirstChild("Pointer", true) and C.gui.Camp:FindFirstChild("Pointer", true).Visible end, 2))
 	open("pets")
 	press(cross())
-	step("g_ride")
-	check("обучение: стрелка у кнопки «Старт»", till(function() return C.gui.Camp:FindFirstChild("Pointer", true).Parent == Hud.sign("go") end, 2))
+	step("g_sled")
 	-- Зверя продали посреди обучения: счётчик не идёт назад.
 	task.wait(1.5)
 	data.Hatched -= 1
 	sync()
 	task.wait(1)
-	check("обучение: шаг назад не ходит", shows(L.t("g_ride"), "Guide"), screenNow())
+	check("обучение: шаг назад не ходит", shows(L.t("g_sled"), "Guide"), screenNow())
 	data.Hatched += 1
-	local runs = data.Runs
-	data.Runs = 2
 	sync()
-	step("g_sled")
 	open("upgrades")
 	press(cross())
 	step("g_trail")
@@ -1217,7 +1218,7 @@ local function guide()
 	press(cross())
 	step("g_again")
 	check("обучение: открытые окна помнит сервер", till(function() return data.Settings.g_team and data.Settings.g_sled and data.Settings.g_trail end, 3), Http:JSONEncode(data.Settings))
-	data.Runs = 3
+	data.Runs += 1
 	sync()
 	check("обучение закончилось само", till(function() return data.Settings.g_done and not Guide.active() end, 3))
 	data.Hatched, data.Settings.mill = 0, nil
@@ -1237,11 +1238,15 @@ local function guide()
 		data.Settings[id] = true
 	end
 	sync()
-	-- Третий заезд позади: спокойно постоял в лагере, и вышло предложение.
-	check("предложение вышло само после третьего заезда", till(function() return C.gui.Offer:FindFirstChild("Offer", true) end, 8), screenNow())
+	-- До леса Robux не просим. Доехал, постоял в лагере, и вышло предложение.
+	task.wait(4)
+	check("до леса предложение молчит", not C.gui.Offer:FindFirstChild("Offer", true) and not find(L.name(Products.products.StarterPack), C.gui.Camp), screenNow())
+	data.Best = Balance.REBIRTH_FROM
+	sync()
+	check("предложение вышло само, как доехал до леса", till(function() return C.gui.Offer:FindFirstChild("Offer", true) end, 8), screenNow())
 	buys("предложение, отказ", C.gui.Offer:FindFirstChild("Buy", true), "PhoenixPack", false)
 	tap("предложение само: крестик", C.gui.Offer:FindFirstChild("Close", true), function() return not C.gui.Offer:FindFirstChild("Offer", true) end)
-	data.Runs = runs
+	data.Runs, data.Best, data.World = runs, best, 1
 	sync()
 end
 -- Предложение зверя: только после заезда, цена из Roblox, крестик сразу.
@@ -2096,8 +2101,12 @@ local function rebirth()
 	sync()
 	open("rebirth")
 	tap("заново: мало скорости", win(L.t("rebirth_do")), said(L.t("rebirth_need", L.num(Balance.rebirthNeed(0)))))
-	data.Speed = Balance.rebirthNeed(0) + 5
+	data.Speed, data.Best = Balance.rebirthNeed(0) + 5, 0
 	coins(1e9)
+	task.wait(1.1)
+	tap("заново: сначала лес", win(L.t("rebirth_do")), said(L.t("rebirth_far")))
+	data.Best = Balance.REBIRTH_FROM
+	sync()
 	task.wait(1.1) -- скорость на экран приходит раз в секунду
 	tap("начать заново", win(L.t("rebirth_do")), function() return data.Rebirths == 1 and data.Speed < 1000 and money() < 1e8 end) -- не ноль: «Путь каюра» мог тут же дать награду
 	check("окно закрылось", till(function() return title() == nil end))
@@ -2609,7 +2618,7 @@ end
 -- 10. Магазин
 ---------------------------------------------------------------------------
 local function shop()
-	data.Runs = 3
+	data.Best = math.max(data.Best, Balance.REBIRTH_FROM)
 	sync()
 	tap("стартовый набор: показать, что внутри", till(function() return find(L.name(Products.products.StarterPack), C.gui.Camp) end), function() return C.gui.Offer:FindFirstChild("Offer", true) end)
 	check("набор: в окне зверь и вещи", (function()
@@ -2729,12 +2738,16 @@ local function admin()
 	check("админ: всем видно, кто вошёл", till(function() return shows(L.t("admin_in", player.DisplayName), "Pops") end, 3), screenNow())
 	check("админ: метка над головой", till(function() return player.Character.Head:FindFirstChild("AdminTag") end, 3) and not friend.Character.Head:FindFirstChild("AdminTag"))
 	till(function() return not shows(L.t("admin_in", player.DisplayName), "Pops") end, 8)
-	-- Скорость за проверку выросла, и карточка нового мира могла выйти поверх лагеря.
-	local news = C.gui.Guide:FindFirstChild("Close", true)
-	if news then
-		press(news)
+	-- Скорость за проверку выросла, и карточка нового мира или предложение могли выйти поверх лагеря.
+	for _, layer in { C.gui.Guide, C.gui.Offer } do
+		local close = layer:FindFirstChild("Close", true)
+		if close then
+			press(close)
+		end
 	end
 	-- Нажатие на строку списка открывает этого игрока.
+	local seen = till(function() return find(friend.DisplayName, C.gui.Camp) end)
+	check("админ: список игроков на экране", seen ~= nil, screenNow())
 	tap("админ: игрок из списка справа", till(function() return find(friend.DisplayName, C.gui.Camp) end), function() return title() == L.t("admin") and win(L.t("admin_give")) end)
 	press(cross())
 	task.wait(0.4)
@@ -2987,7 +3000,7 @@ local function slow()
 	twice("покупка", till(function() return onCard(L.name(Products.products.CoinsS)) end), "Shop.PromptProduct")
 	pay(false)
 	open("rebirth")
-	data.Speed = 1e9
+	data.Speed, data.Best = 1e9, math.max(data.Best, Balance.REBIRTH_FROM)
 	sync()
 	task.wait(1.5)
 	twice("начать заново", win(L.t("rebirth_do")), "Rebirth")

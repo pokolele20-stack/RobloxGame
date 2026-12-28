@@ -242,7 +242,7 @@ function Progress.Init()
 			if Runs.isRunning(player) then
 				return Net.fail("Busy")
 			end
-			if data.Speed < Balance.rebirthNeed(data.Rebirths) then
+			if not Balance.canRebirth(data.Speed, data.Best, data.Rebirths) then
 				return Net.fail("NotEnough")
 			end
 			Runs.leave(player) -- брошенный заезд не должен закончиться уже после перерождения со старыми санями

@@ -92,6 +92,12 @@ function M.from(speed: number, best: number): number
 	return math.min(M.ready(speed), M.indexAt(best))
 end
 
+-- Откуда на самом деле едем. На лес уже хватает, а доехать ещё не вышло: половина значит «перед воротами следующего мира» (Balance.startAt).
+-- Только для леса: первый новый мир должен быть у игрока до десятой минуты.
+function M.launch(speed: number, best: number): number
+	return if best < Zones[2].start and M.ready(speed) >= 2 then 1.5 else M.from(speed, best)
+end
+
 function M.byId(id: string): (Zone?, number)
 	for i, z in Zones do
 		if z.id == id then

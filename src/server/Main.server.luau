@@ -32,7 +32,13 @@ Config.Leaderboard.boards.Rebirths.source = function(player: Player, profile: an
 end
 require(LF.Leaderboard).Init(Config.Leaderboard)
 require(LF.Codes).Init(Secrets.Codes)
-require(LF.DailyRewards).Init(Config.Daily)
+local Daily = require(LF.DailyRewards)
+local evaluate = Daily.evaluate
+-- Пропущенный день календарь не обнуляет: следующий подарок ждёт.
+Daily.evaluate = function(last: number, streak: number, today: number, _: number, length: number)
+	return evaluate(last, streak, today, math.huge, length)
+end
+Daily.Init(Config.Daily)
 
 require(Game.Profile).Init()
 require(Game.Journey).Init()

@@ -35,6 +35,9 @@ local STEPS: { Step } = {
 	{ id = "g_nest", pic = "nest", done = function(data, was)
 		return data.hatched > was.hatched
 	end },
+	{ id = "g_ride", pic = "sled_start", sign = "go", done = function(data, was)
+		return data.runs > was.runs + 1
+	end },
 	{ id = "g_mill", pic = "mill_1", done = function(data, was)
 		return data.settings.mill == true and (was.fresh or milled)
 	end },
@@ -42,9 +45,6 @@ local STEPS: { Step } = {
 		return drilled(data) > was.drills
 	end },
 	{ id = "g_team", pic = "storm_wolf.normal", window = "pets", sign = "m_pets" },
-	{ id = "g_ride", pic = "sled_start", sign = "go", done = function(data, was)
-		return data.runs > was.runs + 1
-	end },
 	{ id = "g_sled", pic = "sled_husky", window = "upgrades", sign = "m_up" },
 	{ id = "g_trail", pic = "sign", window = "tracks", sign = "m_pets" },
 	{ id = "g_again", pic = "flag_gold", sign = "go", done = function(data, was)
@@ -240,7 +240,7 @@ local NEWS: { News } = {
 		return false
 	end },
 	{ id = "g_rebirth", pic = "tuft", color = C.red, window = "rebirth", ready = function(data)
-		return data.speed >= Balance.rebirthNeed(data.rebirths)
+		return Balance.canRebirth(data.speed, data.best, data.rebirths)
 	end },
 	{ id = "g_trade", pic = "stall", color = C.orange, window = "trade", ready = function(data)
 		return data.runs >= 5
