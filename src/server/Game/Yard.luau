@@ -64,7 +64,7 @@ local function pet(player: Player, id: number, role: string, n: number, x: numbe
 	local owner = Duels.find(id)
 	local at = Yard.place(player)
 	local now = Yard.now()
-	if not owner or not at or not Rules.LIFE[role] or not Rules.open(plotOf(owner)) or plotOf(owner) == 0 or not free(player) or now < (hands[player] or 0) then
+	if not owner or not at or not Rules.LIFE[role] or plotOf(owner) == 0 or not free(player) or now < (hands[player] or 0) then
 		return
 	end
 	local who: string? = nil
@@ -81,7 +81,7 @@ local function pet(player: Player, id: number, role: string, n: number, x: numbe
 		return
 	end
 	local px, pz = Rules.place(role, clock)
-	local me = Plots.frame(plotOf(owner)):PointToObjectSpace(at)
+	local me = Plots.yard(plotOf(owner)):PointToObjectSpace(at)
 	if (Vector3.new(me.X - px, 0, me.Z - pz)).Magnitude > Rules.REACH + 8 or (Vector3.new(x - px, 0, z - pz)).Magnitude > 8 then -- до шести зверь сторонится соседей
 		return
 	end
@@ -118,7 +118,7 @@ end
 local function watch(player: Player)
 	player:GetAttributeChangedSignal("Running"):Connect(function()
 		local plot = plotOf(player)
-		if player:GetAttribute("Running") ~= true and Rules.open(plot) and plot > 0 then
+		if player:GetAttribute("Running") ~= true and plot > 0 then
 			local clock, held = Rules.clock(plot, player:GetAttribute("Yard") :: string?, Yard.now())
 			if not held then
 				stop(player, clock, HELLO, true)

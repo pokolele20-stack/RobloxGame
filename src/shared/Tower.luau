@@ -5,7 +5,7 @@
 local Tower = {}
 local V3, CF = Vector3.new, CFrame.new
 local clamp, sin, cos, exp, max, pi = math.clamp, math.sin, math.cos, math.exp, math.max, math.pi
-Tower.AT = CFrame.lookAt(V3(-268, 0, 31), V3(-268 + 0.736, 0, 31 + 0.677))
+Tower.AT = CF(-226, 0, 142) -- у озера; канат идёт к воротам за спиной у левых участков, над пустым снегом
 Tower.TOP = 26 -- площадка
 Tower.HALF = 6.5 -- половина площадки
 Tower.LONG = 262 -- столько до упора

@@ -24,7 +24,7 @@ for _ = 1, 60 do frame(1 / 60, true) end raise()
 out[2] = "я один " .. count()
 for i = 2, 8 do
 	local c = Instance.new("Model") local r = Instance.new("Part") r.Name = "HumanoidRootPart" r.Anchored = true r.Parent = c Instance.new("Humanoid", c) c.Parent = WS
-	r.CFrame = Plots.frame(i) * CFrame.new(0, 4, -48)
+	r.CFrame = Plots.spawn(i)
 	table.insert(env.players, person("P" .. i, { Plot = i, Team = me.attrs.Team, Home = HOME, Nests = "", NestSlots = 3, Tread = 3, Sled = "sled_husky", Rebirths = 0, Speed = 100, Coins = 0, Rate = 1, Best = 40000, Running = false }, c))
 end
 for _ = 1, 400 do frame(1 / 60, true) end

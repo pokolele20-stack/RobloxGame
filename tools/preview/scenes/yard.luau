@@ -29,11 +29,11 @@ World.init() Hud.init() Windows.init() Camp.build() Yard.init()
 World.zone(1)
 char:Destroy()
 real.Name = "Me" real.Parent = WS me.Character = real
-local base = Plots.frame(1)
-real:PivotTo(base * CFrame.new(if view == "chase" then -12 else 3, 3.4, 44) * CFrame.Angles(0, math.pi, 0))
+local base = Plots.yard(1)
+real:PivotTo(base * CFrame.new(if view == "chase" then -12 else 3, 3.4, 6) * CFrame.Angles(0, math.pi, 0))
 real.HumanoidRootPart.Anchored = true
 local cam = WS.CurrentCamera
-local VIEW = { far = { V3(6, 15, 0), V3(-2, 5, 72), 60 }, eye = { V3(1.5, 6.5, 33), V3(-3, 5.2, 74), 74 }, over = { V3(30, 27, 41.5), V3(-7, 0, 78), 72 }, stop = { V3(1, 10, 31), V3(1, 3.5, 60), 60 }, wide = { V3(8, 17, 41), V3(-3, 2.5, 72), 72 }, fire = { V3(-6, 8, 44), V3(12, 5, 66), 55 }, hill = { V3(-2, 7, 66), V3(18, 9, 94), 58 }, jump = { V3(-24, 13, 60), V3(4, 6, 20), 68 }, trip = { V3(-6, 9, 47), V3(18, 4, 74), 64 }, side = { V3(33, 11, 46), V3(-6, 4, 66), 60 }, top = { V3(0, 95, 73), V3(0, 0, 74), 50 }, gate = { V3(3, 9.5, 28), V3(0, 6, 60), 70 } }
+local VIEW = { far = { V3(6, 15, -42), V3(-2, 5, 52), 60 }, eye = { V3(1.5, 6.5, 1), V3(-3, 5.2, 54), 74 }, over = { V3(30, 27, 12), V3(-7, 0, 59), 72 }, stop = { V3(1, 10, -2), V3(1, 3.5, 36), 60 }, wide = { V3(8, 17, 11), V3(-3, 2.5, 52), 72 }, fire = { V3(-6, 8, 15), V3(12, 5, 44), 55 }, hill = { V3(-2, 7, 44), V3(18, 9, 80), 58 }, jump = { V3(-24, 13, 36), V3(4, 6, -16), 68 }, trip = { V3(-6, 9, 19), V3(18, 4, 54), 64 }, side = { V3(33, 11, 18), V3(-6, 4, 44), 60 }, top = { V3(0, 95, 53), V3(0, 0, 54), 50 }, gate = { V3(3, 9.5, -6), V3(0, 6, 36), 70 } }
 local ready = false
 local function lens()
 	if view == "pet" and ready then return end
@@ -53,7 +53,7 @@ local function step(dt)
 end
 lens()
 do -- дальнего в кадре не видно, а запись перебирает всё на каждом кадре
-	local mid = (base * CFrame.new(0, 0, 60)).Position
+	local mid = (base * CFrame.new(0, 0, 40)).Position
 	Camp.update(1 / 30, true)
 	for _, p in Rig.root:GetDescendants() do
 		if p:IsA("BasePart") and p.Anchored and ((p.Position - mid) * V3(1, 0, 1)).Magnitude - math.max(p.Size.X, p.Size.Z) / 2 > 75 and not p:FindFirstAncestor("Yards") and not (p:FindFirstAncestorWhichIsA("Model") and p:FindFirstAncestorWhichIsA("Model"):GetAttribute("Skin")) then p:Destroy() end
@@ -79,7 +79,7 @@ if view == "pet" then
 	-- Игрок подошёл сам: с той стороны, откуда вход во двор.
 	local pet = Yard.all[me].by[one]
 	local p = base:PointToObjectSpace(pet.at.Position)
-	local to = (V3(2, 0, 46) - V3(p.X, 0, p.Z)).Unit * 10.5
+	local to = (V3(2, 0, 8) - V3(p.X, 0, p.Z)).Unit * 10.5
 	local p1 = p + to
 	real:PivotTo(CFrame.lookAt((base * CFrame.new(p1.X, 3.4, p1.Z)).Position, (base * CFrame.new(p.X, 3.4, p.Z)).Position))
 	cam.CFrame = CFrame.lookAt((real:GetPivot() * CFrame.new(0, 5.5, 11.5)).Position, (real:GetPivot() * CFrame.new(0, 1.5, 0)).Position) cam.FieldOfView = 70

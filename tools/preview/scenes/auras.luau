@@ -8,7 +8,7 @@ State.set(state({ speed = 9000, rate = 100, coins = 100, pets = pets, team = t, 
 root.CFrame = State.campSpawn()
 for _, g in gui:GetChildren() do if g:IsA("ScreenGui") then g.Enabled = false end end
 for _ = 1, 150 do frame(1 / 30, true) end
-local base = Plots.frame(mod("Env").player:GetAttribute("Plot"))
+local base = Plots.deck(mod("Env").player:GetAttribute("Plot"))
 local cam = WS.CurrentCamera
 cam.FieldOfView = 60
 for i, eye in { Vector3.new(-14, 22, -14), Vector3.new(8, 14, 6) } do

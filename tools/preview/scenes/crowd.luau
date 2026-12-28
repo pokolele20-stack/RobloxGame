@@ -43,7 +43,7 @@ root.CFrame = State.campSpawn() for _ = 1, 60 do frame(DT, true) end camera()
 meter("лагерь, один", 300, camp)
 for i = 2, 8 do
 	local c = Instance.new("Model") local r = Instance.new("Part") r.Name = "HumanoidRootPart" r.Anchored = true r.Parent = c Instance.new("Humanoid", c) c.Parent = WS
-	r.CFrame = Plots.frame(i) * CFrame.new(0, 4, -48)
+	r.CFrame = Plots.spawn(i)
 	table.insert(env.players, person("P" .. i, { Plot = i, Team = big, Home = HOME, Nests = "", NestSlots = 3, Tread = 3, Sled = "sled_husky", Rebirths = 0, Speed = 100, Coins = 0, Rate = 1, Best = 0, Running = false }, c))
 end
 for _ = 1, 400 do frame(DT, true) end camera()
@@ -54,9 +54,9 @@ WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(0, 34, 170), Vector3.new(0, 
 meter("то же, сверху на все площадки", 300, camp)
 WS.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(0, 14, -50), Vector3.new(-20, 12, -170))
 meter("то же, взгляд на ворота, пещеру и Бо", 300, camp)
-for _, v in { { "из своего двора", 1, Vector3.new(6, 11, 42), Vector3.new(0, 3, 72) }, { "сверху на три двора", 3, Vector3.new(0, 30, 30), Vector3.new(0, 0, 90) } } do
-	local b = Plots.frame(v[2]) WS.CurrentCamera.CFrame = CFrame.lookAt((b * CFrame.new(v[3])).Position, (b * CFrame.new(v[4])).Position)
-	root.CFrame = b * CFrame.new(0, 3, 46)
+for _, v in { { "из своего двора", 1, Vector3.new(6, 11, 2), Vector3.new(0, 3, 46) }, { "сверху на три двора", 3, Vector3.new(0, 30, -14), Vector3.new(0, 0, 60) } } do
+	local b = Plots.yard(v[2]) WS.CurrentCamera.CFrame = CFrame.lookAt((b * CFrame.new(v[3])).Position, (b * CFrame.new(v[4])).Position)
+	root.CFrame = b * CFrame.new(0, 3, 8)
 	meter("то же, " .. v[1], 900, camp)
 end
 root.CFrame = State.campSpawn()

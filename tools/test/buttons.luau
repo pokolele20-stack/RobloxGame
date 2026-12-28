@@ -3661,8 +3661,8 @@ local function yard()
 		local since = nil -- кнопка должна продержаться: зверь мог уже уходить
 		return till(function()
 			local x, z = Rules.place(role, (Rules.clock(plot, player:GetAttribute("Yard"), WS:GetServerTimeNow())))
-			root.CFrame = Plots.frame(plot) * CFrame.new(x + 6, 3, z)
-			if not YardC.busy() then WS.CurrentCamera.CFrame = CFrame.lookAt((Plots.frame(plot) * CFrame.new(x + 16, 9, z + 6)).Position, (Plots.frame(plot) * CFrame.new(x, 3, z)).Position) end
+			root.CFrame = Plots.yard(plot) * CFrame.new(x + 6, 3, z)
+			if not YardC.busy() then WS.CurrentCamera.CFrame = CFrame.lookAt((Plots.yard(plot) * CFrame.new(x + 16, 9, z + 6)).Position, (Plots.yard(plot) * CFrame.new(x, 3, z)).Position) end
 			local o = C.gui:FindFirstChild("YardAsk") and C.gui.YardAsk:FindFirstChild("PetHim", true)
 			for _, b in if o then { o, table.unpack(o:GetDescendants()) } else {} do
 				if C.made[b] and C.gui.YardAsk:FindFirstChildWhichIsA("Frame").Visible then
