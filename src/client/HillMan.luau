@@ -246,8 +246,8 @@ local function drive(n: number, i: number, t: number, roll: number, b: Body): Ou
 		end
 		local a = tube * CF(0, b.stand - 0.5 * b.k, 2.5)
 		local z = tube * CF(0, 2.2, 0.8 * b.k)
-		local p = a.Position:Lerp(z.Position, ease(dive)) + V3(0, 1.4 * sin(pi * dive), 0)
-		local s = mix(of({ lh = V3(0.4, 0.6, -1.5), rh = V3(0.4, 0.6, -1.5), look = V3(0, 0.4, 0), lf = V3(0.5, 0.5, 0.9), rf = V3(0.5, 0.95, 0.1), lt = V3(0, 0.8, 0), rt = V3(0, 0.8, 0) }), BELLY, ease(dive))
+		local p = a.Position:Lerp(z.Position, ease(dive)) + V3(0, 1.4 * sin(pi * dive) + 0.45 * bell(dive, 0, 0.08, 0.3, 0.6), 0)
+		local s = mix(of({ lh = V3(0.4, 0.6, -1.5), rh = V3(0.4, 0.6, -1.5), look = V3(0, 0.4, 0), lf = V3(0.5, 0.75, 0.9), rf = V3(0.5, 1.4, 0), lt = V3(0, 0.8, 0), rt = V3(0, 0.8, 0) }), BELLY, ease(dive))
 		return { at = hang(b, CF(p) * tube.Rotation * A(-0.5 - 0.95 * ease(dive * 1.2), 0, 0)), s = s, o = grips(tube, ease((dive - 0.4) / 0.5), o), name = "dive", soft = 0.1 }
 	end
 	if t < jump.at then

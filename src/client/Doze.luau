@@ -635,6 +635,11 @@ local function view(one: Place.One, m: Place.Mark, t: number): (CFrame?, number)
 	-- Слева чужая площадка: камера стоит у самого её края, поэтому ближе и сильнее спереди.
 	local at: Vector3, see: Vector3, fov = if left then V3(-17, 5, -28) else V3(24, 5, -22), if left then V3(-4, 7.6, -12) else V3(4.5, 7.6, -12.5), if left then 60 else 54
 	local man = Y:PointToObjectSpace(one.shown.Position)
+	if m.kind == "tickle" then
+		-- Пока крадётся, взгляд держит его, а не пустую пятку: иначе у корзины игрок уходил за край
+		local off = (man - Y:PointToObjectSpace(Rules.spot(m.a).Position)) * V3(1, 0, 1)
+		see = see:Lerp(V3(man.X, 4.6, man.Z), 0.62 * ease((off.Magnitude - 1) / 5))
+	end
 	if m.kind == "blown" then
 		-- Летит: камера провожает и отъезжает
 		local w = ease((t - Rules.BLAST) / 0.7)

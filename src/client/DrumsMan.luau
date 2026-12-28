@@ -165,7 +165,7 @@ local function bongo(b: number, phrase: number, u: Body, m: Mood, on: number): O
 		hip = V3(0.06 * roll, 0, 0), lean = V3(0.2 + 0.05 * down - 0.2 * m.hush - 0.15 * glad, 0, 0.07 * roll),
 		back = V3(0.06 * down, (ru - lu) * 0.3, 0.09 * roll), look = V3(0.22 * roll + 0.75 * sin((b - 25.2) * 2.6 + 1) * sag, -0.3 + 0.34 * bob + 0.35 * glad + 0.25 * m.hush, -0.14 * roll),
 		lh = V3(0.4, 0, -1.3), rh = V3(0.4, 0, -1.3),
-		lf = V3(1.5, 0.76, -1.1), rf = V3(1.5, 0.76, -1.1), lt = V3(0.45, 0, 0), rt = V3(0.45, 0.28 * (1 - tap), 0),
+		lf = V3(1.5, 0.92, -1.1), rf = V3(1.5, 0.92, -1.1), lt = V3(0.45, 0, 0), rt = V3(0.45, 0.28 * (1 - tap), 0),
 	})
 	local hop = 0.35 * glad * max(0, sin(b * pi * 2)) + 0.25 * m.slam
 	return { at = CF(0, SEAT + 0.42 * u.k - u.stand + hop, 0.15), s = s, o = o, name = "bongo", tools = 0 }

@@ -228,7 +228,7 @@ local beats: { [string]: { hot: number, wait: number, owed: number, run: boolean
 local function due(name: string, def: Def, eye: CFrame, dt: number): boolean
 	local r = beats[name]
 	if not r then
-		r = { hot = HOT, wait = 0, owed = 0, run = true }
+		r = { hot = 1, wait = 0, owed = 0, run = true }
 		beats[name] = r
 	end
 	r.hot -= dt
@@ -239,7 +239,7 @@ local function due(name: string, def: Def, eye: CFrame, dt: number): boolean
 	r.run = r.wait <= 0 or far < 24 and way:Dot(eye.LookVector) > 0
 	if r.run then
 		local behind = far > 25 and way:Dot(eye.LookVector) < -0.2 * far
-		r.wait = if r.hot > 0 then (if behind and far > 60 then 3 else 1) elseif behind then 9 elseif far < 24 then 1 elseif far < 60 then 2 elseif far < 100 then 3 else 5
+		r.wait = if r.hot > 0 then (if behind and far > 60 then 3 else 1) elseif behind then 9 elseif far < 24 then 1 elseif far < 60 then 2 elseif far < 100 then 3 else 6
 	end
 	return r.run
 end
