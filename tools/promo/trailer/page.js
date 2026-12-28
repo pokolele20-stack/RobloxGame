@@ -42,14 +42,14 @@ const tex = smoke => { const c = document.createElement('canvas'); c.width = c.h
 const soft = { z: { value: null }, r: { value: new T.Vector2(1, 1) }, n: { value: new T.Vector2(1, 2) } };
 const melt = m => { m.onBeforeCompile = q => { q.uniforms.softZ = soft.z; q.uniforms.softR = soft.r; q.uniforms.softN = soft.n;
   q.fragmentShader = 'uniform sampler2D softZ; uniform vec2 softR, softN; float far(float z){return softN.x*softN.y/(softN.y-(softN.y-softN.x)*z);}\n' + q.fragmentShader.replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\n diffuseColor.a *= smoothstep(0.,1.,clamp((far(texture2D(softZ,gl_FragCoord.xy/softR).r)-far(gl_FragCoord.z))/3.5,0.,1.));'); }; return m; };
-const smokeTex = tex(1), starTex = tex(0), parts = [], ems = {}, due = {};
+const smokeTex = tex(1), starTex = tex(0), dotTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 30); g.addColorStop(0, '#fff'); g.addColorStop(.7, 'rgba(255,255,255,.95)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); })(), parts = [], ems = {}, due = {};
 const UP = new T.Vector3(0, 1, 0);
 function spawn(box, d, up) { // d: цвет1 цвет2 размер1 размер2 прозрачность жизньОт жизньДо скоростьОт скоростьДо разброс ax ay az сопротивление свечение дым
   const [c0, c1, s0, s1, t0, l0, l1, v0, v1, sp, ax, ay, az, drag, glow, smoke] = d;
-  const m = new T.SpriteMaterial({ map: smoke ? smokeTex : starTex, color: '#' + c0, transparent: true, depthWrite: false, blending: glow > .5 ? T.AdditiveBlending : T.NormalBlending, rotation: rand() * 6.28 });
+  const m = new T.SpriteMaterial({ map: smoke ? smokeTex : up?.[3] ? dotTex : starTex, color: '#' + c0, transparent: true, depthWrite: false, blending: glow > .5 ? T.AdditiveBlending : T.NormalBlending, rotation: rand() * 6.28 });
   const o = new T.Sprite(smoke ? melt(m) : m); if (smoke) o.layers.set(1); o.position.set(box[0] + (rand() - .5) * box[3], box[1] + (rand() - .5) * box[4], box[2] + (rand() - .5) * box[5]);
   const th = Math.min(sp, 180) * Math.PI / 180, a = rand() * 6.28, u = th >= 3.1 ? Math.acos(1 - 2 * rand()) : th * Math.sqrt(rand()), v = v0 + (v1 - v0) * rand();
-  parts.push({ o, v: new T.Vector3(Math.sin(u) * Math.cos(a), Math.cos(u), Math.sin(u) * Math.sin(a)).applyQuaternion(new T.Quaternion().setFromUnitVectors(UP, up?.[0] != null ? new T.Vector3(...up).normalize() : UP)).multiplyScalar(v), life: l0 + (l1 - l0) * rand(), age: 0, s0, s1, t0, acc: new T.Vector3(ax, ay, az), drag, c0: new T.Color('#' + c0), c1: new T.Color('#' + c1), spin: (rand() - .5) * 4 });
+  parts.push({ o, v: new T.Vector3(Math.sin(u) * Math.cos(a), Math.cos(u), Math.sin(u) * Math.sin(a)).applyQuaternion(new T.Quaternion().setFromUnitVectors(UP, up?.[0] != null ? new T.Vector3(up[0], up[1], up[2]).normalize() : UP)).multiplyScalar(v), life: l0 + (l1 - l0) * rand(), age: 0, s0, s1, t0, acc: new T.Vector3(ax, ay, az), drag, c0: new T.Color('#' + c0), c1: new T.Color('#' + c1), spin: (rand() - .5) * 4 });
   S.add(o);
 }
 function particles(f, dt) {

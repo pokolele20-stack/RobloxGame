@@ -24,12 +24,11 @@ local AWAY = CF(0, -500, 0)
 local folder: Folder
 type Thing = { part: BasePart, size: Vector3, rel: CFrame }
 local rings: { { it: Thing, at: Vector3, from: number, far: number, long: number } } = {}
-local columns: { [number]: { shaft: Thing, top: Thing } } = {}
+local columns: { [number]: { shaft: Thing, run: Thing, top: Thing, boil: Thing } } = {}
 local waves: { { it: Thing, from: CFrame, to: Vector3, at: number } } = {}
 local towels: { [Player]: Model } = {}
 local spare: { Model } = {}
 local capy: Rig.Rig? = nil
-local eyes: { [string]: { BasePart } } = { Shut = {}, Open = {} }
 local orange: Model? = nil
 local bamboo: Rig.Rig? = nil
 local steam: { ParticleEmitter } = {}
@@ -116,14 +115,6 @@ local function build(parent: Folder, todo: { () -> () })
 	end)
 	table.insert(todo, function()
 		local rig = Rig.new("spring_capy", Rig.tall("spring_capy"))
-		for _, p in rig.model:GetDescendants() do
-			if p:IsA("BasePart") then
-				local which = string.match(p.Name, "^(%a+)__") or p.Name
-				if eyes[which] then
-					table.insert(eyes[which], p)
-				end
-			end
-		end
 		capy = rig
 		orange = model("spring_orange")
 		bamboo = Rig.new("spring_bamboo", Rig.tall("spring_bamboo"))
@@ -179,7 +170,7 @@ end
 local function wash(to: number, from: number, at: number) -- долетело
 	local p = Y * CF(head(to))
 	hear(p.Position, "splat", 1.25, 0.8)
-	drops(p, 14, 17, 90, 0.9)
+	drops(p, 14, 17, 90, 0.42)
 	mist(p.Position, 3, 1.6, 4, 0.8)
 	if to == 0 then
 		knocked = { at = at, from = if from == 0 then 0 else (if Rules.ANGLES[from] > 0 then 1 else -1), turn = from }
@@ -299,7 +290,6 @@ end
 ---------------------------------------------------------------------------
 -- Капибара: ничем не проймёшь
 ---------------------------------------------------------------------------
-local shut = false
 local function beast(now: number, dt: number)
 	local rig = capy
 	if not rig then
@@ -312,11 +302,9 @@ local function beast(now: number, dt: number)
 	local y = Rules.FLOOR + 0.35 + 0.06 * breath + lift
 	local yaw, nod, roll = 0.12 * sin(now % 600 * 0.23), 0.05 * breath, 0
 	local ear = if (now % 4.7) < 0.35 then sin((now % 4.7) * 40) * 0.5 else 0
-	local awake = (now % 5.3) < 2.4
-	-- Плеснули: моргнула, вода стекает, через секунду медленно повернула голову к обидчику
+	-- Плеснули: вода стекает, через секунду медленно повернула голову к обидчику
 	local k = now - knocked.at
 	if k < 4 then
-		awake = k > 0.35
 		nod += 0.12 * bell(k, -0.02, 0.05, 0.1, 0.4)
 		local look = if knocked.turn > 0 then aimAt(0, knocked.turn) else 0
 		yaw += (clamp(look, -0.8, 0.8) - yaw) * bell(k, 0.7, 1.5, 2.8, 3.6)
@@ -330,12 +318,10 @@ local function beast(now: number, dt: number)
 	if flying then
 		if e < Rules.RUMBLE then
 			y += 0.05 * sin(e * 60) * ease(e)
-			awake = true
 		elseif e < Rules.DOWN then
 			-- Едет на столбе и смотрит вдаль, только медленно вертится
 			yaw = 0
 			roll = 0.05 * sin(e * 3)
-			awake = e > Rules.OFF
 			nod = if e > Rules.OFF then 0.25 * ease((e - Rules.OFF) / 0.2) else -0.1
 		end
 	end
@@ -347,15 +333,6 @@ local function beast(now: number, dt: number)
 	rig:set("ArmR", if flying and lift > 1 then 0.5 - 0.2 * sin(e * 5) else -0.1 * breath + 1.7 * paw)
 	local seat = Rules.seat(0)
 	rig:place(Y * seat * CF(0, y, 0.6) * A(0, spin, roll))
-	if awake == shut then
-		shut = not awake
-		for _, p in eyes.Shut do
-			p.LocalTransparencyModifier = if shut then 0 else 1
-		end
-		for _, p in eyes.Open do
-			p.LocalTransparencyModifier = if shut then 1 else 0
-		end
-	end
 	-- Мандарин: в полёте подскакивает, а бывает, что падает не на ту голову
 	local m = orange
 	if m then
@@ -418,6 +395,12 @@ local function once(name: string, at: number, e: number): boolean
 	end
 	return false
 end
+local ROWS = 7 -- рядов струй в spring_stream
+local function stow(c: { shaft: Thing, run: Thing, top: Thing, boil: Thing })
+	for _, it in { c.shaft, c.run, c.top, c.boil } do
+		it.part.CFrame = AWAY
+	end
+end
 local bubbles = 0
 local function step(dt: number, now: number)
 	local told = Workspace:GetAttribute("Spring") :: string?
@@ -433,10 +416,10 @@ local function step(dt: number, now: number)
 		local s = if m and m.place == "spring" and m.kind == "sit" then splash(player) else nil
 		if m and s and now - s.at >= Rules.SLAP and now - s.at < 1 and one.gap.threw ~= s.at then
 			one.gap.threw = s.at
-			local p = Rules.seat(m.a) * CF(0, 0, -1.2)
+			local p = Rules.seat(m.a) * CF(0, 0, -2.2)
 			throw(p.Position + V3(0, W, 0), s.to, s.at + Rules.SLAP)
 			hear((Y * p).Position, "splat", 1.0, 0.7)
-			drops(Y * p * CF(0, W, -1) * A(-0.7, aimAt(m.a, s.to), 0), 12, 24, 22, 1)
+			drops(Y * p * CF(0, W, -0.6) * A(-0.75, aimAt(m.a, s.to), 0), 9, 26, 18, 0.26)
 			ripple(p.Position, 3.6, 1.1)
 		elseif m and s and now - s.at >= Rules.HIT and now - s.at < 1.4 and one.gap.landed ~= s.at then
 			one.gap.landed = s.at
@@ -451,7 +434,7 @@ local function step(dt: number, now: number)
 			local from = Rules.seat(0) * V3(0, W, -1.6)
 			throw(from, m.a, now)
 			hear(Y * from, "bo_hit", 1.4, 0.7)
-			drops(Y * CF(from) * A(-0.6, 0, 0), 18, 28, 40, 1.3)
+			drops(Y * CF(from) * A(-0.6, 0, 0), 18, 28, 36, 0.5)
 			ripple(from, 5, 1)
 			one.gap.soaked = now + Rules.HIT - Rules.SLAP
 		end
@@ -477,8 +460,8 @@ local function step(dt: number, now: number)
 	for _, w in waves do
 		local u = (now - w.at) / (Rules.HIT - Rules.SLAP)
 		if u >= 0 and u < 1.15 then
-			local p = w.from.Position:Lerp(w.to, min(u, 1)) + V3(0, 1.6 * 4 * u * (1 - u) * 0.6, 0)
-			local k = 0.55 + 0.75 * min(1, u * 1.6)
+			local p = w.from.Position:Lerp(w.to, min(u, 1)) + V3(0, 1.6 * 4 * u * (1 - u) * 0.6 - 1.5 * (1 - min(u, 1)) ^ 2, 0) -- встаёт из воды, лицо того, кто плеснул, не закрывает
+			local k = 0.35 + 0.95 * min(1, u * 1.3)
 			w.it.part.Transparency = 0.1 + 0.9 * ease((u - 0.85) / 0.3)
 			put(w.it, Y * CF(p) * w.from.Rotation * A(-0.35 + 0.5 * u, 0, 0), V3(k, k, k))
 		elseif w.it.part.Position.Y > -400 then
@@ -493,7 +476,7 @@ local function step(dt: number, now: number)
 		bubbles = 0
 		local a, r = math.random() * 2 * pi, 7.6 * math.sqrt(math.random())
 		local p = V3(r * sin(a), 0, r * math.cos(a))
-		drops(Y * CF(p.X, W, p.Z), 1, 6 + 8 * boil, 25, 0.8)
+		drops(Y * CF(p.X, W, p.Z), 1, 6 + 8 * boil, 25, 0.4)
 		if math.random() < 0.3 then
 			ripple(p, 1.3, 0.7)
 		end
@@ -541,25 +524,31 @@ local function step(dt: number, now: number)
 		local c = columns[i]
 		if up[i] then
 			if not c then
-				c = { shaft = thing("spring_column", 0.18), top = thing("spring_foam", 0.05) }
+				c = { shaft = thing("spring_column", 0.42), run = thing("spring_stream", 0.22), top = thing("spring_foam", 0.08), boil = thing("spring_boil", 0.12) }
 				columns[i] = c
 			end
 			local _, h = Rules.lift(i, e)
 			local seat = Rules.seat(i)
 			if h > 0.3 then
 				local fat = (if i == 0 then 1.45 else 1.05) * (1 + 0.08 * sin(e * 23 + i)) * (0.65 + 0.35 * ease((e - Rules.RUMBLE) / 0.3)) * (if e > Rules.OFF then max(0.25, h / Rules.high(i)) else 1)
-				put(c.shaft, Y * seat * CF(0, W - 0.3, 0.2) * A(0, -e * 9, 0), V3(fat, max(0.2, h - 0.6), fat))
-				put(c.top, Y * seat * CF(0, W - 1.5 + h, 0.2) * A(0, e * 3 + i, 0), V3(1, 0.85 + 0.12 * sin(e * 19 + i), 1) * fat * 0.85)
-				c.shaft.part.Transparency = 0.18
+				local tall = max(0.2, h - 0.6)
+				local foot = Y * seat * CF(0, W - 0.3, 0.2)
+				put(c.shaft, foot * A(0, 0.25 * sin(e * 2.3 + i), 0), V3(fat, tall, fat))
+				-- Струи бегут вверх: сетка сдвигается на один ряд и начинает снова, верхний край прячет юбка пены
+				put(c.run, foot * CF(0, (e * 6.5 + i * 0.37) % 1 * tall / ROWS, 0) * A(0, 0.25 * sin(e * 2.3 + i), 0), V3(fat, tall, fat))
+				local puff = 1 + 0.07 * sin(e * 17 + i * 2)
+				put(c.top, Y * seat * CF(0, W - 1.5 + h, 0.2) * A(0, 0.5 * sin(e * 1.7 + i), 0), V3(puff, 0.88 + 0.14 * sin(e * 14 + i), puff) * fat * 0.85)
+				local boil_ = fat * (1 + 0.12 * sin(e * 21 + i))
+				put(c.boil, Y * seat * CF(0, W - 0.1, 0.2) * A(0, e * 1.4 + i, 0), V3(boil_, 1 + 0.45 * sin(e * 26 + i * 2), boil_))
 				-- Струи срываются с пены
 				if math.random() < dt * 9 then
-					drops(Y * seat * CF(0, W + h, 0) * A(0, math.random() * 6.3, 0) * A(1.2, 0, 0), 2, 12, 30, 0.9)
+					drops(Y * seat * CF(0, W + h, 0) * A(0, math.random() * 6.3, 0) * A(1.2, 0, 0), 2, 12, 30, 0.45)
 				end
 			else
-				c.shaft.part.CFrame, c.top.part.CFrame = AWAY, AWAY
+				stow(c)
 			end
 		elseif c and c.shaft.part.Position.Y > -400 then
-			c.shaft.part.CFrame, c.top.part.CFrame = AWAY, AWAY
+			stow(c)
 		end
 	end
 	-- Качалка: копит воду, клюёт, стучит
@@ -576,7 +565,7 @@ local function step(dt: number, now: number)
 			tocked = false
 		end
 		if c > 4.9 and c < 5.4 and math.random() < dt * 30 then
-			drops(Y * CF(6.9, 2.6, 0.6) * A(pi, 0, 0), 1, 5, 15, 0.8)
+			drops(Y * CF(6.9, 2.6, 0.6) * A(pi, 0, 0), 1, 5, 15, 0.4)
 		end
 	end
 	beast(now, dt)

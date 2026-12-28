@@ -451,8 +451,11 @@ local function view(one: Place.One, m: Place.Mark, t: number): (CFrame?, number)
 	local out = 1 + 0.07 * max(0, n - 1)
 	local at = seat * V3(side * (8.8 + 0.5 * sin(t * 0.31)) * out, 4.8 + 0.25 * n, -5.9 * out)
 	local to = seat * V3(0, 3.6, -4.7)
+	if i == 1 then -- прыгун взлетает высоко: отходим и глядим выше
+		at, to = at + V3(side * 1.4, 0.6, -0.6), to + V3(0, 1.5, 0)
+	end
 	local all = if n > 1 and t > m.b + 2 then bell(b, 19.5, 21.8, 29, 31) else 0
-	at = at:Lerp(V3(side * 1.6, 5.6, -11 - n), all)
+	at = at:Lerp(V3(side * 7, 5.8, -10 - n), all) -- сбоку от костра: свой барабан не прячется за огоньком
 	to = to:Lerp(V3(0, 4, 1), all)
 	local lift = if mood.out then bell(b, 28, 28.8, 30, 31.5) else bell(b, 24, 25, 27, 29.5) -- провожает огонька вверх
 	at += (at * V3(1, 0, 1)).Unit * 5 * lift - V3(0, 2.8 * lift, 0)

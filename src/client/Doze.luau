@@ -544,7 +544,7 @@ local function pose(one: Place.One, m: Place.Mark, t: number, dt: number): (CFra
 	if m.kind == "tickle" then
 		out = Man.tickle(i, t, max(m.b, Rules.WALK), one.start, doll.k, doll.arm, scene)
 	elseif m.kind == "blown" then
-		out = Man.blown(i, t, doll.k, scene)
+		out = Man.blown(i, t, doll.k, scene, one.start)
 		if Place.once(one, "off", 2.02 + Rules.BLAST, t) then
 			hear("snow_shake", 1, 0.8)
 			puff(out.at * CF(0, 2.4, 0), 10, 1.2, 12, 180)

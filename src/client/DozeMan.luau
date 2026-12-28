@@ -189,8 +189,13 @@ local BLOWN: { [string]: { any } } = {
 local BLOWNLEAN = { { 1.24, V3(-1.5, 0, 0), hold = true }, { 1.5, V3(-1.42, 0, 0) }, { 1.75, V3(-0.22, 0, 0) }, { 2.3, V3(-0.12, 0, 0) }, { 2.5, V3(0.7, 0, 0.12) }, { 2.75, V3(0.4, 0, 0) }, { 3.05, V3(0, 0, 0) } } :: { any }
 Man.AIR = AIR
 Man.bell = bell
-function Man.blown(i: number, t: number, k: number, c: Scene): Out
+function Man.blown(i: number, t: number, k: number, c: Scene, start: CFrame): Out
 	local from, to = Rules.spot(i), Rules.land(i, Rules.FAR)
+	-- Чих застал на полпути: встречает его там, где стоял, а к своему месту приземления сносит в полёте
+	local short = (start.Position - from.Position) * V3(1, 0, 1)
+	if short.Magnitude > 0.4 then
+		from += short
+	end
 	local b = t - Rules.BLAST
 	if b < 0 then
 		-- Воздух тянет к морде: скользит на полшага, упирается, шарахается, закрылся руками

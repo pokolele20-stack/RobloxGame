@@ -236,10 +236,10 @@ local function due(name: string, def: Def, eye: CFrame, dt: number): boolean
 	r.owed += dt
 	local way = (def.idle or def.at) - eye.Position
 	local far = way.Magnitude
-	r.run = r.wait <= 0 or far < 40 and way:Dot(eye.LookVector) > 0
+	r.run = r.wait <= 0 or far < 24 and way:Dot(eye.LookVector) > 0
 	if r.run then
 		local behind = far > 25 and way:Dot(eye.LookVector) < -0.2 * far
-		r.wait = if r.hot > 0 then (if behind and far > 60 then 3 else 1) elseif behind then 9 elseif far < 40 then 1 elseif far < 100 then 3 else 5
+		r.wait = if r.hot > 0 then (if behind and far > 60 then 3 else 1) elseif behind then 9 elseif far < 24 then 1 elseif far < 60 then 2 elseif far < 100 then 3 else 5
 	end
 	return r.run
 end

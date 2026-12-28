@@ -476,10 +476,17 @@ local function view(one: Place.One, m: Place.Mark, t: number): (CFrame?, number)
 			to = to:Lerp(V3(land.X, 3.2, land.Z - 3), x):Lerp(Rules.OUTS[i] + V3(0, 2.4, 0), out)
 		elseif Rules.ending(m.b) == "flip" then
 			at, to = at:Lerp(V3(6, 5.2, -(Rules.LONG + 0.5)), x), to:Lerp(V3(0, 3.8, -(Rules.LONG - 10.5)), x)
-		else
-			x = ease((e - 1) / 1)
-			at, to = at:Lerp(V3(3.4, 4.3, -(Rules.LONG + 14)), x) + V3(7.5 * sin(math.pi * x), 0, 0), to:Lerp(V3(0, 3.5, -(Rules.LONG + 1)), x)
 		end
+	end
+	if i == 1 and Rules.ending(m.b) == "splat" and e > -0.4 then
+		-- Лепёшка: камера в самих воротах, сбоку от каната. Видны весь колокол, прилипший и друзья в копне за колоколом
+		local x = ease((e + 0.4) / 0.65)
+		at, to, fov = (at :: Vector3):Lerp(V3(6, 5.4, -(Rules.LONG + 0.2)), x), (to :: Vector3):Lerp(V3(0.4, 7.4, -(Rules.LONG + 9.5)), x), fov + 12 * x
+		-- Сполз: взгляд опускается вместе с ним, потом камера обходит к лицу
+		x = ease((e - 1.3) / 0.5)
+		to, fov = (to :: Vector3):Lerp(V3(0, 2.7, -(Rules.LONG + 1.6)), x), fov - 6 * x
+		x = ease((e - 1.85) / 1)
+		at, fov = (at :: Vector3):Lerp(V3(5.4, 4.2, -(Rules.LONG + 6.4)), x), fov - 6 * x
 	end
 	return CFrame.lookAt(Y * (at :: Vector3), Y * (to :: Vector3)), fov
 end

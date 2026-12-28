@@ -56,15 +56,37 @@ def spring_water(m):
 
 @K.prop
 def spring_column(m):
-    """Столб воды высотой 1: крученые жилы. Игра растягивает по высоте."""
-    n = 16; G = [[A((1.0 + .16 * sin(4 * t + 5 * z)) * cos(t), (1.0 + .16 * sin(4 * t + 5 * z)) * sin(t), z) for t in (2 * pi * j / n for j in range(n))] for z in np.linspace(0, 1, 9)]
-    m.net(G, lambda i, j, p, v: ('Water', 'White', 'Water3', 'Water2')[(j + i // 2) % 4], 'round', loop=True); face_out(m, 0, A(0, 0, .5))
+    """Тело столба высотой 1: гладкая вода, полосы тянутся снизу вверх и чуть закручены. Игра растягивает по высоте."""
+    n = 26; w = lambda t, z: .92 + .05 * sin(3 * t + 2.4 * z) + .1 * (1 - z) ** 6
+    G = [[A(w(t, z) * cos(t + .5 * z), w(t, z) * sin(t + .5 * z), z) for t in (2 * pi * j / n for j in range(n))] for z in np.linspace(0, 1, 7)]
+    m.net(G, lambda i, j, p, v: ('Water', 'Water', 'Water3', 'Water', 'Water2', 'Water2', 'Water', 'Water3', 'Water3', 'Water', 'Water2', 'Water', 'Water')[j % 13], 'round', loop=True); face_out(m, 0, A(0, 0, .5))
+
+ROWS = 7 # шаг струй: 1 / ROWS высоты, игра сдвигает на шаг и начинает снова
+@K.prop
+def spring_stream(m):
+    """Струи, которые бегут по столбу вверх: длинные капли в семь рядов, ниже нуля ещё ряд. Верхний ряд прячет пена."""
+    for r in range(-1, ROWS):
+        for k in range(7):
+            a = 2 * pi * (k + .5 * (r % 2) + .13 * sin(k * 5)) / 7; z0 = (r + .18 * sin(k * 2.7)) / ROWS; L = (.95 + .3 * sin(k * 3.1)) / ROWS; W = .1 + .05 * sin(k * 1.9 + 1); P, Q = [], []
+            for q, f in ((0, .05), (.18, .55), (.5, .95), (.78, 1.0), (.93, .6), (1, .05)): z = z0 + L * q; t = a + .5 * z; P.append(A(1.06 * cos(t - W * f), 1.06 * sin(t - W * f), z)); Q.append(A(1.06 * cos(t + W * f), 1.06 * sin(t + W * f), z))
+            M = [(x + y) / 2 * A(1.09, 1.09, 1) for x, y in zip(P, Q)]; n0 = len(m.t); m.net([P, M, Q], 'White' if k % 3 else 'Water3', 'round'); face_out(m, n0, A(0, 0, z0 + L / 2))
 
 @K.prop
 def spring_foam(m):
-    """Верх столба: пенная чаша, на ней сидят, струи загибаются наружу."""
-    m.puff((0, 0, -.1), (1.5, 1.5, .7), ['White'], 12, low=-.9, n=4, wob=.1)
-    for i in range(9): a = 2 * pi * i / 9; d = A(cos(a), sin(a), 0); tube(m, [d * .9 + A(0, 0, -.1), d * 1.6 + A(0, 0, .45), d * 2.3 + A(0, 0, .1), d * 2.6 + A(0, 0, -1.0)], [.4, .42, .34, .06], ('Water3', 'White', 'Water')[i % 3], 7); m.ball(tuple(d * (2.5 + .3 * sin(i)) + A(0, 0, .8 + .3 * cos(i * 2))), .2, 'White')
+    """Верх столба: круглая шапка пены, из-под неё вода валится юбкой, струйки уходят вниз дугами и рвутся на капли."""
+    m.puff((0, 0, -.25), (1.75, 1.75, .95), ['White'], 16, low=-.5, n=6, wob=.05)
+    for i in range(9): a = 2 * pi * i / 9 + .2 * sin(i * 2); r = 1.45 + .12 * sin(i * 4.1); m.puff((r * cos(a), r * sin(a), -.35 + .12 * sin(i * 2.3)), (.62 + .1 * sin(i * 3), .62 + .1 * sin(i * 3), .55), ['White'], 9, low=-.95, n=5)
+    n = 32; G = [[A(r * (1 + .04 * sin(4 * t + 1)) * cos(t), r * (1 + .04 * sin(4 * t + 1)) * sin(t), z - (.22 * sin(4 * t) if z < -2 else 0)) for t in (2 * pi * j / n for j in range(n))] for r, z in ((1.5, -.45), (1.78, -.8), (1.86, -1.35), (1.74, -2.2))]
+    n0 = len(m.t); m.net(G, lambda i, j, p, v: ('Water3', 'Water', 'Water3', 'Water3', 'Water')[j % 5], 'round', loop=True); face_out(m, n0, A(0, 0, -1.2))
+    for i in range(10):
+        a = 2 * pi * (i + .5) / 10; d = A(cos(a), sin(a), 0); v = 1.25 + .35 * sin(i * 2.9); f = lambda q: d * (1.55 + v * q) + A(0, 0, -.35 + .95 * q - 1.55 * q * q)
+        for q, k in ((.12, .3), (.36, .27), (.6, .23), (.84, .19), (1.06, .155), (1.27, .12), (1.47, .085)): c = f(q); m.puff(tuple(c), (.85 * k, .85 * k, 1.25 * k), [('White', 'Water3')[(i + int(q * 4)) % 2]], 6, low=-.95, n=3)
+
+@K.prop
+def spring_boil(m):
+    """Бурление у основания: кипящий венок пены и пузырей."""
+    for i in range(12): a = 2 * pi * i / 12 + .15 * sin(i * 3); r = 1.35 + .3 * sin(i * 2.4); k = .5 + .16 * sin(i * 5.3); m.puff((r * cos(a), r * sin(a), .02), (k, k, .8 * k), [('White', 'Water3', 'White')[i % 3]], 9, low=-.5, n=4)
+    for i in range(9): a = 2 * pi * i / 9 + .4; r = 2.05 + .3 * sin(i * 4.4); m.ball((r * cos(a), r * sin(a), .16 + .12 * sin(i * 2)), .17 + .06 * sin(i * 3.3), ('White', 'Water3')[i % 2])
 
 @K.prop
 def spring_ring(m):
@@ -91,12 +113,12 @@ def spring_orange(m):
     """Мандарин с листиком."""
     m.puff((0, 0, .42), (.5, .5, .42), lambda i, j, p, v: 'Orange' if v[2] > -.4 else 'Orange2', 11, low=-.95, n=6); m.cyl((0, 0, .8), (.04, 0, .98), .06, .05, 'Log3', 6); m.puff((.22, 0, .95), (.26, .13, .07), ['Leaf'], 7, low=-.9, n=3, rot=(0, -20, 0))
 
-@K.prop(nodes={'Head': (0, -1.0, 1.9), 'EarL': (.48, -.72, 2.85), 'EarR': (-.48, -.72, 2.85), 'Shut': (0, -1.6, 2.6), 'Open': (0, -1.6, 2.6), 'ArmL': (.75, -.9, .75), 'ArmR': (-.75, -.9, .75)})
+@K.prop(nodes={'Head': (0, -1.0, 1.9), 'EarL': (.48, -.72, 2.85), 'EarR': (-.48, -.72, 2.85), 'ArmL': (.75, -.9, .75), 'ArmR': (-.75, -.9, .75)})
 def spring_capy(m):
     """Капибара сидит в воде: бочонок, тупая морда, глаза полузакрыты. Ноль под ней."""
     m.puff((0, .35, 1.1), (1.35, 1.65, 1.2), lambda i, j, p, v: 'Fur' if v[2] > -.3 else 'Fur2', 13, low=-.95, n=6, wob=.03); m.puff((0, -.62, 1.35), (.95, .8, .95), ['Fur3'], 10, low=-.95, n=5)
     # голова одним куском: брусок с тупой широкой мордой, губа светлее
-    S = ((-.32, .05, .05, 2.5), (-.34, .5, .42, 2.5), (-.6, .74, .6, 2.48), (-1.3, .78, .64, 2.45), (-1.9, .7, .58, 2.38), (-2.35, .64, .53, 2.3), (-2.62, .56, .45, 2.27), (-2.72, .36, .3, 2.27), (-2.78, .006, .006, 2.27)); sg = lambda x: math.copysign(abs(x) ** .62, x)
+    S = ((-.32, .006, .006, 2.5), (-.34, .5, .42, 2.5), (-.6, .74, .6, 2.48), (-1.3, .78, .64, 2.45), (-1.9, .7, .58, 2.38), (-2.35, .64, .53, 2.3), (-2.62, .56, .45, 2.27), (-2.72, .36, .3, 2.27), (-2.78, .006, .006, 2.27)); sg = lambda x: math.copysign(abs(x) ** .62, x)
     G = [[A(w * sg(cos(t)), y + .1 * sin(t) * (y < -2.2), z + h * sg(sin(t))) for t in (2 * pi * (j + .5) / 16 for j in range(16))] for y, w, h, z in S]
     n0 = len(m.t); m.net(G, lambda i, j, p, v: 'Fur3' if p[1] < -1.75 and p[2] < 2.36 + .12 * (p[1] < -2.3) else 'Fur', 'round', loop=True, bone='Head'); mid = A(0, -1.5, 2.42)
     for t in m.t[n0:]:
@@ -106,10 +128,13 @@ def spring_capy(m):
     for s in (1, -1):
         m.ball((s * .17, -2.77, 2.6), .06, 'Dark', bone='Head'); m.puff((s * .74, -1.75, 2.2), (.12, .2, .15), ['Pink'], 7, low=-.95, n=3, bone='Head')
         E = 'EarL' if s > 0 else 'EarR'; m.puff((s * .5, -.72, 2.98), (.22, .15, .27), ['Fur2'], 8, low=-.95, n=4, bone=E); m.puff((s * .5, -.83, 2.98), (.12, .08, .17), ['Pink'], 7, low=-.95, n=3, bone=E)
-        m.puff((s * .73, -1.72, 2.68), (.1, .24, .22), ['Dark'], 9, low=-.95, n=4, bone='Open'); m.ball((s * .8, -1.82, 2.76), .06, 'White', bone='Open'); m.puff((s * .74, -1.72, 2.8), (.13, .29, .13), ['Fur2'], 8, low=-.95, n=4, bone='Open')
-        tube(m, [(s * .77, -1.96, 2.68), (s * .79, -1.72, 2.6), (s * .77, -1.48, 2.68)], .06, 'Dark', 6, 'Shut')
+        # полуприкрытый глаз: тёмная бусина, сверху тяжёлое веко с ровным краем. Другого лица у неё нет
+        c = A(s * .62, -2.02, 2.7)
+        m.puff(tuple(c), (.23, .24, .2), ['Dark'], 14, low=-.95, n=6, bone='Head'); m.ball(tuple(c + A(s * .1, -.2, -.05)), .04, 'White', bone='Head')
+        m.puff(tuple(c + A(0, .01, 0)), (.29, .3, .23), ['Fur'], 14, low=.0, n=5, bone='Head'); m.puff(tuple(c + A(0, .01, 0)), (.3, .31, .035), ['Fur2'], 14, low=-.95, n=3, bone='Head')
         W = 'ArmL' if s > 0 else 'ArmR'; tube(m, [(s * .8, -.75, .95), (s * .95, -1.25, .55), (s * .8, -1.7, .55)], [.36, .32, .28], 'Fur2', 8, W); m.ball((s * .8, -1.68, .55), .35, 'Fur2', bone=W); m.puff((s * .85, .1, .2), (.5, .8, .3), ['Fur2'], 9, low=-.95, n=4)
-    tube(m, [(.36, -2.78, 2.22), (.16, -2.88, 2.1), (0, -2.87, 2.18), (-.16, -2.88, 2.1), (-.36, -2.78, 2.22)], .045, 'Dark', 5, 'Head')
+    m.puff((0, -2.68, 2.2), (.46, .17, .4), ['Fur3'], 12, low=-.95, n=5, bone='Head')
+    m.beam((-.21, -2.86, 2.12), (.21, -2.86, 2.12), .1, .055, 'Dark', bevel=.02, bone='Head') # рот: короткая ровная черта
 
 @K.prop(nodes={'Pipe': (0, 0, 2.3)})
 def spring_bamboo(m):

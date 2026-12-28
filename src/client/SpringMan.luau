@@ -210,12 +210,14 @@ function Man.fly(i: number, roll: number, e: number, u: Body): Out
 	-- Бултых. Вынырнул, пустил фонтанчик, отряхнулся и снова растаял
 	local w = e - Rules.DOWN
 	local back = ease((w - 0.85) / 0.7)
-	local pop = mix(of({ back = V3(0.4, 0, 0), look = V3(0, -0.3, 0), lh = V3(0.4, -0.8, -0.9), rh = V3(0.4, -0.8, -0.9), lf = V3(0.4, 1.7, -0.9), rf = V3(0.4, 1.7, -0.9) }), of({ lean = V3(-0.1, 0, 0), look = V3(0, 0.5, 0), lh = V3(0.12, 0.72, -0.62), rh = V3(0.12, 0.6, -0.66), lf = V3(0.5, 1.5, -1.4), rf = V3(0.5, 1.5, -1.4) }), ease((w - 0.25) / 0.3))
+	local pop = mix(of({ back = V3(0.4, 0, 0), look = V3(0, -0.3, 0), lh = V3(0.05, -0.95, -1), rh = V3(0.05, -0.95, -1), lf = V3(0.4, 1.7, -0.9), rf = V3(0.4, 1.7, -0.9) }), of({ lean = V3(-0.1, 0, 0), look = V3(0, 0.5, 0), lh = V3(-0.45, 0.72, -0.9), rh = V3(-0.45, 0.6, -0.94), lf = V3(0.5, 1.5, -1.4), rf = V3(0.5, 1.5, -1.4) }), ease((w - 0.25) / 0.3))
 	local shake = bell(w, 0.95, 1.05, 1.35, 1.5)
 	local s = mix(pop, soak.s, back)
-	s.lh, s.rh = pop.lh:Lerp(V3(0.75, 0.2, 0.3), back), pop.rh:Lerp(V3(0.75, 0.2, 0.3), back) -- на камни руки ведёт сам край, локти соседа не задевают
+	local low = bell(w, 0.7, 1.0, 1.35, 1.75) -- руки идут вниз перед собой и только потом в стороны
+	s.lh, s.rh = pop.lh:Lerp(V3(0.15, 0.1, 0.1), back):Lerp(V3(-0.35, -0.8, -0.8), low), pop.rh:Lerp(V3(0.15, 0.1, 0.1), back):Lerp(V3(-0.35, -0.8, -0.8), low) -- на камни руки ведёт сам край, локти соседа не задевают
 	s.look += V3(0.8 * sin(w * 34) * shake, 0, 0.3 * sin(w * 34 + 1) * shake)
-	o.lh, o.rh = { at = soak.o.lh.at, w = back }, { at = soak.o.rh.at, w = back }
+	local grip = ease((w - 1.35) / 0.5)
+	o.lh, o.rh = { at = soak.o.lh.at, w = grip }, { at = soak.o.rh.at, w = grip }
 	local sat = Y:ToObjectSpace(soak.at * CF(0, u.stand, 0))
 	return { at = hang(u, (center * CF(0, lift, 0)):Lerp(sat, back)), s = s, o = o, name = "plop", soft = 0.12, wet = 1, towel = 1 }
 end

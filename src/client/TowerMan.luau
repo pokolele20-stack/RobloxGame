@@ -187,7 +187,7 @@ function Man.link(n: number, i: number, t: number, bodies: { Body }): (Vector3, 
 	for k = 1, i do
 		local b = bodies[k]
 		local fwd, side = Rules.swing(n, k, t)
-		local size = long(b) + b.stand - 0.45 * b.k
+		local size = long(b) + b.stand - 0.45 * b.k -- до стоп, за них держится следующий
 		-- Нижний не уходит под снег: его волочит, ноги отстают
 		local room = hand.Y - 0.35
 		if t < Rules.stop(n) and size * cos(fwd) > room then
@@ -195,13 +195,13 @@ function Man.link(n: number, i: number, t: number, bodies: { Body }): (Vector3, 
 		end
 		rot, angle = A(fwd, 0, side), fwd
 		if k < i then
-			hand += rot:VectorToWorldSpace(V3(0, -size, 0))
+			hand += rot:VectorToWorldSpace(if k > 1 then V3(0, 0.3 * b.k - size, 1.2 * b.k) else V3(0, -size, 0))
 		end
 	end
 	return hand, rot, v
 end
-local function pocket(b: Body, hand: Vector3, rot: CFrame): CFrame -- таз висящего
-	return CF(hand) * rot * CF(0, -long(b), 0)
+local function pocket(b: Body, hand: Vector3, rot: CFrame, i: number): CFrame -- таз висящего. Кто держит за ноги, висит чуть сзади: пятки перед носом, а не в голове
+	return CF(hand) * rot * (if i > 1 then CF(0, -long(b) + 0.3 * b.k, 1.2 * b.k) else CF(0, -long(b), 0))
 end
 local function dangle(n: number, i: number, t: number, v: number): Spec
 	local s = t - Rules.JUMP
@@ -220,9 +220,10 @@ local function dangle(n: number, i: number, t: number, v: number): Spec
 		lt = V3(0.1, 0.6, 0), rt = V3(0.1, 0.6, 0),
 	})
 end
-local function ankles(o: any, hand: Vector3, rot: CFrame, front: number)
-	o.lh = { at = Y * (CF(hand) * rot * V3(-0.42 * front, 0, 0.1)), w = 1 }
-	o.rh = { at = Y * (CF(hand) * rot * V3(0.42 * front, 0, 0.1)), w = 1 }
+local function ankles(o: any, hand: Vector3, rot: CFrame, front: number, k: number)
+	local x = 0.8 * front + 0.38 * k -- ладони обхватывают щиколотки снаружи, а не проходят в них
+	o.lh = { at = Y * (CF(hand) * rot * V3(-x, 0, 0.1)), w = 1 }
+	o.rh = { at = Y * (CF(hand) * rot * V3(x, 0, 0.1)), w = 1 }
 end
 
 -- Рывок в упор кладёт гирлянду вниз: поджал ноги, остаток пролетает над снегом.
@@ -232,7 +233,7 @@ local function skim(b: Body, c: CFrame, s: any): CFrame
 	if need <= 0 then
 		return c
 	end
-	local tuck = min(need, 1.5 * b.k) * up * up -- лёжа колени не поджимает: они смотрят в снег
+	local tuck = min(need, 1.5 * b.k) * clamp((up - 0.8) / 0.2, 0, 1) -- лёжа колени не поджимает: они смотрят в снег
 	s.lf += V3(0, tuck / b.k, -0.3 * tuck)
 	s.rf += V3(0, tuck / b.k, -0.3 * tuck)
 	return c + V3(0, need - tuck, 0)
@@ -259,7 +260,7 @@ local function drive(n: number, i: number, t: number, bodies: { Body }, ready: n
 		return { at = Y * spot * CF(0, 0, -0.35 * go), s = s, o = o, name = "ready", soft = 0.12 }
 	end
 	local hand, rot, v = Man.link(n, i, t, bodies)
-	local c = pocket(b, hand, rot)
+	local c = pocket(b, hand, rot, i)
 	local s = dangle(n, i, t, v)
 	local u = clamp((t - away) / (0.34 + 0.1 * (i - 1)), 0, 1)
 	if u < 1 then
@@ -283,7 +284,7 @@ local function drive(n: number, i: number, t: number, bodies: { Body }, ready: n
 			c *= A(0, 0.35 * wave, 0.12 * wave)
 		end
 	else
-		ankles(o, hand, rot, front)
+		ankles(o, hand, rot, front, b.k)
 		if u < 1 then
 			o.lh.w, o.rh.w = ease((u - 0.35) / 0.4), ease((u - 0.35) / 0.4)
 		end
@@ -311,7 +312,7 @@ local function flip(n: number, e: number, bodies: { Body }): Out
 	local b = bodies[1]
 	local o = air()
 	local hand, rot = Man.link(n, 1, Rules.hit(n), bodies)
-	local c0 = pocket(b, hand, rot)
+	local c0 = pocket(b, hand, rot, 1)
 	local land = Rules.LANDS[1]
 	local AIR = 0.92
 	if e < AIR then
@@ -360,7 +361,7 @@ local function splat(n: number, e: number, bodies: { Body }): Out
 		return { at = hang(b, c * A(-0.1, 0, buzz)), s = flat_, o = o, name = "splat", soft = 0.06 }
 	end
 	local c1 = Man.gong(STICK) * CF(0, 9.6 - Rules.BELLTOP, 2.75 + 0.25 * b.k)
-	local sit = ground * CF(0, b.stand - 1.75 * b.k, 0)
+	local sit = ground * CF(0, b.stand - 1.56 * b.k, 0)
 	if e < SIT then -- отклеился: сперва голова и руки, потом весь
 		local u = (e - STICK) / (SIT - STICK)
 		local p = c1.Position:Lerp(sit.Position, u) + V3(0, 9 * u * (1 - u) * 0.6, 0)
@@ -371,11 +372,11 @@ local function splat(n: number, e: number, bodies: { Body }): Out
 		local w = q * 6.2
 		local daze = 1 - ease((q - 0.75) / 0.35)
 		local shake = bell(q, 0.85, 0.92, 1.1, 1.22)
-		local dip = 0.35 * exp(-7 * q) * cos(15 * q)
+		local dip = 0.3 * exp(-6 * q) * math.abs(cos(11 * q)) * (1 - ease(1 - q * 12)) -- шлёпнулся и подпрыгнул
 		local s: any = table.clone(DIZZY)
 		s.look = V3(0.4 * cos(w) * daze + 0.8 * sin(q * 34) * shake, -0.1 + 0.3 * sin(w) * daze, 0.35 * cos(w + 1) * daze)
 		s.back += V3(0.12 * sin(w) * daze, 0, 0.16 * cos(w) * daze)
-		return { at = hang(b, sit * CF(0, -0.5 * dip, 0)), s = s, o = o, name = "sat", soft = 0.12 }
+		return { at = hang(b, sit * CF(0, dip, 0)), s = s, o = o, name = "sat", soft = 0.12 }
 	end
 	local u = clamp((q - 1.25) / 0.7, 0, 1)
 	local s = mix(DIZZY, of({ hip = V3(0, -0.3 * (1 - u), 0), lean = V3(0.35 * (1 - u), 0, 0), lh = V3(0.6, -1.2, -0.3), rh = V3(0.1, 1.15, -0.35), look = V3(0, -0.2, 0.2), lf = V3(0.55, 0, 0.1), rf = V3(0.55, 0, -0.1) }), ease(u * 1.3))
@@ -390,7 +391,7 @@ local function heap(n: number, i: number, e: number, bodies: { Body }): Out -- e
 	local o = air()
 	local slip = Rules.stop(n) + Rules.SLIP
 	local hand, rot = Man.link(n, i, slip, bodies)
-	local c0 = pocket(b, hand, rot)
+	local c0 = pocket(b, hand, rot, i)
 	local land, out = Rules.LANDS[i], Rules.OUTS[i]
 	local function on(x: number, z: number, high: number): Vector3
 		return V3(x, Rules.pile(x, -z) + high, z)
@@ -400,7 +401,8 @@ local function heap(n: number, i: number, e: number, bodies: { Body }): Out -- e
 	local dig = on(land.X, land.Z - 5, 0.15)
 	if e < AIR then
 		local u = e / AIR
-		local p = c0.Position:Lerp(on(land.X, land.Z, 0.75 * b.k), u) + V3(0, 4 * (if i == 2 and n > 2 then 2.1 elseif i == 2 then 1.1 else 0.3) * u * (1 - u), 0)
+		local go = if n > 2 then (if i == 2 then 1 - (1 - u) ^ 1.4 else u ^ 1.5) else u -- второй уходит вперёд, третий чуть отстаёт: не налетает на него
+		local p = c0.Position:Lerp(on(land.X, land.Z, 0.75 * b.k), go) + V3(0, 4 * (if i == 2 and n > 2 then 2.1 elseif i == 2 then 1.1 else 0.3) * u * (1 - u) - (if i == 2 then 1.1 * bell(u, 0, 0.16, 0.3, 0.6) else 0), 0) -- сперва вниз из-под ног переднего
 		local r = c0.Rotation:Lerp(A(-1.62, 0, 0), ease(u * 1.3))
 		local s = mix(dangle(n, n, slip, 40), fly, ease(u * 3))
 		local spread = bell(u, 0, 0.12, 0.3, 0.6) -- отпустил ноги переднего и развёл руки, чтобы не задеть его
@@ -468,7 +470,7 @@ end
 function Man.fall(n: number, i: number, at0: number, bodies: { Body }): (Vector3, Vector3, number)
 	local b = bodies[i]
 	local hand, rot, v = Man.link(n, i, at0, bodies)
-	local c = pocket(b, hand, rot).Position
+	local c = pocket(b, hand, rot, i).Position
 	local long_ = clamp(math.sqrt(max(0.5, c.Y - 0.5) / 30), 0.25, 1)
 	return c, V3(c.X, 0, c.Z - v * 0.55 * long_), long_
 end

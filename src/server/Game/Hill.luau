@@ -34,7 +34,7 @@ local function use(player: Player, kind: string, _: number)
 		first = now
 	end
 	local walk = Rules.walk(Places.far(player, Rules.AT * Rules.seat(#line).Position))
-	last = now + walk - Rules.WALK
+	last = math.max(last, now + walk - Rules.WALK) -- ждём того, кому идти дольше, а не того, кто сел последним
 	Places.set(player, "hill", "sit", #line, -walk)
 end
 local function when(): number
@@ -66,7 +66,11 @@ local function gone(player: Player, b: Places.Busy)
 		local p = line[k]
 		local was = Places.busy[p]
 		local way = was and was.b < 0 and Places.now() - was.at < Rules.PLOP - was.b -- ещё идёт: просто сворачивает к новому месту
-		Places.set(p, "hill", "sit", k, if way then -Rules.walk(Places.far(p, Rules.AT * Rules.seat(k).Position)) else k + 1)
+		local walk = Rules.walk(Places.far(p, Rules.AT * Rules.seat(k).Position))
+		if way then
+			last = math.max(last, Places.now() + walk - Rules.WALK)
+		end
+		Places.set(p, "hill", "sit", k, if way then -walk else k + 1)
 	end
 end
 local function leave(_: Player, b: Places.Busy): boolean?
