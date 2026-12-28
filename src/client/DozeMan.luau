@@ -82,8 +82,8 @@ local function sneak(i: number, start: CFrame, goal: CFrame, t: number, k: numbe
 	end
 	local e = t - come
 	if e < 0 then
-		local w = Steps.go(start, pick, 1 - (1 - clamp((t - 0.04) / max(come - 0.2, 0.1), 0, 1)) ^ 1.15, k, 1.8 * k, 0.45, 0.42 * k, 0.25, nil, nil, around("come" .. i, start, pick))
-		local s = of({ hip = V3(0.08 * w.sway, -0.14 + 0.1 * w.bob, 0), lean = V3(0.25, 0, 0.06 * w.sway), back = V3(0.12, 0.12 * w.sway, 0), look = V3(0, -0.15, 0), lf = w.lf, rf = w.rf, lt = w.lt, rt = w.rt })
+		local w = Steps.go(start, pick, 1 - (1 - clamp((t - 0.04) / max(come - 0.2, 0.1), 0, 1)) ^ 1.15, k, 1.5 * k, 0.45, 0.42 * k, 0.25, nil, nil, around("come" .. i, start, pick))
+		local s = of({ hip = V3(0.08 * w.sway, -0.36 + 0.3 * w.bob, 0), lean = V3(0.25, 0, 0.06 * w.sway), back = V3(0.12, 0.12 * w.sway, 0), look = V3(0, -0.15, 0), lf = w.lf, rf = w.rf, lt = w.lt, rt = w.rt })
 		local swing = V3(0, 0, 0.55 * w.sway)
 		arms(s, V3(0.6, -1.1, -0.5) + swing, V3(0.6, -1.1, -0.5) - swing)
 		return { at = w.at, s = s, o = { gaze = Rules.BASKET.Position + V3(0, 2.5, 0) }, name = "come", feather = nil }
@@ -109,7 +109,7 @@ local function sneak(i: number, start: CFrame, goal: CFrame, t: number, k: numbe
 	local u = e - Rules.PICK
 	local w = Steps.go(pick, goal, clamp((u - 0.02) / (creep - 0.27), 0, 1) ^ 1.1, k, 1.7 * k, 0.5, 0.42 * k, 0.5, nil, nil, around("go" .. i, pick, goal))
 	local hush = bell(u / creep, 0.3, 0.42, 0.6, 0.76)
-	local s = of({ hip = V3(0.1 * w.sway, -0.2 + 0.12 * w.bob, 0), lean = V3(0.3, 0, 0.07 * w.sway), back = V3(0.2, 0.12 * w.sway, 0), look = V3(0, 0.12, 0.05 * w.sway), lf = w.lf, rf = w.rf, lt = w.lt, rt = w.rt })
+	local s = of({ hip = V3(0.1 * w.sway, -0.42 + 0.32 * w.bob, 0), lean = V3(0.3, 0, 0.07 * w.sway), back = V3(0.2, 0.12 * w.sway, 0), look = V3(0, 0.12, 0.05 * w.sway), lf = w.lf, rf = w.rf, lt = w.lt, rt = w.rt })
 	arms(s, full + V3(0, 0.12 * w.bob, 0), (free + V3(0, 0.12 * w.bob, 0)):Lerp(V3(-0.35, 0.72, -0.95), hush))
 	return { at = w.at, s = s, o = {}, name = "tickle", feather = CF() }
 end

@@ -21,12 +21,31 @@ function Steps.go(from: CFrame, to: CFrame, u: number, k: number, stride: number
 	local way = (b - a) * V3(1, 0, 1)
 	local long = way.Magnitude
 	local y0, y1 = yawOf(from), yawOf(to)
-	local real = if arc then math.sqrt(long * long + (2.2 * arc.Magnitude) ^ 2) else long -- дугой дальше
+	-- Дуга размечена по длине, а не по доле: иначе у концов шаги вышли бы в полтора раза длиннее, и нога не достаёт
+	local real, marks = long, {}
+	if arc then
+		real = 0
+		for i = 1, 16 do
+			real += (way / 16 + arc * (sin(pi * i / 16) - sin(pi * (i - 1) / 16))).Magnitude
+			marks[i] = real
+		end
+	end
+	local function even(s: number): number
+		local want, was = s * real, 0
+		for i, m in marks do
+			if want <= m then
+				return (i - 1 + (want - was) / max(m - was, 1e-4)) / 16
+			end
+			was = m
+		end
+		return s
+	end
 	local n = clamp(math.round(real / stride), 1, if arc then 11 else 9) -- издалека шаг длиннее: ноги не успевают за слишком частыми
 	local mid = if long > 2.2 and not back then yawOf(CFrame.lookAt(Vector3.zero, way)) else turn(y0, y1, 0.5)
 	local slow = if arc then 1.9 else 1 -- по дуге разворачивается дольше: иначе стопа не поспевает за телом
-	local first, last = math.min(0.45, 2 * slow / max(long, 0.1)), max(0.5, 1 - 2.6 * slow / max(long, 0.1))
+	local first, last = math.min(0.45, 2 * slow / max(long, 0.1)), max(if arc then 0.5 else 0.6, 1 - 2.6 * slow / max(long, 0.1))
 	local function on(s: number): CFrame -- точка пути, s 0…1
+		s = even(s)
 		local yaw = if back then turn(y0, y1, ease(s)) else turn(turn(y0, mid, ease(s / first)), y1, ease((s - last) / ((if arc then 0.88 else 1) - last)))
 		local p = a:Lerp(b, if curve then curve(s) else s)
 		return CF(if arc then p + arc * sin(pi * s) else p) * A(0, yaw, 0)

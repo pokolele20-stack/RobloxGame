@@ -71,7 +71,7 @@ end
 function Doze.walk(i: number, from: Vector3): number -- сколько идти оттуда до корзины и с пером до пятки. По дуге дальше, ноги должны успеть
 	local to = Doze.pick(i).Position
 	local far = Vector2.new(((to - from) * FLAT).Magnitude, 2.2 * Doze.arc(from, to).Magnitude).Magnitude
-	return math.clamp(far / 4.4, 0.7, 4) + Doze.PICK + Doze.creep(i)
+	return math.clamp(far / 3.8, 0.8, 4.2) + Doze.PICK + Doze.creep(i)
 end
 function Doze.side(i: number): string
 	return if i % 2 == 1 then "L" else "R"
