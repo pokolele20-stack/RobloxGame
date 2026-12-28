@@ -3,7 +3,8 @@ local Sim, Path, Plots = require(Shared.Sim), mod("Path"), require(Shared.Plots)
 local Animator, Party = mod("Animator"), mod("Party")
 local out = {}
 local function say(...) local t = {} for _, x in { ... } do t[#t+1] = if type(x) == "number" then string.format("%.2f", x) else tostring(x) end out[#out+1] = table.concat(t, " ") end
-local steps = 0
+local steps, ours = 0, 0
+local each = {} -- сколько стоит каждое место, мкс за кадр
 do local old = Animator.step Animator.step = function(...) steps += 1 return old(...) end end
 mod("Fx").smash = function() end -- осколки гаснут по настоящим часам, а кадры здесь идут быстрее: они копились бы и портили счёт
 Hud.init() Windows.init() Camp.build()
@@ -24,13 +25,20 @@ local DT = 1 / 60
 -- prep: перестановка соседей, в счёт не идёт.
 local function meter(label, n, act, prep)
 	local rows, sum = {}, 0
-	steps = 0
+	steps = 0 ours = 0 for n in each do each[n] = 0 end
 	for i = 1, n do if prep then prep(i) end local a = os.clock() act(i) rows[i] = (os.clock() - a) * 1000 sum += rows[i] if i % 60 == 0 then task.wait() end end
 	table.sort(rows)
-	say(label, "| средн", sum / n, "p95", rows[math.ceil(n * 0.95)], "макс", rows[n], "зверей за кадр", steps / n)
+	say(label, "| средн", sum / n, "p95", rows[math.ceil(n * 0.95)], "макс", rows[n], "зверей за кадр", steps / n, "| озеро", string.format("%.3f", ours / n * 1000)) local parts = {} for k, v in each do table.insert(parts, string.format("%s %.0f", k, v / n * 1e6)) end say("    места:", table.concat(parts, ", "))
 end
 local function camera(i) WS.CurrentCamera.CFrame = CFrame.lookAt((State.campSpawn() * CFrame.new(0, 7, 15)).Position, (State.campSpawn() * CFrame.Angles(0, i or 0, 0) * CFrame.new(0, 0, -20)).Position) end
-local function camp() Camp.update(DT, true) if yards then yards.tick(DT) end Rig.flush() end
+local lake = Client:FindFirstChild("Lake") and mod("Lake") if lake then lake.init() end
+local place = Client:FindFirstChild("Place") and mod("Place") -- остальные места лагеря: в замере вместе с озером
+if place then for _, n in { "Doze", "Hill", "Tower", "Drums", "Spring" } do if Client:FindFirstChild(n) then mod(n).init() end end place.init() end
+
+if place and place.defs then for n, d in place.defs do each[n] = 0 for _, f in { "step", "after" } do local old = d[f] if old then d[f] = function(...) local a = os.clock() old(...) each[n] += os.clock() - a end end end end end
+local clock_ = 5000 if place then place.now = function() return clock_ end end if lake then lake.now = function() return clock_ end if place then lake.input = function() return Vector3.zero end place.input = lake.input end end
+local function camp() clock_ += DT Camp.update(DT, true) if yards then yards.tick(DT) end if lake then local a = os.clock() lake.update(DT) if place then place.update(DT) end ours += os.clock() - a end Rig.flush() if lake then local a = os.clock() lake.pose(DT) if place then place.pose(DT) end ours += os.clock() - a end end
+for _ = 1, 900 do camp() end -- места достраиваются по кусочку в кадр, замер после стройки
 root.CFrame = State.campSpawn() for _ = 1, 60 do frame(DT, true) end camera()
 meter("лагерь, один", 300, camp)
 for i = 2, 8 do
@@ -65,6 +73,58 @@ for _, kind in { mid, big } do
 	meter(`заезд, 7 соседей едут по {name}, 5000+ studs от меня: весь кадр`, 300, function() s.lead = 60 frame(DT, false) end, move)
 	for k = 1, 60 do move(k, true) s.lead = 60 frame(DT, false) end
 	meter(`то же, соседи рядом (до 180 studs): весь кадр`, 300, function() s.lead = 60 frame(DT, false) end, function(k) move(k, true) end)
+end
+RunView.active = false for i = 2, 8 do env.players[i].attrs.Running = false end
+if lake then -- последним, чтобы лишние тела не портили счёт заезда: все восемь катаются, я смотрю со льда: двое кружатся, один рыбачит, остальные носятся
+	local LakeR = require(Shared.Lake)
+	local AT, look, hold = LakeR.AT, Instance.new("HumanoidDescription"), {}
+	for i, p in env.players do
+		local m = game:GetService("Players"):CreateHumanoidModelFromDescription(look, Enum.HumanoidRigType.R15)
+		m.Parent = WS hold[p] = p.Character p.Character = m p.Parent = p.Parent or true
+		m.HumanoidRootPart.Anchored = true
+	end
+	local t = 0
+	local function go()
+		t += DT
+		for i, p in env.players do
+			local a, r = t * 0.9 + i * 0.8, 14 + 3.6 * i
+			local q, w = AT + Vector3.new(math.cos(a) * r, 3.5, math.sin(a) * r), a + math.pi
+			p.Character.HumanoidRootPart.CFrame = CFrame.new(q) * CFrame.Angles(0, -w, 0)
+			if i == 2 or i == 3 then p.attrs.Lake = LakeR.write({ id = 1, n = 2, x = 6, z = -10, phi = 0, w = 8, at = 5000 }, i - 1) end
+			if i == 4 then p.attrs.Lake = `fish:{clock_ - 8 - t % 8}:13:1.4` end
+		end
+		WS.CurrentCamera.CFrame = CFrame.lookAt(AT + Vector3.new(46, 9, 6), AT)
+	end
+	for i = 1, 200 do go() camp() end
+	meter("озеро, все восемь на льду", 600, camp, go)
+	say("  из них катающихся видно", (function() local n = 0 for _ in lake.all do n += 1 end return n end)())
+	if place then
+		local Marks = require(Shared.Places)
+		for _, p in env.players do p.attrs.Lake = nil end
+		-- Место, что заняли, кто: вид оттуда, где стоит игрок
+		local function busy(label, name, from, to, set, each)
+			for i, p in env.players do
+				local seat = set(i)
+				p.attrs.Place = seat and Marks.write({ place = name, kind = seat[1], at = clock_ - 3, a = seat[2] or 0, b = seat[3] or 0 }) or nil
+				p.Character.HumanoidRootPart.CFrame = CFrame.new(from + Vector3.new(i * 2 - 8, 0, 4))
+			end
+			local function look() if each then each() end WS.CurrentCamera.CFrame = CFrame.lookAt(from + Vector3.new(0, 6, 8), to) end
+			for i = 1, 200 do look() camp() end
+			meter(label, 600, camp, look)
+			for _, p in env.players do p.attrs.Place = nil end
+		end
+		if Client:FindFirstChild("Doze") then
+			local D = require(Shared.Doze)
+			busy("йети, четверо щекочут, четверо смотрят", "doze", D.AT * Vector3.new(6, 3, -40), D.AT * Vector3.new(0, 6, 0), function(i) return i <= 4 and { "tickle", i } end, function() WS:SetAttribute("Doze", D.write({ kind = "calm", at = clock_, from = clock_, level = 0.6, rate = 0, who = 0, spot = 0 })) end)
+			WS:SetAttribute("Doze", nil)
+			if Client:FindFirstChild("Hill") then
+				local H = require(Shared.Hill)
+				busy("горка, пятеро в сугробе, трое смотрят", "hill", H.AT * Vector3.new(6, 3, -150), H.AT * Vector3.new(0, 6, -120), function(i) return i <= 5 and { "ride", i * 10 + 5 } end)
+			end
+		end
+	end
+	for p, c in hold do p.attrs.Lake = nil p.Character:Destroy() p.Character = c end
+	for _ = 1, 30 do camp() end
 end
 print(table.concat(out, "\n"))
 return "[]"

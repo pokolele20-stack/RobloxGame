@@ -1,0 +1,264 @@
+{
+ "id": "kit_spring",
+ "kit": true,
+ "assetId": 111755625329834,
+ "mark": "84dba64e2a8c",
+ "slots": {
+  "Snow": "#F8FCFF",
+  "Snow2": "#D3E6FC",
+  "Stone": "#8292B4",
+  "Stone2": "#66749A",
+  "Stone3": "#A5B4D0",
+  "Log": "#A9653A",
+  "Log2": "#CF8D4E",
+  "Log3": "#7E4A34",
+  "End": "#F4D08F",
+  "Bam": "#8CCB5E",
+  "Bam2": "#5E9E46",
+  "Red": "#EE3F52",
+  "Red2": "#AE264C",
+  "White": "#FFFFFF",
+  "Dark": "#3E2A3E",
+  "Fur": "#B87A4B",
+  "Fur2": "#9A5F3B",
+  "Fur3": "#D9A06C",
+  "Nose": "#5B3A38",
+  "Orange": "#FF9A2B",
+  "Orange2": "#E9761A",
+  "Leaf": "#4CB04F",
+  "Water": "#53D3E6",
+  "Water2": "#37B6DC",
+  "Water3": "#8BEAF0",
+  "Pink": "#FF9FB0",
+  "Deep": "#2B8DB8",
+  "GlowWarm": "#FFD978",
+  "Glow": "#FFF3B0"
+ },
+ "props": {
+  "spring_pool": {
+   "size": [
+    27.65,
+    10.66,
+    27.65
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 3631
+  },
+  "spring_water": {
+   "size": [
+    17.09,
+    0.12,
+    17.08
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 270
+  },
+  "spring_column": {
+   "size": [
+    2.05,
+    1.0,
+    2.03
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 310
+  },
+  "spring_stream": {
+   "size": [
+    2.31,
+    1.19,
+    2.31
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 1120
+  },
+  "spring_foam": {
+   "size": [
+    7.42,
+    3.12,
+    7.18
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 3197
+  },
+  "spring_boil": {
+   "size": [
+    4.33,
+    0.79,
+    4.83
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 936
+  },
+  "spring_ring": {
+   "size": [
+    2.0,
+    0.07,
+    2.0
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 112
+  },
+  "spring_wave": {
+   "size": [
+    3.5,
+    1.62,
+    5.11
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 1354
+  },
+  "spring_spray": {
+   "size": [
+    2.27,
+    1.99,
+    3.04
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 948
+  },
+  "spring_towel": {
+   "size": [
+    1.15,
+    0.42,
+    0.9
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 224
+  },
+  "spring_orange": {
+   "size": [
+    0.97,
+    1.04,
+    0.98
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 176
+  },
+  "spring_capy": {
+   "size": [
+    2.7,
+    3.33,
+    4.84
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ],
+    "Head": [
+     -0.0,
+     1.9,
+     -1.0
+    ],
+    "EarL": [
+     -0.48,
+     2.85,
+     -0.72
+    ],
+    "EarR": [
+     0.48,
+     2.85,
+     -0.72
+    ],
+    "ArmL": [
+     -0.75,
+     0.75,
+     -0.9
+    ],
+    "ArmR": [
+     0.75,
+     0.75,
+     -0.9
+    ]
+   },
+   "tris": 1968
+  },
+  "spring_bamboo": {
+   "size": [
+    3.5,
+    4.71,
+    5.1
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ],
+    "Pipe": [
+     -0.0,
+     2.3,
+     0.0
+    ]
+   },
+   "tris": 580
+  }
+ }
+}

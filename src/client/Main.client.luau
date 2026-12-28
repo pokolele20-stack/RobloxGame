@@ -40,6 +40,13 @@ local Rig = require(script.Parent.Rig)
 local Sound = require(script.Parent.Sound)
 local Snow = require(script.Parent.Snow)
 local Yard = require(script.Parent.Yard)
+local Doze = require(script.Parent.Doze)
+local Hill = require(script.Parent.Hill)
+local Tower = require(script.Parent.Tower)
+local Drums = require(script.Parent.Drums)
+local Spring = require(script.Parent.Spring)
+local Place = require(script.Parent.Place)
+local Lake = require(script.Parent.Lake)
 local L = require(script.Parent.L10n)
 
 local player = Env.player
@@ -60,6 +67,15 @@ Offer.init()
 Duel.init()
 Snow.init()
 Yard.init()
+Lake.init()
+table.insert(Camp.places, Lake.quit)
+Doze.init()
+Hill.init()
+Tower.init()
+Drums.init()
+Spring.init()
+Place.init()
+table.insert(Camp.places, Place.quit)
 PairView.init()
 Hud.show(false)
 pcall(function()
@@ -228,6 +244,9 @@ Hud.mill_ = function(lesson: boolean?)
 	end
 	Hud.closeResult()
 	Yard.quit()
+	for _, quit in Camp.places do
+		quit()
+	end
 	Mill.start(lesson)
 end
 
@@ -307,6 +326,8 @@ RunService.RenderStepped:Connect(function(real: number)
 	end
 	Camp.update(dt, not RunView.active and not Hud.training)
 	Yard.tick(dt)
+	Lake.update(dt)
+	Place.update(dt)
 	if not RunView.active and not Intro.active and not Hud.training then
 		Hud.campUpdate(dt)
 		Windows.update()

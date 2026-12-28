@@ -18,6 +18,7 @@ local Env = require(script.Parent.Env)
 local Rig = require(script.Parent.Rig)
 local Make = require(script.Parent.Make)
 local Party = require(script.Parent.Party)
+local Land = require(script.Parent.CampLand)
 local Guide = require(script.Parent.Guide)
 local Path = require(script.Parent.Path)
 local Yard = require(script.Parent.Yard)
@@ -41,7 +42,7 @@ local Fx = require(script.Parent.Fx)
 local Sound = require(script.Parent.Sound)
 local World = require(script.Parent.World)
 
-local Camp = {}
+local Camp = { places = {} :: { () -> () }, yeti = nil :: Rig.Rig?, doze = false, drums = false } -- places: что бросить, когда игрок уходит из лагеря в заезд или на тренировку. yeti и doze: король у пещеры и ведёт ли его Doze. drums: в костре огонёк
 local folder = Instance.new("Folder")
 folder.Name = "Camp"
 
@@ -65,7 +66,7 @@ local thin: { Thin } = {} -- фонари, флаги, указатель, ко�
 local stations: { Station } = {}
 local lastX: { [Player]: number } = {}
 local yeti: Rig.Rig? = nil
-local YETI = CFrame.new(96, 0, -150) * CFrame.Angles(0, 2.5, 0)
+local YETI = require(Shared:WaitForChild("Doze")).AT
 local BELT = 1.5 -- шаг планок полотна
 local GATE = Path.START_Z + 62 -- ворота на дороге
 -- Настил по уровню дорожек. Краски темнее снега: площадку видно с любого конца лагеря.
@@ -250,36 +251,21 @@ function Camp.build()
 		breath()
 		local a = i / 34 * math.pi * 2
 		local far = i % 2 == 0
-		local r = (if far then 400 else 320) + rand() * 40
+		local r = (if far then 400 else 320) + rand() * 40 + Land.push(a)
 		local pos = Vector3.new(math.cos(a) * r, -8, 30 + math.sin(a) * r)
 		if pos.Z > -120 or math.abs(pos.X) > 190 then
 			local id = if far then "mount_b" else "mount_a"
-			Rig.static(id, Rig.tall(id) * (0.8 + rand() * 0.5), CFrame.new(pos) * CFrame.Angles(0, rand() * 6.28, 0), nil, folder)
+			Rig.static(id, Rig.tall(id) * (0.8 + rand() * 0.5) * Land.TALL, CFrame.new(pos) * CFrame.Angles(0, rand() * 6.28, 0), nil, folder)
 		end
 	end
-	-- Внутри гор игрока держат невидимые стены: точки обходят подножия, прямая между последней и первой перекрывает трассу.
-	local EDGE = { { 175, -178 }, { 217, -95 }, { 252, -14 }, { 252, 74 }, { 222, 111 }, { 173, 175 }, { 113, 226 }, { 43, 271 }, { -41, 262 }, { -118, 234 }, { -190, 189 }, { -242, 118 }, { -249, 30 }, { -223, -51 }, { -182, -122 }, { -175, -178 } }
-	for i, at in EDGE do
-		local from, to = Vector3.new(at[1], 40, at[2]), Vector3.new(EDGE[i % #EDGE + 1][1], 40, EDGE[i % #EDGE + 1][2])
+	-- Внутри гор игрока держат невидимые стены.
+	for i, at in Land.EDGE do
+		local to2 = Land.EDGE[i % #Land.EDGE + 1]
+		local from, to = Vector3.new(at[1], 40, at[2]), Vector3.new(to2[1], 40, to2[2])
 		solid(Vector3.new(4, 100, (to - from).Magnitude + 4), CFrame.lookAt((from + to) / 2, to))
 	end
-	Rig.static("snow_big", nil, CFrame.new(-210, -4, 250) * CFrame.Angles(0, -2.2, 0), nil, folder)
-	-- Лес и мелочь до подножий: дальше margin от скал, иначе кроны торчали прямо из камня.
-	local function clear(x: number, z: number, margin: number): boolean
-		local inside = false
-		for i, a in EDGE do
-			local b = EDGE[i % #EDGE + 1]
-			local wide, deep = b[1] - a[1], b[2] - a[2]
-			local u = math.clamp(((x - a[1]) * wide + (z - a[2]) * deep) / (wide * wide + deep * deep), 0, 1)
-			if math.sqrt((x - a[1] - wide * u) ^ 2 + (z - a[2] - deep * u) ^ 2) < margin then
-				return false
-			end
-			if (a[2] > z) ~= (b[2] > z) and x < wide * (z - a[2]) / deep + a[1] then
-				inside = not inside
-			end
-		end
-		return inside
-	end
+	Rig.static("snow_big", nil, Land.CASTLE, nil, folder)
+	local clear = Land.clear
 	-- Лес на месте двора стоит, пока у площадки нет хозяина.
 	for i = 1, 8 do
 		sites[i] = Instance.new("Folder")
@@ -295,12 +281,12 @@ function Camp.build()
 		return folder
 	end
 	local TREES = { "snow_a", "snow_b", "snow_a", "snow_a", "snow_c", "snow_a" }
-	for i = 1, 64 do
+	for i = 1, 92 do
 		breath()
 		local side = if i % 2 == 0 then 1 else -1
 		local x, z = 0, 0
 		for _ = 1, 30 do
-			x, z = side * (142 + rand() * 104), 260 - rand() * 400
+			x, z = side * (142 + rand() * 200), 330 - rand() * 480
 			if clear(x, z, 13) then
 				break
 			end
@@ -311,11 +297,11 @@ function Camp.build()
 			tree(id, 0.8 + rand() * 0.5, CFrame.new(x, -0.3, z) * CFrame.Angles(0, rand() * 6.28, 0), wood(x, z, 6))
 		end
 	end
-	for i = 1, 40 do
+	for i = 1, 56 do
 		breath()
 		local side = if i % 2 == 0 then 1 else -1
 		local id = if rand() < 0.5 then "snow_bit1" else "snow_bit2"
-		local x, z = side * (104 + rand() * 60), 290 - rand() * 420
+		local x, z = side * (104 + rand() * 170), 310 - rand() * 450
 		if clear(x, z, 3) then
 			Rig.static(id, Rig.tall(id) * (0.8 + rand() * 0.8), CFrame.new(x, 0, z) * CFrame.Angles(0, rand() * 6.28, 0), nil, wood(x, z, 7))
 		end
@@ -1004,6 +990,9 @@ end
 -- Сойти: игрок встаёт рядом, со стороны дороги.
 function Camp.leave()
 	Yard.quit()
+	for _, quit in Camp.places do
+		quit()
+	end
 	local root = gym.root
 	if gym.on and root and root.Parent then
 		local number = (Env.player:GetAttribute("Plot") :: number?) or 1
@@ -1407,6 +1396,9 @@ function Camp.update(dt: number, inCamp: boolean)
 			local u = math.clamp((base - eye):Dot(way) / math.max(way:Dot(way), 0.01), 0, 0.75)
 			faint = if (eye + way * u - base).Magnitude < 4.5 then 1 else 0
 		end
+		if Camp.drums and item.spark then -- за барабанами костёр прячет не камера, а огонёк (Drums)
+			faint = 0
+		end
 		item.faint = fade(item.model, item.faint, faint, dt)
 		if item.spark and item.spark.Enabled == (item.faint > 0.3) then -- искры растаявшего костра летели поверх игрока
 			item.spark.Enabled = item.faint <= 0.3
@@ -1417,12 +1409,13 @@ function Camp.update(dt: number, inCamp: boolean)
 	local event = ((Workspace:GetAttribute("YetiEvent") :: number?) or 0) > now
 	if not yeti and Rig.exists("yeti_king") then
 		yeti = Rig.new("yeti_king", Rig.heightFor("yeti_king", 26), nil, "normal", "yeti_king")
+		Camp.yeti = yeti
 	end
 	slept = math.min(slept + dt, 0.1)
 	if yeti and Camp.film then
 		yeti:place(CFrame.new(0, -500, 0))
 		hidden = true
-	elseif yeti and (hidden or every(YETI.Position, 70, math.huge) > 0) then
+	elseif yeti and not Camp.doze and (hidden or every(YETI.Position, 70, math.huge) > 0) then
 		Animator.step(yeti, slept, YETI, if event then "roar" else "sleep", 0)
 		slept, hidden = 0, false
 	end

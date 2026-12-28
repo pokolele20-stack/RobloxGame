@@ -8,6 +8,21 @@ end
 State.set(state({ settings = {} }))
 Hud.init() Windows.init() Camp.build() Hud.quiet(false)
 for _ = 1, if count > 1 then 400 else 120 do frame(1 / 30, true) end task.wait() -- дворы строятся по частям
+local lake = Client:FindFirstChild("Lake") and mod("Lake") -- места грузятся после входа
+if lake then
+	State.data.intro = true
+	lake.init()
+	for _ = 1, 400 do lake.update(1 / 30) if lake.ready then break end end
+	print("озеро построено", lake.ready)
+	if Client:FindFirstChild("Place") then
+		local place = mod("Place")
+		for _, n in { "Doze", "Hill", "Tower", "Drums", "Spring" } do if Client:FindFirstChild(n) then mod(n).init() end end
+		place.init()
+		for _ = 1, 600 do place.update(1 / 30) if place.ready then break end end
+		print("остальные места построены", place.ready)
+	end
+	task.wait()
+end
 local STEP, KNEE, BODY = 2, 1.9, Vector3.new(1.8, 2.8, 1.8) -- шаг сетки, выше этой ступени без прыжка не подняться, тело над коленями
 local rule = RaycastParams.new() rule.RespectCanCollide = true rule.FilterDescendantsInstances = { char }
 local function under(x, y, z) local hit = WS:Raycast(Vector3.new(x, y, z), Vector3.new(0, -400, 0), rule) return hit and hit.Position.Y end
@@ -55,6 +70,11 @@ print(`обошёл {#places} мест через {STEP} студа ({math.floor
 -- Прыжком он попадает и туда, куда не дойти пешком: за изгородь, между стволами. Выбраться должен отовсюду.
 local jumped, deep2, _, caught, out = walk({ KNEE, 6.6 })
 print(`пешком не вернуться из {stuck} мест, с прыжком доступно {#jumped} мест, дыр {deep2}, застрял в {caught}`)
+if stuck > 0 then
+	local lost = {}
+	for _, p in queue do if not free[p] and #lost < 12 then table.insert(lost, `{p.x * STEP} {math.round(p.y * 10) / 10} {p.z * STEP}`) end end
+	print(`где не вернуться: {table.concat(lost, ", ")}`)
+end
 for _, p in jumped do if not out[p] then print("застрял:", p.x * STEP, p.y, p.z * STEP) break end end
 -- Видимый пол против опоры: детали делаются видимыми для луча.
 local flats = {}

@@ -275,7 +275,10 @@ r = call(b, "Pair.Throw", 9, 0, 0) check("пятый вид броска не п
 -- Горячее яйцо
 do
 	Hot.CHANCE = 1
-	local function go() assert(board2().ok, "не сели") call(a, "Pair.Ready") call(b, "Pair.Ready") now += 5 table.clear(signals) return last(a, "Pair.Start").egg end
+	-- Трасса и место яйца всегда одни: со случайными урок изредка вставал сразу за яйцом, и оно по правилам не катилось.
+	local place, throws = Egg3.place, 0
+	Egg3.place = function(seed, home, open, v) throws += 1 local fixed = Random.new(100 + throws % 5) return place(seed, home, open, v, function() return fixed:NextNumber() end) end
+	local function go() workspace:SetAttribute("TrackSeed", 419632303) assert(board2().ok, "не сели") call(a, "Pair.Ready") call(b, "Pair.Ready") now += 5 table.clear(signals) return last(a, "Pair.Start").egg end
 	-- На иных трассах яйцу негде лечь: берётся следующая.
 	local function seek() local told = "" for _ = 1, 60 do local e = go() if e then return e end local r = last(a, "Pair.Start").run told ..= ` {r.seed}/{r.home}/{r.open}/{math.floor(r.stats.cruise)}` Runs.leave(a) end error(`яйцу негде лечь: {told} | {da.HotEgg.Got} {db.HotEgg.Got} | {log[#log]}`) end
 	local function clean(d) d.HotEgg = { Day = 0, Got = 0 } end
@@ -286,7 +289,7 @@ do
 			local e = s.egg3
 			if s.t == 0 then
 				Egg3.begin(s, egg, Sim.clear)
-				for _, one in { s, Runs.sim(a) } do one.held, one.lead = 999, 90 Sim.clear(one, { 0, 9000 }) Sim.clear(one, { 0, 9000 }, "road") end
+				for _, one in { s, Runs.sim(a) } do one.learn, one.plans = {}, {} one.held, one.lead = 999, 90 Sim.clear(one, { 0, 9000 }) Sim.clear(one, { 0, 9000 }, "road") end
 			end
 			input.steer = if e and e.mode == "roll" then Sim.toward(s, egg.lane * 18) elseif e and e.mode == "hold" and e.outs < twice and e.safe <= 0 then (if math.floor(t * 3) % 2 == 0 then 1 else -1) else 0
 			if e then log[e.mode] = (log[e.mode] or 0) + 1 log.outs = e.outs end

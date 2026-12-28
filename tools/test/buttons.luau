@@ -510,6 +510,7 @@ local function join(name, id, o)
 		Players = setmetatable({ LocalPlayer = player }, { __index = Players }), MarketplaceService = market, UserInputService = input,
 		RunService = setmetatable({
 			RenderStepped = render,
+			BindToRenderStep = function(_, _, _, fn) render:Connect(fn) end,
 			IsServer = function() return false end,
 			IsClient = function() return true end,
 			IsStudio = function() return false end,
@@ -2301,18 +2302,23 @@ local function hopOff(name)
 	check(name .. ": спрыгнуть, спросили", ask(), screenNow())
 	local b = bail()
 	local asked = b and C.last[b]
+	local at = os.clock()
 	press(b, true)
 	if asked and os.clock() - asked < 0.3 then
 		check(name .. ": двойной тычок не прыжок", not C.sim.quit and not Hop.on())
 	end
 	task.wait(0.4)
-	b = bail()
-	if not b or os.clock() - C.last[b] > 2 then
-		ask()
-		task.wait(0.4)
+	if C.sim.quit then -- облако запнулось, второй тычок пришёл позже 0,3 с: это уже честный прыжок, кнопки больше не будет
+		check(name .. ": спрыгнуть", till(function() return Hop.on() and not bail() end, 3), screenNow())
+	else
+		b = bail()
+		if not b or os.clock() - C.last[b] > 2 then
+			ask()
+			task.wait(0.4)
+		end
+		tap(name .. ": спрыгнуть", bail(), function() return C.sim.quit and Hop.on() and not bail() end, 3)
+		at = os.clock()
 	end
-	tap(name .. ": спрыгнуть", bail(), function() return C.sim.quit and Hop.on() and not bail() end, 3)
-	local at = os.clock()
 	check(name .. ": сцена, потом конец", till(function() return not Hop.busy() end, 6) and os.clock() - at > 2, os.clock() - at)
 end
 local function turns(name, code, side)
@@ -3672,6 +3678,157 @@ local function yard()
 end
 
 ---------------------------------------------------------------------------
+-- 12б. Места лагеря: озеро, лунка, руки
+---------------------------------------------------------------------------
+local function places_()
+	local Rules, Lake, World_ = server.require(RS.Shared.Lake), C.mod("Lake"), server.require(G.Lake)
+	local root = player.Character.HumanoidRootPart
+	local hum = player.Character:FindFirstChildOfClass("Humanoid")
+	data.Settings.g_done = true
+	sync()
+	check("озеро: построилось после входа", till(function() return Lake.ready end, 12))
+	local function ask() -- наша кнопка на экране
+		local layer = C.gui:FindFirstChild("YardAsk")
+		local o = layer and layer:FindFirstChild("PetHim", true)
+		for _, b in if o then { o, table.unpack(o:GetDescendants()) } else {} do
+			if C.made[b] and layer:FindFirstChildWhichIsA("Frame").Visible then return b end
+		end
+		return nil
+	end
+	local function stand(at)
+		root.Anchored = true -- в облаке нет физики, иначе он висит и падает
+		root.CFrame = CFrame.new(at) * CFrame.Angles(0, 1, 0)
+		root.Anchored = false
+		if WS.CurrentCamera.CameraType ~= Enum.CameraType.Scriptable then WS.CurrentCamera.CFrame = CFrame.lookAt(at + Vector3.new(4, 8, 14), at) end
+	end
+	local function kind() local m = Rules.read(player:GetAttribute("Lake")) return m and m.kind end
+	local seat = Rules.seat(1) * Vector3.new(4, 3, 2)
+	local function by() return till(function() stand(seat) return ask() end, 6) end
+	tap("озеро: рыбачить", by(), function() return kind() == "fish" end)
+	check("озеро: камера у лунки", till(function() return WS.CurrentCamera.CameraType == Enum.CameraType.Scriptable end))
+	check("озеро: пока рыбачит, кнопки нет", till(function() return ask() == nil end))
+	Lake.jump()
+	check("озеро: встал прыжком", till(function() return kind() == nil and WS.CurrentCamera.CameraType == Enum.CameraType.Custom end, 4), player:GetAttribute("Lake"))
+	-- Друг протягивает руку
+	local friend = newPlayer("Friend", 102)
+	friend.mute, friend.Parent = true, Players
+	table.insert(here, friend)
+	Players.PlayerAdded:Fire(friend)
+	local his = till(function() return P.get(friend) end, 10)
+	his.Intro = true
+	till(function() return friend.Character and friend.Character:FindFirstChild("HumanoidRootPart") end, 5)
+	local spot = Rules.AT + Vector3.new(10, 3, -20)
+	friend.Character.HumanoidRootPart.CFrame = CFrame.new(spot + Vector3.new(7, 0, 0))
+	stand(spot)
+	till(function() stand(spot) return Lake.all[player] and Lake.all[friend] end, 5)
+	World_.hand(friend)
+	local function near() return till(function() stand(spot) return ask() end, 6) end
+	tap("озеро: за руки", near(), function() return kind() == "ring" end, 3)
+	check("озеро: друг тоже держит", Rules.read(friend:GetAttribute("Lake")) and Rules.read(friend:GetAttribute("Lake")).kind == "ring", friend:GetAttribute("Lake"))
+	task.wait(0.6)
+	Lake.jump()
+	check("озеро: отпустил", till(function() return kind() ~= "ring" end, 3), player:GetAttribute("Lake"))
+	check("озеро: тело отпущено", till(function() return kind() == nil and not root.Anchored end, 5))
+	till(function() stand(Vector3.new(0, 4, 60)) return Lake.all[player] == nil end, 3)
+	check("озеро: на берегу обычный шаг", Lake.all[player] == nil and hum.WalkSpeed > 20 and hum.AutoRotate, hum.WalkSpeed)
+	check("озеро: кнопки лагеря на месте", till(function() return find(L.t("go"), C.gui.Camp) end), screenNow())
+end
+
+---------------------------------------------------------------------------
+-- 12б. Остальные места лагеря (Client/Place): кнопка у вещи, камера, прыжок, свободное тело
+---------------------------------------------------------------------------
+local function spots_()
+	local Place, Marks = C.mod("Place"), server.require(RS.Shared.Places)
+	local World_ = server.require(G.Places)
+	local root = player.Character.HumanoidRootPart
+	data.Settings.g_done = true
+	sync()
+	check("места: построились после входа", till(function() return Place.ready end, 15))
+	local function ask()
+		local layer = C.gui:FindFirstChild("YardAsk")
+		local o = layer and layer:FindFirstChild("PetHim", true)
+		for _, b in if o then { o, table.unpack(o:GetDescendants()) } else {} do
+			if C.made[b] and layer:FindFirstChildWhichIsA("Frame").Visible then return b end
+		end
+		return nil
+	end
+	local function stand(at)
+		if WS.CurrentCamera.CameraType == Enum.CameraType.Scriptable then return end
+		root.Anchored = true
+		root.CFrame = CFrame.new(at) * CFrame.Angles(0, 1, 0)
+		root.Anchored = false
+		WS.CurrentCamera.CFrame = CFrame.lookAt(at + Vector3.new(4, 8, 14), at)
+	end
+	local function kind() local m = Marks.read(player:GetAttribute("Place")) return m and m.kind end
+	local function free() return till(function() return kind() == nil and not root.Anchored and WS.CurrentCamera.CameraType == Enum.CameraType.Custom end, 9) end
+	-- Спящий йети
+	local Doze = server.require(RS.Shared.Doze)
+	local by = Doze.AT * Vector3.new(6, 3, -30)
+	tap("йети: пощекотать", till(function() stand(by) return ask() end, 6), function() return kind() == "tickle" end)
+	check("йети: камера у пяток", till(function() return WS.CurrentCamera.CameraType == Enum.CameraType.Scriptable end))
+	check("йети: пока щекочет, кнопки нет", till(function() return ask() == nil end))
+	check("йети: смех растёт", till(function() local s = Doze.read(WS:GetAttribute("Doze")) return Doze.level(s, WS:GetServerTimeNow()) > 0.1 end, 10), WS:GetAttribute("Doze"))
+	Place.jump()
+	check("йети: ушёл прыжком", free(), player:GetAttribute("Place"))
+	World_.roll = function() return 0.1 end
+	tap("йети: снова", till(function() stand(by) return ask() end, 6), function() return kind() == "tickle" end)
+	check("йети: сгрёб", till(function() return kind() == "held" end, 26), player:GetAttribute("Place"))
+	task.wait(3.4)
+	check("йети: вертится и выбирается", till(function() Place.jump() task.wait(0.35) return kind() == "flung" end, 14), WS:GetAttribute("Doze"))
+	check("йети: свободен", free(), player:GetAttribute("Place"))
+	World_.roll = function() return math.random() end
+	-- Горка
+	local Hill = server.require(RS.Shared.Hill)
+	local top = Hill.AT * Vector3.new(6, Hill.TOP + 3, 7)
+	tap("горка: сесть", till(function() stand(top) return ask() end, 6), function() return kind() == "sit" end)
+	check("горка: камера у ватрушки", till(function() return WS.CurrentCamera.CameraType == Enum.CameraType.Scriptable end))
+	Place.jump()
+	check("горка: встал прыжком", free(), player:GetAttribute("Place"))
+	tap("горка: снова", till(function() stand(top) return ask() end, 6), function() return kind() == "sit" end)
+	check("горка: поехал сам", till(function() return kind() == "ride" end, 9), player:GetAttribute("Place"))
+	task.wait(2.4)
+	Place.jump()
+	check("горка: спрыгнул на ходу", till(function() return kind() == "spill" end, 3), player:GetAttribute("Place"))
+	check("горка: свободен", free(), player:GetAttribute("Place"))
+	-- Вышка
+	local Tower = server.require(RS.Shared.Tower)
+	local low, edge = Tower.AT * Vector3.new(3, 3, 13), Tower.AT * Vector3.new(2, Tower.TOP + 3, 2)
+	tap("вышка: наверх", till(function() stand(low) return ask() end, 6), function() return kind() == "climb" end)
+	check("вышка: долез", till(function() return kind() == nil end, 9) and free() and root.Position.Y > Tower.TOP, root.Position.Y)
+	tap("вышка: взяться", till(function() stand(edge) return ask() end, 6), function() return kind() == "hang" end)
+	check("вышка: камера у края", till(function() return WS.CurrentCamera.CameraType == Enum.CameraType.Scriptable end))
+	Place.jump()
+	check("вышка: отошёл прыжком", free(), player:GetAttribute("Place"))
+	tap("вышка: снова", till(function() stand(edge) return ask() end, 6), function() return kind() == "hang" end)
+	check("вышка: поехал", till(function() return kind() == "zip" end, 22), player:GetAttribute("Place"))
+	task.wait(2.6)
+	Place.jump()
+	check("вышка: отпустил руки", till(function() return kind() == "drop" end, 3), player:GetAttribute("Place"))
+	check("вышка: свободен", free(), player:GetAttribute("Place"))
+	-- Барабаны
+	local Drums = server.require(RS.Shared.Drums)
+	for i = 1, 4 do
+		local by = (Drums.seat(i) * CFrame.new(0, 3, if i == 1 then 4.2 else 3)).Position
+		tap("барабаны: сесть " .. i, till(function() stand(by) return ask() end, 6), function() return kind() == "play" end)
+		if i == 1 then
+			check("барабаны: камера", till(function() return WS.CurrentCamera.CameraType == Enum.CameraType.Scriptable end))
+			task.wait(3)
+		end
+		Place.jump()
+		check("барабаны: встал " .. i, free(), player:GetAttribute("Place"))
+	end
+	-- Источник
+	local Spring = server.require(RS.Shared.Spring)
+	local foot = (Spring.AT * Spring.FOOT * CFrame.new(1, 3, 2)).Position
+	tap("источник: залезть", till(function() stand(foot) return ask() end, 6), function() return kind() == "sit" end)
+	tap("источник: брызнуть", till(ask, Spring.ENTER + 6), function() return player:GetAttribute("Splash") ~= nil end)
+	check("источник: кнопка вернулась", till(ask, 4) ~= nil)
+	Place.jump()
+	check("источник: вышел", free(), player:GetAttribute("Place"))
+	check("места: кнопки лагеря на месте", till(function() return find(L.t("go"), C.gui.Camp) end), screenNow())
+end
+
+---------------------------------------------------------------------------
 -- 13. Есть ли в коде кнопка, которую проверка не видела или не нажала
 ---------------------------------------------------------------------------
 local places, pressed, count = {}, {}, 0
@@ -3695,6 +3852,10 @@ local ok, err = pcall(function()
 		pair()
 	elseif HALF == 8 then
 		yard()
+	elseif HALF == 9 then
+		places_()
+	elseif HALF == 10 then
+		spots_()
 	elseif HALF == 5 then
 		data.Settings.g_done = true -- обучение в лагере пройдено: без этого кнопка зелий спрятана
 		sync()

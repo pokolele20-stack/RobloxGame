@@ -1,0 +1,154 @@
+{
+ "id": "kit_hill",
+ "kit": true,
+ "assetId": 85584858140169,
+ "mark": "ab8d47a76991",
+ "slots": {
+  "Snow": "#F8FCFF",
+  "Snow2": "#D3E6FC",
+  "Snow3": "#A9CBF3",
+  "IceA": "#7CCBF4",
+  "IceB": "#62B4EA",
+  "IceC": "#A5E0FB",
+  "IceD": "#4C97D9",
+  "Log": "#A9653A",
+  "Log2": "#CF8D4E",
+  "End": "#F4D08F",
+  "Dark": "#3E2A3E",
+  "Red": "#EE3F52",
+  "Red2": "#AE264C",
+  "White": "#FFFFFF",
+  "Gold": "#FFC53A",
+  "Gold2": "#F08A24",
+  "Rope": "#EAD09A",
+  "Blue": "#3E7BE0",
+  "Mint": "#4FD0A5",
+  "Boot": "#8C97AE",
+  "Boot2": "#6A7590",
+  "Seat": "#2F3E6B",
+  "GlowWarm": "#FFE08A",
+  "Glow": "#FFB347"
+ },
+ "props": {
+  "hill_body": {
+   "size": [
+    38.78,
+    25.48,
+    113.81
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 9055
+  },
+  "hill_gate": {
+   "size": [
+    32.13,
+    41.11,
+    90.76
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 6624
+  },
+  "hill_tube1": {
+   "size": [
+    4.69,
+    1.97,
+    4.63
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 428
+  },
+  "hill_tube2": {
+   "size": [
+    4.69,
+    1.97,
+    4.63
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 428
+  },
+  "hill_tube3": {
+   "size": [
+    4.69,
+    1.97,
+    4.63
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 428
+  },
+  "hill_tube4": {
+   "size": [
+    4.69,
+    1.97,
+    4.63
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 428
+  },
+  "hill_tube5": {
+   "size": [
+    4.69,
+    1.97,
+    4.63
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 428
+  },
+  "hill_drift": {
+   "size": [
+    52.15,
+    8.23,
+    36.1
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 1260
+  }
+ }
+}
