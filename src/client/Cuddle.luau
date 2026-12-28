@@ -721,6 +721,11 @@ function Cuddle.human(c: Scene, man: Man.Man, v: any, t: number)
 	end
 	local fit, elbowL, elbowR = aside(c.way, t)
 	a = V3(a.X, a.Y + (clamp(a.Y, LOW, HIGH) - a.Y) * knee - low, a.Z) + fit
+	if c.way.firm and knee + sat < 0.01 then -- короткая голень ложится раньше: ниже присесть нельзя, стопа поехала бы
+		local l, root = man.limbs.LF, man.root
+		local hip = (if root then root.base * root.own * l.a.at else l.a.at).Y + man.stand
+		a = V3(a.X, max(a.Y, 0.3 * l.l2 + math.sqrt(max(0, l.l1 ^ 2 - 0.91 * l.l2 ^ 2)) - l.edge.Y - hip), a.Z)
+	end
 	local pelvis = base * CF(a.X, man.stand - 0.09 + a.Y, a.Z) * CFrame.fromEulerAnglesYXZ(r.X, r.Y, r.Z)
 	-- Стопы. Шагающая нога идёт дугой, руки качаются против ног.
 	local feet: any, swing = {}, {}
