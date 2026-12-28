@@ -14,6 +14,7 @@ local Rig = require(script.Parent.Rig)
 local Sound = require(script.Parent.Sound)
 local Stance = require(script.Parent.Stance)
 local Yeti = require(script.Parent.DozeYeti)
+local Lumps = require(script.Parent.SnowMan)
 
 local Doze = {}
 local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
@@ -126,7 +127,6 @@ local function build(parent: Folder, todo: { () -> () })
 		bubble = b
 	end)
 	table.insert(todo, function()
-		Rig.static("doze_basket", Rig.tall("doze_basket") * 1.15, Rules.BASKET * A(0, 0.5, 0), nil, folder)
 		for i = 1, Rules.SPOTS do
 			plume(i)
 		end
@@ -289,7 +289,7 @@ local function sounds(u: number, now: number)
 			once("slap" .. slap, 0, 0, function()
 				hear("land", 0.7, 0.5)
 				shake(0.3)
-				puff(Y * CF(15, 0.5, -9), 7, 2.2, 14)
+				puff(Y * CF(18.5, 0.5, -6), 7, 2.2, 14)
 			end)
 		end
 	end
@@ -329,6 +329,23 @@ local function sounds(u: number, now: number)
 		once("hm", 1.95, u, function()
 			hear("bo_breath", 0.8, 0.5)
 		end)
+	elseif kind == "kick" then
+		once("snort", 0.02, u, function()
+			hear("bo_growl", 1.9, 0.7)
+		end)
+		once("boot", Rules.BOOT, u, function()
+			hear("bo_hit", 1.05, 1.1)
+			hear("boing", 0.7, 0.9)
+			shake(0.9)
+			fall(5)
+			puff(Rules.spot(state.spot) * CF(0, 2.5, 0), 14, 1.8, 24, 40)
+		end)
+		once("fly", Rules.BOOT + 0.12, u, function()
+			hear("oops", 1.1, 0.7)
+		end)
+		once("sigh", 1.25, u, function()
+			hear("bo_breath", 0.75, 0.7)
+		end)
 	elseif kind == "sneeze" then
 		once("aa", 0.1, u, function()
 			hear("sniff", 0.62, 0.9)
@@ -352,10 +369,10 @@ local function sounds(u: number, now: number)
 			hear("land", 0.9, 0.8)
 			hear("snow_man", 0.9, 0.5)
 		end)
-		once("rub", 2.5, u, function()
+		once("rub", 2.25, u, function()
 			hear("sniff", 0.8, 0.5)
 		end)
-		once("smack", 3.6, u, function()
+		once("smack", 3.35, u, function()
 			hear("chomp", 0.6, 0.3)
 		end)
 	elseif kind == "laugh" then
@@ -491,7 +508,7 @@ local function step(dt: number, now: number)
 		end
 	end
 	laugh = Rules.level(state, now)
-	if state.kind == "sneeze" or state.kind == "laugh" or state.kind == "drop" then
+	if state.kind == "sneeze" or state.kind == "kick" or state.kind == "laugh" or state.kind == "drop" then
 		laugh = 0
 	end
 	kick *= exp(-dt * 1.9)
@@ -549,17 +566,29 @@ local function pose(one: Place.One, m: Place.Mark, t: number, dt: number): (CFra
 	if m.kind == "tickle" then
 		local long = max(m.b, Rules.WALK)
 		out = Man.tickle(i, t, long, one.start, doll.k, doll.arm, scene)
-		if Place.once(one, "pluck", long - Rules.creep(i) - Rules.PICK + 0.38, t) then
+		if Place.once(one, "pluck", long - Rules.PICK + 0.16, t) then
 			hear("snow_hit", 1.7, 0.4)
 			puff(Man.nest(i) * CF(0, 0.6, 0), 5, 0.6, 4, 50)
 		end
 	elseif m.kind == "blown" then
 		out = Man.blown(i, t, doll.k, scene, one.start)
-		if Place.once(one, "off", 2.02 + Rules.BLAST, t) then
+		if Place.once(one, "off", 1.82 + Rules.BLAST, t) then
 			hear("snow_shake", 1, 0.8)
 			puff(out.at * CF(0, 2.4, 0), 10, 1.2, 12, 180)
 		elseif Place.once(one, "thump", Rules.BLAST + Man.AIR, t) then
 			puff(out.at * CF(0, 0.5, 1), 14, 2.2, 15, 80)
+		end
+	elseif m.kind == "kicked" then
+		out = Man.kicked(i, t, doll.k, doll.d.stand, scene, one.start)
+		if Place.once(one, "plant", Rules.BOOT + Man.DIVE, t) then
+			puff(out.at * CF(0, 0.5, 0), 20, 2.6, 22, 70)
+			Lumps.chunks(out.at.Position + V3(0, 0.6, 0), 9, 20, 1.1, out.at.Y)
+			hear("snow_man", 0.8, 0.9)
+			shake(0.6)
+		elseif Place.once(one, "pop", Rules.BOOT + 1.75, t) then
+			puff(out.at * CF(0, 1, 0), 14, 1.8, 18, 100)
+			Lumps.chunks(out.at.Position + V3(0, 1, 0), 7, 16, 0.8, out.at.Y)
+			hear("snow_out", 1, 0.8)
 		end
 	elseif m.kind == "held" then
 		out = Man.hug(i, t, t, doll.d.stand, scene)
@@ -600,6 +629,12 @@ local function after(_: number, now: number)
 				local p = heap(i)
 				p.CFrame = (one.doll.man.head :: CFrame) * CF(0, 0.55 * one.doll.k, 0) * A(0.2, 0, 0.15)
 				p.Size = V3(1.5, 1.05, 1.5) * one.doll.k * out.snow
+			end
+			if out.mound and out.mound > 0 then
+				white[i] = true
+				local p = heap(i)
+				p.CFrame = CF(Rules.land(i, Rules.FAR - 4).Position)
+				p.Size = V3(5.2, 1.7 * out.mound, 5.2)
 			end
 		end
 	end
@@ -654,31 +689,35 @@ end
 -- Камера: видно и морду, и пятки, и лицо щекотуна сбоку.
 local function view(one: Place.One, m: Place.Mark, t: number): (CFrame?, number)
 	local left = m.a % 2 == 1
-	-- Слева чужая площадка: камера стоит у самого её края, поэтому ближе и сильнее спереди.
-	local at: Vector3, see: Vector3, fov = if left then V3(-17, 5, -28) else V3(24, 5, -22), if left then V3(-4, 7.6, -12) else V3(4.5, 7.6, -12.5), if left then 60 else 54
+	-- Из-за плеча щекотуна: подошва, перо и вся морда над ними.
+	local x = if left then -1 else 1
+	local at: Vector3, see: Vector3, fov = V3(22 * x, 5.2, -26), V3(4.5 * x, 7.4, -13), 54
 	local man = Y:PointToObjectSpace(one.shown.Position)
-	if m.kind == "tickle" or m.kind == "blown" then
-		-- Пока крадётся, взгляд держит его, а не пустую пятку: иначе у корзины игрок уходил за край. Чих застал в дороге: камера остаётся, где была
-		local off = ((if m.kind == "blown" then Y:PointToObjectSpace(one.start.Position) else man) - Y:PointToObjectSpace(Rules.spot(m.a).Position)) * V3(1, 0, 1)
-		local w = ease((off.Magnitude - 1) / 5)
-		see = see:Lerp(V3(man.X, 4.2, man.Z), 0.7 * w)
-		at = at:Lerp(V3(if left then -9.5 else 9.5, 4.8, -35.5), ease((off.Magnitude - 1) / 7)) -- у корзины смотрит с дороги: рука с пером с этой стороны
+	if m.kind == "tickle" then
+		-- Пока бежит, взгляд держит его, а не пустую пятку
+		local off = (man - Y:PointToObjectSpace(Rules.spot(m.a).Position)) * V3(1, 0, 1)
+		see = (see :: Vector3):Lerp(V3(man.X, 4.2, man.Z), 0.6 * ease((off.Magnitude - 1) / 6))
+	elseif m.kind == "kicked" then
+		-- Замах: камера чуть подаётся вниз. Удар: летит на зрителя, камера пятится и провожает до сугроба
+		local low, w = ease(t / 0.4), ease((t - Rules.BOOT) / 0.75)
+		at = (at + V3(0, -1.8, 0) * low):Lerp(V3(9 * x, 5, -54), w)
+		see = (see + V3(0, 0.8, 0) * low):Lerp(V3(man.X * 0.7, 3 + man.Y * 0.5, man.Z + 5), w)
 	end
 	if m.kind == "blown" then
 		-- Летит: камера провожает и отъезжает
 		local w = ease((t - Rules.BLAST) / 0.7)
-		at, see = at:Lerp(V3(if left then 25 else 31, 8, -47), w), see:Lerp(V3(man.X * 0.6, 3 + man.Y * 0.6, man.Z + 4), w)
+		at, see = at:Lerp(V3(10 * x, 6, -56), w), (see :: Vector3):Lerp(V3(man.X * 0.6, 3 + man.Y * 0.6, man.Z + 4), w)
 	elseif m.kind == "held" or m.kind == "flung" or m.kind == "slid" then
-		if m.kind == "held" then -- замахнулся весь: камера отходит, потом подъезжает к объятиям
-			local back = ease((t - 0.35) / 0.8)
-			at, see = at:Lerp(V3(27, 8, -36), back), see:Lerp(V3(2.5, 8, -12), back)
+		if m.kind == "held" then -- замахнулся: камера уходит вперёд, лицом к лапе, иначе игрока в кулаке не видно, потом подъезжает к объятиям
+			local back = ease((t - 0.2) / 0.75)
+			at, see = at:Lerp(V3(2 * x, 6.5, -43), back), (see :: Vector3):Lerp(V3(3 * x, 7, -14), back)
 		end
-		local w = if m.kind == "held" then ease((t - 1.8) / 1.5) else 1
+		local w = if m.kind == "held" then ease((t - 1.6) / 1.2) else 1
 		local close, face_ = V3(4, 7.6, -33), V3(-0.8, 9.6, -8) -- на объятия камера смотрит спереди, лицом к лицу
 		at, see, fov = at:Lerp(close, w), (see :: Vector3):Lerp(face_, w), fov + (40 - fov) * w
 		if m.kind == "flung" then
 			local f = ease((t - Rules.TOSS) / 0.9)
-			at, see, fov = at:Lerp(V3(27, 6.5, -41), f), see:Lerp(V3(man.X * 0.5, 4 + man.Y * 0.5, -21), f), 40 + 14 * f
+			at, see, fov = at:Lerp(V3(9 * x, 6, -50), f), see:Lerp(V3(man.X * 0.5, 4 + man.Y * 0.5, -21), f), 40 + 14 * f
 		elseif m.kind == "slid" then
 			local f = ease((t - Rules.OPEN) / 1.2)
 			at, see, fov = at:Lerp(V3(17, 6, -37), f), see:Lerp(V3(man.X * 0.6, 4.6, man.Z * 0.6 - 4), f), 40 + 12 * f
@@ -687,7 +726,6 @@ local function view(one: Place.One, m: Place.Mark, t: number): (CFrame?, number)
 	if m.kind == "tickle" and state.kind == "eye" then
 		-- Приоткрыл глаз: камера ныряет вниз и вбок, сверху горит глаз, под ним замерли люди
 		local w = Man.bell(Place.now() - state.at, 0.05, 0.75, 1.95, 2.5)
-		local x = if left then -1 else 1
 		at, see, fov = at:Lerp(V3(13 * x, 1.7, -30), w), (see :: Vector3):Lerp(V3(1.4 * x, 6.3, -13), w), fov + (62 - fov) * w
 	end
 	return CFrame.lookAt(Y * at, Y * (see :: Vector3)), fov

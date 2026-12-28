@@ -1,9 +1,10 @@
 --!strict
 -- Большой Бо целиком: великан, рябина на его левом плече и два снегиря. Дерево и птицы свои модели со своими костями, здесь они сидят на костях Бо.
 -- Порядок в кадре: Animator.step(bo.rig, …), потом Bo.step(bo, dt). Дальше всё ставится полями: лицо stern, happy, open от 0 до 1, птицы fly,
--- взгляд look (точка в мире), кисти hand.L и hand.R (palm, fist, pinch), своя поза act (roar, wave, run) поверх покоя: Animator.step в это время зовут с "idle".
+-- взгляд look (точка в мире), кисти hand.L и hand.R (palm, fist, pinch), своя поза act (roar, wave, throw, heave, run) поверх покоя: Animator.step в это время зовут с "idle".
 local Rig = require(script.Parent.Rig)
 local Make = require(script.Parent.Make)
+local Toss = require(script.Parent.BoToss)
 
 local Bo = {}
 
@@ -18,7 +19,8 @@ export type Bo = {
 	rig: Rig.Rig, tree: Rig.Rig, birds: { Bird },
 	stern: number, happy: number, open: number, -- грозный, добрый, пасть открыта
 	fly: boolean, -- птицы в воздухе: взлёт 0,35 с, посадка 0,8 с
-	look: Vector3?, hand: { L: string?, R: string? }, act: string?, since: number,
+	look: Vector3?, hand: { L: string?, R: string? }, act: string?, since: { [string]: number }, -- сколько идёт каждая поза
+	jolt: number, -- секунд с попадания снежка в грудь
 	pace: number?, -- скорость бега, studs/с: сцена задаёт сама, если Бо бежит на месте. Иначе берётся из движения
 	springs: { [string]: Spring }, kept: { [string]: { CFrame } }, t: number, pos: Vector3?, vel: Vector3, push: Vector3,
 	gaze: { number }, mix: { [string]: number }, grip: { [string]: { number } }, phase: number, run: number, last: Vector3?,
@@ -36,7 +38,7 @@ local FACE: { [string]: { [string]: { number } } } = {
 }
 -- Кисть: первый сгиб пальцев, второй, большой палец. В кулаке большой ложится поперёк пальцев.
 local HAND: { [string]: { number } } = {
-	rest = { 0, 0, 0, 0, 0 }, palm = { -8, -6, 0, 0, 0 }, fist = { 60, 70, 0, -30, 80 }, pinch = { 38, 48, 0, -20, 48 },
+	rest = { 0, 0, 0, 0, 0 }, palm = { -8, -6, 0, 0, 0 }, fist = { 60, 70, 0, -30, 80 }, cup = { 24, 30, 0, -16, 26 }, point = { 6, 8, 0, 0, 0 }, pinch = { 38, 48, 0, -20, 48 },
 }
 -- Где сидят птицы, в координатах вылепленного Бо, и куда смотрят.
 local PERCH = { { bone = "BranchB2", at = V3(-6.9, 23, 4), yaw = rad(20) }, { bone = "Chest", at = V3(4.6, 18.8, 0.1), yaw = rad(-14) } } -- вторая у самой шеи: плечо под ней не уходит, когда рука поднята
@@ -83,7 +85,7 @@ function Bo.new(height: number?): Bo
 	-- Ветки медленнее ствола, грозди быстрее и мягче всех: крона приходит за плечом и качается ещё три-четыре раза.
 	return {
 		rig = rig, tree = part("bo_rowan"), birds = birds, stern = 0, happy = 0, open = 0, fly = false, kept = {}, t = 0, vel = Vector3.zero, push = Vector3.zero,
-		hand = {}, since = 0, gaze = { 0, 0, 0, 0 }, mix = {}, grip = { L = { 0, 0, 0, 0, 0 }, R = { 0, 0, 0, 0, 0 } }, phase = 0, run = 0, lumps = {}, snow = {}, shed = { L = 0, R = 0 }, wind = {},
+		hand = {}, since = {}, jolt = 9, gaze = { 0, 0, 0, 0 }, mix = {}, grip = { L = { 0, 0, 0, 0, 0 }, R = { 0, 0, 0, 0, 0 } }, phase = 0, run = 0, lumps = {}, snow = {}, shed = { L = 0, R = 0 }, wind = {},
 		springs = {
 			Trunk = spring(1.1, 0.35, 9, 0.006), BranchA = spring(0.8, 0.22, 16, 0.02), BranchB = spring(0.9, 0.22, 16, 0.02), Back = spring(0.84, 0.22, 16, 0.02),
 			Snow = spring(2.2, 0.3, math.deg(0.8), 0), -- не угол, а высота подскока в studs
@@ -217,16 +219,13 @@ local ACT: { [string]: (Bo, number) -> (Pose, { [string]: number }) } = {
 			ArmR3 = { -14 * fore, 0, -6 * fore + 12 * beat * sin(a - 0.95) }, FingersR = { -4 * fore - 5 * beat * sin(a - 1.5), 0, 0 },
 		}, { happy = up }
 	end,
-	-- Бросок: корпус скручивается и уходит назад, кисть у уха, потом всё летит вперёд: бок, плечо, предплечье, кисть. Снежок уходит на 0,62 с.
 	throw = function(self, u)
-		local wind = ease(u / 0.4) * (1 - ease((u - 0.42) / 0.16))
-		local whip = ease((u - 0.44) / 0.18) * (1 - ease((u - 0.85) / 0.5))
-		local late = ease((u - 0.48) / 0.18) * (1 - ease((u - 0.9) / 0.5))
-		return {
-			Body = { 5 * wind - 11 * whip, -10 * wind + 9 * whip, 0, 0, 0.1 * wind - 0.5 * whip, 0.5 * wind - 0.9 * whip }, Chest = { 4 * wind - 6 * whip, -17 * wind + 16 * whip, 0 }, Neck = { 0, 16 * wind - 12 * whip, 0 }, Head = { 5 * whip, 9 * wind - 8 * whip, 0 },
-			ArmR1 = { -10 * wind + 74 * whip, 0, 74 * wind + 16 * whip }, ArmR2 = { 20 * wind + 10 * late, 0, 96 * wind }, ArmR3 = { -16 * wind + 24 * late, 0, 0 },
-			ArmL1 = { 26 * wind - 20 * whip, 0, -24 * wind - 16 * whip }, ArmL2 = { 14 * wind + 18 * whip, 0, 0 },
-		}, { happy = math.max(wind, whip) }
+		local f = Toss.frame("throw", u)
+		return {}, { happy = f.happy, open = f.open }
+	end,
+	heave = function(self, u)
+		local f = Toss.frame("heave", u)
+		return {}, { happy = f.happy, open = f.open }
 	end,
 	run = function(self, u)
 		local c = self.phase
@@ -282,6 +281,41 @@ local function bound(self: Bo, w: number)
 	end
 end
 
+-- Бросок целиком: корпус по ключам, ладони и стопы тянутся к своим местам.
+local FACE_, WAY = V3(0, 0.55, -0.83).Unit, V3(-0.08, -0.83, -0.55).Unit -- куда в покое глядит ладонь и куда пальцы (левая)
+local MID = WAY * 2.6 + FACE_ -- от запястья до середины ладони
+local function toss(self: Bo, f: Toss.Frame, feet: { [string]: CFrame }, w: number)
+	local rig = self.rig
+	local k, root = rig.scale, rig.root :: CFrame
+	pose(self, "Body", CFrame.new(f.lift * k) * angles({ f.body.X, f.body.Y, f.body.Z }), w)
+	for name, r in { Chest = f.chest, Neck = f.neck, Head = f.head } :: { [string]: Vector3 } do
+		pose(self, name, angles({ r.X, r.Y, r.Z }), w)
+	end
+	for side, hand in { L = f.L, R = f.R } :: { [string]: Toss.Limb } do
+		local way = hand.way.Unit
+		local palm = (hand.palm - way * hand.palm:Dot(way)).Unit
+		local x = if side == "L" then 1 else -1
+		local mine = CFrame.fromMatrix(Vector3.zero, WAY:Cross(FACE_).Unit, WAY)
+		local turn = CFrame.fromMatrix(Vector3.zero, way:Cross(palm).Unit, way) * (if x > 0 then mine else mirror(mine)):Inverse()
+		local mid = V3(MID.X * x, MID.Y, MID.Z)
+		reach(self, "Arm" .. side, root * (CFrame.new((hand.at - turn * mid) * k) * turn), w, 0)
+	end
+	for side, at in { L = f.footL, R = f.footR } :: { [string]: Vector3 } do
+		reach(self, "Leg" .. side, (feet[side] + root:VectorToWorldSpace(at * k * w)) * CFrame.Angles(rad(-(if side == "L" then f.toeL else f.toeR) * w), 0, 0), 1, 0)
+	end
+end
+-- Середина правой ладони и куда она глядит, в мире. Обе: середина между ними.
+function Bo.palm(self: Bo, two: boolean): (Vector3, Vector3)
+	local k, right = self.rig.scale, self.rig:node("ArmR3")
+	local at = right * (V3(-MID.X, MID.Y, MID.Z) * k)
+	local spot = if two then (at + self.rig:node("ArmL3") * (MID * k)) / 2 else at
+	return spot, (right:VectorToWorldSpace(FACE_))
+end
+-- Начать позу с начала, даже если такая же ещё не кончилась.
+function Bo.play(self: Bo, name: string)
+	self.act, self.since[name] = name, 0
+end
+
 local function act(self: Bo, dt: number): { [string]: number }
 	local rig = self.rig
 	local mood: { [string]: number } = { stern = self.stern, happy = self.happy, open = self.open, shut = if rig.anim.shut then 1 else 0 }
@@ -290,24 +324,25 @@ local function act(self: Bo, dt: number): { [string]: number }
 	self.last = root.Position
 	self.run += (math.min(v, 260) - self.run) * (1 - exp(-dt * 10))
 	self.phase = (self.phase + dt / (beat(self.run / rig.scale))) % 1
-	self.since += dt
 	local feet: { [string]: CFrame } = { L = world(rig, "LegL3"), R = world(rig, "LegR3") } -- прошлая добавка уже снята: здесь ноги, какими их поставила походка
 	for name, make in ACT do
+		local throws = Toss.WIND[name] ~= nil
 		local on = self.act == name
 		if on and not self.mix[name] then
-			self.mix[name], self.since = 0, 0
+			self.mix[name], self.since[name] = 0, 0
 		end
 		local mix = self.mix[name]
 		if not mix then
 			continue
 		end
-		if name == "run" and mix == 0 then
+		if (name == "run" or throws) and mix == 0 then
 			table.clear(self.wind)
 		end
 		mix = clamp(mix + (if on then dt / 0.22 else -dt / 0.4), 0, 1)
 		self.mix[name] = (if mix > 0 then mix else nil) :: any
+		self.since[name] += dt
 		local w = ease(mix)
-		local bones, look: { [string]: number } = make(self, self.since)
+		local bones, look: { [string]: number } = make(self, self.since[name])
 		for bone, r in bones do
 			local at = angles({ r[1], r[2], r[3] })
 			pose(self, bone, if r[5] then CFrame.new(V3(r[4], r[5], r[6]) * rig.scale) * at else at, w)
@@ -315,13 +350,24 @@ local function act(self: Bo, dt: number): { [string]: number }
 		for key, x in look do
 			mood[key] = math.max(mood[key] :: number, x * w)
 		end
-		if name == "run" then
+		if throws then
+			local f = Toss.frame(name, self.since[name])
+			toss(self, f, feet, w)
+			self.hand.L, self.hand.R = (if w > 0 then f.grip.L else nil) :: any, (if w > 0 then f.grip.R else nil) :: any
+		elseif name == "run" then
 			bound(self, w)
 		else
 			for side, to in feet do
 				reach(self, "Leg" .. side, to, 1, 0)
 			end
 		end
+	end
+	-- Снежок в грудь: качнуло назад, живот дрогнул
+	self.jolt += dt
+	if self.jolt < 0.9 then
+		local j = exp(-self.jolt * 5) * sin(self.jolt * 15)
+		add(self, "Chest", CFrame.Angles(rad(5.5 * j), 0, 0))
+		add(self, "Belly", CFrame.new(0, 0, 0.35 * rig.scale * j))
 	end
 	return mood
 end
@@ -437,8 +483,8 @@ local function drape(self: Bo, dt: number)
 		local up = ease((math.acos(clamp(along:Dot(arm * along), -1, 1)) - rad(52)) / rad(18))
 		local inward = arm:VectorToObjectSpace(V3(if s == "L" then 1.1 else -1.1, 0, 0)) * up
 		local lag = CFrame.fromAxisAngle(axis, -math.min(bend * 0.5, 0.3))
-		if self.stage then
-			-- В сцене рука уходит далеко вперёд и вниз: снег остаётся на плече и наклоняется за ней не больше чем на 25 градусов, иначе торчал бы шипом.
+		if self.stage or self.mix.throw or self.mix.heave then
+			-- В сцене и в броске рука уходит далеко вперёд и вниз: снег остаётся на плече и наклоняется за ней не больше чем на 25 градусов, иначе торчал бы шипом.
 			local to = arm * along
 			local over = along:Cross(to)
 			local tip = if over.Magnitude > 1e-3 then CFrame.fromAxisAngle(over.Unit, math.min(math.acos(clamp(along:Dot(to), -1, 1)), rad(25))) else CFrame.identity

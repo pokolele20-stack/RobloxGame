@@ -26,7 +26,7 @@ local FLAT = V3(1, 0, 1)
 local BO = CampBo.AT * V3(0, 25, -13) -- куда в него попадают: шерсть на груди
 local WIDE = math.cos(math.rad(52)) -- цель выбирается перед камерой
 local CLOSE = 14 -- а рядом с любой стороны
-local BALL, BIG = 1.15, 5
+local BALL, BIG, BO_BALL = 1.15, 10, 4.4
 
 type Hit = { to: number, from: number?, by: string?, name: string?, n: number, frozen: boolean? }
 type Flight = { from: number, to: number, part: BasePart, size: number, start: Vector3, aim: Vector3, t: number, wind: number, clock: number, gone: boolean, sure: boolean, v: Vector3?, hit: Hit? }
@@ -82,12 +82,13 @@ end
 
 -- Всплеск снега там, куда прилетело.
 local function splat(at: Vector3, big: number, floor: number)
+	big = if big > 2 then 2 * (big / 2) ^ 0.55 else big -- комья Бо огромные: иначе снег закрывал бы весь экран
 	Man.puff(at, big)
 	Man.chunks(at, math.floor(4 + big * 3), 13 + 5 * big, 0.5 * big, floor)
 end
 
 local function launch(from: number, to: number, aim: Vector3, t: number, wind: number, big: boolean?, sure: boolean)
-	local size = if big then BIG else BALL * (if from == Rules.BO then 2.1 else 1)
+	local size = if big then BIG elseif from == Rules.BO then BO_BALL else BALL
 	local part = Man.ball(size)
 	part.Size *= 0.02
 	table.insert(flights, { from = from, to = to, part = part, size = size, start = aim, aim = aim, t = t, wind = wind, clock = 0, gone = false, sure = sure })
@@ -195,8 +196,15 @@ local function fly(f: Flight, dt: number): boolean
 	local spin = CFrame.Angles(f.clock * 11, f.clock * 7, 0)
 	if f.clock < f.wind then
 		-- Ещё в руке: снежок лепится и растёт.
+		if f.from == Rules.BO then
+			local at, grown = CampBo.ball(f.size / 2)
+			part.Size = Vector3.one * f.size * grown
+			part.CFrame = CFrame.new(at)
+			f.start = at
+			return true
+		end
 		local char = (find(f.from) :: any) and (find(f.from) :: Player).Character
-		local at = if f.from == Rules.BO then CampBo.hand() else char and Move.hand(char) or nil
+		local at = char and Move.hand(char) or nil
 		if not at then
 			return false
 		end
@@ -231,7 +239,7 @@ local function fly(f: Flight, dt: number): boolean
 	local near = f.to == Rules.BO or to ~= nil and ((to.Position - f.aim) * V3(1, 0.4, 1)).Magnitude < Rules.HIT
 	local w = math.clamp((u - 0.35) / 0.5, 0, 1)
 	local goal = if near and to then f.aim:Lerp(to.Position + V3(0, 0.7, 0), w * w * (3 - 2 * w)) else f.aim
-	local high = (1 + (goal - f.start).Magnitude * 0.055) * (if f.from == Rules.BO then 2.2 else 1)
+	local high = (1 + (goal - f.start).Magnitude * 0.055) * (if f.from == Rules.BO then 0.7 else 1)
 	part.CFrame = CFrame.new(f.start:Lerp(goal, u) + V3(0, high * 4 * u * (1 - u), 0)) * spin
 	if u < 1 then
 		return true
@@ -345,8 +353,17 @@ local function ball(e: any)
 		end
 	end
 	if e.from == Rules.BO then
-		CampBo.throw(e.at)
-		launch(e.from, e.to, e.at, e.t, Rules.BO_WIND, e.big, true)
+		if e.aim then -- уже замахнулся и решил, куда
+			for _, f in flights do
+				if f.from == e.from and f.to == e.to and not f.gone then
+					f.aim, f.t = e.at, e.t
+					CampBo.aim(e.at)
+				end
+			end
+			return
+		end
+		CampBo.throw(e.at, e.big == true)
+		launch(e.from, e.to, e.at, e.t, if e.big then Rules.BO_HEAVE else Rules.BO_WIND, e.big, true)
 		return
 	end
 	local who = find(e.from)
