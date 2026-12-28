@@ -28,9 +28,7 @@ real.HumanoidRootPart.Anchored = true
 real:PivotTo(CF(0, -300, 0))
 char:Destroy()
 -- Поляна чистая: ёлки и сугробы долины с неё убраны, дальнее мелкое не пишется.
-if not STILL then -- чужой зверь убирается целиком: без одной кости просмотр не нарисует и остальных
-	for _, m in WS:GetDescendants() do if m:IsA("Model") and m:GetAttribute("Skin") and m.Parent and G0:PointToObjectSpace(m:GetPivot().Position).Magnitude > 110 then m:Destroy() end end
-end
+-- Чужих зверей не трогаем: сцену долины ведёт игра, а без одной кости просмотр не нарисует никого.
 local function skinned(m) while m and m ~= WS do if m:GetAttribute("Skin") then return true end m = m.Parent end return false end
 for _, m in Rig.root:GetDescendants() do
 	if m:IsA("BasePart") and m.Parent and not skinned(m) then
@@ -177,6 +175,7 @@ local function actor(w)
 	end
 	return o
 end
+local function sink(z) if z < 30 then return 0 end return 8.8 * (1 - (1 - min(1, (z - 30) / 15)) ^ 1.4) end -- за кромкой уступа склон вниз
 local movers, after = {}, {}
 local function runner(id, h, pack, stops, moves, keys)
 	local p = pet(id, h, pack)
@@ -205,7 +204,7 @@ local function run(long, from, to)
 		for _, p in movers do
 			p.act.t = T
 			local at, mood, speed = Acting.follow(p.act, p.rig.anim, p.path(T))
-			at = G * at
+			at = G * CF(0, -sink(at.Z), 0) * at
 			if p.gaze then local g, k = p.gaze(T) if g then p.rig.anim.gaze = { at = (G * CF(g)).Position, k = k or 1 } else p.rig.anim.gaze = nil end end
 			Animator.step(p.rig, DT, at, mood, speed)
 			p.at = at
@@ -237,20 +236,20 @@ end
 if what == "go" then
 	-- Уход. Главный миг: рюкзак больше зайчика, он гордо встал и опрокинулся на спину, лапы в воздухе.
 	local J, SLAM, BITE, DOWN = V3(0.6, 0, 10.6), 2.86, 4.95, 6.05
-	local wolf = runner("storm_wolf", 6.4, "pack_go", { { 0, 8.2, 15.5, yaw = 0.55 }, { 3.55, 8.2, 15.5, yaw = 0.7 }, { 4.55, 5.0, 12.9, "walk", yaw = 1.45 }, { 6.35, 5.0, 12.9, yaw = 1.45 }, { 7.4, 4.6, 16.5, "walk", yaw = 2.9 }, { 10.6, 4.4, 39, "walk", yaw = 3.14 } },
+	local wolf = runner("storm_wolf", 7.6, "pack_go", { { 0, 8.6, 15.5, yaw = 0.55 }, { 3.55, 8.6, 15.5, yaw = 0.7 }, { 4.55, 5.4, 13.1, "walk", yaw = 1.45 }, { 6.35, 5.4, 13.1, yaw = 1.45 }, { 7.4, 4.6, 16.5, "walk", yaw = 2.9 }, { 10.6, 4.4, 39, "walk", yaw = 3.14 } },
 		{ { "tilt", 2.95, 1.1, 1, 1 }, { "look", 6.5, 0.9, 1, -1 } },
-		{ { 0, {} }, { 4.3, {} }, { 4.8, { neck = -0.95, head = 0.2, lift = -0.05, pitch = -0.1 } }, { 4.95, { neck = -1.0, head = 0.25, lift = -0.06, pitch = -0.1, jaw = -0.2 } }, { 5.35, { neck = 0.15, head = -0.1, pitch = 0.04 } }, { 5.7, { neck = 0.1, head = -0.15, pitch = 0.03 } }, { 6.02, { neck = -0.62, head = 0.1, pitch = -0.06, lift = -0.03 } }, { 6.45, {} } })
+		{ { 0, {} }, { 4.3, {} }, { 4.8, { neck = -0.95, head = 0.2, lift = -0.05, pitch = -0.1 } }, { 4.95, { neck = -1.0, head = 0.25, lift = -0.06, pitch = -0.1, jaw = -0.2 } }, { 5.35, { neck = 0.6, head = -0.15, pitch = 0.1 } }, { 5.7, { neck = 0.55, head = -0.2, pitch = 0.1 } }, { 6.02, { neck = -0.62, head = 0.1, pitch = -0.06, lift = -0.03 } }, { 6.45, {} } })
 	wolf.gaze = function(t) if t < 6.5 then return V3(J.X, if t < 2.8 then 3 else 1.6, J.Z), 0.9 end return nil end
 	local bird = runner("moss_shoebill", 6.6, "pack_go", { { 0, -9.5, 15, yaw = -0.6 }, { 6.7, -9.5, 15, yaw = -0.7 }, { 7.5, -8.4, 17.5, "walk", yaw = -2.9 }, { 10.6, -5.4, 38, "walk", yaw = -3.1 } }, { { "tilt", 3.2, 1.6, 1, -1 } })
 	bird.gaze = function(t) if t < 6.6 then return V3(J.X, 2, J.Z), 0.8 end return nil end
-	local bun = runner("frost_jerboa", 3.5, "pack_go", {
+	local bun = runner("frost_jerboa", 4.0, "pack_go", {
 		{ 0, J.X, J.Z, yaw = 0.25 }, { 0.12, J.X, J.Z, yaw = 0.25 }, { 0.42, J.X, J.Z, "leap", high = 0.8, yaw = 0.25, sink = 0.1, set = 0.12 }, { 0.6, J.X, J.Z, yaw = 0.25 }, { 0.9, J.X, J.Z, "leap", high = 1.0, yaw = 0.25, sink = 0.1, set = 0.12 },
-		{ 1.26, J.X, J.Z, yaw = 0.25 }, { 1.84, J.X, J.Z + 0.2, "leap", high = 3.4, yaw = 0.15, sink = 0.2, set = 0.3 }, { 6.3, J.X, J.Z + 0.2, yaw = 0.15 },
+		{ 1.26, J.X, J.Z, yaw = 0.25 }, { 1.84, J.X, J.Z + 0.2, "leap", high = 3.4, yaw = 0.15, sink = 0.2, set = 0.3 }, { 2.0, J.X, J.Z + 0.2, yaw = 0.15 }, { 2.28, J.X, J.Z + 0.2, "leap", high = 0.5, yaw = 1.3, sink = 0.08, set = 0.1 }, { 6.3, J.X, J.Z + 0.2, yaw = 1.3 },
 		{ 6.32, 0.9, 12.4, yaw = 3.0 }, { 6.55, 0.9, 12.4, yaw = 3.0 }, { 7.15, 0.9, 12.4, yaw = 6.28 - 0.35 }, { 7.95, 0.9, 12.4, yaw = 6.28 - 0.35 }, { 8.35, 0.9, 12.6, yaw = 9.42 }, { 10.6, 0.2, 36, "run", yaw = 9.42 } },
 		{ { "shake", 6.35, 0.75, 0.8 }, { "bow", 7.25, 0.7, 0.9 } })
 	bun.gaze = function(t) if t < 1.2 then return V3(-3, 4.4, 4), 1 end return nil end
 	bun.bare = true
-	local FALL = { { 0, 0, 0 }, { 1.9, 0, 0 }, { 2.1, 0.16, 0 }, { 2.28, -0.12, 0 }, { 2.45, 0.2, 0 }, { 2.62, 0.55, 0.15 }, { SLAM, 1.78, 1.52, snap = true }, { 2.98, 1.62, 1.75 }, { 3.12, 1.78, 1.5 }, { 3.6, 1.7, 1.52 }, { 4.9, 1.75, 1.52 } }
+	local FALL = { { 0, 0, 0 }, { 2.28, 0, 0 }, { 2.42, -0.1, 0 }, { 2.56, 0.2, 0 }, { 2.7, 0.6, 0.15 }, { SLAM, 1.78, 1.74, snap = true }, { 2.98, 1.62, 2.0 }, { 3.12, 1.78, 1.71 }, { 3.6, 1.7, 1.74 }, { 4.9, 1.75, 1.74 } }
 	local mouth = function() return wolf.rig:node("Head") * CF(0, -0.35 * wolf.rig.scale, -2.35 * wolf.rig.scale) end
 	bun.post = function(t, at)
 		local s = bun.rig.scale
@@ -262,7 +261,7 @@ if what == "go" then
 			for i, n in { "L", "R" } do
 				local g = if i == 1 then 0 else pi
 				node(bun, "LegB" .. n .. "1", 0.5 * kick + (0.85 * kick + 0.5 * hang) * sin(w * (1 - 0.35 * hang) + g), 0, 0.35 * kick * (i * 2 - 3)) node(bun, "LegB" .. n .. "2", -0.5 * kick + 0.7 * kick * sin(w + g + 1), 0, 0)
-				node(bun, "Arm" .. n .. "1", 1.0 * kick + 0.9 * kick * sin(w * 1.1 + g + 0.6) + 0.5 * hang, 0, (i * 2 - 3) * (0.9 * kick + 0.5 * hang)) 
+				node(bun, "Arm" .. n .. "1", 0.3 * kick + 0.8 * kick * sin(w * 1.1 + g + 0.6) + 0.5 * hang, 0, (i * 2 - 3) * (0.9 * kick + 0.5 * hang)) 
 				node(bun, "Ear" .. n .. "1", -0.5 * kick + 0.25 * kick * sin(w * 0.5 + g) - 0.2 * hang, 0, (i * 2 - 3) * (0.7 * kick)) node(bun, "Ear" .. n .. "2", -0.4 * kick, 0, (i * 2 - 3) * 0.3 * kick)
 			end
 			node(bun, "Head", 0.35 * kick + 0.1 * sin(w * 0.5) * kick, 0.35 * kick * sin(t * 5), 0) node(bun, "Jaw", -0.45 * kick, 0, 0)
@@ -270,11 +269,13 @@ if what == "go" then
 			local lie = at * CF(0, up, 0.35) * A(ang, 0, roll) * CF(0, 0, -0.35)
 			if t < BITE then return lie end
 			-- Волк держит рюкзак за верх: зайчик висит под ним и перебирает лапами.
-			local top = CF(bun.rig.nodes[bun.rig.index.Chest].home or V3()) * CF(BACK.frost_jerboa[1] * s) * A(BACK.frost_jerboa[2], 0, 0) * CF(0, 2.75 * s * BACK.frost_jerboa[3], 0)
+			local top = CF(bun.rig.nodes[bun.rig.index.Chest].home or V3()) * CF(BACK.frost_jerboa[1] * s) * A(BACK.frost_jerboa[2], 0, 0) * CF(0, 2.1 * s * BACK.frost_jerboa[3], 0)
 			local grip = mouth().Position
-			local face = G * A(0, 0.15 + (3.0 - 0.15) * ease((t - 5.1) / 0.7), 0)
+			local face = G * A(0, 1.3 + (3.0 - 1.3) * ease((t - 5.1) / 0.7), 0)
 			local swing = 0.35 * hang * sin((t - 5.0) * 8) * exp(-(t - 5.0) * 1.2)
 			local hung = CF(grip) * face.Rotation * A(-0.15 + swing, 0, swing * 0.5) * CF(top.Position):Inverse()
+			local low = (G:Inverse() * hung).Position.Y -- не ниже снега
+			hung = hung + V3(0, max(0, 0.9 - low), 0)
 			local u = ease((t - BITE) / 0.3)
 			local v = ease((t - (DOWN - 0.16)) / 0.16)
 			local foot = G * CF(0.9, 0, 12.4) * A(0, 3.0, 0)
@@ -310,8 +311,129 @@ if what == "go" then
 			bun.pack:place(CF(pos) * bun.from.Rotation:Lerp(on.Rotation, ease(u)) * A(-2 * pi * u, 0, 0))
 		else bun.pack:place(on) end
 	end)
-	cues = { { 1.84, function() snowburst(J.X, 0.2, J.Z, 10, 0.7, 7) end }, { SLAM, function() snowburst(J.X, 0.3, J.Z + 1.8, 34, 1.5, 15, 88) FxRec.shake(0.5) end }, { 3.12, function() snowburst(J.X, 0.2, J.Z + 1.8, 8, 0.8, 6) end }, { 6.06, function() snowburst(0.9, 0.2, 12.4, 10, 0.7, 6) end } }
-	camera = lens({ { 0, V3(5.2, 5.4, -3.6), V3(-0.8, 3.2, 9), 50 }, { 0.9, V3(5.2, 5.0, -3.4), V3(-0.4, 3.6, 9), 50 }, { 1.7, V3(5.0, 3.6, -1.8), V3(0.2, 3.3, 10), 48 }, { 2.7, V3(4.4, 2.4, -0.2), V3(0.6, 2.3, 10.5), 46 }, { 4.2, V3(4.0, 2.2, 0.2), V3(1.0, 2.2, 10.8), 47 }, { 5.0, V3(3.2, 3.2, -1.6), V3(1.6, 3.2, 11.5), 52 }, { 6.2, V3(1.8, 3.8, -2.4), V3(1.2, 3.2, 12), 54 }, { 7.6, V3(0.6, 5.4, -4.6), V3(0.2, 4.0, 14), 60 }, { 10.6, V3(-0.6, 8.2, -7.5), V3(-0.6, 8.5, 22), 66 } })
+	cues = { { 1.84, function() snowburst(J.X, 0.2, J.Z, 10, 0.7, 7) end }, { SLAM, function() snowburst(J.X + 1.9, 0.3, J.Z - 0.2, 34, 1.5, 15, 88) FxRec.shake(0.5) end }, { 3.12, function() snowburst(J.X + 1.9, 0.2, J.Z - 0.2, 8, 0.8, 6) end }, { 6.06, function() snowburst(0.9, 0.2, 12.4, 10, 0.7, 6) end } }
+	camera = lens({ { 0, V3(5.2, 5.4, -3.6), V3(-0.8, 3.2, 9), 50 }, { 0.9, V3(5.2, 5.0, -3.4), V3(-0.4, 3.6, 9), 50 }, { 1.7, V3(5.0, 3.6, -1.8), V3(0.2, 3.3, 10), 48 }, { 2.6, V3(2.2, 3.0, 0.4), V3(0.7, 2.7, 10.6), 42 }, { 3.0, V3(1.8, 3.4, 1.0), V3(1.5, 2.2, 10.8), 34 }, { 4.1, V3(1.5, 3.2, 1.4), V3(1.8, 2.4, 10.8), 35 }, { 5.0, V3(3.2, 3.2, -1.6), V3(1.6, 3.2, 11.5), 52 }, { 6.2, V3(1.8, 3.8, -2.4), V3(1.2, 3.2, 12), 54 }, { 7.6, V3(0.6, 5.4, -4.6), V3(0.2, 4.0, 14), 60 }, { 10.6, V3(-0.6, 8.2, -7.5), V3(-0.6, 8.5, 22), 66 } })
 	run(10.4)
+end
+if what == "back" then
+	-- Возвращение. Главный миг: волк тормозит, рюкзаки по инерции вываливают добычу, и игрок стоит в ней по шею.
+	local HIT, POP, HOME = 3.15, 5.95, V3(0, 0, 3)
+	local rng = Random.new(7)
+	local wolf = runner("storm_wolf", 7.6, "pack_full", { { 0, 6, 47, yaw = 0 }, { 1.45, 6, 47, yaw = 0 }, { 1.7, 5.6, 33, "run", yaw = 0.05 }, { 2.05, 5.0, 25, "leap", high = 3.2, yaw = 0.1 }, { 2.5, 4.2, 16.5, "run", yaw = 0.15 }, { 3.2, 3.6, 11, "slide", yaw = 0.3 }, { 9.4, 3.6, 11, yaw = 0.3 } },
+		{ { "crouch", 2.45, 1.0, 1.2 }, { "tilt", 4.5, 1.2, 1, 1 }, { "howl", 6.9, 1.9, 1 } })
+	local bird = runner("moss_shoebill", 6.6, "pack_full", { { 0, -7, 47, yaw = 0 }, { 1.65, -7, 47, yaw = 0 }, { 1.95, -7, 33, "run", yaw = 0 }, { 2.7, -8.6, 14, "run", yaw = 0.2 }, { 3.35, -9.4, 7.4, "slide", yaw = -0.8 }, { 9.4, -9.4, 7.4, yaw = -0.9 } }, { { "shake", 3.8, 0.8, 1 }, { "tilt", 4.9, 1.0, 1, -1 } })
+	local bun = runner("frost_jerboa", 4.0, "pack_full", { { 0, 0.5, 47, yaw = 0 }, { 1.2, 0.5, 47, yaw = 0 }, { 1.45, 0.5, 33, "run", yaw = 0 }, { 1.9, 0.6, 22, "leap", high = 5, yaw = 0 }, { 2.45, 0.4, 11, "run", yaw = 0 }, { 2.95, 0.1, 5.2, "leap", high = 3.6, y = 1.7, yaw = 0 }, { 3.6, 0, 4.2, "fly", y = 0.6, yaw = 0 }, { 9.4, 0, 4.2, y = 0.6, yaw = 0 } })
+	local all = { wolf, bird, bun }
+	local eye = function(t) return if t > 3.6 then V3(0, 5, 3) else V3(0, 4, 4) end
+	wolf.gaze = function(t) if t > 6.8 then return nil end return eye(t), 0.9 end
+	bird.gaze = function(t) return eye(t), 0.8 end
+	for _, p in all do p.light = Rig.new("pack_go") p.light = Rig.new("pack_go", p.light.height * p.rig.scale * BACK[p.id][3]) p.light:place(CF(0, -300, 0)) end
+	local headTop = function() return man.flat.Position.Y - G.Position.Y end
+	-- Зайчик выныривает на макушку игрока со звездой над головой.
+	local star = Rig.new("res_star") star = Rig.new("res_star", 2.3) star:place(CF(0, -300, 0))
+	local SEAT = V3(0, 5.15, 3)
+	bun.post = function(t, at)
+		if t < 3.7 then
+			local k = hill(t, 2.5, 2.8, 3.6, 3.7)
+			node(bun, "ArmL1", 1.7 * k, 0, -0.7 * k) node(bun, "ArmR1", 1.7 * k, 0, 0.7 * k)
+			return nil
+		end
+		local y, sq = Puppet.at({ { 3.7, 0, 0 }, { POP - 0.05, 0.4, 0 }, { POP + 0.25, 7.6, 0 }, { POP + 0.5, SEAT.Y, 1, snap = true }, { POP + 0.62, SEAT.Y - 0.35, 1 }, { POP + 0.9, SEAT.Y, 0 }, { 9.4, SEAT.Y, 0 } }, t)
+		local spin = -0.9 - 2 * pi * (1 - ease((t - POP) / 0.5))
+		local hold = ease((t - POP) / 0.15)
+		local bob = 0.12 * sin((t - POP) * 9) * hill(t, 6.6, 6.9, 9, 9.4)
+		node(bun, "ArmL1", 2.6 * hold, 0, -0.35 * hold) node(bun, "ArmR1", 2.6 * hold, 0, 0.35 * hold)
+		node(bun, "LegBL1", 0.9 * hold, 0, 0) node(bun, "LegBR1", 0.9 * hold, 0, 0)
+		return G * CF(SEAT.X, y - (if t < POP - 0.05 then 0.5 else 0) + bob, SEAT.Z) * A(0, spin, 0)
+	end
+	bun.bare = false
+	table.insert(after, function(t)
+		if t >= POP - 0.25 then star:place(bun.at * CF(0, 3.35, -1.0) * A(0, 0.4 * sin(t * 3), 0.12 * sin(t * 5))) end
+		for _, p in all do
+			local gone = t > (if p == bun then 3.3 else 3.45)
+			if gone and not p.bare then p.bare = true p.pack:place(CF(0, -300, 0)) end
+			if p.bare then
+				local b = BACK[p.id]
+				if p == bun then p.light:place(CF(0, -300, 0)) else p.light:place(p.rig:node("Chest") * CF(b[1] * p.rig.scale) * A(b[2], 0, 0)) end
+			end
+		end
+	end)
+	-- Куча: кольца вокруг игрока, снизу вверх. Каждая вещь летит из рюкзака по дуге и ложится на своё место.
+	local KIND = { "res_ice", "res_log", "res_crystal", "res_brick", "res_candy", "res_coal", "res_shroom", "res_star" }
+	local loot = {}
+	local function thing(x, y, z, land, from, size)
+		local id = KIND[#loot % #KIND + 1]
+		local rig = Rig.new(id) rig = Rig.new(id, rig.height * size)
+		rig:place(CF(0, -300, 0))
+		table.insert(loot, { rig = rig, to = V3(x, y, z), land = land, fly = rng:NextNumber(0.42, 0.6), from = from, turn = A(rng:NextNumber(-0.7, 0.7), rng:NextNumber(0, 6.2), rng:NextNumber(-0.7, 0.7)), axis = rng:NextUnitVector(), spin = rng:NextNumber(5, 11), h = rig.height })
+	end
+	local one0 = Rig.new("res_brick") print("кирпич", one0.height) one0:place(CF(0, -300, 0))
+	local rings = { { 4.9, 0.1, 15 }, { 3.8, 0.5, 13 }, { 3.5, 1.3, 11 }, { 2.8, 1.8, 10 }, { 2.2, 2.35, 8 } }
+	for k, q in rings do
+		for i = 1, q[3] do
+			local a = 2 * pi * (i + 0.5 * (k % 2)) / q[3] + rng:NextNumber(-0.12, 0.12)
+			local d = q[1] + rng:NextNumber(-0.25, 0.25)
+			thing(HOME.X + d * sin(a), q[2] + rng:NextNumber(-0.1, 0.15), HOME.Z + d * cos(a), HIT - 0.12 + 0.95 * (k - 1 + rng:NextNumber(0, 1)) / #rings, if i % 5 == 0 then bun elseif i % 5 < 3 then wolf else bird, rng:NextNumber(0.95, 1.25))
+		end
+	end
+	for i = 1, 9 do local a = rng:NextNumber(0, 6.2) thing(HOME.X + 7.2 * sin(a), 0.05, HOME.Z + 6.6 * cos(a) - 0.5, HIT + rng:NextNumber(0.1, 0.8), if i % 2 == 0 then wolf else bird, 1) end
+	KIND = { "res_candy" }
+	local last = nil
+	thing(0, 5.2, 3, 4.95, wolf, 1.1) last = loot[#loot]
+	table.insert(after, function(t)
+		for _, o in loot do
+			local t0 = o.land - o.fly
+			if o == last then t0 = o.land - 1.15 end
+			if t >= t0 and not o.start then
+				local pack = if o.from.bare then o.from.light else o.from.pack
+				o.start = if o == last then G * V3(1.4, 17, 5.5) else (o.from.rig:node("Chest") * CF(V3(rng:NextNumber(-0.6, 0.6), 1.6, 0) * o.from.rig.scale)).Position
+			end
+			if not o.start then continue end
+			local to = G * o.to
+			local u = (t - t0) / (o.land - t0)
+			if u < 1 then
+				local arc = if o == last then 0 else 7.5
+				local fall = if o == last then u * u else u
+				o.rig:place(CF(o.start:Lerp(to, fall) + V3(0, arc * u * (1 - u), 0)) * CFrame.fromAxisAngle(o.axis, (1 - u) * o.spin) * o.turn)
+			else
+				if not o.done then o.done = true if rng:NextNumber() < 0.35 then snowburst(o.to.X, max(o.to.Y, 0.1), o.to.Z, 3, 0.7, 7) end end
+				local w = t - o.land
+				local y = 0.45 * abs(sin(w * 13)) * exp(-w * 7) -- отскок
+				if o == last then -- стукнула по макушке и скатилась
+					local v = min(1, w / 0.55)
+					local e = V3(-3.9, 0.9, 1.0):Lerp(V3(), 0)
+					o.rig:place(CF(to:Lerp(G * e, v) + V3(0, 9 * v * (1 - v), 0)) * CFrame.fromAxisAngle(o.axis, v * 7) * o.turn)
+					continue
+				end
+				if o.to.Y > 2.2 and t > POP - 0.1 then -- зайчик раздвинул верх
+					local v = min(1, (t - POP + 0.1) / 0.6)
+					local out = V3(o.to.X, 0, o.to.Z - 3).Unit * 1.1 * v
+					y = -0.5 * v + 5 * v * (1 - v)
+					o.rig:place(CF(to + V3(out.X, y, out.Z)) * A(v * 1.5, 0, v) * o.turn)
+					continue
+				end
+				local sag = -0.12 * ease((t - 4.1) / 0.3) * (o.to.Y / 3)
+				o.rig:place(CF(to + V3(0, y + sag, 0)) * o.turn)
+			end
+		end
+	end)
+	man = actor({
+		at = { { 0, 0, 0, 3 }, { 2.4, 0, 0, 3 }, { 2.75, 0, -0.35, 3.1 }, { 3.0, 0, -0.1, 2.7, snap = true }, { 3.3, 0, -0.35, 2.4 }, { 3.7, 0, -0.15, 3 }, { 4.95, 0, -0.1, 3 }, { 5.03, 0, -0.35, 3, snap = true }, { 5.3, 0, -0.1, 3 }, { POP + 0.5, 0, 0, 3 }, { POP + 0.62, 0, -0.4, 3, snap = true }, { POP + 0.95, 0, -0.05, 3 }, { 9.4, 0, -0.05, 3 } },
+		yaw = { { 0, 190 }, { 2.9, 190 }, { 3.6, 309 }, { 9.4, 309 } },
+		chest = { { 0, 0.05 }, { 1.4, 0.12 }, { 2.75, -0.15 }, { 3.0, 0.35, snap = true }, { 3.5, -0.1 }, { 9.4, 0 } },
+		L = { { 0, -1.4, 2.2, -0.4 }, { 1.5, -1.4, 2.2, -0.4 }, { 1.85, -1.9, 5.8, -0.6 }, { 2.4, -1.7, 5.4, -0.9 }, { 2.75, -1.3, 3.6, -1.5 }, { 3.0, -0.8, 3.5, -1.4 }, { 3.2, -1.9, 4.9, -0.8, snap = true }, { 3.8, -1.3, 2.2, -0.6 }, { 6.9, -1.3, 2.2, -0.6 }, { 7.3, -1.9, 6.0, -0.3 }, { 7.7, -1.5, 5.6, -0.5 }, { 8.1, -1.9, 6.0, -0.3 }, { 8.5, -1.5, 5.6, -0.5 }, { 9.4, -1.9, 6.0, -0.3 } },
+		R = { { 0, 0.5, 4.75, -0.95 }, { 1.4, 0.5, 4.75, -0.95 }, { 1.85, 1.9, 5.8, -0.6 }, { 2.4, 1.7, 5.4, -0.9 }, { 2.75, 1.3, 3.6, -1.5 }, { 3.0, 0.8, 3.5, -1.4 }, { 3.2, 1.9, 4.9, -0.8, snap = true }, { 3.8, 1.3, 2.2, -0.6 }, { 6.9, 1.3, 2.2, -0.6 }, { 7.3, 1.9, 6.0, -0.3 }, { 7.7, 1.5, 5.6, -0.5 }, { 8.1, 1.9, 6.0, -0.3 }, { 8.5, 1.5, 5.6, -0.5 }, { 9.4, 1.9, 6.0, -0.3 } },
+		FL = { { 0, 0.55, 2.8 }, { 9.4, 0.55, 2.8 } }, FR = { { 0, -0.55, 3.2 }, { 9.4, -0.55, 3.2 } },
+		gaze = function(t)
+			if t < 1.5 then return (G * CF(1, 3, 30)).Position elseif t < 3.2 then return bun.at * V3(0, 2.4, 0) elseif t < 5.0 then return (G * CF(8, 4.6, -4)).Position elseif t < POP + 0.2 then return (G * CF(-4, 3.4, 0)).Position end
+			return (G * CF(5, 9, -2)).Position
+		end,
+	})
+	cues = { { HIT, function() FxRec.shake(0.7) snowburst(0, 1, 3, 26, 1.6, 15, 90) end }, { 3.45, function() snowburst(0, 0.4, 3, 20, 1.5, 12, 90) end }, { 1.72, function() snowburst(5.6, 0.3, 30, 24, 1.8, 14, 70) end }, { POP, function() snowburst(0, 4.4, 3, 16, 1.0, 12, 60) end },
+		{ POP + 0.3, function() FxRec.burst(star.nodes and bun.at * CF(0, 4.2, -1) or G, 26, { color = Color3.fromHex("FFE36B"), color2 = Color3.fromHex("FFFFFF"), size = 0.7, life = 0.8, speed = 11, gravity = 14, spread = 180 }) end } }
+	for i = 0, 11 do table.insert(cues, { 0.1 + 0.13 * i, function() local k = i / 11 for _, x in { -6, 0.5, 6 } do snowburst(x + rng:NextNumber(-2, 2), -1.4, 33, math.ceil(3 + 5 * k), 1.6 + 1.4 * k, 6 + 9 * k, 50) end if i > 4 then FxRec.shake(0.08 + 0.12 * k) end end }) end
+	for i = 0, 7 do table.insert(cues, { 2.5 + 0.08 * i, function() local q = G:Inverse() * wolf.at snowburst(q.X, 0.3, q.Z - 2, 7, 1.3, 13, 60) local w = G:Inverse() * bird.at snowburst(w.X, 0.3, w.Z - 1, 4, 1.0, 9, 60) end }) end
+	camera = lens({ { 0, V3(8.0, 4.0, -7), V3(-0.5, 4.6, 14), 50 }, { 1.6, V3(7.6, 3.8, -6.2), V3(0, 4.6, 14), 48 }, { 2.6, V3(8.0, 3.8, -5.6), V3(0.8, 4.0, 8), 54 }, { 3.2, V3(8.4, 4.0, -5.4), V3(0.6, 3.4, 5), 54 }, { 4.4, V3(8.0, 6.4, -5.0), V3(0, 3.7, 3.6), 48 }, { 5.7, V3(7.5, 6.3, -4.6), V3(0, 3.9, 3.4), 46 }, { 6.6, V3(8.8, 6.3, -6.2), V3(0, 5.0, 4), 54 }, { 9.4, V3(9.8, 6.8, -7.4), V3(-0.4, 5.0, 4.6), 54 } })
+	run(8.9)
 end
 return tapeOut()
