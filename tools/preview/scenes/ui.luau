@@ -1,4 +1,5 @@
 -- Окна и лагерь в новом виде. ui: лагерь и гнёзда, ui:<окно> одно окно, ui:<окно>:ru по-русски, ui:<окно>:phone на экране телефона, ui:<окно>:low список внизу. ui:egg шансы перед покупкой, ui:sled слова на карточке саней, ui:drop отметить и отпустить оптом, ui:dropsure кто уйдёт, ui:goal спросить перед заездом.
+-- :snow ещё не доезжал до леса, :low список внизу.
 -- Нажатие по надписи или имени кнопки: сцена ведёт окно так же, как палец.
 local acts = {} do local Ui = mod("Ui") local real = Ui.button Ui.button = function(p, text, pos, size, color, act, o) local b = real(p, text, pos, size, color, act, o) table.insert(acts, { b, act }) return b end end
 local function click(name) for i = #acts, 1, -1 do local b = acts[i][1] if b.frame:IsDescendantOf(gui) and (b.label.Text == name or b.frame.Name == name or b.frame.LayoutOrder == name) then acts[i][2]() return end end error("нет кнопки " .. tostring(name)) end
@@ -16,7 +17,7 @@ local nests = {}
 for i, e in { "egg_snow", "egg_desert", "egg_candy", "egg_crystal", "egg_lava", "egg_space" } do table.insert(nests, { egg = e, at = now + ({ -5, 123, -5, 460, 852, -5 })[i] }) end
 local full = what ~= "nests3"
 WS:SetAttribute("YetiEvent", 0) WS:SetAttribute("YetiPeriod", 1200)
-State.set(state({ speed = 8.01e7, rate = 5200, coins = 75000, coinMult = 6.2, pets = pets, team = t, slots = 5, best = 12480, tread = 4, rebirths = 2, hatched = 60, runs = 30, luck = 1.5, nestSlots = if full then 6 else 3,
+State.set(state({ speed = 8.01e7, rate = 5200, coins = 75000, coinMult = 6.2, pets = pets, team = t, slots = 5, best = if table.find(arg, "snow") then 4200 else 12480, tread = 4, rebirths = 2, hatched = 60, runs = 30, luck = 1.5, nestSlots = if full then 6 else 3,
 	nests = if full then nests else { nests[1], nests[4] }, sleds = { sled_start = true, sled_husky = true, sled_moss = true }, sled = "sled_husky", up = { magnet = 3 }, index = { ["frost_jerboa:normal"] = true, ["storm_wolf:normal"] = true, ["sun_lion:gold"] = true, ["snow_markhor:normal"] = true },
 	items = { egg_snow = 3, egg_crystal = 1, potion_speed = 2, potion_luck = 1, treat = 14, tuft = 6 }, journey = { Step = 8, Have = 1757 }, pity = { 3, 5, 26 },
 	gifts = { 1 }, settings = { g_done = true }, sold = { [2] = 3 }, wild = { 1 }, quests = { { id = "runs5", goal = 5, have = 5, claimed = false }, { id = "hatch6", goal = 6, have = 4, claimed = false }, { id = "hatch15", goal = 15, have = 15, claimed = true } } }))

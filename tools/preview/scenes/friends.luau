@@ -44,7 +44,7 @@ elseif what == "side" then -- Д2: лица сбоку от листа, одно
 elseif what == "camp" then
 	for _, n in { 0, 1, 4 } do crowd(n) shot("fr_camp" .. n .. tail) end
 elseif what == "pick" then
-	crowd(4) DuelHud.pick({ { id = 21, name = "NordicFox", busy = false, pal = true }, { id = 22, name = "Pavel_2014", busy = true, pal = true }, { id = 23, name = "sledqueen", busy = false, pal = false }, { id = 24, name = "Tundra88", busy = false, pal = false } }, function() end, function() end, function() end) shot("fr_pick" .. tail)
+	crowd(4) DuelHud.pick({ { id = 21, name = "NordicFox", busy = false, pal = true }, { id = 22, name = "Pavel_2014", busy = true, pal = true }, { id = 23, name = "sledqueen", busy = false, pal = false }, { id = 24, name = "Tundra88", busy = false, pal = false } }, function() end, function() end, function() end, function() end) shot("fr_pick" .. tail)
 elseif what == "invite" then
 	crowd(1)
 	DuelHud.invite({ id = 21, name = "NordicFox", world = 2, wins = 7, ride = true, gift = true }, function() end) shot("fr_invite" .. tail) DuelHud.closeInvite()

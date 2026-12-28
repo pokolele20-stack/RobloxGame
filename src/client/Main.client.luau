@@ -30,6 +30,7 @@ local RunView = require(script.Parent.RunView)
 local Duel = require(script.Parent.Duel)
 local DuelHud = require(script.Parent.DuelHud)
 local DuelView = require(script.Parent.DuelView)
+local Duo = require(script.Parent.Duo)
 local Together = require(script.Parent.Together)
 local Intro = require(script.Parent.Intro)
 local Kit = require(script.Parent.IntroKit)
@@ -66,6 +67,7 @@ Hud.init()
 Windows.init()
 Guide.init()
 Offer.init()
+Duo.init()
 Duel.init()
 Together.init()
 Snow.init()
@@ -136,6 +138,7 @@ local function startRun(world: number?)
 		task.wait() -- яйцо открыли перед самым стартом: сначала досмотреть
 	end
 	begin(r)
+	Duo.load()
 	starting = false
 end
 Hud.run_ = startRun
@@ -351,6 +354,7 @@ RunService.RenderStepped:Connect(function(real: number)
 		end
 	end
 	Offer.update(dt)
+	Duo.update(dt)
 	Guide.update()
 end)
 

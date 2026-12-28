@@ -3,6 +3,7 @@
 # STEP=2 рисует чаще, WIDE=960 крупнее, FROM=60 TO=90 только эти кадры (номер стоит на листе), COLS=8 в ряд.
 # SCENE=reborn: сцена перерождения вместо появления.
 # OWN=1: тело с аватара владельца игры, у него длинное бедро, короткая голень и высокая стопа. На стандартном теле ошибки ног не видны.
+# DRESS=1: игроки в шапках и шарфах, для роликов.
 # DRAW=1 не ходит в облако, рисует прошлую запись. Запись по черновику из out/draft.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -11,6 +12,7 @@ export RBX_VERSION=${RBX_VERSION:-$(cat out/draft)}
 if [ -z "${DRAW:-}" ]; then
   { cat tools/preview/head.luau tools/promo/trailer/rec.luau; case ${SCENE:-} in doze|hill|tower|drums|spring|walkrec|quilt) sed "s/--ARG/$a/g" tools/preview/scenes/places.luau;; esac; sed "s/--ARG/$a/g" "tools/preview/scenes/${SCENE:-strip}.luau"; } > "out/trailer/$n.luau"
   if [ -n "${OWN:-}" ]; then { cat tools/preview/own.luau; sed 's/game:GetService("Players"):CreateHumanoidModelFromDescription(/OwnBody(/g' "out/trailer/$n.luau"; } > "out/trailer/$n.own"; mv "out/trailer/$n.own" "out/trailer/$n.luau"; fi
+  if [ -n "${DRESS:-}" ]; then { cat tools/preview/dress.luau; sed 's/game:GetService("Players"):CreateHumanoidModelFromDescription(/Dressed(/g' "out/trailer/$n.luau"; } > "out/trailer/$n.own"; mv "out/trailer/$n.own" "out/trailer/$n.luau"; fi
   bash tools/roblox/run_luau.sh "out/trailer/$n.luau" > "out/trailer/$n.log" 2>&1 || { head -c 1500 "out/trailer/$n.log"; exit 1; }
   python3 -I tools/promo/trailer/tape.py "out/trailer/$n"
 fi

@@ -187,9 +187,9 @@ function DH.strip(id: number, name: string, word: string, wait: number?, stop: (
 	end)
 end
 
--- Кого взять в сани: лица тех, кто на сервере, друзья первыми, и дверь к друзьям в Roblox.
+-- Кого взять в сани: лица тех, кто на сервере, друзья первыми, и дверь к друзьям в Roblox. how: показать, чем вдвоём лучше.
 export type Mate = { id: number, name: string, busy: boolean, pal: boolean }
-function DH.pick(list: { Mate }, choose: (i: number) -> (), out: (() -> ())?, close: () -> ())
+function DH.pick(list: { Mate }, choose: (i: number) -> (), out: (() -> ())?, close: () -> (), how: (() -> ())?)
 	DH.closeCard()
 	local cells = #list + (if out then 1 else 0)
 	local cols = if cells <= 4 then math.max(cells, 2) elseif cells <= 6 then 3 else 4
@@ -221,6 +221,11 @@ function DH.pick(list: { Mate }, choose: (i: number) -> (), out: (() -> ())?, cl
 		local b = cell(cells, C.blue, "Out", out)
 		Ui.text(b, "+", UDim2.new(0.5, 0, 0, 8), UDim2.fromOffset(100, 84), 76, { anchor = V2(0.5, 0) })
 		Ui.text(b, L.t("to_out"), UDim2.new(0, 8, 0, 94), UDim2.new(1, -16, 0, 26), Ui.fitpx(L.t("to_out"), 108, 20, true))
+	end
+	if how then
+		local b = Ui.button(f, "", UDim2.fromOffset(38, 38), UDim2.fromOffset(52, 54), C.cyan, how, { anchor = V2(0.5, 0.5), pic = "octo" })
+		b.frame.Name = "How"
+		Ui.text(b.frame, "?", UDim2.fromOffset(0, 0), UDim2.new(1, 0, 1, -5), 32)
 	end
 	local x = Ui.button(f, "", UDim2.new(1, -8, 0, 8), UDim2.fromOffset(52, 54), C.red, close, { anchor = V2(0.5, 0.5), pic = "octo", quiet = true })
 	x.frame.Name = "Close"

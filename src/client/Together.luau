@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"))
 local DuelHud = require(script.Parent.DuelHud)
+local Duo = require(script.Parent.Duo)
 local Env = require(script.Parent.Env)
 local Hud = require(script.Parent.Hud)
 local L = require(script.Parent.L10n)
@@ -90,7 +91,10 @@ function Together.press()
 	end, if Hud.invite then function()
 		DuelHud.closeCard();
 		(Hud.invite :: any)()
-	end else nil, DuelHud.closeCard)
+	end else nil, DuelHud.closeCard, function()
+		DuelHud.closeCard()
+		Duo.show(nil, true)
+	end)
 end
 
 local function mate(): (string?, Player?)

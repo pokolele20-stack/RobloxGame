@@ -2514,7 +2514,28 @@ local function runs()
 	check("итог: сказано, что помешало", till(function() return shows(L.t("why_slow", L.name(PetData.pets[Zones.list[C.sim.zone].guard])), "Over") end, 1), screenNow())
 	tap("итог: лечение куплено сразу", cure(), function() return data.Tread == 2 end)
 	check("итог: второй раз не купить", till(function() return not cure() and shows(L.t("why_done"), "Over") end), screenNow())
-	tap("итог: в лагерь", find(L.t("camp"), C.gui.Over), function() return not sheet() and go() end)
+	-- Окно «Вдвоём»: один раз, закрыть сразу нельзя, начатое не теряется.
+	local function duo(name)
+		return C.gui.Duo:FindFirstChild(name, true)
+	end
+	local learned = data.Settings.g_done
+	data.Settings.g_done, data.Settings.duo = true, nil
+	sync()
+	till(function() return State.data.settings.g_done == true and State.data.settings.duo == nil end, 3)
+	tap("итог: в лагерь", find(L.t("camp"), C.gui.Over), function() return not sheet() and duo("Duo") end)
+	press(duo("Later"))
+	check("вдвоём: сразу не закрыть", duo("Duo") ~= nil, screenNow())
+	local was = duo("Clip").ImageRectOffset
+	check("вдвоём: ролики идут", till(function() return duo("Clip").ImageRectOffset ~= was end, 2))
+	tap("вдвоём: потом", till(function() return find(L.t("duo_later"), C.gui.Duo) end, 6), function() return not duo("Duo") and Hud.free() and data.Settings.duo == true end)
+	check("вдвоём: лагерь снова на экране", till(go))
+	check("вдвоём: второй раз не выходит", not Hud.duo())
+	State.data.settings.duo = nil
+	local went = false
+	Hud.duo(function() went = true end)
+	tap("вдвоём: позвать", till(function() return duo("Call") end), function() return not duo("Duo") and went end)
+	data.Settings.g_done = learned
+	sync()
 	-- Окно покупки не открылось (у Roblox уже висело другое): из сцены поимки есть выход. Заезд начат прямо с дорожки.
 	Hud.goMill()
 	till(C.mod("Mill").playing, 4)
@@ -2738,16 +2759,17 @@ local function admin()
 	check("админ: всем видно, кто вошёл", till(function() return shows(L.t("admin_in", player.DisplayName), "Pops") end, 3), screenNow())
 	check("админ: метка над головой", till(function() return player.Character.Head:FindFirstChild("AdminTag") end, 3) and not friend.Character.Head:FindFirstChild("AdminTag"))
 	till(function() return not shows(L.t("admin_in", player.DisplayName), "Pops") end, 8)
-	-- Скорость за проверку выросла, и карточка нового мира могла выйти поверх лагеря.
-	local news = C.gui.Guide:FindFirstChild("Close", true)
-	if news then
-		press(news)
+	-- Скорость за проверку выросла, и карточка нового мира или предложение могли выйти поверх лагеря.
+	for _, layer in { C.gui.Guide, C.gui.Offer } do
+		local close = layer:FindFirstChild("Close", true)
+		if close then
+			press(close)
+		end
 	end
-	C.mod("Offer").tick = function() return false end -- и предложение выходит само, когда игрок три секунды свободен
-	if C.mod("Offer").close then
-		C.mod("Offer").close()
-	end
+	C.mod("Offer").tick = function() return false end -- и больше не выходит
 	-- Нажатие на строку списка открывает этого игрока.
+	local seen = till(function() return find(friend.DisplayName, C.gui.Camp) end)
+	check("админ: список игроков на экране", seen ~= nil, screenNow())
 	tap("админ: игрок из списка справа", till(function() return find(friend.DisplayName, C.gui.Camp) end), function() return title() == L.t("admin") and win(L.t("admin_give")) end)
 	press(cross())
 	task.wait(0.4)
@@ -3950,6 +3972,12 @@ local function mates_()
 	C.invited = nil
 	tap("друзья: друг не здесь", till(function() return on("Duel", "Out") end), function() return C.invited and not on("Duel", "Out") end)
 	press(friendly("Camp")())
+	-- Из выбора можно снова открыть окно «Вдвоём»: закрыть его можно сразу, «Позвать друга» в нём та же кнопка, что в лагере.
+	tap("друзья: чем вдвоём лучше", till(function() return on("Duel", "How") end), function() return C.gui.Duo:FindFirstChild("Duo", true) and not on("Duel", "Mate1") end)
+	tap("друзья: окно закрывается сразу", on("Duo", "Later"), function() return not C.gui.Duo:FindFirstChild("Duo", true) and Hud.free() end)
+	local went = false
+	C.mod("Duo").show(function() went = true end)
+	tap("друзья: из окна снова в выбор, заезд не начался", till(function() return on("Duo", "Call") end), function() return on("Duel", "Mate1") and not C.gui.Duo:FindFirstChild("Duo", true) and not went end)
 	other.heard = {}
 	tap("друзья: не друга тоже можно", till(function() return on("Duel", "Mate2") end), function() return heard(other, "Duel.Invite") and on("Call", "Stop") end)
 	press(on("Call", "Stop"))
@@ -4026,6 +4054,7 @@ local ok, err = pcall(function()
 	else
 		first()
 	end
+	data.Settings.duo = true -- окно «Вдвоём» проверяет runs, остальным оно не мешает
 	if HALF == 3 then
 		snow()
 		duel()
