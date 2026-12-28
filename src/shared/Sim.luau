@@ -80,6 +80,7 @@ S.GRACE = { time = 1.2, lead = 14 }
 function S.new(seed: number, stats: Balance.RunStats, intro: boolean?, done: { number }?, home: number?, open: number?, calm: boolean?, learn: { [string]: number }?): State
 	local taken = {}
 	local from = Balance.startAt(home or 1)
+	home = math.floor(home or 1)
 	local shut = Zones.list[(open or #Zones.list) + 1]
 	for _, zone in done or {} do
 		taken[zone] = true

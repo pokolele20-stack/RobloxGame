@@ -51,6 +51,7 @@ end
 -- Где на этой трассе покатится яйцо. home и open как у Sim.new, v: ход саней, rnd: случайные числа сервера. nil: места нет.
 function M.place(seed: number, home: number, open: number?, v: number, rnd: () -> number): Spec?
 	local from = Balance.startAt(home)
+	home = math.floor(home)
 	local film = v * (M.FILM + 1.4)
 	local spread = M.FIRST[2] - M.FIRST[1]
 	local first = rnd() * spread

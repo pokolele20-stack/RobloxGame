@@ -52,8 +52,9 @@ end
 
 -- Откуда начинается заезд из мира home: сразу за его воротами.
 B.PAST = 132 -- от ворот до саней на старте: между ними целиком помещается хранитель, самый длинный тоже
+B.NEAR = 7500 -- мир с половиной (Zones.launch): за 1500 до ворот леса, сразу после горки
 function B.startAt(home: number): number
-	return if home > 1 then Zones.list[home].start + B.PAST else 0
+	return if home == 1.5 then B.NEAR elseif home > 1 then Zones.list[home].start + B.PAST else 0
 end
 -- Скорость хранителя в заезде. В дальнем мире он бежит ещё спросонья и разгоняется до своей скорости за WARM секунд:
 -- иначе ловил бы сани, едва те тронулись.
@@ -126,8 +127,13 @@ function B.upgradeCost(id: string, level: number): number
 end
 
 -- Перерождение.
+B.REBIRTH_FROM = Zones.list[2].start -- раньше леса не перерождаются: иначе «Скорость» обнуляется раньше первого нового мира
+-- После десятого каждое вдвое дороже прежнего. Потолок ниже предела «Скорости» в сохранении (P.MAX_STAT), стены нет.
 function B.rebirthNeed(rebirths: number): number
-	return math.floor(30000 * 6 ^ rebirths)
+	return math.min(9e14, math.floor(30000 * 6 ^ math.min(rebirths, 10) * 2 ^ math.max(0, rebirths - 10)))
+end
+function B.canRebirth(speed: number, best: number, rebirths: number): boolean
+	return speed >= B.rebirthNeed(rebirths) and best >= B.REBIRTH_FROM
 end
 function B.rebirthMult(rebirths: number): number
 	return 1 + 0.3 * rebirths

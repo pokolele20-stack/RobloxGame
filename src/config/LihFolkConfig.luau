@@ -40,7 +40,6 @@ local function item(id: string, count: number)
 end
 Config.Daily = {
 	resetOffsetHours = 0,
-	graceDays = 1,
 	track = {
 		item("potion_speed", 1),
 		item("egg_pine", 1),

@@ -1182,8 +1182,13 @@ local function guide()
 	local function step(id)
 		return check("обучение: шаг " .. id, till(function() return shows(L.t(id), "Guide") end, 4), screenNow())
 	end
+	local runs, best = data.Runs, data.Best
 	step("g_nest")
 	data.Hatched += 1
+	sync()
+	step("g_ride")
+	check("обучение: стрелка у кнопки «Старт»", till(function() return C.gui.Camp:FindFirstChild("Pointer", true).Parent == Hud.sign("go") end, 2))
+	data.Runs += 1
 	sync()
 	step("g_mill")
 	data.Settings.mill = true
@@ -1197,19 +1202,15 @@ local function guide()
 	check("обучение: стрелка у кнопки", till(function() return C.gui.Camp:FindFirstChild("Pointer", true) and C.gui.Camp:FindFirstChild("Pointer", true).Visible end, 2))
 	open("pets")
 	press(cross())
-	step("g_ride")
-	check("обучение: стрелка у кнопки «Старт»", till(function() return C.gui.Camp:FindFirstChild("Pointer", true).Parent == Hud.sign("go") end, 2))
+	step("g_sled")
 	-- Зверя продали посреди обучения: счётчик не идёт назад.
 	task.wait(1.5)
 	data.Hatched -= 1
 	sync()
 	task.wait(1)
-	check("обучение: шаг назад не ходит", shows(L.t("g_ride"), "Guide"), screenNow())
+	check("обучение: шаг назад не ходит", shows(L.t("g_sled"), "Guide"), screenNow())
 	data.Hatched += 1
-	local runs = data.Runs
-	data.Runs = 2
 	sync()
-	step("g_sled")
 	open("upgrades")
 	press(cross())
 	step("g_trail")
@@ -1217,7 +1218,7 @@ local function guide()
 	press(cross())
 	step("g_again")
 	check("обучение: открытые окна помнит сервер", till(function() return data.Settings.g_team and data.Settings.g_sled and data.Settings.g_trail end, 3), Http:JSONEncode(data.Settings))
-	data.Runs = 3
+	data.Runs += 1
 	sync()
 	check("обучение закончилось само", till(function() return data.Settings.g_done and not Guide.active() end, 3))
 	data.Hatched, data.Settings.mill = 0, nil
@@ -1238,7 +1239,7 @@ local function guide()
 	end
 	sync()
 	-- До леса не доезжал: сам набор не лезет и кнопки его в лагере нет.
-	local best, packs = data.Best, require(RS.Shared.Packs)
+	local packs = require(RS.Shared.Packs)
 	data.Best = 8000
 	sync()
 	check("до леса предложения нет", not till(function() return C.gui.Offer:FindFirstChild("Offer", true) end, 6))
@@ -1261,7 +1262,7 @@ local function guide()
 		tap("способность " .. i, C.gui.Offer:FindFirstChild("Skill" .. i, true), function() return lit(i) ~= lit(i % 3 + 1) end)
 	end
 	Offer.close()
-	data.Runs, data.Best = runs, best
+	data.Runs, data.Best, data.World = runs, best, 1
 	sync()
 end
 -- Предложение зверя: только после заезда, цена из Roblox, крестик сразу.
@@ -2117,8 +2118,12 @@ local function rebirth()
 	sync()
 	open("rebirth")
 	tap("заново: мало скорости", win(L.t("rebirth_do")), said(L.t("rebirth_need", L.num(Balance.rebirthNeed(0)))))
-	data.Speed = Balance.rebirthNeed(0) + 5
+	data.Speed, data.Best = Balance.rebirthNeed(0) + 5, 0
 	coins(1e9)
+	task.wait(1.1)
+	tap("заново: сначала лес", win(L.t("rebirth_do")), said(L.t("rebirth_far")))
+	data.Best = Balance.REBIRTH_FROM
+	sync()
 	task.wait(1.1) -- скорость на экран приходит раз в секунду
 	tap("начать заново", win(L.t("rebirth_do")), function() return data.Rebirths == 1 and data.Speed < 1000 and money() < 1e8 end) -- не ноль: «Путь каюра» мог тут же дать награду
 	check("окно закрылось", till(function() return title() == nil end))
@@ -3024,7 +3029,7 @@ local function slow()
 	twice("покупка", till(function() return onCard(L.name(Products.products.CoinsS)) end), "Shop.PromptProduct")
 	pay(false)
 	open("rebirth")
-	data.Speed = 1e9
+	data.Speed, data.Best = 1e9, math.max(data.Best, Balance.REBIRTH_FROM)
 	sync()
 	task.wait(1.5)
 	twice("начать заново", win(L.t("rebirth_do")), "Rebirth")

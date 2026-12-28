@@ -816,9 +816,7 @@ end
 -- Отметки «здесь что-то ждёт» и цифры лагеря.
 function Hud.refresh(data: any)
 	showPotions(data)
-	local need = Balance.rebirthNeed(data.rebirths)
-	local ready = data.speed >= need
-	Hud.dot("rebirth", ready)
+	Hud.dot("rebirth", Balance.canRebirth(data.speed, data.best, data.rebirths))
 	refs.best.Text = if data.best > 0 then L.t("best_far", L.far(data.best)) else ""
 	refs.mult.Text = if data.coinMult > 1.01 then "×" .. L.num(data.coinMult) else ""
 	Hud.dot("garage", (function()

@@ -32,6 +32,7 @@ local Shop = require(LF.Shop)
 local P = require(script.Parent.Profile)
 local Pets = require(script.Parent.Pets)
 local Quests = require(script.Parent.DailyQuests)
+local Stats = require(script.Parent.Stats)
 local Fallen = require(script.Parent.Fallen)
 local Watch = require(script.Parent.Watch)
 
@@ -508,6 +509,7 @@ local function settle(player: Player, run: Run): Net.Result
 	local best = far > data.Best
 	data.Best = math.max(data.Best, far)
 	data.Runs += 1
+	Stats.ride(player, trip, s.home)
 	Leaderboard.Add(player, "Week", math.min(trip, math.floor(own.trip)))
 	if s.caught or s.done then -- настоящий заезд кончается только поимкой или закрытыми воротами: сто метров и прыжок с саней дела не закрывают
 		Quests.report(player, "run", 1)
@@ -546,7 +548,7 @@ local function start(player: Player, home: number?, pal: Player?): Net.Result
 		stats.coins += Pair.BONUS
 	end
 	local event = (Workspace:GetAttribute("YetiEvent") :: number?) or 0
-	home = if intro then 1 else math.min(home or #Zones.list, Zones.from(data.Speed, data.Best))
+	home = if intro then 1 elseif home then math.min(home, Zones.from(data.Speed, data.Best)) else Zones.launch(data.Speed, data.Best)
 	local open = P.world(data)
 	local seed = if intro then 1 else Workspace:GetAttribute("TrackSeed") :: number
 	local done = if data.Wild.Window >= P.window() then data.Wild.Got else {}

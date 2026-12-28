@@ -99,8 +99,8 @@ function Advice.all(data: any): { Stat }
 	})
 	local need = Balance.rebirthNeed(data.rebirths)
 	table.insert(out, {
-		id = "rebirth", pic = "tuft", name = L.t("m_rebirth"), what = if data.speed >= need then L.t("st_rebirth") else L.t("st_rebirth_at", L.num(need)), now = "×" .. L.dec(Balance.rebirthMult(data.rebirths), 1), next = "×" .. L.dec(Balance.rebirthMult(data.rebirths + 1), 1),
-		can = data.speed >= need, window = "rebirth", verb = L.t("g_look"),
+		id = "rebirth", pic = "tuft", name = L.t("m_rebirth"), what = if data.speed < need then L.t("st_rebirth_at", L.num(need)) elseif data.best < Balance.REBIRTH_FROM then L.t("rebirth_far") else L.t("st_rebirth"), now = "×" .. L.dec(Balance.rebirthMult(data.rebirths), 1), next = "×" .. L.dec(Balance.rebirthMult(data.rebirths + 1), 1),
+		can = Balance.canRebirth(data.speed, data.best, data.rebirths), window = "rebirth", verb = L.t("g_look"),
 	})
 	local bottles = data.items.potion_speed or 0
 	table.insert(out, {

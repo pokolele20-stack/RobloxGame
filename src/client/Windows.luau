@@ -1306,7 +1306,7 @@ function builders.index(b: Frame, data: any)
 		have += 1
 	end
 	-- Призы за число видов стоят на полосе.
-	local total = #PetData.order
+	local total = PetData.FREE
 	Ui.text(b, L.t("of", data.species, total), UDim2.fromOffset(6, 0), UDim2.fromOffset(200, 38), 34, { align = LEFT })
 	Ui.text(b, L.t("index_bonus", have * 2), UDim2.fromOffset(6, 38), UDim2.fromOffset(240, 28), 21, { align = LEFT, color = C.yellow })
 	local bar, fill = Ui.bar(b, UDim2.fromOffset(236, 26), UDim2.new(1, -290, 0, 24), C.yellow)
@@ -1323,13 +1323,16 @@ function builders.index(b: Frame, data: any)
 	local list = Ui.scroll(b, UDim2.fromOffset(0, 80), UDim2.new(1, 0, 1, -80))
 	list.Name = "List"
 	local cell = V2(if big then (W - 12 - 42) / 4 else 205, 238)
-	grid(list, W, H - 80, cell, 14, total, function(i: number, at: UDim2)
+	grid(list, W, H - 80, cell, 14, #PetData.order, function(i: number, at: UDim2)
 		local id = PetData.order[i]
 		local pet = PetData.pets[id]
 		local known = Hud.knows(data, id)
 		local f = card(list, at, UDim2.fromOffset(cell.X, cell.Y), Ui.RANK[pet.rarity])
 		f.LayoutOrder = i
 		PetIcon.pet(f, id, "normal", UDim2.new(0.5, 0, 0, 90), UDim2.fromOffset(182, 182), not known)
+		if pet.paid then -- в счёт альбома не идёт
+			Ui.tag(f, L.t("index_shop"), UDim2.fromOffset(-6, 0), 18, C.orange, nil, -4)
+		end
 		if known then
 			Ui.text(f, L.name(pet), UDim2.new(0, 8, 1, -72), UDim2.new(1, -16, 0, 30), Ui.fitpx(L.name(pet), 183, 23, true))
 		else
@@ -1438,6 +1441,9 @@ function builders.rebirth(b: Frame, data: any)
 		if speed() < need then
 			Hud.toast(L.t("rebirth_need", L.num(need)))
 			return
+		elseif data.best < Balance.REBIRTH_FROM then
+			Hud.toast(L.t("rebirth_far"))
+			return
 		end
 		if ask("Rebirth") then
 			Windows.close()
@@ -1447,8 +1453,8 @@ function builders.rebirth(b: Frame, data: any)
 	table.insert(timers, function()
 		local now = speed()
 		fill.Size = UDim2.fromScale(math.clamp(now / need, 0.01, 1), 1)
-		have.Text = L.t("rebirth_have", L.num(now), L.num(need))
-		again.set(if now >= need then C.red else C.off)
+		have.Text = if now >= need and data.best < Balance.REBIRTH_FROM then L.t("rebirth_far") else L.t("rebirth_have", L.num(now), L.num(need))
+		again.set(if Balance.canRebirth(now, data.best, data.rebirths) then C.red else C.off)
 	end)
 end
 

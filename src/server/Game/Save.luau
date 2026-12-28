@@ -62,6 +62,10 @@ function Save.check(all: { [string]: any }): { string }
 		number(data.Packs, key, 0, 1000, true)
 	end
 	number(data, "Tread", 1, 100, true)
+	number(data, "Road", 0, 100, true)
+	for kind in data.Did do
+		number(data.Did, kind, 0, 1e6, true)
+	end
 	number(data, "World", 1, #Zones.list, true)
 	number(data, "Album", 0, 100, true)
 	number(data, "Mill", 0, 1e6, true)
