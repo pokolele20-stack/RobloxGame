@@ -1,5 +1,5 @@
 --!strict
--- Лагерь: дорога к старту, восемь площадок игроков, площадь у костра с торговцем, санями и пьедесталом, доска следов,
+-- Лагерь: дорога к старту, восемь участков игроков, площадь у костра с торговцем, санями и пьедесталом, доска следов,
 -- пещера спящего йети, замкнутая горами долина. Всё рисует клиент по атрибутам игроков.
 -- Здесь же своя беговая дорожка игрока и указатели новичку: готовое яйцо, дорожка, ворота.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,7 +12,6 @@ local PetData = require(Shared:WaitForChild("PetData"))
 local Drill = require(Shared:WaitForChild("Drill"))
 local Eggs = require(Shared:WaitForChild("Eggs"))
 local Track = require(Shared:WaitForChild("Track"))
-local YardPlan = require(Shared:WaitForChild("Yard"))
 local Plots = require(Shared:WaitForChild("Plots"))
 local Env = require(script.Parent.Env)
 local Rig = require(script.Parent.Rig)
@@ -30,6 +29,7 @@ local PairFilm = require(script.Parent.PairFilm)
 local CampBo = require(script.Parent.CampBo)
 local TrackView = require(script.Parent.TrackView)
 local Alive = require(script.Parent.Alive)
+local Bodies = require(script.Parent.Bodies)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
 local Walk = require(script.Parent.Walk)
@@ -48,9 +48,9 @@ folder.Name = "Camp"
 
 type Runner = { rig: Rig.Rig, at: CFrame, mill: Rig.Rig, base: CFrame, block: Part, row: number, gap: number, lane: number, faint: number, wide: number, owed: number, out: any, prompt: ProximityPrompt?, click: ClickDetector? }
 type Nest = { rig: Rig.Rig, at: CFrame, ready: number, label: TextLabel, left: number?, prompt: ProximityPrompt?, click: ClickDetector? }
-type Plot = {
+type Plot = { -- base: середина настила
 	key: string, team: string, built: number, members: { Party.Member }, folder: Folder, pets: { Runner },
-	eggs: string, nests: { Nest }, party: any, raced: number, base: CFrame, mill: Rig.Rig, sign: BillboardGui?,
+	eggs: string, nests: { Nest }, party: any, raced: number, number: number, base: CFrame, mill: Rig.Rig, sign: BillboardGui?,
 	owed: number, late: number, still: number, gone: boolean, give: number, -- сколько не считались позы зверей площадки и упряжки на трассе, сколько упряжка не двигалась; звери уехали
 	pal: Double.Double?, palId: number?, -- друг на задке саней
 	goes: TextLabel?, -- «скорость саней» на вывеске дорожки: видно, зачем бегать
@@ -67,6 +67,8 @@ local stations: { Station } = {}
 local lastX: { [Player]: number } = {}
 local yeti: Rig.Rig? = nil
 local YETI = require(Shared:WaitForChild("Doze")).AT
+local TOWER, LAKE = require(Shared:WaitForChild("Tower")), require(Shared:WaitForChild("Lake")).AT
+local HILL, SPRING = require(Shared:WaitForChild("Hill")).AT, require(Shared:WaitForChild("Spring")).AT
 local BELT = 1.5 -- шаг планок полотна
 local GATE = Path.START_Z + 62 -- ворота на дороге
 -- Настил по уровню дорожек. Краски темнее снега: площадку видно с любого конца лагеря.
@@ -106,6 +108,9 @@ end
 -- Ствол и гущу веток не пройти, края веток можно задеть. k: рост относительно модели.
 local function tree(id: string, k: number, at: CFrame, parent: Instance)
 	local size = Rig.static(id, Rig.tall(id) * k, at, nil, parent):GetAttribute("Size") :: Vector3
+	if id == "snow_b" then -- скала с ёлками, а не ёлка
+		return Make.support(id, at, k, parent)
+	end
 	post(math.min(size.X, size.Z) * k * 0.3, size.Y * k, at, parent)
 end
 
@@ -123,10 +128,8 @@ end
 
 -- Постройка, сквозь которую не пройти.
 local function house(id: string, at: CFrame)
-	local model = Rig.static(id, nil, CFrame.identity, nil, folder)
-	local middle, size = model:GetBoundingBox()
-	model:PivotTo(at)
-	solid(size * Vector3.new(0.8, 1, 0.8), at * middle)
+	Rig.static(id, nil, at, nil, folder)
+	Make.support(id, at, 1, folder)
 end
 
 -- Дым из трубы.
@@ -266,7 +269,7 @@ function Camp.build()
 	end
 	Rig.static("snow_big", nil, Land.CASTLE, nil, folder)
 	local clear = Land.clear
-	-- Лес на месте двора стоит, пока у площадки нет хозяина.
+	-- Лес на месте настила стоит, пока у участка нет хозяина.
 	for i = 1, 8 do
 		sites[i] = Instance.new("Folder")
 		sites[i].Name = "Site"
@@ -274,7 +277,7 @@ function Camp.build()
 	local function wood(x: number, z: number, room: number): Instance
 		for i, site in sites do
 			local p = Plots.frame(i):PointToObjectSpace(Vector3.new(x, 0, z))
-			if YardPlan.open(i) and math.abs(p.X) < YardPlan.HALF + room and p.Z > 36 and p.Z < YardPlan.TO + room then
+			if math.abs(p.X) < Plots.WIDE / 2 + room and p.Z > Plots.FRONT and p.Z < Plots.END + room + 9 then -- крупные звери свисают с настила
 				return site
 			end
 		end
@@ -303,20 +306,26 @@ function Camp.build()
 		local id = if rand() < 0.5 then "snow_bit1" else "snow_bit2"
 		local x, z = side * (104 + rand() * 170), 310 - rand() * 450
 		if clear(x, z, 3) then
-			Rig.static(id, Rig.tall(id) * (0.8 + rand() * 0.8), CFrame.new(x, 0, z) * CFrame.Angles(0, rand() * 6.28, 0), nil, wood(x, z, 7))
+			local k, at, parent = 0.8 + rand() * 0.8, CFrame.new(x, 0, z) * CFrame.Angles(0, rand() * 6.28, 0), wood(x, z, 7)
+			Rig.static(id, Rig.tall(id) * k, at, nil, parent)
+			Make.support(id, at, k, parent)
 		end
 	end
-	-- Свободная площадка не пустует: рама и деревья, пока не придёт хозяин.
+	-- Свободный участок не пустует: рама и деревья, пока не придёт хозяин.
 	for i = 1, 8 do
 		local site = sites[i]
-		local base = Plots.frame(i)
+		local base = Plots.yard(i)
+		local lamp = base * CFrame.new(0, 0, -5)
+		Rig.static("lantern", nil, lamp, nil, site)
+		post(1, 11, lamp, site)
+		Make.support("lantern", lamp, 1, site)
 		for side = -1, 1, 2 do
-			firm(Make.part(Vector3.new(69, 0.7, 1.6), base * CFrame.new(0, 0.1, 4 + side * 34), WOOD, site))
-			firm(Make.part(Vector3.new(1.6, 0.7, 69), base * CFrame.new(side * 33.5, 0.1, 4), WOOD, site))
+			firm(Make.part(Vector3.new(63, 0.7, 1.6), base * CFrame.new(0, 0.1, 49 + side * 48), WOOD, site))
+			firm(Make.part(Vector3.new(1.6, 0.7, 98), base * CFrame.new(side * 30.7, 0.1, 49), WOOD, site))
 		end
 		for k = 1, 7 do
 			local id = TREES[1 + math.floor(rand() * #TREES)]
-			local at = base * CFrame.new(-26 + (k - 1) % 4 * 17 + rand() * 6, 0, (if k > 4 then -2 else 22) + rand() * 10)
+			local at = base * CFrame.new(-24 + (k - 1) % 4 * 14 + rand() * 6, 0, (if k > 4 then 16 else 58) + rand() * 24)
 			local size, turn = 0.6 + rand() * 0.4, rand() * 6.28
 			if (at.Position - CampBo.AT.Position).Magnitude > 75 then -- перед Бо пусто: ёлка закрывала бы его от того, кто подошёл
 				tree(id, size, CFrame.new(at.Position) * CFrame.Angles(0, turn, 0), site)
@@ -338,14 +347,6 @@ function Camp.build()
 		local at = CFrame.new(side * 92, 0, 262) * CFrame.Angles(0, side * 0.9, 0)
 		house("cabin", at)
 		smoke(at * CFrame.new(-6.6, 27, 3.4), 3)
-		for i = 0, 4 do
-			lone("lantern", CFrame.new(side * 27, 0, 168 - i * 76) * CFrame.Angles(0, side * math.pi / 2, 0))
-			post(1, 11, CFrame.new(side * 27, 0, 168 - i * 76))
-			breath()
-		end
-		for i = if side > 0 then 5 else 7, 6 do -- за остальными площадками теперь дворы
-			fence(CFrame.new(side * 106, 0, 158 - i * 44) * CFrame.Angles(0, math.pi / 2, 0))
-		end
 	end
 	-- Площадь.
 	house("lodge", CFrame.new(0, 0, 296))
@@ -357,6 +358,7 @@ function Camp.build()
 	Rig.static("sled_crystal", nil, shed * CFrame.new(0.8, 1.4, 0), nil, folder)
 	lone("sign", CFrame.new(27, 0, 196) * CFrame.Angles(0, 0.35, 0), 12)
 	post(1, 12, CFrame.new(27, 0, 196))
+	Make.support("sign", CFrame.new(27, 0, 196) * CFrame.Angles(0, 0.35, 0), 12 / Rig.tall("sign"), folder)
 	house("podium", CFrame.new(0, 0, 262))
 	breath()
 	for i, spot in { { 0, 6 }, { -8.6, 4.2 }, { 8.6, 3 } } do
@@ -369,9 +371,8 @@ function Camp.build()
 	local fire = lone("campfire", CFrame.new(0, 0.3, 222))
 	post(4.2, 10, CFrame.new(0, 0, 222)) -- выше прыжка: в огонь не запрыгнуть
 	fire.spark = Make.emitter(Make.anchor(CFrame.new(0, 4, 222), folder), { color = c("FFB347"), color2 = c("FF5A1F"), size = 1.4, life = 1.6, speed = 9, spread = 24, rate = 14, gravity = -4 })
-	for i = 1, 4 do
-		-- Нижняя пара в проходе между площадками: у края последних она закрывала новичку приезд домой.
-		local at = CFrame.new((if i % 2 == 0 then 1 else -1) * (if i > 2 then 30 else 35), 0, if i > 2 then 186 else -60)
+	for side = -1, 1, 2 do
+		local at = CFrame.new(side * 30, 0, 186)
 		lone("flag", at)
 		post(0.8, 12, at)
 	end
@@ -384,6 +385,11 @@ function Camp.build()
 	board = Ui.box(g, UDim2.new(), UDim2.fromScale(1, 1))
 	drawBoard()
 	Workspace:GetAttributeChangedSignal("TrackSeed"):Connect(drawBoard)
+	-- Места лагеря: полы и ступени у них свои, здесь то, сквозь что ещё можно было пройти.
+	local places: { [string]: CFrame } = { hill_body = HILL, spring_pool = SPRING, tower_body = TOWER.AT, tower_end = TOWER.AT * CFrame.new(0, 0, -TOWER.LONG - 7.5), lake_bank = CFrame.new(LAKE) }
+	for id, at in places do
+		Make.support(id, at, 1, folder)
+	end
 	-- Пещера, в которой спит король йети.
 	house("cave", YETI * CFrame.new(0, 0, 10))
 	breath()
@@ -500,19 +506,19 @@ local function fillPets(player: Player, plot: Plot, tread: number, now: boolean?
 		return Party.reach(plot.members[a], 6, 1) > Party.reach(plot.members[b], 6, 1)
 	end)
 	local rows = if #order > 4 then 3 else 2
-	local lane = 50 / rows
+	local lane = 54 / rows
 	local millId = "mill_" .. math.ceil(tread / 2)
 	local i = 0
 	for line = 1, rows do
 		local count = (#order + line - 1) // rows
-		local gap = 66 / math.max(count, 1)
+		local gap = 68 / math.max(count, 1)
 		for slot = 1, count do
 			i += 1
 			local place, row = i, order[i]
 			local pet = plot.members[row]
 			table.insert(plot.todo, function()
 				-- Все бегут к старту трассы, боком к дороге: табло не закрывает зверя.
-				local at = CFrame.new((plot.base * CFrame.new(-33 + gap * (slot - 0.5), 0.8, 38 - lane * (line - 0.5))).Position)
+				local at = CFrame.new((plot.base * CFrame.new(-34 + gap * (slot - 0.5), 0.8, 34 - lane * (line - 0.5))).Position)
 				local k = math.clamp(Party.reach(pet, 6, 1) * 0.08, 0.6, math.min((gap - 1) / 19.4, (lane - 1) / 10.5))
 				local mill = Rig.new(millId, Rig.tall(millId) * k)
 				mill:place(at)
@@ -578,7 +584,7 @@ local function grow(player: Player, plot: Plot, members: { Party.Member })
 	plot.members = members
 end
 
--- Гнёзда у дороги, по три в ряд. Своё готовое яйцо открывается клавишей, кнопкой на экране или нажатием на само яйцо.
+-- Гнёзда у дороги. Своё готовое яйцо открывается клавишей, кнопкой на экране или нажатием на само яйцо.
 local opening = false
 local function openNest(slot: number)
 	if opening then
@@ -596,11 +602,6 @@ local function openNest(slot: number)
 	end
 end
 
--- Место гнезда: на настиле, -Z смотрит на дорогу.
-local function nestAt(base: CFrame, side: number, i: number): CFrame
-	return base * CFrame.new(side * (7 + (i - 1) % 3 * 10.5), 0.8, -26 + math.floor((i - 1) / 3) * 10)
-end
-
 local function fillNests(player: Player, plot: Plot)
 	clearNests(plot)
 	plot.eggs = (player:GetAttribute("Nests") :: string?) or ""
@@ -611,14 +612,14 @@ local function fillNests(player: Player, plot: Plot)
 	for egg: any, at: any in string.gmatch(plot.eggs, "([%w_]+)@(%d+)") do
 		table.insert(list, { egg = egg, at = tonumber(at) :: number })
 	end
-	local side = Plots.side((player:GetAttribute("Plot") :: number?) or 1)
 	for i = 1, (player:GetAttribute("NestSlots") :: number?) or 3 do
-		local at = nestAt(plot.base, side, i)
+		local at = Plots.nest(plot.number, i)
 		Rig.static("nest", nil, at, nil, f)
 		post(3.2, 2.8, at, f)
 		local row = list[i]
 		if row and Eggs.eggs[row.egg] then
-			local _, label = billboard(Make.anchor(at * CFrame.new(0, 9.4, 0), f), UDim2.fromScale(8, 2.4), Vector3.zero)
+			post(2.2, 9, at, f) -- яйцо: в гнездо не запрыгнуть
+			local _, label = billboard(Make.anchor(at * CFrame.new(0, 9.4, 0), f), UDim2.fromScale(7.4, 2.2), Vector3.zero)
 			if player == Env.player then
 				HatchWorld.warm({ Zones.list[math.max(1, Eggs.eggs[row.egg].zone)].id })
 			end
@@ -647,22 +648,30 @@ local function makePlot(player: Player, key: string, old: { Runner }?): Plot
 	f.Name = "Plot_" .. player.Name
 	f.Parent = folder
 	local number = (player:GetAttribute("Plot") :: number?) or 1
-	local base = Plots.frame(number)
+	local base, frame, side = Plots.deck(number), Plots.frame(number), Plots.side(number)
 	local tread = (player:GetAttribute("Tread") :: number?) or 1
 	local team = (player:GetAttribute("Team") :: string?) or ""
 	local own = player == Env.player
 	local mill = Rig.new("mill_" .. math.ceil(tread / 2), Rig.tall("mill_" .. math.ceil(tread / 2)) * Plots.MILL)
-	local plot: Plot = { key = key, team = team, built = -math.huge, members = Party.parse(team), folder = f, pets = old or {}, todo = {}, eggs = "", nests = {}, party = nil, raced = -math.huge, buried = false, base = base, mill = mill, sign = nil, owed = 0, late = 0, still = 0, gone = false, give = 0 }
+	local plot: Plot = { key = key, team = team, built = -math.huge, members = Party.parse(team), folder = f, pets = old or {}, todo = {}, eggs = "", nests = {}, party = nil, raced = -math.huge, buried = false, number = number, base = base, mill = mill, sign = nil, owed = 0, late = 0, still = 0, gone = false, give = 0 }
 	-- Настил цвета дорожек в деревянной раме.
-	firm(Make.part(Vector3.new(70, 1, 72), base * CFrame.new(0, 0.1, 4), WOOD, f))
-	local top = firm(Make.part(Vector3.new(66, 1, 68), base * CFrame.new(0, 0.3, 4), c(DECK[tread]), f))
-	TrackView.studs(top, top.Color)
+	local function deck(wide: number, long: number, high: number, at: CFrame)
+		firm(Make.part(Vector3.new(wide, 1, long), at * CFrame.new(0, high - 0.7, 0), WOOD, f))
+		local top = firm(Make.part(Vector3.new(wide - 2, 1, long - 2), at * CFrame.new(0, high - 0.5, 0), c(DECK[tread]), f))
+		TrackView.studs(top, top.Color)
+	end
+	deck(72, 70, 0.8, base)
+	-- Прямой проход от дороги к настилу и помост под гнёздами.
+	deck(9.4, 105.6, 0.5, frame * CFrame.new(-side * Plots.AISLE, 0, 12.2))
+	local many = (player:GetAttribute("NestSlots") :: number?) or 3
+	deck(10.5 * many - 1.5, 7.6, 0.8, Plots.nest(number, (many + 1) / 2) * CFrame.new(0, -0.8, 0))
 	fillPets(player, plot, tread, own and not old)
 	fillNests(player, plot)
 	-- Дорожка для самого игрока. Вывеска только над своей: на чужой не побежишь.
 	local spot = Plots.mill(number)
 	mill:place(spot)
 	solid(Vector3.new(8, Plots.BELT, 14), spot * CFrame.new(0, Plots.BELT / 2, 0), f)
+	Make.support("mill_" .. math.ceil(tread / 2), spot, Plots.MILL, f)
 	if own then
 		plot.sign = Ui.new("BillboardGui", { Size = UDim2.fromScale(21, 6), LightInfluence = 0, MaxDistance = 300 }, Make.anchor(spot * CFrame.new(0, 17.5, 0), f)) :: BillboardGui
 		local plate = Ui.panel(plot.sign, UDim2.new(), UDim2.fromScale(1, 1), Ui.C.red, nil, "world")
@@ -671,16 +680,17 @@ local function makePlot(player: Player, key: string, old: { Runner }?): Plot
 		goes.TextScaled = true
 		plot.goes = goes
 	end
-	-- Доска с именем хозяина на столбах позади зверей. Отдельной моделью: поглаживание во дворе убирает её из кадра.
+	-- Доска с именем хозяина над проходом. Отдельной моделью: поглаживание во дворе убирает её из кадра.
 	local board = Instance.new("Model")
 	board.Name, board.Parent = "Board", f
 	Yard.boards[player] = board
-	for side = -1, 1, 2 do
-		firm(Make.part(Vector3.new(1.6, 30, 1.6), base * CFrame.new(side * 15, 15, 39), WOOD, board))
+	local arch = frame * CFrame.new(-side * Plots.AISLE, 0, Plots.FRONT)
+	for x = -1, 1, 2 do
+		firm(Make.part(Vector3.new(1.2, 17, 1.2), arch * CFrame.new(x * 5.6, 8.5, 0), WOOD, board))
 	end
-	Make.part(Vector3.new(40, 8, 0.8), base * CFrame.new(0, 26, 38), WOOD, board)
-	local face = Make.part(Vector3.new(38, 6.4, 0.6), base * CFrame.new(0, 26, 37.6), if own then Ui.C.red else Ui.C.blue, board)
-	local g = Ui.new("SurfaceGui", { Face = Enum.NormalId.Front, PixelsPerStud = 24, LightInfluence = 0.3, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud }, face)
+	Make.part(Vector3.new(16, 5, 0.8), arch * CFrame.new(0, 16, -0.4), WOOD, board)
+	local face = Make.part(Vector3.new(15, 4, 0.6), arch * CFrame.new(0, 16, -0.7), if own then Ui.C.red else Ui.C.blue, board)
+	local g = Ui.new("SurfaceGui", { Face = Enum.NormalId.Front, PixelsPerStud = 50, LightInfluence = 0.3, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud }, face)
 	local rebirths = (player:GetAttribute("Rebirths") :: number?) or 0
 	local name = Ui.text(g, (if player:GetAttribute("Pass_Vip") then "[VIP] " else "") .. player.DisplayName .. (if rebirths > 0 then `  ★{rebirths}` else ""), UDim2.fromScale(0.04, 0.06), UDim2.fromScale(0.92, 0.88), 120, { raw = true })
 	name.TextScaled = true
@@ -987,7 +997,7 @@ local function leaveMill()
 	end
 end
 
--- Сойти: игрок встаёт рядом, со стороны дороги.
+-- Сойти: игрок встаёт за лентой, у прохода.
 function Camp.leave()
 	Yard.quit()
 	for _, quit in Camp.places do
@@ -997,7 +1007,7 @@ function Camp.leave()
 	if gym.on and root and root.Parent then
 		local number = (Env.player:GetAttribute("Plot") :: number?) or 1
 		leaveMill()
-		root.CFrame = Plots.mill(number) * CFrame.new(-Plots.side(number) * 9, 3, 0)
+		root.CFrame = Plots.mill(number) * CFrame.new(0, 3, 12)
 	end
 end
 Hud.leaveMill = Camp.leave
@@ -1122,10 +1132,22 @@ local function buildGuide()
 end
 
 -- Высота земли под шевроном.
-local function floorAt(at: Vector3, base: CFrame): number
-	local p = base:PointToObjectSpace(at)
+local function floorAt(at: Vector3): number
 	local x = math.abs(at.X)
-	return if math.abs(p.X) < 35 and p.Z > -32 and p.Z < 40 then 0.95 elseif x < 22 then 0.5 elseif x < 25 then 1.4 else 0.15
+	return if x < 22 then 0.5 elseif x < 25 then 1.4 elseif x < 33 or x > 66 + Plots.BACK then 0.95 else 0.65
+end
+
+-- Куда идти сначала: настил за двором, к нему ведёт проход. Из двора ближе через калитку.
+local function via(plot: Plot, from: Vector3, to: Vector3): Vector3
+	local frame = Plots.frame(plot.number)
+	local a, b = frame:PointToObjectSpace(from), frame:PointToObjectSpace(to)
+	local x = -Plots.side(plot.number) * Plots.AISLE
+	if b.Z < Plots.BACK or a.Z > Plots.BACK - 4 then
+		return to
+	elseif math.abs(a.X - x) < 5 then
+		return frame * Vector3.new(x, 0, Plots.BACK + 2)
+	end
+	return frame * (if a.Z > Plots.FRONT + 14 and math.abs(a.X) < Plots.WIDE / 2 then Vector3.new(Plots.side(plot.number) * 5.5, 0, Plots.BACK) else Vector3.new(x, 0, Plots.FRONT - 4))
 end
 
 -- Место шага обучения. nil: показать негде или сейчас нечего делать.
@@ -1191,7 +1213,7 @@ local function guide(plot: Plot, root: BasePart, now: number, t: number, dt: num
 		piece.part.CFrame = at * piece.at
 	end
 	local from = Vector3.new(root.Position.X, 0, root.Position.Z)
-	local way = Vector3.new(to.X, 0, to.Z) - from
+	local way = (via(plot, from, to) - from) * Vector3.new(1, 0, 1)
 	for i, pair in chevrons do
 		local far = 4 + (i - 1 + t * 1.6 % 1) * 5
 		local hidden = far > way.Magnitude - 3
@@ -1199,7 +1221,7 @@ local function guide(plot: Plot, root: BasePart, now: number, t: number, dt: num
 			part.Transparency = if hidden then 1 else math.clamp((far - 36) / 12, 0, 1)
 			if not hidden then
 				local spot = from + way.Unit * far
-				spot += Vector3.new(0, floorAt(spot, plot.base), 0)
+				spot += Vector3.new(0, floorAt(spot), 0)
 				local side = k * 2 - 3
 				part.CFrame = CFrame.lookAt(spot, spot + way) * CFrame.new(side * 1.15, 0, 0) * CFrame.Angles(0, -side * 0.75, 0)
 			end
@@ -1214,7 +1236,7 @@ local tongue = L.ru
 Camp.film = false -- идёт фильм: у него свой йети
 -- Первое гнездо площадки.
 function Camp.hearth(plot: number): CFrame
-	return nestAt(Plots.frame(plot), Plots.side(plot), 1)
+	return Plots.nest(plot, 1)
 end
 -- Яйцо уже лежит в гнезде.
 function Camp.nested(): boolean
@@ -1260,7 +1282,14 @@ function Camp.update(dt: number, inCamp: boolean)
 				busy = true
 				(table.remove(plot.todo, 1) :: () -> ())()
 			end
-			busy = Yard.update(player, plot.base, dt, inCamp, frames, every, busy, plot.pets, player:GetAttribute("Running") == true or #plot.todo > 0 or player == Env.player and (gym.on or opening or Hud.training == true))
+			busy = Yard.update(player, Plots.yard(plot.number), dt, inCamp, frames, every, busy, plot.pets, player:GetAttribute("Running") == true or #plot.todo > 0 or player == Env.player and (gym.on or opening or Hud.training == true))
+			if inCamp and not plot.gone and me and (plot.base.Position - me.Position).Magnitude < 62 then
+				for _, p in plot.pets do
+					if not p.out then
+						Bodies.put(p.rig, p.at)
+					end
+				end
+			end
 			if rare > 0 and (frames + ((player:GetAttribute("Plot") :: number?) or 0)) % rare == 0 then
 				local away = player:GetAttribute("Running") == true
 				local dt = plot.owed
@@ -1287,11 +1316,11 @@ function Camp.update(dt: number, inCamp: boolean)
 							continue -- площадка в кадре, а этого зверя не видно
 						end
 						-- Тело за краем кадра, видна разве что тень: такой шагает раз в четыре кадра, а пока живёт двор, раз в восемь.
-						-- Соседский дальше 65 studs шагает через кадр, дальше ещё реже.
+						-- Соседский дальше 65 studs шагает через кадр, дальше ещё реже. Настил стоит за двором: в кадр, когда живёт двор, через один шагают и свои, если до них далеко.
 						local seen = Env.camera().CFrame:PointToObjectSpace(p.at.Position)
 						local whole = p.rig.full or p.rig.size
 						local gone = seen.Z > 4 or every(p.at.Position + Vector3.new(0, whole.Y / 2, 0), whole.Magnitude * 0.55, math.huge) == 0
-						if (frames + i) % (if give < math.huge then 8 else 4) ~= 0 and gone or player ~= Env.player and seen.Magnitude > 65 and (frames // rare + i) % (if rare == 1 and seen.Magnitude > 85 then 3 elseif rare == 2 and seen.Magnitude < 110 then 1 else 2) ~= 0 then
+						if (frames + i) % (if give < math.huge then 8 else 4) ~= 0 and gone or seen.Magnitude > (if give < math.huge then 48 elseif player == Env.player then math.huge else 65) and (frames // rare + i) % (if player ~= Env.player and rare == 1 and seen.Magnitude > (if give < math.huge then 70 else 85) then 3 elseif rare == 2 and seen.Magnitude < 110 then 1 else 2) ~= 0 then
 							continue
 						end
 						if i >= give and seen.Magnitude > 14 then
@@ -1336,6 +1365,8 @@ function Camp.update(dt: number, inCamp: boolean)
 					local known = State.data ~= nil and State.data.settings.mill == true
 					plot.sign.Size, plot.sign.StudsOffsetWorldSpace = if known then UDim2.fromScale(11, 3.2) else UDim2.fromScale(21, 6), Vector3.new(0, if known then -3 else 0, 0)
 				end
+			end
+			if inCamp and (player == Env.player or every(Plots.nest(plot.number, 2).Position, 24, math.huge) > 0) then -- гнёзда у дороги видны и без настила
 				for i, n in plot.nests do
 					local ready = n.ready <= now
 					if n.prompt and n.click then

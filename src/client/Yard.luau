@@ -1,5 +1,5 @@
 --!strict
--- Двор за площадкой (сам двор строит YardLand). Живут в нём питомцы не из упряжки (YardLife), их можно погладить (Cuddle).
+-- Двор у дороги (сам двор строит YardLand). Живут в нём питомцы не из упряжки (YardLife), их можно погладить (Cuddle).
 -- Строится по одной вещи за кадр. Далёкое и невидимое не считается.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -9,6 +9,7 @@ local PetData = require(Shared:WaitForChild("PetData"))
 local Zones = require(Shared:WaitForChild("Zones"))
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"))
 local Alive = require(script.Parent.Alive)
+local Bodies = require(script.Parent.Bodies)
 local Cuddle = require(script.Parent.Cuddle)
 local Double = require(script.Parent.Double)
 local Env = require(script.Parent.Env)
@@ -203,8 +204,8 @@ local function turned(yaw: number, v: Vector3): Vector3
 end
 
 -- Что попадёт за головы. Доску с именем на столбах сцена убирает из кадра сама (board), прочие столбы режут кадр, логово, огонь и ёлки его украшают: x, полуширина, z.
-local UGLY = { V3(-34.5, 1.2, 107), V3(34.5, 1.2, 107), V3(-32, 1, 43), V3(32, 1, 43) }
-local NICE = { V3(-22, 10, 96), V3(23, 4, 60), V3(20, 8, 94) }
+local UGLY = { V3(-30.3, 1.2, 97), V3(30.3, 1.2, 97), V3(-29.5, 1, 3), V3(29.5, 1, 3) }
+local NICE = { V3(-19.3, 10, 83), V3(22.5, 4, 36), V3(19, 8, 82) }
 -- Насколько плох или хорош фон у взгляда: ближе двенадцати за головой столбам и забору не место.
 local function backdrop(y: Item, eye: Vector3, see: Vector3, fov: number): number
 	local way = ((see - eye) * V3(1, 0, 1)).Unit
@@ -236,7 +237,7 @@ local function backdrop(y: Item, eye: Vector3, see: Vector3, fov: number): numbe
 		end
 	end
 	local back = see + way * 12
-	return cost + max(0, abs(back.X) - 34, back.Z - 106) * 0.7 + max(0, 34 - back.Z) * 0.3
+	return cost + max(0, abs(back.X) - 29.5, back.Z - 96) * 0.7 + max(0, -8 - back.Z) * 0.3
 end
 
 -- Куда повернуть сцену: игрок остаётся со своей стороны, камера и его путь не задевают ни построек, ни соседей, фон за головами чистый.
@@ -245,7 +246,7 @@ local function choose(y: Item, pet: Life.Pet, way: Cuddle.Way, me: Vector3, here
 	local to = (y.base:PointToObjectSpace(me) - here) * V3(1, 0, 1)
 	local spot = V3(way.spot.X, 0, way.spot.Y)
 	local first = math.atan2(-to.X, -to.Z) - math.atan2(-spot.X, -spot.Z)
-	local walls: { Vector3 } = { V3(-22, 14, 97), V3(20, 9, 94), V3(23, 4, 60), V3(-31, 5, 62) } -- x, радиус, z
+	local walls: { Vector3 } = { V3(-19.3, 14, 84), V3(19, 9, 82), V3(22.5, 4, 36), V3(-28.5, 5, 38.5) } -- x, радиус, z
 	for _, p in y.pines do
 		local at = y.base:PointToObjectSpace(p.at)
 		table.insert(walls, V3(at.X, 4.5, at.Z))
@@ -368,7 +369,7 @@ local function clockOf(y: Item): (number, boolean)
 	return clock, held
 end
 
--- Доска с именем стоит между настилом и двором, на полкадра. Пока я глажу, её не видно.
+-- Доска с именем стоит над проходом у самого двора. Пока я глажу, её не видно.
 Yard.boards = {} :: { [any]: Model }
 local function board(y: Item, on: boolean)
 	local model = Yard.boards[y.player]
@@ -457,9 +458,9 @@ local function lens(dt: number)
 			local look = (last.LookVector * V3(1, 0, 1)).Unit
 			local head = root.Position + V3(0, 1.5, 0)
 			local home = CFrame.lookAt(head - look * 12 + V3(0, 4.5, 0), head)
-			for i = 1, 16 do -- за спиной должен быть двор, а не столбы доски: иначе чуть в сторону
+			for i = 1, 16 do -- за спиной должен быть двор, а не ограда: иначе чуть в сторону
 				local p = m.yard.base:PointToObjectSpace(home.Position)
-				if p.Z > 42 and p.Z < 104 and abs(p.X) < 31 then
+				if p.Z > 2 and p.Z < 94 and abs(p.X) < 27 then
 					break
 				end
 				local way = A(0, (if i % 2 == 0 then 1 else -1) * ((i + 1) // 2) * 0.35, 0) * look
@@ -623,7 +624,7 @@ local function offer(y: Item, me: Vector3?, clock: number, held: boolean, dt: nu
 	local best, who: any = Rules.REACH, nil
 	if me and (not held or y.hello) and not mine and Hud.free() and Env.player:GetAttribute("Running") ~= true then
 		for _, pet in y.pets do
-			local far = ((pet.at.Position - me) * V3(1, 0, 1)).Magnitude
+			local far = ((pet.at.Position - me) * V3(1, 0, 1)).Magnitude - max(0, Bodies.trunk(pet.rig).far + 1.5 - Rules.REACH) -- к самым длинным ближе не подойти
 			far -= if pet.role == y.asks then 4 else 0
 			if far < best and pet.role ~= "visit" and (pet.owed < 0.5 or pet.role == y.asks) then -- owed: он за спиной у камеры, и где он сейчас, экран не знает
 				best, who = far, pet
@@ -679,9 +680,6 @@ local turnOf, spare, crowd, count, posed = 0, 1, 0, 0, 0 -- posed: скольк�
 -- every: раз в сколько кадров считать то, что стоит там-то (CampView). busy: на этом кадре уже что-то строили.
 function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, frames: number, every: (Vector3, number, number) -> number, busy: boolean, team: { any }, stay: boolean): boolean
 	local plot = (player:GetAttribute("Plot") :: number?) or 1
-	if not Rules.open(plot) then
-		return false
-	end
 	local y: any = yards[player]
 	if y then
 		if y.sleep and (frames + plot) % 4 ~= 0 and not y.scene and not (mine and mine.yard == y) then -- в кадре его нет: проверять каждый кадр незачем
@@ -727,8 +725,13 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 	end
 	local clock, held = clockOf(y)
 	visit(y, team, stay or not inCamp, clock, held)
-	local middle = (base * CF(0, 4, 72)).Position
-	local rare = if y.scene or mine and mine.yard == y then 1 elseif inCamp then every(middle, 48, 55) else 0
+	for _, pet in y.pets do
+		if inCamp and pet.c >= 0 and pet.owed < 0.5 then -- где зверь за спиной у камеры, экран не знает
+			Bodies.put(pet.rig, pet.at)
+		end
+	end
+	local middle = (base * CF(0, 4, 46)).Position
+	local rare = if y.scene or mine and mine.yard == y then 1 elseif inCamp then every(middle, 58, 55) else 0
 	-- Чужой двор вдали: зверь в нём размером с ноготь.
 	rare = if rare == 2 then 3 elseif rare == 3 then 6 else rare
 	if player == Env.player then

@@ -25,15 +25,15 @@ end
 
 -- Опоры вещей: x, z, ширина, высота, глубина, поворот. Без глубины круглая.
 local SOLID: { { { number } } } = {
-	{ { 28.5, 48.5, 5, 4, 5 }, { 28.5, 62.5, 2.2, 1.7 }, { 2, 95, 4, 4 }, { -31, 62, 8, 2, 3.6, 90 } },
-	{ { 0, 92, 9.6, 1.5 }, { 29.5, 70, 4, 6 }, { 30, 50, 5, 4, 5 }, { 28, 56, 2.2, 1.7 }, { 28.4, 62.8, 2.2, 1.7 }, { 32.2, 59.5, 2, 5, 8 }, { 10.5, 101, 4.4, 5 }, { 23, 67, 6.4, 1.6, 1.8 }, { -31, 62, 10, 2.4, 4.4, 90 }, { -33, 50, 1.2, 8 }, { -34, 73, 1.4, 10 } },
-	{ { 0, 94, 9, 6 }, { 30, 82, 8, 1.4 }, { 29.8, 70.5, 4, 6 }, { 30, 50, 5, 4, 5 }, { 28, 56, 2.2, 1.7 }, { 28.4, 62.8, 2.2, 1.7 }, { 32.2, 59.5, 2, 5, 8 }, { 10.5, 101, 4.4, 5 }, { 23, 67, 6.4, 1.6, 1.8 }, { -31, 62, 10, 2.4, 4.4, 90 }, { -33, 50, 1.2, 8 }, { -34, 73, 1.4, 12 }, { 34, 73, 1.4, 12 } },
+	{ { 27, 22.5, 5, 4, 5 }, { 27, 41, 2.2, 1.7 }, { -27, 64, 4, 4 }, { -28.5, 38.5, 8, 2, 3.6, 90 } },
+	{ { -26.5, 56, 9.6, 1.5 }, { 27.5, 49, 4, 6 }, { 27, 22.5, 5, 4, 5 }, { 26.8, 31, 2.2, 1.7 }, { 27.6, 41, 2.2, 1.7 }, { 29.6, 35.5, 2, 5, 8 }, { -28.3, 66.5, 4, 5 }, { 22.5, 45.5, 6.4, 1.6, 1.8 }, { -28.5, 38.5, 10, 2.4, 4.4, 90 }, { -29.8, 22, 1.2, 8 }, { -30.5, 49.5, 1.4, 10 } },
+	{ { -26.5, 56, 9.6, 1.5 }, { 14, 7.5, 9, 6 }, { 26, 62, 8, 1.4 }, { 27.5, 49, 4, 6 }, { 27, 22.5, 5, 4, 5 }, { 26.8, 31, 2.2, 1.7 }, { 27.6, 41, 2.2, 1.7 }, { 29.6, 35.5, 2, 5, 8 }, { -28.3, 66.5, 4, 5 }, { 22.5, 45.5, 6.4, 1.6, 1.8 }, { -28.5, 38.5, 10, 2.4, 4.4, 90 }, { -29.8, 22, 1.2, 8 }, { -30.5, 49.5, 1.4, 12 }, { 30.5, 54.5, 1.4, 12 } },
 }
 -- Ёлки: x, z, рост, какая.
 local PINES: { { { any } } } = {
-	{ { 31, 77, 0.62, "snow_c" }, { 32, 55, 0.5, "snow_a" }, { -32, 79, 0.5, "snow_a" }, { -6, 103, 0.66, "snow_a" } },
-	{ { 31, 79, 0.62, "snow_c" }, { -32, 79, 0.5, "snow_a" }, { 0.5, 103, 0.66, "snow_a" } },
-	{ { -32, 79, 0.5, "snow_a" }, { 1, 103.5, 0.66, "snow_a" } },
+	{ { 27.5, 59, 0.62, "snow_c" }, { 28.5, 31, 0.5, "snow_a" }, { -28, 53, 0.5, "snow_a" }, { -28, 91.5, 0.6, "snow_a" } },
+	{ { 27.5, 60, 0.62, "snow_c" }, { -28.5, 28.5, 0.5, "snow_a" }, { 28, 95, 0.5, "snow_a" } },
+	{ { -28.5, 28.5, 0.5, "snow_a" }, { 28, 95, 0.5, "snow_a" } },
 }
 
 function Land.build(y: any, worlds: number, stars: number)
@@ -44,8 +44,9 @@ function Land.build(y: any, worlds: number, stars: number)
 		table.insert(y.todo, fn)
 	end
 	add(function()
-		local ground = Make.part(V3(72, 0.83, 68), base * CF(0, -0.035, 74), SNOW, f)
+		local ground = Make.part(V3(63, 0.83, 98), base * CF(0, -0.035, 49), SNOW, f)
 		ground.CanCollide = true
+		Make.support(`court_{level}`, base, 1, f)
 		for _, part in Rig.static(`court_{level}`, nil, base, nil, f):GetChildren() do
 			if part:IsA("BasePart") and (string.sub(part.Name, 1, 4) == "Body" or string.find(part.Name, "Glow")) then
 				part.CastShadow = false
@@ -54,7 +55,7 @@ function Land.build(y: any, worlds: number, stars: number)
 	end)
 	add(function() -- логово
 		local k = if small then 0.62 else 1
-		local at = base * CF(-22, Rules.FLOOR, if small then 92 else 96)
+		local at = base * CF(if small then -20 else -19.3, Rules.FLOOR, if small then 78 else 83)
 		block(V3(20, 13, 17) * k, at * CF(0, 6.5 * k, 2 * k), f)
 		block(V3(12, 7, 7) * k, at * CF(0, 3.5 * k, -8.5 * k), f)
 		Make.emitter(Make.anchor(at * CF(5 * k, 15 * k, 6 * k), f), { color = c("E9EEF5"), color2 = c("C9D3E0"), size = 1.8 * k, life = 4, speed = 4, spread = 9, rate = 3, smoke = true, gravity = -1.2 })
@@ -71,7 +72,7 @@ function Land.build(y: any, worlds: number, stars: number)
 		end
 	end)
 	add(function() -- огонь
-		local at = base * CF(23, Rules.FLOOR, 60)
+		local at = base * CF(22.5, Rules.FLOOR, 36)
 		Rig.static("campfire", if small then 5 else 6.4, at, nil, f)
 		block(V3(6, 8, 6), at * CF(0, 4, 0), f, true)
 		Make.emitter(Make.anchor(at * CF(0, 2.6, 0), f), { color = c("FFB347"), color2 = c("FF5A1F"), size = 1, life = 1.3, speed = 7, spread = 22, rate = 9, gravity = -4 })
@@ -81,19 +82,20 @@ function Land.build(y: any, worlds: number, stars: number)
 			block(V3(s[3], s[4], s[5] or s[3]), base * CF(s[1], Rules.FLOOR + s[4] / 2, s[2]) * A(0, math.rad(s[6] or 0), 0), f, s[5] == nil)
 		end
 		y.ball = Rig.static("yard_ball", nil, base, nil, f):FindFirstChildWhichIsA("BasePart")
-		local spray = Make.emitter(Make.anchor(base * CF(0, 1, 60), f), { color = Color3.new(1, 1, 1), color2 = c("DCEBFA"), size = 0.75, life = 0.7, speed = 17, gravity = 42, spread = 20, rate = 46 })
+		local spray = Make.emitter(Make.anchor(base * CF(0, 1, 36), f), { color = Color3.new(1, 1, 1), color2 = c("DCEBFA"), size = 0.75, life = 0.7, speed = 17, gravity = 42, spread = 20, rate = 46 })
 		spray.Enabled = false
 		y.dig = spray
 	end)
 	add(function() -- забор: стоит чуть внутри, чтобы не взбирались на сугробы
 		for side = -1, 1, 2 do
-			block(V3(2.4, 6, 68), base * CF(side * 34.9, 3, 74), f)
-			block(V3(1.6, 20, 1.6), base * CF(side * 34.5, 10, 107), f)
-			if side > 0 or not small then
-				Rig.static("lantern", 9, base * CF(side * 32, Rules.FLOOR, 43) * A(0, side * pi / 2, 0), nil, f)
-			end
+			block(V3(2.4, 6, 84), base * CF(side * 30.4, 3, 56), f)
+			block(V3(1.6, 20, 1.6), base * CF(side * 30.3, 10, 97), f)
+			block(V3(23.5, 6, 2.4), base * CF(side * 19.75, 3, 96.8), f) -- посередине калитка на настил
+			local lamp = base * CF(side * 29.5, Rules.FLOOR, 3) * A(0, side * pi / 2, 0)
+			Rig.static("lantern", 9, lamp, nil, f)
+			Make.support("lantern", lamp, 9 / Rig.tall("lantern"), f)
+			block(V3(1.6, 9, 1.6), base * CF(side * 29.5, 4.5, 3), f, true)
 		end
-		block(V3(72, 6, 2.4), base * CF(0, 3, 106.9), f)
 	end)
 	for i, p in PINES[level] do
 		add(function()
@@ -106,18 +108,18 @@ function Land.build(y: any, worlds: number, stars: number)
 	end
 	add(function() -- по флажку на каждый открытый мир, по золотому шару на перерождение
 		for i = 1, min(stars, 5) do
-			Make.part(V3(1.5, 1.5, 1.5), base * CF(-34.5, 18.6 + i * 1.35, 107), c("FFC94A"), f, nil, Enum.PartType.Ball).CastShadow = false
+			Make.part(V3(1.5, 1.5, 1.5), base * CF(-30.3, 18.6 + i * 1.35, 97), c("FFC94A"), f, nil, Enum.PartType.Ball).CastShadow = false
 		end
 		for i = 1, worlds do
 			local u = (i - 0.5) / worlds
-			local at = base * CF(-34.5 + 69 * u, 17 - 16.8 * u * (1 - u), 107)
+			local at = base * CF(-30.3 + 60.6 * u, 17 - 16.8 * u * (1 - u), 97)
 			local cloth = Make.part(V3(2.6, 3.2, 0.16), at, Zones.list[i].edge, f)
 			cloth.CastShadow = false
 			table.insert(y.flags, { part = cloth, at = at, seed = i * 1.7 })
 		end
 		if not small then
 			local wheel = Rig.static("yard_wheel", nil, base, nil, f):FindFirstChildWhichIsA("BasePart") :: BasePart
-			y.wheel = { part = wheel, at = base * CF(-33, 8.2, 49.1) * A(0, -0.5, 0), turn = 0, speed = 0 }
+			y.wheel = { part = wheel, at = base * CF(-29.8, 8.2, 21.1) * A(0, -0.5, 0), turn = 0, speed = 0 }
 		end
 	end)
 end

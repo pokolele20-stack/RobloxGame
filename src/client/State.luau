@@ -26,9 +26,9 @@ function State.load()
 	end
 end
 
--- Место игрока в лагере: на дороге, лицом к своей площадке.
+-- Место игрока в лагере: на дороге перед своим проходом.
 function State.campSpawn(): CFrame
-	return Plots.frame((Env.player:GetAttribute("Plot") :: number?) or 1) * CFrame.new(0, 4, -48) * CFrame.Angles(0, math.pi, 0)
+	return Plots.spawn((Env.player:GetAttribute("Plot") :: number?) or 1)
 end
 
 return State
