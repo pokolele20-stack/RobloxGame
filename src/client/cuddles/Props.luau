@@ -1,5 +1,6 @@
 --!strict
 -- Вещи и снег в сценах двора: рыбина, мяч, комья из-под лап. Берутся из запаса и туда возвращаются: кончилась сцена, на снегу пусто.
+local Make = require(script.Parent.Parent.Make)
 local Rig = require(script.Parent.Parent.Rig)
 
 local Props = {}
@@ -10,6 +11,7 @@ local AWAY = CF(0, -300, 0)
 Props.G = G
 type Piece = { part: BasePart, rest: CFrame, size: Vector3, was: Vector3 }
 export type Prop = { id: string, list: { Piece }, at: CFrame, k: Vector3, gone: number?, floor: number }
+local RAY: { [string]: Color3 } = { ray_gold = Color3.fromHex("FFE27A"), ray_fire = Color3.fromHex("FF8A2E") }
 local spare: { [string]: { Prop } } = {}
 local falling: { Prop } = {}
 
@@ -29,7 +31,12 @@ function Props.new(c: any, id: string): Prop
 	local o: Prop? = kept and table.remove(kept)
 	if not o then
 		local list = {}
-		for _, part in Rig.static(id, nil, CFrame.identity, nil, nil):GetChildren() do
+		if RAY[id] then -- огненный луч: размер задаёт сцена
+			local part = Make.wedge(Vector3.one, CFrame.identity, RAY[id], Rig.root)
+			part.Material = Enum.Material.Neon
+			table.insert(list, { part = part, rest = CFrame.identity, size = Vector3.one, was = Vector3.one })
+		end
+		for _, part in if RAY[id] then {} else Rig.static(id, nil, CFrame.identity, nil, nil):GetChildren() do
 			if part:IsA("BasePart") then
 				part.CastShadow = string.sub(id, 1, 4) ~= "hp1_"
 				table.insert(list, { part = part, rest = part.CFrame, size = part.Size, was = part.Size })
@@ -56,6 +63,13 @@ function Props.hide(o: Prop)
 	if o.at ~= AWAY then
 		Props.put(o, AWAY)
 	end
+end
+-- Ладонь гостя. Он мог уже уйти.
+function Props.palm(c: any, side: string): CFrame?
+	local model = c.man and c.double and c.double.model
+	local hand = model and model:FindFirstChild(side .. "Hand")
+	local arm = model and model:FindFirstChild(side .. " Arm") -- R6
+	return if hand then hand.CFrame elseif arm then arm.CFrame * CF(0, -0.9, 0) else nil
 end
 -- Рука разжалась или сцена кончилась: падает на снег и тает.
 function Props.drop(o: Prop)

@@ -28,7 +28,7 @@ export type Way = {
 	quick: { { number } }?, -- испуг и прыжок: здесь суставам можно быстрее
 	come: number?, after: ((Scene, any, number) -> ())?, -- come: за сколько игрок встаёт на своё место; after: правка игрока, когда зверь уже поставлен
 	fit: { { number } }?, show: { number }?, cam: { { any } }?, warp: { Key }?, live: ((Scene, any, number) -> ())?, cues: { { any } },
-	begin: ((Scene) -> ())?, also: ((Scene, number) -> ())?, room: { Vector3 }?, -- вещи сцены: достать, вести после позы (гость мог уйти: c.man); room: где ещё должно быть пусто (x, радиус, z)
+	begin: ((Scene) -> ())?, also: ((Scene, number) -> ())?, room: { Vector3 }?, firm: boolean?, -- firm: лапа у самого снега сгибается быстрее, иначе на посадке ныряет в него; вещи сцены: достать, вести после позы (гость мог уйти: c.man); room: где ещё должно быть пусто (x, радиус, z)
 }
 export type Scene = {
 	way: Way, rig: Rig.Rig, doll: Puppet.Doll, man: Man.Man?, base: CFrame, t: number, real: number, dt: number, S: number, cue: number, done: boolean,
@@ -506,6 +506,9 @@ function Cuddle.step(c: Scene, dt: number)
 		local onFoot = b[2] == "s" and (b == e or e.stay)
 		c.touch[name] = onFoot and not (more and more.move and more.move.Y > 0.02)
 		local flat = b[2] == "s" and e[2] == "s"
+		if way.firm then
+			c.mark[name] = e[2] == "s" and b[2] ~= "s" or at.Y - base.Y - ankle.Y < 0.9
+		end
 		l.post = clamp((l.post or (if flat then 1 else 0)) + (if flat then 1 else -1) * c.dt * 7, 0, 1)
 		-- Стоящая лапа не тянется дальше своей длины: отрывает пятку и катится на пальцы.
 		if onFoot then
@@ -571,10 +574,11 @@ function Cuddle.step(c: Scene, dt: number)
 		quick = quick or t > q[1] and t < q[2]
 	end
 	c.quick = quick
+	d.fast = if way.firm then d.fast or {} else nil
 	if dt > 0 then
 		local cap = (if quick then 16 else 12) * dt
 		for name in way.feet do
-			local cap = if c.touch[name] then 60 * dt else cap -- стоит: держит точку
+			local cap = if c.touch[name] then 60 * dt elseif c.mark[name] then 26 * dt else cap -- стоит: держит точку
 			for i = 1, 3 do
 				local bone = name .. i
 				local was, now = c.bent[bone], d.rot[bone]
@@ -585,6 +589,9 @@ function Cuddle.step(c: Scene, dt: number)
 					end
 				end
 				c.bent[bone] = d.rot[bone]
+				if d.fast then
+					d.fast[bone] = c.mark[name]
+				end
 			end
 		end
 	end

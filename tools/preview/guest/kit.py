@@ -12,6 +12,5 @@ def grab(K):
 lib.kit_export = grab
 for file, look in (('kit_heap_snow', 'kit_snow'), ('kit_guest', 'kit_yard')): # кучи снега в игре уже есть, здесь только их вид для кадров
     p = root / f'tools/sculpt/{file}.py'; exec(compile(p.read_text(), str(p), 'exec'), {'__file__': str(p), '__name__': '__main__'})
-box = {k: v for k, v in box.items() if k.startswith('treat_')}
 kits = json.loads((root / 'out/preview/kits.json').read_text()); kits.update(view); (root / 'out/preview/kits_own.json').write_text(json.dumps(kits, separators=(',', ':')))
-(root / 'tools/preview/guest/box.json').write_text(json.dumps(box)); print(box)
+

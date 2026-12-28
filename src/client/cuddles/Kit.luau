@@ -65,6 +65,30 @@ function Kit.walk(legs: Legs, path: { any }, t0: number, t1: number, beat: numbe
 		until last
 	end
 end
+-- Галоп: задние толкают парой, передние ловят парой, потом все четыре в воздухе. Стопа стоит ровно там, над чем в середине касания проедет тело.
+local GALLOP: { [string]: number } = { LegBL = 0, LegBR = 0.1, LegFL = 0.42, LegFR = 0.54 }
+local DOWN = 0.27 -- какую долю шага лапа на снегу
+function Kit.gallop(legs: Legs, path: { any }, t0: number, t1: number, beat: number, lift: number)
+	for name, shift in GALLOP do
+		local keys = legs[name]
+		local t = t0 + shift * beat
+		while t < t1 do
+			local x, z, yaw = Puppet.at(path, t + 0.5 * DOWN * beat)
+			table.insert(keys, { t, "s", x, z, yaw, lift = lift })
+			table.insert(keys, { t + DOWN * beat, "s", x, z, yaw })
+			t += beat
+		end
+	end
+end
+-- Тело на галопе: подлёт, когда лапы собраны, нос вверх на толчке, вниз на ловле, спина гнётся следом. w: насколько он сейчас в галопе.
+function Kit.bound(v: any, t: number, t0: number, beat: number, w: number, k: number)
+	local p = 2 * math.pi * ((t - t0) / beat)
+	v.body += V3(0, 0.42 * k * w * math.cos(p - 5.8), 0)
+	v.turn += V3(0.1 * k * w * math.cos(p - 1.4), 0, 0)
+	v.add("Chest", -0.16 * k * w * math.cos(p - 0.7), 0, 0)
+	v.add("Neck", -0.05 * k * w * math.cos(p - 1.6), 0, 0)
+	v.add("Head", 0.1 * k * w * math.cos(p - 1.1), 0, 0)
+end
 -- Тело по той же дорожке. back: где корень по z в studs, low: высота.
 function Kit.trail(body: { any }, turn: { any }, path: { any }, t0: number, t1: number, back: number, low: (t: number) -> number)
 	local n = math.ceil((t1 - t0) / 0.12)

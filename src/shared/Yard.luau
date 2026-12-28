@@ -24,7 +24,7 @@ Yard.TIME = {
 Yard.TREAT, Yard.BALL = 8, 9
 Yard.PLAY = {
 	night_panther = { [8] = 7.77 }, phoenix = { [8] = 7.42 },
-	storm_wolf = { [9] = 7.96 },
+	storm_wolf = { [9] = 7.66 },
 } :: { [string]: { [number]: number } }
 function Yard.time(s: string, n: number): number?
 	local list = if n >= Yard.TREAT then Yard.PLAY[s] else Yard.TIME[s]
