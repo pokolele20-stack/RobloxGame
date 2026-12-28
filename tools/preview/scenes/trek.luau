@@ -44,6 +44,8 @@ local SNOWY, PATH = Color3.fromHex("E3EEFB"), Color3.fromHex("C9DBF2")
 local function solid(id, x, z, yaw, k, y) return Rig.static(id, if k then Rig.tall(id) * k else nil, G * CF(x, y or 0.12, z) * A(0, rad(yaw or 0), 0), nil, Rig.root) end
 local function egg(id, x, z, y, h) local e = Rig.new(id, h or 3.1) e:place(G * CF(x, y, z) * A(0, 0.4, 0)) return e end
 local pets = {}
+-- Звери ближнего двора встают в самый объектив: на время сцены их нет.
+local function clear() for _, m in Rig.root:GetDescendants() do if m:IsA("Model") and m.Parent and m:GetAttribute("Skin") then local q = G0:PointToObjectSpace(m:GetPivot().Position) if q.X > -40 and q.X < 75 and q.Z < -12 and q.Z > -80 then m:Destroy() end end end end
 -- Ремни сидят на груди: место рюкзака от кости Chest в мерках модели, наклон назад, размер.
 local BACK = { storm_wolf = { V3(0, 0.78, 0.55), 0.04, 1.42 }, frost_jerboa = { V3(0, 0.5, 0.62), 0.32, 0.92 }, moss_shoebill = { V3(0, 1.2, 0.95), 0.3, 1.15 }, snow_markhor = { V3(0, 1.2, 0.75), 0.05, 1.15 } }
 local function pet(id, h, pack)
@@ -299,7 +301,7 @@ local function balloon(at)
 		local k = 1 - s.pitch
 		low += 1.3 * (1 - air0) -- изнанка тряпки утоплена в снег, иначе её мех торчит сквозь лицо
 		local neck = V3(0, max(0.15 - low, 0.6), 9.5):Lerp(NECK, ease(k))
-		neck = V3(neck.X, max(neck.Y, 0.15 - low), neck.Z)
+		neck = V3(neck.X, max(neck.Y, 0.15 - low) + (s.rise or 0), neck.Z)
 		local own = s.fly * s.basket * CF(neck) -- шар держится над корзиной
 		local C = s.fly * CF(s.basket.Position * 0.35) * s.basket.Rotation:Lerp(CF(), 0.65)
 		for n, v in P do P[n] = C * (neck + v) end
@@ -330,7 +332,7 @@ local function balloon(at)
 			local wide = s.lid < 0 and -s.lid or 0
 			spot["Lid" .. e] = f * A((1 - math.clamp(s.lid, 0, 1)) * 1.12 + 0.2 * wide - 0.12 * max(0, s.lid - 1), 0, 0) * rest0["Lid" .. e].Rotation
 			spot["Under" .. e] = f * A(-(1 - math.clamp(s.lid, 0, 1)) * 1.0 - 0.2 * wide, 0, 0) * rest0["Under" .. e].Rotation
-			spot["Brow" .. e] = ride(home["Brow" .. e] + V3(0, s.brow * 1.6 - 1.3 * max(0, s.lid - 1), 0), where["Brow" .. e]) * A(0, 0, sgn * (0.3 * s.brow - 0.45 * max(0, s.lid - 1))) * rest0["Brow" .. e].Rotation
+			spot["Brow" .. e] = ride(home["Brow" .. e] + V3(0, s.brow * 1.6 - 1.3 * max(0, s.lid - 1), 0), where["Brow" .. e]) * A(0, 0, sgn * (-0.16 * max(0, s.brow) + 0.3 * min(0, s.brow) - 0.45 * max(0, s.lid - 1))) * rest0["Brow" .. e].Rotation
 			local fl = (1 - s.horn)
 			local H = ride(home["Horn" .. e .. "1"], where["Horn" .. e .. "1"])
 			local bend = V3(0, 0, sgn * -1.25 * fl) -- мягкий рог падает наружу
@@ -393,6 +395,7 @@ if what == "fly" then
 	for _, q in { { -20, 31, 0.8 }, { 35, 29, 0.8 } } do solid("snow_a", q[1], q[2], 0, q[3]) end
 	Make.part(V3(5, 1, 45), G * CF(19, -0.42, 7.5), SNOWY, Rig.root) -- щель между уступами соседей
 	for _ = 1, 20 do frame(1 / 30, true) end
+	clear()
 	local SITE = G * CF(0, 0.05, -3)
 	local B = balloon(SITE)
 	local s = B.s
@@ -420,7 +423,7 @@ if what == "fly" then
 	local bun = rider("frost_jerboa", 3.4, { { 0, -11, -8, yaw = -2.5 }, { SNAP + 0.05, -11, -8, yaw = -2.5 }, { 3.2, -12, -9.4, "leap", high = 1.4, yaw = -2.6, sink = 0.05, set = 0.1 }, { 3.32, -12, -9.4, yaw = -2.2 }, { 3.62, -9.4, -8.4, "leap", high = 1.3, yaw = -1.9, sink = 0.08, set = 0.06 }, { 3.7, -9.4, -8.4, yaw = -1.9 }, { 4.12, -5.2, -5.4, "leap", high = 6.6, yaw = -0.3, y = 2, sink = 0.08, set = 0.14 } }, 4.12, -5.2, -2.4, -0.2)
 	local bird = rider("moss_shoebill", 6.0, { { 0, 10, 2, yaw = 2.3 }, { 3.3, 10, 2, yaw = 2.2 }, { 3.62, 8.8, 0.8, "walk", yaw = 1.6 }, { 4.42, 5.0, -3.2, "fly", yaw = 0.3, y = 2 } }, 4.42, 5.0, -0.2, 0.2)
 	local lion = rider("sun_lion", 6.2, { { 0, -15.6, 0, yaw = -1.9 }, { 3.55, -15.6, 0, yaw = -1.75 }, { 4.05, -10.6, -1.8, "run", yaw = -1.5 }, { 4.66, 1.8, -2.4, "leap", high = 6.6, yaw = -0.2, y = 2, sink = 0.12, set = 0.2 } }, 4.66, 1.8, 0.8, 0.1)
-	local mam = rider("frost_mammoth", 6.8, { { 0, -23.5, -4, yaw = -1.7 }, { 3.7, -23.5, -4, yaw = -1.6 }, { 4.5, -12.6, -4.2, "run", yaw = -1.45 }, { HEAVY, -2.0, -2.4, "leap", high = 7.6, yaw = -0.2, y = 2, sink = 0.16, set = 0.3 } }, HEAVY, -2.0, 0.6, -0.12)
+	local mam = rider("frost_mammoth", 6.8, { { 0, -23.5, 1.5, yaw = -1.7 }, { 3.7, -23.5, 1.5, yaw = -1.6 }, { 4.5, -12.8, 0.6, "run", yaw = -1.5 }, { HEAVY, -2.0, -2.4, "leap", high = 7.6, yaw = -0.2, y = 2, sink = 0.16, set = 0.3 } }, HEAVY, -2.0, 0.6, -0.12)
 	for _, p in { bun, bird, lion, mam } do p.gaze = function(t) if t < p.land - 0.7 then local g = if t < 2.6 then V3(0, 3, 16) else V3(0, 19, -6) return g, 0.9 end return nil end end
 	local function toss(t0, up, long) return function(t) local u = (t - t0) / long return if u > 0 and u < 1 then up * 4 * u * (1 - u) else 0 end end
 	local h3 = toss(HEAVY + 0.02, 2.2, 0.62) bird.hop = h3
@@ -456,7 +459,7 @@ if what == "fly" then
 		s.squash = osc(t, SNAP + 0.2, 0.07, 11, 3.2) + osc(t, HEAVY, 0.055, 10, 2.8) - 0.05 * hill(t, 5.7, 6.1, OFF, OFF + 0.35)
 		s.horn = if t < SNAP then 0.12 * ease(t / 2.4) else 1 - exp(-7 * (t - SNAP)) * cos(15 * (t - SNAP)) * 0.88
 		s.hornz = osc(t, HEAVY, 0.10, 13, 3) + osc(t, OFF + 0.1, 0.09, 11, 2.5)
-		s.slack = 1 - ease((t - 1.6) / 1.35)
+		s.slack = 1 - ease((t - 1.6) / 1.35) s.rise = 3.9 * ease((t - HEAVY + 0.02) / 0.4)
 		-- корзина: шар её чуть поднял, каждый гость её качает
 		local up = 0.75 * ease((t - SNAP - 0.15) / 0.4) - 0.12 * ease((t - 4.1) / 0.1) - 0.15 * ease((t - 4.4) / 0.1) - 0.2 * ease((t - 4.64) / 0.12) - 0.55 * ease((t - HEAVY + 0.01) / 0.07) + 0.75 * ease((t - 5.5) / 0.35)
 		up += osc(t, 4.12, -0.18, 15, 5) + osc(t, 4.42, -0.22, 14, 5) + osc(t, 4.66, -0.35, 13, 4.5) + osc(t, SNAP + 0.3, 0.25, 12, 4)
@@ -519,7 +522,7 @@ if what == "fly" then
 		{ OFF, function() FxRec.shake(0.35) for i = 0, 7 do local a = i * pi / 4 snowburst(sin(a) * 6.5, 0.3, -3 + cos(a) * 5, 5, 1.2, 9, 70) end end },
 	}
 	for j = 0, 3 do table.insert(cues, { PEGS[j], function() local q = B.pegs[j] snowburst(q.X, 0.3, q.Z - 3, 12, 1.1, 14, 50) end }) end
-	camera = lens({ { 0, V3(5, 25, -15), V3(0, 0, 11.5), 56 }, { 1.2, V3(5, 26.5, -18), V3(0, 5, 12), 57 }, { 1.5, V3(5, 26.5, -19), V3(0, 5.5, 12), 57 }, { 2.35, V3(6, 26, -31), V3(0, 14.5, 4), 58 }, { SNAP, V3(7, 23, -37), V3(0, 17, 2), 58 }, { SNAP + 0.3, V3(8, 16, -43), V3(0, 21.5, -2), 58 }, { 3.6, V3(8, 12.5, -42), V3(0, 20.5, -2), 57 }, { 4.2, V3(7, 10.5, -33), V3(-1.5, 12, -2), 56 }, { HEAVY, V3(6.5, 10, -29), V3(-1.2, 9.6, -2), 56 }, { 5.6, V3(7, 9.4, -28.5), V3(-0.5, 9.8, -2), 56 }, { 6.25, V3(14, 6.4, -32), V3(2, 13, -2), 60 }, { 7.0, V3(20, 4.4, -32), V3(3.2, 19.5, -2), 66 }, { 7.9, V3(21.5, 4.0, -33), V3(3.8, 23, -2), 70 }, { 8.6, V3(21.8, 4.0, -33.8), V3(4, 24.2, -2), 71 } })
+	camera = lens({ { 0, V3(5, 25, -15), V3(0, 0, 11.5), 56 }, { 1.2, V3(5, 26.5, -18), V3(0, 5, 12), 57 }, { 1.5, V3(5, 26.5, -19), V3(0, 5.5, 12), 57 }, { 2.35, V3(6, 26, -31), V3(0, 14.5, 4), 58 }, { SNAP, V3(7, 23, -37), V3(0, 17, 2), 58 }, { SNAP + 0.3, V3(8, 16, -43), V3(0, 21.5, -2), 58 }, { 3.6, V3(8.5, 13, -45), V3(-0.8, 20.6, -2), 58 }, { 4.2, V3(8.2, 11.5, -45.5), V3(-1.6, 19.6, -2), 58 }, { HEAVY, V3(8, 10.6, -44), V3(-1.4, 19.4, -2), 58 }, { 5.6, V3(8.6, 9.6, -43.5), V3(-0.8, 20, -2), 58 }, { 6.25, V3(14, 6.4, -38), V3(1.6, 20, -2), 61 }, { 7.0, V3(20, 4.4, -32), V3(3.2, 19.5, -2), 66 }, { 7.9, V3(21.5, 4.0, -33), V3(3.8, 23, -2), 70 }, { 8.6, V3(21.8, 4.0, -33.8), V3(4, 24.2, -2), 71 } })
 	run(8.5)
 end
 if what == "home" then
@@ -529,9 +532,10 @@ if what == "home" then
 	solid("home_2", -46, 24, 24) solid("snow_a", -20, 32, 0, 0.8) solid("snow_a", 38, 29, 0, 0.8)
 	Make.part(V3(5, 1, 45), G * CF(19, -0.42, 7.5), SNOWY, Rig.root)
 	for _ = 1, 20 do frame(1 / 30, true) end
+	clear()
 	local rng = Random.new(7)
 	local LETGO, HIT, OPEN = 3.2, 3.62, 4.22
-	local HOUSE = G * CF(-3, 0.05, 5)
+	local HOUSE = G * CF(-3, 0.05, 5) * A(0, -0.82, 0)
 	local B = balloon(G * CF(0, 0.05, 0))
 	local s = B.s
 	local function osc(t, t0, amp, w, d) local u = t - t0 return if u < 0 then 0 else amp * exp(-d * u) * sin(w * u) end
@@ -541,7 +545,7 @@ if what == "home" then
 	local function toy(id, at, h, ghost)
 		local o = { rig = Rig.new(id, h), at = at, parts = {} }
 		local k = o.rig.scale or 1
-		o.rig:place(CF())
+		o.rig:place(CF()) Rig.flush() -- без этого части ещё стоят по меркам размера 1
 		local src = game.ReplicatedStorage.Models[id]
 		o.pivot = function(n) return (src:GetAttribute("P_" .. n) or V3()) * k end
 		for _, q in o.rig.model:GetDescendants() do if q:IsA("BasePart") then
@@ -558,20 +562,24 @@ if what == "home" then
 		return o
 	end
 	local ghost, hen = toy("stove_2", HOUSE, nil, true), toy("stove_2", HOUSE)
-	local HAUL = 1.0
-	local sack = toy("haul_snow", CF(), nil)
-	-- полоса над призраком: семь из десяти, мешок добавит недостающее
-	Make.part(V3(11.4, 1.7, 0.3), HOUSE * CF(0, 18.6, -3.8), Color3.fromHex("26305A"), Rig.root)
-	local cells = {} for i = 1, 10 do cells[i] = Make.part(V3(0.92, 1.2, 0.3), HOUSE * CF(5.5 - i, 18.6, -4), Color3.fromHex(if i <= 7 then "FFC53A" else "4A5688"), Rig.root) end
+	local HAUL = 1.35
+	local sack = toy("haul_snow", CF(), 11.69 * HAUL)
+	local TOP = 0 for _, q in sack.parts do if q[2] == "K" then TOP = max(TOP, q[3].Position.Y + q[4].Y / 2) end end TOP -= 0.35
+	local KN = TOP - sack.pivot("K").Y -- от точки узла до его верха
+	-- полоса перед призраком: семь из десяти, мешок добавит недостающее и вдавит её в снег
+	local SIGN = G * CF(-3, 0, -8.5)
+	local board, cells = { { Make.part(V3(11.4, 1.8, 0.35), SIGN, Color3.fromHex("26305A"), Rig.root), CF(0, 2.6, 0) } }, {}
+	for _, x in { -5, 5 } do table.insert(board, { Make.part(V3(0.45, 3, 0.45), SIGN, Color3.fromHex("8A5530"), Rig.root), CF(x, 1.3, 0.3) }) end
+	for i = 1, 10 do cells[i] = Make.part(V3(0.92, 1.25, 0.3), SIGN, Color3.fromHex(if i <= 7 then "FFC53A" else "4A5688"), Rig.root) table.insert(board, { cells[i], CF(5.5 - i, 2.6, -0.2) }) end
 	-- тень шара
-	local shade = Make.part(V3(0.08, 34, 34), CF(0, -200, 0), Color3.fromHex("6D86BC"), Rig.root) shade.Shape = Enum.PartType.Cylinder
+	local shade = Make.part(V3(0.08, 36, 36), CF(0, -200, 0), Color3.fromHex("4F6BA8"), Rig.root) shade.Shape = Enum.PartType.Cylinder
 	-- путь шара: корзина над землёй
-	local FX = { { 0, -40 }, { 0.6, -34 }, { 2.3, -4.5 }, { 2.9, -2.6 }, { 3.2, -3 }, { 4.3, -3 }, { 5.45, 18 }, { 6, 18.6 }, { 9, 18.6 } }
-	local FY = { { 0, 78 }, { 0.6, 70 }, { 2.3, 27 }, { 2.75, 23.2 }, { 3.2, 24.5 }, { HIT - 0.1, 27.5 }, { 4.0, 24.2 }, { OPEN, 26.2 }, { 4.6, 26 }, { 5.45, 8.2 }, { 5.8, 7.2 }, { 6.3, 7.8 }, { 7.4, 7.3 }, { 9, 7.8 } }
+	local FX = { { 0, -40 }, { 0.6, -34 }, { 2.3, -4.5 }, { 2.9, -2.6 }, { 3.2, -3 }, { 4.3, -3 }, { 4.7, 0 }, { 5.45, 18.6 }, { 6, 19.4 }, { 9, 19.4 } }
+	local FY = { { 0, 88 }, { 0.6, 82 }, { 2.35, 37 }, { 2.8, 32.2 }, { 3.2, 33.6 }, { HIT - 0.1, 36.5 }, { 4.0, 29 }, { OPEN - 0.04, 29 }, { OPEN + 0.12, 32 }, { 4.65, 31 }, { 5.45, 8.6 }, { 5.8, 7.2 }, { 6.3, 7.8 }, { 7.4, 7.3 }, { 9, 7.8 } }
 	local FZ = { { 0, 32 }, { 0.6, 28 }, { 2.3, 6 }, { 3.2, 5 }, { 4.3, 5 }, { 5.45, 13 }, { 9, 13 } }
 	local function flight(t) return CF((Puppet.at(FX, t)), (Puppet.at(FY, t)), (Puppet.at(FZ, t))) end
 	local lean = function(t) local a, b = flight(t - 0.05).Position, flight(t + 0.05).Position return (b - a) / 0.1 end
-	local ROPE, TALL = 5.0, 11.7
+	local ROPE, TALL = 3.2, TOP
 	local swing, sv = V3(), V3()
 	local rope = Make.part(V3(0.4, 1, 0.4), CF(0, -200, 0), Color3.fromHex("F0D9A4"), Rig.root)
 	local prev = lean(0)
@@ -579,7 +587,7 @@ if what == "home" then
 	table.insert(after, 1, function(t)
 		local g = function(tr) return (Puppet.at(tr, t)) end
 		local v = lean(t)
-		s.air, s.pitch, s.horn, s.slack, s.pull = 1, 0, 1, 0, 0
+		s.air, s.pitch, s.horn, s.slack, s.pull, s.rise = 1, 0, 1, 0, 0, 1.7
 		s.fly = flight(t) * A(math.clamp(v.Z * 0.004, -0.12, 0.12), 0, math.clamp(-v.X * 0.006, -0.16, 0.16))
 		s.basket = A(osc(t, OPEN, 0.05, 8, 2), 0, osc(t, LETGO, 0.05, 9, 2) + 0.03 * sin(t * 2.1))
 		-- тормозит выдохом: щёки полны, рот трубочкой; отпустил мешок и заулыбался
@@ -616,24 +624,32 @@ if what == "home" then
 			for i = 0, 5 do
 				local a = i * pi / 3 local axis = V3(cos(a), 0, -sin(a)) -- касательная к краю
 				local k1 = math.clamp(u * (0.95 + 0.08 * sin(i * 2)), 0, 1.12)
-				local rot = CFrame.fromAxisAngle(axis, -1.02 * k1)
+				local rot = CFrame.fromAxisAngle(axis, -0.74 * k1)
 				local pf, pg = sack.pivot(`F{i}`), sack.pivot(`G{i}`)
 				T[`F{i}`] = rot
-				local whole = CF(pf) * rot * CF(pg - pf) * CFrame.fromAxisAngle(axis, -1.25 * spring(t, OPEN + 0.05, 8, 5))
+				local whole = CF(pf) * rot * CF(pg - pf) * CFrame.fromAxisAngle(axis, -1.97 * spring(t, OPEN + 0.05, 8, 5))
 				T[`G{i}`] = CF(-pg) * whole
+				-- лопнувшая ткань съёживается и ложится вокруг наседки
+				local limp = ease((t - OPEN - 0.28) / 0.35) Z[`G{i}`] = V3(1, 1 - 0.62 * limp, 1) Z[`F{i}`] = V3(1, 1 - 0.3 * limp, 1)
+				local pf2 = CF(pf) * rot * CF((pg - pf) * V3(1, 1 - 0.3 * limp, 1)) * CFrame.fromAxisAngle(axis, -1.97 * spring(t, OPEN + 0.05, 8, 5)) T[`G{i}`] = CF(-pg) * pf2
 			end
+		end
+		if t >= OPEN then -- лоскуты проседают в снег: на поляне остаётся только наседка
+			local gone = ease((t - OPEN - 0.5) / 0.55)
+			sack.at = at * CF(0, -3.2 * gone, 0)
+			if gone >= 1 then for n in Z do if n ~= "K" then Z[n] = V3() end end Z.Body = V3() end
 		end
 		sack.set(T, Z)
 		-- узел уходит вверх вместе с верёвкой: она его и развязала
 		if t < OPEN then
-			local pv = sack.pivot("K") knot = at * (pv * Z.K + V3(0, 1.9, 0))
+			knot = at * (sack.pivot("K") * Z.K + V3(0, KN * Z.K.Y, 0))
 		else
-			local L = ROPE + 2 + (HOUSE.Position.Y + 11.4 - hook.Y + ROPE + 2) * 0
+			local L = ROPE + 2
 			local u = ease((t - OPEN) / 0.35)
-			local from = HOUSE * V3(0, 11.2, 0)
+			local from = HOUSE * V3(0, TOP, 0)
 			local down = hook + V3(sin(t * 3) * 0.8 - v.X * 0.06, -L, -v.Z * 0.06)
 			knot = from:Lerp(down, u)
-			for _, p in sack.parts do if p[2] == "K" then p[1].Size = p[4] p[1].CFrame = CF(knot - V3(0, 1.9, 0)) * CF(p[3].Position - sack.pivot("K")) * p[3].Rotation end end
+			for _, p in sack.parts do if p[2] == "K" then p[1].Size = p[4] p[1].CFrame = CF(knot - V3(0, KN, 0)) * CF(p[3].Position - sack.pivot("K")) * p[3].Rotation end end
 		end
 		local d = hook - knot rope.Size = V3(0.36, max(0.1, d.Magnitude), 0.36) rope.CFrame = CFrame.lookAt((hook + knot) / 2, hook, V3(1, 0, 0)) * A(pi / 2, 0, 0)
 		-- наседка раскладывается: тело пружиной вверх, крылья, хвост веером, труба, голова последней
@@ -651,18 +667,23 @@ if what == "home" then
 		hen.set(H, Q)
 		-- призрак уступает место настоящему узлу, как только тот встал
 		local W = {} local up = { Body = OPEN + 0.12, Wing1 = OPEN + 0.34, Wing2 = OPEN + 0.43, Tail = OPEN + 0.56, Pipe = OPEN + 0.68, Head = OPEN + 0.84, Nest1 = OPEN + 0.54, Nest2 = OPEN + 0.64 }
-		for n, x in up do W[n] = if t >= x then V3() else V3(1, 1, 1) * (1 + 0.012 * sin(t * 3)) end
-		ghost.set({}, W)
-		for i = 8, 10 do if t > HIT + 0.05 + 0.1 * (i - 8) then cells[i].Color = Color3.fromHex("FFC53A") local e = 1 + osc(t, HIT + 0.05 + 0.1 * (i - 8), 0.5, 16, 6) cells[i].Size = V3(0.92, 1.2, 0.3) * e end end
+		-- мешок садится прямо на призрак и вминает его в снег
+		local over = (G:Inverse() * at).Position.Y / 15.7
+		for n in up do W[n] = if t >= HIT then V3() elseif t < LETGO then V3(1, 1 + 0.012 * sin(t * 3), 1) else V3(1 + 0.35 * (1 - min(1, over)), math.clamp(over, 0.02, 1), 1 + 0.35 * (1 - min(1, over))) end
+		local under = {} for n in up do local pv = ghost.pivot(n) under[n] = CF(pv * (W[n].Y > 0 and W[n] or V3(1, 1, 1)) - pv) end
+		ghost.set(under, W)
+		local fall = 5.4 * ease((t - HIT - 0.42) / 0.16)
+		for _, x in board do x[1].CFrame = SIGN * CF(0, osc(t, HIT, 0.35, 20, 6) - fall, 0) * x[2] end
+		for i = 8, 10 do if t > HIT + 0.03 + 0.08 * (i - 8) then cells[i].Color = Color3.fromHex("FFC53A") local e = 1 + osc(t, HIT + 0.03 + 0.08 * (i - 8), 0.5, 16, 6) cells[i].Size = V3(0.92, 1.2, 0.3) * e end end
 		-- тень накрывает лагерь раньше, чем видно шар
 		local f = flight(t)
 		local k = 1 - ease((t - 2.0) / 0.9)
-		shade.Transparency = 1 - 0.42 * k shade.CFrame = if k < 0.02 then CF(0, -200, 0) else G * CF(f.X * 0.75 + 1, 0.26, min(12, f.Z * 0.75)) * A(0, 0, pi / 2)
-		if t > 5.2 then local on = Q.Head end
+		shade.Transparency = 1 - 0.6 * k shade.CFrame = if k < 0.02 then CF(0, -200, 0) else G * CF(f.X * 0.9 + 2, 0.34, 1 + f.Z * 0.12) * A(0, 0, pi / 2)
 	end)
 	-- звери: сидят в корзине, потом лезут на новую наседку
 	local function rider(id, h, x, z, yaw, off, land, how, tx, ty, tz, tyaw, high)
 		local f = flight(off) * V3(x, 2, z)
+		if how then local to = G:Inverse() * (HOUSE * V3(tx, ty, tz)) if id ~= "frost_mammoth" then tx, tz = to.X, to.Z end end
 		local p = runner(id, h, nil, { { 0, f.X, f.Z, yaw = yaw, y = f.Y }, { off, f.X, f.Z, yaw = yaw, y = f.Y }, { land, tx, tz, how, high = high, yaw = tyaw, y = ty, sink = 0.14, set = 0.25 }, { 9, tx, tz, yaw = tyaw, y = ty } })
 		p.act.onFoot = nil
 		p.post = function(t, at)
@@ -671,10 +692,10 @@ if what == "home" then
 		end
 		return p
 	end
-	local lion = rider("sun_lion", 6.2, -1.8, 0.8, 0.1, 5.5, 6.0, "leap", -3, 9.1, 6.4, 0.25, 3.4)
-	local bird = rider("moss_shoebill", 6.0, 5.0, -0.2, 0.2, 5.6, 6.35, "fly", -3, 15.9, 12.4, 0.1)
-	local bun = rider("frost_jerboa", 3.4, -5.2, -2.4, -0.2, 5.78, 6.32, "leap", -3, 13.9, 1.0, -0.15, 3.0)
-	local mam = rider("frost_mammoth", 6.8, 2.0, 0.6, 0.12, 6.0, 6.62, "leap", 8.5, 0, -1.5, -0.35, 2.4)
+	local lion = rider("sun_lion", 6.2, -1.8, 0.8, 0.1, 5.5, 6.0, "leap", 0, 9.0, 1.6, -0.3, 3.4)
+	local bird = rider("moss_shoebill", 6.0, 5.0, -0.2, 0.2, 5.6, 6.35, "fly", 0, 15.7, 7.4, -0.2)
+	local bun = rider("frost_jerboa", 3.4, -5.2, -2.4, -0.2, 5.78, 6.32, "leap", 0, 13.7, -3.4, -0.4, 3.0)
+	local mam = rider("frost_mammoth", 6.8, 2.0, 0.6, 0.12, 6.0, 6.62, "leap", 11.5, 0, -7, -0.15, 2.4)
 	local goat = runner("snow_markhor", 5.4, nil, { { 0, -16, -3, yaw = -2.4 }, { 9, -16, -3, yaw = -2.4 } })
 	local function toss(t0, up, long) return function(t) local u = (t - t0) / long return if u > 0 and u < 1 then up * 4 * u * (1 - u) else 0 end end
 	local g1, g2 = toss(HIT + 0.03, 2.0, 0.5), toss(6.64, 0.9, 0.32)
@@ -682,22 +703,22 @@ if what == "home" then
 	goat.gaze = function(t) return if t < 1.0 then V3(-3, 6, 5) elseif t < HIT then (G:Inverse() * CF(B.mouth().Position)).Position else V3(-3, 9, 2), 1 end
 	local m1, m2 = toss(HIT + 0.04, 1.7, 0.46), toss(6.66, 0.7, 0.3)
 	man = actor({
-		at = { { 0, 13, 0, -8 }, { 1.0, 13, 0, -8 }, { 1.6, 13, -0.1, -8 }, { HIT, 13, -0.15, -8 }, { HIT + 0.5, 13, 0, -8 }, { HIT + 0.62, 13, -0.55, -8 }, { 4.5, 13, 0, -8 }, { 5.3, 13, 0, -8 }, { 9, 13, 0, -8 } },
+		at = { { 0, 18.5, 0, -8.5 }, { 1.0, 18.5, 0, -8.5 }, { 1.6, 18.5, -0.1, -8.5 }, { HIT, 18.5, -0.15, -8.5 }, { HIT + 0.5, 18.5, 0, -8.5 }, { HIT + 0.62, 18.5, -0.55, -8.5 }, { 4.5, 18.5, 0, -8.5 }, { 5.3, 18.5, 0, -8.5 }, { 9, 18.5, 0, -8.5 } },
 		hop = function(t) return m1(t) + m2(t) end,
 		yaw = { { 0, 128 }, { 9, 128 } },
 		chest = { { 0, 0 }, { 0.8, 0 }, { 1.5, 0.32 }, { 2.8, 0.25 }, { 3.2, 0.1 }, { HIT + 0.1, 0 }, { HIT + 0.3, 0.2 }, { HIT + 0.6, -0.25 }, { 4.5, 0.12 }, { 5.2, 0.05 }, { 9, 0.05 } },
 		L = { { 0, -1.35, 2.2, -0.3 }, { 1.0, -1.35, 2.2, -0.3 }, { 1.5, -1.1, 5.0, -0.9 }, { 3.0, -1.0, 5.1, -0.9 }, { HIT, -1.5, 3.0, -0.6 }, { HIT + 0.25, -2.6, 5.4, -0.2 }, { HIT + 0.7, -1.7, 2.6, -0.5 }, { 4.9, -1.6, 2.8, -0.6 }, { 5.3, -1.5, 6.4, -0.3 }, { 5.6, -1.5, 5.4, -0.5 }, { 5.9, -1.5, 6.5, -0.3 }, { 6.2, -1.5, 5.4, -0.5 }, { 6.5, -1.5, 6.5, -0.3 }, { 7.2, -1.5, 5.6, -0.4 }, { 7.7, -1.4, 2.4, -0.4 }, { 9, -1.4, 2.3, -0.3 } },
 		R = { { 0, 1.35, 2.2, -0.3 }, { HIT, 1.4, 2.6, -0.5 }, { HIT + 0.25, 2.6, 5.4, -0.2 }, { HIT + 0.7, 1.7, 2.6, -0.5 }, { 4.9, 1.6, 2.8, -0.6 }, { 5.3, 1.5, 6.4, -0.3 }, { 5.6, 1.5, 5.4, -0.5 }, { 5.9, 1.5, 6.5, -0.3 }, { 6.2, 1.5, 5.4, -0.5 }, { 6.5, 1.5, 6.5, -0.3 }, { 7.2, 1.5, 5.6, -0.4 }, { 7.7, 1.4, 2.4, -0.4 }, { 9, 1.4, 2.3, -0.3 } },
-		FL = { { 0, 13.5, -8.5 }, { 9, 13.5, -8.5 } }, FR = { { 0, 12.5, -7.5 }, { 9, 12.5, -7.5 } },
+		FL = { { 0, 19, -9 }, { 9, 19, -9 } }, FR = { { 0, 18, -8 }, { 9, 18, -8 } },
 		gaze = function(t) return if t < 0.8 then HOUSE * V3(0, 7, 0) elseif t < LETGO + 0.15 then B.mouth().Position elseif t < 5 then HOUSE * V3(0, 5, 0) else HOUSE * V3(0, 12, 0) end,
 	})
 	cues = {
 		{ HIT, function() FxRec.shake(1.0) for i = 0, 15 do local a = i * pi / 8 snowburst(-3 + sin(a) * 6, 0.4, 5 + cos(a) * 6, 6, 1.7, 17, 45) end end },
 		{ OPEN, function() FxRec.shake(0.45) for i = 0, 9 do local a = i * pi / 5 snowburst(-3 + sin(a) * 7, 0.4, 5 + cos(a) * 7, 4, 1.2, 12, 60) end end },
-		{ 6.0, function() snowburst(-3, 9.4, 6.4, 6, 0.7, 6) end }, { 6.62, function() FxRec.shake(0.5) for i = 0, 7 do local a = i * pi / 4 snowburst(8.5 + sin(a) * 2.5, 0.3, -1.5 + cos(a) * 3, 5, 1.3, 11, 60) end end },
+		{ 6.0, function() snowburst(-3, 9.4, 6, 6, 0.7, 6) end }, { 6.62, function() FxRec.shake(0.5) for i = 0, 7 do local a = i * pi / 4 snowburst(11.5 + sin(a) * 2.5, 0.3, -7 + cos(a) * 3, 5, 1.3, 11, 60) end end },
 	}
 	for i = 0, 9 do table.insert(cues, { 1.6 + 0.12 * i, function() for q = 0, 5 do local a = q * pi / 3 + i snowburst(-3 + sin(a) * (4 + i), 0.3, 4 + cos(a) * (3 + i * 0.7), 2, 1.2, 9, 70) end end }) end
-	camera = lens({ { 0, V3(7, 8, -41), V3(0, 9.5, 2), 60 }, { 0.8, V3(7, 7.6, -41.5), V3(0, 11, 2), 61 }, { 1.7, V3(6.5, 6.4, -43), V3(-1.5, 24, 3), 68 }, { 2.9, V3(6.5, 6, -43), V3(-1, 24, 3), 70 }, { LETGO, V3(6.5, 6.2, -43), V3(-1, 22, 3), 69 }, { HIT + 0.05, V3(6.5, 7, -41), V3(-1, 10.5, 3), 62 }, { OPEN, V3(6, 7.6, -34), V3(-2, 8, 3), 58 }, { 5.2, V3(5, 8, -33), V3(-1.5, 8.8, 3), 58 }, { 5.8, V3(5, 8.4, -38), V3(2.5, 13, 4), 63 }, { 6.8, V3(5.5, 8.4, -43), V3(5, 17, 5), 66 }, { 8.6, V3(6, 8.2, -44), V3(5.4, 17.6, 5), 66 } })
+	camera = lens({ { 0, V3(10, 8, -35), V3(3, 9, 2), 58 }, { 0.75, V3(10, 7.4, -35.5), V3(3, 10.5, 2), 60 }, { 1.7, V3(10, 5.4, -38), V3(1.5, 29, 3), 72 }, { 2.8, V3(10, 5, -38.5), V3(1.5, 30, 3), 74 }, { LETGO, V3(10, 5.2, -38), V3(1.5, 28, 3), 72 }, { HIT + 0.05, V3(10, 6.6, -35), V3(2, 10.5, 3), 62 }, { OPEN, V3(9.5, 7.6, -31.5), V3(1.6, 8.8, 3), 60 }, { 5.0, V3(9.2, 8, -31), V3(2, 9.8, 3), 60 }, { 5.6, V3(9.5, 8.2, -34), V3(4.6, 15, 4), 66 }, { 6.6, V3(10, 8.4, -37), V3(7.2, 18.4, 5), 69 }, { 8.6, V3(10.4, 8.2, -37.6), V3(7.4, 18.8, 5), 69 } })
 	run(8.5)
 end
 return tapeOut()

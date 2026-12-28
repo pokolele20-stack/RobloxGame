@@ -2,7 +2,7 @@
  "id": "kit_trek",
  "kit": true,
  "assetId": 93362656811913,
- "mark": "7abbeef24c8c",
+ "mark": "5ce9b37742d1",
  "slots": {
   "Log": "#B06A36",
   "Log2": "#D08C4A",
@@ -576,7 +576,7 @@
      0.0
     ]
    },
-   "tris": 999
+   "tris": 1057
   },
   "haul_candy": {
    "size": [
@@ -656,7 +656,7 @@
      0.0
     ]
    },
-   "tris": 999
+   "tris": 1057
   },
   "haul_lava": {
    "size": [
@@ -736,7 +736,7 @@
      0.0
     ]
    },
-   "tris": 999
+   "tris": 1057
   },
   "crate_1": {
    "size": [

@@ -446,10 +446,11 @@ def haul(m, main, seam, pat):
                 b0, b1 = a0 + (a1 - a0) * j / 4, a0 + (a1 - a0) * (j + 1) / 4; q = [pt(b0, r0, z0), pt(b1, r0, z0), pt(b1, r1, z1), pt(b0, r1, z1)]; c = main if i % 2 else pat if k in (2, 3) and j in (1, 2) else main; [m.t.append([c, np.array([q[x] for x in f]), [{'Body': 1.0}] * 3, 'web_round_haul']) for f in ((0, 1, 2), (0, 2, 3))]
             m.pipe([pt(a0, r0, z0, .05), pt(a0, r1, z1, .05)], lambda u: .17, [seam], 'Body', 'seam', n=1, sides=4, tip=False, mirror=False); m.on(n0, f'{"F" if k < 3 else "G"}{i}')
     n0 = len(m.t); m.lathe([(1.15, 0), (1.3, .35), (1.15, .7)], ['Red', 'Red2'], (0, 0, 9.1), sides=8); m.lathe([(.95, 0), (1.9, 1.0), (1.6, 1.5), (0, 1.1)], [main, seam, seam], (0, 0, 9.6), sides=9, wob=.12, seed=4); hoop(m, (0, 0, 11.0), (0, 1, 0), .7, .16, 'Rope', 9); m.on(n0, 'K')
-    for i in range(HN): a = 2 * pi * i / HN; n0 = len(m.t); face(m, seam, [A(0, 0, .05), pt(a - pi / HN, 2.4, .05), pt(a, 2.4, .05), pt(a + pi / HN, 2.4, .05)], A(0, 0, 1), 'floor')
+    m.lathe([(.05, .03), (1.6, .07), (3.0, .24)], [seam, seam], (0, 0, 0), sides=12, group='sole')
+    for i in range(HN): a = 2 * pi * i / HN; n0 = len(m.t); face(m, seam, [A(0, 0, .05), pt(a - pi / HN, 2.4, .05), pt(a, 2.4, .05), pt(a + pi / HN, 2.4, .05)], A(0, 0, 1), 'floor'); face(m, seam, [A(0, 0, .02), pt(a - pi / HN, 2.45, .02), pt(a, 2.45, .02), pt(a + pi / HN, 2.45, .02)], A(0, 0, -1), 'floor')
 HNODES = {**{f'F{i}': (2.3 * sin(2 * pi * i / HN), -2.3 * cos(2 * pi * i / HN), .1) for i in range(HN)}, **{f'G{i}': (5.6 * sin(2 * pi * i / HN), -5.6 * cos(2 * pi * i / HN), 4.4) for i in range(HN)}, 'K': (0, 0, 9.3)}
 @K.prop(nodes=HNODES)
-def haul_snow(m): haul(m, 'Log2', 'Dark', 'Red')
+def haul_snow(m): haul(m, 'Log2', 'Log', 'Red')
 @K.prop(nodes=HNODES)
 def haul_candy(m): haul(m, 'Pink', 'Red2', 'Cream')
 @K.prop(nodes=HNODES)
