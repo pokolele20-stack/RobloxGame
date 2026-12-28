@@ -27,6 +27,7 @@ local FLY = 1.15 -- сколько ноги летят в другой сугр�
 type Legs = { mark: Rules.Mark, rig: Rig.Rig, board: Model, face: BasePart, at: CFrame, t: number, beat: number, fly: number?, to: CFrame }
 local marks: { Rules.Mark } = {}
 local here: { [number]: Legs } = {}
+local party = false -- в санях двое
 local at, nextUp = 1, 1 -- первая непройденная отметка и первая ещё не построенная
 local on = false
 local d = 0
@@ -108,9 +109,9 @@ local function kick(l: Legs, dt: number, gap: number)
 	rig:place(stand)
 end
 
-function Trail.begin(list: { Rules.Mark }?)
+function Trail.begin(list: { Rules.Mark }?, two: boolean?)
 	Trail.finish()
-	marks, on = list or {}, true
+	marks, on, party = list or {}, true, two == true
 	at, nextUp, d = 1, 1, 0
 end
 -- Сани проехали кусок: тот же счёт, что у сервера.
@@ -230,6 +231,9 @@ local function place(id: number): (Vector3?, number)
 end
 local function choose(): number?
 	local best, who = Rules.TRAIL, nil
+	if party then
+		return nil -- вдвоём в санях снежки кидает друг, своей кнопкой
+	end
 	for _, player in Env.players() do
 		if player ~= Env.player and player:GetAttribute("Running") == true and not player:GetAttribute("Rides") then
 			local p, his = place(player.UserId)

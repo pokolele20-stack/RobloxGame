@@ -1548,7 +1548,7 @@ function Camp.update(dt: number, inCamp: boolean)
 			if inside and not s.inside then
 				local go, open = Hud.run_, Hud.open
 				if s.window == "go" and go then
-					task.spawn(go, nil)
+					task.spawn(Hud.race)
 				elseif open then
 					open(s.window, true)
 				end

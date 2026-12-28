@@ -151,6 +151,7 @@ local function startRun(world: number?)
 		return
 	end
 	starting = true
+	Hud.world = world
 	Camp.leave()
 	Snow.leave()
 	local r = Net.Request("Run.Start", world)

@@ -316,7 +316,7 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	World.setEvent(event)
 	Lessons.reset()
 	if not guest then
-		SnowTrail.begin(marks)
+		SnowTrail.begin(marks, pair ~= nil)
 	end
 	if pair then
 		(party :: any):update(0, s.d, s.x, 0, 0, 0, "idle")
@@ -1061,6 +1061,13 @@ local function camera(dt: number, s: Sim.State)
 	Arrive.glance(s, look)
 	local wantFov = 60 + math.clamp((s.v - 60) / 140, 0, 1) * 8 + danger * 14 + (if s.nitro > 0 then 14 elseif s.boost > 0 then 7 else 0)
 	wantFov += Giants.camera(s.d, pos, look, wantFov)
+	local keen, muzzle = Hop.focus()
+	if keen > 0 then -- друг летит на хранителя: в кадре пополам морда с другом и дорога
+		local k = 0.5 * keen
+		look = { d = look.d + (Path.START_Z - muzzle.Z - s.d - look.d) * k, x = look.x + (muzzle.X - look.x) * k, y = look.y - 2 * keen }
+		pos.d -= 7 * keen -- сани остаются в нижнем углу кадра
+		wantFov += (48 - wantFov) * keen
+	end
 	-- Горка: в гору камера смотрит на сани и на гребень над ними, над обрывом нависает и открывает обзор, на скате догоняет.
 	local climb, drop = party.climb, party.drop
 	if climb > 0 then
