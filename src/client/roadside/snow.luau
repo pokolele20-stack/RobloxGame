@@ -305,7 +305,7 @@ end
 local PILE = 34 -- где сугроб
 local START = -56
 local BEAT = 0.4 -- один скок
-local SIT = 0.75 -- на сколько поднять корень, чтобы зад сел на снег
+local SIT = -0.2 -- сдвиг корня, чтобы зад сел на снег
 local racer = { id = "racer", cast = { "arrive_calf" }, tall = 2.7, aside = 27, broad = 22, room = { 76, 54 } }
 function racer.set(c: any)
 	local a = c.cast[1]
