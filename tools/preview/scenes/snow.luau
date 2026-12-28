@@ -121,12 +121,25 @@ elseif arg == "legs" then
 		cam.CFrame = CFrame.lookAt(Path3.frame(505, -4, 9).Position, Path3.frame(528, 20, 5).Position) cam.FieldOfView = 58
 		snap() if i % 15 == 0 then task.wait() end
 	end
-elseif arg == "bo" then
-	a.root.CFrame = CFrame.lookAt(V3(-62, 3, -96), V3(-82, 3, -146)) pal.Character = nil
-	view = function() cam.CFrame = CFrame.lookAt(V3(-44, 16, -72), V3(-80, 21, -140)) cam.FieldOfView = 56 end
+elseif string.match(arg, "^bo") then -- bo: большой ком, bosmall: снежок, botwo: два броска подряд. С хвостом _side сбоку, _me из-за спины игрока.
+	local spot = CampBo.AT * V3(10, 3, -52) a.root.CFrame = CFrame.lookAt(spot, V3(CampBo.AT.X, 3, CampBo.AT.Z)) pal.Character = nil
+	local side = string.match(arg, "_(%a+)$")
+	local AT = CampBo.AT
+	view = function()
+		if side == "side" then cam.CFrame = CFrame.lookAt(AT * V3(78, 24, -26), AT * V3(0, 24, -4)) cam.FieldOfView = 46
+		elseif side == "front" then cam.CFrame = CFrame.lookAt(AT * V3(-20, 20, -92), AT * V3(0, 25, 0)) cam.FieldOfView = 42
+		elseif side == "me" then local p = a.root.Position + V3(0, 1.5, 0) cam.CFrame = CFrame.lookAt(p + (p - AT * V3(0, 4.5, 0)).Unit * 14 + V3(0, 3, 0), AT * V3(0, 17, 0)) cam.FieldOfView = 70
+		else cam.CFrame = CFrame.lookAt(V3(-44, 16, -72), V3(-80, 21, -140)) cam.FieldOfView = 56 end
+	end
 	go(1)
-	Snow.ball({ from = 0, to = 11, at = a.root.Position, t = 0.85, big = true })
-	after(1.45, function() me.attrs.Snowman = WS:GetServerTimeNow() + 9 end)
-	go(2.6, true)
+	local Rules = require(Shared.Snow)
+	local function toss(big)
+		local wind = if big then Rules.BO_HEAVE else Rules.BO_WIND
+		Snow.ball({ from = 0, to = 11, at = a.root.Position, t = 0.85, big = big })
+		after(wind - Rules.BO_AIM, function() Snow.ball({ from = 0, to = 11, at = a.root.Position, t = 0.85, aim = true }) end)
+		if big then after(wind + 0.85, function() me.attrs.Snowman = WS:GetServerTimeNow() + 9 end) else after(wind + 0.7, function() Snow.hit({ to = 11, from = 0, n = 1 }) end) end
+	end
+	if string.match(arg, "^botwo") then toss(false) after(Rules.BO_TOSS, function() toss(false) end) go(Rules.BO_TOSS * 2 + 0.3, true)
+	else local big = not string.match(arg, "^bosmall") toss(big) go(if big then 4.2 else 3, true) end
 end
 return tapeOut()

@@ -106,8 +106,12 @@ P.Away:Fire(b) check("уехал: снеговик снят", b.attrs.Snowman ==
 pass(20)
 -- Большой Бо.
 people[a].at = Snow.BO + Vector3.new(30, -23, 30) table.clear(sent)
-for i = 1, 3 do call(a, "Snow.Throw", 0) pass(4) if i < 3 then check("Бо отвечает " .. i, count("Snow.Ball", function(m) return m.from == 0 end) == i and a.attrs.Snowman == nil) end end
+for i = 1, 3 do call(a, "Snow.Throw", 0) pass(5) if i < 3 then check("Бо отвечает " .. i, count("Snow.Ball", function(m) return m.from == 0 and not m.aim end) == i and a.attrs.Snowman == nil) end end
 check("на третий Бо лепит снеговика", count("Snow.Ball", function(m) return m.big end) == 1 and count("Snow.Hit", function(m) return m.frozen end) == 1)
+pass(20) table.clear(sent) a.attrs.Snowman = nil
+local when = {} for _ = 1, 30 do call(a, "Snow.Throw", 0) pass(0.81) for _, s in sent do if s.name == "Snow.Ball" and s.m.from == 0 and not s.m.aim and not when[s] then when[s] = clock table.insert(when, s) end end end
+local tight = 99 for i = 2, #when do tight = math.min(tight, when[when[i]] - when[when[i - 1]]) end
+check("закидали: Бо бросает по одному, каждый с полным замахом", #when >= 4 and tight >= Rules.BO_TOSS - 0.82, #when .. " за 24 с, теснее всего " .. tight)
 pass(20)
 -- Трасса.
 people[a].d, people[b].d = 1000, 1200 table.clear(sent)
