@@ -44,10 +44,11 @@ end
 -- Вещь из черновой лепки: сетки ставятся по списку мест, без загрузки в Roblox.
 local Thing = {}
 function Thing.new(id)
-	if id == "ball" then
-		local m = mod("Rig").static("yard_ball", nil, CFrame.new(0, -50, 0), nil, WS)
+	if string.find(id, "^prop:") then -- готовая модель игры
+		local m = mod("Rig").static(string.sub(id, 6), nil, CFrame.new(0, -50, 0), nil, WS)
 		local o = { model = m, at = CFrame.new() }
-		function o.put(cf, _) o.at = cf m:PivotTo(cf) end
+		local was = 1
+		function o.put(cf, k) o.at = cf if k and math.abs(k - was) > 0.001 then m:ScaleTo(k) was = k end m:PivotTo(cf) end
 		return o
 	end
 	local m = Instance.new("Model") m.Name = id

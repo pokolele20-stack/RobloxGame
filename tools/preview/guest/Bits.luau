@@ -7,11 +7,7 @@ function Bits.new(c, Thing, list)
 	local all = {}
 	for i, k in list do
 		local o
-		if k[6] then o = Thing.new(k[6]) else
-			local p = Instance.new("Part") p.Shape = Enum.PartType.Ball p.Anchored = true p.CanCollide = false p.Material = Enum.Material.SmoothPlastic
-			p.Color = Color3.fromHex(if i % 3 == 0 then "DCEBFF" else "FFFFFF") p.CFrame = CF(0, -60, 0) p.Name = "clump" p.Parent = workspace
-			o = { put = function(cf, s) p.Size = V3(s, s, s) p.CFrame = cf end }
-		end
+		o = Thing.new(k[6] or if i % 2 == 0 then "prop:hp1_bit" else "prop:hp1_chip")
 		local v, y0 = k[3], k[2].Y
 		local land = (v.Y + math.sqrt(v.Y * v.Y + 2 * G * math.max(0, y0 - 0.1))) / G
 		all[i] = { k = k, o = o, land = land, spin = V3(3 + i * 1.7 % 5, 2 + i * 2.3 % 6, 0) }

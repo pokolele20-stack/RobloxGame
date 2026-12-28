@@ -13,7 +13,7 @@ import sys, json, pathlib
 file, view = sys.argv[1:]; read = lambda p: pathlib.Path(p).read_text()
 box = json.dumps(json.loads(read('tools/preview/guest/box.json')), separators=(',', ':'))
 print(read('tools/preview/head.luau') + read('tools/promo/trailer/rec.luau'))
-print(f"local BOX = game:GetService('HttpService'):JSONDecode([==[{box}]==])\nlocal BITS = (function()\n{read('tools/preview/guest/Bits.luau')}\nend)()\nlocal DRAFT = (function(script)\n{read(f'tools/preview/guest/{file}.luau')}\nend)({{ Parent = Client.cuddles:FindFirstChild('Kit') and setmetatable({{ Parent = Client }}, {{ __index = function(_, k) return Client.cuddles:FindFirstChild(k) end }}) }})")
+print(f"local BOX = game:GetService('HttpService'):JSONDecode([==[{box}]==])\nlocal BITS = (function()\n{read('tools/preview/guest/Bits.luau')}\nend)()\nlocal RUN_ = (function()\n{read('tools/preview/guest/Run.luau')}\nend)()\nlocal DRAFT = (function(script)\n{read(f'tools/preview/guest/{file}.luau')}\nend)({{ Parent = Client.cuddles:FindFirstChild('Kit') and setmetatable({{ Parent = Client }}, {{ __index = function(_, k) return Client.cuddles:FindFirstChild(k) end }}) }})")
 print(read('tools/preview/scenes/guest.luau').replace('--ARG', view))
 P
   if [ -n "${OWN_BODY:-}" ]; then { cat tools/preview/own.luau; sed 's/game:GetService("Players"):CreateHumanoidModelFromDescription(/OwnBody(/g' "out/trailer/$n.luau"; } > "out/trailer/$n.own"; mv "out/trailer/$n.own" "out/trailer/$n.luau"; fi
