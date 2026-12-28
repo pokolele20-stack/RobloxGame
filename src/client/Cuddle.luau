@@ -29,7 +29,7 @@ export type Way = {
 	come: number?, after: ((Scene, any, number) -> ())?, -- come: за сколько игрок встаёт на своё место; after: правка игрока, когда зверь уже поставлен
 	fit: { { number } }?, show: { number }?, cam: { { any } }?, warp: { Key }?, live: ((Scene, any, number) -> ())?, cues: { { any } },
 	idle: ((Scene, any, number) -> ())?, -- гость на месте, а зверь ещё поворачивается
-	begin: ((Scene) -> ())?, also: ((Scene, number) -> ())?, room: { Vector3 }?, firm: boolean?, far: boolean?, -- far: бежит далеко, с горки не начинать; firm: лапа у самого снега сгибается быстрее, иначе на посадке ныряет в него; вещи сцены: достать, вести после позы (гость мог уйти: c.man); room: где ещё должно быть пусто (x, радиус, z)
+	begin: ((Scene) -> ())?, also: ((Scene, number) -> ())?, room: { Vector3 }?, firm: boolean?, stiff: boolean?, far: boolean?, -- stiff: то же для ног гостя, и когда падает на колени; far: бежит далеко, с горки не начинать; firm: лапа у самого снега сгибается быстрее, иначе на посадке ныряет в него; вещи сцены: достать, вести после позы (гость мог уйти: c.man); room: где ещё должно быть пусто (x, радиус, z)
 }
 export type Scene = {
 	way: Way, rig: Rig.Rig, doll: Puppet.Doll, man: Man.Man?, base: CFrame, t: number, real: number, dt: number, S: number, cue: number, done: boolean,
@@ -755,10 +755,10 @@ function Cuddle.human(c: Scene, man: Man.Man, v: any, t: number)
 	end
 	local fit, elbowL, elbowR = aside(c.way, t)
 	a = V3(a.X, a.Y + (clamp(a.Y, LOW, HIGH) - a.Y) * knee - low, a.Z) + fit
-	if c.way.firm and knee + sat < 0.01 then -- короткая голень ложится раньше: ниже присесть нельзя, стопа поехала бы
+	if c.way.firm and knee + sat < 0.01 or c.way.stiff and sat < 0.01 then -- короткая голень ложится раньше: ниже присесть нельзя, стопа поехала бы
 		local l, root = man.limbs.LF, man.root
 		local hip = (if root then root.base * root.own * l.a.at else l.a.at).Y + man.stand
-		a = V3(a.X, max(a.Y, 0.3 * l.l2 + math.sqrt(max(0, l.l1 ^ 2 - 0.91 * l.l2 ^ 2)) - l.edge.Y - hip), a.Z)
+		a = V3(a.X, max(a.Y, 0.3 * l.l2 + math.sqrt(max(0, l.l1 ^ 2 - 0.91 * l.l2 ^ 2)) - l.edge.Y - hip - 1.6 * knee), a.Z)
 	end
 	local pelvis = base * CF(a.X, man.stand - 0.09 + a.Y, a.Z) * CFrame.fromEulerAnglesYXZ(r.X, r.Y, r.Z)
 	-- Стопы. Шагающая нога идёт дугой, руки качаются против ног.
@@ -905,7 +905,7 @@ function Cuddle.human(c: Scene, man: Man.Man, v: any, t: number)
 		local to, see = (gaze - eye).Unit, (lens - eye).Unit
 		gaze = eye + to:Lerp(see, 0.6 * open * clamp(1.6 + 2 * to:Dot(see), 0, 1)) * 6
 	end
-	Man.pose(man, { pelvis = pelvis, chest = chest, gaze = gaze, nod = v.man.nod.X, tilt = v.man.nod.Z, hands = hands, feet = feet, quick = c.quick, behind = true }, c.dt)
+	Man.pose(man, { pelvis = pelvis, chest = chest, gaze = gaze, nod = v.man.nod.X, tilt = v.man.nod.Z, hands = hands, feet = feet, quick = c.quick, stiff = c.way.stiff, behind = true }, c.dt)
 end
 
 return Cuddle

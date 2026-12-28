@@ -688,7 +688,7 @@ local function lens(dt: number)
 		-- Раскрыл крыло у самого объектива: камера отступает, потом возвращается.
 		local near = 0
 		for _, p in points do
-			near = max(near, 6.5 + 0.08 * m.pet.rig.height - (p - at.Position).Magnitude)
+			near = max(near, 6.9 + 0.08 * m.pet.rig.height - (p - at.Position).Magnitude)
 		end
 		m.push += (near - m.push) * (1 - math.exp(-dt * (if near > m.push then 14 else 2)))
 		at *= CF(0, 0, m.push)
