@@ -1,0 +1,260 @@
+{
+ "id": "arrive_sweep",
+ "skin": true,
+ "assetId": 121229501609628,
+ "mark": "4449b5b9eb5b",
+ "tris": 3264,
+ "size": [
+  7.08,
+  10.54,
+  83.18
+ ],
+ "core": [
+  7.08,
+  10.54,
+  83.18
+ ],
+ "gait": null,
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    1.0,
+    0.0
+   ]
+  },
+  "Head": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    4.9,
+    0.0
+   ]
+  },
+  "Lid": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    7.2,
+    2.35
+   ]
+  },
+  "ArmL": {
+   "parent": "Body",
+   "pivot": [
+    -1.95,
+    3.4,
+    -0.3
+   ]
+  },
+  "ArmR": {
+   "parent": "Body",
+   "pivot": [
+    1.95,
+    3.4,
+    -0.3
+   ]
+  },
+  "TreadL": {
+   "parent": "Body",
+   "pivot": [
+    -1.6,
+    0.7,
+    0.0
+   ]
+  },
+  "TreadR": {
+   "parent": "Body",
+   "pivot": [
+    1.6,
+    0.7,
+    0.0
+   ]
+  },
+  "Hose1": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    3.5,
+    -1.6
+   ]
+  },
+  "Hose2": {
+   "parent": "Hose1",
+   "pivot": [
+    -0.0,
+    4.0,
+    -3.0
+   ]
+  },
+  "Hose3": {
+   "parent": "Hose2",
+   "pivot": [
+    -0.0,
+    3.6,
+    -4.3
+   ]
+  },
+  "Hose4": {
+   "parent": "Hose3",
+   "pivot": [
+    -0.0,
+    2.7,
+    -5.3
+   ]
+  },
+  "Hose5": {
+   "parent": "Hose4",
+   "pivot": [
+    -0.0,
+    1.7,
+    -6.0
+   ]
+  },
+  "Nozzle": {
+   "parent": "Hose5",
+   "pivot": [
+    -0.0,
+    0.8,
+    -6.5
+   ]
+  },
+  "Bar1": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    1.55,
+    -1.6
+   ]
+  },
+  "Bar2": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    2.05,
+    -1.6
+   ]
+  },
+  "Bar3": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    2.55,
+    -1.6
+   ]
+  },
+  "Bar4": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    3.05,
+    -1.6
+   ]
+  },
+  "Lump": {
+   "pivot": [
+    -0.0,
+    0.0,
+    24.0
+   ]
+  },
+  "Star1": {
+   "pivot": [
+    -0.0,
+    0.0,
+    32.0
+   ]
+  },
+  "Star2": {
+   "pivot": [
+    -0.0,
+    0.0,
+    38.0
+   ]
+  },
+  "Star3": {
+   "pivot": [
+    -0.0,
+    0.0,
+    44.0
+   ]
+  },
+  "Star4": {
+   "pivot": [
+    -0.0,
+    0.0,
+    50.0
+   ]
+  },
+  "Star5": {
+   "pivot": [
+    -0.0,
+    0.0,
+    56.0
+   ]
+  },
+  "Star6": {
+   "pivot": [
+    -0.0,
+    0.0,
+    62.0
+   ]
+  },
+  "Big": {
+   "pivot": [
+    -0.0,
+    0.0,
+    74.0
+   ]
+  },
+  "EyeL": {
+   "parent": "Head",
+   "pivot": [
+    -0.95,
+    6.6,
+    -0.75
+   ]
+  },
+  "EyeR": {
+   "parent": "Head",
+   "pivot": [
+    0.95,
+    6.6,
+    -0.75
+   ]
+  },
+  "LidL": {
+   "parent": "Head",
+   "pivot": [
+    -0.95,
+    6.6,
+    -0.75
+   ]
+  },
+  "LidR": {
+   "parent": "Head",
+   "pivot": [
+    0.95,
+    6.6,
+    -0.75
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#ff8a3a",
+  "Deep": "#c4502a",
+  "Light": "#fff2dc",
+  "Steel": "#c8d4f4",
+  "SteelD": "#6a78b8",
+  "Hose": "#ffd23a",
+  "HoseD": "#e89a1e",
+  "Rubber": "#3a3f74",
+  "Panel": "#2a2f5e",
+  "Brush": "#ff5a9c",
+  "StarD": "#ffc02a",
+  "Iris": "#1ea8ff",
+  "White": "#ffffff",
+  "Dark": "#160f22",
+  "Glow": "#fff27a"
+ }
+}

@@ -1,0 +1,279 @@
+{
+ "id": "kit_arrive_candy",
+ "kit": true,
+ "assetId": 136490637069606,
+ "mark": "916ae647ed21",
+ "slots": {
+  "Cream": "#FFF6E4",
+  "Choc": "#7B4030",
+  "ChocD": "#4B2430",
+  "Cake": "#C67A3E",
+  "CakeL": "#F0AE5E",
+  "Waffle": "#FFCB6B",
+  "Mint": "#5CE5C6",
+  "MintD": "#1BA69E",
+  "Red": "#F52C4C",
+  "RedD": "#AE113F",
+  "Blue": "#4DB5FF",
+  "BlueD": "#2B68DC",
+  "Vio": "#9C66F7",
+  "VioD": "#5A34B8",
+  "Yel": "#FFDA3A",
+  "Or": "#FF8F2B",
+  "Pink": "#FF62B4",
+  "PinkD": "#CF2F88",
+  "Lime": "#A4EA4C",
+  "LimeD": "#4DA836",
+  "Glow": "#FFF08A",
+  "GlowMint": "#86FFE6",
+  "GlowPink": "#FF3E9D",
+  "Cara": "#E8862A",
+  "CaraL": "#FFAE4A",
+  "CaraD": "#B85A14",
+  "Ten": "#C21E56",
+  "TenD": "#7E1244",
+  "TenL": "#FFD3DA"
+ },
+ "props": {
+  "arrive_cake": {
+   "size": [
+    100.31,
+    118.58,
+    94.54
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 3047
+  },
+  "arrive_top": {
+   "size": [
+    22.27,
+    26.77,
+    23.32
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 365
+  },
+  "arrive_squash": {
+   "size": [
+    41.09,
+    19.96,
+    39.7
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 1315
+  },
+  "arrive_cherry": {
+   "size": [
+    9.37,
+    13.9,
+    9.45
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 122
+  },
+  "arrive_lake": {
+   "size": [
+    78.19,
+    4.47,
+    171.2
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 445
+  },
+  "arrive_drop": {
+   "size": [
+    4.59,
+    11.4,
+    4.73
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 38
+  },
+  "arrive_ring": {
+   "size": [
+    22.02,
+    1.0,
+    22.37
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 104
+  },
+  "arrive_splash": {
+   "size": [
+    22.5,
+    14.17,
+    20.74
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 350
+  },
+  "arrive_bubble": {
+   "size": [
+    24.18,
+    11.2,
+    24.8
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 182
+  },
+  "arrive_ten1": {
+   "size": [
+    9.2,
+    9.46,
+    9.86
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 168
+  },
+  "arrive_ten2": {
+   "size": [
+    8.4,
+    8.99,
+    8.92
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 168
+  },
+  "arrive_ten3": {
+   "size": [
+    7.4,
+    8.49,
+    7.79
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 168
+  },
+  "arrive_ten4": {
+   "size": [
+    6.3,
+    8.15,
+    6.59
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 168
+  },
+  "arrive_ten5": {
+   "size": [
+    5.1,
+    7.78,
+    5.28
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 168
+  },
+  "arrive_ten6": {
+   "size": [
+    3.8,
+    7.38,
+    3.87
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 168
+  },
+  "arrive_ten7": {
+   "size": [
+    2.4,
+    7.44,
+    2.32
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 134
+  }
+ }
+}

@@ -295,6 +295,76 @@ elseif what == "glow" then
 	end
 	check("итого", bad == 0, `ошибок {bad}`)
 	return done()
+elseif what == "quiet" then
+	-- quiet_1_start: пока друг прыгает на хранителя, обочина и въезд молчат, а у ворот и во время въезда прыжок не начинается. ok и FAIL.
+	local Arrive, Roadside, List = mod("Arrive"), mod("Roadside"), require(Shared.Zones).list
+	local bad, one = 0, step
+	local function check(name, cond, note) if not cond then bad += 1 end print((if cond then "ok   " else "FAIL ") .. name, note or "") end
+	do local old = Arrive.prepare Arrive.prepare = function(s2, dt) return old(s2, dt, 0) end end
+	local gate = List[zone + 1].start
+	hold = 60
+	-- Ленты каюра на стенде нет: у друга сани везу сам.
+	local driven = true
+	local base = 0
+	local function step() if not driven then base += 55 / FPS s.v, s.d = 55, base s.t += 1 / FPS end one() end
+	do local tape = mod("PairTape") tape.step = function(_, s2) if not driven then s2.v, s2.d = 55, base end end end
+	-- Обочина: сценка уже стоит впереди, завязки ещё не было.
+	for _, drive in { true, false } do
+		local who = if drive then "каюр" else "друг"
+		stats = Balance.runStats(List[zone].need * 1.3 + 40, {}, Balance.sledList[2]) -- на тихом ходу мест для сценки больше
+		begin(drive) go(8)
+		driven, base = drive, 0
+		local k = 0
+		while k < 3600 and not (Roadside.scene and Roadside.scene.shown and Roadside.scene.q < 0 and Roadside.scene.near < 420) do k += 1 s.ghost = 99 step() if k % 12 == 0 then task.wait() end end
+		local c = Roadside.scene
+		local was = if c then `{c.id} до неё {math.floor(c.near)}` else `нет, проехали {math.floor(s.d)}, скорость {math.floor(s.v)}, мир {s.zone}`
+		local ok = RunView.hop()
+		check(who .. ": сценка была, прыжок начался", c ~= nil and ok, was)
+		local loud, fresh, least = false, false, 1e9
+		while Hop.on() do step() k += 1 if k % 12 == 0 then task.wait() end
+			local now = Roadside.scene
+			if now then least = math.min(least, now.near) end
+			if now and now ~= c then fresh = true elseif now and now.id ~= "scope" and now.q >= 0 then loud = true end
+			if k > 5000 then break end
+		end
+		check(who .. ": сценка не началась, новая не встала", not loud and not fresh, `началась {loud}, новая {fresh}, сани подошли на {math.floor(least)}`)
+		pcall(RunView.leave) task.wait(1.5)
+	end
+	-- Ворота: близко прыгать нельзя, во время въезда нельзя, после можно.
+	driven = true
+	begin(true) go(8)
+	s.d = gate - 3 * s.v
+	step()
+	check("до ворот 3 с: прыжка нет", not RunView.hop())
+	local k = 0
+	while not Arrive.on and k < 600 do k += 1 step() if k % 12 == 0 then task.wait() end end
+	check("въезд начался", Arrive.on, `полный {Arrive.full}`)
+	go(0.5)
+	check("идёт въезд: прыжка нет", Arrive.on and not RunView.hop())
+	k = 0
+	while Arrive.on and k < 600 do k += 1 step() if k % 12 == 0 then task.wait() end end
+	go(1)
+	check("после въезда прыжок есть", RunView.hop())
+	pcall(RunView.leave) task.wait(1.5)
+	-- Прыжок начат так, что ворота придутся на самый его конец.
+	for _, drive in { true, false } do
+		local who = if drive then "каюр" else "друг"
+		begin(drive) go(8)
+		driven = drive
+		s.v = math.max(s.v, 55) s.d = gate - 4.8 * s.v base = s.d
+		step()
+		local ok = RunView.hop()
+		local t0, first, full, slow = clock, nil, false, 1
+		k = 0
+		while Hop.on() and k < 600 do
+			k += 1 step() if k % 12 == 0 then task.wait() end
+			if Arrive.on then first = first or clock - t0 full = full or Arrive.full slow = math.min(slow, Arrive.rate(s, 0)) end
+		end
+		check(who .. ": до ворот 4,8 с, камера и ход саней въезду не отданы", ok and not full and slow == 1, `прыжок {ok}, въезд через {first}, полный {full}`)
+		pcall(RunView.leave) task.wait(1.5)
+	end
+	check("итого", bad == 0, `ошибок {bad}`)
+	return done()
 elseif what == "bail" then
 	_G.Tint = true
 	-- Каюр спрыгивает с саней.

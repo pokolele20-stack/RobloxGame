@@ -1,0 +1,198 @@
+{
+ "id": "arrive_toad",
+ "skin": true,
+ "assetId": 123199458130971,
+ "mark": "c508a5ad3efc",
+ "tris": 3351,
+ "size": [
+  7.13,
+  7.75,
+  91.9
+ ],
+ "core": [
+  5.63,
+  7.75,
+  4.46
+ ],
+ "gait": null,
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    0.9,
+    0.3
+   ]
+  },
+  "Head": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    2.1,
+    -0.3
+   ]
+  },
+  "Jaw": {
+   "parent": "Head",
+   "pivot": [
+    -0.0,
+    1.9,
+    -0.5
+   ]
+  },
+  "ArmL": {
+   "parent": "Body",
+   "pivot": [
+    -1.35,
+    1.5,
+    -0.9
+   ]
+  },
+  "ArmR": {
+   "parent": "Body",
+   "pivot": [
+    1.35,
+    1.5,
+    -0.9
+   ]
+  },
+  "LegL": {
+   "parent": "Body",
+   "pivot": [
+    -1.4,
+    1.1,
+    0.9
+   ]
+  },
+  "LegR": {
+   "parent": "Body",
+   "pivot": [
+    1.4,
+    1.1,
+    0.9
+   ]
+  },
+  "FootL": {
+   "parent": "LegL",
+   "pivot": [
+    -2.2,
+    0.9,
+    0.1
+   ]
+  },
+  "FootR": {
+   "parent": "LegR",
+   "pivot": [
+    2.2,
+    0.9,
+    0.1
+   ]
+  },
+  "Sac1": {
+   "pivot": [
+    -0.0,
+    0.0,
+    24.0
+   ]
+  },
+  "Sac2": {
+   "pivot": [
+    -0.0,
+    0.0,
+    32.0
+   ]
+  },
+  "Sac3": {
+   "pivot": [
+    -0.0,
+    0.0,
+    44.0
+   ]
+  },
+  "Tng1": {
+   "pivot": [
+    -0.0,
+    0.0,
+    56.0
+   ]
+  },
+  "Tng2": {
+   "pivot": [
+    -0.0,
+    0.0,
+    62.0
+   ]
+  },
+  "Tng3": {
+   "pivot": [
+    -0.0,
+    0.0,
+    68.0
+   ]
+  },
+  "Tng4": {
+   "pivot": [
+    -0.0,
+    0.0,
+    74.0
+   ]
+  },
+  "Stone": {
+   "pivot": [
+    -0.0,
+    0.0,
+    86.0
+   ]
+  },
+  "EyeL": {
+   "parent": "Head",
+   "pivot": [
+    -1.0,
+    3.45,
+    -0.95
+   ]
+  },
+  "EyeR": {
+   "parent": "Head",
+   "pivot": [
+    1.0,
+    3.45,
+    -0.95
+   ]
+  },
+  "LidL": {
+   "parent": "Head",
+   "pivot": [
+    -1.0,
+    3.45,
+    -0.95
+   ]
+  },
+  "LidR": {
+   "parent": "Head",
+   "pivot": [
+    1.0,
+    3.45,
+    -0.95
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#ffd21e",
+  "Deep": "#e0701a",
+  "Light": "#fff3b8",
+  "Wart": "#d23a6a",
+  "Lip": "#8a2450",
+  "Tongue": "#ff5a8c",
+  "TongueL": "#ff9ab8",
+  "Sac": "#7fe8ff",
+  "SacD": "#3ab4e8",
+  "SacL": "#e2fbff",
+  "Stone": "#8a84b0",
+  "StoneD": "#5a5480",
+  "StoneL": "#c4c0e0",
+  "Iris": "#2a3ac8",
+  "White": "#ffffff",
+  "Dark": "#160f22",
+  "Glow": "#ffffff"
+ }
+}
