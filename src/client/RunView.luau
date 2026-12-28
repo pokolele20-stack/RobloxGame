@@ -193,7 +193,7 @@ local function meet(s: Sim.State)
 	local back, fill = Ui.bar(board, UDim2.fromScale(0.5, 0.64), UDim2.fromScale(0.7, 0.18), Ui.RANK[pet.rarity], Vector2.new(0.5, 0))
 	Ui.new("UIStroke", { Thickness = 3, Color = Ui.WHITE, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, back)
 	wild = { rig = rig, x = 0, gap = w.gap * far, far = far, ring = fill, label = label, board = board, pic = w.pet .. ".normal", out = nil, won = false, hop = Leap.new(), side = 0 }
-	Sound.play("wild")
+	Sound.voice(w.pet, "call", nil, 1.4)
 end
 
 -- Приручённый прыгает к саням. Секунды: толчок, полёт.
@@ -332,7 +332,7 @@ function RunView.begin(intro: boolean, seed: number, stats: Balance.RunStats, do
 	Frost.begin(party, start)
 	Hud.runStart(sim :: any, intro)
 	if not intro then
-		Sound.play("roar")
+		Sound.voice((Guard.rig :: Rig.Rig).id, "roar")
 	end
 	Sound.music("run")
 end
@@ -726,7 +726,7 @@ local function caught()
 		send() -- сцена долгая: сервер узнаёт о поимке сразу
 	end
 	camPos, camLook = nil, nil -- новый ракурс, склейка
-	Sound.play("roar", 1.15)
+	Sound.voice((Guard.rig :: Rig.Rig).id, "win")
 	Sound.ride(nil)
 	Sound.bend(0.55)
 	local other = theirs()
@@ -869,7 +869,8 @@ local function react(s: Sim.State, events: { Sim.Event })
 		elseif e.kind == "tamed" and wild then
 			local caught = wild :: Beastie
 			caught.won = true
-			Sound.play("tame")
+			Sound.play("tame", nil, 0.5)
+			Sound.voice(caught.rig.id, "big")
 			Hud.pop(L.t("tamed", caught.label.Text), caught.pic)
 			Hud.flash("B8FF3D")
 			Fx.burst(caught.rig:node("Body"), 40, { color = Color3.fromHex("B8FF3D"), color2 = Color3.fromHex("FFE04A"), size = 3, life = 0.9, speed = 44 })
@@ -923,7 +924,7 @@ local function react(s: Sim.State, events: { Sim.Event })
 				Hud.combo(0)
 				Hud.flash("FF3D4F")
 				Guard.roar(0.9)
-				Sound.play("roar", 1.2)
+				Sound.voice((Guard.rig :: Rig.Rig).id, "win", nil, 0.8)
 			end
 		elseif e.kind == "boost" then
 			Sound.play("boost")

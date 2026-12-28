@@ -245,12 +245,12 @@ local WAY: Cuddle.Way = {
 		end
 	end,
 	cues = {
-		{ 0.9, function() Sound.play("near", 1.3, 0.25) end }, { 1.5, function() Sound.play("hic", 1.4, 0.25) end }, { 2.0, function() Sound.play("hic", 1.6, 0.25) end }, { 2.36, function() Sound.play("hic", 1.8, 0.25) end },
+		{ 0.9, function() Sound.play("near", 1.3, 0.25) end }, { 1.5, function() Sound.voice("prism_mantis", "call", nil, 0.25) end }, { 2.0, function() Sound.voice("prism_mantis", "call", nil, 0.25) end }, { 2.36, function() Sound.voice("prism_mantis", "call", nil, 0.25) end },
 		{ JAB, function() Sound.play("snow_throw", 1.5, 0.35) end }, { 3.36, function() Sound.play("near", 0.9, 0.3) end }, { LOAD + 0.1, function() Sound.play("creak", 1.5, 0.4) end }, { BLOW - 0.35, function() Sound.play("laser", 0.7, 0.2) end },
 		{ BLOW, function(c: Cuddle.Scene) Fx.shake(0.6) pop(c, (c.base * CF(0, 4.2, -7.8)).Position, 10, 26) Kit.snow(c, 0, -7.8, 34, 2, 24) Sound.play("smash", 1, 0.6) Sound.play("crack", 1.2, 0.5) end },
 		{ DROP, function(c: Cuddle.Scene) Kit.snow(c, 0, FAR + 0.6, 26, 1.9, 15) Sound.play("snow_hit", 0.9, 0.6) end }, { 5.3, function() Sound.play("oops", 1.3, 0.35) end },
 		{ TAP, function(c: Cuddle.Scene) Kit.snow(c, 0, FAR, 4, 0.8, 5) Sound.play("click", 1.1, 0.4) end }, { TAP + 0.27, function(c: Cuddle.Scene) if c.man then Fx.burst(c.man.head * CF(0, 1, 0), 22, { color = Color3.new(1, 1, 1), color2 = Color3.fromHex("DDEBFF"), size = 1.1, life = 0.7, speed = 9, smoke = true, gravity = 18, spread = 100 }) end Sound.play("snow_out", 1.2, 0.5) end },
-		{ FIST, function(c: Cuddle.Scene) Fx.shake(0.15) pop(c, club(c, -1), 4, 12) Sound.play("coin", 0.9, 0.4) Sound.play("tame", 1.3, 0.3) end },
+		{ FIST, function(c: Cuddle.Scene) Fx.shake(0.15) pop(c, club(c, -1), 4, 12) Sound.play("coin", 0.9, 0.4) Sound.voice("prism_mantis", "soft", nil, 0.3) end },
 	},
 }
 for _, h in HOPS do

@@ -81,7 +81,7 @@ local SNEAKER: Cuddle.Way = {
 	cues = {
 		{ 0.8, function() Sound.play("click", 1.1, 0.2) end }, { 0.92, function() Sound.play("step", 1.4, 0.2) end }, { 1.2, function() Sound.play("click", 1.2, 0.2) end }, { 1.28, function() Sound.play("step", 1.5, 0.2) end }, { SPIN1, function(c: Cuddle.Scene) Kit.snow(c, 0, P, 5, 0.9, 7) Sound.play("near", 1.3, 0.35) end },
 		{ 2.3, function() Sound.play("creak", 1.5, 0.2) end }, { 2.95, function() Sound.play("step", 1.5, 0.25) end }, { 3.3, function() Sound.play("step", 1.3, 0.25) end }, { SPIN3 + 0.12, function(c: Cuddle.Scene) Kit.snow(c, 0, P, 5, 0.9, 7) end },
-		{ OUT - 0.02, function() Sound.play("oops", 1.2, 0.4) end }, { OUT + 0.03, function() Sound.play("hic", 0.9, 0.4) end }, { LAND, function(c: Cuddle.Scene) Kit.snow(c, 0, SIT, 12, 1.4, 12) Fx.shake(0.08) Sound.play("land", 1.1, 0.45) end }, { 4.7, function() Sound.play("bo_hum", 1.7, 0.3) end },
+		{ OUT - 0.02, function() Sound.play("oops", 1.2, 0.4) end }, { OUT + 0.03, function() Sound.voice("sand_moloch", "call", nil, 0.4) end }, { LAND, function(c: Cuddle.Scene) Kit.snow(c, 0, SIT, 12, 1.4, 12) Fx.shake(0.08) Sound.play("land", 1.1, 0.45) end }, { 4.7, function() Sound.voice("sand_moloch", "soft", nil, 0.3) end },
 	},
 }
 
@@ -149,9 +149,9 @@ local PUMP: Cuddle.Way = {
 		end
 	end,
 	cues = {
-		{ 0.77, function() Sound.play("bo_breath", 1.6, 0.25) end }, { 1.22, function() Sound.play("bo_breath", 1.7, 0.25) end }, { 1.62, function(c: Cuddle.Scene) Kit.snow(c, 0, SHOULDER, 6, 0.9, 8) Sound.play("land", 1.4, 0.3) end },
-		{ 2.07, function() Sound.play("bo_breath", 1.6, 0.25) end }, { 2.52, function() Sound.play("bo_breath", 1.7, 0.25) end }, { 2.86, function() Sound.play("near", 1.5, 0.3) end },
-		{ FLOP, function(c: Cuddle.Scene) Kit.snow(c, 0, HZ + 1.8, 16, 1.6, 14) Fx.shake(0.08) Sound.play("snow_hit", 1, 0.5) end }, { 4.1, function() Sound.play("bo_hum", 1.5, 0.4) end }, { 4.3, function() Sound.play("coin", 1.2, 0.2) end },
+		{ 0.77, function() Sound.voice("sand_moloch", "puff", nil, 0.25) end }, { 1.22, function() Sound.voice("sand_moloch", "puff", nil, 0.25) end }, { 1.62, function(c: Cuddle.Scene) Kit.snow(c, 0, SHOULDER, 6, 0.9, 8) Sound.play("land", 1.4, 0.3) end },
+		{ 2.07, function() Sound.voice("sand_moloch", "puff", nil, 0.25) end }, { 2.52, function() Sound.voice("sand_moloch", "puff", nil, 0.25) end }, { 2.86, function() Sound.play("near", 1.5, 0.3) end },
+		{ FLOP, function(c: Cuddle.Scene) Kit.snow(c, 0, HZ + 1.8, 16, 1.6, 14) Fx.shake(0.08) Sound.play("snow_hit", 1, 0.5) end }, { 4.1, function() Sound.voice("sand_moloch", "soft", nil, 0.4) end }, { 4.3, function() Sound.play("coin", 1.2, 0.2) end },
 	},
 }
 return { SNEAKER, PUMP }

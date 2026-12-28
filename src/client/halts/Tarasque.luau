@@ -466,7 +466,7 @@ return function(T: any): any
 		end
 		if n.sneeze and (h.spat or 0) < t then
 			h.spat = t + 1
-			Sound.play("sneeze", 0.6)
+			Sound.voice("void_tarasque", "pain")
 			local head = h.rig:node("Head") * CF(0, -0.6 * K, -5.4 * K)
 			Fx.burst(CF(head.Position, h.sled * crown(h)) * A(-pi / 2, 0, 0), 16, { color = star, color2 = hex("FF9A3C"), size = 1.8, life = 0.7, speed = 40, spread = 26 })
 		end
@@ -486,7 +486,7 @@ return function(T: any): any
 			if now(STOP + 0.36) then
 				Sound.play("bong", 0.7)
 			elseif now(STOP + 1.8) then
-				Sound.play("roar", 0.7)
+				Sound.voice("void_tarasque", "roar")
 			end
 		elseif now(STOP + 0.86) then
 			Sound.play("creak", 0.6)

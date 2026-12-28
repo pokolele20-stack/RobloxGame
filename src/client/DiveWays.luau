@@ -227,10 +227,10 @@ do
 				Fx.shake(1.5)
 			end
 			if once(c, "hum", LOOK + 0.15) then
-				Sound.play("roar", 0.8, 0.25)
+				Sound.voice(c.rig.id, "effort", nil, 0.4)
 			end
 			if once(c, "swing", WIND + 0.2) then
-				Sound.play("bo_growl", 0.85, 0.9)
+				Sound.voice(c.rig.id, "effort", nil, 0.9)
 			end
 		end,
 		shots = {
@@ -805,7 +805,7 @@ do
 				end
 			end
 			if once(c, "gape", FLIP) then
-				Sound.play("roar", 1.3, 0.7)
+				Sound.voice(c.rig.id, "roar", nil, 0.8)
 				Fx.shake(2)
 			end
 			if once(c, "in", IN) then
@@ -825,7 +825,7 @@ do
 				Sound.play("lane", 1.3, 0.6)
 			end
 			if once(c, "spit", SPIT) then
-				Sound.play("sneeze", 0.7)
+				Sound.voice(c.rig.id, "pain")
 				Fx.burst(CFrame.new(c.at.Position), 24, { color = Color3.fromHex("DDF3FF"), size = 1.6, life = 0.6, speed = 46, gravity = 40 })
 			end
 		end,
@@ -1030,7 +1030,7 @@ do
 			end
 			if once(c, "hug", HUG) then
 				Sound.play("splat", 0.7)
-				Sound.play("bo_hum", 1.3, 0.8)
+				Sound.voice(c.rig.id, "win", nil, 0.8)
 				c.mark.stop = 0.05
 				Fx.shake(1.5)
 			end
@@ -1214,7 +1214,7 @@ do
 			for i, w in TURNS do
 				if once(c, "turn" .. i, w[1]) then
 					Sound.play("lane", 0.9 + 0.1 * i)
-					Sound.play("roar", 1.2 + 0.1 * i, 0.4)
+					Sound.voice(c.rig.id, "effort", nil, 0.6)
 				end
 			end
 			for i, b in POKE do
@@ -1245,7 +1245,7 @@ do
 			end
 			for i, at in { SMOKE + 0.55, SMOKE + 0.78 } do
 				if once(c, "cough" .. i, at) then
-					Sound.play("hic", 1.4, 0.8)
+					Sound.voice(c.rig.id, "pain", nil, 0.8)
 					Man.puff(c.at.Position + V3(0, 2, 0), 0.5)
 				end
 			end
@@ -1440,7 +1440,7 @@ do
 			end
 			for i = 0, 2 do
 				if once(c, "tug" .. i, CATCH + 0.2 + 0.35 * i) then
-					Sound.play("roar", 1.3 + 0.25 * (i % 2), 0.35)
+					Sound.voice(c.rig.id, "effort", nil, 0.6)
 				end
 			end
 		end,
@@ -1679,16 +1679,16 @@ do
 				end
 			end
 			if once(c, "yawn", SUN + 0.25) then
-				Sound.play("bo_hum", 0.8)
+				Sound.voice(c.rig.id, "win", nil, 0.8)
 			end
 			for i, b in { 1.95, 2.5, 3.05 } do
 				if once(c, "snore" .. i, b) then
-					Sound.play("bo_breath", 0.8, 0.7)
+					Sound.voice("bo", "breath", nil, 0.7)
 					Fx.burst(Kit.nose(c.rig) * A(-pi / 2 + 0.6, 0, 0), 5, { color = Color3.fromHex("BFB4FF"), size = 2.2, life = 1.1, speed = 8, smoke = true, spread = 14, gravity = -8 })
 				end
 			end
 			if once(c, "wake", WAKE) then
-				Sound.play("bo_growl", 1.25, 0.7)
+				Sound.voice(c.rig.id, "effort", nil, 0.7)
 			end
 			if once(c, "suck", SUCK) then
 				Sound.play("portal", 1.2)
@@ -1703,7 +1703,7 @@ do
 			end
 			for i, b in { HIC[1], HIC[2], THROW } do
 				if once(c, "hic" .. i, b) then
-					Sound.play("hic", if i == 3 then 0.6 else 0.8, 1.2)
+					Sound.voice(c.rig.id, "pain", nil, 1.2)
 				end
 			end
 		end,

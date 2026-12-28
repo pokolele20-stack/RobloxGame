@@ -204,11 +204,11 @@ local WAY: Cuddle.Way = {
 		end
 	end,
 	cues = {
-		{ HEY - 0.04, function(c: Cuddle.Scene) Fx.shake(0.4) Kit.snow(c, 0, -9.6, 20, 1.6, 15) Sound.play("roar", 1.2, 0.5) end }, { 1.75, function() Sound.play("bo_growl", 1.2, 0.3) end },
+		{ HEY - 0.04, function(c: Cuddle.Scene) Fx.shake(0.4) Kit.snow(c, 0, -9.6, 20, 1.6, 15) Sound.voice("crystal_dragon", "big", nil, 0.5) end }, { 1.75, function() Sound.voice("crystal_dragon", "call", nil, 0.3) end },
 		{ WIPE + 0.1, function() Sound.play("snow_shake", 2, 0.35) end }, { WIPE + 0.6, function() Sound.play("snow_shake", 2.3, 0.35) end },
-		{ WOW, function(c: Cuddle.Scene) shine(c, c.base * V3(0, 4, -6.6), 34, 20) Sound.play("glass", 1.5, 0.5) Sound.play("near", 2.2, 0.45) end }, { WOW + 0.15, function() Sound.play("bo_hum", 1.4, 0.4) end },
+		{ WOW, function(c: Cuddle.Scene) shine(c, c.base * V3(0, 4, -6.6), 34, 20) Sound.play("glass", 1.5, 0.5) Sound.play("near", 2.2, 0.45) end }, { WOW + 0.15, function() Sound.voice("crystal_dragon", "soft", nil, 0.4) end },
 		{ FLY, function(c: Cuddle.Scene) Fx.shake(0.4) Kit.snow(c, 0, -2, 30, 2, 20) Sound.play("bo_fly", 0.9, 0.55) end }, { ROLL, function() Sound.play("bo_fly", 1.4, 0.5) end }, { ROLL + 0.45, function(c: Cuddle.Scene) shine(c, Cuddle.on(c, "Chest", V3(0, 7, -5)), 20, 18) Sound.play("near", 1.7, 0.4) end },
-		{ DOWN, function(c: Cuddle.Scene) Fx.shake(0.3) Kit.snow(c, 0, -3, 24, 1.8, 16) Sound.play("land", 0.8, 0.5) end }, { DROP, function(c: Cuddle.Scene) shine(c, c.base * V3(0, 3.4, -11.2), 12, 9) Sound.play("glass", 2, 0.4) end }, { GIFT + 0.1, function() Sound.play("bo_hum", 1.1, 0.35) end },
+		{ DOWN, function(c: Cuddle.Scene) Fx.shake(0.3) Kit.snow(c, 0, -3, 24, 1.8, 16) Sound.play("land", 0.8, 0.5) end }, { DROP, function(c: Cuddle.Scene) shine(c, c.base * V3(0, 3.4, -11.2), 12, 9) Sound.play("glass", 2, 0.4) end }, { GIFT + 0.1, function() Sound.voice("crystal_dragon", "soft", nil, 0.35) end },
 	},
 }
 local kit: any = WAY

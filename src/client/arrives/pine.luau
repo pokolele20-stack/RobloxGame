@@ -112,7 +112,7 @@ function scene.touch(c: any, t: number, was: number, s: any)
 		Sound.play("vine", 0.8)
 	end
 	if now(t, was, LIFT) then
-		Sound.play("roar", 0.8)
+		Sound.voice(c.rig.id, "roar")
 	end
 	if now(t, was, SLAM) then
 		Sound.play("smash", 0.55)
@@ -155,7 +155,7 @@ function scene.land(c: any)
 	Fx.smash(Path.frame(Guard.d, Guard.x, 1), Vector3.zero)
 	Fx.burst(Path.frame(Guard.d, Guard.x, 1), 30, { color = Color3.new(1, 1, 1), color2 = LEAF, size = 7, life = 0.8, speed = 42, smoke = true })
 	Sound.play("smash", 0.6)
-	Sound.play("roar")
+	Sound.voice(c.rig.id, "effort")
 	c.rig.anim.hit = -9
 end
 

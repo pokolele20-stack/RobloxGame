@@ -169,7 +169,7 @@ local WAY: Cuddle.Way = {
 		{ 2.62, function() Sound.play("jump", 0.8, 0.5) end },
 		{ 3.2, function() Sound.play("near", 0.7, 0.4) end }, { 3.7, function() Sound.play("near", 0.8, 0.35) end },
 		{ 4.78, function(c: Cuddle.Scene) Fx.burst(c.base * CF(0, 0.3, -12), 7, { color = Color3.fromHex("FFFFFF"), size = 1.2, life = 0.5, speed = 11, smoke = true, gravity = 18, spread = 75 }) Sound.play("land", 1.3, 0.4) end },
-		{ 6.1, function() Sound.play("hic", 0.7, 0.35) end }, { 6.7, function() Sound.play("hic", 0.8, 0.35) end },
+		{ 6.1, function() Sound.voice("frost_narwhal", "call", nil, 0.35) end }, { 6.7, function() Sound.voice("frost_narwhal", "call", nil, 0.35) end },
 		{ 8.21, function(c: Cuddle.Scene) Fx.burst(c.base * CF(0.3, 5.7, -11.8), 10, { color = Color3.fromHex("FFFFFF"), color2 = Color3.fromHex("BFF6FF"), size = 0.8, life = 0.45, speed = 12, glow = 0.7 }) Sound.play("snow_hit", 1.5, 0.5) end },
 		{ 8.66, function(c: Cuddle.Scene) -- фонтан из дыхала
 			local at = c.doll.at.Head.Rotation + Cuddle.on(c, "Head", V3(0, 5.9, -3.4))

@@ -120,7 +120,7 @@ local WAY: Cuddle.Way = {
 	cues = {
 		{ 0.42, function(c: Cuddle.Scene) Kit.snow(c, 0.6, -0.8, 7, 1.1, 10) Sound.play("land", 1.2, 0.4) end }, { 2.0, function() Sound.play("click", 0.8, 0.45) end }, { 2.62, function() Sound.play("click", 1.4, 0.45) end }, { 2.7, function() Sound.play("oops", 1.2, 0.25) end },
 		{ HALT, function(c: Cuddle.Scene) Kit.snow(c, 0.5, FAR - 0.6, 18, 2, 17) Kit.snow(c, X, FAR - 0.3, 12, 1.5, 13) Fx.shake(0.5) Sound.play("snow_hit", 0.8, 0.7) end }, { HALT + 0.06, function() Sound.play("win", 1, 0.3) end },
-		{ 8.05, function() Sound.play("snow_man", 1.2, 0.3) end }, { 8.5, function() Sound.play("bo_growl", 1.5, 0.25) end },
+		{ 8.05, function() Sound.play("snow_man", 1.2, 0.3) end }, { 8.5, function() Sound.voice("dune_secretary", "call", nil, 0.25) end },
 	},
 }
 -- Руки игрока на марше: отмашка в такт, чётко.

@@ -445,10 +445,7 @@ local function blow(one: Place.One, m: Place.Mark, t: number): (CFrame, Stance.S
 	if Place.once(one, "in", m.b + 0.15, t) then
 		hear(out.at.Position, "bo_fly", 1.5, 0.3)
 	elseif Place.once(one, "horn", m.b + 0.95, t) then
-		local s = host(m.a)
-		local low = ({ 1.25, 1, 0.8 })[s and s.built.horn or 1] or 1 -- старший рог ниже
-		hear(out.at.Position, "bo_hum", 0.62 * low, 1, 700)
-		hear(out.at.Position, "roar", 0.5 * low, 0.35, 700)
+		hear(out.at.Position, "giant_caterpillar.roar", 1, 1, 700) -- запись морской раковины
 		local at = Rules.at(m.a, "horn")
 		if (at.Position - Env.camera().CFrame.Position).Magnitude < 90 then
 			Fx.shake(0.35)

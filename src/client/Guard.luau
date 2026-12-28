@@ -256,7 +256,7 @@ function Guard.spawn(index: number, big: number, lead: number?, open: boolean?)
 		if Guard.lead < 75 then
 			local near = 1 - Guard.lead / 80
 			Fx.shake(0.35 * near)
-			Sound.play("step", 0.5, 1.6 * near) -- топот погони: чем ближе, тем громче
+			Sound.voice(rig.id, "step", nil, 1.1 * near) -- топот погони: чем ближе, тем громче
 			-- Клубы в стороны из-под лапы и над дорогой: из одной точки на полу они сливались в белый шар, наполовину утопленный в неё.
 			local turn = CFrame.new(at) * CFrame.Angles(0, at.Z, 0)
 			for i = 0, 4 do
@@ -546,7 +546,7 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 				local top = Path.frame((gate :: any).d, 0, GATE.top - 8)
 				Fx.burst(top, 26, { color = TrackView.ground(over.land), size = 4, life = 1, speed = 30, smoke = true })
 				Alive.chips(top, Vector3.zero, 10)
-				Sound.play("step", 0.5, 1.4)
+				Sound.voice(rig.id, "step", nil, 1.4)
 			end
 			if scale > 0 then
 				-- Лезет с той стороны рывками: перехват, подтянулся, ещё перехват.
@@ -596,7 +596,7 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 			noShade()
 			impact(Path.frame(d, Guard.x, 1), 4)
 			Sound.play("smash", 0.6)
-			Sound.play("roar")
+			Sound.voice(rig.id, "roar")
 			rig.anim.hit = -9
 			roar = 1.1
 		end

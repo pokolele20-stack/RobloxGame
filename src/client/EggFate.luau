@@ -1128,13 +1128,13 @@ local ACT: { [string]: { steal: Act, foiled: Act } } = {
 }
 -- Что при этом слышно и летит: время, звук, высота и громкость, куда дым или искры.
 local BEATS: { [string]: { steal: { any }, foiled: { any } } } = {
-	yeti_king = { steal = { { 0.15, "roar", 1.35, 0.35 } }, foiled = { { 0.25, "land", 0.8, 0.5 }, { 0.42, "land", 0.85, 0.5 }, { 0.58, "land", 0.8, 0.5 }, { 0.75, "land", 0.85, 0.5 } } },
+	yeti_king = { steal = { { 0.15, "yeti_king.effort", 1, 0.5 } }, foiled = { { 0.25, "land", 0.8, 0.5 }, { 0.42, "land", 0.85, 0.5 }, { 0.58, "land", 0.8, 0.5 }, { 0.75, "land", 0.85, 0.5 } } },
 	forest_leshy = { steal = { { 0.35, "lane", 0.7, 0.5 }, { 0.75, "lane", 0.75, 0.5 } }, foiled = { { 0.3, "snow_hit", 0.6, 0.4 } } },
 	crystal_dimetrodon = { steal = { { 0.1, "steam", 1.5, 0.3 } }, foiled = { { 0.3, "chomp", 1.2, 0.6 }, { 0.68, "chomp", 1.25, 0.6 }, { 1.06, "chomp", 1.3, 0.6 } } },
-	dune_ammit = { steal = { { 0.2, "near", 0.7, 0.3 } }, foiled = { { 0.75, "roar", 1.5, 0.4 } } },
+	dune_ammit = { steal = { { 0.2, "near", 0.7, 0.3 } }, foiled = { { 0.75, "dune_ammit.pain", 1, 0.6 } } },
 	candy_kraken = { steal = { { 0.2, "land", 0.9, 0.4 } }, foiled = { { 0.54, "smash", 0.9, 0.5, "TentBL3" }, { 0.84, "smash", 0.95, 0.5, "TentBR3" }, { 1.2, "smash", 0.8, 0.7, "TentBL3" } } },
 	inferno_dragon = { steal = { { 0.1, "snow_throw", 0.5, 0.7 } }, foiled = { { 0.5, "steam", 0.6, 0.9, "fire" }, { 0.62, "", 1, 0, "fire" }, { 0.74, "", 1, 0, "fire" }, { 0.86, "", 1, 0, "fire" }, { 0.98, "", 1, 0, "fire" } } },
-	toxic_hydra = { steal = { { 0.25, "hic", 0.8, 0.4 } }, foiled = { { 0.4, "chomp", 1, 0.7 }, { 0.6, "hic", 1.3, 0.5 } } },
+	toxic_hydra = { steal = { { 0.25, "toxic_hydra.effort", 1, 0.5 } }, foiled = { { 0.4, "chomp", 1, 0.7 }, { 0.6, "toxic_hydra.pain", 1, 0.6 } } },
 	void_tarasque = { steal = { { 0.2, "steam", 0.7, 0.3 }, { 0.9, "smash", 0.7, 0.75, "LegFL3" }, { 0.9, "", 1, 0, "LegFR3" } }, foiled = { { 0.32, "smash", 0.8, 0.4, "LegFL3" }, { 0.72, "smash", 0.75, 0.55, "LegFR3" }, { 1.12, "smash", 0.7, 0.75, "LegFL3" } } },
 }
 local last, acting, heard = "", false, 0

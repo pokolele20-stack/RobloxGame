@@ -385,11 +385,11 @@ local function load()
 		end
 		return out
 	end
-	local start = files(first)
+	local start, tail = files(first), {}
 	for key, id in assets do
 		local o: any = Instance.new(if key == "studs" then "Decal" else "Sound")
 		o[if key == "studs" then "Texture" else "SoundId"] = id
-		table.insert(start, o)
+		table.insert(if string.find(key, "^voices") then tail else start, o) -- голоса зверей вход не держат
 	end
 	fetch(start, "first", WORKERS)
 	if player:GetAttribute("Intro") == false then
@@ -400,7 +400,9 @@ local function load()
 		task.wait(0.2)
 	end
 	-- Скорлупа яиц кусками, под сотню сеток на яйцо: её никто не ждёт, сцена вылупления просит своё яйцо сама (HatchEgg.fetch).
-	local tail = files(rest)
+	for _, o in files(rest) do
+		table.insert(tail, o)
+	end
 	for key in palettes do
 		skin(tail, key)
 	end

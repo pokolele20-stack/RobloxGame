@@ -241,7 +241,7 @@ KIND.crystal_dimetrodon = {
 			end
 		end
 		if once(h, "sneeze", 1.2) then
-			Sound.play("sneeze", 0.8)
+			Sound.voice(h.rig.id, "pain")
 			local out = nose(h) * A(-0.25, 0, 0) * A(-pi / 2, 0, 0)
 			puff(out, h, 22, 2.6, 58, WHITE, 24)
 			Fx.burst(out, 40, { color = h.spec.main, color2 = h.spec.second, size = 1.1 * h.rig.height / 26, life = 0.9, speed = 90, spread = 28, glow = 1, gravity = 40 })
@@ -270,7 +270,7 @@ KIND.dune_ammit = {
 	step = function(h: Hit)
 		stuck(h, 1, CFrame.new(0, 0.25, 0.15) * A(-0.5 + 0.12 * sin(h.t * 30) * exp(-h.t * 3), 0, 0), 1.36, V3(0.75 * h.dir, 0.8, -0.35), 1.9)
 		if once(h, "yelp", 0.64) then
-			Sound.play("roar", 1.9, 0.6)
+			Sound.voice(h.rig.id, "pain", nil, 0.6)
 			sparks(nose(h), h, 10, 0.8, 24)
 		end
 	end,
@@ -344,7 +344,7 @@ KIND.inferno_dragon = {
 		stuck(h, 1, CFrame.new(0, -0.6, 0.6 + 1.6 * ease(h.t / 0.3)), 0.32, V3(0, 0, 0), 1.7 * (1 - ease((h.t - 0.1) / 0.2)))
 		for i, at in { 0.5, 1.0, 1.5 } do
 			if once(h, "hic" .. i, at) then
-				Sound.play("hic", 0.75 + 0.1 * i)
+				Sound.voice(h.rig.id, "pain")
 				puff(nose(h), h, 9, 2, 26, WHITE)
 			end
 		end
@@ -390,7 +390,7 @@ KIND.toxic_hydra = {
 		end
 		for i, name in { "HeadA", "HeadBL", "HeadBR" } do
 			if once(h, name, 0.75 + 0.45 * (i - 1)) then
-				Sound.play("sneeze", 0.8 + 0.14 * i)
+				Sound.voice(h.rig.id, "pain")
 				local out = h.rig:node(name) * CFrame.new(h.spec.nose * h.rig.scale * (if i == 1 then 1 else 0.8)) * A(-pi / 2 - 0.2, 0, 0)
 				puff(out, h, 14, 2.1, 50, nil, 24)
 				sparks(out, h, 12, 0.7, 50)

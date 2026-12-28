@@ -523,7 +523,7 @@ local function strike(s: Shot, rig: Rig.Rig, p: Vector3)
 	local soft = if Guard.lead > 60 then 0.7 else 1
 	Sound.play(s.spec.sound, s.spec.pitch * (if head then 1 else 1.15), soft)
 	if head then
-		Sound.play("roar", 1.7, 0.45)
+		Sound.voice(rig.id, "pain", nil, 0.8)
 	end
 	wound(rig, s.kind, dir)
 	if head then
@@ -536,7 +536,7 @@ local function strike(s: Shot, rig: Rig.Rig, p: Vector3)
 		if landed % Sim.DAZE == 0 then
 			wound(rig, 5, dir)
 			cheer = 1
-			Sound.play("roar", 1.45, 0.9)
+			Sound.voice(rig.id, "roar", nil, 0.9)
 			Fx.shake(2)
 			Fx.burst(CFrame.new(p.X, floor + 1, p.Z), 24, { color = Color3.new(1, 1, 1), size = 7, life = 0.8, speed = 34, smoke = true })
 		end

@@ -64,8 +64,8 @@ local ROAR: Cuddle.Way = {
 		v.man.at += V3(0, 0.05 * hill(t, 3.9, 4.05, 4.8, 5) * abs(sin(t * 12)), 0)
 	end,
 	cues = {
-		{ 0.85, function() Sound.play("bo_breath", 1.6, 0.25) end }, { ME, function() Sound.play("roar", 2.1, 0.35) end }, { 1.6, function() Sound.play("bo_breath", 0.8, 0.25) end }, { 2.2, function() Sound.play("bo_breath", 0.55, 0.45) end },
-		{ KING, function(c: Cuddle.Scene) Fx.shake(0.9) Sound.play("roar", 0.8, 0.75) end }, { 4.05, function() Sound.play("coin", 1.2, 0.3) end },
+		{ 0.85, function() Sound.voice("sun_lion", "puff", nil, 0.25) end }, { ME, function() Sound.voice("sun_lion", "big", nil, 0.35) end }, { 1.6, function() Sound.voice("sun_lion", "puff", nil, 0.25) end }, { 2.2, function() Sound.voice("sun_lion", "puff", nil, 0.45) end },
+		{ KING, function(c: Cuddle.Scene) Fx.shake(0.9) Sound.voice("sun_lion", "big", nil, 0.75) end }, { 4.05, function() Sound.play("coin", 1.2, 0.3) end },
 	},
 }
 for i = 0, 6 do -- волна рыка: снег и искры летят мимо игрока
@@ -132,7 +132,7 @@ local HARE: Cuddle.Way = {
 		v.add("Tail", 0.15 * hill(t, 0.6, 0.8, 2.6, 3), (0.12 + 0.35 * hill(t, 0.6, 0.8, 2.4, 2.6)) * sin(t * 9), 0)
 	end,
 	cues = {
-		{ 0.5, function() Sound.play("near", 1.6, 0.25) end }, { 0.62, function() Sound.play("bo_breath", 1.1, 0.25) end }, { 2.0, function() Sound.play("snow_kick", 1.2, 0.3) end }, { 2.42, function(c: Cuddle.Scene) Kit.snow(c, 0, 4, 12, 1.5, 14) Sound.play("jump", 0.7, 0.5) end },
+		{ 0.5, function() Sound.play("near", 1.6, 0.25) end }, { 0.62, function() Sound.voice("sun_lion", "puff", nil, 0.25) end }, { 2.0, function() Sound.play("snow_kick", 1.2, 0.3) end }, { 2.42, function(c: Cuddle.Scene) Kit.snow(c, 0, 4, 12, 1.5, 14) Sound.play("jump", 0.7, 0.5) end },
 		{ POUNCE, function(c: Cuddle.Scene) Kit.snow(c, 1.4, -6.8, 24, 2.2, 18) Fx.shake(0.5) Sound.play("land", 0.7, 0.6) end }, { 3.1, function() Sound.play("near", 1.9, 0.3) end },
 		{ 4.02, function() Sound.play("boing", 1.5, 0.3) end }, { 4.26, function() Sound.play("boing", 1.6, 0.3) end }, { 4.5, function() Sound.play("boing", 1.7, 0.3) end }, { 4.74, function() Sound.play("boing", 1.8, 0.3) end },
 	},

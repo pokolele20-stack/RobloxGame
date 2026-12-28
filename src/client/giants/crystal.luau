@@ -323,7 +323,7 @@ local look: Giants.Look = {
 			Sound.play("near", 0.8, 0.6)
 		end },
 		{ at = -1.35, act = function()
-			Sound.play("roar", 1.4, 0.5)
+			Sound.voice("giant_crab", "roar", nil, 0.8)
 		end },
 		{ at = STOMP, act = function(g: G)
 			local at = Path.frame(g.spot.d + g.look.d + (g.data.far or 0), 36, 1)
@@ -343,7 +343,7 @@ local look: Giants.Look = {
 			Sound.play("ride", 0.6, 0.7)
 		end },
 		{ at = 0.4, act = function(g: G)
-			Sound.play(if g.hit then "roar" else "near", if g.hit then 1.7 else 1.2, 0.4)
+			Sound.voice("giant_crab", if g.hit then "win" else "effort", nil, 0.6)
 		end },
 	},
 }

@@ -6,6 +6,7 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Assets = require(Shared:WaitForChild("Assets"))
 local SoundMap = require(Shared:WaitForChild("SoundMap"))
+local Voices = require(Shared:WaitForChild("Voices"))
 
 -- Громкость там, где она отличается от обычной 0.7.
 local VOLUME: { [string]: number } = { coin = 0.34, click = 0.5, near = 0.5, lane = 0.45, step = 0.5, crash = 0.95, roar = 1, caught = 1, wild = 0.8, zone = 0.8, win = 0.6, bo_hit = 1, bo_growl = 0.95, bo_gallop = 0.85, bo_fly = 0.6, bo_breath = 0.6 }
@@ -40,8 +41,62 @@ local function clip(name: string): Sound?
 	return s
 end
 
--- Одинаковые звуки накладываются: до трёх голосов сразу. loud множит громкость.
+-- Голоса зверей (Voices, docs/voices.md). Громкость события; что взять, если такого события у зверя нет; что звучит, пока файл голосов ещё качается.
+local LEVEL: { [string]: number } = { roar = 1.1, effort = 1.2, pain = 1.3, win = 1.1, step = 0.5, call = 1.8, big = 1.6, soft = 1.8, puff = 1.8, growl = 1.3, breath = 1.2, laugh = 1.4, snore = 1.4, sniff = 1.4, grunt = 1.4 }
+local NEXT: { [string]: string } = { roar = "big", win = "big", effort = "call", pain = "call", big = "roar", call = "effort", soft = "effort", puff = "effort" }
+local OLD: { [string]: string } = { roar = "roar", win = "roar", effort = "bo_growl", pain = "roar", step = "step", call = "wild", big = "tame", soft = "bo_hum", puff = "bo_breath", hum = "bo_hum", growl = "bo_growl", breath = "bo_breath", laugh = "bo_growl", snore = "snore", sniff = "sniff", grunt = "bo_growl", sneeze = "sneeze" }
+local LIVE = 5 -- столько голосов сразу из каждого из двух файлов
+local throats: { { Sound } } = { {}, {} }
+local last: { [string]: number }, hush: { [string]: number } = {}, {}
+-- Кто, событие, откуда (nil: рядом с ухом), во сколько раз громче и с какого расстояния не слышно. Один вариант дважды подряд не звучит.
+function Sound.voice(who: string, event: string, at: Vector3?, loud: number?, reach: number?)
+	local far = if at then ((workspace.CurrentCamera :: Camera).CFrame.Position - at).Magnitude / (reach or 90) else 0
+	local own = Voices[who]
+	local kind = if own and own[event] then event else NEXT[event] or event
+	local takes = own and own[kind]
+	local key, now = who .. kind, os.clock()
+	if not takes or far >= 1 or now < (hush[key] or 0) then
+		return
+	end
+	hush[key] = now + (if at then 1.5 elseif kind == "laugh" then 1.3 else 0.12)
+	local was, n = last[key], #takes
+	local i = if was and n > 1 then (was - 1 + math.random(n - 1)) % n + 1 else math.random(n)
+	last[key] = i
+	local take = takes[i]
+	local file = take[3] or 1
+	-- Свободный, новый, а когда все заняты, тот, что начал раньше всех.
+	local list = throats[file] :: { any }
+	local k = 1
+	while k <= #list and list[k].IsPlaying do
+		k += 1
+	end
+	local s = table.remove(list, if k > LIVE then 1 else k)
+	if not s then
+		s = Instance.new("Sound")
+		s.Name, s.SoundId, s.SoundGroup, s.PlaybackRegionsEnabled = "Voice", Assets["voices" .. file], group, true
+		Instance.new("EqualizerSoundEffect", s)
+		s.Parent = SoundService
+	end
+	table.insert(list, s)
+	if not s.IsLoaded then
+		Sound.play(OLD[event], nil, (loud or 1) * (1 - far) * 0.7)
+		return
+	end
+	s:Stop()
+	s.PlaybackRegion = NumberRange.new(take[1], take[2])
+	s.PlaybackSpeed = 0.94 + math.random() * 0.12
+	s.Volume = (LEVEL[kind] or 1) * (loud or 1) * (1 - far) * (0.85 + math.random() * 0.15)
+	local ear = s:FindFirstChildOfClass("EqualizerSoundEffect") :: EqualizerSoundEffect
+	ear.HighGain, ear.MidGain, ear.LowGain = -26 * far, -8 * far, 0 -- вдали верх пропадает
+	s:Play()
+end
+
+-- Одинаковые звуки накладываются: до трёх голосов сразу. loud множит громкость. Имя с точкой это голос: "bo.hum".
 function Sound.play(name: string, pitch: number?, loud: number?)
+	local who, event = string.match(name, "^(.+)%.(.+)$")
+	if who and event then
+		return Sound.voice(who, event, nil, loud)
+	end
 	local voices = pool[name] or {}
 	pool[name] = voices
 	local i = (turn[name] or 0) % VOICES + 1

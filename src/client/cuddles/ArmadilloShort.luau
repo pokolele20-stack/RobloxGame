@@ -64,9 +64,9 @@ local SNEEZE: Cuddle.Way = {
 	end,
 	cues = {
 		{ DUST, function(c: Cuddle.Scene) kit.spores(c, 11, 9) Sound.play("snow_shake", 1.3, 0.35) end }, { 1.3, function(c: Cuddle.Scene) Fx.burst(c.base * CF(0, 5.4, Z + 0.8), 9, { color = kit.SPORE, color2 = kit.MIST, size = 0.6, life = 0.7, speed = 3, gravity = 3, spread = 80, glow = 0.8 }) end },
-		{ HIS - 0.02, function() Sound.play("sneeze", 1.25, 0.5) end }, { HIS + 0.38, function(c: Cuddle.Scene) Kit.snow(c, 0, 0, 10, 1.3, 11) Sound.play("land", 1.2, 0.35) end },
-		{ MINE - 0.02, function() Sound.play("sneeze", 0.7, 0.7) end }, { MINE + 0.02, function(c: Cuddle.Scene) Kit.puff(c, "Head", V3(0, 2, -4.7), V3(0, 2.4, -14), 30, 1.9, 34, 22) kit.spores(c, 10, 12) Fx.shake(0.3) end }, { FLOP, function(c: Cuddle.Scene) Kit.snow(c, 0, SEAT + 0.6, 18, 1.7, 14) Sound.play("snow_hit", 1.1, 0.5) end },
-		{ BOTH - 0.02, function() Sound.play("sneeze", 1.5, 0.4) end }, { BOTH + 0.04, function(c: Cuddle.Scene) kit.spores(c, 6, 7) end },
+		{ HIS - 0.02, function() Sound.voice("shroom_armadillo", "puff", nil, 0.5) end }, { HIS + 0.38, function(c: Cuddle.Scene) Kit.snow(c, 0, 0, 10, 1.3, 11) Sound.play("land", 1.2, 0.35) end },
+		{ MINE - 0.02, function() Sound.voice("shroom_armadillo", "puff", nil, 0.7) end }, { MINE + 0.02, function(c: Cuddle.Scene) Kit.puff(c, "Head", V3(0, 2, -4.7), V3(0, 2.4, -14), 30, 1.9, 34, 22) kit.spores(c, 10, 12) Fx.shake(0.3) end }, { FLOP, function(c: Cuddle.Scene) Kit.snow(c, 0, SEAT + 0.6, 18, 1.7, 14) Sound.play("snow_hit", 1.1, 0.5) end },
+		{ BOTH - 0.02, function() Sound.voice("shroom_armadillo", "puff", nil, 0.4) end }, { BOTH + 0.04, function(c: Cuddle.Scene) kit.spores(c, 6, 7) end },
 	},
 }
 

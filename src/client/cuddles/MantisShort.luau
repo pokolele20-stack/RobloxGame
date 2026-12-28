@@ -132,7 +132,7 @@ local BALLS: Cuddle.Way = {
 		end
 	end,
 	cues = {
-		{ 0.85, function() Sound.play("hic", 1.4, 0.2) end }, { T1, function() Sound.play("snow_throw", 1.2, 0.4) end }, { T2, function() Sound.play("snow_throw", 1.3, 0.4) end }, { 2.9, function() Sound.play("creak", 1.2, 0.3) end }, { T3, function() Sound.play("snow_throw", 0.7, 0.5) end },
+		{ 0.85, function() Sound.voice("prism_mantis", "call", nil, 0.2) end }, { T1, function() Sound.play("snow_throw", 1.2, 0.4) end }, { T2, function() Sound.play("snow_throw", 1.3, 0.4) end }, { 2.9, function() Sound.play("creak", 1.2, 0.3) end }, { T3, function() Sound.play("snow_throw", 0.7, 0.5) end },
 		{ H1, function(c: Cuddle.Scene) pop(c, (c.base * CF(PUNCH + V3(0.6, 0, 0))).Position, 7, 15) Sound.play("snow_hit", 1.5, 0.5) Sound.play("crack", 1.6, 0.3) end },
 		{ H2, function(c: Cuddle.Scene) pop(c, (c.base * CF(PUNCH - V3(0.6, 0, 0))).Position, 7, 15) Sound.play("snow_hit", 1.7, 0.5) Sound.play("crack", 1.8, 0.3) end },
 		{ H3, function(c: Cuddle.Scene) Fx.shake(0.45) pop(c, (c.base * CF(PUNCH)).Position, 10, 20) Kit.snow(c, 0, -7.6, 18, 1.6, 15) Sound.play("smash", 1.1, 0.55) end },
@@ -226,7 +226,7 @@ local LOOK: Cuddle.Way = {
 		ring(c, "flop", V3(1.2, 0.35, 0.6), t, FLOP + 0.08, 0.6, 6)
 	end,
 	cues = {
-		{ 0.9, function() Sound.play("near", 1.3, 0.2) end }, { WIDE, function() Sound.play("boing", 1.2, 0.3) end }, { CROSS, function() Sound.play("boing", 1.6, 0.3) end }, { SPIN + 0.1, function() Sound.play("bo_hum", 1.6, 0.3) end },
+		{ 0.9, function() Sound.play("near", 1.3, 0.2) end }, { WIDE, function() Sound.play("boing", 1.2, 0.3) end }, { CROSS, function() Sound.play("boing", 1.6, 0.3) end }, { SPIN + 0.1, function() Sound.voice("prism_mantis", "soft", nil, 0.3) end },
 		{ FLOP - 0.25, function() Sound.play("creak", 1.2, 0.35) end }, { FLOP + 0.09, function(c: Cuddle.Scene) Fx.shake(0.3) Kit.snow(c, 1.2, 0.6, 28, 1.7, 14) Sound.play("snow_hit", 0.8, 0.55) end }, { FLOP + 0.3, function() Sound.play("oops", 1.4, 0.35) end },
 		{ UPP, function() Sound.play("jump", 1.4, 0.35) end }, { UPP + 0.3, function(c: Cuddle.Scene) Kit.snow(c, 0, 0, 16, 1.4, 11) pop(c, club(c, 1), 2, 7) Sound.play("land", 1.2, 0.4) end },
 	},

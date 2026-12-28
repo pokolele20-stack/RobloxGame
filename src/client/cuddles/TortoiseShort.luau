@@ -56,7 +56,7 @@ local FIVE: Cuddle.Way = {
 		v.add("Head", 0.05 * hill(t, 3.5, 3.6, 4.3, 4.6) * sin(t * 12), 0, 0) -- смеётся
 	end,
 	cues = {
-		{ 1.0, function() Sound.play("bo_breath", 0.8, 0.25) end }, { 1.8, function() Sound.play("hic", 0.8, 0.2) end },
+		{ 1.0, function() Sound.voice("grove_tortoise", "puff", nil, 0.25) end }, { 1.8, function() Sound.voice("grove_tortoise", "call", nil, 0.2) end },
 		{ HIT, function(c: Cuddle.Scene)
 			Fx.burst(CFrame.new(Cuddle.on(c, "LegFL2", V3(-2.1, 0.5, -4.1))), 14, { color = Color3.fromHex("FFE9A8"), color2 = Color3.fromHex("FFFFFF"), size = 0.7, life = 0.45, speed = 16, glow = 1 })
 			Sound.play("snow_hit", 1.5, 0.7)
@@ -114,10 +114,10 @@ local SWING: Cuddle.Way = {
 		v.hang = { k = up, L = V3(-0.5 + 0.6 * a, -2.05 + 0.2 * abs(kick), 0.5 * kick + b), R = V3(0.5 + 0.6 * a, -2.05 + 0.2 * abs(kick), -0.5 * kick + b) }
 	end,
 	cues = {
-		{ 1.36, function() Sound.play("bo_growl", 0.7, 0.25) end }, { 2.2, function(c: Cuddle.Scene) kit.leaves(c, 10, 0, -3.5) end }, { 2.6, function(c: Cuddle.Scene) kit.leaves(c, 8, 1, -4) end },
+		{ 1.36, function() Sound.voice("grove_tortoise", "call", nil, 0.25) end }, { 2.2, function(c: Cuddle.Scene) kit.leaves(c, 10, 0, -3.5) end }, { 2.6, function(c: Cuddle.Scene) kit.leaves(c, 8, 1, -4) end },
 		{ 3.18, function(c: Cuddle.Scene)
 			Fx.burst(CFrame.lookAt(Cuddle.on(c, "Head", V3(0, 6, -8.2)), (c.base * CFrame.new(0, 4, -18)).Position) * CFrame.Angles(-pi / 2, 0, 0), 20, { color = Color3.fromHex("FFFFFF"), color2 = Color3.fromHex("DDF3E0"), size = 1.1, life = 0.5, speed = 24, smoke = true, gravity = 3, spread = 32 })
-			kit.leaves(c, 14, 0, -3) Fx.shake(0.3) Sound.play("sneeze", 0.65, 0.55)
+			kit.leaves(c, 14, 0, -3) Fx.shake(0.3) Sound.voice("grove_tortoise", "puff", nil, 0.55)
 		end },
 		{ 3.72, function(c: Cuddle.Scene) kit.snow(c, 0, -14.3, 10, 1.4, 13) Sound.play("land", 1.2, 0.45) end },
 	},

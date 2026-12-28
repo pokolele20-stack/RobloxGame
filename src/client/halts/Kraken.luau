@@ -422,7 +422,7 @@ return function(T: any): any
 			Fx.burst(h.sled * CF(crown(h) + V3(0, 1, 0)), 8, { color = cream, color2 = berry, size = 1.6, life = 0.4, speed = 24, smoke = true })
 		elseif h.take == 3 and now(STOP + 1.02) then
 			Sound.play("splat", 0.7)
-			Sound.play("roar", 1.4)
+			Sound.voice("candy_kraken", "roar")
 			Fx.shake(2.2)
 			local mouth = h.rig:node("Jaw") * CF(0, 0, -1.5 * K)
 			Fx.burst(CFrame.lookAt(mouth.Position, (h.sled * CF(h.eye)).Position) * A(-pi / 2, 0, 0), 20, { color = berry, color2 = Color3.fromHex("FF86AC"), size = 2.4, life = 0.5, speed = 62, spread = 13, smoke = true })

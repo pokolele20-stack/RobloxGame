@@ -307,7 +307,7 @@ look = {
 	cues = {
 		{ at = -4.72, act = function(g: G)
 			puff(g, "snore", g.rig:node("Head") * CFrame.new(0, 2, -26), 0.3)
-			Sound.play("wild", 1.5, 0.6)
+			Sound.voice("giant_worm", "effort", nil, 0.6)
 		end },
 		{ at = -3.95, act = function(g: G)
 			puff(g, "pour", CFrame.new(g.home.Position), 0.35)
@@ -324,7 +324,7 @@ look = {
 		{ at = -3.22, act = function(g: G)
 			boom(g, g.home.Position, 1.8)
 			Sound.play("smash", 0.55, 1.3)
-			Sound.play("roar", 1.15, 0.8)
+			Sound.voice("giant_worm", "roar", nil, 0.8)
 		end },
 		{ at = -2.46, act = function(g: G)
 			puff(g, "burst", CFrame.new(g.home.Position), 0.15)
@@ -338,7 +338,7 @@ look = {
 			Sound.play("boost", 0.55, 1)
 		end },
 		{ at = -0.8, act = function()
-			Sound.play("roar", 0.85, 0.7)
+			Sound.voice("giant_worm", "effort", nil, 0.7)
 		end },
 		{ at = GO, act = function(g: G)
 			boom(g, g.home.Position, 1.4)
@@ -359,7 +359,7 @@ look = {
 		end },
 		{ at = 1.35, act = function(g: G)
 			puff(g, "burst", CFrame.new(g.data.far), 0.2)
-			Sound.play(if g.hit then "roar" else "wild", if g.hit then 1.3 else 1.4, 0.8)
+			Sound.voice("giant_worm", if g.hit then "win" else "pain", nil, 0.8)
 		end },
 	},
 }

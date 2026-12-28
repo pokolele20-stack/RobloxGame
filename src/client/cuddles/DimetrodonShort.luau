@@ -67,8 +67,8 @@ local STOVE: Cuddle.Way = {
 		v.add("Head", 0.05 * hill(t, 4.05, 4.15, 5, 5.2) * sin(t * 24), 0, 0) -- хихикает
 	end,
 	cues = {
-		{ 0.75, function() Sound.play("bo_hum", 1.1, 0.3) end }, { 1.05, function() Sound.play("bo_breath", 1.7, 0.2) end }, { 2.3, function() Sound.play("fire", 1.6, 0.3) end }, { BURN, function() Sound.play("near", 1.4, 0.5) Sound.play("jump", 1.3, 0.35) end },
-		{ 3.42, function(c: Cuddle.Scene) Kit.snow(c, NEAR - 3.3, -0.4, 16, 1.6, 13) Sound.play("steam", 1.1, 0.5) Sound.play("land", 1, 0.35) end }, { 4.1, function() Sound.play("bo_breath", 1.9, 0.3) end },
+		{ 0.75, function() Sound.voice("crystal_dimetrodon", "soft", nil, 0.3) end }, { 1.05, function() Sound.voice("crystal_dimetrodon", "puff", nil, 0.2) end }, { 2.3, function() Sound.play("fire", 1.6, 0.3) end }, { BURN, function() Sound.play("near", 1.4, 0.5) Sound.play("jump", 1.3, 0.35) end },
+		{ 3.42, function(c: Cuddle.Scene) Kit.snow(c, NEAR - 3.3, -0.4, 16, 1.6, 13) Sound.play("steam", 1.1, 0.5) Sound.play("land", 1, 0.35) end }, { 4.1, function() Sound.voice("crystal_dimetrodon", "puff", nil, 0.3) end },
 	},
 }
 
@@ -127,8 +127,8 @@ local WIND: Cuddle.Way = {
 		v.add("Head", 0.05 * hill(t, 4.2, 4.3, 5, 5.2) * sin(t * 26), 0, 0) -- принюхивается к упавшему
 	end,
 	cues = {
-		{ 0.62, function() Sound.play("bo_breath", 0.6, 0.6) end }, { 1.1, function(c: Cuddle.Scene) Kit.snow(c, -2, -2, 6, 1, 8) Sound.play("snow_kick", 1, 0.3) end }, { 1.5, function(c: Cuddle.Scene) Kit.snow(c, -5, 0, 7, 1, 8) Sound.play("snow_kick", 1.1, 0.3) end }, { 1.9, function(c: Cuddle.Scene) Kit.snow(c, -6, 0, 9, 1.2, 9) Sound.play("bo_push", 1.2, 0.4) end },
-		{ 3.12, function() Sound.play("bo_breath", 0.75, 0.5) end }, { 3.56, function(c: Cuddle.Scene) Kit.snow(c, -3.2, 0, 18, 1.7, 14) Sound.play("snow_hit", 1, 0.5) end }, { 4.25, function() Sound.play("bo_breath", 1.8, 0.25) end },
+		{ 0.62, function() Sound.voice("crystal_dimetrodon", "puff", nil, 0.6) end }, { 1.1, function(c: Cuddle.Scene) Kit.snow(c, -2, -2, 6, 1, 8) Sound.play("snow_kick", 1, 0.3) end }, { 1.5, function(c: Cuddle.Scene) Kit.snow(c, -5, 0, 7, 1, 8) Sound.play("snow_kick", 1.1, 0.3) end }, { 1.9, function(c: Cuddle.Scene) Kit.snow(c, -6, 0, 9, 1.2, 9) Sound.play("bo_push", 1.2, 0.4) end },
+		{ 3.12, function() Sound.voice("crystal_dimetrodon", "puff", nil, 0.5) end }, { 3.56, function(c: Cuddle.Scene) Kit.snow(c, -3.2, 0, 18, 1.7, 14) Sound.play("snow_hit", 1, 0.5) end }, { 4.25, function() Sound.voice("crystal_dimetrodon", "puff", nil, 0.25) end },
 	},
 }
 for _, k in { { 0, 0 }, { 0.6, 0 } } do

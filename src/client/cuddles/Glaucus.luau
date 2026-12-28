@@ -197,13 +197,13 @@ local WAY: Cuddle.Way = {
 		end
 	end,
 	cues = {
-		{ 0.5, function() Sound.play("bo_hum", 2, 0.25) end }, { ONE, function(c: Cuddle.Scene) splat(Cuddle.on(c, "Head", NOSE.R), 4, 5) Sound.play("splat", 1.7, 0.4) end }, { TUG, function() Sound.play("boing", 0.8, 0.35) end }, { 1.85, function() Sound.play("splat", 1.9, 0.3) end },
+		{ 0.5, function() Sound.voice("candy_glaucus", "soft", nil, 0.25) end }, { ONE, function(c: Cuddle.Scene) splat(Cuddle.on(c, "Head", NOSE.R), 4, 5) Sound.play("splat", 1.7, 0.4) end }, { TUG, function() Sound.play("boing", 0.8, 0.35) end }, { 1.85, function() Sound.play("splat", 1.9, 0.3) end },
 		{ TWO, function(c: Cuddle.Scene) splat(Cuddle.on(c, "Head", NOSE.L), 4, 5) Sound.play("splat", 1.6, 0.4) end }, { PULL + 0.1, function() Sound.play("creak", 0.9, 0.4) end }, { 3.2, function() Sound.play("creak", 1.2, 0.4) end }, { 3.75, function() Sound.play("creak", 1.5, 0.45) end },
 		{ SNAP, function() Sound.play("boing", 1.4, 0.55) end }, { HIT, function(c: Cuddle.Scene) Fx.shake(0.35) splat((c.base * CF(0, 3.4, -10)).Position, 16, 14) Kit.snow(c, 0, -10.6, 12, 1.3, 11) Sound.play("splat", 0.8, 0.6) end },
-		{ 4.75, function(c: Cuddle.Scene) Kit.snow(c, 0, -11.8, 8, 1.1, 9) Sound.play("snow_kick", 1.1, 0.4) end }, { 5.3, function() Sound.play("bo_hum", 1.8, 0.35) end },
-		{ BLOW, function() Sound.play("bo_breath", 1.5, 0.3) end }, { BLOW + 0.7, function() Sound.play("creak", 2.1, 0.3) end }, { POP - 0.35, function() Sound.play("creak", 2.6, 0.35) end },
+		{ 4.75, function(c: Cuddle.Scene) Kit.snow(c, 0, -11.8, 8, 1.1, 9) Sound.play("snow_kick", 1.1, 0.4) end }, { 5.3, function() Sound.voice("candy_glaucus", "soft", nil, 0.35) end },
+		{ BLOW, function() Sound.voice("candy_glaucus", "puff", nil, 0.3) end }, { BLOW + 0.7, function() Sound.play("creak", 2.1, 0.3) end }, { POP - 0.35, function() Sound.play("creak", 2.6, 0.35) end },
 		{ POP, function(c: Cuddle.Scene) Fx.shake(0.25) splat(Cuddle.on(c, "Jaw", V3(0, 1.8, -3.6)), 24, 18) Sound.play("splat", 1.2, 0.6) Sound.play("crack", 1.8, 0.35) end },
-		{ AGAIN, function() Sound.play("splat", 1.8, 0.3) end }, { 9.0, function() Sound.play("bo_hum", 1.9, 0.35) end },
+		{ AGAIN, function() Sound.play("splat", 1.8, 0.3) end }, { 9.0, function() Sound.voice("candy_glaucus", "soft", nil, 0.35) end },
 	},
 }
 local kit: any = WAY

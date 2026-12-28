@@ -117,16 +117,16 @@ local WAY: Cuddle.Way = {
 		v.man.at += V3(0, 0.05 * hill(t, 9.25, 9.4, 9.7, 10) * sin(t * 30), 0)
 	end,
 	cues = {
-		{ 0.25, function(c: Cuddle.Scene) fling(c, 9, 1.2) end }, { 0.67, function(c: Cuddle.Scene) fling(c, 9, 1.2) Sound.play("bo_growl", 1.7, 0.2) end }, { 1.1, function(c: Cuddle.Scene) fling(c, 9, 1.2) end },
+		{ 0.25, function(c: Cuddle.Scene) fling(c, 9, 1.2) end }, { 0.67, function(c: Cuddle.Scene) fling(c, 9, 1.2) Sound.voice("lava_babirusa", "call", nil, 0.2) end }, { 1.1, function(c: Cuddle.Scene) fling(c, 9, 1.2) end },
 		{ 1.56, function(c: Cuddle.Scene) fling(c, 26, 1.9, -13) Sound.play("snow_hit", 1.0, 0.6) end }, { 1.66, function(c: Cuddle.Scene) Kit.snow(c, 0, -11, 14, 1.6, 12) end },
-		{ 2.1, function() Sound.play("bo_growl", 1.9, 0.3) end }, { 2.4, function(c: Cuddle.Scene) Kit.puff(c, "Head", V3(0, 2.7, -5), V3(0, 1.5, -12), 8, 0.8, 9) Sound.play("sneeze", 0.8, 0.35) end },
-		{ 3.7, function() Sound.play("bo_growl", 1.6, 0.25) end }, { 4.4, function() Sound.play("bo_growl", 1.8, 0.3) end },
+		{ 2.1, function() Sound.voice("lava_babirusa", "call", nil, 0.3) end }, { 2.4, function(c: Cuddle.Scene) Kit.puff(c, "Head", V3(0, 2.7, -5), V3(0, 1.5, -12), 8, 0.8, 9) Sound.voice("lava_babirusa", "puff", nil, 0.35) end },
+		{ 3.7, function() Sound.voice("lava_babirusa", "call", nil, 0.25) end }, { 4.4, function() Sound.voice("lava_babirusa", "call", nil, 0.3) end },
 		{ 5.44, function(c: Cuddle.Scene) Kit.snow(c, 2.6, 0, 30, 2.7, 20) fire(c, 22) Fx.shake(0.65) Sound.play("crash", 0.8, 0.6) end },
-		{ 5.76, function() Sound.play("bo_breath", 1.1, 0.35) end }, { 6.4, function() Sound.play("bo_growl", 2.0, 0.3) end }, { 6.9, function() Sound.play("bo_growl", 2.2, 0.3) end },
+		{ 5.76, function() Sound.voice("lava_babirusa", "puff", nil, 0.35) end }, { 6.4, function() Sound.voice("lava_babirusa", "call", nil, 0.3) end }, { 6.9, function() Sound.voice("lava_babirusa", "call", nil, 0.3) end },
 		{ 7.34, function() Sound.play("jump", 0.9, 0.45) end }, { 7.66, function(c: Cuddle.Scene) Kit.snow(c, 1, 0, 16, 1.9, 16) Fx.shake(0.25) Sound.play("land", 0.9, 0.5) end }, { 7.72, function(c: Cuddle.Scene) Kit.snow(c, -3.6, 0, 8, 1.2, 10) end },
 		{ 7.85, function(c: Cuddle.Scene) fire(c, 14) end },
 		{ 8.45, function(c: Cuddle.Scene) fling(c, 10, 1.3) Kit.snow(c, -3.2, -2.4, 7, 1.0, 11) end }, { 8.75, function(c: Cuddle.Scene) fling(c, 10, 1.3) Kit.snow(c, -3.2, -2.4, 7, 1.0, 11) end },
-		{ 9.25, function() Sound.play("bo_growl", 1.9, 0.35) end },
+		{ 9.25, function() Sound.voice("lava_babirusa", "call", nil, 0.35) end },
 	},
 }
 local kit: any = WAY

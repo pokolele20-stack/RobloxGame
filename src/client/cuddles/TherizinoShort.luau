@@ -69,8 +69,8 @@ local TICKLE: Cuddle.Way = {
 		v.add("Tail", 0, 0.12 * sin(t * 1.6) + 0.3 * hill(t, 2.7, 3, 5, 6) * sin(t * 9), 0)
 	end,
 	cues = {
-		{ P1, function() Sound.play("splat", 1.8, 0.35) end }, { P1 + 0.1, function() Sound.play("hic", 1.6, 0.4) end }, { 1.65, function() Sound.play("oops", 0.8, 0.3) end }, { P2 + 0.05, function() Sound.play("splat", 1.9, 0.3) end }, { 2.8, function() Sound.play("hic", 1.7, 0.35) end },
-		{ FALL + 0.28, function(c: Cuddle.Scene) Kit.snow(c, 0, Z - 1.6, 14, 1.5, 13) Sound.play("land", 1.2, 0.5) end }, { 3.9, function() Sound.play("hic", 1.8, 0.35) end }, { 4.3, function() Sound.play("hic", 1.6, 0.3) end },
+		{ P1, function() Sound.play("splat", 1.8, 0.35) end }, { P1 + 0.1, function() Sound.voice("magma_therizino", "call", nil, 0.4) end }, { 1.65, function() Sound.play("oops", 0.8, 0.3) end }, { P2 + 0.05, function() Sound.play("splat", 1.9, 0.3) end }, { 2.8, function() Sound.voice("magma_therizino", "call", nil, 0.35) end },
+		{ FALL + 0.28, function(c: Cuddle.Scene) Kit.snow(c, 0, Z - 1.6, 14, 1.5, 13) Sound.play("land", 1.2, 0.5) end }, { 3.9, function() Sound.voice("magma_therizino", "call", nil, 0.35) end }, { 4.3, function() Sound.voice("magma_therizino", "call", nil, 0.3) end },
 	},
 }
 local tb: any = TICKLE.bones
@@ -128,8 +128,8 @@ local BARBER: Cuddle.Way = {
 		v.add("Tail", 0, 0.12 * sin(t * 1.6) + 0.25 * hill(t, 4, 4.2, 6, 7) * sin(t * 9), 0)
 	end,
 	cues = {
-		{ 1.34, function(c: Cuddle.Scene) Kit.snow(c, 0, SEAT - 0.4, 6, 1, 8) Sound.play("snow_man", 1.2, 0.35) end }, { 1.55, function(c: Cuddle.Scene) kit.ember(c, "ArmL3", V3(-3.66, 2.18, -3.01), 12) Sound.play("click", 0.8, 0.45) end }, { 1.65, function() Sound.play("hic", 1.4, 0.25) end },
-		{ 3.55, function(c: Cuddle.Scene) Kit.puff(c, "Head", V3(0, 7.7, -3.2), V3(0, 2, -7), 14, 1.1, 14) Sound.play("bo_breath", 1.1, 0.5) end }, { 4.3, function() Sound.play("win", 1.2, 0.3) end },
+		{ 1.34, function(c: Cuddle.Scene) Kit.snow(c, 0, SEAT - 0.4, 6, 1, 8) Sound.play("snow_man", 1.2, 0.35) end }, { 1.55, function(c: Cuddle.Scene) kit.ember(c, "ArmL3", V3(-3.66, 2.18, -3.01), 12) Sound.play("click", 0.8, 0.45) end }, { 1.65, function() Sound.voice("magma_therizino", "call", nil, 0.25) end },
+		{ 3.55, function(c: Cuddle.Scene) Kit.puff(c, "Head", V3(0, 7.7, -3.2), V3(0, 2, -7), 14, 1.1, 14) Sound.voice("magma_therizino", "puff", nil, 0.5) end }, { 4.3, function() Sound.play("win", 1.2, 0.3) end },
 	},
 }
 local bb: any = BARBER.bones

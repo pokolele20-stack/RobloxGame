@@ -290,7 +290,7 @@ Net.On("Announce", function(info: any)
 	if info.kind == "yeti" then
 		news(if info.name then L.t("event_by", info.name) else L.t("event_on"), info.name ~= nil)
 		if not Intro.active then
-			Sound.play("roar")
+			Sound.voice("yeti_king", "roar")
 		end
 	elseif info.kind == "hatch" or info.kind == "tame" then
 		local pet = PetData.pets[info.s]

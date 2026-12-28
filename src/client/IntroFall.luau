@@ -478,10 +478,10 @@ function Fall.step(self: Fall, dt: number): boolean
 		end
 	end
 	if g then
-		cue(self, "drop", "roar", 0.95, 1)
+		cue(self, "drop", "yeti_king.roar", 0.95, 1)
 		if g > 1.45 and not self.heard.puff then
 			cue(self, "puff", "bo_hit", 0.5, 1, 2)
-			Sound.play("roar", 0.6, 0.5)
+			Sound.play("yeti_king.roar", 0.6, 0.5)
 			self.puff = stand.Position * V3(1, 0, 1) + V3(0, -96, 0)
 			for i = 1, 3 do
 				Fx.burst(CF(self.puff + V3((i - 2) * 16, 0, 0)), 26, { color = Color3.new(1, 1, 1), size = 22, life = 2.2, speed = 95, spread = 32, smoke = true, drag = 0.6 })

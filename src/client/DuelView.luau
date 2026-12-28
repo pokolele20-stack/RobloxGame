@@ -338,7 +338,7 @@ local function react(s: Side, state: Sim.State, events: { Sim.Event })
 			if e.kind == "crash" then
 				s.hit = 0.9
 				s.guard.roar(0.9)
-				play("roar", 1.2)
+				play(s.guard.rig.id .. ".pain")
 				if own then
 					Hud.flash("FF3D4F")
 				end
@@ -361,13 +361,13 @@ local function react(s: Side, state: Sim.State, events: { Sim.Event })
 			s.swing = if math.abs(state.x) > 4 then -math.sign(state.x) else (if own then -1 else 1)
 			s.guard.pounce(s.swing)
 			DuelTrack.open(s.i, state.d - Sim.ROOM.caught[1], state.d + Sim.ROOM.caught[2])
-			play("roar", 1.15)
+			play(s.guard.rig.id .. ".win")
 			if own then
 				eye, aim = nil, nil
 				Sound.ride(nil)
 				Sound.bend(0.55)
 			elseif me.gone < 0 then
-				Sound.play("roar", 0.9, 0.3) -- он далеко сзади: саму поимку показывает его лицо на полосе
+				Sound.voice(s.guard.rig.id, "win", nil, 0.4) -- он далеко сзади: саму поимку показывает его лицо на полосе
 			end
 		elseif e.kind == "finish" then
 			s.gone = 0
@@ -746,7 +746,7 @@ function DV.update(real: number)
 				s.guard.rig.anim.onStep = if s.i == 1 then step else nil -- тряска и топот только от своего
 				DuelTrack.on()
 				if s.i == 1 then
-					Sound.play("roar", 1.05)
+					Sound.voice(s.guard.rig.id, "roar")
 				end
 			end
 		end

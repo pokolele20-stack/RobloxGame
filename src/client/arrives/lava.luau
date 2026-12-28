@@ -188,7 +188,7 @@ function scene.touch(c: any, t: number, was: number)
 		Sound.play("steam", 0.8)
 	end
 	if now(t, was, OPEN) then -- жерло плюнуло огнём, крылья на его фоне
-		Sound.play("roar", 0.9)
+		Sound.voice(c.rig.id, "roar")
 		Sound.play("fire", 0.7)
 		Fx.shake(1.5)
 		local at = Path.frame(c.origin + PEAK[1], c.side * PEAK[2], 88)
@@ -217,7 +217,7 @@ function scene.touch(c: any, t: number, was: number)
 		Sound.play("whoosh", 0.6, 0.6)
 	end
 	if now(t, was, FLARE + 0.14) then
-		Sound.play("roar", 1.1)
+		Sound.voice(c.rig.id, "effort")
 		Fx.burst(rig:node("Jaw") * CF(0, 0, -2 * K), 16, { color = FIRE, color2 = GOLD, size = 4, life = 0.5, speed = 46, spread = 35 })
 	end
 end
@@ -247,7 +247,7 @@ function scene.land(c: any)
 	dust(at, 30, 8, 46)
 	Fx.burst(at, 18, { color = FIRE, color2 = GOLD, size = 3, life = 0.8, speed = 44, spread = 90, gravity = 40 })
 	Sound.play("smash", 0.7)
-	Sound.play("roar")
+	Sound.voice(c.rig.id, "roar")
 	c.rig.anim.hit = -9
 end
 

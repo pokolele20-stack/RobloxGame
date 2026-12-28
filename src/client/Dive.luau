@@ -489,7 +489,7 @@ function Dive.update(real: number): boolean
 	-- Разовое: толчок ногами, крик, удар, бросок, падение.
 	local once = Kit.once
 	if once(c, "loom", 0.2 - HIT) then
-		Sound.play("roar", 0.9)
+		Sound.voice(rig.id, "roar")
 	end
 	if once(c, "up", 0.1 - HIT) then
 		Sound.play("snow_out", 1.1, 0.8)
@@ -498,7 +498,7 @@ function Dive.update(real: number): boolean
 		Man.puff(from.Position - V3(0, 2.5, 0), 1.4)
 		Fx.shake(1.6)
 		Sound.play("jump", 0.75)
-		Sound.play("bo_growl", 1.12, 1.3) -- его боевой клич
+		Sound.voice("pal", "effort") -- его боевой клич
 	end
 	if once(c, "hit", 0) then
 		Fx.burst(CFrame.new(root.Position), 34, { color = Color3.new(1, 1, 1), size = 3.2 * c.K, life = 0.6, speed = 46, smoke = true })

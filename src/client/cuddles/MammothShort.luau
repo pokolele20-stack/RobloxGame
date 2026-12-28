@@ -82,7 +82,7 @@ local HUGS: Cuddle.Way = {
 		end
 	end,
 	cues = {
-		{ 1.55, function() Sound.play("jump", 1.2, 0.4) end }, { 2.0, function() Sound.play("bo_growl", 1.5, 0.25) end },
+		{ 1.55, function() Sound.play("jump", 1.2, 0.4) end }, { 2.0, function() Sound.voice("frost_mammoth", "call", nil, 0.25) end },
 		{ 3.18, function(c: Cuddle.Scene) Fx.burst(c.base * CF(0, 0.3, -9.8), 7, { color = WHITE, size = 1.1, life = 0.5, speed = 10, smoke = true, gravity = 18, spread = 75 }) Sound.play("land", 1.4, 0.35) end },
 	},
 }
@@ -130,7 +130,7 @@ local SHOWER: Cuddle.Way = {
 	cues = {
 		{ 0.9, function(c: Cuddle.Scene) Fx.burst(c.base * CF(0, 0.4, -9.3), 6, { color = WHITE, size = 0.8, life = 0.4, speed = 5, smoke = true, spread = 60 }) Sound.play("steam", 1.6, 0.3) end },
 		{ 2.72, function(c: Cuddle.Scene) Fx.burst(CF(Cuddle.where(c, { 0, "h", 0, 0.6, 0 })), 12, { color = WHITE, color2 = ICE, size = 1.1, life = 0.6, speed = 9, smoke = true, gravity = 20, spread = 70 }) Sound.play("snow_hit", 1.2, 0.5) end }, -- шапка снега на голову
-		{ 3.55, function() Sound.play("bo_breath", 1.4, 0.25) end },
+		{ 3.55, function() Sound.voice("frost_mammoth", "puff", nil, 0.25) end },
 	},
 }
 for i = 0, 5 do -- фонтан из хобота толчками, снег падает на обоих
@@ -143,7 +143,7 @@ for i = 0, 5 do -- фонтан из хобота толчками, снег п�
 		Fx.burst(fall, 14, { color = WHITE, color2 = ICE, size = 0.7, life = 1.1, speed = 8, gravity = 16, spread = 40 })
 		Fx.burst(fall, 5, { color = WHITE, color2 = ICE, size = 1.8, life = 0.9, speed = 7, smoke = true, gravity = 14, spread = 40 })
 		if i == 0 then
-			Sound.play("roar", 1.55, 0.5)
+			Sound.voice("frost_mammoth", "big", nil, 0.5)
 		elseif i % 2 == 0 then
 			Sound.play("snow_hit", 1.3, 0.3)
 		end

@@ -51,12 +51,12 @@ local DUST: Cuddle.Way = {
 		v.man.nod += V3(0, 0, 0.12 * hill(t, 1.5, 1.6, 1.85, 1.95) * sin(t * 24))
 	end,
 	cues = {
-		{ 1.0, function() Sound.play("bo_fly", 2, 0.3) end }, { 1.9, function() Sound.play("bo_breath", 1.7, 0.3) end }, { 2.28, function() Sound.play("bo_breath", 1.9, 0.35) end },
+		{ 1.0, function() Sound.play("bo_fly", 2, 0.3) end }, { 1.9, function() Sound.voice("moon_moth", "puff", nil, 0.3) end }, { 2.28, function() Sound.voice("moon_moth", "puff", nil, 0.35) end },
 		{ CHOO, function(c: Cuddle.Scene)
 			Fx.shake(0.25)
 			Fx.burst(c.base * CF(0, 4.7, Z + 0.9) * CFrame.Angles(pi / 2, 0, 0), 16, { color = Color3.new(1, 1, 1), color2 = kit.LILAC, size = 1.5, life = 0.5, speed = 26, spread = 22, smoke = true, gravity = 3 })
 			kit.dust(c, (c.base * CF(0, 5, Z + 2)).Position, 18, 16)
-			Sound.play("sneeze", 1.2, 0.6)
+			Sound.voice("moon_moth", "puff", nil, 0.6)
 		end }, { CHOO + 0.15, function() Sound.play("bo_fly", 1.1, 0.45) end }, { 3.6, function() Sound.play("step", 1.8, 0.25) end },
 		{ WIPE + 0.05, function() Sound.play("step", 2, 0.25) end }, { 4.9, function() Sound.play("near", 2.3, 0.25) end },
 	},
@@ -112,8 +112,8 @@ local WHO: Cuddle.Way = {
 	end,
 	cues = {
 		{ BOO, function(c: Cuddle.Scene) Fx.shake(0.2) kit.dust(c, Cuddle.on(c, "Head", V3(0, 3.4, -1.5)), 22, 18) Sound.play("bo_fly", 1, 0.55) end }, { BOO + 0.05, function() Sound.play("boing", 1.3, 0.35) end },
-		{ SIT, function(c: Cuddle.Scene) Kit.snow(c, 0, G - 2.9, 12, 1.3, 11) Sound.play("snow_hit", 1, 0.5) end }, { 2.3, function() Sound.play("bo_hum", 2.2, 0.25) end }, { 3.5, function() Sound.play("bo_hum", 2.1, 0.3) end },
-		{ REPLY, function(c: Cuddle.Scene) kit.dust(c, Cuddle.on(c, "Head", V3(0, 3.4, -1.5)), 12, 14) Sound.play("near", 2, 0.4) end }, { REPLY + 0.06, function() Sound.play("bo_fly", 1.6, 0.4) end }, { 5.3, function() Sound.play("bo_hum", 2.2, 0.3) end },
+		{ SIT, function(c: Cuddle.Scene) Kit.snow(c, 0, G - 2.9, 12, 1.3, 11) Sound.play("snow_hit", 1, 0.5) end }, { 2.3, function() Sound.voice("moon_moth", "soft", nil, 0.25) end }, { 3.5, function() Sound.voice("moon_moth", "soft", nil, 0.3) end },
+		{ REPLY, function(c: Cuddle.Scene) kit.dust(c, Cuddle.on(c, "Head", V3(0, 3.4, -1.5)), 12, 14) Sound.play("near", 2, 0.4) end }, { REPLY + 0.06, function() Sound.play("bo_fly", 1.6, 0.4) end }, { 5.3, function() Sound.voice("moon_moth", "soft", nil, 0.3) end },
 	},
 }
 for i = 0, 2 do

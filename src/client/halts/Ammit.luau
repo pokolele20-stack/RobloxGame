@@ -499,7 +499,7 @@ return function(T: any): any
 			end)
 		end
 		if now(0.12) then
-			Sound.play("roar", 0.9)
+			Sound.voice("dune_ammit", "effort")
 			Fx.burst(T.lay(h, 0, 0.8, mid + 2 * K), 14, { color = sand, color2 = h.ground, size = 4.5, life = 0.5, speed = 36, spread = 70, smoke = true })
 		elseif now(TOUCH) then
 			Sound.play("smash", 0.75)
@@ -549,7 +549,7 @@ return function(T: any): any
 			elseif now(STOP + 1.66) then
 				Sound.play("click", 0.8)
 			elseif now(STOP + 1.86) then
-				Sound.play("roar", 1)
+				Sound.voice("dune_ammit", "roar")
 			end
 		elseif h.take == 1 and now(STOP + 0.85) then
 			Sound.play("snow_shake", 0.7)

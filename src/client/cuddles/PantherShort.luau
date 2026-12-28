@@ -63,7 +63,7 @@ local FREEZE: Cuddle.Way = {
 	end,
 	cues = {
 		{ 1.66, function() Sound.play("click", 0.9, 0.3) end }, { 3.08, function() Sound.play("click", 0.7, 0.3) end }, { 3.4, function(c: Cuddle.Scene) Kit.puff(c, "Head", V3(0, 6.2, -6), V3(0, 5, -20), 5, 0.6, 9) Sound.play("splat", 1.3, 0.3) end },
-		{ 3.74, function(c: Cuddle.Scene) Kit.snow(c, 0, Z - 1.8, 12, 1.4, 12) Sound.play("land", 1.1, 0.4) end }, { 4.0, function() Sound.play("bo_growl", 0.7, 0.3) end },
+		{ 3.74, function(c: Cuddle.Scene) Kit.snow(c, 0, Z - 1.8, 12, 1.4, 12) Sound.play("land", 1.1, 0.4) end }, { 4.0, function() Sound.voice("night_panther", "call", nil, 0.3) end },
 	},
 }
 Kit.ears(FREEZE.bones, "EarL", "EarR", { { 0, 0, 0, 0 }, { 0.9, 0, 0.3, -0.4 }, { 1.7, 0, 0, 0 }, { 1.95, 0, 0.4, 0, 0.1 }, { 2.3, 0, 0.3, -0.4 }, { 3.0, 0, 0, 0.2 }, { 3.7, 0, 0.2, 0 }, { 5, 0, 0, 0 } })
@@ -120,7 +120,7 @@ local TAIL: Cuddle.Way = {
 	end,
 	cues = {
 		{ 1.62, function() Sound.play("near", 1.5, 0.25) end }, { 2.12, function() Sound.play("near", 1.7, 0.25) end }, { 2.66, function(c: Cuddle.Scene) Kit.snow(c, 0.3, PZ, 6, 1, 9) Sound.play("jump", 1.1, 0.4) end }, { 3.06, function() Sound.play("boing", 0.9, 0.5) end },
-		{ 3.62, function(c: Cuddle.Scene) Kit.snow(c, 0, PZ - 3.8, 16, 1.7, 14) Fx.shake(0.3) Sound.play("land", 1, 0.5) end }, { 4.2, function() Sound.play("bo_growl", 0.7, 0.3) end },
+		{ 3.62, function(c: Cuddle.Scene) Kit.snow(c, 0, PZ - 3.8, 16, 1.7, 14) Fx.shake(0.3) Sound.play("land", 1, 0.5) end }, { 4.2, function() Sound.voice("night_panther", "call", nil, 0.3) end },
 	},
 }
 local tail = TAIL.bones :: any

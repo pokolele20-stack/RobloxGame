@@ -183,7 +183,7 @@ E.snow_markhor = { time = 3.35, hero = { turn = 0.22, high = 0.2, look = 0.38, s
 	local hit = e:act_("rear", 0.66, 0.98, 1.05, -1)
 	local rise = hit + 0.2 -- земля отвечает не сразу
 	e:cue(0.86, function()
-		Sound.play("roar", 1.9, 0.5)
+		Sound.voice(e.rig.id, "call", nil, 0.5)
 	end)
 	-- Скала и два зубца рядом: выстреливают из-под снега, а не выезжают.
 	local tallRock = h * 1.02
@@ -216,7 +216,7 @@ E.snow_markhor = { time = 3.35, hero = { turn = 0.22, high = 0.2, look = 0.38, s
 	end)
 	e:act_("roar", 2.5, 0.85, 0.5, -1)
 	e:cue(2.76, function()
-		Sound.play("roar", 1.7, 0.6)
+		Sound.voice(e.rig.id, "puff", nil, 0.6)
 		e:gust(V3(rx, 0, rz), 0.35)
 	end)
 	return function(t: number, dt: number): ...any
@@ -313,7 +313,7 @@ E.frost_narwhal = { time = 3.72, hero = { turn = 0.42, high = 0.2, look = 0.54, 
 		e:flash(c("DDF4FF"))
 	end)
 	e:cue(2.14, function()
-		Sound.play("roar", 1.5, 0.7)
+		Sound.voice(e.rig.id, "call", nil, 0.7)
 	end)
 	e:pose({ { 0, { jaw = -0.4 } }, { 0.6, {} }, { 1.86, {} }, { 2.14, { jaw = -0.8, tail = -0.5, spread = 1 } }, { 2.64, { tail = 0.6, jaw = -0.3 } }, { 3.14, { tail = -0.2, whip = 0.3 } }, { 3.56, { neck = 0.1 } }, { 4.6, {} } })
 	e:act_("whip", 0.3, 0.6, 0.8, 1)
@@ -429,7 +429,7 @@ E.frost_mammoth = { time = 4.75, hero = { turn = -0.5, high = 0.09, look = 0.36,
 	end
 	e:cue(3.32, function()
 		e:boom(1.8, "roar", 0.72)
-		Sound.play("wild", 0.8, 0.8)
+		Sound.voice(e.rig.id, "call", nil, 0.8)
 		e.world.want = 1
 		e:flash(pale)
 		e:gust(V3(0, 0, 0), 0.7)
@@ -706,7 +706,7 @@ E.moss_shoebill = { time = 3.3, hero = { turn = 0.28, high = 0.14, look = 0.36, 
 	end)
 	e:cue(open, function()
 		e:boom(0.8, "land", 0.8)
-		Sound.play("roar", 1.8, 0.5)
+		Sound.voice(e.rig.id, "call", nil, 0.5)
 		e:gust(V3(0, 0, 2), 0.6)
 		e:slam(V3(0, 0, 0), 0.4, "zone")
 		flurry(e, V3(0, h * 0.5, 1), "leaf", 22, 1.5, 26, c("8FE05A"), c("E9D24C"))

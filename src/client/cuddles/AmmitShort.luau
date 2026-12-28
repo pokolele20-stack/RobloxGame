@@ -65,7 +65,7 @@ local TEASE: Cuddle.Way = {
 		v.man.at += V3(0, 0.05 * hill(t, 4.2, 4.3, 5, 6) * abs(sin(t * 13)), 0)
 	end,
 	cues = {
-		{ 1.05, function(c: Cuddle.Scene) clack(c, 0.9, 0.45) end }, { 1.6, function(c: Cuddle.Scene) clack(c, 0.95, 0.45) end }, { GOT, function() Sound.play("chomp", 1.3, 0.5) end }, { 2.6, function(c: Cuddle.Scene) Kit.snow(c, 0, -9.2, 7, 1.1, 10) Sound.play("bo_growl", 1.4, 0.35) end },
+		{ 1.05, function(c: Cuddle.Scene) clack(c, 0.9, 0.45) end }, { 1.6, function(c: Cuddle.Scene) clack(c, 0.95, 0.45) end }, { GOT, function() Sound.play("chomp", 1.3, 0.5) end }, { 2.6, function(c: Cuddle.Scene) Kit.snow(c, 0, -9.2, 7, 1.1, 10) Sound.voice("dune_ammit", "call", nil, 0.35) end },
 		{ 3.05, function(c: Cuddle.Scene) Kit.snow(c, 0, -9, 7, 1.1, 10) Sound.play("snow_kick", 1.1, 0.3) end }, { LET, function() Sound.play("near", 0.8, 0.35) end }, { 3.88, function(c: Cuddle.Scene) Kit.snow(c, 0, -11.8, 13, 1.5, 13) Sound.play("land", 1.1, 0.45) end },
 	},
 }
@@ -127,7 +127,7 @@ local ROPE: Cuddle.Way = {
 		v.man.nod += V3(0.12 * sway * sin(t * 7), 0, 0.3 * sway * sin(t * 7 + 1))
 	end,
 	cues = {
-		{ 0.4, function() Sound.play("bo_growl", 1.5, 0.3) end }, { a1 + 0.1, function() Sound.play("jump", 1.2, 0.35) end }, { b1, function(c: Cuddle.Scene) Kit.snow(c, 0, JZ, 6, 1, 9) Sound.play("land", 1.4, 0.25) end }, { a2 + 0.1, function() Sound.play("jump", 1.35, 0.4) end }, { b2, function(c: Cuddle.Scene) Kit.snow(c, 0, JZ, 7, 1.1, 10) Sound.play("land", 1.4, 0.3) end },
+		{ 0.4, function() Sound.voice("dune_ammit", "call", nil, 0.3) end }, { a1 + 0.1, function() Sound.play("jump", 1.2, 0.35) end }, { b1, function(c: Cuddle.Scene) Kit.snow(c, 0, JZ, 6, 1, 9) Sound.play("land", 1.4, 0.25) end }, { a2 + 0.1, function() Sound.play("jump", 1.35, 0.4) end }, { b2, function(c: Cuddle.Scene) Kit.snow(c, 0, JZ, 7, 1.1, 10) Sound.play("land", 1.4, 0.3) end },
 		{ J[3], function(c: Cuddle.Scene) Kit.snow(c, 0, JZ, 12, 1.3, 13) Sound.play("boing", 1, 0.5) end }, { J[3] + 0.48, function(c: Cuddle.Scene) Kit.snow(c, 1, JZ - 0.5, 16, 1.7, 14) Sound.play("land", 1, 0.5) end },
 	},
 }

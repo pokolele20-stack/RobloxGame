@@ -171,10 +171,10 @@ local WAY: Cuddle.Way = {
 	end,
 	cues = {
 		{ 0.98, function(c: Cuddle.Scene) snow(c, 0, 0.5, 10, 1.5, 14) Sound.play("jump", 1.3, 0.5) end }, { 1.48, function(c: Cuddle.Scene) snow(c, 0, AWAY, 12, 1.7, 14) Sound.play("land", 1.0, 0.5) end },
-		{ 1.62, function() Sound.play("sneeze", 0.7, 0.25) end }, { 2.05, function(c: Cuddle.Scene) snow(c, 1.1, AWAY - 1.6, 6, 1.1, 9) Sound.play("land", 1.3, 0.35) end },
+		{ 1.62, function() Sound.voice("spirit_stag", "puff", nil, 0.25) end }, { 2.05, function(c: Cuddle.Scene) snow(c, 1.1, AWAY - 1.6, 6, 1.1, 9) Sound.play("land", 1.3, 0.35) end },
 		{ 2.55, function(c: Cuddle.Scene) snow(c, 0, SIT, 14, 1.7, 15) Sound.play("land", 1.0, 0.5) end },
 		{ 3.26, function() Sound.play("step", 0.8, 0.3) end }, { 3.8, function() Sound.play("step", 0.8, 0.25) end }, { 4.2, function() Sound.play("step", 0.8, 0.25) end }, { 4.6, function() Sound.play("step", 0.8, 0.25) end },
-		{ 5.0, function() Sound.play("bo_breath", 1.7, 0.25) end },
+		{ 5.0, function() Sound.voice("spirit_stag", "puff", nil, 0.25) end },
 		{ 5.7, function(c: Cuddle.Scene) bloom(c, 30, 13) Sound.play("bong", 1.9, 0.4) end }, { 5.95, function(c: Cuddle.Scene) bloom(c, 22, 9) Sound.play("bong", 2.2, 0.35) end }, { 6.25, function(c: Cuddle.Scene) bloom(c, 14, 6) Sound.play("bong", 2.6, 0.3) end },
 		{ 7.32, function(c: Cuddle.Scene) snow(c, 0, NEAR, 9, 1.5, 13) Sound.play("jump", 1.2, 0.45) end }, { 7.7, function(c: Cuddle.Scene) snow(c, 2, NEAR + 1, 10, 1.6, 14) Sound.play("land", 1.0, 0.4) end },
 		{ 8.22, function(c: Cuddle.Scene) snow(c, -2, NEAR + 1, 10, 1.6, 14) Sound.play("land", 1.05, 0.4) end }, { 8.6, function(c: Cuddle.Scene) bloom(c, 12, 14) Sound.play("bong", 2.0, 0.35) end },

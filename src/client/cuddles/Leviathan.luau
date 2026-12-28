@@ -232,12 +232,12 @@ local WAY: Cuddle.Way = {
 		end
 	end,
 	cues = {
-		{ BOOP + 0.05, function() Sound.play("bo_hum", 0.7, 0.5) end }, { BOOP + 0.4, function() Sound.play("bo_hum", 1.5, 0.3) end }, { HOP, function(c: Cuddle.Scene) Kit.snow(c, 0, Z, 10, 1.2, 10) Sound.play("jump", 1.2, 0.4) end },
-		{ 2.75, function() Sound.play("step", 1.2, 0.35) end }, { 3.0, function() Sound.play("step", 1.3, 0.35) end }, { 3.25, function() Sound.play("step", 1.4, 0.35) end }, { TOP + 0.2, function() Sound.play("bo_breath", 0.7, 0.45) end },
+		{ BOOP + 0.05, function() Sound.voice("astral_leviathan", "soft", nil, 0.5) end }, { BOOP + 0.4, function() Sound.voice("astral_leviathan", "soft", nil, 0.3) end }, { HOP, function(c: Cuddle.Scene) Kit.snow(c, 0, Z, 10, 1.2, 10) Sound.play("jump", 1.2, 0.4) end },
+		{ 2.75, function() Sound.play("step", 1.2, 0.35) end }, { 3.0, function() Sound.play("step", 1.3, 0.35) end }, { 3.25, function() Sound.play("step", 1.4, 0.35) end }, { TOP + 0.2, function() Sound.voice("astral_leviathan", "puff", nil, 0.45) end },
 		{ BLOW, function(c: Cuddle.Scene) Fx.shake(0.4) stars(Cuddle.on(c, "Head", HOLE), 34, 24) Sound.play("steam", 1.2, 0.55) Sound.play("win", 1.3, 0.35) end }, { 4.6, function() Sound.play("near", 1.5, 0.35) end },
 		{ 5.9, function(c: Cuddle.Scene) stars(Cuddle.where(c, { 0, "r", 0.5, 1.8, -0.3 } :: any), 10, 8) Sound.play("coin", 1.6, 0.4) end }, { OUT, function() Sound.play("steam", 0.7, 0.35) end },
 		{ LANDED, function(c: Cuddle.Scene) stars(Cuddle.on(c, "Head", HOLE), 8, 8) Sound.play("splat", 1.1, 0.4) end }, { SLIDE, function() Sound.play("bo_fall", 1.6, 0.4) end }, { OFF, function(c: Cuddle.Scene) Kit.snow(c, 0, -15.4, 18, 1.5, 13) Sound.play("snow_hit", 1.1, 0.45) end },
-		{ GIFT + 0.45, function(c: Cuddle.Scene) stars(Cuddle.on(c, "Jaw", NOSE), 22, 13) Sound.play("near", 2.2, 0.45) end }, { 9.4, function() Sound.play("bo_hum", 0.9, 0.45) end },
+		{ GIFT + 0.45, function(c: Cuddle.Scene) stars(Cuddle.on(c, "Jaw", NOSE), 22, 13) Sound.play("near", 2.2, 0.45) end }, { 9.4, function() Sound.voice("astral_leviathan", "soft", nil, 0.45) end },
 	},
 }
 local kit: any = WAY

@@ -484,7 +484,7 @@ local look: Giants.Look = {
 			Fx.shake(1.2)
 		end },
 		{ at = -2.4, act = function()
-			Sound.play("wild", 0.85, 0.7)
+			Sound.voice("giant_octopus", "effort", nil, 0.7)
 		end },
 		{ at = -0.8, act = function()
 			Sound.play("boost", 0.7, 0.9)
@@ -497,7 +497,7 @@ local look: Giants.Look = {
 			Sound.play("jump", 0.55, 1.1)
 		end },
 		{ at = 2.2, act = function(g: G)
-			Sound.play(if g.hit then "tame" else "feed", if g.hit then 0.9 else 0.6, 0.8)
+			Sound.voice("giant_octopus", if g.hit then "win" else "pain", nil, 0.8)
 		end },
 	},
 }

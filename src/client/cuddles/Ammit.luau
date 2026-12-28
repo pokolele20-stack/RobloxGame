@@ -110,10 +110,10 @@ local WAY: Cuddle.Way = {
 		v.add("Tail2", 0, 0.3 * wag * sin(t * 12 - 1.2), 0)
 	end,
 	cues = {
-		{ 0.8, function() Sound.play("bo_growl", 1.1, 0.5) end }, { 1.36, function(c: Cuddle.Scene) clack(c, 0.7, 0.5) end }, { 1.6, function() Sound.play("bo_growl", 1, 0.5) end }, { 2.03, function(c: Cuddle.Scene) clack(c, 0.6, 0.65) end },
-		{ 2.38, function(c: Cuddle.Scene) Kit.puff(c, "Jaw", V3(0, 5.2, -5), V3(0, 4, -18), 10, 1.1, 14, 40) Sound.play("roar", 1.4, 0.4) end }, { BOOP, function() Sound.play("boing", 1.7, 0.45) end }, { BOOP + 0.08, function() Sound.play("chomp", 0.8, 0.35) end },
-		{ 3.05, function(c: Cuddle.Scene) Kit.puff(c, "Head", V3(0, 5.8, -5.3), V3(0, 2, -14), 8, 0.8, 12) Sound.play("sneeze", 1.1, 0.4) end }, { 3.22, function() Sound.play("oops", 1.2, 0.35) end }, { 4.8, function() Sound.play("coin", 1.1, 0.35) end }, { 5.6, function() Sound.play("bo_breath", 0.9, 0.35) end },
-		{ IN + 0.05, function() Sound.play("win", 1.3, 0.25) end }, { IN + 0.55, function() Sound.play("hic", 0.7, 0.3) end }, { OUT, function() Sound.play("bo_breath", 1.3, 0.25) end },
+		{ 0.8, function() Sound.voice("dune_ammit", "call", nil, 0.5) end }, { 1.36, function(c: Cuddle.Scene) clack(c, 0.7, 0.5) end }, { 1.6, function() Sound.voice("dune_ammit", "call", nil, 0.5) end }, { 2.03, function(c: Cuddle.Scene) clack(c, 0.6, 0.65) end },
+		{ 2.38, function(c: Cuddle.Scene) Kit.puff(c, "Jaw", V3(0, 5.2, -5), V3(0, 4, -18), 10, 1.1, 14, 40) Sound.voice("dune_ammit", "big", nil, 0.4) end }, { BOOP, function() Sound.play("boing", 1.7, 0.45) end }, { BOOP + 0.08, function() Sound.play("chomp", 0.8, 0.35) end },
+		{ 3.05, function(c: Cuddle.Scene) Kit.puff(c, "Head", V3(0, 5.8, -5.3), V3(0, 2, -14), 8, 0.8, 12) Sound.voice("dune_ammit", "puff", nil, 0.4) end }, { 3.22, function() Sound.play("oops", 1.2, 0.35) end }, { 4.8, function() Sound.play("coin", 1.1, 0.35) end }, { 5.6, function() Sound.voice("dune_ammit", "puff", nil, 0.35) end },
+		{ IN + 0.05, function() Sound.play("win", 1.3, 0.25) end }, { IN + 0.55, function() Sound.voice("dune_ammit", "call", nil, 0.3) end }, { OUT, function() Sound.voice("dune_ammit", "puff", nil, 0.25) end },
 		{ SHUT, function(c: Cuddle.Scene) clack(c, 0.9, 0.55) end }, { 7.95, function(c: Cuddle.Scene) Kit.snow(c, 0, -10.7, 12, 1.4, 12) Sound.play("land", 1.1, 0.4) end }, { 9.1, function() Sound.play("coin", 1.3, 0.3) end },
 	},
 }

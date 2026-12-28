@@ -60,8 +60,8 @@ local ATTENTION: Cuddle.Way = {
 		v.body += V3(0.04 * hill(t, BOOM + 0.45, BOOM + 0.5, 3.9, 4.05) * sin(t * 50), 0, 0)
 	end,
 	cues = {
-		{ BELLY, function() Sound.play("click", 0.9, 0.4) end }, { BELLY + 0.05, function() Sound.play("hic", 1.5, 0.2) end }, { CHIN, function() Sound.play("click", 1.2, 0.4) end },
-		{ BOOM - 0.15, function() Sound.play("bo_breath", 1.6, 0.3) end }, { BOOM + 0.02, function(c: Cuddle.Scene) Fx.shake(0.25) Kit.puff(c, "Head", V3(0, 6.2, -2), V3(0, 6, 9), 14, 1.4, 17, 40) Sound.play("sneeze", 1.2, 0.55) end },
+		{ BELLY, function() Sound.play("click", 0.9, 0.4) end }, { BELLY + 0.05, function() Sound.voice("dune_secretary", "call", nil, 0.2) end }, { CHIN, function() Sound.play("click", 1.2, 0.4) end },
+		{ BOOM - 0.15, function() Sound.voice("dune_secretary", "puff", nil, 0.3) end }, { BOOM + 0.02, function(c: Cuddle.Scene) Fx.shake(0.25) Kit.puff(c, "Head", V3(0, 6.2, -2), V3(0, 6, 9), 14, 1.4, 17, 40) Sound.voice("dune_secretary", "puff", nil, 0.55) end },
 		{ BOOM + 0.27, function(c: Cuddle.Scene) Kit.snow(c, 0.5, 1.2, 6, 1, 9) end }, { BOOM + 0.46, function(c: Cuddle.Scene) Kit.snow(c, -0.5, 1.2, 6, 1, 9) Sound.play("oops", 1.1, 0.3) end }, { 4.62, function() Sound.play("click", 0.8, 0.4) end },
 	},
 }
@@ -120,7 +120,7 @@ local BALANCE: Cuddle.Way = {
 	cues = {
 		{ UP, function() Sound.play("click", 1.3, 0.3) end }, { 1.9, function() Sound.play("creak", 1.6, 0.2) end }, { 2.4, function() Sound.play("creak", 1.8, 0.25) end }, { PEEK + 0.06, function() Sound.play("near", 1.5, 0.3) end },
 		{ POKE, function() Sound.play("boing", 1.6, 0.4) end }, { POKE + 0.1, function() Sound.play("oops", 1.3, 0.35) end }, { FLOP, function(c: Cuddle.Scene) Kit.snow(c, X - 1.7, -1.9, 16, 1.6, 14) Fx.shake(0.1) Sound.play("snow_hit", 1.1, 0.5) end },
-		{ FLOP + 0.28, function(c: Cuddle.Scene) Kit.snow(c, 0.5, -0.4, 6, 1, 9) Sound.play("land", 1.3, 0.35) end }, { FLOP + 0.6, function() Sound.play("bo_growl", 1.8, 0.3) end },
+		{ FLOP + 0.28, function(c: Cuddle.Scene) Kit.snow(c, 0.5, -0.4, 6, 1, 9) Sound.play("land", 1.3, 0.35) end }, { FLOP + 0.6, function() Sound.voice("dune_secretary", "call", nil, 0.3) end },
 	},
 }
 kit.wing(BALANCE.bones, "R", { { 0, FOLD }, { 7, FOLD } })

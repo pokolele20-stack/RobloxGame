@@ -426,7 +426,7 @@ function Film.step(f: Film, dt: number, party: any): number
 		Man.puff(Film.at(f, PLACE + V3(0, 0.2, 0)).Position, 0.6)
 	end
 	if once(f, "wind", f.kick - 0.5) then
-		Sound.play("roar", 1.35, 0.5)
+		Sound.voice((Guard.rig :: Rig.Rig).id, "effort", nil, 0.6)
 	end
 	if once(f, "kick", f.kick) then
 		f.spray = 0

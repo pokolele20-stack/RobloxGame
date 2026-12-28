@@ -138,7 +138,7 @@ local WAY: Cuddle.Way = {
 		{ LATCH, function(c: Cuddle.Scene) dust(c, (c.base * CF(0, 5.4, Z)).Position, 12, 9) Sound.play("step", 1.7, 0.4) end }, { 3.48, function(c: Cuddle.Scene) dust(c, (c.base * CF(0, 4.6, Z + 0.8)).Position, 14, 12) Sound.play("near", 2.2, 0.4) end },
 		{ LIFT, function(c: Cuddle.Scene) Kit.snow(c, 0, Z, 14, 1.4, 13) Sound.play("jump", 1.2, 0.45) end }, { LIFT + 0.1, function() Sound.play("bo_fly", 1.3, 0.45) end }, { 5.6, function() Sound.play("bo_fly", 1.4, 0.35) end }, { 6.4, function() Sound.play("bo_fly", 1.5, 0.3) end },
 		{ DOWN + 0.02, function(c: Cuddle.Scene) Kit.snow(c, 0, Z, 10, 1.2, 10) Sound.play("snow_hit", 1.2, 0.45) end },
-		{ PEEK + 0.15, function(c: Cuddle.Scene) dust(c, (c.base * CF(0, 6.4, Z)).Position, 6, 6) Sound.play("near", 2.5, 0.3) end }, { 8.8, function() Sound.play("bo_hum", 2.1, 0.25) end },
+		{ PEEK + 0.15, function(c: Cuddle.Scene) dust(c, (c.base * CF(0, 6.4, Z)).Position, 6, 6) Sound.play("near", 2.5, 0.3) end }, { 8.8, function() Sound.voice("moon_moth", "soft", nil, 0.25) end },
 	},
 }
 local kit: any = WAY

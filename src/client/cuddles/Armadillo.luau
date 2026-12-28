@@ -131,9 +131,9 @@ local WAY: Cuddle.Way = {
 		v.man.chest += V3(0.04 * calm * sin(t * 2.4), 0, 0.05 * calm * sin(t * 3.4))
 	end,
 	cues = {
-		{ 0.45, function() Sound.play("hic", 1.3, 0.35) end }, { DIVE, function(c: Cuddle.Scene) Kit.snow(c, 0, -4, 22, 1.7, 16) Sound.play("snow_hit", 1, 0.5) end }, { KNOCK, function() Sound.play("bong", 1.5, 0.35) end }, { KNOCK + 0.24, function() Sound.play("bong", 1.7, 0.35) end },
+		{ 0.45, function() Sound.voice("shroom_armadillo", "call", nil, 0.35) end }, { DIVE, function(c: Cuddle.Scene) Kit.snow(c, 0, -4, 22, 1.7, 16) Sound.play("snow_hit", 1, 0.5) end }, { KNOCK, function() Sound.play("bong", 1.5, 0.35) end }, { KNOCK + 0.24, function() Sound.play("bong", 1.7, 0.35) end },
 		{ HARD, function(c: Cuddle.Scene) spores(c, 9, 7) Sound.play("bong", 1.1, 0.55) end }, { 2.45, function(c: Cuddle.Scene) spores(c, 6, 4) Sound.play("steam", 1.5, 0.2) end }, { 2.75, function(c: Cuddle.Scene) Fx.burst(c.base * CF(0, 5.6, Z), 8, { color = SPORE, color2 = MIST, size = 0.6, life = 0.7, speed = 3, gravity = 4, spread = 80, glow = 0.8 }) end },
-		{ ACHOO - 0.02, function() Sound.play("sneeze", 1.2, 0.6) end }, { ACHOO + 0.04, function(c: Cuddle.Scene) Kit.snow(c, 0, -5, 26, 2, 20) spores(c, 6, 9) Fx.shake(0.3) Sound.play("howl", 1.9, 0.25) Sound.play("boing", 0.9, 0.5) end },
+		{ ACHOO - 0.02, function() Sound.voice("shroom_armadillo", "puff", nil, 0.6) end }, { ACHOO + 0.04, function(c: Cuddle.Scene) Kit.snow(c, 0, -5, 26, 2, 20) spores(c, 6, 9) Fx.shake(0.3) Sound.voice("shroom_armadillo", "big", nil, 0.25) Sound.play("boing", 0.9, 0.5) end },
 	},
 }
 local man: any = WAY.man

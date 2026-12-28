@@ -151,9 +151,12 @@ function Show.wave(e: any, at: number, color: Color3, r: number, from: Vector3?)
 	end)
 end
 
-function Show.boom(_e: any, power: number, sound: string?, pitch: number?)
+function Show.boom(e: any, power: number, sound: string?, pitch: number?)
 	Fx.shake(power)
-	if sound then
+	if (sound == "roar" or sound == "wild") and e.rig then -- зверь кричит своим голосом
+		e.cried = e.t
+		Sound.voice(e.rig.id, if sound == "roar" then "big" else "call")
+	elseif sound then
 		Sound.play(sound, pitch)
 	end
 end
@@ -624,6 +627,12 @@ function Show.step(e: any, dt: number)
 			local yaw = e.yawTo
 			at = CFrame.new(V3(-math.cos(yaw), 0, -math.sin(yaw)) * e.fit[1] * e.unit * soft((t - e.time + 0.8) / 0.8)) * at
 			e.here = at.Position
+			if t >= e.time and not e.said then -- встал и подал голос
+				e.said = true
+				if t - (e.cried or -9) > 1.5 then
+					Sound.voice(e.rig.id, "big")
+				end
+			end
 			if t > e.time + (if mood == "roar" then 2 else 1.4) then
 				mood = "idle"
 			end

@@ -1014,7 +1014,7 @@ function Fling.update(dt: number): boolean
 		on.party.dipV += 9
 		Fx.shake(1.2)
 		Sound.play("jump", 0.75)
-		Sound.play("bo_growl", 1.12, 1.2)
+		Sound.voice("pal", "effort")
 	end
 	if rig == Guard.rig then
 		if way.hold and t > OFF then
@@ -1100,7 +1100,7 @@ function Fling.update(dt: number): boolean
 		if not way.hold and once("slap", hit + SLAP) then
 			Fx.burst(CFrame.new(head() * (face.eye * (rig.height / 30))), 9, { color = Color3.new(1, 1, 1), size = 1, life = 0.35, speed = 20, smoke = true })
 			Sound.play("snow_hit", 1.3, loud(1))
-			Sound.play("roar", 1.45, 0.9)
+			Sound.voice(rig.id, "pain", nil, 0.9)
 		end
 		if t >= hit + way.fall then
 			if way.act then

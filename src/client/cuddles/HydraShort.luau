@@ -62,13 +62,13 @@ local WHO: Cuddle.Way = {
 		v.man.nod += V3(0.15 * dizzy * sin(t * 6.2), 0.3 * dizzy * cos(t * 6.2), 0)
 	end,
 	cues = {
-		{ 1.1, function() Sound.play("bo_breath", 1.4, 0.3) end },
+		{ 1.1, function() Sound.voice("toxic_hydra", "puff", nil, 0.3) end },
 		{ BONK, function(c: Cuddle.Scene)
 			Fx.shake(0.3)
 			Fx.burst(c.base * CF(0, 5.4, -6.8), 14, { color = Color3.fromHex("FFE27A"), color2 = kit.BILE, size = 1.3, life = 0.5, speed = 13, spread = 180, glow = 1 })
 			Sound.play("bong", 1.1, 0.55)
-		end }, { BONK + 0.08, function() Sound.play("smash", 1.5, 0.25) end }, { 2.2, function() Sound.play("bo_hum", 1.5, 0.3) end }, { 3.0, function() Sound.play("bo_hum", 1.2, 0.3) end },
-		{ FLOP + 0.15, function(c: Cuddle.Scene) for _, x in { -3, 0, 3 } do Kit.snow(c, x, -6.4, 7, 1.2, 9) end Sound.play("snow_hit", 0.9, 0.5) end }, { 4.7, function() Sound.play("bo_growl", 1.6, 0.2) end },
+		end }, { BONK + 0.08, function() Sound.play("smash", 1.5, 0.25) end }, { 2.2, function() Sound.voice("toxic_hydra", "soft", nil, 0.3) end }, { 3.0, function() Sound.voice("toxic_hydra", "soft", nil, 0.3) end },
+		{ FLOP + 0.15, function(c: Cuddle.Scene) for _, x in { -3, 0, 3 } do Kit.snow(c, x, -6.4, 7, 1.2, 9) end Sound.play("snow_hit", 0.9, 0.5) end }, { 4.7, function() Sound.voice("toxic_hydra", "call", nil, 0.2) end },
 	},
 }
 neck(WHO.bones, "BL", { { 0, "rest" }, { 0.6, "look" }, { 1.2, "back" }, { 1.36, "back" }, { BONK, "bonk" }, { BONK + 0.16, "back", V3(0.3, 0, -0.3) }, { 2.0, "look" }, { FLOP - 0.2, "back" }, { FLOP + 0.15, "slump" }, { 7, "slump" } })
@@ -120,9 +120,9 @@ local CHOIR: Cuddle.Way = {
 		v.hands.R, v.hands.L = V3(0.04 * all * sin(t * 30), 0.1 * all * sin(t * 4.2), 0), V3(0.04 * all * sin(t * 30), 0.1 * all * sin(t * 4.2 + 1), 0)
 	end,
 	cues = {
-		{ 1.0, function() Sound.play("click", 1.3, 0.35) end }, { 1.15, function() Sound.play("click", 1.3, 0.35) end }, { ONE, function() Sound.play("bo_hum", 1.5, 0.45) end }, { TWO, function() Sound.play("bo_hum", 1.9, 0.45) end },
-		{ ALL, function(c: Cuddle.Scene) Fx.shake(0.12) Kit.snow(c, 0, -5, 10, 1.3, 11) Sound.play("bo_hum", 0.95, 0.6) end }, { ALL + 0.04, function() Sound.play("bo_hum", 1.42, 0.45) end }, { ALL + 0.08, function() Sound.play("bo_hum", 1.9, 0.4) end },
-		{ CUT + 0.05, function() Sound.play("tame", 1.2, 0.35) end }, { 4.75, function() Sound.play("bo_breath", 1.5, 0.2) end },
+		{ 1.0, function() Sound.play("click", 1.3, 0.35) end }, { 1.15, function() Sound.play("click", 1.3, 0.35) end }, { ONE, function() Sound.voice("toxic_hydra", "soft", nil, 0.45) end }, { TWO, function() Sound.voice("toxic_hydra", "soft", nil, 0.45) end },
+		{ ALL, function(c: Cuddle.Scene) Fx.shake(0.12) Kit.snow(c, 0, -5, 10, 1.3, 11) Sound.voice("toxic_hydra", "soft", nil, 0.6) end }, { ALL + 0.04, function() Sound.voice("toxic_hydra", "soft", nil, 0.45) end }, { ALL + 0.08, function() Sound.voice("toxic_hydra", "soft", nil, 0.4) end },
+		{ CUT + 0.05, function() Sound.voice("toxic_hydra", "soft", nil, 0.35) end }, { 4.75, function() Sound.voice("toxic_hydra", "puff", nil, 0.2) end },
 	},
 }
 neck(CHOIR.bones, "BL", { { 0, "rest" }, { 0.7, "look" }, { ONE - 0.15, "look", V3(-0.1, 0, 0) }, { ONE + 0.08, "sing" }, { 2.0, "sing" }, { 2.4, "look" }, { ALL - 0.15, "look", V3(-0.3, 0, 0) }, { ALL + 0.12, "sing" }, { CUT, "sing", V3(0.1, 0, 0) }, { CUT + 0.15, "rest" }, { 4.78, "near", V3(-0.5, 0, 0) }, { 5.25, "look" }, { 7, "look", V3(0, 0, 0.15) } })

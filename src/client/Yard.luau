@@ -95,6 +95,15 @@ local function hear(at: Vector3, name: string, pitch: number, loud: number)
 		Sound.play(name, pitch, loud * (1 - far / 75))
 	end
 end
+-- Голос питомца: каждый раз в 20–60 с, во всём лагере не чаще раза в 6–10 с, поэтому хором они не кричат.
+local quiet, calm = setmetatable({}, { __mode = "k" }) :: { [any]: number }, 0
+local function say(pet: Life.Pet, event: string, loud: number)
+	local now = os.clock()
+	if now >= calm and now >= (quiet[pet] or 0) and (Env.camera().CFrame.Position - pet.at.Position).Magnitude < 70 then
+		calm, quiet[pet] = now + 6 + 4 * math.random(), now + 20 + 40 * math.random()
+		Sound.voice(pet.s, event, pet.at.Position, loud, 75)
+	end
+end
 local PUFF: Make.Burst = { color = Color3.new(1, 1, 1), color2 = c("E3F0FF"), size = 1.1, life = 0.6, speed = 11, smoke = true, spread = 70, gravity = 14 }
 local function puff(at: CFrame, k: number)
 	local o = table.clone(PUFF)
@@ -129,12 +138,11 @@ local function cue(y: Item, name: string, pet: Life.Pet, k: number)
 		hear(at.Position, "snow_hit", 0.7, 0.7)
 	elseif name == "howl" then
 		shed(y, 1.2)
-		-- Голос по росту. Вой записан волчий, у остальных тянущих голос он ниже и глуше.
-		hear(at.Position, "howl", if pet.s == "storm_wolf" then 1 else 0.62, if pet.s == "storm_wolf" then 0.9 else 0.5)
-	elseif name == "yip" then -- непоседа подвывает вожаку: тонко и коротко
-		hear(at.Position, "howl", 1.9, 0.3)
+		say(pet, "big", 0.6)
+	elseif name == "yip" then -- непоседа отвечает вожаку коротко
+		say(pet, "call", 0.4)
 	elseif name == "roar" then
-		hear(at.Position, "roar", 1.25 / k, 0.35)
+		say(pet, "big", 0.5)
 	elseif name == "gust" then
 		hear(at.Position, "bo_fly", 1.3, 0.35 * k)
 		for i = 1, 6 do
@@ -146,7 +154,7 @@ local function cue(y: Item, name: string, pet: Life.Pet, k: number)
 	elseif name == "chomp" then
 		hear(at.Position, "chomp", 1, 0.4)
 	elseif name == "sneeze" then
-		hear(at.Position, "sneeze", 1.5, 0.5)
+		say(pet, "puff", 0.6)
 		puff(at * CF(0, 1.4, -2.5), 0.4)
 	elseif name == "spout" or name == "toss" then -- нарвал пускает фонтан, мамонт сыплет снег себе на спину
 		local up = name == "spout"
@@ -155,7 +163,7 @@ local function cue(y: Item, name: string, pet: Life.Pet, k: number)
 		hear(head, if up then "steam" else "snow_kick", 1.2, 0.4)
 	elseif name == "trumpet" then
 		shed(y, 1)
-		hear(at.Position, "roar", 1.5, 0.35)
+		say(pet, "big", 0.6)
 	elseif name == "leaves" then -- с кроны и с веера сыплются листья и лепестки
 		Fx.burst(at * CF(0, pet.rig.height * 0.9, 0) * A(pi, 0, 0), math.ceil(9 * k), { color = Color3.fromHex("8BD24A"), color2 = Color3.fromHex(if pet.s == "leaf_pangolin" then "E6C24D" else "FFB7D9"), size = 0.6, life = 1.9, speed = 4, gravity = 6, spread = 80 })
 	elseif name == "dig" and y.dig then
@@ -750,6 +758,10 @@ function Yard.update(player: any, base: CFrame, dt: number, inCamp: boolean, fra
 	end
 	dt = y.owed
 	y.owed = 0
+	local lone = if inCamp and not y.scene and #y.pets > 0 then y.pets[math.random(#y.pets)] else nil
+	if lone and lone.c >= 0 and math.random() < dt * 0.15 then
+		say(lone, if math.random() < 0.7 then "call" else "soft", 0.4)
+	end
 	local char = player.Character
 	local boss = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local mark = player:GetAttribute("Yard") :: string?

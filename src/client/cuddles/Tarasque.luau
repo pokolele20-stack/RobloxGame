@@ -132,12 +132,12 @@ local WAY: Cuddle.Way = {
 		v.hang = { k = max(k, tuck), L = V3(-0.75, -1.2, -1.2 + kick), R = V3(0.75, -1.2, -1.2 - kick) }
 	end,
 	cues = {
-		{ 1.4, function() Sound.play("jump", 1.3, 0.3) end }, { 1.78, function() Sound.play("jump", 1.4, 0.3) end }, { 2.05, function(c: Cuddle.Scene) Kit.puff(c, "Head", V3(0, 9, -12.3), V3(0, 2, -18), 9, 1.4, 12) Sound.play("bo_breath", 0.6, 0.5) end },
+		{ 1.4, function() Sound.play("jump", 1.3, 0.3) end }, { 1.78, function() Sound.play("jump", 1.4, 0.3) end }, { 2.05, function(c: Cuddle.Scene) Kit.puff(c, "Head", V3(0, 9, -12.3), V3(0, 2, -18), 9, 1.4, 12) Sound.voice("void_tarasque", "puff", nil, 0.5) end },
 		{ B1, function(c: Cuddle.Scene) Kit.snow(c, -4.8, -5, 16, 2.4, 17) Kit.snow(c, 4.8, -5, 16, 2.4, 17) Fx.shake(0.35) Sound.play("snow_hit", 0.55, 0.6) end },
 		{ B2, function(c: Cuddle.Scene) Kit.snow(c, -6.4, 1.5, 18, 2.6, 19) Kit.snow(c, 6.4, 1.5, 18, 2.6, 19) Fx.shake(0.55) Sound.play("snow_hit", 0.48, 0.75) end },
 		{ B3, function(c: Cuddle.Scene) Kit.snow(c, -6, 6, 20, 3, 22) Kit.snow(c, 6, 6, 20, 3, 22) Kit.snow(c, 0, -12, 14, 2, 18) Fx.shake(0.9) Sound.play("crash", 0.55, 0.65) end }, { B3 + 0.04, function() Sound.play("jump", 0.9, 0.5) end },
-		{ SEAT, function(c: Cuddle.Scene) Kit.puff(c, "Head", NOSE, V3(0, 14, -12), 6, 0.8, 7) Sound.play("boing", 1, 0.5) end }, { 6.05, function() Sound.play("bo_growl", 0.55, 0.55) end }, { 7.1, function() Sound.play("bo_growl", 0.5, 0.55) end },
-		{ 8.6, function(c: Cuddle.Scene) Kit.puff(c, "Head", V3(0, 9, -12.3), V3(0, 1, -24), 12, 1.5, 13) Sound.play("bo_breath", 0.55, 0.55) end },
+		{ SEAT, function(c: Cuddle.Scene) Kit.puff(c, "Head", NOSE, V3(0, 14, -12), 6, 0.8, 7) Sound.play("boing", 1, 0.5) end }, { 6.05, function() Sound.voice("void_tarasque", "call", nil, 0.55) end }, { 7.1, function() Sound.voice("void_tarasque", "call", nil, 0.55) end },
+		{ 8.6, function(c: Cuddle.Scene) Kit.puff(c, "Head", V3(0, 9, -12.3), V3(0, 1, -24), 12, 1.5, 13) Sound.voice("void_tarasque", "puff", nil, 0.55) end },
 	},
 }
 local kit: any = WAY

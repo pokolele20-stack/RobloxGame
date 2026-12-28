@@ -88,13 +88,13 @@ local SNEEZE: Cuddle.Way = {
 		v.man.nod += V3(0, 0, 0.12 * hill(t, 2.8, 2.9, 3.0, 3.3) * sin(t * 26)) -- отряхивается
 	end,
 	cues = {
-		{ 1.8, function() Sound.play("sneeze", 0.9, 0.25) end },
+		{ 1.8, function() Sound.voice("frost_narwhal", "puff", nil, 0.25) end },
 		{ 2.39, function(c: Cuddle.Scene)
 			local at = CFrame.lookAt(Cuddle.on(c, "Jaw", V3(0, 3.4, -6.4)), (c.base * CF(0, 3, -14)).Position) * CFrame.Angles(-pi / 2, 0, 0)
 			Fx.burst(at, 26, { color = Color3.fromHex("FFFFFF"), color2 = Color3.fromHex("D3F1FF"), size = 1.7, life = 0.6, speed = 34, smoke = true, gravity = 14, spread = 24 })
 			Fx.burst(at, 20, { color = Color3.fromHex("F4FAFF"), size = 0.5, life = 0.8, speed = 38, gravity = 50, spread = 30 })
 			Fx.shake(0.4)
-			Sound.play("sneeze", 0.6, 0.9)
+			Sound.voice("frost_narwhal", "puff", nil, 0.9)
 		end },
 		{ 2.76, function(c: Cuddle.Scene) Fx.burst(c.base * CF(0, 0.4, -12.4), 14, { color = Color3.fromHex("FFFFFF"), size = 1.6, life = 0.6, speed = 14, smoke = true, gravity = 18, spread = 75 }) Sound.play("land", 1.1, 0.5) end },
 	},

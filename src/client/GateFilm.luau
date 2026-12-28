@@ -45,19 +45,10 @@ local SET: { [string]: { side: number?, aim: number, fov: number, out: number?, 
 	space = { aim = 0, fov = 74, up = 7, top = 16 },
 }
 
--- Голос хозяина: какой звук и какой высоты. Отказ и радость.
-local VOICE: { [string]: { { any } } } = {
-	pine = { { "roar", 1.35, 0.5 }, { "roar", 1.6, 0.5 } },
-	crystal = { { "near", 0.5, 1 }, { "tame", 1.2, 0.8 } },
-	desert = { { "roar", 2.5, 0.35 }, { "roar", 2.8, 0.4 } },
-	candy = { { "roar", 1.9, 0.5 }, { "tame", 1, 0.9 } },
-	lava = { { "roar", 0.6, 1 }, { "roar", 0.7, 1 } },
-	shroom = { { "feed", 0.5, 1 }, { "feed", 0.7, 1 } },
-	space = { { "near", 1.6, 1 }, { "hatch", 1.4, 0.7 } },
-}
+-- Голос хозяина прохода: отказ и радость.
+local WHO: { [string]: string } = { pine = "giant_mole", crystal = "giant_crab", desert = "giant_worm", candy = "giant_octopus", lava = "giant_hippo", shroom = "giant_caterpillar", space = "giant_whale" }
 local function voice(id: string, glad: boolean)
-	local v = VOICE[id][if glad then 2 else 1]
-	Sound.play(v[1], v[2], v[3])
+	Sound.voice(WHO[id], if glad then "win" else "effort")
 end
 
 local function ease(u: number): number

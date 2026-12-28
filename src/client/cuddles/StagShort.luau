@@ -137,7 +137,7 @@ local ME: Cuddle.Way = {
 		{ 1.4, function() Sound.play("step", 0.8, 0.25) end }, { 1.82, function() Sound.play("step", 0.8, 0.25) end },
 		{ POKE, function() Sound.play("boing", 1.2, 0.5) Fx.shake(0.15) end },
 		{ 2.53, function(c: Cuddle.Scene) kit.snow(c, 0, PZ - 3.2, 10, 1.4, 13) Sound.play("land", 1.2, 0.45) end },
-		{ 2.75, function() Sound.play("bo_breath", 1.9, 0.2) end },
+		{ 2.75, function() Sound.voice("spirit_stag", "puff", nil, 0.2) end },
 	},
 }
 ME.bones.EarL, ME.bones.EarR = ears({ { 0, 0, 0, 0 }, { 0.5, 0.2, 0.6, -0.3 }, { 1.2, 0, -0.4, 0.4 }, { 1.9, 0, -0.5, 0.5 }, { POKE, 0.4, 0.7, -0.6 }, { 2.7, 0, 0.6, 0.1, 0.15 }, { 3.2, 0, -0.2, 0.3, 0.25 }, { 3.7, 0, -0.3, 0.4 }, { 5, 0, 0, 0.2 } })
