@@ -18,7 +18,7 @@ end
 -- Поднялась на лапы, посмотрела на них, фыркнула и пошла, а экспедиция едет на ней, вцепившись в древко.
 -- От хранителя черепаха снова камень, тихоходки свернулись в клубки у древка.
 local LIFTED, STAB, WAKE, RISE, SNORT, WALK = 0.16, 0.32, 0.66, 0.98, 1.3, 1.46
-local flag = { id = "flag", cast = { "arrive_moony", "arrive_tardi", "arrive_tardi" }, tall = 2.3, each = { 2.5, 2.2, 1.85 }, aside = 31, broad = 30, pace = 1.3, room = { 72, 44 } }
+local flag = { id = "flag", cast = { "arrive_moony", "arrive_tardi", "arrive_tardi" }, tall = 2.3, each = { 2.5, 2.2, 1.85 }, aside = 32, broad = 30, pace = 1.3, room = { 72, 44 } }
 function flag.set(c: any)
 	local a = c.cast[1]
 	a.d, a.x, a.y, a.turn, a.step = c.d, c.x, 0, c.side * 2.2, 0

@@ -24,7 +24,7 @@ end
 Hud.init()
 if two then Windows.init() PairView.init() Camp.build() mod("DuelHud").init() Controls.device = function() return "touch" end end
 local pets, t = team({ "storm_wolf:normal:900", "snow_markhor:normal:300", "night_panther:gold:200", "frost_jerboa:normal:100" })
-State.set(state({ speed = Zones.list[goal].need * 1.3, world = goal - 1, pets = pets, team = t, best = if what == "gate" then Zones.list[goal].start - 900 else 9000, runs = 9, sled = "sled_husky", settings = SEEN }))
+State.set(state({ speed = Zones.list[math.min(goal, #Zones.list)].need * 1.3, world = goal - 1, pets = pets, team = t, best = if what == "gate" then Zones.list[goal].start - 900 else 9000, runs = 9, sled = "sled_husky", settings = SEEN }))
 local stats = Balance.runStats(State.data.speed, {}, Balance.sledList[2])
 Controls.read = function() return { steer = 0, jump = false, nitro = false } end
 local own = 0
@@ -69,6 +69,7 @@ for pass = 0, 4 do -- нулевой проход греет запас, в сч
 	made = 0
 	local list = if pass == 0 then {} else rows[if on then 2 else 1]
 	for i = 1, if what == "gate" then 60 * 14 else 60 * (if has("long") then 150 else 45) do
+		if what == "side" and s.stop and s.d > s.stop - 400 then break end -- за воротами закрытого мира заезд кончается сам, и его итог пришёл бы в следующий проход
 		s.ghost, s.lead, own = 99, 60, 0
 		local a = os.clock() step() list[#list + 1] = (os.clock() - a) * 1000
 		if what == "side" then

@@ -219,7 +219,7 @@ local TAP = { 0.2, 0.5, 0.8 }
 local AGAIN, PEER, KICK, SWAP = 0.98, 1.06, 1.46, 1.9
 local TALL = { 7.6, 6.8, 7.4 }
 local STEP = 24
-local lamps = { id = "lamps", cast = { "arrive_firefly" }, tall = 3.7, aside = 34, broad = 26, pace = 1.35, room = { 80, 56 } }
+local lamps = { id = "lamps", cast = { "arrive_firefly" }, tall = 3.7, aside = 34.5, broad = 26, pace = 1.35, room = { 80, 56 } }
 function lamps.set(c: any)
 	local a = c.cast[1]
 	a.d, a.x, a.y, a.yaw = c.d + 2 * STEP, c.x, 20, pi

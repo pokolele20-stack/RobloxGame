@@ -49,7 +49,7 @@ local function step(rec)
 	if has("back") then -- экран пассажира: из-за плеча назад, на хранителя
 		local base = Way.frame(s.d, s.x, 0)
 		local eye = base * Vector3.new(-4.2, 13, -6)
-		local to = (base * Vector3.new(0, 9, s.lead + 4)) - eye
+		local to = (base * Vector3.new(0, 9, math.max(s.lead, 20) + 4)) - eye
 		Workspace.CurrentCamera.CFrame = CFrame.lookAt(eye, eye + to)
 		Workspace.CurrentCamera.FieldOfView = 68
 	end
