@@ -118,7 +118,7 @@ end
 -- flair: ключ набора (shared/Packs), из которого цветной след за полозьями.
 -- kit: упряжка гонки вдвоём, у обоих одна и та же. paint: цвет постромок и флажка, по нему видно, чьи сани, reach: рост зверей.
 function Party.new(team: { Member }, sled: string, kit: { paint: string, reach: number }?, flair: string?): Party
-	local self: any = setmetatable({ pets = {}, lines = {}, pitch = 0, yaw = 0, bank = 0, cower = 0, tilt = 0, tiltV = 0, weigh = 0, nose = 0, noseV = 0, wasV = 0, dip = 0, dipV = 0, climb = 0, drop = nil, yay = 99, fell = 0, gust = 0, gustV = 0, frame = CFrame.identity, sway = 0, swayV = 0, tuck = 0, clock = 0, past = {}, spots = {}, jolt = nil }, Party)
+	local self: any = setmetatable({ pets = {}, lines = {}, pitch = 0, yaw = 0, bank = 0, cower = 0, tilt = 0, tiltV = 0, weigh = 0, nose = 0, noseV = 0, wasV = 0, dip = 0, dipV = 0, climb = 0, drop = nil, yay = 99, fell = 0, gust = 0, gustV = 0, frame = CFrame.identity, sway = 0, swayV = 0, tuck = 0, clock = 0, past = {}, spots = {}, jolt = nil, crushed = {}, smash = function(item: any) end }, Party)
 	self.sled = Rig.new(sled, Rig.tall(sled) * SLED)
 	self.tow = TOW[sled] or { 1.6, 3 }
 	local flag = kit and self.sled.model:FindFirstChild("Flag__Skin")
@@ -195,6 +195,7 @@ function Party.new(team: { Member }, sled: string, kit: { paint: string, reach: 
 	end
 	for _, p in self.pets do
 		p.relic = Relic.new(p.rig)
+		p.body.ram = p.relic ~= nil or nil
 	end
 	-- Рывок цвета мира, из которого вожак.
 	local lead = team[1] and PetData.pets[team[1].s]
@@ -568,6 +569,11 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 			up += 4 * u * (1 - u) * 1.5 * jolt.power
 			turn -= spring(t, 9, 4) * 0.3 * jolt.side * jolt.power
 		end
+		if p.relic and s then
+			px = p.relic:road(s, ahead, px, function(item)
+				self:crush(item)
+			end)
+		end
 		local petAt = Path.frame(ahead, px, up + (p.lift or 0)) * CFrame.Angles(0, turn, 0) -- lift: в сцене натянутая постромка приподняла зверя
 		if self.tug then
 			local k = spring(self.tug - (#self.lines - p.row) * 0.04, 11, 4.5)
@@ -602,6 +608,19 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 		end
 	end
 	self:bind()
+	for _, item in if s then s.doom else {} do
+		if d + self.sled.size.Z / 2 + 8 > item.d then -- зверя в упряжке не видно или он не достал: разлетится перед самыми санями
+			self:crush(item)
+		end
+	end
+end
+-- Зверь из набора снёс препятствие: один раз на каждое.
+function Party.crush(self: any, item: any)
+	local smash = self.smash :: (any) -> ()
+	if self.crushed[item.id] ~= true then
+		self.crushed[item.id] = true
+		smash(item)
+	end
 end
 -- Верёвки по тому, где сейчас сани и груди зверей.
 function Party.bind(self: any)

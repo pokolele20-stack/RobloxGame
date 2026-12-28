@@ -13,6 +13,7 @@ GOODS = [g for g in 'SpeedX2 CoinsX2 PackLeader Vip Nests Magnet Drakkar Lucky S
 WORLDS = {w: [('a', 15, -3.4, 3, 20), ('b', 10, 5, 2.5, -20), ('o1', 5.2, 3.4, -4.6, 10), ('bit1', 3.2, -4.6, -5, 0)] for w in 'snow pine crystal desert candy lava shroom space'.split()}
 # Вещи на кнопках мест лагеря. Кадра остальных в рабочей папке нет: python3 -I tools/ui/stickers.py render, потом python3 tools/ui/stickers.py places снимает только их и кладёт отдельным листом.
 PLACES = ['lake_fish', 'lake_hands', 'doze_feather', 'doze_bear', 'hill_tube1', 'tower_climb', 'tower_cart', 'drum_jump', 'drum_tall', 'drum_bongo', 'drum_lid', 'spring_towel', 'spring_wave']
+PACKS = ['shatter_bull', 'hoop_cobra'] # звери наборов: стоят как вылеплены и лежат отдельным листом, остальные листы не трогает. python3 tools/ui/stickers.py packs
 LOOKS = ('normal', 'ice', 'gold', 'rainbow')
 names = [f'{p}.normal' for p in pets] + eggs + [n for n in THINGS if n not in PLACES] + sleds + GOODS + ['yeti_king.normal'] * ('yeti_king' not in pets) + [f'{p}.{k}' for k in LOOKS[1:] for p in pets] + [f'w_{w}' for w in WORLDS] + ['s_shield', 's_nitro', 's_power', 'big_bo', 'snow_mitt', 'snow_hero', 'snow_legs', 'forest_leshy.normal', 's_pan']
 names += PLACES
@@ -42,7 +43,7 @@ def render(part, of, only=None):
         elif n == 'big_bo':
             g[n] = lambda: (g['bo'](-8, 16, 0, False), ('#fff', (.02, .74, .58)))[1]
         elif '.' in n:
-            i, look = n.split('.'); g[n] = lambda: (g['beast'](i, (0, 0, 0), 24, 8, g['IDLE'], 1.3, look=look), '#fff')[1]
+            i, look = n.split('.'); g[n] = lambda: (g['beast'](i, (0, 0, 0), 24, 8, () if i in PACKS else g['IDLE'], 1.3, look=look), '#fff')[1]
         elif n in SKINS:
             g[n] = lambda: (skinned(g, n, THINGS[n]), '#fff')[1]
         elif n not in GOODS:
@@ -135,7 +136,8 @@ def upload():
     module(json.loads((root / 'out/ui/atlas.json').read_text()))
 
 
-def places():
+def packs(): places([f"{p}.{k}" for p in PACKS for k in LOOKS])
+def places(PLACES=PLACES):
     """Лист для одних PLACES: дописывается к уже выложенным, остальные листы не трогает."""
     import subprocess
     from PIL import Image

@@ -1,6 +1,6 @@
 -- Окно набора и магазин. Через двоеточие: shop, ru, phone, se, pad, pc, low (новичок, стартовый набор), at240 (пролистать), t40 (кадр на 4.0 с),
 -- full (команда и так сильнее), имя пропуска (куплен), pet=вид (поставить в набор другого зверя: проверить высоких и длинных).
--- film=0-60: кадры с 0 по 60, 20 в секунду, для ролика.
+-- film=0-60: кадры с 0 по 60, 20 в секунду, для ролика. low:full: стартовый набор у сильной команды.
 local text = "--ARG"
 local arg = string.split(text, ":")
 local function has(k) return table.find(arg, k) ~= nil end
@@ -15,7 +15,7 @@ local new = has("low")
 local pack = Packs.byKey[if new then "StarterPack" else "PhoenixPack"]
 local other = string.match(text, "pet=([%w_]+)")
 if other then pack.pet, pack.en, pack.ru = other, PetData.pets[other].en, PetData.pets[other].ru end
-local pets, t = team(if new then { "snow_markhor:normal:400", "frost_jerboa:normal:300", "leaf_pangolin:normal:60" } elseif has("full") then { "astral_leviathan:gold:90000", "astral_leviathan:gold:90000", "astral_leviathan:gold:90000" } else { "frost_mammoth:normal:3000", "crystal_dragon:normal:1200", "moss_shoebill:normal:600" })
+local pets, t = team(if new and not has("full") then { "snow_markhor:normal:400", "frost_jerboa:normal:300", "leaf_pangolin:normal:60" } elseif has("full") then { "astral_leviathan:gold:90000", "astral_leviathan:gold:90000", "astral_leviathan:gold:90000" } else { "frost_mammoth:normal:3000", "crystal_dragon:normal:1200", "moss_shoebill:normal:600" })
 local tread = if new then 1 else 4
 local pull = {} for _, uid in t do table.insert(pull, pets[uid]) end
 WS:SetAttribute("YetiEvent", 0) WS:SetAttribute("YetiPeriod", 1200)
@@ -39,9 +39,10 @@ end
 Offer.show(pack)
 local ask, on = string.match(text, "ask(%d)=(%d+)") -- ask3=20: на 2.0 с нажали третью способность
 local from, to = string.match(text, "film=(%d+)-(%d+)")
+local every = tonumber(string.match(text, "every(%d+)") or 1) -- every3: каждый третий кадр ролика, для раскадровки
 if from then
 	for i = 0, tonumber(to) do
-		if i >= tonumber(from) then shot(string.format("film_%04d", i), "gui") end
+		if i >= tonumber(from) and i % every == 0 then shot(string.format("film_%04d", i), "gui") end
 		if ask and i == tonumber(on) * 2 then Offer.ask(tonumber(ask)) end
 		for _ = 1, 3 do Offer.update(1 / 60) end
 	end

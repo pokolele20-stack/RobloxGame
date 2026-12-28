@@ -1071,9 +1071,9 @@ local function paid(name, sum)
 end
 local prompts = { at = 0, left = 3 } -- окно покупки сервер открывает не чаще раза в две секунды, три подряд с запасом
 local function buys(name, b, key, yes, late)
-	prompts.left = math.min(3, prompts.left + (os.clock() - prompts.at) * 0.45)
+	prompts.left = math.min(3, prompts.left + (os.clock() - prompts.at) * 0.4)
 	if prompts.left < 1 then
-		task.wait((1 - prompts.left) / 0.45)
+		task.wait((1 - prompts.left) / 0.4)
 		prompts.left = 1
 	end
 	prompts.left -= 1
@@ -1269,7 +1269,7 @@ end
 local function offer()
 	local Offer = C.mod("Offer")
 	local pack = Offer.pick(State.data)
-	check("предложение: сначала феникс", pack and pack.key == "PhoenixPack")
+	check("предложение: сначала большой набор", pack and pack.key == "PhoenixPack")
 	check("предложение: второй раз подряд молчит", not Offer.tick())
 	local function show()
 		Offer.show(pack)
@@ -1283,7 +1283,7 @@ local function offer()
 	show()
 	buys("предложение", C.gui.Offer:FindFirstChild("Buy", true), "PhoenixPack", true)
 	hatched("предложение: зверь вышел в лагерь")
-	check("предложение: феникс у игрока", till(function() return (State.data.purchases.PhoenixPack or 0) > 0 end, 3))
+	check("предложение: зверь у игрока", till(function() return (State.data.purchases.PhoenixPack or 0) > 0 end, 3))
 	check("предложение: купленное больше не предлагают", till(function()
 		local next = Offer.pick(State.data)
 		return next and next.key == "StarterPack"
@@ -2662,11 +2662,16 @@ local function shop()
 	tap("стартовый набор: показать, что внутри", till(function() return find(L.name(Products.products.StarterPack), C.gui.Camp) end), function() return C.gui.Offer:FindFirstChild("Offer", true) end)
 	check("набор: в окне зверь и вещи", (function()
 		local all = words(C.gui.Offer)
-		return string.find(all, L.name(PetData.pets.storm_wolf), 1, true) and string.find(all, "×3", 1, true), all
+		return string.find(all, L.name(PetData.pets[Packs.byKey.StarterPack.pet]), 1, true) and string.find(all, "×3", 1, true), all
 	end)())
 	buys("набор из окна", C.gui.Offer:FindFirstChild("Buy", true), "StarterPack", false)
 	tap("набор: закрыть окно", C.gui.Offer:FindFirstChild("Close", true), function() return not C.gui.Offer:FindFirstChild("Offer", true) end)
 	tap("набор убрать с экрана", C.gui.Camp:FindFirstChild("CloseStarter", true), function() return not find(L.name(Products.products.StarterPack), C.gui.Camp) end)
+	for _, key in { "PhoenixPack", "StarterPack" } do -- афиша открывает окно своего набора
+		open("shop")
+		tap("афиша " .. key, C.gui.Windows:FindFirstChild("Poster" .. key, true):FindFirstChild("Look"), function() return C.gui.Offer:FindFirstChild("Offer", true) and string.find(words(C.gui.Offer), L.name(Packs.byKey[key]), 1, true) end)
+		tap("афиша " .. key .. ": закрыть окно", C.gui.Offer:FindFirstChild("Close", true), function() return not C.gui.Offer:FindFirstChild("Offer", true) end)
+	end
 	open("shop")
 	local function pets2()
 		return P.petCount(data)

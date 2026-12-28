@@ -59,7 +59,7 @@ function simulate(who, seed, hours, pass, log)
 	local function slots() return Balance.teamSlots(rebirths, pass) end
 	local crew = {}
 	local function team()
-		table.sort(pets, function(a, b) return PetData.power(a.s, a.m, a.x, a.g) > PetData.power(b.s, b.m, b.x, b.g) end)
+		table.sort(pets, function(a, b) return PetData.power(a.s, a.m, a.x, a.g) * (if PetData.pets[a.s].bond then 1e9 else 1) > PetData.power(b.s, b.m, b.x, b.g) * (if PetData.pets[b.s].bond then 1e9 else 1) end)
 		crew = table.move(pets, 1, math.min(#pets, slots()), 1, {})
 		return crew
 	end

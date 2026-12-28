@@ -10,7 +10,7 @@ local Pieces = require(script.Parent.Pieces)
 -- Откуда, докуда и какой высоты. Без to прыжка нет. tau: фаза для позы (Jump), load: сколько studs приседал, rise: доля полёта до верхней точки (с опорой: коснулся верха), leave: оторвался от него, land: где приземлился, top: верх препятствия, на который зверь вскакивает.
 export type Hop = { from: number, to: number?, tall: number, load: number, rise: number, leave: number, tau: number?, land: number?, top: number?, deck: number?, sink: number?, clock: number? }
 -- half: половина ширины, long: длина, tall: рост.
-export type Body = { half: number, long: number, tall: number }
+export type Body = { half: number, long: number, tall: number, ram: boolean? } -- ram: сам сносит то, что перед ним (Sim.beast)
 
 local Leap = {}
 Leap.LAND = 0.24 -- посадка, секунды
@@ -22,6 +22,10 @@ local HURDLE: { [string]: { top: number, deep: number } } = { block = { top = 7.
 local TOWER: { [string]: number } = { drop = 6.4, swing = 6, pulse = 6.4, ball = 6.6, wheel = 7, flame = 6.4 } -- половина ширины
 local EDGE = 31 -- дальше от середины дороги звери не отходят
 Leap.HURDLE, Leap.TOWER = HURDLE, TOWER
+-- Стоит ли препятствие для этого зверя: приговорённое быком или коброй остальные ещё перепрыгивают.
+local function stands(s: Sim.State, item: Track.Item, body: Body): boolean
+	return not s.taken[item.id] or s.doom[item.id] ~= nil and not body.ram
+end
 
 function Leap.new(): Hop
 	return { from = 0, tall = 0, load = 1, rise = RISE, leave = 0.6 }
@@ -86,7 +90,7 @@ local function ahead(s: Sim.State, d: number, x: number, v: number, body: Body?)
 				end
 				local pad = 4 + long * 0.35
 				table.insert(list, { a = item.d - pad, b = item.d + (item.move :: number) + pad, mid = item.d + (item.move :: number) / 2, need = 0 })
-			elseif wall and body and not s.taken[item.id] then
+			elseif wall and body and stands(s, item, body) then
 				-- Где окажется зверь, когда добежит: сани сейчас поворачивают.
 				local back = if item.kind == "column" and item.cue then Pieces.ROLL else 0 -- катится навстречу
 				local wait = (at - d) / (v + back)
@@ -254,7 +258,7 @@ function Leap.aside(hop: Hop, s: Sim.State, d: number, x: number, body: Body): n
 			elseif HURDLE[item.kind] and item.r < 12 and item.kind ~= "wheel" and not hop.to and item.d < d + v * LATE * 1.6 and not (hop.land and hop.land > item.d) then
 				half = item.r
 			end
-			if half and not s.taken[item.id] and item.d > d - back and item.d < d + v * 0.55 + 20 then
+			if half and stands(s, item, body) and item.d > d - back and item.d < d + v * 0.55 + 20 then
 				local wait = math.max(0, (item.d - d) / v)
 				local at = Sim.itemX(item, s.t + wait) - Sim.drift(s, wait)
 				table.insert(bad, { at - half - body.half, at + half + body.half })

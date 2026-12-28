@@ -11,6 +11,7 @@ local Ui = require(script.Parent.Ui)
 local Rig = require(script.Parent.Rig)
 local Party = require(script.Parent.Party)
 local Animator = require(script.Parent.Animator)
+local Relic = require(script.Parent.Relic)
 local Make = require(script.Parent.Make)
 local Sound = require(script.Parent.Sound)
 
@@ -48,105 +49,257 @@ local function say(self: any, name: string, pitch: number?, loud: number?)
 end
 
 ---------------------------------------------------------------------------
--- Способности. t: секунды сценки. Возвращает настроение зверя и скорость бега на месте.
+-- Способности: у быка ram, stomp, mend, у кобры hoop, dash, molt. t: секунды сценки. Возвращает настроение зверя и скорость бега на месте.
+-- Позу по телу (разлёт черепков, колесо, капюшон) ведёт Relic, тот же, что в заезде.
 ---------------------------------------------------------------------------
 type Act = { long: number, start: ((any) -> ())?, step: (any, number, number) -> (string, number), stop: ((any) -> ())? }
 local ACTS: { [string]: Act } = {}
--- Самый сильный: рёв, круг по земле, камни в стороны.
-ACTS.roar = {
-	long = 2.5,
-	start = function(self: any)
-		self.hit = false
-	end,
-	step = function(self: any, t: number): (string, number)
-		if t > 0.32 and not self.hit then
-			self.hit = true
-			self.jolt = 1
-			self:burst(V3(0, 0.4, 0), 16, 15)
-			say(self, "roar", 1.25, 0.45)
-		end
-		for i, ring in self.rings do
-			local u = math.clamp((t - 0.32 - (i - 1) * 0.2) / 0.8, 0, 1)
-			local r = TALL * (0.3 + 1.7 * (1 - (1 - u) ^ 2))
-			ring.Size, ring.Transparency = V3(0.12, r * 2, r * 2), if u <= 0 or u >= 1 then 1 else 0.25 + 0.75 * u
-		end
-		return if t < 1.7 then "roar" else "idle", 0
-	end,
-	stop = function(self: any)
-		for _, ring in self.rings do
-			ring.Transparency = 1
-		end
-	end,
-}
--- Взрослый сразу: малыш вырастает в четыре рывка. self.level: какой уровень сейчас показать.
-local GROW = { { 0.55, 0.4 }, { 0.95, 0.6 }, { 1.35, 0.8 }, { 1.75, 1 } }
-ACTS.grow = {
+local function hill(t: number, a: number, b: number, c: number, d: number): number
+	return smooth((t - a) / (b - a)) * (1 - smooth((t - c) / (d - c)))
+end
+-- Повернуть зверя к точке: угол вокруг вертикали.
+local function yaw(dir: Vector3): number
+	return math.atan2(-dir.X, -dir.Z)
+end
+-- Что-то случилось один раз за сценку.
+local function once(self: any, name: string, now: boolean): boolean
+	if now and not self.did[name] then
+		self.did[name] = true
+		return true
+	end
+	return false
+end
+local AWAY = CF(0, -400, 0)
+
+-- Бык сносит преграду: отскочил вглубь, разбежался прямо на игрока, удар рассыпает и преграду, и его самого, черепки слетаются обратно.
+ACTS.ram = {
 	long = 3,
 	step = function(self: any, t: number): (string, number)
-		local size, level = 1 - 0.75 * smooth(t / 0.3), 1
-		for i, row in GROW do
-			if t >= row[1] then
-				local was = if i > 1 then GROW[i - 1][2] else 0.25
-				size, level = was + (row[2] - was) * spring((t - row[1]) / 0.34), 1 + (self.pack.level - 1) * i / #GROW
-				if (self.grew or 0) < i then
-					self.grew = i
-					self:burst(V3(0, TALL * row[2] * 0.4, 0), 5, 9)
-					say(self, "tok", 0.8 + i * 0.16)
-				end
-			end
+		local go = 0.45
+		local hit, dir = go + self.relic.HIT, -self.back
+		if once(self, "go", t >= go) then
+			self.relic:act()
+			say(self, "roar", 1.5, 0.3)
 		end
-		self:grown(size)
-		self.level = math.floor(level)
-		return if t > 1.8 then "joy" else "idle", 0
+		local off = smooth(t / 0.42)
+		local rush = math.clamp((t - hit + 0.62) / 0.62, 0, 1) ^ 1.7 -- разбег копится и кончается ударом
+		local z = 17 * off - 13 * rush - 4 * smooth((t - hit - 0.1) / 0.7) -- сколько от своего места вглубь
+		local wall = self.walls[1]
+		local up = spring((t - 0.12) / 0.35)
+		wall:PivotTo(if t < hit then CF(self.back * (4 - self.nose - 0.8) + V3(0, -0.6 - (1 - up) * 8, 0)) * A(0, yaw(dir) + 0.3, 0) else AWAY)
+		if once(self, "hit", t >= hit) then
+			self.jolt = 1.5
+			self:burst(self.back * (4 - self.nose) + V3(0, 3, 0), 22, 18)
+			say(self, "smash", 0.9)
+			say(self, "glass", 0.8, 0.6)
+		end
+		if once(self, "back", t >= hit + 0.95) then
+			say(self, "tok", 1.5)
+		end
+		local turn = yaw(dir) * smooth(t / 0.3) * (1 - smooth((t - hit - 0.8) / 0.7))
+		self.spot = CF(self.back * z + V3(0, 3.2 * sin(math.pi * math.clamp(t / 0.42, 0, 1)), 0)) * A(0, turn, 0)
+		return if t < 0.42 then "air" elseif t > hit - 0.62 and t < hit + 0.1 then "run" else "idle", 60
 	end,
 	stop = function(self: any)
-		self:grown(1)
-		self.level, self.grew = nil, nil
+		self.walls[1]:PivotTo(AWAY)
 	end,
 }
--- Цветной след: зверь обегает круг за своей спиной и возвращается, на его пути встаёт огонь.
-local LAP, BURN = 1.9, 3.7 -- сколько бежит круг и когда огонь погас
-ACTS.trail = {
-	long = BURN,
-	start = function(self: any)
-		say(self, "boost")
-	end,
+-- Бык самый сильный: встал на дыбы и обрушился передними копытами. Из земли кругом вырастают кристаллы, черепки подпрыгивают.
+ACTS.stomp = {
+	long = 2.6,
 	step = function(self: any, t: number): (string, number)
-		local lap = 2 * math.pi * smooth(t / LAP)
-		local r = 6.5 * self.q
-		-- a: сколько пройдено по кругу. Ноль это место, где зверь стоит, оттуда влево от игрока и назад.
-		local function way(a: number): Vector3
-			return self.back * r * (1 - math.cos(a)) - self.right * r * sin(a)
-		end
-		if t < LAP then
-			local ahead = self.back * sin(lap) - self.right * math.cos(lap)
-			local turn = math.atan2(-ahead.X, -ahead.Z)
-			local on = math.min(1, t / 0.2, (LAP - t) / 0.25)
-			self.spot = CF(way(lap)) * A(0, turn * smooth(on), 0)
-		else
-			if self.spot then
-				self.spot = nil
-				self.jolt = 0.5
-				say(self, "fire")
-			end
+		local down = 0.92
+		local rear = hill(t, 0.05, 0.6, down - 0.16, down)
+		self.relic.rear = rear
+		self.relic.scatter = 0.34 * hill(t, down, down + 0.1, down + 0.25, down + 0.75)
+		local z = self.nose * 0.55
+		self.spot = CF(0, -0.5 * hill(t, 0, 0.1, 0.1, 0.25), z) * A(0.62 * rear - 0.09 * hill(t, down, down + 0.06, down + 0.1, down + 0.4), 0, 0) * CF(0, 0, -z)
+		if once(self, "down", t >= down) then
+			self.jolt = 1.6
+			self:burst(V3(0, 0.3, -z * 1.3), 18, 15)
+			say(self, "smash", 0.6)
+			say(self, "roar", 1.1, 0.5)
 		end
 		for i, p in self.flame do
-			local at = 2 * math.pi * (i - 0.5) / #self.flame
-			local age = (lap - at) * r / 16 -- огонь встаёт, когда зверь уже пробежал
-			local on = math.clamp(age / 0.35, 0, 1) * math.clamp((BURN - t) / 0.5, 0, 1)
-			local high = (2.4 + i * 7 % 5 * 0.7) * self.q * on * (0.85 + 0.15 * sin(self.t * 14 + i * 2))
-			p.Transparency = if on <= 0.02 then 1 else 0
-			p.Size = V3((1.6 + i % 3 * 0.4) * self.q, math.max(0.1, high), (1.4 + i % 4 * 0.3) * self.q)
-			p.CFrame = CF(way(at) + V3((i * 3 % 4 - 1.5) * 0.4 * self.q, high / 2 - 0.5, 0)) * A(0, i * 1.3, 0)
+			local n = (i - 1) // 15 -- три круга, дальние выше и позже
+			local a = i % 15 / 15 * math.pi * 2 + n * 0.21
+			local from = down + n * 0.07 + i % 4 * 0.015
+			local on = spring((t - from) / 0.3) * (1 - smooth((t - down - 0.85 - n * 0.07) / 0.35))
+			local front = math.max(0, V3(-sin(a), 0, -math.cos(a)):Dot(LOOK)) -- со стороны игрока низкие: ноги видно
+			local high = (2 + n * 0.9 + i % 3 * 0.7) * (1 - 0.72 * front)
+			p.Transparency = if on <= 0.03 then 1 else 0
+			p.Size = V3(1.1, math.max(0.05, high * on), 1.1)
+			p.CFrame = CF(0, -0.6, -z * 0.4) * A(0, a, 0) * CF(0, 0, -(5.6 + n * 1.9)) * A(-0.32, 0, 0) * CF(0, high * on * 0.5, 0)
 		end
-		return if t < LAP - 0.1 then "run" else "joy", 40
+		return if t > down and t < down + 1.3 then "roar" else "idle", 0
 	end,
 	stop = function(self: any)
+		self.relic.rear, self.relic.scatter = 0, 0
 		for _, p in self.flame do
 			p.Transparency = 1
 		end
-		self.spot = nil
 	end,
+}
+-- Бык сразу взрослый: собирается из черепков, с каждым щелчком крупнее. self.level: какой уровень сейчас показать.
+local GROW = { { 0.55, 0.45 }, { 1, 0.62 }, { 1.45, 0.8 }, { 1.9, 1 } }
+local function grow(self: any, t: number, each: (number) -> ()): number
+	local size, level, last = 1 - 0.7 * smooth(t / 0.28), 1, 0
+	for i, row in GROW do
+		if t >= row[1] then
+			local was = if i > 1 then GROW[i - 1][2] else 0.3
+			size, level, last = was + (row[2] - was) * spring((t - row[1]) / 0.34), 1 + (self.pack.level - 1) * i / #GROW, row[1]
+			if once(self, "grow" .. i, true) then
+				each(i)
+			end
+		end
+	end
+	self:grown(size)
+	self.level = math.floor(level)
+	return if last > 0 then t - last else 9
+end
+local function grownStop(self: any)
+	self:grown(1)
+	self.level = nil
+	self.relic.scatter, self.relic.flare, self.relic.rattle = 0, 0, 0
+end
+ACTS.mend = {
+	long = 3.1,
+	step = function(self: any, t: number): (string, number)
+		if once(self, "break", t > 0.02) then
+			self:burst(V3(0, TALL * 0.5, 0), 14, 14)
+			say(self, "glass", 1, 0.6)
+		end
+		local since = grow(self, t, function(i)
+			self.jolt = 0.2 + 0.2 * i
+			self:burst(V3(0, TALL * GROW[i][2] * 0.4, 0), 4, 9)
+			say(self, "tok", 0.8 + i * 0.16)
+		end)
+		-- Между щелчками черепки висят вокруг и дрожат, на щелчке встают на место.
+		local apart = if t < GROW[1][1] then smooth(t / 0.25) else 0
+		for i = 2, #GROW do
+			apart = math.max(apart, hill(t, GROW[i][1] - 0.3, GROW[i][1] - 0.12, GROW[i][1] - 0.02, GROW[i][1] + 0.1) * (1 - i * 0.16))
+		end
+		self.relic.scatter = apart * 0.9
+		return if t > 2 and since > 0.2 then "roar" else "idle", 0
+	end,
+	stop = grownStop,
+}
+
+-- Кобра катится колесом по кругу за своим местом и сносит две преграды, из них летят монеты. Круг вытянут вглубь: по бокам кнопки и цена.
+local ROLL, OVER = 0.62, 2.5 -- когда поехала и когда вернулась на место
+ACTS.hoop = {
+	long = 3.7,
+	start = function(self: any)
+		self.relic:act(OVER - 0.35)
+		say(self, "boost", 1.2)
+	end,
+	step = function(self: any, t: number): (string, number)
+		local wide, deep = 3.1 * self.q, 9.5 * self.q
+		local function way(a: number): Vector3
+			return self.back * deep * (1 - math.cos(a)) - self.right * wide * sin(a)
+		end
+		local u = math.clamp((t - ROLL + 0.25) / (OVER - ROLL + 0.25), 0, 1)
+		local lap = 2 * math.pi * (u * u * (3 - 2 * u) * 0.5 + u * 0.5)
+		local ahead = self.back * deep * sin(lap) - self.right * wide * math.cos(lap)
+		local turn = yaw(ahead)
+		local on = smooth(t / 0.35) * (1 - smooth((t - OVER) / 0.5))
+		if turn < 0 and lap > math.pi then
+			turn += 2 * math.pi -- доворачивает в ту же сторону
+		end
+		self.spot = CF(way(lap)) * A(0, if t > OVER then (turn - 2 * math.pi) * on else turn * on, 0)
+		self.v = (wide + deep) * math.pi / (OVER - ROLL + 0.25)
+		for i, wall in self.walls do
+			local at = 2 * math.pi * (0.1 + 0.34 * i)
+			local hit = lap >= at
+			wall:PivotTo(if hit then AWAY else CF(way(at) + V3(0, -0.6 - (1 - spring((t - 0.1 * i) / 0.35)) * 7, 0)) * A(0, at, 0))
+			if once(self, "hit" .. i, hit) then
+				self.jolt = 0.9
+				self.paid[i] = t
+				self:burst(way(at) + V3(0, 2.5, 0), 12, 14)
+				say(self, "smash")
+				say(self, "coin", 1.3 + i * 0.2)
+			end
+		end
+		-- Монеты: из каждой преграды по пять, веером вверх и вниз на землю.
+		for i, coin in self.coins do
+			local wall = (i - 1) // 5 + 1
+			local from = self.paid[wall]
+			local age = if from then t - from else -1
+			if age < 0 or age > 1.15 then
+				coin:PivotTo(AWAY)
+			else
+				local a = i * 1.3 + wall
+				local p = way(2 * math.pi * (0.1 + 0.34 * wall)) + V3(math.cos(a) * 7 * age, 3 + (19 + i % 3 * 3) * age - 22 * age * age, sin(a) * 7 * age) * self.q
+				coin:PivotTo(CF(p) * A(0, age * 11 + i, 0))
+			end
+		end
+		return "idle", 0
+	end,
+	stop = function(self: any)
+		for _, list in { self.walls, self.coins } do
+			for _, m in list do
+				m:PivotTo(AWAY)
+			end
+		end
+	end,
+}
+-- Кобра на рывке: прижалась, ветер бьёт полосами. Обычные кончаются, а у неё загорается ещё секунда.
+ACTS.dash = {
+	long = 3.2,
+	step = function(self: any, t: number): (string, number)
+		local on = hill(t, 0.1, 0.45, 2.55, 2.95)
+		self.relic.dive = 0.62 * on
+		self.relic.rattle = hill(t, 0, 0.1, 0.3, 0.45) + on * 0.3
+		self.relic.flare = hill(t, 2.65, 2.85, 2.95, 3.2)
+		if once(self, "go", t > 0.38) then
+			self.jolt = 1
+			say(self, "nitro")
+		end
+		if once(self, "more", t > 1.55) then
+			self.jolt = 1.2
+			self:burst(V3(0, 1, 3), 12, 12)
+			say(self, "nitro", 1.4)
+		end
+		local more = smooth((t - 1.55) / 0.12)
+		local near = if LOOK.X > 0 then 1 else -1 -- со стороны игрока полосы идут по земле, тело не закрывают
+		for i, p in self.flame do
+			local live = if i % 2 == 0 then hill(t, 0.38, 0.5, 1.35, 1.55) else hill(t, 1.55, 1.65, 2.5, 2.7)
+			local u = (t * (1.5 + i % 5 * 0.16) + i * 0.137) % 1
+			local side = if i % 4 < 2 then 1 else -1
+			p.Transparency = if live * hill(u, 0, 0.12, 0.75, 1) < 0.05 then 1 else 0
+			local k = hill(u, 0, 0.12, 0.75, 1) * live * (1 + 0.45 * more)
+			p.Size = V3(0.26 * k, 0.26 * k, (4 + i % 3 * 1.6) * k + 0.05) * self.q
+			p.CFrame = CF(side * (4.6 + i % 7 * 1.1) * self.q, (if side == near then 0.2 + i % 3 * 0.4 else 0.4 + i % 6 * 1.3) * self.q, (-15 + 32 * u) * self.q)
+		end
+		self.spot = CF(self.right * 1.6 * self.q * on) * CF(0.55 * sin(t * 10) * on, 0, -2.6 * on - 1.7 * hill(t, 1.5, 1.68, 1.9, 2.5) + 0.8 * hill(t, 0, 0.2, 0.25, 0.42)) * A(0, 0.13 * math.cos(t * 10) * on, 0.05 * sin(t * 10) * on)
+		return if on > 0.3 then "run" else "idle", 60 * on
+	end,
+	stop = function(self: any)
+		self.relic.dive, self.relic.rattle, self.relic.flare = 0, 0, 0
+		for _, p in self.flame do
+			p.Transparency = 1
+		end
+	end,
+}
+-- Кобра растёт линьками: дрожит, старая чешуя слетает, капюшон раскрывается шире.
+ACTS.molt = {
+	long = 3.2,
+	step = function(self: any, t: number): (string, number)
+		grow(self, t, function(i)
+			self.jolt = 0.2 + 0.2 * i
+			self:burst(V3(0, TALL * GROW[i][2] * 0.5, 0), 6, 10)
+			say(self, "tok", 0.7 + i * 0.2)
+		end)
+		local shake = 0
+		for _, row in GROW do
+			shake = math.max(shake, hill(t, row[1] - 0.26, row[1] - 0.14, row[1] - 0.02, row[1] + 0.03))
+		end
+		self.relic.rattle = math.max(shake, hill(t, 2, 2.1, 2.9, 3.1))
+		self.relic.flare = hill(t, 1.95, 2.15, 2.6, 3)
+		self.spot = CF(0.22 * sin(t * 62) * shake, 0, 0) * A(0, 0.05 * sin(t * 47) * shake, 0)
+		return "idle", 0
+	end,
+	stop = grownStop,
 }
 Stage.ACTS = ACTS
 
@@ -160,7 +313,7 @@ function Stage.new(parent: Instance, pos: UDim2, size: UDim2, pack: Packs.Pack, 
 		Name = "Stage", BackgroundColor3 = sky, BorderSizePixel = 0, Position = pos, Size = size,
 		Ambient = Color3.fromRGB(205, 200, 200), LightColor = Color3.new(1, 1, 1), LightDirection = V3(0.6, -1, 0.7),
 	}, parent)
-	local self: any = setmetatable({ view = view, pack = pack, still = o.still == true, t = 0, clock = 0, size = 1, jolt = 0, embers = {}, chips = {}, rings = {}, flame = {}, act = nil }, Stage)
+	local self: any = setmetatable({ view = view, pack = pack, still = o.still == true, t = 0, clock = 0, size = 1, jolt = 0, embers = {}, chips = {}, flame = {}, walls = {}, coins = {}, did = {}, paid = {}, act = nil }, Stage)
 	local box = Instance.new("Model")
 	box.Name = "Set"
 	box.Parent = view
@@ -211,16 +364,19 @@ function Stage.new(parent: Instance, pos: UDim2, size: UDim2, pack: Packs.Pack, 
 	self.shade = disc(view, CF(0, -0.52, 0), TALL * 0.4, 0.1, Ui.INK)
 	self.shade.Transparency = 0.62
 
-	-- Вещи сценок: круги рёва, огонь следа, осколки.
+	-- Вещи сценок: светлые полосы, осколки, преграды этого мира и монеты.
 	local one, two = hex(pack.trail[1]), hex(pack.trail[2])
 	local function hidden(p: BasePart): BasePart
 		p.Transparency = 1
 		return p
 	end
-	for i = 1, 2 do
-		self.rings[i] = hidden(Make.part(V3(0.12, 1, 1), CF(0, -0.36 + i * 0.03, 0) * A(0, 0, math.pi / 2), if i == 1 then one else two, view, Enum.Material.Neon, Enum.PartType.Cylinder))
+	for i = 1, if o.still then 0 else 2 do
+		self.walls[i] = Rig.static(`{world}_o1`, 7, AWAY, nil, view)
 	end
-	for i = 1, if o.still then 0 else 54 do
+	for i = 1, if o.still then 0 else 10 do
+		self.coins[i] = Rig.static("coin", 2.1 * q, AWAY, nil, view)
+	end
+	for i = 1, if o.still then 0 else 45 do
 		self.flame[i] = hidden(Make.shard(V3(2, 3, 2.6), CF(), if i % 3 == 0 then two else one, view, true))
 	end
 	for i = 1, if o.still then 0 else 26 do
@@ -230,6 +386,13 @@ function Stage.new(parent: Instance, pos: UDim2, size: UDim2, pack: Packs.Pack, 
 		self.embers[i] = { p = Make.shard(V3(0.34, 0.5, 0.34) * (0.7 + i % 4 * 0.25) * q, CF(), if i % 3 == 0 then Ui.WHITE else one, view, true), x = sin(i * 2.4) * 17 * q, z = math.cos(i * 1.7) * 9 * q, y = i / 14 % 1, v = 0.05 + i % 5 * 0.012 }
 	end
 	self.q = q
+	self.nose = rig.size.Z * 0.5 -- от середины зверя до морды
+	self.relic = Relic.new(rig, {
+		root = view,
+		burst = function(at: CFrame, n: number, b: any)
+			self:burst(at.Position, math.ceil(n / 3), b.speed * 0.45)
+		end,
+	})
 	for _ = 1, 24 do
 		Animator.step(rig, 1 / 30, CF(0, -0.45, 0), if o.still then "idle" else "run", 40)
 	end
@@ -278,6 +441,8 @@ function Stage.play(self: any, name: string): boolean
 	end
 	self:cease()
 	self.act, self.since = name, 0
+	table.clear(self.did)
+	table.clear(self.paid)
 	local start = ACTS[name].start
 	if start then
 		start(self)
@@ -291,6 +456,7 @@ function Stage.cease(self: any)
 	if stop then
 		stop(self)
 	end
+	self.spot, self.v = nil, nil
 end
 
 -- Прыжок из окна на игрока. Сколько он длится, столько окну ещё жить.
@@ -342,7 +508,14 @@ function Stage.update(self: any, dt: number)
 		-- Картинка в магазине: раз в несколько секунд красуется.
 		mood = if t % 6 < 1.7 then "joy" else "idle"
 	end
+	local relic = self.relic
+	if relic then
+		relic:before(dt, pace)
+	end
 	Animator.step(rig, dt, at, mood :: any, pace)
+	if relic then
+		relic:after(dt, at, self.v or pace)
+	end
 	self.shade.CFrame = CF(at.X, -0.52, at.Z) * A(0, 0, math.pi / 2)
 	for _, c in self.chips do
 		if c.life > 0 then
@@ -365,6 +538,9 @@ function Stage.update(self: any, dt: number)
 end
 
 function Stage.destroy(self: any)
+	if self.relic then
+		self.relic:destroy()
+	end
 	self.rig:destroy()
 	self.view:Destroy()
 end

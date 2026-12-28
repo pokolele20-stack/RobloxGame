@@ -1,66 +1,24 @@
-"""Во сколько раз зверь за Robux ускоряет развитие. Берёт полный симулятор хозяйства (econ.luau), даёт зверя на первой минуте и подмешивает его способности в общий Sim.
-Способности здесь опытные: в игру их переносят, когда владелец выберет зверя.
+"""Во сколько раз зверь за Robux ускоряет развитие. Берёт полный симулятор хозяйства (econ.luau) и даёт зверя с первой минуты, уровень как в наборе. Способности считает сам Sim.
 python3 tools/test/donpet.py [часы=8] [прогонов=4]"""
 import pathlib, subprocess, sys, re, os, concurrent.futures as cf
 root = pathlib.Path(__file__).resolve().parents[2]; os.chdir(root); hours, seeds = (int(v) for v in (sys.argv[1:3] + ['8', '4'][len(sys.argv[1:3]):]))
 subprocess.run(['python3', 'tools/test/bundle.py', 'tools/test/econ.luau'], check=True, stdout=subprocess.DEVNULL); src = pathlib.Path('out/test.luau').read_text()
 GIFT = '''
-if BEAST then
-	PetData.pets.phoenix.power = POWER
-	-- сила: как у сильнейшего в упряжке, умноженная на MULT
-	local power = PetData.power
-	Balance.teamPower = function(team)
-		local sum, top, own = 0, 1, nil
-		for _, p in team do local n = power(p.s, p.m, p.x, p.g) if p.s == "phoenix" then own = n else sum += n top = math.max(top, n) end end
-		return math.max(1, sum + (if own then math.max(own, top * MULT) else 0))
-	end
-	local perks = Balance.perks
-	Balance.perks = function(stats, team)
-		perks(stats, team)
-		for _, p in team do if p.s == "phoenix" then stats.beast = BEAST end end
-		if stats.beast == "bull" then stats.magnet += 10 elseif stats.beast == "owl" or stats.beast == "cobra" then stats.nitro += 1 end
-	end
-	local hit, strike, step = Sim.hit, Sim.strike, Sim.step
-	USED = { pass = 0, save = 0, blow = 0, back = 0, runs = 0 }
-	Sim.hit = function(s, item, ev)
-		local b = s.stats.beast
-		if s.nitro > 0 or s.ghost > 0 then
-			if b == "cobra" and s.nitro > 0 then s.coins += Zones.list[s.zone].coin * 6 end
-		elseif b == "bull" and s.t >= (s.passAt or 0) then
-			-- бык: раз в 12 с преграда разлетается, свет из-под черепков толкает сани 1,5 с
-			s.passAt = s.t + 12 s.taken[item.id] = true s.smashCount += 1 s.boost = math.max(s.boost, 1.5) USED.pass += 1
-			return
-		end
-		return hit(s, item, ev)
-	end
-	Sim.strike = function(s, dt, before, ev)
-		if s.stats.beast ~= "mirror" or s.t < (s.mirrorAt or 0) then return strike(s, dt, before, ev) end
-		local had = s.shields
-		s.shields += 1
-		strike(s, dt, before, ev)
-		if s.shields <= had then s.shields = had s.mirrorAt = s.t + 25 s.aid += 15 USED.blow += 1 else s.shields -= 1 end
-	end
+local USED = { ram = 0, hoop = 0, runs = 0 }
+if WITH then
+	local step = Sim.step
 	Sim.step = function(s, dt, input)
 		local ev = step(s, dt, input)
-		local b = s.stats.beast
-		-- жираф: каждые 25 монет окна загораются, рывок на 1,6 с
-		if b == "giraffe" and s.coinCount // 25 > (s.lit or 0) then s.lit = s.coinCount // 25 s.boost = math.max(s.boost, 1.6) USED.back += 1 end
-		-- аксолотль: каждые 25 с пузырь на один удар; второй не копится
-		if b == "axolotl" and s.t >= (s.bubbleAt or 5) then s.bubbleAt = s.t + 25 if s.shields == 0 then s.shields = 1 USED.pass += 1 end end
-		if b == "owl" and s.lead < 20 and s.t >= (s.stareAt or 0) and not s.caught then s.stareAt = s.t + 20 s.aid += 12 USED.back += 1 end
+		for _, e in ev do if USED[e.kind] then USED[e.kind] += 1 end end
 		if s.t < 0.05 then USED.runs += 1 end
-		if (b == "owl") and s.caught and not s.saved then
-			s.saved, s.caught, s.ghost, s.lead, s.held, s.slow = true, false, 3, 45, 1.5, 0
-			USED.save += 1
-		end
 		return ev
 	end
 end
 '''
 a = src.index('if TUNE then TUNE'); a = src.index('\n', a) + 1; src = src[:a] + GIFT + src[a:]
-b = src.index('pets[1].g = nil'); src = src[:b] + 'pets[1].g = nil if BEAST or WITH then table.insert(pets, { s = "phoenix", m = "normal", x = 0 }) team() end ' + src[b + len('pets[1].g = nil'):]
-src += '\nif BEAST then print(string.format("USED за заезд: проход или пузырь %.2f, спасение %.2f, удар отбит %.2f, взгляд или рывок %.2f", USED.pass / USED.runs, USED.save / USED.runs, USED.blow / USED.runs, USED.back / USED.runs)) end\n'
-RUNS = [('без зверя', 'BEAST=nil'), ('феникс, как сейчас', 'WITH=true')] + [(f'бык x{m}', f'BEAST="bull" MULT={m} POWER=60') for m in (1, 1.25)] + [(f'кобра x{m}, начальная сила {p}', f'BEAST="cobra" MULT={m} POWER={p}') for m, p in ((.3, 8), (.3, 16), (.5, 8), (.5, 16), (.7, 16))] + [('кобра без колеса x0.5, сила 16', 'BEAST="none" MULT=.5 POWER=16')]
+b = src.index('pets[1].g = nil'); src = src[:b] + 'pets[1].g = nil if WITH then table.insert(pets, { s = WITH, m = "normal", x = PetData.levelXp(LEVEL) + 1 }) team() end ' + src[b + len('pets[1].g = nil'):]
+src += '\nif WITH then print(string.format("USED за заезд: снёс бык %.2f, снесла кобра %.2f", USED.ram / USED.runs, USED.hoop / USED.runs)) end\n'
+RUNS = [('без зверя', '')] + [(f'{p} {l}', f'WITH="{p}" LEVEL={l}') for p, l in (('phoenix', 20), ('shatter_bull', 20), ('storm_wolf', 10), ('hoop_cobra', 10))]
 def go(j):
     i, (name, head) = j; f = pathlib.Path(f'out/donpet_{i}.luau'); f.write_text(f'WHO={{"active"}} PASS=false HOURS={hours} SEEDS={seeds} TUNE=nil {head}\n' + src); r = subprocess.run([os.environ.get('LUAU', '/root/lt/luau'), '-O2', str(f)], capture_output=True, text=True); f.unlink()
     o = r.stdout; av = re.search(r'СРЕДНЕЕ (.*)', o); return name, av.group(1) if av else (o + r.stderr)[-400:], (re.search(r'USED.*', o) or [''])[0], re.findall(r'заездов (\d+) \((\d+) с\)', o)

@@ -1,11 +1,13 @@
 --!strict
 -- Звери из наборов: то, чего нет у обычных. Повадка в упряжке, постоянный след и главный миг способности.
--- Party зовёт before до позы (углы поверх пружин) и after после неё (кости, которые ведёт сама сцена).
+-- Party зовёт before до позы (углы поверх пружин) и after после неё (кости, которые ведёт сама сцена), а road сводит их с тем, что решил Sim.beast.
+-- В окне набора (Stage) зверь стоит как вылеплен: low = 0, посадки в упряжке нет, искры и щепки рисует само окно.
 -- В упряжке обзор важнее вида: кобра стелется, капюшон и солнце лежат на шее, у быка сложены хвост, грива и черепки. Высокая стойка только в покое.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Make = require(script.Parent.Make)
 local Fx = require(script.Parent.Fx)
 local Rig = require(script.Parent.Rig)
+local Sim = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Sim"))
 
 local Relic = {}
 Relic.__index = Relic
@@ -33,18 +35,18 @@ local function put(node: any, at: CFrame)
 	node.world = nil
 end
 
-export type Relic = { rig: any, t: number, go: number?, push: number, lift: number, HIT: number, before: (Relic, number, number) -> (), after: (Relic, number, CFrame, number) -> (), act: (Relic) -> (), destroy: (Relic) -> () }
+export type Relic = { rig: any, t: number, go: number?, push: number, lift: number, HIT: number, new: any, road: (Relic, any, number, number, (any) -> ()) -> number, before: (Relic, number, number) -> (), after: (Relic, number, CFrame, number) -> (), act: (Relic, number?) -> (), destroy: (Relic) -> () }
 
 ---------------------------------------------------------------------------
 -- Кобра-колесо
 ---------------------------------------------------------------------------
-local Cobra: any = { HIT = 0.95, LONG = 2.5 }
+local Cobra: any = { HIT = 0.95, LONG = 2.5, FRONT = 4 }
 local FAN = { "A", "B", "C", "D", "E" }
 local HOOD = { 31, 57, 83, 109, 135 } -- под каким углом лепесток вылеплен, от верха
 local VEIL = { 25, 48, 71, 95, 120 }
 local LOW: { [string]: number } = { Chest = -102, Neck = 10, Neck2 = 26, Neck3 = 20, Head = 48, Dawn = 196, Spine10 = 22 } -- стойка ложится вперёд, солнце на шею
 local CHAIN = { "Head", "Neck3", "Neck2", "Neck", "Chest", "Body", "Spine1", "Spine2", "Spine3", "Spine4", "Spine5", "Spine6", "Spine7", "Spine8", "Spine9", "Spine10" }
-local CURL, OPEN = 0.62, 1.5 -- когда колесо сомкнулось и когда разматывается
+local CURL = 0.62 -- когда колесо сомкнулось. Разматывается на self.open: рывок кончился
 
 function Cobra.make(self: any)
 	local rig = self.rig
@@ -71,9 +73,9 @@ function Cobra.make(self: any)
 	end
 	self.rest, self.long = rest, long
 	self.round = (long[#CHAIN] + 0.26 * long[#CHAIN] / 4) / TAU -- радиус кольца по середине тела
-	self.thick = rig.height * 0.1
+	self.thick, self.tall = rig.height * 0.1, rig.height
 	self.spots = {}
-	for i = 1, 4 do
+	for i = 1, if self.stage then 0 else 4 do
 		local p = Make.part(V3(1.5, 0.06, 1.5), CF(0, -60, 0), Color3.fromHex(if i % 2 == 0 then "FFF0A8" else "9FFBF2"), Rig.root, Enum.Material.Neon)
 		p.CastShadow, p.Transparency = false, 0.35
 		self.spots[i] = p
@@ -81,18 +83,21 @@ function Cobra.make(self: any)
 end
 
 -- Насколько кольцо замкнуто: у головы раньше, у хвоста позже.
-local function curled(t: number?, i: number): number
+local function curled(t: number?, i: number, open: number): number
 	if not t then
 		return 0
 	end
 	local far = abs(i - 6) / 10 -- от опоры в обе стороны
-	return ease((t - 0.18 - 0.12 * (1 - far)) / 0.34) * (1 - ease((t - OPEN - 0.1 * (1 - far)) / 0.34))
+	return ease((t - 0.18 - 0.12 * (1 - far)) / 0.34) * (1 - ease((t - open - 0.1 * (1 - far)) / 0.34))
 end
 
 function Cobra.before(self: any, dt: number, v: number)
-	local t, go = self.t, self.go
+	local t, go, OPEN = self.t, self.go, self.open
 	local e = self.extra
 	table.clear(e)
+	if self.stage then
+		return Cobra.pose(self, dt)
+	end
 	local w = t * clamp(v / 14, 3, 9)
 	local wheel = if go then ease((go - 0.15) / 0.3) * (1 - ease((go - OPEN) / 0.4)) else 0
 	local flare = 0.5 + 0.5 * sin(t * 1.7) -- капюшон дышит
@@ -126,34 +131,63 @@ function Cobra.before(self: any, dt: number, v: number)
 	self.lift = if go then 2.2 * hill(go, 0.16, 0.4, 0.42, 0.62) else 0
 end
 
+-- Окно набора: стойка своя, вылепленная. Перед колесом втягивает шею, на броске и после колеса капюшон раскрывается волной, погремушка трещит.
+function Cobra.pose(self: any, dt: number)
+	local t, go, e = self.t, self.go, self.extra
+	local flare, rattle = self.flare or 0, self.rattle or 0
+	local coil = if go then hill(go, 0, 0.16, 0.2, 0.34) else 0
+	e.Neck2 = { 0.3 * coil + 0.12 * flare, 0.05 * sin(t * 1.3), 0 }
+	e.Head = { -0.35 * coil - 0.1 * flare, 0.06 * sin(t * 1.3 - 1), 0 }
+	e.Jaw = { -0.5 * max(coil, flare), 0, 0 }
+	e.Spine10 = { 0, 0.2 * sin(t * 44) * max(rattle, coil), 0 }
+	e.Halo = { 0, 0, t * 0.5 }
+	local dive = self.dive or 0 -- прижалась: доля посадки в упряжке
+	local shut = self.shut or dive -- капюшон сложен
+	if dive > 0 then
+		for name, x in LOW do
+			e[name] = e[name] or { 0, 0, 0 }
+			e[name][1] += rad(x) * dive
+		end
+	end
+	for i, k in FAN do
+		local wave = 0.05 * sin(t * 2.2 - i * 0.8) + 0.16 * flare * sin(t * 13 - i * 1.1)
+		for _, s in SIDES do
+			e["Hood" .. k .. s[1]] = { 0.12 * flare - 0.5 * shut, 0, s[2] * (0.1 * flare - wave * 0.5 + shut * rad(150 - HOOD[i]) * 0.8) }
+			e["Veil" .. k .. s[1]] = { 0.2 * flare - 0.4 * shut, 0, s[2] * (0.16 * flare - wave + shut * rad(150 - VEIL[i]) * 0.8) }
+		end
+	end
+	self.push, self.lift, self.wheel = 0, 0, 0
+end
+
 function Cobra.after(self: any, dt: number, at: CFrame, v: number)
-	local rig, go = self.rig, self.go
+	local rig, go, OPEN = self.rig, self.go, self.open
 	local nodes, index = rig.nodes, rig.index
 	-- Общая походка мотает корпус целиком: змее оставлена треть, волну даёт она сама. Тело лежит на дороге, звенья кверху почти не гнутся,
 	-- иначе на посадке хвост вставал бы дыбом.
 	local px, py, pz = at:ToObjectSpace(rig.root):ToEulerAnglesYXZ()
 	put(nodes[index.Body], CFrame.fromEulerAnglesYXZ(px, py, pz).Rotation:Inverse() * CFrame.fromEulerAnglesYXZ(px * 0.5, py * 0.35, pz * 0.25))
-	for i = 1, 9 do
+	for i = 1, if self.stage then 0 else 9 do
 		local node = nodes[index["Spine" .. i]]
 		local x, y, z = (node.rot :: CFrame):ToEulerAnglesYXZ()
 		put(node, CFrame.fromEulerAnglesYXZ(clamp(x, -0.05, 0.05), clamp(y, -0.6, 0.6), clamp(z, -0.05, 0.05)))
 	end
 	if go and go > 0.18 and go < OPEN + 0.46 then
-		local R = self.round
-		local out = R + self.thick
+		local size = rig.height / self.tall -- на сцене вылупления растёт на ходу
+		local R, thick = self.round * size, self.thick * size
+		local out = R + thick
 		-- Обороты: сколько прошло дороги, но целое число, чтобы разматываться головой вперёд.
 		if not self.turns then
 			self.turns = max(1, math.round(v * (OPEN - CURL) / (TAU * out)))
 		end
 		local u = clamp((go - CURL + 0.1) / (OPEN - CURL + 0.1), 0, 1)
 		local spin = TAU * self.turns * (u + 0.12 * sin(TAU * u) / TAU)
-		local base = pi - self.long[6] / R
+		local base = pi - self.long[6] / self.round
 		local lands = go - CURL
 		local squash = 1 - 0.09 * ring(lands, 16, 7)
 		local hub = at * CF(0, out * squash, 0) * ANG(0, 0, 0.05 * sin(go * 9))
 		local goal: { CFrame } = {}
 		for i = 1, #CHAIN do
-			local a = self.long[i] / R + base + spin
+			local a = self.long[i] / self.round + base + spin
 			local o, q = V3(0, cos(a), -sin(a)), V3(0, -sin(a), -cos(a))
 			goal[i] = hub * CFrame.fromMatrix(o * R, q, -o, q:Cross(-o)) * self.rest[i]
 		end
@@ -163,7 +197,7 @@ function Cobra.after(self: any, dt: number, at: CFrame, v: number)
 			local node = nodes[index[CHAIN[i]]]
 			local up = (if from then where[from] else rig.root) * node.offset
 			local want = up:Inverse() * goal[i]
-			local k = curled(go, i)
+			local k = curled(go, i, OPEN)
 			local rot = if k >= 1 then want else (node.rot :: CFrame):Lerp(want, k)
 			put(node, rot)
 			where[i] = up * rot
@@ -176,12 +210,12 @@ function Cobra.after(self: any, dt: number, at: CFrame, v: number)
 			seat(i, i - 1)
 		end
 		-- Лепестки становятся боками колеса, солнце его ступицей.
-		local k = curled(go, 3)
+		local k = curled(go, 3, OPEN)
 		for i, n in FAN do
 			for _, s in SIDES do
 				for q, name in { "Hood", "Veil" } do
 					local node = nodes[index[name .. n .. s[1]]]
-					put(node, (node.rot :: CFrame):Lerp(CF(-s[2] * self.thick * (0.85 + 0.2 * q), 0, 0) * ANG(0, s[2] * rad(84), 0) * ANG(0, 0, s[2] * rad(8 * (3 - i))), k))
+					put(node, (node.rot :: CFrame):Lerp(CF(-s[2] * thick * (0.85 + 0.2 * q), 0, 0) * ANG(0, s[2] * rad(84), 0) * ANG(0, 0, s[2] * rad(8 * (3 - i))), k))
 				end
 			end
 		end
@@ -192,11 +226,11 @@ function Cobra.after(self: any, dt: number, at: CFrame, v: number)
 		put(halo, (halo.rot :: CFrame):Lerp((arc * halo.offset):Inverse() * hub * ANG(0, pi / 2, 0) * ANG(0, 0, -spin), k))
 		if go > CURL and go < OPEN and not self.rolled then
 			self.rolled = true
-			Fx.burst(at * CF(0, 0.6, 0), 14, { color = Color3.fromHex("FFE45A"), color2 = Color3.fromHex("4DFFF0"), size = 1.3, life = 0.45, speed = 26, spread = 70, gravity = 20, glow = 1 })
+			self.burst(at * CF(0, 0.6, 0), 14, { color = Color3.fromHex("FFE45A"), color2 = Color3.fromHex("4DFFF0"), size = 1.3, life = 0.45, speed = 26, spread = 70, gravity = 20, glow = 1 })
 		end
 		if go > OPEN + 0.3 and not self.landed then
 			self.landed = true
-			Fx.burst(at * CF(0, 0.6, -2), 18, { color = Color3.fromHex("FFE45A"), color2 = Color3.fromHex("FFFFFF"), size = 1.5, life = 0.5, speed = 30, spread = 80, gravity = 26, glow = 1 })
+			self.burst(at * CF(0, 0.6, -2), 18, { color = Color3.fromHex("FFE45A"), color2 = Color3.fromHex("FFFFFF"), size = 1.5, life = 0.5, speed = 30, spread = 80, gravity = 26, glow = 1 })
 		end
 	elseif self.turns then
 		self.turns, self.rolled, self.landed = nil, nil, nil
@@ -209,15 +243,14 @@ function Cobra.after(self: any, dt: number, at: CFrame, v: number)
 		local grow = 0.55 + 0.45 * sin(a * 1.7)
 		p.Size = V3(h * 0.1 * grow + 0.2, 0.06, h * 0.2 * grow + 0.3)
 		p.Transparency = 0.3 + 0.5 * (1 - grow)
-		table.insert(Rig.moveParts, p)
-		table.insert(Rig.moveFrames, at * CF(side * h * (0.24 + 0.06 * sin(a)), 0.07, h * (0.55 - 0.32 * i + 0.1 * cos(a))) * ANG(0, 0.5 * sin(a * 0.7) + 0.7 * side, 0))
+		self:move(p, at * CF(side * h * (0.24 + 0.06 * sin(a)), 0.07, h * (0.55 - 0.32 * i + 0.1 * cos(a))) * ANG(0, 0.5 * sin(a * 0.7) + 0.7 * side, 0))
 	end
 end
 
 ---------------------------------------------------------------------------
 -- Бык-осколок
 ---------------------------------------------------------------------------
-local Bull: any = { HIT = 0.75, LONG = 2.3 }
+local Bull: any = { HIT = 0.75, LONG = 2.3, FRONT = 8 }
 -- Черепок: куда отлетает (в долях роста, оси зверя), как крутится, когда возвращается.
 local SHARDS: { [string]: { any } } = {
 	ShHump = { V3(0.1, 0.42, 0.5), V3(2.4, 0.8, 1.1), 1.62 },
@@ -232,7 +265,7 @@ local CHIPS = 16
 function Bull.make(self: any)
 	self.chips, self.cracks, self.next = {}, {}, 1
 	for i = 1, 9 do -- трещина света под копытом: три щепки на шаг, по кругу
-		local p = Make.wedge(V3(0.16, 0.08, 1.4), CF(0, -60, 0), Color3.fromHex(if i % 3 == 0 then "D2FBFF" else "1FC8FF"), Rig.root)
+		local p = Make.wedge(V3(0.16, 0.08, 1.4), CF(0, -60, 0), Color3.fromHex(if i % 3 == 0 then "D2FBFF" else "1FC8FF"), self.root)
 		p.Material, p.CastShadow = Enum.Material.Neon, false
 		self.cracks[i] = { p = p, age = 9, at = CFrame.identity }
 	end
@@ -253,25 +286,36 @@ end
 function Bull.before(self: any, dt: number, v: number)
 	local t, go = self.t, self.go
 	local e = self.extra
+	local fold = if self.stage then 0 else 1 -- в окне грива, хвост и черепки стоят как вылеплены
 	table.clear(e)
 	local w = t * 7
 	local charge = if go then hill(go, 0, 0.3, 0.72, 0.95) else 0
 	local cry = if go then hill(go, 1.62, 1.76, 1.95, 2.25) else 0
 	local lick = 1 + 0.8 * charge
 	-- Пламя на ветру: грива прижата назад, веер хвоста сложен вдвое и стелется.
-	e.ManeA = { -0.42 - 0.3 * charge + 0.35 * cry + 0.1 * lick * sin(w), 0.07 * sin(w * 0.6), 0 }
-	e.ManeB = { -0.5 - 0.3 * charge + 0.35 * cry + 0.11 * lick * sin(w - 0.8), 0.08 * sin(w * 0.6 - 0.7), 0 }
-	e.ManeC = { -0.42 - 0.2 * charge + 0.3 * cry + 0.12 * lick * sin(w - 1.6), 0.09 * sin(w * 0.6 - 1.4), 0 }
+	e.ManeA = { -0.42 * fold - 0.3 * charge + 0.35 * cry + 0.1 * lick * sin(w), 0.07 * sin(w * 0.6), 0 }
+	e.ManeB = { -0.5 * fold - 0.3 * charge + 0.35 * cry + 0.11 * lick * sin(w - 0.8), 0.08 * sin(w * 0.6 - 0.7), 0 }
+	e.ManeC = { -0.42 * fold - 0.2 * charge + 0.3 * cry + 0.12 * lick * sin(w - 1.6), 0.09 * sin(w * 0.6 - 1.4), 0 }
 	for _, s in SIDES do
 		local q = s[2]
-		e["ManeD" .. s[1]] = { 0.08 * sin(w - 0.4), q * (0.2 + 0.09 * sin(w - 1)), 0 }
-		e["TailB" .. s[1]] = { 0.08 * sin(w - 2.6), 0, -q * (0.46 - 0.46 * cry) + 0.05 * sin(w * 0.7) }
-		e["TailB" .. s[1] .. "2"] = { 0.12 * sin(w - 3.4), 0, -q * 0.12 }
-		e["TailC" .. s[1]] = { 0.09 * sin(w - 2.9), 0, -q * (0.8 - 0.8 * cry) + 0.05 * sin(w * 0.7 - 0.4) }
+		e["ManeD" .. s[1]] = { 0.08 * sin(w - 0.4), q * (0.2 * fold + 0.09 * sin(w - 1)), 0 }
+		e["TailB" .. s[1]] = { 0.08 * sin(w - 2.6), 0, -q * (0.46 - 0.46 * cry) * fold + 0.05 * sin(w * 0.7) }
+		e["TailB" .. s[1] .. "2"] = { 0.12 * sin(w - 3.4), 0, -q * 0.12 * fold }
+		e["TailC" .. s[1]] = { 0.09 * sin(w - 2.9), 0, -q * (0.8 - 0.8 * cry) * fold + 0.05 * sin(w * 0.7 - 0.4) }
 	end
-	e.Tail = { -0.62 + 0.5 * cry - 0.2 * charge, 0.12 * sin(t * 2.2), 0 }
+	e.Tail = { (-0.62 + 0.5 * cry) * fold - 0.2 * charge, 0.12 * sin(t * 2.2), 0 }
 	e.TailA = { 0.08 * sin(w - 2.4), 0, 0.05 * sin(w * 0.7) }
 	e.TailA2 = { 0.13 * sin(w - 3.2), 0, 0 }
+	local rear = self.rear or 0 -- окно набора: встал на дыбы, передние ноги поджаты
+	if rear > 0 then
+		for _, s in SIDES do
+			local k = if s[2] > 0 then 1 else 0.75
+			e["LegF" .. s[1] .. "1"] = { 0.95 * rear * k, 0, 0 }
+			e["LegF" .. s[1] .. "2"] = { -1.5 * rear * k, 0, 0 }
+			e["LegF" .. s[1] .. "3"] = { -0.5 * rear, 0, 0 }
+			e["LegB" .. s[1] .. "1"] = { -0.5 * rear, 0, 0 }
+		end
+	end
 	-- Разбег рогами вперёд, после сборки вскинул голову.
 	e.Head = { 0, 0.12 * cry * sin(t * 26), 0 }
 	e.Jaw = { -0.45 * cry, 0, 0 }
@@ -306,7 +350,7 @@ function Bull.after(self: any, dt: number, at: CFrame, v: number)
 		local i = #name + string.byte(name, -1) + string.byte(name, -2)
 		local move, turn = Vector3.zero, CFrame.identity
 		if float then
-			move = float * h + V3(0, 0.02 * h * sin(t * 2.3 + i), 0.012 * h * cos(t * 1.9 + i))
+			move = float * (if self.stage then 0 else h) + V3(0, 0.02 * h * sin(t * 2.3 + i), 0.012 * h * cos(t * 1.9 + i))
 			turn = ANG(0.12 * sin(t * 1.7 + i), 0.16 * sin(t * 1.3 + i * 2), 0.1 * sin(t * 2.1 + i))
 		end
 		if go then
@@ -327,22 +371,27 @@ function Bull.after(self: any, dt: number, at: CFrame, v: number)
 					move -= s[1].Unit * h * 0.035 * ring(seat, 22, 10)
 					if not self.snap[name] then
 						self.snap[name] = true
-						Fx.burst(CF((rig:node(name) :: any).Position), 5, { color = Color3.fromHex("FFD76A"), color2 = Color3.fromHex("D2FBFF"), size = 1.1, life = 0.3, speed = 16, spread = 180, glow = 1 })
+						self.burst(CF((rig:node(name) :: any).Position), 5, { color = Color3.fromHex("FFD76A"), color2 = Color3.fromHex("D2FBFF"), size = 1.1, life = 0.3, speed = 16, spread = 180, glow = 1 })
 					end
 				end
 			end
 		end
-		if go or float then
+		local apart = self.scatter or 0 -- окно набора: насколько черепки разлетелись
+		if apart > 0 then
+			move += s[1] * h * apart
+			turn *= ANG(s[2].X * apart * 0.6, s[2].Y * apart * 0.6, s[2].Z * apart * 0.6)
+		end
+		if go or float or self.stage then
 			put(node, CF(move) * turn * (node.rot :: CFrame))
 		end
 	end
 	if go and go >= Bull.HIT and not self.broke then
 		self.broke = true
 		local from = at * CF(0, h * 0.42, -h * 0.35)
-		Fx.burst(from, 26, { color = Color3.fromHex("D2FBFF"), color2 = Color3.fromHex("1FC8FF"), size = 1.6, life = 0.5, speed = 46, spread = 180, gravity = 10, glow = 1 })
+		self.burst(from, 26, { color = Color3.fromHex("D2FBFF"), color2 = Color3.fromHex("1FC8FF"), size = 1.6, life = 0.5, speed = 46, spread = 180, gravity = 10, glow = 1 })
 		for i = 1, CHIPS do
 			local k = 0.5 + self.rnd:NextNumber() * 0.9
-			local p = Make.shard(V3(1.5 * k, 0.35, 1.8 * k), from, Color3.fromHex(({ "FFF3E2", "FFF3E2", "1D3FD0", "FFB72B" })[i % 4 + 1]), Rig.root)
+			local p = Make.shard(V3(1.5 * k, 0.35, 1.8 * k), from, Color3.fromHex(({ "FFF3E2", "FFF3E2", "1D3FD0", "FFB72B" })[i % 4 + 1]), self.root)
 			local a = i / CHIPS * TAU
 			self.chips[i] = { p = p, off = V3(0, 0, 0), v = V3(cos(a) * (16 + 14 * k), 10 + 16 * sin(a) + 8 * k, 8 + 20 * self.rnd:NextNumber()), spin = V3(self.rnd:NextNumber(-9, 9), self.rnd:NextNumber(-9, 9), 5), home = 0.62 + 0.55 * i / CHIPS, seat = V3(cos(a) * 0.2, 0.42 + 0.12 * sin(a), 0.25 - 0.6 * i / CHIPS) * h, from = V3(0, h * 0.42, -h * 0.35) }
 		end
@@ -358,17 +407,15 @@ function Bull.after(self: any, dt: number, at: CFrame, v: number)
 		local slow = (1 - exp(-3.2 * age)) / 3.2
 		local free = c.from + c.v * slow + V3(0, -9 * age * age, 0)
 		local k = ease((age - c.home * 0.5) / (c.home * 0.5)) ^ 1.5
-		table.insert(Rig.moveParts, c.p)
 		local spot: Vector3 = (free :: any):Lerp(c.seat, k)
-		table.insert(Rig.moveFrames, at * CF(spot) * ANG(c.spin.X * age, c.spin.Y * age, c.spin.Z * age))
+		self:move(c.p, at * CF(spot) * ANG(c.spin.X * age, c.spin.Y * age, c.spin.Z * age))
 	end
 	for _, c in self.cracks do
 		if c.age < 0.5 then
 			c.age += dt
 			local u = c.age / 0.45
 			c.p.Transparency = clamp(u, 0, 1)
-			table.insert(Rig.moveParts, c.p)
-			table.insert(Rig.moveFrames, if u < 1 then c.at else CF(0, -60, 0))
+			self:move(c.p, if u < 1 then c.at else CF(0, -60, 0))
 		end
 	end
 end
@@ -376,28 +423,85 @@ end
 ---------------------------------------------------------------------------
 local KIND: { [string]: any } = { hoop_cobra = Cobra, shatter_bull = Bull }
 
-function Relic.new(rig: Rig.Rig): Relic?
+-- stage: окно набора. root: куда класть части, burst: чем рисовать искры.
+function Relic.new(rig: Rig.Rig, stage: { root: Instance, burst: (CFrame, number, any) -> () }?): Relic?
 	local kind = KIND[rig.id]
 	if not kind or not rig.index.Body then
 		return nil
 	end
-	local self: any = setmetatable({ rig = rig, kind = kind, t = 0, push = 0, lift = 0, extra = {}, snap = {}, chips = {}, rnd = Random.new(3), HIT = kind.HIT }, Relic)
+	local self: any = setmetatable({ rig = rig, kind = kind, t = 0, push = 0, lift = 0, extra = {}, snap = {}, chips = {}, rnd = Random.new(3), HIT = kind.HIT, open = 1.5, rate = 1, done = {}, stage = stage, root = if stage then stage.root else Rig.root, burst = if stage then stage.burst else Fx.burst }, Relic)
 	rig.anim.extra = self.extra
 	kind.make(self)
 	return self
 end
 
--- Главный миг. Удар о преграду через HIT секунд.
-function Relic.act(self: any)
-	self.go, self.broke = 0, nil
+function Relic.move(self: any, p: BasePart, at: CFrame)
+	if self.stage then
+		p.CFrame = at -- части в ViewportFrame общая очередь не двигает
+	else
+		table.insert(Rig.moveParts, p)
+		table.insert(Rig.moveFrames, at)
+	end
+end
+
+-- Главный миг. Бык: удар о преграду через HIT секунд. Кобра: long секунд катится колесом.
+function Relic.act(self: any, long: number?)
+	self.go, self.broke, self.rate = 0, nil, 1
+	self.open = max(1.5, (long or 0) + 0.2)
 	table.clear(self.snap)
+end
+
+-- Сводит зверя с тем, что решил Sim.beast: бык успевает разбежаться к приговорённому препятствию, кобра сворачивается на весь рывок.
+-- ahead, x: где зверь на трассе. Отдаёт, где ему бежать поперёк дороги. smash: препятствие разлетелось.
+function Relic.road(self: any, s: Sim.State, ahead: number, x: number, smash: (any) -> ()): number
+	local front = ahead + self.rig.size.Z * 0.35 + self.kind.FRONT
+	if next(s.doom) == nil then
+		table.clear(self.done)
+	end
+	if self.kind == Cobra then
+		if not self.go and s.stats.hoop and s.nitro > 1 and not s.race then
+			self:act(s.nitro)
+		end
+		for id, item in s.doom do
+			if not self.done[id] and s.stats.hoop and front >= item.d then
+				self.done[id] = true
+				smash(item)
+			end
+		end
+		return x
+	end
+	for id, item in s.doom do
+		if not self.done[id] and s.stats.ram then
+			local wait = max(0, item.d - front - (if self.aim then 0 else 4)) / max(s.v, 30)
+			if self.aim ~= item and wait <= self.HIT then
+				self:act()
+				self.aim = item
+			end
+			if self.aim == item then
+				self.rate = clamp((self.HIT - self.go) / max(wait, 0.04), 0.6, 2.4)
+				if wait <= 0 then
+					self.done[id], self.rate = true, 1
+					self.go = max(self.go, self.HIT)
+					smash(item)
+				end
+			end
+		end
+	end
+	-- Препятствие взято на прицел: сани могут уйти с полосы, бык добегает по ней.
+	local aim, go = self.aim, self.go
+	if not aim or not go then
+		self.aim = nil
+		return x
+	end
+	local w = ease(go / 0.35) * (1 - ease((go - self.HIT - 0.05) / 0.5))
+	return x + (Sim.itemX(aim, s.t) - x) * w
 end
 
 function Relic.before(self: any, dt: number, v: number)
 	self.t += dt
 	if self.go then
-		self.go += dt
-		if self.go > self.kind.LONG then
+		self.go += dt * self.rate
+		if self.go > (if self.kind == Cobra then self.open + 1 else self.kind.LONG) then
 			self.go = nil
 		end
 	end
