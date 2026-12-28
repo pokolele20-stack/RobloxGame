@@ -101,6 +101,14 @@ for try = 0, tonumber(string.match("--ARG", "_n(%d+)")) or 15 do
 					local w = pet.rig:node(node.name).Position - eye
 					local u = w:Dot(d) / d:Dot(d)
 					if u > 0 and u < 0.97 and (w - d * u).Magnitude < 0.09 * pet.rig.height then shutBy = true by[node.name] = true end
+					if node.parent and string.sub(node.name, 1, 4) == "Wing" then -- крыло: полотно с перьями, а не одни кости
+						local was = pet.rig:node(pet.rig.nodes[node.parent].name).Position - eye
+						for k = 0.33, 1.7, 0.33 do
+							local q = was + (w - was) * k
+							local u = q:Dot(d) / d:Dot(d)
+							if u > 0 and u < 0.97 and (q - d * u).Magnitude < 0.13 * pet.rig.height then shutBy = true by[node.name] = true end
+						end
+					end
 				end
 				local e, p = y.base:PointToObjectSpace(eye), y.base:PointToObjectSpace(o.Position)
 				for i, w in tall do
@@ -119,7 +127,7 @@ for try = 0, tonumber(string.match("--ARG", "_n(%d+)")) or 15 do
 		end
 		if math.min(g, z) < near then near, nearT, who = math.min(g, z), since, if g < z then "гость" else "зверь" end
 		wide = math.max(wide, high) if high > 1.02 then out += D end
-		if seen < all * 0.6 then shut += D end
+		if seen < all * 0.6 then shut += D by[string.format('@%.2f', since)] = true end
 		-- Стоит столбом: ни одна часть тела не сдвинулась.
 		local go = 0
 		local pose = {}

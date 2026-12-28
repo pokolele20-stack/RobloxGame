@@ -42,8 +42,8 @@ local function frame(eye: Vector3, points: { Vector3 }, aspect: number): Shot
 end
 
 -- walk: путь гостя от того места, где он сейчас. r, tall: сколько места занимает зверь вокруг себя и его рост. next: камера сцены, когда к ней подъедут.
--- block: что закрывает вид { x, полширины, z, высота }. bad: насколько плох взгляд для двора (забор, фон).
-function Wide.pick(walk: { Vector3 }, r: number, tall: number, aspect: number, next: Vector3, block: { { number } }, bad: (Vector3, Vector3, number) -> number): Shot
+-- wing: где крылья, пока зверь поворачивается, и где в это время гость, web: полширины крыла. block: что закрывает вид { x, полширины, z, высота }. bad: насколько плох взгляд для двора (забор, фон).
+function Wide.pick(walk: { Vector3 }, r: number, tall: number, aspect: number, next: Vector3, wing: { { at: Vector3, list: { Vector3 } } }, web: number, block: { { number } }, bad: (Vector3, Vector3, number) -> number): Shot
 	local last = walk[#walk]
 	local best: Shot, least = { eye = next, see = V3(0, 3, 0), fov = 60 }, math.huge
 	local home = math.atan2(next.X, next.Z)
@@ -71,6 +71,21 @@ function Wide.pick(walk: { Vector3 }, r: number, tall: number, aspect: number, n
 				if cost < least then
 					clear(eye, p)
 				end
+			end
+			for _, one in wing do
+				if cost > least then
+					break
+				end
+				local to = one.at + V3(0, 3, 0) - eye
+				local shut = 0
+				for _, w in one.list do
+					local v = w - eye
+					local u = v:Dot(to) / to:Dot(to)
+					if u > 0 and u < 1 then
+						shut = max(shut, web + 1 - (v - to * u).Magnitude)
+					end
+				end
+				cost += 90 * min(1.5, shut)
 			end
 			for u = 0.25, 1, 0.25 do
 				if cost < least then

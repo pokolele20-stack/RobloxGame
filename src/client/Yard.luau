@@ -544,8 +544,17 @@ local function wide(y: Item, pet: Life.Pet, way: Cuddle.Way, base: CFrame, me: V
 		table.insert(walk, V3(sin(a + turn * u), 0, cos(a + turn * u)) * far)
 	end
 	local r: number, tall: number = 0, pet.rig.height
+	local wing = {}
 	for _, node in pet.rig.nodes :: any do
-		local at = pet.rig:node(node.name).Position - pet.at.Position
+		local bone = pet.rig:node(node.name).Position
+		if node.parent and string.sub(node.name, 1, 4) == "Wing" then -- перья идут и дальше последней кости
+			local root = pet.rig:node((pet.rig.nodes :: any)[node.parent].name).Position
+			for k = 0.5, 1.5, 0.5 do
+				local p = base:PointToObjectSpace(root:Lerp(bone, k))
+				table.insert(wing, p)
+			end
+		end
+		local at = bone - pet.at.Position
 		r, tall = max(r, (at * V3(1, 0, 1)).Magnitude) :: number, max(tall, at.Y + 0.16 * pet.rig.height) :: number
 	end
 	r += 0.12 * pet.rig.height + ((base:PointToObjectSpace(pet.at.Position)) * V3(1, 0, 1)).Magnitude -- ещё тормозит до своего места
@@ -556,8 +565,19 @@ local function wide(y: Item, pet: Life.Pet, way: Cuddle.Way, base: CFrame, me: V
 		local at = here:PointToObjectSpace(V3(w.X, 0, w.Z))
 		table.insert(block, { at.X, w.Y, at.Z, up[i] })
 	end
+	-- Пока гость идёт, зверь поворачивается к нему, и крылья метут вместе с ним.
+	local wings, look = {}, base:VectorToObjectSpace(pet.at.LookVector)
+	local spin = math.atan2(-look.X, -look.Z)
+	local slow = (0.6 + 0.34 * abs(spin)) / max(0.3, (goal - p).Magnitude / 15) -- во сколько раз дольше он поворачивается, чем гость идёт
+	for i = 1, if wing[1] then 6 else 0 do
+		local list = {}
+		for k, q in wing do
+			list[k] = turned(-spin * (i - 1) / 5, q)
+		end
+		wings[i] = { at = walk[min(#walk, 1 + math.round((i - 1) * slow))], list = list }
+	end
 	local next = base:PointToObjectSpace((Cuddle.camera({ way = way, base = base, t = RIDE } :: any)).Position)
-	return Wide.pick(walk, r, tall, aspect(), next, block, function(eye: Vector3, see: Vector3, fov: number): number
+	return Wide.pick(walk, r, tall, aspect(), next, wings, 0.13 * pet.rig.height, block, function(eye: Vector3, see: Vector3, fov: number): number
 		local e, to = here * eye, here * see
 		return backdrop(y, e, to, fov) + 6 * (max(0, abs(e.X) - 26) + max(0, 4 - e.Z) + max(0, e.Z - 92))
 	end)
