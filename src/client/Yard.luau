@@ -29,7 +29,7 @@ local Ui = require(script.Parent.Ui)
 local Ask = require(script.Parent.YardAsk)
 local Visit = require(script.Parent.YardVisit)
 
-local Yard = { worked = -1 } -- worked: в какой кадр зверь во дворе брал позу
+local Yard = { worked = -1, way = nil :: Cuddle.Way? } -- worked: в какой кадр зверь во дворе брал позу; way: последняя выбранная сцена с её камерой, для проверок
 local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local sin, pi, abs, max, min = math.sin, math.pi, math.abs, math.max, math.min
 local ease = Life.ease
@@ -243,9 +243,56 @@ local function backdrop(y: Item, eye: Vector3, see: Vector3, fov: number): numbe
 	return cost + max(0, abs(back.X) - 29.5, back.Z - 96) * 0.7 + max(0, -8 - back.Z) * 0.3
 end
 
+-- Камера угощения и мяча: если между ней и сценой встаёт огонь, доска или сосед, она в этом месте едет ближе и шире.
+local function closer(y: Item, pet: Life.Pet, way: Cuddle.Way, here: Vector3, turn: number): Cuddle.Way
+	local tall: { Vector3 } = { V3(22.5, 3.4, 36) }
+	for _, k in Land.solid(y) do
+		if k[4] > 2.4 then
+			table.insert(tall, V3(k[1], min(k[3], k[5] or k[3]) / 2 + 0.5, k[2]))
+		end
+	end
+	for _, other in y.pets do
+		if other ~= pet then
+			local at = y.base:PointToObjectSpace(other.at.Position)
+			table.insert(tall, V3(at.X, other.rig.height * 0.35, at.Z))
+		end
+	end
+	local function room(k: { number }): number
+		local eye, see = here + turned(turn, V3(k[2], 0, k[4])), here + turned(turn, V3(k[5], 0, k[7]))
+		local dir, free = (eye - see).Unit, 1
+		for _, w in tall do
+			local to = V3(w.X - see.X, 0, w.Z - see.Z)
+			local along, side = to:Dot(dir), to:Cross(dir).Magnitude
+			if side < w.Y and to.Magnitude > w.Y and along > 0 then
+				free = min(free, (along - math.sqrt(w.Y * w.Y - side * side) - 0.4) / (eye - see).Magnitude)
+			end
+		end
+		return math.clamp(free, 0.4, 1)
+	end
+	local cam: any, list, frees = way.cam, {}, {}
+	for i, k in cam do
+		frees[i] = room(k)
+		local to = cam[i + 1]
+		for u = 0.25, if to then 0.75 else 0, 0.25 do
+			local mid = {}
+			for j = 1, 8 do
+				mid[j] = k[j] + (to[j] - k[j]) * u
+			end
+			frees[i] = min(frees[i], room(mid))
+		end
+	end
+	for i, k in cam do
+		local f = min(frees[i], frees[i - 1] or 1)
+		list[i] = { k[1], k[5] + (k[2] - k[5]) * f, k[6] + (k[3] - k[6]) * f, k[7] + (k[4] - k[7]) * f, k[5], k[6], k[7], min(74, k[8] / f ^ 0.7) }
+	end
+	local new = table.clone(way)
+	new.cam = list
+	return new
+end
+
 -- Куда повернуть сцену: игрок остаётся со своей стороны, камера и его путь не задевают ни построек, ни соседей, фон за головами чистый.
 -- here: где зверь встанет, в осях двора.
-local function choose(y: Item, pet: Life.Pet, way: Cuddle.Way, me: Vector3, here: Vector3): CFrame
+local function choose(y: Item, pet: Life.Pet, way: Cuddle.Way, me: Vector3, here: Vector3, near: boolean): (CFrame, Cuddle.Way)
 	local to = (y.base:PointToObjectSpace(me) - here) * V3(1, 0, 1)
 	local spot = V3(way.spot.X, 0, way.spot.Y)
 	local first = math.atan2(-to.X, -to.Z) - math.atan2(-spot.X, -spot.Z)
@@ -285,8 +332,8 @@ local function choose(y: Item, pet: Life.Pet, way: Cuddle.Way, me: Vector3, here
 		table.move(walls, 1, #walls, #bars + 1, bars)
 	end
 	local best, most = first, math.huge
-	for i = 0, if room then 31 else 22 do
-		local turn = first + (if i % 2 == 0 then 1 else -1) * ((i + 1) // 2) * 0.2
+	for i = 0, if room then 62 else 22 do
+		local turn = first + (if i % 2 == 0 then 1 else -1) * ((i + 1) // 2) * (if room then 0.1 else 0.2)
 		local cost = abs(turn - first) * (if way.long > 6 then 4 else 12) -- короткую встречу не растягивают обходом вокруг зверя
 		local function check(p: Vector3, room: number, k: number)
 			for _, w in walls do
@@ -299,6 +346,11 @@ local function choose(y: Item, pet: Life.Pet, way: Cuddle.Way, me: Vector3, here
 			check(eye, 1.5, 3)
 			check(eye:Lerp(see, 0.35), 0.5, 2)
 			check(eye:Lerp(see, 0.7), 0.3, 1)
+			if way.far then -- камера бежит следом: огонь и соседи не должны встать между ней и сценой
+				for u = 0, 0.85, 0.17 do
+					check(eye:Lerp(see, u), 0.6, 5)
+				end
+			end
 			cost += backdrop(y, eye, see, k[8]) / #(way.cam :: any) * (if way.long > 6 then 3 else 1.5)
 		end
 		check(here + turned(turn, spot), 2, 3)
@@ -313,7 +365,8 @@ local function choose(y: Item, pet: Life.Pet, way: Cuddle.Way, me: Vector3, here
 			best, most = turn, cost
 		end
 	end
-	return y.base * CF(here.X, Rules.high(here.X, here.Z), here.Z) * A(0, best, 0)
+	local base = y.base * CF(here.X, Rules.high(here.X, here.Z), here.Z) * A(0, best, 0)
+	return base, if near then closer(y, pet, way, here, best) else way
 end
 
 local function start(y: Item, pet: Life.Pet, way: Cuddle.Way, base: CFrame, char: Model, own: boolean): Scene?
@@ -424,7 +477,9 @@ function Yard.pet(player: any, role: string, n: number?)
 	local way = wayOf(pet.s, which)
 	local clock = clockOf(y)
 	y.stop = { at = clock, till = os.clock() + LATE + 1 }
-	local base = choose(y, pet, way, root.Position, Life.call(pet))
+	local base: CFrame
+	base, way = choose(y, pet, way, root.Position, Life.call(pet), which >= Rules.TREAT)
+	Yard.way = way
 	y.turn = (base * CF(0, 0, -12)).Position
 	local cam = Env.camera()
 	mine = { yard = y, pet = pet, t = 0, base = base, way = way, n = which, calm = false, fov = cam.FieldOfView, out = nil, scene = nil, last = nil, speed = nil, there = false }

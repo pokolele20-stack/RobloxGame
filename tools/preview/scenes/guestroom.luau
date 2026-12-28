@@ -22,7 +22,7 @@ for level = only or 1, only or 3 do
 		local rest = {} for _, o in { "moss_shoebill", "frost_jerboa", "storm_wolf" } do if Rules.ROLE[o] ~= role then table.insert(rest, o .. ":normal:10") end end
 		me.attrs.Best, me.attrs.Rebirths, me.attrs.Home, me.UserId = 1, ({ 0, 1, 3 })[level], s .. ":normal:10," .. table.concat(rest, ","), 1
 		Yard.drop(me)
-		local worst, bad, many, told = -99, 0, 0, ""
+		local worst, bad, many, told, hid, hides = -99, 0, 0, "", 0, 0
 		for try = 0, 23 do
 			local d = Rules.LONG / 240
 			for _ = 1, if try == 0 then 40 else 10 do now += d WS.CurrentCamera.CFrame = CFrame.lookAt((yard * CFrame.new(0, 45, -35)).Position, (yard * CFrame.new(0, 0, 45)).Position) World.update(d) Camp.update(d, true) Yard.tick(d) end
@@ -49,6 +49,23 @@ for level = only or 1, only or 3 do
 						local out = math.max(math.abs(p.X) + r.Y - Rules.HALF, 3 + r.Y - p.Z, p.Z + r.Y - Rules.TO + 3)
 						if out > deep then deep, what = out, "забор" end
 					end
+					-- Сколько секунд между камерой и сценой стоит огонь, вещь или другой зверь.
+					local base = y.base * CFrame.new(got[4], Rules.high(got[4], got[5]), got[5]) * CFrame.Angles(0, turn, 0)
+					local shut, by = 0, ""
+					local tall = { { 22.5, 36, 2.2, "огонь", 9 } }
+					for i, k in Land.solid(y) do if k[4] > 2.4 then table.insert(tall, { k[1], k[2], math.min(k[3], k[5] or 99) * 0.5, "вещь" .. i, k[4] }) end end
+					for _, o in y.pets do if o ~= pet then local a, b = Rules.place(o.role == "visit" and "imp" or o.role, Rules.rest(o.role == "visit" and "imp" or o.role, o.c)) if o.role ~= "visit" then table.insert(tall, { a, b, o.rig.height * 0.3, o.s, o.rig.height }) end end end
+					for t = 0, way.long, 0.1 do
+						local cf = mod("Cuddle").camera({ way = Yard.way or way, base = base, t = t, flip = Yard.flip } :: any)
+						local eye = y.base:PointToObjectSpace(cf.Position)
+						local dir = y.base:VectorToObjectSpace(cf.LookVector)
+						for _, w in tall do
+							local along = ((Vector3.new(w[1], 0, w[2]) - eye) * Vector3.new(1, 0, 1)):Dot((dir * Vector3.new(1, 0, 1)).Unit)
+							local side = ((Vector3.new(w[1], 0, w[2]) - eye) * Vector3.new(1, 0, 1)):Cross((dir * Vector3.new(1, 0, 1)).Unit).Magnitude
+							if along > -w[3] and along < 11 and side < w[3] + 0.12 * math.max(0, along) then shut += 0.1 by ..= if string.find(by, w[4], 1, true) then "" else w[4] .. " " break end
+						end
+					end
+					if shut > 0.25 then hid += 1 hides += shut told ..= string.format(" (%.0f,%.0f заслонено %.1f с: %s)", here.X, here.Z, shut, by) end
 					if deep > 0.8 then bad += 1 told ..= string.format(" [%.0f,%.0f %s %.1f]", here.X, here.Z, what, deep) end
 					worst = math.max(worst, deep)
 				end
@@ -57,7 +74,7 @@ for level = only or 1, only or 3 do
 				if y.scene then y.scene = nil end y.stop = nil
 			end
 		end
-		print(string.format("ступень %d %s: сцен %d, задевает больше 0,8: %d, худшее %.1f%s", level, w[3], many, bad, worst, string.sub(told, 1, 400)))
+		print(string.format("ступень %d %s: сцен %d, задевает больше 0,8: %d, худшее %.1f, заслонено %d сцен, %.1f с%s", level, w[3], many, bad, worst, hid, hides, string.sub(told, 1, 900)))
 	end
 end
 print("ступень: гулял зверь из упряжки, проверок", walks, "ближе всего к сцене", near)
