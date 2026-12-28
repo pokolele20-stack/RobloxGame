@@ -1,0 +1,163 @@
+{
+ "id": "kit_guest",
+ "kit": true,
+ "look": "kit_yard",
+ "assetId": 106630189326109,
+ "mark": "5ab109c100c9",
+ "slots": {
+  "Snow": "#F6FBFF",
+  "Snow2": "#C4DCFB",
+  "Snow3": "#A3C6F2",
+  "Log": "#B06A36",
+  "Log2": "#D08C4A",
+  "End": "#F2CB8C",
+  "Dark": "#4A2A20",
+  "Red": "#E8414F",
+  "Red2": "#A3264A",
+  "Gold": "#FFC53A",
+  "Rope": "#E6CB92",
+  "Rope2": "#C79E5E",
+  "Cream": "#FFF0D2",
+  "Blue": "#3F7DE6",
+  "Blue2": "#294894",
+  "Nose": "#2B3460",
+  "Stone": "#8C9ABA",
+  "Stone2": "#606D92",
+  "Fish": "#6FC4F2",
+  "Fish2": "#E9F7FF",
+  "Berry": "#F2356C",
+  "Leaf": "#36A468",
+  "Night": "#31204A",
+  "Path": "#C3D8F2",
+  "Path2": "#AEC8EA",
+  "Straw": "#EDC468",
+  "Straw2": "#C8903E",
+  "Ice": "#A6E6FF",
+  "Ice2": "#5FB8EE",
+  "Glow": "#FFB347",
+  "GlowWarm": "#FFD98A",
+  "GlowIce": "#7FF1FF"
+ },
+ "props": {
+  "treat_fish": {
+   "size": [
+    0.99,
+    3.58,
+    1.84
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 740
+  },
+  "treat_corn": {
+   "size": [
+    1.84,
+    3.03,
+    2.02
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 2216
+  },
+  "treat_pop": {
+   "size": [
+    0.8,
+    0.77,
+    0.77
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 120
+  },
+  "treat_bone": {
+   "size": [
+    1.12,
+    2.56,
+    0.6
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 272
+  },
+  "treat_nut": {
+   "size": [
+    1.65,
+    1.84,
+    1.67
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 520
+  },
+  "treat_hay": {
+   "size": [
+    1.98,
+    3.92,
+    1.59
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 1092
+  },
+  "treat_honey": {
+   "size": [
+    1.99,
+    1.77,
+    2.02
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 720
+  },
+  "treat_tongue": {
+   "size": [
+    0.62,
+    1.12,
+    0.22
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 60
+  }
+ }
+}

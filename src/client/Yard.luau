@@ -6,11 +6,13 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Rules = require(Shared:WaitForChild("Yard"))
 local PetData = require(Shared:WaitForChild("PetData"))
+local Plots = require(Shared:WaitForChild("Plots"))
 local Zones = require(Shared:WaitForChild("Zones"))
 local Net = require(ReplicatedStorage:WaitForChild("LihFolk"):WaitForChild("Net"))
 local Alive = require(script.Parent.Alive)
 local Bodies = require(script.Parent.Bodies)
 local Cuddle = require(script.Parent.Cuddle)
+local Props = require(script.Parent.cuddles.Props)
 local Double = require(script.Parent.Double)
 local Env = require(script.Parent.Env)
 local Fx = require(script.Parent.Fx)
@@ -61,7 +63,8 @@ local WAYS: { [string]: string } = { storm_wolf = "Wolf", moss_shoebill = "Bird"
 }
 local function wayOf(s: string, n: number): Cuddle.Way
 	local name = WAYS[s]
-	local way: Cuddle.Way = if n == 1 then (require :: any)(cuddles[name]) else (require :: any)(cuddles[name .. "Short"])[n - 1]
+	-- 1 полная, 2 и дальше короткие, 8 угощение, 9 мяч.
+	local way: Cuddle.Way = if n == 1 then (require :: any)(cuddles[name]) elseif n >= Rules.TREAT then (require :: any)(cuddles[name .. (if n == Rules.BALL then "Ball" else "Treat")]) else (require :: any)(cuddles[name .. "Short"])[n - 1]
 	local fit = (require :: any)(cuddles.Fit)[name]
 	way.fit = if fit and fit[n] and fit[n][1] then fit[n] else nil
 	return way
@@ -263,8 +266,24 @@ local function choose(y: Item, pet: Life.Pet, way: Cuddle.Way, me: Vector3, here
 	end
 	local ball = Life.ball(pet.c)
 	table.insert(walls, V3(ball.X, 1.6, ball.Z))
+	-- Сцена с разбегом: по всей дороге ни вещей, ни людей, ни забора.
+	local room, bars: { Vector3 }, HALF, OVER = way.room, {}, Rules.HALF - 4, Rules.TO - 4
+	if room then
+		for _, k in Land.solid(y) do
+			table.insert(bars, V3(k[1], max(k[3], k[5] or 0) * 0.6, k[2]))
+		end
+		table.insert(bars, V3(24 * -Plots.side(y.plot), 5, 61)) -- место шара
+		for _, p in Env.players() do
+			local who = p ~= Env.player and p.Character and p.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if who then
+				local at = y.base:PointToObjectSpace(who.Position)
+				table.insert(bars, V3(at.X, 2.5, at.Z))
+			end
+		end
+		table.move(walls, 1, #walls, #bars + 1, bars)
+	end
 	local best, most = first, math.huge
-	for i = 0, 22 do
+	for i = 0, if room then 31 else 22 do
 		local turn = first + (if i % 2 == 0 then 1 else -1) * ((i + 1) // 2) * 0.2
 		local cost = abs(turn - first) * (if way.long > 6 then 4 else 12) -- короткую встречу не растягивают обходом вокруг зверя
 		local function check(p: Vector3, room: number, k: number)
@@ -281,6 +300,13 @@ local function choose(y: Item, pet: Life.Pet, way: Cuddle.Way, me: Vector3, here
 			cost += backdrop(y, eye, see, k[8]) / #(way.cam :: any) * (if way.long > 6 then 3 else 1.5)
 		end
 		check(here + turned(turn, spot), 2, 3)
+		for _, r in room or {} do
+			local p = here + turned(turn, V3(r.X, 0, r.Z))
+			for _, w in bars do
+				cost += 6 * max(0, w.Y + r.Y - V3(p.X - w.X, 0, p.Z - w.Z).Magnitude)
+			end
+			cost += 6 * (max(0, abs(p.X) + r.Y - HALF) + max(0, 4 + r.Y - p.Z) + max(0, p.Z + r.Y - OVER) + 8 * (Rules.high(p.X, p.Z) - Rules.FLOOR))
+		end
 		if cost < most then
 			best, most = turn, cost
 		end
@@ -343,6 +369,7 @@ local function finish(y: Item)
 	local s = y.scene
 	if s then
 		y.scene = nil
+		Props.close(s.cuddle)
 		free(y, s)
 		Life.give(s.pet, Cuddle.last(s.cuddle))
 	end
@@ -400,7 +427,7 @@ function Yard.pet(player: any, role: string, n: number?)
 	local cam = Env.camera()
 	mine = { yard = y, pet = pet, t = 0, base = base, way = way, n = which, calm = false, fov = cam.FieldOfView, out = nil, scene = nil, last = nil, speed = nil, there = false }
 	y.near, y.hello = role, false
-	if which == 1 then
+	if which == 1 or which >= Rules.TREAT then
 		Hud.show(false) -- короткая сцена кнопок не прячет
 	end
 	cam.CameraType = Enum.CameraType.Scriptable
@@ -505,7 +532,7 @@ local function handle(dt: number)
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	local go = Yard.steer()
 	m.calm = m.calm or not go
-	if go and (m.calm or m.t > 0.35) or not root or m.n > 1 and not Hud.free() then
+	if go and (m.calm or m.t > 0.35) or not root or m.n > 1 and m.n < Rules.TREAT and not Hud.free() then
 		let(m, true)
 	elseif not m.scene then
 		local hum = (char :: Model):FindFirstChildOfClass("Humanoid")
@@ -514,7 +541,7 @@ local function handle(dt: number)
 			return
 		end
 		approach(m, root :: BasePart, hum, dt)
-		if Life.ready(m.pet) and m.t > 0.35 and (m.there or m.t > LATE) then
+		if Life.ready(m.pet) and m.t > 0.35 and (m.there or m.t > LATE) and not m.yard.scene then
 			halt(m)
 			m.scene = start(m.yard, m.pet, m.way, m.base, char :: Model, true)
 		end
@@ -538,6 +565,7 @@ function Yard.quit()
 end
 
 -- Кто-то другой гладит: сцена та же, без камеры.
+local told: { [any]: number } = setmetatable({}, { __mode = "k" }) :: any -- подряд от одного гостя не пишем
 local function seen(info: any)
 	local owner: any, guest: any
 	for _, p in Env.players() do
@@ -548,13 +576,17 @@ local function seen(info: any)
 			guest = p
 		end
 	end
-	if owner == Env.player and guest and guest ~= owner then
-		Hud.toast(L.t("yard_petted", guest.DisplayName, L.name(PetData.pets[info.s])), nil, nil, true)
+	if owner == Env.player and guest and guest ~= owner and os.clock() > (told[guest] or 0) then
+		told[guest] = os.clock() + 8
+		Hud.toast(L.t(if info.n == Rules.BALL then "yard_played" elseif info.n == Rules.TREAT then "yard_fed" else "yard_petted", guest.DisplayName, L.name(PetData.pets[info.s])), nil, nil, true)
 	end
 	local y = owner and yards[owner]
 	local pet = y and y.by[info.role]
-	if not y or not pet or not guest or guest == Env.player or y.scene or not guest.Character then
+	if not y or not pet or not guest or guest == Env.player or not guest.Character then
 		return
+	end
+	if mine and mine.yard == y and not mine.out then -- нажали вдвоём, сервер взял его
+		let(mine, true)
 	end
 	y.turn = nil
 	local base = y.base * CF(info.x, Rules.high(info.x, info.z), info.z) * A(0, info.yaw, 0)
@@ -570,7 +602,7 @@ local function seen(info: any)
 		return p == nil or ((Cuddle.door(way, p)) - p).Magnitude < 1.2
 	end
 	task.spawn(function()
-		while not (Life.ready(pet) and here()) and os.clock() < till do
+		while (y.scene or not (Life.ready(pet) and here())) and os.clock() < till do
 			task.wait()
 		end
 		if yards[owner] == y and y.by[info.role] == pet and not y.scene and y.guest == info.by and guest.Character then
@@ -604,7 +636,8 @@ local function clear(y: any)
 	if mine and mine.yard == y then
 		Yard.quit()
 	end
-	if y.scene and y.scene.double then
+	if y.scene then
+		Props.close(y.scene.cuddle)
 		free(y, y.scene)
 	end
 	drop(y)
@@ -653,9 +686,18 @@ local function offer(y: Item, me: Vector3?, clock: number, held: boolean, dt: nu
 	end
 	if who and me then
 		asking, asked = y, true
+		local more = {}
+		for _, id in { "treat", "ball" } do
+			local n = if id == "treat" then Rules.TREAT else Rules.BALL
+			if Rules.time(who.s, n) then
+				table.insert(more, { id = id, act = function()
+					Yard.pet(y.player, y.near :: string, n)
+				end })
+			end
+		end
 		Ask.show(who.s, who.at, who.rig.height, who.rig.size.Z / 2, me, dt, function()
 			Yard.pet(y.player, y.near :: string)
-		end)
+		end, nil, more)
 	end
 end
 
@@ -869,6 +911,7 @@ function Yard.tick(dt: number)
 	asked = false
 	Land.step(dt)
 	melt(dt)
+	Props.step(dt)
 	handle(dt)
 	lens(dt)
 end

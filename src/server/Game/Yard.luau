@@ -28,7 +28,7 @@ local Yard = {
 }
 local HELLO = 6 -- столько двор встречает хозяина после заезда
 local hands: { [Player]: number } = {} -- до какого времени рука занята
-type Touch = { owner: Player, clock: number, from: number, time: number, s: string }
+type Touch = { owner: Player, clock: number, from: number, time: number, s: string, met: boolean } -- met: поглаживание, а не игра
 local touches: { [Player]: Touch } = {} -- кто кого сейчас гладит
 local turns: { [Player]: number } = {} -- номер остановки двора: старая не должна отпустить новую
 
@@ -71,8 +71,8 @@ local function pet(player: Player, id: number, role: string, n: number, x: numbe
 	for _, one in Rules.home(owner:GetAttribute("Home") :: string?) do
 		who = if one.role == role then one.s else who
 	end
-	local times = who and Rules.TIME[who]
-	if not who or not times or not times[n] then
+	local long = who and Rules.time(who, n)
+	if not who or not long then
 		return
 	end
 	local clock, held = Rules.clock(plotOf(owner), owner:GetAttribute("Yard") :: string?, now)
@@ -85,15 +85,17 @@ local function pet(player: Player, id: number, role: string, n: number, x: numbe
 	if (Vector3.new(me.X - x, 0, me.Z - z)).Magnitude > Rules.REACH + 20 or (Vector3.new(x - px, 0, z - pz)).Magnitude > 34 then -- после сцены зверь ещё догоняет свой путь: место считается от гостя
 		return
 	end
-	local time = Rules.TURN + times[n]
+	local time = Rules.TURN + long
 	hands[player] = now + time
 	stop(owner, clock, time + 0.4)
-	local touch: Touch = { owner = owner, clock = clock, from = now, time = time, s = who }
+	local touch: Touch = { owner = owner, clock = clock, from = now, time = time, s = who, met = n < Rules.TREAT }
 	touches[player] = touch
 	Yard.delay(time, function()
 		if touches[player] == touch then
 			touches[player] = nil
-			met(player, touch.s)
+			if touch.met then
+				met(player, touch.s)
+			end
 		end
 	end)
 	Push("Yard.Petted"):FireAll({ by = player.UserId, owner = id, role = role, n = n, s = who, x = x, z = z, yaw = yaw % (2 * math.pi) })
@@ -106,7 +108,7 @@ local function leave(player: Player)
 	end
 	local now = Yard.now()
 	touches[player], hands[player] = nil, now
-	if now - touch.from > touch.time / 2 then
+	if touch.met and now - touch.from > touch.time / 2 then
 		met(player, touch.s)
 	end
 	if touch.owner.Parent then

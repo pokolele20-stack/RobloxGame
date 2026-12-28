@@ -20,6 +20,16 @@ Yard.TIME = {
 	shroom_armadillo = { 9.9, 5.1, 5.6 }, phoenix = { 10.3, 5.7, 5.6 }, nebula_quetzal = { 10.2, 5.3, 5.4 },
 	inferno_dragon = { 10.4, 6, 5.6 }, toxic_hydra = { 10.2, 5.4, 5.6 }, toxic_angler = { 10.1, 5.5, 5.7 }, moon_moth = { 10, 5.8, 5.9 }, crystal_nautilus = { 10.2, 5.7, 6.5 }, prism_mantis = { 10.1, 5.7, 6 }, candy_glaucus = { 10.1, 5.7, 5.6 }, candy_hippocampus = { 10.1, 6.3, 5.9 }, candy_kraken = { 10.4, 6.3, 6 }, crystal_dragon = { 10.4, 5.9, 6.5 }, astral_leviathan = { 10.5, 5.9, 6 }, star_anomalocaris = { 10.3, 6.5, 6.1 },
 } :: { [string]: { number } }
+-- Чем ещё заняться со зверем: номер сцены 8 угощение, 9 мяч. Кого здесь нет, у того нет и кнопки.
+Yard.TREAT, Yard.BALL = 8, 9
+Yard.PLAY = {
+	night_panther = { [8] = 7.77 }, phoenix = { [8] = 7.42 },
+	storm_wolf = { [9] = 7.96 },
+} :: { [string]: { [number]: number } }
+function Yard.time(s: string, n: number): number?
+	local list = if n >= Yard.TREAT then Yard.PLAY[s] else Yard.TIME[s]
+	return list and list[n]
+end
 Yard.RISE = 1.5 -- гость ушёл посреди сцены: столько зверь ещё встаёт
 Yard.TURN = 2.6 -- до него зверь поворачивается к гостю, а гость подходит
 Yard.HILL = { x = 19, z = 82, r = 11.5, flat = 5, h = 2.8 } -- горка: ровный верх и пологие бока

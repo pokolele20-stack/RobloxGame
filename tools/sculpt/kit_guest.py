@@ -1,10 +1,10 @@
-"""Угощение для гостя: рыбина, початок, воздушная кукуруза. Черновик для образцов, в игру не загружен. Краски двора (kit_yard), чтобы потом лечь в тот же набор.
+"""Угощение для гостя: рыбина, початок, воздушная кукуруза. Краски двора (kit_yard), чтобы потом лечь в тот же набор.
 Все вещи стоят вдоль z, хват у нуля: рыбина хвостом вниз, початок листьями вниз. Попкорн вокруг нуля.
 Лист: OUT=папка python3 -I tools/sculpt/kit_guest.py. Сетки для просмотра без загрузки: python3 -I tools/preview/guest/kit.py"""
 import sys, pathlib, re; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from props import *
 src = (pathlib.Path(__file__).resolve().parent / 'kit_yard.py').read_text()
-K = Kit('guest', dict(re.findall(r"'(\w+)': '(#[0-9A-F]{6})'", src)))
+K = Kit('guest', dict(re.findall(r"'(\w+)': '(#[0-9A-F]{6})'", src))); K.look = 'kit_yard'
 
 @K.prop
 def treat_fish(m):
@@ -42,4 +42,48 @@ def treat_pop(m):
     """Вспыхнувшее зерно: четыре пухлых завитка и золотая скорлупка."""
     for i, (x, y, z, r) in enumerate(((.17, .02, .1, .27), (-.17, .1, .08, .25), (.0, -.18, .06, .25), (.02, .04, .3, .24), (.05, .2, -.08, .19))): m.ball((x, y, z), (r, r * .95, r * .9), 'Cream' if i % 2 else 'Snow', rot=(i * 25, i * 40, 0))
     m.ball((-.03, -.02, -.16), (.17, .16, .12), 'Gold')
+@K.prop
+def treat_bone(m):
+    """Сахарная кость: два узла по два шара, кант стёртый, в середине надпил. Лежит вдоль z, середина в нуле, длина 2.6."""
+    m.cyl((0, 0, -.85), (0, 0, .85), .27, .27, 'Cream', 10, bevel=.04)
+    for s in (1, -1):
+        for x in (1, -1): m.ball((x * .27, 0, s * 1.0), (.34, .33, .33), 'Cream')
+        m.ball((0, 0, s * .86), (.36, .3, .26), 'Snow')
+    m.cyl((0, 0, -.16), (0, 0, .16), .3, .3, 'Straw', 10, bevel=.03)
+
+@K.prop
+def treat_nut(m):
+    """Лесной орех с шапочкой: гладкое брюхо, острый носик, шапочка бахромой. Стоит на носике, середина в нуле, рост 1.7."""
+    n = 12; prof = [(-.8, .04), (-.62, .22), (-.3, .52), (.05, .66), (.35, .62)]
+    m.net([[A(r * math.cos(2 * math.pi * j / n), r * math.sin(2 * math.pi * j / n), z) for j in range(n)] for z, r in prof], lambda i, j, c, v: 'Log2' if j % 4 == 1 else 'Log', 'round', loop=True)
+    m.cyl((0, 0, .3), (0, 0, .62), .74, .5, 'Straw2', 12, bevel=.05); m.cyl((0, 0, .6), (0, 0, .78), .5, .16, 'Straw2', 12, bevel=.03)
+    m.cyl((0, 0, .74), (.1, 0, 1.02), .1, .07, 'Dark', 8, bevel=.02)
+    for j in range(9):
+        a = 2 * math.pi * j / 9; m.ball((.7 * math.cos(a), .7 * math.sin(a), .3), (.17, .17, .13), 'Straw' if j % 2 else 'Straw2')
+
+@K.prop
+def treat_hay(m):
+    """Сноп: тугая талия на красной верёвке, концы веером, два цветка. Лежит вдоль z, середина в нуле, длина 3.4."""
+    for i in range(19):
+        a = i * 2.4; r = .1 + .3 * (i / 19) ** .5; c, s = math.cos(a), math.sin(a); k = 1 + .22 * math.sin(i * 5.1)
+        for d in (1, -1): m.cyl((r * .75 * c, r * .75 * s, -.05 * d), (r * 2.1 * c, r * 2.1 * s, d * 1.6 * k), .11, .06, ('Straw', 'Gold', 'Straw2', 'Leaf')[i % 4], 6)
+    m.cyl((0, 0, -.2), (0, 0, .2), .47, .47, 'Red', 12, bevel=.05)
+    for x, y, q in ((.75, .5, 'Berry'), (-.7, -.45, 'Blue')):
+        for j in range(5): m.ball((x + .17 * math.cos(j * 1.257), y + .17 * math.sin(j * 1.257), 1.5), (.13, .13, .08), q)
+        m.ball((x, y, 1.56), (.12, .12, .09), 'Gold')
+
+@K.prop
+def treat_honey(m):
+    """Горшок мёда: пузатый, белый поясок, мёд через край. Дно в нуле, рост 1.9."""
+    n = 14; prof = [(0, .5), (.12, .68), (.55, .92), (1.0, .9), (1.3, .7), (1.42, .64)]
+    m.net([[A(r * math.cos(2 * math.pi * j / n), r * math.sin(2 * math.pi * j / n), z) for j in range(n)] for z, r in prof], lambda i, j, c, v: 'Cream' if i == 2 else 'Red', 'round', loop=True)
+    m.cyl((0, 0, 0), (0, 0, .06), .5, .5, 'Red2', n); m.cyl((0, 0, 1.38), (0, 0, 1.62), .78, .8, 'Red2', n, bevel=.05)
+    m.ball((0, 0, 1.6), (.66, .66, .2), 'Gold')
+    for a, l in ((.4, .75), (1.7, .4), (3.0, .95), (4.4, .5), (5.4, .7)):
+        c, s = .8 * math.cos(a), .8 * math.sin(a); m.cyl((c, s, 1.62), (c * 1.1, s * 1.1, 1.6 - l), .15, .13, 'Gold', 8, bevel=.02); m.ball((c * 1.1, s * 1.1, 1.6 - l), (.18, .18, .2), 'Gold')
+
+@K.prop
+def treat_tongue(m):
+    """Звено языка: тянется вдоль z от нуля до единицы."""
+    m.box((0, 0, .5), (.62, .22, 1.12), 'Berry', bevel=.09)
 K.done()

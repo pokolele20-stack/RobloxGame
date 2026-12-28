@@ -4,6 +4,7 @@
 -- поэтому не скользят и не висят. Сцена это чистая функция времени: у всех игроков она одна и та же.
 local Double = require(script.Parent.Double)
 local Man = require(script.Parent.Man)
+local Props = require(script.Parent.cuddles.Props)
 local Puppet = require(script.Parent.Puppet)
 local Rig = require(script.Parent.Rig)
 
@@ -27,11 +28,12 @@ export type Way = {
 	quick: { { number } }?, -- испуг и прыжок: здесь суставам можно быстрее
 	come: number?, after: ((Scene, any, number) -> ())?, -- come: за сколько игрок встаёт на своё место; after: правка игрока, когда зверь уже поставлен
 	fit: { { number } }?, show: { number }?, cam: { { any } }?, warp: { Key }?, live: ((Scene, any, number) -> ())?, cues: { { any } },
+	begin: ((Scene) -> ())?, also: ((Scene, number) -> ())?, room: { Vector3 }?, -- вещи сцены: достать, вести после позы (гость мог уйти: c.man); room: где ещё должно быть пусто (x, радиус, z)
 }
 export type Scene = {
 	way: Way, rig: Rig.Rig, doll: Puppet.Doll, man: Man.Man?, base: CFrame, t: number, real: number, dt: number, S: number, cue: number, done: boolean,
 	from: { [string]: CFrame }?, at: CFrame?, home: { [string]: Vector3 }, mark: { [string]: any }, touch: { [string]: any }, first: CFrame?, off: Vector3, feet: { [string]: { Key } }, -- feet: шаги игрока, считает steps
-	soft: number, lead: number, stop: number?, guest: Vector3?, sink: number?, show: number?, lens: Vector3?, bent: { [string]: CFrame }, quick: boolean?, -- lead: сколько игрок ещё идёт к месту, stop: после ухода игрока сцена кончается здесь, guest: где его голова
+	soft: number, lead: number, stop: number?, guest: Vector3?, sink: number?, show: number?, lens: Vector3?, bent: { [string]: CFrame }, quick: boolean?, double: Double.Double?, props: { Props.Prop }, bits: any, own: { [string]: any }, -- own: память вещей. lead: сколько игрок ещё идёт к месту, stop: после ухода игрока сцена кончается здесь, guest: где его голова
 }
 
 function Cuddle.ease(u: number): number
@@ -226,7 +228,7 @@ function Cuddle.new(way: Way, rig: Rig.Rig, base: CFrame, double: Double.Double?
 		local low = home[leg .. "2"]
 		home[leg .. "3"] = home[leg .. "3"] or V3(low.X, Puppet.SOLE * rig.scale, low.Z)
 	end
-	local c: Scene = { way = way, rig = rig, doll = doll, man = if double then Man.new(double) else nil, base = base, t = -lead, real = -lead, lead = lead, soft = 0, bent = {}, dt = 0, S = rig.scale, cue = 1, done = false, off = off, feet = steps(way, off, lead), home = home, mark = {}, touch = {} }
+	local c: Scene = { way = way, rig = rig, doll = doll, man = if double then Man.new(double) else nil, base = base, t = -lead, real = -lead, lead = lead, soft = 0, bent = {}, dt = 0, S = rig.scale, cue = 1, done = false, off = off, feet = steps(way, off, lead), home = home, mark = {}, touch = {}, double = double, props = {}, bits = nil, own = {} }
 	-- С какой позы начинает: первые мгновения перетекает из неё.
 	if rig.root then
 		local from: { [string]: CFrame } = {}
@@ -234,6 +236,9 @@ function Cuddle.new(way: Way, rig: Rig.Rig, base: CFrame, double: Double.Double?
 			from[node.name] = node.rot
 		end
 		c.from, c.first = from, base:ToObjectSpace(rig:node(doll.root))
+	end
+	if way.begin then
+		way.begin(c)
 	end
 	return c
 end
@@ -608,6 +613,12 @@ function Cuddle.step(c: Scene, dt: number)
 		if t - cue[1] < 0.5 then
 			cue[2](c)
 		end
+	end
+	if way.also then
+		way.also(c, t)
+	end
+	if c.bits then
+		Props.snow(c, t)
 	end
 	c.done = t >= (c.stop or way.long)
 end
