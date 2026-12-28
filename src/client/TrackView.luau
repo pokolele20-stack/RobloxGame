@@ -187,6 +187,10 @@ local function zoneOf(from: number): Zones.Zone
 	return Zones.list[Zones.indexAt(math.max(0, from + 60))]
 end
 -- Цвет дороги в этом месте: у границы миров кусок красится целиком.
+TV.FAR = HALF + 670 -- середина дальней земли от дороги
+function TV.farAt(index: number): number
+	return -5.1 + 0.07 * index
+end
 function TV.ground(d: number): Color3
 	return zoneOf(math.floor(d / Track.CHUNK) * Track.CHUNK).ground
 end
@@ -303,9 +307,9 @@ local function build(index: number, chunk: Chunk)
 			slab(chunk, "land", Vector3.new(150, 6, SEG + 3), at * CFrame.new(side * (HALF + 78), -5.4 + dip, 0), if even then z.side else z.side:Lerp(z.ground, 0.12)).CastShadow = false
 		end
 	end
-	-- Дальше обочины земля до самого горизонта: одна плита на кусок с каждой стороны. Нахлёст закрывает повороты, на границе миров плиты на разной высоте.
+	-- Дальше обочины земля до самого горизонта: одна плита на кусок с каждой стороны. Нахлёст закрывает повороты, на границе миров новый мир лежит поверх прежнего: из него не видно чужой земли.
 	for side = -1, 1, 2 do
-		local far = slab(chunk, "far", Vector3.new(1100, 4, Track.CHUNK + 260), Path.frame(from + Track.CHUNK / 2, side * (HALF + 670), -4.55 - Zones.indexAt(math.max(0, from + 60)) % 2 * 0.1, true), z.side:Lerp(z.ground, 0.06))
+		local far = slab(chunk, "far", Vector3.new(1100, 4, Track.CHUNK + 260), Path.frame(from + Track.CHUNK / 2, side * TV.FAR, TV.farAt(Zones.indexAt(math.max(0, from + 60))), true), z.side:Lerp(z.ground, 0.06))
 		far.CastShadow = false
 	end
 	-- Вал вдоль дороги, у пропасти его нет.
@@ -694,6 +698,23 @@ function TV.clearing(from: number, to: number, x: number, half: number)
 			end
 		end
 	end
+end
+
+-- Светящиеся детали декора на этом отрезке: сцена гасит их и зажигает волной.
+function TV.glows(from: number, to: number): { BasePart }
+	local out = {}
+	for _, chunk in chunks do
+		for _, p in chunk.props do
+			if p.d > from and p.d < to then
+				for _, part in p.model:GetChildren() do
+					if part:IsA("BasePart") and string.find(part.Name, "Glow") then
+						table.insert(out, part)
+					end
+				end
+			end
+		end
+	end
+	return out
 end
 
 -- Ворота, арки и трамплины: на сцену спасения их нет. Бо выше перекладины, а столб или клин закрыл бы его от камеры.

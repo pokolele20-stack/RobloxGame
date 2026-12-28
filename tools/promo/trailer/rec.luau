@@ -83,12 +83,15 @@ local function snap(what)
 	for i = 1, 3 do c[i] = r3(c[i]) end for i = 4, 12 do c[i] = math.floor(c[i] * 1e4 + 0.5) / 1e4 end
 	local f = { c = c, v = r3(cam.FieldOfView), f = Lighting.Air.Color:ToHex(), s = Lighting.Air.Decay:ToHex(), k = r3(Lighting.ClockTime), ad = {}, mv = {}, rm = {}, ed = {}, em = {}, b = bursts, a = heard, w = blink, d = FPS, r = r3(mod("Rescue").rate or 1) }
 	bursts, heard, blink = {}, {}, nil
-	local lamp = WS:FindFirstChild("BoLamp", true) or WS:FindFirstChild("ChaseLamp", true) -- свет сцены спасения и погони, другие огни не пишутся
-	if lamp then local p, l = lamp.Position, lamp:FindFirstChildOfClass("PointLight") f.l = { r3(p.X), r3(p.Y), r3(p.Z), r3(l.Brightness), l.Range } end
+	local lamp = WS:FindFirstChild("BoLamp", true) or WS:FindFirstChild("ChaseLamp", true) or WS:FindFirstChild("ArriveLamp", true) -- свет сцены спасения и погони, другие огни не пишутся
+	if lamp then local p, l = lamp.Position, lamp:FindFirstChildOfClass("PointLight") f.l = { r3(p.X), r3(p.Y), r3(p.Z), r3(l.Brightness), l.Range, l.Color:ToHex() } end
+	local back = WS:FindFirstChild("ArriveRim", true)
+	if back then local p, l = back.Position, back:FindFirstChildOfClass("PointLight") f.l2 = { r3(p.X), r3(p.Y), r3(p.Z), r3(l.Brightness), l.Range, l.Color:ToHex() } end
 	if #tape == 0 then f.b, f.a = {}, {} end -- накопилось до съёмки
 	if _G.Mark then _G.Mark(f, partId) end -- пометки для замера вида (check)
 	local seen = {}
 	-- Сцена вылупления: нарисованный мир, лучи и мягкие частицы. Номер частицам нужен, чтобы облако не мигало от кадра к кадру.
+	if (World.hush or 0) > 0 then f.dim = r3(World.hush) end
 	if World.indoors or _G.Soft then -- _G.Soft: мягкие частицы и лучи записать и под открытым небом (сияния)
 		f.x, f.dim = {}, if World.indoors then r3(World.gloom) else 0
 		local all = WS:GetDescendants()
@@ -109,6 +112,8 @@ local function snap(what)
 			local row = one[1]
 			if not row then continue end -- вышел за край записи
 			local id = partId[p]
+			if id and partWas[p].look ~= row[4] then f.rm[#f.rm + 1] = id id = nil end -- сменил окрас (Arrive.guise)
+			partWas[p] = { look = row[4] }
 			if not id then nextId += 1 id = nextId partId[p] = id f.ad[#f.ad + 1] = { id, row[1], 0, row[3], row[4], row[5], row[6], row[7] } end
 			seen[p] = true
 			local flat = {}

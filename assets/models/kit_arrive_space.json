@@ -1,0 +1,80 @@
+{
+ "id": "kit_arrive_space",
+ "kit": true,
+ "assetId": 88126649357646,
+ "mark": "f18c79c7a90e",
+ "slots": {
+  "Obs": "#3A3266",
+  "ObsL": "#574D88",
+  "ObsT": "#7A70AA",
+  "Fur": "#4C4478",
+  "FurL": "#625A92",
+  "FurD": "#352E5C",
+  "Dark": "#1C1738",
+  "Dust": "#B7A6F2",
+  "DustL": "#E3DBFF",
+  "GlowC": "#7DF3FF"
+ },
+ "props": {
+  "arrive_rock1": {
+   "size": [
+    34.97,
+    36.02,
+    41.61
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 381
+  },
+  "arrive_rock2": {
+   "size": [
+    23.58,
+    18.9,
+    19.3
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 318
+  },
+  "arrive_rock3": {
+   "size": [
+    15.63,
+    13.49,
+    16.97
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 260
+  },
+  "arrive_crater": {
+   "size": [
+    64.04,
+    15.01,
+    62.07
+   ],
+   "nodes": {
+    "Body": [
+     -0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tris": 340
+  }
+ }
+}

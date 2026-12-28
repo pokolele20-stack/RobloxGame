@@ -35,6 +35,7 @@ local Guard = {
 	fly = 0.9, -- сколько он в воздухе
 	tall = 0, -- откуда выходит по высоте: с неба больше нуля, из-под земли меньше
 	pre = 0, -- сколько перед выходом вспухает дорога: только у тех, кто живёт под землёй
+	still = false, -- у обочины идёт сценка: деревьев на дорогу он в это время не валит
 	calm = false, -- идёт урок: хранитель держится дальше и не закрывает дорогу
 	stand = nil :: number?, -- сцена с другом: на таком расстоянии за санями он стоит до старта
 	act = nil :: ((number, Sim.State, number) -> any)?, -- сцена ведёт его сама: место, высота, поворот (SwapGuard)
@@ -283,9 +284,15 @@ function Guard.spawn(index: number, big: number, lead: number?, open: boolean?)
 end
 
 -- Уже бежит: его привела сюда сцена. x: где он поперёк дороги, side: с какой стороны от саней держится.
-function Guard.join(lead: number, x: number, side: number)
+-- run: приземлился сбоку от саней и бежит с этой скоростью (Arrive).
+function Guard.join(lead: number, x: number, side: number, run: number?)
 	enter, begun, landed = 99, true, true
-	Guard.lead, Guard.x, Guard.side, sway = lead, x, side, 0
+	Guard.lead, Guard.x, Guard.side, sway = lead, x, side, if run and not Guard.center then side else 0
+	pace, vx, swayV = run or 0, 0, 0
+end
+-- Следующий хранитель, уже собранный: до своего выхода он может ждать у дороги.
+function Guard.next(index: number): Rig.Rig?
+	return if ahead and ahead.index == index then ahead.rig else nil
 end
 
 function Guard.roar(seconds: number)
@@ -406,7 +413,7 @@ function Guard.chase(dt: number, s: Sim.State, start: boolean, hold: number?)
 	end
 	cleared = math.max(cleared, d + 8)
 	quake -= dt
-	if not start and not Guard.rest and quake < 0 and enter > Guard.ENTER and Guard.lead < 60 then
+	if not start and not Guard.rest and not Guard.still and quake < 0 and enter > Guard.ENTER and Guard.lead < 60 then
 		-- Падает секунду, поэтому начинает далеко впереди: ложится, когда сани рядом. И с другого края: свой он закрывает собой.
 		local at = TrackView.quake(s.d + 25 + s.v * 0.7, -Guard.side, Path.frame(s.d).LookVector)
 		if at then

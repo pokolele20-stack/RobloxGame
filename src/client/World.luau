@@ -9,7 +9,7 @@ local Env = require(script.Parent.Env)
 local Rig = require(script.Parent.Rig)
 
 export type Look = { clock: number, sky: Color3, fog: Color3, density: number, dark: number? } -- dark: 0 день, 1 ночь
-local World = { indoors = false, gloom = 0, stage = nil :: Look? } -- indoors: сцена вылупления, ровный дневной свет без дымки, gloom: насколько в ней темно, 0..1; stage: свет сцены тренировки
+local World = { indoors = false, gloom = 0, hush = 0, stage = nil :: Look? } -- indoors: сцена вылупления, ровный дневной свет без дымки, gloom: насколько в ней темно, 0..1; hush: насколько погас свет под открытым небом, stage: свет сцены тренировки
 local atmosphere: any, color: any, bloom: any, blur: any
 local cur = { clock = 13, sky = Color3.fromHex("8FD3FF"), fog = Color3.fromHex("CFEBFF"), haze = 0.6, density = 0.26 }
 local want = table.clone(cur)
@@ -124,6 +124,12 @@ function World.update(dt: number)
 	-- Замер по снимку игры: при 2,6 освещённая сторона выходила в 3,3 раза ярче своего цвета, и белое сливалось. Днём нужно около 1,3.
 	Lighting.Brightness = 1.05 + dark * 1.1
 	bloom.Intensity = 0.3
+	if World.hush > 0 then -- свет гаснет на несколько мгновений (въезд к грибам)
+		local g, night = World.hush, Color3.fromHex("0B1020")
+		Lighting.Brightness *= 1 - 0.92 * g
+		Lighting.Ambient, Lighting.OutdoorAmbient = Lighting.Ambient:Lerp(night, g), Lighting.OutdoorAmbient:Lerp(night, g)
+		atmosphere.Color, atmosphere.Decay = look.fog:Lerp(night, 0.9 * g), look.sky:Lerp(night, 0.9 * g)
+	end
 	if World.indoors then
 		local g = World.gloom
 		Lighting.ClockTime, Lighting.Brightness, atmosphere.Density = 13, 1.05 * (1 - 0.92 * g), 0

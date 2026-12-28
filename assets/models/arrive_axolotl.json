@@ -1,0 +1,242 @@
+{
+ "id": "arrive_axolotl",
+ "skin": true,
+ "assetId": 74509203849757,
+ "mark": "1567b6f54e2a",
+ "tris": 5367,
+ "size": [
+  9.6,
+  10.48,
+  57.95
+ ],
+ "core": [
+  4.01,
+  10.48,
+  3.49
+ ],
+ "gait": null,
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    0.9,
+    0.0
+   ]
+  },
+  "Spine": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    2.3,
+    0.0
+   ]
+  },
+  "Head": {
+   "parent": "Spine",
+   "pivot": [
+    -0.0,
+    4.1,
+    -0.1
+   ]
+  },
+  "Jaw": {
+   "parent": "Head",
+   "pivot": [
+    -0.0,
+    4.6,
+    -1.0
+   ]
+  },
+  "ArmL": {
+   "parent": "Spine",
+   "pivot": [
+    -1.02,
+    3.6,
+    -0.25
+   ]
+  },
+  "ArmR": {
+   "parent": "Spine",
+   "pivot": [
+    1.02,
+    3.6,
+    -0.25
+   ]
+  },
+  "HandL": {
+   "parent": "ArmL",
+   "pivot": [
+    -1.632,
+    2.8,
+    -0.7
+   ]
+  },
+  "HandR": {
+   "parent": "ArmR",
+   "pivot": [
+    1.632,
+    2.8,
+    -0.7
+   ]
+  },
+  "LegL": {
+   "parent": "Body",
+   "pivot": [
+    -1.122,
+    1.0,
+    0.1
+   ]
+  },
+  "LegR": {
+   "parent": "Body",
+   "pivot": [
+    1.122,
+    1.0,
+    0.1
+   ]
+  },
+  "GillL1": {
+   "parent": "Head",
+   "pivot": [
+    -1.6,
+    5.9,
+    0.1
+   ]
+  },
+  "GillR1": {
+   "parent": "Head",
+   "pivot": [
+    1.6,
+    5.9,
+    0.1
+   ]
+  },
+  "GillL2": {
+   "parent": "Head",
+   "pivot": [
+    -1.75,
+    5.3,
+    0.15
+   ]
+  },
+  "GillR2": {
+   "parent": "Head",
+   "pivot": [
+    1.75,
+    5.3,
+    0.15
+   ]
+  },
+  "GillL3": {
+   "parent": "Head",
+   "pivot": [
+    -1.6,
+    4.75,
+    0.15
+   ]
+  },
+  "GillR3": {
+   "parent": "Head",
+   "pivot": [
+    1.6,
+    4.75,
+    0.15
+   ]
+  },
+  "Tail": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    1.1,
+    1.0
+   ]
+  },
+  "Tail2": {
+   "parent": "Tail",
+   "pivot": [
+    -0.0,
+    0.9,
+    2.8
+   ]
+  },
+  "Bench": {
+   "pivot": [
+    -0.0,
+    0.0,
+    22.0
+   ]
+  },
+  "Wheel": {
+   "pivot": [
+    -0.0,
+    0.0,
+    34.0
+   ]
+  },
+  "Gemma": {
+   "pivot": [
+    -0.0,
+    0.0,
+    44.0
+   ]
+  },
+  "Crown": {
+   "pivot": [
+    -0.0,
+    0.0,
+    54.0
+   ]
+  },
+  "EyeL": {
+   "parent": "Head",
+   "pivot": [
+    -1.5,
+    5.45,
+    -1.15
+   ]
+  },
+  "EyeR": {
+   "parent": "Head",
+   "pivot": [
+    1.5,
+    5.45,
+    -1.15
+   ]
+  },
+  "LidL": {
+   "parent": "Head",
+   "pivot": [
+    -1.5,
+    5.45,
+    -1.15
+   ]
+  },
+  "LidR": {
+   "parent": "Head",
+   "pivot": [
+    1.5,
+    5.45,
+    -1.15
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#fff0c4",
+  "Deep": "#f0b878",
+  "Belly": "#ffffff",
+  "Gill": "#ff5236",
+  "GillD": "#b8242c",
+  "Gold": "#ffc445",
+  "Glass": "#bff4ff",
+  "Wood": "#b8713a",
+  "WoodD": "#7a4424",
+  "Stone": "#8791ab",
+  "Gem": "#ff4fa0",
+  "GemD": "#c22070",
+  "GemL": "#ffd0e8",
+  "Iris": "#3a2a6a",
+  "White": "#ffffff",
+  "Dark": "#160f22",
+  "Glow": "#ffffff"
+ }
+}

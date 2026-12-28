@@ -1,0 +1,173 @@
+{
+ "id": "arrive_puffin",
+ "skin": true,
+ "assetId": 115066257340321,
+ "mark": "9624ce7c1ead",
+ "tris": 3235,
+ "size": [
+  4.81,
+  6.99,
+  5.75
+ ],
+ "core": [
+  3.31,
+  6.09,
+  3.75
+ ],
+ "gait": null,
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    1.5,
+    0.1
+   ]
+  },
+  "Chest": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    2.7,
+    0.0
+   ]
+  },
+  "Head": {
+   "parent": "Chest",
+   "pivot": [
+    -0.0,
+    3.9,
+    -0.05
+   ]
+  },
+  "Jaw": {
+   "parent": "Head",
+   "pivot": [
+    -0.0,
+    4.35,
+    -1.2
+   ]
+  },
+  "EyeL": {
+   "parent": "Head",
+   "pivot": [
+    -0.86,
+    5.0,
+    -1.12
+   ]
+  },
+  "EyeR": {
+   "parent": "Head",
+   "pivot": [
+    0.86,
+    5.0,
+    -1.12
+   ]
+  },
+  "LidL": {
+   "parent": "Head",
+   "pivot": [
+    -0.86,
+    5.0,
+    -1.12
+   ]
+  },
+  "LidR": {
+   "parent": "Head",
+   "pivot": [
+    0.86,
+    5.0,
+    -1.12
+   ]
+  },
+  "Tuft": {
+   "parent": "Head",
+   "pivot": [
+    -0.0,
+    6.0,
+    0.1
+   ]
+  },
+  "WingL": {
+   "parent": "Chest",
+   "pivot": [
+    -1.45,
+    3.5,
+    0.1
+   ]
+  },
+  "WingR": {
+   "parent": "Chest",
+   "pivot": [
+    1.45,
+    3.5,
+    0.1
+   ]
+  },
+  "Tail": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    1.35,
+    1.25
+   ]
+  },
+  "LegL": {
+   "parent": "Body",
+   "pivot": [
+    -0.72,
+    1.2,
+    0.05
+   ]
+  },
+  "LegR": {
+   "parent": "Body",
+   "pivot": [
+    0.72,
+    1.2,
+    0.05
+   ]
+  },
+  "FootL": {
+   "parent": "LegL",
+   "pivot": [
+    -0.78,
+    0.42,
+    -0.05
+   ]
+  },
+  "FootR": {
+   "parent": "LegR",
+   "pivot": [
+    0.78,
+    0.42,
+    -0.05
+   ]
+  },
+  "Fish": {
+   "parent": "Head",
+   "pivot": [
+    -0.0,
+    4.4,
+    -2.3
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#2b3566",
+  "Deep": "#1b2147",
+  "Light": "#5868ad",
+  "Belly": "#fbfdff",
+  "BellyD": "#c9ddf5",
+  "Beak": "#ff7a2e",
+  "BeakD": "#d9402f",
+  "BeakY": "#ffd04a",
+  "Slate": "#4d6fa8",
+  "Foot": "#ff8a3a",
+  "FootD": "#d85a2a",
+  "White": "#ffffff",
+  "Iris": "#c9541f",
+  "Dark": "#160f22",
+  "Fish": "#7fc4e8",
+  "Glow": "#ffffff"
+ }
+}

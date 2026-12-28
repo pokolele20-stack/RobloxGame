@@ -1,0 +1,163 @@
+{
+ "id": "arrive_fennec",
+ "skin": true,
+ "assetId": 77825948689285,
+ "mark": "e778d95415fb",
+ "tris": 2788,
+ "size": [
+  4.14,
+  6.43,
+  10.43
+ ],
+ "core": [
+  2.3,
+  6.43,
+  6.43
+ ],
+ "gait": null,
+ "nodes": {
+  "Body": {
+   "pivot": [
+    -0.0,
+    1.33,
+    0.2
+   ]
+  },
+  "Chest": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    1.71,
+    -0.2
+   ]
+  },
+  "Head": {
+   "parent": "Chest",
+   "pivot": [
+    -0.0,
+    2.425,
+    -1.65
+   ]
+  },
+  "Jaw": {
+   "parent": "Head",
+   "pivot": [
+    -0.0,
+    2.572,
+    -2.83
+   ]
+  },
+  "LegFL": {
+   "parent": "Chest",
+   "pivot": [
+    -0.722,
+    1.368,
+    -1.085
+   ]
+  },
+  "LegFR": {
+   "parent": "Chest",
+   "pivot": [
+    0.722,
+    1.368,
+    -1.085
+   ]
+  },
+  "LegBL": {
+   "parent": "Body",
+   "pivot": [
+    -0.765,
+    1.368,
+    1.085
+   ]
+  },
+  "LegBR": {
+   "parent": "Body",
+   "pivot": [
+    0.765,
+    1.368,
+    1.085
+   ]
+  },
+  "EarL": {
+   "parent": "Head",
+   "pivot": [
+    -0.55,
+    3.65,
+    -2.35
+   ]
+  },
+  "EarR": {
+   "parent": "Head",
+   "pivot": [
+    0.55,
+    3.65,
+    -2.35
+   ]
+  },
+  "Tail": {
+   "parent": "Body",
+   "pivot": [
+    -0.0,
+    2.0,
+    1.9
+   ]
+  },
+  "Tail2": {
+   "parent": "Tail",
+   "pivot": [
+    -0.0,
+    2.2,
+    3.6
+   ]
+  },
+  "EyeL": {
+   "parent": "Head",
+   "pivot": [
+    -0.62,
+    3.16,
+    -3.17
+   ]
+  },
+  "EyeR": {
+   "parent": "Head",
+   "pivot": [
+    0.62,
+    3.16,
+    -3.17
+   ]
+  },
+  "LidL": {
+   "parent": "Head",
+   "pivot": [
+    -0.62,
+    3.16,
+    -3.17
+   ]
+  },
+  "LidR": {
+   "parent": "Head",
+   "pivot": [
+    0.62,
+    3.16,
+    -3.17
+   ]
+  }
+ },
+ "slots": {
+  "Main": "#d4562a",
+  "Deep": "#8c2f22",
+  "Cream": "#fff4e0",
+  "Ear": "#ffb3a0",
+  "EarD": "#5a2230",
+  "Tip": "#fff4e0",
+  "Nose": "#2a1622",
+  "Mouth": "#8c2f3c",
+  "Iris": "#3c8a4a",
+  "Band": "#28b8b0",
+  "Gold": "#ffd04a",
+  "White": "#ffffff",
+  "Dark": "#160f22",
+  "Glow": "#ffffff"
+ }
+}
