@@ -2,12 +2,13 @@
 -- Поляна стройки за настилом участка: начало координат G, +Z к горам, -Z к дороге. Кода игры здесь нет, только вид.
 local arg = "--ARG"
 local what, one = string.match(arg, "^(%a+)_?(%w*)")
+if what == "ui" then mod("L10n").ru = true end
 local Plots, Acting, Animator, Double, Man, Puppet, Rig, Make = require(Shared.Plots), mod("Acting"), mod("Animator"), mod("Double"), mod("Man"), mod("Puppet"), mod("Rig"), mod("Make")
 local V3, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local sin, cos, pi, abs, max, min, exp, rad = math.sin, math.cos, math.pi, math.abs, math.max, math.min, math.exp, math.rad
 _G.Near = 520
-env.view = Vector2.new(1500, 844)
-local STILL = what == "sheet" or what == "camp" or what == "road"
+env.view = if what == "ui" then Vector2.new(844, 390) else Vector2.new(1500, 844)
+local STILL = what == "ui" or what == "sheet" or what == "camp" or what == "road"
 local PLOT = 3
 do
 	local list, t = team({ "storm_wolf:normal:300", "sun_lion:normal:600", "snow_markhor:normal:80" })
@@ -23,7 +24,7 @@ Yards.now = function() return clock end
 if what == "road" or what == "camp" then Yards.init() for _ = 1, 260 do clock += 1 / 30 frame(1 / 30, true) Yards.tick(1 / 30) end end
 local G0 = Plots.frame(PLOT) * CF(0, 0, 158)
 local HIGH = 9 -- уступ за настилом: стройка на нём видна с дороги над зверями
-local G = if arg == "camp_now" or arg == "road_now" or what == "sheet" then G0 else G0 * CF(0, HIGH, 0)
+local G = if arg == "camp_now" or arg == "road_now" or what == "sheet" or arg == "ui_1" or arg == "ui_2" then G0 else G0 * CF(0, HIGH, 0)
 real.HumanoidRootPart.Anchored = true
 real:PivotTo(CF(0, -300, 0))
 char:Destroy()
@@ -141,6 +142,121 @@ if what == "camp" or what == "road" then
 	if what == "camp" then local d = HIGH * (if one == "now" then 1 else 0) look(V3(2.5, 24 + d, -33.5), V3(-1.8, 2.5 + d, 8), 82) else local d = HIGH * (if one == "now" then 1 else 0) look(V3(-12, 56 + d, -122), V3(-2, -4 + d, -20), 60) end
 	Rig.flush()
 	snap() snap()
+end
+---------------------------------------------------------------------------
+-- Окно похода на телефоне, три вида на выбор: scene trek ui_1 (карта), ui_2 (три рюкзака), ui_3 (без окна, у столба).
+-- Строки пока здесь; в игру пойдут через L10n сразу на двух языках.
+---------------------------------------------------------------------------
+if what == "ui" then
+	local Ui, PetIcon = mod("Ui"), mod("PetIcon")
+	local C, U, O, INK = Ui.C, UDim2.new, UDim2.fromOffset, Ui.INK
+	local L, MID = Enum.TextXAlignment.Left, Vector2.new(0.5, 0.5)
+	local WORLDS = { { "snow", "Снежная долина", "res_ice", "лёд", 14, "35B6FF" }, { "pine", "Сосновый лес", "res_log", "брёвна", 31, "2FBF5B" }, { "crystal", "Кристальная пещера", "res_crystal", "кристаллы", 9, "9358FF" }, { "desert", "Пустыня", "res_brick", "кирпичи", 22, "FFB02E" }, { "candy", "Сладкая страна", "res_candy", "карамель", 6, "FF62B0" }, { "lava", "Вулкан", "res_coal", "угольки", 0, "FF5A3C" }, { "shroom", "Грибной лес", "res_shroom", "светогрибы", 0, "16B8A6" }, { "space", "Космос", "res_star", "звёзды", 0, "4B46D8" } }
+	local function thing(parent, id, x, y, px)
+		local rig = Rig.new(id) rig:place(CF())
+		return Ui.model(parent, rig, O(x, y), O(px, px))
+	end
+	local function switch(parent, x, y, h) -- 1 ч или 8 ч, выбранное жёлтое
+		Ui.button(parent, "1 ч", O(x, y), O(74, h), C.slate, function() end, { px = 24 })
+		Ui.button(parent, "8 ч", O(x + 80, y), O(74, h), C.yellow, function() end, { px = 24 })
+	end
+	local function map(body)
+		local paper = Ui.panel(body, O(-4, -4), O(610, 366), Color3.fromHex("DDF1FF"), nil, "card")
+		local AT = { { 78, 268 }, { 206, 282 }, { 330, 258 }, { 470, 272 }, { 520, 130 }, { 384, 96 }, { 236, 106 }, { 92, 92 } }
+		for i = 1, #AT - 1 do
+			local a, b = AT[i], AT[i + 1]
+			for k = 1, 5 do
+				local u = (k + 0.5) / 7
+				local bend = 16 * sin(u * pi) * (if i % 2 == 0 then 1 else -1)
+				Ui.pic(paper, "flat", O(a[1] + (b[1] - a[1]) * u + (if i == 4 then bend else 0), a[2] + (b[2] - a[2]) * u + (if i == 4 then 0 else bend)), O(15, 15), if i < 5 then C.orange else Color3.fromHex("9DBBDD"), MID)
+			end
+		end
+		for i, w in WORLDS do
+			local x, y = AT[i][1], AT[i][2]
+			local on, shut = i == 5, i > 5
+			if on then Ui.panel(paper, O(x, y - 6), O(142, 148), C.yellow, MID, "card") end
+			local pic = Ui.sticker(paper, "w_" .. w[1], O(x, y - 22), O(104, 104))
+			if shut then pic.ImageColor3 = Color3.fromHex("5E7396") end
+			if shut then Ui.pic(paper, "bolt", O(x - 34, y + 42), O(22, 22), INK, MID) Ui.text(paper, ({ "6 млрд", "50 млрд", "500 млрд" })[i - 5], O(x - 18, y + 28), O(90, 28), 19, { color = INK, align = L })
+			else thing(paper, w[3], x - 24, y + 40, 44) Ui.text(paper, tostring(w[5]), O(x, y + 24), O(60, 32), 26, { color = INK, align = L }) end
+		end
+		local card = Ui.panel(body, O(618, -4), O(366, 366), C.pink, nil, "card")
+		Ui.text(card, "Сладкая страна", O(16, 8), O(334, 36), 30)
+		for i, q in { { "storm_wolf.normal", 10 }, { "moss_shoebill.normal", 10 }, { nil } } do
+			local x = 66 + (i - 1) * 117
+			local f = Ui.panel(card, O(x, 108), O(110, 118), if q[1] then C.violet else Color3.fromHex("C23A85"), MID, "card")
+			if q[1] then PetIcon.pet(f, string.split(q[1], ".")[1], "normal", U(0.5, 0, 0, 44), O(92, 92)) Ui.text(f, "+" .. q[2], O(0, 76), O(110, 32), 25) else Ui.text(f, "+", O(0, 0), O(110, 100), 60) end
+		end
+		thing(card, "res_candy", 118, 216, 96)
+		Ui.text(card, "+20", O(166, 192), O(150, 50), 46, { align = L, color = C.yellow })
+		switch(card, 18, 288, 58)
+		Ui.button(card, "В путь", O(184, 280), O(166, 70), C.green, function() end, { px = 32 })
+	end
+	local function packs(body)
+		local ROW = {
+			{ pet = "storm_wolf", w = 5, n = 10, left = 0.62, text = "ещё 3 ч", color = C.pink },
+			{ pet = "frost_jerboa", w = 1, n = 14, done = true, color = Color3.fromHex("35B6FF") },
+			{ pet = "moss_shoebill", w = 2, n = 14, free = true, color = C.leaf },
+		}
+		for i, q in ROW do
+			local w = WORLDS[q.w]
+			local f = Ui.panel(body, O(-4 + (i - 1) * 332, -4), O(324, 276), q.color, nil, "card")
+			PetIcon.pet(f, q.pet, "normal", O(88, 92), O(172, 172))
+			thing(f, if q.done then "pack_full" else "pack_go", 40, 158, 84)
+			thing(f, w[3], 210, 96, 104)
+			Ui.text(f, "+" .. q.n, O(166, 140), O(150, 46), 42, { color = C.yellow })
+			Ui.text(f, w[2], O(168, 10), O(148, 48), 21, { wrap = true })
+			if q.done then Ui.button(f, "Забрать", O(16, 196), O(292, 64), C.yellow, function() end, { px = 32 })
+			elseif q.free then Ui.button(f, "Куда", O(16, 200), O(112, 58), C.slate, function() end, { px = 26 }) Ui.button(f, "В путь", O(134, 196), O(174, 64), C.green, function() end, { px = 30 })
+			else
+				local _, fill = Ui.bar(f, O(20, 236), O(284, 20), C.yellow) fill.Size = UDim2.fromScale(q.left, 1)
+				Ui.text(f, q.text, O(20, 200), O(284, 34), 27)
+			end
+		end
+		local strip = Ui.panel(body, O(-4, 280), O(638, 80), Color3.fromHex("DDF1FF"), nil, "plank")
+		for i, w in WORLDS do
+			local x = 42 + (i - 1) * 78
+			local v = thing(strip, w[3], x, 27, 50)
+			if i > 5 then v.ImageColor3 = INK v.ImageTransparency = 0.35 end
+			if i <= 5 then Ui.text(strip, tostring(w[5]), O(x - 34, 44), O(68, 28), 23, { color = INK }) end
+		end
+		switch(body, 648, 288, 62)
+		Ui.button(body, "Всех", O(812, 282), O(168, 74), C.green, function() end, { px = 36 })
+	end
+	if one == "1" or one == "2" then
+		Windows.add("Походы", "backpack", C.blue, Color3.fromHex("FFB02E"), if one == "1" then map else packs)
+		Windows.open("Походы")
+		for _ = 1, 3 do frame(1 / 30, true) end
+		-- Наклейки рюкзака ещё нет: в шапку ставим саму вещь.
+		local cap = nil for _, o in gui:GetDescendants() do if o.Name == "Title" and o:GetAttribute("Text") == "Походы" then cap = o end end
+		if cap then thing(cap.Parent, "pack_go", cap.Position.X.Offset - 54, 40, 92) end
+		shot("trek_ui_" .. one, "gui")
+		return done()
+	end
+	-- Без окна: игрок стоит у столба, питомцы ждут, внизу полоса миров.
+	bluff() solid("trail_3", -5.6, 15, 190)
+	rest("storm_wolf", 7.2, 7.4, 0.05, 10, 25, "idle", "pack_go") rest("frost_jerboa", 4.2, 1.4, 0.05, 8.2, 25, "idle", "pack_go") rest("moss_shoebill", 6.4, -10.5, 0.05, 10, -25, "idle")
+	person3(-3.6, 0.05, 2.2, 195)
+	for _ = 1, 3 do frame(1 / 30, true) end
+	for _, g in gui:GetChildren() do if g:IsA("ScreenGui") then g.Enabled = false end end
+	look(V3(-1.2, 6.2, -12.5), V3(-1.0, 1.9, 10), 54) Rig.flush()
+	local _, safe = Ui.screen("Trek", 9) Ui.fit()
+	local k = (safe.Parent:FindFirstChildWhichIsA("UIScale", true) or safe:FindFirstAncestorOfClass("ScreenGui"):FindFirstChildWhichIsA("UIScale", true)).Scale
+	local base = Ui.box(safe, O(0, -58 / k), O(1000, 462)) Ui.scale(base, 0.844 / k)
+	for i, q in { { 322, 44, "+10" }, { 474, 112, "+10" }, { 790, 70, "+10" } } do
+		local f = Ui.panel(base, O(q[1], q[2]), O(112, 56), if i < 3 then C.green else C.slate, MID, "plank")
+		Ui.text(f, q[3], O(8, 0), O(56, 48), 27) thing(f, "res_candy", 82, 24, 46)
+	end
+	for i, w in WORLDS do
+		local x = 12 + (i - 1) * 82
+		local f = Ui.panel(base, O(x, if i == 5 then 356 else 366), O(78, if i == 5 then 98 else 88), if i == 5 then C.yellow elseif i > 5 then Color3.fromHex("5E7396") else Color3.fromHex(w[6]), nil, "card")
+		local pic = Ui.sticker(f, "w_" .. w[1], U(0.5, 0, 0, 34), O(70, 70)) if i > 5 then pic.ImageColor3 = Color3.fromHex("3C4C6E") end
+		if i <= 5 then Ui.text(f, tostring(w[5]), U(0, 0, 1, -36), O(78, 28), 22, if i == 5 then { color = INK } else nil) end
+	end
+	switch(base, 676, 384, 62)
+	Ui.button(base, "В путь", O(840, 376), O(150, 76), C.green, function() end, { px = 32 })
+	shot("trek_ui_3")
+	return done()
 end
 ---------------------------------------------------------------------------
 -- Сцены похода. Время своё, 30 кадров в секунду. Звери идут путём Acting, поверх него сцена гнёт то, чего в походке нет.
