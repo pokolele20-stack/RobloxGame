@@ -33,13 +33,13 @@ elseif what == "side" then -- Д2: лица сбоку от листа, одно
 	crowd(4) kind = nil Hud.result(ended, { d = 4100, zone = 1 })
 	local f, C = gui.Over:FindFirstChildWhichIsA("ImageLabel", true), Ui.C
 	if small then f.Position -= UDim2.fromOffset(150, 0) end
-	local side = Ui.panel(f, UDim2.new(1, 6, 0.5, 0), UDim2.fromOffset(196, 470), C.blue, Vector2.new(0, 0.5))
+	local side = Ui.panel(f, UDim2.new(1, 6, 0.5, 0), UDim2.fromOffset(226, 470), C.blue, Vector2.new(0, 0.5))
 	Ui.text(side, mod("L10n").t("to_friend"), UDim2.fromOffset(10, 8), UDim2.new(1, -20, 0, 40), 24)
 	for i = 1, 3 do
-		local b = Ui.button(side, "", UDim2.new(0.5, 0, 0, 54 + (i - 1) * 100), UDim2.fromOffset(168, 94), if i < 3 then C.green else C.slate, function() end, { anchor = Vector2.new(0.5, 0), pic = "card" }).frame
-		DuelHud.face(b, 20 + i, UDim2.fromOffset(46, 43), 64, C.yellow) Ui.text(b, others[i].Name, UDim2.fromOffset(82, 0), UDim2.new(1, -90, 1, -7), Ui.fitpx(others[i].Name, 74, 18, true), { raw = true })
+		local b = Ui.button(side, "", UDim2.new(0.5, 0, 0, 54 + (i - 1) * 100), UDim2.fromOffset(198, 94), if i < 3 then C.green else C.slate, function() end, { anchor = Vector2.new(0.5, 0), pic = "card" }).frame
+		DuelHud.face(b, 20 + i, UDim2.fromOffset(46, 43), 64, C.yellow) Ui.text(b, others[i].Name, UDim2.fromOffset(82, 0), UDim2.new(1, -90, 1, -7), Ui.fitpx(others[i].Name, 66, 17, true), { raw = true })
 	end
-	Ui.button(side, mod("L10n").t("to_out"), UDim2.new(0.5, 0, 1, -18), UDim2.fromOffset(168, 78), C.cyan, function() end, { anchor = Vector2.new(0.5, 1), px = 20 })
+	Ui.button(side, mod("L10n").t("to_out"), UDim2.new(0.5, 0, 1, -18), UDim2.fromOffset(198, 78), C.cyan, function() end, { anchor = Vector2.new(0.5, 1), px = 20 })
 	shot("fr_side" .. tail)
 elseif what == "camp" then
 	for _, n in { 0, 1, 4 } do crowd(n) shot("fr_camp" .. n .. tail) end
@@ -54,5 +54,18 @@ elseif what == "came" then
 	DuelHud.strip(21, "NordicFox", "to_learn") shot("fr_came_new" .. tail)
 	DuelHud.strip(21, "NordicFox", "to_ask", 15, function() end) shot("fr_wait" .. tail)
 	DuelHud.strip(21, "NordicFox", "to_on_ride") shot("fr_on_ride" .. tail)
+elseif what == "arrive" then -- вошёл по приглашению: уже стоит рядом с тем, кто звал, и видит его карточку
+	crowd(1) char.Parent = nil
+	local home = State.campSpawn()
+	for i, c in { { "1D74D8", "F5CD30" }, { "E05A3A", "FFD8A8" } } do
+		local look = Instance.new("HumanoidDescription")
+		for part, hex in { Head = c[2], LeftArm = c[1], RightArm = c[1], Torso = c[1], LeftLeg = "2B2B4A", RightLeg = "2B2B4A" } do look[part .. "Color"] = Color3.fromHex(hex) end
+		local m = game:GetService("Players"):CreateHumanoidModelFromDescription(look, Enum.HumanoidRigType.R15)
+		m.Parent = WS m.HumanoidRootPart.Transparency = 1 m.HumanoidRootPart.Anchored = true
+		m.HumanoidRootPart.CFrame = home * CFrame.new(if i == 1 then 5 else 0, 0, 0) * CFrame.Angles(0, if i == 1 then 0.35 else -0.35, 0)
+	end
+	WS.CurrentCamera.CFrame = CFrame.lookAt((home * CFrame.new(2.5, 6.5, 13)).Position, (home * CFrame.new(2.5, 1.2, -6)).Position)
+	shot("fr_near" .. tail)
+	DuelHud.invite({ id = 21, name = "NordicFox", world = 2, wins = 7, ride = true, gift = true }, function() end) shot("fr_arrive" .. tail)
 end
 return done()
