@@ -81,7 +81,7 @@ pass(30) a.attrs.Yard = "0:2.000" pet(b, 1, "chief", 1, x, z, 1) check("пока
 -- Знакомство и уход посреди сцены
 pass(30)
 check("досмотрел до конца: знакомы", people[b].data.Met.storm_wolf == true)
-pet(b, 1, "chief", 9, x, z, 1) check("сцены с таким номером нет", #sent == 2)
+pet(b, 1, "chief", 7, x, z, 1) check("сцены с таким номером нет", #sent == 2)
 local gone = calls["Yard.Leave"].handler
 gone(b) check("уход без поглаживания ничего не делает", #left == 0)
 people[b].data.Met = {}
@@ -92,6 +92,30 @@ pass(Rules.RISE + 0.1) c, held = Rules.clock(1, a.attrs.Yard, clock) check("и �
 pet(b, 1, "chief", 2, x, z, 1) check("после ухода рука свободна", #sent == 4 and sent[4].n == 2)
 pass(4) gone(b) check("посмотрел больше половины: знакомы", people[b].data.Met.storm_wolf == true)
 pass(30) c, held = Rules.clock(1, a.attrs.Yard, clock) check("старая остановка новую не держит", not held)
+-- Угощение (8) и мяч (9)
+do
+	local names = {}
+	for kind in Rules.PLAY do table.insert(names, kind) end
+	check("угощают шестерых", #names == 6, table.concat(names, " "))
+	local count = #sent
+	local function offer(home, n) pass(30) a.attrs.Home = home set(2) x, z = to("chief", 2, 8) pet(b, 1, "chief", n, x, z, 1) return #sent end
+	people[b].data.Met = {}
+	check("волка угостил", offer("storm_wolf:normal:10", 8) == count + 1 and sent[#sent].n == 8 and sent[#sent].s == "storm_wolf")
+	local d = person(3, 5) people[d].at = people[b].at pet(d, 1, "chief", 9, x, z, 1) check("двое разом: второму отказ", #sent == count + 1)
+	a.attrs.Home = "" pass(1) check("хозяин увёл зверя: остановка доиграна", select(2, Rules.clock(1, a.attrs.Yard, clock)))
+	pass(Rules.TURN + Rules.time("storm_wolf", 8)) check("потом двор свободен", not select(2, Rules.clock(1, a.attrs.Yard, clock)))
+	check("угощение знакомства не даёт", not people[b].data.Met.storm_wolf)
+	check("мяч волку бросил", offer("storm_wolf:normal:10", 9) == count + 2)
+	pet(b, 1, "chief", 9, x, z, 1) check("подряд нельзя", #sent == count + 2)
+	pass(Rules.TURN + 2) gone(b) pass(Rules.RISE + 0.5) check("бросил мяч и ушёл: волк ещё бежит", select(2, Rules.clock(1, a.attrs.Yard, clock)))
+	pet(d, 1, "chief", 9, x, z, 1) check("пока бежит, другому отказ", #sent == count + 2)
+	pass(3) check("прибежал: двор свободен", not select(2, Rules.clock(1, a.attrs.Yard, clock)))
+	check("у кого мяча нет, тому не бросают", offer("phoenix:normal:10", 9) == count + 2) check("у кого угощения нет, того не кормят", offer("sun_lion:normal:10", 8) == count + 2)
+	check("номер между сценами не принят", offer("storm_wolf:normal:10", 7) == count + 2)
+	pass(30) people[a].at = people[b].at pet(a, 1, "chief", 8, x, z, 1) check("своего тоже можно", #sent == count + 3 and sent[#sent].by == 1)
+	pass(30) set(2) to("chief", 2, 40) pet(b, 1, "chief", 8, x, z, 1) check("угостить издалека нельзя", #sent == count + 3)
+	people[d] = nil
+end
 check("ступень двора растёт", Rules.level(1, 0) == 1 and Rules.level(2, 0) == 1 and Rules.level(3, 0) == 2 and Rules.level(1, 1) == 2 and Rules.level(6, 0) == 3 and Rules.level(1, 3) == 3)
 print(table.concat(log, "\n")) print("провалов " .. fails)
 return fails

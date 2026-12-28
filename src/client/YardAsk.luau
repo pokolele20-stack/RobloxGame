@@ -17,13 +17,13 @@ local BIG = 1.35 -- под палец крупнее
 local LEFT, RIGHT, TOP, BOTTOM = 232, 392, 236, 162
 local layer: Frame, box: Frame, main: Frame, chip: Ui.Button, icon: ImageLabel, cap: ImageLabel, key: TextLabel, pop: UIScale
 local press: (() -> ())? = nil
-export type More = { id: string, act: () -> () }
+export type More = { id: string, pic: string, act: () -> () }
 -- Маленькие: наклейка, цвет, клавиши.
 local SIDE, GAP = 60, 8
 local MORE: { [string]: any } = {
 	treat = { color = Ui.C.orange, key = Enum.KeyCode.R, pad = Enum.KeyCode.DPadUp, hint = "R" }, ball = { color = Ui.C.violet, key = Enum.KeyCode.T, pad = Enum.KeyCode.DPadRight, hint = "T" },
 }
-local small: { [string]: { frame: GuiObject, cap: ImageLabel, act: (() -> ())? } } = {}
+local small: { [string]: { frame: GuiObject, cap: ImageLabel, pic: ImageLabel?, act: (() -> ())? } } = {}
 local line = "" -- какие из них сейчас видны
 local shown, s, word, kind = false, "", "", ""
 local wide, tall, size, side, at, grow = 0, HIGH, 1, 0, V2(), 0
@@ -51,10 +51,10 @@ local function build()
 			end
 		end, { anchor = V2(0.5, 0.5), pic = "chip" })
 		b.frame.Name = id
-		Ui.sticker(b.frame, id, UDim2.new(0.5, 0, 0.5, -3), UDim2.fromOffset(SIDE * 0.82, SIDE * 0.82), V2(0.5, 0.5))
 		local hint = Ui.panel(b.frame, UDim2.new(1, 5, 0, -5), UDim2.fromOffset(24, 24), Ui.WHITE, V2(1, 0), "chip")
+		hint.ZIndex = 2
 		Ui.text(hint, m.hint, UDim2.new(), UDim2.new(1, 0, 1, -3), 15, { color = Ui.INK })
-		small[id] = { frame = b.frame, cap = hint, act = nil }
+		small[id] = { frame = b.frame, cap = hint, pic = nil, act = nil }
 	end
 	UserInputService.InputBegan:Connect(function(input: InputObject, taken: boolean)
 		if shown and not taken and not UserInputService:GetFocusedTextBox() then
@@ -102,7 +102,12 @@ local function dress(species: string, say: string, more: { More })
 		one.frame.Visible, one.cap.Visible = false, device == "keys"
 	end
 	for i, m in more do
-		local b = small[m.id].frame
+		local one = small[m.id]
+		local b = one.frame
+		if one.pic then
+			one.pic:Destroy()
+		end
+		one.pic = Ui.sticker(b, m.pic, UDim2.new(0.5, 0, 0.5, -3), UDim2.fromOffset(SIDE * 0.86, SIDE * 0.86), V2(0.5, 0.5))
 		b.Visible, b.Position = true, UDim2.new(0.5, (i - 0.5) * (SIDE + GAP) - (row + GAP) / 2, 1, -SIDE / 2)
 	end
 	chip.label.Text, chip.label.TextXAlignment = text, Enum.TextXAlignment.Left

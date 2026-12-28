@@ -653,6 +653,9 @@ end
 
 -- Кого позвать кнопкой: ближайший, бежит он или стоит. Кнопка одна на весь двор и ездит за ним. Выбранного держится с запасом, чтобы не мигала.
 local asking: Item?, asked = nil :: Item?, false
+-- Маленькие кнопки вида: чем угощают и мяч.
+local FOOD: { [string]: string } = { frost_jerboa = "treat_nut", snow_markhor = "treat_hay", leaf_pangolin = "treat_honey", storm_wolf = "treat_bone", phoenix = "treat_corn", night_panther = "treat_fish" }
+local extra: { [string]: { Ask.More } } = {}
 local function offer(y: Item, me: Vector3?, clock: number, held: boolean, dt: number)
 	local best, who: any = Rules.REACH, nil
 	if me and (not held or y.hello) and not mine and Hud.free() and Env.player:GetAttribute("Running") ~= true then
@@ -686,14 +689,23 @@ local function offer(y: Item, me: Vector3?, clock: number, held: boolean, dt: nu
 	end
 	if who and me then
 		asking, asked = y, true
-		local more = {}
-		for _, id in { "treat", "ball" } do
-			local n = if id == "treat" then Rules.TREAT else Rules.BALL
-			if Rules.time(who.s, n) then
-				table.insert(more, { id = id, act = function()
-					Yard.pet(y.player, y.near :: string, n)
-				end })
+		local more = extra[who.s]
+		if not more then
+			more = {}
+			for n, id in { [Rules.TREAT] = "treat", [Rules.BALL] = "ball" } do
+				if Rules.time(who.s, n) then
+					table.insert(more, { id = id, pic = if id == "ball" then "yard_ball" else FOOD[who.s], act = function()
+						local now = asking
+						if now and now.near then
+							Yard.pet(now.player, now.near, n)
+						end
+					end })
+				end
 			end
+			table.sort(more, function(p: any, q: any)
+				return p.id > q.id
+			end)
+			extra[who.s] = more
 		end
 		Ask.show(who.s, who.at, who.rig.height, who.rig.size.Z / 2, me, dt, function()
 			Yard.pet(y.player, y.near :: string)
