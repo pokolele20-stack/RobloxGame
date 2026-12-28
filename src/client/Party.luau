@@ -19,6 +19,7 @@ local Stretch = require(script.Parent.Stretch)
 local Seats = require(script.Parent.Seats)
 local Trace = require(script.Parent.Trace)
 local Soil = require(script.Parent.Soil)
+local Relic = require(script.Parent.Relic)
 
 local Party = {}
 Party.__index = Party
@@ -38,7 +39,7 @@ local SLED = 0.8 -- сани меньше зверей: главные в кад
 local SOLO = 12 -- шире этого зверь занимает весь ряд
 local TALL = 11 -- выше этого рост в заезде прибавляется втрое медленнее: взрослый великан в полный рост один закрывал полдороги
 
-type Puller = { rig: Rig.Rig, ahead: number, lane: number, x: number, rope: Part, row: number, hop: Leap.Hop, hook: CFrame?, trail: Trail?, tail: number }
+type Puller = { rig: Rig.Rig, ahead: number, lane: number, x: number, rope: Part, row: number, hop: Leap.Hop, hook: CFrame?, trail: Trail?, tail: number, relic: any }
 export type Party = {
 	sled: Rig.Rig, pets: { Puller }, seat: Vector3, frame: CFrame, tilt: number,
 	pitch: number, cower: number, -- пойманы: насколько задран нос саней, насколько звери обернулись и присели
@@ -189,6 +190,9 @@ function Party.new(team: { Member }, sled: string, kit: { paint: string, reach: 
 				Trace.step(p.rig, leg)
 			end
 		end
+	end
+	for _, p in self.pets do
+		p.relic = Relic.new(p.rig)
 	end
 	-- Рывок цвета мира, из которого вожак.
 	local lead = team[1] and PetData.pets[team[1].s]
@@ -560,7 +564,15 @@ function Party.update(self: any, dt: number, d: number, x: number, y: number, v:
 			p.rig.at = petAt
 			p.rig:place(petAt * p.pose)
 		else
+			local relic = p.relic
+			if relic then
+				relic:before(bones or dt, p.speed or v)
+				p.push, p.lift = relic.push, relic.lift
+			end
 			Animator.step(p.rig, bones or dt, petAt, p.mood or mood, p.speed or v)
+			if relic then
+				relic:after(bones or dt, petAt, p.speed or v)
+			end
 			p.pose = petAt:ToObjectSpace(p.rig.root)
 		end
 		-- Привязан за грудь: кость и середина обхвата измерены для каждого зверя.
@@ -636,6 +648,9 @@ function Party.destroy(self: any)
 	for _, p in self.pets do
 		p.rig:destroy()
 		p.rope:Destroy()
+		if p.relic then
+			p.relic:destroy()
+		end
 	end
 	for _, line in self.lines do
 		line:Destroy()
