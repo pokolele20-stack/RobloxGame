@@ -139,7 +139,7 @@ local ROOST = {
 	kettle_2 = { { 7, 0, -1 }, { 6.5, 0, 6 }, { -3, 0, 8.5 }, { 3, 0, 11 } },
 	horn_2 = { { -1, 11.6, 0.4 }, { 8, 0, -2 }, { -6, 0, -9 }, { 5, 0, -10 } },
 	scope_2 = { { 0, 10.9, -0.6 }, { 8, 0, 1 }, { 7, 0, 8 }, { 1, 0, 10 } },
-	yard = { { 12, 0, 7.6 }, { -5.4, 0, -3.6 }, { 8.6, 0, 1 }, { 1.6, 0, 1.5 } }, -- кому ящика не досталось
+	yard = { { 17.4, 0, 3.6 }, { -5.4, 0, -3.6 }, { 8.6, 0, 1 }, { 1.6, 0, 1.5 } }, -- кому ящика не досталось
 	stand = { { -8.5, 0, -1 }, { -8, 0, 5.5 }, { -2, 0, 9.5 }, { -11, 0, 10 } },
 } :: { [string]: { { number } } }
 local FIND = { "res_ice", "res_log", "res_crystal", "res_brick", "res_candy", "res_coal", "res_shroom", "res_star" }
@@ -1437,25 +1437,37 @@ function Balloon.view(o: Air, kind: string, t: number): (CFrame?, number)
 	local far = e.Unit * 64
 	local both: Vector3 = p:Lerp(d, 0.46)
 	local dist = 38 + 0.55 * (p - d).Magnitude
+	local east = next.id == "stand"
+	local b = Rules.AT.balloon
+	local function bluff(x: number, y: number, z: number): Vector3
+		return V3(x - b[1], y, z - b[2])
+	end
+	local mid = Unload.middle(next.id, next.stage)
+	local west = bluff(clamp(mid.X * 0.5, -10, 0) + 1.5, 2.5, 3 + 0.25 * max(0, mid.Z - 9))
 	if short then
 		-- Поверх кромки во двор: сверху видно, кто какой ящик несёт. Последняя точка уже за спиной игрока, у памятника выше: там звери идут перед ним. Поэтому вернуть камеру недалеко и на пути ничего нет.
-		local site = Unload.middle(next.id, next.stage)
-		local east = next.id == "stand"
-		local b = Rules.AT.balloon
-		local function bluff(x: number, y: number, z: number): Vector3
-			return V3(x - b[1], y, z - b[2])
-		end
-		local eye, aim = if east then bluff(4.5, 17, -14) else bluff(17, 13, -21), if east then bluff(17, 2, -1.5) else bluff(clamp(site.X * 0.5, -10, 0) + 1.5, 2.5, 3 + 0.25 * max(0, site.Z - 9))
+		local eye, aim = if east then bluff(4.5, 17, -14) else bluff(17, 13, -21), if east then bluff(17, 2, -1.5) else west
 		return lens(o, {
 			{ 0, V3(-13, 8, -60), V3(-1, 32, 0), 62 }, { 0.5, V3(-13, 8, -60), V3(-1, 32.5, 0), 62 }, { 1.7, p + far + V3(0, 6.5, 0), p + V3(0, 33, 0), 64 }, { LETGO, p + far * 0.98 + V3(0, 6, 0), p + V3(0, 28, 0), 63 },
 			{ HIT + 0.05, p + e + V3(0, 6.6, 0), p + V3(0, 10.5, 0), 62 }, { OPEN, p + e * 0.92 + V3(0, 7.6, 0), p + V3(0, 9, 0), 60 }, { 4.15, p + e * 0.92 + V3(0, 8, 0), p + V3(0, 10, 0), 60 },
 			{ 4.85, both + last.Unit * (dist - 6) + V3(0, 12.5, 0), both + V3(0, 14, 0), 68 }, { 5.3, both + last.Unit * (dist - 9) + V3(0, 15, 0), both + V3(0, 11, 0), 68 }, { 6.35, eye, aim, 66 }, { 8, eye, aim, 66 },
 		}, t)
 	end
-	return lens(o, {
+	local wide = both + last.Unit * (dist + 3) + V3(0, 8.4, 0)
+	local tail: { any } = { { 5.6, wide, both + V3(0, 17.6, 0), 69 }, { 8, both + last.Unit * (dist + 3.6) + V3(0, 8.2, 0), both + V3(0, 17.8, 0), 69 } }
+	if east or next.id == "wheel" or next.id == "kettle" or next.id == "scope" then
+		-- Отсюда прямая дорога назад к игроку шла бы сквозь зверей двора и столб лестницы: камера сама перелетает над ними и садится под корзину.
+		local eye, aim = if east then bluff(12, 5.8, -20) else bluff(15, 5.8, -20), if east then bluff(19, 6, -1) else bluff(5, 6.2, 4)
+		tail = { tail[1], { 6.2, wide:Lerp(eye, 0.45) * FLAT + V3(0, 14, 0), (both + V3(0, 17.6, 0)):Lerp(aim, 0.5), 68 }, { 6.8, eye, aim, 66 }, { 8, eye, aim, 66 } }
+	end
+	local keys: { any } = {
 		{ 0, V3(-13, 8, -60), V3(-1, 32, 0), 62 }, { 0.5, V3(-13, 8, -60), V3(-1, 32.5, 0), 62 }, { 1.7, p + far + V3(0, 6.5, 0), p + V3(0, 33, 0), 64 }, { LETGO, p + far * 0.98 + V3(0, 6, 0), p + V3(0, 28, 0), 63 },
 		{ HIT + 0.05, p + e + V3(0, 6.6, 0), p + V3(0, 10.5, 0), 62 }, { OPEN, p + e * 0.92 + V3(0, 7.6, 0), p + V3(0, 9, 0), 60 }, { 4.15, p + e * 0.92 + V3(0, 8, 0), p + V3(0, 10, 0), 60 },
-		{ 4.85, both + last.Unit * dist + V3(0, 8.2, 0), both + V3(0, 16.5, 0), 68 }, { 5.6, both + last.Unit * (dist + 3) + V3(0, 8.4, 0), both + V3(0, 17.6, 0), 69 }, { 8, both + last.Unit * (dist + 3.6) + V3(0, 8.2, 0), both + V3(0, 17.8, 0), 69 },
-	}, t)
+		{ 4.85, both + last.Unit * dist + V3(0, 8.2, 0), both + V3(0, 16.5, 0), 68 },
+	}
+	for _, k in tail do
+		table.insert(keys, k)
+	end
+	return lens(o, keys, t)
 end
 return Balloon
