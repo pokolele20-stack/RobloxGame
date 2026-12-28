@@ -206,7 +206,9 @@ function Foe.pose(rig: Rig.Rig, act: Act, q: number, m: number, at: CFrame, o: a
 	end
 	local extra: { [string]: any }, clasp: { [any]: any } = {}, {}
 	for name, keys in act.bones or {} do
-		extra[swap(name, m)] = { track(keys, q), 0, 0, if act.solid then track(act.solid :: Keys, q) else nil } :: any -- solid: насколько поза кости вытесняет её пружину
+		local at: any = track(keys, q)
+		local v = if typeof(at) == "Vector3" then at else V3(at, 0, 0)
+		extra[swap(name, m)] = { v.X, v.Y * m, v.Z * m, if act.solid then track(act.solid :: Keys, q) else nil } :: any -- solid: насколько поза кости вытесняет её пружину
 	end
 	for _, tip in act.tips do
 		local k = track(tip.k, q)

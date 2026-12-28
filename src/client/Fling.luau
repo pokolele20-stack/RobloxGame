@@ -33,7 +33,6 @@ local G = 110
 local PUSH, OFF = 0.74, 0.86 -- нога распрямляется, оторвался
 local SLID, CLIMB, SLAP = 0.36, 0.5, 0.84 -- после удара: сполз, полез, закрыл глаз
 local TURNED = 1 -- у каюра хранитель бежит рядом, повернувшись к саням: сзади видно морду, а не затылок
-local HOLD = 0.13 -- столько после удара кадр стоит на морде
 local DODGE, SLOW = 0.24, 0.06 -- перед срывом: отцепился и поджал ноги, сколько из этого замедлено
 local POP, SAT, LIE = 0.42, 0.66, 1.4 -- после падения: выдернул голову, сел, конец
 
@@ -177,6 +176,7 @@ local off = 1 -- с какой стороны от хранителя он па�
 local pile: { { part: BasePart, size: Vector3, mid: Vector3 } } = {}
 local zone = 1
 local glow: Highlight? = nil
+local loosed: number? = nil -- когда его отлепили
 local nose = Vector3.zero -- сглажено для камеры
 local view: { rel: CFrame, fov: number } = { rel = CFrame.identity, fov = 70 }
 
@@ -363,7 +363,12 @@ local function grab(dt: number)
 		dodge(w, there(hold.over), dt)
 		return
 	end
-	local body = if free then free(q, bone, K, ahead(), if flip then -1 else 1) or stuck(q) else stuck(q)
+	local body = stuck(q)
+	local far = if free then free(q, bone, K, ahead(), if flip then -1 else 1) else nil
+	if far then
+		loosed = loosed or q
+		body = body:Lerp(far, ease((q - loosed :: number) / 0.14)) -- отлепляют не рывком
+	end
 	local grip, n = Vector3.zero, 0
 	local list = {}
 	for _, g in hold.grips do
@@ -497,7 +502,7 @@ end
 local function tumble(dt: number)
 	local u = clamp((t - throw) / toss, 0, 1)
 	local w = u * toss
-	local road = Path.frame(path.d + (path.d2 - path.d) * u, path.x + (path.x2 - path.x) * u)
+	local road = Path.frame(path.d + (path.d2 - path.d) * u + 8 * sin(pi * u), path.x + (path.x2 - path.x) * u)
 	local high = path.y + path.up * w - G / 2 * w * w
 	local spin = land.Rotation * A(0, pi + 0.5 * sin(pi * u), 0) * A(track(TURN, u) * fin.turn / (3 * pi), 0, 0) * A(0, 0.5 * sin(2 * pi * u), 0)
 	pose = mix(held, play(AIR, u), ease(w / 0.12))
@@ -590,7 +595,9 @@ local function seat(rest: number, wave: number, y: number?): (CFrame, Film.Flat)
 	if off < 0 then
 		up[5], up[6] = up[6], up[5]
 	end
-	up[12] += 0.12 * exp(-3 * rest) * sin(rest * 16)
+	up[12] += 0.12 * exp(-3 * rest) * sin(rest * 16) + 0.05 * sin(rest * 5)
+	up[11] += 0.04 * sin(rest * 5) -- отдувается
+	up[13] += 0.2 * sin(rest * 3.5)
 	return land * CFrame.new(0, (y or 1.75) - 0.4 * exp(-9 * rest) * cos(17 * rest), 0.3) * A(0, -1.05 * off, 0), up
 end
 -- Воткнулся ногами по пояс. На подбородке клок, как борода лешего; поглаживает её и трясёт кулаком.
@@ -876,19 +883,20 @@ local function chase(dt: number): (CFrame, number)
 		target = target:Lerp(nose:Lerp(body, aim) + axis * V3(0, up * K, 0), k)
 		fov -= 8 * k
 		local w = if way.stare then ease((t - hit - way.fall + DODGE + 0.12) / 0.16) else 0
-		look = look:Lerp(nose + axis * V3(6.5 * hand, 0.5, -19) * K, w) -- миг перед шлепком: морда целиком, друг над лапой
-		target = target:Lerp(nose + axis * V3(0, -0.6, 0) * K, w)
+		local high = if way.linger then 0 else 3.4 -- друг вот-вот взлетит: над мордой есть куда
+		look = look:Lerp(nose + axis * V3(6.5 * hand, 0.5, -19 - high) * K, w) -- миг перед шлепком: морда целиком, друг над лапой
+		target = target:Lerp(nose + axis * V3(0, high - 0.6, 0) * K, w)
 	else
 		local w, q = t - throw, t - throw - toss
-		local fast, near = ease((w - (if way.stare then HOLD else 0)) / (if way.stare then 0.2 else 0.3)), ease((q + 0.55) / 0.35)
+		local fast, near = ease((w - (way.linger or 0)) / (if way.stare then 0.2 else 0.3)), ease((q + 0.55) / 0.35)
 		-- Обходит его вокруг: наверху смотрит вперёд через друга, под ним бежит хранитель, вдали уходят сани.
-		local a = 1.25 + 1.4 * ease((w - 0.25) / 0.6)
+		local a = 1.25 + 1.4 * ease((w - 0.25 - 0.4 * (way.trip or 0)) / 0.6)
 		local side = body + axis * V3(14 * sin(a) * off, 2.5 * ease((w - 0.3) / 0.5) - 2, -14 * cos(a))
 		local ahead = ease((w - 0.35) / 0.5)
 		local tall = clamp(body.Y - land.Position.Y - 3, 0, 26) -- пока он высоко, в кадре и он, и ком под ним
-		local first = if way.stare then nose + axis * V3(6.5 * hand, 0.5, -19) * K else nose:Lerp(body, 0.5) + axis * V3(8 * hand, 1.2, -18 * K)
+		local first = if way.stare then nose + axis * V3(6.5 * hand, 0.5, if way.linger then -19 else -22.4) * K else nose:Lerp(body, 0.5) + axis * V3(8 * hand, 1.2, -18 * K)
 		look = first:Lerp(side, fast):Lerp(land * V3((8.5 + 0.8 * tall - 1.5 * ease(q / 0.5)) * off, 3.6 + 0.2 * tall, 3.4 + 0.4 * tall), near)
-		target = (if way.stare then nose else body):Lerp(body + axis * V3(-2 * ahead * off, -3 * fast - 4 * ahead, -9 * ahead), if way.stare then fast else 1):Lerp(land * V3(-1.2 * off, 2.6 + 0.4 * tall, -2.2), near)
+		target = (if way.stare then nose + axis * V3(0, if way.linger then 0 else 3.4 * K, 0) else body):Lerp(body + axis * V3(-2 * ahead * off, -3 * fast - 4 * ahead, -9 * ahead), if way.stare then fast else 1):Lerp(land * V3(-1.2 * off, 2.6 + 0.4 * tall, -2.2), near)
 		fov = 60
 	end
 	local floor = Path.frame(ground(look), 0).Position.Y + 1.6
@@ -919,7 +927,7 @@ function Fling.play(o: any)
 	pose, first, last = o.pose, o.pose, o.who.root.CFrame
 	from = o.party.frame:PointToObjectSpace(last.Position)
 	swing, bob, was, aim = Sway.body(), Sway.body(), nil, nil
-	perch = nil
+	perch, loosed = nil, nil
 	hit, throw = math.huge, math.huge
 	nose = Kit.nose(rig).Position
 	way = WAY[rig.id] or { fall = 1.36 }
@@ -950,7 +958,7 @@ function Fling.update(dt: number): boolean
 	local real = dt
 	if way.stare and t > hit + way.fall - SLOW - 0.01 and t < hit + way.fall - 0.01 then
 		dt *= 0.3 -- главный миг: друг над лапой, лапа ещё не долетела
-	elseif way.stare and t >= throw and t < throw + HOLD then
+	elseif way.linger and t >= throw and t < throw + way.linger then
 		dt *= 0.5 -- и сам удар: камера ещё на морде, друга над ней уже нет
 	end
 	t += dt
@@ -962,7 +970,7 @@ function Fling.update(dt: number): boolean
 	-- Картинка: до удара хранитель держится рядом, от удара сбивается с бега, а сани уезжают.
 	local v = on.s.v
 	local gap = t - hit
-	local run = if gap < 0 then 1 elseif charge and t < throw + 1.4 then 0.94 - 0.5 * ease((t - throw) / 0.35) - 0.4 * ease((t - throw - 0.4) / 0.4) elseif way.act and gap > way.fall - 0.4 and t < throw + 0.25 then 0.25 elseif gap < 0.4 then 0.35 elseif t < throw then 0.8 elseif t < throw + 0.35 then 0.35 elseif t < throw + 0.9 * toss then 0.85 else 0.35
+	local run = if gap < 0 then 1 elseif charge and t < throw + 1.4 then 0.94 - 0.5 * ease((t - throw) / 0.35) - 0.4 * ease((t - throw - 0.4) / 0.4) elseif way.trip and t >= throw and t < throw + way.trip then 0 elseif way.act and gap > way.fall - 0.4 and t < throw + 0.25 then 0.25 elseif gap < 0.4 then 0.35 elseif t < throw then 0.8 elseif t < throw + 0.35 then 0.35 elseif t < throw + 0.9 * toss then 0.85 else 0.35
 	lag += (1 - run) * v * real
 	if charge and gap < 0 then
 		lag = charge[1] + (charge[2] - charge[1]) * ease(t / 1.05)
